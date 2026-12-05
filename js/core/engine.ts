@@ -37,7 +37,7 @@
   var NEU = window.NEU = window.NEU || {};
 
   var wrap = document.getElementById('eng');
-  var cv   = document.getElementById('engCanvas');
+  var cv: any   = document.getElementById('engCanvas');
   if (!wrap || !cv) { NEU.engine = { enter: function () {}, leave: function () {} }; return; }
   var ctx = cv.getContext ? cv.getContext('2d') : null;
   if (!ctx) { NEU.engine = { enter: function () {}, leave: function () {} }; return; }
@@ -71,7 +71,7 @@
   var rooms = {}, tilesets = {}, aliases = {};
   var room = null, running = false, last = 0, acc = 0;
   var currentArea = null;
-  var px = 0, py = 0, prevPX = 0, prevPY = 0, prevCamX = 0, prevCamY = 0, vx = 0, vy = 0, keys = {}, face = 'down', walked = 0, moving = false;
+  var px = 0, py = 0, prevPX = 0, prevPY = 0, prevCamX = 0, prevCamY = 0, vx = 0, vy = 0, keys: any = {}, face: any = 'down', walked = 0, moving = false;
   var movedFor = 0, settle = 0;
   var camX = 0, camY = 0, camFocusX = 0, camFocusY = 0, camLeadX = 0, camLeadY = 0;
   var camHold = false, camPan = null, camZoomState = null, kickX = 0, kickY = 0;
@@ -113,7 +113,7 @@
 
   function img(src) {
     if (images[src]) return images[src];
-    var i = new Image();
+    var i: any = new Image();
     i.onerror = function () { i.__failed = true; };
     i.src = src;
     images[src] = i;
@@ -196,7 +196,7 @@
         if (!found) return null;
         key = a.id + '_default'; spawns[key] = found;
       }
-      var rec = { id: a.id, x0: p.x, y0: p.y, x1: p.x + p.w - 1, y1: p.y + p.h - 1, spawn: key };
+      var rec: any = { id: a.id, x0: p.x, y0: p.y, x1: p.x + p.w - 1, y1: p.y + p.h - 1, spawn: key };
       if (typeof a.onEnter === 'function') rec.onEnter = a.onEnter;
       for (j in a.area || {}) if (Object.prototype.hasOwnProperty.call(a.area, j)) rec[j] = a.area[j];
       areaRec.push(rec);
@@ -216,7 +216,7 @@
     var roomDef = register(roomId, def);
     /* 4. aliases last — alias() refuses an id that is already a room. */
     for (i = 0; i < P.length; i++) {
-      a = P[i].def; var amap = {}, nm;
+      a = P[i].def; var amap: any = {}, nm;
       for (nm in a.spawnMap || {}) if (Object.prototype.hasOwnProperty.call(a.spawnMap, nm)) amap[nm] = a.spawnMap[nm];
       amap.default = a.spawn || amap.default || areaRec[i].spawn;
       alias(a.id, roomId, amap, a.id);
@@ -289,7 +289,7 @@
   function decor(look, xy, extra) {
     var out = [];
     for (var i = 0; i + 1 < xy.length; i += 2) {
-      var e = { t: 'decor', x: xy[i], y: xy[i + 1] };
+      var e: any = { t: 'decor', x: xy[i], y: xy[i + 1] };
       if (NEU.sheets && NEU.sheets[look]) e.sheet = look; else e.look = look;
       for (var k in extra || {}) e[k] = extra[k];
       out.push(e);
@@ -666,7 +666,7 @@
   /* Rapid e on the same entity inside the cooldown is one press. */
   var lastInteractedEntity = null, lastInteractedTime = 0;
 
-  var SYS = {
+  var SYS: any = {
     say: function (l, w) { say(l, w); },
     go: function (id, sp, via, exit) { go(id, sp, via, exit); },
     flag: function (k, v) { return flag(k, v); },
@@ -887,7 +887,7 @@
     return (r.entities || []).filter(function (e) {
       return !(NEU.save && NEU.save.flagged(goneKey(r, e)));
     }).map(function (e) {
-      var c = {}; for (var k in e) c[k] = e[k];
+      var c: any = {}; for (var k in e) c[k] = e[k];
       /* Pickups already taken and one-shot triggers already fired stay
          gone across a reload — otherwise the save file hands out
          infinite copies of every item. "Taken" is its own flag now, not
@@ -1005,7 +1005,7 @@
   function clearLater() { for (var i = 0; i < timers.length; i++) clearTimeout(timers[i]); timers = []; }
 
   /* ── the baked layer ──────────────────────────────────────────── */
-  function resetChunks(id) {
+  function resetChunks(id?) {
     chunks = {}; chunkOrder = []; chunkBytes = 0;
     chunkRoom = id || (room ? room.id : null);
   }
@@ -1328,7 +1328,7 @@
   }
 
   /* ── draw ─────────────────────────────────────────────────────── */
-  function lightsFor(now, camSX, camSY, v, playerX, playerY) {
+  function lightsFor(now, camSX, camSY, v, playerX?, playerY?) {
     var L = look(), K = kinds(), out = [];
     var z = L.zone(room.tileset);
     var darkAmt = typeof room.dark === 'function' ? room.dark(API) : room.dark;
@@ -1577,7 +1577,7 @@
   addEventListener('keydown', function (e) {
     if (running || NEU.activeMinigame || !NEU.talk || !NEU.talk.ff) return;
     if (!NEU.tboxOpen || !NEU.tboxOpen()) return;
-    var t = document.activeElement;
+    var t: any = document.activeElement;
     if (t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable)) return;
     if (e.key === 'z' || e.key === 'Z' || e.key === 'Enter' || e.key === 'x' || e.key === 'X') {
       e.preventDefault();
@@ -1644,12 +1644,12 @@
   });
 
   /* ── talking ──────────────────────────────────────────────────── */
-  function say(lines, who, cue) { if (NEU.talk) NEU.talk(lines, who, cue); }
+  function say(lines, who, cue?) { if (NEU.talk) NEU.talk(lines, who, cue); }
   function flag(k, v) { return NEU.save ? NEU.save.flag(k, v) : null; }
 
   /* ── open / close ─────────────────────────────────────────────── */
   /* opts.iris: seconds for the iris to open on arrival (default 0.22). */
-  function enter(id, spawn, opts) {
+  function enter(id, spawn, opts?) {
     if (!resolve(id, spawn)) return false;
     if (physicalExit) delete physicalExit.__transitionNear;
     if ((transitionPlayer || physical) && NEU.engineTrans) NEU.engineTrans.cut();
@@ -1700,7 +1700,7 @@
   /* ESC confirmation dialog — every minigame's "leave?" */
   function confirmExit(minigameName, onConfirm, note) {
     if (document.getElementById('confirmExit')) return;
-    var before = document.activeElement;
+    var before: any = document.activeElement;
     if (NEU.juice) NEU.juice.pause(true);
     var overlay = document.createElement('div');
     overlay.id = 'confirmExit';
@@ -1731,7 +1731,7 @@
       for (var j = 0; j < bs.length; j++) {
         var a = bs[j].getAttribute('data-ans'), on = a === sel;
         bs[j].setAttribute('aria-pressed', on ? 'true' : 'false');
-        var soul = bs[j].querySelector('[data-soul]');
+        var soul: any = bs[j].querySelector('[data-soul]');
         if (soul) soul.hidden = !on;
       }
     }
@@ -1766,7 +1766,7 @@
       }
     }
     addEventListener('keydown', onKey, true);
-    overlay.addEventListener('click', function (e) {
+    overlay.addEventListener('click', function (e: any) {
       var el = e.target && e.target.closest ? e.target.closest('[data-ans]') : null;
       var ans = el && el.getAttribute('data-ans');
       if (ans === 'yes') { cleanup(); onConfirm(); }
@@ -1805,7 +1805,7 @@
     return true;
   }
 
-  var API = {
+  var API: any = {
     cam: {
       to: function (x, y, ms) { camTo(x, y, ms); },
       hold: function () { camHold = true; camPan = null; },

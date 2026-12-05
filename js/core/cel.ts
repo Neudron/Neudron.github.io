@@ -15,6 +15,7 @@
    WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
    COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
    OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE. */
+declare function spinnerMotion(e: any): void; // no definition in the repo: pre-existing, reached only by spin entities
 (function () {
   'use strict';
   var NEU = window.NEU = window.NEU || {};
@@ -78,8 +79,8 @@
   }
 
   /* ---------- world ---------- */
-  var M = null, G = null, room = null, ents = [], solids = [], jts = [], sjts = [], waters = [], pcs = [], trigs = [], bfs = [], p = null;
-  var L = { freeze: 0, time: 0, frame: 0, trans: null, cam: { x: 0, y: 0 }, camOffX: 0, camOffY: 0, done: false, deaths: 0, respawn: null, log: null, flags: {}, sw: false };
+  var M = null, G = null, room = null, ents = [], solids = [], jts = [], sjts = [], waters = [], pcs = [], trigs = [], bfs = [], p: any = null;
+  var L: any = { freeze: 0, time: 0, frame: 0, trans: null, cam: { x: 0, y: 0 }, camOffX: 0, camOffY: 0, done: false, deaths: 0, respawn: null, log: null, flags: {}, sw: false };
   function buildGrid() {
     var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, i, r, w, h, cells, row, cx, cy, ch, bx, by;
     for (i = 0; i < M.rooms.length; i++) { r = M.rooms[i]; x0 = Math.min(x0, r.x); y0 = Math.min(y0, r.y); x1 = Math.max(x1, r.x + r.w); y1 = Math.max(y1, r.y + r.h); }
@@ -107,8 +108,8 @@
   }
   var TILE_HIT = { tiles: true };
   var BX = [0, 0, 0, 0];   // scratch: boxAt() is the hot path, so it reuses one array
-  function boxAt(x, y, hb) { hb = hb || p.hb; BX[0] = x + hb[2]; BX[1] = y + hb[3]; BX[2] = hb[0]; BX[3] = hb[1]; return BX; }
-  function solidFirst(x, y, hb) {
+  function boxAt(x, y, hb?) { hb = hb || p.hb; BX[0] = x + hb[2]; BX[1] = y + hb[3]; BX[2] = hb[0]; BX[3] = hb[1]; return BX; }
+  function solidFirst(x, y, hb?) {
     var b = boxAt(x, y, hb), i, e;
     if (gridHit(b[0], b[1], b[2], b[3])) return TILE_HIT;
     for (i = 0; i < solids.length; i++) { e = solids[i]; if (!e.coll) continue;
@@ -116,7 +117,7 @@
       if (overlap(b[0], b[1], b[2], b[3], e)) return e; }
     return null;
   }
-  function solidAt(x, y, hb) { return !!solidFirst(x, y, hb); }
+  function solidAt(x, y, hb?) { return !!solidFirst(x, y, hb); }
   function dreamAt(x, y) { var b = boxAt(x, y), i, e; for (i = 0; i < solids.length; i++) { e = solids[i]; if (e.dream && e.coll && overlap(b[0], b[1], b[2], b[3], e)) return e; } return null; }
   function jtAt(x, y, e) { var b = boxAt(x, y); return overlap(b[0], b[1], b[2], b[3], e); }
   function jtOutside(x, y) { for (var i = 0; i < jts.length; i++) if (jtAt(x, y, jts[i]) && !jtAt(p.x, p.y, jts[i])) return jts[i]; return null; }
@@ -153,7 +154,7 @@
   function onGroundAt(x, y) { return solidAt(x, y + 1) || !!jtOutsideFrom(x, y, x, y + 1); }
   function jtOutsideFrom(ox, oy, x, y) { for (var i = 0; i < jts.length; i++) if (jtAt(x, y, jts[i]) && !jtAt(ox, oy, jts[i])) return jts[i]; return null; }
 
-  function moveHExact(n, cb, pusher) {
+  function moveHExact(n, cb?, pusher?) {
     var s = sign(n), moved = 0, hit, tx = p.x + n, ty = p.y;
     while (n !== 0) {
       hit = solidFirst(p.x + s, p.y) || sjtBlock(p.x + s, p.y, s);
@@ -162,7 +163,7 @@
     }
     return false;
   }
-  function moveVExact(n, cb, pusher) {
+  function moveVExact(n, cb?, pusher?) {
     var s = sign(n), moved = 0, hit, tx = p.x, ty = p.y + n;
     while (n !== 0) {
       hit = solidFirst(p.x, p.y + s);
@@ -172,10 +173,10 @@
     }
     return false;
   }
-  function moveH(a, cb) { p.rx = f(p.rx + a); var n = roundEven(p.rx); if (n !== 0) { p.rx = f(p.rx - n); return moveHExact(n, cb); } return false; }
-  function moveV(a, cb) { p.ry = f(p.ry + a); var n = roundEven(p.ry); if (n !== 0) { p.ry = f(p.ry - n); return moveVExact(n, cb); } return false; }
-  function moveTowardsX(tx, m, cb) { var to = approach(f(p.x + p.rx), tx, m); return moveH(f(to - p.x - p.rx), cb); }
-  function moveTowardsY(ty, m, cb) { var to = approach(f(p.y + p.ry), ty, m); return moveV(f(to - p.y - p.ry), cb); }
+  function moveH(a, cb?) { p.rx = f(p.rx + a); var n = roundEven(p.rx); if (n !== 0) { p.rx = f(p.rx - n); return moveHExact(n, cb); } return false; }
+  function moveV(a, cb?) { p.ry = f(p.ry + a); var n = roundEven(p.ry); if (n !== 0) { p.ry = f(p.ry - n); return moveVExact(n, cb); } return false; }
+  function moveTowardsX(tx, m, cb?) { var to = approach(f(p.x + p.rx), tx, m); return moveH(f(to - p.x - p.rx), cb); }
+  function moveTowardsY(ty, m, cb?) { var to = approach(f(p.y + p.ry), ty, m); return moveV(f(to - p.y - p.ry), cb); }
   function naiveMove(ax, ay) {
     p.rx = f(p.rx + ax); p.ry = f(p.ry + ay);
     var nx = roundEven(p.rx), ny = roundEven(p.ry);
@@ -302,7 +303,7 @@
   }
   function climbBoundsCheck(d) { return left() + d * ClimbCheckDist >= room.x && right() + d * ClimbCheckDist < room.x + room.w; }
   function wallJumpCheck(d) { return climbBoundsCheck(d) && solidSide(p.x + d * WallJumpCheckDist, p.y, false, true); }
-  function climbCheck(d, yAdd) { return climbBoundsCheck(d) && solidSide(p.x + d * ClimbCheckDist, p.y + (yAdd || 0), true, false); }
+  function climbCheck(d, yAdd?) { return climbBoundsCheck(d) && solidSide(p.x + d * ClimbCheckDist, p.y + (yAdd || 0), true, false); }
   function wallJump(d) {
     setDuck(false); In.jump.consume(); p.jumpGrace = 0; p.varJumpTimer = VarJumpTime; p.autoJump = false; p.dashAttack = 0; p.wallSlideTimer = WallSlideTime; p.wallBoostTimer = 0;
     if (p.moveX !== 0) { p.forceMoveX = d; p.forceMoveXTimer = WallJumpForceTime; }
@@ -540,7 +541,7 @@
     if (s) { p.hopWaitX = p.facing; p.hopWaitXSpeed = f(p.facing * ClimbHopX); } else { p.hopWaitX = 0; p.sx = f(p.facing * ClimbHopX); }
     p.sy = Math.min(p.sy, ClimbHopY); p.forceMoveX = 0; p.forceMoveXTimer = ClimbHopForceTime;
   }
-  function slipCheck(addY) {
+  function slipCheck(addY?) {
     addY = addY || 0;
     var ax = p.facing === 1 ? right() : left() - 1, ay = top() + 4 + addY;
     return !gridPoint(ax, ay) && !gridPoint(ax, ay + (-4 + addY)) && !sjtPoint(ax, ay) && !sjtPoint(ax, ay + (-4 + addY));
@@ -1054,7 +1055,7 @@
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
   function hbName(h) { for (var k in HB) if (HB[k] === h) return k; return 'normal'; }
   function snapshot() {
-    var pc = {}, k, i, e, es = [];
+    var pc: any = {}, k, i, e, es = [];
     for (k in p) if (k !== 'hb' && k !== 'hurt' && k !== 'tunnelSolid') pc[k] = p[k];
     pc = clone(pc); pc.hb = hbName(p.hb); pc.hurt = hbName(p.hurt); pc.tunnelSolid = !!p.tunnelSolid;
     for (i = 0; i < ents.length; i++) { e = {}; for (k = 0; k < EKEYS.length; k++) e[EKEYS[k]] = ents[i][EKEYS[k]]; es.push(e); }

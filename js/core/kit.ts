@@ -201,7 +201,7 @@
       chargeT = 0;
     }
     function stripItems() {
-      var out = [{ kind: 'heal-free', name: 'HEAL', cost: 0 }];
+      var out: any[] = [{ kind: 'heal-free', name: 'HEAL', cost: 0 }];
       var a = item(equipped('spell1')), b = item(equipped('spell2'));
       out.push({ kind: 'spell', slot: 'spell1', data: a, name: a ? a.name.toUpperCase() : 'SPELL I' });
       out.push({ kind: 'spell', slot: 'spell2', data: b, name: b ? b.name.toUpperCase() : 'SPELL II' });
@@ -608,7 +608,7 @@
       return { melee: cdFrac(meleeCd, ms), ranged: cdFrac(rangedCd, rs), heal: cdFrac(healCd, HEALCD) };
     }
 
-    var api = {
+    var api: any = {
       keydown: keydown, keyup: keyup, tick: tick, draw: draw,
       addTp: addTp, graze: graze, grazeLine: grazeLine, hit: hit, cooldowns: cooldowns, drainTp: drainTp,
       stepGauge: stepGauge, paintGauge: paintGauge,

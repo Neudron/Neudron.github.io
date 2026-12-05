@@ -88,7 +88,7 @@
   }
   /* Keep the hue, set the lightness, lift saturation a touch so a very
      dark source colour does not come out grey once it is brighter. */
-  function relight(hex, L, satMul) {
+  function relight(hex, L, satMul?) {
     var c = hex2rgb(hex), hsl = rgb2hsl(c[0], c[1], c[2]);
     return hsl2hex(hsl[0], Math.min(1, hsl[1] * (satMul || 1.15)), L);
   }
@@ -658,7 +658,7 @@
   }
 
   /* phase: 0..3 from distance walked; dip on the strides. */
-  function walkPhase(walked, moving, period) {
+  function walkPhase(walked, moving, period?) {
     if (!moving) return 0;
     return (((walked / (period || 6)) | 0) % 4);
   }
@@ -809,7 +809,7 @@
 
   /* Which prop a plain npc is, from its own first line, when the room
      did not say. Order matters: "a very small door" before "door". */
-  var INFER = [
+  var INFER: any[] = [
     [/signpost|two ways/, 'signpost'], [/riddle|plaque|written .* on the wall/, 'inscription'],
     [/trees/, 'tree'], [/throne/, 'throne'], [/fountain/, 'fountain'], [/picture frame/, 'frame'],
     [/vase/, 'vase'], [/certificate/, 'certificate'], [/chair/, 'chair'], [/vending/, 'vending'],
@@ -969,7 +969,7 @@
     for (var i = 0; i < n; i++) parts.push(spawn(kind, W, H, true, i));
   }
   function spawn(kind, W, H, anywhere, i) {
-    var p = { x: Math.random() * W, y: anywhere ? Math.random() * H : -8, t: Math.random() * 10, k: 0, life: 0 };
+    var p: any = { x: Math.random() * W, y: anywhere ? Math.random() * H : -8, t: Math.random() * 10, k: 0, life: 0 };
     if (kind === 'woods') { p.k = (i % 3 === 0) ? 1 : 0; p.vx = (Math.random() - 0.5) * 6; p.vy = p.k ? 8 + Math.random() * 6 : 0; }
     else if (kind === 'dust') { p.vx = (Math.random() - 0.5) * 3; p.vy = -1 - Math.random() * 2; }
     else if (kind === 'drizzle') { p.vx = -18; p.vy = 160 + Math.random() * 60; p.len = 4; }

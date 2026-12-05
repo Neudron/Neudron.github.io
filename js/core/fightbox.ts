@@ -176,7 +176,7 @@
      reads the keyboard itself. */
   function make(o) {
     o = o || {};
-    var f = {
+    var f: any = {
       cx: 0, cy: 0, w: o.w || K.BOX_W, h: o.h || K.BOX_H, ang: 0,
       a: 0, b: 0, m: 0,
       poly: new Float32Array(N * 2),

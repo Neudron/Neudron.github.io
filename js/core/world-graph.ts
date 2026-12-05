@@ -108,7 +108,7 @@
     return true;
   }
 
-  function decide(okFlag, reason, extra) {
+  function decide(okFlag, reason, extra?) {
     var r = { ok: !!okFlag, fallback: !okFlag, to: null, spawn: null, via: null,
       seam: false, locked: false, dynamic: false, indexed: false,
       enabled: enabled, reason: reason }, k;

@@ -552,7 +552,7 @@
   var imgs = {};
   NEU.sheetImg = function (src) {
     if (imgs[src]) return imgs[src];
-    var i = new Image();
+    var i: any = new Image();
     i.onerror = function () { i.__failed = true; };
     i.src = src;
     imgs[src] = i;
