@@ -49,12 +49,12 @@
      gets a 1px dark outline first, then its fill, so every icon reads the
      same on the black menu. 16x16, shown at 2x by the CSS. */
   function px(ctx, x, y, col) { ctx.fillStyle = col; ctx.fillRect(x, y, 1, 1); }
-  function shape(ctx, pts, fill, hi) {
+  function shape(ctx, pts, fill, hi?) {
     var i, p, d = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]], j;
     for (i = 0; i < pts.length; i++) for (j = 0; j < d.length; j++) px(ctx, pts[i][0] + d[j][0], pts[i][1] + d[j][1], PAL.o);
     for (i = 0; i < pts.length; i++) { p = pts[i]; px(ctx, p[0], p[1], hi && i % 2 ? hi : fill); }
   }
-  function diag(x, y, dx, dy, n, w) {
+  function diag(x, y, dx, dy, n, w?) {
     var out = [], i;
     for (i = 0; i < n; i++) { out.push([x + dx * i, y + dy * i]); if (w) out.push([x + dx * i + w, y + dy * i]); }
     return out;
@@ -564,7 +564,7 @@
     if (!isOpen) {
       if ((k !== 'c' && k !== 'C') || !NEU.engine || !NEU.engine.running || (NEU.activeMinigame && !platMenu()) ||
           (NEU.tboxOpen && NEU.tboxOpen()) || (NEU.settings && NEU.settings.open_) ||
-          /^(INPUT|TEXTAREA)$/.test(e.target && e.target.tagName) || document.getElementById('confirmExit')) return;
+          /^(INPUT|TEXTAREA)$/.test(e.target && (e.target as any).tagName) || document.getElementById('confirmExit')) return;
       e.preventDefault(); e.stopImmediatePropagation(); open(); return;
     }
     e.stopImmediatePropagation();

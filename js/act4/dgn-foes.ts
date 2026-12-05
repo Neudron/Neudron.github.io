@@ -62,7 +62,7 @@
   /* a ground foe's feet belong on the first standable tile under its spawn char — a char that floats
      (d3's 'a' sits two tiles over the floor) must not materialize with its head inside the ceiling */
   function floorBelow(x, y) { var fy = y + 1; while (fy < y + 200 && !P.solid(x, fy) && P.cell(x, fy) !== '=') fy++; return fy; }
-  function spawn(k, x, y, sp) {
+  function spawn(k, x, y, sp?) {
     var d = KIND[k], sh, m, f;
     if (!d) return null;
     f = { k: k, d: d, s: d.s, v: d.v, x: (x + 0.5) * T, y: 0, vx: 0, vy: 0, hp: d.hp, face: -1, t: 0, a: 0, n: 0, st: 0, sp: sp || null, walked: 0, flash: 0, cd: 0, shoots: 0, born: 0 };
@@ -107,7 +107,7 @@
     if (kit && kit.hit(n)) { h.inv = P.C.hurtInv; fxs.push({ x: h.x, y: h.y - 6, t: 0.4, d: 0.4, k: 'fxGigHitV' }); }
   }
   function shoot(o) { o.age = 0; o.r = o.r || 4; shots.push(o); return o; }
-  function aimAt(f, sp, spread) { var a = Math.atan2(hy() - f.y, hx() - f.x) + (spread || 0); return { vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, a: a }; }
+  function aimAt(f, sp, spread?) { var a = Math.atan2(hy() - f.y, hx() - f.x) + (spread || 0); return { vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, a: a }; }
 
   /* foe shot sprites (img/act4/vfx, CC0/AI sources — see .opencode/plans/vfx-assets.md).
      A missing file just falls back to the old glow+rect, same as before. */
@@ -432,7 +432,7 @@
     for (i = 0; i < shots.length; i++) { s = shots[i]; s.dx = ip(s.ox, s.x, a); s.dy = ip(s.oy, s.y, a); }
   }
   /* Every pick stays inside the sheet (short sheets never index past their last frame); `now` (ms) overrides the sim clock for tests. */
-  function frameOf(f, sh, now) {
+  function frameOf(f, sh, now?) {
     var n = Math.max(1, sh.frames | 0), d = f.d, a, idx,
       t = now !== undefined ? (now / 160) | 0 : P.reduced() ? 0 : (P.time() * 1000 / 160) | 0,   /* the sim clock: it stops with hit-stop and pause */
       walk = ((f.walked || 0) / 8) | 0, moving = Math.abs(f.vx || 0) > 8;
@@ -482,7 +482,7 @@
   }
   function ring(c, x, y, r, col) { var k; c.fillStyle = col; for (k = 0; k < 16; k++) c.fillRect((x + Math.cos(k * 0.3927) * r) | 0, (y + Math.sin(k * 0.3927) * r) | 0, 2, 2); }
   function hud(c, cx, cy) {
-    var i, f, s, v = P.view(), k, p, still = P.reduced();
+    var i, f: any, s, v = P.view(), k, p, still = P.reduced();
     lerp();
     box.AX = cx; box.AY = cy; box.AW = v.w; box.AH = v.h;
     c.save(); c.translate(-cx, -cy);
@@ -504,7 +504,7 @@
         P.glow(c, s.dx, s.dy, s.r * 1.5, '#FF6A3A', 0.3); ring(c, s.dx, s.dy, s.r, '#FFB050'); ring(c, s.dx, s.dy, s.r * 0.6, '#FFE0A0');
         var bim = fxIm(s.k === 'fire' ? 'dgFxFire' : 'dgFxBoom');
         if (bim) {
-          if (s.k === 'fire') { var f = (s.age * 6) | 0, fs = 32; c.drawImage(bim, (f % 4) * fs, 0, fs, fs, (s.dx - fs / 2) | 0, (s.dy - fs / 2) | 0, fs, fs); }
+          if (s.k === 'fire') { var f: any = (s.age * 6) | 0, fs = 32; c.drawImage(bim, (f % 4) * fs, 0, fs, fs, (s.dx - fs / 2) | 0, (s.dy - fs / 2) | 0, fs, fs); }
           else { var bs = Math.max(48, Math.min(160, (s.r * 1.4) | 0)); c.drawImage(bim, 0, 0, 48, 48, (s.dx - bs / 2) | 0, (s.dy - bs / 2) | 0, bs, bs); }
         }
         continue;

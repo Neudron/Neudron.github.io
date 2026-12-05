@@ -25,11 +25,11 @@
 
   var wrap = document.getElementById('fnf');
   if (!wrap) { NEU.rhythm = { open: function () {} }; return; }
-  var cv = document.getElementById('fnfCanvas');
+  var cv: any = document.getElementById('fnfCanvas');
   var ctx = cv && cv.getContext ? cv.getContext('2d') : null;
   if (!ctx) { NEU.rhythm = { open: function () {} }; return; }
   var msg = document.getElementById('fnfMsg');
-  var hintEl = wrap.querySelector('.bh__keys');   /* the key hint: it rides the floor, off the valance */
+  var hintEl: any = wrap.querySelector('.bh__keys');   /* the key hint: it rides the floor, off the valance */
   var won = false, winAt = 0;                    // set by win, cashed in by close
 
   var LANES = ['left', 'down', 'up', 'right'];
@@ -112,8 +112,8 @@
   var actx = null;
   var running = false, round = 0, notes = [], t0 = 0, lastSp = 0, phase = -1;
   var judgedT = 0;
-  var keys = {};
-  var S = { brk: '', score: 0, combo: 0, health: 1, judgement: '', countdown: '', round: 0,
+  var keys: any = {};
+  var S: any = { brk: '', score: 0, combo: 0, health: 1, judgement: '', countdown: '', round: 0,
             misses: 0, consecMiss: 0, acc: 1, judged: 0, weight: 0, sick: 0, good: 0,
             section: 0, mode: 'chart', arrowA: 1, sway: 0, swayUntil: 0,
             blockLane: -1, blockUntil: 0,
@@ -140,7 +140,7 @@
   var singAt = [-9, -9], singLane = [0, 0];
 
   function audio() {
-    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    actx = actx || new (window.AudioContext || (window as any).webkitAudioContext)();
     if (actx.state === 'suspended') actx.resume();
     return actx;
   }
@@ -275,14 +275,14 @@
      with no note due — break windows split a gap in two, they don't fill it */
   function chartStats() {
     var ts = [];
-    for (var i = 0; i < notes.length; i++) if (notes[i].mine && !notes[i].done) ts.push(notes[i].t);
+    for (var i: any = 0; i < notes.length; i++) if (notes[i].mine && !notes[i].done) ts.push(notes[i].t);
     ts.sort(function (a, b) { return a - b; });
     var wins = [];
-    for (var j = 0; j < BREAK_AT.length; j++) wins.push([BREAK_AT[j] - EASE_IN, RETURN_AT[j]]);
+    for (var j: any = 0; j < BREAK_AT.length; j++) wins.push([BREAK_AT[j] - EASE_IN, RETURN_AT[j]]);
     /* gaps are measured on the player's notes: split each pair at the break
        windows and take the longest free segment, not the window-subtracted
        total (which would merge two gaps into one) */
-    var max = 0, over = [], i, j, k, pts, a, b, g;
+    var max = 0, over = [], i: any, j: any, k, pts, a, b, g;
     for (i = 1; i < ts.length; i++) {
       a = ts[i - 1]; b = ts[i]; pts = [];
       var cur = a;
@@ -345,7 +345,7 @@
     } catch (e2) {}
   }
   /* lead: the first round of a fight, which opens with the intro */
-  function startRound(lead) {
+  function startRound(lead?) {
     introOn = !!lead; boomed = false;
     t0 = now() + (introOn ? INTRO : 0) + 4 * beatLen();   // then 3-2-1-GO before beat 0
     if (round === 0) { notes = []; appendSong(); }
@@ -420,7 +420,7 @@
     return 'SHIT';
   }
   /* r: 0 sick, 1 good, 2 bad, 3 shit, 4 miss. ms: the timing error. */
-  function judge(r, m, free) {
+  function judge(r, m, free?) {
     /* PBOT1 score curve: flat 500 inside 5 ms, then a sigmoid that floors at 9 */
     var curve = m < 5 ? 500 : Math.floor(500 * (1 - 1 / (1 + Math.exp(-0.08 * (m - 54.99)))) + 9);
     S.score += r === 4 ? -100 : curve;
@@ -842,7 +842,7 @@
       if (NEU.juice) NEU.juice.boom(f.cx, f.cy, 'large', { col: '#FFD34E' });
     }
   }
-  function outro(ts) {
+  function outro(ts?) {
     if (!won || wrap.hidden) return;
     var t = ts || performance.now();
     var dt = (t - outroPrev) / 1000;
@@ -874,7 +874,7 @@
     failLoop();
   }
   /* the shake and the veil need frames after the round has stopped: a short loop, like the outro */
-  function failLoop(ts) {
+  function failLoop(ts?) {
     if (!failing || running || wrap.hidden) { failing = false; return; }
     var t = ts || performance.now(), dt = (t - failPrev) / 1000;
     failPrev = t;
@@ -981,7 +981,7 @@
     var cx = mineX + 2 * pitch;
     /* the two singers: on a phone the soul stands centre, his stall to the left */
     var who = tall ? [Math.round(w * 0.22), Math.round(w / 2)] : [hisX + 2 * pitchH, cx];
-    var g = { w: w, h: h, s: s, hs: hs, pitch: pitch, pitchH: pitchH, hisX: hisX, hisY: hisY, mineX: mineX,
+    var g: any = { w: w, h: h, s: s, hs: hs, pitch: pitch, pitchH: pitchH, hisX: hisX, hisY: hisY, mineX: mineX,
               cx: cx, strumY: strumY, by: by, stage: by - 40, tall: tall, who: who,
               popY: 0, head: 0, spk: [], crowdN: 0,
               K: 1000 * PIXELS_PER_MS * SPEED[Math.min(round, SPEED.length - 1)] };
@@ -1008,7 +1008,7 @@
     return g;
   }
 
-  function text(str, x, y, size, col, align) {
+  function text(str, x, y, size, col, align?) {
     ctx.font = size + 'px "Determination Sans","Pixelify Sans",monospace';
     ctx.textAlign = align || 'center'; ctx.textBaseline = 'middle';
     var o = size >= 48 ? 4 : 2;
@@ -1332,7 +1332,7 @@
   var hzArt = null;
   function art() {
     if (hzArt) return hzArt;
-    var G, i, A = {};
+    var G, i, A: any = {};
     /* coin 12x12: dark rim #6A4A08, gold #C89A1A, light #FFE35A, glint #FFF6C0 */
     G = gMk(12, 12);
     gDisc(G, 5.5, 5.5, 6, function (dx, dy, d) {

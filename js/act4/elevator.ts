@@ -67,7 +67,7 @@
     if (ctx) ctx.imageSmoothingEnabled = false;
   }
   function audio() {
-    var AC = window.AudioContext || window.webkitAudioContext;
+    var AC = window.AudioContext || (window as any).webkitAudioContext;
     if (!AC) return null;
     if (!actx) {
       try { actx = new AC(); } catch (e) { return null; }
@@ -233,7 +233,7 @@
     return c;
   }
   /* ov: the big opening leaf is texture only; drawDoors lays the 3-step ramp and the rivets live */
-  function bakeLeaf(w, h, mirror, ov) {
+  function bakeLeaf(w, h, mirror, ov?) {
     var c = mk(w, h), g = c.getContext('2d'), x, y, k, hz = 12, L = mirror ? 1 : 0;
     if (ov) {
       for (x = 0; x < w; x++) {
@@ -492,7 +492,7 @@
       dust: dust.length, gear: gear, piston: piston, mountain: mountain
     };
   }
-  function step(dt, key) {
+  function step(dt, key?) {
     var span, raw, u, period;
     if (!live) return null;
     if (key === '0' || key === '?' || key === '-1') press(key);
@@ -537,12 +537,12 @@
     return getState();
   }
   function tick(dtMs) {
-    var acc = tick.acc || 0, n = 0;
+    var acc = (tick as any).acc || 0, n = 0;
     if (!live) return;
     if (NEU.juice && NEU.juice.frozen && NEU.juice.frozen()) { draw(); return; }
     acc += Math.min(0.25, Math.max(0, dtMs) / 1000);
     while (acc >= STEP && n < 8) { step(STEP); acc -= STEP; n++; }
-    tick.acc = acc;
+    (tick as any).acc = acc;
   }
   function open() {
     ensure();

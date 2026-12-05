@@ -316,7 +316,7 @@
      braziers are numbered globally; flags dgn_lit_<n> are saved through NEU.save.
      water is decorative: the lever only drains it, never changes Celeste physics. */
   var braN = 0, water = [], rest = {}, secrets = [], dress = [];
-  function openFloor(rows, want, skip) {
+  function openFloor(rows, want, skip?) {
     var out = [], y, x, ch, row;
     for (y = 1; y < rows.length - 1; y++) {
       row = rows[y];
@@ -406,7 +406,7 @@
         else if (ch === 'k') {
           /* D6: one hidden five-coin cache per wall faction (B/G/P). */
           cfac = faction(wx, wy);
-          var ke = { t: 'crumble', x: wx, y: wy };
+          var ke: any = { t: 'crumble', x: wx, y: wy };
           if (!cacheSeen[cfac]) { ke.cache = 5; cacheSeen[cfac] = 1; }
           ents.push(ke); cracks[wy + ',' + wx] = 'k';
         }
@@ -519,7 +519,7 @@
   }
   function px(cell) { return cell ? { x: (cell.x + 0.5) * T, y: (cell.y + 1) * T } : null; }
   function dN(id) { var m = /^d(\d+)$/.exec(id || ''); return m && +m[1] <= 10 ? +m[1] : -1; }
-  function talk(lines, cue) { if (NEU.talk && !P.replaying()) NEU.talk(lines, 'narr', cue); }
+  function talk(lines, cue?) { if (NEU.talk && !P.replaying()) NEU.talk(lines, 'narr', cue); }
   function flag(k, v) { if (NEU.save && NEU.save.flag && !P.replaying()) NEU.save.flag(k, v); }
   function flagged(k) { return !!(NEU.save && NEU.save.flagged && NEU.save.flagged(k)); }
   function heartCap() { return 6 + (flagged('dgn_heart_1') ? 1 : 0) + (flagged('dgn_heart_2') ? 1 : 0) + (flagged('dgn_heart_3') ? 1 : 0); }
@@ -604,7 +604,7 @@
     return false;
   }
   /* o.won: the victory walk home. Only a death records where it happened. */
-  function toSurface(o) {
+  function toSurface(o?) {
     if (!(o && o.won)) NEU.dungeon.lastDeath = here;
     if (NEU.mage && NEU.mage.active && NEU.mage.close) NEU.mage.close();
     return origOpen('dgn', { spawn: { x: BED.x, y: BED.y }, zone: 'd0', wipe: 0.25 });   /* the wipe-in the death wipe-out hands over to */
@@ -687,7 +687,7 @@
     e.rise = rise;
     for (i = 0; i < es.length; i++) if (es[i].t === 'bossbar') es[i].dead = GATE_H - rise <= (es[i].y - CH.door.y) * T;
   }
-  function gateTo(open, instant) {
+  function gateTo(open, instant?) {
     var e = gateEnt();
     if (!e) return;
     e.fr = 0;

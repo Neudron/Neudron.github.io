@@ -277,7 +277,7 @@
     drawLine(sigLine(), y, RED, true);
     if (NEU.juice && NEU.juice.drawParts) NEU.juice.drawParts(ctx, dt || 0);
   }
-  function step(dt, key) {
+  function step(dt, key?) {
     if (!live) return state();
     if (key === 'close') { close(); return state(); }
     if (!(dt > 0)) dt = 0;
