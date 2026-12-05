@@ -13,7 +13,9 @@
    winding order and turns every face inside out.
    ═══════════════════════════════════════════════════════════════════ */
 
-const lite = !!(navigator.connection && navigator.connection.saveData);
+import type {} from 'three';
+
+const lite = !!((navigator as any).connection && (navigator as any).connection.saveData);
 /* ponytail: parked module. The await never resolves, so nothing below runs
    and three.js is never fetched; fireReady releases the boot screen now. */
 const park = () => { window.NEU && window.NEU.fireReady && window.NEU.fireReady(); return new Promise(() => {}); };
@@ -509,7 +511,7 @@ function init() {
         'view WxH   ' + (vh * camera.aspect).toFixed(2) + ' x ' + vh.toFixed(2) + '\n' +
         'object     ' + (2 * FIT_RADIUS).toFixed(2) + ' across\n' +
         'in frustum ' + frustum.intersectsSphere(sphere) + '\n' +
-        'canvas     ' + canvas.width + ' x ' + canvas.height + '\n' +
+        'canvas     ' + (canvas as HTMLCanvasElement).width + ' x ' + (canvas as HTMLCanvasElement).height + '\n' +
         'renderer   ' + (renderer.getContext() ? 'webgl ok' : 'NO CONTEXT') + '\n' +
         'heroT      ' + (NEU.heroT === undefined ? '-' : NEU.heroT.toFixed(3)) + '\n' +
         'glass op   ' + (glassEl ? (glassEl.style.opacity || 'unset') : 'no element') + '\n' +
