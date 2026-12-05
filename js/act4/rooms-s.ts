@@ -31,7 +31,7 @@
     colours: { '#': '#2A2118', '.': '#3A2A1C', ',': '#5A4030', '=': '#1A1410' }
   });
 
-  function say(c, lines, cue) { c.say(lines, 'narr', cue); }
+  function say(c, lines, cue?) { c.say(lines, 'narr', cue); }
   function keyName(def) { return NEU.keys ? NEU.keys.label(def) : def; }
 
   /* A clearing, not a yard. Interior is one ground material; the rim is
@@ -72,13 +72,14 @@
     if (dir === 'north') return { x: 5, y: 1, face: 'down' };
     return { x: 5, y: 7, face: 'up' };
   }
+  function sp(...a: any[]): any;
   function sp() {
     var o = {}, i;
     for (i = 0; i < arguments.length; i++) o[arguments[i]] = spawn(arguments[i]);
     return o;
   }
-  function gate(dir, to, spawnName, extra) {
-    var e = { t: 'exit', to: to, spawn: spawnName, style: 'arch' };
+  function gate(dir, to, spawnName, extra?) {
+    var e: any = { t: 'exit', to: to, spawn: spawnName, style: 'arch' };
     if (dir === 'west') { e.x = 0; e.y = 4; }
     else if (dir === 'east') { e.x = 10; e.y = 4; }
     else if (dir === 'north') { e.x = 5; e.y = 0; }
@@ -93,7 +94,7 @@
   }
   /* Lockdown is a flag, read when the room is entered. chase.js
      swaps the entity list. The exo rooms are not the village. */
-  var villageBuild = false, VDEFS = {};
+  var villageBuild = false, VDEFS: any = {};
   function room(id, def) {
     if (villageBuild) { def.id = id; VDEFS[id] = def; return def; }
     var r = E.register(id, def);
@@ -121,7 +122,7 @@
     if (key.length === 1) key = key.toLowerCase();
     return key;
   }
-  function mount(id, hint, bg) {
+  function mount(id, hint, bg?) {
     var boxEl = document.createElement('div');
     boxEl.id = id;
     boxEl.setAttribute('role', 'dialog');
@@ -525,7 +526,7 @@
     landmarks: LANDMARKS,
     spawns: { west: { x: 1, y: 5, face: 'right' }, east: { x: 360, y: 5, face: 'left' },
       from_wex_savanna_01: { x: 150, y: 1, face: 'down' } },
-    entities: [{ t: 'savannafloor', x: 0, y: 0 }, { t: 'savannafx', x: 1, y: 8, roomSpan: true }]
+    entities: [{ t: 'savannafloor', x: 0, y: 0 } as any, { t: 'savannafx', x: 1, y: 8, roomSpan: true }]
       .concat(trees)
       .concat(LANDMARKS.map(function (m) { return prop(m.v, m.x, m.y); }))
       .concat([
@@ -764,7 +765,7 @@
   /* Flavour only. No story beat, no spoiler: one line per object, and a
      few NPCs who say something new on a second talk (R1, R4). Placed on
      free interior tiles so reach.mjs can prove every one is touchable. */
-  function fillFlavour(id, lines, talkers) {
+  function fillFlavour(id, lines, talkers?) {
     var def = VDEFS[id], rows = def.tiles.split('\n'), w = rows[0].length, h = rows.length;
     var used = {}, cands = [], i, key, x, y, c, n = 0, total = lines.length + (talkers || []).length;
     var protectedCells = [], j, dx, dy, near;
@@ -1153,8 +1154,8 @@
     }
     return exoFloor(rows);
   }
-  function exoBase() { return [{ t: 'exofloor', x: 0, y: 0 }]; }
-  function exoDress(ents) {
+  function exoBase(): any { return [{ t: 'exofloor', x: 0, y: 0 }]; }
+  function exoDress(ents): any {
     return exoBase().concat([
       { t: 'exoprop', v: 'eye', x: 1, y: 2 },
       { t: 'exoprop', v: 'holo', x: 20, y: 2 }], ents);
@@ -1269,7 +1270,7 @@
       stair: { x: 15, y: 2, face: 'down' }
     };
   }
-  function term(x, y, lines, extra) {
+  function term(x, y, lines, extra?) {
     var e = { t: 'exoterm', x: x, y: y, lines: lines }, k;
     for (k in extra || {}) e[k] = extra[k];
     return e;

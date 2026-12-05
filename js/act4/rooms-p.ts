@@ -553,7 +553,7 @@
     var AC, ac, o, g;
     if (reducedNow()) return;
     if (NEU.juice && NEU.juice.hit) NEU.juice.hit('medium');
-    AC = window.AudioContext || window.webkitAudioContext;
+    AC = window.AudioContext || (window as any).webkitAudioContext;
     if (!AC) return;
     try {
       ac = new AC();
@@ -672,7 +672,7 @@
     if (el && el.style) el.style.filter = on ? 'invert(1)' : '';
   }
   function drawBolt() {
-    var cv = document.getElementById('boltCanvas');
+    var cv: any = document.getElementById('boltCanvas');
     var ctx = cv && cv.getContext ? cv.getContext('2d') : null;
     var w = 640, h = 360, i, reduce = reducedNow(), a, flashNow, lit, y, s;
     if (!ctx) return;

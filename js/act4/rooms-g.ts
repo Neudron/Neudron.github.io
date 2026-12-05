@@ -69,8 +69,8 @@
                ',': '#1A2140', '=': '#222A4A', '_': '#2E3A66', '+': '#3E4E82', 'o': '#101426', 'v': '#04050C', 'w': '#0A1428' }
   });
 
-  function say(c, l, w) { c.say(l, w || 'narr'); }
-  function P(v, x, y, more) {
+  function say(c, l, w?) { c.say(l, w || 'narr'); }
+  function P(v, x, y, more?) {
     var e = { t: 'prizeprop', v: v, x: x, y: y };
     for (var k in more || {}) e[k] = more[k];
     return e;
@@ -113,7 +113,7 @@
     })(),
     entities: (function () {
       var doors = RANKS.map(function (r, n) { return { x: doorX(n), lock: 'rank:' + r, tint: TINT[n] }; });
-      var out = [{ t: 'prizefloor', v: 'g0', x: 0, y: 0, doors: doors }];
+      var out: any = [{ t: 'prizefloor', v: 'g0', x: 0, y: 0, doors: doors }];
       RANKS.forEach(function (r, n) {
         out.push({ t: 'exit', x: doorX(n), y: 2, to: 'g_' + n, spawn: 'default', style: STYLE[n], tint: TINT[n],
                    locked: 'rank:' + r, glowOpen: TINT[n], label: r,
@@ -231,13 +231,13 @@
   PRIZES.forEach(function (p, n) {
     var last = n === PRIZES.length - 1, set = SETS[n];
     var w = set.tiles[0].length, h = set.tiles.length, mid = (w - 1) / 2;
-    var spawns = { default: { x: mid, y: h - 2, face: 'up' } };
+    var spawns: any = { default: { x: mid, y: h - 2, face: 'up' } };
     if (last) spawns.stairs = { x: 1, y: 5, face: 'right' };
     E.register('g_' + n, {
       tileset: 'prize',
       tiles: rows(set.tiles),
       spawns: spawns,
-      entities: [{ t: 'prizefloor', v: 'g_' + n, x: 0, y: 0 }]
+      entities: ([{ t: 'prizefloor', v: 'g_' + n, x: 0, y: 0 }] as any)
         .concat(set.props)
         .concat([
           /* the prize: an npc in every way but its drawing */
