@@ -135,7 +135,7 @@ async function main() {
 
   const scene = await build({
     absWorkingDir: ROOT,
-    entryPoints: ['js/page/scene.js'],
+    stdin: { contents: readSource(path.join(ROOT, 'js/page/scene.ts')), resolveDir: path.join(ROOT, 'js/page'), sourcefile: 'js/page/scene.js', loader: 'js' },
     outdir: path.join(DIST, 'assets'),
     entryNames: 'scene.[hash]',
     chunkNames: 'scene-chunk-[hash]',

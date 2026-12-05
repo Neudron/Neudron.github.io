@@ -5,7 +5,7 @@
  * Exact counterpart to tests/run-all.mjs's regex gate: parses js/ sources
  * with acorn ecmaVersion 2020 (D4), so ANY syntax newer than ES2020 throws —
  * not just the tokens the regexes list (acorn sees real syntax, not comments or strings).
- * js/page/scene.js is excluded: it is the ES module holdout. In --check-skip
+ * js/page/scene.ts is excluded: it is the ES module holdout. In --check-skip
  * scratch mode the skip applies to every parse run (see probe below).
  *
  *   node scripts/check.mjs           # tracked files under js/ and cel-tiers/ (CI has no tests/ dir)
@@ -27,7 +27,7 @@ import * as acorn from 'acorn';
 import { readSource } from './lib/source.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const SKIP = new Set(['js/page/scene.js']);
+const SKIP = new Set(['js/page/scene.ts']);
 
 const MUST_THROW = {
   'logical assignment (ES2021)': 'var a = 1; a ||= 2;',
