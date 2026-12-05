@@ -84,8 +84,10 @@ let changed = 0;
 for (const file of walk(dir)) {
   if (file === libFile) continue;
   const src = fs.readFileSync(file, 'utf8');
-  if (!/(?:readFileSync|existsSync|statSync)\(/.test(src)) continue;
+  if (!/(?:readFileSync|existsSync|statSync|readFile)\(/.test(src)) continue;
   let out = src.replace(CALL, 'readSrc(').replace(EXISTS, 'srcExists(').replace(STAT, 'srcStat(');
+  out = out.replaceAll('fs.readFile(file,', 'fs.readFile(srcPath(file),')
+    .replaceAll('fs.readFile(f,', 'fs.readFile(srcPath(f),');
   out = out
     .replaceAll("fs.readdirSync(path.join(ROOT, 'js', 'act4')).filter(f => /^rooms-.*\\.js$/.test(f))",
       "listSrc(path.join(ROOT, 'js', 'act4')).filter(f => /^rooms-.*\\.js$/.test(f))")
