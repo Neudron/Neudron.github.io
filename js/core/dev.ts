@@ -151,7 +151,7 @@
            (typeof m.running === 'function' && !!m.running());
   }
 
-  var CMDS = {
+  var CMDS: any = {
     help: function () {
       log('sans   skip the whole sword errand, hand over the key');
       log('key    same thing, shorter');

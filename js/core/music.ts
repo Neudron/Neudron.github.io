@@ -560,7 +560,7 @@
   function bossPhase(b, n) {
     if (!TRACKS[b] || !TRACKS[b].boss) return;
     if (n < 0) { bossSec[b] = 'end'; return; }
-    var id = b + '.' + n, src = TRACKS[b], tr = {}, k;
+    var id = b + '.' + n, src = TRACKS[b], tr: any = {}, k;
     if (!TRACKS[id]) {
       for (k in src) tr[k] = src[k];
       tr.bpm = src.bpm + 6 * n;

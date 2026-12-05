@@ -41,7 +41,7 @@
   /* The in-memory copy is the truth while playing. localStorage is a
      mirror of it, not the other way round — so a storage failure
      degrades to "this session works, it just won't persist". */
-  var mem = blank();
+  var mem: any = blank();
   var ok = true;            // is storage usable at all
   var warned = false;
   var dirty = false, timer = null;
@@ -222,7 +222,7 @@
     }
   }
 
-  function write(now) {
+  function write(now?) {
     dirty = true;
     if (now) { flush(); return; }
     if (timer) return;                       // already scheduled
@@ -248,8 +248,8 @@
     return n === 1 || n === 2 || n === 3 ? 'neu.save.slot.' + n : null;
   }
 
-  function slot(n, load) {
-    var card = { n: n, empty: false, ok: false, meta: null };
+  function slot(n, load?) {
+    var card: any = { n: n, empty: false, ok: false, meta: null };
     try {
       var raw = store().getItem(slotKey(n));
       if (raw === null) { card.empty = true; card.ok = true; return card; }

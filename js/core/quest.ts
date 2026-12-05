@@ -280,7 +280,7 @@
   addEventListener('keydown', function (e) {
     if (e.key !== 'Tab') return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    var t = e.target;
+    var t: any = e.target;
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
     if (locked) return;
     if (!panel) return;

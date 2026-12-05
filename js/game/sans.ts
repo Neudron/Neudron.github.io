@@ -578,7 +578,7 @@
   var parts = [], praf = 0, plast = 0;
   var PAL = ['#3FBF6F', '#7CE07C', '#C9A227', '#EFEBE4'];
 
-  function burst(more) {
+  function burst(more?) {
     if (!pctx || calm()) return;
     var cx = pcv.width / 2, cy = pcv.height / 2;
     if (!more) parts = [];
@@ -653,7 +653,7 @@
 
   /* No face in FACE hides the portrait; it used to keep the previous
      speaker's, which is how narration and the witch wore Sans's. */
-  function setFace(who) {
+  function setFace(who?) {
     var src = FACE[who];
     if (tface) tface.hidden = !src;
     if (src && tfaceImg && tfaceImg.getAttribute('src') !== src) {
@@ -698,7 +698,7 @@
       }
     }, xHeld ? 8 : 42);
   }
-  function say(lines, who, cue) {
+  function say(lines, who?, cue?) {
     clearTimeout(xHoldTimer); xHoldTimer = null; xHeld = false; xDown = false;
     queue = lines.slice();
     talkCue = cue;
@@ -820,7 +820,7 @@
     var key = routedTalkKey(e);
     if (document.getElementById('confirmExit')) return;
     if (key !== 'x' || !NEU.tboxOpen || !NEU.tboxOpen() || NEU.activeMinigame) return;
-    var active = document.activeElement;
+    var active: any = document.activeElement;
     if (active && (/^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName) || active.isContentEditable)) return;
     e.preventDefault(); e.stopImmediatePropagation();
     if (e.repeat) return;
@@ -1526,7 +1526,7 @@
      which are the ones the player is most sure they got right.
      Targets report SCREEN positions while the key lives in document
      space, hence t.y + scrollY. */
-  function sweptInto(fromX, fromY, t, toX, toY) {
+  function sweptInto(fromX, fromY, t, toX?, toY?) {
     if (toX === undefined) { toX = kx; toY = ky; }
     return segDist(fromX, fromY, toX, toY, t.x, t.y + scrollY) <= t.r + 20;
   }
@@ -1926,7 +1926,7 @@
     return !!d && Math.hypot(e.clientX - d.x, e.clientY - d.y) >= TAP_SLOP;
   }
 
-  addEventListener('pointerup', function (e) {
+  addEventListener('pointerup', function (e: any) {
     var scrolled = wasScroll(e);
     /* A mouse click that did not travel is a pickup, the same as a tap on
        a finger. A drag still releases over sans as before. */
@@ -2111,7 +2111,7 @@
   var sleepHold = document.getElementById('sleepHold');
   var sleepSkip = document.getElementById('sleepSkip');
   var sleepBeatText = document.getElementById('sleepBeatText');
-  var sleepBeatProgress = document.getElementById('sleepBeatProgress');
+  var sleepBeatProgress: any = document.getElementById('sleepBeatProgress');
   var sleepBeatTimer = 0, sleepBeatStart = 0;
 
   function sleepBeatDone() {

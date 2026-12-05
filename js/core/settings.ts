@@ -129,7 +129,7 @@
 
   /* A letter typed into a field is not a mute. */
   function typing() {
-    var a = document.activeElement || {};
+    var a: any = document.activeElement || {};
     var ce = a.getAttribute ? a.getAttribute('contenteditable') : null;
     return /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName || '') ||
            a.isContentEditable === true || (ce !== null && ce !== 'false');
@@ -189,7 +189,7 @@
   /* A range, not a mute switch plus a level. Zero IS the mute, and one
      control that goes to zero is one thing to find rather than two
      that can disagree with each other. */
-  function slider(id, label, hint, get, set_, after, cfg) {
+  function slider(id, label, hint, get, set_, after?, cfg?) {
     cfg = cfg || {};
     var lo = cfg.min === undefined ? 0 : cfg.min;
     var hi = cfg.max === undefined ? 100 : cfg.max;
@@ -258,7 +258,7 @@
       'changes how hard the fights press you.';
   }
 
-  function paintDiff(v) {
+  function paintDiff(v?) {
     var rg = document.getElementById('settDiff');
     var fx = document.getElementById('settDiffFx');
     if (rg && v !== undefined) {
@@ -372,7 +372,7 @@
 
   var currentCat = 'config';
   var catBtns = [];
-  var panes = {};
+  var panes: any = {};
 
   function selectCategory(catName) {
     currentCat = catName;
@@ -794,7 +794,7 @@
      panel opens rather than trusting the markup. */
   function refresh() {
     if (!panel) return;
-    var rows = [
+    var rows: any = [
       ['settHints', state(K_HINTS)],
       ['settSound', !state(K_MUTE)],
       ['settHitstop',   state(K_STOP)],
@@ -907,7 +907,7 @@
      backquote, and comma needs both modifiers to be reachable by
      accident, exactly like the console. e.code because with the
      modifiers held the key value varies by layout. */
-  addEventListener('keydown', function (e) {
+  addEventListener('keydown', function (e: any) {
     /* A Leave prompt owns the keyboard: it is a capture listener of its own
        (engine.js confirmExit), and nothing here may open over it. */
     if (document.getElementById('confirmExit')) return;
@@ -924,7 +924,7 @@
     if (!open_ || !panel) return;
 
     var inPanes = false;
-    var node = document.activeElement;
+    var node: any = document.activeElement;
     while (node && node !== panel) {
       if (node.classList && (node.classList.contains('sett__panes') || node.classList.contains('sett__pane'))) {
         inPanes = true;
@@ -1042,7 +1042,7 @@
     if (!tb || tb.hidden) { note.style.bottom = '24px'; return; }
     note.style.bottom = Math.max(24, Math.round(innerHeight - tb.getBoundingClientRect().top + 12)) + 'px';
   }
-  function showNote(text, actions, onHide) {
+  function showNote(text, actions, onHide?) {
     hideNote();
     note = document.createElement('div');
     note.className = 'rmnote';
@@ -1067,7 +1067,7 @@
     /* The regular choice is lit and preselected, so a reflex Z or Enter keeps
        the game as made; the calm one is still one arrow away. Players were
        turning motion off by accident when no button had the cursor. */
-    var first = row.querySelector('.is-primary');
+    var first: any = row.querySelector('.is-primary');
     if (first) { try { first.focus({ preventScroll: true }); } catch (x) { first.focus(); } }
     row.addEventListener('keydown', function (e) {
       var bs = Array.prototype.slice.call(row.children), i = bs.indexOf(document.activeElement);
