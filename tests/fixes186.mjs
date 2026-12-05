@@ -6,6 +6,7 @@
    the reason: the final all-out has none by spec 3B; the summons and the
    transition are invulnerable set pieces with their own checks; the shadow
    flames fly a visible 32 f to their ringed burst point. */
+import { readSrc, srcExists, srcStat, srcPath } from './lib/src.mjs';
 import { JSDOM } from 'jsdom';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -14,7 +15,7 @@ import { seedRandom } from './lib/seed.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..');
-const HTML = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+const HTML = readSrc(path.join(ROOT, 'index.html'), 'utf8');
 const MODULES = [
   'core/quest.js', 'core/save.js', 'core/keys.js', 'core/juice.js', 'core/danmaku.js',
   'data/sheets.js', 'core/engine-look.js', 'core/engine-kinds.js', 'core/engine.js',
@@ -66,8 +67,8 @@ function boot(store) {
   if (store) for (const k of Object.keys(store)) w.localStorage.setItem(k, store[k]);
   for (const f of MODULES) {
     const p = path.join(ROOT, 'js', f);
-    if (!fs.existsSync(p)) { console.log('  !! missing ' + f); continue; }
-    try { w.eval(fs.readFileSync(p, 'utf8')); }
+    if (!srcExists(p)) { console.log('  !! missing ' + f); continue; }
+    try { w.eval(readSrc(p, 'utf8')); }
     catch (e) { console.log('  !! ' + f + ': ' + e.message); }
   }
   w.NEU.__w = w;

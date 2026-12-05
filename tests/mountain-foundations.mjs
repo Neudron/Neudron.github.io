@@ -2,6 +2,7 @@
  * These tests exercise the real js/core/plat.js movement controller.
  * They do NOT verify that any of the three authored rooms can be completed;
  * input recordings / real gameplay still required to pass the design gate. */
+import { readSrc, srcExists, srcStat, srcPath } from './lib/src.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -45,7 +46,7 @@ const realm = vm.createContext({
   setTimeout() {}, clearTimeout() {}, Date, Math, console
 });
 for (const rel of ['js/core/plat.js', 'js/act4/mountain.js', 'js/act4/look-mountain.js']) {
-  vm.runInContext(fs.readFileSync(path.join(root, rel), 'utf8'), realm, { filename: rel });
+  vm.runInContext(readSrc(path.join(root, rel), 'utf8'), realm, { filename: rel });
 }
 const neu = fakeWindow.NEU, p = neu.plat;
 assert.ok(p, 'platformer registered');

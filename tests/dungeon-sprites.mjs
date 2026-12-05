@@ -1,5 +1,6 @@
 /* Dungeon sprite rendering regression tests.
    Run: node tests/dungeon-sprites.mjs (no browser or extra dependencies). */
+import { readSrc, srcExists, srcStat, srcPath } from './lib/src.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -7,8 +8,8 @@ import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const lookSource = fs.readFileSync(path.join(ROOT, 'js/act4/look-dungeon.js'), 'utf8');
-const foesSource = fs.readFileSync(path.join(ROOT, 'js/act4/dgn-foes.js'), 'utf8');
+const lookSource = readSrc(path.join(ROOT, 'js/act4/look-dungeon.js'), 'utf8');
+const foesSource = readSrc(path.join(ROOT, 'js/act4/dgn-foes.js'), 'utf8');
 new vm.Script(lookSource);
 new vm.Script(foesSource);
 

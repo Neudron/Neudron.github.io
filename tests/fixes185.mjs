@@ -13,6 +13,7 @@
       heal 30 s, admin god / dmgMul / skip, combos in the pools, melee
       and fireball damage, rebound keys, save round-trip (sans, console,
       broken hero key), the 65 % zoom scale (the summoning hall is fixes48's). */
+import { readSrc, srcExists, srcStat, srcPath } from './lib/src.mjs';
 import { JSDOM } from 'jsdom';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -21,7 +22,7 @@ import { seedRandom } from './lib/seed.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..');
-const HTML = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+const HTML = readSrc(path.join(ROOT, 'index.html'), 'utf8');
 const MODULES = [
   'core/quest.js', 'core/save.js', 'core/keys.js', 'core/juice.js', 'core/danmaku.js',
   'data/sheets.js', 'core/engine-look.js', 'core/engine-kinds.js', 'core/engine.js',
@@ -73,8 +74,8 @@ function boot(store) {
   if (store) for (const k of Object.keys(store)) w.localStorage.setItem(k, store[k]);
   for (const f of MODULES) {
     const p = path.join(ROOT, 'js', f);
-    if (!fs.existsSync(p)) { console.log('  !! missing ' + f); continue; }
-    try { w.eval(fs.readFileSync(p, 'utf8')); }
+    if (!srcExists(p)) { console.log('  !! missing ' + f); continue; }
+    try { w.eval(readSrc(p, 'utf8')); }
     catch (e) { console.log('  !! ' + f + ': ' + e.message); }
   }
   w.NEU.__w = w;

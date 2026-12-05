@@ -21,6 +21,7 @@
        UNKNOWN. dist/ is public: the jar, its audio and its textures must not
        be there, and no audio file may appear under dist/img/. */
 
+import { readSrc, srcExists, srcStat, srcPath } from './lib/src.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -37,7 +38,7 @@ const ok = (n, c, d) => {
   else { fail++; console.log('  FAIL ' + n + (d !== undefined ? '  -> ' + JSON.stringify(d).slice(0, 400) : '')); }
 };
 const walk = (dir, out = [], root = dir) => {
-  if (!fs.existsSync(dir)) return out;
+  if (!srcExists(dir)) return out;
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     const p = path.join(dir, e.name);
     if (e.isDirectory()) walk(p, out, root); else out.push(path.relative(root, p).split(path.sep).join('/'));
@@ -62,15 +63,15 @@ const GROUPS = [
   { id: 'Week 4-only FNF arrow crop', path: 'img/act4/fan/fnf-week4/' }
 ];
 const inGroup = (file, p) => (p.endsWith('/') ? file.startsWith(p) : file === p);
-const fanFiles = fs.existsSync(FAN) ? walk(FAN).map((f) => 'img/act4/fan/' + f) : [];
+const fanFiles = srcExists(FAN) ? walk(FAN).map((f) => 'img/act4/fan/' + f) : [];
 
 console.log('\n1. CREDITS.md records every fan group as fan-use, not cleared');
-ok('img/act4/CREDITS.md exists', fs.existsSync(CREDITS));
-if (!fs.existsSync(CREDITS)) {
+ok('img/act4/CREDITS.md exists', srcExists(CREDITS));
+if (!srcExists(CREDITS)) {
   console.log('\nf0 failed, ' + pass + ' passed');
   process.exit(1);
 }
-const credits = fs.readFileSync(CREDITS, 'utf8');
+const credits = readSrc(CREDITS, 'utf8');
 const rows = credits.split('\n').filter((l) => /^\s*\|/.test(l));
 const rowFor = (p) => rows.filter((r) => r.includes(p));
 for (const g of GROUPS) {
@@ -104,8 +105,8 @@ ok('fan art is PNG only, no audio smuggled into img/',
   fanFiles.filter((f) => !/\.png$/i.test(f)).slice(0, 5));
 
 console.log('\n3. dist ships referenced fan art only, and nothing from the jar');
-ok('dist exists (run npm run build first)', fs.existsSync(DIST));
-if (fs.existsSync(DIST)) {
+ok('dist exists (run npm run build first)', srcExists(DIST));
+if (srcExists(DIST)) {
   const files = walk(DIST);
   const refs = fanRefs(ROOT);
   const wantedFan = fanFiles.filter((f) => isReferencedFan(f, refs));

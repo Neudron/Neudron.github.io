@@ -7,6 +7,7 @@
    This drives dark.js with a recording ctx, stands still for 30 frames and
    checks that each cache-hit frame clears the canvas before drawImage. */
 
+import { readSrc, srcExists, srcStat, srcPath } from './lib/src.mjs';
 import { JSDOM } from 'jsdom';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -43,7 +44,7 @@ w.HTMLCanvasElement.prototype.getContext = function () {
 };
 
 w.NEU = {};
-w.eval(fs.readFileSync(path.join(ROOT, 'js', 'game', 'dark.js'), 'utf8'));
+w.eval(readSrc(path.join(ROOT, 'js', 'game', 'dark.js'), 'utf8'));
 w.NEU.dark.open({ endless: false });
 for (let i = 0; i < 30 && queued; i++) {
   const f = queued; queued = null;
