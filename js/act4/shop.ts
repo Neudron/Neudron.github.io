@@ -382,7 +382,7 @@
         boardEl.appendChild(b);
       })(i);
     }
-    if (hadFocus && boardEl.children[sel]) boardEl.children[sel].focus();
+    if (hadFocus && boardEl.children[sel]) (boardEl.children[sel] as any).focus();
     else if (boardEl.children[sel] && boardEl.children[sel].scrollIntoView) boardEl.children[sel].scrollIntoView({ block: 'nearest' });
     draw();
   }
@@ -468,7 +468,7 @@
     last = 0;
     say('he goes behind the counter. the axe is back there.');
     if (typeof requestAnimationFrame === 'function') requestAnimationFrame(frame);
-    else setTimeout(function () { frame(Date.now()); }, 16);
+    else setTimeout(function () { (frame as any)(Date.now()); }, 16);
     draw();
   }
 
@@ -500,7 +500,7 @@
     tick(dt);
     if (!anim) return;
     if (typeof requestAnimationFrame === 'function') requestAnimationFrame(frame);
-    else setTimeout(function () { frame(Date.now()); }, 16);
+    else setTimeout(function () { (frame as any)(Date.now()); }, 16);
   }
 
   function open(step) {
@@ -516,7 +516,7 @@
     say(step === 0 ? FIRST_LINE : OPEN_LINE);
     render();
     /* Focus lands on the first row, where the cursor starts. */
-    var first = boardEl.children[0];
+    var first: any = boardEl.children[0];
     if (first) first.focus();
   }
 

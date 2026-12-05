@@ -88,7 +88,7 @@
     return pts;
   }
   function paths(level) {
-    var out = [MAIN], i;
+    var out: any = [MAIN], i;
     for (i = 0; i < BR.length; i++) if (level >= BR[i][0]) out.push(BR[i][1]);
     return out;
   }
@@ -503,7 +503,7 @@
        what makes three identical clicks read as something getting
        closer rather than a button being pressed three times. */
     if (!(NEU.settings && NEU.settings.muted)) try {      /* the Sound switch */
-      if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+      if (!actx) actx = new (window.AudioContext || (window as any).webkitAudioContext)();
       var a = actx;
       var o = a.createOscillator(), g = a.createGain(), t = a.currentTime;
       o.type = 'sawtooth';

@@ -57,7 +57,7 @@
   var elSay  = $('quizSay');
   var elEnd  = $('quizEnd');
   var beams  = wrap.querySelectorAll('.quiz__beam');
-  function lights(on) { for (var k = 0; k < beams.length; k++) beams[k].hidden = !on; }
+  function lights(on) { for (var k = 0; k < beams.length; k++) (beams[k] as any).hidden = !on; }
 
   var reduced = (window.NEU && window.NEU.motion) ? window.NEU.motion.reduced() : matchMedia('(prefers-reduced-motion: reduce)').matches;
   /* NEU.motion (motion.js) is the one source; it can change live. */
@@ -215,7 +215,7 @@
      shoot phase and Tenna's faux Round 3 both run with i at 20, so
      "i ran past the last question" is not the same thing. */
   var state = 'idle', ended = false, leaving = false;
-  var runRank = 'Z', bestRank = 'Z';
+  var runRank: any = 'Z', bestRank = 'Z';
   /* Dev/test only. The pacing between questions is most of what makes
      this feel like a game show, so it cannot be tuned down for real
      players — but a test that has to sit through twenty 1.5-second
@@ -307,7 +307,7 @@
      [data-s], placed in percentages of their 140x146 (or 72x56) box. */
   function mk(host) {
     if (!host) return null;
-    var e = document.createElement('i');
+    var e: any = document.createElement('i');
     e.style.cssText = 'position:absolute;display:none;background-repeat:no-repeat;image-rendering:pixelated';
     e.__k = '';
     host.appendChild(e);
@@ -370,7 +370,7 @@
      One full-screen canvas over the picture. Nothing spawns under
      reduced motion or with the reduce-particles switch on, and the
      pool is capped, so a perfect run cannot bury the screen. */
-  var fcv = $('quizFx');
+  var fcv: any = $('quizFx');
   var fg = fcv && fcv.getContext ? fcv.getContext('2d') : null;
   var bits = [], fxW = 0, fxH = 0, DPR = 1, fxDirty = false, flashes = [];
   var CONF = ['#FFD34E', '#FF8ACF', '#7BE38A', '#4FC3F7', '#FF4D6A', '#F4F0FF'];
@@ -662,7 +662,7 @@
       /* Put the caret on option A each question. Without it, Tab from
          the quit button is the only way to reach an answer, and the
          twelve-second timer runs while you look for it. */
-      if (elOpts.firstChild && elOpts.firstChild.focus) elOpts.firstChild.focus();
+      if (elOpts.firstChild && (elOpts.firstChild as any).focus) (elOpts.firstChild as any).focus();
     }
     span = limit();
     t = span;
@@ -880,7 +880,7 @@
      live" — so once the shoot phase had run, its key handler stayed
      armed for the rest of the session and ate every Enter on the end
      screen. That was the soft-lock at the end of the show. */
-  var cv = $('quizCanvas');
+  var cv: any = $('quizCanvas');
   var cx = cv ? cv.getContext('2d') : null;
   var soul = { x: 240, y: 210 }, dodgeTime = 0, dodgeHits = 0;
   var fires = [];

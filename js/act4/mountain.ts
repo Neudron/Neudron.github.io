@@ -28,7 +28,7 @@
     m7: [[4, 'dash right'], [4, 'right'], [4, 'jump right'], [4, ''], [4, 'jump right'], [4, 'dash right'], [4, 'jump right'], [12, 'right'], [4, 'dash right'], [8, 'right'], [4, 'right down melee'], [4, 'dash right'], [8, 'right'], [4, 'dash right'], [4, 'right'], [4, 'jump right']]
   };
 
-  function blank(w, h) {
+  function blank(w, h?) {
     var rows = [], y, x, s, width = w || W, height = h || H;
     for (y = 0; y < height; y++) {
       s = '';
@@ -116,7 +116,7 @@
     put(prefix, 10, floor - 1, 'l');
     put(prefix, 40, floor - 1, 'f');
     for (i = 0; i < oldRows.length; i++) rows.push(prefix[i] + oldRows[i]);
-    var ents = [
+    var ents: any = [
       cp(4, floor - 1, 'foot', base + 40),
       cp(44, floor - 1, 'ridge', base + 160),
       cp(76, floor - 1, 'lip', base + 280),
@@ -639,7 +639,7 @@
       drawLoop(c, layer('rays', raysCanvas), 640, 0.05, camX, a, 0);
       drawLoop(c, layer('hiClouds', highClouds), 640, 0.15, camX + drift * 2, a, 0);
       P.fr(c, 40, 18, 2, 2, '#F4D0E8'); P.fr(c, 180, 46, 1, 1, '#E7D4F4'); P.fr(c, 320, 28, 2, 1, '#D8E6FF'); P.fr(c, 460, 52, 1, 1, '#F8E7A8');
-      if (!window.NOFAR) drawLoop(c, layer('far', function () { return puffBank([[[70, 150, 28, 9], [100, 144, 24, 10], [132, 152, 26, 8]], [[330, 120, 30, 9], [362, 112, 24, 10], [394, 122, 26, 8]]], 0); }), 640, 0.3, camX + drift * 3, a, 0);
+      if (!(window as any).NOFAR) drawLoop(c, layer('far', function () { return puffBank([[[70, 150, 28, 9], [100, 144, 24, 10], [132, 152, 26, 8]], [[330, 120, 30, 9], [362, 112, 24, 10], [394, 122, 26, 8]]], 0); }), 640, 0.3, camX + drift * 3, a, 0);
       drawLoop(c, layer('mid', function () { return puffBank([[[200, 205, 34, 11], [236, 198, 28, 12], [270, 207, 30, 9]], [[500, 190, 30, 10], [530, 183, 24, 11], [558, 192, 26, 8]]], 0); }), 640, 0.6, camX + drift * 1.5, a, 0);
     }
     drawLoop(c, layer(evil ? 'ember' : 'sea', evil ? emberFloor : cloudSea), 640, evil ? 0.4 : 0.5, camX, a, 0);

@@ -65,7 +65,7 @@
   /* The soul is the cursor, and it is FREE: arrows move it
      over the whole panel (Shift slows it), Z / Enter / Space presses the
      button under it. Held keys, not keydown counts, same as quiz.js. */
-  var soul = null, sx = 0, sy = 0, held_ = {};
+  var soul = null, sx = 0, sy = 0, held_: any = {};
   var SOUL_SPEED = 240;
   function axis(neg, pos) { return (held_[pos] ? 1 : 0) - (held_[neg] ? 1 : 0); }
   function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }

@@ -188,7 +188,7 @@
     }
     return c;
   }
-  function bakeRails(only, body, top) {
+  function bakeRails(only?, body?, top?) {
     var c = mk(480, 270), g = c.getContext('2d'), i, y, s, cx, hw, rw, side, x0;
     for (i = (only === undefined ? 0 : only); i < (only === undefined ? 4 : only + 1); i++) {
       for (y = 64; y < 270; y++) {
@@ -516,7 +516,7 @@
       dead = false;
     }
   }
-  function step(dt, input) {
+  function step(dt, input?) {
     var up, down, jp, i, ev, p;
     if (!live) return null;
     /* ponytail: one fixed 60 Hz frame; kernel tick slices real time. */
@@ -582,12 +582,12 @@
     return getState();
   }
   function tick(dtMs) {
-    var acc = tick.acc || 0, n = 0;
+    var acc = (tick as any).acc || 0, n = 0;
     if (!live) return;
     if (NEU.juice && NEU.juice.frozen && NEU.juice.frozen()) { draw(); return; }
     acc += Math.min(0.25, Math.max(0, dtMs) / 1000);
     while (acc >= STEP && n < 8) { step(STEP); acc -= STEP; n++; }
-    tick.acc = acc;
+    (tick as any).acc = acc;
   }
   function replay(recording) {
     var old = NEU.kernel ? NEU.kernel.stack.slice() : null;

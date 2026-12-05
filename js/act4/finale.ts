@@ -218,7 +218,7 @@
     return Math.round(HAND_Y + (BEAM_TOP - HAND_Y) * u);
   }
   function drawBeam(bw, rm) {
-    var LAY = [['#3A1066', 40], ['#6A2ACC', 30], ['#7C5CFF', 22], ['#B892FF', 14], ['#F4ECFF', 6]];
+    var LAY: any = [['#3A1066', 40], ['#6A2ACC', 30], ['#7C5CFF', 22], ['#B892FF', 14], ['#F4ECFF', 6]];
     var x, i, cy, hh, wob, tap, x1 = HAND_X + bw;
     for (x = HAND_X; x < x1; x += 4) {
       cy = beamCY(x);

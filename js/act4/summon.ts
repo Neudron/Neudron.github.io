@@ -85,7 +85,7 @@
   function noShake() { var j = J(); return !NEU.juice || !!j.reduced || !!j.noShake; }
   function noFlash() { var j = J(); return !NEU.juice || !!j.reduced || !!j.noFlash; }
   function still() { var j = J(); return !!j.reduced; }
-  function sfx(n, a) { if (NEU.sfx && NEU.sfx[n]) return NEU.sfx[n](a); return null; }
+  function sfx(n, a?) { if (NEU.sfx && NEU.sfx[n]) return NEU.sfx[n](a); return null; }
   function clamp(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
   function tboxOpen() { return !!(NEU.tboxOpen && NEU.tboxOpen()); }
   function shake(amt) {
@@ -137,7 +137,7 @@
     g.fillStyle = col;
     g.fillRect(ox + Math.round(x) * S, oy + Math.round(y) * S, (w || 1) * S, (h || 1) * S);
   }
-  function ellipse(g, ox, oy, S, cx, cy, rx, ry, col, gap) {
+  function ellipse(g, ox, oy, S, cx, cy, rx, ry, col, gap?) {
     var n = Math.round(Math.PI * 2 * Math.max(rx, ry)), lx = null, ly = null;
     g.fillStyle = col;
     for (var i = 0; i < n; i++) {
@@ -149,7 +149,7 @@
       g.fillRect(ox + x * S, oy + y * S, S, S);
     }
   }
-  function line(g, ox, oy, S, x0, y0, x1, y1, col, gap) {
+  function line(g, ox, oy, S, x0, y0, x1, y1, col, gap?) {
     var n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) | 0;
     g.fillStyle = col;
     for (var i = 0; i <= n; i++) {
@@ -204,7 +204,7 @@
     return b;
   }
   /* at (ox, oy) = where the layer's (0,0) lands on screen, scale S */
-  function blit(g, b, ox, oy, S, col) {
+  function blit(g, b, ox, oy, S, col?) {
     if (b.cv && !slow) g.drawImage(b.cv, ox + b.x0 * S, oy + b.y0 * S, b.w * S, b.h * S);
     else b.paint(g, ox, oy, S, col || '#FFFFFF');
   }
@@ -382,7 +382,7 @@
   /* the dormant rings' colour walks a 9-step ramp, so the composed
      bitmap is rebuilt only when the beat crosses a step; the key is a
      number (no string per frame) */
-  var CCOLS = ['', '', '', '', '', '', ''];
+  var CCOLS: any = ['', '', '', '', '', '', ''];
   function circleColours(st, lit, now) {
     var beat = pulse(now, 0.4 + near * 0.8), li = Math.round(clamp(near * (0.4 + 0.6 * beat)) * 8);
     var dim = st === 'cracked' ? '#2E2830' : R_DIM[li];
@@ -419,7 +419,7 @@
       g.scale(z, z); g.translate(-(ox + CX * S), -(oy + CY * S));
     }
     var st = circleState(), lit = st === 'lit' ? dbg.rings : 0;
-    var cols = circleColours(st, lit, now);
+    var cols: any = circleColours(st, lit, now);
     var bm = slow ? null : circleBitmap(st, cols, cols.key);
     if (!bm) { drawCircleSlow(g, ox, oy, S, st, lit, cols); }
     else {
@@ -462,7 +462,7 @@
   /* ── bloodstone cracks ─────────────────────────────────────────── */
   /* painter: cols = [shadow, glow]; the black line goes down first, the
      glow line (and its branch) over it, per segment */
-  function paintCracks(g, ox, oy, S, cols, e, glowPaint) {
+  function paintCracks(g, ox, oy, S, cols, e, glowPaint?) {
     var seed = e.x * 31 + e.y * 7;
     var x = (e.x + 0.5) * TILE - 10, y = (e.y + 0.5) * TILE;
     for (var i = 0; i < 6; i++) {
@@ -1162,7 +1162,7 @@
   /* an ember cools as it dies: white-gold, orange, red, ember-brown */
   var EMBER_COL = ['#7A0A0E', '#FF2A14', '#FF7A2A', '#FFE0A0'];
   /* re-seeds `m` in place (no allocation per respawn) */
-  function newEmber(spread, m) {
+  function newEmber(spread, m?) {
     m = m || {};
     var s, col = run && dbg.erupted > 0 && Math.random() < 0.65;
     if (col) {
@@ -1410,7 +1410,7 @@
      stretched from the top of the screen to her feet */
   function beamLayer() {
     return bake('beam', -14, 0, 28, 1, function (g2, ox, oy, S2, c, hh) {
-      var H = hh || 1, B = [[14, '#5A0008'], [10, '#A0101A'], [6, '#FF4A1A'], [2, '#FFD0A0']];
+      var H = hh || 1, B: any = [[14, '#5A0008'], [10, '#A0101A'], [6, '#FF4A1A'], [2, '#FFD0A0']];
       for (var i = 0; i < 4; i++) { g2.fillStyle = B[i][1]; g2.fillRect(ox - B[i][0] * S2, oy, B[i][0] * 2 * S2, H); }
     });
   }

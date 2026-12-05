@@ -149,7 +149,7 @@
   /* The feet on screen, in CSS px: the engine draws world px at
      (px - cam) * SCALE, scaled into the canvas box. */
   function onScreen() {
-    var cv = document.getElementById('engCanvas'), r = cv.getBoundingClientRect(), E = NEU.engine;
+    var cv: any = document.getElementById('engCanvas'), r = cv.getBoundingClientRect(), E = NEU.engine;
     var k = E.SCALE * r.width / cv.width, p = E.api.player, c = E.debug.cam;
     return { x: r.left + (p.x - c.x) * k, y: r.top + (p.y - c.y) * k, k: k };
   }
@@ -169,7 +169,7 @@
     return el;
   }
   /* Web Animations where there is one; otherwise the end frame at once. */
-  function tween(el, frames, ms, delay, easing) {
+  function tween(el, frames, ms, delay?, easing?) {
     if (!el.animate) { var last = frames[frames.length - 1]; for (var k in last) el.style[k] = last[k]; return; }
     el.animate(frames, { duration: ms, delay: delay || 0, easing: easing || 'ease-out', fill: 'both' });
   }
@@ -385,7 +385,7 @@
         dog.classList.remove('is-leave', 'is-in');
       }, 400 + 520);
     }
-    var sleepDog = document.querySelector('.sleep__dog');
+    var sleepDog: any = document.querySelector('.sleep__dog');
     if (sleepDog) sleepDog.hidden = true;
     var chair = document.getElementById('armchair');
     if (chair) { chair.hidden = false; requestAnimationFrame(function () { chair.classList.add('is-in'); }); }
@@ -429,7 +429,7 @@
   if (NEU.save && NEU.save.flagged('dog_gone')) {
     var _dog = document.getElementById('dog');
     if (_dog) _dog.hidden = true;
-    var _sleepDog = document.querySelector('.sleep__dog');
+    var _sleepDog: any = document.querySelector('.sleep__dog');
     if (_sleepDog) _sleepDog.hidden = true;
   }
   if (NEU.save && NEU.save.flagged('sans_sits')) {
