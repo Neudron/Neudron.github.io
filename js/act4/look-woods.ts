@@ -72,12 +72,12 @@
     s = { cv: cv, w: w, h: h, ax: ax, ay: ay };
     sprites[key] = s;
     if (!g) return s;
-    var R = function (x, y, ww, hh, c) { g.fillStyle = c; g.fillRect(ax + x, ay + y, ww, hh); };
+    var R: any = function (x, y, ww, hh, c) { g.fillStyle = c; g.fillRect(ax + x, ay + y, ww, hh); };
     R.g = g; R.ax = ax; R.ay = ay;
     fn(R, g);
     return s;
   }
-  function blit(g, s, d, dx, dy) {
+  function blit(g, s, d, dx?, dy?) {
     if (!s || !s.cv) return;
     var S = d.S, sm = g.imageSmoothingEnabled;
     g.imageSmoothingEnabled = false;
@@ -106,7 +106,7 @@
   }
   /* a live flame at screen px: three stepped tongues and a hot core */
   var FIRE = ['#8A2A10', '#E4602A', '#FFB347', '#FFF2C4'];
-  function flame(g, x, y, S, size, now, seed, pal) {
+  function flame(g, x, y, S, size, now, seed, pal?) {
     var p = pal || FIRE, f = still() ? 1 : (((now / 85) | 0) + seed) % 4, w = [0, 1, 2, 1][f];
     var s = size || 1;
     g.fillStyle = p[0]; g.fillRect(x - 2 * s * S, y - (3 + w) * s * S, 4 * s * S, (3 + w) * s * S);
@@ -124,7 +124,7 @@
     c = { cv: cv, anim: [] };
     paints[room.id] = c;
     if (!g) return c;
-    var R = function (x, y, w, h, col) { g.fillStyle = col; g.fillRect(x, y, w, h); };
+    var R: any = function (x, y, w, h, col) { g.fillStyle = col; g.fillRect(x, y, w, h); };
     R.g = g;
     try { painter(R, g, room, c); } catch (err) { if (window.console) console.warn('[neu] paint', room.id, err); }
     return c;
@@ -149,7 +149,7 @@
   }
 
   /* ── skins: a look for a logic-bearing entity ───────────────────── */
-  var skins = {};
+  var skins: any = {};
   function installSkins() {
     if (KK.__roomSkins) return;
     KK.__roomSkins = true;
@@ -195,7 +195,7 @@
     if (!g) return cv;
     g.fillStyle = '#06040C'; g.globalAlpha = alpha; g.fillRect(0, 0, cv.width, cv.height);
     g.globalCompositeOperation = 'destination-out';
-    var R = function (x, y, w, h, col) { g.fillStyle = col; g.fillRect(x, y, w, h); };
+    var R: any = function (x, y, w, h, col) { g.fillStyle = col; g.fillRect(x, y, w, h); };
     for (var i = 0; i < lamps.length; i++) {
       var L0 = lamps[i], cx = Math.round(L0.x), cy = Math.round(L0.y), r = L0.r;
       var bands = [1, 0.74, 0.5];
@@ -228,7 +228,7 @@
     g.imageSmoothingEnabled = sm;
   }
 
-  var A = NEU.roomArt = {
+  var A: any = NEU.roomArt = {
     hash: hash, mkCanvas: mkCanvas, sprite: sprite, blit: blit, stamp: stamp, blob: blob,
     flame: flame, roomOf: roomOf, roomPaint: roomPaint, shadeFor: shadeFor, drawShade: drawShade, drawPaint: drawPaint, W: W, still: still,
     skins: skins, installSkins: installSkins,
@@ -402,7 +402,7 @@
     var cv = mkCanvas(64, 64), g = cv.getContext && cv.getContext('2d');
     if (!g) return cv;
     var rows = ['####', '####', '####', '####'], room = { grid: rows, w: 4, h: 4 };
-    var R = function (x, y, w, h, col) { g.fillStyle = NEU.engineLook.shade(col, level); g.fillRect(x, y, w, h); };
+    var R: any = function (x, y, w, h, col) { g.fillStyle = NEU.engineLook.shade(col, level); g.fillRect(x, y, w, h); };
     for (var y = 0; y < 4; y++) for (var x = 0; x < 4; x++) wallCell(R, g, room, x, y);
     return cv;
   };
@@ -444,7 +444,7 @@
   }
 
   /* the painters, by room id */
-  var PAINT = {
+  var PAINT: any = {
     a1_clearing: function (R, g, room, c) {
       paintWoods(R, g, room, c, { extra: function (R2, g2) {
         moonPool(R2, g2, 10 * T + 8, 7 * T + 4, 54, 36);
@@ -761,7 +761,7 @@
     if (!g) return c;
     /* the bounds of every rect painted into cv, for the blit box below */
     var bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
-    var R = function (x, y, w, h, col) {
+    var R: any = function (x, y, w, h, col) {
       g.fillStyle = col; g.fillRect(x, y, w, h);
       var lx = Math.min(x, x + w), ly = Math.min(y, y + h), hx = Math.max(x, x + w), hy = Math.max(y, y + h);
       if (lx < bx0) bx0 = lx;

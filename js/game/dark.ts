@@ -20,7 +20,7 @@
   var NEU = window.NEU = window.NEU || {};
 
   var wrap = document.getElementById('dk');
-  var cv   = document.getElementById('dkCanvas');
+  var cv: any   = document.getElementById('dkCanvas');
   if (!wrap || !cv) { NEU.dark = { open: function () {}, close: function () {} }; return; }
   var ctx = cv.getContext ? cv.getContext('2d') : null;
   if (!ctx) { NEU.dark = { open: function () {}, close: function () {} }; return; }
@@ -191,7 +191,7 @@
      the corner rather than a drawing of one. */
   var mode = 'dark';
   var running = false, last = 0;
-  var px = 420, py = 380, keys = {};
+  var px = 420, py = 380, keys: any = {};
   var talks = 0, through = false, fixed = false;
   var found = false;
   var face = 'down', walked = 0, moving = false;
@@ -235,7 +235,7 @@
   ];
 
   /* the one textbox on the site, never a canvas copy of it */
-  function say(s, cue) { if (NEU.talk) NEU.talk([s], 'narr', cue); }
+  function say(s, cue?) { if (NEU.talk) NEU.talk([s], 'narr', cue); }
 
   function layout() {
     var dpr = 1;   /* pixel art, smoothing off: a 2x backing store is 4x the fill for nothing */
@@ -246,7 +246,7 @@
   }
   addEventListener('resize', function () { if (running) layout(); });
 
-  function near(o, r) {
+  function near(o, r?) {
     return Math.hypot(px - (o.x + o.w / 2), py - (o.y + o.h / 2)) < (r || 92);
   }
   /* In walk mode the target is the real switch element, so its box is
@@ -256,7 +256,7 @@
     var el = document.getElementById('lightsToggle');
     return el ? el.getBoundingClientRect() : null;
   }
-  function onSwitch(r) {
+  function onSwitch(r?) {
     r = r || swRect();
     if (!r) return false;
     var m = 26;
@@ -485,7 +485,7 @@
   }
 
   /* D5/D6: shockwave; oldest drops at 8 */
-  function ringAdd(x, y, col, r0, r1, dur, s) {
+  function ringAdd(x, y, col, r0, r1, dur, s?) {
     if (rings.length >= 8) rings.shift();
     rings.push({ x: x, y: y, col: col, t0: performance.now(), dur: dur, r0: r0, r1: r1, s: s ? 1 : 0 });
   }
@@ -746,7 +746,7 @@
 
     for (var pl = 0; pl < LANDMARKS.length; pl++) {
       if (!lit[pl]) continue;
-      var PL = LANDMARKS[pl], pr = [160, 100, 50], pa = [0.10, 0.18, 0.28];
+      var PL = LANDMARKS[pl], pr = [160, 100, 50], pa: any = [0.10, 0.18, 0.28];
       if (far(PL.x - camX, PL.y - camY, w, h)) continue;
       ctx.fillStyle = PL.col;
       for (var q = 0; q < 3; q++) {
@@ -818,7 +818,7 @@
       var pcx = (PQ.x - camX) | 0, pcy = (PQ.y - camY) | 0;
       if (pr2 < 0) {
         var kp = age / PULSE.tele;
-        var pa = calm ? 0.6 : Math.max(0, Math.min(kp / 0.08, 1, (0.75 - kp) / 0.48));
+        var pa: any = calm ? 0.6 : Math.max(0, Math.min(kp / 0.08, 1, (0.75 - kp) / 0.48));
         ctx.globalAlpha = 0.9 * pa; ctx.fillStyle = HZ_COL; frame(pcx, pcy, PULSE.r0, 3);
         ctx.globalAlpha = 0.9; pulseGap(PQ.side, pcx, pcy, PULSE.r0, 5, true);
       } else {
@@ -938,7 +938,7 @@
     ctx.globalAlpha = 1;
   }
 
-  function prompt(x, y, col) {
+  function prompt(x, y, col?) {
     ctx.fillStyle = col || CYAN;
     ctx.font = '16px "Determination Mono","Pixelify Sans",monospace';
     ctx.textAlign = 'center';

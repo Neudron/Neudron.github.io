@@ -834,7 +834,7 @@
      room. Each keeps only its own columns, so a facade that runs past its
      seam is cut there and does not paint over the next street. */
   function clipTo(P, dx, dy, x0, x1) {
-    var Q2 = function (x, y, w, h, col) {
+    var Q2: any = function (x, y, w, h, col) {
       var a = Math.round(x) + dx, b = a + Math.round(w);
       if (a < x0) a = x0;
       if (b > x1) b = x1;
@@ -905,7 +905,7 @@
     }
   }
 
-  var ROOMS = {
+  var ROOMS: any = {
     d_city: { w: 67, h: 14, paint: paintCity },
     e1_hall: { w: 20, h: 8, paint: function (P) { paintHall(P, 1, 320); } },
     e2_hall: { w: 14, h: 8, paint: function (P) { paintHall(P, 2, 224); } },
@@ -960,7 +960,7 @@
     QG.globalAlpha = 1;
   }
 
-  var ANIM = {
+  var ANIM: any = {
     d1_street: function (g, now, S, ox, oy) {
       var mv = !still();
       /* the neon: lit, with one short stutter every few seconds */
@@ -1040,7 +1040,7 @@
   ANIM.e1_hall = ANIM.e2_hall = ANIM.e3_hall = ANIM.hall;
   /* d_city: each street's overlays, moved to its place in the room */
   ANIM.d_city = function (g, now, S, ox, oy) {
-    var parts = [['d1_street', 0, 16], ['d2_alley', 384, 32], ['d3_square', 672, 0]];
+    var parts: any = [['d1_street', 0, 16], ['d2_alley', 384, 32], ['d3_square', 672, 0]];
     for (var i = 0; i < parts.length; i++) {
       var sx = ox + parts[i][1] * S, sy = oy + parts[i][2] * S;
       qset(g, sx, sy, S);

@@ -100,7 +100,7 @@
   function mag(c, x, y, w, h) { c.fillStyle = MAG; c.fillRect(x | 0, y | 0, w, h); c.fillStyle = MAGD; c.fillRect(x | 0, (y | 0) + h - 1, w, 1); c.fillRect((x | 0) + w - 1, y | 0, 1, h); }
   /* Source frame in pixels; flip and rotation share the exact frame centre.
      Never sample outside an atlas or interpolate pixel art. */
-  function cut(c, k, fx, fy, w, h, x, y, flip, rot) {
+  function cut(c, k, fx, fy, w, h, x, y, flip?, rot?) {
     var im = sheet(k), iw = im && (im.naturalWidth || im.width), ih = im && (im.naturalHeight || im.height);
     if (!im || fx < 0 || fy < 0 || fx + w > iw || fy + h > ih) { mag(c, x, y, w, h); return false; }
     c.save();
@@ -320,7 +320,7 @@
     });
   }
   function backdrop(c, cx, cy, L, now, a) {
-    var hz = 15 * T - cy, k, x, w = 640, layers = [['far', '#1A1230', 150, 40, 1, 0.2, 0], ['near', '#0B0716', 170, 24, 3, 0.5, 1]], q, cv;
+    var hz = 15 * T - cy, k, x, w = 640, layers: any = [['far', '#1A1230', 150, 40, 1, 0.2, 0], ['near', '#0B0716', 170, 24, 3, 0.5, 1]], q, cv;
     c.fillStyle = '#05030A'; c.fillRect(a.x0, a.y0, a.x1 - a.x0, a.y1 - a.y0);
     if (hz <= a.y0) return;
     for (k = 0; k < SKY.length; k++) { c.fillStyle = SKY[k]; c.fillRect(a.x0, Math.floor(a.y0 + k * (hz - a.y0) / SKY.length), a.x1 - a.x0, Math.ceil((hz - a.y0) / SKY.length) + 1); }

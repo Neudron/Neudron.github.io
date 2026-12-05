@@ -184,7 +184,7 @@
   }
   /* a lab terminal: cabinet, dead or live screen, keypad. `lit` keeps a
      readable panel; the blink is 0.7 s so it stays under 3 Hz. */
-  function term(g, x, y, S, t, lit) {
+  function term(g, x, y, S, t, lit?) {
     var w, h, x0, y0, on, i;
     S = S || 1;
     w = 14 * S; h = 20 * S;

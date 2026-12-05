@@ -178,13 +178,13 @@
   }
 
   /* registries filled per room below */
-  var PAINT = {};     /* v -> function (P, room, st, e) : the static room */
-  var STATE = {};     /* v -> function (e) : a key; a change repaints */
-  var POST = {};      /* v -> function (g, w, h, st) : once, after PAINT */
-  var ANIM = {};      /* v -> function (g, o, S, now, room, e) : per frame,
+  var PAINT: any = {};     /* v -> function (P, room, st, e) : the static room */
+  var STATE: any = {};     /* v -> function (e) : a key; a change repaints */
+  var POST: any = {};      /* v -> function (g, w, h, st) : once, after PAINT */
+  var ANIM: any = {};      /* v -> function (g, o, S, now, room, e) : per frame,
                          skipped entirely under reduced motion */
-  var PROP = {};      /* v -> { w, h, ax, ay, paint(P), anim(g, x, y, S, now, e), light(e), solid } */
-  var NPCART = {};    /* v -> same shape as PROP, for prizenpc */
+  var PROP: any = {};      /* v -> { w, h, ax, ay, paint(P), anim(g, x, y, S, now, e), light(e), solid } */
+  var NPCART: any = {};    /* v -> same shape as PROP, for prizenpc */
 
   var roomCache = {};
   function roomCanvas(e, room) {
@@ -894,7 +894,7 @@
     anim: function (g, x, y, S, now) {
       /* the fish, hanging in the air where the water should be */
       var t = still() ? 0 : now / 700;
-      var fish = [[16, 11, '#E4A64A'], [26, 8, '#FF7A5A'], [22, 15, '#E4C46A']];
+      var fish: any = [[16, 11, '#E4A64A'], [26, 8, '#FF7A5A'], [22, 15, '#E4C46A']];
       for (var i = 0; i < 3; i++) {
         var f = fish[i], b = Math.round(Math.sin(t + i * 2) * 1);
         var fx = x + (f[0] - 25) * S, fy = y + (f[1] - 37 + b) * S;
