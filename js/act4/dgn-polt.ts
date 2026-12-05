@@ -194,7 +194,7 @@
   function side() { return hx() < b.x ? 1 : -1; }                    /* (target.X < npc.X).ToDirectionInt() */
 
   /* ── the boss ─────────────────────────────────────────────────────── */
-  var AIS = {};   /* other fights for other tiers register here (dgn-polt-death.js) */
+  var AIS: any = {};   /* other fights for other tiers register here (dgn-polt-death.js) */
   function useDeath() { return !!(AIS.death && NEU.boss && (NEU.boss.tier === 'bot' || NEU.boss.tier === 'easy')); }
   function newBoss() {
     var hp = NEU.boss && NEU.boss.hp ? NEU.boss.hp(BASE_HP) : BASE_HP, i, legs = [];
@@ -222,7 +222,7 @@
     if (b.vy < tvy) { b.vy += acc; if (b.vy < 0 && tvy > 0) b.vy += acc; } else if (b.vy > tvy) { b.vy -= acc; if (b.vy > 0 && tvy < 0) b.vy -= acc; }
   }
   function look() { b.rot = ang(b.x, b.y, hx(), hy()) + PI / 2; }
-  function teleport(x, y, withTelegraph) {   /* TeleportToPosition :452 */
+  function teleport(x, y, withTelegraph?) {   /* TeleportToPosition :452 */
     var i, l;
     if (withTelegraph) for (i = 0; i < 6; i++) { fxs.push({ k: 'ring', x: b.x, y: b.y, r: 30, t: 0, d: 24 + i * 2 }); fxs.push({ k: 'ring', x: x, y: y, r: 30, t: 0, d: 24 + i * 2 }); }
     b.x = x; b.y = y;
@@ -238,7 +238,7 @@
     shots.push(o); return o;
   }
   function vis(x, y, vx, vy, life, kind, cyan) { return add({ k: 'nrs', x: x, y: y, vx: vx, vy: vy, r: k(16), life: life, dmg: 0, cyan: cyan, cf: 1, ex: 0 }); }
-  function vortex(x, y, vx, vy, max) { return add({ k: 'vortex', x: x, y: y, vx: vx, vy: vy, r: k(14), life: 300, max: max || 27 * K, rot: 0 }); }
+  function vortex(x, y, vx, vy, max?) { return add({ k: 'vortex', x: x, y: y, vx: vx, vy: vy, r: k(14), life: 300, max: max || 27 * K, rot: 0 }); }
   function ecto(x, y, vx, vy, fall, life) { return add({ k: 'ecto', x: x, y: y, vx: vx, vy: vy, r: Math.max(3, k(9)), life: life, fall: fall, hue: rnd(), trail: [] }); }
   function ring(cx, cy, factor, gapRad, ccw) {   /* the Asgore ring: SpinningSoul x (24 - gap) */
     var n = DATA.attacks.AsgoreRingSoulAttack.soulsPerRing, off = rnd() * TAU, i, a, rad = k(1520);
@@ -326,7 +326,7 @@
   }
   function graze(s) { GZ.x = s.x + OXP; GZ.y = s.y + OYP; GZ.r = s.r; GZ.grazed = !!s.grazed; kit.graze(GZ); s.grazed = GZ.grazed; }   /* the kit reads world px */
   function heroHit(x, y, r) { return Math.abs(hx() - x) < P.hw + r && Math.abs(hy() - y) < P.hh / 2 + r; }
-  function hurtHero(n, dir, fromBox) {
+  function hurtHero(n, dir, fromBox?) {
     var h = hero();
     if (h.dead > 0 || h.inv > 0 || P.replaying() || b.done || (fb.on && !fromBox)) return;
     lastDir = dir || sgn(hx() - b.x) || 1;
@@ -338,7 +338,7 @@
      The hero is held where he stands (P.setHold), a box opens over the screen with the shared soul (danmaku.js: red soul, 8-way,
      X dashes with i-frames, Shift focuses) and the patterns play out inside it. Close the box and the hero walks on. */
   var dm = NEU.danmaku;
-  var fb = { on: false, AX: 0, AY: 0, AW: 0, AH: 0, F: null, shots: [], keys: {}, t: 0, sc: 1, pulse: 0, prevDash: false };
+  var fb: any = { on: false, AX: 0, AY: 0, AW: 0, AH: 0, F: null, shots: [], keys: {}, t: 0, sc: 1, pulse: 0, prevDash: false };
   function wantBox() { return !!(b && !b.done && (b.atk === 'AsgoreRingSoulAttack' || b.atk === 'DesperationAttack')); }
   function syncBox() { if (wantBox() && !fb.on) boxOpen(); else if (!wantBox() && fb.on) boxClose(); }
   /* the pop: the soul leaves the hero and the box opens round it (POP_N frames, ease-out-back), then BREATH frames of quiet with the attack held at its first
@@ -353,7 +353,7 @@
     if (P.setHold) P.setHold(true);
     h0 = hero(); if (h0) h0.inv = Math.max(h0.inv || 0, (POP_N + BREATH + 6) / 60);
   }
-  function boxClose(silent) {
+  function boxClose(silent?) {
     var h;
     if (!fb.on) return;
     if (!silent && !P.replaying() && !P.reduced()) { fb.outT = OUT_N; fb.outR = fbRect(); }   /* the box folds back into the hero (drawn only) */
@@ -843,7 +843,7 @@
   function step(dt) {
     var i, f;
     if (P.replaying()) return false;
-    if (state === 'idle') { watch(); if (state !== 'active') return false; }
+    if (state === 'idle') { watch(); if ((state as any) !== 'active') return false; }
     bb.clock += dt;
     if (!b) return true;
     frame++;

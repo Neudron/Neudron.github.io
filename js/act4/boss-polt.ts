@@ -35,7 +35,7 @@
 
   var wrap = document.getElementById('polt');
   if (!wrap) { NEU.polt = { open: function () {} }; return; }
-  var cv = document.getElementById('poltCanvas');
+  var cv: any = document.getElementById('poltCanvas');
   var ctx = cv && cv.getContext ? cv.getContext('2d') : null;
   if (!ctx) { NEU.polt = { open: function () {} }; return; }
   var msg = document.getElementById('poltMsg');
@@ -81,7 +81,7 @@
 
   var running = false, last = 0, t = 0, dying = 0;
   var AX = 0, AY = 0, AW = 0, AH = 0;
-  var px = 0, py = 0, keys = {}, hp = MAXHP, inv = 0;
+  var px = 0, py = 0, keys: any = {}, hp = MAXHP, inv = 0;
   var bullets = [], hooks = [], legs = [];
   var autoN = 0, assistSet = { left: false, right: false, up: false, down: false };
   /* Assistant-owned directions last one frame only. Dropping them before the
@@ -98,7 +98,7 @@
      fallback keeps the fight whole in harnesses that load its files by
      hand instead of through index.html. */
   var attackWarns = (NEU.poltFx && NEU.poltFx.warns) || [];
-  var attackFrameAcc = 0, kit = null, bossTarget = { kind: 'boss' }, cloneTarget = { kind: 'clone' }, phase = 1, bossHP = 900, bossMax = 900;
+  var attackFrameAcc = 0, kit = null, bossTarget: any = { kind: 'boss' }, cloneTarget: any = { kind: 'clone' }, phase = 1, bossHP = 900, bossMax = 900;
   var phaseWanted = 0, lastAttack = null;   /* phase gate waits for the outgoing volley */
   var bx = 0, by = 0, bz = 0, charging = 0, glow = 0, nextCharge = 0;
   var TELE = 24 / 60;                    /* hook telegraph: 24 frames before a hook can hit */
@@ -144,7 +144,7 @@
        floating TP strip (#tphud: bottom 24px + 80px tall, plus an 8px gap)
        Only when the strip is actually shown: jsdom boots without tphud.js
        and must keep the original arena geometry. */
-    var strip = document.getElementById('tphud');
+    var strip: any = document.getElementById('tphud');
     if (strip && !strip.__vjWatch && typeof MutationObserver !== 'undefined') {
       strip.__vjWatch = true;
       new MutationObserver(function () { if (!wrap.hidden && !strip.hidden) layout(); })
@@ -547,7 +547,7 @@
      through the punish window. */
   function plateLabel() { return !bossHurtable() ? 'INVULNERABLE' : (vuln > 0 ? 'VULNERABLE' : null); }
   var STRIKE_CD = 0.18, lastHit = -1;   /* game seconds between strikes */
-  function tryHit(target, amount) {
+  function tryHit(target?, amount?) {
     if (!running || t - lastHit < STRIKE_CD) return;
     lastHit = t;
     /* The clone check has to come before the boss-range guard: the
@@ -738,7 +738,7 @@
      mistaken for a logic bug and costs an hour. */
   /* One blitter for the whole site, in data/sheets.js. The local copy
      this replaces was the third of three identical image caches. */
-  function drawSheet(key, x, y, scale, glowKeys, rot, frame) {
+  function drawSheet(key, x, y, scale, glowKeys, rot, frame?) {
     if (!NEU.sheetDraw) return false;
     return NEU.sheetDraw(ctx, key, x, y, {
       scale: scale, glowKeys: glowKeys, rot: rot, frame: frame, now: performance.now()
@@ -1024,7 +1024,7 @@
     tints[k] = c;
     return c;
   }
-  function putTint(c, x, y, s, dx, dy) {
+  function putTint(c, x, y, s, dx?, dy?) {
     if (!c) return;
     var w = (c.width * s) | 0, h = (c.height * s) | 0;
     ctx.drawImage(c, Math.round(x) - (w >> 1) + (dx || 0), Math.round(y) - (h >> 1) + (dy || 0), w, h);
@@ -1117,7 +1117,7 @@
     }
 
     /* depth sort: him, the clone, four hooks */
-    var things = [{ x: bx, y: by, z: bz, kind: 'body' }];
+    var things: any[] = [{ x: bx, y: by, z: bz, kind: 'body' }];
     if (clone) things.push({ x: clone.x, y: clone.y, z: 20, kind: 'clone' });
     hooks.forEach(function (h) { things.push({ x: h.x, y: h.y, z: 0, kind: 'hook', warn: h.warn }); });
     things.sort(function (a, b) { return a.z - b.z; });

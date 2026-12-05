@@ -25,7 +25,7 @@
   var lastHist = [];       /* the last run's attack log, kept for debug.history after reset */
   var cur = null;          /* the running attack: { name, fn, st } */
   var acc = 0, K = 0.35;   /* frame accumulator; arena px per Terraria px */
-  var ATK = {};
+  var ATK: any = {};
 
   /* one tier read for this module. The live page loads core/boss.js; a
      standalone harness that loads only this file still lands on NEU.diff. */
@@ -75,7 +75,7 @@
     }
   }
   /* the laser's segment this frame (a sweeping one moves from sw[0] to sw[1]) */
-  function laserSeg(l, fr) {
+  function laserSeg(l, fr?) {
     var x = l.x, y = l.y, u;
     if (fr === undefined) fr = G.fr;
     if (l.sw) { u = clamp((fr - l.at) / (l.end - l.at), 0, 1); x = lerp(l.sw[0], l.sw[1], u); }
@@ -165,7 +165,7 @@
     if (b) fx().mine.push(b);
     return b;
   }
-  function ringRamp(x, y, n, sp, a0, gapAt, gapN) {
+  function ringRamp(x, y, n, sp, a0, gapAt?, gapN?) {
     A.boom(x, y);
     for (var i = 0; i < n; i++) {
       if (gapN && ((i - gapAt) % n + n) % n < gapN) continue;
@@ -173,7 +173,7 @@
     }
   }
   /* a shake with a budget: one kick per 8 f, none while a louder beat owns the screen */
-  function kick(tier, loud) {
+  function kick(tier, loud?) {
     var F = fx();
     if (F.loud && !loud) return;
     if (G.fr - F.shk < 8) return;
@@ -208,7 +208,7 @@
     return p.fl;
   }
   /* two counter-rotating blits of the cached flare, stretched along travel */
-  function twinFlare(ctx, x, y, s, rot, a, p) {
+  function twinFlare(ctx, x, y, s, rot, a, p?) {
     var im = flareImg(p);
     if (!im) return;
     ctx.globalAlpha = a;
@@ -361,7 +361,7 @@
      (LightSlashTelegraph.cs:103-106). Positions are analytic from the
      birth frame, so nothing ticks them. Math.random, not RNG: the look
      must not move the pattern stream. */
-  function sparks(x, y, n, a, spread, sp, r0) {
+  function sparks(x, y, n, a, spread, sp, r0?) {
     var F = fx(), P = F.parts || (F.parts = []), q, i;
     if (rm()) n = Math.ceil(n / 3);
     for (i = 0; i < n; i++) {
@@ -424,7 +424,7 @@
     for (var i = 0; i < m.length; i++) if (m[i].fuse > 1 / 3) m[i].fuse = 1 / 3;
   }
   /* a big beat: owns the screen (lesser cues and kicks go quiet), dims it */
-  function loud(on, dark) { var F = fx(); F.loud = on; F.darkTo = on ? (dark || 0.5) : 0; }
+  function loud(on, dark?) { var F = fx(); F.loud = on; F.darkTo = on ? (dark || 0.5) : 0; }
 
   /* ── the attacks ──────────────────────────────────────────────────
      Each takes its state `st` (st.f is the frame into this attack, st.n a
@@ -1602,7 +1602,7 @@
     return b;
   }
   /* a fixed column of fire (a geyser at a landing spot, a pillar) */
-  function column(x, half, top, at, life, kind) {
+  function column(x, half, top, at, life, kind?) {
     var b = { kind: kind || 'geyser', x0: x, x: x, vx: 0, at: at, end: at + life, w: half,
               y0: top, y1: A.AY + A.AH, side: 0 };
     G.bones.push(b);
@@ -2388,7 +2388,7 @@
   }
 
   /* the soul at (x, y) is in a live column / on a live beam segment: hurtCheck's own tests, and the test hook's */
-  function boneHit(bo, x, y, bx) { return Math.abs(x - (bx === undefined ? bo.x : bx)) < bo.w + 3.2 && y > bo.y0 - 3.2 && y < bo.y1 + 3.2; }
+  function boneHit(bo, x, y, bx?) { return Math.abs(x - (bx === undefined ? bo.x : bx)) < bo.w + 3.2 && y > bo.y0 - 3.2 && y < bo.y1 + 3.2; }
   function laserHit(s, x, y) { return segDist(x, y, s.x0, s.y0, s.x1, s.y1) < 7; }
   /* a hazard that holds the soul hurts her: the beam, the lasers, the bolts in
      their strike, the rend rifts. The hit itself is boss-scal's (shield,
@@ -3057,7 +3057,7 @@
     } catch (e) { p.gc = false; }
     return p.gc;
   }
-  function drawBeam(ctx, x0, y0, ang, len, w, t, phase, pal, free) {   /* free: no arena to clip against (the dungeon kit's BRIMSTONE) */
+  function drawBeam(ctx, x0, y0, ang, len, w, t, phase, pal, free?) {   /* free: no arena to clip against (the dungeon kit's BRIMSTONE) */
     var p = BEAM_PAL[pal] || BEAM_PAL.brim, op = ctx.globalCompositeOperation, calm = rm();
     var clk = p.fx && !calm && typeof performance !== 'undefined' ? performance.now() / 1000 : 0;
     var fr = G ? G.fr : 0, tp = free ? { x: x0 + Math.cos(ang) * len, y: y0 + Math.sin(ang) * len } : rayTip(x0, y0, ang), i, s, k = 1, D = len, im;

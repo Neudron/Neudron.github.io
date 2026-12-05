@@ -43,7 +43,7 @@
   };
 
   var wrap = document.getElementById('bh');          // reuses the room's canvas
-  var cv   = document.getElementById('bhCanvas');
+  var cv: any   = document.getElementById('bhCanvas');
   if (!wrap || !cv) { NEU.scal = { open: function () {}, TUNE: TUNE }; return; }
   var ctx = cv.getContext ? cv.getContext('2d') : null;
   if (!ctx) { NEU.scal = { open: function () {}, TUNE: TUNE }; return; }
@@ -67,7 +67,7 @@
 
 
   var running = false, last = 0, t = 0, lastDt = 1 / 60;
-  var px = 0, py = 0, keys = {}, hp = MAXHP, inv = 0;
+  var px = 0, py = 0, keys: any = {}, hp = MAXHP, inv = 0;
   var assisting = false, assistSet = { left: false, right: false, up: false, down: false };
   /* Assistant-owned directions last one frame only. Dropping them before the
      guard keeps the guard reading real player keys, so the planner re-fires. */
@@ -198,7 +198,7 @@
   /* A bullet's look: its own `look`, else its tag. spin is how the
      source's PreDraw turns the art: +PI/2 for art that points up, 0 for
      art that points right, null for art that never turns. */
-  var LOOK = {
+  var LOOK: any = {
     arrow: { key: 'scalArrow', sc: 0.6, spin: Math.PI / 2, glow: '#FF2A1A' },
     flame: { key: 'scalFlame', sc: 0.5, spin: null, glow: '#FF4A8A' },
     demon: { key: 'scalDemon', sc: 0.6, spin: 0, glow: '#FF3A2A' },
@@ -380,7 +380,7 @@
   /* The soul's shots: cyan-white soul fire, never SCal's sheets. A
      white core in a diamond, a cyan trail of particles behind it, a
      cyan ring where it lands. */
-  var rings = [];
+  var rings: any[] = [];
   function shotRing(x, y, big) { if (rings.length > 16) rings.shift(); rings.push({ x: x, y: y, t: 0, big: big }); }
   /* minis: cheap. A 3-dot trail read off the velocity (no history array),
      one glow and a 2 px ember that jitters 1 px (still under reduced motion) */
@@ -458,7 +458,7 @@
     var op = ctx.globalCompositeOperation;
     ctx.globalCompositeOperation = 'lighter';
     ctx.lineCap = 'round';
-    var LAY = [['30,70,255', 16, 0.35], ['64,224,255', 9, 0.6], ['255,255,255', 3, 0.95]];
+    var LAY: any = [['30,70,255', 16, 0.35], ['64,224,255', 9, 0.6], ['255,255,255', 3, 0.95]];
     for (var s = 7; s >= 0; s--) {
       var a1 = lead - s * 0.16, a0 = Math.max(sw.ang - SPAN, a1 - 0.5);
       if (a1 <= a0) continue;
@@ -652,7 +652,7 @@
   /* the desperation's staged look (tint under her, fog and stage-name card over the frame) is danmaku.stageLook;
      the numbers are here. lv escalates through auraK (it includes the desperation stage). The fog is the original
      outside the arena; inside it the same gradient is laid at TUNE.fogArena, its edge capped at TUNE.fogArenaMax. */
-  var LOOK = { tint: { rgb: '120,18,0', base: 0.03, per: 0.025, max: 0.24 },
+  var LOOK: any = { tint: { rgb: '120,18,0', base: 0.03, per: 0.025, max: 0.24 },
                fog: { rgb: '20,0,2', r0: 0.62, rStep: 0.07, a0: 0.45, aStep: 0.1, maxLv: 6, arena: 0, arenaMax: 0 } };
   function look(layer, ak, w, h) {
     if (!dm.stageLook) return;
@@ -727,7 +727,7 @@
       dm.soul.stamp(ctx, rows, cx, cy, s, col);
       return;
     }
-    var h = rows.length, w = rows[0].length;
+    var h: any = rows.length, w = rows[0].length;
     var x0 = (cx - w * s / 2) | 0, y0 = (cy - h * s / 2) | 0;
     ctx.fillStyle = col;
     for (var r = 0; r < h; r++) for (var c = 0; c < w; c++)
@@ -1675,7 +1675,7 @@
      the forcefield border, a dark rim, a brimstone line and a hot inner
      edge, breathing at 0.3 Hz (still under reduced motion). */
   function frame() {
-    var w = VW, h = VH;
+    var w = VW, h: any = VH;
     for (var i = 0; i < 4; i++) {
       var g = 40 + i * 28;
       ctx.fillStyle = 'rgba(110,12,22,0.14)';
@@ -1761,7 +1761,7 @@
   var HUD_TICKS = [0.75, 0.45, 0.25];
 
   function draw(now) {
-    var w = VW, h = VH;
+    var w = VW, h: any = VH;
     ctx.fillStyle = COL.void_; ctx.fillRect(0, 0, w, h);
     /* Everything between begin/end is shaken as one image. The draw
        code below has no idea it is happening, which is what keeps the
@@ -2010,7 +2010,7 @@
     /* the key hint (#bhMsg) sits on the same line; it steps aside while
        she is talking so the two never print over each other */
     var talking = !!(line && now - lineT < 5200);
-    var kh = keysHint || (keysHint = document.querySelector('#bh .bh__keys'));
+    var kh: any = keysHint || (keysHint = document.querySelector('#bh .bh__keys'));
     if (kh && kh.__v !== talking) { kh.__v = talking; kh.style.visibility = talking ? 'hidden' : ''; }
     if (talking) {
       ctx.fillStyle = COL.bone;
@@ -2038,7 +2038,7 @@
       }
       /* hearts */
       for (var q = 0; q < hearts.length; q++) {
-        var h = hearts[q];
+        var h: any = hearts[q];
         ctx.beginPath(); ctx.arc(h.x, h.y, 18, 0, Math.PI * 2); ctx.stroke();
       }
       /* sepulcher */
@@ -2067,7 +2067,7 @@
   /* one options object for every sprite: sheetDraw reads it before it
      returns and keeps nothing, so the same object serves each call */
   var SPR = { scale: 1, rot: 0, glow: false, col: 0, frame: 0, alpha: undefined, glowKeys: undefined, now: 0 };
-  function sprite(key, x, y, scale, rot, glow, col, frame, alpha, glowKeys) {
+  function sprite(key, x, y, scale, rot, glow?, col?, frame?, alpha?, glowKeys?) {
     if (!NEU.sheetDraw) return false;
     SPR.scale = scale; SPR.rot = rot; SPR.glow = glow; SPR.col = col; SPR.frame = frame;
     SPR.alpha = alpha; SPR.glowKeys = glowKeys; SPR.now = performance.now();
@@ -2087,7 +2087,7 @@
      used now, the cost shown in TP orange when it can, and the reason
      shown in grey when it cannot. cost: the TP share it spends (for the
      gauge's preview). */
-  var STRIP = [
+  var STRIP: any = [
     { name: 'HEAL', icon: 'heal', col: '#5CF08C', cost: 0,
       ok: function () { return healsOn && hp < MAXHP && healCd <= 0; },
       tag: function () { return 'FREE'; },
@@ -2563,7 +2563,7 @@
     if (NEU.talk && NEU.talk.close) NEU.talk.close();
     if (NEU.kernel && NEU.kernel.current() === 'scal') NEU.kernel.pop();
     F.pops = []; endPh();
-    var kh = document.querySelector('#bh .bh__keys');
+    var kh: any = document.querySelector('#bh .bh__keys');
     if (kh) { kh.__v = false; kh.style.visibility = ''; }
     clearSched();
     scalWormReady = false;

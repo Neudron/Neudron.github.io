@@ -16,7 +16,7 @@
     heals: function () { return true; } };
   var wrap = document.getElementById('exo');
   if (!wrap) { NEU.exo = { open: function () {}, state: {} }; return; }
-  var cv = document.getElementById('exoCanvas');
+  var cv: any = document.getElementById('exoCanvas');
   var ctx = cv && cv.getContext ? cv.getContext('2d') : null;
   var pickEl = document.getElementById('exoPick');
   var vulnEl = document.getElementById('exoVuln');
@@ -29,7 +29,7 @@
   var REDUCE = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   var F = NEU.danmaku && NEU.danmaku.fight ? NEU.danmaku.fight(400, 300) : { x: 400, y: 300, fx: 0, fy: -1 };
   var box = { AX: 20, AY: 20, AW: 760, AH: 500 };
-  var mechs = {};
+  var mechs: any = {};
   var bodies = {
     thanatos: { id: 'thanatos', x: 0, y: 0, r: 28 },
     ares: { id: 'ares', x: 0, y: 0, r: 40 },
@@ -68,7 +68,7 @@
     else { box.AX = 20; box.AY = 40; box.AW = 760; box.AH = 480; }
     /* keep the arena floor above the floating TP strip (#tphud: bottom 24px + 80px tall + 8px gap)
        Only when the strip is shown; jsdom boots without tphud.js. */
-    var strip = document.getElementById('tphud');
+    var strip: any = document.getElementById('tphud');
     if (strip && !strip.__vjWatch && typeof MutationObserver !== 'undefined') {
       strip.__vjWatch = true;
       new MutationObserver(function () { if (!wrap.hidden && !strip.hidden) layout(); })
@@ -584,7 +584,7 @@
     var buttons = pickEl.getElementsByTagName('button');
     for (i = 0; i < buttons.length; i++) {
       buttons[i].addEventListener('click', function (e) {
-        pick(e.currentTarget.getAttribute('data-mech'));
+        pick((e.currentTarget as any).getAttribute('data-mech'));
       });
     }
   }

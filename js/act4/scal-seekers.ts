@@ -52,7 +52,7 @@
     return p;
   }
   /* one blitter call site, mirroring scal-worm's */
-  function sprite(key, x, y, scale, rot, now, glowKeys) {
+  function sprite(key, x, y, scale, rot, now, glowKeys?) {
     if (!NEU.sheetDraw || !ctx) return false;
     return NEU.sheetDraw(ctx, key, x, y, {
       scale: scale, rot: rot, now: now, glowKeys: glowKeys
