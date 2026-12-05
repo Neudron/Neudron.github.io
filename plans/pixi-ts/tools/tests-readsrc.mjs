@@ -84,7 +84,7 @@ let changed = 0;
 for (const file of walk(dir)) {
   if (file === libFile) continue;
   const src = fs.readFileSync(file, 'utf8');
-  if (!/(?:readFileSync|existsSync|statSync|readFile)\(/.test(src)) continue;
+  if (!/(?:readFileSync|existsSync|statSync|readFile|readdirSync\(path\.join\(ROOT, 'js')/.test(src)) continue;
   let out = src.replace(CALL, 'readSrc(').replace(EXISTS, 'srcExists(').replace(STAT, 'srcStat(');
   out = out.replaceAll(`  fs.readFile(file, (err, data) => {
     if (err) { res.writeHead(404); return res.end(); }
@@ -102,6 +102,25 @@ for (const file of walk(dir)) {
       "const js = listSrc(path.join(ROOT, 'js')).map(f => read('js/' + f)).join('\\n');")
     .replaceAll("const roomFiles = fs.readdirSync(path.join(ROOT, 'js', 'act4')).filter(f => /^rooms-.*\\.js$/.test(f));",
       "const roomFiles = listSrc(path.join(ROOT, 'js', 'act4')).filter(f => /^rooms-.*\\.js$/.test(f));");
+  out = out
+    .replace("const jsFiles = walk(path.join(ROOT, 'js')).filter(f => f.endsWith('.js')).sort();",
+      "const jsFiles = listSrc(path.join(ROOT, 'js')).map(f => path.join(ROOT, 'js', f)).sort();")
+    .replace(/  const all = \[\];\n  \(function walk\(dir\) \{[\s\S]*?\n  \}\)\(path\.join\(ROOT, 'js'\)\);/,
+      "  const all = listSrc(path.join(ROOT, 'js')).map(f => 'js/' + f);")
+    .replace(/const core = fs\.readdirSync\(path\.join\(ROOT, 'js\/core'\)\)\.filter\(f => f\.endsWith\('\.js'\)\)\s*\.map\(f => 'js\/core\/' \+ f\);/,
+      "const core = listSrc(path.join(ROOT, 'js/core')).map(f => 'js/core/' + f);")
+    .replace(/const ALL_JS = [\s\S]*?;(?=\n\n\/\* `NEU\.sheetSources)/,
+      "const ALL_JS = listSrc(path.join(ROOT, 'js')).map(f => ({ f, s: read(f) }));")
+    .replace(/const jsFiles = \[\];\n\(function walk\(dir, rel\) \{[\s\S]*?\n\}\)\(path\.join\(ROOT, 'js'\), ''\);\njsFiles\.sort\(\);/,
+      "const jsFiles = listSrc(path.join(ROOT, 'js'));")
+    .replace(/function walk\(dir, out\) \{\n  for \(const e of fs\.readdirSync\(dir, \{ withFileTypes: true \}\)\) \{\n    const p = path\.join\(dir, e\.name\);\n    if \(e\.isDirectory\(\)\) walk\(p, out\);\n    else if \(e\.name\.endsWith\('\.js'\)\) out\.push\(p\);\n  \}\n  return out;\n\}\n/,
+      '')
+    .replace("const js = walk(path.join(ROOT, 'js'), []);",
+      "const js = listSrc(path.join(ROOT, 'js')).map(f => path.join(ROOT, 'js', f));")
+    .replace(/const walk = \(d, o = \[\]\) => \{[^\n]*\};\nconst setters = walk\(path\.join\(ROOT, 'js'\)\)([^\n]*);/,
+      "const setters = listSrc(path.join(ROOT, 'js')).map(f => path.join(ROOT, 'js', f))$1;")
+    .replace(/const walk = \(d, o = \[\]\) => \{[^\n]*\};\nconst hits = walk\(path\.join\(ROOT, 'js'\)\)([^\n]*);/,
+      "const hits = listSrc(path.join(ROOT, 'js')).map(f => path.join(ROOT, 'js', f))$1;");
   let rel = path.relative(path.dirname(file), libFile).split(path.sep).join('/');
   if (!rel.startsWith('.')) rel = './' + rel;
   const names = out.includes('listSrc(') ? 'readSrc, srcExists, srcStat, srcPath, listSrc' : 'readSrc, srcExists, srcStat, srcPath';
