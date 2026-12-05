@@ -7,8 +7,8 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { stripTypeScriptTypes } from 'node:module';
 import { fanRefs, isReferencedFan } from './lib/fan-refs.mjs';
+import { readSource } from './lib/source.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = path.join(ROOT, 'dist');
@@ -18,7 +18,7 @@ const exists = async (p) => { try { await fs.access(p); return true; } catch { r
 
 const SHELL = [
   'js/core/motion.js', 'js/data/data.js', 'js/page/main.js', 'js/page/stars.js',
-  'js/core/quest.js', 'js/core/save.js', 'js/core/keys.js', 'js/core/glyph.js', 'js/core/juice.js', 'js/core/rand.ts','js/core/kernel.js', 'js/core/tune.js', 'js/core/diff.js', 'js/core/boss.js',
+  'js/core/quest.js', 'js/core/save.js', 'js/core/keys.js', 'js/core/glyph.js', 'js/core/juice.js', 'js/core/rand.js','js/core/kernel.js', 'js/core/tune.js', 'js/core/diff.js', 'js/core/boss.js',
   'js/game/sword.js', 'js/game/sans.js', 'js/core/music.js', 'js/core/perf.js',
   'js/core/settings.js', 'js/core/menu.js', 'js/core/dev.js'
 ];
@@ -64,8 +64,7 @@ function assertNoGeneratedOriginal(label, s) {
 async function concat(files) {
   const parts = [];
   for (const f of files) {
-    const src = await read(f);
-    parts.push('/* ' + f + ' */\n' + (f.endsWith('.ts') ? stripTypeScriptTypes(src) : src));
+    parts.push('/* ' + f + ' */\n' + readSource(path.join(ROOT, f)));
   }
   return parts.join('\n;\n');
 }

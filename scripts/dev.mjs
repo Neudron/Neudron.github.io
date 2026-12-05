@@ -19,7 +19,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { stripTypeScriptTypes } from 'node:module';
+import { readSource, tsTwin } from './lib/source.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.env.PORT || 3000);
@@ -101,13 +101,14 @@ const server = http.createServer((req, res) => {
   let p = decodeURIComponent(url.split('?')[0]);
   if (p === '/') p = '/index.html';
   const f = path.join(ROOT, p);
-  if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) {
+  const ts = tsTwin(f); // renamed x.js → x.ts: serve the type-stripped text under the .js URL
+  if (!f.startsWith(ROOT) || !fs.existsSync(ts || f) || fs.statSync(ts || f).isDirectory()) {
     res.writeHead(404, { 'content-type': 'text/plain' }); res.end('not found'); return;
   }
   const ext = path.extname(f).toLowerCase();
-  if (ext === '.ts') { // TypeScript source: browsers get the type-stripped JS
+  if (ts || ext === '.ts') { // TypeScript source: browsers get the type-stripped JS
     res.writeHead(200, { 'content-type': MIME['.js'], 'cache-control': 'no-store' });
-    res.end(stripTypeScriptTypes(fs.readFileSync(f, 'utf8')));
+    res.end(readSource(ts || f));
     return;
   }
   res.writeHead(200, { 'content-type': MIME[ext] || 'application/octet-stream', 'cache-control': 'no-store' });

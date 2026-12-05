@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /*
- * check.mjs — Phase 0.5 ES5 syntax gate (strangler plan).
+ * check.mjs — syntax gate, ES2020 (D4).
  *
  * Exact counterpart to tests/run-all.mjs's regex gate: parses js/ sources
- * with acorn ecmaVersion 5, so ANY non-ES5 syntax throws — not just the
- * tokens the regexes list (acorn sees real syntax, not comments or strings).
+ * with acorn ecmaVersion 2020 (D4), so ANY syntax newer than ES2020 throws —
+ * not just the tokens the regexes list (acorn sees real syntax, not comments or strings).
  * js/page/scene.js is excluded: it is the ES module holdout. In --check-skip
  * scratch mode the skip applies to every parse run (see probe below).
  *
@@ -14,39 +14,38 @@
  * npm run check. Wired into .github/workflows/deploy.yml between Install
  * and Build, so a bad commit fails before the artifact is built.
  *
- * Self-test on every invocation: the 6 rejection snippets below MUST throw
- * under ecmaVersion 5. If an acorn upgrade ever loosens ES5 mode, check
- * fails loudly instead of silently admitting syntax run-all's regexes miss.
+ * Self-test on every invocation: the rejection snippets below MUST throw
+ * under ecmaVersion 2020 and the accepted snippet MUST parse. If an acorn
+ * upgrade ever shifts the mode, check fails loudly instead of silently
+ * admitting syntax run-all's regexes miss.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { stripTypeScriptTypes } from 'node:module';
 import * as acorn from 'acorn';
+import { readSource } from './lib/source.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SKIP = new Set(['js/page/scene.js']);
 
 const MUST_THROW = {
-  'arrow function': 'go(() => {});',
-  'let/const': 'let x = 1;',
-  'class': 'class A {}',
-  'template literal': 'var s = `t`;',
-  'optional chain': 'var x = a?.b;',
-  'call trailing comma': 'go(a, b,);',
+  'logical assignment (ES2021)': 'var a = 1; a ||= 2;',
+  'numeric separator (ES2021)': 'var n = 1_000;',
+  'class static block (ES2022)': 'class A { static { } }',
+  'private field (ES2022)': 'class A { #x = 1; }',
 };
-const parseES5 = (src) => acorn.parse(src, { ecmaVersion: 5, sourceType: 'script' });
+const parseES2020 = (src) => acorn.parse(src, { ecmaVersion: 2020, sourceType: 'script' });
 
 /* ── self-test: every snippet must throw under ecmaVersion 5 ─────────── */
 const selfFail = [];
 for (const [name, src] of Object.entries(MUST_THROW)) {
-  try { parseES5(src); selfFail.push(`${name}: acorn accepted non-ES5 syntax`); } catch { /* ok */ }
+  try { parseES2020(src); selfFail.push(`${name}: acorn accepted syntax newer than ES2020`); } catch { /* ok */ }
 }
-try { parseES5('function f(a, b) { var c = a + b; return c; } f(1, 2);'); }
-catch (e) { selfFail.push(`plain ES5 rejected by acorn: ${e.message}`); }
+try { parseES2020('var f = (a, b,) => a?.b ?? `t`; class B { m() { let c = f; return c; } }'); }
+catch (e) { selfFail.push(`ES2020 syntax rejected by acorn: ${e.message}`); }
 if (selfFail.length) {
-  console.error('check: acorn ES5 self-test FAILED — results below are void');
+  console.error('check: acorn ES2020 self-test FAILED — results below are void');
   for (const l of selfFail) console.error('  ' + l);
   process.exit(2);
 }
@@ -74,11 +73,10 @@ for (const { file, missing } of rels) {
   if (missing) { errors.push(`${file}: missing`); continue; }
   if (!/\.(js|ts)$/.test(file) || SKIP.has(file)) continue;
   let src;
-  try { src = fs.readFileSync(path.join(ROOT, file), 'utf8'); }
+  try { src = readSource(path.join(ROOT, file)); } // .ts → type-stripped JS
   catch (e) { errors.push(`${file}: ${e.message}`); continue; }
-  if (file.endsWith('.ts')) src = stripTypeScriptTypes(src); // ES5 gate runs on the emitted JS
   checked++;
-  try { parseES5(src); }
+  try { parseES2020(src); }
   catch (e) {
     /* "Redefinition of property": acorn's EC5 enforces 2009 strict dup-key
        rules that engines stopped enforcing (ES2015 Annex B; verified on
@@ -99,4 +97,4 @@ if (errors.length) {
   for (const l of errors) console.error('  ' + l);
   process.exit(1);
 }
-console.log(`check: ${checked} file${checked === 1 ? '' : 's'} parsed ES5-clean`);
+console.log(`check: ${checked} file${checked === 1 ? '' : 's'} parsed ES2020-clean`);
