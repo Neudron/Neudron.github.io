@@ -31,6 +31,7 @@ import crypto from 'node:crypto';
 import vm from 'node:vm';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { listSources, readSource } from './lib/source.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, '.parity', 'baseline.json');
@@ -44,7 +45,8 @@ function gitOut(args) {
 }
 function sourcing(ref) {
   if (!ref) return {
-    readText: (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8'),
+    readText: (rel) => rel.startsWith('js/') && rel.endsWith('.js')
+      ? readSource(path.join(ROOT, rel)) : fs.readFileSync(path.join(ROOT, rel), 'utf8'),
     readBin: (rel) => fs.readFileSync(path.join(ROOT, rel)),
     list: (prefixes) => fsList(prefixes),
   };
@@ -68,6 +70,10 @@ function fsList(prefixes) {
   for (const dir of prefixes) {
     const root = path.join(ROOT, dir);
     if (!fs.existsSync(root)) continue;
+    if (dir === 'js') {
+      out.push(...listSources(root).map((name) => path.posix.join(dir, name)));
+      continue;
+    }
     const walk = (d) => {
       const rel = path.relative(ROOT, d);
       if (fs.statSync(d).isFile()) { out.push(rel.split(path.sep).join('/')); return; }
@@ -240,7 +246,7 @@ const bypSort = (arr) => {
 function scanRegJs(S, re, keep, errors) {
   const out = [];
   for (const rel of S.list(['js'])) {
-    if (!rel.endsWith('.js')) continue;
+    if (!rel.endsWith('.js') && !rel.endsWith('.ts')) continue;
     try {
       const src = S.readText(rel);
       for (let m; (m = re.exec(src)); ) out.push(keep(m));

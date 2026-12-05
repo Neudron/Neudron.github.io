@@ -3,6 +3,7 @@
    type-stripped JavaScript, so the tests keep matching the runtime text.
    Same return type as fs.readFileSync. */
 import fs from 'node:fs';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { stripTypeScriptTypes } from 'node:module';
 
@@ -18,6 +19,14 @@ export function srcPath(p) {
 export function srcStat(p) {
   const file = p instanceof URL ? fileURLToPath(p) : String(p);
   return fs.statSync(tsSibling(file));
+}
+
+export function listSrc(dir) {
+  return fs.readdirSync(dir, { recursive: true })
+    .map(String)
+    .filter((name) => name.endsWith('.js') || (name.endsWith('.ts') && !name.endsWith('.d.ts') && !fs.existsSync(path.join(dir, name.slice(0, -3) + '.js'))))
+    .map((name) => name.endsWith('.ts') ? name.slice(0, -3) + '.js' : name)
+    .sort();
 }
 
 export function readSrc(p, enc) {

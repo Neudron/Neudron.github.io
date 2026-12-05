@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'acorn';
+import { listSources, readSource } from './lib/source.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 /* tests/ is local-only. In the public checkout reach.mjs is absent, so a
@@ -41,7 +42,7 @@ export function buildGraph(root = ROOT) {
   const levels = {};
   const plat = { levels, painters: [], _kinds: {}, level(id, def) { return levels[id] = { id, ...def }; }, kind() {} };
   const fake = { NEU: { plat }, engine: null };
-  for (const f of PLAT_FILES) new Function('window', fs.readFileSync(path.join(root, 'js/act4', f), 'utf8'))(fake);
+  for (const f of PLAT_FILES) new Function('window', readSource(path.join(root, 'js/act4', f)))(fake);
   for (let i = 0; i <= 10; i++) if (levels[`d${i}`]) levels[`d${i}`] = levels.dgn;
   const aliases = Object.fromEntries(Object.entries(levels).filter(([id, level]) => /^d(?:[0-9]|10)$/.test(id) && level === levels.dgn).map(([id]) => [id, 'dgn']));
   for (const id of Object.keys(roomAliases)) aliases[id] = roomAliases[id].id;
@@ -92,7 +93,7 @@ function styleVia(style) {
 export function validate(graph, root = ROOT) {
   const problems = [];
   const sourceFiles = graph.setterSource == null
-    ? fs.readdirSync(path.join(root, 'js'), { recursive: true }).filter(f => String(f).endsWith('.js')).map(f => fs.readFileSync(path.join(root, 'js', f), 'utf8'))
+    ? listSources(path.join(root, 'js')).map(f => readSource(path.join(root, 'js', f)))
     : (Array.isArray(graph.setterSource) ? graph.setterSource : [graph.setterSource]);
   const setters = setterEvidence(sourceFiles);
   const { rooms, tilesets, levels, edges } = graph;
@@ -256,10 +257,10 @@ export function entries(graph, root = ROOT) {
     const c = resolveRoomAlias(graph.roomAliases || {}, id, null).id;
     if (graph.roomIds.includes(c)) out.add(c);
   };
-  const act4 = fs.readFileSync(path.join(root, 'js/act4/act4.js'), 'utf8');
+  const act4 = readSource(path.join(root, 'js/act4/act4.js'));
   for (const m of act4.matchAll(/var (?:START|HOME) = '([^']+)'/g)) add(m[1]);
-  for (const f of fs.readdirSync(path.join(root, 'js'), { recursive: true }).filter(f => String(f).endsWith('.js')))
-    for (const m of fs.readFileSync(path.join(root, 'js', f), 'utf8').matchAll(/\b(?:enter|warp|go)\('([a-z0-9_]+)'/g)) add(m[1]);
+  for (const f of listSources(path.join(root, 'js')))
+    for (const m of readSource(path.join(root, 'js', f)).matchAll(/\b(?:enter|warp|go)\('([a-z0-9_]+)'/g)) add(m[1]);
   return [...out];
 }
 /* BFS over every edge, locks ignored; unreached covers rooms only. */

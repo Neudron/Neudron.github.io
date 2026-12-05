@@ -285,7 +285,7 @@ function main() {
     const d = districts.find(x => x.key === key);
     if (!d || !Number.isInteger(slice) || slice < 0 || slice > 4)
       throw new Error('unknown district or slice: ' + key + ' ' + sliceArg);
-    const file = path.join(OUT, key + '.js');
+    const file = path.join(OUT, key + (fs.existsSync(path.join(OUT, key + '.ts')) ? '.ts' : '.js'));
     const oldText = fs.existsSync(file) ? sliceBlocks(fs.readFileSync(file, 'utf8'), slice) : '';
     const newText = sliceBlocks(renderDistrict(d), slice);
     process.stdout.write(diffText(oldText, newText,
@@ -297,7 +297,8 @@ function main() {
   fs.mkdirSync(OUT, { recursive: true });
   let rooms = 0;
   for (const d of districts) {
-    fs.writeFileSync(path.join(OUT, d.key + '.js'), renderDistrict(d));
+    const file = path.join(OUT, d.key + (fs.existsSync(path.join(OUT, d.key + '.ts')) ? '.ts' : '.js'));
+    fs.writeFileSync(file, renderDistrict(d));
     rooms += d.rooms.length;
   }
   fs.writeFileSync(path.join(OUT, 'manifest.json'), renderManifest(districts));

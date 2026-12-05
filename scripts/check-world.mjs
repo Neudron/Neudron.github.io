@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'acorn';
 import { buildGraph, validate } from './worldgraph.mjs';
+import { listSources, readSource } from './lib/source.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 /* tests/ is local-only: fail with a clear, single line instead of a
@@ -25,7 +26,7 @@ const check = (name, cond, detail) => {
 /* 1. module exists and is strict ES5 (same parser the repo gate uses). */
 const modPath = path.join(ROOT, 'js', 'core', 'world-graph.js');
 let src = '';
-try { src = fs.readFileSync(modPath, 'utf8'); } catch (e) { check('world-graph.js exists', false, e.message); }
+try { src = readSource(modPath); } catch (e) { check('world-graph.js exists', false, e.message); }
 if (src) {
   check('world-graph.js exists', true);
   let es5 = true;
@@ -69,7 +70,7 @@ if (src) {
     check('module exposes the four required APIs',
       ['get', 'resolveExit', 'isSeamEligible', 'validate'].every(k => typeof WG[k] === 'function'));
     check('module disabled by default', WG.enabled === false, WG.enabled);
-    const roomFiles = fs.readdirSync(path.join(ROOT, 'js', 'act4'))
+    const roomFiles = listSources(path.join(ROOT, 'js', 'act4'))
       .filter(f => /^rooms-.*\.js$/.test(f));
     const { rooms } = loadRooms(ROOT, roomFiles);
     const snap = JSON.stringify(rooms);
