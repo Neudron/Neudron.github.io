@@ -86,7 +86,12 @@ for (const file of walk(dir)) {
   const src = fs.readFileSync(file, 'utf8');
   if (!/(?:readFileSync|existsSync|statSync|readFile)\(/.test(src)) continue;
   let out = src.replace(CALL, 'readSrc(').replace(EXISTS, 'srcExists(').replace(STAT, 'srcStat(');
-  out = out.replaceAll('fs.readFile(file,', 'fs.readFile(srcPath(file),')
+  out = out.replaceAll(`  fs.readFile(file, (err, data) => {
+    if (err) { res.writeHead(404); return res.end(); }
+    res.writeHead(200, { 'content-type': mime[path.extname(file)] || 'application/octet-stream' }); res.end(data);
+  });`,
+    `  try { const data = readSrc(file); res.writeHead(200, { 'content-type': mime[path.extname(file)] || 'application/octet-stream' }); res.end(data); }
+  catch { res.writeHead(404); res.end(); }`)
     .replaceAll('fs.readFile(f,', 'fs.readFile(srcPath(f),');
   out = out
     .replaceAll("fs.readdirSync(path.join(ROOT, 'js', 'act4')).filter(f => /^rooms-.*\\.js$/.test(f))",

@@ -1,9 +1,8 @@
 /* serve.mjs — 127.0.0.1-only static server of the worktree root.
    Serves source js/ (not dist/) so the harness measures what ships from main.
    Ephemeral port: no clash with other worktrees or a developer's server. */
-import { readSrc, srcExists, srcStat, srcPath } from './src.mjs';
+import { readSrc, srcExists, srcStat } from './src.mjs';
 import http from 'node:http';
-import fs from 'node:fs';
 import path from 'node:path';
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
@@ -28,7 +27,7 @@ export function startServer(root) {
     }
     res.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream',
       'cache-control': 'no-store' });
-    fs.createReadStream(srcPath(f)).pipe(res);
+    res.end(readSrc(f));
   });
   return new Promise((resolve) => server.listen(0, '127.0.0.1', () => {
     resolve({ url: 'http://127.0.0.1:' + server.address().port,
