@@ -12,7 +12,8 @@ export function fanRefs(root) {
     { cwd: root, encoding: 'utf8' });
   for (const f of list.split('\0')) {
     if (!f) continue;
-    const text = /\.tsx?$/.test(f) ? readSource(path.join(root, f)) : fs.readFileSync(path.join(root, f), 'utf8');
+    const text = f.startsWith('js/') && /\.(?:js|ts)$/.test(f)
+      ? readSource(path.join(root, f)) : fs.readFileSync(path.join(root, f), 'utf8');
     for (const m of text.matchAll(/['"]fan\/[^'"]+\.png['"]/g)) out.push(m[0].slice(1, -1));
   }
   return out;
