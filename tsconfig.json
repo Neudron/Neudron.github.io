@@ -11,5 +11,5 @@
     "moduleResolution": "bundler",
     "skipLibCheck": true
   },
-  "include": ["js/**/*.ts", "js/types/*.d.ts"]
+  "include": ["js/**/*.ts", "js/types/*.d.ts", "cel-tiers/*.ts"]
 }

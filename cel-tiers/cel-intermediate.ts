@@ -107,14 +107,14 @@
   }
   var TILE_HIT = { tiles: true };
   var BX = [0, 0, 0, 0];   // scratch: boxAt() is the hot path, so it reuses one array
-  function boxAt(x, y, hb) { hb = hb || p.hb; BX[0] = x + hb[2]; BX[1] = y + hb[3]; BX[2] = hb[0]; BX[3] = hb[1]; return BX; }
-  function solidFirst(x, y, hb) {
+  function boxAt(x, y, hb?) { hb = hb || p.hb; BX[0] = x + hb[2]; BX[1] = y + hb[3]; BX[2] = hb[0]; BX[3] = hb[1]; return BX; }
+  function solidFirst(x, y, hb?) {
     var b = boxAt(x, y, hb), i, e;
     if (gridHit(b[0], b[1], b[2], b[3])) return TILE_HIT;
     for (i = 0; i < solids.length; i++) { e = solids[i]; if (e.coll && overlap(b[0], b[1], b[2], b[3], e)) return e; }
     return null;
   }
-  function solidAt(x, y, hb) { return !!solidFirst(x, y, hb); }
+  function solidAt(x, y, hb?) { return !!solidFirst(x, y, hb); }
   function jtAt(x, y, e) { var b = boxAt(x, y); return overlap(b[0], b[1], b[2], b[3], e); }
   function jtOutside(x, y) { for (var i = 0; i < jts.length; i++) if (jtAt(x, y, jts[i]) && !jtAt(p.x, p.y, jts[i])) return jts[i]; return null; }
   function jtHere() { for (var i = 0; i < jts.length; i++) if (jtAt(p.x, p.y, jts[i])) return jts[i]; return null; }
@@ -150,7 +150,7 @@
   function onGroundAt(x, y) { return solidAt(x, y + 1) || !!jtOutsideFrom(x, y, x, y + 1); }
   function jtOutsideFrom(ox, oy, x, y) { for (var i = 0; i < jts.length; i++) if (jtAt(x, y, jts[i]) && !jtAt(ox, oy, jts[i])) return jts[i]; return null; }
 
-  function moveHExact(n, cb, pusher) {
+  function moveHExact(n, cb?, pusher?) {
     var s = sign(n), moved = 0, hit, tx = p.x + n, ty = p.y;
     while (n !== 0) {
       hit = solidFirst(p.x + s, p.y) || sjtBlock(p.x + s, p.y, s);
@@ -159,7 +159,7 @@
     }
     return false;
   }
-  function moveVExact(n, cb, pusher) {
+  function moveVExact(n, cb?, pusher?) {
     var s = sign(n), moved = 0, hit, tx = p.x, ty = p.y + n;
     while (n !== 0) {
       hit = solidFirst(p.x, p.y + s);
@@ -169,10 +169,10 @@
     }
     return false;
   }
-  function moveH(a, cb) { p.rx = f(p.rx + a); var n = roundEven(p.rx); if (n !== 0) { p.rx = f(p.rx - n); return moveHExact(n, cb); } return false; }
-  function moveV(a, cb) { p.ry = f(p.ry + a); var n = roundEven(p.ry); if (n !== 0) { p.ry = f(p.ry - n); return moveVExact(n, cb); } return false; }
-  function moveTowardsX(tx, m, cb) { var to = approach(f(p.x + p.rx), tx, m); return moveH(f(to - p.x - p.rx), cb); }
-  function moveTowardsY(ty, m, cb) { var to = approach(f(p.y + p.ry), ty, m); return moveV(f(to - p.y - p.ry), cb); }
+  function moveH(a, cb?) { p.rx = f(p.rx + a); var n = roundEven(p.rx); if (n !== 0) { p.rx = f(p.rx - n); return moveHExact(n, cb); } return false; }
+  function moveV(a, cb?) { p.ry = f(p.ry + a); var n = roundEven(p.ry); if (n !== 0) { p.ry = f(p.ry - n); return moveVExact(n, cb); } return false; }
+  function moveTowardsX(tx, m, cb?) { var to = approach(f(p.x + p.rx), tx, m); return moveH(f(to - p.x - p.rx), cb); }
+  function moveTowardsY(ty, m, cb?) { var to = approach(f(p.y + p.ry), ty, m); return moveV(f(to - p.y - p.ry), cb); }
   function naiveMove(ax, ay) {
     p.rx = f(p.rx + ax); p.ry = f(p.ry + ay);
     var nx = roundEven(p.rx), ny = roundEven(p.ry);
@@ -295,7 +295,7 @@
   }
   function climbBoundsCheck(d) { return left() + d * ClimbCheckDist >= room.x && right() + d * ClimbCheckDist < room.x + room.w; }
   function wallJumpCheck(d) { return climbBoundsCheck(d) && solidSide(p.x + d * WallJumpCheckDist, p.y, false, true); }
-  function climbCheck(d, yAdd) { return climbBoundsCheck(d) && solidSide(p.x + d * ClimbCheckDist, p.y + (yAdd || 0), true, false); }
+  function climbCheck(d, yAdd?) { return climbBoundsCheck(d) && solidSide(p.x + d * ClimbCheckDist, p.y + (yAdd || 0), true, false); }
   function wallJump(d) {
     setDuck(false); In.jump.consume(); p.jumpGrace = 0; p.varJumpTimer = VarJumpTime; p.autoJump = false; p.dashAttack = 0; p.wallSlideTimer = WallSlideTime; p.wallBoostTimer = 0;
     if (p.moveX !== 0) { p.forceMoveX = d; p.forceMoveXTimer = WallJumpForceTime; }
@@ -521,7 +521,7 @@
     if (s) { p.hopWaitX = p.facing; p.hopWaitXSpeed = f(p.facing * ClimbHopX); } else { p.hopWaitX = 0; p.sx = f(p.facing * ClimbHopX); }
     p.sy = Math.min(p.sy, ClimbHopY); p.forceMoveX = 0; p.forceMoveXTimer = ClimbHopForceTime;
   }
-  function slipCheck(addY) {
+  function slipCheck(addY?) {
     addY = addY || 0;
     var ax = p.facing === 1 ? right() : left() - 1, ay = top() + 4 + addY;
     return !gridPoint(ax, ay) && !gridPoint(ax, ay + (-4 + addY)) && !sjtPoint(ax, ay) && !sjtPoint(ax, ay + (-4 + addY));
@@ -986,7 +986,7 @@
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
   function hbName(h) { for (var k in HB) if (HB[k] === h) return k; return 'normal'; }
   function snapshot() {
-    var pc = {}, k, i, e, es = [];
+    var pc: any = {}, k, i, e, es = [];
     for (k in p) if (k !== 'hb' && k !== 'hurt' && k !== 'tunnelSolid') pc[k] = p[k];
     pc = clone(pc); pc.hb = hbName(p.hb); pc.hurt = hbName(p.hurt); pc.tunnelSolid = !!p.tunnelSolid;
     for (i = 0; i < ents.length; i++) { e = {}; for (k = 0; k < EKEYS.length; k++) e[EKEYS[k]] = ents[i][EKEYS[k]]; es.push(e); }
