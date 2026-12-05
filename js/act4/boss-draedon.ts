@@ -18,7 +18,7 @@
     NEU.draedon = { open: function () {}, state: {} };
     return;
   }
-  var cv = document.getElementById('draedonCanvas');
+  var cv: any = document.getElementById('draedonCanvas');
   var ctx = cv && cv.getContext ? cv.getContext('2d') : null;
   var vulnEl = document.getElementById('draedonVuln');
   var bangEl = document.getElementById('draedonBang');
@@ -59,7 +59,7 @@
   var lastVuln = null, lastBang = null, lastPrompt = null, lastCount = null, lastHud = null;
   var haze = 0, fog = 0, count = 0, countT = 0, flash = 0, flashes = 0;
   var shattered = 0, soulY = 0, bodyY = 0, didBoom = false;
-  var state = {
+  var state: any = {
     mode: 'fight', phase: 1, hp: MAX, max: MAX, attack: null,
     vulnerable: false, telegraph: null, hazard: null, frame: 0,
     parallax: 0, bg: LOOK[1], playerHp: 6, tp: 0, strip: false,
@@ -83,7 +83,7 @@
     else { box.AX = 20; box.AY = 40; box.AW = 760; box.AH = 480; }
     /* keep the arena floor above the floating TP strip (#tphud: bottom 24px + 80px tall + 8px gap)
        Only when the strip is shown; jsdom boots without tphud.js. */
-    var strip = document.getElementById('tphud');
+    var strip: any = document.getElementById('tphud');
     if (strip && !strip.__vjWatch && typeof MutationObserver !== 'undefined') {
       strip.__vjWatch = true;
       new MutationObserver(function () { if (!wrap.hidden && !strip.hidden) layout(); })

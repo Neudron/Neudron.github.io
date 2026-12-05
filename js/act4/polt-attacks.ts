@@ -7,7 +7,7 @@
   'use strict';
   var NEU = window.NEU = window.NEU || {};
   function dp(k) { return NEU.boss && NEU.boss.mul ? NEU.boss.mul(k) : 1; }
-  var ATK = {};
+  var ATK: any = {};
   var A = null, phase = 1, index = 0, current = null, signature = false, pending = 0;
   var TAU = Math.PI * 2;
   /* VIP-05 budget. All one source of truth; boss-polt.js owns the bullet
