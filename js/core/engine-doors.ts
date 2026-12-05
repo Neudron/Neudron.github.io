@@ -73,7 +73,7 @@
     for (var i = 0; i < 3; i++) { var v = Math.round(x[i] + (y[i] - x[i]) * t); o += (v < 16 ? '0' : '') + v.toString(16); }
     return o;
   }
-  function relight(c, l, s) { var L = look(); return (L && L.relight) ? L.relight(c, l, s) : c; }
+  function relight(c, l, s?) { var L = look(); return (L && L.relight) ? L.relight(c, l, s) : c; }
 
   /* Everything a piece is painted with, per zone and tint. Built once. */
   var palCache = {};
@@ -1103,7 +1103,7 @@
     C.ts = r.ts; C.wood = WOOD.slice ? [WOOD[0], WOOD[1], WOOD[2], WOOD[3]] : WOOD;
     var base = mkCanvas(BW * S, BH * S), glow = mkCanvas(BW * S, BH * S);
     var g = base.getContext && base.getContext('2d');
-    var out = { base: base, glow: null };
+    var out: any = { base: base, glow: null };
     if (!g) { bakeCache[key] = out; return out; }
     P.g = g; P.S = S; P.fl = r.fl;
     P.nolock = !!nolock;

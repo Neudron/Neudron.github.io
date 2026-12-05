@@ -30,7 +30,7 @@
 
   function make(cfg) {
     var S = cfg.states || {}, T = cfg.trans || {};
-    var a = { state: null, prev: null, u: 0, k: 1 };
+    var a: any = { state: null, prev: null, u: 0, k: 1 };
     var t = 0, tt = 0, tdur = 0, tr = false, ended = false, tname = null;
     var queue = null, held = null;
 
@@ -40,7 +40,7 @@
       a.u = d > 0 ? (sdef().loop ? (t % d) / d : Math.min(1, t / d)) : 0;
       a.k = tr ? ease(tname, Math.min(1, tt / tdur)) : 1;
     }
-    function go(name, cut) {
+    function go(name, cut?) {
       var tdef = a.state === null ? null : T[a.state + '>' + name];
       queue = held = null;
       tdur = tdef && !cut && !reduced() ? (tdef.dur || 0) : 0;

@@ -13,10 +13,10 @@
     duckX: 1.25, duckY: 0.5, slideMult: 1.2, pogo: -280, swing: 0.15, hurtInv: 0.67, kbX: 270, kbY: -210, dashI: 0.25,
     meleeCharge: 0.4, meleeFull: 1.0,
     flightSpeed: 300, flightAccel: 1800 };   /* free 8-way flight a boss level can switch on (P.setFlight): 5 px/frame, our constant */
-  var levels = {}, kinds = {}, current = null, live = false, paused = false, replaying = false;
-  var canvas = document.getElementById('platCanvas'), overlay = document.getElementById('plat');
+  var levels = {}, kinds: any = {}, current = null, live = false, paused = false, replaying = false;
+  var canvas: any = document.getElementById('platCanvas'), overlay = document.getElementById('plat');
   var ctx = canvas && canvas.getContext ? canvas.getContext('2d') : null;
-  var keys = {}, accumulator = 0, simClock = 0, camera = { x: 0, y: 0 }, prevX = 0, prevY = 0, prevCamX = 0, prevCamY = 0, baked = null, afterimages = [], bakeCache = {};
+  var keys: any = {}, accumulator = 0, simClock = 0, camera = { x: 0, y: 0 }, prevX = 0, prevY = 0, prevCamX = 0, prevCamY = 0, baked = null, afterimages = [], bakeCache = {};
   var reduced = redNow(), view = { w: 640, h: 360, scale: 1 }, area = { x0: 0, y0: 0, x1: 640, y1: 360 };
   var painters = [], padB = {}, sprCache = {}, lastDraw = 0, chunks = {}, chunkOrder = [], CHUNK = 32, LRU = 12;
   var ticked = true;   /* did the last step run the level tick? a frozen step (hit-stop, death, inventory) leaves foes where they were */
@@ -45,7 +45,7 @@
     def.id = id; def.grid = def.rows || grid(def.tiles); def.h = def.grid.length;
     def.w = def.grid.reduce(function (m, r) { return Math.max(m, r.length); }, 0);
     def.entities = (def.entities || []).map(function (e, i) {
-      var v = {}, k;
+      var v: any = {}, k;
       for (k in e) if (Object.prototype.hasOwnProperty.call(e, k)) v[k] = e[k];
       v.id = v.id || id + ':' + v.t + ':' + v.x + ',' + v.y + ':' + i;
       v.t0 = 0; v.dead = false; v.solid = !!e.solid || v.t === 'zip' || v.t === 'crumble';
@@ -140,7 +140,7 @@
     return true;
   }
   function parseInput(input) {
-    var out = {}, k, parts, i;
+    var out: any = {}, k, parts, i;
     if (typeof input === 'string') {
       parts = input.toLowerCase().split(/[ ,+]+/);
       for (i = 0; i < parts.length; i++) out[parts[i]] = true;
@@ -360,7 +360,7 @@
     if (broke && !current.chunked) { delete bakeCache[current.id]; bake(); }
   }
   function step(dt, raw) {
-    var input = parseInput(raw), prev = player.prev, mx, my, i, e, cl = !!cel;
+    var input: any = parseInput(raw), prev: any = player.prev, mx, my, i, e, cl = !!cel;
     ticked = false;
     if (!current || current.exited) return getState();
     /* D4: during the level slide the hero is held in place — a Celeste-style
@@ -489,7 +489,7 @@
     cel.sync = { x: player.x, y: player.y, vx: player.vx, vy: player.vy, dashes: player.dashes, face: player.face };
   }
   function celMove(dt, input) {
-    var C_ = NEU.cel, s = cel.sync, i, pu, o = {}, any = false;
+    var C_ = NEU.cel, s = cel.sync, i, pu, o: any = {}, any = false;
     if (player.x !== s.x) { o.x = player.x / 2; any = true; }
     if (player.y !== s.y) { o.y = player.y / 2; any = true; }
     if (player.vx !== s.vx) { o.sx = player.vx / 2; o.free = true; any = true; }
@@ -1029,7 +1029,7 @@
     var look = NEU.engineLook;
     look.drawPlayer(g, x, y, face > 0 ? 'right' : 'left', player.walked || 0, !!moving && !reduced, 2, 1000, { settle: false });
   }
-  function drawHero(c, wx, wy, face, moving, plain) {
+  function drawHero(c, wx, wy, face, moving, plain?) {
     var look = NEU.engineLook, po = plain ? null : heroPose(), f;
     if (look && look.drawPlayer) {
       if (!po) { look.drawPlayer(c, wx, wy, face > 0 ? 'right' : 'left', player.walked || 0, !!moving && !reduced, 2, 1000, { settle: player.squash > 0 && !reduced }); return; }
@@ -1111,9 +1111,9 @@
     return true;
   }
   function cloneLevel(src) {
-    var out = {}, k;
+    var out: any = {}, k;
     for (k in src) if (Object.prototype.hasOwnProperty.call(src, k) && k !== 'entities') out[k] = src[k];
-    out.entities = src.entities.map(function (e) { var v = {}, p; for (p in e) if (Object.prototype.hasOwnProperty.call(e, p)) v[p] = e[p]; return v; });
+    out.entities = src.entities.map(function (e) { var v: any = {}, p; for (p in e) if (Object.prototype.hasOwnProperty.call(e, p)) v[p] = e[p]; return v; });
     return out;
   }
   function close() {
@@ -1260,7 +1260,7 @@
   kinds.door = { touch: function (e, input, melee) { if (!melee) return; var ok = !e.locked || (NEU.save && (NEU.save.flagged(e.locked) || NEU.save.has(e.locked))); if (ok) { e.dead = true; } else if (NEU.talk) NEU.talk([e.waits || ('It waits for ' + e.locked + '.')], 'narr'); } };
   kinds.barrier = { touch: function () {} };
 
-  var api = { level: level, open: open, slideOpen: slideOpen, dungeonFall: dungeonFall, close: close, running: function () { return live; },
+  var api: any = { level: level, open: open, slideOpen: slideOpen, dungeonFall: dungeonFall, close: close, running: function () { return live; },
     painters: painters, pad: padB, spr: spr, rows: rowsOf, ell: ell, mod: mod, spike: spikeShape, glow: glow, fr: fr, steel: STEEL,
     mk: mk, C: C, TILE: TILE, hw: HW, hh: HH,
     hash: function (x, y, z) {

@@ -31,7 +31,7 @@
   var BAR_GOLD_LIT = '#FFE08A';
   var BAR_GOLD_DARK = '#7A5A12';
 
-  function stamp(ctx, rows, cx, cy, s, on, off) {
+  function stamp(ctx, rows, cx, cy, s, on, off?) {
     var h = rows.length, w = rows[0].length;
     var x0 = (cx - w * s / 2) | 0, y0 = (cy - h * s / 2) | 0;
     /* One colour for the whole sprite unless an off colour can change a
@@ -226,7 +226,7 @@
     F.mode = m; F.modeT = 0.3; F.vy = 0; F.ground = false;
   }
 
-  function dash(F, ix, iy) {
+  function dash(F, ix?, iy?) {
     if (F.dashCd > 0) return false;
     if (ix === undefined) { ix = F.fx; iy = F.fy; }
     if (F.mode === 'blue') { iy = 0; ix = ix || F.fx || 1; }
@@ -401,7 +401,7 @@
   function slow(F) { return F.adrenT > ADREN_ON - ADREN_SLOW ? 0.45 : 1; }
 
   /* Reduce particles skips the numbers; at most twelve, oldest dropped. */
-  function pop(F, x, y, n, col) {
+  function pop(F, x, y, n, col?) {
     if (NEU.settings && NEU.settings.particles) return;
     if (F.pops.length >= POP_MAX) F.pops.shift();
     F.pops.push({ x: x, y0: y, y: y, n: Math.max(1, Math.round(n)), age: 0, c: col || '#FFC46A' });
