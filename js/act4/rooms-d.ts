@@ -80,8 +80,8 @@
                ',': '#26262D', '_': '#3A2E28', '+': '#33333A', 'o': '#232329' }
   });
 
-  function say(c, l, w) { c.say(l, w || 'narr'); }
-  function P(v, x, y, extra) {
+  function say(c, l, w?) { c.say(l, w || 'narr'); }
+  function P(v, x, y, extra?) {
     var e = { t: 'cityprop', v: v, x: x, y: y };
     for (var k in extra || {}) e[k] = extra[k];
     return e;
@@ -413,7 +413,7 @@
   ];
   var CITY_IDS = ['d1_street', 'd2_alley', 'd3_square'];
   function cityArea(s) {
-    var g = s.room.tiles.split('\n'), rows = [], ents = [], spawns = {}, x, y, j, row, e, copy, key, ox = s.dx + s.x0;
+    var g = s.room.tiles.split('\n'), rows = [], ents: any = [], spawns = {}, x, y, j, row, e, copy, key, ox = s.dx + s.x0;
     for (j = 0; j < g.length; j++) {
       y = j + s.dy; row = '';
       /* the alley's west and east walls: shut, except at the seams (24,8)-(25,8) and (42,7)-(43,7) */
@@ -435,8 +435,8 @@
              onEnter: s.room.onEnter, entities: ents, area: { y0: 0, y1: 13 } };
   }
 
-  var CITY = E.merge('d_city', CITY_SRC.map(cityArea), { tileset: 'city' });
-  CITY.entities = [{ t: 'cityfloor', v: 'd_city', x: 0, y: 0 }].concat(CITY.entities)
+  var CITY: any = E.merge('d_city', CITY_SRC.map(cityArea), { tileset: 'city' });
+  CITY.entities = [{ t: 'cityfloor', v: 'd_city', x: 0, y: 0 } as any].concat(CITY.entities)
     .concat([{ t: 'exit', x: 22, y: 3, to: 'wex_city_01', spawn: 'from_city_street', style: 'door' }]);
 
   function drink(c) {
@@ -555,9 +555,9 @@
     }
     return rows.join('\n');
   }
-  var HOME = {};
-  function corridor(id, w, next, prev, styles, solids, odd, xspawns) {
-    var spawns = { south: { x: 1, y: 4, face: 'right' }, north: { x: w - 2, y: 4, face: 'left' } };
+  var HOME: any = {};
+  function corridor(id, w, next, prev, styles, solids, odd, xspawns?) {
+    var spawns: any = { south: { x: 1, y: 4, face: 'right' }, north: { x: w - 2, y: 4, face: 'left' } };
     if (id === 'e3_hall') spawns.dad = { x: 12, y: 2, face: 'down' };
     if (xspawns) for (var k in xspawns) spawns[k] = xspawns[k];
     HOME[id] = E.register(id, {
@@ -664,7 +664,7 @@
   function jingle() {
     if (NEU.settings && NEU.settings.muted) return;
     try {
-      var AC = window.AudioContext || window.webkitAudioContext;
+      var AC = window.AudioContext || (window as any).webkitAudioContext;
       if (!AC) return;
       boxCtx = boxCtx || new AC();
       if (boxCtx.state === 'suspended' && boxCtx.resume) boxCtx.resume();
@@ -829,7 +829,7 @@
   var spikeDef = null;
   function spikeBuild() {
     if (spikeDef) return spikeDef;
-    var areas = CITY_SRC.map(cityArea), last, rows, y, seam = [], hall, hr, i, ents = [], e, k, c;
+    var areas: any = CITY_SRC.map(cityArea), last, rows, y, seam = [], hall, hr, i, ents = [], e, k, c;
     for (i = 0; i < areas.length; i++) areas[i].id = 'ws_' + areas[i].id;
     last = areas[areas.length - 1];
     rows = last.tiles.split('\n');

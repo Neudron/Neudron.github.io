@@ -131,7 +131,7 @@
                'A': '#6A5C74' }
   });
 
-  function say(c, l, w) { c.say(l, w || 'narr'); }
+  function say(c, l, w?) { c.say(l, w || 'narr'); }
 
   /* Hint ladder. Each room counts its own resets (the engine only calls
      onReset for a real reset: not a solved room, not R-spam). The third
@@ -181,7 +181,7 @@
      through. Without look-woods.js these kinds draw nothing and the
      engine's own tile bake shows instead, so the rooms never depend on
      the art to be playable. */
-  function P(v, x, y, extra) {
+  function P(v, x, y, extra?) {
     var e = { t: 'woodsprop', v: v, x: x, y: y };
     for (var k in extra || {}) e[k] = extra[k];
     return e;
@@ -304,13 +304,13 @@
     say(c, ['you put the axe through the root. it gives.', 'behind it, a gap just wide enough.']);
   }
   function a1Entities() {
-    var list = woodsLook(13).concat([
+    var list: any = woodsLook(13).concat([
       { t: 'save', x: 6, y: 5 },
       { t: 'npc', x: 17, y: 6, colour: '#4A4560', skin: 'sign1', look: 'signpost',
         lines: ['a signpost. the writing has run.',
-                'you can make out one word. "ahead".'] },
-      { t: 'exit', x: 23, y: 7, to: 'a2_path', spawn: 'west', style: 'tunnel' },
-      { t: 'exit', x: 14, y: 2, to: 'a1_hollow', spawn: 'south', style: 'tunnel', locked: 'a1_root', run: rootChop },
+                'you can make out one word. "ahead".'] } as any,
+      { t: 'exit', x: 23, y: 7, to: 'a2_path', spawn: 'west', style: 'tunnel' } as any,
+      { t: 'exit', x: 14, y: 2, to: 'a1_hollow', spawn: 'south', style: 'tunnel', locked: 'a1_root', run: rootChop } as any,
       P('moon', 10, 7),
       P('campfire', 13, 4, { solid: true }),
       P('lantern', 12, 6, { solid: true }), P('lantern', 16, 8, { solid: true }), P('lantern', 20, 5),
@@ -465,12 +465,12 @@
     spawns: { west: { x: 1, y: 3, face: 'right' }, east: { x: 24, y: 7, face: 'left' } },
     entities: woodsLook(11).concat([
       { t: 'npc', x: 8, y: 6, colour: '#C4705F', mush: 'mush1', sheet: 'mushroom',
-        run: function (c) { NEU.chop && NEU.chop({ room: { id: 'a_woods' }, ents: c.ents, say: c.say, key: c.key }, 'mush1'); } },
+        run: function (c) { NEU.chop && NEU.chop({ room: { id: 'a_woods' }, ents: c.ents, say: c.say, key: c.key }, 'mush1'); } } as any,
       { t: 'npc', x: 18, y: 2, colour: '#4A4560', skin: 'barktree', look: 'tree',
         lines: ['the trees here have no bark on the north side.',
-                'there is no north here.'] },
-      { t: 'exit', x: 25, y: 7, to: 'a3_fork', spawn: 'west', style: 'path' },
-      { t: 'exit', x: 0, y: 3, to: 'a1_clearing', spawn: 'east', style: 'tunnel' },
+                'there is no north here.'] } as any,
+      { t: 'exit', x: 25, y: 7, to: 'a3_fork', spawn: 'west', style: 'path' } as any,
+      { t: 'exit', x: 0, y: 3, to: 'a1_clearing', spawn: 'east', style: 'tunnel' } as any,
       P('moon', 8, 6, { r: 40 }), P('moon', 18, 2, { r: 36 }),
       P('lantern', 4, 2, { solid: true }), P('lantern', 11, 4, { solid: true }), P('lantern', 19, 4, { solid: true }),
       P('lantern', 5, 8, { solid: true }), P('lantern', 15, 8, { solid: true }), P('lantern', 21, 6),
@@ -519,9 +519,9 @@
               altar: { x: 22, y: 7, face: 'left' } },
     entities: woodsLook(12).concat([
       { t: 'save', x: 5, y: 6 },
-      { t: 'exit', x: 10, y: 1, to: 'b1_throne', spawn: 'south', style: 'stairs', dir: 'up' },
-      { t: 'exit', x: 23, y: 7, to: 'b7_altar', spawn: 'east', style: 'arch' },
-      { t: 'exit', x: 0, y: 7, to: 'a2_path', spawn: 'east', style: 'path' },
+      { t: 'exit', x: 10, y: 1, to: 'b1_throne', spawn: 'south', style: 'stairs', dir: 'up' } as any,
+      { t: 'exit', x: 23, y: 7, to: 'b7_altar', spawn: 'east', style: 'arch' } as any,
+      { t: 'exit', x: 0, y: 7, to: 'a2_path', spawn: 'east', style: 'path' } as any,
       { t: 'npc', x: 11, y: 6, colour: '#8A8598', look: 'signpost', skin: 'signfork',
         lines: function (s) {
           return s.flagged('witch_met')
@@ -529,7 +529,7 @@
                'the right one is still waiting for somebody to care about it.']
             : ['two ways. the left one has been swept.',
                'the right one has not been swept in a long time.'];
-        } },
+        } } as any,
       P('moon', 10, 4, { r: 50 }),
       P('toro', 8, 3, { solid: true }), P('toro', 12, 3, { solid: true }),
       P('oak', 17, 5, { big: 1, seed: 41 }),
@@ -577,12 +577,12 @@
       rows.push(ch.join(''));
     }
     for (k in s.spawns) spawns[k] = { x: s.spawns[k].x - ox, y: s.spawns[k].y - s.y, face: s.spawns[k].face };
-    var def = { id: s.id, x: ox, y: s.y, tiles: rows.join('\n'), spawns: spawns, spawn: s.spawn, spawnMap: s.spawnMap };
+    var def: any = { id: s.id, x: ox, y: s.y, tiles: rows.join('\n'), spawns: spawns, spawn: s.spawn, spawnMap: s.spawnMap };
     if (s.room.onEnter) def.onEnter = s.room.onEnter;
     return def;
   }
   function mergeWoodsEntities(room, id, dx, dy) {
-    var entities = room.entities || [], out = [], i, e, copy;
+    var entities = room.entities || [], out: any = [], i, e, copy;
     for (i = 0; i < entities.length; i++) {
       e = entities[i];
       if (e.t === 'woodsfloor' || e.t === 'woodsfx' ||
@@ -609,21 +609,21 @@
     var out = woodsLook(16)
       .concat(mergeWoodsEntities(A1, 'a1_clearing', 0, 0), mergeWoodsEntities(A2, 'a2_path', 22, 4), mergeWoodsEntities(A3, 'a3_fork', 46, 4));
     out.push(P('oak', 20, 6, { big: 1, rx: 18, solid: true }), P('oak', 25, 8, { big: 1, rx: 18, solid: true }), P('oak', 44, 10, { big: 1, rx: 18, solid: true }), P('oak', 47, 6, { big: 1, solid: true }), P('oak', 49, 12, { big: 1, rx: 18, solid: true }));
-    out.push({ t: 'exit', x: 10, y: 1, to: 'wex_woods_01', spawn: 'from_forest_trail', style: 'tunnel' });
+    out.push({ t: 'exit', x: 10, y: 1, to: 'wex_woods_01', spawn: 'from_forest_trail', style: 'tunnel' } as any);
     /* R1/R5 (WO-RWK-WOODS): two more things to look at and one to knock on, one per old area, on the existing bark-tree skin. */
     out.push({ t: 'npc', x: 27, y: 8, colour: '#4A4560', skin: 'barktree', look: 'tree',
-      lines: ['the rings on this one are counted wrong.', 'it keeps a tally of something else.'] });
+      lines: ['the rings on this one are counted wrong.', 'it keeps a tally of something else.'] } as any);
     out.push({ t: 'npc', x: 52, y: 8, colour: '#4A4560', skin: 'barktree', look: 'tree',
-      lines: ['someone leaned here a long time ago.', 'the shape of them is still the only dry spot.'] });
+      lines: ['someone leaned here a long time ago.', 'the shape of them is still the only dry spot.'] } as any);
     out.push({ t: 'npc', x: 5, y: 9, colour: '#4A4560', skin: 'barktree', look: 'tree', secret: 'woods_hollow',
       run: function (c) {
         if (c.flagged('woods_hollow')) { c.say(['the hollow is empty now.'], 'narr'); return; }
         c.flag('woods_hollow', 1);
         if (NEU.sfx && NEU.sfx.tick) NEU.sfx.tick();
         c.say(['you knock. it knocks back, once, a little late.'], 'narr');
-      } });
+      } } as any);
     if (NEU.save && (NEU.save.has('mush1') || NEU.save.flagged('gone:a2_path:mush1'))) {
-      return out.filter(function (e) { return e.mush !== 'mush1'; });
+      return out.filter(function (e: any) { return e.mush !== 'mush1'; });
     }
     return out;
   } });
@@ -636,7 +636,7 @@
      Logic-bearing things keep their engine kind and only carry a `skin`.
      Every castle room has a TWO-row north wall: the second row is the
      wall's face, tall enough to hang a window on. */
-  function Q(v, x, y, extra) {
+  function Q(v, x, y, extra?) {
     var e = { t: 'castleprop', v: v, x: x, y: y };
     for (var k in extra || {}) e[k] = extra[k];
     return e;
@@ -644,7 +644,7 @@
   function castleLook(h) {
     return [{ t: 'castlefloor', x: 0, y: 0 }, { t: 'castlefx', x: 0, y: h - 1, roomSpan: true }];
   }
-  function columns(xy, extra) {
+  function columns(xy, extra?) {
     var out = [];
     for (var i = 0; i + 1 < xy.length; i += 2) out.push(Q('column', xy[i], xy[i + 1], extra));
     return out;
@@ -711,7 +711,7 @@
     shade: 0.55,
     spawns: { south: { x: 11, y: 12, face: 'up' }, north: { x: 21, y: 8, face: 'left' } },
     entities: castleLook(14).concat([
-      { t: 'exit', x: 11, y: 13, to: 'a_woods', spawn: 'castle', style: 'arch' },
+      { t: 'exit', x: 11, y: 13, to: 'a_woods', spawn: 'castle', style: 'arch' } as any,
       Q('throne', 9, 2),
       /* the second throne. never pointed at — but it is a seat:
          interact sits, any move key stands. */
@@ -731,13 +731,13 @@
           if (!c.flagged('throne2_sit')) c.say(self.lines(c), 'narr');
           if (NEU.save) NEU.save.flag('throne2_sit', 1);
         } },
-      { t: 'npc', x: 11, y: 1, colour: '#2A2030', look: 'inscription', skin: 'scorch', run: throneZero },
+      { t: 'npc', x: 11, y: 1, colour: '#2A2030', look: 'inscription', skin: 'scorch', run: throneZero } as any,
       { t: 'npc', x: 9, y: 3, colour: '#C2405F', key: 'witch', skin: 'witchcast',
         lines: ['...'],
-        run: function (c) { witchTalk(c); } },
+        run: function (c) { witchTalk(c); } } as any,
       { t: 'exit', x: 22, y: 8, to: 'b2_blocks', spawn: 'west', locked: 'witch_met', style: 'door', via: 'door',
         lines: ['a heavy door, and it is locked from her side.',
-                'she has not told you about it yet. go and be told.'] },
+                'she has not told you about it yet. go and be told.'] } as any,
       Q('candelabra', 6, 3, { solid: true }), Q('candelabra', 16, 3, { solid: true }),
       Q('sconce', 7, 1), Q('sconce', 15, 1),
       Q('armour', 1, 12, { solid: true }), Q('armour', 21, 12, { solid: true }),
@@ -779,7 +779,7 @@
       if (c.flagged('witch_met')) return;
       say(c, ['the room is much too big for one person.']);
     }
-  });
+  } as any);
 
   var witchLines = [
     ["oh good. someone came.", 'witch'],
@@ -933,11 +933,11 @@
     spawns: { west: { x: 1, y: 6, face: 'right' }, east: { x: 19, y: 6, face: 'left' } },
     entities: castleLook(12).concat([
       { t: 'npc', x: 7, y: 4, colour: '#564B66', solid: true, stone: 'friend', skin: 'wordstone',
-        run: function (c) { pickStone(c, 'friend'); } },
+        run: function (c) { pickStone(c, 'friend'); } } as any,
       { t: 'npc', x: 10, y: 4, colour: '#564B66', solid: true, stone: 'ash', skin: 'wordstone',
-        run: function (c) { pickStone(c, 'ash'); } },
+        run: function (c) { pickStone(c, 'ash'); } } as any,
       { t: 'npc', x: 13, y: 4, colour: '#564B66', solid: true, stone: 'please', skin: 'wordstone',
-        run: function (c) { pickStone(c, 'please'); } },
+        run: function (c) { pickStone(c, 'please'); } } as any,
       { t: 'npc', x: 10, y: 1, colour: '#4A4560', look: 'inscription', skin: 'riddle',
         lines: function (s) {
           return s.flagged('solved:b2_blocks')
@@ -946,16 +946,16 @@
             : ['a riddle, cut into the wall.',
                'i am what the fire leaves, what the bowl wants,',
                'and what her door is paid with. press the right stone.'];
-        } },
-      { t: 'plate', x: 6, y: 3, skin: 'stoneplate' },
-      { t: 'plate', x: 14, y: 3, skin: 'stoneplate' },
-      { t: 'block', x: 6, y: 9, push: true, skin: 'stoneblock' },
-      { t: 'block', x: 14, y: 9, push: true, skin: 'stoneblock' },
-      { t: 'block', x: 10, y: 6, push: true, skin: 'stoneblock', decoy: true },
+        } } as any,
+      { t: 'plate', x: 6, y: 3, skin: 'stoneplate' } as any,
+      { t: 'plate', x: 14, y: 3, skin: 'stoneplate' } as any,
+      { t: 'block', x: 6, y: 9, push: true, skin: 'stoneblock' } as any,
+      { t: 'block', x: 14, y: 9, push: true, skin: 'stoneblock' } as any,
+      { t: 'block', x: 10, y: 6, push: true, skin: 'stoneblock', decoy: true } as any,
       { t: 'exit', x: 20, y: 6, to: 'b3_braziers', spawn: 'west', locked: 'solved:b2_blocks', style: 'door',
         lines: ['a door with no handle, set flush in the wall.',
-                'it opens when both pale plates hold a stone.'] },
-      { t: 'exit', x: 0, y: 6, to: 'b1_throne', spawn: 'north', style: 'arch', via: 'door' },
+                'it opens when both pale plates hold a stone.'] } as any,
+      { t: 'exit', x: 0, y: 6, to: 'b1_throne', spawn: 'north', style: 'arch', via: 'door' } as any,
       Q('urn', 4, 2, { solid: true }), Q('urn', 16, 2, { solid: true }),
       Q('candelabra', 4, 9, { solid: true }), Q('candelabra', 16, 9, { solid: true }),
       Q('books', 1, 10, { solid: true }), Q('books', 19, 10, { solid: true }),
@@ -1032,10 +1032,10 @@
     shade: function (c) { return c && c.solved && c.solved('b3_braziers') ? 0.3 : 0.6; },
     spawns: { west: { x: 1, y: 6, face: 'right' }, east: { x: 21, y: 6, face: 'left' } },
     entities: castleLook(12).concat([
-      { t: 'brazier', x: 5, y: 4, n: 0, skin: 'brazier', lamp: 34, run: function (c) { light(c, 0); } },
-      { t: 'brazier', x: 9, y: 4, n: 1, skin: 'brazier', lamp: 34, run: function (c) { light(c, 1); } },
-      { t: 'brazier', x: 13, y: 4, n: 2, skin: 'brazier', lamp: 34, run: function (c) { light(c, 2); } },
-      { t: 'brazier', x: 17, y: 4, n: 3, skin: 'brazier', lamp: 34, run: function (c) { light(c, 3); } },
+      { t: 'brazier', x: 5, y: 4, n: 0, skin: 'brazier', lamp: 34, run: function (c) { light(c, 0); } } as any,
+      { t: 'brazier', x: 9, y: 4, n: 1, skin: 'brazier', lamp: 34, run: function (c) { light(c, 1); } } as any,
+      { t: 'brazier', x: 13, y: 4, n: 2, skin: 'brazier', lamp: 34, run: function (c) { light(c, 2); } } as any,
+      { t: 'brazier', x: 17, y: 4, n: 3, skin: 'brazier', lamp: 34, run: function (c) { light(c, 3); } } as any,
       { t: 'npc', x: 21, y: 3, colour: '#4A4560', look: 'inscription', skin: 'plaque', lamp: 30,
         lines: function (s) {
           return s.flagged('solved:b3_braziers')
@@ -1044,14 +1044,14 @@
             : ['a plaque. four notches, worn in a particular order.',
                'the first is lit before the second.',
                'the third is lit before the first.'];
-        } },
+        } } as any,
       { t: 'sign', x: 2, y: 4, skin: 'lectern',
         lines: ['four braziers, one order, and nobody to ask.',
-                'the fourth is lit straight after the first.'] },
+                'the fourth is lit straight after the first.'] } as any,
       { t: 'exit', x: 22, y: 6, to: 'b4_ice', spawn: 'west', locked: 'solved:b3_braziers', style: 'gate',
         lines: ['an iron gate, cold to the touch.',
-                'it lifts when all four braziers hold, lit in the order the room gives.'] },
-      { t: 'exit', x: 0, y: 6, to: 'b2_blocks', spawn: 'east', style: 'curtain' },
+                'it lifts when all four braziers hold, lit in the order the room gives.'] } as any,
+      { t: 'exit', x: 0, y: 6, to: 'b2_blocks', spawn: 'east', style: 'curtain' } as any,
       Q('sconce', 2, 1), Q('sconce', 20, 1),
       Q('urn', 1, 10, { solid: true }), Q('urn', 21, 10, { solid: true }),
       Q('rubble', 11, 10), Q('bones', 7, 10, { seed: 1 }),
@@ -1193,11 +1193,11 @@
         lines: ['something small moves under the ice.',
                 'it is afraid of you, and it is slow: it takes one step for every three of yours.',
                 'it scurries straight away from you. if something is in the way, it runs along it.',
-                'the cheese is under the ice too. you cannot touch it. you herd it.'] },
+                'the cheese is under the ice too. you cannot touch it. you herd it.'] } as any,
       { t: 'exit', x: 19, y: 6, to: 'b5_two', spawn: 'west', locked: 'solved:b4_ice', style: 'door',
         lines: ['the door is frozen into its frame.',
-                'it opens when the mouse reaches the cheese.'] },
-      { t: 'exit', x: 0, y: 6, to: 'b3_braziers', spawn: 'east', style: 'arch', via: 'door' },
+                'it opens when the mouse reaches the cheese.'] } as any,
+      { t: 'exit', x: 0, y: 6, to: 'b3_braziers', spawn: 'east', style: 'arch', via: 'door' } as any,
       Q('statue', 9, 5, { frozen: true, solid: true }),
       Q('glow', 3, 4, { r: 46, col: '#BFE0FF' }), Q('glow', 16, 4, { r: 46, col: '#BFE0FF' }),
       Q('sconce', 9, 1), Q('armour', 1, 2, { solid: true }), Q('armour', 18, 10, { solid: true }),
@@ -1343,17 +1343,17 @@
     mirrorFace: function () { return b5face; },
     spawns: { west: { x: 1, y: 8, face: 'right' }, east: { x: 19, y: 8, face: 'left' } },
     entities: castleLook(12).concat([
-      { t: 'plate', x: 5, y: 5, id: 'L', skin: 'mirrorplate' },
-      { t: 'plate', x: 15, y: 5, id: 'R', skin: 'mirrorplate' },
+      { t: 'plate', x: 5, y: 5, id: 'L', skin: 'mirrorplate' } as any,
+      { t: 'plate', x: 15, y: 5, id: 'R', skin: 'mirrorplate' } as any,
       { t: 'npc', x: 10, y: 1, colour: '#8A8598', mirror: true, skin: 'mirror',
-        run: function (c) { mirrorTurn(c); } },
+        run: function (c) { mirrorTurn(c); } } as any,
       { t: 'sign', x: 12, y: 3, skin: 'lectern',
         lines: ['the mirror holds whatever it looks at.',
-                'stand where it looks.'] },
+                'stand where it looks.'] } as any,
       { t: 'exit', x: 20, y: 8, to: 'b6_dark', spawn: 'west', locked: 'solved:b5_two', style: 'door',
         lines: ['the door has a plate on each side of the room and one of you.',
-                'the mirror on the north wall is the other one. press e on it.'] },
-      { t: 'exit', x: 0, y: 8, to: 'b4_ice', spawn: 'east', style: 'curtain' },
+                'the mirror on the north wall is the other one. press e on it.'] } as any,
+      { t: 'exit', x: 0, y: 8, to: 'b4_ice', spawn: 'east', style: 'curtain' } as any,
       Q('candelabra', 7, 3, { solid: true }), Q('candelabra', 13, 3, { solid: true }),
       Q('sconce', 1, 1), Q('sconce', 19, 1),
       Q('armour', 1, 10, { solid: true }), Q('armour', 19, 10, { solid: true }),
@@ -1518,18 +1518,18 @@
               default: { x: 1, y: 6, face: 'right' } },
     entities: castleLook(12).concat([
       { t: 'npc', x: 2, y: 6, colour: '#E4A64A', solid: true, torch: true, skin: 'walltorch',
-        run: function (c) { takeTorch(c); } },
-      { t: 'sign', x: 1, y: 5, plaque: true, skin: 'plaque', lines: b6Plaque },
+        run: function (c) { takeTorch(c); } } as any,
+      { t: 'sign', x: 1, y: 5, plaque: true, skin: 'plaque', lines: b6Plaque } as any,
       { t: 'npc', x: 5, y: 6, colour: '#5A5470', socket: true, n: 0, skin: 'cresset',
-        run: function (c) { seatTorch(c, 0); } },
+        run: function (c) { seatTorch(c, 0); } } as any,
       { t: 'npc', x: 10, y: 6, colour: '#5A5470', socket: true, n: 1, correct: true, skin: 'cresset',
-        run: function (c) { placeTorch(c); } },
+        run: function (c) { placeTorch(c); } } as any,
       { t: 'npc', x: 17, y: 6, colour: '#5A5470', socket: true, n: 2, skin: 'cresset',
-        run: function (c) { seatTorch(c, 2); } },
+        run: function (c) { seatTorch(c, 2); } } as any,
       { t: 'exit', x: 19, y: 6, to: 'b7_altar', spawn: 'west', locked: 'solved:b6_dark', style: 'gate',
         lines: ['an iron gate. there is no light on the other side of it either.',
-                'it will not lift for somebody standing in the dark.'] },
-      { t: 'exit', x: 0, y: 6, to: 'b5_two', spawn: 'east', style: 'arch', via: 'door' },
+                'it will not lift for somebody standing in the dark.'] } as any,
+      { t: 'exit', x: 0, y: 6, to: 'b5_two', spawn: 'east', style: 'arch', via: 'door' } as any,
       /* no wall torches here: the dark is the puzzle */
       Q('bones', 6, 2), Q('bones', 13, 10, { seed: 1 }), Q('rubble', 18, 2), Q('bones', 1, 10),
       /* nothing solid in the corridors: they are one cell wide and the
@@ -1540,9 +1540,9 @@
       { t: 'npc', x: 3, y: 2, colour: '#E4C46A', lantern: true, n: 0, skin: 'lantern', look: 'lamp',
         run: function (c) { lightLantern(c, 0); } },
       { t: 'npc', x: 10, y: 2, colour: '#E4C46A', lantern: true, n: 1, skin: 'lantern', look: 'lamp',
-        run: function (c) { lightLantern(c, 1); } },
+        run: function (c) { lightLantern(c, 1); } } as any,
       { t: 'npc', x: 16, y: 10, colour: '#E4C46A', lantern: true, n: 2, skin: 'lantern', look: 'lamp',
-        run: function (c) { lightLantern(c, 2); } },
+        run: function (c) { lightLantern(c, 2); } } as any,
       hollow(16, 2, 'b6_hollow',
         ['this stone knight sounds hollow when you knock.',
          'inside: a note. "do not tell the others about the biscuit tin."',
@@ -1580,7 +1580,7 @@
       }
       resetHint('b6_dark');
     }
-  });
+  } as any);
 
   /* ══ B7 — the altar ══════════════════════════════════════════════
      Reachable from the fork long before it is useful. Going out of
@@ -1683,10 +1683,10 @@
                 'it wants more. it is fairly clear about that.'],
         lines: ['you tip the ashes in.',
                 'the bowl takes them without a sound, which is worse than a sound.',
-                'a door opens in the south wall. it is on fire. it does not seem bothered.'] },
+                'a door opens in the south wall. it is on fire. it does not seem bothered.'] } as any,
       { t: 'npc', x: 19, y: 10, colour: '#C4705F', mush: 'mush2', sheet: 'mushroom',
-        run: function (c) { NEU.chop && NEU.chop(c, 'mush2'); } },
-      { t: 'exit', x: 22, y: 6, to: 'a_woods', spawn: 'altar', style: 'arch', via: 'slide' },
+        run: function (c) { NEU.chop && NEU.chop(c, 'mush2'); } } as any,
+      { t: 'exit', x: 22, y: 6, to: 'a_woods', spawn: 'altar', style: 'arch', via: 'slide' } as any,
       /* The way down is a seal in the floor, not a stair in the wall.
          It stays shut for the length of its own reveal (see trapState). */
       { t: 'exit', x: 11, y: 3, to: 'b8_arena', spawn: 'drop', locked: 'trap_open', style: 'hatch',
@@ -1694,7 +1694,7 @@
                 'something under it has a heartbeat.'] },
       { t: 'exit', x: 0, y: 6, to: 'b6_dark', spawn: 'east', locked: 'solved:b6_dark', style: 'door',
         lines: ['a door, barred from the other side.',
-                'whatever is through there, you will come at it the long way first.'] },
+                'whatever is through there, you will come at it the long way first.'] } as any,
       /* The fire door. It does not exist until the ashes go in, and it
          is drawn burning so it cannot be mistaken for the other
          exits in a room that already has three. */
@@ -1715,7 +1715,7 @@
       trap = null;
       startTrap(c);
     }
-  });
+  } as any);
 
   /* ══ B8 — the door at the back ═══════════════════════════════════
      A point of no return that says so, and lets you leave. Warning
@@ -1875,11 +1875,11 @@
     entities: woodsLook(8).concat([
       { t: 'plate', x: 1, y: 1 },
       { t: 'plate', x: 8, y: 6 },
-      { t: 'block', x: 3, y: 4, push: true },
-      { t: 'block', x: 6, y: 4, push: true },
-      { t: 'exit', x: 4, y: 7, to: 'a1_clearing', spawn: 'hollow', style: 'tunnel' },
+      { t: 'block', x: 3, y: 4, push: true } as any,
+      { t: 'block', x: 6, y: 4, push: true } as any,
+      { t: 'exit', x: 4, y: 7, to: 'a1_clearing', spawn: 'hollow', style: 'tunnel' } as any,
       { t: 'exit', x: 8, y: 0, to: 'wex_hollow_trunk', spawn: 'from_wex_moonwell_north', style: 'tunnel', locked: 'solved:a1_hollow',
-        lines: ['roots, packed tight. they shift when something heavy settles.'] }
+        lines: ['roots, packed tight. they shift when something heavy settles.'] } as any
     ]),
     onEnter: function (c) {
       if (c.flagged('a1_hollow_seen')) return;

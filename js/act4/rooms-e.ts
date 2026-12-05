@@ -34,7 +34,7 @@
   function tock() {
     if (NEU.settings && NEU.settings.muted) return;
     try {
-      var AC = window.AudioContext || window.webkitAudioContext;
+      var AC = window.AudioContext || (window as any).webkitAudioContext;
       if (!AC) return;
       actx = actx || new AC();
       if (actx.state === 'suspended' && actx.resume) actx.resume();
