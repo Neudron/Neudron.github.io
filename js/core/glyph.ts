@@ -53,7 +53,7 @@
     cells(name, function (x, y) {
       var p = document.createElementNS(SVG, 'rect');
       p.setAttribute('x', x); p.setAttribute('y', y);
-      p.setAttribute('width', 1); p.setAttribute('height', 1);
+      p.setAttribute('width', 1 as any); p.setAttribute('height', 1 as any);
       svg.appendChild(p);
     });
     return svg;

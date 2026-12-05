@@ -89,7 +89,7 @@
     } catch (e) { return false; }
   }
 
-  function el(tag, cls, text) {
+  function el(tag, cls?, text?) {
     var n = document.createElement(tag);
     if (cls) n.className = cls;
     if (text !== undefined) n.textContent = text;
@@ -536,7 +536,7 @@
   /* A question with two ways out. Every destructive action in here
      goes through ask(): overwriting a slot, importing a file, starting
      over. One shape, so none of them can be missed. */
-  function ask(title, msg, yesLabel, onYes, onNo, mood) {
+  function ask(title, msg, yesLabel, onYes, onNo, mood?) {
     pending = { title: title, msg: msg, yesLabel: yesLabel, onYes: onYes, onNo: onNo, mood: mood };
     setScreen('confirm');
   }
@@ -659,7 +659,7 @@
     note(hasSave() ? 'your progress is kept.' : 'pick again any time you press play.');
   }
 
-  function chooseTier(id, sure) {
+  function chooseTier(id, sure?) {
     /* the one tier with no way back from a mistake asks first; Keep is
        focused, so a stray Z backs out instead of starting */
     if (id === 'finalbreath' && !sure) {
@@ -853,7 +853,7 @@
     if (document.getElementById('confirmExit')) return;
     /* A pasted save is text: arrows move the caret, Enter is a newline
        and Space is a space. Tab and Escape still belong to the dialog. */
-    var t = e.target;
+    var t: any = e.target;
     var typing = !!t && (t.tagName === 'TEXTAREA' || t.tagName === 'INPUT');
     if (e.key === 'Tab') {
       e.preventDefault();
@@ -884,7 +884,7 @@
       if (document.activeElement && list.indexOf(document.activeElement) >= 0) {
         e.preventDefault(); e.stopImmediatePropagation();
         if (NEU.sfx && NEU.sfx.ui) NEU.sfx.ui('press');
-        document.activeElement.click();
+        (document.activeElement as any).click();
       }
     }
   }, true);

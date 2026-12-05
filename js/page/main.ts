@@ -52,7 +52,7 @@
       var li = document.createElement('li');
       li.style.setProperty('--i', i);
 
-      var inner = document.createElement(w.link ? 'a' : 'div');
+      var inner: any = document.createElement(w.link ? 'a' : 'div');
       if (w.link) {
         inner.href = w.link;
         if (!/^(mailto:|#|\/)/.test(w.link)) { inner.target = '_blank'; inner.rel = 'noopener'; }

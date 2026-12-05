@@ -142,7 +142,7 @@ var degrade = 0;   /* 0..2, set by perf.js when frame time collapses; never touc
     } catch (e) { /* refused: the shake still lands */ }
   }
 
-  function hit(tier, opts) {
+  function hit(tier, opts?) {
     var t = TIER[tier] || TIER.small;
     opts = opts || {};
     var noShake = reduced || photosensitive || customNoShake || shakeScale <= 0;

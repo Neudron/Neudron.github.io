@@ -99,7 +99,7 @@
   };
 
   /* canvas is pointer-events none, so a click on the star's cell reaches the page */
-  addEventListener('click', function (e) {
+  addEventListener('click', function (e: any) {
     if (!secretReady || !NEU.stars.onSecret || document.body.classList.contains('is-playing') || NEU.activeMinigame || e.target.closest('a,button,input,textarea,select,label,[role="button"],#boot')) return;
     var x = secretDocX - (window.scrollX || window.pageXOffset || 0);
     var y = secretDocY - (window.scrollY || window.pageYOffset || 0);
