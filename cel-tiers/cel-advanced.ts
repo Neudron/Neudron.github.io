@@ -19,7 +19,7 @@
   'use strict';
   var NEU = window.NEU = window.NEU || {};
   var f = Math.fround, DT = f(0.0166667);
-  var NORMAL = 0, CLIMB = 1, DASH = 2, SWIM = 3, DREAMDASH = 9, INTROWALK = 12, INTRORESPAWN = 14, INTROWAKEUP = 15, CASSETTEFLY = 21, TUNNEL = 30;
+  var NORMAL = 0, CLIMB = 1, DASH = 2, SWIM = 3, DREAMDASH = 9, INTROWALK = 12, INTRORESPAWN = 14, INTROWAKEUP = 15, CASSETTEFLY = 21, TUNNEL = 30, BOOST = 31;
   var BufferTime = f(0.08), MaxFall = 160, Gravity = 900, HalfGravThreshold = 40, FastMaxFall = 240, FastMaxAccel = 300, MaxRun = 90, RunAccel = 1000,
     RunReduce = 400, AirMult = f(0.65), DuckFriction = 500, DuckCorrectCheck = 4, DuckCorrectSlide = 50, DodgeSlideSpeedMult = f(1.2),
     DuckSuperJumpXMult = f(1.25), DuckSuperJumpYMult = f(0.5), JumpGraceTime = f(0.1), JumpSpeed = -105, JumpHBoost = 40, VarJumpTime = f(0.2),
@@ -79,7 +79,7 @@
 
   /* ---------- world ---------- */
   var M = null, G = null, room = null, ents = [], solids = [], jts = [], sjts = [], waters = [], pcs = [], trigs = [], p = null;
-  var L = { freeze: 0, time: 0, frame: 0, trans: null, cam: { x: 0, y: 0 }, camOffX: 0, camOffY: 0, done: false, deaths: 0, respawn: null, log: null, flags: {}, sw: false, color: '', key: false };
+  var L = { freeze: 0, time: 0, frame: 0, trans: null, cam: { x: 0, y: 0 }, camOffX: 0, camOffY: 0, done: false, deaths: 0, respawn: null, log: null, flags: {}, sw: false };
   function buildGrid() {
     var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, i, r, w, h, cells, row, cx, cy, ch, bx, by;
     for (i = 0; i < M.rooms.length; i++) { r = M.rooms[i]; x0 = Math.min(x0, r.x); y0 = Math.min(y0, r.y); x1 = Math.max(x1, r.x + r.w); y1 = Math.max(y1, r.y + r.h); }
@@ -107,14 +107,14 @@
   }
   var TILE_HIT = { tiles: true };
   var BX = [0, 0, 0, 0];   // scratch: boxAt() is the hot path, so it reuses one array
-  function boxAt(x, y, hb) { hb = hb || p.hb; BX[0] = x + hb[2]; BX[1] = y + hb[3]; BX[2] = hb[0]; BX[3] = hb[1]; return BX; }
-  function solidFirst(x, y, hb) {
+  function boxAt(x, y, hb?) { hb = hb || p.hb; BX[0] = x + hb[2]; BX[1] = y + hb[3]; BX[2] = hb[0]; BX[3] = hb[1]; return BX; }
+  function solidFirst(x, y, hb?) {
     var b = boxAt(x, y, hb), i, e;
     if (gridHit(b[0], b[1], b[2], b[3])) return TILE_HIT;
     for (i = 0; i < solids.length; i++) { e = solids[i]; if (e.coll && overlap(b[0], b[1], b[2], b[3], e)) return e; }
     return null;
   }
-  function solidAt(x, y, hb) { return !!solidFirst(x, y, hb); }
+  function solidAt(x, y, hb?) { return !!solidFirst(x, y, hb); }
   function jtAt(x, y, e) { var b = boxAt(x, y); return overlap(b[0], b[1], b[2], b[3], e); }
   function jtOutside(x, y) { for (var i = 0; i < jts.length; i++) if (jtAt(x, y, jts[i]) && !jtAt(p.x, p.y, jts[i])) return jts[i]; return null; }
   function jtHere() { for (var i = 0; i < jts.length; i++) if (jtAt(p.x, p.y, jts[i])) return jts[i]; return null; }
@@ -150,7 +150,7 @@
   function onGroundAt(x, y) { return solidAt(x, y + 1) || !!jtOutsideFrom(x, y, x, y + 1); }
   function jtOutsideFrom(ox, oy, x, y) { for (var i = 0; i < jts.length; i++) if (jtAt(x, y, jts[i]) && !jtAt(ox, oy, jts[i])) return jts[i]; return null; }
 
-  function moveHExact(n, cb, pusher) {
+  function moveHExact(n, cb?, pusher?) {
     var s = sign(n), moved = 0, hit, tx = p.x + n, ty = p.y;
     while (n !== 0) {
       hit = solidFirst(p.x + s, p.y) || sjtBlock(p.x + s, p.y, s);
@@ -159,7 +159,7 @@
     }
     return false;
   }
-  function moveVExact(n, cb, pusher) {
+  function moveVExact(n, cb?, pusher?) {
     var s = sign(n), moved = 0, hit, tx = p.x, ty = p.y + n;
     while (n !== 0) {
       hit = solidFirst(p.x, p.y + s);
@@ -169,10 +169,10 @@
     }
     return false;
   }
-  function moveH(a, cb) { p.rx = f(p.rx + a); var n = roundEven(p.rx); if (n !== 0) { p.rx = f(p.rx - n); return moveHExact(n, cb); } return false; }
-  function moveV(a, cb) { p.ry = f(p.ry + a); var n = roundEven(p.ry); if (n !== 0) { p.ry = f(p.ry - n); return moveVExact(n, cb); } return false; }
-  function moveTowardsX(tx, m, cb) { var to = approach(f(p.x + p.rx), tx, m); return moveH(f(to - p.x - p.rx), cb); }
-  function moveTowardsY(ty, m, cb) { var to = approach(f(p.y + p.ry), ty, m); return moveV(f(to - p.y - p.ry), cb); }
+  function moveH(a, cb?) { p.rx = f(p.rx + a); var n = roundEven(p.rx); if (n !== 0) { p.rx = f(p.rx - n); return moveHExact(n, cb); } return false; }
+  function moveV(a, cb?) { p.ry = f(p.ry + a); var n = roundEven(p.ry); if (n !== 0) { p.ry = f(p.ry - n); return moveVExact(n, cb); } return false; }
+  function moveTowardsX(tx, m, cb?) { var to = approach(f(p.x + p.rx), tx, m); return moveH(f(to - p.x - p.rx), cb); }
+  function moveTowardsY(ty, m, cb?) { var to = approach(f(p.y + p.ry), ty, m); return moveV(f(to - p.y - p.ry), cb); }
   function naiveMove(ax, ay) {
     p.rx = f(p.rx + ax); p.ry = f(p.ry + ay);
     var nx = roundEven(p.rx), ny = roundEven(p.ry);
@@ -187,7 +187,11 @@
     var j = sjtOutside(x, y);
     return !!j && j.allowLR === (p.x > x) && (!wj || j.wj) && (!climb || j.climb) && j.y + j.h >= top() + (y - p.y) + 3;
   }
-  function solidSide(x, y, climb, wj) { return solidAt(x, y) || sjtSide(x, y, climb, wj); }
+  function solidSide(x, y, climb, wj) {
+    var s = solidFirst(x, y);
+    if (s && !(climb && s.ice)) return true;   // ice wall (notCoreMode wall booster): no grab / climb jump
+    return sjtSide(x, y, climb, wj);
+  }
   function sjtPoint(x, y) { for (var i = 0; i < sjts.length; i++) { var j = sjts[i]; if (x >= j.x && y >= j.y && x < j.x + j.w && y < j.y + j.h) return true; } return false; }
 
   /* ---------- Actor lift speed (Monocle Actor.LiftSpeed, 0.16 s grace) ---------- */
@@ -295,7 +299,7 @@
   }
   function climbBoundsCheck(d) { return left() + d * ClimbCheckDist >= room.x && right() + d * ClimbCheckDist < room.x + room.w; }
   function wallJumpCheck(d) { return climbBoundsCheck(d) && solidSide(p.x + d * WallJumpCheckDist, p.y, false, true); }
-  function climbCheck(d, yAdd) { return climbBoundsCheck(d) && solidSide(p.x + d * ClimbCheckDist, p.y + (yAdd || 0), true, false); }
+  function climbCheck(d, yAdd?) { return climbBoundsCheck(d) && solidSide(p.x + d * ClimbCheckDist, p.y + (yAdd || 0), true, false); }
   function wallJump(d) {
     setDuck(false); In.jump.consume(); p.jumpGrace = 0; p.varJumpTimer = VarJumpTime; p.autoJump = false; p.dashAttack = 0; p.wallSlideTimer = WallSlideTime; p.wallBoostTimer = 0;
     if (p.moveX !== 0) { p.forceMoveX = d; p.forceMoveXTimer = WallJumpForceTime; }
@@ -350,6 +354,7 @@
     var r = d.hit.onDash(dx, dy);
     if (r === 'rebound') { rebound(dx ? -sign(p.sx) : 0); return true; }
     if (r === 'bounce') { if (dx) reflectBounce(-sign(p.sx), 0); else reflectBounce(0, -sign(p.sy)); return true; }
+    if (r === 'dream') { startDreamDash(d.hit); return true; }
     return r === 'ignore';
   }
   function rebound(dir) {
@@ -449,6 +454,39 @@
     return TUNNEL;
   };
 
+  /* Vanilla dream dash (DreamBlock); p.dreamIn tracks having entered a block */
+  function startDreamDash(e) {
+    var d = p.dashDir; p.sx = f(d[0] * DashSpeed); p.sy = f(d[1] * DashSpeed);
+    p.dreamIn = false; p.dreamBlock = e; setState(DREAMDASH);
+  }
+  UPD[DREAMDASH] = function () {
+    var i, e, inside = false, s;
+    naiveMove(f(p.sx * DT), f(p.sy * DT));
+    for (i = 0; i < ents.length; i++) { e = ents[i]; if (e.t === 'dreamBlock' && e.coll && playerOverlaps(e)) { inside = true; break; } }
+    if (inside) { p.dreamIn = true; return DREAMDASH; }
+    if (!p.dreamIn) return DREAMDASH;
+    s = solidFirst(p.x, p.y);
+    if (s) { die(); return DREAMDASH; }   // crushed on exit unless it is another dream block (checked above)
+    if (p.dreamBlock && p.dreamBlock.oneUse) { p.dreamBlock.coll = false; p.dreamBlock.gone = true; }
+    if (In.grab.check() && p.dashDir[0] !== 0 && p.moveX === -p.dashDir[0]) { p.facing = p.moveX; return CLIMB; }
+    refillDash(); refillStamina(); p.dreamJump = true; p.autoJump = true; p.autoJumpTimer = 0;
+    p.sy = Math.min(p.sy, JumpSpeed); p.varJumpTimer = VarJumpTime; p.varJumpSpeed = p.sy;
+    setState(NORMAL); return NORMAL;
+  };
+
+  /* Vanilla BadelineBoost (noded): carried along nodes at 240 px/s, dash cancels */
+  BEGIN[BOOST] = function () { p.sx = 0; p.sy = 0; };
+  UPD[BOOST] = function () { if (canDash()) { addLift(); return startDash(); } return BOOST; };
+  CORO[BOOST] = function (c) {
+    var nodes = p.boostNodes || [], t, dx, dy, sx, sy;
+    if (p.boostIdx >= nodes.length) { p.sy = -180; setState(NORMAL); return DONE; }
+    t = nodes[p.boostIdx]; dx = t[0] - p.x; dy = t[1] - p.y;
+    sx = sign(dx) * Math.min(4, Math.abs(dx)); sy = sign(dy) * Math.min(4, Math.abs(dy));
+    p.x += sx; p.y += sy; p.rx = 0; p.ry = 0;
+    if (!sx && !sy) p.boostIdx++;
+    return null;
+  };
+
   /* Normal */
   BEGIN[NORMAL] = function () { p.maxFall = MaxFall; };
   END[NORMAL] = function () { p.wallBoostTimer = 0; p.wallSpeedRetentionTimer = 0; p.hopWaitX = 0; };
@@ -521,7 +559,7 @@
     if (s) { p.hopWaitX = p.facing; p.hopWaitXSpeed = f(p.facing * ClimbHopX); } else { p.hopWaitX = 0; p.sx = f(p.facing * ClimbHopX); }
     p.sy = Math.min(p.sy, ClimbHopY); p.forceMoveX = 0; p.forceMoveXTimer = ClimbHopForceTime;
   }
-  function slipCheck(addY) {
+  function slipCheck(addY?) {
     addY = addY || 0;
     var ax = p.facing === 1 ? right() : left() - 1, ay = top() + 4 + addY;
     return !gridPoint(ax, ay) && !gridPoint(ax, ay + (-4 + addY)) && !sjtPoint(ax, ay) && !sjtPoint(ax, ay + (-4 + addY));
@@ -801,7 +839,10 @@
       t = trigs[i];
       if (overlap(b[0], b[1], b[2], b[3], t)) {
         if (!t.inside) { t.inside = true; if (t.t === 'cameraOffsetTrigger') { L.camOffX = f(+t.a.cameraX * 48); L.camOffY = f(+t.a.cameraY * 32); }
-          if (t.t === 'changeRespawnTrigger') L.respawn = nearestSpawn(t.x + t.w / 2, t.y + t.h / 2); }
+          if (t.t === 'changeRespawnTrigger') L.respawn = nearestSpawn(t.x + t.w / 2, t.y + t.h / 2);
+          if (t.t === 'rumbleTrigger') { var nodes = t.nodes || [], k, n, w;
+            for (k = 0; k < nodes.length; k++) for (n = 0; n < ents.length; n++) { w = ents[n];
+              if (w.t === 'crumbleWall' && w.x + w.w / 2 >= Math.min(t.x, nodes[k][0]) && w.x + w.w / 2 <= Math.max(t.x, nodes[k][0])) w.crumble(); } } }
       } else t.inside = false;
     }
   }
@@ -833,7 +874,6 @@
       e.hit = function () { var b = boxAt(p.x, p.y); return rectCircle(b[0], b[1], b[2], b[3], e.x, e.y, 6) || overlap(b[0], b[1], b[2], b[3], e.bar); };
       e.touch = function () { die(); };
       e.update = function () {
-        if (e.spin === 'rotate' || e.spin === 'track') spinnerMotion(e);
         if (!e.vis) { e.coll = false; if (e.x > L.cam.x - 16 && e.y > L.cam.y - 16 && e.x < L.cam.x + 336 && e.y < L.cam.y + 196) e.vis = true; }
         else e.coll = Math.abs(p.x - e.x) < 128 && Math.abs(p.y - e.y) < 128;   // shortcut: game re-checks every 0.05 s at a per-spinner random offset; checked every frame here
       }; pcs.push(e); },
@@ -867,76 +907,45 @@
     heart: function (e) { e.coll = true; e.box = { x: e.x - 8, y: e.y - 8, w: 16, h: 16 }; e.hit = function () { return hurtHit(e.box); };
       e.touch = function () { if (dashAttacking()) { e.coll = false; L.done = true; if (L.log) L.log('heart', L.frame); } }; pcs.push(e); },
     berry: function (e) { e.coll = true; e.box = { x: e.x - 7, y: e.y - 7, w: 14, h: 14 }; e.hit = function () { return hurtHit(e.box); }; e.touch = function () { e.coll = false; e.got = true; }; pcs.push(e); },
-
-    /* Spring Collab 2020 vanilla entities. Hitboxes: Lonn plugin rects / known vanilla collider sizes.
-       shortcut: moving timings and speeds are behaviour-sourced estimates; no TAS exists to pin them, so physics is unverified. */
-    colorBlock: function (e) { solidInit(e); e.update = function () { e.coll = !L.color || L.color === e.col; }; },
-    colorSwitch: function (e) { e.coll = true; e.box = { x: e.x - 8, y: e.y - 8, w: 16, h: 16 };
-      e.hit = function () { return hurtHit(e.box); };
-      e.touch = function () { L.color = L.color === e.col ? '' : e.col; }; pcs.push(e); },
-    fakeWall: function (e) { solidInit(e);
-      e.onDash = function () { e.coll = false; e.broken = true; return 'ignore'; }; },
-    clutterDoor: function (e) { solidInit(e); },
-    clutterCabinet: function (e) { solidInit(e); },
-    door: function (e) { solidInit(e); e.box = { x: e.x - 8, y: e.y - 32, w: 16, h: 32 }; e.x = e.box.x; e.y = e.box.y; e.w = 16; e.h = 32; },
-    key: function (e) { e.coll = true; e.box = { x: e.x - 5, y: e.y - 5, w: 10, h: 10 };
-      e.hit = function () { return hurtHit(e.box); };
-      e.touch = function () { e.coll = false; e.got = true; L.key = true; }; pcs.push(e); },
-    lockBlock: function (e) { solidInit(e); e.update = function () { e.coll = !L.key; }; },
-    lightningBlock: function (e) { solidInit(e); },
-    movingPlatform: function (e) { solidInit(e); e.h = e.h || 8; e.x0 = e.x; e.y0 = e.y; e.at = 0; e.dir = 1;
-      e.update = function () { if (!e.nx) return;
-        var sp = 32 * DT, d = Math.sqrt(f(f(e.nx - e.x0) * f(e.nx - e.x0)) + f(f(e.ny - e.y0) * f(e.ny - e.y0)));
-        if (d <= 0) return;
-        e.at = f(e.at + f(sp * e.dir / d));
-        if (e.at >= 1) { e.at = 1; e.dir = -1; } else if (e.at <= 0) { e.at = 0; e.dir = 1; }
-        solidMoveTo(e, lerp(e.x0, e.nx, e.at), lerp(e.y0, e.ny, e.at)); e.liftX = 0; e.liftY = 0; }; },
-    cloud: function (e) { solidInit(e); e.w = e.small ? 28 : 34; e.h = 8; e.box = { x: e.x - e.w / 2, y: e.y - 4, w: e.w, h: 8 };
-      e.x = e.box.x; e.y = e.box.y;
-      e.update = function () { if (e.fragile && e.coll && ridingSolid(e)) { e.fade = f((e.fade || 0) + DT); if (e.fade > 0.6) e.coll = false; } }; },
-    lightning: function (e) { e.box = { x: e.x, y: e.y, w: e.w, h: e.h }; e.coll = false; e.on = 0;
+    fakeWall: function (e) { e.coll = false; e.box = { x: e.x, y: e.y, w: e.w, h: e.h }; e.hit = function () { return hurtHit(e.box); };
+      e.touch = function () { e.gone = true; }; pcs.push(e); },
+    fallingBlock: function (e) { solidInit(e); e.x0 = e.x; e.y0 = e.y; e.ph = 0; e.on = false; e.at = 0; e.cs = 0;
       e.update = function () {
-        var t = f(L.time % (e.moveTime || 5));
-        e.on = t < 0.3 ? 1 : 0; e.coll = !!e.on && Math.abs(p.x - e.x) < 256 && Math.abs(p.y - e.y) < 192; };
-      e.hit = function () { return hurtHit(e.box); }; e.touch = function () { die(); }; pcs.push(e); },
-    triggerSpikes: function (e) {
-      var d = e.d, s = d === 'U' || d === 'D' ? e.w : e.h;
-      e.box = d === 'U' ? { x: e.x, y: e.y - 3, w: s, h: 3 } : d === 'D' ? { x: e.x, y: e.y, w: s, h: 3 }
-        : d === 'L' ? { x: e.x - 3, y: e.y, w: 3, h: s } : { x: e.x, y: e.y, w: 3, h: s };
-      e.coll = false; e.shown = false;
+        var b, ride;
+        if (e.cs === 0) {
+          b = boxAt(p.x, p.y + 1); ride = !p.dead && overlap(b[0], b[1], b[2], b[3], e);
+          if (ride && (!e.climb || p.st !== CLIMB || solidFirst(p.x + p.facing, p.y) !== e)) { e.on = true; e.at = f(e.at + DT); if (e.at >= f(0.6)) e.cs = 1; }
+          else if (e.on) e.cs = 1;
+        }
+        if (e.cs === 1) { breakDashBlocks(e); if (blockedBelow(e)) e.cs = 2; else solidMoveV(e, f(160 * DT)); }
+      }; },
+    wallBooster: function (e) { solidInit(e); e.ice = !!e.ice; },
+    crumbleWall: function (e) { solidInit(e); e.on = false; e.at = 0;
+      e.crumble = function () { if (!e.on) { e.on = true; e.at = f(0.6); } };
+      e.update = function () { if (e.on && e.at > 0) { e.at = f(e.at - DT); if (e.at <= 0) { e.coll = false; e.gone = true; } } }; },
+    dashSwitch: function (e) { e.coll = true; e.on = false; e.box = { x: e.x, y: e.y, w: e.w, h: e.h };
       e.hit = function () { return hurtHit(e.box); };
-      e.touch = function () { if ((d === 'U' && p.sy >= 0 && bottom() <= e.box.y + e.box.h) || (d === 'D' && p.sy <= 0)
-        || (d === 'L' && p.sx >= 0) || (d === 'R' && p.sx <= 0)) die(); };
-      e.update = function () { e.shown = Math.abs(p.x - (e.x + e.w / 2)) < 48 && Math.abs(p.y - (e.y + e.h / 2)) < 48; e.coll = e.shown; };
+      e.touch = function () { if (!e.on && dashAttacking()) { e.on = true; openGates(!!e.all, e); } };
+      pcs.push(e); },
+    templeGate: function (e) { solidInit(e); e.x0 = e.x; e.y0 = e.y; e.opened = false; e.at = 0;
+      e.openGate = function () { if (!e.opened) { e.opened = true; e.at = 0; } };
+      e.update = function () {
+        if (e.type === 'TouchSwitches' && L.sw) e.openGate();
+        if (e.opened && e.at < 1) { e.at = f(e.at + f(DT / f(0.8))); solidMoveTo(e, e.x0, f(e.y0 + f(e.h * Math.min(1, e.at)))); }
+      }; },
+    dreamBlock: function (e) { solidInit(e); e.dream = true; e.onDash = function () { return 'dream'; }; },
+    lightning: function (e) { e.box = { x: e.x, y: e.y, w: e.w, h: e.h }; e.coll = true; e.on = false; e.ph = 0;
+      e.hit = function () { return e.on && hurtHit(e.box); };
+      e.touch = function () { if (e.on) die(); };
+      e.update = function () { e.ph = f(e.ph + DT); if (e.ph >= 3) e.ph = f(e.ph - 3); e.on = e.ph < f(2); };   // shortcut: on/off period unverified (no TAS)
+      pcs.push(e); },
+    badelineBoost: function (e) { e.coll = true; e.box = { x: e.x - 8, y: e.y - 8, w: 16, h: 16 };
+      e.hit = function () { return hurtHit(e.box); };
+      e.touch = function () { if (p.dead || p.st === BOOST || p.st === DREAMDASH) return;
+        p.boostNodes = e.nodes || []; p.boostIdx = 0; setState(BOOST); };
       pcs.push(e); }
   };
 
-  /* Vanilla rotating/track spinners: same circle(6) collider as a static spinner, different motion.
-     shortcut: rotation 2 rad/s and track 40/60/80 px/s are behaviour estimates; no TAS pins these. */
-  function spinnerMotion(e) {
-    if (e.t === 'rotSpinner') {
-      var cx = e.nx, cy = e.ny, dx = e.x - cx, dy = e.y - cy, rad = Math.sqrt(f(f(dx * dx) + f(dy * dy)));
-      if (e.ang == null) e.ang = Math.atan2(dy, dx);
-      e.ang = f(e.ang + (e.cw ? 1 : -1) * f(2 * DT));
-      e.x = f(cx + f(Math.cos(e.ang) * rad)); e.y = f(cy + f(Math.sin(e.ang) * rad));
-    } else if (e.t === 'trkSpinner') {
-      var d = Math.sqrt(f(f(e.nx - e.x0) * f(e.nx - e.x0)) + f(f(e.ny - e.y0) * f(e.ny - e.y0)));
-      if (d > 0) {
-        if (e.at == null) { e.at = e.startCenter ? 0.5 : 0; e.dir = 1; }
-        var sp = (e.speed === 'Fast' ? 80 : e.speed === 'Slow' ? 40 : 60) * DT;
-        e.at = f(e.at + f(f(sp * e.dir) / d));
-        if (e.at >= 1) { e.at = 1; e.dir = -1; } else if (e.at <= 0) { e.at = 0; e.dir = 1; }
-        e.x = lerp(e.x0, e.nx, e.at); e.y = lerp(e.y0, e.ny, e.at);
-      }
-    }
-    if (e.bar) { e.bar.x = e.x - 8; e.bar.y = e.y - 3; }
-  }
-  KIND.rotSpinner = KIND.trkSpinner = function (e) {
-    e.x0 = e.x; e.y0 = e.y; e.at = e.startCenter ? 0.5 : 0; e.dir = 1; e.ang = null;
-    KIND.spinner(e);
-    var u = e.update;
-    e.update = function () { spinnerMotion(e); u(); };
-  };
   function zipSeq(e) {   // vanilla ZipMover.Sequence
     var t;
     switch (e.cs) {
@@ -979,6 +988,25 @@
         if (overlap(b.x - 2, b.y - 2, b.w + 4, b.h + 4, s)) { e.att = true; s.statics.push(e); } } }
   }
   function overlapPlayerBody(e) { var b = boxAt(p.x, p.y, p.hb); return overlap(b[0], b[1], b[2], b[3], e); }
+  function blockedBelow(e) {
+    if (gridHit(e.x, e.y + e.h + 1, e.w, 1)) return true;
+    for (var i = 0; i < solids.length; i++) { var s = solids[i]; if (s !== e && s.coll && overlap(e.x, e.y + e.h + 1, e.w, 1, s)) return true; }
+    return false;
+  }
+  function breakDashBlocks(e) {
+    for (var i = 0; i < solids.length; i++) { var s = solids[i];
+      if (s.t === 'dashBlock' && s.coll && overlap(e.x, e.y + e.h, e.w, 2, s)) { s.coll = false; s.broken = true; } }
+  }
+  function openGates(all, sw) {
+    var i, e, best = null, d = 1e18, dd;
+    for (i = 0; i < ents.length; i++) { e = ents[i]; if (e.t !== 'templeGate' || e.opened || !e.coll) continue;
+      if (all || e.type === 'NearestSwitch') {
+        if (all) e.openGate();
+        else { dd = (e.x - sw.x) * (e.x - sw.x) + (e.y - sw.y) * (e.y - sw.y); if (dd < d) { d = dd; best = e; } }
+      }
+    }
+    if (best) best.openGate();
+  }
   function refillLike(e, use) {
     e.coll = true; e.respawn = 0; e.co = 0; e.box = { x: e.x - 8, y: e.y - 8, w: 16, h: 16 };
     e.hit = function () { return hurtHit(e.box); };
@@ -991,7 +1019,7 @@
   }
   function loadRoom(r) {
     var i, e;
-    room = r; ents = []; solids = []; jts = []; sjts = []; waters = []; pcs = []; trigs = []; L.sw = false; L.color = ''; L.key = false;
+    room = r; ents = []; solids = []; jts = []; sjts = []; waters = []; pcs = []; trigs = []; L.sw = false;
     for (i = 0; i < r.ents.length; i++) { e = {}; for (var k in r.ents[i]) e[k] = r.ents[i][k]; if (KIND[e.t]) { KIND[e.t](e); ents.push(e); } }
     attachStatics();
     for (i = 0; i < r.trig.length; i++) { e = {}; for (var k2 in r.trig[i]) e[k2] = r.trig[i][k2]; trigs.push(e); }
@@ -1034,11 +1062,11 @@
     return api;
   }
   /* snapshot/restore for search tools: plain data only (coroutines are data, entity closures stay) */
-  var EKEYS = ['coll', 'vis', 'respawn', 'co', 'flash', 'got', 'inside', 'x', 'y', 'box', 'bar', 'mrx', 'mry', 'liftX', 'liftY', 'cs', 'cw', 'at', 'rate', 'tw', 'left', 'on', 'broken', 'gone', 'dir', 'ang', 'shown', 'fade'];
+  var EKEYS = ['coll', 'vis', 'respawn', 'co', 'flash', 'got', 'inside', 'x', 'y', 'box', 'bar', 'mrx', 'mry', 'liftX', 'liftY', 'cs', 'cw', 'at', 'rate', 'tw', 'left', 'on', 'broken', 'gone', 'ph', 'opened'];
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
   function hbName(h) { for (var k in HB) if (HB[k] === h) return k; return 'normal'; }
   function snapshot() {
-    var pc = {}, k, i, e, es = [];
+    var pc: any = {}, k, i, e, es = [];
     for (k in p) if (k !== 'hb' && k !== 'hurt' && k !== 'tunnelSolid') pc[k] = p[k];
     pc = clone(pc); pc.hb = hbName(p.hb); pc.hurt = hbName(p.hurt); pc.tunnelSolid = !!p.tunnelSolid;
     for (i = 0; i < ents.length; i++) { e = {}; for (k = 0; k < EKEYS.length; k++) e[EKEYS[k]] = ents[i][EKEYS[k]]; es.push(e); }
