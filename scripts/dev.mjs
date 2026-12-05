@@ -19,6 +19,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { stripTypeScriptTypes } from 'node:module';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.env.PORT || 3000);
@@ -104,6 +105,11 @@ const server = http.createServer((req, res) => {
     res.writeHead(404, { 'content-type': 'text/plain' }); res.end('not found'); return;
   }
   const ext = path.extname(f).toLowerCase();
+  if (ext === '.ts') { // TypeScript source: browsers get the type-stripped JS
+    res.writeHead(200, { 'content-type': MIME['.js'], 'cache-control': 'no-store' });
+    res.end(stripTypeScriptTypes(fs.readFileSync(f, 'utf8')));
+    return;
+  }
   res.writeHead(200, { 'content-type': MIME[ext] || 'application/octet-stream', 'cache-control': 'no-store' });
   if (ext === '.html') {
     let src = fs.readFileSync(f, 'utf8');

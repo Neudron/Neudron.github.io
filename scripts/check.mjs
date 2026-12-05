@@ -22,6 +22,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { stripTypeScriptTypes } from 'node:module';
 import * as acorn from 'acorn';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -71,10 +72,11 @@ const errors = [];
 let checked = 0;
 for (const { file, missing } of rels) {
   if (missing) { errors.push(`${file}: missing`); continue; }
-  if (!file.endsWith('.js') || SKIP.has(file)) continue;
+  if (!/\.(js|ts)$/.test(file) || SKIP.has(file)) continue;
   let src;
   try { src = fs.readFileSync(path.join(ROOT, file), 'utf8'); }
   catch (e) { errors.push(`${file}: ${e.message}`); continue; }
+  if (file.endsWith('.ts')) src = stripTypeScriptTypes(src); // ES5 gate runs on the emitted JS
   checked++;
   try { parseES5(src); }
   catch (e) {
