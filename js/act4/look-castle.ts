@@ -217,7 +217,7 @@
 
   /* ── wall furniture, painted into the bake ─────────────────────────
      All at world px; (x, y) is the TILE of the north wall face. */
-  function window_(R, g, x, y, w, colours) {
+  function window_(R, g, x, y, w, colours?) {
     var X = x * T + 8 - (w >> 1), top = y * T - 10, bot = y * T + 11, i, j;
     var cols = colours || [C.g0, C.g1, C.g2, C.g3];
     R(X - 2, top - 1, w + 4, bot - top + 3, '#4E4466');           /* stone surround */
@@ -245,7 +245,7 @@
     }
     blob(R, cx, cy, 3, 3, C.g3); R(cx - 1, cy - 1, 2, 2, C.gMoon);
   }
-  function tapestry(R, x, y, w, len, col, sigil) {
+  function tapestry(R, x, y, w, len, col, sigil?) {
     var X = x * T + 8 - (w >> 1), top = y * T - 9, i;
     R(X - 1, top - 1, w + 2, 2, '#6A5A3A');                         /* rod */
     R(X, top + 1, w, len, col);
@@ -281,7 +281,7 @@
   function snow(R, g, cx, cy, rx, ry) {
     blob(R, cx, cy, rx, ry, '#8AA8C0'); blob(R, cx - 1, cy - 1, rx - 2, ry - 1, '#B8D0E4'); R(cx - rx + 3, cy - ry + 1, rx, 1, '#E0F0FF');
   }
-  function ringPaint(R, cx, cy, rx, ry, col, gap) {
+  function ringPaint(R, cx, cy, rx, ry, col, gap?) {
     var n = Math.round(Math.PI * 2 * Math.max(rx, ry));
     for (var i = 0; i < n; i++) {
       if (gap && gap(i / n)) continue;
@@ -297,7 +297,7 @@
     R: ['110', '101', '110', '101', '101'], S: ['011', '100', '010', '001', '110'], V: ['101', '101', '101', '101', '010'],
     '|': ['010', '010', '010', '010', '010'], '0': ['111', '101', '101', '101', '111']
   };
-  function word(R, text, cx, y, col, gap) {
+  function word(R, text, cx, y, col, gap?) {
     var sp = gap || 4, w = text.length * sp - 1, x0 = Math.round(cx - w / 2);
     for (var k = 0; k < text.length; k++) {
       var gl = GL[text.charAt(k)];
@@ -377,7 +377,7 @@
         R2(mx - 1, my - 7, 2, 7, '#8A5A4A'); R2(mx - 3, my - 4, 6, 3, '#8A5A4A');
         cobweb(R2, g2, 1 * T, 2 * T, false); cobweb(R2, g2, 20 * T, 2 * T, true);
         /* the word plates in front of each stone */
-        var words = [[7, 'FRIEND'], [10, 'ASH'], [13, 'PLEASE']];
+        var words: any = [[7, 'FRIEND'], [10, 'ASH'], [13, 'PLEASE']];
         for (var w = 0; w < words.length; w++) {
           var px = words[w][0] * T + 8, py = 5 * T + 1, ww = words[w][1].length * 4 + 3;
           R2(px - (ww >> 1) - 1, py - 1, ww + 2, 9, '#0C0A12'); R2(px - (ww >> 1), py, ww, 7, '#3A3020');

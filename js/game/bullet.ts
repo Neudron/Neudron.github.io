@@ -24,13 +24,13 @@
   var NEU = window.NEU = window.NEU || {};
 
   var wrap = document.getElementById('bh');
-  var cv   = document.getElementById('bhCanvas');
+  var cv: any   = document.getElementById('bhCanvas');
   if (!wrap || !cv) { NEU.bullet = { open: function () {}, close: function () {} }; return; }
   var ctx = cv.getContext ? cv.getContext('2d') : null;
   if (!ctx) { NEU.bullet = { open: function () {}, close: function () {} }; return; }
 
   var msg  = document.getElementById('bhMsg');
-  var duration = document.getElementById('bhDuration');
+  var duration: any = document.getElementById('bhDuration');
 
   /* The result popup: a big rainbow card with the seconds survived on a win,
      a plain one with the seconds that were left to win on a death. Built
@@ -221,7 +221,7 @@
   /* ── layout ─────────────────────────────────────────────────────── */
   function layout() {
     var dpr = Math.min(devicePixelRatio || 1, 2);
-    var w = innerWidth, h = innerHeight;
+    var w: any = innerWidth, h = innerHeight;
     cv.width = (w * dpr) | 0; cv.height = (h * dpr) | 0;
     cv.style.width = w + 'px'; cv.style.height = h + 'px';
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -263,9 +263,9 @@
     marks.push({ x: rx, y: ry, t0: t });
   }
 
-  function prepareTelegraph(e, at, left, angle) {
+  function prepareTelegraph(e, at, left?, angle?) {
     if (e.kind !== 'ring' && e.kind !== 'spiral' && e.kind !== 'bone') return;
-    var w = { kind: e.kind, start: at - AIM_TELE, end: at };
+    var w: any = { kind: e.kind, start: at - AIM_TELE, end: at };
     if (e.kind === 'ring') {
       w.x = AX + AW / 2; w.y = AY + AH / 2;
     } else if (e.kind === 'spiral') {
@@ -282,7 +282,7 @@
   function drawTelegraphs() {
     telegraphs = telegraphs.filter(function (w) { return t < w.end; });
     for (var i = 0; i < telegraphs.length; i++) {
-      var w = telegraphs[i], p = Math.min(1, Math.max(0, (t - w.start) / (w.end - w.start)));
+      var w: any = telegraphs[i], p = Math.min(1, Math.max(0, (t - w.start) / (w.end - w.start)));
       if (t < w.start) continue;
       ctx.save(); ctx.strokeStyle = PAL.ui; ctx.lineWidth = 2; ctx.globalAlpha = 0.3 + p * 0.55;
       if (w.kind === 'ring') {
@@ -412,7 +412,7 @@
   /* A blaster lines up on an edge, offset from where you are RIGHT NOW,
      so standing still is punished but the charge leaves time to move. */
   function blaster(elec, horiz, spread) {
-    var bl = { horiz: horiz, t: 0, elec: elec, took: false };
+    var bl: any = { horiz: horiz, t: 0, elec: elec, took: false };
     var off = (Math.random() - 0.5) * spread;
     if (horiz) {
       bl.lane = Math.min(Math.max(F.y + off, AY + 34), AY + AH - 34);
@@ -547,7 +547,7 @@
           if (ex * ex + ey * ey < m * m) c += 4 + 10 * (1 - Math.sqrt(ex * ex + ey * ey) / m);
         }
         for (i = 0; i < blasters.length; i++) {
-          var bl = blasters[i], at = bl.t + u;
+          var bl: any = blasters[i], at = bl.t + u;
           if (at < BL_CHARGE - 0.1 || at > BL_CHARGE + BL_FIRE) continue;
           if (Math.abs((bl.horiz ? py : px) - bl.lane) < BL_HALF + PLAYER_R + 6) c += 10;
         }
@@ -635,7 +635,7 @@
 
     var kb = [];
     for (var q = 0; q < blasters.length; q++) {
-      var bl = blasters[q];
+      var bl: any = blasters[q];
       bl.t += bdt;
       if (bl.t > BL_CHARGE + BL_FIRE) continue;
       kb.push(bl);
@@ -719,7 +719,7 @@
       }
       return;
     }
-    var w = 74, h = 26;
+    var w: any = 74, h = 26;
     ctx.fillStyle = '#1B1B24'; ctx.fillRect(x, y, w, h);
     ctx.fillStyle = PAL.elec; ctx.fillRect(x, y, w, 2);
     ctx.fillStyle = '#0B0B10'; ctx.fillRect(x + 12, y + 5, w - 24, h - 10);
@@ -887,7 +887,7 @@
   function drawWallTelegraphs() {
     var keep = [];
     for (var i = 0; i < wallTelegraphs.length; i++) {
-      var w = wallTelegraphs[i], left = WALL_TELE - (w.at - t);
+      var w: any = wallTelegraphs[i], left = WALL_TELE - (w.at - t);
       if (left < 0 || left >= WALL_TELE) continue;
       keep.push(w);
       var alpha = left < 0.15 ? 0.1 : left < 0.3 ? 0.18 : 0.28;
@@ -919,7 +919,7 @@
   }
 
   function draw() {
-    var w = innerWidth, h = innerHeight;
+    var w: any = innerWidth, h = innerHeight;
     var shook = NEU.juice ? NEU.juice.begin(ctx, w, h) : false;
     box();
     drawWallTelegraphs();
@@ -1130,7 +1130,7 @@
     requestAnimationFrame(deathStep);
   }
 
-  function finish(good, quiet) {
+  function finish(good, quiet?) {
     running = false; won = good;
     var charged = good && chargeWon;
     if (good && (!endless || charged) && NEU.juice) {

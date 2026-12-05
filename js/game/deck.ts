@@ -45,7 +45,7 @@
   var elPlay  = document.getElementById('deckPlay');
   var elCover = document.getElementById('deckCover');
   var elDesc  = document.getElementById('deckDesc');
-  var bgEl    = document.getElementById('deckBg');
+  var bgEl: any    = document.getElementById('deckBg');
   var elClock = document.getElementById('deckClock');
   var elBatt  = document.getElementById('deckBattTxt');
   var elFill  = document.getElementById('deckBattFill');
@@ -428,7 +428,7 @@
     if (e.key === 'ArrowLeft' || e.key === 'ArrowUp')    { e.preventDefault(); pick(sel - 1); return; }
     if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); pick(sel + 1); return; }
     if (e.key === 'Tab') {
-      var focusables = [elPlay].filter(function (el) { return el && !el.hidden; });
+      var focusables: any = [elPlay].filter(function (el) { return el && !el.hidden; });
       if (focusables.length) {
         var idx = focusables.indexOf(document.activeElement);
         if (e.shiftKey) {
