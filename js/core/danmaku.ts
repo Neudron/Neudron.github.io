@@ -60,6 +60,55 @@
     stamp(ctx, HEART, x, y, 2, col || COL_SOUL);
   }
 
+  function stampPixi(root, rows, cx, cy, s, on, off?, alpha?) {
+    var gfx = NEU.gfx;
+    if (!gfx || !root) return;
+    var pixi = gfx.pixi, h = rows.length, w = rows[0].length;
+    var x0 = (cx - w * s / 2) | 0, y0 = (cy - h * s / 2) | 0;
+    var a = alpha === undefined ? 1 : alpha;
+    if (a <= 0) return;
+    if (!off && String(on).indexOf('rgba') !== 0) {
+      var tex = gfx.texture('shared/danmaku/stamp/' + s + '/' + rows.join('|'), function () {
+        var c = document.createElement('canvas');
+        c.width = w * s; c.height = h * s;
+        var g = c.getContext('2d');
+        g.fillStyle = '#FFFFFF';
+        for (var r = 0; r < h; r++) {
+          for (var col = 0; col < w; col++) {
+            if (rows[r][col] !== '.') g.fillRect(col * s, r * s, s, s);
+          }
+        }
+        return c;
+      });
+      tex.source.scaleMode = 'nearest';
+      var sp = new pixi.Sprite(tex);
+      sp.x = x0; sp.y = y0; sp.tint = on; sp.alpha = a;
+      root.addChild(sp);
+      return;
+    }
+    var g = new pixi.Graphics();
+    for (var r = 0; r < h; r++) {
+      for (var c = 0; c < w; c++) {
+        var ch = rows[r][c];
+        if (ch === '.') continue;
+        g.rect(x0 + c * s, y0 + r * s, s, s).fill({ color: (off && ch === 'o') ? off : on, alpha: a });
+      }
+    }
+    root.addChild(g);
+  }
+
+  function drawSoulPixi(root, x, y, inv, col?) {
+    if (!NEU.gfx || !root) return;
+    if (NEU.juice && NEU.juice.noFlash) {
+      if (inv > 0) {
+        stampPixi(root, HEART, x, y, 2, col || COL_SOUL, undefined, 0.45);
+        return;
+      }
+    }
+    if (inv > 0 && ((inv * 14) | 0) % 2 !== 0) return;
+    stampPixi(root, HEART, x, y, 2, col || COL_SOUL);
+  }
+
   function arena(w, h, maxW, maxH, padY) {
     var winW = w || window.innerWidth || 800;
     var winH = h || window.innerHeight || 600;
@@ -191,6 +240,36 @@
 
   function resetDeath() {
     cachedShards = null;
+  }
+
+  function deathPixi(root, px, py, sinceMs, col?) {
+    if (sinceMs < 420) cachedShards = null;
+    if (sinceMs > 1700) {
+      cachedShards = null;
+      return false;
+    }
+    var gfx = NEU.gfx;
+    if (!gfx || !root) return true;
+    var pixi = gfx.pixi, soulCol = col || COL_SOUL;
+    if (sinceMs < 420) {
+      stampPixi(root, HEART, px, py, 2, soulCol);
+      var g = new pixi.Graphics();
+      g.rect((px - 1) | 0, (py - 8) | 0, 2, 16).fill(COL_VOID);
+      if (((sinceMs / 55) | 0) % 2 === 0) g.rect((px - 1) | 0, (py - 8) | 0, 2, 6).fill('#FFFFFF');
+      root.addChild(g);
+      return true;
+    }
+    var k = (sinceMs - 420) / 1000, shards = getShards(px, py), alpha = Math.max(0, 1 - k / 1.15);
+    if (alpha > 0) {
+      var sg = new pixi.Graphics();
+      for (var i = 0; i < shards.length; i++) {
+        var s = shards[i];
+        sg.rect((s.x + s.vx * k) | 0, (s.y + s.vy * k + 900 * k * k) | 0, 2, 2);
+      }
+      sg.fill({ color: soulCol, alpha: alpha });
+      root.addChild(sg);
+    }
+    return true;
   }
 
   /* ── the shared fight feel ───────────────────────────────────────
@@ -437,6 +516,24 @@
     ctx.globalCompositeOperation = op; ctx.globalAlpha = ga;
   }
 
+  function glowPixi(root, x, y, r, col, a?) {
+    var gfx = NEU.gfx;
+    if (!gfx || !root) return;
+    var alpha = a === undefined ? 1 : a;
+    if (alpha <= 0) return;
+    r = Math.max(1, r | 0);
+    var tex = gfx.texture('shared/danmaku/glow/' + r + '/' + col, function () {
+      var c = document.createElement('canvas'); c.width = c.height = r * 2;
+      var g = c.getContext('2d'), gr = g.createRadialGradient(r, r, 0, r, r, r);
+      gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, r * 2, r * 2); return c;
+    });
+    var sprite = new gfx.pixi.Sprite(tex);
+    sprite.x = (x - r) | 0; sprite.y = (y - r) | 0;
+    sprite.alpha = alpha; sprite.blendMode = 'add';
+    root.addChild(sprite);
+  }
+
   /* One bullet look, shared by every fight: a dark plate separates the
      hazard from the arena, the hue body carries the pattern, and a pale
      core keeps it bright once hue fails (VIP-12 greyscale readability). */
@@ -547,11 +644,76 @@
     }
     ctx.globalAlpha = 1; ctx.textAlign = 'left';
   }
+
+  function drawFXPixi(root, F, inv) {
+    var gfx = NEU.gfx;
+    if (!gfx || !root) return;
+    var pixi = gfx.pixi, col = F.mode === 'blue' ? COL_BLUE : COL_SOUL;
+    for (var i = 0; i < F.trail.length; i++) {
+      stampPixi(root, HEART, F.trail[i].x, F.trail[i].y, 2, col, undefined, 0.12 * (i + 1));
+    }
+    if (F.adrenT > 0) glowPixi(root, F.x, F.y, 44, COL_ADREN, 0.7);
+    if (F.rageT > 0) glowPixi(root, F.x, F.y, 32, COL_RAGE, 0.6);
+    if (F.modeT > 0) glowPixi(root, F.x, F.y, 20, '#FFFFFF', F.modeT / 0.3);
+    if (F.grazeFlashT > 0) {
+      stampPixi(root, HEART, F.x - 2, F.y, 2, '#FFFFFF');
+      stampPixi(root, HEART, F.x + 2, F.y, 2, '#FFFFFF');
+      stampPixi(root, HEART, F.x, F.y - 2, 2, '#FFFFFF');
+      stampPixi(root, HEART, F.x, F.y + 2, 2, '#FFFFFF');
+    }
+    drawSoulPixi(root, F.x, F.y, F.dashI > 0 ? 0 : inv, col);
+    if (F.focus) {
+      var fg = new pixi.Graphics();
+      fg.rect((F.x - 2) | 0, (F.y - 2) | 0, 5, 5).fill(COL_VOID);
+      fg.rect((F.x - 1) | 0, (F.y - 1) | 0, 3, 3).fill(COL_BONE);
+      fg.circle(F.x, F.y, SOUL_R + GRAZE_R).stroke({ color: COL_BONE, width: 1, alpha: 0.55 });
+      root.addChild(fg);
+    }
+    for (var j = 0; j < F.pops.length; j++) {
+      var p = F.pops[j], px = Math.round(p.x), py = Math.round(p.y);
+      var pa = Math.max(0, 1 - p.age / POP_LIFE);
+      if (pa <= 0) continue;
+      var label;
+      if (p.big) {
+        var sz = p.age < 0.08 ? 48 : 32;
+        label = new pixi.Text({
+          text: String(p.n),
+          style: {
+            fontFamily: ['Determination Mono', 'Pixelify Sans', 'monospace'],
+            fontSize: sz,
+            fontWeight: 'bold',
+            fill: p.c,
+            stroke: { color: '#000000', width: 4 }
+          }
+        });
+      } else {
+        label = new pixi.Text({
+          text: String(p.n),
+          style: {
+            fontFamily: ['Determination Mono', 'Pixelify Sans', 'monospace'],
+            fontSize: 16,
+            fill: p.c
+          }
+        });
+      }
+      label.anchor.set(0.5, 0);
+      label.position.set(px, py);
+      label.alpha = pa;
+      root.addChild(label);
+    }
+  }
+
   /* The boss's own hit flash, at its position (inside the shake). */
   function drawFlash(ctx, F, x, y, r) {
     if (F.flashT <= 0) return;
     if (NEU.juice && NEU.juice.noFlash) return;
     glow(ctx, x, y, r, '#FFFFFF', F.flashT / 0.1);
+  }
+
+  function drawFlashPixi(root, F, x, y, r) {
+    if (!F || F.flashT <= 0) return;
+    if (NEU.juice && NEU.juice.noFlash) return;
+    glowPixi(root, x, y, r, '#FFFFFF', F.flashT / 0.1);
   }
 
   function bar(ctx, x, y, w, h, r, track, fill) {
@@ -697,6 +859,137 @@
     }
   }
 
+  function hudText(pixi, text, x, y, col, ax?) {
+    var t = new pixi.Text({
+      text: text,
+      style: {
+        fontFamily: ['Determination Mono', 'Pixelify Sans', 'monospace'],
+        fontSize: 16,
+        fill: col
+      }
+    });
+    t.anchor.set(ax || 0, 0);
+    t.position.set(x, y);
+    return t;
+  }
+
+  function barPixi(g, x, y, w, h, r, track, fill) {
+    if (w > 0 && h > 0) g.rect(x, y, w, h).fill(track);
+    var fw = Math.round(w * Math.max(0, Math.min(1, r)));
+    if (fw > 0 && h > 0) g.rect(x, y, fw, h).fill(fill);
+  }
+
+  function tpMeterPixi(root, tp, AX, AY, AH) {
+    var gfx = NEU.gfx, pixi = gfx.pixi;
+    var f = Math.max(0, Math.min(1, tp)), w = 20, h = AH, max = f >= 1;
+    var x = Math.max(40, (AX - 52) | 0), y = AY | 0, slim = AX < 92;
+    if (slim) { w = 6; x = Math.max(6, (AX - 12) | 0); }
+    var g = new pixi.Graphics();
+    g.rect(x - 3, y - 3, w + 6, h + 6).fill('#000000');
+    g.rect(x - 2, y - 2, w + 4, 1).rect(x - 2, y + h + 1, w + 4, 1)
+     .rect(x - 2, y - 2, 1, h + 4).rect(x + w + 1, y - 2, 1, h + 4).fill('#FFFFFF');
+    g.rect(x, y, w, h).fill('#3A1A06');
+    var fh = Math.round(h * f);
+    if (fh > 0) g.rect(x, y + h - fh, w, fh).fill(max ? '#FFD84A' : '#FF8A1E');
+    if (fh > 2) g.rect(x, y + h - fh, w, 2).fill(max ? '#FFFFFF' : '#FFC88A');
+    root.addChild(g);
+    if (!slim) {
+      if (NEU.glyph && NEU.glyph.compact() && NEU.glyph.drawPixi) {
+        NEU.glyph.drawPixi(root, 'graze', x - 23, y + (h >> 1) - 8, '#FF8A1E');
+      } else {
+        root.addChild(hudText(pixi, 'T', x - 16, y + (h >> 1) - 20, '#FF8A1E', 0.5));
+        root.addChild(hudText(pixi, 'P', x - 16, y + (h >> 1), '#FF8A1E', 0.5));
+      }
+    }
+    var tpCol = max ? '#FFD84A' : '#EDE7DE';
+    var tpLabel = (slim && !(NEU.glyph && NEU.glyph.compact()) ? 'TP ' : '') + (max && !(NEU.glyph && NEU.glyph.compact()) ? 'MAX' : Math.floor(f * 100) + '%');
+    root.addChild(hudText(pixi, tpLabel, slim ? x - 2 : x + w / 2, y - 24, tpCol, slim ? 0 : 0.5));
+    if (max) root.addChild(hudText(pixi, '100%', x + w / 2, y + h + 6, '#EDE7DE', 0.5));
+  }
+
+  function bossBarPixi(root, F, o) {
+    var gfx = NEU.gfx;
+    if (!gfx || !root) return;
+    var pixi = gfx.pixi, r = trail(F, o);
+    var bw = barW(o.w), bx = ((o.w - bw) / 2) | 0, by = 36;
+    var inv = !!o.invuln;
+    var g = new pixi.Graphics();
+    g.rect(bx - 4, by - 4, bw + 8, 20).fill('#05050A');
+    g.rect(bx - 2, by - 2, bw + 4, 16).fill(inv ? BAR_GOLD_DARK : '#5A5468');
+    g.rect(bx, by, bw, 12).fill('#1A0A0E');
+    var chipW = Math.round(bw * F.chip), fillW = Math.round(bw * r);
+    if (chipW > 0) g.rect(bx, by, chipW, 12).fill('#FFFFFF');
+    if (fillW > 0) {
+      g.rect(bx, by, fillW, 12).fill(inv ? BAR_GOLD : '#C8202E');
+      g.rect(bx, by, fillW, 3).fill(inv ? BAR_GOLD_LIT : '#FF5A4A');
+    }
+    var hasTicks = !!(o.ticks && o.ticks.length);
+    for (var i = 0; o.ticks && i < o.ticks.length; i++) {
+      var tx = bx + Math.round(bw * o.ticks[i]);
+      g.rect(tx, by - 2, 2, 16).fill('#05050A');
+      g.rect(tx, by - 2, 2, 3).fill(inv ? BAR_GOLD_LIT : '#EDE7DE');
+    }
+    root.addChild(g);
+    var textCol = hasTicks ? (inv ? BAR_GOLD_LIT : '#EDE7DE') : (inv ? BAR_GOLD_LIT : '#FF5A4A');
+    var still = !!(NEU.settings && NEU.settings.reduced);
+    var glx = (o.glitch && !still) ? ((Math.floor(F.clock * 2) & 1) ? 2 : -2) : 0;
+    root.addChild(hudText(pixi, o.name, bx + glx, by - 24, textCol, 0));
+    root.addChild(hudText(pixi, Math.ceil(r * 100) + '%', bx + bw, by - 24, textCol, 1));
+  }
+
+  function hudPixi(root, F, o) {
+    var gfx = NEU.gfx;
+    if (!gfx || !root) return;
+    var pixi = gfx.pixi;
+    if (!o.panelOnly) bossBarPixi(root, F, o);
+    else trail(F, o);
+
+    var pw = Math.min(300, o.w - 64), ph = 48;
+    var px = ((o.w - pw) / 2 + 12) | 0;
+    var py = Math.min(o.AY + o.AH + 24, o.h - ph - 4) | 0;
+    var tab = COL_SOUL;
+    var g = new pixi.Graphics();
+    g.rect(px, py, pw, ph).fill('#000000');
+    g.rect(px, py, pw, 2).rect(px, py + ph - 2, pw, 2)
+     .rect(px, py, 2, ph).rect(px + pw - 2, py, 2, ph)
+     .rect(px + 8, py - 18, 56, 18).fill(tab);
+    barPixi(g, px + 40, py + 8, pw - 110, 12, o.php / o.pmax, '#800000', '#FFFF00');
+    var rg = o.rage !== undefined ? o.rage : F.rage;
+    var rgOn = o.rageOn !== undefined ? o.rageOn : F.rageT > 0;
+    var half = pw - 20;
+    barPixi(g, px + 58, py + 30, half - 152, 8, rgOn ? 1 : rg, '#3A0E0E', rgOn ? '#FFC46A' : COL_RAGE);
+    var dk = F.dashCd > 0 ? 1 - F.dashCd / (F.dashCdMax || DASH_CD) : 1;
+    var dashCol = dk >= 1 ? '#B8E6FF' : '#6A6480';
+    barPixi(g, px + pw - 54, py + 30, 44, 8, dk, '#1A2230', dk >= 1 ? '#B8E6FF' : '#5A7A90');
+    var gx = px - 22, ar = F.adrenT > 0 ? F.adrenT / ADREN_ON : F.adren;
+    var fh = Math.round(ph * Math.max(0, Math.min(1, ar)));
+    g.rect(gx - 2, py - 2, 18, ph + 4).fill('#000000');
+    g.rect(gx, py, 14, ph).fill('#0F2A18');
+    if (fh > 0) g.rect(gx, py + ph - fh, 14, fh).fill(F.adrenT > 0 ? '#B8FFD0' : COL_ADREN);
+    root.addChild(g);
+
+    var compact = !!(NEU.glyph && NEU.glyph.compact() && NEU.glyph.drawPixi);
+    if (compact) NEU.glyph.drawPixi(root, 'player', px + 18, py - 17, '#000000');
+    else root.addChild(hudText(pixi, 'YOU', px + 18, py - 17, '#000000', 0));
+    if (compact) NEU.glyph.drawPixi(root, 'heart', px + 10, py + 3, '#EDE7DE');
+    else root.addChild(hudText(pixi, 'HP', px + 10, py + 6, '#EDE7DE', 0));
+    root.addChild(hudText(pixi, Math.max(0, o.php) + '/' + o.pmax, px + pw - 10, py + 6, '#EDE7DE', 1));
+    if (compact) NEU.glyph.drawPixi(root, 'fire', px + 10, py + 23, COL_RAGE);
+    else root.addChild(hudText(pixi, 'RAGE', px + 10, py + 26, COL_RAGE, 0));
+    if (compact) NEU.glyph.drawPixi(root, 'dash', px + pw - 102, py + 23, dashCol);
+    else root.addChild(hudText(pixi, 'DASH', px + pw - 102, py + 26, dashCol, 0));
+
+    if (o.tp !== undefined) tpMeterPixi(root, o.tp, o.AX, o.AY, o.AH);
+    if (F.adren >= 1 || F.adrenT > 0) glowPixi(root, gx + 7, py + ph / 2, 32, COL_ADREN, 0.5);
+
+    var s = 'HP ' + Math.max(0, o.php) + '/' + o.pmax + ', ' + o.name + ' phase ' + o.phase;
+    if (s !== F.live) {
+      F.live = s;
+      var el = document.getElementById('bhLive');
+      if (el) el.textContent = s;
+    }
+  }
+
   /* stageLook: the staged look of a boss phase (the desperation recipe), in two layers so each sits where it did.
        'under': a tint over the play area, before the sprites and bullets (look.tint).
        'over': after the shaken frame, a fog over the whole viewport, full strength outside the play area and laid at
@@ -751,6 +1044,69 @@
     }
   }
 
+  function stageLookPixi(root, look, r, stage, layer) {
+    var gfx = NEU.gfx, k = stage && stage.k;
+    if (!gfx || !root || !look || !k) return;
+    var pixi = gfx.pixi;
+    if (layer === 'under') {
+      var tn = look.tint;
+      if (tn) {
+        var ta = Number(Math.min(tn.max, tn.base + k * tn.per).toFixed(2));
+        if (ta > 0) root.addChild(new pixi.Graphics().rect(r.AX, r.AY, r.AW, r.AH).fill({ color: 'rgb(' + tn.rgb + ')', alpha: ta }));
+      }
+      return;
+    }
+    var fg = look.fog, w = stage.w, h = stage.h;
+    if (fg && w > 0 && h > 0) {
+      var lv = Math.min(fg.maxLv, k), edge = fg.a0 + lv * fg.aStep;
+      var key = w + '|' + h + '|' + lv + '|' + fg.rgb + '|' + fg.r0 + '|' + fg.rStep + '|' + edge.toFixed(2);
+      var fogTex = gfx.texture('shared/danmaku/stage-fog/' + key, function () {
+        var c = document.createElement('canvas'); c.width = w; c.height = h;
+        var g = c.getContext('2d'), r0 = Math.max(w, h) * (fg.r0 - lv * fg.rStep);
+        var gr = g.createRadialGradient(w / 2, h / 2, r0 * 0.45, w / 2, h / 2, r0);
+        gr.addColorStop(0, 'rgba(0,0,0,0)');
+        gr.addColorStop(1, 'rgba(' + fg.rgb + ',' + edge.toFixed(2) + ')');
+        g.fillStyle = gr; g.fillRect(0, 0, w, h);
+        return c;
+      });
+      var ax0 = Math.max(0, Math.min(w, r.AX)), ay0 = Math.max(0, Math.min(h, r.AY));
+      var ax1 = Math.max(ax0, Math.min(w, r.AX + r.AW)), ay1 = Math.max(ay0, Math.min(h, r.AY + r.AH));
+      var slices = [
+        [0, 0, w, ay0, 1],
+        [0, ay1, w, h - ay1, 1],
+        [0, ay0, ax0, ay1 - ay0, 1],
+        [ax1, ay0, w - ax1, ay1 - ay0, 1]
+      ];
+      var innerAlpha = edge > 0 ? Math.min(fg.arena, fg.arenaMax / edge) : fg.arena;
+      if (innerAlpha > 0) slices.push([ax0, ay0, ax1 - ax0, ay1 - ay0, innerAlpha]);
+      for (var i = 0; i < slices.length; i++) {
+        var sl = slices[i];
+        if (sl[2] <= 0 || sl[3] <= 0 || sl[4] <= 0) continue;
+        var sp = new pixi.Sprite(new pixi.Texture({
+          source: fogTex.source,
+          frame: new pixi.Rectangle(sl[0], sl[1], sl[2], sl[3])
+        }));
+        sp.position.set(sl[0], sl[1]);
+        sp.alpha = sl[4];
+        root.addChild(sp);
+      }
+    }
+    if (stage.label) {
+      var t = stage.label.t, txt = stage.label.text.split('').join(' ');
+      var la = Math.max(0, Math.min(1, t < 0.5 ? t * 2 : (1 - t) * 2));
+      if (la > 0) {
+        var card = new pixi.Text({
+          text: txt,
+          style: { fontFamily: 'monospace', fontSize: 32, fill: '#FFE0C0', stroke: { color: '#000000', width: 3 } }
+        });
+        card.anchor.set(0.5, 1);
+        card.position.set(r.AX + r.AW / 2, r.AY - 44);
+        card.alpha = la;
+        root.addChild(card);
+      }
+    }
+  }
+
   NEU.danmaku = {
     arena: arena,
     arenaFor: arenaFor,
@@ -759,14 +1115,18 @@
     tick: tick, hurt: hurt, mul: mul, slow: slow, pop: pop, bossHit: bossHit,
     adrenaline: adrenaline, rage: rage, soulMode: soulMode,
     stageLook: stageLook,
-    glow: glow, drawBullet: drawBullet, drawBulletPixi: drawBulletPixi, syncPool: syncPool, drawFX: drawFX, drawFlash: drawFlash,
-    hud: hud, bossBar: bossBar, barW: barW,
+    stageLookPixi: stageLookPixi,
+    glow: glow, glowPixi: glowPixi, drawBullet: drawBullet, drawBulletPixi: drawBulletPixi, syncPool: syncPool,
+    drawFX: drawFX, drawFXPixi: drawFXPixi, drawFlash: drawFlash, drawFlashPixi: drawFlashPixi,
+    hud: hud, hudPixi: hudPixi, bossBar: bossBar, bossBarPixi: bossBarPixi, barW: barW,
     DASH_CD: DASH_CD, ADREN_ON: ADREN_ON,
     TAP: 0,      /* double-tap window, s; 0 = off: X is the only dash */
     soul: {
       draw: drawSoul,
+      drawPixi: drawSoulPixi,
       R: SOUL_R,
       stamp: stamp,
+      stampPixi: stampPixi,
       COL: COL_SOUL
     },
     GRAZE_R: GRAZE_R,
@@ -775,6 +1135,7 @@
     step: step,
     hits: hits,
     death: death,
+    deathPixi: deathPixi,
     resetDeath: resetDeath,
     IFRAMES: 1.1,
     PHASE_IFRAMES: 2,

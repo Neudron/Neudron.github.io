@@ -429,10 +429,98 @@
     return 6;
   }
 
+  function drawPixi() {
+    var gfx = NEU.gfx, pixi = gfx.pixi, stage = gfx.root('mage');
+    var a, i, m, bob, still, ph, lx, dx, dy, near, cry;
+    var sId = seq ? PHASES[seq.i] : null, sP = seq ? phaseP() : 0, lunge = 0, op, k2;
+    stage.removeChildren().forEach(function (child) { child.destroy({ children: true }); });
+    a = build();
+    still = reduced();
+    bob = still ? 0 : (Math.floor(clock / 600) % 2);
+    ph = still ? 0 : (Math.floor(clock / 800) % 2);
+    if (sId === 'react' && !still) lunge = sP < 0.4 ? -3 : (sP < 0.75 ? 3 : 0);
+    function rect(x, y, w, h, col, alpha?) {
+      if (!w || !h) return;
+      var shape = new pixi.Graphics();
+      shape.rect(x | 0, y | 0, w | 0, h | 0).fill({ color: col, alpha: alpha === undefined ? 1 : alpha });
+      stage.addChild(shape);
+    }
+    function image(key, source, x, y) {
+      if (!source) return;
+      var texture = gfx.texture('mage/' + key, function () { return source; });
+      texture.source.scaleMode = 'nearest';
+      var sprite = new pixi.Sprite(texture);
+      sprite.position.set(x, y);
+      stage.addChild(sprite);
+    }
+    if (!a.bg) {
+      rect(0, 0, 320, 192, '#1C1814');
+      gfx.present('mage', ctx.canvas);
+      return;
+    }
+    image('bg', a.bg, 0, 0);
+    cry = 57 + bob;
+    image('cg/' + ph, a.cg[ph], 187 - 40, cry - 40);
+    image('mage', a.mage, 164 - 32 + lunge, 140 - 95 + bob);
+    if (sId === 'react') rect(136 + lunge, 48, 56, 88, '#FF2A1A', sP < 0.35 ? 0.55 : 0.28);
+    if (!still && clock % 3600 < 120) {
+      rect(160, 140 - 67 + bob, 2, 2, '#C4A574');
+      rect(165, 140 - 67 + bob, 2, 2, '#C4A574');
+    } else {
+      rect(158, 140 - 69 + bob, 6, 6, '#F4F0A0', 0.22);
+      rect(163, 140 - 69 + bob, 6, 6, '#F4F0A0', 0.22);
+    }
+    for (i = 0; i < 3; i++) {
+      var lgi = still ? 0 : (Math.floor(clock / 400 + i) % 2);
+      image('lg/' + lgi, a.lg[lgi], LX[i] + 7 - 48, 122 - 48);
+    }
+    image('counter', a.counter, 0, OFF);
+    for (i = 0; i < 3; i++) image('lamp', a.lamp, LX[i], 114);
+    if (NEU.roomArt && NEU.roomArt.flamePixi) {
+      for (i = 0; i < 3; i++) NEU.roomArt.flamePixi(stage, LX[i] + 7, 128, 1, 1, clock, i);
+    } else {
+      for (i = 0; i < 3; i++) rect(LX[i] + 5, 128 - candleH(i), 4, candleH(i), '#FFD060');
+    }
+    for (i = 0; i < MOTES.length; i++) {
+      m = MOTES[i];
+      near = 0;
+      for (lx = 0; lx < 3; lx++) {
+        dx = m.x - (LX[lx] + 7); dy = m.y - 122;
+        if (dx * dx + dy * dy < 44 * 44) near = 1;
+      }
+      dx = m.x - 187; dy = m.y - cry;
+      if (dx * dx + dy * dy < 30 * 30) near = 1;
+      if (near) rect(m.x | 0, m.y | 0, 2, 2, '#E8D8A0');
+    }
+    if (sId === 'cast' && NEU.fxBurstPixi) {
+      NEU.fxBurstPixi(stage, 'fxGigBrim', ORB_A.x, ORB_A.y - 6, Math.min(1, sP * 1.15), 1.5);
+    } else if (sId === 'travel') {
+      for (k2 = 6; k2 >= 1; k2--) {
+        op = qbezPt(Math.max(0, sP - k2 * 0.055));
+        rect((op.x - 1) | 0, (op.y - 1) | 0, 3, 3, k2 > 3 ? '#B02838' : '#FF6A2A', 0.5 - k2 * 0.07);
+      }
+      op = qbezPt(sP);
+      rect((op.x - 2) | 0, (op.y - 2) | 0, 5, 5, '#FF6A2A');
+      rect((op.x - 1) | 0, (op.y - 1) | 0, 3, 3, '#FFD060');
+      rect(op.x | 0, op.y | 0, 1, 1, '#FFF6C0');
+    } else if (sId === 'react') {
+      if (NEU.fxBurstPixi) NEU.fxBurstPixi(stage, 'fxGigBrim', ORB_B.x, ORB_B.y, Math.min(1, sP * 1.3), 1.4);
+      rect(ORB_B.x - 3, ORB_B.y - 3, 7, 7, '#FF6A2A', 0.4);
+    } else if (sId === 'warn') {
+      rect(0, 0, 320, 192, '#FF2A1A', 0.10);
+      rect(0, 0, 320, 6, '#FF2A1A', 0.55);
+      rect(0, 186, 320, 6, '#FF2A1A', 0.55);
+      rect(0, 0, 6, 192, '#FF2A1A', 0.55);
+      rect(314, 0, 6, 192, '#FF2A1A', 0.55);
+    }
+    gfx.present('mage', ctx.canvas);
+  }
+
   function draw() {
     var a, i, m, bob, still, ph, lx, fl, dx, dy, near, cry;
     var sId = seq ? PHASES[seq.i] : null, sP = seq ? phaseP() : 0, lunge = 0, op, k2;
     if (!context()) return;
+    if (NEU.gfx && NEU.gfx.on('mage')) { drawPixi(); return; }
     ctx.imageSmoothingEnabled = false;
     a = build();
     still = reduced();

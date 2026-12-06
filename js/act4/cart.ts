@@ -76,7 +76,7 @@
       overlay.appendChild(hint);
       document.body.appendChild(overlay);
     }
-    canvas = document.getElementById('cartCanvas');
+    if (!(NEU.gfx && NEU.gfx.mounted === 'cart')) canvas = document.getElementById('cartCanvas');
     ctx = canvas && canvas.getContext ? canvas.getContext('2d') : null;
     if (ctx) ctx.imageSmoothingEnabled = false;
   }
@@ -386,10 +386,8 @@
     ctx.fillStyle = '#fff6c0'; ctx.fillRect(px + 20, py + 1, 6, 4);
     ctx.fillStyle = '#FFE8A0'; ctx.fillRect(px + 21, py, 4, 1);
   }
-  function draw() {
+  function draw2d() {
     var i, ev, py, px, p, shook, lp, dk, fall, rk, ease, fade;
-    if (!ctx) return;
-    ensureArt();
     ctx.imageSmoothingEnabled = false;
     shook = NEU.juice && NEU.juice.begin ? NEU.juice.begin(ctx, 480, 270) : false;
     lp = reduced ? 0 : frames;
@@ -461,6 +459,156 @@
     if (NEU.juice && NEU.juice.drawParts) NEU.juice.drawParts(ctx, STEP);
     if (NEU.juice && NEU.juice.end) NEU.juice.end(ctx, shook);
   }
+  var pixiImgIds = new WeakMap(), pixiImgNext = 0;
+  function pixiTexture(gfx, source) {
+    var id = pixiImgIds.get(source);
+    if (id === undefined) { id = ++pixiImgNext; pixiImgIds.set(source, id); }
+    var texture = gfx.texture('cart/img/' + id, function () { return source; });
+    texture.source.scaleMode = 'nearest';
+    return texture;
+  }
+  function drawPixi() {
+    var gfx = NEU.gfx, pixi = gfx.pixi, stage = gfx.root('cart');
+    stage.removeChildren().forEach(function (child) { child.destroy({ children: true }); });
+    var saved = ctx, matrix = new DOMMatrix(), stack = [], pathOps = [];
+    var layer = stage, batch = null;
+    function ensureLayer() {
+      if (!layer) {
+        if (matrix.isIdentity) layer = stage;
+        else {
+          layer = new pixi.Container();
+          layer.setFromMatrix(new pixi.Matrix(matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f));
+          stage.addChild(layer);
+        }
+      }
+      return layer;
+    }
+    function flushBatch() { batch = null; }
+    function resetLayer() { layer = null; batch = null; }
+    var paint: any = {
+      fillStyle: '#000000',
+      strokeStyle: '#000000',
+      globalAlpha: 1,
+      lineWidth: 1,
+      imageSmoothingEnabled: false,
+      getTransform: function () { return DOMMatrix.fromMatrix(matrix); },
+      save: function () {
+        stack.push({
+          matrix: DOMMatrix.fromMatrix(matrix),
+          fillStyle: paint.fillStyle,
+          strokeStyle: paint.strokeStyle,
+          globalAlpha: paint.globalAlpha,
+          lineWidth: paint.lineWidth,
+          imageSmoothingEnabled: paint.imageSmoothingEnabled
+        });
+      },
+      restore: function () {
+        var state = stack.pop();
+        if (!state) return;
+        matrix = state.matrix;
+        paint.fillStyle = state.fillStyle;
+        paint.strokeStyle = state.strokeStyle;
+        paint.globalAlpha = state.globalAlpha;
+        paint.lineWidth = state.lineWidth;
+        paint.imageSmoothingEnabled = state.imageSmoothingEnabled;
+        resetLayer();
+      },
+      translate: function (x, y) { matrix.translateSelf(x, y); resetLayer(); },
+      rotate: function (a) { matrix.rotateSelf(a * 180 / Math.PI); resetLayer(); },
+      scale: function (sx, sy) { matrix.scaleSelf(sx, sy); resetLayer(); },
+      fillRect: function (x, y, w, h) {
+        if (!w || !h || paint.globalAlpha <= 0) return;
+        if (w < 0) { x += w; w = -w; }
+        if (h < 0) { y += h; h = -h; }
+        if (!batch) {
+          batch = new pixi.Graphics();
+          ensureLayer().addChild(batch);
+        }
+        batch.rect(x, y, w, h).fill({ color: paint.fillStyle, alpha: paint.globalAlpha });
+      },
+      drawImage: function (source) {
+        var args = Array.prototype.slice.call(arguments, 1);
+        var sx = 0, sy = 0, sw = source.width, sh = source.height, x, y, w, h;
+        if (args.length === 2) { x = args[0]; y = args[1]; w = sw; h = sh; }
+        else if (args.length === 4) { x = args[0]; y = args[1]; w = args[2]; h = args[3]; }
+        else { sx = args[0]; sy = args[1]; sw = args[2]; sh = args[3]; x = args[4]; y = args[5]; w = args[6]; h = args[7]; }
+        if (!source || sw <= 0 || sh <= 0 || !w || !h || paint.globalAlpha <= 0) return;
+        flushBatch();
+        var texture = pixiTexture(gfx, source);
+        if (sx || sy || sw !== source.width || sh !== source.height) {
+          texture = new pixi.Texture({ source: texture.source, frame: new pixi.Rectangle(sx, sy, sw, sh) });
+        }
+        var sprite = new pixi.Sprite(texture);
+        sprite.position.set(x, y);
+        sprite.width = w;
+        sprite.height = h;
+        sprite.alpha = paint.globalAlpha;
+        ensureLayer().addChild(sprite);
+      },
+      beginPath: function () { pathOps = []; },
+      rect: function (x, y, w, h) { pathOps.push({ kind: 'rect', x: x, y: y, w: w, h: h }); },
+      moveTo: function (x, y) { pathOps.push({ kind: 'poly', pts: [x, y], closed: false }); },
+      lineTo: function (x, y) {
+        var last = pathOps[pathOps.length - 1];
+        if (last && last.kind === 'poly') last.pts.push(x, y);
+        else pathOps.push({ kind: 'poly', pts: [x, y], closed: false });
+      },
+      closePath: function () {
+        var last = pathOps[pathOps.length - 1];
+        if (last && last.kind === 'poly') last.closed = true;
+      },
+      arc: function (x, y, r, a0, a1, ccw?) {
+        pathOps.push({ kind: 'arc', x: x, y: y, r: r, a0: a0, a1: a1, ccw: !!ccw });
+      },
+      fill: function (rule?) {
+        var i, op, g, style;
+        if (!pathOps.length || paint.globalAlpha <= 0) return;
+        flushBatch();
+        g = new pixi.Graphics();
+        style = { color: paint.fillStyle, alpha: paint.globalAlpha };
+        for (i = 0; i < pathOps.length; i++) {
+          op = pathOps[i];
+          if (op.kind === 'rect') g.rect(op.x, op.y, op.w, op.h);
+          else if (op.kind === 'poly') g.poly(op.pts, op.closed);
+          else if (op.kind === 'arc') {
+            if (Math.abs(op.a1 - op.a0) >= Math.PI * 2 - 1e-4) g.circle(op.x, op.y, op.r);
+            else g.arc(op.x, op.y, op.r, op.a0, op.a1, op.ccw);
+          }
+          if (i === 0) g.fill(style);
+          else if (rule === 'evenodd') g.cut();
+          else g.fill(style);
+        }
+        ensureLayer().addChild(g);
+      },
+      stroke: function () {
+        var i, op, g, style;
+        if (!pathOps.length || paint.globalAlpha <= 0) return;
+        flushBatch();
+        g = new pixi.Graphics();
+        style = { color: paint.strokeStyle, alpha: paint.globalAlpha, width: paint.lineWidth };
+        for (i = 0; i < pathOps.length; i++) {
+          op = pathOps[i];
+          if (op.kind === 'rect') g.rect(op.x, op.y, op.w, op.h);
+          else if (op.kind === 'poly') g.poly(op.pts, op.closed);
+          else if (op.kind === 'arc') {
+            if (Math.abs(op.a1 - op.a0) >= Math.PI * 2 - 1e-4) g.circle(op.x, op.y, op.r);
+            else g.arc(op.x, op.y, op.r, op.a0, op.a1, op.ccw);
+          }
+        }
+        g.stroke(style);
+        ensureLayer().addChild(g);
+      }
+    };
+    ctx = paint;
+    try { draw2d(); } finally { ctx = saved; }
+    gfx.present('cart', canvas);
+  }
+  function draw() {
+    if (!ctx) return;
+    ensureArt();
+    if (NEU.gfx && NEU.gfx.on('cart')) { drawPixi(); return; }
+    draw2d();
+  }
   function getState() {
     var g = [], i;
     for (i = 0; i < EV.length; i++) {
@@ -473,8 +621,8 @@
     };
   }
   function open() {
-    ensure();
     if (live) close();
+    ensure();
     motion();
     reset();
     if (NEU.save) NEU.save.flag('cart_mid', null);
@@ -490,6 +638,7 @@
   function close() {
     if (!live && (!overlay || overlay.hidden)) return;
     live = false;
+    if (NEU.gfx) NEU.gfx.release('cart');
     if (overlay) overlay.hidden = true;
     if (NEU.activeMinigame === 'cart') NEU.activeMinigame = null;
     document.body.classList.remove('is-playing');
@@ -637,6 +786,7 @@
   };
   if (NEU.kernel) NEU.kernel.register('cart', {
     tick: tick, open: open, close: close,
+    snapshot: function () { return NEU.gfx && NEU.gfx.mounted === 'cart' ? NEU.gfx.snapshot() : canvas; },
     running: function () { return live; }
   });
 })();
