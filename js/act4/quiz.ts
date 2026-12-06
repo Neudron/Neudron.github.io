@@ -589,6 +589,7 @@
        objectives panel over a running room. */
     if (!open_) return;
     open_ = false;
+    if (NEU.gfx) NEU.gfx.release('quiz');
     if (NEU.kernel && NEU.kernel.current() === 'quiz') NEU.kernel.pop();
     run++;
     ended = false; leaving = false; state = 'idle';
@@ -1209,6 +1210,7 @@
   if (NEU.kernel) NEU.kernel.register('quiz', {
     tick: function (dt) { if (looping) frame(performance.now()); },
     open: open, close: close,
+    snapshot: function () { return NEU.gfx && NEU.gfx.mounted === 'quiz' ? NEU.gfx.snapshot() : cv; },
     running: function () { return open_; }
   });
 

@@ -661,6 +661,50 @@
     return true;
   };
 
+  function pixiFrame(container, im, key, sx, sy, sw, sh, x, y, w, h, alpha, rotation, flip, blend) {
+    var gfx = NEU.gfx, pixi = gfx.pixi;
+    var texture = gfx.texture('shared/sheets/' + key + '/' + sx + '/' + sy + '/' + sw + '/' + sh, function () {
+      var canvas = document.createElement('canvas'); canvas.width = sw; canvas.height = sh;
+      canvas.getContext('2d').drawImage(im, sx, sy, sw, sh, 0, 0, sw, sh);
+      return canvas;
+    });
+    var sprite = new pixi.Sprite(texture);
+    sprite.position.set(x, y); sprite.rotation = rotation || 0;
+    sprite.scale.set((flip ? -1 : 1) * w / sw, h / sh); sprite.alpha = alpha;
+    if (blend) sprite.blendMode = 'add';
+    container.addChild(sprite);
+    return sprite;
+  }
+  NEU.sheetDrawPixi = function (container, key, x, y, o) {
+    o = o || {};
+    var sh = NEU.sheets[key]; if (!sh) return false;
+    var n = sh.seq ? (sh.seqFrames || 1) : (sh.frames || 1), cols = sh.cols || 1;
+    var clock = sh.fps ? (((o.now === undefined ? Date.now() : o.now) / (1000 / sh.fps)) | 0) : 0;
+    var col = ((o.col || 0) % cols + cols) % cols, fr, L;
+    if (sh.lin) { L = (o.frame === undefined || o.frame === null) ? (clock % sh.idle) : (o.frame | 0); col = ((L / n) | 0) % cols; fr = L % n; }
+    else fr = (o.frame === undefined || o.frame === null) ? clock % n : (((o.frame % n) + n) % n);
+    var im = sh.seq ? NEU.seqReady(sh, fr) : NEU.sheetReady(sh); if (!im) return false;
+    var sx = sh.seq ? 0 : col * sh.fw, sy = sh.seq ? 0 : fr * sh.fh;
+    var scale = o.scale || 1, flip = scale < 0; scale = Math.abs(scale);
+    var dw = sh.fw * scale, dh = sh.fh * scale, dx = (-dw / 2) | 0, dy = (o.anchor === 'feet' ? -dh : -dh / 2) | 0;
+    var parent = new NEU.gfx.pixi.Container(); parent.position.set(x, y); parent.rotation = o.rot || 0; if (flip) parent.scale.x = -1; container.addChild(parent);
+    var imageKey = sh.seq ? sh.seq.replace('%03d', pad3(fr)) : sh.src;
+    pixiFrame(parent, im, imageKey, sx, sy, sh.fw, sh.fh, dx, dy, dw | 0, dh | 0, o.alpha === undefined ? 1 : o.alpha, 0, false, false);
+    if (o.glow) pixiFrame(parent, im, imageKey, sx, sy, sh.fw, sh.fh, dx, dy, dw | 0, dh | 0, (o.alpha === undefined ? 1 : o.alpha) * 0.5, 0, false, true);
+    if (o.glowKeys) for (var g = 0; g < o.glowKeys.length; g++) {
+      var gs = NEU.sheets[o.glowKeys[g]], gi = NEU.sheetReady(gs); if (!gi) continue;
+      pixiFrame(parent, gi, gs.src, (col % (gs.cols || 1)) * gs.fw, (fr % (gs.frames || 1)) * gs.fh, gs.fw, gs.fh, dx, dy, dw | 0, dh | 0, 0.55, 0, false, true);
+    }
+    return true;
+  };
+  NEU.fxBurstPixi = function (container, key, x, y, p, scale) {
+    var sh = NEU.sheets[key]; if (!sh || p === undefined || p < 0 || p > 1) return false;
+    var im = NEU.sheetReady(sh); if (!im) return false;
+    var fr = Math.min((sh.frames || 1) - 1, (p * (sh.frames || 1)) | 0), dw = sh.fw * (scale || 1), dh = sh.fh * (scale || 1);
+    pixiFrame(container, im, sh.src, 0, fr * sh.fh, sh.fw, sh.fh, (x - dw / 2) | 0, (y - dh / 2) | 0, dw | 0, dh | 0, p > 0.66 ? Math.max(0, (1 - p) / 0.34) : 1, 0, false, false);
+    return true;
+  };
+
   /* Terraria-px -> site-px hitbox conversion. The site's arena is 700
      wide against the mod's much larger world, and the one fixed point
      of reference already in this file is the 224 Terraria px == 150

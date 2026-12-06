@@ -17,7 +17,7 @@
 
   var live = false, phase = 'menu', sel = 0, prog = 0, pan = 0, wob = 0, shellX = 0;
   var lines = [], layers = [0, 0, 0];
-  var root = null, listEl = null, g = null, off = null;
+  var root = null, listEl = null, g = null, off = null, canvas = null;
   var dest = null, from = null;
 
   function reduced() {
@@ -232,11 +232,68 @@
     g.drawImage(img, wc - o, y);
   }
   function lv(i) { return reduced() ? 0 : layers[i]; }
+  function drawPixi() {
+    var gfx = NEU.gfx, pixi = gfx.pixi, stage = gfx.root('snail');
+    var children = stage.removeChildren(), i, rm = reduced(), bx = 124, by = 106, sy, sway;
+    children.forEach(function (child) { child.destroy(); });
+    function rect(x, y, w, h, color, alpha?) {
+      stage.addChild(new pixi.Graphics().rect(x, y, w, h).fill({ color: color, alpha: alpha == null ? 1 : alpha }));
+    }
+    function sprite(key, image, x, y) {
+      var item = new pixi.Sprite(gfx.texture('snail/' + key, function () { return image; }));
+      item.position.set(x, y); stage.addChild(item);
+    }
+    function scroll(key, image, width, y, offset) {
+      var o = Math.round(((offset % width) + width) % width);
+      sprite(key, image, -o, y); sprite(key, image, width - o, y);
+    }
+    rect(0, 0, W, H, '#0E0A08');
+    scroll('far', art.far, W, 34, lv(0) * 0.5);
+    scroll('ceil', art.ceil, W, 0, lv(0) * 0.25);
+    scroll('arch', art.arch, 288, 22, lv(1));
+    rect(0, 138, W, 6, '#1A120C');
+    scroll('track', art.track, W, 138, lv(2));
+    shellX = (rm || phase !== 'ride') ? 0 : Math.round(Math.sin(wob) * 6);
+    sy = shellX >= 3 ? 1 : shellX <= -3 ? -1 : 0;
+    sway = rm ? 0 : (Math.floor(clock / 0.3) & 1);
+    rect(bx + 2, by + 44, 62, 3, '#0A0806');
+    sprite('body', art.body, bx, by + 20 + sy);
+    rect(bx + 54, by + 21 - sway + sy, 2, 8, '#9A8A6A'); rect(bx + 59, by + 21 + sway + sy, 2, 8, '#9A8A6A');
+    rect(bx + 53, by + 18 - sway + sy, 4, 4, '#12081E'); rect(bx + 58, by + 18 + sway + sy, 4, 4, '#12081E');
+    rect(bx + 54, by + 19 - sway + sy, 2, 2, '#1A120C'); rect(bx + 59, by + 19 + sway + sy, 2, 2, '#1A120C');
+    rect(bx + 55, by + 19 - sway + sy, 1, 1, '#FFFFFF'); rect(bx + 60, by + 19 + sway + sy, 1, 1, '#FFFFFF');
+    sprite('shell', art.shell, bx + 12, by + sy);
+    if (NEU.engineLook && NEU.engineLook.drawPlayer) {
+      var blink = !rm && (clock * 1000 % 3600) < 130;
+      var player = gfx.texture('snail/player-' + (blink ? 'blink' : 'open'), function () {
+        var c = mk(32, 32);
+        NEU.engineLook.drawPlayer(c.getContext('2d'), 16, 24, 'right', 0, false, 1, blink ? 0 : 1000);
+        return c;
+      });
+      var rider = new pixi.Sprite(player); rider.position.set(bx + 13, by + sy - 21); stage.addChild(rider);
+    } else rect(bx + 25, by + sy - 12, 8, 14, '#f0d8a8');
+    if (!rm && phase === 'ride') for (i = 0; i < lines.length; i++)
+      rect(Math.round(lines[i].x), Math.round(lines[i].y), lines[i].w, 1, '#F0D48A', 0.5);
+    scroll('fore', art.fore, 640, 0, lv(2) * 1.4);
+    if (phase === 'menu') {
+      var sign = gfx.texture('snail/sign', function () {
+        var c = mk(W, H), k = c.getContext('2d');
+        F(k, 112, 8, 96, 28, '#12081E'); F(k, 113, 9, 94, 26, '#3A2414'); F(k, 113, 9, 94, 1, '#5A3418'); F(k, 113, 34, 94, 1, '#22140A');
+        F(k, 116, 12, 2, 2, '#C8A040'); F(k, 202, 12, 2, 2, '#C8A040'); F(k, 116, 29, 2, 2, '#C8A040'); F(k, 202, 29, 2, 2, '#C8A040');
+        k.font = '16px "Determination Mono", monospace'; k.textBaseline = 'alphabetic'; k.textAlign = 'center';
+        k.fillStyle = '#12081E'; k.fillText('STATION', 161, 28); k.fillStyle = '#C8A040'; k.fillText('STATION', 160, 27);
+        return c;
+      });
+      stage.addChild(new pixi.Sprite(sign));
+    }
+    gfx.present('snail', canvas);
+  }
   function draw() {
     var rm, i, x, y, bx = 124, by = 106, sy, sway, L = NEU.engineLook;
     fillList();
     if (!g) return;
     ensureArt();
+    if (NEU.gfx && NEU.gfx.on('snail')) { drawPixi(); return; }
     g.imageSmoothingEnabled = false;
     rm = reduced();
     F(g, 0, 0, W, H, '#0E0A08');
@@ -345,10 +402,11 @@
     if (NEU.activeMinigame === 'snail') NEU.activeMinigame = null;
     if (off) off();
     off = null;
+    if (NEU.gfx) NEU.gfx.release('snail');
     if (root && root.parentNode) root.parentNode.removeChild(root);
     root = null;
     listEl = null;
-    g = null;
+    g = null; canvas = null;
     if (NEU.kernel && NEU.kernel.current() === 'snail') NEU.kernel.pop();
   }
   function open() {
@@ -378,6 +436,7 @@
     root.appendChild(listEl);
     root.appendChild(hint);
     document.body.appendChild(root);
+    canvas = cv;
     g = cv.getContext('2d');
     off = function () { removeEventListener('keydown', onKey); };
     addEventListener('keydown', onKey);
@@ -412,6 +471,7 @@
   };
   if (NEU.kernel) NEU.kernel.register('snail', {
     tick: step, open: open, close: close,
+    snapshot: function () { return NEU.gfx && NEU.gfx.mounted === 'snail' ? NEU.gfx.snapshot() : canvas; },
     running: function () { return live; }
   });
 })();

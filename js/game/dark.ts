@@ -1017,6 +1017,7 @@
   }
   function close() {
     if (!NEU.kernel) cancelAnimationFrame(raf);   /* close+reopen inside one frame must not run two loops */
+    if (NEU.gfx) NEU.gfx.release('dark');
     if (NEU.kernel && NEU.kernel.current() === 'dark') NEU.kernel.pop();
     if (endless && NEU.save) NEU.save.best('dark', walked / 8);
     running = false;
@@ -1083,6 +1084,7 @@
   if (NEU.kernel) NEU.kernel.register('dark', {
     tick: function (dt) { if (running) step(performance.now()); },
     open: open, close: close,
+    snapshot: function () { return NEU.gfx && NEU.gfx.mounted === 'dark' ? NEU.gfx.snapshot() : cv; },
     running: function () { return running; }
   });
 

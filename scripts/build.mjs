@@ -129,6 +129,18 @@ async function main() {
   await writeAsset('assets', gfxName, gfxMin);
   const gfxLoader = '\n;(function(){var s=document.createElement("script");s.src="assets/' + gfxName + '";s.async=true;document.head.appendChild(s);})();\n';
 
+  const pageGfx = await build({
+    absWorkingDir: ROOT, entryPoints: ['js/render/page.ts'],
+    bundle: true, format: 'iife', target: 'es2020', minify: true, legalComments: 'inline',
+    write: false, metafile: true, logLevel: 'silent'
+  });
+  const pageInputs = Object.keys(pageGfx.metafile.inputs);
+  if (!pageInputs.includes('js/render/page.ts') || pageInputs.some((f) => f !== 'js/render/page.ts' && !f.startsWith('node_modules/')))
+    throw new Error('page-gfx contains unexpected inputs: ' + pageInputs.join(', '));
+  const pageGfxMin = pageGfx.outputFiles[0].text;
+  const pageGfxName = 'page-gfx.' + hash(pageGfxMin) + '.js';
+  await writeAsset('assets', pageGfxName, pageGfxMin);
+
   /* code split at the two seams the browser needs */
   const gameSrc = await concat(GAME) + gfxLoader;
   assertNoGeneratedOriginal('game bundle', gameSrc);
@@ -138,7 +150,8 @@ async function main() {
   await writeAsset('assets', gameName, gameMin);
 
   const prelude = await read('scripts/prelude.js');
-  const shellSrc = 'window.__NEU_GAME_URL__ = "assets/' + gameName + '";\n' +
+  const shellSrc = 'window.__NEU_PAGE_GFX_URL__ = "assets/' + pageGfxName + '";\n' +
+    'window.__NEU_GAME_URL__ = "assets/' + gameName + '";\n' +
     prelude + '\n;\n' + await concat(SHELL);
   assertNoGeneratedOriginal('shell bundle', shellSrc);
   const shellMin = (await transform(shellSrc, { minify: true, target: 'es2018', legalComments: 'none' })).code;
@@ -219,6 +232,7 @@ async function main() {
   console.log('  shell', shellName, (shellMin.length / 1024).toFixed(1) + 'K raw');
   console.log('  game ', gameName, (gameMin.length / 1024).toFixed(1) + 'K raw');
   console.log('  gfx  ', gfxName, (gfxMin.length / 1024).toFixed(1) + 'K raw');
+  console.log('  page-gfx', pageGfxName, (pageGfxMin.length / 1024).toFixed(1) + 'K raw');
   console.log('  scene', sceneName, ((await fs.stat(path.join(DIST, 'assets', sceneName))).size / 1024).toFixed(1) + 'K raw');
 }
 

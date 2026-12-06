@@ -449,6 +449,48 @@
     ctx.fillStyle = '#FFFFFF'; ctx.fillRect((b.x - cs / 2) | 0, (b.y - cs / 2) | 0, cs, cs);
   }
 
+  var bulletPools = new WeakMap();
+  function drawBulletPixi(root, b, index) {
+    var gfx = NEU.gfx, pool = bulletPools.get(root);
+    if (!gfx) return;
+    if (!pool) { pool = []; bulletPools.set(root, pool); }
+    index = index || 0;
+    var sprites = pool[index];
+    if (!sprites) {
+      sprites = [new gfx.pixi.Sprite(), new gfx.pixi.Sprite(), new gfx.pixi.Sprite()];
+      pool[index] = sprites;
+      root.addChild(sprites[0], sprites[1], sprites[2]);
+    }
+    var r = Math.max(1, (b.r * 3) | 0), s = (b.r * 2) | 0, cs = s > 5 ? 2 : 1, col = b.c;
+    sprites[0].texture = gfx.texture('shared/danmaku/glow/' + r + '/' + col, function () {
+      var c = document.createElement('canvas'); c.width = c.height = r * 2;
+      var g = c.getContext('2d'), gr = g.createRadialGradient(r, r, 0, r, r, r);
+      gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, r * 2, r * 2); return c;
+    });
+    sprites[0].x = (b.x - r) | 0; sprites[0].y = (b.y - r) | 0;
+    sprites[0].alpha = 0.35; sprites[0].blendMode = 'add';
+    sprites[1].texture = gfx.texture('shared/danmaku/body/' + s + '/' + col, function () {
+      var c = document.createElement('canvas'); c.width = c.height = s + 2;
+      var g = c.getContext('2d'); g.fillStyle = COL_VOID; g.fillRect(0, 0, s + 2, s + 2);
+      g.fillStyle = col; g.fillRect(1, 1, s, s); return c;
+    });
+    sprites[1].x = ((b.x - b.r) | 0) - 1; sprites[1].y = ((b.y - b.r) | 0) - 1;
+    sprites[2].texture = gfx.texture('shared/danmaku/core/' + cs, function () {
+      var c = document.createElement('canvas'); c.width = c.height = cs;
+      var g = c.getContext('2d'); g.fillStyle = '#FFFFFF'; g.fillRect(0, 0, cs, cs); return c;
+    });
+    sprites[2].x = (b.x - cs / 2) | 0; sprites[2].y = (b.y - cs / 2) | 0;
+    for (var i = 0; i < sprites.length; i++) sprites[i].visible = true;
+  }
+
+  function syncPool(root, bullets) {
+    for (var i = 0; i < bullets.length; i++) drawBulletPixi(root, bullets[i], i);
+    var pool = bulletPools.get(root) || [];
+    for (var j = bullets.length; j < pool.length; j++)
+      for (var k = 0; k < pool[j].length; k++) pool[j][k].visible = false;
+  }
+
   /* The soul with its feel, drawn inside the shake: afterimages, the
      resource glows, the colour swap, the dash pip, the damage numbers. */
   function drawFX(ctx, F, inv) {
@@ -717,7 +759,7 @@
     tick: tick, hurt: hurt, mul: mul, slow: slow, pop: pop, bossHit: bossHit,
     adrenaline: adrenaline, rage: rage, soulMode: soulMode,
     stageLook: stageLook,
-    glow: glow, drawBullet: drawBullet, drawFX: drawFX, drawFlash: drawFlash,
+    glow: glow, drawBullet: drawBullet, drawBulletPixi: drawBulletPixi, syncPool: syncPool, drawFX: drawFX, drawFlash: drawFlash,
     hud: hud, bossBar: bossBar, barW: barW,
     DASH_CD: DASH_CD, ADREN_ON: ADREN_ON,
     TAP: 0,      /* double-tap window, s; 0 = off: X is the only dash */

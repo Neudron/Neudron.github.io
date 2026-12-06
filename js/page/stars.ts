@@ -53,6 +53,18 @@
   var ctx = canvas.getContext('2d');
   if (!ctx) return;
 
+  var PAGE_LIVE = false;
+  if ((new URLSearchParams(location.search).get('gfx') === 'pixi' ||
+       (PAGE_LIVE && new URLSearchParams(location.search).get('gfx') !== '2d')) && (window as any).__NEU_PAGE_GFX_URL__) {
+    addEventListener('load', function () {
+      var script = document.createElement('script');
+      script.async = true;
+      script.src = (window as any).__NEU_PAGE_GFX_URL__;
+      script.onload = function () { if (NEU.pageGfx) paint(); };
+      document.head.appendChild(script);
+    });
+  }
+
   /* ── configuration ──────────────────────────────────────────── */
   var PIXEL          = 5;        // star size, and the grid they snap to
   var DENSITY        = 0.00006;  // stars per square pixel

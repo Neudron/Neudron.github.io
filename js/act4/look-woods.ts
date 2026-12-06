@@ -908,4 +908,62 @@
       }), d);
     }
   };
+  /* Pixi callers own and clear the destination container between frames. */
+  var pixiCanvasIds = new WeakMap<HTMLCanvasElement, number>(), nextPixiCanvasId = 0;
+  function pixiContext(container: import('pixi.js').Container) {
+    var gfx = NEU.gfx, pixi = gfx.pixi;
+    var ctx: any = {
+      fillStyle: '#000000', globalAlpha: 1, imageSmoothingEnabled: false,
+      fillRect: function (x, y, w, h) {
+        if (!w || !h) return;
+        container.addChild(new pixi.Graphics().rect(x, y, w, h).fill({ color: ctx.fillStyle, alpha: ctx.globalAlpha }));
+      },
+      drawImage: function (cv, ...args) {
+        var sx = 0, sy = 0, sw = cv.width, sh = cv.height, x, y, w, h;
+        if (args.length === 2) { [x, y] = args; w = sw; h = sh; }
+        else if (args.length === 4) [x, y, w, h] = args;
+        else [sx, sy, sw, sh, x, y, w, h] = args;
+        if (sw <= 0 || sh <= 0 || !w || !h) return;
+        var id = pixiCanvasIds.get(cv);
+        if (id === undefined) { id = ++nextPixiCanvasId; pixiCanvasIds.set(cv, id); }
+        var texture = gfx.texture('shared/woods/' + id, function () { return cv; });
+        texture.source.scaleMode = 'nearest';
+        if (sx || sy || sw !== cv.width || sh !== cv.height)
+          texture = new pixi.Texture({ source: texture.source, frame: new pixi.Rectangle(sx, sy, sw, sh) });
+        var sprite = new pixi.Sprite(texture);
+        sprite.position.set(x, y); sprite.width = w; sprite.height = h; sprite.alpha = ctx.globalAlpha;
+        container.addChild(sprite);
+      }
+    };
+    return ctx;
+  }
+  A.pixiContext = pixiContext;
+  A.flamePixi = function (container, x, y, S, size, now, seed, pal?) {
+    flame(pixiContext(container), x, y, S, size, now, seed, pal);
+  };
+  A.blitPixi = function (container, s, d, dx?, dy?) { blit(pixiContext(container), s, d, dx, dy); };
+  A.drawPaintPixi = function (container, e, d, c) { return drawPaint(pixiContext(container), e, d, c); };
+  A.WPixi = function (container, o, S, x, y, w, h, col) { W(pixiContext(container), o, S, x, y, w, h, col); };
+  A.drawShadePixi = function (container, e, d, cv) {
+    var ctx = pixiContext(container), p = d.api && d.api.player, S = d.S;
+    var ox = d.sx - (e.x + 0.5) * T * S, oy = d.sy - (e.y + 1) * T * S;
+    if (!p) { ctx.drawImage(cv, ox, oy, cv.width * S, cv.height * S); return; }
+    var pixi = NEU.gfx.pixi, px = ox + p.x * S, py = oy + (p.y - 7) * S;
+    var outer = new pixi.Container(), ring = new pixi.Container();
+    var outerMask = new pixi.Graphics().rect(ox, oy, cv.width * S, cv.height * S).fill(0xffffff).circle(px, py, 26 * S).cut();
+    var ringMask = new pixi.Graphics().circle(px, py, 26 * S).fill(0xffffff).circle(px, py, 16 * S).cut();
+    container.addChild(outer, ring, outerMask, ringMask);
+    pixiContext(outer).drawImage(cv, ox, oy, cv.width * S, cv.height * S);
+    pixiContext(ring).drawImage(cv, ox, oy, cv.width * S, cv.height * S);
+    outer.mask = outerMask; ring.mask = ringMask; ring.alpha = 0.5;
+  };
+  A.woodsPixi = function (container, kind, e, d) {
+    var painter = KK.all[kind];
+    if ((kind === 'woodsfloor' || kind === 'woodsprop' || kind === 'woodsfx') && painter && painter.draw)
+      painter.draw(pixiContext(container), e, d);
+  };
+  A.skinPixi = function (container, skin, e, d) {
+    if (skins[skin] && skins[skin].draw) skins[skin].draw(pixiContext(container), e, d);
+  };
+
 })();

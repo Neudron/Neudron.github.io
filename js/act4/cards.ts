@@ -330,6 +330,7 @@
 
   function finishClose() {
     active = false;
+    if (NEU.gfx) NEU.gfx.release('cards');
     if (wrap) wrap.hidden = true;
     stackPop();
     if (NEU.activeMinigame === 'cards') NEU.activeMinigame = null;
@@ -988,6 +989,7 @@
     tick: tick,
     open: open,
     close: close,
+    snapshot: function () { return NEU.gfx && NEU.gfx.mounted === 'cards' ? NEU.gfx.snapshot() : canvas; },
     running: function () { return active; }
   });
 })();

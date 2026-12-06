@@ -1323,7 +1323,7 @@
     if (n >= 16) acc = 0;
     /* the pace cap (perf.js): on a 240 Hz panel an uncapped draw burns
        four redraws of one 60 Hz step and misses the vsync budget. */
-    if (!NEU.perf || NEU.perf.paced(now)) { draw(now); NEU.gfx && NEU.gfx.present(); }
+    if (!NEU.perf || NEU.perf.paced(now)) { draw(now); }
     if (pf) NEU.perf.work(performance.now() - pf);
   }
 

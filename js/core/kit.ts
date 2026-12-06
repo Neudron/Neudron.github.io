@@ -50,6 +50,32 @@
     }
   };
 
+  var artPixi = {
+    frame: function (root, x, y, w, h, T) { pixiRects(root, art.frame, [x, y, w, h, T]); },
+    tab: function (root, x, y, w, T) { pixiRects(root, art.tab, [x, y, w, T]); },
+    icon: function (root, name, cx, cy, col) {
+      var gfx = NEU.gfx, rows = ART_ICON[name] || ART_ICON.buster;
+      var width = rows[0].length * 2, height = rows.length * 2;
+      var texture = gfx.texture('shared/kit/icon/' + name + '/' + col, function () {
+        var canvas = document.createElement('canvas');
+        canvas.width = width + 1; canvas.height = height + 1;
+        art.icon(canvas.getContext('2d'), name, width / 2, height / 2, col);
+        return canvas;
+      });
+      var sprite = new gfx.pixi.Sprite(texture);
+      sprite.position.set((cx - width / 2) | 0, (cy - height / 2) | 0);
+      root.addChild(sprite);
+    }
+  };
+  function pixiRects(root, painter, args) {
+    var graphics = new NEU.gfx.pixi.Graphics();
+    var ctx = { fillStyle: '', fillRect: function (x, y, w, h) {
+      graphics.rect(x, y, w, h).fill(ctx.fillStyle);
+    } };
+    painter.apply(null, [ctx].concat(args));
+    root.addChild(graphics);
+  }
+
   function create(opts) {
     opts = opts || {};
     var MAXH = opts.maxHp || 6, HEALCD = opts.healCd || 30;
@@ -635,5 +661,5 @@
   }
 
   /* ponytail: Scal keeps its inline copy until its gzip budget allows the later merge. */
-  NEU.kit = { create: create, art: art };
+  NEU.kit = { create: create, art: art, artPixi: artPixi };
 })();

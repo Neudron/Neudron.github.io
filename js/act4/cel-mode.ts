@@ -101,6 +101,7 @@
     if (overlay) overlay.hidden = true;
     if (NEU.activeMinigame === 'cel') NEU.activeMinigame = prevMini;
     if (!prevMini) document.body.classList.remove('is-playing');
+    if (NEU.gfx) NEU.gfx.release('cel');
     if (NEU.kernel && NEU.kernel.current() === 'cel') NEU.kernel.pop();
   }
   function next() {   /* heart taken: the next map on the route */
@@ -147,6 +148,7 @@
   };
   if (NEU.kernel) NEU.kernel.register('cel', {
     tick: tick, open: open, close: close,
+    snapshot: function () { return NEU.gfx && NEU.gfx.mounted === 'cel' ? NEU.gfx.snapshot() : canvas; },
     running: function () { return live; }
   });
 })();

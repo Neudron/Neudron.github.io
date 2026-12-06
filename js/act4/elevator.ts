@@ -172,6 +172,7 @@
     if (NEU.save) NEU.save.flag('elevator_out', 1);
     if (!openMountain()) return;
     live = false;
+    if (NEU.gfx) NEU.gfx.release('elevator');
     if (overlay) overlay.hidden = true;
     if (NEU.activeMinigame === 'elevator') NEU.activeMinigame = null;
     if (document.body && !(NEU.cart && NEU.cart.running)) document.body.classList.remove('is-playing');
@@ -458,10 +459,63 @@
     F(ctx, 12, 154, 6, 16 + ext, '#d5dde4'); F(ctx, W - 18, 154, 6, 16 + ext, '#d5dde4');
     F(ctx, 8, 150, 14, 2, '#3a2418'); F(ctx, W - 22, 150, 14, 2, '#3a2418');
   }
+  function drawPixi() {
+    if (!live) return;
+    var gfx = NEU.gfx, pixi = gfx.pixi, root = gfx.root('elevator');
+    root.removeChildren().forEach(function (child) { child.destroy({ children: true }); });
+    var old = ctx, matrix = new DOMMatrix(), stack = [], path;
+    var paint: any = {
+      fillStyle: '#000000', strokeStyle: '#000000', globalAlpha: 1, lineWidth: 1,
+      save: function () { stack.push({ matrix: matrix, fillStyle: paint.fillStyle, strokeStyle: paint.strokeStyle, globalAlpha: paint.globalAlpha, lineWidth: paint.lineWidth }); matrix = DOMMatrix.fromMatrix(matrix); },
+      restore: function () { var state = stack.pop(); if (state) { matrix = state.matrix; paint.fillStyle = state.fillStyle; paint.strokeStyle = state.strokeStyle; paint.globalAlpha = state.globalAlpha; paint.lineWidth = state.lineWidth; } },
+      translate: function (x, y) { matrix.translateSelf(x, y); },
+      rotate: function (a) { matrix.rotateSelf(a * 180 / Math.PI); },
+      fillRect: function (x, y, w, h) {
+        if (!w || !h) return;
+        var shape = new pixi.Graphics().rect(x, y, w, h).fill({ color: paint.fillStyle, alpha: paint.globalAlpha });
+        shape.setFromMatrix(new pixi.Matrix(matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f));
+        root.addChild(shape);
+      },
+      drawImage: function (image, x, y) {
+        var key = image === art.cabin ? 'cabin' : image === art.vista ? 'vista' : image === mountainFrame ? 'mountain' :
+          image === art.big[0] ? 'left' : image === art.big[1] ? 'right' : 'gear' + art.gears.indexOf(image);
+        var texture = gfx.texture('elevator/' + key, function () { return image; });
+        texture.source.scaleMode = 'nearest';
+        var sprite = new pixi.Sprite(texture);
+        sprite.x = x; sprite.y = y; sprite.alpha = paint.globalAlpha;
+        var group = new pixi.Container();
+        group.setFromMatrix(new pixi.Matrix(matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f));
+        group.addChild(sprite); root.addChild(group);
+      },
+      beginPath: function () { path = null; },
+      arc: function (x, y, r) { path = { x: x, y: y, r: r }; },
+      stroke: function () {
+        if (!path) return;
+        var shape = new pixi.Graphics().circle(path.x, path.y, path.r).stroke({ color: paint.strokeStyle, alpha: paint.globalAlpha, width: paint.lineWidth });
+        shape.setFromMatrix(new pixi.Matrix(matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f));
+        root.addChild(shape);
+      }
+    };
+    ctx = paint;
+    try {
+      var shook = NEU.juice && NEU.juice.begin ? NEU.juice.begin(ctx, W, H) : false;
+      if (phase === 'doors' || phase === 'vista') drawDoors();
+      else drawCabin();
+      if (NEU.juice && NEU.juice.drawParts) NEU.juice.drawParts(ctx, STEP);
+      if (NEU.juice && NEU.juice.end) NEU.juice.end(ctx, shook);
+      if (NEU.juice && NEU.juice.overlay) NEU.juice.overlay(ctx, W, H);
+    } finally { ctx = old; }
+    gfx.present('elevator', canvas);
+  }
   function draw() {
     var shook;
     if (!ctx) return;
     ensureArt();
+    if (NEU.gfx && NEU.gfx.on('elevator')) {
+      drawPixi();
+      if (screen && phase === 'floor' && !screen.textContent) paintFloor();
+      return;
+    }
     ctx.imageSmoothingEnabled = false;
     shook = NEU.juice && NEU.juice.begin ? NEU.juice.begin(ctx, W, H) : false;
     if (phase === 'doors' || phase === 'vista') drawDoors();
@@ -545,8 +599,8 @@
     (tick as any).acc = acc;
   }
   function open() {
-    ensure();
     if (live) close();
+    ensure();
     motion();
     reset();
     live = true;
@@ -562,6 +616,7 @@
     if (!live && (!overlay || overlay.hidden)) return;
     live = false;
     stopSiren();
+    if (NEU.gfx) NEU.gfx.release('elevator');
     if (overlay) overlay.hidden = true;
     if (NEU.activeMinigame === 'elevator') NEU.activeMinigame = null;
     if (document.body) document.body.classList.remove('is-playing');
@@ -587,6 +642,7 @@
   };
   if (NEU.kernel) NEU.kernel.register('elevator', {
     tick: tick, open: open, close: close,
+    snapshot: function () { return NEU.gfx && NEU.gfx.mounted === 'elevator' ? NEU.gfx.snapshot() : canvas; },
     running: function () { return live; }
   });
 })();

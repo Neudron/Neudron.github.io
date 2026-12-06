@@ -176,7 +176,58 @@
     if (!art.cards[z]) art.cards[z] = bakeCard(z);
     g.drawImage(art.cards[z], 244, 14);
   }
-  function draw() { fill(); paint(); }
+  function paintPixi() {
+    var gfx = NEU.gfx, pixi = gfx.pixi, stage = gfx.root('chair');
+    var rm = reduced(), tw = rm ? 1 : (Math.floor(clock / 0.9) & 1), i, bob, flut, z, list;
+    stage.removeChildren().forEach(function (child) { child.destroy(); });
+    ensureArt();
+    function image(key, source, x, y) {
+      var sprite = new pixi.Sprite(gfx.texture('chair/' + key, typeof source === 'function' ? source : function () { return source; }));
+      sprite.texture.source.scaleMode = 'nearest';
+      sprite.position.set(x, y); stage.addChild(sprite);
+    }
+    function rect(x, y, w, h, color) {
+      var shape = new pixi.Graphics();
+      shape.rect(x, y, w, h).fill(color); stage.addChild(shape);
+    }
+    function scroll(key, source, y, offset) {
+      var o = Math.round(((offset % CW) + CW) % CW);
+      image(key, source, -o, y); image(key, source, CW - o, y);
+    }
+    image('sky', art.sky, 0, 0);
+    for (i = 0; i < 4; i++) {
+      rect(16 + i * 71, 14 + i * 23, 1, 1, tw ? '#EDE7DE' : '#241640');
+      if (tw) {
+        rect(15 + i * 71, 14 + i * 23, 3, 1, '#6A5A8A');
+        rect(16 + i * 71, 13 + i * 23, 1, 3, '#6A5A8A');
+        rect(16 + i * 71, 14 + i * 23, 1, 1, '#EDE7DE');
+      }
+    }
+    scroll('far', art.far, 96, rm ? 0 : clock * 6);
+    bob = rm ? 0 : Math.round(Math.sin(Math.floor(clock / 0.15) * 0.785) * 2);
+    flut = rm ? 0 : (Math.floor(clock / 0.3) & 1);
+    rect(192, 142 + bob, 56, 3, '#120A22');
+    if (chairImg && chairImg.complete && chairImg.naturalWidth > 0) {
+      image('chair', function () {
+        var c = mk(chairImg.naturalWidth, chairImg.naturalHeight);
+        c.getContext('2d').drawImage(chairImg, 0, 0); return c;
+      }, 196, 54 + bob);
+    } else {
+      rect(198, 76 + bob, 42, 40, '#12081E'); rect(200, 78 + bob, 38, 36, '#8A2A3A');
+      rect(200, 78 + bob, 38, 3, '#C45A6A'); rect(196, 90 + bob, 8, 28, '#6A1A28');
+    }
+    rect(214 + flut, 138 + bob, 2, 4, '#C45A6A'); rect(224 - flut, 138 + bob, 2, 4, '#C45A6A');
+    scroll('near', art.near, 124, rm ? 0 : clock * 14);
+    rect(0, 160, CW, 20, '#241640'); rect(0, 160, CW, 1, '#4A3A6A'); rect(0, 164, CW, 16, '#1A1030');
+    list = visited(); z = zoneOf(list[sel]);
+    if (!art.cards[z]) art.cards[z] = bakeCard(z);
+    image('card/' + z, art.cards[z], 244, 14);
+    gfx.present('chair', cv);
+  }
+  function draw() {
+    fill();
+    if (NEU.gfx && NEU.gfx.on('chair')) paintPixi(); else paint();
+  }
   function travel(id) {
     if (NEU.save) NEU.save.flag('chair_dest', id);
     if (NEU.talk) NEU.talk(['* the chair sets down.'], 'narr');
@@ -191,6 +242,7 @@
   }
   function close() {
     live = false;
+    if (NEU.gfx) NEU.gfx.release('chair');
     if (NEU.activeMinigame === 'chair') NEU.activeMinigame = null;
     if (off) off();
     off = null;
@@ -271,6 +323,7 @@
   };
   if (NEU.kernel) NEU.kernel.register('chair', {
     tick: step, open: open, close: close,
+    snapshot: function () { return NEU.gfx && NEU.gfx.mounted === 'chair' ? NEU.gfx.snapshot() : cv; },
     running: function () { return live; }
   });
   hook();

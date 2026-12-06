@@ -35,7 +35,7 @@ const MUST_THROW = {
   'class static block (ES2022)': 'class A { static { } }',
   'private field (ES2022)': 'class A { #x = 1; }',
 };
-const parseES2020 = (src) => acorn.parse(src, { ecmaVersion: 2020, sourceType: 'script' });
+const parseES2020 = (src, mod) => acorn.parse(src, { ecmaVersion: 2020, sourceType: mod ? 'module' : 'script' });
 
 /* ── self-test: every snippet must throw under ecmaVersion 5 ─────────── */
 const selfFail = [];
@@ -76,7 +76,7 @@ for (const { file, missing } of rels) {
   try { src = readSource(path.join(ROOT, file)); } // .ts → type-stripped JS
   catch (e) { errors.push(`${file}: ${e.message}`); continue; }
   checked++;
-  try { parseES2020(src); }
+  try { parseES2020(src, file.startsWith('js/render/')); }
   catch (e) {
     /* "Redefinition of property": acorn's EC5 enforces 2009 strict dup-key
        rules that engines stopped enforcing (ES2015 Annex B; verified on

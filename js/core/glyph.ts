@@ -94,6 +94,23 @@
       for (var i = 0; i < 7; i++)
         if (rows[j] & (64 >> i)) ctx.fillRect(x + i * 2, y + j * 2, 2, 2);
   }
+  function drawPixi(root, name, x, y, colour?, alpha?) {
+    var gfx = NEU.gfx, id = own(grids, name) ? name : 'list';
+    var texture = gfx.texture('shared/glyph/' + id, function () {
+      var canvas = document.createElement('canvas');
+      canvas.width = 14; canvas.height = 16;
+      var ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      draw(ctx, id, 0, 0);
+      return canvas;
+    });
+    var sprite = new gfx.pixi.Sprite(texture);
+    sprite.x = Math.round(x); sprite.y = Math.round(y);
+    if (colour !== undefined) sprite.tint = colour;
+    if (alpha !== undefined) sprite.alpha = alpha;
+    root.addChild(sprite);
+    return sprite;
+  }
   function key(def) {
     return (NEU.keys ? NEU.keys.label(def) : def).toUpperCase();
   }
@@ -110,7 +127,7 @@
     return span;
   }
   function markup(name) { return icon(name).outerHTML; }
-  NEU.glyph = { compact: compact, icon: icon, put: put, draw: draw,
+  NEU.glyph = { compact: compact, icon: icon, put: put, draw: draw, drawPixi: drawPixi,
                 key: key, meter: meter, markup: markup, quest: quest, type: type };
   function hydrate() {
     var slots = document.querySelectorAll('[data-glyph-slot]');

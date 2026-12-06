@@ -232,7 +232,7 @@
       overlay.appendChild(closeK);
       document.body.appendChild(overlay);
     }
-    canvas = document.getElementById('photoCanvas');
+    if (!(NEU.gfx && NEU.gfx.mounted === 'photo')) canvas = document.getElementById('photoCanvas');
     mark = document.getElementById('photoMark');
     ctx = canvas && canvas.getContext ? canvas.getContext('2d') : null;
     if (ctx) ctx.imageSmoothingEnabled = false;
@@ -241,6 +241,7 @@
   function draw() {
     var a, list, i, wob, off;
     if (!ctx) return;
+    if (NEU.gfx && NEU.gfx.on('photo')) { drawPixi(); return; }
     ctx.imageSmoothingEnabled = false;
     a = build();
     blit(a.board, 0, 0);
@@ -258,6 +259,37 @@
     wob = reduced ? 0 : ((Math.floor(tick / 67) % 3) - 1);
     if (list[crossed]) cross(ctx, list[crossed].x, list[crossed].y, wob);
     showMark();
+  }
+  function drawPixi() {
+    var gfx = NEU.gfx, root = gfx.root('photo'), list = panels(), off = offsets();
+    root.removeChildren().forEach(function (child) { child.destroy(); });
+    function sprite(key, x, y, make) {
+      var texture = gfx.texture('photo/' + key, make);
+      texture.source.scaleMode = 'nearest';
+      var item = new gfx.pixi.Sprite(texture);
+      item.position.set(x, y);
+      root.addChild(item);
+    }
+    sprite('board', 0, 0, function () { return bake(W, H, boardLayer); });
+    sprite('sky', 4 + off.far, 16, function () { return bake(48, 8, function (g) {
+      rr(g, 0, 0, 48, 8, '#1A2840'); rr(g, 0, 0, 48, 1, '#3A4E78');
+      rr(g, 6, 3, 2, 2, '#E6EEF2'); rr(g, 22, 5, 1, 1, '#B8CCD6'); rr(g, 36, 2, 1, 1, '#B8CCD6'); rr(g, 42, 5, 2, 2, '#E6EEF2');
+    }); });
+    sprite('ground', 4 + off.near, 150, function () { return bake(48, 8, function (g) {
+      rr(g, 0, 0, 48, 8, '#3A2E24'); rr(g, 0, 0, 48, 1, '#5A4636');
+      rr(g, 8, 3, 3, 1, '#2A2018'); rr(g, 24, 5, 5, 1, '#2A2018'); rr(g, 38, 2, 3, 1, '#2A2018');
+    }); });
+    list.forEach(function (p, i) {
+      sprite('place-' + p.id, p.x, p.y - 2, function () { return bake(62, 80, function (g) {
+        g.translate(-p.x, 2 - p.y); drawPolaroid(g, p, i);
+      }); });
+    });
+    var wob = reduced ? 0 : ((Math.floor(tick / 67) % 3) - 1), selected = list[crossed];
+    if (selected) sprite('cross-' + wob, selected.x, selected.y, function () {
+      return bake(62, 60, function (g) { cross(g, 0, 0, wob); });
+    });
+    showMark();
+    gfx.present('photo', canvas);
   }
   function drawPlace(id) {
     var i, p = null;
@@ -314,6 +346,7 @@
   }
   function close() {
     if (!live && (!overlay || overlay.hidden)) return;
+    if (NEU.gfx) NEU.gfx.release('photo');
     live = false;
     look = 0;
     if (overlay) overlay.hidden = true;
@@ -400,6 +433,7 @@
   };
   if (NEU.kernel) NEU.kernel.register('photo', {
     tick: tickFn, open: open, close: close,
+    snapshot: function () { return NEU.gfx && NEU.gfx.mounted === 'photo' ? NEU.gfx.snapshot() : canvas; },
     running: function () { return live; }
   });
 })();

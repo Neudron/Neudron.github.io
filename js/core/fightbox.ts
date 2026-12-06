@@ -278,6 +278,24 @@
       ctx.restore();
       return f;
     };
+    f.drawPixi = function (container) {
+      var pixi = NEU.gfx.pixi, still = reduced(), i, d, r, dx, dy, al;
+      if (f.ring > 0) {
+        r = still ? K.GRAZE_R : K.GRAZE_R * (0.6 + 0.4 * f.ring / K.GRAZE_RING);
+        container.addChild(new pixi.Graphics().circle(f.soul.x, f.soul.y, r)
+          .stroke({ color: 0xffffff, width: 1, alpha: f.ring / K.GRAZE_RING }));
+      }
+      for (i = 0; i < f.dmgs.length; i++) {
+        d = f.dmgs[i];
+        dy = still ? K.DMG_RISE : Math.min(d.t, K.DMG_RISE);
+        dx = still || d.t >= K.DMG_RISE ? 0 : ((d.t & 1) ? 1 : -1) * K.SHAKE * (1 - d.t / K.DMG_RISE);
+        al = d.t < K.DMG_RISE ? 1 : 1 - (d.t - K.DMG_RISE) / (K.DMG_SHOW - K.DMG_RISE);
+        var label = new pixi.Text({ text: String(d.n), style: { fontFamily: 'monospace', fontSize: 14, fontWeight: 'bold', fill: '#ff4040' } });
+        label.anchor.set(0.5, 1); label.position.set(d.x + dx, d.y - dy); label.alpha = al;
+        container.addChild(label);
+      }
+      return f;
+    };
     f.rebuild = function () { return buildPoly(f.cx, f.cy, f.w, f.h, f.ang, f.a, f.b, f.m, f.poly); };
     f.inside = function (x, y) { return inside(x, y, f.poly); };
     f.clampPoint = function (x, y, r) { return clampPoint(x, y, r === undefined ? K.SOUL_HALF : r, f.poly); };

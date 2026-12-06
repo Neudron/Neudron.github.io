@@ -12,7 +12,7 @@
   var live = false, age = 0, beam = 0, skin = 1, bodyY = START, fade = 1;
   var still = false, granted = false, shook = false, hitOnce = false, burstOnce = false, fxT = -1;
   var parts = [], layers = [0, 0], shedT = 0, shedN = 0;
-  var root = null, wordEl = null, g = null, off = null;
+  var root = null, wordEl = null, g = null, cv = null, off = null;
 
   function reduced() {
     return !!(NEU.motion && NEU.motion.reduced && NEU.motion.reduced());
@@ -308,13 +308,61 @@
     if (shookNow && NEU.juice.end) NEU.juice.end(g, shookNow);
     if (NEU.juice && NEU.juice.overlay) NEU.juice.overlay(g, W, H);
   }
+  function drawPixi() {
+    var gfx = NEU.gfx, pixi = gfx.pixi, stage = gfx.root('finale');
+    var old = stage.removeChildren(), parent = stage, stack = [], saved = g;
+    var ids = drawPixiIds, next = drawPixiNext;
+    old.forEach(function (child) { child.destroy({ children: true }); });
+    var ctx: any = {
+      globalAlpha: 1, fillStyle: '#000', globalCompositeOperation: 'source-over', imageSmoothingEnabled: false,
+      save: function () {
+        stack.push({ parent: parent, alpha: ctx.globalAlpha, fill: ctx.fillStyle, blend: ctx.globalCompositeOperation });
+        var child = new pixi.Container(); parent.addChild(child); parent = child;
+      },
+      restore: function () {
+        var state = stack.pop(); if (!state) return;
+        parent = state.parent; ctx.globalAlpha = state.alpha; ctx.fillStyle = state.fill; ctx.globalCompositeOperation = state.blend;
+      },
+      translate: function (x, y) { var child = new pixi.Container(); child.position.set(x, y); parent.addChild(child); parent = child; },
+      rotate: function (angle) { var child = new pixi.Container(); child.rotation = angle; parent.addChild(child); parent = child; },
+      fillRect: function (x, y, w, h) {
+        var shape = new pixi.Graphics();
+        shape.rect(x, y, w, h).fill({ color: ctx.fillStyle, alpha: ctx.globalAlpha });
+        if (ctx.globalCompositeOperation === 'lighter') shape.blendMode = 'add';
+        parent.addChild(shape);
+      },
+      drawImage: function (source) {
+        var args = Array.prototype.slice.call(arguments, 1), sx = 0, sy = 0, sw = source.width, sh = source.height, x, y, w, h;
+        if (args.length === 2) { x = args[0]; y = args[1]; w = sw; h = sh; }
+        else if (args.length === 4) { x = args[0]; y = args[1]; w = args[2]; h = args[3]; }
+        else { sx = args[0]; sy = args[1]; sw = args[2]; sh = args[3]; x = args[4]; y = args[5]; w = args[6]; h = args[7]; }
+        var id = ids.get(source);
+        if (!id) { id = ++next; ids.set(source, id); drawPixiNext = next; }
+        var texture = gfx.texture('finale/' + id + '/' + [sx, sy, sw, sh].join('/'), function () {
+          var canvas = mk(sw, sh); canvas.getContext('2d').drawImage(source, sx, sy, sw, sh, 0, 0, sw, sh); return canvas;
+        });
+        texture.source.scaleMode = 'nearest';
+        var sprite = new pixi.Sprite(texture); sprite.position.set(x, y); sprite.width = w; sprite.height = h; sprite.alpha = ctx.globalAlpha;
+        if (ctx.globalCompositeOperation === 'lighter') sprite.blendMode = 'add';
+        parent.addChild(sprite);
+      }
+    };
+    g = ctx;
+    try { draw(); } finally { g = saved; }
+    gfx.present('finale', cv);
+  }
+  var drawPixiIds = new WeakMap(), drawPixiNext = 0;
+  function paint() {
+    if (NEU.gfx && NEU.gfx.on('finale')) drawPixi();
+    else draw();
+  }
   function step(dtMs) {
     var t;
     if (!live) return null;
     t = Math.min(0.05, Math.max(0, dtMs) / 1000);
     if (reduced()) calm(t);
     else play(t);
-    draw();
+    paint();
     return snapshot();
   }
   function close() {
@@ -323,10 +371,12 @@
     if (NEU.activeMinigame === 'finale') NEU.activeMinigame = null;
     if (off) off();
     off = null;
+    NEU.gfx && NEU.gfx.release('finale');
     if (root && root.parentNode) root.parentNode.removeChild(root);
     root = null;
     wordEl = null;
     g = null;
+    cv = null;
     if (NEU.kernel && NEU.kernel.current() === 'finale') NEU.kernel.pop();
   }
   function onKey(e) {
@@ -338,7 +388,6 @@
     if (k === 'x' || k === 'Escape' || ((k === 'z' || k === 'Enter' || k === ' ') && granted)) close();
   }
   function open() {
-    var cv;
     if (live) return;
     live = true;
     age = 0;
@@ -377,7 +426,7 @@
     off = function () { removeEventListener('keydown', onKey); };
     addEventListener('keydown', onKey);
     if (NEU.kernel && NEU.kernel.current() !== 'finale') NEU.kernel.push('finale');
-    draw();
+    paint();
   }
 
   NEU.finale = {
@@ -386,6 +435,7 @@
   };
   if (NEU.kernel) NEU.kernel.register('finale', {
     tick: step, open: open, close: close,
-    running: function () { return live; }
+    running: function () { return live; },
+    snapshot: function () { return NEU.gfx && NEU.gfx.mounted === 'finale' ? NEU.gfx.snapshot() : cv; }
   });
 })();

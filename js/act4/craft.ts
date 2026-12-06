@@ -91,6 +91,11 @@
     putSoul();
   }
   function tick(dtMs) {
+    if (background && NEU.gfx && NEU.gfx.on('craft')) {
+      var root = NEU.gfx.root('craft');
+      if (!root.children.length) root.addChild(new NEU.gfx.pixi.Sprite(NEU.gfx.texture('craft/background', function () { return background; })));
+      NEU.gfx.present('craft', background);
+    }
     var dt = (dtMs > 0 ? Math.min(dtMs, 50) : 0) / 1000;
     var k = held_.Shift ? 0.4 : 1, w = wrap.getBoundingClientRect();
     sx = clamp(sx + axis('ArrowLeft', 'ArrowRight') * SOUL_SPEED * k * dt, 0, w.width || 320);
@@ -325,6 +330,7 @@
     }, reduced() ? 0 : 380);
   }
   function close() {
+    if (NEU.gfx) NEU.gfx.release('craft');
     if (NEU.kernel && NEU.kernel.current() === 'craft') NEU.kernel.pop();
     if (NEU.activeMinigame === 'craft') NEU.activeMinigame = null;
     wrap.hidden = true;
@@ -337,6 +343,7 @@
   /* The backdrop: a pixel workshop floor, planks with grain and a dim
      vignette, painted once at 320x180 and scaled up pixelated. It sits
      at z-index -1 inside the overlay, so every control paints over it. */
+  var background = null;
   function paintBackground() {
     var c = document.createElement('canvas');
     c.className = 'craft__bg';
@@ -370,6 +377,7 @@
       }
     }
     wrap.insertBefore(c, wrap.firstChild);
+    background = c;
   }
 
   /* The pot's own decoration sits over the grid and the title: the bowl
@@ -484,6 +492,7 @@
   if (NEU.kernel) NEU.kernel.register('craft', {
     tick: tick,
     open: open, close: close,
+    snapshot: function () { return NEU.gfx && NEU.gfx.mounted === 'craft' ? NEU.gfx.snapshot() : background; },
     running: function () { return !wrap.hidden; }
   });
 

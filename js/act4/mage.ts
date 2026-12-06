@@ -736,6 +736,7 @@
   }
 
   function close() {
+    if (NEU.gfx) NEU.gfx.release('mage');
     active = false;
     seq = null;
     if (warnEl) warnEl.hidden = true;
@@ -864,6 +865,7 @@
   NEU.mage = api;
   if (NEU.kernel) NEU.kernel.register('mage', {
     tick: tick, open: open, close: close,
+    snapshot: function () { return NEU.gfx && NEU.gfx.mounted === 'mage' ? NEU.gfx.snapshot() : (ctx ? ctx.canvas : document.getElementById('mageCanvas')); },
     running: function () { return active; }
   });
 })();

@@ -215,7 +215,25 @@ var degrade = 0;   /* 0..2, set by perf.js when frame time collapses; never touc
 
   /* The white frame on a big impact. Drawn AFTER restore so the flash
      itself never shakes — a shaking flash reads as a rendering fault. */
+  var pixiFlash = null;
   function overlay(ctx, w, h) {
+    if (NEU.gfx && NEU.gfx.mounted) {
+      var gfx = NEU.gfx, nowPixi = performance.now();
+      if (!pixiFlash || pixiFlash.parent !== gfx.top) { pixiFlash = new gfx.pixi.Graphics(); gfx.top.addChild(pixiFlash); }
+      pixiFlash.clear();
+      if (nowPixi < flashUntil && !calmFlash && !customNoFlash) {
+        var alpha = Math.min(photosensitive ? 0.28 : 0.55, (flashUntil - nowPixi) / flashFrom * (photosensitive ? 0.28 : 0.55)) * Math.min(2, overlayIntensity * 2);
+        if (alpha > 0) {
+          var transform = ctx.getTransform();
+          pixiFlash.setFromMatrix(new gfx.pixi.Matrix(transform.a, transform.b, transform.c, transform.d, transform.e, transform.f));
+          if (photosensitive) {
+            var bandPixi = Math.max(2, Math.round(h * 0.04));
+            pixiFlash.rect(0, 0, w, bandPixi).rect(0, h - bandPixi, w, bandPixi).fill({ color: flashCol, alpha: alpha });
+          } else pixiFlash.rect(0, 0, w, h).fill({ color: flashCol, alpha: alpha });
+        }
+      }
+      return;
+    }
     var now = performance.now();
     if (now >= flashUntil || calmFlash || customNoFlash) return;
     var k = (flashUntil - now) / flashFrom;
@@ -448,12 +466,16 @@ var degrade = 0;   /* 0..2, set by perf.js when frame time collapses; never touc
     opts = opts || {};
     var cv = opts.canvas, c = cv && cv.getContext && cv.getContext('2d');
     var over = false, raf = 0, timer = 0;
+    var gfx = NEU.gfx && NEU.gfx.mounted ? NEU.gfx : null;
+    var layer = gfx ? new gfx.pixi.Container() : null, snapshotTexture = null;
+    if (layer) gfx.top.addChild(layer);
     function finish() {
       if (over) return;
       over = true;
       removeEventListener('keydown', onKey, true);
       if (raf && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(raf);
       clearTimeout(timer);
+      if (layer) { layer.destroy({ children: true }); if (snapshotTexture) snapshotTexture.destroy(true); }
       if (opts.onDone) opts.onDone();
     }
     function onKey(e) {
@@ -467,12 +489,13 @@ var degrade = 0;   /* 0..2, set by perf.js when frame time collapses; never touc
     function black() {
       c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1;
       c.fillStyle = '#000000'; c.fillRect(0, 0, W, H); c.restore();
+      if (layer) { layer.addChild(new gfx.pixi.Graphics().rect(0, 0, W, H).fill(0x000000)); gfx.present(gfx.mounted, cv); }
     }
     if (reduced) { black(); timer = setTimeout(finish, 600); return { shards: 0, skip: finish }; }
     var snap = document.createElement('canvas');
     snap.width = W; snap.height = H;
     var sc = snap.getContext && snap.getContext('2d');
-    if (sc) sc.drawImage(cv, 0, 0);
+    if (sc) sc.drawImage(gfx ? gfx.snapshot() : cv, 0, 0);
     var fx = opts.x != null ? opts.x : W / 2, fy = opts.y != null ? opts.y : H / 2;
     var R = Math.sqrt(W * W + H * H), angs = [], shards = [], i;
     for (i = 0; i < WEDGES; i++) angs.push((i + (Math.random() - 0.5) * 0.6) * Math.PI * 2 / WEDGES);
@@ -492,10 +515,32 @@ var degrade = 0;   /* 0..2, set by perf.js when frame time collapses; never touc
       s.spin = (Math.random() - 0.5) * 1.6;
       s.fly = (0.12 + Math.random() * 0.1) * R * s.d;
     }
+    var pixiShards = [];
+    if (layer) {
+      snapshotTexture = gfx.pixi.Texture.from(snap);
+      layer.addChild(new gfx.pixi.Graphics().rect(0, 0, W, H).fill(0x000000));
+      for (i = 0; i < shards.length; i++) {
+        var part = new gfx.pixi.Container(), sprite = new gfx.pixi.Sprite(snapshotTexture), mask = new gfx.pixi.Graphics();
+        var points = shards[i].pts;
+        mask.poly(points.reduce(function (a, point) { return a.concat(point); }, [])).fill(0xffffff);
+        part.addChild(sprite, mask); sprite.mask = mask; layer.addChild(part); pixiShards.push(part);
+      }
+    }
     var t0 = performance.now();
     function frame(now) {
       if (over) return;
       var k = Math.min(1, (now - t0) / SHATTER_MS), e = outCubic(k);
+      if (layer && NEU.gfx === gfx && gfx.mounted) {
+        for (var n = 0; n < shards.length; n++) {
+          var shard = shards[n], part = pixiShards[n], scale = 1 + 0.4 * e;
+          part.pivot.set(shard.cx, shard.cy);
+          part.position.set(shard.cx + Math.cos(shard.a) * shard.fly * e, shard.cy + Math.sin(shard.a) * shard.fly * e);
+          part.rotation = shard.spin * e; part.scale.set(scale); part.alpha = Math.max(0, 1 - k);
+        }
+        gfx.present(gfx.mounted, cv);
+        if (k >= 1) { finish(); return; }
+        raf = requestAnimationFrame(frame); return;
+      }
       c.save(); c.setTransform(1, 0, 0, 1, 0, 0);
       c.globalAlpha = 1; c.fillStyle = '#000000'; c.fillRect(0, 0, W, H);
       c.globalAlpha = Math.max(0, 1 - k);
