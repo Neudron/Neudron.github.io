@@ -56,6 +56,10 @@ if (shell.length !== 1) fail('expected one shell bundle, got ' + shell.length);
 if (game.length !== 1) fail('expected one game bundle, got ' + game.length);
 if (scene.length !== 1) fail('expected one scene entry, got ' + scene.length);
 if (gfx.length !== 1) fail('expected one Pixi renderer chunk, got ' + gfx.length);
+const pixiMarker = Buffer.from('PixiJS Deprecation Warning');
+const pixiAssets = files.filter((f) => fs.readFileSync(path.join(DIST, f)).includes(pixiMarker));
+if (pixiAssets.length !== 1 || pixiAssets[0] !== gfx[0]) fail('Pixi marker must appear only in the renderer chunk: ' + pixiAssets.join(', '));
+else ok('Pixi marker appears only in the renderer chunk');
 /* Pixi is reached only through the game chunk, which arrives after discovery. */
 const gfxName = gfx[0] ? path.basename(gfx[0]) : '';
 const gfxRefs = files.filter((f) => /\.(?:js|html|css)$/.test(f) && read(f).includes(gfxName));
