@@ -3,8 +3,8 @@
   'use strict';
   var NEU = window.NEU = window.NEU || {};
   var wrap = document.getElementById('cards');
-  var canvas = wrap ? (wrap.querySelector('canvas') || document.getElementById('cardsCanvas')) : null;
-  var ctx = canvas && canvas.getContext ? canvas.getContext('2d') : null;
+  var canvas: any = wrap ? (wrap.querySelector('canvas') || document.getElementById('cardsCanvas')) : null;
+  var ctx: any = canvas && canvas.getContext ? canvas.getContext('2d') : null;
   var active = false;
   var state = null;
   var losePending = null;
@@ -83,7 +83,7 @@
 
   /* Feedback only: a rising number over the struck/Healed plate and a short
      plaque flash. Reduced motion drops both — juice owns the shake. */
-  function fxHit(target, amount, heal) {
+  function fxHit(target, amount, heal?) {
     var calm;
     if (reduced() || !(amount > 0)) return;
     state.pops.push({ x: target === 'you' ? 544 : 48, y: 50,
@@ -431,7 +431,7 @@
       rr(g, cx - hw, cy + y, hw * 2 + 1, 1, c);
     }
   }
-  function blit(cv, x, y, w, h) {
+  function blit(cv, x, y, w?, h?) {
     if (!cv || !ctx.drawImage) return;
     if (w) ctx.drawImage(cv, x, y, w, h); else ctx.drawImage(cv, x, y);
   }
@@ -970,8 +970,6 @@
     play: play,
     tick: tick,
     ANIM: ANIM,
-    RULES: RULES,
-    rule: function (id) { return RULES[id]; },
     decks: function () { return { you: PLAYER_DECK.slice(), mage: MAGE_DECK.slice() }; },
     RULES: RULES,
     rule: function (id) { return RULES[id] || ''; },
