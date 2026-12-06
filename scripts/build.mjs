@@ -117,8 +117,20 @@ async function main() {
   await fs.mkdir(path.join(DIST, 'assets'), { recursive: true });
   await fs.mkdir(path.join(DIST, 'css'), { recursive: true });
 
+  /* Pixi renderer: its own chunk, fetched by the game chunk after discovery */
+  const gfx = await build({
+    absWorkingDir: ROOT,
+    entryPoints: [path.join(ROOT, 'js/render/gfx.ts')],
+    bundle: true, format: 'iife', target: 'es2020', minify: true, legalComments: 'inline',
+    write: false, logLevel: 'silent'
+  });
+  const gfxMin = gfx.outputFiles[0].text;
+  const gfxName = 'gfx.' + hash(gfxMin) + '.js';
+  await writeAsset('assets', gfxName, gfxMin);
+  const gfxLoader = '\n;(function(){var s=document.createElement("script");s.src="assets/' + gfxName + '";s.async=true;document.head.appendChild(s);})();\n';
+
   /* code split at the two seams the browser needs */
-  const gameSrc = await concat(GAME);
+  const gameSrc = await concat(GAME) + gfxLoader;
   assertNoGeneratedOriginal('game bundle', gameSrc);
   /* keep the /*! licence notice (fightbox.js ports MIT code); shell and scene stay 'none' */
   const gameMin = (await transform(gameSrc, { minify: true, target: 'es2018', legalComments: 'inline' })).code;
@@ -206,6 +218,7 @@ async function main() {
   console.log('dist ready');
   console.log('  shell', shellName, (shellMin.length / 1024).toFixed(1) + 'K raw');
   console.log('  game ', gameName, (gameMin.length / 1024).toFixed(1) + 'K raw');
+  console.log('  gfx  ', gfxName, (gfxMin.length / 1024).toFixed(1) + 'K raw');
   console.log('  scene', sceneName, ((await fs.stat(path.join(DIST, 'assets', sceneName))).size / 1024).toFixed(1) + 'K raw');
 }
 

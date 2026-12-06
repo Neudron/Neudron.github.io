@@ -51,13 +51,20 @@ const scriptTags = [...html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/g)].map((m) 
 const shell = byName(/^assets\/shell\.[a-f0-9]+\.js$/);
 const game = byName(/^assets\/game\.[a-f0-9]+\.js$/);
 const scene = byName(/^assets\/scene\.[A-Z0-9]+\.js$/);
+const gfx = byName(/^assets\/gfx\.[a-f0-9]+\.js$/);
 if (shell.length !== 1) fail('expected one shell bundle, got ' + shell.length);
 if (game.length !== 1) fail('expected one game bundle, got ' + game.length);
 if (scene.length !== 1) fail('expected one scene entry, got ' + scene.length);
+if (gfx.length !== 1) fail('expected one Pixi renderer chunk, got ' + gfx.length);
+/* Pixi is reached only through the game chunk, which arrives after discovery. */
+const gfxName = gfx[0] ? path.basename(gfx[0]) : '';
+const gfxRefs = files.filter((f) => /\.(?:js|html|css)$/.test(f) && read(f).includes(gfxName));
+if (gfxName && (gfxRefs.length !== 1 || gfxRefs[0] !== game[0])) fail('Pixi chunk must be named only by the game chunk: ' + gfxRefs.join(', '));
+else if (gfxName) ok('Pixi chunk is named only by the game chunk');
 if (scriptTags.length !== 2 || scriptTags[0] !== shell[0] || scriptTags[1] !== scene[0])
   fail('initial script tags must be exactly shell + scene: ' + scriptTags.join(', '));
-if (/<link\b[^>]*rel="?(?:modulepreload|preload)"?[^>]*(?:game|js\/)/i.test(html))
-  fail('game code is preloaded in index.html');
+if (/<link\b[^>]*rel="?(?:modulepreload|preload)"?[^>]*(?:game|gfx|js\/)/i.test(html))
+  fail('game or Pixi code is preloaded in index.html');
 if (/cdn\.jsdelivr/.test(html)) fail('jsDelivr still referenced');
 if (!/type="module" src="assets\/scene\./.test(html)) fail('scene entry is not a module');
 if (game[0] && !read(shell[0]).includes(path.basename(game[0]))) fail('shell does not name the game chunk');
@@ -69,7 +76,7 @@ const banned = files.filter((f) =>
   /\.(?:md|wasm|wat|ts|map)$/.test(f) || /(?:^|\/)(?:README|AGENTS|opencode\.json)/.test(f) ||
   /pixi/i.test(f));
 if (banned.length) fail('private/superseded files in artifact: ' + banned.join(', '));
-else ok('artifact excludes tests, notes, scripts, node_modules, source maps, Wasm, Pixi');
+else ok('artifact excludes tests, notes, scripts, node_modules, source maps, Wasm');
 if (!files.includes('assets/' + path.basename(game[0]))) fail('game chunk missing');
 else ok('game chunk exists but is not in the initial HTML');
 
@@ -157,14 +164,14 @@ const rootAllowed = new Set(['index.html', '404.html', 'CNAME', '.nojekyll', 'og
   'sitemap.xml', 'llms.txt', 'humans.txt', 'manifest.json', 'apple-touch-icon.png', 'icon-512.png']);
 const unknown = files.filter((f) =>
   !rootAllowed.has(f) && !/^assets\/(?:shell|game)\.[a-f0-9]+\.js$/.test(f) &&
-  !/^assets\/scene(?:-chunk)?[-.][A-Z0-9]+\.js$/.test(f) && !/^css\/[a-z]+\.[a-f0-9]+\.css$/.test(f) &&
+  !/^assets\/scene(?:-chunk)?[-.][A-Z0-9]+\.js$/.test(f) && !/^assets\/gfx\.[a-f0-9]+\.js$/.test(f) && !/^css\/[a-z]+\.[a-f0-9]+\.css$/.test(f) &&
   !/^(?:fonts|img|audio|\.well-known)\//.test(f));
 if (unknown.length) fail('files outside the artifact allowlist: ' + unknown.join(', '));
 else ok('artifact file allowlist clean (' + files.length + ' files)');
 
 const gz = (f) => gzipSync(fs.readFileSync(path.join(DIST, f)), { level: 9 }).length;
 const kb = (n) => (n / 1024).toFixed(1) + 'K';
-for (const f of [shell[0], game[0], scene[0], 'index.html']) {
+for (const f of [shell[0], game[0], scene[0], gfx[0], 'index.html']) {
   if (!f) continue;
   console.log('     ' + f.padEnd(34) + kb(fs.statSync(path.join(DIST, f)).size).padStart(8) +
     ' raw  ' + kb(gz(f)).padStart(8) + ' gzip');

@@ -854,9 +854,10 @@
     lastDt = dt;
     /* Hit-stop: hold the frame, keep rendering. Skipping the render
        too would read as a dropped frame rather than a held one. */
-    if (NEU.juice && NEU.juice.frozen()) { drawSafe(now); return; }
+    if (NEU.juice && NEU.juice.frozen()) { drawSafe(now); NEU.gfx && NEU.gfx.present(); return; }
     update(dt);
     drawSafe(now);
+    NEU.gfx && NEU.gfx.present();
   }
   /* One bad frame must not end the fight. A draw that threw between a
      save() and its restore() (TwinCharge, scal-attacks.js) left the arena

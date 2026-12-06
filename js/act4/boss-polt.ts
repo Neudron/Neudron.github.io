@@ -350,7 +350,7 @@
     /* the pace cap (perf.js): `last` advances on drawn frames only,
        so dt covers the skipped vsyncs */
     var dt = Math.min(0.033, (nowMs - last) / 1000); last = nowMs;
-    if (NEU.juice && NEU.juice.frozen()) { draw(nowMs); return; }
+    if (NEU.juice && NEU.juice.frozen()) { draw(nowMs); NEU.gfx && NEU.gfx.present(); return; }
     if (kit) dt *= kit.slow;                        /* the C strip slows the fight to 0.2x, as Scal's does */
     t += dt;
     if (inv > 0) inv -= dt;
@@ -455,7 +455,7 @@
     if (vuln > 0) vuln -= dt;
     if (phaseFlash > 0) phaseFlash = Math.max(0, phaseFlash - dt);
     moveBullets(dt * dm.slow(F));
-    draw(nowMs);
+    draw(nowMs); NEU.gfx && NEU.gfx.present();
   }
 
   /* The telegraph's rising tone (sans.js sfx.rise). It is held here so
@@ -668,7 +668,7 @@
       line = '';
       if (NEU.poltFx) NEU.poltFx.clear();   /* defer the final overlay clear */
     }
-    draw(nowMs);
+    draw(nowMs); NEU.gfx && NEU.gfx.present();
   }
 
   /* the one place a kill is recorded: the soul fight and the dungeon fight (dgn-polt.js) both end here, so
