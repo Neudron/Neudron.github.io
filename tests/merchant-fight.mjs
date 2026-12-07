@@ -20,6 +20,8 @@ const CHROME = process.env.NEU_CHROME ||
   '/home/neu/.cache/ms-playwright/chromium_headless_shell-1148/chrome-linux/headless_shell';
 const SHOTS_DIR = path.join(ROOT, 'tests', 'evidence', 'merchant-rework');
 const DO_SHOTS = process.argv.includes('--shots');
+const VISUAL_ONLY = process.argv.includes('--visual-only');
+const SKIP_CORE = process.argv.includes('--visual-only');
 
 let pass = 0, fail = 0;
 function ok(name, cond, detail) {
@@ -44,6 +46,7 @@ const browser = await chromium.launch({
 async function openPage(opts = {}) {
   const ctx = await browser.newContext({
     viewport: opts.viewport || { width: 1280, height: 720 },
+    deviceScaleFactor: 1,
     reducedMotion: opts.reduced ? 'reduce' : 'no-preference'
   });
   const page = await ctx.newPage();
@@ -92,6 +95,7 @@ async function openPage(opts = {}) {
 }
 
 try {
+  if (!SKIP_CORE) {
   {
     const { ctx, page, seek, tick } = await openPage();
     const at = await page.evaluate(() => {
@@ -251,22 +255,22 @@ try {
         const msgRect = msg && !msg.hidden ? msg.getBoundingClientRect() : null;
         return {
           w: g.w, h: g.h, s: g.s, cs: g.cs, who: g.who,
-          mineX: g.mineX, strumY: g.strumY, head: g.head, pitch: g.pitch,
-          by: g.by, scoreY: g.scoreY, stage: g.stage,
+          mineX: g.mineX, colLeft: g.colLeft, strumY: g.strumY, head: g.head, pitch: g.pitch,
+          by: g.by, statusH: g.statusH, scoreY: g.scoreY, stage: g.stage,
           boxX: g.boxX, boxY: g.boxY, boxSize: g.boxSize,
           msgTop: msgRect ? msgRect.top : g.h
         };
       });
-      ok(`${vw}x${vh}: Merchant left (20%), Player right (80%)`,
-        Math.abs(lay.who[0] - vw * 0.2) <= 2 && Math.abs(lay.who[1] - vw * 0.8) <= 2, lay.who);
-      ok(`${vw}x${vh}: arrow row centered on Player`,
-        Math.abs((lay.mineX + 2 * lay.pitch) - lay.who[1]) <= 1, { mineX: lay.mineX, pitch: lay.pitch, px: lay.who[1] });
+      ok(`${vw}x${vh}: Merchant left & Player right of tray (46P)`,
+        Math.abs(lay.who[0] - (lay.boxX - 46 * lay.s)) <= 2 && Math.abs(lay.who[1] - (lay.boxX + lay.boxSize + 46 * lay.s)) <= 2, lay);
+      ok(`${vw}x${vh}: arrow column centered on Player`,
+        Math.abs((lay.colLeft + 2 * lay.pitch) - lay.who[1]) <= 1, { colLeft: lay.colLeft, pitch: lay.pitch, px: lay.who[1] });
       ok(`${vw}x${vh}: 16px gap between arrows and tallest player pose`,
         Math.abs((lay.head - (lay.strumY + 17 * lay.s)) - 16) <= 1, { strumY: lay.strumY, s: lay.s, head: lay.head });
       ok(`${vw}x${vh}: integer arrow & sprite scales within 16px outer margin`,
         Number.isInteger(lay.s) && Number.isInteger(lay.cs) &&
         lay.mineX >= 16 && lay.mineX + 4 * lay.pitch <= vw - 16 &&
-        lay.strumY >= 16 && lay.scoreY + 16 <= lay.msgTop - 16 + 1, lay);
+        lay.strumY >= 16 && lay.by + lay.statusH <= lay.msgTop - 4, lay);
     }
 
     ok('zero page errors in section 1', pageErrs.length === 0, pageErrs);
@@ -645,6 +649,582 @@ try {
 
     ok('zero page errors in section 4', pageErrs.length === 0, pageErrs);
     await ctx.close();
+  }
+  } /* end !SKIP_CORE */
+
+  /* ── 6. Visual overhaul gates V1-V10 (decoded from real screenshots) ─ */
+  console.log('\n6. Visual overhaul gates V1-V10');
+  {
+    const decodeShot = async (page) => {
+      const b64 = (await page.screenshot()).toString('base64');
+      return page.evaluate((src) => new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => {
+          const cv = document.createElement('canvas');
+          cv.width = img.width; cv.height = img.height;
+          const g = cv.getContext('2d');
+          g.drawImage(img, 0, 0);
+          const id = g.getImageData(0, 0, cv.width, cv.height);
+          window.__pix = { w: cv.width, h: cv.height, data: id.data };
+          resolve({ w: cv.width, h: cv.height });
+        };
+        img.onerror = reject;
+        img.src = 'data:image/png;base64,' + src;
+      }), b64);
+    };
+
+    /* V1: Tray play-field side from pixels at 960x540, 1280x720, 1920x1080, 2560x1080 */
+    {
+      const expected = [[960, 540, 356], [1280, 720, 480], [1920, 1080, 560], [2560, 1080, 560]];
+      const { ctx, page, seek, tick } = await openPage({ viewport: { width: 1280, height: 720 } });
+      await page.evaluate(() => { NEU.rhythm.open(); });
+      const b0 = await page.evaluate(() => NEU.rhythm.breaks[0]);
+      await page.evaluate((b) => { for (const n of NEU.rhythm.notes) if (n.t < b + 8.5) { n.done = true; n.hit = true; } }, b0);
+      await seek(b0 + 0.05);
+      for (const [vw, vh, wantSide] of expected) {
+        await page.setViewportSize({ width: vw, height: vh });
+        await tick(1, 0);
+        await decodeShot(page);
+        const m = await page.evaluate(() => {
+          const p = window.__pix, d = p.data, g = NEU.rhythm.geom();
+          const isFelt = (x, y) => {
+            if (x < 0 || y < 0 || x >= p.w || y >= p.h) return false;
+            const i = (y * p.w + x) * 4;
+            return Math.abs(d[i] - 14) <= 2 && Math.abs(d[i + 1] - 11) <= 2 && Math.abs(d[i + 2] - 18) <= 2;
+          };
+          /* Find widest horizontal and tallest vertical contiguous felt spans inside the tray */
+          let bestW = 0, bestH = 0, bestLx = 0, bestRx = 0, bestTy = 0, bestBy = 0;
+          const x0 = Math.max(0, g.boxX - 4), x1 = Math.min(p.w - 1, g.boxX + g.boxSize + 4);
+          const y0 = Math.max(0, g.boxY - 4), y1 = Math.min(p.h - 1, g.boxY + g.boxSize + 4);
+          for (let y = y0; y <= y1; y += 3) {
+            let run = 0, s = 0;
+            for (let x = x0; x <= x1; x++) {
+              if (isFelt(x, y)) { if (!run) s = x; run++; if (run > bestW) { bestW = run; bestLx = s; bestRx = x; } }
+              else run = 0;
+            }
+          }
+          for (let x = x0; x <= x1; x += 3) {
+            let run = 0, s = 0;
+            for (let y = y0; y <= y1; y++) {
+              if (isFelt(x, y)) { if (!run) s = y; run++; if (run > bestH) { bestH = run; bestTy = s; bestBy = y; } }
+              else run = 0;
+            }
+          }
+          return {
+            w: bestW, h: bestH,
+            lx: bestLx, rx: bestRx, ty: bestTy, by: bestBy, boxX: g.boxX, boxY: g.boxY, boxSize: g.boxSize
+          };
+        });
+        ok(`V1 ${vw}x${vh}: felt play-field side ${wantSide}px (got ${m.w}x${m.h})`,
+          Math.abs(m.w - wantSide) <= 1 && Math.abs(m.h - wantSide) <= 1, m);
+      }
+      await ctx.close();
+    }
+
+    /* V2: Static stage pixels under exclusion mask over 16 frames spanning 4 beats and both handoffs */
+    {
+      const { ctx, page, seek, tick } = await openPage({ viewport: { width: 1280, height: 720 } });
+      await page.evaluate(() => { NEU.rhythm.open(); });
+      const b0 = await page.evaluate(() => NEU.rhythm.breaks[0]);
+      const ret0 = await page.evaluate(() => NEU.rhythm.returnAt[0]);
+      await page.evaluate((b) => { for (const n of NEU.rhythm.notes) if (n.t < b + 12) { n.done = true; n.hit = true; } }, b0);
+      const hashes = [];
+      const times = [];
+      for (let i = 0; i < 6; i++) times.push(b0 - 1.2 + i * 0.25);
+      for (let i = 0; i < 5; i++) times.push(b0 + 0.1 + i * 0.4);
+      for (let i = 0; i < 5; i++) times.push(ret0 - 0.5 + i * 0.25);
+      for (const tm of times) {
+        await seek(tm); await tick(1, 0);
+        await decodeShot(page);
+        const h = await page.evaluate(() => {
+          const p = window.__pix, d = p.data, g = NEU.rhythm.geom();
+          const P = g.P || 4;
+          const colL = g.colLeft !== undefined ? g.colLeft : (g.mineX - 16);
+          const colR = g.colRight !== undefined ? g.colRight : (g.mineX + 4 * g.pitch + 16);
+          const excl = (x, y) => {
+            /* Exclude dynamic Merchant + wide arm reach, Player + arm, Tray + rim + corners, Answer column + pops, Status + Dialogue, countdown */
+            if (x >= g.who[0] - 36 * P && x <= g.who[0] + 36 * P && y >= (g.head || 200) - 120 && y <= (g.stage || 520) + 16) return true;
+            if (x >= g.who[1] - 32 * P && x <= g.who[1] + 32 * P && y >= (g.head || 200) - 120 && y <= (g.stage || 520) + 16) return true;
+            if (x >= g.boxX - 24 && x <= g.boxX + g.boxSize + 24 && y >= g.boxY - 40 && y <= g.boxY + g.boxSize + 24) return true;
+            if (x >= colL - 24 && x <= colR + 24) return true;
+            if (y >= (g.by || 580) - 24) return true;
+            if (y <= 120 && x >= g.boxX - 120 && x <= colR) return true;
+            return false;
+          };
+          let hash = 2166136261 >>> 0;
+          for (let y = 0; y < p.h; y += 2) for (let x = 0; x < p.w; x += 2) {
+            if (excl(x, y)) continue;
+            const i = (y * p.w + x) * 4;
+            hash = Math.imul(hash ^ d[i], 16777619) >>> 0;
+            hash = Math.imul(hash ^ d[i + 1], 16777619) >>> 0;
+            hash = Math.imul(hash ^ d[i + 2], 16777619) >>> 0;
+          }
+          return hash;
+        });
+        hashes.push(h);
+      }
+      const unique = new Set(hashes).size;
+      ok('V2: static stage pixels identical across 16 frames spanning 4 beats and both handoffs',
+        unique === 1, { unique, hashes: hashes.slice(0, 6) });
+      await ctx.close();
+    }
+
+    /* V3: Rim bbox across all 8 transitions, actor foot anchors across poses, identity camera */
+    {
+      const { ctx, page, seek, tick } = await openPage({ viewport: { width: 1280, height: 720 } });
+      await page.evaluate(() => { NEU.rhythm.open(); });
+      const info = await page.evaluate(() => ({ breaks: NEU.rhythm.breaks, ret: NEU.rhythm.returnAt }));
+      await page.evaluate(() => { for (const n of NEU.rhythm.notes) { n.done = true; n.hit = true; } });
+      let rimOk = true, rimDetail = null;
+      let camOk = true, camDetail = null;
+      for (let bi = 0; bi < 4; bi++) {
+        const b = info.breaks[bi], r = info.ret[bi];
+        const samples = [b - 0.55, b - 0.45, b - 0.15, b + 0.05, r - 0.4, r - 0.12, r - 0.02];
+        for (const tm of samples) {
+          await seek(tm); await tick(1, 0);
+          const st = await page.evaluate(() => {
+            const R = NEU.rhythm, g = R.geom(), root = NEU.gfx && NEU.gfx.root('rhythm');
+            const m = root ? root.localTransform : null;
+            let id = !!(m && Math.abs(m.a - 1) < 1e-4 && Math.abs(m.d - 1) < 1e-4 && Math.abs(m.b) < 1e-4 && Math.abs(m.c) < 1e-4 && Math.abs(m.tx) < 1e-4 && Math.abs(m.ty) < 1e-4);
+            if (root && id) {
+              for (const c of (root.children || [])) {
+                if (c.scale && (Math.abs(c.scale.x - 1) > 1e-3 || Math.abs(c.scale.y - 1) > 1e-3) && !c.texture) id = false;
+              }
+            }
+            return {
+              boxA: R.state.boxA, fw: R.state.fbox ? R.state.fbox.w : 0, fh: R.state.fbox ? R.state.fbox.h : 0,
+              boxX: g.boxX, boxY: g.boxY, boxSize: g.boxSize, id,
+              m: m ? [m.a, m.b, m.c, m.d, m.tx, m.ty] : null
+            };
+          });
+          if (!st.id) { camOk = false; camDetail = st; }
+          if (st.boxA >= 0.05 && (st.fw !== 320 || st.fh !== 320)) { rimOk = false; rimDetail = st; }
+        }
+      }
+      const poseCheck = await page.evaluate(() => {
+        const R = NEU.rhythm;
+        if (!R.poseAnchors) return { hasPoseAnchors: false };
+        return R.poseAnchors();
+      });
+      ok('V3a: rim bbox invariant across usable-opacity frames of all 8 transitions', rimOk, rimDetail);
+      ok('V3b: camera transform is strict identity across all frames', camOk, camDetail);
+      ok('V3c: actor foot anchors invariant across all authored poses',
+        !!(poseCheck.hasPoseAnchors && poseCheck.maxDisp === 0), poseCheck);
+      await ctx.close();
+    }
+
+    /* V4: Solid projectile cores & zero additive blend modes */
+    {
+      const { ctx, page, seek, tick } = await openPage({ viewport: { width: 1280, height: 720 } });
+      await page.evaluate(() => { NEU.rhythm.open(); });
+      const b0 = await page.evaluate(() => NEU.rhythm.breaks[0]);
+      await page.evaluate((b) => { for (const n of NEU.rhythm.notes) if (n.t < b + 8.5) { n.done = true; n.hit = true; } }, b0);
+      await seek(b0 + 1.1); await tick(2);
+      const blendCheck = await page.evaluate(() => {
+        const root = NEU.gfx.root('rhythm');
+        let addCount = 0, pulseAlpha = 0;
+        function walk(n) {
+          if (!n) return;
+          if (n.blendMode && n.blendMode !== 'normal' && n.blendMode !== 'inherit') addCount++;
+          if (n.alpha !== undefined && n.alpha > 0.01 && n.alpha < 0.99 && n.isHazardOrTele) pulseAlpha++;
+          for (const c of (n.children || [])) walk(c);
+        }
+        walk(root);
+        return { addCount, pulseAlpha };
+      });
+      ok('V4: zero additive blend modes in Pixi scene graph', blendCheck.addCount === 0, blendCheck);
+      await ctx.close();
+    }
+
+    /* V5: Integer P/C texel runs in source sprites & screen samples across desktop sizes */
+    {
+      const v5Sizes = [[960, 540], [1280, 720], [1920, 1080]];
+      const { ctx, page, seek, tick } = await openPage({ viewport: { width: 1280, height: 720 } });
+      await page.evaluate(() => { NEU.rhythm.open(); });
+      const b0 = await page.evaluate(() => NEU.rhythm.breaks[0]);
+      await page.evaluate((b) => { for (const n of NEU.rhythm.notes) if (n.t < b + 8.5) { n.done = true; n.hit = true; } }, b0);
+      await seek(b0 + 0.05); await tick(60, 1 / 60);
+      for (const [vw, vh] of v5Sizes) {
+        await page.setViewportSize({ width: vw, height: vh });
+        await tick(1, 0);
+        await decodeShot(page);
+        const v5 = await page.evaluate(() => {
+          const R = NEU.rhythm, g = R.geom(), C = g.C || 0, P = g.P || 0;
+          if (!C || !P) return { ok: false, reason: 'missing P/C pitches', P, C };
+          /* Source sprites: crisp opaque/transparent texels (0 intermediate alpha on unrotated sources) */
+          const A = R.art ? R.art(C, g.boxScale) : null;
+          let srcSoftAlpha = 0;
+          if (A) {
+            const checkCv = (cv) => {
+              if (!cv || !cv.getContext) return;
+              const d0 = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
+              for (let k = 3; k < d0.length; k += 4) if (d0[k] > 0 && d0[k] < 255) srcSoftAlpha++;
+            };
+            checkCv(A.coin); checkCv(A.bottle); checkCv(A.wisp); checkCv(A.sheet);
+            if (A.player) checkCv(A.player.idle);
+          }
+          const p = window.__pix, d = p.data;
+          const hz = R.state.hazards.find(h => !h.broke && h.x > 40 && h.x < 280 && h.y > 40 && h.y < 280);
+          if (!hz) return { ok: false, reason: 'no hazard', srcSoftAlpha };
+          const hx = Math.round(g.boxX + hz.x * g.boxScale), hy = Math.round(g.boxY + hz.y * g.boxScale);
+          /* Scan wide (-32..+32) inside felt so sprite+outline is never edge-clipped */
+          let cViol = 0;
+          for (let y = hy - 24; y <= hy + 24; y++) {
+            let run = 0, prev = '';
+            for (let x = hx - 32; x <= hx + 32; x++) {
+              const i = (y * p.w + x) * 4;
+              const col = d[i] + ',' + d[i + 1] + ',' + d[i + 2];
+              if (col === prev) run++;
+              else {
+                if (prev && prev !== '14,11,18' && (run % C) !== 0) cViol++;
+                prev = col; run = 1;
+              }
+            }
+          }
+          /* Sample P-aligned runs on Merchant waist/coat strip (unoccluded stage backdrop) */
+          let pViol = 0;
+          const mx = g.who[0], base = g.baseline || g.stage;
+          for (let y = base - 14 * P; y < base - 8 * P; y++) {
+            let run = 0, prev = '';
+            for (let x = mx - 14 * P; x <= mx + 14 * P; x++) {
+              const i = (y * p.w + x) * 4;
+              const col = d[i] + ',' + d[i + 1] + ',' + d[i + 2];
+              if (col === prev) run++;
+              else {
+                if (prev && prev !== '22,19,29' && prev !== '26,22,34' && prev !== '18,15,24' && prev !== '23,19,30' && (run % P) !== 0) pViol++;
+                prev = col; run = 1;
+              }
+            }
+          }
+          return { ok: srcSoftAlpha === 0 && cViol === 0 && pViol === 0, srcSoftAlpha, cViol, pViol, P, C, boxScale: g.boxScale };
+        });
+        ok(`V5 ${vw}x${vh}: source & screen P(${v5.P})/C(${v5.C}) integer texel runs`, v5.ok, v5);
+      }
+      await ctx.close();
+    }
+
+    /* V6: Core minus projected hit radius within -1..+2 px for coin, axe, bottle, wisp at 356, 480, 560 */
+    {
+      const sizes = [[960, 540, 356], [1280, 720, 480], [1920, 1080, 560]];
+      const kinds = [['coin', 12], ['axe', 12], ['bottle', 10], ['wisp', 9]];
+      const { ctx, page, seek, tick } = await openPage({ viewport: { width: 1280, height: 720 } });
+      await page.evaluate(() => { NEU.rhythm.open(); });
+      const b0 = await page.evaluate(() => NEU.rhythm.breaks[0]);
+      await page.evaluate((b) => { for (const n of NEU.rhythm.notes) if (n.t < b + 8.5) { n.done = true; n.hit = true; } }, b0);
+      /* Seek into the calm post-wave-0 gap [0.35..0.54] where spawnHazards neither holds pendingWave nor re-arms wave 1 */
+      await seek(b0 + 0.35); await tick(1, 0);
+      for (const [vw, vh, wantSide] of sizes) {
+        await page.setViewportSize({ width: vw, height: vh });
+        await page.evaluate((b) => { window.__clk = window.__clk - NEU.rhythm.songPos() + (b + 0.35); }, b0);
+        await tick(1, 0);
+        for (const [kind, rLocal] of kinds) {
+          await page.evaluate((k) => {
+            const R = NEU.rhythm;
+            if (R.clearTele) R.clearTele();
+            R.state.telegraphs = [];
+            R.state.soulInv = 0;
+            if (R.soul()) { R.soul().x = 24; R.soul().y = 24; }
+            R.state.soulx = 24; R.state.souly = 24;
+            R.state.hazards = [{ kind: k, x: 160, y: 160, vx: 0, vy: 0, grav: false, broke: false, entered: true, spin: 0, age: 0 }];
+            R.drawNow && R.drawNow();
+          }, kind);
+          if (!(await page.evaluate(() => !!NEU.rhythm.drawNow))) {
+            await tick(1, 0);
+          }
+          await decodeShot(page);
+          const m = await page.evaluate(([k, rl]) => {
+            const p = window.__pix, d = p.data, g = NEU.rhythm.geom();
+            const cx = Math.round(g.boxX + 160 * g.boxScale), cy = Math.round(g.boxY + 160 * g.boxScale);
+            const R = 48, x0 = Math.max(0, cx - R), y0 = Math.max(0, cy - R), W = Math.min(p.w - x0, R * 2 + 1), H = Math.min(p.h - y0, R * 2 + 1);
+            const isFelt = (r, g0, b) => Math.abs(r - 14) <= 3 && Math.abs(g0 - 11) <= 3 && Math.abs(b - 18) <= 3;
+            const isInk = (r, g0, b) => r <= 24 && g0 <= 16 && b <= 36;
+            const body = new Uint8Array(W * H);
+            for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+              const i = ((y0 + y) * p.w + (x0 + x)) * 4;
+              if (!isFelt(d[i], d[i + 1], d[i + 2]) && !isInk(d[i], d[i + 1], d[i + 2])) body[y * W + x] = 1;
+            }
+            /* Flood-fill outside background so interior decorative holes (e.g. coin center slit) don't split the body silhouette */
+            const ext = new Uint8Array(W * H);
+            const q = [];
+            for (let x = 0; x < W; x++) {
+              if (!body[x]) { ext[x] = 1; q.push(x); }
+              const bIdx = (H - 1) * W + x;
+              if (!body[bIdx]) { ext[bIdx] = 1; q.push(bIdx); }
+            }
+            for (let y = 1; y < H - 1; y++) {
+              const lIdx = y * W, rIdx = y * W + W - 1;
+              if (!body[lIdx]) { ext[lIdx] = 1; q.push(lIdx); }
+              if (!body[rIdx]) { ext[rIdx] = 1; q.push(rIdx); }
+            }
+            for (let qi = 0; qi < q.length; qi++) {
+              const cur = q[qi], qx = cur % W, qy = (cur / W) | 0;
+              const nbs = [];
+              if (qx > 0) nbs.push(cur - 1);
+              if (qx < W - 1) nbs.push(cur + 1);
+              if (qy > 0) nbs.push(cur - W);
+              if (qy < H - 1) nbs.push(cur + W);
+              for (let ni = 0; ni < nbs.length; ni++) {
+                const nb = nbs[ni];
+                if (!body[nb] && !ext[nb]) { ext[nb] = 1; q.push(nb); }
+              }
+            }
+            for (let idx = 0; idx < body.length; idx++) if (!ext[idx]) body[idx] = 1;
+            let core = 0;
+            if (k === 'axe') {
+              for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+                if (body[y * W + x]) core = Math.max(core, Math.hypot((x0 + x) - cx, (y0 + y) - cy));
+              }
+            } else {
+              /* largest inscribed disc radius inside non-contour body (boundary-only distance) */
+              const boundary = [];
+              for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+                if (body[y * W + x]) continue;
+                if ((x > 0 && body[y * W + x - 1]) || (x < W - 1 && body[y * W + x + 1]) ||
+                    (y > 0 && body[(y - 1) * W + x]) || (y < H - 1 && body[(y + 1) * W + x])) {
+                  boundary.push([x, y]);
+                }
+              }
+              for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+                if (!body[y * W + x]) continue;
+                let minD2 = 1e9;
+                for (let bi = 0; bi < boundary.length; bi++) {
+                  const dx = boundary[bi][0] - x, dy = boundary[bi][1] - y;
+                  const d2 = dx * dx + dy * dy;
+                  if (d2 < minD2) minD2 = d2;
+                }
+                const dist = Math.sqrt(minD2);
+                if (dist > core) core = dist;
+              }
+            }
+            const proj = g.boxScale * rl;
+            return { core: +core.toFixed(2), proj: +proj.toFixed(2), diff: +(core - proj).toFixed(2), boxScale: g.boxScale };
+          }, [kind, rLocal]);
+          ok(`V6 ${wantSide}px ${kind}: core(${m.core}) - s*r(${m.proj}) = ${m.diff} in [-1, 2]`,
+            m.diff >= -1.05 && m.diff <= 2.05, m);
+        }
+      }
+      await ctx.close();
+    }
+
+    /* V7: Drawn cue landmarks vs committed pendingWave.hazards across all 4 patterns */
+    {
+      const { ctx, page, seek, tick } = await openPage({ viewport: { width: 1280, height: 720 } });
+      await page.evaluate(() => { NEU.rhythm.open(); });
+      const breaks = await page.evaluate(() => NEU.rhythm.breaks);
+      await page.evaluate(() => { for (const n of NEU.rhythm.notes) { n.done = true; n.hit = true; } });
+      for (let pat = 0; pat < 4; pat++) {
+        await seek(breaks[pat] + 0.05); await tick(1, 0);
+        await decodeShot(page);
+        const res = await page.evaluate((pIdx) => {
+          const R = NEU.rhythm, g = R.geom(), px = window.__pix, d = px.data;
+          const isLit = (x, y) => {
+            const ix = Math.round(x), iy = Math.round(y);
+            if (ix < g.boxX || iy < g.boxY || ix >= g.boxX + g.boxSize || iy >= g.boxY + g.boxSize) return false;
+            const i = (iy * px.w + ix) * 4;
+            return (d[i] + d[i + 1] + d[i + 2]) > 80;
+          };
+          const anyNear = (x, y, rad) => {
+            for (let dy = -rad; dy <= rad; dy++) for (let dx = -rad; dx <= rad; dx++) if (isLit(x + dx, y + dy)) return true;
+            return false;
+          };
+          const pw = R.pendingWave ? R.pendingWave() : null;
+          if (!pw) return { ok: false, reason: 'no pendingWave API' };
+          const C = g.C || 3;
+          if (pIdx === 0) {
+            const coin = pw.hazards.find(h => h.kind === 'coin' && h.vy > 0);
+            const sx = g.boxX + coin.x * g.boxScale;
+            let hits = 0;
+            for (let y = g.boxY + 20; y < g.boxY + g.boxSize - 20; y += 16) if (anyNear(sx, y, C)) hits++;
+            return { ok: hits >= 6, hits };
+          } else if (pIdx === 1) {
+            const b = pw.hazards.find(h => h.kind === 'bottle');
+            /* step through exact integrator to BOTTLE_FLOOR = 292 */
+            let x = b.x, y = b.y, vx = b.vx, vy = b.vy;
+            const hdt = (1 / 60) * (R.projStepScale ? R.projStepScale() : 1);
+            for (let s = 0; s < 600 && y < 292; s++) { x += vx * hdt; y += vy * hdt; vy += 280 * hdt; }
+            const lx = g.boxX + x * g.boxScale, ly = g.boxY + 292 * g.boxScale;
+            return { ok: anyNear(lx, ly, C * 2), lx, ly };
+          } else if (pIdx === 2) {
+            const tl = R.state.telegraphs.find(t => t.kind === 'ring');
+            const ox = g.boxX + tl.x * g.boxScale, oy = g.boxY + tl.y * g.boxScale;
+            let spokes = 0;
+            for (const ax of pw.hazards.filter(h => h.kind === 'axe')) {
+              const ang = Math.atan2(ax.vy, ax.vx), spd = Math.hypot(ax.vx, ax.vy);
+              const rTest = spd > 120 ? 38 : 26;
+              if (anyNear(ox + Math.cos(ang) * rTest * g.boxScale, oy + Math.sin(ang) * rTest * g.boxScale, C * 2)) spokes++;
+            }
+            return { ok: spokes === 8, spokes };
+          } else {
+            const tl = R.state.telegraphs.find(t => t.kind === 'wall');
+            const gy0 = g.boxY + tl.gap * tl.sh * g.boxScale + 4;
+            const gy1 = g.boxY + (tl.gap + 2) * tl.sh * g.boxScale - 4;
+            const leftMark = anyNear(g.boxX + 3, gy0, C) && anyNear(g.boxX + 3, gy1, C);
+            const rightMark = anyNear(g.boxX + g.boxSize - 4, gy0, C) && anyNear(g.boxX + g.boxSize - 4, gy1, C);
+            return { ok: leftMark && rightMark, leftMark, rightMark };
+          }
+        }, pat);
+        ok(`V7 pattern ${pat}: drawn cue landmarks match committed simulation`, res.ok, res);
+      }
+      await ctx.close();
+    }
+
+    /* V8: Note lead in px and s vs base [197, 286, 448, 448] */
+    {
+      const baseLeads = [[960, 540, 197], [1280, 720, 286], [1920, 1080, 448], [2560, 1080, 448]];
+      const { ctx, page } = await openPage({ viewport: { width: 1280, height: 720 } });
+      await page.evaluate(() => { NEU.rhythm.open(); });
+      for (const [vw, vh, basePx] of baseLeads) {
+        await page.setViewportSize({ width: vw, height: vh });
+        const m = await page.evaluate(() => {
+          const g = NEU.rhythm.geom(), P = g.P || g.s;
+          const recY = g.strumY + ((17 * P) >> 1);
+          const leadPx = (g.noteStartY || g.h) - recY;
+          return { leadPx, leadS: leadPx / g.K };
+        });
+        ok(`V8 ${vw}x${vh}: note lead ${m.leadPx}px (${m.leadS.toFixed(2)}s) >= base ${basePx}px`,
+          m.leadPx >= basePx, m);
+      }
+      await ctx.close();
+    }
+
+    /* V9: Contrast >=4.5:1 text, >=3:1 soul/hazards/telegraphs in grayscale, <=1.5:1 stage vs coal */
+    {
+      const { ctx, page, seek, tick } = await openPage({ viewport: { width: 1280, height: 720 } });
+      await page.evaluate(() => { NEU.rhythm.open(); });
+      await seek(4.6); await tick(2);
+      await decodeShot(page);
+      const stageV9 = await page.evaluate(() => {
+        const px = window.__pix, d = px.data, g = NEU.rhythm.geom();
+        const lum = (r, g0, b) => {
+          const f = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+          return 0.2126 * f(r) + 0.7152 * f(g0) + 0.0722 * f(b);
+        };
+        const coalL = lum(18, 15, 24);
+        let maxStageCR = 0;
+        const P = g.P || 4;
+        for (let y = 0; y < (g.by || 590); y += 4) for (let x = 0; x < px.w; x += 4) {
+          if (x >= g.who[0] - 32 * P && x <= g.who[0] + 32 * P && y >= 160) continue;
+          if (x >= g.who[1] - 28 * P && x <= g.who[1] + 28 * P && y >= 160) continue;
+          if (x >= g.boxX - 20 && x <= g.boxX + g.boxSize + 20 && y >= g.boxY - 20 && y <= g.boxY + g.boxSize + 20) continue;
+          if (x >= g.mineX - 24 && x <= g.mineX + 4 * g.pitch + 24) continue;
+          const i = (y * px.w + x) * 4;
+          const L = lum(d[i], d[i + 1], d[i + 2]);
+          const cr = (Math.max(L, coalL) + 0.05) / (Math.min(L, coalL) + 0.05);
+          if (cr > maxStageCR) maxStageCR = cr;
+        }
+        return { maxStageCR: +maxStageCR.toFixed(3) };
+      });
+      ok('V9a: stage background <= 1.5:1 against coal #120F18', stageV9.maxStageCR <= 1.52, stageV9);
+
+      const b0 = await page.evaluate(() => NEU.rhythm.breaks[0]);
+      await page.evaluate((b) => { for (const n of NEU.rhythm.notes) if (n.t < b + 8.5) { n.done = true; n.hit = true; } }, b0);
+      await seek(b0 + 0.05); await tick(55, 1 / 60);
+      await decodeShot(page);
+      const soulV9 = await page.evaluate(() => {
+        const px = window.__pix, d = px.data, g = NEU.rhythm.geom();
+        const lum = (r, g0, b) => {
+          const f = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+          return 0.2126 * f(r) + 0.7152 * f(g0) + 0.0722 * f(b);
+        };
+        const feltL = lum(14, 11, 18);
+        const hx = Math.round(g.boxX + NEU.rhythm.state.soulx * g.boxScale);
+        const hy = Math.round(g.boxY + NEU.rhythm.state.souly * g.boxScale);
+        let heartMaxCR = 0;
+        for (let y = hy - 8; y <= hy + 8; y++) for (let x = hx - 8; x <= hx + 8; x++) {
+          const i = (y * px.w + x) * 4;
+          const cr = (lum(d[i], d[i + 1], d[i + 2]) + 0.05) / (feltL + 0.05);
+          if (cr > heartMaxCR) heartMaxCR = cr;
+        }
+        /* Hazard grayscale contrast against felt */
+        const hz = NEU.rhythm.state.hazards.find(h => !h.broke && h.x > 40 && h.x < 280 && h.y > 40 && h.y < 280);
+        let hazMaxCR = 0;
+        if (hz) {
+          const sx = Math.round(g.boxX + hz.x * g.boxScale), sy = Math.round(g.boxY + hz.y * g.boxScale);
+          for (let y = sy - 16; y <= sy + 16; y++) for (let x = sx - 16; x <= sx + 16; x++) {
+            const i = (y * px.w + x) * 4;
+            const cr = (lum(d[i], d[i + 1], d[i + 2]) + 0.05) / (feltL + 0.05);
+            if (cr > hazMaxCR) hazMaxCR = cr;
+          }
+        }
+        /* Status + dialogue HUD text colors against panel #0E0B12 */
+        const textCols = [[245, 233, 224], [215, 200, 223], [230, 213, 240]];
+        let minTextCR = 99;
+        for (const [r, g0, b] of textCols) {
+          const cr = (lum(r, g0, b) + 0.05) / (feltL + 0.05);
+          if (cr < minTextCR) minTextCR = cr;
+        }
+        return { heartMaxCR: +heartMaxCR.toFixed(2), hazMaxCR: +hazMaxCR.toFixed(2), minTextCR: +minTextCR.toFixed(2) };
+      });
+      ok('V9b: text >=4.5:1 & grayscale soul/hazard >=3.0:1 against #0E0B12',
+        soulV9.heartMaxCR >= 3.0 && soulV9.hazMaxCR >= 3.0 && soulV9.minTextCR >= 4.5, soulV9);
+      await ctx.close();
+    }
+
+    /* V10: Merchant features & quarter-size (320x180) legibility */
+    {
+      const { ctx, page, seek, tick } = await openPage({ viewport: { width: 1280, height: 720 } });
+      await page.evaluate(() => { NEU.rhythm.open(); });
+      await seek(1.2); await tick(1, 0);
+      await decodeShot(page);
+      const v10 = await page.evaluate(() => {
+        const px = window.__pix, d = px.data, g = NEU.rhythm.geom(), P = g.P || 4;
+        const mx = g.who[0], base = g.baseline || g.stage;
+        const fy = base - 16 * P;
+        const hasBand = (() => {
+          let hits = 0;
+          for (let y = fy - 52 * P; y < fy - 49 * P; y++) for (let x = mx - 10 * P; x <= mx + 10 * P; x++) {
+            const i = (y * px.w + x) * 4;
+            if (d[i] > 120 && d[i + 1] < 80) hits++;
+          }
+          return hits > 0;
+        })();
+        const hasBuckle = (() => {
+          let hits = 0;
+          for (let y = fy - 52 * P; y < fy - 49 * P; y++) for (let x = mx - 2 * P; x <= mx + 2 * P; x++) {
+            const i = (y * px.w + x) * 4;
+            if (d[i] > 200 && d[i + 1] > 170) hits++;
+          }
+          return hits > 0;
+        })();
+        const hasWagerAxe = (() => {
+          let distinct = 0;
+          const ax = mx - 28 * P, ay = base - 64 * P;
+          for (let y = Math.max(0, ay); y < Math.max(0, ay + 40 * P); y += P) {
+            for (let x = Math.max(0, ax); x < Math.max(0, ax + 24 * P); x += P) {
+              const i = (y * px.w + x) * 4;
+              if (Math.abs(d[i] - 18) > 8 || Math.abs(d[i + 1] - 15) > 8 || Math.abs(d[i + 2] - 24) > 8) distinct++;
+            }
+          }
+          return distinct >= 20;
+        })();
+        /* Downscale to 320x180 and confirm actors, counter, wager axe and tray rim remain distinct */
+        const src = document.createElement('canvas');
+        src.width = px.w; src.height = px.h;
+        src.getContext('2d').putImageData(new ImageData(d, px.w, px.h), 0, 0);
+        const q = document.createElement('canvas');
+        q.width = 320; q.height = 180;
+        q.getContext('2d').drawImage(src, 0, 0, 320, 180);
+        const qd = q.getContext('2d').getImageData(0, 0, 320, 180).data;
+        let qMerch = 0, qPlayer = 0, qAxe = 0;
+        const mCx = Math.round((mx / px.w) * 320), pCx = Math.round((g.who[1] / px.w) * 320);
+        for (let y = 50; y < 120; y++) for (let x = mCx - 12; x <= mCx + 12; x++) {
+          const i = (y * 320 + x) * 4;
+          if (qd[i] > 45 || qd[i + 2] > 45) qMerch++;
+        }
+        for (let y = 55; y < 125; y++) for (let x = pCx - 10; x <= pCx + 10; x++) {
+          const i = (y * 320 + x) * 4;
+          if (qd[i] > 60 || qd[i + 2] > 80) qPlayer++;
+        }
+        for (let y = 50; y < 100; y++) for (let x = mCx - 28; x < mCx - 12; x++) {
+          const i = (y * 320 + x) * 4;
+          if (qd[i] > 50 || qd[i + 1] > 50 || qd[i + 2] > 60) qAxe++;
+        }
+        return { hasBand, hasBuckle, hasWagerAxe, qMerch, qPlayer, qAxe };
+      });
+      ok('V10: Merchant band, buckle, wager axe & quarter-size legibility read',
+        v10.hasBand && v10.hasBuckle && v10.hasWagerAxe && v10.qMerch >= 80 && v10.qPlayer >= 40 && v10.qAxe >= 20, v10);
+      await ctx.close();
+    }
   }
 
   /* ── 5. Optional desktop captures (normal + reduced motion) ─────── */

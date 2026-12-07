@@ -172,6 +172,7 @@ var degrade = 0;   /* 0..2, set by perf.js when frame time collapses; never touc
     return t;
   }
 
+  function held() { return paused > 0; }
   function frozen() { return paused > 0 || performance.now() < freezeUntil; }
 
   /* ── the camera ─────────────────────────────────────────────────
@@ -569,7 +570,7 @@ var degrade = 0;   /* 0..2, set by perf.js when frame time collapses; never touc
   }
 
   NEU.juice = {
-    hit: hit, frozen: frozen, pause: pause, popEl: popEl, shatter: shatter,
+    hit: hit, held: held, frozen: frozen, pause: pause, popEl: popEl, shatter: shatter,
     begin: begin, end: end, overlay: overlay,
     burst: burst, boom: boom, drawParts: drawParts,
     pop: pop, backOut: backOut, outCubic: outCubic, outElastic: outElastic,
