@@ -9,6 +9,7 @@
 
 import { readSrc, srcExists, srcStat, srcPath } from './lib/src.mjs';
 import { JSDOM } from 'jsdom';
+import { installGfxStub } from './lib/gfx-stub.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -31,6 +32,7 @@ function makeCtx(cv) {
     get(t, k) {
       if (k in st) return st[k];
       if (k === 'createRadialGradient') return () => ({ addColorStop() {} });
+      if (k === 'getTransform') return () => new w.DOMMatrix();
       if (k === 'measureText') return () => ({ width: 0 });
       return (...a) => { if (cv === mainCv && cur) cur.push([k, a]); return undefined; };
     },
@@ -43,25 +45,20 @@ w.HTMLCanvasElement.prototype.getContext = function () {
   return this._ctx;
 };
 
-w.NEU = {};
+const gfx = installGfxStub(w);
+gfx.pixi.Container.prototype.setMask = function ({ mask }) { this.mask = mask; };
 w.eval(readSrc(path.join(ROOT, 'js', 'game', 'dark.js'), 'utf8'));
 w.NEU.dark.open({ endless: false });
 for (let i = 0; i < 30 && queued; i++) {
   const f = queued; queued = null;
   cur = []; f(i * 16 + 16);
-  frames.push(cur); cur = null;
+  frames.push({ children: [...gfx.root('dark').children], textures: gfx._trace.textures.length }); cur = null;
 }
 
-/* A cache-hit frame starts with save(); a miss frame starts with fillRect. */
-const hits = frames.filter((ops) => ops.length && ops[0][0] === 'save');
 ok('dark run produced frames', frames.length >= 10);
-ok('still player hits the cache on later frames', hits.length >= 10);
-const cleared = hits.every((ops) => {
-  const di = ops.findIndex((o) => o[0] === 'drawImage');
-  const ci = ops.findIndex((o) => o[0] === 'clearRect');
-  return di > 0 && ci >= 0 && ci < di && ops[ci][1][2] === mainCv.width && ops[ci][1][3] === mainCv.height;
-});
-ok('cache-hit frame clears the full canvas before drawImage(litCv)', cleared);
+ok('dark scene is presented every frame', gfx._trace.presents.filter(n => n === 'dark').length >= 10);
+ok('each frame replaces previous scene children', frames.slice(1).every((frame, i) => frames[i].children.every(child => child.destroyed) && frame.children.length > 0));
+ok('the torch mask texture is reused', gfx._trace.textures.length > 0 && frames.at(-1).textures === frames.at(-2).textures);
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

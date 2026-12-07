@@ -1,3 +1,4 @@
+import { installGfxStub } from './lib/gfx-stub.mjs';
 /* fixes185.mjs: final-finish batch 1 and 3, the Calamitas bar review.
    Run: node tests/fixes185.mjs
 
@@ -72,6 +73,7 @@ function boot(store) {
     ({ left: 100, top: 100, right: 146, bottom: 146, width: 46, height: 46, x: 100, y: 100 });
   seedRandom(w, 185);
   if (store) for (const k of Object.keys(store)) w.localStorage.setItem(k, store[k]);
+  installGfxStub(w);
   for (const f of MODULES) {
     const p = path.join(ROOT, 'js', f);
     if (!srcExists(p)) { console.log('  !! missing ' + f); continue; }
@@ -95,20 +97,24 @@ function fresh(store) {
   return NEU;
 }
 /* a recording 2d context: every stroke() and fillRect() with the width / colour in force */
-function rec() {
-  const log = { strokes: [], fills: [] };
-  const c = {
-    lineWidth: 1, strokeStyle: '', fillStyle: '', globalAlpha: 1, globalCompositeOperation: 'source-over', lineCap: 'butt',
-    save() {}, restore() {}, beginPath() {}, moveTo() {}, lineTo() {}, arc() {}, rect() {}, clip() {}, closePath() {},
-    translate() {}, rotate() {}, scale() {}, fill() {}, setLineDash() {}, drawImage() {}, fillText() {}, strokeText() {},
-    createLinearGradient() { return { addColorStop() {} }; }, createRadialGradient() { return { addColorStop() {} }; },
-    stroke() { log.strokes.push({ w: c.lineWidth, s: String(c.strokeStyle) }); },
-    strokeRect() { log.strokes.push({ w: c.lineWidth, s: String(c.strokeStyle), rect: true }); },
-    fillRect(x, y, w, h) { log.fills.push({ x, y, w, h, f: String(c.fillStyle) }); }
+function rec(NEU, A) {
+  const gfx = NEU.gfx, proto = gfx.pixi.Graphics.prototype;
+  const rect = proto.rect, fill = proto.fill;
+  const fills = [];
+  proto.rect = function (x, y, w, h) {
+    (this.__rects ||= []).push({ x, y, w, h });
+    return rect.call(this, x, y, w, h);
   };
-  return { c, log };
+  proto.fill = function (style) {
+    for (const r of this.__rects || []) fills.push({ ...r, alpha: style?.alpha ?? 1 });
+    this.__rects = [];
+    return fill.call(this, style);
+  };
+  gfx._trace.draws.length = 0;
+  try { A.drawPixi(new gfx.pixi.Container()); }
+  finally { proto.rect = rect; proto.fill = fill; }
+  return { log: { fills, strokes: gfx._trace.draws.filter(d => d[0] === 'stroke').map(d => ({ w: d[1].width })) } };
 }
-const alphaOf = f => { const m = /rgba\([^)]*,\s*([\d.]+)\)/.exec(f); return m ? +m[1] : 1; };
 
 console.log('\n2. the review upgrades, read off a recording context');
 {
@@ -116,15 +122,15 @@ console.log('\n2. the review upgrades, read off a recording context');
   const to = (name, L, frames) => { S.open(); S.simulate(3.0); S.force(name); A.setLevel(L); S.force(name); S.simulate(frames / 60); };
   let r;
   /* EyeLockBeams: the lock line has the 14 px hurt band and a 3 px core */
-  to('EyeLockBeams', 2, 28); r = rec(); A.draw(r.c);
+  to('EyeLockBeams', 2, 28); r = rec(NEU, A);
   ok('eye lock: a 14 px hurt-band stroke and a >= 3 px core, both drawn before the beam fires',
      A.lasers().some(l => A.frame() < l.at) && r.log.strokes.some(s => s.w === 14) && r.log.strokes.some(s => s.w === 3));
   /* CalamitousRend: 24 px band, a core of 3..6 px */
-  to('CalamitousRend', 2, 16); r = rec(); A.draw(r.c);
+  to('CalamitousRend', 2, 16); r = rec(NEU, A);
   ok('rend: telegraph draws the 24 px hurt band and a core of at least 3 px',
      A.rend().some(x => x.phase === 'tele') && r.log.strokes.some(s => s.w === 24) && r.log.strokes.some(s => s.w >= 3 && s.w <= 6));
   /* BrimstoneLightning: bolt telegraph lines are 3 px, not hairlines */
-  to('BrimstoneLightning', 2, 20); r = rec(); A.draw(r.c);
+  to('BrimstoneLightning', 2, 20); r = rec(NEU, A);
   ok('lightning: its telegraph rays are 3 px on a dark edge (' + A.bolts().length + ' bolts)',
      A.bolts().some(b => A.frame() < b.at) && r.log.strokes.some(s => s.w === 3) && r.log.strokes.some(s => s.w === 5));
   /* ConvergingSkulls: arm spokes and the first cyan gap at f 0 */
@@ -151,9 +157,9 @@ console.log('\n2. the review upgrades, read off a recording context');
   to('SummonShadowDemon', 1, 150); w = A.debug.warns;
   ok('shadow demon: the arrival ring is 96 px and filled', w.some(x => x.r === 96 && x.rFill));
   /* FlamePillars: the strip fill is at least .22 alpha at its start */
-  to('FlamePillars', 4, 10); r = rec(); A.draw(r.c);
+  to('FlamePillars', 4, 10); r = rec(NEU, A);
   ok('pillars: the strip telegraph fill is readable (alpha >= .22) and its edges are 2 px',
-     A.bones().some(b => A.frame() < b.at) && r.log.fills.some(f => alphaOf(f.f) >= 0.22 && f.w > 20) && r.log.fills.some(f => f.w === 2));
+     A.bones().some(b => A.frame() < b.at) && r.log.fills.some(f => f.alpha >= 0.22 && f.w > 20) && r.log.fills.some(f => f.w === 2));
 }
 
 console.log('\n3. her sheets start loading when the fight opens');

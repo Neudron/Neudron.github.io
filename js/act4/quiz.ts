@@ -1099,7 +1099,7 @@
 
   function dodgeTick() {
     if (!open_ || phase !== 'dodge') { stopPhase(); return; }
-    if (!NEU.gfx) return;
+    if (!NEU.gfx) { dodgeFrame(); return; }
     withQuizPixi(dodgeFrame);
   }
 
@@ -1176,7 +1176,7 @@
 
   function shootTick() {
     if (!open_ || phase !== 'shoot') { stopPhase(); return; }
-    if (!NEU.gfx) return;
+    if (!NEU.gfx) { shootFrame(); return; }
     withQuizPixi(shootFrame);
   }
 
