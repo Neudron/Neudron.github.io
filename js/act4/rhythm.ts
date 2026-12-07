@@ -117,7 +117,7 @@
             misses: 0, consecMiss: 0, acc: 1, judged: 0, weight: 0, sick: 0, good: 0,
             section: 0, mode: 'chart', arrowA: 1, sway: 0, swayUntil: 0,
             blockLane: -1, blockUntil: 0,
-            soulx: 0, souly: 0, hazards: [], pattern: 0, spawnN: 0, paused: false, introT: 0,
+            soulx: 0, souly: 0, hazards: [], telegraphs: [], pattern: 0, spawnN: 0, paused: false, introT: 0,
             drainFrom: 1, drainTo: 1, drainT: 0,
             mercHit: 9, glare: false, soulA: 1, brkI: -1,
             wind: 0, windN: 0, boxA: 0, lbA: 0, la: [1, 1, 1, 1], lf: [0, 0, 0, 0] };
@@ -134,6 +134,7 @@
   S.fx = makeFx();
   var pops = [], splashes = [];
   var raf = 0, soulF = null, hazBreak = -1, lastBrk = 0, loopSrc = null;
+  var pendingWave = null, retFromX = 160, retFromY = 160;
   var introOn = false, boomed = false, crowdCache = null;
   var pausedAt = 0, msgCentered = false;
   var confirmAt = [[-9, -9, -9, -9], [-9, -9, -9, -9]];   /* [his, mine][lane], audio time */
@@ -306,8 +307,8 @@
     S.fx = makeFx(); lastFx = null; tAcc = 0; clearBoomed = false; failing = false; S.lbA = 0;
     S.la = [1, 1, 1, 1]; S.lf = [0, 0, 0, 0];
     S.sway = 0; S.swayUntil = 0;
-    S.blockLane = -1; S.blockUntil = 0; S.soulx = 0; S.souly = 0; S.hazards = [];
-    soulF = null; hazBreak = -1; lastBrk = 0; S.fbox = null;
+    S.blockLane = -1; S.blockUntil = 0; S.soulx = 0; S.souly = 0; S.hazards = []; S.telegraphs = [];
+    soulF = null; hazBreak = -1; lastBrk = 0; S.fbox = null; pendingWave = null;
   }
   /* the score, the streak and the judgement counts start from nothing */
   function resetScore() {
@@ -402,11 +403,14 @@
     S.drainT = performance.now();
     S.mercHit = now();                     /* he flinches when the soul connects */
     if (soulF) soulF.dashI = NEU.boss ? NEU.boss.iframes(0.45) : 0.45;
+    var g = geom();
+    var sx = g.boxX + (soulF ? soulF.x : 160) * g.boxScale;
+    var sy = g.boxY + (soulF ? soulF.y : 160) * g.boxScale;
     if (NEU.juice) {
       NEU.juice.hit('medium');
-      NEU.juice.boom(soulF.x, soulF.y - 10, 'medium', { col: '#E04A6B' });
+      NEU.juice.boom(sx, sy - 6, 'medium', { col: '#E04A6B' });
     }
-    if (S.fbox) S.fbox.dmg(soulF.x, soulF.y - 14, '-' + Math.round((S.drainFrom - S.drainTo) * 100));
+    if (S.fbox && soulF) S.fbox.dmg(soulF.x, soulF.y - 14, '-' + Math.round((S.drainFrom - S.drainTo) * 100));
   }
 
   /* FNF's completion rank: (sick + good - misses) / judged */
@@ -434,12 +438,12 @@
     if (r === 4) { S.misses++; if (!free) S.consecMiss++; } else S.consecMiss = 0;
     S.glare = S.consecMiss >= 3;           /* the merchant stops smiling */
     /* Funkin pops the rating and, from a combo of 10, the digits. Ours
-       pop beside the player strumline, never in the middle. */
-    var g = geom(), y = g.popY;
-    pops.push({ text: NAMES[r], x: g.cx, y: y, t: judgedT, col: POPCOL[r], size: 48 });
+       pop beside the player strumline, keeping the approach above clear. */
+    var g = geom(), px = g.popX, py = g.popY;
+    pops.push({ text: NAMES[r], x: px, y: py, t: judgedT, col: POPCOL[r], size: 48 });
     if (S.combo >= 10) {
       pops.push({ text: ('00' + S.combo).slice(-Math.max(3, String(S.combo).length)),
-                  x: g.cx, y: y + 56, t: judgedT, col: '#FFFFFF', size: 32 });
+                  x: px, y: py + 56, t: judgedT, col: '#FFFFFF', size: 32 });
     }
     if (pops.length > 8) pops.splice(0, pops.length - 8);
   }
@@ -551,9 +555,10 @@
       draw(sp);
       return;
     }
-    S.mode = 'chart'; S.brk = '';
+    S.mode = 'chart'; S.brk = ''; S.brkI = -1;
     fxSync('chart', sp, 0);
     S.arrowA = 1; S.la = [1, 1, 1, 1]; S.lf = [0, 0, 0, 0]; S.boxA = 0; S.fbox = null;
+    S.hazards = []; S.telegraphs = []; pendingWave = null; soulF = null; S.wind = 0;
 
     var ph = ms(sp - 4 * beatLen()) >= 0 ? 1 : 0;
     if (ph !== phase) { phase = ph; say(TAUNT[round][ph] || 'go.'); }
@@ -622,81 +627,127 @@
     if (NEU.juice && NEU.juice.outCubic) return NEU.juice.outCubic(u);
     return u;
   }
-  /* Four soul attacks, one per break, each asks something different of the soul:
-     0 volley: coins fall straight onto where you stand, so standing still is a hit; an axe sweeps
-       down, a bottle is lobbed in every other wave, and every third wave a fast coin is aimed
-       along your row from a side, a dash gap;
-     1 lobs: two bottles per wave, one aimed at you and one a step to the side you will dodge
-       toward, thrown from opposite edges; glass on the floor is harmless, only the air hurts;
-     2 ring: a ring of eight axes bursts from a point off to one side, one aimed at you, alternate
-       axes fast and slow, so you step into the gap and the next burst comes from elsewhere;
-     3 wall: a wall of coins sweeps in from alternating sides with a two-slot gap that moves about
-       a third of the arena a wave: be at the gap in time, and a dash covers the last stretch. */
+  /* Four soul attacks, one per break, inside a fixed 320x320 local arena
+     centered at (160, 160), each telegraphed inside the square before contact:
+     0 volley: telegraphs sampled soul column, drops coins + off-lane axe (+ side coin / bottle)
+       while keeping a second lane open;
+     1 lobs: throws bottles from opposite edges through readable arcs, second aimed toward
+       escape route, harmless bottom-edge glass, wisp leaves an exit lane;
+     2 ring: flashes burst origin inside square away from heart, 8-axe fan with alternating speeds;
+     3 wall: sweeps coin walls from alternating sides with moving 2-slot opening, marking sending
+       edge and opening corridor. */
+  var ARENA_SIZE = 320;
+  var ARENA_BOX = { AX: 0, AY: 0, AW: ARENA_SIZE, AH: ARENA_SIZE };
+  var WALL_SLOTS = 12;
   var WALL_GAPS = [0.2, 0.42, 0.7, 0.95, 0.7, 0.45, 0.2, 0.0, 0.24, 0.5, 0.28, 0.05];
-  var HIT_R = 24;                     /* hazard plus soul radius: a wall of coins at 40 px has no crack */
-  function wallSlots(g) { return Math.ceil((g.h - 128) / 40); }
+  var BOTTLE_FLOOR = 292;
+  var HZ_SCALE = 1.5, AXE_SCALE = 1.35;
+  var HIT_R = 14;                     /* default coin hit radius in 320x320 arena (< 26.67/2? 2*14=28 > 26.67 so wall has no cracks) */
+  function hitRadius(h) {
+    if (!h) return HIT_R;
+    if (h.kind === 'axe') return 15;
+    if (h.kind === 'bottle') return 13;
+    if (h.kind === 'wisp') return 12;
+    return 14;
+  }
+  function wallSlots(_g?) { return WALL_SLOTS; }
   /* x of a lobbed bottle thrown from x0 so that it is at row y with x equal tx (descending root) */
   function lobVx(x0, y0, vy, sy, tx) {
     var D = vy * vy - 560 * (y0 - sy), t = D > 0 ? (-vy + Math.sqrt(D)) / 280 : -vy / 280;
-    return Math.max(-440, Math.min(440, (tx - x0) / Math.max(0.3, t)));
+    return Math.max(-280, Math.min(280, (tx - x0) / Math.max(0.3, t)));
   }
-  function spawnAt(pat, n, g, so) {
-    var side = n & 1, out = [], k, a, sx = so ? so.x : g.w / 2, sy = so ? so.y : g.h / 2;
+  function planWave(pat, n, so, tb) {
+    var side = n & 1, out = [], tele = [], k, a;
+    var sx = Math.max(24, Math.min(ARENA_SIZE - 24, so ? so.x : ARENA_SIZE / 2));
+    var sy = Math.max(24, Math.min(ARENA_SIZE - 24, so ? so.y : ARENA_SIZE / 2));
     if (pat === 0) {
-      out.push({ kind: 'coin', x: sx, y: 24, vx: 0, vy: 200, grav: false, broke: false });
-      out.push({ kind: 'axe', x: g.w * (0.5 - 0.42 * Math.sin(n * 1.7)), y: 24, vx: 0, vy: 150, grav: false, broke: false, spin: 0 });
-      if (!side) out.push({ kind: 'bottle', x: n & 2 ? g.w + 12 : -12, y: g.h * 0.45, vx: n & 2 ? -190 : 190, vy: -300, grav: true, broke: false, age: 0 });
-      if (n % 3 === 2) out.push({ kind: 'coin', x: side ? g.w + 20 : -20, y: sy, vx: side ? -440 : 440, vy: 0, grav: false, broke: false });
-    } else if (pat === 1) {
-      for (k = 0; k < 2; k++) {
-        var from = (n + k) & 1, x0 = from ? g.w + 12 : -12, y0 = g.h * 0.45, vy0 = -300 - k * 60;
-        var tx = k ? sx + (sx < g.w / 2 ? 200 : -200) : sx;       /* the second goes where you will step */
-        out.push({ kind: 'bottle', x: x0, y: y0, vx: lobVx(x0, y0, vy0, sy, tx), vy: vy0, grav: true, broke: false, age: 0 });
+      out.push({ kind: 'coin', x: sx, y: -14, vx: 0, vy: 190, grav: false, broke: false });
+      tele.push({ kind: 'col', x: sx, dir: 1, col: '#FFE35A', born: tb || 0, ttl: WIND_UP + 0.28 });
+      var ax = 160 - 115 * Math.sin(n * 1.7);
+      if (Math.abs(ax - sx) < 64) ax = sx < 160 ? Math.min(290, sx + 72) : Math.max(30, sx - 72);
+      out.push({ kind: 'axe', x: ax, y: -18, vx: 0, vy: 145, grav: false, broke: false, spin: 0 });
+      tele.push({ kind: 'axeCol', x: ax, col: '#E04A6B', born: tb || 0, ttl: WIND_UP + 0.28 });
+      if (!side) {
+        var bSide = (n & 2) ? 1 : 0, bx0 = bSide ? ARENA_SIZE + 12 : -12;
+        out.push({ kind: 'bottle', x: bx0, y: 144, vx: bSide ? -145 : 145, vy: -210, grav: true, broke: false, age: 0 });
+        tele.push({ kind: 'edge', side: bSide, y: 144, col: '#7BE38A', born: tb || 0, ttl: WIND_UP + 0.28 });
       }
-      /* every third wave drops a wisp: it sways and curves toward you, so
-         standing still is how it lands */
-      if (n % 3 === 2) out.push({ kind: 'wisp', x: g.w * (0.25 + 0.5 * ((n / 3 | 0) % 2)), y: -12, vx: 0, vy: 70, grav: false, broke: false, age: 0, spin: 0 });
+      if (n % 3 === 2) {
+        out.push({ kind: 'coin', x: side ? ARENA_SIZE + 16 : -16, y: sy, vx: side ? -250 : 250, vy: 0, grav: false, broke: false });
+        tele.push({ kind: 'row', y: sy, side: side, col: '#FFE35A', born: tb || 0, ttl: WIND_UP + 0.28 });
+      }
+    } else if (pat === 1) {
+      var syT = Math.max(80, Math.min(268, sy));
+      for (k = 0; k < 2; k++) {
+        var from = (n + k) & 1, x0 = from ? ARENA_SIZE + 12 : -12, y0 = 144, vy0 = -210 - k * 35;
+        var tx = k ? Math.max(32, Math.min(ARENA_SIZE - 32, sx + (sx < 160 ? 96 : -96))) : sx;
+        out.push({ kind: 'bottle', x: x0, y: y0, vx: lobVx(x0, y0, vy0, syT, tx), vy: vy0, grav: true, broke: false, age: 0 });
+        tele.push({ kind: 'lob', side: from, y: y0, tx: tx, ty: syT, col: '#4AC2E0', born: tb || 0, ttl: WIND_UP + 0.34 });
+      }
+      if (n % 3 === 2) {
+        var wx = sx < 160 ? 232 : 88;
+        out.push({ kind: 'wisp', x: wx, y: -12, vx: 0, vy: 65, grav: false, broke: false, age: 0, spin: 0 });
+        tele.push({ kind: 'col', x: wx, dir: 1, col: '#C24AE0', born: tb || 0, ttl: WIND_UP + 0.34 });
+      }
     } else if (pat === 2) {
-      var ph = n * 2.1, ox = Math.max(48, Math.min(g.w - 48, sx + Math.cos(ph) * 220)), oy = Math.max(48, Math.min(g.h - 48, sy + Math.sin(ph) * 220));
+      var ph = n * 2.1;
+      var ox = Math.max(42, Math.min(ARENA_SIZE - 42, sx + Math.cos(ph) * 108));
+      var oy = Math.max(42, Math.min(ARENA_SIZE - 42, sy + Math.sin(ph) * 108));
+      if (Math.hypot(ox - sx, oy - sy) < 84) {
+        ox = sx < 160 ? 256 : 64;
+        oy = sy < 160 ? 256 : 64;
+      }
       var aim = Math.atan2(sy - oy, sx - ox);
+      tele.push({ kind: 'ring', x: ox, y: oy, aim: aim, col: '#C24AE0', born: tb || 0, ttl: WIND_UP + 0.18 });
       for (k = 0; k < 8; k++) {
         a = aim + (k - 1) * Math.PI / 4;
-        var sp2 = k & 1 ? 230 : 150;
+        var sp2 = k & 1 ? 145 : 95;
         out.push({ kind: 'axe', x: ox, y: oy, vx: Math.cos(a) * sp2, vy: Math.sin(a) * sp2, grav: false, broke: false, spin: 0 });
       }
-      /* every fourth burst leaves one wisp circling the rim */
-      if (n % 4 === 3) out.push({ kind: 'wisp', x: ox, y: oy, vx: Math.cos(aim + 1.9) * 55, vy: Math.sin(aim + 1.9) * 55 + 30, grav: false, broke: false, age: 0, spin: 0 });
+      if (n % 4 === 3) out.push({ kind: 'wisp', x: ox, y: oy, vx: Math.cos(aim + 1.9) * 42, vy: Math.sin(aim + 1.9) * 42 + 20, grav: false, broke: false, age: 0, spin: 0 });
     } else {
-      var ns = wallSlots(g), sh = (g.h - 128) / ns, gap = Math.round(WALL_GAPS[n % WALL_GAPS.length] * (ns - 2)), v2 = g.w / 4.2;
+      var ns = WALL_SLOTS, sh = ARENA_SIZE / ns, gap = Math.round(WALL_GAPS[n % WALL_GAPS.length] * (ns - 2)), v2 = ARENA_SIZE / 2.9;
+      tele.push({ kind: 'wall', side: side, gap: gap, ns: ns, sh: sh, col: '#FFD34E', born: tb || 0, ttl: WIND_UP + 0.38 });
       for (k = 0; k < ns; k++) {
         if (k === gap || k === gap + 1) continue;
-        out.push({ kind: 'coin', x: side ? g.w + 20 : -20, y: 64 + sh * (k + 0.5), vx: side ? -v2 : v2, vy: 0, grav: false, broke: false });
+        out.push({ kind: 'coin', x: side ? ARENA_SIZE + 14 : -14, y: sh * (k + 0.5), vx: side ? -v2 : v2, vy: 0, grav: false, broke: false });
       }
     }
-    for (k = 0; k < out.length; k++) out[k].wave = n;
-    return out;
+    for (k = 0; k < out.length; k++) { out[k].wave = n; out[k].entered = false; }
+    return { i: pat, n: n, hazards: out, telegraphs: tele };
   }
-  /* the dodge's spawns: each pattern drops its next wave once its gap has passed */
-  function spawnHazards(i, tb, g) {
-    if (hazBreak !== i) { hazBreak = i; S.pattern = i; S.spawnN = 0; S.hazards = []; S.wind = 0; S.windN = 0; }
+  function spawnAt(pat, n, _g, so) { return planWave(pat, n, so, 0).hazards; }
+  /* the dodge's spawns: plan telegraph at the start of the 0.30s wind-up, drop the wave at wt */
+  function spawnHazards(i, tb, _g) {
+    if (hazBreak !== i) {
+      hazBreak = i; S.pattern = i; S.spawnN = 0; S.hazards = []; S.telegraphs = [];
+      S.wind = 0; S.windN = 0; pendingWave = null;
+    }
     var n = S.spawnN, wt = WIND_UP + n * PAT_GAP[i] * (NEU.boss ? NEU.boss.mul('gap') : 1);
     if (tb >= wt - WIND_UP && tb < wt) {
       /* he leans back and raises a hand before every wave — the tell is the
          same length as the arrows' fold, so the player can read it */
       S.wind = Math.max(0, Math.min(1, (tb - (wt - WIND_UP)) / WIND_UP));
+      if (!pendingWave || pendingWave.i !== i || pendingWave.n !== n) {
+        pendingWave = planWave(i, n, soulF, tb);
+        S.telegraphs = pendingWave.telegraphs.slice();
+      }
     } else if (tb >= wt) {
       S.wind = 0; S.windN++;
-      S.hazards = S.hazards.concat(spawnAt(i, n, g, soulF));
+      var wave = (pendingWave && pendingWave.i === i && pendingWave.n === n) ? pendingWave : planWave(i, n, soulF, tb);
+      pendingWave = null;
+      S.hazards = S.hazards.concat(wave.hazards);
+      S.telegraphs = wave.telegraphs.slice();
       S.spawnN++;
     }
+    S.telegraphs = (S.telegraphs || []).filter(function (tl) { return tb - tl.born <= tl.ttl; });
   }
-  /* the soul arena: the old 64 px margin box. danmaku moves inside this rect and the
-     fightbox polygon is the true edge on top of it */
-  function arena(g) { return { AX: 64, AY: 64, AW: Math.max(32, g.w - 128), AH: Math.max(32, g.h - 128) }; }
+  /* fixed 320x320 local arena; geom() maps it to the centered screen square */
+  function arena(_g?) { return ARENA_BOX; }
   function newBox(box) {
     var f = NEU.fightbox.make();
     f.setRect(box.AW, box.AH).centre(box.AX + box.AW / 2, box.AY + box.AH / 2);
-    f.rate = Math.max(NEU.fightbox.K.BOX_ANIM_SPEED, Math.ceil(box.AW / 24));   /* the full travel in ~0.4 s */
+    f.rate = Math.max(NEU.fightbox.K.BOX_ANIM_SPEED, Math.ceil(box.AW / 24));
     return f;
   }
   /* receptor i of an 'in' or 'out' window: staggered by lane, falling as it fades.
@@ -711,8 +762,9 @@
     }
   }
   function runBreak(sp, bp) {
-    var g = geom(), u, e, dur, enter, l, f;
-    var cx = g.w / 2, cy = g.h / 2;
+    var g = geom(), u, e, dur, enter, f;
+    var chestAx = (g.chestX - g.boxX) / g.boxScale;
+    var chestAy = (g.chestY - g.boxY) / g.boxScale;
     var dt = sp - lastBrk;
     if (!(dt > 0) || dt > 0.05) dt = 0.05;
     lastBrk = sp;
@@ -722,56 +774,61 @@
     enter = fxSync(bp.name, sp, sp - (bp.name === 'in' ? b0 - EASE_IN : bp.name === 'dodge' ? b0 : b0 + DODGE));
     dur = FXCFG.states[bp.name].dur;
     u = easeU(S.fx.u); e = S.fx.u * dur;
-    if (!soulF && NEU.danmaku) soulF = NEU.danmaku.fight(g.cx, g.strumY, { speed: 170, focus: 85 });
-    if (!soulF) soulF = { x: g.cx, y: g.strumY, dashI: 0 };
-    var box = arena(g), have = NEU.fightbox && NEU.fightbox.make, fresh = false;
-    if (have && !S.fbox) { S.fbox = newBox(box); fresh = true; }
+    if (!soulF && NEU.danmaku) soulF = NEU.danmaku.fight(chestAx, chestAy, { speed: 170, focus: 85 });
+    if (!soulF) soulF = { x: chestAx, y: chestAy, dashI: 0 };
+    var box = ARENA_BOX, have = NEU.fightbox && NEU.fightbox.make;
+    if (have && !S.fbox) S.fbox = newBox(box);
     f = S.fbox;
-    if (bp.name === 'dodge') spawnHazards(bp.i, sp - b0, g);
     if (bp.name === 'in') {
-      /* the box grows out of the strum line while the receptors fall away and the soul arcs in */
-      if (f && (fresh || enter)) f.spawn(box.AW, box.AH);
-      S.arrowA = 1 - u; S.soulA = u;
+      /* arrows fold away, heart arcs from player chest to square center (160, 160), square opens */
+      S.hazards = []; S.telegraphs = []; pendingWave = null; S.wind = 0;
+      S.arrowA = 1 - u; S.soulA = still() ? 1 : Math.min(1, u * 4); S.boxA = u;
       laneFx(e, dur, false);
-      soulF.x = g.cx + (cx - g.cx) * u;
-      soulF.y = g.strumY + (cy - g.strumY) * u - (still() ? 0 : Math.sin(u * Math.PI) * 34);
-      if (f) { f.cx = g.cx + (cx - g.cx) * u; f.cy = g.strumY + (cy - g.strumY) * u; fbTicks(dt); }
-    } else if (bp.name === 'out') {
-      /* the reverse: the heart flies back to the strum line on the jar's return tween, the box
-         retreats into it, then the receptors come back from the last lane */
-      S.hazards = [];
-      if (f && enter) { f.soul.x = soulF.x; f.soul.y = soulF.y; f.recall(g.cx, g.strumY); f.retreat(); }
-      S.arrowA = u; S.soulA = 1 - Math.max(0, Math.min(1, e / 0.32));
-      laneFx(e, dur, true);
+      soulF.x = chestAx + (160 - chestAx) * u;
+      soulF.y = chestAy + (160 - chestAy) * u - (still() ? 0 : Math.sin(u * Math.PI) * (34 / g.boxScale));
       if (f) {
-        var cp = easeU(Math.min(1, e / 0.4));
-        f.cx = cx + (g.cx - cx) * cp; f.cy = cy + (g.strumY - cy) * cp;
-        fbTicks(dt);
-        soulF.x = f.soul.x; soulF.y = f.soul.y;
+        f.cx = 160; f.cy = 160;
+        f.setRect(Math.max(2, ARENA_SIZE * u), Math.max(2, ARENA_SIZE * u)).setShape(0, 0, 0);
+        f.rebuild();
+      }
+    } else if (bp.name === 'out') {
+      /* hazards clear at once, square closes, heart recalls to current chest anchor */
+      S.hazards = []; S.telegraphs = []; pendingWave = null; S.wind = 0;
+      if (enter) { retFromX = soulF.x; retFromY = soulF.y; }
+      S.arrowA = u; S.boxA = 1 - u;
+      S.soulA = still() ? 0 : 1 - Math.max(0, Math.min(1, (u - 0.72) / 0.28));
+      laneFx(e, dur, true);
+      soulF.x = retFromX + (chestAx - retFromX) * u;
+      soulF.y = retFromY + (chestAy - retFromY) * u - (still() ? 0 : Math.sin(u * Math.PI) * (24 / g.boxScale));
+      if (f) {
+        f.cx = 160; f.cy = 160;
+        f.setRect(Math.max(1, ARENA_SIZE * (1 - u)), Math.max(1, ARENA_SIZE * (1 - u))).setShape(0, 0, 0);
+        f.rebuild();
       }
     } else {
-      S.arrowA = 0; S.soulA = 1;
+      /* active dodge: stable 320x320 square, heart inside, hits & dash active */
+      S.arrowA = 0; S.soulA = 1; S.boxA = 1;
       S.la = [0, 0, 0, 0]; S.lf = [FALL, FALL, FALL, FALL];
+      if (enter && (soulF.x < 7 || soulF.x > ARENA_SIZE - 7 || soulF.y < 7 || soulF.y > ARENA_SIZE - 7)) {
+        soulF.x = 160; soulF.y = 160;
+      }
+      spawnHazards(bp.i, sp - b0, g);
       var mk = {
         left: !!keys[LANES[0]], down: !!keys[LANES[1]],
         up: !!keys[LANES[2]], right: !!keys[LANES[3]], focus: !!keys.focus
       };
       if (NEU.danmaku && NEU.danmaku.move) NEU.danmaku.move(soulF, mk, dt, box);
       else if (soulF.dashI > 0) soulF.dashI -= dt;
-      /* The turnbattle-derived box is the soul's edge: danmaku owns movement
-         and i-frames, this only clamps the resulting position to the polygon.
-         The box morphs from the rect on the break's downbeat. Input is still
-         keys -> mk above, and still() remains the only motion gate. */
       if (f) {
-        f.cx = box.AX + box.AW / 2; f.cy = box.AY + box.AH / 2;
-        if (enter) f.morph([0, 1, 2, 5][S.brkI >= 0 ? S.brkI % 4 : 0], 24);
+        f.cx = 160; f.cy = 160;
+        if (f.w !== ARENA_SIZE || f.h !== ARENA_SIZE || f.a !== 0 || f.b !== 0) f.setRect(ARENA_SIZE, ARENA_SIZE).setShape(0, 0, 0);
         fbTicks(dt);
         f.soul.x = soulF.x; f.soul.y = soulF.y;
         f.rebuild();
         f.clampSoul();
         soulF.x = f.soul.x; soulF.y = f.soul.y;
       }
-      var hi, hdt = dt * (NEU.boss ? NEU.boss.mul('bulletSpeed') : 1);   /* tier scales hazard motion as time */
+      var hi, hdt = dt * (NEU.boss ? NEU.boss.mul('bulletSpeed') : 1);
       for (hi = 0; hi < S.hazards.length; hi++) {
         var h = S.hazards[hi];
         h.x += h.vx * hdt; h.y += h.vy * hdt;
@@ -779,30 +836,36 @@
         if (h.kind === 'axe') h.spin += hdt * 4;
         if (h.kind === 'wisp') {
           h.age += hdt;
-          /* curves toward the soul, capped: it rewards keeping moving.
-             vx/vy were already integrated above; only the sway is added */
-          var want = Math.max(-50, Math.min(50, (soulF.x - h.x) * 0.35));
+          var want = Math.max(-42, Math.min(42, (soulF.x - h.x) * 0.35));
           h.vx += (want - h.vx) * Math.min(1, hdt * 3);
-          h.x += Math.sin(h.age * 2.6) * 36 * hdt;
+          h.x += Math.sin(h.age * 2.6) * 28 * hdt;
         }
-        if (h.kind === 'bottle' && !h.broke && h.y > g.h - 80) {
-          h.broke = true; h.vx = 0; h.vy = 0;
-          if (NEU.juice) NEU.juice.burst(h.x, h.y, 10, '#C8E8FF', 1);
+        if (h.kind === 'bottle' && !h.broke && h.y >= BOTTLE_FLOOR) {
+          h.y = BOTTLE_FLOOR; h.broke = true; h.vx = 0; h.vy = 0; h.age = 0;
+          if (NEU.juice) NEU.juice.burst(g.boxX + h.x * g.boxScale, g.boxY + h.y * g.boxScale, 10, '#C8E8FF', 1);
         }
         if (h.broke) h.age += hdt;
-        var dx = soulF.x - h.x, dy = soulF.y - h.y;
-        if (f && !h.broke) f.graze(h);   /* a dash through a hazard: the graze ring, once per hazard */
-        if (!h.broke && dx * dx + dy * dy < HIT_R * HIT_R && !(soulF.dashI > 0)) {
+        var inBox = h.x >= 0 && h.x <= ARENA_SIZE && h.y >= 0 && h.y <= ARENA_SIZE;
+        if (inBox) h.entered = true;
+        var dx = soulF.x - h.x, dy = soulF.y - h.y, hr = hitRadius(h);
+        if (f && !h.broke && inBox) f.graze(h);
+        if (!h.broke && inBox && dx * dx + dy * dy < hr * hr && !(soulF.dashI > 0)) {
           soulHit();
         }
       }
-      /* cull what has left the arena, and glass that has lain on the floor a while */
+      /* keep pre-entry projectiles only while they can reach the square; cull exited hazards and old glass */
       S.hazards = S.hazards.filter(function (h) {
         if (h.broke) return h.age < 1.5;
-        return h.x > -60 && h.x < g.w + 60 && h.y > -60 && h.y < g.h + 60;
+        if (!h.entered) {
+          if (h.x < 0 && h.vx <= 0) return false;
+          if (h.x > ARENA_SIZE && h.vx >= 0) return false;
+          if (h.y < 0 && h.vy <= 0 && !h.grav) return false;
+          if (h.y > ARENA_SIZE && h.vy >= 0) return false;
+          return h.x >= -60 && h.x <= ARENA_SIZE + 60 && h.y >= -60 && h.y <= ARENA_SIZE + 60;
+        }
+        return h.x >= -24 && h.x <= ARENA_SIZE + 24 && h.y >= -24 && h.y <= ARENA_SIZE + 24;
       });
     }
-    S.boxA = f ? Math.min(1, f.w / box.AW, f.h / box.AH) : 0;
     S.soulx = soulF.x; S.souly = soulF.y;
   }
 
@@ -817,9 +880,16 @@
     won = true;
     winAt = performance.now();
     S.fx.set('clear');
-    /* the arena frame collapses to a point, then bursts there (boom is visual only; hit adds the shake) */
+    S.mode = 'clear'; S.brk = ''; S.brkI = -1; S.boxA = 0; S.hazards = []; S.telegraphs = []; pendingWave = null; soulF = null;
+    /* trigger the victory burst at the arena center while keeping the square hidden */
     tAcc = 0; clearBoomed = false; S.fbox = null;
-    if (NEU.fightbox && NEU.fightbox.make) { S.fbox = newBox(arena(geom())); S.fbox.retreat(); }
+    if (NEU.fightbox && NEU.fightbox.make) {
+      var gWin = geom();
+      S.fbox = NEU.fightbox.make();
+      S.fbox.setRect(gWin.boxSize, gWin.boxSize).centre(gWin.boxCx, gWin.boxCy);
+      S.fbox.rate = Math.max(NEU.fightbox.K.BOX_ANIM_SPEED, Math.ceil(gWin.boxSize / 24));
+      S.fbox.retreat();
+    }
     if (NEU.juice) NEU.juice.hit('large');
     clearFx(0);
     outroSp = songPos(); outroPrev = performance.now();
@@ -829,10 +899,7 @@
        the stall must wait for close(), not sit on top of the win screen. */
     draw(songPos());
   }
-  /* SONG CLEAR: the stage keeps animating (crowd, beams, the title) until
-     the overlay actually closes — capped at 120 Hz like every other draw.
-     songPos is frozen once the notes end, so the outro walks a virtual
-     clock on from the win point and the beat keeps bouncing */
+  /* SONG CLEAR: the stage keeps animating until the overlay closes — capped at 120 Hz. */
   var outroAt = 0, outroSp = 0, outroPrev = 0;
   function clearFx(dt) {
     var f = S.fbox;
@@ -860,7 +927,7 @@
     stopBacking();                       /* the track is cut with the round */
     resetScore();                        /* a death wipes the score */
     /* forced cut: no easing out of whatever phase it was, the arena and the soul are gone, then the shake */
-    S.fx.set('fail', true); S.hazards = []; S.boxA = 0; S.soulA = 0; S.fbox = null;
+    S.fx.set('fail', true); S.hazards = []; S.telegraphs = []; pendingWave = null; S.boxA = 0; S.soulA = 0; S.fbox = null; soulF = null;
     if (NEU.juice) NEU.juice.hit('medium');
     failSp = songPos(); failing = true; failPrev = performance.now();
     if (msg) {
@@ -892,8 +959,8 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.imageSmoothingEnabled = false;
   }
-  /* layout() clears the canvas: a round that is over redraws its held frame */
-  addEventListener('resize', function () { layout(); if (!running && !wrap.hidden) draw(songPos()); });
+  /* layout() clears the canvas: redraw held frames (paused or finished) with updated projection */
+  addEventListener('resize', function () { layout(); if (!wrap.hidden && (!running || S.paused)) draw(songPos()); });
 
   /* The arrows are our own pixel art (Funkin's are not licensed), built
      once into a 4x4 sheet of 17px cells: a 15px arrow, its ink outline,
@@ -941,75 +1008,82 @@
     }
   }
   function arrow(f, l, x, y, s) {
-    /* Week 4 bright arrows are owner-accepted fan use, NOT CLEARED. When the
-       strip is ready it replaces the procedural glyph; the 4x4 canvas sheet
-       stays as the fallback so a blocked/missing image is harmless. */
-    if ((f === 0 || f === 3) && pixiActive && NEU.sheetDrawPixi) {
-      pixiFlush();
-      if (NEU.sheetDrawPixi(pixiParent, 'fanWeek4', x + N * s / 2, y + N * s / 2,
-          { frame: l, scale: s * N / 160, alpha: (f === 0 ? 0.55 : 1) * ctx.globalAlpha })) return;
-    } else if ((f === 0 || f === 3) && NEU.sheetDraw && NEU.sheetDraw(ctx, 'fanWeek4', x + N * s / 2, y + N * s / 2,
-        { frame: l, scale: s * N / 160, alpha: (f === 0 ? 0.55 : 1) * ctx.globalAlpha })) return;
     if (!sheet) buildSheet();
     ctx.drawImage(sheet, f * N, l * N, N, N, x, y, N * s, N * s);
   }
 
-  /* Funkin's classic placement: his strumline from 48px on the left,
-     yours from 48px past the middle, receptors at the top, notes rising.
-     On a phone (taller than wide) yours is four big arrows across 90% of
-     the width, his shrinks to a half-size row at the top left, and the
-     singers stand below. */
+  /* Side-on duel layout: Merchant left (20%), Player right (80%) with the four
+     pixel arrow receptors centered directly above the player's head (16 CSS px
+     gap above tallest player pose). Integer scales fit inside the battle area
+     above the HUD/dialogue with a 16 CSS px outer margin. A 320x320 local arena
+     maps to one pixel-rounded center square inside the actor gutter. */
   function geom() {
-    var w = innerWidth, h = innerHeight, tall = h > w, s, hs, hisX, hisY, mineX, strumY;
-    if (tall) {
-      s = Math.max(2, Math.min(6, Math.floor(w * 0.9 / (4 * N))));
-      mineX = Math.round((w - 4 * N * s) / 2);
-      hs = Math.max(1, s >> 1); hisX = 12; hisY = 84;   /* under the valance and truss */
-      strumY = hisY + N * hs + 14;
-    } else {
-      s = Math.max(2, Math.min(6, Math.floor((w / 2 - 56) / (4 * N))));
-      hs = s; hisX = 48; hisY = 72; mineX = Math.round(w / 2 + 48); strumY = 72;
-    }
-    var pitch = N * s, pitchH = N * hs;
-    var floor = h - 16;
+    var w = innerWidth, h = innerHeight, tall = h > w, M = 16;
+    var floor = h - M;
     if (msg && !msg.hidden && !msgCentered && msg.getBoundingClientRect) {
       var mt = Math.round(msg.getBoundingClientRect().top);
-      if (mt > 0) floor = mt - 16;     /* 0 = no layout yet: keep the window floor */
+      if (mt > 0) floor = Math.min(floor, mt - M);     /* 0 = no layout yet: keep the window floor */
     }
     /* an open dialogue box covers the bottom: the stage floor sits above it */
     if (NEU.tboxOpen && NEU.tboxOpen()) {
       var tb = document.getElementById('tbox'), tt = tb && tb.getBoundingClientRect ? Math.round(tb.getBoundingClientRect().top) : 0;
-      if (tt > 0 && tt - 16 < floor) floor = tt - 16;
+      if (tt > 0 && tt - M < floor) floor = tt - M;
     }
     var by = floor - 56;               /* the health bar, with the score line under it */
+    var scoreY = by + (w < 600 ? 40 : 32);
+    var battleTop = M;
+    var battleBottom = Math.max(battleTop + 120, by - 24);
+    var usableH = battleBottom - battleTop;
+
+    var leftX = Math.round(w * 0.20), rightX = Math.round(w * 0.80);
+    var who = [leftX, rightX];
+    var halfOuter = Math.max(36, Math.min(leftX - M, w - M - rightX));
+    var topReserve = Math.min(Math.round(usableH * 0.34), Math.max(64, Math.round(usableH * 0.24)));
+    var availForStack = Math.max(N * 2 + 16 + 13 * 3, usableH - topReserve);
+
+    var csMaxW = Math.max(3, Math.floor(halfOuter / 9.5));
+    var cs = Math.max(3, Math.min(24, csMaxW, Math.floor(usableH * 0.36 / 13)));
+    if (13 * cs + 16 + N * 2 > availForStack) {
+      cs = Math.max(3, Math.floor((availForStack - 16 - N * 2) / 13));
+    }
+
+    var sMaxW = Math.max(2, Math.floor(Math.min(w - M - rightX, rightX - w * 0.5) / (2 * N)));
+    var sMaxH = Math.max(2, Math.floor((availForStack - 16 - 13 * cs) / N));
+    var s = Math.max(2, Math.min(8, sMaxW, sMaxH, Math.max(2, Math.floor(cs * 0.45))));
+
+    var pitch = N * s;
+    var stage = battleBottom - Math.ceil(1.5 * cs);
+    var head = stage - 13 * cs;        /* tallest player pose top Y */
+    var strumY = head - N * s - 16;    /* exact 16 CSS px gap above tallest player pose */
+    var mineX = Math.round(who[1] - 2 * pitch);
     var cx = mineX + 2 * pitch;
-    /* the two singers: on a phone the soul stands centre, his stall to the left */
-    var who = tall ? [Math.round(w * 0.22), Math.round(w / 2)] : [hisX + 2 * pitchH, cx];
-    var g: any = { w: w, h: h, s: s, hs: hs, pitch: pitch, pitchH: pitchH, hisX: hisX, hisY: hisY, mineX: mineX,
-              cx: cx, strumY: strumY, by: by, stage: by - 40, tall: tall, who: who,
-              popY: 0, head: 0, spk: [], crowdN: 0,
-              K: 1000 * PIXELS_PER_MS * SPEED[Math.min(round, SPEED.length - 1)] };
-    /* the soul's strumline hangs above the soul's head, centred on the soul */
-    g.head = g.stage + 8 - 13 * peopleCs(g);
-    /* never under the valance or on top of his strumline (the box can lift the stage) */
-    g.strumY = Math.max(g.head - N * s - 48, tall ? hisY + N * hs + 14 : 72);
-    g.mineX = Math.round(who[1] - 2 * pitch);
-    if (tall) g.mineX = Math.round((w - 4 * pitch) / 2);
-    g.cx = g.mineX + 2 * pitch;
-    g.popY = Math.max(60, g.strumY - 64);      /* ratings and the 3-2-1 hang above the arrows, off the singers */
-    /* two large speakers stand in the gap between the singers, behind them */
-    /* between the singers on a wide screen. On a phone they nearly touch, so
-       there is no gap to stand in: the stacks go to the two edges at half size.
-       ponytail: phone speakers sit at the edges, not between. Space the singers to bring them back. */
-    var mid = (who[0] + who[1]) / 2;
-    g.sk = tall ? 0.5 : 1;
-    g.spw = Math.round(64 * g.sk);
-    g.spk = tall ? [0, w - g.spw] : [Math.round(mid - 72), Math.round(mid + 8)];
-    g.crowdN = Math.floor(w / 56);
-    g.cs = peopleCs(g);
-    g.kid = Math.max(4, Math.round(g.cs / 3));      /* dancers: 4px a cell at least, 44px tall (66px at 720p) */
-    g.scoreY = by + (w < 600 ? 40 : 32);            /* the score line, clear of the head icons */
-    return g;
+    var popX = mineX > w * 0.5 + 140 ? Math.round(mineX - 84) : cx;
+    var popY = mineX > w * 0.5 + 140 ? Math.round(strumY + (N * s) / 2) : Math.max(battleTop + 28, strumY - 56);
+
+    var actorHalfMax = Math.ceil(9.5 * cs);
+    var leftMax = who[0] + actorHalfMax;
+    var rightMin = who[1] - actorHalfMax;
+    var gutter = Math.max(64, (rightMin - leftMax) - 2 * M);
+    var boxSize = Math.round(Math.max(64, Math.min(usableH * 0.48, gutter)));
+    var boxCx = Math.round((leftMax + rightMin) / 2);
+    var boxCy = Math.round((battleTop + battleBottom) / 2);
+    var boxX = Math.round(boxCx - boxSize / 2);
+    var boxY = Math.round(boxCy - boxSize / 2);
+    var boxScale = boxSize / ARENA_SIZE;
+
+    var chestX = who[1];
+    var chestY = Math.round(stage - 5.5 * cs);
+
+    return {
+      w: w, h: h, s: s, hs: s, pitch: pitch, pitchH: pitch,
+      hisX: who[0] - 2 * pitch, hisY: strumY, mineX: mineX, cx: cx, strumY: strumY,
+      by: by, scoreY: scoreY, floor: floor, battleTop: battleTop, battleBottom: battleBottom, usableH: usableH,
+      stage: stage, tall: tall, who: who, cs: cs, head: head, popX: popX, popY: popY,
+      chestX: chestX, chestY: chestY,
+      boxX: boxX, boxY: boxY, boxSize: boxSize, boxCx: boxCx, boxCy: boxCy, boxScale: boxScale,
+      arenaSize: ARENA_SIZE,
+      K: 1000 * PIXELS_PER_MS * SPEED[Math.min(round, SPEED.length - 1)]
+    };
   }
 
   function text(str, x, y, size, col, align?) {
@@ -1041,194 +1115,36 @@
     g.globalAlpha = 1;
   }
   function peopleCs(g) {
+    if (g && g.cs) return g.cs;
     var cs = Math.ceil(g.h * 0.30 / 13);
-    if (g.tall) cs = Math.min(cs, Math.floor(g.w * 0.28 / 9));   /* two 9-cell singers must not overlap */
+    if (g.tall) cs = Math.min(cs, Math.floor(g.w * 0.28 / 9));
     return Math.max(3, cs);
   }
-  /* one speaker stack, 64x112 with a bevel and two stepped woofers, plus its
-     2px outline: 68x116. Baked once; stage() draws it at g.sk. */
-  var spkSprite = null;
-  function speakerSprite() {
-    if (spkSprite) return spkSprite;
-    var c = mkc(68, 116), x = c.getContext && c.getContext('2d');
-    if (!x) return null;
-    function R(x0, y0, w, h, col) { x.fillStyle = col; x.fillRect(x0, y0, w, h); }
-    var sx = 2, sy = 2;
-    R(0, 0, 68, 116, '#0A0614');
-    R(sx, sy, 64, 112, '#1A1020'); R(sx, sy, 64, 2, '#2A1840'); R(sx, sy, 2, 112, '#2A1840');
-    R(sx + 62, sy, 2, 112, '#0A0614'); R(sx, sy + 110, 64, 2, '#0A0614');
-    ellP(x, sx + 32, sy + 32, 24, 24, '#3A2A55', 1); ellP(x, sx + 32, sy + 32, 20, 20, '#2A1840', 1);
-    ellP(x, sx + 32, sy + 32, 14, 14, '#0A0614', 1); ellP(x, sx + 32, sy + 32, 4, 4, '#2A1840', 1);
-    ellP(x, sx + 32, sy + 84, 18, 18, '#3A2A55', 1); ellP(x, sx + 32, sy + 84, 15, 15, '#2A1840', 1);
-    ellP(x, sx + 32, sy + 84, 10, 10, '#0A0614', 1); ellP(x, sx + 32, sy + 84, 3, 3, '#2A1840', 1);
-    R(sx + 4, sy + 4, 2, 2, '#4A3A66'); R(sx + 58, sy + 4, 2, 2, '#0A0614');
-    spkSprite = c; return c;
-  }
-  var stageCache = null, beamCache = null;
-  function bakeStage(g) {
-    var W = g.w, H = g.h, st = g.stage, c = mkc(W, H), x = c.getContext && c.getContext('2d');
-    if (!x) return null;
-    x.imageSmoothingEnabled = false;
-    function R(x0, y0, w, h, col) { x.fillStyle = col; x.fillRect(x0, y0, w, h); }
-    var i, k, VEL = ['#12081E', '#1E0F33', '#2A1648', '#3B1F5C'];
-    /* velvet: four stepped bands, dark under the valance */
-    var bh = Math.ceil(st / VEL.length);
-    for (i = 0; i < VEL.length; i++) R(0, i * bh, W, bh, VEL[i]);
-    /* vertical folds every 24px: a 4px light, a 2px dark */
-    for (k = 0; k * 24 < W; k++) {
-      R(k * 24, 32, 4, st - 32, '#4B2A78'); R(k * 24 + 4, 32, 2, st - 32, '#12081E');
-      R(k * 24, 32, 4, 3, '#6A40A0');
-    }
-    /* the floor-level shadow the curtain throws behind the speakers */
-    x.globalAlpha = 0.3; R(0, st - 24, W, 24, '#000000'); x.globalAlpha = 1;
-    /* valance: a 16px band with 16px-radius scallops, gold fringe */
-    R(0, 0, W, 16, '#5A1A2A'); R(0, 0, W, 5, '#8C2F4A'); R(0, 0, W, 2, '#C2405F'); R(0, 14, W, 2, '#3A0E1A');
-    for (k = 0; k * 32 < W + 32; k++) {
-      var cx = k * 32 + 16, dy, hw;
-      for (dy = 0; dy < 16; dy++) {
-        hw = Math.round(Math.sqrt(256 - dy * dy)); if (hw < 1) continue;
-        R(cx - hw, 16 + dy, hw * 2, 1, '#5A1A2A');
-        hw = Math.round(Math.sqrt(196 - Math.min(195, dy * dy))); if (dy < 14) R(cx - hw - 1, 16 + dy, hw * 2 + 1, 1, '#8C2F4A');
-        hw = Math.round(Math.sqrt(100 - Math.min(99, dy * dy))); if (dy < 10) R(cx - hw - 4, 16 + dy, hw + 1, 1, '#C2405F');
-        R(cx - Math.round(Math.sqrt(256 - dy * dy)), 16 + dy, 1, 1, '#C8A040');
-        R(cx + Math.round(Math.sqrt(256 - dy * dy)) - 1, 16 + dy, 1, 1, '#C8A040');
-      }
-      R(cx - 4, 31, 8, 1, '#C8A040');
-    }
-    /* truss: a lattice bar, an X every 8px, and six PAR cans */
-    var ty = 40, tn = 6;
-    R(0, ty, W, 16, '#3A3A4A');
-    for (k = 0; k * 8 < W; k++) for (i = 0; i < 4; i++) {
-      R(k * 8 + i * 2, ty + 3 + i * 2, 2, 2, '#5A5A6A'); R(k * 8 + 6 - i * 2, ty + 3 + i * 2, 2, 2, '#5A5A6A');
-    }
-    R(0, ty, W, 3, '#5A5A6A'); R(0, ty + 13, W, 3, '#5A5A6A'); R(0, ty + 16, W, 2, '#12081E');
-    for (i = 0; i < tn; i++) {
-      var px = Math.round(W * (i + 0.5) / tn) - 6, lens = i % 2 ? '#E0C24A' : '#C24AE0';
-      R(px + 5, ty + 16, 2, 4, '#12081E');
-      R(px, ty + 20, 12, 12, '#12081E'); R(px + 1, ty + 21, 10, 10, '#2A2A34'); R(px + 1, ty + 21, 10, 2, '#5A5A6A');
-      R(px + 2, ty + 28, 8, 3, lens); R(px + 3, ty + 28, 3, 1, '#FFFFFF');
-    }
-    /* the floor: planks, a lit lip, and a pool of light under each singer */
-    R(0, st, W, H - st, '#2A1C42');
-    for (k = 0; k * 64 < W; k++) {
-      if (k & 1) R(k * 64, st + 6, 64, H - st - 6, '#2F2048');
-      R(k * 64, st + 6, 4, H - st - 6, '#22163A');
-    }
-    R(0, st + 6, W, 2, '#22163A');
-    R(0, st, W, 6, '#5A3C82'); R(0, st, W, 1, '#8A6AB2'); R(0, st + 5, W, 1, '#3A2660');
-    var cs = peopleCs(g), who = g.who;
-    for (i = 0; i < 2; i++) {
-      ellP(x, who[i], st + 16, 5 * cs, 12, '#E8D8FF', 0.06);
-      ellP(x, who[i], st + 16, 3 * cs, 8, '#E8D8FF', 0.1);
-      ellP(x, who[i], st + 10, 3 * cs, 5, '#000000', 0.35);
-    }
-    return c;
-  }
-  /* the PAR cans' beam cones: three stepped trapezoids each, baked as one
-     translucent layer; a frame shifts it a few px on the beat */
-  function bakeBeams(g) {
-    var W = g.w, st = g.stage, c = mkc(W + 16, st), x = c.getContext && c.getContext('2d'), i, j, y;
-    if (!x) return null;
-    var top = 72, A = [0.02, 0.04, 0.06], HW = [96, 64, 36];
-    for (i = 0; i < 6; i++) {
-      var cx = Math.round(W * (i + 0.5) / 6) + 8;
-      x.fillStyle = i % 2 ? '#FFE88A' : '#E49BFF';
-      for (j = 0; j < 3; j++) {
-        x.globalAlpha = A[j];
-        for (y = top; y < st; y += 4) {
-          var hw = 6 + Math.round((HW[j] - 6) * (y - top) / (st - top));
-          x.fillRect(cx - hw, y, hw * 2, 4);
-        }
-      }
-    }
-    x.globalAlpha = 1;
-    return c;
-  }
-  function stageBg(g) {
-    var key = [g.w, g.h, g.stage, g.s, g.spk.join('/')].join(',');
-    if (!stageCache || stageCache.key !== key) { stageCache = { key: key, bg: bakeStage(g), beams: null }; }
-    if (!stageCache.beams) stageCache.beams = bakeBeams(g);
-    return stageCache;
-  }
-
   function beatFrac(sp) { var b = sp / beatLen(); return b - Math.floor(b); }
 
-  /* The crowd: kids dancing at the back, four baked frames of one row. Each
-     kid starts on its own pose so the row never moves in lockstep; the frame
-     changes on every beat (frame 0 only under reduced motion). Drawn dim, so
-     the notes stay the brightest thing on screen. */
-  var KID_SHIRT = ['#E04A6B', '#4AC2E0', '#7BE38A', '#E4C46A', '#C24AE0', '#EDE7DE'];
-  function crowd(g) {
-    var cc = g.kid, key = [g.w, g.stage, g.crowdN, cc].join(',');
-    if (crowdCache && crowdCache.key === key) return crowdCache;
-    var H = 11 * cc, frames = [], f, k, c, x;
-    for (f = 0; f < 4; f++) {
-      c = mkc(g.w, H);
-      var X = c.getContext && c.getContext('2d');
-      if (!X) return null;
-      for (k = 0; k < g.crowdN; k++) {
-        var pose = (f + k) & 3, shirt = KID_SHIRT[(k * 5) % KID_SHIRT.length], skin = (k & 1) ? '#E8C0A0' : '#8A5A3A';
-        x = Math.round((g.w * (k + 0.5) / g.crowdN) - 2.5 * cc) + ((k * 7) % 3 - 1) * cc;
-        var y = H - 10 * cc - cc;          /* feet on the back row */
-        var R = function (cx, cy, w2, h2, col) { X.fillStyle = col; X.fillRect(x + cx * cc, y + cy * cc, w2 * cc, h2 * cc); };
-        R(1, 0, 3, 3, skin); R(1, 0, 3, 1, '#1A1020');                 /* head and hair */
-        R(1, 3, 3, 4, shirt);                                           /* body */
-        if (pose === 0) { R(0, 3, 1, 3, shirt); R(4, 3, 1, 3, shirt); R(0, 6, 1, 1, skin); R(4, 6, 1, 1, skin); }
-        else if (pose === 1) { R(0, 0, 1, 3, shirt); R(4, 0, 1, 3, shirt); R(0, 0, 1, 1, skin); R(4, 0, 1, 1, skin); }
-        else if (pose === 2) { R(0, 0, 1, 3, shirt); R(4, 3, 1, 3, shirt); R(0, 0, 1, 1, skin); R(4, 6, 1, 1, skin); }
-        else { R(0, 4, 1, 1, shirt); R(4, 4, 1, 1, shirt); R(0, 5, 1, 1, shirt); R(4, 5, 1, 1, shirt); }
-        if (pose & 1) { R(0, 7, 1, 3, '#12081E'); R(4, 7, 1, 3, '#12081E'); }
-        else { R(1, 7, 1, 3, '#12081E'); R(3, 7, 1, 3, '#12081E'); }
-      }
-      frames.push(c);
-    }
-    crowdCache = { key: key, frames: frames, H: H };
-    return crowdCache;
-  }
-
-  /* A dark Deltarune stage: curtain, speakers, truss and PAR beams, floor,
-     and the crowd behind the singers. */
+  /* Quiet dark procedural grid behind the duel, static under reduced motion. */
   function stage(g, sp) {
-    var sc = stageBg(g), i, pulse = still() ? 0 : (beatFrac(sp) < 0.25 ? 2 : 0);
-    /* The Deltarune battle-background sequence sits behind the stage. The
-       animated loop is skipped under still(): no >3 Hz pulsing there, and
-       the baked stage is the static fallback in that mode. */
-    var fanBg;
-    if (pixiActive && NEU.sheetDrawPixi) {
-      pixiFlush();
-      fanBg = !still() && NEU.sheetDrawPixi(pixiParent, 'fanBg', g.w / 2, g.h / 2,
-        { frame: ((sp * 8) | 0) % 100, scale: Math.max(g.w / 320, g.h / 240) });
-    } else {
-      fanBg = !still() && NEU.sheetDraw && NEU.sheetDraw(ctx, 'fanBg', g.w / 2, g.h / 2,
-        { frame: ((sp * 8) | 0) % 100, scale: Math.max(g.w / 320, g.h / 240) });
+    ctx.fillStyle = '#080810';
+    ctx.fillRect(0, 0, g.w, g.h);
+    var step = 32, ox = ((g.boxCx % step) + step) % step, oy = ((g.boxCy % step) + step) % step;
+    var x, y;
+    ctx.fillStyle = '#181128';
+    for (x = ox; x < g.w; x += step) ctx.fillRect(x | 0, 0, 1, g.h);
+    for (y = oy; y < g.h; y += step) ctx.fillRect(0, y | 0, g.w, 1);
+    var stars = [[0.11, 0.17], [0.27, 0.31], [0.43, 0.14], [0.62, 0.22], [0.76, 0.12],
+                 [0.89, 0.29], [0.16, 0.62], [0.35, 0.74], [0.58, 0.68], [0.84, 0.66]];
+    var twinkle = still() ? 0.45 : (0.35 + 0.25 * Math.sin(sp * 4));
+    ctx.fillStyle = '#332654';
+    for (var i = 0; i < stars.length; i++) {
+      ctx.globalAlpha = (i & 1) ? twinkle : 0.4;
+      ctx.fillRect(Math.round(stars[i][0] * g.w), Math.round(stars[i][1] * g.battleBottom), 2, 2);
     }
-    if (!fanBg) {
-      if (!sc.bg) { ctx.fillStyle = '#1F1439'; ctx.fillRect(0, 0, g.w, g.stage); ctx.fillStyle = '#2A1C42'; ctx.fillRect(0, g.stage, g.w, g.h - g.stage); return; }
-      ctx.drawImage(sc.bg, 0, 0);
-    }
-    var swing = still() ? 0 : [-4, 0, 4, 0][((sp / beatLen()) | 0) & 3] || 0;
-    if (sc.beams) ctx.drawImage(sc.beams, -8 + swing, 0);
-    /* the crowd is the back row: drawn first, so the speakers and singers stand in front of it */
-    var cr = crowd(g);
-    if (cr) {
-      ctx.globalAlpha = 0.6;
-      ctx.drawImage(cr.frames[still() ? 0 : (((sp / beatLen()) | 0) & 3)], 0, g.stage - cr.H - 2);
-      ctx.globalAlpha = 1;
-    }
-    /* the two speaker stacks stand on the floor; the woofers pump 2px on the beat */
-    var spr = speakerSprite(), sk = g.sk, body = g.stage - 8 - 112 * sk;
-    if (spr) {
-      for (i = 0; i < 2; i++) {
-        ctx.drawImage(spr, Math.round(g.spk[i] - 2 * sk - pulse), Math.round(body - 2 * sk - pulse),
-                      Math.round(68 * sk) + 2 * pulse, Math.round(116 * sk) + 2 * pulse);
-      }
-    }
+    ctx.globalAlpha = 1;
   }
 
-  /* The two of them stand on the floor under their strumlines and bob on
-     the beat. A hit holds a sing pose for 180 ms: an arm out toward the
-     lane (left/right), an arm up, or a crouch (down), and the mouth opens
-     on alternate 90 ms frames. */
+  /* Merchant on the left (facing right), Player on the right (facing left).
+     Both keep their anchors across rhythm and break phases; singing poses,
+     Merchant wind-up, flinch and glare remain active. */
   var INKC = '#12081E';
   function limb(x, y, w, h, cloth, light, ink) {
     ctx.fillStyle = INKC; ctx.fillRect(x - ink, y - ink, w + 2 * ink, h + 2 * ink);
@@ -1239,54 +1155,52 @@
     var L = NEU.engineLook;
     if (!L) {
       ctx.fillStyle = '#FF00FF';
-      ctx.fillRect(g.hisX, g.stage - 64, 48, 64);
-      ctx.fillRect(g.cx, g.stage - 64, 48, 64);
+      ctx.fillRect(g.who[0] - 24, g.stage - 64, 48, 64);
+      ctx.fillRect(g.who[1] - 24, g.stage - 64, 48, 64);
       return;
     }
-    var cs = peopleCs(g), ink = Math.max(2, cs >> 3);
+    var cs = g.cs || peopleCs(g), ink = Math.max(2, cs >> 3);
     var bob = still() ? 0 : beatFrac(sp) < 0.25 ? (cs >> 1) : 0;
     var who = g.who;
     var CLOTH = [['#7A7688', '#A8A4BC'], ['#6F5FA6', '#8A7BC4']];
-    /* merchant reactions: a flinch when the soul connects, a hop as each
-       round starts (the phase change), a glare once the miss streak bites */
     var mercHitA = S.mercHit === undefined ? 9 : t - S.mercHit;
     var flinch = mercHitA < 0.3 ? (mercHitA < 0.15 ? 1 : -1) : 0;
     var hop = (!still() && sp >= 0 && sp < 0.9) ? Math.round(Math.sin(sp / 0.9 * Math.PI) * 1.5 * cs) : 0;
     for (var side = 0; side < 2; side++) {
       var age = t - singAt[side], sing = age < 0.18 && age >= 0, pose = singLane[side];
-      var x = who[side], y = g.stage + 8 + bob + ((sing && pose === 1 && !still()) ? cs : 0);
-      if (won && !side) y += 3 * cs;      /* beaten: he slumps */
+      var x = who[side], y = g.stage + bob + ((sing && pose === 1 && !still()) ? cs : 0);
+      if (won && !side) y += 3 * cs;
       if (!side) { x += flinch * cs; y -= hop; }
-      if (!side && S.wind > 0) { x -= Math.round(2 * S.wind * cs); y -= Math.round(4 * S.wind * cs); }
-      /* the figure is 9 cells wide and 13 tall, feet at y */
+      if (!side && S.wind > 0) { x -= Math.round(2 * S.wind * cs); y -= Math.round(3 * S.wind * cs); }
       var x0 = Math.round(x - 4.5 * cs), y0 = y - 13 * cs, shY = y0 + (side ? 7 : 8) * cs;
       if (side) L.drawPlayer(ctx, x, y, 'left', 0, false, cs, performance.now());
-      else L.drawProp(ctx, 'merchant', null, x, y, cs, 0, 0);
+      else L.drawProp(ctx, 'merchant', null, x, y, cs, 0, 0, true);
       if (sing && !still()) {
         var cl = CLOTH[side][0], li = CLOTH[side][1];
         if (pose === 0) { limb(x0 - 4 * cs, shY, 5 * cs, cs, cl, li, ink); ctx.fillStyle = '#E8DCC8'; ctx.fillRect(x0 - 5 * cs, shY, cs, cs); }
         else if (pose === 3) { limb(x0 + 8 * cs, shY, 5 * cs, cs, cl, li, ink); ctx.fillStyle = '#E8DCC8'; ctx.fillRect(x0 + 13 * cs, shY, cs, cs); }
         else if (pose === 2) { limb(x0 + 8 * cs, shY - 5 * cs, cs, 6 * cs, cl, li, ink); ctx.fillStyle = '#E8DCC8'; ctx.fillRect(x0 + 8 * cs, shY - 6 * cs, cs, cs); }
-        if (((age * 1000 / 90) | 0) % 2 === 0) {           /* mouth open */
+        if (((age * 1000 / 90) | 0) % 2 === 0) {
           ctx.fillStyle = '#2A1020';
-          ctx.fillRect(x0 + (side ? 2 : 3) * cs, y0 + (side ? 4 : 5) * cs, 2 * cs, cs);
+          ctx.fillRect(x0 + (side ? 2 : 4) * cs, y0 + (side ? 4 : 5) * cs, 2 * cs, cs);
         }
       }
-      if (!side) {            /* he holds a mic: 2x6 at a quarter-cell unit, head on top */
+      if (!side) {
         var u = Math.max(1, cs >> 2), mx = sing ? x0 + 6 * cs : x0 + 9 * cs + cs, my = sing ? y0 + 4 * cs : shY - 2 * u;
+        if (S.wind > 0) { my -= Math.round(2 * S.wind * cs); mx += Math.round(S.wind * cs); }
         ctx.fillStyle = INKC; ctx.fillRect(mx - 1, my - 3 * u - 1, 2 * u + 2, 9 * u + 2);
         ctx.fillStyle = '#3A3A4A'; ctx.fillRect(mx, my, 2 * u, 6 * u);
         ctx.fillStyle = '#8A8A9A'; ctx.fillRect(mx - (u >> 1), my - 3 * u, 3 * u, 3 * u);
         ctx.fillStyle = '#C4C4D4'; ctx.fillRect(mx - (u >> 1), my - 3 * u, u, u);
       }
-      if (!side && S.glare) {           /* miss streak: angry brows over the eyes */
+      if (!side && S.glare) {
         ctx.fillStyle = '#2A1E14';
         ctx.fillRect(Math.round(x - 2 * cs), Math.round(y - 10.5 * cs), Math.round(1.5 * cs), cs);
         ctx.fillRect(Math.round(x - 0.5 * cs), Math.round(y - 9.5 * cs), Math.round(1.5 * cs), cs);
         ctx.fillRect(Math.round(x + 0.5 * cs), Math.round(y - 9.5 * cs), Math.round(1.5 * cs), cs);
         ctx.fillRect(Math.round(x + 2 * cs), Math.round(y - 10.5 * cs), Math.round(1.5 * cs), cs);
       }
-      if (!side && flinch) {             /* hit: sparks at the shoulders */
+      if (!side && flinch) {
         ctx.fillStyle = '#FFE35A';
         ctx.fillRect(Math.round(x - 6 * cs), Math.round(y - 12 * cs), cs, cs);
         ctx.fillRect(Math.round(x + 5 * cs), Math.round(y - 12 * cs), cs, cs);
@@ -1403,34 +1317,111 @@
     ellP(ctx, hx, hy, hr, hr, DARK[lane], 0.85); ellP(ctx, hx, hy, hr - 4, hr - 4, LANECOL[lane], 0.45);
     ctx.drawImage(spr, Math.round(x + N * s / 2 - w / 2), Math.round(y + N * s / 2 - h / 2), w, h);
   }
-  /* corner brackets and a dotted aim: the hazard's entry warning */
-  function bracket(x, y, r, col) {
-    var L = 8, x0 = (x - r) | 0, y0 = (y - r) | 0, x1 = (x + r) | 0, y1 = (y + r) | 0;
+  /* Hazard sprites and telegraphs inside the 320x320 local arena (scaled to
+     screen by the caller's single boxX/boxY/boxScale projection). */
+  function chevron(x, y, dx, dy, sz, col) {
     ctx.fillStyle = col;
-    ctx.fillRect(x0, y0, L, 3); ctx.fillRect(x0, y0, 3, L);
-    ctx.fillRect(x1 - L, y0, L, 3); ctx.fillRect(x1 - 3, y0, 3, L);
-    ctx.fillRect(x0, y1 - 3, L, 3); ctx.fillRect(x0, y1 - L, 3, L);
-    ctx.fillRect(x1 - L, y1 - 3, L, 3); ctx.fillRect(x1 - 3, y1 - L, 3, L);
+    if (dy > 0) {
+      ctx.fillRect((x - sz) | 0, (y - sz) | 0, sz * 2, 2);
+      ctx.fillRect((x - sz + 2) | 0, (y - sz + 2) | 0, Math.max(2, sz * 2 - 4), 2);
+      ctx.fillRect((x - 2) | 0, (y - sz + 4) | 0, 4, 3);
+    } else if (dx !== 0) {
+      var s = dx > 0 ? 1 : -1;
+      ctx.fillRect((x - s * 4) | 0, (y - sz) | 0, 2, sz * 2);
+      ctx.fillRect((x - s * 2) | 0, (y - sz + 2) | 0, 2, Math.max(2, sz * 2 - 4));
+      ctx.fillRect(x | 0, (y - 2) | 0, 3, 4);
+    }
   }
-  function drawHazards(g) {
-    var A = art(), u = Math.max(2, Math.floor(peopleCs(g) / 4)), hi, hz, spr, fade = S.brk === 'out' ? S.arrowA : 1;
-    for (hi = 0; hi < S.hazards.length; hi++) {
-      hz = S.hazards[hi];
-      ctx.globalAlpha = fade;
-      if (hz.kind === 'coin') spr = A.coin;
-      else if (hz.kind === 'axe') spr = A.axe[((hz.spin / (Math.PI / 4)) | 0) & 7];
-      else if (hz.kind === 'wisp') spr = A.wisp;
-      else spr = A.bottle;
-      if (hz.broke) {                          /* the bottle is glass on the floor */
-        ctx.fillStyle = INKC; ctx.fillRect((hz.x - 5 * u) | 0, (hz.y - u) | 0, 10 * u, 2 * u);
-        ctx.fillStyle = '#4A8A5A'; ctx.fillRect((hz.x - 4 * u) | 0, hz.y | 0, 3 * u, u);
-        ctx.fillStyle = '#8AC8A0'; ctx.fillRect((hz.x + u) | 0, (hz.y - u + 1) | 0, 2 * u, u);
-        continue;
+  function drawTelegraphs(sp) {
+    var tls = S.telegraphs, i, tl, a = still() ? 0.78 : (0.55 + 0.30 * Math.sin(sp * 10));
+    if (!tls || !tls.length) return;
+    for (i = 0; i < tls.length; i++) {
+      tl = tls[i];
+      if (tl.kind === 'col') {
+        ctx.globalAlpha = 0.42 * a;
+        ctx.fillStyle = tl.col;
+        for (var y = 16; y < ARENA_SIZE - 8; y += 16) ctx.fillRect((tl.x - 1) | 0, y, 2, 8);
+        ctx.globalAlpha = 0.9 * a;
+        chevron(tl.x, 12, 0, 1, 6, tl.col);
+      } else if (tl.kind === 'axeCol') {
+        ctx.globalAlpha = 0.36 * a;
+        ctx.fillStyle = tl.col;
+        for (var y2 = 18; y2 < ARENA_SIZE - 8; y2 += 18) ctx.fillRect((tl.x - 1) | 0, y2, 2, 7);
+        ctx.globalAlpha = 0.9 * a;
+        ctx.fillStyle = tl.col;
+        ctx.fillRect((tl.x - 5) | 0, 8, 10, 2);
+        ctx.fillRect((tl.x - 2) | 0, 5, 4, 8);
+      } else if (tl.kind === 'row') {
+        ctx.globalAlpha = 0.42 * a;
+        ctx.fillStyle = tl.col;
+        for (var x = 16; x < ARENA_SIZE - 8; x += 16) ctx.fillRect(x, (tl.y - 1) | 0, 8, 2);
+        ctx.globalAlpha = 0.9 * a;
+        chevron(tl.side ? ARENA_SIZE - 12 : 12, tl.y, tl.side ? -1 : 1, 0, 6, tl.col);
+      } else if (tl.kind === 'edge') {
+        ctx.globalAlpha = 0.9 * a;
+        chevron(tl.side ? ARENA_SIZE - 12 : 12, tl.y, tl.side ? -1 : 1, 0, 6, tl.col);
+      } else if (tl.kind === 'lob') {
+        ctx.globalAlpha = 0.85 * a;
+        chevron(tl.side ? ARENA_SIZE - 12 : 12, tl.y, tl.side ? -1 : 1, 0, 5, tl.col);
+        ctx.globalAlpha = 0.65 * a;
+        ctx.strokeStyle = tl.col; ctx.lineWidth = 2;
+        ctx.strokeRect((tl.tx - 8) | 0, (tl.ty - 8) | 0, 16, 16);
+        ctx.fillStyle = '#EDE7DE';
+        ctx.fillRect((tl.tx - 4) | 0, (tl.ty - 1) | 0, 8, 2);
+        ctx.fillRect((tl.tx - 1) | 0, (tl.ty - 4) | 0, 2, 8);
+      } else if (tl.kind === 'ring') {
+        ctx.globalAlpha = 0.9 * a;
+        ctx.strokeStyle = '#FFD34E'; ctx.lineWidth = 2;
+        ctx.strokeRect((tl.x - 10) | 0, (tl.y - 10) | 0, 20, 20);
+        ctx.fillStyle = tl.col;
+        ctx.fillRect((tl.x - 6) | 0, (tl.y - 1) | 0, 12, 2);
+        ctx.fillRect((tl.x - 1) | 0, (tl.y - 6) | 0, 2, 12);
+        for (var k = 0; k < 8; k++) {
+          var ang = tl.aim + (k - 1) * Math.PI / 4, r0 = 14, r1 = (k & 1) ? 34 : 24;
+          ctx.beginPath();
+          ctx.moveTo(tl.x + Math.cos(ang) * r0, tl.y + Math.sin(ang) * r0);
+          ctx.lineTo(tl.x + Math.cos(ang) * r1, tl.y + Math.sin(ang) * r1);
+          ctx.strokeStyle = (k & 1) ? '#FFD34E' : tl.col;
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
+      } else if (tl.kind === 'wall') {
+        var ex = tl.side ? ARENA_SIZE - 6 : 2, k2;
+        for (k2 = 0; k2 < tl.ns; k2++) {
+          var sy0 = Math.round(k2 * tl.sh);
+          if (k2 === tl.gap || k2 === tl.gap + 1) continue;
+          ctx.globalAlpha = 0.78 * a;
+          ctx.fillStyle = '#E04A6B';
+          ctx.fillRect(ex, sy0 + 2, 4, Math.max(2, Math.round(tl.sh) - 4));
+          chevron(tl.side ? ARENA_SIZE - 14 : 14, sy0 + tl.sh * 0.5, tl.side ? -1 : 1, 0, 4, '#FFE35A');
+        }
+        var gy0 = Math.round(tl.gap * tl.sh), gy1 = Math.round((tl.gap + 2) * tl.sh);
+        var gx0 = tl.side ? ARENA_SIZE - 44 : 2;
+        ctx.globalAlpha = 0.9 * a;
+        ctx.fillStyle = '#7BE38A';
+        ctx.fillRect(gx0, gy0, 42, 2);
+        ctx.fillRect(gx0, gy1 - 2, 42, 2);
+        ctx.fillRect(tl.side ? ARENA_SIZE - 5 : 2, gy0, 3, gy1 - gy0);
       }
-      if (S.brk === 'in') bracket(hz.x, hz.y, spr.width * u / 2 + 8, '#E04A6B');
-      ctx.drawImage(spr, Math.round(hz.x - spr.width * u / 2), Math.round(hz.y - spr.height * u / 2), spr.width * u, spr.height * u);
     }
     ctx.globalAlpha = 1;
+  }
+  function drawHazards() {
+    var A = art(), hi, hz, spr, u;
+    for (hi = 0; hi < S.hazards.length; hi++) {
+      hz = S.hazards[hi];
+      if (hz.kind === 'coin') { spr = A.coin; u = HZ_SCALE; }
+      else if (hz.kind === 'axe') { spr = A.axe[((hz.spin / (Math.PI / 4)) | 0) & 7]; u = AXE_SCALE; }
+      else if (hz.kind === 'wisp') { spr = A.wisp; u = HZ_SCALE; }
+      else { spr = A.bottle; u = HZ_SCALE; }
+      if (hz.broke) {                          /* harmless glass on the bottom edge */
+        ctx.fillStyle = INKC; ctx.fillRect((hz.x - 8) | 0, (hz.y - 2) | 0, 16, 4);
+        ctx.fillStyle = '#4A8A5A'; ctx.fillRect((hz.x - 6) | 0, hz.y | 0, 5, 2);
+        ctx.fillStyle = '#8AC8A0'; ctx.fillRect((hz.x + 2) | 0, (hz.y - 1) | 0, 3, 2);
+        continue;
+      }
+      ctx.drawImage(spr, Math.round(hz.x - spr.width * u / 2), Math.round(hz.y - spr.height * u / 2), spr.width * u, spr.height * u);
+    }
   }
 
   /* Head icons on the health bar: each sprite stamped once at 1x into a
@@ -1617,20 +1608,6 @@
   }
 
   function outCubicK(x) { return NEU.juice && NEU.juice.outCubic ? NEU.juice.outCubic(x) : x; }
-  /* the fightbox polygon as a jar-style 3 px border, drawn in code */
-  function boxChrome(f, col, a) {
-    var p = f.poly, i, n = p.length / 2;
-    if (a <= 0.01 || !(f.w > 0.5 && f.h > 0.5)) return;
-    ctx.save();
-    ctx.beginPath(); ctx.moveTo(p[0], p[1]);
-    for (i = 1; i < n; i++) ctx.lineTo(p[2 * i], p[2 * i + 1]);
-    ctx.closePath();
-    ctx.lineJoin = 'miter';
-    ctx.globalAlpha = a * 0.3; ctx.fillStyle = '#000000'; ctx.fill();
-    ctx.globalAlpha = a; ctx.strokeStyle = col; ctx.lineWidth = 3; ctx.stroke();
-    ctx.globalAlpha = a * 0.8; ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 1; ctx.stroke();
-    ctx.restore();
-  }
   /* the intro's silent letterbox: two black bars and an original title card on the top one.
      a = 0..1 is how far they are in (S.lbA), driven by the animator and by introT */
   function letterbox(g, a) {
@@ -1650,14 +1627,14 @@
   function boxSegments(u, g) {
     g = g || geom();
     u = Math.max(0, Math.min(1, u));
-    var w = Math.max(32, g.w - 128), h = Math.max(32, g.h - 128);
-    var top = -40 + (64 + 40) * u, bot = (g.h + 40) + (g.h - 68 - g.h - 40) * u;
-    var left = -40 + (64 + 40) * u, right = (g.w + 40) + (g.w - 68 - g.w - 40) * u;
+    var bsz = Math.max(2, Math.round(g.boxSize * u));
+    var bx = Math.round(g.boxCx - bsz / 2), by = Math.round(g.boxCy - bsz / 2);
+    var bw = Math.max(3, Math.min(6, Math.round(g.boxSize / 60)));
     return [
-      { x: 64, y: Math.round(top), w: w, h: 4, outside: u < 0.999 },
-      { x: 64, y: Math.round(bot), w: w, h: 4, outside: u < 0.999 },
-      { x: Math.round(left), y: 64, w: 4, h: h, outside: u < 0.999 },
-      { x: Math.round(right), y: 64, w: 4, h: h, outside: u < 0.999 }
+      { x: bx, y: by, w: bsz, h: bw, outside: u < 0.999 },
+      { x: bx, y: by + bsz - bw, w: bsz, h: bw, outside: u < 0.999 },
+      { x: bx, y: by, w: bw, h: bsz, outside: u < 0.999 },
+      { x: bx + bsz - bw, y: by, w: bw, h: bsz, outside: u < 0.999 }
     ];
   }
 
@@ -1695,6 +1672,7 @@
         else if (o.op === 'L') shape.lineTo(o.x, o.y);
         else if (o.op === 'Z') shape.closePath();
         else if (o.op === 'A') shape.arc(o.x, o.y, o.r, o.a0, o.a1);
+        else if (o.op === 'R') shape.rect(o.x, o.y, o.w, o.h);
       }
     }
     var paint: any = {
@@ -1759,6 +1737,19 @@
       moveTo: function (x, y) { pathOps.push({ op: 'M', x: x, y: y }); curX = x; curY = y; },
       lineTo: function (x, y) { pathOps.push({ op: 'L', x: x, y: y }); curX = x; curY = y; },
       closePath: function () { pathOps.push({ op: 'Z' }); },
+      rect: function (x, y, w, h) { pathOps.push({ op: 'R', x: x, y: y, w: w, h: h }); },
+      clip: function () {
+        if (!pathOps.length) return;
+        pixiFlush();
+        var maskG = new pixi.Graphics();
+        buildPath(maskG);
+        maskG.fill({ color: 0xffffff, alpha: 1 });
+        var clipped = new pixi.Container();
+        clipped.addChild(maskG);
+        clipped.mask = maskG;
+        pixiParent.addChild(clipped);
+        pixiParent = clipped;
+      },
       arc: function (x, y, r, a0, a1) { pathOps.push({ op: 'A', x: x, y: y, r: r, a0: a0 || 0, a1: a1 === undefined ? Math.PI * 2 : a1 }); },
       fill: function () {
         if (!pathOps.length) return;
@@ -1858,26 +1849,20 @@
   }
   function drawCanvas(sp) {
     var g = geom(), t = now(), s = g.s, half = (N * s) >> 1;
-    var SD = [{ x: g.hisX, y: g.hisY, s: g.hs, p: g.pitchH }, { x: g.mineX, y: g.strumY, s: s, p: g.pitch }];
     var recY = g.strumY + half;        /* receptor centre line (yours) */
     var shook = false, sway = 0;
     if (!still() && sp < S.swayUntil) sway = Math.round(Math.sin(sp * 6) * S.sway);
     if (NEU.juice && NEU.juice.begin) shook = NEU.juice.begin(ctx, g.w, g.h);
     ctx.save();
     ctx.translate(sway, 0);
-    var zb = (!still() && beatFrac(sp) < 0.12) ? 1.015 : 1;   /* 1.5% downbeat bop, camera only */
+    var zb = (!still() && S.mode !== 'break' && beatFrac(sp) < 0.12) ? 1.015 : 1;   /* 1.5% downbeat bop, off during soul mode */
     if (zb !== 1) {
       ctx.translate(g.w / 2, g.h / 2);
       ctx.scale(zb, zb);
       ctx.translate(-g.w / 2, -g.h / 2);
     }
-    if (hintEl) { var hy = Math.round(g.stage + 56) + 'px'; if (hintEl.style.top !== hy) hintEl.style.top = hy; }
     stage(g, sp);
     people(g, sp, t);
-    if (S.mode !== 'intro' && ballLit(S.section)) {
-      var bcs = peopleCs(g), brr = Math.max(24, (bcs * 1.6) | 0);
-      discoBall(g, g.w / 2, Math.round(g.stage * 0.2), brr, still() ? 0 : sp * 3, 1, still() ? 0 : 1);
-    }
     if (S.mode === 'intro') {
       introFx(g, S.introT);
       S.lbA = still() ? (S.introT < 0.6 ? 1 : 0) : outCubicK(Math.min(1, S.introT / 0.35));
@@ -1887,59 +1872,62 @@
       ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
       return;
     }
-    healthBar(g, sp);                   /* under the notes, so a note rising from the bottom stays readable */
+    if (S.mode === 'break') {
+      var dim = 0.42 * (1 - S.arrowA);
+      if (dim > 0.01) { ctx.globalAlpha = dim; ctx.fillStyle = '#000000'; ctx.fillRect(0, 0, g.w, g.h); ctx.globalAlpha = 1; }
+    }
+    healthBar(g, sp);                   /* stays crisp and readable along the bottom */
     if (NEU.juice && NEU.juice.drawParts) NEU.juice.drawParts(ctx, 1 / 60);
 
-    /* FNF's Strumline Background option, fixed low: notes must win over the crowd.
-       It fades with the receptors (break, SONG CLEAR) so no empty strip is left behind. */
-    ctx.globalAlpha = (won ? 0 : S.arrowA) * (still() ? 0.28 : 0.35);
-    ctx.fillStyle = '#0E0818';
-    for (var s0 = 0; s0 < 2; s0++) {
-      var sd0 = SD[s0];
-      ctx.fillRect(sd0.x - 4, sd0.y - 4, 4 * sd0.p + 8, N * sd0.s + 8);
+    /* Player arrow receptors only (Merchant's notes stay hidden while he still sings and reacts) */
+    if (!won && S.arrowA > 0.001) {
+      ctx.globalAlpha = S.arrowA * (still() ? 0.28 : 0.35);
+      ctx.fillStyle = '#0E0818';
+      ctx.fillRect(g.mineX - 4, g.strumY - 4, 4 * g.pitch + 8, N * s + 8);
+      ctx.globalAlpha = 1;
     }
-    ctx.globalAlpha = 1;
 
-    /* receptors: his auto-confirm, yours press, then confirm on a hit or a held tail */
-    var held = [[0, 0, 0, 0], [0, 0, 0, 0]];
+    var held = [0, 0, 0, 0];
     notes.forEach(function (n) {
-      if (n.end > n.t && n.hit && sp < n.end && (n.mine ? !n.done : true)) held[n.mine ? 1 : 0][n.lane] = 1;
+      if (n.mine && n.end > n.t && n.hit && sp < n.end && !n.done) held[n.lane] = 1;
     });
-    for (var side = 0; side < 2; side++) {
-      var sd = SD[side];
-      for (var l = 0; l < 4; l++) {
-        var f = (t - confirmAt[side][l] < 0.15 || held[side][l]) ? 2 : (side && keys[LANES[l]]) ? 1 : 0;
-        if (side && l === S.blockLane && sp < S.blockUntil) f = 1;
-        ctx.globalAlpha = won ? 0 : S.la[l];   /* the fight is over: no receptors, no notes */
-        ctx.save();
-        ctx.translate(0, sd.y + S.lf[l]);      /* each lane falls and fades on its own delay (laneFx) */
-        var pulse = still() ? 1 : 1 - 0.1 * Math.max(0, 1 - (t - confirmAt[side][l]) / 0.15);   /* a hit dips to 0.9 and springs back */
-        ctx.scale(1, Math.max(0.02, arrowFold(1 - S.la[l])) * pulse);
-        ctx.translate(0, -sd.y);
-        arrow(f, l, sd.x + l * sd.p, sd.y, sd.s);
-        ctx.restore();
-      }
+    for (var l = 0; l < 4; l++) {
+      var f = (t - confirmAt[1][l] < 0.15 || held[l]) ? 2 : keys[LANES[l]] ? 1 : 0;
+      if (l === S.blockLane && sp < S.blockUntil) f = 1;
+      ctx.globalAlpha = won ? 0 : S.la[l];
+      ctx.save();
+      ctx.translate(0, g.strumY + S.lf[l]);
+      var pulse = still() ? 1 : 1 - 0.1 * Math.max(0, 1 - (t - confirmAt[1][l]) / 0.15);
+      ctx.scale(1, Math.max(0.02, arrowFold(1 - S.la[l])) * pulse);
+      ctx.translate(0, -g.strumY);
+      arrow(f, l, g.mineX + l * g.pitch, g.strumY, s);
+      ctx.restore();
     }
     ctx.globalAlpha = 1;
 
-    var lim = g.by - 8;                /* a hold's tail stops above the health bar */
-    for (var i = 0; !won && i < notes.length; i++) {
-      var n = notes[i], nd = SD[n.mine ? 1 : 0], nhalf = (N * nd.s) >> 1, nrec = nd.y + nhalf;
-      var x = nd.x + n.lane * nd.p;
-      var dn = dirOf(n), y = yAt(n.t, n.mine, sp, g, dn), ye = yAt(n.end, n.mine, sp, g, dn);
-      if (ye < -64 || y > g.h + 64) continue;
-      /* a hold's trail is intended, not a stray draw: it hangs below the receptor
-         while the hold lasts, in the lane colour. His holds trail too, so on a
-         phone his lane-0 hold is the purple dotted column down the left edge. */
-      if (n.end > n.t && (n.mine ? !n.done : sp < n.end)) {
-        tail(x, y, n.hit ? Math.max(y, nrec) : y, Math.min(ye, lim), n.lane, nd.s);
+    var lim = g.by - 8;
+    if (!won && S.arrowA > 0.001) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, g.w, lim);
+      ctx.clip();
+      for (var i = 0; i < notes.length; i++) {
+        var n = notes[i];
+        if (!n.mine) continue;
+        var x = g.mineX + n.lane * g.pitch;
+        var dn = dirOf(n), y = yAt(n.t, true, sp, g, dn), ye = yAt(n.end, true, sp, g, dn);
+        if (ye < -64 || y > g.floor + 64) continue;
+        if (n.end > n.t && !n.done) {
+          tail(x, y, n.hit ? Math.max(y, recY) : y, Math.min(ye, lim), n.lane, s);
+        }
+        if (!n.hit && !n.done) {
+          ctx.globalAlpha = n.kind ? 1 : S.arrowA;
+          if (n.kind) itemIcon(n.kind, n.lane, x, y - half, s);
+          else arrow(3, n.lane, x, y - half, s);
+          ctx.globalAlpha = 1;
+        }
       }
-      if (!n.hit && !n.done) {
-        ctx.globalAlpha = n.kind ? 1 : S.arrowA;
-        if (n.kind) itemIcon(n.kind, n.lane, x, y - nhalf, nd.s);
-        else arrow(3, n.lane, x, y - nhalf, nd.s);
-        ctx.globalAlpha = 1;
-      }
+      ctx.restore();
     }
 
     /* the splash: eight pixels thrown off a SICK, gone in a quarter second */
@@ -1954,30 +1942,28 @@
       }
     }
 
-    if (won && S.fbox && S.fx.state === 'clear' && S.fbox.w > 1) boxChrome(S.fbox, '#FFD34E', 0.9);   /* the arena collapses */
     if (won) {
       ctx.globalAlpha = still() ? 1 : Math.min(1, (performance.now() - winAt) / 300);
-      if (NEU.glyph && NEU.glyph.compact()) { ctx.fillStyle = '#FFD34E'; NEU.glyph.draw(ctx, 'check', g.w / 2 - 7, g.popY - 16); }
-      else text('SONG CLEAR', g.w / 2, g.popY, g.w < 600 ? 48 : 96, '#FFD34E');
-      text(rankOf(), g.w / 2, g.popY + (g.w < 600 ? 56 : 112), 32, '#FFD34E');
+      if (NEU.glyph && NEU.glyph.compact()) { ctx.fillStyle = '#FFD34E'; NEU.glyph.draw(ctx, 'check', g.w / 2 - 7, g.boxCy - 16); }
+      else text('SONG CLEAR', g.w / 2, Math.round(g.boxCy - 32), g.w < 600 ? 48 : 80, '#FFD34E');
+      text(rankOf(), g.w / 2, Math.round(g.boxCy + 48), 32, '#FFD34E');
       ctx.globalAlpha = 1;
     }
-    /* 3-2-1-GO in big numerals over your lane, fading through each beat */
+    /* 3-2-1-GO above your lane, fading through each beat */
     if (S.countdown) {
       ctx.globalAlpha = still() ? 1 : 1 - beatFrac(sp) * 0.7;
-      text(S.countdown, g.cx, g.popY, 96, S.countdown === 'GO!' ? '#FFD34E' : '#FFFFFF');
-      if (round === CHARTS.length - 1) text('FINAL ROUND', g.w / 2, g.popY + (g.w < 600 ? 56 : 112), 32, '#E04A6B');
+      text(S.countdown, g.cx, Math.max(40, g.strumY - 56), 96, S.countdown === 'GO!' ? '#FFD34E' : '#FFFFFF');
+      if (round === CHARTS.length - 1) text('FINAL ROUND', g.w / 2, Math.round(g.boxCy), 32, '#E04A6B');
       ctx.globalAlpha = 1;
     }
 
-    /* the rating and combo rise beside your strumline and fade (Funkin's
-       PopUpStuff: up 140-175 px/s, 550 px/s² down, fade 0.2 s after a beat) */
+    /* ratings and combo beside the player row */
     for (var k = pops.length - 1; k >= 0; k--) {
       var o = pops[k], age = t - o.t, life = beatLen();
       if (age > life + 0.2) { pops.splice(k, 1); continue; }
       var dy = still() ? 0 : Math.round(-160 * age + 275 * age * age);
       ctx.globalAlpha = age < life ? 1 : 1 - (age - life) / 0.2;
-      var sz2 = g.w < 600 ? o.size - 16 : o.size;          /* a phone gets 32/16 */
+      var sz2 = g.w < 600 ? o.size - 16 : o.size;
       ctx.font = sz2 + 'px "Determination Sans","Pixelify Sans",monospace';
       var hw = Math.ceil(ctx.measureText(o.text).width / 2) || 0;
       text(o.text, Math.min(o.x, g.w - 12 - hw), o.y + dy, sz2, o.col);
@@ -1985,58 +1971,68 @@
     ctx.globalAlpha = 1;
 
     if (S.mode === 'break' && soulF) {
-      /* the stage dims for the dodge: one black veil under the soul and the
-         hazards, eased in and out with the arrows */
-      var dim = 0.5 * (1 - S.arrowA);
-      if (dim > 0.01) { ctx.globalAlpha = dim; ctx.fillStyle = '#000000'; ctx.fillRect(0, 0, g.w, g.h); ctx.globalAlpha = 1; }
-      drawHazards(g);
-      /* the attack's name and colour mark the pattern while it reads in,
-         and the arena edge keeps the colour through the dodge */
+      /* Pattern label above the center square */
       if (S.brkI >= 0 && S.brk !== 'out') {
         var bt = S.brk === 'in' ? 1 : Math.max(0, 1 - (sp - BREAK_AT[S.brkI]) / 1.2);
         if (bt > 0) {
           ctx.globalAlpha = still() ? bt : bt * (0.75 + 0.25 * Math.sin(sp * 6));
-          text(PAT_NAME[S.brkI], g.w / 2, 96, g.w < 600 ? 24 : 40, PAT_COL[S.brkI]);
+          text(PAT_NAME[S.brkI], g.boxCx, Math.max(24, g.boxY - 28), g.w < 600 ? 20 : 32, PAT_COL[S.brkI]);
           ctx.globalAlpha = 1;
         }
       }
-      /* The soul arena: its polygon is the collision edge, drawn as a 3 px border. The landed
-         Deltarune frame sequence (fanBox) sits over it only while the shape is the rect and no morph
-         runs, and crossfades to the border while one does, so sprite and collision never disagree. */
       var fb = S.fbox;
-      if (fb && S.boxA > 0.001) {
-        var spA = 0, bx = arena(g);
-        if (!still() && (pixiActive ? NEU.sheetDrawPixi : NEU.sheetDraw) && fb.a === 0 && fb.tw > 0) {
-          spA = (1 - fb.m) * Math.max(0, Math.min(1, (Math.min(fb.w / bx.AW, fb.h / bx.AH) - 0.9) * 10));
+      if (S.boxA > 0.001) {
+        var bsz = S.brk === 'dodge' ? g.boxSize : Math.max(2, Math.round(g.boxSize * S.boxA));
+        var bx = S.brk === 'dodge' ? g.boxX : Math.round(g.boxCx - bsz / 2);
+        var byBox = S.brk === 'dodge' ? g.boxY : Math.round(g.boxCy - bsz / 2);
+        /* 1. Opaque black interior above the dimmed stage */
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(bx, byBox, bsz, bsz);
+        /* 2. Masked attack art (telegraphs, hazards, graze/dmg) in 320x320 arena coords */
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(bx, byBox, bsz, bsz);
+        ctx.clip();
+        ctx.save();
+        ctx.translate(g.boxX, g.boxY);
+        ctx.scale(g.boxScale, g.boxScale);
+        if (S.brk === 'dodge') {
+          drawTelegraphs(sp);
+          drawHazards();
         }
-        boxChrome(fb, PAT_COL[S.brkI >= 0 ? S.brkI : 0], Math.min(1, S.boxA * 3) * (0.35 + 0.65 * (1 - spA)));
-        if (spA > 0.001) {
-          if (pixiActive && NEU.sheetDrawPixi) {
-            pixiFlush();
-            NEU.sheetDrawPixi(pixiParent, 'fanBox', g.w / 2, (64 + g.h - 68) / 2,
-              { frame: ((sp * 10) | 0) % 46, scale: Math.min((g.w - 128) / 320, (g.h - 132) / 240), alpha: spA });
-          } else {
-            NEU.sheetDraw(ctx, 'fanBox', g.w / 2, (64 + g.h - 68) / 2,
-              { frame: ((sp * 10) | 0) % 46, scale: Math.min((g.w - 128) / 320, (g.h - 132) / 240), alpha: spA });
-          }
+        if (fb) {
+          if (pixiActive && fb.drawPixi) { pixiFlush(); fb.drawPixi(pixiParent); }
+          else fb.draw(ctx);
         }
+        ctx.restore();
+        ctx.restore();
+        /* 3. Mint pixel border on top of the masked edge */
+        var bw = Math.max(3, Math.min(6, Math.round(g.boxSize / 60)));
+        ctx.fillStyle = '#7BE38A';
+        ctx.fillRect(bx, byBox, bsz, bw);
+        ctx.fillRect(bx, byBox + bsz - bw, bsz, bw);
+        ctx.fillRect(bx, byBox, bw, bsz);
+        ctx.fillRect(bx + bsz - bw, byBox, bw, bsz);
       }
-      /* the soul materialises: a shrinking ring while it fades/rises in,
-         and it fades back out on the return */
+      /* 4. Red heart projected from arena coordinates (unclipped for chest <-> center travel) */
       var sa = S.soulA === undefined ? 1 : S.soulA;
-      if (S.brk === 'in' && sa > 0 && sa < 1 && !still()) {
-        ctx.globalAlpha = (1 - sa) * 0.8;
-        ring(soulF.x, soulF.y, 20 + (1 - sa) * 120, 3, '#B0EBF7');
+      var hx = g.boxX + soulF.x * g.boxScale, hy = g.boxY + soulF.y * g.boxScale;
+      if (sa > 0.001) {
+        var invA = soulF.dashI > 0 ? 0.58 : 1;
+        ctx.globalAlpha = sa * invA;
+        var hs = Math.max(1, Math.round(g.boxScale));
+        if (NEU.danmaku && NEU.danmaku.soul) {
+          ctx.save();
+          ctx.translate(hx, hy);
+          if (hs !== 1) ctx.scale(hs, hs);
+          NEU.danmaku.soul.draw(ctx, 0, 0, 0);
+          ctx.restore();
+        } else {
+          ctx.fillStyle = '#E23B55';
+          ctx.fillRect(hx - 4, hy - 4, 8, 8);
+        }
         ctx.globalAlpha = 1;
       }
-      ctx.globalAlpha = sa;
-      if (NEU.danmaku && NEU.danmaku.soul) NEU.danmaku.soul.draw(ctx, soulF.x, soulF.y, 0);
-      else { ctx.fillStyle = '#FF00FF'; ctx.fillRect(soulF.x - 4, soulF.y - 4, 8, 8); }
-      ctx.globalAlpha = 1;
-      if (fb) {
-        if (pixiActive && fb.drawPixi) { pixiFlush(); fb.drawPixi(pixiParent); }
-        else fb.draw(ctx);
-      }                 /* graze ring and damage numbers (T2 mechanics) */
     }
     if (S.fx.state === 'fail' && !still()) {   /* the cut: one red veil that fades out once, no flicker */
       ctx.globalAlpha = 0.28 * (1 - S.fx.u); ctx.fillStyle = '#7A0A1E'; ctx.fillRect(0, 0, g.w, g.h); ctx.globalAlpha = 1;
@@ -2098,7 +2094,7 @@
     }
     if (!running && !won && (e.key === 'Enter' || e.key === 'z' || e.key === 'Z')) { e.preventDefault(); retry(); return; }
     if (e.key === 'Shift') { keys.focus = true; return; }
-    if ((e.key === 'x' || e.key === 'X') && soulF && NEU.danmaku && NEU.danmaku.key) {
+    if ((e.key === 'x' || e.key === 'X') && running && !S.paused && S.mode === 'break' && S.brk === 'dodge' && soulF && NEU.danmaku && NEU.danmaku.key) {
       NEU.danmaku.key(soulF, e); e.preventDefault(); return;
     }
     var l = laneOf(e);
@@ -2199,6 +2195,7 @@
   }
   function leave() {
     running = false; failing = false;
+    resetFeel();
     if (NEU.gfx) NEU.gfx.release('rhythm');
     clearPixiTextCache();
     if (NEU.boss) NEU.boss.close('rhythm');
@@ -2238,5 +2235,6 @@
                  sec: SEC, barOf: barOf, scoreLine: scoreLine, ballLit: ballLit,
                  soul: function () { return soulF; }, WIND_UP: WIND_UP, returnAt: RETURN_AT,
                  boxSegments: boxSegments, arrowFold: arrowFold,
+                 arenaSize: ARENA_SIZE, wallGaps: WALL_GAPS, wallSlots: WALL_SLOTS,
                  hazards: { wave: spawnHazards, wind: function () { return { t: S.wind, n: S.windN }; } } };
 })();
