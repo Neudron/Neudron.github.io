@@ -1,7 +1,8 @@
 /* Scene-free renderer for the page canvases. */
-import { WebGLRenderer, Container, Sprite, Texture, Graphics, CanvasSource } from 'pixi.js';
+import { WebGLRenderer, Container, Sprite, Texture, Graphics, CanvasSource, TextureStyle } from 'pixi.js';
 
 (async function () {
+  TextureStyle.defaultOptions.scaleMode = 'nearest';
   const NEU = window.NEU = window.NEU || {};
   let renderer!: WebGLRenderer;
   try {
@@ -10,7 +11,7 @@ import { WebGLRenderer, Container, Sprite, Texture, Graphics, CanvasSource } fro
       try {
         renderer = new WebGLRenderer();
         await renderer.init({ multiView: true, resolution: 1, backgroundAlpha: 0,
-          failIfMajorPerformanceCaveat: caveat });
+          antialias: false, roundPixels: true, failIfMajorPerformanceCaveat: caveat });
         break;
       } catch (e) {
         try { renderer.destroy(); } catch (_) { /* half-built */ }
@@ -37,7 +38,7 @@ import { WebGLRenderer, Container, Sprite, Texture, Graphics, CanvasSource } fro
       if (!canvas || contextLost || renderer.gl.isContextLost()) return;
       let target = targets.get(id);
       if (!target || target.destroyed || target.source.resource !== canvas) {
-        target = new Texture({ source: new CanvasSource({ resource: canvas }) });
+        target = new Texture({ source: new CanvasSource({ resource: canvas, scaleMode: 'nearest' }) });
         targets.set(id, target);
       } else if (target.source.pixelWidth !== canvas.width || target.source.pixelHeight !== canvas.height) {
         target.source.resize(canvas.width, canvas.height);

@@ -520,6 +520,7 @@ var degrade = 0;   /* 0..2, set by perf.js when frame time collapses; never touc
     var pixiShards = [];
     if (layer) {
       snapshotTexture = gfx.pixi.Texture.from(snap);
+      if (snapshotTexture && snapshotTexture.source) snapshotTexture.source.scaleMode = 'nearest';
       layer.addChild(new gfx.pixi.Graphics().rect(0, 0, W, H).fill(0x000000));
       for (i = 0; i < shards.length; i++) {
         var part = new gfx.pixi.Container(), sprite = new gfx.pixi.Sprite(snapshotTexture), mask = new gfx.pixi.Graphics();

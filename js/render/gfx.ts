@@ -20,12 +20,13 @@ import { attachPolt } from './polt';
   }
 
   import('pixi.js').then(async (pixi) => {
+    pixi.TextureStyle.defaultOptions.scaleMode = 'nearest';
     let app!: InstanceType<typeof pixi.Application>;
     /* first try refuses software GL; the retry accepts it */
     for (const caveat of [true, false]) {
       try {
         app = new pixi.Application();
-        await app.init({ autoStart: false, backgroundAlpha: 0, antialias: true,
+        await app.init({ autoStart: false, backgroundAlpha: 0, antialias: false, roundPixels: true,
           preference: ['webgl'], failIfMajorPerformanceCaveat: caveat, resolution: 1 });
         break;
       } catch (_) {
@@ -56,7 +57,7 @@ import { attachPolt } from './polt';
     function texture(key: string, bake: () => HTMLCanvasElement): Texture {
       let entry = textures.get(key);
       if (!entry || entry.texture.destroyed) {
-        entry = { texture: new pixi.Texture({ source: new pixi.CanvasSource({ resource: bake() }) }), bake };
+        entry = { texture: new pixi.Texture({ source: new pixi.CanvasSource({ resource: bake(), scaleMode: 'nearest' }) }), bake };
         textures.set(key, entry);
       }
       return entry.texture;
@@ -71,7 +72,7 @@ import { attachPolt } from './polt';
         if (copy && !lost()) {
           app.render();
           const ctx = original.getContext('2d');
-          if (ctx) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, original.width, original.height); ctx.drawImage(snapshot(), 0, 0); ctx.restore(); }
+          if (ctx) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false; ctx.clearRect(0, 0, original.width, original.height); ctx.drawImage(snapshot(), 0, 0); ctx.restore(); }
         }
       } finally {
         app.canvas.replaceWith(original);

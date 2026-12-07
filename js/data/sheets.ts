@@ -665,9 +665,11 @@
     var gfx = NEU.gfx, pixi = gfx.pixi;
     var texture = gfx.texture('shared/sheets/' + key + '/' + sx + '/' + sy + '/' + sw + '/' + sh, function () {
       var canvas = document.createElement('canvas'); canvas.width = sw; canvas.height = sh;
-      canvas.getContext('2d').drawImage(im, sx, sy, sw, sh, 0, 0, sw, sh);
+      var bc = canvas.getContext('2d');
+      if (bc) { bc.imageSmoothingEnabled = false; bc.drawImage(im, sx, sy, sw, sh, 0, 0, sw, sh); }
       return canvas;
     });
+    if (texture && texture.source) texture.source.scaleMode = 'nearest';
     var sprite = new pixi.Sprite(texture);
     sprite.position.set(x, y); sprite.rotation = rotation || 0;
     sprite.scale.set((flip ? -1 : 1) * w / sw, h / sh); sprite.alpha = alpha;
