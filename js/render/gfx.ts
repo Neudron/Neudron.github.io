@@ -4,20 +4,37 @@ import { attachPolt } from './polt';
 
 (function () {
   const NEU: any = ((window as any).NEU = (window as any).NEU || {});
-  const LIVE = new Set<string>([
-    'bolt', 'bullet', 'cards', 'cart', 'cel', 'chair', 'craft', 'dark', 'deck',
-    'draedon', 'elevator', 'engine', 'exo', 'finale', 'mage', 'note', 'photo',
-    'plat', 'polt', 'quiz', 'rhythm', 's_beads', 'scal', 'snail', 's_shells',
-    's_wind', 'x_spiral',
-  ]);
-  const choice = new URLSearchParams(window.location.search).get('gfx');
-  function on(name: string): boolean { return choice === 'pixi' || (choice !== '2d' && LIVE.has(name)); }
-  if (choice !== 'pixi' && (choice === '2d' || !LIVE.size)) return;
+  function on(_name: string): boolean { return true; }
+
+  /* No 2D fallback (ruling): if WebGL cannot start, say so and keep the page usable. */
+  function notice(): void {
+    if (document.getElementById('gfxNotice')) return;
+    const el = document.createElement('div');
+    el.id = 'gfxNotice';
+    el.setAttribute('role', 'status');
+    el.textContent = 'Graphics could not start: this game needs WebGL. Try enabling hardware acceleration or another browser.';
+    el.style.cssText = 'position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:99999;' +
+      'max-width:90vw;padding:8px 14px;background:#08080B;color:#EDE7DE;border:1px solid #8C2F4A;' +
+      'font:13px/1.4 monospace;pointer-events:none;text-align:center';
+    document.body.appendChild(el);
+  }
 
   import('pixi.js').then(async (pixi) => {
-    const app = new pixi.Application();
-    await app.init({ autoStart: false, backgroundAlpha: 0, antialias: true,
-      preference: ['webgl'], failIfMajorPerformanceCaveat: false, resolution: 1 });
+    let app!: InstanceType<typeof pixi.Application>;
+    /* first try refuses software GL; the retry accepts it */
+    for (const caveat of [true, false]) {
+      try {
+        app = new pixi.Application();
+        await app.init({ autoStart: false, backgroundAlpha: 0, antialias: true,
+          preference: ['webgl'], failIfMajorPerformanceCaveat: caveat, resolution: 1 });
+        break;
+      } catch (_) {
+        try { app.destroy(); } catch (_e) { /* half-built */ }
+        if (!caveat) { notice(); return; }
+      }
+    }
+    let contextLost = false;
+    const lost = (): boolean => contextLost || !!(app.renderer as any).gl?.isContextLost?.();
     const roots = new Map<string, Container>();
     const textures = new Map<string, { texture: Texture, bake: () => HTMLCanvasElement }>();
     const top = new pixi.Container();
@@ -51,7 +68,7 @@ import { attachPolt } from './polt';
     function swapOut(copy: boolean): void {
       if (!original) return;
       try {
-        if (copy) {
+        if (copy && !lost()) {
           app.render();
           const ctx = original.getContext('2d');
           if (ctx) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, original.width, original.height); ctx.drawImage(snapshot(), 0, 0); ctx.restore(); }
@@ -81,7 +98,7 @@ import { attachPolt } from './polt';
       app.canvas.style.cssText = cv.style.cssText;
       const transform = cv.getContext('2d')?.getTransform();
       if (transform) root(name).setFromMatrix(new pixi.Matrix(transform.a, transform.b, transform.c, transform.d, transform.e, transform.f));
-      app.render();
+      if (!lost()) app.render();
     }
     function release(name: string): void {
       const matches = (key: string) => key === name || key.startsWith(name + '/');
@@ -90,12 +107,15 @@ import { attachPolt } from './polt';
       for (const [key, entry] of textures) if (matches(key)) { entry.texture.destroy(true); textures.delete(key); }
       if (matches('polt')) polt.release();
     }
-    app.canvas.addEventListener('webglcontextlost', () => {
-      swapOut(false);
-      polt.release();
-      delete NEU.gfx;
-      app.destroy();
+    /* Pixi's GlContextSystem preventDefaults the loss; simulation and input keep running, present() just skips the render. */
+    app.canvas.addEventListener('webglcontextlost', () => { contextLost = true; });
+    app.canvas.addEventListener('webglcontextrestored', () => {
+      contextLost = false;
+      for (const entry of textures.values()) {
+        if (entry.texture.destroyed) continue;
+        try { entry.texture.source.resource = entry.bake(); entry.texture.source.update(); } catch (_) { /* keep old pixels */ }
+      }
     });
     NEU.gfx = api;
-  }).catch(() => { delete NEU.gfx; });
+  }).catch(() => { delete NEU.gfx; notice(); });
 })();

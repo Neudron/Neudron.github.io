@@ -53,10 +53,7 @@
   var ctx = canvas.getContext('2d');
   if (!ctx) return;
 
-  var PAGE_LIVE = true;
-  var is2DForced = new URLSearchParams(location.search).get('gfx') === '2d';
-  if ((new URLSearchParams(location.search).get('gfx') === 'pixi' ||
-       (PAGE_LIVE && !is2DForced)) && (window as any).__NEU_PAGE_GFX_URL__) {
+  if ((window as any).__NEU_PAGE_GFX_URL__) {
     addEventListener('load', function () {
       var script = document.createElement('script');
       script.async = true;
@@ -223,35 +220,7 @@
   }
 
   function paint() {
-    var pg = !is2DForced && NEU.pageGfx ? NEU.pageGfx : null;
-    if (pg) { paintPixi(pg); return; }
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = lit ? '#EFEBE4' : '#08080B';
-    ctx.fillRect(0, 0, w, h);
-
-    for (var i = 0; i < stars.length; i++) {
-      var s = stars[i];
-      var near = !reduce && (s.x - px) * (s.x - px) + (s.y - py) * (s.y - py) < GLOW_R2;
-      ctx.globalAlpha = near ? Math.min(1, s.base + 0.35) : s.alpha;
-      /* the hidden star: same size, same grid, one warmer ink so it sits in
-         the field. Dark sky gets pale gold, the lit page a dark amber. */
-      ctx.fillStyle = s.color;
-      ctx.fillRect(s.x, s.y, PIXEL, PIXEL);
-      if (near) {
-        ctx.globalAlpha = 0.45 * Math.min(1, s.base + 0.35);
-        ctx.fillRect(s.x - PIXEL, s.y, PIXEL * 3, PIXEL);
-        ctx.fillRect(s.x, s.y - PIXEL, PIXEL, PIXEL * 3);
-      }
-    }
-
-    if (secretReady) {
-      ctx.globalAlpha = reduce || Math.floor(performance.now() / 2000) % 2 === 0 ? 1 : 0.35;
-      ctx.fillStyle = lit ? '#9A7424' : '#FFF2CF';
-      ctx.fillRect(secretDocX - (window.scrollX || window.pageXOffset || 0), secretDocY - (window.scrollY || window.pageYOffset || 0), PIXEL, PIXEL);
-    }
-
-    ctx.globalAlpha = 1;
-    NEU.stars.version++;
+    if (NEU.pageGfx) paintPixi(NEU.pageGfx);
   }
 
   /* ── loop ───────────────────────────────────────────────────── */

@@ -3,10 +3,24 @@ import { WebGLRenderer, Container, Sprite, Texture, Graphics, CanvasSource } fro
 
 (async function () {
   const NEU = window.NEU = window.NEU || {};
-  const renderer = new WebGLRenderer();
+  let renderer!: WebGLRenderer;
   try {
-    await renderer.init({ multiView: true, resolution: 1, backgroundAlpha: 0,
-      failIfMajorPerformanceCaveat: false });
+    /* first try refuses software GL; the retry accepts it */
+    for (const caveat of [true, false]) {
+      try {
+        renderer = new WebGLRenderer();
+        await renderer.init({ multiView: true, resolution: 1, backgroundAlpha: 0,
+          failIfMajorPerformanceCaveat: caveat });
+        break;
+      } catch (e) {
+        try { renderer.destroy(); } catch (_) { /* half-built */ }
+        if (!caveat) throw e;
+      }
+    }
+    let contextLost = false;
+    const canvas0 = renderer.canvas as HTMLCanvasElement;
+    canvas0.addEventListener('webglcontextlost', () => { contextLost = true; });
+    canvas0.addEventListener('webglcontextrestored', () => { contextLost = false; });
     const stages = new Map<string, Container>();
     for (const canvas of document.querySelectorAll<HTMLCanvasElement>('#sansParts, .keyfx')) {
       const context = canvas.getContext('2d');
@@ -20,7 +34,7 @@ import { WebGLRenderer, Container, Sprite, Texture, Graphics, CanvasSource } fro
     const targets = new Map<string, Texture>();
     function render(id: string): void {
       const canvas = (document.getElementById(id) || document.querySelector(id.startsWith('.') || id.startsWith('#') ? id : '.' + id)) as HTMLCanvasElement | null;
-      if (!canvas || renderer.gl.isContextLost()) return;
+      if (!canvas || contextLost || renderer.gl.isContextLost()) return;
       let target = targets.get(id);
       if (!target || target.destroyed || target.source.resource !== canvas) {
         target = new Texture({ source: new CanvasSource({ resource: canvas }) });

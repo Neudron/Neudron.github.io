@@ -50,8 +50,7 @@
      calm motion on their device and no sound they had never asked to lose. */
   function hush() { return !!(NEU.settings && NEU.settings.muted); }
   var CARRY   = matchMedia('(pointer: coarse)').matches;   // tap-to-carry
-  var is2DForced = new URLSearchParams(location.search).get('gfx') === '2d';
-  function pageGfx() { return !is2DForced && NEU.pageGfx ? NEU.pageGfx : null; }
+  function pageGfx() { return NEU.pageGfx || null; }
   function sceneMounted() {
     return document.body.classList.contains('is-playing') || !!(NEU.kernel && NEU.kernel.current());
   }
@@ -584,7 +583,7 @@
   var PAL = ['#3FBF6F', '#7CE07C', '#C9A227', '#EFEBE4'];
 
   function burst(more?) {
-    if (!pcv || (!pctx && !pageGfx()) || calm()) return;
+    if (!pcv || !pageGfx() || calm()) return;
     var cx = pcv.width / 2, cy = pcv.height / 2;
     if (!more) parts = [];
     for (var i = 0; i < 26; i++) {
@@ -609,32 +608,16 @@
     }
     var dt = Math.min(0.05, (now - plast) / 1000); plast = now;
     var pg = pageGfx();
+    if (!pg) { praf = 0; return; }
     var alive = 0;
-    if (pg) {
-      if (pctx && pctx.globalCompositeOperation !== 'copy') pctx.globalCompositeOperation = 'copy';
-      var stage = pg.stage('sansParts');
-      if (!partsGfx || partsGfx.destroyed || partsGfx.parent !== stage) {
-        stage.removeChildren();
-        partsGfx = new pg.pixi.Graphics();
-        stage.addChild(partsGfx);
-      }
-      partsGfx.clear();
-      for (var i = 0; i < parts.length; i++) {
-        var p = parts[i];
-        p.life += dt;
-        if (p.life >= p.max) continue;
-        alive++;
-        p.vy += 150 * dt;                    // gravity
-        p.vx *= 0.98; p.vy *= 0.98;          // drag
-        p.x += p.vx * dt; p.y += p.vy * dt;
-        partsGfx.rect(p.x | 0, p.y | 0, p.s, p.s).fill({ color: p.c, alpha: 1 - p.life / p.max });
-      }
-      pg.render('sansParts');
-      praf = alive ? requestAnimationFrame(pstep) : 0;
-      return;
+    if (pctx && pctx.globalCompositeOperation !== 'copy') pctx.globalCompositeOperation = 'copy';
+    var stage = pg.stage('sansParts');
+    if (!partsGfx || partsGfx.destroyed || partsGfx.parent !== stage) {
+      stage.removeChildren();
+      partsGfx = new pg.pixi.Graphics();
+      stage.addChild(partsGfx);
     }
-    if (!pctx) { praf = 0; return; }
-    pctx.clearRect(0, 0, pcv.width, pcv.height);
+    partsGfx.clear();
     for (var i = 0; i < parts.length; i++) {
       var p = parts[i];
       p.life += dt;
@@ -643,13 +626,10 @@
       p.vy += 150 * dt;                    // gravity
       p.vx *= 0.98; p.vy *= 0.98;          // drag
       p.x += p.vx * dt; p.y += p.vy * dt;
-      pctx.globalAlpha = 1 - p.life / p.max;
-      pctx.fillStyle = p.c;
-      pctx.fillRect(p.x | 0, p.y | 0, p.s, p.s);
+      partsGfx.rect(p.x | 0, p.y | 0, p.s, p.s).fill({ color: p.c, alpha: 1 - p.life / p.max });
     }
-    pctx.globalAlpha = 1;
+    pg.render('sansParts');
     praf = alive ? requestAnimationFrame(pstep) : 0;
-    if (!alive) pctx.clearRect(0, 0, pcv.width, pcv.height);
   }
 
   /* ── the textbox ────────────────────────────────────────────────
@@ -1336,10 +1316,6 @@
     return { vx: (x - a.x) / dt, vy: (y - a.y) / dt };
   }
 
-  function fxRing(x, y, r) {
-    fxc.beginPath(); fxc.arc(x, y, r, 0, Math.PI * 2); fxc.stroke();
-  }
-
   var keyGfx: any = null, keyGlowSprite: any = null, keyGlowTex: any = null;
   function ensureKeyGlow(pg) {
     if (keyGlowTex && !keyGlowTex.destroyed) return keyGlowTex;
@@ -1491,9 +1467,10 @@
   function keyFx(now) {
     if (sceneMounted()) return;
     var pg = pageGfx();
+    if (!pg) return;
     if (fxEl.width !== innerWidth || fxEl.height !== innerHeight) {
       fxEl.width = innerWidth; fxEl.height = innerHeight; fxDirty = false;
-      if (fxc && pg) fxc.globalCompositeOperation = 'copy';
+      if (fxc) fxc.globalCompositeOperation = 'copy';
     }
     var live = hasKey && (kstate === 'held' || kstate === 'carry' || kstate === 'thrown' || kstate === 'fall') || fxFlash || fxSpark.length;
     if (!live) {
@@ -1503,116 +1480,12 @@
           keyGfx.clear();
           keyGlowSprite.visible = false;
           pg.render('keyfx');
-        } else if (fxc) {
-          fxc.clearRect(0, 0, fxEl.width, fxEl.height);
         }
         fxDirty = false;
       }
       return;
     }
-    if (pg) { keyFxPixi(now, pg); return; }
-    if (!fxc) return;
-    fxc.clearRect(0, 0, fxEl.width, fxEl.height); fxDirty = true;
-
-    var d = !doorOpened && NEU.doorScreenPos ? NEU.doorScreenPos() : null;
-    var t = (now % 1100) / 1100; var sy = ky - scrollY;
-    var pn = performance.now();
-
-    /* (a) beacon: the door is the target while the key is in play */
-    if (d && kstate !== 'off') {
-      fxc.lineWidth = 2; fxc.strokeStyle = 'rgba(255,216,107,.35)';
-      fxRing(d.x, d.y, d.r + 4);
-      if (!calm()) {
-        fxc.lineWidth = 3; fxc.strokeStyle = 'rgba(255,216,107,' + (0.85 * (1 - t)).toFixed(3) + ')';
-        fxRing(d.x, d.y, d.r + 4 + 18 * t);
-      }
-    }
-
-    /* (b) turn hint: door faces away, so draw a dashed arrow over the cube */
-    if (!d && !doorOpened && (kstate === 'held' || kstate === 'carry') && NEU.heroT >= 0.25) {
-      var gl = document.getElementById('glassCanvas');
-      var r = gl ? gl.getBoundingClientRect() : null;
-      if (r && r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight) {
-        var cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-        var R = 0.32 * Math.min(r.width, r.height);
-        var a1 = -0.85 * Math.PI;
-        var px = cx + R * Math.cos(a1), py = cy + R * Math.sin(a1);
-        var tx = Math.sin(a1), ty = -Math.cos(a1);
-        var nx = Math.cos(a1), ny = Math.sin(a1);
-        fxc.strokeStyle = 'rgba(255,216,107,.6)'; fxc.fillStyle = 'rgba(255,216,107,.6)'; fxc.lineWidth = 3;
-        fxc.setLineDash([6, 6]); fxc.lineDashOffset = -now / 40;
-        fxc.beginPath(); fxc.arc(cx, cy, R, -0.15 * Math.PI, a1, true); fxc.stroke();
-        fxc.setLineDash([]);
-        fxc.beginPath();
-        fxc.moveTo(px + tx * 12, py + ty * 12);
-        fxc.lineTo(px + nx * 6, py + ny * 6);
-        fxc.lineTo(px - nx * 6, py - ny * 6);
-        fxc.closePath(); fxc.fill();
-      }
-    }
-
-    /* (c) speed ring, and the trajectory preview once the throw has force */
-    if (kstate === 'held') {
-      var v = heldVel(pn, kx, ky);
-      var sp = Math.hypot(v.vx, v.vy);
-      var k = Math.min(1, sp / THROW_MIN);
-      var col = k >= 1 ? '#7CE07C' : k > 0.44 ? '#C9A227' : '#8A8578';
-      fxc.lineWidth = 4; fxc.strokeStyle = col;
-      if (k >= 1) { fxc.shadowBlur = 10; fxc.shadowColor = col; }
-      fxc.beginPath(); fxc.arc(kx, sy, 30, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * k); fxc.stroke();
-      fxc.shadowBlur = 0;
-
-      if (sp > 420) {
-        var x = kx, y = sy, vx = v.vx, vy = v.vy;
-        var xs = [], ys = [], hit = false;
-        for (var i = 0; i < 16; i++) {
-          vy += GRAV / 30;
-          var nxp = x + vx / 30, nyp = y + vy / 30;
-          if (d && segDist(x, y, nxp, nyp, d.x, d.y) <= d.r + 20) hit = true;
-          x = nxp; y = nyp;
-          if (x < 0 || x > innerWidth || y < 0 || y > innerHeight) break;
-          xs.push(x); ys.push(y);
-        }
-        var dc = hit ? '#FFD86B' : col;
-        fxc.fillStyle = dc;
-        for (var j = 0; j < xs.length; j++) {
-          fxc.globalAlpha = 0.9 - 0.7 * j / 15;
-          fxc.fillRect(xs[j] - 1.5, ys[j] - 1.5, 3, 3);
-        }
-        fxc.globalAlpha = 1;
-        if (hit && d && !calm()) {
-          fxc.lineWidth = 3; fxc.strokeStyle = 'rgba(255,216,107,' + Math.min(1, 1.7 * (1 - t)).toFixed(3) + ')';
-          fxRing(d.x, d.y, d.r + 4 + 18 * t);
-        }
-      }
-    }
-
-    /* (d) sparkles while the key is near the door */
-    if (d && kstate !== 'off' && Math.hypot(kx - d.x, sy - d.y) < 260 &&
-        !calm() && !(NEU.juice && NEU.juice.noParticles) && fxSpark.length < 40) {
-      var ang = Math.random() * Math.PI * 2;
-      fxSpark.push({ x: d.x + Math.cos(ang) * d.r, y: d.y + Math.sin(ang) * d.r, vy: -30, life: 0.5 });
-    }
-    fxc.fillStyle = '#FFE9A8';
-    for (var s = fxSpark.length - 1; s >= 0; s--) {
-      var p = fxSpark[s];
-      fxc.globalAlpha = Math.max(0, p.life / 0.5);
-      fxc.fillRect(p.x, p.y, 2, 2);
-      p.life -= 1 / 60; p.y += p.vy / 60;
-      if (p.life <= 0) fxSpark.splice(s, 1);
-    }
-    fxc.globalAlpha = 1;
-
-    /* (e) impact flash: red for a slow touch, gold for a landed blow */
-    if (fxFlash) {
-      var e = (pn - fxFlash.t) / 380;
-      if (e >= 1) fxFlash = null;
-      else {
-        fxc.lineWidth = 5; fxc.strokeStyle = fxFlash.c; fxc.globalAlpha = 1 - e;
-        fxRing(fxFlash.x, fxFlash.y, fxFlash.r + 30 * e);
-        fxc.globalAlpha = 1;
-      }
-    }
+    keyFxPixi(now, pg);
   }
 
   function keyStep(now) {
