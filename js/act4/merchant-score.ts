@@ -5,122 +5,57 @@
   var g: any = typeof window !== 'undefined' ? window : globalThis;
   var NEU = g.NEU = g.NEU || {};
 
-  var BPM = [104, 122, 140];
-  var CHARTS = [
-    [[0, 0], [1, 1], [2, 2], [3, 3], [4, 0, 2], [6, 1], [6, 2], [7, 3]],
-    [[0, 3], [0.5, 2], [1, 1], [2, 0, 1], [2.5, 3], [3, 2], [4, 3], [4.5, 3], [5, 1], [6, 2], [7, 0]],
-    [[0, 0], [0.5, 1], [1, 2], [1.5, 3], [2, 3], [2.5, 2], [3, 1], [3.5, 0],
-     [4, 0], [4.5, 2], [5, 1], [5.5, 3], [6, 2], [6.5, 0, 1.5], [7, 3], [7.5, 1]]
-  ];
-  var SECTIONS = 4, SONG = 104, DODGE = 8, EASE_IN = 0.6, EASE_OUT = 0.45, INTRO = 2.4;
-  var SEC = [0, 26, 52, 78];
-  var BREAK_RAW = [14, 40, 66, 92];
-  var ITEMS: any[] = [
-    [0.55, 1, 'bomb'], [7, 0, 'coin'], [8.2, 2, 'potion'], [9.4, 3, 'axe'],
-    [10.6, 0, 'mushroom'], [11.8, 1, 'recall'],
-    [33, 0, 'coin'], [34.2, 1, 'bomb'], [35.4, 2, 'potion'], [36.6, 3, 'axe'],
-    [59, 1, 'mushroom'], [60.5, 2, 'recall'], [62, 0, 'coin'],
-    [85, 3, 'axe'], [86.5, 1, 'bomb'], [88, 0, 'potion'], [103.6, 0, 'coin'],
-    [24.5, 3, 'mushroom'], [31, 1, 'mushroom'], [38, 2, 'mushroom'],
-    [53.5, 0, 'mushroom'], [80, 2, 'mushroom'], [89.5, 1, 'mushroom']
-  ];
+  type ChartTiming = {
+    bpm: number[], sections: number[], breaks: number[], returns: number[], duration: number, intro: number
+  };
+  type ChartNote = { t: number, end: number, lane: number, mine: boolean, kind?: string };
 
-  function barOf(s: number) { return 4 * 60 / BPM[Math.min(s, BPM.length - 1)]; }
-  var BREAK_AT: number[] = [];
-  for (var bs = 0; bs < BREAK_RAW.length; bs++) {
-    BREAK_AT.push(SEC[bs] + Math.round((BREAK_RAW[bs] - SEC[bs]) / barOf(bs)) * barOf(bs));
-  }
-  var RETURN_AT: number[] = [];
-  for (var ri = 0; ri < BREAK_AT.length; ri++) {
-    var rend = BREAK_AT[ri] + DODGE + EASE_OUT;
-    RETURN_AT.push(SEC[ri] + Math.ceil((rend - SEC[ri]) / barOf(ri)) * barOf(ri));
-  }
+  function eventsForRound(round: number, timing: ChartTiming, notes: ChartNote[], seed = 0) {
+    var beat = 60 / timing.bpm[round];
+    var p0 = -timing.intro - 4 * beat;
+    var beats = [], calls = [], cues = [], items = [];
+    var i: number, s: number, k: number, t: number;
 
-  function p0Of(round: number) {
-    var b0 = BPM[Math.min(Math.max(0, round | 0), BPM.length - 1)];
-    return -INTRO - 4 * 60 / b0;
-  }
-
-  function eventsForRound(round: number, notes?: any[], seed?: number) {
-    var r = Math.max(0, Math.min(2, round | 0));
-    var bStart = 60 / BPM[r];
-    var p0 = p0Of(r);
-    var beats: any[] = [];
-    var calls: any[] = [];
-    var cues: any[] = [];
-    var items: any[] = [];
-    var i: number, s: number, k: number;
-
-    /* Count-in ticks before beat 0: 4 beats (-4.. -1) */
+    /* Count-in ticks before beat 0: 4 beats (-4.. -1). */
     for (i = -4; i < 0; i++) {
-      beats.push({ t: i * bStart, barStart: i === -4, secStart: false, countIn: true });
+      beats.push({ t: i * beat, barStart: i === -4, secStart: false, countIn: true });
     }
 
-    if (r === 0) {
-      /* Sectioned 104s song */
-      for (s = 0; s < SECTIONS; s++) {
-        var bl = 60 / BPM[Math.min(s, BPM.length - 1)];
-        var sEnd = s === SECTIONS - 1 ? SONG : SEC[s + 1];
-        var nBeats = Math.floor((sEnd - SEC[s]) / bl + 1e-6);
-        for (k = 0; k < nBeats; k++) {
-          var bt = SEC[s] + k * bl;
-          if (bt > SONG - 0.02) break;
-          beats.push({ t: bt, barStart: (k % 4) === 0, secStart: k === 0, sec: s });
+    var songLen = timing.duration;
+    if (round === 0) {
+      /* Sectioned song. Each section owns its downbeat and stops before the next one. */
+      for (s = 0; s < timing.sections.length; s++) {
+        var start = timing.sections[s];
+        var end = timing.sections[s + 1] ?? songLen;
+        var sectionBeat = 60 / timing.bpm[Math.min(s, timing.bpm.length - 1)];
+        for (k = 0; (t = start + k * sectionBeat) < end - 1e-6; k++) {
+          beats.push({ t: t, barStart: k % 4 === 0, secStart: k === 0, sec: s });
         }
       }
-      for (s = 0; s < SECTIONS; s++) {
-        cues.push({ t: BREAK_AT[s], kind: 'entry', sec: s });
-        cues.push({ t: RETURN_AT[s], kind: 'return', sec: s });
-      }
-      for (i = 0; i < ITEMS.length; i++) {
-        items.push({ t: ITEMS[i][0], lane: ITEMS[i][1], kind: ITEMS[i][2] });
-      }
+      timing.breaks.forEach(function (at, i) { cues.push({ t: at, kind: 'entry', sec: i }); });
+      timing.returns.forEach(function (at, i) { cues.push({ t: at, kind: 'return', sec: i }); });
     } else {
-      /* Rounds 1 & 2 follow constant BPM[r] across CHARTS[r] (+ response span) */
-      var ch = CHARTS[r];
-      var totalBeats = 12;
-      for (k = 0; k < ch.length; k++) totalBeats = Math.max(totalBeats, ch[k][0] + 4 + (ch[k][2] || 0));
-      var dur = Math.ceil(totalBeats / 4) * 4 * bStart + 0.5;
-      for (k = 0; k * bStart < dur - 0.02; k++) {
-        beats.push({ t: k * bStart, barStart: (k % 4) === 0, secStart: k === 0, sec: 0 });
+      /* Short rounds follow their own tempo through the last chart note. */
+      var lastNote = notes.reduce(function (end, note) { return Math.max(end, note.end); }, 12 * beat);
+      songLen = Math.max(8, Math.ceil(lastNote / (4 * beat)) * 4 * beat + 0.5);
+      for (k = 0; k * beat < songLen - 1e-6; k++) {
+        beats.push({ t: k * beat, barStart: k % 4 === 0, secStart: k === 0, sec: 0 });
       }
     }
 
-    /* Merchant calls from chart notes (or synthetic pattern if notes omitted in Node test) */
-    if (notes && notes.length) {
-      for (i = 0; i < notes.length; i++) {
-        if (!notes[i].mine) calls.push({ t: notes[i].t, lane: notes[i].lane });
-      }
-    } else if (r === 0) {
-      for (s = 0; s < SECTIONS; s++) {
-        var bl0 = 60 / BPM[Math.min(s, 2)];
-        var span0 = (s === SECTIONS - 1 ? SONG : SEC[s + 1]) - SEC[s];
-        var tot0 = Math.floor(span0 / bl0 + 1e-6);
-        var ch0 = CHARTS[Math.min(s, 2)];
-        for (k = 0; k < tot0 - 4; k += (s === 0 ? 2 : 1.5)) {
-          var tt = SEC[s] + k * bl0;
-          if (tt >= BREAK_AT[s] - EASE_IN - 0.3 && tt <= RETURN_AT[s] + 0.3) continue;
-          if ((k % 4) === 0 || ch0.length) calls.push({ t: tt, lane: (Math.floor(k * 2) + s) & 3 });
-        }
-      }
-    } else {
-      var chR = CHARTS[r];
-      for (k = 0; k < chR.length; k++) {
-        calls.push({ t: chR[k][0] * bStart, lane: chR[k][1] });
-      }
+    /* Merchant calls and item accents come from the same notes the player sees. */
+    for (var n of notes) {
+      if (!n.mine) calls.push({ t: n.t, lane: n.lane });
+      else if (n.kind) items.push({ t: n.t, lane: n.lane, kind: n.kind });
     }
-
-    var songLen = r === 0 ? SONG : Math.max(8, (beats.length ? beats[beats.length - 1].t + bStart : 12));
-    return { round: r, p0: p0, songLen: songLen, seed: seed || 0, beats: beats, calls: calls, cues: cues, items: items };
+    return { round: round, p0: p0, songLen: songLen, seed: seed, beats: beats, calls: calls, cues: cues, items: items };
   }
 
   /* Cache ONLY the current chart buffer for reuse on retry with matching (round, seed, sr) */
   var cached: any = null;
 
-  function buildScore(round: number, sr: number, events?: any) {
-    var sampleRate = sr || 44100;
-    var ev = events || eventsForRound(round, []);
-    var cacheKey = ev.round + '|' + (ev.seed || 0) + '|' + sampleRate + '|' + (ev.calls ? ev.calls.length : 0);
+  function buildScore(sampleRate: number, ev: ReturnType<typeof eventsForRound>) {
+    var cacheKey = sampleRate + '|' + JSON.stringify(ev);
     if (cached && cached.key === cacheKey) return cached.val;
 
     var p0 = ev.p0;
@@ -132,14 +67,15 @@
        no false pre-onset crosses the detector threshold before scheduled transients) */
     var bassRoots = [73.42, 82.41, 98.0, 87.31]; /* D2, E2, G2, F2 */
     var i: number, bIdx: number;
-    var bStartRate = 60 / BPM[Math.min(ev.round, BPM.length - 1)];
+    var bars = ev.beats.filter(function (beat) { return beat.t >= 0 && beat.barStart; });
+    var bar = 0, bassPhase = 0, radians = 2 * Math.PI / sampleRate;
     for (i = 0; i < len; i++) {
       var t = p0 + i / sampleRate;
       if (t < 0) continue;
-      var barPos = Math.floor(t / (4 * bStartRate)) % 4;
-      var freq = bassRoots[(barPos < 0 ? 0 : barPos) & 3];
+      while (bar + 1 < bars.length && t >= bars[bar + 1].t) bar++;
+      bassPhase += radians * bassRoots[(bar >> 1) & 3];
       var env = Math.min(1, t * 8) * Math.min(1, Math.max(0, (ev.songLen - t) * 4));
-      pcm[i] = Math.sin(2 * Math.PI * freq * t) * 0.048 * env;
+      pcm[i] = Math.sin(bassPhase) * 0.048 * env;
     }
 
     function addVoice(tEv: number, kind: string, freq: number, amp: number, decay: number) {
@@ -206,5 +142,5 @@
     return val;
   }
 
-  NEU.merchantScore = { buildScore: buildScore, eventsForRound: eventsForRound, p0Of: p0Of };
+  NEU.merchantScore = { buildScore: buildScore, eventsForRound: eventsForRound };
 })();

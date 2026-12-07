@@ -90,6 +90,7 @@
     var rend = BREAK_AT[ri] + DODGE + EASE_OUT;
     RETURN_AT[ri] = SEC[ri] + Math.ceil((rend - SEC[ri]) / barOf(ri)) * barOf(ri);
   }
+  var SCORE_TIMING = { bpm: BPM, sections: SEC, breaks: BREAK_AT, returns: RETURN_AT, duration: SONG, intro: INTRO };
   var PAT_GAP = [0.55, 1.0, 1.4, 2.75];   /* seconds between hazard spawns, per pattern (wall tuned for projection normalization) */
   var PAT_NAME = ['Coin volley', 'Lobs', 'Ring', 'The wall'];
   var PAT_COL = ['#E04A6B', '#4AC2E0', '#C24AE0', '#FFD34E'];
@@ -151,7 +152,6 @@
 
   function p0Of(r?) {
     var rr = r === undefined ? round : r;
-    if (NEU.merchantScore && NEU.merchantScore.p0Of) return NEU.merchantScore.p0Of(rr);
     return -INTRO - 4 * 60 / BPM[Math.min(rr, BPM.length - 1)];
   }
   function getSeed() {
@@ -207,8 +207,9 @@
         if (tsOut && isFinite(tsOut.contextTime) && isFinite(tsOut.performanceTime) &&
             tsOut.contextTime > 0 && tsOut.performanceTime > 0) {
           var pNow = performance.now();
-          var estNow = tsOut.contextTime + (pNow - tsOut.performanceTime) / 1000;
-          if (Math.abs(estNow - ct) < 0.05) {
+          var ageMs = pNow - tsOut.performanceTime;
+          var estNow = tsOut.contextTime + ageMs / 1000;
+          if (Math.abs(ageMs) <= 250 && tsOut.contextTime <= ct && estNow <= ct + 0.02) {
             return tsOut.contextTime + (perfMs - tsOut.performanceTime) / 1000;
           }
         }
@@ -228,7 +229,7 @@
     v = +v;
     return isFinite(v) ? Math.max(-0.25, Math.min(0.25, v)) : 0;
   }
-  function songPos(perfMs?) {
+  function songPos(perfMs = performance.now()) {
     if (!unlocked || holdReasons.size > 0 || S.paused) return heldSp;
     var ct = ctxAt(perfMs);
     if (resumePlayAt >= 0 && ct < resumePlayAt) return heldSp;
@@ -422,8 +423,8 @@
       var scoreMod = NEU.merchantScore;
       var buf = null, p0 = p0Of(round);
       if (scoreMod) {
-        var ev = scoreMod.eventsForRound(round, notes, getSeed());
-        var res = scoreMod.buildScore(round, sr, ev);
+        var ev = scoreMod.eventsForRound(round, SCORE_TIMING, notes, getSeed());
+        var res = scoreMod.buildScore(sr, ev);
         p0 = res.p0;
         if (scoreCache && scoreCache.pcm === res.pcm && scoreCache.sr === sr && scoreCache.actx === a) {
           buf = scoreCache.buf;
@@ -627,7 +628,11 @@
       var m = ms(Math.abs(n.t - jsp));
       if (m <= WINDOW_MS && m < bm) { bm = m; best = n; }
     }
-    if (!best) { judge(4, 0, true); return; } /* ghost tap: a miss, so mashing cannot farm health */
+    if (!best) {
+      /* A release during pause clears the physical key. A hold can be picked up on resume. */
+      if (notes.some(function (n) { return n.mine && n.lane === lane && n.hit && !n.done && jsp < n.end; })) return;
+      judge(4, 0, true); return;
+    }
     best.hit = true;
     confirmAt[1][lane] = singAt[1] = now(perf); singLane[1] = lane;
     if (best.kind === 'bomb') {
@@ -643,7 +648,7 @@
 
   /* Key up: a hold released early loses 125 per second still owed past 160 ms. */
   function release(lane, ev?) {
-    if (!running) return;
+    if (!running || S.paused || holdReasons.size > 0) return;
     var perf = ev && typeof ev.timeStamp === 'number' ? ev.timeStamp : undefined;
     var jsp = judgePos(perf);
     tick(jsp);

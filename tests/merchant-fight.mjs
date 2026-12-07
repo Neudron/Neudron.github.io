@@ -60,6 +60,7 @@ async function openPage(opts = {}) {
     function Shim() {
       const a = new Real();
       Object.defineProperty(a, 'currentTime', { configurable: true, get: () => window.__clk });
+      a.getOutputTimestamp = () => ({ contextTime: 0, performanceTime: 0 });
       return a;
     }
     window.AudioContext = window.webkitAudioContext = Shim;
