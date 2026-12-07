@@ -436,10 +436,11 @@
     }
   }
   /* the soul's rings after the blast: three expanding 1px rings and dust */
-  function drawImpact(x, y) {
+  function drawImpact(x, y, pixiFore?) {
     var k, a, r, cols = ['#FFFFFF', '#FFD34E', '#E04A3A'], j, d;
     if (impactT <= 0) return;
-    if (NEU.fxBurst) NEU.fxBurst(ctx, 'fxGigBoomO', x, y, Math.min(1, impactT / 40), 1.8);
+    if (pixiFore && NEU.fxBurstPixi) NEU.fxBurstPixi(pixiFore, 'fxGigBoomO', x, y, Math.min(1, impactT / 40), 1.8);
+    else if (NEU.fxBurst) NEU.fxBurst(ctx, 'fxGigBoomO', x, y, Math.min(1, impactT / 40), 1.8);
     for (j = 0; j < 3; j++) {
       r = impactT * 5 - j * 14;
       if (r < 4) continue;
@@ -470,8 +471,83 @@
     }
     ctx.globalAlpha = p;
   }
-  function drawBody() {
+  var pixiDynTex: any[] = [];
+  function clearPixi(stage?) {
+    if (stage) stage.removeChildren().forEach(function (child) { child.destroy({ children: true }); });
+    while (pixiDynTex.length) pixiDynTex.pop().destroy(true);
+  }
+  function drawPixi() {
+    var gfx = NEU.gfx, pixi = gfx.pixi, stage = gfx.root('draedon');
+    var w, h, nuke, wy, fx, fy, saved = ctx;
+    clearPixi(stage);
+    if (!art() || !art().pixiContext) return;
+    var back = new pixi.Container(), fore = new pixi.Container();
+    stage.addChild(back, fore);
+    var paint = art().pixiContext(fore, back, pixiDynTex);
+    ctx = paint;
+    try {
+      if (shatterBusy > 0) { shatterBusy--; }
+      w = window.innerWidth || 800;
+      h = window.innerHeight || 600;
+      paint.fillStyle = '#06080C';
+      paint.fillRect(0, 0, w, h);
+      art().arena(paint, box, phase, frame, REDUCE);
+      if (mode === 'nuke' && haze > 0) {
+        paint.globalAlpha = Math.min(1, haze) * 0.32;
+        band(box.AX, box.AY, box.AW, box.AH, '#0C2814');
+        paint.globalAlpha = Math.min(1, haze) * 0.12;
+        band(box.AX, box.AY, box.AW, box.AH * 0.6, '#12383C');
+        paint.globalAlpha = 1;
+      }
+      nuke = mode === 'nuke' || mode === 'fall' || mode === 'wake';
+      paint.save();
+      paint.beginPath();
+      paint.rect(box.AX | 0, box.AY | 0, box.AW | 0, box.AH | 0);
+      paint.clip();
+      drawTele(tele);
+      drawHaz(haz);
+      art().draedon(paint, boss.x | 0, (boss.y + 8) | 0, tsec());
+      if (mode === 'nuke') {
+        wy = (box.AY - 90 + Math.min(1, countT / 180) * (box.AH * 0.62)) | 0;
+        art().warhead(paint, (box.AX + box.AW / 2) | 0, wy, tsec());
+      }
+      paint.restore();
+      if (nuke) drawDanger(w, h);
+      if (mode === 'fall' || mode === 'wake' || mode === 'nuke') {
+        band((box.AX + box.AW / 2 - 24) | 0, bodyY | 0, 48, 16, '#C4A574');
+        band((box.AX + box.AW / 2 - 28) | 0, (bodyY + 12) | 0, 56, 8, '#3A2A22');
+      }
+      if (mode === 'nuke' && count > 0) {
+        fx = (box.AX + 24) | 0;
+        fy = (box.AY + 24) | 0;
+        band(fx, fy, 72, 104, '#0A0C10');
+        art().hazardFrame(paint, fx, fy, 72, 104);
+        drawDigit(count, fx + 12, fy + 12);
+      }
+      paint.flushBatch();
+      if (mode === 'fall' || mode === 'wake') {
+        if (NEU.danmaku && NEU.danmaku.soul && NEU.danmaku.soul.drawPixi) NEU.danmaku.soul.drawPixi(fore, F.x, soulY, false);
+        else if (NEU.danmaku && NEU.danmaku.soul) NEU.danmaku.soul.draw(paint, F.x, soulY, false);
+        else band(F.x - 8, soulY - 8, 16, 16, '#FF00FF');
+        if (impactT > 0) drawImpact(F.x | 0, soulY | 0, fore);
+      } else if (NEU.danmaku && NEU.danmaku.soul && NEU.danmaku.soul.drawPixi) NEU.danmaku.soul.drawPixi(fore, F.x, F.y, false);
+      else if (NEU.danmaku && NEU.danmaku.soul) NEU.danmaku.soul.draw(paint, F.x, F.y, false);
+      else band(F.x - 8, F.y - 8, 16, 16, '#FF00FF');
+      if (shieldOn && mode === 'nuke') art().shield(paint, F.x, F.y, tsec());
+      if (kit) kit.draw(paint);
+      paint.flushBatch();
+      var hudOpts = { w: w, h: h, AY: box.AY, AH: box.AH,
+        hp: hp, max: MAX, php: playerHp, pmax: 6, phase: phase, name: 'draedon' };
+      if (NEU.danmaku && NEU.danmaku.hudPixi) NEU.danmaku.hudPixi(fore, F, hudOpts);
+      else if (NEU.danmaku && NEU.danmaku.hud) NEU.danmaku.hud(paint, F, hudOpts);
+      if (flash && !REDUCE) band(0, 0, w, h, '#FFFFFF');
+    } finally { ctx = saved; }
+    gfx.present('draedon', cv);
+  }
+  function draw() {
     var w, h, can, nuke, wy, fx, fy, p;
+    if (!ctx) return;
+    if (NEU.gfx && NEU.gfx.on('draedon')) { drawPixi(); return; }
     if (shatterBusy > 0) { shatterBusy--; }
     ctx.imageSmoothingEnabled = false;
     w = window.innerWidth || 800;
@@ -533,22 +609,6 @@
         hp: hp, max: MAX, php: playerHp, pmax: 6, phase: phase, name: 'draedon' });
     }
     if (flash && !REDUCE) band(0, 0, w, h, '#FFFFFF');
-  }
-  function draw() {
-    if (NEU.gfx && NEU.gfx.on('draedon') && art() && art().paintPixi) {
-      var saved = ctx;
-      try {
-        art().paintPixi('draedon', cv, function (pctx) {
-          ctx = pctx;
-          drawBody();
-        });
-      } finally {
-        ctx = saved;
-      }
-      return;
-    }
-    if (!ctx) return;
-    drawBody();
   }
   function frameOnce() {
     flash = 0;
@@ -626,11 +686,13 @@
     NEU.activeMinigame = 'draedon';
     if (NEU.kernel) NEU.kernel.push('draedon');
     publish();
+    if (NEU.gfx && NEU.gfx.on('draedon')) draw();
   }
   function close() {
     B.close('draedon');
-    if (NEU.gfx) NEU.gfx.release('draedon');
     if (NEU.kernel && NEU.kernel.current() === 'draedon') NEU.kernel.pop();
+    if (NEU.gfx) NEU.gfx.release('draedon');
+    clearPixi();
     if (NEU.music && NEU.music.bossPhase) NEU.music.bossPhase('draedon', -1);
     musicPhase = -1;
     wrap.hidden = true;

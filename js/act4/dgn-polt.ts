@@ -939,10 +939,13 @@
       for (j = 0; j < fb.shots.length; j++) {
         q = fb.shots[j];
         if (q.kind === 'tele') { c.save(); c.translate(cx + q.x, cy + q.y); c.rotate(Math.atan2(q.uy, q.ux)); c.globalAlpha = tri(q.age / q.life) * 0.55; c.fillStyle = COL.cyan; c.fillRect(0, -7, 700, 14); c.restore(); c.globalAlpha = 1; continue; }
-        if (!infSpr(c, q.kind, cx + q.x, cy + q.y, Math.max(q.r * 3.4, 14), q.age, q.kind === 'vort' ? q.age * 0.2 : (q.vx || q.vy) ? Math.atan2(q.vy, q.vx) + PI / 2 : 0, 1)) dm.drawBullet(c, { x: cx + q.x, y: cy + q.y, r: q.r, c: q.c });
+        if (!infSpr(c, q.kind, cx + q.x, cy + q.y, Math.max(q.r * 3.4, 14), q.age, q.kind === 'vort' ? q.age * 0.2 : (q.vx || q.vy) ? Math.atan2(q.vy, q.vx) + PI / 2 : 0, 1)) { if (c.__pixi && dm.drawBulletPixi) dm.drawBulletPixi(c.__pixi, { x: cx + q.x, y: cy + q.y, r: q.r, c: q.c }, j); else dm.drawBullet(c, { x: cx + q.x, y: cy + q.y, r: q.r, c: q.c }); }
       }
-      c.save(); c.translate(cx, cy); dm.drawFX(c, fb.F, h2.inv); c.restore();
-      dm.soul.draw(c, (cx + fb.F.x) | 0, (cy + fb.F.y) | 0, h2.inv > 0 ? h2.inv : (fb.F.dashI > 0 ? 0.1 : 0), null);
+      c.save(); c.translate(cx, cy);
+      if (c.__pixi && dm.drawFXPixi) dm.drawFXPixi(c.__pixi, fb.F, h2.inv); else dm.drawFX(c, fb.F, h2.inv);
+      c.restore();
+      if (c.__pixi && dm.soul.drawPixi) dm.soul.drawPixi(c.__pixi, (cx + fb.F.x) | 0, (cy + fb.F.y) | 0, h2.inv > 0 ? h2.inv : (fb.F.dashI > 0 ? 0.1 : 0), null);
+      else dm.soul.draw(c, (cx + fb.F.x) | 0, (cy + fb.F.y) | 0, h2.inv > 0 ? h2.inv : (fb.F.dashI > 0 ? 0.1 : 0), null);
       c.restore();
     } else if (fb.outT > 0 && fb.outR) {   /* the fold-back: the box shrinks into the hero while the world brightens */
       var u2 = fb.outT / OUT_N, h3 = hero(), s2 = u2 * u2, o = fb.outR, ccx = lerp(h3.x, cx + o.AX + o.AW / 2, s2), ccy = lerp(h3.y - P.hh / 2, cy + o.AY + o.AH / 2, s2);
@@ -954,12 +957,14 @@
   function hudScreen(c) {   /* on screen pixels: the name card and the boss bar */
     var v = P.view(), hs, gates;
     if (!b) return;
-    if (NEU.poltFx && NEU.poltFx.drawCard) NEU.poltFx.drawCard(c, (v.w / 2) | 0, 70, { reduced: P.reduced() });
+    if (c.__pixi && NEU.poltFx && NEU.poltFx.drawCardPixi) NEU.poltFx.drawCardPixi(c.__pixi, (v.w / 2) | 0, 70, { reduced: P.reduced() });
+    else if (NEU.poltFx && NEU.poltFx.drawCard) NEU.poltFx.drawCard(c, (v.w / 2) | 0, 70, { reduced: P.reduced() });
     if (!b.done) {   /* the boss bar is the Scal / Console one (danmaku.js bossBar), in CSS px, ticks at the 65 % and 35 % gates */
       gates = b.mode === 'death' && AIS.death ? AIS.death.gates : [DATA.phase2LifeRatio, DATA.phase3LifeRatio];
       hs = NEU.tphud && NEU.tphud.scale ? NEU.tphud.scale() : 1;   /* the Scal fight's HUD scale: same bar size at every window */
       c.save(); c.scale(hs / v.scale, hs / v.scale);
-      dm.bossBar(c, bb, { w: Math.round(v.w * v.scale / hs), name: NAMES[b.phase], hp: b.hp, max: b.hpMax, ticks: gates, invuln: !!b.inv });
+      if (c.__pixi && dm.bossBarPixi) dm.bossBarPixi(c.__pixi, bb, { w: Math.round(v.w * v.scale / hs), name: NAMES[b.phase], hp: b.hp, max: b.hpMax, ticks: gates, invuln: !!b.inv });
+      else dm.bossBar(c, bb, { w: Math.round(v.w * v.scale / hs), name: NAMES[b.phase], hp: b.hp, max: b.hpMax, ticks: gates, invuln: !!b.inv });
       c.restore();
     }
   }

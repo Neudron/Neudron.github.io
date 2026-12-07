@@ -79,7 +79,7 @@
        so keep the old geometry there and leave the recorded hashes alone */
     var reserve = strip && !strip.hidden ? 72 : 0;
     if (box.AY + box.AH + reserve > h - floor) box.AH = Math.max(300, h - floor - reserve - box.AY) | 0;
-    if (mode === 'select' && (ctx || (NEU.gfx && NEU.gfx.on('exo')))) drawBackdrop();
+    if (mode === 'select' && ctx) drawBackdrop();
   }
   function centerPlayer() {
     F.x = box.AX + box.AW / 2;
@@ -388,31 +388,35 @@
     if (t) art().tele(ctx, t, f - 27, { warn: 27 }, box, src, aim);
     if (h) art().hazard(ctx, h, f - 54, box, src, aim);
   }
-  var inPixi = false;
-  function drawBackdropBody() {
+  function drawBackdrop2d() {
     var w = window.innerWidth || 800, h = window.innerHeight || 600;
     ctx.fillStyle = '#06080C';
     ctx.fillRect(0, 0, w, h);
     if (art()) art().arena(ctx, box, phase || 1, fightFrame, REDUCE);
     if (mode === 'select' && art()) art().caption(ctx, 'CHOOSE YOUR FIRST OPPONENT', (w / 2) | 0, 40);
   }
+  var pixiDynTex: any[] = [];
+  function clearPixi(stage?) {
+    if (stage) stage.removeChildren().forEach(function (child) { child.destroy({ children: true }); });
+    while (pixiDynTex.length) pixiDynTex.pop().destroy(true);
+  }
+  function drawBackdropPixi() {
+    var gfx = NEU.gfx, pixi = gfx.pixi, stage = gfx.root('exo');
+    var w = window.innerWidth || 800, h = window.innerHeight || 600;
+    clearPixi(stage);
+    if (!art() || !art().pixiContext) return;
+    var back = new pixi.Container(), fore = new pixi.Container();
+    stage.addChild(back, fore);
+    var paint = art().pixiContext(fore, back, pixiDynTex);
+    paint.fillStyle = '#06080C';
+    paint.fillRect(0, 0, w, h);
+    art().arena(paint, box, phase || 1, fightFrame, REDUCE);
+    if (mode === 'select') art().caption(paint, 'CHOOSE YOUR FIRST OPPONENT', (w / 2) | 0, 40);
+    gfx.present('exo', cv);
+  }
   function drawBackdrop() {
-    if (!inPixi && NEU.gfx && NEU.gfx.on('exo') && art() && art().paintPixi) {
-      var saved = ctx;
-      inPixi = true;
-      try {
-        art().paintPixi('exo', cv, function (pctx) {
-          ctx = pctx;
-          drawBackdropBody();
-        });
-      } finally {
-        inPixi = false;
-        ctx = saved;
-      }
-      return;
-    }
-    if (!ctx) return;
-    drawBackdropBody();
+    if (NEU.gfx && NEU.gfx.on('exo')) { drawBackdropPixi(); return; }
+    drawBackdrop2d();
   }
   function drawBar() {
     var barY = Math.max(8, (box.AY | 0) - 76), w = Math.min(480, box.AW | 0), ini = initialId && mechs[initialId];
@@ -425,10 +429,55 @@
       art().caption(ctx, capText, (box.AX + box.AW / 2) | 0, (box.AY + 16) | 0);
     }
   }
-  function drawBody() {
+  function drawPixi() {
+    var gfx = NEU.gfx, pixi = gfx.pixi, stage = gfx.root('exo');
+    var open, saved = ctx;
+    clearPixi(stage);
+    if (!art() || !art().pixiContext) return;
+    var back = new pixi.Container(), fore = new pixi.Container();
+    stage.addChild(back, fore);
+    var paint = art().pixiContext(fore, back, pixiDynTex);
+    ctx = paint;
+    try {
+      var w = window.innerWidth || 800, h = window.innerHeight || 600;
+      paint.fillStyle = '#06080C';
+      paint.fillRect(0, 0, w, h);
+      art().arena(paint, box, phase || 1, fightFrame, REDUCE);
+      if (mode === 'select') art().caption(paint, 'CHOOSE YOUR FIRST OPPONENT', (w / 2) | 0, 40);
+      clipArena(function () {
+        drawAtk();
+        if (NEU.exoCombos) {
+          if (NEU.exoCombos.drawPixi) NEU.exoCombos.drawPixi(paint.currentLayer());
+          else NEU.exoCombos.draw(paint);
+        }
+        if (mechs.thanatos.alive) {
+          open = ventsOpen();
+          drawThanatos(bodies.thanatos.x, bodies.thanatos.y, open);
+        }
+        if (mechs.ares.alive) drawAres(paint, bodies.ares.x, bodies.ares.y);
+        if (mechs.twins.alive) drawTwins(paint, bodies.twins.x, bodies.twins.y);
+      });
+      paint.flushBatch();
+      if (NEU.danmaku && NEU.danmaku.soul && NEU.danmaku.soul.drawPixi) NEU.danmaku.soul.drawPixi(fore, F.x, F.y, false);
+      else if (NEU.danmaku && NEU.danmaku.soul) NEU.danmaku.soul.draw(paint, F.x, F.y, false);
+      drawBar();
+      if (kit) kit.draw(paint);
+      paint.flushBatch();
+      var pm = initialId && mechs[initialId];
+      var hudOpts = { w: w, h: h, AY: box.AY, AH: box.AH, panelOnly: true,
+        hp: pm ? pm.hp : MAX, max: MAX, php: playerHp, pmax: 6, phase: phase || 1,
+        name: initialId ? LABEL[initialId] : 'exo mech' };
+      if (NEU.danmaku && NEU.danmaku.hudPixi) NEU.danmaku.hudPixi(fore, F, hudOpts);
+      else if (NEU.danmaku && NEU.danmaku.hud) NEU.danmaku.hud(paint, F, hudOpts);
+    } finally { ctx = saved; }
+    gfx.present('exo', cv);
+  }
+  function draw() {
     var open;
+    if (!ctx) return;
+    if (NEU.gfx && NEU.gfx.on('exo')) { drawPixi(); return; }
     ctx.imageSmoothingEnabled = false;
-    drawBackdropBody();
+    drawBackdrop2d();
     clipArena(function () {
       drawAtk();
       if (NEU.exoCombos) NEU.exoCombos.draw(ctx);
@@ -452,24 +501,6 @@
         php: playerHp, pmax: 6, phase: phase || 1,
         name: initialId ? LABEL[initialId] : 'exo mech' });
     }
-  }
-  function draw() {
-    if (NEU.gfx && NEU.gfx.on('exo') && art() && art().paintPixi) {
-      var saved = ctx;
-      inPixi = true;
-      try {
-        art().paintPixi('exo', cv, function (pctx) {
-          ctx = pctx;
-          drawBody();
-        });
-      } finally {
-        inPixi = false;
-        ctx = saved;
-      }
-      return;
-    }
-    if (!ctx) return;
-    drawBody();
   }
   function keysEl() {
     var list = document.getElementsByClassName('exo__keys');
@@ -598,17 +629,19 @@
     chooseHint(true);
     if (vulnEl) vulnEl.textContent = '';
     paintSel();
-    if (NEU.kernel) NEU.kernel.push('exo');
     layout();
     NEU.activeMinigame = 'exo';
     document.body.classList.add('is-playing');
+    if (NEU.kernel) NEU.kernel.push('exo');
+    if (NEU.gfx && NEU.gfx.on('exo') && mode === 'select') drawBackdrop();
     publish();
   }
   function close() {
     B.close('exo');
     mode = 'select';
-    if (NEU.gfx) NEU.gfx.release('exo');
     if (NEU.kernel && NEU.kernel.current() === 'exo') NEU.kernel.pop();
+    if (NEU.gfx) NEU.gfx.release('exo');
+    clearPixi();
     if (NEU.music && NEU.music.bossPhase) NEU.music.bossPhase('exo', -1);
     musicPhase = -1;
     wrap.hidden = true;

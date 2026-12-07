@@ -228,13 +228,26 @@
     NEU.save.flag('used_recall', 1);
     if (NEU.quest) NEU.quest.mark('a4_home');
     var api = E.api, cv = document.getElementById('engCanvas'), end = NEU.engineTrans && NEU.engineTrans.get('portal:recall');
-    var ringEl = null, strips = [], started = Date.now(), look = NEU.engineLook, drawPlayer = look && look.drawPlayer;
+    var ringEl = null, strips = [], started = Date.now(), look = NEU.engineLook, drawPlayer = look && look.drawPlayer, drawPlayerPixi = look && look.drawPlayerPixi;
     var ids = [], watch = 0, expect = where(), irisMs = 400;
+    /* the Pixi canvas gets its style from the scene's own cv every present, so the dim goes on the #eng wrapper */
+    var fx: any = document.getElementById('eng') || cv;
+    function rowsAt() {
+      var t = Date.now() - started;
+      return t < 1250 ? 18 : t < 1550 ? Math.ceil(18 * (1550 - t) / 300) : t < 2350 ? 0 : Math.min(18, Math.floor(18 * (t - 2350) / 300));
+    }
     if (drawPlayer && !reducedMotion()) look.drawPlayer = function (ctx, x, y, face, walked, moving, scale, now, extra) {
-      var t = Date.now() - started, rows = t < 1250 ? 18 : t < 1550 ? Math.ceil(18 * (1550 - t) / 300) : t < 2350 ? 0 : Math.min(18, Math.floor(18 * (t - 2350) / 300));
+      var rows = rowsAt();
       if (!rows) return;
       ctx.save(); ctx.beginPath(); ctx.rect(x - 12 * scale, y - 18 * scale, 24 * scale, rows * scale); ctx.clip();
       drawPlayer(ctx, x, y, face, walked, moving, scale, now, extra); ctx.restore();
+    };
+    if (drawPlayerPixi && !reducedMotion()) look.drawPlayerPixi = function (root, x, y, face, walked, moving, scale, now, extra) {
+      var rows = rowsAt();
+      if (!rows) return;
+      var P = NEU.gfx.pixi, grp = new P.Container(), m = new P.Graphics().rect(x - 12 * scale, y - 18 * scale, 24 * scale, rows * scale).fill(0xffffff);
+      grp.addChild(m); grp.mask = m; root.addChild(grp);
+      drawPlayerPixi(grp, x, y, face, walked, moving, scale, now, extra);
     };
     if (api && api.busy) api.busy(true);
     if (api && api.act) api.act('drink', 0.85);
@@ -245,8 +258,8 @@
       ids.forEach(clearTimeout); ids = [];
       clearInterval(watch);
       parts.forEach(drop); parts = [];
-      cv.style.transition = ''; cv.style.filter = '';
-      if (look) look.drawPlayer = drawPlayer;
+      fx.style.transition = ''; fx.style.filter = '';
+      if (look) { look.drawPlayer = drawPlayer; look.drawPlayerPixi = drawPlayerPixi; }
       if (api && api.busy) api.busy(false);
     }
     function at(ms, fn) {
@@ -277,7 +290,7 @@
     at(850, function () {
       ringEl = ring(onScreen());
       tween(ringEl, [{ transform: 'scale(.15)' }, { transform: 'scale(1)' }], 400);
-      cv.style.transition = 'filter 400ms'; cv.style.filter = 'brightness(.7)';
+      fx.style.transition = 'filter 400ms'; fx.style.filter = 'brightness(.7)';
     });
     at(1550, function () {
       var r = cv.getBoundingClientRect(), w = r.width / 6;
@@ -288,7 +301,7 @@
       }
     });
     at(1950, function () {
-      cv.style.transition = ''; cv.style.filter = '';
+      fx.style.transition = ''; fx.style.filter = '';
       home(0.4);
       var f = onScreen();   /* the ring comes along to the bed */
       ringEl.style.left = (f.x - 60) + 'px'; ringEl.style.top = (f.y - 60) + 'px';

@@ -279,13 +279,25 @@
     ringBuckets[key] = { cv: cv, r: key, sz: sz };
     return ringBuckets[key];
   }
+  /* Pixi path: a mounted, gated scene draws the rift into a child of NEU.gfx.top
+     (a dark rect replaces the box's CSS fill; the box's opacity fade becomes
+     container alpha). Without it the 2D canvas below is untouched. */
+  function pixiOn() { var G = NEU.gfx; return !!(G && G.mounted && G.on(G.mounted)); }
   function rift(cx, cy, done) {
     var box = document.createElement('div'), cv, c, SC = 4, W, H, R0 = 14, Rmax, t0, embers = [], i, last, entered = false, ocx, ocy;
+    var pix = pixiOn(), pbox: any = null, pring: any, parmC: any, parms: any[] = [], pshA: any[] = [], pshB: any[] = [], pemb: any[] = [];
     box.className = 'crack-rift';
     box.setAttribute('aria-hidden', 'true');
-    box.style.background = '#050008';
+    if (!pix) box.style.background = '#050008';
     document.body.appendChild(box);
-    function finish() { if (box.parentNode) box.parentNode.removeChild(box); }
+    function finish() {
+      if (pbox) {
+        try { pbox.destroy({ children: true }); } catch (e) {}
+        pbox = null;
+        if (NEU.gfx) try { NEU.gfx.release('crack'); } catch (e) {}
+      }
+      if (box.parentNode) box.parentNode.removeChild(box);
+    }
     function enter() { if (entered) return; entered = true; done(); }
     if (reducedMotion()) {
       box.style.background = '#12030A';
@@ -297,10 +309,24 @@
       return;
     }
     W = Math.max(80, Math.ceil(window.innerWidth / SC)); H = Math.max(60, Math.ceil(window.innerHeight / SC));
-    cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-    box.appendChild(cv);
-    try { c = cv.getContext('2d'); } catch (e) { c = null; }
-    if (!c) { window.setTimeout(function () { enter(); finish(); }, 400); return; }
+    if (pix) {
+      var G = NEU.gfx, P = G.pixi, mk = function (par, tint, a?) {
+        var sp = new P.Sprite(P.Texture.WHITE); sp.tint = tint; if (a !== undefined) sp.alpha = a; par.addChild(sp); return sp;
+      };
+      pbox = new P.Container(); G.top.addChild(pbox);
+      pbox.scale.set(SC * Math.min(window.devicePixelRatio || 1, 2));   /* rift px -> canvas px (contract: DPR cap 2) */
+      mk(pbox, 0x050008).setSize(W, H);
+      pring = new P.Sprite(); pring.anchor.set(0.5); pbox.addChild(pring);
+      parmC = new P.Container(); pbox.addChild(parmC);
+      for (i = 0; i < 280; i++) parms.push(mk(parmC, 0xFF2A3A));
+      for (i = 0; i < 8; i++) { pshA.push(mk(pbox, 0xAEB6C8)); pshB.push(mk(pbox, 0x6B7385)); }
+      for (i = 0; i < 48; i++) pemb.push(mk(pbox, 0xFFD0A0));
+    } else {
+      cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+      box.appendChild(cv);
+      try { c = cv.getContext('2d'); } catch (e) { c = null; }
+      if (!c) { window.setTimeout(function () { enter(); finish(); }, 400); return; }
+    }
     ocx = Math.round(cx / SC); ocy = Math.round(cy / SC);
     Rmax = Math.sqrt(W * W + H * H) / 2 + 24;
     for (i = 0; i < 48; i++) embers.push({ a: 0, rr: 0, life: 0, sp: 0, arm: 0 });
@@ -313,43 +339,69 @@
       /* move centre from crack to screen centre as it grows */
       ccx = ocx + (W / 2 - ocx) * Math.pow(k, 0.8);
       ccy = ocy + (H / 2 - ocy) * Math.pow(k, 0.8);
-      c.fillStyle = '#050008';
-      c.fillRect(0, 0, W, H);
-      /* baked ring set, animated by rotation + scale */
-      b = ringBucket(r);
-      sc = r / b.r;
+      /* Pixi context lost mid-run: fall back to the CSS cover so nothing shows through */
+      if (pbox && !NEU.gfx) { box.style.background = '#050008'; pbox = null; }
       rot = t * 0.00055;
-      c.save();
-      c.translate(ccx, ccy);
-      c.rotate(rot);
-      c.scale(sc, sc);
-      c.drawImage(b.cv, -b.sz / 2, -b.sz / 2);
-      c.restore();
-      /* 3-4 rotating spiral arms, #FF2A3A fading to transparent */
-      c.save();
-      c.translate(ccx, ccy);
-      c.rotate(rot);
-      for (j = 0; j < arms; j++) {
-        for (er = 0; er < 70; er++) {
-          rr = 6 + er * (r / 70);
-          if (rr > r - 2) break;
-          ang = j * (6.283 / arms) + er * 0.13;
-          ix = (Math.cos(ang) * rr) | 0; iy = (Math.sin(ang) * rr) | 0;
-          c.globalAlpha = Math.max(0, 0.75 - er * 0.01);
-          c.fillStyle = '#FF2A3A';
-          c.fillRect(ix, iy, er < 30 ? 2 : 1, er < 30 ? 2 : 1);
+      if (pbox) {
+        var G2 = NEU.gfx, pb = ringBucket(r), n = 0;
+        pring.texture = G2.texture('crack/ring/' + pb.r, function () { return pb.cv; });
+        pring.texture.source.scaleMode = 'nearest';
+        pring.position.set(ccx, ccy); pring.rotation = rot; pring.scale.set(r / pb.r);
+        parmC.position.set(ccx, ccy); parmC.rotation = rot;
+        for (j = 0; j < arms; j++) {
+          for (er = 0; er < 70; er++) {
+            rr = 6 + er * (r / 70);
+            if (rr > r - 2) break;
+            ang = j * (6.283 / arms) + er * 0.13;
+            parms[n].visible = true; parms[n].position.set((Math.cos(ang) * rr) | 0, (Math.sin(ang) * rr) | 0);
+            parms[n].setSize(er < 30 ? 2 : 1); parms[n].alpha = Math.max(0, 0.75 - er * 0.01); n++;
+          }
         }
-      }
-      c.globalAlpha = 1;
-      c.restore();
-      /* 6-10 chrome shards orbiting the rim */
-      for (j = 0; j < 8; j++) {
-        ang = j * 0.7854 - t * 0.0011 + rot;
-        rr = r - 2;
-        ix = (ccx + Math.cos(ang) * rr) | 0; iy = (ccy + Math.sin(ang) * rr) | 0;
-        c.fillStyle = j % 2 ? '#F4F6FF' : '#AEB6C8';
-        c.fillRect(ix, iy, 2, 2);
-        c.fillStyle = '#6B7385'; c.fillRect(ix + 1, iy, 1, 1);
+        for (; n < parms.length; n++) parms[n].visible = false;
+        for (j = 0; j < 8; j++) {
+          ang = j * 0.7854 - t * 0.0011 + rot;
+          ix = (ccx + Math.cos(ang) * (r - 2)) | 0; iy = (ccy + Math.sin(ang) * (r - 2)) | 0;
+          pshA[j].tint = j % 2 ? 0xF4F6FF : 0xAEB6C8; pshA[j].position.set(ix, iy); pshA[j].setSize(2);
+          pshB[j].position.set(ix + 1, iy); pshB[j].setSize(1);
+        }
+      } else if (c) {
+        c.fillStyle = '#050008';
+        c.fillRect(0, 0, W, H);
+        /* baked ring set, animated by rotation + scale */
+        b = ringBucket(r);
+        sc = r / b.r;
+        c.save();
+        c.translate(ccx, ccy);
+        c.rotate(rot);
+        c.scale(sc, sc);
+        c.drawImage(b.cv, -b.sz / 2, -b.sz / 2);
+        c.restore();
+        /* 3-4 rotating spiral arms, #FF2A3A fading to transparent */
+        c.save();
+        c.translate(ccx, ccy);
+        c.rotate(rot);
+        for (j = 0; j < arms; j++) {
+          for (er = 0; er < 70; er++) {
+            rr = 6 + er * (r / 70);
+            if (rr > r - 2) break;
+            ang = j * (6.283 / arms) + er * 0.13;
+            ix = (Math.cos(ang) * rr) | 0; iy = (Math.sin(ang) * rr) | 0;
+            c.globalAlpha = Math.max(0, 0.75 - er * 0.01);
+            c.fillStyle = '#FF2A3A';
+            c.fillRect(ix, iy, er < 30 ? 2 : 1, er < 30 ? 2 : 1);
+          }
+        }
+        c.globalAlpha = 1;
+        c.restore();
+        /* 6-10 chrome shards orbiting the rim */
+        for (j = 0; j < 8; j++) {
+          ang = j * 0.7854 - t * 0.0011 + rot;
+          rr = r - 2;
+          ix = (ccx + Math.cos(ang) * rr) | 0; iy = (ccy + Math.sin(ang) * rr) | 0;
+          c.fillStyle = j % 2 ? '#F4F6FF' : '#AEB6C8';
+          c.fillRect(ix, iy, 2, 2);
+          c.fillStyle = '#6B7385'; c.fillRect(ix + 1, iy, 1, 1);
+        }
       }
       /* embers stream inward along spiral, 48 of them */
       for (j = 0; j < embers.length; j++) {
@@ -366,13 +418,18 @@
         e.a += 0.55 * dt + (e.sp / Math.max(8, e.rr)) * dt * 0.12;
         ang = e.a + rot;
         ix = (ccx + Math.cos(ang) * e.rr) | 0; iy = (ccy + Math.sin(ang) * e.rr) | 0;
-        col = e.life > 0.55 ? '#FFD0A0' : '#FF6A3A';
-        c.fillStyle = col;
-        c.fillRect(ix, iy, e.life > 0.4 ? 2 : 1, e.life > 0.4 ? 2 : 1);
+        if (pbox) {
+          pemb[j].tint = e.life > 0.55 ? 0xFFD0A0 : 0xFF6A3A; pemb[j].position.set(ix, iy); pemb[j].setSize(e.life > 0.4 ? 2 : 1);
+        } else if (c) {
+          col = e.life > 0.55 ? '#FFD0A0' : '#FF6A3A';
+          c.fillStyle = col;
+          c.fillRect(ix, iy, e.life > 0.4 ? 2 : 1, e.life > 0.4 ? 2 : 1);
+        }
       }
       if (t >= GROW) {
         enter();
-        box.style.opacity = String(Math.max(0, 1 - (t - GROW) / FADE));
+        if (pbox) pbox.alpha = Math.max(0, 1 - (t - GROW) / FADE);
+        else box.style.opacity = String(Math.max(0, 1 - (t - GROW) / FADE));
       }
       if (t >= GROW + FADE) { finish(); return; }
       requestAnimationFrame(frame);

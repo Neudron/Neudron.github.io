@@ -58,6 +58,12 @@
       scale: scale, rot: rot, now: now, glowKeys: glowKeys
     });
   }
+  function spritePixi(root, key, x, y, scale, rot, now, glowKeys?) {
+    if (!NEU.sheetDrawPixi || !root) return false;
+    return NEU.sheetDrawPixi(root, key, x, y, {
+      scale: scale, rot: rot, now: now, glowKeys: glowKeys
+    });
+  }
 
   /* ── lifecycle ─────────────────────────────────────────────────── */
   function spawn() {
@@ -192,38 +198,29 @@
     }
   }
 
-  function drawPixi(container: import('pixi.js').Container, now: number) {
-    if (!container || !spawned || !NEU.gfx) return;
-    var pixi = NEU.gfx.pixi, i, d, s, g: any = null;
-    function getG() {
-      if (!g) { g = new pixi.Graphics(); container.addChild(g); }
-      return g;
-    }
+  function drawPixi(root, now) {
+    var gfx = NEU.gfx;
+    if (!gfx || !root || !spawned) return;
+    var pixi = gfx.pixi, i, d, s;
     for (i = 0; i < darts.length; i++) {
       d = darts[i];
-      if (NEU.sheetDrawPixi) {
-        g = null;
-        if (NEU.sheetDrawPixi(container, 'dart', d.x, d.y, {
-          scale: 0.5, rot: Math.atan2(d.vy, d.vx) + Math.PI / 2, now: now
-        })) continue;
+      if (!spritePixi(root, 'dart', d.x, d.y, 0.5, Math.atan2(d.vy, d.vx) + Math.PI / 2, now)) {
+        var dg = new pixi.Graphics();
+        dg.rect((d.x - d.r) | 0, (d.y - d.r) | 0, d.r * 2, d.r * 2).fill('#FF4A2A').stroke({ color: '#FFE0C0', width: 1 });
+        root.addChild(dg);
       }
-      getG().rect((d.x - d.r) | 0, (d.y - d.r) | 0, d.r * 2, d.r * 2)
-        .fill('#FF4A2A')
-        .stroke({ color: '#FFE0C0', width: 1 });
     }
     for (i = 0; i < seekers.length; i++) {
       s = seekers[i];
       var rot = Math.atan2(s.y - (AY + AH / 2), s.x - (AX + AW / 2));
-      getG().circle(s.x, s.y, 15)
-        .fill({ color: 0x000000, alpha: 0.55 })
-        .stroke({ color: '#FF8AA0', width: 2 });
-      if (NEU.sheetDrawPixi) {
-        g = null;
-        if (NEU.sheetDrawPixi(container, 'soulSeeker', s.x, s.y, {
-          scale: 0.7, rot: rot, now: now, glowKeys: ['soulSeekerGlow']
-        })) continue;
+      var rim = new pixi.Graphics();
+      rim.circle(s.x, s.y, 15).fill({ color: '#000000', alpha: 0.55 }).stroke({ color: '#FF8AA0', width: 2 });
+      root.addChild(rim);
+      if (!spritePixi(root, 'soulSeeker', s.x, s.y, 0.7, rot, now, ['soulSeekerGlow'])) {
+        var sg = new pixi.Graphics();
+        sg.rect((s.x - 12) | 0, (s.y - 12) | 0, 24, 24).fill('#E0405A');
+        root.addChild(sg);
       }
-      getG().rect((s.x - 12) | 0, (s.y - 12) | 0, 24, 24).fill('#E0405A');
     }
   }
 

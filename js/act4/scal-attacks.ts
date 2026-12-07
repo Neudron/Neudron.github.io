@@ -219,6 +219,42 @@
     }
     ctx.globalAlpha = 1;
   }
+  function twinFlarePixi(root, x, y, s, rot, a, p?) {
+    var gfx = NEU.gfx;
+    if (!gfx || !root || a <= 0) return;
+    p = p || BEAM_PAL.brim;
+    var im = flareImg(p);
+    if (!im) return;
+    var palKey = p === BEAM_PAL.soul ? 'soul' : 'brim';
+    var tex = gfx.texture('scal/flare/' + palKey, function () { return im; });
+    for (var i = 0; i < 2; i++) {
+      var sp = new gfx.pixi.Sprite(tex);
+      sp.anchor.set(0.5, 0.5);
+      sp.position.set(x, y);
+      sp.rotation = i ? -rot : rot;
+      sp.width = s * 2.6;
+      sp.height = s * 1.1;
+      sp.alpha = a;
+      sp.blendMode = 'add';
+      root.addChild(sp);
+    }
+  }
+  function dashedLinePixi(g, x0, y0, x1, y1, dash, gap) {
+    var dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy);
+    if (len <= 0) return;
+    var ux = dx / len, uy = dy / len, d = 0, step = dash + gap;
+    while (d < len) {
+      var e = Math.min(len, d + dash);
+      g.moveTo(x0 + ux * d, y0 + uy * d).lineTo(x0 + ux * e, y0 + uy * e);
+      d += step;
+    }
+  }
+  function dashedRectPixi(g, x, y, w, h, dash, gap) {
+    dashedLinePixi(g, x, y, x + w, y, dash, gap);
+    dashedLinePixi(g, x + w, y, x + w, y + h, dash, gap);
+    dashedLinePixi(g, x + w, y + h, x, y + h, dash, gap);
+    dashedLinePixi(g, x, y + h, x, y, dash, gap);
+  }
   /* drawn first in draw(): the blackout, then the ramped warnings, then the
      tracked bullets' bloom and 6-tap afterimages (offset -v * i * 0.56 f) */
   function drawCeilMarks(ctx) {
@@ -232,6 +268,20 @@
       }
     }
     ctx.restore();
+  }
+  function drawCeilMarksPixi(root) {
+    var gfx = NEU.gfx;
+    if (!gfx || !root) return;
+    var y = A.AY + A.AH - G.ceil.C, xs = [A.AX - 14, A.AX + A.AW + 14], i, j, x;
+    var g = new gfx.pixi.Graphics();
+    for (i = 0; i < 2; i++) {
+      x = xs[i];
+      for (j = 0; j < 2; j++) {
+        g.moveTo(x - 6, y - 14 + j * 8).lineTo(x, y - 8 + j * 8).lineTo(x + 6, y - 14 + j * 8);
+      }
+    }
+    g.stroke({ color: '#4A7BFF', width: 2, cap: 'butt', join: 'miter' });
+    root.addChild(g);
   }
   function drawFx(ctx) {
     var F = G.fx, i, w, t, fade, op = ctx.globalCompositeOperation, L = beamLen(), c, s, m, sp, rot, n, wk, wn;
@@ -297,18 +347,10 @@
       if (w.vy) { ctx.save(); ctx.translate(0, w.vy * (G.fr - w.t0)); }
       /* the gradient depends only on the line and its quantised ramp, so it is
          built once per (line, 1/16 step) and reused, not made per line per frame */
-      var tq = Math.round(t * 16) / 16, fq = Math.round(fade * 16) / 16, gk = w.x + ',' + w.y + ',' + ex + ',' + ey + ',' + tq + ',' + fq;
-      var grMap = ctx.__isPixi ? (F.gradPixi || (F.gradPixi = {})) : F.grad;
-      var gr = grMap[gk];
+      var tq = Math.round(t * 16) / 16, fq = Math.round(fade * 16) / 16, gk = w.x + ',' + w.y + ',' + ex + ',' + ey + ',' + tq + ',' + fq, gr = F.grad[gk];
       if (!gr && ctx.createLinearGradient) {
-        if (ctx.__isPixi) {
-          if ((F.gnPixi || 0) >= 256) { grMap = F.gradPixi = {}; F.gnPixi = 0; }
-          F.gnPixi = (F.gnPixi || 0) + 1;
-        } else {
-          if (F.gn >= 256) { grMap = F.grad = {}; F.gn = 0; }
-          F.gn++;
-        }
-        gr = grMap[gk] = ctx.createLinearGradient(w.x, w.y, ex, ey);
+        if (F.gn >= 256) { F.grad = {}; F.gn = 0; }
+        gr = F.grad[gk] = ctx.createLinearGradient(w.x, w.y, ex, ey); F.gn++;
         gr.addColorStop(0, 'rgba(' + rampRGB(0.45 + 0.55 * tq) + ',' + ((0.3 + 0.7 * tq) * fq).toFixed(2) + ')');
         gr.addColorStop(1, 'rgba(' + rampRGB(0.45 + 0.55 * tq) + ',' + (0.85 * fq).toFixed(2) + ')');
       }
@@ -354,6 +396,131 @@
     ctx.globalCompositeOperation = op;
     ctx.lineCap = 'butt'; ctx.lineWidth = 1;
   }
+  function drawFxPixi(root) {
+    var gfx = NEU.gfx, F = G.fx, i, w, t, fade, L = beamLen(), c, s, m, sp, rot, n, wk, wn;
+    if (!gfx || !root || !F) return;
+    var pixi = gfx.pixi;
+    F.dark += (F.darkTo - F.dark) * 0.08;
+    if (F.dark > 0.01) {
+      root.addChild(new pixi.Graphics().rect(A.AX, A.AY, A.AW, A.AH).fill({ color: '#000000', alpha: Number(F.dark.toFixed(2)) }));
+    }
+    for (wk = 0, wn = 0; wk < F.warn.length; wk++) if (G.fr - F.warn[wk].at < F.warn[wk].life) F.warn[wn++] = F.warn[wk];
+    F.warn.length = wn;
+    for (i = 0; i < F.warn.length; i++) {
+      w = F.warn[i];
+      t = clamp((G.fr - w.at) / Math.max(1, w.life), 0, 1);
+      fade = clamp((1 - t) / 0.22, 0, 1) * clamp(t / 0.14, 0, 1);
+      c = rampRGB(0.45 + 0.55 * t);
+      if (w.kind === 'rect') {
+        if (fade <= 0) continue;
+        var rg = new pixi.Graphics();
+        if (w.safe) {
+          dashedRectPixi(rg, w.x, w.y, w.w, w.h, 8, 6);
+          rg.stroke({ color: '#5FF2FF', width: 2, alpha: fade });
+        } else {
+          rg.rect(w.x, w.y, w.w, w.h)
+            .fill({ color: 'rgb(' + c + ')', alpha: (w.fillA || 0.2) * fade })
+            .stroke({ color: 'rgb(' + c + ')', alpha: 0.85 * fade, width: w.lw || 2 });
+        }
+        rg.blendMode = 'add';
+        root.addChild(rg);
+        continue;
+      }
+      if (w.kind === 'fan') {
+        if (fade <= 0) continue;
+        var fg = new pixi.Graphics();
+        if (!w.safe) {
+          fg.moveTo(w.x, w.y).arc(w.x, w.y, w.r, w.a0, w.a1).closePath()
+            .fill({ color: 'rgb(' + c + ')', alpha: 0.16 * fade });
+        }
+        var x1 = w.x + Math.cos(w.a0) * w.r, y1 = w.y + Math.sin(w.a0) * w.r;
+        var x2 = w.x + Math.cos(w.a1) * w.r, y2 = w.y + Math.sin(w.a1) * w.r;
+        if (w.safe) {
+          dashedLinePixi(fg, w.x, w.y, x1, y1, 8, 6);
+          dashedLinePixi(fg, w.x, w.y, x2, y2, 8, 6);
+          fg.stroke({ color: '#5FF2FF', width: 2, alpha: fade });
+        } else {
+          fg.moveTo(w.x, w.y).lineTo(x1, y1).moveTo(w.x, w.y).lineTo(x2, y2)
+            .stroke({ color: 'rgb(' + c + ')', width: 2, alpha: 0.85 * fade });
+        }
+        fg.blendMode = 'add';
+        root.addChild(fg);
+        continue;
+      }
+      if (w.r !== undefined) {
+        if (fade <= 0) continue;
+        var cg = new pixi.Graphics();
+        if (w.rFill) cg.circle(w.x, w.y, w.r).fill({ color: 'rgb(' + c + ')', alpha: 0.15 * fade });
+        cg.circle(w.x, w.y, w.r * (1.6 - 0.6 * t))
+          .stroke({ color: 'rgb(' + c + ')', alpha: Math.max(0.5, 0.25 + 0.75 * t) * fade, width: Math.max(2, (w.w || 2) * t * 2) });
+        cg.blendMode = 'add';
+        root.addChild(cg);
+        continue;
+      }
+      var lenW = w.len || L;
+      var dy = w.vy ? w.vy * (G.fr - w.t0) : 0;
+      var ex = w.x + Math.cos(w.a) * lenW, ey = w.y + Math.sin(w.a) * lenW;
+      var tq = Math.round(t * 16) / 16, fq = Math.round(fade * 16) / 16;
+      var core = Math.max(3, (w.w || 2) * (1.2 + 1.8 * t));
+      if (w.bw && fade > 0) {
+        var bwg = new pixi.Graphics();
+        bwg.rect(0, -w.bw, lenW, 2 * w.bw).fill({ color: 'rgb(' + c + ')', alpha: Number((0.18 * fade).toFixed(3)) });
+        bwg.position.set(w.x, w.y + dy);
+        bwg.rotation = w.a;
+        bwg.blendMode = 'add';
+        root.addChild(bwg);
+      }
+      if (fade > 0) {
+        var ug = new pixi.Graphics();
+        ug.moveTo(w.x, w.y + dy).lineTo(ex, ey + dy)
+          .stroke({ color: '#000000', alpha: 0.55 * fade, width: core + 4, cap: 'round' });
+        root.addChild(ug);
+      }
+      if (fq > 0) {
+        var warnTex = gfx.texture('scal/warn-grad/' + tq, function () {
+          var cv2 = document.createElement('canvas'); cv2.width = 128; cv2.height = 1;
+          var x2d = cv2.getContext('2d'), gr2 = x2d.createLinearGradient(0, 0, 128, 0);
+          var rgb = rampRGB(0.45 + 0.55 * tq);
+          gr2.addColorStop(0, 'rgba(' + rgb + ',' + (0.3 + 0.7 * tq).toFixed(2) + ')');
+          gr2.addColorStop(1, 'rgba(' + rgb + ',0.85)');
+          x2d.fillStyle = gr2; x2d.fillRect(0, 0, 128, 1);
+          return cv2;
+        });
+        var wsp = new pixi.Sprite(warnTex);
+        wsp.anchor.set(0, 0.5);
+        wsp.position.set(w.x, w.y + dy);
+        wsp.rotation = w.a;
+        wsp.width = lenW;
+        wsp.height = core;
+        wsp.alpha = fq;
+        wsp.blendMode = 'add';
+        root.addChild(wsp);
+      }
+    }
+    for (wk = 0, wn = 0; wk < F.mine.length; wk++) {
+      m = F.mine[wk];
+      if (m.fuse > 0 && m.x > A.AX - 40 && m.x < A.AX + A.AW + 40 && m.y > A.AY - 40 && m.y < A.AY + A.AH + 40) F.mine[wn++] = m;
+    }
+    F.mine.length = wn;
+    if (F.mine.length > 240) F.mine.splice(0, F.mine.length - 240);
+    n = F.mine.length > 80 ? 0 : (rm() ? 2 : 3);
+    for (i = 0; i < F.mine.length; i++) {
+      m = F.mine[i];
+      sp = Math.hypot(m.vx, m.vy);
+      rot = Math.atan2(m.vy, m.vx);
+      s = m.k === 2 || m.k === 3 || m.k === 5 ? 22 : 12;
+      if (m.k === 5) {
+        var mg = new pixi.Graphics();
+        mg.circle(m.x, m.y, 14).stroke({ color: '#FFB070', width: 2 });
+        mg.blendMode = 'add';
+        root.addChild(mg);
+      }
+      for (var j = n; j >= 1; j--) {
+        twinFlarePixi(root, m.x - m.vx * j * 0.56 / 60 * 2, m.y - m.vy * j * 0.56 / 60 * 2, s * (1 - j / (n + 2)), rot, 0.4 * (1 - j / (n + 1)));
+      }
+      twinFlarePixi(root, m.x, m.y, s * (1 + Math.min(1, sp / 400) * 0.3), rot + G.fr * 0.05, 0.9);
+    }
+  }
   function rm() { return !!(NEU.juice && NEU.juice.reduced); }
 
   /* ── beams, eyes, cross: shared bits (WotG pass) ──────────────────
@@ -394,6 +561,19 @@
     }
     ctx.globalAlpha = 1;
     ctx.globalCompositeOperation = op;
+  }
+  function drawSparksPixi(root) {
+    var gfx = NEU.gfx, P = G.fx && G.fx.parts, i, p, u, d;
+    if (!gfx || !root || !P || !P.length) return;
+    var sg = new gfx.pixi.Graphics(), any = false;
+    for (i = P.length - 1; i >= 0; i--) {
+      p = P[i]; u = (G.fr - p.at) / p.life;
+      if (u >= 1 || u < 0) { P.splice(i, 1); continue; }
+      d = (1 - Math.pow(0.95, G.fr - p.at)) / 0.05 / 60;
+      sg.rect((p.x + p.vx * d) | 0, (p.y + p.vy * d) | 0, 2, 2).fill({ color: BRIM[p.c], alpha: 1 - u });
+      any = true;
+    }
+    if (any) { sg.blendMode = 'add'; root.addChild(sg); }
   }
   /* where a ray from (x, y) at angle a leaves the arena */
   function rayTip(x, y, a) {
@@ -2621,7 +2801,7 @@
     /* the WotG kit for the bodies boss-scal and the set-pieces run: one
        palette, ramped warnings, ramped shots, the shake budget, cues */
     kit: {
-      BRIM: BRIM, rampRGB: rampRGB, twinFlare: twinFlare, teleT: teleT,
+      BRIM: BRIM, rampRGB: rampRGB, twinFlare: twinFlare, twinFlarePixi: twinFlarePixi, teleT: teleT,
       warn: function (o) { return G ? warn(o) : o; },
       shotRamp: function (x, y, a, sp, k, o) { return G ? shotRamp(x, y, a, sp, k, o) : null; },
       ringRamp: function (x, y, n, sp, a0, gapAt, gapN) { if (G) ringRamp(x, y, n, sp, a0, gapAt, gapN); },
@@ -2666,9 +2846,38 @@
         drawSparks(ctx);
       } finally { ctx.restore(); }
     },
-    drawPixi: function (container: import('pixi.js').Container) {
-      if (!G || !container || !NEU.gfx) return;
-      NEU.scalAtk.draw(makePixiCtx(container));
+    drawPixi: function (root) {
+      var gfx = NEU.gfx;
+      if (!gfx || !root || !G) return;
+      var pixi = gfx.pixi, i, t, L = beamLen();
+      var clip = new pixi.Container();
+      var mask = new pixi.Graphics().rect(A.AX, A.AY, A.AW, A.AH).fill(0xffffff);
+      clip.addChild(mask);
+      clip.mask = mask;
+      root.addChild(clip);
+      drawFxPixi(clip);
+      for (i = 0; i < G.tele.length; i++) {
+        t = G.tele[i];
+        var k = Math.sin(Math.PI * (G.fr - t.at) / t.life), c = Math.cos(t.a), sn = Math.sin(t.a);
+        var tw = Math.max(3, t.bw ? t.bw * 2 * 0.35 : 3), tg = Math.round(lerp(0x6A, 0xE0, k)), tb = Math.round(lerp(0x50, 0xC0, k));
+        if (t.bw) {
+          var bwg = new pixi.Graphics();
+          bwg.rect(0, -t.bw, t.len || L, 2 * t.bw).fill({ color: '#FF3C28', alpha: Number((0.18 * k).toFixed(3)) });
+          bwg.position.set(t.x, t.y);
+          bwg.rotation = t.a;
+          clip.addChild(bwg);
+        }
+        var lg = new pixi.Graphics();
+        lg.moveTo(t.x - c * L, t.y - sn * L).lineTo(t.x + c * L, t.y + sn * L)
+          .stroke({ color: '#000000', alpha: 0.6, width: tw + 4 });
+        lg.moveTo(t.x - c * L, t.y - sn * L).lineTo(t.x + c * L, t.y + sn * L)
+          .stroke({ color: 'rgb(255,' + tg + ',' + tb + ')', width: tw });
+        clip.addChild(lg);
+      }
+      if (G.beam) beamPixi(clip, G.beam);
+      drawNewPixi(clip);
+      drawEyesPixi(clip);
+      drawSparksPixi(clip);
     },
     /* what lives OUTSIDE the arena (the stage card, the ceiling's chevrons):
        boss-scal calls this after its vignette, which would paint over them */
@@ -2681,9 +2890,9 @@
       if (!G) return;
       if (G.ceil) drawCeilMarks(ctx);
     },
-    drawOuterPixi: function (container: import('pixi.js').Container) {
-      if (!G || !container || !NEU.gfx) return;
-      NEU.scalAtk.drawOuter(makePixiCtx(container));
+    drawOuterPixi: function (root) {
+      if (!G || !root) return;
+      if (G.ceil) drawCeilMarksPixi(root);
     }
   };
 
@@ -2712,6 +2921,29 @@
   }
   function glowAt(ctx, x, y, r, col, a) {
     if (NEU.danmaku && NEU.danmaku.glow) NEU.danmaku.glow(ctx, x, y, r, col, a);
+  }
+  function glowAtPixi(root, x, y, r, col, a) {
+    if (NEU.danmaku && NEU.danmaku.glowPixi) NEU.danmaku.glowPixi(root, x, y, r, col, a);
+  }
+  function glowLinePixi(g, x0, y0, x1, y1, k, core) {
+    var cols = ['#961018', '#FF4624', '#FFBE8C', '#FFFFFF'];
+    var alphas = [0.35 * k, 0.5 * k, 0.85 * k, 0.9 * k];
+    var ws = [core * 5, core * 2.6, core * 1.2, Math.max(1, core * 0.45)];
+    for (var l = 0; l < 4; l++) {
+      g.moveTo(x0, y0).lineTo(x1, y1).stroke({ color: cols[l], alpha: alphas[l], width: ws[l], cap: 'round' });
+    }
+  }
+  function glowSegsPixi(g, segs, k, core) {
+    var cols = ['#961018', '#FF4624', '#FFBE8C', '#FFFFFF'];
+    var alphas = [0.35 * k, 0.5 * k, 0.85 * k, 0.9 * k];
+    var ws = [core * 5, core * 2.6, core * 1.2, Math.max(1, core * 0.45)];
+    for (var l = 0; l < 4; l++) {
+      for (var j = 0; j < segs.length; j++) {
+        var sg = segs[j];
+        g.moveTo(sg.x0, sg.y0).lineTo(sg.x1, sg.y1);
+      }
+      g.stroke({ color: cols[l], alpha: alphas[l], width: ws[l], cap: 'round' });
+    }
   }
   function drawNew(ctx) {
     var i, j, h, bo, l, r, u, sg, k, half, ca, sa, op = ctx.globalCompositeOperation;
@@ -2858,6 +3090,145 @@
     }
     ctx.lineCap = 'butt';
   }
+  function drawNewPixi(root) {
+    var gfx = NEU.gfx;
+    if (!gfx || !root) return;
+    var pixi = gfx.pixi, i, j, h, bo, l, r, u, sg, k, half, ca, sa;
+    var desp = !!G.desp;
+    if (G.box) {
+      var bb = G.box, bg = new pixi.Graphics();
+      bg.rect(A.AX, A.AY, A.AW, bb.y - A.AY)
+        .rect(A.AX, bb.y + bb.h, A.AW, A.AY + A.AH - bb.y - bb.h)
+        .rect(A.AX, bb.y, bb.x - A.AX, bb.h)
+        .rect(bb.x + bb.w, bb.y, A.AX + A.AW - bb.x - bb.w, bb.h)
+        .fill({ color: '#280006', alpha: 0.72 });
+      root.addChild(bg);
+      var wa = 0.3 + 0.1 * Math.sin(G.fr * 0.21);
+      var fg = new pixi.Graphics();
+      fg.moveTo(bb.x, bb.y).lineTo(bb.x + bb.w, bb.y)
+        .moveTo(bb.x, bb.y + bb.h).lineTo(bb.x + bb.w, bb.y + bb.h)
+        .moveTo(bb.x, bb.y).lineTo(bb.x, bb.y + bb.h)
+        .moveTo(bb.x + bb.w, bb.y).lineTo(bb.x + bb.w, bb.y + bb.h)
+        .stroke({ color: '#FF3C1E', alpha: wa, width: 12, cap: 'round' });
+      fg.blendMode = 'add';
+      root.addChild(fg);
+      root.addChild(new pixi.Graphics().rect(bb.x | 0, bb.y | 0, bb.w | 0, bb.h | 0)
+        .stroke({ color: '#FFB070', width: 2 }));
+    }
+    drawBluePixi(root);
+    for (i = 0; i < G.hexes.length; i++) {
+      h = G.hexes[i];
+      u = Math.min(1, (G.fr - h.at) / h.life);
+      var hr = Math.max(2, 80 * (1 - u));
+      root.addChild(new pixi.Graphics().circle(h.x, h.y, hr).fill({ color: '#FF281E', alpha: 0.06 + 0.18 * u }));
+      var hg = new pixi.Graphics().circle(h.x, h.y, hr).stroke({ color: '#FF5A28', alpha: 0.5, width: 6 });
+      hg.blendMode = 'add';
+      root.addChild(hg);
+      root.addChild(new pixi.Graphics().circle(h.x, h.y, hr).stroke({ color: '#FFD0A0', width: 2 }));
+      if (u > 0.8) glowAtPixi(root, h.x, h.y, 28, '#FF6A3A', (u - 0.8) * 4);
+    }
+    if (G.lanes) {
+      var lw = A.AW / 10, ln = G.lanes;
+      var lng = new pixi.Graphics();
+      lng.rect(A.AX + ln.s * lw, A.AY, lw * (ln.n || 2), A.AH)
+         .fill({ color: '#78FFA0', alpha: G.fr - ln.at < 40 ? 0.22 : 0.08 });
+      lng.rect((A.AX + ln.s * lw) | 0, A.AY, 2, A.AH)
+         .rect((A.AX + (ln.s + (ln.n || 2)) * lw - 2) | 0, A.AY, 2, A.AH)
+         .fill({ color: '#A0FFBE', alpha: 0.7 });
+      root.addChild(lng);
+    }
+    for (i = 0; i < G.bolts.length; i++) {
+      bo = G.bolts[i];
+      if (G.fr < bo.at) {
+        k = 1 - (bo.at - G.fr) / 36;
+        var btg = new pixi.Graphics();
+        for (j = 0; j < bo.segs.length; j++) {
+          sg = bo.segs[j];
+          btg.moveTo(sg.x0, sg.y0).lineTo(sg.x1, sg.y1).stroke({ color: '#000000', alpha: 0.45, width: 5, cap: 'round' });
+          btg.moveTo(sg.x0, sg.y0).lineTo(sg.x1, sg.y1).stroke({ color: '#FF2828', alpha: 0.25 + 0.5 * k, width: 3, cap: 'round' });
+        }
+        root.addChild(btg);
+        continue;
+      }
+      k = Math.max(0, 1 - (G.fr - bo.at) / 15);
+      var bgg = new pixi.Graphics();
+      glowSegsPixi(bgg, bo.segs, 0.4 + 0.6 * k, 3);
+      bgg.blendMode = 'add';
+      root.addChild(bgg);
+      sg = bo.segs[bo.segs.length - 1];
+      if (sg && k > 0.5) glowAtPixi(root, sg.x1, sg.y1, 26, '#FFD0A0', k);
+      if (i === 0) glowAtPixi(root, bo.x, bo.y, 64, desp ? '#FFFFFF' : '#FF6A3A', 0.6 * k);
+    }
+    for (i = 0; i < G.lasers.length; i++) {
+      l = G.lasers[i];
+      sg = laserSeg(l);
+      if (!sg) continue;
+      if (G.fr < l.at) {
+        k = clamp(1 - (l.at - G.fr) / 30, 0, 1);
+        var lwg = new pixi.Graphics();
+        lwg.moveTo(sg.x0, sg.y0).lineTo(sg.x1, sg.y1).stroke({ color: '#FF3C28', alpha: 0.2 + 0.16 * k, width: 14, cap: 'round' });
+        lwg.moveTo(sg.x0, sg.y0).lineTo(sg.x1, sg.y1).stroke({ color: '#000000', alpha: 0.5, width: 7, cap: 'round' });
+        lwg.moveTo(sg.x0, sg.y0).lineTo(sg.x1, sg.y1)
+           .stroke({ color: 'rgb(255,' + (90 + (150 * k | 0)) + ',70)', alpha: 0.8 + 0.2 * Math.sin(G.fr * 0.3), width: 3, cap: 'round' });
+        root.addChild(lwg);
+      } else {
+        var lgg = new pixi.Graphics();
+        glowLinePixi(lgg, sg.x0, sg.y0, sg.x1, sg.y1, 1, 4);
+        lgg.blendMode = 'add';
+        root.addChild(lgg);
+      }
+    }
+    for (i = SCARS.length - 1; i >= 0; i--) {
+      r = SCARS[i];
+      u = (G.fr - r.at) / 120;
+      if (u >= 1 || G.fr < r.at - 40) { SCARS.splice(i, 1); continue; }
+      if (u < 0) continue;
+      var scg = new pixi.Graphics();
+      scg.moveTo(r.x1, r.y1).lineTo(r.x2, r.y2).stroke({ color: '#5A0A10', alpha: 0.55 * (1 - u), width: 3, cap: 'round' });
+      scg.moveTo(r.x1, r.y1).lineTo(r.x2, r.y2).stroke({ color: '#FF783C', alpha: 0.25 * (1 - u), width: 1, cap: 'round' });
+      root.addChild(scg);
+    }
+    for (i = 0; i < G.rend.length; i++) {
+      r = G.rend[i];
+      ca = Math.cos(r.ang); sa = Math.sin(r.ang);
+      if (r.phase === 'tele') {
+        var g = Math.min(1, r.t / 54);
+        half = Math.hypot(A.AW, A.AH) * g;
+        k = 0.55 + 0.35 * Math.sin(r.t * 0.21);
+        var rx0 = r.cx - ca * half, ry0 = r.cy - sa * half, rx1 = r.cx + ca * half, ry1 = r.cy + sa * half;
+        var rtg = new pixi.Graphics();
+        rtg.moveTo(rx0, ry0).lineTo(rx1, ry1).stroke({ color: '#FF3040', alpha: 0.10 + 0.12 * g, width: 24, cap: 'round' });
+        rtg.moveTo(rx0, ry0).lineTo(rx1, ry1).stroke({ color: '#000000', alpha: 0.5, width: 7 + Math.round(3 * g), cap: 'round' });
+        rtg.moveTo(rx0, ry0).lineTo(rx1, ry1).stroke({ color: '#FF3040', alpha: k, width: 3 + Math.round(3 * g), cap: 'round' });
+        rtg.moveTo(rx0, ry0).lineTo(rx1, ry1).stroke({ color: '#FFE6E6', alpha: 0.6 * g, width: 2, cap: 'round' });
+        root.addChild(rtg);
+        continue;
+      }
+      if (!r.scar) {
+        r.scar = true;
+        SCARS.push({ x1: r.x1, y1: r.y1, x2: r.x2, y2: r.y2, at: G.fr + 30 });
+      }
+      k = Math.max(0.35, 1 - r.t / 30);
+      var rrg = new pixi.Graphics();
+      rrg.moveTo(r.x1, r.y1).lineTo(r.x2, r.y2).stroke({ color: '#A01018', alpha: 0.45 * k, width: 40, cap: 'round' });
+      rrg.moveTo(r.x1, r.y1).lineTo(r.x2, r.y2).stroke({ color: '#FF461E', alpha: 0.6 * k, width: 22, cap: 'round' });
+      rrg.moveTo(r.x1, r.y1).lineTo(r.x2, r.y2).stroke({ color: '#FFC896', alpha: 0.9 * k, width: 12, cap: 'round' });
+      rrg.moveTo(r.x1, r.y1).lineTo(r.x2, r.y2).stroke({ color: '#FFFFFF', width: 5, cap: 'round' });
+      for (j = 0; j < 28; j++) {
+        var s = ((j * 0.618) % 1 - 0.5) * Math.hypot(A.AW, A.AH);
+        var d = (4 + r.t * (1.2 + (j % 5) * 0.5)) * (j % 2 ? 1 : -1);
+        rrg.rect((r.cx + ca * s - sa * d) | 0, (r.cy + sa * s + ca * d - r.t * 0.4) | 0, 2 + (j % 2), 2 + (j % 2))
+           .fill({ color: '#FFAA50', alpha: k });
+      }
+      rrg.blendMode = 'add';
+      root.addChild(rrg);
+    }
+    for (i = 0; i < G.after.length; i++) {
+      var af = G.after[i];
+      k = 1 - (G.fr - af.at) / 24;
+      if (k > 0) glowAtPixi(root, af.x, af.y, 30, '#FF3A2A', 0.45 * k);
+    }
+  }
   /* The blue section and the fire columns. Ledges: a dark slab with a
      pale-blue top edge. Lava: the floor glows and blinks through its 40 f
      warning, then burns (a hot band, a white crust line, bubbles). The
@@ -2979,6 +3350,144 @@
       boneRect(ctx, b.x, b.y0, b.y1, b.w, hi ? '143,216,255' : '255,154,74', 1, hi ? 2 : 1);
     }
   }
+  function boneRectPixi(root, x, y0, y1, w, rgb, a, knobs) {
+    var pixi = NEU.gfx.pixi, h = Math.max(1, y1 - y0) | 0, xi = Math.round(x), col = 'rgb(' + rgb + ')';
+    var ag = new pixi.Graphics();
+    ag.rect(xi - w - 6, y0 | 0, 2 * w + 12, h).fill({ color: col, alpha: Number((0.16 * a).toFixed(2)) });
+    ag.rect(xi - w - 2, y0 | 0, 2 * w + 4, h).fill({ color: col, alpha: Number((0.35 * a).toFixed(2)) });
+    ag.blendMode = 'add';
+    root.addChild(ag);
+    var g = new pixi.Graphics();
+    g.rect(xi - w, y0 | 0, 2 * w, h).fill({ color: col, alpha: Number(a.toFixed(2)) });
+    g.rect(xi - 1, y0 | 0, 2, h).fill({ color: '#FFFAF0', alpha: Number((0.9 * a).toFixed(2)) });
+    if (knobs & 1) {
+      g.rect(xi - w - 3, y0 | 0, 2 * w + 6, 5).fill({ color: col, alpha: Number(a.toFixed(2)) });
+      g.rect(xi - w - 1, (y0 | 0) + 1, 2 * w + 2, 2).fill({ color: '#FFFAF0', alpha: Number((0.8 * a).toFixed(2)) });
+    }
+    if (knobs & 2) {
+      g.rect(xi - w - 3, (y1 | 0) - 5, 2 * w + 6, 5).fill({ color: col, alpha: Number(a.toFixed(2)) });
+      g.rect(xi - w - 1, (y1 | 0) - 4, 2 * w + 2, 2).fill({ color: '#FFFAF0', alpha: Number((0.8 * a).toFixed(2)) });
+    }
+    root.addChild(g);
+  }
+  function drawBluePixi(root) {
+    var gfx = NEU.gfx;
+    if (!gfx || !root) return;
+    var pixi = gfx.pixi, i, b, t, rgb, u, bot = A.AY + A.AH, pl = NEU.scalSoul && NEU.scalSoul.platforms;
+    var blue = NEU.scalSoul && NEU.scalSoul.mode && NEU.scalSoul.mode() === 'blue';
+    if (blue) {
+      var flg = new pixi.Graphics();
+      flg.rect(A.AX, bot - 24, A.AW, 24).fill({ color: '#3C6BFF', alpha: 0.10 });
+      flg.rect(A.AX, bot - 48, A.AW, 24).fill({ color: '#3C6BFF', alpha: 0.06 });
+      flg.rect(A.AX, bot - 2, A.AW, 2).fill({ color: '#8FD8FF', alpha: 0.55 });
+      root.addChild(flg);
+    }
+    for (i = 0; pl && i < pl.length; i++) {
+      b = pl[i];
+      var pg = new pixi.Graphics();
+      pg.rect(b.x | 0, b.y | 0, b.w | 0, 8).fill({ color: '#0A0E1E', alpha: 0.92 });
+      pg.rect(b.x | 0, b.y | 0, b.w | 0, 2).fill('#8FD8FF');
+      pg.rect(b.x | 0, (b.y | 0) + 8, 2, 6).rect((b.x + b.w - 2) | 0, (b.y | 0) + 8, 2, 6).fill({ color: '#8FD8FF', alpha: 0.35 });
+      root.addChild(pg);
+      var pgg = new pixi.Graphics().rect((b.x | 0) - 2, (b.y | 0) - 4, (b.w | 0) + 4, 4).fill({ color: '#5AA0E6', alpha: 0.18 });
+      pgg.blendMode = 'add';
+      root.addChild(pgg);
+    }
+    for (i = 0; i < G.lava.length; i++) {
+      b = G.lava[i];
+      if (G.fr < b.at) {
+        t = 1 - (b.at - G.fr) / 40;
+        u = (G.fr >> 3) % 2 ? 1 : 0.6;
+        root.addChild(new pixi.Graphics().rect(b.x0 | 0, bot - 6, (b.x1 - b.x0) | 0, 6)
+          .fill({ color: 'rgb(' + rampRGB(t * 0.7) + ')', alpha: Number(((0.25 + 0.5 * t) * u).toFixed(2)) }));
+        if (G.fr % 4 === 0) sparks(b.x0 + Math.random() * (b.x1 - b.x0), bot - 4, 1, -Math.PI / 2, 0.6, 90);
+        continue;
+      }
+      var lvg = new pixi.Graphics();
+      lvg.rect(b.x0 | 0, bot - 30, (b.x1 - b.x0) | 0, 30).fill({ color: '#FF3A1A', alpha: 0.22 });
+      lvg.rect(b.x0 | 0, bot - 18, (b.x1 - b.x0) | 0, 18).fill({ color: '#FF3A1A', alpha: 0.30 });
+      lvg.blendMode = 'add';
+      root.addChild(lvg);
+      var lvb = new pixi.Graphics();
+      lvb.rect(b.x0 | 0, bot - 12, (b.x1 - b.x0) | 0, 12).fill('#5A0000');
+      lvb.rect(b.x0 | 0, bot - 12, (b.x1 - b.x0) | 0, 7).fill('#C0140A');
+      lvb.rect(b.x0 | 0, bot - 12, (b.x1 - b.x0) | 0, 2).fill('#FF9A4A');
+      for (var q = b.x0 + ((G.fr * 3) % 24); q < b.x1; q += 24) {
+        lvb.rect(q | 0, bot - 11 - ((Math.sin(q * 0.3 + G.fr * 0.2) * 2) | 0), 2, 2);
+      }
+      lvb.fill('#FFF0D0');
+      root.addChild(lvb);
+    }
+    if (G.ceil) {
+      var c = G.ceil, y = bot - c.C;
+      if (G.fr < c.at) {
+        t = 1 - (c.at - G.fr) / 36;
+        var cg = new pixi.Graphics();
+        cg.rect(A.AX, A.AY, A.AW, y - A.AY).fill({ color: '#5A0000', alpha: Number((0.25 * t).toFixed(2)) });
+        var cc = 'rgb(' + rampRGB(t) + ')', ca = Number((0.4 + 0.6 * t).toFixed(2));
+        for (var dx = A.AX; dx < A.AX + A.AW; dx += 16) cg.rect(dx | 0, (y - 2) | 0, 10, 2);
+        cg.fill({ color: cc, alpha: ca });
+        root.addChild(cg);
+      } else {
+        root.addChild(new pixi.Graphics().rect(A.AX, A.AY, A.AW, y - A.AY).fill({ color: '#280006', alpha: tune().ceilVeil }));
+        var cag = new pixi.Graphics();
+        cag.rect(A.AX, (y - 10) | 0, A.AW, 10).fill({ color: '#FF3A1A', alpha: 0.30 });
+        cag.rect(A.AX, (y - 4) | 0, A.AW, 4).fill({ color: '#FF9A4A', alpha: 0.35 });
+        cag.blendMode = 'add';
+        root.addChild(cag);
+        var cb = new pixi.Graphics();
+        cb.rect(A.AX, (y - 2) | 0, A.AW, 2).fill('#4A7BFF');
+        for (var dq = A.AX + ((G.fr * 2) % 40); dq < A.AX + A.AW; dq += 40) cb.rect(dq | 0, (y + (G.fr + dq) % 12) | 0, 2, 3);
+        cb.fill('#FF9A4A');
+        root.addChild(cb);
+      }
+    }
+    for (i = 0; i < G.bones.length; i++) {
+      b = G.bones[i];
+      var hi = b.kind === 'high', col = b.kind === 'geyser' || b.kind === 'pillar';
+      if (G.fr < b.at) {
+        if (b.at - G.fr > (col ? 60 : 24)) continue;
+        t = 1 - (b.at - G.fr) / (col ? 60 : 24);
+        if (col) {
+          var bg2 = new pixi.Graphics();
+          bg2.rect((b.x - b.w) | 0, b.y0 | 0, (2 * b.w) | 0, (b.y1 - b.y0) | 0)
+             .fill({ color: 'rgb(' + rampRGB(t * 0.8) + ')', alpha: Number((0.22 + 0.4 * t).toFixed(2)) });
+          bg2.rect((b.x - b.w) | 0, b.y0 | 0, 2, (b.y1 - b.y0) | 0)
+             .rect((b.x + b.w - 2) | 0, b.y0 | 0, 2, (b.y1 - b.y0) | 0)
+             .fill({ color: 'rgb(' + rampRGB(t) + ')', alpha: Number((0.55 + 0.4 * t).toFixed(2)) });
+          root.addChild(bg2);
+          continue;
+        }
+        rgb = hi ? iceRGB(t) : rampRGB(t);
+        var ex = b.side > 0 ? A.AX + 8 : A.AX + A.AW - 8, cy = hi ? b.y1 + 12 : b.y0 - 14, k;
+        boneRectPixi(root, ex, b.y0, b.y1, b.w, rgb, 0.25 + 0.35 * t, hi ? 2 : 1);
+        var chg = new pixi.Graphics();
+        for (k = 0; k < 3; k++) {
+          var cx = ex + b.side * (18 + k * 12);
+          for (var cj = -2; cj <= 2; cj++) chg.rect((cx - b.side * 3 * Math.abs(cj)) | 0, (cy + cj * 3) | 0, 3, 3);
+        }
+        chg.fill({ color: 'rgb(' + rgb + ')', alpha: Number((((G.fr >> 2) % 2 ? 1 : 0.5) * (0.4 + 0.6 * t)).toFixed(2)) });
+        root.addChild(chg);
+        continue;
+      }
+      if (col) {
+        u = Math.min(1, (G.fr - b.at) / 6) * Math.min(1, (b.end - G.fr) / 8);
+        var top = b.y1 - (b.y1 - b.y0) * Math.min(1, (G.fr - b.at) / 5);
+        boneRectPixi(root, b.x + ((G.fr % 4) < 2 ? 0 : 1), top, b.y1, b.w - 2 + ((G.fr >> 1) % 2), b.kind === 'pillar' ? '255,58,26' : '255,154,74', 0.85 * u, 0);
+        var sc = rm() ? 0 : (G.fr * 3) % 16, ty, fg2 = new pixi.Graphics(), hasT = false;
+        for (ty = (b.y1 | 0) - 32 + sc; ty > top; ty -= 16) {
+          fg2.rect((b.x - b.w + 2) | 0, ty, 3, 8).rect((b.x + b.w - 5) | 0, ty + 8, 3, 8)
+             .fill({ color: '#460602', alpha: Number((0.45 * u).toFixed(2)) });
+          fg2.rect((b.x - 5) | 0, ty + 3, 3, 9).rect((b.x + 3) | 0, ty + 11, 3, 7)
+             .fill({ color: '#FFD678', alpha: Number((0.7 * u).toFixed(2)) });
+          hasT = true;
+        }
+        if (hasT) root.addChild(fg2);
+        continue;
+      }
+      boneRectPixi(root, b.x, b.y0, b.y1, b.w, hi ? '143,216,255' : '255,154,74', 1, hi ? 2 : 1);
+    }
+  }
   /* the three EyeLock / ArcingEyeStarbursts eyes: each attack keeps them in
      its st.p.eyes; a combo keeps them on a sub-state (st.p.a / st.p.b).
      Only a combo does that: any other attack's p.a / p.b is skipped.
@@ -3017,6 +3526,32 @@
     }
     ctx.globalCompositeOperation = op;
   }
+  function drawEyesPixi(root) {
+    var gfx = NEU.gfx;
+    if (!gfx || !root || !cur) return;
+    var s = cur.st, sets = [], i, k, e, t;
+    if (s.p.eyes) sets.push(s.p.eyes);
+    if (s.p.a && s.p.a.p && s.p.a.p.eyes) sets.push(s.p.a.p.eyes);
+    if (s.p.b && s.p.b.p && s.p.b.p.eyes) sets.push(s.p.b.p.eyes);
+    if (!sets.length) return;
+    var g = new gfx.pixi.Graphics();
+    for (i = 0; i < sets.length; i++) for (k = 0; k < sets[i].length; k++) {
+      e = sets[i][k];
+      if (G.thin && k === 1) continue;
+      if (e.l) t = G.fr < e.lock ? 0 : (G.fr < e.l.at ? (G.fr - e.lock) / 60 : (G.fr < e.l.end ? 1 : 0));
+      else t = e.at ? clamp(1 - (e.at - G.fr) / 60, 0, 1) : 0;
+      if (t <= 0) {
+        g.circle(e.x, e.y, 8).fill({ color: '#1A0000', alpha: 0.85 });
+        g.moveTo(e.x - 5, e.y).lineTo(e.x + 5, e.y).stroke({ color: '#5A0000', alpha: 0.6, width: 2 });
+        continue;
+      }
+      g.circle(e.x, e.y, 8).fill({ color: '#5A0000', alpha: 0.95 });
+      var r = 3 + 3.5 * clamp(t, 0, 1);
+      g.circle(e.x, e.y, r).fill({ color: '#FF3A1A', alpha: Number((0.35 + 0.6 * t).toFixed(2)) });
+      g.circle(e.x, e.y, r * 0.5).fill({ color: '#FFF0D0', alpha: Number((0.45 + 0.5 * t).toFixed(2)) });
+    }
+    root.addChild(g);
+  }
   function liveRift() {
     for (var i = G ? G.rend.length - 1 : -1; i >= 0; i--)
       if (G.rend[i].phase === 'rift') return G.rend[i];
@@ -3047,12 +3582,11 @@
      reduced motion an fx palette is steady: no scroll, no wobble, no spin,
      no sparks. Nothing here flashes the screen. */
   function beamGrad(ctx, p, i, a, len) {
-    var prop = ctx.__isPixi ? 'gp' : 'g';
-    var C = p[prop] || (p[prop] = { n: 0 }), k = i + ':' + a + ':' + len, g = C[k], rgb;
+    var C = p.g || (p.g = { n: 0 }), k = i + ':' + a + ':' + len, g = C[k], rgb;
     if (g) return g;
     rgb = p.rgb[i].join();
     if (!ctx.createLinearGradient) return 'rgba(' + rgb + ',' + a + ')';
-    if (C.n >= 64) { C = p[prop] = { n: 0 }; }
+    if (C.n >= 64) { C = p.g = { n: 0 }; }
     g = C[k] = ctx.createLinearGradient(0, 0, len, 0); C.n++;
     g.addColorStop(0, 'rgba(' + rgb + ',' + a + ')'); g.addColorStop(1, 'rgba(' + rgb + ',' + (a * 0.25).toFixed(2) + ')');
     return g;
@@ -3142,231 +3676,125 @@
     }
     ctx.lineCap = 'butt'; ctx.lineWidth = 1;
   }
-  var pixiImgIds = new WeakMap(), pixiImgNext = 0, pixiSubTex = new Map();
-  function makePixiCtx(root: import('pixi.js').Container) {
-    var gfx = NEU.gfx, pixi = gfx.pixi, parent: any = root, stack: any[] = [];
-    var gfxG: any = null, gfxBlend = 'normal', pathOps: any[] = [], lineDash: number[] = [];
-    function flushGfx() { gfxG = null; }
-    function getGfx() {
-      var blend = ctx.globalCompositeOperation === 'lighter' ? 'add' : 'normal';
-      if (!gfxG || gfxG.parent !== parent || gfxBlend !== blend) {
-        gfxG = new pixi.Graphics();
-        if (blend === 'add') gfxG.blendMode = 'add';
-        gfxBlend = blend;
-        parent.addChild(gfxG);
-      }
-      return gfxG;
-    }
-    function replay(g, ops) {
-      if (ops.length === 1 && ops[0].op === 'arc' && Math.abs(ops[0].a1 - ops[0].a0) >= Math.PI * 2 - 1e-4) {
-        g.circle(ops[0].x, ops[0].y, ops[0].r);
-        return;
-      }
-      for (var i = 0; i < ops.length; i++) {
-        var o = ops[i];
-        if (o.op === 'moveTo') g.moveTo(o.x, o.y);
-        else if (o.op === 'lineTo') g.lineTo(o.x, o.y);
-        else if (o.op === 'arc') g.arc(o.x, o.y, o.r, o.a0, o.a1, !!o.ccw);
-        else if (o.op === 'rect') g.rect(o.x, o.y, o.w, o.h);
-        else if (o.op === 'close') g.closePath();
-      }
-    }
-    function drawDashedSeg(g, x0, y0, x1, y1, dash) {
-      var dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy);
-      if (len <= 0) return;
-      var ux = dx / len, uy = dy / len, pos = 0, di = 0, on = true;
-      while (pos < len) {
-        var step = dash[di % dash.length] || 4, next = Math.min(len, pos + step);
-        if (on) g.moveTo(x0 + ux * pos, y0 + uy * pos).lineTo(x0 + ux * next, y0 + uy * next);
-        pos = next; di++; on = !on;
-      }
-    }
-    function strokeDashed(g, ops, dash) {
-      var cx = 0, cy = 0, sx = 0, sy = 0;
-      for (var i = 0; i < ops.length; i++) {
-        var o = ops[i];
-        if (o.op === 'moveTo') { cx = sx = o.x; cy = sy = o.y; }
-        else if (o.op === 'lineTo') { drawDashedSeg(g, cx, cy, o.x, o.y, dash); cx = o.x; cy = o.y; }
-        else if (o.op === 'close') { drawDashedSeg(g, cx, cy, sx, sy, dash); cx = sx; cy = sy; }
-        else if (o.op === 'rect') {
-          drawDashedSeg(g, o.x, o.y, o.x + o.w, o.y, dash);
-          drawDashedSeg(g, o.x + o.w, o.y, o.x + o.w, o.y + o.h, dash);
-          drawDashedSeg(g, o.x + o.w, o.y + o.h, o.x, o.y + o.h, dash);
-          drawDashedSeg(g, o.x, o.y + o.h, o.x, o.y, dash);
-        } else if (o.op === 'arc') {
-          g.arc(o.x, o.y, o.r, o.a0, o.a1, !!o.ccw);
-        }
-      }
-    }
-    var ctx: any = {
-      __isPixi: true,
-      fillStyle: '#000000', strokeStyle: '#000000', globalAlpha: 1,
-      globalCompositeOperation: 'source-over', lineWidth: 1, lineCap: 'butt', lineJoin: 'miter',
-      imageSmoothingEnabled: false,
-      save: function () {
-        stack.push({
-          parent: parent, fillStyle: ctx.fillStyle, strokeStyle: ctx.strokeStyle,
-          globalAlpha: ctx.globalAlpha, globalCompositeOperation: ctx.globalCompositeOperation,
-          lineWidth: ctx.lineWidth, lineCap: ctx.lineCap, lineJoin: ctx.lineJoin,
-          lineDash: lineDash.slice()
-        });
-      },
-      restore: function () {
-        flushGfx();
-        var s = stack.pop();
-        if (!s) return;
-        parent = s.parent; ctx.fillStyle = s.fillStyle; ctx.strokeStyle = s.strokeStyle;
-        ctx.globalAlpha = s.globalAlpha; ctx.globalCompositeOperation = s.globalCompositeOperation;
-        ctx.lineWidth = s.lineWidth; ctx.lineCap = s.lineCap; ctx.lineJoin = s.lineJoin;
-        lineDash = s.lineDash;
-      },
-      translate: function (x, y) {
-        flushGfx();
-        var c = new pixi.Container();
-        c.position.set(x, y);
-        parent.addChild(c);
-        parent = c;
-      },
-      rotate: function (a) {
-        flushGfx();
-        var c = new pixi.Container();
-        c.rotation = a;
-        parent.addChild(c);
-        parent = c;
-      },
-      scale: function (sx, sy) {
-        flushGfx();
-        var c = new pixi.Container();
-        c.scale.set(sx, sy);
-        parent.addChild(c);
-        parent = c;
-      },
-      setLineDash: function (arr) { lineDash = arr ? arr.slice() : []; },
-      beginPath: function () { pathOps = []; },
-      closePath: function () { pathOps.push({ op: 'close' }); },
-      moveTo: function (x, y) { pathOps.push({ op: 'moveTo', x: x, y: y }); },
-      lineTo: function (x, y) { pathOps.push({ op: 'lineTo', x: x, y: y }); },
-      arc: function (x, y, r, a0, a1, ccw) { pathOps.push({ op: 'arc', x: x, y: y, r: r, a0: a0, a1: a1, ccw: ccw }); },
-      rect: function (x, y, w, h) { pathOps.push({ op: 'rect', x: x, y: y, w: w, h: h }); },
-      clip: function () {
-        if (!pathOps.length) return;
-        flushGfx();
-        var mask = new pixi.Graphics();
-        replay(mask, pathOps);
-        mask.fill(0xffffff);
-        var clipped = new pixi.Container();
-        parent.addChild(clipped, mask);
-        clipped.mask = mask;
-        parent = clipped;
-      },
-      fillRect: function (x, y, w, h) {
-        if (!w || !h) return;
-        if (w < 0) { x += w; w = -w; }
-        if (h < 0) { y += h; h = -h; }
-        getGfx().rect(x, y, w, h).fill({ color: ctx.fillStyle, alpha: ctx.globalAlpha });
-      },
-      strokeRect: function (x, y, w, h) {
-        var g = getGfx();
-        if (lineDash.length) {
-          strokeDashed(g, [{ op: 'rect', x: x, y: y, w: w, h: h }], lineDash);
-        } else {
-          g.rect(x, y, w, h);
-        }
-        g.stroke({ color: ctx.strokeStyle, width: ctx.lineWidth, alpha: ctx.globalAlpha, cap: ctx.lineCap, join: ctx.lineJoin });
-      },
-      fill: function () {
-        if (!pathOps.length) return;
-        var g = getGfx();
-        replay(g, pathOps);
-        g.fill({ color: ctx.fillStyle, alpha: ctx.globalAlpha });
-      },
-      stroke: function () {
-        if (!pathOps.length) return;
-        if (ctx.strokeStyle && ctx.strokeStyle.__grad === 'linear') {
-          var gr = ctx.strokeStyle, c0 = gr.stops[0][1], c1 = gr.stops[gr.stops.length - 1][1];
-          var tex = gfx.texture('scal/lg/' + c0 + '/' + c1, function () {
-            var cv = document.createElement('canvas'); cv.width = 64; cv.height = 1;
-            var g2 = cv.getContext('2d'), lg = g2.createLinearGradient(0, 0, 64, 0);
-            lg.addColorStop(0, c0); lg.addColorStop(1, c1);
-            g2.fillStyle = lg; g2.fillRect(0, 0, 64, 1);
-            return cv;
-          });
-          flushGfx();
-          var cx = 0, cy = 0;
-          for (var i = 0; i < pathOps.length; i++) {
-            var o = pathOps[i];
-            if (o.op === 'moveTo') { cx = o.x; cy = o.y; }
-            else if (o.op === 'lineTo') {
-              var dx = o.x - cx, dy = o.y - cy, len = Math.hypot(dx, dy);
-              if (len > 0) {
-                var sp = new pixi.Sprite(tex);
-                sp.anchor.set(0, 0.5); sp.position.set(cx, cy);
-                sp.rotation = Math.atan2(dy, dx);
-                sp.width = len; sp.height = ctx.lineWidth; sp.alpha = ctx.globalAlpha;
-                if (ctx.globalCompositeOperation === 'lighter') sp.blendMode = 'add';
-                parent.addChild(sp);
-              }
-              cx = o.x; cy = o.y;
-            }
-          }
-          return;
-        }
-        var g = getGfx();
-        if (lineDash.length) strokeDashed(g, pathOps, lineDash);
-        else replay(g, pathOps);
-        g.stroke({ color: ctx.strokeStyle, width: ctx.lineWidth, alpha: ctx.globalAlpha, cap: ctx.lineCap, join: ctx.lineJoin });
-      },
-      createLinearGradient: function (x0, y0, x1, y1) {
-        return { __grad: 'linear', x0: x0, y0: y0, x1: x1, y1: y1, stops: [],
-          addColorStop: function (o, c) { this.stops.push([o, c]); } };
-      },
-      drawImage: function (source) {
-        if (!source) return;
-        if (typeof HTMLImageElement !== 'undefined' && source instanceof HTMLImageElement && (!source.complete || !source.naturalWidth)) return;
-        var args = Array.prototype.slice.call(arguments, 1);
-        var natW = source.naturalWidth || source.width, natH = source.naturalHeight || source.height;
-        if (!natW || !natH) return;
-        var sx = 0, sy = 0, sw = natW, sh = natH, dx, dy, dw, dh;
-        if (args.length === 2) { dx = args[0]; dy = args[1]; dw = sw; dh = sh; }
-        else if (args.length === 4) { dx = args[0]; dy = args[1]; dw = args[2]; dh = args[3]; }
-        else { sx = args[0]; sy = args[1]; sw = args[2]; sh = args[3]; dx = args[4]; dy = args[5]; dw = args[6]; dh = args[7]; }
-        if (sw <= 0 || sh <= 0 || !dw || !dh) return;
-        flushGfx();
-        var id = pixiImgIds.get(source);
-        if (!id) { id = ++pixiImgNext; pixiImgIds.set(source, id); }
-        var baseTex = gfx.texture('scal/img/' + id, function () {
-          if (typeof HTMLCanvasElement !== 'undefined' && source instanceof HTMLCanvasElement) return source;
-          var cv = document.createElement('canvas'); cv.width = natW; cv.height = natH;
-          cv.getContext('2d').drawImage(source, 0, 0);
-          return cv;
-        });
-        baseTex.source.scaleMode = 'nearest';
-        var tex = baseTex;
-        if (sx !== 0 || sy !== 0 || sw !== baseTex.width || sh !== baseTex.height) {
-          var sk = id + ':' + sx + ',' + sy + ',' + sw + ',' + sh;
-          tex = pixiSubTex.get(sk);
-          if (!tex || tex.source.destroyed) {
-            tex = new pixi.Texture({ source: baseTex.source, frame: new pixi.Rectangle(sx, sy, sw, sh) });
-            pixiSubTex.set(sk, tex);
-          }
-        }
-        var sp = new pixi.Sprite(tex);
-        sp.position.set(dx, dy); sp.width = dw; sp.height = dh; sp.alpha = ctx.globalAlpha;
-        if (ctx.globalCompositeOperation === 'lighter') sp.blendMode = 'add';
-        parent.addChild(sp);
-      }
-    };
-    return ctx;
-  }
-
-  NEU.scalBeam = {
-    draw: drawBeam,
-    drawPixi: function (container: import('pixi.js').Container, x0, y0, ang, len, w, t, phase, pal, free?) {
-      if (!container || !NEU.gfx) return;
-      drawBeam(makePixiCtx(container), x0, y0, ang, len, w, t, phase, pal, free);
-    }
-  };
+  NEU.scalBeam = { draw: drawBeam, drawPixi: drawBeamPixi };
   function beam(ctx, b) {
     drawBeam(ctx, b.x, b.y, b.a, b.len, b.w || 1, b.on === undefined ? 1 : clamp((G.fr - b.on) / 16, 0, 1), 'fire', 'brim');
+  }
+  function beamGradTex(p, palKey, i) {
+    return NEU.gfx.texture('scal/beam-grad/' + palKey + '/' + i, function () {
+      var c = document.createElement('canvas'); c.width = 256; c.height = 1;
+      var x = c.getContext('2d'), gr = x.createLinearGradient(0, 0, 256, 0), rgb = p.rgb[i].join();
+      gr.addColorStop(0, 'rgba(' + rgb + ',1)');
+      gr.addColorStop(1, 'rgba(' + rgb + ',0.25)');
+      x.fillStyle = gr; x.fillRect(0, 0, 256, 1);
+      return c;
+    });
+  }
+  function drawBeamPixi(root, x0, y0, ang, len, w, t, phase, pal, free?) {
+    var gfx = NEU.gfx;
+    if (!gfx || !root) return;
+    var pixi = gfx.pixi, p = BEAM_PAL[pal] || BEAM_PAL.brim, palKey = p === BEAM_PAL.soul ? 'soul' : 'brim', calm = rm();
+    var clk = p.fx && !calm && typeof performance !== 'undefined' ? performance.now() / 1000 : 0;
+    var fr = G ? G.fr : 0, tp = free ? { x: x0 + Math.cos(ang) * len, y: y0 + Math.sin(ang) * len } : rayTip(x0, y0, ang), i, s, k = 1, D = len, im;
+    len = len | 0;
+    if (p.fx) D = Math.min(len, Math.hypot(tp.x - x0, tp.y - y0));
+    var bc = new pixi.Container();
+    bc.position.set(x0, y0);
+    bc.rotation = ang;
+    root.addChild(bc);
+    if (phase === 'charge') {
+      var e = Math.min(1, t / 0.25);
+      var csp = new pixi.Sprite(beamGradTex(p, palKey, 4));
+      csp.anchor.set(0, 0.5);
+      csp.width = D * e * e;
+      csp.height = Math.max(1, (1 + 3 * t) * w);
+      csp.alpha = 0.9 * Math.min(1, t / 0.08) * 0.9;
+      csp.blendMode = 'add';
+      bc.addChild(csp);
+      twinFlarePixi(root, x0, y0, (8 + 16 * t) * w + 4, clk * 3, 0.6 * t, p);
+      return;
+    }
+    var u = phase === 'fade' ? 1 : t;
+    if (phase === 'fade') k = 1 - clamp(t, 0, 1);
+    s = (Math.sin(Math.pow(u, 1.3) * Math.PI / 2) + 0.3 * Math.sin(u * Math.PI)) * w * k;
+    if (clk) s *= 1 + 0.05 * Math.sin(clk * 14);
+    if (p.fx && (im = glowImg(p))) {
+      var gtex = gfx.texture('scal/beam-glow/' + palKey, function () { return im; });
+      var gsp = new pixi.Sprite(gtex);
+      gsp.position.set(0, -40 * s);
+      gsp.width = D; gsp.height = 80 * s;
+      gsp.alpha = k; gsp.blendMode = 'add';
+      bc.addChild(gsp);
+    }
+    var layers = [[1, 0.7, 46 * s], [3, 0.5, 22 * s], [4, 0.7, 10 * s], [5, 0.95, Math.max(1, 4 * s)]];
+    for (i = 0; i < layers.length; i++) {
+      var L = layers[i];
+      if (L[2] <= 0 || D <= 0) continue;
+      var lsp = new pixi.Sprite(beamGradTex(p, palKey, L[0]));
+      lsp.anchor.set(0, 0.5);
+      lsp.width = D; lsp.height = L[2];
+      lsp.alpha = L[1] * k; lsp.blendMode = 'add';
+      bc.addChild(lsp);
+    }
+    if (p.fx && s > 0.15 && D > 1) {
+      var stg = new pixi.Graphics();
+      var stCol = 'rgb(' + p.rgb[5].join() + ')';
+      for (i = 0; i < 9; i++) stg.rect(((i * 137 + clk * 540) % D) | 0, (((i * 5) % 9 - 4) * s * 1.6) | 0, 22, 2);
+      stg.fill({ color: stCol, alpha: 0.5 * k });
+      stg.blendMode = 'add';
+      bc.addChild(stg);
+    }
+    if (p.fx) {
+      var ex = x0 + Math.cos(ang) * D, ey = y0 + Math.sin(ang) * D;
+      twinFlarePixi(root, x0, y0, 34 * s + 6, clk * 3.6, 0.9 * k, p);
+      twinFlarePixi(root, ex, ey, 40 * s + 8, -clk * 4.8, 0.95 * k, p);
+      if (clk && s > 0.15) {
+        var spg = new pixi.Graphics(), spCol = 'rgb(' + p.rgb[4].join() + ')';
+        for (i = 0; i < 8; i++) {
+          var q = ang + Math.PI + ((i * 0.37 + clk * 2.1) % 1) * 1.8 - 0.9, d = (clk * 70 + i * 11) % 26;
+          spg.rect((ex + Math.cos(q) * d) | 0, (ey + Math.sin(q) * d) | 0, 2, 2);
+        }
+        spg.fill(spCol);
+        spg.blendMode = 'add';
+        root.addChild(spg);
+      }
+    } else {
+      twinFlarePixi(root, x0, y0, 34 * s + 6, fr * 0.06, 0.9);
+      twinFlarePixi(root, tp.x, tp.y, 20 * s + 4, -fr * 0.08, 0.8);
+    }
+    var mid = !p.fx && NEU.sheetReady && NEU.sheetReady(NEU.sheets.scalRay);
+    var end = mid && NEU.sheetReady(NEU.sheets.scalRayEnd);
+    if (mid && s > 0.3) {
+      var rc = new pixi.Container();
+      rc.position.set(x0 | 0, y0 | 0);
+      rc.rotation = ang - Math.PI / 2;
+      rc.alpha = Math.min(1, s / w);
+      var midTex = gfx.texture('shared/sheets/' + NEU.sheets.scalRay.src + '/0/0/26/30', function () {
+        var c2 = document.createElement('canvas'); c2.width = 26; c2.height = 30;
+        c2.getContext('2d').drawImage(mid, 0, 0, 26, 30, 0, 0, 26, 30);
+        return c2;
+      });
+      for (var y = 0; y < len; y += 15) {
+        var msp = new pixi.Sprite(midTex);
+        msp.position.set(-6 * w, y);
+        msp.width = 13 * w; msp.height = 15;
+        rc.addChild(msp);
+      }
+      if (end) {
+        var endTex = gfx.texture('shared/sheets/' + NEU.sheets.scalRayEnd.src + '/0/0/26/22', function () {
+          var c3 = document.createElement('canvas'); c3.width = 26; c3.height = 22;
+          c3.getContext('2d').drawImage(end, 0, 0, 26, 22, 0, 0, 26, 22);
+          return c3;
+        });
+        var esp = new pixi.Sprite(endTex);
+        esp.position.set(-6 * w, len);
+        esp.width = 13 * w; esp.height = 11;
+        rc.addChild(esp);
+      }
+      root.addChild(rc);
+    }
+  }
+  function beamPixi(root, b) {
+    drawBeamPixi(root, b.x, b.y, b.a, b.len, b.w || 1, b.on === undefined ? 1 : clamp((G.fr - b.on) / 16, 0, 1), 'fire', 'brim');
   }
 }());

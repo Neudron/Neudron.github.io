@@ -68,7 +68,8 @@ import { attachPolt } from './polt';
         api.mounted = name;
         root(name).visible = true;
       }
-      if (app.canvas.width !== cv.width || app.canvas.height !== cv.height) app.renderer.resize(cv.width, cv.height);
+      /* the attribute copy above already set canvas.width, so compare the renderer's own size */
+      if (app.renderer.width !== cv.width || app.renderer.height !== cv.height) app.renderer.resize(cv.width, cv.height);
       app.canvas.style.cssText = cv.style.cssText;
       const transform = cv.getContext('2d')?.getTransform();
       if (transform) root(name).setFromMatrix(new pixi.Matrix(transform.a, transform.b, transform.c, transform.d, transform.e, transform.f));

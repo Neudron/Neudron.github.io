@@ -150,11 +150,13 @@
       paintShape(ctx, tele, current ? current.f : 0, false);
       paintShape(ctx, haz, current ? current.f : 0, true);
     },
-    drawPixi: function (container, sceneName) {
-      var c = NEU.exoArt && NEU.exoArt.pixiContext ? NEU.exoArt.pixiContext(container, sceneName || 'exo') : null;
-      if (!c) return;
-      NEU.exoCombos.draw(c);
-      if (c.flush) c.flush();
+    drawPixi: function (container) {
+      var A = NEU.exoArt, c;
+      if (!NEU.gfx || !container || !A || !A.pixiContext) return;
+      c = A.pixiContext(container);
+      if (pair && live) tether(c);
+      paintShape(c, tele, current ? current.f : 0, false);
+      paintShape(c, haz, current ? current.f : 0, true);
     }
   };
 })();

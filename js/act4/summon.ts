@@ -196,7 +196,7 @@
   function bake(key, x0, y0, w, h, paint) {
     var b = bakes[key];
     if (b) return b;
-    b = bakes[key] = { cv: null, tin: null, col: null, x0: x0, y0: y0, w: w, h: h, paint: paint };
+    b = bakes[key] = { key: key, cv: null, tin: null, col: null, x0: x0, y0: y0, w: w, h: h, paint: paint };
     try {
       var c = mkc(w, h), x = c.getContext && c.getContext('2d');
       if (x && x.drawImage) { paint(x, -x0, -y0, 1, '#FFFFFF'); b.cv = c; }
@@ -1152,6 +1152,7 @@
     raf = 0;
     if (cv && cv.parentNode) cv.parentNode.removeChild(cv);
     cv = null; g = null;
+    pdrop();
   }
   /* embers come off the fires: braziers, the altar, the cracks */
   /* (gutters too: 6.5,3.8 / 14.5,3.8 / 6,10 / 15,10 are where they run) */
@@ -1188,7 +1189,14 @@
     var dt = lastNow ? Math.min(0.05, (now - lastNow) / 1000) : 0;
     lastNow = now;
     if (api && !run) dread(dt);
-    paint(now, dt);
+    if (pixiOn()) {
+      if (cv.style.display !== 'none') { cv.style.display = 'none'; g.clearRect(0, 0, cv.width, cv.height); }
+      paintPixi(now, dt);
+    } else {
+      if (pbox) pdrop();
+      if (cv.style.display) cv.style.display = '';
+      paint(now, dt);
+    }
   }
 
   /* the approach: heartbeat, tremor, music down */
@@ -1506,6 +1514,133 @@
     }
   }
 
+  /* ── Pixi path (engine mounted): the same overlay into a child of
+     NEU.gfx.top. The 2D canvas is hidden meanwhile. Pooled sprites in call
+     order = draw order; state (embers, ash, run) is the same closure state. ── */
+  var pbox = null, ppool = [], pn = 0, pw = 0, ph = 0;
+  function pixiOn() { var G = NEU.gfx; return !!(G && G.on('engine') && G.mounted === 'engine'); }
+  function pdrop() {
+    if (pbox) { try { pbox.destroy({ children: true }); } catch (e) {} }
+    pbox = null; ppool = []; pn = 0; pw = ph = 0;
+    if (NEU.gfx) try { NEU.gfx.release('engine/summon'); } catch (e) {}
+  }
+  function ptex(key, mk) {
+    var t = NEU.gfx.texture('engine/summon/' + key, mk);
+    if (t.source.scaleMode !== 'nearest') t.source.scaleMode = 'nearest';   /* the 2D overlay is pixelated */
+    return t;
+  }
+  function pspr(tex, x, y, w, h, tint, a) {
+    var s = ppool[pn];
+    if (!s) { s = ppool[pn] = new NEU.gfx.pixi.Sprite(); pbox.addChild(s); }
+    pn++;
+    s.texture = tex; s.visible = true; s.position.set(x, y); s.width = w; s.height = h; s.tint = tint; s.alpha = a;
+  }
+  function prect(x, y, w, h, hex, a) { pspr(NEU.gfx.pixi.Texture.WHITE, x, y, w, h, hex, a); }
+  function pblit(b, ox, oy, S, a) {
+    if (b.cv) pspr(ptex(b.key, function () { return b.cv; }), ox + b.x0 * S, oy + b.y0 * S, b.w * S, b.h * S, 0xFFFFFF, a);
+  }
+  function pcopy(key, src, w, h) {   /* a fresh canvas: the shared vig/rim canvases are rewritten in place */
+    return ptex(key, function () { var c = mkc(w, h); c.getContext('2d').drawImage(src(), 0, 0); return c; });
+  }
+  function paintPixi(now, dt) {
+    var w = innerWidth, h = innerHeight, G = NEU.gfx, ec: any = document.getElementById('engCanvas'), i;
+    if (!pbox || pw !== w || ph !== h) { pdrop(); pbox = new G.pixi.Container(); G.top.addChild(pbox); pw = w; ph = h; }
+    pbox.scale.set(ec && ec.width ? ec.width / w : 1);
+    pn = 0;
+    var S = origin.S, ox = origin.x, oy = origin.y, cold = dead(), dk = run ? dbg.dark : 0;
+    var bw = Math.max(4, Math.round(Math.min(w, h) / 64)), nearQ = Math.round(near * 20) / 20;
+    var aStr = ((cold ? 0.035 : 0.06) * (1 + nearQ)).toFixed(3);
+    pspr(pcopy('vig:' + w + ':' + h + ':' + bw + ':' + aStr, function () { return vignette(w, h, bw, aStr); }, w, h), 0, 0, w, h, 0xFFFFFF, 1);
+    if (!cold) {
+      var rim = (0.03 + 0.1 * nearQ + (run ? 0.1 : 0)) * (0.55 + 0.45 * pulse(now, 0.5 + nearQ * 0.7)), ra = Math.round(rim * 100) / 100;
+      pspr(pcopy('rim:' + w + ':' + h + ':' + bw + ':' + ra.toFixed(2), function () { return redRim(w, h, bw, ra); }, w, h), 0, 0, w, h, 0xFFFFFF, 1);
+    }
+    if (dk > 0) prect(0, 0, w, h, 0x020002, 0.9 * dk);
+    var moving = !still() && !(NEU.juice && NEU.juice.noParticles), speed = 1 + near * 2.2 + (run ? 2 : 0);
+    if (cold) pblit(shaftLayer(), ox, oy, S, 1);
+    for (i = 0; i < ash.length; i++) {
+      var f = ash[i];
+      if (cold && i < SHAFT_MOTES) {
+        if (moving) { f.y += f.v * 0.35 * dt; if (f.y > SHAFT_H) f.y = 0; }
+        var sl = SHAFT_L + f.y * SHAFT_DL, sr = SHAFT_R + f.y * SHAFT_DR;
+        prect(ox + Math.round(sl + (sr - sl) * (f.ph / 6.3) + (still() ? 0 : Math.sin(now / 1300 + f.ph) * 3)) * S,
+              oy + Math.round(f.y) * S, S, S, 0xE8E0FF, 1);
+        continue;
+      }
+      if (moving) { f.y += f.v * dt; f.x += Math.sin(now / 900 + f.ph) * 4 * dt; if (f.y > 13 * TILE) { f.y = 0; f.x = Math.random() * 21 * TILE; } }
+      prect(ox + Math.round(f.x) * S, oy + Math.round(f.y) * S, f.s * S, f.s * S, cold ? 0x8A8290 : 0x5A5260, 1);
+    }
+    if (!cold) for (i = 0; i < embers.length; i++) {
+      var m = embers[i];
+      if (moving) {
+        m.y -= m.v * speed * dt; m.x += Math.sin(now / 400 + m.ph) * 8 * dt; m.life -= dt * (0.6 + near);
+        if (m.life <= 0 || m.y < 0) newEmber(false, m);
+      }
+      prect(ox + Math.round(m.x) * S, oy + Math.round(m.y) * S, m.s * S, m.s * S,
+            parseInt(EMBER_COL[m.life > 3 ? 3 : m.life > 1.6 ? 2 : m.life > 0.6 ? 1 : 0].slice(1), 16), Math.min(1, m.life));
+    }
+    if (run) paintSummonPixi(now, S, ox + CX * S, oy + CY * S, w, h);
+    for (i = pn; i < ppool.length; i++) ppool[i].visible = false;
+  }
+  function paintSummonPixi(now, S, cx, cy, w, h) {
+    var t = T(), u = S, i;
+    var eye = dbg.eye, fadeEye = 1 - clamp((t - RISE_T) / 600);
+    if (eye > 0 && fadeEye > 0) {
+      var ey = cy - 40 * u, half = Math.round(10 * (still() ? 1 : eye)), ea = (still() ? eye : 1) * fadeEye;
+      pblit(eyeLayer(half), cx, ey, u, ea);
+      for (i = 0; i < 12; i++) {
+        var a = i / 12 * Math.PI * 2, rr = 42 + (i & 1) * 7;
+        prect(cx + Math.round(Math.cos(a) * rr * eye) * u - u, ey + Math.round(Math.sin(a) * rr * 0.5 * eye) * u - u,
+              2 * u, (i & 1 ? 2 : 3) * u, i & 1 ? 0xFFB070 : 0xFF3A1A, ea);
+      }
+    }
+    var rise = dbg.rise;
+    if (rise > 0) {
+      var sc = Math.max(3, Math.round(S * 1.6)), sy = cy + (12 + (still() ? 0 : Math.round((1 - rise) * 40))) * u;
+      var n = 22, spin = still() ? 0 : now / 1600, q = Math.max(2, Math.round(sc / 2)), wr = 36 * sc, wy = sy - 32 * sc;
+      var bw = Math.max(1, Math.round(sc * 0.7)), bm = beamLayer();
+      if (bm.cv) pspr(ptex('beam', function () { return bm.cv; }), Math.round(cx - 14 * bw), 0, 28 * bw, Math.max(1, Math.round(sy)), 0xFFFFFF, rise * 0.5);
+      for (i = 0; i < n; i++) {
+        var aa = i / n * Math.PI * 2 + spin, fx = Math.round(cx + Math.cos(aa) * wr * Math.min(1, rise * 1.4)),
+            fy = Math.round(wy + Math.sin(aa) * wr * Math.min(1, rise * 1.4)),
+            fl = still() ? 7 : 6 + ((i * 7 + ((now / 90) | 0)) % 4);
+        pblit(tongueLayer(fl, i & 1), fx, fy, q, rise);
+      }
+      var dt0 = t - RISE_T;
+      if (!still() && dt0 < 800) {
+        var kk = dt0 / 800;
+        for (i = 0; i < 12; i++) {
+          var da = i / 12 * Math.PI * 2 + 0.3, dist = (26 + 64 * kk) * u;
+          prect(Math.round(cx + Math.cos(da) * dist),
+                Math.round(cy + Math.sin(da) * dist * 0.5 - Math.sin(kk * Math.PI) * (30 + (i % 3) * 12) * u), 2 * u, 2 * u,
+                i & 1 ? 0xFF5A1A : 0x3A2A3A, rise);
+        }
+      }
+      var sh = NEU.sheets && NEU.sheets.scalHood, s2 = silhouette();
+      var dw = (sh ? sh.fw + 2 : 40) * sc, dh = (sh ? sh.fh + 2 : 60) * sc;
+      if (s2) pspr(ptex('sil', function () { return s2; }), Math.round(cx - dw / 2), Math.round(sy - dh), dw, dh, 0xFFFFFF, rise);
+      else {
+        prect(cx - 9 * u, sy - 46 * u, 18 * u, 46 * u, 0xFF2A14, rise);
+        prect(cx - 8 * u, sy - 45 * u, 16 * u, 45 * u, 0x040002, rise);
+      }
+      var real = clamp((t - (TALK_T - 300)) / 700), him = sh && NEU.sheetReady && NEU.sheetReady(sh);
+      if (real > 0 && him) {
+        var rw = sh.fw * sc, rh = sh.fh * sc;
+        pspr(ptex('hood', function () { var c = mkc(sh.fw, sh.fh); c.getContext('2d').drawImage(him, 0, 0, sh.fw, sh.fh, 0, 0, sh.fw, sh.fh); return c; }),
+             cx + ((-rw / 2) | 0), sy - sc + ((-rh) | 0), rw | 0, rh | 0, 0xFFFFFF, real * rise);
+      }
+      if (real < 1) {
+        var ca = rise * (1 - real);
+        prect(cx - 4 * sc, sy - 47 * sc, 2 * sc, sc, 0xFF5A2A, ca); prect(cx + 2 * sc, sy - 47 * sc, 2 * sc, sc, 0xFF5A2A, ca);
+      }
+    }
+    if (run.flashAt) {
+      var ft = t - run.flashAt;
+      if (run.fade) prect(0, 0, w, h, 0, clamp(ft / FADE_LEN));
+      else { var fa = 1 - clamp(ft / FLASH_LEN); prect(0, 0, w, h, 0xFFECE2, fa * 0.9); prect(0, 0, w, h, 0xFF2814, fa * 0.5); }
+    }
+  }
+
   /* ── the summoning ─────────────────────────────────────────────── */
   function start(c) {
     if (run) return;
@@ -1568,8 +1703,8 @@
         run.bridging = 1;
         var T = NEU.engineTrans;
         if (T && T.start) {
-          lastShot = cv;
-          run.modeActive = !!T.start('mode', cv, 'down', false, null, { ms: MODE_MS });
+          lastShot = pixiOn() ? NEU.gfx.snapshot() : cv;   /* the 2D overlay is hidden while Pixi draws it */
+          run.modeActive = !!T.start('mode', lastShot, 'down', false, null, { ms: MODE_MS });
           if (run.modeActive) dbg.bridges++;
         }
       }

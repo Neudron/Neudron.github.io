@@ -1050,8 +1050,8 @@
       var slideLayer = new pixi.Container();
       root.addChild(slideLayer);
       var slideCtx = createPixiCtx(slideLayer);
-      NEU.engineTrans.draw(slideCtx, w, h, view.scale);
-      slideCtx.__flush();
+      if (NEU.engineTrans.drawPixi) NEU.engineTrans.drawPixi(slideLayer, w, h, view.scale);
+      else { NEU.engineTrans.draw(slideCtx, w, h, view.scale); slideCtx.__flush(); }
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     gfx.present('plat', canvas);

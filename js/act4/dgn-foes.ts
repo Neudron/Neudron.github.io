@@ -533,7 +533,7 @@
     for (i = 0; i < pops.length; i++) { c.fillStyle = '#12081E'; c.fillText(pops[i].s, (pops[i].x + 1) | 0, (pops[i].y + 1) | 0); c.fillStyle = '#FFE8A0'; c.fillText(pops[i].s, pops[i].x | 0, pops[i].y | 0); }
     c.textAlign = 'left';
     if (NEU.dgnPolt && NEU.dgnPolt.hudWorld) NEU.dgnPolt.hudWorld(c, cx, cy);   /* the chamber fight: boss, shots and soul box under the kit strip */
-    if (kit) kit.draw(c);
+    if (kit) { if (c.__pixi && kit.drawPixi) kit.drawPixi(c.__pixi); else kit.draw(c); }
     if (kit && kit.stripOpen) {
       c.font = '16px monospace'; c.textAlign = 'left'; c.textBaseline = 'top'; c.fillStyle = '#FF9E30';
       c.fillText('< >', box.AX + (box.AW + Math.min(box.AW - 24, 464)) / 2 + 12 | 0, box.AY + box.AH / 2 - 16 | 0);

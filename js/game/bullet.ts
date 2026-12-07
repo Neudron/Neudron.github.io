@@ -300,6 +300,28 @@
       ctx.restore();
     }
   }
+  function drawTelegraphsPixi(root) {
+    var pixi = NEU.gfx.pixi;
+    telegraphs = telegraphs.filter(function (w) { return t < w.end; });
+    for (var i = 0; i < telegraphs.length; i++) {
+      var w: any = telegraphs[i], p = Math.min(1, Math.max(0, (t - w.start) / (w.end - w.start)));
+      if (t < w.start) continue;
+      var g = new pixi.Graphics(), a = 0.3 + p * 0.55;
+      if (w.kind === 'ring') {
+        g.circle(w.x, w.y, 14);
+      } else if (w.kind === 'spiral') {
+        for (var r = 0; r < w.arms; r++) {
+          var ang = w.angle + r * (Math.PI * 2 / w.arms);
+          g.moveTo(w.x, w.y).lineTo(w.x + Math.cos(ang) * 28, w.y + Math.sin(ang) * 28);
+        }
+      } else {
+        g.moveTo(w.x - 7, AY + 2).lineTo(w.x + 7, AY + 2)
+         .moveTo(w.x - 7, AY + AH - 2).lineTo(w.x + 7, AY + AH - 2);
+      }
+      g.stroke({ color: PAL.ui, alpha: a, width: 2 });
+      root.addChild(g);
+    }
+  }
 
   /* Difficulty: 0 at the start, 1 at the end. Endless keeps climbing —
      the curve is the content once there is no finish line. */
@@ -919,6 +941,7 @@
   }
 
   function draw() {
+    if (NEU.gfx && NEU.gfx.on('bullet')) { drawPixi(); return; }
     var w: any = innerWidth, h = innerHeight;
     var shook = NEU.juice ? NEU.juice.begin(ctx, w, h) : false;
     box();
@@ -1057,6 +1080,364 @@
       ctx.globalAlpha = 1;
     }
   }
+  var bulletLayerParent = null, bulletLayer = null;
+  function bulletTextPixi(root, text, x, y, col, ax?, maxW?) {
+    var pixi = NEU.gfx.pixi;
+    var tObj = new pixi.Text({
+      text: text,
+      style: { fontFamily: ['Determination Mono', 'Pixelify Sans', 'monospace'], fontSize: 16, fill: col }
+    });
+    tObj.anchor.set(ax || 0, 0);
+    tObj.position.set(x, y);
+    if (maxW && tObj.width > maxW) tObj.scale.x = maxW / tObj.width;
+    root.addChild(tObj);
+    return tObj;
+  }
+  function boxPixi(root) {
+    var pixi = NEU.gfx.pixi, g = new pixi.Graphics();
+    g.rect(0, 0, innerWidth, innerHeight).fill(PAL.bg);
+    g.rect(AX - BORDER, AY - BORDER, AW + BORDER * 2, AH + BORDER * 2).fill(PAL.box);
+    g.rect(AX, AY, AW, AH).fill(PAL.inner);
+    root.addChild(g);
+  }
+  function drawCarriedPixi(root) {
+    var pixi = NEU.gfx.pixi, x = BAX, y = AY - BORDER - 34;
+    if (!carrying()) {
+      if (emptyFx && performance.now() - emptyFx < 2200) {
+        if (NEU.glyph && NEU.glyph.compact() && NEU.glyph.drawPixi) NEU.glyph.drawPixi(root, 'battery', x, y + 3, PAL.dim);
+        else bulletTextPixi(root, 'nothing on you to charge', x, y + 6, PAL.dim);
+      }
+      return;
+    }
+    var w: any = 74, h = 26, g = new pixi.Graphics();
+    g.rect(x, y, w, h).fill('#1B1B24');
+    g.rect(x, y, w, 2).fill(PAL.elec);
+    g.rect(x + 12, y + 5, w - 24, h - 10).fill('#0B0B10');
+    g.rect(x + 2, y + 4, 8, h - 8).rect(x + w - 10, y + 4, 8, h - 8).fill('#2A2A38');
+    var iw = w - 28, ih = h - 14, ix = x + 14, iy = y + 7;
+    g.rect(ix, iy, iw, ih).fill('#22222E');
+    var half = (iw / 2) | 0, now = performance.now(), jit = 0;
+    if (cellLostAt && now - cellLostAt < 400 && !reducedFx())
+      jit = Math.round(Math.sin((now - cellLostAt) * 0.09) * 3);
+    for (var i = 0; i < 2; i++) {
+      var cur = i === stage() && charge < 100, sx = ix + i * half + (cur ? jit : 0);
+      if (charge >= 50 * (i + 1)) {
+        g.rect(sx, iy, half - 1, ih).fill(charge >= 100 ? PAL.full : PAL.elec);
+      } else if (cur) {
+        var cCol = cell < 0.34 ? PAL.blood : cell < 0.67 ? PAL.lilac : PAL.elecCore;
+        var cw = ((half - 1) * cell) | 0;
+        if (cw > 0) g.rect(sx, iy, cw, ih).fill(cCol);
+        g.rect(sx, iy, half - 1, 2).fill({ color: cCol, alpha: 0.5 + 0.5 * Math.sin(t * Math.PI * 4) });
+      }
+      if (cur && jit) g.rect(sx + 0.5, iy + 0.5, half - 2, ih - 1).stroke({ color: PAL.blood, width: 1 });
+      if (!i) g.rect(ix + half - 1, iy, 1, ih).fill(PAL.panel);
+    }
+    root.addChild(g);
+    if (charge < 100 && NEU.glyph && NEU.glyph.compact() && NEU.glyph.drawPixi) NEU.glyph.drawPixi(root, 'ground', x + w - 24, y + 2, PAL.ui);
+    bulletTextPixi(root, charge + '%' + (charge < 100 && !(NEU.glyph && NEU.glyph.compact()) ? '  stay on the ground in the blue one' : ''),
+                   x + w + 8, y + 5, PAL.ui, 0, Math.max(40, AW - w - 8));
+  }
+  function drawGrazePixi(root) {
+    var pixi = NEU.gfx.pixi, x = BAX + BAW - 120, y = AY - BORDER - 34;
+    if (NEU.glyph && NEU.glyph.compact() && NEU.glyph.drawPixi) NEU.glyph.drawPixi(root, 'graze', x - 64, y + 1, PAL.ui);
+    else bulletTextPixi(root, 'graze', x - 64, y + 4, PAL.ui);
+    var g = new pixi.Graphics();
+    g.rect(x, y + 7, 100, 12).fill(PAL.slot);
+    if (meter > 0) {
+      var mCol = meter >= 100 || (meter >= 80 && !reducedFx() && ((t / 0.25) | 0) % 2) ? PAL.full : PAL.meter;
+      g.rect(x, y + 7, meter, 12).fill(mCol);
+    }
+    root.addChild(g);
+    if (t - grazeFx < 0.3) bulletTextPixi(root, '+1', x + 104, y + 4, '#FFFFFF');
+  }
+  function drawBlasterPixi(root, bl) {
+    sheet();
+    var gfx = NEU.gfx, pixi = gfx.pixi, s = AY > 150 ? 2 : 1;
+    var reach = (GB_H * s / 2) | 0, charging = bl.t < BL_CHARGE;
+    var slide = charging && !(NEU.settings && NEU.settings.reduced) ? ((1 - bl.t / BL_CHARGE) * 24) | 0 : 0;
+    var x, y, rot;
+    if (bl.horiz) {
+      x = bl.from === 'l' ? AX - BORDER - reach - slide : AX + AW + BORDER + reach + slide;
+      y = bl.lane | 0; rot = bl.from === 'l' ? -Math.PI / 2 : Math.PI / 2;
+    } else {
+      x = bl.lane | 0; rot = bl.from === 't' ? 0 : Math.PI;
+      y = bl.from === 't' ? AY - BORDER - reach - slide : AY + AH + BORDER + reach + slide;
+    }
+    var ec = bl.elec ? PAL.elec : PAL.blaster;
+    var EL = NEU.engineLook;
+    if (EL && EL.glow && !reducedFx() && dm.glowPixi) {
+      var mx = bl.horiz ? (bl.from === 'l' ? AX : AX + AW) : bl.lane,
+          my = bl.horiz ? bl.lane : (bl.from === 't' ? AY : AY + AH),
+          gk = charging ? bl.t / BL_CHARGE * 0.5 : 1 - (bl.t - BL_CHARGE) / BL_FIRE;
+      dm.glowPixi(root, mx, my, BL_HALF * (charging ? 1.4 : 2.4), ec, Math.max(0.05, gk * 0.6));
+    }
+    var g = new pixi.Graphics();
+    if (charging) {
+      var ta = bl.elec ? 0.45 : 0.3;
+      if (bl.horiz) g.rect(AX, (bl.lane - 1) | 0, AW, 2).fill({ color: ec, alpha: ta });
+      else          g.rect((bl.lane - 1) | 0, AY, 2, AH).fill({ color: ec, alpha: ta });
+      var ga = teleAlpha(bl.t);
+      if (ga > 0) {
+        if (bl.horiz) g.rect(AX, (bl.lane - BL_HALF) | 0, AW, BL_HALF * 2).fill({ color: ec, alpha: ga });
+        else          g.rect((bl.lane - BL_HALF) | 0, AY, BL_HALF * 2, AH).fill({ color: ec, alpha: ga });
+        var ea = Math.min(1, ga * 2.5);
+        if (bl.horiz) {
+          g.rect(AX, (bl.lane - BL_HALF) | 0, AW, 2).rect(AX, (bl.lane + BL_HALF - 2) | 0, AW, 2).fill({ color: ec, alpha: ea });
+        } else {
+          g.rect((bl.lane - BL_HALF) | 0, AY, 2, AH).rect((bl.lane + BL_HALF - 2) | 0, AY, 2, AH).fill({ color: ec, alpha: ea });
+        }
+      }
+      if (bl.elec && carrying() && charge < 100 && !bl.horiz) {
+        var k = bl.t / BL_CHARGE, e = 1 - Math.pow(1 - k, 3), lane = bl.lane | 0, fl = AY + AH;
+        var hw = (BL_HALF + (CELL.core[stage()] - BL_HALF) * e) | 0;
+        g.rect(lane - hw - 2, fl - 10, 2, 10).rect(lane + hw, fl - 10, 2, 10).rect(lane - hw, fl - 2, hw * 2, 2)
+         .fill({ color: PAL.elecCore, alpha: Math.min(1, 0.35 + teleAlpha(bl.t) * 2) });
+      }
+    } else {
+      var f = 1 - (bl.t - BL_CHARGE) / BL_FIRE;
+      var hh = (BL_HALF * f) | 0, core = Math.max(2, (hh / 1.5) | 0);
+      if (hh > 0) {
+        if (bl.horiz) g.rect(Math.min(x, AX), (bl.lane - hh) | 0, Math.max(x, AX + AW) - Math.min(x, AX), hh * 2).fill(ec);
+        else          g.rect((bl.lane - hh) | 0, Math.min(y, AY), hh * 2, Math.max(y, AY + AH) - Math.min(y, AY)).fill(ec);
+      }
+      var cCol = bl.elec ? PAL.elecCore : PAL.blaster;
+      if (bl.horiz) g.rect(AX, (bl.lane - core / 2) | 0, AW, core).fill(cCol);
+      else          g.rect((bl.lane - core / 2) | 0, AY, core, AH).fill(cCol);
+    }
+    root.addChild(g);
+
+    var img = bl.elec ? gbBlue : gb;
+    if (img && (img.width || img.naturalWidth)) {
+      var ft = bl.t - BL_CHARGE;
+      var fr = charging ? 0 : ft < 0.12 ? 1 + ((ft / 0.04) | 0) : 4 + (((ft / 0.06) | 0) % 2);
+      var texKey = 'bullet/gb/' + (bl.elec ? 'elec-' + gbTint : 'norm') + '/' + fr;
+      var tex = gfx.texture(texKey, function () {
+        var cv2 = document.createElement('canvas'); cv2.width = GB_W; cv2.height = GB_H;
+        cv2.getContext('2d').drawImage(img, fr * GB_W, 0, GB_W, GB_H, 0, 0, GB_W, GB_H);
+        return cv2;
+      });
+      tex.source.scaleMode = 'nearest';
+      var bc = new pixi.Container();
+      bc.position.set(x, y); bc.rotation = rot;
+      var bsp = new pixi.Sprite(tex);
+      bsp.position.set((-GB_W * s / 2) | 0, -reach);
+      bsp.width = GB_W * s; bsp.height = GB_H * s;
+      bc.addChild(bsp);
+      root.addChild(bc);
+    }
+    if (bl.elec && dm.soul && dm.soul.stampPixi) dm.soul.stampPixi(root, BOLT, x, y, 3, '#FFF06A');
+  }
+  function drawWallTelegraphsPixi(root) {
+    var pixi = NEU.gfx.pixi, keep = [];
+    for (var i = 0; i < wallTelegraphs.length; i++) {
+      var w: any = wallTelegraphs[i], left = WALL_TELE - (w.at - t);
+      if (left < 0 || left >= WALL_TELE) continue;
+      keep.push(w);
+      var alpha = left < 0.15 ? 0.1 : left < 0.3 ? 0.18 : 0.28;
+      var cw = (AW / WALL_CELLS) | 0, ch = (AH / WALL_CELLS) | 0;
+      var g = new pixi.Graphics();
+      for (var q = 0; q < WALL_CELLS; q++) {
+        if (w.vertical) g.rect((AX + q * AW / WALL_CELLS) | 0, w.fromStart ? AY : AY + AH - 4, cw, 4);
+        else g.rect(w.fromStart ? AX : AX + AW - 4, (AY + q * AH / WALL_CELLS) | 0, 4, ch);
+      }
+      g.fill({ color: PAL.dim, alpha: alpha });
+      var gp = wallGap(w.vertical, w.gap), gs = Math.ceil(gp.step * gp.span);
+      if (w.vertical) g.rect((AX + gp.from * gp.step) | 0, w.fromStart ? AY - 1 : AY + AH - 3, gs, 6);
+      else g.rect(w.fromStart ? AX - 1 : AX + AW - 3, (AY + gp.from * gp.step) | 0, 6, gs);
+      g.stroke({ color: PAL.bone, width: 2 });
+      root.addChild(g);
+    }
+    wallTelegraphs = keep;
+  }
+  function drawGrazeSparksPixi(root) {
+    var pixi = NEU.gfx.pixi, keep = [], g = new pixi.Graphics(), any = false;
+    for (var i = 0; i < grazeSparks.length; i++) {
+      var p = grazeSparks[i], age = t - p.at;
+      if (age >= 0.28) continue;
+      keep.push(p);
+      g.rect((p.x + p.vx * age * 12) | 0, (p.y + p.vy * age * 12) | 0, 2, 2);
+      any = true;
+    }
+    if (any) { g.fill(PAL.ui); root.addChild(g); }
+    grazeSparks = keep;
+  }
+  function drawJuicePartsPixi(root, dt) {
+    if (!NEU.juice || !NEU.juice.drawParts) return;
+    var g = new NEU.gfx.pixi.Graphics(), stack = [], hasPath = false, cx = 0, cy = 0, cr = 0, any = false;
+    var jctx: any = {
+      globalAlpha: 1, fillStyle: '#FFFFFF', strokeStyle: '#FFFFFF', lineWidth: 1,
+      save: function () { stack.push(jctx.globalAlpha); },
+      restore: function () { if (stack.length) jctx.globalAlpha = stack.pop(); },
+      beginPath: function () { hasPath = false; },
+      arc: function (x, y, r) { cx = x; cy = y; cr = r; hasPath = true; },
+      stroke: function () {
+        if (hasPath && cr > 0 && jctx.globalAlpha > 0) {
+          g.circle(cx, cy, cr).stroke({ color: jctx.strokeStyle, alpha: jctx.globalAlpha, width: jctx.lineWidth });
+          any = true;
+        }
+        hasPath = false;
+      },
+      fillRect: function (x, y, w, h) {
+        if (w && h && jctx.globalAlpha > 0) {
+          g.rect(x, y, w, h).fill({ color: jctx.fillStyle, alpha: jctx.globalAlpha });
+          any = true;
+        }
+      }
+    };
+    NEU.juice.drawParts(jctx, dt);
+    if (any) root.addChild(g);
+  }
+  function drawPixi() {
+    var gfx = NEU.gfx, pixi = gfx.pixi, stage = gfx.root('bullet');
+    var w: any = innerWidth, h = innerHeight;
+    if (bulletLayer && bulletLayer.parent) bulletLayer.parent.removeChild(bulletLayer);
+    stage.removeChildren().forEach(function (ch) { ch.destroy({ children: true }); });
+    if (bulletLayerParent !== stage) {
+      bulletLayerParent = stage;
+      bulletLayer = new pixi.Container();
+    }
+
+    var shakeRoot = new pixi.Container();
+    stage.addChild(shakeRoot);
+    var sm = new DOMMatrix();
+    var shakeShim = {
+      save: function () {},
+      translate: function (x, y) { sm.translateSelf(x, y); },
+      rotate: function (a) { sm.rotateSelf(a * 180 / Math.PI); },
+      restore: function () {}
+    };
+    var shook = NEU.juice ? NEU.juice.begin(shakeShim, w, h) : false;
+    if (shook) shakeRoot.setFromMatrix(new pixi.Matrix(sm.a, sm.b, sm.c, sm.d, sm.e, sm.f));
+
+    boxPixi(shakeRoot);
+    drawWallTelegraphsPixi(shakeRoot);
+    if (phase && phase === table().length && t - phaseAt < 1.5) {
+      var wg = new pixi.Graphics();
+      wg.rect(BAX + BAW * 0.06 - 1, AY, 2, AH).rect(BAX + BAW * 0.94 - 1, AY, 2, AH)
+        .fill({ color: PAL.box, alpha: 0.35 });
+      shakeRoot.addChild(wg);
+    }
+
+    for (var q = 0; q < blasters.length; q++) drawBlasterPixi(shakeRoot, blasters[q]);
+    if (NEU.juice) drawJuicePartsPixi(shakeRoot, 1 / 60);
+    drawGrazeSparksPixi(shakeRoot);
+
+    var boxClip = new pixi.Container();
+    var boxMask = new pixi.Graphics().rect(AX, AY, AW, AH).fill(0xffffff);
+    boxClip.addChild(boxMask);
+    boxClip.mask = boxMask;
+    shakeRoot.addChild(boxClip);
+
+    var floor = AY + AH;
+    if (bones.length) {
+      var bng = new pixi.Graphics();
+      for (var n = 0; n < bones.length; n++) {
+        var bo = bones[n], bx = bo.x | 0;
+        bng.rect(bx - 3, floor - bo.h, 6, bo.h).rect(bx - 5, floor - bo.h, 10, 4);
+      }
+      bng.fill(PAL.bone);
+      boxClip.addChild(bng);
+    }
+    if (aims.length) {
+      var agG = new pixi.Graphics(), hasAim = false;
+      for (var ax = 0; ax < aims.length; ax++) {
+        var ag = aims[ax], u = (t - ag.t0) / AIM_TELE;
+        var al = Math.max(0, Math.min(u / 0.08, 1, 1 - (u - 0.27) / 0.48));
+        if (al <= 0) continue;
+        var L = 60 + 140 * Math.min(1, u * 4);
+        for (var r = 0; r < ag.cnt; r++) {
+          var ro = (r - (ag.cnt - 1) / 2) * 0.17, ra = ag.base + ro;
+          agG.moveTo(ag.sx, ag.sy).lineTo(ag.sx + Math.cos(ra) * L, ag.sy + Math.sin(ra) * L)
+             .stroke({ color: PAL.ui, alpha: al * 0.5, width: 2 });
+          hasAim = true;
+        }
+      }
+      if (hasAim) boxClip.addChild(agG);
+    }
+    drawTelegraphsPixi(boxClip);
+
+    bulletDraw.length = 0;
+    for (var i = 0; i < bullets.length; i++) bulletDraw.push(bullets[i]);
+    bulletDraw.sort(bulletZ);
+    if (dm.syncPool) dm.syncPool(bulletLayer, bulletDraw);
+    boxClip.addChild(bulletLayer);
+
+    marks = marks.filter(function (m) { return t - m.t0 < 0.35; });
+    if (marks.length) {
+      var mkC = new pixi.Container();
+      var mkMask = new pixi.Graphics()
+        .rect(AX - BORDER, AY - BORDER, AW + BORDER * 2, AH + BORDER * 2).fill(0xffffff)
+        .rect(AX, AY, AW, AH).cut();
+      mkC.addChild(mkMask);
+      mkC.mask = mkMask;
+      var mkg = new pixi.Graphics();
+      for (var k = 0; k < marks.length; k++) mkg.circle(marks[k].x, marks[k].y, 3);
+      mkg.stroke({ color: PAL.box, width: 2 });
+      mkC.addChild(mkg);
+      shakeRoot.addChild(mkC);
+    }
+
+    if (dm.drawFXPixi) dm.drawFXPixi(shakeRoot, F, inv * iScale);
+    if (t - pulseAt < 0.3) {
+      var pk = (t - pulseAt) / 0.3;
+      shakeRoot.addChild(new pixi.Graphics()
+        .circle(F.x, F.y, 12 + (PULSE_R - 12) * (1 - Math.pow(1 - pk, 3)))
+        .stroke({ color: PAL.meter, alpha: 1 - pk, width: 3 }));
+    }
+    if (carrying() && cell > 0 && charge < 100) {
+      var cg = new pixi.Graphics();
+      cg.moveTo(F.x, F.y - 9).arc(F.x, F.y, 9, -Math.PI / 2, -Math.PI / 2 + cell * Math.PI * 2)
+        .stroke({ color: PAL.elec, alpha: 0.85, width: 2 });
+      shakeRoot.addChild(cg);
+    }
+    if (phase && t - phaseAt < TELE + 0.6) {
+      bulletTextPixi(shakeRoot, table()[phase - 1].line, AX + 16, AY + 16, '#FFFFFF', 0, AW - 32);
+    }
+    if (phase && t - transitionAt < LULL) {
+      bulletTextPixi(shakeRoot, (NEU.glyph && NEU.glyph.compact() ? '' : 'PHASE ') + phase, AX + AW / 2, AY - BORDER - 24, PAL.ui, 0.5);
+    }
+    if (won && outroF > 0 && !reducedFx()) {
+      var wk = 1 - outroF / 54;
+      shakeRoot.addChild(new pixi.Graphics()
+        .circle(F.x, F.y, 10 + (AW / 2) * (1 - Math.pow(1 - wk, 3)))
+        .stroke({ color: PAL.full, alpha: 1 - wk, width: 4 }));
+    }
+
+    if (NEU.juice) {
+      NEU.juice.end(shakeShim, shook);
+      NEU.juice.overlay(ctx, w, h);
+    }
+
+    if (dm.hudPixi) dm.hudPixi(stage, F, {
+      w: w, h: h, AY: AY, AH: AH,
+      name: endless ? t.toFixed(1) + 's, endless' : span() + 's',
+      hp: endless ? 1 - ramp() / 2.4 : span() - t,
+      max: endless ? 1 : span(),
+      ticks: endless ? null : table().slice(1).map(function (p) { return 1 - p.at / span(); }),
+      php: hp, pmax: maxHP, phase: phase, rage: 0, rageOn: false
+    });
+    drawCarriedPixi(stage);
+    drawGrazePixi(stage);
+
+    if (chargeFx && performance.now() - chargeFx < 1600) {
+      var e2 = (performance.now() - chargeFx) / 1600;
+      var bw2 = 210, bh2 = 96;
+      var bx2 = ((w - bw2) / 2) | 0, by2 = ((h - bh2) / 2) | 0;
+      var cc = new pixi.Container();
+      cc.alpha = e2 > 0.8 ? (1 - e2) / 0.2 : 1;
+      var chg = new pixi.Graphics();
+      chg.rect(bx2 - 10, by2 - 10, bw2 + 20, bh2 + 46).fill(PAL.void_);
+      chg.rect(bx2 - 10, by2 - 10, bw2 + 20, 3).rect(bx2 - 10, by2 + bh2 + 33, bw2 + 20, 3).fill(PAL.elec);
+      chg.rect(bx2, by2, bw2, bh2).fill(PAL.slot);
+      var cw2 = ((bw2 - 12) * (charge / 100) * Math.min(1, e2 * 3)) | 0;
+      if (cw2 > 0) chg.rect(bx2 + 6, by2 + 6, cw2, bh2 - 12).fill(PAL.elec);
+      cc.addChild(chg);
+      bulletTextPixi(cc, (NEU.glyph && NEU.glyph.compact() ? '' : 'CHARGING  ') + charge + '%', w / 2, by2 + bh2 + 12, PAL.ui, 0.5);
+      stage.addChild(cc);
+    }
+
+    gfx.present('bullet', cv);
+  }
 
   /* ── start / finish ───────────────────────────────────────────────*/
   /* a pending death animation is cancelled by restarting */
@@ -1125,6 +1506,17 @@
        finish() — it would kill the fresh run behind it. */
     if (!dying || wrap.hidden) return;
     var ms = now - dying;
+    if (NEU.gfx && NEU.gfx.on('bullet')) {
+      var gfx = NEU.gfx, stage = gfx.root('bullet');
+      if (bulletLayer && bulletLayer.parent) bulletLayer.parent.removeChild(bulletLayer);
+      stage.removeChildren().forEach(function (ch) { ch.destroy({ children: true }); });
+      boxPixi(stage);
+      var alivePixi = dm.deathPixi ? dm.deathPixi(stage, F.x, F.y, ms, F.mode === 'blue' ? '#3C6BFF' : PAL.soul) : (ms <= 1700);
+      gfx.present('bullet', cv);
+      if (!alivePixi) { dying = 0; finish(false, true); return; }
+      requestAnimationFrame(deathStep);
+      return;
+    }
     box();
     if (!dm.death(ctx, F.x, F.y, ms, F.mode === 'blue' ? '#3C6BFF' : PAL.soul)) { dying = 0; finish(false, true); return; }
     requestAnimationFrame(deathStep);
@@ -1255,6 +1647,8 @@
   }
   function close() {
     running = false;
+    if (bulletLayer) { bulletLayer.destroy({ children: true }); bulletLayer = null; bulletLayerParent = null; }
+    if (NEU.gfx) NEU.gfx.release('bullet');
     if (NEU.kernel && NEU.kernel.current() === 'bullet') NEU.kernel.pop();
     wrap.hidden = true;
     hidePop();
@@ -1285,7 +1679,8 @@
   if (NEU.kernel) NEU.kernel.register('bullet', {
     tick: function (dt) { if (running) step(performance.now()); },
     open: open, close: close,
-    running: function () { return running; }
+    running: function () { return running; },
+    snapshot: function () { return NEU.gfx && NEU.gfx.mounted === 'bullet' ? NEU.gfx.snapshot() : cv; }
   });
 
   NEU.bullet = { open: open, close: close, get endless() { return endless; }, get running() { return running; },

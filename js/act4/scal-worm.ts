@@ -113,6 +113,17 @@
     ctx.fillStyle = col;
     ctx.fillRect((x - r) | 0, (y - r) | 0, r * 2, r * 2);
   }
+  function spritePixi(root, key, x, y, scale, rot, frame, now) {
+    if (!NEU.sheetDrawPixi || !root) return false;
+    return NEU.sheetDrawPixi(root, key, x, y, {
+      scale: scale, rot: rot, frame: frame, now: now
+    });
+  }
+  function rectPixi(root, x, y, r, col) {
+    var g = new NEU.gfx.pixi.Graphics();
+    g.rect((x - r) | 0, (y - r) | 0, r * 2, r * 2).fill(col);
+    root.addChild(g);
+  }
 
   /* ── act machine ───────────────────────────────────────────────── */
   function enterStep(i) {
@@ -501,86 +512,96 @@
       rect(head.x, head.y, 14, '#3A2140');
   }
 
-  function drawPixi(container: import('pixi.js').Container, now: number) {
-    if (!container || !spawned || !NEU.gfx) return;
-    var pixi = NEU.gfx.pixi, i, b, key, frame, d, s, side, tdx, tdy, tl, tux, tuy, tpx, tpy, prog, g: any = null;
-    function getG() {
-      if (!g) { g = new pixi.Graphics(); container.addChild(g); }
-      return g;
-    }
-    function spritePixi(k, x, y, sc, rot, fr) {
-      if (!NEU.sheetDrawPixi) return false;
-      g = null;
-      return NEU.sheetDrawPixi(container, k, x, y, { scale: sc, rot: rot, frame: fr, now: now });
-    }
-    function rectPixi(x, y, r, col) {
-      getG().rect((x - r) | 0, (y - r) | 0, r * 2, r * 2).fill(col);
-    }
-    function armsPixi(bd, ci) {
-      var sd = (ci % 2) ? -1 : 1, pa = bd.rot + sd * HALF_PI, c = Math.cos(pa), sn = Math.sin(pa);
-      var a1x = bd.x + c * 8, a1y = bd.y + sn * 8;
-      var a2x = bd.x + c * 22, a2y = bd.y + sn * 22;
-      var a3x = bd.x + c * 36, a3y = bd.y + sn * 36;
-      if (!spritePixi('sepulArm', a1x, a1y, SEG_SCALE, pa, 0)) rectPixi(a1x, a1y, 6, '#3A2140');
-      if (!spritePixi('sepulForearm', a2x, a2y, SEG_SCALE, pa, 0)) rectPixi(a2x, a2y, 6, '#3A2140');
-      if (!spritePixi('sepulHand', a3x, a3y, SEG_SCALE, pa, 0)) rectPixi(a3x, a3y, 5, '#4A2C50');
-    }
+  function armsPixi(root, b, ci, now) {
+    var side = (ci % 2) ? -1 : 1;
+    var pa = b.rot + side * HALF_PI;
+    var c = Math.cos(pa), s = Math.sin(pa);
+    var a1x = b.x + c * 8,  a1y = b.y + s * 8;
+    var a2x = b.x + c * 22, a2y = b.y + s * 22;
+    var a3x = b.x + c * 36, a3y = b.y + s * 36;
+    if (!spritePixi(root, 'sepulArm', a1x, a1y, SEG_SCALE, pa, 0, now))
+      rectPixi(root, a1x, a1y, 6, '#3A2140');
+    if (!spritePixi(root, 'sepulForearm', a2x, a2y, SEG_SCALE, pa, 0, now))
+      rectPixi(root, a2x, a2y, 6, '#3A2140');
+    if (!spritePixi(root, 'sepulHand', a3x, a3y, SEG_SCALE, pa, 0, now))
+      rectPixi(root, a3x, a3y, 5, '#4A2C50');
+  }
+
+  function drawPixi(root, now) {
+    var gfx = NEU.gfx;
+    if (!gfx || !root || !spawned) return;
+    var pixi = gfx.pixi, i, b, key, frame, d, s, side, tdx, tdy, tl, tux, tuy, tpx, tpy, prog;
 
     if (actName === 'telegraph' || actName === 'dash') {
-      getG().moveTo(dashFrom.x, dashFrom.y).lineTo(dashTo.x, dashTo.y)
+      var lg = new pixi.Graphics();
+      lg.moveTo(dashFrom.x, dashFrom.y).lineTo(dashTo.x, dashTo.y)
         .stroke({ color: '#FF2222', alpha: 0.38, width: 2 });
+      root.addChild(lg);
     }
 
     for (i = beads.length - 1; i >= 0; i--) {
       b = beads[i];
       if (i === beads.length - 1) {
-        if (!spritePixi('sepulTail', b.x, b.y, SEG_SCALE, b.rot, 0)) rectPixi(b.x, b.y, 10, '#2A1830');
+        if (!spritePixi(root, 'sepulTail', b.x, b.y, SEG_SCALE, b.rot, 0, now))
+          rectPixi(root, b.x, b.y, 10, '#2A1830');
         continue;
       }
-      if (i % 4 === 3) { key = 'sepulBodyAlt'; frame = 0; }
-      else { key = (i % 2) ? 'sepulHeart' : 'sepulBody'; frame = (((now * 0.008) | 0) % 5 + 5) % 5; }
-      if (!spritePixi(key, b.x, b.y, SEG_SCALE, b.rot, frame)) rectPixi(b.x, b.y, 12, '#3A2140');
-      if (i % 4 === 3) armsPixi(b, (i - 3) / 4);
+      if (i % 4 === 3) {
+        key = 'sepulBodyAlt';
+        frame = 0;
+      } else {
+        key = (i % 2) ? 'sepulHeart' : 'sepulBody';
+        frame = (((now * 0.008) | 0) % 5 + 5) % 5;
+      }
+      if (!spritePixi(root, key, b.x, b.y, SEG_SCALE, b.rot, frame, now))
+        rectPixi(root, b.x, b.y, 12, '#3A2140');
+      if (i % 4 === 3) armsPixi(root, b, (i - 3) / 4, now);
     }
 
     if (actName === 'telegraph') {
-      var pulseG: any = null;
+      var pg = new pixi.Graphics();
+      var hasPulse = false;
       for (i = 0; i < beads.length; i++) {
         b = beads[i];
         var a = Math.sin(now * 0.006 - i * 0.45);
         if (a <= 0) continue;
-        if (!pulseG) { pulseG = new pixi.Graphics(); pulseG.blendMode = 'add'; container.addChild(pulseG); }
-        pulseG.circle(b.x, b.y, 16).fill({ color: '#FF2222', alpha: a * 0.35 });
+        pg.circle(b.x, b.y, 16).fill({ color: '#FF2222', alpha: a * 0.35 });
+        hasPulse = true;
       }
-      g = null;
-      tdx = dashTo.x - dashFrom.x; tdy = dashTo.y - dashFrom.y;
+      if (hasPulse) { pg.blendMode = 'add'; root.addChild(pg); }
+
+      tdx = dashTo.x - dashFrom.x;
+      tdy = dashTo.y - dashFrom.y;
       tl = Math.sqrt(tdx * tdx + tdy * tdy) || 1;
-      tux = tdx / tl; tuy = tdy / tl; tpx = -tuy; tpy = tux;
+      tux = tdx / tl; tuy = tdy / tl;
+      tpx = -tuy; tpy = tux;
       prog = clamp(1 - stepT / (SCRIPT[stepIdx].t || 1), 0, 1);
-      var tickG = new pixi.Graphics();
-      tickG.alpha = 0.2 + 0.7 * prog;
-      container.addChild(tickG);
+      var tg = new pixi.Graphics();
+      tg.alpha = 0.2 + 0.7 * prog;
       for (s = 0, i = 0; s <= tl; s += SEG_SPACING * 4, i++) {
         side = (i % 2 ? -1 : 1) * dartSide;
         var tx = dashFrom.x + tux * s, ty = dashFrom.y + tuy * s;
-        tickG.moveTo(tx, ty).lineTo(tx + tpx * 10 * side, ty + tpy * 10 * side).stroke({ color: 0x000000, width: 4 });
-        tickG.moveTo(tx, ty).lineTo(tx + tpx * 10 * side, ty + tpy * 10 * side).stroke({ color: '#FF6A50', width: 2 });
+        tg.moveTo(tx, ty).lineTo(tx + tpx * 10 * side, ty + tpy * 10 * side)
+          .stroke({ color: '#000000', width: 4 });
+        tg.moveTo(tx, ty).lineTo(tx + tpx * 10 * side, ty + tpy * 10 * side)
+          .stroke({ color: '#FF6A50', width: 2 });
       }
+      root.addChild(tg);
     }
 
     for (i = 0; i < darts.length; i++) {
       d = darts[i];
       if (d.kind === 'orb') {
-        if (!spritePixi('sepulHeart', d.x, d.y, 0.8, 0, (((now * 0.008) | 0) % 5 + 5) % 5))
-          rectPixi(d.x, d.y, d.r, '#C2405F');
-      } else if (!spritePixi('dart', d.x, d.y, 0.5, Math.atan2(d.vy, d.vx), 0)) {
-        rectPixi(d.x, d.y, d.r, '#E4C46A');
-      }
+        if (!spritePixi(root, 'sepulHeart', d.x, d.y, 0.8, 0,
+                        (((now * 0.008) | 0) % 5 + 5) % 5, now))
+          rectPixi(root, d.x, d.y, d.r, '#C2405F');
+      } else if (!spritePixi(root, 'dart', d.x, d.y, 0.5, Math.atan2(d.vy, d.vx), 0, now))
+        rectPixi(root, d.x, d.y, d.r, '#E4C46A');
     }
 
     var hrot = Math.atan2(head.vy, head.vx) + HALF_PI;
-    if (!spritePixi('sepulcher', head.x, head.y, SEG_SCALE + 0.08, hrot, 0))
-      rectPixi(head.x, head.y, 14, '#3A2140');
+    if (!spritePixi(root, 'sepulcher', head.x, head.y, SEG_SCALE + 0.08, hrot, 0, now))
+      rectPixi(root, head.x, head.y, 14, '#3A2140');
   }
 
   /* ── lifecycle ─────────────────────────────────────────────────── */
