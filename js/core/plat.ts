@@ -701,7 +701,7 @@
   }
   function put(c, s, x, y) { if (s && s.cv) c.drawImage(s.cv, x | 0, y | 0); }
   function glow(c, x, y, r, col, a) {
-    if (c && c.__pixi) {
+    if (c && c.__pixi && NEU.gfx) {
       if (r <= 0) return;
       var qr = Math.max(2, Math.round(r / 2) * 2), qa = Math.max(0.02, Math.round(a * 50) / 50);
       var gfx = NEU.gfx, pixi = gfx.pixi, D = qr * 2;
@@ -1362,7 +1362,7 @@
   /* a silhouette flood: paint(g) draws into a w x h scratch at (0, 0); the opaque pixels become col, then it is stamped at x, y */
   var tintCv = null;
   function tint(c, x, y, w, h, paint, col, a) {
-    if (c && c.__pixiTint) return c.__pixiTint(x, y, w, h, paint, col, a);
+    if (c && c.__pixiTint && NEU.gfx) return c.__pixiTint(x, y, w, h, paint, col, a);
     var g;
     if (!tintCv || tintCv.width < w || tintCv.height < h) tintCv = mk(Math.max(64, w), Math.max(64, h));
     g = tintCv.getContext && tintCv.getContext('2d');
