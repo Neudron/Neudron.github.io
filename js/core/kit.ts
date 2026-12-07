@@ -654,20 +654,16 @@
       }
       root.addChild(panel);
       function text(parent: import('pixi.js').Container, str: string, tx: number, ty: number, col: string, right?: boolean) {
-        var t = new pixi.Text({
-          text: str,
-          style: { fontFamily: '"Determination Mono","Pixelify Sans",monospace', fontSize: 16, fill: col }
-        });
+        var st = { fontFamily: '"Determination Mono","Pixelify Sans",monospace', fontSize: 16, fill: col };
+        var t = gfx.text ? gfx.text(str, st) : new pixi.Text({ text: str, style: st });
         if (right) t.anchor.set(1, 0);
         t.position.set(tx, ty);
         parent.addChild(t);
         return t;
       }
       artPixi.frame(panel, bx, by, bw, bh, T);
-      var titleText = new pixi.Text({
-        text: T.title,
-        style: { fontFamily: '"Determination Mono","Pixelify Sans",monospace', fontSize: 16, fill: T.acc }
-      });
+      var titleSt = { fontFamily: '"Determination Mono","Pixelify Sans",monospace', fontSize: 16, fill: T.acc };
+      var titleText = gfx.text ? gfx.text(T.title, titleSt) : new pixi.Text({ text: T.title, style: titleSt });
       tw = ((titleText.width || 120) + 24) | 0;
       artPixi.tab(panel, bx + 20, by - 12, tw, T);
       titleText.position.set(bx + 32, by - 8);

@@ -522,14 +522,15 @@
     var alpha = a === undefined ? 1 : a;
     if (alpha <= 0) return;
     r = Math.max(1, r | 0);
-    var tex = gfx.texture('shared/danmaku/glow/' + r + '/' + col, function () {
-      var c = document.createElement('canvas'); c.width = c.height = r * 2;
-      var g = c.getContext('2d'), gr = g.createRadialGradient(r, r, 0, r, r, r);
+    var tex = gfx.texture('shared/danmaku/glow-unit/' + col, function () {
+      var R = 64, c = document.createElement('canvas'); c.width = c.height = R * 2;
+      var g = c.getContext('2d'), gr = g.createRadialGradient(R, R, 0, R, R, R);
       gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(0,0,0,0)');
-      g.fillStyle = gr; g.fillRect(0, 0, r * 2, r * 2); return c;
+      g.fillStyle = gr; g.fillRect(0, 0, R * 2, R * 2); return c;
     });
     var sprite = new gfx.pixi.Sprite(tex);
     sprite.x = (x - r) | 0; sprite.y = (y - r) | 0;
+    sprite.scale.set(r / 64);
     sprite.alpha = alpha; sprite.blendMode = 'add';
     root.addChild(sprite);
   }
@@ -673,29 +674,24 @@
       var p = F.pops[j], px = Math.round(p.x), py = Math.round(p.y);
       var pa = Math.max(0, 1 - p.age / POP_LIFE);
       if (pa <= 0) continue;
-      var label;
+      var label, st;
       if (p.big) {
         var sz = p.age < 0.08 ? 48 : 32;
-        label = new pixi.Text({
-          text: String(p.n),
-          style: {
-            fontFamily: ['Determination Mono', 'Pixelify Sans', 'monospace'],
-            fontSize: sz,
-            fontWeight: 'bold',
-            fill: p.c,
-            stroke: { color: '#000000', width: 4 }
-          }
-        });
+        st = {
+          fontFamily: ['Determination Mono', 'Pixelify Sans', 'monospace'],
+          fontSize: sz,
+          fontWeight: 'bold',
+          fill: p.c,
+          stroke: { color: '#000000', width: 4 }
+        };
       } else {
-        label = new pixi.Text({
-          text: String(p.n),
-          style: {
-            fontFamily: ['Determination Mono', 'Pixelify Sans', 'monospace'],
-            fontSize: 16,
-            fill: p.c
-          }
-        });
+        st = {
+          fontFamily: ['Determination Mono', 'Pixelify Sans', 'monospace'],
+          fontSize: 16,
+          fill: p.c
+        };
       }
+      label = gfx.text ? gfx.text(String(p.n), st) : new pixi.Text({ text: String(p.n), style: st });
       label.anchor.set(0.5, 0);
       label.position.set(px, py);
       label.alpha = pa;
@@ -860,14 +856,12 @@
   }
 
   function hudText(pixi, text, x, y, col, ax?) {
-    var t = new pixi.Text({
-      text: text,
-      style: {
-        fontFamily: ['Determination Mono', 'Pixelify Sans', 'monospace'],
-        fontSize: 16,
-        fill: col
-      }
-    });
+    var gfx = NEU.gfx, st = {
+      fontFamily: ['Determination Mono', 'Pixelify Sans', 'monospace'],
+      fontSize: 16,
+      fill: col
+    };
+    var t = gfx && gfx.text ? gfx.text(text, st) : new pixi.Text({ text: text, style: st });
     t.anchor.set(ax || 0, 0);
     t.position.set(x, y);
     return t;
@@ -1095,10 +1089,8 @@
       var t = stage.label.t, txt = stage.label.text.split('').join(' ');
       var la = Math.max(0, Math.min(1, t < 0.5 ? t * 2 : (1 - t) * 2));
       if (la > 0) {
-        var card = new pixi.Text({
-          text: txt,
-          style: { fontFamily: 'monospace', fontSize: 32, fill: '#FFE0C0', stroke: { color: '#000000', width: 3 } }
-        });
+        var cst = { fontFamily: 'monospace', fontSize: 32, fill: '#FFE0C0', stroke: { color: '#000000', width: 3 } };
+        var card = gfx.text ? gfx.text(txt, cst) : new pixi.Text({ text: txt, style: cst });
         card.anchor.set(0.5, 1);
         card.position.set(r.AX + r.AW / 2, r.AY - 44);
         card.alpha = la;

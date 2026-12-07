@@ -277,15 +277,13 @@
     return out;
   }
   function scalTextPixi(root, text, x, y, col, ax?, ay?, font?) {
-    var pixi = NEU.gfx.pixi;
-    var tObj = new pixi.Text({
-      text: text,
-      style: {
-        fontFamily: ['Determination Mono', 'Pixelify Sans', 'monospace'],
-        fontSize: font || 16,
-        fill: col
-      }
-    });
+    var gfx = NEU.gfx, pixi = gfx.pixi;
+    var style = {
+      fontFamily: ['Determination Mono', 'Pixelify Sans', 'monospace'],
+      fontSize: font || 16,
+      fill: col
+    };
+    var tObj = gfx.text ? gfx.text(text, style) : new pixi.Text({ text: text, style: style });
     tObj.anchor.set(ax || 0, ay || 0);
     tObj.position.set(x, y);
     root.addChild(tObj);
@@ -423,20 +421,21 @@
     }
     if (sparks.length > 48) sparks.splice(0, sparks.length - 48);
   }
-  function drawMiniPixi(root, s) {
-    var pixi = NEU.gfx.pixi, g = new pixi.Graphics();
+  function drawMiniPixi(miniG, root, s) {
     var alphas = [0.7, 0.45, 0.25], cols = ['#A0F0FF', '#7FE6FF', '#7FE6FF'];
     for (var m = 0; m < 3; m++) {
-      g.rect((s.x - s.vx * (m + 1) * 0.014) | 0, (s.y - s.vy * (m + 1) * 0.014) | 0, 2, 2)
+      miniG.rect((s.x - s.vx * (m + 1) * 0.014) | 0, (s.y - s.vy * (m + 1) * 0.014) | 0, 2, 2)
        .fill({ color: cols[m], alpha: alphas[m] });
     }
-    root.addChild(g);
     if (dm.glowPixi) dm.glowPixi(root, s.x, s.y, 10, '#7FE6FF', 0.7);
     var j = rm() ? 0 : ((s.age * 18) | 0) % 2;
-    root.addChild(new pixi.Graphics().rect((s.x - 1 + j) | 0, (s.y - 1) | 0, 2, 2).fill('#FFFFFF'));
+    miniG.rect((s.x - 1 + j) | 0, (s.y - 1) | 0, 2, 2).fill('#FFFFFF');
   }
-  function drawSoulShotPixi(root, s) {
-    if (s.kind === 'mini') { drawMiniPixi(root, s); return; }
+  function drawSoulShotPixi(root, s, miniG?) {
+    if (s.kind === 'mini') {
+      if (miniG) { drawMiniPixi(miniG, root, s); return; }
+      var fg = new NEU.gfx.pixi.Graphics(); drawMiniPixi(fg, root, s); root.addChild(fg); return;
+    }
     var pixi = NEU.gfx.pixi, big = s.kind === 'buster', r = big ? 14 : 8;
     var a = Math.atan2(s.vy, s.vx), ca = Math.cos(a), sa = Math.sin(a);
     s.vt = s.vt || [];
@@ -517,16 +516,16 @@
   /* the smoke's four fills, built once rather than per circle per frame */
   var SMOKE = [];
   for (var si = 1; si <= 4; si++) SMOKE[si] = 'rgba(30,6,8,' + (0.32 - si * 0.06).toFixed(2) + ')';
-  function smokePixi(root, b) {
-    if (b.k !== 2 && b.k !== 3 && b.k !== 5) return;
+  function smokePixi(g, b) {
+    if (b.k !== 2 && b.k !== 3 && b.k !== 5) return false;
     var sp = Math.hypot(b.vx, b.vy);
-    if (sp < 1) return;
-    var ux = b.vx / sp, uy = b.vy / sp, g = new NEU.gfx.pixi.Graphics();
+    if (sp < 1) return false;
+    var ux = b.vx / sp, uy = b.vy / sp;
     for (var i = 1; i <= 4; i++) {
       g.circle(b.x - ux * i * b.r * 0.9, b.y - uy * i * b.r * 0.9, b.r * (0.8 + i * 0.15))
        .fill({ color: '#1E0608', alpha: Number((0.32 - i * 0.06).toFixed(2)) });
     }
-    root.addChild(g);
+    return true;
   }
 
   /* Calamitous Rend's view split: the frame is cut along the rift and
@@ -1893,6 +1892,8 @@
       for (var gb = 0; gb < booms.length; gb++)
         dm.glowPixi(bulletClip, booms[gb].x, booms[gb].y, 56, '#FF5A2A', 1 - booms[gb].t / 0.8);
     }
+    var smokeG = new pixi.Graphics(), hasSmoke = false;
+    bulletClip.addChild(smokeG);
     for (var i = 0; i < bullets.length; i++) {
       var b = bullets[i], sz = (b.r * 2) | 0;
       var key = b.k === 1 ? 'fireblast' : b.k === 2 ? 'gigablast'
@@ -1919,7 +1920,7 @@
         bulletClip.addChild(new pixi.Graphics().circle(b.x | 0, b.y | 0, 56)
           .stroke({ color: hot && Math.sin(t * 6.3) > 0 ? '#FF2828' : '#A028C8', alpha: bk, width: 2 }));
       }
-      smokePixi(bulletClip, b);
+      if (smokePixi(smokeG, b)) hasSmoke = true;
       if (!spritePixi(bulletClip, key, b.x, b.y, sc, brot)) {
         var bg2 = new pixi.Graphics();
         bg2.rect((b.x - b.r) | 0, (b.y - b.r) | 0, sz, sz).fill(b.c);
@@ -1927,13 +1928,16 @@
         bulletClip.addChild(bg2);
       }
     }
+    if (!hasSmoke) { bulletClip.removeChild(smokeG); smokeG.destroy(); }
     for (var bm = 0; bm < booms.length; bm++) {
       var o = booms[bm];
       spritePixi(shakeRoot, 'scalBoom', o.x, o.y, 1.2, 0, false, 0, Math.min(7, (o.t / 0.1) | 0));
     }
+    var miniG = myShots.length ? new pixi.Graphics() : null;
     for (var ms = 0; ms < myShots.length; ms++) {
-      drawSoulShotPixi(shakeRoot, myShots[ms]);
+      drawSoulShotPixi(shakeRoot, myShots[ms], miniG);
     }
+    if (miniG) shakeRoot.addChild(miniG);
     if (myBeam && NEU.scalBeam && NEU.scalBeam.drawPixi) {
       var mb = myBeam, bph = mb.charge < BEAM_CHARGE ? 'charge' : (mb.fire > BEAM_FIRE - 0.15 ? 'fade' : 'fire');
       NEU.scalBeam.drawPixi(shakeRoot, mb.x0, mb.y0, mb.ang, mb.len, 0.6,

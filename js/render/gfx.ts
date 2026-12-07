@@ -38,11 +38,12 @@ import { attachPolt } from './polt';
     const lost = (): boolean => contextLost || !!(app.renderer as any).gl?.isContextLost?.();
     const roots = new Map<string, Container>();
     const textures = new Map<string, { texture: Texture, bake: () => HTMLCanvasElement }>();
+    const textCache = new Map<string, { texture: Texture, bake: () => HTMLCanvasElement }>();
     const top = new pixi.Container();
     app.stage.addChild(top);
     let original: HTMLCanvasElement | null = null;
     const polt = attachPolt(pixi, app);
-    const api = { pixi, renderer: app.renderer, on, root, top, texture, present, snapshot, release, polt, mounted: null as string | null };
+    const api = { pixi, renderer: app.renderer, on, root, top, texture, text, present, snapshot, release, polt, mounted: null as string | null };
 
     function root(name: string): Container {
       let child = roots.get(name);
@@ -61,6 +62,83 @@ import { attachPolt } from './polt';
         textures.set(key, entry);
       }
       return entry.texture;
+    }
+    let measureCtx: CanvasRenderingContext2D | null = null;
+    function text(str: string, style: any = {}): any {
+      const s = String(str ?? '');
+      const fam = Array.isArray(style.fontFamily)
+        ? style.fontFamily.map((f: string) => /[\s,]/.test(f) && !/^["']/.test(f) ? `"${f}"` : f).join(', ')
+        : (style.fontFamily || 'monospace');
+      const sz = style.fontSize || 16;
+      const wt = style.fontWeight ? style.fontWeight + ' ' : '';
+      const st = style.fontStyle ? style.fontStyle + ' ' : '';
+      const font = `${st}${wt}${sz}px ${fam}`;
+      const fill = style.fill !== undefined ? String(style.fill) : '#ffffff';
+      const sk = style.stroke;
+      const skCol = sk && sk.color ? String(sk.color) : '';
+      const skW = sk && sk.width ? Number(sk.width) : 0;
+      const key = `${s}\x00${font}\x00${fill}\x00${skCol}\x00${skW}`;
+      let entry = textCache.get(key);
+      if (entry && !entry.texture.destroyed) {
+        textCache.delete(key);
+        textCache.set(key, entry);
+      } else {
+        const bake = () => {
+          if (!measureCtx) {
+            const mc = document.createElement('canvas');
+            measureCtx = mc.getContext('2d');
+          }
+          const lines = s.split('\n');
+          const lh = Math.ceil(sz * 1.25);
+          const pad = Math.ceil(skW) + 2;
+          let maxW = 1;
+          if (measureCtx) {
+            measureCtx.font = font;
+            for (let i = 0; i < lines.length; i++) {
+              const w = Math.ceil(measureCtx.measureText(lines[i]).width);
+              if (w > maxW) maxW = w;
+            }
+          }
+          const cv = document.createElement('canvas');
+          cv.width = Math.max(1, maxW + pad * 2);
+          cv.height = Math.max(1, lines.length * lh + pad * 2);
+          const g = cv.getContext('2d');
+          if (g) {
+            g.imageSmoothingEnabled = false;
+            g.font = font;
+            g.textBaseline = 'top';
+            g.textAlign = 'left';
+            for (let i = 0; i < lines.length; i++) {
+              const y = pad + i * lh;
+              if (skW > 0 && skCol) {
+                g.lineJoin = 'round';
+                g.strokeStyle = skCol;
+                g.lineWidth = skW;
+                g.strokeText(lines[i], pad, y);
+              }
+              if (fill !== 'transparent') {
+                g.fillStyle = fill;
+                g.fillText(lines[i], pad, y);
+              }
+            }
+          }
+          return cv;
+        };
+        if (textCache.size >= 256) {
+          const oldestKey = textCache.keys().next().value;
+          if (oldestKey !== undefined) {
+            const oldest = textCache.get(oldestKey);
+            if (oldest && !oldest.texture.destroyed) oldest.texture.destroy(true);
+            textCache.delete(oldestKey);
+          }
+        }
+        entry = { texture: new pixi.Texture({ source: new pixi.CanvasSource({ resource: bake(), scaleMode: 'nearest' }) }), bake };
+        textCache.set(key, entry);
+      }
+      const sp = new pixi.Sprite(entry.texture) as any;
+      sp.text = s;
+      sp.style = style;
+      return sp;
     }
     function snapshot(): HTMLCanvasElement {
       return app.renderer.extract.canvas({ target: app.stage,
@@ -113,6 +191,10 @@ import { attachPolt } from './polt';
     app.canvas.addEventListener('webglcontextrestored', () => {
       contextLost = false;
       for (const entry of textures.values()) {
+        if (entry.texture.destroyed) continue;
+        try { entry.texture.source.resource = entry.bake(); entry.texture.source.update(); } catch (_) { /* keep old pixels */ }
+      }
+      for (const entry of textCache.values()) {
         if (entry.texture.destroyed) continue;
         try { entry.texture.source.resource = entry.bake(); entry.texture.source.update(); } catch (_) { /* keep old pixels */ }
       }

@@ -290,7 +290,8 @@
         dy = still ? K.DMG_RISE : Math.min(d.t, K.DMG_RISE);
         dx = still || d.t >= K.DMG_RISE ? 0 : ((d.t & 1) ? 1 : -1) * K.SHAKE * (1 - d.t / K.DMG_RISE);
         al = d.t < K.DMG_RISE ? 1 : 1 - (d.t - K.DMG_RISE) / (K.DMG_SHOW - K.DMG_RISE);
-        var label = new pixi.Text({ text: String(d.n), style: { fontFamily: 'monospace', fontSize: 14, fontWeight: 'bold', fill: '#ff4040' } });
+        var dst = { fontFamily: 'monospace', fontSize: 14, fontWeight: 'bold', fill: '#ff4040' };
+        var label = NEU.gfx.text ? NEU.gfx.text(String(d.n), dst) : new pixi.Text({ text: String(d.n), style: dst });
         label.anchor.set(0.5, 1); label.position.set(d.x + dx, d.y - dy); label.alpha = al;
         container.addChild(label);
       }
