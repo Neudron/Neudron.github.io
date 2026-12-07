@@ -319,21 +319,63 @@
     return null;                       /* off half of the 400 ms flash: dark, the engine skips a null light */
   }
 
+  function drawChaserPixi(root, e, d) {
+    var S = (d && d.S) || 1, x = d.sx, y = d.sy, lk = NEU.engineLook, now = d.now || 0, hold = calm();
+    var g = lk.pixiContext(root, { prefix: 'engine/room/' });
+    var dir = chaserDir(e, d);
+    if (dir && (dir.x || dir.y)) cone(g, x, y - 6 * S, dir, S);
+    if (lk && lk.shadowPixi) lk.shadowPixi(root, x, y, 22, S, 0.35);
+    var g2 = lk.pixiContext(root, { prefix: 'engine/room/' });
+    var f = hold ? 0 : ((now / 330) | 0) & 1;
+    g2.fillStyle = '#20C8D0';
+    g2.globalAlpha = 0.06; g2.fillRect(x - 12 * S, y - 3 * S, 24 * S, 3 * S);
+    g2.globalAlpha = 0.12; g2.fillRect(x - 9 * S, y - 3 * S, 18 * S, 2 * S);
+    g2.globalAlpha = 0.2; g2.fillRect(x - 6 * S, y - 2 * S, 12 * S, S);
+    g2.globalAlpha = 1;
+    var bob = hold ? 0 : [0, 0, -1, -1][((now / 250) | 0) & 3];
+    var sp = droneSprite();
+    if (sp) A().blit(g2, sp, { S: S, sx: x, sy: y + bob * S });
+    else rect(g2, x - 8 * S, y - 30 * S, 16 * S, 24 * S, '#5A6470');
+    rect(g2, x - 4 * S, y + (bob - 30) * S, 8 * S, 2 * S, '#E04A3A');
+    rect(g2, x - 4 * S, y + (bob - 30) * S, 3 * S, S, '#FF8A70');
+    if (lk && lk.glowPixi) lk.glowPixi(root, x, y + (bob - 29) * S, 10 * S, '#E04A3A', 0.25);
+    var g3 = lk.pixiContext(root, { prefix: 'engine/room/' });
+    rect(g3, x - 4 * S, y + (bob - 7) * S, 2 * S, (1 + f) * S, '#20C8D0');
+    rect(g3, x + 2 * S, y + (bob - 7) * S, 2 * S, (2 - f) * S, '#20C8D0');
+  }
+  function drawAlarmPixi(root, e, d) {
+    var S = (d && d.S) || 1, x = d.sx, y = d.sy, lk = NEU.engineLook, on = alarmOn(d), sp = lampSprite();
+    var g = lk.pixiContext(root, { prefix: 'engine/room/' });
+    if (sp) A().blit(g, sp, d);
+    else rect(g, x - 3 * S, y - 14 * S, 6 * S, 4 * S, '#2A1218');
+    rect(g, x - 3 * S, y - 25 * S, 7 * S, 5 * S, on ? '#E04A3A' : '#5A1810');
+    rect(g, x - 3 * S, y - 25 * S, 3 * S, 2 * S, on ? '#FFB0A0' : '#7A2A20');
+    if (on && lk && lk.glowPixi) lk.glowPixi(root, x, y - 22 * S, 18 * S, '#E04A3A', 0.3);
+  }
+  function drawFigurePixi(root, e, d) {
+    var sk = A() && A().skins && A().skins.hood;
+    if (sk && A().skinPixi) { A().skinPixi(root, 'hood', e, d); return; }
+    drawFigure(NEU.engineLook.pixiContext(root, { prefix: 'engine/room/' }), e, d);
+  }
+
   if (NEU.engineKinds && NEU.engineKinds.kind) {
     NEU.engineKinds.kind('chaser', {
       interactive: function () { return false; },
       draw: drawChaser,
+      drawPixi: drawChaserPixi,
       width: function () { return 12; }
     });
     NEU.engineKinds.kind('alarm', {
       interactive: function () { return false; },
       draw: drawAlarm,
+      drawPixi: drawAlarmPixi,
       light: lampLight,
       width: function () { return 6; }
     });
     NEU.engineKinds.kind('figure', {
       interactive: function () { return false; },
       draw: drawFigure,
+      drawPixi: drawFigurePixi,
       width: function () { return 10; }
     });
   }

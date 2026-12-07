@@ -470,9 +470,8 @@
     }
     ctx.globalAlpha = p;
   }
-  function draw() {
+  function drawBody() {
     var w, h, can, nuke, wy, fx, fy, p;
-    if (!ctx) return;
     if (shatterBusy > 0) { shatterBusy--; }
     ctx.imageSmoothingEnabled = false;
     w = window.innerWidth || 800;
@@ -534,6 +533,22 @@
         hp: hp, max: MAX, php: playerHp, pmax: 6, phase: phase, name: 'draedon' });
     }
     if (flash && !REDUCE) band(0, 0, w, h, '#FFFFFF');
+  }
+  function draw() {
+    if (NEU.gfx && NEU.gfx.on('draedon') && art() && art().paintPixi) {
+      var saved = ctx;
+      try {
+        art().paintPixi('draedon', cv, function (pctx) {
+          ctx = pctx;
+          drawBody();
+        });
+      } finally {
+        ctx = saved;
+      }
+      return;
+    }
+    if (!ctx) return;
+    drawBody();
   }
   function frameOnce() {
     flash = 0;
@@ -614,6 +629,7 @@
   }
   function close() {
     B.close('draedon');
+    if (NEU.gfx) NEU.gfx.release('draedon');
     if (NEU.kernel && NEU.kernel.current() === 'draedon') NEU.kernel.pop();
     if (NEU.music && NEU.music.bossPhase) NEU.music.bossPhase('draedon', -1);
     musicPhase = -1;
@@ -629,6 +645,7 @@
     tick: function (dt) { step(dt); },
     open: open,
     close: close,
+    snapshot: function () { return NEU.gfx && NEU.gfx.mounted === 'draedon' ? NEU.gfx.snapshot() : cv; },
     running: function () { return !wrap.hidden && (mode === 'fight' || mode === 'nuke' || mode === 'fall'); }
   });
   NEU.draedon = {

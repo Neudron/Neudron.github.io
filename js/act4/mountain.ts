@@ -522,7 +522,8 @@
   function reducedNow() { return P.reduced(); }
   function hs(x, y, z) { return P.hash(x, y, z); }
   function canvasOf(w, h) {
-    var cv = P.mk(w, h), g = cv.getContext('2d');
+    var cv: any = P.mk(w, h), g = cv.getContext('2d');
+    cv.__neuStatic = true;
     g.imageSmoothingEnabled = false;
     return { cv: cv, g: g };
   }

@@ -710,6 +710,9 @@
           cdx + x0 * S, cdy + y0 * S, (x1 - x0) * S, (y1 - y0) * S);
       }
       g.imageSmoothingEnabled = sm;
+    },
+    drawPixi: function (root, e, d) {
+      KK.all.savannafloor.draw(L().pixiContext(root, { prefix: 'engine/room/', width: d.w, height: d.h }), e, d);
     }
   });
 
@@ -1091,6 +1094,9 @@
       var S = d.S || 1;
       g.fillStyle = '#FF00FF';
       g.fillRect(d.sx - 8 * S, d.sy - 16 * S, 16 * S, 16 * S);
+    },
+    drawPixi: function (root, e, d) {
+      KK.all.savannaprop.draw(L().pixiContext(root, { prefix: 'engine/room/' }), e, d);
     }
   });
 
@@ -1114,6 +1120,13 @@
       if (s) A().blit(g, s, d, 0, 0);
       if (L2 && L2.glow) L2.glow(g, d.sx, d.sy - 8 * S, 14 * S, '#E89060', 0.24);
       if (A() && A().flame) A().flame(g, d.sx, d.sy - 4 * S, S, 1, d.now || 0, (e.x * 3 + e.y) | 0);
+    },
+    drawPixi: function (root, e, d) {
+      var S = d.S || 1, s = lanternSprite(), L2 = L();
+      if (s && A() && A().blitPixi) A().blitPixi(root, s, d, 0, 0);
+      else if (s) A().blit(L2.pixiContext(root, { prefix: 'engine/room/' }), s, d, 0, 0);
+      if (L2 && L2.glowPixi) L2.glowPixi(root, d.sx, d.sy - 8 * S, 14 * S, '#E89060', 0.24);
+      if (A() && A().flamePixi) A().flamePixi(root, d.sx, d.sy - 4 * S, S, 1, d.now || 0, (e.x * 3 + e.y) | 0);
     },
     light: function () { return { r: 54, col: '#E89060', glow: 0.22, a: 0.9 }; }
   });
@@ -1193,6 +1206,9 @@
           }
         }
       }
+    },
+    drawPixi: function (root, e, d) {
+      KK.all.savannafx.draw(L().pixiContext(root, { prefix: 'engine/room/', width: d.w, height: d.h }), e, d);
     }
   });
   function roomAreaVisible(room, site, vl, vr) {

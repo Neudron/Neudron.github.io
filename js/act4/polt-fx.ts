@@ -107,6 +107,7 @@
   /* WK2: phase title card, 90 frames. Fades in/out; reduced motion shows
      it static for the same time. Draw-only, never touches input. */
   var CARD_F = 90, card = { text: '', age: 0 };
+  var cardPool = typeof WeakMap !== 'undefined' ? new WeakMap() : null;
   function titleCard(text) { card.text = text || ''; card.age = 0; }
   function drawCard(ctx, cx, cy, o) {
     if (!ctx || !card.text) return;
@@ -120,6 +121,41 @@
     ctx.fillStyle = (pal(o.pal) || PAL.ECTO).ramp[4];
     ctx.fillText(card.text, cx, cy);
     ctx.globalAlpha = 1; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  }
+  function drawCardPixi(container: import('pixi.js').Container, cx, cy, o) {
+    var gfx = NEU.gfx, entry = cardPool ? cardPool.get(container) : null;
+    if (!gfx || !container) return;
+    if (!card.text) {
+      if (entry) { entry.shadow.visible = false; entry.main.visible = false; }
+      return;
+    }
+    o = o || {};
+    var pixi = gfx.pixi;
+    var t = card.age / (CARD_F / 60);
+    var a = o.reduced ? 1 : clamp(t / 0.15, 0, 1) * clamp((1 - t) / 0.25, 0, 1);
+    var fill = (pal(o.pal) || PAL.ECTO).ramp[4];
+    if (!entry || entry.shadow.destroyed || entry.main.destroyed || entry.pixi !== pixi) {
+      entry = {
+        pixi: pixi,
+        shadow: new pixi.Text({ text: '', style: { fontFamily: '"Determination Mono","Pixelify Sans",monospace', fontSize: 32, fill: WARN.ink } }),
+        main: new pixi.Text({ text: '', style: { fontFamily: '"Determination Mono","Pixelify Sans",monospace', fontSize: 32, fill: fill } }),
+        fill: fill
+      };
+      entry.shadow.anchor.set(0.5, 0.5);
+      entry.main.anchor.set(0.5, 0.5);
+      if (cardPool) cardPool.set(container, entry);
+    }
+    if (entry.shadow.parent !== container) container.addChild(entry.shadow);
+    if (entry.main.parent !== container) container.addChild(entry.main);
+    entry.shadow.text = card.text;
+    entry.main.text = card.text;
+    if (entry.fill !== fill) { entry.main.style.fill = fill; entry.fill = fill; }
+    entry.shadow.position.set(cx + 2, cy + 2);
+    entry.main.position.set(cx, cy);
+    entry.shadow.alpha = a;
+    entry.main.alpha = a;
+    entry.shadow.visible = true;
+    entry.main.visible = true;
   }
 
   /* Straight runs: the under-stroke is 2px black, the tell is 1px. `dots`
@@ -200,6 +236,86 @@
     }
     ctx.globalAlpha = 1;
   }
+  var warnPool = typeof WeakMap !== 'undefined' ? new WeakMap() : null;
+  function runG(g, ln, col, alpha, thick) {
+    var dx = Math.cos(ln.a) * ln.len, dy = Math.sin(ln.a) * ln.len;
+    var n = Math.max(2, Math.min(32, (ln.len / 32) | 0)), s, u;
+    for (s = 0; s <= n; s++) {
+      u = s / n;
+      g.rect((ln.x + dx * u - thick) | 0, (ln.y + dy * u - thick) | 0, thick * 2, thick * 2);
+    }
+    g.fill({ color: col, alpha: alpha });
+  }
+  function ringG(g, w, col, alpha, thick) {
+    var n = clamp((w.r / 8) | 0, 12, 48), i, a, x, y;
+    for (i = 0; i < n; i++) {
+      a = i * TAU / n; x = w.x + Math.cos(a) * w.r; y = w.y + Math.sin(a) * w.r;
+      g.rect((x - thick) | 0, (y - thick) | 0, thick * 2, thick * 2);
+    }
+    g.fill({ color: col, alpha: alpha });
+  }
+  function rectG(g, w, col, alpha, thick, dashed) {
+    var x = w.x | 0, y = w.y | 0, ww = w.w | 0, hh = w.h | 0, t2 = thick * 2, i;
+    if (!dashed) {
+      g.rect(x, y, ww, t2).fill({ color: col, alpha: alpha });
+      g.rect(x, y + hh - t2, ww, t2).fill({ color: col, alpha: alpha });
+      g.rect(x, y, t2, hh).fill({ color: col, alpha: alpha });
+      g.rect(x + ww - t2, y, t2, hh).fill({ color: col, alpha: alpha });
+      return;
+    }
+    for (i = x; i < x + ww; i += 16) {
+      g.rect(i, y, 8, t2).rect(i, y + hh - t2, 8, t2);
+    }
+    for (i = y; i < y + hh; i += 16) {
+      g.rect(x, i, t2, 8).rect(x + ww - t2, i, t2, 8);
+    }
+    g.fill({ color: col, alpha: alpha });
+  }
+  function fanG(g, w, col, alpha, thick) {
+    var i, fake, n = w.lines ? w.lines.length : 1;
+    if (!w.lines) {
+      fake = { x: w.x, y: w.y, a: w.a, len: w.len || 400 };
+      runG(g, fake, col, alpha, thick);
+      return;
+    }
+    for (i = 0; i < n; i++) runG(g, w.lines[i], col, alpha, thick);
+  }
+  function drawWarnsPixi(container: import('pixi.js').Container, o) {
+    var gfx = NEU.gfx;
+    if (!gfx || !container) return;
+    o = o || {};
+    var pixi = gfx.pixi, g = warnPool ? warnPool.get(container) : null;
+    if (!g || g.destroyed || g._pixi !== pixi) {
+      g = new pixi.Graphics();
+      g._pixi = pixi;
+      if (warnPool) warnPool.set(container, g);
+    }
+    if (g.parent !== container) container.addChild(g);
+    g.clear();
+    if (!warns.length) { g.visible = false; return; }
+    g.visible = true;
+    var reduced = !!o.reduced, i, w, t, fade, col, oldCol, oldA, j, ln;
+    for (i = 0; i < warns.length; i++) {
+      w = warns[i];
+      t = clamp(w.age / (w.life / 60), 0, 1);
+      fade = reduced ? 1 : clamp((1 - t) / 0.22, 0, 1) * clamp(t / 0.14, 0, 1);
+      col = w.safe ? PAL.ECTO.ramp[3] : (t >= 0.8 ? WARN.commit : WARN.warn);
+
+      if (w.kind === 'rect' || w.kind === 'safe') rectG(g, w, WARN.ink, fade, 2, w.safe);
+      else if (w.kind === 'ring') ringG(g, w, WARN.ink, fade, 2);
+      else fanG(g, w, WARN.ink, fade, 2);
+
+      if (w.kind === 'rect' || w.kind === 'safe') rectG(g, w, col, fade, 1, w.safe);
+      else if (w.kind === 'ring') ringG(g, w, col, fade, 1);
+      else fanG(g, w, col, fade, 1);
+
+      if (w.compat && w.lines && w.lines.length) {
+        oldCol = o.compatCol || ((w.phase === 3 || o.phase === 3) ? '#E04A6B' : '#C4FFF0');
+        oldA = reduced ? 1 : bump(t, 0, 0.08, 0.27, 0.75);
+        for (j = 0; j < w.lines.length; j++) { ln = w.lines[j]; runG(g, ln, oldCol, oldA, 1); }
+      }
+    }
+  }
 
   /* ── VIP-03 / VIP-07: cached radial stamps + one half-res additive
      buffer. No ctx.filter, no shadowBlur, no getImageData. The stamp is
@@ -259,6 +375,31 @@
     ctx.drawImage(glowBuf, 0, 0, w, h);
     ctx.globalAlpha = a; ctx.imageSmoothingEnabled = sm;
   }
+  function glowStampTex(p, idx) {
+    var gfx = NEU.gfx;
+    p = pal(p);
+    if (!gfx || !p) return null;
+    idx = idx === undefined ? 5 : (idx | 0);
+    var im = glowStamp(p, idx);
+    if (!im) return null;
+    var tex = gfx.texture('polt/fx/stamp/' + p.name + '/' + idx, function () { return im; });
+    tex.source.scaleMode = 'linear';
+    return tex;
+  }
+  function beginGlowPixi(w, h) {
+    var gfx: any = NEU.gfx;
+    return gfx && gfx.polt ? gfx.polt.begin(w, h) : null;
+  }
+  function stampGlowPixi(stage, x, y, r, p, idx, alpha) {
+    var gfx: any = NEU.gfx, tex = glowStampTex(p, idx);
+    if (!gfx || !gfx.polt || !stage || !tex) return;
+    gfx.polt.stamp(stage, tex, x, y, r, alpha);
+  }
+  function endGlowPixi(container: import('pixi.js').Container, w, h) {
+    var gfx: any = NEU.gfx;
+    if (!gfx || !gfx.polt || !container) return;
+    gfx.polt.end(container, w, h);
+  }
   /* Decorative ramp cycle: 4-6 frames per step. Never applied to a bullet
      or a telegraph - those keep a fixed reservation colour. */
   function rampStep(t, period) {
@@ -286,22 +427,31 @@
     else if (layer === 'card') drawCard(ctx, o.cx, o.cy, o);
     else if (layer === 'ghost' && !o.reduced && o.ghost) eachGhost(o.ghost);
   }
+  function drawFxPixi(container: import('pixi.js').Container, layer, o) {
+    o = o || {};
+    if (layer === 'warn') drawWarnsPixi(container, o);
+    else if (layer === 'card') drawCardPixi(container, o.cx, o.cy, o);
+    else if (layer === 'ghost' && !o.reduced && o.ghost) eachGhost(o.ghost);
+  }
 
   NEU.poltFx = {
-    PAL: PAL, WARN: WARN, KINDS: KINDS, LAYERS: LAYERS, drawFx: drawFx,
+    PAL: PAL, WARN: WARN, KINDS: KINDS, LAYERS: LAYERS, drawFx: drawFx, drawFxPixi: drawFxPixi,
     warns: warns,
     pal: pal,
     ramp: function (t, p) { var q = pal(p); return q ? q.ramp[clamp(t, 0, 5) | 0] : null; },
     rampStep: rampStep,
     bump: bump, clamp: clamp,
-    warn: warn, step: step, clear: clear, drawWarns: drawWarns,
+    warn: warn, step: step, clear: clear, drawWarns: drawWarns, drawWarnsPixi: drawWarnsPixi,
     shake: shake, SHAKE_MAX: SHAKE_MAX, ghosts: ghosts, ghost: ghost, eachGhost: eachGhost,
-    card: titleCard, drawCard: drawCard, cardOn: function () { return !!card.text; },
+    card: titleCard, drawCard: drawCard, drawCardPixi: drawCardPixi, cardOn: function () { return !!card.text; },
     glow: {
       stamp: glowStamp,
       begin: beginGlow,
       draw: stampGlow,
-      end: endGlow
+      end: endGlow,
+      beginPixi: beginGlowPixi,
+      drawPixi: stampGlowPixi,
+      endPixi: endGlowPixi
     },
     stats: stats,
     /* WotG-kit vocabulary (P-WO-P2): aliases of the primitives above, not a

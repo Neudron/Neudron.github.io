@@ -149,6 +149,12 @@
       if (pair && live) tether(ctx);
       paintShape(ctx, tele, current ? current.f : 0, false);
       paintShape(ctx, haz, current ? current.f : 0, true);
+    },
+    drawPixi: function (container, sceneName) {
+      var c = NEU.exoArt && NEU.exoArt.pixiContext ? NEU.exoArt.pixiContext(container, sceneName || 'exo') : null;
+      if (!c) return;
+      NEU.exoCombos.draw(c);
+      if (c.flush) c.flush();
     }
   };
 })();

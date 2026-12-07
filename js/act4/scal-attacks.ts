@@ -297,10 +297,18 @@
       if (w.vy) { ctx.save(); ctx.translate(0, w.vy * (G.fr - w.t0)); }
       /* the gradient depends only on the line and its quantised ramp, so it is
          built once per (line, 1/16 step) and reused, not made per line per frame */
-      var tq = Math.round(t * 16) / 16, fq = Math.round(fade * 16) / 16, gk = w.x + ',' + w.y + ',' + ex + ',' + ey + ',' + tq + ',' + fq, gr = F.grad[gk];
+      var tq = Math.round(t * 16) / 16, fq = Math.round(fade * 16) / 16, gk = w.x + ',' + w.y + ',' + ex + ',' + ey + ',' + tq + ',' + fq;
+      var grMap = ctx.__isPixi ? (F.gradPixi || (F.gradPixi = {})) : F.grad;
+      var gr = grMap[gk];
       if (!gr && ctx.createLinearGradient) {
-        if (F.gn >= 256) { F.grad = {}; F.gn = 0; }
-        gr = F.grad[gk] = ctx.createLinearGradient(w.x, w.y, ex, ey); F.gn++;
+        if (ctx.__isPixi) {
+          if ((F.gnPixi || 0) >= 256) { grMap = F.gradPixi = {}; F.gnPixi = 0; }
+          F.gnPixi = (F.gnPixi || 0) + 1;
+        } else {
+          if (F.gn >= 256) { grMap = F.grad = {}; F.gn = 0; }
+          F.gn++;
+        }
+        gr = grMap[gk] = ctx.createLinearGradient(w.x, w.y, ex, ey);
         gr.addColorStop(0, 'rgba(' + rampRGB(0.45 + 0.55 * tq) + ',' + ((0.3 + 0.7 * tq) * fq).toFixed(2) + ')');
         gr.addColorStop(1, 'rgba(' + rampRGB(0.45 + 0.55 * tq) + ',' + (0.85 * fq).toFixed(2) + ')');
       }
@@ -2658,6 +2666,10 @@
         drawSparks(ctx);
       } finally { ctx.restore(); }
     },
+    drawPixi: function (container: import('pixi.js').Container) {
+      if (!G || !container || !NEU.gfx) return;
+      NEU.scalAtk.draw(makePixiCtx(container));
+    },
     /* what lives OUTSIDE the arena (the stage card, the ceiling's chevrons):
        boss-scal calls this after its vignette, which would paint over them */
     /* the stage-name card on screen: { text, t 0..1 } for danmaku.stageLook, or null */
@@ -2668,6 +2680,10 @@
     drawOuter: function (ctx) {
       if (!G) return;
       if (G.ceil) drawCeilMarks(ctx);
+    },
+    drawOuterPixi: function (container: import('pixi.js').Container) {
+      if (!G || !container || !NEU.gfx) return;
+      NEU.scalAtk.drawOuter(makePixiCtx(container));
     }
   };
 
@@ -3031,11 +3047,12 @@
      reduced motion an fx palette is steady: no scroll, no wobble, no spin,
      no sparks. Nothing here flashes the screen. */
   function beamGrad(ctx, p, i, a, len) {
-    var C = p.g || (p.g = { n: 0 }), k = i + ':' + a + ':' + len, g = C[k], rgb;
+    var prop = ctx.__isPixi ? 'gp' : 'g';
+    var C = p[prop] || (p[prop] = { n: 0 }), k = i + ':' + a + ':' + len, g = C[k], rgb;
     if (g) return g;
     rgb = p.rgb[i].join();
     if (!ctx.createLinearGradient) return 'rgba(' + rgb + ',' + a + ')';
-    if (C.n >= 64) { C = p.g = { n: 0 }; }
+    if (C.n >= 64) { C = p[prop] = { n: 0 }; }
     g = C[k] = ctx.createLinearGradient(0, 0, len, 0); C.n++;
     g.addColorStop(0, 'rgba(' + rgb + ',' + a + ')'); g.addColorStop(1, 'rgba(' + rgb + ',' + (a * 0.25).toFixed(2) + ')');
     return g;
@@ -3125,7 +3142,230 @@
     }
     ctx.lineCap = 'butt'; ctx.lineWidth = 1;
   }
-  NEU.scalBeam = { draw: drawBeam };
+  var pixiImgIds = new WeakMap(), pixiImgNext = 0, pixiSubTex = new Map();
+  function makePixiCtx(root: import('pixi.js').Container) {
+    var gfx = NEU.gfx, pixi = gfx.pixi, parent: any = root, stack: any[] = [];
+    var gfxG: any = null, gfxBlend = 'normal', pathOps: any[] = [], lineDash: number[] = [];
+    function flushGfx() { gfxG = null; }
+    function getGfx() {
+      var blend = ctx.globalCompositeOperation === 'lighter' ? 'add' : 'normal';
+      if (!gfxG || gfxG.parent !== parent || gfxBlend !== blend) {
+        gfxG = new pixi.Graphics();
+        if (blend === 'add') gfxG.blendMode = 'add';
+        gfxBlend = blend;
+        parent.addChild(gfxG);
+      }
+      return gfxG;
+    }
+    function replay(g, ops) {
+      if (ops.length === 1 && ops[0].op === 'arc' && Math.abs(ops[0].a1 - ops[0].a0) >= Math.PI * 2 - 1e-4) {
+        g.circle(ops[0].x, ops[0].y, ops[0].r);
+        return;
+      }
+      for (var i = 0; i < ops.length; i++) {
+        var o = ops[i];
+        if (o.op === 'moveTo') g.moveTo(o.x, o.y);
+        else if (o.op === 'lineTo') g.lineTo(o.x, o.y);
+        else if (o.op === 'arc') g.arc(o.x, o.y, o.r, o.a0, o.a1, !!o.ccw);
+        else if (o.op === 'rect') g.rect(o.x, o.y, o.w, o.h);
+        else if (o.op === 'close') g.closePath();
+      }
+    }
+    function drawDashedSeg(g, x0, y0, x1, y1, dash) {
+      var dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy);
+      if (len <= 0) return;
+      var ux = dx / len, uy = dy / len, pos = 0, di = 0, on = true;
+      while (pos < len) {
+        var step = dash[di % dash.length] || 4, next = Math.min(len, pos + step);
+        if (on) g.moveTo(x0 + ux * pos, y0 + uy * pos).lineTo(x0 + ux * next, y0 + uy * next);
+        pos = next; di++; on = !on;
+      }
+    }
+    function strokeDashed(g, ops, dash) {
+      var cx = 0, cy = 0, sx = 0, sy = 0;
+      for (var i = 0; i < ops.length; i++) {
+        var o = ops[i];
+        if (o.op === 'moveTo') { cx = sx = o.x; cy = sy = o.y; }
+        else if (o.op === 'lineTo') { drawDashedSeg(g, cx, cy, o.x, o.y, dash); cx = o.x; cy = o.y; }
+        else if (o.op === 'close') { drawDashedSeg(g, cx, cy, sx, sy, dash); cx = sx; cy = sy; }
+        else if (o.op === 'rect') {
+          drawDashedSeg(g, o.x, o.y, o.x + o.w, o.y, dash);
+          drawDashedSeg(g, o.x + o.w, o.y, o.x + o.w, o.y + o.h, dash);
+          drawDashedSeg(g, o.x + o.w, o.y + o.h, o.x, o.y + o.h, dash);
+          drawDashedSeg(g, o.x, o.y + o.h, o.x, o.y, dash);
+        } else if (o.op === 'arc') {
+          g.arc(o.x, o.y, o.r, o.a0, o.a1, !!o.ccw);
+        }
+      }
+    }
+    var ctx: any = {
+      __isPixi: true,
+      fillStyle: '#000000', strokeStyle: '#000000', globalAlpha: 1,
+      globalCompositeOperation: 'source-over', lineWidth: 1, lineCap: 'butt', lineJoin: 'miter',
+      imageSmoothingEnabled: false,
+      save: function () {
+        stack.push({
+          parent: parent, fillStyle: ctx.fillStyle, strokeStyle: ctx.strokeStyle,
+          globalAlpha: ctx.globalAlpha, globalCompositeOperation: ctx.globalCompositeOperation,
+          lineWidth: ctx.lineWidth, lineCap: ctx.lineCap, lineJoin: ctx.lineJoin,
+          lineDash: lineDash.slice()
+        });
+      },
+      restore: function () {
+        flushGfx();
+        var s = stack.pop();
+        if (!s) return;
+        parent = s.parent; ctx.fillStyle = s.fillStyle; ctx.strokeStyle = s.strokeStyle;
+        ctx.globalAlpha = s.globalAlpha; ctx.globalCompositeOperation = s.globalCompositeOperation;
+        ctx.lineWidth = s.lineWidth; ctx.lineCap = s.lineCap; ctx.lineJoin = s.lineJoin;
+        lineDash = s.lineDash;
+      },
+      translate: function (x, y) {
+        flushGfx();
+        var c = new pixi.Container();
+        c.position.set(x, y);
+        parent.addChild(c);
+        parent = c;
+      },
+      rotate: function (a) {
+        flushGfx();
+        var c = new pixi.Container();
+        c.rotation = a;
+        parent.addChild(c);
+        parent = c;
+      },
+      scale: function (sx, sy) {
+        flushGfx();
+        var c = new pixi.Container();
+        c.scale.set(sx, sy);
+        parent.addChild(c);
+        parent = c;
+      },
+      setLineDash: function (arr) { lineDash = arr ? arr.slice() : []; },
+      beginPath: function () { pathOps = []; },
+      closePath: function () { pathOps.push({ op: 'close' }); },
+      moveTo: function (x, y) { pathOps.push({ op: 'moveTo', x: x, y: y }); },
+      lineTo: function (x, y) { pathOps.push({ op: 'lineTo', x: x, y: y }); },
+      arc: function (x, y, r, a0, a1, ccw) { pathOps.push({ op: 'arc', x: x, y: y, r: r, a0: a0, a1: a1, ccw: ccw }); },
+      rect: function (x, y, w, h) { pathOps.push({ op: 'rect', x: x, y: y, w: w, h: h }); },
+      clip: function () {
+        if (!pathOps.length) return;
+        flushGfx();
+        var mask = new pixi.Graphics();
+        replay(mask, pathOps);
+        mask.fill(0xffffff);
+        var clipped = new pixi.Container();
+        parent.addChild(clipped, mask);
+        clipped.mask = mask;
+        parent = clipped;
+      },
+      fillRect: function (x, y, w, h) {
+        if (!w || !h) return;
+        if (w < 0) { x += w; w = -w; }
+        if (h < 0) { y += h; h = -h; }
+        getGfx().rect(x, y, w, h).fill({ color: ctx.fillStyle, alpha: ctx.globalAlpha });
+      },
+      strokeRect: function (x, y, w, h) {
+        var g = getGfx();
+        if (lineDash.length) {
+          strokeDashed(g, [{ op: 'rect', x: x, y: y, w: w, h: h }], lineDash);
+        } else {
+          g.rect(x, y, w, h);
+        }
+        g.stroke({ color: ctx.strokeStyle, width: ctx.lineWidth, alpha: ctx.globalAlpha, cap: ctx.lineCap, join: ctx.lineJoin });
+      },
+      fill: function () {
+        if (!pathOps.length) return;
+        var g = getGfx();
+        replay(g, pathOps);
+        g.fill({ color: ctx.fillStyle, alpha: ctx.globalAlpha });
+      },
+      stroke: function () {
+        if (!pathOps.length) return;
+        if (ctx.strokeStyle && ctx.strokeStyle.__grad === 'linear') {
+          var gr = ctx.strokeStyle, c0 = gr.stops[0][1], c1 = gr.stops[gr.stops.length - 1][1];
+          var tex = gfx.texture('scal/lg/' + c0 + '/' + c1, function () {
+            var cv = document.createElement('canvas'); cv.width = 64; cv.height = 1;
+            var g2 = cv.getContext('2d'), lg = g2.createLinearGradient(0, 0, 64, 0);
+            lg.addColorStop(0, c0); lg.addColorStop(1, c1);
+            g2.fillStyle = lg; g2.fillRect(0, 0, 64, 1);
+            return cv;
+          });
+          flushGfx();
+          var cx = 0, cy = 0;
+          for (var i = 0; i < pathOps.length; i++) {
+            var o = pathOps[i];
+            if (o.op === 'moveTo') { cx = o.x; cy = o.y; }
+            else if (o.op === 'lineTo') {
+              var dx = o.x - cx, dy = o.y - cy, len = Math.hypot(dx, dy);
+              if (len > 0) {
+                var sp = new pixi.Sprite(tex);
+                sp.anchor.set(0, 0.5); sp.position.set(cx, cy);
+                sp.rotation = Math.atan2(dy, dx);
+                sp.width = len; sp.height = ctx.lineWidth; sp.alpha = ctx.globalAlpha;
+                if (ctx.globalCompositeOperation === 'lighter') sp.blendMode = 'add';
+                parent.addChild(sp);
+              }
+              cx = o.x; cy = o.y;
+            }
+          }
+          return;
+        }
+        var g = getGfx();
+        if (lineDash.length) strokeDashed(g, pathOps, lineDash);
+        else replay(g, pathOps);
+        g.stroke({ color: ctx.strokeStyle, width: ctx.lineWidth, alpha: ctx.globalAlpha, cap: ctx.lineCap, join: ctx.lineJoin });
+      },
+      createLinearGradient: function (x0, y0, x1, y1) {
+        return { __grad: 'linear', x0: x0, y0: y0, x1: x1, y1: y1, stops: [],
+          addColorStop: function (o, c) { this.stops.push([o, c]); } };
+      },
+      drawImage: function (source) {
+        if (!source) return;
+        if (typeof HTMLImageElement !== 'undefined' && source instanceof HTMLImageElement && (!source.complete || !source.naturalWidth)) return;
+        var args = Array.prototype.slice.call(arguments, 1);
+        var natW = source.naturalWidth || source.width, natH = source.naturalHeight || source.height;
+        if (!natW || !natH) return;
+        var sx = 0, sy = 0, sw = natW, sh = natH, dx, dy, dw, dh;
+        if (args.length === 2) { dx = args[0]; dy = args[1]; dw = sw; dh = sh; }
+        else if (args.length === 4) { dx = args[0]; dy = args[1]; dw = args[2]; dh = args[3]; }
+        else { sx = args[0]; sy = args[1]; sw = args[2]; sh = args[3]; dx = args[4]; dy = args[5]; dw = args[6]; dh = args[7]; }
+        if (sw <= 0 || sh <= 0 || !dw || !dh) return;
+        flushGfx();
+        var id = pixiImgIds.get(source);
+        if (!id) { id = ++pixiImgNext; pixiImgIds.set(source, id); }
+        var baseTex = gfx.texture('scal/img/' + id, function () {
+          if (typeof HTMLCanvasElement !== 'undefined' && source instanceof HTMLCanvasElement) return source;
+          var cv = document.createElement('canvas'); cv.width = natW; cv.height = natH;
+          cv.getContext('2d').drawImage(source, 0, 0);
+          return cv;
+        });
+        baseTex.source.scaleMode = 'nearest';
+        var tex = baseTex;
+        if (sx !== 0 || sy !== 0 || sw !== baseTex.width || sh !== baseTex.height) {
+          var sk = id + ':' + sx + ',' + sy + ',' + sw + ',' + sh;
+          tex = pixiSubTex.get(sk);
+          if (!tex || tex.source.destroyed) {
+            tex = new pixi.Texture({ source: baseTex.source, frame: new pixi.Rectangle(sx, sy, sw, sh) });
+            pixiSubTex.set(sk, tex);
+          }
+        }
+        var sp = new pixi.Sprite(tex);
+        sp.position.set(dx, dy); sp.width = dw; sp.height = dh; sp.alpha = ctx.globalAlpha;
+        if (ctx.globalCompositeOperation === 'lighter') sp.blendMode = 'add';
+        parent.addChild(sp);
+      }
+    };
+    return ctx;
+  }
+
+  NEU.scalBeam = {
+    draw: drawBeam,
+    drawPixi: function (container: import('pixi.js').Container, x0, y0, ang, len, w, t, phase, pal, free?) {
+      if (!container || !NEU.gfx) return;
+      drawBeam(makePixiCtx(container), x0, y0, ang, len, w, t, phase, pal, free);
+    }
+  };
   function beam(ctx, b) {
     drawBeam(ctx, b.x, b.y, b.a, b.len, b.w || 1, b.on === undefined ? 1 : clamp((G.fr - b.on) / 16, 0, 1), 'fire', 'brim');
   }

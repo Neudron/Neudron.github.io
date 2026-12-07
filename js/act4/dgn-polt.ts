@@ -868,10 +868,14 @@
     glow(c, l.x, l.y, 16, red > 0.6 ? COL.red : COL.ecto, 0.5);
   }
   function drawBody(c, x, y, sc, rot, op, frameN) {
-    var ok;
-    c.globalAlpha = clamp(op, 0, 1);
-    ok = NEU.sheetDraw && NEU.sheetDraw(c, 'polter', x, y, { scale: sc, glowKeys: ['polterG1', 'polterG2'], rot: rot, frame: frameN, now: P.reduced() ? 0 : frame * 16.7 });
-    if (!ok) { glow(c, x, y, 60 * sc, COL.ecto, 0.6); c.fillStyle = COL.cyan; c.fillRect((x - 6) | 0, (y - 8) | 0, 12, 16); }
+    var ok, alpha = clamp(op, 0, 1);
+    if (c.__pixi && NEU.sheetDrawPixi) {
+      ok = NEU.sheetDrawPixi(c.__pixi, 'polter', x, y, { scale: sc, glowKeys: ['polterG1', 'polterG2'], rot: rot, frame: frameN, alpha: alpha, now: P.reduced() ? 0 : frame * 16.7 });
+    } else {
+      c.globalAlpha = alpha;
+      ok = NEU.sheetDraw && NEU.sheetDraw(c, 'polter', x, y, { scale: sc, glowKeys: ['polterG1', 'polterG2'], rot: rot, frame: frameN, now: P.reduced() ? 0 : frame * 16.7 });
+    }
+    if (!ok) { c.globalAlpha = alpha; glow(c, x, y, 60 * sc, COL.ecto, 0.6); c.fillStyle = COL.cyan; c.fillRect((x - 6) | 0, (y - 8) | 0, 12, 16); }
     c.globalAlpha = 1;
   }
   /* Infernum's own projectile sheets (32x32 frames in a strip, GhostlyVortex one 60x60), read from local-assets/infernum/ when the folder is there.

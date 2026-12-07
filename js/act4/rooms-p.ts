@@ -261,6 +261,9 @@
       if (!room || !room.grid) return;
       c = ra.roomPaint(room, paintTavern);
       ra.drawPaint(g, e, d, c);
+    },
+    drawPixi: function (root, e, d) {
+      K.all.tavernfloor.draw(NEU.engineLook.pixiContext(root, { prefix: 'engine/room/', width: d.w, height: d.h }), e, d);
     }
   });
 
@@ -283,7 +286,8 @@
       }
       sys.say(lines, 'narr', ['player', 'mountain', 'key:z']);
     },
-    draw: drawPainter
+    draw: drawPainter,
+    drawPixi: function (root, e, d) { drawPainter(NEU.engineLook.pixiContext(root, { prefix: 'engine/room/' }), e, d); }
   });
   K.kind('work', {
     interactive: function () { return true; },
@@ -293,12 +297,20 @@
         ? 'Evil Mountain. crimson, black, and ash.'
         : 'Heavenly Mountain. gold, white, and cloud.'], 'narr');
     },
-    draw: drawWork
+    draw: drawWork,
+    drawPixi: function (root, e, d) { drawWork(NEU.engineLook.pixiContext(root, { prefix: 'engine/room/' }), e, d); }
   });
   K.kind('hearth', { interactive: function () { return false; }, draw: drawHearth,
+    drawPixi: function (root, e, d) {
+      var S = d.S || 1, g = NEU.engineLook.pixiContext(root, { prefix: 'engine/room/' });
+      if (!pic('vzi:hearth', 40, 32, 20, 30, paintHearth, g, d)) return;
+      if (RA().flamePixi) RA().flamePixi(root, d.sx | 0, (d.sy | 0) - 4 * S, S, 2, d.now / 4, 3);
+    },
     light: function () { return { r: 28, col: '#E25822', glow: 0.2, flicker: !reducedNow() }; } });
-  K.kind('easel', { interactive: function () { return false; }, draw: drawEasel });
-  K.kind('paintpot', { interactive: function () { return false; }, draw: drawPot });
+  K.kind('easel', { interactive: function () { return false; }, draw: drawEasel,
+    drawPixi: function (root, e, d) { drawEasel(NEU.engineLook.pixiContext(root, { prefix: 'engine/room/' }), e, d); } });
+  K.kind('paintpot', { interactive: function () { return false; }, draw: drawPot,
+    drawPixi: function (root, e, d) { drawPot(NEU.engineLook.pixiContext(root, { prefix: 'engine/room/' }), e, d); } });
 
   /* ── tavern life ────────────────────────────────────────────────────
      Patrons, a joke board, a dartboard and one small secret. Flavour only:
@@ -346,7 +358,8 @@
       e._i = i + 1;
       tavSfx('tick');
     },
-    draw: drawPatron
+    draw: drawPatron,
+    drawPixi: function (root, e, d) { drawPatron(NEU.engineLook.pixiContext(root, { prefix: 'engine/room/' }), e, d); }
   });
 
   function paintNotice(R) {
@@ -374,7 +387,8 @@
       e._i = i + 1;
       tavSfx('tick');
     },
-    draw: drawNotice
+    draw: drawNotice,
+    drawPixi: function (root, e, d) { drawNotice(NEU.engineLook.pixiContext(root, { prefix: 'engine/room/' }), e, d); }
   });
 
   /* eight sectors, clockwise from the top. Score is flavour, never a flag. */
@@ -444,7 +458,8 @@
       sys.burst(e, 4, hit.c);
       tavSfx('tick');
     },
-    draw: drawDart
+    draw: drawDart,
+    drawPixi: function (root, e, d) { drawDart(NEU.engineLook.pixiContext(root, { prefix: 'engine/room/' }), e, d); }
   });
 
   function paintSecret(R) {
@@ -469,7 +484,8 @@
       } else sys.say(['just the board now. the note has said its piece.'], 'narr');
       tavSfx('tick');
     },
-    draw: drawSecret
+    draw: drawSecret,
+    drawPixi: function (root, e, d) { drawSecret(NEU.engineLook.pixiContext(root, { prefix: 'engine/room/' }), e, d); }
   });
 
   function tryLeave(api) {
@@ -671,15 +687,13 @@
     var el = document.getElementById('bolt');
     if (el && el.style) el.style.filter = on ? 'invert(1)' : '';
   }
-  function drawBolt() {
-    var cv: any = document.getElementById('boltCanvas');
-    var ctx = cv && cv.getContext ? cv.getContext('2d') : null;
-    var w = 640, h = 360, i, reduce = reducedNow(), a, flashNow, lit, y, s;
-    if (!ctx) return;
-    if (cv.width !== w) cv.width = w;
-    if (cv.height !== h) cv.height = h;
-    pix(ctx);
-    ctx.globalAlpha = 1;
+  var boltCv: any = null;
+  function getBoltCanvas() {
+    if (!boltCv) boltCv = document.getElementById('boltCanvas');
+    return boltCv;
+  }
+  function paintBoltFrame(ctx, w, h, reduce) {
+    var i, a, lit, y, s;
     a = boltArt();
     ctx.fillStyle = '#0A0A0C';
     ctx.fillRect(0, 0, w, h);
@@ -717,6 +731,25 @@
     invertedFrame(!reduce && t >= flashAt && t < flashAt + INVERT_MS / 1000);
     if (!shook && t >= 0.5 && NEU.juice && NEU.juice.hit) { shook = true; NEU.juice.hit('medium'); }
   }
+  function drawBolt() {
+    var cv: any = getBoltCanvas();
+    var w = 640, h = 360, reduce = reducedNow();
+    if (!cv) return;
+    if (cv.width !== w) cv.width = w;
+    if (cv.height !== h) cv.height = h;
+    if (NEU.gfx && NEU.gfx.on('bolt') && NEU.engineLook && NEU.engineLook.pixiContext) {
+      var gfx = NEU.gfx, root = gfx.root('bolt');
+      root.removeChildren().forEach(function (child) { child.destroy({ children: true }); });
+      paintBoltFrame(NEU.engineLook.pixiContext(root, { prefix: 'bolt/', width: w, height: h }), w, h, reduce);
+      gfx.present('bolt', cv);
+      return;
+    }
+    var ctx = cv.getContext ? cv.getContext('2d') : null;
+    if (!ctx) return;
+    pix(ctx);
+    ctx.globalAlpha = 1;
+    paintBoltFrame(ctx, w, h, reduce);
+  }
   function hideBolt() {
     var el = document.getElementById('bolt');
     if (el) el.hidden = true;
@@ -726,6 +759,7 @@
     if (sliding && NEU.engineTrans) NEU.engineTrans.cut();
     sliding = false;
     invertedFrame(false);
+    if (NEU.gfx) NEU.gfx.release('bolt');
     hideBolt();
     if (NEU.kernel && NEU.kernel.stack) {
       var at = NEU.kernel.stack.indexOf('bolt');
@@ -733,7 +767,7 @@
     }
   }
   function finish() {
-    var path, id, kind, old, g, cv, incoming, started, at;
+    var path, id, kind, old, g, cv, src, incoming, started, at;
     if (!live || sliding) return;
     path = NEU.save && NEU.save.flag('mtn_path');
     id = path === 'evil' ? 'v0' : 'h0';
@@ -746,8 +780,9 @@
     old = document.createElement('canvas');
     old.width = 640; old.height = 360;
     g = old.getContext && old.getContext('2d');
-    cv = document.getElementById('boltCanvas');
-    if (g && g.drawImage && cv) g.drawImage(cv, 0, 0);
+    cv = getBoltCanvas();
+    src = (NEU.gfx && NEU.gfx.mounted === 'bolt') ? NEU.gfx.snapshot() : cv;
+    if (g && g.drawImage && src) g.drawImage(src, 0, 0);
     if (NEU.plat.open(id) !== true) { closeBolt(); return; }
     incoming = NEU.kernel && NEU.kernel.bridge ? NEU.kernel.bridge() : null;
     /* plat opened only for the snapshot: hold it off the stack so bolt stays
@@ -769,6 +804,7 @@
   function openBolt() {
     var el;
     if (live) return;
+    getBoltCanvas();
     pending = false;
     live = true;
     t = 0;
@@ -792,10 +828,17 @@
     if (sec > 0.05) sec = 0.05;
     if (sec < 0) sec = 0;
     if (sliding) {
-      cv = document.getElementById('boltCanvas');
-      cx = cv && cv.getContext ? cv.getContext('2d') : null;
-      if (cx && cx.clearRect) cx.clearRect(0, 0, 640, 360);
-      if (cx && NEU.engineTrans) NEU.engineTrans.draw(cx, 640, 360, 1);
+      cv = getBoltCanvas();
+      if (NEU.gfx && NEU.gfx.on('bolt') && NEU.engineLook && NEU.engineLook.pixiContext) {
+        var gfx = NEU.gfx, root = gfx.root('bolt');
+        root.removeChildren().forEach(function (child) { child.destroy({ children: true }); });
+        if (NEU.engineTrans && NEU.engineTrans.drawPixi) NEU.engineTrans.drawPixi(root, 640, 360, 1);
+        gfx.present('bolt', cv);
+      } else {
+        cx = cv && cv.getContext ? cv.getContext('2d') : null;
+        if (cx && cx.clearRect) cx.clearRect(0, 0, 640, 360);
+        if (cx && NEU.engineTrans) NEU.engineTrans.draw(cx, 640, 360, 1);
+      }
       if (NEU.engineTrans && !NEU.engineTrans.step(sec)) {
         closeBolt();
         if (pendingPlat && NEU.kernel) NEU.kernel.push('plat');
@@ -813,7 +856,8 @@
   if (NEU.kernel) NEU.kernel.register('bolt', {
     tick: tick,
     open: openBolt,
-    close: function () { live = false; hideBolt(); if (NEU.kernel.current() === 'bolt') NEU.kernel.pop(); },
+    close: function () { live = false; if (NEU.gfx) NEU.gfx.release('bolt'); hideBolt(); if (NEU.kernel.current() === 'bolt') NEU.kernel.pop(); },
+    snapshot: function () { return NEU.gfx && NEU.gfx.mounted === 'bolt' ? NEU.gfx.snapshot() : getBoltCanvas(); },
     running: function () { return live; }
   });
   NEU.painter = {

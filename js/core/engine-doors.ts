@@ -1325,8 +1325,13 @@
     return rec;
   }
 
+  function drawPixi(container, e, d) {
+    if (!container || !NEU.gfx || !NEU.engineLook || !NEU.engineLook.pixiContext) return false;
+    return draw(NEU.engineLook.pixiContext(container, { prefix: 'engine/door/' }), e, d);
+  }
+
   NEU.engineDoors = {
-    draw: draw, light: light, styles: DESC,
+    draw: draw, drawPixi: drawPixi, light: light, styles: DESC,
     /* for tests and the gallery */
     resolve: resolve, aliases: ALIAS, byExit: BY_EXIT, byZone: byZone,
     get bakes() { return bakes; },

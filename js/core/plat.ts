@@ -357,7 +357,7 @@
     var y0 = Math.floor((player.y + player.vy * STEP - HH) / TILE), y1 = Math.floor((player.y + player.vy * STEP - 1) / TILE), tx, ty, broke = false;
     for (ty = y0; ty <= y1; ty++) for (tx = x0; tx <= x1; tx++)
       if (cell(tx, ty) === 'x') { if (!current.broken) current.broken = {}; current.broken[tx + ',' + ty] = true; broke = true; dropChunk(tx, ty); if (cel) NEU.cel.setCell(tx, ty, ''); }
-    if (broke && !current.chunked) { delete bakeCache[current.id]; bake(); }
+    if (broke && !current.chunked) { delete bakeCache[current.id]; if (!replaying && NEU.gfx) NEU.gfx.release('plat/room/baked/' + current.id); bake(); }
   }
   function step(dt, raw) {
     var input: any = parseInput(raw), prev: any = player.prev, mx, my, i, e, cl = !!cel;
@@ -520,8 +520,8 @@
         current.entities[i].active = checkpoint.x === current.entities[i].x && checkpoint.y === current.entities[i].y - 1;
       }
       if (hadBroken) {
-        if (current.chunked) { chunks = {}; chunkOrder = []; }
-        else { delete bakeCache[current.id]; bake(); bakeCache[current.id] = baked; }
+        if (current.chunked) { chunks = {}; chunkOrder = []; if (!replaying && NEU.gfx) NEU.gfx.release('plat/room/chunk'); }
+        else { delete bakeCache[current.id]; if (!replaying && NEU.gfx) NEU.gfx.release('plat/room/baked/' + current.id); bake(); bakeCache[current.id] = baked; }
       }
       player = fresh();
     }
@@ -539,6 +539,7 @@
     var tall = (padB[current.tileset] | 0), c, x, y, ch, px, py, i, done = false;
     api._baking = true;
     baked = document.createElement('canvas');
+    (baked as any).__neuStatic = true;
     api._baking = false;
     baked.width = current.w * TILE; baked.height = current.h * TILE + tall;
     c = baked.getContext('2d'); if (!c) return;
@@ -566,20 +567,27 @@
   function chunk(cx, cy) {
     var k = current.id + ':' + cx + ',' + cy, cv = chunks[k], g, i, n = chunkOrder.indexOf(k);
     if (cv) { chunkOrder.splice(n, 1); chunkOrder.push(k); return cv; }
-    cv = mk(CHUNK * TILE, CHUNK * TILE); g = cv.getContext && cv.getContext('2d');
+    cv = mk(CHUNK * TILE, CHUNK * TILE); (cv as any).__neuStatic = true; g = cv.getContext && cv.getContext('2d');
     if (g) {
       g.imageSmoothingEnabled = false; g.translate(-cx * CHUNK * TILE, -cy * CHUNK * TILE);
       for (i = 0; i < painters.length; i++) if (painters[i](g, current, cx * CHUNK, cy * CHUNK, CHUNK, CHUNK)) break;
     }
     chunks[k] = cv; chunkOrder.push(k);
-    while (chunkOrder.length > LRU) delete chunks[chunkOrder.shift()];
+    while (chunkOrder.length > LRU) {
+      var evicted = chunkOrder.shift();
+      delete chunks[evicted];
+      if (!replaying && NEU.gfx) NEU.gfx.release('plat/room/chunk/' + evicted);
+    }
     return cv;
   }
   function dropChunk(tx, ty) {
     var k, i, cx = Math.floor(tx / CHUNK), cy = Math.floor(ty / CHUNK), dx, dy;
     for (dy = -1; dy <= 1; dy++) for (dx = -1; dx <= 1; dx++) {
       k = current.id + ':' + (cx + dx) + ',' + (cy + dy); i = chunkOrder.indexOf(k);
-      if (i >= 0 && (Math.floor((tx + dx) / CHUNK) !== cx || Math.floor((ty + dy) / CHUNK) !== cy || (!dx && !dy))) { chunkOrder.splice(i, 1); delete chunks[k]; }
+      if (i >= 0 && (Math.floor((tx + dx) / CHUNK) !== cx || Math.floor((ty + dy) / CHUNK) !== cy || (!dx && !dy))) {
+        chunkOrder.splice(i, 1); delete chunks[k];
+        if (!replaying && NEU.gfx) NEU.gfx.release('plat/room/chunk/' + k);
+      }
     }
   }
   /* a stepped steel spike pair in any of four directions; pal = { ink, dark, mid, light, tip, base } */
@@ -678,6 +686,7 @@
     var s = sprCache[key], cv, g;
     if (s) return s;
     cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    (cv as any).__neuStatic = true;
     g = cv.getContext && cv.getContext('2d');
     s = sprCache[key] = { cv: cv, w: w, h: h };
     if (g) { g.imageSmoothingEnabled = false; fn(function (x, y, ww, hh, col) { g.fillStyle = col; g.fillRect(x, y, ww, hh); }, g); }
@@ -692,6 +701,32 @@
   }
   function put(c, s, x, y) { if (s && s.cv) c.drawImage(s.cv, x | 0, y | 0); }
   function glow(c, x, y, r, col, a) {
+    if (c && c.__pixi) {
+      if (r <= 0) return;
+      var qr = Math.max(2, Math.round(r / 2) * 2), qa = Math.max(0.02, Math.round(a * 50) / 50);
+      var gfx = NEU.gfx, pixi = gfx.pixi, D = qr * 2;
+      var tex = gfx.texture('plat/glow/' + col + '/' + qr + '/' + qa, function () {
+        var cv = mk(D, D), g = cv.getContext && cv.getContext('2d');
+        if (!g || !g.createRadialGradient) return cv;
+        var cc = new pixi.Color(col).toRgbArray();
+        var rgb = Math.round(cc[0] * 255) + ',' + Math.round(cc[1] * 255) + ',' + Math.round(cc[2] * 255);
+        var gr = g.createRadialGradient(qr, qr, 0, qr, qr, qr);
+        gr.addColorStop(0, 'rgba(' + rgb + ',' + qa + ')');
+        gr.addColorStop(0.5, 'rgba(' + rgb + ',' + (qa * 0.5) + ')');
+        gr.addColorStop(0.51, 'rgba(' + rgb + ',' + (qa * 0.25) + ')');
+        gr.addColorStop(1, 'rgba(' + rgb + ',0)');
+        g.fillStyle = gr; g.fillRect(0, 0, D, D);
+        return cv;
+      });
+      tex.source.scaleMode = 'nearest';
+      var sp = new pixi.Sprite(tex);
+      sp.position.set(Math.round(x - r), Math.round(y - r));
+      sp.width = Math.round(r * 2); sp.height = Math.round(r * 2);
+      sp.alpha = c.globalAlpha;
+      if (c.globalCompositeOperation === 'lighter') sp.blendMode = 'add';
+      c.__pixi.addChild(sp);
+      return;
+    }
     var L = NEU.engineLook;
     if (L && L.glow && c.createRadialGradient) L.glow(c, x, y, r, col, a);
   }
@@ -710,6 +745,317 @@
     for (y = y0; y * n < cy + view.h; y++) for (x = x0; x * n < cx + view.w; x++)
       if (x >= 0 && y >= 0 && x * CHUNK < current.w && y * CHUNK < current.h) ctx.drawImage(chunk(x, y), x * n - cx, y * n - cy);
   }
+  var pixiImgIds = new WeakMap(), pixiImgNext = 0;
+  var pixiFrameCache = new Map();
+  var pixiTintPool = [], pixiTintUsed = 0, pixiLastGfx = null;
+  var pixiMeasureCtx: any = null;
+  function clearPixiCaches(all?) {
+    pixiFrameCache.forEach(function (tex) { if (tex && !tex.destroyed) tex.destroy(false); });
+    pixiFrameCache.clear();
+    if (all) {
+      for (var i = 0; i < pixiTintPool.length; i++) if (pixiTintPool[i] && pixiTintPool[i].destroy) pixiTintPool[i].destroy();
+      pixiTintPool.length = 0;
+      pixiTintUsed = 0;
+    }
+  }
+  function parsePixiFont(fontStr) {
+    var m = String(fontStr || '16px monospace').match(/^(bold\s+|italic\s+)*(\d+(?:\.\d+)?)px\s+(.+)$/i);
+    var prefix = m && m[1] ? m[1].trim().toLowerCase() : '';
+    return {
+      fontFamily: m ? m[3] : 'monospace',
+      fontSize: m ? parseFloat(m[2]) : 16,
+      fontWeight: prefix.indexOf('bold') >= 0 ? 'bold' : 'normal',
+      fontStyle: prefix.indexOf('italic') >= 0 ? 'italic' : 'normal'
+    };
+  }
+  function getTintFilter(pixi, col, alpha) {
+    var f = pixiTintPool[pixiTintUsed];
+    if (!f) { f = new pixi.ColorMatrixFilter(); pixiTintPool[pixiTintUsed] = f; }
+    pixiTintUsed++;
+    var rgb = new pixi.Color(col).toRgbArray();
+    f.matrix = [0, 0, 0, 0, rgb[0], 0, 0, 0, 0, rgb[1], 0, 0, 0, 0, rgb[2], 0, 0, 0, alpha, 0];
+    f.alpha = 1;
+    return f;
+  }
+  function createPixiCtx(rootContainer) {
+    var gfx = NEU.gfx, pixi = gfx.pixi;
+    var parent = rootContainer, stack = [], matrix = new DOMMatrix();
+    var batchGfx: any = null, batchBlend = 'source-over', ops = [];
+    function flush() {
+      if (batchGfx) { parent.addChild(batchGfx); batchGfx = null; }
+    }
+    function ensureGfx() {
+      var blend = pctx.globalCompositeOperation === 'lighter' ? 'add' : 'normal';
+      if (batchGfx && batchBlend !== blend) flush();
+      if (!batchGfx) {
+        batchGfx = new pixi.Graphics();
+        if (blend === 'add') batchGfx.blendMode = 'add';
+        batchBlend = blend;
+      }
+      return batchGfx;
+    }
+    function applyOps(g) {
+      for (var i = 0; i < ops.length; i++) {
+        var o = ops[i];
+        if (o[0] === 'm') g.moveTo(o[1], o[2]);
+        else if (o[0] === 'l') g.lineTo(o[1], o[2]);
+        else if (o[0] === 'r') g.rect(o[1], o[2], o[3], o[4]);
+        else if (o[0] === 'a') g.arc(o[1], o[2], o[3], o[4], o[5], o[6]);
+        else if (o[0] === 'c') g.closePath();
+      }
+    }
+    var pctx: any = {
+      fillStyle: '#000000', strokeStyle: '#000000', globalAlpha: 1, lineWidth: 1,
+      lineCap: 'butt', lineJoin: 'miter', font: '16px monospace', textAlign: 'left',
+      textBaseline: 'alphabetic', globalCompositeOperation: 'source-over', imageSmoothingEnabled: false,
+      get __pixi() { flush(); return parent; },
+      __flush: flush,
+      __pixiTint: function (x, y, w, h, paint, col, a) {
+        flush();
+        var sub = new pixi.Container();
+        sub.position.set(x | 0, y | 0);
+        var subCtx = createPixiCtx(sub);
+        paint(subCtx);
+        subCtx.__flush();
+        var alpha = pctx.globalAlpha * (a == null ? 1 : a);
+        sub.filters = [getTintFilter(pixi, col, alpha)];
+        parent.addChild(sub);
+        pctx.globalAlpha = alpha;
+        return true;
+      },
+      save: function () {
+        stack.push({
+          parent: parent, matrix: DOMMatrix.fromMatrix(matrix),
+          alpha: pctx.globalAlpha, fillStyle: pctx.fillStyle, strokeStyle: pctx.strokeStyle,
+          lineWidth: pctx.lineWidth, lineCap: pctx.lineCap, lineJoin: pctx.lineJoin,
+          font: pctx.font, textAlign: pctx.textAlign, textBaseline: pctx.textBaseline,
+          blend: pctx.globalCompositeOperation, smooth: pctx.imageSmoothingEnabled
+        });
+      },
+      restore: function () {
+        flush();
+        var st = stack.pop();
+        if (!st) return;
+        parent = st.parent; matrix = st.matrix;
+        pctx.globalAlpha = st.alpha; pctx.fillStyle = st.fillStyle; pctx.strokeStyle = st.strokeStyle;
+        pctx.lineWidth = st.lineWidth; pctx.lineCap = st.lineCap; pctx.lineJoin = st.lineJoin;
+        pctx.font = st.font; pctx.textAlign = st.textAlign; pctx.textBaseline = st.textBaseline;
+        pctx.globalCompositeOperation = st.blend; pctx.imageSmoothingEnabled = st.smooth;
+      },
+      translate: function (x, y) {
+        flush(); matrix.translateSelf(x, y);
+        var child = new pixi.Container(); child.position.set(x, y); parent.addChild(child); parent = child;
+      },
+      rotate: function (rad) {
+        flush(); matrix.rotateSelf(rad * 180 / Math.PI);
+        var child = new pixi.Container(); child.rotation = rad; parent.addChild(child); parent = child;
+      },
+      scale: function (sx, sy) {
+        var sy2 = sy === undefined ? sx : sy;
+        flush(); matrix.scaleSelf(sx, sy2);
+        var child = new pixi.Container(); child.scale.set(sx, sy2); parent.addChild(child); parent = child;
+      },
+      getTransform: function () { return DOMMatrix.fromMatrix(matrix); },
+      setTransform: function (a, b, c2, d, e, f) {
+        flush();
+        matrix = (typeof a === 'object' && a) ? DOMMatrix.fromMatrix(a) : new DOMMatrix([a, b, c2, d, e, f]);
+        var child = new pixi.Container();
+        child.setFromMatrix(new pixi.Matrix(matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f));
+        rootContainer.addChild(child); parent = child;
+      },
+      fillRect: function (x, y, w, h) {
+        if (w < 0) { x += w; w = -w; }
+        if (h < 0) { y += h; h = -h; }
+        if (!w || !h || typeof pctx.fillStyle !== 'string') return;
+        ensureGfx().rect(x, y, w, h).fill({ color: pctx.fillStyle, alpha: pctx.globalAlpha });
+      },
+      strokeRect: function (x, y, w, h) {
+        if (!w || !h || typeof pctx.strokeStyle !== 'string') return;
+        ensureGfx().rect(x, y, w, h).stroke({ color: pctx.strokeStyle, alpha: pctx.globalAlpha, width: pctx.lineWidth, cap: pctx.lineCap, join: pctx.lineJoin });
+      },
+      beginPath: function () { ops = []; },
+      moveTo: function (x, y) { ops.push(['m', x, y]); },
+      lineTo: function (x, y) { ops.push(['l', x, y]); },
+      rect: function (x, y, w, h) { ops.push(['r', x, y, w, h]); },
+      arc: function (x, y, r, a0, a1, ccw) { ops.push(['a', x, y, r, a0, a1, !!ccw]); },
+      closePath: function () { ops.push(['c']); },
+      fill: function () {
+        if (!ops.length || typeof pctx.fillStyle !== 'string') return;
+        var g = ensureGfx(); applyOps(g); g.fill({ color: pctx.fillStyle, alpha: pctx.globalAlpha });
+      },
+      stroke: function () {
+        if (!ops.length || typeof pctx.strokeStyle !== 'string') return;
+        var g = ensureGfx(); applyOps(g); g.stroke({ color: pctx.strokeStyle, alpha: pctx.globalAlpha, width: pctx.lineWidth, cap: pctx.lineCap, join: pctx.lineJoin });
+      },
+      clip: function () {
+        if (!ops.length) return;
+        flush();
+        var maskGfx = new pixi.Graphics(); applyOps(maskGfx); maskGfx.fill(0xffffff);
+        var wrap = new pixi.Container(); wrap.addChild(maskGfx); wrap.mask = maskGfx;
+        parent.addChild(wrap); parent = wrap;
+      },
+      drawImage: function (source) {
+        if (!source) return;
+        var iw = source.naturalWidth || source.width, ih = source.naturalHeight || source.height;
+        if (!iw || !ih) return;
+        var args = Array.prototype.slice.call(arguments, 1), sx = 0, sy = 0, sw = iw, sh = ih, x, y, w, h;
+        if (args.length === 2) { x = args[0]; y = args[1]; w = sw; h = sh; }
+        else if (args.length === 4) { x = args[0]; y = args[1]; w = args[2]; h = args[3]; }
+        else { sx = args[0]; sy = args[1]; sw = args[2]; sh = args[3]; x = args[4]; y = args[5]; w = args[6]; h = args[7]; }
+        if (sw <= 0 || sh <= 0 || !w || !h || sx < 0 || sy < 0 || sx + sw > iw || sy + sh > ih) return;
+        flush();
+        var id = pixiImgIds.get(source);
+        if (!id) { id = ++pixiImgNext; pixiImgIds.set(source, id); }
+        var baseTex = gfx.texture('plat/room/img/' + id, function () { return source; });
+        baseTex.source.scaleMode = 'nearest';
+        if (source.tagName === 'CANVAS' && !source.__neuStatic) baseTex.source.update();
+        var tex = baseTex;
+        if (sx !== 0 || sy !== 0 || sw !== iw || sh !== ih) {
+          var fkey = id + ':' + sx + ':' + sy + ':' + sw + ':' + sh;
+          tex = pixiFrameCache.get(fkey);
+          if (!tex || tex.destroyed || tex.source !== baseTex.source) {
+            tex = new pixi.Texture({ source: baseTex.source, frame: new pixi.Rectangle(sx, sy, sw, sh) });
+            pixiFrameCache.set(fkey, tex);
+          }
+        }
+        var sp = new pixi.Sprite(tex);
+        sp.position.set(x, y); sp.width = w; sp.height = h; sp.alpha = pctx.globalAlpha;
+        if (pctx.globalCompositeOperation === 'lighter') sp.blendMode = 'add';
+        parent.addChild(sp);
+      },
+      fillText: function (text, x, y, maxWidth?) {
+        flush();
+        var f = parsePixiFont(pctx.font);
+        var label = new pixi.Text({ text: String(text), style: { fontFamily: f.fontFamily, fontSize: f.fontSize, fontWeight: f.fontWeight, fontStyle: f.fontStyle, fill: typeof pctx.fillStyle === 'string' ? pctx.fillStyle : '#ffffff' } });
+        var ax = pctx.textAlign === 'center' ? 0.5 : (pctx.textAlign === 'right' || pctx.textAlign === 'end') ? 1 : 0;
+        var ay = (pctx.textBaseline === 'top' || pctx.textBaseline === 'hanging') ? 0 : pctx.textBaseline === 'middle' ? 0.5 : (pctx.textBaseline === 'bottom' || pctx.textBaseline === 'ideographic') ? 1 : 0.8;
+        label.anchor.set(ax, ay); label.position.set(x, y); label.alpha = pctx.globalAlpha;
+        if (maxWidth > 0 && label.width > maxWidth) label.scale.x = maxWidth / label.width;
+        parent.addChild(label);
+      },
+      strokeText: function (text, x, y, maxWidth?) {
+        flush();
+        var f = parsePixiFont(pctx.font);
+        var label = new pixi.Text({ text: String(text), style: { fontFamily: f.fontFamily, fontSize: f.fontSize, fontWeight: f.fontWeight, fontStyle: f.fontStyle, fill: 'transparent', stroke: { color: typeof pctx.strokeStyle === 'string' ? pctx.strokeStyle : '#000000', width: pctx.lineWidth } } });
+        var ax = pctx.textAlign === 'center' ? 0.5 : (pctx.textAlign === 'right' || pctx.textAlign === 'end') ? 1 : 0;
+        var ay = (pctx.textBaseline === 'top' || pctx.textBaseline === 'hanging') ? 0 : pctx.textBaseline === 'middle' ? 0.5 : (pctx.textBaseline === 'bottom' || pctx.textBaseline === 'ideographic') ? 1 : 0.8;
+        label.anchor.set(ax, ay); label.position.set(x, y); label.alpha = pctx.globalAlpha;
+        if (maxWidth > 0 && label.width > maxWidth) label.scale.x = maxWidth / label.width;
+        parent.addChild(label);
+      },
+      measureText: function (str) {
+        if (!pixiMeasureCtx && document.createElement) {
+          var mc = document.createElement('canvas');
+          pixiMeasureCtx = mc.getContext && mc.getContext('2d');
+        }
+        if (!pixiMeasureCtx) return { width: String(str).length * 8 };
+        pixiMeasureCtx.font = pctx.font;
+        return pixiMeasureCtx.measureText(str);
+      }
+    };
+    return pctx;
+  }
+  function drawChunksPixi(container, cx, cy) {
+    var gfx = NEU.gfx, pixi = gfx.pixi;
+    var x0 = Math.floor(cx / (CHUNK * TILE)), y0 = Math.floor(cy / (CHUNK * TILE)), x, y, n = CHUNK * TILE;
+    for (y = y0; y * n < cy + view.h; y++) for (x = x0; x * n < cx + view.w; x++) {
+      if (x >= 0 && y >= 0 && x * CHUNK < current.w && y * CHUNK < current.h) {
+        var ck = current.id + ':' + x + ',' + y, cv = chunk(x, y);
+        var tex = gfx.texture('plat/room/chunk/' + ck, function () { return cv; });
+        tex.source.scaleMode = 'nearest';
+        var sp = new pixi.Sprite(tex);
+        sp.position.set(x * n - cx, y * n - cy);
+        container.addChild(sp);
+      }
+    }
+  }
+  function drawPixi(dpr, w, h, now, dtf, ox, oy, cx, cy, drawX, drawY) {
+    var gfx = NEU.gfx, pixi = gfx.pixi, root = gfx.root('plat'), J = NEU.juice, L = current;
+    if (pixiLastGfx !== gfx) { pixiFrameCache.clear(); pixiTintPool.length = 0; pixiLastGfx = gfx; }
+    pixiTintUsed = 0;
+    root.removeChildren().forEach(function (child) { child.destroy({ children: true }); });
+    if (!api.backdrop) root.addChild(new pixi.Graphics().rect(0, 0, w, h).fill('#0b0a12'));
+    var viewLayer = new pixi.Container();
+    viewLayer.setFromMatrix(new pixi.Matrix(view.scale, 0, 0, view.scale, ox, oy));
+    root.addChild(viewLayer);
+    var worldCtx = createPixiCtx(viewLayer);
+    var shook = !!(J && J.begin && !reduced && J.trauma > 0 && J.begin(worldCtx, view.w, view.h));
+    if (api.backdrop) api.backdrop(worldCtx, cx, cy, L, now, area);
+    if (current.arena && current.cameraMode === 'arena') drawArenaBounds(worldCtx, cx, cy);
+    if (L.chunked) drawChunksPixi(worldCtx.__pixi, cx, cy);
+    else if (baked) {
+      var btex = gfx.texture('plat/room/baked/' + L.id, function () { return baked; });
+      btex.source.scaleMode = 'nearest';
+      var bsp = new pixi.Sprite(btex); bsp.position.set(-cx, -cy);
+      worldCtx.__pixi.addChild(bsp);
+    }
+    if (api.live) api.live(worldCtx, cx, cy, L, now, area);
+    var ai, i, e, hs;
+    if (!reduced) for (ai = 0; ai < afterimages.length; ai++) {
+      worldCtx.globalAlpha = (afterimages[ai].t / 0.12) * 0.28;
+      drawHero(worldCtx, afterimages[ai].x - cx, afterimages[ai].y - cy, player.face, false, true);
+    }
+    worldCtx.globalAlpha = 1;
+    for (i = 0; i < L.entities.length; i++) {
+      e = L.entities[i];
+      if ((e.dead && e.t !== 'crumble') || e.celOwn) continue;
+      if (e.x * TILE - cx < area.x0 - 48 || e.x * TILE - cx > area.x1 + 16 || e.y * TILE - cy < area.y0 - 64 || e.y * TILE - cy > area.y1 + 16) continue;
+      drawEntity(e, worldCtx, cx, cy, now);
+    }
+    if (cel && NEU.celView) NEU.celView.drawEnts(worldCtx, cx, cy, 2);
+    if (L.draw) L.draw(worldCtx, cx, cy, now);
+    if (player.dead <= 0) {
+      if (player.onGround) {
+        worldCtx.globalAlpha = 0.4; worldCtx.fillStyle = '#000000';
+        worldCtx.fillRect((drawX - cx - 10) | 0, (drawY - cy) | 0, 20, 1);
+        worldCtx.fillRect((drawX - cx - 7) | 0, (drawY - cy + 1) | 0, 14, 1);
+        worldCtx.globalAlpha = 1;
+      }
+      if (player.inv > 0) worldCtx.globalAlpha = reduced ? 0.6 : ((((now / 170) | 0) & 1) ? 0.35 : 1);
+      drawHero(worldCtx, drawX - cx, drawY - cy, player.face, player.onGround);
+      worldCtx.globalAlpha = 1;
+    } else {
+      hs = 1 - player.dead / (current.quickRespawn ? 0.18 : DEATH);
+      if (current.view === 'terraria' && !reduced && hs < 0.3) heroDissolve(worldCtx, drawX - cx, drawY - cy, player.face, hs / 0.3);
+      deathRing(worldCtx, drawX - cx, drawY - cy - HH / 2, hs);
+    }
+    if (player.dead <= 0 && player.swing > 0)
+      meleeArc(worldCtx, drawX - cx, drawY - cy, player.face, player.swingDown, player.swingPow === 2, 1 - player.swing / C.swing);
+    if (player.dead <= 0 && player.charging) chargeArc(worldCtx, drawX - cx, drawY - cy, player.face, player.chargeK);
+    if (J && J.drawParts) { worldCtx.save(); worldCtx.translate(-cx, -cy); J.drawParts(worldCtx, dtf || 0.016); worldCtx.restore(); }
+    if (api.foreground) api.foreground(worldCtx, cx, cy, L, now, area);
+    if (J && J.end) J.end(worldCtx, shook);
+    worldCtx.__flush();
+    if (L.hud) {
+      var lhudCtx = createPixiCtx(viewLayer);
+      L.hud(lhudCtx, cx, cy, now);
+      lhudCtx.__flush();
+    }
+    if (api.hud) {
+      hs = Math.max(1, Math.round(dpr)) * Math.max(1, Math.round(Math.min(w, h) / dpr / 540));
+      var hudLayer = new pixi.Container();
+      hudLayer.setFromMatrix(new pixi.Matrix(hs, 0, 0, hs, 0, 0));
+      root.addChild(hudLayer);
+      var hudCtx = createPixiCtx(hudLayer);
+      api.hud(hudCtx, L, view, now, { x0: 0, y0: 0, x1: Math.floor(w / hs), y1: Math.floor(h / hs) });
+      hudCtx.__flush();
+    }
+    var wipeLayer = new pixi.Container();
+    wipeLayer.setFromMatrix(new pixi.Matrix(view.scale, 0, 0, view.scale, ox, oy));
+    root.addChild(wipeLayer);
+    var wipeCtx = createPixiCtx(wipeLayer);
+    wipe(wipeCtx);
+    wipeCtx.__flush();
+    if (levelSlide && NEU.engineTrans && NEU.engineTrans.active) {
+      var slideLayer = new pixi.Container();
+      root.addChild(slideLayer);
+      var slideCtx = createPixiCtx(slideLayer);
+      NEU.engineTrans.draw(slideCtx, w, h, view.scale);
+      slideCtx.__flush();
+    }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    gfx.present('plat', canvas);
+  }
   function draw() {
     if (!ctx || !current || !live) return;
     var dpr = window.devicePixelRatio || 1, w = Math.round(window.innerWidth * dpr), h = Math.round(window.innerHeight * dpr);
@@ -726,6 +1072,10 @@
     cx = Math.round(prevCamX + (camera.x - prevCamX) * (reduced ? 1 : Math.min(1, accumulator / STEP))); cy = Math.round(prevCamY + (camera.y - prevCamY) * (reduced ? 1 : Math.min(1, accumulator / STEP)));
     var drawX = reduced ? player.x : prevX + (player.x - prevX) * Math.min(1, accumulator / STEP);
     var drawY = reduced ? player.y : prevY + (player.y - prevY) * Math.min(1, accumulator / STEP);
+    if (NEU.gfx && NEU.gfx.on('plat') && !replaying) {
+      drawPixi(dpr, w, h, now, dtf, ox, oy, cx, cy, drawX, drawY);
+      return;
+    }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     if (!api.backdrop) { ctx.fillStyle = '#0b0a12'; ctx.fillRect(0, 0, w, h); }
     ctx.setTransform(view.scale, 0, 0, view.scale, ox, oy); ctx.imageSmoothingEnabled = false;
@@ -1012,6 +1362,7 @@
   /* a silhouette flood: paint(g) draws into a w x h scratch at (0, 0); the opaque pixels become col, then it is stamped at x, y */
   var tintCv = null;
   function tint(c, x, y, w, h, paint, col, a) {
+    if (c && c.__pixiTint) return c.__pixiTint(x, y, w, h, paint, col, a);
     var g;
     if (!tintCv || tintCv.width < w || tintCv.height < h) tintCv = mk(Math.max(64, w), Math.max(64, h));
     g = tintCv.getContext && tintCv.getContext('2d');
@@ -1060,7 +1411,8 @@
     clearLevelSlide();
     opts = opts || {};
     carry = live && opts.carry ? { vx: player.vx, vy: player.vy, dashes: player.dashes, face: player.face } : null;
-    if (live) close();
+    if (live) closeInner(true);
+    if (!replaying) { clearPixiCaches(false); if (NEU.gfx) NEU.gfx.release('plat/room'); }
     current = cloneLevel(levels[id]); player = fresh(); simClock = 0;
     if (opts.spawn) current.spawn = opts.spawn;
     current.solids = current.entities.filter(function (e) { return e.solid; });
@@ -1080,10 +1432,12 @@
     cel = null; if (current.cel && NEU.cel) celBoot();
     if (current.onOpen) current.onOpen(opts);
     prevX = player.x; prevY = player.y; prevCamX = camera.x; prevCamY = camera.y;
-    draw();
     NEU.activeMinigame = 'plat';
-    if (NEU.kernel && NEU.kernel.current() !== 'plat') NEU.kernel.push('plat'); return true;
+    if (NEU.kernel && NEU.kernel.current() !== 'plat') NEU.kernel.push('plat');
+    draw();
+    return true;
   }
+  function snapCanvas() { return NEU.gfx && NEU.gfx.mounted === 'plat' ? NEU.gfx.snapshot() : canvas; }
   /* D4: change level with the shared snapshot slide. Same engineTrans 'slide'
      used by the engine rooms, but driven from the platformer's own draw/tick so
      the incoming mountain frame is the outgoing picture's neighbour. */
@@ -1092,11 +1446,13 @@
     if (!levels[id]) return false;
     var ms = opts.ms == null ? 400 : opts.ms;
     if (reduced || !NEU.engineTrans || NEU.engineTrans.active || !document.createElement || !canvas || !ctx) return open(id, opts);
-    var before = mk(canvas.width, canvas.height), c = before.getContext('2d');
-    if (c) c.drawImage(canvas, 0, 0);
+    var src1 = snapCanvas(), before: any = mk(src1.width, src1.height), c = before.getContext('2d');
+    before.__neuStatic = true;
+    if (c) c.drawImage(src1, 0, 0);
     if (!open(id, opts)) return false;
-    var after = mk(canvas.width, canvas.height), c2 = after.getContext('2d');
-    if (c2) c2.drawImage(canvas, 0, 0);
+    var src2 = snapCanvas(), after: any = mk(src2.width, src2.height), c2 = after.getContext('2d');
+    after.__neuStatic = true;
+    if (c2) c2.drawImage(src2, 0, 0);
     levelSlide = NEU.engineTrans.start('slide', before, opts.dir || 'right', false, after, { ms: ms });
     return true;
   }
@@ -1104,9 +1460,11 @@
   function dungeonFall(open) {
     if (!NEU.engineTrans || NEU.engineTrans.active || !document.createElement || !canvas || !ctx) return open();
     var before = NEU.kernel && NEU.kernel.bridge ? NEU.kernel.bridge() : null;
+    if (before) (before as any).__neuStatic = true;
     if (!open()) return false;
-    var after = mk(canvas.width, canvas.height), c2 = after.getContext('2d');
-    if (c2) c2.drawImage(canvas, 0, 0);
+    var src2 = snapCanvas(), after: any = mk(src2.width, src2.height), c2 = after.getContext('2d');
+    after.__neuStatic = true;
+    if (c2) c2.drawImage(src2, 0, 0);
     levelSlide = NEU.engineTrans.start('mode:dungeon', before, 'down', redNow(), after);
     return true;
   }
@@ -1116,16 +1474,18 @@
     out.entities = src.entities.map(function (e) { var v: any = {}, p; for (p in e) if (Object.prototype.hasOwnProperty.call(e, p)) v[p] = e[p]; return v; });
     return out;
   }
-  function close() {
+  function closeInner(keepGfx) {
     if (!live) return;
     if (NEU.boss) NEU.boss.close('plat');
     clearLevelSlide();
     live = false; cel = null;
+    if (!keepGfx && !replaying) { clearPixiCaches(true); if (NEU.gfx) NEU.gfx.release('plat'); }
     if (overlay) overlay.hidden = true;
     if (current && current.onClose) current.onClose();
     if (NEU.activeMinigame === 'plat') NEU.activeMinigame = null;
-    if (NEU.kernel && NEU.kernel.current() === 'plat') NEU.kernel.pop();
+    if (!keepGfx && NEU.kernel && NEU.kernel.current() === 'plat') NEU.kernel.pop();
   }
+  function close() { closeInner(false); }
   function tick(dt) {
     if (!live || paused) return;
     /* dt arrives in ms (kernel rAF delta); convert to seconds before the 0.25 s clamp, or every frame adds 0.00025 s and the hero never moves */
@@ -1274,7 +1634,7 @@
       for (i = 0; i < 3; i++) { v = Math.round(x[i] + (y[i] - x[i]) * t); o += (v < 16 ? '0' : '') + v.toString(16); }
       return o.toUpperCase();
     },
-    reduced: redNow, bakedCanvas: function () { return baked; }, rebake: function () { bake(); },
+    reduced: redNow, bakedCanvas: function () { return baked; }, rebake: function () { if (current && !replaying && NEU.gfx) NEU.gfx.release('plat/room/baked/' + current.id); bake(); },
     /* bake a room into the cache without opening it; restores the live level */
     prebake: function (id) {
       var keepLevel = current, keepBaked = baked;
@@ -1303,14 +1663,18 @@
     restartRoom: function () { if (!current) return false; respawn(); return true; },
     solid: function (tx, ty) { return !!current && solidCell(cell(tx, ty)); }, cell: function (tx, ty) { return current ? cell(tx, ty) : '#'; },
     chunkCount: function () { return chunkOrder.length; }, replaying: function () { return replaying; },
-    snap: function () { if (current) placeCamera(-1); }, fallOf: fallOf, dropChunks: function () { chunks = {}; chunkOrder = []; }, ent: function (t, c, x, y, e, now) { if (ENT[t]) ENT[t](c, x, y, e, now || 0); },
+    snap: function () { if (current) placeCamera(-1); }, fallOf: fallOf, dropChunks: function () { chunks = {}; chunkOrder = []; if (!replaying && NEU.gfx) NEU.gfx.release('plat/room/chunk'); }, ent: function (t, c, x, y, e, now) { if (ENT[t]) ENT[t](c, x, y, e, now || 0); },
     levelId: function () { return current ? current.id : ''; },
     get levels() { return levels; }, _kinds: kinds,
     cam: function () { return { x: camera.x, y: camera.y }; },
     /* the render alpha camera, hero and (dgn-foes) bodies share: prev step to this step */
     pose: heroPose, tint: tint, flashCol: flashCol, alpha: function () { return reduced || !ticked ? 1 : Math.min(1, accumulator / STEP); } };
   NEU.plat = api;
-  if (NEU.kernel) NEU.kernel.register('plat', { canvas: canvas, tick: tick, open: open, close: close, running: function () { return live; } });
+  if (NEU.kernel) NEU.kernel.register('plat', {
+    canvas: canvas, tick: tick, open: open, close: close,
+    snapshot: function () { return NEU.gfx && NEU.gfx.mounted === 'plat' ? NEU.gfx.snapshot() : canvas; },
+    running: function () { return live; }
+  });
   document.addEventListener('keydown', function (e) {
     var k;
     if (!live || !onTop()) return;

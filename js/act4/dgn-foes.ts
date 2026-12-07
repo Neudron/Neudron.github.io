@@ -525,7 +525,10 @@
       P.glow(c, s.dx, s.dy, 12, k, 0.25);
       if (!fxShot(c, s, FXS[s.k])) P.fr(c, (s.dx - s.r / 2) | 0, (s.dy - s.r / 2) | 0, Math.max(2, s.r), Math.max(2, s.r), k);
     }
-    for (i = 0; i < fxs.length; i++) if (NEU.fxBurst) NEU.fxBurst(c, fxs[i].k, fxs[i].x, fxs[i].y, 1 - fxs[i].t / fxs[i].d, 1.4);
+    for (i = 0; i < fxs.length; i++) {
+      if (c.__pixi && NEU.fxBurstPixi) NEU.fxBurstPixi(c.__pixi, fxs[i].k, fxs[i].x, fxs[i].y, 1 - fxs[i].t / fxs[i].d, 1.4);
+      else if (NEU.fxBurst) NEU.fxBurst(c, fxs[i].k, fxs[i].x, fxs[i].y, 1 - fxs[i].t / fxs[i].d, 1.4);
+    }
     c.font = '16px "Determination Mono","Pixelify Sans",monospace'; c.textAlign = 'center'; c.textBaseline = 'bottom';
     for (i = 0; i < pops.length; i++) { c.fillStyle = '#12081E'; c.fillText(pops[i].s, (pops[i].x + 1) | 0, (pops[i].y + 1) | 0); c.fillStyle = '#FFE8A0'; c.fillText(pops[i].s, pops[i].x | 0, pops[i].y | 0); }
     c.textAlign = 'left';

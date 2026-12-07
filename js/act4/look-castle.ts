@@ -703,6 +703,9 @@
       var o = A.drawPaint(g, e, d, c);
       var an = ANIM[room.id];
       if (an) an(g, o, d.S, d, c);
+    },
+    drawPixi: function (root, e, d) {
+      KK.all.castlefloor.draw(Lk().pixiContext(root, { prefix: 'engine/room/', width: d.w, height: d.h }), e, d);
     }
   });
 
@@ -867,6 +870,9 @@
       }
       propLive(g, e, d);
     },
+    drawPixi: function (root, e, d) {
+      KK.all.castleprop.draw(Lk().pixiContext(root, { prefix: 'engine/room/' }), e, d);
+    },
     width: function () { return 0; },
     light: function (e, d) {
       if (e.lightIf && !flagged(e.lightIf)) return null;
@@ -1014,7 +1020,15 @@
       var src = f === 1 ? 15 : 5, other = f === 1 ? 5 : 15;
       if (cy !== 5 || cx !== src) return;
       var S = d.S, ox = d.sx - (e.x + 0.5) * T * S, oy = d.sy - (e.y + 1) * T * S;
-      g.globalAlpha = still() ? 0.55 : 0.45 + 0.15 * Math.sin(d.now / 300);
+      var a = still() ? 0.55 : 0.45 + 0.15 * Math.sin(d.now / 300);
+      if (g._pixi && LL.drawPlayerPixi) {
+        var grp = new NEU.gfx.pixi.Container();
+        grp.alpha = a;
+        LL.drawPlayerPixi(grp, ox + (other * T + 8) * S, oy + 6 * T * S, p.face || 'down', 0, false, S, d.now);
+        g._root.addChild(grp);
+        return;
+      }
+      g.globalAlpha = a;
       LL.drawPlayer(g, ox + (other * T + 8) * S, oy + 6 * T * S, p.face || 'down', 0, false, S, d.now);
       g.globalAlpha = 1;
     }
@@ -1071,6 +1085,9 @@
       g.imageSmoothingEnabled = false;
       if (c.box) g.drawImage(c.cv, c.box.x, c.box.y, c.box.w, c.box.h, ox + c.box.x * S, oy + c.box.y * S, c.box.w * S, c.box.h * S);
       g.imageSmoothingEnabled = sm;
+    },
+    drawPixi: function (root, e, d) {
+      KK.all.castlefx.draw(Lk().pixiContext(root, { prefix: 'engine/room/', width: d.w, height: d.h }), e, d);
     },
     width: function () { return 0; }
   });

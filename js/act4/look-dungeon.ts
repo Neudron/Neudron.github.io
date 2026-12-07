@@ -80,7 +80,7 @@
         }
         if (q.length) changed = true;
       }
-      if (changed) { g.putImageData(id, 0, 0); return cv; }
+      if (changed) { g.putImageData(id, 0, 0); (cv as any).__neuStatic = true; return cv; }
     } catch (e) { /* cross-origin or unsupported canvas: use original PNG */ }
     return im;
   }
@@ -306,7 +306,8 @@
   function layer(name, fn) { return cache[name] || (cache[name] = fn()); }
   function ridge(name, col, base, amp, seed, trees) {
     return layer(name, function () {
-      var cv = P.mk(640, 200), g = cv.getContext('2d'), x, top, k, hh;
+      var cv: any = P.mk(640, 200), g = cv.getContext('2d'), x, top, k, hh;
+      cv.__neuStatic = true;
       g.imageSmoothingEnabled = false; g.fillStyle = col;
       for (x = 0; x < 640; x += 2) {
         top = base - Math.round((Math.sin(x / 640 * Math.PI * 2 * 2 + seed) * 0.5 + 0.5) * amp + P.hash(x >> 4, 0, seed) * 6);
@@ -376,7 +377,8 @@
       for (i2 = 0; i2 < 3; i2++) {
         px = a.x0 + P.mod(P.hash(i2, 7, z.n) * (a.x1 - a.x0) + t * 0.006 * (i2 + 1), a.x1 - a.x0);
         py = a.y1 - P.mod(P.hash(i2, 3, z.n) * (a.y1 - a.y0) + t * 0.012, a.y1 - a.y0 + 64);
-        NEU.sheetDraw(c, 'fxGigSmoke', px, py, { scale: 1.6, alpha: 0.4, now: t + i2 * 373 });
+        if (c.__pixi && NEU.sheetDrawPixi) NEU.sheetDrawPixi(c.__pixi, 'fxGigSmoke', px, py, { scale: 1.6, alpha: 0.4, now: t + i2 * 373 });
+        else NEU.sheetDraw(c, 'fxGigSmoke', px, py, { scale: 1.6, alpha: 0.4, now: t + i2 * 373 });
       }
     }
   }
@@ -465,6 +467,17 @@
       d[(y * W2 + x) * 4 + 3] = Math.round((LEVELS - 1 - q) / (LEVELS - 1) * 255);
     }
     lg.putImageData(img, 0, 0);
+    if (c.__pixi) {
+      var gfx = NEU.gfx, pixi = gfx.pixi;
+      var tex = gfx.texture('plat/room/shade/' + W2 + 'x' + H2, function () { return lc; });
+      tex.source.scaleMode = 'nearest';
+      tex.source.update();
+      var sp = new pixi.Sprite(tex);
+      sp.position.set(m.tx0 * T - cx, m.ty0 * T - cy);
+      sp.width = W2 * 8; sp.height = H2 * 8;
+      c.__pixi.addChild(sp);
+      return;
+    }
     c.imageSmoothingEnabled = false;
     c.drawImage(lc, m.tx0 * T - cx, m.ty0 * T - cy, W2 * 8, H2 * 8);
   }
@@ -494,7 +507,7 @@
     c.fillStyle = '#5A5468'; c.fillRect(px, py, pw, 2); c.fillRect(px, py + ph - 2, pw, 2);   /* the boss bar's frame grey, 2 px like the combat panels */
     c.fillRect(px, py, 2, ph); c.fillRect(px + pw - 2, py, 2, ph);
     c.font = FONT; c.textAlign = 'left'; c.textBaseline = 'top';
-    c.fillStyle = '#C8BCE0'; if (NEU.glyph && NEU.glyph.compact()) { NEU.glyph.draw(c, 'map', px + 5, py + 5); c.fillText(NEU.glyph.key('e'), px + 25, py + 5); }
+    c.fillStyle = '#C8BCE0'; if (NEU.glyph && NEU.glyph.compact()) { if (c.__pixi && NEU.glyph.drawPixi) NEU.glyph.drawPixi(c.__pixi, 'map', px + 5, py + 5, '#C8BCE0'); else NEU.glyph.draw(c, 'map', px + 5, py + 5); c.fillText(NEU.glyph.key('e'), px + 25, py + 5); }
     else c.fillText('MAP  ' + (NEU.keys ? NEU.keys.label('e') : 'e'), px + 5, py + 5);
     for (j = 0; j < rows; j++) for (i = 0; i < cols; i++) {
       key = i + ',' + j;

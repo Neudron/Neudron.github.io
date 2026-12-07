@@ -867,10 +867,12 @@
   function drawSafe(now) {
     try { draw(now); }
     catch (e) {
-      cv.width = cv.width;
-      var dpr = Math.min(devicePixelRatio || 1, 2);
-      ctx.setTransform(dpr * VS, 0, 0, dpr * VS, 0, 0);
-      ctx.imageSmoothingEnabled = false;
+      if (!(NEU.gfx && NEU.gfx.on('scal'))) {
+        cv.width = cv.width;
+        var dpr = Math.min(devicePixelRatio || 1, 2);
+        ctx.setTransform(dpr * VS, 0, 0, dpr * VS, 0, 0);
+        ctx.imageSmoothingEnabled = false;
+      }
       if (!drawFailed) { drawFailed = true; if (window.console && console.error) console.error(e); }
     }
   }
@@ -1612,17 +1614,32 @@
   }
 
   function deathStep(now) {
+    if (!dying || !active) return;
     var ms = now - dying;
     if (!NEU.perf || NEU.perf.paced(now)) {
-      ctx.fillStyle = COL.void_; ctx.fillRect(0, 0, VW, VH);
-      frame();
-    var playing = dm.death ? dm.death(ctx, px, py, ms, COL.soul) : (ms <= 1700);
-    if (!playing) {
-      dying = 0;
-      if (msg) { msg.hidden = false;
-        msg.innerHTML = '<b>she waits.</b><br>press ' + kn('z').toUpperCase() + ' to try again &middot; esc to leave'; }
-      return;
-    }
+      var playing;
+      if (NEU.gfx && NEU.gfx.on('scal')) {
+        var gfx = NEU.gfx, stage = gfx.root('scal');
+        stage.removeChildren().forEach(function (c) { c.destroy({ children: true }); });
+        var pctx = makeScalPixiCtx(stage), saved = ctx;
+        pixiPaint = pctx; ctx = pctx;
+        try {
+          ctx.fillStyle = COL.void_; ctx.fillRect(0, 0, VW, VH);
+          frame();
+          playing = dm.death ? dm.death(ctx, px, py, ms, COL.soul) : (ms <= 1700);
+        } finally { ctx = saved; pixiPaint = null; }
+        gfx.present('scal', cv);
+      } else {
+        ctx.fillStyle = COL.void_; ctx.fillRect(0, 0, VW, VH);
+        frame();
+        playing = dm.death ? dm.death(ctx, px, py, ms, COL.soul) : (ms <= 1700);
+      }
+      if (!playing) {
+        dying = 0;
+        if (msg) { msg.hidden = false;
+          msg.innerHTML = '<b>she waits.</b><br>press ' + kn('z').toUpperCase() + ' to try again &middot; esc to leave'; }
+        return;
+      }
     }
     requestAnimationFrame(deathStep);
   }
@@ -1633,12 +1650,28 @@
   function winStep(now) {
     if (!active) return;
     if (!NEU.perf || NEU.perf.paced(now)) {
-      ctx.fillStyle = COL.void_; ctx.fillRect(0, 0, VW, VH);
-      frame();
-      ctx.font = BANNER_FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillStyle = '#FF1E12';
-      if (NEU.glyph && NEU.glyph.compact()) NEU.glyph.draw(ctx, 'check', (AX + AW / 2 | 0) - 7, (AY + AH / 2 | 0) - 10);
-      else ctx.fillText('THE CALAMITY ENDS', (AX + AW / 2) | 0, (AY + AH / 2 - 10) | 0);
+      if (NEU.gfx && NEU.gfx.on('scal')) {
+        var gfx = NEU.gfx, stage = gfx.root('scal');
+        stage.removeChildren().forEach(function (c) { c.destroy({ children: true }); });
+        var pctx = makeScalPixiCtx(stage), saved = ctx;
+        pixiPaint = pctx; ctx = pctx;
+        try {
+          ctx.fillStyle = COL.void_; ctx.fillRect(0, 0, VW, VH);
+          frame();
+          ctx.font = BANNER_FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillStyle = '#FF1E12';
+          if (NEU.glyph && NEU.glyph.compact()) NEU.glyph.draw(ctx, 'check', (AX + AW / 2 | 0) - 7, (AY + AH / 2 | 0) - 10);
+          else ctx.fillText('THE CALAMITY ENDS', (AX + AW / 2) | 0, (AY + AH / 2 - 10) | 0);
+        } finally { ctx = saved; pixiPaint = null; }
+        gfx.present('scal', cv);
+      } else {
+        ctx.fillStyle = COL.void_; ctx.fillRect(0, 0, VW, VH);
+        frame();
+        ctx.font = BANNER_FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#FF1E12';
+        if (NEU.glyph && NEU.glyph.compact()) NEU.glyph.draw(ctx, 'check', (AX + AW / 2 | 0) - 7, (AY + AH / 2 | 0) - 10);
+        else ctx.fillText('THE CALAMITY ENDS', (AX + AW / 2) | 0, (AY + AH / 2 - 10) | 0);
+      }
     }
     if (winStage === 1) {
       if (!talkStarted) {
@@ -1760,7 +1793,288 @@
   /* the bar's phase ticks: one at each gate in damageTarget */
   var HUD_TICKS = [0.75, 0.45, 0.25];
 
+  var pixiPaint: any = null;
+  var scalImgIds = new WeakMap(), scalImgNext = 0, scalSubTex = new Map();
+  var scalGradIds = new WeakMap(), scalGradNext = 0, scalRGradTex = new Map();
+  function makeScalPixiCtx(root: import('pixi.js').Container) {
+    var gfx = NEU.gfx, pixi = gfx.pixi, parent: any = root, stack: any[] = [];
+    var gfxG: any = null, gfxBlend = 'normal', pathOps: any[] = [], lineDash: number[] = [];
+    var matrix = new DOMMatrix(), realBase = ctx.getTransform ? ctx.getTransform() : new DOMMatrix();
+    function flushGfx() { gfxG = null; }
+    function getGfx() {
+      var blend = pctx.globalCompositeOperation === 'lighter' ? 'add' : 'normal';
+      if (!gfxG || gfxG.parent !== parent || gfxBlend !== blend) {
+        gfxG = new pixi.Graphics();
+        if (blend === 'add') gfxG.blendMode = 'add';
+        gfxBlend = blend;
+        parent.addChild(gfxG);
+      }
+      return gfxG;
+    }
+    function replay(g, ops) {
+      if (ops.length === 1 && ops[0].op === 'arc' && Math.abs(ops[0].a1 - ops[0].a0) >= Math.PI * 2 - 1e-4) {
+        g.circle(ops[0].x, ops[0].y, ops[0].r);
+        return;
+      }
+      for (var i = 0; i < ops.length; i++) {
+        var o = ops[i];
+        if (o.op === 'moveTo') g.moveTo(o.x, o.y);
+        else if (o.op === 'lineTo') g.lineTo(o.x, o.y);
+        else if (o.op === 'arc') g.arc(o.x, o.y, o.r, o.a0, o.a1, !!o.ccw);
+        else if (o.op === 'rect') g.rect(o.x, o.y, o.w, o.h);
+        else if (o.op === 'close') g.closePath();
+      }
+    }
+    function drawDashedSeg(g, x0, y0, x1, y1, dash) {
+      var dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy);
+      if (len <= 0) return;
+      var ux = dx / len, uy = dy / len, pos = 0, di = 0, on = true;
+      while (pos < len) {
+        var step = dash[di % dash.length] || 4, next = Math.min(len, pos + step);
+        if (on) g.moveTo(x0 + ux * pos, y0 + uy * pos).lineTo(x0 + ux * next, y0 + uy * next);
+        pos = next; di++; on = !on;
+      }
+    }
+    function strokeDashed(g, ops, dash) {
+      var cx = 0, cy = 0, sx = 0, sy = 0;
+      for (var i = 0; i < ops.length; i++) {
+        var o = ops[i];
+        if (o.op === 'moveTo') { cx = sx = o.x; cy = sy = o.y; }
+        else if (o.op === 'lineTo') { drawDashedSeg(g, cx, cy, o.x, o.y, dash); cx = o.x; cy = o.y; }
+        else if (o.op === 'close') { drawDashedSeg(g, cx, cy, sx, sy, dash); cx = sx; cy = sy; }
+        else if (o.op === 'rect') {
+          drawDashedSeg(g, o.x, o.y, o.x + o.w, o.y, dash);
+          drawDashedSeg(g, o.x + o.w, o.y, o.x + o.w, o.y + o.h, dash);
+          drawDashedSeg(g, o.x + o.w, o.y + o.h, o.x, o.y + o.h, dash);
+          drawDashedSeg(g, o.x, o.y + o.h, o.x, o.y, dash);
+        } else if (o.op === 'arc') {
+          g.arc(o.x, o.y, o.r, o.a0, o.a1, !!o.ccw);
+        }
+      }
+    }
+    function addText(txt, x, y, maxW, isStroke) {
+      flushGfx();
+      var f = pctx.font || '16px monospace';
+      var fw = /\bbold\b/i.test(f) ? 'bold' : 'normal';
+      var fm = /(\d+(?:\.\d+)?)px/.exec(f);
+      var fs = fm ? parseFloat(fm[1]) : 16;
+      var ff = f.replace(/^.*?\d+(?:\.\d+)?px\s*/, '') || 'monospace';
+      var style: any = { fontFamily: ff, fontSize: fs, fontWeight: fw, fill: isStroke ? 'rgba(0,0,0,0)' : pctx.fillStyle };
+      if (isStroke) style.stroke = { color: pctx.strokeStyle, width: pctx.lineWidth };
+      var label = new pixi.Text({ text: String(txt), style: style });
+      label.anchor.set(
+        pctx.textAlign === 'center' ? 0.5 : pctx.textAlign === 'right' ? 1 : 0,
+        pctx.textBaseline === 'top' ? 0 : pctx.textBaseline === 'middle' ? 0.5 : pctx.textBaseline === 'bottom' ? 1 : 0.8
+      );
+      label.position.set(x, y);
+      label.alpha = pctx.globalAlpha;
+      if (maxW !== undefined && maxW > 0 && label.width > maxW) label.scale.x = maxW / label.width;
+      if (pctx.globalCompositeOperation === 'lighter') label.blendMode = 'add';
+      parent.addChild(label);
+    }
+    var pctx: any = {
+      fillStyle: '#000000', strokeStyle: '#000000', globalAlpha: 1,
+      globalCompositeOperation: 'source-over', lineWidth: 1, lineCap: 'butt', lineJoin: 'miter',
+      font: '16px monospace', textAlign: 'left', textBaseline: 'alphabetic', imageSmoothingEnabled: false,
+      _layer: function () {
+        flushGfx();
+        if (pctx.globalAlpha === 1 && pctx.globalCompositeOperation !== 'lighter') return parent;
+        var c = new pixi.Container();
+        c.alpha = pctx.globalAlpha;
+        if (pctx.globalCompositeOperation === 'lighter') c.blendMode = 'add';
+        parent.addChild(c);
+        return c;
+      },
+      _reset: function (newRoot) {
+        flushGfx(); stack = []; pathOps = []; lineDash = [];
+        matrix = new DOMMatrix(); parent = newRoot;
+      },
+      getTransform: function () { return DOMMatrix.fromMatrix(realBase).multiply(matrix); },
+      measureText: function (txt) {
+        ctx.save(); ctx.font = pctx.font;
+        var m = ctx.measureText(txt);
+        ctx.restore();
+        return m;
+      },
+      save: function () {
+        stack.push({
+          parent: parent, fillStyle: pctx.fillStyle, strokeStyle: pctx.strokeStyle,
+          globalAlpha: pctx.globalAlpha, globalCompositeOperation: pctx.globalCompositeOperation,
+          lineWidth: pctx.lineWidth, lineCap: pctx.lineCap, lineJoin: pctx.lineJoin,
+          lineDash: lineDash.slice(), font: pctx.font, textAlign: pctx.textAlign,
+          textBaseline: pctx.textBaseline, matrix: DOMMatrix.fromMatrix(matrix)
+        });
+      },
+      restore: function () {
+        flushGfx();
+        var s = stack.pop();
+        if (!s) return;
+        parent = s.parent; pctx.fillStyle = s.fillStyle; pctx.strokeStyle = s.strokeStyle;
+        pctx.globalAlpha = s.globalAlpha; pctx.globalCompositeOperation = s.globalCompositeOperation;
+        pctx.lineWidth = s.lineWidth; pctx.lineCap = s.lineCap; pctx.lineJoin = s.lineJoin;
+        lineDash = s.lineDash; pctx.font = s.font; pctx.textAlign = s.textAlign;
+        pctx.textBaseline = s.textBaseline; matrix = s.matrix;
+      },
+      translate: function (x, y) {
+        flushGfx(); matrix.translateSelf(x, y);
+        var c = new pixi.Container(); c.position.set(x, y); parent.addChild(c); parent = c;
+      },
+      rotate: function (a) {
+        flushGfx(); matrix.rotateSelf(a * 180 / Math.PI);
+        var c = new pixi.Container(); c.rotation = a; parent.addChild(c); parent = c;
+      },
+      scale: function (sx, sy) {
+        flushGfx(); matrix.scaleSelf(sx, sy);
+        var c = new pixi.Container(); c.scale.set(sx, sy); parent.addChild(c); parent = c;
+      },
+      setLineDash: function (arr) { lineDash = arr ? arr.slice() : []; },
+      beginPath: function () { pathOps = []; },
+      closePath: function () { pathOps.push({ op: 'close' }); },
+      moveTo: function (x, y) { pathOps.push({ op: 'moveTo', x: x, y: y }); },
+      lineTo: function (x, y) { pathOps.push({ op: 'lineTo', x: x, y: y }); },
+      arc: function (x, y, r, a0, a1, ccw) { pathOps.push({ op: 'arc', x: x, y: y, r: r, a0: a0, a1: a1, ccw: ccw }); },
+      rect: function (x, y, w, h) { pathOps.push({ op: 'rect', x: x, y: y, w: w, h: h }); },
+      clip: function (rule) {
+        if (!pathOps.length) return;
+        flushGfx();
+        var mask = new pixi.Graphics();
+        if (rule === 'evenodd' && pathOps.length >= 2 && pathOps[0].op === 'rect' && pathOps[1].op === 'rect') {
+          var r0 = pathOps[0], r1 = pathOps[1];
+          mask.rect(r0.x, r0.y, r0.w, r0.h).fill(0xffffff).rect(r1.x, r1.y, r1.w, r1.h).cut();
+        } else {
+          replay(mask, pathOps);
+          mask.fill(0xffffff);
+        }
+        var clipped = new pixi.Container();
+        parent.addChild(clipped, mask);
+        clipped.mask = mask;
+        parent = clipped;
+      },
+      createRadialGradient: function (x0, y0, r0, x1, y1, r1) {
+        return { __grad: 'radial', x0: x0, y0: y0, r0: r0, x1: x1, y1: y1, r1: r1, stops: [],
+          addColorStop: function (o, c) { this.stops.push([o, c]); } };
+      },
+      createLinearGradient: function (x0, y0, x1, y1) {
+        return { __grad: 'linear', x0: x0, y0: y0, x1: x1, y1: y1, stops: [],
+          addColorStop: function (o, c) { this.stops.push([o, c]); } };
+      },
+      fillRect: function (x, y, w, h) {
+        if (!w || !h) return;
+        if (w < 0) { x += w; w = -w; }
+        if (h < 0) { y += h; h = -h; }
+        if (pctx.fillStyle && pctx.fillStyle.__grad === 'radial') {
+          flushGfx();
+          var gr = pctx.fillStyle, gid = scalGradIds.get(gr);
+          if (!gid) { gid = ++scalGradNext; scalGradIds.set(gr, gid); }
+          var bw = Math.max(1, Math.ceil(Math.max(x + w, gr.x0 * 2)));
+          var bh = Math.max(1, Math.ceil(Math.max(y + h, gr.y0 * 2)));
+          var baseTex = gfx.texture('scal/rg/' + gid, function () {
+            var cv2 = document.createElement('canvas'); cv2.width = bw; cv2.height = bh;
+            var g2 = cv2.getContext('2d'), rg = g2.createRadialGradient(gr.x0, gr.y0, gr.r0, gr.x1, gr.y1, gr.r1);
+            for (var s = 0; s < gr.stops.length; s++) rg.addColorStop(gr.stops[s][0], gr.stops[s][1]);
+            g2.fillStyle = rg; g2.fillRect(0, 0, bw, bh);
+            return cv2;
+          });
+          var tex = baseTex;
+          if (x !== 0 || y !== 0 || Math.round(w) !== baseTex.width || Math.round(h) !== baseTex.height) {
+            var fx0 = Math.max(0, Math.min(baseTex.width - 1, Math.floor(x)));
+            var fy0 = Math.max(0, Math.min(baseTex.height - 1, Math.floor(y)));
+            var fw0 = Math.max(1, Math.min(baseTex.width - fx0, Math.ceil(w)));
+            var fh0 = Math.max(1, Math.min(baseTex.height - fy0, Math.ceil(h)));
+            var rk = gid + ':' + fx0 + ',' + fy0 + ',' + fw0 + ',' + fh0;
+            tex = scalRGradTex.get(rk);
+            if (!tex || tex.source.destroyed) {
+              tex = new pixi.Texture({ source: baseTex.source, frame: new pixi.Rectangle(fx0, fy0, fw0, fh0) });
+              scalRGradTex.set(rk, tex);
+            }
+          }
+          var sp = new pixi.Sprite(tex);
+          sp.position.set(x, y); sp.width = w; sp.height = h; sp.alpha = pctx.globalAlpha;
+          if (pctx.globalCompositeOperation === 'lighter') sp.blendMode = 'add';
+          parent.addChild(sp);
+          return;
+        }
+        getGfx().rect(x, y, w, h).fill({ color: pctx.fillStyle, alpha: pctx.globalAlpha });
+      },
+      strokeRect: function (x, y, w, h) {
+        var g = getGfx();
+        if (lineDash.length) strokeDashed(g, [{ op: 'rect', x: x, y: y, w: w, h: h }], lineDash);
+        else g.rect(x, y, w, h);
+        g.stroke({ color: pctx.strokeStyle, width: pctx.lineWidth, alpha: pctx.globalAlpha, cap: pctx.lineCap, join: pctx.lineJoin });
+      },
+      fill: function () {
+        if (!pathOps.length) return;
+        var g = getGfx();
+        replay(g, pathOps);
+        g.fill({ color: pctx.fillStyle, alpha: pctx.globalAlpha });
+      },
+      stroke: function () {
+        if (!pathOps.length) return;
+        var g = getGfx();
+        if (lineDash.length) strokeDashed(g, pathOps, lineDash);
+        else replay(g, pathOps);
+        g.stroke({ color: pctx.strokeStyle, width: pctx.lineWidth, alpha: pctx.globalAlpha, cap: pctx.lineCap, join: pctx.lineJoin });
+      },
+      fillText: function (txt, x, y, maxW) { addText(txt, x, y, maxW, false); },
+      strokeText: function (txt, x, y, maxW) { addText(txt, x, y, maxW, true); },
+      drawImage: function (source) {
+        if (!source) return;
+        if (typeof HTMLImageElement !== 'undefined' && source instanceof HTMLImageElement && (!source.complete || !source.naturalWidth)) return;
+        var args = Array.prototype.slice.call(arguments, 1);
+        var natW = source.naturalWidth || source.width, natH = source.naturalHeight || source.height;
+        if (!natW || !natH) return;
+        var sx = 0, sy = 0, sw = natW, sh = natH, dx, dy, dw, dh;
+        if (args.length === 2) { dx = args[0]; dy = args[1]; dw = sw; dh = sh; }
+        else if (args.length === 4) { dx = args[0]; dy = args[1]; dw = args[2]; dh = args[3]; }
+        else { sx = args[0]; sy = args[1]; sw = args[2]; sh = args[3]; dx = args[4]; dy = args[5]; dw = args[6]; dh = args[7]; }
+        if (sw <= 0 || sh <= 0 || !dw || !dh) return;
+        flushGfx();
+        var id = scalImgIds.get(source);
+        if (!id) { id = ++scalImgNext; scalImgIds.set(source, id); }
+        var baseTex = gfx.texture('scal/img/' + id, function () {
+          if (typeof HTMLCanvasElement !== 'undefined' && source instanceof HTMLCanvasElement) return source;
+          var cv2 = document.createElement('canvas'); cv2.width = natW; cv2.height = natH;
+          cv2.getContext('2d').drawImage(source, 0, 0);
+          return cv2;
+        });
+        baseTex.source.scaleMode = 'nearest';
+        var tex = baseTex;
+        if (sx !== 0 || sy !== 0 || sw !== baseTex.width || sh !== baseTex.height) {
+          var sk = id + ':' + sx + ',' + sy + ',' + sw + ',' + sh;
+          tex = scalSubTex.get(sk);
+          if (!tex || tex.source.destroyed) {
+            tex = new pixi.Texture({ source: baseTex.source, frame: new pixi.Rectangle(sx, sy, sw, sh) });
+            scalSubTex.set(sk, tex);
+          }
+        }
+        var sp = new pixi.Sprite(tex);
+        sp.position.set(dx, dy); sp.width = dw; sp.height = dh; sp.alpha = pctx.globalAlpha;
+        if (pctx.globalCompositeOperation === 'lighter') sp.blendMode = 'add';
+        parent.addChild(sp);
+      }
+    };
+    return pctx;
+  }
+
   function draw(now) {
+    if (NEU.gfx && NEU.gfx.on('scal')) { drawPixi(now); return; }
+    drawBody(now);
+  }
+  function drawPixi(now) {
+    var gfx = NEU.gfx, pixi = gfx.pixi, stage = gfx.root('scal');
+    stage.removeChildren().forEach(function (c) { c.destroy({ children: true }); });
+    var world = new pixi.Container();
+    stage.addChild(world);
+    var pctx = makeScalPixiCtx(world), saved = ctx;
+    pixiPaint = pctx; ctx = pctx;
+    try {
+      drawBody(now, world);
+    } finally {
+      ctx = saved; pixiPaint = null;
+    }
+    gfx.present('scal', cv);
+  }
+  function drawBody(now, pixiWorld?) {
     var w = VW, h: any = VH;
     ctx.fillStyle = COL.void_; ctx.fillRect(0, 0, w, h);
     /* Everything between begin/end is shaken as one image. The draw
@@ -1799,7 +2113,8 @@
       sprite('scalShieldBot', bx, by + 30 - shk, 1.15, 0);
     }
 
-    NEU.scalAtk.draw(ctx);
+    if (pixiPaint && NEU.scalAtk.drawPixi) NEU.scalAtk.drawPixi(pixiPaint._layer());
+    else NEU.scalAtk.draw(ctx);
     /* bullets are drawn clipped to the fight box (B2): the glow composite too */
     ctx.save(); ctx.beginPath(); ctx.rect(AX, AY, AW, AH); ctx.clip();
     var gl = (dm.glow && (bullets.length || booms.length)) ? glowCtx() : null;
@@ -1808,10 +2123,23 @@
         dm.glow(gl, bullets[gi].x, bullets[gi].y, Math.max(10, bullets[gi].r * 3) | 0, glowCol(bullets[gi]), 0.55);
       for (var gb = 0; gb < booms.length; gb++)
         dm.glow(gl, booms[gb].x, booms[gb].y, 56, '#FF5A2A', 1 - booms[gb].t / 0.8);
-      var gop = ctx.globalCompositeOperation;
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.drawImage(glowBuf, 0, 0, glowBuf.width, glowBuf.height, 0, 0, VW, VH);
-      ctx.globalCompositeOperation = gop;
+      if (pixiPaint) {
+        var glowTex = NEU.gfx.texture('scal/glowbuf', function () { return glowBuf; });
+        glowTex.source.scaleMode = 'nearest';
+        if (glowTex.source.width !== glowBuf.width || glowTex.source.height !== glowBuf.height) {
+          glowTex.source.resize(glowBuf.width, glowBuf.height);
+        }
+        glowTex.source.update();
+        var glowSpr = new NEU.gfx.pixi.Sprite(glowTex);
+        glowSpr.width = VW; glowSpr.height = VH;
+        glowSpr.blendMode = 'add';
+        pixiPaint._layer().addChild(glowSpr);
+      } else {
+        var gop = ctx.globalCompositeOperation;
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.drawImage(glowBuf, 0, 0, glowBuf.width, glowBuf.height, 0, 0, VW, VH);
+        ctx.globalCompositeOperation = gop;
+      }
     }
     for (var i = 0; i < bullets.length; i++) {
       var b = bullets[i], sz = (b.r * 2) | 0;
@@ -1873,9 +2201,9 @@
        gates it off under reduced motion, and tier small never flashes. */
     if (myBeam && NEU.scalBeam) {
       var mb = myBeam, bph = mb.charge < BEAM_CHARGE ? 'charge' : (mb.fire > BEAM_FIRE - 0.15 ? 'fade' : 'fire');
-      NEU.scalBeam.draw(ctx, mb.x0, mb.y0, mb.ang, mb.len, 0.6,
-        bph === 'charge' ? mb.charge / BEAM_CHARGE : bph === 'fade' ? (mb.fire - BEAM_FIRE + 0.15) / 0.15 : Math.min(1, mb.fire * 60 / 16),
-        bph, 'soul');
+      var bt = bph === 'charge' ? mb.charge / BEAM_CHARGE : bph === 'fade' ? (mb.fire - BEAM_FIRE + 0.15) / 0.15 : Math.min(1, mb.fire * 60 / 16);
+      if (pixiPaint && NEU.scalBeam.drawPixi) NEU.scalBeam.drawPixi(pixiPaint._layer(), mb.x0, mb.y0, mb.ang, mb.len, 0.6, bt, bph, 'soul');
+      else NEU.scalBeam.draw(ctx, mb.x0, mb.y0, mb.ang, mb.len, 0.6, bt, bph, 'soul');
       if (bph !== 'charge' && mb.shook !== mb.n && NEU.juice && NEU.juice.hit) {
         mb.shook = mb.n;
         NEU.juice.hit('small', { dx: Math.cos(mb.ang), dy: Math.sin(mb.ang), shake: 0.06 });
@@ -1887,12 +2215,16 @@
          telegraph line and ITS OWN DARTS (scal-worm.js draw() renders
          every dart it spawns). Same layer slot as the old inline
          renderer: in front of the bullets, behind the hearts below. */
-      NEU.scalWorm.draw(now);
+      if (pixiPaint && NEU.scalWorm.drawPixi) NEU.scalWorm.drawPixi(pixiPaint._layer(), now);
+      else NEU.scalWorm.draw(now);
     }
     /* the ring draws itself — darts, then seekers with their glow
        stacked, same layer slot as the worm: in front of bullets,
        behind the hearts below */
-    if (ringOn && NEU.scalSeekers) NEU.scalSeekers.draw(now);
+    if (ringOn && NEU.scalSeekers) {
+      if (pixiPaint && NEU.scalSeekers.drawPixi) NEU.scalSeekers.drawPixi(pixiPaint._layer(), now);
+      else NEU.scalSeekers.draw(now);
+    }
     /* hearts ride ON the body — drawn after it, so the six of them
        read against the worm instead of disappearing under it. */
     for (var q = 0; q < hearts.length; q++) {
@@ -1948,7 +2280,10 @@
     if (NEU.juice) NEU.juice.end(ctx, shook);
     var rift = NEU.scalAtk.rift ? NEU.scalAtk.rift() : null;
     var off = rift ? splitOffset(rift.t / 60, rm()) : 0;
-    if (off > 0) splitView(rift, off);
+    if (off > 0) {
+      if (pixiPaint && pixiWorld) splitViewPixi(rift, off, pixiWorld);
+      else if (!pixiPaint) splitView(rift, off);
+    }
     look('over', ak, w, h);
     /* the fog sits over the soul too: a thin ring keeps it findable, bright in the blue section where it lies on the dark floor */
     if (ak && mode === 'fight') {
@@ -1956,7 +2291,8 @@
       ctx.strokeStyle = NEU.scalSoul && NEU.scalSoul.mode && NEU.scalSoul.mode() === 'blue' ? '#B8E6FF' : '#FFB0B0';
       ctx.beginPath(); ctx.arc(px, py, 10, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
     }
-    NEU.scalAtk.drawOuter(ctx);
+    if (pixiPaint && NEU.scalAtk.drawOuterPixi) NEU.scalAtk.drawOuterPixi(pixiPaint._layer());
+    else NEU.scalAtk.drawOuter(ctx);
     if (NEU.juice) NEU.juice.overlay(ctx, w, h);
 
     var fa = flashAlpha();
@@ -2068,10 +2404,64 @@
      returns and keeps nothing, so the same object serves each call */
   var SPR = { scale: 1, rot: 0, glow: false, col: 0, frame: 0, alpha: undefined, glowKeys: undefined, now: 0 };
   function sprite(key, x, y, scale, rot, glow?, col?, frame?, alpha?, glowKeys?) {
+    if (pixiPaint) {
+      if (!NEU.sheetDrawPixi) return false;
+      SPR.scale = scale; SPR.rot = rot; SPR.glow = glow; SPR.col = col; SPR.frame = frame;
+      SPR.alpha = alpha; SPR.glowKeys = glowKeys; SPR.now = performance.now();
+      return NEU.sheetDrawPixi(pixiPaint._layer(), key, x, y, SPR);
+    }
     if (!NEU.sheetDraw) return false;
     SPR.scale = scale; SPR.rot = rot; SPR.glow = glow; SPR.col = col; SPR.frame = frame;
     SPR.alpha = alpha; SPR.glowKeys = glowKeys; SPR.now = performance.now();
     return NEU.sheetDraw(ctx, key, x, y, SPR);
+  }
+  function splitViewPixi(r, off, world) {
+    var gfx = NEU.gfx;
+    if (!gfx || gfx.mounted !== 'scal') return;
+    var topVis = gfx.top.visible;
+    gfx.top.visible = false;
+    var snap = gfx.snapshot();
+    gfx.top.visible = topVis;
+    if (!splitBuf) splitBuf = document.createElement('canvas');
+    if (splitBuf.width !== snap.width || splitBuf.height !== snap.height) {
+      splitBuf.width = snap.width; splitBuf.height = snap.height;
+    }
+    var b = splitBuf.getContext && splitBuf.getContext('2d');
+    if (!b) return;
+    b.setTransform(1, 0, 0, 1, 0, 0);
+    b.clearRect(0, 0, splitBuf.width, splitBuf.height);
+    b.drawImage(snap, 0, 0);
+    var splitTex = gfx.texture('scal/split', function () { return splitBuf; });
+    splitTex.source.scaleMode = 'nearest';
+    if (splitTex.source.width !== splitBuf.width || splitTex.source.height !== splitBuf.height) {
+      splitTex.source.resize(splitBuf.width, splitBuf.height);
+    }
+    splitTex.source.update();
+    world.removeChildren().forEach(function (c) { c.destroy({ children: true }); });
+    pixiPaint._reset(world);
+    var ca = Math.cos(r.ang), sa = Math.sin(r.ang), nx = -sa, ny = ca, L = (VW + VH) * 2;
+    ctx.fillStyle = '#000000'; ctx.fillRect(0, 0, VW, VH);
+    for (var side = -1; side <= 1; side += 2) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(r.cx - ca * L, r.cy - sa * L);
+      ctx.lineTo(r.cx + ca * L, r.cy + sa * L);
+      ctx.lineTo(r.cx + ca * L + nx * L * side, r.cy + sa * L + ny * L * side);
+      ctx.lineTo(r.cx - ca * L + nx * L * side, r.cy - sa * L + ny * L * side);
+      ctx.closePath(); ctx.clip();
+      var sp = new gfx.pixi.Sprite(splitTex);
+      sp.position.set(nx * off * side, ny * off * side);
+      sp.width = VW; sp.height = VH;
+      pixiPaint._layer().addChild(sp);
+      ctx.restore();
+    }
+    var op = ctx.globalCompositeOperation;
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.strokeStyle = 'rgba(255,90,40,0.6)'; ctx.lineWidth = off * 2 + 6;
+    ctx.beginPath(); ctx.moveTo(r.cx - ca * L, r.cy - sa * L); ctx.lineTo(r.cx + ca * L, r.cy + sa * L); ctx.stroke();
+    ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = Math.max(2, off);
+    ctx.stroke();
+    ctx.globalCompositeOperation = op; ctx.lineWidth = 1;
   }
   /* ── input ──────────────────────────────────────────────────────*/
   /* ── the C strip ───────────────────────────────────────────────
@@ -2561,6 +2951,7 @@
     active = false; running = false; dying = 0; stripOpen = false; breakT = -1;
     cineOff();
     if (NEU.talk && NEU.talk.close) NEU.talk.close();
+    if (NEU.gfx) NEU.gfx.release('scal');
     if (NEU.kernel && NEU.kernel.current() === 'scal') NEU.kernel.pop();
     F.pops = []; endPh();
     var kh: any = document.querySelector('#bh .bh__keys');
@@ -2601,6 +2992,7 @@
   if (NEU.kernel) NEU.kernel.register('scal', {
     tick: function (dt) {},
     open: open, close: close,
+    snapshot: function () { return NEU.gfx && NEU.gfx.mounted === 'scal' ? NEU.gfx.snapshot() : cv; },
     running: function () { return running; }
   });
 

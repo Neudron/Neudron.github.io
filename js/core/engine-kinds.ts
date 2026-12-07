@@ -72,6 +72,17 @@
     g.fillRect(d.sx - 4 * d.S, d.sy - 8 * d.S, 8 * d.S, 8 * d.S);
     return true;
   }
+  function drawSheetPixi(root, e, d) {
+    var sh = e.sheet && NEU.sheets && NEU.sheets[e.sheet];
+    if (!sh) return false;
+    if (NEU.sheetDrawPixi && NEU.sheetDrawPixi(root, e.sheet, d.sx, d.sy, {
+          frame: sh.fps ? null : (e.frame || 0), col: e.col || 0,
+          scale: sheetScale(sh, d.S, e), anchor: 'feet', now: d.now })) return true;
+    var g = new NEU.gfx.pixi.Graphics();
+    g.rect(d.sx - 4 * d.S, d.sy - 8 * d.S, 8 * d.S, 8 * d.S).fill(0xFF00A0);
+    root.addChild(g);
+    return true;
+  }
   function sheetWidth(e, S) {
     var sh = e.sheet && NEU.sheets && NEU.sheets[e.sheet];
     return sh ? sh.fw * sheetScale(sh, S, e) / S : 10;
@@ -153,6 +164,27 @@
     }
     g.restore();
     if (!drawn) drawSheet(g, e, d);
+  }
+  function drawMushroomPixi(root, e, d) {
+    var pixi = NEU.gfx.pixi;
+    var sh = NEU.sheets && NEU.sheets.mushroom;
+    var pl = d.api && d.api.player;
+    var p = mushPose(e, d.now, pl, !!(L() && L().reduced));
+    var grp = new pixi.Container();
+    grp.position.set(d.sx, d.sy);
+    if (p.sx !== 1 || p.sy !== 1) grp.scale.set(p.sx, p.sy);
+    var drawn = !!sh && NEU.sheetDrawPixi && NEU.sheetDrawPixi(grp, 'mushroom', 0, 0, {
+      frame: p.row, col: p.col, scale: MUSH.scale * sheetScale(sh, d.S, e), anchor: 'feet', now: d.now });
+    if (e._cutAt !== undefined && drawn) {
+      var cp = Math.min(1, Math.max(0, ((d.now || 0) - e._cutAt) / MUSH.cut));
+      var sw = 16 * d.S, sh2 = 34 * d.S, a0 = 0.9 * (1 - cp * 0.5), lw = Math.max(1, d.S);
+      var sg = new pixi.Graphics();
+      sg.moveTo(-sw + sw * cp, -sh2).lineTo(sw - sw * cp, -sh2 * 0.35).stroke({ color: 0xFFF6E0, alpha: a0, width: lw });
+      sg.moveTo(-sw * 0.6 + sw * 0.4 * cp, -sh2 * 0.8).lineTo(sw * 0.6 - sw * 0.4 * cp, -sh2 * 0.15).stroke({ color: 0xFFF6E0, alpha: a0 * 0.6, width: lw });
+      grp.addChild(sg);
+    }
+    if (drawn) root.addChild(grp);
+    else { grp.destroy({ children: true }); drawSheetPixi(root, e, d); }
   }
 
   /* A door's name plate: a few letters in a 3x5 pixel font, on the wall
@@ -245,6 +277,12 @@
       g.fillRect(x - 2 * S, y - 3 * S, 4 * S, S);
       g.fillStyle = '#120F18'; g.fillRect(x, y + S, S, S);
     },
+    drawPixi: function (root, e, d) {
+      var DR = NEU.engineDoors;
+      if (DR && DR.drawPixi && DR.drawPixi(root, e, d)) return;
+      if (e.sheet) { drawSheetPixi(root, e, d); return; }
+      K['exit'].draw(L().pixiContext(root, { prefix: 'engine/' }), e, d);
+    },
     width: function (e, S) { return e.sheet ? sheetWidth(e, S) : 0; },
     light: function (e, d) {
       var DR = NEU.engineDoors;
@@ -285,6 +323,11 @@
       g.fillStyle = e.colour || '#B892FF'; g.fillRect(x - 2 * S, y - 2 * S, 4 * S, 4 * S);
       g.fillStyle = '#FFFFFF'; g.fillRect(x - S, y - S, S, S);
     },
+    drawPixi: function (root, e, d) {
+      var lift = L().reduced ? 0 : Math.round(Math.sin(d.now / 380 + e.x) * 1.5) * d.S;
+      if (e.sheet) { var sy = d.sy; d.sy = sy - 3 * d.S + lift; drawSheetPixi(root, e, d); d.sy = sy; return; }
+      K['pickup'].draw(L().pixiContext(root, { prefix: 'engine/' }), e, d);
+    },
     width: function () { return 7; },
     light: function (e) { return { r: 22, col: e.colour || '#B892FF', glow: 0.25 }; }
   });
@@ -308,6 +351,14 @@
       L().stamp(g, SAVE.rows, SAVE.pal, d.sx, d.sy - 4 * d.S + lift, d.S);
       g.globalAlpha = 1;
     },
+    drawPixi: function (root, e, d) {
+      var t = d.now / 420, red = L().reduced;
+      var lift = red ? 0 : Math.round(Math.sin(t) * 1) * d.S;
+      var grp = new NEU.gfx.pixi.Container();
+      grp.alpha = red ? 1 : 0.85 + Math.sin(t) * 0.15;
+      L().stampPixi(grp, SAVE.rows, SAVE.pal, d.sx, d.sy - 4 * d.S + lift, d.S);
+      root.addChild(grp);
+    },
     width: function () { return 8; },
     light: function () { return { r: 46, col: '#FFE6A0', glow: 0.24 }; }
   });
@@ -327,6 +378,7 @@
       sfx('tick');
     },
     draw: function (g, e, d) { L().drawProp(g, 'signpost', null, d.sx, d.sy, d.S, d.now, 0); },
+    drawPixi: function (root, e, d) { L().drawPropPixi(root, 'signpost', null, d.sx, d.sy, d.S, d.now, 0); },
     width: function () { return 10; }
   });
 
@@ -375,6 +427,13 @@
       if (look === 'socket' && d.api.solved(d.room.id)) look = 'torch';
       L().drawProp(g, look, e.colour, d.sx, d.sy, d.S, d.now, e.x * 7 + e.y);
     },
+    drawPixi: function (root, e, d) {
+      if (e.mush) { drawMushroomPixi(root, e, d); return; }
+      if (e.sheet) { drawSheetPixi(root, e, d); return; }
+      var look = L().lookFor(e);
+      if (look === 'socket' && d.api.solved(d.room.id)) look = 'torch';
+      L().drawPropPixi(root, look, e.colour, d.sx, d.sy, d.S, d.now, e.x * 7 + e.y);
+    },
     width: function (e, S) { return e.sheet ? sheetWidth(e, S) : L().propWidth(L().lookFor(e)); },
     light: function (e, d) {
       /* the mushroom glow moves to the pot once you carry all five */
@@ -406,6 +465,7 @@
       sys.say(e.lines || ['it takes it.'], 'narr');
     },
     draw: function (g, e, d) { L().stamp(g, ALTAR.rows, ALTAR.pal, d.sx, d.sy, d.S); },
+    drawPixi: function (root, e, d) { L().stampPixi(root, ALTAR.rows, ALTAR.pal, d.sx, d.sy, d.S); },
     width: function () { return 9; },
     light: function (e) {
       return (NEU.save && NEU.save.flagged(e.gives)) ? { r: 40, col: '#FF8A3A', glow: 0.2 } : null;
@@ -502,6 +562,10 @@
       if (e.sheet) { drawSheet(g, e, d); return; }
       L().drawProp(g, L().lookFor(e), e.colour, d.sx, d.sy, d.S, d.now, e.x + e.y);
     },
+    drawPixi: function (root, e, d) {
+      if (e.sheet) { drawSheetPixi(root, e, d); return; }
+      L().drawPropPixi(root, L().lookFor(e), e.colour, d.sx, d.sy, d.S, d.now, e.x + e.y);
+    },
     width: function (e, S) { return e.sheet ? sheetWidth(e, S) : 9; }
   });
 
@@ -512,6 +576,7 @@
   kind('decor', {
     interactive: function () { return false; },
     draw: K['default'].draw,
+    drawPixi: K['default'].drawPixi,
     width: K['default'].width,
     light: function (e) {
       if (e.look === 'torch') return { r: 18, col: '#FFB347', glow: 0.3, flicker: true };
@@ -534,12 +599,29 @@
   }
   function fire(e, sys) { var k = get(e); if (k.fire) k.fire(e, sys); else if (hasRun(e)) e.run(sys.api); }
 
+  function drawEntityPixi(root, e, d, opts) {
+    var RA = NEU.roomArt;
+    if (e.skin && RA && RA.skins && RA.skins[e.skin] && RA.skinPixi) {
+      RA.skinPixi(root, e.skin, e, d);
+      return;
+    }
+    if ((e.t === 'woodsfloor' || e.t === 'woodsprop' || e.t === 'woodsfx') && RA && RA.woodsPixi) {
+      RA.woodsPixi(root, e.t, e, d);
+      return;
+    }
+    var k = get(e);
+    if (k.drawPixi) { k.drawPixi(root, e, d); return; }
+    if (k.draw) k.draw(L().pixiContext(root, opts), e, d);
+  }
+
   NEU.engineKinds = {
     kind: kind, get: get, all: K,
     interactive: interactive, promptable: promptable, fire: fire,
+    drawPixi: drawEntityPixi,
     /* the speech bubble of an e.hint entity, drawn by the engine after the
        whole room (see engine.js draw) */
     hint: function (g, e, d) { hintBubble(g, d); },
+    hintPixi: function (root, e, d) { hintBubble(L().pixiContext(root, { prefix: 'engine/' }), d); },
     known: function () { return Object.keys(K).filter(function (k) { return k !== 'default'; }); }
   };
 })();

@@ -1095,18 +1095,555 @@
     ctx.fill('evenodd');
   }
 
+  /* ── PixiJS v8 dual-path helpers ────────────────────────────────── */
+  var pxCidMap = typeof WeakMap === 'function' ? new WeakMap() : null;
+  var pxCidSeq = 0;
+  function pxCanvasId(cv) {
+    if (!cv) return '0';
+    if (pxCidMap) {
+      var id = pxCidMap.get(cv);
+      if (!id) { id = ++pxCidSeq; pxCidMap.set(cv, id); }
+      return String(id);
+    }
+    if (!cv.__pxCid) cv.__pxCid = ++pxCidSeq;
+    return String(cv.__pxCid);
+  }
+  function pxTexture(gfx, prefix, img, smooth) {
+    var key = (prefix || 'engine/') + pxCanvasId(img);
+    var tex = gfx.texture(key, function () { return img; });
+    tex.source.scaleMode = smooth ? 'linear' : 'nearest';
+    return tex;
+  }
+
+  function pixiContext(container, opts) {
+    var gfx = NEU.gfx, pixi = gfx.pixi;
+    var prefix = (opts && opts.prefix) || 'engine/';
+    var vpW = opts && opts.width ? opts.width : 0;
+    var vpH = opts && opts.height ? opts.height : 0;
+    var matrix = new DOMMatrix();
+    var stack = [];
+    var curLayer = container;
+    var curG = null;
+    var curBlend = 'normal';
+    var curMatSig = '1,0,0,1,0,0';
+    var subPaths = [];
+    var curPts = null;
+    var curCirc = null;
+
+    function matSig(m) { return m.a + ',' + m.b + ',' + m.c + ',' + m.d + ',' + m.e + ',' + m.f; }
+    function blendOf(op) { return op === 'lighter' ? 'add' : 'normal'; }
+    function flushG() { curG = null; }
+    function ensureG() {
+      var b = blendOf(pctx.globalCompositeOperation);
+      var sig = matSig(matrix);
+      if (!curG || curG.parent !== curLayer || curBlend !== b || curMatSig !== sig) {
+        curG = new pixi.Graphics();
+        curG.blendMode = b;
+        curG.setFromMatrix(new pixi.Matrix(matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f));
+        curLayer.addChild(curG);
+        curBlend = b;
+        curMatSig = sig;
+      }
+      return curG;
+    }
+
+    var pctx: any = {
+      _pixi: true,
+      _root: container,
+      _prefix: prefix,
+      canvas: vpW && vpH ? { width: vpW, height: vpH } : null,
+      fillStyle: '#000000',
+      strokeStyle: '#000000',
+      lineWidth: 1,
+      globalAlpha: 1,
+      globalCompositeOperation: 'source-over',
+      imageSmoothingEnabled: false,
+      font: '16px monospace',
+      textAlign: 'left',
+      textBaseline: 'alphabetic',
+      save: function () {
+        stack.push({
+          matrix: DOMMatrix.fromMatrix(matrix),
+          fillStyle: pctx.fillStyle,
+          strokeStyle: pctx.strokeStyle,
+          lineWidth: pctx.lineWidth,
+          globalAlpha: pctx.globalAlpha,
+          globalCompositeOperation: pctx.globalCompositeOperation,
+          imageSmoothingEnabled: pctx.imageSmoothingEnabled,
+          font: pctx.font,
+          textAlign: pctx.textAlign,
+          textBaseline: pctx.textBaseline,
+          layer: curLayer
+        });
+      },
+      restore: function () {
+        flushG();
+        var s = stack.pop();
+        if (!s) return;
+        matrix = s.matrix;
+        pctx.fillStyle = s.fillStyle;
+        pctx.strokeStyle = s.strokeStyle;
+        pctx.lineWidth = s.lineWidth;
+        pctx.globalAlpha = s.globalAlpha;
+        pctx.globalCompositeOperation = s.globalCompositeOperation;
+        pctx.imageSmoothingEnabled = s.imageSmoothingEnabled;
+        pctx.font = s.font;
+        pctx.textAlign = s.textAlign;
+        pctx.textBaseline = s.textBaseline;
+        curLayer = s.layer;
+        curMatSig = matSig(matrix);
+      },
+      translate: function (x, y) { matrix.translateSelf(x, y); },
+      scale: function (sx, sy) { matrix.scaleSelf(sx, sy); },
+      rotate: function (a) { matrix.rotateSelf(a * 180 / Math.PI); },
+      beginPath: function () { subPaths = []; curPts = null; curCirc = null; },
+      moveTo: function (x, y) { curPts = [x, y]; subPaths.push({ type: 'poly', pts: curPts }); curCirc = null; },
+      lineTo: function (x, y) {
+        if (!curPts) { pctx.moveTo(x, y); return; }
+        curPts.push(x, y);
+      },
+      closePath: function () { if (subPaths.length) subPaths[subPaths.length - 1].closed = true; },
+      rect: function (x, y, w, h) { subPaths.push({ type: 'rect', x: x, y: y, w: w, h: h }); curPts = null; curCirc = null; },
+      arc: function (x, y, r, sAngle, eAngle, ccw) {
+        curCirc = { type: 'arc', x: x, y: y, r: r, ccw: !!ccw };
+        subPaths.push(curCirc);
+        curPts = null;
+      },
+      clip: function () {
+        if (!subPaths.length) return;
+        flushG();
+        var masked = new pixi.Container();
+        var m = new pixi.Graphics();
+        m.setFromMatrix(new pixi.Matrix(matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f));
+        var anyRect = false;
+        for (var i = 0; i < subPaths.length; i++) {
+          var sp = subPaths[i];
+          if (sp.type === 'rect') {
+            if (sp.w > 0 && sp.h > 0) { m.rect(sp.x, sp.y, sp.w, sp.h); anyRect = true; }
+          } else if (sp.type === 'arc' && sp.r > 0) { m.circle(sp.x, sp.y, sp.r); anyRect = true; }
+          else if (sp.type === 'poly' && sp.pts.length >= 6) { m.poly(sp.pts); anyRect = true; }
+        }
+        if (anyRect) m.fill(0xffffff);
+        else masked.visible = false;
+        curLayer.addChild(masked);
+        masked.addChild(m);
+        masked.mask = m;
+        curLayer = masked;
+      },
+      fill: function (rule) {
+        if (!subPaths.length || pctx.globalAlpha <= 0) return;
+        var g = ensureG();
+        var col = pctx.fillStyle, a = pctx.globalAlpha;
+        for (var i = 0; i < subPaths.length; i++) {
+          var sp = subPaths[i];
+          if (sp.type === 'rect') {
+            g.rect(sp.x, sp.y, sp.w, sp.h).fill({ color: col, alpha: a });
+          } else if (sp.type === 'arc') {
+            if (sp.r > 0) {
+              if (rule === 'evenodd' && i > 0) g.circle(sp.x, sp.y, sp.r).cut();
+              else g.circle(sp.x, sp.y, sp.r).fill({ color: col, alpha: a });
+            }
+          } else if (sp.type === 'poly' && sp.pts.length >= 6) {
+            g.poly(sp.pts).fill({ color: col, alpha: a });
+          }
+        }
+      },
+      stroke: function () {
+        if (!subPaths.length || pctx.globalAlpha <= 0) return;
+        var g = ensureG();
+        var st = { color: pctx.strokeStyle, alpha: pctx.globalAlpha, width: pctx.lineWidth || 1 };
+        for (var i = 0; i < subPaths.length; i++) {
+          var sp = subPaths[i];
+          if (sp.type === 'rect') { g.rect(sp.x, sp.y, sp.w, sp.h).stroke(st); }
+          else if (sp.type === 'arc') { if (sp.r > 0) g.circle(sp.x, sp.y, sp.r).stroke(st); }
+          else if (sp.type === 'poly' && sp.pts.length >= 4) {
+            g.moveTo(sp.pts[0], sp.pts[1]);
+            for (var j = 2; j < sp.pts.length; j += 2) g.lineTo(sp.pts[j], sp.pts[j + 1]);
+            if (sp.closed) g.closePath();
+            g.stroke(st);
+          }
+        }
+      },
+      fillRect: function (x, y, w, h) {
+        if (!w || !h || pctx.globalAlpha <= 0) return;
+        if (typeof pctx.fillStyle !== 'string') return;
+        ensureG().rect(x, y, w, h).fill({ color: pctx.fillStyle, alpha: pctx.globalAlpha });
+      },
+      strokeRect: function (x, y, w, h) {
+        if (!w || !h || pctx.globalAlpha <= 0) return;
+        ensureG().rect(x, y, w, h).stroke({ color: pctx.strokeStyle, alpha: pctx.globalAlpha, width: pctx.lineWidth || 1 });
+      },
+      fillText: function (txt, x, y) {
+        if (!txt || pctx.globalAlpha <= 0) return;
+        flushG();
+        var m = String(pctx.font || '').match(/(\d+(?:\.\d+)?)px\s*(.*)/);
+        var fSize = m ? parseFloat(m[1]) : 16;
+        var fFam = m && m[2] ? m[2] : 'monospace';
+        var t = new pixi.Text({ text: String(txt), style: { fontFamily: fFam, fontSize: fSize, fill: pctx.fillStyle } });
+        var ax = pctx.textAlign === 'center' ? 0.5 : (pctx.textAlign === 'right' || pctx.textAlign === 'end') ? 1 : 0;
+        var ay = pctx.textBaseline === 'middle' ? 0.5 : pctx.textBaseline === 'bottom' ? 1 : 0;
+        t.anchor.set(ax, ay);
+        t.position.set(x, y);
+        t.alpha = pctx.globalAlpha;
+        t.blendMode = blendOf(pctx.globalCompositeOperation);
+        var grp = new pixi.Container();
+        grp.setFromMatrix(new pixi.Matrix(matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f));
+        grp.addChild(t);
+        curLayer.addChild(grp);
+      },
+      _addSprite: function (tex, dx, dy, dw, dh) {
+        if (!tex || !dw || !dh || pctx.globalAlpha <= 0) return;
+        flushG();
+        var sp = new pixi.Sprite(tex);
+        sp.position.set(dx, dy);
+        sp.width = dw;
+        sp.height = dh;
+        sp.alpha = pctx.globalAlpha;
+        sp.blendMode = blendOf(pctx.globalCompositeOperation);
+        if (matrix.a === 1 && matrix.b === 0 && matrix.c === 0 && matrix.d === 1 && matrix.e === 0 && matrix.f === 0) {
+          curLayer.addChild(sp);
+        } else {
+          var grp = new pixi.Container();
+          grp.setFromMatrix(new pixi.Matrix(matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f));
+          grp.addChild(sp);
+          curLayer.addChild(grp);
+        }
+      },
+      drawImage: function (img, a1, a2, a3, a4, a5, a6, a7, a8) {
+        if (!img || pctx.globalAlpha <= 0) return;
+        var iw = img.width || 0, ih = img.height || 0;
+        if (!iw || !ih) return;
+        flushG();
+        var base = pxTexture(gfx, prefix, img, pctx.imageSmoothingEnabled);
+        var tex = base, dx, dy, dw, dh;
+        if (arguments.length >= 9) {
+          var sx = Math.max(0, Math.floor(a1)), sy = Math.max(0, Math.floor(a2));
+          var sw = Math.min(iw - sx, Math.ceil(a3)), sh = Math.min(ih - sy, Math.ceil(a4));
+          if (sw <= 0 || sh <= 0) return;
+          if (sx !== 0 || sy !== 0 || sw !== iw || sh !== ih) {
+            tex = new pixi.Texture({ source: base.source, frame: new pixi.Rectangle(sx, sy, sw, sh) });
+          }
+          dx = a5; dy = a6; dw = a7; dh = a8;
+        } else if (arguments.length >= 5) {
+          dx = a1; dy = a2; dw = a3; dh = a4;
+        } else {
+          dx = a1; dy = a2; dw = iw; dh = ih;
+        }
+        if (!dw || !dh) return;
+        var sp = new pixi.Sprite(tex);
+        sp.position.set(dx, dy);
+        sp.width = dw;
+        sp.height = dh;
+        sp.alpha = pctx.globalAlpha;
+        sp.blendMode = blendOf(pctx.globalCompositeOperation);
+        if (curMatSig === '1,0,0,1,0,0' && matrix.a === 1 && matrix.b === 0 && matrix.c === 0 && matrix.d === 1 && matrix.e === 0 && matrix.f === 0) {
+          curLayer.addChild(sp);
+        } else {
+          var grp = new pixi.Container();
+          grp.setFromMatrix(new pixi.Matrix(matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f));
+          grp.addChild(sp);
+          curLayer.addChild(grp);
+        }
+      },
+      clearRect: function () {},
+      getTransform: function () { return DOMMatrix.fromMatrix(matrix); }
+    };
+    return pctx;
+  }
+
+  function surroundPixi(root, name, x, y, rw, rh, w, h, S) {
+    if (!SURROUND[name]) return false;
+    if (x <= -24 && y <= -24 && x + rw >= w + 24 && y + rh >= h + 24) return true;
+    var gfx = NEU.gfx, pixi = gfx.pixi;
+    var layer = new pixi.Container();
+    layer.position.set(x, y);
+    layer.scale.set(S, S);
+    root.addChild(layer);
+    function tileTex(lvl) {
+      var key = name + ':' + lvl;
+      var tex = gfx.texture('engine/surround/' + key, function () { return surroundTile(name, lvl); });
+      tex.source.scaleMode = 'nearest';
+      return tex;
+    }
+    var t0 = tileTex(0.6), t1 = tileTex(0.7), t2 = tileTex(0.8);
+    function addStrip(tex, rx, ry, sw, sh) {
+      if (sw <= 0 || sh <= 0) return;
+      var ts = new pixi.TilingSprite({ texture: tex, width: sw, height: sh });
+      ts.position.set(rx, ry);
+      ts.tilePosition.set(-rx, -ry);
+      layer.addChild(ts);
+    }
+    var left = -x / S, top = -y / S, right = left + w / S, bottom = top + h / S,
+        roomW = rw / S, roomH = rh / S, outerL = -32, outerT = -32,
+        outerR = roomW + 32, outerB = roomH + 32, innerL = -16,
+        innerT = -16, innerR = roomW + 16, innerB = roomH + 16;
+    addStrip(t0, left, top, right - left, Math.max(0, Math.min(bottom, outerT) - top));
+    addStrip(t0, left, Math.max(top, outerB), right - left, Math.max(0, bottom - Math.max(top, outerB)));
+    addStrip(t0, left, Math.max(top, outerT), Math.max(0, Math.min(right, outerL) - left), Math.max(0, Math.min(bottom, outerB) - Math.max(top, outerT)));
+    addStrip(t0, Math.max(left, outerR), Math.max(top, outerT), Math.max(0, right - Math.max(left, outerR)), Math.max(0, Math.min(bottom, outerB) - Math.max(top, outerT)));
+    addStrip(t1, outerL, outerT, outerR - outerL, innerT - outerT);
+    addStrip(t1, outerL, innerB, outerR - outerL, outerB - innerB);
+    addStrip(t1, outerL, innerT, innerL - outerL, innerB - innerT);
+    addStrip(t1, innerR, innerT, outerR - innerR, innerB - innerT);
+    addStrip(t2, innerL, innerT, innerR - innerL, -innerT);
+    addStrip(t2, innerL, 0, innerR - innerL, 16);
+    addStrip(t2, innerL, roomH, innerR - innerL, 16);
+    addStrip(t2, innerL, 0, -innerL, roomH);
+    addStrip(t2, roomW, 0, 16, roomH);
+    return true;
+  }
+
+  function drawAnimatedPixi(root, room, ts, tsName, camX, camY, S, now, v) {
+    if (reduced) return;
+    var gfx = NEU.gfx, pixi = gfx.pixi, p = palette(tsName, ts);
+    var x0 = Math.max(0, Math.floor(camX / T)), y0 = Math.max(0, Math.floor(camY / T));
+    var x1 = Math.min(room.w - 1, Math.ceil((camX + v.w) / T)), y1 = Math.min(room.h - 1, Math.ceil((camY + v.h) / T));
+    var t = now / 1000, g = null;
+    for (var y = y0; y <= y1; y++) {
+      var r = room.grid[y];
+      for (var x = x0; x <= x1; x++) {
+        if (r[x] !== 'i') continue;
+        var ph = ((t * 0.6 + (x + y) * 0.17) % 1.6);
+        if (ph > 1) continue;
+        if (!g) { g = new pixi.Graphics(); root.addChild(g); }
+        var gx = (ph * 18) | 0;
+        g.rect(Math.round((x * T + gx - camX) * S), Math.round((y * T + 2 - camY) * S), S, (T - 4) * S);
+      }
+    }
+    if (g) g.fill({ color: p.iceHi, alpha: 0.35 });
+  }
+
+  function stampPixi(root, rows, pal, cx, cy, s, opts) {
+    var gfx = NEU.gfx, pixi = gfx.pixi;
+    var h = rows.length, w = rows[0].length;
+    var flip = opts && opts.flip, dy = (opts && opts.dy) || 0, sq = opts && opts.squash;
+    var x0 = Math.round(cx - w * s / 2), y0 = Math.round(cy - h * s) + dy * s;
+    if (!sq && s >= 1 && s === (s | 0)) {
+      var spr = spriteFor(rows, pal, !!flip);
+      if (spr) {
+        var tex = pxTexture(gfx, 'engine/spr/', spr, false);
+        var sp = new pixi.Sprite(tex);
+        sp.position.set(x0, y0);
+        sp.width = w * s; sp.height = h * s;
+        root.addChild(sp);
+        return;
+      }
+    }
+    var g = new pixi.Graphics();
+    for (var r = 0; r < h; r++) {
+      var row = rows[r];
+      for (var c = 0; c < w; c++) {
+        var ch = row[flip ? w - 1 - c : c];
+        if (ch === '.' || !pal[ch]) continue;
+        g.rect(x0 + c * s, y0 + r * s + (sq && r < h - 3 ? s : 0), s, s).fill(pal[ch]);
+      }
+    }
+    root.addChild(g);
+  }
+
+  function shadowPixi(root, cx, cy, wWorld, s, alpha) {
+    var pixi = NEU.gfx.pixi;
+    var w = Math.max(2, Math.round(wWorld)), h = Math.max(1, Math.round(wWorld / 4));
+    var a = alpha === undefined ? 0.38 : alpha;
+    var g = new pixi.Graphics();
+    for (var i = 0; i < h; i++) {
+      var k = 1 - Math.abs((i + 0.5) / h * 2 - 1) * 0.5;
+      var ww = Math.round(w * k);
+      g.rect(Math.round(cx - ww * s / 2), Math.round(cy - (h - i) * s + s * 0.5), ww * s, s);
+    }
+    g.fill({ color: 0x000000, alpha: a });
+    root.addChild(g);
+  }
+
+  function drawPlayerPixi(root, sx, sy, face, walked, moving, s, now, extra) {
+    var act = extra && extra.act;
+    if (act === 'drink') {
+      stampPixi(root, playerRows(face, 0, false), PAL, sx, sy, s, { flip: face === 'right' });
+      var p = extra.actP || 0;
+      if (p < 0.8) {
+        var side = face === 'left' ? -1 : 1;
+        var raised = p >= 0.35;
+        stampPixi(root, FLASK_ROWS, FLASK_PAL, sx + side * (raised ? 3 : 6) * s, sy - (raised ? 9 : 6) * s, s, {});
+      }
+      return;
+    }
+    if (act === 'crouch') { stampPixi(root, CROUCH, PAL, sx, sy, s, { flip: face === 'right' }); return; }
+    if (extra && extra.sit) {
+      stampPixi(root, SIT, PAL, sx, sy, s, { flip: face === 'right', squash: extra.settle && !reduced });
+      return;
+    }
+    var phase = walkPhase(walked, moving);
+    var blink = !moving && !reduced && ((now || 0) % 3600) < 130;
+    stampPixi(root, playerRows(face, phase, blink), PAL, sx, sy, s,
+      { flip: face === 'right', dy: 0, squash: extra && extra.settle && !reduced });
+  }
+
+  function drawPropPixi(root, name, tint, cx, cy, s, now, seed, flip) {
+    var pr = PROPS[name] || PROPS.figure;
+    var bob = (LIVING[name] && !reduced) ? ((((now || 0) + seed * 700) % 1400) < 700 ? 0 : -1) : 0;
+    var pk = name + '|' + (tint || ''), pal = palMemo[pk] || (palMemo[pk] = tintPal(pr.pal, tint));
+    stampPixi(root, pr.rows, pal, cx, cy, s * (pr.scale || 1), { dy: bob, flip: !!flip });
+    return pr;
+  }
+
+  function glowPixi(root, x, y, r, col, a) {
+    if (r <= 0) return;
+    var gfx = NEU.gfx, pixi = gfx.pixi;
+    var qr = Math.max(2, Math.round(r / 2) * 2), qa = Math.max(0.02, Math.round(a * 50) / 50);
+    var key = col + '|' + qr + '|' + qa, sp = glowSprites[key];
+    if (!sp) {
+      if (glowCount > 200) { glowSprites = {}; glowCount = 0; }
+      var D = qr * 2, cv = mkCanvas(D, D), c = cv.getContext && cv.getContext('2d');
+      if (!c) return;
+      var gr = c.createRadialGradient(qr, qr, 0, qr, qr, qr);
+      gr.addColorStop(0, rgba(col, qa));
+      gr.addColorStop(0.5, rgba(col, qa * 0.5));
+      gr.addColorStop(0.51, rgba(col, qa * 0.25));
+      gr.addColorStop(1, rgba(col, 0));
+      c.fillStyle = gr; c.fillRect(0, 0, D, D);
+      glowCount++;
+      sp = glowSprites[key] = { cv: cv, D: D };
+    }
+    var tex = pxTexture(gfx, 'engine/glow/', sp.cv, false);
+    var sprite = new pixi.Sprite(tex);
+    sprite.position.set(Math.round(x - r), Math.round(y - r));
+    sprite.width = Math.round(r * 2);
+    sprite.height = Math.round(r * 2);
+    sprite.blendMode = 'add';
+    root.addChild(sprite);
+  }
+
+  function drawLightPixi(root, w, h, ambient, night, lights, camX, camY, S) {
+    if (ambient >= 0.999 && !lights.length) return;
+    var g = lightCanvas(w, h);
+    if (!g) return;
+    var W = lcv.width, H = lcv.height;
+    var key = [w, h, ambient, night, camX, camY, S].join('|');
+    for (var q = 0; q < lights.length; q++) key += '|' + lights[q].x + '|' + lights[q].y + '|' + lights[q].r + '|' + lights[q].a;
+    var dirty = false;
+    if (key !== lightKey) {
+      lightKey = key;
+      dirty = true;
+      g.globalCompositeOperation = 'source-over';
+      g.clearRect(0, 0, W, H);
+      g.fillStyle = rgba(night, Math.max(0, Math.min(1, 1 - ambient)));
+      g.fillRect(0, 0, W, H);
+      g.globalCompositeOperation = 'destination-out';
+      g.imageSmoothingEnabled = false;
+      var k = S / LQ, i, L;
+      for (i = 0; i < lights.length; i++) {
+        L = lights[i];
+        cutLight(g, (L.x - camX) * k, (L.y - camY) * k, L.r * k, L.a);
+      }
+      g.globalCompositeOperation = 'source-over';
+    }
+    var gfx = NEU.gfx, pixi = gfx.pixi, justCreated = false;
+    var tex = gfx.texture('engine/light/' + W + 'x' + H, function () { justCreated = true; return lcv; });
+    if (dirty && !justCreated) tex.source.update();
+    tex.source.scaleMode = 'nearest';
+    var sp = new pixi.Sprite(tex);
+    sp.scale.set(LQ, LQ);
+    root.addChild(sp);
+    for (var li = 0; li < lights.length; li++) {
+      var LL = lights[li];
+      if (!LL.col || !LL.glow) continue;
+      glowPixi(root, Math.round((LL.x - camX) * S), Math.round((LL.y - camY) * S), LL.r * S * 0.7, LL.col, LL.glow);
+    }
+  }
+
+  function weatherDrawPixi(root, camX, camY, S, w, h) {
+    if (!wKind || reduced) return;
+    var pixi = NEU.gfx.pixi, i, p, x, y;
+    var g = new pixi.Graphics(), addG = null;
+    for (i = 0; i < parts.length; i++) {
+      p = parts[i];
+      x = Math.round((p.x - camX) * S); y = Math.round((p.y - camY) * S);
+      if (x < -20 || y < -20 || x > w + 20 || y > h + 20) continue;
+      if (wKind === 'woods') {
+        if (p.k) {
+          g.rect(x, y, S * 2, S).fill((i & 1) ? '#5E7A3A' : '#8A6A2E');
+        } else {
+          var a = 0.45 + 0.55 * Math.max(0, Math.sin(p.t * 2.2 + i));
+          if (!addG) { addG = new pixi.Graphics(); addG.blendMode = 'add'; }
+          addG.rect(x - S, y - S, S * 3, S * 3).fill({ color: 0xD8F27A, alpha: a * 0.35 });
+          addG.rect(x, y, S, S).fill({ color: 0xD8F27A, alpha: a });
+        }
+      } else if (wKind === 'dust') {
+        g.rect(x, y, S, S).fill({ color: 0xE8DCC8, alpha: 0.18 + 0.18 * Math.sin(p.t * 1.3 + i) });
+      } else if (wKind === 'drizzle' || wKind === 'storm') {
+        var da = wKind === 'storm' ? 0.42 : 0.3;
+        var L = p.len, runX = 0, runTop = 0, runN = 0;
+        for (var s2 = 0; s2 < L; s2++) {
+          var bx = x + Math.round(p.vx / p.vy * s2 * S);
+          if (runN && bx === runX) { runN++; continue; }
+          if (runN) g.rect(runX, y - (runTop + runN - 1) * S, S, runN * S).fill({ color: 0x9FB8FF, alpha: da });
+          runX = bx; runTop = s2; runN = 1;
+        }
+        if (runN) g.rect(runX, y - (runTop + runN - 1) * S, S, runN * S).fill({ color: 0x9FB8FF, alpha: da });
+      } else if (wKind === 'sparkle') {
+        var k = Math.sin((p.life / 1.4) * Math.PI);
+        g.rect(x, y - S, S, S * 3).rect(x - S, y, S * 3, S).fill({ color: 0xE8DAFF, alpha: k * 0.8 });
+      }
+    }
+    if (flash > 0) g.rect(0, 0, w, h).fill({ color: 0xDDE6FF, alpha: flash * 0.32 });
+    root.addChild(g);
+    if (addG) root.addChild(addG);
+  }
+
+  function drawPromptPixi(root, cx, cy, s, t) {
+    var pixi = NEU.gfx.pixi;
+    var u = Math.max(2, Math.round(s * 0.75));
+    var bob = reduced ? 0 : Math.round(Math.sin(t * 5) * u * 0.6);
+    var w = 9 * u, h = 9 * u, x = Math.round(cx - w / 2), y = Math.round(cy - h) + bob;
+    var g = new pixi.Graphics();
+    g.rect(x - u, y, w + 2 * u, h).rect(x, y - u, w, h + 2 * u).fill(OUT);
+    g.rect(x, y, w, h - u).fill('#EDE7DE');
+    g.rect(x, y + h - 2 * u, w, u).fill('#B8B0C8');
+    var rebound = NEU.keys && NEU.keys.get('z') !== 'z';
+    if (!rebound) {
+      for (var r = 0; r < 5; r++) for (var c = 0; c < 3; c++)
+        if (GLYPH_Z[r][c] === '1') g.rect(x + (3 + c) * u, y + (1 + r) * u, u, u);
+      g.fill(OUT);
+    }
+    g.rect(x + 3 * u, y + h, 3 * u, u).fill(OUT);
+    g.rect(x + 4 * u, y + h - u, u, u).fill('#EDE7DE');
+    root.addChild(g);
+    if (rebound) {
+      var label = new pixi.Text({ text: NEU.keys.label('z').toUpperCase(),
+        style: { fontFamily: '"Determination Mono",monospace', fontSize: 16, fill: OUT } });
+      label.anchor.set(0.5, 0.5);
+      label.position.set(Math.round(x + w / 2), Math.round(y + h / 2 - u));
+      root.addChild(label);
+    }
+  }
+
+  function drawIrisPixi(root, w, h, cx, cy, k) {
+    if (k <= 0) return;
+    var pixi = NEU.gfx.pixi;
+    var g = new pixi.Graphics();
+    if (k >= 1) { g.rect(0, 0, w, h).fill(0x050507); root.addChild(g); return; }
+    var R = Math.sqrt(w * w + h * h);
+    var steps = 10, r = Math.round((1 - k) * steps) / steps * R;
+    if (r <= 0) g.rect(0, 0, w, h).fill(0x050507);
+    else g.rect(0, 0, w, h).fill(0x050507).circle(cx, cy, r).cut();
+    root.addChild(g);
+  }
+
   NEU.engineLook = {
     zone: zone, palette: palette, material: material, bakeRoom: bakeRoom,
     bakeChunk: bakeChunk, CHUNK: CHUNK,
     ALLOC_CAP: ALLOC_CAP, allocStats: allocStats, mkCanvas: mkCanvas,
-    drawAnimated: drawAnimated, stamp: stamp, shadow: shadow,
-    surround: surround, surroundTiles: surroundTiles,
-    drawPlayer: drawPlayer, playerRows: function (f, p, b) { return playerRows(f, p, b).slice(); }, walkPhase: walkPhase,
-    lookFor: lookFor, drawProp: drawProp, propWidth: propWidth, props: PROPS, living: LIVING,
-    drawLight: drawLight, glow: glow,
-    weatherReset: weatherReset, weatherStep: weatherStep, weatherDraw: weatherDraw,
+    drawAnimated: drawAnimated, drawAnimatedPixi: drawAnimatedPixi,
+    stamp: stamp, stampPixi: stampPixi, shadow: shadow, shadowPixi: shadowPixi,
+    surround: surround, surroundPixi: surroundPixi, surroundTiles: surroundTiles,
+    drawPlayer: drawPlayer, drawPlayerPixi: drawPlayerPixi,
+    playerRows: function (f, p, b) { return playerRows(f, p, b).slice(); }, walkPhase: walkPhase,
+    lookFor: lookFor, drawProp: drawProp, drawPropPixi: drawPropPixi, propWidth: propWidth, props: PROPS, living: LIVING,
+    drawLight: drawLight, drawLightPixi: drawLightPixi, glow: glow, glowPixi: glowPixi,
+    weatherReset: weatherReset, weatherStep: weatherStep, weatherDraw: weatherDraw, weatherDrawPixi: weatherDrawPixi,
     get weather() { return { kind: wKind, count: parts.length, flash: flash }; },
-    drawPrompt: drawPrompt, drawIris: drawIris,
+    drawPrompt: drawPrompt, drawPromptPixi: drawPromptPixi, drawIris: drawIris, drawIrisPixi: drawIrisPixi,
+    pixiContext: pixiContext, pxTexture: pxTexture,
     relight: relight, mix: mix, shade: shade, rgba: rgba, hash: hash,
     get reduced() { return reduced; },
     /* tests flip this to exercise the reduced-motion path */

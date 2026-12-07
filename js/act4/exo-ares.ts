@@ -276,6 +276,7 @@
         tick: function (dt) { prev.tick(dt); onFightFrame(); },
         open: prev.open,
         close: prev.close,
+        snapshot: prev.snapshot,
         running: prev.running
       });
     }

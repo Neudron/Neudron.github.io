@@ -270,6 +270,24 @@
           g.fillRect(x + sx * S, y - (2 + ((ph * 60) | 0)) * S, 2 * S, S);
         }
       },
+      drawPixi: function (root, e, d) {
+        var S = d.S || 1, x = d.sx, y = d.sy - 8 * S, now = d.now || 0, hold = crackReduced();
+        var sp = crackSprite(), lk = NEU.engineLook, a, k, ph, sx;
+        if (lk && lk.glowPixi) {
+          a = hold ? 0.2 : 0.15 + 0.05 * [0, 1, 2, 1][((now / 300) | 0) & 3];
+          lk.glowPixi(root, x, y, 20 * S, '#B01018', a);
+        }
+        var g = lk.pixiContext(root, { prefix: 'engine/room/' });
+        if (sp) NEU.roomArt.blit(g, sp, { S: S, sx: x, sy: y });
+        else { g.fillStyle = '#000000'; g.fillRect(x - 12 * S, y - 2 * S, 24 * S, 4 * S); g.fillStyle = '#E04A4A'; g.fillRect(x - 12 * S, y - 3 * S, 24 * S, S); }
+        for (k = 0; k < 2; k++) {
+          ph = (((hold ? 0 : now) + k * 1000) % 2000) / 2000;
+          if (ph > 0.3) continue;
+          sx = (k ? 5 : -7) + ((ph * 20) | 0) * (k ? 1 : -1);
+          g.fillStyle = ph < 0.15 ? '#FFD0D4' : '#E04A4A';
+          g.fillRect(x + sx * S, y - (2 + ((ph * 60) | 0)) * S, 2 * S, S);
+        }
+      },
       width: function () { return 12; },
       light: function () { return { r: 28, col: '#E04A4A', glow: 0.28 }; }
     });

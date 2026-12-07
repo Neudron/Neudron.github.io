@@ -210,6 +210,9 @@
       var rc = roomCanvas(e, d.room);
       if (rc) g.drawImage(rc.c, o.x, o.y, rc.c.width * S, rc.c.height * S);
       if (ANIM[e.v] && !still()) ANIM[e.v](g, o, S, d.now, d.room, e);
+    },
+    drawPixi: function (root, e, d) {
+      KK.all.prizefloor.draw(NEU.engineLook.pixiContext(root, { prefix: 'engine/room/', width: d.w, height: d.h }), e, d);
     }
   });
 
@@ -254,6 +257,9 @@
     draw: function (g, e, d) {
       if (!drawFrom(PROP, g, e, d)) { g.fillStyle = '#FF00A0'; g.fillRect(d.sx - 4 * d.S, d.sy - 8 * d.S, 8 * d.S, 8 * d.S); }
     },
+    drawPixi: function (root, e, d) {
+      KK.all.prizeprop.draw(NEU.engineLook.pixiContext(root, { prefix: 'engine/room/' }), e, d);
+    },
     width: function (e) { var p = PROP[e.v]; return p && p.shadow !== undefined ? p.shadow : 0; },
     light: function (e) { var p = PROP[e.v]; return p && p.light ? p.light(e) : null; }
   });
@@ -264,6 +270,11 @@
     /* the engine's own npc: run hooks, lines, resume — untouched */
     fire: function (e, sys) { NPC.fire(e, sys); },
     draw: function (g, e, d) { if (!drawFrom(NPCART, g, e, d)) NPC.draw(g, e, d); },
+    drawPixi: function (root, e, d) {
+      if (!drawFrom(NPCART, NEU.engineLook.pixiContext(root, { prefix: 'engine/room/' }), e, d)) {
+        if (NPC.drawPixi) NPC.drawPixi(root, e, d);
+      }
+    },
     width: function (e) { var p = NPCART[e.v]; return p && p.shadow !== undefined ? p.shadow : 10; },
     light: function (e, d) {
       var p = NPCART[e.v];

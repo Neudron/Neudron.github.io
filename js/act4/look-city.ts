@@ -1068,6 +1068,9 @@
       }
       var an = ANIM[e.v];
       if (an) { qset(g, ox, oy, S); an(g, d.now, S, ox, oy, e.v); }
+    },
+    drawPixi: function (root, e, d) {
+      KK.all.cityfloor.draw(NEU.engineLook.pixiContext(root, { prefix: 'engine/room/', width: d.w, height: d.h }), e, d);
     }
   });
 
@@ -1483,6 +1486,24 @@
       var s = sprite(e);
       if (s) blit(g, s, X, Y, d.S);
       if (p.anim) { qset(g, X, Y, d.S); p.anim(e, d.now); }
+    },
+    drawPixi: function (root, e, d) {
+      var p = PROPS[e.v];
+      if (p && p.sheet) {
+        var sh = NEU.sheets && NEU.sheets[p.sheet];
+        if (sh && NEU.sheetDrawPixi) {
+          var lift = p.lift * d.S;
+          NEU.sheetDrawPixi(root, p.sheet, d.sx, d.sy - lift, { scale: Math.max(1, Math.round(d.S / 3)), anchor: 'feet', now: d.now });
+          if (!still() && (d.now % 3600) < 300) {
+            var k = (d.now % 3600) / 300;
+            root.addChild(new NEU.gfx.pixi.Graphics()
+              .rect(d.sx + Math.round((-6 + k * 12) * d.S), d.sy - lift - Math.round((9 + k * 2) * d.S), d.S, d.S)
+              .fill(0xFFFFFF));
+          }
+        }
+        return;
+      }
+      KK.all.cityprop.draw(NEU.engineLook.pixiContext(root, { prefix: 'engine/room/' }), e, d);
     },
     width: function () { return 0; },
     light: function (e, d) { var p = PROPS[e.v]; return p && p.light ? p.light(e, d) : null; }

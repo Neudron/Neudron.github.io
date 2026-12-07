@@ -1,5 +1,6 @@
 /* Pixi loads after discovery; scene painters opt in separately. */
 import type { Container, Texture } from 'pixi.js';
+import { attachPolt } from './polt';
 
 (function () {
   const NEU: any = ((window as any).NEU = (window as any).NEU || {});
@@ -17,7 +18,8 @@ import type { Container, Texture } from 'pixi.js';
     const top = new pixi.Container();
     app.stage.addChild(top);
     let original: HTMLCanvasElement | null = null;
-    const api = { pixi, on, root, top, texture, present, snapshot, release, mounted: null as string | null };
+    const polt = attachPolt(pixi, app);
+    const api = { pixi, on, root, top, texture, present, snapshot, release, polt, mounted: null as string | null };
 
     function root(name: string): Container {
       let child = roots.get(name);
@@ -77,9 +79,11 @@ import type { Container, Texture } from 'pixi.js';
       if (api.mounted && matches(api.mounted)) swapOut(true);
       for (const [key, child] of roots) if (matches(key)) { child.destroy({ children: true }); roots.delete(key); }
       for (const [key, entry] of textures) if (matches(key)) { entry.texture.destroy(true); textures.delete(key); }
+      if (matches('polt')) polt.release();
     }
     app.canvas.addEventListener('webglcontextlost', () => {
       swapOut(false);
+      polt.release();
       delete NEU.gfx;
       app.destroy();
     });

@@ -39,10 +39,15 @@
     if (k.cover) k.cover(active);
     return active;
   }
+  function disposePixi(a) {
+    if (!a) return;
+    if (a._texOld) { a._texOld.destroy(true); a._texOld = null; }
+    if (a._texNew) { a._texNew.destroy(true); a._texNew = null; }
+  }
   function step(dt) {
     if (!active) return false;
     active.t = Math.min(1, active.t + dt * 1000 / active.ms);
-    if (active.t >= 1) { var a = active; active = null; if (a.def.post) a.def.post(a); return false; }
+    if (active.t >= 1) { var a = active; active = null; disposePixi(a); if (a.def.post) a.def.post(a); return false; }
     return true;
   }
   function motion(w, h, scale, a) {
@@ -188,32 +193,107 @@
     ctx.restore();
   }
   function draw(ctx, w, h, scale) { drawState(ctx, w, h, scale, active); }
+  function transPixiContext(root, a) {
+    var gfx = NEU.gfx, pixi = gfx.pixi, base = NEU.engineLook.pixiContext(root, { prefix: 'engine/trans/' });
+    var origDraw = base.drawImage;
+    base.drawImage = function (img, a1, a2, a3, a4, a5, a6, a7, a8) {
+      var tex = null;
+      if (a && img === a.canvas && img && img.width && img.height) {
+        if (!a._texOld) { a._texOld = pixi.Texture.from(img); a._texOld.source.scaleMode = 'nearest'; }
+        tex = a._texOld;
+      } else if (a && img === a.incoming && img && img.width && img.height) {
+        if (!a._texNew) { a._texNew = pixi.Texture.from(img); a._texNew.source.scaleMode = 'nearest'; }
+        tex = a._texNew;
+      }
+      if (!tex) { origDraw.apply(base, arguments); return; }
+      var iw = img.width, ih = img.height, dx, dy, dw, dh, useTex = tex;
+      if (arguments.length >= 9) {
+        var sx = Math.max(0, Math.floor(a1)), sy = Math.max(0, Math.floor(a2));
+        var sw = Math.min(iw - sx, Math.ceil(a3)), sh = Math.min(ih - sy, Math.ceil(a4));
+        if (sw <= 0 || sh <= 0) return;
+        if (sx !== 0 || sy !== 0 || sw !== iw || sh !== ih) {
+          useTex = new pixi.Texture({ source: tex.source, frame: new pixi.Rectangle(sx, sy, sw, sh) });
+        }
+        dx = a5; dy = a6; dw = a7; dh = a8;
+      } else if (arguments.length >= 5) {
+        dx = a1; dy = a2; dw = a3; dh = a4;
+      } else {
+        dx = a1; dy = a2; dw = iw; dh = ih;
+      }
+      if (!dw || !dh || base.globalAlpha <= 0) return;
+      /* Flush any batched Graphics by drawing a zero-op restore or delegating via temporary canvas?
+         Wait: drawImage only runs after Graphics via clip/stack, so add Sprite via a helper hook or flush: */
+      base._addSprite(useTex, dx, dy, dw, dh);
+    };
+    return base;
+  }
+  function drawStatePixi(root, w, h, scale, a) {
+    if (!a || !NEU.engineLook || !NEU.engineLook.pixiContext) return;
+    drawState(transPixiContext(root, a), w, h, scale, a);
+  }
+  function drawPixi(root, w, h, scale) { drawStatePixi(root, w, h, scale, active); }
   /* B4W: themed mode entry on its own overlay canvas, never in the shared `active` slot.
      openFn runs NOW (locks, overlays and callbacks keep today's timing); the overlay only paints over it. */
-  var overlay = null;
+  var overlay = null, topOverlay = null;
+  function clearTopOverlay() {
+    if (topOverlay) { topOverlay.destroy({ children: true }); topOverlay = null; }
+  }
   function enterMode(name, openFn, opts) {
     var k = get(name), before = (opts && opts.before) || (NEU.kernel && NEU.kernel.bridge ? NEU.kernel.bridge() : null);
     var ok = openFn();
     if (ok === false || !k || typeof document === 'undefined' || !document.createElement) return ok;
     var reduced = !!(NEU.motion && NEU.motion.reduced && NEU.motion.reduced());
     if (overlay && overlay.parentNode) overlay.parentNode.removeChild(overlay);
+    clearTopOverlay();
     var cv = document.createElement('canvas'); cv.id = 'modeTrans';
     cv.width = innerWidth; cv.height = innerHeight; overlay = cv;
     document.body.appendChild(cv);
     var g = cv.getContext && cv.getContext('2d');
     if (!g) { cv.parentNode.removeChild(cv); return ok; }
     g.imageSmoothingEnabled = false;
+    var fullViewport = name !== 'mode:quiz' && name !== 'mode:cards';
     var st = { name: name, def: k, canvas: before, incoming: null, dir: k.dir || 'right', t: 0,
       ms: reduced ? k.cut || 150 : (opts && opts.ms) || k.ms, wall: '#16141E', look: (opts && opts.look) || '#280204', reduced: reduced };
     var last = 0, firstFrame = true;
     function tick(now) {
-      if (!overlay || overlay !== cv) return;               /* a newer entry replaced this one */
+      if (!overlay || overlay !== cv) { clearTopOverlay(); disposePixi(st); return; }
       if (firstFrame) { firstFrame = false; st.incoming = NEU.kernel && NEU.kernel.bridge ? NEU.kernel.bridge() : null; last = now; }
       st.t = Math.min(1, st.t + (now - last) / st.ms); last = now;
-      g.clearRect(0, 0, cv.width, cv.height);
-      if (st.reduced) { if (st.canvas) g.drawImage(st.canvas, 0, 0, cv.width, cv.height); }
-      else drawState(g, cv.width, cv.height, 1, st);
-      if (st.t >= 1) { cv.parentNode && cv.parentNode.removeChild(cv); if (overlay === cv) overlay = null; return; }
+      var gfx = NEU.gfx;
+      if (fullViewport && gfx && gfx.mounted && NEU.engineLook && NEU.engineLook.pixiContext) {
+        cv.style.display = 'none';
+        if (!topOverlay || topOverlay.parent !== gfx.top) {
+          clearTopOverlay();
+          topOverlay = new gfx.pixi.Container();
+          gfx.top.addChild(topOverlay);
+        } else {
+          topOverlay.removeChildren().forEach(function (child) { child.destroy({ children: true }); });
+        }
+        var sc = NEU.kernel && NEU.kernel.scenes && NEU.kernel.scenes[gfx.mounted];
+        var mcv = sc && sc.canvas;
+        var sw = (mcv && mcv.width && innerWidth) ? (mcv.width / innerWidth) : Math.min(2, (typeof window !== 'undefined' && window.devicePixelRatio) || 1);
+        var sh = (mcv && mcv.height && innerHeight) ? (mcv.height / innerHeight) : sw;
+        topOverlay.scale.set(sw, sh);
+        if (st.reduced) {
+          if (st.canvas) transPixiContext(topOverlay, st).drawImage(st.canvas, 0, 0, cv.width, cv.height);
+        } else {
+          drawStatePixi(topOverlay, cv.width, cv.height, 1, st);
+        }
+        /* Re-render mounted stage if scene is idle or wait for next tick */
+      } else {
+        clearTopOverlay();
+        cv.style.display = '';
+        g.clearRect(0, 0, cv.width, cv.height);
+        if (st.reduced) { if (st.canvas) g.drawImage(st.canvas, 0, 0, cv.width, cv.height); }
+        else drawState(g, cv.width, cv.height, 1, st);
+      }
+      if (st.t >= 1) {
+        clearTopOverlay();
+        disposePixi(st);
+        cv.parentNode && cv.parentNode.removeChild(cv);
+        if (overlay === cv) overlay = null;
+        return;
+      }
       requestAnimationFrame(tick);
     }
     requestAnimationFrame(tick);
@@ -243,7 +323,7 @@
   kind('mode:quiz', { ms: 700, cut: 150, draw: drawStatic });
   kind('mode:cards', { ms: 600, cut: 150, draw: drawCards });
   NEU.engineTrans = { kind: kind, get: get, enabled: enabled, classify: classify, CATEGORIES: CATEGORIES,
-    start: start, step: step, draw: draw, motion: motion, enterMode: enterMode,
+    start: start, step: step, draw: draw, drawPixi: drawPixi, motion: motion, enterMode: enterMode,
     setOrigin: function (x, y) { waterAt.x = x; waterAt.y = y; },
-    get active() { return active; }, get overlay() { return overlay; }, cut: function () { active = null; } };
+    get active() { return active; }, get overlay() { return overlay; }, cut: function () { disposePixi(active); active = null; } };
 })();

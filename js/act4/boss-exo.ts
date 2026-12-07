@@ -79,7 +79,7 @@
        so keep the old geometry there and leave the recorded hashes alone */
     var reserve = strip && !strip.hidden ? 72 : 0;
     if (box.AY + box.AH + reserve > h - floor) box.AH = Math.max(300, h - floor - reserve - box.AY) | 0;
-    if (mode === 'select' && ctx) drawBackdrop();
+    if (mode === 'select' && (ctx || (NEU.gfx && NEU.gfx.on('exo')))) drawBackdrop();
   }
   function centerPlayer() {
     F.x = box.AX + box.AW / 2;
@@ -388,12 +388,31 @@
     if (t) art().tele(ctx, t, f - 27, { warn: 27 }, box, src, aim);
     if (h) art().hazard(ctx, h, f - 54, box, src, aim);
   }
-  function drawBackdrop() {
+  var inPixi = false;
+  function drawBackdropBody() {
     var w = window.innerWidth || 800, h = window.innerHeight || 600;
     ctx.fillStyle = '#06080C';
     ctx.fillRect(0, 0, w, h);
     if (art()) art().arena(ctx, box, phase || 1, fightFrame, REDUCE);
     if (mode === 'select' && art()) art().caption(ctx, 'CHOOSE YOUR FIRST OPPONENT', (w / 2) | 0, 40);
+  }
+  function drawBackdrop() {
+    if (!inPixi && NEU.gfx && NEU.gfx.on('exo') && art() && art().paintPixi) {
+      var saved = ctx;
+      inPixi = true;
+      try {
+        art().paintPixi('exo', cv, function (pctx) {
+          ctx = pctx;
+          drawBackdropBody();
+        });
+      } finally {
+        inPixi = false;
+        ctx = saved;
+      }
+      return;
+    }
+    if (!ctx) return;
+    drawBackdropBody();
   }
   function drawBar() {
     var barY = Math.max(8, (box.AY | 0) - 76), w = Math.min(480, box.AW | 0), ini = initialId && mechs[initialId];
@@ -406,11 +425,10 @@
       art().caption(ctx, capText, (box.AX + box.AW / 2) | 0, (box.AY + 16) | 0);
     }
   }
-  function draw() {
+  function drawBody() {
     var open;
-    if (!ctx) return;
     ctx.imageSmoothingEnabled = false;
-    drawBackdrop();
+    drawBackdropBody();
     clipArena(function () {
       drawAtk();
       if (NEU.exoCombos) NEU.exoCombos.draw(ctx);
@@ -434,6 +452,24 @@
         php: playerHp, pmax: 6, phase: phase || 1,
         name: initialId ? LABEL[initialId] : 'exo mech' });
     }
+  }
+  function draw() {
+    if (NEU.gfx && NEU.gfx.on('exo') && art() && art().paintPixi) {
+      var saved = ctx;
+      inPixi = true;
+      try {
+        art().paintPixi('exo', cv, function (pctx) {
+          ctx = pctx;
+          drawBody();
+        });
+      } finally {
+        inPixi = false;
+        ctx = saved;
+      }
+      return;
+    }
+    if (!ctx) return;
+    drawBody();
   }
   function keysEl() {
     var list = document.getElementsByClassName('exo__keys');
@@ -562,15 +598,16 @@
     chooseHint(true);
     if (vulnEl) vulnEl.textContent = '';
     paintSel();
+    if (NEU.kernel) NEU.kernel.push('exo');
     layout();
     NEU.activeMinigame = 'exo';
     document.body.classList.add('is-playing');
-    if (NEU.kernel) NEU.kernel.push('exo');
     publish();
   }
   function close() {
     B.close('exo');
     mode = 'select';
+    if (NEU.gfx) NEU.gfx.release('exo');
     if (NEU.kernel && NEU.kernel.current() === 'exo') NEU.kernel.pop();
     if (NEU.music && NEU.music.bossPhase) NEU.music.bossPhase('exo', -1);
     musicPhase = -1;
@@ -600,6 +637,7 @@
     tick: function (dt) { step(dt); },
     open: open,
     close: close,
+    snapshot: function () { return NEU.gfx && NEU.gfx.mounted === 'exo' ? NEU.gfx.snapshot() : cv; },
     running: function () { return !wrap.hidden && (mode === 'fight' || mode === 'won'); }
   });
   NEU.exo = {
