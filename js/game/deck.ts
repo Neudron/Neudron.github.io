@@ -52,7 +52,18 @@
 
   var reduced = (window.NEU && window.NEU.motion) ? window.NEU.motion.reduced() : matchMedia('(prefers-reduced-motion: reduce)').matches;
   /* NEU.motion (motion.js) is the one source; it can change live. */
-  if (window.NEU && window.NEU.motion) window.NEU.motion.on(function (r) { reduced = r; });
+  if (window.NEU && window.NEU.motion) window.NEU.motion.on(function (r) {
+    reduced = r;
+    if (open_ && bgEl) {
+      if (!r && !bgRaf) {
+        bgT0 = 0; bgStep = -1;
+        bgRaf = requestAnimationFrame(bgFrame);
+      } else if (r && bgStep !== 0) {
+        if (bgRaf) { cancelAnimationFrame(bgRaf); bgRaf = 0; }
+        bgFrame(performance.now());
+      }
+    }
+  });
 
   /* ── cover art ──────────────────────────────────────────────────
      Six of the seven tiles used to be two letters on a gradient. That
@@ -142,10 +153,10 @@
       meta: 'adventure · unfinished business',
       desc: 'the story so far. it picks up where you left it.',
       a: '#C2405F', b: '#1A0A12', ink: '#FF6B4A', hi: '#FFD08A',
-      /* The story game opens through its own Play/Config/Save menu;
-         the endless titles launch straight into their scene. */
+      /* The story game opens its difficulty picker directly once selected
+         from the console shelf; the endless titles launch straight in. */
       run: function () {
-        if (NEU.menu) return NEU.menu.title ? NEU.menu.title() : NEU.menu.open('root');
+        if (NEU.menu) return NEU.menu.open('difficulty');
         return NEU.act4 && NEU.act4.open();
       } },
 
@@ -361,49 +372,65 @@
   }
 
   /* ── the backdrop ───────────────────────────────────────────────
-     Deltarune's battle grid (the fanBg sequence in sheets.js, the one
-     rhythm.js already ships) on a 320x240 canvas CSS scales up pixelated.
-     ~30 fps while the deck is open, frame 0 held still under calm
-     motion. A frame that has not loaded yet keeps the last one up. */
-  var bgCtx = null;
-  try { bgCtx = bgEl && bgEl.getContext ? bgEl.getContext('2d') : null; } catch (e) { bgCtx = null; }
-  var bgRaf = 0, bgT0 = 0, bgLast = -1;
-  var bgSprite = null;
+     Deltarune's battle grid (modeled on obj_battleback): one 25x25
+     purple grid tile drawn in two counter-scrolling layers over black —
+     back layer at half alpha scrolling down-right (+0.25 px/tick),
+     front layer at full alpha scrolling up-left (-0.5 px/tick), with
+     a short fade-in. ~30 fps while the deck is open; static under
+     reduced motion. */
+  var bgRaf = 0, bgT0 = 0, bgStep = -1;
+  var bgBack = null, bgFront = null;
   function bgFrame(now) {
     bgRaf = 0;
-    if (!open_ || !bgCtx || !NEU.sheets || !NEU.seqReady) return;
-    if (!bgT0) bgT0 = now;
-    var sh = NEU.sheets.fanBg, fr = reduced ? 0 : (((now - bgT0) / 33) | 0) % 100;
-    var im = sh && NEU.seqReady(sh, fr);
+    if (!open_ || !bgEl) return;
     var gfx = NEU.gfx;
     if (gfx) {
-      if (im && (fr !== bgLast || !bgSprite)) {
-        if (!bgSprite) {
-          bgSprite = new gfx.pixi.Sprite();
-          gfx.root('deck').addChild(bgSprite);
+      if (!bgT0) bgT0 = now;
+      var tick = reduced ? 0 : (((now - bgT0) / 33.333) | 0);
+      var dirty = (tick !== bgStep) || !bgBack;
+      if (dirty) {
+        if (!bgBack) {
+          var tex = gfx.texture('deck/bg/tile', function () {
+            var canvas = document.createElement('canvas');
+            canvas.width = 25; canvas.height = 25;
+            var ctx = canvas.getContext('2d');
+            if (ctx) {
+              ctx.fillStyle = '#2E002E';
+              ctx.fillRect(0, 0, 25, 1);
+              ctx.fillRect(0, 0, 1, 25);
+            }
+            return canvas;
+          });
+          var root = gfx.root('deck');
+          var bgFill = new gfx.pixi.Graphics().rect(0, 0, 320, 240).fill(0x000000);
+          bgBack = new gfx.pixi.TilingSprite({ texture: tex, width: 320, height: 240 });
+          bgFront = new gfx.pixi.TilingSprite({ texture: tex, width: 320, height: 240 });
+          root.addChild(bgFill, bgBack, bgFront);
         }
-        bgSprite.texture = gfx.texture('deck/bg/' + fr, function () {
-          var canvas = document.createElement('canvas');
-          canvas.width = 320; canvas.height = 240;
-          var ctx = canvas.getContext('2d');
-          ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 320, 240);
-          ctx.drawImage(im, 0, 0, 320, 240);
-          return canvas;
-        });
-        bgLast = fr;
+        var alpha = reduced ? 1 : Math.min(1, (tick + 1) * 0.1);
+        var s1 = reduced ? 0 : ((tick * 0.25) % 25);
+        var s2 = reduced ? 0 : ((tick * 0.5) % 25);
+        bgBack.alpha = alpha * 0.5;
+        bgBack.tilePosition.set(Math.round(s1), Math.round(s1));
+        bgFront.alpha = alpha;
+        bgFront.tilePosition.set(Math.round(-s2), Math.round(-s2));
+        bgStep = tick;
       }
-      if (bgSprite) gfx.present('deck', bgEl);
+      if (bgBack && (dirty || gfx.mounted !== 'deck')) gfx.present('deck', bgEl);
     }
-    if (sh) NEU.seqReady(sh, (fr + 1) % 100);   /* warm the next file */
-    if (!reduced || bgLast !== 0) bgRaf = requestAnimationFrame(bgFrame);
+    if (!reduced || bgStep !== 0) bgRaf = requestAnimationFrame(bgFrame);
   }
 
   /* ── open / close ───────────────────────────────────────────────*/
-  function open() {
+  function open(opts) {
     if (open_) return;
     if (NEU.save && NEU.save.flagged('tv_fixed') && !NEU.save.flagged('tv_restored')) {
       if (NEU.talk) NEU.talk(['the television has nothing new for you yet.'], 'tv');
       return false;
+    }
+    if (!(opts && opts.shelf) && NEU.menu && NEU.menu.title) {
+      NEU.menu.title();
+      return;
     }
     open_ = true;
     if (NEU.kernel) NEU.kernel.push('deck');
@@ -414,8 +441,8 @@
     build();
     pick(0);
     status();
-    bgT0 = 0; bgLast = -1;
-    if (!bgRaf && bgCtx) bgRaf = requestAnimationFrame(bgFrame);
+    bgT0 = 0; bgStep = -1;
+    if (!bgRaf && bgEl) bgRaf = requestAnimationFrame(bgFrame);
     clearInterval(tick);
     tick = setInterval(status, 10000);
     requestAnimationFrame(function () { wrap.classList.add('is-in'); });
@@ -425,7 +452,7 @@
     if (!open_) return;
     open_ = false;
     NEU.gfx && NEU.gfx.release('deck');
-    bgSprite = null;
+    bgBack = null; bgFront = null;
     if (NEU.kernel && NEU.kernel.current() === 'deck') NEU.kernel.pop();
     clearInterval(tick);
     if (bgRaf) cancelAnimationFrame(bgRaf);

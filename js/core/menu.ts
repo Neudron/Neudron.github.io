@@ -466,6 +466,37 @@
     s.appendChild(statList(rows));
   }
 
+  function configPanel() {
+    var s = box._side;
+    var st = NEU.settings;
+    var tier = NEU.diff && NEU.diff.name ? NEU.diff.name() : 'Medium';
+    var motion = st && st.reduced ? 'calm' : 'full';
+    var shake = st && st.shakePct !== undefined ? st.shakePct + '%' : '100%';
+    s.textContent = '';
+    s.appendChild(el('h4', 'menu__side-h', 'config'));
+    s.appendChild(statList([['difficulty', tier], ['motion', motion], ['shake', shake]]));
+  }
+
+  function slotsPanel() {
+    var s = box._side;
+    var cards = NEU.save && NEU.save.slots ? NEU.save.slots() : [];
+    var rows = [], i, card, m;
+    for (i = 0; i < 3; i++) {
+      card = cards[i] || { empty: true, ok: true };
+      m = card.meta || {};
+      rows.push(['slot ' + (i + 1), card.empty ? 'empty' : (!card.ok ? 'unreadable' : (m.diff || 'saved') + ' \u00b7 ' + fmtTime(m.t_play))]);
+    }
+    s.textContent = '';
+    s.appendChild(el('h4', 'menu__side-h', 'slots'));
+    s.appendChild(statList(rows));
+  }
+
+  function rootPanel(label) {
+    if (label === 'Config') configPanel();
+    else if (label === 'Save') slotsPanel();
+    else filePanel();
+  }
+
   function describe(n) {
     if (!box || !n || !box._desc) return;
     var text = '';
@@ -478,7 +509,10 @@
     } else if (n.classList && n.classList.contains('menu__act')) {
       text = HINT[n.textContent] || '';
       if (screen === 'difficulty' && NEU.diff && NEU.diff.index) tierPanel(NEU.diff.index());
-      else box._desc.removeAttribute('data-mood');
+      else {
+        if (screen === 'root') rootPanel(n.textContent);
+        box._desc.removeAttribute('data-mood');
+      }
     }
     if (NEU.glyph && NEU.glyph.type) NEU.glyph.type(box._desc, text);
     else box._desc.textContent = text;
@@ -571,6 +605,11 @@
     heading(paused ? 'MENU' : (save ? 'the woods are still there.' : 'something is hidden down here.'));
     if (paused) box._body.appendChild(button('Resume', 'menu__primary', close));
     box._body.appendChild(button('Play', 'menu__primary', function () {
+      if (!paused && NEU.deck && NEU.deck.open) {
+        close();
+        NEU.deck.open({ shelf: true });
+        return;
+      }
       setScreen('difficulty');
     }));
     box._body.appendChild(button('Config', '', function () {
@@ -713,11 +752,15 @@
       else ask('overwrite slot ' + n + '?', 'the file in this slot will be replaced.',
         'overwrite', write, function () { setScreen('save'); });
     }));
-    if (card.ok || card.empty) acts.appendChild(button('Load', 'menu__mini', function () {
-      var loaded = NEU.save && NEU.save.loadSlot ? NEU.save.loadSlot(n) : false;
-      if (loaded) setScreen('save');
-      note(loaded ? 'loaded slot ' + n + '.' : 'nothing saved in this slot yet.');
-    }));
+    if (card.ok || card.empty) {
+      var loadBtn = button('Load', 'menu__mini', function () {
+        var loaded = NEU.save && NEU.save.loadSlot ? NEU.save.loadSlot(n) : false;
+        if (loaded) setScreen('save');
+        note(loaded ? 'loaded slot ' + n + '.' : 'nothing saved in this slot yet.');
+      });
+      if (card.empty) loadBtn.disabled = true;
+      acts.appendChild(loadBtn);
+    }
     row.appendChild(acts);
     return row;
   }
@@ -737,9 +780,11 @@
     box._body.appendChild(slotRow(1));
     box._body.appendChild(slotRow(2));
     box._body.appendChild(slotRow(3));
-    box._body.appendChild(button('Progress', '', function () { setScreen('progress'); }));
-    box._body.appendChild(button('Export JSON', '', function () { setScreen('export'); }));
-    box._body.appendChild(button('Import JSON', '', function () { importText = ''; setScreen('import'); }));
+    var util = el('div', 'menu__actions');
+    util.appendChild(button('Progress', 'menu__mini', function () { setScreen('progress'); }));
+    util.appendChild(button('Export', 'menu__mini', function () { setScreen('export'); }));
+    util.appendChild(button('Import', 'menu__mini', function () { importText = ''; setScreen('import'); }));
+    box._body.appendChild(util);
     box._body.appendChild(button('New Game', 'menu__danger', function () {
       ask('erase this progress and start over?',
         'your save in this browser will be replaced.', 'start over',

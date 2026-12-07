@@ -599,3 +599,14 @@
   });
   window.addEventListener('appinstalled', drop);
 })();
+
+/* Direct link support: ?console=1 or ?deck=1 opens the console directly on load. */
+(function directConsole() {
+  if (!/[?&](?:deck|console)=1(?:&|$)/.test(location.search)) return;
+  window.addEventListener('load', function () {
+    setTimeout(function () {
+      var NEU = (window as any).NEU;
+      if (NEU && NEU.deck && NEU.deck.open) NEU.deck.open();
+    }, 0);
+  });
+})();

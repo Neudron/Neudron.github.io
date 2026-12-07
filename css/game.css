@@ -370,6 +370,9 @@
 .menu__prog li { font: 400 16px/1.5 var(--font, monospace); color: var(--dim); }
 .menu__act.menu__mini { flex: 1 1 0; width: auto; min-height: 40px;
   justify-content: center; padding: 6px 10px; }
+.menu__act:disabled { opacity: .42; cursor: default; }
+.menu__actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.menu__actions .menu__act.menu__mini { flex: 1 1 0; padding: 6px 10px; }
 .menu__io { width: 100%; box-sizing: border-box; min-height: 128px; padding: 8px;
   resize: vertical; font: 400 16px/1.5 var(--font, monospace); color: var(--text);
   background: #000; border: 2px solid var(--dr-line); border-radius: 0; }
