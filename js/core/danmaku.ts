@@ -128,6 +128,19 @@
     return arena(w, h, (760 * k) | 0, (500 * k) | 0, 20);
   }
 
+  function rimRectPixi(g, c, x, y, w, h, d, alpha = 1) {
+    g.rect(x - d, y - d, w + d * 2, d).rect(x - d, y + h, w + d * 2, d)
+      .rect(x - d, y, d, h).rect(x + w, y, d, h).fill({ color: c, alpha: alpha });
+  }
+
+  /* The boss rim stays outside the rectangle used for movement and the Pixi mask. */
+  function arenaRimPixi(g, x, y, w, h, rim, highlight, pulse) {
+    rimRectPixi(g, rim, x - 6, y - 6, w + 12, h + 12, 8, 0.1 + 0.1 * pulse);
+    rimRectPixi(g, rim, x - 3, y - 3, w + 6, h + 6, 3, 0.2 + 0.15 * pulse);
+    rimRectPixi(g, rim, x, y, w, h, 3);
+    rimRectPixi(g, highlight, x, y, w, h, 1);
+  }
+
   function shot(list, x, y, vx, vy, r, colour, kind, maxCap) {
     if (list.length >= (maxCap || 900)) return null;
     var b = {
@@ -280,7 +293,7 @@
      A dash is 0.12 s of travel, 0.18 s of i-frames, a 0.5 s cooldown.
      Adrenaline fills over 20 s untouched and burns for 5 s. Rage fills
      by standing near the boss and burns for 8 s. */
-  var DASH_T = 0.12, DASH_I = 0.18, DASH_CD = 0.5, DASH_V = 640;
+  var DASH_T = 0.12, DASH_I = 0.18, DASH_CD = 0.5, BOSS_DASH_CD = 0.8, DASH_V = 640;
   var ADREN_FILL = 20, ADREN_ON = 5, ADREN_SLOW = 1.2, RAGE_FILL = 10, RAGE_ON = 8;
   var GRAV = 900, JUMP = 330, EDGE = 7;
   var COL_BLUE = '#3C6BFF', COL_ADREN = '#5CF08C', COL_RAGE = '#FF4A2A';
@@ -296,7 +309,7 @@
              speed: (o && o.speed) || 0, focusSpd: (o && o.focus) || 0,
              trail: [], tapK: '', tapAt: -9, clock: 0,
              adren: 0, adrenT: 0, rage: 0, rageT: 0, rageFull: 0,
-             swings: [], grazes: [], grazeFlashT: 0,
+             swings: [], grazes: [], grazeAt: -9, grazeFlashT: 0,
              pops: [], chip: 1, hitAt: -9, hudAt: 0, flashT: 0, flashAt: -9, live: '' };
   }
 
@@ -328,42 +341,44 @@
   /* Red: free 8-way. Blue: gravity, up (or keys.jump) jumps, letting go
      early cuts the jump, and it lands on the box floor or on any
      { x, y, w } platform a pattern passes in. */
-  function move(F, keys, dt, b, plats) {
+  function move(F, keys, dt, b, plats, scale = 1) {
     var ix = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
     var iy = (keys.down ? 1 : 0) - (keys.up ? 1 : 0);
     if (ix || iy) { F.fx = ix; F.fy = iy; }
     if (F.dashCd > 0) F.dashCd -= dt;
     if (F.dashI > 0) F.dashI -= dt;
     if (F.modeT > 0) F.modeT -= dt;
+    /* Projected arenas still move and clamp in the same screen pixels as SCal. */
+    var travel = dt / scale, edge = EDGE / scale;
     /* Shift held: the soul's slow, precise speed. The dash has its own. */
     var y0 = F.y, sp = keys.focus ? (F.focusSpd || NEU.danmaku.FOCUS) : (F.speed || NEU.danmaku.SPEED);
     F.focus = !!keys.focus;
     var up = keys.up || keys.jump;
     if (F.dashT > 0) {
       F.dashT -= dt;
-      F.x += F.dvx * dt; F.y += F.dvy * dt;
+      F.x += F.dvx * travel; F.y += F.dvy * travel;
       F.trail.push({ x: F.x, y: F.y });
       if (F.trail.length > 6) F.trail.shift();
     } else {
       if (F.trail.length) F.trail.shift();
       if (F.mode === 'blue') {
-        F.x += ix * sp * dt;
+        F.x += ix * sp * travel;
         if (up && F.ground) { F.vy = -JUMP; F.ground = false; }
         if (!up && F.vy < -JUMP * 0.4) F.vy = -JUMP * 0.4;
-        F.vy += GRAV * dt; F.y += F.vy * dt;
+        F.vy += GRAV * dt; F.y += F.vy * travel;
       } else {
         if (ix && iy) { ix *= 0.7071; iy *= 0.7071; }
-        F.x += ix * sp * dt; F.y += iy * sp * dt;
+        F.x += ix * sp * travel; F.y += iy * sp * travel;
       }
     }
-    F.x = Math.min(Math.max(F.x, b.AX + EDGE), b.AX + b.AW - EDGE);
-    var floor = b.AY + b.AH - EDGE;
-    F.y = Math.min(Math.max(F.y, b.AY + EDGE), floor);
+    F.x = Math.min(Math.max(F.x, b.AX + edge), b.AX + b.AW - edge);
+    var floor = b.AY + b.AH - edge;
+    F.y = Math.min(Math.max(F.y, b.AY + edge), floor);
     if (F.mode !== 'blue') return;
     F.ground = false;
     if (F.y >= floor && F.vy >= 0) { F.y = floor; F.vy = 0; F.ground = true; return; }
     for (var i = 0; plats && i < plats.length; i++) {
-      var p = plats[i], top = p.y - EDGE;
+      var p = plats[i], top = p.y - edge;
       if (F.vy >= 0 && y0 <= top && F.y >= top && F.x >= p.x && F.x <= p.x + p.w) {
         F.y = top; F.vy = 0; F.ground = true; return;
       }
@@ -442,10 +457,13 @@
      double-tap no longer dashes. Shift is a held key, read through keyName
      as 'focus'. Returns 'dash' or '' (not ours). Adrenaline and rage fill
      and burn on their own; they have no key. */
-  function key(F, e) {
-    var k = e.key;
-    if (k === 'x' || k === 'X') { dash(F); return 'dash'; }
-    return '';
+  function key(F, e, keys?) {
+    if (e.key !== 'x' && e.key !== 'X') return '';
+    var ix = keys ? Number(!!keys.right) - Number(!!keys.left) : 0;
+    var iy = keys ? Number(!!keys.down) - Number(!!keys.up) : 0;
+    if (ix || iy) dash(F, ix, iy);
+    else dash(F);
+    return 'dash';
   }
 
   /* near: 0..1 closeness to the boss's hit area, or null when the boss
@@ -1102,6 +1120,7 @@
   NEU.danmaku = {
     arena: arena,
     arenaFor: arenaFor,
+    arenaRimPixi: arenaRimPixi, rimRectPixi: rimRectPixi,
     assist: assist,
     fight: fight, move: move, dash: dash, tap: tap, key: key, keyName: keyName,
     tick: tick, hurt: hurt, mul: mul, slow: slow, pop: pop, bossHit: bossHit,
@@ -1111,7 +1130,7 @@
     glow: glow, glowPixi: glowPixi, drawBullet: drawBullet, drawBulletPixi: drawBulletPixi, syncPool: syncPool,
     drawFX: drawFX, drawFXPixi: drawFXPixi, drawFlash: drawFlash, drawFlashPixi: drawFlashPixi,
     hud: hud, hudPixi: hudPixi, bossBar: bossBar, bossBarPixi: bossBarPixi, barW: barW,
-    DASH_CD: DASH_CD, ADREN_ON: ADREN_ON,
+    DASH_CD: DASH_CD, BOSS_DASH_CD: BOSS_DASH_CD, ADREN_ON: ADREN_ON,
     TAP: 0,      /* double-tap window, s; 0 = off: X is the only dash */
     soul: {
       draw: drawSoul,

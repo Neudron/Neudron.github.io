@@ -1685,11 +1685,6 @@
     requestAnimationFrame(winStep);
   }
 
-  function rectPixi(g, c, x, y, w, h, d, alpha?) {
-    g.rect(x - d, y - d, w + d * 2, d).rect(x - d, y + h, w + d * 2, d)
-     .rect(x - d, y, d, h).rect(x + w, y, d, h)
-     .fill({ color: c, alpha: alpha === undefined ? 1 : alpha });
-  }
   function framePixi(root) {
     var pixi = NEU.gfx.pixi, w = VW, h: any = VH;
     var g = new pixi.Graphics();
@@ -1705,10 +1700,7 @@
       g.rect(ex, ey, m.s, m.s).fill({ color: m.s === 3 ? '#FFB050' : '#FF5A2A', alpha: 0.35 + 0.4 * (1 - m.y) });
     }
     var br = rm() ? 0.5 : 0.5 + 0.5 * Math.sin(t * 1.9);
-    rectPixi(g, PL.rim, AX - 6, AY - 6, AW + 12, AH + 12, 8, 0.1 + 0.1 * br);
-    rectPixi(g, PL.rim, AX - 3, AY - 3, AW + 6, AH + 6, 3, 0.2 + 0.15 * br);
-    rectPixi(g, PL.rim, AX, AY, AW, AH, 3, 1);
-    rectPixi(g, PL.hi, AX, AY, AW, AH, 1, 1);
+    dm.arenaRimPixi(g, AX, AY, AW, AH, PL.rim, PL.hi, br);
     var ob = NEU.scal && NEU.scal.box;
     if (ob) {
       g.rect(ob.x, ob.y, ob.w, ob.h).stroke({ color: '#FF1E12', alpha: 0.45 + 0.4 * Math.sin(t * 9), width: 3 });
@@ -2012,7 +2004,7 @@
     var hbw = dm.barW ? dm.barW(w) : Math.min(480, w - 200);
     if (breakT < 0) {
       var hbg = new pixi.Graphics();
-      rectPixi(hbg, PHASE_LOOK[ph].hud, (((w - hbw) / 2) | 0) - 4, 32, hbw + 8, 20, 2);
+      dm.rimRectPixi(hbg, PHASE_LOOK[ph].hud, (((w - hbw) / 2) | 0) - 4, 32, hbw + 8, 20, 2);
       stage.addChild(hbg);
     }
     var enl = enrageLabel();
@@ -2324,9 +2316,7 @@
   /* X: a dash along the held arrows, or the way you face. */
   function dashKey() {
     if (dying || mode === 'intro' || mode === 'won') return;
-    var ix = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
-    var iy = (keys.down ? 1 : 0) - (keys.up ? 1 : 0);
-    if (ix || iy) dm.dash(F, ix, iy); else dm.dash(F);
+    dm.key(F, { key: 'x' }, keys);
   }
 
   /* The blue soul, for the attacks. setMode('blue') turns on gravity,
@@ -2548,7 +2538,7 @@
     if (NEU.sheetReady) for (var wk in NEU.sheets) if (/^(scal|cat|sepul|soulS|dart|hellb|fireb|gigab)/.test(wk)) NEU.sheetReady(NEU.sheets[wk]);
     mode = 'intro';
     px = AX + AW / 2; py = AY + AH - 60;
-    F = dm.fight(px, py, { dashCd: 0.8 });
+    F = dm.fight(px, py, { dashCd: dm.BOSS_DASH_CD });
     bx = AX + AW / 2; by = AY - 24;
     say('* the small one was not small.');
     running = true; last = performance.now();

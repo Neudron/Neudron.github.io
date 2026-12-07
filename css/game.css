@@ -490,12 +490,12 @@
   position: absolute; left: 16px; right: 16px; bottom: 16px;
   max-width: 960px; margin: 0 auto; box-sizing: border-box;
   padding: 16px 32px 16px 64px;
-  background: #000; color: #fff; text-align: left;
-  border: 4px solid #fff;
-  box-shadow: inset 0 0 0 4px #000, inset 0 0 0 6px #fff;
+  background: #0c0811; color: #fff4e6; text-align: left;
+  border: 4px solid #775577;
+  box-shadow: inset 0 0 0 4px #0c0811, inset 0 0 0 6px #a88baf, 6px 6px #050104;
   font: 400 32px/1.25 var(--font);
 }
-.fnf__msg::before { content: '*'; position: absolute; left: 32px; top: 16px; }
+.fnf__msg::before { content: '*'; position: absolute; left: 32px; top: 16px; color: var(--dr-gold); }
 .fnf__msg small { font-size: 16px; color: #c8c8c8; }
 .fnf .bh__keys { left: 16px; right: auto; top: 20px; bottom: auto; text-align: left; }
 @media (max-width: 600px) {

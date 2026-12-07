@@ -92,6 +92,66 @@ async function openPage(opts = {}) {
 }
 
 try {
+  {
+    const { ctx, page, seek, tick } = await openPage();
+    const at = await page.evaluate(() => {
+      NEU.rhythm.open();
+      return NEU.rhythm.breaks[0] + 0.06;
+    });
+    await seek(at);
+    await tick(1, 0);
+    const parity = await page.evaluate(() => {
+      const R = NEU.rhythm, D = NEU.danmaku, f = R.soul(), S = R.state;
+      const scale = R.geom().boxScale, dt = 1 / 60;
+      const send = (key, down, repeat = false) => window.dispatchEvent(new KeyboardEvent(
+        down ? 'keydown' : 'keyup', { key, repeat, bubbles: true }));
+      const step = () => { window.__clk += dt; NEU.kernel.scenes.rhythm.tick(dt); };
+      const near = (a, b) => Math.abs(a - b) < 0.01;
+
+      send('ArrowRight', true);
+      const x = f.x;
+      step();
+      const normal = near((f.x - x) * scale, D.SPEED * dt);
+      send('Shift', true);
+      const focusedX = f.x;
+      step();
+      const focus = near((f.x - focusedX) * scale, D.FOCUS * dt);
+      send('Shift', false);
+      send('ArrowRight', false);
+
+      f.x = -1;
+      step();
+      const edge = near(f.x * scale, 7);
+      f.x = 160;
+      send('ArrowUp', true);
+      send('x', true, true);
+      const ignoresRepeat = f.dashCd === 0;
+      send('x', true);
+      const cooldown = near(f.dashCd, 0.8);
+      const y = f.y;
+      step();
+      const heldDash = near((y - f.y) * scale, 640 * dt);
+      send('ArrowUp', false);
+
+      f.dashT = 0;
+      f.dashI = 0;
+      const coin = (x, y, vx = 0) => ({ kind: 'coin', x, y, vx, vy: 0, entered: true });
+      S.hazards = [coin(f.x, f.y), coin(319.5, 200, 120)];
+      const hp = S.health;
+      step();
+      const exitCull = S.hazards.length === 1;
+      const tookHit = S.health < hp && near(S.soulInv, NEU.boss.iframes(D.IFRAMES)) && f.dashI === 0;
+      const postHit = S.health;
+      step();
+      return { normal, focus, edge, ignoresRepeat, cooldown, heldDash, exitCull, tookHit,
+        protectedAfterHit: S.health === postHit };
+    });
+    assert.deepEqual(parity, { normal: true, focus: true, edge: true, ignoresRepeat: true, cooldown: true,
+      heldDash: true, exitCull: true, tookHit: true, protectedAfterHit: true });
+    ok('Merchant shares SCal movement, focus, wall inset, dash, hit immunity and projectile exit rules', true);
+    await ctx.close();
+  }
+
   /* ── 1. Preserved song, chart timestamps, controls & viewports ───── */
   console.log('\n1. Preserved chart timing controls & desktop layout at 960x540, 1280x720, 2560x1080');
   {
@@ -389,7 +449,7 @@ try {
         const held = {};
         const set = (k, on) => { if (!!held[k] === on) return; held[k] = on; setKey(k, on); };
         let sawTele = false, sawHaz = false;
-        const SPD = 170;
+        const SPD = NEU.danmaku.SPEED / R.geom().boxScale;
         for (let f = 0; f < 30 * 8.3; f++) {
           window.__clk += 1 / 30;
           const st = R.state;
@@ -458,12 +518,12 @@ try {
       ok(`${tier} pattern ${pat}: intentional hit takes damage`, hitRes.h1 < hitRes.h0 && hitRes.drained, hitRes);
     }
 
-    /* Wall reachability check: every consecutive gap transition is reachable at normal speed 170 */
+    /* Wall reachability check: every consecutive gap transition is reachable at the shared move speed */
     const wallReach = await page.evaluate((t) => {
       const R = NEU.rhythm;
       const gapMul = NEU.diff.table().gap[NEU.diff.list().indexOf(t)];
       const dt = 1.5 * gapMul;
-      const maxReach = 170 * dt;
+      const maxReach = NEU.danmaku.SPEED / R.geom().boxScale * dt;
       const sh = R.arenaSize / R.wallSlots;
       const gaps = R.wallGaps.map(f => Math.round(f * (R.wallSlots - 2)));
       let worst = 0;

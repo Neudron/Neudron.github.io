@@ -37,6 +37,7 @@
   var LIGHT   = ['#EBB0F7', '#B0EBF7', '#C9F7D0', '#F7B0C0'];
   var DARK    = ['#5E1C75', '#1C5E75', '#2A7038', '#751C33'];
   var INK = '#0E0818';
+  var PANEL = { rim: '#775577', acc: '#FFC90E' };
   var reduced = (window.NEU && window.NEU.motion) ? window.NEU.motion.reduced() : !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   /* NEU.motion (motion.js) is the one source; it can change live. */
   if (window.NEU && window.NEU.motion) window.NEU.motion.on(function (r) { reduced = r; });
@@ -117,7 +118,7 @@
             misses: 0, consecMiss: 0, acc: 1, judged: 0, weight: 0, sick: 0, good: 0,
             section: 0, mode: 'chart', arrowA: 1, sway: 0, swayUntil: 0,
             blockLane: -1, blockUntil: 0,
-            soulx: 0, souly: 0, hazards: [], telegraphs: [], pattern: 0, spawnN: 0, paused: false, introT: 0,
+            soulx: 0, souly: 0, soulInv: 0, hazards: [], telegraphs: [], pattern: 0, spawnN: 0, paused: false, introT: 0,
             drainFrom: 1, drainTo: 1, drainT: 0,
             mercHit: 9, glare: false, soulA: 1, brkI: -1,
             wind: 0, windN: 0, boxA: 0, lbA: 0, la: [1, 1, 1, 1], lf: [0, 0, 0, 0] };
@@ -307,7 +308,7 @@
     S.fx = makeFx(); lastFx = null; tAcc = 0; clearBoomed = false; failing = false; S.lbA = 0;
     S.la = [1, 1, 1, 1]; S.lf = [0, 0, 0, 0];
     S.sway = 0; S.swayUntil = 0;
-    S.blockLane = -1; S.blockUntil = 0; S.soulx = 0; S.souly = 0; S.hazards = []; S.telegraphs = [];
+    S.blockLane = -1; S.blockUntil = 0; S.soulx = 0; S.souly = 0; S.soulInv = 0; S.hazards = []; S.telegraphs = [];
     soulF = null; hazBreak = -1; lastBrk = 0; S.fbox = null; pendingWave = null;
   }
   /* the score, the streak and the judgement counts start from nothing */
@@ -402,7 +403,8 @@
     S.drainTo = S.health / HEALTH_MAX;
     S.drainT = performance.now();
     S.mercHit = now();                     /* he flinches when the soul connects */
-    if (soulF) soulF.dashI = NEU.boss ? NEU.boss.iframes(0.45) : 0.45;
+    var hitInv = NEU.danmaku ? NEU.danmaku.IFRAMES : 1.1;
+    S.soulInv = NEU.boss ? NEU.boss.iframes(hitInv) : hitInv;
     var g = geom();
     var sx = g.boxX + (soulF ? soulF.x : 160) * g.boxScale;
     var sy = g.boxY + (soulF ? soulF.y : 160) * g.boxScale;
@@ -558,7 +560,7 @@
     S.mode = 'chart'; S.brk = ''; S.brkI = -1;
     fxSync('chart', sp, 0);
     S.arrowA = 1; S.la = [1, 1, 1, 1]; S.lf = [0, 0, 0, 0]; S.boxA = 0; S.fbox = null;
-    S.hazards = []; S.telegraphs = []; pendingWave = null; soulF = null; S.wind = 0;
+    S.hazards = []; S.telegraphs = []; pendingWave = null; soulF = null; S.soulInv = 0; S.wind = 0;
 
     var ph = ms(sp - 4 * beatLen()) >= 0 ? 1 : 0;
     if (ph !== phase) { phase = ph; say(TAUNT[round][ph] || 'go.'); }
@@ -642,14 +644,8 @@
   var WALL_GAPS = [0.2, 0.42, 0.7, 0.95, 0.7, 0.45, 0.2, 0.0, 0.24, 0.5, 0.28, 0.05];
   var BOTTLE_FLOOR = 292;
   var HZ_SCALE = 1.5, AXE_SCALE = 1.35;
-  var HIT_R = 14;                     /* default coin hit radius in 320x320 arena (< 26.67/2? 2*14=28 > 26.67 so wall has no cracks) */
-  function hitRadius(h) {
-    if (!h) return HIT_R;
-    if (h.kind === 'axe') return 15;
-    if (h.kind === 'bottle') return 13;
-    if (h.kind === 'wisp') return 12;
-    return 14;
-  }
+  var HAZARD_RADIUS = { coin: 12, axe: 12, bottle: 10, wisp: 9 };
+  function hitRadius(h) { return HAZARD_RADIUS[h.kind]; }
   function wallSlots(_g?) { return WALL_SLOTS; }
   /* x of a lobbed bottle thrown from x0 so that it is at row y with x equal tx (descending root) */
   function lobVx(x0, y0, vy, sy, tx) {
@@ -765,8 +761,7 @@
     var g = geom(), u, e, dur, enter, f;
     var chestAx = (g.chestX - g.boxX) / g.boxScale;
     var chestAy = (g.chestY - g.boxY) / g.boxScale;
-    var dt = sp - lastBrk;
-    if (!(dt > 0) || dt > 0.05) dt = 0.05;
+    var dt = Math.max(0, Math.min(0.05, sp - lastBrk));
     lastBrk = sp;
     S.mode = 'break'; S.brk = bp.name; S.brkI = bp.i;
     var b0 = BREAK_AT[bp.i];
@@ -774,7 +769,8 @@
     enter = fxSync(bp.name, sp, sp - (bp.name === 'in' ? b0 - EASE_IN : bp.name === 'dodge' ? b0 : b0 + DODGE));
     dur = FXCFG.states[bp.name].dur;
     u = easeU(S.fx.u); e = S.fx.u * dur;
-    if (!soulF && NEU.danmaku) soulF = NEU.danmaku.fight(chestAx, chestAy, { speed: 170, focus: 85 });
+    var dm = NEU.danmaku;
+    if (!soulF && dm) soulF = dm.fight(chestAx, chestAy, { dashCd: dm.BOSS_DASH_CD });
     if (!soulF) soulF = { x: chestAx, y: chestAy, dashI: 0 };
     var box = ARENA_BOX, have = NEU.fightbox && NEU.fightbox.make;
     if (have && !S.fbox) S.fbox = newBox(box);
@@ -809,26 +805,27 @@
       /* active dodge: stable 320x320 square, heart inside, hits & dash active */
       S.arrowA = 0; S.soulA = 1; S.boxA = 1;
       S.la = [0, 0, 0, 0]; S.lf = [FALL, FALL, FALL, FALL];
-      if (enter && (soulF.x < 7 || soulF.x > ARENA_SIZE - 7 || soulF.y < 7 || soulF.y > ARENA_SIZE - 7)) {
-        soulF.x = 160; soulF.y = 160;
-      }
+      if (enter) { soulF.x = 160; soulF.y = 160; }
       spawnHazards(bp.i, sp - b0, g);
       var mk = {
         left: !!keys[LANES[0]], down: !!keys[LANES[1]],
         up: !!keys[LANES[2]], right: !!keys[LANES[3]], focus: !!keys.focus
       };
-      if (NEU.danmaku && NEU.danmaku.move) NEU.danmaku.move(soulF, mk, dt, box);
-      else if (soulF.dashI > 0) soulF.dashI -= dt;
+      if (dm) {
+        dm.move(soulF, mk, dt, box, null, g.boxScale);
+        dm.tick(soulF, dt, null);
+      }
+      S.soulInv = Math.max(0, S.soulInv - dt);
       if (f) {
         f.cx = 160; f.cy = 160;
         if (f.w !== ARENA_SIZE || f.h !== ARENA_SIZE || f.a !== 0 || f.b !== 0) f.setRect(ARENA_SIZE, ARENA_SIZE).setShape(0, 0, 0);
         fbTicks(dt);
         f.soul.x = soulF.x; f.soul.y = soulF.y;
         f.rebuild();
-        f.clampSoul();
-        soulF.x = f.soul.x; soulF.y = f.soul.y;
       }
+      var playerR = (dm ? dm.soul.R : 3.2) / g.boxScale;
       var hi, hdt = dt * (NEU.boss ? NEU.boss.mul('bulletSpeed') : 1);
+      var keep = [];
       for (hi = 0; hi < S.hazards.length; hi++) {
         var h = S.hazards[hi];
         h.x += h.vx * hdt; h.y += h.vy * hdt;
@@ -846,25 +843,34 @@
         }
         if (h.broke) h.age += hdt;
         var inBox = h.x >= 0 && h.x <= ARENA_SIZE && h.y >= 0 && h.y <= ARENA_SIZE;
-        if (inBox) h.entered = true;
-        var dx = soulF.x - h.x, dy = soulF.y - h.y, hr = hitRadius(h);
-        if (f && !h.broke && inBox) f.graze(h);
-        if (!h.broke && inBox && dx * dx + dy * dy < hr * hr && !(soulF.dashI > 0)) {
-          soulHit();
+        if (h.broke) {
+          if (h.age < 1.5 && inBox) keep.push(h);
+          continue;
         }
+        /* As in SCal, an entered projectile expires the instant it crosses the rim. */
+        if (!inBox) {
+          if (h.entered || h.x < -60 || h.x > ARENA_SIZE + 60 || h.y < -60 || h.y > ARENA_SIZE + 60) continue;
+          if ((h.x < 0 && h.vx <= 0) || (h.x > ARENA_SIZE && h.vx >= 0) ||
+              (h.y < 0 && h.vy <= 0 && !h.grav) || (h.y > ARENA_SIZE && h.vy >= 0)) continue;
+          keep.push(h);
+          continue;
+        }
+        h.entered = true;
+        keep.push(h);
+        if (S.soulInv > 0) continue;
+        var dx = soulF.x - h.x, dy = soulF.y - h.y, hr = hitRadius(h) + playerR;
+        var distSq = dx * dx + dy * dy, graze = hr + 8 / g.boxScale;
+        if (!h.grazed && distSq < graze * graze) {
+          h.grazed = true;
+          if (!still() && soulF.clock - soulF.grazeAt >= 0.34) {
+            soulF.grazeAt = soulF.clock;
+            soulF.grazeFlashT = 0.12;
+            if (NEU.sfx && NEU.sfx.tick) NEU.sfx.tick();
+          }
+        }
+        if (distSq < hr * hr && !(soulF.dashI > 0)) soulHit();
       }
-      /* keep pre-entry projectiles only while they can reach the square; cull exited hazards and old glass */
-      S.hazards = S.hazards.filter(function (h) {
-        if (h.broke) return h.age < 1.5;
-        if (!h.entered) {
-          if (h.x < 0 && h.vx <= 0) return false;
-          if (h.x > ARENA_SIZE && h.vx >= 0) return false;
-          if (h.y < 0 && h.vy <= 0 && !h.grav) return false;
-          if (h.y > ARENA_SIZE && h.vy >= 0) return false;
-          return h.x >= -60 && h.x <= ARENA_SIZE + 60 && h.y >= -60 && h.y <= ARENA_SIZE + 60;
-        }
-        return h.x >= -24 && h.x <= ARENA_SIZE + 24 && h.y >= -24 && h.y <= ARENA_SIZE + 24;
-      });
+      S.hazards = keep;
     }
     S.soulx = soulF.x; S.souly = soulF.y;
   }
@@ -987,7 +993,7 @@
     if (!g) return;
     for (var l = 0; l < 4; l++) {
       var FR = [
-        ['#4E4468', '#7A6E9A', '#2E2642', null],     /* idle: Deltarune grey-violet */
+        ['#65527C', '#B4A0C4', '#463452', null],     /* idle: Deltarune grey-violet */
         [DARK[l], LANECOL[l], '#1A1028', null],      /* press */
         [LIGHT[l], '#FFFFFF', LANECOL[l], '#FFFFFF'],/* confirm, with a halo */
         [LANECOL[l], LIGHT[l], DARK[l], null]        /* the note */
@@ -1066,7 +1072,7 @@
     var gutter = Math.max(64, (rightMin - leftMax) - 2 * M);
     var boxSize = Math.round(Math.max(64, Math.min(usableH * 0.48, gutter)));
     var boxCx = Math.round((leftMax + rightMin) / 2);
-    var boxCy = Math.round((battleTop + battleBottom) / 2);
+    var boxCy = Math.round(Math.min(battleBottom - boxSize / 2 - 16, stage - 8.5 * cs));
     var boxX = Math.round(boxCx - boxSize / 2);
     var boxY = Math.round(boxCy - boxSize / 2);
     var boxScale = boxSize / ARENA_SIZE;
@@ -1122,22 +1128,29 @@
   }
   function beatFrac(sp) { var b = sp / beatLen(); return b - Math.floor(b); }
 
-  /* Quiet dark procedural grid behind the duel, static under reduced motion. */
+  /* The console's counter-scrolling grid and SCal's sparse embers. */
   function stage(g, sp) {
-    ctx.fillStyle = '#080810';
+    ctx.fillStyle = '#09060D';
     ctx.fillRect(0, 0, g.w, g.h);
-    var step = 32, ox = ((g.boxCx % step) + step) % step, oy = ((g.boxCy % step) + step) % step;
-    var x, y;
-    ctx.fillStyle = '#181128';
-    for (x = ox; x < g.w; x += step) ctx.fillRect(x | 0, 0, 1, g.h);
-    for (y = oy; y < g.h; y += step) ctx.fillRect(0, y | 0, g.w, 1);
-    var stars = [[0.11, 0.17], [0.27, 0.31], [0.43, 0.14], [0.62, 0.22], [0.76, 0.12],
-                 [0.89, 0.29], [0.16, 0.62], [0.35, 0.74], [0.58, 0.68], [0.84, 0.66]];
-    var twinkle = still() ? 0.45 : (0.35 + 0.25 * Math.sin(sp * 4));
-    ctx.fillStyle = '#332654';
-    for (var i = 0; i < stars.length; i++) {
-      ctx.globalAlpha = (i & 1) ? twinkle : 0.4;
-      ctx.fillRect(Math.round(stars[i][0] * g.w), Math.round(stars[i][1] * g.battleBottom), 2, 2);
+    var step = 32, tick = still() ? 0 : Math.floor(Math.max(0, sp) * 30);
+    for (var layer = 0; layer < 2; layer++) {
+      var offset = Math.round(tick * (layer ? -0.5 : 0.25));
+      var ox = ((g.boxCx + offset) % step + step) % step;
+      var oy = ((g.boxCy + offset) % step + step) % step;
+      ctx.fillStyle = layer ? '#2E1630' : '#1E1228';
+      for (var x = ox; x < g.w; x += step) ctx.fillRect(x, 0, 1, g.h);
+      for (var y = oy; y < g.h; y += step) ctx.fillRect(0, y, g.w, 1);
+    }
+    ctx.fillStyle = '#170D1D';
+    ctx.fillRect(0, g.stage + 3, g.w, 10);
+    ctx.fillStyle = '#372039';
+    ctx.fillRect(0, g.stage + 4, g.w, 1);
+    for (var i = 0; i < 16; i++) {
+      var ex = ((i * 197 + 67) % 941) / 941 * g.w;
+      var ey = ((i * 71 + 40 + 480 - tick * 0.22 % 480) % 480) / 480 * g.battleBottom;
+      ctx.globalAlpha = i % 4 === 0 ? 0.76 : 0.33;
+      ctx.fillStyle = i % 4 === 0 ? '#FFC46A' : '#A25A72';
+      ctx.fillRect(Math.round(ex), Math.round(ey), i % 4 === 0 ? 3 : 2, 2);
     }
     ctx.globalAlpha = 1;
   }
@@ -1162,7 +1175,12 @@
     var cs = g.cs || peopleCs(g), ink = Math.max(2, cs >> 3);
     var bob = still() ? 0 : beatFrac(sp) < 0.25 ? (cs >> 1) : 0;
     var who = g.who;
-    var CLOTH = [['#7A7688', '#A8A4BC'], ['#6F5FA6', '#8A7BC4']];
+    var CLOTH = [['#986239', '#E4A759'], ['#6F5FA6', '#B3A1DE']];
+    for (var side0 = 0; side0 < 2; side0++) {
+      ellP(ctx, who[side0], g.stage + 7, cs * 7, Math.max(4, cs >> 1), '#040205', 0.85);
+      ctx.fillStyle = side0 ? '#6A4D85' : '#9A5E3B';
+      ctx.fillRect(who[side0] - cs * 4, g.stage + 7, cs * 8, 2);
+    }
     var mercHitA = S.mercHit === undefined ? 9 : t - S.mercHit;
     var flinch = mercHitA < 0.3 ? (mercHitA < 0.15 ? 1 : -1) : 0;
     var hop = (!still() && sp >= 0 && sp < 0.9) ? Math.round(Math.sin(sp / 0.9 * Math.PI) * 1.5 * cs) : 0;
@@ -1174,7 +1192,7 @@
       if (!side && S.wind > 0) { x -= Math.round(2 * S.wind * cs); y -= Math.round(3 * S.wind * cs); }
       var x0 = Math.round(x - 4.5 * cs), y0 = y - 13 * cs, shY = y0 + (side ? 7 : 8) * cs;
       if (side) L.drawPlayer(ctx, x, y, 'left', 0, false, cs, performance.now());
-      else L.drawProp(ctx, 'merchant', null, x, y, cs, 0, 0, true);
+      else L.drawProp(ctx, 'merchant', '#D4A55C', x, y, cs, 0, 0, true);
       if (sing && !still()) {
         var cl = CLOTH[side][0], li = CLOTH[side][1];
         if (pose === 0) { limb(x0 - 4 * cs, shY, 5 * cs, cs, cl, li, ink); ctx.fillStyle = '#E8DCC8'; ctx.fillRect(x0 - 5 * cs, shY, cs, cs); }
@@ -1410,6 +1428,12 @@
     var A = art(), hi, hz, spr, u;
     for (hi = 0; hi < S.hazards.length; hi++) {
       hz = S.hazards[hi];
+      if (!hz.broke && NEU.danmaku && pixiActive && !(NEU.settings && NEU.settings.particles)) {
+        var light = hz.kind === 'coin' ? '#FFBE58' : hz.kind === 'bottle' ? '#67DCFF' :
+          hz.kind === 'axe' ? '#FF6288' : '#D396FF';
+        pixiFlush();
+        NEU.danmaku.glowPixi(pixiParent, hz.x, hz.y, hitRadius(hz) * 3, light, 0.55);
+      }
       if (hz.kind === 'coin') { spr = A.coin; u = HZ_SCALE; }
       else if (hz.kind === 'axe') { spr = A.axe[((hz.spin / (Math.PI / 4)) | 0) & 7]; u = AXE_SCALE; }
       else if (hz.kind === 'wisp') { spr = A.wisp; u = HZ_SCALE; }
@@ -1433,50 +1457,41 @@
     if (!heads) {
       heads = document.createElement('canvas'); heads.width = 24; heads.height = 13;
       var hg = heads.getContext && heads.getContext('2d');
-      if (hg) { L.drawProp(hg, 'merchant', null, 6, 13, 1, 0, 0); L.drawPlayer(hg, 18, 13, 'left', 0, false, 1, 1000); }
+      if (hg) { L.drawProp(hg, 'merchant', '#D4A55C', 6, 13, 1, 0, 0); L.drawPlayer(hg, 18, 13, 'left', 0, false, 1, 1000); }
     }
     var rows = side ? 6 : 7;
     ctx.drawImage(heads, side * 12, 0, 12, rows, Math.round(cx - 6 * is), Math.round(cy - rows * is / 2), 12 * is, rows * is);
   }
 
-  function healthBar(g, sp) {
-    var bw = Math.min(600, g.w - 96), bx = Math.round((g.w - bw) / 2), by = g.by;
-    ctx.fillStyle = '#000'; ctx.fillRect(bx - 6, by - 6, bw + 12, 28);
-    ctx.fillStyle = '#FFF'; ctx.fillRect(bx - 4, by - 4, bw + 8, 24);
-    ctx.fillStyle = '#000'; ctx.fillRect(bx - 2, by - 2, bw + 4, 20);
-    var split = bx + Math.round(bw * (1 - S.health / HEALTH_MAX));
-    ctx.fillStyle = '#E04A6B'; ctx.fillRect(bx, by, split - bx, 16);
-    ctx.fillStyle = '#7BE38A'; ctx.fillRect(split, by, bx + bw - split, 16);
-    /* a soul hit: the strip of green you lost flares white-hot, pulses twice,
-       and cools; the split edge burns for the first beat of the drain */
+  function healthBar(g) {
+    var pw = Math.min(600, g.w - 48), bx = Math.round((g.w - pw) / 2), by = g.by;
+    var x = bx + 74, bw = pw - 156, hp = S.health / HEALTH_MAX;
+    var art = NEU.kit && NEU.kit.art;
+    if (art) art.frame(ctx, bx, by - 7, pw, 56, PANEL);
+    else { ctx.fillStyle = '#050104'; ctx.fillRect(bx, by - 7, pw, 56); }
+    icon(1, bx + 26, by + 11, 2);
+    text('HP', bx + 47, by + 10, 16, '#F5E9E0', 'left');
+    ctx.fillStyle = '#492031'; ctx.fillRect(x, by + 5, bw, 10);
+    var fill = Math.round(bw * hp);
+    ctx.fillStyle = '#E5A829'; ctx.fillRect(x, by + 5, fill, 10);
+    ctx.fillStyle = '#FFE5A2'; ctx.fillRect(x, by + 5, fill, 2);
     if (S.drainFrom !== S.drainTo) {
-      var age = (performance.now() - S.drainT) / 1000;
-      if (age >= DRAIN_T) {
-        S.drainFrom = S.drainTo;          /* back to rest */
-      } else {
-        var ga0 = 1 - age / DRAIN_T;
-        var gpulse = 0.5 + 0.5 * Math.cos(age / DRAIN_T * Math.PI * 2);
-        var gz0 = bx + Math.round(bw * (1 - S.drainFrom));
-        ctx.globalAlpha = Math.min(1, 0.3 * ga0 + 0.7 * gpulse * ga0);
-        ctx.fillStyle = '#F8FFE8';
-        ctx.fillRect(gz0, by, split - gz0, 16);
-        ctx.globalAlpha = ga0;
-        ctx.fillStyle = '#FFFFFF';
-        ctx.fillRect(split, by, 2, 16);
-        ctx.globalAlpha = 1;
-      }
+      var chip = Math.max(0, 1 - (performance.now() - S.drainT) / (DRAIN_T * 1000));
+      if (chip === 0) S.drainFrom = S.drainTo;
+      ctx.globalAlpha = chip;
+      ctx.fillStyle = '#FFF1D6';
+      ctx.fillRect(x + fill, by + 5, Math.max(0, Math.round(bw * S.drainFrom) - fill), 10);
+      ctx.globalAlpha = 1;
     }
-    ctx.fillStyle = 'rgba(255,255,255,.3)'; ctx.fillRect(bx, by, bw, 4);
-    var is = (!still() && beatFrac(sp) < 0.15) ? 5 : 4;
-    if (S.drainFrom !== S.drainTo) is = 7;    /* the heads jump when you are hit */
-    var tilt = (!still() && beatFrac(sp) < 0.15) ? -0.10 : 0;
-    ctx.save(); ctx.translate(split - 6 * is + 4, by + 8); ctx.rotate(tilt);
-    icon(0, 0, 0, is); ctx.restore();
-    ctx.save(); ctx.translate(split + 6 * is - 4, by + 8); ctx.rotate(-tilt);
-    icon(1, 0, 0, is); ctx.restore();
-    ctx.font = '16px "Determination Mono","Pixelify Sans",monospace';
-    ctx.textAlign = 'center'; ctx.textBaseline = 'top'; ctx.fillStyle = '#EDE7DE';
-    ctx.fillText(scoreLine(), g.w / 2 | 0, g.scoreY);
+    text(Math.round(hp * 100) + '%', bx + pw - 17, by + 10, 16, '#F5E9E0', 'right');
+    text(scoreLine(), bx + 18, g.scoreY, 16, '#D7C8DF', 'left');
+    if (S.brk === 'dodge' && soulF && pw >= 450) {
+      var ready = 1 - Math.max(0, soulF.dashCd) / soulF.dashCdMax, dx = bx + pw - 67;
+      text('DASH', dx - 10, g.scoreY, 16, ready >= 1 ? '#B8E6FF' : '#BAADC5', 'right');
+      ctx.fillStyle = '#27273A'; ctx.fillRect(dx, g.scoreY - 4, 48, 8);
+      ctx.fillStyle = ready >= 1 ? '#B8E6FF' : '#6E80A2';
+      ctx.fillRect(dx, g.scoreY - 4, Math.round(ready * 48), 8);
+    }
   }
 
   /* Only round 0 is ever played, so "ROUND 2/3" was a lie. The changing
@@ -1876,14 +1891,20 @@
       var dim = 0.42 * (1 - S.arrowA);
       if (dim > 0.01) { ctx.globalAlpha = dim; ctx.fillStyle = '#000000'; ctx.fillRect(0, 0, g.w, g.h); ctx.globalAlpha = 1; }
     }
-    healthBar(g, sp);                   /* stays crisp and readable along the bottom */
+    healthBar(g);                   /* stays crisp and readable along the bottom */
     if (NEU.juice && NEU.juice.drawParts) NEU.juice.drawParts(ctx, 1 / 60);
 
     /* Player arrow receptors only (Merchant's notes stay hidden while he still sings and reacts) */
     if (!won && S.arrowA > 0.001) {
-      ctx.globalAlpha = S.arrowA * (still() ? 0.28 : 0.35);
-      ctx.fillStyle = '#0E0818';
-      ctx.fillRect(g.mineX - 4, g.strumY - 4, 4 * g.pitch + 8, N * s + 8);
+      var rail = NEU.kit && NEU.kit.art;
+      ctx.globalAlpha = S.arrowA * 0.92;
+      if (rail) rail.frame(ctx, g.mineX - 7, g.strumY - 6, 4 * g.pitch + 14, N * s + 12, PANEL);
+      else {
+        ctx.fillStyle = '#0E0818';
+        ctx.fillRect(g.mineX - 4, g.strumY - 4, 4 * g.pitch + 8, N * s + 8);
+      }
+      ctx.fillStyle = '#38263F';
+      for (var lane = 1; lane < 4; lane++) ctx.fillRect(g.mineX + lane * g.pitch, g.strumY + 9, 1, N * s - 18);
       ctx.globalAlpha = 1;
     }
 
@@ -1944,6 +1965,8 @@
 
     if (won) {
       ctx.globalAlpha = still() ? 1 : Math.min(1, (performance.now() - winAt) / 300);
+      var resultW = Math.min(556, g.w - 48);
+      if (NEU.kit && NEU.kit.art) NEU.kit.art.frame(ctx, (g.w - resultW) >> 1, g.boxCy - 80, resultW, 160, PANEL);
       if (NEU.glyph && NEU.glyph.compact()) { ctx.fillStyle = '#FFD34E'; NEU.glyph.draw(ctx, 'check', g.w / 2 - 7, g.boxCy - 16); }
       else text('SONG CLEAR', g.w / 2, Math.round(g.boxCy - 32), g.w < 600 ? 48 : 80, '#FFD34E');
       text(rankOf(), g.w / 2, Math.round(g.boxCy + 48), 32, '#FFD34E');
@@ -1971,24 +1994,15 @@
     ctx.globalAlpha = 1;
 
     if (S.mode === 'break' && soulF) {
-      /* Pattern label above the center square */
-      if (S.brkI >= 0 && S.brk !== 'out') {
-        var bt = S.brk === 'in' ? 1 : Math.max(0, 1 - (sp - BREAK_AT[S.brkI]) / 1.2);
-        if (bt > 0) {
-          ctx.globalAlpha = still() ? bt : bt * (0.75 + 0.25 * Math.sin(sp * 6));
-          text(PAT_NAME[S.brkI], g.boxCx, Math.max(24, g.boxY - 28), g.w < 600 ? 20 : 32, PAT_COL[S.brkI]);
-          ctx.globalAlpha = 1;
-        }
-      }
-      var fb = S.fbox;
+      var fb = S.fbox, dm = NEU.danmaku, dodging = S.brk === 'dodge';
+      var rim = PAT_COL[Math.max(0, S.brkI)];
       if (S.boxA > 0.001) {
-        var bsz = S.brk === 'dodge' ? g.boxSize : Math.max(2, Math.round(g.boxSize * S.boxA));
-        var bx = S.brk === 'dodge' ? g.boxX : Math.round(g.boxCx - bsz / 2);
-        var byBox = S.brk === 'dodge' ? g.boxY : Math.round(g.boxCy - bsz / 2);
-        /* 1. Opaque black interior above the dimmed stage */
-        ctx.fillStyle = '#000000';
+        var bsz = dodging ? g.boxSize : Math.max(2, Math.round(g.boxSize * S.boxA));
+        var bx = dodging ? g.boxX : Math.round(g.boxCx - bsz / 2);
+        var byBox = dodging ? g.boxY : Math.round(g.boxCy - bsz / 2);
+        /* Field, collision bounds and projectile mask share the same visible edge. */
+        ctx.fillStyle = '#100813';
         ctx.fillRect(bx, byBox, bsz, bsz);
-        /* 2. Masked attack art (telegraphs, hazards, graze/dmg) in 320x320 arena coords */
         ctx.save();
         ctx.beginPath();
         ctx.rect(bx, byBox, bsz, bsz);
@@ -1996,7 +2010,7 @@
         ctx.save();
         ctx.translate(g.boxX, g.boxY);
         ctx.scale(g.boxScale, g.boxScale);
-        if (S.brk === 'dodge') {
+        if (dodging) {
           drawTelegraphs(sp);
           drawHazards();
         }
@@ -2006,31 +2020,31 @@
         }
         ctx.restore();
         ctx.restore();
-        /* 3. Mint pixel border on top of the masked edge */
-        var bw = Math.max(3, Math.min(6, Math.round(g.boxSize / 60)));
-        ctx.fillStyle = '#7BE38A';
-        ctx.fillRect(bx, byBox, bsz, bw);
-        ctx.fillRect(bx, byBox + bsz - bw, bsz, bw);
-        ctx.fillRect(bx, byBox, bw, bsz);
-        ctx.fillRect(bx + bsz - bw, byBox, bw, bsz);
-      }
-      /* 4. Red heart projected from arena coordinates (unclipped for chest <-> center travel) */
-      var sa = S.soulA === undefined ? 1 : S.soulA;
-      var hx = g.boxX + soulF.x * g.boxScale, hy = g.boxY + soulF.y * g.boxScale;
-      if (sa > 0.001) {
-        var invA = soulF.dashI > 0 ? 0.58 : 1;
-        ctx.globalAlpha = sa * invA;
-        var hs = Math.max(1, Math.round(g.boxScale));
-        if (NEU.danmaku && NEU.danmaku.soul) {
-          ctx.save();
-          ctx.translate(hx, hy);
-          if (hs !== 1) ctx.scale(hs, hs);
-          NEU.danmaku.soul.draw(ctx, 0, 0, 0);
-          ctx.restore();
-        } else {
-          ctx.fillStyle = '#E23B55';
-          ctx.fillRect(hx - 4, hy - 4, 8, 8);
+        if (pixiActive && dm && dm.arenaRimPixi) {
+          pixiFlush();
+          var frame = new NEU.gfx.pixi.Graphics();
+          dm.arenaRimPixi(frame, bx, byBox, bsz, bsz, rim, '#FFECCF',
+            still() ? 0.5 : 0.5 + 0.5 * Math.sin(sp * 1.9));
+          pixiParent.addChild(frame);
         }
+      }
+      if (S.brkI >= 0 && S.brk !== 'out' && S.boxA > 0.1) {
+        var labelW = 188, labelX = g.boxCx - labelW / 2, labelY = g.boxY - 36;
+        if (NEU.kit && NEU.kit.art) NEU.kit.art.tab(ctx, labelX, labelY, labelW, { rim: rim, acc: '#FFC90E' });
+        text(PAT_NAME[S.brkI], g.boxCx, labelY + 15, 20, '#FFF3DC');
+      }
+      var hx = g.boxX + soulF.x * g.boxScale, hy = g.boxY + soulF.y * g.boxScale;
+      if (dodging && pixiActive && dm && dm.drawFXPixi) {
+        pixiFlush();
+        dm.drawFXPixi(pixiParent, {
+          ...soulF, x: hx, y: hy,
+          trail: still() ? [] : soulF.trail.map(function (p) {
+            return { x: g.boxX + p.x * g.boxScale, y: g.boxY + p.y * g.boxScale };
+          })
+        }, S.soulInv);
+      } else if (S.soulA > 0.001 && dm && dm.soul) {
+        ctx.globalAlpha = S.soulA;
+        dm.soul.draw(ctx, hx, hy, 0);
         ctx.globalAlpha = 1;
       }
     }
@@ -2043,10 +2057,11 @@
       ctx.globalAlpha = 0.6; ctx.fillStyle = '#000000'; ctx.fillRect(0, 0, g.w, g.h); ctx.globalAlpha = 1;
       if (NEU.glyph && NEU.glyph.compact()) pauseGlyphs(g);
       else {
-        text('PAUSED', g.w / 2, g.h / 2 - 16, 48, '#FFFFFF');
+        if (NEU.kit && NEU.kit.art) NEU.kit.art.frame(ctx, (g.w >> 1) - 154, (g.h >> 1) - 54, 308, 158, PANEL);
+        text('PAUSED', g.w / 2, g.h / 2 - 16, 48, '#FFE5A2');
         text('ESC to resume', g.w / 2, g.h / 2 + 32, 16, '#EDE7DE');
         text('R to restart', g.w / 2, g.h / 2 + 56, 16, '#EDE7DE');
-        text('X or tap to leave', g.w / 2, g.h / 2 + 80, 16, '#EDE7DE');
+        text('X to leave', g.w / 2, g.h / 2 + 80, 16, '#EDE7DE');
       }
     }
     ctx.restore();
@@ -2095,7 +2110,8 @@
     if (!running && !won && (e.key === 'Enter' || e.key === 'z' || e.key === 'Z')) { e.preventDefault(); retry(); return; }
     if (e.key === 'Shift') { keys.focus = true; return; }
     if ((e.key === 'x' || e.key === 'X') && running && !S.paused && S.mode === 'break' && S.brk === 'dodge' && soulF && NEU.danmaku && NEU.danmaku.key) {
-      NEU.danmaku.key(soulF, e); e.preventDefault(); return;
+      if (!e.repeat) NEU.danmaku.key(soulF, e, keys);
+      e.preventDefault(); return;
     }
     var l = laneOf(e);
     if (l >= 0) { e.preventDefault(); if (!keys[LANES[l]]) press(l); keys[LANES[l]] = true; }
