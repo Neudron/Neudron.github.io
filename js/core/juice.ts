@@ -226,7 +226,7 @@ var degrade = 0;   /* 0..2, set by perf.js when frame time collapses; never touc
       if (nowPixi < flashUntil && !calmFlash && !customNoFlash) {
         var alpha = Math.min(photosensitive ? 0.28 : 0.55, (flashUntil - nowPixi) / flashFrom * (photosensitive ? 0.28 : 0.55)) * Math.min(2, overlayIntensity * 2);
         if (alpha > 0) {
-          var transform = ctx.getTransform();
+          var transform = ctx && ctx.getTransform ? ctx.getTransform() : { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
           pixiFlash.setFromMatrix(new gfx.pixi.Matrix(transform.a, transform.b, transform.c, transform.d, transform.e, transform.f));
           if (photosensitive) {
             var bandPixi = Math.max(2, Math.round(h * 0.04));
