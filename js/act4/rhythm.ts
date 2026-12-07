@@ -197,10 +197,8 @@
   function ctxAt(perfMs?) {
     var a = audio();
     var ct = a.currentTime;
-    if (typeof perfMs !== 'number' || !isFinite(perfMs) || perfMs <= 0) {
-      syncCtx = ct; syncPerf = performance.now();
-      return ct;
-    }
+    var given = typeof perfMs === 'number' && isFinite(perfMs) && perfMs > 0;
+    if (!given) perfMs = performance.now(); /* unstamped callers still ride the output anchor */
     try {
       if (typeof a.getOutputTimestamp === 'function') {
         var tsOut = a.getOutputTimestamp();
@@ -215,6 +213,7 @@
         }
       }
     } catch (e0) {}
+    if (!given) { syncCtx = ct; syncPerf = performance.now(); return ct; }
     if (ct === syncCtx) return ct;
     var pNow2 = performance.now();
     var d = (perfMs - pNow2) / 1000;
@@ -229,7 +228,7 @@
     v = +v;
     return isFinite(v) ? Math.max(-0.25, Math.min(0.25, v)) : 0;
   }
-  function songPos(perfMs = performance.now()) {
+  function songPos(perfMs?) {
     if (!unlocked || holdReasons.size > 0 || S.paused) return heldSp;
     var ct = ctxAt(perfMs);
     if (resumePlayAt >= 0 && ct < resumePlayAt) return heldSp;

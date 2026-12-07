@@ -1,0 +1,461 @@
+/* merchant-transport.mjs — PCM onset accuracy & Web Audio transport tests.
+   Run: node tests/merchant-transport.mjs */
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import { build as esbuild } from 'esbuild';
+import { startServer } from './lib/serve.mjs';
+import { readSrc } from './lib/src.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const req = createRequire(import.meta.url);
+const { chromium } = req(path.join(ROOT, 'tests', 'node_modules', 'playwright-core'));
+const CHROME = process.env.NEU_CHROME ||
+  '/home/neu/.cache/ms-playwright/chromium_headless_shell-1148/chrome-linux/headless_shell';
+
+let pass = 0, fail = 0;
+function ok(name, cond, detail) {
+  if (cond) { pass++; console.log('  ok   ' + name); }
+  else { fail++; console.log('  FAIL ' + name + (detail !== undefined ? ' -> ' + JSON.stringify(detail) : '')); }
+}
+
+/* ── Part A: Node PCM onset accuracy ─────────────────────────────── */
+console.log('\nA. Node PCM score synthesis & 2 ms onset gate');
+const scorePath = path.join(ROOT, 'js/act4/merchant-score.ts');
+let scoreMod = null;
+if (fs.existsSync(scorePath)) {
+  const sandbox = { window: { NEU: {} }, globalThis: null, Math, Float32Array, Array, Object, Number, isFinite };
+  sandbox.globalThis = sandbox;
+  vm.runInNewContext(readSrc(scorePath, 'utf8'), sandbox);
+  scoreMod = sandbox.window.NEU.merchantScore || sandbox.NEU?.merchantScore;
+}
+ok('js/act4/merchant-score.ts exists and exposes buildScore', !!(scoreMod && typeof scoreMod.buildScore === 'function'));
+
+function measureOnsetOffset(pcm, sr, p0, tEv) {
+  const idx = Math.round((tEv - p0) * sr);
+  const win = Math.ceil(0.015 * sr); // +-15 ms search window
+  const pre0 = Math.max(0, idx - Math.ceil(0.012 * sr));
+  const pre1 = Math.max(0, idx - 2);
+  let basePeak = 0;
+  for (let i = pre0; i < pre1; i++) {
+    const a = Math.abs(pcm[i]);
+    if (a > basePeak) basePeak = a;
+  }
+  const hi = Math.min(pcm.length - 1, idx + win);
+  const lo = Math.max(0, idx - Math.ceil(0.005 * sr));
+  /* Find first sample where instantaneous slope or amplitude jumps sharply above local pre-onset floor */
+  const thresh = Math.max(0.03, basePeak + 0.025);
+  for (let i = lo; i <= hi; i++) {
+    const prev = i > 0 ? pcm[i - 1] : 0;
+    if (Math.abs(pcm[i] - prev) >= thresh || Math.abs(pcm[i]) >= thresh) {
+      return (i - idx) / sr * 1000;
+    }
+  }
+  return Infinity;
+}
+
+if (scoreMod && typeof scoreMod.buildScore === 'function') {
+  const sr = 44100;
+  const chartTiming = { bpm: [104, 122, 140], sections: [0, 26, 52, 78],
+    breaks: [13.846153846, 39.770491803, 65.714285714, 91.714285714],
+    returns: [23.076923077, 48.622950820, 74.285714286, 100.285714286], duration: 104, intro: 2.4 };
+  const notes = [{ t: 1.231, end: 1.231, lane: 3, mine: false },
+    { t: 3.11, end: 3.11, lane: 0, mine: true, kind: 'coin' }];
+  const altered = { ...chartTiming, sections: [0, 24, 53, 78], breaks: [12], returns: [22] };
+  const alteredEvents = scoreMod.eventsForRound(0, altered, notes, 8);
+  ok('score follows supplied section seams, break cues and authored notes',
+    alteredEvents.beats.some(b => b.secStart && b.t === 24) &&
+    alteredEvents.cues.some(b => b.kind === 'entry' && b.t === 12) &&
+    alteredEvents.calls.some(c => c.t === 1.231 && c.lane === 3) &&
+    alteredEvents.items.some(n => n.t === 3.11 && n.kind === 'coin'));
+  for (const round of [0, 1, 2]) {
+    const ev = scoreMod.eventsForRound(round, chartTiming, notes);
+    const res = scoreMod.buildScore(sr, ev);
+    const tolMs = Math.ceil(0.002 * sr) / sr * 1000;
+    const allTimes = [];
+    if (ev) {
+      for (const b of ev.beats || []) allTimes.push({ kind: 'beat', t: b.t });
+      for (const c of ev.calls || []) allTimes.push({ kind: 'call', t: c.t });
+      for (const q of ev.cues || []) allTimes.push({ kind: 'cue', t: q.t });
+      for (const it of ev.items || []) allTimes.push({ kind: 'item', t: it.t });
+    }
+    let worstMs = 0, misses = 0;
+    for (const item of allTimes) {
+      const err = Math.abs(measureOnsetOffset(res.pcm, sr, res.p0, item.t));
+      if (err > worstMs) worstMs = err;
+      if (!(err <= tolMs)) misses++;
+    }
+    ok(`round ${round}: all ${allTimes.length} PCM onsets within 2 ms (worst=${worstMs.toFixed(3)}ms, misses=${misses})`,
+      allTimes.length > 0 && misses === 0, { worstMs, misses, count: allTimes.length });
+
+    /* +3 ms shifted fixture MUST fail */
+    let shiftedMisses = 0;
+    for (const item of allTimes.slice(0, 20)) {
+      const err = Math.abs(measureOnsetOffset(res.pcm, sr, res.p0, item.t + 0.003));
+      if (!(err <= tolMs)) shiftedMisses++;
+    }
+    ok(`round ${round}: +3 ms shifted fixture fails the 2 ms gate (${shiftedMisses}/20 failed)`, shiftedMisses > 0);
+  }
+}
+
+/* ── Part B: Browser AudioContext transport, seams, stalls & interruptions ─ */
+console.log('\nB. Browser transport, seams, stalls, calibration & interruptions');
+const gfxBuild = await esbuild({
+  absWorkingDir: ROOT,
+  entryPoints: [path.join(ROOT, 'js/render/gfx.ts')],
+  bundle: true, format: 'iife', target: 'es2020', minify: false, write: false, logLevel: 'silent'
+});
+const GFX_JS = gfxBuild.outputFiles[0].text;
+const srv = await startServer(ROOT);
+const browser = await chromium.launch({
+  executablePath: CHROME,
+  args: ['--autoplay-policy=no-user-gesture-required', '--use-gl=angle', '--use-angle=swiftshader', '--no-sandbox']
+});
+
+try {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
+  const page = await ctx.newPage();
+  const pageErrs = [];
+  page.on('pageerror', e => pageErrs.push(String(e.message || e)));
+  page.on('console', m => { if (m.type() === 'error') pageErrs.push('console: ' + m.text()); });
+
+  await page.addInitScript(() => {
+    window.__clk = 0;
+    window.__suspendNext = false;
+    window.__liveSources = new Set();
+    window.__maxLiveSources = 0;
+    window.__sourceStarts = [];
+    window.__outputLag = 0;
+    const Real = window.AudioContext || window.webkitAudioContext;
+    function Shim() {
+      const a = new Real();
+      let st = window.__suspendNext ? 'suspended' : 'running';
+      Object.defineProperty(a, 'currentTime', { configurable: true, get: () => window.__clk });
+      a.getOutputTimestamp = () => window.__outputLag
+        ? { contextTime: window.__clk - window.__outputLag, performanceTime: performance.now() }
+        : { contextTime: 0, performanceTime: 0 };
+      Object.defineProperty(a, 'state', { configurable: true, get: () => st });
+      a.resume = () => {
+        if (window.__holdResume) {
+          return new Promise(res => { window.__resolveResume = () => { st = 'running'; res(); }; });
+        }
+        st = 'running';
+        return Promise.resolve();
+      };
+      const origCreate = a.createBufferSource.bind(a);
+      a.createBufferSource = () => {
+        const s = origCreate();
+        const origStart = s.start.bind(s);
+        const origStop = s.stop.bind(s);
+        const origDisc = s.disconnect.bind(s);
+        s.start = (when = 0, off = 0) => {
+          window.__liveSources.add(s);
+          window.__maxLiveSources = Math.max(window.__maxLiveSources, window.__liveSources.size);
+          window.__sourceStarts.push({ when, off, len: s.buffer ? s.buffer.length : 0 });
+          return origStart(when, off);
+        };
+        s.stop = (w) => { window.__liveSources.delete(s); try { return origStop(w); } catch {} };
+        s.disconnect = () => { window.__liveSources.delete(s); try { return origDisc(); } catch {} };
+        return s;
+      };
+      return a;
+    }
+    window.AudioContext = window.webkitAudioContext = Shim;
+  });
+
+  await page.goto(srv.url + '/index.html', { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => window.NEU && NEU.rhythm && NEU.rhythm.open && NEU.kernel);
+  await page.addScriptTag({ content: GFX_JS });
+  await page.waitForFunction(() => window.NEU && NEU.gfx && NEU.gfx.pixi);
+  await page.evaluate(() => {
+    if (NEU.motion && NEU.motion.once) { NEU.motion.once('flash'); NEU.motion.once('device'); }
+    if (NEU.perf) NEU.perf.paced = () => true;
+  });
+
+  /* 1. Single source + seams at 26/52/78 + render stall + calibration trim */
+  const t1 = await page.evaluate(() => {
+    const R = NEU.rhythm;
+    R.open();
+    const startsAtOpen = window.__sourceStarts.length;
+    /* Advance across seams 26, 52, 78 */
+    const seamCounts = [];
+    for (const seam of [26, 52, 78]) {
+      for (const n of R.notes) if (n.t < seam + 1) { n.done = true; n.hit = true; }
+      window.__clk = window.__clk - R.songPos() + (seam - 0.05);
+      NEU.kernel.scenes.rhythm.tick(1 / 60);
+      const before = window.__sourceStarts.length;
+      window.__clk += 0.10;
+      NEU.kernel.scenes.rhythm.tick(1 / 60);
+      seamCounts.push(window.__sourceStarts.length - before);
+    }
+    /* Render stall 100ms: songPos presents current audio position within 1 frame without duplicated beat */
+    const spBefore = R.songPos();
+    window.__clk += 0.100;
+    NEU.kernel.scenes.rhythm.tick(0.100);
+    const spAfter = R.songPos();
+    const stallErr = Math.abs((spAfter - spBefore) - 0.100);
+
+    /* Calibration trim: +50ms trim with key 50ms late judges centred (500 score), songPos/noteY unchanged */
+    R.close();
+    R.open();
+    const firstTap = R.notes.find(n => n.mine && !n.kind && n.end === n.t);
+    const yBefore = R.noteY(firstTap, firstTap.t - 0.25, R.geom());
+    const spPreTrim = R.songPos();
+    NEU.save.flag('opt_rhythm_offset', 0.05);
+    const yAfter = R.noteY(firstTap, firstTap.t - 0.25, R.geom());
+    const spPostTrim = R.songPos();
+    window.__clk = window.__clk - R.songPos() + (firstTap.t + 0.050);
+    NEU.kernel.scenes.rhythm.tick(1 / 60);
+    const laneKeys = ['ArrowLeft', 'ArrowDown', 'ArrowUp', 'ArrowRight'];
+    const sc0 = R.state.score;
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: laneKeys[firstTap.lane], bubbles: true }));
+    const sc1 = R.state.score;
+    NEU.save.flag('opt_rhythm_offset', 0);
+    const maxLive = window.__maxLiveSources;
+    R.close();
+    return {
+      startsAtOpen, seamCounts, stallErr,
+      yUnchanged: yBefore === yAfter, spUnchanged: Math.abs(spPreTrim - spPostTrim) < 1e-6,
+      trimmedScoreGain: sc1 - sc0, maxLive, liveAfterClose: window.__liveSources.size
+    };
+  });
+  ok('one pre-rendered buffer across 26/52/78 seams (0 re-cuts)', t1.seamCounts.every(c => c === 0), t1);
+  ok('100ms render stall preserves exact audio position (err <= 17ms)', t1.stallErr <= 0.017, t1);
+  ok('+50ms trim with 50ms-late tap judges centred (500pts) without changing songPos or noteY',
+    t1.trimmedScoreGain === 500 && t1.yUnchanged && t1.spUnchanged, t1);
+  ok('at most 1 live audio source at any time and 0 after close', t1.maxLive <= 1 && t1.liveAfterClose === 0, t1);
+
+  const outputClock = await page.evaluate(() => {
+    const R = NEU.rhythm;
+    R.open();
+    for (const n of R.notes) if (n.t < 26.2) { n.done = n.hit = true; }
+    window.__clk += 26.08 - R.songPos();
+    window.__outputLag = 0.12;
+    NEU.kernel.scenes.rhythm.tick(1 / 60);
+    const sectionBefore = R.state.section, positionBefore = R.songPos();
+    window.__clk += 0.06;
+    NEU.kernel.scenes.rhythm.tick(1 / 60);
+    const sectionAfter = R.state.section;
+    R.close();
+    window.__outputLag = 0;
+    return { sectionBefore, positionBefore, sectionAfter };
+  });
+  ok('actual render tick uses the output anchor before changing tempo', outputClock.sectionBefore === 0 &&
+    Math.abs(outputClock.positionBefore - 25.96) < 0.006 && outputClock.sectionAfter === 1, outputClock);
+
+  /* 2. Pause in negative count-in, mid-hold, 6s hide, and cancelled modal */
+  const t2 = await page.evaluate(() => {
+    const R = NEU.rhythm;
+    R.open();
+    /* Pause in negative count-in */
+    const spNeg0 = R.songPos();
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    window.__clk += 2.0;
+    const spNeg1 = R.songPos();
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    const negPausedOk = spNeg0 < 0 && Math.abs(spNeg1 - spNeg0) < 1e-6 && !R.state.paused;
+
+    /* Pause mid-hold & cancelled confirmExit modal keeps prior pause state */
+    const hold = R.notes.find(n => n.mine && !n.kind && n.end > n.t);
+    for (const n of R.notes) if (n.mine && n.t < hold.t) { n.done = true; n.hit = true; }
+    window.__clk = window.__clk - R.songPos() + hold.t;
+    NEU.kernel.scenes.rhythm.tick(1 / 60);
+    const laneKeys = ['ArrowLeft', 'ArrowDown', 'ArrowUp', 'ArrowRight'];
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: laneKeys[hold.lane], bubbles: true }));
+    window.__clk += 0.15;
+    NEU.kernel.scenes.rhythm.tick(1 / 60);
+    const holdScoreMid = R.state.score;
+    /* 6-second hide */
+    window.dispatchEvent(new Event('blur'));
+    window.__clk += 6.0;
+    const pausedAfterBlur = R.state.paused;
+    /* Open confirmExit modal while paused, then cancel with Escape: MUST remain paused */
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'x', bubbles: true }));
+    const modalUp = !!document.getElementById('confirmExit');
+    window.dispatchEvent(new KeyboardEvent('keyup', { key: laneKeys[hold.lane], bubbles: true }));
+    const survivesPausedRelease = !hold.done && R.state.score === holdScoreMid;
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    const modalGone = !document.getElementById('confirmExit');
+    const stillPausedAfterCancel = R.state.paused === true;
+    const scorePreserved = R.state.score === holdScoreMid;
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    window.__clk += 0.07;
+    NEU.kernel.scenes.rhythm.tick(1 / 60);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: laneKeys[hold.lane], bubbles: true }));
+    const noRepressPenalty = R.state.score === holdScoreMid;
+    window.__clk += 0.035;
+    NEU.kernel.scenes.rhythm.tick(1 / 60);
+    const reheld = !hold.done && R.state.score > holdScoreMid;
+    R.close();
+    return { negPausedOk, pausedAfterBlur, modalUp, modalGone, stillPausedAfterCancel, scorePreserved,
+      survivesPausedRelease, noRepressPenalty, reheld, liveAfter: window.__liveSources.size };
+  });
+  ok('pause in negative count-in, mid-hold, 6s blur, and cancelled modal preserve pause state & hold score',
+    t2.negPausedOk && t2.pausedAfterBlur && t2.modalUp && t2.modalGone && t2.stillPausedAfterCancel && t2.scorePreserved && t2.liveAfter === 0, t2);
+
+  ok('keyup in a paused modal preserves the hold, and a fresh press can resume it without a miss',
+    t2.survivesPausedRelease && t2.noRepressPenalty && t2.reheld, t2);
+
+  /* 3. Unlock generation guard on fresh page while suspended: retry drops stale unlock callback */
+  const ctx3 = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
+  const page3 = await ctx3.newPage();
+  page3.on('pageerror', e => pageErrs.push(String(e.message || e)));
+  page3.on('console', m => { if (m.type() === 'error') pageErrs.push('console: ' + m.text()); });
+  await page3.addInitScript(() => {
+    window.__clk = 0;
+    window.__suspendNext = true;
+    window.__holdResume = true;
+    window.__liveSources = new Set();
+    window.__maxLiveSources = 0;
+    window.__sourceStarts = [];
+    const Real = window.AudioContext || window.webkitAudioContext;
+    function Shim() {
+      const a = new Real();
+      let st = window.__suspendNext ? 'suspended' : 'running';
+      Object.defineProperty(a, 'currentTime', { configurable: true, get: () => window.__clk });
+      Object.defineProperty(a, 'state', { configurable: true, get: () => st });
+      a.resume = () => {
+        if (window.__holdResume) {
+          return new Promise(res => { window.__resolveResume = () => { st = 'running'; res(); }; });
+        }
+        st = 'running';
+        return Promise.resolve();
+      };
+      const origCreate = a.createBufferSource.bind(a);
+      a.createBufferSource = () => {
+        const s = origCreate();
+        const origStart = s.start.bind(s);
+        const origStop = s.stop.bind(s);
+        const origDisc = s.disconnect.bind(s);
+        s.start = (when = 0, off = 0) => {
+          window.__liveSources.add(s);
+          window.__maxLiveSources = Math.max(window.__maxLiveSources, window.__liveSources.size);
+          window.__sourceStarts.push({ when, off, len: s.buffer ? s.buffer.length : 0 });
+          return origStart(when, off);
+        };
+        s.stop = (w) => { window.__liveSources.delete(s); try { return origStop(w); } catch {} };
+        s.disconnect = () => { window.__liveSources.delete(s); try { return origDisc(); } catch {} };
+        return s;
+      };
+      return a;
+    }
+    window.AudioContext = window.webkitAudioContext = Shim;
+  });
+  await page3.goto(srv.url + '/index.html', { waitUntil: 'domcontentloaded' });
+  await page3.waitForFunction(() => window.NEU && NEU.rhythm && NEU.rhythm.open && NEU.kernel);
+  await page3.addScriptTag({ content: GFX_JS });
+  await page3.waitForFunction(() => window.NEU && NEU.gfx && NEU.gfx.pixi);
+  const t3 = await page3.evaluate(async () => {
+    const R = NEU.rhythm;
+    R.open();
+    const spPreUnlock = R.songPos();
+    window.__clk += 3.0;
+    const noFastClockBeforeUnlock = Math.abs(R.songPos() - spPreUnlock) < 1e-6;
+    /* Trigger retry while suspended, then resolve stale resume */
+    const oldResolve = window.__resolveResume;
+    window.__holdResume = false;
+    window.__suspendNext = false;
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'r', bubbles: true }));
+    if (oldResolve) oldResolve();
+    await Promise.resolve();
+    const liveCount = window.__liveSources.size;
+    R.close();
+    return { noFastClockBeforeUnlock, liveCount, liveAfter: window.__liveSources.size };
+  });
+  await ctx3.close();
+  ok('no fast clock before unlock and stale unlock callback dropped on retry',
+    t3.noFastClockBeforeUnlock && t3.liveCount <= 1 && t3.liveAfter === 0, t3);
+
+  await ctx.close();
+
+  /* Observe native scheduling and drawn frames without replacing the audio clock. */
+  const nativeCtx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const nativePage = await nativeCtx.newPage();
+  nativePage.on('pageerror', e => pageErrs.push(String(e.message || e)));
+  await nativePage.addInitScript(() => {
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (when, offset) {
+      if (this.buffer?.duration > 100) window.nativeScore = { context: this.context, when, offset };
+      return start.apply(this, arguments);
+    };
+  });
+  await nativePage.goto(srv.url + '/index.html', { waitUntil: 'domcontentloaded' });
+  await nativePage.waitForFunction(() => window.NEU?.rhythm?.open && NEU.kernel);
+  await nativePage.addScriptTag({ content: GFX_JS });
+  await nativePage.waitForFunction(() => NEU.gfx?.pixi);
+  await nativePage.evaluate(() => {
+    NEU.motion?.once('flash');
+    NEU.motion?.once('device');
+    const present = NEU.gfx.present;
+    const trace = window.nativeTrace = { cues: [], frames: [], stallEnd: 0 };
+    const startPos = -2.4 - 4 * (60 / 104);
+    let queued = false, prevCue = '', sampleAt = 0, samplePos = 0;
+    const scene = NEU.kernel.scenes.rhythm;
+    const tick = scene.tick;
+    scene.tick = function (dt) {
+      sampleAt = performance.now();
+      samplePos = NEU.rhythm.songPos(sampleAt);
+      return tick(dt);
+    };
+    NEU.gfx.present = function (scene) {
+      if (scene === 'rhythm' && window.nativeScore) {
+        const { context, when, offset } = window.nativeScore;
+        const now = performance.now();
+        const ts = context.getOutputTimestamp();
+        const audioTime = ts.contextTime > 0 && ts.performanceTime > 0
+          ? ts.contextTime + (now - ts.performanceTime) / 1000 : context.currentTime;
+        const pos = audioTime - when + startPos + offset;
+        const cue = NEU.rhythm.state.countdown;
+        const frame = { now, pos, cue, sampleAt, samplePos, hasOutput: ts.contextTime > 0 && ts.performanceTime > 0 };
+        trace.frames.push(frame);
+        if (cue && cue !== prevCue) trace.cues.push(frame);
+        prevCue = cue;
+        if (!queued && pos >= -0.080) {
+          queued = true;
+          setTimeout(() => {
+            const end = performance.now() + 100;
+            while (performance.now() < end) { /* deliberate event-loop stall */ }
+            trace.stallEnd = performance.now();
+          }, 0);
+        }
+      }
+      return present.apply(this, arguments);
+    };
+    NEU.rhythm.open();
+  });
+  await nativePage.waitForFunction(() => {
+    const trace = window.nativeTrace;
+    return trace?.stallEnd && trace.frames.some(frame => frame.now > trace.stallEnd);
+  }, null, { timeout: 10000 });
+  const native = await nativePage.evaluate(() => {
+    const { cues, frames, stallEnd } = window.nativeTrace;
+    const beat = 60 / 104;
+    const errors = cues.map((frame, i) => (frame.pos + (4 - i) * beat) * 1000);
+    const nativeSamples = cues.map((frame, i) => {
+      const expected = -(4 - i) * beat;
+      const before = frames[frames.indexOf(frame) - 1];
+      return { readMs: (frame.samplePos - expected) * 1000, beforePos: before?.samplePos,
+        expected, frameMs: frame.sampleAt - (before?.sampleAt ?? frame.sampleAt), paintMs: frame.now - frame.sampleAt };
+    });
+    const recovery = frames.find(frame => frame.now > stallEnd);
+    NEU.rhythm.close();
+    return { labels: cues.map(frame => frame.cue), errors, nativeSamples, outputCount: cues.filter(frame => frame.hasOutput).length, recovery };
+  });
+  /* A cue can only show on the first frame after its time, so lateness is bounded by the previous frame interval (headless frames run 24-44 ms). */
+  ok('native count-in shows each cue on the first frame after its scheduled audio time', native.labels.join(',') === '3,2,1,GO!' &&
+    native.errors.every((error, i) => error >= -2 && error <= native.nativeSamples[i].frameMs + 2), native);
+  ok('first native frame after 100 ms stall reflects the elapsed audio position', native.recovery.pos > 0 &&
+    !native.recovery.cue && native.recovery.pos < 0.16, native.recovery);
+  await nativeCtx.close();
+  ok('zero page errors in transport tests', pageErrs.length === 0, pageErrs);
+} finally {
+  await browser.close();
+  await srv.close();
+}
+
+console.log('\nmerchant-transport: ' + pass + ' passed, ' + fail + ' failed');
+process.exit(fail ? 1 : 0);
