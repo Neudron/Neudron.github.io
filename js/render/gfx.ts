@@ -4,7 +4,12 @@ import { attachPolt } from './polt';
 
 (function () {
   const NEU: any = ((window as any).NEU = (window as any).NEU || {});
-  const LIVE = new Set<string>();
+  const LIVE = new Set<string>([
+    'bolt', 'bullet', 'cards', 'cart', 'cel', 'chair', 'craft', 'dark', 'deck',
+    'draedon', 'elevator', 'engine', 'exo', 'finale', 'mage', 'note', 'photo',
+    'plat', 'polt', 'quiz', 'rhythm', 's_beads', 'scal', 'snail', 's_shells',
+    's_wind', 'x_spiral',
+  ]);
   const choice = new URLSearchParams(window.location.search).get('gfx');
   function on(name: string): boolean { return choice === 'pixi' || (choice !== '2d' && LIVE.has(name)); }
   if (choice !== 'pixi' && (choice === '2d' || !LIVE.size)) return;

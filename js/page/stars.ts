@@ -53,7 +53,7 @@
   var ctx = canvas.getContext('2d');
   if (!ctx) return;
 
-  var PAGE_LIVE = false;
+  var PAGE_LIVE = true;
   var is2DForced = new URLSearchParams(location.search).get('gfx') === '2d';
   if ((new URLSearchParams(location.search).get('gfx') === 'pixi' ||
        (PAGE_LIVE && !is2DForced)) && (window as any).__NEU_PAGE_GFX_URL__) {
