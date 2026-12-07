@@ -1805,7 +1805,8 @@
         var key = font + '|' + align + '|' + base + '|' + fill + '|' + str;
         pixiFlush();
         var entry = pixiTxtCache.get(key);
-        if (!entry) {
+        if (entry) { pixiTxtCache.delete(key); pixiTxtCache.set(key, entry); }   /* LRU: a live string is never the eviction victim */
+        else {
           old.font = font; old.textAlign = align; old.textBaseline = base;
           var m = old.measureText ? old.measureText(str) : null;
           var szMatch = /(\d+(?:\.\d+)?)px/.exec(font);

@@ -17,9 +17,18 @@ import { WebGLRenderer, Container, Sprite, Texture, Graphics, CanvasSource } fro
       if (!result) { result = new Container(); stages.set(id, result); }
       return result;
     }
+    const targets = new Map<string, Texture>();
     function render(id: string): void {
       const canvas = (document.getElementById(id) || document.querySelector(id.startsWith('.') || id.startsWith('#') ? id : '.' + id)) as HTMLCanvasElement | null;
-      if (canvas && !renderer.gl.isContextLost()) renderer.render({ container: stage(id), target: canvas });
+      if (!canvas || renderer.gl.isContextLost()) return;
+      let target = targets.get(id);
+      if (!target || target.destroyed || target.source.resource !== canvas) {
+        target = new Texture({ source: new CanvasSource({ resource: canvas }) });
+        targets.set(id, target);
+      } else if (target.source.pixelWidth !== canvas.width || target.source.pixelHeight !== canvas.height) {
+        target.source.resize(canvas.width, canvas.height);
+      }
+      renderer.render({ container: stage(id), target });
     }
     NEU.pageGfx = { pixi: { WebGLRenderer, Container, Sprite, Texture, Graphics, CanvasSource }, renderer, stage, render };
   } catch (_) {

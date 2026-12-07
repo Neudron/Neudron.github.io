@@ -357,7 +357,7 @@
     var y0 = Math.floor((player.y + player.vy * STEP - HH) / TILE), y1 = Math.floor((player.y + player.vy * STEP - 1) / TILE), tx, ty, broke = false;
     for (ty = y0; ty <= y1; ty++) for (tx = x0; tx <= x1; tx++)
       if (cell(tx, ty) === 'x') { if (!current.broken) current.broken = {}; current.broken[tx + ',' + ty] = true; broke = true; dropChunk(tx, ty); if (cel) NEU.cel.setCell(tx, ty, ''); }
-    if (broke && !current.chunked) { delete bakeCache[current.id]; if (!replaying && NEU.gfx) NEU.gfx.release('plat/room/baked/' + current.id); bake(); }
+    if (broke && !current.chunked) { delete bakeCache[current.id]; if (!replaying && NEU.gfx) pixiRelease('plat/room/baked/' + current.id); bake(); }
   }
   function step(dt, raw) {
     var input: any = parseInput(raw), prev: any = player.prev, mx, my, i, e, cl = !!cel;
@@ -520,8 +520,8 @@
         current.entities[i].active = checkpoint.x === current.entities[i].x && checkpoint.y === current.entities[i].y - 1;
       }
       if (hadBroken) {
-        if (current.chunked) { chunks = {}; chunkOrder = []; if (!replaying && NEU.gfx) NEU.gfx.release('plat/room/chunk'); }
-        else { delete bakeCache[current.id]; if (!replaying && NEU.gfx) NEU.gfx.release('plat/room/baked/' + current.id); bake(); bakeCache[current.id] = baked; }
+        if (current.chunked) { chunks = {}; chunkOrder = []; if (!replaying && NEU.gfx) pixiRelease('plat/room/chunk'); }
+        else { delete bakeCache[current.id]; if (!replaying && NEU.gfx) pixiRelease('plat/room/baked/' + current.id); bake(); bakeCache[current.id] = baked; }
       }
       player = fresh();
     }
@@ -586,7 +586,7 @@
       k = current.id + ':' + (cx + dx) + ',' + (cy + dy); i = chunkOrder.indexOf(k);
       if (i >= 0 && (Math.floor((tx + dx) / CHUNK) !== cx || Math.floor((ty + dy) / CHUNK) !== cy || (!dx && !dy))) {
         chunkOrder.splice(i, 1); delete chunks[k];
-        if (!replaying && NEU.gfx) NEU.gfx.release('plat/room/chunk/' + k);
+        if (!replaying && NEU.gfx) pixiRelease('plat/room/chunk/' + k);
       }
     }
   }
@@ -749,6 +749,8 @@
   var pixiFrameCache = new Map();
   var pixiTintPool = [], pixiTintUsed = 0, pixiLastGfx = null;
   var pixiMeasureCtx: any = null;
+  /* sprites in the plat root still reference the textures release() destroys; drop them first so swapOut/snapshot never draw dead textures. Not for draw-time paths (chunk eviction): that would wipe the frame being built. */
+  function pixiRelease(name) { NEU.gfx.root('plat').removeChildren().forEach(function (c) { c.destroy({ children: true }); }); NEU.gfx.release(name); }
   function clearPixiCaches(all?) {
     pixiFrameCache.forEach(function (tex) { if (tex && !tex.destroyed) tex.destroy(false); });
     pixiFrameCache.clear();
@@ -1634,7 +1636,7 @@
       for (i = 0; i < 3; i++) { v = Math.round(x[i] + (y[i] - x[i]) * t); o += (v < 16 ? '0' : '') + v.toString(16); }
       return o.toUpperCase();
     },
-    reduced: redNow, bakedCanvas: function () { return baked; }, rebake: function () { if (current && !replaying && NEU.gfx) NEU.gfx.release('plat/room/baked/' + current.id); bake(); },
+    reduced: redNow, bakedCanvas: function () { return baked; }, rebake: function () { if (current && !replaying && NEU.gfx) pixiRelease('plat/room/baked/' + current.id); bake(); },
     /* bake a room into the cache without opening it; restores the live level */
     prebake: function (id) {
       var keepLevel = current, keepBaked = baked;
@@ -1663,7 +1665,7 @@
     restartRoom: function () { if (!current) return false; respawn(); return true; },
     solid: function (tx, ty) { return !!current && solidCell(cell(tx, ty)); }, cell: function (tx, ty) { return current ? cell(tx, ty) : '#'; },
     chunkCount: function () { return chunkOrder.length; }, replaying: function () { return replaying; },
-    snap: function () { if (current) placeCamera(-1); }, fallOf: fallOf, dropChunks: function () { chunks = {}; chunkOrder = []; if (!replaying && NEU.gfx) NEU.gfx.release('plat/room/chunk'); }, ent: function (t, c, x, y, e, now) { if (ENT[t]) ENT[t](c, x, y, e, now || 0); },
+    snap: function () { if (current) placeCamera(-1); }, fallOf: fallOf, dropChunks: function () { chunks = {}; chunkOrder = []; if (!replaying && NEU.gfx) pixiRelease('plat/room/chunk'); }, ent: function (t, c, x, y, e, now) { if (ENT[t]) ENT[t](c, x, y, e, now || 0); },
     levelId: function () { return current ? current.id : ''; },
     get levels() { return levels; }, _kinds: kinds,
     cam: function () { return { x: camera.x, y: camera.y }; },

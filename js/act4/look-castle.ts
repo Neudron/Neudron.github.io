@@ -1021,7 +1021,7 @@
       if (cy !== 5 || cx !== src) return;
       var S = d.S, ox = d.sx - (e.x + 0.5) * T * S, oy = d.sy - (e.y + 1) * T * S;
       var a = still() ? 0.55 : 0.45 + 0.15 * Math.sin(d.now / 300);
-      if (g._pixi && LL.drawPlayerPixi) {
+      if (g._pixi && NEU.gfx && LL.drawPlayerPixi) {
         var grp = new NEU.gfx.pixi.Container();
         grp.alpha = a;
         LL.drawPlayerPixi(grp, ox + (other * T + 8) * S, oy + 6 * T * S, p.face || 'down', 0, false, S, d.now);

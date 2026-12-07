@@ -1539,8 +1539,11 @@
   function pblit(b, ox, oy, S, a) {
     if (b.cv) pspr(ptex(b.key, function () { return b.cv; }), ox + b.x0 * S, oy + b.y0 * S, b.w * S, b.h * S, 0xFFFFFF, a);
   }
-  function pcopy(key, src, w, h) {   /* a fresh canvas: the shared vig/rim canvases are rewritten in place */
-    return ptex(key, function () { var c = mkc(w, h); c.getContext('2d').drawImage(src(), 0, 0); return c; });
+  /* one texture per (w, h, bw) over the shared vig/rim canvas; re-upload when its content key changes */
+  function pshared(key, cv, ck) {
+    var t = ptex(key, function () { return cv; });
+    if (t._ck !== ck) { if (t._ck !== undefined) t.source.update(); t._ck = ck; }
+    return t;
   }
   function paintPixi(now, dt) {
     var w = innerWidth, h = innerHeight, G = NEU.gfx, ec: any = document.getElementById('engCanvas'), i;
@@ -1550,10 +1553,12 @@
     var S = origin.S, ox = origin.x, oy = origin.y, cold = dead(), dk = run ? dbg.dark : 0;
     var bw = Math.max(4, Math.round(Math.min(w, h) / 64)), nearQ = Math.round(near * 20) / 20;
     var aStr = ((cold ? 0.035 : 0.06) * (1 + nearQ)).toFixed(3);
-    pspr(pcopy('vig:' + w + ':' + h + ':' + bw + ':' + aStr, function () { return vignette(w, h, bw, aStr); }, w, h), 0, 0, w, h, 0xFFFFFF, 1);
+    var vc = vignette(w, h, bw, aStr);
+    pspr(pshared('vig:' + w + ':' + h + ':' + bw, vc, vigKey), 0, 0, w, h, 0xFFFFFF, 1);
     if (!cold) {
       var rim = (0.03 + 0.1 * nearQ + (run ? 0.1 : 0)) * (0.55 + 0.45 * pulse(now, 0.5 + nearQ * 0.7)), ra = Math.round(rim * 100) / 100;
-      pspr(pcopy('rim:' + w + ':' + h + ':' + bw + ':' + ra.toFixed(2), function () { return redRim(w, h, bw, ra); }, w, h), 0, 0, w, h, 0xFFFFFF, 1);
+      var rc = redRim(w, h, bw, ra);
+      pspr(pshared('rim:' + w + ':' + h + ':' + bw, rc, rimKey), 0, 0, w, h, 0xFFFFFF, 1);
     }
     if (dk > 0) prect(0, 0, w, h, 0x020002, 0.9 * dk);
     var moving = !still() && !(NEU.juice && NEU.juice.noParticles), speed = 1 + near * 2.2 + (run ? 2 : 0);

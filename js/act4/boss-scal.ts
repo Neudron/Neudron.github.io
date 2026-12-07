@@ -772,11 +772,14 @@
   }
   function splitViewPixi(stage, r, off) {
     var gfx = NEU.gfx, pixi = gfx.pixi;
-    gfx.present('scal', cv);
-    var snap = gfx.snapshot();
-    stage.removeChildren().forEach(function (ch) { ch.destroy({ children: true }); });
-    freeSplitTex();
-    splitTex = pixi.Texture.from(snap);
+    if (!splitTex || splitTex.width !== VW || splitTex.height !== VH) {
+      freeSplitTex();
+      splitTex = pixi.RenderTexture.create({ width: VW, height: VH, resolution: 1, scaleMode: 'nearest' });
+    }
+    var tmp = new pixi.Container();
+    while (stage.children.length) tmp.addChild(stage.children[0]);
+    gfx.renderer.render({ container: tmp, target: splitTex, clear: true });
+    tmp.destroy({ children: true });
     var ca = Math.cos(r.ang), sa = Math.sin(r.ang), nx = -sa, ny = ca, L = (VW + VH) * 2;
     stage.addChild(new pixi.Graphics().rect(0, 0, VW, VH).fill('#000000'));
     for (var side = -1; side <= 1; side += 2) {

@@ -199,10 +199,10 @@
     base.drawImage = function (img, a1, a2, a3, a4, a5, a6, a7, a8) {
       var tex = null;
       if (a && img === a.canvas && img && img.width && img.height) {
-        if (!a._texOld) { a._texOld = pixi.Texture.from(img); a._texOld.source.scaleMode = 'nearest'; }
+        if (!a._texOld) { a._texOld = new pixi.Texture({ source: new pixi.CanvasSource({ resource: img }) }); a._texOld.source.scaleMode = 'nearest'; }
         tex = a._texOld;
       } else if (a && img === a.incoming && img && img.width && img.height) {
-        if (!a._texNew) { a._texNew = pixi.Texture.from(img); a._texNew.source.scaleMode = 'nearest'; }
+        if (!a._texNew) { a._texNew = new pixi.Texture({ source: new pixi.CanvasSource({ resource: img }) }); a._texNew.source.scaleMode = 'nearest'; }
         tex = a._texNew;
       }
       if (!tex) { origDraw.apply(base, arguments); return; }

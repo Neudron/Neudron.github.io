@@ -19,7 +19,7 @@ import { attachPolt } from './polt';
     app.stage.addChild(top);
     let original: HTMLCanvasElement | null = null;
     const polt = attachPolt(pixi, app);
-    const api = { pixi, on, root, top, texture, present, snapshot, release, polt, mounted: null as string | null };
+    const api = { pixi, renderer: app.renderer, on, root, top, texture, present, snapshot, release, polt, mounted: null as string | null };
 
     function root(name: string): Container {
       let child = roots.get(name);
@@ -33,8 +33,8 @@ import { attachPolt } from './polt';
     }
     function texture(key: string, bake: () => HTMLCanvasElement): Texture {
       let entry = textures.get(key);
-      if (!entry) {
-        entry = { texture: pixi.Texture.from(bake()), bake };
+      if (!entry || entry.texture.destroyed) {
+        entry = { texture: new pixi.Texture({ source: new pixi.CanvasSource({ resource: bake() }) }), bake };
         textures.set(key, entry);
       }
       return entry.texture;
@@ -45,15 +45,18 @@ import { attachPolt } from './polt';
     }
     function swapOut(copy: boolean): void {
       if (!original) return;
-      if (copy) {
-        app.render();
-        const ctx = original.getContext('2d');
-        if (ctx) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, original.width, original.height); ctx.drawImage(snapshot(), 0, 0); ctx.restore(); }
+      try {
+        if (copy) {
+          app.render();
+          const ctx = original.getContext('2d');
+          if (ctx) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, original.width, original.height); ctx.drawImage(snapshot(), 0, 0); ctx.restore(); }
+        }
+      } finally {
+        app.canvas.replaceWith(original);
+        original = null;
+        if (api.mounted) root(api.mounted).visible = false;
+        api.mounted = null;
       }
-      app.canvas.replaceWith(original);
-      original = null;
-      if (api.mounted) root(api.mounted).visible = false;
-      api.mounted = null;
     }
     function present(name: string, cv: HTMLCanvasElement): void {
       if (!name || !cv || !NEU.kernel || name !== NEU.kernel.current()) return;

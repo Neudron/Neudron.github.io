@@ -215,12 +215,14 @@ var degrade = 0;   /* 0..2, set by perf.js when frame time collapses; never touc
 
   /* The white frame on a big impact. Drawn AFTER restore so the flash
      itself never shakes — a shaking flash reads as a rendering fault. */
-  var pixiFlash = null;
+  var pixiFlash = null, pixiFlashTimer = 0;
   function overlay(ctx, w, h) {
     if (NEU.gfx && NEU.gfx.mounted) {
       var gfx = NEU.gfx, nowPixi = performance.now();
       if (!pixiFlash || pixiFlash.parent !== gfx.top) { pixiFlash = new gfx.pixi.Graphics(); gfx.top.addChild(pixiFlash); }
       pixiFlash.clear();
+      /* scenes that stop calling overlay (plat) must not leave the last frame stuck on gfx.top */
+      clearTimeout(pixiFlashTimer); pixiFlashTimer = setTimeout(function () { if (pixiFlash) pixiFlash.clear(); }, 100);
       if (nowPixi < flashUntil && !calmFlash && !customNoFlash) {
         var alpha = Math.min(photosensitive ? 0.28 : 0.55, (flashUntil - nowPixi) / flashFrom * (photosensitive ? 0.28 : 0.55)) * Math.min(2, overlayIntensity * 2);
         if (alpha > 0) {

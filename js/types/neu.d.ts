@@ -3,6 +3,7 @@ interface Window {
   NEU: {
     gfx?: {
       pixi: typeof import('pixi.js');
+      renderer: import('pixi.js').Renderer;
       on(name: string): boolean;
       root(name: string): import('pixi.js').Container;
       top: import('pixi.js').Container;
