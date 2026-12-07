@@ -209,7 +209,7 @@
       overlay.appendChild(hint);
       document.body.appendChild(overlay);
     }
-    canvas = document.getElementById('noteCanvas');
+    if (!(NEU.gfx && NEU.gfx.mounted === 'note')) canvas = document.getElementById('noteCanvas');
     ctx = canvas && canvas.getContext ? canvas.getContext('2d') : null;
     if (ctx) ctx.imageSmoothingEnabled = false;
     if (NEU.keys && NEU.keys.refresh) NEU.keys.refresh();
@@ -255,9 +255,67 @@
     for (i = 0; i < SIG; i++) s += String.fromCharCode(97 + sig[i]);
     return s;
   }
+  function drawPixi(dt) {
+    var gfx = NEU.gfx, pixi = gfx.pixi, root = gfx.root('note');
+    var a = build(), y, i, page, b, stack = [], strokePath = null;
+    root.removeChildren().forEach(function (child) { child.destroy({ children: true }); });
+    b = (NEU.juice && NEU.juice.bias) ? NEU.juice.bias : { x: 0, y: 0 };
+    ctx.setTransform(1, 0, 0, 1, Math.round(b.x), Math.round(b.y));
+    function layer(key, source, make) {
+      if (!source) return false;
+      var texture = gfx.texture('note/' + key, function () { return source || make(); });
+      texture.source.scaleMode = 'nearest';
+      root.addChild(new pixi.Sprite(texture));
+      return true;
+    }
+    var fg = new pixi.Graphics();
+    if (!layer('desk', a.desk, function () { return bake(W, H, deskLayer); })) fg.rect(0, 0, W, H).fill('#08080B');
+    if (!layer('paper', a.paper, function () { return bake(W, H, paperLayer); })) {
+      fg.rect(20, 12, 280, 156).fill('#E8DCC0');
+      fg.rect(40, 12, 1, 156).fill('#C88080');
+    }
+    for (i = 0; i < 8; i++) fg.rect(30 + i * 28, 40 + (i % 3) * 12 - driftOf(), 2, 2).fill('#6A5848');
+    root.addChild(fg);
+    var old = ctx, gNode = new pixi.Graphics();
+    var paint: any = {
+      fillStyle: '#000000', strokeStyle: '#000000', globalAlpha: 1, lineWidth: 1,
+      save: function () {
+        stack.push({ fill: paint.fillStyle, stroke: paint.strokeStyle, alpha: paint.globalAlpha, lw: paint.lineWidth });
+      },
+      restore: function () {
+        var st = stack.pop();
+        if (st) { paint.fillStyle = st.fill; paint.strokeStyle = st.stroke; paint.globalAlpha = st.alpha; paint.lineWidth = st.lw; }
+      },
+      fillRect: function (x, y, w, h) {
+        if (!w || !h) return;
+        gNode.rect(x, y, w, h).fill({ color: paint.fillStyle, alpha: paint.globalAlpha });
+      },
+      beginPath: function () { strokePath = null; },
+      arc: function (x, y, r) { strokePath = { x: x, y: y, r: r }; },
+      stroke: function () {
+        if (!strokePath) return;
+        gNode.circle(strokePath.x, strokePath.y, strokePath.r)
+          .stroke({ color: paint.strokeStyle, width: paint.lineWidth, alpha: paint.globalAlpha });
+      }
+    };
+    ctx = paint;
+    try {
+      page = OY - Math.floor(scroll);
+      y = page;
+      for (i = 0; i < LINES.length; i++) {
+        drawLine(LINES[i], y, INK, false);
+        y += CELLH;
+      }
+      drawLine(sigLine(), y, RED, true);
+      if (NEU.juice && NEU.juice.drawParts) NEU.juice.drawParts(ctx, dt || 0);
+    } finally { ctx = old; }
+    root.addChild(gNode);
+    gfx.present('note', canvas);
+  }
   function draw(dt) {
     var a, y, i, page, b;
     if (!ctx) return;
+    if (NEU.gfx && NEU.gfx.on('note')) { drawPixi(dt); return; }
     ctx.imageSmoothingEnabled = false;
     a = build();
     b = (NEU.juice && NEU.juice.bias) ? NEU.juice.bias : { x: 0, y: 0 };
@@ -319,6 +377,7 @@
   }
   function close() {
     if (!live && (!overlay || overlay.hidden)) return;
+    if (NEU.gfx) NEU.gfx.release('note');
     live = false;
     held.up = false;
     held.down = false;
@@ -361,6 +420,7 @@
   };
   if (NEU.kernel) NEU.kernel.register('note', {
     tick: tick, open: open, close: close,
+    snapshot: function () { return NEU.gfx && NEU.gfx.mounted === 'note' ? NEU.gfx.snapshot() : canvas; },
     running: function () { return live; }
   });
 })();

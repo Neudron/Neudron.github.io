@@ -944,7 +944,11 @@
     /* Week 4 bright arrows are owner-accepted fan use, NOT CLEARED. When the
        strip is ready it replaces the procedural glyph; the 4x4 canvas sheet
        stays as the fallback so a blocked/missing image is harmless. */
-    if ((f === 0 || f === 3) && NEU.sheetDraw && NEU.sheetDraw(ctx, 'fanWeek4', x + N * s / 2, y + N * s / 2,
+    if ((f === 0 || f === 3) && pixiActive && NEU.sheetDrawPixi) {
+      pixiFlush();
+      if (NEU.sheetDrawPixi(pixiParent, 'fanWeek4', x + N * s / 2, y + N * s / 2,
+          { frame: l, scale: s * N / 160, alpha: (f === 0 ? 0.55 : 1) * ctx.globalAlpha })) return;
+    } else if ((f === 0 || f === 3) && NEU.sheetDraw && NEU.sheetDraw(ctx, 'fanWeek4', x + N * s / 2, y + N * s / 2,
         { frame: l, scale: s * N / 160, alpha: (f === 0 ? 0.55 : 1) * ctx.globalAlpha })) return;
     if (!sheet) buildSheet();
     ctx.drawImage(sheet, f * N, l * N, N, N, x, y, N * s, N * s);
@@ -1189,8 +1193,15 @@
     /* The Deltarune battle-background sequence sits behind the stage. The
        animated loop is skipped under still(): no >3 Hz pulsing there, and
        the baked stage is the static fallback in that mode. */
-    var fanBg = !still() && NEU.sheetDraw && NEU.sheetDraw(ctx, 'fanBg', g.w / 2, g.h / 2,
-      { frame: ((sp * 8) | 0) % 100, scale: Math.max(g.w / 320, g.h / 240) });
+    var fanBg;
+    if (pixiActive && NEU.sheetDrawPixi) {
+      pixiFlush();
+      fanBg = !still() && NEU.sheetDrawPixi(pixiParent, 'fanBg', g.w / 2, g.h / 2,
+        { frame: ((sp * 8) | 0) % 100, scale: Math.max(g.w / 320, g.h / 240) });
+    } else {
+      fanBg = !still() && NEU.sheetDraw && NEU.sheetDraw(ctx, 'fanBg', g.w / 2, g.h / 2,
+        { frame: ((sp * 8) | 0) % 100, scale: Math.max(g.w / 320, g.h / 240) });
+    }
     if (!fanBg) {
       if (!sc.bg) { ctx.fillStyle = '#1F1439'; ctx.fillRect(0, 0, g.w, g.stage); ctx.fillStyle = '#2A1C42'; ctx.fillRect(0, g.stage, g.w, g.h - g.stage); return; }
       ctx.drawImage(sc.bg, 0, 0);
@@ -1665,7 +1676,186 @@
       text(rows[i][0], cx + 40, y + 16, 16, '#EDE7DE');
     }
   }
+  var pixiActive = false, pixiParent: any = null, pixiFlush = function () {};
+  var pixiImgIds = new WeakMap(), pixiImgNext = 0, pixiTxtCache = new Map();
+  function clearPixiTextCache() {
+    pixiTxtCache.forEach(function (entry) { if (entry && entry.texture) entry.texture.destroy(true); });
+    pixiTxtCache.clear();
+  }
+  function drawPixi(sp) {
+    var gfx = NEU.gfx, pixi = gfx.pixi, root = gfx.root('rhythm'), old = ctx;
+    var stack = [], pathOps = [], curX = 0, curY = 0, batchG = null, batchParent = null;
+    root.removeChildren().forEach(function (child) { child.destroy({ children: true }); });
+    pixiParent = root;
+    pixiFlush = function () { batchG = null; batchParent = null; };
+    function buildPath(shape) {
+      for (var k = 0; k < pathOps.length; k++) {
+        var o = pathOps[k];
+        if (o.op === 'M') shape.moveTo(o.x, o.y);
+        else if (o.op === 'L') shape.lineTo(o.x, o.y);
+        else if (o.op === 'Z') shape.closePath();
+        else if (o.op === 'A') shape.arc(o.x, o.y, o.r, o.a0, o.a1);
+      }
+    }
+    var paint: any = {
+      fillStyle: '#000000', strokeStyle: '#000000', globalAlpha: 1, lineWidth: 1,
+      lineJoin: 'miter', font: '16px "Determination Mono","Pixelify Sans",monospace',
+      textAlign: 'left', textBaseline: 'alphabetic', imageSmoothingEnabled: false,
+      save: function () {
+        pixiFlush();
+        stack.push({
+          parent: pixiParent, alpha: paint.globalAlpha, fill: paint.fillStyle, stroke: paint.strokeStyle,
+          lw: paint.lineWidth, lj: paint.lineJoin, font: paint.font, align: paint.textAlign, base: paint.textBaseline
+        });
+        var child = new pixi.Container();
+        pixiParent.addChild(child);
+        pixiParent = child;
+      },
+      restore: function () {
+        pixiFlush();
+        var st = stack.pop();
+        if (!st) return;
+        pixiParent = st.parent; paint.globalAlpha = st.alpha; paint.fillStyle = st.fill; paint.strokeStyle = st.stroke;
+        paint.lineWidth = st.lw; paint.lineJoin = st.lj; paint.font = st.font; paint.textAlign = st.align; paint.textBaseline = st.base;
+      },
+      translate: function (x, y) {
+        pixiFlush();
+        var child = new pixi.Container();
+        child.position.set(x, y);
+        pixiParent.addChild(child);
+        pixiParent = child;
+      },
+      rotate: function (a) {
+        pixiFlush();
+        var child = new pixi.Container();
+        child.rotation = a;
+        pixiParent.addChild(child);
+        pixiParent = child;
+      },
+      scale: function (sx, sy) {
+        pixiFlush();
+        var child = new pixi.Container();
+        child.scale.set(sx, sy);
+        pixiParent.addChild(child);
+        pixiParent = child;
+      },
+      fillRect: function (x, y, w, h) {
+        if (!w || !h) return;
+        if (!batchG || batchParent !== pixiParent) {
+          batchG = new pixi.Graphics();
+          batchParent = pixiParent;
+          pixiParent.addChild(batchG);
+        }
+        batchG.rect(x, y, w, h).fill({ color: paint.fillStyle, alpha: paint.globalAlpha });
+      },
+      strokeRect: function (x, y, w, h) {
+        if (!w || !h) return;
+        pixiFlush();
+        var shape = new pixi.Graphics().rect(x, y, w, h)
+          .stroke({ color: paint.strokeStyle, width: paint.lineWidth, alpha: paint.globalAlpha, join: paint.lineJoin || 'miter' });
+        pixiParent.addChild(shape);
+      },
+      beginPath: function () { pathOps = []; },
+      moveTo: function (x, y) { pathOps.push({ op: 'M', x: x, y: y }); curX = x; curY = y; },
+      lineTo: function (x, y) { pathOps.push({ op: 'L', x: x, y: y }); curX = x; curY = y; },
+      closePath: function () { pathOps.push({ op: 'Z' }); },
+      arc: function (x, y, r, a0, a1) { pathOps.push({ op: 'A', x: x, y: y, r: r, a0: a0 || 0, a1: a1 === undefined ? Math.PI * 2 : a1 }); },
+      fill: function () {
+        if (!pathOps.length) return;
+        pixiFlush();
+        var shape = new pixi.Graphics();
+        buildPath(shape);
+        shape.fill({ color: paint.fillStyle, alpha: paint.globalAlpha });
+        pixiParent.addChild(shape);
+      },
+      stroke: function () {
+        if (!pathOps.length) return;
+        pixiFlush();
+        var shape = new pixi.Graphics();
+        buildPath(shape);
+        shape.stroke({ color: paint.strokeStyle, width: paint.lineWidth, alpha: paint.globalAlpha, join: paint.lineJoin || 'miter' });
+        pixiParent.addChild(shape);
+      },
+      drawImage: function (img) {
+        var args = Array.prototype.slice.call(arguments, 1), sx = 0, sy = 0, sw = img.width || img.naturalWidth, sh = img.height || img.naturalHeight, x, y, w, h;
+        if (!sw || !sh) return;
+        pixiFlush();
+        if (args.length === 2) { x = args[0]; y = args[1]; w = sw; h = sh; }
+        else if (args.length === 4) { x = args[0]; y = args[1]; w = args[2]; h = args[3]; }
+        else { sx = args[0]; sy = args[1]; sw = args[2]; sh = args[3]; x = args[4]; y = args[5]; w = args[6]; h = args[7]; }
+        var id = pixiImgIds.get(img);
+        if (!id) { id = ++pixiImgNext; pixiImgIds.set(img, id); }
+        var key = 'rhythm/img/' + id + '/' + [sx, sy, sw, sh].join('/');
+        var texture = gfx.texture(key, function () {
+          var c = document.createElement('canvas'); c.width = sw; c.height = sh;
+          c.getContext('2d').drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
+          return c;
+        });
+        texture.source.scaleMode = 'nearest';
+        var sprite = new pixi.Sprite(texture);
+        sprite.position.set(x, y); sprite.width = w; sprite.height = h; sprite.alpha = paint.globalAlpha;
+        pixiParent.addChild(sprite);
+      },
+      measureText: function (s) {
+        old.font = paint.font;
+        return old.measureText(s);
+      },
+      fillText: function (s, x, y) {
+        var str = String(s), font = paint.font, align = paint.textAlign || 'left', base = paint.textBaseline || 'alphabetic', fill = paint.fillStyle;
+        var key = font + '|' + align + '|' + base + '|' + fill + '|' + str;
+        pixiFlush();
+        var entry = pixiTxtCache.get(key);
+        if (!entry) {
+          old.font = font; old.textAlign = align; old.textBaseline = base;
+          var m = old.measureText ? old.measureText(str) : null;
+          var szMatch = /(\d+(?:\.\d+)?)px/.exec(font);
+          var sz = szMatch ? parseFloat(szMatch[1]) : 16;
+          var mw = (m && m.width) ? m.width : sz * str.length;
+          var left = (m && typeof m.actualBoundingBoxLeft === 'number') ? Math.ceil(m.actualBoundingBoxLeft)
+            : (align === 'center' ? Math.ceil(mw / 2) : align === 'right' ? Math.ceil(mw) : 0);
+          var right = (m && typeof m.actualBoundingBoxRight === 'number') ? Math.ceil(m.actualBoundingBoxRight)
+            : (align === 'center' ? Math.ceil(mw / 2) : align === 'right' ? 0 : Math.ceil(mw));
+          var asc = (m && typeof m.actualBoundingBoxAscent === 'number') ? Math.ceil(m.actualBoundingBoxAscent)
+            : (base === 'middle' ? Math.ceil(sz * 0.6) : base === 'top' ? 2 : Math.ceil(sz));
+          var desc = (m && typeof m.actualBoundingBoxDescent === 'number') ? Math.ceil(m.actualBoundingBoxDescent)
+            : (base === 'middle' ? Math.ceil(sz * 0.5) : base === 'top' ? Math.ceil(sz * 1.2) : Math.ceil(sz * 0.35));
+          var cw = Math.max(1, left + right + 4), ch = Math.max(1, asc + desc + 4);
+          var ox = left + 2, oy = asc + 2;
+          var c = document.createElement('canvas'); c.width = cw; c.height = ch;
+          var g2 = c.getContext('2d');
+          if (g2) {
+            g2.imageSmoothingEnabled = false;
+            g2.font = font; g2.textAlign = align; g2.textBaseline = base; g2.fillStyle = fill;
+            g2.fillText(str, ox, oy);
+          }
+          var texture = pixi.Texture.from(c);
+          texture.source.scaleMode = 'nearest';
+          entry = { texture: texture, ox: ox, oy: oy };
+          if (pixiTxtCache.size >= 160) {
+            var firstKey = pixiTxtCache.keys().next().value;
+            var first = pixiTxtCache.get(firstKey);
+            if (first && first.texture) first.texture.destroy(true);
+            pixiTxtCache.delete(firstKey);
+          }
+          pixiTxtCache.set(key, entry);
+        }
+        var sprite = new pixi.Sprite(entry.texture);
+        sprite.position.set(x - entry.ox, y - entry.oy);
+        sprite.alpha = paint.globalAlpha;
+        pixiParent.addChild(sprite);
+      }
+    };
+    ctx = paint;
+    pixiActive = true;
+    try { drawCanvas(sp); } finally { pixiActive = false; pixiParent = null; pixiFlush(); ctx = old; }
+    gfx.present('rhythm', cv);
+  }
   function draw(sp) {
+    if (!ctx) return;
+    if (NEU.gfx && NEU.gfx.on('rhythm')) { drawPixi(sp); return; }
+    drawCanvas(sp);
+  }
+  function drawCanvas(sp) {
     var g = geom(), t = now(), s = g.s, half = (N * s) >> 1;
     var SD = [{ x: g.hisX, y: g.hisY, s: g.hs, p: g.pitchH }, { x: g.mineX, y: g.strumY, s: s, p: g.pitch }];
     var recY = g.strumY + half;        /* receptor centre line (yours) */
@@ -1815,12 +2005,20 @@
       var fb = S.fbox;
       if (fb && S.boxA > 0.001) {
         var spA = 0, bx = arena(g);
-        if (!still() && NEU.sheetDraw && fb.a === 0 && fb.tw > 0) {
+        if (!still() && (pixiActive ? NEU.sheetDrawPixi : NEU.sheetDraw) && fb.a === 0 && fb.tw > 0) {
           spA = (1 - fb.m) * Math.max(0, Math.min(1, (Math.min(fb.w / bx.AW, fb.h / bx.AH) - 0.9) * 10));
         }
         boxChrome(fb, PAT_COL[S.brkI >= 0 ? S.brkI : 0], Math.min(1, S.boxA * 3) * (0.35 + 0.65 * (1 - spA)));
-        if (spA > 0.001) NEU.sheetDraw(ctx, 'fanBox', g.w / 2, (64 + g.h - 68) / 2,
-          { frame: ((sp * 10) | 0) % 46, scale: Math.min((g.w - 128) / 320, (g.h - 132) / 240), alpha: spA });
+        if (spA > 0.001) {
+          if (pixiActive && NEU.sheetDrawPixi) {
+            pixiFlush();
+            NEU.sheetDrawPixi(pixiParent, 'fanBox', g.w / 2, (64 + g.h - 68) / 2,
+              { frame: ((sp * 10) | 0) % 46, scale: Math.min((g.w - 128) / 320, (g.h - 132) / 240), alpha: spA });
+          } else {
+            NEU.sheetDraw(ctx, 'fanBox', g.w / 2, (64 + g.h - 68) / 2,
+              { frame: ((sp * 10) | 0) % 46, scale: Math.min((g.w - 128) / 320, (g.h - 132) / 240), alpha: spA });
+          }
+        }
       }
       /* the soul materialises: a shrinking ring while it fades/rises in,
          and it fades back out on the return */
@@ -1834,7 +2032,10 @@
       if (NEU.danmaku && NEU.danmaku.soul) NEU.danmaku.soul.draw(ctx, soulF.x, soulF.y, 0);
       else { ctx.fillStyle = '#FF00FF'; ctx.fillRect(soulF.x - 4, soulF.y - 4, 8, 8); }
       ctx.globalAlpha = 1;
-      if (fb) fb.draw(ctx);                 /* graze ring and damage numbers (T2 mechanics) */
+      if (fb) {
+        if (pixiActive && fb.drawPixi) { pixiFlush(); fb.drawPixi(pixiParent); }
+        else fb.draw(ctx);
+      }                 /* graze ring and damage numbers (T2 mechanics) */
     }
     if (S.fx.state === 'fail' && !still()) {   /* the cut: one red veil that fades out once, no flicker */
       ctx.globalAlpha = 0.28 * (1 - S.fx.u); ctx.fillStyle = '#7A0A1E'; ctx.fillRect(0, 0, g.w, g.h); ctx.globalAlpha = 1;
@@ -1997,6 +2198,8 @@
   }
   function leave() {
     running = false; failing = false;
+    if (NEU.gfx) NEU.gfx.release('rhythm');
+    clearPixiTextCache();
     if (NEU.boss) NEU.boss.close('rhythm');
     if (raf && window.cancelAnimationFrame) cancelAnimationFrame(raf);
     raf = 0;
@@ -2021,6 +2224,7 @@
   if (NEU.kernel) NEU.kernel.register('rhythm', {
     tick: function (dt) { if (running) step(performance.now()); },
     open: open, close: close,
+    snapshot: function () { return NEU.gfx && NEU.gfx.mounted === 'rhythm' ? NEU.gfx.snapshot() : cv; },
     running: function () { return running; }
   });
 

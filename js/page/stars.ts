@@ -54,13 +54,22 @@
   if (!ctx) return;
 
   var PAGE_LIVE = false;
+  var is2DForced = new URLSearchParams(location.search).get('gfx') === '2d';
   if ((new URLSearchParams(location.search).get('gfx') === 'pixi' ||
-       (PAGE_LIVE && new URLSearchParams(location.search).get('gfx') !== '2d')) && (window as any).__NEU_PAGE_GFX_URL__) {
+       (PAGE_LIVE && !is2DForced)) && (window as any).__NEU_PAGE_GFX_URL__) {
     addEventListener('load', function () {
       var script = document.createElement('script');
       script.async = true;
       script.src = (window as any).__NEU_PAGE_GFX_URL__;
-      script.onload = function () { if (NEU.pageGfx) paint(); };
+      script.onload = function () {
+        if (NEU.pageGfx) { paint(); return; }
+        if (!reduce) return;
+        var tries = 0;
+        (function waitReady() {
+          if (NEU.pageGfx) { paint(); return; }
+          if (++tries < 20) requestAnimationFrame(waitReady);
+        })();
+      };
       document.head.appendChild(script);
     });
   }
@@ -176,7 +185,46 @@
      Flat fill, exactly --page. Anything the canvas does not cover
      falls back to the body colour, so the two must be identical or
      the boundary reads as a hard line. */
+  var starGfx: any = null;
+  function paintPixi(pg) {
+    var stage = pg.stage('starCanvas');
+    if (!starGfx || starGfx.destroyed || starGfx.parent !== stage) {
+      stage.removeChildren();
+      starGfx = new pg.pixi.Graphics();
+      stage.addChild(starGfx);
+    }
+    starGfx.clear();
+    starGfx.rect(0, 0, w, h).fill({ color: lit ? '#EFEBE4' : '#08080B', alpha: 1 });
+
+    for (var i = 0; i < stars.length; i++) {
+      var s = stars[i];
+      var near = !reduce && (s.x - px) * (s.x - px) + (s.y - py) * (s.y - py) < GLOW_R2;
+      var a = near ? Math.min(1, s.base + 0.35) : s.alpha;
+      starGfx.rect(s.x, s.y, PIXEL, PIXEL).fill({ color: s.color, alpha: a });
+      if (near) {
+        var ga = 0.45 * Math.min(1, s.base + 0.35);
+        starGfx.rect(s.x - PIXEL, s.y, PIXEL * 3, PIXEL)
+          .rect(s.x, s.y - PIXEL, PIXEL, PIXEL * 3)
+          .fill({ color: s.color, alpha: ga });
+      }
+    }
+
+    if (secretReady) {
+      var sa = reduce || Math.floor(performance.now() / 2000) % 2 === 0 ? 1 : 0.35;
+      starGfx.rect(
+        secretDocX - (window.scrollX || window.pageXOffset || 0),
+        secretDocY - (window.scrollY || window.pageYOffset || 0),
+        PIXEL, PIXEL
+      ).fill({ color: lit ? '#9A7424' : '#FFF2CF', alpha: sa });
+    }
+
+    pg.render('starCanvas');
+    NEU.stars.version++;
+  }
+
   function paint() {
+    var pg = !is2DForced && NEU.pageGfx ? NEU.pageGfx : null;
+    if (pg) { paintPixi(pg); return; }
     ctx.globalAlpha = 1;
     ctx.fillStyle = lit ? '#EFEBE4' : '#08080B';
     ctx.fillRect(0, 0, w, h);
@@ -215,7 +263,7 @@
     requestAnimationFrame(tick);
     /* A full-screen game (engine, minigames) covers the sky: stop
        repainting it. scene.js pauses on the same class. */
-    if (!visible || now - last < FRAME_MS || document.body.classList.contains('is-playing')) return;
+    if (!visible || now - last < FRAME_MS || document.body.classList.contains('is-playing') || (NEU.kernel && NEU.kernel.current())) return;
     last = now;
 
     for (var i = 0; i < stars.length; i++) {

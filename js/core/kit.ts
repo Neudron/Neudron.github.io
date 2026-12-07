@@ -380,6 +380,26 @@
       ctx.fillStyle = col;
       for (r = 0; r < rows.length; r++) for (c = 0; c < rows[r].length; c++) if (rows[r][c] === '#') ctx.fillRect(x0 + c * s, y0 + r * s, s, s);
     }
+    function stampPixi(root: import('pixi.js').Container, rows: string[], cx: number, cy: number, s: number, col: string) {
+      var sd = NEU.danmaku && NEU.danmaku.soul;
+      if (sd && sd.stampPixi) { sd.stampPixi(root, rows, cx, cy, s, col); return; }
+      var gfx = NEU.gfx, w = rows[0].length * s, h = rows.length * s;
+      var texture = gfx.texture('shared/kit/stamp/' + rows.join('/') + '/' + s, function () {
+        var canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, w); canvas.height = Math.max(1, h);
+        var g = canvas.getContext('2d'), r, c;
+        if (g) {
+          g.fillStyle = '#FFFFFF';
+          for (r = 0; r < rows.length; r++) for (c = 0; c < rows[r].length; c++)
+            if (rows[r][c] === '#') g.fillRect(c * s, r * s, s, s);
+        }
+        return canvas;
+      });
+      var sprite = new gfx.pixi.Sprite(texture);
+      sprite.position.set((cx - w / 2) | 0, (cy - h / 2) | 0);
+      sprite.tint = col;
+      root.addChild(sprite);
+    }
     /* The gauge is painted on a cached strip so the cell slits and the two
        phase gates can be CUT OUT with destination-out, as Deltarune does
        with bm_subtract, without punching holes in the fight behind it.
@@ -428,6 +448,77 @@
       if (tp >= 1) {                          /* plated gold at MAX */
         g.fillStyle = '#FFF3B0'; g.fillRect(0, 0, w, 2);
         g.fillStyle = '#B87900'; g.fillRect(0, 10, w, 2);
+      }
+    }
+    function paintGaugePixi(root: import('pixi.js').Container, w: number, cost: number, blink: number, sub?: boolean) {
+      if (!root || !NEU.gfx || w <= 0) return;
+      var gfx = NEU.gfx, pixi = gfx.pixi, cells = 25, cw = w / cells;
+      var curX = Math.max(0, Math.min(w, Math.round(tpCur * w)));
+      var appX = Math.max(0, Math.min(w, Math.round(tpApp * w)));
+      var gold = tp >= 1 ? '#FFD200' : T.acc, i, x, ad;
+      var target = sub ? new pixi.Container() : root;
+      var g = new pixi.Graphics();
+      function fillBar(rx: number, ry: number, rw: number, rh: number, col: string, alpha?: number) {
+        if (rw <= 0 || rh <= 0) return;
+        g.rect(rx, ry, rw, rh).fill(alpha === undefined ? col : { color: col, alpha: alpha });
+      }
+      if (appX < curX) {
+        fillBar(0, 0, appX, 12, gold);
+        fillBar(appX, 0, curX - appX, 12, '#E0405A');
+        fillBar(appX, 0, Math.min(3, curX - appX), 12, '#3A72D0');
+      } else if (appX > curX) {
+        fillBar(curX, 0, appX - curX, 12, '#FFFFFF');
+        fillBar(0, 0, curX, 12, gold);
+      } else {
+        fillBar(0, 0, curX, 12, gold);
+      }
+      ad = Math.min(curX, appX);
+      fillBar(0, 0, ad, 3, 'rgba(255,255,255,0.28)');
+      fillBar(0, 9, ad, 3, 'rgba(90,0,0,0.35)');
+      if (tpLag !== tp) {
+        x = Math.round(Math.min(tp, tpLag) * w); i = Math.round(Math.max(tp, tpLag) * w);
+        fillBar(x, 0, Math.max(1, i - x), 12, tpLag < tp ? '#FFFFFF' : '#5A0A14', 0.8);
+      }
+      if (sweepT >= 0 && curX > 0) {
+        x = Math.round(sweepT * (w + 16)) - 16;
+        if (Math.min(curX, x + 10) > Math.max(0, x)) {
+          fillBar(Math.max(0, x), 0, Math.min(curX, x + 10) - Math.max(0, x), 12, '#FFF3B0', 0.75);
+        }
+      }
+      if (cost > 0 && blink > 0 && tpCur > cost) {
+        x = Math.max(0, Math.round((tpCur - cost) * w));
+        fillBar(x, 0, curX - x, 12, '#FFFFFF', blink * 0.85);
+      }
+      var slits: Array<[number, number]> = [];
+      for (i = 1; i < cells; i++) {
+        x = Math.round(i * cw) - 1;
+        if (x > 0 && x < w) slits.push([Math.max(0, x), Math.min(w, x + 2)]);
+      }
+      for (i = 0; i < 2; i++) {
+        x = Math.round(w * (i ? 0.65 : 0.35)) - 1;
+        if (x + 3 > 0 && x < w) slits.push([Math.max(0, x), Math.min(w, x + 3)]);
+      }
+      if (sub) {
+        target.addChild(g);
+        slits.sort(function (a, b) { return a[0] - b[0]; });
+        var slitMask = new pixi.Graphics(), pos = 0;
+        for (i = 0; i < slits.length; i++) {
+          if (slits[i][0] > pos) slitMask.rect(pos, 0, slits[i][0] - pos, 12);
+          if (slits[i][1] > pos) pos = slits[i][1];
+        }
+        if (pos < w) slitMask.rect(pos, 0, w - pos, 12);
+        slitMask.fill(0xffffff);
+        target.mask = slitMask;
+        root.addChild(target, slitMask);
+      } else {
+        for (i = 0; i < slits.length; i++) fillBar(slits[i][0], 0, slits[i][1] - slits[i][0], 12, '#050104');
+        root.addChild(g);
+      }
+      if (tp >= 1) {
+        var capG = new pixi.Graphics();
+        capG.rect(0, 0, w, 2).fill('#FFF3B0');
+        capG.rect(0, 10, w, 2).fill('#B87900');
+        root.addChild(capG);
       }
     }
 
@@ -538,6 +629,100 @@
       else ctx.fillText('graze bullets for TP', bx + bw - 24, fy + 64); ctx.textAlign = 'left';
       ctx.restore();
     }
+    function drawStripPixi(root: import('pixi.js').Container) {
+      if (!root || !NEU.gfx) return;
+      var now = performance.now(), v = stripSync(now), fa = Math.max(0, Math.min(1, v));
+      var reduce = !!(NEU.juice && NEU.juice.reduced);
+      if (fa <= 0) return;
+      if (!gaugeLast) gaugeLast = now;
+      stepGauge((now - gaugeLast) * 60 / 1000);
+      gaugeLast = now;
+      var gfx = NEU.gfx, pixi = gfx.pixi;
+      var rows = stripItems(), rowH = 40, bw = Math.min(box.AW - 48, 464) | 0, bh = rowH * rows.length + 132;
+      var bx = (box.AX + (box.AW - bw) / 2) | 0, by = (box.AY + Math.max(40, (box.AH - bh) / 2) + (1 - v) * 12) | 0;
+      var sc = 0.92 + 0.08 * v, i, st, y, sel, tw, fy, gx, gy, gw, cost, blink, c0, c1, g, step;
+      if (selTo !== stripSel) { selFrom = glide(now, reduce); selTo = stripSel; selAt = now; }
+      g = Math.max(0, Math.min(rows.length - 1, glide(now, reduce)));
+      if (now - stripShake < 180 && !reduce) bx += Math.round(Math.sin((now - stripShake) * 0.12) * 4);
+      root.addChild(new pixi.Graphics().rect(box.AX, box.AY, box.AW, box.AH).fill({ color: '#040002', alpha: Number((0.62 * fa).toFixed(2)) }));
+      var panel = new pixi.Container();
+      panel.alpha = fa;
+      if (sc !== 1) {
+        panel.pivot.set(bx + bw / 2, by + bh / 2);
+        panel.position.set(bx + bw / 2, by + bh / 2);
+        panel.scale.set(sc);
+      }
+      root.addChild(panel);
+      function text(parent: import('pixi.js').Container, str: string, tx: number, ty: number, col: string, right?: boolean) {
+        var t = new pixi.Text({
+          text: str,
+          style: { fontFamily: '"Determination Mono","Pixelify Sans",monospace', fontSize: 16, fill: col }
+        });
+        if (right) t.anchor.set(1, 0);
+        t.position.set(tx, ty);
+        parent.addChild(t);
+        return t;
+      }
+      artPixi.frame(panel, bx, by, bw, bh, T);
+      var titleText = new pixi.Text({
+        text: T.title,
+        style: { fontFamily: '"Determination Mono","Pixelify Sans",monospace', fontSize: 16, fill: T.acc }
+      });
+      tw = ((titleText.width || 120) + 24) | 0;
+      artPixi.tab(panel, bx + 20, by - 12, tw, T);
+      titleText.position.set(bx + 32, by - 8);
+      panel.addChild(titleText);
+      st = rowState(rows[stripSel] || rows[0]); y = Math.round(by + 28 + g * rowH);
+      c0 = ((bw - 24) * 0.34) | 0; c1 = ((bw - 24) * 0.33) | 0;
+      var hl = new pixi.Graphics();
+      if (c0 > 0) hl.rect(bx + 12, y - 4, c0, 32).fill('rgba(' + T.hot + ',0.42)');
+      if (c1 > 0) hl.rect(bx + 12 + c0, y - 4, c1, 32).fill('rgba(' + T.hot + ',0.24)');
+      if (bw - 24 - c0 - c1 > 0) hl.rect(bx + 12 + c0 + c1, y - 4, bw - 24 - c0 - c1, 32).fill('rgba(' + T.hot + ',0.12)');
+      hl.rect(bx + 12, y - 4, 2, 32).fill(st.ok ? T.hotLine : '#5A5668');
+      panel.addChild(hl);
+      stampPixi(panel, HEART, bx + 28 + (reduce ? 0 : Math.round(Math.sin(now * 0.008) * 2)), y + 12, 2, T.soul);
+      for (i = 0; i < rows.length; i++) {
+        st = rowState(rows[i]); y = by + 28 + i * rowH; sel = i === stripSel;
+        step = 0.55 * sDt / 0.12;
+        if (rowA[i] === undefined || reduce || Math.abs((st.ok ? 1 : 0.45) - rowA[i]) <= step) rowA[i] = st.ok ? 1 : 0.45;
+        else rowA[i] += st.ok ? step : -step;
+        var rowGroup = new pixi.Container();
+        rowGroup.alpha = rowA[i];
+        rowGroup.addChild(new pixi.Graphics().rect(bx + 46, y - 1, 22, 22).fill('rgba(255,255,255,0.06)'));
+        artPixi.icon(rowGroup, st.icon, bx + 57, y + 10, st.col);
+        text(rowGroup, rows[i].name, bx + 80, y + 2, st.ok && sel ? '#FFFF00' : '#FFFFFF');
+        panel.addChild(rowGroup);
+        text(panel, st.ok ? st.tag : st.why, bx + bw - 24, y + 2, st.ok ? T.acc : '#6A6480', true);
+        if (rows[i].kind === 'heal-free' && healCd > 0) {
+          var cdG = new pixi.Graphics().rect(bx + 80, y + 21, 128, 3).fill('#1A3A24');
+          var cdW = Math.round(128 * (1 - healCd / HEALCD));
+          if (cdW > 0) cdG.rect(bx + 80, y + 21, cdW, 3).fill('#5CF08C');
+          panel.addChild(cdG);
+        }
+      }
+      fy = by + 28 + rows.length * rowH + 4;
+      var panelG = new pixi.Graphics();
+      if (bw - 32 > 0) panelG.rect(bx + 16, fy, bw - 32, 2).fill(T.well);
+      panel.addChild(panelG);
+      if (NEU.glyph && NEU.glyph.compact()) {
+        if (NEU.glyph.drawPixi) NEU.glyph.drawPixi(panel, 'heart', bx + 24, fy + 10, '#C0BCC8');
+      } else text(panel, 'HP', bx + 24, fy + 14, '#C0BCC8');
+      for (i = 0; i < MAXH; i++) stampPixi(panel, HEART, bx + 66 + i * 16, fy + 22, 2, i < hp ? T.soul : '#2A1A20');
+      text(panel, (NEU.glyph && NEU.glyph.compact() ? '' : 'TP ') + (tp >= 1 && !(NEU.glyph && NEU.glyph.compact()) ? 'MAX' : Math.floor(tp * 100) + '%'), bx + bw - 24, fy + 14, T.acc, true);
+      gx = bx + 24; gy = fy + 40; gw = bw - 48;
+      st = rowState(rows[stripSel] || rows[0]); cost = st.ok ? st.cost : 0;
+      blink = reduce ? 1 : 0.55 + 0.45 * (0.5 + 0.5 * Math.sin(now * 0.009425));
+      if (gw + 2 > 0) panel.addChild(new pixi.Graphics().rect(gx - 2, gy - 2, gw + 2, 16).fill(T.well));
+      var gaugeLayer = new pixi.Container();
+      gaugeLayer.position.set(gx, gy);
+      panel.addChild(gaugeLayer);
+      paintGaugePixi(gaugeLayer, gw, cost, blink, true);
+      var kn = function (d) { return NEU.keys && NEU.keys.label ? NEU.keys.label(d) : d; };
+      text(panel, NEU.glyph && NEU.glyph.compact() ? NEU.glyph.key('z') + '  ·  ' + NEU.glyph.key('x') : kn('z') + ' use  ·  ' + kn('x') + ' back', bx + 24, fy + 64, '#8A8598');
+      if (NEU.glyph && NEU.glyph.compact()) {
+        if (NEU.glyph.drawPixi) NEU.glyph.drawPixi(panel, 'graze', bx + bw - 40, fy + 61, '#5A5668');
+      } else text(panel, 'graze bullets for TP', bx + bw - 24, fy + 64, '#5A5668', true);
+    }
     function draw(ctx) {
       var i, j, s, sw, x, y, p, k, a, radius;
       if (!ctx) return;
@@ -599,6 +784,159 @@
       for (i = 0; i < casts.length; i++) if (NEU.fxBurst) NEU.fxBurst(ctx, casts[i].k, casts[i].x, casts[i].y, 1 - casts[i].t / casts[i].d, 1.6);
       if (stripOpen || stripVis() > 0) drawStrip(ctx);
     }
+    var beamCanvasIds = new WeakMap<HTMLCanvasElement, number>(), nextBeamCanvasId = 0;
+    function beamPixiCtx(root: import('pixi.js').Container) {
+      var gfx = NEU.gfx, pixi = gfx.pixi, parent = root, stack: any[] = [];
+      var pathPts: number[] | null = null;
+      var ctx: any = {
+        fillStyle: '#000000', strokeStyle: '#000000', globalAlpha: 1, lineWidth: 1, lineCap: 'butt',
+        globalCompositeOperation: 'source-over',
+        save: function () {
+          stack.push({
+            parent: parent, alpha: ctx.globalAlpha, fill: ctx.fillStyle,
+            stroke: ctx.strokeStyle, lw: ctx.lineWidth, cap: ctx.lineCap, blend: ctx.globalCompositeOperation
+          });
+          var child = new pixi.Container();
+          parent.addChild(child);
+          parent = child;
+        },
+        restore: function () {
+          var s = stack.pop();
+          if (!s) return;
+          parent = s.parent; ctx.globalAlpha = s.alpha; ctx.fillStyle = s.fill;
+          ctx.strokeStyle = s.stroke; ctx.lineWidth = s.lw; ctx.lineCap = s.cap; ctx.globalCompositeOperation = s.blend;
+        },
+        translate: function (x: number, y: number) {
+          var child = new pixi.Container();
+          child.position.set(x, y);
+          parent.addChild(child);
+          parent = child;
+        },
+        rotate: function (a: number) {
+          var child = new pixi.Container();
+          child.rotation = a;
+          parent.addChild(child);
+          parent = child;
+        },
+        beginPath: function () { pathPts = []; },
+        moveTo: function (x: number, y: number) { pathPts = [x, y]; },
+        lineTo: function (x: number, y: number) { if (pathPts) pathPts.push(x, y); },
+        stroke: function () {
+          if (!pathPts || pathPts.length < 4) return;
+          var col = typeof ctx.strokeStyle === 'string' ? ctx.strokeStyle : '#FF2840';
+          var shape = new pixi.Graphics();
+          shape.moveTo(pathPts[0], pathPts[1]);
+          for (var i = 2; i < pathPts.length; i += 2) shape.lineTo(pathPts[i], pathPts[i + 1]);
+          shape.stroke({ color: col, width: ctx.lineWidth || 1, alpha: ctx.globalAlpha, cap: ctx.lineCap || 'butt' });
+          if (ctx.globalCompositeOperation === 'lighter') shape.blendMode = 'add';
+          parent.addChild(shape);
+        },
+        fillRect: function (x: number, y: number, w: number, h: number) {
+          if (!w || !h) return;
+          var col = typeof ctx.fillStyle === 'string' ? ctx.fillStyle : '#FFFFFF';
+          var shape = new pixi.Graphics().rect(x, y, w, h).fill({ color: col, alpha: ctx.globalAlpha });
+          if (ctx.globalCompositeOperation === 'lighter') shape.blendMode = 'add';
+          parent.addChild(shape);
+        },
+        drawImage: function (source: HTMLCanvasElement, x: number, y: number, w: number, h: number) {
+          if (!source || !w || !h) return;
+          var id = beamCanvasIds.get(source);
+          if (id === undefined) { id = ++nextBeamCanvasId; beamCanvasIds.set(source, id); }
+          var texture = gfx.texture('shared/kit/beam/' + id, function () { return source; });
+          var sprite = new pixi.Sprite(texture);
+          sprite.position.set(x, y); sprite.width = w; sprite.height = h; sprite.alpha = ctx.globalAlpha;
+          if (ctx.globalCompositeOperation === 'lighter') sprite.blendMode = 'add';
+          parent.addChild(sprite);
+        }
+      };
+      return ctx;
+    }
+    function drawShotsPixi(root: import('pixi.js').Container) {
+      if (!root || !NEU.gfx || !shots.length) return;
+      var g = new NEU.gfx.pixi.Graphics(), i, j, s, p, k, a, x, y;
+      for (i = 0; i < shots.length; i++) {
+        s = shots[i];
+        for (j = 0; j < (s.trail || []).length; j++) {
+          p = s.trail[j]; k = (j + 1) / s.trail.length;
+          if (s.kind === 'mini') g.rect((p.x - 1) | 0, (p.y - 1) | 0, 2, 2).fill('#7FE6FF');
+          else g.rect((p.x - 2) | 0, (p.y - 1) | 0, 3, 2).fill({ color: '#A0F0FF', alpha: Number((0.6 * k).toFixed(2)) });
+        }
+        if (s.kind === 'mini') g.rect((s.x - 1) | 0, (s.y - 1) | 0, 2, 2).fill('#FFFFFF');
+        else {
+          a = Math.atan2(s.vy, s.vx); x = Math.cos(a); y = Math.sin(a);
+          g.rect((s.x + x * 8 - y * 3) | 0, (s.y + y * 8 + x * 3) | 0, 4, 4)
+            .rect((s.x - x * 6 - y * 3) | 0, (s.y - y * 6 + x * 3) | 0, 4, 4)
+            .rect((s.x - x * 6 + y * 3) | 0, (s.y - y * 6 - x * 3) | 0, 4, 4)
+            .fill('#7FE6FF');
+          g.rect((s.x - 1) | 0, (s.y - 1) | 0, 2, 2).fill('#FFFFFF');
+        }
+      }
+      root.addChild(g);
+    }
+    function drawSwingsPixi(root: import('pixi.js').Container) {
+      if (!root || !NEU.gfx || !swings.length) return;
+      var g = new NEU.gfx.pixi.Graphics(), i, j, sw, sn, a, radius, x, y;
+      for (i = 0; i < swings.length; i++) {
+        sw = swings[i];
+        sn = sw.charged ? 12 : 8;
+        for (j = 0; j < sn; j++) {
+          a = sw.ang - 1.15 + j * (sw.charged ? 0.22 : 0.16) + Math.min(1, sw.t / sw.dur) * (sw.charged ? 0.6 : 0.4);
+          radius = sw.r * (sw.charged ? 1.45 : 1) * (0.78 + j * (sw.charged ? 0.02 : 0.018));
+          x = (sw.x + Math.cos(a) * radius) | 0; y = (sw.y + Math.sin(a) * radius) | 0;
+          g.rect(x - 2, y - 2, 4, 4).fill(sw.charged ? (j < 4 ? '#FFD36A' : j < 8 ? '#FF9E30' : '#FFFFFF') : (j < 3 ? '#30AFFF' : '#7FE6FF'));
+          if (j > sn - 3) g.rect(x - 1, y - 1, 2, 2).fill('#FFFFFF');
+        }
+      }
+      root.addChild(g);
+    }
+    function drawChargePixi(root: import('pixi.js').Container) {
+      if (!root || !NEU.gfx || !charge) return;
+      var g = new NEU.gfx.pixi.Graphics(), ck = Math.min(1, chargeT / CHARGE_FULL), cn = 12, j, a, x, y, on;
+      for (j = 0; j < cn; j++) {
+        a = facing() - 1.1 + (j / (cn - 1)) * 2.2;
+        x = (F.x + Math.cos(a) * 20) | 0; y = (F.y + Math.sin(a) * 20) | 0;
+        on = (j + 0.5) / cn <= ck;
+        if (!on) g.rect(x - 1, y - 1, 3, 3).fill({ color: '#30AFFF', alpha: 0.22 });
+        else g.rect(x - 1, y - 1, 3, 3).fill(ck >= 1 ? '#FFFFFF' : (j % 4 === 0 ? '#FFD36A' : '#30AFFF'));
+      }
+      root.addChild(g);
+    }
+    function drawBeamPixi(root: import('pixi.js').Container) {
+      if (!root || !NEU.gfx || !beam) return;
+      if (NEU.scalBeam) {
+        var bph = beam.charge < 0.25 ? 'charge' : (beam.fire > 0.95 - 0.15 ? 'fade' : 'fire');
+        var bt = bph === 'charge' ? beam.charge / 0.25 : bph === 'fade' ? (beam.fire - 0.95 + 0.15) / 0.15 : Math.min(1, beam.fire * 60 / 16);
+        if (NEU.scalBeam.drawPixi) NEU.scalBeam.drawPixi(root, beam.x, beam.y, beam.ang, 900, 0.6, bt, bph, 'soul', true);
+        else NEU.scalBeam.draw(beamPixiCtx(root), beam.x, beam.y, beam.ang, 900, 0.6, bt, bph, 'soul', true);
+        if (bph !== 'charge' && beam.shook !== beam.ticks && NEU.juice && NEU.juice.hit) {
+          beam.shook = beam.ticks;
+          NEU.juice.hit('small', { dx: Math.cos(beam.ang), dy: Math.sin(beam.ang), shake: 0.06 });
+        }
+        return;
+      }
+      var g = new NEU.gfx.pixi.Graphics(), col = beam.charge < 0.25 ? '#6F335A' : '#FF3A1A', i, x, y;
+      for (i = 0; i < 32; i++) {
+        x = (beam.x + Math.cos(beam.ang) * i * 28) | 0;
+        y = (beam.y + Math.sin(beam.ang) * i * 28) | 0;
+        g.rect(x - 2, y - 2, 5, 5);
+      }
+      g.fill(col);
+      g.rect((beam.x - 1) | 0, (beam.y - 1) | 0, 3, 3).fill('#FFF4D0');
+      root.addChild(g);
+    }
+    function drawBurstsPixi(root: import('pixi.js').Container) {
+      if (!root || !NEU.gfx || !casts.length || !NEU.fxBurstPixi) return;
+      for (var i = 0; i < casts.length; i++) NEU.fxBurstPixi(root, casts[i].k, casts[i].x, casts[i].y, 1 - casts[i].t / casts[i].d, 1.6);
+    }
+    function drawPixi(root: import('pixi.js').Container) {
+      if (!root || !NEU.gfx) return;
+      drawShotsPixi(root);
+      drawSwingsPixi(root);
+      drawChargePixi(root);
+      drawBeamPixi(root);
+      drawBurstsPixi(root);
+      if (stripOpen || stripVis() > 0) drawStripPixi(root);
+    }
     function graze(bullet) {
       if (!bullet || bullet.grazed) return false;
       var dx = bullet.x - F.x, dy = bullet.y - F.y, r = (bullet.r || 0) + playerR + grazePad;
@@ -635,9 +973,11 @@
     }
 
     var api: any = {
-      keydown: keydown, keyup: keyup, tick: tick, draw: draw,
+      keydown: keydown, keyup: keyup, tick: tick, draw: draw, drawPixi: drawPixi,
+      drawShotsPixi: drawShotsPixi, drawSwingsPixi: drawSwingsPixi, drawChargePixi: drawChargePixi,
+      drawBeamPixi: drawBeamPixi, drawBurstsPixi: drawBurstsPixi, drawStripPixi: drawStripPixi,
       addTp: addTp, graze: graze, grazeLine: grazeLine, hit: hit, cooldowns: cooldowns, drainTp: drainTp,
-      stepGauge: stepGauge, paintGauge: paintGauge,
+      stepGauge: stepGauge, paintGauge: paintGauge, paintGaugePixi: paintGaugePixi,
       get gauge() { return { current: tpCur, apparent: tpApp, target: tp, chase: TP_CHASE, units: TP_UNITS }; },
       get tp() { return tp; },
       get stripOpen() { return stripOpen; },

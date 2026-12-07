@@ -555,6 +555,17 @@
   }
   function introDraw(f) {
     if (!cx || !NEU.sheetDraw) return false;
+    if (NEU.gfx && NEU.gfx.on('quiz')) {
+      var gfx = NEU.gfx, pixi = gfx.pixi, root = gfx.root('quiz');
+      root.removeChildren().forEach(function (child) { child.destroy({ children: true }); });
+      root.addChild(new pixi.Graphics().rect(0, 0, cv.width, cv.height).fill('#000000'));
+      var ok = NEU.sheetDrawPixi ? NEU.sheetDrawPixi(root, 'fanIntro', cv.width / 2, cv.height / 2, { frame: f, scale: 2 / 3 }) : false;
+      if (ok) {
+        cx.setTransform(1, 0, 0, 1, 0, 0);
+        gfx.present('quiz', cv);
+      }
+      return ok;
+    }
     cx.setTransform(1, 0, 0, 1, 0, 0);
     cx.imageSmoothingEnabled = false;
     cx.fillStyle = '#000';
@@ -574,6 +585,7 @@
     stopTimers();
     if (cx) { cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, cv.width, cv.height); }
     cv.hidden = true;
+    if (NEU.gfx && NEU.gfx.mounted === 'quiz') NEU.gfx.release('quiz');
     afterIntro();
   }
   function afterIntro() {
@@ -927,6 +939,7 @@
     phase = null;
     held = {};
     if (cv) cv.hidden = true;
+    if (NEU.gfx && NEU.gfx.mounted === 'quiz') NEU.gfx.release('quiz');
     wrap.classList.remove('is-mini');
   }
 
@@ -957,7 +970,8 @@
     pose(p, f);
     clearTimeout(reactT);
     reactT = later(function () { pose(back[0], back[1]); }, 450);
-    if (shake && cv && !reduced) { cv.classList.remove('is-hit'); void cv.offsetWidth; cv.classList.add('is-hit'); }
+    var hitEl: any = (NEU.gfx && NEU.gfx.mounted === 'quiz') ? $('quizCanvas') : cv;
+    if (shake && hitEl && !reduced) { hitEl.classList.remove('is-hit'); void hitEl.offsetWidth; hitEl.classList.add('is-hit'); }
   }
   function soulAt(x, y) {
     if (spr('soul', hurt > 0 && Math.floor(hurt * 20) % 2 ? 1 : 0, x, y)) return;
@@ -983,8 +997,120 @@
     phaseLoop = setInterval(dodgeTick, 33);
   }
 
+  var pixiImgIds = new WeakMap(), pixiImgNext = 0;
+  function withQuizPixi(fn) {
+    var gfx = NEU.gfx, pixi = gfx.pixi, root = gfx.root('quiz'), old = cx;
+    var savedT = old.getTransform ? old.getTransform() : null;
+    var matrix = savedT ? DOMMatrix.fromMatrix(savedT) : new DOMMatrix([2 / 3, 0, 0, 2 / 3, 0, 0]);
+    var stack = [], segs = [], curX = 0, curY = 0;
+    root.removeChildren().forEach(function (child) { child.destroy({ children: true }); });
+    var paint: any = {
+      fillStyle: '#000000', strokeStyle: '#000000', globalAlpha: 1, lineWidth: 1,
+      font: '24px "Determination Mono", monospace', imageSmoothingEnabled: false,
+      save: function () {
+        stack.push({
+          matrix: matrix, fillStyle: paint.fillStyle, strokeStyle: paint.strokeStyle,
+          globalAlpha: paint.globalAlpha, lineWidth: paint.lineWidth, font: paint.font
+        });
+        matrix = DOMMatrix.fromMatrix(matrix);
+      },
+      restore: function () {
+        var st = stack.pop();
+        if (!st) return;
+        matrix = st.matrix; paint.fillStyle = st.fillStyle; paint.strokeStyle = st.strokeStyle;
+        paint.globalAlpha = st.globalAlpha; paint.lineWidth = st.lineWidth; paint.font = st.font;
+      },
+      setTransform: function (a, b, c, d, e, f) {
+        matrix = new DOMMatrix([a, b, c, d, e, f]);
+      },
+      fillRect: function (x, y, w, h) {
+        if (!w || !h) return;
+        var shape = new pixi.Graphics().rect(x, y, w, h).fill({ color: paint.fillStyle, alpha: paint.globalAlpha });
+        shape.setFromMatrix(new pixi.Matrix(matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f));
+        root.addChild(shape);
+      },
+      strokeRect: function (x, y, w, h) {
+        if (!w || !h) return;
+        var shape = new pixi.Graphics().rect(x, y, w, h).stroke({ color: paint.strokeStyle, width: paint.lineWidth, alpha: paint.globalAlpha });
+        shape.setFromMatrix(new pixi.Matrix(matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f));
+        root.addChild(shape);
+      },
+      beginPath: function () { segs = []; },
+      moveTo: function (x, y) { curX = x; curY = y; },
+      lineTo: function (x, y) { segs.push([curX, curY, x, y]); curX = x; curY = y; },
+      stroke: function () {
+        if (!segs.length) return;
+        var shape = new pixi.Graphics();
+        for (var k = 0; k < segs.length; k++) shape.moveTo(segs[k][0], segs[k][1]).lineTo(segs[k][2], segs[k][3]);
+        shape.stroke({ color: paint.strokeStyle, width: paint.lineWidth, alpha: paint.globalAlpha });
+        shape.setFromMatrix(new pixi.Matrix(matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f));
+        root.addChild(shape);
+      },
+      drawImage: function (img) {
+        var args = Array.prototype.slice.call(arguments, 1), sx = 0, sy = 0, sw = img.width || img.naturalWidth, sh = img.height || img.naturalHeight, x, y, w, h;
+        if (!sw || !sh) return;
+        if (args.length === 2) { x = args[0]; y = args[1]; w = sw; h = sh; }
+        else if (args.length === 4) { x = args[0]; y = args[1]; w = args[2]; h = args[3]; }
+        else { sx = args[0]; sy = args[1]; sw = args[2]; sh = args[3]; x = args[4]; y = args[5]; w = args[6]; h = args[7]; }
+        var id = pixiImgIds.get(img);
+        if (!id) { id = ++pixiImgNext; pixiImgIds.set(img, id); }
+        var key = 'quiz/img/' + id + '/' + [sx, sy, sw, sh].join('/');
+        var texture = gfx.texture(key, function () {
+          var c = document.createElement('canvas'); c.width = sw; c.height = sh;
+          c.getContext('2d').drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
+          return c;
+        });
+        texture.source.scaleMode = 'nearest';
+        var sprite = new pixi.Sprite(texture);
+        sprite.position.set(x, y); sprite.width = w; sprite.height = h; sprite.alpha = paint.globalAlpha;
+        var group = new pixi.Container();
+        group.setFromMatrix(new pixi.Matrix(matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f));
+        group.addChild(sprite);
+        root.addChild(group);
+      },
+      fillText: function (s, x, y) {
+        var str = String(s), font = paint.font, fill = paint.fillStyle;
+        old.font = font;
+        var m = old.measureText ? old.measureText(str) : null;
+        var szMatch = /(\d+(?:\.\d+)?)px/.exec(font);
+        var sz = szMatch ? parseFloat(szMatch[1]) : 24;
+        var asc = Math.ceil((m && m.actualBoundingBoxAscent) || sz);
+        var desc = Math.ceil((m && m.actualBoundingBoxDescent) || sz * 0.35);
+        var w = Math.max(1, Math.ceil((m && m.width) ? m.width : sz * str.length) + 4);
+        var h = Math.max(1, asc + desc + 4);
+        var key = 'quiz/txt/' + font + '|' + fill + '|' + str;
+        var texture = gfx.texture(key, function () {
+          var c = document.createElement('canvas'); c.width = w; c.height = h;
+          var g = c.getContext('2d');
+          if (g) { g.imageSmoothingEnabled = false; g.font = font; g.fillStyle = fill; g.fillText(str, 2, asc + 2); }
+          return c;
+        });
+        texture.source.scaleMode = 'nearest';
+        var sprite = new pixi.Sprite(texture);
+        sprite.position.set(x - 2, y - asc - 2);
+        sprite.alpha = paint.globalAlpha;
+        var group = new pixi.Container();
+        group.setFromMatrix(new pixi.Matrix(matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f));
+        group.addChild(sprite);
+        root.addChild(group);
+      }
+    };
+    cx = paint;
+    try { fn(); } finally { cx = old; }
+    if (open_ && phase) {
+      if (savedT && old.setTransform) old.setTransform(1, 0, 0, 1, 0, 0);
+      gfx.present('quiz', cv);
+      if (savedT && old.setTransform) old.setTransform(savedT);
+    }
+  }
+
   function dodgeTick() {
     if (!open_ || phase !== 'dodge') { stopPhase(); return; }
+    if (NEU.gfx && NEU.gfx.on('quiz')) { withQuizPixi(dodgeFrame); return; }
+    dodgeFrame();
+  }
+
+  function dodgeFrame() {
     dodgeTime -= DT;
     soul.x = clamp(soul.x + axis('ArrowLeft', 'ArrowRight') * SOUL_SPEED * DT, 8, 472);
     soul.y = clamp(soul.y + axis('ArrowUp', 'ArrowDown') * SOUL_SPEED * DT, 8, 232);
@@ -1057,6 +1183,11 @@
 
   function shootTick() {
     if (!open_ || phase !== 'shoot') { stopPhase(); return; }
+    if (NEU.gfx && NEU.gfx.on('quiz')) { withQuizPixi(shootFrame); return; }
+    shootFrame();
+  }
+
+  function shootFrame() {
     shootTime -= DT;
     crosshair.x = clamp(crosshair.x + axis('ArrowLeft', 'ArrowRight') * AIM_SPEED * DT, 12, 468);
     crosshair.y = clamp(crosshair.y + axis('ArrowUp', 'ArrowDown') * AIM_SPEED * DT, 12, 228);

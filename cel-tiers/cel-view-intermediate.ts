@@ -4,20 +4,22 @@
 (function () {
   'use strict';
   var NEU = window.NEU = window.NEU || {};
-  var VW = 320, VH = 180, imgs = {}, buf = null, bx = null, out = null, ox = null, styleT = 0;
+  var VW = 320, VH = 180, imgs = {}, imgSrc = new WeakMap(), subTexCache = new WeakMap(), buf = null, bx = null, out = null, ox = null, styleT = 0;
   var PH = { fg9: '#7a5230', bg1: '#2a2033' };
   function img(src) {
-    if (!imgs[src]) { imgs[src] = new Image(); imgs[src].src = src; }
+    if (!imgs[src]) { imgs[src] = new Image(); imgs[src].src = src; imgSrc.set(imgs[src], src); }
     return imgs[src].complete && imgs[src].naturalWidth ? imgs[src] : null;
   }
   function attach(canvas) {
     out = canvas; ox = canvas.getContext('2d');
     buf = document.createElement('canvas'); buf.width = VW; buf.height = VH; bx = buf.getContext('2d');
-    resize(); window.addEventListener('resize', resize);
+    resize();
+    window.removeEventListener('resize', resize);
+    window.addEventListener('resize', resize);
   }
   function resize() {
     var s = Math.max(1, Math.floor(Math.min(window.innerWidth / VW, window.innerHeight / VH)));
-    out.width = VW * s; out.height = VH * s; ox.imageSmoothingEnabled = false;
+    out.width = VW * s; out.height = VH * s; if (ox) ox.imageSmoothingEnabled = false;
   }
   function visibleRooms(M, cx, cy) {
     var a = [], i, r;
@@ -103,11 +105,166 @@
     bx.fillRect(x, y, hb[0], hb[1]);
     bx.fillStyle = '#fff'; bx.fillRect(p.facing > 0 ? x + hb[0] - 2 : x + 1, y + 2, 1, 1);
   }
+  function drawPixi(M, p, C, cx, cy, rooms, room) {
+    var gfx = NEU.gfx, pixi = gfx.pixi, root = gfx.root('cel');
+    var old = root.removeChildren(), i;
+    for (i = 0; i < old.length; i++) old[i].destroy({ children: true });
+    var stage = new pixi.Container();
+    var scale = out.width / VW || 1;
+    stage.scale.set(scale, scale);
+    root.addChild(stage);
+    var curGfx: any = null, m = [1, 0, 0, 1, 0, 0], stack: any[] = [], pathOps: any[] = [];
+    function isIdentity() {
+      return m[0] === 1 && m[1] === 0 && m[2] === 0 && m[3] === 1 && m[4] === 0 && m[5] === 0;
+    }
+    function ensureGfx() {
+      if (isIdentity()) {
+        if (!curGfx) { curGfx = new pixi.Graphics(); stage.addChild(curGfx); }
+        return curGfx;
+      }
+      curGfx = null;
+      var g = new pixi.Graphics();
+      g.setFromMatrix(new pixi.Matrix(m[0], m[1], m[2], m[3], m[4], m[5]));
+      stage.addChild(g);
+      return g;
+    }
+    function applyPath(g) {
+      if (pathOps.length === 1 && pathOps[0][0] === 'a' && Math.abs(Math.abs(pathOps[0][5] - pathOps[0][4]) - Math.PI * 2) < 1e-6) {
+        if (pathOps[0][3] > 0) g.circle(pathOps[0][1], pathOps[0][2], pathOps[0][3]);
+        return;
+      }
+      for (var k = 0; k < pathOps.length; k++) {
+        var op = pathOps[k];
+        if (op[0] === 'm') g.moveTo(op[1], op[2]);
+        else if (op[0] === 'l') g.lineTo(op[1], op[2]);
+        else if (op[0] === 'c') g.closePath();
+        else if (op[0] === 'a') g.arc(op[1], op[2], op[3], op[4], op[5], op[6]);
+      }
+    }
+    var paint: any = {
+      fillStyle: '#000000', strokeStyle: '#000000', globalAlpha: 1, lineWidth: 1,
+      save: function () {
+        stack.push({ m: m.slice(), fillStyle: paint.fillStyle, strokeStyle: paint.strokeStyle, globalAlpha: paint.globalAlpha, lineWidth: paint.lineWidth });
+      },
+      restore: function () {
+        var st = stack.pop();
+        if (!st) return;
+        m = st.m; paint.fillStyle = st.fillStyle; paint.strokeStyle = st.strokeStyle; paint.globalAlpha = st.globalAlpha; paint.lineWidth = st.lineWidth;
+      },
+      translate: function (x, y) { m[4] += m[0] * x + m[2] * y; m[5] += m[1] * x + m[3] * y; },
+      rotate: function (rad) {
+        var cs = Math.cos(rad), sn = Math.sin(rad);
+        var na = m[0] * cs + m[2] * sn, nb = m[1] * cs + m[3] * sn;
+        var nc = m[2] * cs - m[0] * sn, nd = m[3] * cs - m[1] * sn;
+        m[0] = na; m[1] = nb; m[2] = nc; m[3] = nd;
+      },
+      scale: function (sx, sy) { m[0] *= sx; m[1] *= sx; m[2] *= sy; m[3] *= sy; },
+      fillRect: function (x, y, w, h) {
+        if (!w || !h || paint.globalAlpha <= 0) return;
+        if (w < 0) { x += w; w = -w; }
+        if (h < 0) { y += h; h = -h; }
+        ensureGfx().rect(x, y, w, h).fill({ color: paint.fillStyle, alpha: paint.globalAlpha });
+      },
+      strokeRect: function (x, y, w, h) {
+        if ((!w && !h) || paint.globalAlpha <= 0) return;
+        if (w < 0) { x += w; w = -w; }
+        if (h < 0) { y += h; h = -h; }
+        ensureGfx().rect(x, y, w, h).stroke({ color: paint.strokeStyle, alpha: paint.globalAlpha, width: paint.lineWidth });
+      },
+      beginPath: function () { pathOps = []; },
+      moveTo: function (x, y) { pathOps.push(['m', x, y]); },
+      lineTo: function (x, y) { pathOps.push(['l', x, y]); },
+      closePath: function () { pathOps.push(['c']); },
+      arc: function (x, y, r, a0, a1, ccw) { pathOps.push(['a', x, y, r, a0, a1, !!ccw]); },
+      fill: function () {
+        if (!pathOps.length || paint.globalAlpha <= 0) return;
+        var g = ensureGfx();
+        applyPath(g);
+        g.fill({ color: paint.fillStyle, alpha: paint.globalAlpha });
+      },
+      stroke: function () {
+        if (!pathOps.length || paint.globalAlpha <= 0) return;
+        var g = ensureGfx();
+        applyPath(g);
+        g.stroke({ color: paint.strokeStyle, alpha: paint.globalAlpha, width: paint.lineWidth });
+      },
+      drawImage: function (im) {
+        curGfx = null;
+        if (!im || paint.globalAlpha <= 0) return;
+        var src = imgSrc.get(im);
+        if (!src) return;
+        var imW = im.naturalWidth || im.width, imH = im.naturalHeight || im.height;
+        if (!imW || !imH) return;
+        var baseTex = gfx.texture('cel/img/' + src, function () {
+          var c = document.createElement('canvas');
+          c.width = imW; c.height = imH;
+          c.getContext('2d').drawImage(im, 0, 0);
+          return c;
+        });
+        baseTex.source.scaleMode = 'nearest';
+        var sx = 0, sy = 0, sw = imW, sh = imH, dx, dy, dw = imW, dh = imH;
+        if (arguments.length === 3) {
+          dx = arguments[1]; dy = arguments[2];
+        } else if (arguments.length === 5) {
+          dx = arguments[1]; dy = arguments[2]; dw = arguments[3]; dh = arguments[4];
+        } else {
+          sx = arguments[1]; sy = arguments[2]; sw = arguments[3]; sh = arguments[4];
+          dx = arguments[5]; dy = arguments[6]; dw = arguments[7]; dh = arguments[8];
+        }
+        var tex = baseTex;
+        if (sx !== 0 || sy !== 0 || sw !== imW || sh !== imH) {
+          if (sx < 0 || sy < 0 || sx >= imW || sy >= imH) return;
+          if (sx + sw > imW) sw = imW - sx;
+          if (sy + sh > imH) sh = imH - sy;
+          if (sw <= 0 || sh <= 0) return;
+          var bySource = subTexCache.get(baseTex.source);
+          if (!bySource) { bySource = new Map(); subTexCache.set(baseTex.source, bySource); }
+          var key = sx + ',' + sy + ',' + sw + ',' + sh;
+          tex = bySource.get(key);
+          if (!tex) {
+            tex = new pixi.Texture({ source: baseTex.source, frame: new pixi.Rectangle(sx, sy, sw, sh) });
+            bySource.set(key, tex);
+          }
+        }
+        var sprite = new pixi.Sprite(tex);
+        sprite.alpha = paint.globalAlpha;
+        if (isIdentity()) {
+          sprite.position.set(dx, dy);
+          if (dw !== sw || dh !== sh) { sprite.width = dw; sprite.height = dh; }
+        } else {
+          var kx = sw ? dw / sw : 1, ky = sh ? dh / sh : 1;
+          sprite.setFromMatrix(new pixi.Matrix(
+            m[0] * kx, m[1] * kx, m[2] * ky, m[3] * ky,
+            m[4] + m[0] * dx + m[2] * dy,
+            m[5] + m[1] * dx + m[3] * dy
+          ));
+        }
+        stage.addChild(sprite);
+      }
+    };
+    var keep = bx;
+    bx = paint;
+    try {
+      bx.fillStyle = '#0b0a12'; bx.fillRect(0, 0, VW, VH);
+      styles(M, false, cx, cy, room);
+      tiles(M, rooms, 'bg', cx, cy);
+      decals(rooms, false, cx, cy);
+      entities(C.ents, cx, cy);
+      player(p, cx, cy, C.STATES);
+      tiles(M, rooms, 'fg', cx, cy);
+      decals(rooms, true, cx, cy);
+      styles(M, true, cx, cy, room);
+    } finally {
+      bx = keep;
+    }
+    gfx.present('cel', out);
+  }
   function draw(dt) {
     var C = NEU.cel, M = C.map, L = C.level, p = C.player;
     if (!M || !out) return;
     styleT += dt || 0;
     var cx = Math.floor(L.cam.x), cy = Math.floor(L.cam.y), rooms = visibleRooms(M, cx, cy), room = C.room;
+    if (NEU.gfx && NEU.gfx.on('cel')) { drawPixi(M, p, C, cx, cy, rooms, room); return; }
     bx.fillStyle = '#0b0a12'; bx.fillRect(0, 0, VW, VH);
     styles(M, false, cx, cy, room);
     tiles(M, rooms, 'bg', cx, cy);

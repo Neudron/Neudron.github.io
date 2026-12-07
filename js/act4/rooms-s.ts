@@ -159,7 +159,7 @@
     document.body.appendChild(boxEl);
     var g = cv.getContext('2d');
     if (g) g.imageSmoothingEnabled = false;
-    return { box: boxEl, g: g };
+    return { box: boxEl, cv: cv, g: g };
   }
   function win(flag, close) {
     if (NEU.save) NEU.save.flag(flag, 1);
@@ -326,9 +326,19 @@
     return out;
   }
 
+  function spritePixi(root, key, x, y, make) {
+    var gfx = NEU.gfx, texture = gfx.texture(key, make);
+    texture.source.scaleMode = 'nearest';
+    var sprite = new gfx.pixi.Sprite(texture);
+    sprite.position.set(x, y);
+    root.addChild(sprite);
+    return sprite;
+  }
+
   var beadsOn = false, beadN = 0, beadUi = null, beadOff = null;
   function beadClose() {
     beadsOn = false;
+    if (NEU.gfx) NEU.gfx.release('s_beads');
     if (NEU.activeMinigame === 's_beads') NEU.activeMinigame = null;
     if (beadOff) beadOff();
     beadOff = null;
@@ -337,8 +347,35 @@
     if (NEU.kernel && NEU.kernel.current() === 's_beads') NEU.kernel.pop();
   }
   var beadAnim = null;
+  function beadPaintPixi() {
+    if (!beadUi || !beadUi.cv) return;
+    var gfx = NEU.gfx, root = gfx.root('s_beads'), i, cx, cy, rx, ry, el;
+    root.removeChildren().forEach(function (child) { child.destroy({ children: true }); });
+    spritePixi(root, 's_beads/mat', 0, 0, function () { return mat('beads'); });
+    for (i = 0; i < 3; i++) {
+      cx = 100 + i * 60; cy = cordY(cx) + 6;
+      if (i >= beadN) {
+        spritePixi(root, 's_beads/ring', cx - 8, cy - 8, function () {
+          var c = mkCv(17, 17); ring(c.getContext('2d'), 8, 8, 7); return c;
+        });
+        continue;
+      }
+      rx = 6; ry = 6;
+      if (beadAnim && beadAnim.i === i && !calm()) {
+        el = nowMs() - beadAnim.t;
+        if (el < 70) { rx = 7; ry = 5; } else if (el < 140) { rx = 6; ry = 6; cy -= 1; } else beadAnim = null;
+      }
+      (function (bi, brx, bry, bcx, bcy) {
+        spritePixi(root, 's_beads/bead/' + bi + '/' + brx + 'x' + bry, bcx - brx - 2, bcy - bry - 2, function () {
+          var c = mkCv(brx * 2 + 4, bry * 2 + 4); bead(c.getContext('2d'), brx + 2, bry + 2, brx, bry, RAMPS[bi]); return c;
+        });
+      })(i, rx, ry, cx, cy);
+    }
+    gfx.present('s_beads', beadUi.cv);
+  }
   function beadPaint() {
     if (!beadUi || !beadUi.g) return;
+    if (NEU.gfx && NEU.gfx.on('s_beads')) { beadPaintPixi(); return; }
     var g = beadUi.g, i, cx, cy, f, rx = 6, ry = 6, el;
     g.drawImage(mat('beads'), 0, 0);
     for (i = 0; i < 3; i++) {
@@ -376,10 +413,11 @@
         removeEventListener('keydown', beadKey);
       };
       addEventListener('keydown', beadKey);
-      beadPaint();
       if (NEU.kernel.current() !== 's_beads') NEU.kernel.push('s_beads');
+      beadPaint();
     },
     close: beadClose,
+    snapshot: function () { return NEU.gfx && NEU.gfx.mounted === 's_beads' ? NEU.gfx.snapshot() : (beadUi ? beadUi.cv : null); },
     running: function () { return beadsOn; },
     tick: function () { if (beadsOn) beadPaint(); }
   });
@@ -387,6 +425,7 @@
   var shellOn = false, shellSel = 0, shellUi = null, shellOff = null;
   function shellClose() {
     shellOn = false;
+    if (NEU.gfx) NEU.gfx.release('s_shells');
     if (NEU.activeMinigame === 's_shells') NEU.activeMinigame = null;
     if (shellOff) shellOff();
     shellOff = null;
@@ -394,8 +433,35 @@
     shellUi = null;
     if (NEU.kernel && NEU.kernel.current() === 's_shells') NEU.kernel.pop();
   }
+  function shellPaintPixi() {
+    if (!shellUi || !shellUi.cv) return;
+    var gfx = NEU.gfx, pixi = gfx.pixi, root = gfx.root('s_shells'), i, cx, up, t;
+    root.removeChildren().forEach(function (child) { child.destroy({ children: true }); });
+    spritePixi(root, 's_shells/mat', 0, 0, function () { return mat('shells'); });
+    spritePixi(root, 's_shells/pea', 155, 113, function () {
+      var c = mkCv(11, 11); pea(c.getContext('2d'), 5, 5); return c;
+    });
+    t = calm() ? 0 : ((nowMs() / 300) | 0) & 1;
+    for (i = 0; i < 3; i++) {
+      cx = 80 + i * 80;
+      up = i === shellSel ? 6 + t : 0;
+      (function (scx, sup) {
+        spritePixi(root, 's_shells/cowrie/' + sup, scx - 15, 78, function () {
+          var c = mkCv(30, 32); cowrie(c.getContext('2d'), 15, 18, sup); return c;
+        });
+      })(cx, up);
+      if (i === shellSel) {
+        var cur = new pixi.Graphics();
+        cur.rect(cx - 5, 62 - t, 11, 1).rect(cx - 4, 63 - t, 9, 1).rect(cx - 3, 64 - t, 7, 1).rect(cx - 1, 65 - t, 3, 1).fill(INKC);
+        cur.rect(cx - 4, 62 - t, 9, 1).rect(cx - 3, 63 - t, 7, 1).rect(cx - 2, 64 - t, 5, 1).rect(cx, 65 - t, 1, 1).fill('#FFE35A');
+        root.addChild(cur);
+      }
+    }
+    gfx.present('s_shells', shellUi.cv);
+  }
   function shellPaint() {
     if (!shellUi || !shellUi.g) return;
+    if (NEU.gfx && NEU.gfx.on('s_shells')) { shellPaintPixi(); return; }
     var g = shellUi.g, i, cx, up, t;
     g.drawImage(mat('shells'), 0, 0);
     t = calm() ? 0 : ((nowMs() / 300) | 0) & 1;
@@ -431,10 +497,11 @@
       shellUi = mount('sShells', keyName('a') + ' ' + keyName('d') + ' ' + keyName('z'));
       shellOff = function () { removeEventListener('keydown', shellKey); };
       addEventListener('keydown', shellKey);
-      shellPaint();
       if (NEU.kernel.current() !== 's_shells') NEU.kernel.push('s_shells');
+      shellPaint();
     },
     close: shellClose,
+    snapshot: function () { return NEU.gfx && NEU.gfx.mounted === 's_shells' ? NEU.gfx.snapshot() : (shellUi ? shellUi.cv : null); },
     running: function () { return shellOn; },
     tick: function () { if (shellOn) shellPaint(); }
   });
@@ -443,6 +510,7 @@
   function windClose() {
     windOn = false;
     windHeld = false;
+    if (NEU.gfx) NEU.gfx.release('s_wind');
     if (NEU.activeMinigame === 's_wind') NEU.activeMinigame = null;
     if (windOff) windOff();
     windOff = null;
@@ -450,8 +518,30 @@
     windUi = null;
     if (NEU.kernel && NEU.kernel.current() === 's_wind') NEU.kernel.pop();
   }
+  function windPaintPixi() {
+    if (!windUi || !windUi.cv) return;
+    var gfx = NEU.gfx, pixi = gfx.pixi, root = gfx.root('s_wind'), G = grass(), len, x, y, pose;
+    root.removeChildren().forEach(function (child) { child.destroy({ children: true }); });
+    len = Math.max(0, Math.min(220, (windCharge / 1.5) * 220)) | 0;
+    pose = calm() ? 0 : ((nowMs() / 300) | 0);
+    spritePixi(root, 's_wind/mat', 0, 0, function () { return mat('wind'); });
+    spritePixi(root, 's_wind/grass/0/' + (pose & 3), 26, 121, function () { return G[0][pose & 3]; });
+    var ribbon = new pixi.Graphics();
+    for (x = 0; x < len; x += 4) {
+      y = 66 + (calm() ? 0 : [0, 1, 2, 1][((x >> 2) + pose) & 3]) * (x > 8 ? 1 : 0);
+      ribbon.rect(45 + x, y - 1, 4, 6).fill(INKC);
+      ribbon.rect(45 + x, y, 4, 2).fill('#E85A5A');
+      ribbon.rect(45 + x, y + 2, 4, 2).fill('#C4323A');
+    }
+    if (len > 6) ribbon.rect(45 + len, y + 1, 1, 2).fill(INKC);
+    root.addChild(ribbon);
+    spritePixi(root, 's_wind/grass/1/' + ((pose + 1) & 3), 26, 124, function () { return G[1][(pose + 1) & 3]; });
+    spritePixi(root, 's_wind/grass/2/' + ((pose + 2) & 3), 26, 126, function () { return G[2][(pose + 2) & 3]; });
+    gfx.present('s_wind', windUi.cv);
+  }
   function windPaint() {
     if (!windUi || !windUi.g) return;
+    if (NEU.gfx && NEU.gfx.on('s_wind')) { windPaintPixi(); return; }
     var g = windUi.g, G = grass(), v, l, len, x, y, pose;
     len = Math.max(0, Math.min(220, (windCharge / 1.5) * 220)) | 0;
     pose = calm() ? 0 : ((nowMs() / 300) | 0);
@@ -486,10 +576,11 @@
       };
       addEventListener('keydown', windKey);
       addEventListener('keyup', windKey);
-      windPaint();
       if (NEU.kernel.current() !== 's_wind') NEU.kernel.push('s_wind');
+      windPaint();
     },
     close: windClose,
+    snapshot: function () { return NEU.gfx && NEU.gfx.mounted === 's_wind' ? NEU.gfx.snapshot() : (windUi ? windUi.cv : null); },
     running: function () { return windOn; },
     tick: function (dt) {
       if (!windOn) return;
@@ -1174,11 +1265,57 @@
     NEU.house.state.t = spiralT;
     NEU.house.state.on = spiralOn;
   }
+  var spiralPixiIds = new WeakMap(), spiralPixiNext = 0;
+  function spiralPaintPixi(st) {
+    var gfx = NEU.gfx, pixi = gfx.pixi, root = gfx.root('x_spiral');
+    root.removeChildren().forEach(function (child) { child.destroy({ children: true }); });
+    var gNode = new pixi.Graphics();
+    var flushed = false;
+    function flushRects() {
+      if (flushed) return;
+      root.addChild(gNode);
+      flushed = true;
+    }
+    var pg: any = {
+      canvas: spiralUi.cv, fillStyle: '#000000', globalAlpha: 1, imageSmoothingEnabled: false,
+      fillRect: function (x, y, w, h) {
+        if (!w || !h) return;
+        if (flushed) { gNode = new pixi.Graphics(); flushed = false; }
+        gNode.rect(x, y, w, h).fill({ color: pg.fillStyle, alpha: pg.globalAlpha });
+      },
+      drawImage: function (cv) {
+        var args = Array.prototype.slice.call(arguments, 1), sx = 0, sy = 0, sw = cv.width, sh = cv.height, x, y, w, h;
+        if (!sw || !sh) return;
+        if (args.length === 2) { x = args[0]; y = args[1]; w = sw; h = sh; }
+        else if (args.length === 4) { x = args[0]; y = args[1]; w = args[2]; h = args[3]; }
+        else { sx = args[0]; sy = args[1]; sw = args[2]; sh = args[3]; x = args[4]; y = args[5]; w = args[6]; h = args[7]; }
+        flushRects();
+        var id = spiralPixiIds.get(cv);
+        if (!id) { id = ++spiralPixiNext; spiralPixiIds.set(cv, id); }
+        var texture = gfx.texture('x_spiral/img/' + id + '/' + [sx, sy, sw, sh].join('/'), function () {
+          var c = mkCv(sw, sh); c.getContext('2d').drawImage(cv, sx, sy, sw, sh, 0, 0, sw, sh); return c;
+        });
+        texture.source.scaleMode = 'nearest';
+        var sprite = new pixi.Sprite(texture);
+        sprite.position.set(x, y); sprite.width = w; sprite.height = h; sprite.alpha = pg.globalAlpha;
+        root.addChild(sprite);
+      }
+    };
+    if (NEU.exoLook && NEU.exoLook.paintSpiral) NEU.exoLook.paintSpiral(pg, st);
+    else {
+      pg.fillStyle = '#FF00FF';
+      pg.fillRect(0, 0, 160, 96);
+    }
+    flushRects();
+    if (st.parallax) NEU.house.state.parallax = st.parallax;
+    gfx.present('x_spiral', spiralUi.cv);
+  }
   function spiralPaint() {
     var st;
     spiralSync();
     if (!spiralUi || !spiralUi.g) return;
     st = { climb: spiralStep, face: spiralFace(), t: spiralT };
+    if (NEU.gfx && NEU.gfx.on('x_spiral')) { spiralPaintPixi(st); return; }
     if (NEU.exoLook && NEU.exoLook.paintSpiral) NEU.exoLook.paintSpiral(spiralUi.g, st);
     else {
       spiralUi.g.fillStyle = '#FF00FF';
@@ -1188,6 +1325,7 @@
   }
   function spiralClose() {
     spiralOn = false;
+    if (NEU.gfx) NEU.gfx.release('x_spiral');
     if (NEU.activeMinigame === 'x_spiral') NEU.activeMinigame = null;
     if (spiralOff) spiralOff();
     spiralOff = null;
@@ -1255,6 +1393,7 @@
   if (NEU.kernel) NEU.kernel.register('x_spiral', {
     open: spiralOpen,
     close: spiralClose,
+    snapshot: function () { return NEU.gfx && NEU.gfx.mounted === 'x_spiral' ? NEU.gfx.snapshot() : (spiralUi ? spiralUi.cv : null); },
     running: function () { return spiralOn; },
     tick: function (dt) { NEU.house.step(dt); }
   });

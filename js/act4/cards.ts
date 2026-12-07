@@ -754,7 +754,111 @@
     }
   }
 
+  var pixiCanvasIds = new WeakMap(), pixiCanvasNext = 0;
+  function drawPixi() {
+    var gfx = NEU.gfx, pixi = gfx.pixi, root = gfx.root('cards'), old = ctx;
+    var matrix = new DOMMatrix(), stack = [], path = null;
+    root.removeChildren().forEach(function (child) { child.destroy({ children: true }); });
+    var paint: any = {
+      fillStyle: '#000000', strokeStyle: '#000000', globalAlpha: 1, lineWidth: 1,
+      font: '16px "Determination Mono"', imageSmoothingEnabled: false,
+      save: function () {
+        stack.push({
+          matrix: matrix, fillStyle: paint.fillStyle, strokeStyle: paint.strokeStyle,
+          globalAlpha: paint.globalAlpha, lineWidth: paint.lineWidth, font: paint.font
+        });
+        matrix = DOMMatrix.fromMatrix(matrix);
+      },
+      restore: function () {
+        var st = stack.pop();
+        if (!st) return;
+        matrix = st.matrix; paint.fillStyle = st.fillStyle; paint.strokeStyle = st.strokeStyle;
+        paint.globalAlpha = st.globalAlpha; paint.lineWidth = st.lineWidth; paint.font = st.font;
+      },
+      translate: function (x, y) { matrix.translateSelf(x, y); },
+      rotate: function (a) { matrix.rotateSelf(a * 180 / Math.PI); },
+      getTransform: function () { return matrix; },
+      fillRect: function (x, y, w, h) {
+        if (!w || !h) return;
+        var shape = new pixi.Graphics().rect(x, y, w, h).fill({ color: paint.fillStyle, alpha: paint.globalAlpha });
+        shape.setFromMatrix(new pixi.Matrix(matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f));
+        root.addChild(shape);
+      },
+      beginPath: function () { path = null; },
+      arc: function (x, y, r) { path = { x: x, y: y, r: r }; },
+      stroke: function () {
+        if (!path) return;
+        var shape = new pixi.Graphics().circle(path.x, path.y, path.r)
+          .stroke({ color: paint.strokeStyle, alpha: paint.globalAlpha, width: paint.lineWidth });
+        shape.setFromMatrix(new pixi.Matrix(matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f));
+        root.addChild(shape);
+      },
+      drawImage: function (cv, x, y, w, h) {
+        if (!cv || !cv.width || !cv.height) return;
+        var id = pixiCanvasIds.get(cv);
+        if (!id) { id = ++pixiCanvasNext; pixiCanvasIds.set(cv, id); }
+        var texture = gfx.texture('cards/img/' + id, function () { return cv; });
+        texture.source.scaleMode = 'nearest';
+        var sprite = new pixi.Sprite(texture);
+        sprite.position.set(x, y);
+        if (w !== undefined && h !== undefined) { sprite.width = w; sprite.height = h; }
+        sprite.alpha = paint.globalAlpha;
+        var group = new pixi.Container();
+        group.setFromMatrix(new pixi.Matrix(matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f));
+        group.addChild(sprite);
+        root.addChild(group);
+      },
+      measureText: function (s) {
+        old.font = paint.font;
+        return old.measureText(s);
+      },
+      fillText: function (s, x, y, maxW) {
+        var str = String(s), font = paint.font, fill = paint.fillStyle;
+        old.font = font;
+        var m = old.measureText ? old.measureText(str) : null;
+        var szMatch = /(\d+(?:\.\d+)?)px/.exec(font);
+        var sz = szMatch ? parseFloat(szMatch[1]) : 16;
+        var asc = Math.ceil((m && m.actualBoundingBoxAscent) || sz);
+        var desc = Math.ceil((m && m.actualBoundingBoxDescent) || sz * 0.35);
+        var rawW = (m && m.width) ? m.width : sz * str.length;
+        var w = Math.max(1, Math.ceil(maxW !== undefined ? Math.min(rawW, maxW) : rawW) + 4);
+        var h = Math.max(1, asc + desc + 4);
+        var key = 'cards/txt/' + font + '|' + fill + '|' + (maxW === undefined ? '' : maxW) + '|' + str;
+        var texture = gfx.texture(key, function () {
+          var c = document.createElement('canvas');
+          c.width = w; c.height = h;
+          var g = c.getContext('2d');
+          if (g) {
+            g.imageSmoothingEnabled = false;
+            g.font = font;
+            g.fillStyle = fill;
+            if (maxW !== undefined) g.fillText(str, 2, asc + 2, maxW);
+            else g.fillText(str, 2, asc + 2);
+          }
+          return c;
+        });
+        texture.source.scaleMode = 'nearest';
+        var sprite = new pixi.Sprite(texture);
+        sprite.position.set(x - 2, y - asc - 2);
+        sprite.alpha = paint.globalAlpha;
+        var group = new pixi.Container();
+        group.setFromMatrix(new pixi.Matrix(matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f));
+        group.addChild(sprite);
+        root.addChild(group);
+      }
+    };
+    ctx = paint;
+    try { drawCanvas(); } finally { ctx = old; }
+    gfx.present('cards', canvas);
+  }
+
   function draw() {
+    if (!ctx || !state) return;
+    if (NEU.gfx && NEU.gfx.on('cards')) { drawPixi(); return; }
+    drawCanvas();
+  }
+
+  function drawCanvas() {
     var w, h, sway, cx, i, n, pos, f, t, x, y, shook, a, sel, k, pp, ft;
     if (!ctx || !state) return;
     w = canvas.width || 640;
@@ -941,12 +1045,14 @@
     if (NEU.kernel && NEU.kernel.current && NEU.kernel.current() !== 'cards') return;
     if (losePending) return;
     if (state.over) { close(); e.preventDefault(); e.stopImmediatePropagation(); return; }
-    if (!canvas || !canvas.getBoundingClientRect) return;
-    r = canvas.getBoundingClientRect();
+    var el: any = (NEU.gfx && NEU.gfx.mounted === 'cards' && wrap) ? wrap.querySelector('canvas') : canvas;
+    if (!el || !el.getBoundingClientRect) return;
+    if (wrap && e.target !== el) return;
+    r = el.getBoundingClientRect();
     if (!r.width || !r.height) return;
-    s = Math.min(r.width / canvas.width, r.height / canvas.height);
-    ox = (r.width - canvas.width * s) / 2;
-    oy = (r.height - canvas.height * s) / 2;
+    s = Math.min(r.width / el.width, r.height / el.height);
+    ox = (r.width - el.width * s) / 2;
+    oy = (r.height - el.height * s) / 2;
     x = (e.clientX - r.left - ox) / s;
     y = (e.clientY - r.top - oy) / s;
     if (y < 344 || y > 464) return;
@@ -963,7 +1069,8 @@
   }
 
   window.addEventListener('keydown', onKey, true);
-  if (canvas && canvas.addEventListener) canvas.addEventListener('click', onClick, true);
+  var clickHost: any = wrap || canvas;
+  if (clickHost && clickHost.addEventListener) clickHost.addEventListener('click', onClick, true);
 
   NEU.cards = {
     open: open,

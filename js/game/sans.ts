@@ -50,6 +50,11 @@
      calm motion on their device and no sound they had never asked to lose. */
   function hush() { return !!(NEU.settings && NEU.settings.muted); }
   var CARRY   = matchMedia('(pointer: coarse)').matches;   // tap-to-carry
+  var is2DForced = new URLSearchParams(location.search).get('gfx') === '2d';
+  function pageGfx() { return !is2DForced && NEU.pageGfx ? NEU.pageGfx : null; }
+  function sceneMounted() {
+    return document.body.classList.contains('is-playing') || !!(NEU.kernel && NEU.kernel.current());
+  }
 
   /* ── scene timers (F4) ──────────────────────────────────────────
      A timer set in one room of the bedroom loop is a promise about the
@@ -575,11 +580,11 @@
      dies, so nothing runs between bursts. */
   var pcv  = document.getElementById('sansParts');
   var pctx = (pcv && pcv.getContext) ? pcv.getContext('2d') : null;
-  var parts = [], praf = 0, plast = 0;
+  var parts = [], praf = 0, plast = 0, partsGfx: any = null;
   var PAL = ['#3FBF6F', '#7CE07C', '#C9A227', '#EFEBE4'];
 
   function burst(more?) {
-    if (!pctx || calm()) return;
+    if (!pcv || (!pctx && !pageGfx()) || calm()) return;
     var cx = pcv.width / 2, cy = pcv.height / 2;
     if (!more) parts = [];
     for (var i = 0; i < 26; i++) {
@@ -597,9 +602,39 @@
   }
 
   function pstep(now) {
+    if (sceneMounted()) {
+      plast = now;
+      praf = requestAnimationFrame(pstep);
+      return;
+    }
     var dt = Math.min(0.05, (now - plast) / 1000); plast = now;
-    pctx.clearRect(0, 0, pcv.width, pcv.height);
+    var pg = pageGfx();
     var alive = 0;
+    if (pg) {
+      if (pctx && pctx.globalCompositeOperation !== 'copy') pctx.globalCompositeOperation = 'copy';
+      var stage = pg.stage('sansParts');
+      if (!partsGfx || partsGfx.destroyed || partsGfx.parent !== stage) {
+        stage.removeChildren();
+        partsGfx = new pg.pixi.Graphics();
+        stage.addChild(partsGfx);
+      }
+      partsGfx.clear();
+      for (var i = 0; i < parts.length; i++) {
+        var p = parts[i];
+        p.life += dt;
+        if (p.life >= p.max) continue;
+        alive++;
+        p.vy += 150 * dt;                    // gravity
+        p.vx *= 0.98; p.vy *= 0.98;          // drag
+        p.x += p.vx * dt; p.y += p.vy * dt;
+        partsGfx.rect(p.x | 0, p.y | 0, p.s, p.s).fill({ color: p.c, alpha: 1 - p.life / p.max });
+      }
+      pg.render('sansParts');
+      praf = alive ? requestAnimationFrame(pstep) : 0;
+      return;
+    }
+    if (!pctx) { praf = 0; return; }
+    pctx.clearRect(0, 0, pcv.width, pcv.height);
     for (var i = 0; i < parts.length; i++) {
       var p = parts[i];
       p.life += dt;
@@ -1305,17 +1340,178 @@
     fxc.beginPath(); fxc.arc(x, y, r, 0, Math.PI * 2); fxc.stroke();
   }
 
+  var keyGfx: any = null, keyGlowSprite: any = null, keyGlowTex: any = null;
+  function ensureKeyGlow(pg) {
+    if (keyGlowTex && !keyGlowTex.destroyed) return keyGlowTex;
+    var c = document.createElement('canvas');
+    c.width = c.height = 96;
+    var g = c.getContext('2d');
+    if (g && g.createRadialGradient) {
+      var gr = g.createRadialGradient(48, 48, 18, 48, 48, 42);
+      gr.addColorStop(0, 'rgba(124,224,124,0)');
+      gr.addColorStop(0.417, 'rgba(124,224,124,0.35)');
+      gr.addColorStop(0.5, 'rgba(124,224,124,0.65)');
+      gr.addColorStop(0.583, 'rgba(124,224,124,0.35)');
+      gr.addColorStop(1, 'rgba(124,224,124,0)');
+      g.fillStyle = gr;
+      g.fillRect(0, 0, 96, 96);
+    }
+    keyGlowTex = new pg.pixi.Texture({ source: new pg.pixi.CanvasSource({ resource: c }) });
+    return keyGlowTex;
+  }
+  function ensureKeyStage(pg) {
+    var stage = pg.stage('keyfx');
+    if (!keyGfx || keyGfx.destroyed || keyGfx.parent !== stage ||
+        !keyGlowSprite || keyGlowSprite.destroyed || keyGlowSprite.parent !== stage) {
+      stage.removeChildren();
+      keyGlowSprite = new pg.pixi.Sprite(ensureKeyGlow(pg));
+      keyGlowSprite.anchor.set(0.5);
+      keyGlowSprite.visible = false;
+      keyGfx = new pg.pixi.Graphics();
+      stage.addChild(keyGlowSprite);
+      stage.addChild(keyGfx);
+    }
+    if (fxc && fxc.globalCompositeOperation !== 'copy') fxc.globalCompositeOperation = 'copy';
+  }
+
+  function keyFxPixi(now, pg) {
+    ensureKeyStage(pg);
+    keyGfx.clear();
+    keyGlowSprite.visible = false;
+    fxDirty = true;
+
+    var d = !doorOpened && NEU.doorScreenPos ? NEU.doorScreenPos() : null;
+    var t = (now % 1100) / 1100; var sy = ky - scrollY;
+    var pn = performance.now();
+
+    /* (a) beacon: the door is the target while the key is in play */
+    if (d && kstate !== 'off') {
+      keyGfx.beginPath().circle(d.x, d.y, d.r + 4).stroke({ color: 0xffd86b, width: 2, alpha: 0.35 });
+      if (!calm()) {
+        keyGfx.beginPath().circle(d.x, d.y, d.r + 4 + 18 * t).stroke({ color: 0xffd86b, width: 3, alpha: 0.85 * (1 - t) });
+      }
+    }
+
+    /* (b) turn hint: door faces away, so draw a dashed arrow over the cube */
+    if (!d && !doorOpened && (kstate === 'held' || kstate === 'carry') && NEU.heroT >= 0.25) {
+      var gl = document.getElementById('glassCanvas');
+      var r = gl ? gl.getBoundingClientRect() : null;
+      if (r && r.width > 0 && r.height > 0 && r.right > 0 && r.left < innerWidth && r.bottom > 0 && r.top < innerHeight) {
+        var cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+        var R = 0.32 * Math.min(r.width, r.height);
+        var a0 = -0.15 * Math.PI;
+        var a1 = -0.85 * Math.PI;
+        var px = cx + R * Math.cos(a1), py = cy + R * Math.sin(a1);
+        var tx = Math.sin(a1), ty = -Math.cos(a1);
+        var nx = Math.cos(a1), ny = Math.sin(a1);
+        var totalLen = R * (a0 - a1);
+        var dashStep = 12, dashLen = 6;
+        var phase = ((now / 40) % dashStep + dashStep) % dashStep;
+        for (var ds = phase - dashStep; ds < totalLen; ds += dashStep) {
+          var s0 = Math.max(0, ds);
+          var s1 = Math.min(totalLen, ds + dashLen);
+          if (s1 <= s0) continue;
+          keyGfx.beginPath().arc(cx, cy, R, a0 - s0 / R, a0 - s1 / R, true)
+            .stroke({ color: 0xffd86b, width: 3, alpha: 0.6 });
+        }
+        keyGfx.beginPath()
+          .moveTo(px + tx * 12, py + ty * 12)
+          .lineTo(px + nx * 6, py + ny * 6)
+          .lineTo(px - nx * 6, py - ny * 6)
+          .closePath()
+          .fill({ color: 0xffd86b, alpha: 0.6 });
+      }
+    }
+
+    /* (c) speed ring, and the trajectory preview once the throw has force */
+    if (kstate === 'held') {
+      var v = heldVel(pn, kx, ky);
+      var sp = Math.hypot(v.vx, v.vy);
+      var k = Math.min(1, sp / THROW_MIN);
+      var col = k >= 1 ? '#7CE07C' : k > 0.44 ? '#C9A227' : '#8A8578';
+      if (k >= 1) {
+        keyGlowSprite.position.set(kx, sy);
+        keyGlowSprite.visible = true;
+        keyGfx.beginPath().circle(kx, sy, 30).stroke({ color: col, width: 4 });
+      } else if (k > 0) {
+        keyGfx.beginPath().arc(kx, sy, 30, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * k)
+          .stroke({ color: col, width: 4 });
+      }
+
+      if (sp > 420) {
+        var x = kx, y = sy, vx = v.vx, vy = v.vy;
+        var xs = [], ys = [], hit = false;
+        for (var i = 0; i < 16; i++) {
+          vy += GRAV / 30;
+          var nxp = x + vx / 30, nyp = y + vy / 30;
+          if (d && segDist(x, y, nxp, nyp, d.x, d.y) <= d.r + 20) hit = true;
+          x = nxp; y = nyp;
+          if (x < 0 || x > innerWidth || y < 0 || y > innerHeight) break;
+          xs.push(x); ys.push(y);
+        }
+        var dc = hit ? '#FFD86B' : col;
+        for (var j = 0; j < xs.length; j++) {
+          keyGfx.rect(xs[j] - 1.5, ys[j] - 1.5, 3, 3).fill({ color: dc, alpha: 0.9 - 0.7 * j / 15 });
+        }
+        if (hit && d && !calm()) {
+          keyGfx.beginPath().circle(d.x, d.y, d.r + 4 + 18 * t)
+            .stroke({ color: 0xffd86b, width: 3, alpha: Math.min(1, 1.7 * (1 - t)) });
+        }
+      }
+    }
+
+    /* (d) sparkles while the key is near the door */
+    if (d && kstate !== 'off' && Math.hypot(kx - d.x, sy - d.y) < 260 &&
+        !calm() && !(NEU.juice && NEU.juice.noParticles) && fxSpark.length < 40) {
+      var ang = Math.random() * Math.PI * 2;
+      fxSpark.push({ x: d.x + Math.cos(ang) * d.r, y: d.y + Math.sin(ang) * d.r, vy: -30, life: 0.5 });
+    }
+    for (var s = fxSpark.length - 1; s >= 0; s--) {
+      var p = fxSpark[s];
+      keyGfx.rect(p.x, p.y, 2, 2).fill({ color: 0xffe9a8, alpha: Math.max(0, p.life / 0.5) });
+      p.life -= 1 / 60; p.y += p.vy / 60;
+      if (p.life <= 0) fxSpark.splice(s, 1);
+    }
+
+    /* (e) impact flash: red for a slow touch, gold for a landed blow */
+    if (fxFlash) {
+      var e = (pn - fxFlash.t) / 380;
+      if (e >= 1) fxFlash = null;
+      else {
+        keyGfx.beginPath().circle(fxFlash.x, fxFlash.y, fxFlash.r + 30 * e)
+          .stroke({ color: fxFlash.c, width: 5, alpha: 1 - e });
+      }
+    }
+
+    pg.render('keyfx');
+  }
+
   /* One overlay canvas for everything the key does on screen. Early-outs
      with no draw calls while there is nothing to show. */
   function keyFx(now) {
+    if (sceneMounted()) return;
+    var pg = pageGfx();
     if (fxEl.width !== innerWidth || fxEl.height !== innerHeight) {
       fxEl.width = innerWidth; fxEl.height = innerHeight; fxDirty = false;
+      if (fxc && pg) fxc.globalCompositeOperation = 'copy';
     }
     var live = hasKey && (kstate === 'held' || kstate === 'carry' || kstate === 'thrown' || kstate === 'fall') || fxFlash || fxSpark.length;
     if (!live) {
-      if (fxDirty) { fxc.clearRect(0, 0, fxEl.width, fxEl.height); fxDirty = false; }
+      if (fxDirty) {
+        if (pg) {
+          ensureKeyStage(pg);
+          keyGfx.clear();
+          keyGlowSprite.visible = false;
+          pg.render('keyfx');
+        } else if (fxc) {
+          fxc.clearRect(0, 0, fxEl.width, fxEl.height);
+        }
+        fxDirty = false;
+      }
       return;
     }
+    if (pg) { keyFxPixi(now, pg); return; }
+    if (!fxc) return;
     fxc.clearRect(0, 0, fxEl.width, fxEl.height); fxDirty = true;
 
     var d = !doorOpened && NEU.doorScreenPos ? NEU.doorScreenPos() : null;

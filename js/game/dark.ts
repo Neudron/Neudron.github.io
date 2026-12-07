@@ -143,17 +143,20 @@
       : P.side === 1 ? dx > 0 && Math.abs(dy) <= dx : dx < 0 && Math.abs(dy) <= -dx;
   }
   /* the cyan gap side: a bar along one side of the square, optional 8 px corner blocks */
-  function pulseGap(side, cx, cy, hs, t, corners) {
+  function pulseGapRects(side, cx, cy, hs, t, corners, emit) {
     var x0 = cx - hs, y0 = cy - hs, s = hs * 2, bx = x0, by = y0, bw = s, bh = t, horiz = side === 0 || side === 2;
     if (side === 2) by = cy + hs - t;
     else if (side === 1) { bx = cx + hs - t; bw = t; bh = s; }
     else if (side === 3) { bw = t; bh = s; }
-    ctx.fillStyle = CYAN;
-    ctx.fillRect(bx, by, bw, bh);
+    emit(bx, by, bw, bh);
     if (corners) {
-      ctx.fillRect(horiz ? x0 : bx, horiz ? by : y0, 8, 8);
-      ctx.fillRect(horiz ? x0 + s - 8 : bx, horiz ? by : y0 + s - 8, 8, 8);
+      emit(horiz ? x0 : bx, horiz ? by : y0, 8, 8);
+      emit(horiz ? x0 + s - 8 : bx, horiz ? by : y0 + s - 8, 8, 8);
     }
+  }
+  function pulseGap(side, cx, cy, hs, t, corners) {
+    ctx.fillStyle = CYAN;
+    pulseGapRects(side, cx, cy, hs, t, corners, function (x, y, w, h) { ctx.fillRect(x, y, w, h); });
   }
 
   /* D3: 'tele' 600 ms before every 'dark' (torch at 34 px for 1.2 s, each 7 s) */
@@ -478,10 +481,13 @@
   /* a lamp or sweeper this far off the screen is not drawn */
   function far(x, y, w, h) { return x < -170 || x > w + 170 || y < -170 || y > h + 170; }
   /* hollow square at screen point (x,y), half-size hs, bar thickness t */
-  function frame(x, y, hs, t) {
+  function frameRects(x, y, hs, t, emit) {
     var s = hs * 2;
-    ctx.fillRect(x - hs, y - hs, s, t); ctx.fillRect(x - hs, y + hs - t, s, t);
-    ctx.fillRect(x - hs, y - hs, t, s); ctx.fillRect(x + hs - t, y - hs, t, s);
+    emit(x - hs, y - hs, s, t); emit(x - hs, y + hs - t, s, t);
+    emit(x - hs, y - hs, t, s); emit(x + hs - t, y - hs, t, s);
+  }
+  function frame(x, y, hs, t) {
+    frameRects(x, y, hs, t, function (rx, ry, rw, rh) { ctx.fillRect(rx, ry, rw, rh); });
   }
 
   /* D5/D6: shockwave; oldest drops at 8 */
@@ -511,7 +517,444 @@
     return LANDMARKS[2];
   }
 
+  var pixiMasked = null;
+  var pixiCanvasIds = new WeakMap(), pixiNextId = 0;
+  function pixi2d(container) {
+    var gfx = NEU.gfx, pixi = gfx.pixi;
+    var matrix = new DOMMatrix(), stack = [], path = null;
+    var c: any = {
+      fillStyle: '#000000', strokeStyle: '#000000', globalAlpha: 1, lineWidth: 1,
+      imageSmoothingEnabled: false,
+      save: function () {
+        stack.push({ m: matrix, f: c.fillStyle, s: c.strokeStyle, a: c.globalAlpha, lw: c.lineWidth });
+        matrix = DOMMatrix.fromMatrix(matrix);
+      },
+      restore: function () {
+        var st = stack.pop();
+        if (!st) return;
+        matrix = st.m; c.fillStyle = st.f; c.strokeStyle = st.s; c.globalAlpha = st.a; c.lineWidth = st.lw;
+      },
+      translate: function (x, y) { matrix.translateSelf(x, y); },
+      scale: function (sx, sy) { matrix.scaleSelf(sx, sy); },
+      rotate: function (a) { matrix.rotateSelf(a * 180 / Math.PI); },
+      fillRect: function (x, y, w, h) {
+        if (!w || !h) return;
+        var shape = new pixi.Graphics().rect(x, y, w, h).fill({ color: c.fillStyle, alpha: c.globalAlpha });
+        shape.setFromMatrix(new pixi.Matrix(matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f));
+        container.addChild(shape);
+      },
+      beginPath: function () { path = null; },
+      arc: function (x, y, r) { path = { x: x, y: y, r: r }; },
+      stroke: function () {
+        if (!path) return;
+        var shape = new pixi.Graphics().circle(path.x, path.y, path.r).stroke({ color: c.strokeStyle, alpha: c.globalAlpha, width: c.lineWidth });
+        shape.setFromMatrix(new pixi.Matrix(matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f));
+        container.addChild(shape);
+      },
+      drawImage: function (img, x, y, w, h) {
+        if (!img || !img.width || !img.height) return;
+        var id = pixiCanvasIds.get(img);
+        if (id === undefined) { id = ++pixiNextId; pixiCanvasIds.set(img, id); }
+        var tex = gfx.texture('dark/tmp/' + id, function () { return img; });
+        tex.source.scaleMode = 'nearest';
+        var sp = new pixi.Sprite(tex);
+        sp.position.set(x, y);
+        if (w !== undefined && h !== undefined) { sp.width = w; sp.height = h; }
+        sp.alpha = c.globalAlpha;
+        var grp = new pixi.Container();
+        grp.setFromMatrix(new pixi.Matrix(matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f));
+        grp.addChild(sp);
+        container.addChild(grp);
+      }
+    };
+    return c;
+  }
+  function drawFigurePixi(parent, sx, sy) {
+    if (NEU.sheetDrawPixi && NEU.sheetDrawPixi(parent, 'youWalk', sx, sy,
+        { frame: walkFrame(walked, moving), col: COL[face], scale: 2 })) {
+      var added = parent.children[parent.children.length - 1];
+      if (added && added.children && added.children[0] && added.children[0].texture)
+        added.children[0].texture.source.scaleMode = 'nearest';
+      return;
+    }
+    if (NEU.engine && NEU.engine.drawPlayer) NEU.engine.drawPlayer(pixi2d(parent), sx, sy, face, walked, moving, false, 2);
+  }
+  function drawPlayerPixi(parent, sx, sy) {
+    var pk = (performance.now() - popAt) / 300;
+    if (mode === 'walk' || pk < 0 || pk >= 1 || !NEU.juice) return drawFigurePixi(parent, sx, sy);
+    var sc = NEU.juice.pop(pk, 0.35);
+    var group = new NEU.gfx.pixi.Container();
+    group.position.set(sx, sy);
+    group.scale.set(sc.sx, sc.sy);
+    parent.addChild(group);
+    drawFigurePixi(group, 0, 0);
+  }
+  function drawDashedPixi(g, x0, y0, x1, y1, dash, gap, width, col, alpha, offset) {
+    var dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy);
+    if (len <= 0) return;
+    var ux = dx / len, uy = dy / len, step = dash + gap;
+    var d = -(((offset || 0) % step + step) % step);
+    while (d < len) {
+      var a = Math.max(0, d), b = Math.min(len, d + dash);
+      if (b > a) g.moveTo(x0 + ux * a, y0 + uy * a).lineTo(x0 + ux * b, y0 + uy * b);
+      d += step;
+    }
+    g.stroke({ color: col, width: width, alpha: alpha });
+  }
+  function drawRingsPixi(g, now, camX, camY, wm) {
+    for (var i = rings.length - 1; i >= 0; i--) {
+      var R = rings[i], k = (now - R.t0) / R.dur;
+      if (k >= 1) { rings.splice(i, 1); continue; }
+      if (k < 0 || !!R.s !== wm) continue;
+      var r = R.r0 + (R.r1 - R.r0) * (1 - Math.pow(1 - k, 3));
+      var al = 1 - k;
+      frameRects((R.s ? R.x : R.x - camX) | 0, (R.s ? R.y : R.y - camY) | 0, r | 0, 3, function (rx, ry, rw, rh) {
+        if (rw > 0 && rh > 0) g.rect(rx, ry, rw, rh).fill({ color: R.col, alpha: al });
+      });
+    }
+  }
+  function drawMeterPixi(stage, now, w) {
+    var mw = Math.min(240, w - 200), mx = ((w - mw) / 2) | 0, my = 14;
+    if (mw <= 0) return;
+    var calm = !!(NEU.motion && NEU.motion.reduced && NEU.motion.reduced());
+    var SEG = [0.40, 0.25, 0.20, 0.15], kk = 0, acc = 0, i, sx, sw, col;
+    if (endless) {
+      var EB = [[0, 150], [150, 350], [350, 600], [600, 1000]], e = EB[phase], m = walked / 8;
+      kk = Math.min(1, Math.max(0, (m - e[0]) / (e[1] - e[0])));
+    } else if (phase < 3) {
+      var sb = [[0, 0.45], [0.45, 0.75], [0.75, 1]], b = sb[phase], rt = routeT();
+      kk = Math.min(1, Math.max(0, (rt - b[0]) / (b[1] - b[0])));
+    } else kk = Math.min(1, talks / 4);
+    var g = new NEU.gfx.pixi.Graphics();
+    for (i = 0; i < 4; i++) {
+      sx = mx + mw * acc + 2; sw = mw * SEG[i] - 4; col = PH_COL[i]; acc += SEG[i];
+      if (sw <= 0) continue;
+      if (i < phase) { g.rect(sx, my, sw, 8).fill({ color: col, alpha: 0.9 }); continue; }
+      g.rect(sx, my, sw, 8).fill({ color: INK, alpha: 1 });
+      if (i > phase) {
+        if (sw > 2) g.rect(sx + 1, my + 1, sw - 2, 6).stroke({ color: col, width: 2, alpha: 0.35 });
+        continue;
+      }
+      if (sw * kk > 0) g.rect(sx, my, sw * kk, 8).fill({ color: col, alpha: 0.9 });
+      if (!calm) g.rect(sx, my, sw, 1).fill({ color: '#FFFFFF', alpha: 0.5 + 0.3 * Math.sin(now / 200) });
+      var tx = sx + sw * kk;
+      g.poly([tx - 3, my + 12, tx + 3, my + 12, tx, my + 18]).fill({ color: PH_COL[phase], alpha: 1 });
+    }
+    var fk = (now - phaseAt) / 400;
+    if (fk >= 0 && fk < 1) {
+      var fal = 1 - fk;
+      frameRects(mx + mw / 2, my + 4, mw / 2 + 4, 2, function (rx, ry, rw, rh) {
+        g.rect(rx, ry, rw, rh).fill({ color: PH_COL[phase], alpha: fal });
+      });
+    }
+    stage.addChild(g);
+  }
+  function promptPixi(stage, x, y, col?) {
+    var gfx = NEU.gfx, pixi = gfx.pixi;
+    var color = col || CYAN;
+    var key = (NEU.keys ? NEU.keys.label('z') : 'z').toUpperCase();
+    var compact = !!(NEU.glyph && NEU.glyph.compact());
+    var tex = gfx.texture('dark/prompt/' + color + '/' + key + '/' + (compact ? 1 : 0), function () {
+      var c = document.createElement('canvas');
+      c.width = 200; c.height = 40;
+      var g = c.getContext('2d');
+      if (g) {
+        g.fillStyle = color;
+        g.font = '16px "Determination Mono","Pixelify Sans",monospace';
+        g.textAlign = 'center';
+        var cx = 100, cy = 26;
+        if (compact) {
+          g.strokeStyle = color;
+          var width = Math.ceil(g.measureText(key).width) + 8;
+          g.strokeRect(Math.round(cx - width / 2), Math.round(cy - 16), width, 20);
+          g.fillText(key, cx, cy);
+        } else g.fillText('press ' + key, cx, cy);
+      }
+      return c;
+    });
+    tex.source.scaleMode = 'nearest';
+    var sp = new pixi.Sprite(tex);
+    sp.position.set(Math.round(x - 100), Math.round(y - 26));
+    stage.addChild(sp);
+  }
+  function drawPixi(now) {
+    var gfx = NEU.gfx, pixi = gfx.pixi, stage = gfx.root('dark');
+    var w = innerWidth, h = innerHeight;
+    if (pixiMasked) { pixiMasked.mask = null; pixiMasked = null; }
+    stage.removeChildren().forEach(function (child) { child.destroy({ children: true }); });
+    var shook = NEU.juice ? NEU.juice.begin(ctx, w, h) : false;
+    var tr = ctx.getTransform();
+    var world = new pixi.Container();
+    world.setFromMatrix(new pixi.Matrix(tr.a, tr.b, tr.c, tr.d, tr.e, tr.f));
+    stage.addChild(world);
+
+    if (mode === 'walk') {
+      var r = swRect();
+      var wg = new pixi.Graphics();
+      if (r && now < routeUntil) {
+        drawDashedPixi(wg, px, py, r.left + r.width / 2, r.top + r.height / 2, 5, 7, 2, '#D8C8FF', 0.68, 0);
+      }
+      if (r) {
+        var on = onSwitch(r);
+        var wal = on ? 0.9 : (0.34 + 0.12 * Math.sin(now / 380));
+        wg.rect((r.left - 8) | 0, (r.top - 8) | 0, (r.width + 16) | 0, 3).fill({ color: '#C9A227', alpha: wal });
+        wg.rect((r.left - 8) | 0, (r.bottom + 5) | 0, (r.width + 16) | 0, 3).fill({ color: '#C9A227', alpha: wal });
+        wg.rect((r.left - 8) | 0, (r.top - 8) | 0, 3, (r.height + 16) | 0).fill({ color: '#C9A227', alpha: wal });
+        wg.rect((r.right + 5) | 0, (r.top - 8) | 0, 3, (r.height + 16) | 0).fill({ color: '#C9A227', alpha: wal });
+        if (!on) {
+          var ins = NEU.motion && NEU.motion.reduced && NEU.motion.reduced() ? 0 : 2 - 2 * Math.cos(now * 2 * Math.PI / 700), mcx = r.left + r.width / 2, mcy = r.top + r.height / 2;
+          var mids = [[mcx, r.top - 8, 0, 1], [mcx, r.bottom + 8, 0, -1], [r.left - 8, mcy, 1, 0], [r.right + 8, mcy, -1, 0]];
+          for (var mi = 0; mi < 4; mi++) {
+            var M4 = mids[mi], bx4 = M4[0] + M4[2] * ins, by4 = M4[1] + M4[3] * ins;
+            wg.poly([bx4 + M4[2] * 6, by4 + M4[3] * 6, bx4 - M4[3] * 3, by4 + M4[2] * 3, bx4 + M4[3] * 3, by4 - M4[2] * 3]).fill({ color: '#C9A227', alpha: wal });
+          }
+        }
+      }
+      if (presence > 0) {
+        var calmW = !!(NEU.motion && NEU.motion.reduced && NEU.motion.reduced());
+        var ghostX = px - 74 + (calmW ? 0 : presence * 34);
+        wg.ellipse(ghostX, py - 4, 15 + 7 * presence, 28).fill({ color: '#8B78A8', alpha: 0.34 * presence });
+      }
+      world.addChild(wg);
+      var wrg = new pixi.Graphics();
+      wrg.blendMode = 'add';
+      drawRingsPixi(wrg, now, 0, 0, true);
+      world.addChild(wrg);
+      drawPlayerPixi(world, px | 0, py | 0);
+      if (NEU.juice) { NEU.juice.drawParts(pixi2d(world), 1 / 60); NEU.juice.end(ctx, shook); NEU.juice.overlay(ctx, w, h); }
+      if (onSwitch(r)) promptPixi(stage, px | 0, (py - 40) | 0);
+      gfx.present('dark', cv);
+      return;
+    }
+
+    var camX = px - w / 2, camY = py - h / 2;
+    if (endless) torch = Math.max(34, LIGHT - (walked / 8) * 0.08);
+    var bk = blackout(now), rad = Math.round(endless ? torch : LIGHT);
+    if (bk === 'dark') rad = 34;
+    else if (bk === 'tele') {
+      var BK = bkPer(), bs = ((now % BK - (BK - 600)) / 150) | 0;
+      rad = bs % 2 ? 96 : 132;
+      if (bs !== bkStep) { bkStep = bs; if (NEU.sfx && NEU.sfx.tick) NEU.sfx.tick(); }
+    }
+    if (!baked) bake();
+    var dx = (DOOR.x - camX) | 0, dy = (DOOR.y - camY) | 0;
+    var bx = w / 2 - rad, by = h / 2 - rad, bsize = 2 * rad;
+
+    var litGroup = new pixi.Container();
+    if (baked) {
+      var bakedTex = gfx.texture('dark/baked', function () { return baked; });
+      bakedTex.source.scaleMode = 'nearest';
+      var bSprite = new pixi.Sprite(bakedTex);
+      bSprite.position.set(Math.round(-camX), Math.round(-camY));
+      bSprite.scale.set(2, 2);
+      litGroup.addChild(bSprite);
+    }
+    if (!endless && talks >= LINES.length) {
+      litGroup.addChild(new pixi.Graphics().rect(dx + 12, dy + 12, DOOR.w - 24, DOOR.h - 18).fill(CYAN));
+    }
+    drawPlayerPixi(litGroup, (px - camX) | 0, (py - camY) | 0);
+    var maskTex = gfx.texture('dark/torch/' + rad, function () {
+      var c = document.createElement('canvas');
+      c.width = bsize; c.height = bsize;
+      var mg = c.getContext('2d');
+      if (mg) {
+        var gr = mg.createRadialGradient(rad, rad, 0, rad, rad, rad);
+        gr.addColorStop(0.00, 'rgba(255,255,255,1)');
+        gr.addColorStop(0.45, 'rgba(255,255,255,1)');
+        gr.addColorStop(0.46, 'rgba(255,255,255,0.72)');
+        gr.addColorStop(0.70, 'rgba(255,255,255,0.72)');
+        gr.addColorStop(0.71, 'rgba(255,255,255,0.34)');
+        gr.addColorStop(1.00, 'rgba(255,255,255,0)');
+        mg.fillStyle = gr;
+        mg.fillRect(0, 0, bsize, bsize);
+      }
+      return c;
+    });
+    var maskSprite = new pixi.Sprite(maskTex);
+    maskSprite.position.set(bx, by);
+    world.addChild(litGroup, maskSprite);
+    litGroup.setMask({ mask: maskSprite, channel: 'alpha' });
+    pixiMasked = litGroup;
+
+    var gNorm = new pixi.Graphics();
+    var calm = !!(NEU.motion && NEU.motion.reduced && NEU.motion.reduced());
+    var breathe = calm ? 0 : 0.045 * Math.sin(now / 420);
+    for (var m = 0; m < LANDMARKS.length; m++) {
+      var L = LANDMARKS[m];
+      if (m === 2 && endless) continue;
+      var gd = Math.hypot(px - L.x, py - L.y);
+      if (gd < LIGHT * 0.6) continue;
+      var fade = Math.min(1, 900 / gd) * (m === 1 && spent ? 0.3 : 1);
+      if (m === 2) {
+        gNorm.rect(dx - 8, dy - 8, DOOR.w + 16, DOOR.h + 16).fill({ color: L.col, alpha: Math.max(0, (0.16 + 0.08 * talks + breathe) * fade) });
+        continue;
+      }
+      var lx = (L.x - camX) | 0, ly = (L.y - camY - 42) | 0;
+      gNorm.rect(lx - 36, ly - 36, 72, 72).fill({ color: L.col, alpha: Math.max(0, (0.08 + breathe * 0.5) * fade) });
+      gNorm.rect(lx - 18, ly - 18, 36, 36).fill({ color: L.col, alpha: Math.max(0, (0.18 + breathe) * fade) });
+      gNorm.rect(lx - 4, ly - 4, 8, 8).fill({ color: L.col, alpha: Math.max(0.5, 0.9 * fade) });
+      if (m === 1 && (lit[1] || spent)) {
+        for (var pc = 0; pc < 3; pc++) {
+          var cx3 = lx - 14 + pc * 12, cy3 = ly + 10;
+          if (pc < charge) gNorm.rect(cx3, cy3, 6, 6).fill({ color: L.col, alpha: 1 });
+          else if (spent) gNorm.rect(cx3 + 0.5, cy3 + 0.5, 5, 5).stroke({ color: '#5a5378', width: 1, alpha: 1 });
+        }
+      }
+    }
+
+    if (!endless) {
+      for (var pi = 0; pi < LINES.length; pi++) {
+        var ppx = dx + 7 + pi * 16, ppy = dy - 27;
+        if (pi < talks) {
+          gNorm.rect(ppx, ppy, 10, 10).fill({ color: CYAN, alpha: 1 });
+          gNorm.rect(ppx + 3, ppy + 3, 4, 4).fill({ color: '#FFFFFF', alpha: 1 });
+        } else {
+          gNorm.rect(ppx + 1, ppy + 1, 8, 8).stroke({ color: '#5a5378', width: 2, alpha: 1 });
+        }
+      }
+      if (!through && near(DOOR)) {
+        var be = calm ? 0 : 2 + 2 * Math.sin(now * 2 * Math.PI / 600);
+        var bx0 = dx - 10 - be, by0 = dy - 10 - be, bx1 = dx + DOOR.w + 10 + be, by1 = dy + DOOR.h + 10 + be;
+        var bcol = (gauntQ > 0 || pulses.length > 0) ? '#5a5378' : CYAN;
+        gNorm.rect(bx0, by0, 12, 3).rect(bx0, by0, 3, 12)
+          .rect(bx1 - 12, by0, 12, 3).rect(bx1 - 3, by0, 3, 12)
+          .rect(bx0, by1 - 3, 12, 3).rect(bx0, by1 - 12, 3, 12)
+          .rect(bx1 - 12, by1 - 3, 12, 3).rect(bx1 - 3, by1 - 12, 3, 12)
+          .fill({ color: bcol, alpha: 1 });
+      }
+    }
+    world.addChild(gNorm);
+
+    var gl = goal();
+    if (gl) {
+      var gx = gl.x - camX, gy = gl.y - camY;
+      if (gx >= 40 && gx <= w - 40 && gy >= 40 && gy <= h - 140) {
+        var tipY = gy - 6 - (calm ? 0 : 3 * (1 + Math.sin(now * 2 * Math.PI / 700)));
+        gNorm.poly([gx - 7, tipY - 18, gx + 7, tipY - 18, gx, tipY])
+          .fill({ color: gl.col, alpha: 1 }).stroke({ color: INK, width: 2, alpha: 1 });
+      } else {
+        var ax2 = Math.min(Math.max(gx, 40), w - 40), ay2 = Math.min(Math.max(gy, 40), h - 150);
+        var sc = calm ? 1.1 : 1 + 0.125 * (1 + Math.sin(now * 2 * Math.PI / 900));
+        var cg = new pixi.Graphics();
+        cg.position.set(ax2, ay2);
+        cg.rotation = Math.atan2(gy - ay2, gx - ax2);
+        cg.scale.set(sc, sc);
+        for (var trk = 1; trk <= 3; trk++) {
+          cg.rect(-(9 + 10 * trk) - 2, -2, 4, 4).fill({ color: gl.col, alpha: [0.6, 0.35, 0.15][trk - 1] });
+        }
+        cg.poly([9, 0, -9, -7, -9, 7]).fill({ color: gl.col, alpha: 1 }).stroke({ color: INK, width: 2, alpha: 1 });
+        world.addChild(cg);
+      }
+    }
+
+    var gAdd = new pixi.Graphics();
+    gAdd.blendMode = 'add';
+    if (gl) {
+      drawDashedPixi(gAdd, w / 2, h / 2, gl.x - camX, gl.y - camY, 6, 10, 3, '#D8C8FF', 0.45, calm ? 0 : -(now / 30) % 16);
+    }
+    for (var pl = 0; pl < LANDMARKS.length; pl++) {
+      if (!lit[pl]) continue;
+      var PL = LANDMARKS[pl], pr = [160, 100, 50], pa = [0.10, 0.18, 0.28];
+      if (far(PL.x - camX, PL.y - camY, w, h)) continue;
+      for (var q = 0; q < 3; q++) {
+        gAdd.circle(PL.x - camX, PL.y - camY, pr[q]).fill({ color: PL.col, alpha: pa[q] });
+      }
+    }
+    var nearD = 1e9, sr = [28, 18, 8], sa = [0.15, 0.35, 0.9];
+    for (var sw = 0; sw < SWEEPS.length; sw++) {
+      var hp = sweepPos(sw, now), sbx = hp.x, sby = hp.y;
+      nearD = Math.min(nearD, Math.hypot(px - sbx, py - sby));
+      if (far(sbx - camX, sby - camY, w, h)) continue;
+      for (var gg = 0; gg < 3; gg++) {
+        gAdd.circle(sbx - camX, sby - camY, sr[gg]).fill({ color: HZ_COL, alpha: sa[gg] });
+      }
+    }
+    for (var z = 0; z < HAZARDS.length; z++) {
+      var Z = HAZARDS[z], ph = hazardPhase(z, now), was = hzPh[z] || 'idle';
+      var zx = (Z.x - Z.s - camX) | 0, zy = (Z.y - Z.s - camY) | 0, zs = Z.s * 2;
+      var dz = Math.hypot(px - Z.x, py - Z.y), fd = Math.min(1, 900 / dz);
+      hzPh[z] = ph;
+      if (ph === 'live' && was !== 'live') {
+        Z.liveAt = now;
+        if (dz < 260 && NEU.juice) NEU.juice.hit('tick');
+      }
+      if (was === 'live' && ph === 'idle' && dz < 120 && !(Z.hitAt >= Z.liveAt) && NEU.juice) {
+        NEU.juice.burst(w / 2, h / 2, 6, CYAN, 110); NEU.juice.hit('tick');
+      }
+      if (ph === 'idle') continue;
+      if (ph === 'live') nearD = Math.min(nearD, dz);
+      if (zx > w || zy > h || zx + zs < 0 || zy + zs < 0) continue;
+      if (ph === 'tele') {
+        gAdd.rect(zx - 12, zy - 12, zs + 24, zs + 24).fill({ color: HZ_COL, alpha: 0.12 * fd });
+        gAdd.rect(zx - 6, zy - 6, zs + 12, zs + 12).fill({ color: HZ_COL, alpha: 0.22 * fd });
+        var kk = hazardK(z, now) / Z.tele;
+        var tal = (calm ? 0.75 : kk < 0.34 ? 0.45 : kk < 0.67 ? 0.65 : 0.9) * fd;
+        gAdd.rect(zx, zy, zs, 3).rect(zx, zy + zs - 3, zs, 3)
+          .rect(zx, zy, 3, zs).rect(zx + zs - 3, zy, 3, zs).fill({ color: HZ_COL, alpha: tal });
+      } else {
+        gAdd.rect(zx, zy, zs, zs).fill({ color: HZ_COL, alpha: 0.55 });
+        for (var j = 0; j < 4; j++) {
+          var fh = 20 + 12 * Math.sin(now / 60 + j);
+          gAdd.rect(zx + 16 + j * 28, zy + zs - fh, 6, fh).fill({ color: '#FFE08A', alpha: 0.55 });
+        }
+        if (now - (hzBurst[z] || 0) >= 180 && NEU.juice) {
+          hzBurst[z] = now; NEU.juice.burst(zx + zs / 2, zy + zs / 2, 3, HZ_COL, 120);
+        }
+      }
+    }
+    for (var pq = 0; pq < pulses.length; pq++) {
+      var PQ = pulses[pq], pr2 = pulseR(PQ, now), age = now - PQ.t0;
+      if (pr2 < 0 && age >= PULSE.tele) continue;
+      var pcx = (PQ.x - camX) | 0, pcy = (PQ.y - camY) | 0;
+      if (pr2 < 0) {
+        var kp = age / PULSE.tele;
+        var pal = calm ? 0.6 : Math.max(0, Math.min(kp / 0.08, 1, (0.75 - kp) / 0.48));
+        frameRects(pcx, pcy, PULSE.r0, 3, function (rx, ry, rw, rh) { gAdd.rect(rx, ry, rw, rh).fill({ color: HZ_COL, alpha: 0.9 * pal }); });
+        pulseGapRects(PQ.side, pcx, pcy, PULSE.r0, 5, true, function (rx, ry, rw, rh) { gAdd.rect(rx, ry, rw, rh).fill({ color: CYAN, alpha: 0.9 }); });
+      } else {
+        frameRects(pcx, pcy, pr2 | 0, 4, function (rx, ry, rw, rh) { gAdd.rect(rx, ry, rw, rh).fill({ color: HZ_COL, alpha: 0.85 }); });
+        frameRects(pcx, pcy, Math.max(0, (pr2 - 5) | 0), 1, function (rx, ry, rw, rh) { gAdd.rect(rx, ry, rw, rh).fill({ color: '#FFE08A', alpha: 1 }); });
+        pulseGapRects(PQ.side, pcx, pcy, pr2 | 0, 4, false, function (rx, ry, rw, rh) { gAdd.rect(rx, ry, rw, rh).fill({ color: CYAN, alpha: 0.5 }); });
+      }
+    }
+    if (nearD < 160) {
+      var nal = 0.5 * (1 - nearD / 160), ncol = phase >= 2 ? PH_COL[phase] : HZ_COL;
+      gAdd.rect(0, 0, w, 6).rect(0, h - 6, w, 6).rect(0, 0, 6, h).rect(w - 6, 0, 6, h).fill({ color: ncol, alpha: nal });
+    }
+    var wa = watch.on ? 1 : Math.max(0, 1 - (now - watch.fadeAt) / 300);
+    if (wa > 0) {
+      var wx = (watch.x - camX) | 0, wy = (watch.y - camY) | 0;
+      gAdd.rect(wx - 7, wy - 2, 4, 4).rect(wx + 3, wy - 2, 4, 4).fill({ color: '#FFFFFF', alpha: wa });
+      gAdd.rect(wx - 6, wy, 2, 2).rect(wx + 4, wy, 2, 2).fill({ color: MAG, alpha: wa });
+    }
+    if (!calm) {
+      for (var mo = 0; mo < motes.length; mo++) {
+        var M = motes[mo], md = Math.hypot(M.x - px, M.y - py);
+        if (md >= rad) continue;
+        gAdd.rect((M.x - camX) | 0, (M.y - camY) | 0, 2, 2).fill({ color: '#D8C8FF', alpha: 0.5 * (1 - md / rad) });
+      }
+    }
+    var bt = (now - beamAt) / 1800;
+    if (bt >= 0 && bt < 1 && w * bt > 0) {
+      gAdd.rect(dx + DOOR.w / 2, dy + 9, w * bt, DOOR.h - 18).fill({ color: CYAN, alpha: 0.35 });
+    }
+    drawRingsPixi(gAdd, now, camX, camY, false);
+    world.addChild(gAdd);
+
+    if (flashUntil > now || fadeUntil > now) {
+      var gOver = new pixi.Graphics();
+      if (flashUntil > now) gOver.rect(0, 0, w, h).fill({ color: HZ_COL, alpha: 0.35 });
+      if (fadeUntil > now) gOver.rect(0, 0, w, h).fill({ color: INK, alpha: (fadeUntil - now) / 400 });
+      world.addChild(gOver);
+    }
+    if (NEU.juice) { NEU.juice.drawParts(pixi2d(world), 1 / 60); NEU.juice.end(ctx, shook); NEU.juice.overlay(ctx, w, h); }
+    drawMeterPixi(stage, now, w);
+    if (!endless && !through && near(DOOR)) promptPixi(stage, w / 2, h / 2 - 56, gauntQ > 0 || pulses.length ? '#5a5378' : CYAN);
+    gfx.present('dark', cv);
+  }
+
   function draw(now) {
+    if (NEU.gfx && NEU.gfx.on('dark')) { drawPixi(now); return; }
     var w = innerWidth, h = innerHeight;
 
     if (mode === 'walk') {
@@ -1017,6 +1460,7 @@
   }
   function close() {
     if (!NEU.kernel) cancelAnimationFrame(raf);   /* close+reopen inside one frame must not run two loops */
+    if (pixiMasked) { pixiMasked.mask = null; pixiMasked = null; }
     if (NEU.gfx) NEU.gfx.release('dark');
     if (NEU.kernel && NEU.kernel.current() === 'dark') NEU.kernel.pop();
     if (endless && NEU.save) NEU.save.best('dark', walked / 8);
