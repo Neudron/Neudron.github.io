@@ -725,10 +725,7 @@
       sp.alpha = c.globalAlpha;
       if (c.globalCompositeOperation === 'lighter') sp.blendMode = 'add';
       c.__pixi.addChild(sp);
-      return;
     }
-    var L = NEU.engineLook;
-    if (L && L.glow && c.createRadialGradient) L.glow(c, x, y, r, col, a);
   }
   function mk(w, h) { var c = document.createElement('canvas'); c.width = Math.max(1, w | 0); c.height = Math.max(1, h | 0); return c; }
   function sizeView(w, h) {
@@ -739,11 +736,6 @@
     }
     view.h = 360; view.w = clamp(Math.round(360 * w / h), 240, 640);
     view.scale = Math.min(w / view.w, h / view.h);
-  }
-  function drawChunks(cx, cy) {
-    var x0 = Math.floor(cx / (CHUNK * TILE)), y0 = Math.floor(cy / (CHUNK * TILE)), x, y, n = CHUNK * TILE;
-    for (y = y0; y * n < cy + view.h; y++) for (x = x0; x * n < cx + view.w; x++)
-      if (x >= 0 && y >= 0 && x * CHUNK < current.w && y * CHUNK < current.h) ctx.drawImage(chunk(x, y), x * n - cx, y * n - cy);
   }
   var pixiImgIds = new WeakMap(), pixiImgNext = 0;
   var pixiFrameCache = new Map();
@@ -1051,9 +1043,7 @@
     if (levelSlide && NEU.engineTrans && NEU.engineTrans.active) {
       var slideLayer = new pixi.Container();
       root.addChild(slideLayer);
-      var slideCtx = createPixiCtx(slideLayer);
-      if (NEU.engineTrans.drawPixi) NEU.engineTrans.drawPixi(slideLayer, w, h, view.scale);
-      else { NEU.engineTrans.draw(slideCtx, w, h, view.scale); slideCtx.__flush(); }
+      NEU.engineTrans.drawPixi(slideLayer, w, h, view.scale);
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     gfx.present('plat', canvas);
@@ -1074,68 +1064,7 @@
     cx = Math.round(prevCamX + (camera.x - prevCamX) * (reduced ? 1 : Math.min(1, accumulator / STEP))); cy = Math.round(prevCamY + (camera.y - prevCamY) * (reduced ? 1 : Math.min(1, accumulator / STEP)));
     var drawX = reduced ? player.x : prevX + (player.x - prevX) * Math.min(1, accumulator / STEP);
     var drawY = reduced ? player.y : prevY + (player.y - prevY) * Math.min(1, accumulator / STEP);
-    if (NEU.gfx && NEU.gfx.on('plat') && !replaying) {
-      drawPixi(dpr, w, h, now, dtf, ox, oy, cx, cy, drawX, drawY);
-      return;
-    }
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    if (!api.backdrop) { ctx.fillStyle = '#0b0a12'; ctx.fillRect(0, 0, w, h); }
-    ctx.setTransform(view.scale, 0, 0, view.scale, ox, oy); ctx.imageSmoothingEnabled = false;
-    /* begin() wraps save/rotate; only a live shake needs it, so a still frame paints with no transform */
-    if (J && J.begin && !reduced && J.trauma > 0) shook = !!J.begin(ctx, view.w, view.h);
-    if (api.backdrop) api.backdrop(ctx, cx, cy, L, now, area);
-    if (current.arena && current.cameraMode === 'arena') drawArenaBounds(ctx, cx, cy);
-    if (L.chunked) drawChunks(cx, cy);
-    else if (baked) ctx.drawImage(baked, -cx, -cy);
-    if (api.live) api.live(ctx, cx, cy, L, now, area);
-    if (!reduced) for (ai = 0; ai < afterimages.length; ai++) {
-      ctx.globalAlpha = (afterimages[ai].t / 0.12) * 0.28;
-      drawHero(ctx, afterimages[ai].x - cx, afterimages[ai].y - cy, player.face, false, true);
-    }
-    ctx.globalAlpha = 1;
-    for (i = 0; i < L.entities.length; i++) {
-      e = L.entities[i];
-      if ((e.dead && e.t !== 'crumble') || e.celOwn) continue;
-      if (e.x * TILE - cx < area.x0 - 48 || e.x * TILE - cx > area.x1 + 16 || e.y * TILE - cy < area.y0 - 64 || e.y * TILE - cy > area.y1 + 16) continue;
-      drawEntity(e, ctx, cx, cy, now);
-    }
-    if (cel && NEU.celView) NEU.celView.drawEnts(ctx, cx, cy, 2);
-    if (L.draw) L.draw(ctx, cx, cy, now);
-    if (player.dead <= 0) {
-      if (player.onGround) {
-        ctx.globalAlpha = 0.4; ctx.fillStyle = '#000000';
-        ctx.fillRect((drawX - cx - 10) | 0, (drawY - cy) | 0, 20, 1);
-        ctx.fillRect((drawX - cx - 7) | 0, (drawY - cy + 1) | 0, 14, 1);
-        ctx.globalAlpha = 1;
-      }
-      if (player.inv > 0) ctx.globalAlpha = reduced ? 0.6 : ((((now / 170) | 0) & 1) ? 0.35 : 1); /* 340 ms period: under the 3 Hz flash cap */
-      drawHero(ctx, drawX - cx, drawY - cy, player.face, player.onGround);
-      ctx.globalAlpha = 1;
-    } else {
-      hs = 1 - player.dead / (current.quickRespawn ? 0.18 : DEATH);
-      if (current.view === 'terraria' && !reduced && hs < 0.3) heroDissolve(ctx, drawX - cx, drawY - cy, player.face, hs / 0.3);
-      deathRing(ctx, drawX - cx, drawY - cy - HH / 2, hs);
-    }
-    if (player.dead <= 0 && player.swing > 0)
-      meleeArc(ctx, drawX - cx, drawY - cy, player.face, player.swingDown, player.swingPow === 2, 1 - player.swing / C.swing);
-    if (player.dead <= 0 && player.charging) chargeArc(ctx, drawX - cx, drawY - cy, player.face, player.chargeK);
-    if (J && J.drawParts) { ctx.save(); ctx.translate(-cx, -cy); J.drawParts(ctx, dtf || 0.016); ctx.restore(); }
-    if (api.foreground) api.foreground(ctx, cx, cy, L, now, area);
-    if (J && J.end) J.end(ctx, shook);
-    if (L.hud) L.hud(ctx, cx, cy, now);
-    if (api.hud) {
-      /* the HUD sits on screen pixels: 16 CSS px text on a phone, 32 on a 1080p screen */
-      hs = Math.max(1, Math.round(dpr)) * Math.max(1, Math.round(Math.min(w, h) / dpr / 540));
-      ctx.setTransform(hs, 0, 0, hs, 0, 0);
-      api.hud(ctx, L, view, now, { x0: 0, y0: 0, x1: Math.floor(w / hs), y1: Math.floor(h / hs) });
-      ctx.setTransform(view.scale, 0, 0, view.scale, ox, oy);
-    }
-    wipe(ctx);
-    if (levelSlide && NEU.engineTrans && NEU.engineTrans.active) {
-      /* the snapshots are device-pixel canvases; draw them in device-pixel space */
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      NEU.engineTrans.draw(ctx, w, h, view.scale);
-    }
+    if (NEU.gfx && !replaying) drawPixi(dpr, w, h, now, dtf, ox, oy, cx, cy, drawX, drawY);
   }
   /* Celeste DeathEffect: eight orbs fly out on a ring and shrink, then a wipe covers the screen */
   function deathRing(c, x, y, t) {
@@ -1362,19 +1291,9 @@
     return { sx: sx, sy: sy, ox: ox, flash: player.hurtFlash > 0 };
   }
   /* a silhouette flood: paint(g) draws into a w x h scratch at (0, 0); the opaque pixels become col, then it is stamped at x, y */
-  var tintCv = null;
   function tint(c, x, y, w, h, paint, col, a) {
     if (c && c.__pixiTint && NEU.gfx) return c.__pixiTint(x, y, w, h, paint, col, a);
-    var g;
-    if (!tintCv || tintCv.width < w || tintCv.height < h) tintCv = mk(Math.max(64, w), Math.max(64, h));
-    g = tintCv.getContext && tintCv.getContext('2d');
-    if (!g) return false;
-    g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, tintCv.width, tintCv.height); g.imageSmoothingEnabled = false;
-    paint(g);
-    g.globalCompositeOperation = 'source-atop'; g.fillStyle = col; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'source-over';
-    c.globalAlpha *= a == null ? 1 : a;
-    c.drawImage(tintCv, 0, 0, w, h, x | 0, y | 0, w, h);
-    return true;
+    return false;
   }
   /* flashes dim instead of whitening under the calm-flash setting */
   function flashCol() { return NEU.settings && NEU.settings.flash ? { c: '#C8788C', a: 0.6 } : { c: '#FFFFFF', a: 1 }; }

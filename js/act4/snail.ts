@@ -226,11 +226,6 @@
     if (art) return;
     art = { ceil: bakeCeil(), far: bakeFar(), arch: bakeArch(), track: bakeTrack(), fore: bakeFore(), shell: bakeShell(), body: bakeBody() };
   }
-  function scrollDraw(img, wc, x, y, off) {
-    var o = Math.round(((off % wc) + wc) % wc);
-    g.drawImage(img, -o, y);
-    g.drawImage(img, wc - o, y);
-  }
   function lv(i) { return reduced() ? 0 : layers[i]; }
   function drawPixi() {
     var gfx = NEU.gfx, pixi = gfx.pixi, stage = gfx.root('snail');
@@ -289,53 +284,11 @@
     gfx.present('snail', canvas);
   }
   function draw() {
-    var rm, i, x, y, bx = 124, by = 106, sy, sway, L = NEU.engineLook;
     fillList();
     if (!g) return;
     ensureArt();
-    if (NEU.gfx && NEU.gfx.on('snail')) { drawPixi(); return; }
-    g.imageSmoothingEnabled = false;
-    rm = reduced();
-    F(g, 0, 0, W, H, '#0E0A08');
-    scrollDraw(art.far, W, 0, 34, lv(0) * 0.5);
-    scrollDraw(art.ceil, W, 0, 0, lv(0) * 0.25);
-    scrollDraw(art.arch, 288, 0, 22, lv(1));
-    F(g, 0, 138, W, 6, '#1A120C');
-    scrollDraw(art.track, W, 0, 138, lv(2));
-    shellX = (rm || phase !== 'ride') ? 0 : Math.round(Math.sin(wob) * 6);
-    sy = shellX >= 3 ? 1 : shellX <= -3 ? -1 : 0;
-    sway = rm ? 0 : (Math.floor(clock / 0.3) & 1);
-    /* contact shadow, body, stalks, shell, rider */
-    F(g, bx + 2, by + 44, 62, 3, '#0A0806');
-    g.drawImage(art.body, bx, by + 20 + sy);
-    F(g, bx + 54, by + 21 - sway + sy, 2, 8, '#9A8A6A'); F(g, bx + 59, by + 21 + sway + sy, 2, 8, '#9A8A6A');
-    F(g, bx + 53, by + 18 - sway + sy, 4, 4, '#12081E'); F(g, bx + 58, by + 18 + sway + sy, 4, 4, '#12081E');
-    F(g, bx + 54, by + 19 - sway + sy, 2, 2, '#1A120C'); F(g, bx + 59, by + 19 + sway + sy, 2, 2, '#1A120C');
-    F(g, bx + 55, by + 19 - sway + sy, 1, 1, '#FFFFFF'); F(g, bx + 60, by + 19 + sway + sy, 1, 1, '#FFFFFF');
-    g.drawImage(art.shell, bx + 12, by + sy);
-    if (L && L.drawPlayer) L.drawPlayer(g, bx + 29, by + sy + 3, 'right', 0, false, 1, rm ? 0 : clock * 1000);
-    else F(g, bx + 25, by + sy - 12, 8, 14, '#f0d8a8');
-    if (!rm && phase === 'ride') {
-      g.globalAlpha = 0.5;
-      g.fillStyle = '#F0D48A';
-      for (i = 0; i < lines.length; i++) {
-        x = Math.round(lines[i].x);
-        y = Math.round(lines[i].y);
-        g.fillRect(x, y, lines[i].w, 1);
-      }
-      g.globalAlpha = 1;
-    }
-    scrollDraw(art.fore, 640, 0, 0, lv(2) * 1.4);
-    if (phase === 'menu') {
-      F(g, 112, 8, 96, 28, '#12081E'); F(g, 113, 9, 94, 26, '#3A2414'); F(g, 113, 9, 94, 1, '#5A3418'); F(g, 113, 34, 94, 1, '#22140A');
-      F(g, 116, 12, 2, 2, '#C8A040'); F(g, 202, 12, 2, 2, '#C8A040'); F(g, 116, 29, 2, 2, '#C8A040'); F(g, 202, 29, 2, 2, '#C8A040');
-      g.font = '16px "Determination Mono", monospace';
-      g.textBaseline = 'alphabetic';
-      g.textAlign = 'center';
-      g.fillStyle = '#12081E'; g.fillText('STATION', 161, 28);
-      g.fillStyle = '#C8A040'; g.fillText('STATION', 160, 27);
-      g.textAlign = 'left';
-    }
+    if (!NEU.gfx) return;
+    drawPixi();
   }
   function beginRide(stop) {
     var i;

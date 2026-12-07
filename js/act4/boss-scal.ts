@@ -276,106 +276,6 @@
     }
     return out;
   }
-  function drawBro(br, pose) {
-    var c = BRO_COL[br.kind], rot = Math.atan2(py - br.y, px - br.x), k = pose ? pose.k : 0;
-    var bw = broW(br.kind), still = rm();
-    /* the trail: where he was over the last few frames (dashes smear) */
-    br.vt = br.vt || [];
-    br.vt.push({ x: br.x, y: br.y });
-    if (br.vt.length > 7) br.vt.shift();
-    var lift = pose && pose.pat === 'pound' ? -14 * k : 0;
-    var aura = 0.4 + 0.15 * (still ? 0 : Math.sin(t * 3 + br.side)) + 0.4 * k + (br.enraged ? 0.2 : 0);
-    if (dm.glow) {
-      dm.glow(ctx, br.x, br.y + lift, 120, c.aura, Math.min(1, aura));
-      dm.glow(ctx, br.x, br.y + lift, 60, c.hot, 0.25 + 0.4 * k);
-    }
-    var bKey = br.kind === 'fist' ? 'cataclysm' : 'catastrophe';
-    var bSh = NEU.sheets && NEU.sheets[bKey];
-    var bSc = bSh ? BRO_H / bSh.fh : 1;
-    /* the body faces left in the art: mirror it to face the soul, rot 0 */
-    var face = px > br.x ? -bSc : bSc;
-    var atkF = bSh && k ? bSh.atk[0] + Math.round(k * (bSh.atk[1] - bSh.atk[0])) : undefined;
-    for (var i = 0; i < br.vt.length - 1; i++) {
-      var g = br.vt[i];
-      if (Math.abs(g.x - br.x) + Math.abs(g.y - br.y) < 6) continue;
-      sprite(bKey, g.x, g.y + lift, face, 0, false, undefined, undefined, 0.08 * (i + 1));
-      if (dm.glow) dm.glow(ctx, g.x, g.y, 40, c.aura, 0.12 * (i + 1));
-    }
-    var glowK = [br.kind === 'fist' ? 'cataclysmGlow' : 'catastropheGlow'];
-    if (!sprite(bKey, br.x, br.y + lift, face, 0, k > 0.6, undefined, atkF, undefined, glowK)) {
-      ctx.fillStyle = br.kind === 'fist' ? '#5A1A0A' : '#241A40';
-      ctx.fillRect((br.x - bw / 2) | 0, (br.y + lift - BRO_H / 2) | 0, bw, BRO_H);
-      ctx.fillStyle = c.bar;
-      ctx.fillRect((br.x - bw / 2) | 0, (br.y + lift - BRO_H / 2) | 0, bw, 4);
-    }
-    /* the weapon: Cataclysm's fist burns at the front of him, the
-       Catastrophe's blade leaves a cold edge */
-    if (br.kind === 'fist' && dm.glow) {
-      var fx = br.x + Math.cos(rot) * bw * 0.36, fy = br.y + lift + Math.sin(rot) * bw * 0.36;
-      dm.glow(ctx, fx, fy, 34, c.hot, 0.5 + 0.5 * k);
-    } else if (dm.glow && br.dash > 0) {
-      /* the blade's cold wake while he dashes */
-      dm.glow(ctx, br.x, br.y, 90, '#C8D4FF', 0.5);
-    }
-    if (pose) broTelegraph(br, pose, rot, c);
-  }
-  /* the wind-up for each A1 volley, drawn over the brother, readable
-     before the volley lands (k runs 0 -> 1 across the last 0.45 s) */
-  function broTelegraph(br, pose, rot, c) {
-    var k = pose.k, i, a, op = ctx.globalCompositeOperation;
-    ctx.save();
-    ctx.lineWidth = 1 + Math.round(2 * k);
-    ctx.strokeStyle = 'rgba(' + (br.kind === 'fist' ? '255,60,150' : '170,150,255') + ',' + (0.35 + 0.5 * k).toFixed(2) + ')';
-    if (pose.pat === 'pound') {
-      ctx.beginPath(); ctx.arc(br.x, br.y, 30 + 90 * k, 0, Math.PI * 2); ctx.stroke();
-    } else if (pose.pat === 'rocket' || pose.pat === 'crescent') {
-      ctx.beginPath(); ctx.moveTo(br.x, br.y);
-      ctx.lineTo(br.x + Math.cos(rot) * 900, br.y + Math.sin(rot) * 900); ctx.stroke();
-      if (pose.pat === 'crescent') {
-        ctx.beginPath(); ctx.arc(br.x, br.y, 70, rot - 0.45, rot + 0.45); ctx.stroke();
-      }
-    } else if (pose.pat === 'uppercut') {
-      var gx = px + pvx * 0.5;
-      ctx.fillStyle = 'rgba(255,60,150,' +(0.12 + 0.25 * k).toFixed(2) + ')';
-      ctx.fillRect((gx - 10) | 0, AY, 20, AH);
-    } else if (pose.pat === 'dash') {
-      var to = broX(br.kind, br.x < AX + AW / 2 ? 1 : -1);
-      ctx.beginPath(); ctx.moveTo(br.x, br.y); ctx.lineTo(to, br.y); ctx.stroke();
-      ctx.fillStyle = 'rgba(170,150,255,' + (0.12 + 0.3 * k).toFixed(2) + ')';
-      ctx.fillRect(AX, py - 4, px - 40 - AX, 8); ctx.fillRect(px + 40, py - 4, AX + AW - px - 40, 8);
-      ctx.setLineDash([8, 6]); ctx.strokeStyle = '#5FF2FF'; ctx.strokeRect(px - 40, py - 8, 80, 16); ctx.setLineDash([]);
-    } else if (pose.pat === 'ring') {
-      for (i = 0; i < 10; i++) {
-        a = i * Math.PI / 5 + t * 0.5;
-        ctx.beginPath(); ctx.arc(br.x + Math.cos(a) * 150, br.y + Math.sin(a) * 150, 4 + 4 * k, 0, Math.PI * 2); ctx.stroke();
-      }
-    }
-    ctx.globalCompositeOperation = op;
-    ctx.restore();
-  }
-  /* their own bars, under hers: name, HP, enraged tag */
-  function drawBroBars(w) {
-    if (mode !== 'brothers' || !bros.length) return;
-    var bw = dm.barW ? dm.barW(w) : Math.min(480, w - 200), x0 = ((w - bw) / 2) | 0, half = ((bw - 16) / 2) | 0;
-    ctx.font = FONT_UI; ctx.textBaseline = 'top';
-    var order = ['slash', 'fist'];
-    for (var i = 0; i < 2; i++) {
-      var br = null;
-      for (var j = 0; j < bros.length; j++) if (bros[j].kind === order[i]) br = bros[j];
-      var x = x0 + i * (half + 16), y = 76, c = BRO_COL[order[i]];
-      ctx.textAlign = 'left';
-      ctx.fillStyle = br ? c.ink : '#6A6480';
-      ctx.fillText(w < 560 ? BRO_NAME[order[i]].split(' ')[1] : BRO_NAME[order[i]], x, y - 20);
-      ctx.fillStyle = '#05050A'; ctx.fillRect(x - 2, y - 2, half + 4, 12);
-      ctx.fillStyle = '#1A0A0E'; ctx.fillRect(x, y, half, 8);
-      if (br) {
-        ctx.fillStyle = c.bar; ctx.fillRect(x, y, Math.round(half * Math.max(0, br.hp) / 90), 8);
-        ctx.fillStyle = c.hot; ctx.fillRect(x, y, Math.round(half * Math.max(0, br.hp) / 90), 2);
-        if (br.enraged) { ctx.textAlign = 'right'; ctx.fillStyle = c.hot; ctx.fillText('ENRAGED', x + half, y - 20); }
-      }
-    }
-    ctx.textAlign = 'left';
-  }
   function scalTextPixi(root, text, x, y, col, ax?, ay?, font?) {
     var pixi = NEU.gfx.pixi;
     var tObj = new pixi.Text({
@@ -511,60 +411,6 @@
   /* minis: cheap. A 3-dot trail read off the velocity (no history array),
      one glow and a 2 px ember that jitters 1 px (still under reduced motion) */
   var MINI_TRAIL = ['rgba(160,240,255,0.7)', 'rgba(127,230,255,0.45)', 'rgba(127,230,255,0.25)'];
-  function drawMini(s) {
-    for (var m = 0; m < 3; m++) {
-      ctx.fillStyle = MINI_TRAIL[m];
-      ctx.fillRect((s.x - s.vx * (m + 1) * 0.014) | 0, (s.y - s.vy * (m + 1) * 0.014) | 0, 2, 2);
-    }
-    if (dm.glow) dm.glow(ctx, s.x, s.y, 10, '#7FE6FF', 0.7);
-    var j = rm() ? 0 : ((s.age * 18) | 0) % 2;
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fillRect((s.x - 1 + j) | 0, (s.y - 1) | 0, 2, 2);
-  }
-  function drawSoulShot(s) {
-    if (s.kind === 'mini') { drawMini(s); return; }
-    var big = s.kind === 'buster', r = big ? 14 : 8;
-    var a = Math.atan2(s.vy, s.vx), ca = Math.cos(a), sa = Math.sin(a);
-    s.vt = s.vt || [];
-    s.vt.push({ x: s.x, y: s.y });
-    if (s.vt.length > (big ? 10 : 7)) s.vt.shift();
-    for (var i = 0; i < s.vt.length - 1; i++) {
-      var p = s.vt[i], k = (i + 1) / s.vt.length;
-      if (dm.glow) dm.glow(ctx, p.x, p.y, (r * 1.4 * k) | 0, '#2AB8FF', 0.45 * k);
-      ctx.fillStyle = 'rgba(160,240,255,' + (0.6 * k).toFixed(2) + ')';
-      var j = (i * 7) % 5 - 2;
-      ctx.fillRect((p.x - sa * j) | 0, (p.y + ca * j) | 0, 2, 2);
-    }
-    if (dm.glow) { dm.glow(ctx, s.x, s.y, r * 3, '#1A6AFF', 0.5); dm.glow(ctx, s.x, s.y, r * 2, '#7FE6FF', 0.8); }
-    /* the diamond: long along travel, a white core */
-    ctx.fillStyle = '#7FE6FF';
-    ctx.beginPath();
-    ctx.moveTo(s.x + ca * r * 1.6, s.y + sa * r * 1.6);
-    ctx.lineTo(s.x - sa * r * 0.8, s.y + ca * r * 0.8);
-    ctx.lineTo(s.x - ca * r, s.y - sa * r);
-    ctx.lineTo(s.x + sa * r * 0.8, s.y - ca * r * 0.8);
-    ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#FFFFFF';
-    ctx.beginPath();
-    ctx.moveTo(s.x + ca * r * 0.9, s.y + sa * r * 0.9);
-    ctx.lineTo(s.x - sa * r * 0.4, s.y + ca * r * 0.4);
-    ctx.lineTo(s.x - ca * r * 0.5, s.y - sa * r * 0.5);
-    ctx.lineTo(s.x + sa * r * 0.4, s.y - ca * r * 0.4);
-    ctx.closePath(); ctx.fill();
-  }
-  function drawRings(dt) {
-    for (var i = rings.length - 1; i >= 0; i--) {
-      var o = rings[i];
-      o.t += dt;
-      var u = o.t / 0.3;
-      if (u >= 1) { rings.splice(i, 1); continue; }
-      ctx.strokeStyle = 'rgba(127,230,255,' + (1 - u).toFixed(2) + ')';
-      ctx.lineWidth = o.big ? 4 : 2;
-      ctx.beginPath(); ctx.arc(o.x, o.y, (o.big ? 14 : 6) + u * (o.big ? 40 : 22), 0, Math.PI * 2); ctx.stroke();
-      if (dm.glow && u < 0.4) dm.glow(ctx, o.x, o.y, o.big ? 40 : 22, '#B8F4FF', 1 - u / 0.4);
-    }
-    ctx.lineWidth = 1;
-  }
 
   /* The slash: a wide crescent, three additive layers (deep blue, cyan,
      white core) on the live edge and an 8-step smear behind it. Hit
@@ -576,38 +422,6 @@
       sparks.push({ x: x, y: y, vx: Math.cos(a) * (180 + i * 22), vy: Math.sin(a) * (180 + i * 22), t: 0 });
     }
     if (sparks.length > 48) sparks.splice(0, sparks.length - 48);
-  }
-  function drawSwing(sw) {
-    var p = Math.min(1, sw.t / sw.dur), SPAN = 1.15, R = MELEE_R * 0.9;
-    var lead = sw.ang - SPAN + 2 * SPAN * Math.min(1, p * 1.6);
-    var fade = p < 0.6 ? 1 : 1 - (p - 0.6) / 0.4;
-    var op = ctx.globalCompositeOperation;
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.lineCap = 'round';
-    var LAY: any = [['30,70,255', 16, 0.35], ['64,224,255', 9, 0.6], ['255,255,255', 3, 0.95]];
-    for (var s = 7; s >= 0; s--) {
-      var a1 = lead - s * 0.16, a0 = Math.max(sw.ang - SPAN, a1 - 0.5);
-      if (a1 <= a0) continue;
-      var k = fade * (1 - s / 8);
-      for (var l = 0; l < LAY.length; l++) {
-        ctx.strokeStyle = 'rgba(' + LAY[l][0] + ',' + (LAY[l][2] * k).toFixed(2) + ')';
-        ctx.lineWidth = LAY[l][1] * (s === 0 ? 1 : 0.7);
-        ctx.beginPath(); ctx.arc(sw.x, sw.y, R - s * 1.5, a0, a1); ctx.stroke();
-      }
-    }
-    ctx.lineCap = 'butt'; ctx.lineWidth = 1;
-    ctx.globalCompositeOperation = op;
-  }
-  function drawSparks(dt) {
-    ctx.strokeStyle = '#C8F6FF'; ctx.lineWidth = 2;
-    for (var i = sparks.length - 1; i >= 0; i--) {
-      var s = sparks[i];
-      s.t += dt; s.x += s.vx * dt; s.y += s.vy * dt; s.vx *= 0.86; s.vy *= 0.86;
-      if (s.t > 0.22) { sparks.splice(i, 1); continue; }
-      ctx.globalAlpha = 1 - s.t / 0.22;
-      ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.x - s.vx * 0.03, s.y - s.vy * 0.03); ctx.stroke();
-    }
-    ctx.globalAlpha = 1; ctx.lineWidth = 1;
   }
   function drawMiniPixi(root, s) {
     var pixi = NEU.gfx.pixi, g = new pixi.Graphics();
@@ -703,17 +517,6 @@
   /* the smoke's four fills, built once rather than per circle per frame */
   var SMOKE = [];
   for (var si = 1; si <= 4; si++) SMOKE[si] = 'rgba(30,6,8,' + (0.32 - si * 0.06).toFixed(2) + ')';
-  /* Brimstone, hers: a dark core and a smoke trail behind the big ones */
-  function smoke(b) {
-    if (b.k !== 2 && b.k !== 3 && b.k !== 5) return;
-    var sp = Math.hypot(b.vx, b.vy);
-    if (sp < 1) return;
-    var ux = b.vx / sp, uy = b.vy / sp;
-    for (var i = 1; i <= 4; i++) {
-      ctx.fillStyle = SMOKE[i];
-      ctx.beginPath(); ctx.arc(b.x - ux * i * b.r * 0.9, b.y - uy * i * b.r * 0.9, b.r * (0.8 + i * 0.15), 0, Math.PI * 2); ctx.fill();
-    }
-  }
   function smokePixi(root, b) {
     if (b.k !== 2 && b.k !== 3 && b.k !== 5) return;
     var sp = Math.hypot(b.vx, b.vy);
@@ -732,39 +535,6 @@
   function splitOffset(age, reduced) {
     if (reduced || age < 0 || age >= 0.25) return 0;
     return age < 0.15 ? 8 : 8 * (0.25 - age) / 0.1;
-  }
-  var splitBuf = null;
-  function splitView(r, off) {
-    if (!splitBuf) splitBuf = document.createElement('canvas');
-    if (splitBuf.width !== cv.width || splitBuf.height !== cv.height) {
-      splitBuf.width = cv.width; splitBuf.height = cv.height;
-    }
-    var b = splitBuf.getContext && splitBuf.getContext('2d');
-    if (!b) return;
-    b.setTransform(1, 0, 0, 1, 0, 0);
-    b.clearRect(0, 0, splitBuf.width, splitBuf.height);
-    b.drawImage(cv, 0, 0);
-    var ca = Math.cos(r.ang), sa = Math.sin(r.ang), nx = -sa, ny = ca, L = (VW + VH) * 2;
-    ctx.fillStyle = '#000000'; ctx.fillRect(0, 0, VW, VH);
-    for (var side = -1; side <= 1; side += 2) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.moveTo(r.cx - ca * L, r.cy - sa * L);
-      ctx.lineTo(r.cx + ca * L, r.cy + sa * L);
-      ctx.lineTo(r.cx + ca * L + nx * L * side, r.cy + sa * L + ny * L * side);
-      ctx.lineTo(r.cx - ca * L + nx * L * side, r.cy - sa * L + ny * L * side);
-      ctx.closePath(); ctx.clip();
-      ctx.drawImage(splitBuf, 0, 0, splitBuf.width, splitBuf.height, nx * off * side, ny * off * side, VW, VH);
-      ctx.restore();
-    }
-    /* the seam itself, white-hot */
-    var op = ctx.globalCompositeOperation;
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.strokeStyle = 'rgba(255,90,40,0.6)'; ctx.lineWidth = off * 2 + 6;
-    ctx.beginPath(); ctx.moveTo(r.cx - ca * L, r.cy - sa * L); ctx.lineTo(r.cx + ca * L, r.cy + sa * L); ctx.stroke();
-    ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = Math.max(2, off);
-    ctx.stroke();
-    ctx.globalCompositeOperation = op; ctx.lineWidth = 1;
   }
   var splitTex = null;
   function freeSplitTex() {
@@ -876,69 +646,11 @@
          hers to spend, and gateNow sets her HP to 1 on the way in */
     }
   }
-  /* the bar's frame in eight shards, flung off its seat, over crack
-     lines across where the fill was. Drawn after dm.hud, outside the
-     shake, same layer as the phase frame. */
-  function drawBreak() {
-    var w = VW, bw = dm.barW ? dm.barW(w) : Math.min(480, w - 200);
-    var bx0 = ((w - bw) / 2) | 0, p = Math.min(1, breakT / BREAK_LEN);
-    var i, x, ww;
-    for (i = 0; i < 8; i++) {
-      x = bx0 - 4 + Math.floor(i * (bw + 8) / 8);
-      ww = Math.ceil((bw + 8) / 8);
-      var dir = (i % 2 ? -1 : 1) * (36 + (i % 3) * 20);
-      ctx.globalAlpha = Math.max(0, 1 - p * 1.15);
-      ctx.fillStyle = i % 2 ? '#5A5468' : '#1A0A0E';
-      ctx.fillRect(x | 0, (32 + dir * p) | 0, ww, 20);
-    }
-    ctx.globalAlpha = 1;
-    ctx.strokeStyle = 'rgba(0,0,0,' + (0.8 * (1 - p)).toFixed(2) + ')';
-    ctx.lineWidth = 2;
-    for (i = 0; i < 5; i++) {
-      var cx0 = bx0 + (((i * 0.37 + 0.1) % 1) * bw) | 0;
-      ctx.beginPath(); ctx.moveTo(cx0, 34);
-      ctx.lineTo(cx0 + 8 - i * 3, 42); ctx.lineTo(cx0 - 5 + i * 2, 50); ctx.stroke();
-    }
-    ctx.lineWidth = 1;
-  }
-  function drawStorm(w, h, lv) {
-    /* streaks of brimstone rain outside the arena, falling at a slant */
-    var n = 18 + lv * 10, op = ctx.globalCompositeOperation, still = rm();
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.strokeStyle = 'rgba(255,70,30,' + Math.min(0.5, 0.12 + lv * 0.05).toFixed(2) + ')';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    for (var i = 0; i < n; i++) {
-      var sx = ((i * 0.6180339) % 1) * (w + 200) - 100;
-      var sy = (((i * 0.4142) % 1) * h + (still ? 0 : t * (260 + (i % 4) * 60))) % (h + 80) - 40;
-      ctx.moveTo(sx, sy); ctx.lineTo(sx - 14, sy + 34);
-    }
-    ctx.stroke();
-    ctx.globalCompositeOperation = op; ctx.lineWidth = 1;
-  }
   /* the desperation's staged look (tint under her, fog and stage-name card over the frame) is danmaku.stageLook;
      the numbers are here. lv escalates through auraK (it includes the desperation stage). The fog is the original
      outside the arena; inside it the same gradient is laid at TUNE.fogArena, its edge capped at TUNE.fogArenaMax. */
   var LOOK: any = { tint: { rgb: '120,18,0', base: 0.03, per: 0.025, max: 0.24 },
                fog: { rgb: '20,0,2', r0: 0.62, rStep: 0.07, a0: 0.45, aStep: 0.1, maxLv: 6, arena: 0, arenaMax: 0 } };
-  function look(layer, ak, w, h) {
-    if (!dm.stageLook) return;
-    LOOK.fog.arena = TUNE.fogArena; LOOK.fog.arenaMax = TUNE.fogArenaMax;
-    dm.stageLook(ctx, LOOK, { AX: AX, AY: AY, AW: AW, AH: AH }, { k: ak, w: w, h: h, label: layer === 'over' && NEU.scalAtk.label ? NEU.scalAtk.label() : null }, layer);
-  }
-  function drawAura(lv) {
-    if (!dm.glow) return;
-    var p = rm() ? 0 : Math.sin(t * 5.1) * 0.5 + 0.5;
-    dm.glow(ctx, bx, by, 70 + lv * 12, '#FF3A1A', 0.45 + 0.1 * lv);
-    dm.glow(ctx, bx, by - 20, 44 + 8 * p, '#FFB040', 0.3 + 0.08 * lv);
-    /* flame tongues: six rising teardrops round her, slow under rm */
-    ctx.fillStyle = 'rgba(255,120,40,' + (0.35 + 0.08 * lv).toFixed(2) + ')';
-    for (var i = 0; i < 6; i++) {
-      var a = i * Math.PI / 3 + (rm() ? 0 : t * 0.8);
-      var fx = bx + Math.cos(a) * 46, fy = by + Math.sin(a) * 52 - (((rm() ? 0 : t * 60) + i * 13) % 26);
-      ctx.beginPath(); ctx.moveTo(fx - 5, fy + 8); ctx.lineTo(fx, fy - 12 - lv * 2); ctx.lineTo(fx + 5, fy + 8); ctx.closePath(); ctx.fill();
-    }
-  }
   function drawBreakPixi(root) {
     var pixi = NEU.gfx.pixi, w = VW, bw = dm.barW ? dm.barW(w) : Math.min(480, w - 200);
     var bx0 = ((w - bw) / 2) | 0, p = Math.min(1, breakT / BREAK_LEN), i, x, ww;
@@ -1042,17 +754,6 @@
   addEventListener('resize', function () { if (running) layout(); });
   watchDpr();
 
-  function stamp(rows, cx, cy, s, col) {
-    if (dm.soul && dm.soul.stamp) {
-      dm.soul.stamp(ctx, rows, cx, cy, s, col);
-      return;
-    }
-    var h: any = rows.length, w = rows[0].length;
-    var x0 = (cx - w * s / 2) | 0, y0 = (cy - h * s / 2) | 0;
-    ctx.fillStyle = col;
-    for (var r = 0; r < h; r++) for (var c = 0; c < w; c++)
-      if (rows[r][c] === '#') ctx.fillRect(x0 + c * s, y0 + r * s, s, s);
-  }
 
   /* One bullet. k picks the sprite (the draw map) and its radius. o adds
      optional fields: fuse (seconds), onEnd (runs when the bullet ends),
@@ -1477,18 +1178,6 @@
   /* Bullet and blast glows go to a half-size buffer and are added on
      in one upscaled drawImage (wotg-visuals.md §7): a quarter of the
      fill, and pixelated on purpose with smoothing off. */
-  var glowBuf = null;
-  function glowCtx() {
-    if (!glowBuf) glowBuf = document.createElement('canvas');
-    var gw = cv.width >> 1, gh = cv.height >> 1;
-    if (!gw || !gh) return null;
-    if (glowBuf.width !== gw || glowBuf.height !== gh) { glowBuf.width = gw; glowBuf.height = gh; }
-    var g = glowBuf.getContext && glowBuf.getContext('2d');
-    if (!g) return null;
-    g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, gw, gh);
-    var k = gw / VW; g.setTransform(k, 0, 0, k, 0, 0);
-    return g;
-  }
   function glowCol(b) {
     var lk = LOOK[b.look || b.tag];
     return lk ? lk.glow : b.k === 2 ? '#C03070' : '#FF4A2A';
@@ -1934,29 +1623,20 @@
   function deathStep(now) {
     var ms = now - dying;
     if (!NEU.perf || NEU.perf.paced(now)) {
-      if (NEU.gfx && NEU.gfx.on('scal')) {
+      var playing = ms <= 1700;
+      if (NEU.gfx) {
         var gfx = NEU.gfx, pixi = gfx.pixi, stage = gfx.root('scal');
         stage.removeChildren().forEach(function (ch) { ch.destroy({ children: true }); });
         stage.addChild(new pixi.Graphics().rect(0, 0, VW, VH).fill(COL.void_));
         framePixi(stage);
-        var playingPixi = dm.deathPixi ? dm.deathPixi(stage, px, py, ms, COL.soul) : (ms <= 1700);
+        if (dm.deathPixi) playing = dm.deathPixi(stage, px, py, ms, COL.soul);
         gfx.present('scal', cv);
-        if (!playingPixi) {
-          dying = 0;
-          if (msg) { msg.hidden = false;
-            msg.innerHTML = '<b>she waits.</b><br>press ' + kn('z').toUpperCase() + ' to try again &middot; esc to leave'; }
-          return;
-        }
-      } else {
-        ctx.fillStyle = COL.void_; ctx.fillRect(0, 0, VW, VH);
-        frame();
-      var playing = dm.death ? dm.death(ctx, px, py, ms, COL.soul) : (ms <= 1700);
+      }
       if (!playing) {
         dying = 0;
         if (msg) { msg.hidden = false;
           msg.innerHTML = '<b>she waits.</b><br>press ' + kn('z').toUpperCase() + ' to try again &middot; esc to leave'; }
         return;
-      }
       }
     }
     requestAnimationFrame(deathStep);
@@ -1968,7 +1648,7 @@
   function winStep(now) {
     if (!active) return;
     if (!NEU.perf || NEU.perf.paced(now)) {
-      if (NEU.gfx && NEU.gfx.on('scal')) {
+      if (NEU.gfx) {
         var gfx = NEU.gfx, pixi = gfx.pixi, stage = gfx.root('scal');
         stage.removeChildren().forEach(function (ch) { ch.destroy({ children: true }); });
         stage.addChild(new pixi.Graphics().rect(0, 0, VW, VH).fill(COL.void_));
@@ -1979,13 +1659,6 @@
           scalTextPixi(stage, 'THE CALAMITY ENDS', (AX + AW / 2) | 0, (AY + AH / 2 - 10) | 0, '#FF1E12', 0.5, 0.5, 32);
         }
         gfx.present('scal', cv);
-      } else {
-        ctx.fillStyle = COL.void_; ctx.fillRect(0, 0, VW, VH);
-        frame();
-        ctx.font = BANNER_FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.fillStyle = '#FF1E12';
-        if (NEU.glyph && NEU.glyph.compact()) NEU.glyph.draw(ctx, 'check', (AX + AW / 2 | 0) - 7, (AY + AH / 2 | 0) - 10);
-        else ctx.fillText('THE CALAMITY ENDS', (AX + AW / 2) | 0, (AY + AH / 2 - 10) | 0);
       }
     }
     if (winStage === 1) {
@@ -2013,42 +1686,6 @@
     requestAnimationFrame(winStep);
   }
 
-  /* ── draw ───────────────────────────────────────────────────────*/
-  function rect(c, x, y, w, h, d) {
-    ctx.fillStyle = c;
-    ctx.fillRect(x - d, y - d, w + d * 2, d); ctx.fillRect(x - d, y + h, w + d * 2, d);
-    ctx.fillRect(x - d, y, d, h); ctx.fillRect(x + w, y, d, h);
-  }
-  /* The void: four stepped red bands towards the arena, the field, then
-     the forcefield border, a dark rim, a brimstone line and a hot inner
-     edge, breathing at 0.3 Hz (still under reduced motion). */
-  function frame() {
-    var w = VW, h: any = VH;
-    for (var i = 0; i < 4; i++) {
-      var g = 40 + i * 28;
-      ctx.fillStyle = 'rgba(110,12,22,0.14)';
-      ctx.fillRect((AX - g * 1.6) | 0, (AY - g) | 0, (AW + g * 3.2) | 0, (AH + g * 2) | 0);
-    }
-    var PL = PHASE_LOOK[ph]; ctx.fillStyle = PL.field; ctx.fillRect(AX, AY, AW, AH);
-    for (var e = 0; e < embers.length; e++) {
-      var m = embers[e], ex = (m.x * w + Math.sin(m.ph) * 6) | 0, ey = (m.y * h) | 0;
-      ctx.fillStyle = m.s === 3 ? '#FFB050' : '#FF5A2A';
-      ctx.globalAlpha = 0.35 + 0.4 * (1 - m.y);
-      ctx.fillRect(ex, ey, m.s, m.s);
-    }
-    ctx.globalAlpha = 1;
-    var br = rm() ? 0.5 : 0.5 + 0.5 * Math.sin(t * 1.9);
-    ctx.globalAlpha = 0.1 + 0.1 * br; rect(PL.rim, AX - 6, AY - 6, AW + 12, AH + 12, 8);
-    ctx.globalAlpha = 0.2 + 0.15 * br; rect(PL.rim, AX - 3, AY - 3, AW + 6, AH + 6, 3);
-    ctx.globalAlpha = 1;
-    rect(PL.rim, AX, AY, AW, AH, 3);
-    rect(PL.hi, AX, AY, AW, AH, 1);
-    var ob = NEU.scal && NEU.scal.box;
-    if (ob) {
-      ctx.globalAlpha = 0.45+0.4*Math.sin(t*9); ctx.strokeStyle = '#FF1E12'; ctx.lineWidth = 3;
-      ctx.strokeRect(ob.x, ob.y, ob.w, ob.h); ctx.globalAlpha = 1;
-    }
-  }
   function rectPixi(g, c, x, y, w, h, d, alpha?) {
     g.rect(x - d, y - d, w + d * 2, d).rect(x - d, y + h, w + d * 2, d)
      .rect(x - d, y, d, h).rect(x + w, y, d, h)
@@ -2139,298 +1776,7 @@
   var HUD_TICKS = [0.75, 0.45, 0.25];
 
   function draw(now) {
-    if (NEU.gfx && NEU.gfx.on('scal')) { drawPixi(now); return; }
-    var w = VW, h: any = VH;
-    ctx.fillStyle = COL.void_; ctx.fillRect(0, 0, w, h);
-    /* Everything between begin/end is shaken as one image. The draw
-       code below has no idea it is happening, which is what keeps the
-       shake off the simulation. */
-    var shook = NEU.juice ? NEU.juice.begin(ctx, w, h) : false;
-    var ak = auraK();
-    if (ak) drawStorm(w, h, Math.min(7, ak));
-    frame();
-    look('under', ak, w, h);
-
-    /* her */
-    if (mode !== 'won') {
-      var bodyKey = mode === 'intro' ? 'scalHood' : 'scal';
-      var anim = (mode === 'intro') ? { frame: 0, col: 0 } : getScalAnim();
-      if (ak) drawAura(ak);
-      if (!sprite(bodyKey, bx, by, 2, 0, phase === 2, anim.col, anim.frame)) {
-        ctx.fillStyle = '#FF00A0';
-        ctx.fillRect((bx - 20) | 0, (by - 26) | 0, 40, 52);
-      }
-    } else {
-      /* the drop. she is done; the sheet stays. */
-      if (!sprite('ashes', bx, by + 34, 1, 0)) {
-        ctx.fillStyle = COL.brim;
-        ctx.fillRect((bx - 10) | 0, (by + 20) | 0, 20, 20);
-      }
-    }
-
-    /* her shield. The mod summons the forcefield bubble and the two
-       arcs around the charge telegraph; here it also marks the whole
-       "she cannot be touched" state — walls, brothers, the worm. */
-    if ((invuln || willCharge) && mode !== 'intro') {
-      var shk = Math.sin(now / 160) * 3;
-      sprite('scalShield', bx, by, 1.35, 0, false, 0, 0, 0.55);
-      sprite('scalShieldTop', bx, by - 6 + shk, 1.15, 0);
-      sprite('scalShieldBot', bx, by + 30 - shk, 1.15, 0);
-    }
-
-    NEU.scalAtk.draw(ctx);
-    /* bullets are drawn clipped to the fight box (B2): the glow composite too */
-    ctx.save(); ctx.beginPath(); ctx.rect(AX, AY, AW, AH); ctx.clip();
-    var gl = (dm.glow && (bullets.length || booms.length)) ? glowCtx() : null;
-    if (gl) {
-      for (var gi = 0; gi < bullets.length; gi++)
-        dm.glow(gl, bullets[gi].x, bullets[gi].y, Math.max(10, bullets[gi].r * 3) | 0, glowCol(bullets[gi]), 0.55);
-      for (var gb = 0; gb < booms.length; gb++)
-        dm.glow(gl, booms[gb].x, booms[gb].y, 56, '#FF5A2A', 1 - booms[gb].t / 0.8);
-      var gop = ctx.globalCompositeOperation;
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.drawImage(glowBuf, 0, 0, glowBuf.width, glowBuf.height, 0, 0, VW, VH);
-      ctx.globalCompositeOperation = gop;
-    }
-    for (var i = 0; i < bullets.length; i++) {
-      var b = bullets[i], sz = (b.r * 2) | 0;
-      /* k picks the sheet; everything else is a brimstone dart. */
-      var key = b.k === 1 ? 'fireblast' : b.k === 2 ? 'gigablast'
-              : (b.k === 3 || b.k === 5) ? 'hellblast' : 'dart';
-      var sc = b.k === 1 ? 0.65 : b.k === 2 ? 0.75
-            : (b.k === 3 || b.k === 5) ? 0.5 : 0.55;
-      var brot = b.rot || 0;
-      var lk = LOOK[b.look || b.tag];
-      if (lk) {
-        key = lk.key; sc = lk.sc;
-        var va = Math.atan2(b.vy, b.vx);
-        if (lk.spin === null) brot = 0;
-        else if (b.vx || b.vy) brot = lk.key === 'scalDemon'
-          ? Math.atan(b.vy / (b.vx || 1e-6)) : va + lk.spin;
-      }
-      /* CondemnationArrowSCal.PreDraw: a red line ahead of a fresh
-         arrow for its first 20 f, swelling 0.3 -> 3 -> 0.3 */
-      if (b.look === 'arrow' && b.age < 1 / 3) {
-        var ak = Math.sin(Math.PI * b.age * 3), aa = Math.atan2(b.vy, b.vx);
-        ctx.save(); ctx.beginPath(); ctx.rect(AX, AY, AW, AH); ctx.clip();
-        ctx.strokeStyle = 'rgba(255,0,0,0.8)'; ctx.lineWidth = Math.max(1, Math.round(0.3 + 2.7 * ak));
-        ctx.beginPath(); ctx.moveTo(b.x, b.y);
-        ctx.lineTo(b.x + Math.cos(aa) * 1200, b.y + Math.sin(aa) * 1200); ctx.stroke();
-        ctx.restore();
-      }
-      /* DemonicBomb.PreDraw: a hollow circle the size of the burst,
-         purple pulsing to red over the last stretch of its fuse */
-      if (b.tag === 'bomb' && b.fuse !== undefined && b.fuse < 1.6) {
-        var bk = Math.min(1, (1.6 - b.fuse) / 0.4), hot = b.fuse < 0.6;
-        ctx.strokeStyle = hot && Math.sin(t * 6.3) > 0 ? 'rgba(255,40,40,' + bk.toFixed(2) + ')'
-                                                       : 'rgba(160,40,200,' + bk.toFixed(2) + ')';
-        ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.arc(b.x | 0, b.y | 0, 56, 0, Math.PI * 2); ctx.stroke();
-        ctx.lineWidth = 1;
-      }
-      smoke(b);
-      if (!gl && dm.glow) dm.glow(ctx, b.x, b.y, Math.max(10, b.r * 3) | 0, glowCol(b), 0.55);
-      if (!sprite(key, b.x, b.y, sc, brot)) {
-        ctx.fillStyle = b.c;
-        ctx.fillRect((b.x - b.r) | 0, (b.y - b.r) | 0, sz, sz);
-        if (b.k === 2) { ctx.fillStyle = COL.brimHi; ctx.fillRect((b.x - 3) | 0, (b.y - 3) | 0, 6, 6); }
-      }
-    }
-    ctx.restore();
-    for (var bm = 0; bm < booms.length; bm++) {
-      var o = booms[bm];
-      if (!gl && dm.glow) dm.glow(ctx, o.x, o.y, 56, '#FF5A2A', 1 - o.t / 0.8);
-      sprite('scalBoom', o.x, o.y, 1.2, 0, false, 0, Math.min(7, (o.t / 0.1) | 0));
-    }
-    /* The player's homing shots (V5 phase 2). */
-    for (var ms = 0; ms < myShots.length; ms++) {
-      drawSoulShot(myShots[ms]);    /* soul fire: never SCal's own sheets */
-    }
-    /* BRIMSTONE: her own beam look (NEU.scalBeam.draw), soul palette.
-       Charge = growing telegraph, fire = full beam, the last 0.15 s fades.
-       Each damage tick kicks a small shake biased along the beam; juice
-       gates it off under reduced motion, and tier small never flashes. */
-    if (myBeam && NEU.scalBeam) {
-      var mb = myBeam, bph = mb.charge < BEAM_CHARGE ? 'charge' : (mb.fire > BEAM_FIRE - 0.15 ? 'fade' : 'fire');
-      NEU.scalBeam.draw(ctx, mb.x0, mb.y0, mb.ang, mb.len, 0.6,
-        bph === 'charge' ? mb.charge / BEAM_CHARGE : bph === 'fade' ? (mb.fire - BEAM_FIRE + 0.15) / 0.15 : Math.min(1, mb.fire * 60 / 16),
-        bph, 'soul');
-      if (bph !== 'charge' && mb.shook !== mb.n && NEU.juice && NEU.juice.hit) {
-        mb.shook = mb.n;
-        NEU.juice.hit('small', { dx: Math.cos(mb.ang), dy: Math.sin(mb.ang), shake: 0.06 });
-      }
-    }
-    drawRings(lastDt);
-    if (sep && NEU.scalWorm) {
-      /* The worm draws itself — segments, arms, tail, head, the dash
-         telegraph line and ITS OWN DARTS (scal-worm.js draw() renders
-         every dart it spawns). Same layer slot as the old inline
-         renderer: in front of the bullets, behind the hearts below. */
-      NEU.scalWorm.draw(now);
-    }
-    /* the ring draws itself — darts, then seekers with their glow
-       stacked, same layer slot as the worm: in front of bullets,
-       behind the hearts below */
-    if (ringOn && NEU.scalSeekers) NEU.scalSeekers.draw(now);
-    /* hearts ride ON the body — drawn after it, so the six of them
-       read against the worm instead of disappearing under it. */
-    for (var q = 0; q < hearts.length; q++) {
-      var hx = hearts[q].x, hy = hearts[q].y;
-      if (!sprite('heart', hx, hy, 0.45, 0)) {
-        ctx.fillStyle = '#C2405F';
-        ctx.fillRect((hx - 7) | 0, (hy - 7) | 0, 14, 14);
-      }
-    }
-    /* the brothers, BRO_H tall, aura, trail and the wind-up pose of
-       the volley about to fire (broNext) */
-    var poses = broNext() || [];
-    for (var r = 0; r < bros.length; r++) {
-      var pz = null;
-      for (var pq = 0; pq < poses.length; pq++) if (poses[pq].b === bros[r]) pz = poses[pq];
-      drawBro(bros[r], pz);
-    }
-
-    dm.drawFlash(ctx, F, bx, by, 64);
-    if (mode !== 'won') dm.drawFX(ctx, F, inv);
-    for (var sw = 0; sw < F.swings.length; sw++) drawSwing(F.swings[sw]);
-    drawSparks(lastDt);
-
-    /* rage: the soul burns gold while it is up */
-    if (rageMode > 0) {
-      ctx.fillStyle = 'rgba(228,196,106,0.35)';
-      ctx.beginPath();
-      ctx.arc(px, py, 14 + Math.sin(now / 80) * 2, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    /* U2: the barrier ring, drawn over the soul so the shield reads
-       as worn by her rather than painted on the arena. */
-    if (shieldT > 0) {
-      ctx.strokeStyle = 'rgba(184,230,255,0.8)';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(px, py, 16 + Math.sin(now / 90) * 1.5, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.lineWidth = 1;
-    }
-
-    /* the fireball's charge: a ring that closes as Z is held */
-    if (charging && chargeF > 0.05) {
-      var fr = Math.min(1, chargeF / FIRE_HOLD);
-      ctx.strokeStyle = fr >= 1 ? '#E8FBFF' : '#7FE6FF'; ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(px, py, 12, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * fr);
-      ctx.stroke();
-      ctx.lineWidth = 1;
-    }
-    if (NEU.juice) NEU.juice.drawParts(ctx, 1 / 60);
-    if (NEU.juice) NEU.juice.end(ctx, shook);
-    var rift = NEU.scalAtk.rift ? NEU.scalAtk.rift() : null;
-    var off = rift ? splitOffset(rift.t / 60, rm()) : 0;
-    if (off > 0) splitView(rift, off);
-    look('over', ak, w, h);
-    /* the fog sits over the soul too: a thin ring keeps it findable, bright in the blue section where it lies on the dark floor */
-    if (ak && mode === 'fight') {
-      ctx.save(); ctx.globalAlpha = 0.85; ctx.lineWidth = 2;
-      ctx.strokeStyle = NEU.scalSoul && NEU.scalSoul.mode && NEU.scalSoul.mode() === 'blue' ? '#B8E6FF' : '#FFB0B0';
-      ctx.beginPath(); ctx.arc(px, py, 10, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
-    }
-    NEU.scalAtk.drawOuter(ctx);
-    if (NEU.juice) NEU.juice.overlay(ctx, w, h);
-
-    var fa = flashAlpha();
-    if (fa > 0) { ctx.fillStyle = 'rgba(255,70,50,' + fa.toFixed(3) + ')'; ctx.fillRect(0, 0, w, h); }
-
-    /* The shared HUD, outside the shake. Her bar DOES move — that is
-       the difference between this fight and the one on the television.
-       Ticks sit at every phase gate in damageTarget. */
-    if (breakT < 0) dm.hud(ctx, F, { w: w, h: h, AY: AY, AH: AH,
-                     /* her Infernum title; a phone's 230 px bar holds only her name */
-                     name: (w < 560 ? 'Calamitas' : 'Supreme Witch, Calamitas') + (invuln && w >= 560 ? ' — shielded' : ''),
-                     hp: bossHP, max: bossMax, invuln: invuln,
-                     glitch: ph >= 3, ticks: HUD_TICKS,
-                     php: hp, pmax: MAXHP, phase: phase,
-                     tp: tpShown, rage: rageShown, rageOn: rageMode > 0, AX: AX });
-    /* the phase's frame round her bar (dm.hud's bar sits at y 36) */
-    var hbw = dm.barW ? dm.barW(w) : Math.min(480, w - 200);
-    if (breakT < 0) rect(PHASE_LOOK[ph].hud, (((w - hbw) / 2) | 0) - 4, 32, hbw + 8, 20, 2);
-    /* W14: the enrage states name themselves over the bar, and at 0% the
-       bar's own frame breaks into shards (drawn over the empty bar). */
-    var enl = enrageLabel();
-    if (enl) {
-      ctx.font = FONT_UI; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-      ctx.fillStyle = enl === 'ENRAGED' ? '#FF2A1A' : '#FFC46A';
-      if (NEU.glyph && NEU.glyph.compact()) NEU.glyph.draw(ctx, 'fire', ((AX + AW / 2) | 0) - 7, 56);
-      else ctx.fillText(enl, (AX + AW / 2) | 0, 56);
-      ctx.textAlign = 'left';
-    }
-    if (breakT >= 0) drawBreak();
-    if (bannerTxt) {
-      /* a 24 px plate above the arena (y < AY - 8): the field stays clear */
-      ctx.font = FONT_UI; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-      var bnw = (ctx.measureText(bannerTxt).width + 32) | 0, bnx = (AX + AW / 2) | 0;
-      ctx.fillStyle = 'rgba(0,0,0,0.85)'; ctx.fillRect(bnx - (bnw >> 1), AY - 36, bnw, 24);
-      ctx.fillStyle = bannerTxt === 'VULNERABLE' ? '#FFC46A' : '#B8E6FF';
-      if (NEU.glyph && NEU.glyph.compact()) NEU.glyph.draw(ctx, bannerTxt === 'VULNERABLE' ? 'target' : 'shield', bnx - 7, AY - 32);
-      else ctx.fillText(bannerTxt, bnx, AY - 32);
-      ctx.textAlign = 'left';
-    }
-    drawBroBars(w);
-    if (stripOpen || stripVis() > 0) drawStrip(ctx);
-    if (healToast > 0) {
-      ctx.font = FONT_UI; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-      ctx.fillStyle = '#B8FFD0';
-      if (NEU.glyph && NEU.glyph.compact()) NEU.glyph.draw(ctx, 'heart', AX + AW / 2 - 7, AY - 56);
-      else ctx.fillText('HEAL READY', AX + AW / 2, AY - 56);
-      ctx.textAlign = 'left';
-    }
-
-    var dialY = AY + AH + 80;
-    /* the key hint (#bhMsg) sits on the same line; it steps aside while
-       she is talking so the two never print over each other */
-    var talking = !!(line && now - lineT < 5200);
-    var kh: any = keysHint || (keysHint = document.querySelector('#bh .bh__keys'));
-    if (kh && kh.__v !== talking) { kh.__v = talking; kh.style.visibility = talking ? 'hidden' : ''; }
-    if (talking) {
-      ctx.fillStyle = COL.bone;
-      ctx.font = '16px "Determination Mono","Pixelify Sans",monospace';
-      if (NEU.glyph && NEU.glyph.compact()) NEU.glyph.draw(ctx, (/hearts/i.test(line) ? 'heart' : /eyes/i.test(line) ? 'eyes' : /rage|brothers/i.test(line) ? 'fire' : 'warning'), AX, dialY - 12);
-      else ctx.fillText(line, AX, dialY, AW);
-    }
-
-    /* F3 hitbox debug */
-    if (showHitboxes) {
-      ctx.strokeStyle = '#00FF00'; ctx.lineWidth = 1;
-      /* player */
-      ctx.beginPath(); ctx.arc(px, py, PLAYER_R, 0, Math.PI * 2); ctx.stroke();
-      /* SC */
-      if (mode === 'fight' && !invuln) {
-        ctx.strokeStyle = '#FF4444';
-        ctx.beginPath(); ctx.arc(bx, by, 34, 0, Math.PI * 2); ctx.stroke();
-        ctx.strokeStyle = '#00FF00';
-        ctx.beginPath(); ctx.arc(bx, by, 40, 0, Math.PI * 2); ctx.stroke();
-      }
-      /* bullets */
-      for (var i = 0; i < bullets.length; i++) {
-        var b = bullets[i];
-        ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.stroke();
-      }
-      /* hearts */
-      for (var q = 0; q < hearts.length; q++) {
-        var h: any = hearts[q];
-        ctx.beginPath(); ctx.arc(h.x, h.y, 18, 0, Math.PI * 2); ctx.stroke();
-      }
-      /* sepulcher */
-      if (sep && NEU.scalWorm) {
-        var wh = NEU.scalWorm.head();
-        ctx.beginPath(); ctx.arc(wh.x, wh.y, 30, 0, Math.PI * 2); ctx.stroke();
-      }
-      /* brothers */
-      for (var r = 0; r < bros.length; r++) {
-        var br = bros[r];
-        ctx.beginPath(); ctx.arc(br.x, br.y, HB.broReach, 0, Math.PI * 2); ctx.stroke();
-      }
-    }
+    if (NEU.gfx) drawPixi(now);
   }
 
   /* ── the real art ────────────────────────────────────────────────
@@ -2446,12 +1792,6 @@
   /* one options object for every sprite: sheetDraw reads it before it
      returns and keeps nothing, so the same object serves each call */
   var SPR = { scale: 1, rot: 0, glow: false, col: 0, frame: 0, alpha: undefined, glowKeys: undefined, now: 0 };
-  function sprite(key, x, y, scale, rot, glow?, col?, frame?, alpha?, glowKeys?) {
-    if (!NEU.sheetDraw) return false;
-    SPR.scale = scale; SPR.rot = rot; SPR.glow = glow; SPR.col = col; SPR.frame = frame;
-    SPR.alpha = alpha; SPR.glowKeys = glowKeys; SPR.now = performance.now();
-    return NEU.sheetDraw(ctx, key, x, y, SPR);
-  }
   function spritePixi(root, key, x, y, scale, rot, glow?, col?, frame?, alpha?, glowKeys?) {
     if (!NEU.sheetDrawPixi || !root) return false;
     SPR.scale = scale; SPR.rot = rot; SPR.glow = glow; SPR.col = col; SPR.frame = frame;
@@ -2865,115 +2205,6 @@
   function stripGlide(now, reduce) {
     var k = reduce || !selAt ? 1 : Math.min(1, (now - selAt) / 90);
     return selFrom + (selTo - selFrom) * (NEU.juice && NEU.juice.outCubic ? NEU.juice.outCubic(k) : k);
-  }
-  function drawStrip(ctx) {
-    var art = NEU.kit && NEU.kit.art;
-    if (!art) return;                          /* kit.js ships before this file; absent only in partial test pages */
-    var now = performance.now(), v = stripSync(now), fa = Math.max(0, Math.min(1, v));
-    var reduce = !!(NEU.juice && NEU.juice.reduced);
-    if (fa <= 0) return;
-    var i, o, y, can, sel, g, step, st;
-    var rowH = 40, bw = Math.min(AW - 48, 464) | 0, bh = rowH * STRIP.length + 132;
-    var bx = (AX + (AW - bw) / 2) | 0;
-    var by = (AY + Math.max(40, (AH - bh) / 2) + (1 - v) * 12) | 0;
-    var sc = 0.92 + 0.08 * v;
-    var shake = now - stripShake < 180 && !reduce ? Math.round(Math.sin((now - stripShake) * 0.12) * 4) : 0;
-    bx += shake;
-    if (selTo !== stripSel) { selFrom = stripGlide(now, reduce); selTo = stripSel; selAt = now; }
-    g = Math.max(0, Math.min(STRIP.length - 1, stripGlide(now, reduce)));
-    ctx.fillStyle = 'rgba(4,0,2,' + (0.62 * fa).toFixed(2) + ')'; ctx.fillRect(AX, AY, AW, AH);
-    ctx.save();
-    ctx.globalAlpha = fa;
-    if (sc !== 1) {
-      ctx.translate(bx + bw / 2, by + bh / 2); ctx.scale(sc, sc); ctx.translate(-(bx + bw / 2), -(by + bh / 2));
-    }
-    art.frame(ctx, bx, by, bw, bh, SCAL_T);
-    /* the title tab, sat on the top rim */
-    ctx.font = FONT_UI; ctx.textBaseline = 'top'; ctx.textAlign = 'left';
-    var title = 'TP  ACTIONS', tw = (ctx.measureText ? ctx.measureText(title).width : 120) + 24 | 0;
-    art.tab(ctx, bx + 20, by - 12, tw, SCAL_T);
-    ctx.fillStyle = '#FF9E30'; ctx.fillText(title, bx + 32, by - 8);
-    /* a stepped highlight: three bands, hot at the cursor end; it and the soul ride the glide */
-    y = Math.round(by + 28 + g * rowH);
-    ctx.fillStyle = 'rgba(192,20,10,0.42)'; ctx.fillRect(bx + 12, y - 4, (bw - 24) * 0.34 | 0, 32);
-    ctx.fillStyle = 'rgba(192,20,10,0.24)'; ctx.fillRect(bx + 12 + ((bw - 24) * 0.34 | 0), y - 4, (bw - 24) * 0.33 | 0, 32);
-    ctx.fillStyle = 'rgba(192,20,10,0.12)'; ctx.fillRect(bx + 12 + ((bw - 24) * 0.67 | 0), y - 4, (bw - 24) * 0.33 | 0, 32);
-    ctx.fillStyle = STRIP[stripSel].ok() ? '#FF3A1A' : '#5A5668'; ctx.fillRect(bx + 12, y - 4, 2, 32);
-    stamp(['.##.##.', '#######', '#######', '#######', '.#####.', '..###..', '...#...'],
-          bx + 28 + (reduce ? 0 : Math.round(Math.sin(now * 0.008) * 2)), y + 12, 2, COL.soul);
-    for (i = 0; i < STRIP.length; i++) {
-      o = STRIP[i]; y = by + 28 + i * rowH; can = o.ok(); sel = i === stripSel;
-      /* a row that flips usable/unusable fades to 0.45 over 120 ms */
-      st = can ? 1 : 0.45; step = 0.55 * sDt / 0.12;
-      if (rowA[i] === undefined || reduce || Math.abs(st - rowA[i]) <= step) rowA[i] = st;
-      else rowA[i] += can ? step : -step;
-      ctx.globalAlpha = fa * rowA[i];
-      ctx.fillStyle = 'rgba(255,255,255,0.06)'; ctx.fillRect(bx + 46, y - 1, 22, 22);
-      art.icon(ctx, o.icon, bx + 57, y + 10, o.col);
-      ctx.fillStyle = can && sel ? '#FFFF00' : '#FFFFFF';
-      ctx.fillText(o.name, bx + 80, y + 2);
-      ctx.globalAlpha = fa;
-      ctx.textAlign = 'right';
-      ctx.fillStyle = can ? '#FF9E30' : '#6A6480';
-      ctx.fillText(can ? o.tag() : o.why(), bx + bw - 24, y + 2);
-      ctx.textAlign = 'left';
-      if (i === 0 && healCd > 0) {
-        ctx.fillStyle = '#1A3A24'; ctx.fillRect(bx + 80, y + 21, 128, 3);
-        ctx.fillStyle = '#5CF08C'; ctx.fillRect(bx + 80, y + 21, Math.round(128 * (1 - healCd / HEAL_CD)), 3);
-      }
-    }
-    /* divider */
-    var fy = by + 28 + STRIP.length * rowH + 4;
-    ctx.fillStyle = '#3A1016'; ctx.fillRect(bx + 16, fy, bw - 32, 2);
-    /* HP as hearts, TP as a number, then the gauge across the panel */
-    ctx.fillStyle = '#C0BCC8'; if (NEU.glyph && NEU.glyph.compact()) NEU.glyph.draw(ctx, 'heart', bx + 24, fy + 10);
-    else ctx.fillText('HP', bx + 24, fy + 14);
-    /* Bot tier has 16 hearts; on a narrow strip pack them to stay inside the panel. */
-    var heartStep = (bw - 90 < MAXHP * 16) ? Math.floor((bw - 90) / MAXHP) : 16;
-    for (i = 0; i < MAXHP; i++) {
-      stamp(['.##.##.', '#######', '#######', '.#####.', '..###..', '...#...'],
-            bx + 66 + i * heartStep, fy + 22, 2, i < hp ? COL.soul : '#2A1A20');
-    }
-    ctx.textAlign = 'right'; ctx.fillStyle = '#FF9E30';
-    ctx.fillText((NEU.glyph && NEU.glyph.compact() ? '' : 'TP ') + (tp >= 1 && !(NEU.glyph && NEU.glyph.compact()) ? 'MAX' : Math.floor(tp * 100) + '%'), bx + bw - 24, fy + 14);
-    /* the TP gauge: cells across the panel, orange; the share the selected action
-       would spend pulses pale (1.5 Hz) over the fill; a gain/drain band trails
-       tp (80 ms constant); a gold sweep runs once when the bar first fills */
-    var gx = bx + 24, gy = fy + 40, gw = bw - 48, cells = 25, cw = gw / cells, fill = tp * cells;
-    var cost = STRIP[stripSel].ok() ? STRIP[stripSel].cost : 0;
-    var blink = reduce ? 1 : 0.55 + 0.45 * (0.5 + 0.5 * Math.sin(now * 0.009425));
-    tpLag = reduce ? tp : tpLag + (tp - tpLag) * (1 - Math.exp(-sDt / 0.08));
-    if (Math.abs(tp - tpLag) < 0.004) tpLag = tp;
-    if (tp >= 1) { if (!tpFull) { tpFull = true; sweepAt = reduce ? -1e9 : now; } } else tpFull = false;
-    ctx.fillStyle = '#3A1016'; ctx.fillRect(gx - 2, gy - 2, gw + 2, 16);
-    for (i = 0; i < cells; i++) {
-      var cx0 = Math.round(gx + i * cw), cx1 = Math.round(gx + (i + 1) * cw) - 2;
-      var on = i < Math.floor(fill + 1e-6), spend = cost > 0 && on && i >= Math.floor((tp - cost) * cells + 1e-6);
-      ctx.fillStyle = '#1E0E06'; ctx.fillRect(cx0, gy, cx1 - cx0, 12);
-      if (on) {
-        ctx.fillStyle = spend ? 'rgba(255,240,208,' + blink + ')' : (tp >= 1 ? '#FFD040' : '#FF9E30');
-        ctx.fillRect(cx0, gy, cx1 - cx0, 12);
-        ctx.fillStyle = 'rgba(255,255,255,0.28)'; ctx.fillRect(cx0, gy, cx1 - cx0, 3);
-        ctx.fillStyle = 'rgba(90,0,0,0.35)'; ctx.fillRect(cx0, gy + 9, cx1 - cx0, 3);
-      }
-    }
-    if (tpLag !== tp) {
-      var ba = Math.round(gx + Math.min(tp, tpLag) * gw), bb = Math.round(gx + Math.max(tp, tpLag) * gw);
-      ctx.globalAlpha = fa * 0.8; ctx.fillStyle = tpLag < tp ? '#FFFFFF' : '#5A0A14';
-      ctx.fillRect(ba, gy, Math.max(1, bb - ba), 12); ctx.globalAlpha = fa;
-    }
-    var sk = (now - sweepAt) / 450;
-    if (sk >= 0 && sk < 1 && tp >= 1) {
-      var sx = Math.round(gx + sk * (gw + 16)) - 16, sa = Math.max(gx, sx), sb = Math.min(gx + gw, sx + 10);
-      if (sb > sa) { ctx.globalAlpha = fa * 0.75; ctx.fillStyle = '#FFF3B0'; ctx.fillRect(sa, gy, sb - sa, 12); ctx.globalAlpha = fa; }
-    }
-    ctx.textAlign = 'left'; ctx.fillStyle = COL.dim;
-    ctx.fillText(NEU.glyph && NEU.glyph.compact() ? NEU.glyph.key('z') + '  ·  ' + NEU.glyph.key('x') : kn('z') + ' use  ·  ' + kn('x') + ' back', bx + 24, fy + 64);
-    ctx.textAlign = 'right'; ctx.fillStyle = '#5A5668';
-    if (NEU.glyph && NEU.glyph.compact()) NEU.glyph.draw(ctx, 'graze', bx + bw - 40, fy + 61);
-    else ctx.fillText('graze bullets for TP', bx + bw - 24, fy + 64);
-    ctx.textAlign = 'left';
-    ctx.restore();
   }
   function drawStripPixi(root) {
     var art = NEU.kit && NEU.kit.artPixi;

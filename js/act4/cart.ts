@@ -606,8 +606,8 @@
   function draw() {
     if (!ctx) return;
     ensureArt();
-    if (NEU.gfx && NEU.gfx.on('cart')) { drawPixi(); return; }
-    draw2d();
+    if (!NEU.gfx) return;
+    drawPixi();
   }
   function getState() {
     var g = [], i;

@@ -202,7 +202,6 @@
     art = { board: bake(W, H, boardLayer) };
     return art;
   }
-  function blit(cv, x, y) { if (cv && ctx && ctx.drawImage) ctx.drawImage(cv, x, y); }
   function ensure() {
     var closeK;
     overlay = document.getElementById('photo');
@@ -239,26 +238,8 @@
     if (NEU.keys && NEU.keys.refresh) NEU.keys.refresh();
   }
   function draw() {
-    var a, list, i, wob, off;
-    if (!ctx) return;
-    if (NEU.gfx && NEU.gfx.on('photo')) { drawPixi(); return; }
-    ctx.imageSmoothingEnabled = false;
-    a = build();
-    blit(a.board, 0, 0);
-    if (!a.board) { rr(ctx, 0, 0, W, H, '#8A6A40'); }
-    /* parallax: the sky band drifts a quarter as far as the ground band */
-    off = offsets();
-    rr(ctx, 4 + off.far, 16, 48, 8, '#1A2840');
-    rr(ctx, 4 + off.far, 16, 48, 1, '#3A4E78');
-    rr(ctx, 4 + off.far + 6, 19, 2, 2, '#E6EEF2'); rr(ctx, 4 + off.far + 22, 21, 1, 1, '#B8CCD6'); rr(ctx, 4 + off.far + 36, 18, 1, 1, '#B8CCD6'); rr(ctx, 4 + off.far + 42, 21, 2, 2, '#E6EEF2');
-    rr(ctx, 4 + off.near, 150, 48, 8, '#3A2E24');
-    rr(ctx, 4 + off.near, 150, 48, 1, '#5A4636');
-    rr(ctx, 4 + off.near + 8, 153, 3, 1, '#2A2018'); rr(ctx, 4 + off.near + 24, 155, 5, 1, '#2A2018'); rr(ctx, 4 + off.near + 38, 152, 3, 1, '#2A2018');
-    list = panels();
-    for (i = 0; i < list.length; i++) drawPolaroid(ctx, list[i], i);
-    wob = reduced ? 0 : ((Math.floor(tick / 67) % 3) - 1);
-    if (list[crossed]) cross(ctx, list[crossed].x, list[crossed].y, wob);
-    showMark();
+    if (!ctx || !NEU.gfx) return;
+    drawPixi();
   }
   function drawPixi() {
     var gfx = NEU.gfx, root = gfx.root('photo'), list = panels(), off = offsets();

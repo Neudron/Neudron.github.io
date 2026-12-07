@@ -144,12 +144,6 @@
     current: function () { return current ? current.name : null; },
     telegraph: function () { return tele; },
     hazard: function () { return haz; },
-    draw: function (ctx) {
-      if (!ctx || !ctx.fillRect) return;
-      if (pair && live) tether(ctx);
-      paintShape(ctx, tele, current ? current.f : 0, false);
-      paintShape(ctx, haz, current ? current.f : 0, true);
-    },
     drawPixi: function (container) {
       var A = NEU.exoArt, c;
       if (!NEU.gfx || !container || !A || !A.pixiContext) return;

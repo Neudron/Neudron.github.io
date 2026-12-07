@@ -375,19 +375,8 @@
   }
   function beadPaint() {
     if (!beadUi || !beadUi.g) return;
-    if (NEU.gfx && NEU.gfx.on('s_beads')) { beadPaintPixi(); return; }
-    var g = beadUi.g, i, cx, cy, f, rx = 6, ry = 6, el;
-    g.drawImage(mat('beads'), 0, 0);
-    for (i = 0; i < 3; i++) {
-      cx = 100 + i * 60; cy = cordY(cx) + 6;
-      if (i >= beadN) { ring(g, cx, cy, 7); continue; }
-      rx = 6; ry = 6;
-      if (beadAnim && beadAnim.i === i && !calm()) {
-        el = nowMs() - beadAnim.t;
-        if (el < 70) { rx = 7; ry = 5; } else if (el < 140) { rx = 6; ry = 6; cy -= 1; } else beadAnim = null;
-      }
-      bead(g, cx, cy, rx, ry, RAMPS[i]);
-    }
+    if (!NEU.gfx) return;
+    beadPaintPixi();
   }
   function beadKey(e) {
     if (!beadsOn || e.type !== 'keydown') return;
@@ -461,20 +450,8 @@
   }
   function shellPaint() {
     if (!shellUi || !shellUi.g) return;
-    if (NEU.gfx && NEU.gfx.on('s_shells')) { shellPaintPixi(); return; }
-    var g = shellUi.g, i, cx, up, t;
-    g.drawImage(mat('shells'), 0, 0);
-    t = calm() ? 0 : ((nowMs() / 300) | 0) & 1;
-    pea(g, 160, 118);
-    for (i = 0; i < 3; i++) {
-      cx = 80 + i * 80;
-      up = i === shellSel ? 6 + t : 0;
-      cowrie(g, cx, 96, up);
-      if (i === shellSel) {
-        g.fillStyle = INKC; g.fillRect(cx - 5, 62 - t, 11, 1); g.fillRect(cx - 4, 63 - t, 9, 1); g.fillRect(cx - 3, 64 - t, 7, 1); g.fillRect(cx - 1, 65 - t, 3, 1);
-        g.fillStyle = '#FFE35A'; g.fillRect(cx - 4, 62 - t, 9, 1); g.fillRect(cx - 3, 63 - t, 7, 1); g.fillRect(cx - 2, 64 - t, 5, 1); g.fillRect(cx, 65 - t, 1, 1);
-      }
-    }
+    if (!NEU.gfx) return;
+    shellPaintPixi();
   }
   function shellKey(e) {
     if (!shellOn || e.type !== 'keydown') return;
@@ -541,21 +518,8 @@
   }
   function windPaint() {
     if (!windUi || !windUi.g) return;
-    if (NEU.gfx && NEU.gfx.on('s_wind')) { windPaintPixi(); return; }
-    var g = windUi.g, G = grass(), v, l, len, x, y, pose;
-    len = Math.max(0, Math.min(220, (windCharge / 1.5) * 220)) | 0;
-    pose = calm() ? 0 : ((nowMs() / 300) | 0);
-    g.drawImage(mat('wind'), 0, 0);
-    g.drawImage(G[0][pose & 3], 26, 121);
-    for (x = 0; x < len; x += 4) {
-      y = 66 + (calm() ? 0 : [0, 1, 2, 1][((x >> 2) + pose) & 3]) * (x > 8 ? 1 : 0);
-      g.fillStyle = INKC; g.fillRect(45 + x, y - 1, 4, 6);
-      g.fillStyle = '#E85A5A'; g.fillRect(45 + x, y, 4, 2);
-      g.fillStyle = '#C4323A'; g.fillRect(45 + x, y + 2, 4, 2);
-    }
-    if (len > 6) { g.fillStyle = INKC; g.fillRect(45 + len, y + 1, 1, 2); }
-    g.drawImage(G[1][(pose + 1) & 3], 26, 124);
-    g.drawImage(G[2][(pose + 2) & 3], 26, 126);
+    if (!NEU.gfx) return;
+    windPaintPixi();
   }
   function windKey(e) {
     if (!windOn) return;
@@ -1315,13 +1279,8 @@
     spiralSync();
     if (!spiralUi || !spiralUi.g) return;
     st = { climb: spiralStep, face: spiralFace(), t: spiralT };
-    if (NEU.gfx && NEU.gfx.on('x_spiral')) { spiralPaintPixi(st); return; }
-    if (NEU.exoLook && NEU.exoLook.paintSpiral) NEU.exoLook.paintSpiral(spiralUi.g, st);
-    else {
-      spiralUi.g.fillStyle = '#FF00FF';
-      spiralUi.g.fillRect(0, 0, 160, 96);
-    }
-    if (st.parallax) NEU.house.state.parallax = st.parallax;
+    if (!NEU.gfx) return;
+    spiralPaintPixi(st);
   }
   function spiralClose() {
     spiralOn = false;

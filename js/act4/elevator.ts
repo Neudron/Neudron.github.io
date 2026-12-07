@@ -508,21 +508,9 @@
     gfx.present('elevator', canvas);
   }
   function draw() {
-    var shook;
     if (!ctx) return;
     ensureArt();
-    if (NEU.gfx && NEU.gfx.on('elevator')) {
-      drawPixi();
-      if (screen && phase === 'floor' && !screen.textContent) paintFloor();
-      return;
-    }
-    ctx.imageSmoothingEnabled = false;
-    shook = NEU.juice && NEU.juice.begin ? NEU.juice.begin(ctx, W, H) : false;
-    if (phase === 'doors' || phase === 'vista') drawDoors();
-    else drawCabin();
-    if (NEU.juice && NEU.juice.drawParts) NEU.juice.drawParts(ctx, STEP);
-    if (NEU.juice && NEU.juice.end) NEU.juice.end(ctx, shook);
-    if (NEU.juice && NEU.juice.overlay) NEU.juice.overlay(ctx, W, H);
+    if (NEU.gfx) drawPixi();
     if (screen && phase === 'floor' && !screen.textContent) paintFloor();
   }
   function paintFloor() {

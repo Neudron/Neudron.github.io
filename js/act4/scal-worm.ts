@@ -66,7 +66,6 @@
   var HALF_PI = Math.PI / 2;
 
   /* ── state ─────────────────────────────────────────────────────── */
-  var ctx = null;
   var AX = 0, AY = 0, AW = 640, AH = 480;
   var targetFn = null;
   var plX = 0, plY = 0;
@@ -102,17 +101,6 @@
     return p;
   }
 
-  /* one blitter call site, mirroring boss-scal's local sprite() */
-  function sprite(key, x, y, scale, rot, frame, now) {
-    if (!NEU.sheetDraw || !ctx) return false;
-    return NEU.sheetDraw(ctx, key, x, y, {
-      scale: scale, rot: rot, frame: frame, now: now
-    });
-  }
-  function rect(x, y, r, col) {
-    ctx.fillStyle = col;
-    ctx.fillRect((x - r) | 0, (y - r) | 0, r * 2, r * 2);
-  }
   function spritePixi(root, key, x, y, scale, rot, frame, now) {
     if (!NEU.sheetDrawPixi || !root) return false;
     return NEU.sheetDrawPixi(root, key, x, y, {
@@ -403,114 +391,7 @@
     }
   }
 
-  /* ── drawing ───────────────────────────────────────────────────── */
-  function arms(b, ci, now) {
-    var side = (ci % 2) ? -1 : 1;
-    var pa = b.rot + side * HALF_PI;     // out from the spine
-    var c = Math.cos(pa), s = Math.sin(pa);
-    var a1x = b.x + c * 8,  a1y = b.y + s * 8;
-    var a2x = b.x + c * 22, a2y = b.y + s * 22;
-    var a3x = b.x + c * 36, a3y = b.y + s * 36;
-    if (!sprite('sepulArm', a1x, a1y, SEG_SCALE, pa, 0, now))
-      rect(a1x, a1y, 6, '#3A2140');
-    if (!sprite('sepulForearm', a2x, a2y, SEG_SCALE, pa, 0, now))
-      rect(a2x, a2y, 6, '#3A2140');
-    if (!sprite('sepulHand', a3x, a3y, SEG_SCALE, pa, 0, now))
-      rect(a3x, a3y, 5, '#4A2C50');
-  }
 
-  function draw(now) {
-    if (!ctx || !spawned) return;
-    var i, b, key, frame, d, s, side, tdx, tdy, tl, tux, tuy, tpx, tpy, prog;
-
-    /* the crossing line — telegraph promise and the dash itself */
-    if (actName === 'telegraph' || actName === 'dash') {
-      ctx.strokeStyle = 'rgba(255,34,34,0.38)';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(dashFrom.x, dashFrom.y);
-      ctx.lineTo(dashTo.x, dashTo.y);
-      ctx.stroke();
-    }
-
-    /* tail -> head so nearer-head plates overlap the ones behind */
-    for (i = beads.length - 1; i >= 0; i--) {
-      b = beads[i];
-      if (i === beads.length - 1) {      // last bead is the tail
-        if (!sprite('sepulTail', b.x, b.y, SEG_SCALE, b.rot, 0, now))
-          rect(b.x, b.y, 10, '#2A1830');
-        continue;
-      }
-      if (i % 4 === 3) {
-        key = 'sepulBodyAlt';
-        frame = 0;
-      } else {
-        key = (i % 2) ? 'sepulHeart' : 'sepulBody';
-        frame = (((now * 0.008) | 0) % 5 + 5) % 5;
-      }
-      if (!sprite(key, b.x, b.y, SEG_SCALE, b.rot, frame, now))
-        rect(b.x, b.y, 12, '#3A2140');
-      if (i % 4 === 3) arms(b, (i - 3) / 4, now);
-    }
-
-    /* telegraph: additive pulse sweeping head -> tail */
-    if (actName === 'telegraph') {
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      for (i = 0; i < beads.length; i++) {
-        b = beads[i];
-        var a = Math.sin(now * 0.006 - i * 0.45);
-        if (a <= 0) continue;
-        ctx.globalAlpha = a * 0.35;
-        ctx.fillStyle = '#FF2222';
-        ctx.beginPath();
-        ctx.arc(b.x, b.y, 16, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.restore();
-    }
-
-    /* dart path: a 10px tick every 4th bead spacing along the crossing,
-       alternating side from the side the next volley leaves on */
-    if (actName === 'telegraph') {
-      tdx = dashTo.x - dashFrom.x;
-      tdy = dashTo.y - dashFrom.y;
-      tl = Math.sqrt(tdx * tdx + tdy * tdy) || 1;
-      tux = tdx / tl; tuy = tdy / tl;
-      tpx = -tuy; tpy = tux;
-      prog = clamp(1 - stepT / (SCRIPT[stepIdx].t || 1), 0, 1);
-      ctx.save();
-      ctx.globalAlpha = 0.2 + 0.7 * prog;
-      for (s = 0, i = 0; s <= tl; s += SEG_SPACING * 4, i++) {
-        side = (i % 2 ? -1 : 1) * dartSide;
-        var tx = dashFrom.x + tux * s, ty = dashFrom.y + tuy * s;
-        ctx.beginPath();
-        ctx.moveTo(tx, ty);
-        ctx.lineTo(tx + tpx * 10 * side, ty + tpy * 10 * side);
-        ctx.strokeStyle = '#000';
-        ctx.lineWidth = 4;
-        ctx.stroke();
-        ctx.strokeStyle = '#FF6A50';
-        ctx.lineWidth = 2;
-        ctx.stroke();
-      }
-      ctx.restore();
-    }
-
-    for (i = 0; i < darts.length; i++) {
-      d = darts[i];
-      if (d.kind === 'orb') {
-        if (!sprite('sepulHeart', d.x, d.y, 0.8, 0,
-                    (((now * 0.008) | 0) % 5 + 5) % 5, now))
-          rect(d.x, d.y, d.r, '#C2405F');
-      } else if (!sprite('dart', d.x, d.y, 0.5, Math.atan2(d.vy, d.vx), 0, now))
-        rect(d.x, d.y, d.r, '#E4C46A');
-    }
-
-    var hrot = Math.atan2(head.vy, head.vx) + HALF_PI;
-    if (!sprite('sepulcher', head.x, head.y, SEG_SCALE + 0.08, hrot, 0, now))
-      rect(head.x, head.y, 14, '#3A2140');
-  }
 
   function armsPixi(root, b, ci, now) {
     var side = (ci % 2) ? -1 : 1;
@@ -635,7 +516,6 @@
   NEU.scalWorm = {
     init: function (opts) {
       opts = opts || {};
-      ctx = opts.ctx || null;
       setArena(opts.AX, opts.AY, opts.AW, opts.AH);
       targetFn = typeof opts.target === 'function' ? opts.target : null;
       plX = AX + AW / 2;
@@ -655,7 +535,6 @@
     spawn: spawn,
     tick: tick,
     tickDarts: tickDarts,
-    draw: draw,
     drawPixi: drawPixi,
     segs: function () {
       var out = [], i;

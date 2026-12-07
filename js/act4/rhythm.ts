@@ -1853,8 +1853,8 @@
   }
   function draw(sp) {
     if (!ctx) return;
-    if (NEU.gfx && NEU.gfx.on('rhythm')) { drawPixi(sp); return; }
-    drawCanvas(sp);
+    if (!NEU.gfx) return;
+    drawPixi(sp);
   }
   function drawCanvas(sp) {
     var g = geom(), t = now(), s = g.s, half = (N * s) >> 1;

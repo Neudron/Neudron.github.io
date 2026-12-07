@@ -91,7 +91,7 @@
     putSoul();
   }
   function tick(dtMs) {
-    if (background && NEU.gfx && NEU.gfx.on('craft')) {
+    if (background && NEU.gfx) {
       var root = NEU.gfx.root('craft');
       if (!root.children.length) root.addChild(new NEU.gfx.pixi.Sprite(NEU.gfx.texture('craft/background', function () { return background; })));
       NEU.gfx.present('craft', background);

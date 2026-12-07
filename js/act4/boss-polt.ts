@@ -308,33 +308,6 @@
     }
   }
 
-  function drawLegs() {
-    ctx.lineCap = 'square'; ctx.lineJoin = 'miter';
-    var i, p, pts = [];
-    for (i = 0; i < legs.length; i++) pts.push(solveLeg(legs[i]));
-    /* three passes: ink, steel, rim light, so a limb reads as a lit bar */
-    var W = [11, 7, 2], C = ['#0A0E14', '#2B3440', '#6A7A8C'], k, o;
-    for (k = 0; k < 3; k++) {
-      ctx.lineWidth = W[k]; ctx.strokeStyle = C[k]; o = k === 2 ? -2 : 0;
-      for (i = 0; i < pts.length; i++) {
-        p = pts[i];
-        ctx.beginPath(); ctx.moveTo(p.hx | 0, (p.hy + o) | 0); ctx.lineTo(p.kx | 0, (p.ky + o) | 0);
-        ctx.lineTo(p.fx | 0, (p.fy + o) | 0); ctx.stroke();
-      }
-    }
-    for (i = 0; i < pts.length; i++) {
-      p = pts[i];
-      ctx.fillStyle = '#0A0E14'; ctx.fillRect((p.kx - 8) | 0, (p.ky - 8) | 0, 16, 16);
-      ctx.fillStyle = '#2B6A80'; ctx.fillRect((p.kx - 6) | 0, (p.ky - 6) | 0, 12, 12);
-      ctx.fillStyle = '#7FE3FF'; ctx.fillRect((p.kx - 4) | 0, (p.ky - 4) | 0, 8, 8);
-      ctx.fillStyle = '#E0FAFF'; ctx.fillRect((p.kx - 4) | 0, (p.ky - 4) | 0, 3, 3);
-      /* the foot: a shadow, then the claw */
-      ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect((p.fx - 9) | 0, (p.fy + 3) | 0, 18, 5);
-      ctx.fillStyle = '#0A0E14'; ctx.fillRect((p.fx - 7) | 0, (p.fy - 7) | 0, 14, 14);
-      ctx.fillStyle = legs[i].planted ? '#7FE3FF' : '#C4FFF0'; ctx.fillRect((p.fx - 5) | 0, (p.fy - 5) | 0, 10, 10);
-      ctx.fillStyle = '#FFFFFF'; ctx.fillRect((p.fx - 5) | 0, (p.fy - 5) | 0, 4, 4);
-    }
-  }
 
   function stepFn(nowMs) {
     if (!running) {
@@ -717,22 +690,7 @@
   function deathStep(nowMs) {
     if (NEU.perf && !NEU.perf.paced(nowMs)) { requestAnimationFrame(deathStep); return; }
     var ms = nowMs - dying;
-    if (NEU.gfx && NEU.gfx.on('polt')) {
-      var playingPixi = deathPixi(ms);
-      if (!playingPixi) {
-        dying = 0;
-        if (msg) { msg.hidden = false;
-          msg.innerHTML = '<b>it waits.</b><br>enter to try again &middot; esc to leave'; }
-        return;
-      }
-      if (!NEU.kernel) requestAnimationFrame(deathStep);
-      return;
-    }
-    if (pixiState) resetPixi();
-    ctx.fillStyle = COL.void_; ctx.fillRect(0, 0, innerWidth, innerHeight);
-    frame();
-    var playing = dm.death ? dm.death(ctx, px, py, ms, COL.soul) : (ms <= 1700);
-    if (playing && ms < 900 && NEU.fxBurst) NEU.fxBurst(ctx, 'fxGigBoomV', px, py, ms / 900, 2.2);
+    var playing = NEU.gfx ? deathPixi(ms) : ms <= 1700;
     if (!playing) {
       dying = 0;
       if (msg) { msg.hidden = false;
@@ -748,14 +706,6 @@
      changes read without a single new sprite. Missing art draws
      magenta rather than nothing; a silently absent sprite gets
      mistaken for a logic bug and costs an hour. */
-  /* One blitter for the whole site, in data/sheets.js. The local copy
-     this replaces was the third of three identical image caches. */
-  function drawSheet(key, x, y, scale, glowKeys, rot, frame?) {
-    if (!NEU.sheetDraw) return false;
-    return NEU.sheetDraw(ctx, key, x, y, {
-      scale: scale, glowKeys: glowKeys, rot: rot, frame: frame, now: performance.now()
-    });
-  }
 
   /* ── VIP-04 ordered phase presentation ───────────────────────────
      finish outgoing shots safely -> lock phase -> health/readout alteration
@@ -929,94 +879,6 @@
     return arenaCache[key];
   }
 
-  /* the live layer: torch flames, P2 ecto fog and wisps, P3 blood drips.
-     Rects only; every motion is a pure function of the game clock `t`,
-     so a pause holds it, and reduced motion freezes it at t = 0. */
-  function liveArena() {
-    var tt = REDUCE_MOTION ? 0 : t, W = AW | 0, H = AH | 0, i, x, a, y;
-    var P = RAMPS[phase] || RAMPS[1], RA = NEU.roomArt;
-    if (RA && RA.flame) {
-      for (i = 1; i <= 3; i += 2) {
-        var fx = AX + ((W * i / 4) | 0), fy = AY + ((H * 0.30) | 0) - 8;
-        RA.flame(ctx, fx, fy, 1, 3, performance.now(), i, P.fl);
-      }
-    }
-    if (phase === 2) {
-      var fogBase = PHASE_LOOK[2].fog, fogTop = PHASE_LOOK[2].vignette;
-      ctx.fillStyle = fogBase; ctx.globalAlpha = 0.22;
-      for (x = 0; x < W; x += 64) {
-        y = H - 18 - (((Math.sin((x + tt * 8) * 0.03) + 1) * 4) | 0);
-        ctx.fillRect(AX + x, AY + y, Math.min(64, W - x), H - y);
-      }
-      ctx.fillStyle = fogTop;
-      for (var band = 0; band < 2; band++) {
-        ctx.globalAlpha = band ? 0.06 : 0.10;
-        var base = H - (band ? 40 : 72), amp = band ? 5 : 8;
-        for (x = 0; x < W; x += 16) {
-          y = base + Math.round(Math.sin((x + tt * 8 * (band ? -1 : 1)) * 0.022 + band * 2) * amp);
-          ctx.fillRect(AX + x, AY + y, Math.min(16, W - x), H - y);
-        }
-      }
-      ctx.fillStyle = '#C4FFF0';
-      for (i = 0; i < 12; i++) {
-        var rise = (tt * 20 + hsh(i, 1, 7) * 96) % 96;
-        ctx.globalAlpha = 0.5 * (1 - rise / 96);
-        ctx.fillRect(AX + ((hsh(i, 2, 7) * (W - 8)) | 0), AY + H - 12 - rise, 2, 6);
-      }
-      ctx.globalAlpha = 1;
-    } else if (phase === 3) {
-      for (i = 0; i < 9; i++) {
-        var len = 6 + ((((tt / 0.4) | 0) + i * 5) % 9);
-        x = AX + 24 + ((hsh(i, 3, 9) * (W - 48)) | 0);
-        ctx.fillStyle = '#8C2F4A'; ctx.fillRect(x, AY, 2, len);
-        ctx.fillStyle = '#C0507A'; ctx.fillRect(x - 1, AY + len, 4, 2);
-      }
-    }
-  }
-  /* PLAN 9.5: a spectral glow under the boss separates his silhouette
-     from the action plane and anchors his depth. Pure function of the
-     game clock, so a pause holds it and reduced motion freezes it. */
-  function bossAura() {
-    var col = phase === 3 ? COL.red : phase === 2 ? COL.ecto : '#8AB4FF';
-    var tt = REDUCE_MOTION ? 0 : t;
-    var pulse = 0.9 + 0.1 * Math.sin(tt * 2.6);   /* under 3 Hz */
-    ell(ctx, bx, by + 44, 132, 42, col, 0.10 * pulse);
-    ell(ctx, bx, by + 44, 86, 27, PHASE_LOOK[phase] ? PHASE_LOOK[phase].rim : COL.ecto, 0.08 * pulse);
-  }
-  function frame() {
-    var look = PHASE_LOOK[phase] || PHASE_LOOK[1], a = arenaImg();
-    /* the phase field is always painted; the baked wall sits on top of it */
-    ctx.fillStyle = look.field; ctx.fillRect(AX | 0, AY | 0, AW | 0, AH | 0);
-    if (a) ctx.drawImage(a, AX | 0, AY | 0);
-    ctx.fillStyle = look.rim;
-    ctx.fillRect(AX - 3, AY - 3, AW + 6, 3); ctx.fillRect(AX - 3, AY + AH, AW + 6, 3);
-    ctx.fillRect(AX - 3, AY, 3, AH); ctx.fillRect(AX + AW, AY, 3, AH);
-  }
-  /* phase vignette: a tinted edge band, static under reduced motion */
-  function drawVignette() {
-    var look = PHASE_LOOK[phase] || PHASE_LOOK[1], w = 22;
-    ctx.globalAlpha = REDUCE_MOTION ? 0.16 : 0.12 + 0.04 * Math.sin(t * 1.6);
-    ctx.fillStyle = look.vignette;
-    ctx.fillRect(AX | 0, AY | 0, AW | 0, w);
-    ctx.fillRect(AX | 0, AY + AH - w | 0, AW | 0, w);
-    ctx.fillRect(AX | 0, AY | 0, w, AH | 0);
-    ctx.fillRect(AX + AW - w | 0, AY | 0, w, AH | 0);
-    ctx.globalAlpha = 1;
-  }
-  /* the 36f closing ring that reads the phase change before the bar does */
-  function drawCloseRing() {
-    if (!seq || seq.f >= TR_CLOSE) return;
-    var look = PHASE_LOOK[seq.to] || PHASE_LOOK[1], u = seq.f / TR_CLOSE;
-    var inset = u * Math.min(AW, AH) * 0.5;
-    var x = AX + inset, y = AY + inset, w = AW - 2 * inset, h = AH - 2 * inset;
-    if (w <= 0 || h <= 0) return;
-    ctx.globalAlpha = 0.9; ctx.fillStyle = look.vignette;
-    ctx.fillRect(x | 0, y | 0, w | 0, 3);
-    ctx.fillRect(x | 0, y + h - 3 | 0, w | 0, 3);
-    ctx.fillRect(x | 0, y | 0, 3, h | 0);
-    ctx.fillRect(x + w - 3 | 0, y | 0, 3, h | 0);
-    ctx.globalAlpha = 1;
-  }
 
   /* baked tint of one sheet frame: the silhouette flooded with a colour
      (source-atop keeps the alpha), cached per frame and colour. The clone
@@ -1036,27 +898,8 @@
     tints[k] = c;
     return c;
   }
-  function putTint(c, x, y, s, dx?, dy?) {
-    if (!c) return;
-    var w = (c.width * s) | 0, h = (c.height * s) | 0;
-    ctx.drawImage(c, Math.round(x) - (w >> 1) + (dx || 0), Math.round(y) - (h >> 1) + (dy || 0), w, h);
-  }
   var OFS = [[-2, 0], [2, 0], [0, -2], [0, 2]];
-  function outline(c, x, y, s) { for (var i = 0; i < 4; i++) putTint(c, x, y, s, OFS[i][0], OFS[i][1]); }
 
-  /* a free hook about to fire: red corner brackets and a dotted aim at
-     you. Static, so it reads the same under reduced motion. */
-  function drawHookWarn(x, y) {
-    var r = 14, L = 6, x0 = (x - r) | 0, y0 = (y - r) | 0, x1 = (x + r) | 0, y1 = (y + r) | 0;
-    ctx.fillStyle = COL.red;
-    ctx.fillRect(x0, y0, L, 2); ctx.fillRect(x0, y0, 2, L);
-    ctx.fillRect(x1 - L, y0, L, 2); ctx.fillRect(x1 - 2, y0, 2, L);
-    ctx.fillRect(x0, y1 - 2, L, 2); ctx.fillRect(x0, y1 - L, 2, L);
-    ctx.fillRect(x1 - L, y1 - 2, L, 2); ctx.fillRect(x1 - 2, y1 - L, 2, L);
-    var dx = px - x, dy = py - y, d = Math.hypot(dx, dy) || 1;
-    for (var j = 2; j <= 8; j++)
-      ctx.fillRect((x + dx / d * j * 12 - 1) | 0, (y + dy / d * j * 12 - 1) | 0, 2, 2);
-  }
 
   /* ── PixiJS v8 dual-path ──────────────────────────────────────── */
   var pixiState: any = null;
@@ -1941,252 +1784,10 @@
   }
 
   function draw(nowMs) {
-    if (NEU.gfx && NEU.gfx.on('polt')) {
-      drawPixi(nowMs);
-      NEU.gfx.present('polt', cv);
-      return;
-    }
-    if (pixiState) resetPixi();
     REDUCE_MOTION = liveReduced();          /* win() and close() also draw */
-    ctx.fillStyle = COL.void_; ctx.fillRect(0, 0, innerWidth, innerHeight);
-    var shook = NEU.juice ? NEU.juice.begin(ctx, innerWidth, innerHeight) : false;
-    frame();
-    liveArena();
-    bossAura();
-    drawVignette();
-
-    /* chains first, behind everything */
-    drawLegs();
-    if (phase !== 2) {
-      /* Real chain links, not a translucent line. The header of this
-         file has always said the chains are drawn; PolterghastChain.png
-         has been sitting in the manifest unreferenced the whole time.
-         Links are stepped along the tether and rotated to face it, with
-         the old stroke kept as the fallback so a missing file degrades
-         to the previous look instead of to nothing. */
-      var link = NEU.sheets && NEU.sheets.chain;
-      var haveLink = !!(NEU.sheetReady && NEU.sheetReady(link));
-      if (!haveLink) { ctx.strokeStyle = 'rgba(127,227,196,.28)'; ctx.lineWidth = 2; }
-      for (var i = 0; i < hooks.length; i++) {
-        var p1 = proj(bx, by + 40, bz), p2 = proj(hooks[i].x, hooks[i].y, 0);
-        if (!haveLink) {
-          ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
-          continue;
-        }
-        var dx2 = p2.x - p1.x, dy2 = p2.y - p1.y;
-        var len = Math.hypot(dx2, dy2);
-        var ang = Math.atan2(dy2, dx2) - Math.PI / 2;   // art points up
-        var step = link.fh * 0.7;                        // overlap so it reads solid
-        var n = Math.max(1, Math.min(24, (len / step) | 0));
-        for (var s2 = 1; s2 <= n; s2++) {
-          var t2 = s2 / (n + 1);
-          drawSheet('chain', p1.x + dx2 * t2, p1.y + dy2 * t2, 0.7, null, ang);
-        }
-      }
-    }
-
-    /* the locked charge path: the real line he will take, fading in as
-       the warning runs out (game clock, so a pause holds it) */
-    if (chargePath && warnAt) {
-      var cp = chargePath, ramp = 1 - Math.max(0, warnAt - t) / 0.9;
-      ctx.globalAlpha = 0.25 + 0.6 * ramp;
-      ctx.fillStyle = COL.red;
-      for (var j = 0; j <= 20; j++) {
-        var u = j / 20;
-        ctx.fillRect((cp.x0 + (cp.x1 - cp.x0) * u - 2) | 0, (cp.y0 + (cp.y1 - cp.y0) * u - 2) | 0, 4, 4);
-      }
-      ctx.globalAlpha = 1;
-    }
-    if (!NEU.poltFx) for (var awi = 0; awi < attackWarns.length; awi++) {
-      var ash = attackWarns[awi].shape, ap = REDUCE_MOTION ? 1 : (NEU.poltAtk && NEU.poltAtk.bump
-        ? NEU.poltAtk.bump(attackWarns[awi].age / attackWarns[awi].life, 0, 0.08, 0.27, 0.75)
-        : 1 - attackWarns[awi].age / attackWarns[awi].life);
-      ctx.globalAlpha = Math.max(0, ap);
-      ctx.fillStyle = phase === 3 ? COL.red : COL.ectoHi;
-      var lines = ash.lines && ash.lines.length ? ash.lines : [{ x: ash.x, y: ash.y, a: ash.a, len: ash.len || 200 }];
-      for (var li = 0; li < lines.length; li++) {
-        var ln = lines[li], x1 = ln.x + Math.cos(ln.a) * ln.len, y1 = ln.y + Math.sin(ln.a) * ln.len;
-        var dots = Math.max(2, Math.min(24, (ln.len / 32) | 0));
-        for (var s = 0; s <= dots; s++) {
-          var u = s / dots;
-          ctx.fillRect((ln.x + (x1 - ln.x) * u - 1) | 0, (ln.y + (y1 - ln.y) * u - 1) | 0, 2, 2);
-        }
-        ctx.fillRect((ln.x - 2) | 0, (ln.y - 2) | 0, 4, 4);
-      }
-      ctx.globalAlpha = 1;
-    }
-
-    /* depth sort: him, the clone, four hooks */
-    var things: any[] = [{ x: bx, y: by, z: bz, kind: 'body' }];
-    if (clone) things.push({ x: clone.x, y: clone.y, z: 20, kind: 'clone' });
-    hooks.forEach(function (h) { things.push({ x: h.x, y: h.y, z: 0, kind: 'hook', warn: h.warn }); });
-    things.sort(function (a, b) { return a.z - b.z; });
-
-    things.forEach(function (o) {
-      if (bossHidden && o.kind === 'body') return;   /* VIP-05 PhantomOrbit */
-      var p = proj(o.x, o.y, o.z);
-      var s = Math.max(0.5, p.k);
-      /* PLAN 9.5: only the body and the clone double in size. Hooks stay
-         at their own scale so the tethers and hit radius still read. */
-      var bs = o.kind === 'hook' ? s : s * BOSS_SCALE;
-      if (o.kind === 'hook') {
-        if (!drawSheet('hook', Math.round(p.x), Math.round(p.y), s * 0.8, null, 0, REDUCE_MOTION ? 0 : undefined)) {
-          ctx.fillStyle = COL.ecto;
-          ctx.fillRect((p.x - 9 * s) | 0, (p.y - 9 * s) | 0, (18 * s) | 0, (18 * s) | 0);
-        }
-        if (o.warn) drawHookWarn(p.x, p.y);
-        return;
-      }
-      /* Phase drives which glowmask stacks on. P1 body only, P2 adds
-         the first glow, P3 both — so escalation is visible before the
-         health bar is. The clone is the same body tinted red by an
-         extra pass, because it IS the same body. */
-      var glows = phase >= 3 ? ['polterG1', 'polterG2'] : phase >= 2 ? ['polterG1'] : null;
-      var w = 90 * bs, h = 150 * bs, bxp = Math.round(p.x), byp = Math.round(p.y);
-      var fr = REDUCE_MOTION ? 0 : ((nowMs / 100) | 0) % 12;
-      var isBody = o.kind === 'body';
-      /* a shadow on the floor under him, then a halo behind him */
-      if (isBody) {
-        var gy = AY + AH - 30, sh = 1 - Math.min(0.5, Math.abs(gy - byp) / 600);
-        ctx.fillStyle = '#000000'; ctx.globalAlpha = 0.16;
-        ctx.fillRect(bxp - ((34 * bs * sh) | 0), gy - 2, (68 * bs * sh) | 0, 8);
-        ctx.fillRect(bxp - ((22 * bs * sh) | 0), gy, (44 * bs * sh) | 0, 4);
-        ctx.globalAlpha = 1;
-      }
-      if (dm.glow) dm.glow(ctx, bxp, byp, (o.kind === 'clone' ? 84 : 96) * bs, o.kind === 'clone' ? COL.red : COL.ecto, phase >= 2 ? 0.34 : 0.26);
-      /* the punish window: a 2px gold outline of the sprite itself */
-      if (isBody && vuln > 0 && mode !== 'won') outline(tinted('polter', fr, VULN_COL, 1), bxp, byp, bs);
-      /* about to charge: the same silhouette in red, fading out */
-      if (o.kind === 'body' && glow > 0) {
-        ctx.globalAlpha = Math.min(1, glow);
-        outline(tinted('polter', fr, COL.red, 1), bxp, byp, bs);
-        ctx.globalAlpha = 1;
-      }
-      if (isBody && NEU.poltFx) NEU.poltFx.drawFx(ctx, 'ghost', { reduced: REDUCE_MOTION, ghost: function (g) {
-        var gp = proj(g.x, g.y, o.z);
-        ctx.globalAlpha = g.a; drawSheet('polter', Math.round(gp.x), Math.round(gp.y), bs, null, 0, fr); ctx.globalAlpha = 1;
-      } });
-      var drew = drawSheet('polter', bxp, byp, bs * 1.0, glows, 0, fr);
-      /* the clone is the same body, flooded red by a baked copy */
-      if (o.kind === 'clone' && drew) putTint(tinted('polter', fr, COL.red, 0.5), bxp, byp, bs);
-      if (drew) return;
-      ctx.fillStyle = o.kind === 'clone' ? '#5A2A3E' : '#1E3A44';
-      ctx.fillRect((p.x - w / 4) | 0, (p.y - h / 4) | 0, (w / 2) | 0, (h / 2) | 0);
-      ctx.fillStyle = o.kind === 'clone' ? COL.red : COL.ecto;
-      ctx.fillRect((p.x - w / 4 + 4) | 0, (p.y - h / 4 + 4) | 0, (w / 2 - 8) | 0, (h / 2 - 8) | 0);
-    });
-
-    /* VIP-02: shape-true warnings draw AFTER the VFX and BEFORE bullets,
-       so the tell is on top of the brightest frame and under every shot. */
-    if (NEU.poltFx) NEU.poltFx.drawFx(ctx, 'warn', { phase: phase, compat: true,
-      reduced: REDUCE_MOTION, compatCol: phase === 3 ? COL.red : COL.ectoHi });
-
-    for (var b = 0; b < bullets.length; b++) {
-      var bl = bullets[b], sz = (bl.r * 2) | 0;
-      /* Potent shots in later phases; the plain ones in P1. Falls back
-         to a square, which is what the whole fight was until now. */
-      var key = bl.k === 1 ? 'potentShot' : 'pShot';
-      dm.glow(ctx, bl.x, bl.y, bl.r * 4, bl.c, 0.45);
-      /* Rotated to face the way it is travelling, like the dart in the
-         other fight — a spiked shot drawn straight reads as a blob. */
-      if (!drawSheet(key, bl.x, bl.y, 1, null, Math.atan2(bl.vy, bl.vx))) {
-        ctx.fillStyle = bl.c;
-        ctx.fillRect((bl.x - bl.r) | 0, (bl.y - bl.r) | 0, sz, sz);
-      }
-    }
-
-    var bp = proj(bx, by, bz);
-    if (release > 0 && NEU.poltFx) {
-      if (NEU.poltFx.glow) {
-        var rg = NEU.poltFx.glow.begin(innerWidth, innerHeight);
-        if (rg) {
-          NEU.poltFx.glow.draw(rg, bp.x, bp.y, 64, 'ECTO', 4, 0.3);
-          NEU.poltFx.glow.end(ctx, innerWidth, innerHeight);
-        }
-      }
-      NEU.poltFx.drawFx(ctx, 'ghost', {
-        ghost: function (gh) { dm.glow(ctx, gh.x, gh.y, 32, '#7FE3C4', gh.a); },
-        reduced: liveReduced()
-      });
-    }
-    dm.drawFlash(ctx, F, bp.x, bp.y, 48);
-    if (mode !== 'won') dm.drawFX(ctx, F, inv);
-    if (NEU.juice) NEU.juice.drawParts(ctx, 1 / 60);
-    if (NEU.juice) NEU.juice.end(ctx, shook);
-    if (NEU.juice) NEU.juice.overlay(ctx, innerWidth, innerHeight);
-
-    /* VIP-04 arena response: the closing ring and the 0.6 blackout sit
-       above the fight but under the readout, so the bar stays legible. */
-    drawCloseRing();
-    if (dim > 0) {
-      ctx.globalAlpha = dim; ctx.fillStyle = '#000000';
-      ctx.fillRect(0, 0, innerWidth, innerHeight); ctx.globalAlpha = 1;
-    }
-
-    if (kit) kit.draw(ctx);
-    if (mode !== 'won') dm.hud(ctx, F, { w: innerWidth, h: innerHeight, AY: AY, AH: AH, name: BOSS_NAMES[phase],
-                     hp: bossHP, max: bossMax, ticks: PHASE_GATES.slice(1),
-                     php: hp, pmax: MAXHP, phase: phase });
-    /* phase-coloured HUD frame rule, drawn here because danmaku.js belongs
-       to the readability owner and stays untouched */
-    var fLook = PHASE_LOOK[phase] || PHASE_LOOK[1];
-    var fbw = dm.barW ? dm.barW(innerWidth) : 480;
-    ctx.globalAlpha = 0.85; ctx.fillStyle = fLook.hudFrame;
-    ctx.fillRect(((innerWidth - fbw) / 2) | 0, 30, fbw | 0, 2); ctx.globalAlpha = 1;
-
-    /* the label sits outside the shake and outside the arena: on the
-       boss-bar row, right-aligned under the bar, on a dark plate (AA) */
-    var lt = plateLabel();
-    if (running && lt) {
-      var lbw = dm.barW ? dm.barW(innerWidth) : 480, lbx = ((innerWidth - lbw) / 2) | 0;
-      /* 32px: the punish window is the one moment to read at a glance */
-      ctx.font = '32px "Determination Mono","Pixelify Sans",monospace';
-      ctx.textBaseline = 'top'; ctx.textAlign = 'right';
-      var lw = ctx.measureText(lt).width || 160;
-      ctx.globalAlpha = 0.85; ctx.fillStyle = '#000000';
-      ctx.fillRect((lbx + lbw - lw - 8) | 0, 50, (lw + 16) | 0, 40);
-      ctx.globalAlpha = 1; ctx.fillStyle = lt === 'VULNERABLE' ? VULN_COL : COL.dim;
-      ctx.fillText(lt, lbx + lbw, 57, innerWidth);
-      ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-    }
-
-    if (phaseFlash > 0 && !REDUCE_MOTION) {
-      ctx.globalAlpha = Math.min(0.7, phaseFlash / 0.4);
-      ctx.fillStyle = '#FFFFFF';
-      ctx.fillRect(0, 0, innerWidth, innerHeight);
-      ctx.globalAlpha = 1;
-    }
-
-    /* the card owns the band under the boss bar (clear of the sprite and the
-       horns above the arena) on a dark plate; the intro line waits for it */
-    var cardUp = NEU.poltFx && mode === 'fight' && NEU.poltFx.cardOn();
-    if (cardUp) {
-      ctx.font = '32px "Determination Mono","Pixelify Sans",monospace';
-      var cw = ctx.measureText(BOSS_NAMES[phase] || '').width + 32;
-      ctx.globalAlpha = 0.85; ctx.fillStyle = '#000000';
-      ctx.fillRect(((innerWidth - cw) / 2) | 0, 52, cw | 0, 40); ctx.globalAlpha = 1;
-      NEU.poltFx.drawFx(ctx, 'card', { cx: innerWidth / 2, cy: 72, reduced: REDUCE_MOTION, pal: phase === 3 ? 'RED' : 'ECTO' });
-    }
-
-    if (line && !cardUp && nowMs - lineT < 5000) {
-      /* plate clears the arena frame by 8px; ty is still clamped below */
-      var ty = (AY - 28) | 0;
-      var hudTop = Math.min(AY + AH + 24, innerHeight - 52) | 0;
-      if (ty + 16 > hudTop) ty = (hudTop - 16) | 0;
-      if (ty < 32) ty = 32;
-      ctx.font = '16px "Determination Mono","Pixelify Sans",monospace';
-      ctx.textBaseline = 'top';
-      if (NEU.glyph && NEU.glyph.compact()) NEU.glyph.draw(ctx, (/hooks/i.test(line) ? 'open' : /another|one more/i.test(line) ? 'eyes' : 'warning'), AX, ty);
-      else {
-        /* dark plate: the horns above the arena must not eat the line */
-        var lnw = Math.min(AW, innerWidth, ctx.measureText(line).width || 400);
-        ctx.globalAlpha = 0.85; ctx.fillStyle = '#000000';
-        ctx.fillRect(AX - 4, ty - 4, (lnw + 8) | 0, 24); ctx.globalAlpha = 1;
-        ctx.fillStyle = COL.bone;
-        ctx.fillText(line, AX, ty, Math.min(AW, innerWidth));
-      }
-      ctx.textBaseline = 'alphabetic';
-    }
+    if (!NEU.gfx) return;
+    drawPixi(nowMs);
+    NEU.gfx.present('polt', cv);
   }
 
   addEventListener('keydown', function (e) {

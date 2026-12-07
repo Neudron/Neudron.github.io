@@ -737,18 +737,11 @@
     if (!cv) return;
     if (cv.width !== w) cv.width = w;
     if (cv.height !== h) cv.height = h;
-    if (NEU.gfx && NEU.gfx.on('bolt') && NEU.engineLook && NEU.engineLook.pixiContext) {
-      var gfx = NEU.gfx, root = gfx.root('bolt');
-      root.removeChildren().forEach(function (child) { child.destroy({ children: true }); });
-      paintBoltFrame(NEU.engineLook.pixiContext(root, { prefix: 'bolt/', width: w, height: h }), w, h, reduce);
-      gfx.present('bolt', cv);
-      return;
-    }
-    var ctx = cv.getContext ? cv.getContext('2d') : null;
-    if (!ctx) return;
-    pix(ctx);
-    ctx.globalAlpha = 1;
-    paintBoltFrame(ctx, w, h, reduce);
+    if (!NEU.gfx || !NEU.engineLook || !NEU.engineLook.pixiContext) return;
+    var gfx = NEU.gfx, root = gfx.root('bolt');
+    root.removeChildren().forEach(function (child) { child.destroy({ children: true }); });
+    paintBoltFrame(NEU.engineLook.pixiContext(root, { prefix: 'bolt/', width: w, height: h }), w, h, reduce);
+    gfx.present('bolt', cv);
   }
   function hideBolt() {
     var el = document.getElementById('bolt');
@@ -822,22 +815,18 @@
     drawBolt();
   }
   function tick(dt) {
-    var sec = dt, reduce, limit, cv, cx;
+    var sec = dt, reduce, limit, cv;
     if (!live) return;
     if (sec > 2) sec = sec / 1000;
     if (sec > 0.05) sec = 0.05;
     if (sec < 0) sec = 0;
     if (sliding) {
       cv = getBoltCanvas();
-      if (NEU.gfx && NEU.gfx.on('bolt') && NEU.engineLook && NEU.engineLook.pixiContext) {
+      if (NEU.gfx && NEU.engineLook && NEU.engineLook.pixiContext) {
         var gfx = NEU.gfx, root = gfx.root('bolt');
         root.removeChildren().forEach(function (child) { child.destroy({ children: true }); });
         if (NEU.engineTrans && NEU.engineTrans.drawPixi) NEU.engineTrans.drawPixi(root, 640, 360, 1);
         gfx.present('bolt', cv);
-      } else {
-        cx = cv && cv.getContext ? cv.getContext('2d') : null;
-        if (cx && cx.clearRect) cx.clearRect(0, 0, 640, 360);
-        if (cx && NEU.engineTrans) NEU.engineTrans.draw(cx, 640, 360, 1);
       }
       if (NEU.engineTrans && !NEU.engineTrans.step(sec)) {
         closeBolt();

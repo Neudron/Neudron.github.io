@@ -486,7 +486,6 @@
     var paint = art().pixiContext(fore, back, pixiDynTex);
     ctx = paint;
     try {
-      if (shatterBusy > 0) { shatterBusy--; }
       w = window.innerWidth || 800;
       h = window.innerHeight || 600;
       paint.fillStyle = '#06080C';
@@ -527,11 +526,9 @@
       paint.flushBatch();
       if (mode === 'fall' || mode === 'wake') {
         if (NEU.danmaku && NEU.danmaku.soul && NEU.danmaku.soul.drawPixi) NEU.danmaku.soul.drawPixi(fore, F.x, soulY, false);
-        else if (NEU.danmaku && NEU.danmaku.soul) NEU.danmaku.soul.draw(paint, F.x, soulY, false);
         else band(F.x - 8, soulY - 8, 16, 16, '#FF00FF');
         if (impactT > 0) drawImpact(F.x | 0, soulY | 0, fore);
       } else if (NEU.danmaku && NEU.danmaku.soul && NEU.danmaku.soul.drawPixi) NEU.danmaku.soul.drawPixi(fore, F.x, F.y, false);
-      else if (NEU.danmaku && NEU.danmaku.soul) NEU.danmaku.soul.draw(paint, F.x, F.y, false);
       else band(F.x - 8, F.y - 8, 16, 16, '#FF00FF');
       if (shieldOn && mode === 'nuke') art().shield(paint, F.x, F.y, tsec());
       if (kit) kit.draw(paint);
@@ -539,76 +536,15 @@
       var hudOpts = { w: w, h: h, AY: box.AY, AH: box.AH,
         hp: hp, max: MAX, php: playerHp, pmax: 6, phase: phase, name: 'draedon' };
       if (NEU.danmaku && NEU.danmaku.hudPixi) NEU.danmaku.hudPixi(fore, F, hudOpts);
-      else if (NEU.danmaku && NEU.danmaku.hud) NEU.danmaku.hud(paint, F, hudOpts);
       if (flash && !REDUCE) band(0, 0, w, h, '#FFFFFF');
     } finally { ctx = saved; }
     gfx.present('draedon', cv);
   }
   function draw() {
-    var w, h, can, nuke, wy, fx, fy, p;
     if (!ctx) return;
-    if (NEU.gfx && NEU.gfx.on('draedon')) { drawPixi(); return; }
     if (shatterBusy > 0) { shatterBusy--; }
-    ctx.imageSmoothingEnabled = false;
-    w = window.innerWidth || 800;
-    h = window.innerHeight || 600;
-    ctx.fillStyle = '#06080C';
-    ctx.fillRect(0, 0, w, h);
-    if (art()) art().arena(ctx, box, phase, frame, REDUCE);
-    /* D9 shot 2: green atmosphere thickens across the countdown. Confined to
-       the box rect; the bright edge is drawn after restore, so it stays the
-       outermost line. Monotonic, so it never flashes and reduced motion
-       simply holds it at full. */
-    if (mode === 'nuke' && haze > 0) {
-      p = ctx.globalAlpha;
-      ctx.globalAlpha = Math.min(1, haze) * 0.32;
-      band(box.AX, box.AY, box.AW, box.AH, '#0C2814');
-      ctx.globalAlpha = Math.min(1, haze) * 0.12;
-      band(box.AX, box.AY, box.AW, box.AH * 0.6, '#12383C');
-      ctx.globalAlpha = p;
-    }
-    nuke = mode === 'nuke' || mode === 'fall' || mode === 'wake';
-    can = ctx.save && ctx.beginPath && ctx.rect && ctx.clip && ctx.restore;
-    if (can) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(box.AX | 0, box.AY | 0, box.AW | 0, box.AH | 0);
-      ctx.clip();
-    }
-    drawTele(tele);
-    drawHaz(haz);
-    if (art()) art().draedon(ctx, boss.x | 0, (boss.y + 8) | 0, tsec());
-    if (mode === 'nuke' && art()) {
-      /* the warhead falls from the top centre across the countdown */
-      wy = (box.AY - 90 + Math.min(1, countT / 180) * (box.AH * 0.62)) | 0;
-      art().warhead(ctx, (box.AX + box.AW / 2) | 0, wy, tsec());
-    }
-    if (can) ctx.restore();
-    if (nuke) drawDanger(w, h);
-    if (mode === 'fall' || mode === 'wake' || mode === 'nuke') {
-      band((box.AX + box.AW / 2 - 24) | 0, bodyY | 0, 48, 16, '#C4A574');
-      band((box.AX + box.AW / 2 - 28) | 0, (bodyY + 12) | 0, 56, 8, '#3A2A22');
-    }
-    if (mode === 'nuke' && count > 0) {
-      fx = (box.AX + 24) | 0;
-      fy = (box.AY + 24) | 0;
-      band(fx, fy, 72, 104, '#0A0C10');
-      if (art()) art().hazardFrame(ctx, fx, fy, 72, 104);
-      drawDigit(count, fx + 12, fy + 12);
-    }
-    if (mode === 'fall' || mode === 'wake') {
-      if (NEU.danmaku && NEU.danmaku.soul) NEU.danmaku.soul.draw(ctx, F.x, soulY, false);
-      else band(F.x - 8, soulY - 8, 16, 16, '#FF00FF');
-      if (impactT > 0) drawImpact(F.x | 0, soulY | 0);
-    } else if (NEU.danmaku && NEU.danmaku.soul) NEU.danmaku.soul.draw(ctx, F.x, F.y, false);
-    else band(F.x - 8, F.y - 8, 16, 16, '#FF00FF');
-    if (shieldOn && mode === 'nuke' && art()) art().shield(ctx, F.x, F.y, tsec());
-    if (kit) kit.draw(ctx);
-    if (NEU.danmaku && NEU.danmaku.hud) {
-      NEU.danmaku.hud(ctx, F, { w: w, h: h, AY: box.AY, AH: box.AH,
-        hp: hp, max: MAX, php: playerHp, pmax: 6, phase: phase, name: 'draedon' });
-    }
-    if (flash && !REDUCE) band(0, 0, w, h, '#FFFFFF');
+    if (!NEU.gfx) return;
+    drawPixi();
   }
   function frameOnce() {
     flash = 0;
@@ -686,7 +622,7 @@
     NEU.activeMinigame = 'draedon';
     if (NEU.kernel) NEU.kernel.push('draedon');
     publish();
-    if (NEU.gfx && NEU.gfx.on('draedon')) draw();
+    if (NEU.gfx) draw();
   }
   function close() {
     B.close('draedon');

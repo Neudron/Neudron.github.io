@@ -34,7 +34,6 @@
   var GRAZE_R = 28, HIT_PAD = 8, CULL = 48;
 
   /* ── state ─────────────────────────────────────────────────────── */
-  var ctx = null;
   var AX = 0, AY = 0, AW = 640, AH = 480;
   var targetFn = null;
   var seekers = [], darts = [];
@@ -50,13 +49,6 @@
     if (!p || typeof p.x !== 'number' || typeof p.y !== 'number')
       p = { x: AX + AW / 2, y: AY + AH / 2 };
     return p;
-  }
-  /* one blitter call site, mirroring scal-worm's */
-  function sprite(key, x, y, scale, rot, now, glowKeys?) {
-    if (!NEU.sheetDraw || !ctx) return false;
-    return NEU.sheetDraw(ctx, key, x, y, {
-      scale: scale, rot: rot, now: now, glowKeys: glowKeys
-    });
   }
   function spritePixi(root, key, x, y, scale, rot, now, glowKeys?) {
     if (!NEU.sheetDrawPixi || !root) return false;
@@ -167,36 +159,6 @@
   }
   function alive() { return seekers.length; }
 
-  /* ── drawing ──────────────────────────────────────────────────── */
-  function draw(now) {
-    if (!ctx || !spawned) return;
-    var i, d, s;
-    for (i = 0; i < darts.length; i++) {
-      d = darts[i];
-      if (!sprite('dart', d.x, d.y, 0.5, Math.atan2(d.vy, d.vx) + Math.PI / 2, now)) {
-        ctx.fillStyle = '#FF4A2A';
-        ctx.fillRect((d.x - d.r) | 0, (d.y - d.r) | 0, d.r * 2, d.r * 2);
-        ctx.strokeStyle = '#FFE0C0'; ctx.lineWidth = 1;
-        ctx.strokeRect((d.x - d.r) | 0, (d.y - d.r) | 0, d.r * 2, d.r * 2);
-      }
-    }
-    /* Glow mask stacked additively — the same way the brothers' glows
-       already stack in boss-scal.js:1270. */
-    for (i = 0; i < seekers.length; i++) {
-      s = seekers[i];
-      var rot = Math.atan2(s.y - (AY + AH / 2), s.x - (AX + AW / 2));
-      /* contrast rim: black under-disc and a pink ring, drawn under the sprite */
-      ctx.globalCompositeOperation = 'source-over';
-      ctx.fillStyle = 'rgba(0,0,0,.55)';
-      ctx.beginPath(); ctx.arc(s.x, s.y, 15, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = '#FF8AA0'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(s.x, s.y, 15, 0, Math.PI * 2); ctx.stroke();
-      if (!sprite('soulSeeker', s.x, s.y, 0.7, rot, now, ['soulSeekerGlow'])) {
-        ctx.fillStyle = '#E0405A';
-        ctx.fillRect((s.x - 12) | 0, (s.y - 12) | 0, 24, 24);
-      }
-    }
-  }
 
   function drawPixi(root, now) {
     var gfx = NEU.gfx;
@@ -235,7 +197,6 @@
   NEU.scalSeekers = {
     init: function (opts) {
       opts = opts || {};
-      ctx = opts.ctx || null;
       setArena(opts.AX, opts.AY, opts.AW, opts.AH);
       targetFn = typeof opts.target === 'function' ? opts.target : null;
       seekers = [];
@@ -251,7 +212,6 @@
     clear: clear,
     tick: tick,
     tickDarts: tickDarts,
-    draw: draw,
     drawPixi: drawPixi,
     hit: hit,
     alive: alive,

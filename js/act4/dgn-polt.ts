@@ -858,7 +858,7 @@
   }
 
   /* ── drawing: one layer above the light map ───────────────────────── */
-  function glow(c, x, y, r, col, a) { if (P.glow) P.glow(c, x, y, r, col, a); else { c.globalAlpha = a; c.fillStyle = col; c.fillRect((x - r / 2) | 0, (y - r / 2) | 0, r, r); c.globalAlpha = 1; } }
+  function glow(c, x, y, r, col, a) { if (P.glow) P.glow(c, x, y, r, col, a); }
   function drawLeg(c, l) {
     var tt = 0, pts = [], i, u, bend = k(40) * l.dir, p, q, red = l.red;
     u = unit(l.x - b.x, l.y - b.y);
@@ -869,12 +869,8 @@
   }
   function drawBody(c, x, y, sc, rot, op, frameN) {
     var ok, alpha = clamp(op, 0, 1);
-    if (c.__pixi && NEU.gfx && NEU.sheetDrawPixi) {
-      ok = NEU.sheetDrawPixi(c.__pixi, 'polter', x, y, { scale: sc, glowKeys: ['polterG1', 'polterG2'], rot: rot, frame: frameN, alpha: alpha, now: P.reduced() ? 0 : frame * 16.7 });
-    } else {
-      c.globalAlpha = alpha;
-      ok = NEU.sheetDraw && NEU.sheetDraw(c, 'polter', x, y, { scale: sc, glowKeys: ['polterG1', 'polterG2'], rot: rot, frame: frameN, now: P.reduced() ? 0 : frame * 16.7 });
-    }
+    if (!NEU.gfx) return;
+    if (c.__pixi && NEU.sheetDrawPixi) ok = NEU.sheetDrawPixi(c.__pixi, 'polter', x, y, { scale: sc, glowKeys: ['polterG1', 'polterG2'], rot: rot, frame: frameN, alpha: alpha, now: P.reduced() ? 0 : frame * 16.7 });
     if (!ok) { c.globalAlpha = alpha; glow(c, x, y, 60 * sc, COL.ecto, 0.6); c.fillStyle = COL.cyan; c.fillRect((x - 6) | 0, (y - 8) | 0, 12, 16); }
     c.globalAlpha = 1;
   }
@@ -907,7 +903,7 @@
   }
   function hudWorld(c, cx, cy) {   /* inside dgn-foes' translate(-cx, -cy): the chamber-local layer first, then the soul box in world space */
     var i, s, f, R, v = P.view(), fr = ((frame / 7) | 0) % 4, ph;
-    if (!b) return;
+    if (!b || !NEU.gfx) return;
     c.save(); c.translate(OXP, OYP);
     /* the fight is held inside the chamber: its air (two tiles of wall all round) and the mouth corridor. Anything else is masonry and never shows a boss, a tentacle or a shot. */
     c.beginPath(); c.rect(2 * T, 2 * T, (ARENA_W - 4) * T, (ARENA_H - 4) * T); c.rect(0, 137 * T - OYP, 2 * T, 4 * T); c.clip();
@@ -939,13 +935,12 @@
       for (j = 0; j < fb.shots.length; j++) {
         q = fb.shots[j];
         if (q.kind === 'tele') { c.save(); c.translate(cx + q.x, cy + q.y); c.rotate(Math.atan2(q.uy, q.ux)); c.globalAlpha = tri(q.age / q.life) * 0.55; c.fillStyle = COL.cyan; c.fillRect(0, -7, 700, 14); c.restore(); c.globalAlpha = 1; continue; }
-        if (!infSpr(c, q.kind, cx + q.x, cy + q.y, Math.max(q.r * 3.4, 14), q.age, q.kind === 'vort' ? q.age * 0.2 : (q.vx || q.vy) ? Math.atan2(q.vy, q.vx) + PI / 2 : 0, 1)) { if (c.__pixi && NEU.gfx && dm.drawBulletPixi) dm.drawBulletPixi(c.__pixi, { x: cx + q.x, y: cy + q.y, r: q.r, c: q.c }, j); else dm.drawBullet(c, { x: cx + q.x, y: cy + q.y, r: q.r, c: q.c }); }
+        if (!infSpr(c, q.kind, cx + q.x, cy + q.y, Math.max(q.r * 3.4, 14), q.age, q.kind === 'vort' ? q.age * 0.2 : (q.vx || q.vy) ? Math.atan2(q.vy, q.vx) + PI / 2 : 0, 1)) { if (c.__pixi && NEU.gfx && dm.drawBulletPixi) dm.drawBulletPixi(c.__pixi, { x: cx + q.x, y: cy + q.y, r: q.r, c: q.c }, j); }
       }
       c.save(); c.translate(cx, cy);
-      if (c.__pixi && NEU.gfx && dm.drawFXPixi) dm.drawFXPixi(c.__pixi, fb.F, h2.inv); else dm.drawFX(c, fb.F, h2.inv);
+      if (c.__pixi && NEU.gfx && dm.drawFXPixi) dm.drawFXPixi(c.__pixi, fb.F, h2.inv);
       c.restore();
       if (c.__pixi && NEU.gfx && dm.soul.drawPixi) dm.soul.drawPixi(c.__pixi, (cx + fb.F.x) | 0, (cy + fb.F.y) | 0, h2.inv > 0 ? h2.inv : (fb.F.dashI > 0 ? 0.1 : 0), null);
-      else dm.soul.draw(c, (cx + fb.F.x) | 0, (cy + fb.F.y) | 0, h2.inv > 0 ? h2.inv : (fb.F.dashI > 0 ? 0.1 : 0), null);
       c.restore();
     } else if (fb.outT > 0 && fb.outR) {   /* the fold-back: the box shrinks into the hero while the world brightens */
       var u2 = fb.outT / OUT_N, h3 = hero(), s2 = u2 * u2, o = fb.outR, ccx = lerp(h3.x, cx + o.AX + o.AW / 2, s2), ccy = lerp(h3.y - P.hh / 2, cy + o.AY + o.AH / 2, s2);
@@ -956,15 +951,13 @@
   }
   function hudScreen(c) {   /* on screen pixels: the name card and the boss bar */
     var v = P.view(), hs, gates;
-    if (!b) return;
+    if (!b || !NEU.gfx) return;
     if (c.__pixi && NEU.gfx && NEU.poltFx && NEU.poltFx.drawCardPixi) NEU.poltFx.drawCardPixi(c.__pixi, (v.w / 2) | 0, 70, { reduced: P.reduced() });
-    else if (NEU.poltFx && NEU.poltFx.drawCard) NEU.poltFx.drawCard(c, (v.w / 2) | 0, 70, { reduced: P.reduced() });
     if (!b.done) {   /* the boss bar is the Scal / Console one (danmaku.js bossBar), in CSS px, ticks at the 65 % and 35 % gates */
       gates = b.mode === 'death' && AIS.death ? AIS.death.gates : [DATA.phase2LifeRatio, DATA.phase3LifeRatio];
       hs = NEU.tphud && NEU.tphud.scale ? NEU.tphud.scale() : 1;   /* the Scal fight's HUD scale: same bar size at every window */
       c.save(); c.scale(hs / v.scale, hs / v.scale);
       if (c.__pixi && NEU.gfx && dm.bossBarPixi) dm.bossBarPixi(c.__pixi, bb, { w: Math.round(v.w * v.scale / hs), name: NAMES[b.phase], hp: b.hp, max: b.hpMax, ticks: gates, invuln: !!b.inv });
-      else dm.bossBar(c, bb, { w: Math.round(v.w * v.scale / hs), name: NAMES[b.phase], hp: b.hp, max: b.hpMax, ticks: gates, invuln: !!b.inv });
       c.restore();
     }
   }

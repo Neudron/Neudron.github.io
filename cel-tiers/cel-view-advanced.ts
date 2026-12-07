@@ -273,17 +273,8 @@
     if (!M || !out) return;
     styleT += dt || 0;
     var cx = Math.floor(L.cam.x), cy = Math.floor(L.cam.y), rooms = visibleRooms(M, cx, cy), room = C.room;
-    if (NEU.gfx && NEU.gfx.on('cel')) { drawPixi(M, p, C, cx, cy, rooms, room); return; }
-    bx.fillStyle = '#0b0a12'; bx.fillRect(0, 0, VW, VH);
-    styles(M, false, cx, cy, room);
-    tiles(M, rooms, 'bg', cx, cy);
-    decals(rooms, false, cx, cy);
-    entities(C.ents, cx, cy);
-    player(p, cx, cy, C.STATES);
-    tiles(M, rooms, 'fg', cx, cy);
-    decals(rooms, true, cx, cy);
-    styles(M, true, cx, cy, room);
-    ox.drawImage(buf, 0, 0, out.width, out.height);
+    if (!NEU.gfx) return;
+    drawPixi(M, p, C, cx, cy, rooms, room);
   }
   NEU.celView = { attach: attach, draw: draw };
 })();

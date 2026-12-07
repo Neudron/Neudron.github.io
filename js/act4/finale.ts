@@ -353,8 +353,8 @@
   }
   var drawPixiIds = new WeakMap(), drawPixiNext = 0;
   function paint() {
-    if (NEU.gfx && NEU.gfx.on('finale')) drawPixi();
-    else draw();
+    if (!NEU.gfx) return;
+    drawPixi();
   }
   function step(dtMs) {
     var t;

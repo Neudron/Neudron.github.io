@@ -378,7 +378,6 @@
         px = a.x0 + P.mod(P.hash(i2, 7, z.n) * (a.x1 - a.x0) + t * 0.006 * (i2 + 1), a.x1 - a.x0);
         py = a.y1 - P.mod(P.hash(i2, 3, z.n) * (a.y1 - a.y0) + t * 0.012, a.y1 - a.y0 + 64);
         if (c.__pixi && NEU.gfx && NEU.sheetDrawPixi) NEU.sheetDrawPixi(c.__pixi, 'fxGigSmoke', px, py, { scale: 1.6, alpha: 0.4, now: t + i2 * 373 });
-        else NEU.sheetDraw(c, 'fxGigSmoke', px, py, { scale: 1.6, alpha: 0.4, now: t + i2 * 373 });
       }
     }
   }
@@ -476,10 +475,7 @@
       sp.position.set(m.tx0 * T - cx, m.ty0 * T - cy);
       sp.width = W2 * 8; sp.height = H2 * 8;
       c.__pixi.addChild(sp);
-      return;
     }
-    c.imageSmoothingEnabled = false;
-    c.drawImage(lc, m.tx0 * T - cx, m.ty0 * T - cy, W2 * 8, H2 * 8);
   }
   function foreground(c, cx, cy, L, now, a) { shade(c, L, cx, cy, a); }
 
@@ -507,7 +503,7 @@
     c.fillStyle = '#5A5468'; c.fillRect(px, py, pw, 2); c.fillRect(px, py + ph - 2, pw, 2);   /* the boss bar's frame grey, 2 px like the combat panels */
     c.fillRect(px, py, 2, ph); c.fillRect(px + pw - 2, py, 2, ph);
     c.font = FONT; c.textAlign = 'left'; c.textBaseline = 'top';
-    c.fillStyle = '#C8BCE0'; if (NEU.glyph && NEU.glyph.compact()) { if (c.__pixi && NEU.gfx && NEU.glyph.drawPixi) NEU.glyph.drawPixi(c.__pixi, 'map', px + 5, py + 5, '#C8BCE0'); else NEU.glyph.draw(c, 'map', px + 5, py + 5); c.fillText(NEU.glyph.key('e'), px + 25, py + 5); }
+    c.fillStyle = '#C8BCE0'; if (NEU.glyph && NEU.glyph.compact()) { if (c.__pixi && NEU.gfx && NEU.glyph.drawPixi) NEU.glyph.drawPixi(c.__pixi, 'map', px + 5, py + 5, '#C8BCE0'); c.fillText(NEU.glyph.key('e'), px + 25, py + 5); }
     else c.fillText('MAP  ' + (NEU.keys ? NEU.keys.label('e') : 'e'), px + 5, py + 5);
     for (j = 0; j < rows; j++) for (i = 0; i < cols; i++) {
       key = i + ',' + j;
@@ -684,7 +680,6 @@
       ex = (e.x + 0.5) * T; ey = (e.y + 1) * T;
       if (Math.abs(h.x - ex) <= 22 && Math.abs((h.y - 11) - (ey - 8)) <= 48)
         if (c.__pixi && NEU.gfx && NEU.engineLook.drawPromptPixi) NEU.engineLook.drawPromptPixi(c.__pixi, e.x * T - cx + 8, e.y * T - cy - 3, 1, now);
-        else NEU.engineLook.drawPrompt(c, e.x * T - cx + 8, e.y * T - cy - 3, 1, now);
     }
   }
   var prevFg2 = P.foreground;

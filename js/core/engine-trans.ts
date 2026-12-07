@@ -192,7 +192,6 @@
     ctx.drawImage(a.canvas, m.oldX, m.oldY, w, h);
     ctx.restore();
   }
-  function draw(ctx, w, h, scale) { drawState(ctx, w, h, scale, active); }
   function transPixiContext(root, a) {
     var gfx = NEU.gfx, pixi = gfx.pixi, base = NEU.engineLook.pixiContext(root, { prefix: 'engine/trans/' });
     var origDraw = base.drawImage;
@@ -280,7 +279,7 @@
           drawStatePixi(topOverlay, cv.width, cv.height, 1, st);
         }
         /* Re-render mounted stage if scene is idle or wait for next tick */
-      } else {
+      } else if (!fullViewport) {   /* quiz / cards keep their own flat overlay canvas */
         clearTopOverlay();
         cv.style.display = '';
         g.clearRect(0, 0, cv.width, cv.height);
@@ -323,7 +322,7 @@
   kind('mode:quiz', { ms: 700, cut: 150, draw: drawStatic });
   kind('mode:cards', { ms: 600, cut: 150, draw: drawCards });
   NEU.engineTrans = { kind: kind, get: get, enabled: enabled, classify: classify, CATEGORIES: CATEGORIES,
-    start: start, step: step, draw: draw, drawPixi: drawPixi, motion: motion, enterMode: enterMode,
+    start: start, step: step, drawPixi: drawPixi, motion: motion, enterMode: enterMode,
     setOrigin: function (x, y) { waterAt.x = x; waterAt.y = y; },
     get active() { return active; }, get overlay() { return overlay; }, cut: function () { disposePixi(active); active = null; } };
 })();

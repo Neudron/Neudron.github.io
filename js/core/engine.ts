@@ -69,7 +69,7 @@
   function pixiMounted() { return !!(NEU.gfx && NEU.gfx.mounted === 'engine'); }
   /* Pixi frame for the engine: gate on, engine on top, look kit has the 2D-context shim. */
   function pixiOn() {
-    return !!(NEU.gfx && NEU.gfx.on('engine') && NEU.kernel && NEU.kernel.current() === 'engine' &&
+    return !!(NEU.gfx && NEU.kernel && NEU.kernel.current() === 'engine' &&
       NEU.engineLook && NEU.engineLook.pixiContext);
   }
   /* baked room art lives under engine/room so a room change drops it in one call (contract §4) */
@@ -1076,8 +1076,7 @@
   }
   /* Flat tiles for a chunk not baked yet — a cold miss still shows ground
      immediately instead of a hole. Bounded to the one 32x32 tile rect. */
-  function drawFlatChunk(cx, cy, camSX, camSY, S, g?) {
-    g = g || ctx;
+  function drawFlatChunk(cx, cy, camSX, camSY, S, g) {
     var ts = tilesets[room.tileset] || { colours: {}, solid: '#' };
     var x0 = cx * CHUNK_TILES, y0 = cy * CHUNK_TILES;
     var x1 = Math.min(room.w, x0 + CHUNK_TILES), y1 = Math.min(room.h, y0 + CHUNK_TILES);
@@ -1087,12 +1086,12 @@
       g.fillRect(Math.round((x * TILE - camSX) * S), Math.round((y * TILE - camSY) * S), TILE * S, TILE * S);
     }
   }
-  /* pw: Pixi container for this frame's world, or null for the 2D canvas */
-  function drawChunkLayer(camSX, camSY, ox, oy, S, v, pw?) {
+  /* pw: Pixi container for this frame's world */
+  function drawChunkLayer(camSX, camSY, ox, oy, S, v, pw) {
     var vis = chunkRange(camSX, camSY, v, 0, 0);
     var ahead = Math.ceil(v.w / (CHUNK_TILES * TILE)) + 1;
     var pre = chunkRange(camSX, camSY, v, ahead * CHUNK_TILES * TILE, 0);
-    var k, cx, cy, cv, made = 0, prewarmed = false, smooth;
+    var k, cx, cy, cv, made = 0, prewarmed = false;
     visibleKeys = {};
     /* visible chunks first, bounded so a cold teleport cannot spike a frame */
     for (cy = vis.y0; cy <= vis.y1; cy++) for (cx = vis.x0; cx <= vis.x1; cx++) {
@@ -1107,21 +1106,16 @@
       if (!visibleKeys[k] && !chunks[k]) { needChunk(cx, cy); prewarmed = true; }
     }
     evictChunks(visibleKeys);
-    smooth = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
     for (cy = vis.y0; cy <= vis.y1; cy++) for (cx = vis.x0; cx <= vis.x1; cx++) {
       k = chunkKey(cx, cy);
       cv = chunks[k];
-      if (pw) {
-        if (cv) {
-          var sp = new NEU.gfx.pixi.Sprite(roomTex('chunk/' + k, cv));
-          sp.position.set(Math.round(cx * CHUNK_PX * S) - ox, Math.round(cy * CHUNK_PX * S) - oy);
-          sp.width = CHUNK_PX * S; sp.height = CHUNK_PX * S;
-          pw.addChild(sp);
-        } else drawFlatChunk(cx, cy, camSX, camSY, S, NEU.engineLook.pixiContext(pw, { prefix: 'engine/' }));
-      } else if (cv) ctx.drawImage(cv, Math.round(cx * CHUNK_PX * S) - ox, Math.round(cy * CHUNK_PX * S) - oy, CHUNK_PX * S, CHUNK_PX * S);
-      else drawFlatChunk(cx, cy, camSX, camSY, S);
+      if (cv) {
+        var sp = new NEU.gfx.pixi.Sprite(roomTex('chunk/' + k, cv));
+        sp.position.set(Math.round(cx * CHUNK_PX * S) - ox, Math.round(cy * CHUNK_PX * S) - oy);
+        sp.width = CHUNK_PX * S; sp.height = CHUNK_PX * S;
+        pw.addChild(sp);
+      } else drawFlatChunk(cx, cy, camSX, camSY, S, NEU.engineLook.pixiContext(pw, { prefix: 'engine/' }));
     }
-    ctx.imageSmoothingEnabled = smooth;
   }
   function chunkInfo() {
     var L = look();
@@ -1428,43 +1422,36 @@
     return false;
   }
 
-  /* Pixi frame: the same walk as the 2D path below, painting into gfx.root('engine') and
-     presenting once at the end. Sim state (prompt timer, chunk bake, lights) is shared. */
+  /* Pixi frame: paints into gfx.root('engine') and presents once at the end. */
   function draw(now) {
     var w = innerWidth, h = innerHeight;
-    var pxm = pixiOn(), proot = null, pixi = null;
+    if (!pixiOn()) return;
+    var pixi = NEU.gfx.pixi, proot = NEU.gfx.root('engine');
     var PO = { prefix: 'engine/', width: w, height: h };
     function PC(into?) { return NEU.engineLook.pixiContext(into || proot, PO); }
-    if (pxm) {
-      pixi = NEU.gfx.pixi; proot = NEU.gfx.root('engine');
-      proot.removeChildren().forEach(function (c) { c.destroy({ children: true }); });
-      var bg = PC(); bg.fillStyle = '#050507'; bg.fillRect(0, 0, w, h);
-    } else { ctx.fillStyle = '#050507'; ctx.fillRect(0, 0, w, h); }
-    if (!room) { if (pxm) NEU.gfx.present('engine', cv); return; }
+    proot.removeChildren().forEach(function (c) { c.destroy({ children: true }); });
+    var bg = PC(); bg.fillStyle = '#050507'; bg.fillRect(0, 0, w, h);
+    if (!room) { NEU.gfx.present('engine', cv); return; }
     var trans = transitionPlayer && NEU.engineTrans && NEU.engineTrans.active ? NEU.engineTrans.motion(w, h, S) : null;
     if (trans) {
       var tl = look(), tr = NEU.engineTrans.active, tp = transitionPlayer;
-      if (pxm) NEU.engineTrans.drawPixi(proot, w, h, S); else NEU.engineTrans.draw(ctx, w, h, S);
+      NEU.engineTrans.drawPixi(proot, w, h, S);
       if (tl && tp) {
         var pt = 1 - Math.pow(1 - tr.t, 3);
         var tx = Math.round((tp.x + (tp.toX - tp.x) * pt) / S) * S;
         var ty = Math.round((tp.y + (tp.toY - tp.y) * pt) / S) * S + (tp.bob || 0);
         var twalk = walked + (Math.abs(tx - tp.x) + Math.abs(ty - tp.y)) / S;
-        if (pxm) tl.drawPlayerPixi(proot, tx, ty, face, twalk, true, S, now);
-        else tl.drawPlayer(ctx, tx, ty, face, twalk, true, S, now);
+        tl.drawPlayerPixi(proot, tx, ty, face, twalk, true, S, now);
       }
-      if (pxm) NEU.gfx.present('engine', cv);
+      NEU.gfx.present('engine', cv);
       return;
     }
     var L = look(), K = kinds();
     /* Pixi shake: juice.begin() moves a throwaway shim; its matrix becomes the world container's */
-    var jp = pxm ? PC() : null, wd = null;
-    var shook = NEU.juice ? NEU.juice.begin(pxm ? jp : ctx, w, h) : false;
-    if (pxm) {
-      wd = new pixi.Container();
-      if (shook) { var jm = jp.getTransform(); wd.setFromMatrix(new pixi.Matrix(jm.a, jm.b, jm.c, jm.d, jm.e, jm.f)); }
-      proot.addChild(wd);
-    }
+    var jp = PC(), wd = new pixi.Container();
+    var shook = NEU.juice ? NEU.juice.begin(jp, w, h) : false;
+    if (shook) { var jm = jp.getTransform(); wd.setFromMatrix(new pixi.Matrix(jm.a, jm.b, jm.c, jm.d, jm.e, jm.f)); }
+    proot.addChild(wd);
     var v = view();
     /* Pixel-snap the camera once; every world→screen conversion below
        rounds against the same origin, so sprites never shimmer against
@@ -1480,35 +1467,24 @@
     var layer = chunked ? null : layers[room.id];
     var worldW = chunked ? room.w * TILE : (layer ? layer.width : (room.grid[0] || '').length * TILE);
     var worldH = chunked ? room.h * TILE : (layer ? layer.height : room.grid.length * TILE);
-    if (pxm ? (!L || !L.surroundPixi || !L.surroundPixi(wd, room.tileset, -ox, -oy, worldW * S, worldH * S, w, h, S))
-            : (!L || !L.surround || !L.surround(ctx, room.tileset, -ox, -oy, worldW * S, worldH * S, w, h, S))) {
-      if (pxm) { var sg = PC(wd); sg.fillStyle = '#050507'; sg.fillRect(0, 0, w, h); }
-      else { ctx.fillStyle = '#050507'; ctx.fillRect(0, 0, w, h); }
+    if (!L || !L.surroundPixi || !L.surroundPixi(wd, room.tileset, -ox, -oy, worldW * S, worldH * S, w, h, S)) {
+      var sg = PC(wd); sg.fillStyle = '#050507'; sg.fillRect(0, 0, w, h);
     }
     /* PERF: an opaque floor pass paints over the whole room, so the static
        tiles beneath it are never seen. The same skip applies to chunks. */
     if (chunked && L) {
       if (!floorHidesLayer(K)) {
         drawChunkLayer(camSX, camSY, ox, oy, S, v, wd);
-        if (pxm) L.drawAnimatedPixi(wd, room, tilesets[room.tileset], room.tileset, camSX, camSY, S, now, v);
-        else L.drawAnimated(ctx, room, tilesets[room.tileset], room.tileset, camSX, camSY, S, now, v);
+        L.drawAnimatedPixi(wd, room, tilesets[room.tileset], room.tileset, camSX, camSY, S, now, v);
       }
     } else if (layer && L) {
       if (!floorHidesLayer(K)) {
-        if (pxm) {
-          var lsp = new pixi.Sprite(roomTex('layer/' + room.id, layer));
-          lsp.position.set(-ox, -oy); lsp.width = layer.width * S; lsp.height = layer.height * S;
-          wd.addChild(lsp);
-          L.drawAnimatedPixi(wd, room, tilesets[room.tileset], room.tileset, camSX, camSY, S, now, v);
-        } else {
-          var smooth = ctx.imageSmoothingEnabled;
-          ctx.imageSmoothingEnabled = false;
-          ctx.drawImage(layer, -ox, -oy, layer.width * S, layer.height * S);
-          ctx.imageSmoothingEnabled = smooth;
-          L.drawAnimated(ctx, room, tilesets[room.tileset], room.tileset, camSX, camSY, S, now, v);
-        }
+        var lsp = new pixi.Sprite(roomTex('layer/' + room.id, layer));
+        lsp.position.set(-ox, -oy); lsp.width = layer.width * S; lsp.height = layer.height * S;
+        wd.addChild(lsp);
+        L.drawAnimatedPixi(wd, room, tilesets[room.tileset], room.tileset, camSX, camSY, S, now, v);
       }
-    } else drawFlat(camSX, camSY, v, pxm ? PC(wd) : null);
+    } else drawFlat(camSX, camSY, v, PC(wd));
 
     var d = drawCtx(now), i, e, k;
     renderEnts.length = 0;
@@ -1532,7 +1508,7 @@
       k = K ? K.get(e) : null;
       if (!k || !k.floor || !k.draw) continue;
       var pf = entAt(e); d.sx = sx(pf.x); d.sy = sy(pf.y);
-      if (pxm) K.drawPixi(wd, e, d, PO); else k.draw(ctx, e, d);
+      K.drawPixi(wd, e, d, PO);
     }
     /* Doors in a south / east / west wall (side 'n' | 'e' | 'w') are wall
        furniture the player stands IN FRONT of: sorted by their bottom edge
@@ -1544,7 +1520,7 @@
       k = K ? K.get(e) : null;
       if (!k || !k.draw) continue;
       var pw = entAt(e); d.sx = sx(pw.x); d.sy = sy(pw.y);
-      doorCtx(d, e); if (pxm) K.drawPixi(wd, e, d, PO); else k.draw(ctx, e, d); d.room = room;
+      doorCtx(d, e); K.drawPixi(wd, e, d, PO); d.room = room;
     }
     /* everything that stands, sorted by foot Y */
     var drawn = [];
@@ -1562,9 +1538,9 @@
     if (L) {
       for (i = 0; i < drawn.length; i++) {
         var it = drawn[i];
-        if (!it.e) { if (!hideTransitionPlayer) { if (pxm) L.shadowPixi(wd, sx(drawPX), sy(drawPY), 9, S, 0.42); else L.shadow(ctx, sx(drawPX), sy(drawPY), 9, S, 0.42); } continue; }
+        if (!it.e) { if (!hideTransitionPlayer) L.shadowPixi(wd, sx(drawPX), sy(drawPY), 9, S, 0.42); continue; }
         var ww = it.k && it.k.width ? it.k.width(it.e, S) : 9;
-        if (ww > 0) { var pe = entAt(it.e); if (pxm) L.shadowPixi(wd, sx(pe.x), sy(pe.y), Math.min(14, ww * 0.8), S, 0.32); else L.shadow(ctx, sx(pe.x), sy(pe.y), Math.min(14, ww * 0.8), S, 0.32); }
+        if (ww > 0) { var pe = entAt(it.e); L.shadowPixi(wd, sx(pe.x), sy(pe.y), Math.min(14, ww * 0.8), S, 0.32); }
       }
     }
     for (i = 0; i < drawn.length; i++) {
@@ -1572,16 +1548,14 @@
       if (!dr.e) {
         if (L && !hideTransitionPlayer) {
           var pextra = { settle: settle > 0, act: playerAct && playerAct.name, actP: playerAct ? 1 - playerAct.t / playerAct.max : 0, sit: sitting };
-          if (pxm) L.drawPlayerPixi(wd, sx(drawPX), sy(drawPY) - (sitting ? 11 * S : 0), face, walked, moving, S, now, pextra);
-          else L.drawPlayer(ctx, sx(drawPX), sy(drawPY) - (sitting ? 11 * S : 0), face, walked, moving, S, now, pextra);
+          L.drawPlayerPixi(wd, sx(drawPX), sy(drawPY) - (sitting ? 11 * S : 0), face, walked, moving, S, now, pextra);
         }
         continue;
       }
       var pp = entAt(dr.e); d.sx = sx(pp.x); d.sy = sy(pp.y);
       if (dr.e.t === 'exit') doorCtx(d, dr.e);
-      if (dr.k && dr.k.draw) { if (pxm) K.drawPixi(wd, dr.e, d, PO); else dr.k.draw(ctx, dr.e, d); d.room = room; }
-      else if (pxm) { var fb = PC(wd); fb.fillStyle = dr.e.colour || '#B892FF'; fb.fillRect(d.sx - 3 * S, d.sy - 6 * S, 6 * S, 6 * S); }
-      else { ctx.fillStyle = dr.e.colour || '#B892FF'; ctx.fillRect(d.sx - 3 * S, d.sy - 6 * S, 6 * S, 6 * S); }
+      if (dr.k && dr.k.draw) { K.drawPixi(wd, dr.e, d, PO); d.room = room; }
+      else { var fb = PC(wd); fb.fillStyle = dr.e.colour || '#B892FF'; fb.fillRect(d.sx - 3 * S, d.sy - 6 * S, 6 * S, 6 * S); }
     }
     /* speech bubbles (e.hint) go over everything: a counter drawn after
        its shopkeeper must not hide the sign that he has something to say */
@@ -1589,18 +1563,13 @@
       e = renderEnts[i];
       if (!e.hint || e.dead) continue;
       var ph = entAt(e); d.sx = sx(ph.x); d.sy = sy(ph.y);
-      if (pxm) K.hintPixi(wd, e, d); else K.hint(ctx, e, d);
+      K.hintPixi(wd, e, d);
     }
 
     if (L) {
       var lt = lightsFor(now, camSX, camSY, v, drawPX, drawPY);
-      if (pxm) {
-        L.weatherDrawPixi(wd, camSX, camSY, S, w, h);
-        L.drawLightPixi(wd, w, h, lt.ambient, lt.night, lt.list, camSX, camSY, S);
-      } else {
-        L.weatherDraw(ctx, camSX, camSY, S, w, h);
-        L.drawLight(ctx, w, h, lt.ambient, lt.night, lt.list, camSX, camSY, S);
-      }
+      L.weatherDrawPixi(wd, camSX, camSY, S, w, h);
+      L.drawLightPixi(wd, w, h, lt.ambient, lt.night, lt.list, camSX, camSY, S);
     }
 
     /* the interact prompt, above the light so it is always readable */
@@ -1610,46 +1579,28 @@
       promptT += 1 / 60;
       var pn = entAt(n);
       var a = reduced ? 1 : Math.min(1, promptT / 0.12);
-      if (pxm) {
-        var pg = new pixi.Container(); pg.alpha = a; wd.addChild(pg);
-        L.drawPromptPixi(pg, sx(pn.x), sy(pn.y - 18), S, clock);
-      } else {
-        ctx.globalAlpha = a;
-        L.drawPrompt(ctx, sx(pn.x), sy(pn.y - 18), S, clock);
-        ctx.globalAlpha = 1;
-      }
+      var pg = new pixi.Container(); pg.alpha = a; wd.addChild(pg);
+      L.drawPromptPixi(pg, sx(pn.x), sy(pn.y - 18), S, clock);
     }
 
-    if (pxm) {
-      /* jp still carries the shake matrix, so particles shake with the world; the flash does not.
-         Under gfx.top the flash needs the dpr the root normally supplies. */
-      if (NEU.juice) {
-        NEU.juice.drawParts(jp, 1 / 60);
-        NEU.juice.end(jp, shook);
-        var op = PC(), tf = ctx.getTransform();
-        if (pixiMounted()) op.scale(tf.a, tf.d);
-        NEU.juice.overlay(op, w, h);
-      }
-      if (fade > 0) {
-        if (L && !reduced) L.drawIrisPixi(proot, w, h, sx(drawPX), sy(drawPY - 8), fade);
-        else { var fg = PC(); fg.fillStyle = 'rgba(5,5,7,' + fade.toFixed(3) + ')'; fg.fillRect(0, 0, w, h); }
-      }
-      NEU.gfx.present('engine', cv);
-      return;
+    /* jp still carries the shake matrix, so particles shake with the world; the flash does not.
+       Under gfx.top the flash needs the dpr the root normally supplies. */
+    if (NEU.juice) {
+      NEU.juice.drawParts(jp, 1 / 60);
+      NEU.juice.end(jp, shook);
+      var op = PC(), tf = ctx.getTransform();
+      if (pixiMounted()) op.scale(tf.a, tf.d);
+      NEU.juice.overlay(op, w, h);
     }
-    if (NEU.juice) { NEU.juice.drawParts(ctx, 1 / 60);
-                     NEU.juice.end(ctx, shook);
-                     NEU.juice.overlay(ctx, w, h); }
-
     if (fade > 0) {
-      if (L && !reduced) L.drawIris(ctx, w, h, sx(drawPX), sy(drawPY - 8), fade);
-      else { ctx.fillStyle = 'rgba(5,5,7,' + fade.toFixed(3) + ')'; ctx.fillRect(0, 0, w, h); }
+      if (L && !reduced) L.drawIrisPixi(proot, w, h, sx(drawPX), sy(drawPY - 8), fade);
+      else { var fg = PC(); fg.fillStyle = 'rgba(5,5,7,' + fade.toFixed(3) + ')'; fg.fillRect(0, 0, w, h); }
     }
+    NEU.gfx.present('engine', cv);
   }
 
   /* No look kit loaded: v1's flat palette, so the engine is never blind. */
-  function drawFlat(camSX, camSY, v, g?) {
-    g = g || ctx;
+  function drawFlat(camSX, camSY, v, g) {
     var ts = tilesets[room.tileset] || { colours: {}, solid: '#' };
     var cx0 = Math.max(0, Math.floor(camSX / TILE)), cy0 = Math.max(0, Math.floor(camSY / TILE));
     var cx1 = Math.min(room.w - 1, Math.ceil((camSX + v.w) / TILE)), cy1 = Math.min(room.h - 1, Math.ceil((camSY + v.h) / TILE));

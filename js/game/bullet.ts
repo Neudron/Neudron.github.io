@@ -279,27 +279,6 @@
     telegraphs.push(w);
   }
 
-  function drawTelegraphs() {
-    telegraphs = telegraphs.filter(function (w) { return t < w.end; });
-    for (var i = 0; i < telegraphs.length; i++) {
-      var w: any = telegraphs[i], p = Math.min(1, Math.max(0, (t - w.start) / (w.end - w.start)));
-      if (t < w.start) continue;
-      ctx.save(); ctx.strokeStyle = PAL.ui; ctx.lineWidth = 2; ctx.globalAlpha = 0.3 + p * 0.55;
-      if (w.kind === 'ring') {
-        ctx.beginPath(); ctx.arc(w.x, w.y, 14, 0, Math.PI * 2); ctx.stroke();
-      } else if (w.kind === 'spiral') {
-        for (var r = 0; r < w.arms; r++) {
-          var a = w.angle + r * (Math.PI * 2 / w.arms);
-          ctx.beginPath(); ctx.moveTo(w.x, w.y);
-          ctx.lineTo(w.x + Math.cos(a) * 28, w.y + Math.sin(a) * 28); ctx.stroke();
-        }
-      } else {
-        ctx.beginPath(); ctx.moveTo(w.x - 7, AY + 2); ctx.lineTo(w.x + 7, AY + 2);
-        ctx.moveTo(w.x - 7, AY + AH - 2); ctx.lineTo(w.x + 7, AY + AH - 2); ctx.stroke();
-      }
-      ctx.restore();
-    }
-  }
   function drawTelegraphsPixi(root) {
     var pixi = NEU.gfx.pixi;
     telegraphs = telegraphs.filter(function (w) { return t < w.end; });
@@ -717,65 +696,7 @@
     draw();
   }
 
-  /* ── drawing ──────────────────────────────────────────────────────*/
-  function box() {
-    ctx.fillStyle = PAL.bg;
-    ctx.fillRect(0, 0, innerWidth, innerHeight);
-    ctx.fillStyle = PAL.box;
-    ctx.fillRect(AX - BORDER, AY - BORDER, AW + BORDER * 2, AH + BORDER * 2);
-    ctx.fillStyle = PAL.inner;
-    ctx.fillRect(AX, AY, AW, AH);
-  }
 
-  /* What you brought in with you: a small handheld with its battery,
-     above the box's top-left corner where it cannot read as a bullet.
-     Drawn even at 0% — an empty battery is information. */
-  function drawCarried() {
-    ctx.font = FONT; ctx.textBaseline = 'top'; ctx.textAlign = 'left';
-    var x = BAX, y = AY - BORDER - 34;
-    if (!carrying()) {
-      if (emptyFx && performance.now() - emptyFx < 2200) {
-        ctx.fillStyle = PAL.dim;
-        if (NEU.glyph && NEU.glyph.compact()) NEU.glyph.draw(ctx, 'battery', x, y + 3);
-        else ctx.fillText('nothing on you to charge', x, y + 6);
-      }
-      return;
-    }
-    var w: any = 74, h = 26;
-    ctx.fillStyle = '#1B1B24'; ctx.fillRect(x, y, w, h);
-    ctx.fillStyle = PAL.elec; ctx.fillRect(x, y, w, 2);
-    ctx.fillStyle = '#0B0B10'; ctx.fillRect(x + 12, y + 5, w - 24, h - 10);
-    ctx.fillStyle = '#2A2A38';
-    ctx.fillRect(x + 2, y + 4, 8, h - 8);
-    ctx.fillRect(x + w - 10, y + 4, 8, h - 8);
-    /* Red under 50: the dock wants 100 and half is a fail state. */
-    var iw = w - 28, ih = h - 14, ix = x + 14, iy = y + 7;
-    ctx.fillStyle = '#22222E'; ctx.fillRect(ix, iy, iw, ih);
-    /* Two cells, one per stage. The current one fills by `cell` and pulses
-       at 2 Hz; a lost cell jitters and outlines red for 400 ms. */
-    var half = (iw / 2) | 0, now = performance.now(), jit = 0;
-    if (cellLostAt && now - cellLostAt < 400 && !reducedFx())
-      jit = Math.round(Math.sin((now - cellLostAt) * 0.09) * 3);
-    for (var i = 0; i < 2; i++) {
-      var cur = i === stage() && charge < 100, sx = ix + i * half + (cur ? jit : 0);
-      if (charge >= 50 * (i + 1)) {
-        ctx.fillStyle = charge >= 100 ? PAL.full : PAL.elec;
-        ctx.fillRect(sx, iy, half - 1, ih);
-      } else if (cur) {
-        ctx.fillStyle = cell < 0.34 ? PAL.blood : cell < 0.67 ? PAL.lilac : PAL.elecCore;
-        ctx.fillRect(sx, iy, ((half - 1) * cell) | 0, ih);
-        ctx.globalAlpha = 0.5 + 0.5 * Math.sin(t * Math.PI * 4);
-        ctx.fillRect(sx, iy, half - 1, 2);
-        ctx.globalAlpha = 1;
-      }
-      if (cur && jit) { ctx.strokeStyle = PAL.blood; ctx.strokeRect(sx + 0.5, iy + 0.5, half - 2, ih - 1); }
-      if (!i) { ctx.fillStyle = PAL.panel; ctx.fillRect(ix + half - 1, iy, 1, ih); }
-    }
-    ctx.fillStyle = PAL.ui;
-    if (charge < 100 && NEU.glyph && NEU.glyph.compact()) NEU.glyph.draw(ctx, 'ground', x + w - 24, y + 2);
-    ctx.fillText(charge + '%' + (charge < 100 && !(NEU.glyph && NEU.glyph.compact()) ? '  stay on the ground in the blue one' : ''),
-                 x + w + 8, y + 5, Math.max(40, AW - w - 8));
-  }
 
   /* Graze feedback. The meter is the same in Act II and III; the outline
      flash is one short pulse per GRAZE_GAP (about 2.5 Hz at most) and is
@@ -811,274 +732,13 @@
     if (hp < maxHP) hp++;
     if (NEU.juice) NEU.juice.hit('small', { colour: PAL.meter });
   }
-  function drawGraze() {
-    var x = BAX + BAW - 120, y = AY - BORDER - 34;
-    ctx.font = FONT; ctx.textBaseline = 'top'; ctx.textAlign = 'left';
-    ctx.fillStyle = PAL.ui;
-    if (NEU.glyph && NEU.glyph.compact()) NEU.glyph.draw(ctx, 'graze', x - 64, y + 1);
-    else ctx.fillText('graze', x - 64, y + 4);
-    ctx.fillStyle = PAL.slot; ctx.fillRect(x, y + 7, 100, 12);
-    ctx.fillStyle = meter >= 100 || (meter >= 80 && !reducedFx() && ((t / 0.25) | 0) % 2) ? PAL.full : PAL.meter;
-    ctx.fillRect(x, y + 7, meter, 12);
-    if (t - grazeFx < 0.3) { ctx.fillStyle = '#FFFFFF'; ctx.fillText('+1', x + 104, y + 4); }
-  }
 
-  function drawBlaster(bl) {
-    sheet();
-    var s = AY > 150 ? 2 : 1;
-    var reach = (GB_H * s / 2) | 0;
-    var charging = bl.t < BL_CHARGE;
-    /* slides in during the charge; held still under reduced motion */
-    var slide = charging && !(NEU.settings && NEU.settings.reduced) ? ((1 - bl.t / BL_CHARGE) * 24) | 0 : 0;
-    var x, y, rot;
-    if (bl.horiz) {
-      x = bl.from === 'l' ? AX - BORDER - reach - slide : AX + AW + BORDER + reach + slide;
-      y = bl.lane | 0; rot = bl.from === 'l' ? -Math.PI / 2 : Math.PI / 2;
-    } else {
-      x = bl.lane | 0; rot = bl.from === 't' ? 0 : Math.PI;
-      y = bl.from === 't' ? AY - BORDER - reach - slide : AY + AH + BORDER + reach + slide;
-    }
-    var ec = bl.elec ? PAL.elec : PAL.blaster;
 
-    /* the look kit's halo on the muzzle: gathers while it charges, flares
-       as it fires. Skipped under reduced motion / no-flash. */
-    var EL = NEU.engineLook;
-    if (EL && EL.glow && !reducedFx()) {
-      var mx = bl.horiz ? (bl.from === 'l' ? AX : AX + AW) : bl.lane,
-          my = bl.horiz ? bl.lane : (bl.from === 't' ? AY : AY + AH),
-          gk = charging ? bl.t / BL_CHARGE * 0.5 : 1 - (bl.t - BL_CHARGE) / BL_FIRE;
-      ctx.save(); ctx.globalCompositeOperation = 'lighter';
-      EL.glow(ctx, mx, my, BL_HALF * (charging ? 1.4 : 2.4), ec, Math.max(0.05, gk * 0.6));
-      ctx.restore();
-    }
 
-    if (charging) {
-      /* the telegraph line: an untelegraphed beam is unreadable */
-      ctx.fillStyle = ec;
-      ctx.globalAlpha = bl.elec ? 0.45 : 0.3;
-      if (bl.horiz) ctx.fillRect(AX, (bl.lane - 1) | 0, AW, 2);
-      else          ctx.fillRect((bl.lane - 1) | 0, AY, 2, AH);
-      var ga = teleAlpha(bl.t);
-      if (ga > 0) {
-        ctx.globalAlpha = ga;                       // the beam's own footprint
-        if (bl.horiz) ctx.fillRect(AX, (bl.lane - BL_HALF) | 0, AW, BL_HALF * 2);
-        else          ctx.fillRect((bl.lane - BL_HALF) | 0, AY, BL_HALF * 2, AH);
-        ctx.globalAlpha = Math.min(1, ga * 2.5);    // and its edges, crisper
-        if (bl.horiz) { ctx.fillRect(AX, (bl.lane - BL_HALF) | 0, AW, 2); ctx.fillRect(AX, (bl.lane + BL_HALF - 2) | 0, AW, 2); }
-        else          { ctx.fillRect((bl.lane - BL_HALF) | 0, AY, 2, AH); ctx.fillRect((bl.lane + BL_HALF - 2) | 0, AY, 2, AH); }
-      }
-      ctx.globalAlpha = 1;
-      /* the jaws: they close from the beam's width onto the core */
-      if (bl.elec && carrying() && charge < 100 && !bl.horiz) {
-        var k = bl.t / BL_CHARGE, e = 1 - Math.pow(1 - k, 3), lane = bl.lane | 0, fl = AY + AH;
-        var hw = (BL_HALF + (CELL.core[stage()] - BL_HALF) * e) | 0;
-        ctx.fillStyle = PAL.elecCore;
-        ctx.globalAlpha = Math.min(1, 0.35 + teleAlpha(bl.t) * 2);
-        ctx.fillRect(lane - hw - 2, fl - 10, 2, 10);
-        ctx.fillRect(lane + hw, fl - 10, 2, 10);
-        ctx.fillRect(lane - hw, fl - 2, hw * 2, 2);
-        ctx.globalAlpha = 1;
-      }
-    } else {
-      var f = 1 - (bl.t - BL_CHARGE) / BL_FIRE;      // beam narrows as it dies
-      var hh = (BL_HALF * f) | 0, core = Math.max(2, (hh / 1.5) | 0);
-      ctx.fillStyle = ec;
-      if (bl.horiz) ctx.fillRect(Math.min(x, AX), (bl.lane - hh) | 0, Math.max(x, AX + AW) - Math.min(x, AX), hh * 2);
-      else          ctx.fillRect((bl.lane - hh) | 0, Math.min(y, AY), hh * 2, Math.max(y, AY + AH) - Math.min(y, AY));
-      ctx.fillStyle = bl.elec ? PAL.elecCore : PAL.blaster;
-      if (bl.horiz) ctx.fillRect(AX, (bl.lane - core / 2) | 0, AW, core);
-      else          ctx.fillRect((bl.lane - core / 2) | 0, AY, core, AH);
-    }
-
-    var img = bl.elec ? gbBlue : gb;
-    if (img && (img.width || img.naturalWidth)) {
-      var ft = bl.t - BL_CHARGE;
-      var fr = charging ? 0 : ft < 0.12 ? 1 + ((ft / 0.04) | 0) : 4 + (((ft / 0.06) | 0) % 2);
-      ctx.save();
-      ctx.translate(x, y); ctx.rotate(rot);
-      ctx.drawImage(img, fr * GB_W, 0, GB_W, GB_H, (-GB_W * s / 2) | 0, -reach, GB_W * s, GB_H * s);
-      ctx.restore();
-    }
-    if (bl.elec) {
-      /* the kit's cached sprite (feet-anchored: 5 rows * 3 = 15px) */
-      if (NEU.engineLook && NEU.engineLook.stamp) NEU.engineLook.stamp(ctx, BOLT, BOLT_PAL, x, y + 8, 3);
-      else dm.soul.stamp(ctx, BOLT, x, y, 3, '#FFF06A');
-    }
-  }
-
-  function drawWallTelegraphs() {
-    var keep = [];
-    for (var i = 0; i < wallTelegraphs.length; i++) {
-      var w: any = wallTelegraphs[i], left = WALL_TELE - (w.at - t);
-      if (left < 0 || left >= WALL_TELE) continue;
-      keep.push(w);
-      var alpha = left < 0.15 ? 0.1 : left < 0.3 ? 0.18 : 0.28;
-      var cw = (AW / WALL_CELLS) | 0, ch = (AH / WALL_CELLS) | 0;
-      ctx.save(); ctx.globalAlpha = alpha; ctx.fillStyle = PAL.dim;
-      for (var q = 0; q < WALL_CELLS; q++) {
-        if (w.vertical) ctx.fillRect((AX + q * AW / WALL_CELLS) | 0, w.fromStart ? AY : AY + AH - 4, cw, 4);
-        else ctx.fillRect(w.fromStart ? AX : AX + AW - 4, (AY + q * AH / WALL_CELLS) | 0, 4, ch);
-      }
-      ctx.globalAlpha = 1; ctx.strokeStyle = PAL.bone; ctx.lineWidth = 2;
-      var gp = wallGap(w.vertical, w.gap), gs = Math.ceil(gp.step * gp.span);
-      if (w.vertical) ctx.strokeRect((AX + gp.from * gp.step) | 0, w.fromStart ? AY - 1 : AY + AH - 3, gs, 6);
-      else ctx.strokeRect(w.fromStart ? AX - 1 : AX + AW - 3, (AY + gp.from * gp.step) | 0, 6, gs);
-      ctx.restore();
-    }
-    wallTelegraphs = keep;
-  }
-
-  function drawGrazeSparks() {
-    var keep = [];
-    ctx.fillStyle = PAL.ui;
-    for (var i = 0; i < grazeSparks.length; i++) {
-      var p = grazeSparks[i], age = t - p.at;
-      if (age >= 0.28) continue;
-      keep.push(p);
-      ctx.fillRect((p.x + p.vx * age * 12) | 0, (p.y + p.vy * age * 12) | 0, 2, 2);
-    }
-    grazeSparks = keep;
-  }
 
   function draw() {
-    if (NEU.gfx && NEU.gfx.on('bullet')) { drawPixi(); return; }
-    var w: any = innerWidth, h = innerHeight;
-    var shook = NEU.juice ? NEU.juice.begin(ctx, w, h) : false;
-    box();
-    drawWallTelegraphs();
-    if (phase && phase === table().length && t - phaseAt < 1.5) {
-      /* the walls' final stop, telegraphed */
-      ctx.fillStyle = PAL.box; ctx.globalAlpha = 0.35;
-      ctx.fillRect(BAX + BAW * 0.06 - 1, AY, 2, AH);
-      ctx.fillRect(BAX + BAW * 0.94 - 1, AY, 2, AH);
-      ctx.globalAlpha = 1;
-    }
-
-    /* blasters first: their telegraph and beam must never hide a bullet */
-    for (var q = 0; q < blasters.length; q++) drawBlaster(blasters[q]);
-
-    /* VIP-12 z-order: decorative particles sit UNDER every hostile bullet.
-       They move up here; the soul is drawn after the bullet pass. */
-    if (NEU.juice) NEU.juice.drawParts(ctx, 1 / 60);
-    drawGrazeSparks();
-
-    var floor = AY + AH;
-    ctx.save();                          // bones and bullets stay inside the box
-    ctx.beginPath(); ctx.rect(AX, AY, AW, AH); ctx.clip();
-    ctx.fillStyle = PAL.bone;
-    for (var n = 0; n < bones.length; n++) {
-      var bo = bones[n], bx = bo.x | 0;
-      ctx.fillRect(bx - 3, floor - bo.h, 6, bo.h);
-      ctx.fillRect(bx - 5, floor - bo.h, 10, 4);
-    }
-
-    /* aimed telegraph: rays from the edge point, growing, fading in and out */
-    for (var ax = 0; ax < aims.length; ax++) {
-      var ag = aims[ax], u = (t - ag.t0) / AIM_TELE;
-      var al = Math.max(0, Math.min(u / 0.08, 1, 1 - (u - 0.27) / 0.48));
-      var L = 60 + 140 * Math.min(1, u * 4);
-      ctx.strokeStyle = PAL.ui; ctx.lineWidth = 2; ctx.globalAlpha = al * 0.5;
-      for (var r = 0; r < ag.cnt; r++) {
-        var ro = (r - (ag.cnt - 1) / 2) * 0.17, ra = ag.base + ro;
-        ctx.beginPath(); ctx.moveTo(ag.sx, ag.sy);
-        ctx.lineTo(ag.sx + Math.cos(ra) * L, ag.sy + Math.sin(ra) * L); ctx.stroke();
-      }
-    }
-    ctx.globalAlpha = 1;
-    drawTelegraphs();
-
-    /* bullets: large/slow first, small/fast on top; the shared look gives
-       each a dark plate and a pale core, so the hazard reads without hue. */
-    bulletDraw.length = 0;
-    for (var i = 0; i < bullets.length; i++) bulletDraw.push(bullets[i]);
-    bulletDraw.sort(bulletZ);
-    for (var bi = 0; bi < bulletDraw.length; bi++) dm.drawBullet(ctx, bulletDraw[bi]);
-    ctx.restore();
-    /* spawn markers, on the rim only */
-    marks = marks.filter(function (m) { return t - m.t0 < 0.35; });
-    if (marks.length) {
-      ctx.save();
-      ctx.beginPath(); ctx.rect(AX - BORDER, AY - BORDER, AW + BORDER * 2, AH + BORDER * 2);
-      ctx.rect(AX, AY, AW, AH); ctx.clip('evenodd');
-      ctx.strokeStyle = PAL.box; ctx.lineWidth = 2;
-      for (var k = 0; k < marks.length; k++) {
-        ctx.beginPath(); ctx.arc(marks[k].x, marks[k].y, 3, 0, Math.PI * 2); ctx.stroke();
-      }
-      ctx.restore();
-    }
-    dm.drawFX(ctx, F, inv * iScale);
-    if (t - pulseAt < 0.3) {
-      var pk = (t - pulseAt) / 0.3;
-      ctx.globalAlpha = 1 - pk; ctx.lineWidth = 3; ctx.strokeStyle = PAL.meter;
-      ctx.beginPath();
-      ctx.arc(F.x, F.y, 12 + (PULSE_R - 12) * (1 - Math.pow(1 - pk, 3)), 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.globalAlpha = 1;
-    }
-    /* the charge arc: wraps the soul as the current cell fills */
-    if (carrying() && cell > 0 && charge < 100) {
-      ctx.save(); ctx.globalAlpha = 0.85; ctx.strokeStyle = PAL.elec; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(F.x, F.y, 9, -Math.PI / 2, -Math.PI / 2 + cell * Math.PI * 2); ctx.stroke();
-      ctx.restore();
-    }
-
-    /* the phase's line, Undertale-style, inside the box */
-    if (phase && t - phaseAt < TELE + 0.6) {
-      ctx.font = FONT; ctx.textBaseline = 'top'; ctx.textAlign = 'left';
-      ctx.fillStyle = '#FFFFFF';
-      ctx.fillText(table()[phase - 1].line, AX + 16, AY + 16, AW - 32);
-    }
-    if (phase && t - transitionAt < LULL) {
-      ctx.font = FONT; ctx.textBaseline = 'top'; ctx.textAlign = 'center';
-      ctx.fillStyle = PAL.ui;
-      ctx.fillText((NEU.glyph && NEU.glyph.compact() ? '' : 'PHASE ') + phase, AX + AW / 2, AY - BORDER - 24);
-      ctx.textAlign = 'left';
-    }
-
-    /* the win's soul ring: it grows out from the soul and fades */
-    if (won && outroF > 0 && !reducedFx()) {
-      var wk = 1 - outroF / 54;
-      ctx.globalAlpha = 1 - wk; ctx.lineWidth = 4; ctx.strokeStyle = PAL.full;
-      ctx.beginPath();
-      ctx.arc(F.x, F.y, 10 + (AW / 2) * (1 - Math.pow(1 - wk, 3)), 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.globalAlpha = 1;
-    }
-    if (NEU.juice) { NEU.juice.end(ctx, shook);
-                     NEU.juice.overlay(ctx, w, h); }
-
-    /* The clock is the boss: its bar is the time left. Endless has no
-       finish, so the bar drains with the difficulty and the name is
-       the clock counting up. */
-    dm.hud(ctx, F, { w: w, h: h, AY: AY, AH: AH,
-                     name: endless ? t.toFixed(1) + 's, endless' : span() + 's',
-                     hp: endless ? 1 - ramp() / 2.4 : span() - t,
-                     max: endless ? 1 : span(),
-                     ticks: endless ? null : table().slice(1).map(function (p) { return 1 - p.at / span(); }),
-                     php: hp, pmax: maxHP, phase: phase, rage: 0, rageOn: false });
-    drawCarried();
-    drawGraze();
-
-    /* the charge cutscene: centre screen, unmissable, ~1.6s */
-    if (chargeFx && performance.now() - chargeFx < 1600) {
-      var e2 = (performance.now() - chargeFx) / 1600;
-      var bw2 = 210, bh2 = 96;
-      var bx2 = ((w - bw2) / 2) | 0, by2 = ((h - bh2) / 2) | 0;
-      ctx.globalAlpha = e2 > 0.8 ? (1 - e2) / 0.2 : 1;
-      ctx.fillStyle = PAL.void_;  ctx.fillRect(bx2 - 10, by2 - 10, bw2 + 20, bh2 + 46);
-      ctx.fillStyle = PAL.elec;
-      ctx.fillRect(bx2 - 10, by2 - 10, bw2 + 20, 3);
-      ctx.fillRect(bx2 - 10, by2 + bh2 + 33, bw2 + 20, 3);
-      ctx.fillStyle = PAL.slot; ctx.fillRect(bx2, by2, bw2, bh2);
-      ctx.fillStyle = PAL.elec;
-      ctx.fillRect(bx2 + 6, by2 + 6, ((bw2 - 12) * (charge / 100) * Math.min(1, e2 * 3)) | 0, bh2 - 12);
-      ctx.fillStyle = PAL.ui;
-      ctx.font = FONT; ctx.textBaseline = 'top';
-      ctx.textAlign = 'center';
-      ctx.fillText((NEU.glyph && NEU.glyph.compact() ? '' : 'CHARGING  ') + charge + '%', w / 2, by2 + bh2 + 12);
-      ctx.textAlign = 'left';
-      ctx.globalAlpha = 1;
-    }
+    if (!NEU.gfx) return;
+    drawPixi();
   }
   var bulletLayerParent = null, bulletLayer = null;
   function bulletTextPixi(root, text, x, y, col, ax?, maxW?) {
@@ -1506,19 +1166,16 @@
        finish() — it would kill the fresh run behind it. */
     if (!dying || wrap.hidden) return;
     var ms = now - dying;
-    if (NEU.gfx && NEU.gfx.on('bullet')) {
+    var alivePixi = ms <= 1700;
+    if (NEU.gfx) {
       var gfx = NEU.gfx, stage = gfx.root('bullet');
       if (bulletLayer && bulletLayer.parent) bulletLayer.parent.removeChild(bulletLayer);
       stage.removeChildren().forEach(function (ch) { ch.destroy({ children: true }); });
       boxPixi(stage);
-      var alivePixi = dm.deathPixi ? dm.deathPixi(stage, F.x, F.y, ms, F.mode === 'blue' ? '#3C6BFF' : PAL.soul) : (ms <= 1700);
+      if (dm.deathPixi) alivePixi = dm.deathPixi(stage, F.x, F.y, ms, F.mode === 'blue' ? '#3C6BFF' : PAL.soul);
       gfx.present('bullet', cv);
-      if (!alivePixi) { dying = 0; finish(false, true); return; }
-      requestAnimationFrame(deathStep);
-      return;
     }
-    box();
-    if (!dm.death(ctx, F.x, F.y, ms, F.mode === 'blue' ? '#3C6BFF' : PAL.soul)) { dying = 0; finish(false, true); return; }
+    if (!alivePixi) { dying = 0; finish(false, true); return; }
     requestAnimationFrame(deathStep);
   }
 

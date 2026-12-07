@@ -854,8 +854,8 @@
 
   function draw() {
     if (!ctx || !state) return;
-    if (NEU.gfx && NEU.gfx.on('cards')) { drawPixi(); return; }
-    drawCanvas();
+    if (!NEU.gfx) return;
+    drawPixi();
   }
 
   function drawCanvas() {

@@ -109,19 +109,6 @@
   var CARD_F = 90, card = { text: '', age: 0 };
   var cardPool = typeof WeakMap !== 'undefined' ? new WeakMap() : null;
   function titleCard(text) { card.text = text || ''; card.age = 0; }
-  function drawCard(ctx, cx, cy, o) {
-    if (!ctx || !card.text) return;
-    o = o || {};
-    var t = card.age / (CARD_F / 60);
-    var a = o.reduced ? 1 : clamp(t / 0.15, 0, 1) * clamp((1 - t) / 0.25, 0, 1);
-    ctx.font = '32px "Determination Mono","Pixelify Sans",monospace';
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.globalAlpha = a; ctx.fillStyle = WARN.ink;
-    ctx.fillText(card.text, cx + 2, cy + 2);
-    ctx.fillStyle = (pal(o.pal) || PAL.ECTO).ramp[4];
-    ctx.fillText(card.text, cx, cy);
-    ctx.globalAlpha = 1; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-  }
   function drawCardPixi(container: import('pixi.js').Container, cx, cy, o) {
     var gfx = NEU.gfx, entry = cardPool ? cardPool.get(container) : null;
     if (!gfx || !container) return;
@@ -158,84 +145,7 @@
     entry.main.visible = true;
   }
 
-  /* Straight runs: the under-stroke is 2px black, the tell is 1px. `dots`
-     is the old dotted read, kept as a redundant channel (VIP-02 proof and
-     the existing Polt suites pin its colour). No array is built here. */
-  function run(ctx, ln, col, alpha, thick) {
-    var dx = Math.cos(ln.a) * ln.len, dy = Math.sin(ln.a) * ln.len;
-    var n = Math.max(2, Math.min(32, (ln.len / 32) | 0)), s, u;
-    ctx.globalAlpha = alpha; ctx.fillStyle = col;
-    for (s = 0; s <= n; s++) {
-      u = s / n;
-      ctx.fillRect((ln.x + dx * u - thick) | 0, (ln.y + dy * u - thick) | 0, thick * 2, thick * 2);
-    }
-  }
-  function ring(ctx, w, col, alpha, thick) {
-    var n = clamp((w.r / 8) | 0, 12, 48), i, a, x, y;
-    ctx.globalAlpha = alpha; ctx.fillStyle = col;
-    for (i = 0; i < n; i++) {
-      a = i * TAU / n; x = w.x + Math.cos(a) * w.r; y = w.y + Math.sin(a) * w.r;
-      ctx.fillRect((x - thick) | 0, (y - thick) | 0, thick * 2, thick * 2);
-    }
-  }
-  function rect(ctx, w, col, alpha, thick, dashed) {
-    var x = w.x | 0, y = w.y | 0, ww = w.w | 0, hh = w.h | 0, i;
-    ctx.globalAlpha = alpha; ctx.fillStyle = col;
-    if (!dashed) {
-      ctx.fillRect(x, y, ww, thick * 2); ctx.fillRect(x, y + hh - thick * 2, ww, thick * 2);
-      ctx.fillRect(x, y, thick * 2, hh); ctx.fillRect(x + ww - thick * 2, y, thick * 2, hh);
-      return;
-    }
-    for (i = x; i < x + ww; i += 16) {
-      ctx.fillRect(i, y, 8, thick * 2); ctx.fillRect(i, y + hh - thick * 2, 8, thick * 2);
-    }
-    for (i = y; i < y + hh; i += 16) {
-      ctx.fillRect(x, i, thick * 2, 8); ctx.fillRect(x + ww - thick * 2, i, thick * 2, 8);
-    }
-  }
-  function fan(ctx, w, col, alpha, thick) {
-    var i, fake, n = w.lines ? w.lines.length : 1;
-    if (!w.lines) {
-      fake = { x: w.x, y: w.y, a: w.a, len: w.len || 400 };
-      run(ctx, fake, col, alpha, thick);
-      return;
-    }
-    for (i = 0; i < n; i++) run(ctx, w.lines[i], col, alpha, thick);
-  }
 
-  /* Drawn AFTER VFX and BEFORE bullets. `compat` keeps the pre-existing
-     dotted read so old proof stays true; the new shape-true outline is the
-     readable layer. Reduced motion removes the fade, not the telegraph. */
-  function drawWarns(ctx, o) {
-    if (!ctx) return;
-    o = o || {};
-    var reduced = !!o.reduced, i, w, t, fade, col, oldCol, oldA, j, ln;
-    for (i = 0; i < warns.length; i++) {
-      w = warns[i];
-      t = clamp(w.age / (w.life / 60), 0, 1);
-      fade = reduced ? 1 : clamp((1 - t) / 0.22, 0, 1) * clamp(t / 0.14, 0, 1);
-      col = w.safe ? PAL.ECTO.ramp[3] : (t >= 0.8 ? WARN.commit : WARN.warn);
-
-      /* 1. black under-stroke: the tell reads over white bloom */
-      if (w.kind === 'rect' || w.kind === 'safe') rect(ctx, w, WARN.ink, fade, 2, w.safe);
-      else if (w.kind === 'ring') ring(ctx, w, WARN.ink, fade, 2);
-      else fan(ctx, w, WARN.ink, fade, 2);
-
-      /* 2. the shape that will actually hit: warn -> commit at the last fifth */
-      if (w.kind === 'rect' || w.kind === 'safe') rect(ctx, w, col, fade, 1, w.safe);
-      else if (w.kind === 'ring') ring(ctx, w, col, fade, 1);
-      else fan(ctx, w, col, fade, 1);
-
-      /* 3. compat dotted ray: same colour and fade as the pre-fx fight.
-         One alpha for every dot under reduced motion (static telegraph). */
-      if (w.compat && w.lines && w.lines.length) {
-        oldCol = o.compatCol || ((w.phase === 3 || o.phase === 3) ? '#E04A6B' : '#C4FFF0');
-        oldA = reduced ? 1 : bump(t, 0, 0.08, 0.27, 0.75);
-        for (j = 0; j < w.lines.length; j++) { ln = w.lines[j]; run(ctx, ln, oldCol, oldA, 1); }
-      }
-    }
-    ctx.globalAlpha = 1;
-  }
   var warnPool = typeof WeakMap !== 'undefined' ? new WeakMap() : null;
   function runG(g, ln, col, alpha, thick) {
     var dx = Math.cos(ln.a) * ln.len, dy = Math.sin(ln.a) * ln.len;
@@ -321,7 +231,7 @@
      buffer. No ctx.filter, no shadowBlur, no getImageData. The stamp is
      built once per palette/index and reused; the buffer is resized only
      when the viewport geometry changes. */
-  var stamps = {}, glowBuf = null, glowW = 0, glowH = 0;
+  var stamps = {};
   function glowStamp(p, idx) {
     p = pal(p);
     if (!p) return null;
@@ -344,36 +254,6 @@
     } catch (e) { c = null; }
     stamps[key] = c;
     return c;
-  }
-  function beginGlow(w, h) {
-    var bw = Math.max(1, w >> 1), bh = Math.max(1, h >> 1), g;
-    if (!glowBuf) {
-      try { glowBuf = document.createElement('canvas'); } catch (e) { return null; }
-    }
-    if (!glowBuf || !glowBuf.getContext) return null;
-    if (glowW !== bw || glowH !== bh) {
-      glowBuf.width = bw; glowBuf.height = bh; glowW = bw; glowH = bh;
-    }
-    g = glowBuf.getContext('2d');
-    if (!g) return null;
-    g.clearRect(0, 0, bw, bh);
-    g.globalCompositeOperation = 'lighter';
-    return g;
-  }
-  function stampGlow(g, x, y, r, p, idx, alpha) {
-    var im = glowStamp(p, idx), s;
-    if (!g || !im) return;
-    s = Math.max(2, r | 0);
-    g.globalAlpha = alpha;
-    g.drawImage(im, (x - s) | 0, (y - s) | 0, s << 1, s << 1);
-    g.globalAlpha = 1;
-  }
-  function endGlow(ctx, w, h) {
-    if (!glowBuf || !ctx) return;
-    var a = ctx.globalAlpha, sm = ctx.imageSmoothingEnabled;
-    ctx.globalAlpha = 0.35; ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(glowBuf, 0, 0, w, h);
-    ctx.globalAlpha = a; ctx.imageSmoothingEnabled = sm;
   }
   function glowStampTex(p, idx) {
     var gfx = NEU.gfx;
@@ -414,7 +294,6 @@
       warn: WARN.warn, commit: WARN.commit,
       life: [LIFE_MIN, LIFE_MAX],
       stamps: (function () { var k, n = 0; for (k in stamps) if (stamps.hasOwnProperty(k)) n++; return n; })(),
-      buffer: glowBuf ? glowW + 'x' + glowH : null,
       live: warns.length
     };
   }
@@ -423,9 +302,7 @@
      eachGhost directly; it routes every VFX layer through here. */
   function drawFx(ctx, layer, o) {
     o = o || {};
-    if (layer === 'warn') drawWarns(ctx, o);
-    else if (layer === 'card') drawCard(ctx, o.cx, o.cy, o);
-    else if (layer === 'ghost' && !o.reduced && o.ghost) eachGhost(o.ghost);
+    if (layer === 'ghost' && !o.reduced && o.ghost) eachGhost(o.ghost);
   }
   function drawFxPixi(container: import('pixi.js').Container, layer, o) {
     o = o || {};
@@ -441,14 +318,11 @@
     ramp: function (t, p) { var q = pal(p); return q ? q.ramp[clamp(t, 0, 5) | 0] : null; },
     rampStep: rampStep,
     bump: bump, clamp: clamp,
-    warn: warn, step: step, clear: clear, drawWarns: drawWarns, drawWarnsPixi: drawWarnsPixi,
+    warn: warn, step: step, clear: clear, drawWarnsPixi: drawWarnsPixi,
     shake: shake, SHAKE_MAX: SHAKE_MAX, ghosts: ghosts, ghost: ghost, eachGhost: eachGhost,
-    card: titleCard, drawCard: drawCard, drawCardPixi: drawCardPixi, cardOn: function () { return !!card.text; },
+    card: titleCard, drawCardPixi: drawCardPixi, cardOn: function () { return !!card.text; },
     glow: {
       stamp: glowStamp,
-      begin: beginGlow,
-      draw: stampGlow,
-      end: endGlow,
       beginPixi: beginGlowPixi,
       drawPixi: stampGlowPixi,
       endPixi: endGlowPixi

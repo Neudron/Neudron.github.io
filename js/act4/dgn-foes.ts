@@ -449,6 +449,7 @@
   function draw(c, cx, cy) {
     var i, f, sh, k, L = NEU.dungeonLook, x, y, fl, still = P.reduced(), d, g;
     lerp();
+    if (!NEU.gfx) return;
     for (i = 0; i < foes.length; i++) {
       f = foes[i]; if (f.dead || enc() || !onScreen(f.dx, f.dy, 64)) continue;   /* the fight hides the sleeping foes of the vault behind it */
       sh = sheet(f.s); if (!sh) continue;
@@ -485,6 +486,7 @@
     var i, f: any, s, v = P.view(), k, p, still = P.reduced();
     lerp();
     box.AX = cx; box.AY = cy; box.AW = v.w; box.AH = v.h;
+    if (!NEU.gfx) return;
     c.save(); c.translate(-cx, -cy);
     for (i = 0; i < foes.length; i++) {
       f = foes[i]; if (f.dead) continue;
@@ -527,13 +529,12 @@
     }
     for (i = 0; i < fxs.length; i++) {
       if (c.__pixi && NEU.gfx && NEU.fxBurstPixi) NEU.fxBurstPixi(c.__pixi, fxs[i].k, fxs[i].x, fxs[i].y, 1 - fxs[i].t / fxs[i].d, 1.4);
-      else if (NEU.fxBurst) NEU.fxBurst(c, fxs[i].k, fxs[i].x, fxs[i].y, 1 - fxs[i].t / fxs[i].d, 1.4);
     }
     c.font = '16px "Determination Mono","Pixelify Sans",monospace'; c.textAlign = 'center'; c.textBaseline = 'bottom';
     for (i = 0; i < pops.length; i++) { c.fillStyle = '#12081E'; c.fillText(pops[i].s, (pops[i].x + 1) | 0, (pops[i].y + 1) | 0); c.fillStyle = '#FFE8A0'; c.fillText(pops[i].s, pops[i].x | 0, pops[i].y | 0); }
     c.textAlign = 'left';
     if (NEU.dgnPolt && NEU.dgnPolt.hudWorld) NEU.dgnPolt.hudWorld(c, cx, cy);   /* the chamber fight: boss, shots and soul box under the kit strip */
-    if (kit) { if (c.__pixi && NEU.gfx && kit.drawPixi) kit.drawPixi(c.__pixi); else kit.draw(c); }
+    if (kit && c.__pixi && NEU.gfx && kit.drawPixi) kit.drawPixi(c.__pixi);
     if (kit && kit.stripOpen) {
       c.font = '16px monospace'; c.textAlign = 'left'; c.textBaseline = 'top'; c.fillStyle = '#FF9E30';
       c.fillText('< >', box.AX + (box.AW + Math.min(box.AW - 24, 464)) / 2 + 12 | 0, box.AY + box.AH / 2 - 16 | 0);

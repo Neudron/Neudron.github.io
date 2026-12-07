@@ -375,11 +375,9 @@
     if (!bgT0) bgT0 = now;
     var sh = NEU.sheets.fanBg, fr = reduced ? 0 : (((now - bgT0) / 33) | 0) % 100;
     var im = sh && NEU.seqReady(sh, fr);
-    var pixi = NEU.gfx && NEU.gfx.on('deck');
-    if (!pixi && bgSprite) { bgSprite = null; bgLast = -1; }
-    if (im && (fr !== bgLast || (pixi && !bgSprite))) {
-      if (pixi) {
-        var gfx = NEU.gfx;
+    var gfx = NEU.gfx;
+    if (gfx) {
+      if (im && (fr !== bgLast || !bgSprite)) {
         if (!bgSprite) {
           bgSprite = new gfx.pixi.Sprite();
           gfx.root('deck').addChild(bgSprite);
@@ -392,13 +390,10 @@
           ctx.drawImage(im, 0, 0, 320, 240);
           return canvas;
         });
-      } else {
-        bgCtx.fillStyle = '#000'; bgCtx.fillRect(0, 0, 320, 240);
-        NEU.sheetDraw(bgCtx, 'fanBg', 160, 120, { frame: fr });
+        bgLast = fr;
       }
-      bgLast = fr;
+      if (bgSprite) gfx.present('deck', bgEl);
     }
-    if (pixi && bgSprite) NEU.gfx.present('deck', bgEl);
     if (sh) NEU.seqReady(sh, (fr + 1) % 100);   /* warm the next file */
     if (!reduced || bgLast !== 0) bgRaf = requestAnimationFrame(bgFrame);
   }
@@ -473,7 +468,7 @@
 
   if (NEU.kernel) NEU.kernel.register('deck', {
     tick: function (dt) {
-      if (open_ && reduced && !bgRaf && ((NEU.gfx && NEU.gfx.on('deck') && NEU.gfx.mounted !== 'deck') || (!NEU.gfx && bgSprite))) bgFrame(performance.now());
+      if (open_ && reduced && !bgRaf && NEU.gfx && NEU.gfx.mounted !== 'deck') bgFrame(performance.now());
     },
     open: open, close: close,
     snapshot: function () { return NEU.gfx && NEU.gfx.mounted === 'deck' ? NEU.gfx.snapshot() : bgEl; },

@@ -1189,14 +1189,9 @@
     var dt = lastNow ? Math.min(0.05, (now - lastNow) / 1000) : 0;
     lastNow = now;
     if (api && !run) dread(dt);
-    if (pixiOn()) {
-      if (cv.style.display !== 'none') { cv.style.display = 'none'; g.clearRect(0, 0, cv.width, cv.height); }
-      paintPixi(now, dt);
-    } else {
-      if (pbox) pdrop();
-      if (cv.style.display) cv.style.display = '';
-      paint(now, dt);
-    }
+    if (!pixiOn()) return;
+    if (cv.style.display !== 'none') { cv.style.display = 'none'; g.clearRect(0, 0, cv.width, cv.height); }
+    paintPixi(now, dt);
   }
 
   /* the approach: heartbeat, tremor, music down */
@@ -1290,77 +1285,6 @@
     });
   }
 
-  function paint(now, dt) {
-    var w = innerWidth, h = innerHeight;
-    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
-    g.imageSmoothingEnabled = false;
-    g.clearRect(0, 0, w, h);
-    var S = origin.S, ox = origin.x, oy = origin.y, cold = dead();
-    var dk = run ? dbg.dark : 0;
-    var i;
-    /* the vignette: stepped bands, black, then a red rim that beats.
-       near / pulse are quantized so the full-screen caches stick. */
-    var bw = Math.max(4, Math.round(Math.min(w, h) / 64));
-    var nearQ = Math.round(near * 20) / 20;
-    var aStr = ((cold ? 0.035 : 0.06) * (1 + nearQ)).toFixed(3);
-    if (slow) {
-      for (i = 0; i < 10; i++) {
-        g.fillStyle = 'rgba(0,0,0,' + aStr + ')';
-        g.fillRect(0, 0, w, (i + 1) * bw); g.fillRect(0, h - (i + 1) * bw, w, (i + 1) * bw);
-        g.fillRect(0, 0, (i + 1) * bw, h); g.fillRect(w - (i + 1) * bw, 0, (i + 1) * bw, h);
-      }
-    } else g.drawImage(vignette(w, h, bw, aStr), 0, 0);
-    if (!cold) {
-      /* nested bands, each a little more red: a stepped gradient edge.
-         Band i is the frame i+1 steps deep, so the ring j steps in has
-         been painted (6 - j) times; paint each ring ONCE at the alpha
-         those repeats add up to (one pass over the frame, not ~3.5). */
-      var rim = (0.03 + 0.1 * nearQ + (run ? 0.1 : 0)) * (0.55 + 0.45 * pulse(now, 0.5 + nearQ * 0.7));
-      var ra = Math.round(rim * 100) / 100;
-      if (slow) {
-        for (i = 0; i < 6; i++) {
-          var t = (i + 1) * bw;
-          g.fillStyle = 'rgba(170,8,14,' + ra.toFixed(3) + ')';
-          g.fillRect(0, 0, w, t); g.fillRect(0, h - t, w, t); g.fillRect(0, t, t, h - 2 * t); g.fillRect(w - t, t, t, h - 2 * t);
-        }
-      } else g.drawImage(redRim(w, h, bw, ra), 0, 0);
-    }
-    /* the dark falls */
-    if (dk > 0) { g.fillStyle = 'rgba(2,0,2,' + (0.9 * dk).toFixed(3) + ')'; g.fillRect(0, 0, w, h); }
-    /* ash drifts down; embers rise, faster as you close in */
-    var moving = !still() && !(NEU.juice && NEU.juice.noParticles);
-    var speed = 1 + near * 2.2 + (run ? 2 : 0);
-    /* after: a shaft of pale light down onto the cold altar (baked,
-       one drawImage), with the first few motes of ash turning in it */
-    if (cold) blit(g, shaftLayer(), ox, oy, S);
-    for (i = 0; i < ash.length; i++) {
-      var f = ash[i];
-      if (cold && i < SHAFT_MOTES) {
-        if (moving) { f.y += f.v * 0.35 * dt; if (f.y > SHAFT_H) f.y = 0; }
-        var sl = SHAFT_L + f.y * SHAFT_DL, sr = SHAFT_R + f.y * SHAFT_DR;
-        g.drawImage(partSprite('#E8E0FF', 1),
-                    ox + Math.round(sl + (sr - sl) * (f.ph / 6.3) + (still() ? 0 : Math.sin(now / 1300 + f.ph) * 3)) * S,
-                    oy + Math.round(f.y) * S, S, S);
-        continue;
-      }
-      if (moving) { f.y += f.v * dt; f.x += Math.sin(now / 900 + f.ph) * 4 * dt; if (f.y > 13 * TILE) { f.y = 0; f.x = Math.random() * 21 * TILE; } }
-      g.drawImage(partSprite(cold ? '#8A8290' : '#5A5260', f.s),
-                  ox + Math.round(f.x) * S, oy + Math.round(f.y) * S, f.s * S, f.s * S);
-    }
-    if (!cold) for (i = 0; i < embers.length; i++) {
-      var m = embers[i];
-      if (moving) {
-        m.y -= m.v * speed * dt; m.x += Math.sin(now / 400 + m.ph) * 8 * dt; m.life -= dt * (0.6 + near);
-        if (m.life <= 0 || m.y < 0) newEmber(false, m);
-      }
-      g.globalAlpha = Math.min(1, m.life);
-      g.drawImage(partSprite(EMBER_COL[m.life > 3 ? 3 : m.life > 1.6 ? 2 : m.life > 0.6 ? 1 : 0], m.s),
-                  ox + Math.round(m.x) * S, oy + Math.round(m.y) * S, m.s * S, m.s * S);
-    }
-    g.globalAlpha = 1;
-    if (run) paintSummon(now, S, ox + CX * S, oy + CY * S, w, h);
-  }
-
   /* her shape, black with a red rim, cut from her own hooded sheet */
   var sil = null;
   function silhouette() {
@@ -1431,94 +1355,11 @@
     });
   }
 
-  function paintSummon(now, S, cx, cy, w, h) {
-    var t = T(), u = S, i;
-    /* the eye: an almond of brimstone, lids parting row by row */
-    var eye = dbg.eye, fadeEye = 1 - clamp((t - RISE_T) / 600);
-    if (eye > 0 && fadeEye > 0) {
-      var ey = cy - 40 * u, half = Math.round(10 * (still() ? 1 : eye));
-      g.globalAlpha = (still() ? eye : 1) * fadeEye;
-      /* baked per opening step (11 bitmaps): one drawImage */
-      blit(g, eyeLayer(half), cx, ey, u);
-      /* tongues of light around it, flaring outward as it opens */
-      for (i = 0; i < 12; i++) {
-        var a = i / 12 * Math.PI * 2, rr = 42 + (i & 1) * 7;
-        g.fillStyle = i & 1 ? '#FFB070' : '#FF3A1A';
-        g.fillRect(cx + Math.round(Math.cos(a) * rr * eye) * u - u, ey + Math.round(Math.sin(a) * rr * 0.5 * eye) * u - u,
-                   2 * u, (i & 1 ? 2 : 3) * u);
-      }
-      g.globalAlpha = 1;
-    }
-    /* her: rises out of the circle in a wreath of brimstone */
-    var rise = dbg.rise;
-    if (rise > 0) {
-      /* huge: her sheet at about twice the room's own scale */
-      var sc = Math.max(3, Math.round(S * 1.6)), sy = cy + (12 + (still() ? 0 : Math.round((1 - rise) * 40))) * u;
-      /* the wreath first, behind her: tongues of brimstone in a ring */
-      var n = 22, spin = still() ? 0 : now / 1600, q = Math.max(2, Math.round(sc / 2)),
-          wr = 36 * sc, wy = sy - 32 * sc;
-      /* a pillar of brimstone light behind her, from the vault to her feet */
-      var bw = Math.max(1, Math.round(sc * 0.7)), bm = beamLayer();
-      g.globalAlpha = rise * 0.5;
-      if (bm.cv && !slow) g.drawImage(bm.cv, Math.round(cx - 14 * bw), 0, 28 * bw, Math.max(1, Math.round(sy)));
-      else bm.paint(g, Math.round(cx), 0, bw, null, Math.max(1, Math.round(sy)));
-      g.globalAlpha = rise;
-      for (i = 0; i < n; i++) {
-        var aa = i / n * Math.PI * 2 + spin, fx = Math.round(cx + Math.cos(aa) * wr * Math.min(1, rise * 1.4)),
-            fy = Math.round(wy + Math.sin(aa) * wr * Math.min(1, rise * 1.4)),
-            fl = still() ? 7 : 6 + ((i * 7 + ((now / 90) | 0)) % 4);
-        blit(g, tongueLayer(fl, i & 1), fx, fy, q);
-      }
-      /* the floor gives as she comes up: chunks of it thrown outward */
-      var dt0 = t - RISE_T;
-      if (!still() && dt0 < 800) {
-        var kk = dt0 / 800;
-        for (i = 0; i < 12; i++) {
-          var da = i / 12 * Math.PI * 2 + 0.3, dist = (26 + 64 * kk) * u;
-          g.fillStyle = i & 1 ? '#FF5A1A' : '#3A2A3A';
-          g.fillRect(Math.round(cx + Math.cos(da) * dist),
-                     Math.round(cy + Math.sin(da) * dist * 0.5 - Math.sin(kk * Math.PI) * (30 + (i % 3) * 12) * u), 2 * u, 2 * u);
-        }
-      }
-      var sh = NEU.sheets && NEU.sheets.scalHood, s2 = silhouette();
-      var dw = (sh ? sh.fw + 2 : 40) * sc, dh = (sh ? sh.fh + 2 : 60) * sc;
-      g.globalAlpha = rise;
-      if (s2) g.drawImage(s2, Math.round(cx - dw / 2), Math.round(sy - dh), dw, dh);
-      else {
-        /* her art did not load: a hooded figure, so the scene still reads */
-        g.fillStyle = '#FF2A14'; g.fillRect(cx - 9 * u, sy - 46 * u, 18 * u, 46 * u);
-        g.fillStyle = '#040002'; g.fillRect(cx - 8 * u, sy - 45 * u, 16 * u, 45 * u);
-      }
-      /* the last moments: her real colours bleed through */
-      var real = clamp((t - (TALK_T - 300)) / 700);
-      if (real > 0 && NEU.sheetDraw) NEU.sheetDraw(g, 'scalHood', cx, sy - sc, { scale: sc, anchor: 'feet', alpha: real * rise, frame: 0 });
-      /* two coals for eyes, until she is in colour */
-      if (real < 1) {
-        g.globalAlpha = rise * (1 - real);
-        g.fillStyle = '#FF5A2A';
-        g.fillRect(cx - 4 * sc, sy - 47 * sc, 2 * sc, sc); g.fillRect(cx + 2 * sc, sy - 47 * sc, 2 * sc, sc);
-      }
-      g.globalAlpha = 1;
-    }
-    /* the flash (once), or under reduced motion a fade to black */
-    if (run.flashAt) {
-      var ft = t - run.flashAt;
-      if (run.fade) {
-        g.fillStyle = 'rgba(0,0,0,' + clamp(ft / FADE_LEN).toFixed(3) + ')';
-        g.fillRect(0, 0, w, h);
-      } else {
-        var fa = 1 - clamp(ft / FLASH_LEN);
-        g.fillStyle = 'rgba(255,236,226,' + (fa * 0.9).toFixed(3) + ')'; g.fillRect(0, 0, w, h);
-        g.fillStyle = 'rgba(255,40,20,' + (fa * 0.5).toFixed(3) + ')'; g.fillRect(0, 0, w, h);
-      }
-    }
-  }
-
   /* ── Pixi path (engine mounted): the same overlay into a child of
      NEU.gfx.top. The 2D canvas is hidden meanwhile. Pooled sprites in call
      order = draw order; state (embers, ash, run) is the same closure state. ── */
   var pbox = null, ppool = [], pn = 0, pw = 0, ph = 0;
-  function pixiOn() { var G = NEU.gfx; return !!(G && G.on('engine') && G.mounted === 'engine'); }
+  function pixiOn() { var G = NEU.gfx; return !!(G && G.mounted === 'engine'); }
   function pdrop() {
     if (pbox) { try { pbox.destroy({ children: true }); } catch (e) {} }
     pbox = null; ppool = []; pn = 0; pw = ph = 0;

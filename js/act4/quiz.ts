@@ -554,23 +554,16 @@
     later(introTick, 1000 / INTRO_FPS);
   }
   function introDraw(f) {
-    if (!cx || !NEU.sheetDraw) return false;
-    if (NEU.gfx && NEU.gfx.on('quiz')) {
-      var gfx = NEU.gfx, pixi = gfx.pixi, root = gfx.root('quiz');
-      root.removeChildren().forEach(function (child) { child.destroy({ children: true }); });
-      root.addChild(new pixi.Graphics().rect(0, 0, cv.width, cv.height).fill('#000000'));
-      var ok = NEU.sheetDrawPixi ? NEU.sheetDrawPixi(root, 'fanIntro', cv.width / 2, cv.height / 2, { frame: f, scale: 2 / 3 }) : false;
-      if (ok) {
-        cx.setTransform(1, 0, 0, 1, 0, 0);
-        gfx.present('quiz', cv);
-      }
-      return ok;
+    if (!cx || !NEU.sheetDraw || !NEU.gfx) return false;
+    var gfx = NEU.gfx, pixi = gfx.pixi, root = gfx.root('quiz');
+    root.removeChildren().forEach(function (child) { child.destroy({ children: true }); });
+    root.addChild(new pixi.Graphics().rect(0, 0, cv.width, cv.height).fill('#000000'));
+    var ok = NEU.sheetDrawPixi ? NEU.sheetDrawPixi(root, 'fanIntro', cv.width / 2, cv.height / 2, { frame: f, scale: 2 / 3 }) : false;
+    if (ok) {
+      cx.setTransform(1, 0, 0, 1, 0, 0);
+      gfx.present('quiz', cv);
     }
-    cx.setTransform(1, 0, 0, 1, 0, 0);
-    cx.imageSmoothingEnabled = false;
-    cx.fillStyle = '#000';
-    cx.fillRect(0, 0, cv.width, cv.height);
-    return NEU.sheetDraw(cx, 'fanIntro', cv.width / 2, cv.height / 2, { frame: f, scale: 2 / 3 });
+    return ok;
   }
   function playIntro() {
     if (fast || reduced || !introSheet() || !cv) return afterIntro();
@@ -1106,8 +1099,8 @@
 
   function dodgeTick() {
     if (!open_ || phase !== 'dodge') { stopPhase(); return; }
-    if (NEU.gfx && NEU.gfx.on('quiz')) { withQuizPixi(dodgeFrame); return; }
-    dodgeFrame();
+    if (!NEU.gfx) return;
+    withQuizPixi(dodgeFrame);
   }
 
   function dodgeFrame() {
@@ -1183,8 +1176,8 @@
 
   function shootTick() {
     if (!open_ || phase !== 'shoot') { stopPhase(); return; }
-    if (NEU.gfx && NEU.gfx.on('quiz')) { withQuizPixi(shootFrame); return; }
-    shootFrame();
+    if (!NEU.gfx) return;
+    withQuizPixi(shootFrame);
   }
 
   function shootFrame() {

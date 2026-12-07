@@ -388,13 +388,6 @@
     if (t) art().tele(ctx, t, f - 27, { warn: 27 }, box, src, aim);
     if (h) art().hazard(ctx, h, f - 54, box, src, aim);
   }
-  function drawBackdrop2d() {
-    var w = window.innerWidth || 800, h = window.innerHeight || 600;
-    ctx.fillStyle = '#06080C';
-    ctx.fillRect(0, 0, w, h);
-    if (art()) art().arena(ctx, box, phase || 1, fightFrame, REDUCE);
-    if (mode === 'select' && art()) art().caption(ctx, 'CHOOSE YOUR FIRST OPPONENT', (w / 2) | 0, 40);
-  }
   var pixiDynTex: any[] = [];
   function clearPixi(stage?) {
     if (stage) stage.removeChildren().forEach(function (child) { child.destroy({ children: true }); });
@@ -415,8 +408,8 @@
     gfx.present('exo', cv);
   }
   function drawBackdrop() {
-    if (NEU.gfx && NEU.gfx.on('exo')) { drawBackdropPixi(); return; }
-    drawBackdrop2d();
+    if (!NEU.gfx) return;
+    drawBackdropPixi();
   }
   function drawBar() {
     var barY = Math.max(8, (box.AY | 0) - 76), w = Math.min(480, box.AW | 0), ini = initialId && mechs[initialId];
@@ -446,10 +439,7 @@
       if (mode === 'select') art().caption(paint, 'CHOOSE YOUR FIRST OPPONENT', (w / 2) | 0, 40);
       clipArena(function () {
         drawAtk();
-        if (NEU.exoCombos) {
-          if (NEU.exoCombos.drawPixi) NEU.exoCombos.drawPixi(paint.currentLayer());
-          else NEU.exoCombos.draw(paint);
-        }
+        if (NEU.exoCombos && NEU.exoCombos.drawPixi) NEU.exoCombos.drawPixi(paint.currentLayer());
         if (mechs.thanatos.alive) {
           open = ventsOpen();
           drawThanatos(bodies.thanatos.x, bodies.thanatos.y, open);
@@ -459,7 +449,6 @@
       });
       paint.flushBatch();
       if (NEU.danmaku && NEU.danmaku.soul && NEU.danmaku.soul.drawPixi) NEU.danmaku.soul.drawPixi(fore, F.x, F.y, false);
-      else if (NEU.danmaku && NEU.danmaku.soul) NEU.danmaku.soul.draw(paint, F.x, F.y, false);
       drawBar();
       if (kit) kit.draw(paint);
       paint.flushBatch();
@@ -468,39 +457,12 @@
         hp: pm ? pm.hp : MAX, max: MAX, php: playerHp, pmax: 6, phase: phase || 1,
         name: initialId ? LABEL[initialId] : 'exo mech' };
       if (NEU.danmaku && NEU.danmaku.hudPixi) NEU.danmaku.hudPixi(fore, F, hudOpts);
-      else if (NEU.danmaku && NEU.danmaku.hud) NEU.danmaku.hud(paint, F, hudOpts);
     } finally { ctx = saved; }
     gfx.present('exo', cv);
   }
   function draw() {
-    var open;
-    if (!ctx) return;
-    if (NEU.gfx && NEU.gfx.on('exo')) { drawPixi(); return; }
-    ctx.imageSmoothingEnabled = false;
-    drawBackdrop2d();
-    clipArena(function () {
-      drawAtk();
-      if (NEU.exoCombos) NEU.exoCombos.draw(ctx);
-      if (mechs.thanatos.alive) {
-        open = ventsOpen();
-        drawThanatos(bodies.thanatos.x, bodies.thanatos.y, open);
-      }
-      if (mechs.ares.alive) drawAres(ctx, bodies.ares.x, bodies.ares.y);
-      if (mechs.twins.alive) drawTwins(ctx, bodies.twins.x, bodies.twins.y);
-    });
-    if (NEU.danmaku && NEU.danmaku.soul) NEU.danmaku.soul.draw(ctx, F.x, F.y, false);
-    drawBar();
-    if (kit) kit.draw(ctx);
-    /* The art bar above is the mech's; the player needs the YOU panel too.
-       panelOnly keeps that custom bar and draws just dm.hud's player readout. */
-    if (NEU.danmaku && NEU.danmaku.hud) {
-      var pm = initialId && mechs[initialId];
-      NEU.danmaku.hud(ctx, F, { w: window.innerWidth || 800, h: window.innerHeight || 600,
-        AY: box.AY, AH: box.AH, panelOnly: true,
-        hp: pm ? pm.hp : MAX, max: MAX,
-        php: playerHp, pmax: 6, phase: phase || 1,
-        name: initialId ? LABEL[initialId] : 'exo mech' });
-    }
+    if (!ctx || !NEU.gfx) return;
+    drawPixi();
   }
   function keysEl() {
     var list = document.getElementsByClassName('exo__keys');
@@ -633,7 +595,7 @@
     NEU.activeMinigame = 'exo';
     document.body.classList.add('is-playing');
     if (NEU.kernel) NEU.kernel.push('exo');
-    if (NEU.gfx && NEU.gfx.on('exo') && mode === 'select') drawBackdrop();
+    if (mode === 'select') drawBackdrop();
     publish();
   }
   function close() {

@@ -255,20 +255,6 @@
     dashedLinePixi(g, x + w, y + h, x, y + h, dash, gap);
     dashedLinePixi(g, x, y + h, x, y, dash, gap);
   }
-  /* drawn first in draw(): the blackout, then the ramped warnings, then the
-     tracked bullets' bloom and 6-tap afterimages (offset -v * i * 0.56 f) */
-  function drawCeilMarks(ctx) {
-    var y = A.AY + A.AH - G.ceil.C, xs = [A.AX - 14, A.AX + A.AW + 14], i, j, x;
-    ctx.save();
-    ctx.strokeStyle = '#4A7BFF'; ctx.lineWidth = 2; ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
-    for (i = 0; i < 2; i++) {
-      x = xs[i];
-      for (j = 0; j < 2; j++) {
-        ctx.beginPath(); ctx.moveTo(x - 6, y - 14 + j * 8); ctx.lineTo(x, y - 8 + j * 8); ctx.lineTo(x + 6, y - 14 + j * 8); ctx.stroke();
-      }
-    }
-    ctx.restore();
-  }
   function drawCeilMarksPixi(root) {
     var gfx = NEU.gfx;
     if (!gfx || !root) return;
@@ -282,119 +268,6 @@
     }
     g.stroke({ color: '#4A7BFF', width: 2, cap: 'butt', join: 'miter' });
     root.addChild(g);
-  }
-  function drawFx(ctx) {
-    var F = G.fx, i, w, t, fade, op = ctx.globalCompositeOperation, L = beamLen(), c, s, m, sp, rot, n, wk, wn;
-    if (!F) return;
-    F.dark += (F.darkTo - F.dark) * 0.08;
-    if (F.dark > 0.01) {
-      ctx.fillStyle = 'rgba(0,0,0,' + F.dark.toFixed(2) + ')';
-      ctx.fillRect(A.AX, A.AY, A.AW, A.AH);
-    }
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.lineCap = 'round';
-    /* compacted in place: the same survivors in the same order as filter(),
-       with no new array every frame */
-    for (wk = 0, wn = 0; wk < F.warn.length; wk++) if (G.fr - F.warn[wk].at < F.warn[wk].life) F.warn[wn++] = F.warn[wk];
-    F.warn.length = wn;
-    for (i = 0; i < F.warn.length; i++) {
-      w = F.warn[i];
-      t = clamp((G.fr - w.at) / Math.max(1, w.life), 0, 1);
-      /* Keep the exact attack shape readable, then let it disappear
-         before impact. The old ramp only brightened until the hit. */
-      fade = clamp((1 - t) / 0.22, 0, 1) * clamp(t / 0.14, 0, 1);
-      c = rampRGB(0.45 + 0.55 * t);
-      if (w.kind === 'rect') {
-        /* a telegraphed box: fill .2, 2 px edge */
-        ctx.globalAlpha = fade;
-        if (w.safe) {
-          /* safe gap: cyan dashed outline, never filled (cyan = safe, red = hurt) */
-          ctx.setLineDash([8, 6]); ctx.strokeStyle = '#5FF2FF'; ctx.lineWidth = 2;
-          ctx.strokeRect(w.x, w.y, w.w, w.h); ctx.setLineDash([]); ctx.globalAlpha = 1;
-          continue;
-        }
-        ctx.fillStyle = 'rgba(' + c + ',' + (w.fillA || 0.2) + ')'; ctx.fillRect(w.x, w.y, w.w, w.h);
-        ctx.strokeStyle = 'rgba(' + c + ',.85)'; ctx.lineWidth = w.lw || 2; ctx.strokeRect(w.x, w.y, w.w, w.h);
-        ctx.globalAlpha = 1;
-        continue;
-      }
-      if (w.kind === 'fan') {
-        /* a sector from a0 to a1 at radius r, filled .16, with its two edge lines */
-        ctx.globalAlpha = fade;
-        if (w.safe) { ctx.setLineDash([8, 6]); ctx.strokeStyle = '#5FF2FF'; }
-        else { ctx.fillStyle = 'rgba(' + c + ',.16)'; ctx.strokeStyle = 'rgba(' + c + ',.85)'; }
-        if (!w.safe) { ctx.beginPath(); ctx.moveTo(w.x, w.y); ctx.arc(w.x, w.y, w.r, w.a0, w.a1); ctx.closePath(); ctx.fill(); }
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(w.x, w.y); ctx.lineTo(w.x + Math.cos(w.a0) * w.r, w.y + Math.sin(w.a0) * w.r);
-        ctx.moveTo(w.x, w.y); ctx.lineTo(w.x + Math.cos(w.a1) * w.r, w.y + Math.sin(w.a1) * w.r);
-        ctx.stroke(); ctx.setLineDash([]);
-        ctx.globalAlpha = 1;
-        continue;
-      }
-      if (w.r !== undefined) {
-        /* a ring closes from 1.6x onto its burst radius as it ramps; rFill shows the final radius */
-        ctx.globalAlpha = fade;
-        if (w.rFill) { ctx.fillStyle = 'rgba(' + c + ',.15)'; ctx.beginPath(); ctx.arc(w.x, w.y, w.r, 0, TAU); ctx.fill(); }
-        ctx.strokeStyle = 'rgba(' + c + ',' + Math.max(0.5, 0.25 + 0.75 * t).toFixed(2) + ')';
-        ctx.lineWidth = Math.max(2, (w.w || 2) * t * 2);
-        ctx.beginPath(); ctx.arc(w.x, w.y, w.r * (1.6 - 0.6 * t), 0, TAU); ctx.stroke();
-        ctx.globalAlpha = 1;
-        continue;
-      }
-      var ex = w.x + Math.cos(w.a) * (w.len || L), ey = w.y + Math.sin(w.a) * (w.len || L);
-      /* a drifting lane: the line is drawn where the lane will be (laserSeg moves the beam the same way, from the volley's t0) */
-      if (w.vy) { ctx.save(); ctx.translate(0, w.vy * (G.fr - w.t0)); }
-      /* the gradient depends only on the line and its quantised ramp, so it is
-         built once per (line, 1/16 step) and reused, not made per line per frame */
-      var tq = Math.round(t * 16) / 16, fq = Math.round(fade * 16) / 16, gk = w.x + ',' + w.y + ',' + ex + ',' + ey + ',' + tq + ',' + fq, gr = F.grad[gk];
-      if (!gr && ctx.createLinearGradient) {
-        if (F.gn >= 256) { F.grad = {}; F.gn = 0; }
-        gr = F.grad[gk] = ctx.createLinearGradient(w.x, w.y, ex, ey); F.gn++;
-        gr.addColorStop(0, 'rgba(' + rampRGB(0.45 + 0.55 * tq) + ',' + ((0.3 + 0.7 * tq) * fq).toFixed(2) + ')');
-        gr.addColorStop(1, 'rgba(' + rampRGB(0.45 + 0.55 * tq) + ',' + (0.85 * fq).toFixed(2) + ')');
-      }
-      /* core width never collapses to 0 as t does; bw draws the real hitbox band under it */
-      var core = Math.max(3, (w.w || 2) * (1.2 + 1.8 * t));
-      if (w.bw) {
-        ctx.save(); ctx.translate(w.x, w.y); ctx.rotate(w.a);
-        ctx.fillStyle = 'rgba(' + c + ',' + (0.18 * fade).toFixed(3) + ')';
-        ctx.fillRect(0, -w.bw, w.len || L, 2 * w.bw);
-        ctx.restore();
-      }
-      /* contrast under-stroke (source-over) so the core reads on the red wash */
-      ctx.globalCompositeOperation = 'source-over';
-      ctx.strokeStyle = 'rgba(0,0,0,' + (0.55 * fade).toFixed(2) + ')';
-      ctx.lineWidth = core + 4;
-      ctx.beginPath(); ctx.moveTo(w.x, w.y); ctx.lineTo(ex, ey); ctx.stroke();
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.strokeStyle = gr || 'rgba(' + c + ',' + (t * fade).toFixed(2) + ')';
-      ctx.lineWidth = core;
-      ctx.beginPath(); ctx.moveTo(w.x, w.y); ctx.lineTo(ex, ey); ctx.stroke();
-      if (w.vy) ctx.restore();
-    }
-    for (wk = 0, wn = 0; wk < F.mine.length; wk++) {
-      m = F.mine[wk];
-      if (m.fuse > 0 && m.x > A.AX - 40 && m.x < A.AX + A.AW + 40 && m.y > A.AY - 40 && m.y < A.AY + A.AH + 40) F.mine[wn++] = m;
-    }
-    F.mine.length = wn;
-    if (F.mine.length > 240) F.mine.splice(0, F.mine.length - 240);
-    /* LOD: past 80 mines the afterimages go (the bloom stays); otherwise 3 at most */
-    n = F.mine.length > 80 ? 0 : (rm() ? 2 : 3);
-    for (i = 0; i < F.mine.length; i++) {
-      m = F.mine[i];
-      sp = Math.hypot(m.vx, m.vy);
-      rot = Math.atan2(m.vy, m.vx);
-      s = m.k === 2 || m.k === 3 || m.k === 5 ? 22 : 12;
-      /* demon skulls (k 5) get a 2 px ember outline so they read on #2a0008 (3:1+) */
-      if (m.k === 5) { ctx.strokeStyle = '#FFB070'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(m.x, m.y, 14, 0, TAU); ctx.stroke(); }
-      for (var j = n; j >= 1; j--) {
-        twinFlare(ctx, m.x - m.vx * j * 0.56 / 60 * 2, m.y - m.vy * j * 0.56 / 60 * 2, s * (1 - j / (n + 2)), rot, 0.4 * (1 - j / (n + 1)));
-      }
-      twinFlare(ctx, m.x, m.y, s * (1 + Math.min(1, sp / 400) * 0.3), rot + G.fr * 0.05, 0.9);
-    }
-    ctx.globalCompositeOperation = op;
-    ctx.lineCap = 'butt'; ctx.lineWidth = 1;
   }
   function drawFxPixi(root) {
     var gfx = NEU.gfx, F = G.fx, i, w, t, fade, L = beamLen(), c, s, m, sp, rot, n, wk, wn;
@@ -546,21 +419,6 @@
       P.push({ x: x + Math.cos(q) * r, y: y + Math.sin(q) * r, vx: Math.cos(q) * v, vy: Math.sin(q) * v,
                at: G.fr, life: 20 + ((Math.random() * 21) | 0), c: 3 + ((Math.random() * 3) | 0) });
     }
-  }
-  function drawSparks(ctx) {
-    var P = G.fx && G.fx.parts, i, p, u, d, op = ctx.globalCompositeOperation;
-    if (!P || !P.length) return;
-    ctx.globalCompositeOperation = 'lighter';
-    for (i = P.length - 1; i >= 0; i--) {
-      p = P[i]; u = (G.fr - p.at) / p.life;
-      if (u >= 1 || u < 0) { P.splice(i, 1); continue; }
-      d = (1 - Math.pow(0.95, G.fr - p.at)) / 0.05 / 60;   /* drag .95/f */
-      ctx.globalAlpha = 1 - u;
-      ctx.fillStyle = BRIM[p.c];
-      ctx.fillRect((p.x + p.vx * d) | 0, (p.y + p.vy * d) | 0, 2, 2);
-    }
-    ctx.globalAlpha = 1;
-    ctx.globalCompositeOperation = op;
   }
   function drawSparksPixi(root) {
     var gfx = NEU.gfx, P = G.fx && G.fx.parts, i, p, u, d;
@@ -2813,39 +2671,6 @@
     },
     /* drawn over the field, under the bullets: the telegraphs, the
        beams, the new hazards */
-    draw: function (ctx) {
-      if (!G) return;
-      var i, t, L = beamLen();
-      /* lines and the beam stop at the forcefield */
-      ctx.save();
-      /* a throw between save and restore used to leave the arena clip on the
-         context for the rest of the fight (the TwinCharge crash) */
-      try {
-        ctx.beginPath(); ctx.rect(A.AX, A.AY, A.AW, A.AH); ctx.clip();
-        drawFx(ctx);
-        /* DemonicTelegraphLine.PreDraw: Color.Red, width lerp(0.3, 3) over
-           a 0-1-0 bump, opacity three times the bump, capped at 1 */
-        for (i = 0; i < G.tele.length; i++) {
-          t = G.tele[i];
-          var k = Math.sin(Math.PI * (G.fr - t.at) / t.life), c = Math.cos(t.a), sn = Math.sin(t.a);
-          var tw = Math.max(3, t.bw ? t.bw * 2 * 0.35 : 3), tg = Math.round(lerp(0x6A, 0xE0, k)), tb = Math.round(lerp(0x50, 0xC0, k));
-          /* the hit band (2 bw wide) is filled under the line, to the line's own length */
-          if (t.bw) {
-            ctx.save(); ctx.translate(t.x, t.y); ctx.rotate(t.a);
-            ctx.fillStyle = 'rgba(255,60,40,' + (0.18 * k).toFixed(3) + ')';
-            ctx.fillRect(0, -t.bw, t.len || L, 2 * t.bw);
-            ctx.restore();
-          }
-          line(ctx, t.x - c * L, t.y - sn * L, t.x + c * L, t.y + sn * L, 'rgba(0,0,0,.6)', tw + 4);
-          line(ctx, t.x - c * L, t.y - sn * L, t.x + c * L, t.y + sn * L,
-               'rgb(255,' + tg + ',' + tb + ')', tw);
-        }
-        if (G.beam) beam(ctx, G.beam);
-        drawNew(ctx);
-        drawEyes(ctx);
-        drawSparks(ctx);
-      } finally { ctx.restore(); }
-    },
     drawPixi: function (root) {
       var gfx = NEU.gfx;
       if (!gfx || !root || !G) return;
@@ -2886,10 +2711,6 @@
       var F = G && G.fx;
       return F && F.title && G.fr - F.title.at < 30 ? { text: F.title.text, t: (G.fr - F.title.at) / 30 } : null;
     },
-    drawOuter: function (ctx) {
-      if (!G) return;
-      if (G.ceil) drawCeilMarks(ctx);
-    },
     drawOuterPixi: function (root) {
       if (!G || !root) return;
       if (G.ceil) drawCeilMarksPixi(root);
@@ -2901,27 +2722,6 @@
      one, a white core, the Calamity way of faking bloom. Telegraphs stay
      plain red hairlines on purpose, so the dodge reads before the glow. */
   var SCARS = [];
-  function glowLine(ctx, x0, y0, x1, y1, k, core) {
-    line(ctx, x0, y0, x1, y1, 'rgba(150,16,24,' + (0.35 * k).toFixed(2) + ')', core * 5);
-    line(ctx, x0, y0, x1, y1, 'rgba(255,70,36,' + (0.5 * k).toFixed(2) + ')', core * 2.6);
-    line(ctx, x0, y0, x1, y1, 'rgba(255,190,140,' + (0.85 * k).toFixed(2) + ')', core * 1.2);
-    line(ctx, x0, y0, x1, y1, 'rgba(255,255,255,' + (0.9 * k).toFixed(2) + ')', Math.max(1, core * 0.45));
-  }
-  /* glowSegs over a whole bolt, layer by layer: four strokeStyle sets per
-     bolt, one stroke per segment per layer. Kept per-segment so the
-     compositing order (and thus pixels) is identical to the original. */
-  function glowSegs(ctx, segs, k, core) {
-    var cols = ['rgba(150,16,24,' + (0.35 * k).toFixed(2) + ')', 'rgba(255,70,36,' + (0.5 * k).toFixed(2) + ')',
-                'rgba(255,190,140,' + (0.85 * k).toFixed(2) + ')', 'rgba(255,255,255,' + (0.9 * k).toFixed(2) + ')'];
-    var ws = [core * 5, core * 2.6, core * 1.2, Math.max(1, core * 0.45)], l, j, sg;
-    for (l = 0; l < 4; l++) {
-      ctx.strokeStyle = cols[l]; ctx.lineWidth = ws[l];
-      for (j = 0; j < segs.length; j++) { sg = segs[j]; ctx.beginPath(); ctx.moveTo(sg.x0, sg.y0); ctx.lineTo(sg.x1, sg.y1); ctx.stroke(); }
-    }
-  }
-  function glowAt(ctx, x, y, r, col, a) {
-    if (NEU.danmaku && NEU.danmaku.glow) NEU.danmaku.glow(ctx, x, y, r, col, a);
-  }
   function glowAtPixi(root, x, y, r, col, a) {
     if (NEU.danmaku && NEU.danmaku.glowPixi) NEU.danmaku.glowPixi(root, x, y, r, col, a);
   }
@@ -2944,151 +2744,6 @@
       }
       g.stroke({ color: cols[l], alpha: alphas[l], width: ws[l], cap: 'round' });
     }
-  }
-  function drawNew(ctx) {
-    var i, j, h, bo, l, r, u, sg, k, half, ca, sa, op = ctx.globalCompositeOperation;
-    var desp = !!G.desp;
-    ctx.lineCap = 'round';
-    /* the shrinking box: dead ground outside it, a flame wall on its edge */
-    if (G.box) {
-      var bb = G.box, wa;
-      ctx.fillStyle = 'rgba(40,0,6,0.72)';
-      ctx.fillRect(A.AX, A.AY, A.AW, bb.y - A.AY);
-      ctx.fillRect(A.AX, bb.y + bb.h, A.AW, A.AY + A.AH - bb.y - bb.h);
-      ctx.fillRect(A.AX, bb.y, bb.x - A.AX, bb.h);
-      ctx.fillRect(bb.x + bb.w, bb.y, A.AX + A.AW - bb.x - bb.w, bb.h);
-      ctx.globalCompositeOperation = 'lighter';
-      wa = 'rgba(255,60,30,' + (0.3 + 0.1 * Math.sin(G.fr * 0.21)).toFixed(2) + ')';
-      line(ctx, bb.x, bb.y, bb.x + bb.w, bb.y, wa, 12);
-      line(ctx, bb.x, bb.y + bb.h, bb.x + bb.w, bb.y + bb.h, wa, 12);
-      line(ctx, bb.x, bb.y, bb.x, bb.y + bb.h, wa, 12);
-      line(ctx, bb.x + bb.w, bb.y, bb.x + bb.w, bb.y + bb.h, wa, 12);
-      ctx.globalCompositeOperation = op;
-      ctx.strokeStyle = '#FFB070'; ctx.lineWidth = 2;
-      ctx.strokeRect(bb.x | 0, bb.y | 0, bb.w | 0, bb.h | 0);
-    }
-    drawBlue(ctx);
-    /* hex collapse: a filled warning disc that brightens as it closes */
-    for (i = 0; i < G.hexes.length; i++) {
-      h = G.hexes[i];
-      u = Math.min(1, (G.fr - h.at) / h.life);
-      var hr = Math.max(2, 80 * (1 - u));
-      ctx.fillStyle = 'rgba(255,40,30,' + (0.06 + 0.18 * u).toFixed(2) + ')';
-      ctx.beginPath(); ctx.arc(h.x, h.y, hr, 0, TAU); ctx.fill();
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.strokeStyle = 'rgba(255,90,40,0.5)'; ctx.lineWidth = 6;
-      ctx.beginPath(); ctx.arc(h.x, h.y, hr, 0, TAU); ctx.stroke();
-      ctx.globalCompositeOperation = op;
-      ctx.strokeStyle = '#FFD0A0'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(h.x, h.y, hr, 0, TAU); ctx.stroke();
-      if (u > 0.8) glowAt(ctx, h.x, h.y, 28, '#FF6A3A', (u - 0.8) * 4);
-    }
-    if (G.lanes) {
-      var lw = A.AW / 10, ln = G.lanes;
-      ctx.fillStyle = 'rgba(120,255,160,' + (G.fr - ln.at < 40 ? 0.22 : 0.08).toFixed(2) + ')';
-      ctx.fillRect(A.AX + ln.s * lw, A.AY, lw * (ln.n || 2), A.AH);
-      ctx.fillStyle = 'rgba(160,255,190,0.7)';
-      ctx.fillRect((A.AX + ln.s * lw) | 0, A.AY, 2, A.AH);
-      ctx.fillRect((A.AX + (ln.s + (ln.n || 2)) * lw - 2) | 0, A.AY, 2, A.AH);
-    }
-    /* Brimstone Lightning. Telegraph: the fork's path as a dim red
-       hairline that firms up over its 36 f. Strike: the forks in four
-       additive layers, an impact bloom where each one ends, a bloom at
-       her hands. */
-    for (i = 0; i < G.bolts.length; i++) {
-      bo = G.bolts[i];
-      if (G.fr < bo.at) {
-        k = 1 - (bo.at - G.fr) / 36;
-        var tcol = 'rgba(255,40,40,' + (0.25 + 0.5 * k).toFixed(2) + ')';
-        for (j = 0; j < bo.segs.length; j++) {
-          sg = bo.segs[j];
-          line(ctx, sg.x0, sg.y0, sg.x1, sg.y1, 'rgba(0,0,0,0.45)', 5);
-          line(ctx, sg.x0, sg.y0, sg.x1, sg.y1, tcol, 3);
-        }
-        continue;
-      }
-      k = Math.max(0, 1 - (G.fr - bo.at) / 15);
-      ctx.globalCompositeOperation = 'lighter';
-      glowSegs(ctx, bo.segs, 0.4 + 0.6 * k, 3);
-      ctx.globalCompositeOperation = op;
-      sg = bo.segs[bo.segs.length - 1];
-      if (sg && k > 0.5) glowAt(ctx, sg.x1, sg.y1, 26, '#FFD0A0', k);
-      if (i === 0) glowAt(ctx, bo.x, bo.y, 64, desp ? '#FFFFFF' : '#FF6A3A', 0.6 * k);
-    }
-    for (i = 0; i < G.lasers.length; i++) {
-      l = G.lasers[i];
-      sg = laserSeg(l);
-      if (!sg) continue;
-      if (G.fr < l.at) {
-        /* the shape it will hit: the 14 px hurt band, then a 3 px core on a dark edge */
-        k = clamp(1 - (l.at - G.fr) / 30, 0, 1);
-        line(ctx, sg.x0, sg.y0, sg.x1, sg.y1, 'rgba(255,60,40,' + (0.2 + 0.16 * k).toFixed(2) + ')', 14);
-        line(ctx, sg.x0, sg.y0, sg.x1, sg.y1, 'rgba(0,0,0,0.5)', 7);
-        line(ctx, sg.x0, sg.y0, sg.x1, sg.y1, 'rgba(255,' + (90 + (150 * k | 0)) + ',70,' + (0.8 + 0.2 * Math.sin(G.fr * 0.3)).toFixed(2) + ')', 3);
-      } else {
-        ctx.globalCompositeOperation = 'lighter';
-        glowLine(ctx, sg.x0, sg.y0, sg.x1, sg.y1, 1, 4);
-        ctx.globalCompositeOperation = op;
-      }
-    }
-    /* Calamitous Rend. Telegraph: a hairline that flickers slowly (2 Hz)
-       and thickens 1 -> 3 px while it grows; the chime is in rendTick.
-       Cut: the white-hot rift (its 12 px core is the hurt band), a
-       brimstone bloom either side, embers thrown off it. Afterwards a
-       dark scar lingers 2 s, harmless and dim so it never reads as a
-       live line. The view split is boss-scal's (NEU.scal splitOffset). */
-    for (i = SCARS.length - 1; i >= 0; i--) {
-      r = SCARS[i];
-      u = (G.fr - r.at) / 120;
-      if (u >= 1 || G.fr < r.at - 40) { SCARS.splice(i, 1); continue; }
-      if (u < 0) continue;
-      line(ctx, r.x1, r.y1, r.x2, r.y2, 'rgba(90,10,16,' + (0.55 * (1 - u)).toFixed(2) + ')', 3);
-      line(ctx, r.x1, r.y1, r.x2, r.y2, 'rgba(255,120,60,' + (0.25 * (1 - u)).toFixed(2) + ')', 1);
-    }
-    for (i = 0; i < G.rend.length; i++) {
-      r = G.rend[i];
-      ca = Math.cos(r.ang); sa = Math.sin(r.ang);
-      if (r.phase === 'tele') {
-        var g = Math.min(1, r.t / 54);
-        half = Math.hypot(A.AW, A.AH) * g;
-        k = 0.55 + 0.35 * Math.sin(r.t * 0.21);
-        /* the cut's real hurt band (12 px each side), then a core that reads on the red wash */
-        line(ctx, r.cx - ca * half, r.cy - sa * half, r.cx + ca * half, r.cy + sa * half,
-             'rgba(255,48,64,' + (0.10 + 0.12 * g).toFixed(2) + ')', 24);
-        line(ctx, r.cx - ca * half, r.cy - sa * half, r.cx + ca * half, r.cy + sa * half,
-             'rgba(0,0,0,0.5)', 7 + Math.round(3 * g));
-        line(ctx, r.cx - ca * half, r.cy - sa * half, r.cx + ca * half, r.cy + sa * half,
-             'rgba(255,48,64,' + k.toFixed(2) + ')', 3 + Math.round(3 * g));
-        line(ctx, r.cx - ca * half, r.cy - sa * half, r.cx + ca * half, r.cy + sa * half,
-             'rgba(255,230,230,' + (0.6 * g).toFixed(2) + ')', 2);
-        continue;
-      }
-      if (!r.scar) {
-        r.scar = true;
-        SCARS.push({ x1: r.x1, y1: r.y1, x2: r.x2, y2: r.y2, at: G.fr + 30 });
-      }
-      k = Math.max(0.35, 1 - r.t / 30);
-      ctx.globalCompositeOperation = 'lighter';
-      line(ctx, r.x1, r.y1, r.x2, r.y2, 'rgba(160,16,24,' + (0.45 * k).toFixed(2) + ')', 40);
-      line(ctx, r.x1, r.y1, r.x2, r.y2, 'rgba(255,70,30,' + (0.6 * k).toFixed(2) + ')', 22);
-      line(ctx, r.x1, r.y1, r.x2, r.y2, 'rgba(255,200,150,' + (0.9 * k).toFixed(2) + ')', 12);
-      line(ctx, r.x1, r.y1, r.x2, r.y2, '#FFFFFF', 5);
-      /* embers: fixed seeds along the cut, thrown out and up with t */
-      ctx.fillStyle = 'rgba(255,170,80,' + k.toFixed(2) + ')';
-      for (j = 0; j < 28; j++) {
-        var s = ((j * 0.618) % 1 - 0.5) * Math.hypot(A.AW, A.AH);
-        var d = (4 + r.t * (1.2 + (j % 5) * 0.5)) * (j % 2 ? 1 : -1);
-        ctx.fillRect((r.cx + ca * s - sa * d) | 0, (r.cy + sa * s + ca * d - r.t * 0.4) | 0, 2 + (j % 2), 2 + (j % 2));
-      }
-      ctx.globalCompositeOperation = op;
-    }
-    /* afterimages: her silhouette in brimstone, smeared behind a charge */
-    for (i = 0; i < G.after.length; i++) {
-      var af = G.after[i];
-      k = 1 - (G.fr - af.at) / 24;
-      if (k > 0) glowAt(ctx, af.x, af.y, 30, '#FF3A2A', 0.45 * k);
-    }
-    ctx.lineCap = 'butt';
   }
   function drawNewPixi(root) {
     var gfx = NEU.gfx;
@@ -3242,114 +2897,6 @@
     var u = 3 * clamp(t, 0, 1), i = Math.min(2, u | 0), k = u - i, a = ICE[i], b = ICE[i + 1];
     return ((a[0] + (b[0] - a[0]) * k) | 0) + ',' + ((a[1] + (b[1] - a[1]) * k) | 0) + ',' + ((a[2] + (b[2] - a[2]) * k) | 0);
   }
-  function boneRect(ctx, x, y0, y1, w, rgb, a, knobs) {
-    var op = ctx.globalCompositeOperation, h = Math.max(1, y1 - y0) | 0, xi = Math.round(x);
-    ctx.globalCompositeOperation = 'lighter';
-    ctx.fillStyle = 'rgba(' + rgb + ',' + (0.16 * a).toFixed(2) + ')'; ctx.fillRect(xi - w - 6, y0 | 0, 2 * w + 12, h);
-    ctx.fillStyle = 'rgba(' + rgb + ',' + (0.35 * a).toFixed(2) + ')'; ctx.fillRect(xi - w - 2, y0 | 0, 2 * w + 4, h);
-    ctx.globalCompositeOperation = op;
-    ctx.fillStyle = 'rgba(' + rgb + ',' + a.toFixed(2) + ')'; ctx.fillRect(xi - w, y0 | 0, 2 * w, h);
-    ctx.fillStyle = 'rgba(255,250,240,' + (0.9 * a).toFixed(2) + ')'; ctx.fillRect(xi - 1, y0 | 0, 2, h);
-    if (knobs & 1) { ctx.fillStyle = 'rgba(' + rgb + ',' + a.toFixed(2) + ')'; ctx.fillRect(xi - w - 3, y0 | 0, 2 * w + 6, 5); ctx.fillStyle = 'rgba(255,250,240,' + (0.8 * a).toFixed(2) + ')'; ctx.fillRect(xi - w - 1, (y0 | 0) + 1, 2 * w + 2, 2); }
-    if (knobs & 2) { ctx.fillStyle = 'rgba(' + rgb + ',' + a.toFixed(2) + ')'; ctx.fillRect(xi - w - 3, (y1 | 0) - 5, 2 * w + 6, 5); ctx.fillStyle = 'rgba(255,250,240,' + (0.8 * a).toFixed(2) + ')'; ctx.fillRect(xi - w - 1, (y1 | 0) - 4, 2 * w + 2, 2); }
-  }
-  function drawBlue(ctx) {
-    var i, b, t, rgb, u, op = ctx.globalCompositeOperation, bot = A.AY + A.AH, pl = NEU.scalSoul && NEU.scalSoul.platforms;
-    var blue = NEU.scalSoul && NEU.scalSoul.mode && NEU.scalSoul.mode() === 'blue';
-    if (blue) {
-      /* the floor the soul stands on: a pale line and a faint gradient up */
-      ctx.fillStyle = 'rgba(60,107,255,0.10)'; ctx.fillRect(A.AX, bot - 24, A.AW, 24);
-      ctx.fillStyle = 'rgba(60,107,255,0.06)'; ctx.fillRect(A.AX, bot - 48, A.AW, 24);
-      ctx.fillStyle = 'rgba(143,216,255,0.55)'; ctx.fillRect(A.AX, bot - 2, A.AW, 2);
-    }
-    for (i = 0; pl && i < pl.length; i++) {
-      b = pl[i];
-      ctx.fillStyle = 'rgba(10,14,30,0.92)'; ctx.fillRect(b.x | 0, b.y | 0, b.w | 0, 8);
-      ctx.fillStyle = '#8FD8FF'; ctx.fillRect(b.x | 0, b.y | 0, b.w | 0, 2);
-      ctx.fillStyle = 'rgba(143,216,255,0.35)'; ctx.fillRect((b.x | 0), (b.y | 0) + 8, 2, 6); ctx.fillRect((b.x + b.w - 2) | 0, (b.y | 0) + 8, 2, 6);
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.fillStyle = 'rgba(90,160,230,0.18)'; ctx.fillRect((b.x | 0) - 2, (b.y | 0) - 4, (b.w | 0) + 4, 4);
-      ctx.globalCompositeOperation = op;
-    }
-    for (i = 0; i < G.lava.length; i++) {
-      b = G.lava[i];
-      if (G.fr < b.at) {
-        t = 1 - (b.at - G.fr) / 40;
-        u = (G.fr >> 3) % 2 ? 1 : 0.6;
-        ctx.fillStyle = 'rgba(' + rampRGB(t * 0.7) + ',' + ((0.25 + 0.5 * t) * u).toFixed(2) + ')';
-        ctx.fillRect(b.x0 | 0, bot - 6, (b.x1 - b.x0) | 0, 6);
-        if (G.fr % 4 === 0) sparks(b.x0 + Math.random() * (b.x1 - b.x0), bot - 4, 1, -Math.PI / 2, 0.6, 90);
-        continue;
-      }
-      ctx.globalCompositeOperation = 'lighter';
-      ctx.fillStyle = 'rgba(255,58,26,0.22)'; ctx.fillRect(b.x0 | 0, bot - 30, (b.x1 - b.x0) | 0, 30);
-      ctx.fillStyle = 'rgba(255,58,26,0.30)'; ctx.fillRect(b.x0 | 0, bot - 18, (b.x1 - b.x0) | 0, 18);
-      ctx.globalCompositeOperation = op;
-      ctx.fillStyle = '#5A0000'; ctx.fillRect(b.x0 | 0, bot - 12, (b.x1 - b.x0) | 0, 12);
-      ctx.fillStyle = '#C0140A'; ctx.fillRect(b.x0 | 0, bot - 12, (b.x1 - b.x0) | 0, 7);
-      ctx.fillStyle = '#FF9A4A'; ctx.fillRect(b.x0 | 0, bot - 12, (b.x1 - b.x0) | 0, 2);
-      ctx.fillStyle = '#FFF0D0';
-      for (var q = b.x0 + ((G.fr * 3) % 24); q < b.x1; q += 24) ctx.fillRect(q | 0, bot - 11 - ((Math.sin(q * 0.3 + G.fr * 0.2) * 2) | 0), 2, 2);
-    }
-    if (G.ceil) {
-      var c = G.ceil, y = bot - c.C;
-      if (G.fr < c.at) {
-        t = 1 - (c.at - G.fr) / 36;
-        ctx.fillStyle = 'rgba(90,0,0,' + (0.25 * t).toFixed(2) + ')'; ctx.fillRect(A.AX, A.AY, A.AW, y - A.AY);
-        ctx.fillStyle = 'rgba(' + rampRGB(t) + ',' + (0.4 + 0.6 * t).toFixed(2) + ')';
-        for (var dx = A.AX; dx < A.AX + A.AW; dx += 16) ctx.fillRect(dx | 0, (y - 2) | 0, 10, 2);
-      } else {
-        /* a moderate veil (TUNE.ceilVeil, was 0.78) and a firm 2 px #4A7BFF rim */
-        ctx.fillStyle = 'rgba(40,0,6,' + tune().ceilVeil + ')'; ctx.fillRect(A.AX, A.AY, A.AW, y - A.AY);
-        ctx.globalCompositeOperation = 'lighter';
-        ctx.fillStyle = 'rgba(255,58,26,0.30)'; ctx.fillRect(A.AX, (y - 10) | 0, A.AW, 10);
-        ctx.fillStyle = 'rgba(255,154,74,0.35)'; ctx.fillRect(A.AX, (y - 4) | 0, A.AW, 4);
-        ctx.globalCompositeOperation = op;
-        ctx.fillStyle = '#4A7BFF'; ctx.fillRect(A.AX, (y - 2) | 0, A.AW, 2);
-        ctx.fillStyle = '#FF9A4A';
-        for (var dq = A.AX + ((G.fr * 2) % 40); dq < A.AX + A.AW; dq += 40) ctx.fillRect(dq | 0, (y + (G.fr + dq) % 12) | 0, 2, 3);
-      }
-    }
-    for (i = 0; i < G.bones.length; i++) {
-      b = G.bones[i];
-      var hi = b.kind === 'high', col = b.kind === 'geyser' || b.kind === 'pillar';
-      if (G.fr < b.at) {
-        if (b.at - G.fr > (col ? 60 : 24)) continue;
-        t = 1 - (b.at - G.fr) / (col ? 60 : 24);
-        if (col) {
-          ctx.fillStyle = 'rgba(' + rampRGB(t * 0.8) + ',' + (0.22 + 0.4 * t).toFixed(2) + ')';
-          ctx.fillRect((b.x - b.w) | 0, b.y0 | 0, (2 * b.w) | 0, (b.y1 - b.y0) | 0);
-          ctx.fillStyle = 'rgba(' + rampRGB(t) + ',' + (0.55 + 0.4 * t).toFixed(2) + ')';
-          ctx.fillRect((b.x - b.w) | 0, b.y0 | 0, 2, (b.y1 - b.y0) | 0); ctx.fillRect((b.x + b.w - 2) | 0, b.y0 | 0, 2, (b.y1 - b.y0) | 0);
-          continue;
-        }
-        rgb = hi ? iceRGB(t) : rampRGB(t);
-        var ex = b.side > 0 ? A.AX + 8 : A.AX + A.AW - 8, cy = hi ? b.y1 + 12 : b.y0 - 14, k;
-        boneRect(ctx, ex, b.y0, b.y1, b.w, rgb, 0.25 + 0.35 * t, hi ? 2 : 1);
-        ctx.fillStyle = 'rgba(' + rgb + ',' + (((G.fr >> 2) % 2 ? 1 : 0.5) * (0.4 + 0.6 * t)).toFixed(2) + ')';
-        for (k = 0; k < 3; k++) {
-          var cx = ex + b.side * (18 + k * 12);
-          /* a chevron pointing the way it will run, 3 px strokes */
-          for (var cj = -2; cj <= 2; cj++) ctx.fillRect((cx - b.side * 3 * Math.abs(cj)) | 0, (cy + cj * 3) | 0, 3, 3);
-        }
-        continue;
-      }
-      if (col) {
-        u = Math.min(1, (G.fr - b.at) / 6) * Math.min(1, (b.end - G.fr) / 8);
-        var top = b.y1 - (b.y1 - b.y0) * Math.min(1, (G.fr - b.at) / 5);
-        boneRect(ctx, b.x + ((G.fr % 4) < 2 ? 0 : 1), top, b.y1, b.w - 2 + ((G.fr >> 1) % 2), b.kind === 'pillar' ? '255,58,26' : '255,154,74', 0.85 * u, 0);
-        /* licks of flame rising inside the shaft: dark seams and bright tongues, so it is fire, not a flat bar */
-        var sc = rm() ? 0 : (G.fr * 3) % 16, ty;
-        for (ty = (b.y1 | 0) - 32 + sc; ty > top; ty -= 16) {
-          ctx.fillStyle = 'rgba(70,6,2,' + (0.45 * u).toFixed(2) + ')'; ctx.fillRect((b.x - b.w + 2) | 0, ty, 3, 8);
-          ctx.fillRect((b.x + b.w - 5) | 0, ty + 8, 3, 8);
-          ctx.fillStyle = 'rgba(255,214,120,' + (0.7 * u).toFixed(2) + ')'; ctx.fillRect((b.x - 5) | 0, ty + 3, 3, 9); ctx.fillRect((b.x + 3) | 0, ty + 11, 3, 7);
-        }
-        continue;
-      }
-      boneRect(ctx, b.x, b.y0, b.y1, b.w, hi ? '143,216,255' : '255,154,74', 1, hi ? 2 : 1);
-    }
-  }
   function boneRectPixi(root, x, y0, y1, w, rgb, a, knobs) {
     var pixi = NEU.gfx.pixi, h = Math.max(1, y1 - y0) | 0, xi = Math.round(x), col = 'rgb(' + rgb + ')';
     var ag = new pixi.Graphics();
@@ -3487,44 +3034,6 @@
       }
       boneRectPixi(root, b.x, b.y0, b.y1, b.w, hi ? '143,216,255' : '255,154,74', 1, hi ? 2 : 1);
     }
-  }
-  /* the three EyeLock / ArcingEyeStarbursts eyes: each attack keeps them in
-     its st.p.eyes; a combo keeps them on a sub-state (st.p.a / st.p.b).
-     Only a combo does that: any other attack's p.a / p.b is skipped.
-     Shut until their open time, then a socket that heats up; hot through
-     the lock beam, dark again after. Red palette only, additive core. */
-  function drawEyes(ctx) {
-    if (!cur) return;
-    var s = cur.st, sets = [], i, k, e, t, op;
-    if (s.p.eyes) sets.push(s.p.eyes);
-    if (s.p.a && s.p.a.p && s.p.a.p.eyes) sets.push(s.p.a.p.eyes);
-    if (s.p.b && s.p.b.p && s.p.b.p.eyes) sets.push(s.p.b.p.eyes);
-    if (!sets.length) return;
-    op = ctx.globalCompositeOperation;
-    for (i = 0; i < sets.length; i++) for (k = 0; k < sets[i].length; k++) {
-      e = sets[i][k];
-      if (G.thin && k === 1) continue;   /* the combo keeps the middle eye shut */
-      /* EyeLockBeams' timeline: shut until the lock frame, ramping over its
-         60 f track, hot through the beam, shut after. The arcing eyes only
-         have their wave's `at`: a 60 f warm-up, lit through the burst. */
-      if (e.l) t = G.fr < e.lock ? 0 : (G.fr < e.l.at ? (G.fr - e.lock) / 60 : (G.fr < e.l.end ? 1 : 0));
-      else t = e.at ? clamp(1 - (e.at - G.fr) / 60, 0, 1) : 0;
-      if (t <= 0) {
-        ctx.fillStyle = 'rgba(26,0,0,0.85)';
-        ctx.beginPath(); ctx.arc(e.x, e.y, 8, 0, TAU); ctx.fill();
-        line(ctx, e.x - 5, e.y, e.x + 5, e.y, 'rgba(90,0,0,0.6)', 2);
-        continue;
-      }
-      ctx.fillStyle = 'rgba(90,0,0,0.95)';
-      ctx.beginPath(); ctx.arc(e.x, e.y, 8, 0, TAU); ctx.fill();
-      var r = 3 + 3.5 * clamp(t, 0, 1);
-      ctx.fillStyle = 'rgba(255,58,26,' + (0.35 + 0.6 * t).toFixed(2) + ')';
-      ctx.beginPath(); ctx.arc(e.x, e.y, r, 0, TAU); ctx.fill();
-      ctx.beginPath(); ctx.arc(e.x, e.y, r * 0.5, 0, TAU);
-      ctx.fillStyle = 'rgba(255,240,208,' + (0.45 + 0.5 * t).toFixed(2) + ')';
-      ctx.fill();
-    }
-    ctx.globalCompositeOperation = op;
   }
   function drawEyesPixi(root) {
     var gfx = NEU.gfx;
@@ -3677,9 +3186,6 @@
     ctx.lineCap = 'butt'; ctx.lineWidth = 1;
   }
   NEU.scalBeam = { draw: drawBeam, drawPixi: drawBeamPixi };
-  function beam(ctx, b) {
-    drawBeam(ctx, b.x, b.y, b.a, b.len, b.w || 1, b.on === undefined ? 1 : clamp((G.fr - b.on) / 16, 0, 1), 'fire', 'brim');
-  }
   function beamGradTex(p, palKey, i) {
     return NEU.gfx.texture('scal/beam-grad/' + palKey + '/' + i, function () {
       var c = document.createElement('canvas'); c.width = 256; c.height = 1;

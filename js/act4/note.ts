@@ -182,7 +182,6 @@
     };
     return art;
   }
-  function blit(cv, x, y) { if (cv && ctx && ctx.drawImage) ctx.drawImage(cv, x, y); }
   function ensure() {
     var scrollK, closeK;
     overlay = document.getElementById('note');
@@ -313,27 +312,8 @@
     gfx.present('note', canvas);
   }
   function draw(dt) {
-    var a, y, i, page, b;
-    if (!ctx) return;
-    if (NEU.gfx && NEU.gfx.on('note')) { drawPixi(dt); return; }
-    ctx.imageSmoothingEnabled = false;
-    a = build();
-    b = (NEU.juice && NEU.juice.bias) ? NEU.juice.bias : { x: 0, y: 0 };
-    ctx.setTransform(1, 0, 0, 1, Math.round(b.x), Math.round(b.y));
-    blit(a.desk, 0, 0);
-    if (!a.desk) { rr(ctx, 0, 0, W, H, '#08080B'); }
-    blit(a.paper, 0, 0);
-    if (!a.paper) { rr(ctx, 20, 12, 280, 156, '#E8DCC0'); rr(ctx, 40, 12, 1, 156, '#C88080'); }
-    /* dust motes ride the page at a third of its scroll speed (parallax) */
-    for (i = 0; i < 8; i++) rr(ctx, 30 + i * 28, 40 + (i % 3) * 12 - driftOf(), 2, 2, '#6A5848');
-    page = OY - Math.floor(scroll);
-    y = page;
-    for (i = 0; i < LINES.length; i++) {
-      drawLine(LINES[i], y, INK, false);
-      y += CELLH;
-    }
-    drawLine(sigLine(), y, RED, true);
-    if (NEU.juice && NEU.juice.drawParts) NEU.juice.drawParts(ctx, dt || 0);
+    if (!ctx || !NEU.gfx) return;
+    drawPixi(dt);
   }
   function step(dt, key?) {
     if (!live) return state();

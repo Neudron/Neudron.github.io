@@ -143,39 +143,6 @@
       chairImg.src = 'img/act4/undertale/armchair.png';
     }
   }
-  function scrollTo(img, y, off) {
-    var o = Math.round(((off % CW) + CW) % CW);
-    g.drawImage(img, -o, y);
-    g.drawImage(img, CW - o, y);
-  }
-  function paint() {
-    var rm = reduced(), i, bob, flut, z, list, tw, ready;
-    if (!g) return;
-    ensureArt();
-    g.imageSmoothingEnabled = false;
-    g.drawImage(art.sky, 0, 0);
-    tw = rm ? 1 : (Math.floor(clock / 0.9) & 1);
-    for (i = 0; i < 4; i++) {
-      F(g, 16 + i * 71, 14 + i * 23, 1, 1, tw ? '#EDE7DE' : '#241640');
-      if (tw) { F(g, 15 + i * 71, 14 + i * 23, 3, 1, '#6A5A8A'); F(g, 16 + i * 71, 13 + i * 23, 1, 3, '#6A5A8A'); F(g, 16 + i * 71, 14 + i * 23, 1, 1, '#EDE7DE'); }
-    }
-    scrollTo(art.far, 96, rm ? 0 : clock * 6);
-    bob = rm ? 0 : Math.round(Math.sin(Math.floor(clock / 0.15) * 0.785) * 2);
-    flut = rm ? 0 : (Math.floor(clock / 0.3) & 1);
-    ready = chairImg && chairImg.complete && chairImg.naturalWidth > 0;
-    F(g, 192, 142 + bob, 56, 3, '#120A22');
-    if (ready) g.drawImage(chairImg, 196, 54 + bob);
-    else {
-      F(g, 198, 76 + bob, 42, 40, '#12081E'); F(g, 200, 78 + bob, 38, 36, '#8A2A3A'); F(g, 200, 78 + bob, 38, 3, '#C45A6A'); F(g, 196, 90 + bob, 8, 28, '#6A1A28');
-    }
-    F(g, 214 + flut, 138 + bob, 2, 4, '#C45A6A'); F(g, 224 - flut, 138 + bob, 2, 4, '#C45A6A');
-    scrollTo(art.near, 124, rm ? 0 : clock * 14);
-    F(g, 0, 160, CW, 20, '#241640'); F(g, 0, 160, CW, 1, '#4A3A6A'); F(g, 0, 164, CW, 16, '#1A1030');
-    list = visited();
-    z = zoneOf(list[sel]);
-    if (!art.cards[z]) art.cards[z] = bakeCard(z);
-    g.drawImage(art.cards[z], 244, 14);
-  }
   function paintPixi() {
     var gfx = NEU.gfx, pixi = gfx.pixi, stage = gfx.root('chair');
     var rm = reduced(), tw = rm ? 1 : (Math.floor(clock / 0.9) & 1), i, bob, flut, z, list;
@@ -226,7 +193,8 @@
   }
   function draw() {
     fill();
-    if (NEU.gfx && NEU.gfx.on('chair')) paintPixi(); else paint();
+    if (!NEU.gfx) return;
+    paintPixi();
   }
   function travel(id) {
     if (NEU.save) NEU.save.flag('chair_dest', id);
