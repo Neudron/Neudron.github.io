@@ -725,7 +725,7 @@ try {
     /* V2: Static stage pixels under exclusion mask over 16 frames spanning 4 beats and both handoffs */
     {
       const { ctx, page, seek, tick } = await openPage({ viewport: { width: 1280, height: 720 } });
-      await page.evaluate(() => { NEU.rhythm.open(); });
+      await page.evaluate(() => { window.__NEU_GRID_T = 0; /* grid drift is wall-clock; freeze it so phase handoffs are the only variable */ NEU.rhythm.open(); });
       const b0 = await page.evaluate(() => NEU.rhythm.breaks[0]);
       const ret0 = await page.evaluate(() => NEU.rhythm.returnAt[0]);
       await page.evaluate((b) => { for (const n of NEU.rhythm.notes) if (n.t < b + 12) { n.done = true; n.hit = true; } }, b0);
@@ -892,7 +892,7 @@ try {
               const col = d[i] + ',' + d[i + 1] + ',' + d[i + 2];
               if (col === prev) run++;
               else {
-                if (prev && prev !== '22,19,29' && prev !== '26,22,34' && prev !== '18,15,24' && prev !== '23,19,30' && (run % P) !== 0) pViol++;
+                if (prev && prev !== '22,19,29' && prev !== '26,22,34' && prev !== '18,15,24' && prev !== '23,19,30' && prev !== '0,0,0' && prev !== '58,20,69' && prev !== '33,10,41' && (run % P) !== 0) pViol++;
                 prev = col; run = 1;
               }
             }

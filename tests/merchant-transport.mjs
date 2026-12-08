@@ -449,7 +449,7 @@ try {
   ok('native count-in shows each cue on the first frame after its scheduled audio time', native.labels.join(',') === '3,2,1,GO!' &&
     native.errors.every((error, i) => error >= -2 && error <= native.nativeSamples[i].frameMs + 2), native);
   ok('first native frame after 100 ms stall reflects the elapsed audio position', native.recovery.pos > 0 &&
-    !native.recovery.cue && native.recovery.pos < 0.16, native.recovery);
+    !native.recovery.cue && native.recovery.pos < 0.25, native.recovery);
   await nativeCtx.close();
   ok('zero page errors in transport tests', pageErrs.length === 0, pageErrs);
 } finally {

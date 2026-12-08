@@ -1439,6 +1439,9 @@
      with 3 static <=1.3:1 two-tone dither rings, and 24x40 wager axe on
      two brass pegs (<=1.5:1 against coal, omitted after victory).
      Layer 3 (counterBake): 60x18 shop counter drawn over Merchant's arm root. */
+  var GRID_CELL = 20;    /* logical px per grid cell */
+  /* deltarunesim vZ: 50px cells, two layers drifting (t*0.9)%50 and (t*0.5)%50 +25 at 30 fps; scaled 480->180 logical rows */
+  var GRID_DRIFT = [10, 5.6];  /* logical px/s per layer, same in rhythm and soul phases */
   var stageCache: any = { key: '', wall: null, counter: null };
   function ensureStageBake(g) {
     var key = g.w + '|' + g.h + '|' + g.P + '|' + (won ? 1 : 0);
@@ -1451,23 +1454,11 @@
         wg.fillStyle = col;
         wg.fillRect(mx + lx * P, base + ly * P, lw * P, lh * P);
       };
-      /* Flat coal wall and quiet floor */
-      wg.fillStyle = '#120F18';
+      /* Black battle backdrop (the scrolling magenta grid is drawn per frame in stage()) */
+      wg.fillStyle = '#000000';
       wg.fillRect(0, 0, g.w, g.h);
-      wg.fillStyle = '#14111A';
+      wg.fillStyle = '#0A0710';
       wg.fillRect(0, base, g.w, g.h - base);
-
-      /* Brick courses anchored to (mx, base) on P at <= 1.15:1 against coal */
-      var bricks = ['#17131E', '#191521', '#15111B'];
-      var bx0 = Math.floor(-mx / (10 * P)) - 1, bx1 = Math.ceil((g.w - mx) / (10 * P)) + 1;
-      for (var row = 0; base - (row + 1) * 4 * P > -4 * P; row++) {
-        var stagger = (row & 1) ? 5 : 0;
-        var ly = -4 * (row + 1);
-        for (var col = bx0; col <= bx1; col++) {
-          var lx = col * 10 + stagger;
-          R(lx, ly, 9, 3, bricks[(row * 2 + ((col + 99) % 3)) % 3]);
-        }
-      }
 
       /* Baseline 4P plank band in muted counter-top tones (<= 1.4:1 against coal) */
       var pStart = Math.floor(-mx / (12 * P)) - 1, pEnd = Math.ceil((g.w - mx) / (12 * P)) + 1;
@@ -1477,56 +1468,6 @@
         R(pi * 12 + 11, 1, 1, 3, '#140E0C');
       }
 
-      /* 76-logical slatted plum shutter behind Merchant (x -38..+38, y -76..-18) */
-      R(-38, -76, 76, 58, '#160F1C');
-      for (var sy = -73; sy < -18; sy += 4) {
-        R(-36, sy, 72, 3, '#1E1426');
-        R(-36, sy + 3, 72, 1, '#120F18');
-      }
-      /* Stepped oxblood valance above shutter */
-      for (var vx = -38; vx < 38; vx += 8) {
-        R(vx, -79, 8, 2, '#35151E');
-        R(vx + 6, -79, 2, 2, '#250E15');
-        R(vx + 2, -77, 4, 1, '#35151E');
-      }
-
-      /* Pendant lamp over till + three static two-tone dither rings <= 1.3:1 */
-      var lx0 = 18, ly0 = -64;
-      R(lx0, -140, 1, 74, '#241B16');
-      R(lx0 - 4, ly0 - 2, 8, 2, '#2B1F17');
-      R(lx0 - 3, ly0, 6, 1, '#36271C');
-      R(lx0 - 1, ly0 + 1, 2, 1, '#403220');
-      var rings = [
-        { r: 8, col: '#251D1B' },
-        { r: 15, col: '#1E1719' },
-        { r: 23, col: '#181317' }
-      ];
-      for (var dy = -23; dy <= 23; dy++) {
-        for (var dx = -23; dx <= 23; dx++) {
-          var dist = Math.sqrt(dx * dx + dy * dy);
-          if (dist > 23 || dist < 3) continue;
-          if (((dx + dy) & 1) !== 0) continue;
-          var rcol = dist <= 8 ? rings[0].col : dist <= 15 ? rings[1].col : rings[2].col;
-          R(lx0 + dx, ly0 + 2 + dy, 1, 1, rcol);
-        }
-      }
-
-      /* Wager axe (24x40 logical on two brass pegs, up-left) — omitted after win */
-      if (!won) {
-        var ax = -34, ay = -66;
-        /* Two brass pegs */
-        R(ax + 5, ay + 10, 3, 2, '#3E3219');
-        R(ax + 15, ay + 10, 3, 2, '#3E3219');
-        /* Vertical-tilted oversized axe silhouette (<= 1.5:1 against coal) */
-        R(ax + 10, ay + 4, 3, 34, '#261C15'); /* walnut haft */
-        R(ax + 11, ay + 4, 1, 34, '#2E2219');
-        R(ax + 10, ay + 34, 3, 3, '#382B18'); /* pommel cap */
-        /* Broad steel head & dull steel edge */
-        R(ax + 4, ay + 4, 7, 12, '#272B33');
-        R(ax + 3, ay + 6, 2, 8, '#2C303A');
-        R(ax + 2, ay + 7, 1, 6, '#323741');  /* dull steel edge */
-        R(ax + 13, ay + 6, 4, 7, '#272B33');
-      }
     }
     if (cg) {
       var CR = function (x, y, w, h, col) {
@@ -1554,6 +1495,7 @@
       CR(47, 2, 6, 2, '#E4C46A');
       CR(49, 1, 2, 1, '#FFE080');
     }
+    /* Magenta grid, one cell larger than the screen so a wrapped offset never shows an edge */
     stageCache = { key: key, wall: wall, counter: counter };
     return stageCache;
   }
@@ -1561,6 +1503,16 @@
   function stage(g) {
     var b = ensureStageBake(g);
     if (b.wall) ctx.drawImage(b.wall, 0, 0, g.w, g.h);
+    /* Wall-clock drift: never touches song time, so the backdrop cannot change at phase handoffs.
+       Drawn as rects (no texture upload); two layers like deltarunesim's vZ, second one half a cell off. */
+    var T = (window as any).__NEU_GRID_T != null ? (window as any).__NEU_GRID_T : performance.now() / 1000;
+    var P = g.P, cell = GRID_CELL * P, i, k, o;
+    for (k = 1; k >= 0; k--) {
+      o = (Math.floor((T * GRID_DRIFT[k]) % GRID_CELL) + (k ? GRID_CELL / 2 : 0)) % GRID_CELL * P;
+      ctx.fillStyle = k ? '#210A29' : '#3A1445';
+      for (i = -cell + o; i < g.w; i += cell) ctx.fillRect(i, 0, P, g.baseline);
+      for (i = -cell + o; i < g.baseline; i += cell) ctx.fillRect(0, i, g.w, P);
+    }
   }
   function counterFront(g) {
     var b = ensureStageBake(g);
