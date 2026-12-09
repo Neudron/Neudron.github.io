@@ -62,6 +62,9 @@
   /* One line under the window for whatever the cursor is on. */
   var HINT = {
     Resume: 'back to where you were.',
+    'CONTINUE...': 'back to where you were.',
+    CONFIG: 'sound, keys, motion and difficulty.',
+    EXIT: 'leave the game. your save is kept.',
     Play: 'carry on, or start from the beginning.',
     Config: 'sound, keys, motion and difficulty.',
     Save: 'three slots, plus export and import.',
@@ -79,7 +82,7 @@
   var box = null, screen = 'root', active = false, returnTo = null;
   var list = [], index = 0, announce = null;
   var pending = null, importText = '';
-  var paused = false;
+  var paused = false, host: any = null, fitted: any[] = [], fitViews: any = null;
 
   function reduced() {
     try {
@@ -599,13 +602,51 @@
   }
 
   /* ── screens ──────────────────────────────────────────────────── */
+  /* Pause console: three actions, then a read-only line per setting.
+     Values are read from their owners each time, never cached. */
+  function sumRows() {
+    var S: any = NEU.settings || {}, d = NEU.diff && NEU.diff.name ? NEU.diff.name() : '';
+    return [
+      ['difficulty', String(d).toLowerCase() + (host && host.nextSong ? ' \u00b7 next song' : '')],
+      ['sound', S.muted ? 'off' : (S.music !== undefined ? S.music + '%' : 'on')],
+      ['motion', S.reduced ? 'calm' : 'full'],
+      ['shake', S.shakePct === 0 || S.shake && S.shakePct === undefined ? 'off' : (S.shakePct !== undefined ? S.shakePct + '%' : 'on')]
+    ];
+  }
+  function sumFill(box_) {
+    box_.textContent = '';
+    sumRows().forEach(function (r) {
+      var row = el('p', 'menu__sum-r');
+      row.appendChild(el('span', '', r[0]));
+      row.appendChild(el('b', '', r[1]));
+      box_.appendChild(row);
+    });
+  }
+
   function root() {
     clear();
+    if (paused) {
+      box._body.appendChild(button('CONTINUE...', 'menu__primary', function () { close(); }));
+      box._body.appendChild(button('CONFIG', '', function () {
+        if (NEU.settings && NEU.settings.open) NEU.settings.open();
+      }));
+      box._body.appendChild(button('EXIT', 'menu__danger', function () {
+        NEU.engine.confirmExit(host && host.name || 'the game', function () {
+          var h = host;
+          close(true);
+          if (h) { if (h.exit) h.exit(); } else NEU.engine.leave();
+        }, 'leave the game? your save is kept.');
+      }));
+      var sum = el('div', 'menu__sum');
+      sumFill(sum);
+      box._body.appendChild(sum);
+      note('');
+      return;
+    }
     var save = NEU.save && NEU.save.load ? NEU.save.load() : null;
-    heading(paused ? 'MENU' : (save ? 'the woods are still there.' : 'something is hidden down here.'));
-    if (paused) box._body.appendChild(button('Resume', 'menu__primary', close));
+    heading(save ? 'the woods are still there.' : 'something is hidden down here.');
     box._body.appendChild(button('Play', 'menu__primary', function () {
-      if (!paused && NEU.deck && NEU.deck.open) {
+      if (NEU.deck && NEU.deck.open) {
         close();
         NEU.deck.open({ shelf: true });
         return;
@@ -616,10 +657,6 @@
       if (NEU.settings && NEU.settings.open) NEU.settings.open();
     }));
     box._body.appendChild(button('Save', '', function () { setScreen('save'); }));
-    if (paused) box._body.appendChild(button('Exit', 'menu__danger', function () {
-      NEU.engine.confirmExit('the game', function () { close(); NEU.engine.leave(); },
-        'leave the game? your save is kept.');
-    }));
     filePanel();
     note('');
   }
@@ -869,13 +906,23 @@
     if (!active) { returnTo = document.activeElement; active = true; }
     box.hidden = false;
     box.classList.toggle('is-calm', reduced());
+    box.classList.toggle('is-console', paused);
+    box._win.classList.toggle('console-panel', paused);
     setScreen(name || 'root');
+    if (paused) fitView(host && host.view || defaultView());
   }
 
-  function close() {
+  /* silent: the caller is leaving (Exit), so the host is not resumed */
+  function close(silent?) {
     if (!active) return;
     active = false;
     paused = false;
+    var h = host;
+    host = null;
+    box.classList.remove('is-console', 'is-under');
+    box._win.classList.remove('console-panel');
+    fitViews = null;
+    if (!(NEU.settings && NEU.settings.open_)) unfitView();
     previewStop();
     seqStop();
     box.classList.remove('is-intro');
@@ -883,7 +930,75 @@
     var back = returnTo;
     returnTo = null;
     if (back && back !== document.body && document.contains(back) && back.focus) back.focus();
+    if (h && !silent && h.resume) h.resume();
   }
+
+  /* ── scene fit ──────────────────────────────────────────────────
+     Scale the real presented surface(s) once, uniformly, into the strip
+     right of the panel and centred in it; the panels are untransformed
+     siblings. Views must not be nested in each other. Simulation never
+     sees this: it is one CSS transform per element, undone on close. */
+  function defaultView() {
+    var e = document.getElementById('eng');
+    return e && !e.hidden && e.offsetWidth ? e : null;
+  }
+  function panelRight() {
+    var r = 0;
+    [].forEach.call(document.querySelectorAll('.console-panel'), function (n: any) {
+      if (n.offsetParent !== null && !n.closest('#confirmExit')) r = Math.max(r, n.getBoundingClientRect().right);
+    });
+    return r;
+  }
+  function unfitView() {
+    fitted.forEach(function (f) {
+      f.e.style.transform = f.t; f.e.style.transformOrigin = f.o; f.e.style.pointerEvents = f.p;
+    });
+    fitted = [];
+  }
+  function fitView(views) {
+    unfitView();
+    fitViews = views;
+    var els = [].concat(views || []).filter(function (e: any) { return e && e.getBoundingClientRect; });
+    if (!els.length) return;
+    var l = 1e9, t = 1e9, r = -1e9, b = -1e9;
+    els.forEach(function (e: any) {
+      var q = e.getBoundingClientRect();
+      l = Math.min(l, q.left); t = Math.min(t, q.top); r = Math.max(r, q.right); b = Math.max(b, q.bottom);
+    });
+    var pad = 20, ax = panelRight() + pad, ay = pad, aw = innerWidth - pad - ax, ah = innerHeight - 2 * pad;
+    var w = r - l, h = b - t;
+    if (w <= 0 || h <= 0 || aw <= 0 || ah <= 0) return;
+    var k = Math.min(aw / w, ah / h);
+    var dx = ax + (aw - w * k) / 2 - l, dy = ay + (ah - h * k) / 2 - t;
+    els.forEach(function (e: any) {
+      fitted.push({ e: e, t: e.style.transform, o: e.style.transformOrigin, p: e.style.pointerEvents });
+      e.style.transformOrigin = '0 0';
+      /* rects are device px; a page zoom (larger text) scales the element's own units */
+      var z = e.offsetWidth ? e.getBoundingClientRect().width / e.offsetWidth : 1;
+      e.style.transform = 'translate(' + dx / z + 'px,' + dy / z + 'px) scale(' + k + ') ' + e.style.transform;
+      e.style.pointerEvents = 'none';
+    });
+      }
+  /* Settings sits above the pause (or opens alone from the gear): the
+     pause hides while it is up, and CONFIG gets focus and a fresh
+     summary when it closes. */
+  addEventListener('neu:settings', function (e: any) {
+    var on = !!(e.detail && e.detail.open);
+    if (active && box) {
+      box.classList.toggle('is-under', on);
+      if (!on && paused && screen === 'root') {
+        var s = box.querySelector('.menu__sum');
+        if (s) sumFill(s);
+        var c = list.filter(function (n: any) { return n.textContent === 'CONFIG'; })[0];
+        if (c) { index = list.indexOf(c); c.focus(); }
+      }
+    }
+    if (on && !active) fitView(defaultView());
+    else if (on) fitView(fitViews);
+    else if (!active) unfitView();
+    else if (paused) fitView(host && host.view || defaultView());
+  });
+  addEventListener('resize', function () { if (fitted.length) fitView(fitViews); });
 
   function toggle() { active ? close() : open('root'); }
 
@@ -961,7 +1076,14 @@
       /* the soul drops onto the logo each time the title opens */
       box.classList.remove('is-intro'); void box.offsetWidth; box.classList.add('is-intro');
     },
-    pause: function () { paused = true; open('root'); },
+    /* host (optional): { resume, exit, name?, view?, nextSong? } from a scene
+       that owns its own pause. CONTINUE/Escape close and call host.resume();
+       EXIT confirms, then calls host.exit() instead of leaving the room.
+       view = element(s) to fit beside the panel. */
+    pause: function (h?) {
+      if (active && paused) return;
+      paused = true; host = h && (h.resume || h.exit) ? h : null; open('root');
+    },
     /* The settings slider shows the same one-line description as the
        tier picker: one copy of the copy, read lazily after both load. */
     effect: function (id) { return FX[id] || FALLBACK_FX; },
