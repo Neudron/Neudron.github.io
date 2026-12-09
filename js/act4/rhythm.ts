@@ -2264,8 +2264,8 @@
     if (!S.countdown) return;
     var bl = beatLen(sp), u = sp + 4 * bl, age = u - Math.floor(u / bl) * bl, k = g.k;
     var sc = still() ? 1 : 1 + 0.08 * (1 - clamp01(age / 0.09));
-    ctx.globalAlpha = still() ? 1 : clamp01((0.7 * bl - age) / (0.3 * bl));
-    if (ctx.globalAlpha > 0) text(S.countdown, g.boxCx, g.boxCy, Math.round(64 * k * sc), S.countdown === 'GO!' ? '#FFD34E' : '#F5E9E0');
+    ctx.globalAlpha = still() ? 1 : clamp01((0.85 * bl - age) / (0.25 * bl));
+    if (ctx.globalAlpha > 0) text(S.countdown, g.boxCx, g.boxCy, Math.round(96 * k * sc), S.countdown === 'GO!' ? '#FFD34E' : '#F5E9E0');
     ctx.globalAlpha = 1;
   }
 
