@@ -1,3 +1,5 @@
+# Renders audio/act4/merchant/*.ogg: espeak-ng via the espeakng-loader wheel (original synthetic voice), then
+# ffmpeg: silenceremove, short fades, loudnorm, libvorbis. Usage: python merchant-voice.py <outdir>; see rtk-less ffmpeg line in the WO-B commit.
 import ctypes, sys, os, wave, struct, espeakng_loader
 lib = ctypes.CDLL(espeakng_loader.get_library_path())
 CB = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.POINTER(ctypes.c_short), ctypes.c_int, ctypes.c_void_p)

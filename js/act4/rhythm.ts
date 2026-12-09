@@ -417,7 +417,7 @@
   function addHold(reason) {
     var wasHeld = holdReasons.size > 0 || S.paused;
     if (!wasHeld) heldSp = songPos();
-    for (var k = 0; k < 4; k++) if ((k - 4) * 60 / BPM[0] <= heldSp) voiced[k] = true;   /* already heard */
+    for (var k = 0; k < 4; k++) if ((k - 4) * 60 / BPM[0] <= heldSp + 1e-6) voiced[k] = true;   /* already heard */
     holdReasons.add(reason);
     stopScore();
   }
