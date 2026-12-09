@@ -53,6 +53,7 @@
   var POPCOL = ['#FFD34E', '#7BE38A', '#4AC2E0', '#EBB0F7', '#F7708E'];
   var ACC = [1, 0.75, 0.5, 0.25, 0];  /* accuracy weight per judgement */
   var EDGE = [45, 90, 135, 160];
+  var REF_HEADS = 68, styleK = 1;
   var STYLE = [6, 2, 0, -3, -10];     /* style points per judgement: sick, good, bad, shit, miss */
   var TP_GAIN = [4, 2, 0, 0, 0];      /* TP per head: only a clean Good or Sick earns */
   var BREAK = [false, false, true, true, true];
@@ -236,6 +237,14 @@
     if (!unlocked || holdReasons.size > 0 || S.paused || resumePlayAt >= 0) return songPos(perfMs) - offset();
     return songPosAt(ctxAt(perfMs) - offset());
   }
+  /* the context time at which song position s plays, through the same anchors: judgement windows are wall time,
+     so a slowed song (rate 0.25) does not widen them 4x */
+  function ctxOfSong(s) {
+    var a = anchors[0];
+    for (var i = anchors.length - 1; i >= 0; i--) if (anchors[i].songStart <= s) { a = anchors[i]; break; }
+    return a.ctxStart + (s - a.songStart) / a.rate;
+  }
+  function wallMs(songA, songB) { return ms(Math.abs(ctxOfSong(songA) - ctxOfSong(songB))); }
   /* 0.25 while casting, 1 live; held transport only stores it for the next startScore */
   function setSongRate(r) {
     r = +r;
@@ -278,6 +287,11 @@
       if (n.kind) o.kind = n.kind;
       return o;
     });
+    /* the plan's 64-head route (+384 style, 5 casts) is padded to 68 so lures and grazes land perfect play at ~80-90%: every chart-volume gain/loss, and the cast bonus
+       that TP per head buys, is scaled by 64/heads so a dense song or tier does not overcharge early.
+       Soul hits (-12), the lure (+8) and TP stay as written. */
+    var heads = notes.filter(function (n) { return n.mine && n.kind !== 'bomb'; }).length;
+    styleK = Math.min(1, REF_HEADS / Math.max(1, heads));
   }
   /* the chart's longest wait, measured as the longest stretch of song time
      with no note due — break windows split a gap in two, they don't fill it */
@@ -446,7 +460,7 @@
     FXCFG.states.dodge.dur = DODGE;
     if (NEU.boss) NEU.boss.open('rhythm');   /* latch the tier for this attempt (diff.js owns it) */
     songDone = null; won = false; handoverDue = false;
-    S.stylePct = 50; S.tp = 0; S.drainFrom = 1; S.drainTo = 1;
+    S.stylePct = 50; S.peakStyle = 50; S.tp = 0; S.drainFrom = 1; S.drainTo = 1; S.settled = null;
     dropCast(); S.castArmed = true; S.mercRecoil = 9; S.dmgPop = null; S.beam = null;
     grazeSeen.clear(); lureSeen.clear(); castRows = resolveRows();
     resetScore(); splashes.length = 0;
@@ -467,10 +481,10 @@
 
   /* ── campaign: one songIndex (= round), one clearSong with a terminal latch ──────────────
      Saved: only the number of required songs cleared (0..3). A legacy axe or finished quest counts as 3. */
-  var CLEARED_KEY = 'merchant_songs_cleared';
-  var songDone = null, handoverDue = false;
+  /* one owner: NEU.merchantRewards (shop.ts) reads and writes merchant_songs_cleared; this file only calls it */
+  var songDone = null, handoverDue = false, playMode = 'score';
   function clearedCount() {
-    var n = NEU.save && NEU.save.flag ? +NEU.save.flag(CLEARED_KEY) : 0;
+    var n = NEU.merchantRewards ? NEU.merchantRewards.songsCleared() : 0;
     if (!isFinite(n)) n = 0;
     var legacy = (NEU.quest && NEU.quest.has && NEU.quest.has('a4_axe')) || (NEU.save && NEU.save.has && NEU.save.has('axe'));
     return Math.max(0, Math.min(3, Math.max(n | 0, legacy ? 3 : 0)));
@@ -481,7 +495,11 @@
     if (songDone || !running) return false;
     songDone = { song: round, cause: cause === 'overcharge' ? 'overcharge' : 'natural', at: performance.now() };
     /* persist before anything can be interrupted: reload resumes the first uncleared required song */
-    if (round < 3 && NEU.save && NEU.save.flag && clearedCount() < round + 1) NEU.save.flag(CLEARED_KEY, round + 1);
+    if (round < 3 && NEU.merchantRewards) NEU.merchantRewards.markSongCleared(round);
+    /* the encore: a scored clear settles the receipt once; FREE PLAY writes nothing */
+    if (round === 3 && NEU.merchantRewards) {
+      S.settled = NEU.merchantRewards.settleEncore({ tier: NEU.diff && NEU.diff.list ? NEU.diff.list()[tierIndex()] : 'medium', peakStylePct: S.peakStyle, scored: playMode !== 'free' });
+    }
     handoverDue = round === 2;               /* the third required song settles the axe hand-over on leave */
     win();
     return true;
@@ -543,6 +561,7 @@
   /* style: 0 loses (step), 500 clears the song as an overcharge; every mutation goes through here */
   function addStyle(d) {
     S.stylePct = Math.max(0, Math.min(500, S.stylePct + d));
+    if (S.stylePct > S.peakStyle) S.peakStyle = S.stylePct;
     if (S.stylePct >= 500) clearSong('overcharge');
   }
   /* TP 0..100. Any earned point re-arms the C strip, even at the cap */
@@ -689,7 +708,7 @@
     wrap.appendChild(d);
     setTimeout(function () { d.remove(); }, 900);
     if (NEU.sfx && NEU.sfx.tick) NEU.sfx.tick();
-    addStyle(row.style);
+    addStyle(row.style * styleK);
     return true;
   }
   /* keys while the strip is up: Tab/Shift+Tab choose, Z/Enter cast, C cancels. Directions and X fall through. */
@@ -733,7 +752,7 @@
       text: NAMES[r], x: g.popX, y: g.popY, t: judgedT, col: POPCOL[r],
       size: Math.max(24, 9 * g.P), r: r, combo: S.combo, missStreak: S.consecMiss
     });
-    addStyle(STYLE[r]);                    /* last: an overcharge here is terminal only after the bookkeeping */
+    addStyle(STYLE[r] * styleK);                    /* last: an overcharge here is terminal only after the bookkeeping */
   }
 
   /* Hold gains for the stretch since the last tick, in calibrated song time, while key is down. */
@@ -746,7 +765,7 @@
         /* +1 style per fully held beat, at most +2 a note; no TP from a hold */
         n.hb = (n.hb || 0) + d / blOf(n.t);
         var pay = Math.min(2, Math.floor(n.hb)) - (n.paid || 0);
-        if (pay > 0) { n.paid = (n.paid || 0) + pay; addStyle(pay); }
+        if (pay > 0) { n.paid = (n.paid || 0) + pay; addStyle(pay * styleK); }
         S.score += 250 * d;
       }
     }
@@ -756,10 +775,10 @@
 
   function applyKind(n, sp) {
     if (n.kind === 'coin') S.score += 200;
-    else if (n.kind === 'potion') addStyle(6);
+    else if (n.kind === 'potion') addStyle(6 * styleK);
     else if (n.kind === 'axe') { S.blockLane = n.lane; S.blockUntil = sp + 2 * blOf(sp); }
     else if (n.kind === 'mushroom') { S.sway = still() ? 0 : 12; S.swayUntil = sp + 2; }
-    else if (n.kind === 'recall') { S.consecMiss = 0; addStyle(3); }   /* the potion calls you back: the streak and some health */
+    else if (n.kind === 'recall') { S.consecMiss = 0; addStyle(3 * styleK); }   /* the potion calls you back: the streak and some health */
     if (n.kind) impact('pickup');
   }
   /* mushroom notes fall from the top; every other note rises from the bottom */
@@ -775,7 +794,7 @@
     for (var i = 0; i < notes.length; i++) {
       var n = notes[i];
       if (!n.mine || n.hit || n.done || n.lane !== lane) continue;
-      var m = ms(Math.abs(n.t - jsp));
+      var m = wallMs(n.t, jsp);
       if (m <= WINDOW_MS && m < bm) { bm = m; best = n; }
     }
     if (!best) {
@@ -806,7 +825,7 @@
       if (!n.mine || n.lane !== lane || !n.hit || n.done) return;
       n.done = true;
       var rem = n.end - jsp;
-      if (rem > DROP_AFTER) S.score -= 125 * rem;
+      if (rem > 0 && wallMs(n.end, jsp) / 1000 > DROP_AFTER) S.score -= 125 * rem;
     });
   }
 
@@ -832,7 +851,7 @@
       if (S.cast && (S.paused || holdReasons.size > (holdReasons.has('leave') ? 1 : 0))) closeCast(false);
       draw(songPos(ts)); return;
     }
-    var sp = songPos(ts), jsp = sp - offset();
+    var sp = songPos(ts), jsp = judgePos(ts);
     castStep(sp);
     S.countdown = countLabel(sp);
     S.section = sectionOf(sp);
@@ -871,7 +890,7 @@
           n.hit = n.done = true; blip(n.lane, false);
           confirmAt[0][n.lane] = singAt[0] = now(ts); singLane[0] = n.lane;
         }
-      } else if (!n.hit && ms(jsp - n.t) > WINDOW_MS) {
+      } else if (!n.hit && jsp > n.t && wallMs(jsp, n.t) > WINDOW_MS) {
         n.done = true;
         if (n.kind === 'bomb') S.score += 50;
         else judge(4, 0);
@@ -3085,7 +3104,8 @@
       text(rankOf() || 'CLEAR', g.w >> 1, ry0 + 21 * P, g.w < 600 ? 32 : 10 * P, '#FFD34E');
       var winStats = 'SCORE ' + Math.floor(S.score) + '   ·   ACC ' + (S.acc * 100).toFixed(1) + '%   ·   MISS ' + S.misses;
       text(winStats, g.w >> 1, ry0 + 32 * P, Fw.sm, '#F5E9E0');
-      text('[Z / ENTER]  CLAIM THE AXE', g.w >> 1, ry0 + 39 * P, Fw.sm, '#E4C46A');
+      if (round === 3) text((playMode === 'free' ? 'FREE PLAY  ·  NO RECORD' : S.settled && S.settled.scored ? 'BEST ' + S.settled.best + '%  ·  PEAK ' + S.settled.peak + '%' : 'PEAK ' + Math.round(S.peakStyle) + '%') + '   ·   [Z / ENTER]', g.w >> 1, ry0 + 39 * P, Fw.sm, '#E4C46A');
+      else text('[Z / ENTER]  ' + (round === 2 ? 'CLAIM THE AXE' : 'NEXT SONG'), g.w >> 1, ry0 + 39 * P, Fw.sm, '#E4C46A');
       ctx.globalAlpha = 1;
     }
 
@@ -3208,6 +3228,7 @@
     if (msg) { msg.hidden = true; placeMsg(false); }
     layout();
     var first = opts && typeof opts.song === 'number' ? opts.song : clearedCount();
+    playMode = opts && opts.mode === 'free' && first === 3 ? 'free' : 'score';
     S.paused = false; releaseTransport();
     won = false;
     running = true;
@@ -3260,7 +3281,10 @@
     won = false; handoverDue = false; songDone = null;
     if (due) {
       takeAxe();
-      NEU.shop.handover('axe', function () { if (NEU.quest) NEU.quest.mark('a4_axe'); });
+      NEU.shop.handover('axe', function () {
+        if (NEU.quest) NEU.quest.mark('a4_axe');
+        if (NEU.shop.offer) NEU.shop.offer();   /* the encore offer, once, as the hand-over lands */
+      });
     }
   }
 
@@ -3276,7 +3300,7 @@
                  awardGraze: awardGraze, acceptSoulHit: acceptSoulHit, awardLure: awardLure,
                  cast: { rows: function () { return castRows.slice(); }, get isOpen() { return !!S.cast; }, get sel() { return S.cast ? S.cast.sel : -1; },
                          open: openCast, close: closeCast, pick: castPick, confirm: castConfirm },
-                 get running() { return running; }, get notes() { return notes; },
+                 get styleScale() { return styleK; }, get running() { return running; }, get notes() { return notes; },
                  state: S, pops: pops, geom: geom, noteY: noteY, dirOf: dirOf,
                  charts: CHARTS, chart: function (i, tier, seed) { return MSC.chartForSong(i === undefined ? round : i, tier === undefined ? tierIndex() : tier, seed === undefined ? getSeed() : seed); }, rank: rankOf, offset: offset, bpm: BPM, WINDOW: WINDOW_MS / 1000,
                  get sections() { return SECTIONS; }, get length() { return SONG; }, soulHit: soulHit,
