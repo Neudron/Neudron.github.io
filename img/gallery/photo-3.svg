@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 700" width="500" height="700">
+<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#023e58"/><stop offset="1" stop-color="#0e8fa8" stop-opacity=".9"/></linearGradient></defs>
+<rect width="500" height="700" fill="url(#g)"/>
+<circle cx="380" cy="190" r="46" fill="#bff3f0"/><path d="M0 380 Q62 346 125 380 T250 380 T375 380 T500 380 V700 H0Z" fill="#0e8fa8" opacity="0.55"/><path d="M0 440 Q62 406 125 440 T250 440 T375 440 T500 440 V700 H0Z" fill="#023e58" opacity="0.65"/><path d="M0 500 Q62 466 125 500 T250 500 T375 500 T500 500 V700 H0Z" fill="#0e8fa8" opacity="0.75"/><path d="M0 560 Q62 526 125 560 T250 560 T375 560 T500 560 V700 H0Z" fill="#023e58" opacity="0.8500000000000001"/><path d="M0 620 Q62 586 125 620 T250 620 T375 620 T500 620 V700 H0Z" fill="#0e8fa8" opacity="0.9500000000000001"/>
+<text x="26" y="672" font-family="ui-monospace,monospace" font-size="20" fill="#fff" opacity=".85">photo 03 · tide</text>
+</svg>

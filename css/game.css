@@ -1861,10 +1861,9 @@ body.is-playing .rmnote .rmnote__b:focus::before { content: ''; position: absolu
 
 /* ═══ Console panel: pause, settings and leave-confirm, docked left ═══
    One shell (.console-panel) for NEU.menu's pause, the settings editor and
-   engine.confirmExit. The fight/scene stays visible to the right (menu.ts
-   fits it into the free strip). The "/" slant lives on a decorative
-   backplate only (::after, skewX); rows, text and hit areas are untransformed.
-   Calm mode: the plate is static (no entrance). Not for the title menu. */
+   engine.confirmExit. Pause and confirm dock left (menu.ts fits the scene
+   into the free strip); the settings editor is centred over the scene.
+   Nothing here is skewed or rotated. Calm mode: the plate is static (no entrance). Not for the title menu. */
 :root { --cz: 1; --console-w: clamp(240px, calc(28vw / var(--cz)), 300px); --console-ink: #f4e9d8; }
 /* larger text is a page zoom (--cz): vw/dvh are not zoomed, so divide them down; the panel may grow */
 html.text-lg { --cz: 1.25; }
@@ -1877,7 +1876,9 @@ html.text-lg, html.text-xl { --console-w: min(300px, calc(40vw / var(--cz))); }
   background: none; opacity: 1; transition: none; overflow: visible;
 }
 .menu.is-console { z-index: 93; }
-.sett { z-index: 94; }
+/* settings: centred, fixed height so switching category does not resize it; the pane scrolls */
+.sett { z-index: 94; inset: 0; margin: auto; width: min(520px, calc((100vw - 32px) / var(--cz)));
+  height: min(560px, calc((100dvh - 48px) / var(--cz))); }
 #confirmExit.dr-ask { z-index: 95; }
 .menu.is-under { visibility: hidden; }
 .menu.is-console .menu__head, .menu.is-console .menu__desc, .menu.is-console .menu__keys,
@@ -1892,7 +1893,6 @@ html.text-lg, html.text-xl { --console-w: min(300px, calc(40vw / var(--cz))); }
 .console-panel::after {
   content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
   background: rgba(12, 9, 20, 0.86); border: 2px solid var(--dr-line);
-  transform: skewX(-4deg);
 }
 .menu.is-console .menu__cols, .console-panel .sett__panes { min-height: 0; max-height: none; overflow-y: auto; }
 .menu.is-console .menu__cols { display: block; }
@@ -1918,13 +1918,13 @@ html.text-lg, html.text-xl { --console-w: min(300px, calc(40vw / var(--cz))); }
 }
 .menu__sum-r b { font-weight: 400; color: var(--dr-sel); text-align: right; }
 .menu.is-console .menu__note { margin: 4px 0 0; font-size: 16px; color: var(--dr-hint); }
-/* settings editor in the dock: categories as a wrapping tab strip, one pane scrolling below */
+/* settings editor: categories as a wrapping tab strip, one pane scrolling below */
 .sett .sett__two-pane { flex-direction: column; gap: 8px; min-height: 0; }
 .sett .sett__cats { flex: none; flex-direction: row; flex-wrap: wrap; gap: 4px; padding: 0 0 8px; }
 .sett .sett__cat { width: auto; min-height: 40px; line-height: 40px; padding: 0 8px; }
 .sett .sett__two-pane { flex: 1 1 auto; }
+.sett .console-panel { flex: 1 1 auto; }
 .sett .sett__panes { flex: 1 1 auto; max-height: none; min-height: 0; padding: 0; border-left: 0; }
-.sett .console-panel { padding-bottom: 40px; } /* clears the site gear */
 .sett .sett__row { flex-wrap: wrap; padding-left: 8px; }
 .sett__h { position: static; padding: 0 0 8px; background: none; font-size: 16px; letter-spacing: 3px; color: var(--console-ink); }
 .sett__x { position: absolute; top: 4px; right: 8px; }
@@ -1941,7 +1941,7 @@ body:has(#confirmExit) .menu.is-console { visibility: hidden; }
 @media (prefers-reduced-motion: no-preference) {
   html:not(.is-calm) .menu.is-console:not(.is-calm) .console-panel::after { animation: console-in .16s steps(4) both; }
 }
-@keyframes console-in { from { opacity: 0; transform: translateX(-24px) skewX(-4deg); } to { opacity: 1; transform: skewX(-4deg); } }
+@keyframes console-in { from { opacity: 0; transform: translateX(-24px); } to { opacity: 1; transform: none; } }
 .sett__note:empty { display: none; }
 
 /* Merchant C strip: the console shell, live-combat rules (js/act4/rhythm.ts castPanel) */

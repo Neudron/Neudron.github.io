@@ -659,6 +659,73 @@ try {
   ok('first native frame after 100 ms stall reflects the elapsed audio position', native.recovery.pos > 0 &&
     !native.recovery.cue && native.recovery.pos < 0.25, native.recovery);
   await nativeCtx.close();
+  /* 3-song campaign: every song starts its own score buffer; confirm (key or pointer) advances 1 -> 2 -> 3 */
+  const songCtx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+  const songPage = await songCtx.newPage();
+  songPage.on('pageerror', e => pageErrs.push(String(e.message || e)));
+  songPage.on('console', m => { if (m.type() === 'error') pageErrs.push('console: ' + m.text()); });
+  await songPage.addInitScript(() => {
+    window.__scores = [];
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (when, offset) {
+      if (this.buffer && this.buffer.duration > 20) {
+        let h = 0; const d = this.buffer.getChannelData(0);
+        for (let i = 0; i < d.length; i += 991) h = (Math.imul(h, 31) + Math.round(d[i] * 1e6)) | 0;
+        window.__scores.push({ dur: this.buffer.duration, h });
+      }
+      return start.apply(this, arguments);
+    };
+  });
+  await songPage.goto(srv.url + '/index.html', { waitUntil: 'domcontentloaded' });
+  await songPage.waitForFunction(() => window.NEU?.rhythm?.open && NEU.kernel);
+  await songPage.addScriptTag({ content: GFX_JS });
+  await songPage.waitForFunction(() => NEU.gfx?.pixi);
+  const scoreLens = await songPage.evaluate(() => NEU.rhythm.songs.map(s => s.bars * 4 * 60 / s.bpm + 2.4 + 4 * 60 / s.bpm + 0.5));
+  const lastScore = () => songPage.evaluate(() => ({ n: window.__scores.length, idx: NEU.rhythm.songIndex, run: NEU.rhythm.running, last: window.__scores[window.__scores.length - 1] }));
+  const openSong = async (i) => {
+    await songPage.evaluate((n) => { window.__scores.length = 0; NEU.rhythm.open({ song: n }); }, i);
+    await songPage.waitForFunction(() => window.__scores.length > 0);
+    return lastScore();
+  };
+  const hashes = [];
+  let openOk = true;
+  for (let i = 0; i < 4; i++) {
+    const r = await openSong(i);
+    hashes.push(r.last.h);
+    if (r.idx !== i || Math.abs(r.last.dur - scoreLens[i]) > 0.05) openOk = false;
+    await songPage.evaluate(() => NEU.rhythm.close());
+  }
+  ok('open({song:i}) starts song i with its own score buffer (length and pcm hash) for all 4 songs',
+    openOk && new Set(hashes).size === 4, { openOk, hashes, scoreLens });
+  await songPage.evaluate(() => NEU.save.flag('merchant_songs_cleared', 0));
+  const advance = async (how) => {
+    await songPage.waitForFunction(() => NEU.rhythm.done && performance.now() - NEU.rhythm.done.at > 700);
+    await songPage.evaluate(() => { window.__scores.length = 0; });
+    if (how === 'key') await songPage.keyboard.press('Enter');
+    else await songPage.mouse.click(640, 360);
+    await songPage.waitForFunction(() => window.__scores.length > 0);
+    return lastScore();
+  };
+  await openSong(0);
+  await songPage.evaluate(() => NEU.rhythm.clearSong('natural'));
+  const s1 = await advance('key');
+  await songPage.evaluate(() => NEU.rhythm.clearSong('natural'));
+  const s2 = await advance('pointer');
+  ok('confirming a clear starts the next song with its own buffer: key 0->1, pointer 1->2',
+    s1.idx === 1 && s2.idx === 2 && Math.abs(s1.last.dur - scoreLens[1]) < 0.05 && Math.abs(s2.last.dur - scoreLens[2]) < 0.05 &&
+    s1.last.h !== s2.last.h && s1.last.h !== hashes[0], { s1, s2 });
+  await songPage.evaluate(() => { NEU.rhythm.close(); NEU.save.flag('merchant_songs_cleared', 0); });
+  /* a fresh open after clearing song k opens song k+1 */
+  const fresh = [];
+  for (let k = 0; k < 3; k++) {
+    await songPage.evaluate((n) => { NEU.rhythm.open({ song: n }); NEU.rhythm.clearSong('natural'); NEU.rhythm.close(); }, k);
+    await songPage.waitForFunction(() => !NEU.rhythm.running);
+    await songPage.evaluate(() => { NEU.rhythm.open(); });
+    fresh.push(await songPage.evaluate(() => NEU.rhythm.songIndex));
+    await songPage.evaluate(() => NEU.rhythm.close());
+  }
+  ok('a fresh open after clearing song k opens song k+1', fresh.join() === '1,2,3', fresh);
+  await songCtx.close();
   ok('zero page errors in transport tests', pageErrs.length === 0, pageErrs);
 } finally {
   await browser.close();

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 700" width="500" height="700">
+<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b1055"/><stop offset="1" stop-color="#d8576b" stop-opacity=".9"/></linearGradient></defs>
+<rect width="500" height="700" fill="url(#g)"/>
+<circle cx="250" cy="330" r="90" fill="#ffb26b"/><path d="M0 470 Q120 380 250 450 T500 420 V700 H0Z" fill="#d8576b"/><path d="M0 560 Q150 480 300 550 T500 520 V700 H0Z" fill="#2b1055"/>
+<text x="26" y="672" font-family="ui-monospace,monospace" font-size="20" fill="#fff" opacity=".85">photo 01 · dunes</text>
+</svg>

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 700" width="500" height="700">
+<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7c2d12"/><stop offset="1" stop-color="#7c2d12" stop-opacity=".9"/></linearGradient></defs>
+<rect width="500" height="700" fill="url(#g)"/>
+<path d="M0 600 Q125 520 250 590 T500 560 V700 H0Z" fill="#7c2d12"/><ellipse cx="150" cy="230" rx="70" ry="84" fill="#f59e0b"/><rect x="140" y="328" width="20" height="14" fill="#7c2d12"/><path d="M108 300 L140 328 M192 300 L160 328" stroke="#7c2d12" stroke-width="2"/><ellipse cx="320" cy="330" rx="50" ry="60" fill="#fde68a"/><rect x="310" y="404" width="20" height="14" fill="#7c2d12"/><path d="M290 380 L310 404 M350 380 L330 404" stroke="#7c2d12" stroke-width="2"/><ellipse cx="250" cy="150" rx="40" ry="48" fill="#f59e0b"/><rect x="240" y="212" width="20" height="14" fill="#7c2d12"/><path d="M226 190 L240 212 M274 190 L260 212" stroke="#7c2d12" stroke-width="2"/>
+<text x="26" y="672" font-family="ui-monospace,monospace" font-size="20" fill="#fff" opacity=".85">photo 06 · balloons</text>
+</svg>

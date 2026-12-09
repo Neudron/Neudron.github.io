@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 700" width="500" height="700">
+<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0f2a1d"/><stop offset="1" stop-color="#0f2a1d" stop-opacity=".9"/></linearGradient></defs>
+<rect width="500" height="700" fill="url(#g)"/>
+<circle cx="130" cy="170" r="50" fill="#d7f2b0" opacity=".85"/><path d="M70 560 l-70 120 h140z M70 470 l-55 110 h110z M70 390 l-40 100 h80z" fill="#0f2a1d"/><path d="M170 520 l-70 120 h140z M170 430 l-55 110 h110z M170 350 l-40 100 h80z" fill="#2f7a4d"/><path d="M270 560 l-70 120 h140z M270 470 l-55 110 h110z M270 390 l-40 100 h80z" fill="#0f2a1d"/><path d="M370 520 l-70 120 h140z M370 430 l-55 110 h110z M370 350 l-40 100 h80z" fill="#2f7a4d"/><path d="M440 560 l-70 120 h140z M440 470 l-55 110 h110z M440 390 l-40 100 h80z" fill="#0f2a1d"/><rect y="640" width="500" height="60" fill="#0f2a1d"/>
+<text x="26" y="672" font-family="ui-monospace,monospace" font-size="20" fill="#fff" opacity=".85">photo 04 · pines</text>
+</svg>

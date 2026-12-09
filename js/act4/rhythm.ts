@@ -43,16 +43,21 @@
   if (window.NEU && window.NEU.motion) window.NEU.motion.on(function (r) { reduced = r; });
   function still() { return reduced || !!(NEU.settings && NEU.settings.reduced); }
 
-  var WINDOW_MS = 160;                // PBOT1 shit edge. Past it, a miss.
-  var PIXELS_PER_MS = 0.45;           // Funkin Constants.PIXELS_PER_MS, times the round's speed
-  var SPEED = [1.6, 1.9, 2.2, 2.4];
-  var DROP_AFTER = 0.16;              // a hold released with more than this still owed loses score
+  var WINDOW_MS = 160;                // PBOT1 shit edge at Medium. Past it, a miss.
+  /* Scroll is an approach time, not a pixel rate: seconds a note is on screen from the spawn edge to the receptor.
+     By tier (bot..finalbreath), then shortened a little per song; MIN_APPROACH keeps the late songs at the last tiers readable. */
+  var APPROACH_S = [1.70, 1.55, 1.35, 1.15, 1.00, 0.90, 0.80];
+  var SONG_APPROACH = [1, 0.96, 0.92, 0.90];
+  var MIN_APPROACH = 0.8;
+  /* Judgement windows, hold-release tolerance and the miss sweep all scale by tier (Medium = the PBOT1 numbers). */
+  var WIN_SCALE = [1.30, 1.20, 1.00, 0.95, 0.90, 0.85, 0.80];
+  var DROP_AFTER = 0.16;              // a hold released with more than this still owed loses score (Medium)
 
   /* Judgement table, in PBOT1 order: sick, good, bad, shit, miss. */
   var NAMES = ['SICK!!', 'GOOD', 'BAD', 'SHIT', 'MISS'];
   var POPCOL = ['#FFD34E', '#7BE38A', '#4AC2E0', '#EBB0F7', '#F7708E'];
   var ACC = [1, 0.75, 0.5, 0.25, 0];  /* accuracy weight per judgement */
-  var EDGE = [45, 90, 135, 160];
+  var EDGE = [45, 90, 135, 160];      /* sick, good, bad, shit edges at Medium; the last is WINDOW_MS */
   var REF_HEADS = 68, styleK = 1;
   var STYLE = [6, 2, 0, -3, -10];     /* style points per judgement: sick, good, bad, shit, miss */
   var TP_GAIN = [4, 2, 0, 0, 0];      /* TP per head: only a clean Good or Sick earns */
@@ -280,6 +285,13 @@
 
   /* The active song's notes at the latched global tier: merchant-score.chartForSong is the one authority. */
   function tierIndex() { return NEU.diff && NEU.diff.fi ? NEU.diff.fi() : 2; }
+  function winScale() { return WIN_SCALE[tierIndex()] || 1; }
+  function windowMs() { return WINDOW_MS * winScale(); }
+  /* Bot tier plays your notes for you, through the same hitLane() a key press uses */
+  function botplay() { return tierIndex() === 0; }
+  function approachS(round, tier) {
+    return Math.max(MIN_APPROACH, APPROACH_S[tier] * SONG_APPROACH[Math.min(round, SONG_APPROACH.length - 1)]);
+  }
   function loadChart() {
     var c = MSC.chartForSong(round, tierIndex(), getSeed());
     notes = c.notes.map(function (n) {
@@ -759,7 +771,7 @@
   function tick(jsp) {
     for (var i = 0; i < notes.length; i++) {
       var n = notes[i];
-      if (!n.mine || !n.hit || n.done || !keys[LANES[n.lane]]) continue;
+      if (!n.mine || !n.hit || n.done || !(keys[LANES[n.lane]] || botplay())) continue;
       var d = Math.min(jsp, n.end) - Math.max(lastJudgeSp, n.t);
       if (d > 0) {
         /* +1 style per fully held beat, at most +2 a note; no TP from a hold */
@@ -784,18 +796,23 @@
   /* mushroom notes fall from the top; every other note rises from the bottom */
   function dirOf(n) { return n.kind === 'mushroom' ? -1 : 1; }
   function press(lane, ev?) {
-    if (!running || S.paused || holdReasons.size > 0 || !unlocked) return;
+    if (!running || S.paused || holdReasons.size > 0 || !unlocked || botplay()) return;   /* Bot's notes are played by step(), never by keys */
     var perf = ev && typeof ev.timeStamp === 'number' ? ev.timeStamp : undefined;
     var jsp = judgePos(perf), sp = jsp + offset();
     if (breakPhase(sp) || (introOn && sp < -4 * beatLen(sp))) return;      /* the mic intro has nothing to hit */
     if (lane === S.blockLane && sp < S.blockUntil) return;
-    var best = null, bm = WINDOW_MS + 1;
     tick(jsp);
+    hitLane(lane, jsp, sp, perf);
+  }
+  /* The one judge path: the nearest live note of this lane inside the tier's window at calibrated song time jsp. */
+  function hitLane(lane, jsp, sp, perf?) {
+    var ws = winScale(), win = WINDOW_MS * ws;
+    var best = null, bm = win + 1;
     for (var i = 0; i < notes.length; i++) {
       var n = notes[i];
       if (!n.mine || n.hit || n.done || n.lane !== lane) continue;
       var m = wallMs(n.t, jsp);
-      if (m <= WINDOW_MS && m < bm) { bm = m; best = n; }
+      if (m <= win && m < bm) { bm = m; best = n; }
     }
     if (!best) {
       /* A release during pause clears the physical key. A hold can be picked up on resume. */
@@ -810,14 +827,22 @@
       return;
     }
     if (best.end === best.t) best.done = true;
-    judge(bm <= EDGE[0] ? 0 : bm <= EDGE[1] ? 1 : bm <= EDGE[2] ? 2 : 3, bm);
+    judge(bm <= EDGE[0] * ws ? 0 : bm <= EDGE[1] * ws ? 1 : bm <= EDGE[2] * ws ? 2 : 3, bm);
     if (best.kind) applyKind(best, sp);
     blip(lane, true);
+  }
+  /* Bot: every live note of yours is struck at exactly n.t (a SICK), bombs are left alone, holds are carried to n.end by step(). */
+  function botHits(jsp, ts) {
+    for (var i = 0; i < notes.length; i++) {
+      var n = notes[i];
+      if (!n.mine || n.hit || n.done || n.kind === 'bomb' || jsp < n.t) continue;
+      hitLane(n.lane, n.t, n.t + offset(), ts);
+    }
   }
 
   /* Key up: a hold released early loses 125 per second still owed past 160 ms. */
   function release(lane, ev?) {
-    if (!running || S.paused || holdReasons.size > 0) return;
+    if (!running || S.paused || holdReasons.size > 0 || botplay()) return;
     var perf = ev && typeof ev.timeStamp === 'number' ? ev.timeStamp : undefined;
     var jsp = judgePos(perf);
     tick(jsp);
@@ -825,7 +850,7 @@
       if (!n.mine || n.lane !== lane || !n.hit || n.done) return;
       n.done = true;
       var rem = n.end - jsp;
-      if (rem > 0 && wallMs(n.end, jsp) / 1000 > DROP_AFTER) S.score -= 125 * rem;
+      if (rem > 0 && wallMs(n.end, jsp) / 1000 > DROP_AFTER * winScale()) S.score -= 125 * rem;
     });
   }
 
@@ -880,6 +905,7 @@
 
     var ph = ms(sp - 4 * beatLen(sp)) >= 0 ? 1 : 0;
     if (ph !== phase) { phase = ph; say(TAUNT[round][ph] || 'go.'); }
+    if (botplay()) botHits(jsp, ts);
     tick(jsp);
 
     for (var i = 0; i < notes.length; i++) {
@@ -890,7 +916,7 @@
           n.hit = n.done = true; blip(n.lane, false);
           confirmAt[0][n.lane] = singAt[0] = now(ts); singLane[0] = n.lane;
         }
-      } else if (!n.hit && jsp > n.t && wallMs(jsp, n.t) > WINDOW_MS) {
+      } else if (!n.hit && jsp > n.t && wallMs(jsp, n.t) > windowMs()) {
         n.done = true;
         if (n.kind === 'bomb') S.score += 50;
         else judge(4, 0);
@@ -959,7 +985,6 @@
   var WALL_SLOTS = 12;
   var WALL_GAPS = [0.2, 0.42, 0.7, 0.95, 0.7, 0.45, 0.2, 0.0, 0.24, 0.5, 0.28, 0.05];
   var BOTTLE_FLOOR = 292;
-  var HZ_SCALE = 1.5, AXE_SCALE = 1.35;
   var HAZARD_RADIUS = { coin: 12, axe: 12, bottle: 10, wisp: 9 };
   function hitRadius(h) { return HAZARD_RADIUS[h.kind]; }
   function wallSlots(_g?) { return WALL_SLOTS; }
@@ -968,7 +993,23 @@
   var TELL: any = { coin: [0.45, 0.35], bottle: [0.5, 0.35], ring: [0.5, 0.35], wall: [0.65, 0.35], hook: [0.7, 0.55], dash: [0.75, 0.6] };
   var PATOF: any = { coin: 0, bottle: 1, ring: 2, wall: 3 };
   var BEATS: any = { coin: [2, 6, 10, 13], bottle: [2, 6, 10, 13], ring: [2, 6, 10, 13], wall: [2, 8],
-                     hook: [2, 8], corner: [2, 9], 'corner-alt': [2, 8] };
+                     hook: [2, 6, 10], corner: [2, 9], 'corner-alt': [2, 8] };
+  /* The objective: a box stays open (the song loops 8 beats back) until the soul has done what the recipe asks.
+     need is per tier [bot, easy, medium, hard, vhard, ultrakill, finalbreath]; Bot counts every resolved attack. */
+  var OBJ: any = {
+    coin:   { label: 'DODGE VOLLEYS', need: [2, 3, 4, 5, 6, 7, 8] },
+    bottle: { label: 'DODGE VOLLEYS', need: [2, 3, 4, 5, 6, 7, 8] },
+    ring:   { label: 'DODGE VOLLEYS', need: [2, 3, 4, 5, 6, 7, 8] },
+    wall:   { label: 'SLIP WALLS', need: [1, 2, 2, 3, 3, 4, 4] },
+    hook:   { label: 'DODGE HOOKS', need: [3, 4, 5, 5, 6, 7, 8] },
+    corner: { label: 'LURE HIM INTO THE CORNER', need: [1, 1, 1, 2, 2, 2, 3] }
+  };
+  OBJ['corner-alt'] = OBJ.corner;
+  var MAX_LOOPS = 6, LOOP_BEATS = 8, LOOP_AT = 14;
+  /* once the authored beats run out the recipe repeats on a grid: (first beat, period) and the least gap after the last */
+  var GRID: any = { coin: [2, 4], bottle: [2, 4], ring: [2, 4], wall: [2, 8], hook: [2, 4], dash: [2, 8] };
+  var MING: any = { coin: 2, bottle: 2, ring: 2, wall: 4, hook: 3, dash: 6 };
+  var FORCED_LINE = "fine. i'll let that one go. don't get used to it.";
   var HAND_Y = [70, 250, 130, 200];
   /* tell = authored base scaled by the tier's 'tele' factor, never under the kind's floor */
   function tellOf(kind) { var t = TELL[kind]; return Math.max(t[1], t[0] * (NEU.boss ? NEU.boss.mul('tele') : 1)); }
@@ -1716,7 +1757,9 @@
       chestX: chestX, chestY: chestY,
       boxX: boxX, boxY: boxY, boxSize: boxSize, boxCx: boxCx, boxCy: boxCy, boxScale: boxScale,
       arenaSize: ARENA_SIZE,
-      K: 1000 * PIXELS_PER_MS * SPEED[Math.min(round, SPEED.length - 1)] * k
+      /* px per song-second: the spawn edge (the screen bottom, a mushroom's top) to the receptor in approachS seconds */
+      K: (h - strumY) / approachS(round, tierIndex()),
+      Kd: (strumY + N * P) / approachS(round, tierIndex())
     };
   }
 
@@ -2818,7 +2861,7 @@
      distance to go, up for a regular note, down for a mushroom */
   function yAt(tm, mine, sp, g, dn) {
     var sc = mine ? g.s : g.hs, rec = (mine ? g.strumY : g.hisY) + ((N * sc) >> 1);
-    return Math.round(rec + (tm - sp) * g.K * dn);
+    return Math.round(rec + (tm - sp) * (dn < 0 ? g.Kd : g.K) * dn);
   }
   function noteY(n, sp, g) { return yAt(n.t, n.mine, sp, g || geom(), dirOf(n)); }
 
@@ -3243,6 +3286,15 @@
     if (hit('d', 'ArrowRight')) return 3;
     return -1;
   }
+  /* the result panel's one confirm, keyboard or pointer: songs 1-2 start the next, the rest leave */
+  function confirmWin(leaveOnly) {
+    if (performance.now() - winAt <= 600) return;
+    if (!leaveOnly && songDone && songDone.song < 2 && advanceSong()) return;
+    close();
+  }
+  wrap.addEventListener('pointerdown', function (e) {
+    if (won && e.button === 0 && !document.getElementById('confirmExit')) { e.preventDefault(); confirmWin(false); }
+  });
   addEventListener('keydown', function (e) {
     if (wrap.hidden || document.getElementById('confirmExit')) return;
     if (S.paused && ((NEU.menu && NEU.menu.active) || (NEU.settings && NEU.settings.open_))) return;   /* the pause panel owns the keys */
@@ -3252,9 +3304,7 @@
     if (e.repeat && (e.key === 'Escape' || e.key === 'Enter' || e.key === 'z' || e.key === 'Z' || e.key === 'r' || e.key === 'R')) { e.preventDefault(); return; }
     if (won && (e.key === 'Escape' || e.key === 'Enter' || e.key === 'z' || e.key === 'Z')) {
       e.preventDefault();
-      if (performance.now() - winAt <= 600) return;
-      if (e.key !== 'Escape' && songDone && songDone.song < 2 && advanceSong()) return;   /* songs 1-2: confirm starts the next */
-      close();
+      confirmWin(e.key === 'Escape');
       return;
     }
     if (introOn && !e.repeat && (e.key === 'Enter' || e.key === 'z' || e.key === 'Z' || e.key === 'x' || e.key === 'X') && skipIntro()) {
@@ -3410,7 +3460,7 @@
                          open: openCast, close: closeCast, pick: castPick, confirm: castConfirm },
                  get styleScale() { return styleK; }, get running() { return running; }, get notes() { return notes; },
                  state: S, pops: pops, geom: geom, noteY: noteY, dirOf: dirOf,
-                 charts: CHARTS, chart: function (i, tier, seed) { return MSC.chartForSong(i === undefined ? round : i, tier === undefined ? tierIndex() : tier, seed === undefined ? getSeed() : seed); }, rank: rankOf, offset: offset, bpm: BPM, WINDOW: WINDOW_MS / 1000,
+                 charts: CHARTS, chart: function (i, tier, seed) { return MSC.chartForSong(i === undefined ? round : i, tier === undefined ? tierIndex() : tier, seed === undefined ? getSeed() : seed); }, rank: rankOf, offset: offset, bpm: BPM, get WINDOW() { return windowMs() / 1000; }, winScale: winScale, approachS: approachS, botplay: botplay, APPROACH_S: APPROACH_S, WIN_SCALE: WIN_SCALE,
                  get sections() { return SECTIONS; }, get length() { return SONG; }, soulHit: soulHit,
                  boxReveal: boxReveal, atlasReady: function () { return !!(atlasImg() && endsImg()); },
                  songs: SONGS, get songIndex() { return round; }, get dodge() { return DODGE; }, get boxes() { return BOXES; },

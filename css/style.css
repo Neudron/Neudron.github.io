@@ -2185,3 +2185,104 @@ html.text-xl .eng { zoom: 0.6667; }
    settings choice), so the player can override the device. */
 html.rm .errline { animation: none; }
 
+
+/* ── gallery: holo photo carousel ───────────────────────────────────
+   One main card, a dimmed card either side, the rest parked. The shine
+   and glare are driven by custom properties gallery.js writes from the
+   pointer (--pointer-x/y, --rotate-x/y, --background-x/y,
+   --card-opacity ...); with no pointer they fall back to a resting
+   card with the foil hidden. */
+.gallery { --gal-purple: #8b5cf6; --gal-w: clamp(180px, 26vw, 300px); }
+.gal { position: relative; outline-offset: 12px; }
+.gal__track {
+  position: relative;
+  width: 100%;
+  height: calc(var(--gal-w) * 1.4);
+  margin-bottom: clamp(28px, 4vw, 44px);
+}
+.gal__slide {
+  position: absolute; left: 50%; top: 0;
+  width: var(--gal-w); aspect-ratio: 5 / 7;
+  margin-left: calc(var(--gal-w) / -2);
+  perspective: 900px;                       /* the tilt below reads against this */
+  transition: transform .55s var(--bounce), opacity .4s ease, filter .4s ease;
+}
+.gal__slide[data-pos="0"]  { z-index: 3; }
+.gal__slide[data-pos="-1"] { z-index: 2; transform: translateX(-66%) scale(.8); opacity: .5; filter: brightness(.7); cursor: pointer; }
+.gal__slide[data-pos="1"]  { z-index: 2; transform: translateX(66%)  scale(.8); opacity: .5; filter: brightness(.7); cursor: pointer; }
+.gal__slide[data-pos="l"]  { z-index: 1; transform: translateX(-90%) scale(.6); opacity: 0; pointer-events: none; }
+.gal__slide[data-pos="r"]  { z-index: 1; transform: translateX(90%)  scale(.6); opacity: 0; pointer-events: none; }
+
+.holo {
+  position: relative; width: 100%; height: 100%;
+  transform-style: preserve-3d;
+  transform: rotateX(var(--rotate-x, 0deg)) rotateY(var(--rotate-y, 0deg));
+  transition: transform .9s var(--bounce);
+  touch-action: pan-y;                      /* touch may still scroll the page */
+}
+.holo.is-hot { will-change: transform; transition: transform .12s ease-out; }
+.holo__face {
+  position: absolute; inset: 0;
+  border-radius: 14px; overflow: hidden;
+  isolation: isolate;                       /* blend modes stay inside the card */
+  background: var(--ink);
+  box-shadow: 0 18px 40px -14px rgba(0,0,0,.7), 0 0 0 1px rgba(255,255,255,.08);
+}
+.holo__face img { display: block; width: 100%; height: 100%; object-fit: cover; user-select: none; }
+
+.holo__shine, .holo__glare { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .4s ease; }
+.gal__slide[data-pos="0"] .holo__shine { opacity: calc(var(--card-opacity, 0) * .75); }
+.gal__slide[data-pos="0"] .holo__glare { opacity: calc(var(--card-opacity, 0) * .6); }
+
+/* rainbow foil that slides with the pointer, with fine scan lines laid
+   over it, revealed only around the cursor */
+.holo__shine {
+  background-image:
+    repeating-linear-gradient(0deg, rgba(255,255,255,.18) 0 1px, transparent 1px 4px),
+    repeating-linear-gradient(115deg, #ff3b9a 0%, #ffd23b 10%, #3bffb0 20%, #3bb4ff 30%, #a03bff 40%, #ff3b9a 50%);
+  background-size: 100% 100%, 300% 300%;
+  background-position: 0 0, var(--background-x, 50%) var(--background-y, 50%);
+  mix-blend-mode: color-dodge;
+  filter: brightness(.75) contrast(1.35) saturate(1.2);
+  -webkit-mask-image: radial-gradient(farthest-corner circle at var(--pointer-x, 50%) var(--pointer-y, 50%), #000 8%, rgba(0,0,0,.25) 90%);
+  mask-image: radial-gradient(farthest-corner circle at var(--pointer-x, 50%) var(--pointer-y, 50%), #000 8%, rgba(0,0,0,.25) 90%);
+}
+/* a hotspot under the cursor, darkening toward the far edges like light
+   off a curved surface */
+.holo__glare {
+  background: radial-gradient(farthest-corner circle at var(--pointer-x, 50%) var(--pointer-y, 50%),
+    rgba(255,255,255,.85) 0%, rgba(255,255,255,.25) 28%, rgba(0,0,0,.5) 90%);
+  mix-blend-mode: overlay;
+}
+
+.gal__arrow {
+  position: absolute; top: calc(var(--gal-w) * .7 - 22px); z-index: 4;
+  width: 44px; height: 44px; padding: 0;
+  display: grid; place-items: center;
+  color: var(--text); background: var(--ink);
+  border: 1px solid var(--edge); border-radius: 50%;
+  cursor: pointer;
+  transition: border-color .25s ease, color .25s ease, transform .25s var(--bounce);
+}
+.gal__arrow--prev { left: 0; }
+.gal__arrow--next { right: 0; }
+.gal__arrow svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.gal__arrow:hover { border-color: var(--gal-purple); color: var(--gal-purple); transform: scale(1.08); }
+
+.gal__dots { display: flex; justify-content: center; gap: 16px; }
+.gal__dot {
+  position: relative; width: 10px; height: 10px; padding: 0;
+  border: 0; border-radius: 50%; background: var(--edge); cursor: pointer;
+  transition: background-color .25s ease, transform .25s var(--bounce);
+}
+.gal__dot::before { content: ""; position: absolute; inset: -9px; }   /* 28px hit area */
+.gal__dot:hover { background: var(--dim); }
+.gal__dot[aria-current="true"] { background: var(--gal-purple); transform: scale(1.35); }
+
+/* calm motion: no tilt, no sliding — a still card with a faint fixed foil */
+html.rm .gal__slide, html.rm .holo, html.rm .holo__shine, html.rm .holo__glare { transition: none; }
+html.rm .gal__slide[data-pos="0"] .holo__shine { opacity: .22; }
+@media (prefers-reduced-motion: reduce) {
+  .gal__slide, .holo, .holo__shine, .holo__glare { transition: none; }
+  .gal__slide[data-pos="0"] .holo__shine { opacity: .22; }
+}

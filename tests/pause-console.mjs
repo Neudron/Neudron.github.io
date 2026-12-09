@@ -56,12 +56,19 @@ try {
   ok('summary lists difficulty, sound, motion, shake',
     ['difficulty', 'sound', 'motion', 'shake'].every((k, i) => (sum[i] || '').startsWith(k)), sum);
   ok('summary has no interactive controls', await page.$$eval('.menu__sum button, .menu__sum input, .menu__sum a, .menu__sum [tabindex]', n => n.length) === 0);
+  /* the plate eases in (translate only); once settled nothing is transformed.
+     A finished fill-mode animation serializes its end state as the identity matrix, so accept both spellings. */
+  const flat = (t) => t === 'none' || t === 'matrix(1, 0, 0, 1, 0, 0)';
+  await page.waitForFunction(() => {
+    const t = getComputedStyle(document.querySelector('.menu__win'), '::after').transform;
+    return t === 'none' || t === 'matrix(1, 0, 0, 1, 0, 0)';
+  });
   const tilt = await page.evaluate(() => {
     const p = getComputedStyle(document.querySelector('.menu__win'), '::after').transform;
     const t = getComputedStyle(document.querySelector('.menu__act')).transform;
     return { plate: p, text: t };
   });
-  ok('plate is skewed, text rows are front-facing', tilt.plate !== 'none' && tilt.text === 'none', tilt);
+  ok('plate and text rows are untransformed (no skew)', flat(tilt.plate) && flat(tilt.text), tilt);
   const fit = await rect(page, '#fakeView');
   ok('scene view fits right of the panel, all corners visible, 16:9 kept',
     fit && fit.x >= win.r - 0.5 && fit.r <= 1280.5 && fit.y >= -0.5 && fit.b <= 720.5 &&
@@ -103,11 +110,12 @@ try {
   await page.evaluate(() => NEU.menu.pause(window.__host));
   await page.click('.menu__act:has-text("CONFIG")');
   const sb = await rect(page, '.sett__box');
-  ok('settings panel docked at x=20 over the scene', sb && Math.abs(sb.x - 20) < 1 && sb.w <= 460, sb);
   const sh = await rect(page, '.sett');
-  ok('settings host is not a full-screen backdrop', sh && sh.w < 640, sh);
+  ok('settings centred in the viewport, untransformed', sb && sh && Math.abs(sb.x + sb.w / 2 - 640) <= 2 && Math.abs(sb.y + sb.h / 2 - 360) <= 2 &&
+    await page.evaluate(() => ['.sett', '.sett__box'].every(q => getComputedStyle(document.querySelector(q)).transform === 'none' &&
+      getComputedStyle(document.querySelector(q), '::after').transform === 'none')), { sb, sh });
   const sfit = await rect(page, '#fakeView');
-  ok('scene stays fully visible right of settings', sfit && sfit.x >= sb.r - 0.5 && sfit.r <= 1280.5 && sfit.b <= 720.5, sfit);
+  ok('scene keeps the pause strip fit, fully visible, while settings is open', sfit && sfit.x >= win.r - 0.5 && sfit.r <= 1280.5 && sfit.b <= 720.5, sfit);
   await page.evaluate(() => { NEU.save.flag('opt_shakePct', 40); });
   await page.keyboard.press('Escape');
   h = await page.evaluate(() => ({

@@ -461,7 +461,25 @@
   </div>
 </section>
 
-<!-- ═══ 04 · contact ═══════════════════════════════════════════════ -->
+<!-- ═══ 04 · gallery ═══════════════════════════════════════════════ -->
+<section class="sec gallery" id="gallery">
+  <div class="stage">
+    <h2 class="lay lay--h">gallery</h2>
+    <div class="gal lay" id="gal" role="region" aria-roledescription="carousel" aria-label="Photo gallery" tabindex="0">
+      <div class="gal__track">
+        <div class="gal__slide" data-pos="0" role="group" aria-roledescription="slide" aria-label="1 of 7"><div class="holo"><div class="holo__face"><img src="img/gallery/photo-1.svg" width="500" height="700" alt="Rose and amber sand dunes under a low orange sun" draggable="false"><div class="holo__shine"></div><div class="holo__glare"></div></div></div></div>
+        <div class="gal__slide" data-pos="1" role="group" aria-roledescription="slide" aria-label="2 of 7"><div class="holo"><div class="holo__face"><img src="img/gallery/photo-2.svg" width="500" height="700" alt="Dark blue mountain ridges beneath a pale full moon" draggable="false"><div class="holo__shine"></div><div class="holo__glare"></div></div></div></div>
+        <div class="gal__slide" data-pos="r" role="group" aria-roledescription="slide" aria-label="3 of 7"><div class="holo"><div class="holo__face"><img src="img/gallery/photo-3.svg" width="500" height="700" alt="Layered teal ocean waves with a pale moon above" draggable="false"><div class="holo__shine"></div><div class="holo__glare"></div></div></div></div>
+        <div class="gal__slide" data-pos="r" role="group" aria-roledescription="slide" aria-label="4 of 7"><div class="holo"><div class="holo__face"><img src="img/gallery/photo-4.svg" width="500" height="700" alt="A row of green pine trees in a dark forest with a glowing moon" draggable="false"><div class="holo__shine"></div><div class="holo__glare"></div></div></div></div>
+        <div class="gal__slide" data-pos="l" role="group" aria-roledescription="slide" aria-label="5 of 7"><div class="holo"><div class="holo__face"><img src="img/gallery/photo-5.svg" width="500" height="700" alt="A violet city skyline with lit windows against a pink glow" draggable="false"><div class="holo__shine"></div><div class="holo__glare"></div></div></div></div>
+        <div class="gal__slide" data-pos="l" role="group" aria-roledescription="slide" aria-label="6 of 7"><div class="holo"><div class="holo__face"><img src="img/gallery/photo-6.svg" width="500" height="700" alt="Three hot air balloons floating over brown autumn hills" draggable="false"><div class="holo__shine"></div><div class="holo__glare"></div></div></div></div>
+        <div class="gal__slide" data-pos="-1" role="group" aria-roledescription="slide" aria-label="7 of 7"><div class="holo"><div class="holo__face"><img src="img/gallery/photo-7.svg" width="500" height="700" alt="Green and cyan aurora over a snowfield and scattered stars" draggable="false"><div class="holo__shine"></div><div class="holo__glare"></div></div></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 05 · contact ═══════════════════════════════════════════════ -->
 <section class="sec contact" id="contact">
   <!-- He lives at the bottom of the page, not pinned to the viewport.
        Absolutely positioned inside .sec (which is position:relative
@@ -550,6 +568,7 @@
 <script src="js/page/main.js"></script>
 <!-- after main.js: stars.js hangs itself off the window.NEU bus -->
 <script src="js/page/stars.js"></script>
+<script src="js/page/gallery.js"></script>
 <!-- sword.js publishes NEU.sword; sans.js drives it. Classic scripts,
      so this order is the execution order. -->
 <!-- quest.js first: everything else reports progress into it. -->

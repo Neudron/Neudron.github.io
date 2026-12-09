@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 700" width="500" height="700">
+<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b1d3a"/><stop offset="1" stop-color="#0b1d3a" stop-opacity=".9"/></linearGradient></defs>
+<rect width="500" height="700" fill="url(#g)"/>
+<circle cx="340" cy="200" r="60" fill="#e8e4c9"/><path d="M0 560 L120 340 L210 470 L320 300 L500 580 V700 H0Z" fill="#2e4a7d"/><path d="M0 640 L150 480 L260 600 L380 460 L500 620 V700 H0Z" fill="#0b1d3a" stroke="#2e4a7d" stroke-width="2"/>
+<text x="26" y="672" font-family="ui-monospace,monospace" font-size="20" fill="#fff" opacity=".85">photo 02 · moon peaks</text>
+</svg>

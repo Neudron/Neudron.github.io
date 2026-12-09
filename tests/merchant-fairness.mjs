@@ -1,6 +1,7 @@
 /* merchant-fairness.mjs — Fairness gate & SCal parity for the Merchant duel.
    Run: node tests/merchant-fairness.mjs */
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
@@ -439,6 +440,169 @@ try {
       if (rc === 'hook') ok(`${hz} Hz ${tier} hook route by keys: avoided, no damage`, !res.attached && res.health === 1, res);
       else ok(`${hz} Hz ${tier} lure route by keys: no damage`, res.health >= 1 - 1e-9, res);
     }
+  }
+
+  /* 8. Arrow speed and difficulty scaling by tier (approach-time model, tier windows, Bot plays your notes) */
+  console.log('\n8. Approach time, tier windows, note density, Bot autoplay');
+  await page.evaluate(() => {
+    window.seek = (sp) => { window.__clk = window.__clk - NEU.rhythm.songPos() + sp; };
+    window.tick = (n = 1, d = 1 / 60) => { for (let i = 0; i < n; i++) { window.__clk += d; NEU.kernel.scenes.rhythm.tick(d); } };
+    window.KEYS = ['a', 's', 'w', 'd'];
+    window.K = (key, down = true) => document.body.dispatchEvent(new KeyboardEvent(down ? 'keydown' : 'keyup', { key, bubbles: true }));
+  });
+  const TIERS = ['bot', 'easy', 'medium', 'hard', 'vhard', 'ultrakill', 'finalbreath'];
+  for (const [vw, vh] of [[1280, 720], [1920, 1080]]) {
+    await page.setViewportSize({ width: vw, height: vh });
+    const sc = await page.evaluate((TIERS) => {
+      const R = NEU.rhythm, out = [];
+      for (let song = 0; song < 4; song++) {
+        const rows = [];
+        for (const t of TIERS) {
+          NEU.diff.set(t); R.open({ song });
+          const g = R.geom(), P = g.P || g.s, half = (17 * P) >> 1, rec = g.strumY + half;
+          const up = { t: 10, mine: true }, dn = { t: 10, mine: true, kind: 'mushroom' };
+          const app = (g.h - g.strumY) / g.K, appDn = (g.strumY + 17 * P) / g.Kd;
+          const spawnUp = R.noteY(up, 10 - app, g), spawnDn = R.noteY(dn, 10 - appDn, g);
+          rows.push({ K: g.K, app, appDn, upPx: spawnUp - g.h - half, dnPx: spawnDn + half, recPx: R.noteY(up, 10, g) - rec });
+          R.close();
+        }
+        out.push(rows);
+      }
+      return out;
+    }, TIERS);
+    sc.forEach((rows, song) => {
+      ok(`${vw}x${vh} song ${song}: K strictly increases bot -> finalbreath`, rows.every((r, i) => i === 0 || r.K > rows[i - 1].K), rows.map(r => r.K));
+      ok(`${vw}x${vh} song ${song}: approach >= 0.8 s at every tier (both scroll directions)`, rows.every(r => r.app >= 0.8 - 1e-9 && r.appDn >= 0.8 - 1e-9), rows.map(r => [r.app, r.appDn]));
+      ok(`${vw}x${vh} song ${song}: notes spawn on the edge (+-1 px) and land on the receptor`, rows.every(r => Math.abs(r.upPx) <= 1 && Math.abs(r.dnPx) <= 1 && r.recPx === 0), rows.map(r => [r.upPx, r.dnPx, r.recPx]));
+    });
+    ok(`${vw}x${vh}: song 0 approach is 1.70 s at Bot and 0.80 s at Final Breath`, Math.abs(sc[0][0].app - 1.7) < 1e-6 && Math.abs(sc[0][6].app - 0.8) < 1e-6, [sc[0][0].app, sc[0][6].app]);
+  }
+  await page.setViewportSize({ width: 1280, height: 720 });
+
+  const dens = await page.evaluate((TIERS) => {
+    const R = NEU.rhythm, out = [];
+    for (let song = 0; song < 4; song++) for (const seed of [0, 1, 7]) {
+      const rows = TIERS.map((t, ti) => {
+        const c = R.chart(song, ti, seed), mine = c.notes.filter(n => n.mine);
+        const times = mine.map(n => n.t.toFixed(4)), dup = times.length - new Set(times).size;
+        return { n: mine.length, holds: mine.filter(n => n.end > n.t).length, off: mine.filter(n => Math.abs((n.t / c.timing.beat) % 1 - 0.5) < 1e-6).length, chords: dup };
+      });
+      const mono = (f) => rows.every((r, i) => i === 0 || f(r) >= f(rows[i - 1]));
+      out.push({ song, seed, counts: rows.map(r => r.n), mono: mono(r => r.n), monoHolds: mono(r => r.holds), monoOff: mono(r => r.off), monoChords: mono(r => r.chords),
+        botBare: rows[0].holds === 0 && rows[0].off === 0 && rows[0].chords === 0, tier1NoChords: rows[1].chords === 0, grows: rows[6].n > rows[0].n });
+    }
+    return out;
+  }, TIERS);
+  /* strict note superset is not required: chords enter from Medium and their clash can re-lane one note
+     (merchant-score.ts chartForSong); density, holds, offbeats and chords only ever grow */
+  const densBad = dens.filter(d => !(d.mono && d.monoHolds && d.monoOff && d.monoChords));
+  ok('note count, holds, offbeats and chords are non-decreasing bot -> finalbreath for every song and seed', densBad.length === 0, densBad);
+  ok('Bot charts are the bare anchors (no holds, offbeats or chords) and Final Breath is denser', dens.every(d => d.botBare && d.grows), dens.filter(d => !(d.botBare && d.grows)));
+  ok('no chords on Easy', dens.every(d => d.tier1NoChords), dens);
+
+  /* windows: step the clock early of a note and press the real key; Bot ignores keys */
+  const win = await page.evaluate((TIERS) => {
+    const R = NEU.rhythm, S = R.state, out = [];
+    for (let ti = 1; ti < 7; ti++) {
+      NEU.diff.set(TIERS[ti]); R.open({ song: 2 }); R.startSong(2, false);
+      const ws = R.WIN_SCALE[ti];
+      /* tap notes clear of every soul box (input is ignored inside one) and isolated in their lane
+         (a nearer note in the same lane would take the press) */
+      const boxes = R.chart(2, ti, 0).timing.boxes;
+      const taps = R.notes.filter(n => n.mine && n.end === n.t && !n.kind &&
+        boxes.every(b => n.t < b.at - 0.8 || n.t > b.ret + 0.3) &&
+        R.notes.every(m => m === n || m.lane !== n.lane || Math.abs(m.t - n.t) > 0.35));
+      const probe = (idx, ms) => {
+        const n = taps[idx];
+        if (!n) return { hit: false, j: '', judged: 0 };
+        R.notes.forEach(m => { if (m.t < n.t - 0.4) m.done = m.hit = true; });
+        window.seek(n.t - ms / 1000); window.tick(1, 0);
+        const before = S.judged; window.K(window.KEYS[n.lane]); window.K(window.KEYS[n.lane], false);
+        return { hit: n.hit, j: S.judgement, judged: S.judged - before };
+      };
+      const sick = probe(10, 45 * ws - 3), good = probe(20, 45 * ws + 3), shit = probe(30, 160 * ws - 3), out4 = probe(40, 160 * ws + 3);
+      /* the miss sweep fires at the tier's own window, in wall time */
+      const m = taps[60] || taps[taps.length - 1];
+      R.notes.forEach(x => { if (x.t < m.t - 0.4) x.done = x.hit = true; });
+      window.seek(m.t + 0.9 * 0.160 * ws); window.tick(1, 0); const early = m.done;
+      window.seek(m.t + 1.1 * 0.160 * ws); window.tick(1, 0); const late = m.done;
+      out.push({ ti, ws, sick: sick.j === 'SICK!!', good: good.j === 'GOOD', shit: shit.hit && shit.j === 'SHIT', beyond: !out4.hit && out4.j !== 'SICK!!', sweep: !early && late });
+      R.close();
+    }
+    NEU.diff.set('bot'); R.open({ song: 2 }); R.startSong(2, false);
+    const n = R.notes.filter(x => x.mine && x.end === x.t && !x.kind)[5];
+    R.notes.forEach(m => { if (m.t < n.t - 0.4) m.done = m.hit = true; });
+    window.seek(n.t - 0.01); window.tick(1, 0);
+    window.K(window.KEYS[n.lane]); window.K(window.KEYS[n.lane], false);
+    const botKeys = { hit: n.hit, judged: S.judged, misses: S.misses };
+    R.close();
+    return { out, botKeys, scales: R.WIN_SCALE };
+  }, TIERS);
+  win.out.forEach(w => ok(`${TIERS[w.ti]} (x${w.ws}): SICK edge 45*x, GOOD past it, SHIT to 160*x, nothing beyond, miss sweep at 160*x`, w.sick && w.good && w.shit && w.beyond && w.sweep, w));
+  ok('windows widen on easier tiers and tighten on harder ones', win.scales.every((v, i) => i === 0 || v < win.scales[i - 1]) && win.scales[2] === 1, win.scales);
+  ok('Bot ignores real key presses on notes (no double hit, no stray miss)', !win.botKeys.hit && win.botKeys.misses === 0, win.botKeys);
+
+  /* hold-release tolerance scales with the window */
+  const drop = await page.evaluate((TIERS) => {
+    const R = NEU.rhythm, S = R.state, out = [];
+    for (const ti of [3, 6]) {
+      NEU.diff.set(TIERS[ti]);
+      const ws = R.WIN_SCALE[ti];
+      /* the song with the most clean long holds, clear of any soul box (input is ignored there) */
+      let holds = [];
+      for (let song = 0; song < 4 && holds.length < 2; song++) {
+        if (song) R.close();
+        R.open({ song }); R.startSong(song, false);
+        const boxes = R.chart(song, ti, 0).timing.boxes;
+        holds = R.notes.filter(n => n.mine && n.end - n.t > 0.5 && !n.kind &&
+          boxes.every(b => n.end < b.at - 0.8 || n.t > b.ret + 0.3) &&
+          R.notes.every(m => m === n || m.lane !== n.lane || Math.abs(m.t - n.t) > 0.35));
+      }
+      const rel = (h, owed) => {
+        R.notes.forEach(m => { if (m.t < h.t - 0.4) m.done = m.hit = true; });
+        window.seek(h.t - 0.005); window.tick(1, 0);
+        window.K(window.KEYS[h.lane]);
+        window.seek(h.end - owed); window.tick(1, 0);
+        const s0 = S.score; window.K(window.KEYS[h.lane], false);
+        return S.score - s0;
+      };
+      out.push({ ti, n: holds.length, over: holds[0] ? rel(holds[0], 0.16 * ws + 0.01) : NaN, under: holds[1] ? rel(holds[1], 0.16 * ws - 0.01) : NaN });
+      R.close();
+    }
+    return out;
+  }, TIERS);
+  drop.forEach(d => ok(`${TIERS[d.ti]}: a hold released more than 0.16*scale early loses score, inside it does not`, d.n >= 2 && d.over < -10 && d.under > -1, d));
+
+  /* Bot: song 0 and song 2 are cleared by autoplay alone, nothing missed */
+  for (const song of [0, 2]) {
+    const pre = pageErrs.length;
+    const bot = await page.evaluate((song) => {
+      const R = NEU.rhythm, S = R.state, gfx = NEU.gfx; NEU.gfx = null;
+      NEU.diff.set('bot'); R.open({ song });
+      const heads = R.notes.filter(n => n.mine && n.kind !== 'bomb').length, bombs = R.notes.filter(n => n.kind === 'bomb');
+      let f = 0, lost = false;
+      try { while (!R.done && f < 30 * 400) { window.__clk += 1 / 30; NEU.kernel.scenes.rhythm.tick(1 / 30); f++; if (!R.running && !R.done) { lost = true; break; } } }
+      finally { NEU.gfx = gfx; }
+      return { done: !!R.done, lost, secs: f / 30, heads, judged: S.judged, sick: S.sick, good: S.good, misses: S.misses, acc: S.acc,
+               bombsHit: bombs.filter(b => b.hit).length, style: S.stylePct };
+    }, song);
+    ok(`Bot clears song ${song} by itself: every head SICK, 0 misses, 0 good/bad/shit, 100% accuracy, bombs untouched`,
+      bot.done && !bot.lost && bot.sick === bot.heads && bot.judged === bot.heads && bot.good === 0 && bot.misses === 0 && bot.acc === 1 && bot.bombsHit === 0, bot);
+    ok(`Bot song ${song}: no console errors`, pageErrs.length === pre, pageErrs.slice(pre));
+    await page.evaluate(() => NEU.rhythm.close());
+  }
+
+  /* one frame at Bot and at Hard (evidence; tests/evidence is gitignored) */
+  fs.mkdirSync(path.join(ROOT, 'tests', 'evidence', 'speed'), { recursive: true });
+  for (const [t, name] of [[0, 'bot'], [3, 'hard']]) {
+    await page.evaluate(([tier]) => {
+      const R = NEU.rhythm; NEU.diff.set(tier); R.open({ song: 2 }); R.startSong(2, false);
+      const n = R.notes.find(m => m.mine && m.t > 20);
+      R.notes.forEach(m => { if (m.t < n.t - 0.3) m.done = m.hit = true; });
+      window.seek(n.t - 0.45); window.tick(2, 0);
+    }, [TIERS[t]]);
+    await page.screenshot({ path: path.join(ROOT, 'tests', 'evidence', 'speed', name + '.png') });
+    await page.evaluate(() => NEU.rhythm.close());
   }
 
   console.log('\nFairness summary:', JSON.stringify(report));

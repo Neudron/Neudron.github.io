@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 700" width="500" height="700">
+<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#020617"/><stop offset="1" stop-color="#22d3ee" stop-opacity=".9"/></linearGradient></defs>
+<rect width="500" height="700" fill="url(#g)"/>
+<path d="M0 220 Q120 80 250 200 T500 160 V320 Q380 400 250 300 T0 360Z" fill="#22d3ee" opacity=".55"/><path d="M0 300 Q140 200 260 290 T500 260 V380 Q360 440 240 370 T0 420Z" fill="#a3e635" opacity=".4"/><circle cx="60" cy="90" r="3" fill="#fff"/><circle cx="420" cy="60" r="3" fill="#fff"/><circle cx="300" cy="140" r="3" fill="#fff"/><circle cx="150" cy="40" r="3" fill="#fff"/><circle cx="470" cy="200" r="3" fill="#fff"/><path d="M0 560 L500 520 V700 H0Z" fill="#e2e8f0"/><path d="M0 640 Q250 580 500 630 V700 H0Z" fill="#94a3b8"/>
+<text x="26" y="672" font-family="ui-monospace,monospace" font-size="20" fill="#fff" opacity=".85">photo 07 · aurora</text>
+</svg>

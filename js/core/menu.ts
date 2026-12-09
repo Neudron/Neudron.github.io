@@ -945,7 +945,7 @@
   function panelRight() {
     var r = 0;
     [].forEach.call(document.querySelectorAll('.console-panel'), function (n: any) {
-      if (n.offsetParent !== null && !n.closest('#confirmExit')) r = Math.max(r, n.getBoundingClientRect().right);
+      if (n.offsetParent !== null && !n.closest('#confirmExit, .sett')) r = Math.max(r, n.getBoundingClientRect().right);
     });
     return r;
   }
@@ -993,10 +993,8 @@
         if (c) { index = list.indexOf(c); c.focus(); }
       }
     }
-    if (on && !active) fitView(defaultView());
-    else if (on) fitView(fitViews);
-    else if (!active) unfitView();
-    else if (paused) fitView(host && host.view || defaultView());
+    /* the editor is centred over the scene: it never reserves the dock strip, so the fit is left as it is */
+    if (!on && !active) unfitView();
   });
   addEventListener('resize', function () { if (fitted.length) fitView(fitViews); });
 
