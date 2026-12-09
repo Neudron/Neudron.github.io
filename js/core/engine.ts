@@ -1759,7 +1759,7 @@
     overlay.tabIndex = -1;
     /* drawn by the DR panel kit (css/game.css .dr-ask) */
     overlay.className = 'dr-ask';
-    overlay.innerHTML = '<div class="dr-ask__box">' +
+    overlay.innerHTML = '<div class="dr-ask__box console-panel">' +
       '<p class="dr-ask__h">Leave ' + minigameName + '?</p>' +
       '<p class="dr-ask__keys">Z = select, X = back</p>' +
       '<div class="dr-ask__opts">' +

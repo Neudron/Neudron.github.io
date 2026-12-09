@@ -460,7 +460,7 @@
     panel.setAttribute('aria-label', 'settings');
 
     var box = document.createElement('div');
-    box.className = 'sett__box';
+    box.className = 'sett__box console-panel';
 
     var h = document.createElement('h2');
     h.className = 'sett__h';
@@ -712,6 +712,11 @@
     }
     function flags(o) { if (NEU.save) for (var k in o) if (o.hasOwnProperty(k)) NEU.save.flag(k, o[k]); }
     tabReset('config', function () { if (NEU.diff) NEU.diff.set('medium'); });
+    /* the pause console has no Save row; the menu's own slot screen stays reachable from here */
+    var slots = document.createElement('button');
+    slots.type = 'button'; slots.className = 'sett__act sett__tabreset'; slots.textContent = 'Save slots';
+    slots.addEventListener('click', function () { close(); if (NEU.menu && NEU.menu.open) NEU.menu.open('save'); });
+    panes.config.appendChild(slots);
     tabReset('sound', function () {
       mute(false);
       if (NEU.music) NEU.music.setVolume(55); else flags({ opt_music: 55 });
@@ -885,6 +890,7 @@
     var first = panel.querySelector('.sett__cat') || panel.querySelector('[role="radio"][tabindex="0"]');
     (first || panel.querySelector('.sett__x')).focus();
     requestAnimationFrame(function () { panel.classList.add('is-in'); });
+    dispatchEvent(new CustomEvent('neu:settings', { detail: { open: true } }));
   }
 
   function close() {
@@ -900,6 +906,7 @@
     returnTo = null;
     if (back && back !== document.body && document.contains(back) && back.focus) back.focus();
     else if (btn) btn.focus();
+    dispatchEvent(new CustomEvent('neu:settings', { detail: { open: false } }));
   }
 
   /* ── keyboard ───────────────────────────────────────────────────

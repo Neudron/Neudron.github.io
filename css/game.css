@@ -1858,3 +1858,88 @@ body.is-playing .rmnote .rmnote__b:focus::before { content: ''; position: absolu
     outline: 3px solid Highlight; outline-offset: 2px;
   }
 }
+
+/* ═══ Console panel: pause, settings and leave-confirm, docked left ═══
+   One shell (.console-panel) for NEU.menu's pause, the settings editor and
+   engine.confirmExit. The fight/scene stays visible to the right (menu.ts
+   fits it into the free strip). The "/" slant lives on a decorative
+   backplate only (::after, skewX); rows, text and hit areas are untransformed.
+   Calm mode: the plate is static (no entrance). Not for the title menu. */
+:root { --cz: 1; --console-w: clamp(240px, calc(28vw / var(--cz)), 300px); --console-ink: #f4e9d8; }
+/* larger text is a page zoom (--cz): vw/dvh are not zoomed, so divide them down; the panel may grow */
+html.text-lg { --cz: 1.25; }
+html.text-xl { --cz: 1.5; }
+html.text-lg, html.text-xl { --console-w: min(300px, calc(40vw / var(--cz))); }
+.menu.is-console, .sett, #confirmExit.dr-ask {
+  position: fixed; inset: calc(24px / var(--cz)) auto auto calc(20px / var(--cz)); width: var(--console-w);
+  max-height: calc((100dvh - 48px) / var(--cz)); padding: 0; box-sizing: border-box;
+  display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 0;
+  background: none; opacity: 1; transition: none; overflow: visible;
+}
+.menu.is-console { z-index: 93; }
+.sett { z-index: 94; }
+#confirmExit.dr-ask { z-index: 95; }
+.menu.is-under { visibility: hidden; }
+.menu.is-console .menu__head, .menu.is-console .menu__desc, .menu.is-console .menu__keys,
+.menu.is-console .menu__side, .sett__desc, .sett__keys { display: none; }
+.console-panel {
+  position: relative; isolation: isolate; box-sizing: border-box; width: 100%;
+  border: 0; border-image: none; background: none; margin: 0; padding: 8px 16px 12px;
+  color: var(--console-ink); max-height: calc((100dvh - 48px) / var(--cz));
+  display: flex; flex-direction: column; min-height: 0;
+}
+.console-panel::before { content: none !important; }
+.console-panel::after {
+  content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: rgba(12, 9, 20, 0.86); border: 2px solid var(--dr-line);
+  transform: skewX(-4deg);
+}
+.menu.is-console .menu__cols, .console-panel .sett__panes { min-height: 0; max-height: none; overflow-y: auto; }
+.menu.is-console .menu__cols { display: block; }
+.menu.is-console .menu__screen { margin: 0; gap: 0; }
+.menu.is-console .menu__act, .sett__cat {
+  display: block; width: 100%; height: auto; min-height: 44px; padding: 0 16px; border: 0;
+  border-image: none; border-top: 1px solid rgba(244, 233, 216, 0.16);
+  background: rgba(255, 255, 255, 0.03); color: var(--console-ink);
+  font: 400 16px/44px var(--font, monospace); text-align: left; letter-spacing: 1px;
+}
+.menu.is-console .menu__act:first-child { border-top: 0; }
+.menu.is-console .menu__act::before, .sett__cat::before { display: none; }
+.menu.is-console .menu__act:hover, .menu.is-console .menu__act:focus-visible, .menu.is-console .menu__act:focus,
+.sett__cat:hover, .sett__cat:focus-visible, .sett__cat[aria-selected="true"], .sett__cat.is-active {
+  background: rgba(255, 255, 255, 0.12); color: #fff; outline: 2px solid #fff; outline-offset: -4px;
+  border-image: none;
+}
+.menu.is-console .menu__danger { color: #ff9a8a; }
+.menu__sum { margin-top: 12px; padding-top: 8px; border-top: 2px solid var(--dr-line); }
+.menu__sum-r {
+  display: flex; justify-content: space-between; gap: 12px; margin: 0; min-height: 28px;
+  font: 400 16px/28px var(--font, monospace); color: var(--dr-hint);
+}
+.menu__sum-r b { font-weight: 400; color: var(--dr-sel); text-align: right; }
+.menu.is-console .menu__note { margin: 4px 0 0; font-size: 16px; color: var(--dr-hint); }
+/* settings editor in the dock: categories as a wrapping tab strip, one pane scrolling below */
+.sett .sett__two-pane { flex-direction: column; gap: 8px; min-height: 0; }
+.sett .sett__cats { flex: none; flex-direction: row; flex-wrap: wrap; gap: 4px; padding: 0 0 8px; }
+.sett .sett__cat { width: auto; min-height: 40px; line-height: 40px; padding: 0 8px; }
+.sett .sett__two-pane { flex: 1 1 auto; }
+.sett .sett__panes { flex: 1 1 auto; max-height: none; min-height: 0; padding: 0; border-left: 0; }
+.sett .console-panel { padding-bottom: 40px; } /* clears the site gear */
+.sett .sett__row { flex-wrap: wrap; padding-left: 8px; }
+.sett__h { position: static; padding: 0 0 8px; background: none; font-size: 16px; letter-spacing: 3px; color: var(--console-ink); }
+.sett__x { position: absolute; top: 4px; right: 8px; }
+/* confirm: same plate, centred text */
+#confirmExit:focus { outline: none; }
+body:has(#confirmExit) .menu.is-console { visibility: hidden; }
+#confirmExit .dr-ask__box { text-align: left; }
+#confirmExit .dr-ask__h { font-size: 16px; letter-spacing: 1px; color: var(--console-ink); }
+#confirmExit .dr-ask__opts { flex-direction: column; gap: 0; }
+#confirmExit .dr-ask__opt { width: 100%; border: 0; border-image: none; border-top: 1px solid rgba(244, 233, 216, 0.16);
+  background: rgba(255, 255, 255, 0.03); text-align: left; padding: 0 16px; height: 44px; color: var(--console-ink); }
+#confirmExit .dr-ask__opt[aria-pressed="true"] { background: rgba(255, 255, 255, 0.12); color: #fff; outline: 2px solid #fff; outline-offset: -4px; }
+#confirmExit .dr-ask__soul { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  html:not(.is-calm) .menu.is-console:not(.is-calm) .console-panel::after { animation: console-in .16s steps(4) both; }
+}
+@keyframes console-in { from { opacity: 0; transform: translateX(-24px) skewX(-4deg); } to { opacity: 1; transform: skewX(-4deg); } }
+.sett__note:empty { display: none; }
