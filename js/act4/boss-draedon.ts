@@ -52,7 +52,7 @@
   var F = NEU.danmaku && NEU.danmaku.fight ? NEU.danmaku.fight(400, 300) : { x: 400, y: 300, fx: 0, fy: -1 };
   var box = { AX: 20, AY: 20, AW: 760, AH: 500 };
   var boss = { id: 'draedon', x: 400, y: 80, r: 28 };
-  var mode = 'fight', phase = 1, hp = MAX, playerHp = 6, iframe = 0;
+  var mode = 'fight', phase = 1, hp = MAX, playerHp = 6, playerMax = 6, iframe = 0;
   var index = 0, cur = null, tele = null, haz = null, sig = false;
   var acc = 0, frame = 0, musicPhase = -1, kit = null, held = {};
   var shatterBusy = 0, impactT = 0, shieldOn = false;
@@ -62,7 +62,7 @@
   var state: any = {
     mode: 'fight', phase: 1, hp: MAX, max: MAX, attack: null,
     vulnerable: false, telegraph: null, hazard: null, frame: 0,
-    parallax: 0, bg: LOOK[1], playerHp: 6, tp: 0, strip: false,
+    parallax: 0, bg: LOOK[1], playerHp: 6, pmax: 6, tp: 0, strip: false,
     haze: 0, fog: 0, count: 0, digitH: DIGIT_H, flash: 0, flashes: 0,
     shattered: 0, soulY: 0, bodyY: 0, room: null
   };
@@ -208,7 +208,7 @@
   function ensureKit() {
     if (!NEU.kit) return;
     kit = NEU.kit.create({
-      F: F, box: box, maxHp: playerHp,
+      F: F, box: box, maxHp: playerMax,
       healCd: B.healCd(30), noHeal: !B.heals(),
       adapter: {
         targets: function () { return [boss]; },
@@ -222,7 +222,7 @@
     phase = 1;
     MAX = B.hp(100);
     hp = MAX;
-    playerHp = B.playerHp(6);
+    playerHp = playerMax = B.playerHp(6);
     iframe = 0;
     sig = false;
     haze = 0;
@@ -363,6 +363,7 @@
     state.parallax = REDUCE ? 0 : (frame % 32);
     state.bg = LOOK[phase];
     state.playerHp = playerHp;
+    state.pmax = playerMax;
     state.tp = kit ? kit.tp : 0;
     state.strip = !!(kit && kit.stripOpen);
     state.haze = haze;
@@ -534,7 +535,7 @@
       if (kit) kit.draw(paint);
       paint.flushBatch();
       var hudOpts = { w: w, h: h, AY: box.AY, AH: box.AH,
-        hp: hp, max: MAX, php: playerHp, pmax: 6, phase: phase, name: 'draedon' };
+        hp: hp, max: MAX, php: playerHp, pmax: playerMax, phase: phase, name: 'draedon' };
       if (NEU.danmaku && NEU.danmaku.hudPixi) NEU.danmaku.hudPixi(fore, F, hudOpts);
       if (flash && !REDUCE) band(0, 0, w, h, '#FFFFFF');
     } finally { ctx = saved; }

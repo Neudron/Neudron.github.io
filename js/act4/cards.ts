@@ -57,14 +57,16 @@
     return a;
   }
 
+  /* the Mage always starts and caps at 15; Heart of Credit adds one to Neu's side */
   function blank() {
+    var cap = NEU.boss && NEU.boss.withHeart ? NEU.boss.withHeart(15) : 15;
     return {
-      you: { hp: 15, hand: [], block: 0, blockShown: 0, parry: false, streak: 0 },
-      mage: { hp: 15, hand: [], block: 0, blockShown: 0, parry: false },
+      you: { hp: cap, max: cap, hand: [], block: 0, blockShown: 0, parry: false, streak: 0 },
+      mage: { hp: 15, max: 15, hand: [], block: 0, blockShown: 0, parry: false },
       deck: [], mageDeck: [], discard: [],
       sel: 0, over: false, result: null, awarded: false,
       clock: 0, flies: [], slide: null, grain: [], grainAt: -1000,
-      disp: { you: 15, mage: 15 }, fx: [], intent: null,
+      disp: { you: cap, mage: 15 }, fx: [], intent: null,
       pops: [], flash: null, legacy: false,
       exiting: false, exitT: 0, returned: false, endT: 0
     };
@@ -176,7 +178,7 @@
     } else if (id === 'HEAL') {
       var before = p.hp;
       p.hp = p.hp + 3;
-      if (p.hp > 15) p.hp = 15;
+      if (p.hp > p.max) p.hp = p.max;
       fxHit(who, p.hp - before, true);
       if (who === 'you') state.you.streak = 0;
     } else if (id === 'DEFEND') {

@@ -522,7 +522,7 @@
   function talk(lines, cue?) { if (NEU.talk && !P.replaying()) NEU.talk(lines, 'narr', cue); }
   function flag(k, v) { if (NEU.save && NEU.save.flag && !P.replaying()) NEU.save.flag(k, v); }
   function flagged(k) { return !!(NEU.save && NEU.save.flagged && NEU.save.flagged(k)); }
-  function heartCap() { return 6 + (flagged('dgn_heart_1') ? 1 : 0) + (flagged('dgn_heart_2') ? 1 : 0) + (flagged('dgn_heart_3') ? 1 : 0); }
+  function heartCap() { return (NEU.boss && NEU.boss.withHeart ? NEU.boss.withHeart(6) : 6) + (flagged('dgn_heart_1') ? 1 : 0) + (flagged('dgn_heart_2') ? 1 : 0) + (flagged('dgn_heart_3') ? 1 : 0); }
 
   var def = P.level('dgn', {
     rows: build(), spawn: zones[0].spawn, entities: ents, tileset: 'dungeon', view: 'terraria', chunked: true, hp: 6, solid: '#g',
@@ -849,7 +849,9 @@
   function tOpen() {
     var L = P.level0(), F = { x: 0, y: 0, fx: 1, fy: 0 }, i, e;
     L.ts = { hit: false, bar: false, gate: false }; L.kitF = F;
-    L.kit = NEU.kit ? NEU.kit.create({ F: F, box: { AX: 0, AY: 0, AW: TW * T, AH: TH * T }, noMelee: true, adapter: {
+    /* the tutorial's live cap: the template's 6 plus the Heart of Credit */
+    L.hp = NEU.boss && NEU.boss.withHeart ? NEU.boss.withHeart(6) : 6; P.hero().hp = L.hp;
+    L.kit = NEU.kit ? NEU.kit.create({ maxHp: L.hp, F: F, box: { AX: 0, AY: 0, AW: TW * T, AH: TH * T }, noMelee: true, adapter: {
       targets: tTargets, damage: tDamage, hurtPlayer: function (n) { P.hurt(n); } } }) : null;
     for (i = 0; i < L.entities.length; i++) { e = L.entities[i]; if (e.t === 'sign') e.lines = [TSIGN[e.key]()]; }
   }

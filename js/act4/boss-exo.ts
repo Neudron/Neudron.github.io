@@ -38,14 +38,14 @@
   var i, mode = 'select', sel = 0, phase = 0, acc = 0, fightFrame = 0;
   var initialId = null, compId = null, finId = null;
   var compSummoned = false, finSummoned = false, overdriveOpen = false;
-  var playerHp = 6, musicPhase = -1, kit = null, held = {}, god = false;
+  var playerHp = 6, playerMax = 6, musicPhase = -1, kit = null, held = {}, god = false;
   var gates = [], gateSeen = { a: 0, b: 0, c: 0 };
   var lastVuln = null, lastHud = null, hudTxt = '', capText = '', capT = 0;
   var state = {
     mode: 'select', primary: null, complement: null, final: null,
     phase: 1, hp: MAX, max: MAX, ratio: 1, attack: null, vents: false,
     vulnerable: false, telegraph: null, hazard: null, frame: 0, parallax: 0,
-    compRatio: 1, playerHp: 6, overdrive: false, gates: gates,
+    compRatio: 1, playerHp: 6, pmax: 6, overdrive: false, gates: gates,
     combo: null, comboTelegraph: null, comboHazard: null
   };
 
@@ -194,6 +194,7 @@
     state.parallax = REDUCE ? 0 : (fightFrame % 32);
     state.compRatio = compSummoned && compId ? mechs[compId].hp / mechs[compId].max : 1;
     state.playerHp = playerHp;
+    state.pmax = playerMax;
     state.overdrive = overdriveOpen;
     state.gates = gates;
     if (pickEl) pickEl.hidden = mode !== 'select';
@@ -219,7 +220,7 @@
     gateSeen.b = 0;
     gateSeen.c = 0;
     if (NEU.exoCombos) NEU.exoCombos.clear();
-    playerHp = B.playerHp(6);
+    playerHp = playerMax = B.playerHp(6);
     fightFrame = 0;
     acc = 0;
     for (n = 0; n < ORDER.length; n++) {
@@ -454,7 +455,7 @@
       paint.flushBatch();
       var pm = initialId && mechs[initialId];
       var hudOpts = { w: w, h: h, AY: box.AY, AH: box.AH, panelOnly: true,
-        hp: pm ? pm.hp : MAX, max: MAX, php: playerHp, pmax: 6, phase: phase || 1,
+        hp: pm ? pm.hp : MAX, max: MAX, php: playerHp, pmax: playerMax, phase: phase || 1,
         name: initialId ? LABEL[initialId] : 'exo mech' };
       if (NEU.danmaku && NEU.danmaku.hudPixi) NEU.danmaku.hudPixi(fore, F, hudOpts);
     } finally { ctx = saved; }

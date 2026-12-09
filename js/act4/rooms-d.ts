@@ -265,6 +265,18 @@
     setTimeout(waitShut, 120);
   }
   function shop(c) {
+    /* The required clear is persisted before the hand-over. A reload that finds all
+       three songs cleared but no axe (or no quest mark) finishes the hand-over first,
+       and never relaunches the duel. */
+    var R = NEU.merchantRewards;
+    if (R && NEU.save && R.songsCleared() >= 3) {
+      if (!NEU.save.has('axe')) {
+        c.leave();
+        if (NEU.shop) NEU.shop.handover('axe', function () { if (NEU.quest) NEU.quest.mark('a4_axe'); if (NEU.shop.offer) NEU.shop.offer(); });
+        return;
+      }
+      if (NEU.quest && !NEU.quest.has('a4_axe')) NEU.quest.mark('a4_axe');
+    }
     /* Third state. The axe was refused hours ago and the refusal was a
        person, not a price — so the way past it is also a person.
        After the fight the board stays open, recall included. */
@@ -289,6 +301,8 @@
        time the page loaded. The board opens on step 0 only until the
        flag is written. */
     if (NEU.shop) NEU.shop.open(NEU.save && NEU.save.flagged('shop_seen') ? 1 : 0);
+    /* a legacy axe or quest lands on the encore offer, once */
+    if (NEU.shop && NEU.shop.offer) NEU.shop.offer();
     if (NEU.save) NEU.save.flag('shop_seen', 1);
   }
 

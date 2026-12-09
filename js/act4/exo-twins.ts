@@ -245,7 +245,7 @@
     NEU.exo.hurtPlayer = function (n) {
       origHurt(n);
       var st = NEU.exo.state;
-      if (st.primary === 'twins' && st.frame === 0 && st.playerHp === 6) {
+      if (st.primary === 'twins' && st.frame === 0 && st.playerHp === st.pmax) {
         resetLocal();
         publish();
       }
