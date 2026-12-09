@@ -1172,53 +1172,53 @@
      C = max(2, round(2 * boxScale)) for hazards, heart, telegraphs, impacts. */
   function floor4(v) { return Math.floor(v / 4) * 4; }
   function geom() {
+    /* Design surface 1280x720, centred, scaled by k. Every anchor is the design anchor x k; sprites keep an
+       integer pitch P (~4k), so receptor pitch is 17P and the box side is floor4(392k). */
     var w = innerWidth, h = innerHeight, tall = h > w;
-    var P = Math.max(3, Math.min(6, Math.floor(h / 180)));
-    var baseline = h - 52 * P;
-    var boxSize = floor4(Math.max(64, Math.min(560, (2 * h) / 3, baseline - 8 - 6 * P)));
-    var boxX = Math.round((w - boxSize) / 2);
-    var boxY = Math.round(Math.max(6 * P, Math.min(baseline - 8 - boxSize, (6 * P + (baseline - 8 - boxSize)) / 2)));
-    var boxCx = boxX + (boxSize >> 1), boxCy = boxY + (boxSize >> 1);
+    var k = Math.min(w / 1280, h / 720);
+    var ox = (w - 1280 * k) / 2, oy = (h - 720 * k) / 2;
+    var X = function (v) { return Math.round(ox + v * k); }, Y = function (v) { return Math.round(oy + v * k); };
+    var R = function (v) { return Math.round(v * k); };
+    var P = Math.max(2, Math.min(6, Math.floor(4 * k + 1e-6)));
+    var boxSize = floor4(Math.min(560, Math.max(64, 392 * k)));   /* 560 is the largest box the fairness replays are tuned for */
+    var boxCx = X(650), boxCy = Y(348);
+    var boxX = boxCx - (boxSize >> 1), boxY = boxCy - (boxSize >> 1);
     var boxScale = boxSize / ARENA_SIZE;
     var C = Math.max(2, Math.round(2 * boxScale));
 
-    var who = [boxX - 46 * P, boxX + boxSize + 46 * P];
-    var pitch = 18 * P;
+    var who = [X(198), X(1070)];
+    var pitch = 17 * P;
     var colLeft = who[1] - 2 * pitch;
     var colRight = who[1] + 2 * pitch;
-    var mineX = colLeft + (P >> 1);
-    var head = baseline - 52 * P;
-    var strumY = head - N * P - 16;
+    var mineX = colLeft;
+    var strumY = Y(202) - ((N * P) >> 1);
+    var playerY = Y(438);
+    var baseline = Y(450) + 16 * P;             /* Merchant's feet are Y(450); the counter ends 16P below them */
+    var head = playerY - 52 * P;
     var noteStartY = h;
 
-    var bayX = mineX - P;
-    var bayW = 3 * pitch + N * P + 2 * P;
-    var dlgH = 20 * P;
-    var dlgBottom = 4 * P;
-    var dlgY = h - dlgBottom - dlgH;
-    var statusH = 18 * P;
-    var by = dlgY - 2 * P - statusH;
-    var hudX = Math.max(16, who[0] - 30 * P);
-    var hudRight = Math.max(hudX + 240, bayX - 3 * P);
-    var hudW = hudRight - hudX;
+    var dlgH = R(62), dlgY = Y(38), hudX = X(36), hudW = R(441);
+    var statusH = R(62), by = Y(624);
+    var bar = { x: X(34), y: by, w: R(672), h: statusH };
+    var tp = { x: X(16), y: Y(224), w: R(23), h: R(208) };
+    var ctr = { x: X(1190), y: Y(28), w: R(60), h: R(56) };
     var scoreY = by + Math.round(statusH * 0.68);
 
-    var popX = who[1];
-    var popY = Math.max(11 * P, strumY - 14 * P);
-    var chestX = who[1], chestY = baseline - 22 * P;
+    var popX = X(1140), popY = Y(146);
+    var chestX = who[1], chestY = playerY - 22 * P;
 
     return {
-      w: w, h: h, P: P, C: C, s: P, hs: P, pitch: pitch, pitchH: pitch,
+      w: w, h: h, P: P, C: C, k: k, ox: ox, oy: oy, s: P, hs: P, pitch: pitch, pitchH: pitch,
       colLeft: colLeft, colRight: colRight, noteStartY: noteStartY,
       hisX: who[0] - 2 * pitch, hisY: strumY, mineX: mineX, cx: who[1], strumY: strumY,
       baseline: baseline, stage: baseline, by: by, statusH: statusH, scoreY: scoreY,
-      hudX: hudX, hudW: hudW, dlgY: dlgY, dlgH: dlgH, bayX: bayX, bayW: bayW,
-      floor: h, battleTop: 6 * P, battleBottom: baseline, usableH: baseline - 6 * P,
+      hudX: hudX, hudW: hudW, dlgY: dlgY, dlgH: dlgH, bar: bar, tp: tp, ctr: ctr, playerY: playerY,
+      floor: h, battleTop: Y(0), battleBottom: baseline, usableH: baseline - Y(0),
       tall: tall, who: who, cs: P, head: head, popX: popX, popY: popY,
       chestX: chestX, chestY: chestY,
       boxX: boxX, boxY: boxY, boxSize: boxSize, boxCx: boxCx, boxCy: boxCy, boxScale: boxScale,
       arenaSize: ARENA_SIZE,
-      K: 1000 * PIXELS_PER_MS * SPEED[Math.min(round, SPEED.length - 1)]
+      K: 1000 * PIXELS_PER_MS * SPEED[Math.min(round, SPEED.length - 1)] * k
     };
   }
 
@@ -1443,7 +1443,7 @@
   var GRID_DRIFT = [10, 5.6];  /* logical px/s per layer, same in rhythm and soul phases */
   var stageCache: any = { key: '', wall: null, counter: null };
   function ensureStageBake(g) {
-    var key = g.w + '|' + g.h + '|' + g.P + '|' + (won ? 1 : 0);
+    var key = g.w + '|' + g.h + '|' + g.P + '|' + g.baseline + '|' + g.who[0] + '|' + (won ? 1 : 0);
     if (stageCache.key === key && stageCache.wall && stageCache.counter) return stageCache;
     var P = g.P, mx = g.who[0], base = g.baseline;
     var wall = mkc(g.w, g.h), wg = wall.getContext('2d');
@@ -1499,12 +1499,17 @@
     return stageCache;
   }
 
-  function stage(g) {
+  var gridT = 0, gridLast = -1;
+  function stage(g, frozen?) {
     var b = ensureStageBake(g);
     if (b.wall) ctx.drawImage(b.wall, 0, 0, g.w, g.h);
+    /* the wall clock only advances while the grid is moving: the box freezes it, then it resumes where it stopped */
+    var wall = performance.now() / 1000;
+    if (gridLast >= 0 && !frozen) gridT += Math.min(0.25, wall - gridLast);
+    gridLast = wall;
     /* Wall-clock drift: never touches song time, so the backdrop cannot change at phase handoffs.
        Drawn as rects (no texture upload); two layers like deltarunesim's vZ, second one half a cell off. */
-    var T = (window as any).__NEU_GRID_T != null ? (window as any).__NEU_GRID_T : performance.now() / 1000;
+    var T = (window as any).__NEU_GRID_T != null ? (window as any).__NEU_GRID_T : gridT;
     var P = g.P, cell = GRID_CELL * P, i, k, o;
     for (k = 1; k >= 0; k--) {
       o = (Math.floor((T * GRID_DRIFT[k]) % GRID_CELL) + (k ? GRID_CELL / 2 : 0)) % GRID_CELL * P;
@@ -1521,13 +1526,14 @@
   /* Merchant on the left (behind counter), Player on the right (facing left). */
   var INKC = '#12081E';
   function merchantState(sp, t) {
-    var mercHitA = S.mercHit === undefined ? 9 : t - S.mercHit;
-    var flinch = mercHitA < 0.3;
+    var mercHitA = hitAge(t);
+    var laugh = !won && mercHitA >= 0 && mercHitA < 0.75;
+    var flinch = false;
     var age = t - singAt[0], sing = age >= 0 && age < 0.18;
     var breath = !still() && beatFrac(sp) < 0.25 ? 1 : 0;
     var pose = 'idle', aimX = 0, aimY = 0;
     if (won) pose = 'slump';
-    else if (flinch) pose = 'flinch';
+    else if (laugh) pose = 'laugh';
     else if (S.wind > 0) {
       pose = 'raise' + S.brkI;
       if (pendingWave && pendingWave.hazards && pendingWave.hazards.length) {
@@ -1541,7 +1547,8 @@
     }
     return {
       pose: pose, breath: breath, sing: sing && !still(),
-      flinch: flinch, slump: won, glare: S.glare,
+      flinch: flinch, slump: won, glare: S.glare, laugh: laugh && !still(),
+      laughBob: laugh && !still() ? (Math.floor(mercHitA / 0.09) & 1) : 0,
       pattern: S.brkI, aimAngle: releaseAimAngle, aimX: aimX, aimY: aimY
     };
   }
@@ -1563,13 +1570,13 @@
     }
     MD.drawMerchant(ctx, mx, fy, P, {
       breath: mst.breath, sing: mst.sing, flinch: mst.flinch,
-      slump: mst.slump, glare: mst.glare, pupilX: mp.px, pupilY: mp.py
+      slump: mst.slump, glare: mst.glare, laugh: mst.laugh || mst.pose === 'laugh', laughBob: mst.laughBob, pupilX: mp.px, pupilY: mp.py
     });
   }
   function drawPlayerLayer(g, t) {
     var A = art(), P = g.P, MD = NEU.merchantDuel;
-    var px = g.who[1], py = g.baseline;
-    var mercHitA = S.mercHit === undefined ? 9 : t - S.mercHit;
+    var px = g.who[1], py = g.playerY;
+    var mercHitA = hitAge(t);
     var frameName = won ? 'victory' : mercHitA < 0.3 ? 'hurt' : S.mode === 'break' ? 'guard' : 'idle';
     var spr = A.player && A.player[frameName];
     if (spr) {
@@ -1592,7 +1599,7 @@
     var g = geom(), MD = NEU.merchantDuel;
     if (!MD) return { hasPoseAnchors: false };
     var A = art();
-    var poses = ['idle', 'call0', 'call1', 'call2', 'call3', 'raise0', 'raise1', 'raise2', 'raise3', 'release', 'flinch', 'slump'];
+    var poses = ['idle', 'call0', 'call1', 'call2', 'call3', 'raise0', 'raise1', 'raise2', 'raise3', 'release', 'flinch', 'laugh', 'slump'];
     var maxDisp = 0;
     for (var i = 0; i < poses.length; i++) {
       var mp = MD.merchantPose({ pose: poses[i], breath: 0, pattern: 0 });
@@ -1602,7 +1609,7 @@
     for (var j = 0; j < pFrames.length; j++) {
       if (!A.player || !A.player[pFrames[j]] || A.player[pFrames[j]].height !== 52) maxDisp = 999;
     }
-    return { hasPoseAnchors: true, maxDisp: maxDisp, merchantY: g.baseline, playerY: g.baseline };
+    return { hasPoseAnchors: true, maxDisp: maxDisp, merchantY: g.baseline, playerY: g.playerY };
   }
 
   /* hazards and chart items are authored as grids, outlined with INK, and
@@ -2016,534 +2023,233 @@
     'Cross through the green wall gap.'
   ];
 
-  /* Top Status Console: 3 structured Deltarune zones (Portrait + HP | Round & Sec Pips | Score, Acc & Streak). */
-  function healthBar(g, t?) {
-    var bx = g.hudX, by = g.by, pw = g.hudW, ph = g.statusH, P = g.P;
-    var F = hudFonts(P), u = F.u;
-    var A = art(), hp = Math.max(0, Math.min(1, S.health / HEALTH_MAX));
-    var nowT = t === undefined ? now() : t;
-    var hurt = S.mercHit !== undefined && (nowT - S.mercHit) >= 0 && (nowT - S.mercHit) < 0.3;
-    var lowHp = hp <= 0.25;
-
-    battlePanel(bx, by, pw, ph, {
-      u: u,
-      brass: true,
-      topCol: hurt ? '#E04A6B' : '#A88EC2',
-      botCol: hurt ? '#8A2038' : '#685082'
-    });
-
-    var z1W = Math.round(pw * 0.45);
-    var z2W = Math.round(pw * 0.27);
-    var z2X = bx + z1W;
-    var z3X = z2X + z2W;
-    var z3W = pw - z1W - z2W;
-
-    pxHudDivider(z2X, by + 3 * P, by + ph - 3 * P, u);
-    pxHudDivider(z3X, by + 3 * P, by + ph - 3 * P, u);
-
-    var pad = 3 * P;
-    var row1Y = by + Math.round(ph * 0.33);
-    var row2Y = by + Math.round(ph * 0.70);
-
-    /* Zone 1: Framed player portrait + beveled HP bar */
-    var slotW = 13 * P, slotH = 12 * P;
-    var slotX = bx + pad, slotY = by + ((ph - slotH) >> 1);
-    var headScale = Math.max(1, P - (P >= 6 ? 1 : 0));
-    if (A.head && A.head.width * P <= slotW - 2 * u) headScale = P;
-    pxPortraitSlot(
-      slotX, slotY, slotW, slotH, u, A.head, headScale,
-      hurt ? '#FF8CA3' : lowHp ? '#E4C46A' : '#967CB2',
-      hurt ? '#8A2038' : '#4E3B66',
-      hurt ? '#2B101C' : '#171122'
-    );
-
-    var barX = slotX + slotW + 3 * P;
-    var barW = Math.max(72, z2X - pad - barX);
-    var barH = 4 * P;
-    var barY = row2Y - (barH >> 1);
-
-    text('HP', barX, row1Y, F.sm, '#FFE35A', 'left');
-    if (lowHp) {
-      pxPill(barX + 7 * P, row1Y - Math.round(2.2 * P), 13 * P, Math.round(4.4 * P), '#3B1120', '#E04A6B', 'LOW!', '#FFB0C0', F.sm);
+  /* ── Merchant HUD: bare receptors, a TP strip, one style bar, a dialogue lozenge, the song counter ──
+     Every painter reads a design-space rect from geom() (design 1280x720 x k), so nothing here moves with a shake. */
+  var HIT_NONE = 9;                        /* S.mercHit's resting stamp: not a hit */
+  var lossFx: any = null, lastPct = -1, fullUntil = -9, overAt = -9, hitSeen: any = null;
+  var pressAt = [-1, -1, -1, -1], popShown: any = null, popSeen = -1;
+  var GRADE_COL = { 'D': '#E04A6B', 'C': '#C8B6D8', 'B': '#4AC2E0', 'A': '#7BE38A', 'S': '#FFD34E', 'S+': '#FF9A3D' };
+  var ATLAS_FRAME = 0.055;                 /* s per frame of the two-frame press and confirm actions */
+  function stylePctNow() { return S.stylePct != null ? S.stylePct : Math.max(0, S.health * 50); }
+  function tpNow() { return Math.max(0, Math.min(100, Math.round(S.tp || 0))); }
+  function gradeOf(p) { return p >= 400 ? 'S+' : p >= 300 ? 'S' : p >= 200 ? 'A' : p >= 100 ? 'B' : p >= 50 ? 'C' : 'D'; }
+  function clamp01(u) { return u < 0 ? 0 : u > 1 ? 1 : u; }
+  function easeOut3(u) { return 1 - Math.pow(1 - clamp01(u), 3); }
+  function easeIO(u) { u = clamp01(u); return u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2; }
+  /* an accepted soul contact; D may publish S.hitAt, otherwise soulHit's stamp is the event */
+  function hitStamp() { var h = S.hitAt !== undefined ? S.hitAt : S.mercHit; return h === undefined || h === HIT_NONE ? null : h; }
+  function hitAge(t) { var h = hitStamp(); return h === null ? 9 : t - h; }
+  /* one laugh per accepted contact; the first look at a run only records the stamp */
+  function observeHit() {
+    var h = hitStamp();
+    if (hitSeen === null) { hitSeen = h === null ? -1 : h; return; }
+    if (h !== null && h !== hitSeen) { hitSeen = h; if (NEU.rhythm && NEU.rhythm.playChuckle) NEU.rhythm.playChuckle(); }
+  }
+  function shakeScale() { var st = NEU.settings; return st && st.shake ? 0 : st && typeof st.shakePct === 'number' ? st.shakePct / 100 : 1; }
+  function flashOff() { return !!((NEU.juice && NEU.juice.noFlash) || (NEU.settings && (NEU.settings.flash || NEU.settings.photosensitive))); }
+  function textScale() { var c = document.documentElement.classList; return c.contains('text-xl') ? 1.5 : c.contains('text-lg') ? 1.25 : 1; }
+  function gilt() { return !!(NEU.merchantRewards && NEU.merchantRewards.trim && NEU.merchantRewards.trim() === 'gilt'); }
+  /* a row-sliced solid: left/right edge as a function of the row, for tapers and diamonds */
+  function slab(x, y, h, step, edges, col) {
+    ctx.fillStyle = col;
+    for (var yy = 0; yy < h; yy += step) {
+      var e = edges(yy + (step >> 1)), hh = Math.min(step, h - yy);
+      if (e[1] > e[0]) ctx.fillRect(Math.round(x + e[0]), y + yy, Math.round(e[1] - e[0]), hh);
     }
-    text(Math.round(hp * 100) + '%', barX + barW, row1Y, F.lg, lowHp ? '#FF8CA3' : '#F5E9E0', 'right');
+  }
+  function diamond(cx, cy, r, col) {
+    var st = Math.max(2, r >> 3);
+    slab(cx - r, cy - r, 2 * r, st, function (yy) { var d = Math.abs(yy - r); return [d, 2 * r - d]; }, col);
+  }
 
-    /* Outer HP casing + recessed track + quarter ticks */
-    ctx.fillStyle = '#07050A';
-    ctx.fillRect(barX - u, barY - u, barW + 2 * u, barH + 2 * u);
-    ctx.fillStyle = lowHp ? '#8A3048' : '#6A5284';
-    ctx.fillRect(barX - 1, barY - 1, barW + 2, barH + 2);
-    ctx.fillStyle = '#20122C';
-    ctx.fillRect(barX, barY, barW, barH);
-    ctx.fillStyle = '#352046';
-    for (var qt = 1; qt <= 3; qt++) {
-      ctx.fillRect(barX + Math.round((barW * qt) / 4), barY + barH - Math.max(2, P), u, Math.max(2, P));
+  /* far-left TP strip: dark maroon track, orange fill growing up, pale edge at the boundary */
+  function drawTP(g, t) {
+    var T = g.tp, k = g.k, tp = tpNow(), st = Math.max(2, Math.round(2 * k)), b = Math.max(2, Math.round(2 * k));
+    var wAt = function (yy) { return T.w * (1 - 0.22 * Math.max(0, Math.min(T.h, yy)) / T.h); };
+    var fillH = Math.round(T.h * tp / 100), edgeY = T.h - fillH;
+    slab(T.x - b, T.y - b, T.h + 2 * b, st, function (yy) { return [0, wAt(yy - b) + 2 * b]; }, '#1A0508');
+    slab(T.x, T.y, T.h, st, function (yy) { return [0, wAt(yy)]; }, '#5C1018');
+    if (fillH > 0) {
+      slab(T.x, T.y + edgeY, fillH, st, function (yy) { return [0, wAt(edgeY + yy)]; }, '#F5A03C');
+      slab(T.x + Math.round(2 * k), T.y + edgeY, fillH, st, function (yy) { return [0, Math.max(2, Math.round(4 * k))]; }, '#FFC775');
+      slab(T.x, T.y + edgeY, Math.max(2, Math.round(2 * k)), 1, function (yy) { return [0, wAt(edgeY)]; }, '#FFE9C2');
     }
-
-    var fill = Math.round(barW * hp);
-    if (fill > 0) {
-      var hiH = Math.max(2, P);
-      var shH = Math.max(2, P >> 1);
-      ctx.fillStyle = lowHp ? '#E04A6B' : '#A85CC8';
-      ctx.fillRect(barX, barY, fill, barH);
-      ctx.fillStyle = lowHp ? '#FFA3B5' : '#DEA6F7';
-      ctx.fillRect(barX, barY, fill, hiH);
-      ctx.fillStyle = lowHp ? '#8A1E38' : '#692F85';
-      ctx.fillRect(barX, barY + barH - shH, fill, shH);
-      if (fill >= u) {
-        ctx.fillStyle = lowHp ? '#FFD6DF' : '#F5DEFF';
-        ctx.fillRect(barX + fill - u, barY, u, barH - shH);
-      }
-    }
-    if (S.drainFrom !== S.drainTo) {
-      var chip = Math.max(0, 1 - (performance.now() - S.drainT) / (DRAIN_T * 1000));
-      if (chip === 0) S.drainFrom = S.drainTo;
-      var drainW = Math.max(0, Math.round(barW * S.drainFrom) - fill);
-      if (drainW > 0) {
-        ctx.globalAlpha = chip;
-        ctx.fillStyle = '#FFF1D6';
-        ctx.fillRect(barX + fill, barY, drainW, barH);
-        ctx.globalAlpha = 1;
-      }
-    }
-
-    /* Zone 2: Round & Section / Wave tracker with pixel pips */
-    var z2L = z2X + pad, z2R = z3X - pad;
-    var rndTitle = (z2W < 185 ? 'RND ' : 'ROUND ') + (round + 1) + '/' + CHARTS.length;
-    text(rndTitle, z2L, row1Y, F.sm, round === CHARTS.length - 1 ? '#FFE35A' : '#F5E9E0', 'left');
-
-    var pipS = 3 * P, pipGap = Math.max(3, P + 1);
-    var rndTotalW = CHARTS.length * pipS + (CHARTS.length - 1) * pipGap;
-    var rpX0 = z2R - rndTotalW;
-    for (var ri2 = 0; ri2 < CHARTS.length; ri2++) {
-      var rpx = rpX0 + ri2 * (pipS + pipGap), rpy = row1Y - (pipS >> 1);
-      ctx.fillStyle = '#07050A';
-      ctx.fillRect(rpx - 1, rpy - 1, pipS + 2, pipS + 2);
-      if (ri2 < round) {
-        ctx.fillStyle = '#B88D38'; ctx.fillRect(rpx, rpy, pipS, pipS);
-        ctx.fillStyle = '#E4C46A'; ctx.fillRect(rpx, rpy, pipS, u);
-      } else if (ri2 === round) {
-        ctx.fillStyle = '#E4C46A'; ctx.fillRect(rpx, rpy, pipS, pipS);
-        ctx.fillStyle = '#FFF3B8'; ctx.fillRect(rpx, rpy, pipS, u);
-      } else {
-        ctx.fillStyle = '#21182E'; ctx.fillRect(rpx, rpy, pipS, pipS);
-        ctx.fillStyle = '#5B4672'; ctx.fillRect(rpx, rpy, pipS, 1);
-      }
-    }
-
-    var inSoul = S.mode === 'break' && S.brkI >= 0;
-    var activeSec = inSoul ? S.brkI : S.section;
-    var secTitle = (inSoul ? 'ATK ' : 'SEC ') + (activeSec + 1) + '/' + SECTIONS;
-    text(secTitle, z2L, row2Y, F.sm, inSoul ? '#FFE35A' : '#D7C8DF', 'left');
-
-    var spW = Math.max(6, Math.round(2.5 * P)), spH = Math.max(6, Math.round(2.5 * P)), spGap = Math.max(2, P);
-    var secTotalW = SECTIONS * spW + (SECTIONS - 1) * spGap;
-    var spX0 = z2R - secTotalW;
-    for (var si = 0; si < SECTIONS; si++) {
-      var spx = spX0 + si * (spW + spGap), spy = row2Y - (spH >> 1);
-      ctx.fillStyle = '#07050A';
-      ctx.fillRect(spx - 1, spy - 1, spW + 2, spH + 2);
-      if (si < activeSec) {
-        ctx.fillStyle = '#7E5296'; ctx.fillRect(spx, spy, spW, spH);
-      } else if (si === activeSec) {
-        ctx.fillStyle = inSoul ? '#FFE35A' : '#D59BF0'; ctx.fillRect(spx, spy, spW, spH);
-        ctx.fillStyle = '#FFFFFF'; ctx.fillRect(spx, spy, spW, Math.max(1, u - 1));
-      } else {
-        ctx.fillStyle = '#21182E'; ctx.fillRect(spx, spy, spW, spH);
-        ctx.fillStyle = '#5B4672'; ctx.fillRect(spx, spy, spW, 1);
-      }
-    }
-
-    /* Zone 3: Score, Accuracy & Streak / Danger badge */
-    var z3L = z3X + pad, z3R = bx + pw - pad;
-    text('SCORE', z3L, row1Y, F.sm, '#C8B6D8', 'left');
-    text(String(Math.floor(S.score)), z3R, row1Y, F.lg, S.combo >= 10 ? '#FFE35A' : '#F5E9E0', 'right');
-
-    var accText = (z3W < 190 ? '' : 'ACC ') + (S.acc * 100).toFixed(1) + '%';
-    text(accText, z3L, row2Y, F.sm, '#D7C8DF', 'left');
-
-    var pillW = Math.min(Math.round(z3W * 0.44), 22 * P), pillH = Math.round(4.6 * P);
-    var pillX = z3R - pillW, pillY = row2Y - (pillH >> 1);
-    if (S.consecMiss >= 2) {
-      pxPill(pillX, pillY, pillW, pillH, '#3B1120', '#E04A6B', 'MISS ' + S.consecMiss + '/5', '#FFB0C0', F.sm);
-    } else if (S.combo >= 10) {
-      pxPill(pillX, pillY, pillW, pillH, '#2E2210', '#E4C46A', 'x' + S.combo, '#FFE35A', F.sm);
-    } else if (S.combo >= 2) {
-      pxPill(pillX, pillY, pillW, pillH, '#13291E', '#7BE38A', 'x' + S.combo, '#C9F7D0', F.sm);
-    } else {
-      var idleBadge = S.judged ? (rankOf() || 'x0') : 'READY';
-      pxPill(pillX, pillY, pillW, pillH, '#1B1426', '#5E4874', idleBadge, '#D7C8DF', F.sm);
+    var tx = T.x + T.w + Math.round(8 * k), amber = '#FFC775';
+    text('TP', tx, T.y + Math.round(14 * k), Math.round(20 * k), amber, 'left');
+    text(String(tp), tx, T.y + Math.round(48 * k), Math.round(34 * k), tp >= 100 ? '#FFE9C2' : '#F5E9E0', 'left');
+    text('%', tx, T.y + Math.round(80 * k), Math.round(22 * k), amber, 'left');
+    if (S.castReady) {            /* readiness is a marker AND words, and only while a cast is possible */
+      diamond(T.x + (T.w >> 1), T.y - Math.round(18 * k), Math.max(4, Math.round(7 * k)), '#FFD34E');
+      text('[' + (S.castKey || 'C') + '] CAST', T.x, T.y + T.h + Math.round(22 * k), Math.round(15 * k), '#FFD34E', 'left');
     }
   }
 
-  /* Bottom Battle Box: Merchant Portrait + Taunt + Call/Echo Metronome (Rhythm)
-     OR Soul Crest + Attack Pattern Banner + Segmented Wave Timer (Soul). */
-  function dialogueAndTactics(g, sp, t) {
-    var bx = g.hudX, dy = g.dlgY, pw = g.hudW, ph = g.dlgH, P = g.P;
-    var F = hudFonts(P), u = F.u;
-    var A = art();
-    var pad = 3 * P;
-    var slotW = 13 * P, slotH = 14 * P;
-    var slotX = bx + pad, slotY = dy + ((ph - slotH) >> 1);
-    var contentX = slotX + slotW + 3 * P;
-    var rightX = bx + pw - pad;
-    var row1Y = dy + Math.round(ph * 0.30);
-    var row2Y = dy + Math.round(ph * 0.69);
-
-    if (S.mode === 'break') {
-      var idx = Math.max(0, Math.min(PAT_NAME.length - 1, S.brkI >= 0 ? S.brkI : 0));
-      var patCol = PAT_COL[idx];
-      battlePanel(bx, dy, pw, ph, {
-        u: u,
-        brass: true,
-        topCol: '#D6B25E',
-        botCol: '#8A6828',
-        headerH: Math.round(ph * 0.44),
-        headerCol: '#17121E'
-      });
-
-      var heartScale = Math.max(1, P - (P >= 6 ? 1 : 0));
-      if (A.soulIcon && A.soulIcon.width * P <= slotW - 2 * u) heartScale = P;
-      pxPortraitSlot(slotX, slotY, slotW, slotH, u, A.soulIcon, heartScale, patCol, '#6A3852', '#1C101A');
-
-      pxDiamond(contentX + u, row1Y, u, patCol);
-      var titleStr = (pw < 660 ? 'ATTACK: ' : 'SOUL ATTACK  ·  ') + PAT_NAME[idx].toUpperCase();
-      text(titleStr, contentX + 4 * u + 4, row1Y, F.sm, '#FFE35A', 'left');
-
-      /* Segmented 10-pip wave survival timer on top-right */
-      var elapsed = S.brk === 'in' ? 0 : S.brk === 'out' ? DODGE : Math.max(0, Math.min(DODGE, sp - BREAK_AT[idx]));
-      var remFrac = Math.max(0, Math.min(1, 1 - elapsed / DODGE));
-      var timeTag = S.brk === 'in' ? 'BRACE' : S.brk === 'out' ? 'CLEAR' : Math.max(1, Math.ceil(DODGE - elapsed)) + 'S';
-      text(timeTag, rightX, row1Y, F.sm, '#F5E9E0', 'right');
-
-      var segN = 10, segW = 2 * P, segH = Math.round(2.4 * P), segGap = Math.max(2, P >> 1);
-      var segTotalW = segN * segW + (segN - 1) * segGap;
-      var segX0 = rightX - Math.round(F.sm * 3.8) - segTotalW;
-      var litSegs = Math.ceil(remFrac * segN);
-      for (var k = 0; k < segN; k++) {
-        var sx = segX0 + k * (segW + segGap), sy = row1Y - (segH >> 1);
-        ctx.fillStyle = '#07050A';
-        ctx.fillRect(sx - 1, sy - 1, segW + 2, segH + 2);
-        if (k < litSegs) {
-          ctx.fillStyle = patCol; ctx.fillRect(sx, sy, segW, segH);
-          ctx.fillStyle = '#FFF3DC'; ctx.fillRect(sx, sy, segW, Math.max(1, u - 1));
-        } else {
-          ctx.fillStyle = '#20182C'; ctx.fillRect(sx, sy, segW, segH);
-        }
-      }
-
-      pxAsterisk(contentX + 2 * u, row2Y, Math.max(1, u - 1), '#FFE35A');
-      var hint = pw < 680 ? SOUL_HINTS_SHORT[idx] : SOUL_HINTS[idx];
-      text(hint, contentX + 5 * u + 6, row2Y, F.md, '#F5E9E0', 'left');
-      return;
+  /* bottom style bar: one track, the grade in the leading diamond, five banked notches */
+  function drawStyleBar(g, t) {
+    var B = g.bar, k = g.k, pct = Math.max(0, Math.min(500, stylePctNow()));
+    var ha = hitAge(t), sx = 0, i;
+    if (ha >= 0 && ha < 0.19) {
+      var kick = ha < 0.04 ? 12 : ha < 0.085 ? -10 : ha < 0.135 ? 7 : -4;
+      sx = Math.round(kick * k * shakeScale());
     }
-
-    /* Rhythm phase dialogue box */
-    var merchSing = (t - singAt[0]) >= 0 && (t - singAt[0]) < 0.24;
-    battlePanel(bx, dy, pw, ph, {
-      u: u,
-      brass: true,
-      topCol: S.glare ? '#E04A6B' : '#A88EC2',
-      botCol: S.glare ? '#8A2038' : '#685082',
-      headerH: Math.round(ph * 0.44),
-      headerCol: '#140F1D'
-    });
-
-    var mSpr = S.glare ? A.merchGlare : A.merchHead;
-    var mScale = Math.max(1, P - 1);
-    if (mSpr && mSpr.width * P <= slotW - 2 * u && mSpr.height * P <= slotH - 2 * u) mScale = P;
-    pxPortraitSlot(
-      slotX, slotY, slotW, slotH, u, mSpr, mScale,
-      S.glare ? '#FF8CA3' : merchSing ? '#FFE35A' : '#C8A04A',
-      S.glare ? '#8A2038' : '#5E4622',
-      S.glare ? '#26101B' : '#181222'
-    );
-
-    pxDiamond(contentX + u, row1Y, u, S.glare ? '#FF8CA3' : '#E4C46A');
-    text(S.glare ? 'MERCHANT  ·  GLARING' : 'MERCHANT', contentX + 4 * u + 4, row1Y, F.sm, S.glare ? '#FF8CA3' : '#E4C46A', 'left');
-
-    /* 4-beat pixel metronome + call/echo turn cue on top-right */
-    var mPipS = Math.max(5, 2 * P), mGap = Math.max(3, P);
-    var mTotalW = 4 * mPipS + 3 * mGap;
-    var mX0 = rightX - mTotalW;
-    var curBeat = sp >= -4 * beatLen(sp) ? (((Math.floor(beatNum(sp) + 1e-6) % 4) + 4) % 4) : -1;
-    for (var bi = 0; bi < 4; bi++) {
-      var mx2 = mX0 + bi * (mPipS + mGap), my2 = row1Y - (mPipS >> 1);
-      ctx.fillStyle = '#07050A';
-      ctx.fillRect(mx2 - 1, my2 - 1, mPipS + 2, mPipS + 2);
-      if (bi === curBeat && !S.paused) {
-        ctx.fillStyle = bi === 0 ? '#FFE35A' : '#D59BF0';
-        ctx.fillRect(mx2, my2, mPipS, mPipS);
-        ctx.fillStyle = '#FFFFFF';
-        ctx.fillRect(mx2, my2, mPipS, 1);
-      } else {
-        ctx.fillStyle = '#221930';
-        ctx.fillRect(mx2, my2, mPipS, mPipS);
+    if (lastPct >= 0 && pct < lastPct - 0.001 && lastPct - pct <= 40) {
+      lossFx = { from: lossFx && t - lossFx.at < 0.2 ? Math.max(lossFx.from, lastPct) : lastPct, to: pct, at: t, hit: ha < 0.2 };
+    }
+    if (pct % 100 === 0 && pct > 0 && pct > lastPct && lastPct >= 0) fullUntil = t + 0.12;
+    lastPct = pct;
+    var blast = t - overAt < 0.5;
+    var shown = blast ? 500 : pct, tier = Math.min(5, Math.floor(shown / 100));
+    var frac = (blast || t < fullUntil || shown >= 500) ? 1 : (shown - tier * 100) / 100;
+    var grade = gradeOf(shown), col = GRADE_COL[grade], trim = gilt() ? '#E4C46A' : '#8A7BA8';
+    var x0 = B.x + sx, y0 = B.y, w = B.w, h = B.h, c = Math.max(3, Math.round(6 * k));
+    /* plate with chamfered corners */
+    ctx.fillStyle = '#07050A'; ctx.fillRect(x0 + c, y0, w - 2 * c, h); ctx.fillRect(x0, y0 + c, w, h - 2 * c);
+    ctx.fillStyle = trim; ctx.fillRect(x0 + c, y0 + 1, w - 2 * c, 2); ctx.fillRect(x0 + c, y0 + h - 3, w - 2 * c, 2);
+    ctx.fillRect(x0 + 1, y0 + c, 2, h - 2 * c); ctx.fillRect(x0 + w - 3, y0 + c, 2, h - 2 * c);
+    ctx.fillStyle = '#161022'; ctx.fillRect(x0 + c, y0 + 3, w - 2 * c, h - 6); ctx.fillRect(x0 + 3, y0 + c, w - 6, h - 2 * c);
+    /* leading diamond: the live grade */
+    var dr = Math.round(24 * k), dcx = x0 + Math.round(32 * k), dcy = y0 + (h >> 1);
+    diamond(dcx, dcy, dr + 3, '#07050A'); diamond(dcx, dcy, dr, trim); diamond(dcx, dcy, dr - 3, '#1B1226'); diamond(dcx, dcy, dr - 6, col);
+    if (gilt()) { var sd = Math.max(2, Math.round(3 * k)); ctx.fillStyle = '#FFF2C4'; ctx.fillRect(dcx - (sd >> 1), dcy - dr - sd, sd, sd); ctx.fillRect(dcx - (sd >> 1), dcy + dr, sd, sd); }
+    text(grade, dcx, dcy, Math.round((grade === 'S+' ? 20 : 26) * k), '#120F18');
+    /* label, absolute value */
+    var lx = x0 + Math.round(68 * k), rx = x0 + w - Math.round(22 * k);
+    text('STYLE', lx, y0 + Math.round(14 * k), Math.round(14 * k), '#C8B6D8', 'left');
+    text(Math.round(shown) + '%', rx, y0 + Math.round(14 * k), Math.round(18 * k), '#F5E9E0', 'right');
+    /* track */
+    var tx = lx, ty = y0 + Math.round(25 * k), tw = rx - lx, th = Math.max(8, Math.round(18 * k));
+    ctx.fillStyle = '#07050A'; ctx.fillRect(tx - 2, ty - 2, tw + 4, th + 4);
+    ctx.fillStyle = '#2A1D3A'; ctx.fillRect(tx, ty, tw, th);
+    var fw = Math.round(tw * frac);
+    if (fw > 0) {
+      ctx.fillStyle = col; ctx.fillRect(tx, ty, fw, th);
+      ctx.fillStyle = '#FFFFFF'; ctx.globalAlpha = 0.35; ctx.fillRect(tx, ty, fw, Math.max(2, th >> 2)); ctx.globalAlpha = 1;
+    }
+    /* what was just lost: white glint 35 ms, red 100 ms, then the pale ghost settles by 550 ms */
+    if (lossFx) {
+      var la = t - lossFx.at;
+      if (la > 0.55 || la < 0) lossFx = null;
+      else {
+        var tierTo = Math.min(5, Math.floor(lossFx.to / 100));
+        var lo = (lossFx.to - tierTo * 100) / 100, hi = Math.floor(lossFx.from / 100) > tierTo ? 1 : (lossFx.from - tierTo * 100) / 100;
+        var lxp = tx + Math.round(tw * lo), lwp = Math.max(3, Math.round(tw * (hi - lo)));
+        if (la < 0.035) { ctx.fillStyle = '#FFFFFF'; ctx.fillRect(lxp, ty - 2, lwp, th + 4); }
+        else if (la < 0.135) { ctx.fillStyle = '#FF3B4E'; ctx.fillRect(lxp, ty, lwp, th); }
+        else { ctx.globalAlpha = 1 - (la - 0.135) / 0.415; ctx.fillStyle = '#FFF1D6'; ctx.fillRect(lxp, ty, lwp, th); ctx.globalAlpha = 1; }
+        if ((flashOff() || shakeScale() === 0) && lossFx.hit) text('-' + Math.round(lossFx.from - lossFx.to), rx - Math.round(76 * k), y0 + Math.round(14 * k), Math.round(18 * k), '#FF8CA3', 'right');
       }
     }
-
-    var bl = beatLen(sp);
-    var yourTurn = false;
-    if (sp >= 0) {
-      for (var ni = 0; ni < notes.length; ni++) {
-        var nn = notes[ni];
-        if (nn.mine && !nn.done && !nn.kind && nn.t >= sp - 0.16 && nn.t <= sp + 1.8 * bl) { yourTurn = true; break; }
-      }
+    /* five fixed notches: one lights per completed 100-point tier */
+    var ns = Math.max(4, Math.round(8 * k)), ny = y0 + Math.round(48 * k);
+    for (i = 0; i < 5; i++) {
+      var nx = tx + Math.round(tw * (i + 0.5) / 5) - (ns >> 1), lit = shown >= (i + 1) * 100 && !(t < fullUntil && shown === (i + 1) * 100);
+      ctx.fillStyle = '#07050A'; ctx.fillRect(nx - 1, ny - 1, ns + 2, ns + 2);
+      ctx.fillStyle = lit ? '#FFD34E' : '#2A1D3A'; ctx.fillRect(nx, ny, ns, ns);
     }
-    var cueStr = S.mode === 'intro' ? 'PRELUDE · [Z] SKIP'
-      : sp < 0 ? 'GET READY'
-      : yourTurn ? 'YOUR ECHO'
-      : (t - singAt[0] >= 0 && t - singAt[0] < 0.55) ? 'HIS CALL'
-      : 'CALL & ECHO';
-    var cueCol = yourTurn ? '#DEA6F7' : (cueStr === 'HIS CALL' || sp < 0) ? '#FFE35A' : '#C8B6D8';
-    text(cueStr, mX0 - 3 * P, row1Y, F.sm, cueCol, 'right');
-
-    pxAsterisk(contentX + 2 * u, row2Y, Math.max(1, u - 1), '#FFE35A');
-    var lineStr = S.taunt || (TAUNT[round] && TAUNT[round][0]) || '';
-    text(lineStr, contentX + 5 * u + 6, row2Y, F.md, '#F5E9E0', 'left');
   }
 
-  /* Right-hand bay in Rhythm Phase: recessed 4-lane note chute aligned under the 4 receptors,
-     drawn BEFORE scrolling notes so notes glide over the tracks with 100% visibility. */
-  function drawRhythmLaneWell(g, t, held) {
-    if (won || S.arrowA <= 0.001) return;
-    var bx = g.bayX, by = g.by, bw = g.bayW, bh = (g.dlgY + g.dlgH) - g.by, P = g.P;
-    var F = hudFonts(P), u = F.u;
-    var KEY_LET = ['A', 'S', 'W', 'D'];
-
-    ctx.globalAlpha = S.arrowA;
-    ctx.fillStyle = '#0A080F';
-    ctx.fillRect(bx, by, bw, bh);
-
-    /* Subtle top threshold rule (open chute entry) + solid side & bottom rails */
-    ctx.fillStyle = '#241B33';
-    ctx.fillRect(bx, by, bw, u);
-    ctx.fillStyle = '#9A7FB4';
-    ctx.fillRect(bx, by, u, bh);
-    ctx.fillRect(bx, by, 4 * P, u);
-    ctx.fillRect(bx + bw - 4 * P, by, 4 * P, u);
-    ctx.fillStyle = '#685082';
-    ctx.fillRect(bx + bw - u, by, u, bh);
-    ctx.fillRect(bx, by + bh - u, bw, u);
-
-    /* Brass top & bottom clasps aligning horizon with Status Console */
-    var cl = 3 * u;
-    ctx.fillStyle = '#E4C46A';
-    ctx.fillRect(bx, by, cl, u); ctx.fillRect(bx, by, u, cl);
-    ctx.fillRect(bx + bw - cl, by, cl, u); ctx.fillRect(bx + bw - u, by, u, cl);
-    ctx.fillRect(bx, by + bh - u, cl, u); ctx.fillRect(bx, by + bh - cl, u, cl);
-    ctx.fillRect(bx + bw - cl, by + bh - u, cl, u); ctx.fillRect(bx + bw - u, by + bh - cl, u, cl);
-    ctx.fillStyle = '#FFE88A';
-    ctx.fillRect(bx, by, u, u);
-    ctx.fillRect(bx + bw - u, by, u, u);
-    ctx.fillRect(bx, by + bh - u, u, u);
-    ctx.fillRect(bx + bw - u, by + bh - u, u, u);
-
-    /* Four recessed lane guides + fretboard ticks + reactive bottom keycap sockets */
-    var keyH = 6 * P, keyY = by + bh - keyH - 2 * P;
-    for (var l = 0; l < 4; l++) {
-      var lx = g.mineX + l * g.pitch, lw = N * P, lcx = lx + (lw >> 1);
-      var active = !!((t - confirmAt[1][l] >= 0 && t - confirmAt[1][l] < 0.1) || held[l] || keys[LANES[l]]);
-
-      ctx.fillStyle = active ? '#1C132A' : '#110D19';
-      ctx.fillRect(lx + P, by + u + 2, lw - 2 * P, keyY - (by + u + 4));
-      ctx.fillStyle = active ? LANECOL[l] : '#241B34';
-      ctx.fillRect(lcx - (u >> 1), by + 2 * P, u, keyY - (by + 3 * P));
-      for (var ty2 = by + 5 * P; ty2 < keyY - 3 * P; ty2 += 6 * P) {
-        ctx.fillStyle = active ? DARK[l] : '#1D152B';
-        ctx.fillRect(lcx - 2 * P, ty2, 4 * P, 1);
+  /* 500%: the bar bursts. Gated by the user's flash, particle and motion settings independently. */
+  function drawOvercharge(g, t, pct) {
+    if (overAt < 0 && pct >= 500) overAt = t;
+    if (overAt < 0) return;
+    var age = t - overAt;
+    if (age > 1.2) { if (pct < 500) overAt = -9; return; }
+    var B = g.bar, k = g.k, cx = B.x + (B.w >> 1), cy = B.y + (B.h >> 1), i;
+    if (!still() && !(NEU.settings && NEU.settings.particles)) {
+      var cap = NEU.settings && NEU.settings.particleCap ? NEU.settings.particleCap : 500, n = cap < 200 ? 12 : 28;
+      for (i = 0; i < n; i++) {
+        var a = i * 2.399963, d = Math.pow(age, 0.6) * (330 + (i % 5) * 60) * k, sz = Math.max(3, Math.round((5 + (i % 4) * 3) * k));
+        ctx.globalAlpha = Math.max(0, 1 - age / 1.1);
+        ctx.fillStyle = i % 3 === 0 ? '#FFFFFF' : i % 3 === 1 ? '#FFD34E' : '#FF9A3D';
+        ctx.fillRect(Math.round(cx + Math.cos(a) * d * 1.6), Math.round(cy + Math.sin(a) * d * 0.9), sz, sz);
       }
-
-      if (l > 0) {
-        var sepX = lx - ((g.pitch - lw) >> 1);
-        ctx.fillStyle = '#1E162B';
-        ctx.fillRect(sepX, by + 2 * P, 1, bh - 4 * P);
-      }
-
-      var kw = lw - 2 * P, kx = lx + P;
-      ctx.fillStyle = '#07050A';
-      ctx.fillRect(kx - 1, keyY - 1, kw + 2, keyH + 2);
-      ctx.fillStyle = active ? DARK[l] : '#181224';
-      ctx.fillRect(kx, keyY, kw, keyH);
-      ctx.fillStyle = active ? LIGHT[l] : '#6E578A';
-      ctx.fillRect(kx, keyY, kw, u);
-      ctx.fillRect(kx, keyY, u, keyH);
-      ctx.fillStyle = active ? LANECOL[l] : '#3F2F54';
-      ctx.fillRect(kx, keyY + keyH - u, kw, u);
-      ctx.fillRect(kx + kw - u, keyY, u, keyH);
-
-      var arrU = P >= 6 ? 2 : 1;
-      pxMiniArrow(l, kx + Math.round(kw * 0.31), keyY + (keyH >> 1), arrU, active ? '#FFFFFF' : LANECOL[l]);
-      text(KEY_LET[l], kx + Math.round(kw * 0.70), keyY + (keyH >> 1), F.sm, active ? '#FFFFFF' : '#D7C8DF');
+      ctx.globalAlpha = 1;
     }
+    if (!still() && !flashOff() && age < 0.25) { ctx.globalAlpha = 0.5 * (1 - age / 0.25); ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, g.w, g.h); ctx.globalAlpha = 1; }
+    ctx.globalAlpha = Math.max(0, Math.min(1, (1.1 - age) / 0.3));
+    var sc = still() ? 1 : 1 + 0.25 * (1 - easeOut3(age / 0.2));
+    text('OVERCHARGE', g.boxCx, g.boxCy - Math.round(14 * k), Math.round(40 * k * sc), '#FFD34E');
+    text('500%', g.boxCx, g.boxCy + Math.round(30 * k), Math.round(56 * k * sc), '#FFFFFF');
     ctx.globalAlpha = 1;
   }
 
-  /* Right-hand bay in Soul Phase: 2 stacked modules (Dash Charge Meter + Soul Focus/Dodge Controls)
-     aligned identically to the top Status Console and bottom Attack Banner. */
-  function drawSoulBay(g) {
-    if (!(S.mode === 'break' && soulF && S.boxA > 0.001)) return;
-    var bx = g.bayX, bw = g.bayW, P = g.P;
-    var F = hudFonts(P), u = F.u;
-    var A = art();
-    var pad = 3 * P;
-    var ready = soulF && soulF.dashCdMax ? (1 - Math.max(0, soulF.dashCd) / soulF.dashCdMax) : 1;
-    ready = Math.max(0, Math.min(1, ready));
-    var isReady = ready >= 0.999;
-
-    ctx.globalAlpha = S.boxA;
-
-    /* Top Card: Dash Charge Module */
-    var ty = g.by, th = g.statusH;
-    battlePanel(bx, ty, bw, th, {
-      u: u,
-      brass: true,
-      topCol: isReady ? '#B8E6FF' : '#A88EC2',
-      botCol: isReady ? '#4B7EA6' : '#685082'
-    });
-    var tRow1 = ty + Math.round(th * 0.33);
-    var tRow2 = ty + Math.round(th * 0.70);
-    var boltScale = Math.max(1, P >> 1);
-    if (A.boltIcon) {
-      var bsw = A.boltIcon.width * boltScale, bsh = A.boltIcon.height * boltScale;
-      ctx.drawImage(A.boltIcon, bx + pad, tRow1 - (bsh >> 1), bsw, bsh);
-      text('DASH', bx + pad + bsw + 2 * P, tRow1, F.md, isReady ? '#E6F7FF' : '#D7C8DF', 'left');
-    } else {
-      text('DASH', bx + pad, tRow1, F.md, isReady ? '#E6F7FF' : '#D7C8DF', 'left');
-    }
-
-    var stateLbl = isReady ? 'READY!' : Math.round(ready * 100) + '%';
-    text(stateLbl, bx + bw - pad, tRow1, F.sm, isReady ? '#FFE35A' : '#C8B6D8', 'right');
-    var xCapW = Math.max(24, 6 * P), xCapH = Math.max(16, Math.round(4.6 * P));
-    pxKeycap(bx + bw - pad - Math.round(F.sm * 4.5) - xCapW, tRow1 - (xCapH >> 1), xCapW, xCapH, u, 'X', isReady, '#B8E6FF', F.sm);
-
-    /* 8-segment beveled Dash bar */
-    var segs = 8, sGap = Math.max(2, P >> 1);
-    var meterW = bw - 2 * pad, meterH = 4 * P, meterY = tRow2 - (meterH >> 1);
-    var segW = Math.floor((meterW - (segs - 1) * sGap) / segs);
-    var actualW = segs * segW + (segs - 1) * sGap;
-    var mX0 = bx + ((bw - actualW) >> 1);
-
-    ctx.fillStyle = '#07050A';
-    ctx.fillRect(mX0 - u, meterY - u, actualW + 2 * u, meterH + 2 * u);
-    for (var si = 0; si < segs; si++) {
-      var sx = mX0 + si * (segW + sGap);
-      var segThresh = (si + 1) / segs;
-      var segPart = Math.max(0, Math.min(1, (ready - si / segs) * segs));
-      ctx.fillStyle = '#1B1829';
-      ctx.fillRect(sx, meterY, segW, meterH);
-      if (segPart > 0) {
-        var fw = ready >= segThresh ? segW : Math.max(1, Math.round(segW * segPart));
-        ctx.fillStyle = isReady ? '#8AD4FF' : '#5688B2';
-        ctx.fillRect(sx, meterY, fw, meterH);
-        ctx.fillStyle = isReady ? '#E8F9FF' : '#8AB8DC';
-        ctx.fillRect(sx, meterY, fw, Math.max(2, P));
-        ctx.fillStyle = isReady ? '#447EA8' : '#335370';
-        ctx.fillRect(sx, meterY + meterH - Math.max(1, P >> 1), fw, Math.max(1, P >> 1));
+  /* the Merchant's line, in a lozenge at the upper left (the DOM #fnfMsg mirrors the same text for screen readers) */
+  function drawDialogue(g, sp, t) {
+    var x = g.hudX, y = g.dlgY, w = g.hudW, h = g.dlgH, k = g.k, taper = Math.round(h * 0.34), st = 2, bw = 3;
+    var edge = function (inset) { return function (yy) { var d = Math.abs(yy - h / 2) / (h / 2); return [taper * d + inset, w - taper * d - inset]; }; };
+    slab(x, y, h, st, edge(0), S.glare ? '#E04A6B' : '#A88EC2');
+    slab(x, y + bw, h - 2 * bw, st, function (yy) { return edge(bw)(yy + bw); }, '#140F1D');
+    var str = S.mode === 'break' ? SOUL_HINTS_SHORT[Math.max(0, Math.min(3, S.brkI >= 0 ? S.brkI : 0))] : (S.taunt || (TAUNT[round] && TAUNT[round][0]) || '');
+    if (!str) return;
+    var fs = Math.round(17 * k * textScale()), innerW = w - 2 * taper - 2 * bw - Math.round(8 * k), lines, lh;
+    for (;;) {
+      ctx.font = fs + 'px "Determination Mono","Determination Sans","Pixelify Sans",monospace';
+      var words = str.split(' '), cur = '';
+      lines = [];
+      for (var wi = 0; wi < words.length; wi++) {
+        var tryS = cur ? cur + ' ' + words[wi] : words[wi];
+        if (cur && ctx.measureText(tryS).width > innerW) { lines.push(cur); cur = words[wi]; } else cur = tryS;
       }
+      lines.push(cur);
+      lh = Math.round(fs * 1.15);
+      if (lines.length * lh <= h - 2 * bw - 4 || fs <= 11) break;
+      fs--;
     }
-
-    /* Bottom Card: Focus & Soul Stance Module */
-    var dy = g.dlgY, dh = g.dlgH;
-    battlePanel(bx, dy, bw, dh, { u: u, brass: true });
-    var dRow1 = dy + Math.round(dh * 0.30);
-    var dRow2 = dy + Math.round(dh * 0.71);
-    ctx.fillStyle = '#241A33';
-    ctx.fillRect(bx + pad, dy + (dh >> 1), bw - 2 * pad, 1);
-
-    var shCapW = Math.max(48, 14 * P), shCapH = Math.max(16, Math.round(4.6 * P));
-    var focusOn = !!keys.focus;
-    pxKeycap(bx + pad, dRow1 - (shCapH >> 1), shCapW, shCapH, u, 'SHIFT', focusOn, '#7BE38A', F.sm);
-    text('FOCUS', bx + pad + shCapW + 2 * P, dRow1, F.sm, focusOn ? '#C9F7D0' : '#F5E9E0', 'left');
-    text(focusOn ? 'ACTIVE' : 'SLOW', bx + bw - pad, dRow1, F.sm, focusOn ? '#7BE38A' : '#C8B6D8', 'right');
-
-    var mvCapW = Math.max(48, 14 * P), mvCapH = Math.max(16, Math.round(4.6 * P));
-    var moving = !!(keys[LANES[0]] || keys[LANES[1]] || keys[LANES[2]] || keys[LANES[3]]);
-    pxKeycap(bx + pad, dRow2 - (mvCapH >> 1), mvCapW, mvCapH, u, '', moving, '#FFE35A', F.sm);
-    var miniU = P >= 6 ? 2 : 1;
-    var mPad = 4, mInner = mvCapW - 2 * mPad;
-    for (var ml = 0; ml < 4; ml++) {
-      pxMiniArrow(ml, bx + pad + mPad + Math.round(((ml + 0.5) * mInner) / 4), dRow2, miniU, keys[LANES[ml]] ? '#FFE35A' : '#D7C8DF');
-    }
-    text('SOUL', bx + pad + mvCapW + 2 * P, dRow2, F.sm, '#F5E9E0', 'left');
-    var soulTag = S.soulInv > 0 ? 'INVULN' : (soulF && soulF.grazeFlashT > 0) ? 'GRAZE!' : 'DODGE';
-    var soulCol = S.soulInv > 0 ? '#FFE35A' : (soulF && soulF.grazeFlashT > 0) ? '#B8E6FF' : '#D7C8DF';
-    text(soulTag, bx + bw - pad, dRow2, F.sm, soulCol, 'right');
-
-    ctx.globalAlpha = 1;
+    var ty0 = y + (h >> 1) - ((lines.length - 1) * lh) / 2;
+    for (var li = 0; li < lines.length; li++) text(lines[li], x + (w >> 1), ty0 + li * lh, fs, S.glare ? '#FF8CA3' : '#F5E9E0');
   }
 
-  /* Framed Strumline Receptor Bar, Tempo Jewel, Merchant Call Pips, Hit Sparks & Axe Block Cross.
-     Strictly bounded inside [g.mineX - 3*P - 2 .. g.mineX + 3*g.pitch + N*P + 2*P] for V2/V9a invariance. */
-  function drawStrumline(g, sp, t, held, downbeatLit) {
+  /* top-right: which of the three required songs this is */
+  function drawCounter(g) {
+    var C = g.ctr, r = C.h >> 1, cx = C.x + (C.w >> 1), cy = C.y + r, k = g.k, trim = gilt() ? '#E4C46A' : '#8A7BA8';
+    diamond(cx, cy, r + 2, '#07050A'); diamond(cx, cy, r, trim); diamond(cx, cy, r - 3, '#161022');
+    text(round >= 3 ? 'ENC' : (round + 1) + '/3', cx, cy, Math.round((round >= 3 ? 14 : 18) * k), '#F5E9E0');
+  }
+
+  /* bare Week 6 glyphs: kind 0 static, 1 note, 2 press, 3 confirm; ph = seconds into a two-frame action */
+  function atlasImg() { var sh = NEU.sheets && NEU.sheets.fnfArrows; return sh && NEU.sheetReady ? NEU.sheetReady(sh) : null; }
+  function endsImg() { var sh = NEU.sheets && NEU.sheets.fnfEnds; return sh && NEU.sheetReady ? NEU.sheetReady(sh) : null; }
+  function glyph(kind, l, x, y, s, ph?) {
+    var im = atlasImg();
+    if (!im) { arrow([0, 3, 1, 2][kind], l, x, y, s); return; }      /* the procedural sheet until the PNG decodes */
+    var row = kind < 2 ? kind : (kind === 2 ? 1 : 3) + (Math.floor(Math.max(0, ph || 0) / ATLAS_FRAME) & 1);
+    ctx.drawImage(im, l * N, row * N, N, N, x, y, N * s, N * s);
+  }
+  /* a hold's sustain: the 9 px body tiles under its head, one 9 px cap at the free end */
+  function holdTail(x, head, from, to, ye, l, s) {
+    var im = endsImg();
+    if (!im) { tail(x, head, from, to, l, s); return; }
+    var bw = 9 * s, bx = x + ((N * s - bw) >> 1), th = 6 * s, capY = ye - th, y1 = Math.min(to, capY);
+    for (var k = Math.max(0, Math.floor((from - head) / th)); head + k * th < y1; k++) {
+      var top = head + k * th, y0 = Math.max(from, top), yb = Math.min(y1, top + th);
+      if (yb <= y0) continue;
+      var sy = Math.floor((y0 - top) / s), sh = Math.min(6 - sy, Math.ceil((yb - y0) / s));
+      ctx.drawImage(im, l * 18, sy, 9, sh, bx, top + sy * s, bw, sh * s);
+    }
+    if (to >= ye && capY + th > from) ctx.drawImage(im, l * 18 + 9, 0, 9, 6, bx, capY, bw, th);
+  }
+
+  function drawReceptors(g, sp, t, held) {
     if (won || S.arrowA <= 0.001) return;
-    var P = g.P, u = P >= 6 ? 3 : 2;
-    var bankX = g.mineX - P, bankW = 3 * g.pitch + N * P + 2 * P;
-    var railY = g.strumY + 5 * P, railH = 7 * P;
-
+    var P = g.P, aw = N * P;
     ctx.globalAlpha = S.arrowA;
-
-    /* Connecting horizontal receptor rail */
-    ctx.fillStyle = '#09060E';
-    ctx.fillRect(bankX - 1, railY - 1, bankW + 2, railH + 2);
-    ctx.fillStyle = '#171122';
-    ctx.fillRect(bankX, railY, bankW, railH);
-    ctx.fillStyle = '#5B4672';
-    ctx.fillRect(bankX, railY, bankW, u);
-    ctx.fillRect(bankX, railY + railH - u, bankW, u);
-
-    /* Left framed brass tempo jewel (stays within g.mineX - 3*P - 2 >= g.mineX - 20) */
-    var jx = g.mineX - 3 * P, jy = g.strumY + 2 * P, jw = 2 * P - 2, jh = (N - 4) * P;
-    var beatPulse = !still() && beatFrac(sp) < 0.18;
-    ctx.fillStyle = '#09060E';
-    ctx.fillRect(jx - 2, jy - 2, jw + 4, jh + 4);
-    ctx.fillStyle = downbeatLit ? '#FFE88A' : beatPulse ? '#C89A3C' : '#584424';
-    ctx.fillRect(jx, jy, jw, jh);
-    ctx.fillStyle = downbeatLit ? '#FFFFFF' : '#E4C46A';
-    ctx.fillRect(jx, jy, jw, u);
-
-    /* Receptors + per-lane feedback */
     for (var l = 0; l < 4; l++) {
-      var ax = g.mineX + l * g.pitch, ay = g.strumY, aw = N * P;
-      var hitRecent = (t - confirmAt[1][l] >= 0 && t - confirmAt[1][l] < 0.11);
-      var isHeld = !!held[l];
-      var blocked = (l === S.blockLane && sp < S.blockUntil);
-      var f = (hitRecent || isHeld) ? 2 : (keys[LANES[l]] || blocked) ? 1 : 0;
-
-      arrow(f, l, ax, ay, P);
-
-      /* Merchant call echo pip above receptor when Merchant plays this lane */
-      if (t - confirmAt[0][l] >= 0 && t - confirmAt[0][l] < 0.24) {
-        var pipW = 5 * P, pipH = P + (P >= 4 ? 2 : 1);
-        var px0 = ax + ((aw - pipW) >> 1), py0 = ay - 2 * P - 2;
-        ctx.fillStyle = INK;
-        ctx.fillRect(px0 - 1, py0 - 1, pipW + 2, pipH + 2);
-        ctx.fillStyle = LANECOL[l];
-        ctx.fillRect(px0, py0, pipW, pipH);
-        ctx.fillStyle = LIGHT[l];
-        ctx.fillRect(px0 + P, py0, pipW - 2 * P, Math.max(1, P >> 1));
-      }
-
-      /* Crisp pixel hit-confirm corner sparks */
-      if (hitRecent || isHeld) {
-        var spCol = (S.lastJudgeR === 0 && hitRecent) ? '#FFE88A' : LIGHT[l];
-        var cs = 2 * P;
-        ctx.fillStyle = spCol;
-        ctx.fillRect(ax, ay, cs, P); ctx.fillRect(ax, ay, P, cs);
-        ctx.fillRect(ax + aw - cs, ay, cs, P); ctx.fillRect(ax + aw - P, ay, P, cs);
-        ctx.fillRect(ax, ay + aw - P, cs, P); ctx.fillRect(ax, ay + aw - cs, P, cs);
-        ctx.fillRect(ax + aw - cs, ay + aw - P, cs, P); ctx.fillRect(ax + aw - P, ay + aw - cs, P, cs);
-      }
-
-      /* Axe-blocked lane crimson pixel lock cross */
-      if (blocked) {
+      var ax = g.mineX + l * g.pitch, ay = g.strumY;
+      var down = !!keys[LANES[l]];
+      if (down && pressAt[l] < 0) pressAt[l] = t; else if (!down) pressAt[l] = -1;
+      var hitRecent = t - confirmAt[1][l] >= 0 && t - confirmAt[1][l] < 0.11, isHeld = !!held[l];
+      var blocked = l === S.blockLane && sp < S.blockUntil;
+      if (hitRecent || isHeld) glyph(3, l, ax, ay, P, t - confirmAt[1][l]);
+      else if (down || blocked) glyph(2, l, ax, ay, P, t - Math.max(0, pressAt[l]));
+      else glyph(0, l, ax, ay, P);
+      if (blocked) {            /* the axe lane's crimson lock cross, small and over the glyph only */
         var cx = ax + (aw >> 1), cy = ay + (aw >> 1);
-        for (var d = -3; d <= 3; d++) {
+        for (var d = -2; d <= 2; d++) {
           ctx.fillStyle = INK;
           ctx.fillRect(cx + d * P - (P >> 1) - 1, cy + d * P - (P >> 1) - 1, P + 2, P + 2);
           ctx.fillRect(cx + d * P - (P >> 1) - 1, cy - d * P - (P >> 1) - 1, P + 2, P + 2);
         }
-        for (var d2 = -3; d2 <= 3; d2++) {
+        for (var d2 = -2; d2 <= 2; d2++) {
           ctx.fillStyle = d2 === 0 ? '#FFD6DF' : '#E04A6B';
           ctx.fillRect(cx + d2 * P - (P >> 1), cy + d2 * P - (P >> 1), P, P);
           ctx.fillRect(cx + d2 * P - (P >> 1), cy - d2 * P - (P >> 1), P, P);
@@ -2553,101 +2259,37 @@
     ctx.globalAlpha = 1;
   }
 
-  /* Center Duel Countdown Placard (3, 2, 1, GO! + round subtitle + 4-beat countdown pips). */
-  function drawCountdownCard(g, sp) {
+  /* 3, 2, 1, GO!: one bare glyph per beat at the box centre, no card, no pips */
+  function drawCountdown(g, sp) {
     if (!S.countdown) return;
-    var P = g.P, F = hudFonts(P), u = F.u;
-    var isGo = S.countdown === 'GO!';
-    var isFinal = round === CHARTS.length - 1;
-    var cw = Math.min(g.w - 48, 68 * P), ch = 30 * P;
-    var cx = g.boxCx, cy = Math.max(ch >> 1, g.boxCy - 4 * P);
-    var x0 = cx - (cw >> 1), y0 = cy - (ch >> 1);
-
-    ctx.globalAlpha = still() ? 1 : Math.max(0.35, 1 - beatFrac(sp) * 0.65);
-    battlePanel(x0, y0, cw, ch, {
-      u: u,
-      brass: true,
-      topCol: isGo ? '#FFE35A' : isFinal ? '#E04A6B' : '#A88EC2',
-      botCol: isGo ? '#9A7424' : isFinal ? '#8A2038' : '#685082',
-      headerH: 7 * P,
-      headerCol: '#171122'
-    });
-
-    var sub = isFinal ? 'FINAL ROUND  ·  FOR THE AXE'
-      : round === 1 ? 'ROUND 2  ·  FASTER'
-      : 'ROUND 1  ·  REPEAT HIS CALL';
-    text(sub, cx, y0 + Math.round(3.6 * P), F.sm, isFinal ? '#FF8CA3' : '#E4C46A');
-
-    var numY = y0 + Math.round(16.5 * P);
-    var numSz = 12 * P;
-    if (isGo) {
-      pxDiamond(cx - 16 * P, numY, u + 1, '#FFE35A');
-      pxDiamond(cx + 16 * P, numY, u + 1, '#FFE35A');
-    }
-    text(S.countdown, cx, numY, numSz, isGo ? '#FFD34E' : '#F5E9E0');
-
-    /* 4 countdown beat blocks along bottom */
-    var idx = ['3', '2', '1', 'GO!'].indexOf(S.countdown);
-    var bw2 = 5 * P, bh2 = 2 * P, bg2 = 2 * P;
-    var bTotal = 4 * bw2 + 3 * bg2, bx0 = cx - (bTotal >> 1), by0 = y0 + ch - 4 * P - bh2;
-    for (var i = 0; i < 4; i++) {
-      var px = bx0 + i * (bw2 + bg2);
-      ctx.fillStyle = '#07050A';
-      ctx.fillRect(px - 1, by0 - 1, bw2 + 2, bh2 + 2);
-      ctx.fillStyle = i < idx ? '#8A6E2F' : i === idx ? (i === 3 ? '#FFE35A' : '#D59BF0') : '#221930';
-      ctx.fillRect(px, by0, bw2, bh2);
-    }
+    var bl = beatLen(sp), u = sp + 4 * bl, age = u - Math.floor(u / bl) * bl, k = g.k;
+    var sc = still() ? 1 : 1 + 0.08 * (1 - clamp01(age / 0.09));
+    ctx.globalAlpha = still() ? 1 : clamp01((0.85 * bl - age) / (0.25 * bl));
+    if (ctx.globalAlpha > 0) text(S.countdown, g.boxCx, g.boxCy, Math.round(96 * k * sc), S.countdown === 'GO!' ? '#FFD34E' : '#F5E9E0');
     ctx.globalAlpha = 1;
   }
 
-  /* Crisp Pixel Judgement & Combo Popup above the strumline (never occluding receptors or echo pips). */
+  /* one small word above the right-hand bank, 210 ms, at most three flecks; a chord shows its worst judgement */
   function drawJudgementPops(g, sp, t) {
-    var P = g.P, F = hudFonts(P), u = F.u;
-    for (var k = pops.length - 1; k >= 0; k--) {
-      var o = pops[k], age = t - o.t, life = beatLen(sp);
-      if (age > life + 0.2) { pops.splice(k, 1); continue; }
-      var rawDy = still() ? 0 : (-96 * age + 180 * age * age);
-      var dy = Math.round(rawDy / u) * u;
-      ctx.globalAlpha = age < life ? 1 : Math.max(0, 1 - (age - life) / 0.2);
-
-      var sz2 = g.w < 600 ? Math.max(18, o.size - 8) : o.size;
-      ctx.font = sz2 + 'px "Determination Mono","Determination Sans","Pixelify Sans",monospace';
-      var tw = Math.ceil(ctx.measureText(o.text).width) || (sz2 * 3);
-      var padX = 4 * P;
-      var cardW = tw + padX * 2 + (o.r === 0 ? 6 * P : 0);
-      var cx = Math.min(o.x, g.w - 16 - (cardW >> 1));
-      var hasSub = (o.combo >= 2) || (o.missStreak >= 2);
-      var plateH = Math.round(sz2 + 3 * P);
-      var subH = hasSub ? Math.round(F.sm + 2.2 * P) : 0;
-      var maxCy = g.strumY - 4 * P - subH - (plateH >> 1);
-      var cy = Math.max(7 * P, Math.min(maxCy, o.y + dy));
-
-      /* Crisp dark backing plate with rating-colored pixel accents */
-      var px0 = cx - (cardW >> 1), py0 = cy - (plateH >> 1);
-      ctx.fillStyle = '#09060E';
-      ctx.fillRect(px0 - 1, py0 - 1, cardW + 2, plateH + 2);
-      ctx.fillStyle = '#161022';
-      ctx.fillRect(px0, py0, cardW, plateH);
+    var k = g.k, p = pops.length ? pops[pops.length - 1] : null;
+    if (p && p.t !== popSeen) {
+      var keepWorse = popShown && p.t - popShown.t >= 0 && p.t - popShown.t < 0.03 && popShown.r > p.r;
+      popSeen = p.t;
+      if (!keepWorse) popShown = p;
+    }
+    if (!popShown) return;
+    var o = popShown, age = t - o.t;
+    if (age < 0 || age > 0.21) { if (age > 0.21) popShown = null; return; }
+    var rise = still() ? 0 : Math.round(5 * k * easeOut3(age / 0.08));
+    var x = Math.min(o.x, g.w - Math.round(48 * k)), y = o.y - rise;
+    ctx.globalAlpha = age < 0.12 ? 1 : 1 - (age - 0.12) / 0.09;
+    text(o.text, x, y, Math.max(10, Math.round(18 * k)), o.col);
+    if (!still()) {
+      var nF = o.r === 4 ? 1 : 3, fz = Math.max(2, Math.round(2 * k)), ph = (o.t * 977) % 6.283;
       ctx.fillStyle = o.col;
-      ctx.fillRect(px0, py0, cardW, u);
-      ctx.fillRect(px0, py0 + plateH - u, cardW, u);
-      ctx.fillRect(px0, py0, u, plateH);
-      ctx.fillRect(px0 + cardW - u, py0, u, plateH);
-
-      if (o.r === 0) {
-        pxDiamond(px0 + 3 * P, cy, u, '#FFE35A');
-        pxDiamond(px0 + cardW - 3 * P, cy, u, '#FFE35A');
-      }
-      text(o.text, cx, cy, sz2, o.col);
-
-      /* Framed combo / danger sub-pill docked directly beneath plate, clear of strumline & echo pips */
-      if (hasSub) {
-        var subStr = o.combo >= 2 ? ('COMBO x' + o.combo) : ('DANGER ' + o.missStreak + '/5');
-        var subCol = o.combo >= 10 ? '#FFE35A' : o.combo >= 2 ? '#C9F7D0' : '#FF8CA3';
-        var subRim = o.combo >= 10 ? '#E4C46A' : o.combo >= 2 ? '#5C966C' : '#E04A6B';
-        var subBg  = o.combo >= 10 ? '#241B0E' : o.combo >= 2 ? '#12241B' : '#2E101C';
-        var subW = Math.min(cardW, Math.max(24 * P, Math.round(F.sm * subStr.length * 0.72) + 4 * P));
-        pxPill(cx - (subW >> 1), py0 + plateH + 2, subW, subH, subBg, subRim, subStr, subCol, F.sm);
+      for (var fi = 0; fi < nF; fi++) {
+        var a = ph + fi * 2.094, dd = (8 + 22 * easeOut3(age / 0.21)) * k;
+        ctx.fillRect(Math.round(x + Math.cos(a) * dd * 1.6), Math.round(y + Math.sin(a) * dd * 0.8), fz, fz);
       }
     }
     ctx.globalAlpha = 1;
@@ -2943,56 +2585,64 @@
     }
   }
 
+  /* render-only box reveal 0..1: the simulation rect never changes, only how much of it is painted.
+     S.boxA already tracks the in/out phases; breakView (WO-E) covers a dodge phase it has not mirrored yet. */
+  function boxReveal() {
+    var v = S.breakView;
+    return clamp01(S.boxA > 0 ? S.boxA : v && v.phase === 'dodge' ? 1 : 0);
+  }
   function drawCanvas(sp) {
     var g = geom(), t = now(), P = g.P, half = (N * P) >> 1;
     var recY = g.strumY + half;
     var downbeatLit = isBarDownbeat(sp);
+    var bu = boxReveal();
+    observeHit();
 
-    /* 1. Stall */
-    stage(g);
-
-    /* 2. Merchant, arm and prop */
+    /* 1-4. Stall: the grid freezes while the box is open */
+    stage(g, bu > 0.001);
     drawMerchantLayer(g, sp, t);
-
-    /* 3. Counter front */
     counterFront(g);
-
-    /* 4. Player */
     drawPlayerLayer(g, t);
+    if (bu > 0.001 && !won) {
+      ctx.globalAlpha = still() ? 0.68 * S.boxA : 0.68 * easeIO(bu);
+      ctx.fillStyle = '#000000'; ctx.fillRect(0, 0, g.w, g.h); ctx.globalAlpha = 1;
+    }
 
-    /* 5. Tray: felt (#0E0B12), 2 px walnut rim, 1 px ink, 12x12 (3P) brass corner Ls */
+    /* 5. Tray: opens as a line, then up; closes the other way */
     var inBreak = S.mode === 'break' && soulF && S.boxA > 0.001;
     var bx = g.boxX, byBox = g.boxY, bs = g.boxSize;
     if (inBreak) {
-      ctx.globalAlpha = S.boxA;
+      var rw = bs, rh = bs;
+      if (!still()) {
+        rw = Math.max(2 * P, Math.round(bs * easeOut3(bu / 0.5)));
+        rh = Math.max(2 * P, Math.round(bs * easeOut3((bu - 0.4) / 0.6)));
+        if (bu < 0.4) rh = 2 * P;
+      }
+      var rx = g.boxCx - (rw >> 1), ry = g.boxCy - (rh >> 1);
+      ctx.globalAlpha = still() ? S.boxA : 1;
       ctx.fillStyle = '#120F18';
-      ctx.fillRect(bx - 3, byBox - 3, bs + 6, bs + 6);
+      ctx.fillRect(rx - 3, ry - 3, rw + 6, rh + 6);
       ctx.fillStyle = '#7A5230';
-      ctx.fillRect(bx - 2, byBox - 2, bs + 4, bs + 4);
+      ctx.fillRect(rx - 2, ry - 2, rw + 4, rh + 4);
       ctx.fillStyle = '#0E0B12';
-      ctx.fillRect(bx, byBox, bs, bs);
+      ctx.fillRect(rx, ry, rw, rh);
 
       var cornerLen = 3 * P, cornerThick = P;
-      var cornerCol = downbeatLit ? '#FFE88A' : '#E4C46A';
-      ctx.fillStyle = cornerCol;
-      /* Top-left */
-      ctx.fillRect(bx - 3 - cornerThick, byBox - 3 - cornerThick, cornerLen, cornerThick);
-      ctx.fillRect(bx - 3 - cornerThick, byBox - 3 - cornerThick, cornerThick, cornerLen);
-      /* Top-right */
-      ctx.fillRect(bx + bs + 3 + cornerThick - cornerLen, byBox - 3 - cornerThick, cornerLen, cornerThick);
-      ctx.fillRect(bx + bs + 3, byBox - 3 - cornerThick, cornerThick, cornerLen);
-      /* Bottom-left */
-      ctx.fillRect(bx - 3 - cornerThick, byBox + bs + 3, cornerLen, cornerThick);
-      ctx.fillRect(bx - 3 - cornerThick, byBox + bs + 3 + cornerThick - cornerLen, cornerThick, cornerLen);
-      /* Bottom-right */
-      ctx.fillRect(bx + bs + 3 + cornerThick - cornerLen, byBox + bs + 3, cornerLen, cornerThick);
-      ctx.fillRect(bx + bs + 3, byBox + bs + 3 + cornerThick - cornerLen, cornerThick, cornerLen);
+      ctx.fillStyle = downbeatLit ? '#FFE88A' : '#E4C46A';
+      ctx.fillRect(rx - 3 - cornerThick, ry - 3 - cornerThick, cornerLen, cornerThick);
+      ctx.fillRect(rx - 3 - cornerThick, ry - 3 - cornerThick, cornerThick, cornerLen);
+      ctx.fillRect(rx + rw + 3 + cornerThick - cornerLen, ry - 3 - cornerThick, cornerLen, cornerThick);
+      ctx.fillRect(rx + rw + 3, ry - 3 - cornerThick, cornerThick, cornerLen);
+      ctx.fillRect(rx - 3 - cornerThick, ry + rh + 3, cornerLen, cornerThick);
+      ctx.fillRect(rx - 3 - cornerThick, ry + rh + 3 + cornerThick - cornerLen, cornerThick, cornerLen);
+      ctx.fillRect(rx + rw + 3 + cornerThick - cornerLen, ry + rh + 3, cornerLen, cornerThick);
+      ctx.fillRect(rx + rw + 3, ry + rh + 3 + cornerThick - cornerLen, cornerThick, cornerLen);
       ctx.globalAlpha = 1;
 
       var dodging = S.brk === 'dodge';
       ctx.save();
       ctx.beginPath();
-      ctx.rect(bx, byBox, bs, bs);
+      ctx.rect(rx, ry, rw, rh);
       ctx.clip();
 
       /* 6. Settled telegraphs */
@@ -3006,14 +2656,10 @@
       }
 
       /* 7. Hazards */
-      if (dodging) {
-        drawHazards(g);
-      }
+      if (dodging) drawHazards(g);
 
       /* 8. Promoted committed telegraph (only during its 0.30 s raise) */
-      if (dodging && S.wind > 0 && pendingWave && pendingWave.telegraphs) {
-        drawTelegraphs(g, pendingWave.telegraphs);
-      }
+      if (dodging && S.wind > 0 && pendingWave && pendingWave.telegraphs) drawTelegraphs(g, pendingWave.telegraphs);
 
       /* 9. Heart (7x7 at C), focus dot and SCal short dash trail */
       var hx = bx + soulF.x * g.boxScale, hy = byBox + soulF.y * g.boxScale;
@@ -3028,14 +2674,11 @@
       ctx.restore();
     }
 
-    /* 11. Answer column, recessed rhythm lane well, strumline bar & scrolling notes */
+    /* 11. Bare receptors and scrolling notes: the lane layout stays, the frames are gone */
     var held = [0, 0, 0, 0];
     notes.forEach(function (n) {
       if (n.mine && n.end > n.t && n.hit && sp < n.end && !n.done) held[n.lane] = 1;
     });
-
-    drawRhythmLaneWell(g, t, held);
-    drawStrumline(g, sp, t, held, downbeatLit);
 
     if (!won && S.arrowA > 0.001) {
       ctx.save();
@@ -3049,26 +2692,30 @@
         var dn = dirOf(n), y = yAt(n.t, true, sp, g, dn), ye = yAt(n.end, true, sp, g, dn);
         if (ye < -64 || y > g.h + 64) continue;
         if (n.end > n.t && !n.done) {
-          tail(x, y, n.hit ? Math.max(y, recY) : y, Math.min(ye, g.h), n.lane, P);
+          ctx.globalAlpha = S.arrowA;
+          holdTail(x, y, n.hit ? Math.max(y, recY) : y, Math.min(ye, g.h), ye, n.lane, P);
+          ctx.globalAlpha = 1;
         }
         if (!n.hit && !n.done) {
           ctx.globalAlpha = n.kind ? 1 : S.arrowA;
           if (n.kind) itemIcon(n.kind, n.lane, x, y - half, P);
-          else arrow(3, n.lane, x, y - half, P);
+          else glyph(1, n.lane, x, y - half, P);
           ctx.globalAlpha = 1;
         }
       }
       ctx.restore();
     }
+    drawReceptors(g, sp, t, held);
 
     /* 12. Battle HUD Console (Top Status, Bottom Dialogue/Tactics, Right Soul Bay) & Modals */
     if (msg && !msgCentered && !msg.hidden) {
       var dKey = g.hudX + '|' + g.dlgY + '|' + g.hudW + '|' + g.dlgH + '|' + g.P;
       if (dKey !== lastDlgKey) placeMsg(false);
     }
-    drawSoulBay(g);
-    healthBar(g, t);
-    if (!won) dialogueAndTactics(g, sp, t);
+    drawTP(g, t);
+    drawStyleBar(g, t);
+    drawCounter(g);
+    if (!won) drawDialogue(g, sp, t);
 
     if (won) {
       var Fw = hudFonts(P);
@@ -3090,8 +2737,9 @@
       ctx.globalAlpha = 1;
     }
 
-    drawCountdownCard(g, sp);
+    drawCountdown(g, sp);
     drawJudgementPops(g, sp, t);
+    drawOvercharge(g, t, Math.max(0, Math.min(500, stylePctNow())));
 
     if (S.fx.state === 'fail' && !still()) {
       ctx.globalAlpha = 0.28 * (1 - S.fx.u); ctx.fillStyle = '#7A0A1E'; ctx.fillRect(0, 0, g.w, g.h); ctx.globalAlpha = 1;
@@ -3298,6 +2946,7 @@
                  state: S, pops: pops, geom: geom, noteY: noteY, dirOf: dirOf,
                  charts: CHARTS, chart: function (i, tier, seed) { return MSC.chartForSong(i === undefined ? round : i, tier === undefined ? tierIndex() : tier, seed === undefined ? getSeed() : seed); }, rank: rankOf, offset: offset, bpm: BPM, WINDOW: WINDOW_MS / 1000,
                  get sections() { return SECTIONS; }, get length() { return SONG; }, soulHit: soulHit,
+                 boxReveal: boxReveal, atlasReady: function () { return !!(atlasImg() && endsImg()); },
                  songs: SONGS, get songIndex() { return round; }, get dodge() { return DODGE; }, get boxes() { return BOXES; },
                  startSong: startSong, clearSong: clearSong, advanceSong: advanceSong, cleared: clearedCount,
                  get done() { return songDone; },

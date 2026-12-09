@@ -60,7 +60,8 @@ const GROUPS = [
   { id: 'Weird Route FX', path: 'img/act4/fan/deltarune/weird-route-fx.png' },
   { id: 'effects sheet', path: 'img/act4/fan/deltarune/effects.png' },
   { id: 'explosion sheet', path: 'img/act4/fan/deltarune/explosion.png' },
-  { id: 'Week 4-only FNF arrow crop', path: 'img/act4/fan/fnf-week4/' }
+  { id: 'Week 4-only FNF arrow crop', path: 'img/act4/fan/fnf-week4/' },
+  { id: 'Week 6 pixel arrow atlas + ends', path: 'img/act4/fan/fnf-week6/' }
 ];
 const inGroup = (file, p) => (p.endsWith('/') ? file.startsWith(p) : file === p);
 const fanFiles = srcExists(FAN) ? walk(FAN).map((f) => 'img/act4/fan/' + f) : [];

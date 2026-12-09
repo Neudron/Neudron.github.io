@@ -261,20 +261,25 @@ try {
           w: g.w, h: g.h, s: g.s, cs: g.cs, who: g.who,
           mineX: g.mineX, colLeft: g.colLeft, strumY: g.strumY, head: g.head, pitch: g.pitch,
           by: g.by, statusH: g.statusH, scoreY: g.scoreY, stage: g.stage,
+          bar: g.bar, tp: g.tp, ctr: g.ctr, k: g.k, dlgY: g.dlgY, dlgH: g.dlgH, hudX: g.hudX, hudW: g.hudW, boxCx: g.boxCx, boxCy: g.boxCy, playerY: g.playerY,
           boxX: g.boxX, boxY: g.boxY, boxSize: g.boxSize,
           msgTop: msgRect ? msgRect.top : g.h
         };
       });
-      ok(`${vw}x${vh}: Merchant left & Player right of tray (46P)`,
-        Math.abs(lay.who[0] - (lay.boxX - 46 * lay.s)) <= 2 && Math.abs(lay.who[1] - (lay.boxX + lay.boxSize + 46 * lay.s)) <= 2, lay);
+      ok(`${vw}x${vh}: Merchant left & Player right of the tray, tray centred on the design box`,
+        lay.who[0] + 16 <= lay.boxX && lay.who[1] - 16 >= lay.boxX + lay.boxSize && Math.abs(lay.boxCx - (lay.boxX + (lay.boxSize >> 1))) <= 1, lay);
       ok(`${vw}x${vh}: arrow column centered on Player`,
         Math.abs((lay.colLeft + 2 * lay.pitch) - lay.who[1]) <= 1, { colLeft: lay.colLeft, pitch: lay.pitch, px: lay.who[1] });
-      ok(`${vw}x${vh}: 16px gap between arrows and tallest player pose`,
-        Math.abs((lay.head - (lay.strumY + 17 * lay.s)) - 16) <= 1, { strumY: lay.strumY, s: lay.s, head: lay.head });
-      ok(`${vw}x${vh}: integer arrow & sprite scales within 16px outer margin`,
+      ok(`${vw}x${vh}: receptors sit above the Player's feet`,
+        lay.strumY + 17 * lay.s <= lay.playerY, { strumY: lay.strumY, s: lay.s, playerY: lay.playerY });
+      ok(`${vw}x${vh}: integer arrow & sprite scales, column inside the screen`,
         Number.isInteger(lay.s) && Number.isInteger(lay.cs) &&
-        lay.mineX >= 16 && lay.mineX + 4 * lay.pitch <= vw - 16 &&
-        lay.strumY >= 16 && lay.by + lay.statusH <= lay.msgTop - 4, lay);
+        lay.mineX >= 16 && lay.mineX + 4 * lay.pitch <= vw - 16 && lay.strumY >= 16, lay);
+      ok(`${vw}x${vh}: TP gauge far left, style bar bottom, counter top right, all on screen and apart`,
+        lay.tp.x >= 0 && lay.tp.x + lay.tp.w < lay.mineX - 40 && lay.tp.x < lay.who[0] - 60 &&
+        lay.bar.y + lay.bar.h <= vh && lay.bar.y > lay.boxY + lay.boxSize &&
+        lay.ctr.x + lay.ctr.w <= vw && lay.ctr.y >= 0 && lay.ctr.y + lay.ctr.h <= lay.strumY &&
+        lay.dlgY + lay.dlgH < lay.tp.y, lay);
     }
 
     ok('zero page errors in section 1', pageErrs.length === 0, pageErrs);
@@ -764,7 +769,7 @@ try {
 
     /* V1: Tray play-field side from pixels at 960x540, 1280x720, 1920x1080, 2560x1080 */
     {
-      const expected = [[960, 540, 356], [1280, 720, 480], [1920, 1080, 560], [2560, 1080, 560]];
+      const expected = [[960, 540, 292], [1280, 720, 392], [1920, 1080, 560], [2560, 1080, 560]];
       const { ctx, page, seek, tick } = await openPage({ viewport: { width: 1280, height: 720 } });
       await page.evaluate(() => { NEU.rhythm.open({ song: 2 }); });
       const b0 = await page.evaluate(() => NEU.rhythm.breaks[0]);
@@ -850,11 +855,12 @@ try {
           }
           return hash;
         });
-        hashes.push(h);
+        const boxA = await page.evaluate(() => NEU.rhythm.state.boxA);
+        if (boxA === 0 || boxA === 1) hashes.push(boxA + ':' + h);   /* the 68% wash is the one allowed change, and only with the box */
       }
       const unique = new Set(hashes).size;
-      ok('V2: static stage pixels identical across 16 frames spanning 4 beats and both handoffs',
-        unique === 1, { unique, hashes: hashes.slice(0, 6) });
+      ok('V2: static stage pixels identical across the frames at rest, closed and open (wash is box-only)',
+        unique <= 2 && hashes.length >= 8 && new Set(hashes.map((x) => x.split(':')[0])).size === unique, { unique, n: hashes.length, hashes: hashes.slice(0, 6) });
       await ctx.close();
     }
 
@@ -980,7 +986,8 @@ try {
               const col = d[i] + ',' + d[i + 1] + ',' + d[i + 2];
               if (col === prev) run++;
               else {
-                if (prev && prev !== '22,19,29' && prev !== '26,22,34' && prev !== '18,15,24' && prev !== '23,19,30' && prev !== '0,0,0' && prev !== '58,20,69' && prev !== '33,10,41' && (run % P) !== 0) pViol++;
+                const dark = prev.split(',').every((v) => +v < 24);   /* the 68% stage wash flattens the dark backdrop shades into near-black */
+                if (prev && !dark && prev !== '22,19,29' && prev !== '26,22,34' && prev !== '18,15,24' && prev !== '23,19,30' && prev !== '0,0,0' && prev !== '58,20,69' && prev !== '33,10,41' && (run % P) !== 0) pViol++;
                 prev = col; run = 1;
               }
             }
@@ -992,9 +999,9 @@ try {
       await ctx.close();
     }
 
-    /* V6: Core minus projected hit radius within -1..+2 px for coin, axe, bottle, wisp at 356, 480, 560 */
+    /* V6: Core minus projected hit radius within -1..+2 px for coin, axe, bottle, wisp at 292, 392, 560 */
     {
-      const sizes = [[960, 540, 356], [1280, 720, 480], [1920, 1080, 560]];
+      const sizes = [[960, 540, 292], [1280, 720, 392], [1920, 1080, 560]];
       const kinds = [['coin', 12], ['axe', 12], ['bottle', 10], ['wisp', 9]];
       const { ctx, page, seek, tick } = await openPage({ viewport: { width: 1280, height: 720 } });
       await page.evaluate(() => { NEU.rhythm.open({ song: 2 }); });
@@ -1197,6 +1204,9 @@ try {
           if (x >= g.who[1] - 28 * P && x <= g.who[1] + 28 * P && y >= 160) continue;
           if (x >= g.boxX - 20 && x <= g.boxX + g.boxSize + 20 && y >= g.boxY - 20 && y <= g.boxY + g.boxSize + 20) continue;
           if (x >= g.mineX - 24 && x <= g.mineX + 4 * g.pitch + 24) continue;
+          if (x <= g.tp.x + g.tp.w + 90 && y >= g.tp.y - 40 && y <= g.tp.y + g.tp.h + 40) continue;   /* TP gauge + readout */
+          if (x >= g.hudX - 4 && x <= g.hudX + g.hudW + 4 && y >= g.dlgY - 4 && y <= g.dlgY + g.dlgH + 4) continue;   /* dialogue lozenge */
+          if (x >= g.ctr.x - 4 && x <= g.ctr.x + g.ctr.w + 4 && y >= g.ctr.y - 4 && y <= g.ctr.y + g.ctr.h + 4) continue;   /* song counter */
           const i = (y * px.w + x) * 4;
           const L = lum(d[i], d[i + 1], d[i + 2]);
           const cr = (Math.max(L, coalL) + 0.05) / (Math.min(L, coalL) + 0.05);
@@ -1315,6 +1325,167 @@ try {
         v10.hasBand && v10.hasBuckle && v10.hasWagerAxe && v10.qMerch >= 80 && v10.qPlayer >= 40 && v10.qAxe >= 20, v10);
       await ctx.close();
     }
+  }
+
+  /* ── 7. Merchant HUD: TP gauge, style bar, counter, box reveal, countdown, laugh, overcharge ─ */
+  console.log('\n7. Merchant HUD, box reveal, laugh and overcharge');
+  {
+    const { ctx, page, pageErrs, seek, tick } = await openPage({ viewport: { width: 1280, height: 720 } });
+    const shot = async (name) => {
+      const b64 = (await page.screenshot(DO_SHOTS && name ? { path: path.join(SHOTS_DIR, `hud-${name}.png`) } : undefined)).toString('base64');
+      await page.evaluate((src) => new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => {
+          const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height;
+          const c = cv.getContext('2d'); c.drawImage(img, 0, 0);
+          window.__pix = { w: img.width, h: img.height, data: c.getImageData(0, 0, img.width, img.height).data };
+          resolve();
+        };
+        img.onerror = reject; img.src = 'data:image/png;base64,' + src;
+      }), b64);
+    };
+    if (DO_SHOTS) fs.mkdirSync(SHOTS_DIR, { recursive: true });
+    /* count pixels in a rect matching a predicate source (r,g,b) => bool */
+    const count = (rect, pred) => page.evaluate(([r, src]) => {
+      const f = new Function('r', 'g', 'b', 'return ' + src), p = window.__pix;
+      let n = 0;
+      for (let y = Math.max(0, r.y); y < Math.min(p.h, r.y + r.h); y++) for (let x = Math.max(0, r.x); x < Math.min(p.w, r.x + r.w); x++) {
+        const i = (y * p.w + x) * 4;
+        if (f(p.data[i], p.data[i + 1], p.data[i + 2])) n++;
+      }
+      return n;
+    }, [rect, pred]);
+    await page.evaluate(() => { NEU.rhythm.open({ song: 2 }); });
+    const b0 = await page.evaluate(() => NEU.rhythm.breaks[0]);
+    await page.evaluate((b) => { for (const n of NEU.rhythm.notes) if (n.t < b + 8.5) { n.done = true; n.hit = true; } }, b0);
+    await seek(4.6); await tick(2);
+    const g = await page.evaluate(() => { const G = NEU.rhythm.geom(); return { P: G.P, k: G.k, tp: G.tp, bar: G.bar, ctr: G.ctr, strumY: G.strumY, mineX: G.mineX, pitch: G.pitch, boxCx: G.boxCx, boxCy: G.boxCy, boxX: G.boxX, boxY: G.boxY, boxSize: G.boxSize, who: G.who, baseline: G.baseline }; });
+
+    /* the atlas decodes, and the key frames are gone while the lane layout stays */
+    await page.waitForFunction(() => NEU.rhythm.atlasReady(), null, { timeout: 8000 });
+    ok('FNF Week 6 arrow atlas + hold ends decode', await page.evaluate(() => NEU.rhythm.atlasReady()));
+    await shot('01-chart');
+    const leftOfBank = { x: g.mineX - 3 * g.P - 8, y: g.strumY + 4 * g.P, w: 3 * g.P + 6, h: 8 * g.P };
+    ok('no framed rail or tempo jewel left of the receptors (frames removed)', (await count(leftOfBank, '(r+g+b)>330')) < 6, leftOfBank);
+    const between = { x: g.mineX, y: g.strumY + 13 * g.P, w: 4 * g.pitch, h: 3 * g.P };
+    ok('receptor lanes still sit on four 17P columns', await page.evaluate(() => { const G = NEU.rhythm.geom(); return G.pitch === 17 * G.P && G.colLeft === G.mineX; }));
+
+    /* TP gauge: fills upward from the base, orange over maroon */
+    await page.evaluate(() => { NEU.rhythm.state.tp = 50; NEU.rhythm.drawNow(); });
+    await shot('02-tp50');
+    const tpLow = { x: g.tp.x + 2, y: g.tp.y + Math.round(g.tp.h * 0.7), w: Math.max(4, g.tp.w - 8), h: Math.round(g.tp.h * 0.2) };
+    const tpHigh = { x: g.tp.x + 2, y: g.tp.y + 4, w: Math.max(4, g.tp.w - 8), h: Math.round(g.tp.h * 0.2) };
+    ok('TP gauge at 50: lower half orange, upper half maroon', (await count(tpLow, 'r>220&&g>130&&g<210&&b<130')) > 20 && (await count(tpHigh, 'r>70&&r<120&&g<40&&b<50')) > 20,
+       { low: await count(tpLow, 'r>220&&g>130&&g<210&&b<130'), high: await count(tpHigh, 'r>70&&r<120&&g<40&&b<50') });
+    ok('TP gauge is far left of the Merchant', g.tp.x + g.tp.w < g.who[0] - 60, g.tp);
+
+    /* style bar: the grade colour fills, five notches, the counter shows 3/3 for the third song */
+    await page.evaluate(() => { NEU.rhythm.state.stylePct = 250; NEU.rhythm.drawNow(); });
+    await shot('03-style250');
+    ok('style bar at 250 paints the A-grade fill', (await count(g.bar, 'g>200&&r>100&&r<150&&b>110&&b<160')) > 200);
+    const ctrN = await count(g.ctr, '(r+g+b)>650');
+    ok('song counter diamond top-right has its numeral', ctrN > 12, ctrN);
+
+    /* judgement text: one small pop, never a pile */
+    await page.keyboard.press('ArrowLeft');
+    ok('judgement popups never stack (<= 1 live)', await page.evaluate(() => NEU.rhythm.pops.length <= 1));
+
+    /* the grid drifts in chart mode */
+    const row = { x: 0, y: 40, w: 300, h: 1 };
+    await tick(2, 0); await shot(); const a1 = await count(row, 'r>50&&b>50&&g<40');
+    await page.evaluate(() => { window.__NEU_GRID_T = undefined; });
+    const sig = async () => page.evaluate(() => { const p = window.__pix; let s = ''; for (let x = 0; x < 300; x++) { const i = (40 * p.w + x) * 4; s += p.data[i + 2] > 30 ? 1 : 0; } return s; });
+    const sA = await sig();
+    await page.waitForTimeout(500); await tick(2, 0); await shot(); const sB = await sig();
+    ok('grid drifts in chart mode', sA !== sB, { a1 });
+
+    /* box reveal: open from a line, stage darkens 68%, grid freezes, close reverses */
+    await page.evaluate(() => NEU.rhythm.state.tp = 0);
+    const merchSample = { x: g.who[0] - 8 * g.P, y: g.baseline - 16 * g.P - 14 * g.P, w: 6 * g.P, h: 6 * g.P };
+    const lum = (rect) => page.evaluate((r) => { const p = window.__pix; let t = 0, n = 0; for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) { const i = (y * p.w + x) * 4; t += p.data[i] + p.data[i + 1] + p.data[i + 2]; n++; } return t / n; }, rect);
+    await shot(); const lum0 = await lum(merchSample);
+    const revs = [];
+    await seek(b0 + 0.02); await tick(1, 0);
+    for (const dt of [0.12, 0.12, 0.12, 0.12, 0.12]) {
+      await tick(Math.round(dt * 60));
+      revs.push(await page.evaluate(() => ({ r: NEU.rhythm.boxReveal(), A: NEU.rhythm.state.boxA, simBox: NEU.rhythm.geom().boxSize })));
+    }
+    ok('boxReveal rises monotonically 0 -> 1 across the open, simulation rect untouched',
+      revs.every((v, i) => i === 0 || v.r >= revs[i - 1].r) && revs[0].r > 0 && revs.every((v) => v.simBox === g.boxSize), revs);
+    await seek(b0 + 0.6); await tick(2);
+    await shot('04-open-dark'); const lum1 = await lum(merchSample);
+    ok('stage darkens to about 32% while the box is open', lum0 > 60 && lum1 / lum0 > 0.22 && lum1 / lum0 < 0.42, { lum0, lum1 });
+    const boxMid = { x: g.boxX + 4, y: g.boxY + 4, w: g.boxSize - 8, h: g.boxSize - 8 };
+    ok('box paints its full square once open', (await count({ x: g.boxX, y: g.boxY, w: 6, h: g.boxSize }, 'r>5||g>5||b>5')) > g.boxSize * 3);
+    const gsig = async () => page.evaluate(() => { const p = window.__pix; let s = ''; for (let x = 0; x < 150; x++) { const i = (40 * p.w + x) * 4; s += p.data[i + 2] > 12 ? 1 : 0; } return s; });
+    const gA = await gsig();
+    await page.waitForTimeout(500); await tick(30); await shot(); const gB = await gsig();
+    ok('grid is frozen while the box is open', gA === gB, { gA: gA.length, gB: gB.length });
+
+    /* soul hit: the Merchant laughs once, the bar glints white then red */
+    await page.evaluate(() => { window.__chuckles = 0; NEU.rhythm.playChuckle = () => { window.__chuckles++; }; NEU.rhythm.state.stylePct = 300; });
+    await tick(1, 0);
+    await page.evaluate(() => { NEU.rhythm.state.stylePct = 290; NEU.rhythm.soulHit(); });
+    await tick(1, 0);
+    await shot('05-hit-white');
+    const whiteN = await count(g.bar, 'r>245&&g>245&&b>245');
+    await tick(5);
+    await shot('06-hit-red');
+    const redN = await count(g.bar, 'r>230&&g<90&&b<110');
+    ok('bar flashes white then red on a soul hit', whiteN > 20 && redN > 20, { whiteN, redN });
+    await tick(30);
+    ok('Merchant laughs once per accepted hit (playChuckle)', await page.evaluate(() => window.__chuckles === 1), await page.evaluate(() => window.__chuckles));
+    ok('laugh pose resolves with both hands on the belly', await page.evaluate(() => { const m = NEU.merchantDuel.merchantPose({ pose: 'laugh' }); return !!m.secondArm; }));
+    ok('poseAnchors still passes with the laugh pose', await page.evaluate(() => { const a = NEU.rhythm.poseAnchors(); return a.hasPoseAnchors && a.maxDisp === 0; }));
+
+    /* overcharge: 499 -> 500 bursts */
+    await page.evaluate(() => { NEU.rhythm.state.stylePct = 499; NEU.rhythm.drawNow(); NEU.rhythm.state.stylePct = 500; });
+    await tick(8);
+    await shot('07-overcharge');
+    const gold = await count({ x: 0, y: 0, w: 1280, h: 720 }, 'r>235&&g>180&&b<150&&g<235');   /* the 500% flash washes the gold toward white for a few frames */
+    ok('500% overcharge bursts gold above and around the bar', gold > 100, gold);
+
+    /* intro countdown is a bare numeral: no card pixels */
+    await page.evaluate(() => { NEU.rhythm.open({ song: 2 }); });
+    const blen = await page.evaluate(() => 60 / (typeof NEU.rhythm.bpm === 'number' ? NEU.rhythm.bpm : NEU.rhythm.bpm[0]));
+    await seek(-3.5 * blen); await tick(1, 0);
+    ok('countdown label is 3 before the first beat', await page.evaluate(() => NEU.rhythm.state.countdown === '3'), await page.evaluate(() => NEU.rhythm.state.countdown));
+    await shot('08-countdown');
+    const numeral = await count({ x: g.boxCx - 6 * g.P, y: g.boxCy - 10 * g.P, w: 12 * g.P, h: 20 * g.P }, 'r>235&&g>225&&b>215');
+    const cardEdge = { x: g.boxCx - 34 * g.P, y: g.boxCy - 15 * g.P, w: 4 * g.P, h: 30 * g.P };
+    ok('countdown draws a bare numeral and no frame', numeral > 40 && (await count(cardEdge, '(r>150&&b>150&&g<170)||(r>200&&g>150&&b<100)')) < 8, numeral);
+
+    if (DO_SHOTS) {   /* reveal frames at 25/50/75% (open and close), sizes and the 150% text class */
+      const ret0 = await page.evaluate(() => NEU.rhythm.returnAt[0]);
+      await page.evaluate((b) => { NEU.rhythm.open({ song: 2 }); for (const n of NEU.rhythm.notes) if (n.t < b + 8.5) { n.done = true; n.hit = true; } }, b0);
+      await seek(b0 - 0.3); await tick(2);
+      await seek(b0 - 0.75); await tick(1, 0);
+      for (const th of [0.25, 0.5, 0.75]) {
+        for (let i = 0; i < 90 && (await page.evaluate(() => NEU.rhythm.state.boxA)) < th; i++) await tick(1);
+        await shot(`09-open-${Math.round(th * 100)}`);
+      }
+      await seek(ret0 - 0.9); await tick(1, 0);
+      for (const th of [0.75, 0.5, 0.25]) {
+        for (let i = 0; i < 120 && (await page.evaluate(() => NEU.rhythm.state.boxA)) > th; i++) await tick(1);
+        await shot(`10-close-${Math.round(th * 100)}`);
+      }
+      await seek(4.6); await tick(3);
+      for (const [vw, vh] of [[960, 540], [2560, 1080]]) {
+        await page.setViewportSize({ width: vw, height: vh }); await page.evaluate(() => window.dispatchEvent(new Event('resize'))); await tick(4); await shot(`11-${vw}x${vh}`);
+      }
+      await page.setViewportSize({ width: 1280, height: 720 });
+      await page.evaluate(() => { window.dispatchEvent(new Event('resize')); document.documentElement.classList.add('text-xl'); }); await tick(4); await shot('12-text-xl');
+      await page.evaluate(() => document.documentElement.classList.remove('text-xl'));
+      /* a hold on a fresh run: head, tiled body and the 9 px cap, then the confirm frame while it is held */
+      await page.evaluate(() => { NEU.rhythm.open({ song: 2 }); });
+      const hold = await page.evaluate(() => { const n = NEU.rhythm.notes.find((x) => x.mine && x.end > x.t && x.t > 3); return n ? { t: n.t, end: n.end, lane: n.lane } : null; });
+      if (hold) {
+        await seek(hold.t - 0.3); await tick(2); await shot('13-hold-approach');
+        await seek(hold.end - 0.15); await tick(2); await shot('13-hold-cap');
+      }
+    }
+    ok('zero page errors in section 7', pageErrs.length === 0, pageErrs);
+    await ctx.close();
   }
 
   /* ── 5. Optional desktop captures (normal + reduced motion) ─────── */

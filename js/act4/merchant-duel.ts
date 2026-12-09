@@ -243,7 +243,7 @@
     st = st || {};
     var breath = st.breath ? 1 : 0;
     var slump = st.slump ? 3 : 0;
-    var headDy = breath + slump;
+    var headDy = breath + slump + (st.laugh ? (st.laughBob | 0) : 0);
     var px = Math.max(-1, Math.min(1, st.pupilX || 0));
     var py = Math.max(-1, Math.min(1, st.pupilY || 0));
     var R = function (x: number, y: number, w: number, h: number, col: string) {
@@ -274,7 +274,7 @@
     /* 4x4 eyes with 2x2 shifting pupils (or wince on flinch/slump) */
     R(-7, -40 + headDy, 5, 1, MERCHANT_PAL.k);
     R(2, -40 + headDy, 5, 1, MERCHANT_PAL.k);
-    if (st.flinch || st.slump) {
+    if (st.flinch || st.slump || st.laugh) {
       R(-6, -38 + headDy, 4, 1, MERCHANT_PAL.k);
       R(2, -38 + headDy, 4, 1, MERCHANT_PAL.k);
     } else {
@@ -283,7 +283,7 @@
       R(-6 + 1 + px, -39 + 1 + py + headDy, 2, 2, MERCHANT_PAL.pupil);
       R(2 + 1 + px, -39 + 1 + py + headDy, 2, 2, MERCHANT_PAL.pupil);
     }
-    if (st.glare && !st.flinch) {
+    if (st.glare && !st.flinch && !st.laugh) {
       R(-7, -41 + headDy, 3, 1, MERCHANT_PAL.k);
       R(-4, -40 + headDy, 2, 1, MERCHANT_PAL.k);
       R(2, -40 + headDy, 2, 1, MERCHANT_PAL.k);
@@ -294,7 +294,8 @@
     /* Moustache & mouth */
     R(-6, -32 + headDy, 12, 3, MERCHANT_PAL.stache);
     R(-6, -32 + headDy, 12, 1, MERCHANT_PAL.k);
-    if (st.sing) R(-2, -30 + headDy, 4, 2, MERCHANT_PAL.mouth);
+    if (st.laugh) R(-4, -30 + headDy, 8, 2, MERCHANT_PAL.mouth);
+    else if (st.sing) R(-2, -30 + headDy, 4, 2, MERCHANT_PAL.mouth);
     else R(-2, -29 + headDy, 4, 1, MERCHANT_PAL.k);
 
     /* Broad brim, wine band with brass buckle, crown */
@@ -346,6 +347,10 @@
         secondArm = [-12, -17 + breath, -18, -20];
       }
     } else if (pose === 'flinch') { tx = -14; ty = -26; px = -1; py = 0; }
+    else if (pose === 'laugh') {            /* both hands on the belly */
+      tx = -2; ty = -14 + breath; px = 0; py = 0;
+      secondArm = [-12, -17 + breath, -6, -14 + breath];
+    }
     else if (pose === 'slump') { tx = 16; ty = -19; px = 0; py = 1; }
     if (typeof st.aimX === 'number' || typeof st.aimY === 'number') {
       px = (st.aimX || 0) > 0 ? 1 : (st.aimX || 0) < 0 ? -1 : px;
