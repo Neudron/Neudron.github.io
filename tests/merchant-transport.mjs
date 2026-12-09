@@ -225,6 +225,7 @@ try {
     window.__liveSources = new Set();
     window.__maxLiveSources = 0;
     window.__sourceStarts = [];
+    window.__decodeGate = new Promise(r => { window.__openGate = r; });
     window.__outputLag = 0;
     const Real = window.AudioContext || window.webkitAudioContext;
     function Shim() {
@@ -242,19 +243,29 @@ try {
         st = 'running';
         return Promise.resolve();
       };
+      /* decode can be held back so the late-decode path is observable */
+      const rawDecode = a.decodeAudioData.bind(a);
+      a.decodeAudioData = (ab) => rawDecode(ab).then(b => window.__decodeGate ? window.__decodeGate.then(() => b) : b);
       const origCreate = a.createBufferSource.bind(a);
       a.createBufferSource = () => {
         const s = origCreate();
+        const rsv = s.playbackRate.setValueAtTime.bind(s.playbackRate);
+        s.playbackRate.setValueAtTime = (v, t) => { (window.__rateCalls = window.__rateCalls || []).push({ v, t }); return rsv(v, t); };
         const origStart = s.start.bind(s);
         const origStop = s.stop.bind(s);
         const origDisc = s.disconnect.bind(s);
         s.start = (when = 0, off = 0) => {
+          if (s.buffer && s.buffer.duration < 5) {   /* spoken clips: tracked apart from the one score source */
+            (window.__voiceStarts = window.__voiceStarts || []).push({ when, dur: s.buffer.duration });
+            (window.__liveVoices = window.__liveVoices || new Set()).add(s);
+            return origStart(when, off);
+          }
           window.__liveSources.add(s);
           window.__maxLiveSources = Math.max(window.__maxLiveSources, window.__liveSources.size);
           window.__sourceStarts.push({ when, off, len: s.buffer ? s.buffer.length : 0 });
           return origStart(when, off);
         };
-        s.stop = (w) => { window.__liveSources.delete(s); try { return origStop(w); } catch {} };
+        s.stop = (w) => { window.__liveSources.delete(s); if (window.__liveVoices) window.__liveVoices.delete(s); try { return origStop(w); } catch {} };
         s.disconnect = () => { window.__liveSources.delete(s); try { return origDisc(); } catch {} };
         return s;
       };
@@ -397,6 +408,100 @@ try {
   ok('keyup in a paused modal preserves the hold, and a fresh press can resume it without a miss',
     t2.survivesPausedRelease && t2.noRepressPenalty && t2.reheld, t2);
 
+
+  /* 2b. Rate-aware anchor: 2 real seconds at 0.25 are 0.50 song seconds; nested holds keep the rate */
+  const QUANTUM = 128 / 44100;
+  const t4 = await page.evaluate(() => {
+    const R = NEU.rhythm, laneOk = [];
+    R.open();
+    window.__clk += 1;
+    const sp0 = R.songPos(), T0 = window.__clk;
+    R.setSongRate(0.25);
+    window.__clk += 2;
+    const sp1 = R.songPos();
+    const oldMapped = R.songPosAt(T0 - 0.5);          /* the segment before the edge still answers delayed input */
+    R.setSongRate(1);
+    window.__clk += 1;
+    const sp2 = R.songPos();
+    R.setSongRate(0.25);
+    window.__clk += 0.4;
+    const spMid = R.songPos();
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    window.__clk += 3;
+    const heldDrift = Math.abs(R.songPos() - spMid);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    window.__clk += 0.05 + 1;
+    const spResumed = R.songPos();
+    const calls = (window.__rateCalls || []).map(c => c.v);
+    R.close();
+    return { sp0, sp1, sp2, oldMapped, spMid, heldDrift, spResumed, calls, rate: R.songRate };
+  });
+  ok('2 real seconds at rate 0.25 advance 0.50 song seconds within one audio quantum',
+    Math.abs(t4.sp1 - t4.sp0 - 0.5) <= QUANTUM && Math.abs(t4.sp2 - t4.sp1 - 1) <= QUANTUM, t4);
+  ok('songPosAt keeps the segment before a rate edge for delayed input', Math.abs(t4.oldMapped - (t4.sp0 - 0.5)) <= 1e-9, t4);
+  ok('full pause holds exactly, then resumes at normal speed after the 50 ms lead',
+    t4.heldDrift < 1e-9 && Math.abs(t4.spResumed - t4.spMid - 1) <= QUANTUM && t4.calls.join() === '0.25,1,0.25', t4);
+  ok('closing the encounter resets the rate to live', t4.rate === 1, t4);
+
+  /* 2c. Spoken count-in: four cues on the score anchor, one per cue across retry, skip, pause and late decode */
+  const t5 = await page.evaluate(async () => {
+    const R = NEU.rhythm, bl = 60 / 104, cue = k => (k - 4) * bl;
+    const sleep = ms => new Promise(r => setTimeout(r, ms));
+    const waitVoices = async n => { for (let i = 0; i < 200 && (window.__voiceStarts || []).length < n; i++) await sleep(20); };
+    const key = k => window.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
+    const out = {};
+    window.__voiceStarts = [];
+    R.open();
+    const c0 = window.__clk, sp0 = R.songPos();
+    /* late decode: two cues elapse before the clips arrive; only the two ahead are spoken */
+    window.__clk += cue(1) - sp0 + 0.01;
+    NEU.kernel.scenes.rhythm.tick(1 / 60);
+    const noneBeforeDecode = window.__voiceStarts.length === 0;
+    window.__openGate();
+    await waitVoices(2); await sleep(150);
+    out.late = { noneBeforeDecode, n: window.__voiceStarts.length,
+      d: window.__voiceStarts.map(v => v.when - (c0 + cue(2) - sp0)).sort((x, y) => x - y) };
+    R.close();
+    out.liveAfterClose = window.__liveVoices.size;
+    /* fresh attempt: all four on the anchor, spaced one beat apart */
+    window.__voiceStarts = [];
+    R.open();
+    const c1 = window.__clk, p1 = R.songPos();
+    out.fresh = { n: window.__voiceStarts.length, live: window.__liveVoices.size,
+      err: window.__voiceStarts.map((v, k) => v.when - (c1 + cue(k) - p1)) };
+    /* retry and intro skip replace the nodes, never stack them */
+    const n0 = window.__voiceStarts.length;
+    key('Enter');
+    out.skipLive = window.__liveVoices.size; out.skipNew = window.__voiceStarts.length - n0;
+    const n1 = window.__voiceStarts.length;
+    key('Escape'); key('r');
+    out.retryLive = window.__liveVoices.size; out.retryNew = window.__voiceStarts.length - n1;
+    R.close();
+    /* pause in the count-in: cues heard stay heard; resume exactly on a cue does not repeat it */
+    window.__voiceStarts = [];
+    R.open(); key('Enter');
+    window.__voiceStarts = [];
+    const c2 = window.__clk, p2 = R.songPos();
+    window.__clk += cue(1) + 0.02 - p2;
+    key('Escape'); window.__clk += 2;
+    key('Escape');
+    out.pause1 = window.__voiceStarts.map(v => Math.round((v.when - window.__clk) * 1000) / 1000);
+    window.__clk += 0.05 + cue(2) - R.songPos();
+    key('Escape'); window.__voiceStarts = [];
+    key('Escape');
+    out.onCue = window.__voiceStarts.length;
+    R.close();
+    return out;
+  });
+  ok('late decode speaks only the cues still ahead, none before the clips arrive',
+    t5.late.noneBeforeDecode && t5.late.n === 2 && Math.abs(t5.late.d[0]) < 1e-6 && Math.abs(t5.late.d[1] - 60 / 104) < 1e-6, t5.late);
+  ok('four spoken cues sit on the score anchor one beat apart', t5.fresh.n === 4 && t5.fresh.live === 4 &&
+    t5.fresh.err.every(e => Math.abs(e) < 1e-6), t5.fresh);
+  ok('retry and intro skip stop the old clips: never more than four live, none after close',
+    t5.retryLive === 4 && t5.retryNew === 4 && t5.skipLive === 4 && t5.skipNew === 4 && t5.liveAfterClose === 0, t5);
+  ok('pause past two cues speaks only the two ahead on resume; resuming on a cue does not repeat it',
+    t5.pause1.length === 2 && t5.onCue === 1, t5);
+
   /* 3. Unlock generation guard on fresh page while suspended: retry drops stale unlock callback */
   const ctx3 = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
   const page3 = await ctx3.newPage();
@@ -429,12 +534,17 @@ try {
         const origStop = s.stop.bind(s);
         const origDisc = s.disconnect.bind(s);
         s.start = (when = 0, off = 0) => {
+          if (s.buffer && s.buffer.duration < 5) {   /* spoken clips: tracked apart from the one score source */
+            (window.__voiceStarts = window.__voiceStarts || []).push({ when, dur: s.buffer.duration });
+            (window.__liveVoices = window.__liveVoices || new Set()).add(s);
+            return origStart(when, off);
+          }
           window.__liveSources.add(s);
           window.__maxLiveSources = Math.max(window.__maxLiveSources, window.__liveSources.size);
           window.__sourceStarts.push({ when, off, len: s.buffer ? s.buffer.length : 0 });
           return origStart(when, off);
         };
-        s.stop = (w) => { window.__liveSources.delete(s); try { return origStop(w); } catch {} };
+        s.stop = (w) => { window.__liveSources.delete(s); if (window.__liveVoices) window.__liveVoices.delete(s); try { return origStop(w); } catch {} };
         s.disconnect = () => { window.__liveSources.delete(s); try { return origDisc(); } catch {} };
         return s;
       };

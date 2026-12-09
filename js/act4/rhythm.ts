@@ -96,8 +96,12 @@
   ];
 
   var actx = null, masterGain = null, scoreCache = null;
-  var running = false, round = 0, notes = [], t0 = 0, lastSp = 0, lastJudgeSp = 0, phase = -1;
+  var running = false, round = 0, notes = [], lastSp = 0, lastJudgeSp = 0, phase = -1;
   var transportGen = 0, unlocked = false, heldSp = 0, resumePlayAt = -1;
+  /* rate-aware clock: songPosAt(t) = songStart + (t - ctxStart) * rate; recent segments stay for delayed, stamped input */
+  var anchor = { ctxStart: 0, songStart: 0, rate: 1 }, anchors = [anchor], songRate = 1;
+  /* spoken count-in (beats -4..-1) and the Merchant chuckle: decoded once per audio context */
+  var VOICE_NAMES = ['three', 'two', 'one', 'go', 'chuckle'], voiceCache = null, voiceNodes = [], voiced = {};
   var holdReasons = new Set();
   var syncCtx = 0, syncPerf = 0;
   var judgedT = 0;
@@ -214,9 +218,34 @@
     var ct = ctxAt(perfMs);
     if (resumePlayAt >= 0 && ct < resumePlayAt) return heldSp;
     if (resumePlayAt >= 0 && ct >= resumePlayAt) resumePlayAt = -1;
-    return ct - t0;
+    return songPosAt(ct);
   }
-  function judgePos(perfMs?) { return songPos(perfMs) - offset(); }
+  function setAnchor(ctxStart, songStart, rate, keep?) {
+    anchor = { ctxStart: ctxStart, songStart: songStart, rate: rate };
+    anchors = keep ? anchors.concat(anchor).slice(-8) : [anchor];
+  }
+  function songPosAt(t) {
+    var s = anchors[0];
+    for (var i = anchors.length - 1; i >= 0; i--) if (anchors[i].ctxStart <= t) { s = anchors[i]; break; }
+    return s.songStart + (t - s.ctxStart) * s.rate;
+  }
+  /* the calibrated offset is wall time: shift the context time, then map through the anchors */
+  function judgePos(perfMs?) {
+    if (!unlocked || holdReasons.size > 0 || S.paused || resumePlayAt >= 0) return songPos(perfMs) - offset();
+    return songPosAt(ctxAt(perfMs) - offset());
+  }
+  /* 0.25 while casting, 1 live; held transport only stores it for the next startScore */
+  function setSongRate(r) {
+    r = +r;
+    if (!(r > 0) || !isFinite(r) || r === songRate) return songRate;
+    songRate = r;
+    if (!actx || !running || !unlocked || !loopSrc || holdReasons.size > 0 || S.paused) return songRate;
+    var T = actx.currentTime;
+    try { loopSrc.playbackRate.setValueAtTime(r, resumePlayAt >= 0 && T < resumePlayAt ? resumePlayAt : T); } catch (e) {}
+    if (resumePlayAt >= 0 && T < resumePlayAt) setAnchor(anchor.ctxStart, anchor.songStart, r);
+    else setAnchor(T, songPosAt(T), r, true);
+    return songRate;
+  }
   function beatLen(sp?) { return 60 / tempoAt(sp === undefined ? (running ? songPos() : 0) : sp); }
   function blOf(sp) { return 60 / BPM[Math.min(sectionOf(sp), BPM.length - 1)]; }
   function ms(d) { return Math.floor(d * 1000 + 1e-6); }
@@ -294,7 +323,49 @@
   }
   /* Pre-rendered mono PCM buffer per round anchored to AudioContext clock after unlock */
   function tempoAt(sp) { return BPM[0]; }
+  function loadVoices(a) {
+    if (voiceCache && voiceCache.actx === a) return voiceCache;
+    var vc: any = voiceCache = { actx: a, bufs: {} };
+    VOICE_NAMES.forEach(function (n) {
+      try {
+        fetch('audio/act4/merchant/' + n + '.ogg').then(function (r) { return r.arrayBuffer(); })
+          .then(function (ab) { return a.decodeAudioData(ab); })
+          .then(function (b) {
+            vc.bufs[n] = b;
+            if (voiceCache === vc && running && unlocked && loopSrc && holdReasons.size === 0 && !S.paused) scheduleVoices(a);
+          }, function () {});
+      } catch (e) {}
+    });
+    return vc;
+  }
+  /* one word per count-in beat, on the score's own anchor; each cue speaks once per attempt */
+  function scheduleVoices(a) {
+    var vc = loadVoices(a), bl = 60 / BPM[0];
+    for (var k = 0; k < 4; k++) {
+      var buf = vc.bufs[VOICE_NAMES[k]];
+      if (!buf || voiced[k] || voiceNodes[k]) continue;
+      var at = anchor.ctxStart + ((k - 4) * bl - anchor.songStart) / anchor.rate;
+      if (at < a.currentTime) continue;                    /* elapsed: skip */
+      var v = a.createBufferSource();
+      v.buffer = buf; v.connect(masterGain); v.start(at);
+      voiceNodes[k] = v;
+    }
+  }
+  function playChuckle() {
+    try {
+      var a = audio(), b = loadVoices(a).bufs.chuckle;
+      if (!b || !unlocked || (NEU.settings && NEU.settings.muted)) return false;
+      var v = a.createBufferSource();
+      v.buffer = b; v.connect(masterGain); v.start();
+      return true;
+    } catch (e) { return false; }
+  }
   function stopScore() {
+    voiceNodes.forEach(function (v) {
+      try { v.stop(); } catch (e0) {}
+      try { v.disconnect(); } catch (e00) {}
+    });
+    voiceNodes = [];
     if (loopSrc) {
       if (loopSrc.stop) { try { loopSrc.stop(); } catch (e1) {} }
       if (loopSrc.disconnect) { try { loopSrc.disconnect(); } catch (e2) {} }
@@ -308,7 +379,7 @@
       var a = audio();
       if (gen !== transportGen || !running || won) return;
       if (!unlocked) {
-        heldSp = fromSp; t0 = a.currentTime - heldSp;
+        heldSp = fromSp; setAnchor(a.currentTime, heldSp, songRate);
         return;
       }
       ensureGain(a);
@@ -331,20 +402,24 @@
       var lead = leadSec || 0;
       var aStart = a.currentTime + lead;
       var bufOff = Math.max(0, fromSp - p0);
-      t0 = aStart - (p0 + bufOff);
+      setAnchor(aStart, p0 + bufOff, songRate);
       heldSp = fromSp;
       resumePlayAt = lead > 0 ? aStart : -1;
       var src = a.createBufferSource();
       src.buffer = buf;
       src.connect(masterGain);
+      src.playbackRate.value = songRate;
       loopSrc = src;
       src.start(aStart, bufOff);
+      scheduleVoices(a);
     } catch (e3) {}
   }
   function addHold(reason) {
     var wasHeld = holdReasons.size > 0 || S.paused;
     if (!wasHeld) heldSp = songPos();
+    for (var k = 0; k < 4; k++) if ((k - 4) * 60 / BPM[0] <= heldSp + 1e-6) voiced[k] = true;   /* already heard */
     holdReasons.add(reason);
+    if (reason !== 'leave') songRate = 1;    /* a full pause restarts at normal speed; only the hit-stop hold keeps the cast's slow time */
     stopScore();
   }
   function resumeFromHold() {
@@ -355,7 +430,7 @@
   function releaseTransport() {
     transportGen++;
     holdReasons.clear();
-    resumePlayAt = -1;
+    resumePlayAt = -1; songRate = 1;
     keys = {};
     stopScore();
   }
@@ -371,7 +446,7 @@
     songDone = null; won = false; handoverDue = false;
     S.health = 1; S.drainFrom = 1; S.drainTo = 1;
     resetScore(); splashes.length = 0;
-    holdReasons.clear(); resumePlayAt = -1;
+    holdReasons.clear(); resumePlayAt = -1; voiced = {}; songRate = 1;
     introOn = !!lead; boomed = false;
     loadChart();
     var startAt = introOn ? p0Of(round) : (-4 * 60 / BPM[0]);
@@ -382,7 +457,7 @@
     say(TAUNT[round][0]);
     var a = audio();
     unlocked = (a.state === 'running');
-    t0 = a.currentTime - startAt;
+    setAnchor(a.currentTime, startAt, 1);
     if (unlocked) startScore(startAt, 0);
   }
 
@@ -692,7 +767,7 @@
     if (!introOn || S.paused || holdReasons.size > 0 || sp >= lead) return false;
     introOn = false;
     heldSp = lead; lastSp = lead; lastJudgeSp = lead - offset();
-    if (unlocked) startScore(lead, 0); else t0 = now() - lead;
+    if (unlocked) startScore(lead, 0); else setAnchor(now(), lead, 1);
     return true;
   }
   function easeU(u) {
@@ -3217,7 +3292,8 @@
     running: function () { return running; }
   });
 
-  NEU.rhythm = { open: open, close: close, win: win, songPos: songPos,
+  NEU.rhythm = { open: open, close: close, win: win, songPos: songPos, songPosAt: songPosAt,
+                 setSongRate: setSongRate, get songRate() { return songRate; }, playChuckle: playChuckle,
                  get running() { return running; }, get notes() { return notes; },
                  state: S, pops: pops, geom: geom, noteY: noteY, dirOf: dirOf,
                  charts: CHARTS, chart: function (i, tier, seed) { return MSC.chartForSong(i === undefined ? round : i, tier === undefined ? tierIndex() : tier, seed === undefined ? getSeed() : seed); }, rank: rankOf, offset: offset, bpm: BPM, WINDOW: WINDOW_MS / 1000,
