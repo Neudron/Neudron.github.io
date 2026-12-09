@@ -42,7 +42,8 @@ The project provides jsdom suites and build checks. These commands run them;
 no current pass status or suite count is asserted here.
 
 ```bash
-node tests/run-all.mjs
+node tests/run-all.mjs          # stale suites only (what the pre-commit hook runs)
+node tests/run-all.mjs --all    # every suite (what the pre-push hook runs)
 npm run check
 npm run build && npm run verify
 # or one suite at a time:
