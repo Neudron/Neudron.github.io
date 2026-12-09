@@ -1943,3 +1943,16 @@ body:has(#confirmExit) .menu.is-console { visibility: hidden; }
 }
 @keyframes console-in { from { opacity: 0; transform: translateX(-24px) skewX(-4deg); } to { opacity: 1; transform: skewX(-4deg); } }
 .sett__note:empty { display: none; }
+
+/* Merchant C strip: the console shell, live-combat rules (js/act4/rhythm.ts castPanel) */
+.cast-dock { position: fixed; inset: calc(24px / var(--cz, 1)) auto auto calc(20px / var(--cz, 1)); width: var(--console-w, 300px); z-index: 93; }
+.cast-dock .cast-panel { max-height: none; }
+.cast-row { display: block; width: 100%; min-height: 44px; padding: 0 16px; border: 0; border-top: 1px solid rgba(244, 233, 216, 0.16);
+  background: rgba(255, 255, 255, 0.03); color: var(--console-ink, #f4e9d8); font: 400 16px/44px var(--font, monospace); letter-spacing: 1px; text-align: left; cursor: pointer; }
+.cast-row:first-child { border-top: 0; }
+.cast-row.is-sel { background: rgba(255, 255, 255, 0.12); color: #fff; outline: 2px solid #fff; outline-offset: -4px; }
+.cast-row.is-dim { color: rgba(244, 233, 216, 0.4); }
+.cast-keys { margin: 8px 0 0; font: 400 14px/20px var(--font, monospace); color: var(--dr-hint, #b8a9c9); }
+.cast-dmg { position: absolute; z-index: 6; pointer-events: none; color: #FFE35A; font-family: var(--font, monospace); font-weight: 700;
+  text-shadow: 2px 0 #0E0818, -2px 0 #0E0818, 0 2px #0E0818, 0 -2px #0E0818; animation: cast-rise .9s steps(6) both; }
+@keyframes cast-rise { from { transform: translateY(0); opacity: 1; } 70% { opacity: 1; } to { transform: translateY(-28px); opacity: 0; } }

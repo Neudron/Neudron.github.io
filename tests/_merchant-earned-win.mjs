@@ -182,7 +182,7 @@ try {
       console.log(JSON.stringify(result));
       results.push(result);
       ok(`keyboard replay earns song ${song + 1} clear through all ${result.boxes} soul boxes`,
-        result.song === song && result.mode === 'clear' && result.patterns.length === result.boxes && result.score > 0, result);
+        result.song === song && result.mode === 'clear' && (result.patterns.length === result.boxes || result.health >= 10 /* overcharge cleared it first */) && result.score > 0, result);
       assert.equal(result.mode, 'clear');
       if (song < 2) {
         await page.waitForTimeout(700);

@@ -361,10 +361,10 @@ try {
     R.open();
     /* Pause in negative count-in */
     const spNeg0 = R.songPos();
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     window.__clk += 2.0;
     const spNeg1 = R.songPos();
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     const negPausedOk = spNeg0 < 0 && Math.abs(spNeg1 - spNeg0) < 1e-6 && !R.state.paused;
 
     /* Pause mid-hold & cancelled confirmExit modal keeps prior pause state */
@@ -381,16 +381,16 @@ try {
     window.dispatchEvent(new Event('blur'));
     window.__clk += 6.0;
     const pausedAfterBlur = R.state.paused;
-    /* Open confirmExit modal while paused, then cancel with Escape: MUST remain paused */
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'x', bubbles: true }));
+    /* EXIT on the pause panel raises the confirm; cancelling it with Escape MUST leave the song paused */
+    [...document.querySelectorAll('.menu.is-console .menu__act')].find(b => b.textContent === 'EXIT').click();
     const modalUp = !!document.getElementById('confirmExit');
     window.dispatchEvent(new KeyboardEvent('keyup', { key: laneKeys[hold.lane], bubbles: true }));
     const survivesPausedRelease = !hold.done && R.state.score === holdScoreMid;
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     const modalGone = !document.getElementById('confirmExit');
     const stillPausedAfterCancel = R.state.paused === true;
     const scorePreserved = R.state.score === holdScoreMid;
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     window.__clk += 0.07;
     NEU.kernel.scenes.rhythm.tick(1 / 60);
     window.dispatchEvent(new KeyboardEvent('keydown', { key: laneKeys[hold.lane], bubbles: true }));
@@ -426,10 +426,10 @@ try {
     R.setSongRate(0.25);
     window.__clk += 0.4;
     const spMid = R.songPos();
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     window.__clk += 3;
     const heldDrift = Math.abs(R.songPos() - spMid);
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     window.__clk += 0.05 + 1;
     const spResumed = R.songPos();
     const calls = (window.__rateCalls || []).map(c => c.v);
@@ -448,7 +448,7 @@ try {
     const R = NEU.rhythm, bl = 60 / 104, cue = k => (k - 4) * bl;
     const sleep = ms => new Promise(r => setTimeout(r, ms));
     const waitVoices = async n => { for (let i = 0; i < 200 && (window.__voiceStarts || []).length < n; i++) await sleep(20); };
-    const key = k => window.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
+    const key = k => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true }));
     const out = {};
     window.__voiceStarts = [];
     R.open();
@@ -474,7 +474,7 @@ try {
     key('Enter');
     out.skipLive = window.__liveVoices.size; out.skipNew = window.__voiceStarts.length - n0;
     const n1 = window.__voiceStarts.length;
-    key('Escape'); key('r');
+    R.startSong(R.songIndex, false);
     out.retryLive = window.__liveVoices.size; out.retryNew = window.__voiceStarts.length - n1;
     R.close();
     /* pause in the count-in: cues heard stay heard; resume exactly on a cue does not repeat it */
@@ -566,8 +566,8 @@ try {
     const oldResolve = window.__resolveResume;
     window.__holdResume = false;
     window.__suspendNext = false;
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'r', bubbles: true }));
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    R.startSong(R.songIndex, false);
     if (oldResolve) oldResolve();
     await Promise.resolve();
     const liveCount = window.__liveSources.size;
