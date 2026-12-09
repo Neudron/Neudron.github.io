@@ -414,7 +414,7 @@ try {
   for (const hz of [30, 60, 120]) {
     for (const [sg, bx, rc, tier] of [[1, 1, 'hook', 'medium'], [1, 2, 'corner', 'medium'], [2, 2, 'corner', 'finalbreath'], [2, 0, 'hook', 'finalbreath']]) {
       const res = await page.evaluate(([hz, sg, bx, rc, tier]) => {
-        const W = __W, R = NEU.rhythm, held = {};
+        const W = __W, R = NEU.rhythm, held = {}, sides = {};
         const set = (k, on) => { if (!!held[k] === on) return; held[k] = on; W.key(k, on); };
         W.open(sg, bx, tier, 0.65);
         const bait = { x: 270, y: 260 };
@@ -425,7 +425,7 @@ try {
           if (a && (a.state === 'tell' || a.state === 'tip' || a.state === 'dash')) {
             const dx = a.target.x - a.origin.x, dy = a.target.y - a.origin.y, l = Math.hypot(dx, dy) || 1;
             const nx = -dy / l, ny = dx / l, room = (s) => { const px = sf.x + s * nx * 90, py = sf.y + s * ny * 90; return Math.min(px, 320 - px, py, 320 - py); };
-            const side = room(1) >= room(-1) ? 1 : -1;
+            const side = (sides[a.id] ??= room(1) >= room(-1) ? 1 : -1);   /* latch: re-picking every frame flip-flops at the tie */
             want = [side * nx, side * ny];
           } else if (rc === 'corner') want = [Math.sign(bait.x - sf.x) * (Math.abs(bait.x - sf.x) > 8 ? 1 : 0), Math.sign(bait.y - sf.y) * (Math.abs(bait.y - sf.y) > 8 ? 1 : 0)];
           if (rc === 'corner' && a && a.kind === 'dash' && !a.locked) want = [Math.sign(bait.x - sf.x) * (Math.abs(bait.x - sf.x) > 8 ? 1 : 0), Math.sign(bait.y - sf.y) * (Math.abs(bait.y - sf.y) > 8 ? 1 : 0)];

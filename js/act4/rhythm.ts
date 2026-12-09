@@ -1082,8 +1082,8 @@
     function X(v) { return Math.round(bx + v * sc); }
     function Y(v) { return Math.round(by + v * sc); }
     function line(x0, y0, x1, y1, col, w, dash?) {
-      ctx.strokeStyle = col; ctx.lineWidth = w; ctx.setLineDash(dash ? [4 * C, 3 * C] : []);
-      ctx.beginPath(); ctx.moveTo(X(x0), Y(y0)); ctx.lineTo(X(x1), Y(y1)); ctx.stroke(); ctx.setLineDash([]);
+      ctx.strokeStyle = col; ctx.lineWidth = w; if (ctx.setLineDash) ctx.setLineDash(dash ? [4 * C, 3 * C] : []);   /* the test recorder lacks it */
+      ctx.beginPath(); ctx.moveTo(X(x0), Y(y0)); ctx.lineTo(X(x1), Y(y1)); ctx.stroke(); if (ctx.setLineDash) ctx.setLineDash([]);
     }
     for (k = 0; k < (S.telegraphs || []).length; k++) {
       var tl = S.telegraphs[k];

@@ -450,14 +450,16 @@ try {
   for (const tier of ['medium', 'finalbreath']) {
     const { ctx, page, pageErrs, seek, tick } = await openPage({ viewport: { width: 1280, height: 720 } });
     await page.evaluate((t) => { NEU.diff.set(t); NEU.rhythm.open({ song: 2 }); }, tier);
-    const breaks = await page.evaluate(() => NEU.rhythm.breaks);
+    /* the four thrown vocabularies: coin (song 0 box 0), bottle (1/0), ring (2/1), wall (2/3); hook and dash live in merchant-fairness */
+    const PATS = [[0, 0], [1, 0], [2, 1], [2, 3]];
+    const breaks = await page.evaluate((ps) => { const R = NEU.rhythm, out = []; for (const [sg, bx] of ps) { R.open({ song: sg }); out.push([R.breaks[bx], R.returnAt[bx], sg]); } return out; }, PATS);
 
     for (let pat = 0; pat < 4; pat++) {
       /* Survival path with simple reactive movement across 8s dodge */
-      const surv = await page.evaluate(([b, p]) => {
+      const surv = await page.evaluate(([[b, ret, sg], p]) => {
         const R = NEU.rhythm;
-        R.open({ song: 2 });
-        for (const n of R.notes) if (n.t < b + 8.5) { n.done = true; n.hit = true; }
+        R.open({ song: sg });
+        for (const n of R.notes) if (n.t < ret) { n.done = true; n.hit = true; }
         window.__clk = window.__clk - R.songPos() + (b - 0.65);
         NEU.kernel.scenes.rhythm.tick(1 / 60);
         const setKey = (k, on) => window.dispatchEvent(new KeyboardEvent(on ? 'keydown' : 'keyup', { key: k, bubbles: true }));
@@ -465,7 +467,7 @@ try {
         const set = (k, on) => { if (!!held[k] === on) return; held[k] = on; setKey(k, on); };
         let sawTele = false, sawHaz = false;
         const SPD = NEU.danmaku.SPEED / R.geom().boxScale;
-        for (let f = 0; f < 30 * 8.3; f++) {
+        for (let f = 0; f < 30 * (ret - b); f++) {
           window.__clk += 1 / 30;
           const st = R.state;
           if (st.telegraphs && st.telegraphs.length > 0) sawTele = true;
@@ -501,10 +503,10 @@ try {
         surv.sawTele && surv.sawHaz && surv.health >= 0.4, surv);
 
       /* Intentional hit check using same pattern */
-      const hitRes = await page.evaluate(([b, p]) => {
+      const hitRes = await page.evaluate(([[b, ret, sg], p]) => {
         const R = NEU.rhythm;
-        R.open({ song: 2 });
-        for (const n of R.notes) if (n.t < b + 8.5) { n.done = true; n.hit = true; }
+        R.open({ song: sg });
+        for (const n of R.notes) if (n.t < ret) { n.done = true; n.hit = true; }
         window.__clk = window.__clk - R.songPos() + (b + 0.05);
         NEU.kernel.scenes.rhythm.tick(1 / 60);
         const h0 = R.state.health;
@@ -549,10 +551,10 @@ try {
       wallReach.worst <= wallReach.maxReach, wallReach);
 
     /* Outside-box hit/graze rejection, pre-entry unreachable culling & dash i-frame check */
-    const gateChk = await page.evaluate((b) => {
+    const gateChk = await page.evaluate(([b, ret, sg]) => {
       const R = NEU.rhythm;
-      R.open({ song: 2 });
-      for (const n of R.notes) if (n.t < b + 8.5) { n.done = true; n.hit = true; }
+      R.open({ song: sg });
+      for (const n of R.notes) if (n.t < ret) { n.done = true; n.hit = true; }
       window.__clk = window.__clk - R.songPos() + (b + 0.1);
       NEU.kernel.scenes.rhythm.tick(1 / 60);
       const st = R.state, sf = R.soul();
@@ -939,6 +941,8 @@ try {
       const b0 = await page.evaluate(() => NEU.rhythm.breaks[0]);
       await page.evaluate((b) => { for (const n of NEU.rhythm.notes) if (n.t < b + 8.5) { n.done = true; n.hit = true; } }, b0);
       await seek(b0 + 0.05); await tick(60, 1 / 60);
+      /* beat-driven throws: run on until a hazard is in the box */
+      await page.evaluate(() => { const R = NEU.rhythm; for (let i = 0; i < 1200 && !R.state.hazards.some(h => !h.broke && h.x > 40 && h.x < 280 && h.y > 40 && h.y < 280); i++) { window.__clk += 1 / 60; NEU.kernel.scenes.rhythm.tick(1 / 60); } });
       for (const [vw, vh] of v5Sizes) {
         await page.setViewportSize({ width: vw, height: vh });
         await tick(1, 0);
@@ -1105,11 +1109,17 @@ try {
     /* V7: Drawn cue landmarks vs committed pendingWave.hazards across all 4 patterns */
     {
       const { ctx, page, seek, tick } = await openPage({ viewport: { width: 1280, height: 720 } });
-      await page.evaluate(() => { NEU.rhythm.open({ song: 2 }); });
-      const breaks = await page.evaluate(() => NEU.rhythm.breaks);
-      await page.evaluate(() => { for (const n of NEU.rhythm.notes) { n.done = true; n.hit = true; } });
+      const V7 = [[0, 0], [1, 0], [2, 1], [2, 3]];   /* recipe coin / bottle / ring / wall: [song, box] */
       for (let pat = 0; pat < 4; pat++) {
-        await seek(breaks[pat] + 0.05); await tick(1, 0);
+        const bk = await page.evaluate(([sg, bx]) => {
+          NEU.rhythm.open({ song: sg });
+          for (const n of NEU.rhythm.notes) { n.done = true; n.hit = true; }
+          return NEU.rhythm.breaks[bx];
+        }, V7[pat]);
+        await seek(bk + 0.05);
+        /* step to the first committed throw's telegraph (st===1) */
+        await page.evaluate(() => { const R = NEU.rhythm; for (let i = 0; i < 1200 && !R.pendingWave(); i++) { window.__clk += 1 / 60; NEU.kernel.scenes.rhythm.tick(1 / 60); } });
+        await tick(1, 0);
         await decodeShot(page);
         const res = await page.evaluate((pIdx) => {
           const R = NEU.rhythm, g = R.geom(), px = window.__pix, d = px.data;
@@ -1127,10 +1137,10 @@ try {
           if (!pw) return { ok: false, reason: 'no pendingWave API' };
           const C = g.C || 3;
           if (pIdx === 0) {
-            const coin = pw.hazards.find(h => h.kind === 'coin' && h.vy > 0);
-            const sx = g.boxX + coin.x * g.boxScale;
+            const tl = R.state.telegraphs.find(t => t.kind === 'aim');   /* hand-thrown coin: dashed aim line */
+            if (!tl) return { ok: false, reason: 'no aim telegraph' };
             let hits = 0;
-            for (let y = g.boxY + 20; y < g.boxY + g.boxSize - 20; y += 16) if (anyNear(sx, y, C)) hits++;
+            for (let u = 0.05; u < 1; u += 0.05) if (anyNear(g.boxX + (tl.x0 + (tl.x1 - tl.x0) * u) * g.boxScale, g.boxY + (tl.y0 + (tl.y1 - tl.y0) * u) * g.boxScale, C)) hits++;
             return { ok: hits >= 6, hits };
           } else if (pIdx === 1) {
             const b = pw.hazards.find(h => h.kind === 'bottle');
@@ -1219,6 +1229,8 @@ try {
       const b0 = await page.evaluate(() => NEU.rhythm.breaks[0]);
       await page.evaluate((b) => { for (const n of NEU.rhythm.notes) if (n.t < b + 8.5) { n.done = true; n.hit = true; } }, b0);
       await seek(b0 + 0.05); await tick(55, 1 / 60);
+      await page.evaluate(() => { const R = NEU.rhythm; for (let i = 0; i < 1200 && !R.state.hazards.some(h => !h.broke && h.x > 40 && h.x < 280 && h.y > 40 && h.y < 280); i++) { window.__clk += 1 / 60; NEU.kernel.scenes.rhythm.tick(1 / 60); } });
+      await tick(1, 0);
       await decodeShot(page);
       const soulV9 = await page.evaluate(() => {
         const px = window.__pix, d = px.data, g = NEU.rhythm.geom();
