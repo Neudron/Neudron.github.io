@@ -1357,13 +1357,6 @@ try {
     }, [rect, pred]);
     await page.evaluate(() => { NEU.rhythm.open({ song: 2 }); });
     const b0 = await page.evaluate(() => NEU.rhythm.breaks[0]);
-    if (DO_SHOTS) {   /* a hold: head, tiled body and the 9 px cap, then the confirm frame while held */
-      const hold = await page.evaluate(() => { const n = NEU.rhythm.notes.find((x) => x.mine && x.end > x.t && x.t > 3); return n ? { t: n.t, end: n.end } : null; });
-      if (hold) {
-        await seek(hold.t - 0.35); await tick(2); await shot('00-hold-approach');
-        await seek(hold.end - 0.2); await tick(2); await shot('00-hold-cap');
-      }
-    }
     await page.evaluate((b) => { for (const n of NEU.rhythm.notes) if (n.t < b + 8.5) { n.done = true; n.hit = true; } }, b0);
     await seek(4.6); await tick(2);
     const g = await page.evaluate(() => { const G = NEU.rhythm.geom(); return { P: G.P, k: G.k, tp: G.tp, bar: G.bar, ctr: G.ctr, strumY: G.strumY, mineX: G.mineX, pitch: G.pitch, boxCx: G.boxCx, boxCy: G.boxCy, boxX: G.boxX, boxY: G.boxY, boxSize: G.boxSize, who: G.who, baseline: G.baseline }; });
@@ -1464,8 +1457,9 @@ try {
 
     if (DO_SHOTS) {   /* reveal frames at 25/50/75% (open and close), sizes and the 150% text class */
       const ret0 = await page.evaluate(() => NEU.rhythm.returnAt[0]);
-      await seek(b0 - 0.5); await tick(2, 0);
-      await seek(b0 + 0.0); await tick(1, 0);
+      await page.evaluate((b) => { NEU.rhythm.open({ song: 2 }); for (const n of NEU.rhythm.notes) if (n.t < b + 8.5) { n.done = true; n.hit = true; } }, b0);
+      await seek(b0 - 0.3); await tick(2);
+      await seek(b0 - 0.75); await tick(1, 0);
       for (const th of [0.25, 0.5, 0.75]) {
         for (let i = 0; i < 90 && (await page.evaluate(() => NEU.rhythm.state.boxA)) < th; i++) await tick(1);
         await shot(`09-open-${Math.round(th * 100)}`);
@@ -1477,11 +1471,18 @@ try {
       }
       await seek(4.6); await tick(3);
       for (const [vw, vh] of [[960, 540], [2560, 1080]]) {
-        await page.setViewportSize({ width: vw, height: vh }); await tick(2); await shot(`11-${vw}x${vh}`);
+        await page.setViewportSize({ width: vw, height: vh }); await page.evaluate(() => window.dispatchEvent(new Event('resize'))); await tick(4); await shot(`11-${vw}x${vh}`);
       }
       await page.setViewportSize({ width: 1280, height: 720 });
-      await page.evaluate(() => document.documentElement.classList.add('text-xl')); await tick(3); await shot('12-text-xl');
+      await page.evaluate(() => { window.dispatchEvent(new Event('resize')); document.documentElement.classList.add('text-xl'); }); await tick(4); await shot('12-text-xl');
       await page.evaluate(() => document.documentElement.classList.remove('text-xl'));
+      /* a hold on a fresh run: head, tiled body and the 9 px cap, then the confirm frame while it is held */
+      await page.evaluate(() => { NEU.rhythm.open({ song: 2 }); });
+      const hold = await page.evaluate(() => { const n = NEU.rhythm.notes.find((x) => x.mine && x.end > x.t && x.t > 3); return n ? { t: n.t, end: n.end, lane: n.lane } : null; });
+      if (hold) {
+        await seek(hold.t - 0.3); await tick(2); await shot('13-hold-approach');
+        await seek(hold.end - 0.15); await tick(2); await shot('13-hold-cap');
+      }
     }
     ok('zero page errors in section 7', pageErrs.length === 0, pageErrs);
     await ctx.close();
