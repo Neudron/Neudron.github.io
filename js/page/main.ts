@@ -600,6 +600,20 @@
   window.addEventListener('appinstalled', drop);
 })();
 
+/* Direct scene link: ?encounter=rhythm[&song=N] opens that encounter on load (same reach as the console's reset command). */
+(function directEncounter() {
+  var m = /[?&]encounter=(bullet|dark|scal|polt|exo|draedon|rhythm|quiz|cart|mage)(?:&song=(\d))?(?:&|$)/.exec(location.search);
+  if (!m) return;
+  window.addEventListener('load', function () {
+    setTimeout(function () {
+      var e = (window as any).NEU && (window as any).NEU[m[1]];
+      /* a link may replay a song already reached, never skip ahead to the axe or encore rewards */
+      var song = m[2] && e && e.cleared ? Math.min(+m[2], e.cleared()) : undefined;
+      if (e && e.open) e.open(song !== undefined ? { song: song } : undefined);
+    }, 300);
+  });
+})();
+
 /* Direct link support: ?console=1 or ?deck=1 opens the console directly on load. */
 (function directConsole() {
   if (!/[?&](?:deck|console)=1(?:&|$)/.test(location.search)) return;

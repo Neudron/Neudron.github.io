@@ -121,7 +121,7 @@ const server = http.createServer((req, res) => {
   }
 });
 
-server.listen(PORT, '127.0.0.1', () => {
+server.listen(PORT, process.env.HOST || '127.0.0.1', () => {
   console.log(`dev: http://127.0.0.1:${PORT}  (SSE live reload on, Ctrl+C to stop)`);
 });
 server.on('error', (e) => { console.error('dev: ' + e.message); process.exit(1); });

@@ -448,19 +448,12 @@
     fxGigSmoke:{ src: IMG + 'vfx/GigSmoke.png', w: 64, h: 1024, frames: 16, fw: 64, fh: 64, fps: 5 },
     fxHolySmite:{ src: IMG + 'vfx/FxHoly.png',  w: 64, h: 832,  frames: 13, fw: 64, fh: 64, fps: 0 },
 
-    /* ── OWNER-ACCEPTED FAN-USE, NOT CLEARED (DL-RIGHTS-AUDIT.md) ──────
-       The one visual swap allowed here: Week 4 bright arrows only, a single
-       vertical 160x160 strip in lane order LEFT, DOWN, UP, RIGHT. fps 0 so
-       the caller picks the frame; rhythm.js keeps its procedural 4x4 sheet
-       as the fallback until this file is ready. No other FNF variant ships. */
-    fanWeek4:{ src: IMG + 'fan/fnf-week4/strip.png', w: 160, h: 640, frames: 4, fw: 160, fh: 160, fps: 0 },
-
     /* FNF Week 6 pixel arrows (funkin.assets @724eba9, week6/images/weeb/pixelUI), OWNER-APPROVED FAN USE, NOT CLEARED.
        fnfArrows: 68x85 = 4 lane columns (left, down, up, right) x 5 rows of 17x17: row 0 static, row 1 note
        and first press pose, row 2 second press pose, rows 3/4 confirm. fnfEnds: 72x6 = 18 px per lane, 9 px body then 9 px cap.
        fps 0: rhythm.ts picks the cell; its own procedural sheet is the synchronous fallback until decode. */
-    fnfArrows:{ src: IMG + 'fan/fnf-week6/arrows-pixels.png', w: 68, h: 85, frames: 20, fw: 17, fh: 17, fps: 0 },
-    fnfEnds:  { src: IMG + 'fan/fnf-week6/arrowEndsNew.png', w: 72, h: 6, frames: 4, fw: 18, fh: 6, fps: 0 },
+    fnfArrows:{ src: IMG + 'fan/fnf-week6/arrows-pixels.png', w: 68, h: 85, frames: 5, cols: 4, fw: 17, fh: 17, fps: 0 },
+    fnfEnds:  { src: IMG + 'fan/fnf-week6/arrowEndsNew.png', w: 72, h: 6, frames: 1, cols: 4, fw: 18, fh: 6, fps: 0 },
 
     /* One PNG per frame, sorted by trailing number — `cols`/`lin` cannot
        express that, so `seq` carries a filename template. NEU.seqReady
