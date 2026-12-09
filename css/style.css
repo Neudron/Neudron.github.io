@@ -2192,7 +2192,8 @@ html.rm .errline { animation: none; }
    pointer (--pointer-x/y, --rotate-x/y, --background-x/y,
    --card-opacity ...); with no pointer they fall back to a resting
    card with the foil hidden. */
-.gallery { --gal-purple: #8b5cf6; --gal-w: clamp(180px, 26vw, 300px); }
+.gallery { scroll-margin-top: 64px; /* a #gallery jump lands the heading clear of the fixed corner controls */
+  --gal-purple: #8b5cf6; --gal-w: clamp(180px, 26vw, 300px); }
 .gal { position: relative; outline-offset: 12px; }
 .gal__track {
   position: relative;
@@ -2234,7 +2235,7 @@ html.rm .errline { animation: none; }
   transition: transform .9s var(--bounce);
 }
 .holo.is-hot .holo__face img {
-  transform: scale(1.08) translate(calc((var(--pointer-from-left, .5) - .5) * -14px), calc((var(--pointer-from-top, .5) - .5) * -14px));
+  transform: scale(1.04) translate(calc((var(--pointer-from-left, .5) - .5) * -8px), calc((var(--pointer-from-top, .5) - .5) * -8px));
   transition: transform .12s ease-out;
 }
 
