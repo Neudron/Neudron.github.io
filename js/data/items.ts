@@ -36,6 +36,8 @@
     { id: 'pulse_rifle', name: 'Pulse Rifle', kind: 'ranged', price: 0, sell: 0, fx: 'shot', stats: { dmg: 7, cd: 0.35 }, desc: 'it counts in pulses.' },
     { id: 'exoblade', name: 'Exoblade', kind: 'melee', price: 0, sell: 0, fx: 'arc', stats: { dmg: 16, cd: 0.5, r: 100 }, desc: 'the mechs, folded once.' },
     { id: 'magnomaly', name: 'Magnomaly Cannon', kind: 'ranged', price: 0, sell: 0, fx: 'beam', stats: { dmg: 9, cd: 0.8 }, desc: 'a polite singularity.' },
+    { id: 'counterfoil', name: 'Counterfoil', kind: 'melee', price: 0, sell: 0, fx: 'arc', stats: { dmg: 9, cd: 0.36, r: 68 }, desc: 'a brass folding blade with a receipt-serrated edge.' },
+    { id: 'heart_of_credit', name: 'Heart of Credit', kind: 'key', price: 0, sell: 0, fx: 'key', stats: {}, desc: 'one more heart, on account. Neu\'s Final Breath: 1 becomes 2.' },
     { id: 'flying_chair', name: 'Flying Chair', kind: 'quest', price: 0, sell: 0, fx: 'quest', stats: {}, desc: 'the snails are retired.' }
   ];
 

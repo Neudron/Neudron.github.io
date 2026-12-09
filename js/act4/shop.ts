@@ -13,6 +13,66 @@
   'use strict';
   var NEU = window.NEU = window.NEU || {};
 
+  /* ── Merchant rewards: the After Hours encore, per save ───────────
+     Everything lives in save flags/best (no schema bump):
+       merchant_songs_cleared   0..3 required songs cleared (monotonic)
+       merchant_encore_clear    the receipt {tier, peak}, written once, at the first scored clear
+       merchant_encore_style_<tier>  NEU.save.best, a monotonic maximum
+       merchant_trim_gilt       cosmetic unlocked   merchant_trim 'gilt' | 'classic'
+       merchant_encore_seen     the offer was shown once
+     The receipt is the source of truth: reconcile() re-derives the items,
+     cosmetic and best from it, so a crash between grants converges. Every
+     write is guarded, so repeat calls leave the save byte-identical.
+
+     Rhythm end hook (encore clear):
+       NEU.merchantRewards.settleEncore({ tier, peakStylePct, scored })
+       scored:false (FREE PLAY) writes nothing. Required song 3 calls
+       markSongCleared(2) BEFORE NEU.shop.handover('axe'). */
+  var R_RECEIPT = 'merchant_encore_clear', R_SONGS = 'merchant_songs_cleared', R_TRIM = 'merchant_trim',
+      R_GILT = 'merchant_trim_gilt', R_SEEN = 'merchant_encore_seen', R_BEST = 'merchant_encore_style_';
+  function rflag(k) { return NEU.save ? NEU.save.flag(k) : undefined; }
+  function rset(k, v) { if (NEU.save && NEU.save.flag(k) !== v) NEU.save.flag(k, v); }
+  function rtier(t) { return NEU.diff && NEU.diff.list().indexOf(t) >= 0 ? t : (NEU.diff ? NEU.diff.id() : 'medium'); }
+  var rewards = {
+    songsCleared: function () { return Math.max(0, Math.min(3, Number(rflag(R_SONGS)) | 0)); },
+    markSongCleared: function (index) {
+      var n = Math.max(0, Math.min(3, (Number(index) | 0) + 1));
+      if (n > rewards.songsCleared()) rset(R_SONGS, n);
+      return rewards.songsCleared();
+    },
+    /* {tier, peak} or null; a truthy legacy value still counts as a clear */
+    receipt: function () {
+      var r = rflag(R_RECEIPT);
+      if (!r) return null;
+      return { tier: rtier(r.tier), peak: Math.max(0, Number(r.peak) || 0) };
+    },
+    reconcile: function () {
+      var r = rewards.receipt();
+      if (!r || !NEU.save) return false;
+      if (!NEU.save.has('counterfoil')) NEU.save.give('counterfoil');
+      if (!NEU.save.has('heart_of_credit')) NEU.save.give('heart_of_credit');
+      rset(R_GILT, 1);
+      NEU.save.best(R_BEST + r.tier, r.peak);
+      return true;
+    },
+    settleEncore: function (o) {
+      if (!NEU.save || !o || !o.scored) return { scored: false };
+      var tier = rtier(o.tier), peak = Math.max(0, Math.round(Number(o.peakStylePct) || 0)), first = !rewards.receipt();
+      if (first) NEU.save.flag(R_RECEIPT, { tier: tier, peak: peak });
+      else NEU.save.best(R_BEST + tier, peak);
+      rewards.reconcile();
+      return { scored: true, first: first, best: NEU.save.best(R_BEST + tier), peak: peak };
+    },
+    trim: function () { return rflag(R_GILT) && rflag(R_TRIM) === 'gilt' ? 'gilt' : 'classic'; },
+    setTrim: function (v) {
+      if (v !== 'gilt' && v !== 'classic') return false;
+      if (v === 'gilt' && !rflag(R_GILT)) return false;
+      rset(R_TRIM, v);
+      return true;
+    }
+  };
+  NEU.merchantRewards = rewards;
+
   var wrap = document.getElementById('shop');
   if (!wrap) {
     NEU.shop = {
@@ -30,8 +90,9 @@
   var KINDS = { melee: 1, ranged: 1, spell: 1, heal: 1 };
   var MENU = [
     { id: 'buy', label: 'BUY' }, { id: 'talk', label: 'TALK' }, { id: 'sell', label: 'SELL' },
-    { id: 'more', label: 'MORE' }, { id: 'exit', label: 'EXIT' }
+    { id: 'more', label: 'MORE' }, { id: 'encore', label: 'AFTER HOURS' }, { id: 'exit', label: 'EXIT' }
   ];
+  var ENCORE_LINE = 'after hours. the stage is yours, if you want one more.';
   /* First line on the first talk, a different one on every talk after —
      the merchant remembers you (Temmie changes after college). */
   var TALK = [
@@ -57,6 +118,10 @@
   var OPEN_LINE = 'the board. take what you want. he does not care.';
   var FIRST_LINE = "everything on the board, nothing behind it. don't ask about the axe.";
   var HANDED_LINE = 'he hands you the axe. the stall is open, if you have coins.';
+  /* the post-axe gate: the encore is for anyone who has the axe, however they got it */
+  function fought() {
+    return !!(NEU.save && NEU.save.has('axe')) || !!(NEU.quest && NEU.quest.has && NEU.quest.has('a4_axe'));
+  }
 
   /* ── scene geometry (320 x 180 logical pixels) ───────────────── */
   var W = 320, H = 180, COUNTER_Y = 120;
@@ -290,7 +355,18 @@
   /* The rows of the current menu. */
   function rowsFor() {
     var out = [], i, all, ids, def;
-    if (mode === 'main') return MENU.map(function (m) { return { id: m.id, name: m.label, price: '' }; });
+    if (mode === 'main') {
+      return MENU.filter(function (m) { return m.id !== 'encore' || fought(); })
+        .map(function (m) { return { id: m.id, name: m.label, price: '' }; });
+    }
+    if (mode === 'encore') {
+      if (!rewards.receipt()) return [{ id: 'score', name: 'PLAY ENCORE', price: '' }, { id: 'leave', name: 'LEAVE', price: '' }];
+      out.push({ id: 'score', name: 'SCORE ATTACK', price: 'best ' + NEU.save.best(R_BEST + (NEU.diff ? NEU.diff.id() : 'medium')) + '%' });
+      out.push({ id: 'free', name: 'FREE PLAY', price: 'no record' });
+      if (NEU.save.flagged(R_GILT)) out.push({ id: 'trim', name: 'Trim: ' + (rewards.trim() === 'gilt' ? 'Gilt' : 'Classic'), price: '' });
+      out.push({ id: 'leave', name: 'LEAVE', price: '' });
+      return out;
+    }
     if (mode === 'buy') {
       if (!NEU.save) return out;
       if (!NEU.save.has('recall')) out.push({ id: 'recall', name: 'Recall Potion', price: 'free' });
@@ -396,6 +472,17 @@
     }
   }
 
+  /* The After Hours offer (PLAY ENCORE / LEAVE). The caller picks the moment: the rhythm
+     hand-over callback, and the stall in the room for a legacy axe. Once is enough
+     (merchant_encore_seen); the board's AFTER HOURS row brings it back. */
+  function offer(force) {
+    if (!active || !fought() || !NEU.save || (!force && NEU.save.flagged(R_SEEN))) return false;
+    rewards.reconcile();
+    NEU.save.flag(R_SEEN, 1);
+    enter('encore', ENCORE_LINE);
+    return true;
+  }
+
   function enter(m, line) {
     mode = m; sel = 0;
     say(line);
@@ -437,7 +524,15 @@
       else if (row.id === 'sell') enter('sell', 'what will you sell?');
       else if (row.id === 'talk') { say(talkI === 0 ? TALK[0] : TALK_AGAIN[(talkI - 1) % TALK_AGAIN.length]); talkI++; render(); }
       else if (row.id === 'more') { say(MORE[moreI % MORE.length]); moreI++; render(); }
+      else if (row.id === 'encore') offer(true);
       else close();
+      return;
+    }
+    if (mode === 'encore') {
+      if (row.id === 'score') openEncore('score');
+      else if (row.id === 'free') openEncore('free');
+      else if (row.id === 'trim') { rewards.setTrim(rewards.trim() === 'gilt' ? 'classic' : 'gilt'); render(); }
+      else back();
       return;
     }
     if (mode === 'buy') buy(row.id);
@@ -462,7 +557,12 @@
   /* The hand-off. The stall is open while it plays; the item is given at its end. */
   function handover(id, cb) {
     if (anim) return;
-    if (!NEU.save || NEU.save.has(id)) { if (cb) cb(); return; }
+    if (!NEU.save || NEU.save.has(id)) {
+      /* axe owned but the quest mark missing (a crash between the two writes) */
+      if (NEU.save && NEU.quest && id === 'axe' && !NEU.quest.has('a4_axe')) NEU.quest.mark('a4_axe');
+      if (cb) cb();
+      return;
+    }
     if (!active) open(1);
     anim = { t: 0, id: id, cb: cb };
     last = 0;
@@ -504,6 +604,7 @@
   }
 
   function open(step) {
+    rewards.reconcile();   /* a reload mid-grant converges the moment the stall opens */
     if (!active) { returnTo = document.activeElement; prevClaim = NEU.activeMinigame; openedBy = window.event || null; }
     active = true;
     /* Claim input the same way the fights do: while the stall is up the room
@@ -520,7 +621,8 @@
     if (first) first.focus();
   }
 
-  function close() {
+  /* Shut the stall's own screen. Returns the fight it was stacked on, if any. */
+  function shut() {
     var fight = prevClaim === 'rhythm' && NEU.rhythm && NEU.rhythm.close ? NEU.rhythm : null;
     active = false;
     if (NEU.activeMinigame === 'shop') NEU.activeMinigame = null;
@@ -532,6 +634,11 @@
     var back = returnTo;
     returnTo = null;
     if (back && back.focus && document.contains(back)) back.focus();
+    return fight;
+  }
+
+  function close() {
+    var fight = shut();
     /* The post-fight stall was the fight's last screen: leaving it ends the fight
        (rhythm.close hands the room back), with no second menu and no exit prompt. */
     if (fight) { fight.close(); return; }
@@ -541,6 +648,20 @@
       var w = NEU.engine.where ? NEU.engine.where() : null;
       if (w && w.room) NEU.engine.enter(w.room, w.room === 'd1_street' ? 'stall' : w.spawn);
     }
+  }
+
+  /* Adapter to Work order A's campaign API. Closes the stall WITHOUT handing the room
+     back or ending the fight under it, then opens song 3 (the encore):
+       NEU.rhythm.open({ song: 3, mode: 'score' | 'free' })
+     FREE PLAY is only honoured once a scored clear exists. */
+  function openEncore(mode) {
+    var claim = prevClaim;
+    if (!NEU.rhythm || !NEU.rhythm.open) { say('the stage is dark. come back later.'); return false; }
+    mode = mode === 'free' && rewards.receipt() ? 'free' : 'score';
+    shut();
+    if (claim) NEU.activeMinigame = claim;
+    NEU.rhythm.open({ song: 3, mode: mode });
+    return true;
   }
 
   /* Tab stays on the stall. This is a CAPTURE listener that stops the press,
@@ -577,7 +698,7 @@
 
 
   NEU.shop = {
-    open: open, close: close, buy: buy, sell: sell, handover: handover, tick: tick, pose: pose,
+    open: open, close: close, buy: buy, sell: sell, handover: handover, tick: tick, pose: pose, openEncore: openEncore, offer: offer,
     get active() { return active; },
     /* same contract as the other scenes — music.js polls it */
     get running() { return active; }

@@ -26,7 +26,7 @@
      identity behaviour, so recorded Medium traces do not move. */
   var ident = function (n) { return n; };
   var B = NEU.boss || { open: function (n) { return n; }, close: function () {},
-    hp: ident, hit: ident, iframes: ident, healCd: ident,
+    hp: ident, hit: ident, iframes: ident, healCd: ident, withHeart: ident,
     heals: function () { return true; } };
   function kn(d) { return NEU.keys ? NEU.keys.label(d) : d; }
 
@@ -2462,7 +2462,7 @@
   function open() {
     /* one tier latch for the whole fight; health and phase stay here */
     B.open('scal');
-    MAXHP = NEU.diff ? NEU.diff.fpick([16, 12, 8, 7, 6, 4, 1]) : 8;
+    MAXHP = B.withHeart(NEU.diff ? NEU.diff.fpick([16, 12, 8, 7, 6, 4, 1]) : 8);
     /* a retry starts from a clean attack machine: the last attempt's beam,
        warnings and flares must not draw through the intro. startLead()
        builds the fresh one once the intro is over. */

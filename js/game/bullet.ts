@@ -1104,6 +1104,7 @@
     outroF = 0;
     if (NEU.diff) NEU.diff.begin();
     maxHP = NEU.diff ? NEU.diff.fpick([6, 5, 3, 3, 2, 2, 1]) : 3;
+    if (NEU.boss && NEU.boss.withHeart) maxHP = NEU.boss.withHeart(maxHP);
     iScale = NEU.diff ? NEU.diff.f('iframes') : 1;
     t = 0; hp = maxHP; inv = 0;
     announce('HP ' + hp + '/' + maxHP);

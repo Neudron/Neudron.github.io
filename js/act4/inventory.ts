@@ -127,13 +127,20 @@
       for (i = 0; i < 12; i++) { a = i * Math.PI / 6; px(c, Math.round(7.5 + Math.cos(a) * 6), Math.round(7.5 + Math.sin(a) * 6), PAL.o); px(c, Math.round(7.5 + Math.cos(a) * 5.4), Math.round(7.5 + Math.sin(a) * 5.4), PAL.L); }
       blob(c, [1, 2, 2, 1], 6, 8, PAL.w, PAL.h, PAL.L);
     },
+    /* Heart of Credit: a gold-edged heart */
+    heart: function (c) {
+      var rows = ['..oo....oo..', '.oMMo..oMMo.', 'oMwMMooMMMMo', 'oMMMMMMMMMMo', 'oMMMMMMMMMmo', '.oMMMMMMMmo.', '..oMMMMMmo..', '...oMMMmo...', '....oMmo....', '.....oo.....'], x, y;
+      for (y = 0; y < rows.length; y++) for (x = 0; x < 12; x++) if (rows[y][x] !== '.') px(c, x + 2, y + 3, rows[y][x] === 'w' ? PAL.w : PAL[rows[y][x]]);
+      px(c, 7, 2, PAL.Y); px(c, 8, 2, PAL.Y); px(c, 7, 13, PAL.Y); px(c, 8, 13, PAL.Y);
+    },
     heal: function (c) {
       shape(c, diag(8, 2, 0, 1, 12).concat(diag(7, 2, 0, 1, 12)).concat(diag(2, 7, 1, 0, 12), diag(2, 8, 1, 0, 12)), PAL.N, PAL.g);
     }
   };
   var ICON_BY_ID = { blade: 'sword', exoblade: 'sword:U', phaseslayer: 'sword:L', scythe: 'scythe', knuckle: 'fist', lance: 'lance',
     soulfire: 'flame', needles: 'needles', wisp: 'orb', bolt: 'bolt', pulse_rifle: 'cannon', magnomaly: 'cannon:F',
-    brimstone: 'beam', soulshield: 'shield', nova: 'nova', mend: 'heal' };
+    brimstone: 'beam', soulshield: 'shield', nova: 'nova', mend: 'heal',
+    counterfoil: 'sword:Y', heart_of_credit: 'heart' };
   function drawIcon(canvas, item) {
     var ctx;
     try { ctx = canvas.getContext('2d'); } catch (e) { return; }

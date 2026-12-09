@@ -25,7 +25,9 @@
     hit: function (n) { return n * mul('dmg'); },
     iframes: function (s) { return s * mul('iframes'); },
     hp: function (base) { return Math.max(1, Math.round(base * mul('bossHp'))); },
-    playerHp: function (base) { return pick([12, 9, 6, 5, 4, 3, 1], base); },
+    /* Heart of Credit: +1 to a positive cap, after every tier/crystal lookup. */
+    withHeart: function (base) { return base > 0 ? base + Number(!!(NEU.save && NEU.save.has && NEU.save.has('heart_of_credit'))) : 0; },
+    playerHp: function (base) { return B.withHeart(pick([12, 9, 6, 5, 4, 3, 1], base)); },
     /* timing and density */
     gap: function (f) { return f * mul('gap'); },
     tele: function (f) { return f * mul('tele'); },
