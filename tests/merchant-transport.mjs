@@ -460,7 +460,7 @@ try {
     window.__openGate();
     await waitVoices(2); await sleep(150);
     out.late = { noneBeforeDecode, n: window.__voiceStarts.length,
-      d: window.__voiceStarts.map(v => v.when - (c0 + cue(2) - sp0)) };
+      d: window.__voiceStarts.map(v => v.when - (c0 + cue(2) - sp0)).sort((x, y) => x - y) };
     R.close();
     out.liveAfterClose = window.__liveVoices.size;
     /* fresh attempt: all four on the anchor, spaced one beat apart */
