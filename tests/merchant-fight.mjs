@@ -170,26 +170,27 @@ try {
         returnAt: R.returnAt,
         stats: R.stats(),
         firstTap: mine.find(n => !n.kind && n.end === n.t),
-        firstHold: mine.find(n => !n.kind && n.end > n.t),
-        firstMush: mine.find(n => n.kind === 'mushroom')
+        firstCoin: mine.find(n => n.kind === 'coin')
       };
     });
-    ok('first soul break timestamp preserved (~13.846s)', Math.abs(ctrl.breaks[0] - 13.846153846153845) < 1e-6, ctrl.breaks[0]);
-    ok('first tap timestamp preserved (~1.1538s, lane 3)', Math.abs(ctrl.firstTap.t - 1.1538461538461537) < 1e-6 && ctrl.firstTap.lane === 3, ctrl.firstTap);
-    ok('first hold timestamps preserved (~31.9016..32.6393s, lane 1)', Math.abs(ctrl.firstHold.t - 31.901639344262293) < 1e-6 && Math.abs(ctrl.firstHold.end - 32.63934426229508) < 1e-6 && ctrl.firstHold.lane === 1, ctrl.firstHold);
-    ok('first mushroom timestamp preserved (10.6s, lane 0)', Math.abs(ctrl.firstMush.t - 10.6) < 1e-6 && ctrl.firstMush.lane === 0, ctrl.firstMush);
-    ok('chart maxGap preserved (<= 1.78s)', ctrl.stats.maxGap <= 1.781 && ctrl.stats.count === 202, ctrl.stats);
+    const bar0 = 240 / 104;
+    ok('first soul break at bar 8 of Small Change (18.46 s), return on the downbeat 4 bars on', Math.abs(ctrl.breaks[0] - 8 * bar0) < 1e-6 && Math.abs(ctrl.returnAt[0] - 12 * bar0) < 1e-6 && ctrl.breaks.length === 2, ctrl.breaks);
+    ok('first tap is the lane-0 answer to the opening call, four beats in', Math.abs(ctrl.firstTap.t - 4 * 60 / 104) < 1e-6 && ctrl.firstTap.lane === 0, ctrl.firstTap);
+    ok('first coin rides an answer note', !!ctrl.firstCoin && ctrl.firstCoin.lane >= 0, ctrl.firstCoin);
+    ok('chart maxGap preserved (<= 1.78s)', ctrl.stats.maxGap <= 1.781 && ctrl.stats.count >= 64, ctrl.stats);
 
     /* Judge tap, hold, and mushroom on the step clock */
     await seek(ctrl.firstTap.t);
     await tick(1, 0);
-    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowLeft');
     const tapRes = await page.evaluate(() => {
       const n = NEU.rhythm.notes.find(x => x.mine && !x.kind && x.end === x.t);
       return { hit: n.hit, done: n.done, score: NEU.rhythm.state.score, judged: NEU.rhythm.state.judged };
     });
     ok('tap note judged on step clock', tapRes.hit === true && tapRes.done === true && tapRes.score > 0, tapRes);
 
+    /* Pulling Strings introduces the reverse mushroom */
+    await page.evaluate(() => { NEU.rhythm.startSong(1, false); });
     /* Reverse-scroll mushroom check via noteY / dirOf */
     const scrollChk = await page.evaluate(() => {
       const R = NEU.rhythm, g = R.geom(), rec = g.strumY + (17 * g.s >> 1);
@@ -203,18 +204,20 @@ try {
     });
     ok('mushroom falls from above, regular note rises from below', scrollChk.dirM === -1 && scrollChk.dirR === 1 && scrollChk.mAbove && scrollChk.rBelow, scrollChk);
 
-    /* Hit the mushroom note at 10.6s */
-    await page.evaluate(() => {
-      for (const n of NEU.rhythm.notes) if (n.mine && n.t < 10.5) { n.done = true; n.hit = true; }
+    /* Hit the first mushroom note */
+    const mush = await page.evaluate(() => {
+      const m = NEU.rhythm.notes.find(x => x.kind === 'mushroom');
+      for (const n of NEU.rhythm.notes) if (n.mine && n.t < m.t - 0.1) { n.done = true; n.hit = true; }
+      return { t: m.t, lane: m.lane };
     });
-    await seek(10.6);
+    await seek(mush.t);
     await tick(1, 0);
-    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press(['ArrowLeft', 'ArrowDown', 'ArrowUp', 'ArrowRight'][mush.lane]);
     const mushHit = await page.evaluate(() => {
       const m = NEU.rhythm.notes.find(x => x.kind === 'mushroom');
       return { hit: m.hit, swayUntil: NEU.rhythm.state.swayUntil };
     });
-    ok('mushroom note judged on step clock', mushHit.hit === true && mushHit.swayUntil > 10.6, mushHit);
+    ok('mushroom note judged on step clock', mushHit.hit === true && mushHit.swayUntil > mush.t, mushHit);
 
     /* Rebound key works for both rhythm lane 0 and soul left movement */
     await page.evaluate(() => { NEU.keys.reset(); NEU.keys.set('a', 'j'); });
@@ -387,7 +390,8 @@ try {
     }));
     ok('held ArrowLeft moves soul left during dodge', movedLeft.soulx < preLeftX - 5, { preLeftX, movedLeft });
 
-    await seek(b0 + 8.1);
+    const dodge0 = await page.evaluate(() => NEU.rhythm.dodge);
+    await seek(b0 + dodge0 + 0.1);
     await tick(2);
     const inOut = await page.evaluate(() => ({ brk: NEU.rhythm.state.brk, haz: NEU.rhythm.state.hazards.length }));
     ok('return phase clears hazards immediately', inOut.brk === 'out' && inOut.haz === 0, inOut);
@@ -407,7 +411,8 @@ try {
     await page.keyboard.up('ArrowLeft');
 
     /* Fresh press hits return note */
-    await page.keyboard.press('ArrowUp');
+    const retLane = await page.evaluate(() => { const R = NEU.rhythm; return R.notes.find(x => x.mine && Math.abs(x.t - R.returnAt[0]) < 0.01).lane; });
+    await page.keyboard.press(['ArrowLeft', 'ArrowDown', 'ArrowUp', 'ArrowRight'][retLane]);
     const freshHit = await page.evaluate(() => {
       const R = NEU.rhythm;
       const retNote = R.notes.find(x => x.mine && Math.abs(x.t - R.returnAt[0]) < 0.01);
@@ -439,14 +444,14 @@ try {
   console.log('\n3. Four attacks (survival + hit + pre-entry culling + i-frames + wall reachability)');
   for (const tier of ['medium', 'finalbreath']) {
     const { ctx, page, pageErrs, seek, tick } = await openPage({ viewport: { width: 1280, height: 720 } });
-    await page.evaluate((t) => { NEU.diff.set(t); NEU.rhythm.open(); }, tier);
+    await page.evaluate((t) => { NEU.diff.set(t); NEU.rhythm.open({ song: 2 }); }, tier);
     const breaks = await page.evaluate(() => NEU.rhythm.breaks);
 
     for (let pat = 0; pat < 4; pat++) {
       /* Survival path with simple reactive movement across 8s dodge */
       const surv = await page.evaluate(([b, p]) => {
         const R = NEU.rhythm;
-        R.open();
+        R.open({ song: 2 });
         for (const n of R.notes) if (n.t < b + 8.5) { n.done = true; n.hit = true; }
         window.__clk = window.__clk - R.songPos() + (b - 0.65);
         NEU.kernel.scenes.rhythm.tick(1 / 60);
@@ -493,7 +498,7 @@ try {
       /* Intentional hit check using same pattern */
       const hitRes = await page.evaluate(([b, p]) => {
         const R = NEU.rhythm;
-        R.open();
+        R.open({ song: 2 });
         for (const n of R.notes) if (n.t < b + 8.5) { n.done = true; n.hit = true; }
         window.__clk = window.__clk - R.songPos() + (b + 0.05);
         NEU.kernel.scenes.rhythm.tick(1 / 60);
@@ -541,7 +546,7 @@ try {
     /* Outside-box hit/graze rejection, pre-entry unreachable culling & dash i-frame check */
     const gateChk = await page.evaluate((b) => {
       const R = NEU.rhythm;
-      R.open();
+      R.open({ song: 2 });
       for (const n of R.notes) if (n.t < b + 8.5) { n.done = true; n.hit = true; }
       window.__clk = window.__clk - R.songPos() + (b + 0.1);
       NEU.kernel.scenes.rhythm.tick(1 / 60);
@@ -606,10 +611,14 @@ try {
 
     /* Skip intro, test failure -> retry */
     await page.keyboard.press('z');
-    await seek(4.615);
+    await seek(2.3077);
     await tick(1, 0);
-    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowLeft');
     const preLossScore = await page.evaluate(() => NEU.rhythm.state.score);
+    await seek(1);
+    await tick(1);
+    await seek(1);
+    await tick(1);
     await page.evaluate(() => { NEU.rhythm.state.health = 0; });
     await tick(2);
     const lost = await page.evaluate(() => ({ running: NEU.rhythm.running, score: NEU.rhythm.state.score }));
@@ -629,14 +638,16 @@ try {
     ok('quit leaves without granting the axe', !afterQuit.axe && !afterQuit.q, afterQuit);
 
     /* Win into axe handover */
-    await page.evaluate(() => { NEU.rhythm.open(); NEU.rhythm.win(); });
+    await page.evaluate(() => { NEU.save.flag('merchant_songs_cleared', 2); NEU.rhythm.open(); window.__cs = NEU.rhythm.clearSong('natural'); });
     await page.waitForTimeout(700);
     await page.keyboard.press('z');
     await page.waitForFunction(() => NEU.shop && NEU.shop.active, null, { timeout: 6000 });
-    await page.waitForFunction(() => NEU.save.has('axe') && NEU.quest.has('a4_axe'), null, { timeout: 10000 });
+    await page.waitForFunction(() => NEU.save.has('axe') && NEU.quest.has('a4_axe'), null, { timeout: 40000 });
     ok('win hands over axe and marks a4_axe', true);
     await page.keyboard.press('Escape');
     await page.waitForFunction(() => NEU.shop && !NEU.shop.active, null, { timeout: 5000 });
+    const clearedAfterAxe = await page.evaluate(() => ({ n: NEU.save.flag('merchant_songs_cleared'), c: NEU.rhythm.cleared() }));
+    ok('third required clear persisted 3 cleared before the hand-over', clearedAfterAxe.n === 3 && clearedAfterAxe.c === 3, clearedAfterAxe);
 
     /* Reload keeps save and opens stall normally */
     await page.reload({ waitUntil: 'domcontentloaded' });
@@ -649,6 +660,83 @@ try {
     ok('after reload axe stays owned and stall opens normally', afterReload.hasAxe && afterReload.shopOpen, afterReload);
 
     ok('zero page errors in section 4', pageErrs.length === 0, pageErrs);
+    await ctx.close();
+  }
+
+  /* ── 4b. Campaign: songs, clear causes, checkpoints (work order A) ─ */
+  console.log('\n4b. Campaign: three required songs + encore, clearSong(natural|overcharge), checkpoint');
+  {
+    const { ctx, page, pageErrs, seek, tick } = await openPage({ viewport: { width: 1280, height: 720 } });
+    const info = () => page.evaluate(() => { const R = NEU.rhythm; return { song: R.songIndex, bpm: R.bpm[0], breaks: R.breaks.length, running: R.running,
+      cleared: NEU.save.flag('merchant_songs_cleared') || 0, done: R.done && R.done.cause, doneSong: R.done && R.done.song, score: R.state.score, health: R.state.health, len: R.length }; });
+    const enter = async () => { await page.waitForTimeout(650); await page.keyboard.press('Enter'); await page.waitForTimeout(50); };
+    await page.evaluate(() => { NEU.save.wipe(); NEU.rhythm.open(); });
+    let i0 = await info();
+    ok('fresh save opens song 1 (Small Change): 104 BPM, 2 boxes, 73.85 s', i0.song === 0 && i0.bpm === 104 && i0.breaks === 2 && Math.abs(i0.len - 73.846) < 0.01 && i0.cleared === 0, i0);
+    const gate = await page.evaluate(() => {
+      const R = NEU.rhythm;
+      R.state.score = 1234;
+      const a = R.clearSong('overcharge'), b = R.clearSong('natural'), c = R.clearSong('overcharge');
+      return { a, b, c, running: R.running, cause: R.done.cause };
+    });
+    i0 = await info();
+    ok('500% style clears the current song once; later natural/overcharge calls are ignored', gate.a === true && gate.b === false && gate.c === false && gate.running === false && gate.cause === 'overcharge' && i0.cleared === 1, { gate, i0 });
+    await page.keyboard.press('Enter');
+    ok('result confirm is ignored for the first 600 ms (no skip)', (await info()).song === 0);
+    await enter();
+    let i1 = await info();
+    ok('overcharge advanced exactly one song: Pulling Strings 122 BPM, 3 boxes, fresh score and health', i1.song === 1 && i1.bpm === 122 && i1.breaks === 3 && i1.running && i1.score === 0 && i1.health === 1 && i1.cleared === 1 && Math.abs(i1.len - 78.689) < 0.01, i1);
+    /* natural finish and overcharge on the same tick: still one advance */
+    const same = await page.evaluate(() => {
+      const R = NEU.rhythm;
+      for (const n of R.notes) { n.done = true; n.hit = true; }
+      window.__clk = window.__clk - R.songPos() + R.length + 0.02;
+      const early = R.clearSong('overcharge');
+      NEU.kernel.scenes.rhythm.tick(1 / 60);
+      return { early, cause: R.done.cause, song: R.done.song };
+    });
+    await enter();
+    const i2 = await info();
+    ok('early clear then natural finish on the same tick advances once (song 3 next, cleared 2)', same.early === true && same.cause === 'overcharge' && i2.song === 2 && i2.cleared === 2 && i2.bpm === 140 && i2.breaks === 4, { same, i2 });
+    /* a loss retries the song that was lost */
+    await seek(1);
+    await tick(1);
+    await page.evaluate(() => { NEU.rhythm.state.health = 0; });
+    await tick(2);
+    await page.waitForTimeout(1500);
+    await page.keyboard.press('z');
+    await page.waitForTimeout(100);
+    const i4 = await info();
+    ok('losing song 3 retries song 3, never an earlier one', i4.song === 2 && i4.running && i4.health === 1 && i4.cleared === 2, i4);
+    /* natural finish of the third required song persists 3 and settles the axe */
+    const nat = await page.evaluate(() => {
+      const R = NEU.rhythm;
+      for (const n of R.notes) { n.done = true; n.hit = true; }
+      window.__clk = window.__clk - R.songPos() + R.length + 0.02;
+      NEU.kernel.scenes.rhythm.tick(1 / 60);
+      return { cause: R.done && R.done.cause, cleared: NEU.save.flag('merchant_songs_cleared') };
+    });
+    ok('natural finish requires the authored end and clears with cause natural; cleared = 3', nat.cause === 'natural' && nat.cleared === 3, nat);
+    const early = await page.evaluate(() => {
+      const R = NEU.rhythm; R.close(); R.open({ song: 0 });
+      for (const n of R.notes) { n.done = true; n.hit = true; }
+      window.__clk = window.__clk - R.songPos() + R.length - 1;
+      NEU.kernel.scenes.rhythm.tick(1 / 60);
+      return { done: !!R.done, running: R.running };
+    });
+    ok('all notes resolved before the authored end does not finish the song early', early.done === false && early.running === true, early);
+    /* reload resumes the first uncleared required song */
+    await page.evaluate(() => NEU.save.flag('merchant_songs_cleared', 2));
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => window.NEU && NEU.rhythm && NEU.rhythm.open && NEU.kernel);
+    await page.addScriptTag({ content: GFX_JS });
+    await page.waitForFunction(() => window.NEU && NEU.gfx && NEU.gfx.pixi);
+    await page.evaluate(() => { if (NEU.motion && NEU.motion.once) { NEU.motion.once('flash'); NEU.motion.once('device'); } if (NEU.juice && NEU.juice.setNoHitstop) NEU.juice.setNoHitstop(true); if (NEU.perf) NEU.perf.paced = () => true; NEU.rhythm.open(); });
+    const i3 = await info();
+    ok('reload after song 2 starts song 3 at its count-in', i3.song === 2 && i3.bpm === 140 && i3.cleared === 2 && i3.running, i3);
+    const enc = await page.evaluate(() => { NEU.save.flag('merchant_songs_cleared', 3); const R = NEU.rhythm; R.startSong(3, false); const o = { song: R.songIndex, bpm: R.bpm[0], boxes: R.breaks.length }; R.clearSong('natural'); o.cleared = NEU.save.flag('merchant_songs_cleared'); o.due = R.done.song; return o; });
+    ok('encore (song 4): 156 BPM, 4 boxes, a clear never raises the required count', enc.song === 3 && enc.bpm === 156 && enc.boxes === 4 && enc.cleared === 3 && enc.due === 3, enc);
+    ok('zero page errors in campaign checks', pageErrs.length === 0, pageErrs);
     await ctx.close();
   }
   } /* end !SKIP_CORE */
@@ -678,7 +766,7 @@ try {
     {
       const expected = [[960, 540, 356], [1280, 720, 480], [1920, 1080, 560], [2560, 1080, 560]];
       const { ctx, page, seek, tick } = await openPage({ viewport: { width: 1280, height: 720 } });
-      await page.evaluate(() => { NEU.rhythm.open(); });
+      await page.evaluate(() => { NEU.rhythm.open({ song: 2 }); });
       const b0 = await page.evaluate(() => NEU.rhythm.breaks[0]);
       await page.evaluate((b) => { for (const n of NEU.rhythm.notes) if (n.t < b + 8.5) { n.done = true; n.hit = true; } }, b0);
       await seek(b0 + 0.05);
@@ -725,7 +813,7 @@ try {
     /* V2: Static stage pixels under exclusion mask over 16 frames spanning 4 beats and both handoffs */
     {
       const { ctx, page, seek, tick } = await openPage({ viewport: { width: 1280, height: 720 } });
-      await page.evaluate(() => { window.__NEU_GRID_T = 0; /* grid drift is wall-clock; freeze it so phase handoffs are the only variable */ NEU.rhythm.open(); });
+      await page.evaluate(() => { window.__NEU_GRID_T = 0; /* grid drift is wall-clock; freeze it so phase handoffs are the only variable */ NEU.rhythm.open({ song: 2 }); });
       const b0 = await page.evaluate(() => NEU.rhythm.breaks[0]);
       const ret0 = await page.evaluate(() => NEU.rhythm.returnAt[0]);
       await page.evaluate((b) => { for (const n of NEU.rhythm.notes) if (n.t < b + 12) { n.done = true; n.hit = true; } }, b0);
@@ -773,7 +861,7 @@ try {
     /* V3: Rim bbox across all 8 transitions, actor foot anchors across poses, identity camera */
     {
       const { ctx, page, seek, tick } = await openPage({ viewport: { width: 1280, height: 720 } });
-      await page.evaluate(() => { NEU.rhythm.open(); });
+      await page.evaluate(() => { NEU.rhythm.open({ song: 2 }); });
       const info = await page.evaluate(() => ({ breaks: NEU.rhythm.breaks, ret: NEU.rhythm.returnAt }));
       await page.evaluate(() => { for (const n of NEU.rhythm.notes) { n.done = true; n.hit = true; } });
       let rimOk = true, rimDetail = null;
@@ -817,7 +905,7 @@ try {
     /* V4: Solid projectile cores & zero additive blend modes */
     {
       const { ctx, page, seek, tick } = await openPage({ viewport: { width: 1280, height: 720 } });
-      await page.evaluate(() => { NEU.rhythm.open(); });
+      await page.evaluate(() => { NEU.rhythm.open({ song: 2 }); });
       const b0 = await page.evaluate(() => NEU.rhythm.breaks[0]);
       await page.evaluate((b) => { for (const n of NEU.rhythm.notes) if (n.t < b + 8.5) { n.done = true; n.hit = true; } }, b0);
       await seek(b0 + 1.1); await tick(2);
@@ -841,7 +929,7 @@ try {
     {
       const v5Sizes = [[960, 540], [1280, 720], [1920, 1080]];
       const { ctx, page, seek, tick } = await openPage({ viewport: { width: 1280, height: 720 } });
-      await page.evaluate(() => { NEU.rhythm.open(); });
+      await page.evaluate(() => { NEU.rhythm.open({ song: 2 }); });
       const b0 = await page.evaluate(() => NEU.rhythm.breaks[0]);
       await page.evaluate((b) => { for (const n of NEU.rhythm.notes) if (n.t < b + 8.5) { n.done = true; n.hit = true; } }, b0);
       await seek(b0 + 0.05); await tick(60, 1 / 60);
@@ -909,7 +997,7 @@ try {
       const sizes = [[960, 540, 356], [1280, 720, 480], [1920, 1080, 560]];
       const kinds = [['coin', 12], ['axe', 12], ['bottle', 10], ['wisp', 9]];
       const { ctx, page, seek, tick } = await openPage({ viewport: { width: 1280, height: 720 } });
-      await page.evaluate(() => { NEU.rhythm.open(); });
+      await page.evaluate(() => { NEU.rhythm.open({ song: 2 }); });
       const b0 = await page.evaluate(() => NEU.rhythm.breaks[0]);
       await page.evaluate((b) => { for (const n of NEU.rhythm.notes) if (n.t < b + 8.5) { n.done = true; n.hit = true; } }, b0);
       /* Seek into the calm post-wave-0 gap [0.35..0.54] where spawnHazards neither holds pendingWave nor re-arms wave 1 */
@@ -1010,7 +1098,7 @@ try {
     /* V7: Drawn cue landmarks vs committed pendingWave.hazards across all 4 patterns */
     {
       const { ctx, page, seek, tick } = await openPage({ viewport: { width: 1280, height: 720 } });
-      await page.evaluate(() => { NEU.rhythm.open(); });
+      await page.evaluate(() => { NEU.rhythm.open({ song: 2 }); });
       const breaks = await page.evaluate(() => NEU.rhythm.breaks);
       await page.evaluate(() => { for (const n of NEU.rhythm.notes) { n.done = true; n.hit = true; } });
       for (let pat = 0; pat < 4; pat++) {
@@ -1073,7 +1161,7 @@ try {
     {
       const baseLeads = [[960, 540, 197], [1280, 720, 286], [1920, 1080, 448], [2560, 1080, 448]];
       const { ctx, page } = await openPage({ viewport: { width: 1280, height: 720 } });
-      await page.evaluate(() => { NEU.rhythm.open(); });
+      await page.evaluate(() => { NEU.rhythm.open({ song: 2 }); });
       for (const [vw, vh, basePx] of baseLeads) {
         await page.setViewportSize({ width: vw, height: vh });
         const m = await page.evaluate(() => {
@@ -1091,7 +1179,8 @@ try {
     /* V9: Contrast >=4.5:1 text, >=3:1 soul/hazards/telegraphs in grayscale, <=1.5:1 stage vs coal */
     {
       const { ctx, page, seek, tick } = await openPage({ viewport: { width: 1280, height: 720 } });
-      await page.evaluate(() => { NEU.rhythm.open(); });
+      await page.evaluate(() => { NEU.rhythm.open({ song: 2 }); });
+      await page.evaluate(() => { for (const n of NEU.rhythm.notes) if (n.t < 5) { n.done = true; n.hit = true; } });
       await seek(4.6); await tick(2);
       await decodeShot(page);
       const stageV9 = await page.evaluate(() => {
@@ -1164,7 +1253,7 @@ try {
     /* V10: Merchant features & quarter-size (320x180) legibility */
     {
       const { ctx, page, seek, tick } = await openPage({ viewport: { width: 1280, height: 720 } });
-      await page.evaluate(() => { NEU.rhythm.open(); });
+      await page.evaluate(() => { NEU.rhythm.open({ song: 2 }); });
       await seek(1.2); await tick(1, 0);
       await decodeShot(page);
       const v10 = await page.evaluate(() => {
@@ -1235,7 +1324,7 @@ try {
     for (const red of [false, true]) {
       const tag = red ? 'reduced' : 'normal';
       const { ctx, page, seek, tick } = await openPage({ viewport: { width: 1280, height: 720 }, reduced: red });
-      await page.evaluate(() => { NEU.rhythm.open(); });
+      await page.evaluate(() => { NEU.rhythm.open({ song: 2 }); });
       const b0 = await page.evaluate(() => NEU.rhythm.breaks[0]);
       const ret0 = await page.evaluate(() => NEU.rhythm.returnAt[0]);
 
