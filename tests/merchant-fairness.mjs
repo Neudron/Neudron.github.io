@@ -67,7 +67,7 @@ try {
     for (const [kind, rLocal] of [['coin', 12], ['axe', 12], ['bottle', 10], ['wisp', 9]]) {
       const res = await page.evaluate(([k, rl]) => {
         const R = NEU.rhythm;
-        R.open();
+        R.open({ song: 2 });
         const b0 = R.breaks[0];
         for (const n of R.notes) if (n.t < b0 + 8.5) { n.done = true; n.hit = true; }
         window.__clk = window.__clk - R.songPos() + (b0 + 0.1);
@@ -97,7 +97,7 @@ try {
   await page.setViewportSize({ width: 1280, height: 720 });
   const scalParity = await page.evaluate(() => {
     const R = NEU.rhythm, D = NEU.danmaku;
-    R.open();
+    R.open({ song: 2 });
     const b0 = R.breaks[0];
     for (const n of R.notes) if (n.t < b0 + 8.5) { n.done = true; n.hit = true; }
     window.__clk = window.__clk - R.songPos() + (b0 + 0.05);
@@ -137,7 +137,7 @@ try {
         const res = await page.evaluate(([t, p]) => {
           const N = NEU, R = N.rhythm, D = N.danmaku;
           N.diff.set(t);
-          R.open();
+          R.open({ song: 2 });
           const b = R.breaks[p];
           for (const n of R.notes) if (n.t < b + 8.5) { n.done = true; n.hit = true; }
           window.__clk = window.__clk - R.songPos() + (b - 0.65);

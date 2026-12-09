@@ -45,7 +45,7 @@
 
   var WINDOW_MS = 160;                // PBOT1 shit edge. Past it, a miss.
   var PIXELS_PER_MS = 0.45;           // Funkin Constants.PIXELS_PER_MS, times the round's speed
-  var SPEED = [1.6, 1.9, 2.2];
+  var SPEED = [1.6, 1.9, 2.2, 2.4];
   var DROP_AFTER = 0.16;              // a hold released with more than this still owed loses score
 
   /* Judgement table, in PBOT1 order: sick, good, bad, shit, miss. */
@@ -58,39 +58,29 @@
   var HEALTH_MAX = 2;
   var DRAIN_T = 0.55;                   /* s: how long a soul hit reads on the bar */
 
-  /* Three rounds. Each is a list of [beat, lane, holdBeats?]; his notes
-     play on their beats and yours on the same beats four bars later. */
-  var BPM = [104, 122, 140];
-  var CHARTS = [
-    [[0,0],[1,1],[2,2],[3,3],[4,0,2],[6,1],[6,2],[7,3]],
-    [[0,3],[0.5,2],[1,1],[2,0,1],[2.5,3],[3,2],[4,3],[4.5,3],[5,1],[6,2],[7,0]],
-    [[0,0],[0.5,1],[1,2],[1.5,3],[2,3],[2.5,2],[3,1],[3.5,0],
-     [4,0],[4.5,2],[5,1],[5.5,3],[6,2],[6.5,0,1.5],[7,3],[7.5,1]]
-  ];
-  /* Four sections of one song, beat 0 through SONG. Breaks are the dodge
-     start; the arrows ease out before that and back after (see EASE_*). */
-  var SECTIONS = 4, SONG = 104, DODGE = 8;
+  /* The song book lives in merchant-score.ts (SONGS, songTiming, chartForSong). BPM, SEC, BREAK_AT,
+     BREAK_RAW, RETURN_AT, SONG, DODGE and SECTIONS are live views of the ACTIVE song: applySong()
+     rewrites them in place, so older callers (NEU.rhythm.breaks, returnAt ...) keep working. */
+  var MSC = NEU.merchantScore;
+  var SONGS = MSC.SONGS;
+  var CHARTS = SONGS;                /* one entry per song, 0..2 required, 3 the encore */
+  var SECTIONS = 1, SONG = 0, DODGE = 8, BOXES = [];
   var EASE_IN = 0.6;                 /* the arrows fade out before the soul moves */
   var EASE_OUT = 0.45;               /* and are back a beat later: this is the return */
   var INTRO = 2.4;                   /* mics collide, explode, the disco sphere drops */
   var MAX_MISS = 5;                  /* five notes in a row missed and the fight is lost */
-  var SEC = [0, 26, 52, 78];
-  var BREAK_AT = [14, 40, 66, 92];   /* four soul sections, four attack patterns */
   var WIND_UP = 0.3;                 /* s: the merchant's tell before each throw wave */
-  /* A dodge begins ON a bar line of its section's tempo; the authored seconds
-     stay in BREAK_RAW. The way back is a downbeat too: the box opens and the
-     arrows return on the next bar line after the dodge. */
-  var BREAK_RAW = BREAK_AT.slice();
+  var BPM = [], SEC = [], BREAK_AT = [], BREAK_RAW = [], RETURN_AT = [];
   function barOf(s) { return 4 * 60 / BPM[Math.min(s, BPM.length - 1)]; }
-  for (var bs = 0; bs < BREAK_AT.length; bs++) {
-    BREAK_AT[bs] = SEC[bs] + Math.round((BREAK_RAW[bs] - SEC[bs]) / barOf(bs)) * barOf(bs);
+  function setAll(dst, src) { dst.length = 0; for (var i = 0; i < src.length; i++) dst.push(src[i]); }
+  /* A dodge begins ON a bar line; the box lasts 15 beats and the arrows return on the downbeat 4 bars on. */
+  function applySong(i) {
+    var tm = MSC.songTiming(i);
+    setAll(BPM, tm.bpms); setAll(SEC, tm.sections); setAll(BREAK_AT, tm.breaks); setAll(BREAK_RAW, tm.breaks);
+    setAll(RETURN_AT, tm.returns); BOXES = tm.boxes;
+    SECTIONS = SEC.length; SONG = tm.duration; DODGE = tm.dodge;
   }
-  var RETURN_AT = [];
-  for (var ri = 0; ri < BREAK_AT.length; ri++) {
-    var rend = BREAK_AT[ri] + DODGE + EASE_OUT;
-    RETURN_AT[ri] = SEC[ri] + Math.ceil((rend - SEC[ri]) / barOf(ri)) * barOf(ri);
-  }
-  var SCORE_TIMING = { bpm: BPM, sections: SEC, breaks: BREAK_AT, returns: RETURN_AT, duration: SONG, intro: INTRO };
+  applySong(0);
   var PAT_GAP = [0.55, 1.0, 1.4, 2.75];   /* seconds between hazard spawns, per pattern (wall tuned for projection normalization) */
   var PAT_NAME = ['Coin volley', 'Lobs', 'Ring', 'The wall'];
   var PAT_COL = ['#E04A6B', '#4AC2E0', '#C24AE0', '#FFD34E'];
@@ -98,20 +88,11 @@
   var REF_PROJ = REF_SIDE_720 / 320;
   function projStepScale(g?) { g = g || geom(); return REF_PROJ / g.boxScale; }
   var MAX_GAP = 1.78;                /* s: the bar-snapped chart never waits longer than this */
-  var ITEMS = [
-    [0.55, 1, 'bomb'], [7, 0, 'coin'], [8.2, 2, 'potion'], [9.4, 3, 'axe'],
-    [10.6, 0, 'mushroom'], [11.8, 1, 'recall'],
-    [33, 0, 'coin'], [34.2, 1, 'bomb'], [35.4, 2, 'potion'], [36.6, 3, 'axe'],
-    [59, 1, 'mushroom'], [60.5, 2, 'recall'], [62, 0, 'coin'],
-    [85, 3, 'axe'], [86.5, 1, 'bomb'], [88, 0, 'potion'], [103.6, 0, 'coin'],
-    /* more mushrooms from above, one every ~7 s, clear of the dodge windows */
-    [24.5, 3, 'mushroom'], [31, 1, 'mushroom'], [38, 2, 'mushroom'],
-    [53.5, 0, 'mushroom'], [80, 2, 'mushroom'], [89.5, 1, 'mushroom']
-  ];
   var TAUNT = [
     ["you want the axe.", "the axe wants a reason."],
     ["not bad. i've heard worse from a kettle.", "again. faster."],
-    ["last one. if you land this i'll feel something."]
+    ["last one. if you land this i'll feel something."],
+    ["one more. on the house. the house is a coat."]
   ];
 
   var actx = null, masterGain = null, scoreCache = null;
@@ -256,103 +237,16 @@
     }
     return null;
   }
-  function songHasTail() {
-    var i;
-    for (i = 0; i < notes.length; i++) if (notes[i].t > 20) return true;
-    return false;
-  }
 
-  function build(forYou) {
-    var bl = beatLen(), off = forYou ? 4 : 0;
-    return CHARTS[round].map(function (n) {
-      var t = (off + n[0]) * bl;
-      return { t: t, end: t + (n[2] || 0) * bl, lane: n[1], mine: forYou, hit: false, done: false };
+  /* The active song's notes at the latched global tier: merchant-score.chartForSong is the one authority. */
+  function tierIndex() { return NEU.diff && NEU.diff.fi ? NEU.diff.fi() : 2; }
+  function loadChart() {
+    var c = MSC.chartForSong(round, tierIndex(), getSeed());
+    notes = c.notes.map(function (n) {
+      var o: any = { t: n.t, end: n.end, lane: n.lane, mine: n.mine, hit: false, done: false };
+      if (n.kind) o.kind = n.kind;
+      return o;
     });
-  }
-
-  /* The song's four sections are generated, not hand-listed: each fills its
-     whole 26 s with a call-and-response stream (his note, your echo four
-     beats later), thins for the fill after the dodge, and never leaves more
-     than MAX_GAP seconds of nothing outside the break windows. */
-  function songChart(s) {
-    var bl = 60 / BPM[Math.min(s, 2)];
-    var span = (s === SECTIONS - 1 ? SONG : SEC[s + 1]) - SEC[s];
-    var total = Math.floor(span / bl + 1e-6);
-    var rel = BREAK_AT[s] - SEC[s];
-    var d0 = (rel - EASE_IN - 0.3) / bl;      /* last beat still hittable before the ease-in */
-    var d1 = (RETURN_AT[s] - SEC[s] + 0.3) / bl;  /* first beat after the bar-line return */
-    var grid = s === 0 ? 1 : 0.5;
-    var gapLim = Math.max(grid, Math.floor((MAX_GAP - 0.5) / bl / grid) * grid);
-    var sameLim = Math.ceil(0.3 / bl / grid) * grid;
-    /* a saved run seed varies charts without breaking replay determinism */
-    var base = NEU.save && NEU.save.flag ? NEU.save.flag('rhythm_seed') : 0;
-    base = +base; if (!isFinite(base)) base = 0;
-    var out = [], seed = (977 + s * 131 + (base * 131 | 0)) & 0x7fffffff;
-    var laneLast = [-99, -99, -99, -99];
-    var lane = s & 3, lastM = -99, b;
-    function rnd() { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; }
-    function free(bb) { return bb < d0 || bb > d1; }
-    for (b = 0; b <= total - 2; b += grid) {
-      /* the echo is four beats out, except the downbeat and the post-dodge
-         fill, where a two-beat answer keeps the line moving. e only ever
-         shrinks after the pickup, so must-gaps can't overshoot upward */
-      var e = (b === 0 || b > d1) ? 2 : 4;
-      if (b + e > total || SEC[s] + (b + e) * bl > SONG - 0.4) continue;
-      var must = b < 3 * grid || (b + e) - lastM >= gapLim;
-      var p = 0.5 + s * 0.13 + (b / total) * 0.3;
-      if (b > d1) p = Math.max(p, 0.85);    /* the post-dodge fill breathes, but not dead */
-      if (!must && rnd() > p) continue;
-      if (!free(b) || !free(b + e)) continue; /* his beat and your echo both clear the dodge */
-      var nl = lane, r = rnd();
-      if (r < 0.68) nl = (lane + (rnd() < 0.5 ? -1 : 1) + 4) % 4;
-      else nl = (lane + 2) % 4;
-      if (nl === lane && rnd() < 0.6) nl = (nl + 1) % 4;
-      if (b - laneLast[nl] < sameLim && !(must && (b + e) - lastM >= gapLim)) continue;
-      var hold = 0;
-      if (b % 4 === 0 && rnd() < 0.3 + s * 0.1 && b + e + 1.5 <= total && free(b + e + 1.5)) hold = 1.5;
-      lane = nl; laneLast[nl] = b; lastM = b + e;
-      out.push([b, nl, hold, e]);
-    }
-    return out;
-  }
-  function appendSong() {
-    var i, s, chart, n, t, bl;
-    for (s = 0; s < SECTIONS; s++) {
-      bl = 60 / BPM[Math.min(s, 2)];
-      chart = songChart(s);
-      for (i = 0; i < chart.length; i++) {
-        n = chart[i];
-        t = SEC[s] + n[0] * bl;
-        notes.push({ t: t, end: t + (n[2] || 0) * bl, lane: n[1], mine: false, hit: false, done: false });
-        t = SEC[s] + ((n[3] || 4) + n[0]) * bl;
-        notes.push({ t: t, end: t + (n[2] || 0) * bl, lane: n[1], mine: true, hit: false, done: false });
-      }
-    }
-    /* The box opens on a downbeat and a chart note lands exactly on it: the
-       dodge-to-chart hand-off is on the bar line, never mid-bar. */
-    for (s = 0; s < SECTIONS; s++) {
-      t = RETURN_AT[s];
-      notes.push({ t: t, end: t, lane: (s + 2) % 4, mine: true, hit: false, done: false });
-    }
-    /* A pickup after the dodge keeps the longest wait inside MAX_GAP
-       whatever the bar snapping does. */
-    for (s = 0; s < SECTIONS; s++) {
-      t = RETURN_AT[s] + 60 / BPM[Math.min(s, 2)];
-      notes.push({ t: t, end: t, lane: (s + 1) % 4, mine: true, hit: false, done: false });
-    }
-    for (i = 0; i < ITEMS.length; i++) {
-      notes.push({ t: ITEMS[i][0], end: ITEMS[i][0], lane: ITEMS[i][1], mine: true,
-        hit: false, done: false, kind: ITEMS[i][2] });
-    }
-    /* an item and a chart note in one lane under 0.3 s would leave one of
-       them unhittable: the item stays, the chart note is spent */
-    var mn = [];
-    for (i = 0; i < notes.length; i++) if (notes[i].mine) mn.push(notes[i]);
-    mn.sort(function (a, b) { return a.t - b.t; });
-    for (i = 1; i < mn.length; i++) {
-      var p = mn[i - 1], c = mn[i];
-      if (p.lane === c.lane && c.t - p.t < 0.3 && p.kind && !c.kind) c.done = true;
-    }
   }
   /* the chart's longest wait, measured as the longest stretch of song time
      with no note due — break windows split a gap in two, they don't fill it */
@@ -399,7 +293,7 @@
     S.consecMiss = 0; S.glare = false; S.lastJudgeR = -1; pops.length = 0;
   }
   /* Pre-rendered mono PCM buffer per round anchored to AudioContext clock after unlock */
-  function tempoAt(sp) { return round === 0 ? BPM[Math.min(sectionOf(Math.max(sp, 0)), 2)] : BPM[round]; }
+  function tempoAt(sp) { return BPM[0]; }
   function stopScore() {
     if (loopSrc) {
       if (loopSrc.stop) { try { loopSrc.stop(); } catch (e1) {} }
@@ -422,7 +316,7 @@
       var scoreMod = NEU.merchantScore;
       var buf = null, p0 = p0Of(round);
       if (scoreMod) {
-        var ev = scoreMod.eventsForRound(round, SCORE_TIMING, notes, getSeed());
+        var ev = scoreMod.eventsForSong(round, notes, getSeed(), INTRO);
         var res = scoreMod.buildScore(sr, ev);
         p0 = res.p0;
         if (scoreCache && scoreCache.pcm === res.pcm && scoreCache.sr === sr && scoreCache.actx === a) {
@@ -465,14 +359,22 @@
     keys = {};
     stopScore();
   }
-  /* lead: the first round of a fight, which opens with the intro */
-  function startRound(lead?) {
+  /* Song start / retry. index: 0..2 the required songs, 3 the encore. lead: the first entry of a
+     fight, which opens with the mic intro. Everything per-attempt resets here; only the cleared
+     count outlives it. */
+  function startSong(index, lead?) {
     transportGen++;
+    round = Math.max(0, Math.min(SONGS.length - 1, index | 0));
+    applySong(round);
+    FXCFG.states.dodge.dur = DODGE;
+    if (NEU.boss) NEU.boss.open('rhythm');   /* latch the tier for this attempt (diff.js owns it) */
+    songDone = null; won = false; handoverDue = false;
+    S.health = 1; S.drainFrom = 1; S.drainTo = 1;
+    resetScore(); splashes.length = 0;
     holdReasons.clear(); resumePlayAt = -1;
     introOn = !!lead; boomed = false;
-    if (round === 0) { notes = []; appendSong(); }
-    else notes = build(false).concat(build(true));
-    var startAt = introOn ? p0Of(round) : (-4 * 60 / BPM[Math.min(round, BPM.length - 1)]);
+    loadChart();
+    var startAt = introOn ? p0Of(round) : (-4 * 60 / BPM[0]);
     heldSp = startAt; lastSp = startAt; lastJudgeSp = startAt - offset();
     phase = 0; S.round = round; S.judgement = ''; S.paused = false;
     resetFeel();
@@ -482,6 +384,37 @@
     unlocked = (a.state === 'running');
     t0 = a.currentTime - startAt;
     if (unlocked) startScore(startAt, 0);
+  }
+
+  /* ── campaign: one songIndex (= round), one clearSong with a terminal latch ──────────────
+     Saved: only the number of required songs cleared (0..3). A legacy axe or finished quest counts as 3. */
+  var CLEARED_KEY = 'merchant_songs_cleared';
+  var songDone = null, handoverDue = false;
+  function clearedCount() {
+    var n = NEU.save && NEU.save.flag ? +NEU.save.flag(CLEARED_KEY) : 0;
+    if (!isFinite(n)) n = 0;
+    var legacy = (NEU.quest && NEU.quest.has && NEU.quest.has('a4_axe')) || (NEU.save && NEU.save.has && NEU.save.has('axe'));
+    return Math.max(0, Math.min(3, Math.max(n | 0, legacy ? 3 : 0)));
+  }
+  /* cause: 'natural' (authored end reached and the last window resolved) or 'overcharge' (500% style).
+     Either way the current song only clears, once, and the terminal state is the same. */
+  function clearSong(cause) {
+    if (songDone || !running) return false;
+    songDone = { song: round, cause: cause === 'overcharge' ? 'overcharge' : 'natural', at: performance.now() };
+    /* persist before anything can be interrupted: reload resumes the first uncleared required song */
+    if (round < 3 && NEU.save && NEU.save.flag && clearedCount() < round + 1) NEU.save.flag(CLEARED_KEY, round + 1);
+    handoverDue = round === 2;               /* the third required song settles the axe hand-over on leave */
+    win();
+    return true;
+  }
+  /* result confirmed on a required song 1..2: the next song's count-in, no intro, nothing carried over */
+  function advanceSong() {
+    if (!won || !songDone || songDone.song >= 2) return false;
+    var next = songDone.song + 1;
+    running = true; failing = false;
+    startSong(next, false);
+    if (!NEU.kernel) loop();
+    return true;
   }
 
   function countLabel(sp) {
@@ -727,10 +660,7 @@
     }
 
     if (S.health <= 0 || S.consecMiss >= MAX_MISS) { lose(); return; }
-    if (notes.every(function (n) { return n.done; })) {
-      if (songHasTail()) { win(); return; }
-      nextRound(); return;
-    }
+    if (sp >= SONG && notes.every(function (n) { return n.done; })) { clearSong('natural'); return; }
     draw(sp);
   }
   /* Song says which window it is in and how long it has run; the animator
@@ -1013,12 +943,6 @@
       S.hazards = keep;
     }
     S.soulx = soulF.x; S.souly = soulF.y;
-  }
-
-  function nextRound() {
-    round++;
-    if (round >= CHARTS.length) { win(); return; }
-    startRound();
   }
 
   function win() {
@@ -3138,7 +3062,9 @@
     if (e.repeat && (e.key === 'Escape' || e.key === 'Enter' || e.key === 'z' || e.key === 'Z' || e.key === 'r' || e.key === 'R' || (S.paused && (e.key === 'x' || e.key === 'X')))) { e.preventDefault(); return; }
     if (won && (e.key === 'Escape' || e.key === 'Enter' || e.key === 'z' || e.key === 'Z')) {
       e.preventDefault();
-      if (performance.now() - winAt > 600) close();
+      if (performance.now() - winAt <= 600) return;
+      if (e.key !== 'Escape' && songDone && songDone.song < 2 && advanceSong()) return;   /* songs 1-2: confirm starts the next */
+      close();
       return;
     }
     if (S.paused && (e.key === 'r' || e.key === 'R')) { e.preventDefault(); retry(); return; }
@@ -3198,11 +3124,9 @@
     if (NEU.quest) NEU.quest.lock(true);
     if (msg) { msg.hidden = true; placeMsg(false); }
     layout();
-    S.health = 1; S.paused = false; releaseTransport();
-    S.drainFrom = 1; S.drainTo = 1;       /* the win bar starts at rest */
-    resetScore();
+    S.paused = false; releaseTransport();
     running = true;
-    startRound(false);
+    startSong(round, false);              /* a loss replays the song that was lost, never the cleared ones */
     if (!NEU.kernel) loop();
     if (NEU.kernel) NEU.kernel.push('rhythm');
   }
@@ -3219,8 +3143,9 @@
     }
     draw(songPos());
   }
-  function open() {
-    if (NEU.boss) NEU.boss.open('rhythm');   /* latch the tier once per song (diff.js owns it) */
+  /* open(): the first uncleared required song (the encore once all three are cleared). opts.song starts
+     a specific song (the stall's encore entry); the mic intro plays only on entering the encounter. */
+  function open(opts?) {
     refocusClick = false;
     wrap.hidden = false;
     NEU.activeMinigame = 'rhythm';      /* the room underneath must not move or take Escape */
@@ -3228,12 +3153,11 @@
     if (NEU.quest) NEU.quest.lock(true);
     if (msg) { msg.hidden = true; placeMsg(false); }
     layout();
-    round = 0; S.health = 1; S.paused = false; releaseTransport();
-    S.drainFrom = 1; S.drainTo = 1;       /* the win bar starts at rest */
-    resetScore(); splashes.length = 0;
+    var first = opts && typeof opts.song === 'number' ? opts.song : clearedCount();
+    S.paused = false; releaseTransport();
     won = false;
     running = true;
-    startRound(true);
+    startSong(first, true);
     if (!NEU.kernel) loop();
     if (NEU.kernel) NEU.kernel.push('rhythm');
   }
@@ -3278,8 +3202,9 @@
     if (NEU.engine) NEU.engine.enter('d1_street', 'stall');
     /* the stall opens only when the hand-over lands: the band is gone first,
        the counter axe is gone, and only then does he come around the till */
-    if (won) {
-      won = false;
+    var due = handoverDue;
+    won = false; handoverDue = false; songDone = null;
+    if (due) {
       takeAxe();
       NEU.shop.handover('axe', function () { if (NEU.quest) NEU.quest.mark('a4_axe'); });
     }
@@ -3295,8 +3220,11 @@
   NEU.rhythm = { open: open, close: close, win: win, songPos: songPos,
                  get running() { return running; }, get notes() { return notes; },
                  state: S, pops: pops, geom: geom, noteY: noteY, dirOf: dirOf,
-                 charts: CHARTS, chart: songChart, rank: rankOf, offset: offset, bpm: BPM, WINDOW: WINDOW_MS / 1000,
-                 sections: SECTIONS, length: SONG, soulHit: soulHit,
+                 charts: CHARTS, chart: function (i, tier, seed) { return MSC.chartForSong(i === undefined ? round : i, tier === undefined ? tierIndex() : tier, seed === undefined ? getSeed() : seed); }, rank: rankOf, offset: offset, bpm: BPM, WINDOW: WINDOW_MS / 1000,
+                 get sections() { return SECTIONS; }, get length() { return SONG; }, soulHit: soulHit,
+                 songs: SONGS, get songIndex() { return round; }, get dodge() { return DODGE; }, get boxes() { return BOXES; },
+                 startSong: startSong, clearSong: clearSong, advanceSong: advanceSong, cleared: clearedCount,
+                 get done() { return songDone; },
                  stats: chartStats, MAX_GAP: MAX_GAP, breaks: BREAK_AT, breakRaw: BREAK_RAW,
                  sec: SEC, barOf: barOf, scoreLine: scoreLine,
                  soul: function () { return soulF; }, WIND_UP: WIND_UP, returnAt: RETURN_AT,

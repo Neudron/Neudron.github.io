@@ -101,6 +101,103 @@ if (scoreMod && typeof scoreMod.buildScore === 'function') {
   }
 }
 
+/* ── Part A2: song book, charts and arrangements (work order A) ── */
+console.log('\nA2. Song book, chartForSong x 4 songs x 7 tiers, arrangements');
+if (scoreMod && scoreMod.SONGS) {
+  const SG = scoreMod.SONGS;
+  const BPMS = [104, 122, 140, 156], BARS = [32, 40, 48, 48], BOXN = [2, 3, 4, 4];
+  const BOXBAR = [[8, 20], [8, 20, 32], [8, 20, 32, 40], [8, 20, 32, 40]];
+  ok('four songs: tempo, bars, box counts and bar numbers match the plan',
+    SG.length === 4 && SG.every((s, i) => s.bpm === BPMS[i] && s.bars === BARS[i] &&
+      JSON.stringify(scoreMod.songTiming(i).boxes.map(b => b.bar)) === JSON.stringify(BOXBAR[i])));
+  const durs = [0, 1, 2, 3].map(i => scoreMod.songTiming(i).duration);
+  ok('song lengths 73.85 / 78.69 / 82.29 / 73.85 s',
+    [73.85, 78.69, 82.29, 73.85].every((d, i) => Math.abs(durs[i] - d) < 0.006), durs);
+  const timingOk = [0, 1, 2, 3].every(i => {
+    const tm = scoreMod.songTiming(i), bar = 240 / BPMS[i], bl = 60 / BPMS[i];
+    return tm.boxes.every(b => Math.abs(b.at - b.bar * bar) < 1e-9 && Math.abs(b.ret - (b.bar + 4) * bar) < 1e-9 &&
+      Math.abs(b.dodge - 15 * bl) < 1e-9 && Math.abs(b.at + b.dodge + bl - b.ret) < 1e-9) &&
+      JSON.stringify(tm.breaks) === JSON.stringify(tm.boxes.map(b => b.at)) &&
+      JSON.stringify(tm.returns) === JSON.stringify(tm.boxes.map(b => b.ret));
+  });
+  ok('box active time = 15 beats, RETURN_AT is exactly the downbeat 4 bars after the box', timingOk);
+
+  const sig = (c) => JSON.stringify(c.notes.map(n => [n.t, n.end, n.lane, n.mine ? 1 : 0, n.kind || '']));
+  const seen = new Set();
+  let det = true, subset = true, lanes = true, boxes = true, items = true, bot = true, chords = true, ends = true;
+  for (let si = 0; si < 4; si++) {
+    const tm = scoreMod.songTiming(si);
+    let prevKeys = null;
+    for (let ti = 0; ti < 7; ti++) {
+      const a = scoreMod.chartForSong(si, ti, 7), b = scoreMod.chartForSong(si, ti, 7);
+      if (sig(a) !== sig(b)) det = false;
+      seen.add(sig(a));
+      const keys = new Set(a.notes.filter(n => !n.kind).map(n => [n.t.toFixed(6), n.lane, n.mine ? 1 : 0].join('|')));
+      if (prevKeys) for (const k of prevKeys) if (!keys.has(k)) subset = false;
+      prevKeys = keys;
+      const mine = a.notes.filter(n => n.mine);
+      /* same-lane notes (and holds) of one player leave >= 0.3 s */
+      for (let L = 0; L < 4; L++) {
+        const ln = mine.filter(n => n.lane === L).sort((x, y) => x.t - y.t);
+        for (let k = 1; k < ln.length; k++) if (ln[k].t - ln[k - 1].end < 0.3 - 1e-9) lanes = false;
+      }
+      for (const n of a.notes) {
+        if (n.end < n.t || n.end > tm.duration - 0.5 || n.t < 0) ends = false;
+        for (const bx of tm.boxes) {
+          const lo = bx.at - 0.9;
+          if ((n.t >= lo - 1e-9 && n.t < bx.ret - 1e-9) || (n.end > lo && n.t < lo)) boxes = false;
+        }
+      }
+      if (mine.filter(n => n.kind !== 'bomb').length !== a.heads) boxes = false;
+      const stamped = a.notes.filter(n => n.mine && n.kind).length;
+      if (stamped !== SG[si].items.length) items = false;
+      if (ti === 0 && a.heads < 64) bot = false;
+      const chordN = mine.filter(n => mine.some(m => m !== n && Math.abs(m.t - n.t) < 1e-9)).length;
+      if (chordN > 0 && !(si >= 2 && ti >= 2)) chords = false;
+      if (si >= 2 && ti >= 2 && ti >= 4 && chordN === 0) chords = false;
+    }
+  }
+  ok('28 charts: deterministic per seed', det);
+  ok('28 charts: 28 distinct rhythmic signatures', seen.size === 28, seen.size);
+  ok('higher tiers keep every lower-tier note (anchors always, optional subsets grow)', subset);
+  ok('no same-lane overlap or hold crossing an occupied lane (< 0.3 s)', lanes);
+  ok('no note, call or hold inside any box window; everything ends before the song', boxes && ends);
+  ok('every authored item lands on a note head, once', items);
+  ok('Bot mode keeps >= 64 valid heads per song', bot);
+  ok('chords only from Hard song on globally Medium and above', chords);
+  const s2 = scoreMod.chartForSong(1, 4, 7), s3 = scoreMod.chartForSong(1, 4, 99);
+  ok('a different seed varies optional subdivisions', sig(s2) !== sig(s3));
+
+  /* arrangements: bass, percussion and call voices differ beyond tempo, onsets stay sample-exact */
+  const evs = [0, 1, 2, 3].map(i => scoreMod.eventsForSong(i, scoreMod.chartForSong(i, 2, 0).notes, 0));
+  const uniq = (f) => new Set(evs.map(e => JSON.stringify(f(e)))).size === 4;
+  const rel = (list, bl) => list.slice(0, 40).map(p => +(p.t / bl).toFixed(3));
+  ok('each song has its own bass line, percussion phrase and call voice',
+    uniq(e => e.bass.slice(0, 12).map(b => [b.f, b.d])) &&
+    uniq(e => e.perc.slice(0, 12).map(p => [p.f, p.kind])) &&
+    uniq(e => e.voice.callHz));
+  const sr44 = 44100;
+  const tolMs2 = Math.ceil(0.002 * sr44) / sr44 * 1000;
+  const rms = [];
+  for (let i = 0; i < 4; i++) {
+    const res = scoreMod.buildScore(sr44, evs[i]);
+    let acc = 0; for (let k = 0; k < res.pcm.length; k += 7) acc += res.pcm[k] * res.pcm[k];
+    rms.push(+(acc / (res.pcm.length / 7)).toFixed(6));
+    const times = [...evs[i].beats.filter(b => !b.countIn).slice(0, 60), ...evs[i].calls.slice(0, 60), ...evs[i].perc.slice(0, 60), ...evs[i].cues].map(e => e.t);
+    let miss = 0;
+    for (const t of times) if (!(Math.abs(measureOnsetOffset(res.pcm, sr44, res.p0, t)) <= tolMs2)) miss++;
+    ok(`song ${i}: beat, call, percussion and box cue onsets stay within 2 ms (misses=${miss}/${times.length})`, miss === 0 && times.length > 40);
+    ok(`song ${i}: score covers the song`, Math.abs(res.songLen - scoreMod.songTiming(i).duration) < 1e-9 && res.pcm.length > (res.songLen - res.p0) * sr44);
+    let peak = 0; for (let k = 0; k < res.pcm.length; k += 3) peak = Math.max(peak, Math.abs(res.pcm[k]));
+    ok(`song ${i}: peak is bounded`, peak <= 0.95 + 1e-9, peak);
+  }
+  ok('the four rendered mixes are not the same signal', new Set(rms).size === 4, rms);
+} else {
+  ok('merchant-score exposes the SONGS book, songTiming, chartForSong, eventsForSong', false);
+}
+
+if (process.argv.includes('--pure')) { console.log('\nmerchant-transport (pure only): ' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0); }
+
 /* ── Part B: Browser AudioContext transport, seams, stalls & interruptions ─ */
 console.log('\nB. Browser transport, seams, stalls, calibration & interruptions');
 const gfxBuild = await esbuild({
@@ -180,9 +277,9 @@ try {
     const R = NEU.rhythm;
     R.open();
     const startsAtOpen = window.__sourceStarts.length;
-    /* Advance across seams 26, 52, 78 */
+    /* Advance across the section seams (the bar-line returns of the active song) */
     const seamCounts = [];
-    for (const seam of [26, 52, 78]) {
+    for (const seam of R.returnAt.slice()) {
       for (const n of R.notes) if (n.t < seam + 1) { n.done = true; n.hit = true; }
       window.__clk = window.__clk - R.songPos() + (seam - 0.05);
       NEU.kernel.scenes.rhythm.tick(1 / 60);
@@ -222,7 +319,7 @@ try {
       trimmedScoreGain: sc1 - sc0, maxLive, liveAfterClose: window.__liveSources.size
     };
   });
-  ok('one pre-rendered buffer across 26/52/78 seams (0 re-cuts)', t1.seamCounts.every(c => c === 0), t1);
+  ok('one pre-rendered buffer across every section seam (0 re-cuts)', t1.seamCounts.length === 2 && t1.seamCounts.every(c => c === 0), t1);
   ok('100ms render stall preserves exact audio position (err <= 17ms)', t1.stallErr <= 0.017, t1);
   ok('+50ms trim with 50ms-late tap judges centred (500pts) without changing songPos or noteY',
     t1.trimmedScoreGain === 500 && t1.yUnchanged && t1.spUnchanged, t1);
@@ -231,8 +328,9 @@ try {
   const outputClock = await page.evaluate(() => {
     const R = NEU.rhythm;
     R.open();
-    for (const n of R.notes) if (n.t < 26.2) { n.done = n.hit = true; }
-    window.__clk += 26.08 - R.songPos();
+    const seam = R.returnAt[0];
+    for (const n of R.notes) if (n.t < seam + 0.2) { n.done = n.hit = true; }
+    window.__clk += seam + 0.08 - R.songPos();
     window.__outputLag = 0.12;
     NEU.kernel.scenes.rhythm.tick(1 / 60);
     const sectionBefore = R.state.section, positionBefore = R.songPos();
@@ -241,10 +339,10 @@ try {
     const sectionAfter = R.state.section;
     R.close();
     window.__outputLag = 0;
-    return { sectionBefore, positionBefore, sectionAfter };
+    return { sectionBefore, positionBefore, sectionAfter, seam };
   });
   ok('actual render tick uses the output anchor before changing tempo', outputClock.sectionBefore === 0 &&
-    Math.abs(outputClock.positionBefore - 25.96) < 0.006 && outputClock.sectionAfter === 1, outputClock);
+    Math.abs(outputClock.positionBefore - (outputClock.seam - 0.04)) < 0.006 && outputClock.sectionAfter === 1, outputClock);
 
   /* 2. Pause in negative count-in, mid-hold, 6s hide, and cancelled modal */
   const t2 = await page.evaluate(() => {
@@ -379,7 +477,7 @@ try {
   await nativePage.addInitScript(() => {
     const start = AudioBufferSourceNode.prototype.start;
     AudioBufferSourceNode.prototype.start = function (when, offset) {
-      if (this.buffer?.duration > 100) window.nativeScore = { context: this.context, when, offset };
+      if (this.buffer?.duration > 60) window.nativeScore = { context: this.context, when, offset };
       return start.apply(this, arguments);
     };
   });

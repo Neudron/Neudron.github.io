@@ -118,7 +118,7 @@ try {
 
 
     await page.keyboard.press('z');
-    const result = await page.evaluate(() => {
+    const playSong = () => page.evaluate(() => {
       const N = NEU, R = N.rhythm, S = R.state;
       const tickSize = 1 / 60, keys = ['ArrowLeft', 'ArrowDown', 'ArrowUp', 'ArrowRight'];
       const held = [false, false, false, false];
@@ -133,7 +133,7 @@ try {
       try {
         for (let frame = 0; frame < 60 * 125 && R.running; frame++) {
           const sp = R.songPos(), pattern = R.breaks.findIndex((b, i) => sp >= b - 0.6 && sp < R.returnAt[i]);
-          const dodge = pattern >= 0 && sp >= R.breaks[pattern] && sp < R.breaks[pattern] + 8;
+          const dodge = pattern >= 0 && sp >= R.breaks[pattern] && sp < R.breaks[pattern] + R.dodge;
           if (dodge) {
             patterns.add(pattern);
             const hazards = S.hazards.filter(h => !h.broke);
@@ -173,13 +173,25 @@ try {
         N.gfx = gfx;
         keys.forEach((_, lane) => set(lane, false));
       }
-      return { mode: S.mode, health: S.health, rank: R.rank(), score: S.score,
-        misses: S.misses, patterns: [...patterns], songPos: R.songPos() };
+      return { song: R.songIndex, mode: S.mode, health: S.health, rank: R.rank(), score: S.score,
+        misses: S.misses, patterns: [...patterns], boxes: R.breaks.length, songPos: R.songPos() };
     });
-    console.log(JSON.stringify(result));
-    ok('keyboard replay earns song clear through all four soul breaks',
-      result.mode === 'clear' && result.patterns.length === 4 && result.score > 0, result);
-    assert.equal(result.mode, 'clear');
+    const results = [];
+    for (let song = 0; song < 3; song++) {
+      const result = await playSong();
+      console.log(JSON.stringify(result));
+      results.push(result);
+      ok(`keyboard replay earns song ${song + 1} clear through all ${result.boxes} soul boxes`,
+        result.song === song && result.mode === 'clear' && result.patterns.length === result.boxes && result.score > 0, result);
+      assert.equal(result.mode, 'clear');
+      if (song < 2) {
+        await page.waitForTimeout(700);
+        await page.keyboard.press('z');          /* confirm: the next song's count-in */
+        await page.waitForFunction((n) => NEU.rhythm.running && NEU.rhythm.songIndex === n, song + 1, { timeout: 5000 });
+        ok(`confirm after song ${song + 1} starts song ${song + 2} with nothing carried over`,
+          await page.evaluate(() => NEU.rhythm.state.score === 0 && !NEU.save.has('axe')));
+      }
+    }
     await page.waitForTimeout(700);
     await page.keyboard.press('z');
     await page.waitForFunction(() => NEU.shop && NEU.shop.active, null, { timeout: 6000 });
