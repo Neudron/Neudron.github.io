@@ -698,7 +698,7 @@
     var g = geom(), P = g.P, t = now();
     var fx = g.chestX, fy = g.chestY;
     if (S.mode === 'break' && soulF) { fx = g.boxX + soulF.x * g.boxScale; fy = g.boxY + soulF.y * g.boxScale; }
-    var sx = g.who[0], sy = g.baseline - 30 * P;               /* his shoulder, wherever he stands */
+    var sh = merchShoulder(g), sx = sh.x, sy = sh.y;           /* his shoulder, wherever he stands */
     S.mercRecoil = t;
     S.beam = { x0: fx, y0: fy, x1: sx, y1: sy, at: t, until: t + 0.45, fx: row.fx };
     S.dmgPop = { text: row.dmg + ' DMG', at: t, x: sx, y: sy };
@@ -1237,33 +1237,137 @@
     an.merchant = { x: lastMerch.x, y: lastMerch.y, travel: travel };
     S.breakView = { phase: bp.name, phaseT: bp.name === 'dodge' && a ? clampN((sp - a.b0) / DODGE, 0, 1) : bp.u, anchors: an, attacks: act };
   }
-  /* Placeholder visuals for WO-C's painter: aim lines, hook rope/tip, dash corridor, corner marker. */
-  function drawAttackPlaceholders(g) {
-    var bv = S.breakView, C = g.C, bx = g.boxX, by = g.boxY, sc = g.boxScale, k, r;
-    if (!bv || !bv.attacks) return;
-    function X(v) { return Math.round(bx + v * sc); }
-    function Y(v) { return Math.round(by + v * sc); }
-    function line(x0, y0, x1, y1, col, w, dash?) {
-      ctx.strokeStyle = col; ctx.lineWidth = w; if (ctx.setLineDash) ctx.setLineDash(dash ? [4 * C, 3 * C] : []);   /* the test recorder lacks it */
-      ctx.beginPath(); ctx.moveTo(X(x0), Y(y0)); ctx.lineTo(X(x1), Y(y1)); ctx.stroke(); if (ctx.setLineDash) ctx.setLineDash([]);
+  /* ── attack art: pixel-stepped, in the game's ink / brass / wine palette ────────────────────────
+     floor (inside the box clip): aim ticks, hook tell, dash corridor, striped corner marker.
+     top (above the clip): hook rope + grapple tip, so the line reaches the hand on the rim. */
+  function pxLine(x0, y0, x1, y1, sz, colA, colB, period) {
+    var dx = x1 - x0, dy = y1 - y0, n = Math.max(1, Math.ceil(Math.hypot(dx, dy) / sz)), i;
+    for (i = 0; i <= n; i++) {
+      ctx.fillStyle = colB && ((i / (period || 2)) | 0) % 2 ? colB : colA;
+      ctx.fillRect(Math.round(x0 + dx * i / n - sz / 2), Math.round(y0 + dy * i / n - sz / 2), sz, sz);
     }
+  }
+  function atkXY(g) {
+    return { X: function (v) { return Math.round(g.boxX + v * g.boxScale); }, Y: function (v) { return Math.round(g.boxY + v * g.boxScale); } };
+  }
+  function drawAttackFloor(g) {
+    var bv = S.breakView, C = g.C, k, r, q = atkXY(g), X = q.X, Y = q.Y, march = still() ? 0 : Math.floor(now() * 8) & 1;
+    if (!bv || !bv.attacks) return;
     for (k = 0; k < (S.telegraphs || []).length; k++) {
       var tl = S.telegraphs[k];
-      if (tl.kind === 'aim') line(tl.x0, tl.y0, tl.x1, tl.y1, tl.col, C, true);
+      if (tl.kind === 'aim') pxLine(X(tl.x0), Y(tl.y0), X(tl.x1), Y(tl.y1), C, tl.col, INKC, 3 + march);
     }
     for (k = 0; k < bv.attacks.length; k++) {
       r = bv.attacks[k];
-      if (r.kind === 'hook' && r.state === 'tell') line(r.origin.x, r.origin.y, r.target.x, r.target.y, '#9AD7FF', C, true);
-      else if (r.kind === 'hook' && r.tip && r.state !== 'attached') line(r.origin.x, r.origin.y, r.tip.x, r.tip.y, '#C8C8C8', 2 * C);
-      else if (r.kind === 'dash' && r.locked && r.state === 'tell') line(r.origin.x, r.origin.y, r.target.x, r.target.y, 'rgba(224,74,107,0.55)', 2 * DASH_R * sc);
-      else if (r.kind === 'dash' && !r.locked) line(r.origin.x, r.origin.y, r.target.x, r.target.y, 'rgba(255,255,255,0.35)', C, true);
+      if (r.kind === 'hook' && r.state === 'tell') pxLine(X(r.origin.x), Y(r.origin.y), X(r.target.x), Y(r.target.y), C, '#9AD7FF', INKC, 3 + march);
+      else if (r.kind === 'dash' && (r.locked || r.state === 'tell')) {
+        /* locked corridor: a wine floor with brass-edged rails, the lane the Merchant will take */
+        var ax = X(r.origin.x), ay = Y(r.origin.y), bx2 = X(r.target.x), by2 = Y(r.target.y), len = Math.hypot(bx2 - ax, by2 - ay) || 1;
+        var nx = -(by2 - ay) / len, ny = (bx2 - ax) / len, hw = DASH_R * g.boxScale;
+        ctx.strokeStyle = 'rgba(122,26,52,0.55)'; ctx.lineWidth = 2 * hw; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx2, by2); ctx.stroke();
+        pxLine(ax + nx * hw, ay + ny * hw, bx2 + nx * hw, by2 + ny * hw, C, '#FFD34E', INKC, 3 + march);
+        pxLine(ax - nx * hw, ay - ny * hw, bx2 - nx * hw, by2 - ny * hw, C, '#FFD34E', INKC, 3 + march);
+      } else if (r.kind === 'dash') pxLine(X(r.origin.x), Y(r.origin.y), X(r.target.x), Y(r.target.y), C, '#EDE7DE', INKC, 3);
     }
     var an = bv.anchors;
-    if (an.rope) line(an.rope.ax, an.rope.ay, an.rope.x, an.rope.y, '#D9C9A0', 2 * C);
     if (an.corner) {
-      var cx = X(an.corner.x), cy = Y(an.corner.y), s = 9 * C, c0 = an.corner.x ? -s : 0, r0 = an.corner.y ? -s : 0;
-      for (var q = 0; q < 3; q++) { ctx.fillStyle = q & 1 ? '#12081E' : '#FFD34E'; ctx.fillRect(cx + c0 + q * (s / 3 | 0), cy + r0, Math.max(C, s / 3 | 0), s); }
+      /* striped corner target: ink and brass bars with a wine post, the same stripes as the box corners */
+      var cx = X(an.corner.x), cy = Y(an.corner.y), sz = 12 * C, c0 = an.corner.x ? -sz : 0, r0 = an.corner.y ? -sz : 0, q2;
+      ctx.fillStyle = INKC; ctx.fillRect(cx + c0 - C, cy + r0 - C, sz + 2 * C, sz + 2 * C);
+      for (q2 = 0; q2 < 6; q2++) { ctx.fillStyle = q2 & 1 ? '#4A1A2E' : '#FFD34E'; ctx.fillRect(cx + c0 + q2 * 2 * C, cy + r0, 2 * C, sz); }
+      ctx.fillStyle = INKC; ctx.fillRect(cx + c0, cy + r0 + sz - C, sz, C);
     }
+  }
+  function drawAttackTop(g) {
+    var bv = S.breakView, C = g.C, k, r, q = atkXY(g), X = q.X, Y = q.Y;
+    if (!bv || !bv.attacks) return;
+    function grapple(x, y, ang) {
+      /* a 3-prong grapple head: ink body, brass prongs, a pale glint */
+      var ca = Math.cos(ang), sa = Math.sin(ang), j;
+      ctx.fillStyle = INKC; ctx.fillRect(Math.round(x - 3 * C), Math.round(y - 3 * C), 6 * C, 6 * C);
+      ctx.fillStyle = '#E4C46A'; ctx.fillRect(Math.round(x - 2 * C), Math.round(y - 2 * C), 4 * C, 4 * C);
+      for (j = -1; j <= 1; j += 2) {
+        ctx.fillStyle = INKC; ctx.fillRect(Math.round(x + ca * 4 * C - sa * j * 3 * C - C), Math.round(y + sa * 4 * C + ca * j * 3 * C - C), 3 * C, 3 * C);
+        ctx.fillStyle = '#FFE88A'; ctx.fillRect(Math.round(x + ca * 4 * C - sa * j * 3 * C), Math.round(y + sa * 4 * C + ca * j * 3 * C), C, C);
+      }
+      ctx.fillStyle = '#FFFFFF'; ctx.fillRect(Math.round(x - 2 * C), Math.round(y - 2 * C), C, C);
+    }
+    for (k = 0; k < bv.attacks.length; k++) {
+      r = bv.attacks[k];
+      if (r.kind === 'hook' && r.tip && r.state !== 'attached') {
+        pxLine(X(r.origin.x), Y(r.origin.y), X(r.tip.x), Y(r.tip.y), C, '#D9C9A0', '#8A6040', 2);
+        grapple(X(r.tip.x), Y(r.tip.y), Math.atan2(r.tip.y - r.origin.y, r.tip.x - r.origin.x));
+      }
+    }
+    var an = bv.anchors;
+    if (an.rope) {
+      pxLine(X(an.rope.ax), Y(an.rope.ay), X(an.rope.x), Y(an.rope.y), C, '#D9C9A0', '#8A6040', 2);
+      grapple(X(an.rope.ax), Y(an.rope.ay), Math.atan2(an.rope.y - an.rope.ay, an.rope.x - an.rope.ax) + Math.PI);
+    }
+  }
+
+  /* ── the Merchant on the rim ─────────────────────────────────────────────────────────────────────
+     One small sprite (48 x 72 px at 720p) travels the perimeter; his hand sits on the throw origin and
+     the body hangs just outside the rim. While he is out the stall Merchant is not drawn. */
+  function rimMerchant(g) {
+    var bv = S.breakView, m = S.mode === 'break' && bv && bv.anchors && bv.anchors.merchant;
+    if (!m) return null;
+    var Pm = Math.max(1, Math.round(1.143 * g.k)), tr = clampN(m.travel, 0, 1), e = tr * tr * (3 - 2 * tr);
+    var ax = g.boxX + m.x * g.boxScale, ay = g.boxY + m.y * g.boxScale;
+    var ox = m.x - 160, oy = m.y - 160, ol = Math.hypot(ox, oy) || 1;
+    var rx = ax + ox / ol * 22 * Pm, ry = ay + oy / ol * 22 * Pm;          /* body outside the rim, hand on it */
+    var sx0 = g.who[0], sy0 = g.baseline - 16 * g.P - 30 * Pm;
+    return { x: sx0 + (rx - sx0) * e, y: sy0 + (ry - sy0) * e, Pm: Pm, travel: tr, hand: bv.anchors.hand };
+  }
+  /* where a spell lands: his current shoulder, on the rim or at the stall */
+  function merchShoulder(g) {
+    var r = rimMerchant(g);
+    if (r && r.travel > 0.02) return { x: r.x + 12 * r.Pm, y: r.y + 13 * r.Pm };
+    return { x: g.who[0], y: g.baseline - 30 * g.P };
+  }
+  function drawRimMerchant(g, sp, t) {
+    var MD = NEU.merchantDuel, r = rimMerchant(g);
+    if (!MD || !r || r.travel <= 0.02 || won) return;
+    var Pm = r.Pm, mst = merchantState(sp, t), mp = MD.merchantPose(mst), b = S.beam, kx = 0, ky = 0;
+    /* a cast's 120 ms recoil: the sprite alone is knocked back along the beam (hand, hazards and schedule stay put) */
+    var ra = S.mercRecoil === undefined ? 9 : t - S.mercRecoil;
+    if (ra >= 0 && ra < 0.12 && b) {
+      var bl = Math.hypot(b.x1 - b.x0, b.y1 - b.y0) || 1, kk = (still() ? 0.5 : 1 - ra / 0.12) * 3 * Pm;
+      kx = (b.x1 - b.x0) / bl * kk; ky = (b.y1 - b.y0) / bl * kk;
+    }
+    var cx = Math.round(r.x + kx), fy = Math.round(r.y + 30 * Pm + ky);
+    var shx = cx / Pm + 12, shy = fy / Pm - 17;
+    var hx = r.hand ? (g.boxX + r.hand.x * g.boxScale) / Pm : cx / Pm + mp.tx, hy = r.hand ? (g.boxY + r.hand.y * g.boxScale) / Pm : fy / Pm + mp.ty;
+    MD.duelArm(ctx, shx, shy, hx, hy, Pm, '#B8923E', '#E4C46A', MD.INKC);
+    MD.drawMerchant(ctx, cx, fy, Pm, {
+      breath: mst.breath, sing: mst.sing, flinch: mst.flinch, slump: false, glare: mst.glare,
+      laugh: mst.laugh || mst.pose === 'laugh', laughBob: mst.laughBob, pupilX: mp.px, pupilY: mp.py
+    });
+  }
+  /* S.beam: the spell leaves the player and ends on his current shoulder. Reduced motion: one steady frame. */
+  function drawBeam(g, t) {
+    var b = S.beam;
+    if (!b || t < b.at || t >= b.until) return;
+    var u = (t - b.at) / (b.until - b.at), C = g.C, e = merchShoulder(g), calm = still(), soft = !!(NEU.juice && NEU.juice.noFlash);
+    var x0 = b.x0, y0 = b.y0, x1 = e.x, y1 = e.y, a = calm ? 0.85 : 1 - u * u * 0.8, w = calm ? 1 : 1 - u * 0.5, j;
+    ctx.globalAlpha = a * 0.35; ctx.strokeStyle = b.fx === 'nova' ? '#8A5BD6' : '#FF4A2A'; ctx.lineWidth = Math.max(2, 7 * C * w);
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+    ctx.globalAlpha = a; ctx.strokeStyle = b.fx === 'nova' ? '#C8A8FF' : '#FF9A3A'; ctx.lineWidth = Math.max(2, 3 * C * w);
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+    ctx.strokeStyle = soft ? '#F5E9E0' : '#FFFFFF'; ctx.lineWidth = Math.max(1, C * w);
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+    if (b.fx === 'nova') {
+      /* Grave Nova: 16 spokes from the player, the ring growing to the Merchant's distance */
+      var rad = Math.hypot(x1 - x0, y1 - y0) * (calm ? 0.6 : Math.min(1, u * 2.2));
+      for (j = 0; j < 16; j++) {
+        var ang = j * Math.PI / 8;
+        pxLine(x0 + Math.cos(ang) * rad * 0.7, y0 + Math.sin(ang) * rad * 0.7, x0 + Math.cos(ang) * rad, y0 + Math.sin(ang) * rad, Math.max(2, C), '#C8A8FF', '#8A5BD6', 2);
+      }
+    }
+    ctx.globalAlpha = a;                                                   /* the hit flash on his shoulder */
+    ctx.fillStyle = '#FFE88A'; ctx.fillRect(Math.round(x1 - 2 * C), Math.round(y1 - 2 * C), 4 * C, 4 * C);
+    ctx.fillStyle = '#FFFFFF'; ctx.fillRect(Math.round(x1 - C), Math.round(y1 - C), 2 * C, 2 * C);
+    ctx.globalAlpha = 1;
   }
 
   /* the dodge's spawns: commit throws / hook / dash at their tell, release on their beat */
@@ -1950,6 +2054,8 @@
   function drawMerchantLayer(g, sp, t) {
     var MD = NEU.merchantDuel;
     if (!MD) return;
+    var rm = rimMerchant(g);
+    if (rm && rm.travel > 0.02 && !won) return;     /* he is out on the rim */
     var P = g.P, mx = g.who[0], fy = g.baseline - 16 * P;
     var mst = merchantState(sp, t);
     var mp = MD.merchantPose(mst);
@@ -3026,7 +3132,7 @@
       /* 7. Hazards */
       if (dodging) {
         drawHazards(g);
-        drawAttackPlaceholders(g);
+        drawAttackFloor(g);
       }
 
       /* 8. Promoted committed telegraph (only during its 0.30 s raise) */
@@ -3044,6 +3150,8 @@
 
       ctx.restore();
     }
+    /* exterior actors, above the clip: rope and tip to the hand, the rim Merchant, then a spell's beam */
+    if (!won) { drawAttackTop(g); drawRimMerchant(g, sp, t); drawBeam(g, t); }
 
     /* 11. Bare receptors and scrolling notes: the lane layout stays, the frames are gone */
     var held = [0, 0, 0, 0];
