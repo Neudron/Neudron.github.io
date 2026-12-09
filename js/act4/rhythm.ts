@@ -777,15 +777,18 @@
     if (NEU.juice && NEU.juice.outCubic) return NEU.juice.outCubic(u);
     return u;
   }
-  /* Four soul attacks, one per break, inside a fixed 320x320 local arena
-     centered at (160, 160), each telegraphed inside the square before contact:
-     0 volley: telegraphs sampled soul column, drops coins + off-lane axe (+ side coin / bottle)
-       while keeping a second lane open;
-     1 lobs: throws bottles from opposite edges through readable arcs, second aimed toward
-       escape route, harmless bottom-edge glass, wisp leaves an exit lane;
-     2 ring: flashes burst origin inside square away from heart, 8-axe fan with alternating speeds;
-     3 wall: sweeps coin walls from alternating sides with moving 2-slot opening, marking sending
-       edge and opening corridor. */
+  /* ── WO-E · Merchant actions ───────────────────────────────────────────────
+     One recipe per box (BOXES[i].recipe) schedules committed attack records:
+       { id, kind, recipe, origin:{x,y}, target:{x,y}, tellAt, releaseAt, endsAt, rewarded, state, ... }
+     Times are ABSOLUTE song seconds, positions 320-unit arena coordinates (the rim lies at -16 / 336).
+     Throws (coin, bottle, ring, wall): releaseAt sits on the authored beat, tellAt = releaseAt - tell.
+     Hook / dash: tellAt (dash: markAt) sits on the authored beat, later ones wait for the previous endsAt.
+     coin   : one coin (two on Hard+) thrown from his hand on beats 2/6/10/13, aim locked at tellAt
+     bottle : arcing bottle from alternating sides, same beats
+     hook   : tip flies 0.30 s along the locked line; a hit tethers the soul 1.5 s (damped pull), no damage
+     corner : mark far corner, he sprints in, freezes a straight aim through the soul, dashes 0.48 s
+     ring/wall : marked-origin axe ring, two-slot wall that moves two lanes at a time
+     S.breakView is valid only while S.mode === 'break' (see publishView). */
   var ARENA_SIZE = 320;
   var ARENA_BOX = { AX: 0, AY: 0, AW: ARENA_SIZE, AH: ARENA_SIZE };
   var WALL_SLOTS = 12;
@@ -795,44 +798,49 @@
   var HAZARD_RADIUS = { coin: 12, axe: 12, bottle: 10, wisp: 9 };
   function hitRadius(h) { return HAZARD_RADIUS[h.kind]; }
   function wallSlots(_g?) { return WALL_SLOTS; }
+  var RIM = 16, TIP_T = 0.30, TIP_R = 10, HOOK_T = 1.5, HOOK_BOTTLE = 0.65, RETRACT_T = 0.25;
+  var DASH_APPROACH = 0.35, DASH_T = 0.48, DASH_REC = 0.55, DASH_R = 16, LURE_R = 42, ROPE_SLACK = 72;
+  var TELL: any = { coin: [0.45, 0.35], bottle: [0.5, 0.35], ring: [0.5, 0.35], wall: [0.65, 0.35], hook: [0.7, 0.55], dash: [0.75, 0.6] };
+  var PATOF: any = { coin: 0, bottle: 1, ring: 2, wall: 3 };
+  var BEATS: any = { coin: [2, 6, 10, 13], bottle: [2, 6, 10, 13], ring: [2, 6, 10, 13], wall: [2, 8],
+                     hook: [2, 8], corner: [2, 9], 'corner-alt': [2, 8] };
+  var HAND_Y = [70, 250, 130, 200];
+  /* tell = authored base scaled by the tier's 'tele' factor, never under the kind's floor */
+  function tellOf(kind) { var t = TELL[kind]; return Math.max(t[1], t[0] * (NEU.boss ? NEU.boss.mul('tele') : 1)); }
+  function clampN(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
   /* x of a lobbed bottle thrown from x0 so that it is at row y with x equal tx (descending root) */
   function lobVx(x0, y0, vy, sy, tx) {
     var D = vy * vy - 560 * (y0 - sy), t = D > 0 ? (-vy + Math.sqrt(D)) / 280 : -vy / 280;
     return Math.max(-280, Math.min(280, (tx - x0) / Math.max(0.3, t)));
   }
-  function planWave(pat, n, so, tb) {
-    var side = n & 1, out = [], tele = [], k, a;
+  /* Thin hooks WO-D fills in: graze award, accepted soul contact, lure style. Call sites go through HOOKS. */
+  function awardGraze(_hazardId) { /* WO-D: +3 TP once per hazard */ }
+  function acceptSoulHit(source) { soulHit(source && typeof source.x === 'number' ? source : undefined); }
+  function awardLure(_attackId) { addHealth(0.16); }   /* WO-D: +8 style points */
+  var HOOKS = { awardGraze: awardGraze, acceptSoulHit: acceptSoulHit, awardLure: awardLure };
+
+  /* planWave: the committed objects of one throw. o = { tell, hand:{x,y}, id, gap } */
+  function planWave(pat, n, so, tb, o?) {
+    var side = n & 1, out = [], tele = [], k, a, T = (o && o.tell) || WIND_UP;
     var sx = Math.max(24, Math.min(ARENA_SIZE - 24, so ? so.x : ARENA_SIZE / 2));
     var sy = Math.max(24, Math.min(ARENA_SIZE - 24, so ? so.y : ARENA_SIZE / 2));
     if (pat === 0) {
-      out.push({ kind: 'coin', x: sx, y: -14, vx: 0, vy: 190, grav: false, broke: false });
-      tele.push({ kind: 'col', x: sx, dir: 1, col: '#FFE35A', born: tb || 0, ttl: WIND_UP + 0.28 });
-      var ax = 160 - 115 * Math.sin(n * 1.7);
-      if (Math.abs(ax - sx) < 64) ax = sx < 160 ? Math.min(290, sx + 72) : Math.max(30, sx - 72);
-      out.push({ kind: 'axe', x: ax, y: -18, vx: 0, vy: 145, grav: false, broke: false, spin: 0 });
-      tele.push({ kind: 'axeCol', x: ax, col: '#E04A6B', born: tb || 0, ttl: WIND_UP + 0.28 });
-      if (!side) {
-        var bSide = (n & 2) ? 1 : 0, bx0 = bSide ? ARENA_SIZE + 12 : -12, bvx = bSide ? -145 : 145;
-        out.push({ kind: 'bottle', x: bx0, y: 144, vx: bvx, vy: -210, grav: true, broke: false, age: 0 });
-        tele.push({ kind: 'lob', side: bSide, y: 144, x0: bx0, y0: 144, vx: bvx, vy: -210, col: '#7BE38A', born: tb || 0, ttl: WIND_UP + 0.28 });
-      }
-      if (n % 3 === 2) {
-        out.push({ kind: 'coin', x: side ? ARENA_SIZE + 16 : -16, y: sy, vx: side ? -250 : 250, vy: 0, grav: false, broke: false });
-        tele.push({ kind: 'row', y: sy, side: side, col: '#FFE35A', born: tb || 0, ttl: WIND_UP + 0.28 });
+      var hd = (o && o.hand) || { x: side ? ARENA_SIZE + RIM : -RIM, y: HAND_Y[n & 3] };
+      for (k = 0; k < (tierIndex() >= 3 ? 2 : 1); k++) {
+        var cx = sx + (k ? (sx < 160 ? 70 : -70) : 0), cy = sy + (k ? (sy < 160 ? 70 : -70) : 0);
+        a = Math.atan2(cy - hd.y, cx - hd.x);
+        out.push({ kind: 'coin', x: hd.x, y: hd.y, vx: Math.cos(a) * 200, vy: Math.sin(a) * 200, grav: false, broke: false });
+        tele.push({ kind: 'aim', x0: hd.x, y0: hd.y, x1: cx, y1: cy, col: '#FFE35A', born: tb || 0, ttl: T + 0.28 });
       }
     } else if (pat === 1) {
       var syT = Math.max(80, Math.min(268, sy));
-      for (k = 0; k < 2; k++) {
-        var from = (n + k) & 1, x0 = from ? ARENA_SIZE + 12 : -12, y0 = 144, vy0 = -210 - k * 35;
+      for (k = 0; k < (tierIndex() >= 2 ? 2 : 1); k++) {
+        var from = (k === 0 && o && o.hand) ? (o.hand.x > 160 ? 1 : 0) : (n + k) & 1;
+        var x0 = from ? ARENA_SIZE + 12 : -12, y0 = 144, vy0 = -210 - k * 35;
         var tx = k ? Math.max(32, Math.min(ARENA_SIZE - 32, sx + (sx < 160 ? 96 : -96))) : sx;
         var lvx = lobVx(x0, y0, vy0, syT, tx);
         out.push({ kind: 'bottle', x: x0, y: y0, vx: lvx, vy: vy0, grav: true, broke: false, age: 0 });
-        tele.push({ kind: 'lob', side: from, y: y0, x0: x0, y0: y0, vx: lvx, vy: vy0, tx: tx, ty: syT, col: '#4AC2E0', born: tb || 0, ttl: WIND_UP + 0.34 });
-      }
-      if (n % 3 === 2) {
-        var wx = sx < 160 ? 232 : 88;
-        out.push({ kind: 'wisp', x: wx, y: -12, vx: 0, vy: 65, grav: false, broke: false, age: 0, spin: 0 });
-        tele.push({ kind: 'zigzag', x: wx, dir: 1, col: '#C24AE0', born: tb || 0, ttl: WIND_UP + 0.34 });
+        tele.push({ kind: 'lob', side: from, y: y0, x0: x0, y0: y0, vx: lvx, vy: vy0, tx: tx, ty: syT, col: '#4AC2E0', born: tb || 0, ttl: T + 0.34 });
       }
     } else if (pat === 2) {
       var ph = n * 2.1;
@@ -843,7 +851,7 @@
         oy = sy < 160 ? 256 : 64;
       }
       var aim = Math.atan2(sy - oy, sx - ox);
-      var ringTl: any = { kind: 'ring', x: ox, y: oy, aim: aim, col: '#C24AE0', born: tb || 0, ttl: WIND_UP + 0.18 };
+      var ringTl: any = { kind: 'ring', x: ox, y: oy, aim: aim, col: '#C24AE0', born: tb || 0, ttl: T + 0.18 };
       for (k = 0; k < 8; k++) {
         a = aim + (k - 1) * Math.PI / 4;
         var sp2 = k & 1 ? 145 : 95;
@@ -856,45 +864,264 @@
       }
       tele.push(ringTl);
     } else {
-      var ns = WALL_SLOTS, sh = ARENA_SIZE / ns, gap = Math.round(WALL_GAPS[n % WALL_GAPS.length] * (ns - 2)), v2 = ARENA_SIZE / 2.9;
-      tele.push({ kind: 'wall', side: side, gap: gap, ns: ns, sh: sh, col: '#FFD34E', born: tb || 0, ttl: WIND_UP + 0.38 });
+      var ns = WALL_SLOTS, sh = ARENA_SIZE / ns, gap = o && o.gap !== undefined ? o.gap : Math.round(WALL_GAPS[n % WALL_GAPS.length] * (ns - 2)), v2 = ARENA_SIZE / 2.9;
+      tele.push({ kind: 'wall', side: side, gap: gap, ns: ns, sh: sh, col: '#FFD34E', born: tb || 0, ttl: T + 0.38 });
       for (k = 0; k < ns; k++) {
         if (k === gap || k === gap + 1) continue;
         out.push({ kind: 'coin', x: side ? ARENA_SIZE + 14 : -14, y: sh * (k + 0.5), vx: side ? -v2 : v2, vy: 0, grav: false, broke: false });
       }
     }
-    for (k = 0; k < out.length; k++) { out[k].wave = n; out[k].entered = false; }
+    for (k = 0; k < out.length; k++) { out[k].wave = n; out[k].entered = false; if (o && o.id) out[k].id = o.id + ':' + k; }
     return { i: pat, n: n, hazards: out, telegraphs: tele };
   }
   function spawnAt(pat, n, _g, so) { return planWave(pat, n, so, 0).hazards; }
-  /* the dodge's spawns: plan telegraph at the start of the 0.30s wind-up, drop the wave at wt */
+
+  /* rim path: the Merchant walks the perimeter, never across the box */
+  function rimS(x, y) {
+    var W = ARENA_SIZE + 2 * RIM, dT = Math.abs(y + RIM), dB = Math.abs(y - ARENA_SIZE - RIM), dL = Math.abs(x + RIM), dR = Math.abs(x - ARENA_SIZE - RIM);
+    var m = Math.min(dT, dB, dL, dR);
+    if (m === dT) return clampN((x + RIM) / W, 0, 1);
+    if (m === dR) return 1 + clampN((y + RIM) / W, 0, 1);
+    if (m === dB) return 3 - clampN((x + RIM) / W, 0, 1);
+    return 4 - clampN((y + RIM) / W, 0, 1);
+  }
+  function rimPt(s) {
+    var W = ARENA_SIZE + 2 * RIM, q = ((s % 4) + 4) % 4, u = q % 1, e = q | 0;
+    if (e === 0) return { x: u * W - RIM, y: -RIM };
+    if (e === 1) return { x: ARENA_SIZE + RIM, y: u * W - RIM };
+    if (e === 2) return { x: ARENA_SIZE + RIM - u * W, y: ARENA_SIZE + RIM };
+    return { x: -RIM, y: ARENA_SIZE + RIM - u * W };
+  }
+  function rimLerp(p, q, u) {
+    var s0 = rimS(p.x, p.y), d = rimS(q.x, q.y) - s0;
+    d = ((d + 6) % 4) - 2;
+    return u >= 1 ? { x: q.x, y: q.y } : rimPt(s0 + d * u);
+  }
+  /* first arena-edge crossing of the ray from (px,py) along (dx,dy) */
+  function rayExit(px, py, dx, dy) {
+    var t = 1e9;
+    if (dx > 1e-9) t = Math.min(t, (ARENA_SIZE - px) / dx); else if (dx < -1e-9) t = Math.min(t, -px / dx);
+    if (dy > 1e-9) t = Math.min(t, (ARENA_SIZE - py) / dy); else if (dy < -1e-9) t = Math.min(t, -py / dy);
+    return { x: px + dx * t, y: py + dy * t };
+  }
+  /* distance from point (px,py) to segment a-b */
+  function segDist(ax, ay, bx, by, px, py) {
+    var vx = bx - ax, vy = by - ay, l2 = vx * vx + vy * vy, t = l2 > 1e-9 ? clampN(((px - ax) * vx + (py - ay) * vy) / l2, 0, 1) : 0;
+    return Math.hypot(px - (ax + vx * t), py - (ay + vy * t));
+  }
+  function mkRec(a, kind, org, tgt, tellAt, releaseAt, endsAt) {
+    var r: any = { id: 's' + round + 'b' + a.box + 'a' + a.recs.length, kind: kind, recipe: a.recipe, box: a.box,
+                   origin: { x: org.x, y: org.y }, target: { x: tgt.x, y: tgt.y },
+                   tellAt: tellAt, releaseAt: releaseAt, endsAt: endsAt, rewarded: false, state: 'tell' };
+    a.recs.push(r);
+    return r;
+  }
+  function glideTo(a, to, sp, dur) { a.mFrom = { x: a.merch.x, y: a.merch.y }; a.mTo = { x: to.x, y: to.y }; a.mT0 = sp; a.mDur = Math.max(0.05, dur); }
+  function boxAtk(i) {
+    var a = soulF.atk;
+    if (a && a.box === i && a.song === round) return a;
+    var b0 = BREAK_AT[i], r = (BOXES[i] && BOXES[i].recipe) || 'coin', gm = NEU.boss ? NEU.boss.mul('gap') : 1;
+    a = soulF.atk = { box: i, song: round, recipe: r, b0: b0, end: b0 + DODGE, beat: DODGE / 15, thr: [], seq: [], qi: 0, cur: null,
+                      free: b0, recs: [], tether: null, merch: { x: -RIM, y: 160 }, mFrom: null, mTo: null, mT0: 0, mDur: 0.3, nWall: 0, lastGap: 0, nB: 0 };
+    var bt = BEATS[r] || BEATS.coin, k;
+    for (k = 0; k < bt.length; k++) {
+      if (PATOF[r] !== undefined) a.thr.push({ kind: r, rel: b0 + (2 + (bt[k] - 2) * gm) * a.beat, st: 0, n: k });
+      else a.seq.push({ kind: r === 'hook' ? 'hook' : 'dash', at: b0 + bt[k] * a.beat });
+    }
+    return a;
+  }
+  /* commit and release every throw whose time has come; a stall drops a threat, never catches it up */
+  function stepThrows(a, sp) {
+    var k, t, tell, w, hd, so = soulF;
+    for (k = 0; k < a.thr.length; k++) {
+      t = a.thr[k];
+      if (t.st === 0) {
+        tell = tellOf(t.kind);
+        if (sp < t.rel - tell) continue;
+        if (sp > t.rel - tell + 0.1 || t.rel + 0.35 > a.end) { t.st = 3; continue; }
+        var n = t.n, pat = PATOF[t.kind], o: any = { tell: tell, id: null };
+        if (pat === 0) o.hand = { x: (n & 1) ? ARENA_SIZE + RIM : -RIM, y: HAND_Y[n & 3] };
+        if (pat === 1) o.hand = { x: (n & 1) ? ARENA_SIZE + 12 : -12, y: 144 };
+        if (t.hook) o.hand = { x: t.hookX, y: t.hookY };
+        if (pat === 3) {
+          var dir = (a.nWall & 1) ? 1 : -1, gp = a.nWall === 0 ? clampN(Math.round((so ? so.y : 160) / (ARENA_SIZE / WALL_SLOTS) - 1), 0, WALL_SLOTS - 2) : a.lastGap + dir * 2;
+          if (gp < 0 || gp > WALL_SLOTS - 2) gp = a.lastGap - dir * 2;
+          gp = clampN(gp, 0, WALL_SLOTS - 2); o.gap = gp; a.lastGap = gp; a.nWall++;
+        }
+        var rec = mkRec(a, t.kind, { x: 0, y: 0 }, { x: 0, y: 0 }, t.rel - tell, t.rel, t.rel + 0.25);
+        o.id = rec.id;
+        w = planWave(pat, n, so, t.rel - tell - a.b0, o);
+        hd = o.hand || (w.hazards[0] ? { x: w.hazards[0].x, y: w.hazards[0].y } : { x: -RIM, y: 160 });
+        rec.origin = { x: hd.x, y: hd.y };
+        rec.target = { x: clampN(so ? so.x : 160, 24, 296), y: clampN(so ? so.y : 160, 24, 296) };
+        t.rec = rec; t.wave = w; t.st = 1;
+        S.telegraphs = (S.telegraphs || []).concat(w.telegraphs);
+        glideTo(a, hd, sp, Math.min(0.35, tell * 0.7));
+      }
+      if (t.st === 1 && sp >= t.rel) {
+        t.st = 2; S.wind = 0; S.windN++; S.spawnN++;
+        releaseAt = now();
+        if (t.kind === 'ring' && t.wave.telegraphs[0]) releaseAimAngle = Math.atan2(t.wave.telegraphs[0].y - 160, t.wave.telegraphs[0].x + 80);
+        S.hazards = S.hazards.concat(t.wave.hazards);
+        t.rec.state = 'released';
+      }
+    }
+  }
+  /* hook and dash run one at a time; the next waits for the last one's endsAt */
+  function stepSeq(a, sp) {
+    var it = a.seq[a.qi], so = soulF, r, org, tg, tell, need, dx, dy, side, T, M;
+    if (a.cur || !it) return;
+    var start = Math.max(it.at, a.free);
+    if (sp < start) return;
+    tell = tellOf(it.kind);
+    need = start + (it.kind === 'dash' ? DASH_APPROACH + tell + DASH_T + DASH_REC : tell + TIP_T + RETRACT_T);
+    if (sp > start + 0.1 || need > a.end - 0.05) { a.qi++; return; }
+    if (it.kind === 'hook') {
+      side = a.qi & 1;
+      org = { x: side ? ARENA_SIZE + RIM : -RIM, y: clampN(so.y + (side ? -70 : 70), 30, 290) };
+      dx = so.x - org.x; dy = so.y - org.y; T = Math.hypot(dx, dy) || 1;
+      tg = rayExit(so.x, so.y, dx / T, dy / T);
+      r = mkRec(a, 'hook', org, tg, start, start + tell, start + tell + TIP_T + RETRACT_T);
+      glideTo(a, org, sp, Math.min(0.35, tell * 0.7));
+    } else {
+      T = (a.recipe === 'corner-alt' ? [{ x: 320, y: 0 }, { x: 0, y: 320 }] : [{ x: 320, y: 320 }, { x: 0, y: 0 }])[a.qi & 1];
+      M = { x: T.x ? 70 : 250, y: T.y ? -RIM : ARENA_SIZE + RIM };
+      r = mkRec(a, 'dash', M, M, start + DASH_APPROACH, start + DASH_APPROACH + tell, start + DASH_APPROACH + tell + DASH_T + DASH_REC);
+      r.markAt = start; r.corner = { x: T.x, y: T.y }; r.locked = false; r.hit = false; r.stumbled = false; r.state = 'approach';
+      glideTo(a, M, sp, DASH_APPROACH);
+    }
+    a.cur = r; a.qi++; r.u = 0;
+  }
+  /* hook tip, tether expiry, dash sweep: everything that needs the soul AFTER it moved */
+  function simAttacks(a, sp, playerR) {
+    var r = a.cur, so = soulF, pu, u, dx, dy;
+    if (!r) return;
+    if (r.kind === 'hook') {
+      if (r.state === 'tell' && sp >= r.releaseAt) { r.state = 'tip'; r.tip = { x: r.origin.x, y: r.origin.y }; }
+      if (r.state === 'tip') {
+        u = clampN((sp - r.releaseAt) / TIP_T, 0, 1);
+        var nx = r.origin.x + (r.target.x - r.origin.x) * u, ny = r.origin.y + (r.target.y - r.origin.y) * u;
+        if (so.dashI <= 0 && segDist(r.tip.x, r.tip.y, nx, ny, so.x, so.y) < TIP_R + playerR) {
+          r.state = 'attached'; r.hitAt = sp; r.endsAt = sp + HOOK_T; r.tip = { x: nx, y: ny };
+          a.tether = { ax: r.origin.x, ay: r.origin.y, until: r.endsAt, v: 0, id: r.id };
+          a.thr.push({ kind: 'bottle', rel: sp + Math.max(HOOK_BOTTLE, tellOf('bottle') + 0.05), st: 0, n: a.nB++, hook: true, hookX: r.origin.x, hookY: r.origin.y });
+        } else {
+          r.tip = { x: nx, y: ny };
+          if (u >= 1) r.state = 'retract';
+        }
+      } else if (r.state === 'retract') {
+        u = clampN((sp - r.releaseAt - TIP_T) / RETRACT_T, 0, 1);
+        r.tip = { x: r.target.x + (r.origin.x - r.target.x) * u, y: r.target.y + (r.origin.y - r.target.y) * u };
+      } else if (r.state === 'attached') {
+        r.tip = { x: so.x, y: so.y };
+      }
+      if (sp >= r.endsAt) { r.state = 'done'; a.tether = null; a.cur = null; a.free = r.endsAt + 0.05; }
+    } else {
+      if (!r.locked) {
+        dx = so.x - r.origin.x; dy = so.y - r.origin.y; pu = Math.hypot(dx, dy) || 1;
+        r.target = rayExit(so.x, so.y, dx / pu, dy / pu);
+        if (sp >= r.tellAt) { r.locked = true; r.state = 'tell'; }
+      }
+      if (r.locked && sp >= r.releaseAt && sp < r.endsAt) {
+        u = clampN((sp - r.releaseAt) / DASH_T, 0, 1);
+        r.state = u < 1 ? 'dash' : 'recover';
+        var cx = r.origin.x + (r.target.x - r.origin.x) * u, cy = r.origin.y + (r.target.y - r.origin.y) * u;
+        var px = r.origin.x + (r.target.x - r.origin.x) * r.u, py = r.origin.y + (r.target.y - r.origin.y) * r.u;
+        if (!r.hit && r.u < 1 && so.dashI <= 0 && S.soulInv <= 0 && segDist(px, py, cx, cy, so.x, so.y) < DASH_R + playerR) {
+          r.hit = true; HOOKS.acceptSoulHit(r);
+        }
+        if (u >= 1 && r.u < 1 && !r.hit && !r.stumbled && Math.hypot(r.target.x - r.corner.x, r.target.y - r.corner.y) <= LURE_R) {
+          r.stumbled = true; r.rewarded = true; HOOKS.awardLure(r.id);
+        }
+        r.u = u; a.merch = { x: cx, y: cy }; a.mTo = null;
+      }
+      if (sp >= r.endsAt) { r.state = 'done'; a.cur = null; a.free = r.endsAt + 0.05; }
+    }
+  }
+  /* damped rope pull after the normal move: dv/dt = min(260, 6 ext) - 8 v, v in screen px/s */
+  function tetherPull(a, f, dt, g, focus) {
+    var t = a.tether, dm = NEU.danmaku;
+    if (!t || !dm) return;
+    var steps = Math.max(1, Math.ceil(dt * 120 - 1e-9)), h = dt / steps, bs = g.boxScale;
+    var vmax = 0.35 * (focus ? dm.FOCUS : dm.SPEED), edge = 7 / bs, i;
+    for (i = 0; i < steps; i++) {
+      var dx = t.ax - f.x, dy = t.ay - f.y, d = Math.hypot(dx, dy), ext = Math.max(0, d * bs - ROPE_SLACK);
+      t.v = clampN(t.v + (Math.min(260, 6 * ext) - 8 * t.v) * h, 0, vmax);
+      if (ext > 0 && d > 1e-9) {
+        var mv = Math.min(d, t.v * h / bs);
+        f.x = clampN(f.x + dx / d * mv, edge, ARENA_SIZE - edge); f.y = clampN(f.y + dy / d * mv, edge, ARENA_SIZE - edge);
+      }
+    }
+  }
+  /* S.breakView = { phase:'in'|'dodge'|'out', phaseT:0..1, anchors, attacks }; anchors in arena units:
+     merchant{x,y,travel 0 stall..1 rim}, hand{x,y}|null, corner{x,y}|null, tip{x,y}|null, rope{ax,ay,x,y,until}|null */
+  var lastMerch = { x: -RIM, y: 160 };
+  function publishView(bp, sp) {
+    var a = soulF && soulF.atk, an: any = { merchant: null, hand: null, corner: null, tip: null, rope: null }, act = [], k, r;
+    var travel = bp.name === 'in' ? bp.u : bp.name === 'out' ? 1 - bp.u : 1;
+    if (a) {
+      if (a.mTo) a.merch = rimLerp(a.mFrom, a.mTo, clampN((sp - a.mT0) / a.mDur, 0, 1));
+      lastMerch = a.merch;
+      for (k = 0; k < a.recs.length; k++) {
+        r = a.recs[k];
+        if (sp < (r.markAt !== undefined ? r.markAt : r.tellAt) || sp >= r.endsAt) continue;
+        act.push(r);
+        if (r.kind === 'dash') an.corner = { x: r.corner.x, y: r.corner.y };
+        if (r.kind === 'hook' && r.tip) an.tip = { x: r.tip.x, y: r.tip.y };
+        if (r.kind !== 'dash' || sp < r.releaseAt) an.hand = { x: r.origin.x, y: r.origin.y };
+      }
+      if (a.tether) an.rope = { ax: a.tether.ax, ay: a.tether.ay, x: soulF.x, y: soulF.y, until: a.tether.until };
+    }
+    an.merchant = { x: lastMerch.x, y: lastMerch.y, travel: travel };
+    S.breakView = { phase: bp.name, phaseT: bp.name === 'dodge' && a ? clampN((sp - a.b0) / DODGE, 0, 1) : bp.u, anchors: an, attacks: act };
+  }
+  /* Placeholder visuals for WO-C's painter: aim lines, hook rope/tip, dash corridor, corner marker. */
+  function drawAttackPlaceholders(g) {
+    var bv = S.breakView, C = g.C, bx = g.boxX, by = g.boxY, sc = g.boxScale, k, r;
+    if (!bv || !bv.attacks) return;
+    function X(v) { return Math.round(bx + v * sc); }
+    function Y(v) { return Math.round(by + v * sc); }
+    function line(x0, y0, x1, y1, col, w, dash?) {
+      ctx.strokeStyle = col; ctx.lineWidth = w; if (ctx.setLineDash) ctx.setLineDash(dash ? [4 * C, 3 * C] : []);   /* the test recorder lacks it */
+      ctx.beginPath(); ctx.moveTo(X(x0), Y(y0)); ctx.lineTo(X(x1), Y(y1)); ctx.stroke(); if (ctx.setLineDash) ctx.setLineDash([]);
+    }
+    for (k = 0; k < (S.telegraphs || []).length; k++) {
+      var tl = S.telegraphs[k];
+      if (tl.kind === 'aim') line(tl.x0, tl.y0, tl.x1, tl.y1, tl.col, C, true);
+    }
+    for (k = 0; k < bv.attacks.length; k++) {
+      r = bv.attacks[k];
+      if (r.kind === 'hook' && r.state === 'tell') line(r.origin.x, r.origin.y, r.target.x, r.target.y, '#9AD7FF', C, true);
+      else if (r.kind === 'hook' && r.tip && r.state !== 'attached') line(r.origin.x, r.origin.y, r.tip.x, r.tip.y, '#C8C8C8', 2 * C);
+      else if (r.kind === 'dash' && r.locked && r.state === 'tell') line(r.origin.x, r.origin.y, r.target.x, r.target.y, 'rgba(224,74,107,0.55)', 2 * DASH_R * sc);
+      else if (r.kind === 'dash' && !r.locked) line(r.origin.x, r.origin.y, r.target.x, r.target.y, 'rgba(255,255,255,0.35)', C, true);
+    }
+    var an = bv.anchors;
+    if (an.rope) line(an.rope.ax, an.rope.ay, an.rope.x, an.rope.y, '#D9C9A0', 2 * C);
+    if (an.corner) {
+      var cx = X(an.corner.x), cy = Y(an.corner.y), s = 9 * C, c0 = an.corner.x ? -s : 0, r0 = an.corner.y ? -s : 0;
+      for (var q = 0; q < 3; q++) { ctx.fillStyle = q & 1 ? '#12081E' : '#FFD34E'; ctx.fillRect(cx + c0 + q * (s / 3 | 0), cy + r0, Math.max(C, s / 3 | 0), s); }
+    }
+  }
+
+  /* the dodge's spawns: commit throws / hook / dash at their tell, release on their beat */
   function spawnHazards(i, tb, _g) {
     if (hazBreak !== i) {
       hazBreak = i; S.pattern = i; S.spawnN = 0; S.hazards = []; S.telegraphs = [];
       S.wind = 0; S.windN = 0; pendingWave = null;
     }
-    var n = S.spawnN, wt = WIND_UP + n * PAT_GAP[i] * (NEU.boss ? NEU.boss.mul('gap') : 1);
-    if (tb >= wt - WIND_UP && tb < wt) {
-      /* he leans back and raises a hand before every wave — the tell is the
-         same length as the arrows' fold, so the player can read it */
-      S.wind = Math.max(0, Math.min(1, (tb - (wt - WIND_UP)) / WIND_UP));
-      if (!pendingWave || pendingWave.i !== i || pendingWave.n !== n) {
-        pendingWave = planWave(i, n, soulF, tb);
-        S.telegraphs = pendingWave.telegraphs.slice();
-      }
-    } else if (tb >= wt) {
-      S.wind = 0; S.windN++;
-      var wave = (pendingWave && pendingWave.i === i && pendingWave.n === n) ? pendingWave : planWave(i, n, soulF, tb);
-      pendingWave = null;
-      releaseAt = now();
-      if (i === 2 && wave.telegraphs && wave.telegraphs[0]) {
-        var rtl = wave.telegraphs[0];
-        releaseAimAngle = Math.atan2(rtl.y - 160, rtl.x + 80);
-      }
-      S.hazards = S.hazards.concat(wave.hazards);
-      S.telegraphs = wave.telegraphs.slice();
-      S.spawnN++;
+    var a = boxAtk(i), sp = a.b0 + tb, k, t, r, best = null;
+    stepSeq(a, sp);
+    stepThrows(a, sp);
+    /* S.wind ramps over the tell of the earliest committed, unreleased action */
+    S.wind = 0; pendingWave = null;
+    for (k = 0; k < a.thr.length; k++) {
+      t = a.thr[k];
+      if (t.st === 1 && (!best || t.rel < best.releaseAt)) { best = t.rec; pendingWave = t.wave; }
     }
+    r = a.cur;
+    if (r && (r.state === 'tell' || r.state === 'approach') && (!best || r.releaseAt < best.releaseAt)) { best = r; pendingWave = null; }
+    if (best) S.wind = clampN((sp - best.tellAt) / Math.max(0.05, best.releaseAt - best.tellAt), 0, 1);
     S.telegraphs = (S.telegraphs || []).filter(function (tl) { return tb - tl.born <= tl.ttl; });
   }
   /* fixed 320x320 local arena; geom() maps it to the centered screen square */
@@ -939,13 +1166,13 @@
     S.la = [1, 1, 1, 1]; S.lf = [0, 0, 0, 0];
     if (bp.name === 'in') {
       /* static 320x320 tray, 150 ms opacity reveal, heart fades in at (160, 160) */
-      S.hazards = []; S.telegraphs = []; pendingWave = null; S.wind = 0; strike = null;
+      S.hazards = []; S.telegraphs = []; pendingWave = null; S.wind = 0; strike = null; soulF.atk = null;
       var revU = still() ? 1 : Math.max(0, Math.min(1, e / 0.15));
       S.arrowA = 1 - revU; S.soulA = revU; S.boxA = revU;
       soulF.x = 160; soulF.y = 160;
     } else if (bp.name === 'out') {
       /* hazards clear at once, reverse 150 ms opacity reveal onto the bar line */
-      S.hazards = []; S.telegraphs = []; pendingWave = null; S.wind = 0; strike = null;
+      S.hazards = []; S.telegraphs = []; pendingWave = null; S.wind = 0; strike = null; soulF.atk = null;
       var rem = RETURN_AT[bp.i] - sp;
       var outU = still() ? 0 : Math.max(0, Math.min(1, 1 - rem / 0.15));
       S.arrowA = outU; S.boxA = 1 - outU; S.soulA = 1 - outU;
@@ -961,6 +1188,7 @@
       if (dm) {
         dm.move(soulF, mk, dt, box, null, g.boxScale);
         dm.tick(soulF, dt, null);
+        tetherPull(soulF.atk, soulF, dt, g, mk.focus);
       }
       S.soulInv = Math.max(0, S.soulInv - dt);
       if (f) {
@@ -970,6 +1198,7 @@
         f.rebuild();
       }
       var playerR = (dm ? dm.soul.R : 3.2) / g.boxScale;
+      simAttacks(soulF.atk, sp, playerR);
       var hi, hdt = dt * (NEU.boss ? NEU.boss.mul('bulletSpeed') : 1) * projStepScale(g);
       var keep = [];
       for (hi = 0; hi < S.hazards.length; hi++) {
@@ -1005,18 +1234,21 @@
         if (S.soulInv > 0) continue;
         var dx = soulF.x - h.x, dy = soulF.y - h.y, hr = hitRadius(h) + playerR;
         var distSq = dx * dx + dy * dy, graze = hr + 8 / g.boxScale;
-        if (!h.grazed && distSq < graze * graze) {
+        if (distSq < hr * hr) {                      /* contact first; a dash passes through */
+          if (!(soulF.dashI > 0)) HOOKS.acceptSoulHit(h);
+        } else if (!h.grazed && !(soulF.dashI > 0) && distSq < graze * graze) {
           h.grazed = true;
           if (!still() && soulF.clock - soulF.grazeAt >= 0.34) {
             soulF.grazeAt = soulF.clock;
             soulF.grazeFlashT = 0.12;
             if (NEU.sfx && NEU.sfx.tick) NEU.sfx.tick();
           }
+          HOOKS.awardGraze(h.id !== undefined ? h.id : 'h' + hi);
         }
-        if (distSq < hr * hr && !(soulF.dashI > 0)) soulHit(h);
       }
       S.hazards = keep;
     }
+    publishView(bp, sp);
     S.soulx = soulF.x; S.souly = soulF.y;
   }
 
@@ -2656,7 +2888,10 @@
       }
 
       /* 7. Hazards */
-      if (dodging) drawHazards(g);
+      if (dodging) {
+        drawHazards(g);
+        drawAttackPlaceholders(g);
+      }
 
       /* 8. Promoted committed telegraph (only during its 0.30 s raise) */
       if (dodging && S.wind > 0 && pendingWave && pendingWave.telegraphs) drawTelegraphs(g, pendingWave.telegraphs);
@@ -2957,5 +3192,5 @@
                  clearTele: function () { S.telegraphs = []; pendingWave = null; S.wind = 0; },
                  poseAnchors: poseAnchors, drawNow: function () { draw(songPos()); }, art: art,
                  arenaSize: ARENA_SIZE, wallGaps: WALL_GAPS, wallSlots: WALL_SLOTS,
-                 hazards: { wave: spawnHazards, wind: function () { return { t: S.wind, n: S.windN }; } } };
+                 hooks: HOOKS, tetherPull: tetherPull, hazards: { wave: spawnHazards, wind: function () { return { t: S.wind, n: S.windN }; } } };
 })();
