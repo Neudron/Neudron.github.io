@@ -1180,7 +1180,7 @@
     var X = function (v) { return Math.round(ox + v * k); }, Y = function (v) { return Math.round(oy + v * k); };
     var R = function (v) { return Math.round(v * k); };
     var P = Math.max(2, Math.min(6, Math.floor(4 * k + 1e-6)));
-    var boxSize = floor4(Math.max(64, 392 * k));
+    var boxSize = floor4(Math.min(560, Math.max(64, 392 * k)));   /* 560 is the largest box the fairness replays are tuned for */
     var boxCx = X(650), boxCy = Y(348);
     var boxX = boxCx - (boxSize >> 1), boxY = boxCy - (boxSize >> 1);
     var boxScale = boxSize / ARENA_SIZE;

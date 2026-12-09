@@ -61,8 +61,8 @@ try {
   });
 
   /* ── 1. Hit-radius probe (±0.5 px around s*r + 3.2 CSS px) ──────── */
-  console.log('\n1. Hit-radius probe at 292 / 392 / 588');
-  for (const [vw, vh, wantSide] of [[960, 540, 292], [1280, 720, 392], [1920, 1080, 588]]) {
+  console.log('\n1. Hit-radius probe at 292 / 392 / 560');
+  for (const [vw, vh, wantSide] of [[960, 540, 292], [1280, 720, 392], [1920, 1080, 560]]) {
     await page.setViewportSize({ width: vw, height: vh });
     for (const [kind, rLocal] of [['coin', 12], ['axe', 12], ['bottle', 10], ['wisp', 9]]) {
       const res = await page.evaluate(([k, rl]) => {
@@ -128,9 +128,9 @@ try {
     scalParity.speed === 250 && scalParity.focus === 108 && scalParity.dashCd === 0.8 && scalParity.maxDiff <= 0.01, scalParity);
 
   /* ── 3. Deterministic zero-hit escape replays: 4 patterns x 2 tiers x 3 sizes */
-  console.log('\n3. Zero-hit escape replays across 292 / 392 / 588 and medium / finalbreath');
+  console.log('\n3. Zero-hit escape replays across 292 / 392 / 560 and medium / finalbreath');
   const report = [];
-  for (const [vw, vh, wantSide] of [[960, 540, 292], [1280, 720, 392], [1920, 1080, 588]]) {
+  for (const [vw, vh, wantSide] of [[960, 540, 292], [1280, 720, 392], [1920, 1080, 560]]) {
     await page.setViewportSize({ width: vw, height: vh });
     for (const tier of ['medium', 'finalbreath']) {
       for (let pat = 0; pat < 4; pat++) {

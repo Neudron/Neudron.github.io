@@ -769,7 +769,7 @@ try {
 
     /* V1: Tray play-field side from pixels at 960x540, 1280x720, 1920x1080, 2560x1080 */
     {
-      const expected = [[960, 540, 292], [1280, 720, 392], [1920, 1080, 588], [2560, 1080, 588]];
+      const expected = [[960, 540, 292], [1280, 720, 392], [1920, 1080, 560], [2560, 1080, 560]];
       const { ctx, page, seek, tick } = await openPage({ viewport: { width: 1280, height: 720 } });
       await page.evaluate(() => { NEU.rhythm.open({ song: 2 }); });
       const b0 = await page.evaluate(() => NEU.rhythm.breaks[0]);
@@ -999,9 +999,9 @@ try {
       await ctx.close();
     }
 
-    /* V6: Core minus projected hit radius within -1..+4 px (visual never smaller than the hitbox) for coin, axe, bottle, wisp at 292, 392, 588 */
+    /* V6: Core minus projected hit radius within -1..+2 px for coin, axe, bottle, wisp at 292, 392, 560 */
     {
-      const sizes = [[960, 540, 292], [1280, 720, 392], [1920, 1080, 588]];
+      const sizes = [[960, 540, 292], [1280, 720, 392], [1920, 1080, 560]];
       const kinds = [['coin', 12], ['axe', 12], ['bottle', 10], ['wisp', 9]];
       const { ctx, page, seek, tick } = await openPage({ viewport: { width: 1280, height: 720 } });
       await page.evaluate(() => { NEU.rhythm.open({ song: 2 }); });
@@ -1095,8 +1095,8 @@ try {
             const proj = g.boxScale * rl;
             return { core: +core.toFixed(2), proj: +proj.toFixed(2), diff: +(core - proj).toFixed(2), boxScale: g.boxScale };
           }, [kind, rLocal]);
-          ok(`V6 ${wantSide}px ${kind}: core(${m.core}) - s*r(${m.proj}) = ${m.diff} in [-1, 4]`,
-            m.diff >= -1.05 && m.diff <= 4.05, m);   /* sprite pitch is an integer: at 588 px the 4 px pitch overshoots the 3.675 ideal, in the player's favour */
+          ok(`V6 ${wantSide}px ${kind}: core(${m.core}) - s*r(${m.proj}) = ${m.diff} in [-1, 2]`,
+            m.diff >= -1.05 && m.diff <= 2.05, m);
         }
       }
       await ctx.close();
@@ -1392,11 +1392,11 @@ try {
 
     /* the grid drifts in chart mode */
     const row = { x: 0, y: 40, w: 300, h: 1 };
-    await shot(); const a1 = await count(row, 'r>50&&b>50&&g<40');
+    await tick(2, 0); await shot(); const a1 = await count(row, 'r>50&&b>50&&g<40');
     await page.evaluate(() => { window.__NEU_GRID_T = undefined; });
     const sig = async () => page.evaluate(() => { const p = window.__pix; let s = ''; for (let x = 0; x < 300; x++) { const i = (40 * p.w + x) * 4; s += p.data[i + 2] > 30 ? 1 : 0; } return s; });
     const sA = await sig();
-    await page.waitForTimeout(500); await shot(); const sB = await sig();
+    await page.waitForTimeout(500); await tick(2, 0); await shot(); const sB = await sig();
     ok('grid drifts in chart mode', sA !== sB, { a1 });
 
     /* box reveal: open from a line, stage darkens 68%, grid freezes, close reverses */
