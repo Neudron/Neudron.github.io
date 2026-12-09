@@ -419,6 +419,7 @@
     if (!wasHeld) heldSp = songPos();
     for (var k = 0; k < 4; k++) if ((k - 4) * 60 / BPM[0] <= heldSp + 1e-6) voiced[k] = true;   /* already heard */
     holdReasons.add(reason);
+    if (reason !== 'leave') songRate = 1;    /* a full pause restarts at normal speed; only the hit-stop hold keeps the cast's slow time */
     stopScore();
   }
   function resumeFromHold() {

@@ -439,8 +439,8 @@ try {
   ok('2 real seconds at rate 0.25 advance 0.50 song seconds within one audio quantum',
     Math.abs(t4.sp1 - t4.sp0 - 0.5) <= QUANTUM && Math.abs(t4.sp2 - t4.sp1 - 1) <= QUANTUM, t4);
   ok('songPosAt keeps the segment before a rate edge for delayed input', Math.abs(t4.oldMapped - (t4.sp0 - 0.5)) <= 1e-9, t4);
-  ok('pause nests with the slowed rate: held exactly, then resumes at 0.25 after the 50 ms lead',
-    t4.heldDrift < 1e-9 && Math.abs(t4.spResumed - t4.spMid - 0.25) <= QUANTUM && t4.calls.join() === '0.25,1,0.25', t4);
+  ok('full pause holds exactly, then resumes at normal speed after the 50 ms lead',
+    t4.heldDrift < 1e-9 && Math.abs(t4.spResumed - t4.spMid - 1) <= QUANTUM && t4.calls.join() === '0.25,1,0.25', t4);
   ok('closing the encounter resets the rate to live', t4.rate === 1, t4);
 
   /* 2c. Spoken count-in: four cues on the score anchor, one per cue across retry, skip, pause and late decode */
@@ -470,8 +470,12 @@ try {
     out.fresh = { n: window.__voiceStarts.length, live: window.__liveVoices.size,
       err: window.__voiceStarts.map((v, k) => v.when - (c1 + cue(k) - p1)) };
     /* retry and intro skip replace the nodes, never stack them */
-    key('r'); out.retryLive = window.__liveVoices.size;
-    key('Enter'); out.skipLive = window.__liveVoices.size;
+    const n0 = window.__voiceStarts.length;
+    key('Enter');
+    out.skipLive = window.__liveVoices.size; out.skipNew = window.__voiceStarts.length - n0;
+    const n1 = window.__voiceStarts.length;
+    key('Escape'); key('r');
+    out.retryLive = window.__liveVoices.size; out.retryNew = window.__voiceStarts.length - n1;
     R.close();
     /* pause in the count-in: cues heard stay heard; resume exactly on a cue does not repeat it */
     window.__voiceStarts = [];
@@ -494,7 +498,7 @@ try {
   ok('four spoken cues sit on the score anchor one beat apart', t5.fresh.n === 4 && t5.fresh.live === 4 &&
     t5.fresh.err.every(e => Math.abs(e) < 1e-6), t5.fresh);
   ok('retry and intro skip stop the old clips: never more than four live, none after close',
-    t5.retryLive === 4 && t5.skipLive === 4 && t5.liveAfterClose === 0, t5);
+    t5.retryLive === 4 && t5.retryNew === 4 && t5.skipLive === 4 && t5.skipNew === 4 && t5.liveAfterClose === 0, t5);
   ok('pause past two cues speaks only the two ahead on resume; resuming on a cue does not repeat it',
     t5.pause1.length === 2 && t5.onCue === 1, t5);
 
