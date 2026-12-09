@@ -573,8 +573,8 @@ try {
   }, TIERS);
   drop.forEach(d => ok(`${TIERS[d.ti]}: a hold released more than 0.16*scale early loses score, inside it does not`, d.n >= 2 && d.over < -10 && d.under > -1, d));
 
-  /* Bot: song 0 and song 2 are cleared by autoplay alone, nothing missed */
-  for (const song of [0, 2]) {
+  /* Bot: every song is cleared by autoplay alone, nothing missed */
+  for (const song of [0, 1, 2, 3]) {
     const pre = pageErrs.length;
     const bot = await page.evaluate((song) => {
       const R = NEU.rhythm, S = R.state, gfx = NEU.gfx; NEU.gfx = null;
@@ -591,6 +591,68 @@ try {
     ok(`Bot song ${song}: no console errors`, pageErrs.length === pre, pageErrs.slice(pre));
     await page.evaluate(() => NEU.rhythm.close());
   }
+
+  /* Bot carries a hold to its end: tier 0 charts hold none, so stretch three taps into 2-beat holds and let autoplay run */
+  {
+    const pre = pageErrs.length;
+    const hold = await page.evaluate(() => {
+      const R = NEU.rhythm, S = R.state, gfx = NEU.gfx; NEU.gfx = null;
+      NEU.diff.set('bot'); R.open({ song: 0 });
+      const bl = 60 / 104, hs = R.notes.filter(n => n.mine && !n.kind && n.t > 10 && n.end === n.t).filter((n, i) => i % 20 === 0).slice(0, 3);
+      hs.forEach(n => { n.end = n.t + 2 * bl; });
+      const last = hs[hs.length - 1]; let f = 0;
+      try { while (!last.done && f < 30 * 120) { window.__clk += 1 / 30; NEU.kernel.scenes.rhythm.tick(1 / 30); f++; } }
+      finally { NEU.gfx = gfx; }
+      const o = { n: hs.length, held: hs.map(n => n.hb), done: hs.map(n => n.done), misses: S.misses, running: R.running };
+      R.close(); return o;
+    });
+    ok('Bot carries every hold to its end (2 beats held, no miss)', hold.n === 3 && hold.done.every(Boolean) && hold.held.every(b => Math.abs(b - 2) < 0.1) && hold.misses === 0, hold);
+    ok('Bot hold: no console errors', pageErrs.length === pre, pageErrs.slice(pre));
+  }
+
+  /* what the painter actually draws: a note's on-screen travel (spawn edge -> receptor) is approachS, it starts off-screen
+     (no pop-in) and a hold tail scales with K. Pixi sprites are read as they are added; the clock is stepped. */
+  for (const [vw, vh] of [[1280, 720], [1920, 1080]]) {
+    await page.setViewportSize({ width: vw, height: vh });
+    const trav = await page.evaluate((TIERS) => {
+      const R = NEU.rhythm, out = [], px = NEU.gfx.pixi, CP = px.Container.prototype, orig = CP.addChild, present = NEU.gfx.present;
+      let rec = null;
+      CP.addChild = function (...ch) { if (rec) for (const c of ch) if (c instanceof px.Sprite) rec.push([c.position.x, c.position.y, c.width, c.height]); return orig.apply(this, ch); };
+      NEU.gfx.present = () => {};
+      try {
+        for (const song of [1, 2]) for (const ti of [0, 3, 6]) {
+          NEU.diff.set(TIERS[ti]); R.open({ song }); R.startSong(song, false);
+          const g = R.geom(), P = g.P, half = (17 * P) >> 1, recY = g.strumY + half, dt = 1 / 60;
+          for (const kind of ['reg', 'mush']) {
+            const n = R.notes.find(m => m.mine && m.t > 3 && m.end === m.t && (kind === 'mush' ? m.kind === 'mushroom' : !m.kind));
+            if (!n) { out.push({ song, ti, kind, none: true }); continue; }
+            R.notes.forEach(m => { if (m !== n && (m.t < n.t - 0.5 || (m.lane === n.lane && m.t < n.t + 3))) m.done = m.hit = true; });
+            const dn = R.dirOf(n), app = dn < 0 ? (g.strumY + 17 * P) / g.Kd : (g.h - g.strumY) / g.K, x = g.mineX + n.lane * g.pitch;
+            window.__clk = window.__clk - R.songPos() + (n.t - app - 0.25); NEU.kernel.scenes.rhythm.tick(0);
+            const s = [];
+            for (let i = 0; i < Math.round((app + 0.5) / dt); i++) {
+              rec = []; window.__clk += dt; NEU.kernel.scenes.rhythm.tick(dt);
+              const sp = R.songPos(), hs = rec.filter(r => Math.abs(r[0] + r[2] / 2 - (x + 17 * P / 2)) < 2).map(r => r[1] + r[3] / 2).filter(c => Math.abs(c - recY) > 3 * P);
+              rec = null; if (hs.length) s.push([sp, hs[0]]);
+            }
+            const mid = s.slice(Math.floor(s.length * 0.3), Math.floor(s.length * 0.6));
+            const slope = (mid[mid.length - 1][1] - mid[0][1]) / (mid[mid.length - 1][0] - mid[0][0]), edge = dn < 0 ? -half : g.h + half;
+            const obs = (recY - edge) / slope;
+            out.push({ song, ti, kind, app, obs, rel: obs / app - 1, offscreen: dn < 0 ? s[0][1] <= edge + Math.abs(slope) * dt : s[0][1] >= edge - Math.abs(slope) * dt });
+          }
+          const hd = R.notes.find(m => m.mine && !m.kind && m.end - m.t > 0.5);
+          out.push({ song, ti, kind: 'tail', tail: hd ? R.noteY({ t: hd.end, mine: true }, hd.t, g) - R.noteY(hd, hd.t, g) : null, want: hd ? (hd.end - hd.t) * g.K : null, none: !hd });
+          R.close();
+        }
+      } finally { CP.addChild = orig; NEU.gfx.present = present; }
+      return out;
+    }, TIERS);
+    const live = trav.filter(r => !r.none);
+    ok(`${vw}x${vh}: drawn notes travel spawn edge -> receptor in approachS (+-3%), regular and mushroom, songs 1-2 at Bot / Hard / Final Breath`, live.filter(r => r.kind !== 'tail').length >= 10 && live.every(r => r.kind === 'tail' || Math.abs(r.rel) < 0.03), live.filter(r => r.kind !== 'tail' && !(Math.abs(r.rel) < 0.03)));
+    ok(`${vw}x${vh}: drawn notes first appear off-screen (no pop-in)`, live.every(r => r.kind === 'tail' || r.offscreen), live.filter(r => r.kind !== 'tail' && !r.offscreen));
+    ok(`${vw}x${vh}: hold tails scale with K (length = hold time x K, +-1 px)`, live.filter(r => r.kind === 'tail').length >= 2 && live.filter(r => r.kind === 'tail').every(r => Math.abs(r.tail - r.want) <= 1), live.filter(r => r.kind === 'tail'));
+  }
+  await page.setViewportSize({ width: 1280, height: 720 });
 
   /* one frame at Bot and at Hard (evidence; tests/evidence is gitignored) */
   fs.mkdirSync(path.join(ROOT, 'tests', 'evidence', 'speed'), { recursive: true });
