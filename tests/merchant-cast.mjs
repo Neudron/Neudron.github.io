@@ -70,7 +70,7 @@ try {
     await ev(page, () => { NEU.rhythm.open(); window.begin(0); });
     const r = await ev(page, () => {
       const S = NEU.rhythm.state, out = {};
-      out.start = [S.stylePct, S.tp, S.health];
+      out.start = [S.stylePct, S.tp, S.health]; out.k = NEU.rhythm.styleScale;
       const n = window.firstMine(), lane = ['left', 'down', 'up', 'right'][n.lane];
       const key = { left: 'a', down: 's', up: 'w', right: 'd' }[lane];
       S.tp = 48; window.seek(n.t + 0.065); window.tick(1, 0);       /* 65 ms late: GOOD */
@@ -88,9 +88,10 @@ try {
       return out;
     });
     ok('a fresh song starts at 50% style, 0 TP, health alias 1', r.start[0] === 50 && r.start[1] === 0 && r.start[2] === 1, r.start);
-    ok('GOOD: TP 48 -> 50 and style +2', r.good[0] === 'GOOD' && r.good[1] === 52 && r.good[2] === 50, r.good);
-    ok('SICK: +6 style, +4 TP', r.sick[0] === 'SICK!!' && r.sick[1] === 58 && r.sick[2] === 54, r.sick);
-    ok('empty taps cost style (-10 each) and give no TP', r.empty[1][1] === r.empty[0][1] && r.empty[1][0] === r.empty[0][0] - 20, r.empty);
+    ok('chart-volume style is scaled by 64-ish/heads (0 < k <= 1)', r.k > 0 && r.k <= 1, r.k);
+    ok('GOOD: TP 48 -> 50 and style +2k', r.good[0] === 'GOOD' && Math.abs(r.good[1] - (50 + 2 * r.k)) < 1e-9 && r.good[2] === 50, r.good);
+    ok('SICK: +6k style, +4 TP', r.sick[0] === 'SICK!!' && Math.abs(r.sick[1] - (50 + 8 * r.k)) < 1e-9 && r.sick[2] === 54, r.sick);
+    ok('empty taps cost style (-10k each) and give no TP', r.empty[1][1] === r.empty[0][1] && Math.abs(r.empty[1][0] - (r.empty[0][0] - 20 * r.k)) < 1e-9, r.empty);
     const hold = await ev(page, () => {
       const R = NEU.rhythm, S = R.state;
       R.startSong(0, false); S.tp = 0; S.stylePct = 100;
@@ -217,20 +218,20 @@ try {
       const afterTab = (window.K('Tab'), window.K('Tab', false, {}), R.cast.sel);
       window.K('z'); window.K('z', false);
       const pop = document.querySelector('.cast-dmg');
-      return { open: R.cast.isOpen, rate: R.songRate, tp: S.tp, style: S.stylePct, running: R.running,
+      return { k: R.styleScale, open: R.cast.isOpen, rate: R.songRate, tp: S.tp, style: S.stylePct, running: R.running,
                pop: pop && pop.textContent, recoil: S.mercRecoil !== 9 && S.mercRecoil !== undefined, afterTab };
     });
     ok('Z casts Brimstone: -50 TP, +20 style, 70 DMG popup, recoil, song continues at speed 1',
-      !cast.open && cast.rate === 1 && cast.tp === 50 && cast.style === 120 && cast.running && cast.pop === '70 DMG' && cast.recoil, cast);
+      !cast.open && cast.rate === 1 && cast.tp === 50 && Math.abs(cast.style - (100 + 20 * cast.k)) < 1e-9 && cast.running && cast.pop === '70 DMG' && cast.recoil, cast);
     const nova = await ev(page, () => {
       const R = NEU.rhythm, S = R.state;
       NEU.save.equip('spell1', 'nova'); R.startSong(0, false); window.jump(5);
       S.tp = 100; S.stylePct = 100;
       window.K('c'); window.K('c', false); window.K('Enter'); window.K('Enter', false);
       const pop = document.querySelector('.cast-dmg:last-of-type');
-      return { tp: S.tp, style: S.stylePct, pop: pop && pop.textContent, rows: R.cast.rows().length };
+      return { k: R.styleScale, tp: S.tp, style: S.stylePct, pop: pop && pop.textContent, rows: R.cast.rows().length };
     });
-    ok('Grave Nova: -40 TP, +16 style, 64 DMG', nova.tp === 60 && nova.style === 116 && nova.pop === '64 DMG', nova);
+    ok('Grave Nova: -40 TP, +16 style, 64 DMG', nova.tp === 60 && Math.abs(nova.style - (100 + 16 * nova.k)) < 1e-9 && nova.pop === '64 DMG', nova);
     const fresh = await ev(page, () => {
       const R = NEU.rhythm, S = R.state;
       S.tp = 100; window.K('c'); window.K('c', false);
@@ -241,7 +242,7 @@ try {
     ok('a confirm revalidates affordability: no spend, no negative TP', fresh.tp === 0 && !fresh.open, fresh);
     const over = await ev(page, () => {
       const R = NEU.rhythm, S = R.state; R.startSong(1, false); window.jump(5);
-      S.tp = 100; S.stylePct = 490;
+      S.tp = 100; S.stylePct = 499.5;
       window.K('c'); window.K('c', false); window.K('z', true); window.K('z', false);
       return { done: R.done && R.done.cause, song: R.done && R.done.song, cleared: NEU.save.flag('merchant_songs_cleared'), style: S.stylePct };
     });
