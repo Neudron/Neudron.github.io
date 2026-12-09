@@ -841,7 +841,8 @@ try {
             /* Exclude dynamic Merchant + wide arm reach, Player + arm, Tray + rim + corners, Answer column + pops, Status + Dialogue, countdown */
             if (x >= g.who[0] - 36 * P && x <= g.who[0] + 36 * P && y >= (g.head || 200) - 120 && y <= (g.stage || 520) + 16) return true;
             if (x >= g.who[1] - 32 * P && x <= g.who[1] + 32 * P && y >= (g.head || 200) - 120 && y <= (g.stage || 520) + 16) return true;
-            if (x >= g.boxX - 24 && x <= g.boxX + g.boxSize + 24 && y >= g.boxY - 40 && y <= g.boxY + g.boxSize + 24) return true;
+            /* the rim Merchant hangs ~22 art px outside the rim and his arm reaches the origin: a wide margin */
+            if (x >= g.boxX - 110 && x <= g.boxX + g.boxSize + 110 && y >= g.boxY - 110 && y <= g.boxY + g.boxSize + 110) return true;
             if (x >= colL - 24 && x <= colR + 24) return true;
             if (y >= (g.by || 580) - 24) return true;
             if (y <= 120 && x >= g.boxX - 120 && x <= colR) return true;
@@ -1413,7 +1414,8 @@ try {
 
     /* box reveal: open from a line, stage darkens 68%, grid freezes, close reverses */
     await page.evaluate(() => NEU.rhythm.state.tp = 0);
-    const merchSample = { x: g.who[0] - 8 * g.P, y: g.baseline - 16 * g.P - 14 * g.P, w: 6 * g.P, h: 6 * g.P };
+    /* the counter, not the Merchant: he leaves the stall for the rim while the box is open */
+    const merchSample = { x: g.who[0] - 8 * g.P, y: g.baseline - 18 * g.P, w: 6 * g.P, h: 6 * g.P };
     const lum = (rect) => page.evaluate((r) => { const p = window.__pix; let t = 0, n = 0; for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) { const i = (y * p.w + x) * 4; t += p.data[i] + p.data[i + 1] + p.data[i + 2]; n++; } return t / n; }, rect);
     await shot(); const lum0 = await lum(merchSample);
     const revs = [];
@@ -1497,6 +1499,108 @@ try {
       }
     }
     ok('zero page errors in section 7', pageErrs.length === 0, pageErrs);
+    await ctx.close();
+  }
+
+  /* ── 7b. WO-H: rim Merchant, attack art, cast beam, pause panel ─────── */
+  console.log('\n7b. Rim Merchant, hook/dash art, cast beam, pause panel');
+  for (const reduced of [false, true]) {
+    const tag = reduced ? 'reduced' : 'normal';
+    const { ctx, page, pageErrs, seek, tick } = await openPage({ viewport: { width: 1280, height: 720 }, reduced });
+    if (DO_SHOTS) fs.mkdirSync(SHOTS_DIR, { recursive: true });
+    const grab = async (name) => {
+      const b64 = (await page.screenshot(DO_SHOTS && name ? { path: path.join(SHOTS_DIR, `rim-${tag}-${name}.png`) } : undefined)).toString('base64');
+      await page.evaluate((src) => new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => {
+          const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height;
+          const c = cv.getContext('2d'); c.drawImage(img, 0, 0);
+          window.__pix = { w: img.width, h: img.height, data: c.getImageData(0, 0, img.width, img.height).data };
+          resolve();
+        };
+        img.onerror = reject; img.src = 'data:image/png;base64,' + src;
+      }), b64);
+    };
+    /* pixels within +-3 of a hex colour inside a rect */
+    const near = (rect, hex) => page.evaluate(([r, h]) => {
+      const p = window.__pix, c = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+      let n = 0;
+      for (let y = Math.max(0, r.y | 0); y < Math.min(p.h, (r.y + r.h) | 0); y++) for (let x = Math.max(0, r.x | 0); x < Math.min(p.w, (r.x + r.w) | 0); x++) {
+        const i = (y * p.w + x) * 4;
+        if (Math.abs(p.data[i] - c[0]) <= 3 && Math.abs(p.data[i + 1] - c[1]) <= 3 && Math.abs(p.data[i + 2] - c[2]) <= 3) n++;
+      }
+      return n;
+    }, [rect, hex]);
+    await page.evaluate(() => { NEU.rhythm.open({ song: 2 }); });
+    const b0 = await page.evaluate(() => NEU.rhythm.breaks[0]);
+    await page.evaluate((b) => { for (const n of NEU.rhythm.notes) if (n.t < b + 8.5) { n.done = n.hit = true; } }, b0);
+    const hat = await page.evaluate(() => NEU.merchantDuel.MERCHANT_PAL.hat);
+    await seek(4.6); await tick(2); await grab('00-stall');
+    const stall = await page.evaluate(() => { const g = NEU.rhythm.geom(); return { x: g.who[0] - 30 * g.P, y: g.baseline - 80 * g.P, w: 60 * g.P, h: 70 * g.P }; });
+    const stallHat = await near(stall, hat);
+    ok(`${tag}: the stall Merchant is drawn in the chart phase`, stallHat > 100, stallHat);
+    /* the box opens: the one Merchant leaves the stall and stands on the rim */
+    await seek(b0 - 0.3); await tick(2);
+    await seek(b0 + 0.1); await tick(1, 0); await seek(b0 + 0.5); await tick(2); await grab('01-open');
+    let hook = null;
+    for (let t = 0.6; t < 5 && !hook; t += 0.1) {
+      await seek(b0 + t); await tick(3, 1 / 60);
+      hook = await page.evaluate(() => {
+        const v = NEU.rhythm.state.breakView, a = v && v.attacks.find((r) => r.kind === 'hook');
+        return a ? { state: a.state, tip: a.tip, origin: a.origin } : null;
+      });
+    }
+    ok(`${tag}: a hook attack shows up in the break view`, !!hook, hook);
+    await tick(1, 0); await grab('02-hook');
+    const view = await page.evaluate(() => {
+      const R = NEU.rhythm, g = R.geom(), v = R.state.breakView, m = v.anchors.merchant;
+      return { g: { boxX: g.boxX, boxY: g.boxY, sc: g.boxScale, k: g.k, who: g.who, baseline: g.baseline, P: g.P, C: g.C }, m, hand: v.anchors.hand, tip: v.anchors.tip };
+    });
+    const Pm = Math.max(1, Math.round(1.143 * view.g.k)), mx = view.g.boxX + view.m.x * view.g.sc, my = view.g.boxY + view.m.y * view.g.sc;
+    const ox = view.m.x - 160, oy = view.m.y - 160, ol = Math.hypot(ox, oy) || 1;
+    const sprite = { x: mx + ox / ol * 22 * Pm - 24 * Pm, y: my + oy / ol * 22 * Pm - 32 * Pm, w: 48 * Pm, h: 64 * Pm };
+    ok(`${tag}: the Merchant stands on the rim (travel 1)`, view.m.travel === 1, view.m);
+    ok(`${tag}: rim sprite pixels sit at the rim`, (await near(sprite, hat)) > 20, { sprite, n: await near(sprite, hat) });
+    ok(`${tag}: the stall Merchant is gone while he is out`, (await near(stall, hat)) < 20, await near(stall, hat));
+    if (view.hand) ok(`${tag}: his hand is on the throw origin`, Math.abs(view.hand.x - (hook ? hook.origin.x : view.hand.x)) < 40, view.hand);
+    if (view.tip) {
+      const ts = { x: view.g.boxX + view.tip.x * view.g.sc - 10 * view.g.C, y: view.g.boxY + view.tip.y * view.g.sc - 10 * view.g.C, w: 20 * view.g.C, h: 20 * view.g.C };
+      ok(`${tag}: the hook tip paints brass`, (await near(ts, '#E4C46A')) > 3, await near(ts, '#E4C46A'));
+    }
+    /* the cast: a beam leaves the player and ends on his current shoulder; the DOM popup stays */
+    await page.evaluate(() => { const R = NEU.rhythm; R.state.tp = 100; R.cast.open(); R.cast.confirm(); });
+    await tick(1, 0.02);
+    const beam = await page.evaluate(() => { const b = NEU.rhythm.state.beam, p = document.querySelector('.cast-dmg'); return { b: !!b, pop: p && p.textContent, rec: NEU.rhythm.state.mercRecoil !== 9 }; });
+    await grab('03-beam');
+    ok(`${tag}: a cast leaves S.beam, the DOM popup and a recoil stamp`, beam.b && beam.pop === '70 DMG' && beam.rec, beam);
+    const bm = await page.evaluate(() => { const b = NEU.rhythm.state.beam; return { x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2 }; });
+    const beamPx = await page.evaluate((c) => { const p = window.__pix; let n = 0;
+      for (let y = c.y - 14 | 0; y < c.y + 14; y++) for (let x = c.x - 14 | 0; x < c.x + 14; x++) { const i = (y * p.w + x) * 4; if (p.data[i] > 200 && p.data[i + 1] > 90 && p.data[i + 2] < 140) n++; } return n; }, bm);
+    ok(`${tag}: the beam is painted along its line`, beamPx > 4, beamPx);
+    /* pause panel over the box */
+    await page.evaluate(() => { document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
+    await tick(2); await grab('04-pause');
+    ok(`${tag}: Escape opens the pause panel`, await page.evaluate(() => !!NEU.menu && NEU.menu.active));
+    /* the corner dash on song 1's second box: striped corner target and a rail-edged corridor */
+    await page.evaluate(() => { if (NEU.menu && NEU.menu.active) NEU.menu.close(); NEU.rhythm.open({ song: 0 }); });
+    const b1 = await page.evaluate(() => NEU.rhythm.breaks[1]);
+    await page.evaluate((b) => { for (const n of NEU.rhythm.notes) if (n.t < b + 8.5) { n.done = n.hit = true; } }, b1);
+    await seek(b1 - 0.3); await tick(2);
+    let dash = null;
+    for (let t = 0.2; t < 5 && !(dash && dash.corner); t += 0.1) {
+      await seek(b1 + t); await tick(3, 1 / 60);
+      dash = await page.evaluate(() => { const v = NEU.rhythm.state.breakView, d = v && v.attacks.find((r) => r.kind === 'dash' && (r.locked || r.state === 'tell')); return d ? { corner: v.anchors.corner, o: d.origin, t: d.target } : null; });
+    }
+    ok(`${tag}: a corner dash is telegraphed with a corner target`, !!(dash && dash.corner), dash);
+    if (dash && dash.corner) {
+      await tick(1, 0); await grab('05-dash');
+      const gg = await page.evaluate(() => { const g = NEU.rhythm.geom(); return { x: g.boxX, y: g.boxY, sc: g.boxScale, C: g.C }; });
+      const mid = { x: gg.x + (dash.o.x + dash.t.x) / 2 * gg.sc, y: gg.y + (dash.o.y + dash.t.y) / 2 * gg.sc };
+      const rails = await near({ x: mid.x - 40, y: mid.y - 40, w: 80, h: 80 }, '#FFD34E');
+      const post = await near({ x: gg.x + dash.corner.x * gg.sc - 14 * gg.C, y: gg.y + dash.corner.y * gg.sc - 14 * gg.C, w: 28 * gg.C, h: 28 * gg.C }, '#FFD34E');
+      ok(`${tag}: the dash corridor has brass rails and the corner target is striped`, rails > 6 && post > 12, { rails, post });
+    }
+    ok(`${tag}: zero page errors`, pageErrs.length === 0, pageErrs);
     await ctx.close();
   }
 

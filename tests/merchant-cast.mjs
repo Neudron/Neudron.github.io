@@ -70,7 +70,7 @@ try {
     await ev(page, () => { NEU.rhythm.open(); window.begin(0); });
     const r = await ev(page, () => {
       const S = NEU.rhythm.state, out = {};
-      out.start = [S.stylePct, S.tp, S.health];
+      out.start = [S.stylePct, S.tp, S.health]; out.k = NEU.rhythm.styleScale;
       const n = window.firstMine(), lane = ['left', 'down', 'up', 'right'][n.lane];
       const key = { left: 'a', down: 's', up: 'w', right: 'd' }[lane];
       S.tp = 48; window.seek(n.t + 0.065); window.tick(1, 0);       /* 65 ms late: GOOD */
@@ -88,9 +88,10 @@ try {
       return out;
     });
     ok('a fresh song starts at 50% style, 0 TP, health alias 1', r.start[0] === 50 && r.start[1] === 0 && r.start[2] === 1, r.start);
-    ok('GOOD: TP 48 -> 50 and style +2', r.good[0] === 'GOOD' && r.good[1] === 52 && r.good[2] === 50, r.good);
-    ok('SICK: +6 style, +4 TP', r.sick[0] === 'SICK!!' && r.sick[1] === 58 && r.sick[2] === 54, r.sick);
-    ok('empty taps cost style (-10 each) and give no TP', r.empty[1][1] === r.empty[0][1] && r.empty[1][0] === r.empty[0][0] - 20, r.empty);
+    ok('chart-volume style is scaled by 64-ish/heads (0 < k <= 1)', r.k > 0 && r.k <= 1, r.k);
+    ok('GOOD: TP 48 -> 50 and style +2k', r.good[0] === 'GOOD' && Math.abs(r.good[1] - (50 + 2 * r.k)) < 1e-9 && r.good[2] === 50, r.good);
+    ok('SICK: +6k style, +4 TP', r.sick[0] === 'SICK!!' && Math.abs(r.sick[1] - (50 + 8 * r.k)) < 1e-9 && r.sick[2] === 54, r.sick);
+    ok('empty taps cost style (-10k each) and give no TP', r.empty[1][1] === r.empty[0][1] && Math.abs(r.empty[1][0] - (r.empty[0][0] - 20 * r.k)) < 1e-9, r.empty);
     const hold = await ev(page, () => {
       const R = NEU.rhythm, S = R.state;
       R.startSong(0, false); S.tp = 0; S.stylePct = 100;
@@ -217,20 +218,20 @@ try {
       const afterTab = (window.K('Tab'), window.K('Tab', false, {}), R.cast.sel);
       window.K('z'); window.K('z', false);
       const pop = document.querySelector('.cast-dmg');
-      return { open: R.cast.isOpen, rate: R.songRate, tp: S.tp, style: S.stylePct, running: R.running,
+      return { k: R.styleScale, open: R.cast.isOpen, rate: R.songRate, tp: S.tp, style: S.stylePct, running: R.running,
                pop: pop && pop.textContent, recoil: S.mercRecoil !== 9 && S.mercRecoil !== undefined, afterTab };
     });
     ok('Z casts Brimstone: -50 TP, +20 style, 70 DMG popup, recoil, song continues at speed 1',
-      !cast.open && cast.rate === 1 && cast.tp === 50 && cast.style === 120 && cast.running && cast.pop === '70 DMG' && cast.recoil, cast);
+      !cast.open && cast.rate === 1 && cast.tp === 50 && Math.abs(cast.style - (100 + 20 * cast.k)) < 1e-9 && cast.running && cast.pop === '70 DMG' && cast.recoil, cast);
     const nova = await ev(page, () => {
       const R = NEU.rhythm, S = R.state;
       NEU.save.equip('spell1', 'nova'); R.startSong(0, false); window.jump(5);
       S.tp = 100; S.stylePct = 100;
       window.K('c'); window.K('c', false); window.K('Enter'); window.K('Enter', false);
       const pop = document.querySelector('.cast-dmg:last-of-type');
-      return { tp: S.tp, style: S.stylePct, pop: pop && pop.textContent, rows: R.cast.rows().length };
+      return { k: R.styleScale, tp: S.tp, style: S.stylePct, pop: pop && pop.textContent, rows: R.cast.rows().length };
     });
-    ok('Grave Nova: -40 TP, +16 style, 64 DMG', nova.tp === 60 && nova.style === 116 && nova.pop === '64 DMG', nova);
+    ok('Grave Nova: -40 TP, +16 style, 64 DMG', nova.tp === 60 && Math.abs(nova.style - (100 + 16 * nova.k)) < 1e-9 && nova.pop === '64 DMG', nova);
     const fresh = await ev(page, () => {
       const R = NEU.rhythm, S = R.state;
       S.tp = 100; window.K('c'); window.K('c', false);
@@ -241,7 +242,7 @@ try {
     ok('a confirm revalidates affordability: no spend, no negative TP', fresh.tp === 0 && !fresh.open, fresh);
     const over = await ev(page, () => {
       const R = NEU.rhythm, S = R.state; R.startSong(1, false); window.jump(5);
-      S.tp = 100; S.stylePct = 490;
+      S.tp = 100; S.stylePct = 499.5;
       window.K('c'); window.K('c', false); window.K('z', true); window.K('z', false);
       return { done: R.done && R.done.cause, song: R.done && R.done.song, cleared: NEU.save.flag('merchant_songs_cleared'), style: S.stylePct };
     });
@@ -326,6 +327,119 @@ try {
     await ev(page, () => { window.K('Escape'); window.K('Escape', false); window.dispatchEvent(new CustomEvent('neu:settings', { detail: { open: true } })); window.dispatchEvent(new CustomEvent('neu:settings', { detail: { open: false } })); });
     const s3 = await ev(page, () => { const a = NEU.rhythm.songPos(); window.tick(30); return { held: Math.abs(NEU.rhythm.songPos() - a) < 1e-9, menu: NEU.menu.active }; });
     ok('closing settings over the pause keeps the pause hold', s3.held && s3.menu, s3);
+    ok('no page errors', errs.length === 0, errs);
+    await ctx.close();
+  }
+  /* ── 7. WO-H integration: judgement windows in wall time, economy, encore + rewards wiring ── */
+  console.log('\n7. Integration: wall-time windows, economy, encore settlement, one cleared-count owner');
+  {
+    const { ctx, page, errs } = await openPage();
+    /* a press `dSong` song-seconds after a note, with the song slowed to `rate`; the clock is advanced in wall time */
+    const press = (rate, dSong) => ev(page, ([rate, dSong]) => {
+      const R = NEU.rhythm, S = R.state; R.open(); window.begin(0);
+      const n = window.firstMine(); R.notes.forEach(m => { if (m !== n && m.t < n.t + 1) m.done = m.hit = true; });
+      window.seek(n.t - 0.2); window.tick(1, 0);
+      R.setSongRate(rate);
+      window.__clk += (0.2 + dSong) / rate;                          /* wall seconds to reach n.t + dSong in song time */
+      const key = ['a', 's', 'w', 'd'][n.lane], miss0 = S.misses, dbg = [R.songPos() - n.t, R.offset(), n.t];   /* the songPos() read also ends the 50 ms resume lead, as real input time does */
+      window.K(key); window.K(key, false);
+      const out = { hit: n.hit, j: S.judgement, misses: S.misses - miss0, rate: R.songRate, dbg };
+      R.setSongRate(1); return out;
+    }, [rate, dSong]);
+    const c1 = await press(1, 0.05), q1 = await press(0.25, 0.03), q2 = await press(0.25, 0.05);
+    ok('control, rate 1: 50 ms late is a GOOD hit', c1.hit && c1.j === 'GOOD', c1);
+    ok('rate 0.25: 30 ms of song is 120 ms of wall, so only BAD (was SICK when the window was song time)', q1.hit && q1.j === 'BAD', q1);
+    ok('rate 0.25: 50 ms of song is 200 ms of wall, past the 160 ms edge: no hit', !q2.hit && q2.misses >= 1, q2);
+    /* the miss sweep in step() uses the same wall clock: at rate 0.25 a note stays hittable 160 ms of wall, not 640 */
+    const sweep = await ev(page, () => {
+      const R = NEU.rhythm; R.open(); window.begin(0);
+      const n = window.firstMine(); R.notes.forEach(m => { if (m !== n && m.t < n.t + 1) m.done = m.hit = true; });
+      window.seek(n.t - 0.2); window.tick(1, 0); R.setSongRate(0.25);
+      window.__clk += (0.2 + 0.03) / 0.25; window.tick(1, 0); const early = n.done;      /* 120 ms of wall late: still open */
+      window.__clk += 0.1; window.tick(1, 0); const late = n.done;                       /* 220 ms of wall late: missed */
+      R.setSongRate(1); return { early, late };
+    });
+    ok('rate 0.25: the miss sweep fires at 160 ms of wall time, not before', !sweep.early && sweep.late, sweep);
+
+    /* economy: perfect route (Sick heads, potions, holds, TP casts) crosses 500% at 75-95% of every song/tier;
+       a typical route (70% sick / 20% good / 10% miss) and a Good-only route never do */
+    const eco = await ev(page, () => {
+      const R = NEU.rhythm, out = [];
+      for (let song = 0; song < 4; song++) for (let tier = 0; tier < 7; tier++) {
+        NEU.diff.set(['bot', 'easy', 'medium', 'hard', 'vhard', 'ultrakill', 'finalbreath'][tier]); R.startSong(song, false);
+        const k = R.styleScale, bl = 60 / R.songs[song].bpm;
+        const heads = R.notes.filter(n => n.mine && n.kind !== 'bomb').sort((a, b) => a.t - b.t), last = heads[heads.length - 1].t;
+        const run = (sick, good, miss) => {
+          let st = 50, tp = 0, cross = null;
+          for (const n of heads) {
+            st += (6 * sick + 2 * good - 10 * miss) * k; tp += 4 * sick + 2 * good;
+            if (n.kind === 'potion') st += 6 * k * sick; if (n.kind === 'recall') st += 3 * k * sick;
+            if (n.end > n.t) st += Math.min(2, Math.floor((n.end - n.t) / bl)) * k * sick;
+            while (tp >= 50) { tp -= 50; st += 20 * k; }
+            if (st >= 500 && cross === null) cross = n.t / last;
+          }
+          return { st, cross };
+        };
+        out.push({ song, tier, k, perfect: run(1, 0, 0), typical: run(0.7, 0.2, 0.1), good: run(0, 1, 0) });
+      }
+      return out;
+    });
+    const perfOk = eco.filter(e => e.perfect.cross !== null && e.perfect.cross >= 0.75 && e.perfect.cross <= 0.95);
+    ok('perfect play reaches 500% between 75% and 95% of every song and tier', perfOk.length === eco.length, eco.filter(e => !perfOk.includes(e)).map(e => [e.song, e.tier, e.perfect.cross]));
+    ok('typical good play and Good-only play do not overcharge, on any song or tier', eco.every(e => e.typical.cross === null && e.good.cross === null), eco.filter(e => e.typical.cross !== null || e.good.cross !== null).map(e => [e.song, e.tier]));
+    ok('the old Sick-only overcharge (584% on song 0, 1430% on song 3) is gone: scale <= 1 and falls with head count', eco.every(e => e.k > 0 && e.k <= 1) && eco[0].k > eco[eco.length - 1].k, [eco[0].k, eco[eco.length - 1].k]);
+
+    /* one owner of merchant_songs_cleared */
+    const own = await ev(page, () => {
+      const R = NEU.rhythm, MR = NEU.merchantRewards; NEU.save.wipe(); NEU.diff.set('medium'); R.open({ song: 0 });
+      R.startSong(0, false); R.clearSong('natural');
+      const a = [NEU.save.flag('merchant_songs_cleared'), MR.songsCleared(), R.cleared()];
+      R.open({ song: 1 }); R.clearSong('overcharge');
+      const b = [NEU.save.flag('merchant_songs_cleared'), MR.songsCleared(), R.cleared()];
+      R.open({ song: 0 }); R.clearSong('natural');                    /* replaying an earlier song never lowers it */
+      const c = [NEU.save.flag('merchant_songs_cleared'), MR.songsCleared(), R.cleared()];
+      return { a, b, c };
+    });
+    ok('clearing songs 1, 2 and replaying 1: rhythm and rewards agree on 1, 2, 2', JSON.stringify(own) === JSON.stringify({ a: [1, 1, 1], b: [2, 2, 2], c: [2, 2, 2] }), own);
+
+    /* required song 3: persist, then the axe hand-over, then the encore offer, each once */
+    const req = await ev(page, async () => {
+      const R = NEU.rhythm, calls = [], realH = NEU.shop.handover, realO = NEU.shop.offer;
+      NEU.save.wipe(); NEU.stageCurtain = null;
+      NEU.shop.handover = (id, cb) => { calls.push(['handover', id, NEU.save.flag('merchant_songs_cleared')]); cb && cb(); };
+      NEU.shop.offer = () => { calls.push(['offer']); return true; };
+      R.open({ song: 2 }); window.begin(2); R.clearSong('natural'); const stored = NEU.save.flag('merchant_songs_cleared');
+      R.close(); R.close();
+      NEU.shop.handover = realH; NEU.shop.offer = realO;
+      return { calls, stored };
+    });
+    ok('song 3 clear: songs_cleared = 3 before the hand-over, then offer(), once', req.stored === 3 && JSON.stringify(req.calls) === JSON.stringify([['handover', 'axe', 3], ['offer']]), req);
+
+    /* encore: SCORE ATTACK settles one receipt; FREE PLAY writes nothing; the encore never touches the required count */
+    const enc = await ev(page, (mode) => {
+      const R = NEU.rhythm; NEU.save.wipe(); NEU.save.flag('merchant_songs_cleared', 3); NEU.diff.set('hard');
+      R.open({ song: 3, mode }); window.begin(3); R.awardLure('l1');      /* +8 through the real addStyle */
+      R.state.stylePct = 480; R.awardLure('l2'); R.clearSong('overcharge');
+      const t = NEU.rhythm.state;
+      return { song: R.songIndex, receipt: NEU.save.flag('merchant_encore_clear'), items: NEU.save.items().filter(x => x === 'counterfoil' || x === 'heart_of_credit').sort(),
+        best: NEU.save.best('merchant_encore_style_hard'), cleared: NEU.save.flag('merchant_songs_cleared'), settled: t.settled, due: R.done && R.done.song };
+    }, 'score');
+    ok('SCORE ATTACK encore clear settles the receipt, both items and the monotonic best', enc.song === 3 && enc.receipt && enc.receipt.tier === 'hard' && enc.receipt.peak === 488 && enc.items.length === 2 && enc.best === 488 && enc.cleared === 3 && enc.settled && enc.settled.scored, enc);
+    const free = await ev(page, (mode) => {
+      const R = NEU.rhythm; NEU.save.wipe(); NEU.save.flag('merchant_songs_cleared', 3); NEU.diff.set('hard');
+      R.open({ song: 3, mode }); window.begin(3); R.state.stylePct = 480; R.awardLure('l2'); R.clearSong('overcharge');
+      return { receipt: NEU.save.flag('merchant_encore_clear') || null, items: NEU.save.items().filter(x => x === 'counterfoil' || x === 'heart_of_credit'), best: NEU.save.best('merchant_encore_style_hard') || 0, settled: R.state.settled };
+    }, 'free');
+    ok('FREE PLAY encore clear writes no receipt, item or best', !free.receipt && free.items.length === 0 && !free.best && free.settled && free.settled.scored === false, free);
+    const again = await ev(page, () => {
+      const R = NEU.rhythm; NEU.save.wipe(); NEU.save.flag('merchant_songs_cleared', 3); NEU.diff.set('hard');
+      R.open({ song: 3, mode: 'score' }); window.begin(3); R.state.stylePct = 480; R.awardLure('a'); R.clearSong('overcharge');
+      const snap = JSON.stringify([NEU.save.flag('merchant_encore_clear'), NEU.save.items().sort(), NEU.save.best('merchant_encore_style_hard')]);
+      R.clearSong('natural');                                             /* the terminal latch: a second clear is ignored */
+      R.open({ song: 3, mode: 'free' }); window.begin(3); R.state.stylePct = 499; R.awardLure('b'); R.clearSong('overcharge');
+      return { snap, after: JSON.stringify([NEU.save.flag('merchant_encore_clear'), NEU.save.items().sort(), NEU.save.best('merchant_encore_style_hard')]) };
+    });
+    ok('a repeat clear and a later FREE PLAY leave the save byte-identical', again.snap === again.after, again);
     ok('no page errors', errs.length === 0, errs);
     await ctx.close();
   }
