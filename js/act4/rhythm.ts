@@ -53,7 +53,8 @@
   var POPCOL = ['#FFD34E', '#7BE38A', '#4AC2E0', '#EBB0F7', '#F7708E'];
   var ACC = [1, 0.75, 0.5, 0.25, 0];  /* accuracy weight per judgement */
   var EDGE = [45, 90, 135, 160];
-  var HEALTH = [0.03, 0.015, 0, -0.02, -0.08];
+  var STYLE = [6, 2, 0, -3, -10];     /* style points per judgement: sick, good, bad, shit, miss */
+  var TP_GAIN = [4, 2, 0, 0, 0];      /* TP per head: only a clean Good or Sick earns */
   var BREAK = [false, false, true, true, true];
   var HEALTH_MAX = 2;
   var DRAIN_T = 0.55;                   /* s: how long a soul hit reads on the bar */
@@ -68,7 +69,6 @@
   var EASE_IN = 0.6;                 /* the arrows fade out before the soul moves */
   var EASE_OUT = 0.45;               /* and are back a beat later: this is the return */
   var INTRO = 2.4;                   /* mics collide, explode, the disco sphere drops */
-  var MAX_MISS = 5;                  /* five notes in a row missed and the fight is lost */
   var WIND_UP = 0.3;                 /* s: the merchant's tell before each throw wave */
   var BPM = [], SEC = [], BREAK_AT = [], BREAK_RAW = [], RETURN_AT = [];
   function barOf(s) { return 4 * 60 / BPM[Math.min(s, BPM.length - 1)]; }
@@ -106,7 +106,7 @@
   var syncCtx = 0, syncPerf = 0;
   var judgedT = 0;
   var keys: any = {};
-  var S: any = { brk: '', score: 0, combo: 0, health: 1, judgement: '', lastJudgeR: -1, taunt: '', countdown: '', round: 0,
+  var S: any = { brk: '', score: 0, combo: 0, stylePct: 50, tp: 0, mercRecoil: 9, castArmed: true, cast: null, judgement: '', lastJudgeR: -1, taunt: '', countdown: '', round: 0,
             misses: 0, consecMiss: 0, acc: 1, judged: 0, weight: 0, sick: 0, good: 0,
             section: 0, mode: 'chart', arrowA: 1, sway: 0, swayUntil: 0,
             blockLane: -1, blockUntil: 0,
@@ -125,6 +125,8 @@
   var lastFx = null, tAcc = 0, clearBoomed = false, failing = false, failSp = 0, failPrev = 0;
   function makeFx() { var a = NEU.anim.make(FXCFG); a.set('chart'); return a; }
   S.fx = makeFx();
+  /* the one survival number is stylePct (0..500); health is its legacy view, never a second meter */
+  Object.defineProperty(S, 'health', { enumerable: true, get: function () { return S.stylePct / 50; }, set: function (v) { S.stylePct = v * 50; } });
   var pops = [], splashes = [];
   var raf = 0, soulF = null, hazBreak = -1, lastBrk = 0, loopSrc = null;
   var pendingWave = null, retFromX = 160, retFromY = 160;
@@ -444,7 +446,9 @@
     FXCFG.states.dodge.dur = DODGE;
     if (NEU.boss) NEU.boss.open('rhythm');   /* latch the tier for this attempt (diff.js owns it) */
     songDone = null; won = false; handoverDue = false;
-    S.health = 1; S.drainFrom = 1; S.drainTo = 1;
+    S.stylePct = 50; S.tp = 0; S.drainFrom = 1; S.drainTo = 1;
+    dropCast(); S.castArmed = true; S.mercRecoil = 9; S.dmgPop = null; S.beam = null;
+    grazeSeen.clear(); lureSeen.clear(); castRows = resolveRows();
     resetScore(); splashes.length = 0;
     holdReasons.clear(); resumePlayAt = -1; voiced = {}; songRate = 1;
     introOn = !!lead; boomed = false;
@@ -536,7 +540,25 @@
     } catch (e) {}
   }
 
-  function addHealth(d) { S.health = Math.min(HEALTH_MAX, Math.max(0, S.health + d)); }
+  /* style: 0 loses (step), 500 clears the song as an overcharge; every mutation goes through here */
+  function addStyle(d) {
+    S.stylePct = Math.max(0, Math.min(500, S.stylePct + d));
+    if (S.stylePct >= 500) clearSong('overcharge');
+  }
+  /* TP 0..100. Any earned point re-arms the C strip, even at the cap */
+  function awardTp(n) { S.tp = Math.min(100, S.tp + n); S.castArmed = true; }
+  /* E calls these once per classified event; the dash and hit i-frames never graze */
+  var grazeSeen = new Set(), lureSeen = new Set();
+  function awardGraze(id) {
+    if (!running || won || grazeSeen.has(id) || S.soulInv > 0 || (soulF && soulF.dashI > 0)) return false;
+    grazeSeen.add(id); awardTp(3);
+    return true;
+  }
+  function awardLure(id) {
+    if (!running || won || lureSeen.has(id)) return false;
+    lureSeen.add(id); addStyle(8);
+    return true;
+  }
 
   function impact(kind, hx?, hy?, haz?) {
     if (kind === 'soul' && haz) {
@@ -552,17 +574,131 @@
   /* Getting hit has to read on the bar at a glance: the green you lost is a
      white-hot draining strip that cools down (healthBar), the striker and
      contact star promote for 120 ms, and nothing else moves. */
-  function soulHit(haz?) {
+  function acceptSoulHit(haz?) {
+    var src = haz && typeof haz.x === 'number' ? haz : undefined;
     S.drainFrom = S.health / HEALTH_MAX;
-    addHealth(-0.12);
+    addStyle(-12);
     S.drainTo = S.health / HEALTH_MAX;
     S.drainT = performance.now();
-    S.mercHit = now();                     /* he flinches when the soul connects */
+    S.mercHit = now();                     /* the player's hurt frame; his recoil is mercRecoil (casts only) */
     var hitInv = NEU.danmaku ? NEU.danmaku.IFRAMES : 1.1;
     S.soulInv = NEU.boss ? NEU.boss.iframes(hitInv) : hitInv;
     var sx = soulF ? soulF.x : 160, sy = soulF ? soulF.y : 160;
-    impact('soul', sx, sy, haz);
+    impact('soul', sx, sy, src);
     if (S.fbox && soulF) S.fbox.dmg(soulF.x, soulF.y - 14, '-' + Math.round((S.drainFrom - S.drainTo) * 100));
+  }
+  function soulHit(haz?) { return acceptSoulHit(haz); }
+
+  /* ── C spell strip (work order D) ─────────────────────────────────────────────────────────
+     Equipped damaging spells (beam, nova), resolved once at song start, deduped, Brimstone when none.
+     Open = quarter-speed song with the left console panel; the song never waits for it. */
+  var castRows = [], castPanel: any = null, CAST_SECS = 1.25;
+  function castRow(it) {
+    var st = it.stats || {}, nova = it.fx === 'nova';
+    return { id: it.id, name: it.name, fx: it.fx, tp: st.tp || 0, style: nova ? 16 : 20, dmg: nova ? (st.n || 16) * (st.dmg || 4) : 70 };
+  }
+  function resolveRows() {
+    var out = [], seen = {}, get = NEU.items && NEU.items.get ? NEU.items.get : function () { return null; };
+    ['spell1', 'spell2'].forEach(function (slot) {
+      var id = NEU.save && NEU.save.equipped ? NEU.save.equipped(slot) : null, it = id && get(id);
+      if (it && it.kind === 'spell' && (it.fx === 'beam' || it.fx === 'nova') && !seen[id]) { seen[id] = 1; out.push(castRow(it)); }
+    });
+    if (!out.length) out.push(castRow(get('brimstone') || { id: 'brimstone', name: 'Brimstone', fx: 'beam', stats: { tp: 50 } }));
+    return out;
+  }
+  /* a fresh press may open it only in a playable phrase or the live dodge, never in countdown, intro or a held song */
+  function castLive(sp) {
+    if (!running || won || S.paused || holdReasons.size > 0 || !unlocked || introOn || sp < 0) return false;
+    var bp = breakPhase(sp);
+    return bp ? bp.name === 'dodge' : true;
+  }
+  function castSync() {
+    if (!castPanel) return;
+    var c = S.cast;
+    [].forEach.call(castPanel.querySelectorAll('.cast-row'), function (b: any, i) {
+      var sel = i === c.sel, dim = S.tp < c.rows[i].tp;
+      b.classList.toggle('is-sel', sel); b.classList.toggle('is-dim', dim);
+      b.setAttribute('aria-selected', sel ? 'true' : 'false');
+    });
+  }
+  function openCast() {
+    var sp = songPos();
+    if (S.cast || !S.castArmed || !castLive(sp)) return false;
+    var first = -1;
+    castRows.forEach(function (r, i) { if (first < 0 && S.tp >= r.tp) first = i; });
+    if (first < 0) return false;
+    S.cast = { rows: castRows, sel: first, sp0: sp };
+    var dock = document.createElement('div'), pan = document.createElement('div');
+    dock.className = 'cast-dock'; pan.className = 'console-panel cast-panel';
+    pan.setAttribute('role', 'dialog'); pan.setAttribute('aria-label', 'spells');
+    castRows.forEach(function (r, i) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'cast-row'; b.setAttribute('role', 'option');
+      b.textContent = r.name + '  ' + r.tp + ' TP';
+      b.addEventListener('click', function () { if (S.cast) { S.cast.sel = i; castConfirm(); } });
+      pan.appendChild(b);
+    });
+    var f = document.createElement('p');
+    f.className = 'cast-keys'; f.textContent = 'TAB select · Z cast · C cancel';
+    pan.appendChild(f); dock.appendChild(pan); document.body.appendChild(dock);
+    castPanel = dock;
+    castSync();
+    if (NEU.menu && NEU.menu.fit) NEU.menu.fit(wrap);
+    setSongRate(0.25);
+    return true;
+  }
+  /* state and DOM only; the caller owns the song rate */
+  function dropCast() {
+    if (castPanel) { castPanel.remove(); castPanel = null; if (NEU.menu && NEU.menu.unfit) NEU.menu.unfit(); }
+    S.cast = null;
+  }
+  /* rearm: a cancel or timeout waits for the next earned head or graze */
+  function closeCast(rearm?) {
+    if (!S.cast) return;
+    dropCast();
+    if (rearm === false) S.castArmed = false;
+    setSongRate(1);
+  }
+  function castStep(sp) {
+    if (!S.cast) return;
+    if (!castLive(sp)) { closeCast(false); return; }
+    if (sp - S.cast.sp0 >= CAST_SECS) closeCast(false);
+  }
+  function castPick(d) {
+    var c = S.cast; if (!c) return;
+    c.sel = (c.sel + d + c.rows.length) % c.rows.length;
+    castSync();
+  }
+  function castConfirm() {
+    var c = S.cast;
+    if (!c) return false;
+    var row = c.rows[c.sel];
+    if (!castLive(songPos()) || !row || S.tp < row.tp) { closeCast(false); return false; }   /* revalidate: never a debit without TP */
+    closeCast();
+    S.tp -= row.tp;
+    var g = geom(), P = g.P, t = now();
+    var fx = g.chestX, fy = g.chestY;
+    if (S.mode === 'break' && soulF) { fx = g.boxX + soulF.x * g.boxScale; fy = g.boxY + soulF.y * g.boxScale; }
+    var sx = g.who[0], sy = g.baseline - 30 * P;               /* his shoulder, wherever he stands */
+    S.mercRecoil = t;
+    S.beam = { x0: fx, y0: fy, x1: sx, y1: sy, at: t, until: t + 0.45, fx: row.fx };
+    S.dmgPop = { text: row.dmg + ' DMG', at: t, x: sx, y: sy };
+    var d = document.createElement('div');
+    d.className = 'cast-dmg'; d.textContent = row.dmg + ' DMG';
+    d.style.cssText = 'left:' + Math.round(sx + 8 * P) + 'px;top:' + Math.round(sy - 14 * P) + 'px;font-size:' + Math.max(18, 6 * P) + 'px';
+    wrap.appendChild(d);
+    setTimeout(function () { d.remove(); }, 900);
+    if (NEU.sfx && NEU.sfx.tick) NEU.sfx.tick();
+    addStyle(row.style);
+    return true;
+  }
+  /* keys while the strip is up: Tab/Shift+Tab choose, Z/Enter cast, C cancels. Directions and X fall through. */
+  function castKey(e) {
+    var k = e.key;
+    if (k === 'Tab') { e.preventDefault(); if (!e.repeat) castPick(e.shiftKey ? -1 : 1); return true; }
+    if (k === 'Enter' || k === 'z' || k === 'Z') { e.preventDefault(); if (!e.repeat) castConfirm(); return true; }
+    if (k === 'c' || k === 'C') { e.preventDefault(); if (!e.repeat) closeCast(false); return true; }
+    return false;
   }
 
   /* FNF's completion rank: (sick + good - misses) / judged */
@@ -580,7 +716,7 @@
     /* PBOT1 score curve: flat 500 inside 5 ms, then a sigmoid that floors at 9 */
     var curve = m < 5 ? 500 : Math.floor(500 * (1 - 1 / (1 + Math.exp(-0.08 * (m - 54.99)))) + 9);
     S.score += r === 4 ? -100 : curve;
-    addHealth(HEALTH[r]);
+    if (TP_GAIN[r]) awardTp(TP_GAIN[r]);
     S.combo = BREAK[r] ? 0 : S.combo + 1;
     S.judgement = NAMES[r];
     S.lastJudgeR = r;
@@ -597,6 +733,7 @@
       text: NAMES[r], x: g.popX, y: g.popY, t: judgedT, col: POPCOL[r],
       size: Math.max(24, 9 * g.P), r: r, combo: S.combo, missStreak: S.consecMiss
     });
+    addStyle(STYLE[r]);                    /* last: an overcharge here is terminal only after the bookkeeping */
   }
 
   /* Hold gains for the stretch since the last tick, in calibrated song time, while key is down. */
@@ -605,7 +742,13 @@
       var n = notes[i];
       if (!n.mine || !n.hit || n.done || !keys[LANES[n.lane]]) continue;
       var d = Math.min(jsp, n.end) - Math.max(lastJudgeSp, n.t);
-      if (d > 0) { addHealth(0.12 * d); S.score += 250 * d; }
+      if (d > 0) {
+        /* +1 style per fully held beat, at most +2 a note; no TP from a hold */
+        n.hb = (n.hb || 0) + d / blOf(n.t);
+        var pay = Math.min(2, Math.floor(n.hb)) - (n.paid || 0);
+        if (pay > 0) { n.paid = (n.paid || 0) + pay; addStyle(pay); }
+        S.score += 250 * d;
+      }
     }
     lastJudgeSp = jsp;
     lastSp = jsp + offset();
@@ -613,10 +756,10 @@
 
   function applyKind(n, sp) {
     if (n.kind === 'coin') S.score += 200;
-    else if (n.kind === 'potion') addHealth(0.3);
+    else if (n.kind === 'potion') addStyle(6);
     else if (n.kind === 'axe') { S.blockLane = n.lane; S.blockUntil = sp + 2 * blOf(sp); }
     else if (n.kind === 'mushroom') { S.sway = still() ? 0 : 12; S.swayUntil = sp + 2; }
-    else if (n.kind === 'recall') { S.consecMiss = 0; addHealth(0.15); }   /* the potion calls you back: the streak and some health */
+    else if (n.kind === 'recall') { S.consecMiss = 0; addStyle(3); }   /* the potion calls you back: the streak and some health */
     if (n.kind) impact('pickup');
   }
   /* mushroom notes fall from the top; every other note rises from the bottom */
@@ -685,9 +828,12 @@
       if (holdReasons.size === 0 && !S.paused) resumeFromHold();
     }
     if (S.paused || holdReasons.size > 0 || !unlocked) {
+      /* a pause, blur or settings hold drops the strip free; only the hit-stop hold keeps it */
+      if (S.cast && (S.paused || holdReasons.size > (holdReasons.has('leave') ? 1 : 0))) closeCast(false);
       draw(songPos(ts)); return;
     }
     var sp = songPos(ts), jsp = sp - offset();
+    castStep(sp);
     S.countdown = countLabel(sp);
     S.section = sectionOf(sp);
     if (introOn) {
@@ -704,7 +850,7 @@
     if (msg && msg.style.visibility !== (bp ? 'hidden' : '')) msg.style.visibility = bp ? 'hidden' : '';
     if (bp) {
       runBreak(sp, bp);
-      if (S.health <= 0) { lose(); return; }
+      if (S.stylePct <= 0) { lose(); return; }
       draw(sp);
       return;
     }
@@ -734,7 +880,7 @@
       }
     }
 
-    if (S.health <= 0 || S.consecMiss >= MAX_MISS) { lose(); return; }
+    if (S.stylePct <= 0) { lose(); return; }
     if (sp >= SONG && notes.every(function (n) { return n.done; })) { clearSong('natural'); return; }
     draw(sp);
   }
@@ -814,9 +960,6 @@
     return Math.max(-280, Math.min(280, (tx - x0) / Math.max(0.3, t)));
   }
   /* Thin hooks WO-D fills in: graze award, accepted soul contact, lure style. Call sites go through HOOKS. */
-  function awardGraze(_hazardId) { /* WO-D: +3 TP once per hazard */ }
-  function acceptSoulHit(source) { soulHit(source && typeof source.x === 'number' ? source : undefined); }
-  function awardLure(_attackId) { addHealth(0.16); }   /* WO-D: +8 style points */
   var HOOKS = { awardGraze: awardGraze, acceptSoulHit: acceptSoulHit, awardLure: awardLure };
 
   /* planWave: the committed objects of one throw. o = { tell, hand:{x,y}, id, gap } */
@@ -1243,7 +1386,7 @@
             soulF.grazeFlashT = 0.12;
             if (NEU.sfx && NEU.sfx.tick) NEU.sfx.tick();
           }
-          HOOKS.awardGraze(h.id !== undefined ? h.id : 'h' + hi);
+          HOOKS.awardGraze(h.id !== undefined ? h.id : h);   /* earning is separate from the flash: calm mode earns the same */
         }
       }
       S.hazards = keep;
@@ -1253,7 +1396,7 @@
   }
 
   function win() {
-    running = false;
+    running = false; dropCast();
     won = true;
     winAt = performance.now();
     releaseTransport();
@@ -1300,7 +1443,7 @@
     return '<span style="display:inline-block;background:#221930;border-top:2px solid #A68BC0;border-left:2px solid #A68BC0;border-right:2px solid #584270;border-bottom:2px solid #584270;color:#FFE35A;padding:1px 8px;margin:0 5px;font-weight:bold">' + k + '</span>';
   }
   function lose() {
-    running = false;
+    running = false; dropCast();
     releaseTransport();
     resetScore();                        /* a death wipes the score */
     /* forced cut: no easing out of whatever phase it was, the arena and the soul are gone, then the shake */
@@ -1760,7 +1903,8 @@
   function merchantState(sp, t) {
     var mercHitA = hitAge(t);
     var laugh = !won && mercHitA >= 0 && mercHitA < 0.75;
-    var flinch = false;
+    var recoilA = S.mercRecoil === undefined ? 9 : t - S.mercRecoil;
+    var flinch = recoilA >= 0 && recoilA < 0.12;   /* a cast lands: 120 ms sprite-only recoil */
     var age = t - singAt[0], sing = age >= 0 && age < 0.18;
     var breath = !still() && beatFrac(sp) < 0.25 ? 1 : 0;
     var pose = 'idle', aimX = 0, aimY = 0;
@@ -2554,33 +2698,6 @@
   function noteY(n, sp, g) { return yAt(n.t, n.mine, sp, g || geom(), dirOf(n)); }
 
   /* compact pause: beveled duel modal with pixel pause bars, icons and beveled keycaps */
-  function pauseGlyphs(g) {
-    var P = g.P, F = hudFonts(P), u = F.u;
-    var cx = g.w >> 1, cy = g.h >> 1, i, y;
-    var mw = 236, mh = 220;
-    var rows = [['Esc', 0, '#F5E9E0'], [NEU.glyph.key('r'), 'reset', '#FF8CA3'], [NEU.glyph.key('x'), 'door', '#E4C46A']];
-    battlePanel(cx - (mw >> 1), cy - (mh >> 1), mw, mh, { u: u, brass: true, headerH: 60, headerCol: '#171122' });
-    /* Crisp pixel pause bars */
-    ctx.fillStyle = INK;
-    ctx.fillRect(cx - 21, cy - 93, 16, 38); ctx.fillRect(cx + 5, cy - 93, 16, 38);
-    ctx.fillStyle = '#FFE35A';
-    ctx.fillRect(cx - 19, cy - 91, 12, 34); ctx.fillRect(cx + 7, cy - 91, 12, 34);
-    ctx.fillStyle = '#FFF6C4';
-    ctx.fillRect(cx - 19, cy - 91, 12, 4); ctx.fillRect(cx + 7, cy - 91, 12, 4);
-    for (i = 0; i < 3; i++) {
-      y = cy - 26 + i * 44;
-      ctx.fillStyle = rows[i][2];
-      if (rows[i][1]) { ctx.save(); ctx.translate(cx - 68, y); ctx.scale(2, 2); NEU.glyph.draw(ctx, rows[i][1], 0, 0); ctx.restore(); }
-      else {
-        /* Crisp pixel play triangle */
-        for (var py = 0; py < 14; py++) {
-          var len = (7 - Math.abs(py - 6.5)) * 3;
-          ctx.fillRect(cx - 66, y + 2 + py * 2, Math.max(2, Math.round(len)), 2);
-        }
-      }
-      pxKeycap(cx + 4, y + 1, 74, 30, 2, rows[i][0], i === 0, '#FFE35A', 16);
-    }
-  }
   var pixiActive = false, pixiParent: any = null, pixiFlush = function () {};
   var pixiImgIds = new WeakMap(), pixiImgNext = 0, pixiTxtCache = new Map();
   function clearPixiTextCache() {
@@ -2979,22 +3096,6 @@
     if (S.fx.state === 'fail' && !still()) {
       ctx.globalAlpha = 0.28 * (1 - S.fx.u); ctx.fillStyle = '#7A0A1E'; ctx.fillRect(0, 0, g.w, g.h); ctx.globalAlpha = 1;
     }
-    if (S.paused) {
-      ctx.globalAlpha = 0.65; ctx.fillStyle = '#07050A'; ctx.fillRect(0, 0, g.w, g.h); ctx.globalAlpha = 1;
-      if (NEU.glyph && NEU.glyph.compact()) pauseGlyphs(g);
-      else {
-        var Fp = hudFonts(P), pw2 = 340, ph2 = 196;
-        var px2 = (g.w - pw2) >> 1, py2 = (g.h - ph2) >> 1;
-        battlePanel(px2, py2, pw2, ph2, { u: Fp.u, brass: true, headerH: 52, headerCol: '#171122' });
-        text('PAUSED', g.w >> 1, py2 + 27, 28, '#FFE35A');
-        pxKeycap(px2 + 34, py2 + 68, 64, 28, 2, 'ESC', true, '#FFE35A', 15);
-        text('Resume duel', px2 + 116, py2 + 82, 16, '#F5E9E0', 'left');
-        pxKeycap(px2 + 34, py2 + 108, 64, 28, 2, 'R', false, '#FF8CA3', 15);
-        text('Restart round', px2 + 116, py2 + 122, 16, '#D7C8DF', 'left');
-        pxKeycap(px2 + 34, py2 + 148, 64, 28, 2, 'X', false, '#E4C46A', 15);
-        text('Leave stall', px2 + 116, py2 + 162, 16, '#D7C8DF', 'left');
-      }
-    }
     ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
   }
 
@@ -3016,8 +3117,11 @@
   }
   addEventListener('keydown', function (e) {
     if (wrap.hidden || document.getElementById('confirmExit')) return;
+    if (S.paused && ((NEU.menu && NEU.menu.active) || (NEU.settings && NEU.settings.open_))) return;   /* the pause panel owns the keys */
+    if (S.cast && castKey(e)) return;
+    if (!e.repeat && (e.key === 'c' || e.key === 'C') && openCast()) { e.preventDefault(); return; }
     /* a held key repeats: pause, restart and exit fire once per press */
-    if (e.repeat && (e.key === 'Escape' || e.key === 'Enter' || e.key === 'z' || e.key === 'Z' || e.key === 'r' || e.key === 'R' || (S.paused && (e.key === 'x' || e.key === 'X')))) { e.preventDefault(); return; }
+    if (e.repeat && (e.key === 'Escape' || e.key === 'Enter' || e.key === 'z' || e.key === 'Z' || e.key === 'r' || e.key === 'R')) { e.preventDefault(); return; }
     if (won && (e.key === 'Escape' || e.key === 'Enter' || e.key === 'z' || e.key === 'Z')) {
       e.preventDefault();
       if (performance.now() - winAt <= 600) return;
@@ -3025,14 +3129,12 @@
       close();
       return;
     }
-    if (S.paused && (e.key === 'r' || e.key === 'R')) { e.preventDefault(); retry(); return; }
-    if (S.paused && (e.key === 'x' || e.key === 'X')) { e.preventDefault(); leavePrompt(); return; }
     if (introOn && !e.repeat && (e.key === 'Enter' || e.key === 'z' || e.key === 'Z' || e.key === 'x' || e.key === 'X') && skipIntro()) {
       e.preventDefault(); return;
     }
     if (e.key === 'Escape') {
       e.preventDefault();
-      if (running) { togglePause(); return; }   /* ESC pauses and resumes; Quit leaves */
+      if (running) { pauseOpen(); return; }   /* ESC opens the shared pause panel; its EXIT leaves */
       if (NEU.engine && NEU.engine.confirmExit) {
         NEU.engine.confirmExit('Rhythm Game', close);
       } else { close(); }
@@ -3054,29 +3156,15 @@
   });
 
   /* the window lost focus or the page hid: no key stays held, and a live round pauses */
-  var refocusClick = false;
   function letGo() {
     keys = {};
     if (!running || wrap.hidden) return;
-    refocusClick = true;
-    addHold('blur');
-    if (!S.paused) { S.paused = true; draw(songPos()); }
+    pauseOpen();                              /* a blur lands on the pause panel, never on a silent hold */
   }
   addEventListener('blur', letGo);
   document.addEventListener('visibilitychange', function () { if (document.hidden) letGo(); });
 
-  /* the paused song's way out (the esc button is gone): X, or a tap */
-  function leavePrompt() {
-    if (NEU.engine && NEU.engine.confirmExit) NEU.engine.confirmExit('Rhythm Game', close);
-    else close();
-  }
-  wrap.addEventListener('click', function () {
-    if (refocusClick) { refocusClick = false; return; }
-    if (S.paused) leavePrompt();
-  });
-
   function retry() {
-    refocusClick = false;
     wrap.hidden = false;
     document.body.classList.add('is-playing');
     if (NEU.quest) NEU.quest.lock(true);
@@ -3088,23 +3176,31 @@
     if (!NEU.kernel) loop();
     if (NEU.kernel) NEU.kernel.push('rhythm');
   }
-  /* ESC: the song clock stops at the pause point and restarts with 50 ms lead on resume */
-  function togglePause() {
-    if (!running) return;
-    if (!S.paused) {
-      addHold('esc'); S.paused = true;
-    } else {
-      refocusClick = false;
-      S.paused = false;
-      holdReasons.delete('esc'); holdReasons.delete('blur');
-      if (holdReasons.size === 0) resumeFromHold();
-    }
+  /* ESC or blur: hold the transport and raise NEU.menu's pause panel (CONTINUE... / CONFIG / EXIT) over the live fight */
+  function pauseOpen() {
+    if (!running || S.paused) return;
+    closeCast(false); keys = {};
+    addHold('esc'); S.paused = true;
+    draw(songPos());
+    if (NEU.menu && NEU.menu.pause) NEU.menu.pause({ name: 'Rhythm Game', view: wrap, nextSong: true, resume: pauseClose,
+      exit: function () { S.paused = false; holdReasons.delete('esc'); close(); } });
+  }
+  function pauseClose() {
+    if (!S.paused) return;
+    S.paused = false;
+    holdReasons.delete('esc'); holdReasons.delete('blur');
+    if (holdReasons.size === 0) resumeFromHold();
     draw(songPos());
   }
+  /* settings opened straight from the gear or a shortcut: hold the transport and release only this hold */
+  addEventListener('neu:settings', function (e: any) {
+    if (e.detail && e.detail.open) {
+      if (running && !wrap.hidden) { closeCast(false); keys = {}; addHold('settings'); draw(songPos()); }
+    } else if (holdReasons.delete('settings') && running && holdReasons.size === 0 && !S.paused) resumeFromHold();
+  });
   /* open(): the first uncleared required song (the encore once all three are cleared). opts.song starts
      a specific song (the stall's encore entry); the mic intro plays only on entering the encounter. */
   function open(opts?) {
-    refocusClick = false;
     wrap.hidden = false;
     NEU.activeMinigame = 'rhythm';      /* the room underneath must not move or take Escape */
     document.body.classList.add('is-playing');
@@ -3142,7 +3238,7 @@
     NEU.stageCurtain.through(function () { closing = false; leave(); }, 240);
   }
   function leave() {
-    running = false; failing = false;
+    running = false; failing = false; dropCast();
     resetFeel();
     if (NEU.gfx) NEU.gfx.release('rhythm');
     clearPixiTextCache();
@@ -3177,6 +3273,9 @@
 
   NEU.rhythm = { open: open, close: close, win: win, songPos: songPos, songPosAt: songPosAt,
                  setSongRate: setSongRate, get songRate() { return songRate; }, playChuckle: playChuckle,
+                 awardGraze: awardGraze, acceptSoulHit: acceptSoulHit, awardLure: awardLure,
+                 cast: { rows: function () { return castRows.slice(); }, get isOpen() { return !!S.cast; }, get sel() { return S.cast ? S.cast.sel : -1; },
+                         open: openCast, close: closeCast, pick: castPick, confirm: castConfirm },
                  get running() { return running; }, get notes() { return notes; },
                  state: S, pops: pops, geom: geom, noteY: noteY, dirOf: dirOf,
                  charts: CHARTS, chart: function (i, tier, seed) { return MSC.chartForSong(i === undefined ? round : i, tier === undefined ? tierIndex() : tier, seed === undefined ? getSeed() : seed); }, rank: rankOf, offset: offset, bpm: BPM, WINDOW: WINDOW_MS / 1000,

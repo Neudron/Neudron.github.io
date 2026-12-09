@@ -1086,6 +1086,9 @@
     },
     /* The settings slider shows the same one-line description as the
        tier picker: one copy of the copy, read lazily after both load. */
+    /* a scene's own left panel (the Merchant C strip) fits and frees its view the same way */
+    fit: function (v) { fitViews = v; fitView(v); },
+    unfit: function () { fitViews = null; unfitView(); },
     effect: function (id) { return FX[id] || FALLBACK_FX; },
     get active() { return active; },
     get screen() { return screen; }
