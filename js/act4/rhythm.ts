@@ -3192,5 +3192,5 @@
                  clearTele: function () { S.telegraphs = []; pendingWave = null; S.wind = 0; },
                  poseAnchors: poseAnchors, drawNow: function () { draw(songPos()); }, art: art,
                  arenaSize: ARENA_SIZE, wallGaps: WALL_GAPS, wallSlots: WALL_SLOTS,
-                 hooks: HOOKS, hazards: { wave: spawnHazards, wind: function () { return { t: S.wind, n: S.windN }; } } };
+                 hooks: HOOKS, tetherPull: tetherPull, hazards: { wave: spawnHazards, wind: function () { return { t: S.wind, n: S.windN }; } } };
 })();
