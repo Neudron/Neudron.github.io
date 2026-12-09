@@ -993,8 +993,9 @@
         if (c) { index = list.indexOf(c); c.focus(); }
       }
     }
-    /* the editor is centred over the scene: it never reserves the dock strip, so the fit is left as it is */
-    if (!on && !active) unfitView();
+    /* the editor is centred over the scene and leaves the fit alone while open; text size may have changed in it
+       (panel width and zoom), so a pause underneath refits the scene on close */
+    if (!on) { if (!active) unfitView(); else if (fitted.length) fitView(fitViews); }
   });
   addEventListener('resize', function () { if (fitted.length) fitView(fitViews); });
 
