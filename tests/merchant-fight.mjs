@@ -1581,6 +1581,25 @@ try {
     await page.evaluate(() => { document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
     await tick(2); await grab('04-pause');
     ok(`${tag}: Escape opens the pause panel`, await page.evaluate(() => !!NEU.menu && NEU.menu.active));
+    /* the corner dash on song 1's second box: striped corner target and a rail-edged corridor */
+    await page.evaluate(() => { if (NEU.menu && NEU.menu.active) NEU.menu.close(); NEU.rhythm.open({ song: 0 }); });
+    const b1 = await page.evaluate(() => NEU.rhythm.breaks[1]);
+    await page.evaluate((b) => { for (const n of NEU.rhythm.notes) if (n.t < b + 8.5) { n.done = n.hit = true; } }, b1);
+    await seek(b1 - 0.3); await tick(2);
+    let dash = null;
+    for (let t = 0.2; t < 5 && !(dash && dash.corner); t += 0.1) {
+      await seek(b1 + t); await tick(3, 1 / 60);
+      dash = await page.evaluate(() => { const v = NEU.rhythm.state.breakView, d = v && v.attacks.find((r) => r.kind === 'dash' && (r.locked || r.state === 'tell')); return d ? { corner: v.anchors.corner, o: d.origin, t: d.target } : null; });
+    }
+    ok(`${tag}: a corner dash is telegraphed with a corner target`, !!(dash && dash.corner), dash);
+    if (dash && dash.corner) {
+      await tick(1, 0); await grab('05-dash');
+      const gg = await page.evaluate(() => { const g = NEU.rhythm.geom(); return { x: g.boxX, y: g.boxY, sc: g.boxScale, C: g.C }; });
+      const mid = { x: gg.x + (dash.o.x + dash.t.x) / 2 * gg.sc, y: gg.y + (dash.o.y + dash.t.y) / 2 * gg.sc };
+      const rails = await near({ x: mid.x - 40, y: mid.y - 40, w: 80, h: 80 }, '#FFD34E');
+      const post = await near({ x: gg.x + dash.corner.x * gg.sc - 14 * gg.C, y: gg.y + dash.corner.y * gg.sc - 14 * gg.C, w: 28 * gg.C, h: 28 * gg.C }, '#FFD34E');
+      ok(`${tag}: the dash corridor has brass rails and the corner target is striped`, rails > 6 && post > 12, { rails, post });
+    }
     ok(`${tag}: zero page errors`, pageErrs.length === 0, pageErrs);
     await ctx.close();
   }
