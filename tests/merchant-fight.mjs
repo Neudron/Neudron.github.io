@@ -634,9 +634,9 @@ try {
     const retried = await page.evaluate(() => ({ running: NEU.rhythm.running, health: NEU.rhythm.state.health }));
     ok('Z on loss screen retries cleanly', retried.running === true && retried.health === 1, retried);
 
-    /* ESC -> X opens Leave dialog; ArrowLeft + Z confirms quit without axe */
+    /* ESC opens the shared pause panel; EXIT raises the Leave dialog; ArrowLeft + Z confirms quit without axe */
     await page.keyboard.press('Escape');
-    await page.keyboard.press('x');
+    await page.click('.menu.is-console .menu__act:has-text("EXIT")');
     await page.waitForSelector('#confirmExit', { timeout: 3000 });
     await page.keyboard.press('ArrowLeft');
     await page.keyboard.press('z');
