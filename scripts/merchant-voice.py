@@ -1,5 +1,7 @@
-# Renders audio/act4/merchant/*.ogg: espeak-ng via the espeakng-loader wheel (original synthetic voice), then
-# ffmpeg: silenceremove, short fades, loudnorm, libvorbis. Usage: python merchant-voice.py <outdir>; see rtk-less ffmpeg line in the WO-B commit.
+# Renders audio/act4/merchant/*.ogg (count-in "three/two/one/go" + Merchant chuckle), original synthetic speech.
+# Voice: espeak-ng 1.52 (GPL engine; its audio output is not encumbered) via the espeakng-loader wheel:
+#   uv venv v && uv pip install --python v/bin/python espeakng-loader && v/bin/python scripts/merchant-voice.py <outdir>
+# Then each wav is trimmed, faded, peak-normalised to -1 dB and encoded to ogg/vorbis with ffmpeg (same step runs below).
 import ctypes, sys, os, wave, struct, espeakng_loader
 lib = ctypes.CDLL(espeakng_loader.get_library_path())
 CB = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.POINTER(ctypes.c_short), ctypes.c_int, ctypes.c_void_p)
@@ -23,3 +25,11 @@ def say(txt, out, rate=110, pitch=30):
 d = sys.argv[1]
 for w in ['three','two','one','go']: say(w + '!', f'{d}/{w}.wav', 120, 35)
 say('heh heh heh', f'{d}/chuckle.wav', 170, 18)
+
+import subprocess, re
+for w in ['three','two','one','go','chuckle']:
+    src = f'{d}/{w}.wav'
+    trim = 'silenceremove=start_periods=1:start_threshold=-45dB,areverse,silenceremove=start_periods=1:start_threshold=-45dB,afade=t=in:d=0.03,areverse,afade=t=in:d=0.004'
+    m = subprocess.run(['ffmpeg','-hide_banner','-i',src,'-af',trim+',volumedetect','-f','null','-'],capture_output=True,text=True).stderr
+    peak = float(re.search(r'max_volume: (-?[\d.]+) dB', m).group(1))
+    subprocess.run(['ffmpeg','-loglevel','error','-y','-i',src,'-af',f'{trim},volume={-1-peak}dB','-c:a','libvorbis','-q:a','4','-ar','44100',f'{d}/{w}.ogg'],check=True)
