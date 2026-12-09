@@ -959,7 +959,7 @@
     var D = vy * vy - 560 * (y0 - sy), t = D > 0 ? (-vy + Math.sqrt(D)) / 280 : -vy / 280;
     return Math.max(-280, Math.min(280, (tx - x0) / Math.max(0.3, t)));
   }
-  /* Thin hooks WO-D fills in: graze award, accepted soul contact, lure style. Call sites go through HOOKS. */
+  /* Hooks into the style/TP owner (WO-D, near judge): graze award, accepted soul contact, lure style. */
   var HOOKS = { awardGraze: awardGraze, acceptSoulHit: acceptSoulHit, awardLure: awardLure };
 
   /* planWave: the committed objects of one throw. o = { tell, hand:{x,y}, id, gap } */

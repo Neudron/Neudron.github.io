@@ -254,36 +254,33 @@ try {
   console.log('\n5. C in the dodge: the attack continues on the same timestamps');
   {
     const { ctx, page, errs } = await openPage();
-    const run = (withCast) => ev(page, (withCast) => {
+    const run = (withCast, song) => ev(page, ([withCast, song]) => {
       const R = NEU.rhythm, S = R.state;
       if (!R.running) R.open();
-      R.startSong(0, false); S.tp = 100; S.stylePct = 100;
+      R.startSong(song, false); S.tp = 100; S.stylePct = 100;
       const b = R.breaks[0];
       window.jump(b - 0.65); window.jump(b + 0.05);
-      const log = [];
-      let casted = false;
-      for (let i = 0; i < 150; i++) {
-        const sp0 = R.songPos();
-        if (withCast && !casted && sp0 > b + 0.3) {
+      let casted = false, atCast = null;
+      for (let i = 0; i < 2000 && R.songPos() < b + 6; i++) {
+        if (withCast && !casted && R.songPos() > b + 0.3) {
           window.K('c'); window.K('c', false);
-          const open = R.cast.isOpen;
-          window.tick(30);                                           /* hold the strip open at quarter speed */
+          casted = R.cast.isOpen;
+          atCast = R.songPos();
+          window.tick(30);                                           /* the strip stays open at quarter speed */
           window.K('z'); window.K('z', false);
-          casted = open; if (!open) log.push(['nocast', S.mode, S.brk, S.castArmed, S.tp, R.running, sp0]);
-          /* resume at the same song position the no-cast run is at */
-          window.seek(sp0 + 0.5);
         }
         window.tick(1);
-        if (!withCast || casted) log.push([Math.round(R.songPos() * 1000), S.spawnN, S.hazards.length, S.telegraphs.length]);
-        if (R.songPos() > b + 4) break;
       }
-      return { casted, dbg: log.filter(l => l[0] === 'nocast'), mode: S.mode, stats: [S.tp, S.stylePct], rel: log.filter(l => l[0] >= Math.round((b + 1) * 1000)).slice(0, 40) };
-    }, withCast);
-    const plain = await run(false);
-    const cast = await run(true);
-    ok('C opens during active dodge and casts (50 TP spent; grazes may add a few back)', cast.casted && cast.stats[0] >= 50 && cast.stats[0] < 60, cast);
-    const same = JSON.stringify(plain.rel.map(l => [l[1], l[3]])) === JSON.stringify(cast.rel.map(l => [l[1], l[3]]));
-    ok('wave count and telegraph state match with and without a cast at the same song times', same && plain.rel.length > 5, { plain: plain.rel.slice(0, 5), cast: cast.rel.slice(0, 5) });
+      /* committed attack records: every stamp is absolute song time */
+      const recs = (R.soul().atk.recs || []).map(r => [r.kind, +r.tellAt.toFixed(3), +r.releaseAt.toFixed(3), +r.endsAt.toFixed(3)]);
+      return { casted, atCast, mode: S.mode, stats: [S.tp, S.stylePct], recs, spawned: S.windN };
+    }, [withCast, song]);
+    for (const song of [0, 1, 2]) {
+      const plain = await run(false, song);
+      const cast = await run(true, song);
+      ok(`song ${song + 1} box 1: C opens in the dodge and casts (50 TP spent; grazes may add a few back)`, cast.casted && cast.stats[0] >= 50 && cast.stats[0] < 60, cast);
+      ok(`song ${song + 1} box 1: same committed attacks (tell, release, end; within one tick) with and without a cast`, plain.recs.length > 0 && plain.recs.length === cast.recs.length && plain.recs.every((r, i) => r[0] === cast.recs[i][0] && r.slice(1).every((t, j) => Math.abs(t - cast.recs[i][j + 1]) < 0.02)), { plain: plain.recs, cast: cast.recs });
+    }
     ok('no page errors', errs.length === 0, errs);
     await ctx.close();
   }
