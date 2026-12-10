@@ -243,6 +243,7 @@
         if (typeof e.run === 'function') { e.run(sys); return; }
         sys.say(e.lines || ['it will not move yet.'], 'narr');
         sfx('locked');
+        if (NEU.juice) NEU.juice.hit('tick');
         return;
       }
       /* An exit that asks first (the prize corridor's trapdoor): the same
@@ -341,6 +342,7 @@
       if (NEU.save) { NEU.save.capture(); NEU.save.flush(); }
       sys.say(['saved.'], 'narr');
       sfx('tick');
+      if (NEU.juice) NEU.juice.hit('tick');
     },
     /* The save point breathes; it is the one thing in a room that is
        always glad to see you. */
@@ -376,6 +378,7 @@
       if (tboxOpen()) return;
       sys.say(e.lines || ['a wooden sign. nothing else.'], 'narr', e.textlessCue);
       sfx('tick');
+      if (NEU.juice) NEU.juice.hit('tick');
     },
     draw: function (g, e, d) { L().drawProp(g, 'signpost', null, d.sx, d.sy, d.S, d.now, 0); },
     drawPixi: function (root, e, d) { L().drawPropPixi(root, 'signpost', null, d.sx, d.sy, d.S, d.now, 0); },
@@ -407,6 +410,7 @@
          at, capped with a closing beat. Finished talks replay whole. */
       var lines = (at > 0 && at < total) ? base.slice(at).concat(e.close || ['...']) : base;
       sys.say(lines, who, e.textlessCue);
+      if (NEU.juice) NEU.juice.hit('tick');
       if (NEU.talkWatch) {
         var seen = at;
         NEU.talkWatch(function (i) {
@@ -478,7 +482,10 @@
     interactive: function () { return false; },
     promptable: function (e) { return !!e.push; },
     draw: function (g, e, d) {
-      var S = d.S, x = d.sx - 7 * S, y = d.sy - 15 * S;
+      /* drawX/drawY is a grid-space tween (engine tweenEnts): shift the sprite only */
+      var ox = e.drawX == null ? 0 : Math.round((e.drawX - e.x) * TILE * d.S);
+      var oy = e.drawY == null ? 0 : Math.round((e.drawY - e.y) * TILE * d.S);
+      var S = d.S, x = d.sx - 7 * S + ox, y = d.sy - 15 * S + oy;
       g.fillStyle = '#120F18'; g.fillRect(x - S, y - S, 16 * S, 16 * S);
       g.fillStyle = '#8A7E9C'; g.fillRect(x, y, 14 * S, 5 * S);           /* top */
       g.fillStyle = '#A89CBA'; g.fillRect(x, y, 14 * S, S);
