@@ -11,7 +11,10 @@
   type ChartNote = { t: number, end: number, lane: number, mine: boolean, kind?: string };
 
   function eventsForRound(round: number, timing: ChartTiming, notes: ChartNote[], seed = 0) {
-    var beat = 60 / timing.bpm[round];
+    /* songTiming() carries one scalar bpm; the legacy round timings carry one per section. */
+    var bpms: any = timing.bpm;
+    function bpmAt(i: number) { return (bpms && bpms.length > i ? bpms[i] : bpms && bpms.length ? bpms[bpms.length - 1] : bpms) || 0; }
+    var beat = 60 / (bpmAt(round) || 120);
     var p0 = -timing.intro - 4 * beat;
     var beats = [], calls = [], cues = [], items = [];
     var i: number, s: number, k: number, t: number;
@@ -27,7 +30,7 @@
       for (s = 0; s < timing.sections.length; s++) {
         var start = timing.sections[s];
         var end = timing.sections[s + 1] ?? songLen;
-        var sectionBeat = 60 / timing.bpm[Math.min(s, timing.bpm.length - 1)];
+        var sectionBeat = 60 / (bpmAt(s) || 120);
         for (k = 0; (t = start + k * sectionBeat) < end - 1e-6; k++) {
           beats.push({ t: t, barStart: k % 4 === 0, secStart: k === 0, sec: s });
         }
