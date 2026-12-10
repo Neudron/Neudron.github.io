@@ -747,7 +747,7 @@
     var tObj = gfx.text ? gfx.text(text, st) : new pixi.Text({ text: text, style: st });
     tObj.anchor.set(ax || 0, 0);
     tObj.position.set(x, y);
-    if (maxW && tObj.width > maxW) tObj.scale.x = maxW / tObj.width;
+    if (maxW && tObj.width > maxW) tObj.scale.x *= maxW / tObj.width;
     root.addChild(tObj);
     return tObj;
   }
