@@ -726,6 +726,39 @@ try {
   }
   ok('a fresh open after clearing song k opens song k+1', fresh.join() === '1,2,3', fresh);
   await songCtx.close();
+
+  /* Direct link: ?encounter=rhythm&song=N opens that song on a fresh save (practice), and a
+     practice clear writes no progress and never hands over the axe. Each page gets its own
+     context so localStorage really starts empty. */
+  const freshPage = async () => {
+    const c = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+    const p = await c.newPage();
+    p.on('pageerror', e => pageErrs.push(String(e.message || e)));
+    await p.addInitScript(() => { try { localStorage.clear(); } catch (e) {} });
+    return { c, p };
+  };
+  const linkSong = async (n) => {
+    const { c, p } = await freshPage();
+    await p.goto(srv.url + '/index.html?encounter=rhythm&song=' + n, { waitUntil: 'domcontentloaded' });
+    /* the direct link opens 300 ms after load; a loaded host can push that past 10 s */
+    await p.waitForFunction(() => window.NEU && NEU.rhythm && NEU.rhythm.running, null, { timeout: 45000 });
+    return { c, p, idx: await p.evaluate(() => NEU.rhythm.songIndex) };
+  };
+  const l1 = await linkSong(1), l2 = await linkSong(2);
+  ok('a fresh-save link song=1/2 opens song 1/2 instead of clamping to song 0', l1.idx === 1 && l2.idx === 2, { s1: l1.idx, s2: l2.idx });
+  const practice = await l2.p.evaluate(() => {
+    NEU.rhythm.clearSong('natural');
+    const cleared = NEU.merchantRewards.songsCleared();
+    const axeItem = !!(NEU.save && NEU.save.has && NEU.save.has('axe'));
+    const axeQuest = !!(NEU.quest && NEU.quest.has && NEU.quest.has('a4_axe'));
+    NEU.rhythm.close();
+    return { cleared, axeItem, axeQuest, afterCloseItem: !!(NEU.save && NEU.save.has && NEU.save.has('axe')),
+      afterCloseQuest: !!(NEU.quest && NEU.quest.has && NEU.quest.has('a4_axe')) };
+  });
+  ok('a practice clear of song 2 on a fresh save writes no progress and never hands over the axe',
+    practice.cleared === 0 && !practice.axeItem && !practice.axeQuest && !practice.afterCloseItem && !practice.afterCloseQuest, practice);
+  await l1.c.close(); await l2.c.close();
+
   ok('zero page errors in transport tests', pageErrs.length === 0, pageErrs);
 } finally {
   await browser.close();

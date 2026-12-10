@@ -151,17 +151,23 @@
     var base = NEU.save && NEU.save.flag ? +NEU.save.flag('rhythm_seed') : 0;
     return isFinite(base) ? base : 0;
   }
+  var muteSet = -1;
   function ensureGain(a) {
     if (!masterGain || masterGain._ctx !== a) {
       masterGain = a.createGain();
       masterGain._ctx = a;
       masterGain.connect(a.destination);
+      muteSet = -1;
     }
     syncMute();
   }
+  /* setValueAtTime every frame is a needless audio-thread call: only write on a real change */
   function syncMute() {
     if (!actx || !masterGain) return;
-    masterGain.gain.setValueAtTime((NEU.settings && NEU.settings.muted) ? 0 : 0.35, actx.currentTime);
+    var v = (NEU.settings && NEU.settings.muted) ? 0 : 0.35;
+    if (muteSet === v) return;
+    muteSet = v;
+    masterGain.gain.setValueAtTime(v, actx.currentTime);
   }
   function audio() {
     if (!actx) {
@@ -186,12 +192,16 @@
     }
     return actx;
   }
-  /* Validated getOutputTimestamp anchor with paired (currentTime, performance.now) fallback */
+  /* Validated getOutputTimestamp anchor with paired (currentTime, performance.now) fallback.
+     One read per frame timestamp: the same stamped instant answers songPos and judgePos. */
+  var ctxMemoPerf = -1, ctxMemoCt = -1, ctxMemoVal = 0;
   function ctxAt(perfMs?) {
     var a = audio();
     var ct = a.currentTime;
     var given = typeof perfMs === 'number' && isFinite(perfMs) && perfMs > 0;
     if (!given) perfMs = performance.now(); /* unstamped callers still ride the output anchor */
+    if (perfMs === ctxMemoPerf && ct === ctxMemoCt) return ctxMemoVal;
+    var out;
     try {
       if (typeof a.getOutputTimestamp === 'function') {
         var tsOut = a.getOutputTimestamp();
@@ -201,18 +211,20 @@
           var ageMs = pNow - tsOut.performanceTime;
           var estNow = tsOut.contextTime + ageMs / 1000;
           if (Math.abs(ageMs) <= 250 && tsOut.contextTime <= ct && estNow <= ct + 0.02) {
-            return tsOut.contextTime + (perfMs - tsOut.performanceTime) / 1000;
+            out = tsOut.contextTime + (perfMs - tsOut.performanceTime) / 1000;
+            ctxMemoPerf = perfMs; ctxMemoCt = ct; ctxMemoVal = out; return out;
           }
         }
       }
     } catch (e0) {}
-    if (!given) { syncCtx = ct; syncPerf = performance.now(); return ct; }
-    if (ct === syncCtx) return ct;
+    if (!given) { syncCtx = ct; syncPerf = performance.now(); out = ct; ctxMemoPerf = perfMs; ctxMemoCt = ct; ctxMemoVal = out; return out; }
+    if (ct === syncCtx) { ctxMemoPerf = perfMs; ctxMemoCt = ct; ctxMemoVal = ct; return ct; }
     var pNow2 = performance.now();
     var d = (perfMs - pNow2) / 1000;
     syncCtx = ct; syncPerf = pNow2;
-    if (!isFinite(d) || Math.abs(d) > 0.05 || d < -0.02) return ct;
-    return ct + d;
+    out = (!isFinite(d) || Math.abs(d) > 0.05 || d < -0.02) ? ct : ct + d;
+    ctxMemoPerf = perfMs; ctxMemoCt = ct; ctxMemoVal = out;
+    return out;
   }
   function now(perfMs?) { return ctxAt(perfMs); }
   /* Signed calibration offset (applied once to judgements/holds/misses; songPos stays uncalibrated) */
@@ -229,6 +241,7 @@
     return songPosAt(ct);
   }
   function setAnchor(ctxStart, songStart, rate, keep?) {
+    dirtyGeom(); ctxMemoPerf = -1;
     anchor = { ctxStart: ctxStart, songStart: songStart, rate: rate };
     anchors = keep ? anchors.concat(anchor).slice(-8) : [anchor];
   }
@@ -255,6 +268,7 @@
     r = +r;
     if (!(r > 0) || !isFinite(r) || r === songRate) return songRate;
     songRate = r;
+    dirtyGeom(); ctxMemoPerf = -1;
     if (!actx || !running || !unlocked || !loopSrc || holdReasons.size > 0 || S.paused) return songRate;
     var T = actx.currentTime;
     try { loopSrc.playbackRate.setValueAtTime(r, resumePlayAt >= 0 && T < resumePlayAt ? resumePlayAt : T); } catch (e) {}
@@ -408,6 +422,7 @@
   }
   function startScore(fromSp, leadSec?) {
     var gen = transportGen;
+    dirtyGeom(); ctxMemoPerf = -1;
     stopScore();
     try {
       var a = audio();
@@ -472,6 +487,7 @@
      fight, which opens with the mic intro. Everything per-attempt resets here; only the cleared
      count outlives it. */
   function startSong(index, lead?) {
+    dirtyGeom();
     transportGen++; attempt++;
     round = Math.max(0, Math.min(SONGS.length - 1, index | 0));
     applySong(round);
@@ -509,16 +525,19 @@
   }
   /* cause: 'natural' (authored end reached and the last window resolved) or 'overcharge' (500% style).
      Either way the current song only clears, once, and the terminal state is the same. */
+  var practice = false;
   function clearSong(cause) {
     if (songDone || !running) return false;
     songDone = { song: round, cause: cause === 'overcharge' ? 'overcharge' : 'natural', at: performance.now() };
-    /* persist before anything can be interrupted: reload resumes the first uncleared required song */
-    if (round < 3 && NEU.merchantRewards) NEU.merchantRewards.markSongCleared(round);
+    /* persist before anything can be interrupted: reload resumes the first uncleared required song.
+       A song a link opened ahead of progress is practice and writes nothing */
+    var inOrder = !practice;
+    if (round < 3 && inOrder && NEU.merchantRewards) NEU.merchantRewards.markSongCleared(round);
     /* the encore: a scored clear settles the receipt once; FREE PLAY writes nothing */
     if (round === 3 && NEU.merchantRewards) {
       S.settled = NEU.merchantRewards.settleEncore({ tier: NEU.diff && NEU.diff.list ? NEU.diff.list()[tierIndex()] : 'medium', peakStylePct: S.peakStyle, scored: playMode !== 'free' });
     }
-    handoverDue = round === 2;               /* the third required song settles the axe hand-over on leave */
+    handoverDue = round === 2 && inOrder;    /* the third required song settles the axe hand-over on leave */
     win();
     return true;
   }
@@ -869,6 +888,7 @@
     if (raf && window.cancelAnimationFrame) cancelAnimationFrame(raf);
     raf = requestAnimationFrame(step);
   }
+  var idleDrawKey = '';
   function step(ts) {
     if (!running) return;
     if (!NEU.kernel) requestAnimationFrame(step);
@@ -883,8 +903,12 @@
     if (S.paused || holdReasons.size > 0 || !unlocked) {
       /* a pause, blur or settings hold drops the strip free; only the hit-stop hold keeps it */
       if (S.cast && (S.paused || holdReasons.size > (holdReasons.has('leave') ? 1 : 0))) closeCast(false);
-      draw(songPos(ts)); return;
+      /* the held frame does not change: redraw once, not 60 times a second */
+      var spHold = songPos(ts), idleKey = spHold + '|' + holdReasons.size + '|' + (S.paused ? 1 : 0);
+      if (idleKey !== idleDrawKey) { idleDrawKey = idleKey; draw(spHold, ts); }
+      return;
     }
+    idleDrawKey = '';
     var sp = songPos(ts), jsp = judgePos(ts);
     castStep(sp);
     S.countdown = countLabel(sp);
@@ -894,7 +918,7 @@
         S.mode = 'intro'; S.brk = '';
         S.introT = sp + 4 * beatLen(sp) + INTRO;
         fxSync('intro', sp, S.introT);
-        draw(sp);
+        draw(sp, ts);
         return;
       }
       introOn = false;
@@ -905,7 +929,7 @@
     if (bp) {
       runBreak(sp, bp);
       if (S.stylePct <= 0) { lose(); return; }
-      draw(sp);
+      draw(sp, ts);
       return;
     }
     S.mode = 'chart'; S.brk = ''; S.brkI = -1;
@@ -938,7 +962,7 @@
 
     if (S.stylePct <= 0) { lose(); return; }
     if (sp >= SONG && notes.every(function (n) { return n.done; })) { clearSong('natural'); return; }
-    draw(sp);
+    draw(sp, ts);
   }
   /* Song says which window it is in and how long it has run; the animator
      catches up to that on entry, then follows songPos deltas (a hit-stop or a
@@ -1736,7 +1760,7 @@
     if (msg && !msgCentered) placeMsg(false);
   }
   /* layout() clears the canvas: redraw held frames (paused or finished) with updated projection */
-  addEventListener('resize', function () { layout(); if (!wrap.hidden && (!running || S.paused)) draw(songPos()); });
+  addEventListener('resize', function () { dirtyGeom(); layout(); if (!wrap.hidden && (!running || S.paused)) draw(songPos()); });
 
   /* The arrows are our own pixel art (Funkin's are not licensed), built
      once into a 4x4 sheet of 17px cells: a 15px arrow and its ink outline.
@@ -1801,7 +1825,14 @@
      P = clamp(floor(h / 180), 3, 6) for stage, actors, receptors, rim corners, HUD.
      C = max(2, round(2 * boxScale)) for hazards, heart, telegraphs, impacts. */
   function floor4(v) { return Math.floor(v / 4) * 4; }
+  /* One geometry object per layout: every painter reads the same anchors, and the cache is
+     keyed on what can move them (viewport, song, tier) plus explicit dirtyGeom() from the
+     transport and resize paths, so a mid-frame re-seek never reads stale K/Kd. */
+  var geomCache: any = null;
+  function dirtyGeom() { geomCache = null; }
   function geom() {
+    var gw = innerWidth, gh = innerHeight, gr = round, gt = tierIndex();
+    if (geomCache && geomCache.gw === gw && geomCache.gh === gh && geomCache.gr === gr && geomCache.gt === gt) return geomCache;
     /* Design surface 1280x720, centred, scaled by k. Every anchor is the design anchor x k; sprites keep an
        integer pitch P (~4k), so receptor pitch is 17P and the box side is floor4(392k). */
     var w = innerWidth, h = innerHeight, tall = h > w;
@@ -1837,7 +1868,8 @@
     var popX = X(1140), popY = Y(146);
     var chestX = who[1], chestY = playerY - 22 * P;
 
-    return {
+    geomCache = {
+      gw: gw, gh: gh, gr: gr, gt: gt,
       w: w, h: h, P: P, C: C, k: k, ox: ox, oy: oy, s: P, hs: P, pitch: pitch, pitchH: pitch,
       colLeft: colLeft, colRight: colRight, noteStartY: noteStartY,
       hisX: who[0] - 2 * pitch, hisY: strumY, mineX: mineX, cx: who[1], strumY: strumY,
@@ -1852,11 +1884,14 @@
       K: (h - strumY) / approachS(round, tierIndex()),
       Kd: (strumY + N * P) / approachS(round, tierIndex())
     };
+    return geomCache;
   }
 
+  var lastFontCtx: any = null, lastFont = '';
   function text(str, x, y, size, col, align?) {
     var rx = Math.round(x), ry = Math.round(y), sz = Math.round(size);
-    ctx.font = sz + 'px "Determination Mono","Determination Sans","Pixelify Sans",monospace';
+    var f = sz + 'px "Determination Mono","Determination Sans","Pixelify Sans",monospace';
+    if (ctx !== lastFontCtx || f !== lastFont) { ctx.font = f; lastFontCtx = ctx; lastFont = f; }
     ctx.textAlign = align || 'center'; ctx.textBaseline = 'middle';
     var o = sz >= 48 ? 4 : 2;
     ctx.fillStyle = INK;
@@ -2818,7 +2853,8 @@
     if (!str) return;
     var fs = Math.round(17 * k * textScale()), innerW = w - 2 * taper - 2 * bw - Math.round(8 * k), lines, lh;
     for (;;) {
-      ctx.font = fs + 'px "Determination Mono","Determination Sans","Pixelify Sans",monospace';
+      var ff = fs + 'px "Determination Mono","Determination Sans","Pixelify Sans",monospace';
+      ctx.font = ff; lastFontCtx = ctx; lastFont = ff;
       var words = str.split(' '), cur = '';
       lines = [];
       for (var wi = 0; wi < words.length; wi++) {
@@ -2963,7 +2999,7 @@
     pixiTxtCache.forEach(function (entry) { if (entry && entry.texture) entry.texture.destroy(true); });
     pixiTxtCache.clear();
   }
-  function drawPixi(sp) {
+  function drawPixi(sp, perfMs?) {
     var gfx = NEU.gfx, pixi = gfx.pixi, root = gfx.root('rhythm'), old = ctx;
     var stack = [], pathOps = [], curX = 0, curY = 0, batchG = null, batchParent = null;
     root.removeChildren().forEach(function (child) { child.destroy({ children: true }); });
@@ -3037,7 +3073,7 @@
           .stroke({ color: paint.strokeStyle, width: paint.lineWidth, alpha: paint.globalAlpha, join: paint.lineJoin || 'miter' });
         pixiParent.addChild(shape);
       },
-      beginPath: function () { pathOps = []; },
+      beginPath: function () { pathOps.length = 0; },
       moveTo: function (x, y) { pathOps.push({ op: 'M', x: x, y: y }); curX = x; curY = y; },
       lineTo: function (x, y) { pathOps.push({ op: 'L', x: x, y: y }); curX = x; curY = y; },
       closePath: function () { pathOps.push({ op: 'Z' }); },
@@ -3143,13 +3179,13 @@
     };
     ctx = paint;
     pixiActive = true;
-    try { drawCanvas(sp); } finally { pixiActive = false; pixiParent = null; pixiFlush(); ctx = old; }
+    try { drawCanvas(sp, perfMs); } finally { pixiActive = false; pixiParent = null; pixiFlush(); ctx = old; }
     gfx.present('rhythm', cv);
   }
-  function draw(sp) {
+  function draw(sp, perfMs?) {
     if (!ctx) return;
     if (!NEU.gfx) return;
-    drawPixi(sp);
+    drawPixi(sp, perfMs);
   }
   var HEART_7 = [
     '.##.##.',
@@ -3199,8 +3235,8 @@
     var v = S.breakView;
     return clamp01(S.boxA > 0 ? S.boxA : v && v.phase === 'dodge' ? 1 : 0);
   }
-  function drawCanvas(sp) {
-    var g = geom(), t = now(), P = g.P, half = (N * P) >> 1;
+  function drawCanvas(sp, perfMs?) {
+    var g = geom(), t = now(perfMs), P = g.P, half = (N * P) >> 1;
     var recY = g.strumY + half;
     var downbeatLit = isBarDownbeat(sp);
     var bu = boxReveal();
@@ -3480,6 +3516,8 @@
     if (msg) { msg.hidden = true; placeMsg(false); }
     layout();
     var first = opts && typeof opts.song === 'number' ? opts.song : clearedCount();
+    /* a link that opens past progress is practice until this stall closes */
+    practice = first > clearedCount() && first < 3;
     playMode = opts && opts.mode === 'free' && first === 3 ? 'free' : 'score';
     S.paused = false; releaseTransport();
     won = false;
