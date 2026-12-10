@@ -3516,8 +3516,9 @@
     if (msg) { msg.hidden = true; placeMsg(false); }
     layout();
     var first = opts && typeof opts.song === 'number' ? opts.song : clearedCount();
-    /* songs 0..2 may open ahead (practice); the encore never skips ahead of the three clears */
-    if (first > 2) first = Math.min(first, clearedCount());
+    /* a shared link may open songs 0..2 ahead (practice) but never skips ahead to the encore;
+       the merchant and tools open song 3 directly */
+    if (opts && opts.link && first > 2) first = Math.min(first, clearedCount());
     /* a link that opens past progress is practice until this stall closes */
     practice = first > clearedCount() && first < 3;
     playMode = opts && opts.mode === 'free' && first === 3 ? 'free' : 'score';

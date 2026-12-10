@@ -608,7 +608,7 @@
     setTimeout(function () {
       var e = (window as any).NEU && (window as any).NEU[m[1]];
       /* e may still be the prelude stub (no cleared()), so rhythm.open clamps the encore itself */
-      if (e && e.open) e.open(m[2] ? { song: +m[2] } : undefined);
+      if (e && e.open) e.open(m[2] ? { song: +m[2], link: true } : undefined);
     }, 300);
   });
 })();
