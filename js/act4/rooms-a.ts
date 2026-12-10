@@ -270,16 +270,6 @@
      puts a hooded figure on the cold campfire; they have no face,
      only two pale eyes, and one line about a painting. The list is a
      getter so the flag is read on each visit, not at load. */
-  /* the root across the gap north of the campfire: it wants the axe, nothing else */
-  function rootChop(c) {
-    if (!c.has('axe')) {
-      say(c, ['a root has grown across a gap in the trees.', 'it is thicker than your arm. something sharp would do.']);
-      return;
-    }
-    c.flag('a1_root', 1);
-    if (NEU.juice && NEU.juice.hit) NEU.juice.hit('medium');
-    say(c, ['you put the axe through the root. it gives.', 'behind it, a gap just wide enough.']);
-  }
   function a1Entities() {
     var list: any = woodsLook(13).concat([
       { t: 'save', x: 6, y: 5 },
@@ -287,7 +277,7 @@
         lines: ['a signpost. the writing has run.',
                 'you can make out one word. "ahead".'] } as any,
       { t: 'exit', x: 23, y: 7, to: 'a2_path', spawn: 'west', style: 'tunnel' } as any,
-      { t: 'exit', x: 14, y: 2, to: 'a1_hollow', spawn: 'south', style: 'tunnel', locked: 'a1_root', run: rootChop } as any,
+      { t: 'exit', x: 14, y: 2, to: 'a1_hollow', spawn: 'south', style: 'tunnel' } as any,
       P('moon', 10, 7),
       P('campfire', 13, 4, { solid: true }),
       P('lantern', 12, 6, { solid: true }), P('lantern', 16, 8, { solid: true }), P('lantern', 20, 5),
@@ -966,8 +956,8 @@
      (roots have come in through the wall after you); north, the stairs
      down to the hall at the back (barred until the dark room is lit);
      west, the gate from the dark room (barred from that side too);
-     south, nothing — until the ashes go in and the fire door opens in
-     the south wall. The altar stands on its plinth in the middle of an
+     south, the fire door in the south wall, open from the start.
+     The altar stands on its plinth in the middle of an
      old ash circle, ringed with candles; the lit path is a cross through
      it. Show the doors you did not earn: all four are visible from the
      moment you walk in. The second mushroom grows out of a crack in the
@@ -1017,13 +1007,9 @@
       { t: 'brazier', x: 14, y: 2, n: 2, lit: true },
       { t: 'npc', x: 8, y: 10, colour: '#E4C46A', look: 'stone', run: b7Coins } as any,
       { t: 'save', x: 4, y: 10 },
-      { t: 'altar', x: 11, y: 7, needs: 'ashes', gives: 'firedoor', skin: 'altar', solid: true,
+      { t: 'altar', x: 11, y: 7, skin: 'altar', solid: true,
         empty: ['a stone bowl on a stone plinth.',
-                'there is a ring of ash in it that has been there long enough to be part of the stone.',
-                'it wants more. it is fairly clear about that.'],
-        lines: ['you tip the ashes in.',
-                'the bowl takes them without a sound, which is worse than a sound.',
-                'a door opens in the south wall. it is on fire. it does not seem bothered.'] } as any,
+                'there is a ring of ash in it that has been there long enough to be part of the stone.'] } as any,
       { t: 'npc', x: 19, y: 10, colour: '#C4705F', mush: 'mush2', sheet: 'mushroom',
         run: function (c) { NEU.chop && NEU.chop(c, 'mush2'); } } as any,
       { t: 'exit', x: 22, y: 6, to: 'a_woods', spawn: 'altar', style: 'arch', via: 'slide' } as any,
@@ -1031,12 +1017,10 @@
          Open from the start (see trapState). */
       { t: 'exit', x: 11, y: 3, to: 'b8_arena', spawn: 'drop', style: 'hatch', walk: false, label: 'seal' },
       { t: 'exit', x: 0, y: 6, to: 'b6_dark', spawn: 'east', style: 'door' } as any,
-      /* The fire door. It does not exist until the ashes go in, and it
-         is drawn burning so it cannot be mistaken for the other
-         exits in a room that already has three. */
-      { t: 'exit', x: 11, y: 12, to: 'd1_street', spawn: 'fire', locked: 'firedoor',
-        sheet: 'firedoor', style: 'portal', via: 'portal:fire',
-        lines: ['the south wall is a wall.'] },
+      /* The fire door. Open from the start, drawn burning so it cannot
+         be mistaken for the other exits in a room that already has three. */
+      { t: 'exit', x: 11, y: 12, to: 'd1_street', spawn: 'fire',
+        sheet: 'firedoor', style: 'portal', via: 'portal:fire' },
       Q('candles', 9, 5, { solid: true }), Q('candles', 13, 5, { solid: true, seed: 1 }),
       Q('candles', 9, 8, { solid: true, seed: 1 }), Q('candles', 13, 8, { solid: true }),
       Q('candelabra', 6, 4, { solid: true }), Q('candelabra', 16, 4, { solid: true }),
@@ -1171,8 +1155,8 @@
     } else c.say(['it will not open yet.'], 'narr');
   }
 
-  /* ══ A1 hollow — the root room ══════════════════════════════════
-     Behind the root north of the campfire: a small cave. Its far door
+  /* ══ A1 hollow ══════════════════════════════════════════════════
+     North of the campfire, through the tunnel arch: a small cave. Its far door
      into the deep woods is open, and what was left in the dirt is a press
      away (the claim keeps the flag the old stone puzzle used). */
   E.register('a1_hollow', {

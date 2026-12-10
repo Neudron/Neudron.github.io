@@ -566,8 +566,8 @@
           W(g, o, S, ex, ey, 1, 1, k & 1 ? '#FF8A3A' : '#E8C47A');
         }
       }
-      /* once the ashes are in, the circle smoulders */
-      if (!flagged('firedoor') || still()) return;
+      /* the circle smoulders */
+      if (still()) return;
       var cx = 11 * T + 8, cy = 7 * T + 2, now = d.now;
       for (var i = 0; i < 10; i++) {
         var a = (now / 4000 + i / 10) * Math.PI * 2;
