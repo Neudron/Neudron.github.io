@@ -2192,7 +2192,8 @@ html.rm .errline { animation: none; }
    pointer (--pointer-x/y, --rotate-x/y, --background-x/y,
    --card-opacity ...); with no pointer they fall back to a resting
    card with the foil hidden. */
-.gallery { --gal-purple: #8b5cf6; --gal-w: clamp(180px, 26vw, 300px); }
+.gallery { scroll-margin-top: 64px; /* a #gallery jump lands the heading clear of the fixed corner controls */
+  --gal-purple: #8b5cf6; --gal-w: clamp(180px, 26vw, 300px); }
 .gal { position: relative; outline-offset: 12px; }
 .gal__track {
   position: relative;
@@ -2228,7 +2229,15 @@ html.rm .errline { animation: none; }
   background: var(--ink);
   box-shadow: 0 18px 40px -14px rgba(0,0,0,.7), 0 0 0 1px rgba(255,255,255,.08);
 }
-.holo__face img { display: block; width: 100%; height: 100%; object-fit: cover; user-select: none; }
+.holo__face img {
+  display: block; width: 100%; height: 100%; object-fit: cover; user-select: none;
+  /* the picture slides a few px against the card edge: reads as depth */
+  transition: transform .9s var(--bounce);
+}
+.holo.is-hot .holo__face img {
+  transform: scale(1.04) translate(calc((var(--pointer-from-left, .5) - .5) * -8px), calc((var(--pointer-from-top, .5) - .5) * -8px));
+  transition: transform .12s ease-out;
+}
 
 .holo__shine, .holo__glare { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .4s ease; }
 .gal__slide[data-pos="0"] .holo__shine { opacity: calc(var(--card-opacity, 0) * .75); }
@@ -2280,9 +2289,9 @@ html.rm .errline { animation: none; }
 .gal__dot[aria-current="true"] { background: var(--gal-purple); transform: scale(1.35); }
 
 /* calm motion: no tilt, no sliding — a still card with a faint fixed foil */
-html.rm .gal__slide, html.rm .holo, html.rm .holo__shine, html.rm .holo__glare { transition: none; }
+html.rm .gal__slide, html.rm .holo, html.rm .holo__face img, html.rm .holo__shine, html.rm .holo__glare { transition: none; }
 html.rm .gal__slide[data-pos="0"] .holo__shine { opacity: .22; }
 @media (prefers-reduced-motion: reduce) {
-  .gal__slide, .holo, .holo__shine, .holo__glare { transition: none; }
+  .gal__slide, .holo, .holo__face img, .holo__shine, .holo__glare { transition: none; }
   .gal__slide[data-pos="0"] .holo__shine { opacity: .22; }
 }
