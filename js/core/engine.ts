@@ -1168,8 +1168,8 @@
       if (cv) touchChunk(k);
       else if (made < 1) { if (needChunk(cx, cy)) made++; }
     }
-    /* prewarm exactly one chunk per frame, one camera-width outside the view */
-    for (cy = pre.y0; cy <= pre.y1 && !prewarmed; cy++) for (cx = pre.x0; cx <= pre.x1 && !prewarmed; cx++) {
+    /* prewarm exactly one chunk per frame, one camera-width outside the view (shares the bake budget above) */
+    for (cy = pre.y0; cy <= pre.y1 && !prewarmed && made < 1; cy++) for (cx = pre.x0; cx <= pre.x1 && !prewarmed && made < 1; cx++) {
       k = chunkKey(cx, cy);
       if (!visibleKeys[k] && !chunks[k]) { needChunk(cx, cy); prewarmed = true; }
     }
