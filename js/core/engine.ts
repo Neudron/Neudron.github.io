@@ -1836,7 +1836,11 @@
   });
 
   /* ── talking ──────────────────────────────────────────────────── */
-  function say(lines, who, cue?) { if (NEU.talk) NEU.talk(lines, who, cue); }
+  /* any kind's lines may be a function of (save, quest), as npcs' are (b6's plaque sign) */
+  function say(lines, who, cue?) {
+    if (typeof lines === 'function') lines = lines(NEU.save, NEU.quest);
+    if (NEU.talk) NEU.talk(lines, who, cue);
+  }
   function flag(k, v) { return NEU.save ? NEU.save.flag(k, v) : null; }
 
   /* ── open / close ─────────────────────────────────────────────── */
