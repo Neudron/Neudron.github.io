@@ -476,6 +476,29 @@
     }
   });
 
+  /* ── cached-texture Pixi draws ────────────────────────────────────
+     The canvas draw renders once into a small offscreen at unit scale
+     (keyed by variant), then every frame is one scaled Sprite. The
+     block's drawX/drawY tween is sprite position only, never baked. */
+  var kindTexCache = {};
+  function kindDrawPixi(root, d, key, W, H, ax, ay, shiftX, shiftY, drawFn) {
+    var gfx = NEU.gfx, lk = L();
+    if (!gfx || !gfx.pixi || !lk || !lk.pxTexture) return false;
+    var cv = kindTexCache[key];
+    if (!cv) {
+      cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+      var g = cv.getContext && cv.getContext('2d');
+      if (!g) return false;
+      drawFn(g);
+      kindTexCache[key] = cv;
+    }
+    var sp = new gfx.pixi.Sprite(lk.pxTexture(gfx, 'engine/kind/', cv, false));
+    sp.position.set(Math.round(d.sx - ax * d.S + shiftX), Math.round(d.sy - ay * d.S + shiftY));
+    sp.width = W * d.S; sp.height = H * d.S;
+    root.addChild(sp);
+    return true;
+  }
+
   /* ── block ────────────────────────────────────────────────────────── */
   kind('block', {
     /* pressing e against a block goes through tryPush, not fire */
@@ -494,6 +517,16 @@
       g.fillStyle = '#6A5E7C'; g.fillRect(x + 2 * S, y + 7 * S, 10 * S, S);
       g.fillStyle = '#2E2638'; g.fillRect(x + 6 * S, y + 8 * S, 2 * S, 3 * S);
     },
+    drawPixi: function (root, e, d) {
+      var ox = e.drawX == null ? 0 : Math.round((e.drawX - e.x) * TILE * d.S);
+      var oy = e.drawY == null ? 0 : Math.round((e.drawY - e.y) * TILE * d.S);
+      var ok = kindDrawPixi(root, d, 'block', 32, 32, 16, 32, ox, oy, function (g) {
+        var kx = e.drawX, ky = e.drawY; e.drawX = null; e.drawY = null;
+        K['block'].draw(g, e, { S: 1, sx: 16, sy: 32, now: d.now });
+        e.drawX = kx; e.drawY = ky;
+      });
+      if (!ok) K['block'].draw(L().pixiContext(root, { prefix: 'engine/' }), e, d);
+    },
     width: function () { return 15; }
   });
 
@@ -510,6 +543,13 @@
       g.fillStyle = lit ? '#3E8A4E' : '#3A3448'; g.fillRect(x, y, 12 * S, 6 * S);
       g.fillStyle = lit ? '#7BE38A' : '#5E567A';
       g.fillRect(x + 2 * S, y + 2 * S, 8 * S, S); g.fillRect(x + 5 * S, y + S, 2 * S, 4 * S);
+    },
+    drawPixi: function (root, e, d) {
+      var lit = !!(d.entHere && d.entHere(e.x, e.y, 'block')) || !!e.armed;
+      var ok = kindDrawPixi(root, d, lit ? 'plate-lit' : 'plate-unlit', 28, 24, 14, 24, 0, 0, function (g) {
+        K['plate'].draw(g, e, { S: 1, sx: 14, sy: 24, now: d.now, entHere: function () { return lit ? {} : null; } });
+      });
+      if (!ok) K['plate'].draw(L().pixiContext(root, { prefix: 'engine/' }), e, d);
     },
     light: function (e, d) {
       return (d && (d.entHere(e.x, e.y, 'block') || e.armed)) ? { r: 20, col: '#7BE38A', glow: 0.2 } : null;
@@ -531,6 +571,16 @@
       g.fillStyle = '#E4602A'; g.fillRect(x - 3 * S, y - (12 + w) * S, 6 * S, (4 + w) * S);
       g.fillStyle = '#FFB347'; g.fillRect(x - 2 * S, y - (14 + w) * S, 4 * S, (5 + w) * S);
       g.fillStyle = '#FFF2C4'; g.fillRect(x - S, y - (12 + w) * S, 2 * S, 3 * S);
+    },
+    drawPixi: function (root, e, d) {
+      var on = !!e.lit;
+      var wph = on ? (L().reduced ? 0 : (((d.now || 0) / 90) | 0) % 3) : -1;
+      var ok = kindDrawPixi(root, d, on ? 'brazier-lit' + wph : 'brazier-unlit', 32, 32, 16, 32, 0, 0, function (g) {
+        var keepLit = e.lit; e.lit = on;
+        K['brazier'].draw(g, e, { S: 1, sx: 16, sy: 32, now: on ? wph * 90 : 0 });
+        e.lit = keepLit;
+      });
+      if (!ok) K['brazier'].draw(L().pixiContext(root, { prefix: 'engine/' }), e, d);
     },
     width: function () { return 10; },
     light: function (e) { return e.lit ? { r: 66, col: '#FFB347', glow: 0.26, flicker: true } : null; }

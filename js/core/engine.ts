@@ -78,13 +78,25 @@
     t.source.scaleMode = 'nearest';
     return t;
   }
+  /* Glow sprites pool by light index in engine-look; detach them before
+     destroying a frame tree so the pooled objects survive the rebuild. */
+  function detachPooledGlow(node) {
+    if (!node) return;
+    if (node.__glowPooled) { if (node.removeFromParent) node.removeFromParent(); return; }
+    var ch = node.children ? node.children.slice() : [];
+    for (var i = 0; i < ch.length; i++) detachPooledGlow(ch[i]);
+  }
+  function destroyRootChildren(root) {
+    var removed = root.removeChildren();
+    for (var i = 0; i < removed.length; i++) { detachPooledGlow(removed[i]); removed[i].destroy({ children: true }); }
+  }
   /* Last frame's sprites still point at these textures; empty the root first (a destroyed
      source crashes the next render, e.g. a scene mounting over us). Chunk eviction happens
      mid-draw, so it keeps the root. */
   function dropRoomTex(key?, keepRoot?) {
     var g = NEU.gfx;
     if (!g) return;
-    if (!keepRoot) g.root('engine').removeChildren().forEach(function (c) { c.destroy({ children: true }); });
+    if (!keepRoot) destroyRootChildren(g.root('engine'));
     g.release(key ? 'engine/room/' + key : 'engine/room');
   }
 
@@ -120,6 +132,22 @@
      land, spawn, save or area hook ever keys off a chunk coordinate. */
   var CHUNK_TILES = 32, CHUNK_PX = 512, CHUNK_BUDGET = 24 * 1024 * 1024;
   var chunks = {}, chunkOrder = [], chunkBytes = 0, chunkRoom = null, chunked = false;
+  /* Baked small-room layers share the chunks' 24 MiB byte budget (LRU):
+     an evicted layer re-bakes on its next visit, exactly like a chunk. */
+  var layerOrder = [], layerBytes = 0;
+  function layerSize(cv) { return cv ? cv.width * cv.height * 4 : 0; }
+  function touchLayer(id) { var i = layerOrder.indexOf(id); if (i >= 0) layerOrder.splice(i, 1); layerOrder.push(id); }
+  function dropLayer(id) {
+    var cv = layers[id]; if (!cv) return;
+    layerBytes -= layerSize(cv); if (layerBytes < 0) layerBytes = 0;
+    delete layers[id];
+    var i = layerOrder.indexOf(id); if (i >= 0) layerOrder.splice(i, 1);
+  }
+  function evictLayers() {
+    while (layerBytes > CHUNK_BUDGET && layerOrder.length > 1) {
+      var id = layerOrder[0]; dropLayer(id); dropRoomTex('layer/' + id);
+    }
+  }
   var visibleKeys = {};
   var timers = [];                     // api.later — die with the visit
   var promptFor = null, promptT = 0, clock = 0;
@@ -149,7 +177,7 @@
     def.h = def.grid.length;
     def.w = def.grid.reduce(function (m, r) { return Math.max(m, r.length); }, 0);
     rooms[id] = def;
-    delete layers[id];
+    dropLayer(id);
     dropRoomTex('layer/' + id);
     if (chunkRoom === id) resetChunks(null);
     return def;
@@ -1121,7 +1149,7 @@
       k = chunkKey(cx, cy); visibleKeys[k] = 1;
       cv = chunks[k];
       if (cv) touchChunk(k);
-      else if (made < 3) { if (needChunk(cx, cy)) made++; }
+      else if (made < 1) { if (needChunk(cx, cy)) made++; }
     }
     /* prewarm exactly one chunk per frame, one camera-width outside the view */
     for (cy = pre.y0; cy <= pre.y1 && !prewarmed; cy++) for (cx = pre.x0; cx <= pre.x1 && !prewarmed; cx++) {
@@ -1144,6 +1172,7 @@
     var L = look();
     return { chunked: chunked, size: CHUNK_PX, tiles: CHUNK_TILES, count: chunkOrder.length,
       bytes: chunkBytes, budget: CHUNK_BUDGET, room: chunkRoom, visible: Object.keys(visibleKeys).length,
+      layers: Object.keys(layers).length, layerBytes: layerBytes, layerBudget: CHUNK_BUDGET,
       alloc: L && L.allocStats ? { made: L.allocStats.made, over: L.allocStats.over, maxSide: L.allocStats.maxSide } : null };
   }
   function bake() {
@@ -1158,8 +1187,13 @@
     }
     chunked = false;
     if (chunkOrder.length) resetChunks(null);
-    if (layers[room.id]) return;
+    if (layers[room.id]) { touchLayer(room.id); return; }
+    /* An opaque floor kind paints over the whole room, so the baked
+       layer beneath it is never seen: skip the bake (entry hitch). */
+    var K0 = kinds();
+    if (K0 && floorHidesLayer(K0)) return;
     try { layers[room.id] = L.bakeRoom(room, ts, room.tileset); } catch (e) { layers[room.id] = null; }
+    if (layers[room.id]) { layerBytes += layerSize(layers[room.id]); touchLayer(room.id); evictLayers(); }
   }
 
   /* ── camera ───────────────────────────────────────────────────── */
@@ -1498,11 +1532,19 @@
   /* Pixi frame: paints into gfx.root('engine') and presents once at the end. */
   function draw(now) {
     var w = innerWidth, h = innerHeight;
-    if (!pixiOn()) return;
+    if (!pixiOn()) {
+      /* Running without Pixi/WebGL: one honest line, not a black screen. */
+      if (running && ctx) {
+        ctx.fillStyle = '#050507'; ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = '#E8E0C8'; ctx.font = '16px monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+        ctx.fillText('graphics failed' + (room ? ': ' + room.id : ''), 12, 24);
+      }
+      return;
+    }
     var pixi = NEU.gfx.pixi, proot = NEU.gfx.root('engine');
     var PO = { prefix: 'engine/', width: w, height: h };
     function PC(into?) { return NEU.engineLook.pixiContext(into || proot, PO); }
-    proot.removeChildren().forEach(function (c) { c.destroy({ children: true }); });
+    destroyRootChildren(proot);
     var bg = PC(); bg.fillStyle = '#050507'; bg.fillRect(0, 0, w, h);
     if (!room) { NEU.gfx.present('engine', cv); return; }
     var trans = transitionPlayer && NEU.engineTrans && NEU.engineTrans.active ? NEU.engineTrans.motion(w, h, S) : null;
@@ -1557,7 +1599,7 @@
         wd.addChild(lsp);
         L.drawAnimatedPixi(wd, room, tilesets[room.tileset], room.tileset, camSX, camSY, S, now, v);
       }
-    } else drawFlat(camSX, camSY, v, PC(wd));
+    } else if (!floorHidesLayer(K)) drawFlat(camSX, camSY, v, PC(wd));
 
     var d = drawCtx(now), i, e, k;
     renderEnts.length = 0;
