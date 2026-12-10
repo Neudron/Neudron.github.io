@@ -18,8 +18,7 @@
                   above the sprites and under the engine's light layer.
 
    Skins (see look-woods.js) for the castle's logic-bearing entities:
-   throne2, riddle, wordstone, plaque, lectern, brazier, iceplate,
-   mirrorplate, mirror, walltorch, cresset, altar, stoneblock, stoneplate.
+   throne2, plaque, lectern, brazier, mirror, altar.
 
    Tile chars the castle adds (rooms-a.js tileset 'castle'):
      D  dais (walkable)        d  the dais's front step (walkable)
@@ -376,13 +375,6 @@
         R2(mx - 6, my + 1, 12, 2, '#7A6E90'); R2(mx - 4, my + 3, 8, 1, '#7A6E90');
         R2(mx - 1, my - 7, 2, 7, '#8A5A4A'); R2(mx - 3, my - 4, 6, 3, '#8A5A4A');
         cobweb(R2, g2, 1 * T, 2 * T, false); cobweb(R2, g2, 20 * T, 2 * T, true);
-        /* the word plates in front of each stone */
-        var words: any = [[7, 'FRIEND'], [10, 'ASH'], [13, 'PLEASE']];
-        for (var w = 0; w < words.length; w++) {
-          var px = words[w][0] * T + 8, py = 5 * T + 1, ww = words[w][1].length * 4 + 3;
-          R2(px - (ww >> 1) - 1, py - 1, ww + 2, 9, '#0C0A12'); R2(px - (ww >> 1), py, ww, 7, '#3A3020');
-          word(R2, words[w][1], px, py + 1, '#C8A86A');
-        }
       } });
     },
     b3_braziers: function (R, g, room, c) {
@@ -394,14 +386,11 @@
           R2(fx - 2, fy + 2, 4, 9, '#6A3A3A'); R2(fx - 3, fy + 6, 6, 5, '#6A3A3A'); R2(fx - 1, fy, 2, 4, '#8A4A3A');
         }
         tapestry(R2, 3, 1, 8, 20, '#5A2A1E', true); tapestry(R2, 19, 1, 8, 20, '#5A2A1E', true);
-        /* a round dais under each brazier, and its numeral */
-        var NUM = ['I', 'II', 'III', 'IV'];
+        /* a round dais under each brazier */
         for (i = 0; i < 4; i++) {
           var bx = (5 + i * 4) * T + 8, by = 4 * T + 12;
           blob(R2, bx, by, 14, 7, '#1A1622'); blob(R2, bx, by - 1, 13, 6, '#4A4058'); blob(R2, bx, by - 1, 10, 4, '#3A3248');
           ringPaint(R2, bx, by - 1, 12, 5, '#5A5070');
-          var n = NUM[i]; R2(bx - 7, by + 9, 14, 8, '#0C0A12'); R2(bx - 6, by + 10, 12, 6, '#2A2232');
-          word(R2, n.replace(/I/g, '|').replace('V', 'V'), bx, by + 10, '#C8A86A', 3);
         }
         cobweb(R2, g2, 1 * T, 2 * T, false); cobweb(R2, g2, 22 * T, 2 * T, true);
       } });
@@ -443,13 +432,6 @@
           R2(X + 1, top + 1, 8, 18, '#2A3448'); R2(X + 2, top + 2, 1, 12, '#5A6A88'); R2(X + 5, top + 4, 1, 6, '#3E4A64');
           if (i & 1) { R2(X + 3, top + 6, 4, 1, '#14121C'); R2(X + 5, top + 7, 1, 5, '#14121C'); }   /* cracked */
         }
-        /* a long runner, then the two plate settings */
-        var pl = [[5, 5], [15, 5]];
-        for (i = 0; i < 2; i++) {
-          var px = pl[i][0] * T + 8, py = pl[i][1] * T + 8;
-          ringPaint(R2, px, py, 13, 8, '#8A7A4A'); ringPaint(R2, px, py, 14, 9, '#1A1424');
-          for (var k = 0; k < 8; k++) { var a = k / 8 * Math.PI * 2; R2(Math.round(px + Math.cos(a) * 17) - 1, Math.round(py + Math.sin(a) * 11), 2, 1, '#6A5A3A'); }
-        }
         cobweb(R2, g2, 1 * T, 2 * T, false); cobweb(R2, g2, 20 * T, 2 * T, true);
       } });
     },
@@ -479,10 +461,6 @@
         cobweb(R2, g2, 1 * T, 2 * T, false); cobweb(R2, g2, 19 * T, 2 * T, true);
         cobweb(R2, g2, 1 * T, 10 * T, false); cobweb(R2, g2, 19 * T, 10 * T, true);
         tapestry(R2, 4, 1, 8, 16, '#2A1E2A'); tapestry(R2, 15, 1, 8, 16, '#2A1E2A');
-        /* the socket's floor: a ring of scorched stone round it */
-        var sx = 10 * T + 8, sy = 6 * T + 10;
-        g2.globalAlpha = 0.5; blob(R2, sx, sy, 14, 6, '#0A0608'); g2.globalAlpha = 1;
-        ringPaint(R2, sx, sy, 12, 5, '#5A4A3A');
       } });
     },
     b7_altar: function (R, g, room, c) {
@@ -547,8 +525,6 @@
       }
     },
     b4_ice: function (g, o, S, d, c) {
-      var room = roomOf(d), m = null, ch = null;
-      if (room && room.mouseAt) { m = room.mouseAt(); ch = room.cheeseAt(); }
       var w = c.ice, t = d.now / 1000, i;
       /* the glints that crawl across the ice */
       if (w && !still()) {
@@ -558,100 +534,6 @@
           W(g, o, S, x * T + ((ph * 16) | 0), y * T + 2, 1, 12, '#F4FCFF');
           W(g, o, S, x * T + ((ph * 16) | 0) + 2, y * T + 4, 1, 8, '#C8E8FA');
         }
-      }
-      if (room && room.cracks) for (var key in room.cracks) if (Object.prototype.hasOwnProperty.call(room.cracks, key)) {
-        var cell = key.split(','), xx = Number(cell[0]) * T, yy = Number(cell[1]) * T;
-        W(g, o, S, xx + 7, yy + 1, 2, 6, '#30283A');
-        W(g, o, S, xx + 5, yy + 6, 2, 4, '#30283A');
-        W(g, o, S, xx + 7, yy + 9, 2, 6, '#30283A');
-      }
-      if (!m || !ch) return;
-      var next = room.nextCell && room.nextCell();
-      if (next) {
-        var nx = next.x * T + 8, ny = next.y * T + 8;
-        g.globalAlpha = 0.55;
-        W(g, o, S, nx - 4, ny - 4, 2, 2, '#D7F0FF');
-        W(g, o, S, nx - 1, ny - 6, 2, 2, '#D7F0FF');
-        W(g, o, S, nx + 2, ny - 4, 2, 2, '#D7F0FF');
-        W(g, o, S, nx - 2, ny, 4, 4, '#D7F0FF');
-        g.globalAlpha = 1;
-      }
-      /* the cheese: a wedge under the ice, seen through it */
-      var cx = ch.x * T + 8, cy = ch.y * T + 9;
-      g.globalAlpha = 0.85;
-      W(g, o, S, cx - 4, cy - 2, 8, 5, '#F0CC72');
-      W(g, o, S, cx - 2, cy - 3, 5, 2, '#FCE8A0');
-      W(g, o, S, cx - 2, cy, 1, 1, '#C8A04A');
-      W(g, o, S, cx + 1, cy + 1, 1, 1, '#C8A04A');
-      g.globalAlpha = 1;
-      /* the mouse: a dark shape under the ice, tail, body, head, ear.
-         A thin pane of ice is laid over it so it reads as submerged,
-         but it stays dark enough to track. */
-      var mx = m.x * T + 8, my = m.y * T + 9;
-      var bob = still() ? 0 : (Math.sin(t * 5) > 0 ? 1 : 0);
-      g.globalAlpha = 0.9;
-      W(g, o, S, mx - 8, my + 1 + bob, 4, 1, '#30283A');
-      W(g, o, S, mx - 8, my - 1 + bob, 1, 2, '#30283A');
-      W(g, o, S, mx - 5, my - 3 + bob, 9, 6, '#30283A');
-      W(g, o, S, mx - 3, my - 4 + bob, 5, 1, '#30283A');
-      W(g, o, S, mx + 3, my - 4 + bob, 4, 5, '#30283A');
-      W(g, o, S, mx + 2, my - 7 + bob, 3, 3, '#30283A');
-      W(g, o, S, mx + 3, my - 6 + bob, 1, 1, '#E1A9B6');
-      W(g, o, S, mx + 5, my - 3 + bob, 1, 1, '#F4EDF2');
-      g.globalAlpha = 0.18;
-      W(g, o, S, mx - 6, my - 7 + bob, 13, 11, '#82B4D4');    /* the ice over it */
-      g.globalAlpha = 1;
-    },
-    b5_two: function (g, o, S, d, c) {
-      /* the mirror's gaze: a dotted beam to the plate it holds, and on
-         that plate, a reflection of whoever stands on the other one */
-      var room = roomOf(d), f = room && room.mirrorFace ? room.mirrorFace() : 0;
-      if (!f) return;
-      var mx = 10 * T + 8, my = 1 * T + 10, tx = (f === 1 ? 15 : 5) * T + 8, ty = 5 * T + 9;
-      var n = 40, march = still() ? 0 : ((d.now / 90) | 0) % 4;
-      for (var i = 0; i < n; i++) {
-        if (((i + march) & 3) === 0) continue;
-        var k = i / n;
-        W(g, o, S, Math.round(mx + (tx - mx) * k), Math.round(my + (ty - my) * k), 1, 1, i & 1 ? '#E8F0FF' : '#9FB8D8');
-      }
-      g.globalAlpha = 0.35;
-      W(g, o, S, tx - 10, ty - 1, 20, 3, '#9FB8D8');
-      g.globalAlpha = 1;
-    },
-    b6_dark: function (g, o, S, d, c) {
-      /* Painted eyes live at the six pocket mouths. They are ink on the
-         wall: an eye reads inside the carried torch OR any lit lantern,
-         so finding a lantern visibly reveals part of the crypt. The last
-         two stay shut until the torch has been carried past them. */
-      var room = roomOf(d), eyes = room && room.eyes;
-      if (!eyes || !eyes.length) return;
-      var solved = flagged('solved:b6_dark');
-      var lt = room.light && d.api ? room.light(d.api) : null;
-      var es = d.api && d.api.ents ? d.api.ents() : [], lights = [], j;
-      /* every light in world px: the torch already is, lanterns are cells */
-      if (lt) lights.push({ x: lt.x, y: lt.y - 8 });
-      for (j = 0; j < es.length; j++)
-        if (es[j].lantern && es[j].lit) lights.push({ x: (es[j].x + 0.5) * T, y: (es[j].y + 1) * T - 8 });
-      if (!lights.length && !solved) return;
-      var rad = solved ? 100000 : ((room.dark && room.dark(d.api)) || 72) * 0.7 + 12;
-      for (var i = 0; i < eyes.length; i++) {
-        var e = eyes[i];
-        if (e.shut && !solved && (!lt || lt.x / T <= e.x)) continue;   /* lt is world px; e.x is a cell */
-        var ex = e.x * T + 8, ey = e.y * T + 8;
-        if (!solved) {
-          var near = false;
-          for (j = 0; j < lights.length; j++) {
-            var lx = lights[j].x, ly = lights[j].y;
-            if (Math.abs(ex - lx) <= rad && Math.abs(ey - ly) <= rad) { near = true; break; }
-          }
-          if (!near) continue;
-        }
-        var ox = e.dir === 'west' ? -2 : e.dir === 'east' ? 2 : 0;
-        var oy = e.dir === 'north' ? -2 : e.dir === 'south' ? 2 : 0;
-        W(g, o, S, ex - 4, ey - 2, 9, 5, '#7A6A4A');
-        W(g, o, S, ex - 3, ey - 1, 7, 3, '#E8DCC8');
-        W(g, o, S, ex - 1 + ox, ey - 1 + oy, 3, 3, '#1A1420');
-        if (!still()) W(g, o, S, ex + ox, ey - 1 + oy, 1, 1, '#FFFFFF');
       }
     },
     b7_altar: function (g, o, S, d, c) {
@@ -1011,27 +893,6 @@
         }
         g.globalAlpha = 1;
       }
-    },
-    b5_two: function (g, e, d) {
-      /* stand where the mirror looks, and your reflection holds the other plate */
-      var room = roomOf(d), f = room && room.mirrorFace ? room.mirrorFace() : 0;
-      var p = d.api && d.api.player, LL = Lk();
-      if (!f || !p || !LL) return;
-      var cx = Math.floor(p.x / T), cy = Math.floor((p.y - 1) / T);
-      var src = f === 1 ? 15 : 5, other = f === 1 ? 5 : 15;
-      if (cy !== 5 || cx !== src) return;
-      var S = d.S, ox = d.sx - (e.x + 0.5) * T * S, oy = d.sy - (e.y + 1) * T * S;
-      var a = still() ? 0.55 : 0.45 + 0.15 * Math.sin(d.now / 300);
-      if (g._pixi && NEU.gfx && LL.drawPlayerPixi) {
-        var grp = new NEU.gfx.pixi.Container();
-        grp.alpha = a;
-        LL.drawPlayerPixi(grp, ox + (other * T + 8) * S, oy + 6 * T * S, p.face || 'down', 0, false, S, d.now);
-        g._root.addChild(grp);
-        return;
-      }
-      g.globalAlpha = a;
-      LL.drawPlayer(g, ox + (other * T + 8) * S, oy + 6 * T * S, p.face || 'down', 0, false, S, d.now);
-      g.globalAlpha = 1;
     }
   };
   KK.kind('castlefx', {
@@ -1190,22 +1051,6 @@
       return (fx && fx.t < 2500) ? { r: 46, col: '#B46AE0', glow: 0.3, flicker: true } : null;
     }
   };
-  /* the riddle, read where it is carved: the engine npc sits on the wall
-     cell; the relief itself is in the paint. A small lit stone marks it. */
-  skins.riddle = {
-    width: 0,
-    draw: function (g, e, d) {
-      blit(g, sprite('riddle', 18, 10, 9, 8, function (R) {
-        R(-6, -4, 12, 4, '#0C0A12'); R(-5, -4, 10, 3, '#5A5070'); R(-5, -4, 10, 1, '#7A7090');
-      }), d);
-      var lit = d.api && d.api.solved && d.api.solved('b2_blocks');
-      var p = still() ? 0.7 : 0.55 + 0.45 * Math.sin(d.now / 700);
-      g.globalAlpha = p; g.fillStyle = lit ? '#E4C46A' : '#B892FF';
-      g.fillRect(d.sx - d.S, d.sy - 3 * d.S, 2 * d.S, d.S);
-      g.globalAlpha = 1;
-    },
-    light: function () { return { r: 34, col: '#B892FF', glow: 0.12 }; }
-  };
   /* the soot between the thrones; the zero shows once the nova has burned it clean (flag throne_zero) */
   skins.scorch = {
     width: 0,
@@ -1218,31 +1063,6 @@
       }), d);
     },
     light: function (e, d) { return d && d.api && d.api.flagged && d.api.flagged('throne_zero') ? { r: 30, col: '#B892FF', glow: 0.16 } : null; }
-  };
-  skins.wordstone = {
-    width: 0,
-    draw: function (g, e, d) {
-      var col = e.colour || '#564B66', state = col === '#E4C46A' ? 'gold' : col === '#2A2A38' ? 'dim' : 'idle';
-      var sunk = e.stone === 'ash' && d.api && d.api.solved && d.api.solved('b2_blocks');
-      if (sunk) state = 'gold';
-      var key = 'wstone' + e.stone + state + (sunk ? 's' : '');
-      var pal = state === 'gold' ? ['#E4C46A', '#FFF2C4', '#8F7016'] : state === 'dim' ? ['#2A2A38', '#3A3A4A', '#14141C'] : ['#5A5070', '#7A7090', '#2E2840'];
-      blit(g, sprite(key, 22, 34, 11, 31, function (R, gg) {
-        shadowOval(R, gg, 0, 0, 9, 2, 0.5);
-        R(-9, -4, 18, 4, '#1A1424'); R(-9, -4, 18, 1, '#3E3654');
-        var h = sunk ? 8 : 26;
-        R(-7, -4 - h, 14, h, '#0C0A12'); R(-6, -4 - h, 12, h, pal[0]); R(-6, -4 - h, 2, h, pal[1]); R(4, -4 - h, 2, h, pal[2]);
-        R(-5, -6 - h, 10, 2, pal[0]); R(-4, -7 - h, 8, 1, pal[1]);
-        if (!sunk) {
-          /* each stone's sign: two rings (friend), a flame on a heap (ash), an open hand (please) */
-          var k = pal[2];
-          if (e.stone === 'friend') { R(-4, -20, 4, 4, k); R(-3, -19, 2, 2, pal[0]); R(0, -18, 4, 4, k); R(1, -17, 2, 2, pal[0]); }
-          else if (e.stone === 'ash') { R(-4, -14, 8, 2, k); R(-3, -16, 6, 2, k); R(-1, -22, 2, 6, k); R(-2, -19, 4, 2, k); }
-          else { R(-3, -21, 1, 5, k); R(-1, -22, 1, 6, k); R(1, -21, 1, 5, k); R(3, -19, 1, 3, k); R(-3, -16, 6, 3, k); }
-        }
-      }), d);
-    },
-    light: function (e) { return e.colour === '#E4C46A' ? { r: 30, col: '#FFD34E', glow: 0.22 } : null; }
   };
   skins.plaque = {
     width: 0,
@@ -1294,66 +1114,10 @@
     },
     light: function (e) { return e.lit ? { r: 70, col: '#FFB347', glow: 0.3, flicker: true } : null; }
   };
-  /* b4's plates: a frost rune that blazes once a slide has armed it */
-  skins.iceplate = {
-    width: 0,
-    draw: function (g, e, d) {
-      var on = !!e.armed;
-      blit(g, sprite('iceplate' + (on ? 1 : 0), 18, 12, 9, 12, function (R) {
-        R(-7, -10, 14, 8, '#0C0A12'); R(-6, -9, 12, 6, on ? '#3E8A6E' : '#3A5A78');
-        var c2 = on ? '#9FFFD0' : '#8AB8D8';
-        R(-1, -9, 2, 6, c2); R(-5, -7, 10, 2, c2); R(-4, -9, 1, 1, c2); R(3, -9, 1, 1, c2); R(-4, -4, 1, 1, c2); R(3, -4, 1, 1, c2);
-      }), d);
-    },
-    light: function (e) { return e.armed ? { r: 26, col: '#7BE3B0', glow: 0.24 } : null; }
-  };
-  /* b5's plates: brass with a glass eye; the one the mirror holds glows */
-  skins.mirrorplate = {
-    width: 0,
-    draw: function (g, e, d) {
-      var room = roomOf(d), f = room && room.mirrorFace ? room.mirrorFace() : 0;
-      var held = (f === 1 && e.id === 'R') || (f === 2 && e.id === 'L') || (d.api && d.api.solved && d.api.solved('b5_two'));
-      blit(g, sprite('mplate' + (held ? 1 : 0), 20, 12, 10, 12, function (R) {
-        R(-8, -10, 16, 8, '#1A1408'); R(-7, -9, 14, 6, '#8A6A2A'); R(-7, -9, 14, 1, '#C8A04A');
-        R(-3, -8, 6, 4, held ? '#CFE8FF' : '#3A4A6A'); R(-2, -7, 2, 1, '#FFFFFF');
-      }), d);
-    },
-    light: function (e, d) {
-      var room = d && roomOf(d), f = room && room.mirrorFace ? room.mirrorFace() : 0;
-      var held = (f === 1 && e.id === 'R') || (f === 2 && e.id === 'L');
-      return held ? { r: 28, col: '#BFD8FF', glow: 0.22 } : null;
-    }
-  };
-  /* b2's lane stones and plates: pale lane stone, cut to the lane */
-  skins.stoneblock = {
-    width: 0,
-    draw: function (g, e, d) {
-      blit(g, sprite('stoneblock', 26, 24, 13, 22, function (R, gg) {
-        shadowOval(R, gg, 0, 0, 9, 2, 0.5);
-        R(-8, -16, 16, 16, '#120F18');
-        R(-7, -15, 14, 5, '#B4ABC0'); R(-7, -15, 14, 1, '#E4DCC8');   /* pale top */
-        R(-7, -10, 14, 9, '#8E849E'); R(-7, -5, 14, 4, '#6E6482');       /* face */
-        R(-5, -9, 10, 1, '#A79DB0'); R(2, -8, 2, 3, '#2E2638');          /* lane mark, nick */
-      }), d);
-    }
-  };
-  skins.stoneplate = {
-    width: 0,
-    draw: function (g, e, d) {
-      var lit = !!e.armed || !!(d.entHere && d.entHere(e.x, e.y, 'block'));
-      blit(g, sprite('stoneplate' + (lit ? 1 : 0), 20, 12, 10, 12, function (R) {
-        R(-8, -10, 16, 8, '#120F18'); R(-7, -9, 14, 6, lit ? '#6E8A6A' : '#7A7288');
-        R(-7, -9, 14, 1, lit ? '#A8C89A' : '#A79DB0');
-        R(-3, -7, 6, 3, lit ? '#BFFFC8' : '#4A4258'); R(-1, -8, 2, 5, lit ? '#BFFFC8' : '#4A4258');
-      }), d);
-    }
-  };
   skins.mirror = {
     width: 0,
     draw: function (g, e, d) {
-      var room = roomOf(d), f = room && room.mirrorFace ? room.mirrorFace() : 0;
-      if (d.api && d.api.solved && d.api.solved('b5_two')) f = 3;
-      blit(g, sprite('bigmirror' + f, 36, 46, 18, 42, function (R) {
+      blit(g, sprite('bigmirror', 36, 46, 18, 42, function (R) {
         R(-15, -40, 30, 40, '#3A2A10');
         R(-14, -40, 28, 38, '#8A7A4A'); R(-14, -40, 28, 2, '#E4C46A'); R(-14, -40, 2, 38, '#C8A04A');
         R(-12, -36, 24, 32, '#1E2838');
@@ -1361,53 +1125,10 @@
         R(-9, -33, 2, 22, '#7A9ABA'); R(-6, -33, 1, 10, '#5A7A9A'); R(5, -20, 1, 12, '#4A6A8A');
         R(-4, -46 + 4, 8, 4, '#C8A04A'); R(-2, -44, 4, 2, '#E4C46A');            /* crest */
         R(-16, -4, 32, 4, '#3A2A10'); R(-15, -4, 30, 1, '#C8A04A');
-        /* the "pupil": where it looks */
-        var px = f === 1 ? 4 : f === 2 ? -6 : f === 3 ? -1 : -1;
-        if (f) { R(px - 1, -24, 4, 6, '#CFE8FF'); R(px, -23, 2, 4, '#FFFFFF'); }
-        else { R(-6, -21, 12, 1, '#1A2232'); }
+        R(-6, -21, 12, 1, '#1A2232');   /* the glass holds still */
       }), d);
     },
     light: function () { return { r: 30, col: '#BFD8FF', glow: 0.14 }; }
-  };
-  /* b6: the torch in its wall bracket, found by touch in the dark */
-  skins.walltorch = {
-    width: 0,
-    draw: function (g, e, d) {
-      blit(g, sprite('walltorch', 14, 30, 7, 27, function (R) {
-        R(-1, -2, 3, 2, '#2A2232');
-        R(-1, -16, 3, 14, '#5A3E2A'); R(-1, -16, 1, 14, '#7A5A3E');
-        R(-3, -18, 7, 3, '#3A3040'); R(-2, -19, 5, 1, '#5A5060');
-      }), d);
-      flame(g, d.sx, d.sy - 19 * d.S, d.S, 2, d.now, 3);
-    },
-    light: function () { return { r: 26, col: '#FFB347', glow: 0.3, flicker: true }; }
-  };
-  skins.cresset = {
-    width: 0,
-    draw: function (g, e, d) {
-      /* A seated torch burns even in a wrong socket; the room solves only
-         when the one socket every open eye can see holds it. */
-      var lit = !!e.seated || !!(e.correct && d.api && d.api.solved && d.api.solved(roomOf(d).id));
-      blit(g, sprite('cresset', 26, 36, 13, 33, function (R, gg) {
-        shadowOval(R, gg, 0, 0, 9, 2, 0.5);
-        R(-6, -4, 12, 4, '#2A2232'); R(-6, -4, 12, 1, '#4A4058');
-        R(-2, -18, 4, 14, '#3A3040'); R(-2, -18, 1, 14, '#5A5060');
-        R(-9, -24, 18, 6, '#1A1420'); R(-8, -24, 16, 1, '#5A5060');
-        for (var i = 0; i < 5; i++) R(-9 + i * 4, -28, 2, 5, '#2A2232');
-        R(-6, -22, 12, 2, '#120E14');
-      }), d);
-      if (lit) {
-        flame(g, d.sx - 3 * d.S, d.sy - 24 * d.S, d.S, 2, d.now, 1);
-        flame(g, d.sx + 3 * d.S, d.sy - 24 * d.S, d.S, 2, d.now, 3);
-      } else if (!still()) {
-        g.globalAlpha = 0.3 + 0.2 * Math.sin(d.now / 600);
-        g.fillStyle = '#4A2A1A'; g.fillRect(d.sx - 4 * d.S, d.sy - 23 * d.S, 8 * d.S, d.S);
-        g.globalAlpha = 1;
-      }
-    },
-    light: function (e, d) {
-      return d && d.api && d.api.solved(roomOf(d).id) ? { r: 110, col: '#FFB347', glow: 0.3, flicker: true } : null;
-    }
   };
   skins.altar = {
     width: 0,
