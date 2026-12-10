@@ -49,6 +49,8 @@
   var K_PHOTOSENS = 'opt_photosensitive'; /* opt-in: clamp flashes, no shake */
   var K_OVERLAY = 'opt_overlay';    /* 0..100 -> 0..1, default 50       */
   var K_PARTCAP = 'opt_particleCap';/* active-particle ceiling, default 500 */
+  var K_BOSSIND = 'bossIndicators'; /* boolean, default ON: false hides boss telegraph indicators. Unset = on */
+  var K_DEBUG = 'opt_debugger';     /* default OFF: records the bounded debug log below */
 
   var M = NEU.motion || {
     reduced: function () { return false; }, calmFlash: function () { return false; },
@@ -84,6 +86,13 @@
     return !(num('opt_hints_v2', 0) && num(K_HINTS, 1) === 0);
   }
 
+  /* Unset reads as ON, and the value is stored as a real boolean so a lane
+     reading the raw save flag can test `=== false`. Never written until chosen. */
+  function bossInd() {
+    var v = NEU.save && NEU.save.data && NEU.save.data.flags ? NEU.save.data.flags[K_BOSSIND] : undefined;
+    return v === undefined || v === null ? true : !!v;
+  }
+
   function shakePct() {
     var v = num(K_SHAKEPCT, NaN);
     if (isNaN(v)) v = state(K_SHAKE) ? 0 : 100;   /* old saves: the switch */
@@ -109,6 +118,7 @@
       if (NEU.juice.setOverlayIntensity) NEU.juice.setOverlayIntensity(num(K_OVERLAY, 50) / 100);
       if (NEU.juice.setPhotosensitive) NEU.juice.setPhotosensitive(state(K_PHOTOSENS));
     }
+    debugOn(state(K_DEBUG));
     document.documentElement.classList.toggle('text-lg', textSize() === 125);
     document.documentElement.classList.toggle('text-xl', textSize() === 150);
     document.documentElement.classList.toggle('neu-hints-off', !hints());
@@ -141,6 +151,165 @@
     var ce = a.getAttribute ? a.getAttribute('contenteditable') : null;
     return /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName || '') ||
            a.isContentEditable === true || (ce !== null && ce !== 'false');
+  }
+
+
+  /* ── the debugger ───────────────────────────────────────────────
+     Off by default. While on it keeps a bounded, timestamped log of game
+     state only: key codes and click targets (never typed text), room and
+     fight changes, a frame-time sample every two seconds, console and page
+     errors, and settings changes. It lives in memory (a ring: the oldest
+     entry is dropped past DBG_CAP), goes nowhere on its own, and leaves
+     only when the player copies or downloads the report. */
+  var DBG_CAP = 600, DBG_MSG = 200;
+  function makeRing(cap) {
+    var buf = [], head = 0, total = 0;
+    return {
+      push: function (e) {
+        if (buf.length < cap) buf.push(e); else { buf[head] = e; head = (head + 1) % cap; }
+        total++;
+      },
+      list: function () { return buf.slice(head).concat(buf.slice(0, head)); },
+      get dropped() { return total - buf.length; },
+      clear: function () { buf = []; head = 0; total = 0; }
+    };
+  }
+  /* The report is plain text: one header block, then `+seconds  kind  message`. */
+  function fmtReport(entries, dropped, head) {
+    var out = ['neu debug report', ''];
+    for (var k in head) if (head.hasOwnProperty(k)) out.push(k + ': ' + head[k]);
+    out.push('entries: ' + entries.length + (dropped ? ' (oldest ' + dropped + ' dropped)' : ''), '');
+    entries.forEach(function (e) {
+      out.push('+' + (e.t / 1000).toFixed(2) + 's  ' + e.k + '  ' + e.m);
+    });
+    return out.join('\n') + '\n';
+  }
+  var ring = makeRing(DBG_CAP), dbgOn = false, dbgT0 = 0, dbgOff = [];
+  function dbgNow() { return (typeof performance !== 'undefined' ? performance.now() : Date.now()) - dbgT0; }
+  function dbgLog(kind, msg) {
+    if (!dbgOn) return;
+    ring.push({ t: Math.max(0, dbgNow()), k: kind, m: String(msg).replace(/\s+/g, ' ').slice(0, DBG_MSG) });
+  }
+  function dbgFlags() {
+    var f = NEU.save && NEU.save.data && NEU.save.data.flags, o: any = {};
+    if (f) for (var k in f) if (f.hasOwnProperty(k) && (k.indexOf('opt_') === 0 || k === K_BOSSIND)) o[k] = f[k];
+    return o;
+  }
+  function dbgWhere() {
+    return { room: NEU.engine && NEU.engine.room || '-', fight: NEU.boss && NEU.boss.active || '-',
+             tier: NEU.boss && NEU.boss.tier || '-' };
+  }
+  function debugReport() {
+    var w = dbgWhere(), f = dbgFlags(), fl = [];
+    for (var k in f) fl.push(k + '=' + f[k]);
+    return fmtReport(ring.list(), ring.dropped, {
+      saved: new Date().toISOString(), debugger: dbgOn ? 'on' : 'off',
+      room: w.room, fight: w.fight, difficulty: w.tier,
+      viewport: innerWidth + 'x' + innerHeight + ' @' + (devicePixelRatio || 1) + 'x',
+      settings: fl.join(' ') || '-',
+      capture: 'last ' + DBG_CAP + ' events only; the debugger records only while on; rooms/fights/settings are sampled every 0.5s, so a change shorter than that can be missed; typed text is never recorded'
+    });
+  }
+  function dbgStop() { dbgOff.forEach(function (f) { f(); }); dbgOff = []; }
+  function dbgStart() {
+    var last = dbgWhere(), seen = dbgFlags(), i: any;
+    var onKey = function (e) {
+      if (e.repeat || typing()) return;
+      dbgLog('key', (e.ctrlKey ? 'ctrl+' : '') + (e.shiftKey ? 'shift+' : '') + e.code);
+    };
+    var onPtr = function (e) {
+      var t = e.target || {};
+      dbgLog('click', (t.id || t.tagName || '?') + ' @' + Math.round(e.clientX) + ',' + Math.round(e.clientY));
+    };
+    var onErr = function (e) {
+      if (e.target && e.target !== window) return;   /* element load errors are onRes */
+      dbgLog('error', (e.message || 'error') + (e.filename ? ' @' + e.filename.split('/').pop() + ':' + e.lineno : ''));
+    };
+    var onRej = function (e) { dbgLog('error', 'unhandled rejection: ' + (e.reason && e.reason.message || e.reason)); };
+    addEventListener('keydown', onKey, true);
+    addEventListener('pointerdown', onPtr, true);
+    /* capture: a failed image/script/audio load fires `error` on its element and never bubbles */
+    var onRes = function (e) {
+      var t = e.target;
+      if (t && t !== window && (t.src || t.href)) dbgLog('error', 'failed to load ' + String(t.src || t.href).split('/').slice(-2).join('/'));
+    };
+    var onVis = function () { dbgLog('page', document.hidden ? 'hidden' : 'visible'); };
+    var onSet = function (e) { dbgLog('settings', e.detail && e.detail.open ? 'panel opened' : 'panel closed'); };
+    addEventListener('error', onErr);
+    addEventListener('error', onRes, true);
+    addEventListener('unhandledrejection', onRej);
+    document.addEventListener('visibilitychange', onVis);
+    addEventListener('neu:settings', onSet);
+    dbgOff.push(function () {
+      removeEventListener('keydown', onKey, true); removeEventListener('pointerdown', onPtr, true);
+      removeEventListener('error', onErr); removeEventListener('error', onRes, true);
+      removeEventListener('unhandledrejection', onRej); document.removeEventListener('visibilitychange', onVis);
+      removeEventListener('neu:settings', onSet);
+    });
+    ['error', 'warn'].forEach(function (lv) {
+      var orig = console[lv];
+      console[lv] = function () {
+        dbgLog('console.' + lv, Array.prototype.map.call(arguments, function (a) {
+          return a && a.message ? a.message : typeof a === 'object' ? '[object]' : a;
+        }).join(' '));
+        return orig.apply(console, arguments);
+      };
+      dbgOff.push(function () { console[lv] = orig; });
+    });
+    /* rooms, fights and settings change rarely: a half-second poll beats wrapping other modules */
+    i = setInterval(function () {
+      var w = dbgWhere(), f = dbgFlags(), k;
+      if (w.room !== last.room) dbgLog('room', last.room + ' -> ' + w.room);
+      if (w.fight !== last.fight) dbgLog('fight', w.fight === '-' ? 'end ' + last.fight : 'start ' + w.fight + ' (' + w.tier + ')');
+      last = w;
+      for (k in f) if (f[k] !== seen[k]) dbgLog('setting', k + ' ' + seen[k] + ' -> ' + f[k]);
+      for (k in seen) if (!(k in f)) dbgLog('setting', k + ' ' + seen[k] + ' -> unset');
+      seen = f;
+    }, 500);
+    dbgOff.push(function () { clearInterval(i); });
+    /* frame times: a rAF loop that exists only while the debugger is on */
+    var raf = 0, prev = 0, n = 0, sum = 0, worst = 0, slow = 0, since = 0;
+    var tick = function (now) {
+      if (prev) {
+        var d = now - prev; n++; sum += d; if (d > worst) worst = d; if (d > 33.4) slow++;
+        if (now - since >= 2000) {
+          dbgLog('perf', Math.round(1000 * n / sum) + ' fps, worst ' + worst.toFixed(1) + 'ms, ' + slow + ' slow of ' + n);
+          n = sum = worst = slow = 0; since = now;
+        }
+      } else since = now;
+      prev = document.hidden ? 0 : now;   /* backgrounding is not a stutter */
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    dbgOff.push(function () { cancelAnimationFrame(raf); });
+  }
+  function debugOn(on) {
+    on = !!on;
+    if (on === dbgOn) return;
+    if (on) { dbgT0 = dbgT0 || (typeof performance !== 'undefined' ? performance.now() : Date.now()); dbgOn = true; dbgLog('debugger', 'on'); dbgStart(); }
+    else { dbgLog('debugger', 'off'); dbgOn = false; dbgStop(); }
+  }
+  function copyText(text) {
+    var done = function () { return true; };
+    if (navigator.clipboard && navigator.clipboard.writeText)
+      return navigator.clipboard.writeText(text).then(done, function () { return legacyCopy(text); });
+    return Promise.resolve(legacyCopy(text));
+  }
+  function legacyCopy(text) {
+    var ta = document.createElement('textarea');
+    ta.value = text; ta.setAttribute('readonly', ''); ta.style.cssText = 'position:fixed;left:-9999px;top:0';
+    document.body.appendChild(ta); ta.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (x) { ok = false; }
+    ta.remove();
+    return ok;
+  }
+  function downloadText(text) {
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
+    a.download = 'neu-debug-report.txt';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
   }
 
   /* ── the panel ──────────────────────────────────────────────────*/
@@ -374,6 +543,7 @@
       NEU.save.flag(K_PART, 0); NEU.save.flag(K_TEXT, 0); NEU.save.flag(K_TEXTSIZE, 100); NEU.save.flag(K_RELAX, 0);
       NEU.save.flag(K_HINTS, 1);
       NEU.save.flag(K_PHOTOSENS, 0); NEU.save.flag(K_PARTCAP, 500); NEU.save.flag(K_OVERLAY, 50);
+      NEU.save.flag(K_BOSSIND, true); NEU.save.flag(K_DEBUG, 0);
     }
     apply(); refresh();
   }
@@ -619,6 +789,43 @@
         [['500', 'full'], ['160', 'low'], ['100', 'minimal']],
         function () { return String(num(K_PARTCAP, 500)); },
         function (v) { if (NEU.save) NEU.save.flag(K_PARTCAP, +v); apply(); }));
+    pConfig.appendChild(row('settBossInd', 'boss attack indicators',
+        'show the warnings before boss attacks land. off hides them.', function (on) {
+      if (NEU.save) NEU.save.flag(K_BOSSIND, !!on);
+      apply();
+    }));
+    pConfig.appendChild(row('settDebug', 'debugger',
+        'keeps the last 600 events (inputs, rooms, fights, frame rate, errors, settings) in memory only. older ones are dropped and the report says how many. nothing is sent anywhere.', function (on) {
+      set(K_DEBUG, on);
+    }));
+    var dbgRow = document.createElement('div');
+    dbgRow.className = 'sett__row';
+    var dbgLbl = document.createElement('span');
+    dbgLbl.className = 'sett__lbl';
+    dbgLbl.textContent = 'debug report';
+    var dbgSm = document.createElement('small');
+    dbgSm.id = 'settDebugNote';
+    dbgSm.setAttribute('aria-live', 'polite');
+    dbgSm.textContent = 'a text file to paste into a bug report.';
+    dbgLbl.appendChild(dbgSm);
+    var dbgDots = document.createElement('span');
+    dbgDots.className = 'sett__dots';
+    var dbgBtns = document.createElement('div');
+    dbgBtns.className = 'sett__val-wrap';
+    function dbgBtn(id, text, fn) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'sett__act'; b.id = id; b.textContent = text;
+      b.addEventListener('click', fn);
+      dbgBtns.appendChild(b);
+    }
+    dbgBtn('settDebugCopy', 'copy debug report', function () {
+      Promise.resolve(copyText(debugReport())).then(function (ok) {
+        dbgSm.textContent = ok ? 'copied.' : 'copy was blocked. use download.';
+      });
+    });
+    dbgBtn('settDebugSave', 'download', function () { downloadText(debugReport()); dbgSm.textContent = 'saved as neu-debug-report.txt.'; });
+    dbgRow.appendChild(dbgLbl); dbgRow.appendChild(dbgDots); dbgRow.appendChild(dbgBtns);
+    pConfig.appendChild(dbgRow);
 
     /* 2. Keybinds pane */
     var pKeys = panes.keybinds;
@@ -719,7 +926,10 @@
       panes[pane].appendChild(b);
     }
     function flags(o) { if (NEU.save) for (var k in o) if (o.hasOwnProperty(k)) NEU.save.flag(k, o[k]); }
-    tabReset('config', function () { if (NEU.diff) NEU.diff.set('medium'); });
+    tabReset('config', function () {
+      if (NEU.diff) NEU.diff.set('medium');
+      flags({ bossIndicators: true, opt_debugger: 0 }); debugOn(false);
+    });
     /* the pause console has no Save row; the menu's own slot screen stays reachable from here */
     var slots = document.createElement('button');
     slots.type = 'button'; slots.className = 'sett__act sett__tabreset'; slots.textContent = 'Save slots';
@@ -805,13 +1015,15 @@
       ['settHitstop',   state(K_STOP)],
       ['settParticles', state(K_PART)],
       ['settPhotosens', state(K_PHOTOSENS)],
-      ['settRelaxed', state(K_RELAX)]
+      ['settRelaxed', state(K_RELAX)],
+      ['settBossInd', bossInd()],
+      ['settDebug', state(K_DEBUG)]
     ];
     for (var i = 0; i < rows.length; i++) {
       var el = document.getElementById(rows[i][0]);
       if (el) {
         el.setAttribute('aria-checked', String(!!rows[i][1]));
-        if (el.id === 'settHints' && el._sync) el._sync();
+        if (el._sync) el._sync();   /* every switch: the ON/OFF text is drawn once at build */
       }
     }
     var m = document.getElementById('settMusic');
@@ -1169,6 +1381,9 @@
     get overlayIntensity() { return num(K_OVERLAY, 50) / 100; },
     get particleCap() { return num(K_PARTCAP, 500); },
     get relaxedQuiz() { return state(K_RELAX); },
+    get bossIndicators() { return bossInd(); },
+    debug: { get on() { return dbgOn; }, log: dbgLog, report: debugReport, ring: makeRing, format: fmtReport,
+             get entries() { return ring.list(); }, cap: DBG_CAP },
     get muted() { return state(K_MUTE); },
     get music() { return num(K_MUSIC, 55); }
   };
