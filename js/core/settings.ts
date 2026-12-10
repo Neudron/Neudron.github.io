@@ -122,6 +122,7 @@
   }
 
   function set(k, v) {
+    if (NEU.save && k === K_HINTS) NEU.save.flag('opt_hints_v2', 1);   /* a choice made now counts (see hints) */
     if (NEU.save) NEU.save.flag(k, v ? 1 : 0);
     apply();
   }
@@ -687,7 +688,7 @@
     st.textContent = deviceLine();
     pA11y.appendChild(st);
 
-    pA11y.appendChild(row('settHints', 'show hints', '', function (on) { if (NEU.save) NEU.save.flag('opt_hints_v2', 1); set(K_HINTS, on); }));
+    pA11y.appendChild(row('settHints', 'show hints', '', function (on) { set(K_HINTS, on); }));
     pA11y.appendChild(row('settPhotosens', 'photosensitivity',
         'flashes capped at three a second, no screen shake, no afterimages. warnings stay.',
         function (on) { set(K_PHOTOSENS, on); }));
