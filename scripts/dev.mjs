@@ -103,8 +103,10 @@ const server = http.createServer((req, res) => {
   if (p === '/') p = '/index.html';
   /* The Pixi renderer (js/render/gfx.ts) is an ES-module bundle the build appends to the game chunk.
      Source pages never loaded it, so every Pixi-only scene (the walking engine) drew black on dev/LAN links. */
-  if (p === '/__dev/gfx.js') {
-    build({ absWorkingDir: ROOT, entryPoints: [path.join(ROOT, 'js/render/gfx.ts')], bundle: true, format: 'iife',
+  /* the page renderer (js/render/page.ts) likewise: the background stars paint only through it */
+  const DEV_BUNDLE = { '/__dev/gfx.js': 'js/render/gfx.ts', '/__dev/page-gfx.js': 'js/render/page.ts' };
+  if (DEV_BUNDLE[p]) {
+    build({ absWorkingDir: ROOT, entryPoints: [path.join(ROOT, DEV_BUNDLE[p])], bundle: true, format: 'iife',
       target: 'es2020', write: false, logLevel: 'silent' })
       .then((r) => { res.writeHead(200, { 'content-type': MIME['.js'], 'cache-control': 'no-store' }); res.end(r.outputFiles[0].text); })
       .catch((e) => { res.writeHead(500, { 'content-type': 'text/plain' }); res.end(String(e)); });
@@ -124,7 +126,7 @@ const server = http.createServer((req, res) => {
   res.writeHead(200, { 'content-type': MIME[ext] || 'application/octet-stream', 'cache-control': 'no-store' });
   if (ext === '.html') {
     let src = fs.readFileSync(f, 'utf8');
-    src = src.replace('</head>', SNIPPET + '</head>');
+    src = src.replace('</head>', SNIPPET + (p === '/index.html' ? '<script>window.__NEU_PAGE_GFX_URL__="/__dev/page-gfx.js";</script>' : '') + '</head>');
     if (p === '/index.html') src = src.replace('</body>', '<script src="/__dev/gfx.js" async></script></body>');
     res.end(src);
   } else {

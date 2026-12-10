@@ -51,6 +51,20 @@
   live.setAttribute('aria-live', 'polite');
   gal.append(prev, next, dotBox, live);
 
+  /* zoom: a native modal dialog (focus trap, Esc and focus return come free) */
+  var zoom = document.createElement('dialog');
+  zoom.className = 'gal__zoom';
+  zoom.setAttribute('aria-label', 'Zoomed photo');
+  var zimg = document.createElement('img');
+  zoom.appendChild(zimg);
+  document.body.appendChild(zoom);
+  zoom.addEventListener('click', function () { zoom.close(); });
+  function openZoom() {
+    var img = slides[active].querySelector('img');
+    zimg.src = img.currentSrc || img.src; zimg.alt = img.alt;
+    if (zoom.showModal) zoom.showModal(); else zoom.setAttribute('open', '');
+  }
+
   /* ── state ──────────────────────────────────────────────────────── */
   /* Signed distance from the active card, wrapped into -3…3 for n=7. */
   function dist(i) {
@@ -85,12 +99,14 @@
     s.addEventListener('click', function () {
       var p = s.dataset.pos;
       if (p === '-1' || p === '1') go(active + Number(p));
+      else if (p === '0') openZoom();
     });
   });
   gal.addEventListener('keydown', function (e) {
     if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
     if (e.key === 'ArrowLeft') go(active - 1);
     else if (e.key === 'ArrowRight') go(active + 1);
+    else if (e.key === 'Enter' && e.target === gal) openZoom();
     else return;
     e.preventDefault();
   });

@@ -77,6 +77,13 @@
     return +v;
   }
 
+  /* Menus read as short text by default; icons only when the player switches hints off.
+     Hints used to default off (resets wrote 0), so a 0 counts only beside the mark the
+     switch writes now. A read, never a write: a blank save stays blank. */
+  function hints() {
+    return !(num('opt_hints_v2', 0) && num(K_HINTS, 1) === 0);
+  }
+
   function shakePct() {
     var v = num(K_SHAKEPCT, NaN);
     if (isNaN(v)) v = state(K_SHAKE) ? 0 : 100;   /* old saves: the switch */
@@ -104,7 +111,7 @@
     }
     document.documentElement.classList.toggle('text-lg', textSize() === 125);
     document.documentElement.classList.toggle('text-xl', textSize() === 150);
-    document.documentElement.classList.toggle('neu-hints-off', !state(K_HINTS));
+    document.documentElement.classList.toggle('neu-hints-off', !hints());
     /* Music reads the flag itself. Sound effects (sans.js) read this
        attribute, so they need no import from this file. */
     document.documentElement.dataset.muted = state(K_MUTE) ? '1' : '';
@@ -364,7 +371,7 @@
     if (NEU.save) {
       NEU.save.flag(K_SHAKEPCT, 100); NEU.save.flag(K_SHAKE, 0); NEU.save.flag(K_STOP, 0);
       NEU.save.flag(K_PART, 0); NEU.save.flag(K_TEXT, 0); NEU.save.flag(K_TEXTSIZE, 100); NEU.save.flag(K_RELAX, 0);
-      NEU.save.flag(K_HINTS, 0);
+      NEU.save.flag(K_HINTS, 1);
       NEU.save.flag(K_PHOTOSENS, 0); NEU.save.flag(K_PARTCAP, 500); NEU.save.flag(K_OVERLAY, 50);
     }
     apply(); refresh();
@@ -680,7 +687,7 @@
     st.textContent = deviceLine();
     pA11y.appendChild(st);
 
-    pA11y.appendChild(row('settHints', 'show hints', '', function (on) { set(K_HINTS, on); }));
+    pA11y.appendChild(row('settHints', 'show hints', '', function (on) { if (NEU.save) NEU.save.flag('opt_hints_v2', 1); set(K_HINTS, on); }));
     pA11y.appendChild(row('settPhotosens', 'photosensitivity',
         'flashes capped at three a second, no screen shake, no afterimages. warnings stay.',
         function (on) { set(K_PHOTOSENS, on); }));
@@ -726,7 +733,7 @@
       o[K_TEXTSIZE] = 100; o[K_TEXT] = 0; flags(o); M.set('auto', 'auto');
     });
     tabReset('accessibility', function () {
-      var o = {}; o[K_RELAX] = 0; o[K_PHOTOSENS] = 0; o[K_PARTCAP] = 500; o[K_OVERLAY] = 50; o[K_HINTS] = 0; flags(o);
+      var o = {}; o[K_RELAX] = 0; o[K_PHOTOSENS] = 0; o[K_PARTCAP] = 500; o[K_OVERLAY] = 50; o[K_HINTS] = 1; flags(o);
     });
 
     twoPane.appendChild(catsNav);
@@ -735,7 +742,7 @@
 
     var keysNote = document.createElement('p');
     keysNote.className = 'sett__note';
-    keysNote.textContent = 'open this any time: the gear, or ctrl + shift + comma. ' +
+    keysNote.textContent = 'open this any time: settings (top left), or ctrl + shift + comma. ' +
                            'settings save on this device.';
     if (NEU.glyph) NEU.glyph.put(keysNote, 'gear', keysNote.textContent);
     box.appendChild(keysNote);
@@ -775,20 +782,12 @@
 
     document.body.appendChild(panel);
 
-    /* The gear. Inline svg like the deck sigil — no request, scales
-       with the button, and a real gear rather than a letter. */
+    /* The settings button, top left. */
     btn = document.createElement('button');
     btn.id = 'settBtn';
     btn.className = 'sett__btn';
     btn.type = 'button';
-    btn.setAttribute('aria-label', 'settings');
-    btn.innerHTML =
-      '<svg viewBox="0 0 24 24" aria-hidden="true">' +
-      '<circle cx="12" cy="12" r="3.4" fill="none" stroke="currentColor" stroke-width="1.8"/>' +
-      '<path d="M12 2.5v3 M12 18.5v3 M2.5 12h3 M18.5 12h3 ' +
-      'M5.3 5.3l2.1 2.1 M16.6 16.6l2.1 2.1 M18.7 5.3l-2.1 2.1 M7.4 16.6l-2.1 2.1" ' +
-      'stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>' +
-      '</svg>';
+    btn.textContent = 'settings';   /* a word, not an icon: the menus read as text */
     btn.addEventListener('click', function () { open_ ? close() : open(); });
     document.body.appendChild(btn);
   }
@@ -800,7 +799,7 @@
   function refresh() {
     if (!panel) return;
     var rows: any = [
-      ['settHints', state(K_HINTS)],
+      ['settHints', hints()],
       ['settSound', !state(K_MUTE)],
       ['settHitstop',   state(K_STOP)],
       ['settParticles', state(K_PART)],
@@ -1127,7 +1126,7 @@
        pausing there stops the sim before the first impact can flash. */
     if (NEU.juice && NEU.juice.pause) { NEU.juice.pause(true); flashHeld = true; }
     showNote('heads up: the game has flashing lights and screen shake. ' +
-             'you can turn them down any time with the gear (top left).',
+             'you can turn them down any time with settings (top left).',
       [['ok', null, true],
        ['make it calm', calmAll],
        ['settings', open]], releaseFlash);
@@ -1162,7 +1161,7 @@
     calmAll: calmAll, defaults: defaults,
     warnFlash: warnFlash, hideNote: hideNote,
     get text() { return state(K_TEXT); },
-    get hints() { return state(K_HINTS); },
+    get hints() { return hints(); },
     get hitstop() { return state(K_STOP); },
     get particles() { return state(K_PART); },
     get photosensitive() { return state(K_PHOTOSENS); },
