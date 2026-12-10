@@ -482,7 +482,15 @@
     beams: [[8, 6, 90, 18], [18, 2, 70, 16]],
     mist: [5, 8],
     spawns: { west: { x: 1, y: 3, face: 'right' }, east: { x: 24, y: 7, face: 'left' } },
+    /* the woods' one teaching puzzle, two pushes east along the south
+       path: a fallen log onto the flat stone. on the bottom path on
+       purpose, so the long walk east along the top stays a walk. */
     entities: woodsLook(11).concat([
+      { t: 'plate', x: 5, y: 7 },
+      { t: 'block', x: 3, y: 7, push: true } as any,
+      /* signpost npc, not t:'sign': run reads the reset key at read time (merge copies props, so a getter would freeze) */
+      { t: 'npc', x: 4, y: 6, colour: '#4A4560', look: 'signpost', solid: true, run: function (c) { c.say(['a fallen log on the south path, and a flat stone past it.',
+              'push the log onto the stone. ' + (NEU.keys ? NEU.keys.label('r') : 'r') + ' starts over.'], 'narr'); } } as any,
       { t: 'npc', x: 8, y: 6, colour: '#C4705F', mush: 'mush1', sheet: 'mushroom', solid: true,
         run: function (c) { NEU.chop && NEU.chop({ room: { id: 'a_woods' }, ents: c.ents, say: c.say, key: c.key }, 'mush1'); } } as any,
       { t: 'npc', x: 18, y: 2, colour: '#4A4560', skin: 'barktree', look: 'tree', solid: true,
@@ -491,7 +499,7 @@
       { t: 'exit', x: 25, y: 7, to: 'a3_fork', spawn: 'west', style: 'path' } as any,
       { t: 'exit', x: 0, y: 3, to: 'a1_clearing', spawn: 'east', style: 'tunnel' } as any,
       P('moon', 8, 6, { r: 40 }), P('moon', 18, 2, { r: 36 }),
-      P('lantern', 4, 2, { solid: true }), P('lantern', 11, 4, { solid: true }), P('lantern', 19, 4, { solid: true }),
+      P('lantern', 4, 2, { solid: true }), P('lantern', 11, 4, { solid: true }), P('lantern', 10, 2),
       P('lantern', 5, 8, { solid: true }), P('lantern', 15, 8, { solid: true }), P('lantern', 21, 6),
       P('pine', 2, 1, { h: 60 }), P('oak', 7, 1), P('pine', 13, 1, { h: 72 }), P('oak', 22, 1, { big: 1 }),
       P('pine', 3, 9, { h: 46 }), P('oak', 10, 10, { h: 34, rx: 22, ry: 14 }), P('oak', 18, 10, { h: 36, rx: 24, ry: 15 }), P('pine', 23, 9, { h: 44 }),
@@ -537,6 +545,10 @@
               castle: { x: 10, y: 2, face: 'down' },
               altar: { x: 22, y: 7, face: 'left' } },
     entities: woodsLook(12).concat([
+      /* the fork's one secret: off either path, in the unswept south grass */
+      { t: 'pickup', x: 15, y: 9, item: 'a3_lucky_coin', colour: '#FFD98A',
+        lines: ['under the south grass, where nobody sweeps: one old coin, warm as if just dropped.',
+                'you keep it. it does not explain itself.'] },
       { t: 'save', x: 5, y: 6 },
       { t: 'exit', x: 10, y: 1, to: 'b1_throne', spawn: 'south', style: 'stairs', dir: 'up' } as any,
       { t: 'exit', x: 23, y: 7, to: 'b7_altar', spawn: 'east', style: 'arch' } as any,
@@ -622,7 +634,15 @@
   }
   var WOODS = E.merge('a_woods', WOODS_SRC.map(woodsArea), { tileset: 'woods', extra: {
     beams: mergeBeams(A1, 0, 0).concat(mergeBeams(A2, 22, 4), mergeBeams(A3, 46, 4)),
-    mist: mergeMist(A1, 0, 0, 0, 22).concat(mergeMist(A2, 22, 4, 1, 24), mergeMist(A3, 46, 4, 1, 23))
+    mist: mergeMist(A1, 0, 0, 0, 22).concat(mergeMist(A2, 22, 4, 1, 24), mergeMist(A3, 46, 4, 1, 23)),
+    /* the merged room's only plate is a2's teaching log, so the default
+       all-plates-covered rule is its win check; this is its payoff */
+    onSolved: function (c) {
+      c.markSolved('a_woods');
+      if (NEU.save) NEU.save.addCoins(20);
+      say(c, ['the log settles onto the flat stone. underneath, coins somebody spent a long time not spending.',
+              'you take them. the forest does not argue.']);
+    }
   } });
   Object.defineProperty(WOODS, 'entities', { enumerable: true, configurable: true, get: function () {
     var out = woodsLook(16)
@@ -1704,6 +1724,29 @@
     c.later(trapTick, 16);
   }
 
+  /* the chapel's compound puzzle, savanna hearth style: three braziers
+     along the north wall in order, AND the stone block on its plate.
+     b6 stays torch-only: its corridors are one cell wide and too dark
+     to push anything in safely. */
+  var b7order = [];
+  function lightB7(c, n) {
+    var es = c.ents(), b = null, i;
+    for (i = 0; i < es.length; i++) if (es[i].t === 'brazier' && es[i].n === n) b = es[i];
+    if (!b || b.lit) return;
+    if (b7order.length !== n) {
+      for (i = 0; i < es.length; i++) if (es[i].t === 'brazier') es[i].lit = false;
+      b7order = [];
+      say(c, ['they go out.', 'west to east. the chapel is not subtle.']);
+      return;
+    }
+    b.lit = true;
+    b7order.push(n);
+    if (b7order.length === 3) {
+      c.flag('b7_lit', 1);
+      c.check();
+    }
+  }
+
   E.register('b7_altar', {
     tileset: 'castle',
     tiles: [
@@ -1727,6 +1770,13 @@
               west: { x: 1, y: 6, face: 'right' },
               fire: { x: 11, y: 11, face: 'up' } },
     entities: castleLook(13).concat([
+      { t: 'brazier', x: 4, y: 2, n: 0, run: function (c) { lightB7(c, 0); } },
+      { t: 'brazier', x: 9, y: 2, n: 1, run: function (c) { lightB7(c, 1); } },
+      { t: 'brazier', x: 14, y: 2, n: 2, run: function (c) { lightB7(c, 2); } },
+      { t: 'block', x: 4, y: 8, push: true } as any,
+      { t: 'plate', x: 6, y: 8 },
+      { t: 'npc', x: 3, y: 5, colour: '#4A4560', look: 'signpost', solid: true, run: function (c) { c.say(['three fires along the north wall, west to east. and the stone block on the flat stone.',
+              (NEU.keys ? NEU.keys.label('r') : 'r') + ' starts over if the fires go out.'], 'narr'); } } as any,
       { t: 'save', x: 4, y: 10 },
       { t: 'altar', x: 11, y: 7, needs: 'ashes', gives: 'firedoor', skin: 'altar', solid: true,
         empty: ['a stone bowl on a stone plinth.',
@@ -1761,11 +1811,23 @@
       Q('bones', 17, 11), Q('urn', 1, 2, { solid: true }), Q('urn', 21, 2, { solid: true })
     ]).concat(columns([3, 3, 19, 3, 3, 9, 19, 9])),
     trapState: trapState,
+    solved: function (c) { return !!c.flagged('b7_lit') && !!c.entHere(6, 8, 'block'); },
+    onReset: function () { b7order = []; if (NEU.save) NEU.save.flag('b7_lit', 0); },
+    onSolved: function (c) {
+      c.markSolved('b7_altar');
+      if (NEU.save) NEU.save.addCoins(30);
+      say(c, ['the fires hold, and the stone settles onto its plate.',
+              'somebody left coins in the ash circle. you take them. the chapel does not argue.']);
+    },
     onEnter: function (c) {
       /* later() timers die with a visit, so a fresh arrival restarts an
          unfinished reveal; a saved trap_open skips the show entirely */
       trap = null;
       startTrap(c);
+      /* the braziers respawn cold each visit, so the order and its flag
+         do too, until the room itself is solved */
+      b7order = [];
+      if (!c.flagged('solved:b7_altar')) c.flag('b7_lit', 0);
     }
   } as any);
 

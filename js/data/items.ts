@@ -32,6 +32,7 @@
     { id: 'mush4', name: 'Mushroom IV', kind: 'quest', price: 0, sell: 0, fx: 'quest', stats: {}, desc: 'one of five. it smells like rain.' },
     { id: 'mush5', name: 'Mushroom V', kind: 'quest', price: 0, sell: 0, fx: 'quest', stats: {}, desc: 'the last of five. the pot is waiting.' },
     { id: 'ashes', name: 'Ashes', kind: 'quest', price: 0, sell: 0, fx: 'quest', stats: {}, desc: 'what is left. you keep it anyway.' },
+    { id: 'a3_lucky_coin', name: 'Lucky Coin', kind: 'quest', price: 0, sell: 0, fx: 'quest', stats: {}, desc: 'warm, as if just dropped. it does not explain itself.' },
     { id: 'phaseslayer', name: 'Phaseslayer', kind: 'melee', price: 0, sell: 0, fx: 'dashstrike', stats: { dmg: 14, cd: 0.45, r: 96 }, desc: 'Draedon kept the receipt.' },
     { id: 'pulse_rifle', name: 'Pulse Rifle', kind: 'ranged', price: 0, sell: 0, fx: 'shot', stats: { dmg: 7, cd: 0.35 }, desc: 'it counts in pulses.' },
     { id: 'exoblade', name: 'Exoblade', kind: 'melee', price: 0, sell: 0, fx: 'arc', stats: { dmg: 16, cd: 0.5, r: 100 }, desc: 'the mechs, folded once.' },
