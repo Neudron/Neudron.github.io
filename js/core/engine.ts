@@ -106,6 +106,7 @@
   var currentArea = null;
   var px = 0, py = 0, prevPX = 0, prevPY = 0, prevCamX = 0, prevCamY = 0, vx = 0, vy = 0, keys: any = {}, face: any = 'down', walked = 0, moving = false;
   var movedFor = 0, settle = 0;
+  var keyAt: any = {}, keySeq = 0;      // press order, for opposite keys held at once
   var camX = 0, camY = 0, camFocusX = 0, camFocusY = 0, camLeadX = 0, camLeadY = 0;
   var camHold = false, camPan = null, camZoomState = null, kickX = 0, kickY = 0;
   var S = 3;
@@ -690,11 +691,15 @@
     return d;
   }
 
+  /* -1, 0 or 1 on one axis. Both keys held: the newer press wins, never a dead stop. */
+  function axis(neg, pos) {
+    if (keys[neg] && keys[pos]) return (keyAt[pos] || 0) > (keyAt[neg] || 0) ? 1 : -1;
+    return keys[pos] ? 1 : keys[neg] ? -1 : 0;
+  }
   function walkExits() {
     if (!room || busy || fadeDir || slideD || NEU.activeMinigame) return;
     if (NEU.tboxOpen && NEU.tboxOpen()) return;
-    var ix = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
-    var iy = (keys.down ? 1 : 0) - (keys.up ? 1 : 0);
+    var ix = axis('left', 'right'), iy = axis('up', 'down');
     var hit = null;
     for (var i = 0; i < ents.length; i++) {
       var e = ents[i];
@@ -1369,8 +1374,7 @@
   }
 
   function move(dt) {
-    var ix = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
-    var iy = (keys.down ? 1 : 0) - (keys.up ? 1 : 0);
+    var ix = axis('left', 'right'), iy = axis('up', 'down');
     /* Seated: a move key stands you up through api.sit's reverse frames. */
     if (sitting && (ix || iy)) { API.sit(sitting.ent); return; }
     /* Seated: the stick is dead until a direction is pressed, which is
@@ -1819,7 +1823,7 @@
       return;
     }
     if (e.key === 'r' || e.key === 'R') { e.preventDefault(); if (!busy && !frozenNow() && !(NEU.inv && NEU.inv.isOpen && NEU.inv.isOpen())) resetPuzzle(); return; }   /* R still works over a line */
-    var kn = keyName(e); if (kn) { keys[kn] = true; e.preventDefault(); }
+    var kn = keyName(e); if (kn) { if (!keys[kn]) keyAt[kn] = ++keySeq; keys[kn] = true; e.preventDefault(); }
   });
   /* Always clear on release: a key released while a minigame had the page
      must not stay held when it closes. */
