@@ -754,8 +754,23 @@
     spawns: { door: { x: 5, y: 4, face: 'up' }, default: { x: 5, y: 4, face: 'up' } },
     entities: [
       { t: 'cityfloor', v: 'e9_cellar', x: 0, y: 0 },
+      /* the house's one puzzle, two pushes: the crate goes back where its dust mark is */
+      { t: 'plate', x: 3, y: 2 },
+      { t: 'block', x: 3, y: 4, push: true } as any,
       { t: 'exit', x: 5, y: 6, to: 'e3_hall', spawn: 'north', style: 'door' }
-    ]
+    ],
+    onEnter: function (c) {
+      if (c.flagged('e9_seen') || c.flagged('solved:e9_cellar')) return;
+      c.flag('e9_seen', 1);
+      say(c, ['a crate stands in the middle of the floor. by the shelf, a clean square in the dust where it used to be.',
+              'push it back. ' + (NEU.keys ? NEU.keys.label('r') : 'r') + ' starts over.']);
+    },
+    onSolved: function (c) {
+      c.markSolved('e9_cellar');
+      if (NEU.save) NEU.save.addCoins(20);
+      say(c, ['the crate settles into its square. something under the shelf rolls out: an old tin of coins.',
+              'you remember hiding it. you do not remember ever being here.']);
+    }
   });
 
   function homeIn(c) {
