@@ -222,10 +222,11 @@
   /* floor 0: a workshop that is a memory of the study. The same room, the details wrong, and never a name. */
   E.register('z0_workshop', {
     tileset: 'dad',
-    dark: 64,
+    dark: 100, /* engine: r = dark*0.7, so 100 puts a r70 light mid-room */
+    light: function () { return { x: 128, y: 64 }; },
     tiles: [
       '################',
-      '#o.o.......o...#',
+      '#o.o.......o..o#',
       '#..............#',
       '#..............#',
       '#..o...........#',
@@ -236,6 +237,8 @@
     spawns: { door: { x: 7, y: 5, face: 'up' }, default: { x: 7, y: 5, face: 'up' } },
     entities: [
       { t: 'cityfloor', v: 'e5_dad', x: 0, y: 0 },
+      { t: 'cityprop', v: 'dadbounce', x: 7, y: 3 },
+      { t: 'cityprop', v: 'dadmoon', x: 8, y: 1 },
       { t: 'cityprop', v: 'daddesk', x: 3, y: 1, lines: ['a workbench where the desk should be.', 'every tool is hung up. every tool is the wrong way round.'] },
       { t: 'cityprop', v: 'dadlamp', x: 3, y: 1, dx: 6 },
       { t: 'cityprop', v: 'dadclock', x: 3, y: 1, dx: -6, lines: ['the clock reads 0:00. it always has.'] },
@@ -249,10 +252,11 @@
 
   E.register('e5_dad', {
     tileset: 'dad',
-    dark: 64,
+    dark: 100, /* engine: r = dark*0.7, so 100 puts a r70 light mid-room */
+    light: function () { return { x: 128, y: 64 }; },
     tiles: [
       '################',
-      '#o.o.......o...#',
+      '#o.o.......o..o#',
       '#..............#',
       '#..............#',
       '#..o...........#',
@@ -286,7 +290,15 @@
           'a note lies on the desk.',
           'the letters are not letters you know.'
         ], 'narr');
-        if (NEU.note && NEU.note.open) NEU.note.open();
+        /* one modal at a time: the note opens only once the lines close */
+        if (NEU.talkWatch && api && api.say) {
+          NEU.talkWatch(function (idx) {
+            if (idx < 0) {
+              NEU.talkUnwatch();
+              if (NEU.note && NEU.note.open && (!NEU.engine || NEU.engine.room === 'e5_dad')) NEU.note.open();
+            }
+          });
+        } else if (NEU.note && NEU.note.open) NEU.note.open();
       } },
       { t: 'cityprop', v: 'homeposter', x: 6, y: 0, lines: ['a poster of a lake, pinned over an older stain.'] },
       { t: 'cityprop', v: 'homebooks', x: 14, y: 1, lines: ['manuals for machines that no longer exist.'] },
@@ -323,10 +335,11 @@
   ];
   E.register('e6_room', {
     tileset: 'dad',
-    dark: 64,
+    dark: 100, /* engine: r = dark*0.7, so 100 puts a r70 light mid-room */
+    light: function () { return { x: 128, y: 64 }; },
     tiles: [
       '################',
-      '#o.o.......o...#',
+      '#o.o.......o..o#',
       '#..............#',
       '#..............#',
       '#..o...........#',
@@ -350,7 +363,7 @@
         if (wasMust && NEU.act4 && NEU.act4.settle) NEU.act4.settle();
       } },
       { t: 'cityprop', v: 'dadbed', x: 11, y: 1 },
-      { t: 'npc', x: 9, y: 2, colour: '#EDE7DE', look: 'sans', run: function (c) {
+      { t: 'npc', x: 9, y: 2, solid: true, colour: '#EDE7DE', look: 'sans', run: function (c) {
         c.say([c.flagged('must_leave') ? 'go power the console off. then look at that crack.'
                                        : 'the console powers off at your desk. z on it when you are done.'], 'sans');
       } },

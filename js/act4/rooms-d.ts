@@ -121,7 +121,7 @@
       { t: 'save', x: 4, y: 10 },
       P('stallback', 10, 3),
       /* hint: a speech bubble over him, so the shop reads as something to talk to */
-      { t: 'npc', x: 10, y: 4, colour: '#E4C46A', look: 'merchant', hint: true, run: function (c) { shop(c); } },
+      { t: 'npc', x: 10, y: 4, solid: true, colour: '#E4C46A', look: 'merchant', hint: true, run: function (c) { shop(c); } },
       /* the counter answers for him: you talk to a merchant across it,
          and from the road he is just out of arm's reach */
       P('stallfront', 10, 5, { run: function (c) { shop(c); } }),
@@ -336,11 +336,11 @@
       P('crates', 12, 3), P('pallets', 17, 4),
       P('bags', 4, 7), P('crates', 15, 7), P('pallets', 16, 7), P('barrel', 11, 8),
       P('bulb', 14, 2),
-      { t: 'npc', x: 2, y: 3, colour: '#C4705F', mush: 'mush3', sheet: 'mushroom',
+      { t: 'npc', x: 2, y: 3, solid: true, colour: '#C4705F', mush: 'mush3', sheet: 'mushroom',
         run: function (c) { NEU.chop && NEU.chop(c, 'mush3'); } },
       P('neonglow', 7, 2, { lines: ['someone has written NEU on the wall.',
                                     'someone else has crossed it out and written it again, worse.'] }),
-      { t: 'npc', x: 17, y: 8, colour: '#C4705F', mush: 'mush5', sheet: 'mushroom',
+      { t: 'npc', x: 17, y: 8, solid: true, colour: '#C4705F', mush: 'mush5', sheet: 'mushroom',
         run: function (c) { NEU.chop && NEU.chop(c, 'mush5'); } },
       { t: 'exit', x: 19, y: 5, to: 'd3_square', spawn: 'west', style: 'stairs' },
       { t: 'exit', x: 0, y: 6, to: 'd1_street', spawn: 'east', style: 'arch' },
@@ -388,7 +388,7 @@
       P('lamp', 3, 3), P('lamp', 21, 3), P('lamp', 3, 11), P('lamp', 21, 11),
       P('tree', 6, 4), P('tree', 18, 4), P('tree', 6, 10), P('tree', 18, 10),
       P('bench', 8, 3), P('bench', 16, 3),
-      { t: 'npc', x: 22, y: 12, colour: '#C4705F', mush: 'mush4', sheet: 'mushroom',
+      { t: 'npc', x: 22, y: 12, solid: true, colour: '#C4705F', mush: 'mush4', sheet: 'mushroom',
         run: function (c) { NEU.chop && NEU.chop(c, 'mush4'); } },
       P('chalk', 12, 11, { run: function (c) { drink(c); } }),
       { t: 'exit', x: 0, y: 7, to: 'd2_alley', spawn: 'east', style: 'gate' },
@@ -593,7 +593,7 @@
     });
   }
 
-  corridor('e1_hall', 20, 'e2_hall', 'd3_square', ['door', 'arch'], [2, 2, 17, 2], [
+  corridor('e1_hall', 20, 'e2_hall', 'd3_square', ['door', 'arch'], [2, 2, 17, 2, 10, 2, 4, 3], [
     { t: 'exit', x: 12, y: 1, to: 'e8_larder', spawn: 'door', style: 'door',
       locked: 'home_larder', label: 'larder',
       lines: ['a door with a towel rolled along the bottom.',
@@ -611,7 +611,7 @@
     P('homestack', 4, 3, { lines: ['parcels addressed to a name that moved out.'] }),
     P('cat', 13, 3, { lines: ['a cat who has decided the hallway is hers.'] })
   ]);
-  corridor('e2_hall', 14, 'e3_hall', 'e1_hall', ['arch', 'door'], [4, 2, 9, 2, 11, 2], [
+  corridor('e2_hall', 14, 'e3_hall', 'e1_hall', ['arch', 'door'], [4, 2, 9, 2, 11, 2, 12, 2, 8, 3], [
     { t: 'exit', x: 7, y: 1, to: 'e7_nook', spawn: 'door', style: 'door' },
     P('vasetable', 9, 2, { lines: function (s) {
       return s && s.flagged('tv_breakable')
@@ -641,7 +641,7 @@
     if (NEU.juice && NEU.juice.hit) NEU.juice.hit('small');
     c.say(['the unplugged television hums.', 'for a second there is a picture: a single 0.', 'then it is dark again.'], 'narr');
   }
-  corridor('e3_hall', 24, 'e4_corridor', 'e2_hall', ['door', 'curtain'], [12, 6, 21, 2], [
+  corridor('e3_hall', 24, 'e4_corridor', 'e2_hall', ['door', 'curtain'], [12, 6, 21, 2, 16, 2, 9, 3], [
     P('hometv', 5, 1, { run: tvZero }),
     { t: 'exit', x: 12, y: 1, to: 'e5_dad', spawn: 'door', style: 'door', locked: 'dad_door',
       label: 'dad',
@@ -792,7 +792,7 @@
       P('pot', 1, 2), P('pot', 14, 2), P('pot', 14, 6),
       P('none', 8, 1, { lines: ['a photograph of this hallway.',
                                 'the date on the back is tomorrow.'] }),
-      { t: 'npc', x: 13, y: 4, colour: '#EDE7DE', look: 'sans', run: function (c) { lastTalk(c); } },
+      { t: 'npc', x: 13, y: 4, solid: true, colour: '#EDE7DE', look: 'sans', run: function (c) { lastTalk(c); } },
       { t: 'exit', x: 0, y: 4, to: 'e3_hall', spawn: 'north', style: 'curtain' }
     ],
     onEnter: function (c) {

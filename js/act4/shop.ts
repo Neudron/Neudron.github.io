@@ -643,11 +643,8 @@
        (rhythm.close hands the room back), with no second menu and no exit prompt. */
     if (fight) { fight.close(); return; }
     /* The stall paused the engine (rooms-d.js calls c.leave() before open).
-       Bring it back now, so closing the stall resumes the room. */
-    if (NEU.engine && !NEU.engine.running) {
-      var w = NEU.engine.where ? NEU.engine.where() : null;
-      if (w && w.room) NEU.engine.enter(w.room, w.room === 'd1_street' ? 'stall' : w.spawn);
-    }
+       Resume in place: enter() would teleport the player to a spawn. */
+    if (NEU.engine && NEU.engine.resume) NEU.engine.resume();
   }
 
   /* Adapter to Work order A's campaign API. Closes the stall WITHOUT handing the room
