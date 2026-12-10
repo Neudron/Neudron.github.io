@@ -334,6 +334,9 @@
       P('dumpster', 4, 4),
       P('cat', 5, 4, { dy: 26, dx: -2, awake: true }),
       P('crates', 12, 3), P('pallets', 17, 4),
+      /* the alley's one puzzle, two pushes: the crate goes back on the pale mark by the garage */
+      { t: 'plate', x: 9, y: 3 },
+      { t: 'block', x: 9, y: 5, push: true } as any,
       P('bags', 4, 7), P('crates', 15, 7), P('pallets', 16, 7), P('barrel', 11, 8),
       P('bulb', 14, 2),
       { t: 'npc', x: 2, y: 3, solid: true, colour: '#C4705F', mush: 'mush3', sheet: 'mushroom',
@@ -348,7 +351,13 @@
       { t: 'exit', x: 10, y: 2, to: 's0_sand', spawn: 'west', locked: 'photo',
         style: 'door', label: 'garage',
         lines: ['a garage door, shut.', 'it is waiting on a photograph.'] }
-    ]
+    ],
+    onEnter: function (c) {
+      if (c.flagged('d2_seen') || c.flagged('solved:d2_alley')) return;
+      c.flag('d2_seen', 1);
+      say(c, ['a crate sits in the middle of the alley, and a pale mark waits by the garage.',
+              'shove it onto the mark. ' + (NEU.keys ? NEU.keys.label('r') : 'r') + ' starts over.']);
+    }
   };
 
   /* ══ D3 — the square ═════════════════════════════════════════════
@@ -393,7 +402,14 @@
       P('chalk', 12, 11, { run: function (c) { drink(c); } }),
       { t: 'exit', x: 0, y: 7, to: 'd2_alley', spawn: 'east', style: 'gate' },
       P('birdsign', 22, 7, { lines: ['PLEASE DO NOT FEED THE BIRDS.',
-                                     'there are no birds. the sign seems to think that is its doing.'] })
+                                     'there are no birds. the sign seems to think that is its doing.'] }),
+      /* the city's one secret, off the main line in the south-east corner: the rail bench */
+      P('bench', 23, 11, { run: function (c) {
+        if (c.flagged('city_secret')) { c.say(['the city below keeps every window on.'], 'narr'); return; }
+        c.flag('city_secret', 1);
+        c.say(['over the rail, the city below has every window on.',
+               'one of them is dark. you know the room behind it anyway.'], 'narr');
+      } })
     ],
     onEnter: function (c) {
       if (c.flagged('d3_seen')) return;
@@ -452,6 +468,15 @@
   var CITY: any = E.merge('d_city', CITY_SRC.map(cityArea), { tileset: 'city' });
   CITY.entities = [{ t: 'cityfloor', v: 'd_city', x: 0, y: 0 } as any].concat(CITY.entities)
     .concat([{ t: 'exit', x: 22, y: 3, to: 'wex_city_01', spawn: 'from_city_street', style: 'door' }]);
+  /* merge() copies onEnter per area, but solved/onSolved live on d_city
+     itself: the alley crate settling is the merged room's win. */
+  CITY.onSolved = function (c) {
+    var first = !c.flagged('solved:d2_alley');
+    c.markSolved('d2_alley');
+    if (first && NEU.save) NEU.save.addCoins(20);
+    say(c, ['the crate settles onto the pale mark by the garage.',
+            'taped under it: a tin of coins. the garage crew pays for whoever puts it back.']);
+  };
 
   function drink(c) {
     if (!c.has('recall')) {
@@ -609,7 +634,11 @@
     P('homebooks', 10, 2, { lines: ['shelves of books, filed by colour instead of by author.'] }),
     P('homebowl', 14, 3, { lines: ['a bowl with its name worn off. it is still somebody\'s.'] }),
     P('homestack', 4, 3, { lines: ['parcels addressed to a name that moved out.'] }),
-    P('cat', 13, 3, { lines: ['a cat who has decided the hallway is hers.'] })
+    P('cat', 13, 3, { lines: ['a cat who has decided the hallway is hers.'] }),
+    { t: 'sign', x: 3, y: 5, lines: ['a note under the coats, weighted down with somebody\'s keys.',
+                                     '"mind the house. it minds you back."'] },
+    { t: 'sign', x: 18, y: 5, lines: ['a list by the eastern door.',
+                                      '"tins. bread. the light on the landing."'] }
   ]);
   corridor('e2_hall', 14, 'e3_hall', 'e1_hall', ['arch', 'door'], [4, 2, 9, 2, 11, 2, 12, 2, 8, 3], [
     { t: 'exit', x: 7, y: 1, to: 'e7_nook', spawn: 'door', style: 'door' },
@@ -745,6 +774,15 @@
     spawns: { door: { x: 5, y: 4, face: 'up' }, default: { x: 5, y: 4, face: 'up' } },
     entities: [
       { t: 'cityfloor', v: 'e8_larder', x: 0, y: 0 },
+      /* a signpost-shaped list on the shelf (kind sign ignores run hooks,
+         so the flag-setting read uses the npc signpost pattern from rooms-a) */
+      { t: 'npc', x: 7, y: 2, colour: '#4A4560', look: 'signpost', solid: true,
+        run: function (c) {
+          if (c.flagged('larder_read')) { c.say(['"tins. bread. forgive."'], 'narr'); return; }
+          c.flag('larder_read', 1);
+          c.say(['a list in pencil, taped to the shelf.',
+                 '"tins. bread. forgive." the last word is written heavier than the rest.'], 'narr');
+        } } as any,
       { t: 'exit', x: 5, y: 6, to: 'e1_hall', spawn: 'north', style: 'door' }
     ]
   });
