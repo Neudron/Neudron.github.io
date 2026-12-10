@@ -1339,11 +1339,14 @@
      progress t in 0..1, so a still frame is reproducible:
 
        0.00 .10  step up to the door, it fades in from the room
-       0.10 .24  closed: the latch rattles, a click
-       0.24 .50  the leaf swings away; light spills, leaves blow through
+       0.10 .24  anticipation: the leaf creaks twice and falls back, the lever
+                   dips, light leaks under and round the free edge growing
+       0.24 .50  the leaf swings away with weight, overshoots and settles;
+                   light spills, leaves blow through
        0.46 .74  you walk through: dolly-in, depth layers slide past
        0.52 .76  white (dark when flashes are off) hides the cut
-       0.76 .90  turned round: the door swings shut behind you, a slam
+       0.76 .90  turned round: the door swings shut behind you, a slam,
+                   a small rebound and the latch ticking home
        0.93      engine.land(): the real room is under the overlay
        0.93 1.0  the overlay fades out onto the new room
 
@@ -1384,7 +1387,7 @@
     if (fpCache[key]) return fpCache[key];
     var LH = FPD.LH, DW = FPD.DW, DH = FPD.DH, oy = 16, ox = Math.round((LW - DW) / 2), cx = LW / 2, cy = oy + DH / 2;
     var CF = colours(from), CW = colours('woods'), CT = to === 'woods' ? CW : colours(to), FO = to === 'woods' ? FPF : FO, i, x, s, g, n;
-    var B: any = { LW: LW, ox: ox, oy: oy, cx: cx, cy: cy, layers: [], bloom: mix(CT.warm, '#FFFFFF', 0.7) };
+    var B: any = { LW: LW, ox: ox, oy: oy, cx: cx, cy: cy, layers: [], bloom: mix(CT.warm, '#FFFFFF', 0.7), warmF: CT.warm, warmB: CF.warm };
     /* the leaf: planks, six recessed panels, a brass lever, three hinges */
     s = fpMk(DW, DH); g = s.g;
     fpR(g, WOOD[2], 0, 0, DW, DH);
@@ -1408,14 +1411,14 @@
         fpR(q, WOOD[1], 0, 100, LW, LH - 100); fpR(q, WOOD[2], 0, 100, LW, 2); fpR(q, WOOD[0], 0, 102, LW, 1);
         for (x = 6; x < LW; x += 14) fpR(q, WOOD[0], x, 103, 1, LH);
       } else {
-        fpR(q, mix(FPF[0], '#000000', 0.35), 0, 0, LW, LH);
-        for (x = 0; x < LW; x += 3) fpR(q, hashf(x, 3) > 0.5 ? FPF[1] : FPF[0], x, 0, 1 + ((hashf(x, 4) * 3) | 0), LH);
-        for (n = 0; n < 22; n++) fpBlob(q, FPF[2], hashf(n, 5) * LW, 70 + hashf(n, 6) * 90, 8 + hashf(n, 7) * 12, 3 + hashf(n, 8) * 4);
+        fpR(q, mix(FPF[0], '#000000', 0.3), 0, 0, LW, LH);
+        for (x = 0; x < LW; x += 5) fpR(q, mix(FPF[0], FPF[1], 0.45), x, 0, 1, LH);
+        for (n = 0; n < 10; n++) fpBlob(q, mix(FPF[1], '#000000', 0.25), hashf(n, 5) * LW, 95 + hashf(n, 6) * 55, 7 + hashf(n, 7) * 9, 3 + hashf(n, 8) * 3);
       }
       fpFrameArt(q, W, ox, oy);
-      if (back) for (n = 0; n < 9; n++) {
-        var vx = ox - 8 + n * 11, vl = 14 + hashf(n, 9) * 38;
-        fpR(q, FPF[2], vx, oy - 6, 1, vl); fpR(q, FPF[3], vx + 1, oy - 6, 1, vl * 0.6); fpBlob(q, FPF[3], vx, oy - 6 + vl, 4, 3);
+      if (back) for (n = 0; n < 5; n++) {
+        var vx = (n % 2 ? ox + DW + 2 + (n >> 1) * 6 : ox - 3 - (n >> 1) * 6), vl = 10 + hashf(n, 9) * 20;
+        fpR(q, mix(FPF[2], '#000000', 0.4), vx, oy - 4, 1, vl); fpBlob(q, mix(FPF[2], '#000000', 0.3), vx, oy - 4 + vl, 4, 3);
       }
       return w.c;
     }
@@ -1431,7 +1434,8 @@
     var rg = g.createRadialGradient(cx, cy - 6, 2, cx, cy - 6, LH * 0.62);
     rg.addColorStop(0, fpRgba('#FFFFFF', 0.95)); rg.addColorStop(0.3, fpRgba(CT.warm, 0.6)); rg.addColorStop(1, fpRgba(CT.warm, 0));
     g.fillStyle = rg; g.fillRect(0, 0, LW, LH);
-    g.fillStyle = fpRgba(CT.path, 0.9); g.beginPath(); g.moveTo(cx - 3, cy + 8); g.lineTo(cx + 3, cy + 8); g.lineTo(cx + 70, LH); g.lineTo(cx - 70, LH); g.fill();
+    g.fillStyle = fpRgba(mix(CT.path, '#8A6A42', 0.35), 0.92); g.beginPath(); g.moveTo(cx - 3, cy + 8); g.lineTo(cx + 3, cy + 8); g.lineTo(cx + 70, LH); g.lineTo(cx - 70, LH); g.fill();
+    for (n = 0; n < 6; n++) fpBlob(g, mix(CT.path, '#5E4A2E', 0.55), cx + (hashf(n, 3) - 0.5) * 10, cy + 16 + n * 21, 30 - n * 3, 4);
     B.layers.push({ c: s.c, e: 1 });
     var specs = to === 'woods' ? [[16, 2, 3, 10, 0.5, 40, 1.35], [9, 4, 6, 16, 0.2, 80, 1.9], [6, 9, 13, 28, 0, 120, 2.8]] : [];
     specs.forEach(function (sp, li) {
@@ -1439,8 +1443,9 @@
       for (n = 0; n < sp[0]; n++) {
         var spread = li === 2 ? 34 + hashf(n, 11 + li) * 40 : hashf(n, 11 + li) * 150, sgn = hashf(n, 31 + li) > 0.5 ? 1 : -1;
         var tx = cx + (li === 2 ? sgn * spread : (hashf(n, 11 + li) - 0.5) * 150), w = sp[1] + hashf(n, 21 + li) * (sp[2] - sp[1]);
-        trunk(qg, tx, 0, cy + sp[3] + hashf(n, 41 + li) * 6, w, col, hi);
-        fpBlob(qg, mix(FO[2], CT.warm, sp[4] + 0.1), tx, 4 + hashf(n, 51 + li) * 30, w * 4 + 8, 12 + hashf(n, 61) * 12);
+        trunk(qg, tx, 0, LH, w, col, hi);
+        fpBlob(qg, mix(FO[1], CT.warm, sp[4] * 0.4), tx, hashf(n, 51 + li) * 18, w * 4 + 8, 12 + hashf(n, 61) * 12);
+        fpBlob(qg, mix(FO[2], CT.warm, sp[4] * 0.5), tx, 14 + hashf(n, 51 + li) * 18, w * 3 + 6, 6 + hashf(n, 61) * 6);
       }
       for (n = 0; n < sp[0] * 2; n++) fpBlob(qg, mix(FO[li === 2 ? 0 : 1], CT.warm, sp[4]), hashf(n, 71 + li) * LW, hashf(n, 81 + li) * (li === 2 ? 26 : 40), 16 + li * 8, 8 + li * 3);
       if (li === 2) for (n = 0; n < 14; n++) { var fx = hashf(n, 91) * LW; fpBlob(qg, FO[2], fx, cy + 34 + hashf(n, 92) * 24, 14, 6); }
@@ -1450,9 +1455,10 @@
     s = fpMk(LW, LH); g = s.g;
     fpR(g, mix(CF.faceLo, '#000000', 0.55), 0, 0, LW, LH); fpR(g, mix(CF.floor, '#000000', 0.5), 0, cy + 24, LW, LH);
     rg = g.createRadialGradient(cx - 10, cy + 8, 2, cx - 10, cy + 8, 74);
-    rg.addColorStop(0, fpRgba(CF.warm, 0.85)); rg.addColorStop(1, fpRgba(CF.warm, 0));
+    rg.addColorStop(0, fpRgba(CF.warm, 0.6)); rg.addColorStop(1, fpRgba(CF.warm, 0));
     g.fillStyle = rg; g.fillRect(0, 0, LW, LH);
-    fpR(g, '#2A3A66', cx - 34, cy - 44, 18, 24); fpR(g, '#46609E', cx - 34, cy - 44, 18, 2); fpR(g, '#0B0910', cx + 6, cy + 4, 34, 22); fpR(g, '#14101A', cx + 6, cy + 4, 34, 2); fpR(g, '#0B0910', cx - 34, cy + 12, 10, 12);
+    fpR(g, '#3A2A18', cx - 36, cy - 46, 20, 26); fpR(g, '#46609E', cx - 34, cy - 44, 16, 22); fpR(g, '#7E94C4', cx - 31, cy - 38, 10, 3);
+    fpR(g, '#0B0910', cx + 4, cy + 16, 38, 10); fpR(g, '#2A2438', cx + 4, cy + 16, 38, 3); fpR(g, '#9A8FB4', cx + 6, cy + 13, 10, 4); fpR(g, '#3E3454', cx + 16, cy + 19, 26, 3); fpR(g, '#0B0910', cx + 4, cy + 22, 3, 10); fpR(g, '#0B0910', cx + 39, cy + 22, 3, 10);
     B.back = s.c;
     /* the light that falls out of the opening: a halo, a pool toward you, rays */
     function beam(warm) {
@@ -1469,6 +1475,11 @@
       return b.c;
     }
     B.beamF = beam(CT.warm); B.beamB = beam(CF.warm);
+    /* near foliage that brushes past the camera on the walk-through */
+    s = fpMk(LW, LH); g = s.g;
+    for (n = 0; n < 12; n++) fpBlob(g, hashf(n, 102) > 0.5 ? mix(FO[0], '#000000', 0.15) : mix(FO[1], '#000000', 0.3), hashf(n, 101) * LW, hashf(n, 103) * 22 - 4, 16 + hashf(n, 104) * 20, 6 + hashf(n, 105) * 6);
+    for (n = 0; n < 6; n++) fpBlob(g, mix(FO[1], '#000000', 0.4), hashf(n, 111) * LW, LH - 10 - hashf(n, 112) * 8, 12 + hashf(n, 113) * 14, 5);
+    B.fg = s.c;
     s = fpMk(LW, LH); g = s.g;
     rg = g.createRadialGradient(cx, cy, LH * 0.35, cx, cy, LH * 0.95);
     rg.addColorStop(0, 'rgba(0,0,0,0)'); rg.addColorStop(1, 'rgba(0,0,0,0.62)');
@@ -1488,6 +1499,15 @@
       g.globalAlpha = Math.min(0.85, dark + 0.35 * sn * (0.4 + u)); g.fillRect(dx, y, 1, hh); g.globalAlpha = 1;
     }
   }
+  /* the lever dips as it is pressed, then glints when the latch lands */
+  function fpHandle(g, B, th, hs, press, glint) {
+    var DW = FPD.DW, DH = FPD.DH, sn = Math.sin(Math.min(th, 1.5)), pw = Math.max(1, Math.round(DW * Math.cos(th) * (1 - 0.16 * sn)));
+    var uf = hs > 0 ? (DW - 15) / DW : 15 / DW, hh = DH * (1 - 0.2 * sn * uf);
+    var ctr = hs > 0 ? B.ox + DW - 1 - Math.round(uf * pw) : B.ox + Math.round(uf * pw);
+    var w = Math.max(2, Math.round(13 * pw / DW)), dx = ctr - (w >> 1), y = Math.round(B.oy + (DH - hh) / 2 + 63 / DH * hh + press * 2);
+    fpR(g, GOLD[2], dx, y, w, 2);
+    if (glint > 0) { g.globalAlpha = glint; fpR(g, '#FFF3C8', dx, y - 1, w, 1); g.globalAlpha = 1; }
+  }
   function fpSfx(n) { try { if (NEU.sfx && NEU.sfx[n]) NEU.sfx[n](); } catch (err) {} }
   function fpPaint(h, t) {
     var g = fpG, B = h.B, LW = B.LW, LH = FPD.LH, DW = FPD.DW, DH = FPD.DH, back = t >= FPD.TURN, J = NEU.juice, i;
@@ -1495,12 +1515,19 @@
     if (!fi.click && t >= 0.2) { fi.click = 1; fpSfx('tick'); }
     if (!fi.whoosh && t >= 0.27) { fi.whoosh = 1; fpSfx('whoosh'); }
     if (!fi.slam && t >= FPD.SLAM) { fi.slam = 1; fpSfx('snap'); if (J && J.hit) J.hit('medium'); }
-    var th = (back ? (1 - fpIn(fpSeg(t, 0.78, 0.9))) * 1.46 : (0.05 * fpSeg(t, 0.2, 0.22) + fpIO(fpSeg(t, 0.24, 0.5)) * 1.41));
-    var walk = fpIn(fpSeg(t, 0.46, 0.74)), z = back ? 1.14 - 0.14 * fpOut(fpSeg(t, 0.76, 0.86)) : (1.16 - 0.16 * fpOut(fpSeg(t, 0, 0.1))) * (1 + 2.9 * walk);
+    if (!fi.latch && t >= 0.915) { fi.latch = 1; fpSfx('tick'); }
+    /* anticipation: the leaf strains twice and falls back before it gives */
+    var creak = Math.sin(fpSeg(t, 0.12, 0.19) * Math.PI) * 0.03 + Math.sin(fpSeg(t, 0.18, 0.24) * Math.PI) * 0.05;
+    var th = back ? (1 - fpIn(fpSeg(t, 0.78, 0.9))) * 1.46 + (t > FPD.SLAM ? Math.sin(fpSeg(t, FPD.SLAM, 0.97) * Math.PI) * 0.045 : 0)
+      : creak + 0.05 * fpSeg(t, 0.2, 0.23) + fpIO(fpSeg(t, 0.24, 0.48)) * 1.36 + (t > 0.48 && t < 0.68 ? Math.sin(fpSeg(t, 0.48, 0.68) * Math.PI) * 0.09 : 0);
+    var walk = fpIn(fpSeg(t, 0.46, 0.74)), z = back ? 1.14 - 0.14 * fpOut(fpSeg(t, 0.76, 0.86)) : (1.16 - 0.16 * fpOut(fpSeg(t, 0, 0.1))) * (1 + 2.9 * walk) * (1 + 0.06 * fpSeg(t, 0.1, 0.24) * (1 - fpSeg(t, 0.24, 0.5)));
     var rattle = !calm && t > 0.1 && t < 0.24 ? (Math.sin(t * 150) > 0 ? 1 : -1) * Math.sin(fpSeg(t, 0.1, 0.24) * Math.PI) : 0;
     var shake = !calm && t >= FPD.SLAM ? Math.sin(t * 260) * 3 * Math.pow(1 - fpSeg(t, FPD.SLAM, 0.99), 2) : 0;
     var jx = rattle * 0.8 + shake, jy = calm ? 0 : Math.sin(fpSeg(t, 0.46, 0.74) * 20) * 1.6 * walk * (1 - walk) * 4 + Math.abs(shake) * 0.4;
     var open = Math.sin(Math.min(th, 1.5)), bl = back ? 1 - fpOut(fpSeg(t, 0.76, 0.86)) : fpIn(fpSeg(t, 0.52, 0.74));
+    var press = back ? fpSeg(t, 0.86, 0.9) * (1 - fpSeg(t, 0.9, 0.95)) : fpSeg(t, 0.15, 0.2) * (1 - fpSeg(t, 0.21, 0.26));
+    var glint = !back && t > 0.2 && t < 0.3 ? 1 - fpSeg(t, 0.2, 0.3) : (back && t >= FPD.SLAM ? Math.max(0, 1 - fpSeg(t, FPD.SLAM, 0.95) * 1.4) : 0);
+    var leakA = back ? (1 - fpSeg(t, 0.78, 0.9)) * 0.55 : Math.max(fpSeg(t, 0.1, 0.24), open * 0.7);
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.clearRect(0, 0, LW, LH);
     function xf(k) { var s = z * k; g.setTransform(s, 0, 0, s, B.cx - B.cx * s + jx, B.cy - B.cy * s + jy); }
     g.save(); xf(1); g.beginPath(); g.rect(B.ox, B.oy, DW, DH); g.clip();
@@ -1509,18 +1536,42 @@
     g.restore(); g.save(); xf(1);
     fpLeaf(g, B, th, back ? -1 : 1, back ? 0.35 : 0.08);
     g.drawImage(back ? B.wallB : B.wallF, 0, 0);
-    g.globalCompositeOperation = 'lighter'; g.globalAlpha = Math.min(1, open * 0.95) * (1 - 0.4 * bl); g.drawImage(back ? B.beamB : B.beamF, 0, 0);
+    g.globalCompositeOperation = 'lighter'; g.globalAlpha = Math.min(1, open * 0.95) * (1 - 0.4 * bl) * (1 - 0.35 * walk); g.drawImage(back ? B.beamB : B.beamF, 0, 0);
+    g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+    fpHandle(g, B, th, back ? -1 : 1, press, glint);
+    /* light leaking round the leaf: under it first, then the free edge */
+    if (!back && leakA > 0.02) {
+      var thC = Math.min(th, 1.5), pwF = Math.max(1, Math.round(DW * Math.cos(thC) * (1 - 0.16 * Math.sin(thC))));
+      var lw2 = 1 + Math.round(2 * leakA);
+      g.globalCompositeOperation = 'lighter';
+      g.globalAlpha = 0.55 * leakA; fpR(g, B.warmF, B.ox, B.oy + DH, DW, 1 + Math.round(2 * leakA));
+      g.globalAlpha = 0.3 * leakA; fpBlob(g, B.warmF, B.cx, B.oy + DH + 2, DW * (0.5 + leakA * 0.5), 4 + leakA * 3);
+      g.globalAlpha = 0.75 * leakA; fpR(g, B.warmF, B.ox + DW - pwF - lw2, B.oy + 2, lw2, DH - 4);
+      g.globalAlpha = 0.4 * leakA; fpR(g, B.warmF, B.ox, B.oy + 1, DW, 1);
+      g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+    }
+    if (back && leakA > 0.02 && t < FPD.SLAM) {
+      var thB = Math.min(th, 1.5), pwB = Math.max(1, Math.round(DW * Math.cos(thB) * (1 - 0.16 * Math.sin(thB))));
+      g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.5 * leakA;
+      fpR(g, B.warmB, B.ox + pwB, B.oy + 2, 1 + Math.round(leakA * 2), DH - 4);
+      g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+    }
+    if (!back && B.fg) { var fga = fpSeg(t, 0.46, 0.58) * (1 - bl); if (fga > 0.02) { g.globalAlpha = fga; xf(Math.pow(z, 2.4)); g.drawImage(B.fg, 0, 0); g.globalAlpha = 1; xf(1); } }
     g.restore(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
     /* leaves blown through, motes in the light, dust off the slam: screen space, no sprites */
     if (!back && t > 0.28) for (i = 0; i < 26; i++) {
       var p = fpSeg(t, 0.3 + hashf(i, 1) * 0.22, 0.76);
       if (p <= 0 || p >= 1) continue;
       var sc = 1 + p * p * 6, lx = B.cx + (hashf(i, 2) - 0.5) * DW * 0.8 * sc + Math.sin(p * 6 + i) * 4, ly = B.cy + (hashf(i, 3) - 0.35) * DH * 0.7 * sc + p * 14, ls = 2 + p * p * 6;
-      fpR(g, FPF[2 + (i % 3)], lx, ly, ls, ls * (0.5 + 0.5 * Math.abs(Math.sin(p * 9 + i))));
+      fpBlob(g, mix(FPF[2 + (i % 3)], '#000000', 0.4), lx, ly, ls * 1.3, Math.max(2, ls * 0.6));
     }
-    if (!back && t > 0.26) for (i = 0; i < 22; i++) {
-      var m = fpSeg(t, 0.26, 0.76), mx = B.cx + (hashf(i, 12) - 0.5) * LW * 0.9 * (0.4 + m), my = B.cy + (hashf(i, 13) - 0.5) * LH * 0.8 * (0.4 + m);
-      if (Math.sin(t * 40 + i * 5) > -0.2) fpR(g, '#FFFFFF', mx, my, 1, 1);
+    if (!back && t > 0.26) { g.globalAlpha = Math.min(1, open + 0.2); for (i = 0; i < 22; i++) {
+      var m = fpSeg(t, 0.26, 0.76), mx = B.cx + (hashf(i, 12) - 0.5) * DW * 0.8 * (0.4 + m), my = B.cy + (hashf(i, 13) - 0.5) * DH * 0.7 * (0.4 + m);
+      if (Math.sin(t * 40 + i * 5) > -0.2) fpR(g, '#FFF6D8', mx, my, 1, 1);
+    } g.globalAlpha = 1; }
+    if (back && t >= FPD.SLAM) for (i = 0; i < 10; i++) {
+      var d2 = fpSeg(t, FPD.SLAM, 1), dx2 = B.ox + hashf(i, 31) * DW, dy2 = B.oy - 2 + d2 * d2 * 26;
+      g.globalAlpha = (1 - d2) * 0.9; fpR(g, '#C8B898', dx2, dy2, 2, 1); g.globalAlpha = 1;
     }
     if (back && t >= FPD.SLAM) for (i = 0; i < 14; i++) {
       var d = fpSeg(t, FPD.SLAM, 1), dxp = B.cx + (hashf(i, 21) - 0.5) * 70 * (0.3 + d), dyp = B.oy + DH + 4 - hashf(i, 22) * 10 * d + d * d * 8;
