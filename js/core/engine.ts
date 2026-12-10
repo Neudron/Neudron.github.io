@@ -843,7 +843,7 @@
   function seamlessGo(id, spawn) {
     var held = {}, k, dx = vx, dy = vy;
     for (k in keys) if (keys[k]) held[k] = true;
-    if (!land(id, spawn)) { busy = false; return; }
+    if (!land(id, spawn, { keepCamera: true })) { busy = false; return; }
     keys = held; vx = dx; vy = dy;
     fade = 0; fadeDir = 0; fadeThen = null;
     busy = false;
@@ -890,13 +890,13 @@
       transitionStarting = false;
       return;
     }
+    if (reduced) { land(id, spawn); busy = false; return; }   // hard cut, no fade
     fadeDir = 1;
     fadeThen = function () {
       land(id, spawn);
       fadeDir = -1;
       fadeThen = function () { busy = false; };
     };
-    if (reduced) { fade = 1; }              // no iris, just the cut
   }
 
   function entityKey(prefix, r, e) {
@@ -971,13 +971,17 @@
     return { x: 2, y: 2 };
   }
 
-  function land(id, spawn) {
+  function land(id, spawn, opts?) {
     var target = resolve(id, spawn), selected;
     if (!target) return false;
+    /* Same resolved room (a seamless area seam): keep its baked art/chunks
+       and, under keepCamera, the live camera instead of snapping to spawn. */
+    var sameRoom = !!(room && target.id === room.id);
+    var keepCam = opts && opts.keepCamera ? { x: camX, y: camY, fx: camFocusX, fy: camFocusY, lx: camLeadX, ly: camLeadY } : null;
     if (room && room.onExit) room.onExit(API);
     clearLater();
     room = rooms[target.id];
-    dropRoomTex();   /* the old room's baked layer and chunks (contract §4) */
+    if (!sameRoom) dropRoomTex();   /* the old room's baked layer and chunks (contract §4) */
     /* A solved puzzle stays solved across a revisit, but the blocks go
        back to their starting cells. */
     room.__solved = NEU.save ? NEU.save.flagged('solved:' + target.id) : false;
@@ -995,6 +999,16 @@
                      '" — landing at ' + s.x + ',' + s.y);
     }
     px = (s.x + 0.5) * TILE; py = (s.y + 1) * TILE;
+    /* Pre-arm exits unless the spawn already stands in one: arming only
+       against probe-touch dead-locks a spawn next to a door when a
+       direction is held through the landing (forest#4). */
+    for (var ei = 0; ei < ents.length; ei++) {
+      var ex = ents[ei];
+      if (ex.t !== 'exit') continue;
+      var eox = ov(px - PLAYER_W / 2, px + PLAYER_W / 2, ex.x * TILE, ex.x * TILE + TILE);
+      var eoy = ov(py - PLAYER_H, py, ex.y * TILE, ex.y * TILE + TILE);
+      ex.__arm = !(eox >= 5 && eoy >= 4);
+    }
     vx = 0; vy = 0; walked = 0; face = s.face || 'down';
     slideD = 0; slideDead = false; promptFor = null; sitting = null;
     room.__spawn = target.spawn;
@@ -1002,8 +1016,12 @@
     if (!selected) selected = areaAt();
     currentArea = selected ? selected.id : null;
     if (selected) room.__spawn = selected.spawn;
-    bake();
-    camSnap();
+    S = chooseScale();
+    if (!sameRoom) bake();
+    if (keepCam) {
+      camX = keepCam.x; camY = keepCam.y; camFocusX = keepCam.fx; camFocusY = keepCam.fy;
+      camLeadX = keepCam.lx; camLeadY = keepCam.ly; camClamp();
+    } else camSnap();
     var L = look();
     if (L) L.weatherReset(L.zone(room.tileset).weather, room);
     /* A room change must not carry the old room's dialogue. */
@@ -1011,6 +1029,7 @@
     if (room.onEnter) room.onEnter(API);
     if (selected && selected.onEnter) selected.onEnter(API);
     prevPX = px; prevPY = py; prevCamX = camX; prevCamY = camY;
+    if (reduced) { fade = 0; fadeDir = 0; fadeThen = null; }   // hard cut under reduced motion
     if (NEU.act4 && NEU.act4.sync) NEU.act4.sync();   /* objectives follow the flags, so a save from before a step existed still shows it done */
     if (NEU.save) NEU.save.capture();
     return true;
@@ -1142,7 +1161,14 @@
   /* ── camera ───────────────────────────────────────────────────── */
   function chooseScale() {
     var s = Math.floor(Math.min(innerWidth / (20 * TILE), innerHeight / (12 * TILE)));
-    return Math.max(2, Math.min(12, s || 2));
+    s = Math.max(2, Math.min(12, s || 2));
+    /* A room smaller than the view raises S to fit it (largest integer
+       that fits), capped at base+2 so the letterbox shrinks, not jumps. */
+    if (room) {
+      var fit = Math.floor(Math.min(innerWidth / (room.w * TILE), innerHeight / (room.h * TILE)));
+      if (fit > s) s = Math.min(fit, s + 2, 12);
+    }
+    return s;
   }
   function view() {
     return { w: innerWidth / S, h: innerHeight / S, uh: Math.max(1, innerHeight) / S };
@@ -1174,12 +1200,17 @@
       camClamp(); return;
     }
     if (camHold) return;
-    var dx = px - camFocusX, dy = (py - 6) - camFocusY;
-    if (Math.abs(dx) > 12) camFocusX += dx - (dx < 0 ? -12 : 12);
-    if (Math.abs(dy) > 8) camFocusY += dy - (dy < 0 ? -8 : 8);
-    var speed = Math.sqrt(vx * vx + vy * vy), lx = reduced || !speed ? 0 : vx / speed * LOOKAHEAD;
-    var ly = reduced || !speed ? 0 : vy / speed * LOOKAHEAD, lk = 1 - Math.exp(-4 * dt);
-    camLeadX += (lx - camLeadX) * lk; camLeadY += (ly - camLeadY) * lk;
+    /* Smooth focus, never a deadzone jump: a stepped target ahead of the
+       player lets the camera outrun them and drags them backwards on screen. */
+    var fk = 1 - Math.exp(-12 * dt);
+    camFocusX += (px - camFocusX) * fk;
+    camFocusY += ((py - 6) - camFocusY) * fk;
+    /* Speed-proportional lead goes straight into the target (plat-style):
+       easing it on its own lag rate lets it creep after the focus lag has
+       settled, which drags the player backwards on screen. The camera
+       ease below is what smooths it. */
+    camLeadX = reduced ? 0 : Math.max(-12, Math.min(12, vx * 0.12));
+    camLeadY = reduced ? 0 : Math.max(-12, Math.min(12, vy * 0.12));
     var t = camTarget(), k = 1 - Math.exp(-10 * dt);
     camX += (t.x - camX) * k; camY += (t.y - camY) * k;
     camClamp();
@@ -1716,8 +1747,13 @@
       NEU.engineTrans && NEU.engineTrans.get('split');
     if (!wantSplit) {
       land(id, spawn);
-      fade = 1; fadeDir = -1; fadeThen = null;
-      fadeSpan = opts && opts.iris > 0 ? opts.iris : IRIS;
+      /* Reduced motion hard-cuts by default; an explicit opts.iris (the
+         recall potion's reduced cinematic) still plays. */
+      if (reduced && !(opts && opts.iris > 0)) { fade = 0; fadeDir = 0; fadeThen = null; fadeSpan = IRIS; }
+      else {
+        fade = 1; fadeDir = -1; fadeThen = null;
+        fadeSpan = opts && opts.iris > 0 ? opts.iris : IRIS;
+      }
     } else {
       var fromX = Math.round(px * S) - Math.round((camX + kickX) * S);
       var fromY = Math.round(py * S) - Math.round((camY + kickY) * S);
@@ -1910,7 +1946,9 @@
         var c = cellOf(API.playerAt());
         if (c[0] === fx && c[1] === fy) { API.cine(false); sitDown(); return; }
         if (n++ > 300) { API.cine(false); return; }
-        if (c[1] !== fy) API.drive(0, fy > c[1] ? 1 : -1);
+        /* finish the row leg at the front point: feet-in-row alone leaves the body
+           overlapping the (solid) seat's row and the sideways leg stalls on it */
+        if (c[1] !== fy || Math.abs(py - front.y) > 2) API.drive(0, front.y > py ? 1 : -1);
         else API.drive(fx > c[0] ? 1 : -1, 0);
         later(walk, 16);
       })();
