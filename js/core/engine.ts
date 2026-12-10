@@ -579,11 +579,18 @@
     var best = null, bs = Infinity;
     var f = DIRV[face] || [0, 1];
     var cy = py - PLAYER_H / 2;
+    var pcx = Math.floor(px / TILE), pcy = Math.floor((py - 1) / TILE);
     for (var i = 0; i < ents.length; i++) {
       var e = ents[i];
       if (e.dead || e.t === 'trigger') continue;
       if (want && !want(e)) continue;
       if (exitHidden(e)) continue;
+      /* a diagonal cell: a block only moves along an axis, and two walls
+         meeting at the corner hide whatever is past it */
+      if (Math.abs(e.x - pcx) === 1 && Math.abs(e.y - pcy) === 1) {
+        if (e.t === 'block') continue;
+        if (solidAt(pcx, e.y) && solidAt(e.x, pcy)) continue;
+      }
       /* measure to the tile rect you can stand against, not its centre:
          a diagonal neighbour is ~14 u away, inside REACH. */
       var qx = Math.max(e.x * TILE, Math.min(px, e.x * TILE + TILE));
@@ -1070,11 +1077,16 @@
   /* ── api.later: timers that die with the visit (F4) ──────────────
      A hook that schedules something and then gets walked away from
      must not fire into the next room. */
+  function frozenNow() { return !!(NEU.menu && NEU.menu.active) || !!(NEU.settings && NEU.settings.open_); }
   function later(fn, ms) {
-    var id = setTimeout(function () {
-      var i = timers.indexOf(id); if (i >= 0) timers.splice(i, 1);
+    var id = setTimeout(fire, ms);
+    function fire() {
+      var i = timers.indexOf(id);
+      /* the pause menu stops the world: hold the timer until it closes */
+      if (running && frozenNow()) { id = setTimeout(fire, 50); if (i >= 0) timers[i] = id; else timers.push(id); return; }
+      if (i >= 0) timers.splice(i, 1);
       if (running) fn(API);
-    }, ms);
+    }
     timers.push(id);
     return id;
   }
@@ -1446,7 +1458,7 @@
     if (dt > 0.1) dt = 0.1;
     /* A pause menu or settings panel stops the world, not just the stick:
        no timers, weather or scripted walk behind the panel. */
-    var frozen = !!(NEU.menu && NEU.menu.active) || !!(NEU.settings && NEU.settings.open_);
+    var frozen = frozenNow();
     if (frozen) {
       if (!wasFrozen) { vx = 0; vy = 0; moving = false; acc = 0; }
       wasFrozen = true;
@@ -1751,6 +1763,9 @@
   });
   addEventListener('keydown', function (e) {
     if (!running) return;
+    /* typing in a field (the menu's save import box) is not walking */
+    var tgt: any = e.target;
+    if (tgt && (/^(INPUT|TEXTAREA|SELECT)$/.test(tgt.tagName) || tgt.isContentEditable)) return;
     /* A minigame owns the page while it is open. */
     if (NEU.activeMinigame) return;
     /* A cinematic owns the stick: real keys do nothing until api.cine(false). */
@@ -1788,7 +1803,7 @@
       if (e.repeat) return;                       // a held key is one press
       /* Z reveals the current line before it advances dialogue. */
       if (NEU.tboxOpen && NEU.tboxOpen()) { if (NEU.talk && NEU.talk.ff) NEU.talk.ff(); return; }
-      if (busy) return;
+      if (busy || modal()) return;   /* nothing fires behind the pause menu, settings or the bag */
       /* A block you are FACING is what you meant: push it before an npc
          within reach steals the press (prompt and action then agree). */
       var fd = DIRV[face];
@@ -1800,7 +1815,7 @@
       if (n) fire(n); else tryPush();
       return;
     }
-    if (e.key === 'r' || e.key === 'R') { e.preventDefault(); if (!busy) resetPuzzle(); return; }
+    if (e.key === 'r' || e.key === 'R') { e.preventDefault(); if (!busy && !frozenNow() && !(NEU.inv && NEU.inv.isOpen && NEU.inv.isOpen())) resetPuzzle(); return; }   /* R still works over a line */
     var kn = keyName(e); if (kn) { keys[kn] = true; e.preventDefault(); }
   });
   /* Always clear on release: a key released while a minigame had the page
