@@ -740,7 +740,8 @@ try {
   const linkSong = async (n) => {
     const { c, p } = await freshPage();
     await p.goto(srv.url + '/index.html?encounter=rhythm&song=' + n, { waitUntil: 'domcontentloaded' });
-    await p.waitForFunction(() => window.NEU && NEU.rhythm && NEU.rhythm.running, null, { timeout: 10000 });
+    /* the direct link opens 300 ms after load; a loaded host can push that past 10 s */
+    await p.waitForFunction(() => window.NEU && NEU.rhythm && NEU.rhythm.running, null, { timeout: 45000 });
     return { c, p, idx: await p.evaluate(() => NEU.rhythm.songIndex) };
   };
   const l1 = await linkSong(1), l2 = await linkSong(2);

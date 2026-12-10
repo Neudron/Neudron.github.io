@@ -241,7 +241,8 @@ try {
     });
     ok('a confirm revalidates affordability: no spend, no negative TP', fresh.tp === 0 && !fresh.open, fresh);
     const over = await ev(page, () => {
-      const R = NEU.rhythm, S = R.state; R.startSong(1, false); window.jump(5);
+      const R = NEU.rhythm, S = R.state; NEU.merchantRewards.markSongCleared(0); /* in order: song 1 is not practice */
+      R.startSong(1, false); window.jump(5);
       S.tp = 100; S.stylePct = 499.5;
       window.K('c'); window.K('c', false); window.K('z', true); window.K('z', false);
       return { done: R.done && R.done.cause, song: R.done && R.done.song, cleared: NEU.save.flag('merchant_songs_cleared'), style: S.stylePct };
@@ -406,6 +407,7 @@ try {
     const req = await ev(page, async () => {
       const R = NEU.rhythm, calls = [], realH = NEU.shop.handover, realO = NEU.shop.offer;
       NEU.save.wipe(); NEU.stageCurtain = null;
+      NEU.merchantRewards.markSongCleared(0); NEU.merchantRewards.markSongCleared(1); /* song 3 in order, not practice */
       NEU.shop.handover = (id, cb) => { calls.push(['handover', id, NEU.save.flag('merchant_songs_cleared')]); cb && cb(); };
       NEU.shop.offer = () => { calls.push(['offer']); return true; };
       R.open({ song: 2 }); window.begin(2); R.clearSong('natural'); const stored = NEU.save.flag('merchant_songs_cleared');
