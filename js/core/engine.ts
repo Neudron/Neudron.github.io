@@ -1768,6 +1768,9 @@
     if (tgt && (/^(INPUT|TEXTAREA|SELECT)$/.test(tgt.tagName) || tgt.isContentEditable)) return;
     /* A minigame owns the page while it is open. */
     if (NEU.activeMinigame) return;
+    /* so do the pause menu, settings and the bag: return before any preventDefault,
+       or Space/Enter on their focused buttons and toggles would do nothing */
+    if (frozenNow() || (NEU.inv && NEU.inv.isOpen && NEU.inv.isOpen())) return;
     /* A cinematic owns the stick: real keys do nothing until api.cine(false). */
     if (cine) { var heldKey = keyName(e); if (physical && heldKey) physical.heldKeys[heldKey] = true; e.preventDefault(); return; }
     if (e.key === 'Escape') {
