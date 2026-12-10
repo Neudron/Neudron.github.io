@@ -401,8 +401,6 @@
         run: function (c) { NEU.chop && NEU.chop(c, 'mush4'); } },
       P('chalk', 12, 11, { run: function (c) { drink(c); } }),
       { t: 'exit', x: 0, y: 7, to: 'd2_alley', spawn: 'east', style: 'gate' },
-      P('birdsign', 22, 7, { lines: ['PLEASE DO NOT FEED THE BIRDS.',
-                                     'there are no birds. the sign seems to think that is its doing.'] }),
       /* the city's one secret, off the main line in the south-east corner: the rail bench */
       P('bench', 23, 11, { run: function (c) {
         if (c.flagged('city_secret')) { c.say(['the city below keeps every window on.'], 'narr'); return; }
@@ -446,9 +444,11 @@
     var g = s.room.tiles.split('\n'), rows = [], ents: any = [], spawns = {}, x, y, j, row, e, copy, key, ox = s.dx + s.x0;
     for (j = 0; j < g.length; j++) {
       y = j + s.dy; row = '';
-      /* the alley's west and east walls: shut, except at the seams (24,8)-(25,8) and (42,7)-(43,7) */
+      /* the alley's west and east walls: shut, except at the seams — open
+         mouths three rows wide, (24,7-9)-(25,7-9) and (42,6-8)-(43,6-8),
+         so the city walks through as one street, not through doorways */
       for (x = s.x0; x <= s.x1; x++)
-        row += (x + s.dx === 25 && y !== 8) || (x + s.dx === 42 && y !== 7) ? '#' : g[j].charAt(x);
+        row += (x + s.dx === 25 && (y < 7 || y > 9)) || (x + s.dx === 42 && (y < 6 || y > 8)) ? '#' : g[j].charAt(x);
       rows.push(row);
     }
     for (j = 0; j < s.room.entities.length; j++) {

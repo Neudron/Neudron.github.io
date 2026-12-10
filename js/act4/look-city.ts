@@ -856,9 +856,6 @@
       P(656 + fi * 4, -16, 4, 240, fi < 8 ? '#22212C' : '#16151D');
     }
     P.a(1);
-    /* the alley-square seam: three drawn steps on its two cells */
-    var cols = ['#4A4458', '#3A3448', '#2E2A3A'];
-    for (var i = 0; i < 3; i++) P(672 + i * 11, 112 + i * 5, 11, 16 - i * 5, cols[i]);
     /* the alley's south wall, under its last two rows (the street has its parapet) */
     P(400, 192, 288, 32, '#0C0C0E');
 
@@ -876,25 +873,11 @@
     }
     P(399, -10, 1, 74, '#38343E');
 
-    /* A low yard wall runs back from the street. Its two broken ends
-       frame the one walkable row. The ironwork admits the lamp spill. */
-    for (i = 0; i < 2; i++) {
-      var top = i ? 144 : 80, end = i ? 209 : 128;
-      P(406, top, 4, end - top, '#17161E');
-      P(406, top, 1, end - top, '#3A3740');
-      for (var post = top + 3; post < end - 3; post += 8) {
-        P(402, post, 5, 2, '#272632');
-        P(402, post - 1, 2, 3, '#4A4651');
-      }
-      var jamb = i ? top : end - 6;
-      P(400, jamb, 15, 6, '#13121B');
-      P(400, jamb, 12, 2, '#4A4651');
-      P(412, jamb + 1, 3, 4, '#292632');
-    }
-    /* Service paving fans into the setts. The street stripe ends before
-       the sill. A drain crosses the sill in the direction of travel. */
-    for (i = 0; i < 4; i++) {
-      var lip = 391 + (i % 3) * 2, row = 128 + i * 4;
+    /* No gatepost at the street-alley mouth: the opening runs rows 7-9
+       and the paving simply fans across it into the setts, with a drain
+       crossing in the direction of travel. */
+    for (var i = 0; i < 11; i++) {
+      var lip = 391 + (i % 3) * 2, row = 116 + i * 4;
       P(lip, row, 421 - lip, 4, '#1C1B24');
       for (var stone = lip; stone < 421; stone += 8) {
         P(stone, row, 6, 3, i % 2 ? '#292731' : '#302D35');
@@ -1364,14 +1347,6 @@
       for (var i = 0; i < 22; i++) P(-15 + ((hash(i * 5) * 30) | 0), -50 + ((hash(i * 9) * 24) | 0), 2, 1, i % 5 ? '#3A6446' : '#6A4A2A');
       P.a(0.5); fillEll(P, 2, -27, 14, 4, '#07070C'); P.a(1);
       P(-1, -26, 3, 19, '#1A120E'); P(0, -26, 1, 19, '#3A2A20');
-    } },
-    birdsign: { w: 18, h: 30, ax: 9, ay: 26, paint: function (P) {
-      P.a(0.4); fillEll(P, 0, -1, 4, 1, '#000000'); P.a(1);
-      P(-1, -16, 2, 16, '#1A1A22'); P(0, -16, 1, 16, '#4A4A5A');
-      P(-7, -24, 14, 10, '#0A0A10'); P(-6, -23, 12, 8, '#E8E0D0');
-      /* a bird with a line through it */
-      P(-3, -20, 4, 2, '#3A3A4A'); P(1, -21, 2, 1, '#3A3A4A'); P(-4, -21, 1, 1, '#3A3A4A');
-      for (var i = 0; i < 8; i++) P(-4 + i, -22 + ((i * 6 / 8) | 0), 1, 1, '#C2405F');
     } },
     chalk: { w: 1, h: 1, ax: 0, ay: 0, paint: function () {},
              light: function () { return (has('recall') && !flagged('used_recall')) ? { r: 32, col: '#B892FF', glow: 0.2 } : null; } },
