@@ -82,6 +82,8 @@
 /* the joke: a goth site with a light mode */
 body.is-lit-mode {
   --page: #EFEBE4;
+  --ink: #FFFFFF;    /* surfaces flip with the page: dark ink under dark text was 1:1 */
+  --crypt: #F4F1EA;
   --text: #14141C;
   --dim:  #6B6678;
   --rule: #D6D0C6;
@@ -130,7 +132,7 @@ body.is-booting { overflow: hidden; }
 
 .skip {
   position: absolute; left: -9999px; top: 12px; z-index: 60;
-  background: var(--ink); color: var(--bone); padding: 10px 16px;
+  background: var(--ink); color: var(--text); padding: 10px 16px;
   border-radius: 10px; text-decoration: none; font-size: 16px;
 }
 .skip:focus { left: 12px; }
@@ -495,7 +497,7 @@ main { position: relative; z-index: 2; pointer-events: none; }
   border-radius: 999px;
   transition: border-color .3s;
 }
-.cue:hover { transform: translate(-50%, 4px); }
+.cue:hover { transform: translateY(4px); }
 .cue:hover .cue__label { color: var(--text); }
 .cue:hover .cue__well  { border-color: var(--text); }
 .cue i {
@@ -1015,14 +1017,16 @@ html.rm .bh__pop, html.rm .bh__pop--win, html.rm .bh__pop--win .bh__pop-t, html.
   bottom: clamp(20px, 5vh, 60px);
   z-index: 40;
   opacity: 0; transform: translateY(14px) scale(.7);
-  transition: opacity .5s ease, transform .5s var(--bounce);
+  visibility: hidden;
+  transition: opacity .5s ease, transform .5s var(--bounce), visibility 0s linear .5s;
 }
-.dog.is-in { opacity: 1; transform: none; }
+.dog.is-in { opacity: 1; transform: none; visibility: visible;
+  transition: opacity .5s ease, transform .5s var(--bounce), visibility 0s linear 0s; }
 .dog img { display: block; image-rendering: pixelated; width: 88px; height: 76px;
            filter: drop-shadow(0 5px 16px rgba(0,0,0,.55)); }
 .dog.is-leave {
-  opacity: 0; transform: translateX(140px) translateY(-8px);
-  transition: opacity .5s ease-in, transform .5s ease-in; }
+  opacity: 0; transform: translateX(140px) translateY(-8px); visibility: visible;
+  transition: opacity .5s ease-in, transform .5s ease-in, visibility 0s linear .5s; }
 
 /* Chips stack upward from the bottom-left rather than overlapping.
    roomChip is permanent once earned, so it takes the base slot. */
@@ -1092,7 +1096,7 @@ html.rm .bh__pop, html.rm .bh__pop--win, html.rm .bh__pop--win .bh__pop-t, html.
 .sleep__beat {
   position: absolute; left: -12px; bottom: 146px; z-index: 2;
   width: min(272px, calc(100vw - 32px)); padding: 10px;
-  color: var(--ink); background: var(--paper);
+  color: #14141C; background: var(--paper);
   border: 1px solid var(--line); box-shadow: 3px 3px 0 var(--shadow);
   font: 12px/1.4 var(--font-quest);
 }
@@ -1101,7 +1105,7 @@ html.rm .bh__pop, html.rm .bh__pop--win, html.rm .bh__pop--win .bh__pop-t, html.
 .sleep__progress span { display: block; width: 0; height: 100%; background: var(--accent); }
 .sleep__beat button {
   min-height: 36px; margin-right: 5px; padding: 5px 9px;
-  color: var(--ink); background: var(--paper); border: 1px solid var(--line);
+  color: #14141C; background: var(--paper); border: 1px solid var(--line);
   font: inherit; cursor: pointer;
 }
 .sleep__beat button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -1757,9 +1761,11 @@ html:has(> body > .eng:not([hidden])), html:has(> body.is-playing) { overflow: h
   padding: 18px 20px;
   background: var(--ink);
   border: 2px solid var(--edge);
-  transition: transform .38s var(--bounce);
+  visibility: hidden;
+  transition: transform .38s var(--bounce), visibility 0s linear .38s;
 }
-.quest.is-open { transform: translate(0, -50%); }
+.quest.is-open { transform: translate(0, -50%); visibility: visible;
+  transition: transform .38s var(--bounce), visibility 0s linear 0s; }
 .quest.is-hit { border-color: var(--accent); }
 .quest__h {
   margin: 0 0 14px; font: 400 16px/1 var(--font-quest); color: var(--text);
@@ -1791,7 +1797,7 @@ html:has(> body > .eng:not([hidden])), html:has(> body.is-playing) { overflow: h
 /* Later steps are shown but not spelled out: seeing the whole chain
    turns discovery into a checklist, hiding it means nobody knows there
    IS a chain. */
-.quest__i.is-veiled { opacity: .38; }
+.quest__i.is-veiled { opacity: .95; }
 
 
 /* the switch, once it jams and once it is beyond jamming */
@@ -1914,7 +1920,7 @@ html.rm .sw.is-broken .sw__lever, html.rm .sw.is-broken .sw__plate, html.rm .cat
 html.rm .sans { transition: none; }
 html.rm .sans.is-hit { animation: none; }
 html.rm .sword__half--blade.is-go, html.rm .sword__half--key.is-go { animation: none; }
-html.rm .chip, html.rm .panel, html.rm .swcue, html.rm .dog { transition: none; }
+html.rm .chip, html.rm .panel, html.rm .swcue, html.rm .dog, html.rm .quest { transition: none; }
 html.rm .tbox__more { animation: none; }
 html.rm .cat.is-pop { opacity: 0; transition: opacity .3s ease; }
 html.rm .cat img { transform: none; }
@@ -2052,7 +2058,7 @@ html.rm .sword.is-burst::after { animation: none; display: none; }
   position: fixed; right: 12px; bottom: 12px; z-index: 84;
   padding: 6px 10px;
   font: 400 16px/1 var(--font-mono, monospace);
-  color: var(--ink); background: var(--ghost);
+  color: #14141C; background: var(--ghost);
   border: 2px solid var(--edge);
   white-space: pre; pointer-events: none;
   text-transform: lowercase;
@@ -2130,8 +2136,10 @@ kbd { font: 400 16px/1 var(--font); padding: 2px 6px; border: 2px solid var(--ed
   color: var(--dim); font: 400 16px/1 var(--font-quest); cursor: pointer;
   background: var(--ink); border: 2px solid var(--edge);
 }
-.sett__btn:hover, .sett__btn:focus-visible {
-  color: var(--accent); border-color: var(--accent); outline: none;
+.sett__btn:hover { color: var(--accent); border-color: var(--accent); }
+.sett__btn:focus-visible {
+  color: var(--accent); border-color: var(--accent);
+  outline: 2px solid var(--accent); outline-offset: 2px;
 }
 
 /* larger text is a zoom, not a font-size — the Undertale faces are
@@ -2160,12 +2168,12 @@ html.text-xl .eng { zoom: 0.6667; }
 /* ── the one-line error ──────────────────────────────────────────────
    main.js adds this line once when something throws. It never shows
    the error itself. It is pinned to the bottom of the viewport on the
-   page's own bone-on-void, and it sits one step below the dialogue box
-   (96) so the box still wins if both are up. The 16px gutter holds at
+   page's own bone-on-void, and it sits below settings (94) and the dialogue
+   box (96) so both still win if they are up. The 16px gutter holds at
    phone width. The slide-in is cut under reduced motion.             */
 .errline {
   position: fixed; left: 0; right: 0; bottom: 0;
-  z-index: 94;
+  z-index: 93;
   display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
   gap: 16px;
   margin: 0; padding: 16px;
@@ -2177,7 +2185,7 @@ html.text-xl .eng { zoom: 0.6667; }
 .errline button {
   min-height: 44px; padding: 8px 16px;
   font: 400 16px/1 var(--font);
-  color: var(--bone); background: var(--crypt);
+  color: var(--text); background: var(--crypt);
   border: 2px solid var(--edge); cursor: pointer;
 }
 @keyframes errlineIn {
@@ -2276,7 +2284,7 @@ html.rm .errline { animation: none; }
   position: absolute; top: calc(var(--gal-w) * .7 - 22px); z-index: 4;
   width: 44px; height: 44px; padding: 0;
   display: grid; place-items: center;
-  color: var(--text); background: var(--ink);
+  color: var(--text); background: var(--page);
   border: 1px solid var(--edge); border-radius: 50%;
   cursor: pointer;
   transition: border-color .25s ease, color .25s ease, transform .25s var(--bounce);
@@ -2298,8 +2306,25 @@ html.rm .errline { animation: none; }
 
 /* calm motion: no tilt, no sliding — a still card with a faint fixed foil */
 html.rm .gal__slide, html.rm .holo, html.rm .holo__face img, html.rm .holo__shine, html.rm .holo__glare { transition: none; }
+html.rm .holo, html.rm .holo__face img { transform: none; }
 html.rm .gal__slide[data-pos="0"] .holo__shine { opacity: .22; }
+html.rm .holo, html.rm .holo.is-hot .holo__face img { transform: none; }
 @media (prefers-reduced-motion: reduce) {
   .gal__slide, .holo, .holo__face img, .holo__shine, .holo__glare { transition: none; }
+  .holo, .holo__face img { transform: none; }
   .gal__slide[data-pos="0"] .holo__shine { opacity: .22; }
+  .holo, .holo.is-hot .holo__face img { transform: none; }
+}
+/* narrow screens: the 180px floor pushed both side cards off-screen
+   (centres at x<0 / x>vw, unclickable). Shrink the card and tuck the
+   sides in, and drop the arrows below the dots so they never cover a
+   side card's centre. */
+@media (max-width: 600px) {
+  .gallery { --gal-w: min(34vw, 170px); }
+  .gal__slide[data-pos="-1"] { transform: translateX(calc(-100% - 8px)) scale(.72); }
+  .gal__slide[data-pos="1"]  { transform: translateX(calc(100% + 8px))  scale(.72); }
+  .gal__slide[data-pos="l"]  { transform: translateX(calc(-150% - 8px)) scale(.55); }
+  .gal__slide[data-pos="r"]  { transform: translateX(calc(150% + 8px))  scale(.55); }
+  .gal { padding-bottom: 56px; }
+  .gal__arrow { top: auto; bottom: 0; }
 }
