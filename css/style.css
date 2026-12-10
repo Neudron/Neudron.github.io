@@ -723,6 +723,8 @@ html.is-lite .glass { display: none; }
   cursor: pointer;
   -webkit-font-smoothing: antialiased;
 }
+/* sans.ts: the player stands where the box would be */
+.tbox.tbox--top { bottom: auto; top: clamp(24px, 6vh, 64px); }
 /* narration has no face */
 .tbox[data-who="narr"] .tbox__face { display: none; }
 

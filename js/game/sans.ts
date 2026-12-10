@@ -722,6 +722,10 @@
     });
     curIdx = 0; curTotal = lines.length;
     tbox.hidden = false;
+    /* a room up and the box would cover the player's feet: open it at the top instead */
+    var E = NEU.engine, ps = E && E.room && E.api && E.api.playerScreen ? E.api.playerScreen() : null;
+    tbox.classList.remove('tbox--top');
+    if (ps && tbox.getBoundingClientRect().top < ps.y + 8) tbox.classList.add('tbox--top');
     next();
   }
   function next() {

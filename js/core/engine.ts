@@ -1496,9 +1496,10 @@
       ambient = 0.03;
       var lt = room.light ? room.light(API) : null;
       if (lt) out.push({ x: lt.x, y: lt.y - 6, r: darkAmt * 0.7, col: z.warm, glow: 0.18, a: 1 });
-      else if (!hideTransitionPlayer) out.push({ x: playerX, y: playerY - 6, r: 20, a: 0.8 });
-    } else if (ambient < 0.8 && !hideTransitionPlayer) {
-      out.push({ x: playerX, y: playerY - 6, r: 34, a: 0.5 });
+      else if (!hideTransitionPlayer) out.push({ x: playerX, y: playerY - 6, r: 32, a: 0.85 });
+    } else if (ambient < 0.9 && !hideTransitionPlayer) {
+      /* a little stronger than the props' pools: the player is one dark tile on dark floor */
+      out.push({ x: playerX, y: playerY - 6, r: 40, a: 0.62 });
     }
     /* entity lights */
     for (var i = 0; i < ents.length; i++) {
@@ -2025,6 +2026,8 @@
     go: go, leave: leave,
     busy: function (on) { busy = !!on; },
     playerAt: function () { return { x: px, y: py }; },
+    /* the player's feet in CSS px of the viewport (the canvas fills it): sans.ts keeps the textbox off them */
+    playerScreen: function () { return { x: (px - camX) * S, y: (py - camY) * S }; },
     /* Hold a named pose on the player for secs (engine-look draws it).
        'drink' is the recall potion's. */
     act: function (name, secs) { playerAct = name ? { name: name, t: secs || 0, max: secs || 0 } : null; },

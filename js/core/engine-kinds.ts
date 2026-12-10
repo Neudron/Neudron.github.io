@@ -583,7 +583,8 @@
       if (!ok) K['brazier'].draw(L().pixiContext(root, { prefix: 'engine/' }), e, d);
     },
     width: function () { return 10; },
-    light: function (e) { return e.lit ? { r: 66, col: '#FFB347', glow: 0.26, flicker: true } : null; }
+    /* unlit: a faint cold pool so the bowl still reads as something to light on dark brick */
+    light: function (e) { return e.lit ? { r: 66, col: '#FFB347', glow: 0.26, flicker: true } : { r: 26, col: '#B8A8E0', glow: 0.14 }; }
   });
 
   /* ── the console ─────────────────────────────────────────────────────
