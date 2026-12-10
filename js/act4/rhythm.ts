@@ -135,7 +135,7 @@
   Object.defineProperty(S, 'health', { enumerable: true, get: function () { return S.stylePct / 50; }, set: function (v) { S.stylePct = v * 50; } });
   var pops = [], splashes = [];
   var raf = 0, soulF = null, hazBreak = -1, lastBrk = 0, loopSrc = null;
-  var pendingWave = null, retFromX = 160, retFromY = 160;
+  var pendingWave = null, retFromX = 160, retFromY = 160, attempt = 0;
   var releaseAt = -9, releaseAimAngle = 0;
   var strike = null;
   var introOn = false, boomed = false, crowdCache = null;
@@ -270,6 +270,11 @@
     for (i = 0; i < SEC.length; i++) if (sp >= SEC[i]) s = i;
     return s;
   }
+  /* box i is live and its objective is still open: the song loops, the arrows never come back */
+  function boxHeld(i) {
+    var a = soulF && soulF.atk;
+    return !!(a && a.box === i && a.song === round && a.attempt === attempt && !a.obj.done);
+  }
   function breakPhase(sp) {
     var i, b, u;
     for (i = 0; i < BREAK_AT.length; i++) {
@@ -277,6 +282,7 @@
       if (sp >= b - EASE_IN && sp < b) { u = (sp - (b - EASE_IN)) / EASE_IN; return { i: i, name: 'in', u: u }; }
       if (sp >= b && sp < b + DODGE) return { i: i, name: 'dodge', u: 1 };
       if (sp >= b + DODGE && sp < RETURN_AT[i]) {
+        if (boxHeld(i)) return { i: i, name: 'dodge', u: 1 };        /* an unmet objective keeps the box open */
         u = (sp - (b + DODGE)) / (RETURN_AT[i] - (b + DODGE)); return { i: i, name: 'out', u: u };
       }
     }
@@ -341,7 +347,7 @@
     S.la = [1, 1, 1, 1]; S.lf = [0, 0, 0, 0];
     S.sway = 0; S.swayUntil = 0;
     S.blockLane = -1; S.blockUntil = 0; S.soulx = 0; S.souly = 0; S.soulInv = 0; S.hazards = []; S.telegraphs = [];
-    soulF = null; hazBreak = -1; lastBrk = 0; S.fbox = null; pendingWave = null;
+    soulF = null; hazBreak = -1; lastBrk = 0; S.fbox = null; pendingWave = null; S.breakView = null; lastObj = null;
     strike = null; releaseAt = -9; releaseAimAngle = 0;
   }
   /* the score, the streak and the judgement counts start from nothing */
@@ -466,7 +472,7 @@
      fight, which opens with the mic intro. Everything per-attempt resets here; only the cleared
      count outlives it. */
   function startSong(index, lead?) {
-    transportGen++;
+    transportGen++; attempt++;
     round = Math.max(0, Math.min(SONGS.length - 1, index | 0));
     applySong(round);
     FXCFG.states.dodge.dur = DODGE;
@@ -580,13 +586,15 @@
   function awardTp(n) { S.tp = Math.min(100, S.tp + n); S.castArmed = true; }
   /* E calls these once per classified event; the dash and hit i-frames never graze */
   var grazeSeen = new Set(), lureSeen = new Set();
+  /* a forced objective is a free pass: nothing earned after it */
+  function boxForced() { return !!(soulF && soulF.atk && soulF.atk.obj.forced); }
   function awardGraze(id) {
-    if (!running || won || grazeSeen.has(id) || S.soulInv > 0 || (soulF && soulF.dashI > 0)) return false;
+    if (!running || won || grazeSeen.has(id) || S.soulInv > 0 || (soulF && soulF.dashI > 0) || boxForced()) return false;
     grazeSeen.add(id); awardTp(3);
     return true;
   }
   function awardLure(id) {
-    if (!running || won || lureSeen.has(id)) return false;
+    if (!running || won || lureSeen.has(id) || boxForced()) return false;
     lureSeen.add(id); addStyle(8);
     return true;
   }
@@ -606,6 +614,7 @@
      white-hot draining strip that cools down (healthBar), the striker and
      contact star promote for 120 ms, and nothing else moves. */
   function acceptSoulHit(haz?) {
+    if (soulF && soulF.atk) soulF.atk.hits++;       /* the objective's 'no hit since release' counter */
     var src = haz && typeof haz.x === 'number' ? haz : undefined;
     S.drainFrom = S.health / HEALTH_MAX;
     addStyle(-12);
@@ -890,6 +899,7 @@
       }
       introOn = false;
     }
+    sp = loopBack(sp);
     var bp = breakPhase(sp);
     if (msg && msg.style.visibility !== (bp ? 'hidden' : '')) msg.style.visibility = bp ? 'hidden' : '';
     if (bp) {
@@ -902,6 +912,7 @@
     fxSync('chart', sp, 0);
     S.arrowA = 1; S.la = [1, 1, 1, 1]; S.lf = [0, 0, 0, 0]; S.boxA = 0; S.fbox = null;
     S.hazards = []; S.telegraphs = []; pendingWave = null; soulF = null; S.soulInv = 0; S.wind = 0;
+    S.breakView = null; hazBreak = -1; lastBrk = 0; lastObj = null;
 
     var ph = ms(sp - 4 * beatLen(sp)) >= 0 ? 1 : 0;
     if (ph !== phase) { phase = ph; say(TAUNT[round][ph] || 'go.'); }
@@ -1039,7 +1050,7 @@
       var syT = Math.max(80, Math.min(268, sy));
       for (k = 0; k < (tierIndex() >= 2 ? 2 : 1); k++) {
         var from = (k === 0 && o && o.hand) ? (o.hand.x > 160 ? 1 : 0) : (n + k) & 1;
-        var x0 = from ? ARENA_SIZE + 12 : -12, y0 = 144, vy0 = -210 - k * 35;
+        var x0 = from ? ARENA_SIZE + RIM : -RIM, y0 = 144, vy0 = -210 - k * 35;
         var tx = k ? Math.max(32, Math.min(ARENA_SIZE - 32, sx + (sx < 160 ? 96 : -96))) : sx;
         var lvx = lobVx(x0, y0, vy0, syT, tx);
         out.push({ kind: 'bottle', x: x0, y: y0, vx: lvx, vy: vy0, grav: true, broke: false, age: 0 });
@@ -1071,7 +1082,7 @@
       tele.push({ kind: 'wall', side: side, gap: gap, ns: ns, sh: sh, col: '#FFD34E', born: tb || 0, ttl: T + 0.38 });
       for (k = 0; k < ns; k++) {
         if (k === gap || k === gap + 1) continue;
-        out.push({ kind: 'coin', x: side ? ARENA_SIZE + 14 : -14, y: sh * (k + 0.5), vx: side ? -v2 : v2, vy: 0, grav: false, broke: false });
+        out.push({ kind: 'coin', x: side ? ARENA_SIZE + RIM : -RIM, y: sh * (k + 0.5), vx: side ? -v2 : v2, vy: 0, grav: false, broke: false });
       }
     }
     for (k = 0; k < out.length; k++) { out[k].wave = n; out[k].entered = false; if (o && o.id) out[k].id = o.id + ':' + k; }
@@ -1119,19 +1130,82 @@
     a.recs.push(r);
     return r;
   }
-  function glideTo(a, to, sp, dur) { a.mFrom = { x: a.merch.x, y: a.merch.y }; a.mTo = { x: to.x, y: to.y }; a.mT0 = sp; a.mDur = Math.max(0.05, dur); }
+  function glideTo(a, to, sp, dur) {
+    a.mFrom = { x: a.merch.x, y: a.merch.y }; a.mTo = rimPt(rimS(to.x, to.y)); a.mT0 = sp; a.mDur = Math.max(0.05, dur);
+  }
+  function tipT() { return TIP_T / (NEU.boss ? NEU.boss.mul('bulletSpeed') : 1); }
+  function dashT() { return DASH_T / (NEU.boss ? NEU.boss.mul('bulletSpeed') : 1); }
   function boxAtk(i) {
     var a = soulF.atk;
-    if (a && a.box === i && a.song === round) return a;
-    var b0 = BREAK_AT[i], r = (BOXES[i] && BOXES[i].recipe) || 'coin', gm = NEU.boss ? NEU.boss.mul('gap') : 1;
-    a = soulF.atk = { box: i, song: round, recipe: r, b0: b0, end: b0 + DODGE, beat: DODGE / 15, thr: [], seq: [], qi: 0, cur: null,
-                      free: b0, recs: [], tether: null, merch: { x: -RIM, y: 160 }, mFrom: null, mTo: null, mT0: 0, mDur: 0.3, nWall: 0, lastGap: 0, nB: 0 };
-    var bt = BEATS[r] || BEATS.coin, k;
+    if (a && a.box === i && a.song === round && a.attempt === attempt) return a;
+    var b0 = BREAK_AT[i], r = (BOXES[i] && BOXES[i].recipe) || 'coin', gm = NEU.boss ? NEU.boss.mul('gap') : 1, od = OBJ[r] || OBJ.coin;
+    /* every time in here is on dsp, the soul clock: song position plus the loops' offset, so it never steps back */
+    a = soulF.atk = { box: i, song: round, attempt: attempt, recipe: r, b0: b0, end: Infinity, beat: DODGE / 15, thr: [], seq: [], qi: 0, cur: null,
+                      free: b0, recs: [], tether: null, merch: { x: lastMerch.x, y: lastMerch.y }, mFrom: null, mTo: null, mT0: 0, mDur: 0.3, nWall: 0, lastGap: 0, nB: 0,
+                      loopOff: 0, loops: 0, hits: 0, lastAt: b0,
+                      obj: { recipe: r, label: od.label, need: od.need[tierIndex()], got: 0, done: false, forced: false, loops: 0 } };
+    var bt = BEATS[r] || BEATS.coin, k, at;
     for (k = 0; k < bt.length; k++) {
-      if (PATOF[r] !== undefined) a.thr.push({ kind: r, rel: b0 + (2 + (bt[k] - 2) * gm) * a.beat, st: 0, n: k });
-      else a.seq.push({ kind: r === 'hook' ? 'hook' : 'dash', at: b0 + bt[k] * a.beat });
+      at = b0 + (2 + (bt[k] - 2) * gm) * a.beat;
+      if (PATOF[r] !== undefined) a.thr.push({ kind: r, rel: at, st: 0, n: k }); else a.seq.push({ kind: r === 'hook' ? 'hook' : 'dash', at: at });
+      a.lastAt = Math.max(a.lastAt, at);
     }
     return a;
+  }
+  /* the objective moved: count it, and the moment it is met nothing new is scheduled and the box closes on its own bar line */
+  function objCount(a) {
+    var o = a.obj;
+    if (o.done) return;
+    if (++o.got >= o.need) objEnd(a, false);
+  }
+  function objEnd(a, forced) {
+    var o = a.obj, k;
+    o.done = true; o.forced = forced; o.loops = a.loops;
+    a.end = a.b0 + DODGE + a.loopOff;
+    for (k = 0; k < a.thr.length; k++) if (a.thr[k].st === 0) a.thr[k].st = 3;
+    a.qi = a.seq.length;
+    if (forced) say(FORCED_LINE); else impact('pickup');
+  }
+  /* unmet: keep the same recipe coming on its grid, gaps scaled by the tier and never under MING */
+  function topUp(a, dsp) {
+    var r = a.recipe, kd = PATOF[r] !== undefined ? r : r === 'hook' ? 'hook' : 'dash', G = GRID[kd], k, nb;
+    if (a.obj.done) return;
+    if (PATOF[r] !== undefined) { for (k = 0; k < a.thr.length; k++) if (a.thr[k].st === 0) return; }
+    else if (a.qi < a.seq.length) return;
+    nb = Math.max(MING[kd], Math.round(G[1] * (NEU.boss ? NEU.boss.mul('gap') : 1))) * a.beat;
+    nb = Math.max(a.lastAt + nb, dsp + (PATOF[r] !== undefined ? tellOf(kd) + 0.1 : 0.1), a.b0 + G[0] * a.beat);
+    nb = a.b0 + Math.ceil((nb - a.b0) / a.beat - 1e-6) * a.beat;
+    a.lastAt = nb;
+    if (PATOF[r] !== undefined) a.thr.push({ kind: r, rel: nb, st: 0, n: a.thr.length }); else a.seq.push({ kind: kd, at: nb });
+  }
+  /* a released wave counts once every hazard of it is gone and nothing hit the soul since; Bot counts every one that resolves */
+  function objWaves(a, dsp) {
+    var k, j, t, gone;
+    for (k = 0; k < a.thr.length; k++) {
+      t = a.thr[k];
+      if (t.st !== 2 || t.res || t.hook || t.kind !== a.recipe) continue;
+      gone = dsp - t.rel > 14;
+      if (!gone) { gone = true; for (j = 0; j < t.wave.hazards.length; j++) if (S.hazards.indexOf(t.wave.hazards[j]) >= 0) { gone = false; break; } }
+      if (!gone) continue;
+      t.res = true;
+      if (botplay() || a.hits === t.hits0) objCount(a);
+    }
+  }
+  /* the song loops back 8 beats while the objective is open; returns the song position to carry on with */
+  function loopBack(sp) {
+    var a = soulF && soulF.atk, lb, from = sp;
+    if (!a || a.song !== round || a.attempt !== attempt || a.obj.done) return sp;
+    lb = a.b0 + LOOP_AT * a.beat;
+    while (sp >= lb) {
+      if (a.loops >= MAX_LOOPS) { objEnd(a, true); break; }
+      sp -= LOOP_BEATS * a.beat; a.loopOff += LOOP_BEATS * a.beat; a.loops++; a.obj.loops = a.loops;
+      if (S.cast) S.cast.sp0 -= LOOP_BEATS * a.beat;
+    }
+    if (sp < from) {
+      startScore(sp, 0);
+      heldSp = sp; lastSp = sp; lastJudgeSp = sp - offset();
+    }
+    return sp;
   }
   /* commit and release every throw whose time has come; a stall drops a threat, never catches it up */
   function stepThrows(a, sp) {
@@ -1144,11 +1218,11 @@
         if (sp > t.rel - tell + 0.1 || t.rel + 0.35 > a.end) { t.st = 3; continue; }
         var n = t.n, pat = PATOF[t.kind], o: any = { tell: tell, id: null };
         if (pat === 0) o.hand = { x: (n & 1) ? ARENA_SIZE + RIM : -RIM, y: HAND_Y[n & 3] };
-        if (pat === 1) o.hand = { x: (n & 1) ? ARENA_SIZE + 12 : -12, y: 144 };
+        if (pat === 1) o.hand = { x: (n & 1) ? ARENA_SIZE + RIM : -RIM, y: 144 };
         if (t.hook) o.hand = { x: t.hookX, y: t.hookY };
         if (pat === 3) {
-          var dir = (a.nWall & 1) ? 1 : -1, gp = a.nWall === 0 ? clampN(Math.round((so ? so.y : 160) / (ARENA_SIZE / WALL_SLOTS) - 1), 0, WALL_SLOTS - 2) : a.lastGap + dir * 2;
-          if (gp < 0 || gp > WALL_SLOTS - 2) gp = a.lastGap - dir * 2;
+          var ss = (so ? so.y : 160) / (ARENA_SIZE / WALL_SLOTS), gp = clampN(Math.round(ss - 1), 0, WALL_SLOTS - 2), c1 = a.lastGap + 2, c2 = a.lastGap - 2;
+          if (a.nWall > 0) gp = c1 > WALL_SLOTS - 2 || (c2 >= 0 && Math.abs(c2 + 1 - ss) > Math.abs(c1 + 1 - ss)) ? c2 : c1;
           gp = clampN(gp, 0, WALL_SLOTS - 2); o.gap = gp; a.lastGap = gp; a.nWall++;
         }
         var rec = mkRec(a, t.kind, { x: 0, y: 0 }, { x: 0, y: 0 }, t.rel - tell, t.rel, t.rel + 0.25);
@@ -1162,7 +1236,7 @@
         glideTo(a, hd, sp, Math.min(0.35, tell * 0.7));
       }
       if (t.st === 1 && sp >= t.rel) {
-        t.st = 2; S.wind = 0; S.windN++; S.spawnN++;
+        t.st = 2; t.hits0 = a.hits; S.wind = 0; S.windN++; S.spawnN++;
         releaseAt = now();
         if (t.kind === 'ring' && t.wave.telegraphs[0]) releaseAimAngle = Math.atan2(t.wave.telegraphs[0].y - 160, t.wave.telegraphs[0].x + 80);
         S.hazards = S.hazards.concat(t.wave.hazards);
@@ -1177,19 +1251,19 @@
     var start = Math.max(it.at, a.free);
     if (sp < start) return;
     tell = tellOf(it.kind);
-    need = start + (it.kind === 'dash' ? DASH_APPROACH + tell + DASH_T + DASH_REC : tell + TIP_T + RETRACT_T);
+    need = start + (it.kind === 'dash' ? DASH_APPROACH + tell + dashT() + DASH_REC : tell + tipT() + RETRACT_T);
     if (sp > start + 0.1 || need > a.end - 0.05) { a.qi++; return; }
     if (it.kind === 'hook') {
       side = a.qi & 1;
       org = { x: side ? ARENA_SIZE + RIM : -RIM, y: clampN(so.y + (side ? -70 : 70), 30, 290) };
       dx = so.x - org.x; dy = so.y - org.y; T = Math.hypot(dx, dy) || 1;
       tg = rayExit(so.x, so.y, dx / T, dy / T);
-      r = mkRec(a, 'hook', org, tg, start, start + tell, start + tell + TIP_T + RETRACT_T);
+      r = mkRec(a, 'hook', org, tg, start, start + tell, start + tell + tipT() + RETRACT_T);
       glideTo(a, org, sp, Math.min(0.35, tell * 0.7));
     } else {
       T = (a.recipe === 'corner-alt' ? [{ x: 320, y: 0 }, { x: 0, y: 320 }] : [{ x: 320, y: 320 }, { x: 0, y: 0 }])[a.qi & 1];
       M = { x: T.x ? 70 : 250, y: T.y ? -RIM : ARENA_SIZE + RIM };
-      r = mkRec(a, 'dash', M, M, start + DASH_APPROACH, start + DASH_APPROACH + tell, start + DASH_APPROACH + tell + DASH_T + DASH_REC);
+      r = mkRec(a, 'dash', M, M, start + DASH_APPROACH, start + DASH_APPROACH + tell, start + DASH_APPROACH + tell + dashT() + DASH_REC);
       r.markAt = start; r.corner = { x: T.x, y: T.y }; r.locked = false; r.hit = false; r.stumbled = false; r.state = 'approach';
       glideTo(a, M, sp, DASH_APPROACH);
     }
@@ -1202,10 +1276,10 @@
     if (r.kind === 'hook') {
       if (r.state === 'tell' && sp >= r.releaseAt) { r.state = 'tip'; r.tip = { x: r.origin.x, y: r.origin.y }; }
       if (r.state === 'tip') {
-        u = clampN((sp - r.releaseAt) / TIP_T, 0, 1);
+        u = clampN((sp - r.releaseAt) / tipT(), 0, 1);
         var nx = r.origin.x + (r.target.x - r.origin.x) * u, ny = r.origin.y + (r.target.y - r.origin.y) * u;
         if (so.dashI <= 0 && segDist(r.tip.x, r.tip.y, nx, ny, so.x, so.y) < TIP_R + playerR) {
-          r.state = 'attached'; r.hitAt = sp; r.endsAt = sp + HOOK_T; r.tip = { x: nx, y: ny };
+          r.state = 'attached'; r.att = true; r.hitAt = sp; r.endsAt = sp + HOOK_T; r.tip = { x: nx, y: ny };
           a.tether = { ax: r.origin.x, ay: r.origin.y, until: r.endsAt, v: 0, id: r.id };
           a.thr.push({ kind: 'bottle', rel: sp + Math.max(HOOK_BOTTLE, tellOf('bottle') + 0.05), st: 0, n: a.nB++, hook: true, hookX: r.origin.x, hookY: r.origin.y });
         } else {
@@ -1213,12 +1287,12 @@
           if (u >= 1) r.state = 'retract';
         }
       } else if (r.state === 'retract') {
-        u = clampN((sp - r.releaseAt - TIP_T) / RETRACT_T, 0, 1);
+        u = clampN((sp - r.releaseAt - tipT()) / RETRACT_T, 0, 1);
         r.tip = { x: r.target.x + (r.origin.x - r.target.x) * u, y: r.target.y + (r.origin.y - r.target.y) * u };
       } else if (r.state === 'attached') {
         r.tip = { x: so.x, y: so.y };
       }
-      if (sp >= r.endsAt) { r.state = 'done'; a.tether = null; a.cur = null; a.free = r.endsAt + 0.05; }
+      if (sp >= r.endsAt) { r.state = 'done'; a.tether = null; a.cur = null; a.free = r.endsAt + 0.05; if (!r.att || botplay()) objCount(a); }
     } else {
       if (!r.locked) {
         dx = so.x - r.origin.x; dy = so.y - r.origin.y; pu = Math.hypot(dx, dy) || 1;
@@ -1226,7 +1300,7 @@
         if (sp >= r.tellAt) { r.locked = true; r.state = 'tell'; }
       }
       if (r.locked && sp >= r.releaseAt && sp < r.endsAt) {
-        u = clampN((sp - r.releaseAt) / DASH_T, 0, 1);
+        u = clampN((sp - r.releaseAt) / dashT(), 0, 1);
         r.state = u < 1 ? 'dash' : 'recover';
         var cx = r.origin.x + (r.target.x - r.origin.x) * u, cy = r.origin.y + (r.target.y - r.origin.y) * u;
         var px = r.origin.x + (r.target.x - r.origin.x) * r.u, py = r.origin.y + (r.target.y - r.origin.y) * r.u;
@@ -1234,11 +1308,15 @@
           r.hit = true; HOOKS.acceptSoulHit(r);
         }
         if (u >= 1 && r.u < 1 && !r.hit && !r.stumbled && Math.hypot(r.target.x - r.corner.x, r.target.y - r.corner.y) <= LURE_R) {
-          r.stumbled = true; r.rewarded = true; HOOKS.awardLure(r.id);
+          r.stumbled = true; r.rewarded = true; if (HOOKS.awardLure(r.id) !== false || botplay()) objCount(a);
         }
         r.u = u; a.merch = { x: cx, y: cy }; a.mTo = null;
       }
-      if (sp >= r.endsAt) { r.state = 'done'; a.cur = null; a.free = r.endsAt + 0.05; }
+      if (sp >= r.endsAt) {
+        r.state = 'done'; a.cur = null; a.free = r.endsAt + 0.05;
+        if (botplay() && !r.stumbled) objCount(a);
+        glideTo(a, a.merch, sp, 0.25);                 /* back onto the rim after the sprint */
+      }
     }
   }
   /* damped rope pull after the normal move: dv/dt = min(260, 6 ext) - 8 v, v in screen px/s */
@@ -1258,25 +1336,27 @@
   }
   /* S.breakView = { phase:'in'|'dodge'|'out', phaseT:0..1, anchors, attacks }; anchors in arena units:
      merchant{x,y,travel 0 stall..1 rim}, hand{x,y}|null, corner{x,y}|null, tip{x,y}|null, rope{ax,ay,x,y,until}|null */
-  var lastMerch = { x: -RIM, y: 160 };
-  function publishView(bp, sp) {
+  var lastMerch = { x: -RIM, y: 160 }, lastObj: any = null;
+  /* sp is the song position; ds (dsp) is the soul clock every recorded attack time lives on */
+  function publishView(bp, sp, ds) {
     var a = soulF && soulF.atk, an: any = { merchant: null, hand: null, corner: null, tip: null, rope: null }, act = [], k, r;
     var travel = bp.name === 'in' ? bp.u : bp.name === 'out' ? 1 - bp.u : 1;
     if (a) {
-      if (a.mTo) a.merch = rimLerp(a.mFrom, a.mTo, clampN((sp - a.mT0) / a.mDur, 0, 1));
+      if (a.mTo) a.merch = rimLerp(a.mFrom, a.mTo, clampN((ds - a.mT0) / a.mDur, 0, 1));
       lastMerch = a.merch;
       for (k = 0; k < a.recs.length; k++) {
         r = a.recs[k];
-        if (sp < (r.markAt !== undefined ? r.markAt : r.tellAt) || sp >= r.endsAt) continue;
+        if (ds < (r.markAt !== undefined ? r.markAt : r.tellAt) || ds >= r.endsAt) continue;
         act.push(r);
         if (r.kind === 'dash') an.corner = { x: r.corner.x, y: r.corner.y };
         if (r.kind === 'hook' && r.tip) an.tip = { x: r.tip.x, y: r.tip.y };
-        if (r.kind !== 'dash' || sp < r.releaseAt) an.hand = { x: r.origin.x, y: r.origin.y };
+        if (r.kind !== 'dash' || ds < r.releaseAt) an.hand = { x: r.origin.x, y: r.origin.y };
       }
       if (a.tether) an.rope = { ax: a.tether.ax, ay: a.tether.ay, x: soulF.x, y: soulF.y, until: a.tether.until };
+      lastObj = Object.freeze({ recipe: a.obj.recipe, label: a.obj.label, need: a.obj.need, got: a.obj.got, done: a.obj.done, forced: a.obj.forced, loops: a.loops });
     }
     an.merchant = { x: lastMerch.x, y: lastMerch.y, travel: travel };
-    S.breakView = { phase: bp.name, phaseT: bp.name === 'dodge' && a ? clampN((sp - a.b0) / DODGE, 0, 1) : bp.u, anchors: an, attacks: act };
+    S.breakView = { phase: bp.name, phaseT: bp.name === 'dodge' && a ? clampN((sp - a.b0) / DODGE, 0, 1) : bp.u, anchors: an, attacks: act, dsp: ds, objective: bp.name === 'in' ? null : lastObj };
   }
   /* ── attack art: pixel-stepped, in the game's ink / brass / wine palette ────────────────────────
      floor (inside the box clip): aim ticks, hook tell, dash corridor, striped corner marker.
@@ -1418,6 +1498,7 @@
       S.wind = 0; S.windN = 0; pendingWave = null;
     }
     var a = boxAtk(i), sp = a.b0 + tb, k, t, r, best = null;
+    topUp(a, sp);
     stepSeq(a, sp);
     stepThrows(a, sp);
     /* S.wind ramps over the tell of the earliest committed, unreleased action */
@@ -1452,8 +1533,10 @@
   }
   function runBreak(sp, bp) {
     var g = geom(), e, enter, f;
-    var dt = Math.max(0, Math.min(0.05, sp - lastBrk));
-    lastBrk = sp;
+    var ak = bp.name === 'dodge' && soulF && soulF.atk && soulF.atk.box === bp.i && soulF.atk.attempt === attempt ? soulF.atk : null;
+    var dsp = sp + (ak ? ak.loopOff : 0);                        /* the soul clock: never steps back, even when the song loops */
+    var dt = Math.max(0, Math.min(0.05, dsp - lastBrk));
+    lastBrk = dsp;
     S.mode = 'break'; S.brk = bp.name; S.brkI = bp.i;
     var b0 = BREAK_AT[bp.i];
     if (bp.name === 'out') FXCFG.states.out.dur = RETURN_AT[bp.i] - b0 - DODGE;   /* the bar-snapped window */
@@ -1474,6 +1557,7 @@
     if (bp.name === 'in') {
       /* static 320x320 tray, 150 ms opacity reveal, heart fades in at (160, 160) */
       S.hazards = []; S.telegraphs = []; pendingWave = null; S.wind = 0; strike = null; soulF.atk = null;
+      lastMerch = { x: -RIM, y: 160 }; lastObj = null;
       var revU = still() ? 1 : Math.max(0, Math.min(1, e / 0.15));
       S.arrowA = 1 - revU; S.soulA = revU; S.boxA = revU;
       soulF.x = 160; soulF.y = 160;
@@ -1487,7 +1571,9 @@
       /* active dodge: stable 320x320 square, heart inside, hits & dash active */
       S.arrowA = 0; S.soulA = 1; S.boxA = 1;
       if (enter) { soulF.x = 160; soulF.y = 160; }
-      spawnHazards(bp.i, sp - b0, g);
+      var atk = boxAtk(bp.i);
+      dsp = sp + atk.loopOff;
+      spawnHazards(bp.i, dsp - b0, g);
       var mk = {
         left: !!keys[LANES[0]], down: !!keys[LANES[1]],
         up: !!keys[LANES[2]], right: !!keys[LANES[3]], focus: !!keys.focus
@@ -1505,7 +1591,7 @@
         f.rebuild();
       }
       var playerR = (dm ? dm.soul.R : 3.2) / g.boxScale;
-      simAttacks(soulF.atk, sp, playerR);
+      simAttacks(atk, dsp, playerR);
       var hi, hdt = dt * (NEU.boss ? NEU.boss.mul('bulletSpeed') : 1) * projStepScale(g);
       var keep = [];
       for (hi = 0; hi < S.hazards.length; hi++) {
@@ -1515,6 +1601,7 @@
         if (h.kind === 'axe') h.spin += hdt * 4;
         if (h.kind === 'wisp') {
           h.age += hdt;
+          if (h.age > 12) continue;                 /* a wisp that hovers still has to end */
           var want = Math.max(-42, Math.min(42, (soulF.x - h.x) * 0.35));
           h.vx += (want - h.vx) * Math.min(1, hdt * 3);
           h.x += Math.sin(h.age * 2.6) * 28 * hdt;
@@ -1538,9 +1625,12 @@
         }
         h.entered = true;
         keep.push(h);
-        if (S.soulInv > 0) continue;
         var dx = soulF.x - h.x, dy = soulF.y - h.y, hr = hitRadius(h) + playerR;
         var distSq = dx * dx + dy * dy, graze = hr + 8 / g.boxScale;
+        if (S.soulInv > 0) {                         /* i-frames absorb a touch, but it is still not a dodge for the objective */
+          if (distSq < hr * hr && !(soulF.dashI > 0)) atk.hits++;
+          continue;
+        }
         if (distSq < hr * hr) {                      /* contact first; a dash passes through */
           if (!(soulF.dashI > 0)) HOOKS.acceptSoulHit(h);
         } else if (!h.grazed && !(soulF.dashI > 0) && distSq < graze * graze) {
@@ -1554,8 +1644,9 @@
         }
       }
       S.hazards = keep;
+      objWaves(atk, dsp);
     }
-    publishView(bp, sp);
+    publishView(bp, sp, dsp);
     S.soulx = soulF.x; S.souly = soulF.y;
   }
 
@@ -1565,7 +1656,7 @@
     winAt = performance.now();
     releaseTransport();
     S.fx.set('clear');
-    S.mode = 'clear'; S.brk = ''; S.brkI = -1; S.boxA = 0; S.hazards = []; S.telegraphs = []; pendingWave = null; soulF = null;
+    S.mode = 'clear'; S.brk = ''; S.brkI = -1; S.boxA = 0; S.hazards = []; S.telegraphs = []; pendingWave = null; S.breakView = null; soulF = null;
     /* trigger the victory burst at the arena center while keeping the square hidden */
     tAcc = 0; clearBoomed = false; S.fbox = null;
     if (NEU.fightbox && NEU.fightbox.make) {
@@ -1611,7 +1702,7 @@
     releaseTransport();
     resetScore();                        /* a death wipes the score */
     /* forced cut: no easing out of whatever phase it was, the arena and the soul are gone, then the shake */
-    S.fx.set('fail', true); S.hazards = []; S.telegraphs = []; pendingWave = null; S.boxA = 0; S.soulA = 0; S.fbox = null; soulF = null;
+    S.fx.set('fail', true); S.hazards = []; S.telegraphs = []; pendingWave = null; S.breakView = null; hazBreak = -1; S.boxA = 0; S.soulA = 0; S.fbox = null; soulF = null;
     impact('fail');
     failSp = songPos(); failing = true; failPrev = performance.now();
     if (msg) {
@@ -2437,7 +2528,7 @@
       } else if (tl.kind === 'lob') {
         chevronC(tl.side ? bx + bs - 4 * C : bx + 4 * C, Math.round(by + tl.y * sc), tl.side ? -1 : 1, 0, 2, C, tl.col);
         ctx.fillStyle = tl.col;
-        var lx0 = tl.x0 !== undefined ? tl.x0 : (tl.side ? ARENA_SIZE + 12 : -12);
+        var lx0 = tl.x0 !== undefined ? tl.x0 : (tl.side ? ARENA_SIZE + RIM : -RIM);
         var ly0 = tl.y0 !== undefined ? tl.y0 : tl.y;
         var lvx = tl.vx || 0, lvy = tl.vy || -210;
         var hdt = (1 / 60) * (NEU.boss ? NEU.boss.mul('bulletSpeed') : 1) * projStepScale(g);
@@ -3127,7 +3218,7 @@
 
     /* 5. Tray: opens as a line, then up; closes the other way */
     var inBreak = S.mode === 'break' && soulF && S.boxA > 0.001;
-    var bx = g.boxX, byBox = g.boxY, bs = g.boxSize;
+    var bx = g.boxX, byBox = g.boxY, bs = g.boxSize, by0 = g.boxY;
     if (inBreak) {
       var rw = bs, rh = bs;
       if (!still()) {
@@ -3192,6 +3283,9 @@
       }
 
       ctx.restore();
+      /* the objective, above the box the whole dodge: cream while open, brass once met */
+      var ob = S.breakView && S.breakView.objective;
+      if (dodging && ob) text(ob.label + ' ' + Math.min(ob.got, ob.need) + '/' + ob.need, g.boxCx, by0 - Math.round(14 * g.k), Math.max(14, Math.round(18 * g.k)), ob.done ? '#FFD34E' : '#EDE7DE');
     }
     /* exterior actors, above the clip: rope and tip to the hand, the rim Merchant, then a spell's beam */
     if (!won) { drawAttackTop(g); drawRimMerchant(g, sp, t); drawBeam(g, t); }

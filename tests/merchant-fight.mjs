@@ -395,6 +395,14 @@ try {
     }));
     ok('held ArrowLeft moves soul left during dodge', movedLeft.soulx < preLeftX - 5, { preLeftX, movedLeft });
 
+    /* Boxes end on their objective, not the timer: run the song loop out to the forced finish first. */
+    const loopBeat = await page.evaluate(() => 60 / NEU.rhythm.bpm[0]);
+    for (let n = 0; n < 8; n++) {
+      if (await page.evaluate(() => { const o = NEU.rhythm.state.breakView && NEU.rhythm.state.breakView.objective; return !!(o && o.done); })) break;
+      await seek(b0 + 14 * loopBeat + 0.02);
+      await tick(2);
+    }
+    ok('objective finishes (forced) after the loop budget', await page.evaluate(() => NEU.rhythm.state.breakView.objective.done), null);
     const dodge0 = await page.evaluate(() => NEU.rhythm.dodge);
     await seek(b0 + dodge0 + 0.1);
     await tick(2);
