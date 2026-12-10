@@ -117,7 +117,7 @@
   }
 
   /* Resolve a LIVE exit object. Reading exit.to at call time is what keeps
-     the e6_room story redirect dynamic: the baked a1_clearing is only ever
+     the e_home story redirect dynamic: the baked a1_clearing is only ever
      an index entry, never the answer. Malformed input and any failed gate
      fall back to the legacy transition instead of granting passage. */
   function resolveExit(sourceId, exit, save) {

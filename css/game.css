@@ -1959,3 +1959,6 @@ body:has(#confirmExit) .menu.is-console { visibility: hidden; }
 .cast-dmg { position: absolute; z-index: 6; pointer-events: none; color: #FFE35A; font-family: var(--font, monospace); font-weight: 700;
   text-shadow: 2px 0 #0E0818, -2px 0 #0E0818, 0 2px #0E0818, 0 -2px #0E0818; animation: cast-rise .9s steps(6) both; }
 @keyframes cast-rise { from { transform: translateY(0); opacity: 1; } 70% { opacity: 1; } to { transform: translateY(-28px); opacity: 0; } }
+
+/* first-person door crossing (engine-doors fp): one 160-line pixel buffer, scaled up, never takes input */
+#doorFP { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 91; pointer-events: none; image-rendering: pixelated; display: none; }

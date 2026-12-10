@@ -82,20 +82,20 @@ if (src) {
     const open = { flagged() { return true; } }, shut = { flagged() { return false; } };
     const r1 = WG.resolveExit('d_city', { to: 'nowhere' }, open);
     check('case 1 missing target falls back', r1.ok === false && r1.fallback === true && r1.reason === 'missing-target', r1);
-    const r2 = WG.resolveExit('d_city', { to: 'e3_hall', spawn: 'nope' }, open);
+    const r2 = WG.resolveExit('d_city', { to: 'e_home', spawn: 'nope' }, open);
     check('case 2 missing spawn falls back', r2.reason === 'missing-spawn' && r2.fallback === true, r2);
-    const gate = { to: 'e5_dad', spawn: 'door', locked: 'dad_door' };
-    const g1 = WG.resolveExit('e3_hall', gate, shut), g2 = WG.resolveExit('e3_hall', gate, open);
+    const gate = { to: 'e_home', spawn: 'study', locked: 'study_open' };
+    const g1 = WG.resolveExit('d_city', gate, shut), g2 = WG.resolveExit('d_city', gate, open);
     check('case 3 locked gate holds then opens', g1.reason === 'locked-gate' && g2.ok === true, [g1.reason, g2.reason]);
-    const d1 = WG.resolveExit('e6_room', { to: 'e3_hall', spawn: 'dad' }, open);
-    const d2 = WG.resolveExit('e6_room', { to: 'd_city', spawn: 'fire' }, open);
-    check('case 4 story redirect is declared, other targets dynamic', d1.dynamic === false && d2.dynamic === true, [d1.dynamic, d2.dynamic]);
-    const o1 = WG.resolveExit('e3_hall', gate, {});
+    const d1 = WG.resolveExit('e_home', { to: 'd3_square', spawn: 'north' }, open);
+    const d2 = WG.resolveExit('e_home', { to: 'd_city', spawn: 'fire' }, open);
+    check('case 4 a declared exit is static, other targets dynamic', d1.dynamic === false && d2.dynamic === true, [d1.dynamic, d2.dynamic]);
+    const o1 = WG.resolveExit('d_city', gate, {});
     check('case 5 old save without flagged() does not throw and stays closed', o1.reason === 'locked-gate' && o1.fallback === true, o1);
     let frozen = null;
-    try { frozen = WG.resolveExit('e3_hall', Object.freeze({ to: 'e5_dad', spawn: 'door', locked: 'dad_door' }), Object.freeze({ flagged() { return true; } })); } catch (e) { frozen = e.message; }
+    try { frozen = WG.resolveExit('d_city', Object.freeze({ to: 'e_home', spawn: 'study', locked: 'study_open' }), Object.freeze({ flagged() { return true; } })); } catch (e) { frozen = e.message; }
     check('case 6 inputs are not mutated', !!frozen && frozen.ok === true, frozen);
-    const o7 = WG.resolveExit('e3_hall', gate, shut);
+    const o7 = WG.resolveExit('d_city', gate, shut);
     check('case 7 no console bypass', !/NEU\.dev|console\.|\.go\(/.test(src.replace(/\/\*[\s\S]*?\*\//g, '')) && WG.enabled === false && o7.fallback === true,
       { enabled: WG.enabled, fallback: o7.fallback });
     const gaps = [];
