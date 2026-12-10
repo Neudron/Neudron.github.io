@@ -1714,6 +1714,8 @@ html.rm #cineBars { transition: none; }
    the dialogue box (96) still sit above it, which is the point. */
 .eng { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; height: 100svh; z-index: 70; background: #08080B; display: grid; place-items: center; transform-origin: center center; }
 .eng canvas { display: block; max-width: 100%; max-height: 100%; image-rendering: pixelated; }
+/* a room covers the page: no page scrollbar over it (html's overflow-x: clip stops body's overflow reaching the viewport) */
+html:has(> body > .eng:not([hidden])) { overflow: hidden; }
 
 /* ── what's on the television ─────────────────────────────────────
    The deck's layer stays on this file's ladder; its look lives in

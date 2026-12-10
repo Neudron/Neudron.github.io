@@ -1876,6 +1876,8 @@ html.text-lg, html.text-xl { --console-w: min(300px, calc(40vw / var(--cz))); }
   background: none; opacity: 1; transition: none; overflow: visible;
 }
 .menu.is-console { z-index: 93; }
+/* the pause shrinks the room into the strip beside the panel: blank the page under it (just below .eng's 70) */
+body:has(> .menu.is-console:not([hidden]))::before { content: ''; position: fixed; inset: 0; z-index: 69; background: #050507; }
 /* settings: centred, fixed height so switching category does not resize it; the pane scrolls */
 .sett { z-index: 94; inset: 0; margin: auto; width: min(520px, calc((100vw - 32px) / var(--cz)));
   height: min(560px, calc((100dvh - 48px) / var(--cz))); }
