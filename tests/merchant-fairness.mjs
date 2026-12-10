@@ -403,7 +403,8 @@ try {
       if (!r.recs.length) bad.push(r.rc + ':none');
       for (const a of r.recs) {
         if (a.tell < floor[a.kind] - 1e-6) bad.push(r.rc + ':tell ' + a.kind + ' ' + a.tell.toFixed(3));
-        if (a.tellAt < r.b - 1e-6 || a.releaseAt > r.end + 1e-6 || !(a.endsAt >= a.releaseAt)) bad.push(r.rc + ':window ' + a.kind);
+        if (a.tellAt < r.b - 1e-6 || !(a.endsAt >= a.releaseAt))   /* no upper bound: an open objective loops the song, so soul time runs past the box length */
+           bad.push(r.rc + ':window ' + a.kind);
         if (typeof a.rewarded !== 'boolean') bad.push('rewarded type');
       }
     }

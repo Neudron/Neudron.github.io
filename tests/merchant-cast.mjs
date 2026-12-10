@@ -262,7 +262,7 @@ try {
       const b = R.breaks[0];
       window.jump(b - 0.65); window.jump(b + 0.05);
       let casted = false, atCast = null;
-      for (let i = 0; i < 2000 && R.songPos() < b + 6; i++) {
+      for (let i = 0; i < 2000 && R.songPos() < b + 6 && R.soul().atk.loops === 0; i++) {   /* the box loops its song while its objective is open: stay in the first pass */
         if (withCast && !casted && R.songPos() > b + 0.3) {
           window.K('c'); window.K('c', false);
           casted = R.cast.isOpen;
