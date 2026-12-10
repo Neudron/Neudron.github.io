@@ -796,9 +796,11 @@
   function finishPhysical() {
     var held = physical && physical.heldKeys || {}, wasCine = !!(physical && physical.wasCine);
     if (physicalExit) delete physicalExit.__transitionNear;
+    fpDrop();
     physicalExit = null; physical = null; transitionPlayer = null; transitionStarting = false;
     cine = wasCine; if (!cine) keys = held; busy = false;
   }
+  function fpDrop() { var f = NEU.engineDoors && NEU.engineDoors.fp; if (f) f.end(); }
   function startPhysicalSlide(kind, dir, ms) {
     var wall = tilesets[room.tileset] && tilesets[room.tileset].colours && tilesets[room.tileset].colours['#'];
     captureTransition(transitionCanvas);
@@ -825,6 +827,13 @@
     var p = physical;
     if (!p) return;
     p.elapsed += dt;
+    if (p.stage === 'fp') {
+      var ft = Math.min(1, p.elapsed / p.fp.dur);
+      p.fp.frame(ft);
+      if (!p.landed && ft >= p.fp.land) { p.landed = true; if (!land(p.id, p.spawn)) { finishPhysical(); return; } }
+      if (ft >= 1) finishPhysical();
+      return;
+    }
     if (p.stage === 'open') {
       var step = Math.min(2, Math.floor(p.elapsed / 0.09));
       while (step > p.step) { p.step++; p.exit.__transitionNear = p.step / 2; if (NEU.sfx && NEU.sfx.tick) NEU.sfx.tick(); }
@@ -877,6 +886,9 @@
     if (!transitionNewCanvas) transitionNewCanvas = document.createElement('canvas');
     physical = { id: id, spawn: spawn, kind: kind, dir: dir, exit: exit, from: room.id, heldKeys: held, wasCine: wasCine, stage: kind === 'door' ? 'open' : kind === 'fall' ? 'fall' : 'slide', elapsed: 0, step: 0, shut: 2, fromY: py };
     if (kind === 'door') { exit.__transitionNear = 0; exit.__arm = false; }
+    /* a story door crosses in first person (engine-doors fp): the overlay owns the picture, land() runs under it */
+    var fpd = kind === 'door' && NEU.engineDoors && NEU.engineDoors.fp, fpk = fpd && fpd.wants(exit, room.id, id), fpt = fpk && resolve(id, spawn);
+    if (fpt && (physical.fp = fpd.begin(fpk, room.tileset, rooms[fpt.id].tileset))) physical.stage = 'fp';
     if (kind === 'fall') settle = 0.18;
     if (kind === 'stairs') startPhysicalSlide('slide', dir, 270);
   }
@@ -1853,6 +1865,7 @@
   function enter(id, spawn, opts?) {
     if (!resolve(id, spawn)) return false;
     if (physicalExit) delete physicalExit.__transitionNear;
+    fpDrop();
     if ((transitionPlayer || physical) && NEU.engineTrans) NEU.engineTrans.cut();
     physical = null; physicalExit = null; transitionPlayer = null; transitionStarting = false; cine = false;
     transitionCategory = null;
@@ -1983,6 +1996,7 @@
   function leave() {
     running = false;
     if (physicalExit) delete physicalExit.__transitionNear;
+    fpDrop();
     if ((transitionPlayer || physical) && NEU.engineTrans) NEU.engineTrans.cut();
     physical = null; physicalExit = null; transitionPlayer = null; transitionStarting = false; cine = false; fadeDir = 0; fadeThen = null; busy = false;
     transitionCategory = null;

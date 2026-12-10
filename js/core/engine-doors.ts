@@ -77,7 +77,7 @@
 
   /* Everything a piece is painted with, per zone and tint. Built once. */
   var palCache = {};
-  function colours(ts, tint, hue) {
+  function colours(ts, tint?, hue?) {
     var key = ts + '|' + (tint || '') + '|' + (hue || '');
     if (palCache[key]) return palCache[key];
     var tsd = null;
@@ -1014,7 +1014,8 @@
     'g_8>h1_storm': { style: 'stairs' },               /* "a staircase down" */
     'h1_storm>g_8': { style: 'stairs', dir: 'up' },
     'h2_machine>h1_storm': { style: 'rift' },
-    'e4_corridor>e3_hall': { style: 'arch' }
+    'e4_corridor>e3_hall': { style: 'arch' },
+    'e6_room>a1_clearing': { style: 'door', fp: true }   /* first person: the way out into the woods */
   };
   function byZone(ts, side, open, labelled, onFloor) {
     if (onFloor) return ts === 'woods' ? 'path' : ts === 'prize' || ts === 'storm' ? 'stairs' : 'hatch';
@@ -1330,8 +1331,230 @@
     return draw(NEU.engineLook.pixiContext(container, { prefix: 'engine/door/' }), e, d);
   }
 
+  /* ── first person ───────────────────────────────────────────────────
+     A door the story cares about (BY_EXIT `fp: true`, or `fp` on the
+     exit) is not walked through top-down: engine.ts hands the crossing
+     to a FIRST-PERSON close-up on its own overlay canvas (#doorFP, a
+     160-line pixel buffer scaled up). One painter, a pure function of
+     progress t in 0..1, so a still frame is reproducible:
+
+       0.00 .10  step up to the door, it fades in from the room
+       0.10 .24  closed: the latch rattles, a click
+       0.24 .50  the leaf swings away; light spills, leaves blow through
+       0.46 .74  you walk through: dolly-in, depth layers slide past
+       0.52 .76  white (dark when flashes are off) hides the cut
+       0.76 .90  turned round: the door swings shut behind you, a slam
+       0.93      engine.land(): the real room is under the overlay
+       0.93 1.0  the overlay fades out onto the new room
+
+     The beyond is chosen by the DESTINATION tileset, never by room id.
+     Everything static is baked once per (from, to, width). The first
+     crossing plays FULL seconds, later ones FAST. Reduced motion never
+     gets here: engine.beginPhysical hard-cuts first.                    */
+  var FPD = { LH: 160, DW: 76, DH: 128, FULL: 3.4, FAST: 1.7, TURN: 0.76, SLAM: 0.9, LAND: 0.93 };
+  /* daylight greens and bark for the woods beyond a door: the zone's own palette is a night forest */
+  var FPF = ['#10281A', '#1E4A26', '#3C7A34', '#7CB44A', '#B8E070'], FPB = ['#2A1C14', '#4A3322', '#6E4E32', '#94704A'];
+  var fpCache = {}, fpSeen = {}, fpCv = null, fpG = null;
+  function fpCl(x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
+  function fpSeg(t, a, b) { return fpCl((t - a) / (b - a)); }
+  function fpIn(x) { return x * x * x; }
+  function fpOut(x) { return 1 - Math.pow(1 - x, 3); }
+  function fpIO(x) { return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; }
+  function fpR(g, c, x, y, w, h) { g.fillStyle = c; g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); }
+  function fpMk(w, h) { var c = mkCanvas(w, h), g = c.getContext('2d'); g.imageSmoothingEnabled = false; return { c: c, g: g }; }
+  function fpRgba(col, a) { var v = hx(col); return 'rgba(' + v[0] + ',' + v[1] + ',' + v[2] + ',' + a + ')'; }
+  /* a rounded clump: rows from half-widths of an ellipse */
+  function fpBlob(g, c, x, y, w, h) {
+    for (var i = 0; i < h; i++) {
+      var k = (i + 0.5) / h * 2 - 1, half = Math.round(w / 2 * Math.sqrt(Math.max(0, 1 - k * k)));
+      if (half > 0) fpR(g, c, x - half, y + i, half * 2, 1);
+    }
+  }
+  function fpFrameArt(g, W, ox, oy) {
+    var DW = FPD.DW, DH = FPD.DH;
+    fpR(g, W[2], ox - 7, oy - 7, DW + 14, DH + 7);
+    fpR(g, W[3], ox - 7, oy - 7, DW + 14, 1); fpR(g, W[3], ox - 7, oy - 7, 1, DH + 7);
+    fpR(g, W[0], ox + DW + 6, oy - 7, 1, DH + 7); fpR(g, W[1], ox - 7, oy - 4, DW + 14, 1);
+    fpR(g, W[3], ox - 10, oy - 11, DW + 20, 3); fpR(g, W[1], ox - 10, oy - 8, DW + 20, 2); fpR(g, W[0], ox - 10, oy - 6, DW + 20, 1);
+    g.clearRect(ox, oy, DW, DH);
+    fpR(g, W[0], ox, oy, DW, 3); fpR(g, W[1], ox, oy + 3, 2, DH - 3); fpR(g, W[1], ox - 2, oy + DH, DW + 4, 3);
+  }
+  function fpBake(from, to, LW) {
+    var key = from + '|' + to + '|' + LW;
+    if (fpCache[key]) return fpCache[key];
+    var LH = FPD.LH, DW = FPD.DW, DH = FPD.DH, oy = 16, ox = Math.round((LW - DW) / 2), cx = LW / 2, cy = oy + DH / 2;
+    var CF = colours(from), CW = colours('woods'), CT = to === 'woods' ? CW : colours(to), FO = to === 'woods' ? FPF : FO, i, x, s, g, n;
+    var B: any = { LW: LW, ox: ox, oy: oy, cx: cx, cy: cy, layers: [], bloom: mix(CT.warm, '#FFFFFF', 0.7) };
+    /* the leaf: planks, six recessed panels, a brass lever, three hinges */
+    s = fpMk(DW, DH); g = s.g;
+    fpR(g, WOOD[2], 0, 0, DW, DH);
+    for (x = 12; x < DW; x += 12) fpR(g, WOOD[1], x, 0, 1, DH);
+    fpR(g, WOOD[3], 0, 0, DW, 1); fpR(g, WOOD[0], 0, DH - 2, DW, 2); fpR(g, WOOD[1], 0, 0, 2, DH); fpR(g, WOOD[0], DW - 2, 0, 2, DH);
+    var pw = DW / 2 - 11, rows = [[10, 40], [56, 22], [84, 34]];
+    for (i = 0; i < 6; i++) {
+      var px = i % 2 ? DW / 2 + 3 : 8, py = rows[i >> 1][0], ph = rows[i >> 1][1];
+      fpR(g, WOOD[0], px, py, pw, ph); fpR(g, WOOD[1], px + 1, py + 1, pw - 2, ph - 2);
+      fpR(g, WOOD[3], px + 1, py + ph - 2, pw - 2, 1); fpR(g, WOOD[3], px + pw - 2, py + 1, 1, ph - 2);
+    }
+    fpR(g, DULL[1], 8, 58, 7, 12); fpR(g, GOLD[2], 8, 63, 15, 3); fpR(g, GOLD[3], 8, 63, 15, 1); fpR(g, OUT, 10, 72, 2, 3);
+    for (i = 0; i < 3; i++) { fpR(g, IRON[1], DW - 4, 14 + i * 46, 4, 10); fpR(g, IRON[3], DW - 4, 14 + i * 46, 1, 10); }
+    B.leaf = s.c;
+    /* the wall on this side: papered room, or the bark the door stands in */
+    function wall(back) {
+      var w = fpMk(LW, LH), q = w.g, W = back ? WOOD.map(function (c) { return mix(c, FPF[2], 0.35); }) : WOOD;
+      if (!back) {
+        fpR(q, mix(CF.face, '#000000', 0.5), 0, 0, LW, LH);
+        for (x = 0; x < LW; x += 10) fpR(q, mix(CF.faceLo, '#000000', 0.45), x, 0, 5, LH);
+        fpR(q, WOOD[1], 0, 100, LW, LH - 100); fpR(q, WOOD[2], 0, 100, LW, 2); fpR(q, WOOD[0], 0, 102, LW, 1);
+        for (x = 6; x < LW; x += 14) fpR(q, WOOD[0], x, 103, 1, LH);
+      } else {
+        fpR(q, mix(FPF[0], '#000000', 0.35), 0, 0, LW, LH);
+        for (x = 0; x < LW; x += 3) fpR(q, hashf(x, 3) > 0.5 ? FPF[1] : FPF[0], x, 0, 1 + ((hashf(x, 4) * 3) | 0), LH);
+        for (n = 0; n < 22; n++) fpBlob(q, FPF[2], hashf(n, 5) * LW, 70 + hashf(n, 6) * 90, 8 + hashf(n, 7) * 12, 3 + hashf(n, 8) * 4);
+      }
+      fpFrameArt(q, W, ox, oy);
+      if (back) for (n = 0; n < 9; n++) {
+        var vx = ox - 8 + n * 11, vl = 14 + hashf(n, 9) * 38;
+        fpR(q, FPF[2], vx, oy - 6, 1, vl); fpR(q, FPF[3], vx + 1, oy - 6, 1, vl * 0.6); fpBlob(q, FPF[3], vx, oy - 6 + vl, 4, 3);
+      }
+      return w.c;
+    }
+    B.wallF = wall(false); B.wallB = wall(true);
+    /* beyond, forward: sky and floor of light, then three sheets of trees that
+       scale at different rates, so the way in has depth */
+    function trunk(q, tx, y0, y1, w, c, hi) { fpR(q, c, tx - w / 2, y0, w, y1 - y0); if (hi) fpR(q, hi, tx - w / 2, y0, Math.max(1, w / 4), y1 - y0); }
+    s = fpMk(LW, LH); g = s.g;
+    var gr = g.createLinearGradient(0, 0, 0, LH);
+    gr.addColorStop(0, FO[1]); gr.addColorStop(0.3, mix(FO[2], CT.warm, 0.5));
+    gr.addColorStop(0.5, mix(CT.warm, '#FFFFFF', 0.35)); gr.addColorStop(0.6, mix(FO[2], CT.warm, 0.3)); gr.addColorStop(1, FO[0]);
+    g.fillStyle = gr; g.fillRect(0, 0, LW, LH);
+    var rg = g.createRadialGradient(cx, cy - 6, 2, cx, cy - 6, LH * 0.62);
+    rg.addColorStop(0, fpRgba('#FFFFFF', 0.95)); rg.addColorStop(0.3, fpRgba(CT.warm, 0.6)); rg.addColorStop(1, fpRgba(CT.warm, 0));
+    g.fillStyle = rg; g.fillRect(0, 0, LW, LH);
+    g.fillStyle = fpRgba(CT.path, 0.9); g.beginPath(); g.moveTo(cx - 3, cy + 8); g.lineTo(cx + 3, cy + 8); g.lineTo(cx + 70, LH); g.lineTo(cx - 70, LH); g.fill();
+    B.layers.push({ c: s.c, e: 1 });
+    var specs = to === 'woods' ? [[16, 2, 3, 10, 0.5, 40, 1.35], [9, 4, 6, 16, 0.2, 80, 1.9], [6, 9, 13, 28, 0, 120, 2.8]] : [];
+    specs.forEach(function (sp, li) {
+      var q = fpMk(LW, LH), qg = q.g, col = to === 'woods' ? mix(FPB[li === 2 ? 0 : 1], CT.warm, sp[4]) : mix(FO[1], CT.warm, sp[4]), hi = li === 2 && to === 'woods' ? FPB[2] : null;
+      for (n = 0; n < sp[0]; n++) {
+        var spread = li === 2 ? 34 + hashf(n, 11 + li) * 40 : hashf(n, 11 + li) * 150, sgn = hashf(n, 31 + li) > 0.5 ? 1 : -1;
+        var tx = cx + (li === 2 ? sgn * spread : (hashf(n, 11 + li) - 0.5) * 150), w = sp[1] + hashf(n, 21 + li) * (sp[2] - sp[1]);
+        trunk(qg, tx, 0, cy + sp[3] + hashf(n, 41 + li) * 6, w, col, hi);
+        fpBlob(qg, mix(FO[2], CT.warm, sp[4] + 0.1), tx, 4 + hashf(n, 51 + li) * 30, w * 4 + 8, 12 + hashf(n, 61) * 12);
+      }
+      for (n = 0; n < sp[0] * 2; n++) fpBlob(qg, mix(FO[li === 2 ? 0 : 1], CT.warm, sp[4]), hashf(n, 71 + li) * LW, hashf(n, 81 + li) * (li === 2 ? 26 : 40), 16 + li * 8, 8 + li * 3);
+      if (li === 2) for (n = 0; n < 14; n++) { var fx = hashf(n, 91) * LW; fpBlob(qg, FO[2], fx, cy + 34 + hashf(n, 92) * 24, 14, 6); }
+      B.layers.push({ c: q.c, e: sp[6] });
+    });
+    /* beyond, backward: the room you left, dim, one warm lamp */
+    s = fpMk(LW, LH); g = s.g;
+    fpR(g, mix(CF.faceLo, '#000000', 0.55), 0, 0, LW, LH); fpR(g, mix(CF.floor, '#000000', 0.5), 0, cy + 24, LW, LH);
+    rg = g.createRadialGradient(cx - 10, cy + 8, 2, cx - 10, cy + 8, 74);
+    rg.addColorStop(0, fpRgba(CF.warm, 0.85)); rg.addColorStop(1, fpRgba(CF.warm, 0));
+    g.fillStyle = rg; g.fillRect(0, 0, LW, LH);
+    fpR(g, '#2A3A66', cx - 34, cy - 44, 18, 24); fpR(g, '#46609E', cx - 34, cy - 44, 18, 2); fpR(g, '#0B0910', cx + 6, cy + 4, 34, 22); fpR(g, '#14101A', cx + 6, cy + 4, 34, 2); fpR(g, '#0B0910', cx - 34, cy + 12, 10, 12);
+    B.back = s.c;
+    /* the light that falls out of the opening: a halo, a pool toward you, rays */
+    function beam(warm) {
+      var b = fpMk(LW, LH), q = b.g, gg = q.createRadialGradient(cx, cy, 14, cx, cy, LH * 0.95);
+      gg.addColorStop(0, fpRgba(warm, 0.55)); gg.addColorStop(1, fpRgba(warm, 0));
+      q.fillStyle = gg; q.fillRect(0, 0, LW, LH);
+      var pg = q.createLinearGradient(0, oy + DH, 0, LH);
+      pg.addColorStop(0, fpRgba(warm, 0.5)); pg.addColorStop(1, fpRgba(warm, 0.1));
+      q.fillStyle = pg; q.beginPath(); q.moveTo(ox, oy + DH); q.lineTo(ox + DW, oy + DH); q.lineTo(LW + 10, LH); q.lineTo(-10, LH); q.fill();
+      for (n = 0; n < 5; n++) {
+        var ang = -0.9 + n * 0.45, ex = cx + Math.sin(ang) * LW, ey = cy - Math.cos(ang) * LW * 0.9;
+        q.fillStyle = fpRgba(warm, 0.09); q.beginPath(); q.moveTo(cx - 5, cy); q.lineTo(cx + 5, cy); q.lineTo(ex + 22, ey); q.lineTo(ex - 22, ey); q.fill();
+      }
+      return b.c;
+    }
+    B.beamF = beam(CT.warm); B.beamB = beam(CF.warm);
+    s = fpMk(LW, LH); g = s.g;
+    rg = g.createRadialGradient(cx, cy, LH * 0.35, cx, cy, LH * 0.95);
+    rg.addColorStop(0, 'rgba(0,0,0,0)'); rg.addColorStop(1, 'rgba(0,0,0,0.62)');
+    g.fillStyle = rg; g.fillRect(0, 0, LW, LH);
+    B.vig = s.c;
+    return fpCache[key] = B;
+  }
+  /* the swinging leaf: columns from the hinge, the free edge farther away */
+  function fpLeaf(g, B, th, hs, dark) {
+    var DW = FPD.DW, DH = FPD.DH, c = Math.cos(th), sn = Math.sin(th), pw = Math.max(1, Math.round(DW * c * (1 - 0.16 * sn)));
+    var hxp = hs > 0 ? B.ox + DW : B.ox, i, u, hh;
+    g.fillStyle = '#000';
+    for (i = 0; i < pw; i++) {
+      u = (i + 0.5) / pw; hh = DH * (1 - 0.2 * sn * u);
+      var sx = Math.min(DW - 1, Math.floor(u * DW)), dx = hs > 0 ? hxp - 1 - i : hxp + i, y = B.oy + (DH - hh) / 2;
+      g.drawImage(B.leaf, hs > 0 ? DW - 1 - sx : sx, 0, 1, DH, dx, y, 1, hh);
+      g.globalAlpha = Math.min(0.85, dark + 0.35 * sn * (0.4 + u)); g.fillRect(dx, y, 1, hh); g.globalAlpha = 1;
+    }
+  }
+  function fpSfx(n) { try { if (NEU.sfx && NEU.sfx[n]) NEU.sfx[n](); } catch (err) {} }
+  function fpPaint(h, t) {
+    var g = fpG, B = h.B, LW = B.LW, LH = FPD.LH, DW = FPD.DW, DH = FPD.DH, back = t >= FPD.TURN, J = NEU.juice, i;
+    var calm = !!(J && J.noShake), dark = !!(J && J.noFlash), fi = h.fired;
+    if (!fi.click && t >= 0.2) { fi.click = 1; fpSfx('tick'); }
+    if (!fi.whoosh && t >= 0.27) { fi.whoosh = 1; fpSfx('whoosh'); }
+    if (!fi.slam && t >= FPD.SLAM) { fi.slam = 1; fpSfx('snap'); if (J && J.hit) J.hit('medium'); }
+    var th = (back ? (1 - fpIn(fpSeg(t, 0.78, 0.9))) * 1.46 : (0.05 * fpSeg(t, 0.2, 0.22) + fpIO(fpSeg(t, 0.24, 0.5)) * 1.41));
+    var walk = fpIn(fpSeg(t, 0.46, 0.74)), z = back ? 1.14 - 0.14 * fpOut(fpSeg(t, 0.76, 0.86)) : (1.16 - 0.16 * fpOut(fpSeg(t, 0, 0.1))) * (1 + 2.9 * walk);
+    var rattle = !calm && t > 0.1 && t < 0.24 ? (Math.sin(t * 150) > 0 ? 1 : -1) * Math.sin(fpSeg(t, 0.1, 0.24) * Math.PI) : 0;
+    var shake = !calm && t >= FPD.SLAM ? Math.sin(t * 260) * 3 * Math.pow(1 - fpSeg(t, FPD.SLAM, 0.99), 2) : 0;
+    var jx = rattle * 0.8 + shake, jy = calm ? 0 : Math.sin(fpSeg(t, 0.46, 0.74) * 20) * 1.6 * walk * (1 - walk) * 4 + Math.abs(shake) * 0.4;
+    var open = Math.sin(Math.min(th, 1.5)), bl = back ? 1 - fpOut(fpSeg(t, 0.76, 0.86)) : fpIn(fpSeg(t, 0.52, 0.74));
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.clearRect(0, 0, LW, LH);
+    function xf(k) { var s = z * k; g.setTransform(s, 0, 0, s, B.cx - B.cx * s + jx, B.cy - B.cy * s + jy); }
+    g.save(); xf(1); g.beginPath(); g.rect(B.ox, B.oy, DW, DH); g.clip();
+    if (back) { xf(1); g.drawImage(B.back, 0, 0); }
+    else for (i = 0; i < B.layers.length; i++) { xf(Math.pow(z, B.layers[i].e - 1)); g.drawImage(B.layers[i].c, 0, 0); }
+    g.restore(); g.save(); xf(1);
+    fpLeaf(g, B, th, back ? -1 : 1, back ? 0.35 : 0.08);
+    g.drawImage(back ? B.wallB : B.wallF, 0, 0);
+    g.globalCompositeOperation = 'lighter'; g.globalAlpha = Math.min(1, open * 0.95) * (1 - 0.4 * bl); g.drawImage(back ? B.beamB : B.beamF, 0, 0);
+    g.restore(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+    /* leaves blown through, motes in the light, dust off the slam: screen space, no sprites */
+    if (!back && t > 0.28) for (i = 0; i < 26; i++) {
+      var p = fpSeg(t, 0.3 + hashf(i, 1) * 0.22, 0.76);
+      if (p <= 0 || p >= 1) continue;
+      var sc = 1 + p * p * 6, lx = B.cx + (hashf(i, 2) - 0.5) * DW * 0.8 * sc + Math.sin(p * 6 + i) * 4, ly = B.cy + (hashf(i, 3) - 0.35) * DH * 0.7 * sc + p * 14, ls = 2 + p * p * 6;
+      fpR(g, FPF[2 + (i % 3)], lx, ly, ls, ls * (0.5 + 0.5 * Math.abs(Math.sin(p * 9 + i))));
+    }
+    if (!back && t > 0.26) for (i = 0; i < 22; i++) {
+      var m = fpSeg(t, 0.26, 0.76), mx = B.cx + (hashf(i, 12) - 0.5) * LW * 0.9 * (0.4 + m), my = B.cy + (hashf(i, 13) - 0.5) * LH * 0.8 * (0.4 + m);
+      if (Math.sin(t * 40 + i * 5) > -0.2) fpR(g, '#FFFFFF', mx, my, 1, 1);
+    }
+    if (back && t >= FPD.SLAM) for (i = 0; i < 14; i++) {
+      var d = fpSeg(t, FPD.SLAM, 1), dxp = B.cx + (hashf(i, 21) - 0.5) * 70 * (0.3 + d), dyp = B.oy + DH + 4 - hashf(i, 22) * 10 * d + d * d * 8;
+      g.globalAlpha = 1 - d; fpR(g, '#B8A890', dxp, dyp, 2, 1); g.globalAlpha = 1;
+    }
+    g.drawImage(B.vig, 0, 0);
+    if (bl > 0.001) { g.globalAlpha = dark ? bl : bl; fpR(g, dark ? '#06080A' : B.bloom, 0, 0, LW, LH); g.globalAlpha = 1; }
+    fpCv.style.opacity = String(Math.min(fpSeg(t, 0, 0.07), 1 - fpSeg(t, FPD.LAND, 1)).toFixed(2));
+  }
+  /* engine.beginPhysical asks; null means the usual top-down door */
+  function fpWants(e, from, to) {
+    var pick = BY_EXIT[from + '>' + to], v = e && e.fp != null ? e.fp : pick && pick.fp;
+    return v ? from + '>' + to : null;
+  }
+  function fpBegin(key, from, to) {
+    if (typeof document === 'undefined') return null;
+    if (!fpCv) {
+      fpCv = document.createElement('canvas'); fpCv.id = 'doorFP'; fpCv.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(fpCv); fpG = fpCv.getContext('2d');
+    }
+    if (!fpG) return null;
+    var LW = Math.max(120, Math.min(480, Math.round(FPD.LH * (window.innerWidth || 1280) / Math.max(1, window.innerHeight || 720))));
+    fpCv.width = LW; fpCv.height = FPD.LH; fpG.imageSmoothingEnabled = false;
+    fpCv.style.display = 'block'; fpCv.style.opacity = '0';
+    var h: any = { B: fpBake(from, to, LW), fired: {}, land: FPD.LAND, dur: fpSeen[key] ? FPD.FAST : FPD.FULL };
+    fpSeen[key] = 1;
+    h.frame = function (t) { fpPaint(h, t); };
+    return h;
+  }
+  function fpEnd() { if (fpCv) fpCv.style.display = 'none'; }
+
   NEU.engineDoors = {
     draw: draw, drawPixi: drawPixi, light: light, styles: DESC,
+    fp: { wants: fpWants, begin: fpBegin, end: fpEnd, DUR: FPD },
     /* for tests and the gallery */
     resolve: resolve, aliases: ALIAS, byExit: BY_EXIT, byZone: byZone,
     get bakes() { return bakes; },
