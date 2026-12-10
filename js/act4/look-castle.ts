@@ -19,7 +19,7 @@
 
    Skins (see look-woods.js) for the castle's logic-bearing entities:
    throne2, riddle, wordstone, plaque, lectern, brazier, iceplate,
-   mirrorplate, mirror, walltorch, cresset, altar.
+   mirrorplate, mirror, walltorch, cresset, altar, stoneblock, stoneplate.
 
    Tile chars the castle adds (rooms-a.js tileset 'castle'):
      D  dais (walkable)        d  the dais's front step (walkable)
@@ -635,7 +635,7 @@
       var rad = solved ? 100000 : ((room.dark && room.dark(d.api)) || 72) * 0.7 + 12;
       for (var i = 0; i < eyes.length; i++) {
         var e = eyes[i];
-        if (e.shut && !solved && (!lt || lt.x <= e.x)) continue;
+        if (e.shut && !solved && (!lt || lt.x / T <= e.x)) continue;   /* lt is world px; e.x is a cell */
         var ex = e.x * T + 8, ey = e.y * T + 8;
         if (!solved) {
           var near = false;
@@ -1321,6 +1321,30 @@
       var room = d && roomOf(d), f = room && room.mirrorFace ? room.mirrorFace() : 0;
       var held = (f === 1 && e.id === 'R') || (f === 2 && e.id === 'L');
       return held ? { r: 28, col: '#BFD8FF', glow: 0.22 } : null;
+    }
+  };
+  /* b2's lane stones and plates: pale lane stone, cut to the lane */
+  skins.stoneblock = {
+    width: 0,
+    draw: function (g, e, d) {
+      blit(g, sprite('stoneblock', 26, 24, 13, 22, function (R, gg) {
+        shadowOval(R, gg, 0, 0, 9, 2, 0.5);
+        R(-8, -16, 16, 16, '#120F18');
+        R(-7, -15, 14, 5, '#B4ABC0'); R(-7, -15, 14, 1, '#E4DCC8');   /* pale top */
+        R(-7, -10, 14, 9, '#8E849E'); R(-7, -5, 14, 4, '#6E6482');       /* face */
+        R(-5, -9, 10, 1, '#A79DB0'); R(2, -8, 2, 3, '#2E2638');          /* lane mark, nick */
+      }), d);
+    }
+  };
+  skins.stoneplate = {
+    width: 0,
+    draw: function (g, e, d) {
+      var lit = !!e.armed || !!(d.entHere && d.entHere(e.x, e.y, 'block'));
+      blit(g, sprite('stoneplate' + (lit ? 1 : 0), 20, 12, 10, 12, function (R) {
+        R(-8, -10, 16, 8, '#120F18'); R(-7, -9, 14, 6, lit ? '#6E8A6A' : '#7A7288');
+        R(-7, -9, 14, 1, lit ? '#A8C89A' : '#A79DB0');
+        R(-3, -7, 6, 3, lit ? '#BFFFC8' : '#4A4258'); R(-1, -8, 2, 5, lit ? '#BFFFC8' : '#4A4258');
+      }), d);
     }
   };
   skins.mirror = {
