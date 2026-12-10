@@ -607,11 +607,8 @@
   window.addEventListener('load', function () {
     setTimeout(function () {
       var e = (window as any).NEU && (window as any).NEU[m[1]];
-      /* songs 0..2 open directly (1 and 2 are practice until cleared in order); the encore link
-         still never skips ahead to the axe or the encore rewards */
-      var song = m[2] && e && e.cleared ? +m[2] : undefined;
-      if (song !== undefined && song > 2) song = Math.min(song, e.cleared());
-      if (e && e.open) e.open(song !== undefined ? { song: song } : undefined);
+      /* e may still be the prelude stub (no cleared()), so rhythm.open clamps the encore itself */
+      if (e && e.open) e.open(m[2] ? { song: +m[2] } : undefined);
     }, 300);
   });
 })();

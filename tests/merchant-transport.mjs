@@ -683,7 +683,8 @@ try {
   const scoreLens = await songPage.evaluate(() => NEU.rhythm.songs.map(s => s.bars * 4 * 60 / s.bpm + 2.4 + 4 * 60 / s.bpm + 0.5));
   const lastScore = () => songPage.evaluate(() => ({ n: window.__scores.length, idx: NEU.rhythm.songIndex, run: NEU.rhythm.running, last: window.__scores[window.__scores.length - 1] }));
   const openSong = async (i) => {
-    await songPage.evaluate((n) => { window.__scores.length = 0; NEU.rhythm.open({ song: n }); }, i);
+    /* the encore opens only after the three clears */
+    await songPage.evaluate((n) => { window.__scores.length = 0; if (n === 3) [0, 1, 2].forEach(k => NEU.merchantRewards.markSongCleared(k)); NEU.rhythm.open({ song: n }); }, i);
     await songPage.waitForFunction(() => window.__scores.length > 0);
     return lastScore();
   };
@@ -746,6 +747,9 @@ try {
   };
   const l1 = await linkSong(1), l2 = await linkSong(2);
   ok('a fresh-save link song=1/2 opens song 1/2 instead of clamping to song 0', l1.idx === 1 && l2.idx === 2, { s1: l1.idx, s2: l2.idx });
+  const l3 = await linkSong(3);
+  ok('a fresh-save encore link (song=3) still opens song 0', l3.idx === 0, { s3: l3.idx });
+  await l3.c.close();
   const practice = await l2.p.evaluate(() => {
     NEU.rhythm.clearSong('natural');
     const cleared = NEU.merchantRewards.songsCleared();
