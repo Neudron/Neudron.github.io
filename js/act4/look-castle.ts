@@ -525,6 +525,34 @@
     }
   };
 
+  /* b_world: paint each former room's painter over its area rect, with
+     R and ctx.at translated by the area offset. */
+  function areaOff(room, id) {
+    var as = room && room.areas || [], i;
+    for (i = 0; i < as.length; i++) if (as[i].id === id) return [as[i].x0, as[i].y0];
+    return [0, 0];
+  }
+  (PAINT as any).b_world = function (R, g, room, c) {
+    var areas = room.areas || [], i, a, sub, ca, y;
+    if (!areas.length) { paintCastle(R, g, room, c, {}); return; }
+    for (i = 0; i < areas.length; i++) {
+      a = areas[i];
+      var fn = PAINT[a.id];
+      if (!fn) continue;
+      sub = { id: a.id, w: a.x1 - a.x0 + 1, h: a.y1 - a.y0 + 1, grid: [], entities: room.entities };
+      for (y = a.y0; y <= a.y1; y++) sub.grid.push((room.grid[y] || '').substring(a.x0, a.x1 + 1));
+      ca = {};
+      (function (offx, offy) {
+        var Rw = function (x, yy, w, h, col) { R(x + offx * T, yy + offy * T, w, h, col); };
+        fn(Rw, g, sub, ca);
+      })(a.x0, a.y0);
+      if (ca.ice) {
+        c.ice = [];
+        for (var k = 0; k < ca.ice.length; k += 2) c.ice.push(ca.ice[k] + a.x0, ca.ice[k + 1] + a.y0);
+      }
+    }
+  };
+
   /* ── live floor overlays ─────────────────────────────────────────── */
   function brazierLit(d) {
     var es = d.api && d.api.ents ? d.api.ents() : [], n = 0;
@@ -692,6 +720,28 @@
         W(g, o, S, Math.round(cx + Math.cos(a) * 44), Math.round(cy + Math.sin(a) * 30), 1, 1, i & 1 ? '#FF8A3A' : '#E4602A');
       }
     }
+  };
+
+  (ANIM as any).b_world = function (g, o, S, d, c) {
+    var room = roomOf(d);
+    function sh(id) { var f = areaOff(room, id); return { x: o.x + f[0] * T * S, y: o.y + f[1] * T * S }; }
+    if (ANIM.b3_braziers) ANIM.b3_braziers(g, sh('b3_braziers'), S, d, c);
+    if (ANIM.b4_ice) ANIM.b4_ice(g, o, S, d, c);
+    var d5 = d, off5 = areaOff(room, 'b5_two');
+    if (off5[0] || off5[1]) {
+      d5 = {}; var kk;
+      for (kk in d) d5[kk] = d[kk];
+      var api5: any = {};
+      for (kk in d.api || {}) { try { api5[kk] = d.api[kk]; } catch (e) {} }
+      var pp = d.api && d.api.player;
+      if (pp) api5.player = { x: pp.x - off5[0] * T, y: pp.y - off5[1] * T, face: pp.face };
+      api5.ents = d.api && d.api.ents; api5.playerAt = d.api && d.api.playerAt;
+      api5.solved = d.api && d.api.solved;
+      d5.api = api5;
+    }
+    if (ANIM.b5_two) ANIM.b5_two(g, sh('b5_two'), S, d5, c);
+    if (ANIM.b6_dark) ANIM.b6_dark(g, o, S, d, c);
+    if (ANIM.b7_altar) ANIM.b7_altar(g, sh('b7_altar'), S, d, c);
   };
 
   KK.kind('castlefloor', {
@@ -1034,6 +1084,22 @@
       g.globalAlpha = 1;
     }
   };
+  (FX as any).b_world = function (g, e, d) {
+    if (FX.b1_throne) FX.b1_throne(g, e, d);
+    var room = roomOf(d), off = areaOff(room, 'b5_two'), d2: any = {}, kk;
+    for (kk in d) d2[kk] = d[kk];
+    d2.sx = d.sx + off[0] * T * d.S;
+    d2.sy = d.sy + off[1] * T * d.S;
+    var api2: any = {};
+    for (kk in d.api || {}) { try { api2[kk] = d.api[kk]; } catch (e2) {} }
+    var pp = d.api && d.api.player;
+    if (pp) api2.player = { x: pp.x - off[0] * T, y: pp.y - off[1] * T, face: pp.face };
+    api2.ents = d.api && d.api.ents; api2.playerAt = d.api && d.api.playerAt;
+    api2.solved = d.api && d.api.solved;
+    d2.api = api2;
+    if (FX.b5_two) FX.b5_two(g, e, d2);
+  };
+
   KK.kind('castlefx', {
     interactive: function () { return false; },
     draw: function (g, e, d) {
@@ -1062,9 +1128,9 @@
           };
           for (var i = 0; i < sh.length; i++) {
             /* [tile x, length px, width px, slant, colour] from the north wall down */
-            var bx = sh[i][0] * T + 8, len = sh[i][1], w = sh[i][2], sl = sh[i][3] || 0.3, col = sh[i][4] || '#BFD3FF';
+            var bx = sh[i][0] * T + 8, len = sh[i][1], w = sh[i][2], sl = sh[i][3] || 0.3, col = sh[i][4] || '#BFD3FF', y0off = (sh[i][5] || 0) * T;
             for (var s = 0; s < len; s += 2) {
-              var k = s / len, cx = Math.round(bx + s * sl), y = T + 10 + s;
+              var k = s / len, cx = Math.round(bx + s * sl), y = y0off + T + 10 + s;
               gg.globalAlpha = 0.09 * (1 - k * 0.7);
               gg.fillStyle = col; gg.fillRect(cx - (w >> 1), y, w, 2); grow(cx - (w >> 1), y, w, 2);
               gg.globalAlpha = 0.06 * (1 - k);

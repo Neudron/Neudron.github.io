@@ -100,8 +100,12 @@ if (src) {
       { enabled: WG.enabled, fallback: o7.fallback });
     const gaps = [];
     for (const rid of ['a_woods', 'd_city']) {
-      const as = graph.rooms[rid].areas.slice().sort((a, b) => a.x0 - b.x0);
-      for (let i = 1; i < as.length; i++) if (as[i].x0 !== as[i - 1].x1 + 1) gaps.push(rid + ':' + as[i].id);
+      const as = graph.rooms[rid].areas;
+      const touches = (a, b) =>
+        ((a.x0 === b.x1 + 1 || b.x0 === a.x1 + 1) && a.y0 <= b.y1 && b.y0 <= a.y1) ||
+        ((a.y0 === b.y1 + 1 || b.y0 === a.y1 + 1) && a.x0 <= b.x1 && b.x0 <= a.x1);
+      for (let i = 0; i < as.length; i++)
+        if (i > 0 && !as.slice(0, i).some(p => touches(as[i], p))) gaps.push(rid + ':' + as[i].id);
       for (const a of as) {
         const al = graph.roomAliases[a.id];
         if (!al || al.id !== rid) gaps.push('noalias:' + a.id);
