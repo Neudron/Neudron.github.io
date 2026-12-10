@@ -126,6 +126,16 @@ try {
   ok('closing settings keeps the pause open, no resume', !h.menuHidden && !h.setOpen && h.r === 2, h);
   ok('focus returns to CONFIG', /CONFIG/.test(h.focus), h.focus);
   ok('summary refreshed to the new shake value', /40/.test(h.shake || ''), h.shake);
+  /* text size changed inside settings: the pause panel widens and the page zooms, so the scene must refit on close */
+  await page.evaluate(() => { NEU.menu.pause(window.__host); });
+  await page.click('.menu__act:has-text("CONFIG")');
+  await page.evaluate(() => { NEU.save.flag('opt_textSize', 150); NEU.settings.apply(); });
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => !NEU.settings.open_);
+  const tw = await rect(page, '.menu__win'), tf = await rect(page, '#fakeView');
+  ok('scene refits after a text-size change made in settings', tw && tf && tf.x >= tw.r - 0.5 && tf.r <= 1280.5 && tf.b <= 720.5 && tf.y >= -0.5, { tw, tf });
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => { NEU.save.flag('opt_textSize', 100); NEU.settings.apply(); });
 
   console.log('\n5. settings events (direct open from gear/shortcut)');
   await page.evaluate(() => { NEU.menu.close(); window.__ev = []; });
