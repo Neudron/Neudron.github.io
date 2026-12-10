@@ -620,11 +620,15 @@ try {
       CP.addChild = function (...ch) { if (rec) for (const c of ch) if (c instanceof px.Sprite) rec.push([c.position.x, c.position.y, c.width, c.height]); return orig.apply(this, ch); };
       NEU.gfx.present = () => {};
       try {
-        for (const song of [1, 2]) for (const ti of [0, 3, 6]) {
+        for (const song of [0, 1, 2, 3]) for (const ti of [0, 2, 6]) {
           NEU.diff.set(TIERS[ti]); R.open({ song }); R.startSong(song, false);
           const g = R.geom(), P = g.P, half = (17 * P) >> 1, recY = g.strumY + half, dt = 1 / 60;
+          const boxes = R.chart(song, ti, 0).timing.boxes;
+          /* clear of every soul box and its ease-in, so the arrows are on screen for the whole approach */
+          const clear = (m, a) => boxes.every(b => m.t < b.at - 0.6 - 0.05 || m.t - a - 0.3 > b.ret);
           for (const kind of ['reg', 'mush']) {
-            const n = R.notes.find(m => m.mine && m.t > 3 && m.end === m.t && (kind === 'mush' ? m.kind === 'mushroom' : !m.kind));
+            const a0 = kind === 'mush' ? (g.strumY + 17 * P) / g.Kd : (g.h - g.strumY) / g.K;
+            const n = R.notes.find(m => m.mine && m.t > 3 && m.end === m.t && (kind === 'mush' ? m.kind === 'mushroom' : !m.kind) && clear(m, a0));
             if (!n) { out.push({ song, ti, kind, none: true }); continue; }
             R.notes.forEach(m => { if (m !== n && (m.t < n.t - 0.5 || (m.lane === n.lane && m.t < n.t + 3))) m.done = m.hit = true; });
             const dn = R.dirOf(n), app = dn < 0 ? (g.strumY + 17 * P) / g.Kd : (g.h - g.strumY) / g.K, x = g.mineX + n.lane * g.pitch;
@@ -640,17 +644,27 @@ try {
             const obs = (recY - edge) / slope;
             out.push({ song, ti, kind, app, obs, rel: obs / app - 1, offscreen: dn < 0 ? s[0][1] <= edge + Math.abs(slope) * dt : s[0][1] >= edge - Math.abs(slope) * dt });
           }
-          const hd = R.notes.find(m => m.mine && !m.kind && m.end - m.t > 0.5);
-          out.push({ song, ti, kind: 'tail', tail: hd ? R.noteY({ t: hd.end, mine: true }, hd.t, g) - R.noteY(hd, hd.t, g) : null, want: hd ? (hd.end - hd.t) * g.K : null, none: !hd });
+          /* a hold, whole on screen at sp = end - 0.95 approach: the drawn head-top -> cap-bottom extent is hold time x K + half a head */
+          R.close(); R.open({ song }); R.startSong(song, false);   /* the reg / mushroom probes marked earlier notes done */
+          const hd = R.notes.find(m => m.mine && !m.kind && m.end > m.t && clear(m, (g.h - g.strumY) / g.K));
+          if (!hd) out.push({ song, ti, kind: 'tail', none: true });
+          else {
+            R.notes.forEach(m => { if (m !== hd && (m.t < hd.t - 0.5 || (m.lane === hd.lane && m.t < hd.end + 3))) m.done = m.hit = true; });
+            const ap = (g.h - g.strumY) / g.K, x = g.mineX + hd.lane * g.pitch;
+            window.__clk = window.__clk - R.songPos() + (hd.end - 0.95 * ap); NEU.kernel.scenes.rhythm.tick(0);
+            rec = []; window.__clk += 1 / 60; NEU.kernel.scenes.rhythm.tick(1 / 60); const col = rec.filter(r => Math.abs(r[0] + r[2] / 2 - (x + 17 * P / 2)) < 2 && !(r[3] === 17 * P && r[1] === g.strumY)); rec = null;
+            const drawn = col.length ? Math.max(...col.map(r => r[1] + r[3])) - Math.min(...col.map(r => r[1])) : 0;
+            out.push({ song, ti, kind: 'tail', drawn, want: (hd.end - hd.t) * g.K + half, P, sprites: col.length });
+          }
           R.close();
         }
       } finally { CP.addChild = orig; NEU.gfx.present = present; }
       return out;
     }, TIERS);
     const live = trav.filter(r => !r.none);
-    ok(`${vw}x${vh}: drawn notes travel spawn edge -> receptor in approachS (+-3%), regular and mushroom, songs 1-2 at Bot / Hard / Final Breath`, live.filter(r => r.kind !== 'tail').length >= 10 && live.every(r => r.kind === 'tail' || Math.abs(r.rel) < 0.03), live.filter(r => r.kind !== 'tail' && !(Math.abs(r.rel) < 0.03)));
+    ok(`${vw}x${vh}: drawn notes travel spawn edge -> receptor in approachS (+-3%), regular and mushroom, every song at Bot / Medium / Final Breath`, live.filter(r => r.kind === 'reg').length === 12 && live.filter(r => r.kind === 'mush').length === 9 && live.every(r => r.kind === 'tail' || Math.abs(r.rel) < 0.03), live.filter(r => r.kind !== 'tail' && !(Math.abs(r.rel) < 0.03)));
     ok(`${vw}x${vh}: drawn notes first appear off-screen (no pop-in)`, live.every(r => r.kind === 'tail' || r.offscreen), live.filter(r => r.kind !== 'tail' && !r.offscreen));
-    ok(`${vw}x${vh}: hold tails scale with K (length = hold time x K, +-1 px)`, live.filter(r => r.kind === 'tail').length >= 2 && live.filter(r => r.kind === 'tail').every(r => Math.abs(r.tail - r.want) <= 1), live.filter(r => r.kind === 'tail'));
+    ok(`${vw}x${vh}: the drawn hold tail scales with K (head top -> cap bottom = hold time x K + half a head, +-1 head px)`, live.filter(r => r.kind === 'tail').length >= 4 && live.filter(r => r.kind === 'tail').every(r => Math.abs(r.drawn - r.want) <= r.P), live.filter(r => r.kind === 'tail'));
   }
   await page.setViewportSize({ width: 1280, height: 720 });
 
