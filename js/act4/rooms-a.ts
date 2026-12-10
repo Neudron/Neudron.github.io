@@ -555,11 +555,12 @@
       { t: 'exit', x: 0, y: 7, to: 'a2_path', spawn: 'east', style: 'path' } as any,
       { t: 'npc', x: 11, y: 6, colour: '#8A8598', look: 'signpost', skin: 'signfork', solid: true,
         lines: function (s) {
-          return s.flagged('witch_met')
+          var l = s.flagged('witch_met')
             ? ['the left one goes up to her. you have been up it.',
                'the right one is still waiting for somebody to care about it.']
             : ['two ways. the left one has been swept.',
                'the right one has not been swept in a long time.'];
+          return s.flagged('woods_hollow') ? l.concat(['far behind you, a tree knocks once. it is probably the wind.']) : l;
         } } as any,
       P('moon', 10, 4, { r: 50 }),
       P('toro', 8, 3, { solid: true }), P('toro', 12, 3, { solid: true }),
@@ -915,7 +916,9 @@
       /* she has said her piece; if the door is somehow still shut she
          simply casts again */
       if (!c.flagged('witch_met')) { startCast(c); return; }
-      c.say(["it is through there. i will wait here.", "i am very good at waiting."], 'witch');
+      c.say(c.flagged('b6_hollow')
+        ? ["it is through there. i will wait here.", "you found my hollow knight. it has no biscuit tin. i have checked."]
+        : ["it is through there. i will wait here.", "i am very good at waiting."], 'witch');
       return;
     }
     c.say([witchLines[n][0]], 'witch');
@@ -1120,8 +1123,9 @@
       b3seq = [];
       if (c.flagged('b3_seen')) return;
       c.flag('b3_seen', 1);
-      say(c, ['four braziers, all cold.',
-              'there is a plaque on the east wall. it is worth reading.']);
+      var l = ['four braziers, all cold.', 'there is a plaque on the east wall. it is worth reading.'];
+      if (!c.flagged('solved:b3_braziers')) l.push((NEU.keys ? NEU.keys.label('r') : 'r') + ' if it gets silly. nothing here is timed.');
+      say(c, l);
     },
     onReset: function () { b3seq = []; resetHint('b3_braziers'); }
   });
@@ -1307,7 +1311,8 @@
       say(c, ['the middle of the room is a frozen pool, and something small moves under it.',
               'it takes one step for every three of yours. the paw print shows where it would go.',
               'it scurries straight away from you. if something is in the way, it runs along it.',
-              'there is cheese under the ice. you cannot touch it. you herd it.']);
+              'there is cheese under the ice. you cannot touch it. you herd it.']
+        .concat(c.flagged('solved:b4_ice') ? [] : ['if the mouse gets stuck, ' + (NEU.keys ? NEU.keys.label('r') : 'r') + '. the ice forgives.']));
     },
     /* The engine's default "every plate has a block" rule cannot know
        about a mouse, so this room owns its win condition — and the
@@ -1442,7 +1447,8 @@
       if (c.flagged('b5_seen')) return;
       c.flag('b5_seen', 1);
       say(c, ['two plates. there is nobody to hold the second one.',
-              'the mirror on the north wall has opinions. press ' + (NEU.keys ? NEU.keys.label('z') : 'z') + ' on it.']);
+              'the mirror on the north wall has opinions. press ' + (NEU.keys ? NEU.keys.label('z') : 'z') + ' on it.']
+        .concat(c.flagged('solved:b5_two') ? [] : ['if the mirror looks the wrong way, ' + (NEU.keys ? NEU.keys.label('r') : 'r') + '. it will forget.']));
     },
     onSolved: function (c) {
       c.markSolved('b5_two');
@@ -1633,7 +1639,8 @@
       if (c.flagged('b6_seen')) return;
       c.flag('b6_seen', 1);
       say(c, ['the lights here have been out for some time.',
-              'you have done this before.']);
+              'you have done this before.']
+        .concat(c.flagged('solved:b6_dark') ? [] : ['if the dark wins, ' + (NEU.keys ? NEU.keys.label('r') : 'r') + ' starts it over. the torch goes back on its wall.']));
     },
     /* Raised ambient: walls and pockets read as silhouettes, so the room
        hides only the information the eyes carry, not its shape. */
