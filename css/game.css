@@ -924,7 +924,8 @@ html.rm .bh:not([hidden]), html.rm .dk:not([hidden]) { animation: none; }
   background: #000; border: 2px solid var(--dr-rim); border-radius: 0;
   color: var(--dr-rim);
 }
-.sett__x:hover, .sett__x:focus-visible { color: var(--dr-sel); border-color: var(--dr-sel); outline: none; }
+.sett__x:hover { color: var(--dr-sel); border-color: var(--dr-sel); }
+.sett__x:focus-visible { color: var(--dr-sel); border-color: var(--dr-sel); outline: 2px solid var(--dr-sel); outline-offset: -4px; }
 
 .sett__two-pane { display: flex; gap: 24px; min-height: 340px; }
 .sett__cats { flex: 0 0 248px; display: flex; flex-direction: column; gap: 8px; padding-top: 16px; }

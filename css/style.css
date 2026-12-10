@@ -2130,8 +2130,10 @@ kbd { font: 400 16px/1 var(--font); padding: 2px 6px; border: 2px solid var(--ed
   color: var(--dim); font: 400 16px/1 var(--font-quest); cursor: pointer;
   background: var(--ink); border: 2px solid var(--edge);
 }
-.sett__btn:hover, .sett__btn:focus-visible {
-  color: var(--accent); border-color: var(--accent); outline: none;
+.sett__btn:hover { color: var(--accent); border-color: var(--accent); }
+.sett__btn:focus-visible {
+  color: var(--accent); border-color: var(--accent);
+  outline: 2px solid var(--text); outline-offset: 2px;
 }
 
 /* larger text is a zoom, not a font-size — the Undertale faces are
@@ -2160,12 +2162,12 @@ html.text-xl .eng { zoom: 0.6667; }
 /* ── the one-line error ──────────────────────────────────────────────
    main.js adds this line once when something throws. It never shows
    the error itself. It is pinned to the bottom of the viewport on the
-   page's own bone-on-void, and it sits one step below the dialogue box
-   (96) so the box still wins if both are up. The 16px gutter holds at
+   page's own bone-on-void, and it sits below settings (94) and the dialogue
+   box (96) so both still win if they are up. The 16px gutter holds at
    phone width. The slide-in is cut under reduced motion.             */
 .errline {
   position: fixed; left: 0; right: 0; bottom: 0;
-  z-index: 94;
+  z-index: 93;
   display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
   gap: 16px;
   margin: 0; padding: 16px;
@@ -2276,7 +2278,7 @@ html.rm .errline { animation: none; }
   position: absolute; top: calc(var(--gal-w) * .7 - 22px); z-index: 4;
   width: 44px; height: 44px; padding: 0;
   display: grid; place-items: center;
-  color: var(--text); background: var(--ink);
+  color: var(--text); background: var(--page);
   border: 1px solid var(--edge); border-radius: 50%;
   cursor: pointer;
   transition: border-color .25s ease, color .25s ease, transform .25s var(--bounce);
@@ -2299,7 +2301,22 @@ html.rm .errline { animation: none; }
 /* calm motion: no tilt, no sliding — a still card with a faint fixed foil */
 html.rm .gal__slide, html.rm .holo, html.rm .holo__face img, html.rm .holo__shine, html.rm .holo__glare { transition: none; }
 html.rm .gal__slide[data-pos="0"] .holo__shine { opacity: .22; }
+html.rm .holo, html.rm .holo.is-hot .holo__face img { transform: none; }
 @media (prefers-reduced-motion: reduce) {
   .gal__slide, .holo, .holo__face img, .holo__shine, .holo__glare { transition: none; }
   .gal__slide[data-pos="0"] .holo__shine { opacity: .22; }
+  .holo, .holo.is-hot .holo__face img { transform: none; }
+}
+/* narrow screens: the 180px floor pushed both side cards off-screen
+   (centres at x<0 / x>vw, unclickable). Shrink the card and tuck the
+   sides in, and drop the arrows below the dots so they never cover a
+   side card's centre. */
+@media (max-width: 600px) {
+  .gallery { --gal-w: min(34vw, 170px); }
+  .gal__slide[data-pos="-1"] { transform: translateX(calc(-100% - 8px)) scale(.72); }
+  .gal__slide[data-pos="1"]  { transform: translateX(calc(100% + 8px))  scale(.72); }
+  .gal__slide[data-pos="l"]  { transform: translateX(calc(-150% - 8px)) scale(.55); }
+  .gal__slide[data-pos="r"]  { transform: translateX(calc(150% + 8px))  scale(.55); }
+  .gal { padding-bottom: 56px; }
+  .gal__arrow { top: auto; bottom: 0; }
 }
