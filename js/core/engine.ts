@@ -57,7 +57,7 @@
   var SPEED = 96;             // world units/sec — top speed, unchanged from v1
   var ACCEL = 1100;           // u/s²: full speed in ~87 ms
   var FRICTION = 1400;        // u/s²: stop in ~69 ms, ~3 u of slide
-  var CORNER = 5;             // u of overlap a corner forgives
+  var CORNER = 8;             // u of overlap a corner forgives
   var PLAYER_W = 10, PLAYER_H = 8;   // the FEET box. smaller than the sprite.
   var REACH = 22;
   var STEP = 1 / 60;
@@ -103,6 +103,7 @@
      through enter()'s opts, and it goes back to quick when it is done. */
   var IRIS = 0.22, fadeSpan = IRIS;
   var busy = false;                    // a cutscene owns input
+  var wasFrozen = false, modalWas = false;  // gate-entry edges (zero the stick once)
   var hideTransitionPlayer = false, transitionCanvas = null, transitionNewCanvas = null, transitionPlayer = null, transitionStarting = false, frameNow = 0;
   var physical = null, physicalExit = null;
   var transitionCategory = null;       // last category from engineTrans.classify (one authority)
@@ -356,7 +357,8 @@
   function entSolid(cx, cy) {
     for (var i = 0; i < ents.length; i++) {
       var e = ents[i];
-      if (e.dead || !e.solid) continue;
+      /* blocks are solid by kind: a block that moves is still a wall cell */
+      if (e.dead || (!e.solid && e.t !== 'block')) continue;
       if (e.x === cx && e.y === cy) return true;
     }
     return false;
@@ -395,6 +397,8 @@
     if (!b || !b.push) return false;
     var tx = cx + d[0], ty = cy + d[1];
     if (solidAt(tx, ty) || entSolid(tx, ty)) return false;
+    /* the grid moves at once; drawX/drawY only eases the sprite there */
+    if (b.drawX == null) { b.drawX = b.x; b.drawY = b.y; }
     b.x = tx; b.y = ty;
     if (NEU.juice) NEU.juice.hit('tick');
     kick(d[0] * 2, d[1] * 2);
@@ -504,14 +508,14 @@
         if (!blocked(x + sx, y)) x += sx;
         else {
           out.bx = true;
-          if (!iy && (n = nudge(x, y, x + sx, y, 'y', Math.abs(sx)))) { x += n.x; y += n.y; }
+          if (Math.abs(ix) >= Math.abs(iy) && (n = nudge(x, y, x + sx, y, 'y', Math.abs(sx)))) { x += n.x; y += n.y; }
         }
       }
       if (sy) {
         if (!blocked(x, y + sy)) y += sy;
         else {
           out.by = true;
-          if (!ix && (n = nudge(x, y, x, y + sy, 'x', Math.abs(sy)))) { x += n.x; y += n.y; }
+          if (Math.abs(iy) >= Math.abs(ix) && (n = nudge(x, y, x, y + sy, 'x', Math.abs(sy)))) { x += n.x; y += n.y; }
         }
       }
     }
@@ -552,16 +556,11 @@
       if (e.dead || e.t === 'trigger') continue;
       if (want && !want(e)) continue;
       if (exitHidden(e)) continue;
-      /* exit tiles: measure to the face you can stand at, not the tile's
-         far wall — a door embedded in a wall was only reachable in a sliver. */
-      if (e.t === 'exit') {
-        var qx = Math.max(e.x * TILE, Math.min(px, e.x * TILE + TILE));
-        var qy = Math.max(e.y * TILE, Math.min(cy, e.y * TILE + TILE));
-        var dx = qx - px, dy = qy - cy;
-      } else {
-        var p = entAt(e);
-        var dx = p.x - px, dy = p.y - cy;
-      }
+      /* measure to the tile rect you can stand against, not its centre:
+         a diagonal neighbour is ~14 u away, inside REACH. */
+      var qx = Math.max(e.x * TILE, Math.min(px, e.x * TILE + TILE));
+      var qy = Math.max(e.y * TILE, Math.min(cy, e.y * TILE + TILE));
+      var dx = qx - px, dy = qy - cy;
       var d = Math.sqrt(dx * dx + dy * dy);
       if (d >= REACH) continue;
       var score = d + (d > 0.5 ? 10 * (1 - (dx * f[0] + dy * f[1]) / d) : 0);
@@ -692,6 +691,11 @@
     say: function (l, w) { say(l, w); },
     go: function (id, sp, via, exit) { go(id, sp, via, exit); },
     flag: function (k, v) { return flag(k, v); },
+    /* exit hooks get the same context shape an npc's run does (sys.api) */
+    has: function (i) { return API.has(i); },
+    give: function (i) { return API.give(i); },
+    flagged: function (k) { return API.flagged(k); },
+    ents: function () { return API.ents(); },
     room: function () { return room; },
     key: function (prefix, e) { return entityKey(prefix, room, e); },
     burst: function (e, n, col) {
@@ -1267,6 +1271,28 @@
     requestAnimationFrame(function () { layoutQueued = false; if (running) layout(); });
   });
 
+  /* Anything that owns the input while it is up: the stick must not walk
+     the room underneath a menu, a settings panel, the bag or a line. */
+  function modal() {
+    return !!NEU.activeMinigame ||
+      !!(NEU.menu && NEU.menu.active) ||
+      !!(NEU.settings && NEU.settings.open_) ||
+      !!(NEU.inv && NEU.inv.isOpen && NEU.inv.isOpen()) ||
+      !!(NEU.tboxOpen && NEU.tboxOpen());
+  }
+
+  /* Pushed blocks snap in the grid at once; only the sprite eases. */
+  function tweenEnts(dt) {
+    var k = 1 - Math.exp(-45 * dt);
+    for (var i = 0; i < ents.length; i++) {
+      var e = ents[i];
+      if (e.drawX == null) continue;
+      e.drawX += (e.x - e.drawX) * k;
+      e.drawY += (e.y - e.drawY) * k;
+      if (Math.abs(e.x - e.drawX) < 0.01 && Math.abs(e.y - e.drawY) < 0.01) { e.drawX = null; e.drawY = null; }
+    }
+  }
+
   function update(dt) {
     if (room) { prevPX = px; prevPY = py; prevCamX = camX; prevCamY = camY; }
     clock += dt;
@@ -1279,8 +1305,12 @@
     else if (transitionPlayer && NEU.engineTrans && NEU.engineTrans.active && !NEU.engineTrans.step(dt)) { busy = false; transitionPlayer = null; }
     if (!room) return;
 
-    if (!busy) { if (!NEU.activeMinigame) move(dt); walkExits(); }
+    var m = modal();
+    if (m && !modalWas) { vx = 0; vy = 0; moving = false; }
+    modalWas = m;
+    if (!busy) { if (!m || cine) move(dt); if (!m) walkExits(); }   /* cine: a scripted walk may run under its own lines */
     else if (!physical || !/^(inwalk|outwalk)$/.test(physical.stage)) { vx = 0; vy = 0; moving = false; }
+    tweenEnts(dt);
     checkArea();
     camFollow(dt);
     camZoomStep(dt);
@@ -1335,8 +1365,10 @@
     if (ix || iy) {
       var len = Math.sqrt(ix * ix + iy * iy);
       var top = cine && paceV ? paceV : SPEED, acc = cine && paceA ? paceA : ACCEL;   /* a scripted walk may set its own pace */
-      vx = approach(vx, ix / len * top, acc * dt);
-      vy = approach(vy, iy / len * top, acc * dt);
+      /* accelerate along the input vector: a diagonal ramps at the same rate as a straight */
+      var a = len > 1 ? acc * dt / len : acc * dt;
+      vx = approach(vx, ix / len * top, a);
+      vy = approach(vy, iy / len * top, a);
       face = Math.abs(ix) > Math.abs(iy) ? (ix > 0 ? 'right' : 'left') : (iy > 0 ? 'down' : 'up');
       if (!ix) vx = approach(vx, 0, FRICTION * dt);
       if (!iy) vy = approach(vy, 0, FRICTION * dt);
@@ -1377,16 +1409,26 @@
     requestAnimationFrame(step);
     var dt = (now - last) / 1000; last = now;
     if (!(dt > 0)) dt = 0;
-    if (dt > 0.25) dt = 0.25;
-    acc += dt;
-    var pf = NEU.perf && NEU.perf.running ? performance.now() : 0;
-    var n = 0;
-    while (acc >= STEP && n < 16) { update(STEP); acc -= STEP; n++; }
-    if (n >= 16) acc = 0;
+    if (dt > 0.1) dt = 0.1;
+    /* A pause menu or settings panel stops the world, not just the stick:
+       no timers, weather or scripted walk behind the panel. */
+    var frozen = !!(NEU.menu && NEU.menu.active) || !!(NEU.settings && NEU.settings.open_);
+    if (frozen) {
+      if (!wasFrozen) { vx = 0; vy = 0; moving = false; acc = 0; }
+      wasFrozen = true;
+    } else {
+      wasFrozen = false;
+      acc += dt;
+      var pf = NEU.perf && NEU.perf.running ? performance.now() : 0;
+      var n = 0;
+      while (acc >= STEP && n < 16) { update(STEP); acc -= STEP; n++; }
+      /* keep one step of remainder so a slow frame does not rewind game time */
+      if (n >= 16) acc = Math.min(acc, STEP);
+      if (pf) NEU.perf.work(performance.now() - pf);
+    }
     /* the pace cap (perf.js): on a 240 Hz panel an uncapped draw burns
        four redraws of one 60 Hz step and misses the vsync budget. */
     if (!NEU.perf || NEU.perf.paced(now)) { draw(now); }
-    if (pf) NEU.perf.work(performance.now() - pf);
   }
 
   /* ── draw ─────────────────────────────────────────────────────── */
@@ -1697,11 +1739,19 @@
       }
       return;
     }
-    if (e.key === 'z' || e.key === 'Z') {
+    /* z, the routed interact key (e) and the fixed confirm keys all
+       interact: a player who read "press e" must not be lied to. */
+    if (e.key === 'z' || e.key === 'Z' || e.key === 'e' || e.key === 'E' || e.key === 'Enter' || e.key === ' ') {
       e.preventDefault();
+      if (e.repeat) return;                       // a held key is one press
       /* Z reveals the current line before it advances dialogue. */
       if (NEU.tboxOpen && NEU.tboxOpen()) { if (NEU.talk && NEU.talk.ff) NEU.talk.ff(); return; }
       if (busy) return;
+      /* A block you are FACING is what you meant: push it before an npc
+         within reach steals the press (prompt and action then agree). */
+      var fd = DIRV[face];
+      var fb = fd && entHere(Math.floor(px / TILE) + fd[0], Math.floor((py - 1) / TILE) + fd[1], 'block');
+      if (fb && fb.push) { tryPush(); return; }
       /* Interact first, push second. A block you are standing next to
          is almost never what you meant when there is an npc in reach. */
       var n = nearest(interactive);
@@ -1711,8 +1761,10 @@
     if (e.key === 'r' || e.key === 'R') { e.preventDefault(); if (!busy) resetPuzzle(); return; }
     var kn = keyName(e); if (kn) { keys[kn] = true; e.preventDefault(); }
   });
+  /* Always clear on release: a key released while a minigame had the page
+     must not stay held when it closes. */
   addEventListener('keyup', function (e) {
-    if (!running || NEU.activeMinigame) return;
+    if (!running) return;
     var kn = keyName(e);
     if (physical && kn) { delete physical.heldKeys[kn]; e.preventDefault(); return; }
     if (kn) keys[kn] = false;
@@ -2030,7 +2082,7 @@
                baked: !!(room && (chunked || layers[room.id])), fade: fade, iris: fadeSpan, transition: transitionCategory, prompt: promptFor,
                lights: (room && look()) ? lightsFor(0, camX, camY, view()).list.length : 0,
                cine: cine, seat: sitting ? { x: sitting.x, y: sitting.y } : null,
-               view: view(), timers: timers.length };
+               view: view(), timers: timers.length, sys: SYS };
     },
     nearest: function () { return nearest(promptable); },
     exitSide: function (e) { return exitSide(e); }
