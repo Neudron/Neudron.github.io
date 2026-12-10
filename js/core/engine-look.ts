@@ -916,25 +916,37 @@
   /* The lightmap only changes when the camera, the lights or the darkness
      do, so the inputs are folded into one key and compared with the last. */
   var lightKey = '';
+  /* Dirty key at lightmap resolution: camera and lights quantised to one
+     lightmap pixel (radius/alpha to the steps the cut sprites already
+     use), so sub-pixel camera motion while walking does not repaint and
+     re-upload the whole lightmap. */
+  function lightKeyOf(w, h, ambient, night, lights, camX, camY, S) {
+    var k = S / LQ, qx = Math.round(camX * k), qy = Math.round(camY * k);
+    var key = [w, h, ambient, night, qx, qy, S].join('|'), q, L;
+    for (q = 0; q < lights.length; q++) {
+      L = lights[q];
+      key += '|' + Math.round(L.x * k) + '|' + Math.round(L.y * k) + '|' + Math.max(0.5, Math.round(L.r * k * 2) / 2) + '|' + Math.round((L.a === undefined ? 1 : L.a) * 20) / 20;
+    }
+    return { key: key, qx: qx, qy: qy, k: k };
+  }
   function drawLight(ctx, w, h, ambient, night, lights, camX, camY, S) {
     if (ambient >= 0.999 && !lights.length) return;
     var g = lightCanvas(w, h);
     if (!g) return;
     var W = lcv.width, H = lcv.height;
-    var key = [w, h, ambient, night, camX, camY, S].join('|');
-    for (var q = 0; q < lights.length; q++) key += '|' + lights[q].x + '|' + lights[q].y + '|' + lights[q].r + '|' + lights[q].a;
-    if (key !== lightKey) {
-      lightKey = key;
+    var lk = lightKeyOf(w, h, ambient, night, lights, camX, camY, S);
+    if (lk.key !== lightKey) {
+      lightKey = lk.key;
       g.globalCompositeOperation = 'source-over';
       g.clearRect(0, 0, W, H);
       g.fillStyle = rgba(night, Math.max(0, Math.min(1, 1 - ambient)));
       g.fillRect(0, 0, W, H);
       g.globalCompositeOperation = 'destination-out';
       g.imageSmoothingEnabled = false;
-      var k = S / LQ, i, L;
+      var i, L;
       for (i = 0; i < lights.length; i++) {
         L = lights[i];
-        cutLight(g, (L.x - camX) * k, (L.y - camY) * k, L.r * k, L.a);
+        cutLight(g, Math.round(L.x * lk.k) - lk.qx, Math.round(L.y * lk.k) - lk.qy, L.r * lk.k, L.a);
       }
       g.globalCompositeOperation = 'source-over';
     }
@@ -1488,7 +1500,12 @@
     return pr;
   }
 
-  function glowPixi(root, x, y, r, col, a) {
+  /* Pooled glow sprites by light index: the engine rebuilds its world
+     container every frame but salvages pooled sprites out of it before
+     destroying it (see engine.ts draw), so a glow costs a retexture and
+     a transform, not a new Sprite per light per frame. */
+  var glowPool = [];
+  function glowPixi(root, x, y, r, col, a, idx) {
     if (r <= 0) return;
     var gfx = NEU.gfx, pixi = gfx.pixi;
     var qr = Math.max(2, Math.round(r / 2) * 2), qa = Math.max(0.02, Math.round(a * 50) / 50);
@@ -1507,7 +1524,14 @@
       sp = glowSprites[key] = { cv: cv, D: D };
     }
     var tex = pxTexture(gfx, 'engine/glow/', sp.cv, false);
-    var sprite = new pixi.Sprite(tex);
+    var sprite = null;
+    if (idx != null) { sprite = glowPool[idx]; if (sprite && sprite.destroyed) sprite = null; }
+    if (!sprite) {
+      sprite = new pixi.Sprite(tex);
+      if (idx != null) glowPool[idx] = sprite;
+    } else sprite.texture = tex;
+    sprite.__glowPooled = true;
+    if (idx != null) sprite.__glowIdx = idx;
     sprite.position.set(Math.round(x - r), Math.round(y - r));
     sprite.width = Math.round(r * 2);
     sprite.height = Math.round(r * 2);
@@ -1520,11 +1544,10 @@
     var g = lightCanvas(w, h);
     if (!g) return;
     var W = lcv.width, H = lcv.height;
-    var key = [w, h, ambient, night, camX, camY, S].join('|');
-    for (var q = 0; q < lights.length; q++) key += '|' + lights[q].x + '|' + lights[q].y + '|' + lights[q].r + '|' + lights[q].a;
+    var lk = lightKeyOf(w, h, ambient, night, lights, camX, camY, S);
     var dirty = false;
-    if (key !== lightKey) {
-      lightKey = key;
+    if (lk.key !== lightKey) {
+      lightKey = lk.key;
       dirty = true;
       g.globalCompositeOperation = 'source-over';
       g.clearRect(0, 0, W, H);
@@ -1532,10 +1555,10 @@
       g.fillRect(0, 0, W, H);
       g.globalCompositeOperation = 'destination-out';
       g.imageSmoothingEnabled = false;
-      var k = S / LQ, i, L;
+      var i, L;
       for (i = 0; i < lights.length; i++) {
         L = lights[i];
-        cutLight(g, (L.x - camX) * k, (L.y - camY) * k, L.r * k, L.a);
+        cutLight(g, Math.round(L.x * lk.k) - lk.qx, Math.round(L.y * lk.k) - lk.qy, L.r * lk.k, L.a);
       }
       g.globalCompositeOperation = 'source-over';
     }
@@ -1549,7 +1572,7 @@
     for (var li = 0; li < lights.length; li++) {
       var LL = lights[li];
       if (!LL.col || !LL.glow) continue;
-      glowPixi(root, Math.round((LL.x - camX) * S), Math.round((LL.y - camY) * S), LL.r * S * 0.7, LL.col, LL.glow);
+      glowPixi(root, Math.round((LL.x - camX) * S), Math.round((LL.y - camY) * S), LL.r * S * 0.7, LL.col, LL.glow, li);
     }
   }
 
