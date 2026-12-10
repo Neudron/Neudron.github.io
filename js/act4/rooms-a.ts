@@ -945,6 +945,8 @@
     }
     b2picked = word;
     c.flag('b2_ash', word === 'ash' ? 1 : 0);
+    /* boxes first, ash last: the win must be re-asked now, not on the next step */
+    if (word === 'ash' && c.check) c.check();
     var es = c.ents();
     for (var i = 0; i < es.length; i++)
       if (es[i].t === 'npc' && es[i].stone)
@@ -1984,9 +1986,9 @@
     tileset: 'woods',
     tiles: [
       '##########',
+      '#....|...#',
       '#........#',
-      '#........#',
-      '#........#',
+      '#....|...#',
       '#........#',
       '#........#',
       '#........#',
@@ -1996,8 +1998,9 @@
     entities: woodsLook(8).concat([
       { t: 'plate', x: 1, y: 1 },
       { t: 'plate', x: 8, y: 6 },
-      { t: 'block', x: 3, y: 4, push: true } as any,
-      { t: 'block', x: 6, y: 4, push: true } as any,
+      { t: 'block', x: 2, y: 2, push: true } as any,
+      { t: 'block', x: 7, y: 5, push: true } as any,
+      P('lantern', 1, 4, { solid: true }), P('shrooms', 8, 1), P('ferns', 3, 6),
       { t: 'exit', x: 4, y: 7, to: 'a1_clearing', spawn: 'hollow', style: 'tunnel' } as any,
       { t: 'exit', x: 8, y: 0, to: 'wex_hollow_trunk', spawn: 'from_wex_moonwell_north', style: 'tunnel', locked: 'solved:a1_hollow',
         lines: ['roots, packed tight. they shift when something heavy settles.'] } as any
@@ -2013,6 +2016,10 @@
       say(c, ['the roots at the north end let go.', 'something was left here in the dirt, wrapped in cloth.']);
     }
   });
+
+  /* wex_hollow_trunk is handcrafted in js/act4/rooms-trunk.ts, loaded after
+     gen-wex-woods.ts so its register replaces the generated placeholder.
+     Regenerating gen-wex-woods.ts is safe: the override still lands last. */
 
   /* Locked exits: an exit with `locked` refuses until the flag is set,
      and says which room it is waiting on rather than nothing. */
