@@ -57,7 +57,7 @@ const SCENES = [
   { name: 'scal3', skip: 'scal p3' },
   { name: 'room-a1', room: 'a1_clearing', spawn: 'default' },
   { name: 'room-d1', room: 'd1_street', spawn: 'east' },
-  { name: 'room-e4', room: 'e4_corridor', spawn: 'south' },
+  { name: 'room-home', room: 'e_home', spawn: 'front' },
   { name: 'room-g1', room: 'g_1', spawn: 'default' },
   { name: 'room-h3', room: 'h3_trip', spawn: 'in' },
 ];

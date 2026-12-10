@@ -301,9 +301,8 @@
     if (NEU.note && NEU.note.running) return;
     if (NEU.save.flagged('dad_compartment')) return;
     where = NEU.engine && NEU.engine.where && NEU.engine.where();
-    if (where && where.room !== 'e5_dad') return;
+    if (where && where.room !== 'e_study') return;
     NEU.save.flag('dad_compartment', 1);
-    if (NEU.lookCity && NEU.lookCity._cache) delete NEU.lookCity._cache['prop:dadseam'];
     if (NEU.juice && NEU.juice.burst && !NEU.juice.reduced) NEU.juice.burst(96, 40, 6, '#E4D8C0');
   }
   function open() {

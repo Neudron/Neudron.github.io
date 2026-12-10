@@ -1,4 +1,4 @@
-/* look-city.js — the look of the city and of New Home (rooms-d.js).
+/* look-city.js — the look of the city (rooms-d.js). Home is look-home.js.
    ───────────────────────────────────────────────────────────────────
    The rooms are data in rooms-d.js. This file is everything that makes
    them read as PLACES rather than tile grids, the same way summon.js
@@ -6,7 +6,7 @@
 
      cityfloor   one per room, floor paint under everything: the whole
                  room — facades, pavements, the road, the canal, the
-                 wallpaper, the floorboards, the moonlight — painted
+                 square, the chalk circle — painted
                  once into an offscreen canvas at one pixel per world
                  unit and blitted scaled each frame (exactly how the
                  engine blits its own baked tile layer). The tile grid
@@ -600,248 +600,14 @@
     P.a(1);
   }
 
-  /* ═══ E — New Home ═════════════════════════════════════════════════
-     The same corridor three times. What differs is small and wrong:
-     the moon changes phase between rooms that are seconds apart, the
-     wallpaper's motif shifts and, in the third, the motif has eyes. */
-  var HOME = {
-    paper: '#25252B', paper2: '#2B2B32', motif: '#303038', rail: '#3A3A42', railHi: '#4A4A54',
-    wains: '#1C1C21', wainsHi: '#26262C', skirt: '#121215', floor: '#24221F', floorLo: '#1C1A18', floorHi: '#2C2A26',
-    moon: '#A8B8E0', frame: '#3A3A42'
-  };
-  function homeWall(P, W, variant, gold) {
-    var i, j, x;
-    /* crown, paper, rail, wainscot, skirting — and the ceiling's shadow */
-    P(0, -26, W, 4, '#2E2E36'); P(0, -26, W, 1, '#42424C'); P(0, -22, W, 2, '#141418');
-    P(0, -20, W, 38, HOME.paper);
-    for (j = -18; j < 16; j += 8) for (x = (((j + 18) / 8) & 1) ? 4 : 0; x < W; x += 8) {
-      var mx = x + (variant === 2 ? 2 : 0), my = j;
-      if (variant === 3 && hash(x * 3 + j) > 0.55) {
-        /* a closed eye, then another */
-        P(mx + 1, my + 3, 3, 1, HOME.motif); P(mx, my + 2, 1, 1, HOME.motif); P(mx + 4, my + 2, 1, 1, HOME.motif);
-        P(mx + 1, my + 4, 1, 1, HOME.motif); P(mx + 3, my + 4, 1, 1, HOME.motif);
-      } else {
-        P(mx + 2, my, 1, 1, HOME.motif); P(mx + 1, my + 1, 3, 1, HOME.motif); P(mx + 2, my + 2, 1, 1, HOME.motif);
-      }
-    }
-    P(0, 16, W, 2, HOME.rail); P(0, 16, W, 1, HOME.railHi);
-    P(0, 18, W, 12, HOME.wains);
-    for (x = 4; x < W; x += 24) { P(x, 20, 18, 8, HOME.wainsHi); P(x + 1, 21, 16, 6, HOME.wains); }
-    P(0, 29, W, 3, HOME.skirt); P(0, 29, W, 1, '#2A2A30');
-    if (gold) { P.a(0.08); P(0, -20, W, 50, '#FFC86A'); P.a(1); }
-  }
-  function homeFloor(P, W, y0, y1, seed) {
-    P(16, y0, W - 32, y1 - y0, HOME.floor);
-    for (var j = y0; j < y1; j += 4) {
-      var off = (hash(j * 3 + seed) * 40) | 0;
-      for (var x = 16 - off; x < W - 16; x += 40) {
-        var k = hash(x + j * 7 + seed);
-        var c = k < 0.3 ? HOME.floorLo : k > 0.8 ? HOME.floorHi : HOME.floor;
-        var a0 = Math.max(16, x), a1 = Math.min(W - 16, x + 39);
-        if (a1 > a0) P(a0, j, a1 - a0, 3, c);
-        if (x + 39 < W - 16 && x + 39 >= 16) P(x + 39, j, 1, 3, '#141210');
-      }
-      P(16, j + 3, W - 32, 1, '#161412');
-    }
-    /* shadow under the wall */
-    P.a(0.55); P(16, y0, W - 32, 4, '#060606'); P.a(0.25); P(16, y0 + 4, W - 32, 3, '#060606'); P.a(1);
-  }
-  /* a tall window with the moon in it, and the shaft it throws */
-  function homeWindow(P, x, phase) {
-    P(x - 3, -18, 38, 38, '#121216'); P(x - 2, -17, 36, 36, HOME.frame); P(x - 2, -17, 36, 1, '#55555F');
-    P(x, -15, 32, 32, '#1A2236');
-    P(x, -15, 32, 10, '#141A2C'); P(x, -5, 32, 10, '#1A2236'); P(x, 5, 32, 12, '#222C44');
-    /* the moon: phase 0 crescent, 1 half, 2 full */
-    fillEll(P, x + 22, -6, 4, 4, '#D8E0F0');
-    if (phase === 0) fillEll(P, x + 20, -7, 4, 4, '#141A2C');
-    if (phase === 1) P(x + 18, -10, 4, 9, '#141A2C');
-    P(x + 15, -15, 2, 32, '#121216'); P(x, 1, 32, 2, '#121216');
-    /* curtains */
-    P(x - 6, -20, 7, 42, '#34343C'); P(x - 5, -20, 1, 42, '#3E3E48'); P(x - 3, -20, 1, 42, '#2A2A30');
-    P(x + 31, -20, 7, 42, '#34343C'); P(x + 34, -20, 1, 42, '#3E3E48'); P(x + 36, -20, 1, 42, '#2A2A30');
-    P(x - 8, -22, 48, 2, '#1A1A1E');
-    /* sill and radiator */
-    P(x - 4, 19, 40, 2, '#3E3E48');
-    P(x + 2, 22, 28, 8, '#1A1A1E'); for (var i = 0; i < 7; i++) P(x + 3 + i * 4, 22, 2, 8, '#2E2E36');
-  }
-  function shaft(P, x, y0, y1, w, col, a) {
-    /* a slanted band from the window down across the boards */
-    for (var y = y0; y < y1; y += 2) {
-      var k = (y - y0) / (y1 - y0), dx = Math.round(k * 26);
-      P.a(a * (1 - k * 0.6)); P(x + dx, y, w, 2, col);
-      P.a(a * 0.6 * (1 - k * 0.6)); P(x + dx + 4, y, w - 8, 2, col);
-    }
-    P.a(1);
-  }
-  function homeDoor(P, x) {
-    P(x - 2, -8, 20, 40, '#121216'); P(x - 1, -7, 18, 39, '#3A3A42'); P(x - 1, -7, 18, 1, '#4E4E58');
-    P(x + 1, -5, 14, 37, '#2A2A30');
-    P(x + 3, -3, 10, 12, '#24242A'); P(x + 3, 12, 10, 16, '#24242A');
-    P(x + 3, -3, 10, 1, '#323238'); P(x + 3, 12, 10, 1, '#323238');
-    P(x + 12, 12, 2, 2, '#8A8478');
-  }
-  function sconce(P, x) {
-    P(x - 1, 2, 3, 6, '#2E2E36'); P(x - 3, -2, 7, 4, '#C8C0B0'); P(x - 2, -3, 5, 1, '#E0D8C8'); P(x - 3, 2, 7, 1, '#8A8478');
-    pool(P, x, 2, 16, 14, '#E8E0D0', 0.04);
-  }
-  function homeSides(P, W) {
-    sideWall(P, 0, 32, 80, 1); sideWall(P, W - 16, 32, 80, -1);
-  }
-  /* the near side: a banister over the stairwell */
-  function banister(P, W) {
-    P(0, 112, W, 20, '#0C0C0E');
-    P(0, 112, W, 4, '#3A3A42'); P(0, 112, W, 1, '#52525C'); P(0, 116, W, 1, '#141418');
-    for (var x = 6; x < W; x += 10) { P(x, 117, 3, 10, '#2A2A30'); P(x, 117, 1, 10, '#3A3A42'); }
-    P(0, 127, W, 3, '#2E2E36');
-  }
-  /* W18: the halls are no longer all 24 tiles wide. Everything that was
-     pinned to 384 px is now a fraction of W, so a narrow room composes
-     itself instead of cropping. Under ~260 px the corridor drops to a
-     single window and skips the two decorative doors — a squeeze, not
-     a hallway. */
-  function paintHall(P, variant, W) {
-    var i, sx = W / 384, two = W > 260, cx = Math.round(W * 0.52);
-    homeWall(P, W, variant, false);
-    if (two) {
-      homeWindow(P, Math.round(64 * sx), variant - 1);
-      homeWindow(P, Math.round(288 * sx), variant - 1);
-      if (variant !== 3) homeDoor(P, Math.round(128 * sx));
-      if (variant !== 1) homeDoor(P, Math.round(240 * sx));
-    } else {
-      homeWindow(P, 24, variant - 1);
-    }
-    /* the odd one out on the wall, per room */
-    if (variant === 1) {
-      /* an empty frame on its nail: brighter paper where a picture was */
-      P(cx - 14, -12, 28, 2, '#2E2E36'); P(cx - 16, -14, 2, 22, '#55505A'); P(cx + 14, -14, 2, 22, '#55505A');
-      P(cx - 14, 6, 28, 2, '#55505A');
-      P(cx - 12, -12, 24, 18, HOME.paper2);
-      P(cx - 1, -20, 2, 2, '#8A8478'); P(cx - 7, -18, 7, 1, '#3A3A42'); P(cx + 1, -18, 7, 1, '#3A3A42');
-      /* shelf with a few books */
-      var shx = Math.round(26 * sx);
-      P(shx, -2, 26, 2, '#3A3A42'); P(shx + 2, -10, 3, 8, '#4A4A54'); P(shx + 5, -9, 2, 7, '#3A3A46'); P(shx + 8, -11, 3, 9, '#525260'); P(shx + 14, -6, 8, 4, '#2E2E36');
-    } else if (variant === 2) {
-      /* the same shelf, one book fewer, and a clock-shaped pale patch */
-      var shx2 = Math.round(26 * sx);
-      P(shx2, -2, 26, 2, '#3A3A42'); P(shx2 + 2, -10, 3, 8, '#4A4A54'); P(shx2 + 8, -11, 3, 9, '#525260'); P(shx2 + 14, -6, 8, 4, '#2E2E36');
-      P(two ? cx - 4 : 46, -14, 8, 8, HOME.paper2);
-    } else {
-      /* the door you do not have a key for: heavier, darker, a cold line of light under it */
-      P(cx - 14, -12, 28, 44, '#0A0A0C'); P(cx - 12, -10, 24, 42, '#1A1A1E');
-      for (i = 0; i < 24; i += 4) P(cx - 12 + i, -10, 1, 42, '#141418');
-      P(cx - 4, 8, 8, 8, '#2A2A30'); P(cx - 1, 10, 2, 3, '#07070A'); P(cx - 1, 13, 1, 2, '#07070A');
-      P(cx - 12, 31, 24, 1, '#8A9AC0');
-      P.a(0.12); P(cx - 14, 32, 28, 5, '#8A9AC0'); P(cx - 10, 37, 20, 3, '#8A9AC0'); P.a(1);
-      /* no shelf: just the screw holes where one was */
-      P(30, -2, 1, 1, '#141418'); P(48, -2, 1, 1, '#141418');
-    }
-    homeSides(P, W);
-    homeFloor(P, W, 32, 112, variant * 7);
-    /* the runner along the corridor */
-    var rx = Math.round(40 * sx), rw = W - 2 * rx;
-    P(rx, 66, rw, 28, '#2A2A2E'); P(rx + 2, 68, rw - 4, 24, '#323236');
-    P(rx + 2, 70, rw - 4, 1, '#3E3E44'); P(rx + 2, 89, rw - 4, 1, '#3E3E44');
-    for (i = rx + 6; i < rx + rw - 4; i += 8) { P(i, 78, 3, 3, '#2A2A2E'); }
-    for (i = rx; i < rx + rw; i += 2) { P(i, 65, 1, 1, '#3A3A40'); P(i, 94, 1, 1, '#3A3A40'); }
-    /* moon on the boards */
-    if (two) {
-      shaft(P, Math.round(64 * sx), 32, 96, 32, HOME.moon, variant === 3 ? 0.12 : 0.09);
-      shaft(P, Math.round(288 * sx), 32, 96, 32, HOME.moon, 0.09);
-    } else {
-      shaft(P, 24, 32, 96, 32, HOME.moon, 0.09);
-    }
-    banister(P, W);
-  }
-  function paintE4(P, W) {
-    var i, m = Math.round(W * 0.2), cw = W - 2 * m;
-    homeWall(P, W, 1, true);
-    /* frames on the wall, gold, each holding a little of the room's light */
-    var F = [0.32, 0.49, 0.66];
-    for (i = 0; i < F.length; i++) {
-      var x = Math.round(F[i] * W) - 12;
-      P(x - 1, -13, 26, 22, '#3A2A10'); P(x, -12, 24, 20, '#C8A04A'); P(x, -12, 24, 1, '#F2D27A');
-      P(x + 2, -10, 20, 16, i === 1 ? '#3A2E24' : '#2A2620');
-      if (i === 0) { fillEll(P, x + 12, -2, 5, 5, '#5A4630'); P(x + 10, -4, 1, 1, '#14100A'); P(x + 13, -4, 1, 1, '#14100A'); }
-      if (i === 1) { P(x + 4, 0, 16, 6, '#3A4A2E'); fillEll(P, x + 16, -5, 3, 3, '#F2D27A'); }
-      if (i === 2) { P(x + 6, -6, 3, 12, '#5A4630'); P(x + 14, -4, 3, 10, '#5A4630'); P(x + 6, -8, 3, 2, '#E8DCC8'); P(x + 14, -6, 3, 2, '#E8DCC8'); }
-    }
-    homeSides(P, W);
-    homeFloor(P, W, 32, 112, 4);
-    /* the carpet: the one warm thing */
-    P(m, 46, cw, 52, '#2A140E');
-    P(m + 2, 48, cw - 4, 48, '#6A2A20'); P(m + 2, 48, cw - 4, 2, '#8A3A2A'); P(m + 2, 94, cw - 4, 2, '#4A1A14');
-    P(m + 6, 52, cw - 12, 40, '#7A3426'); P(m + 8, 54, cw - 16, 36, '#6A2A20');
-    for (i = 0; i < cw - 16; i += 12) { P(m + 10 + i, 56, 4, 4, '#C8904A'); P(m + 12 + i, 82, 4, 4, '#C8904A'); }
-    for (i = m + 22; i < m + cw - 18; i += 28) {
-      P(i, 71, 8, 2, '#A8603A'); P(i + 2, 69, 4, 6, '#A8603A'); P(i + 3, 67, 2, 10, '#A8603A');
-      P(i + 3, 71, 2, 2, '#E8B868');
-    }
-    P(m + 8, 60, cw - 16, 1, '#8A3A2A'); P(m + 8, 83, cw - 16, 1, '#8A3A2A');
-    for (i = m + 2; i < m + cw - 2; i += 3) { P(i, 45, 1, 2, '#C8904A'); P(i, 97, 1, 2, '#C8904A'); }
-    /* golden light from nowhere in particular: shafts falling through the wall */
-    var FX = [0.18, 0.37, 0.56, 0.745];
-    for (i = 0; i < 4; i++) shaft(P, Math.round(FX[i] * W), 18, 108, 30, '#FFC86A', 0.12);
-    pool(P, W - 72, 78, 40, 22, '#FFD890', 0.05);
-    banister(P, W);
-  }
-
-  /* W18 side rooms off the halls. Same wallpaper language, but they are
-     ROOMS, not the landing: no banister — a plain wall across the near
-     side — and each gets one composition. variant 1 is the nook you
-     outgrew (rug, height marks, a still mobile, blocks); variants 2
-     and 3 are the locked larder and cellar (shelf, jars, crates). */
-  function paintNook(P, w, variant) {
-    var W = w * 16, i, nook = variant === 1;
-    homeWall(P, W, variant, false);
-    homeWindow(P, 24, variant - 1);
-    homeFloor(P, W, 32, 112, variant * 11 + 5);
-    homeSides(P, W);
-    if (nook) {
-      /* the rug you grew out of */
-      var rx = Math.round(W * 0.22), rw = W - 2 * rx;
-      P(rx, 68, rw, 30, '#241C14'); P(rx + 2, 70, rw - 4, 26, '#3A2A1C');
-      P(rx + 2, 70, rw - 4, 1, '#4A3828'); P(rx + 2, 94, rw - 4, 1, '#1E1810');
-      for (i = rx + 6; i < rx + rw - 6; i += 10) P(i, 80, 4, 4, '#2E2218');
-      /* height marks on the paper, and the odd one that is not a hand */
-      P(30, -16, 1, 32, '#2E2E36');
-      for (i = 0; i < 6; i++) P(32, -14 + i * 5, 8 - (i % 2), 1, '#3A3A42');
-      P(38, -9, 1, 1, '#8A8478');
-      /* a mobile, long still */
-      var mx = Math.round(W / 2);
-      P(mx - 1, -24, 2, 12, '#3A3A42');
-      P(mx - 6, -13, 5, 1, '#4A4A54'); P(mx + 1, -13, 5, 1, '#4A4A54');
-      P(mx - 3, -12, 2, 2, '#8A90A8'); P(mx + 1, -12, 2, 2, '#8A90A8');
-      P(mx - 1, -10, 2, 3, '#C8C0B0');
-      /* the loose board the player can find: a pale edge in the boards */
-      P(45, 85, 24, 4, '#1E1A16'); P(45, 85, 24, 1, '#332C22'); P(46, 88, 22, 1, '#141210');
-      /* blocks on the floor */
-      P(W - 42, 92, 10, 8, '#0A0A0C'); P(W - 41, 91, 8, 7, '#4A5A6A'); P(W - 39, 90, 4, 2, '#6A7A8A');
-      P(W - 28, 96, 8, 4, '#0A0A0C'); P(W - 27, 95, 6, 3, '#5A4A6A');
-    } else {
-      /* larder / cellar: a shelf of jars and a few crates */
-      P(20, -2, 34, 2, '#3A3A42'); P(22, -12, 4, 10, '#4A4A54'); P(28, -10, 5, 8, '#3A3A46'); P(34, -14, 4, 12, '#525260'); P(40, -9, 6, 7, '#2E2E36');
-      P(24, -8, 3, 6, '#3A4A5A'); P(30, -7, 3, 5, '#5A4A3A');
-      P(30, 86, 18, 14, '#0A0A0C'); P(31, 87, 16, 12, '#2E2A24'); P(31, 87, 16, 1, '#3E3A30');
-      P(52, 92, 14, 10, '#0A0A0C'); P(53, 93, 12, 8, '#26221C'); P(53, 93, 12, 1, '#343028');
-      P(38, 100, 10, 6, '#0A0A0C'); P(39, 101, 8, 4, '#2E2A24');
-    }
-    /* the near side is a plain wall here, not the stairwell banister */
-    P(0, 112, W, 20, '#0C0C0E');
-    P(0, 112, W, 4, '#26262E'); P(0, 116, W, 1, '#141418'); P(0, 127, W, 3, '#22222A');
-  }
-
-  /* d_city (PLAN 7.1): the three streets painted at their place in the one
-     room. Each keeps only its own columns, so a facade that runs past its
-     seam is cut there and does not paint over the next street. */
+  /* a painter shifted by (dx, dy) that only paints world x0..x1 */
   function clipTo(P, dx, dy, x0, x1) {
-    var Q2: any = function (x, y, w, h, col) {
-      var a = Math.round(x) + dx, b = a + Math.round(w);
-      if (a < x0) a = x0;
-      if (b > x1) b = x1;
-      if (b > a) P(a, Math.round(y) + dy, b - a, Math.round(h), col);
+    var C: any = function (x, y, w, h, col) {
+      var a = Math.max(x0, Math.round(x) + dx), b = Math.min(x1, Math.round(x) + dx + Math.round(w));
+      if (b > a) P(a, y + dy, b - a, h, col);
     };
-    Q2.a = P.a;
-    return Q2;
+    C.a = P.a;
+    return C;
   }
   function paintCity(P) {
     paintD1(clipTo(P, 0, 16, 0, 400));
@@ -915,22 +681,8 @@
   }
 
   var ROOMS: any = {
-    d_city: { w: 67, h: 14, paint: paintCity },
-    e1_hall: { w: 20, h: 8, paint: function (P) { paintHall(P, 1, 320); } },
-    e2_hall: { w: 14, h: 8, paint: function (P) { paintHall(P, 2, 224); } },
-    e3_hall: { w: 24, h: 8, paint: function (P) { paintHall(P, 3, 384); } },
-    e4_corridor: { w: 16, h: 8, paint: function (P) { paintE4(P, 256); } },
-    e7_nook: { w: 12, h: 8, paint: function (P) { paintNook(P, 12, 1); } },
-    e8_larder: { w: 10, h: 8, paint: function (P) { paintNook(P, 10, 2); } },
-    e9_cellar: { w: 10, h: 8, paint: function (P) { paintNook(P, 10, 3); } }
+    d_city: { w: 67, h: 14, paint: paintCity }
   };
-  ROOMS.w_spike = { w: 101, h: 14, paint: function (P) {
-    var bands = ['#232838', '#2A2033', '#3A2E28', '#212127'], i;
-    paintCity(P);
-    P(1072, 0, 192, 224, '#0E1018');
-    for (i = 0; i < 4; i++) P(1072 + i * 48, 144, 48, 48, bands[i]);
-    paintHall(clipTo(P, 1248, 96, 1264, 1616), 3, 384);
-  } };
   function roomArt(id) {
     var r = ROOMS[id];
     if (!r) return null;
@@ -938,8 +690,6 @@
   }
 
   /* ── room overlays: the few pixels that move ───────────────────── */
-  var DRIFT = [];
-  for (var di = 0; di < 16; di++) DRIFT.push([hash(di * 3 + 1), hash(di * 7 + 2), hash(di * 11 + 3)]);
 
   function ripple(cx, cy, now, period, ph) {
     var t = ((now / period + ph) % 1), r = 1 + Math.round(t * 5);
@@ -958,15 +708,6 @@
   }
   function hand(cx, cy, ang, len, col) {
     for (var i = 1; i <= len; i++) Q(cx + Math.round(Math.cos(ang) * i), cy + Math.round(Math.sin(ang) * i), 1, 1, col);
-  }
-  function motes(now, x0, y0, w, h, col, up) {
-    for (var i = 0; i < DRIFT.length; i++) {
-      var r = DRIFT[i], t = ((now / (9000 + r[2] * 5000)) + r[0]) % 1;
-      var x = x0 + r[1] * w + Math.sin(now / 1700 + i) * 4, y = up ? y0 + h - t * h : y0 + t * h;
-      QG.globalAlpha = 0.5 * Math.sin(t * Math.PI);
-      Q(x, y, 1, 1, col);
-    }
-    QG.globalAlpha = 1;
   }
 
   var ANIM: any = {
@@ -1028,25 +769,8 @@
       /* a leaf crossing the square */
       var lt = (now % 14000) / 14000;
       if (lt < 0.4) Q(20 + lt / 0.4 * 360, 160 + Math.sin(lt * 30) * 6, 2, 1, '#7A5A2E');
-    },
-    hall: function (g, now, S, ox, oy, id) {
-      var v = id === 'e2_hall' ? 2 : id === 'e3_hall' ? 3 : 1;
-      if (still()) return;
-      motes(now, 64, 30, 60, 60, '#C8D0E8', false);
-      if (v === 3) {
-        /* the line of light under the locked door breathes, very slowly */
-        QG.globalAlpha = 0.3 + 0.3 * Math.sin(now / 2300);
-        Q(188, 31, 24, 1, '#C8D4F0');
-        QG.globalAlpha = 1;
-      }
-    },
-    e4_corridor: function (g, now) {
-      if (still()) return;
-      motes(now, 60, 20, 280, 90, '#FFE2A0', true);
-      motes(now + 5000, 90, 30, 240, 70, '#FFD27A', true);
     }
   };
-  ANIM.e1_hall = ANIM.e2_hall = ANIM.e3_hall = ANIM.hall;
   /* d_city: each street's overlays, moved to its place in the room */
   ANIM.d_city = function (g, now, S, ox, oy) {
     var parts: any = [['d1_street', 0, 16], ['d2_alley', 384, 32], ['d3_square', 672, 0]];
@@ -1299,20 +1023,6 @@
     neonpink: { w: 1, h: 1, ax: 0, ay: 0, paint: function () {},
             light: function () { return { r: 40, col: '#FF6BD6', glow: 0.14 }; } },
     none: { w: 1, h: 1, ax: 0, ay: 0, paint: function () {} },
-    /* the hall's small television: a dark set; static once the note is read; one 0 for two seconds after it is switched on */
-    hometv: { w: 18, h: 16, ax: 9, ay: 14, paint: function (P) {
-      P(-8, -12, 16, 12, '#0A0810'); P(-7, -11, 14, 10, '#3A3446'); P(-6, -10, 12, 8, '#0E0C14'); P(-4, 0, 8, 2, '#0A0810');
-      P(5, -3, 1, 1, '#6A5A7A'); P(-3, -14, 1, 3, '#0A0810'); P(2, -14, 1, 3, '#0A0810'); P(-4, -15, 2, 1, '#0A0810'); P(2, -15, 2, 1, '#0A0810');
-    }, anim: function (e, now) {
-      var S = NEU.save, i, k, near = !!(S && S.flagged && S.flagged('dad_note')), zero = !!(S && S.flagged && S.flagged('tv_zero')), shown = e._zeroAt && (Date.now() - e._zeroAt < 2200);
-      if (shown) {
-        Q(-6, -10, 12, 8, '#0E0C14'); Q(-3, -9, 6, 1, '#B892FF'); Q(-3, -3, 6, 1, '#B892FF'); Q(-3, -8, 1, 5, '#B892FF'); Q(2, -8, 1, 5, '#B892FF');
-      } else if (near && !zero) {
-        k = still() ? 0 : (now / 90) | 0;
-        for (i = 0; i < 14; i++) Q(-6 + ((i * 5 + k * 7) % 12), -10 + ((i * 3 + k * 5) % 8), 1, 1, i % 2 ? '#8A8498' : '#3A3446');
-      }
-    }, light: function (e) { var S = NEU.save; return S && S.flagged && S.flagged('dad_note') && !S.flagged('tv_zero') ? { r: 28, col: '#8A98C8', glow: 0.1, flicker: true } : null; } },
-
     /* ── the square ── */
     fountain: { w: 96, h: 104, ax: 48, ay: 72, paint: function (P) {
       var i;
@@ -1374,81 +1084,7 @@
       for (var i = 0; i < 8; i++) P(-4 + i, -22 + ((i * 6 / 8) | 0), 1, 1, '#C2405F');
     } },
     chalk: { w: 1, h: 1, ax: 0, ay: 0, paint: function () {},
-             light: function () { return (has('recall') && !flagged('used_recall')) ? { r: 32, col: '#B892FF', glow: 0.2 } : null; } },
-
-    /* ── New Home ── */
-    gclock: { w: 20, h: 56, ax: 10, ay: 52, paint: function (P) {
-      P.a(0.4); P(-8, -1, 16, 3, '#000000'); P.a(1);
-      P(-7, -48, 14, 48, '#0A0A0C'); P(-6, -47, 12, 46, '#2E2E36'); P(-6, -47, 1, 46, '#3E3E48');
-      P(-8, -50, 16, 4, '#0A0A0C'); P(-7, -50, 14, 2, '#3A3A42');
-      fillEll(P, 0, -40, 5, 5, '#0A0A0C'); fillEll(P, 0, -40, 4, 4, '#C8C2B4');
-      P(-4, -32, 8, 26, '#141418'); P(-3, -31, 6, 24, '#1A1A20');
-      P(-7, -4, 14, 4, '#22222A');
-    }, anim: function (e, now) {
-      var v = e.n || 1, mv = !still(), a;
-      /* the face: e1 says ten past three; e2 runs backwards; e3 has no hands */
-      if (v === 1) { hand(0, -40, 3 / 12 * Math.PI * 2 - Math.PI / 2 + 0.05, 2, '#1A1A20'); hand(0, -40, 10 / 60 * Math.PI * 2 - Math.PI / 2, 3, '#1A1A20'); }
-      if (v === 2) { a = mv ? -now / 4000 : 0; hand(0, -40, a - Math.PI / 2, 3, '#1A1A20'); hand(0, -40, a / 12 + 1.2, 2, '#1A1A20'); }
-      /* the pendulum */
-      var sw = mv ? Math.round(Math.sin(now / 520) * 2) : 0;
-      Q(0, -30, 1, 14, '#6A6A74'); Q(-1 + sw, -17, 3, 3, '#8A8478'); Q(sw, -16, 1, 1, '#B8B0A0');
-    } },
-    coatstand: { w: 16, h: 44, ax: 8, ay: 40, paint: function (P) {
-      P.a(0.4); fillEll(P, 0, -1, 5, 1, '#000000'); P.a(1);
-      P(-4, -2, 8, 2, '#1A1A1E'); P(-1, -36, 2, 34, '#2A2A30'); P(0, -36, 1, 34, '#3E3E48');
-      P(-4, -36, 8, 1, '#3E3E48'); P(-4, -37, 1, 2, '#3E3E48'); P(3, -37, 1, 2, '#3E3E48');
-      /* one coat, grey, longer than it should be */
-      P(-5, -34, 6, 20, '#3A3A42'); P(-5, -34, 6, 1, '#4E4E58'); P(-4, -14, 4, 3, '#3A3A42'); P(-2, -30, 1, 14, '#2A2A30');
-      P(2, -33, 3, 4, '#2E2E36');
-    } },
-    vasetable: { w: 24, h: 36, ax: 12, ay: 32, paint: function (P) {
-      P.a(0.4); P(-10, -1, 20, 3, '#000000'); P.a(1);
-      P(-10, -14, 20, 3, '#0A0A0C'); P(-9, -14, 18, 2, '#3E3E48'); P(-9, -14, 18, 1, '#52525C');
-      P(-8, -11, 2, 11, '#22222A'); P(6, -11, 2, 11, '#22222A');
-      /* the vase, put back together: the glaze has seams */
-      P(-4, -26, 8, 12, '#0A0A0C'); P(-3, -25, 6, 10, '#6A7088'); P(-2, -27, 4, 2, '#0A0A0C'); P(-1, -27, 2, 1, '#6A7088');
-      P(-3, -25, 1, 10, '#8A90A8');
-      P(-2, -22, 1, 1, '#2A2A30'); P(-1, -21, 1, 1, '#2A2A30'); P(0, -21, 2, 1, '#2A2A30'); P(2, -19, 1, 1, '#2A2A30');
-      P(1, -24, 1, 3, '#C8C0B0');
-    }, anim: function () {
-      /* the new crack, once the television is breakable */
-      if (flagged('tv_breakable')) { Q(-1, -18, 1, 1, '#0A0A0C'); Q(0, -17, 1, 2, '#0A0A0C'); Q(-1, -15, 1, 1, '#0A0A0C'); }
-    } },
-    chair: { w: 16, h: 30, ax: 8, ay: 26, paint: function (P) {
-      P.a(0.4); P(-6, -1, 12, 2, '#000000'); P.a(1);
-      P(-5, -22, 10, 3, '#0A0A0C'); P(-4, -22, 8, 2, '#3A3A42');
-      P(-5, -19, 2, 19, '#2A2A30'); P(3, -19, 2, 19, '#2A2A30');
-      P(-5, -10, 10, 3, '#0A0A0C'); P(-4, -10, 8, 2, '#4A4A54');
-      P(-4, -7, 1, 7, '#22222A'); P(3, -7, 1, 7, '#22222A');
-      P(-3, -17, 6, 1, '#2A2A30'); P(-3, -14, 6, 1, '#2A2A30');
-    } },
-    pot: { w: 18, h: 30, ax: 9, ay: 26, paint: function (P) {
-      P.a(0.4); fillEll(P, 0, -1, 6, 1, '#000000'); P.a(1);
-      P(-5, -9, 10, 9, '#0A0A0C'); P(-4, -8, 8, 7, '#3A3A42'); P(-5, -9, 10, 2, '#4A4A54');
-      P(-1, -16, 1, 7, '#2A3A2E'); P(-5, -20, 4, 6, '#2A3A2E'); P(1, -22, 4, 8, '#2A3A2E'); P(-3, -24, 3, 6, '#34463A');
-      P(-4, -19, 2, 1, '#3E5244'); P(2, -21, 2, 1, '#3E5244');
-    } },
-    musicbox: { w: 14, h: 12, ax: 7, ay: 10, paint: function (P) {
-      P.a(0.4); fillEll(P, 0, -1, 5, 1, '#000000'); P.a(1);
-      /* a little box on feet, a key strip, and the winding key up top */
-      P(-6, -9, 12, 9, '#0A0A0C'); P(-5, -8, 10, 7, '#3A2E22'); P(-5, -8, 10, 1, '#4A3A2A');
-      P(-4, -6, 8, 1, '#1A1410');
-      P(-2, -10, 4, 2, '#C8A04A'); P(-1, -11, 2, 1, '#E8D0A0');
-      P(0, -7, 1, 3, '#8A7048');
-    }, light: function () { return { r: 24, col: '#E8D0A0', glow: 0.12 }; } },
-    sconce: { w: 1, h: 1, ax: 0, ay: 0, paint: function () {},
-              light: function (e, d) {
-                if (e.flick && !still()) {
-                  /* e3's sconce: a slow brown-out, then back — about once every five seconds */
-                  var t = (d && d.now ? d.now : 0) % 5200;
-                  if (t < 260) return { r: 16, col: '#E0DCD0', glow: 0.04 };
-                }
-                return { r: 34, col: '#E0DCD0', glow: 0.08 };
-              } },
-    moon: { w: 1, h: 1, ax: 0, ay: 0, paint: function () {},
-            light: function () { return { r: 40, col: '#A8B8E0', glow: 0.1 }; } },
-    goldlight: { w: 1, h: 1, ax: 0, ay: 0, paint: function () {},
-            light: function () { return { r: 62, col: '#FFC86A', glow: 0.16 }; } }
+             light: function () { return (has('recall') && !flagged('used_recall')) ? { r: 32, col: '#B892FF', glow: 0.2 } : null; } }
   };
 
   function sprite(e) {
@@ -1459,8 +1095,6 @@
 
   KK.kind('cityprop', {
     interactive: function (e) {
-      /* the desk seam is scenery until the note is read */
-      if (e.v === 'dadseam') return !!(NEU.save && NEU.save.flagged('dad_note'));
       return typeof e.run === 'function' || !!e.lines;
     },
     fire: function (e, sys) {

@@ -104,6 +104,7 @@
   var rooms = {}, tilesets = {}, aliases = {};
   var room = null, running = false, last = 0, acc = 0;
   var currentArea = null;
+  var areaZone = null;      /* the current area's own zone (light + music), else the tileset's */
   var px = 0, py = 0, prevPX = 0, prevPY = 0, prevCamX = 0, prevCamY = 0, vx = 0, vy = 0, keys: any = {}, face: any = 'down', walked = 0, moving = false;
   var movedFor = 0, settle = 0;
   var keyAt: any = {}, keySeq = 0;      // press order, for opposite keys held at once
@@ -330,6 +331,7 @@
     var a = areaAt(), id = a && a.id;
     if (id === currentArea) return;
     currentArea = id || null;
+    areaZone = (a && a.zone) || null;
     room.__spawn = a ? a.spawn : ((room.spawns || {}).default ? 'default' : room.__spawn);
     if (NEU.save) NEU.save.capture();
     if (a && a.onEnter) a.onEnter(API);
@@ -704,6 +706,8 @@
     for (var i = 0; i < ents.length; i++) {
       var e = ents[i];
       if (e.t !== 'exit' || e.dead || e.walk === false || exitHidden(e)) continue;
+      var alt = activeAlt(e), altTarget = alt && resolve(alt.to, alt.spawn || e.spawn);
+      if (altTarget && altTarget.id === room.id) continue;  /* same-room area exit: keep the walk seamless */
       if (!exitTouch(e, ix, iy)) { e.__arm = true; continue; }
       if (!e.__arm || hit) continue;
       hit = e;
@@ -729,7 +733,11 @@
 
   var SYS: any = {
     say: function (l, w) { say(l, w); },
-    go: function (id, sp, via, exit) { go(id, sp, via, exit); },
+    go: function (id, sp, via, exit) {
+      var alt = activeAlt(exit);
+      if (alt) { id = alt.to; sp = alt.spawn || sp; }
+      go(id, sp, via, exit);
+    },
     flag: function (k, v) { return flag(k, v); },
     /* exit hooks get the same context shape an npc's run does (sys.api) */
     has: function (i) { return API.has(i); },
@@ -951,8 +959,22 @@
 
   function goneKey(r, e) { return entityKey('gone', r, e); }
 
+  /* 'a|b|quest:c' — true when any of them holds: a save flag, or a quest step done */
+  function cond(s) {
+    return String(s).split('|').some(function (k) {
+      return k.indexOf('quest:') === 0 ? !!(NEU.quest && NEU.quest.has && NEU.quest.has(k.slice(6)))
+        : !!(NEU.save && NEU.save.flagged(k));
+    });
+  }
+  function activeAlt(e) { return e && e.alt && e.alt.to && (!e.alt.when || cond(e.alt.when)) ? e.alt : null; }
+
   function spawnEnts(r) {
     return (r.entities || []).filter(function (e) {
+      /* when/unless: an entity that only exists in one state of the world
+         (the house before and after you come home). Read once, at spawn:
+         the states it names only change across an enter. */
+      if (e.when && !cond(e.when)) return false;
+      if (e.unless && cond(e.unless)) return false;
       return !(NEU.save && NEU.save.flagged(goneKey(r, e)));
     }).map(function (e) {
       var c: any = {}; for (var k in e) c[k] = e[k];
@@ -1059,6 +1081,7 @@
     selected = target.area && (room.areas || []).filter(function (a) { return a.id === target.area; })[0];
     if (!selected) selected = areaAt();
     currentArea = selected ? selected.id : null;
+    areaZone = (selected && selected.zone) || null; ambNow = -1;
     if (selected) room.__spawn = selected.spawn;
     S = chooseScale();
     if (!sameRoom) bake();
@@ -1230,11 +1253,14 @@
   }
   function camClamp() {
     var v = view();
-    var maxX = Math.max(0, room.w * TILE - v.w), maxY = Math.max(0, room.h * TILE - v.uh);
-    camX = Math.min(Math.max(camX, 0), maxX);
-    camY = Math.min(Math.max(camY, 0), maxY);
-    if (room.w * TILE < v.w) camX = (room.w * TILE - v.w) / 2;
-    if (room.h * TILE < v.uh) camY = (room.h * TILE - v.uh) / 2;
+    /* room.camRect (tiles, or a function of the api) frames part of a room as if it were the whole
+       of it: the bedroom on a first boot, before the house exists */
+    var b = typeof room.camRect === 'function' ? room.camRect(API) : room.camRect, bx = b ? b.x * TILE : 0, by = b ? b.y * TILE : 0;
+    var bw = b ? b.w * TILE : room.w * TILE, bh = b ? b.h * TILE : room.h * TILE;
+    camX = Math.min(Math.max(camX, bx), bx + Math.max(0, bw - v.w));
+    camY = Math.min(Math.max(camY, by), by + Math.max(0, bh - v.uh));
+    if (bw < v.w) camX = bx + (bw - v.w) / 2;
+    if (bh < v.uh) camY = by + (bh - v.uh) / 2;
   }
   function camTarget() {
     var v = view();
@@ -1482,11 +1508,19 @@
   }
 
   /* ── draw ─────────────────────────────────────────────────────── */
+  /* an area's own zone (home's dark study) fades in over ~0.3 s, not at the doorway's edge */
+  var ambNow = -1, ambAt = 0;
+  function easeAmbient(target, now) {
+    var dt = Math.min(0.1, Math.max(0, (now - ambAt) / 1000));
+    ambAt = now;
+    ambNow = ambNow < 0 || reduced ? target : ambNow + (target - ambNow) * Math.min(1, dt * 8);
+    return ambNow;
+  }
   function lightsFor(now, camSX, camSY, v, playerX?, playerY?) {
     var L = look(), K = kinds(), out = [];
-    var z = L.zone(room.tileset);
+    var z = L.zone(areaZone || room.tileset);
     var darkAmt = typeof room.dark === 'function' ? room.dark(API) : room.dark;
-    var ambient = z.ambient;
+    var ambient = easeAmbient(z.ambient, now);
     var d = drawCtx(now);
     if (darkAmt > 0) {
       /* A dark room. The light follows the room's `light` hook (b6's
@@ -1534,7 +1568,7 @@
   /* Floors that paint every pixel of the room opaque (the look modules'
      room paints). They are drawn right after the baked layer and the
      animated tiles and hide both, so neither is drawn under them. */
-  var OPAQUE_FLOOR = { woodsfloor: 1, castlefloor: 1, scalfloor: 1, cityfloor: 1, prizefloor: 1 };
+  var OPAQUE_FLOOR = { woodsfloor: 1, castlefloor: 1, scalfloor: 1, cityfloor: 1, prizefloor: 1, homefloor: 1 };
   function floorHidesLayer(K) {
     if (!K) return false;
     for (var i = 0; i < ents.length; i++) {
@@ -2126,7 +2160,7 @@
     get room() { return room ? room.id : null; },
     /* Which zone the player is standing in, by tileset name. music.js
        and engine-look both key off this — one source of truth. */
-    zone: function () { return room ? room.tileset : null; },
+    zone: function () { return room ? (areaZone || room.tileset) : null; },
     get rooms() {
       var ids = Object.keys(rooms).concat(Object.keys(aliases)), areas = {};
       Object.keys(rooms).forEach(function (id) {

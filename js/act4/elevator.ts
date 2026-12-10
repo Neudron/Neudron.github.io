@@ -116,7 +116,8 @@
     close();
     if (NEU.cart && NEU.cart.close) NEU.cart.close();
     if (NEU.plat && NEU.plat.close && NEU.plat.running && NEU.plat.running()) NEU.plat.close();
-    if (NEU.engine && NEU.engine.warp) NEU.engine.warp('z0_workshop', 'door');
+    if (NEU.save) NEU.save.flag('home_open', 1);   /* floor 0 is inside the house: the house exists once you are in it */
+    if (NEU.engine && NEU.engine.warp) NEU.engine.warp('e_home', 'lift');
   }
   function press(which) {
     if (!live || sent) return;

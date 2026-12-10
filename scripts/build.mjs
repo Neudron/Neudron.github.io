@@ -30,7 +30,7 @@ const GAME = [
   'js/act4/mountain.js', 'js/act4/rooms-p.js', 'js/game/bullet.js',
   'js/game/dark.js', 'js/act4/act4.js', 'js/act4/look-woods.js',
   'js/act4/look-castle.js', 'js/act4/rooms-a.js', 'js/act4/summon.js',
-  'js/act4/look-city.js', 'js/act4/rooms-d.js', 'js/act4/rooms-e.js',
+  'js/act4/look-city.js', 'js/act4/look-home.js', 'js/act4/rooms-d.js', 'js/act4/rooms-e.js',
   'js/act4/note.js', 'js/act4/photo.js', 'js/act4/look-savanna.js',
   'js/act4/snail.js', 'js/act4/finale.js', 'js/act4/chair.js',
   'js/act4/look-exo.js', 'js/act4/chase.js', 'js/act4/rooms-s.js',

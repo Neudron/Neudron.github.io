@@ -35,7 +35,7 @@
   var KEY = 'neu.save.v1';
   var BAD = 'neu.save.bad';
   var BAK = 'neu.save.bak';
-  var VERSION = 3;
+  var VERSION = 4;
   var DEFAULT_EQUIP = { melee: 'blade', ranged: 'soulfire', spell1: 'brimstone', spell2: 'soulshield' };
 
   /* The in-memory copy is the truth while playing. localStorage is a
@@ -144,6 +144,28 @@
       next.equip = Object.assign({}, DEFAULT_EQUIP, s.equip && typeof s.equip === 'object' ? s.equip : {});
       next.v = 3;
       return next;
+    },
+    3: function (s) {
+      /* The house is one room now (e_home, areas e_bed/e_hall/e_den/
+         e_study/e_shop). Old saves keep their place: the area spawn
+         nearest to where they stood. */
+      var MAP = {
+        e6_room: ['e_home', 'bed'],
+        e1_hall: ['e_home', 'front'], e2_hall: ['e_home', 'front'],
+        e7_nook: ['e_home', 'front'], e8_larder: ['e_home', 'front'], e9_cellar: ['e_home', 'front'],
+        e4_corridor: ['e_home', 'den'],
+        z0_workshop: ['e_home', 'lift']
+      };
+      if (s.room === 'e3_hall') { s.room = 'e_home'; s.spawn = s.spawn === 'dad' ? 'study' : 'front'; }
+      else if (s.room === 'e5_dad') {
+        s.room = 'e_home';
+        s.spawn = s.spawn === 'from_wex_lab_01' ? 'from_wex_lab_01' : 'study';
+      }
+      else if (MAP[s.room]) { s.spawn = MAP[s.room][1]; s.room = MAP[s.room][0]; }
+      /* dad's card armed his door even before the slot existed in the hall */
+      if (s.items && s.items.indexOf('dad_card') >= 0) (s.flags = s.flags || {}).dad_door = 1;
+      s.v = 4;
+      return s;
     }
   };
 

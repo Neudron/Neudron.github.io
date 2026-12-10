@@ -615,12 +615,13 @@
 
 /* Direct room link: ?room=b2_blocks opens that walking room on load (LAN review of one scene). */
 (function directRoom() {
-  var m = /[?&]room=([a-z]\d_[a-z0-9_]+)(?:&|$)/.exec(location.search);
+  var m = /[?&]room=([a-z][a-z0-9]*_[a-z0-9_]+)(?:&|$)/.exec(location.search);
+  var sp = /[?&]spawn=([a-z0-9_]+)(?:&|$)/.exec(location.search);
   if (!m) return;
   window.addEventListener('load', function () {
     setTimeout(function () {
       var E = (window as any).NEU && (window as any).NEU.engine;
-      if (E && E.enter) E.enter(m[1]);
+      if (E && E.enter) E.enter(m[1], sp ? sp[1] : undefined);
     }, 300);
   });
 })();

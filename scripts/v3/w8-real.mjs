@@ -24,7 +24,7 @@ const D = [
     to2: 'from_wex_city_01_east', second: 'wex_city_02', back: 'from_wex_city_02_west' },
   { key: 'savanna', anchor: 's0_sand', resolved: 's0_sand', in: 'from_sand_path', first: 'wex_savanna_01', out: 'from_wex_savanna_01',
     to2: 'from_wex_savanna_01_east', second: 'wex_savanna_02', back: 'from_wex_savanna_02_west' },
-  { key: 'lab', anchor: 'e5_dad', resolved: 'e5_dad', in: 'from_home_study', first: 'wex_lab_01', out: 'from_wex_lab_01',
+  { key: 'lab', anchor: 'e_home', resolved: 'e_study', in: 'from_home_study', first: 'wex_lab_01', out: 'from_wex_lab_01',
     to2: 'from_wex_lab_01_east', second: 'wex_lab_02', back: 'from_wex_lab_02_west' }
 ];
 

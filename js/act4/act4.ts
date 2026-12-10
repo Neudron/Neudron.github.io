@@ -18,7 +18,7 @@
   var NEU = window.NEU = window.NEU || {};
 
   var START = 'a1_clearing';         /* the recall potion lands here */
-  var HOME = 'e6_room';             /* a fresh boot starts in your bedroom, sans at your left */
+  var HOME = 'e_bed';               /* a fresh boot starts in your bedroom, sans on the bed */
 
   /* ── NEU.activeMinigame: a stack behind the old global ──────────
      The ~25 modes that claim input still assign and read it as before.
@@ -136,10 +136,10 @@
        850  1250  a ring grows from the feet; the room dims 30 %
        1250 1550  the player dissolves upward, row by row
        1550 1950  the screen folds shut in six strips
-       1950 2350  e6_room loads under the strips and unfolds
+       1950 2350  e_home loads under the strips and unfolds
        2350 2650  the player re-forms by the bed; the ring recedes
        2850       control returns
-     Always e6_room at the bed, never a corridor. Reduced motion keeps
+     Always e_home at the bed, never a corridor. Reduced motion keeps
      the order and drops the motion: a static ring, then a cut. */
   var recalling = false;
   function reducedMotion() {
@@ -218,7 +218,7 @@
     var E = NEU.engine;
     if (!E || !E.enter || !E.running) return false;
     if (!NEU.save || !NEU.save.has('recall')) return false;
-    if (E.rooms && E.rooms.indexOf('e6_room') < 0) return false;
+    if (E.rooms && E.rooms.indexOf('e_home') < 0) return false;
     if (recalling || E.debug.cine || (NEU.engineTrans && NEU.engineTrans.active) ||
         (NEU.activeMinigame && !CLOSEABLE[NEU.activeMinigame]) || !onlySafe()) return refuse();
     /* before busy, the drawPlayer patch and the room snapshot: closing a
@@ -227,6 +227,7 @@
     recalling = true;
     NEU.save.flag('used_recall', 1);
     if (NEU.quest) NEU.quest.mark('a4_home');
+    NEU.save.flag('home_open', 1);
     var api = E.api, cv = document.getElementById('engCanvas'), end = NEU.engineTrans && NEU.engineTrans.get('portal:recall');
     var ringEl = null, strips = [], started = Date.now(), look = NEU.engineLook, drawPlayer = look && look.drawPlayer, drawPlayerPixi = look && look.drawPlayerPixi;
     var ids = [], watch = 0, expect = where(), irisMs = 400;
@@ -274,7 +275,7 @@
       /* enter(), not go(): go() silently no-ops while another iris is
          still running, which would leave busy held forever. enter()
          always lands and releases the lock itself, so busy is re-taken. */
-      E.enter('e6_room', 'bed', { iris: iris });
+      E.enter('e_home', 'bed', { iris: iris });
       expect = where();
       irisMs = Math.round(E.debug.iris * 1000);
       if (api && api.busy) api.busy(true);
@@ -344,8 +345,8 @@
        until you power the console off at the desk: that is rooms-e's job,
        and it calls settle() when it is done. */
     if (NEU.save) NEU.save.flag('must_leave', 1);
-    if (NEU.cut && NEU.engine) NEU.cut(function () { NEU.engine.enter('e6_room', 'bed'); });
-    else if (NEU.engine) NEU.engine.enter('e6_room', 'bed');
+    if (NEU.cut && NEU.engine) NEU.cut(function () { NEU.engine.enter('e_home', 'bed'); });
+    else if (NEU.engine) NEU.engine.enter('e_home', 'bed');
   }
 
   /* After the soup the page used to say nothing about what came next. A

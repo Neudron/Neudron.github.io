@@ -135,7 +135,7 @@
   var surroundTiles = {}, surroundPatterns = [];
   var SURROUND = {
     woods: ['#05080B', '#0A1216', '#101C20'], castle: ['#38313D', '#524653', '#756477'],
-    city: ['#343440', '#4C4A58', '#77717B'], home: ['#493A36', '#6B514A', '#9A7667'],
+    city: ['#343440', '#4C4A58', '#77717B'], home: ['#0B0A10', '#110F17', '#18141E'],   /* the night around the house */
     dad: ['#4A423C', '#6B6158', '#9A8F84'],
     savanna: ['#59452D', '#84643A', '#B58A4B'], exo: ['#26303C', '#3F4C5C', '#647487']
   };

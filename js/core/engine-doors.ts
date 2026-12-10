@@ -1013,8 +1013,7 @@
     'h3_trip>d1_street': { style: 'portal', tint: '#FF6BD6' },
     'g_8>h1_storm': { style: 'stairs' },               /* "a staircase down" */
     'h1_storm>g_8': { style: 'stairs', dir: 'up' },
-    'h2_machine>h1_storm': { style: 'rift' },
-    'e4_corridor>e3_hall': { style: 'arch' }
+    'h2_machine>h1_storm': { style: 'rift' }
   };
   function byZone(ts, side, open, labelled, onFloor) {
     if (onFloor) return ts === 'woods' ? 'path' : ts === 'prize' || ts === 'storm' ? 'stairs' : 'hatch';
@@ -1132,9 +1131,12 @@
     A: ['010', '101', '111', '101', '101'], B: ['110', '101', '110', '101', '110'],
     C: ['011', '100', '100', '100', '011'], Z: ['111', '001', '010', '100', '111'],
     D: ['110', '101', '101', '101', '110'], E: ['111', '100', '110', '100', '111'],
+    G: ['011', '100', '101', '101', '011'], R: ['110', '101', '110', '101', '101'],
+    L: ['100', '100', '100', '100', '111'], O: ['010', '101', '101', '101', '010'],
     '–': ['000', '000', '111', '000', '000'], '-': ['000', '000', '111', '000', '000']
   };
   function labelPlate(text, o, open) {
+    text = String(text).toUpperCase();
     var n = text.length, w = n * 4 + 3, h = 9, top = o === 'F' ? -37 : -36, left = -((w + 1) >> 1);
     var fl = P.fl; P.fl = false;
     R(OUT, left - 1, top - 1, w + 2, h + 2);

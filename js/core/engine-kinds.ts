@@ -230,7 +230,7 @@
        d.tileset  string room tileset name
        d.room     string room id   (exits only: other kinds get the room)
        d.T        16     tile size in world units
-     e is the entity: e.x, e.y (cell), e.to, e.label, e.sheet, e.locked,
+     e is the entity: e.x, e.y (cell), e.to, e.alt, e.label, e.sheet, e.locked,
      e.glowOpen, e.walk. light() always gets d. */
   kind('exit', {
     interactive: function () { return true; },

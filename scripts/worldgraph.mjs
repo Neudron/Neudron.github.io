@@ -20,18 +20,18 @@ const MODE_EDGES = [
   { from: 'm7', to: 'p1_tavern', spawn: null, via: 'mode', mode: 'platform' },
   { from: 'd_city', to: 'dgn', spawn: null, via: 'mode', mode: 'dungeon' },
   { from: 'dgn', to: 'd_city', spawn: null, via: 'mode', mode: 'dungeon' },
-  { from: 'dgn', to: 'z0_workshop', spawn: null, via: 'mode', mode: 'elevator' }
+  { from: 'dgn', to: 'e_home', spawn: 'lift', via: 'mode', mode: 'elevator' }
 ];
-// One-way routes are intentional: d3_square is the park-gate entry to the city end (rooms-d.js:290-294); e1_hall routes there (rooms-d.js:407).
-// The bed exit changes from woods to hall after home is reached (rooms-e.js:298-301); that redirect is the declared `alt` on the exit (rooms-e.js:334).
+// One-way routes are intentional: d3_square is the park-gate entry to the city end; home's front door (e_home) opens onto it and the square's own threshold takes you back in.
+// Your bedroom door opens on the woods only until you have come home (rooms-e.js: the exit spawns `unless` home_open); the workshop's back door is the savanna's way in.
 // The way down to the storm is the stairs in g_8, the rank T room, reached only through the g0_hall T door; the trapdoor explicitly drops shut behind you (rooms-g.js:251-255).
 // The Exo arena is entered by the scripted fight sequence (rooms-s.js:776); its hatch exits to the foyer (rooms-s.js:871).
 // Platform ascent and the tavern exits intentionally move forward or return to the woods.
 const ONE_WAY = new Set([
-  'a1_hollow>wex_hollow_trunk', 'z0_workshop>wex_savanna_01', 'dgn>z0_workshop',
+  'a1_hollow>wex_hollow_trunk', 'e_home>wex_savanna_01', 'dgn>e_home',
   'p1_tavern>m0', 'm7>p1_tavern',
   'p1_tavern>a_woods',
-  'e1_hall>d3_square', 'e6_room>a_woods', 'e6_room>e3_hall',
+  'e_home>a1_clearing',
   'g_0>a_woods', 'x2_arena>x0_foyer',
   ...Array.from({ length: 7 }, (_, i) => `m${i}>m${i + 1}`),
   ...Array.from({ length: 3 }, (_, i) => `h${i}>h${i + 1}`),
@@ -52,11 +52,13 @@ export function buildGraph(root = ROOT) {
   for (const from of roomIds) for (const e of rooms[from].entities || []) if (e.t === 'exit') {
     const resolved = resolveRoomAlias(roomAliases, e.to, e.spawn || null);
     edges.push({ from, to: resolved.id, originalTo: e.to, spawn: resolved.spawn, originalSpawn: e.spawn || null,
-      aliasError: resolved.error, via: styleVia(e.style), lock: e.locked || null, kind: 'room' });
+      aliasError: resolved.error, via: styleVia(e.style), lock: e.locked || null,
+      cond: e.when ? 'when:' + e.when : e.unless ? 'unless:' + e.unless : e.alt && e.alt.when ? 'unless:' + e.alt.when : null, kind: 'room' });
     if (e.alt && e.alt.to) {
       const alt = resolveRoomAlias(roomAliases, e.alt.to, e.alt.spawn || null);
       edges.push({ from, to: alt.id, originalTo: e.alt.to, spawn: alt.spawn, originalSpawn: e.alt.spawn || null,
-        aliasError: alt.error, via: styleVia(e.style), lock: e.locked || null, cond: e.alt.when || null, kind: 'room' });
+        aliasError: alt.error, via: styleVia(e.style), lock: e.locked || null,
+        cond: e.alt.when ? 'when:' + e.alt.when : null, kind: 'room' });
     }
   }
   for (let i = 0; i < 7; i++) edges.push({ from: `m${i}`, to: `m${i + 1}`, spawn: null, via: 'mode', kind: 'platform' });
