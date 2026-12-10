@@ -13,7 +13,7 @@
    no blur, no smooth gradients, no rounded corners. */
 :root {
   --dr-rim: #FFFFFF; --dr-sel: #FFFF00; --dr-off: #808080; --dr-gold: #FFC90E;
-  --dr-void: #240024; --dr-line: #4A3A5E; --dr-hint: #9DA2C4; --dr-bad: #FF5050;
+  --dr-void: #240024; --dr-line: #75608F; --dr-hint: #9DA2C4; --dr-bad: #FF5050;
   --dr-bar-off: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='21' height='20' viewBox='0 0 21 20' shape-rendering='crispEdges'%3E%3Crect x='9' y='0' width='3' height='1' fill='%234A3A5E'/%3E%3Crect x='8' y='1' width='1' height='1' fill='%234A3A5E'/%3E%3Crect x='9' y='1' width='3' height='1' fill='%23000000'/%3E%3Crect x='12' y='1' width='1' height='1' fill='%234A3A5E'/%3E%3Crect x='7' y='2' width='1' height='1' fill='%234A3A5E'/%3E%3Crect x='8' y='2' width='5' height='1' fill='%23000000'/%3E%3Crect x='13' y='2' width='1' height='1' fill='%234A3A5E'/%3E%3Crect x='6' y='3' width='1' height='1' fill='%234A3A5E'/%3E%3Crect x='7' y='3' width='7' height='1' fill='%23000000'/%3E%3Crect x='14' y='3' width='1' height='1' fill='%234A3A5E'/%3E%3Crect x='5' y='4' width='1' height='1' fill='%234A3A5E'/%3E%3Crect x='6' y='4' width='9' height='1' fill='%23000000'/%3E%3Crect x='15' y='4' width='1' height='1' fill='%234A3A5E'/%3E%3Crect x='4' y='5' width='1' height='1' fill='%234A3A5E'/%3E%3Crect x='5' y='5' width='11' height='1' fill='%23000000'/%3E%3Crect x='16' y='5' width='1' height='1' fill='%234A3A5E'/%3E%3Crect x='3' y='6' width='1' height='1' fill='%234A3A5E'/%3E%3Crect x='4' y='6' width='13' height='1' fill='%23000000'/%3E%3Crect x='17' y='6' width='1' height='1' fill='%234A3A5E'/%3E%3Crect x='2' y='7' width='1' height='1' fill='%234A3A5E'/%3E%3Crect x='3' y='7' width='15' height='1' fill='%23000000'/%3E%3Crect x='18' y='7' width='1' height='1' fill='%234A3A5E'/%3E%3Crect x='1' y='8' width='1' height='1' fill='%234A3A5E'/%3E%3Crect x='2' y='8' width='17' height='1' fill='%23000000'/%3E%3Crect x='19' y='8' width='1' height='1' fill='%234A3A5E'/%3E%3Crect x='0' y='9' width='1' height='1' fill='%234A3A5E'/%3E%3Crect x='1' y='9' width='19' height='1' fill='%23000000'/%3E%3Crect x='20' y='9' width='1' height='1' fill='%234A3A5E'/%3E%3Crect x='0' y='10' width='1' height='1' fill='%234A3A5E'/%3E%3Crect x='1' y='10' width='19' height='1' fill='%23000000'/%3E%3Crect x='20' y='10' width='1' height='1' fill='%234A3A5E'/%3E%3Crect x='1' y='11' width='1' height='1' fill='%234A3A5E'/%3E%3Crect x='2' y='11' width='17' height='1' fill='%23000000'/%3E%3Crect x='19' y='11' width='1' height='1' fill='%234A3A5E'/%3E%3Crect x='2' y='12' width='1' height='1' fill='%234A3A5E'/%3E%3Crect x='3' y='12' width='15' height='1' fill='%23000000'/%3E%3Crect x='18' y='12' width='1' height='1' fill='%234A3A5E'/%3E%3Crect x='3' y='13' width='1' height='1' fill='%234A3A5E'/%3E%3Crect x='4' y='13' width='13' height='1' fill='%23000000'/%3E%3Crect x='17' y='13' width='1' height='1' fill='%234A3A5E'/%3E%3Crect x='4' y='14' width='1' height='1' fill='%234A3A5E'/%3E%3Crect x='5' y='14' width='11' height='1' fill='%23000000'/%3E%3Crect x='16' y='14' width='1' height='1' fill='%234A3A5E'/%3E%3Crect x='5' y='15' width='1' height='1' fill='%234A3A5E'/%3E%3Crect x='6' y='15' width='9' height='1' fill='%23000000'/%3E%3Crect x='15' y='15' width='1' height='1' fill='%234A3A5E'/%3E%3Crect x='6' y='16' width='1' height='1' fill='%234A3A5E'/%3E%3Crect x='7' y='16' width='7' height='1' fill='%23000000'/%3E%3Crect x='14' y='16' width='1' height='1' fill='%234A3A5E'/%3E%3Crect x='7' y='17' width='1' height='1' fill='%234A3A5E'/%3E%3Crect x='8' y='17' width='5' height='1' fill='%23000000'/%3E%3Crect x='13' y='17' width='1' height='1' fill='%234A3A5E'/%3E%3Crect x='8' y='18' width='1' height='1' fill='%234A3A5E'/%3E%3Crect x='9' y='18' width='3' height='1' fill='%23000000'/%3E%3Crect x='12' y='18' width='1' height='1' fill='%234A3A5E'/%3E%3Crect x='9' y='19' width='3' height='1' fill='%234A3A5E'/%3E%3C/svg%3E");
   --dr-bar-on: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='21' height='20' viewBox='0 0 21 20' shape-rendering='crispEdges'%3E%3Crect x='9' y='0' width='3' height='1' fill='%23FFFFFF'/%3E%3Crect x='8' y='1' width='1' height='1' fill='%23FFFFFF'/%3E%3Crect x='9' y='1' width='3' height='1' fill='%23240024'/%3E%3Crect x='12' y='1' width='1' height='1' fill='%23FFFFFF'/%3E%3Crect x='7' y='2' width='1' height='1' fill='%23FFFFFF'/%3E%3Crect x='8' y='2' width='5' height='1' fill='%23240024'/%3E%3Crect x='13' y='2' width='1' height='1' fill='%23FFFFFF'/%3E%3Crect x='6' y='3' width='1' height='1' fill='%23FFFFFF'/%3E%3Crect x='7' y='3' width='7' height='1' fill='%23240024'/%3E%3Crect x='14' y='3' width='1' height='1' fill='%23FFFFFF'/%3E%3Crect x='5' y='4' width='1' height='1' fill='%23FFFFFF'/%3E%3Crect x='6' y='4' width='9' height='1' fill='%23240024'/%3E%3Crect x='15' y='4' width='1' height='1' fill='%23FFFFFF'/%3E%3Crect x='4' y='5' width='1' height='1' fill='%23FFFFFF'/%3E%3Crect x='5' y='5' width='11' height='1' fill='%23240024'/%3E%3Crect x='16' y='5' width='1' height='1' fill='%23FFFFFF'/%3E%3Crect x='3' y='6' width='1' height='1' fill='%23FFFFFF'/%3E%3Crect x='4' y='6' width='13' height='1' fill='%23240024'/%3E%3Crect x='17' y='6' width='1' height='1' fill='%23FFFFFF'/%3E%3Crect x='2' y='7' width='1' height='1' fill='%23FFFFFF'/%3E%3Crect x='3' y='7' width='15' height='1' fill='%23240024'/%3E%3Crect x='18' y='7' width='1' height='1' fill='%23FFFFFF'/%3E%3Crect x='1' y='8' width='1' height='1' fill='%23FFFFFF'/%3E%3Crect x='2' y='8' width='17' height='1' fill='%23240024'/%3E%3Crect x='19' y='8' width='1' height='1' fill='%23FFFFFF'/%3E%3Crect x='0' y='9' width='1' height='1' fill='%23FFFFFF'/%3E%3Crect x='1' y='9' width='19' height='1' fill='%23240024'/%3E%3Crect x='20' y='9' width='1' height='1' fill='%23FFFFFF'/%3E%3Crect x='0' y='10' width='1' height='1' fill='%23FFFFFF'/%3E%3Crect x='1' y='10' width='19' height='1' fill='%23240024'/%3E%3Crect x='20' y='10' width='1' height='1' fill='%23FFFFFF'/%3E%3Crect x='1' y='11' width='1' height='1' fill='%23FFFFFF'/%3E%3Crect x='2' y='11' width='17' height='1' fill='%23240024'/%3E%3Crect x='19' y='11' width='1' height='1' fill='%23FFFFFF'/%3E%3Crect x='2' y='12' width='1' height='1' fill='%23FFFFFF'/%3E%3Crect x='3' y='12' width='15' height='1' fill='%23240024'/%3E%3Crect x='18' y='12' width='1' height='1' fill='%23FFFFFF'/%3E%3Crect x='3' y='13' width='1' height='1' fill='%23FFFFFF'/%3E%3Crect x='4' y='13' width='13' height='1' fill='%23240024'/%3E%3Crect x='17' y='13' width='1' height='1' fill='%23FFFFFF'/%3E%3Crect x='4' y='14' width='1' height='1' fill='%23FFFFFF'/%3E%3Crect x='5' y='14' width='11' height='1' fill='%23240024'/%3E%3Crect x='16' y='14' width='1' height='1' fill='%23FFFFFF'/%3E%3Crect x='5' y='15' width='1' height='1' fill='%23FFFFFF'/%3E%3Crect x='6' y='15' width='9' height='1' fill='%23240024'/%3E%3Crect x='15' y='15' width='1' height='1' fill='%23FFFFFF'/%3E%3Crect x='6' y='16' width='1' height='1' fill='%23FFFFFF'/%3E%3Crect x='7' y='16' width='7' height='1' fill='%23240024'/%3E%3Crect x='14' y='16' width='1' height='1' fill='%23FFFFFF'/%3E%3Crect x='7' y='17' width='1' height='1' fill='%23FFFFFF'/%3E%3Crect x='8' y='17' width='5' height='1' fill='%23240024'/%3E%3Crect x='13' y='17' width='1' height='1' fill='%23FFFFFF'/%3E%3Crect x='8' y='18' width='1' height='1' fill='%23FFFFFF'/%3E%3Crect x='9' y='18' width='3' height='1' fill='%23240024'/%3E%3Crect x='12' y='18' width='1' height='1' fill='%23FFFFFF'/%3E%3Crect x='9' y='19' width='3' height='1' fill='%23FFFFFF'/%3E%3C/svg%3E");
   --dr-bar-bad: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='21' height='20' viewBox='0 0 21 20' shape-rendering='crispEdges'%3E%3Crect x='9' y='0' width='3' height='1' fill='%23C0283C'/%3E%3Crect x='8' y='1' width='1' height='1' fill='%23C0283C'/%3E%3Crect x='9' y='1' width='3' height='1' fill='%23000000'/%3E%3Crect x='12' y='1' width='1' height='1' fill='%23C0283C'/%3E%3Crect x='7' y='2' width='1' height='1' fill='%23C0283C'/%3E%3Crect x='8' y='2' width='5' height='1' fill='%23000000'/%3E%3Crect x='13' y='2' width='1' height='1' fill='%23C0283C'/%3E%3Crect x='6' y='3' width='1' height='1' fill='%23C0283C'/%3E%3Crect x='7' y='3' width='7' height='1' fill='%23000000'/%3E%3Crect x='14' y='3' width='1' height='1' fill='%23C0283C'/%3E%3Crect x='5' y='4' width='1' height='1' fill='%23C0283C'/%3E%3Crect x='6' y='4' width='9' height='1' fill='%23000000'/%3E%3Crect x='15' y='4' width='1' height='1' fill='%23C0283C'/%3E%3Crect x='4' y='5' width='1' height='1' fill='%23C0283C'/%3E%3Crect x='5' y='5' width='11' height='1' fill='%23000000'/%3E%3Crect x='16' y='5' width='1' height='1' fill='%23C0283C'/%3E%3Crect x='3' y='6' width='1' height='1' fill='%23C0283C'/%3E%3Crect x='4' y='6' width='13' height='1' fill='%23000000'/%3E%3Crect x='17' y='6' width='1' height='1' fill='%23C0283C'/%3E%3Crect x='2' y='7' width='1' height='1' fill='%23C0283C'/%3E%3Crect x='3' y='7' width='15' height='1' fill='%23000000'/%3E%3Crect x='18' y='7' width='1' height='1' fill='%23C0283C'/%3E%3Crect x='1' y='8' width='1' height='1' fill='%23C0283C'/%3E%3Crect x='2' y='8' width='17' height='1' fill='%23000000'/%3E%3Crect x='19' y='8' width='1' height='1' fill='%23C0283C'/%3E%3Crect x='0' y='9' width='1' height='1' fill='%23C0283C'/%3E%3Crect x='1' y='9' width='19' height='1' fill='%23000000'/%3E%3Crect x='20' y='9' width='1' height='1' fill='%23C0283C'/%3E%3Crect x='0' y='10' width='1' height='1' fill='%23C0283C'/%3E%3Crect x='1' y='10' width='19' height='1' fill='%23000000'/%3E%3Crect x='20' y='10' width='1' height='1' fill='%23C0283C'/%3E%3Crect x='1' y='11' width='1' height='1' fill='%23C0283C'/%3E%3Crect x='2' y='11' width='17' height='1' fill='%23000000'/%3E%3Crect x='19' y='11' width='1' height='1' fill='%23C0283C'/%3E%3Crect x='2' y='12' width='1' height='1' fill='%23C0283C'/%3E%3Crect x='3' y='12' width='15' height='1' fill='%23000000'/%3E%3Crect x='18' y='12' width='1' height='1' fill='%23C0283C'/%3E%3Crect x='3' y='13' width='1' height='1' fill='%23C0283C'/%3E%3Crect x='4' y='13' width='13' height='1' fill='%23000000'/%3E%3Crect x='17' y='13' width='1' height='1' fill='%23C0283C'/%3E%3Crect x='4' y='14' width='1' height='1' fill='%23C0283C'/%3E%3Crect x='5' y='14' width='11' height='1' fill='%23000000'/%3E%3Crect x='16' y='14' width='1' height='1' fill='%23C0283C'/%3E%3Crect x='5' y='15' width='1' height='1' fill='%23C0283C'/%3E%3Crect x='6' y='15' width='9' height='1' fill='%23000000'/%3E%3Crect x='15' y='15' width='1' height='1' fill='%23C0283C'/%3E%3Crect x='6' y='16' width='1' height='1' fill='%23C0283C'/%3E%3Crect x='7' y='16' width='7' height='1' fill='%23000000'/%3E%3Crect x='14' y='16' width='1' height='1' fill='%23C0283C'/%3E%3Crect x='7' y='17' width='1' height='1' fill='%23C0283C'/%3E%3Crect x='8' y='17' width='5' height='1' fill='%23000000'/%3E%3Crect x='13' y='17' width='1' height='1' fill='%23C0283C'/%3E%3Crect x='8' y='18' width='1' height='1' fill='%23C0283C'/%3E%3Crect x='9' y='18' width='3' height='1' fill='%23000000'/%3E%3Crect x='12' y='18' width='1' height='1' fill='%23C0283C'/%3E%3Crect x='9' y='19' width='3' height='1' fill='%23C0283C'/%3E%3C/svg%3E");
@@ -248,14 +248,13 @@
 .menu__side[data-mood="easy"] .menu__banner b { letter-spacing: 0; }
 .menu__side[data-mood="finalbreath"] .menu__banner b { letter-spacing: 0; }
 .menu__side[data-mood="ultrakill"] .menu__banner b { text-shadow: 4px 0 #FFFF00, -4px 0 #4A3A5E; }
-.menu__side[data-mood="hard"] .menu__banner b { transform: skewX(-12deg); }
 @media (prefers-reduced-motion: no-preference) {
   .menu__new { animation: drPop .3s steps(3) both; }
   .menu__side[data-mood="bot"] .menu__banner b { animation: drBob 2.4s steps(6) infinite; }
   .menu__side[data-mood="bot"] .menu__banner b::after { content: 'z'; display: inline-block; margin-left: 8px; font-size: 32px; animation: drZ 2.4s steps(6) infinite; }
   .menu__side[data-mood="easy"] .menu__banner b { animation: drBreathe 3.2s steps(8) infinite; }
   .menu__side[data-mood="medium"] .menu__banner b { animation: drStamp .36s steps(3) both; }
-  .menu__side[data-mood="hard"] .menu__banner b { animation: drDash .4s steps(4) both, drJudder .5s steps(2) .4s infinite; }
+  .menu__side[data-mood="hard"] .menu__banner b { transform: skewX(-12deg); animation: drDash .4s steps(4) both, drJudder .5s steps(2) .4s infinite; }
   .menu__side[data-mood="vhard"] .menu__banner b { animation: drThud .5s steps(5) both; }
   .menu__side[data-mood="vhard"] { animation: drShake .3s steps(3) .45s; }
   .menu__side[data-mood="ultrakill"] .menu__banner b { animation: drGlitch .5s steps(2) infinite; }
@@ -924,7 +923,8 @@ html.rm .bh:not([hidden]), html.rm .dk:not([hidden]) { animation: none; }
   background: #000; border: 2px solid var(--dr-rim); border-radius: 0;
   color: var(--dr-rim);
 }
-.sett__x:hover, .sett__x:focus-visible { color: var(--dr-sel); border-color: var(--dr-sel); outline: none; }
+.sett__x:hover { color: var(--dr-sel); border-color: var(--dr-sel); }
+.sett__x:focus-visible { color: var(--dr-sel); border-color: var(--dr-sel); outline: 2px solid var(--dr-sel); outline-offset: 2px; }
 
 .sett__two-pane { display: flex; gap: 24px; min-height: 340px; }
 .sett__cats { flex: 0 0 248px; display: flex; flex-direction: column; gap: 8px; padding-top: 16px; }
@@ -1072,7 +1072,7 @@ html.rm .bh:not([hidden]), html.rm .dk:not([hidden]) { animation: none; }
 .inv__coins { padding-bottom: 8px; white-space: nowrap; color: #FF9E30; }
 /* Loadout strip: the four live equipment slots, always on top. */
 .inv__loadout { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 12px; }
-.inv__chip { display: inline-flex; align-items: center; gap: 8px; padding: 4px 8px; border: 2px solid #555; background: #0a0a0f; }
+.inv__chip { display: inline-flex; align-items: center; gap: 8px; padding: 4px 8px; border: 2px solid #666; background: #0a0a0f; }
 .inv__chipicon { flex: none; width: 32px; height: 32px; image-rendering: pixelated; }
 .inv__chip b { font-weight: normal; color: #ddd; }
 .inv__body { display: grid; grid-template-columns: 1fr; gap: 16px; padding: 16px 0; }
@@ -1096,7 +1096,7 @@ html.rm .bh:not([hidden]), html.rm .dk:not([hidden]) { animation: none; }
 .inv__gear.is-focus { color: #ff0; box-shadow: inset 0 0 0 2px #ff0; }
 .inv__gearicon { flex: none; width: 32px; height: 32px; image-rendering: pixelated; }
 .inv__gearname { min-width: 0; overflow-wrap: anywhere; }
-.inv__kind { flex: none; font-style: normal; font-size: 16px; line-height: 1; padding: 2px 4px; border: 1px solid #555; color: #aaa; }
+.inv__kind { flex: none; font-style: normal; font-size: 16px; line-height: 1; padding: 2px 4px; border: 1px solid #666; color: #aaa; }
 .inv__kind.k-melee { color: #e9d9a6; border-color: #e9d9a6; }
 .inv__kind.k-ranged { color: #8bd6ff; border-color: #8bd6ff; }
 .inv__kind.k-spell, .inv__kind.k-heal { color: #d49aff; border-color: #d49aff; }
@@ -1113,6 +1113,7 @@ html.rm .bh:not([hidden]), html.rm .dk:not([hidden]) { animation: none; }
   color: #ff0;
 }
 .inv__slot.is-focus { box-shadow: inset 2px 0 0 #FF3A1A; }
+.inv__slot:focus-visible, .inv__list li:focus-visible { outline: 2px solid #ff0; outline-offset: -2px; }
 .inv__list li.is-sel { box-shadow: inset 2px 0 0 #FF3A1A; }
 .inv__slot.is-focus > .inv__slotbody > b, .inv__spell.is-focus { color: #ff0; }
 .inv__hint { margin: 8px 0 0; color: #C0BCC8; }
@@ -1169,7 +1170,7 @@ html.neu-hints-off:not(.rm) .inv__list li.is-equipped span::after { content: '  
 .tphud.is-spend .tphud__delta { color: #ff8a7a; }
 .tphud__tier { color: #8A8598; }
 .tphud__acts { display: flex; gap: 8px; }
-.tphud__chip { position: relative; width: 48px; height: 56px; background: #0d0d12; border: 2px solid #444; }
+.tphud__chip { position: relative; width: 48px; height: 56px; background: #0d0d12; border: 2px solid #666; }
 .tphud__chip.is-off { opacity: .45; }
 .tphud__icon { position: absolute; left: 6px; top: 4px; width: 32px; height: 32px; image-rendering: pixelated; }
 .tphud__cd { position: absolute; left: 0; right: 0; bottom: 0; height: 0%; background: rgba(0, 0, 0, .78); }
@@ -1190,7 +1191,7 @@ html.neu-hints-off:not(.rm) .inv__list li.is-equipped span::after { content: '  
   -webkit-text-stroke: 2px #1b1030;
   animation: tphudBotHue 7s linear infinite, tphudBotSway 5.5s ease-in-out infinite; }
 .tphud.is-dock .tphud__hprow { display: flex; align-items: center; gap: 6px; position: absolute; left: 50%; bottom: 6px; transform: translateX(-50%); padding: 4px 10px; background: #000; border: 2px solid #E23B55; transition: opacity .15s linear; }
-.tphud.is-dock.is-clear .tphud__hprow { opacity: .25; }
+.tphud.is-dock.is-clear .tphud__hprow { opacity: .6; }
 html.rm .tphud.is-dock .tphud__hprow { transition: none; }
 .tphud__hl { min-width: 24px; }
 .tphud.is-dock .tphud__hp { display: flex; gap: 2px; }
@@ -1210,8 +1211,8 @@ html.rm .tphud.is-dock .tphud__hprow { transition: none; }
 }
 @keyframes tphudBotHue { from { background-position: 0 50%; } to { background-position: 200% 50%; } }
 @keyframes tphudBotSway { 0%, 100% { transform: rotateY(-38deg) rotateX(10deg); } 50% { transform: rotateY(38deg) rotateX(-10deg); } }
-html.rm .tphud.is-dock .tphud__tier[data-tier="bot"] { animation: none; transform: rotateY(-14deg) rotateX(4deg); }
-@media (prefers-reduced-motion: reduce) { .tphud.is-dock .tphud__tier[data-tier="bot"] { animation: none; transform: rotateY(-14deg) rotateX(4deg); } }
+html.rm .tphud.is-dock .tphud__tier[data-tier="bot"] { animation: none; transform: none; }
+@media (prefers-reduced-motion: reduce) { .tphud.is-dock .tphud__tier[data-tier="bot"] { animation: none; transform: none; } }
 @keyframes tphudHurt { 0%, 100% { transform: translate(0, 0); } 25% { transform: translate(-4px, 0); } 75% { transform: translate(4px, 0); } }
 /* Phone: one column, the stats as a row, a shorter list, so the whole menu
    including the description fits the phone screen without a scroll. */
@@ -1621,7 +1622,7 @@ html.rm .tphud__hp { animation: none !important; }
   margin: 0; padding: 0 16px 16px; color: #e4d8c0;
   font: 400 16px/1.25 "Pixelify Sans", monospace;
 }
-.photo__mark { color: #b01018; }
+.photo__mark { color: #E8404A; }
 @media (prefers-reduced-motion: reduce) {
   .photo, .photo * { animation: none !important; transition: none !important; }
 }
@@ -1775,7 +1776,7 @@ body.is-playing .rmnote .rmnote__b:focus::before { content: ''; position: absolu
   background: url(../img/act4/deltarune/tvtime/soul.png) 0 0 / 200% 100%; image-rendering: pixelated; left: 4px; visibility: hidden; }
 .shop .shop__row.is-sel::before { visibility: visible; }
 /* the soul and the yellow are the cursor; a second ring would be two cursors */
-.shop .shop__row:focus-visible { outline: none; }
+.shop .shop__row:focus-visible { outline: 2px solid var(--dr-sel); outline-offset: -2px; }
 .shop .shop__row.is-glow { color: var(--dr-gold); animation: none; }
 .shop .shop__row.is-glow.is-sel { color: var(--dr-sel); }
 .shop .shop__keys { font-size: 16px; color: var(--dr-hint); }
@@ -1947,14 +1948,14 @@ body:has(#confirmExit) .menu.is-console { visibility: hidden; }
 .sett__note:empty { display: none; }
 
 /* Merchant C strip: the console shell, live-combat rules (js/act4/rhythm.ts castPanel) */
-.cast-dock { position: fixed; inset: calc(24px / var(--cz, 1)) auto auto calc(20px / var(--cz, 1)); width: var(--console-w, 300px); z-index: 93; }
+.cast-dock { position: fixed; inset: calc(24px / var(--cz, 1)) auto auto calc(20px / var(--cz, 1)); width: var(--console-w, 300px); z-index: 92; }
 .cast-dock .cast-panel { max-height: none; }
 .cast-row { display: block; width: 100%; min-height: 44px; padding: 0 16px; border: 0; border-top: 1px solid rgba(244, 233, 216, 0.16);
   background: rgba(255, 255, 255, 0.03); color: var(--console-ink, #f4e9d8); font: 400 16px/44px var(--font, monospace); letter-spacing: 1px; text-align: left; cursor: pointer; }
 .cast-row:first-child { border-top: 0; }
 .cast-row.is-sel { background: rgba(255, 255, 255, 0.12); color: #fff; outline: 2px solid #fff; outline-offset: -4px; }
-.cast-row.is-dim { color: rgba(244, 233, 216, 0.4); }
-.cast-keys { margin: 8px 0 0; font: 400 14px/20px var(--font, monospace); color: var(--dr-hint, #b8a9c9); }
+.cast-row.is-dim { color: rgba(244, 233, 216, 0.6); }
+.cast-keys { margin: 8px 0 0; font: 400 16px/20px var(--font, monospace); color: var(--dr-hint, #b8a9c9); }
 .cast-dmg { position: absolute; z-index: 6; pointer-events: none; color: #FFE35A; font-family: var(--font, monospace); font-weight: 700;
   text-shadow: 2px 0 #0E0818, -2px 0 #0E0818, 0 2px #0E0818, 0 -2px #0E0818; animation: cast-rise .9s steps(6) both; }
 @keyframes cast-rise { from { transform: translateY(0); opacity: 1; } 70% { opacity: 1; } to { transform: translateY(-28px); opacity: 0; } }
