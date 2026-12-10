@@ -856,6 +856,16 @@
       P(656 + fi * 4, -16, 4, 240, fi < 8 ? '#22212C' : '#16151D');
     }
     P.a(1);
+    /* worn main line through the alley-square mouth (rows 6-8): the route
+       reads by wear + width, not by a gate — darker setts on the alley side
+       bleeding into paler square flags, feathered at both ends */
+    for (var wi = 0; wi < 16; wi++) {
+      var wa = 0.45 * (1 - Math.abs(656 + wi * 4 - 688) / 36);
+      if (wa <= 0) continue;
+      P.a(wa);
+      P(656 + wi * 4, 100, 4, 40, wi < 8 ? '#17161F' : '#23222C');
+    }
+    P.a(1);
     /* the alley's south wall, under its last two rows (the street has its parapet) */
     P(400, 192, 288, 32, '#0C0C0E');
 
