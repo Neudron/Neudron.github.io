@@ -616,6 +616,18 @@
   });
 })();
 
+/* Direct room link: ?room=b2_blocks opens that walking room on load (LAN review of one scene). */
+(function directRoom() {
+  var m = /[?&]room=([a-z]\d_[a-z0-9_]+)(?:&|$)/.exec(location.search);
+  if (!m) return;
+  window.addEventListener('load', function () {
+    setTimeout(function () {
+      var E = (window as any).NEU && (window as any).NEU.engine;
+      if (E && E.enter) E.enter(m[1]);
+    }, 300);
+  });
+})();
+
 /* Direct link support: ?console=1 or ?deck=1 opens the console directly on load. */
 (function directConsole() {
   if (!/[?&](?:deck|console)=1(?:&|$)/.test(location.search)) return;
