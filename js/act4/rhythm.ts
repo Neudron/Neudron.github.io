@@ -310,7 +310,9 @@
   /* Bot tier plays your notes for you, through the same hitLane() a key press uses */
   function botplay() { return tierIndex() === 0; }
   function approachS(round, tier) {
-    return Math.max(MIN_APPROACH, APPROACH_S[tier] * SONG_APPROACH[Math.min(round, SONG_APPROACH.length - 1)]);
+    var ti = Math.max(0, Math.min(APPROACH_S.length - 1, tier | 0 || 0));
+    var ri = Math.max(0, Math.min(SONG_APPROACH.length - 1, round | 0 || 0));
+    return Math.max(MIN_APPROACH, APPROACH_S[ti] * SONG_APPROACH[ri]);
   }
   function loadChart() {
     var c = MSC.chartForSong(round, tierIndex(), getSeed());
