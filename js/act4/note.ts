@@ -335,9 +335,11 @@
     if (!live) return;
     step((dtMs || 0) / 1000);
   }
+  var openedBy = null;   /* the key that opened us (Escape closing the desk lines) must not close us */
   function open() {
     ensure();
     if (live) return true;
+    openedBy = window.event || null;
     motion();
     fitScale();
     live = true;
@@ -367,7 +369,7 @@
   }
   function onKey(e) {
     var routed, k, down;
-    if (!live) return;
+    if (!live || e === openedBy) return;
     routed = (NEU.keys && NEU.keys.route) ? NEU.keys.route(e.key, {}) : { to: e.key, swallow: false };
     if (routed.swallow) return;
     k = routed.to;

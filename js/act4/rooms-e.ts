@@ -295,7 +295,7 @@
           NEU.talkWatch(function (idx) {
             if (idx < 0) {
               NEU.talkUnwatch();
-              if (NEU.note && NEU.note.open && (!NEU.engine || NEU.engine.room === 'e5_dad')) NEU.note.open();
+              if (NEU.note && NEU.note.open && (!NEU.engine || (NEU.engine.running && NEU.engine.room === 'e5_dad'))) NEU.note.open();   /* leave() keeps the room id */
             }
           });
         } else if (NEU.note && NEU.note.open) NEU.note.open();
