@@ -525,12 +525,13 @@
   }
   /* cause: 'natural' (authored end reached and the last window resolved) or 'overcharge' (500% style).
      Either way the current song only clears, once, and the terminal state is the same. */
+  var practice = false;
   function clearSong(cause) {
     if (songDone || !running) return false;
     songDone = { song: round, cause: cause === 'overcharge' ? 'overcharge' : 'natural', at: performance.now() };
     /* persist before anything can be interrupted: reload resumes the first uncleared required song.
-       Only an in-order clear writes: a song opened ahead of progress is practice and writes nothing */
-    var inOrder = round === clearedCount();
+       A song a link opened ahead of progress is practice and writes nothing */
+    var inOrder = !practice;
     if (round < 3 && inOrder && NEU.merchantRewards) NEU.merchantRewards.markSongCleared(round);
     /* the encore: a scored clear settles the receipt once; FREE PLAY writes nothing */
     if (round === 3 && NEU.merchantRewards) {
@@ -3515,6 +3516,8 @@
     if (msg) { msg.hidden = true; placeMsg(false); }
     layout();
     var first = opts && typeof opts.song === 'number' ? opts.song : clearedCount();
+    /* a link that opens past progress is practice until this stall closes */
+    practice = first > clearedCount() && first < 3;
     playMode = opts && opts.mode === 'free' && first === 3 ? 'free' : 'score';
     S.paused = false; releaseTransport();
     won = false;
