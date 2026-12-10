@@ -628,9 +628,10 @@
       var solved = flagged('solved:b6_dark');
       var lt = room.light && d.api ? room.light(d.api) : null;
       var es = d.api && d.api.ents ? d.api.ents() : [], lights = [], j;
-      if (lt) lights.push({ x: lt.x, y: lt.y });
+      /* every light in world px: the torch already is, lanterns are cells */
+      if (lt) lights.push({ x: lt.x, y: lt.y - 8 });
       for (j = 0; j < es.length; j++)
-        if (es[j].lantern && es[j].lit) lights.push({ x: es[j].x, y: es[j].y });
+        if (es[j].lantern && es[j].lit) lights.push({ x: (es[j].x + 0.5) * T, y: (es[j].y + 1) * T - 8 });
       if (!lights.length && !solved) return;
       var rad = solved ? 100000 : ((room.dark && room.dark(d.api)) || 72) * 0.7 + 12;
       for (var i = 0; i < eyes.length; i++) {
@@ -640,7 +641,7 @@
         if (!solved) {
           var near = false;
           for (j = 0; j < lights.length; j++) {
-            var lx = (lights[j].x + 0.5) * T, ly = (lights[j].y + 1) * T - 8;
+            var lx = lights[j].x, ly = lights[j].y;
             if (Math.abs(ex - lx) <= rad && Math.abs(ey - ly) <= rad) { near = true; break; }
           }
           if (!near) continue;

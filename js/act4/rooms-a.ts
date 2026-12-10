@@ -1487,6 +1487,7 @@
     }
     /* the torch leaves the wall when it leaves the room with you —
        it was solid so it could be found by touch in the dark */
+    b6ents = es;   /* R respawns the room's ents: the onEnter snapshot is stale */
     var ts = b6TorchEnts();
     for (i = 0; i < ts.length; i++) ts[i].dead = true;
     b6carry = true;
