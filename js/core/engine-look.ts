@@ -122,6 +122,7 @@
     castle: { floor: 'flag',    ambient: 0.74, night: '#06040C', weather: 'dust',    warm: '#FFC873' },
     city:   { floor: 'cobble',  ambient: 0.78, night: '#04050C', weather: 'drizzle', warm: '#FFB45E' },
     home:   { floor: 'plank',   ambient: 0.86, night: '#050506', weather: 'dust',    warm: '#F3D2A8' },
+    dad:    { floor: 'plank',   ambient: 0.35, night: '#0A0908', weather: 'dust',    warm: '#E8C890' },
     prize:  { floor: 'checker', ambient: 0.84, night: '#06040D', weather: 'sparkle', warm: '#D9B8FF' },
     storm:  { floor: 'wet',     ambient: 0.62, night: '#02030B', weather: 'storm',   warm: '#BFD3FF' },
     savanna:{ floor: 'sand',    ambient: 0.82, night: '#08070A', weather: null,      warm: '#FFE2A0' },
@@ -135,6 +136,7 @@
   var SURROUND = {
     woods: ['#05080B', '#0A1216', '#101C20'], castle: ['#38313D', '#524653', '#756477'],
     city: ['#343440', '#4C4A58', '#77717B'], home: ['#493A36', '#6B514A', '#9A7667'],
+    dad: ['#4A423C', '#6B6158', '#9A8F84'],
     savanna: ['#59452D', '#84643A', '#B58A4B'], exo: ['#26303C', '#3F4C5C', '#647487']
   };
   function surroundTile(name, level) {

@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var NEU = window.NEU = window.NEU || {};
-  var kinds = {}, enabled = { woods: 1, castle: 1 }, active = null;
+  var kinds = {}, enabled = { woods: 1, castle: 1, city: 1, home: 1, dad: 1 }, active = null;
   var waterAt = { x: 0.5, y: 0.7 };   /* splash point, in screen fractions */
   function kind(name, def) { kinds[name] = def; return def; }
   function get(name) { return kinds[name] || null; }

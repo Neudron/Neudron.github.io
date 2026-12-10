@@ -847,6 +847,15 @@
     paintD1(clipTo(P, 0, 16, 0, 400));
     paintD2(clipTo(P, 384, 32, 400, 688));
     paintD3(clipTo(P, 672, 0, 688, 1072));
+    /* feather the alley-square seam: each clip ends at x=688 in its own
+       ground tone, so wash a stepped alpha band across the join instead */
+    for (var fi = 0; fi < 16; fi++) {
+      var fa = 0.5 * (1 - Math.abs(658 + fi * 4 - 688) / 34);
+      if (fa <= 0) continue;
+      P.a(fa);
+      P(656 + fi * 4, -16, 4, 240, fi < 8 ? '#22212C' : '#16151D');
+    }
+    P.a(1);
     /* the alley-square seam: three drawn steps on its two cells */
     var cols = ['#4A4458', '#3A3448', '#2E2A3A'];
     for (var i = 0; i < 3; i++) P(672 + i * 11, 112 + i * 5, 11, 16 - i * 5, cols[i]);
