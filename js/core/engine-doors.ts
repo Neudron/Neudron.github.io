@@ -994,6 +994,103 @@
     crackle: 1
   });
 
+  /* ── double ────────────────────────────────────────────────────────
+     Bronze double doors: two slabs part from the centre seam as you
+     come near (nl 0/1/2 widens the lit gap), light spilling between
+     them. Built for the long hall south of the antechapel. */
+  style('double', 'twin bronze slabs in a stone frame: they slide apart from the centre seam as you near, widening a lit crack',
+  {
+    draw: function (o, open, nl, C) {
+      var fr = doorFrame(C), w = C.ts === 'home' ? ['#3A3036', '#55464C', '#706066', '#8E7C80'] : WOOD;
+      var gap = open ? [0, 3, 6][nl] : 0;
+      var sl = Math.floor((10 - gap) / 2), sr = 10 - gap - sl;
+      var k;
+      if (o === 'F') {
+        R(OUT, -8, -24, 16, 24);
+        R(fr[1], -7, -23, 14, 23); R(fr[2], -7, -23, 14, 1); R(fr[2], -7, -23, 1, 23); R(fr[0], 6, -22, 1, 22);
+        R(OUT, -2, -25, 4, 3); R(open ? GOLD[2] : fr[3], -1, -24, 2, 2);
+        R(OUT, -6, -20, 12, 20);
+        if (open) {
+          R(C.L[1], -5, -19, 10, 19); R(C.L[2], -4, -17, 8, 17); R(C.L[3], -3, -14, 6, 14); R(C.L[4], -2, -10, 4, 10);
+          if (gap) R(C.L[4], -Math.floor(gap / 2), -19, gap, 19);
+        } else R(COLD[0], -5, -19, 10, 19);
+        /* left slab, right slab: bronze with iron straps; the seam edges catch the light */
+        R(GOLD[1], -5, -19, sl, 19); R(GOLD[1], 5 - sr, -19, sr, 19);
+        for (k = 2; k < sl; k += 3) R(GOLD[0], -5 + k, -19, 1, 19);
+        for (k = 2; k < sr; k += 3) R(GOLD[0], 5 - sr + k, -19, 1, 19);
+        R(GOLD[2], -5, -19, sl, 1); R(GOLD[2], 5 - sr, -19, sr, 1);
+        R(GOLD[3], -1 - Math.floor(gap / 2) + (gap ? 0 : 0), -19, 1, 19); R(GOLD[3], Math.floor(gap / 2), -19, 1, 19);
+        R(IRON[1], -5, -16, sl, 2); R(IRON[1], 5 - sr, -16, sr, 2);
+        R(IRON[1], -5, -6, sl, 2); R(IRON[1], 5 - sr, -6, sr, 2);
+        /* the seam hardware: two ring handles meeting at the centre */
+        R(OUT, -3, -12, 2, 4); R(GOLD[1], -2, -11, 1, 2);
+        R(OUT, 1, -12, 2, 4); R(GOLD[1], 1, -11, 1, 2);
+        R(OUT, -5, -19, 2, 1); R(OUT, 3, -19, 2, 1); D(OUT, -5, -18); D(OUT, 4, -18);
+        R(fr[3], -7, -1, 3, 1); R(fr[3], 4, -1, 3, 1);
+        if (!open) {
+          R(OUT, -8, -12, 16, 4); R(IRON[1], -7, -11, 14, 2); R(IRON[2], -7, -11, 14, 1);
+          D(IRON[3], -6, -11); D(IRON[3], 5, -11);
+          padlock(-2, -14);
+        }
+      } else if (o === 'E') {
+        R(OUT, -8, -23, 16, 23);
+        if (open) {
+          R(C.L[0], -8, -20, 12, 8);
+          R(C.L[1], -8, -12, 12, 12); R(C.L[2], -8, -11, 9, 10); R(C.L[3], -8, -10, 5, 8); R(C.L[4], -8, -9, 2, 6);
+          if (gap) R(C.L[4], -4 - Math.floor(gap / 2), -12, gap, 12);
+        } else { R(COLD[0], -8, -20, 12, 20); R(VOID, -8, -12, 6, 10); }
+        R(fr[1], -8, -23, 12, 3); R(fr[2], -8, -23, 12, 1);
+        R(OUT, 3, -24, 5, 24); R(fr[1], 4, -23, 3, 23); R(fr[3], 4, -23, 1, 23); R(fr[2], 4, -23, 3, 1);
+        R(C.cap, -8, -2, 11, 2); R(C.rim, -8, -2, 11, 1);
+        /* the two slabs edge-on, parted by the lit gap */
+        R(GOLD[1], -2 - Math.floor(gap / 2), -20, 2, 18); R(GOLD[1], Math.floor(gap / 2), -20, 2, 18);
+        if (!open) { chain(-7, -18, 2, -4); padlock(-2, -15); }
+      } else {
+        /* B: jambs, sill, and the slabs parting over the threshold */
+        R(OUT, -8, -16, 16, 16);
+        if (open) { R(C.L[1], -5, -14, 10, 14); R(C.L[2], -5, -10, 10, 10); R(C.L[3], -4, -6, 8, 6); R(C.L[4], -3, -3, 6, 3);
+          if (gap) R(C.L[4], -Math.floor(gap / 2), -14, gap, 14); }
+        else R(COLD[0], -5, -14, 10, 14);
+        R(fr[1], -8, -22, 3, 22); R(fr[3], -8, -22, 3, 1); R(fr[2], -6, -22, 1, 22);
+        R(fr[1], 5, -22, 3, 22); R(fr[3], 5, -22, 3, 1); R(fr[2], 5, -22, 1, 22);
+        R(C.st[3], -5, -22, 10, 1); R(C.st[2], -5, -21, 10, 1);
+        /* taller bronze slabs, parting at the centre seam */
+        R(OUT, -5, -20, sl, 13); R(GOLD[1], -5, -20, sl, 13);
+        R(OUT, 5 - sr, -20, sr, 13); R(GOLD[1], 5 - sr, -20, sr, 13);
+        R(GOLD[2], -5, -20, sl, 1); R(GOLD[2], 5 - sr, -20, sr, 1);
+        R(GOLD[3], -1, -20, 1, 13); R(GOLD[3], 0, -20, 1, 13);
+        R(GOLD[0], -5, -14, sl, 1); R(GOLD[0], 5 - sr, -14, sr, 1);
+        R(IRON[1], -5, -17, sl, 2); R(IRON[1], 5 - sr, -17, sr, 2);
+        for (k = 3; k < sl; k += 3) R(GOLD[0], -5 + k, -20, 1, 13);
+        for (k = 3; k < sr; k += 3) R(GOLD[0], 5 - sr + k, -20, 1, 13);
+        D(IRON[3], -4, -16); if (sr > 2) D(IRON[3], 5 - sr + 1, -16);
+        R(OUT, -7, -22, 14, 6); R(VELV[1], -6, -21, 12, 4); R(VELV[2], -5, -20, 10, 2);
+        for (k = -6; k < 6; k += 2) D(open ? GOLD[2] : DULL[1], k, -18);
+        if (!open) { R(OUT, -7, -10, 14, 3); R(IRON[2], -6, -9, 12, 1); padlock(-2, -12); }
+      }
+    },
+    glow: function (o, open, nl, C) {
+      if (!open) {
+        A(0.6);
+        if (o === 'F') R(COLD[2], -5, -1, 10, 1); else if (o === 'B') R(COLD[2], -5, -14, 10, 1); else R(COLD[2], 3, -12, 1, 10);
+        A(1); return;
+      }
+      var gap = [0, 3, 6][nl];
+      if (o === 'F') {
+        if (nl === 0) { A(0.7); R(C.L[3], -5, -1, 10, 1); A(1); spill(o, C.L[3], 0, 8, 3, 0.35); return; }
+        A(0.45); R(C.L[4], -Math.floor(gap / 2), -19, gap, 19); A(1);
+        spill(o, C.L[3], 0, gap + 2, 6 + 4 * nl, 0.5);
+      } else if (o === 'E') {
+        A(0.35); R(C.L[4], -8, -11, 10, 9); A(1);
+        spill(o, C.L[3], -6, nl === 0 ? 4 : 8, nl === 0 ? 3 : 6 + 4 * nl, 0.5);
+      } else {
+        if (nl === 0) { A(0.35); R(C.L[4], -5, -12, 10, 12); A(1); spill(o, C.L[3], 0, nl === 0 ? 6 : 8, nl === 0 ? 3 : 4 + 3 * nl, 0.45); return; }
+        A(0.4); R(C.L[4], -Math.floor(gap / 2), -14, gap, 14); A(1);
+        spill(o, C.L[3], 0, gap + 2, 4 + 4 * nl, 0.45);
+      }
+    },
+    motes: 1
+  });
   var ALIAS = { trapdoor: 'hatch', cave: 'tunnel', hedge: 'tunnel', doorway: 'arch', portcullis: 'gate', stage: 'curtain',
                 painting: 'frame', tear: 'rift', ladder: 'hatch', steps: 'stairs', stair: 'stairs' };
   var VARIANT = { cave: 'rock' };
@@ -1006,8 +1103,9 @@
     'a_woods>b7_altar': { style: 'tunnel' },           /* "not swept in a long time" */
     'b1_throne>a_woods': { style: 'door' },            /* the castle's front door */
     'b7_altar>a_woods': { style: 'tunnel' },           /* back out to the woods */
-    'b7_altar>b8_arena': { style: 'hatch', via: 'fall' },
-    'b8_arena>b7_altar': { style: 'arch' },
+    'b7_altar>b8_hall': { style: 'double' },
+    'b8_hall>b8_arena': { style: 'double' },
+    'b8_arena>b8_hall': { style: 'double' },
     'd_city>b7_altar': { style: 'portal', tint: '#FF8A3A' },   /* the fire door, from the other side */
     'd_city>h3_trip': { style: 'portal', tint: '#FF6BD6' },    /* "a door painted on the street" */
     'h3_trip>d1_street': { style: 'portal', tint: '#FF6BD6' },

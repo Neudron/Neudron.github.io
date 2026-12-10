@@ -141,30 +141,30 @@
   var resets = {};
   var HINTS = {
     b2_blocks: [
-      ['the loose block is a decoy. it only stops things.',
-       'move the lane stones one push at a time, and keep the decoy out of the corners.'],
-      ['a stone in a corner stays there for good. count the walls before every push.',
-       'the lane stones have to go up and across, not straight up.']],
+      ['the stone only travels one cell per push. stand behind it, away from the plate.',
+       'east first, round the second pillar cluster, then north. count the walls before every push.'],
+      ['a stone in a corner stays there for good.',
+       'the plate is on the dais. the road there bends twice.'] ],
     b3_braziers: [
       ['the plaque and the lectern are both true, and neither is the whole order.',
        'put the two together and see which place is still empty.'],
-      ['start from the brazier the plaque says comes before another.',
-       'the fourth one hangs off the first. the rest falls in around them.']],
+      ['work out which brazier must come first, then which must come last.',
+       'start from the fire that must come before another, then follow the chain.'] ],
     b4_ice: [
-      ['the mouse is slow: it takes one step for every three of yours.',
-       'it scurries straight away from you, and it runs along whatever is in the way.'],
-      ['stand on the far side of the mouse from the cheese, and walk towards it.',
-       'it cannot leave the ice. drive it through the channels at the top and the bottom.']],
+      ['the bells ring highest first: northmost, west before east.',
+       'a wrong step silences every bell and starts the count again.'],
+      ['the lectern by the west door says the order plainly.',
+       'mind the ice: it slides you off the line you want.'] ],
     b5_two: [
-      ['the mirror holds a plate. you hold the other one.',
-       'press ' + (NEU.keys ? NEU.keys.label('z') : 'z') + ' on the mirror until it looks at a plate, then stand on the opposite plate.'],
-      ['if the mirror looks east, you stand west. if it looks west, you stand east.',
-       'turned away means it is holding nothing.']],
+      ['something in this gallery is the key. it is lying around somewhere.',
+       'look where the pillar shadows hide the floor.'],
+      ['the keyhole by the east door wants brass, not strength.',
+       'check the north-east bay, behind the pillars.'] ],
     b6_dark: [
       ['the dark is the wall. take the torch so the light walks with you.',
-       'put the torch in the cresset in the middle of the cross.'],
-      ['you have carried a light like this before. the bracket is by the west door.',
-       'the socket is the scorched stone in the centre.']]
+       'seat it in the cresset where the ways meet, in the middle.'],
+      ['the bracket is by the west door. the socket is the scorched stone in the centre.',
+       'light the lanterns you find; the dark gives back a little at a time.'] ]
   };
   function resetHint(room) {
     var k = resets[room] = (resets[room] || 0) + 1;
@@ -675,7 +675,37 @@
      row for window light (`shafts`), and `castleprop`s with a `v`.
      Logic-bearing things keep their engine kind and only carry a `skin`.
      Every castle room has a TWO-row north wall: the second row is the
-     wall's face, tall enough to hang a window on. */
+     wall's face, tall enough to hang a window on.
+
+     REWORKED from zero (t3/scal-room-rework): every room rebuilt bigger
+     on a parametric grid, every puzzle reimagined. The push-block
+     mechanic lives in b2 ONLY. Room ids, spawn names and the
+     solved:b2..b6 flag chain are unchanged, so old saves and the dev
+     chain walk the same road. No forced text: nothing says anything on
+     enter or on solve; signs, plaques and NPCs answer when pressed. */
+  function grid(w, h, fn) {
+    var rows = [], x, y;
+    for (y = 0; y < h; y++) {
+      var row = '';
+      for (x = 0; x < w; x++) {
+        var ch = (x === 0 || y === 0 || x === w - 1 || y === h - 1) ? '#' : '.';
+        var o = fn ? fn(x, y) : null;
+        if (o) ch = o;
+        row += ch;
+      }
+      rows.push(row);
+    }
+    return rows.join('\n');
+  }
+  function atSet(list, ch) {
+    var m = {};
+    for (var i = 0; i < list.length; i++) m[list[i][0] + ',' + list[i][1]] = ch;
+    return function (x, y) { return m[x + ',' + y] || null; };
+  }
+  function both(a, b) { return function (x, y) { return a(x, y) || b(x, y); }; }
+  function band(x0, x1, y) { return function (x, yy) { return (yy === y && x >= x0 && x <= x1) ? '|' : null; }; }
+  function vband(y0, y1, x) { return function (xx, y) { return (xx === x && y >= y0 && y <= y1) ? '|' : null; }; }
+
   function Q(v, x, y, extra?) {
     var e = { t: 'castleprop', v: v, x: x, y: y };
     for (var k in extra || {}) e[k] = extra[k];
@@ -689,14 +719,13 @@
     for (var i = 0; i + 1 < xy.length; i += 2) out.push(Q('column', xy[i], xy[i + 1], extra));
     return out;
   }
-  /* Flavour-only inspectables (R1/R4). Each has its own line and a castle
+  /* Flavour-only inspectables. Each has its own line and a castle
      skin from look-castle.js. None owns an item, a flag or a door, and
      none is solid: the castle's one-cell corridors must stay walkable. */
   function inspect(v, x, y, lines) {
-    /* `look` is the engine's figure key; `skin` is the castle's art. */
     return { t: 'npc', textlessCue: 'eyes', skin: v, look: v === 'statue' ? 'stone' : v, x: x, y: y, lines: lines };
   }
-  /* R5: something you notice by knocking. The first look spends the flag
+  /* Something you notice by knocking. The first look spends the flag
      and says what is there; later looks are shorter and quieter. */
   function hollow(x, y, key, found, after) {
     return { t: 'npc', skin: 'statue', look: 'stone', x: x, y: y, secret: key,
@@ -709,19 +738,10 @@
   }
 
   /* ══ B1 — the throne room ════════════════════════════════════════
-     The lie is here, and so is the evidence against it.
-
-     LAYOUT. A nave, deliberately too big for one person: you come in
-     through the arch in the south wall onto a crimson runner that runs
-     the whole length of the hall to a raised dais. Five columns a side.
-     Three windows of moonlight — a rose window over the dais and a lancet
-     either side — throw shafts down the hall; candelabras burn on the
-     dais corners. On the dais, TWO thrones. The second one is never
-     pointed at, but the dust in this room has one line of footprints in
-     it, and it leads to that throne, not to hers. The door she means is
-     in the east wall, between the columns, and it stays shut until she
-     has finished talking. */
-  /* the soot between the thrones: a zero is cut under it. Only the grave nova burns it clean, once. */
+     Bigger nave, same lie and evidence: two thrones on the dais, the
+     soot between them, the witch by the first throne, and the east
+     door locked from her side until she has been asked. Nothing is
+     said on entry; everything here is pressed for. */
   function throneZero(c) {
     if (c.flagged('throne_zero')) { say(c, ['a 0, cut into the stone. older than the thrones.']); return; }
     if (!c.has('nova')) { say(c, ['the stone between the thrones is scorched black.', 'whatever burned here burned hot.']); return; }
@@ -731,31 +751,20 @@
   }
   E.register('b1_throne', {
     tileset: 'castle',
-    tiles: [
-      '#######################',
-      '#######################',
-      '#.....DDDDDDDDDDD.....#',
-      '#.|...DDDDDDDDDDD...|.#',
-      '#.....dddd___dddd.....#',
-      '#.|.......___.......|.#',
-      '#.........___.........#',
-      '#.|.......___.......|.#',
-      '#.........___.........#',
-      '#.|.......___.......|.#',
-      '#.........___.........#',
-      '#.|.......___.......|.#',
-      '#.........___.........#',
-      '#######################'
-    ].join('\n'),
-    shafts: [[4, 90, 16, 0.32], [18, 90, 16, -0.32], [11, 110, 26, 0]],
+    tiles: grid(29, 17, function (x, y) {
+      if (y >= 2 && y <= 4 && x >= 8 && x <= 20) return 'D';
+      if (y === 5 && x >= 8 && x <= 20 && (x < 11 || x > 17)) return 'd';
+      if (x >= 13 && x <= 15 && y >= 5 && y <= 15) return '_';
+      if (x === 4 || x === 24) return (y === 3 || y === 6 || y === 9 || y === 12) ? '|' : null;
+      return null;
+    }),
+    shafts: [[6, 90, 18, 0.3], [22, 90, 18, -0.3], [14, 110, 26, 0]],
     shade: 0.55,
-    spawns: { south: { x: 11, y: 12, face: 'up' }, north: { x: 21, y: 8, face: 'left' } },
-    entities: castleLook(14).concat([
-      { t: 'exit', x: 11, y: 13, to: 'a_woods', spawn: 'castle', style: 'arch' } as any,
-      Q('throne', 9, 2, { solid: true }),
-      /* the second throne. never pointed at — but it is a seat:
-         interact sits, any move key stands. */
-      { t: 'npc', x: 13, y: 2, colour: '#3A2140', look: 'throne', skin: 'throne2', solid: true,
+    spawns: { south: { x: 14, y: 15, face: 'up' }, north: { x: 27, y: 8, face: 'left' } },
+    entities: castleLook(17).concat([
+      { t: 'exit', x: 14, y: 16, to: 'a_woods', spawn: 'castle', style: 'arch' } as any,
+      Q('throne', 12, 2, { solid: true }),
+      { t: 'npc', x: 16, y: 2, colour: '#3A2140', look: 'throne', skin: 'throne2', solid: true,
         lines: function (s) {
           return s.flagged('witch_met')
             ? ['the second throne has been sat in. she is not a good guest.',
@@ -766,40 +775,35 @@
         run: function (c) {
           var es = c.ents(), self = null, i;
           for (i = 0; i < es.length; i++)
-            if (es[i].t === 'npc' && es[i].x === 13 && es[i].y === 2) self = es[i];
-          if (!self || !c.sit(self)) return;      /* already seated: stands up */
+            if (es[i].t === 'npc' && es[i].x === 16 && es[i].y === 2) self = es[i];
+          if (!self || !c.sit(self)) return;
           if (!c.flagged('throne2_sit')) c.say(self.lines(c), 'narr');
           if (NEU.save) NEU.save.flag('throne2_sit', 1);
         } },
-      { t: 'npc', x: 11, y: 1, colour: '#2A2030', look: 'inscription', skin: 'scorch', run: throneZero } as any,
-      { t: 'npc', x: 9, y: 3, colour: '#C2405F', key: 'witch', skin: 'witchcast', solid: true,
+      { t: 'npc', x: 14, y: 2, colour: '#2A2030', look: 'inscription', skin: 'scorch', run: throneZero } as any,
+      { t: 'npc', x: 12, y: 4, colour: '#C2405F', key: 'witch', skin: 'witchcast', solid: true,
         lines: ['...'],
         run: function (c) { witchTalk(c); } } as any,
-      { t: 'exit', x: 22, y: 8, to: 'b2_blocks', spawn: 'west', locked: 'witch_met', style: 'door', via: 'door',
+      { t: 'exit', x: 28, y: 8, to: 'b2_blocks', spawn: 'west', locked: 'witch_met', style: 'door', via: 'door',
         lines: ['a heavy door, and it is locked from her side.',
                 'she has not told you about it yet. go and be told.'] } as any,
-      Q('candelabra', 6, 3, { solid: true }), Q('candelabra', 16, 3, { solid: true }),
-      Q('sconce', 7, 1), Q('sconce', 15, 1),
-      Q('armour', 1, 12, { solid: true }), Q('armour', 21, 12, { solid: true }),
-      Q('glow', 4, 5, { r: 50 }), Q('glow', 18, 5, { r: 50 }), Q('glow', 11, 7, { r: 64 }),
-      Q('glow', 11, 3, { r: 54, col: '#FFC873', g: 0.08 }), Q('glow', 11, 10, { r: 50, col: '#FFC873', g: 0.05 }),
-      Q('glow', 19, 7, { r: 46, col: '#9A7AE0', g: 0.07 }),
-      Q('statue', 5, 4, { solid: true }), Q('statue', 17, 4, { solid: true }),
-      Q('urn', 4, 11, { solid: true }), Q('urn', 18, 11, { solid: true }),
-      Q('bones', 3, 10), Q('rubble', 20, 10),
-      Q('candles', 7, 12, { solid: true }), Q('candles', 15, 12, { solid: true, seed: 1 }),
-      Q('candles', 4, 12, { solid: true, seed: 2 }), Q('candles', 18, 12, { solid: true, seed: 3 }),
-      inspect('banner', 6, 8, ['a banner. the crest is a teapot.',
+      Q('candelabra', 9, 3, { solid: true }), Q('candelabra', 19, 3, { solid: true }),
+      Q('sconce', 10, 1), Q('sconce', 18, 1),
+      Q('armour', 2, 14, { solid: true }), Q('armour', 26, 14, { solid: true }),
+      Q('glow', 6, 6, { r: 50 }), Q('glow', 22, 6, { r: 50 }), Q('glow', 14, 9, { r: 64 }), Q('glow', 14, 4, { r: 54, col: '#FFC873', g: 0.08 }),
+      Q('statue', 7, 5, { solid: true }), Q('statue', 21, 5, { solid: true }),
+      Q('urn', 5, 13, { solid: true }), Q('urn', 23, 13, { solid: true }),
+      Q('bones', 4, 12), Q('rubble', 24, 12),
+      Q('candles', 10, 14, { solid: true }), Q('candles', 18, 14, { solid: true, seed: 1 }),
+      inspect('banner', 8, 10, ['a banner. the crest is a teapot.',
                                 'nobody in the castle will explain the teapot.']),
-      inspect('bookshelf', 17, 8, ['a shelf: "Proper Grave Care", "Proper Grave Care, Again",',
+      inspect('bookshelf', 21, 10, ['a shelf: "Proper Grave Care", "Proper Grave Care, Again",',
                                     '"Proper Grave Care: The Earlier Years".',
                                     'the castle takes its graves seriously.']),
-      inspect('statue', 8, 10, ['a stone knight with a point-down sword.',
+      inspect('statue', 11, 12, ['a stone knight with a point-down sword.',
                                  'the nose is polished. somebody has been asking it for luck for a very long time.'])
-    ]).concat(columns([2, 3, 2, 5, 2, 7, 2, 9, 2, 11, 20, 3, 20, 5, 20, 7, 20, 9, 20, 11])),
+    ]).concat(columns([4, 3, 24, 3, 4, 6, 24, 6, 4, 9, 24, 9, 4, 12, 24, 12])),
     castFx: function () { return castState(); },
-    /* the east door while the cast runs: shut with its padlock to 1700,
-       shaken to 2000, then open in three steps (the flag lands at 2500) */
     doorCtx: function (d, e) {
       d.padlockOff = false; d.jx = 0; d.step = undefined;
       if (!cast || e.locked !== 'witch_met') return;
@@ -814,11 +818,7 @@
         d.step = Math.min(2, Math.floor((t - CAST_T.open) / 150));
       }
     },
-    onEnter: function (c) {
-      cast = null;
-      if (c.flagged('witch_met')) return;
-      say(c, ['the room is much too big for one person.']);
-    }
+    onEnter: function () { cast = null; }
   } as any);
 
   var witchLines = [
@@ -829,34 +829,20 @@
     ["solve them and i will deal with the rest. go on.", 'witch']
   ];
 
-  /* ── the door she opens herself ──────────────────────────────────
-     Her last line used to flip witch_met the same frame, so the east
-     door opened because a dialogue box closed. Now the talk only gets
-     her started: she raises her hands (the witchcast skin draws the
-     wind-up), a hex bolt crosses the nave, and witch_met lands where it
-     hits the door — about 2.7 s of real time. castFx() feeds the
-     castlefx layer; the sigil on the floor is the lock she breaks. */
+  /* ── the door she opens herself ─────────────────────────────────── */
   var cast = null;
-  /* beats in ms of real time from the cast's start (Date.now, not timers):
-     0 busy, 300 rings + rising tone, 1000 thrust, 1700 impact, 2100 door
-     steps open, 2500 witch_met, 2700 busy off. Reduced motion: the same
-     beats in 800 ms, no pan, no shake. */
   var CAST_T = { fly: 1000, hit: 1700, open: 2100, met: 2500, done: 2700 };
   var CAST_FAST = 800;
 
   function castNow() {
     return (Date.now() - cast.t0) * (cast.fast ? CAST_T.done / CAST_FAST : 1);
   }
-
   function castState() {
     if (!cast) return null;
     var t = castNow();
     return { t: t, phase: t < CAST_T.fly ? 'wind' : t < CAST_T.hit ? 'fly' : t < CAST_T.met ? 'hit' : 'done' };
   }
-
-  /* the bolt's target: the east door's padlock, in world px */
-  var BOLT_TO = { x: 22 * 16 - 4, y: 8 * 16 + 8 };
-
+  var BOLT_TO = { x: 28 * 16 - 4, y: 8 * 16 + 8 };
   function castTick() {
     if (!cast) return;
     var c = cast.c, t = castNow();
@@ -868,7 +854,6 @@
       cast.thrust = 1;
       if (NEU.sfx && NEU.sfx.whoosh) NEU.sfx.whoosh();
       if (!cast.fast) {
-        /* the camera leads 40 px toward the bolt */
         var p = c.playerAt(), dx = BOLT_TO.x - p.x, dy = BOLT_TO.y - p.y, n = Math.sqrt(dx * dx + dy * dy) || 1;
         c.cam.to(p.x + dx / n * 40, p.y + dy / n * 40, 500);
       }
@@ -892,16 +877,12 @@
     }
     c.later(castTick, 16);
   }
-
   function startCast(c) {
     if (cast || c.flagged('witch_met')) return;
     cast = { c: c, t0: Date.now(), fast: crackReduced(), rose: 0, thrust: 0, struck: 0, met: 0 };
     c.busy(true);
     c.later(castTick, 16);
   }
-
-  /* the fifth line stays up until it is dismissed; then the show starts.
-     Polled on c.later, so leaving b1 kills it with the visit. */
   function startAfterBox(c) {
     function poll() {
       if (!NEU.tboxOpen || !NEU.tboxOpen()) { startCast(c); return; }
@@ -909,12 +890,9 @@
     }
     c.later(poll, 50);
   }
-
   function witchTalk(c) {
     var n = NEU.save ? (NEU.save.flag('witch_talks') || 0) : 0;
     if (n >= witchLines.length) {
-      /* she has said her piece; if the door is somehow still shut she
-         simply casts again */
       if (!c.flagged('witch_met')) { startCast(c); return; }
       c.say(c.flagged('b6_hollow')
         ? ["it is through there. i will wait here.", "you found my hollow knight. it has no biscuit tin. i have checked."]
@@ -926,640 +904,281 @@
     if (n + 1 >= witchLines.length) startAfterBox(c);
   }
 
-  /* ══ B2 — the riddle and stone lanes ══════════════════════════════
-     The ash answer is visible on the wall. After the riddle, move two
-     blocks up parallel lanes onto their plates. Each needs six pushes.
-     A third block is a decoy; its north-west corner is a reachable
-     deadlock. R remains the safe reset, and there is no timer.
-
-     LAYOUT. A dim scriptorium. The riddle is carved into the north
-     wall; the three loose stones stand beneath it. Farther south, two
-     marked lanes lead to pale plates, while one plain block has no
-     target. The room shows the answer and the risk before either is
-     needed. */
-  var b2picked = '';
-  function pickStone(c, word) {
-    if (b2picked) {   /* one press per attempt; say so, or the silence bricks the riddle */
-      c.say(['the stone you chose is set. press ' + (NEU.keys ? NEU.keys.label('r') : 'r') + ' to think again.'], 'narr');
-      return;
-    }
-    b2picked = word;
-    c.flag('b2_ash', word === 'ash' ? 1 : 0);
-    var es = c.ents();
-    for (var i = 0; i < es.length; i++)
-      if (es[i].t === 'npc' && es[i].stone)
-        es[i].colour = es[i].stone === word ? '#E4C46A' : '#2A2A38';
-    if (word === 'ash') {
-      if (NEU.sfx && NEU.sfx.tick) NEU.sfx.tick();
-      c.say(['the ash falls into the bowl.',
-             'the two pale plates wake. the third block is not for them.']);
-      return;
-    }
-    if (NEU.sfx && NEU.sfx.locked) NEU.sfx.locked();
-    c.say(['the ' + word + ' stone stays exactly where it is.',
-           'the door does not move. it is not a conversation.']);
-  }
-
+  /* ══ B2 — one stone, one plate ═══════════════════════════════════
+     The castle's only push-block room. One loose stone stands in the
+     south-west; its plate waits on the north-east dais. Two pillar
+     clusters bend the road between them, so the stone has to go east
+     first, then north, then east again — a corner taken wrong costs
+     a reset, never a bricked room (the floor is open). The rule is
+     stated by the lectern by the west door, and nowhere else. */
   E.register('b2_blocks', {
     tileset: 'castle',
-    tiles: [
-      '#####################',
-      '#####################',
-      '#...................#',
-      '#.|...............|.#',
-      '#.....=.......=.....#',
-      '#.....=.......=.....#',
-      '#,,,,,,,,,,,,,,,,,,,#',
-      '#.....=...=...=.....#',
-      '#.|...............|.#',
-      '#...................#',
-      '#...................#',
-      '#####################'
-    ].join('\n'),
-    shafts: [[10, 60, 30, 0, '#D8C8FF']],
+    tiles: grid(27, 15, both(
+      atSet([[10, 3], [11, 3], [10, 4], [11, 4], [10, 5], [11, 5], [16, 9], [17, 9], [16, 10], [17, 10], [16, 11], [17, 11]], '|'),
+      function (x, y) {
+        if (y === 6 && x >= 1 && x <= 25) return ',';
+        if (y >= 2 && y <= 4 && x >= 18 && x <= 21) return 'D';
+        return null;
+      })),
+    shafts: [[13, 60, 30, 0, '#D8C8FF']],
     shade: 0.5,
-    spawns: { west: { x: 1, y: 6, face: 'right' }, east: { x: 19, y: 6, face: 'left' } },
-    entities: castleLook(12).concat([
-      { t: 'npc', x: 7, y: 4, colour: '#564B66', solid: true, stone: 'friend', skin: 'wordstone',
-        run: function (c) { pickStone(c, 'friend'); } } as any,
-      { t: 'npc', x: 10, y: 4, colour: '#564B66', solid: true, stone: 'ash', skin: 'wordstone',
-        run: function (c) { pickStone(c, 'ash'); } } as any,
-      { t: 'npc', x: 13, y: 4, colour: '#564B66', solid: true, stone: 'please', skin: 'wordstone',
-        run: function (c) { pickStone(c, 'please'); } } as any,
-      { t: 'npc', x: 10, y: 1, colour: '#4A4560', look: 'inscription', skin: 'riddle',
-        lines: function (s) {
-          return s.flagged('solved:b2_blocks')
-            ? ['the riddle is answered. the ash went where it was paid to go.',
-               'two stones rest on the plates. the third is still a decoy.']
-            : ['a riddle, cut into the wall.',
-               'i am what the fire leaves, what the bowl wants,',
-               'and what her door is paid with. press the right stone.'];
-        } } as any,
-      { t: 'plate', x: 6, y: 3, skin: 'stoneplate' } as any,
-      { t: 'plate', x: 14, y: 3, skin: 'stoneplate' } as any,
-      { t: 'block', x: 6, y: 9, push: true, skin: 'stoneblock' } as any,
-      { t: 'block', x: 14, y: 9, push: true, skin: 'stoneblock' } as any,
-      { t: 'block', x: 10, y: 6, push: true, skin: 'stoneblock', decoy: true } as any,
-      { t: 'exit', x: 20, y: 6, to: 'b3_braziers', spawn: 'west', locked: 'solved:b2_blocks', style: 'door',
+    spawns: { west: { x: 1, y: 6, face: 'right' }, east: { x: 25, y: 6, face: 'left' } },
+    entities: castleLook(15).concat([
+      { t: 'sign', x: 2, y: 5, skin: 'lectern',
+        lines: ['one stone for one plate. push it round the pillars to the dais in the north-east.',
+                'a stone pushed into a corner stays there. ' + (NEU.keys ? NEU.keys.label('r') : 'r') + ' starts the room over.'] } as any,
+      { t: 'plate', x: 19, y: 5, skin: 'stoneplate' } as any,
+      { t: 'block', x: 7, y: 9, push: true, skin: 'stoneblock' } as any,
+      { t: 'exit', x: 26, y: 6, to: 'b3_braziers', spawn: 'west', locked: 'solved:b2_blocks', style: 'door',
         lines: ['a door with no handle, set flush in the wall.',
-                'it opens when both pale plates hold a stone.'] } as any,
+                'it opens when the stone rests on the plate on the dais.'] } as any,
       { t: 'exit', x: 0, y: 6, to: 'b1_throne', spawn: 'north', style: 'arch', via: 'door' } as any,
-      Q('urn', 4, 2, { solid: true }), Q('urn', 16, 2, { solid: true }),
-      Q('candelabra', 4, 9, { solid: true }), Q('candelabra', 16, 9, { solid: true }),
-      Q('books', 1, 10, { solid: true }), Q('books', 19, 10, { solid: true }),
-      Q('sconce', 3, 1), Q('sconce', 17, 1),
-      Q('candles', 10, 10, { solid: true }), Q('rubble', 18, 4),
-      Q('glow', 10, 4, { r: 72, col: '#D8C8FF', g: 0.08 }),
-      inspect('banner', 3, 3, ['a banner of a bowl and a flame.',
+      Q('urn', 5, 3, { solid: true }), Q('urn', 22, 3, { solid: true }),
+      Q('candelabra', 5, 11, { solid: true }), Q('candelabra', 22, 11, { solid: true }),
+      Q('books', 1, 12, { solid: true }), Q('books', 25, 12, { solid: true }),
+      Q('sconce', 4, 1), Q('sconce', 22, 1),
+      Q('candles', 13, 12, { solid: true }), Q('rubble', 23, 5),
+      Q('glow', 13, 6, { r: 72, col: '#D8C8FF', g: 0.08 }),
+      inspect('banner', 4, 4, ['a banner of a bowl and a flame.',
                                 'it has been mended so often the bowl is now mostly flame.'])
-    ]).concat(columns([2, 3, 18, 3, 2, 8, 18, 8])),
-    onEnter: function (c) {
-      b2picked = c.flagged('b2_ash') || c.flagged('solved:b2_blocks') ? 'ash' : '';
-      if (c.flagged('b2_seen')) return;
-      c.flag('b2_seen', 1);
-      say(c, ['the way east is a wall of three loose stones.',
-              'each one has a word. one of them is the word.',
-              'read the riddle. press ' + (NEU.keys ? NEU.keys.label('z') : 'z') + ' on the stone you believe.',
-              'then push the two lane stones onto the plates above them.',
-              'the loose block is a decoy. do not push it into a corner.',
-              'press ' + (NEU.keys ? NEU.keys.label('r') : 'r') + ' if you make a mess of it. the room does not mind.']);
-    },
-    /* the riddle is part of the win: plates alone never open the door */
-    /* the decoy never counts: only a lane stone satisfies a plate */
-    solved: function (c) {
-      if (!c.flagged('b2_ash')) return false;
-      function laneAt(x, y) {
-        var es = c.ents ? c.ents() : null, i;
-        if (es) {
-          for (i = 0; i < es.length; i++)
-            if (es[i].t === 'block' && !es[i].dead && !es[i].decoy && es[i].x === x && es[i].y === y) return true;
-          return false;
-        }
-        return !!c.entHere(x, y, 'block');   /* bare ctxs (proof stubs without ents) */
-      }
-      return laneAt(6, 3) && laneAt(14, 3);
-    },
-    onReset: function () { b2picked = ''; if (NEU.save) NEU.save.flag('b2_ash', 0); resetHint('b2_blocks'); },
+    ]).concat(columns([2, 3, 24, 3, 2, 9, 24, 9])),
+    solved: function (c) { return !!c.entHere(19, 5, 'block'); },
     onSolved: function (c) {
       c.markSolved('b2_blocks');
       if (NEU.quest) NEU.quest.bump('a4_rooms', 1);
-      say(c, ['the last stone settles into its plate.',
-              'the bowl and the floor answer together. the east door opens.']);
-    }
-  });
-
-  /* ══ B3 — the braziers ═══════════════════════════════════════════
-     Order matters. The order is shown once, on entry, and can be
-     asked for again — hiding it behind a single unrepeatable viewing
-     is not difficulty, it is a memory test with no retry.
-
-     LAYOUT. A fire temple, dark until you light it: four bronze
-     braziers on round daises, numbered I to IV on the floor in front of
-     them (so "third, first, fourth, second" is read off the floor, not
-     counted), a mural of four flames above them, and the plaque on its
-     stand against the east wall. Below the walkway, an ember trench
-     runs the width of the room and catches a quarter of its length per
-     brazier held — the room shows you how far along you are. Get it
-     wrong and the trench goes cold with the braziers. */
-  var B3_ORDER = [2, 0, 3, 1];
-  /* The order, said only in part. Each clue is true of B3_ORDER and
-     true of no other way round on its own; together they admit exactly
-     one order (tests/fixes69.mjs checks all 24). Positions are read off
-     the floor: first is the west brazier, fourth the east one. */
-  var B3_CLUES = [
-    { k: 'before', a: 0, b: 1, where: 'plaque' },
-    { k: 'before', a: 2, b: 0, where: 'plaque' },
-    { k: 'after', a: 0, b: 3, where: 'lectern' }
-  ];
-
-  E.register('b3_braziers', {
-    tileset: 'castle',
-    clues: B3_CLUES,
-    tiles: [
-      '#######################',
-      '#######################',
-      '#.....................#',
-      '#.....................#',
-      '#.....................#',
-      '#.....................#',
-      '#,,,,,,,,,,,,,,,,,,,,,#',
-      '#.....................#',
-      '#..|...............|..#',
-      '#..LLLLLLLLLLLLLLLLL..#',
-      '#.....................#',
-      '#######################'
-    ].join('\n'),
-    /* dim until all four hold; the braziers are the room's real light */
-    shade: function (c) { return c && c.solved && c.solved('b3_braziers') ? 0.3 : 0.6; },
-    spawns: { west: { x: 1, y: 6, face: 'right' }, east: { x: 21, y: 6, face: 'left' } },
-    entities: castleLook(12).concat([
-      { t: 'brazier', x: 5, y: 4, n: 0, skin: 'brazier', lamp: 34, solid: true, run: function (c) { light(c, 0); } } as any,
-      { t: 'brazier', x: 9, y: 4, n: 1, skin: 'brazier', lamp: 34, solid: true, run: function (c) { light(c, 1); } } as any,
-      { t: 'brazier', x: 13, y: 4, n: 2, skin: 'brazier', lamp: 34, solid: true, run: function (c) { light(c, 2); } } as any,
-      { t: 'brazier', x: 17, y: 4, n: 3, skin: 'brazier', lamp: 34, solid: true, run: function (c) { light(c, 3); } } as any,
-      { t: 'npc', x: 21, y: 3, colour: '#4A4560', look: 'inscription', skin: 'plaque', lamp: 30,
-        lines: function (s) {
-          return s.flagged('solved:b3_braziers')
-            ? ['a plaque. four notches, worn in a particular order.',
-               'all four are still lit. you read it, and then you did it.']
-            : ['a plaque. four notches, worn in a particular order.',
-               'the first is lit before the second.',
-               'the third is lit before the first.'];
-        } } as any,
-      { t: 'sign', x: 2, y: 4, skin: 'lectern',
-        lines: ['four braziers, one order, and nobody to ask.',
-                'the fourth is lit straight after the first.'] } as any,
-      { t: 'exit', x: 22, y: 6, to: 'b4_ice', spawn: 'west', locked: 'solved:b3_braziers', style: 'gate',
-        lines: ['an iron gate, cold to the touch.',
-                'it lifts when all four braziers hold, lit in the order the room gives.'] } as any,
-      { t: 'exit', x: 0, y: 6, to: 'b2_blocks', spawn: 'east', style: 'curtain' } as any,
-      Q('sconce', 2, 1), Q('sconce', 20, 1),
-      Q('urn', 1, 10, { solid: true }), Q('urn', 21, 10, { solid: true }),
-      Q('rubble', 11, 10), Q('bones', 7, 10, { seed: 1 }),
-      inspect('banner', 11, 2, ['a banner with four flames on it, none of them lit.',
-                                 'somebody has numbered the hems. the numbers do not match the flames.'])
-    ]).concat(columns([3, 8, 19, 8])),
-    onEnter: function (c) {
-      b3seq = [];
-      if (c.flagged('b3_seen')) return;
-      c.flag('b3_seen', 1);
-      var l = ['four braziers, all cold.', 'there is a plaque on the east wall. it is worth reading.'];
-      if (!c.flagged('solved:b3_braziers')) l.push((NEU.keys ? NEU.keys.label('r') : 'r') + ' if it gets silly. nothing here is timed.');
-      say(c, l);
+      if (NEU.juice && NEU.juice.hit) NEU.juice.hit('large', { colour: '#7BE38A' });
     },
-    onReset: function () { b3seq = []; resetHint('b3_braziers'); }
+    onReset: function () { resetHint('b2_blocks'); }
   });
 
+  /* ══ B3 — four fires, one order ══════════════════════════════════
+     Four braziers on the north dais. The order is a chain of three
+     plain statements split between a plaque (east) and a lectern
+     (west), so it must be read twice. Wrong press: every fire goes
+     out, and the room says so. Nothing here is timed. */
+  var B3_ORDER = [1, 3, 2, 0];
+  var B3_CLUES = [
+    { k: 'before', a: 1, b: 3, where: 'plaque' },
+    { k: 'before', a: 3, b: 2, where: 'plaque' },
+    { k: 'before', a: 2, b: 0, where: 'lectern' }
+  ];
   var b3seq = [];
-  function light(c, n) {
-    var es = c.ents();
-    var b = null;
-    for (var i = 0; i < es.length; i++) if (es[i].t === 'brazier' && es[i].n === n) b = es[i];
+  function b3Light(c, n) {
+    var es = c.ents(), b = null, i;
+    for (i = 0; i < es.length; i++) if (es[i].t === 'brazier' && es[i].n === n) b = es[i];
     if (!b || b.lit) return;
     b.lit = true;
     b3seq.push(n);
     if (NEU.sfx && NEU.sfx.tick) NEU.sfx.tick();
     var k = b3seq.length - 1;
     if (b3seq[k] !== B3_ORDER[k]) {
-      /* Wrong. Everything goes out. Told plainly — a silent reset here
-         reads as the game not registering the press. */
       for (var j = 0; j < es.length; j++) if (es[j].t === 'brazier') es[j].lit = false;
       b3seq = [];
-      c.say(['they all go out at once.', 'the wrong one went first.'], 'narr');
+      c.say(['they all go out at once.', 'wrong brazier.'], 'narr');
       if (NEU.sfx && NEU.sfx.locked) NEU.sfx.locked();
       return;
     }
     if (b3seq.length === B3_ORDER.length) {
       c.markSolved('b3_braziers');
       if (NEU.quest) NEU.quest.bump('a4_rooms', 2);
-      c.say(['all four hold.', 'the east wall opens.'], 'narr');
+      if (NEU.juice && NEU.juice.hit) NEU.juice.hit('large', { colour: '#FF8A3A' });
     }
   }
-
-  /* ══ B4 — the mouse under the ice ════════════════════════════════
-     The slide is gone. What replaces it is a living thing: a mouse
-     under the frozen pool, and a cheese under the ice on the far side
-     of it. The mouse is afraid of you and it is slow — it takes one
-     step for every three of yours — and it scurries straight away from
-     you; if something is in the way it runs along it. You cannot
-     touch it through the ice. You herd it.
-
-     LAYOUT. The pool is three chambers joined at the top and bottom
-     by a channel. The mouse is born in the west chamber, the cheese
-     sits in the middle one, and a knight frozen solid stands beside
-     it. The player walks the flagstones round the pool (stepping onto
-     the ice still slides, which is a hazard here, not a tool). Every
-     third step the player takes, the mouse takes one.
-
-     The rule is deliberately slow: the player walks at six cells a
-     second and the mouse at two, so you can get round it, head it
-     off, and drive it. That is the whole puzzle — observation (which
-     way does it go), positioning (stand where you want it to flee),
-     and the patience to walk behind it. R resets the room. */
-
-  /* The mouse. One step for every three the player takes, straight away
-     from the player; if that cell is not open ice it runs along the
-     obstruction, preferring the direction that still increases the
-     distance. It never leaves the ice and it never crosses a block. */
-  function nextMouseCell(room, c, px, py) {
-    var m = room.mouse, g = room.grid, es = c.ents(), i, x, y;
-    var dx = m.x - px, dy = m.y - py;
-    var cand = [], seen = {};
-    function sgn(v) { return v > 0 ? 1 : (v < 0 ? -1 : 0); }
-    function push(ax, ay) {
-      if (!ax && !ay) return;
-      var k = ax + ',' + ay;
-      if (seen[k]) return;
-      seen[k] = 1; cand.push([ax, ay]);
-    }
-    var hx = sgn(dx) || 1, vy = sgn(dy) || 1;
-    if (Math.abs(dx) >= Math.abs(dy)) {
-      push(hx, 0); push(0, vy); push(0, -vy); push(-hx, 0);
-    } else {
-      push(0, sgn(dy)); push(hx, 0); push(-hx, 0); push(0, -sgn(dy));
-    }
-    function free(ax, ay) {
-      if (ay < 0 || ay >= g.length) return false;
-      var row = g[ay];
-      if (ax < 0 || ax >= row.length) return false;
-      if (row.charAt(ax) !== 'i' || room.cracks[ax + ',' + ay]) return false;
-      for (var j = 0; j < es.length; j++) {
-        var e = es[j];
-        if (e.dead || !e.solid) continue;
-        if (e.x === ax && e.y === ay) return false;
-      }
-      return true;
-    }
-    for (i = 0; i < cand.length; i++) {
-      x = m.x + cand[i][0]; y = m.y + cand[i][1];
-      if (free(x, y)) return { x: x, y: y };
-    }
-    return null;
-  }
-
-  function mouseStage(c, n) {
-    var r = c.room, st = r.stages[n], es = c.ents(), i;
-    r.stage = n; r.cracks = {}; r._cell = null; r._steps = 0; r._hint = null;
-    r.mouse = { x: st.mouse.x, y: st.mouse.y };
-    r.cheese = { x: st.cheese.x, y: st.cheese.y };
-    r.grid = st.grid || r.stages[0].grid;
-    for (i = es.length - 1; i >= 0; i--) if (es[i].iceTool) es.splice(i, 1);
-    for (i = 0; i < (st.plates || []).length; i++)
-      es.push({ t: 'decor', skin: 'iceplate', x: st.plates[i].x, y: st.plates[i].y, iceTool: true, crack: st.plates[i].crack });
-    for (i = 0; i < es.length; i++) if (es[i].t === 'sign') es[i].lines = n === 1 ?
-      ['step on the two rim plates to crack their ice cells.', 'the mouse cannot enter a cracked cell. r resets this stage.'] : es[i].lines;
-    if (NEU.roomArt) delete NEU.roomArt._paints[r.id];
-  }
-
-  E.register('b4_ice', {
+  E.register('b3_braziers', {
     tileset: 'castle',
-    tiles: [
-      '####################',
-      '####################',
-      '#..................#',
-      '#..iiiiiiiiiiiiii..#',
-      '#..iii|iiii|iiiii..#',
-      '#..iii|iiii|iiiii..#',
-      '#..iii|iiii|iiiii..#',
-      '#..iii|iiii|iiiii..#',
-      '#..iiiiiiiiiiiiii..#',
-      '#..................#',
-      '#..................#',
-      '####################'
-    ].join('\n'),
-    shafts: [[3, 80, 14, 0.25, '#CFE8FF'], [16, 80, 14, -0.25, '#CFE8FF']],
-    shade: 0.35,
-    spawns: { west: { x: 1, y: 6, face: 'right' }, east: { x: 18, y: 6, face: 'left' } },
-    entities: castleLook(12).concat([
-      { t: 'sign', x: 2, y: 2, skin: 'lectern',
-        lines: ['something small moves under the ice.',
-                'it is afraid of you, and it is slow: it takes one step for every three of yours.',
-                'it scurries straight away from you. if something is in the way, it runs along it.',
-                'the cheese is under the ice too. you cannot touch it. you herd it.'] } as any,
-      { t: 'exit', x: 19, y: 6, to: 'b5_two', spawn: 'west', locked: 'solved:b4_ice', style: 'door',
-        lines: ['the door is frozen into its frame.',
-                'it opens when the mouse reaches the cheese.'] } as any,
-      { t: 'exit', x: 0, y: 6, to: 'b3_braziers', spawn: 'east', style: 'arch', via: 'door' } as any,
-      Q('statue', 9, 5, { frozen: true, solid: true }),
-      Q('glow', 3, 4, { r: 46, col: '#BFE0FF' }), Q('glow', 16, 4, { r: 46, col: '#BFE0FF' }),
-      Q('sconce', 9, 1), Q('armour', 1, 2, { solid: true }), Q('armour', 18, 10, { solid: true }),
-      Q('rubble', 2, 10),
-      inspect('banner', 10, 2, ['a hunter\'s banner, stiff with frost.',
-                                 'the animal on it has been reversed by the cold. it looks worried.']),
-      inspect('statue', 17, 4, ['a frozen knight, caught mid-salute.',
-                                 'the ice has kept him perfectly, which is more than can be said for the salute.']),
-      inspect('plaque', 16, 2, ['a brass plaque, iced over.',
-                                 '"THE LAKE IS NOT A ROAD." somebody has scratched',
-                                 '"not with that attitude" underneath.'])
-    ]),
-    stage: 0, cracks: {}, mouseEvery: 3,
-    stages: [
-      { mouse: { x: 4, y: 5 }, cheese: { x: 9, y: 6 } },
-      { mouse: { x: 8, y: 2 }, cheese: { x: 5, y: 4 },
-        grid: ['####################', '####################', '#.....iii..........#', '#...iiii...........#', '#...iii............#', '#....ii............#', '#....iii...........#', '#..................#', '#..................#', '#..................#', '#..................#', '####################'],
-        plates: [{ x: 6, y: 7, crack: { x: 7, y: 6 } }, { x: 4, y: 2, crack: { x: 5, y: 3 } }] }
-    ],
-    mouse: { x: 4, y: 5 },
-    cheese: { x: 9, y: 6 },
-    _cell: null, _steps: 0,
-    mouseAt: function () { return { x: this.mouse.x, y: this.mouse.y }; },
-    cheeseAt: function () { return { x: this.cheese.x, y: this.cheese.y }; },
-    nextCell: function () {
-      var c = E.api;
-      if (!c || this.__solved) return null;
-      var p = c.player;
-      var cx = Math.floor(p.x / 16), cy = Math.floor((p.y - 1) / 16), h = this._hint, nc = 0, k;
-      for (k in this.cracks) if (Object.prototype.hasOwnProperty.call(this.cracks, k)) nc++;
-      /* cached per player cell (+ mouse/stage/cracks): the paw print is drawn every frame */
-      if (h && h.cx === cx && h.cy === cy && h.mx === this.mouse.x && h.my === this.mouse.y &&
-          h.stage === this.stage && h.nc === nc)
-        return h.next ? { x: h.next.x, y: h.next.y } : null;
-      var next = nextMouseCell(this, c, cx, cy);
-      this._hint = { cx: cx, cy: cy, mx: this.mouse.x, my: this.mouse.y, stage: this.stage, nc: nc,
-                     next: next ? { x: next.x, y: next.y } : null };
-      return next;
-    },
-    onEnter: function (c) {
-      /* Unsolved visits reset; a solved room keeps the mouse at its cheese. */
-      if (!this.stages[0].grid) this.stages[0].grid = this.grid;
-      var last = this.stages.length - 1;
-      var saved = Math.floor(Number(NEU.save.flag('b4_stage')) || 0);
-      mouseStage(c, c.flagged('solved:b4_ice') ? last : Math.max(0, Math.min(last, saved)));
-      if (c.flagged('solved:b4_ice')) { this.mouse.x = this.cheese.x; this.mouse.y = this.cheese.y; }
-      if (c.flagged('b4_seen')) return;
-      c.flag('b4_seen', 1);
-      say(c, ['the middle of the room is a frozen pool, and something small moves under it.',
-              'it takes one step for every three of yours. the paw print shows where it would go.',
-              'it scurries straight away from you. if something is in the way, it runs along it.',
-              'there is cheese under the ice. you cannot touch it. you herd it.']
-        .concat(c.flagged('solved:b4_ice') ? [] : ['if the mouse gets stuck, ' + (NEU.keys ? NEU.keys.label('r') : 'r') + '. the ice forgives.']));
-    },
-    /* The engine's default "every plate has a block" rule cannot know
-       about a mouse, so this room owns its win condition — and the
-       mouse itself is driven from here, once per cell the player
-       crosses. */
-    solved: function (c) {
-      var m = this.mouse, ch = this.cheese;
-      var p = c.player;
-      var cx = Math.floor(p.x / 16), cy = Math.floor((p.y - 1) / 16);
-      /* The first call only records where you are standing: the engine
-         asks every tick while you move, and the mouse must count
-         cells crossed, not frames. */
-      if (!this._cell) this._cell = { x: cx, y: cy };
-      else if (this._cell.x !== cx || this._cell.y !== cy) {
-        this._cell = { x: cx, y: cy };
-        var es = c.ents();
-        for (var i = 0; i < es.length; i++) if (es[i].crack && es[i].x === cx && es[i].y === cy) {
-          this.cracks[es[i].crack.x + ',' + es[i].crack.y] = true; es[i].armed = true;
-        }
-        this._steps++;
-        if (this._steps >= this.mouseEvery) {
-          this._steps = 0;
-          var next = nextMouseCell(this, c, cx, cy);
-          if (!next) return false;   /* cornered: keep the herd, only the counter resets */
-          m.x = next.x; m.y = next.y;
-        }
-      }
-      if (m.x !== ch.x || m.y !== ch.y) return false;
-      return true;   /* the stage swap lives in onSolved, after the move completes */
-    },
-    onReset: function () {
-      if (E.warp) E.warp('b4_ice', 'west');
-      resetHint('b4_ice');
-    },
-    onSolved: function (c) {
-      if (this.stage < this.stages.length - 1) {
-        /* intermediate stage: swap the ice now, with the large hit the engine just fired */
-        var n = this.stage + 1;
-        c.flag('b4_stage', n);
-        if (NEU.sfx && NEU.sfx.tick) NEU.sfx.tick();
-        mouseStage(c, n);
-        this.__solved = false;   /* the engine marked it; the next stage is not solved yet */
-        return;
-      }
+    clues: B3_CLUES,
+    tiles: grid(27, 15, function (x, y) {
+      if (y >= 2 && y <= 4 && x >= 5 && x <= 21) return 'D';
+      if (y === 6 && x >= 1 && x <= 25) return ',';
+      return null;
+    }),
+    shade: function (c) { return c && c.solved && c.solved('b3_braziers') ? 0.3 : 0.6; },
+    spawns: { west: { x: 1, y: 6, face: 'right' }, east: { x: 25, y: 6, face: 'left' } },
+    entities: castleLook(15).concat([
+      { t: 'brazier', x: 7, y: 4, n: 0, skin: 'brazier', lamp: 34, solid: true, run: function (c) { b3Light(c, 0); } } as any,
+      { t: 'brazier', x: 12, y: 4, n: 1, skin: 'brazier', lamp: 34, solid: true, run: function (c) { b3Light(c, 1); } } as any,
+      { t: 'brazier', x: 17, y: 4, n: 2, skin: 'brazier', lamp: 34, solid: true, run: function (c) { b3Light(c, 2); } } as any,
+      { t: 'brazier', x: 22, y: 4, n: 3, skin: 'brazier', lamp: 34, solid: true, run: function (c) { b3Light(c, 3); } } as any,
+      { t: 'npc', x: 24, y: 3, colour: '#4A4560', look: 'inscription', skin: 'plaque', lamp: 30,
+        lines: function (s) {
+          return s.flagged('solved:b3_braziers')
+            ? ['a plaque. four notches, worn in a particular order.', 'all four are still lit. you read it, and then you did it.']
+            : ['a plaque. four notches, worn in a particular order.',
+               'the second fire is lit before the fourth.',
+               'the fourth is lit before the third.'];
+        } } as any,
+      { t: 'sign', x: 2, y: 4, skin: 'lectern',
+        lines: ['four braziers, one order, and nobody to ask.',
+                'the third is lit before the first.'] } as any,
+      { t: 'exit', x: 26, y: 6, to: 'b4_ice', spawn: 'west', locked: 'solved:b3_braziers', style: 'gate',
+        lines: ['an iron gate, cold to the touch.',
+                'it lifts when all four braziers hold, lit in the order the room gives.'] } as any,
+      { t: 'exit', x: 0, y: 6, to: 'b2_blocks', spawn: 'east', style: 'curtain' } as any,
+      Q('sconce', 3, 1), Q('sconce', 23, 1),
+      Q('urn', 2, 12, { solid: true }), Q('urn', 24, 12, { solid: true }),
+      Q('rubble', 13, 12), Q('bones', 8, 12, { seed: 1 }),
+      Q('candelabra', 5, 9, { solid: true }), Q('candelabra', 21, 9, { solid: true }),
+      inspect('banner', 13, 3, ['a banner with four flames on it, none of them lit.',
+                                 'somebody has numbered the hems. the numbers do not match the flames.'])
+    ]).concat(columns([4, 9, 22, 9])),
+    onEnter: function () { b3seq = []; },
+    onReset: function () { b3seq = []; resetHint('b3_braziers'); }
+  });
+
+  /* ══ B4 — the cold bells ════════════════════════════════════════
+     A frozen pool takes the middle of the room; four bells stand on
+     the flagstones round it. Step them in falling order — highest
+     (northmost) first, west before east on the same breath — and the
+     far door thaws. A wrong step silences all four and says so.
+     The ice itself is a hazard: cross it and you slide. */
+  var B4_ORDER = [1, 3, 2, 0];   /* bells: 0 south-west, 1 north-west, 2 south, 3 north-east */
+  var b4seq = [], b4last = -1;
+  function b4Bell(c, n) {
+    if (c.flagged('solved:b4_ice')) return;
+    /* triggers refire every frame while stood on: count each entry once,
+       or the wrong-bell line reopens forever and the player can never leave */
+    if (n === b4last) return;
+    b4last = n;
+    if (n !== B4_ORDER[b4seq.length]) {
+      b4seq = [];
+      c.say(['the bells stop. wrong stone.'], 'narr');
+      if (NEU.sfx && NEU.sfx.locked) NEU.sfx.locked();
+      return;
+    }
+    b4seq.push(n);
+    if (NEU.sfx && NEU.sfx.tick) NEU.sfx.tick();
+    if (NEU.juice && NEU.juice.hit) NEU.juice.hit('small', { colour: '#BFE0FF' });
+    if (b4seq.length === B4_ORDER.length) {
       c.markSolved('b4_ice');
       if (NEU.quest) NEU.quest.bump('a4_rooms', 3);
-      say(c, ['the mouse reaches the cheese and stops, perfectly still.',
-              'the east wall slides open.']);
+      if (NEU.juice && NEU.juice.hit) NEU.juice.hit('large', { colour: '#BFE0FF' });
     }
+  }
+  function bellAt(x, y, n) {
+    return [
+      { t: 'decor', skin: 'iceplate', x: x, y: y },
+      { t: 'trigger', x: x, y: y, w: 1, h: 1, bell: n, run: function (c) { b4Bell(c, n); } }
+    ];
+  }
+  E.register('b4_ice', {
+    tileset: 'castle',
+    tiles: grid(25, 15, function (x, y) {
+      if (x >= 6 && x <= 18 && y >= 5 && y <= 9) return (x === 12 && y === 7) ? '|' : 'i';
+      if (y === 11 && x >= 2 && x <= 22) return ',';
+      return null;
+    }),
+    shafts: [[4, 80, 14, 0.25, '#CFE8FF'], [20, 80, 14, -0.25, '#CFE8FF']],
+    shade: 0.35,
+    spawns: { west: { x: 1, y: 11, face: 'right' }, east: { x: 23, y: 11, face: 'left' } },
+    entities: castleLook(15).concat(
+      bellAt(4, 11, 0).concat(bellAt(7, 4, 1)).concat(bellAt(16, 10, 2)).concat(bellAt(20, 4, 3)).concat([
+      { t: 'sign', x: 2, y: 10, skin: 'lectern',
+        lines: ['four bells round the frozen pool. step them as rain falls:',
+                'highest first, and west before east on the same breath.',
+                'a wrong step silences every bell. the ice will slide you if you cut across it.'] } as any,
+      { t: 'exit', x: 24, y: 11, to: 'b5_two', spawn: 'west', locked: 'solved:b4_ice', style: 'door',
+        lines: ['the door is frozen into its frame.',
+                'it opens when the four bells have rung in their turn.'] } as any,
+      { t: 'exit', x: 0, y: 11, to: 'b3_braziers', spawn: 'east', style: 'arch', via: 'door' } as any,
+      Q('statue', 12, 7, { frozen: true, solid: true }),
+      Q('glow', 4, 5, { r: 46, col: '#BFE0FF' }), Q('glow', 20, 5, { r: 46, col: '#BFE0FF' }),
+      Q('sconce', 12, 1), Q('armour', 2, 3, { solid: true }), Q('armour', 22, 12, { solid: true }),
+      Q('rubble', 3, 13),
+      inspect('banner', 12, 3, ['a hunter\'s banner, stiff with frost.',
+                                 'the animal on it has been reversed by the cold. it looks worried.']),
+      inspect('statue', 21, 6, ['a frozen knight, caught mid-salute.',
+                                 'the ice has kept him perfectly, which is more than can be said for the salute.']),
+      inspect('plaque', 18, 2, ['a brass plaque, iced over.',
+                                 '"THE LAKE IS NOT A ROAD." somebody has scratched',
+                                 '"not with that attitude" underneath.'])
+    ])),
+    onEnter: function () { b4seq = []; b4last = -1; },
+    onReset: function () { b4seq = []; b4last = -1; resetHint('b4_ice'); }
   });
 
-  /* ══ B5 — two plates, one of you ════════════════════════════════
-     Teaches that not every press is a push. The mirror holds the
-     second plate: stand in front of it, press e, and it turns to
-     face one plate or the other. The room only answers when you
-     stand where the mirror is looking — you hold one plate, the
-     mirror's gaze holds the other. It is nonsense and the room knows
-     it is nonsense, which is why it works: the castle locks its own
-     doors for fun.
-
-     LAYOUT. A gallery of mirrors. The big gilt one hangs in the middle
-     of the north wall; four smaller ones either side are dull and two
-     are cracked. The plates sit symmetrically at (5,5) and (15,5) in
-     brass settings. When the mirror looks at a plate, a dotted beam
-     runs from its glass to that plate and the plate's eye lights; stand
-     on the OTHER plate and your reflection appears on the held one —
-     the rule, drawn. */
-  var b5face = 0;   /* 0 = turned away, 1 = looks at the east plate, 2 = looks at the west plate */
-  function mirrorTurn(c) {
-    if (c.solved('b5_two')) { c.say(['the mirror is done with you. it looks at the wall now.'], 'narr'); return; }
-    /* east <-> west from here on; away only before the first press */
-    b5face = b5face === 1 ? 2 : 1;
-    if (b5face === 1) c.say(['the mirror looks east.',
-                                  'whatever stands over the east plate stands on the west one too.'], 'narr', ['eyes', 'plate']);
-    else c.say(['the mirror looks west.',
-                'whatever stands over the west plate stands on the east one too.'], 'narr', ['eyes', 'plate']);
-    if (NEU.sfx && NEU.sfx.tick) NEU.sfx.tick();
-    if (NEU.juice) NEU.juice.hit('small');
-  }
+  /* ══ B5 — the key in the gallery ═════════════════════════════════
+     A long gallery of instruments and armour, and one brass key lying
+     in the north-east bay where the pillars hide the floor. Find it,
+     carry it to the keyhole by the east door, press. No presses, no
+     plates, no mirrors: reading the room is the puzzle. */
   E.register('b5_two', {
     tileset: 'castle',
-    tiles: [
-      '#####################',
-      '#####################',
-      '#...................#',
-      '#..|.............|..#',
-      '#...................#',
-      '#....P.........P....#',
-      '#...................#',
-      '#...................#',
-      '#,,,,,,,,,,,,,,,,,,,#',
-      '#...................#',
-      '#...................#',
-      '#####################'
-    ].join('\n'),
-    shafts: [[10, 70, 20, 0, '#DCE8FF']],
+    tiles: grid(27, 15, both(
+      both(vband(3, 5, 8), vband(9, 11, 8)),
+      both(vband(3, 5, 18), vband(9, 11, 18)))),
+    shafts: [[13, 70, 22, 0, '#DCE8FF']],
     shade: 0.42,
-    /* look-castle.js reads where the mirror is looking (beam, glints) */
-    mirrorFace: function () { return b5face; },
-    spawns: { west: { x: 1, y: 8, face: 'right' }, east: { x: 19, y: 8, face: 'left' } },
-    entities: castleLook(12).concat([
-      { t: 'plate', x: 5, y: 5, id: 'L', skin: 'mirrorplate' } as any,
-      { t: 'plate', x: 15, y: 5, id: 'R', skin: 'mirrorplate' } as any,
-      { t: 'npc', x: 10, y: 1, colour: '#8A8598', mirror: true, skin: 'mirror',
-        run: function (c) { mirrorTurn(c); } } as any,
-      { t: 'sign', x: 12, y: 3, skin: 'lectern',
-        lines: ['the mirror holds whatever it looks at.',
-                'stand where it looks.'] } as any,
-      { t: 'exit', x: 20, y: 8, to: 'b6_dark', spawn: 'west', locked: 'solved:b5_two', style: 'door',
-        lines: ['the door has a plate on each side of the room and one of you.',
-                'the mirror on the north wall is the other one. press ' + (NEU.keys ? NEU.keys.label('z') : 'z') + ' on it.'] } as any,
-      { t: 'exit', x: 0, y: 8, to: 'b4_ice', spawn: 'east', style: 'curtain' } as any,
-      Q('candelabra', 7, 3, { solid: true }), Q('candelabra', 13, 3, { solid: true }),
-      Q('sconce', 1, 1), Q('sconce', 19, 1),
-      Q('armour', 1, 10, { solid: true }), Q('armour', 19, 10, { solid: true }),
-      Q('candles', 10, 10, { solid: true }),
-      inspect('banner', 3, 5, ['a banner showing a mirror reflecting a smaller mirror.',
-                                'the smaller mirror is reflecting a smaller banner. it goes on for a while.'])
-    ]).concat(columns([3, 3, 17, 3])),
-    /* One plate under the mirror's gaze, and you standing where it
-       looks. The mirror turns with e; the room counts what it looks
-       at as held. */
-    solved: function (c) {
-      if (!b5face) return false;
-      var p = c.player;
-      var cx = Math.floor(p.x / 16), cy = Math.floor((p.y - 1) / 16);
-      var onL = (cx === 5 && cy === 5), onR = (cx === 15 && cy === 5);
-      return (b5face === 1 && onR) || (b5face === 2 && onL);
-    },
-    onEnter: function (c) {
-      b5face = 0;
-      if (c.flagged('b5_seen')) return;
-      c.flag('b5_seen', 1);
-      say(c, ['two plates. there is nobody to hold the second one.',
-              'the mirror on the north wall has opinions. press ' + (NEU.keys ? NEU.keys.label('z') : 'z') + ' on it.']
-        .concat(c.flagged('solved:b5_two') ? [] : ['if the mirror looks the wrong way, ' + (NEU.keys ? NEU.keys.label('r') : 'r') + '. it will forget.']));
-    },
-    onSolved: function (c) {
-      c.markSolved('b5_two');
-      if (NEU.quest) NEU.quest.bump('a4_rooms', 4);
-      if (NEU.juice) NEU.juice.hit('large', { colour: '#7BE38A' });
-      say(c, ['the plate under you sinks.', 'the mirror holds the other one.',
-              'the door opens anyway. the castle is very pleased with itself.']);
-    },
-    onReset: function () { b5face = 0; resetHint('b5_two'); }
+    spawns: { west: { x: 1, y: 7, face: 'right' }, east: { x: 25, y: 7, face: 'left' } },
+    entities: castleLook(15).concat([
+      { t: 'pickup', x: 23, y: 3, item: 'brasskey',
+        lines: ['a brass key, lying where the pillar shadows hide the floor.',
+                'it is heavier than a key has any right to be.'] } as any,
+      { t: 'npc', x: 24, y: 6, colour: '#8A7A4A', look: 'inscription', skin: 'plaque',
+        run: function (c) {
+          if (c.flagged('solved:b5_two')) { c.say(['the keyhole is turned. the door already opened.'], 'narr'); return; }
+          if (!c.has('brasskey')) { c.say(['a keyhole set into the door frame.', 'it wants a key it does not describe.'], 'narr'); return; }
+          c.markSolved('b5_two');
+          if (NEU.quest) NEU.quest.bump('a4_rooms', 4);
+          if (NEU.juice && NEU.juice.hit) NEU.juice.hit('large', { colour: '#FFD34E' });
+          c.say(['the key turns like it has been waiting politely to be asked.'], 'narr');
+        } } as any,
+      { t: 'exit', x: 26, y: 7, to: 'b6_dark', spawn: 'west', locked: 'solved:b5_two', style: 'door',
+        lines: ['a door with a brass keyhole beside it.',
+                'something in this gallery is the key. it is lying around somewhere.'] } as any,
+      { t: 'exit', x: 0, y: 7, to: 'b4_ice', spawn: 'east', style: 'curtain' } as any,
+      Q('candelabra', 4, 3, { solid: true }), Q('candelabra', 22, 10, { solid: true }),
+      Q('sconce', 2, 1), Q('sconce', 24, 1),
+      Q('armour', 2, 12, { solid: true }), Q('armour', 24, 12, { solid: true }),
+      Q('candles', 13, 12, { solid: true }), Q('books', 13, 3, { solid: true }),
+      Q('glow', 23, 4, { r: 40, col: '#FFD34E', g: 0.06 }),
+      inspect('banner', 4, 7, ['a banner showing a keyhole reflecting a smaller keyhole.',
+                                'the smaller keyhole is reflecting a smaller banner. it goes on for a while.']),
+      inspect('statue', 12, 6, ['a knight holding out an empty hand.',
+                                'the palm is worn smooth. things get left in it, and taken.']),
+      hollow(21, 12, 'b5_hollow',
+        ['this statue sounds hollow when you knock.',
+         'inside the plinth: a bottle cap, polished bright. someone has been keeping it like a coin.'],
+        'the plinth is hollow. the bottle cap stays where it is.'),
+      inspect('bookshelf', 5, 11, ['a shelf of keys to other doors, all labelled in a hand you almost know.',
+                                    'every label says the same word: LATER.'])
+    ]),
+    onReset: function () { resetHint('b5_two'); }
   });
 
-  /* ══ B6 — the torch ═════════════════════════════════════════════
-     A callback, not a reskin: the torch from the blackout, in a room
-     that is about remembering a shape rather than finding a door.
-
-     The dark is a function, not a number: the room answers the
-     darkness every frame, and the answer changes the moment the
-     torch is seated. While you carry the torch the light follows you
-     through the room (the engine's `light` hook) — the dark stops
-     being a wall the moment the light comes with you, which is the
-     whole lesson. Take it at (2,6), put it in the cresset at (10,6),
-     and the lights come back. The six blind alcoves are untouched —
-     they are the shape you are meant to remember.
-
-     LAYOUT. A crypt: the alcoves are sealed niches, a sarcophagus in
-     each, cobwebs in every corner, bones where the dark was kindest.
-     The torch hangs in a bracket by the west door (solid, so it can be
-     found by touch); the cresset stands on scorched stone in the very
-     middle of the cross-corridor. Lit, the room is a different place:
-     you see for the first time what you walked past. */
-  /* Six eyes are painted at the pocket mouths along the middle corridor.
-     An eye looks along one grid direction until a wall; a socket is seen
-     when its cell falls on that ray. Exactly one socket is on every open
-     eye's ray, and the last two eyes open only once the torch has been
-     carried past them — so the answer cannot be read from one spot.
-     tests/fixes504.mjs enumerates these cells before the room is built. */
-  var B6_EYES = [
-    { x: 3,  y: 6, dir: 'east', pocket: 'nw', shut: false },
-    { x: 4,  y: 6, dir: 'east', pocket: 'sw', shut: false },
-    { x: 8,  y: 6, dir: 'east', pocket: 'nc', shut: false },
-    { x: 9,  y: 6, dir: 'east', pocket: 'sc', shut: false },
-    { x: 15, y: 6, dir: 'west', pocket: 'ne', shut: true  },
-    { x: 16, y: 6, dir: 'west', pocket: 'se', shut: true  }
-  ];
-  var B6_SOCKETS = [ { x: 5, y: 6, n: 0 }, { x: 10, y: 6, n: 1 }, { x: 17, y: 6, n: 2 } ];
-  var B6_RIGHT = 1;
-  var b6carry = false, b6seated = -1, b6lit = false, b6ents = null;
-
-  function b6TorchEnts() {
-    var out = [], es = b6ents || [];
-    for (var i = 0; i < es.length; i++) if (es[i].torch) out.push(es[i]);
-    return out;
-  }
+  /* ══ B6 — the torch, again ═══════════════════════════════════════
+     A crypt in two pockets and a cross corridor. The torch hangs by
+     the west door; the cresset stands where the ways meet. Carry the
+     light across and seat it: the room comes back. Three lanterns
+     are there to be found and lit on the way, and every one of them
+     stays saved. In the dark the torch is found by touch. */
+  var b6carry = false, b6lit = false, b6ents = null;
+  function b6Torch(c) { return b6ents || c.ents(); }
   function takeTorch(c) {
     if (b6carry) { c.say(['you already have it.'], 'narr'); return; }
     if (b6lit) { c.say(['the torch stays in the cresset. it is not yours to carry again.'], 'narr'); return; }
-    var es = c.ents(), i, was = b6seated >= 0;
-    if (was) {
-      for (i = 0; i < es.length; i++)
-        if (es[i].socket && es[i].n === b6seated) { es[i].seated = false; break; }
-      b6seated = -1;
-    }
-    /* the torch leaves the wall when it leaves the room with you —
-       it was solid so it could be found by touch in the dark */
+    var es = c.ents(), i;
     b6ents = es;   /* R respawns the room's ents: the onEnter snapshot is stale */
-    var ts = b6TorchEnts();
-    for (i = 0; i < ts.length; i++) ts[i].dead = true;
+    for (i = 0; i < es.length; i++) if (es[i].torch) es[i].dead = true;
     b6carry = true;
-    if (NEU.save) NEU.save.flag('b6_carry', 1);   /* out of the room and back: still carried */
+    if (NEU.save) NEU.save.flag('b6_carry', 1);
     if (NEU.sfx && NEU.sfx.tick) NEU.sfx.tick();
     if (NEU.juice) NEU.juice.hit('small', { colour: '#FF8A3A' });
-    c.say([was ? 'you lift the torch back out. the light walks with you.'
-               : 'you take the torch. the light walks with you.'], 'narr');
+    c.say(['you take the torch. the light walks with you.'], 'narr');
   }
-  function seatTorch(c, n) {
-    if (b6lit) { c.say(['the socket is lit. it has been lit since you were last here.'], 'narr'); return; }
-    if (b6seated === n) { takeTorch(c); return; }
-    if (!b6carry) {
-      c.say(['a socket in the wall, empty.', 'it is waiting for a light.'], 'narr', 'lamp');
-      return;
-    }
-    b6carry = false; b6seated = n;
+  function seatTorch(c) {
+    if (b6lit) { c.say(['the cresset is lit. it has been lit since you were last here.'], 'narr'); return; }
+    if (!b6carry) { c.say(['a cresset on scorched stone, empty.', 'it is waiting for a light.'], 'narr', 'lamp'); return; }
+    b6carry = false;
+    b6lit = true;
     if (NEU.save) NEU.save.flag('b6_carry', 0);
-    var es = c.ents();
-    for (var i = 0; i < es.length; i++)
-      if (es[i].socket && es[i].n === n) es[i].seated = true;
-    if (NEU.sfx && NEU.sfx.tick) NEU.sfx.tick();
-    if (n === B6_RIGHT) {
-      b6lit = true;
-      c.markSolved('b6_dark');
-      if (NEU.quest) NEU.quest.bump('a4_rooms', 5);
-      if (NEU.juice) NEU.juice.hit('large', { colour: '#FF8A3A' });
-      c.say(['it fits. light pours back into the room.',
-             'the alcoves were always there. they just did not feel like admitting it.'], 'narr');
-    } else {
-      if (NEU.juice) NEU.juice.hit('tick');
-      c.say(['the torch sits in the socket. nothing happens.',
-             'you can lift it straight back out.'], 'narr', ['cross']);
-    }
+    var es = b6Torch(c), i;
+    for (i = 0; i < es.length; i++) if (es[i].socket) es[i].seated = true;
+    c.markSolved('b6_dark');
+    if (NEU.quest) NEU.quest.bump('a4_rooms', 5);
+    if (NEU.juice) NEU.juice.hit('large', { colour: '#FF8A3A' });
+    c.say(['it fits. light pours back into the room.',
+           'the pockets were always there. they just did not feel like admitting it.'], 'narr');
   }
-  /* the old name stays the entry point for the one correct socket */
-  function placeTorch(c) { seatTorch(c, B6_RIGHT); }
-  function b6Plaque(s) {
-    if (b6carry || b6lit || (s && s.flagged && s.flagged('solved:b6_dark')))
-      return ['a brass plaque by the west door, lit at last:',
-              '"set the light where every open eye can see it."'];
-    return ['a brass plaque by the west door. the lettering is too fine to read without a light.'];
-  }
-  /* R12: lanterns you find and light stay lit and are saved, so the crypt
-     fills in as you explore it instead of waiting for one magic torch. The
-     skin draws the visible radius; this only owns the flag and the line. */
   function lightLantern(c, n) {
     var es = c.ents(), e = null, i;
     for (i = 0; i < es.length; i++) if (es[i].lantern && es[i].n === n) e = es[i];
@@ -1574,51 +1193,35 @@
   }
   E.register('b6_dark', {
     tileset: 'castle',
-    eyes: B6_EYES, sockets: B6_SOCKETS,
-    tiles: [
-      '####################',
-      '####################',
-      '#..................#',
-      '#.####.######.####.#',
-      '#.#..#.#....#.#..#.#',
-      '#.#..#.#....#.#..#.#',
-      '#................,,#',
-      '#.#..#.#....#.#..#.#',
-      '#.#..#.#....#.#..#.#',
-      '#.####.######.####.#',
-      '#..................#',
-      '####################'
-    ].join('\n'),
-    spawns: { west: { x: 1, y: 6, face: 'right' }, east: { x: 18, y: 6, face: 'left' },
-              default: { x: 1, y: 6, face: 'right' } },
-    entities: castleLook(12).concat([
-      { t: 'npc', x: 2, y: 6, colour: '#E4A64A', solid: true, torch: true, skin: 'walltorch',
+    tiles: grid(25, 15, both(
+      both(band(3, 8, 4), band(16, 21, 4)),
+      both(band(3, 8, 10), band(16, 21, 10)))),
+    spawns: { west: { x: 1, y: 7, face: 'right' }, east: { x: 23, y: 7, face: 'left' },
+              default: { x: 1, y: 7, face: 'right' } },
+    entities: castleLook(15).concat([
+      { t: 'npc', x: 2, y: 7, colour: '#E4A64A', solid: true, torch: true, skin: 'walltorch',
         run: function (c) { takeTorch(c); } } as any,
-      { t: 'sign', x: 1, y: 5, plaque: true, skin: 'plaque', lines: b6Plaque } as any,
-      { t: 'npc', x: 5, y: 6, colour: '#5A5470', socket: true, n: 0, skin: 'cresset',
-        run: function (c) { seatTorch(c, 0); } } as any,
-      { t: 'npc', x: 10, y: 6, colour: '#5A5470', socket: true, n: 1, correct: true, skin: 'cresset',
-        run: function (c) { placeTorch(c); } } as any,
-      { t: 'npc', x: 17, y: 6, colour: '#5A5470', socket: true, n: 2, skin: 'cresset',
-        run: function (c) { seatTorch(c, 2); } } as any,
-      { t: 'exit', x: 19, y: 6, to: 'b7_altar', spawn: 'west', locked: 'solved:b6_dark', style: 'gate',
+      { t: 'sign', x: 2, y: 6, skin: 'plaque',
+        lines: function (s) {
+          return (s.flagged('solved:b6_dark') || b6carry)
+            ? ['a brass plaque by the west door, lit at last:', '"set the light where the ways meet."']
+            : ['a brass plaque by the west door. the lettering is too fine to read without a light.'];
+        } } as any,
+      { t: 'npc', x: 12, y: 7, colour: '#5A5470', socket: true, skin: 'cresset',
+        run: function (c) { seatTorch(c); } } as any,
+      { t: 'exit', x: 24, y: 7, to: 'b7_altar', spawn: 'west', locked: 'solved:b6_dark', style: 'gate',
         lines: ['an iron gate. there is no light on the other side of it either.',
                 'it will not lift for somebody standing in the dark.'] } as any,
-      { t: 'exit', x: 0, y: 6, to: 'b5_two', spawn: 'east', style: 'arch', via: 'door' } as any,
-      /* no wall torches here: the dark is the puzzle */
-      Q('bones', 6, 2), Q('bones', 13, 10, { seed: 1 }), Q('rubble', 18, 2), Q('bones', 1, 10),
-      /* nothing solid in the corridors: they are one cell wide and the
-         dark is enough of an obstacle */
-      Q('candles', 6, 10, { lightIf: 'solved:b6_dark' }), Q('rubble', 1, 2),
-      /* three lanterns to find. Each lit one is its own saved light pool,
-         so the room reads as a place before you solve anything. */
-      { t: 'npc', x: 3, y: 2, colour: '#E4C46A', lantern: true, n: 0, skin: 'lantern', look: 'lamp',
+      { t: 'exit', x: 0, y: 7, to: 'b5_two', spawn: 'east', style: 'arch', via: 'door' } as any,
+      Q('bones', 6, 2), Q('bones', 18, 12, { seed: 1 }), Q('rubble', 22, 2), Q('bones', 3, 12),
+      Q('candles', 9, 12, { lightIf: 'solved:b6_dark' }), Q('rubble', 2, 2),
+      { t: 'npc', x: 5, y: 3, colour: '#E4C46A', lantern: true, n: 0, skin: 'lantern', look: 'lamp',
         run: function (c) { lightLantern(c, 0); } },
-      { t: 'npc', x: 10, y: 2, colour: '#E4C46A', lantern: true, n: 1, skin: 'lantern', look: 'lamp',
+      { t: 'npc', x: 19, y: 3, colour: '#E4C46A', lantern: true, n: 1, skin: 'lantern', look: 'lamp',
         run: function (c) { lightLantern(c, 1); } } as any,
-      { t: 'npc', x: 16, y: 10, colour: '#E4C46A', lantern: true, n: 2, skin: 'lantern', look: 'lamp',
+      { t: 'npc', x: 15, y: 12, colour: '#E4C46A', lantern: true, n: 2, skin: 'lantern', look: 'lamp',
         run: function (c) { lightLantern(c, 2); } } as any,
-      hollow(16, 2, 'b6_hollow',
+      hollow(21, 12, 'b6_hollow',
         ['this stone knight sounds hollow when you knock.',
          'inside: a note. "do not tell the others about the biscuit tin."',
          'there is no biscuit tin.'],
@@ -1626,66 +1229,31 @@
     ]),
     onEnter: function (c) {
       b6ents = c.ents();
-      b6seated = -1;
       b6lit = !!c.flagged('solved:b6_dark');
-      b6carry = !b6lit && !!c.flagged('b6_carry');   /* the torch is still in your hand */
-      /* the torch went into the right socket for good; it does not hang
-         on the wall again. A wrong socket is never remembered. */
+      b6carry = !b6lit && !!c.flagged('b6_carry');
       for (var i = 0; i < b6ents.length; i++) {
         if (b6ents[i].torch && (b6lit || b6carry)) b6ents[i].dead = true;
-        if (b6ents[i].socket) b6ents[i].seated = !!(b6lit && b6ents[i].correct);
+        if (b6ents[i].socket) b6ents[i].seated = b6lit;
         if (b6ents[i].lantern) b6ents[i].lit = !!c.flagged('b6_lantern_' + b6ents[i].n);
       }
-      if (c.flagged('b6_seen')) return;
-      c.flag('b6_seen', 1);
-      say(c, ['the lights here have been out for some time.',
-              'you have done this before.']
-        .concat(c.flagged('solved:b6_dark') ? [] : ['if the dark wins, ' + (NEU.keys ? NEU.keys.label('r') : 'r') + ' starts it over. the torch goes back on its wall.']));
     },
-    /* Raised ambient: walls and pockets read as silhouettes, so the room
-       hides only the information the eyes carry, not its shape. */
     dark: function () { return b6lit ? 0 : 72; },
     light: function (c) { return b6carry ? { x: c.player.x, y: c.player.y } : null; },
     carry: function () { return b6carry; },
-    seated: function () { return b6seated; },
     onReset: function () {
-      b6carry = false; b6seated = -1; b6lit = false;
+      b6carry = false;
       if (NEU.save) NEU.save.flag('b6_carry', 0);
-      var es = b6ents || [];
-      for (var i = 0; i < es.length; i++) {
-        if (es[i].torch) es[i].dead = false;
-        if (es[i].socket) es[i].seated = false;
-      }
       resetHint('b6_dark');
     }
   } as any);
 
-  /* ══ B7 — the altar ══════════════════════════════════════════════
-     Reachable from the fork long before it is useful. Going out of
-     your way early and being told "not yet, and here is exactly what
-     it wants" is how a player builds a mental map.
-
-     LAYOUT. A cross-shaped chapel with a door in every wall, so the room
-     is a hub you can read: east, the overgrown arch back to the fork
-     (roots have come in through the wall after you); north, the stairs
-     down to the hall at the back (barred until the dark room is lit);
-     west, the gate from the dark room (barred from that side too);
-     south, nothing — until the ashes go in and the fire door opens in
-     the south wall. The altar stands on its plinth in the middle of an
-     old ash circle, ringed with candles; the lit path is a cross through
-     it. Show the doors you did not earn: all four are visible from the
-     moment you walk in. The second mushroom grows out of a crack in the
-     south-east corner, in plain sight, out of reach of anything you
-     have yet. */
-
-  /* ── the altar's trapdoor ─────────────────────────────────────────
-     First visit after solved:b6_dark stages the seal in real time:
-     0-400 glow, 200-1200 twelve embers, 400 rumble + a 2 px kick,
-     900-1300 bars retract, 1300-2100 the two halves slide 14 px apart
-     in four steps, 1300-2300 dust, and at 2300 the centre becomes
-     enterable and trap_open is saved. Reduced motion compresses the
-     whole show into 800 ms and drops the kick. The clock is elapsed
-     real time, not a count of frames. */
+  /* ══ B7 — the antechapel ══════════════════════════════════════════
+     The altar stands north on its plinth; the way down is a seal in
+     the floor at the south doors. Three fires along the north wall,
+     west to east, wake the seal (the trapdoor reveal, kept). South
+     centre: the bronze double doors into the long hall. South-east:
+     the fire door the ashes open. Every door is visible from the
+     moment you walk in. */
   var TRAP_T = { glow: 400, ember: 200, kick: 400, bars: 900, slide: 1300, done: 2300 };
   var TRAP_FAST = 800;
   var trap = null;
@@ -1731,10 +1299,6 @@
     c.later(trapTick, 16);
   }
 
-  /* the chapel's compound puzzle, savanna hearth style: three braziers
-     along the north wall in order, AND the stone block on its plate.
-     b6 stays torch-only: its corridors are one cell wide and too dark
-     to push anything in safely. */
   var b7order = [];
   function lightB7(c, n) {
     var es = c.ents(), b = null, i;
@@ -1756,197 +1320,169 @@
 
   E.register('b7_altar', {
     tileset: 'castle',
-    tiles: [
-      '#######################',
-      '#######################',
-      '#.........,,,.........#',
-      '#..|......,,,......|..#',
-      '#.........,,,.........#',
-      '#.....................#',
-      '#,,,,,,,,.AAA.,,,,,,,,#',
-      '#.........AAA.........#',
-      '#.....................#',
-      '#..|......,,,......|..#',
-      '#.........,,,.........#',
-      '#.........,,,.........#',
-      '#######################'
-    ].join('\n'),
-    shafts: [[2, 70, 12, 0.3, '#CFE0FF'], [20, 70, 12, -0.3, '#CFE0FF']],
+    tiles: grid(29, 17, function (x, y) {
+      if (x >= 13 && x <= 15 && y >= 5 && y <= 6) return 'A';
+      if (y >= 2 && y <= 4 && x >= 11 && x <= 17) return 'D';
+      if (x >= 13 && x <= 15 && y >= 7 && y <= 15) return ',';
+      if (x === 4 || x === 24) return (y === 3 || y === 9) ? '|' : null;
+      return null;
+    }),
+    shafts: [[3, 70, 12, 0.3, '#CFE0FF'], [25, 70, 12, -0.3, '#CFE0FF']],
     shade: 0.55,
-    spawns: { east: { x: 21, y: 6, face: 'left' }, north: { x: 13, y: 3, face: 'down' },
-              west: { x: 1, y: 6, face: 'right' },
-              fire: { x: 11, y: 11, face: 'up' } },
-    entities: castleLook(13).concat([
-      { t: 'brazier', x: 4, y: 2, n: 0, run: function (c) { lightB7(c, 0); } },
-      { t: 'brazier', x: 9, y: 2, n: 1, run: function (c) { lightB7(c, 1); } },
-      { t: 'brazier', x: 14, y: 2, n: 2, run: function (c) { lightB7(c, 2); } },
-      { t: 'block', x: 4, y: 8, push: true } as any,
-      { t: 'plate', x: 6, y: 8 },
-      { t: 'npc', x: 3, y: 5, colour: '#4A4560', look: 'signpost', solid: true, run: function (c) { c.say(['three fires along the north wall, west to east. and the stone block on the flat stone.',
-              (NEU.keys ? NEU.keys.label('r') : 'r') + ' starts over if the fires go out.'], 'narr'); } } as any,
-      { t: 'save', x: 4, y: 10 },
-      { t: 'altar', x: 11, y: 7, needs: 'ashes', gives: 'firedoor', skin: 'altar', solid: true,
+    spawns: { east: { x: 27, y: 8, face: 'left' }, north: { x: 14, y: 3, face: 'down' },
+              west: { x: 1, y: 8, face: 'right' }, hall: { x: 14, y: 14, face: 'down' },
+              fire: { x: 21, y: 15, face: 'down' } },
+    entities: castleLook(17).concat([
+      { t: 'brazier', x: 6, y: 2, n: 0, run: function (c) { lightB7(c, 0); } },
+      { t: 'brazier', x: 14, y: 2, n: 1, run: function (c) { lightB7(c, 1); } },
+      { t: 'brazier', x: 22, y: 2, n: 2, run: function (c) { lightB7(c, 2); } },
+      { t: 'npc', x: 4, y: 5, colour: '#4A4560', look: 'signpost', solid: true, run: function (c) { c.say(['three fires along the north wall, west to east.',
+              'the seal in the floor wakes when they hold. ' + (NEU.keys ? NEU.keys.label('r') : 'r') + ' starts over if the fires go out.'], 'narr'); } } as any,
+      { t: 'save', x: 4, y: 14 },
+      { t: 'altar', x: 14, y: 6, needs: 'ashes', gives: 'firedoor', skin: 'altar', solid: true,
         empty: ['a stone bowl on a stone plinth.',
                 'there is a ring of ash in it that has been there long enough to be part of the stone.',
                 'it wants more. it is fairly clear about that.'],
         lines: ['you tip the ashes in.',
                 'the bowl takes them without a sound, which is worse than a sound.',
                 'a door opens in the south wall. it is on fire. it does not seem bothered.'] } as any,
-      { t: 'npc', x: 19, y: 10, colour: '#C4705F', mush: 'mush2', sheet: 'mushroom',
+      { t: 'npc', x: 25, y: 14, colour: '#C4705F', mush: 'mush2', sheet: 'mushroom',
         run: function (c) { NEU.chop && NEU.chop(c, 'mush2'); } } as any,
-      { t: 'exit', x: 22, y: 6, to: 'a_woods', spawn: 'altar', style: 'arch', via: 'slide' } as any,
-      /* The way down is a seal in the floor, not a stair in the wall.
-         It stays shut for the length of its own reveal (see trapState). */
-      { t: 'exit', x: 11, y: 3, to: 'b8_arena', spawn: 'drop', locked: 'trap_open', style: 'hatch',
-        walk: false, label: 'seal',
-        lines: ['a stone seal set into the floor, iron bars across it.',
-                'something under it has a heartbeat.'] },
-      { t: 'exit', x: 0, y: 6, to: 'b6_dark', spawn: 'east', locked: 'solved:b6_dark', style: 'door',
+      { t: 'exit', x: 28, y: 8, to: 'a_woods', spawn: 'altar', style: 'arch', via: 'slide' } as any,
+      /* the way down: bronze double doors at the south wall, the seal
+         in the floor before them. trap_open is the old flag, kept. */
+      { t: 'exit', x: 14, y: 16, to: 'b8_hall', spawn: 'south', locked: 'trap_open', style: 'double',
+        lines: ['bronze double doors, sealed at the centre.',
+                'the seal in the floor before them is shut. three fires along the north wall wake it.'] },
+      { t: 'exit', x: 0, y: 8, to: 'b6_dark', spawn: 'east', locked: 'solved:b6_dark', style: 'door',
         lines: ['a door, barred from the other side.',
                 'whatever is through there, you will come at it the long way first.'] } as any,
-      /* The fire door. It does not exist until the ashes go in, and it
-         is drawn burning so it cannot be mistaken for the other
-         exits in a room that already has three. */
-      { t: 'exit', x: 11, y: 12, to: 'd1_street', spawn: 'fire', locked: 'firedoor',
+      { t: 'exit', x: 22, y: 16, to: 'd1_street', spawn: 'fire', locked: 'firedoor',
         sheet: 'firedoor', style: 'portal', via: 'portal:fire',
         lines: ['the south wall is a wall.'] },
-      Q('candles', 9, 5, { solid: true }), Q('candles', 13, 5, { solid: true, seed: 1 }),
-      Q('candles', 9, 8, { solid: true, seed: 1 }), Q('candles', 13, 8, { solid: true }),
-      Q('candelabra', 6, 4, { solid: true }), Q('candelabra', 16, 4, { solid: true }),
-      Q('sconce', 8, 1), Q('sconce', 14, 1),
-      Q('glow', 2, 4, { r: 40, col: '#BFD3FF' }), Q('glow', 20, 4, { r: 40, col: '#BFD3FF' }),
-      Q('bones', 17, 11), Q('urn', 1, 2, { solid: true }), Q('urn', 21, 2, { solid: true })
-    ]).concat(columns([3, 3, 19, 3, 3, 9, 19, 9])),
+      Q('candles', 11, 5, { solid: true }), Q('candles', 17, 5, { solid: true, seed: 1 }),
+      Q('candles', 11, 8, { solid: true, seed: 1 }), Q('candles', 17, 8, { solid: true }),
+      Q('candelabra', 8, 5, { solid: true }), Q('candelabra', 20, 5, { solid: true }),
+      Q('sconce', 11, 1), Q('sconce', 17, 1),
+      Q('glow', 3, 5, { r: 40, col: '#BFD3FF' }), Q('glow', 25, 5, { r: 40, col: '#BFD3FF' }),
+      Q('bones', 23, 12), Q('urn', 2, 3, { solid: true }), Q('urn', 26, 3, { solid: true })
+    ]).concat(columns([4, 3, 24, 3, 4, 9, 24, 9])),
     trapState: trapState,
-    solved: function (c) { return !!c.flagged('b7_lit') && !!c.entHere(6, 8, 'block'); },
+    solved: function (c) { return !!c.flagged('b7_lit'); },
     onReset: function () { b7order = []; if (NEU.save) NEU.save.flag('b7_lit', 0); },
     onSolved: function (c) {
       c.markSolved('b7_altar');
       if (NEU.save) NEU.save.addCoins(30);
-      say(c, ['the fires hold, and the stone settles onto its plate.',
-              'somebody left coins in the ash circle. you take them. the chapel does not argue.']);
+      if (NEU.juice && NEU.juice.hit) NEU.juice.hit('large', { colour: '#FF8A3A' });
     },
     onEnter: function (c) {
-      /* later() timers die with a visit, so a fresh arrival restarts an
-         unfinished reveal; a saved trap_open skips the show entirely */
       trap = null;
       startTrap(c);
-      /* the braziers respawn cold each visit, so the order and its flag
-         do too, until the room itself is solved */
       b7order = [];
       if (!c.flagged('solved:b7_altar')) c.flag('b7_lit', 0);
     }
   } as any);
 
-  /* ══ B8 — the door at the back ═══════════════════════════════════
-     A point of no return that says so, and lets you leave. Warning
-     someone and then not honouring the warning is worse than no
-     warning at all. */
+  /* ══ the long hall ════════════════════════════════════════════════
+     Twenty-five rows south of the antechapel: a carpeted processional
+     hall, candelabra in pairs, and at the north end the bronze double
+     doors. They part as you near (engine-doors 'double': the two slabs
+     slide apart and the light between them widens). Nothing here is
+     solved; the room is the walk. */
+  E.register('b8_hall', {
+    tileset: 'castle',
+    tiles: grid(13, 25, function (x, y) {
+      if (x >= 5 && x <= 7 && y >= 2 && y <= 22) return '_';
+      if ((x === 2 || x === 10) && (y === 5 || y === 10 || y === 15 || y === 20)) return '|';
+      return null;
+    }),
+    shade: 0.6,
+    spawns: { south: { x: 6, y: 23, face: 'up' }, north: { x: 6, y: 2, face: 'down' } },
+    entities: castleLook(25).concat([
+      { t: 'exit', x: 6, y: 0, to: 'b8_arena', spawn: 'south', style: 'double',
+        lines: ['bronze double doors. beyond them, a heartbeat.'] } as any,
+      { t: 'exit', x: 6, y: 24, to: 'b7_altar', spawn: 'hall', style: 'double' } as any,
+      Q('candelabra', 2, 7, { solid: true }), Q('candelabra', 10, 7, { solid: true }),
+      Q('candelabra', 2, 17, { solid: true }), Q('candelabra', 10, 17, { solid: true }),
+      Q('sconce', 2, 1), Q('sconce', 10, 1), Q('sconce', 2, 23), Q('sconce', 10, 23),
+      Q('glow', 6, 12, { r: 60, col: '#FFC873', g: 0.07 }),
+      inspect('statue', 3, 12, ['a processional statue, hands raised to nothing.',
+                                'something was carried down this hall once. it is not being carried up.'])
+    ]).concat(columns([2, 5, 10, 5, 2, 10, 10, 10, 2, 15, 10, 15, 2, 20, 10, 20]))
+  });
+
+  /* ══ B8 — the summoning hall ════════════════════════════════════
+     Bigger than before (29x17) and entered from the south through the
+     long hall: the lit path runs from the south door to the cell in
+     front of the altar. The altar stands on the solid '+' block at
+     the hall's north end; the circle, vents and chains ride the same
+     centre (summon.ts CX/CY updated to match). 'west' and 'drop'
+     spawns stay, at the south door cell, so every old arrival works. */
   E.register('b8_arena', {
     tileset: 'castle',
-    /* Reworked 2026-10 as a summoning hall (js/act4/summon.js draws and
-       runs it). The altar stands on the solid '+' block in the middle and
-       the lit path runs from the door to the one cell in front of it
-       (10,7), so the room says where to go without a word. The old
-       trigger once sat sealed inside its own frame (reach.mjs
-       untouchable); everything here is reachable and nothing blocks the
-       path. 2026-11: a two-row north wall like every other castle room
-       (the wall's face carries her sigil, the banners and the plaques),
-       and the whole floor is one baked `scalfloor v:'hall'`. */
-    tiles: [
-      '#####################',
-      '#####################',
-      '#..|.............|..#',
-      '#...................#',
-      '#...................#',
-      '#........+++........#',
-      '#........+++........#',
-      '#,,,,,,,,,,.........#',
-      '#...................#',
-      '#...................#',
-      '#..|.............|..#',
-      '#...................#',
-      '#####################'
-    ].join('\n'),
-    spawns: { west: { x: 1, y: 7, face: 'right' },
-              drop: { x: 2, y: 7, face: 'right' } },
+    tiles: grid(29, 17, function (x, y) {
+      if (x >= 13 && x <= 15 && y >= 5 && y <= 6) return '+';
+      if (x === 14 && y >= 7 && y <= 15) return ',';
+      if ((x === 4 || x === 24) && (y === 3 || y === 13)) return '|';
+      return null;
+    }),
+    spawns: { south: { x: 14, y: 15, face: 'up' },
+              west: { x: 14, y: 15, face: 'up' },
+              drop: { x: 14, y: 15, face: 'up' } },
     entities: [
-      /* the hall itself — floor, walls, sigil, gutters — FIRST: floor
-         decals draw in list order, and everything else sits on it */
       { t: 'scalfloor', v: 'hall', x: 0, y: 0 },
-      { t: 'save', x: 2, y: 9 },
-      /* floor paint: the hex circle and the bloodstone cracks */
-      { t: 'scalfloor', v: 'circle', x: 10, y: 6 },
-      { t: 'scalfloor', v: 'cracks', x: 6, y: 10 },
-      { t: 'scalfloor', v: 'cracks', x: 15, y: 6 },
-      { t: 'scalfloor', v: 'cracks', x: 13, y: 10 },
-      { t: 'scalfloor', v: 'cracks', x: 4, y: 5 },
-      /* The altar. Pressing it is the summoning (NEU.summon); without
-         the summon module it falls back to the old door-into-the-fight. */
-      { t: 'scalprop', v: 'altar', summon: true, x: 10, y: 6, colour: '#C2405F',
+      { t: 'save', x: 2, y: 15 },
+      { t: 'scalfloor', v: 'circle', x: 14, y: 6 },
+      { t: 'scalfloor', v: 'cracks', x: 9, y: 14 },
+      { t: 'scalfloor', v: 'cracks', x: 20, y: 6 },
+      { t: 'scalfloor', v: 'cracks', x: 18, y: 13 },
+      { t: 'scalfloor', v: 'cracks', x: 7, y: 7 },
+      { t: 'scalprop', v: 'altar', summon: true, x: 14, y: 6, colour: '#C2405F',
         run: function (c) { if (NEU.summon) NEU.summon.start(c); else enterArena(c); } },
-      /* six vents on the circle's points: the brimstone pillars */
-      { t: 'scalprop', v: 'vent', n: 0, x: 10, y: 2 },
-      { t: 'scalprop', v: 'vent', n: 1, x: 14, y: 4 },
-      { t: 'scalprop', v: 'vent', n: 2, x: 14, y: 8 },
-      { t: 'scalprop', v: 'vent', n: 3, x: 10, y: 10 },
-      { t: 'scalprop', v: 'vent', n: 4, x: 6, y: 8 },
-      { t: 'scalprop', v: 'vent', n: 5, x: 6, y: 4 },
-      /* broken columns, standing on the '|' tiles */
-      { t: 'scalprop', v: 'pillar', x: 3, y: 2, h: 34 },
-      { t: 'scalprop', v: 'pillar', x: 17, y: 2, h: 22 },
-      { t: 'scalprop', v: 'pillar', x: 3, y: 10, h: 18 },
-      { t: 'scalprop', v: 'pillar', x: 17, y: 10, h: 30 },
-      { t: 'scalprop', v: 'brazier', x: 6, y: 2, solid: true },
-      { t: 'scalprop', v: 'brazier', x: 14, y: 2, solid: true },
-      { t: 'scalprop', v: 'brazier', x: 5, y: 11, solid: true },
-      { t: 'scalprop', v: 'brazier', x: 15, y: 11, solid: true },
-      { t: 'scalprop', v: 'sconce', x: 2, y: 1 },
-      { t: 'scalprop', v: 'sconce', x: 18, y: 1 },
-      /* chains from the vault (they hang from world y 0; `y` is only
-         where they sort), one with a gibbet that still has someone in it */
-      { t: 'scalprop', v: 'chain', x: 8, y: 2, len: 44 },
-      { t: 'scalprop', v: 'chain', x: 12, y: 3, len: 38, cage: true },
-      { t: 'scalprop', v: 'chain', x: 1, y: 1, len: 24 },
-      { t: 'scalprop', v: 'chain', x: 19, y: 1, len: 28 },
-      { t: 'scalprop', v: 'skulls', x: 1, y: 11 },
-      { t: 'scalprop', v: 'skulls', x: 19, y: 11, candle: true },
-      { t: 'scalprop', v: 'skulls', x: 19, y: 5 },
-      { t: 'scalprop', v: 'skulls', x: 9, y: 11, candle: true },
-      { t: 'scalprop', v: 'skulls', x: 2, y: 3 },
-      /* the lore, on the north wall either side of her sigil (the brass
-         is painted into the wall; these are what you press Z at) */
-      { t: 'scalprop', v: 'plaque', x: 7, y: 1,
+      { t: 'scalprop', v: 'vent', n: 0, x: 14, y: 3 },
+      { t: 'scalprop', v: 'vent', n: 1, x: 19, y: 5 },
+      { t: 'scalprop', v: 'vent', n: 2, x: 19, y: 9 },
+      { t: 'scalprop', v: 'vent', n: 3, x: 14, y: 11 },
+      { t: 'scalprop', v: 'vent', n: 4, x: 9, y: 9 },
+      { t: 'scalprop', v: 'vent', n: 5, x: 9, y: 5 },
+      { t: 'scalprop', v: 'pillar', x: 4, y: 3, h: 34 },
+      { t: 'scalprop', v: 'pillar', x: 24, y: 3, h: 22 },
+      { t: 'scalprop', v: 'pillar', x: 4, y: 13, h: 18 },
+      { t: 'scalprop', v: 'pillar', x: 24, y: 13, h: 30 },
+      { t: 'scalprop', v: 'brazier', x: 8, y: 3, solid: true },
+      { t: 'scalprop', v: 'brazier', x: 20, y: 3, solid: true },
+      { t: 'scalprop', v: 'brazier', x: 8, y: 15, solid: true },
+      { t: 'scalprop', v: 'brazier', x: 20, y: 15, solid: true },
+      { t: 'scalprop', v: 'sconce', x: 3, y: 1 },
+      { t: 'scalprop', v: 'sconce', x: 25, y: 1 },
+      { t: 'scalprop', v: 'chain', x: 11, y: 3, len: 44 },
+      { t: 'scalprop', v: 'chain', x: 17, y: 4, len: 38, cage: true },
+      { t: 'scalprop', v: 'chain', x: 2, y: 1, len: 24 },
+      { t: 'scalprop', v: 'chain', x: 26, y: 1, len: 28 },
+      { t: 'scalprop', v: 'skulls', x: 2, y: 15 },
+      { t: 'scalprop', v: 'skulls', x: 26, y: 15, candle: true },
+      { t: 'scalprop', v: 'skulls', x: 26, y: 7 },
+      { t: 'scalprop', v: 'skulls', x: 13, y: 15, candle: true },
+      { t: 'scalprop', v: 'skulls', x: 3, y: 5 },
+      { t: 'scalprop', v: 'plaque', x: 10, y: 1,
         run: function (c) {
           say(c, ['a brass plaque, warm to the touch.',
                   '"here the witch was bound, and here she was not."',
                   '"do not light the circle. she does not need the help."']);
         } },
-      { t: 'scalprop', v: 'plaque', x: 13, y: 1,
+      { t: 'scalprop', v: 'plaque', x: 18, y: 1,
         run: function (c) {
           say(c, ['someone has scratched under the plaque with a knife.',
                   '"everyone who came down here was the strongest person they knew."',
                   'there are a lot of skulls in this room.']);
         } },
-      /* back up the stairs you came down, lit from the hall's own fire */
-      { t: 'exit', x: 0, y: 7, to: 'b7_altar', spawn: 'north', style: 'stairs', dir: 'up', tint: '#FF6A3A' }
+      { t: 'exit', x: 14, y: 16, to: 'b8_hall', spawn: 'north', style: 'double' }
     ],
-    /* the hall is lit by its own fire; the summoning puts that out too */
     dark: function () { return NEU.summon ? NEU.summon.dark() : 0; },
     light: function () { return NEU.summon ? NEU.summon.light() : null; },
     onEnter: function (c) {
       if (NEU.summon) NEU.summon.enter(c);
-      if (c.flagged('scal_dead')) {
-        if (c.flagged('b8_after')) return;
-        c.flag('b8_after', 1);
-        say(c, ['the circle is cracked straight through.',
-                'everything in here that was burning has stopped.',
-                'even the dark feels lighter.']);
-        return;
-      }
-      say(c, ['the air in here tastes like struck matches.',
-              'something under the floor has a heartbeat. it is not yours.',
-              'you can still go back. the save point is right there.']);
+      if (c.flagged('scal_dead') && !c.flagged('b8_after')) c.flag('b8_after', 1);
     },
     onExit: function () { if (NEU.summon) NEU.summon.exit(); }
   });
@@ -2017,5 +1553,5 @@
   /* Locked exits: an exit with `locked` refuses until the flag is set,
      and says which room it is waiting on rather than nothing. */
   NEU.act4Rooms = ['a1_clearing','a1_hollow','a2_path','a3_fork','b1_throne','b2_blocks',
-                   'b3_braziers','b4_ice','b5_two','b6_dark','b7_altar','b8_arena'];
+                   'b3_braziers','b4_ice','b5_two','b6_dark','b7_altar','b8_hall','b8_arena'];
 })();
