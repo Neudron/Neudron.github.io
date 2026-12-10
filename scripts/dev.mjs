@@ -20,6 +20,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readSource, tsTwin } from './lib/source.mjs';
+import { build } from 'esbuild';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.env.PORT || 3000);
@@ -100,6 +101,15 @@ const server = http.createServer((req, res) => {
   }
   let p = decodeURIComponent(url.split('?')[0]);
   if (p === '/') p = '/index.html';
+  /* The Pixi renderer (js/render/gfx.ts) is an ES-module bundle the build appends to the game chunk.
+     Source pages never loaded it, so every Pixi-only scene (the walking engine) drew black on dev/LAN links. */
+  if (p === '/__dev/gfx.js') {
+    build({ absWorkingDir: ROOT, entryPoints: [path.join(ROOT, 'js/render/gfx.ts')], bundle: true, format: 'iife',
+      target: 'es2020', write: false, logLevel: 'silent' })
+      .then((r) => { res.writeHead(200, { 'content-type': MIME['.js'], 'cache-control': 'no-store' }); res.end(r.outputFiles[0].text); })
+      .catch((e) => { res.writeHead(500, { 'content-type': 'text/plain' }); res.end(String(e)); });
+    return;
+  }
   const f = path.join(ROOT, p);
   const ts = tsTwin(f); // renamed x.js → x.ts: serve the type-stripped text under the .js URL
   if (!f.startsWith(ROOT) || !fs.existsSync(ts || f) || fs.statSync(ts || f).isDirectory()) {
@@ -115,6 +125,7 @@ const server = http.createServer((req, res) => {
   if (ext === '.html') {
     let src = fs.readFileSync(f, 'utf8');
     src = src.replace('</head>', SNIPPET + '</head>');
+    if (p === '/index.html') src = src.replace('</body>', '<script src="/__dev/gfx.js" async></script></body>');
     res.end(src);
   } else {
     fs.createReadStream(f).pipe(res);
