@@ -719,12 +719,12 @@
         return cv;
       });
       tex.source.scaleMode = 'nearest';
-      var sp = new pixi.Sprite(tex);
+      var sp = acquirePlat(c.__pixi, 'Sprite');
+      sp.texture = tex;
       sp.position.set(Math.round(x - r), Math.round(y - r));
       sp.width = Math.round(r * 2); sp.height = Math.round(r * 2);
       sp.alpha = c.globalAlpha;
       if (c.globalCompositeOperation === 'lighter') sp.blendMode = 'add';
-      c.__pixi.addChild(sp);
     }
   }
   function mk(w, h) { var c = document.createElement('canvas'); c.width = Math.max(1, w | 0); c.height = Math.max(1, h | 0); return c; }
@@ -771,6 +771,97 @@
     f.alpha = 1;
     return f;
   }
+  /* Pixi node pooling (same pattern as engine-look): reuse Graphics/
+     Sprite/Container/Text nodes via clear()+replay instead of per-frame
+     destroy+recreate. Free lists live under the plat root (tagged
+     __neuFrameRoot); resetPlatPool(root) salvages pooled descendants and
+     destroys whatever was not pooled (trans/sheet nodes). */
+  var platPoolFree = typeof WeakMap === 'function' ? new WeakMap() : null;
+  var PLAT_POOL_KINDS = ['Graphics', 'Sprite', 'Container', 'Text', 'TilingSprite'];
+  function platPoolOf(root) {
+    if (!platPoolFree || !root) return null;
+    var p = platPoolFree.get(root);
+    if (!p) {
+      p = {};
+      for (var i = 0; i < PLAT_POOL_KINDS.length; i++) p[PLAT_POOL_KINDS[i]] = [];
+      platPoolFree.set(root, p);
+    }
+    return p;
+  }
+  function platPoolRootOf(container) {
+    var n = container;
+    while (n) { if (n.__neuFrameRoot) return n; n = n.parent || null; }
+    return container;
+  }
+  function platPoolDetach(node, parent) {
+    if (node.removeFromParent) { node.removeFromParent(); return; }
+    var p = parent || node.parent;
+    if (p && p.children) { var i = p.children.indexOf(node); if (i >= 0) p.children.splice(i, 1); }
+  }
+  function platPoolResetNode(node, kind) {
+    node.visible = true;
+    node.alpha = 1;
+    node.blendMode = 'normal';
+    node.filters = null;
+    node.mask = null;
+    if (node.position && node.position.set) node.position.set(0, 0);
+    if (node.scale && node.scale.set) node.scale.set(1, 1);
+    node.rotation = 0;
+    if (node.skew && node.skew.set) node.skew.set(0, 0);
+    if ((kind === 'Sprite' || kind === 'TilingSprite' || kind === 'Text') && node.anchor && node.anchor.set) node.anchor.set(0, 0);
+    if (kind === 'Sprite' || kind === 'TilingSprite') { node.tint = 0xffffff; node._width = undefined; node._height = undefined; }
+    if (kind === 'TilingSprite') {
+      if (node.tileScale && node.tileScale.set) node.tileScale.set(1, 1);
+      if (node.tilePosition && node.tilePosition.set) node.tilePosition.set(0, 0);
+    }
+    if (kind === 'Graphics') { if (node.clear) node.clear(); if (node._ops) node._lastRect = null; }
+  }
+  function acquirePlat(container, kind, addNow?) {
+    var pixi = NEU.gfx.pixi;
+    var pool = platPoolOf(platPoolRootOf(container));
+    var node = null;
+    if (pool && pool[kind]) {
+      var list = pool[kind];
+      while (list.length) { node = list.pop(); if (node && !node.destroyed) break; node = null; }
+    }
+    if (!node) {
+      if (kind === 'Text') node = new pixi.Text({ text: '', style: {} });
+      else if (kind === 'TilingSprite') node = new pixi.TilingSprite({ texture: pixi.Texture.EMPTY, width: 1, height: 1 });
+      else if (kind === 'Sprite') node = new pixi.Sprite();
+      else node = new pixi[kind]();
+      node.__neuPlatPoolKind = kind;
+    }
+    platPoolResetNode(node, kind);
+    if (node.parent) platPoolDetach(node, node.parent);
+    if (addNow !== false) container.addChild(node);
+    return node;
+  }
+  function resetPlatPool(root) {
+    if (!root || !root.children) return;
+    var pool = platPoolOf(root);
+    var pooled = [], rest = [];
+    var restSet = typeof Set === 'function' ? new Set() : null;
+    (function walk(node) {
+      var ch = node.children ? node.children.slice() : [];
+      for (var i = 0; i < ch.length; i++) {
+        var c = ch[i];
+        if (c.__neuPlatPoolKind) pooled.push({ n: c, p: node });
+        else { rest.push({ n: c, p: node }); if (restSet) restSet.add(c); }
+        walk(c);
+      }
+    })(root);
+    var i, e, list;
+    for (i = 0; i < pooled.length; i++) {
+      e = pooled[i];
+      platPoolDetach(e.n, e.p);
+      list = pool && pool[e.n.__neuPlatPoolKind];
+      if (list && !e.n.destroyed) list.push(e.n);
+    }
+    for (i = 0; i < rest.length; i++) {
+      e = rest[i];
+      if ((!restSet || !restSet.has(e.p)) && e.n.destroy) { try { e.n.destroy({ children: true, context: true }); } catch (_e) {} }
+    }
+  }
   function createPixiCtx(rootContainer) {
     var gfx = NEU.gfx, pixi = gfx.pixi;
     var parent = rootContainer, stack = [], matrix = new DOMMatrix();
@@ -782,7 +873,7 @@
       var blend = pctx.globalCompositeOperation === 'lighter' ? 'add' : 'normal';
       if (batchGfx && batchBlend !== blend) flush();
       if (!batchGfx) {
-        batchGfx = new pixi.Graphics();
+        batchGfx = acquirePlat(parent, 'Graphics', false);
         if (blend === 'add') batchGfx.blendMode = 'add';
         batchBlend = blend;
       }
@@ -806,14 +897,13 @@
       __flush: flush,
       __pixiTint: function (x, y, w, h, paint, col, a) {
         flush();
-        var sub = new pixi.Container();
+        var sub = acquirePlat(parent, 'Container');
         sub.position.set(x | 0, y | 0);
         var subCtx = createPixiCtx(sub);
         paint(subCtx);
         subCtx.__flush();
         var alpha = pctx.globalAlpha * (a == null ? 1 : a);
         sub.filters = [getTintFilter(pixi, col, alpha)];
-        parent.addChild(sub);
         pctx.globalAlpha = alpha;
         return true;
       },
@@ -838,24 +928,24 @@
       },
       translate: function (x, y) {
         flush(); matrix.translateSelf(x, y);
-        var child = new pixi.Container(); child.position.set(x, y); parent.addChild(child); parent = child;
+        var child = acquirePlat(parent, 'Container'); child.position.set(x, y); parent = child;
       },
       rotate: function (rad) {
         flush(); matrix.rotateSelf(rad * 180 / Math.PI);
-        var child = new pixi.Container(); child.rotation = rad; parent.addChild(child); parent = child;
+        var child = acquirePlat(parent, 'Container'); child.rotation = rad; parent = child;
       },
       scale: function (sx, sy) {
         var sy2 = sy === undefined ? sx : sy;
         flush(); matrix.scaleSelf(sx, sy2);
-        var child = new pixi.Container(); child.scale.set(sx, sy2); parent.addChild(child); parent = child;
+        var child = acquirePlat(parent, 'Container'); child.scale.set(sx, sy2); parent = child;
       },
       getTransform: function () { return DOMMatrix.fromMatrix(matrix); },
       setTransform: function (a, b, c2, d, e, f) {
         flush();
         matrix = (typeof a === 'object' && a) ? DOMMatrix.fromMatrix(a) : new DOMMatrix([a, b, c2, d, e, f]);
-        var child = new pixi.Container();
+        var child = acquirePlat(rootContainer, 'Container');
         child.setFromMatrix(new pixi.Matrix(matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f));
-        rootContainer.addChild(child); parent = child;
+        parent = child;
       },
       fillRect: function (x, y, w, h) {
         if (w < 0) { x += w; w = -w; }
@@ -867,7 +957,7 @@
         if (!w || !h || typeof pctx.strokeStyle !== 'string') return;
         ensureGfx().rect(x, y, w, h).stroke({ color: pctx.strokeStyle, alpha: pctx.globalAlpha, width: pctx.lineWidth, cap: pctx.lineCap, join: pctx.lineJoin });
       },
-      beginPath: function () { ops = []; },
+      beginPath: function () { ops.length = 0; },
       moveTo: function (x, y) { ops.push(['m', x, y]); },
       lineTo: function (x, y) { ops.push(['l', x, y]); },
       rect: function (x, y, w, h) { ops.push(['r', x, y, w, h]); },
@@ -884,9 +974,10 @@
       clip: function () {
         if (!ops.length) return;
         flush();
-        var maskGfx = new pixi.Graphics(); applyOps(maskGfx); maskGfx.fill(0xffffff);
-        var wrap = new pixi.Container(); wrap.addChild(maskGfx); wrap.mask = maskGfx;
-        parent.addChild(wrap); parent = wrap;
+        var wrap = acquirePlat(parent, 'Container');
+        var maskGfx = acquirePlat(wrap, 'Graphics'); applyOps(maskGfx); maskGfx.fill(0xffffff);
+        wrap.mask = maskGfx;
+        parent = wrap;
       },
       drawImage: function (source) {
         if (!source) return;
@@ -912,30 +1003,42 @@
             pixiFrameCache.set(fkey, tex);
           }
         }
-        var sp = new pixi.Sprite(tex);
+        var sp = acquirePlat(parent, 'Sprite');
+        sp.texture = tex;
         sp.position.set(x, y); sp.width = w; sp.height = h; sp.alpha = pctx.globalAlpha;
         if (pctx.globalCompositeOperation === 'lighter') sp.blendMode = 'add';
-        parent.addChild(sp);
       },
       fillText: function (text, x, y, maxWidth?) {
         flush();
         var f = parsePixiFont(pctx.font);
-        var label = new pixi.Text({ text: String(text), style: { fontFamily: f.fontFamily, fontSize: f.fontSize, fontWeight: f.fontWeight, fontStyle: f.fontStyle, fill: typeof pctx.fillStyle === 'string' ? pctx.fillStyle : '#ffffff' } });
+        var label = acquirePlat(parent, 'Text');
+        label.text = String(text);
+        if (label.style) {
+          label.style.fontFamily = f.fontFamily; label.style.fontSize = f.fontSize;
+          label.style.fontWeight = f.fontWeight; label.style.fontStyle = f.fontStyle;
+          label.style.fill = typeof pctx.fillStyle === 'string' ? pctx.fillStyle : '#ffffff';
+          label.style.stroke = { color: 'transparent', width: 0 };
+        }
         var ax = pctx.textAlign === 'center' ? 0.5 : (pctx.textAlign === 'right' || pctx.textAlign === 'end') ? 1 : 0;
         var ay = (pctx.textBaseline === 'top' || pctx.textBaseline === 'hanging') ? 0 : pctx.textBaseline === 'middle' ? 0.5 : (pctx.textBaseline === 'bottom' || pctx.textBaseline === 'ideographic') ? 1 : 0.8;
         label.anchor.set(ax, ay); label.position.set(x, y); label.alpha = pctx.globalAlpha;
         if (maxWidth > 0 && label.width > maxWidth) label.scale.x = maxWidth / label.width;
-        parent.addChild(label);
       },
       strokeText: function (text, x, y, maxWidth?) {
         flush();
         var f = parsePixiFont(pctx.font);
-        var label = new pixi.Text({ text: String(text), style: { fontFamily: f.fontFamily, fontSize: f.fontSize, fontWeight: f.fontWeight, fontStyle: f.fontStyle, fill: 'transparent', stroke: { color: typeof pctx.strokeStyle === 'string' ? pctx.strokeStyle : '#000000', width: pctx.lineWidth } } });
+        var label = acquirePlat(parent, 'Text');
+        label.text = String(text);
+        if (label.style) {
+          label.style.fontFamily = f.fontFamily; label.style.fontSize = f.fontSize;
+          label.style.fontWeight = f.fontWeight; label.style.fontStyle = f.fontStyle;
+          label.style.fill = 'transparent';
+          label.style.stroke = { color: typeof pctx.strokeStyle === 'string' ? pctx.strokeStyle : '#000000', width: pctx.lineWidth };
+        }
         var ax = pctx.textAlign === 'center' ? 0.5 : (pctx.textAlign === 'right' || pctx.textAlign === 'end') ? 1 : 0;
         var ay = (pctx.textBaseline === 'top' || pctx.textBaseline === 'hanging') ? 0 : pctx.textBaseline === 'middle' ? 0.5 : (pctx.textBaseline === 'bottom' || pctx.textBaseline === 'ideographic') ? 1 : 0.8;
         label.anchor.set(ax, ay); label.position.set(x, y); label.alpha = pctx.globalAlpha;
         if (maxWidth > 0 && label.width > maxWidth) label.scale.x = maxWidth / label.width;
-        parent.addChild(label);
       },
       measureText: function (str) {
         if (!pixiMeasureCtx && document.createElement) {
@@ -957,9 +1060,9 @@
         var ck = current.id + ':' + x + ',' + y, cv = chunk(x, y);
         var tex = gfx.texture('plat/room/chunk/' + ck, function () { return cv; });
         tex.source.scaleMode = 'nearest';
-        var sp = new pixi.Sprite(tex);
+        var sp = acquirePlat(container, 'Sprite');
+        sp.texture = tex;
         sp.position.set(x * n - cx, y * n - cy);
-        container.addChild(sp);
       }
     }
   }
@@ -967,11 +1070,11 @@
     var gfx = NEU.gfx, pixi = gfx.pixi, root = gfx.root('plat'), J = NEU.juice, L = current;
     if (pixiLastGfx !== gfx) { pixiFrameCache.clear(); pixiTintPool.length = 0; pixiLastGfx = gfx; }
     pixiTintUsed = 0;
-    root.removeChildren().forEach(function (child) { child.destroy({ children: true, context: true }); });
-    if (!api.backdrop) root.addChild(new pixi.Graphics().rect(0, 0, w, h).fill('#0b0a12'));
-    var viewLayer = new pixi.Container();
+    if (!root.__neuFrameRoot) root.__neuFrameRoot = true;
+    resetPlatPool(root);
+    if (!api.backdrop) { var bgG = acquirePlat(root, 'Graphics'); bgG.rect(0, 0, w, h).fill('#0b0a12'); }
+    var viewLayer = acquirePlat(root, 'Container');
     viewLayer.setFromMatrix(new pixi.Matrix(view.scale, 0, 0, view.scale, ox, oy));
-    root.addChild(viewLayer);
     var worldCtx = createPixiCtx(viewLayer);
     var shook = !!(J && J.begin && !reduced && J.trauma > 0 && J.begin(worldCtx, view.w, view.h));
     if (api.backdrop) api.backdrop(worldCtx, cx, cy, L, now, area);
@@ -980,8 +1083,7 @@
     else if (baked) {
       var btex = gfx.texture('plat/room/baked/' + L.id, function () { return baked; });
       btex.source.scaleMode = 'nearest';
-      var bsp = new pixi.Sprite(btex); bsp.position.set(-cx, -cy);
-      worldCtx.__pixi.addChild(bsp);
+      var bsp = acquirePlat(worldCtx.__pixi, 'Sprite'); bsp.texture = btex; bsp.position.set(-cx, -cy);
     }
     if (api.live) api.live(worldCtx, cx, cy, L, now, area);
     var ai, i, e, hs;
@@ -1027,22 +1129,19 @@
     }
     if (api.hud) {
       hs = Math.max(1, Math.round(dpr)) * Math.max(1, Math.round(Math.min(w, h) / dpr / 540));
-      var hudLayer = new pixi.Container();
+      var hudLayer = acquirePlat(root, 'Container');
       hudLayer.setFromMatrix(new pixi.Matrix(hs, 0, 0, hs, 0, 0));
-      root.addChild(hudLayer);
       var hudCtx = createPixiCtx(hudLayer);
       api.hud(hudCtx, L, view, now, { x0: 0, y0: 0, x1: Math.floor(w / hs), y1: Math.floor(h / hs) });
       hudCtx.__flush();
     }
-    var wipeLayer = new pixi.Container();
+    var wipeLayer = acquirePlat(root, 'Container');
     wipeLayer.setFromMatrix(new pixi.Matrix(view.scale, 0, 0, view.scale, ox, oy));
-    root.addChild(wipeLayer);
     var wipeCtx = createPixiCtx(wipeLayer);
     wipe(wipeCtx);
     wipeCtx.__flush();
     if (levelSlide && NEU.engineTrans && NEU.engineTrans.active) {
-      var slideLayer = new pixi.Container();
-      root.addChild(slideLayer);
+      var slideLayer = acquirePlat(root, 'Container');
       NEU.engineTrans.drawPixi(slideLayer, w, h, view.scale);
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
