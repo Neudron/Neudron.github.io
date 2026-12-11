@@ -19,11 +19,27 @@ import { attachPolt } from './polt';
     document.body.appendChild(el);
   }
 
+  /* A failed failIfMajorPerformanceCaveat:true init poisons later context
+     creation on software GL (SwiftShader): the retry then fails too and no
+     renderer ever starts ("graphics failed: <room>"). Probe the renderer
+     on a throwaway canvas first, and only refuse the caveat on hardware. */
+  function softwareGL(): boolean {
+    try {
+      const gl = document.createElement('canvas').getContext('webgl2');
+      if (!gl) return false;
+      const ext = gl.getExtension('WEBGL_debug_renderer_info');
+      const rend = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : String(gl.getParameter(gl.RENDERER));
+      const lose = gl.getExtension('WEBGL_lose_context');
+      if (lose) lose.loseContext();
+      return /swiftshader|llvmpipe|software rasterizer/i.test(rend);
+    } catch (_) { return false; }
+  }
+
   import('pixi.js').then(async (pixi) => {
     pixi.TextureStyle.defaultOptions.scaleMode = 'nearest';
     let app!: InstanceType<typeof pixi.Application>;
-    /* first try refuses software GL; the retry accepts it */
-    for (const caveat of [true, false]) {
+    /* first try refuses software GL; the retry accepts it (skipped when the probe already knows) */
+    for (const caveat of (softwareGL() ? [false] : [true, false])) {
       try {
         app = new pixi.Application();
         await app.init({ autoStart: false, backgroundAlpha: 0, antialias: false, roundPixels: true,

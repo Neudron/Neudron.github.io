@@ -6,8 +6,21 @@ import { WebGLRenderer, Container, Sprite, Texture, Graphics, CanvasSource, Text
   const NEU = window.NEU = window.NEU || {};
   let renderer!: WebGLRenderer;
   try {
-    /* first try refuses software GL; the retry accepts it */
-    for (const caveat of [true, false]) {
+    /* A failed caveat:true init poisons later context creation on software
+       GL, so probe the renderer first and only refuse the caveat on hardware. */
+    let software = false;
+    try {
+      const gl = document.createElement('canvas').getContext('webgl2');
+      if (gl) {
+        const ext = gl.getExtension('WEBGL_debug_renderer_info');
+        const rend = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : String(gl.getParameter(gl.RENDERER));
+        const lose = gl.getExtension('WEBGL_lose_context');
+        if (lose) lose.loseContext();
+        software = /swiftshader|llvmpipe|software rasterizer/i.test(rend);
+      }
+    } catch (_) { /* probe failed: fall through to the two-try loop */ }
+    /* first try refuses software GL; the retry accepts it (skipped when the probe already knows) */
+    for (const caveat of (software ? [false] : [true, false])) {
       try {
         renderer = new WebGLRenderer();
         await renderer.init({ multiView: true, resolution: 1, backgroundAlpha: 0,
