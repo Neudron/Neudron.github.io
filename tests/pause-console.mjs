@@ -154,6 +154,34 @@ try {
   ok('title still offers Play', tl.includes('Play'), tl);
   await page.evaluate(() => NEU.menu.close());
 
+  console.log('\n7b. Scal win card: Z/Esc close clean, no room pause behind it');
+  const waitOk = async (fn, ms) => { try { await page.waitForFunction(fn, null, { timeout: ms || 10000 }); return true; } catch (e) { return false; } };
+  const toCard = async () => {
+    await page.evaluate(() => { NEU.scal.open(); NEU.scal.simulate(0.5); NEU.scal.win(); });
+    for (let i = 0; i < 16; i++) {
+      if (await page.evaluate(() => !document.getElementById('bhMsg').hidden)) break;
+      await page.keyboard.press('z');
+      await page.waitForTimeout(300);
+    }
+    return waitOk(() => !document.getElementById('bhMsg').hidden, 15000);
+  };
+  ok('win card arrives (Z path)', await toCard());
+  const html1 = await page.$eval('#bhMsg', n => n.innerHTML);
+  ok('win card shows SOUL + CONTINUE', /bh__soul/.test(html1) && html1.includes('CONTINUE'), html1);
+  await page.keyboard.press('z');
+  ok('Z CONTINUE returns to the altar court', await waitOk(() => NEU.engine.where() && NEU.engine.where().room === 'b7_altar'));
+  ok('no pause menu opened behind the Z close', !(await page.evaluate(() => NEU.menu.active)));
+  ok('arrival iris completes (castle lit, not frozen dark)', await waitOk(() => NEU.engine.debug.fade === 0));
+  const py0 = await page.evaluate(() => NEU.engine.api.player.y);
+  await page.keyboard.down('ArrowDown'); await page.waitForTimeout(600); await page.keyboard.up('ArrowDown');
+  const py1 = await page.evaluate(() => NEU.engine.api.player.y);
+  ok('player walks in the castle after the win', py1 > py0, { py0, py1 });
+  ok('win card arrives (Esc path)', await toCard());
+  await page.keyboard.press('Escape');
+  ok('Esc closes the win card and returns to the altar court',
+    await waitOk(() => !NEU.scal.active && NEU.engine.where() && NEU.engine.where().room === 'b7_altar'));
+  ok('no pause menu opened behind the Esc close', !(await page.evaluate(() => NEU.menu.active)));
+  ok('arrival iris completes after Esc too', await waitOk(() => NEU.engine.debug.fade === 0));
   console.log('\n7. 960x540 + large text: wider panel, view still shows four corners');
   await ctx.close();
   const b = await open({ width: 960, height: 540 });

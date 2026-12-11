@@ -337,6 +337,26 @@ console.log('\n2b. DarknessLightSlashes: the lane band is as wide as what hurts'
   ok('the light bands do fire after the warning', max === 1);
 }
 
+console.log('\n3. win card: soul + CONTINUE, Z/Esc close');
+{
+  const NEU = fresh(), S = NEU.scal, w = NEU.__w;
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const key = k => w.dispatchEvent(new w.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+  async function toCard() {
+    S.win();
+    for (let i = 0; i < 500 && w.document.getElementById('bhMsg').hidden; i++) await sleep(20);
+  }
+  await toCard();
+  const html = w.document.getElementById('bhMsg').innerHTML;
+  ok('win card shows the soul and CONTINUE', /bh__soul/.test(html) && html.includes('CONTINUE') && /to continue/.test(html), html);
+  key('z');
+  ok('Z takes CONTINUE and closes the fight', !S.active && NEU.activeMinigame === null);
+  S.open(); S.simulate(0.5);
+  await toCard();
+  key('Escape');
+  ok('Esc still closes the win card', !S.active && NEU.activeMinigame === null);
+}
+
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 console.log(fail ? 'SOME FAIL' : 'ALL PASS');
 process.exit(fail ? 1 : 0);

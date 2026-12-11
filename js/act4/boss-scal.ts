@@ -1681,7 +1681,8 @@
         msg.innerHTML = '<b>she sits back down.</b><br>' +
           '"the small one was me. obviously."<br>' +
           'she leaves you a handful of ash.<br>' +
-          '<small>esc to leave</small>';
+          '<span class="bh__cont"><span class="bh__soul" aria-hidden="true"></span>CONTINUE</span><br>' +
+          '<small>press ' + kn('z').toUpperCase() + ' to continue &middot; esc to leave</small>';
       }
       /* 'static smash': stinger, no new audio file. */
       if (NEU.sfx && NEU.sfx.stinger) NEU.sfx.stinger(3);
@@ -2355,7 +2356,10 @@
       /* ESC opens the shared pause panel (CONTINUE / CONFIG / EXIT), like the rhythm game; the win and
          death screens are over and close clean. Without the menu, the confirmed exit. */
       if (e.repeat || document.getElementById('confirmExit')) { e.preventDefault(); return; }
-      if (mode === 'won' || dying) { close(); return; }
+      /* stop the event: close() clears activeMinigame mid-key, and the menu's own
+         Escape listener (loaded after this file) would take the same press as a
+         room pause — freezing the world on the arrival iris. */
+      if (mode === 'won' || dying) { e.preventDefault(); e.stopImmediatePropagation(); close(); return; }
       if (running && NEU.menu && NEU.menu.pause) { e.preventDefault(); pauseOpen(); return; }
       if (NEU.engine && NEU.engine.confirmExit) {
         NEU.engine.confirmExit('Supreme Calamitas', close);
@@ -2371,6 +2375,16 @@
         if (NEU.talk && NEU.talk.ff) NEU.talk.ff();
       }
       return;
+    }
+    /* the win card: Z (the routed confirm key) or Enter takes CONTINUE —
+       the same clean close as Esc, event stopped so it cannot leak into
+       the room the close() hands back */
+    if (mode === 'won' && winStage === 3 && !e.repeat) {
+      var winKey = routedTalkKey(e);
+      if (winKey === 'z' || winKey === 'Enter') {
+        e.preventDefault(); e.stopImmediatePropagation();
+        close(); return;
+      }
     }
     if (!running && !dying && !e.repeat && mode !== 'won' &&
         (e.key === 'z' || e.key === 'Z' || e.key === 'Enter')) {
