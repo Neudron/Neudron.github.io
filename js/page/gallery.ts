@@ -2,8 +2,10 @@
    neu — holo photo gallery.
 
    A three-card carousel: one main card, one on each side, the rest
-   parked out of sight. Only the main card reacts to the pointer — it
-   tilts and a foil sheen follows the cursor. The look is driven by CSS
+   parked out of sight. Clicking a side card brings it to the front;
+   only the OPEN button on the front card opens the zoom. Only the
+   main card reacts to the pointer — it tilts and a foil sheen follows
+   the cursor. The look is driven by CSS
    custom properties written here and read by css/style.css (.holo);
    nothing in this file draws anything.
 
@@ -95,11 +97,19 @@
 
   prev.addEventListener('click', function () { go(active - 1); });
   next.addEventListener('click', function () { go(active + 1); });
-  slides.forEach(function (s) {
+  slides.forEach(function (s, i) {
+    var open = btn('gal__open', 'Open photo zoomed', 'OPEN');
+    open.addEventListener('click', function (e) {
+      e.stopPropagation();
+      go(i);
+      openZoom();
+    });
+    s.appendChild(open);
     s.addEventListener('click', function () {
       var p = s.dataset.pos;
       if (p === '-1' || p === '1') go(active + Number(p));
-      else if (p === '0') openZoom();
+      /* pos '0': already on the front plane — a card click never opens
+         the zoom; the OPEN button on the front card does that. */
     });
   });
   gal.addEventListener('keydown', function (e) {
