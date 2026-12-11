@@ -578,8 +578,8 @@
     /* the hollow pocket north of the clearing, behind the root gate;
        wex_hollow_trunk stays its own room beyond the hollow's north door */
     { id: 'a1_hollow', room: HOLLOW, x: 10, y: 0, x0: 0, x1: 9, spawn: 'hollow_south',
-      spawns: { hollow_south: { x: 14, y: 6, face: 'up' } },
-      spawnMap: { south: 'hollow_south', default: 'hollow_south' } }
+      spawns: { hollow_south: { x: 14, y: 6, face: 'up' }, hollow_east: { x: 18, y: 6, face: 'left' } },
+      spawnMap: { south: 'hollow_south', default: 'hollow_south', east: 'hollow_east' } }
   ];
   function woodsArea(s) {
     var g = s.room.tiles.split('\n').slice(0, 24 - s.y), rows = [], spawns = {}, j, i, y, wx, ch, k, ox = s.x + s.x0;
@@ -639,6 +639,9 @@
       .concat(mergeWoodsEntities(A1, 'a1_clearing', 0, 8), mergeWoodsEntities(A2, 'a2_path', 22, 12), mergeWoodsEntities(A3, 'a3_fork', 46, 12), mergeWoodsEntities(HOLLOW, 'a1_hollow', 10, 0));
     out.push(P('oak', 20, 14, { big: 1, rx: 18, solid: true }), P('oak', 25, 16, { big: 1, rx: 18, solid: true }), P('oak', 44, 18, { big: 1, rx: 18, solid: true }), P('oak', 47, 14, { big: 1, solid: true }), P('oak', 49, 20, { big: 1, rx: 18, solid: true }));
     out.push({ t: 'exit', x: 14, y: 7, to: 'a_woods', spawn: 'a1_hollow_back', style: 'tunnel' } as any);
+    /* cave mouth in the hollow's east wall (rooms-forest.js f_cave): the
+       shortcut between the hollow pocket and the deep-woods ring */
+    out.push({ t: 'exit', x: 19, y: 6, to: 'f_cave', spawn: 'from_a_woods_east', style: 'cave' } as any);
     out.push({ t: 'exit', x: 10, y: 9, to: 'wex_woods_01', spawn: 'from_forest_trail', style: 'tunnel' } as any);
     /* R1/R5 (WO-RWK-WOODS): two more things to look at and one to knock on, one per old area, on the existing bark-tree skin. */
     out.push({ t: 'npc', x: 27, y: 16, colour: '#4A4560', skin: 'barktree', look: 'tree', solid: true,
@@ -946,10 +949,13 @@
         '#....................#',
         '##################__##',
         '##################__##'].join('\n'),
-      spawns: { b3_braziers_west: { x: 18, y: 11, face: 'up' }, b3_braziers_east: { x: 1, y: 6, face: 'right' } },
-      spawnMap: { west: 'b3_braziers_west', east: 'b3_braziers_east', default: 'b3_braziers_west' },
+      spawns: { b3_braziers_west: { x: 18, y: 11, face: 'up' }, b3_braziers_east: { x: 1, y: 6, face: 'right' }, b3_braziers_back: { x: 18, y: 11, face: 'up' } },
+      spawnMap: { west: 'b3_braziers_west', east: 'b3_braziers_east', back: 'b3_braziers_back', default: 'b3_braziers_west' },
       entities: [
         { t: 'save', x: 7, y: 4 },
+        /* the back door: south wall onto the carpet end, out to the
+           forest ring's brick wall (f_backwall, rooms-forest.js) */
+        { t: 'exit', x: 18, y: 13, to: 'f_backwall', spawn: 'from_b3_back', style: 'door' } as any,
         Q('glow', 10, 3, { r: 84, col: '#FFB347', g: 0.1 }), Q('glow', 11, 3, { r: 84, col: '#FFB347', g: 0.1 }),
         Q('urn', 1, 2, { solid: true }), Q('urn', 20, 2, { solid: true }), Q('urn', 1, 11, { solid: true }),
         Q('candles', 7, 9), Q('candles', 12, 10, { seed: 1 }),

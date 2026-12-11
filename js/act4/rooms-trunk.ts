@@ -12,7 +12,8 @@
    walks the ring. Spawn and exit names/coords are identical to the
    generated room replaced (from_wex_woods_04_east,
    from_wex_moonwell_north, exits at (0,5) and (7,10)); the north exit
-   at (7,0) is the one added door. */
+   at (7,0) is the one added door. The east mouth at (14,5) into
+   f_grove (rooms-forest.js) is additive, like the north door. */
 (function () {
   'use strict';
   var NEU = window.NEU = window.NEU || {};
@@ -27,7 +28,7 @@
       '#..TT.....TT..#',
       '#.....#.#.....#',
       '#..T..#.#..T..#',
-      '#,,,,,,,,,,,,,#',
+      '#,,,,,,,,,,,,,,',
       '#..T..#.#..T..#',
       '#.....#.#.....#',
       '#.....#.#.....#',
@@ -37,7 +38,8 @@
     spawns: {
       'default': { x: 7, y: 5, face: 'right' },
       'from_wex_woods_04_east': { x: 1, y: 5, face: 'right' },
-      'from_wex_moonwell_north': { x: 7, y: 9, face: 'up' }
+      'from_wex_moonwell_north': { x: 7, y: 9, face: 'up' },
+      'from_f_grove_west': { x: 13, y: 5, face: 'left' }
     },
     entities: [
       { t: 'woodsfloor', x: 0, y: 0 },
@@ -45,6 +47,7 @@
       { t: 'exit', x: 0, y: 5, to: 'wex_woods_04', spawn: 'from_wex_hollow_trunk_west', style: 'arch' } as any,
       { t: 'exit', x: 7, y: 10, to: 'wex_moonwell', spawn: 'from_wex_hollow_trunk_south', style: 'tunnel' } as any,
       { t: 'exit', x: 7, y: 0, to: 'a1_hollow', spawn: 'south', style: 'tunnel' } as any,
+      { t: 'exit', x: 14, y: 5, to: 'f_grove', spawn: 'from_wex_hollow_trunk_east', style: 'arch' } as any,
       { t: 'save', x: 2, y: 9 },
       { t: 'pickup', x: 13, y: 1, item: 'hollow_coin', colour: '#FFD98A',
         lines: ['in the far corner of the trunk, where the ring corridor stops: one old coin.',

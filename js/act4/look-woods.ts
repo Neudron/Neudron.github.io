@@ -417,29 +417,105 @@
     g.globalAlpha = 1;
   }
 
-  /* a castle curtain wall across the top rows (the fork): ashlar,
-     crenels, and the gate opening the exit sits in */
-  function castleWall(R, g, x0, x1, gateX) {
-    var X0 = x0 * T, X1 = (x1 + 1) * T, i, y;
-    R(X0, 0, X1 - X0, 32, '#1A1626');
-    for (y = 6; y < 30; y += 6) {
-      R(X0, y, X1 - X0, 1, '#110E1A');
-      for (i = X0 + ((y / 6) & 1 ? 0 : 5); i < X1; i += 10) R(i, y - 5, 1, 5, '#110E1A');
+  /* the whole castle from the forest (the ridge, and the fork's north
+     wall): curtain wall with lit windows, two towers, the gatehouse.
+     Painted over the north rows of the northmost forest rooms, so the
+     castle is viewable from the woods — you see where the lit path
+     goes before you walk it. */
+  function castleVista(R, g, x0, x1, gateX) {
+    var X0 = x0 * T, X1 = (x1 + 1) * T, W = X1 - X0, i, tx, tw;
+    /* curtain wall */
+    R(X0, 16, W, 38, '#1A1626');
+    for (i = 18; i < 54; i += 7) {
+      R(X0, i, W, 1, '#110E1A');
+      for (var vx = X0 + ((i / 7) & 1 ? 6 : 0); vx < X1; vx += 13) R(vx, i - 6, 1, 6, '#110E1A');
     }
-    R(X0, 0, X1 - X0, 2, '#2E2840');
-    for (i = X0; i < X1; i += 8) R(i, 2, 4, 3, '#2E2840');      /* crenels */
-    R(X0, 30, X1 - X0, 2, '#0C0A12');
-    /* ivy down the stone */
-    for (i = X0 + 3; i < X1; i += 13) {
-      var len = 6 + ((hash(i, 1, 7) * 18) | 0);
-      for (y = 2; y < len; y += 2) R(i + ((hash(i, y, 8) * 3) | 0) - 1, y, 2, 2, y & 2 ? '#1E3432' : '#264440');
+    R(X0, 16, W, 2, '#2E2840');
+    for (i = X0 + 2; i < X1; i += 9) R(i, 12, 5, 4, '#2E2840');       /* crenels */
+    R(X0, 52, W, 2, '#0C0A12');
+    /* lit windows along the wall */
+    for (i = X0 + 12; i < X1 - 8; i += 23) {
+      if (hash(i, 3, 7) < 0.3) continue;
+      var wy = 26 + ((hash(i, 5, 7) * 14) | 0);
+      R(i, wy, 3, 5, hash(i, 6, 7) < 0.5 ? '#FFC873' : '#E8A83A');
+      R(i + 1, wy + 2, 1, 2, '#FFE8B0');
     }
+    /* towers */
+    var towers = [X0 + Math.round(W * 0.08), X0 + Math.round(W * 0.8)];
+    for (var ti = 0; ti < 2; ti++) {
+      tx = towers[ti]; tw = 34;
+      R(tx, 8, tw, 46, '#1E1830');
+      R(tx, 8, 2, 46, '#2E2840'); R(tx + tw - 2, 8, 2, 46, '#0C0A12');
+      for (i = 10; i < 54; i += 9) R(tx, i, tw, 1, '#110E1A');
+      R(tx - 2, 2, tw + 4, 6, '#120E1E');                              /* cap */
+      R(tx + 4, 0, tw - 8, 2, '#120E1E');
+      for (i = tx + 3; i < tx + tw - 3; i += 8) R(i, 0, 4, 3, '#1E1830'); /* crown */
+      R(tx + 15, 14, 3, 6, '#FFC873'); R(tx + 16, 16, 1, 3, '#FFE8B0');  /* lit slit windows */
+      R(tx + 15, 30, 3, 6, hash(tx, 9, 7) < 0.5 ? '#E8A83A' : '#0A0810');
+      R(tx + 15, 44, 3, 5, '#0A0810');
+    }
+    /* gatehouse at the swept path */
     if (gateX !== undefined) {
       var gx = gateX * T;
-      R(gx - 6, 4, T + 12, 28, '#120E18');               /* the gatehouse */
-      R(gx - 6, 4, T + 12, 2, '#3E3654');
-      R(gx - 7, 4, 2, 28, '#2E2840'); R(gx + T + 5, 4, 2, 28, '#2E2840');
-      for (i = 0; i < 4; i++) R(gx - 5 + i * 7, 0, 4, 4, '#2E2840');
+      R(gx - 8, 10, T + 16, 44, '#120E18');
+      R(gx - 8, 10, T + 16, 2, '#3E3654');
+      R(gx - 9, 10, 2, 44, '#2E2840'); R(gx + T + 7, 10, 2, 44, '#2E2840');
+      for (i = 0; i < 4; i++) R(gx - 6 + i * 8, 6, 5, 4, '#2E2840');
+      R(gx + 2, 26, T - 4, 28, '#07050C');                             /* the dark gate */
+      R(gx + 2, 26, T - 4, 2, '#3E3654');
+      R(gx - 3, 30, 2, 4, '#FFC873'); R(gx + T + 1, 30, 2, 4, '#FFC873'); /* gate lanterns */
+    }
+    /* ivy + a pale moon, top corner */
+    for (i = X0 + 5; i < X1; i += 17) {
+      var len = 20 + ((hash(i, 1, 11) * 22) | 0);
+      for (var y = 18; y < len; y += 2) R(i + ((hash(i, y, 12) * 3) | 0) - 1, y, 2, 2, y & 2 ? '#1E3432' : '#264440');
+    }
+    var mx = X1 - 22, my = 5;
+    R(mx - 2, my, 12, 1, '#D8E0F0'); R(mx - 4, my + 1, 16, 1, '#D8E0F0');
+    R(mx - 6, my + 2, 20, 4, '#C8D4EE'); R(mx - 4, my + 6, 16, 1, '#D8E0F0');
+    R(mx - 2, my + 7, 12, 1, '#B8C4DE');
+  }
+
+  /* the back door's wall (f_backwall): brick to the ground, a pillar
+     with a capital and a base left of the door, a lit lantern right
+     of it, blue shrooms at its foot — the wall from the doorway
+     photograph, so the back way in reads as a place before it is a
+     door. The exit itself is the engine's door at the same cell. */
+  function backDoorWall(R, g, rm, doorTile) {
+    var X1 = rm.w * T, i, dx = doorTile * T;
+    R(0, 0, X1, 54, '#171226');
+    for (var y = 8; y < 54; y += 8) {
+      R(0, y, X1, 1, '#0B0912');
+      var off = ((y / 8) & 1) ? 7 : 0;
+      for (i = off; i < X1; i += 14) R(i, y - 7, 1, 7, '#0B0912');
+    }
+    for (i = 0; i < X1; i += 5) for (var yy = 2; yy < 54; yy += 11)
+      if (hash(i, yy, 21) < 0.25) R(i, yy, 3, 1, '#241E33');
+    R(0, 0, X1, 2, '#2E2840'); R(0, 52, X1, 2, '#0C0A12');
+    /* the pillar, left of the door */
+    var px = dx - 2 * T + 4, pw = 20;
+    R(px, 0, pw, 54, '#2A2238');
+    R(px, 0, 2, 54, '#3E3654'); R(px + pw - 2, 0, 2, 54, '#0C0A12');
+    R(px + 6, 0, 1, 54, '#1C1826'); R(px + 12, 0, 1, 54, '#1C1826');
+    R(px - 3, 12, pw + 6, 5, '#3E3654'); R(px - 3, 12, pw + 6, 1, '#241D2E'); /* capital */
+    R(px - 3, 44, pw + 6, 6, '#3E3654'); R(px - 3, 44, pw + 6, 1, '#241D2E'); /* base */
+    /* the door opening, warm light leaking at its right edge */
+    R(dx, 0, T, 38, '#07050C');
+    R(dx, 0, 2, 38, '#4A3255'); R(dx + T - 2, 0, 2, 38, '#4A3255'); R(dx, 0, T, 2, '#4A3255');
+    R(dx + T - 5, 6, 3, 26, '#E8A83A');
+    /* the lantern, right of the door */
+    var lx = dx + T + 8;
+    R(lx - 1, 8, 12, 15, '#2E2840');
+    R(lx + 1, 10, 8, 11, '#FFC873'); R(lx + 3, 12, 4, 7, '#FFE8B0');
+    R(lx - 2, 6, 14, 2, '#3E3654'); R(lx - 1, 23, 12, 2, '#3E3654');
+    g.globalAlpha = 0.16; blob(R, lx + 5, 15, 16, 12, '#E8A83A'); g.globalAlpha = 1;
+    /* blue shrooms at the foot of the wall */
+    var spots = [dx - 44, dx - 30, dx + T + 18];
+    for (var si = 0; si < spots.length; si++) {
+      var sx = spots[si];
+      R(sx, 48, 2, 4, '#A8C8D0');
+      R(sx - 3, 45, 8, 2, '#4ABED8'); R(sx - 2, 44, 6, 1, '#8AE8F8');
+      R(sx - 1, 47, 4, 1, '#2A8EB0');
     }
   }
 
@@ -464,7 +540,7 @@
     },
     a3_fork: function (R, g, room, c) {
       paintWoods(R, g, room, c, { extra: function (R2, g2, rm, cc, at) {
-        castleWall(R2, g2, 0, rm.w - 1, 9);
+        castleVista(R2, g2, 0, rm.w - 1, 9);
         moonPool(R2, g2, 9 * T + 8, 4 * T + 8, 36, 22);
         /* swept steps up to the gate */
         for (var s = 0; s < 3; s++) {
@@ -486,6 +562,22 @@
       { id: id, grid: rows, w: w, h: h }, part);
     if (part.water) for (yy = 0; yy < part.water.length; yy += 2) c.water.push(part.water[yy] + x, part.water[yy + 1] + y);
   }
+  PAINT.wex_moonwell = function (R, g, room, c) {
+    paintWoods(R, g, room, c, { extra: function (R2, g2) {
+      moonPool(R2, g2, 7 * T + 8, 4 * T + 8, 34, 20);
+    } });
+  };
+  PAINT.f_ridge = function (R, g, room, c) {
+    paintWoods(R, g, room, c, { extra: function (R2, g2, rm) {
+      castleVista(R2, g2, 0, rm.w - 1, 9);
+      moonPool(R2, g2, 9 * T + 8, 5 * T + 8, 44, 26);
+    } });
+  };
+  PAINT.f_backwall = function (R, g, room, c) {
+    paintWoods(R, g, room, c, { extra: function (R2, g2, rm) {
+      backDoorWall(R2, g2, rm, 15);
+    } });
+  };
   PAINT.a_woods = function (R, g, room, c) {
     c.water = [];
     paintPart(R, g, room, c, 'a1_clearing', 0, 0, 23, 13);
