@@ -51,7 +51,6 @@
      depends on can be missing. `scene` is where the target drops you;
      `frac` is the SCal HP share the fight starts at (phases). Keep this
      in step with quest.js and act4.js when a step is added. */
-  var SOLVED = ['b2_blocks', 'b3_braziers', 'b4_ice', 'b5_two', 'b6_dark'];
   var CHAIN = [
     { id: 'act1 start', marks: [] },
     { id: 'sword', marks: ['sans'] },
@@ -64,10 +63,7 @@
     { id: 'deck', marks: ['deck'] },
     { id: 'act4 start', marks: ['a4_in', 'a4_witch'], flags: { witch_met: 1 },
       scene: { room: 'a1_clearing', spawn: 'default' } },
-    { id: 'scal room', counts: { a4_rooms: 5 },
-      flags: { 'solved:b2_blocks': 1, 'solved:b3_braziers': 1, 'solved:b4_ice': 1,
-               'solved:b5_two': 1, 'solved:b6_dark': 1 },
-      scene: { room: 'b6_dark', spawn: 'default' } },
+    { id: 'scal room', scene: { room: 'b6_dark', spawn: 'default' } },
     { id: 'scal fight', scene: { room: 'b8_arena', spawn: 'west' } },
     { id: 'scal p1', scene: { room: 'b8_arena', spawn: 'west' }, frac: 0.6 },
     { id: 'scal p2', scene: { room: 'b8_arena', spawn: 'west' }, frac: 0.3 },
