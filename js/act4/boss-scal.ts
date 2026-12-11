@@ -708,17 +708,16 @@
   }
 
   /* The view scale (V). The fight is laid out in logical px (VW x VH)
-     and drawn VS times larger. VS is the largest quarter step in DEVICE
-     px that still fits the 700x460 arena plus its HUD (860x660), so
-     ctrl- does not shrink the fight and ctrl+ never clips it: when even
-     1x does not fit, VS stays 1 and dm.arena shrinks the arena as it
-     always did. Pixel art is drawn with smoothing off, so a quarter
-     step only ever doubles a pixel column now and then. */
+     and drawn VS times larger. VS is the exact-fit zoom: the largest
+     uniform scale that fits the 700x460 arena plus its HUD (860x660)
+     into the window, so the frame fills the available space at any
+     window size with no quarter-step gap. Scale only (one k, never a
+     per-axis stretch): when even 1x does not fit, VS stays 1 and
+     dm.arena shrinks the arena uniformly, aspect preserved. */
   var VS = 1, VW = 800, VH = 600, NEED_W = 860, NEED_H = 660;
   function scaleFor(vw, vh, dpr) {
-    var d = Math.min(dpr || 1, 2), raw = Math.min(vw / NEED_W, vh / NEED_H);
-    if (raw <= 1) return 1;
-    return Math.max(1, Math.floor(raw * d * 4) / 4 / d);
+    var raw = Math.min(vw / NEED_W, vh / NEED_H);
+    return raw > 1 ? raw : 1;
   }
   var dprMq = null;
   function watchDpr() {
@@ -1964,17 +1963,17 @@
     for (var sw = 0; sw < F.swings.length; sw++) drawSwingPixi(shakeRoot, F.swings[sw]);
     drawSparksPixi(shakeRoot, lastDt);
     if (rageMode > 0) {
-      shakeRoot.addChild(new pixi.Graphics().circle(px, py, 14 + Math.sin(now / 80) * 2)
+      shakeRoot.addChild(new pixi.Graphics().circle(Math.round(px), Math.round(py), 14 + Math.sin(now / 80) * 2)
         .fill({ color: '#E4C46A', alpha: 0.35 }));
     }
     if (shieldT > 0) {
-      shakeRoot.addChild(new pixi.Graphics().circle(px, py, 16 + Math.sin(now / 90) * 1.5)
+      shakeRoot.addChild(new pixi.Graphics().circle(Math.round(px), Math.round(py), 16 + Math.sin(now / 90) * 1.5)
         .stroke({ color: '#B8E6FF', alpha: 0.8, width: 3 }));
     }
     if (charging && chargeF > 0.05) {
       var fr = Math.min(1, chargeF / FIRE_HOLD);
       var cg = new pixi.Graphics();
-      cg.moveTo(px, py - 12).arc(px, py, 12, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * fr)
+      cg.moveTo(Math.round(px), Math.round(py) - 12).arc(Math.round(px), Math.round(py), 12, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * fr)
         .stroke({ color: fr >= 1 ? '#E8FBFF' : '#7FE6FF', width: 2 });
       shakeRoot.addChild(cg);
     }
@@ -1988,7 +1987,7 @@
     if (off > 0) splitViewPixi(stage, rift, off);
     lookPixi(stage, 'over', ak, w, h);
     if (ak && mode === 'fight') {
-      stage.addChild(new pixi.Graphics().circle(px, py, 10).stroke({
+      stage.addChild(new pixi.Graphics().circle(Math.round(px), Math.round(py), 10).stroke({
         color: NEU.scalSoul && NEU.scalSoul.mode && NEU.scalSoul.mode() === 'blue' ? '#B8E6FF' : '#FFB0B0',
         alpha: 0.85, width: 2
       }));

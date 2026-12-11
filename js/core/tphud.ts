@@ -272,7 +272,7 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
   else start();
 
-  /* the HUD scale the Scal fight uses (its quarter steps above 860 x 660), so the panel and the boss bar match it at every window size */
+  /* the HUD scale the Scal fight uses (its exact-fit zoom above 860 x 660), so the panel and the boss bar match it at every window size */
   function scale() { return NEU.scal && NEU.scal.scaleFor ? NEU.scal.scaleFor(window.innerWidth, window.innerHeight, window.devicePixelRatio || 1) : 1; }
   NEU.tphud = { pick: pick, frame: frame, scale: scale };
 })();

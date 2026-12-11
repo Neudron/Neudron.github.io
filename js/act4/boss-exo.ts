@@ -78,7 +78,11 @@
     /* the dm.hud YOU panel needs 72px above the strip; no strip in jsdom,
        so keep the old geometry there and leave the recorded hashes alone */
     var reserve = strip && !strip.hidden ? 72 : 0;
-    if (box.AY + box.AH + reserve > h - floor) box.AH = Math.max(300, h - floor - reserve - box.AY) | 0;
+    if (box.AY + box.AH + reserve > h - floor && box.AH > 0) {
+      var kk = Math.max(0, (h - floor - reserve - box.AY) / box.AH);   /* shrink both axes: the aspect never morphs */
+      box.AW = Math.max(1, (box.AW * kk) | 0); box.AH = Math.max(1, (box.AH * kk) | 0);
+      box.AX = ((w - box.AW) / 2) | 0;
+    }
     if (mode === 'select' && ctx) drawBackdrop();
   }
   function centerPlayer() {

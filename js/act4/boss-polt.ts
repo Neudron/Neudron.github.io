@@ -152,7 +152,11 @@
     }
     var floor = strip && !strip.hidden ? 112 : 44;
     var over = AY + AH + 72 - (innerHeight - floor);
-    if (over > 0) AH = Math.max(300, AH - over) | 0;
+    if (over > 0 && AH > 0) {
+      var kk = Math.max(0, (AH - over) / AH);   /* shrink both axes: the aspect never morphs */
+      AW = Math.max(1, (AW * kk) | 0); AH = Math.max(1, (AH * kk) | 0);
+      AX = ((innerWidth - AW) / 2) | 0; AY = (AY + over / 2) | 0;
+    }
     arenaCache = {};
     kitBox.AX = AX; kitBox.AY = AY; kitBox.AW = AW; kitBox.AH = AH;   /* the C strip follows resizes */
   }
@@ -1943,6 +1947,7 @@
                /* Replay tests use the same cooldown and phase checks as a weapon strike. */
                hurtBoss: function (n) { return tryHit(bossTarget, n); },
                get clone() { return !!clone; },
+               get clonePos() { return clone ? { x: clone.x, y: clone.y } : null; },
                get hooks() { return hooks.length; },
                /* VIP-05 movement proof surfaces */
                get move() { return moveIntent; },

@@ -282,11 +282,15 @@ console.log('\n4f. progress survives a reload: sans, console, broken hero key');
   ok('the console charge is still 100', B.save.flag('console_charge') === 100);
 }
 
-console.log('\n4g. the combat view fills a zoomed-out (65 %) window');
+console.log('\n4g. the combat view fills the window at any size, aspect preserved');
 {
-  const NEU = fresh(), S = NEU.scal;
-  ok('1969 x 1231 css px (65 % zoom) scales the fight to 1.75x', S.scaleFor(1969, 1231, 1) === 1.75);
-  ok('a phone and a laptop keep 1x', S.scaleFor(390, 844, 1) === 1 && S.scaleFor(1280, 720, 1) === 1);
+  const NEU = fresh(), S = NEU.scal, D = NEU.danmaku;
+  ok('1969 x 1231 css px (65 % zoom) scales the fight to the exact fit', Math.abs(S.scaleFor(1969, 1231, 1) - 1231 / 660) < 1e-9);
+  ok('a phone keeps 1x, a 720p laptop zooms to the exact fit', S.scaleFor(390, 844, 1) === 1 && Math.abs(S.scaleFor(1280, 720, 1) - 720 / 660) < 1e-9);
+  const a760 = D.arenaFor(800, 600), a1080 = D.arenaFor(1920, 1080), aMax = D.arena(800, 600, 700, 460, 24);
+  ok('arenaFor keeps 760:500 at 800x600 (' + a760.AW + 'x' + a760.AH + ')', Math.abs(a760.AW / a760.AH - 1.52) < 0.01 && a760.AW <= 752 && a760.AH <= 410);
+  ok('arenaFor fills the height at 1080p (' + a1080.AW + 'x' + a1080.AH + ')', a1080.AH === 890 && Math.abs(a1080.AW / a1080.AH - 1.52) < 0.01);
+  ok('arena keeps 700:460 when the window binds (' + aMax.AW + 'x' + aMax.AH + ')', Math.abs(aMax.AW / aMax.AH - 700 / 460) < 0.01 && aMax.AW <= 752 && aMax.AH <= 410);
 }
 
 console.log('\n4h. original checklist: 360 lightning keeps a gap, the snake circles the soul, brothers have 90 HP');

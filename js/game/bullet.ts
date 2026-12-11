@@ -228,7 +228,12 @@
     ctx.imageSmoothingEnabled = false;
     var ar = dm.arena(w, h, 640, 360, 22);
     AW = ar.AW; AH = ar.AH; AX = ar.AX; AY = ar.AY;
-    AY = Math.max(96, AY - 80) | 0; if (AY + AH > h - 184) AH = (h - 184 - AY) | 0;
+    AY = Math.max(96, AY - 80) | 0;
+    if (AY + AH > h - 184 && AH > 0) {
+      var bk2 = Math.max(0, (h - 184 - AY) / AH);   /* shrink both axes: the aspect never morphs */
+      AW = Math.max(1, (AW * bk2) | 0); AH = Math.max(1, (AH * bk2) | 0);
+      AX = ((w - AW) / 2) | 0;
+    }
     BAX = AX; BAW = AW; squeezeBox();
     F.x =Math.min(Math.max(F.x, AX + 12), AX + AW - 12);
     F.y = Math.min(Math.max(F.y, AY + 12), AY + AH - 12);
@@ -1039,12 +1044,12 @@
     if (t - pulseAt < 0.3) {
       var pk = (t - pulseAt) / 0.3;
       shakeRoot.addChild(new pixi.Graphics()
-        .circle(F.x, F.y, 12 + (PULSE_R - 12) * (1 - Math.pow(1 - pk, 3)))
+        .circle(Math.round(F.x), Math.round(F.y), 12 + (PULSE_R - 12) * (1 - Math.pow(1 - pk, 3)))
         .stroke({ color: PAL.meter, alpha: 1 - pk, width: 3 }));
     }
     if (carrying() && cell > 0 && charge < 100) {
       var cg = new pixi.Graphics();
-      cg.moveTo(F.x, F.y - 9).arc(F.x, F.y, 9, -Math.PI / 2, -Math.PI / 2 + cell * Math.PI * 2)
+      cg.moveTo(Math.round(F.x), Math.round(F.y) - 9).arc(Math.round(F.x), Math.round(F.y), 9, -Math.PI / 2, -Math.PI / 2 + cell * Math.PI * 2)
         .stroke({ color: PAL.elec, alpha: 0.85, width: 2 });
       shakeRoot.addChild(cg);
     }
@@ -1057,7 +1062,7 @@
     if (won && outroF > 0 && !reducedFx()) {
       var wk = 1 - outroF / 54;
       shakeRoot.addChild(new pixi.Graphics()
-        .circle(F.x, F.y, 10 + (AW / 2) * (1 - Math.pow(1 - wk, 3)))
+        .circle(Math.round(F.x), Math.round(F.y), 10 + (AW / 2) * (1 - Math.pow(1 - wk, 3)))
         .stroke({ color: PAL.full, alpha: 1 - wk, width: 4 }));
     }
 
