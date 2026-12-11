@@ -508,6 +508,22 @@
         });
       }
     },
+    cat: {
+      draw: function (g, e, d) {
+        if (flagged('cat_following')) return;
+        var B = '#3A3542', K = '#17131F', W = '#E8E0C8', P = '#E88AA0', E = '#FFB84A';
+        var flick = still() ? 0 : Math.round(Math.sin(d.now / 420) * 1);
+        q(g, d, 5, -2, 5, 2, K); q(g, d, 8 + flick, -5, 2, 4, K); q(g, d, 8 + flick, -6, 2, 1, B); /* tail */
+        q(g, d, -5, -15, 2, 4, K); q(g, d, 3, -15, 2, 4, K); q(g, d, -4, -14, 1, 2, P); q(g, d, 4, -14, 1, 2, P); /* ears */
+        q(g, d, -6, -13, 12, 7, K); q(g, d, -5, -12, 10, 6, B); /* head */
+        var blink = !still() && (d.now % 3600) < 130;
+        q(g, d, -4, -10, 2, 1, blink ? B : E); q(g, d, 2, -10, 2, 1, blink ? B : E);
+        q(g, d, -1, -8, 2, 1, P);
+        q(g, d, -5, -6, 10, 6, K); q(g, d, -4, -6, 8, 6, B); q(g, d, -2, -5, 4, 4, W); /* body, chest */
+        q(g, d, -4, 0, 3, 1, K); q(g, d, 1, 0, 3, 1, K); /* paws */
+      },
+      light: function () { return { r: 18, col: '#FFF0D8', glow: 0.06 }; }
+    },
     lift: {
       sprite: function () {
         return RA.sprite('home:lift', 28, 34, 14, 32, function (R) {

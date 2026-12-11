@@ -1112,6 +1112,7 @@
     if (room.onEnter) room.onEnter(API);
     if (selected && selected.onEnter) selected.onEnter(API);
     prevPX = px; prevPY = py; prevCamX = camX; prevCamY = camY;
+    if (!sameRoom) catResetAtSpawn();   /* the cat teleports across rooms, in behind you */
     if (reduced) { fade = 0; fadeDir = 0; fadeThen = null; }   // hard cut under reduced motion
     if (NEU.act4 && NEU.act4.sync) NEU.act4.sync();   /* objectives follow the flags, so a save from before a step existed still shows it done */
     if (NEU.save) NEU.save.capture();
@@ -1450,6 +1451,80 @@
     }
   }
 
+
+  /* ── the cat follower ────────────────────────────────────────────
+     Once the save flag cat_following is set, the cat trails the
+     player along the player's own path (points sampled off the
+     player, ~30u behind the head). It never blocks: it is not an
+     entity, so entSolid and the player's sweep never see it. Across
+     rooms it teleports in behind the player; far away (>80u) or
+     stuck >0.4s against tiles it teleports behind the player too. */
+  var CAT_GAP = 30, CAT_SPEED = 150, CAT_TELEPORT = 80;
+  var cat: any = null, prevCX = 0, prevCY = 0, catTrail: any = [], catTi = 0;
+  function catActive() { return !!(NEU.save && NEU.save.flagged('cat_following')); }
+  function catBlocked(x, y) {
+    var x0 = Math.floor((x - 4) / TILE), x1 = Math.floor((x + 4 - 0.01) / TILE);
+    var y0 = Math.floor((y - 6) / TILE), y1 = Math.floor((y - 0.01) / TILE);
+    for (var cy = y0; cy <= y1; cy++) for (var cx = x0; cx <= x1; cx++) if (solidAt(cx, cy)) return true;
+    return false;
+  }
+  function catBehindPos() {
+    var d = DIRV[face] || [0, 1], sv = [-d[1], d[0]];
+    var offs = [[20, 0], [20, 16], [20, -16], [12, 16], [12, -16], [32, 0], [16, 0]], i;
+    for (i = 0; i < offs.length; i++) {
+      var bx = px - d[0] * offs[i][0] + sv[0] * offs[i][1];
+      var by = py - d[1] * offs[i][0] + sv[1] * offs[i][1];
+      if (!catBlocked(bx, by)) return { x: bx, y: by };
+    }
+    return { x: px, y: py };
+  }
+  function catPlace(x, y) {
+    cat = { x: x, y: y, walked: 0, face: 'left', moving: false, stuck: 0 };
+    prevCX = x; prevCY = y;
+    catTrail = [{ x: x, y: y }]; catTi = 0;
+  }
+  function catResetAtSpawn() {
+    if (!catActive()) { cat = null; catTrail = []; catTi = 0; return; }
+    var p = catBehindPos(); catPlace(p.x, p.y);
+  }
+  function catUpdate(dt) {
+    if (!room) return;
+    if (!catActive()) { if (cat) { cat = null; catTrail = []; catTi = 0; } return; }
+    if (!cat) { catResetAtSpawn(); return; }
+    prevCX = cat.x; prevCY = cat.y;
+    var pd = Math.sqrt((px - cat.x) * (px - cat.x) + (py - cat.y) * (py - cat.y));
+    if (pd > CAT_TELEPORT) { var bp = catBehindPos(); catPlace(bp.x, bp.y); return; }
+    var last = catTrail[catTrail.length - 1];
+    if (!last || Math.sqrt((px - last.x) * (px - last.x) + (py - last.y) * (py - last.y)) >= 4) {
+      catTrail.push({ x: px, y: py });
+      if (catTrail.length > 900 && catTi > 200) { catTrail.splice(0, 200); catTi -= 200; }
+    }
+    /* the trail point CAT_GAP behind the player's head: the cat's goal */
+    var end = catTrail.length - 1, acc = 0, i2;
+    for (i2 = catTrail.length - 1; i2 > 0; i2--) {
+      var seg = Math.sqrt(Math.pow(catTrail[i2].x - catTrail[i2 - 1].x, 2) + Math.pow(catTrail[i2].y - catTrail[i2 - 1].y, 2));
+      if (acc + seg >= CAT_GAP) { end = i2 - 1; break; }
+      acc += seg; end = i2 - 1;
+    }
+    cat.moving = false;
+    if (catTi > end) return;                    /* player backed up into the gap: wait */
+    var t = catTrail[catTi];
+    if (!t) return;
+    var dx = t.x - cat.x, dy = t.y - cat.y, d = Math.sqrt(dx * dx + dy * dy);
+    if (d < 3) { if (catTi < end) catTi++; return; }
+    var step = Math.min(d, CAT_SPEED * dt), ox = cat.x, oy = cat.y;
+    var mx = dx / d * step, my = dy / d * step;
+    if (!catBlocked(cat.x + mx, cat.y)) cat.x += mx;
+    if (!catBlocked(cat.x, cat.y + my)) cat.y += my;
+    var moved = Math.sqrt((cat.x - ox) * (cat.x - ox) + (cat.y - oy) * (cat.y - oy));
+    if (moved > step * 0.3) {
+      cat.walked += moved; cat.moving = true; cat.stuck = 0;
+      cat.face = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
+    } else if ((cat.stuck = (cat.stuck || 0) + dt) > 0.4) {
+      var bp2 = catBehindPos(); catPlace(bp2.x, bp2.y);
+    }
+  }
+
   function update(dt) {
     if (room) { prevPX = px; prevPY = py; prevCamX = camX; prevCamY = camY; }
     clock += dt;
@@ -1468,6 +1543,7 @@
     if (!busy) { if (!m || cine) move(dt); if (!m) walkExits(); }   /* cine: a scripted walk may run under its own lines */
     else if (!physical || !/^(inwalk|outwalk)$/.test(physical.stage)) { vx = 0; vy = 0; moving = false; }
     tweenEnts(dt);
+    catUpdate(dt);
     checkArea();
     camFollow(dt);
     camZoomStep(dt);
@@ -1705,6 +1781,7 @@
        the floor. */
     var alpha = reduced || hideTransitionPlayer ? 1 : acc / STEP;
     var drawPX = prevPX + (px - prevPX) * alpha, drawPY = prevPY + (py - prevPY) * alpha;
+    var drawCX = cat ? prevCX + (cat.x - prevCX) * alpha : 0, drawCY = cat ? prevCY + (cat.y - prevCY) * alpha : 0;
     var drawCamX = prevCamX + (camX - prevCamX) * alpha, drawCamY = prevCamY + (camY - prevCamY) * alpha;
     var ox = Math.round((drawCamX + kickX) * S), oy = Math.round((drawCamY + kickY) * S);
     var camSX = ox / S, camSY = oy / S;
@@ -1779,13 +1856,17 @@
       if (k && (k.floor || k.hidden)) continue;
       drawn.push({ e: e, k: k, y: (e.y + 1) * TILE });
     }
-    drawn.push({ e: null, y: py });
+    drawn.push({ e: null, y: py, player: true });
+    if (cat && catActive()) drawn.push({ e: null, y: cat.y, cat: true });
     drawn.sort(function (a, b) { return a.y - b.y; });
     /* shadows under all of it, then the things themselves */
     if (L) {
       for (i = 0; i < drawn.length; i++) {
         var it = drawn[i];
-        if (!it.e) { if (!hideTransitionPlayer) L.shadowPixi(wd, sx(drawPX), sy(drawPY), 9, S, 0.42); continue; }
+        if (!it.e) {
+          if (!hideTransitionPlayer) L.shadowPixi(wd, sx(it.player ? drawPX : drawCX), sy(it.player ? drawPY : drawCY), it.player ? 9 : 7, S, it.player ? 0.42 : 0.32);
+          continue;
+        }
         var ww = it.k && it.k.width ? it.k.width(it.e, S) : 9;
         if (ww > 0) { var pe = entAt(it.e); L.shadowPixi(wd, sx(pe.x), sy(pe.y), Math.min(14, ww * 0.8), S, 0.32); }
       }
@@ -1793,9 +1874,11 @@
     for (i = 0; i < drawn.length; i++) {
       var dr = drawn[i];
       if (!dr.e) {
-        if (L && !hideTransitionPlayer) {
+        if (L && !hideTransitionPlayer && dr.player) {
           var pextra = { settle: settle > 0, act: playerAct && playerAct.name, actP: playerAct ? 1 - playerAct.t / playerAct.max : 0, sit: sitting };
           L.drawPlayerPixi(wd, sx(drawPX), sy(drawPY) - (sitting ? 11 * S : 0), face, walked, moving, S, now, pextra);
+        } else if (L && !hideTransitionPlayer && dr.cat && cat && L.drawCatPixi) {
+          L.drawCatPixi(wd, sx(drawCX), sy(drawCY), cat.face, cat.walked, cat.moving, S, now);
         }
         continue;
       }
@@ -2271,8 +2354,11 @@
                baked: !!(room && (chunked || layers[room.id])), fade: fade, iris: fadeSpan, transition: transitionCategory, prompt: promptFor,
                lights: (room && look()) ? lightsFor(0, camX, camY, view()).list.length : 0,
                cine: cine, seat: sitting ? { x: sitting.x, y: sitting.y } : null,
+               cat: cat ? { x: cat.x, y: cat.y, face: cat.face, moving: cat.moving, walked: cat.walked, trail: catTrail.length } : null,
                view: view(), timers: timers.length, sys: SYS };
     },
+    /* place the follower at a world point (the kitchen cat, recruited) */
+    catSummon: function (x, y) { if (catActive()) catPlace(x, y); },
     nearest: function () { return nearest(promptable); },
     exitSide: function (e) { return exitSide(e); }
   };

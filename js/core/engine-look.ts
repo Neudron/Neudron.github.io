@@ -1618,6 +1618,58 @@
       { flip: face === 'right', dy: 0, squash: extra && extra.settle && !reduced });
   }
 
+
+  /* ── the cat ───────────────────────────────────────────────────────
+     A follower, not a room prop: engine owns its position, this owns
+     its sprite. Side view when travelling sideways (head faces the
+     way of travel), front view up/down, back view heading up. Legs
+     advance on distance walked, like the player; idle blinks. */
+  var CAT_PAL = { k: '#17131F', b: '#3A3542', B: '#575066', w: '#E8E0C8', e: '#FFB84A', p: '#E88AA0' };
+  var CAT_SIDE_HEAD = [
+    '.k...k..........',
+    'kpk.kpk....k....',
+    'kbbbbbk...kbk...',
+    'keebbbbk...kbk..',
+    'kbbbbbbbk..kbk..',
+    '.bBBBBBBk..kk...',
+    '.wBBBBBBk.......',
+    '..BBBBBBk.......'];
+  var CAT_FRONT_HEAD = [
+    '.k....k.....',
+    'kpk..kpk....',
+    'kbbbbbbbk...',
+    'kbeebbeebk..',
+    'kbbbppbbbk..',
+    '.bBBBBBBbk..',
+    '.bBwwwwBbk..',
+    '.bBwwwwBbk.k',
+    '..BBBBBBb.k.'];
+  var CAT_LEGS_IDLE = ['..k..k..k..k....', '..k..k..k..k....'];
+  var CAT_LEGS_A = ['...k..k...k..k..', '..k....k..k...k.'];
+  var CAT_LEGS_B = ['..k..k..k..k....', '...k..k...k..k..'];
+  var CAT_FRONT_LEGS_IDLE = ['..k..k..k...'];
+  var CAT_FRONT_LEGS_A = ['...k..k..k..'];
+  var CAT_FRONT_LEGS_B = ['..k...k..k..'];
+  var CAT_FRONT_BACK = CAT_FRONT_HEAD.map(function (r) { return r.replace(/e/g, 'b').replace(/p/g, 'B'); });
+  var CAT_FRONT_BLINK = CAT_FRONT_HEAD.map(function (r) { return r.replace(/e/g, 'b'); });
+  function catRows(face, walked, moving, now) {
+    var phase = walkPhase(walked, moving);
+    var legs = phase === 1 ? CAT_LEGS_A : phase === 3 ? CAT_LEGS_B : CAT_LEGS_IDLE;
+    var flegs = phase === 1 ? CAT_FRONT_LEGS_A : phase === 3 ? CAT_FRONT_LEGS_B : CAT_FRONT_LEGS_IDLE;
+    if (face === 'left' || face === 'right') return { rows: CAT_SIDE_HEAD.concat(legs), flip: face === 'right' };
+    var blink = !moving && !reduced && ((now || 0) % 3600) < 130;
+    var head = face === 'up' ? CAT_FRONT_BACK : blink ? CAT_FRONT_BLINK : CAT_FRONT_HEAD;
+    return { rows: head.concat(flegs), flip: false };
+  }
+  function drawCat(ctx, sx, sy, face, walked, moving, s, now) {
+    var c = catRows(face, walked, moving, now);
+    stamp(ctx, c.rows, CAT_PAL, sx, sy, s, { flip: c.flip });
+  }
+  function drawCatPixi(root, sx, sy, face, walked, moving, s, now) {
+    var c = catRows(face, walked, moving, now);
+    stampPixi(root, c.rows, CAT_PAL, sx, sy, s, { flip: c.flip });
+  }
+
   function drawPropPixi(root, name, tint, cx, cy, s, now, seed, flip) {
     var pr = PROPS[name] || PROPS.figure;
     var bob = (LIVING[name] && !reduced) ? ((((now || 0) + seed * 700) % 1400) < 700 ? 0 : -1) : 0;
@@ -1788,6 +1840,7 @@
     stamp: stamp, stampPixi: stampPixi, shadow: shadow, shadowPixi: shadowPixi,
     surround: surround, surroundPixi: surroundPixi, surroundTiles: surroundTiles,
     drawPlayer: drawPlayer, drawPlayerPixi: drawPlayerPixi,
+    drawCat: drawCat, drawCatPixi: drawCatPixi,
     playerRows: function (f, p, b) { return playerRows(f, p, b).slice(); }, walkPhase: walkPhase,
     lookFor: lookFor, drawProp: drawProp, drawPropPixi: drawPropPixi, propWidth: propWidth, props: PROPS, living: LIVING,
     drawLight: drawLight, drawLightPixi: drawLightPixi, glow: glow, glowPixi: glowPixi,

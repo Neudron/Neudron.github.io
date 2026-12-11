@@ -190,7 +190,24 @@
     P('none', 1, 14, { lines: ['his books, and yours shelved in between them by height.'] }),
     P('fridge', 33, 14, { run: function (c) { fridge(c); } }),
     P('table', 27, 17, { dx: 8, lines: ['two chairs pulled out. one pushed in.'] }),
-    P('lamp', 28, 16, { glow: 'kitchen' })
+    P('lamp', 28, 16, { glow: 'kitchen' }),
+    { t: 'pickup', x: 26, y: 14, item: 'fish', colour: '#E8A040',
+      lines: ['a fish, on the counter. cold. still here, somehow.', '* You got the FISH.'] },
+    P('cat', 31, 16, { unless: 'cat_following', run: function (c) {
+      var e: any = this;
+      if (c.flagged('cat_following')) { say(c, ['the cat looks at you like you owe it money.', 'it is keeping up. that is its whole job now.']); return; }
+      if (!c.has('fish')) {
+        say(c, ['a cat. on the kitchen floor, sitting like it owns the fridge.',
+                'it looks at the counter. then at you. then at the counter.',
+                'a fish would settle this.']);
+        return;
+      }
+      c.flag('cat_following', 1);
+      if (NEU.save) NEU.save.take('fish');
+      e.dead = true;
+      if (NEU.engine && NEU.engine.catSummon) NEU.engine.catSummon((e.x + 0.5) * 16, (e.y + 1) * 16);
+      say(c, ['you hold out the fish.', 'the cat considers this.', 'the cat is following you now. it has decided.']);
+    } })
   ];
 
   var STUDY = [

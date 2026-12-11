@@ -26,6 +26,7 @@
     { id: 'ketchup', name: 'Ketchup', kind: 'quest', price: 0, sell: 0, fx: 'quest', stats: {}, desc: 'red cap, still cold. for sans.' },
     { id: 'pkg_misleading', name: 'Misleading-looking Package', kind: 'quest', price: 0, sell: 0, fx: 'quest', stats: {}, desc: 'it looks exactly as advertised.' },
     { id: 'photo', name: 'Old Photograph', kind: 'quest', price: 0, sell: 0, fx: 'quest', stats: {}, desc: 'everyone was younger then.' },
+    { id: 'fish', name: 'Fish', kind: 'quest', price: 0, sell: 0, fx: 'quest', stats: {}, desc: 'cold, fresh, and clearly meant for someone specific.' },
     { id: 'axe', name: 'Axe', kind: 'quest', price: 0, sell: 0, fx: 'quest', stats: {}, desc: 'it remembers being a sword.' },
     { id: 'mush1', name: 'Mushroom I', kind: 'quest', price: 0, sell: 0, fx: 'quest', stats: {}, desc: 'one of five. it grew out of a crack.' },
     { id: 'mush2', name: 'Mushroom II', kind: 'quest', price: 0, sell: 0, fx: 'quest', stats: {}, desc: 'one of five. it is slightly warm.' },
