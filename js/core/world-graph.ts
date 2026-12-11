@@ -44,14 +44,14 @@
         if (!isObj(e) || e.t !== 'exit') continue;
         ex = { from: id, to: e.to, spawn: isStr(e.spawn) ? e.spawn : null,
           style: isStr(e.style) ? e.style : null, via: e.via || viaOf(e.style) || null,
-          locked: e.locked || null, oneWay: !!(e.oneWay || e.cine), cine: !!e.cine,
+          locked: e.locked || null, lockedAny: Array.isArray(e.lockedAny) ? e.lockedAny.slice() : null, oneWay: !!(e.oneWay || e.cine), cine: !!e.cine,
           x: e.x, y: e.y };
         node.exits.push(ex);
         if (isStr(e.to) && node.staticTargets.indexOf(e.to) < 0) node.staticTargets.push(e.to);
         if (isObj(e.alt) && isStr(e.alt.to)) {
           if (node.staticTargets.indexOf(e.alt.to) < 0) node.staticTargets.push(e.alt.to);
           node.exits.push({ from: id, to: e.alt.to, spawn: isStr(e.alt.spawn) ? e.alt.spawn : null,
-            style: 'door', via: 'door', locked: e.locked || null, oneWay: true, cine: false });
+            style: 'door', via: 'door', locked: e.locked || null, lockedAny: Array.isArray(e.lockedAny) ? e.lockedAny.slice() : null, oneWay: true, cine: false });
         }
       }
       out[id] = node;
@@ -132,14 +132,23 @@
       { to: to, spawn: spawn, via: via, dynamic: dynamic, indexed: !!node });
     if (spawn && target.spawns.indexOf(spawn) < 0) return decide(false, 'missing-spawn',
       { to: to, spawn: spawn, via: via, dynamic: dynamic, indexed: true });
-    var locks = locksOf(exit.locked), i, open;
+    /* locked = every named flag (legacy). lockedAny = any one flag is
+       another way through; either path opening is enough. */
+    var anyLocks = Array.isArray(exit.lockedAny) ? exit.lockedAny : [], ai, anyOpen = false;
+    for (ai = 0; ai < anyLocks.length && !anyOpen; ai++) {
+      try { if (typeof save.flagged === 'function' && save.flagged(anyLocks[ai])) anyOpen = true; }
+      catch (e) { /* stays shut */ }
+    }
+    var locks = locksOf(exit.locked), i, open, primaryOpen = locks.length > 0;
     for (i = 0; i < locks.length; i++) {
       open = false;
       try { if (typeof save.flagged === 'function') open = !!save.flagged(locks[i]); }
       catch (e) { open = false; }
-      if (!open) return decide(false, 'locked-gate',
-        { to: to, spawn: spawn, via: via, dynamic: dynamic, indexed: true, locked: true });
+      if (!open) primaryOpen = false;
     }
+    if ((!anyLocks.length && !primaryOpen && locks.length) ||
+        (anyLocks.length && !anyOpen && !primaryOpen)) return decide(false, 'locked-gate',
+        { to: to, spawn: spawn, via: via, dynamic: dynamic, indexed: true, locked: true });
     var gate = locks.length ? locks[0] : null;
     return decide(true, 'ok', { to: to, spawn: spawn, via: via, dynamic: dynamic,
       indexed: true, seam: isSeamEligible(sourceId, to, gate), locked: false });

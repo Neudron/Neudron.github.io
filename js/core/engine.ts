@@ -675,15 +675,24 @@
      exist until its lock is satisfied: not drawn, lit, prompted or bumped.
      `hiddenLocked: false` opts a sheet exit out; `hiddenLocked: true` opts
      any exit in. */
+  /* Open when no lock is set, the named flag is set, or any lockedAny
+     flag is set (the fire door: Scal dead, or her ashes in the bowl). */
+  function exitOpen(e) {
+    if (!e.locked && !(e.lockedAny && e.lockedAny.length)) return true;
+    if (e.locked && NEU.save && NEU.save.flagged(e.locked)) return true;
+    if (e.lockedAny) for (var i = 0; i < e.lockedAny.length; i++)
+      if (NEU.save && NEU.save.flagged(e.lockedAny[i])) return true;
+    return false;
+  }
   function exitHidden(e) {
-    if (e.t !== 'exit' || !e.locked) return false;
-    if (NEU.save && NEU.save.flagged(e.locked)) return false;
+    if (e.t !== 'exit' || (!e.locked && !e.lockedAny)) return false;
+    if (exitOpen(e)) return false;
     return e.hiddenLocked === undefined ? !!e.sheet : !!e.hiddenLocked;
   }
 
   /* The context the door art gets (see engine-kinds.js, kind 'exit'). */
   function doorCtx(d, e) {
-    d.open = !e.locked || !!(NEU.save && NEU.save.flagged(e.locked));
+    d.open = exitOpen(e);
     if (room.doorCtx) room.doorCtx(d, e);   /* a room may stage its own door (b1 cast) */
     d.side = exitSide(e);
     d.near = e.__transitionNear === undefined ? exitNear(e) : e.__transitionNear;
@@ -714,7 +723,7 @@
     }
     if (!hit) return;
     hit.__arm = false;                 /* once per approach */
-    var open = !hit.locked || !!(NEU.save && NEU.save.flagged(hit.locked));
+    var open = exitOpen(hit);
     if (open) {
       if (NEU.sfx && NEU.sfx.tick) NEU.sfx.tick();
       fire(hit);
@@ -2027,6 +2036,75 @@
     });
   }
 
+  /* Soul-choice text menu: a prompt line and text options with the
+     soul on the selected one. Arrows/Tab move, Z picks, X/Esc backs
+     out (onPick(-1)). Nothing fires until Z (or a click) picks. */
+  function choice(opts, onPick) {
+    if (document.getElementById('soulChoice')) return;
+    var options = (opts && opts.options) || [];
+    if (!options.length) return;
+    var before: any = document.activeElement;
+    if (NEU.juice) NEU.juice.pause(true);
+    function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+    var overlay = document.createElement('div');
+    overlay.id = 'soulChoice';
+    overlay.setAttribute('role', 'alertdialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-label', (opts && opts.prompt) || 'choose');
+    overlay.tabIndex = -1;
+    overlay.className = 'dr-ask soul-choice';
+    var btns = '';
+    for (var i = 0; i < options.length; i++)
+      btns += '<button type="button" class="dr-ask__opt soul-choice__opt" data-idx="' + i + '">' +
+        '<span class="dr-ask__soul" data-soul="' + i + '" aria-hidden="true" hidden></span>* ' + esc(options[i]) + '</button>';
+    overlay.innerHTML = '<div class="dr-ask__box soul-choice__box">' +
+      (opts && opts.prompt ? '<p class="soul-choice__prompt">' + esc(opts.prompt) + '</p>' : '') +
+      '<div class="dr-ask__opts soul-choice__opts">' + btns + '</div>' +
+      '<p class="dr-ask__keys">\u2191\u2193 choose \u00b7 Z select \u00b7 X back</p></div>';
+    document.body.appendChild(overlay);
+    var sel = Math.max(0, Math.min(options.length - 1, (opts && opts.sel) || 0));
+    function paint() {
+      var bs = overlay.querySelectorAll('button[data-idx]');
+      for (var j = 0; j < bs.length; j++) {
+        var on = +bs[j].getAttribute('data-idx') === sel;
+        bs[j].setAttribute('aria-pressed', on ? 'true' : 'false');
+        var soul: any = bs[j].querySelector('[data-soul]');
+        if (soul) soul.hidden = !on;
+      }
+    }
+    paint();
+    try { overlay.focus(); } catch (x) {}
+    var done = false;
+    function cleanup() {
+      if (done) return;
+      done = true;
+      if (overlay.parentNode) overlay.parentNode.removeChild(overlay);
+      removeEventListener('keydown', onKey, true);
+      if (NEU.juice) NEU.juice.pause(false);
+      if (before && before.focus && document.contains(before)) { try { before.focus(); } catch (x) {} }
+    }
+    function pick(i) { cleanup(); if (onPick) onPick(i); }
+    function onKey(e) {
+      e.stopImmediatePropagation();
+      var k = e.key;
+      if (k === 'Escape' && e.repeat) { e.preventDefault(); return; }
+      if (k === 'ArrowLeft' || k === 'ArrowUp') { e.preventDefault(); sel = (sel + options.length - 1) % options.length; paint(); return; }
+      if (k === 'ArrowRight' || k === 'ArrowDown') { e.preventDefault(); sel = (sel + 1) % options.length; paint(); return; }
+      if (k === 'Tab') { e.preventDefault(); sel = (sel + 1) % options.length; paint(); return; }
+      if (k === 'Escape' || k === 'x' || k === 'X') { e.preventDefault(); pick(-1); return; }
+      if (k === 'z' || k === 'Z' || k === 'Enter') {
+        e.preventDefault();
+        if (e.repeat) return;
+        pick(sel);
+      }
+    }
+    addEventListener('keydown', onKey, true);
+    overlay.addEventListener('click', function (e: any) {
+      var el = e.target && e.target.closest ? e.target.closest('[data-idx]') : null;
+      if (el) pick(+el.getAttribute('data-idx'));
+    });
+  }
+
   function leave() {
     running = false;
     if (physicalExit) delete physicalExit.__transitionNear;
@@ -2166,7 +2244,7 @@
 
   NEU.engine = {
     register: register, alias: alias, merge: merge, tileset: tileset, decor: decor, enter: enter, leave: leave, resume: resume, go: go,
-    confirmExit: confirmExit,
+    confirmExit: confirmExit, choice: choice,
     clearKeys: function () { keys = {}; if (physical) physical.heldKeys = {}; },
     partInfo: partInfo,
     where: function () { return room ? { room: currentArea || room.id, spawn: room.__spawn } : null; },
