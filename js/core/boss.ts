@@ -16,9 +16,14 @@
     open: function (name) {
       if (NEU.diff && NEU.diff.begin) NEU.diff.begin();
       cur = name || 'fight';
+      if (NEU.settings && NEU.settings.debug) { NEU.settings.debug.log('fight', 'start ' + cur + ' (' + B.tier + ')'); NEU.settings.debug.transition('fight'); }
       return cur;
     },
-    close: function (name) { if (!name || name === cur) cur = null; },
+    close: function (name) {
+      var was = cur;
+      if (!name || name === cur) cur = null;
+      if (was && NEU.settings && NEU.settings.debug) { NEU.settings.debug.log('fight', 'end ' + was); NEU.settings.debug.transition('fight'); }
+    },
     /* raw multiplier for the attacks module (its own speed/tele/gap maths) */
     mul: mul,
     /* outgoing player damage; incoming i-frames; boss and player life */

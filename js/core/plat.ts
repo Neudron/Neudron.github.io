@@ -1488,6 +1488,7 @@
     NEU.activeMinigame = 'plat';
     if (NEU.kernel && NEU.kernel.current() !== 'plat') NEU.kernel.push('plat');
     draw();
+    if (NEU.settings && NEU.settings.debug) NEU.settings.debug.transition('plat');
     return true;
   }
   function snapCanvas() { return NEU.gfx && NEU.gfx.mounted === 'plat' ? NEU.gfx.snapshot() : canvas; }

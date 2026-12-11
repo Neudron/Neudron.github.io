@@ -1172,6 +1172,7 @@
     }
     if (n === ph && !phEnded) return;
     ph = n; phEnded = false;
+    if (NEU.settings && NEU.settings.debug) NEU.settings.debug.log('fight', 'scal phase ' + raw + ' (look ' + n + ')');
   }
   function endPh() {
     if (phEnded) return;
