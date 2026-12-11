@@ -1947,6 +1947,7 @@
       running = true; last = performance.now();
       requestAnimationFrame(step);
     }
+    if (NEU.settings && NEU.settings.debug) NEU.settings.debug.transition('room');
     return true;
   }
 

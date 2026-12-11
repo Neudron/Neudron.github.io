@@ -941,7 +941,7 @@
     S.breakView = null; hazBreak = -1; lastBrk = 0; lastObj = null;
 
     var ph = ms(sp - 4 * beatLen(sp)) >= 0 ? 1 : 0;
-    if (ph !== phase) { phase = ph; say(TAUNT[round][ph] || 'go.'); }
+    if (ph !== phase) { phase = ph; say(TAUNT[round][ph] || 'go.'); if (NEU.settings && NEU.settings.debug) NEU.settings.debug.log('fight', 'rhythm phase ' + ph + ' round ' + round); }
     if (botplay()) botHits(jsp, ts);
     tick(jsp);
 

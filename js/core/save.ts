@@ -237,10 +237,12 @@
       }
       st.setItem(KEY, JSON.stringify(mem));
       ok = true;
+      if (NEU.settings && NEU.settings.debug) NEU.settings.debug.log('save', 'flush ok ' + JSON.stringify(mem).length + 'B room=' + (mem.room || '-'));
     } catch (e) {
       ok = false;
       dirty = true;   // keep the change: the next flush retries it
       warn("couldn't save — storage is full or blocked. this session still works.");
+      if (NEU.settings && NEU.settings.debug) NEU.settings.debug.log('save', 'flush FAILED ' + (e && e.message), e && e.stack);
     }
   }
 
@@ -437,6 +439,7 @@
     load: function () {
       var s = read();
       if (!s) return null;
+      if (NEU.settings && NEU.settings.debug) NEU.settings.debug.log('save', 'load v' + s.v + ' room=' + (s.room || '-'));
       return s;
     },
 
@@ -446,6 +449,7 @@
       if (NEU.quest && NEU.quest.restore) NEU.quest.restore(mem.quest);
       if (NEU.settings && NEU.settings.apply) NEU.settings.apply();
       write(true);
+      if (NEU.settings && NEU.settings.debug) { NEU.settings.debug.log('save', 'apply v' + mem.v + ' room=' + (mem.room || '-')); NEU.settings.debug.transition('save'); }
       return mem;
     },
 
@@ -463,7 +467,7 @@
     serialise: function () { return JSON.stringify(mem); },
     deserialise: function (json) {
       var s;
-      try { s = JSON.parse(json); } catch (e) { return null; }
+      try { s = JSON.parse(json); } catch (e) { if (NEU.settings && NEU.settings.debug) NEU.settings.debug.log('save', 'deserialise failed', e && e.stack); return null; }
       return NEU.save.apply(migrate(s));
     },
 

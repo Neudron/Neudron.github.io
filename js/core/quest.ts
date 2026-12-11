@@ -163,6 +163,7 @@
       var st = null;
       for (var i = 0; i < STEPS.length; i++) if (STEPS[i].id === id) st = STEPS[i];
       done[id] = true;
+      if (NEU.settings && NEU.settings.debug) NEU.settings.debug.log('quest', 'mark ' + id);
       if (st && st.count) counts[id] = st.count;
       render(); flash();
       if (NEU.save && NEU.save.capture) NEU.save.capture();
@@ -172,6 +173,7 @@
       for (var i = 0; i < STEPS.length; i++) if (STEPS[i].id === id) s = STEPS[i];
       if (!s || done[id]) return;
       counts[id] = Math.max(counts[id] || 0, to);
+      if (NEU.settings && NEU.settings.debug) NEU.settings.debug.log('quest', 'bump ' + id + ' -> ' + counts[id]);
       if (counts[id] >= (s.count || 1)) { done[id] = true; flash(); }
       render();
       if (NEU.save && NEU.save.capture) NEU.save.capture();

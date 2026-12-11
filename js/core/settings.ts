@@ -158,10 +158,15 @@
      Off by default. While on it keeps a bounded, timestamped log of game
      state only: key codes and click targets (never typed text), room and
      fight changes, a frame-time sample every two seconds, console and page
-     errors, and settings changes. It lives in memory (a ring: the oldest
-     entry is dropped past DBG_CAP), goes nowhere on its own, and leaves
-     only when the player copies or downloads the report. */
-  var DBG_CAP = 600, DBG_MSG = 200;
+     errors (with stacks), and settings changes. Transitions are logged
+     where they happen — engine.enter, plat.open, boss.open/close, the
+     scal/polt/rhythm phase setters, save flush/load, quest marks — each
+     with a snapshot of the rest of the state; the old 0.5s poll remains
+     only as a safety net for settings flags. It lives in memory (a ring:
+     the oldest entry is dropped past DBG_CAP), goes nowhere on its own,
+     and leaves only when the player copies or downloads the report
+     (text, or JSON for machine reading). */
+  var DBG_CAP = 4000, DBG_MSG = 320, DBG_STACK = 1200;
   function makeRing(cap) {
     var buf = [], head = 0, total = 0;
     return {
@@ -181,14 +186,55 @@
     out.push('entries: ' + entries.length + (dropped ? ' (oldest ' + dropped + ' dropped)' : ''), '');
     entries.forEach(function (e) {
       out.push('+' + (e.t / 1000).toFixed(2) + 's  ' + e.k + '  ' + e.m);
+      if (e.s) e.s.split('\n').slice(0, 10).forEach(function (ln) { out.push('    ' + ln); });
     });
     return out.join('\n') + '\n';
   }
   var ring = makeRing(DBG_CAP), dbgOn = false, dbgT0 = 0, dbgOff = [];
   function dbgNow() { return (typeof performance !== 'undefined' ? performance.now() : Date.now()) - dbgT0; }
-  function dbgLog(kind, msg) {
+  function dbgLog(kind, msg, stack?) {
     if (!dbgOn) return;
-    ring.push({ t: Math.max(0, dbgNow()), k: kind, m: String(msg).replace(/\s+/g, ' ').slice(0, DBG_MSG) });
+    var e: any = { t: Math.max(0, dbgNow()), k: kind, m: String(msg).replace(/\s+/g, ' ').slice(0, DBG_MSG) };
+    if (stack) e.s = String(stack).slice(0, DBG_STACK);
+    ring.push(e);
+  }
+  /* The transition-relevant slice of the live state. hp is deliberately
+     NOT a key field (it changes every hit and would flood the ring);
+     it rides along in dbgSnap() whenever another field actually flips. */
+  function dbgState() {
+    var s: any = {}, w: any = null;
+    try { w = NEU.engine && NEU.engine.where ? NEU.engine.where() : null; } catch (e) {}
+    s.room = w ? w.room + '@' + (w.spawn || '-') : '-';
+    try { s.plat = NEU.plat && NEU.plat.levelId ? NEU.plat.levelId() || '-' : '-'; } catch (e) { s.plat = '?'; }
+    try { s.fight = (NEU.boss && NEU.boss.active) || '-'; } catch (e) { s.fight = '?'; }
+    try { s.scal = NEU.scal && NEU.scal.active ? 'p' + NEU.scal.phase + ' L' + (NEU.scalAtk && NEU.scalAtk.level ? NEU.scalAtk.level() : '?') + ' ' + NEU.scal.mode : '-'; } catch (e) { s.scal = '?'; }
+    try { s.polt = NEU.polt && NEU.polt.running ? 'p' + NEU.polt.phase : '-'; } catch (e) { s.polt = '?'; }
+    try { s.rhythm = NEU.rhythm && NEU.rhythm.running ? 'r' + NEU.rhythm.songIndex : '-'; } catch (e) { s.rhythm = '?'; }
+    try { s.quiz = NEU.quiz && NEU.quiz.running ? 'p' + NEU.quiz.phase : '-'; } catch (e) { s.quiz = '?'; }
+    s.mini = NEU.activeMinigame || '-';
+    return s;
+  }
+  function dbgSnap() {
+    var st = dbgState(), out: any = [], k;
+    for (k in st) if (Object.prototype.hasOwnProperty.call(st, k) && st[k] !== '-') out.push(k + '=' + st[k]);
+    try { var d: any = NEU.engine && NEU.engine.debug && NEU.engine.debug.player; if (d) out.push('pos=' + (d.x | 0) + ',' + (d.y | 0)); } catch (e) {}
+    try { if (NEU.scal && NEU.scal.active) out.push('bossHP=' + NEU.scal.hp + ' soulHP=' + NEU.scal.soulHP + ' tp=' + Math.round(NEU.scal.tp * 100) + '%'); } catch (e) {}
+    try { if (NEU.polt && NEU.polt.running) out.push('poltHP=' + NEU.polt.hp); } catch (e) {}
+    try { var ps: any = NEU.plat && NEU.plat.state; if (ps && NEU.plat.levelId && NEU.plat.levelId()) out.push('platHP=' + ps.hp + ' ppos=' + (ps.x | 0) + ',' + (ps.y | 0)); } catch (e) {}
+    try { var sd: any = NEU.save && NEU.save.data; if (sd) out.push('saveRoom=' + (sd.room || '-') + ' coins=' + sd.coins); } catch (e) {}
+    return out.join(' ').slice(0, 320);
+  }
+  var dbgLast: any = null;
+  /* Called at the real choke points (engine.enter, boss open/close, the
+     phase setters, save apply/flush, plat open) and by the safety-net
+     poll. Logs only fields that actually changed, plus a snapshot. */
+  function dbgTransition(why) {
+    if (!dbgOn) return;
+    var cur = dbgState(), changed: any = [], k;
+    if (!dbgLast) { dbgLog('state', (why || 'init') + '  |  ' + dbgSnap()); dbgLast = cur; return; }
+    for (k in cur) if (cur[k] !== dbgLast[k]) changed.push(k + ' ' + dbgLast[k] + ' -> ' + cur[k]);
+    if (changed.length) dbgLog('state', changed.join('; ') + '  |  ' + dbgSnap());
+    dbgLast = cur;
   }
   function dbgFlags() {
     var f = NEU.save && NEU.save.data && NEU.save.data.flags, o: any = {};
@@ -207,12 +253,19 @@
       room: w.room, fight: w.fight, difficulty: w.tier,
       viewport: innerWidth + 'x' + innerHeight + ' @' + (devicePixelRatio || 1) + 'x',
       settings: fl.join(' ') || '-',
-      capture: 'last ' + DBG_CAP + ' events only; the debugger records only while on; rooms/fights/settings are sampled every 0.5s, so a change shorter than that can be missed; typed text is never recorded'
+      state: dbgSnap() || '-',
+      capture: 'last ' + DBG_CAP + ' events only (bounded ring, oldest dropped); the debugger records only while on; room/fight/phase/save transitions are hooked where they happen, with a 0.5s poll left only as a safety net for settings; errors carry stacks; typed text is never recorded'
     });
+  }
+  function debugReportJSON() {
+    var w = dbgWhere(), f = dbgFlags();
+    return JSON.stringify({ app: 'neu debug report', saved: new Date().toISOString(),
+      debugger: dbgOn ? 'on' : 'off', room: w.room, fight: w.fight, difficulty: w.tier,
+      state: dbgSnap(), settings: f, dropped: ring.dropped, entries: ring.list() }, null, 1);
   }
   function dbgStop() { dbgOff.forEach(function (f) { f(); }); dbgOff = []; }
   function dbgStart() {
-    var last = dbgWhere(), seen = dbgFlags(), i: any;
+    var seen = dbgFlags(), i: any;
     var onKey = function (e) {
       if (e.repeat || typing()) return;
       dbgLog('key', (e.ctrlKey ? 'ctrl+' : '') + (e.shiftKey ? 'shift+' : '') + e.code);
@@ -223,15 +276,15 @@
     };
     var onErr = function (e) {
       if (e.target && e.target !== window) return;   /* element load errors are onRes */
-      dbgLog('error', (e.message || 'error') + (e.filename ? ' @' + e.filename.split('/').pop() + ':' + e.lineno : ''));
+      dbgLog('error', (e.message || 'error') + (e.filename ? ' @' + e.filename.split('/').pop() + ':' + e.lineno : ''), e.error && e.error.stack);
     };
-    var onRej = function (e) { dbgLog('error', 'unhandled rejection: ' + (e.reason && e.reason.message || e.reason)); };
+    var onRej = function (e) { dbgLog('error', 'unhandled rejection: ' + (e.reason && e.reason.message || e.reason), e.reason && e.reason.stack); };
     addEventListener('keydown', onKey, true);
     addEventListener('pointerdown', onPtr, true);
     /* capture: a failed image/script/audio load fires `error` on its element and never bubbles */
     var onRes = function (e) {
       var t = e.target;
-      if (t && t !== window && (t.src || t.href)) dbgLog('error', 'failed to load ' + String(t.src || t.href).split('/').slice(-2).join('/'));
+      if (t && t !== window && (t.src || t.href)) dbgLog('asset', 'failed to load ' + String(t.src || t.href).split('/').slice(-2).join('/') + ' (' + String(t.tagName || '?').toLowerCase() + ')');
     };
     var onVis = function () { dbgLog('page', document.hidden ? 'hidden' : 'visible'); };
     var onSet = function (e) { dbgLog('settings', e.detail && e.detail.open ? 'panel opened' : 'panel closed'); };
@@ -249,32 +302,42 @@
     ['error', 'warn'].forEach(function (lv) {
       var orig = console[lv];
       console[lv] = function () {
-        dbgLog('console.' + lv, Array.prototype.map.call(arguments, function (a) {
+        var st: any = null;
+        var parts = Array.prototype.map.call(arguments, function (a) {
+          if (a && a.stack && !st) st = a.stack;
           return a && a.message ? a.message : typeof a === 'object' ? '[object]' : a;
-        }).join(' '));
+        });
+        dbgLog('console.' + lv, parts.join(' '), st);
         return orig.apply(console, arguments);
       };
       dbgOff.push(function () { console[lv] = orig; });
     });
-    /* rooms, fights and settings change rarely: a half-second poll beats wrapping other modules */
+    /* Rooms and fights log at their own choke points (dbgTransition);
+       this poll is only the safety net for settings flags, which have
+       no single setter to hook. */
     i = setInterval(function () {
-      var w = dbgWhere(), f = dbgFlags(), k;
-      if (w.room !== last.room) dbgLog('room', last.room + ' -> ' + w.room);
-      if (w.fight !== last.fight) dbgLog('fight', w.fight === '-' ? 'end ' + last.fight : 'start ' + w.fight + ' (' + w.tier + ')');
-      last = w;
+      var f = dbgFlags(), k;
+      dbgTransition('poll');
       for (k in f) if (f[k] !== seen[k]) dbgLog('setting', k + ' ' + seen[k] + ' -> ' + f[k]);
       for (k in seen) if (!(k in f)) dbgLog('setting', k + ' ' + seen[k] + ' -> unset');
       seen = f;
     }, 500);
     dbgOff.push(function () { clearInterval(i); });
-    /* frame times: a rAF loop that exists only while the debugger is on */
-    var raf = 0, prev = 0, n = 0, sum = 0, worst = 0, slow = 0, since = 0;
+    /* frame times: a rAF loop that exists only while the debugger is on.
+       Every long frame is logged the moment it lands (perf-hitch, with
+       the scene and a state snapshot); the 2s window adds p50/p99 the
+       way perf.js judges them. */
+    var raf = 0, prev = 0, frames: any = [], slow = 0, since = 0;
+    var dbgScene = function () { try { return NEU.perf && NEU.perf.scene ? NEU.perf.scene() : '-'; } catch (e) { return '-'; } };
     var tick = function (now) {
       if (prev) {
-        var d = now - prev; n++; sum += d; if (d > worst) worst = d; if (d > 33.4) slow++;
+        var d = now - prev; frames.push(d); if (d > 33.4) slow++;
+        if (d > 100) dbgLog('perf-hitch', d.toFixed(1) + 'ms in ' + dbgScene() + '  |  ' + dbgSnap());
         if (now - since >= 2000) {
-          dbgLog('perf', Math.round(1000 * n / sum) + ' fps, worst ' + worst.toFixed(1) + 'ms, ' + slow + ' slow of ' + n);
-          n = sum = worst = slow = 0; since = now;
+          var a = frames.slice().sort(function (x, y) { return x - y; }), nn = a.length, sum = 0, j;
+          for (j = 0; j < nn; j++) sum += a[j];
+          if (nn) dbgLog('perf', Math.round(1000 * nn / sum) + ' fps, p50 ' + a[(nn * 0.5) | 0].toFixed(1) + 'ms p99 ' + a[Math.min(nn - 1, (nn * 0.99) | 0)].toFixed(1) + 'ms worst ' + a[nn - 1].toFixed(1) + 'ms, ' + slow + ' slow of ' + nn + ', ' + dbgScene());
+          frames = []; slow = 0; since = now;
         }
       } else since = now;
       prev = document.hidden ? 0 : now;   /* backgrounding is not a stutter */
@@ -286,7 +349,7 @@
   function debugOn(on) {
     on = !!on;
     if (on === dbgOn) return;
-    if (on) { dbgT0 = dbgT0 || (typeof performance !== 'undefined' ? performance.now() : Date.now()); dbgOn = true; dbgLog('debugger', 'on'); dbgStart(); }
+    if (on) { dbgT0 = dbgT0 || (typeof performance !== 'undefined' ? performance.now() : Date.now()); dbgOn = true; dbgLog('debugger', 'on'); dbgStart(); dbgTransition('debugger-on'); }
     else { dbgLog('debugger', 'off'); dbgOn = false; dbgStop(); }
   }
   function copyText(text) {
@@ -304,10 +367,10 @@
     ta.remove();
     return ok;
   }
-  function downloadText(text) {
+  function downloadText(text, name?, mime?) {
     var a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([text], { type: 'text/plain' }));
-    a.download = 'neu-debug-report.txt';
+    a.href = URL.createObjectURL(new Blob([text], { type: mime || 'text/plain' }));
+    a.download = name || 'neu-debug-report.txt';
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
   }
@@ -795,7 +858,7 @@
       apply();
     }));
     pConfig.appendChild(row('settDebug', 'debugger',
-        'keeps the last 600 events (inputs, rooms, fights, frame rate, errors, settings) in memory only. older ones are dropped and the report says how many. nothing is sent anywhere.', function (on) {
+        'keeps the last 4000 events (inputs, rooms, fight phases, frame hitches, errors with stacks, save/load, settings) in memory only. older ones are dropped and the report says how many. nothing is sent anywhere.', function (on) {
       set(K_DEBUG, on);
     }));
     var dbgRow = document.createElement('div');
@@ -824,6 +887,7 @@
       });
     });
     dbgBtn('settDebugSave', 'download', function () { downloadText(debugReport()); dbgSm.textContent = 'saved as neu-debug-report.txt.'; });
+    dbgBtn('settDebugJSON', 'json', function () { downloadText(debugReportJSON(), 'neu-debug-report.json', 'application/json'); dbgSm.textContent = 'saved as neu-debug-report.json.'; });
     dbgRow.appendChild(dbgLbl); dbgRow.appendChild(dbgDots); dbgRow.appendChild(dbgBtns);
     pConfig.appendChild(dbgRow);
 
@@ -1382,7 +1446,7 @@
     get particleCap() { return num(K_PARTCAP, 500); },
     get relaxedQuiz() { return state(K_RELAX); },
     get bossIndicators() { return bossInd(); },
-    debug: { get on() { return dbgOn; }, log: dbgLog, report: debugReport, ring: makeRing, format: fmtReport,
+    debug: { get on() { return dbgOn; }, log: dbgLog, transition: dbgTransition, snapshot: dbgSnap, report: debugReport, reportJSON: debugReportJSON, ring: makeRing, format: fmtReport,
              get entries() { return ring.list(); }, cap: DBG_CAP },
     get muted() { return state(K_MUTE); },
     get music() { return num(K_MUSIC, 55); }

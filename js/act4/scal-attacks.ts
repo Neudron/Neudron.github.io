@@ -2372,6 +2372,7 @@
   function gateNow() {
     var pend = G.lightPh === 0;
     G.lvl++;
+    if (NEU.settings && NEU.settings.debug) NEU.settings.debug.log('fight', 'scal gate -> level ' + G.lvl);
     G.lightPh = 0;
     A.level(G.lvl);
     refill();
@@ -2577,6 +2578,7 @@
     setLevel: function (n) {
       if (!G) return;
       G.lvl = n; G.lightPh = 0; G.queue = []; refill();
+      if (NEU.settings && NEU.settings.debug) NEU.settings.debug.log('fight', 'scal setLevel ' + n);
       A.level(n);
       if (n === 4) { G.desp = { stage: '' }; A.setHP(1); G.queue = ['DesperationPhase']; }
       begin(G.queue.length ? G.queue.shift() : cycleNext());

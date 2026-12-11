@@ -716,6 +716,7 @@
 
   function applyPhase(to, msg) {
     phase = to;
+    if (NEU.settings && NEU.settings.debug) NEU.settings.debug.log('fight', 'polt phase ' + to);
     pulsePhase();                          /* body reaction: one white frame */
     if (NEU.poltFx) NEU.poltFx.card(BOSS_NAMES[to]);
     if (!sig && NEU.poltAtk && !NEU.poltAtk.busy()) NEU.poltAtk.phase(to);
