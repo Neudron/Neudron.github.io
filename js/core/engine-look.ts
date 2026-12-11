@@ -1122,10 +1122,11 @@
     if (!cv.__pxCid) cv.__pxCid = ++pxCidSeq;
     return String(cv.__pxCid);
   }
-  function pxTexture(gfx, prefix, img, smooth) {
+  function pxTexture(gfx, prefix, img) {
     var key = (prefix || 'engine/') + pxCanvasId(img);
     var tex = gfx.texture(key, function () { return img; });
-    tex.source.scaleMode = smooth ? 'linear' : 'nearest';
+    /* pixel art is always nearest; smooth gradients (glow stamps) own their textures and opt into linear there */
+    tex.source.scaleMode = 'nearest';
     return tex;
   }
 
@@ -1328,7 +1329,7 @@
         var iw = img.width || 0, ih = img.height || 0;
         if (!iw || !ih) return;
         flushG();
-        var base = pxTexture(gfx, prefix, img, pctx.imageSmoothingEnabled);
+        var base = pxTexture(gfx, prefix, img);
         var tex = base, dx, dy, dw, dh;
         if (arguments.length >= 9) {
           var sx = Math.max(0, Math.floor(a1)), sy = Math.max(0, Math.floor(a2));
@@ -1435,7 +1436,7 @@
     if (!sq && s >= 1 && s === (s | 0)) {
       var spr = spriteFor(rows, pal, !!flip);
       if (spr) {
-        var tex = pxTexture(gfx, 'engine/spr/', spr, false);
+        var tex = pxTexture(gfx, 'engine/spr/', spr);
         var sp = new pixi.Sprite(tex);
         sp.position.set(x0, y0);
         sp.width = w * s; sp.height = h * s;
@@ -1523,7 +1524,7 @@
       glowCount++;
       sp = glowSprites[key] = { cv: cv, D: D };
     }
-    var tex = pxTexture(gfx, 'engine/glow/', sp.cv, false);
+    var tex = pxTexture(gfx, 'engine/glow/', sp.cv);
     var sprite = null;
     if (idx != null) { sprite = glowPool[idx]; if (sprite && sprite.destroyed) sprite = null; }
     if (!sprite) {

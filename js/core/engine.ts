@@ -1250,15 +1250,22 @@
 
   /* ── camera ───────────────────────────────────────────────────── */
   function chooseScale() {
-    var s = Math.floor(Math.min(innerWidth / (20 * TILE), innerHeight / (12 * TILE)));
-    s = Math.max(2, Math.min(12, s || 2));
-    /* A room smaller than the view raises S to fit it (largest integer
-       that fits), capped at base+2 so the letterbox shrinks, not jumps. */
+    /* Integer in DEVICE px, not CSS px: at fractional DPR (125%/150% scaling)
+       an integer CSS scale still rasterised at e.g. 7.5 device px per world px
+       and every sprite column alternated 7/8 px. S stays the CSS scale the
+       pixi frame draws in; S * dprEff (the layout cap) is the integer Sd. */
+    var dprEff = Math.min(window.devicePixelRatio || 1, 2);
+    var dw = innerWidth * dprEff, dh = innerHeight * dprEff;
+    var sd = Math.floor(Math.min(dw / (20 * TILE), dh / (12 * TILE)));
+    var cap = Math.floor(12 * dprEff);
+    sd = Math.max(Math.ceil(2 * dprEff), Math.min(cap, sd || Math.ceil(2 * dprEff)));
+    /* A room smaller than the view raises the scale to fit it (largest integer
+       that fits), capped at base+2 CSS px so the letterbox shrinks, not jumps. */
     if (room) {
-      var fit = Math.floor(Math.min(innerWidth / (room.w * TILE), innerHeight / (room.h * TILE)));
-      if (fit > s) s = Math.min(fit, s + 2, 12);
+      var fit = Math.floor(Math.min(dw / (room.w * TILE), dh / (room.h * TILE)));
+      if (fit > sd) sd = Math.min(fit, sd + Math.round(2 * dprEff), cap);
     }
-    return s;
+    return sd / dprEff;
   }
   function view() {
     return { w: innerWidth / S, h: innerHeight / S, uh: Math.max(1, innerHeight) / S };

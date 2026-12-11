@@ -546,6 +546,7 @@
       gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(0,0,0,0)');
       g.fillStyle = gr; g.fillRect(0, 0, R * 2, R * 2); return c;
     });
+    tex.source.scaleMode = 'linear';   /* radial gradient, not pixel art: nearest banded it at fractional radii */
     var sprite = new gfx.pixi.Sprite(tex);
     sprite.x = (x - r) | 0; sprite.y = (y - r) | 0;
     sprite.scale.set(r / 64);

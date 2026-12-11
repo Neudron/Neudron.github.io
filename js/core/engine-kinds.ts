@@ -492,7 +492,7 @@
       drawFn(g);
       kindTexCache[key] = cv;
     }
-    var sp = new gfx.pixi.Sprite(lk.pxTexture(gfx, 'engine/kind/', cv, false));
+    var sp = new gfx.pixi.Sprite(lk.pxTexture(gfx, 'engine/kind/', cv));
     sp.position.set(Math.round(d.sx - ax * d.S + shiftX), Math.round(d.sy - ay * d.S + shiftY));
     sp.width = W * d.S; sp.height = H * d.S;
     root.addChild(sp);
