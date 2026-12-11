@@ -935,7 +935,7 @@
       var resolved = exit && doors && doors.resolve(exit, doorCtx({}, exit));
       via = via || (exit && exit.via) || (pick && pick.via);
       var style = (resolved && resolved.name) || (exit && exit.style) || (pick && pick.style) || '';
-      if (!via) via = /^(door|gate|curtain|alley)$/.test(style) ? 'door' : style === 'stairs' ? 'stairs' : style === 'hatch' ? 'fall' : /^(path|tunnel|arch)$/.test(style) ? 'slide' : /^(portal|rift|frame)$/.test(style) ? 'portal' : '';
+      if (!via) via = /^(door|gate|curtain|alley)$/.test(style) ? 'door' : style === 'stairs' ? 'stairs' : style === 'hatch' ? 'fall' : /^(path|tunnel|arch|cave)$/.test(style) ? 'slide' : /^(portal|rift|frame)$/.test(style) ? 'portal' : '';
       kind = via && T.get(via) ? via : null;
       if (exit && /^(left|right|up|down)$/.test(exit.dir || '')) dir = exit.dir;
       else if (pick && /^(left|right|up|down)$/.test(pick.dir || '')) dir = pick.dir;

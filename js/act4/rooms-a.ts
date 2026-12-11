@@ -420,7 +420,7 @@
   var WOODS_SRC: any = [
     { id: 'a1_clearing', x: 0, y: 0, tiles: A1_TILES.join('\n'), spawn: 'a1_default',
       spawns: { a1_default: { x: 10, y: 7, face: 'right' }, a1_north: { x: 10, y: 3, face: 'down' }, a1_east: { x: 22, y: 7, face: 'left' },
-                from_wex_woods_01: { x: 10, y: 2, face: 'down' }, a1_hollow_back: { x: 15, y: 3, face: 'down' } },
+                from_wex_woods_01: { x: 10, y: 2, face: 'down' }, a1_hollow_back: { x: 15, y: 3, face: 'down' }, hollow_east: { x: 18, y: 6, face: 'left' } },
       spawnMap: { default: 'a1_default', north: 'a1_north', east: 'a1_east', hollow: 'a1_hollow_back' },
       /* a1_seen marks the save as act IV (slot label, keys, menu): set, never said */
       onEnter: function (c) { crackLatched = false; if (!c.flagged('a1_seen')) c.flag('a1_seen', 1); } },
@@ -478,6 +478,8 @@
       return c;
     });
     var out = woodsLook(14).concat(a1, WOODS_STATIC);
+    /* cave mouth in the hollow pocket's east wall (rooms-forest.js f_cave) */
+    out.push({ t: 'exit', x: 19, y: 6, to: 'f_cave', spawn: 'from_a_woods_east', style: 'cave' } as any);
     if (NEU.save && (NEU.save.has('mush1') || NEU.save.flagged('gone:a2_path:mush1'))) {
       return out.filter(function (e: any) { return e.mush !== 'mush1'; });
     }
@@ -802,10 +804,13 @@
         '#....................#',
         '##################__##',
         '##################__##'].join('\n'),
-      spawns: { b3_braziers_west: { x: 18, y: 11, face: 'up' }, b3_braziers_east: { x: 1, y: 6, face: 'right' } },
-      spawnMap: { west: 'b3_braziers_west', east: 'b3_braziers_east', default: 'b3_braziers_west' },
+      spawns: { b3_braziers_west: { x: 18, y: 11, face: 'up' }, b3_braziers_east: { x: 1, y: 6, face: 'right' }, b3_braziers_back: { x: 18, y: 11, face: 'up' } },
+      spawnMap: { west: 'b3_braziers_west', east: 'b3_braziers_east', back: 'b3_braziers_back', default: 'b3_braziers_west' },
       entities: [
         { t: 'save', x: 7, y: 4 },
+        /* the back door: south wall onto the carpet end, out to the
+           forest ring's brick wall (f_backwall, rooms-forest.js) */
+        { t: 'exit', x: 18, y: 13, to: 'f_backwall', spawn: 'from_b3_back', style: 'door' } as any,
         Q('glow', 10, 3, { r: 84, col: '#FFB347', g: 0.1 }), Q('glow', 11, 3, { r: 84, col: '#FFB347', g: 0.1 }),
         Q('urn', 1, 2, { solid: true }), Q('urn', 20, 2, { solid: true }), Q('urn', 1, 11, { solid: true }),
         Q('candles', 7, 9), Q('candles', 12, 10, { seed: 1 }),

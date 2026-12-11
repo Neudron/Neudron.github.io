@@ -13,7 +13,7 @@ if (!fs.existsSync(path.join(ROOT, 'tests', 'reach.mjs'))) {
 }
 const { loadRooms } = await import('../tests/reach.mjs');
 const ROOM_FILES = ['rooms-a.js', 'rooms-d.js', 'rooms-e.js', 'rooms-g.js', 'rooms-p.js', 'rooms-s.js',
-  'gen-wex-woods.js', 'gen-wex-city.js', 'gen-wex-savanna.js', 'gen-wex-lab.js', 'rooms-trunk.js'];
+  'gen-wex-woods.js', 'gen-wex-city.js', 'gen-wex-savanna.js', 'gen-wex-lab.js', 'rooms-trunk.js', 'rooms-forest.js'];
 const PLAT_FILES = ['mountain.js', 'dungeon.js'];
 const MODE_EDGES = [
   { from: 'p1_tavern', to: 'm0', spawn: null, via: 'mode', mode: 'platform' },
@@ -87,7 +87,7 @@ function styleVia(style) {
   if (/^(door|double|gate|curtain|alley)$/.test(style || '')) return 'door';
   if (/^(lift|stairs)$/.test(style || '')) return 'stairs';
   if (style === 'hatch') return 'fall';
-  if (/^(path|tunnel|arch|ridge)$/.test(style || '')) return 'slide';
+  if (/^(path|tunnel|arch|ridge|cave)$/.test(style || '')) return 'slide';   /* cave: engine-doors ALIAS cave->tunnel */
   if (/^(portal|rift|frame)$/.test(style || '')) return 'portal';
   return null;
 }

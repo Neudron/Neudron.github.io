@@ -17,7 +17,7 @@
     if (/^(door|gate|curtain|alley)$/.test(style || '')) return 'door';
     if (style === 'stairs') return 'stairs';
     if (style === 'hatch') return 'fall';
-    if (/^(path|tunnel|arch)$/.test(style || '')) return 'slide';
+    if (/^(path|tunnel|arch|cave)$/.test(style || '')) return 'slide';   /* cave: engine-doors ALIAS cave->tunnel */
     if (/^(portal|rift|frame)$/.test(style || '')) return 'portal';
     return null;
   }
