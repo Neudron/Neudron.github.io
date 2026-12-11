@@ -857,7 +857,7 @@
   function go() {
     if (!open_ || !ended) return;
     close();
-    if (NEU.engine && NEU.engine.enter) NEU.engine.enter('g0_hall', undefined, { iris: reduced ? 0.22 : 1.1 });
+    if (NEU.engine && NEU.engine.enter) NEU.engine.enter('g_hall', undefined, { iris: reduced ? 0.22 : 1.1 });
   }
 
   /* ── the physical challenge: DODGE FIRE ─────────────────────────

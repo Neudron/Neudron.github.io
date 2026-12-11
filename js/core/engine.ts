@@ -386,6 +386,31 @@
     return false;
   }
 
+  /* ── rank gate ─────────────────────────────────────────────────────
+     Rank flags are cumulative: the quiz writes rank:<R> for the rank it
+     earned and every one below it, and save.ts remaps the old S+..D-
+     names onto T..Z on load. An entity carrying `rank` is hidden — not
+     drawn, not solid, not promptable — unless the player has that rank
+     or better; `unrank` hides it once they do (a lock that vanishes when
+     its rank opens). Same flags the quiz already writes: no new save key,
+     no new rank names. NEU.ranks.has is for room copy that needs to ask. */
+  function rankOpen(r) {
+    if (!r) return true;
+    if (NEU.save && NEU.save.flagged('rank:' + r)) return true;
+    if (NEU.quiz && NEU.quiz.opens) {
+      var best = (NEU.save && NEU.save.flag('quiz_rank')) || 'Z';
+      return NEU.quiz.opens(best).indexOf(r) >= 0;
+    }
+    return false;
+  }
+  function rankHidden(e) {
+    if (!e) return false;
+    if (e.rank && !rankOpen(e.rank)) return true;
+    if (e.unrank && rankOpen(e.unrank)) return true;
+    return false;
+  }
+  NEU.ranks = { has: function (r) { return rankOpen(r); } };
+
   /* Entities can occupy the grid too — a push block is not a tile,
      because tiles are immutable strings and a block that moves has to
      be a thing with a position. */
@@ -393,7 +418,7 @@
     for (var i = 0; i < ents.length; i++) {
       var e = ents[i];
       /* blocks are solid by kind: a block that moves is still a wall cell */
-      if (e.dead || (!e.solid && e.t !== 'block')) continue;
+      if (e.dead || rankHidden(e) || (!e.solid && e.t !== 'block')) continue;
       if (e.x === cx && e.y === cy) return true;
     }
     return false;
@@ -402,7 +427,7 @@
   function entHere(cx, cy, kind) {
     for (var i = 0; i < ents.length; i++) {
       var e = ents[i];
-      if (e.dead) continue;
+      if (e.dead || rankHidden(e)) continue;
       if (e.x === cx && e.y === cy && (!kind || e.t === kind)) return e;
     }
     return null;
@@ -589,7 +614,7 @@
     var pcx = Math.floor(px / TILE), pcy = Math.floor((py - 1) / TILE);
     for (var i = 0; i < ents.length; i++) {
       var e = ents[i];
-      if (e.dead || e.t === 'trigger') continue;
+      if (e.dead || rankHidden(e) || e.t === 'trigger') continue;
       if (want && !want(e)) continue;
       if (exitHidden(e)) continue;
       /* a diagonal cell: a block only moves along an axis, and two walls
@@ -1825,7 +1850,7 @@
     var marginX = room.id === 'a_woods' ? 64 : 128, marginY = room.id === 'a_woods' ? 112 : 128;
     for (i = 0; i < ents.length; i++) {
       e = ents[i];
-      if (e.dead) continue;
+      if (e.dead || rankHidden(e)) continue;
       k = K && K.get(e);
       var ex = (e.x + 0.5) * TILE, ey = (e.y + 1) * TILE;
       var reachX = k && k.reach ? Math.max(marginX, k.reach(e)) : marginX;
@@ -1859,7 +1884,7 @@
     var drawn = [];
     for (i = 0; i < renderEnts.length; i++) {
       e = renderEnts[i];
-      if (e.dead || e.t === 'trigger' || exitHidden(e)) continue;
+      if (e.dead || rankHidden(e) || e.t === 'trigger' || exitHidden(e)) continue;
       if (e.t === 'exit' && exitSide(e) !== 's') continue;   /* drawn in the pre-pass above */
       k = K ? K.get(e) : null;
       if (k && (k.floor || k.hidden)) continue;

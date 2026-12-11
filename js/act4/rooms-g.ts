@@ -89,63 +89,6 @@
      32 x 11. The doors are IN the north wall (row 2): you go through
      one by walking up into it, never by walking past it. Rows 3-7 are
      the stage; rows 8-10 are the audience pit (solid, painted). */
-  E.register('g0_hall', {
-    tileset: 'prize',
-    tiles: rows([
-      '################################',
-      '################################',
-      '################################',
-      '#..............................#',
-      '#..............................#',
-      '#,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,#',
-      '#,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,#',
-      '#..............................#',
-      '################################',
-      '################################',
-      '################################'
-    ]),
-    spawns: (function () {
-      /* `default` is where the quiz drops you; `back` is kept for
-         anything that still names it; backN is in front of door N */
-      var s = { default: { x: 2, y: 5, face: 'right' }, back: { x: 2, y: 5, face: 'right' } };
-      for (var n = 0; n < RANKS.length; n++) s['back' + n] = { x: doorX(n), y: 3, face: 'down' };
-      return s;
-    })(),
-    entities: (function () {
-      var doors = RANKS.map(function (r, n) { return { x: doorX(n), lock: 'rank:' + r, tint: TINT[n] }; });
-      var out: any = [{ t: 'prizefloor', v: 'g0', x: 0, y: 0, doors: doors }];
-      RANKS.forEach(function (r, n) {
-        out.push({ t: 'exit', x: doorX(n), y: 2, to: 'g_' + n, spawn: 'default', style: STYLE[n], tint: TINT[n],
-                   locked: 'rank:' + r, glowOpen: TINT[n], label: r,
-                   lines: ['a door marked ' + r + '.',
-                           'you did not score high enough for this one. yet.'] });
-        /* a plain stage door has no shut state of its own, so it gets
-           the velvet rope (hidden once its rank flag is set) — after
-           the exit, so it draws in front. Curtains and gates rope and
-           chain themselves (engine-doors). */
-        if (STYLE[n] === 'door') out.push(P('rope', doorX(n), 2, { lock: 'rank:' + r, rank: r }));
-      });
-      out.push({ t: 'save', x: 30, y: 4 });
-      out.push(P('podium', 16, 7, { solid: true,
-                 lines: ['PRIZE CORRIDOR. one door per rank.',
-                         'complaints go in the bin. there is no bin.'] }));
-      out.push(P('palm', 2, 3), P('palm', 30, 7), P('palm', 1, 7));
-      return out;
-    })(),
-    onEnter: function (c) {
-      /* an old save at T or S already holds the A flag once it reads
-         the quiz; this makes sure a save with only the T flag passes */
-      if (NEU.save && (NEU.save.flagged('rank:T') || NEU.save.flagged('rank:S'))) NEU.save.flag('rank:A', 1);
-      if (c.flagged('g0_seen')) return;
-      c.flag('g0_seen', 1);
-      var rank = (NEU.save && NEU.save.flag('quiz_rank')) || 'Z';
-      var n = NEU.quiz ? NEU.quiz.opens(rank).length : 1;
-      say(c, ['nine doors, each with a letter on it.',
-              'you scored ' + rank + '. ' + n + ' of them will open for you.',
-              'the rest are right there, being smug.']);
-    }
-  });
-
   /* Nine prize rooms. Each is one gag and one line, because a small
      reward delivered instantly beats a big one you have to work for
      after already working for it. [rank, the thing, the line]. */
@@ -228,36 +171,121 @@
       props: [P('column', 2, 2, { solid: true }), P('column', 12, 2, { solid: true }),
               P('column', 2, 8, { solid: true }), P('column', 12, 8, { solid: true })] }
   ];
-  PRIZES.forEach(function (p, n) {
-    var last = n === PRIZES.length - 1, set = SETS[n];
-    var w = set.tiles[0].length, h = set.tiles.length, mid = (w - 1) / 2;
-    var spawns: any = { default: { x: mid, y: h - 2, face: 'up' } };
-    if (last) spawns.stairs = { x: 1, y: 5, face: 'right' };
-    E.register('g_' + n, {
-      tileset: 'prize',
-      tiles: rows(set.tiles),
-      spawns: spawns,
-      entities: ([{ t: 'prizefloor', v: 'g_' + n, x: 0, y: 0 }] as any)
-        .concat(set.props)
-        .concat([
-          /* the prize: an npc in every way but its drawing */
-          { t: 'prizenpc', v: 'prize' + n, x: set.at[0], y: set.at[1], solid: true, colour: '#B892FF', lines: [p[1], p[2]] },
-          { t: 'exit', x: mid, y: h - 1, to: 'g0_hall', spawn: 'back' + n, style: 'curtain' }
-        ]).concat(n === 0 ? [{ t: 'exit', x: 1, y: 1, to: 'a1_clearing', spawn: 'default', style: 'hatch',
-                                locked: 'vend_pick', confirm: 'the prize corridor',
-                                confirmNote: 'the trapdoor drops shut behind you. your save is kept.',
-                                lines: ['a trapdoor in the floor. chained, with a padlock the size of a fist.',
-                                        'the chain stays on until the machines upstairs have been used. they have not.'] }] : [])
-        .concat(last ? [{ t: 'exit', x: 0, y: 5, to: 'h1_storm', spawn: 'top', style: 'stairs' }] : []),
-      onEnter: function (c) {
-        if (NEU.quest) NEU.quest.bump('a4_prizes', n + 1);
-        if (last && !c.flagged('g_last_seen')) {
-          c.flag('g_last_seen', 1);
-          say(c, [p[1], 'the staircase goes down. of course it does.']);
-        }
+  /* ══ THE BACKSTAGE — one room, nine stages (g_hall) ═══════════════
+     Rebuilt from zero (t3/tenna-rank-gated-rooms). The corridor and the
+     nine prize rooms are ONE physical room now: a hall, a wall with nine
+     openings, and three rows of stages behind it. No door between areas —
+     walking is walking. Rank gate, minimal and backwards compatible:
+       · a stage's set and prize carry `rank: '<R>'`. The engine hides a
+         ranked entity unless the save holds that rank or better (the
+         rank:* flags are cumulative and old saves keep them), so an
+         unearned stage's prize and set are not drawn, not solid and not
+         promptable — even if an old alias drops you inside.
+       · the rope carries `unrank: '<R>'`: visible while the rank is shut,
+         gone the moment it opens. The lock is visible because the prize
+         is not.
+       · the old ids g0_hall / g_0..g_8 stay as aliases into g_hall with
+         their old spawns, so links and saves land where they used to.
+       · no new save key, no new rank names, no change to scoring.
+     ══ ================================================================= */
+  var W = 47, H = 39;
+  var STAGE_X = [1, 17, 33], STAGE_Y = [12, 21, 30];
+  function stageAt(n: number) { return { x: STAGE_X[n % 3], y: STAGE_Y[(n / 3) | 0] }; }
+
+  /* The one tile grid: perimeter walls, the arch wall with three openings
+     to the hall, the hall carpet, open floor everywhere else. The stages
+     are floor zones, not separate rooms — that is the whole point. */
+  var HALL_TILES: string[] = (function () {
+    var t: string[] = [], x, y, ch, arch: any = {};
+    for (x = 0; x < 3; x++) { arch[STAGE_X[x] + 5] = 1; arch[STAGE_X[x] + 6] = 1; }
+    for (y = 0; y < H; y++) {
+      ch = '';
+      for (x = 0; x < W; x++) {
+        if (x === 0 || x === W - 1 || y < 3 || y === H - 1) { ch += '#'; continue; }
+        if (y === 11 && !arch[x]) { ch += '#'; continue; }
+        if (y >= 3 && y <= 10 && (y === 5 || y === 6)) { ch += ','; continue; }
+        ch += '.';
+      }
+      t.push(ch);
+    }
+    return t;
+  })();
+
+  var stagePlaque = function (n: number, x: number, y: number) {
+    var r = RANKS[n];
+    return P('podium', x, y, {
+      lines: ['RANK ' + r + ' — ' + PRIZES[n][1], 'need ' + r + ' or better for this stage.'],
+      run: function (c) {
+        var open = !!(NEU.ranks && NEU.ranks.has(r));
+        c.say(open ? ['RANK ' + r + '. this stage is open for you.', PRIZES[n][2]]
+          : ['RANK ' + r + ' is shut to you.', 'you need ' + r + ' or better. ' + PRIZES[n][2]], 'narr');
       }
     });
+  };
+
+  E.register('g_hall', {
+    tileset: 'prize',
+    tiles: HALL_TILES.join('\n'),
+    spawns: (function () {
+      var s: any = { hall: { x: 2, y: 5, face: 'right' }, default: { x: 2, y: 5, face: 'right' } };
+      for (var n = 0; n < 9; n++) s['stage' + n] = { x: stageAt(n).x + 6, y: stageAt(n).y + 4, face: 'up' };
+      return s;
+    })(),
+    entities: (function () {
+      var out: any[] = [
+        { t: 'prizefloor', v: 'g_hall', x: 0, y: 0 },
+        { t: 'save', x: W - 4, y: 8 },
+        P('podium', 16, 8, { solid: true,
+            lines: ['PRIZE BACKSTAGE. nine stages, one host.',
+                    'complaints go in the bin. there is no bin.'] }),
+        P('palm', 2, 4), P('palm', W - 3, 8), P('palm', 1, 8)
+      ];
+      for (var n = 0; n < 9; n++) {
+        var p = PRIZES[n], set = SETS[n], st = stageAt(n);
+        /* the set and the prize belong to the rank: hidden until it is earned */
+        var ents: any[] = set.props.map(function (e: any) { e.rank = RANKS[n]; return e; });
+        ents.push({ t: 'prizenpc', v: 'prize' + n, x: st.x + set.at[0], y: st.y + set.at[1],
+          solid: true, colour: '#B892FF', rank: RANKS[n], lines: [p[1], p[2]] });
+        /* the rope is the visible lock: there while the rank is shut */
+        for (var k = 0; k < 3; k++) ents.push(P('rope', st.x + 3 + k * 4, st.y + 1, { unrank: RANKS[n] }));
+        ents.push(stagePlaque(n, st.x + 2, st.y + 6));
+        out = out.concat(ents);
+      }
+      /* the T staircase down to the storm, in the south wall */
+      out.push({ t: 'exit', x: 38, y: H - 1, to: 'h1_storm', spawn: 'top', style: 'stairs',
+        lines: ['a staircase down, past the last curtain.'] });
+      /* the trapdoor in the arch wall, until the machines have been used */
+      out.push({ t: 'exit', x: 2, y: 11, to: 'a1_clearing', spawn: 'default', style: 'hatch',
+        locked: 'vend_pick', confirm: 'the prize corridor',
+        confirmNote: 'the trapdoor drops shut behind you. your save is kept.',
+        lines: ['a trapdoor in the floor. chained, with a padlock the size of a fist.',
+                'the chain stays on until the machines upstairs have been used. they have not.'] });
+      return out;
+    })(),
+    onEnter: function (c) {
+      /* an old save at T or S already holds the A flag once it reads the
+         quiz; this makes sure a save with only the T flag passes */
+      if (NEU.save && (NEU.save.flagged('rank:T') || NEU.save.flagged('rank:S'))) NEU.save.flag('rank:A', 1);
+      if (c.flagged('g0_seen')) return;
+      c.flag('g0_seen', 1);
+      var rank = (NEU.save && NEU.save.flag('quiz_rank')) || 'Z';
+      var open = 0;
+      for (var n = 0; n < 9; n++) if (NEU.ranks && NEU.ranks.has(RANKS[n])) open++;
+      say(c, ['nine stages behind that wall.',
+              'you scored ' + rank + '. ' + open + ' of them are open for you.',
+              'the rest are roped off. read a plaque.']);
+    }
   });
+
+  /* old ids are aliases into the one room, with their old spawns */
+  E.alias('g0_hall', 'g_hall', { default: 'hall', back: 'hall' });
+  for (var a = 0; a < 9; a++) {
+    var am: any = { default: 'stage' + a, back: 'hall', west: 'stage' + a, east: 'stage' + a };
+    if (a === 8) am.stairs = 'stage8';
+    E.alias('g_' + a, 'g_hall', am);
+  }
+
+  NEU.act4RoomsG = ['g_hall', 'h1_storm', 'h2_machine', 'h3_trip'];
 
   /* ══ H1 — the lightning door ═════════════════════════════════════
      A landing in the middle of a storm: a cliff to the north with a
@@ -292,7 +320,7 @@
       { t: 'save', x: 3, y: 7 },
       /* the gap between the leaves: a tear of weather (style rift) */
       { t: 'exit', x: 10, y: 2, to: 'h2_machine', spawn: 'door', style: 'rift' },
-      { t: 'exit', x: 0, y: 5, to: 'g_8', spawn: 'stairs', style: 'stairs' },
+      { t: 'exit', x: 0, y: 5, to: 'g_hall', spawn: 'stage8', style: 'stairs' },
       P('menhir', 4, 3, { solid: true, lines: ['a standing stone. rain runs down it in bright threads.', 'the rune is older than the door and does not match it.'] }),
       P('menhir', 16, 4, { solid: true, lines: ['another stone, turned to face the gap.', 'it was here before the stairs.'] }),
       P('stormlamp', 7, 4, { solid: true, lines: ['a lamp that keeps burning in weather that should have put it out.', 'the glass is warm. nobody maintains it.'] }),
@@ -726,6 +754,4 @@
     if (NEU.quest) NEU.quest.bump('a4_mush', mushrooms());
   };
 
-  NEU.act4RoomsG = ['g0_hall','h1_storm','h2_machine','h3_trip']
-    .concat(PRIZES.map(function (_, n) { return 'g_' + n; }));
 })();
