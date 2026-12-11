@@ -2185,60 +2185,99 @@
   var sleepSkip = document.getElementById('sleepSkip');
   var sleepBeatText = document.getElementById('sleepBeatText');
   var sleepBeatProgress: any = document.getElementById('sleepBeatProgress');
-  var sleepBeatTimer = 0, sleepBeatStart = 0;
+  /* Hold-to-sleep: progress ACCUMULATES. Releasing pauses (the bar
+     stays), it never resets — a 10-second unbroken hold on a small
+     button was a test of grip, not of staying. Held all the way to
+     10s, they fall deeply asleep early enough that the console is
+     simply THERE to take now (maybeSwitch, same visit) instead of
+     waiting for a scroll away and back. Skip costs nothing: same
+     flag, same chain, console on the next visit as before. */
+  var SLEEP_HOLD_SECS = 10;
+  var sleepBeatTimer = 0, sleepHeld = 0, sleepStage = -1;
 
   function sleepBeatDone() {
     return !!(NEU.save && NEU.save.flagged && NEU.save.flagged('sleep:beat'));
   }
+  function sleepDeepDone() {
+    return !!(NEU.save && NEU.save.flagged && NEU.save.flagged('sleep:deep'));
+  }
+  function paintSleepHeld() {
+    var p = Math.min(1, sleepHeld / SLEEP_HOLD_SECS);
+    if (sleepBeatProgress) {
+      sleepBeatProgress.setAttribute('aria-valuenow', String(Math.floor(Math.min(SLEEP_HOLD_SECS, sleepHeld))));
+      sleepBeatProgress.firstElementChild.style.width = (p * 100) + '%';
+    }
+    if (sleepEl) sleepEl.style.setProperty('--sleep-p', String(p));
+    var stage = sleepHeld <= 0 ? -1 : Math.min(2, Math.floor(p * 3));
+    if (stage !== sleepStage) {
+      sleepStage = stage;
+      if (sleepBeatText) sleepBeatText.textContent = [
+        'you stay. they settle.',
+        "sans's breathing slows. the dog stops twitching.",
+        'almost. stay quiet a little longer.'
+      ][Math.max(0, stage)];
+    }
+  }
+  function setHolding(on) {
+    if (!sleepHold) return;
+    sleepHold.classList.toggle('is-holding', on);
+    sleepHold.setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
   function finishSleepBeat(skipped) {
     if (sleepBeatTimer) { clearInterval(sleepBeatTimer); sleepBeatTimer = 0; }
+    setHolding(false);
     if (!sleepBeat) return;
     if (NEU.save && NEU.save.flag) NEU.save.flag('sleep:beat', 1);
-    if (sleepBeatText) sleepBeatText.textContent = skipped ? 'they rest. you let the room be.' : 'they are asleep. the room is quiet.';
-    if (sleepBeatProgress) {
-      sleepBeatProgress.setAttribute('aria-valuenow', skipped ? '0' : '10');
-      sleepBeatProgress.firstElementChild.style.width = skipped ? '0%' : '100%';
+    if (!skipped && NEU.save && NEU.save.flag) NEU.save.flag('sleep:deep', 1);
+    if (!skipped) {
+      sleepHeld = SLEEP_HOLD_SECS;
+      paintSleepHeld();
+      if (sleepEl) sleepEl.classList.add('is-deep');
+      setTimeout(function () { maybeSwitch(); }, 1100);
     }
-    sleepBeat.hidden = true;
+    if (sleepBeatText) sleepBeatText.textContent = skipped ? 'they rest. you let the room be.' : 'deep asleep. the room is quiet.';
+    setTimeout(function () { sleepBeat.hidden = true; }, skipped ? 1200 : 2300);
   }
-  function stopSleepBeat() {
+  function pauseSleepBeat() {
     if (sleepBeatTimer) { clearInterval(sleepBeatTimer); sleepBeatTimer = 0; }
-    if (sleepBeatProgress) {
-      sleepBeatProgress.setAttribute('aria-valuenow', '0');
-      sleepBeatProgress.firstElementChild.style.width = '0%';
-    }
-    if (sleepBeatText) sleepBeatText.textContent = 'hold for 10 seconds to let them sleep, or skip.';
+    setHolding(false);
+    if (sleepBeatDone() || sleepHeld <= 0) return;
+    sleepStage = -1;   /* re-announce the stage line on resume */
+    paintSleepHeld();
+    if (sleepBeatText) sleepBeatText.textContent = 'paused at ' + Math.floor(Math.min(SLEEP_HOLD_SECS, sleepHeld)) + ' of ' + SLEEP_HOLD_SECS + ' seconds. hold again to finish, or skip.';
   }
   function startSleepBeat() {
-    if (sleepBeatTimer || !sleepBeat || sleepBeat.hidden) return;
-    sleepBeatStart = Date.now();
-    if (sleepBeatText) sleepBeatText.textContent = 'you stay. they settle.';
+    if (sleepBeatTimer || !sleepBeat || sleepBeat.hidden || sleepBeatDone()) return;
+    setHolding(true);
+    paintSleepHeld();
+    var last = Date.now();
     sleepBeatTimer = setInterval(function () {
-      var seconds = Math.min(10, (Date.now() - sleepBeatStart) / 1000);
-      if (sleepBeatProgress) {
-        sleepBeatProgress.setAttribute('aria-valuenow', String(Math.floor(seconds)));
-        sleepBeatProgress.firstElementChild.style.width = (seconds * 10) + '%';
-      }
-      if (seconds >= 10) finishSleepBeat(false);
+      var now = Date.now();
+      sleepHeld += (now - last) / 1000;
+      last = now;
+      if (sleepHeld >= SLEEP_HOLD_SECS) { finishSleepBeat(false); return; }
+      paintSleepHeld();
     }, 80);
   }
   if (sleepHold) {
     sleepHold.addEventListener('pointerdown', function (e) {
       e.preventDefault();
-      if (sleepHold.setPointerCapture && e.pointerId !== undefined) sleepHold.setPointerCapture(e.pointerId);
+      if (sleepHold.setPointerCapture && e.pointerId !== undefined) { try { sleepHold.setPointerCapture(e.pointerId); } catch (err) {} }
       startSleepBeat();
     });
-    sleepHold.addEventListener('pointerup', stopSleepBeat);
-    sleepHold.addEventListener('pointercancel', stopSleepBeat);
+    sleepHold.addEventListener('pointerup', pauseSleepBeat);
+    sleepHold.addEventListener('pointercancel', pauseSleepBeat);
+    sleepHold.addEventListener('lostpointercapture', pauseSleepBeat);
     sleepHold.addEventListener('keydown', function (e) {
+      if (e.repeat) return;
       if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); startSleepBeat(); }
     });
     sleepHold.addEventListener('keyup', function (e) {
-      if (e.key === ' ' || e.key === 'Enter') stopSleepBeat();
+      if (e.key === ' ' || e.key === 'Enter') pauseSleepBeat();
     });
   }
   if (sleepSkip) sleepSkip.addEventListener('click', function () { finishSleepBeat(true); });
-  window.addEventListener('blur', stopSleepBeat);
+  window.addEventListener('blur', pauseSleepBeat);
 
   /* The hand lands where the dog actually is rather than at a fixed
      spot, so it reads as petting THAT dog and not as a cursor. */
@@ -2749,6 +2788,7 @@
       asleep = true; wantSleep = false;
       if (sleepEl) { sleepEl.hidden = false; sleepEl.classList.add('is-in'); }
       if (sleepBeat && !sleepBeatDone()) sleepBeat.hidden = false;
+      if (sleepDeepDone() && sleepEl) { sleepEl.classList.add('is-deep'); sleepEl.style.setProperty('--sleep-p', '1'); sleepHeld = SLEEP_HOLD_SECS; }
       if (tvEl)    { tvEl.hidden = false; tvEl.classList.add('is-in'); }
     }
     if (has('console')) { switchSeen = true; if (sleepSw) sleepSw.hidden = false; }
