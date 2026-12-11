@@ -417,89 +417,143 @@
     g.globalAlpha = 1;
   }
 
-  /* a castle curtain wall across the top rows (the fork): ashlar,
-     crenels, and the gate opening the exit sits in */
-  function castleWall(R, g, x0, x1, gateX) {
-    var X0 = x0 * T, X1 = (x1 + 1) * T, i, y;
-    R(X0, 0, X1 - X0, 32, '#1A1626');
-    for (y = 6; y < 30; y += 6) {
+  /* The castle's front, across the top rows of the gate area: ashlar,
+     crenels, two drum towers on the gatehouse, arrow slits lit from
+     inside, ivy where the woods have started to climb it. h is in px. */
+  function castleWall(R, g, x0, x1, gateX, h) {
+    var X0 = x0 * T, X1 = (x1 + 1) * T, i, y, k;
+    R(X0, 0, X1 - X0, h, '#1A1626');
+    for (y = 6; y < h - 2; y += 6) {
       R(X0, y, X1 - X0, 1, '#110E1A');
       for (i = X0 + ((y / 6) & 1 ? 0 : 5); i < X1; i += 10) R(i, y - 5, 1, 5, '#110E1A');
     }
     R(X0, 0, X1 - X0, 2, '#2E2840');
-    for (i = X0; i < X1; i += 8) R(i, 2, 4, 3, '#2E2840');      /* crenels */
-    R(X0, 30, X1 - X0, 2, '#0C0A12');
-    /* ivy down the stone */
-    for (i = X0 + 3; i < X1; i += 13) {
-      var len = 6 + ((hash(i, 1, 7) * 18) | 0);
-      for (y = 2; y < len; y += 2) R(i + ((hash(i, y, 8) * 3) | 0) - 1, y, 2, 2, y & 2 ? '#1E3432' : '#264440');
+    for (i = X0; i < X1; i += 8) R(i, 2, 4, 3, '#2E2840');
+    R(X0, h - 2, X1 - X0, 2, '#0C0A12');
+    /* slits, one in three lit */
+    for (i = X0 + 12, k = 0; i < X1 - 8; i += 28, k++) {
+      R(i, 14, 2, 7, '#08060C');
+      if (k % 3 === 1) { R(i, 15, 2, 5, '#E4A050'); R(i, 15, 1, 1, '#FFE0A0'); }
     }
-    if (gateX !== undefined) {
-      var gx = gateX * T;
-      R(gx - 6, 4, T + 12, 28, '#120E18');               /* the gatehouse */
-      R(gx - 6, 4, T + 12, 2, '#3E3654');
-      R(gx - 7, 4, 2, 28, '#2E2840'); R(gx + T + 5, 4, 2, 28, '#2E2840');
-      for (i = 0; i < 4; i++) R(gx - 5 + i * 7, 0, 4, 4, '#2E2840');
+    for (i = X0 + 3; i < X1; i += 13) {
+      var len = 10 + ((hash(i, 1, 7) * (h - 12)) | 0);
+      for (y = 4; y < len; y += 2) R(i + ((hash(i, y, 8) * 3) | 0) - 1, y, 2, 2, y & 2 ? '#1E3432' : '#264440');
+    }
+    if (gateX === undefined) return;
+    var gx = gateX * T;
+    /* two drum towers either side of the gate, a shade lighter so they stand forward */
+    for (k = -1; k <= 1; k += 2) {
+      var tx = k < 0 ? gx - 30 : gx + T + 6, tw = 24;
+      R(tx, 0, tw, h, '#221C30'); R(tx, 0, 2, h, '#2E2840'); R(tx + tw - 2, 0, 2, h, '#120E18');
+      for (y = 7; y < h; y += 7) R(tx, y, tw, 1, '#161220');
+      for (i = 0; i < tw; i += 6) R(tx + i, 0, 4, 3, '#3E3654');
+      R(tx + 10, 16, 4, 9, '#08060C'); R(tx + 11, 18, 2, 6, '#FFB347'); R(tx + 11, 18, 1, 1, '#FFE7A0');
+    }
+    /* the gate: a deep arch, warm light inside, the portcullis raised */
+    R(gx - 6, 6, T + 12, h - 6, '#0A0810');
+    R(gx - 4, 10, T + 8, h - 10, '#2A160C'); R(gx - 1, 16, T + 2, h - 16, '#5A2E14'); R(gx + 3, 24, T - 6, h - 24, '#A0581E');
+    R(gx - 6, 6, T + 12, 2, '#3E3654'); R(gx - 7, 6, 2, h - 6, '#2E2840'); R(gx + T + 5, 6, 2, h - 6, '#2E2840');
+    for (i = gx - 3; i < gx + T + 4; i += 4) R(i, 8, 1, 5, '#141018');
+    R(gx - 4, 12, T + 8, 1, '#141018');
+  }
+
+  /* far off through a gap in the canopy: the castle on its hill under
+     the moon, small and dark, one window lit. Painted over the wall
+     band so the trees frame it. x0..x1, y0..y1 in tiles. */
+  function vista(R, g, x0, y0, x1, y1) {
+    var X0 = x0 * T, Y0 = y0 * T, Wd = (x1 - x0 + 1) * T, Ht = (y1 - y0 + 1) * T, i;
+    var cx = X0 + (Wd >> 1);
+    blob(R, cx, Y0 + (Ht >> 1) + 2, (Wd >> 1) - 2, (Ht >> 1) - 1, '#121E3C');
+    blob(R, cx, Y0 + (Ht >> 1) + 4, (Wd >> 1) - 8, (Ht >> 1) - 6, '#1C2C54');
+    R(cx + 14, Y0 + 8, 3, 3, '#D8E4F0'); R(cx + 15, Y0 + 7, 1, 1, '#D8E4F0');
+    for (i = 0; i < 5; i++) R(X0 + 8 + ((hash(i, 1, 501) * (Wd - 16)) | 0), Y0 + 4 + ((hash(i, 2, 502) * 10) | 0), 1, 1, '#8A9AC0');
+    /* the hill and the keep */
+    var by = Y0 + Ht - 10;
+    blob(R, cx, by + 6, 30, 9, '#0A0E18');
+    R(cx - 16, by - 8, 32, 10, '#1A1626'); R(cx - 4, by - 20, 8, 14, '#1A1626'); R(cx - 14, by - 14, 5, 8, '#1A1626'); R(cx + 9, by - 13, 5, 7, '#1A1626');
+    for (i = -16; i < 16; i += 4) R(cx + i, by - 10, 2, 2, '#1A1626');
+    R(cx - 3, by - 22, 2, 2, '#1A1626'); R(cx + 1, by - 22, 2, 2, '#1A1626');
+    R(cx - 1, by - 15, 2, 3, '#FFB347'); R(cx - 1, by - 15, 1, 1, '#FFE7A0');
+    R(cx - 16, by - 8, 32, 1, '#2E2840');
+    /* the canopy closes round the gap in ragged clumps, so it is a hole in the trees, not a picture */
+    var rx = (Wd >> 1) - 2, ry = (Ht >> 1) - 1, cy = Y0 + (Ht >> 1) + 2;
+    for (i = 0; i < 22; i++) {
+      var a = i / 22 * Math.PI * 2, r = 4 + ((hash(i, 3, 503) * 5) | 0);
+      blob(R, Math.round(cx + Math.cos(a) * rx), Math.round(cy + Math.sin(a) * ry), r + 2, r, i & 1 ? C.f1 : C.f0);
+      if (hash(i, 4, 504) < 0.4) R(Math.round(cx + Math.cos(a) * (rx - r)), Math.round(cy + Math.sin(a) * (ry - r)), 2, 1, C.fRim);
     }
   }
 
-  /* the painters, by room id */
-  var PAINT: any = {
-    a1_clearing: function (R, g, room, c) {
-      paintWoods(R, g, room, c, { extra: function (R2, g2) {
-        moonPool(R2, g2, 10 * T + 8, 7 * T + 4, 54, 36);
-        /* a ring of pale stones round the clearing's heart */
-        for (var i = 0; i < 14; i++) {
-          var a = i / 14 * Math.PI * 2, sx = Math.round(10 * T + 8 + Math.cos(a) * 46), sy = Math.round(7 * T + 6 + Math.sin(a) * 30);
-          if (Math.abs(Math.sin(a)) < 0.25 && Math.cos(a) > 0) continue;   /* the gap the path leaves by */
-          R2(sx - 2, sy - 1, 4, 3, '#0E1216'); R2(sx - 2, sy - 2, 4, 2, '#6A7280'); R2(sx - 1, sy - 2, 2, 1, '#9AA2B0');
-        }
-      } });
-    },
-    a2_path: function (R, g, room, c) {
-      paintWoods(R, g, room, c, { extra: function (R2, g2) {
-        moonPool(R2, g2, 7 * T + 8, 6 * T + 10, 22, 12);
-        moonPool(R2, g2, 17 * T + 8, 2 * T + 10, 20, 10);
-      } });
-    },
-    a3_fork: function (R, g, room, c) {
-      paintWoods(R, g, room, c, { extra: function (R2, g2, rm, cc, at) {
-        castleWall(R2, g2, 0, rm.w - 1, 9);
-        moonPool(R2, g2, 9 * T + 8, 4 * T + 8, 36, 22);
-        /* swept steps up to the gate */
-        for (var s = 0; s < 3; s++) {
-          var sy = 2 * T + s * 6, w = 3 * T + 4 - s * 2;
-          R2(8 * T - 2 + s, sy, w, 2, '#7E6650'); R2(8 * T - 2 + s, sy + 2, w, 1, '#3A2E2A');
-        }
-        /* the unswept way: fallen leaves over the east path */
-        for (var x = 10; x < rm.w - 1; x++) for (var y = 6; y < 9; y++) {
-          if (at(x, y) !== 'm') continue;
-          for (var i = 0; i < 6; i++) R2(x * T + ((hash(x, y, 300 + i) * 14) | 0), y * T + ((hash(x, y, 310 + i) * 14) | 0), 2, 1, i & 1 ? C.leaf : '#6A4A2A');
-        }
-      } });
-    }
-  };
-  function paintPart(R, g, room, c, id, x, y, w, h) {
-    var rows = [], yy, part = { anim: [], water: [] };
-    for (yy = 0; yy < h; yy++) rows.push(room.grid[y + yy].substring(x, x + w));
-    PAINT[id](function (px, py, pw, ph, col) { R(x * T + px, y * T + py, pw, ph, col); }, g,
-      { id: id, grid: rows, w: w, h: h }, part);
-    if (part.water) for (yy = 0; yy < part.water.length; yy += 2) c.water.push(part.water[yy] + x, part.water[yy + 1] + y);
+  /* stepping stones on a lit cell that has water either side: the ford */
+  function ford(R, at, x, y) {
+    var X = x * T, Y = y * T;
+    R(X, Y, T, T, C.w0); R(X, Y + 6, T, 2, C.w1);
+    R(X + 2, Y + 2, 12, 10, C.bank); R(X + 3, Y + 2, 10, 8, C.pStone); R(X + 3, Y + 2, 6, 1, '#D0BCA0'); R(X + 3, Y + 9, 10, 1, C.p2);
   }
-  PAINT.a_woods = function (R, g, room, c) {
-    c.water = [];
-    paintPart(R, g, room, c, 'a1_clearing', 0, 0, 23, 13);
-    paintPart(R, g, room, c, 'a2_path', 23, 4, 24, 11);
-    paintPart(R, g, room, c, 'a3_fork', 47, 4, 23, 12);
-    function filler(x0, y0, x1, y1) {
-      var x, y;
-      for (y = y0; y <= y1; y++) for (x = x0; x <= x1; x++) {
-        wallCell(R, g, room, x, y);
+
+  /* the painters, by room id; a_woods dresses each of its areas */
+  var DRESS: any = {
+    a1_clearing: function (R, g, ax, ay) {
+      moonPool(R, g, (ax + 10) * T + 8, (ay + 7) * T + 4, 54, 36);
+      /* a ring of pale stones round the clearing's heart */
+      for (var i = 0; i < 14; i++) {
+        var a = i / 14 * Math.PI * 2, sx = Math.round((ax + 10) * T + 8 + Math.cos(a) * 46), sy = Math.round((ay + 7) * T + 6 + Math.sin(a) * 30);
+        if (Math.abs(Math.sin(a)) < 0.25 && Math.cos(a) > 0) continue;   /* the gap the path leaves by */
+        R(sx - 2, sy - 1, 4, 3, '#0E1216'); R(sx - 2, sy - 2, 4, 2, '#6A7280'); R(sx - 1, sy - 2, 2, 1, '#9AA2B0');
+      }
+      /* the glimpse: a gap in the canopy to the north-east, the castle in it */
+      vista(R, g, ax + 17, ay, ax + 22, ay + 2);
+    },
+    a2_path: function (R, g, ax, ay, room, at) {
+      /* the mushroom's patch of moonlight, seen across the water */
+      moonPool(R, g, (ax + 8) * T + 8, (ay + 8) * T + 8, 30, 14);
+      moonPool(R, g, (ax + 16) * T, (ay + 6) * T + 8, 40, 12);
+      for (var y = ay; y < ay + 13; y++) for (var x = ax; x < ax + 28; x++) {
+        if (at(x, y) === ',' && at(x - 1, y) === 'w' && at(x + 1, y) === 'w') ford(R, at, x, y);
+      }
+    },
+    a3_fork: function (R, g, ax, ay, room, at) {
+      var x1 = ax + 25, gate = ax + 12, s, x, y, i;
+      castleWall(R, g, ax, x1, gate, 3 * T);
+      moonPool(R, g, gate * T + 8, (ay + 5) * T + 8, 44, 26);
+      /* swept steps up to the gate, each one a little narrower */
+      for (s = 0; s < 3; s++) {
+        var sy = (ay + 3) * T + s * 8, w = 3 * T + 8 - s * 4;
+        R((gate - 1) * T - 4 + s * 2, sy, w, 3, '#8E7660'); R((gate - 1) * T - 4 + s * 2, sy + 3, w, 1, '#3A2E2A');
+      }
+      /* the unswept way east: fallen leaves over the moss */
+      for (x = gate; x <= x1; x++) for (y = ay + 8; y <= ay + 10; y++) {
+        if (at(x, y) !== 'm') continue;
+        for (i = 0; i < 6; i++) R(x * T + ((hash(x, y, 300 + i) * 14) | 0), y * T + ((hash(x, y, 310 + i) * 14) | 0), 2, 1, i & 1 ? C.leaf : '#6A4A2A');
       }
     }
-    filler(23, 0, 69, 3);
-    filler(23, 15, 46, 15);
-    filler(0, 13, 22, 15);
+  };
+  var PAINT: any = {
+    a_woods: function (R, g, room, c) {
+      paintWoods(R, g, room, c, { extra: function (R2, g2, rm, cc, at) {
+        var as = room.areas || [];
+        for (var i = 0; i < as.length; i++) if (DRESS[as[i].id]) DRESS[as[i].id](R2, g2, as[i].x0, as[i].y0, room, at);
+      } });
+    },
+    a1_hollow: function (R, g, room, c) {
+      paintWoods(R, g, room, c, { extra: function (R2, g2, rm, cc, at) {
+        var x, y, i;
+        /* inside the tree: the walls are root, the light comes down the trunk */
+        for (y = 0; y < rm.h; y++) for (x = 0; x < rm.w; x++) {
+          var ch = at(x, y);
+          if (ch !== '#' && ch !== '|') continue;
+          var X = x * T, Y = y * T;
+          R2(X, Y, T, T, ch === '|' ? '#1A1214' : '#120C0E');
+          /* heartwood grain runs up the trunk */
+          for (i = 0; i < 3; i++) {
+            var rx = X + 1 + i * 5 + ((hash(x, y, 520 + i) * 2) | 0);
+            R2(rx, Y, 2, T, i & 1 ? C.bark : C.bark2); R2(rx, Y + ((hash(x, y, 530 + i) * 12) | 0), 1, 3, C.barkHi);
+          }
+          if (at(x, y + 1) !== '#' && at(x, y + 1) !== '|') R2(X, Y + T - 2, T, 2, '#08060A');
+        }
+        moonPool(R2, g2, (rm.w >> 1) * T, (rm.h >> 1) * T, 52, 34);
+      } });
+    }
   };
 
   /* water glints: a few pixels a frame, phase-walked along the stream */
@@ -874,23 +928,6 @@
         R(-7, -19, 6, 1, '#3A2A1A'); R(0, -19, 5, 1, '#3A2A1A'); R(-6, -17, 9, 1, '#3A2A1A');
         R(-5, -16, 1, 3, '#3A2A1A'); R(2, -16, 1, 4, '#3A2A1A');            /* the run */
         R(-2, -4, 6, 2, C.m1);
-      }), d);
-    }
-  };
-  skins.signfork = {
-    width: 0,
-    draw: function (g, e, d) {
-      blit(g, sprite('signfork', 34, 36, 17, 33, function (R, gg) {
-        shadowOval(R, gg, 0, 0, 7, 2, 0.45);
-        R(-1, -30, 3, 30, '#4A3424'); R(-1, -30, 1, 30, '#6A4A30');
-        /* the left arm: up, to the castle, fresh paint */
-        R(-15, -28, 14, 7, '#2B2014'); R(-14, -27, 12, 5, '#C8A86A'); R(-17, -26, 2, 3, '#2B2014'); R(-16, -25, 1, 1, '#C8A86A');
-        R(-12, -25, 8, 1, '#5A3A1A');
-        /* the right arm: the altar, weathered, hanging at an angle */
-        R(2, -20, 13, 6, '#2B2014'); R(3, -19, 11, 4, '#6A5440'); R(15, -18, 2, 3, '#2B2014');
-        R(4, -18, 3, 1, '#3A2A1A'); R(9, -17, 3, 1, '#3A2A1A');
-        R(6, -15, 6, 1, '#1E1612');
-        R(-3, -4, 7, 2, C.m1); R(1, -6, 1, 3, C.u3);
       }), d);
     }
   };
