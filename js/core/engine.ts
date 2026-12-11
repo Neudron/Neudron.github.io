@@ -1213,10 +1213,10 @@
       k = chunkKey(cx, cy);
       cv = chunks[k];
       if (cv) {
-        var sp = new NEU.gfx.pixi.Sprite(roomTex('chunk/' + k, cv));
+        var sp = NEU.engineLook.acquirePixi(pw, 'Sprite');
+        sp.texture = roomTex('chunk/' + k, cv);
         sp.position.set(Math.round(cx * CHUNK_PX * S) - ox, Math.round(cy * CHUNK_PX * S) - oy);
         sp.width = CHUNK_PX * S; sp.height = CHUNK_PX * S;
-        pw.addChild(sp);
       } else drawFlatChunk(cx, cy, camSX, camSY, S, NEU.engineLook.pixiContext(pw, { prefix: 'engine/' }));
     }
   }
@@ -1607,7 +1607,9 @@
     var pixi = NEU.gfx.pixi, proot = NEU.gfx.root('engine');
     var PO = { prefix: 'engine/', width: w, height: h };
     function PC(into?) { return NEU.engineLook.pixiContext(into || proot, PO); }
-    destroyRootChildren(proot);
+    if (!proot.__neuFrameRoot) proot.__neuFrameRoot = true;
+    if (NEU.engineLook.resetPixiPool) NEU.engineLook.resetPixiPool(proot);
+    else destroyRootChildren(proot);
     var bg = PC(); bg.fillStyle = '#050507'; bg.fillRect(0, 0, w, h);
     if (!room) { NEU.gfx.present('engine', cv); return; }
     var trans = transitionPlayer && NEU.engineTrans && NEU.engineTrans.active ? NEU.engineTrans.motion(w, h, S) : null;
@@ -1626,10 +1628,9 @@
     }
     var L = look(), K = kinds();
     /* Pixi shake: juice.begin() moves a throwaway shim; its matrix becomes the world container's */
-    var jp = PC(), wd = new pixi.Container();
+    var jp = PC(), wd = NEU.engineLook.acquirePixi(proot, 'Container');
     var shook = NEU.juice ? NEU.juice.begin(jp, w, h) : false;
     if (shook) { var jm = jp.getTransform(); wd.setFromMatrix(new pixi.Matrix(jm.a, jm.b, jm.c, jm.d, jm.e, jm.f)); }
-    proot.addChild(wd);
     var v = view();
     /* Pixel-snap the camera once; every world→screen conversion below
        rounds against the same origin, so sprites never shimmer against
@@ -1657,9 +1658,9 @@
       }
     } else if (layer && L) {
       if (!floorHidesLayer(K)) {
-        var lsp = new pixi.Sprite(roomTex('layer/' + room.id, layer));
+        var lsp = NEU.engineLook.acquirePixi(wd, 'Sprite');
+        lsp.texture = roomTex('layer/' + room.id, layer);
         lsp.position.set(-ox, -oy); lsp.width = layer.width * S; lsp.height = layer.height * S;
-        wd.addChild(lsp);
         L.drawAnimatedPixi(wd, room, tilesets[room.tileset], room.tileset, camSX, camSY, S, now, v);
       }
     } else if (!floorHidesLayer(K)) drawFlat(camSX, camSY, v, PC(wd));
@@ -1757,7 +1758,7 @@
       promptT += 1 / 60;
       var pn = entAt(n);
       var a = reduced ? 1 : Math.min(1, promptT / 0.12);
-      var pg = new pixi.Container(); pg.alpha = a; wd.addChild(pg);
+      var pg = NEU.engineLook.acquirePixi(wd, 'Container'); pg.alpha = a;
       L.drawPromptPixi(pg, sx(pn.x), sy(pn.y - 18), S, clock);
     }
 

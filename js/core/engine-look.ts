@@ -1122,6 +1122,101 @@
     if (!cv.__pxCid) cv.__pxCid = ++pxCidSeq;
     return String(cv.__pxCid);
   }
+  /* Pixi node pooling: frame drawings reuse Graphics/Sprite/Container/
+     Text/TilingSprite nodes (clear() + replay) instead of destroy+recreate
+     per frame. Free lists live under the frame root (tagged
+     __neuFrameRoot); resetPixiPool(root) at frame start salvages pooled
+     descendants, detaches glow-pool sprites (owned by glowPool), and
+     destroys whatever was not pooled (kinds/sheets/trans nodes). */
+  var pixiPoolFree = typeof WeakMap === 'function' ? new WeakMap() : null;
+  var PIXI_POOL_KINDS = ['Graphics', 'Sprite', 'Container', 'Text', 'TilingSprite'];
+  var pixiFrameTexCache = typeof Map === 'function' ? new Map() : null;
+  function pixiPoolOf(root) {
+    if (!pixiPoolFree || !root) return null;
+    var p = pixiPoolFree.get(root);
+    if (!p) {
+      p = {};
+      for (var i = 0; i < PIXI_POOL_KINDS.length; i++) p[PIXI_POOL_KINDS[i]] = [];
+      pixiPoolFree.set(root, p);
+    }
+    return p;
+  }
+  function pixiPoolRootOf(container) {
+    var n = container;
+    while (n) { if (n.__neuFrameRoot) return n; n = n.parent || null; }
+    return container;
+  }
+  function pixiPoolDetach(node, parent) {
+    if (node.removeFromParent) { node.removeFromParent(); return; }
+    var p = parent || node.parent;
+    if (p && p.children) { var i = p.children.indexOf(node); if (i >= 0) p.children.splice(i, 1); }
+  }
+  function pixiPoolResetNode(node, kind) {
+    node.visible = true;
+    node.alpha = 1;
+    node.blendMode = 'normal';
+    node.filters = null;
+    node.mask = null;
+    if (node.position && node.position.set) node.position.set(0, 0);
+    if (node.scale && node.scale.set) node.scale.set(1, 1);
+    node.rotation = 0;
+    if (node.skew && node.skew.set) node.skew.set(0, 0);
+    if ((kind === 'Sprite' || kind === 'TilingSprite' || kind === 'Text') && node.anchor && node.anchor.set) node.anchor.set(0, 0);
+    if (kind === 'Sprite' || kind === 'TilingSprite') { node.tint = 0xffffff; node._width = undefined; node._height = undefined; }
+    if (kind === 'TilingSprite') {
+      if (node.tileScale && node.tileScale.set) node.tileScale.set(1, 1);
+      if (node.tilePosition && node.tilePosition.set) node.tilePosition.set(0, 0);
+    }
+    if (kind === 'Graphics') { if (node.clear) node.clear(); if (node._ops) node._lastRect = null; }
+  }
+  function acquirePixi(container, kind, addNow?) {
+    var pixi = NEU.gfx.pixi;
+    var pool = pixiPoolOf(pixiPoolRootOf(container));
+    var node = null;
+    if (pool && pool[kind]) {
+      var list = pool[kind];
+      while (list.length) { node = list.pop(); if (node && !node.destroyed) break; node = null; }
+    }
+    if (!node) {
+      if (kind === 'Text') node = new pixi.Text({ text: '', style: {} });
+      else if (kind === 'TilingSprite') node = new pixi.TilingSprite({ texture: pixi.Texture.EMPTY, width: 1, height: 1 });
+      else if (kind === 'Sprite') node = new pixi.Sprite();
+      else node = new pixi[kind]();
+      node.__neuPoolKind = kind;
+    }
+    pixiPoolResetNode(node, kind);
+    if (node.parent) pixiPoolDetach(node, node.parent);
+    if (addNow !== false) container.addChild(node);
+    return node;
+  }
+  function resetPixiPool(root) {
+    if (!root || !root.children) return;
+    var pool = pixiPoolOf(root);
+    var pooled = [], glow = [], rest = [];
+    var restSet = typeof Set === 'function' ? new Set() : null;
+    (function walk(node) {
+      var ch = node.children ? node.children.slice() : [];
+      for (var i = 0; i < ch.length; i++) {
+        var c = ch[i];
+        if (c.__neuPoolKind) pooled.push({ n: c, p: node });
+        else if (c.__glowPooled) glow.push({ n: c, p: node });
+        else { rest.push({ n: c, p: node }); if (restSet) restSet.add(c); }
+        walk(c);
+      }
+    })(root);
+    var i, e, list;
+    for (i = 0; i < pooled.length; i++) {
+      e = pooled[i];
+      pixiPoolDetach(e.n, e.p);
+      list = pool && pool[e.n.__neuPoolKind];
+      if (list && !e.n.destroyed) list.push(e.n);
+    }
+    for (i = 0; i < glow.length; i++) pixiPoolDetach(glow[i].n, glow[i].p);
+    for (i = 0; i < rest.length; i++) {
+      e = rest[i];
+      if ((!restSet || !restSet.has(e.p)) && e.n.destroy) { try { e.n.destroy({ children: true }); } catch (_e) {} }
+    }
+  }
   function pxTexture(gfx, prefix, img, smooth) {
     var key = (prefix || 'engine/') + pxCanvasId(img);
     var tex = gfx.texture(key, function () { return img; });
@@ -1139,24 +1234,22 @@
     var curLayer = container;
     var curG = null;
     var curBlend = 'normal';
-    var curMatSig = '1,0,0,1,0,0';
+    var curMatA = 1, curMatB = 0, curMatC = 0, curMatD = 1, curMatE = 0, curMatF = 0;
     var subPaths = [];
     var curPts = null;
     var curCirc = null;
 
-    function matSig(m) { return m.a + ',' + m.b + ',' + m.c + ',' + m.d + ',' + m.e + ',' + m.f; }
     function blendOf(op) { return op === 'lighter' ? 'add' : 'normal'; }
     function flushG() { curG = null; }
     function ensureG() {
       var b = blendOf(pctx.globalCompositeOperation);
-      var sig = matSig(matrix);
-      if (!curG || curG.parent !== curLayer || curBlend !== b || curMatSig !== sig) {
-        curG = new pixi.Graphics();
+      if (!curG || curG.parent !== curLayer || curBlend !== b || curMatA !== matrix.a || curMatB !== matrix.b || curMatC !== matrix.c || curMatD !== matrix.d || curMatE !== matrix.e || curMatF !== matrix.f) {
+        curG = acquirePixi(curLayer, 'Graphics');
         curG.blendMode = b;
         curG.setFromMatrix(new pixi.Matrix(matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f));
-        curLayer.addChild(curG);
         curBlend = b;
-        curMatSig = sig;
+        curMatA = matrix.a; curMatB = matrix.b; curMatC = matrix.c;
+        curMatD = matrix.d; curMatE = matrix.e; curMatF = matrix.f;
       }
       return curG;
     }
@@ -1205,12 +1298,13 @@
         pctx.textAlign = s.textAlign;
         pctx.textBaseline = s.textBaseline;
         curLayer = s.layer;
-        curMatSig = matSig(matrix);
+        curMatA = matrix.a; curMatB = matrix.b; curMatC = matrix.c;
+        curMatD = matrix.d; curMatE = matrix.e; curMatF = matrix.f;
       },
       translate: function (x, y) { matrix.translateSelf(x, y); },
       scale: function (sx, sy) { matrix.scaleSelf(sx, sy); },
       rotate: function (a) { matrix.rotateSelf(a * 180 / Math.PI); },
-      beginPath: function () { subPaths = []; curPts = null; curCirc = null; },
+      beginPath: function () { subPaths.length = 0; curPts = null; curCirc = null; },
       moveTo: function (x, y) { curPts = [x, y]; subPaths.push({ type: 'poly', pts: curPts }); curCirc = null; },
       lineTo: function (x, y) {
         if (!curPts) { pctx.moveTo(x, y); return; }
@@ -1226,8 +1320,8 @@
       clip: function () {
         if (!subPaths.length) return;
         flushG();
-        var masked = new pixi.Container();
-        var m = new pixi.Graphics();
+        var masked = acquirePixi(curLayer, 'Container');
+        var m = acquirePixi(masked, 'Graphics');
         m.setFromMatrix(new pixi.Matrix(matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f));
         var anyRect = false;
         for (var i = 0; i < subPaths.length; i++) {
@@ -1239,8 +1333,6 @@
         }
         if (anyRect) m.fill(0xffffff);
         else masked.visible = false;
-        curLayer.addChild(masked);
-        masked.addChild(m);
         masked.mask = m;
         curLayer = masked;
       },
@@ -1293,34 +1385,37 @@
         var m = String(pctx.font || '').match(/(\d+(?:\.\d+)?)px\s*(.*)/);
         var fSize = m ? parseFloat(m[1]) : 16;
         var fFam = m && m[2] ? m[2] : 'monospace';
-        var t = new pixi.Text({ text: String(txt), style: { fontFamily: fFam, fontSize: fSize, fill: pctx.fillStyle } });
+        var grp = acquirePixi(curLayer, 'Container');
+        grp.setFromMatrix(new pixi.Matrix(matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f));
+        var t = acquirePixi(grp, 'Text');
+        t.text = String(txt);
+        if (t.style) {
+          t.style.fontFamily = fFam; t.style.fontSize = fSize;
+          t.style.fontWeight = 'normal'; t.style.fontStyle = 'normal';
+          t.style.fill = pctx.fillStyle; t.style.stroke = { color: 'transparent', width: 0 };
+        }
         var ax = pctx.textAlign === 'center' ? 0.5 : (pctx.textAlign === 'right' || pctx.textAlign === 'end') ? 1 : 0;
         var ay = pctx.textBaseline === 'middle' ? 0.5 : pctx.textBaseline === 'bottom' ? 1 : 0;
         t.anchor.set(ax, ay);
         t.position.set(x, y);
         t.alpha = pctx.globalAlpha;
         t.blendMode = blendOf(pctx.globalCompositeOperation);
-        var grp = new pixi.Container();
-        grp.setFromMatrix(new pixi.Matrix(matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f));
-        grp.addChild(t);
-        curLayer.addChild(grp);
       },
       _addSprite: function (tex, dx, dy, dw, dh) {
         if (!tex || !dw || !dh || pctx.globalAlpha <= 0) return;
         flushG();
-        var sp = new pixi.Sprite(tex);
+        var identity = matrix.a === 1 && matrix.b === 0 && matrix.c === 0 && matrix.d === 1 && matrix.e === 0 && matrix.f === 0;
+        var sp = acquirePixi(curLayer, 'Sprite', identity);
+        sp.texture = tex;
         sp.position.set(dx, dy);
         sp.width = dw;
         sp.height = dh;
         sp.alpha = pctx.globalAlpha;
         sp.blendMode = blendOf(pctx.globalCompositeOperation);
-        if (matrix.a === 1 && matrix.b === 0 && matrix.c === 0 && matrix.d === 1 && matrix.e === 0 && matrix.f === 0) {
-          curLayer.addChild(sp);
-        } else {
-          var grp = new pixi.Container();
+        if (!identity) {
+          var grp = acquirePixi(curLayer, 'Container');
           grp.setFromMatrix(new pixi.Matrix(matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f));
           grp.addChild(sp);
-          curLayer.addChild(grp);
         }
       },
       drawImage: function (img, a1, a2, a3, a4, a5, a6, a7, a8) {
@@ -1335,7 +1430,15 @@
           var sw = Math.min(iw - sx, Math.ceil(a3)), sh = Math.min(ih - sy, Math.ceil(a4));
           if (sw <= 0 || sh <= 0) return;
           if (sx !== 0 || sy !== 0 || sw !== iw || sh !== ih) {
-            tex = new pixi.Texture({ source: base.source, frame: new pixi.Rectangle(sx, sy, sw, sh) });
+            var fkey = prefix + pxCanvasId(img) + '|' + sx + ',' + sy + ',' + sw + ',' + sh;
+            tex = pixiFrameTexCache ? pixiFrameTexCache.get(fkey) : null;
+            if (!tex || tex.destroyed) {
+              tex = new pixi.Texture({ source: base.source, frame: new pixi.Rectangle(sx, sy, sw, sh) });
+              if (pixiFrameTexCache) {
+                if (pixiFrameTexCache.size > 512) pixiFrameTexCache.clear();
+                pixiFrameTexCache.set(fkey, tex);
+              }
+            }
           }
           dx = a5; dy = a6; dw = a7; dh = a8;
         } else if (arguments.length >= 5) {
@@ -1344,19 +1447,18 @@
           dx = a1; dy = a2; dw = iw; dh = ih;
         }
         if (!dw || !dh) return;
-        var sp = new pixi.Sprite(tex);
+        var identity = matrix.a === 1 && matrix.b === 0 && matrix.c === 0 && matrix.d === 1 && matrix.e === 0 && matrix.f === 0;
+        var sp = acquirePixi(curLayer, 'Sprite', identity);
+        sp.texture = tex;
         sp.position.set(dx, dy);
         sp.width = dw;
         sp.height = dh;
         sp.alpha = pctx.globalAlpha;
         sp.blendMode = blendOf(pctx.globalCompositeOperation);
-        if (curMatSig === '1,0,0,1,0,0' && matrix.a === 1 && matrix.b === 0 && matrix.c === 0 && matrix.d === 1 && matrix.e === 0 && matrix.f === 0) {
-          curLayer.addChild(sp);
-        } else {
-          var grp = new pixi.Container();
+        if (!identity) {
+          var grp = acquirePixi(curLayer, 'Container');
           grp.setFromMatrix(new pixi.Matrix(matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f));
           grp.addChild(sp);
-          curLayer.addChild(grp);
         }
       },
       clearRect: function () {},
@@ -1369,10 +1471,9 @@
     if (!SURROUND[name]) return false;
     if (x <= -24 && y <= -24 && x + rw >= w + 24 && y + rh >= h + 24) return true;
     var gfx = NEU.gfx, pixi = gfx.pixi;
-    var layer = new pixi.Container();
+    var layer = acquirePixi(root, 'Container');
     layer.position.set(x, y);
     layer.scale.set(S, S);
-    root.addChild(layer);
     function tileTex(lvl) {
       var key = name + ':' + lvl;
       var tex = gfx.texture('engine/surround/' + key, function () { return surroundTile(name, lvl); });
@@ -1382,10 +1483,11 @@
     var t0 = tileTex(0.6), t1 = tileTex(0.7), t2 = tileTex(0.8);
     function addStrip(tex, rx, ry, sw, sh) {
       if (sw <= 0 || sh <= 0) return;
-      var ts = new pixi.TilingSprite({ texture: tex, width: sw, height: sh });
+      var ts = acquirePixi(layer, 'TilingSprite');
+      ts.texture = tex;
+      ts.width = sw; ts.height = sh;
       ts.position.set(rx, ry);
       ts.tilePosition.set(-rx, -ry);
-      layer.addChild(ts);
     }
     var left = -x / S, top = -y / S, right = left + w / S, bottom = top + h / S,
         roomW = rw / S, roomH = rh / S, outerL = -32, outerT = -32,
@@ -1419,7 +1521,7 @@
         if (r[x] !== 'i') continue;
         var ph = ((t * 0.6 + (x + y) * 0.17) % 1.6);
         if (ph > 1) continue;
-        if (!g) { g = new pixi.Graphics(); root.addChild(g); }
+        if (!g) { g = acquirePixi(root, 'Graphics'); }
         var gx = (ph * 18) | 0;
         g.rect(Math.round((x * T + gx - camX) * S), Math.round((y * T + 2 - camY) * S), S, (T - 4) * S);
       }
@@ -1436,14 +1538,14 @@
       var spr = spriteFor(rows, pal, !!flip);
       if (spr) {
         var tex = pxTexture(gfx, 'engine/spr/', spr, false);
-        var sp = new pixi.Sprite(tex);
+        var sp = acquirePixi(root, 'Sprite');
+        sp.texture = tex;
         sp.position.set(x0, y0);
         sp.width = w * s; sp.height = h * s;
-        root.addChild(sp);
         return;
       }
     }
-    var g = new pixi.Graphics();
+    var g = acquirePixi(root, 'Graphics');
     for (var r = 0; r < h; r++) {
       var row = rows[r];
       for (var c = 0; c < w; c++) {
@@ -1452,21 +1554,19 @@
         g.rect(x0 + c * s, y0 + r * s + (sq && r < h - 3 ? s : 0), s, s).fill(pal[ch]);
       }
     }
-    root.addChild(g);
   }
 
   function shadowPixi(root, cx, cy, wWorld, s, alpha) {
     var pixi = NEU.gfx.pixi;
     var w = Math.max(2, Math.round(wWorld)), h = Math.max(1, Math.round(wWorld / 4));
     var a = alpha === undefined ? 0.38 : alpha;
-    var g = new pixi.Graphics();
+    var g = acquirePixi(root, 'Graphics');
     for (var i = 0; i < h; i++) {
       var k = 1 - Math.abs((i + 0.5) / h * 2 - 1) * 0.5;
       var ww = Math.round(w * k);
       g.rect(Math.round(cx - ww * s / 2), Math.round(cy - (h - i) * s + s * 0.5), ww * s, s);
     }
     g.fill({ color: 0x000000, alpha: a });
-    root.addChild(g);
   }
 
   function drawPlayerPixi(root, sx, sy, face, walked, moving, s, now, extra) {
@@ -1566,9 +1666,9 @@
     var tex = gfx.texture('engine/light/' + W + 'x' + H, function () { justCreated = true; return lcv; });
     if (dirty && !justCreated) tex.source.update();
     tex.source.scaleMode = 'nearest';
-    var sp = new pixi.Sprite(tex);
+    var sp = acquirePixi(root, 'Sprite');
+    sp.texture = tex;
     sp.scale.set(LQ, LQ);
-    root.addChild(sp);
     for (var li = 0; li < lights.length; li++) {
       var LL = lights[li];
       if (!LL.col || !LL.glow) continue;
@@ -1579,7 +1679,7 @@
   function weatherDrawPixi(root, camX, camY, S, w, h) {
     if (!wKind || reduced) return;
     var pixi = NEU.gfx.pixi, i, p, x, y;
-    var g = new pixi.Graphics(), addG = null;
+    var g = acquirePixi(root, 'Graphics'), addG = null;
     for (i = 0; i < parts.length; i++) {
       p = parts[i];
       x = Math.round((p.x - camX) * S); y = Math.round((p.y - camY) * S);
@@ -1589,7 +1689,7 @@
           g.rect(x, y, S * 2, S).fill((i & 1) ? '#5E7A3A' : '#8A6A2E');
         } else {
           var a = 0.45 + 0.55 * Math.max(0, Math.sin(p.t * 2.2 + i));
-          if (!addG) { addG = new pixi.Graphics(); addG.blendMode = 'add'; }
+          if (!addG) { addG = acquirePixi(root, 'Graphics'); addG.blendMode = 'add'; }
           addG.rect(x - S, y - S, S * 3, S * 3).fill({ color: 0xD8F27A, alpha: a * 0.35 });
           addG.rect(x, y, S, S).fill({ color: 0xD8F27A, alpha: a });
         }
@@ -1611,8 +1711,6 @@
       }
     }
     if (flash > 0) g.rect(0, 0, w, h).fill({ color: 0xDDE6FF, alpha: flash * 0.32 });
-    root.addChild(g);
-    if (addG) root.addChild(addG);
   }
 
   function drawPromptPixi(root, cx, cy, s, t) {
@@ -1620,7 +1718,7 @@
     var u = Math.max(2, Math.round(s * 0.75));
     var bob = reduced ? 0 : Math.round(Math.sin(t * 5) * u * 0.6);
     var w = 9 * u, h = 9 * u, x = Math.round(cx - w / 2), y = Math.round(cy - h) + bob;
-    var g = new pixi.Graphics();
+    var g = acquirePixi(root, 'Graphics');
     g.rect(x - u, y, w + 2 * u, h).rect(x, y - u, w, h + 2 * u).fill(OUT);
     g.rect(x, y, w, h - u).fill('#EDE7DE');
     g.rect(x, y + h - 2 * u, w, u).fill('#B8B0C8');
@@ -1632,26 +1730,28 @@
     }
     g.rect(x + 3 * u, y + h, 3 * u, u).fill(OUT);
     g.rect(x + 4 * u, y + h - u, u, u).fill('#EDE7DE');
-    root.addChild(g);
     if (rebound) {
-      var label = new pixi.Text({ text: NEU.keys.label('z').toUpperCase(),
-        style: { fontFamily: '"Determination Mono",monospace', fontSize: 16, fill: OUT } });
+      var label = acquirePixi(root, 'Text');
+      label.text = NEU.keys.label('z').toUpperCase();
+      if (label.style) {
+        label.style.fontFamily = '"Determination Mono",monospace';
+        label.style.fontSize = 16; label.style.fontWeight = 'normal'; label.style.fontStyle = 'normal';
+        label.style.fill = OUT; label.style.stroke = { color: 'transparent', width: 0 };
+      }
       label.anchor.set(0.5, 0.5);
       label.position.set(Math.round(x + w / 2), Math.round(y + h / 2 - u));
-      root.addChild(label);
     }
   }
 
   function drawIrisPixi(root, w, h, cx, cy, k) {
     if (k <= 0) return;
     var pixi = NEU.gfx.pixi;
-    var g = new pixi.Graphics();
-    if (k >= 1) { g.rect(0, 0, w, h).fill(0x050507); root.addChild(g); return; }
+    var g = acquirePixi(root, 'Graphics');
+    if (k >= 1) { g.rect(0, 0, w, h).fill(0x050507); return; }
     var R = Math.sqrt(w * w + h * h);
     var steps = 10, r = Math.round((1 - k) * steps) / steps * R;
     if (r <= 0) g.rect(0, 0, w, h).fill(0x050507);
     else g.rect(0, 0, w, h).fill(0x050507).circle(cx, cy, r).cut();
-    root.addChild(g);
   }
 
   NEU.engineLook = {
@@ -1669,6 +1769,7 @@
     get weather() { return { kind: wKind, count: parts.length, flash: flash }; },
     drawPrompt: drawPrompt, drawPromptPixi: drawPromptPixi, drawIris: drawIris, drawIrisPixi: drawIrisPixi,
     pixiContext: pixiContext, pxTexture: pxTexture,
+    acquirePixi: acquirePixi, resetPixiPool: resetPixiPool,
     relight: relight, mix: mix, shade: shade, rgba: rgba, hash: hash,
     get reduced() { return reduced; },
     /* tests flip this to exercise the reduced-motion path */
