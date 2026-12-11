@@ -138,7 +138,14 @@
   var sched = [];
   /* Esc pause: a timer that fires while paused waits and runs on resume */
   var paused = false, heldFns = [];
-  function later(fn, ms) { var id = setTimeout(function () { if (paused) heldFns.push(fn); else fn(); }, ms); sched.push(id); return id; }
+  function later(fn, ms) {
+    var id = setTimeout(function () {
+      var k = sched.indexOf(id);
+      if (k >= 0) { sched[k] = sched[sched.length - 1]; sched.pop(); }   /* prune on fire (quiz.ts pattern): a fired id only bloats clearSched */
+      if (paused) heldFns.push(fn); else fn();
+    }, ms);
+    sched.push(id); return id;
+  }
   function clearSched() {
     heldFns = [];
     for (var i = 0; i < sched.length; i++) clearTimeout(sched[i]);
@@ -1593,7 +1600,7 @@
     clearSched();
     if (NEU.juice) { NEU.juice.hit('huge', { colour: '#FF6B4A' });
                      NEU.juice.burst(bx, by, 60, COL.brim, 260); }
-    if (NEU.save) { NEU.save.give('ashes'); NEU.save.flag('scal_dead', 1); }
+    if (NEU.save) { NEU.save.give('ashes'); NEU.save.flag('scal_dead', 1); NEU.save.flush(); }   /* death save: sync, so a tab closed mid-beat keeps the kill */
     if (NEU.quest) { NEU.quest.mark('a4_scal'); NEU.quest.mark('a4_ashes'); }
     endPh();
     /* The shatter plays AFTER the save above, so a tab closed mid-beat

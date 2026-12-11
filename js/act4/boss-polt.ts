@@ -649,6 +649,7 @@
   function finish() {
     if (NEU.save) NEU.save.flag('polt_dead', 1);
     if (NEU.save) NEU.save.flag('tv_restored', 1);
+    if (NEU.save) NEU.save.flush();   /* death save: sync, so a tab closed mid-beat keeps the kill */
     if (NEU.restoreTV) NEU.restoreTV();
     showTvCard();
     if (NEU.quest) NEU.quest.mark('a4_polt');

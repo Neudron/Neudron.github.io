@@ -45,6 +45,8 @@
   var ok = true;            // is storage usable at all
   var warned = false;
   var dirty = false, timer = null;
+  var lastRaw = null, lastRawValid = false, lastStamp = 0;   /* our own last KEY write, for the stamp check in flush() */
+  var playPending = 0;   /* engine seconds not yet folded into mem.flags.t_play */
 
   function blank() {
     return { v: VERSION, act: 3, room: null, spawn: null,
@@ -212,30 +214,46 @@
   }
 
   /* ── write ──────────────────────────────────────────────────────*/
+  function foldPlay() {
+    if (playPending > 0) { mem.flags.t_play = (Number(mem.flags.t_play) || 0) + playPending; playPending = 0; }
+  }
+
   function flush() {
     clearTimeout(timer); timer = null;
-    if (!dirty) return;
+    if (!dirty && playPending <= 0) return;
     dirty = false;
     var st = store();
     if (!st) { ok = false; return; }
     /* Another tab saved after this one loaded, so its file is newer than
        our copy. Writing ours would silently throw its progress away. */
+    var previous = null, prevValid = false;
     try {
-      var previous = st.getItem(KEY);
-      var theirs = JSON.parse(previous);
-      var theirStamp = theirs && typeof theirs.stamp === 'number' ? theirs.stamp : 0;
+      previous = st.getItem(KEY);
+      var theirStamp = 0;
+      if (previous !== null && previous === lastRaw) {
+        /* Our own last write: its stamp and validity are already known,
+           so the parse that used to run on every flush buys nothing. */
+        prevValid = lastRawValid; theirStamp = lastStamp;
+      } else {
+        var theirs = JSON.parse(previous);
+        prevValid = validVersion(theirs);
+        theirStamp = theirs && typeof theirs.stamp === 'number' ? theirs.stamp : 0;
+      }
       if (theirStamp > (mem.stamp || 0)) {
         warn('this game is open in another tab, which has newer progress. reload to save here.');
         return;
       }
     } catch (e0) {}
+    foldPlay();
     mem.stamp = Math.max(Date.now(), (mem.stamp || 0) + 1);
     try {
-      if (validVersion(theirs)) {
+      if (prevValid) {
         /* A full backup quota must not prevent an autosave that still fits. */
         try { st.setItem(BAK, previous); } catch (backupError) {}
       }
-      st.setItem(KEY, JSON.stringify(mem));
+      var raw = JSON.stringify(mem);
+      st.setItem(KEY, raw);
+      lastRaw = raw; lastRawValid = validVersion(mem); lastStamp = mem.stamp;
       ok = true;
     } catch (e) {
       ok = false;
@@ -340,7 +358,7 @@
       });
       return NEU.save.apply(next);
     },
-    playtime: function () { return Math.max(0, Number(mem.flags.t_play) || 0); },
+    playtime: function () { return Math.max(0, (Number(mem.flags.t_play) || 0) + playPending); },
 
     /* Pulls the live state out of quest.js rather than keeping a
        second copy — one source of truth is the rule that keeps this
@@ -351,13 +369,14 @@
         var w = NEU.engine.where();
         if (w) { mem.room = w.room; mem.spawn = w.spawn; }
       }
+      foldPlay();
       write();
       return mem;
     },
 
     flag: function (k, v) {
       if (arguments.length === 1) return mem.flags[k];
-      mem.flags[k] = v; write(true); return v;
+      mem.flags[k] = v; write(); return v;
     },
     flagged: function (k) { return !!mem.flags[k]; },
 
@@ -366,14 +385,14 @@
       n = Number(n);
       if (!isFinite(n)) n = 0;
       mem.coins = Math.max(0, mem.coins + n);
-      write(true);
+      write();
       return mem.coins;
     },
     spend: function (n) {
       n = Number(n);
       if (!isFinite(n) || n < 0 || mem.coins < n) return false;
       mem.coins -= n;
-      write(true);
+      write();
       return true;
     },
     count: function (item) {
@@ -390,8 +409,8 @@
       if (def && def.kind === 'heal') {
         mem.counts[item] = NEU.save.count(item) + 1;
         if (mem.items.indexOf(item) < 0) mem.items.push(item);
-        write(true);
-      } else if (mem.items.indexOf(item) < 0) { mem.items.push(item); write(true); }
+        write();
+      } else if (mem.items.indexOf(item) < 0) { mem.items.push(item); write(); }
     },
     take: function (item) {
       var def = NEU.items && NEU.items.get ? NEU.items.get(item) : null;
@@ -404,12 +423,12 @@
             var hi = mem.items.indexOf(item);
             if (hi >= 0) mem.items.splice(hi, 1);
           }
-          write(true);
+          write();
         }
         return;
       }
       var i = mem.items.indexOf(item);
-      if (i >= 0) { mem.items.splice(i, 1); write(true); }
+      if (i >= 0) { mem.items.splice(i, 1); write(); }
     },
     has: function (item) { return NEU.save.count(item) > 0 || isDefault(item); },
     items: function () { return mem.items.slice(); },
@@ -419,7 +438,7 @@
       var def = NEU.items && NEU.items.get ? NEU.items.get(item) : null;
       if (!kind || !def || def.kind !== kind || (!isDefault(item) && !NEU.save.has(item))) return false;
       mem.equip[slot] = item;
-      write(true);
+      write();
       return true;
     },
     equipped: function (slot) { return mem.equip[slot] || DEFAULT_EQUIP[slot] || null; },
@@ -427,7 +446,7 @@
     /* Endless-mode personal bests. Only ever moves up. */
     best: function (game, score) {
       if (arguments.length === 1) return mem.best[game] || 0;
-      if (score > (mem.best[game] || 0)) { mem.best[game] = score; write(true); }
+      if (score > (mem.best[game] || 0)) { mem.best[game] = score; write(); }
       return mem.best[game];
     },
 
@@ -442,7 +461,7 @@
 
     /* Apply a loaded file to the live game. */
     apply: function (s) {
-      mem = normalise(s);
+      mem = normalise(s); playPending = 0;
       if (NEU.quest && NEU.quest.restore) NEU.quest.restore(mem.quest);
       if (NEU.settings && NEU.settings.apply) NEU.settings.apply();
       write(true);
@@ -450,7 +469,8 @@
     },
 
     wipe: function () {
-      clearTimeout(timer); timer = null; dirty = false;
+      clearTimeout(timer); timer = null; dirty = false; playPending = 0;
+      lastRaw = null; lastRawValid = false; lastStamp = 0;
       mem = blank();
       var st = store();
       try { if (st) st.removeItem(KEY); } catch (e) {}
@@ -460,7 +480,7 @@
     },
 
     /* Used by the tests: serialise, forget, restore, compare. */
-    serialise: function () { return JSON.stringify(mem); },
+    serialise: function () { foldPlay(); return JSON.stringify(mem); },
     deserialise: function (json) {
       var s;
       try { s = JSON.parse(json); } catch (e) { return null; }
@@ -487,8 +507,7 @@
   })();
   setInterval(function () {
     if (NEU.engine && NEU.engine.running && document.visibilityState !== 'hidden') {
-      mem.flags.t_play = NEU.save.playtime() + 1;
-      write();
+      playPending++;   /* folded into mem at the next real flush: a full sync write a second just for the clock bought nothing */
     }
   }, 1000);
 })();
