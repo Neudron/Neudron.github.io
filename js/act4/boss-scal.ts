@@ -1787,11 +1787,63 @@
   /* one options object for every sprite: sheetDraw reads it before it
      returns and keeps nothing, so the same object serves each call */
   var SPR = { scale: 1, rot: 0, glow: false, col: 0, frame: 0, alpha: undefined, glowKeys: undefined, now: 0 };
-  function spritePixi(root, key, x, y, scale, rot, glow?, col?, frame?, alpha?, glowKeys?) {
+  function spritePixi(root, key, x, y, scale, rot, glow?, col?, frame?, alpha?, glowKeys?, index?) {
+    if (index !== undefined) return bulletPixi(root, key, x, y, scale, rot, index);
     if (!NEU.sheetDrawPixi || !root) return false;
     SPR.scale = scale; SPR.rot = rot; SPR.glow = glow; SPR.col = col; SPR.frame = frame;
     SPR.alpha = alpha; SPR.glowKeys = glowKeys; SPR.now = performance.now();
     return NEU.sheetDrawPixi(root, key, x, y, SPR);
+  }
+  /* Pooled bullet sprites: sheetDrawPixi maths for the no-glow bullet
+     call, but the Container+Sprite are slots reused across frames
+     (the stage wipe below would otherwise alloc+destroy one pair per
+     bullet per frame). Slot texture is re-fetched only when the
+     frame key changes; slots stay in place (drawPixi re-adds from
+     the first transient on, to keep the interleaved z-order). */
+  var bulletPool: any[] = [];
+  var bulletClipPool: any = null, bulletMaskPool: any = null, smokePool: any = null;
+  var poolMaxBullets = 0, poolMaxGlows = 0, bulletMadeSlot = false;
+  function pad3p(n) { n = n | 0; return (n < 10 ? '00' : n < 100 ? '0' : '') + n; }
+  function bulletPixi(root, key, x, y, scale, rot, index) {
+    var sh = NEU.sheets[key]; if (!sh) return false;
+    var gfx = NEU.gfx; if (!gfx || !root) return false;
+    var n = sh.seq ? (sh.seqFrames || 1) : (sh.frames || 1), cols = sh.cols || 1;
+    var clock = sh.fps ? ((performance.now() / (1000 / sh.fps)) | 0) : 0;
+    var bcol = 0, fr, L;
+    if (sh.lin) { L = clock % sh.idle; bcol = ((L / n) | 0) % cols; fr = L % n; }
+    else fr = clock % n;
+    var im = sh.seq ? NEU.seqReady(sh, fr) : NEU.sheetReady(sh); if (!im) return false;
+    var sx = sh.seq ? 0 : bcol * sh.fw, sy = sh.seq ? 0 : fr * sh.fh;
+    var flip = scale < 0, asc = Math.abs(scale);
+    var dw = sh.fw * asc, dh = sh.fh * asc, dx = (-dw / 2) | 0, dy = (-dh / 2) | 0;
+    var slot = bulletPool[index];
+    if (!slot) {
+      bulletMadeSlot = true;
+      var cont = new gfx.pixi.Container();
+      cont.__pooled = true;
+      var spr = new gfx.pixi.Sprite();
+      cont.addChild(spr);
+      slot = { cont: cont, spr: spr, texKey: '' };
+      bulletPool[index] = slot;
+      root.addChild(cont);
+    }
+    var imageKey = sh.seq ? sh.seq.replace('%03d', pad3p(fr)) : sh.src;
+    var texKey = imageKey + '/' + sx + '/' + sy + '/' + sh.fw + '/' + sh.fh;
+    if (slot.texKey !== texKey) {
+      slot.spr.texture = gfx.texture('shared/sheets/' + texKey, function () {
+        var canvas = document.createElement('canvas'); canvas.width = sh.fw; canvas.height = sh.fh;
+        var bc = canvas.getContext('2d');
+        if (bc) { bc.imageSmoothingEnabled = false; bc.drawImage(im, sx, sy, sh.fw, sh.fh, 0, 0, sh.fw, sh.fh); }
+        return canvas;
+      });
+      if (slot.spr.texture && slot.spr.texture.source) slot.spr.texture.source.scaleMode = 'nearest';
+      slot.texKey = texKey;
+    }
+    slot.cont.position.set(x, y); slot.cont.rotation = rot || 0; slot.cont.scale.x = flip ? -1 : 1;
+    slot.cont.visible = true;
+    slot.spr.position.set(dx, dy); slot.spr.rotation = 0;
+    slot.spr.scale.set((dw | 0) / sh.fw, (dh | 0) / sh.fh); slot.spr.alpha = 1;
+    return true;
   }
   function stampPixi(root, rows, cx, cy, s, col) {
     if (dm.soul && dm.soul.stampPixi) {
@@ -1835,6 +1887,24 @@
   function drawPixi(now) {
     var gfx = NEU.gfx, pixi = gfx.pixi, stage = gfx.root('scal');
     var w = VW, h: any = VH;
+    /* Salvage the pooled bullet clip before the wipe: detaching it
+       keeps its pooled glow/bullet slots alive; transient children
+       (smoke, arrow/bomb lines, fallbacks) are destroyed here. A clip
+       destroyed by a death/win wipe or a release resets the pools. */
+    if (bulletClipPool && bulletClipPool.destroyed) {
+      bulletClipPool = null; bulletMaskPool = null; smokePool = null; bulletPool = [];
+      poolMaxBullets = 0; poolMaxGlows = 0;
+    }
+    if (bulletClipPool) {
+      if (bulletClipPool.parent) bulletClipPool.parent.removeChild(bulletClipPool);
+      var staleKids = bulletClipPool.children.slice();
+      for (var sk = 0; sk < staleKids.length; sk++) {
+        if (!staleKids[sk].__pooled) {
+          bulletClipPool.removeChild(staleKids[sk]);
+          staleKids[sk].destroy({ children: true, context: true });
+        }
+      }
+    }
     stage.removeChildren().forEach(function (ch) { ch.destroy({ children: true, context: true }); });
     stage.addChild(new pixi.Graphics().rect(0, 0, w, h).fill(COL.void_));
 
@@ -1877,19 +1947,32 @@
 
     if (NEU.scalAtk.drawPixi) NEU.scalAtk.drawPixi(shakeRoot);
 
-    var bulletClip = new pixi.Container();
-    var bulletMask = new pixi.Graphics().rect(AX, AY, AW, AH).fill(0xffffff);
-    bulletClip.addChild(bulletMask);
-    bulletClip.mask = bulletMask;
+    var bulletClip = bulletClipPool;
+    if (!bulletClip) {
+      bulletClip = bulletClipPool = new pixi.Container();
+      bulletMaskPool = new pixi.Graphics().rect(AX, AY, AW, AH).fill(0xffffff);
+      bulletMaskPool.__pooled = true;
+      bulletClip.addChild(bulletMaskPool);
+    }
+    bulletClip.mask = bulletMaskPool;
     shakeRoot.addChild(bulletClip);
     if (dm.glowPixi && (bullets.length || booms.length)) {
       for (var gi = 0; gi < bullets.length; gi++)
-        dm.glowPixi(bulletClip, bullets[gi].x, bullets[gi].y, Math.max(10, bullets[gi].r * 3) | 0, glowCol(bullets[gi]), 0.55);
+        dm.glowPixi(bulletClip, bullets[gi].x, bullets[gi].y, Math.max(10, bullets[gi].r * 3) | 0, glowCol(bullets[gi]), 0.55, gi);
       for (var gb = 0; gb < booms.length; gb++)
-        dm.glowPixi(bulletClip, booms[gb].x, booms[gb].y, 56, '#FF5A2A', 1 - booms[gb].t / 0.8);
+        dm.glowPixi(bulletClip, booms[gb].x, booms[gb].y, 56, '#FF5A2A', 1 - booms[gb].t / 0.8, bullets.length + gb);
     }
-    var smokeG = new pixi.Graphics(), hasSmoke = false;
-    bulletClip.addChild(smokeG);
+    if (dm.hideGlowPool) dm.hideGlowPool(bulletClip, bullets.length + booms.length);
+    var smokeG = smokePool;
+    if (!smokeG) { smokeG = smokePool = new pixi.Graphics(); smokeG.__pooled = true; bulletClip.addChild(smokeG); }
+    else smokeG.clear();
+    /* Fixed pooled slots keep their child order; a transient
+       (arrow/bomb/fallback) or a newly grown pool appends at the
+       end, so from that point on each slot is re-added to restore
+       the interleaved order. No transient: no re-adds. */
+    var tailMoved = bullets.length > poolMaxBullets || bullets.length + booms.length > poolMaxGlows;
+    if (bullets.length > poolMaxBullets) poolMaxBullets = bullets.length;
+    if (bullets.length + booms.length > poolMaxGlows) poolMaxGlows = bullets.length + booms.length;
     for (var i = 0; i < bullets.length; i++) {
       var b = bullets[i], sz = (b.r * 2) | 0;
       var key = b.k === 1 ? 'fireblast' : b.k === 2 ? 'gigablast'
@@ -1910,21 +1993,27 @@
         bulletClip.addChild(new pixi.Graphics()
           .moveTo(b.x, b.y).lineTo(b.x + Math.cos(aa) * 1200, b.y + Math.sin(aa) * 1200)
           .stroke({ color: '#FF0000', alpha: 0.8, width: Math.max(1, Math.round(0.3 + 2.7 * ak2)) }));
+        tailMoved = true;
       }
       if (b.tag === 'bomb' && b.fuse !== undefined && b.fuse < 1.6) {
         var bk = Math.min(1, (1.6 - b.fuse) / 0.4), hot = b.fuse < 0.6;
         bulletClip.addChild(new pixi.Graphics().circle(b.x | 0, b.y | 0, 56)
           .stroke({ color: hot && Math.sin(t * 6.3) > 0 ? '#FF2828' : '#A028C8', alpha: bk, width: 2 }));
+        tailMoved = true;
       }
-      if (smokePixi(smokeG, b)) hasSmoke = true;
-      if (!spritePixi(bulletClip, key, b.x, b.y, sc, brot)) {
+      smokePixi(smokeG, b);
+      if (!spritePixi(bulletClip, key, b.x, b.y, sc, brot, undefined, undefined, undefined, undefined, undefined, i)) {
         var bg2 = new pixi.Graphics();
         bg2.rect((b.x - b.r) | 0, (b.y - b.r) | 0, sz, sz).fill(b.c);
         if (b.k === 2) bg2.rect((b.x - 3) | 0, (b.y - 3) | 0, 6, 6).fill(COL.brimHi);
         bulletClip.addChild(bg2);
+        tailMoved = true;
+      } else {
+        if (bulletMadeSlot) { tailMoved = true; bulletMadeSlot = false; }
+        if (tailMoved) bulletClip.addChild(bulletPool[i].cont);
       }
     }
-    if (!hasSmoke) { bulletClip.removeChild(smokeG); smokeG.destroy(); }
+    for (var bh2 = bullets.length; bh2 < bulletPool.length; bh2++) bulletPool[bh2].cont.visible = false;
     for (var bm = 0; bm < booms.length; bm++) {
       var o = booms[bm];
       spritePixi(shakeRoot, 'scalBoom', o.x, o.y, 1.2, 0, false, 0, Math.min(7, (o.t / 0.1) | 0));
