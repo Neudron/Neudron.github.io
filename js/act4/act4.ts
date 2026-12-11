@@ -416,6 +416,7 @@
   /* ── the last thing ─────────────────────────────────────────────*/
   function ending() {
     if (NEU.save) NEU.save.flag('act4_done', 1);
+    if (NEU.save && NEU.diff && NEU.diff.id && NEU.diff.id() === 'easy') NEU.save.flag('easy_clear', 1);
     if (NEU.quest) NEU.quest.mark('a4_end');
     if (NEU.talk) {
       NEU.talk([
