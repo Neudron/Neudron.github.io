@@ -148,7 +148,7 @@
   function drawPixi(M, p, C, cx, cy, rooms, room) {
     var gfx = NEU.gfx, pixi = gfx.pixi, root = gfx.root('cel');
     var old = root.removeChildren(), i;
-    for (i = 0; i < old.length; i++) old[i].destroy({ children: true });
+    for (i = 0; i < old.length; i++) old[i].destroy({ children: true, context: true });
     var stage = new pixi.Container();
     var scale = out.width / VW || 1;
     stage.scale.set(scale, scale);

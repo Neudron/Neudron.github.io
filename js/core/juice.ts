@@ -478,7 +478,7 @@ var degrade = 0;   /* 0..2, set by perf.js when frame time collapses; never touc
       removeEventListener('keydown', onKey, true);
       if (raf && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(raf);
       clearTimeout(timer);
-      if (layer) { layer.destroy({ children: true }); if (snapshotTexture) snapshotTexture.destroy(true); }
+      if (layer) { layer.destroy({ children: true, context: true }); if (snapshotTexture) snapshotTexture.destroy(true); }
       if (opts.onDone) opts.onDone();
     }
     function onKey(e) {

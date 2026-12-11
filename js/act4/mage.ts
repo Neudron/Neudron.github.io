@@ -433,7 +433,7 @@
     var gfx = NEU.gfx, pixi = gfx.pixi, stage = gfx.root('mage');
     var a, i, m, bob, still, ph, lx, dx, dy, near, cry;
     var sId = seq ? PHASES[seq.i] : null, sP = seq ? phaseP() : 0, lunge = 0, op, k2;
-    stage.removeChildren().forEach(function (child) { child.destroy({ children: true }); });
+    stage.removeChildren().forEach(function (child) { child.destroy({ children: true, context: true }); });
     a = build();
     still = reduced();
     bob = still ? 0 : (Math.floor(clock / 600) % 2);

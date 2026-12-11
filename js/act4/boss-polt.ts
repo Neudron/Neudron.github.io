@@ -1356,7 +1356,7 @@
     paintFramePixi(gfx, st.deathBgGfx, st.deathArenaSprite, st.deathRimGfx);
     st.deathShim.beginFrame();
     var playing = dm.death ? dm.death(st.deathShim, px, py, ms, COL.soul) : (ms <= 1700);
-    st.deathBurstLayer.removeChildren().forEach(function (c) { c.destroy({ children: true }); });
+    st.deathBurstLayer.removeChildren().forEach(function (c) { c.destroy({ children: true, context: true }); });
     if (playing && ms < 900) {
       if (NEU.fxBurstPixi && NEU.fxBurstPixi(st.deathBurstLayer, 'fxGigBoomV', px, py, ms / 900, 2.2)) {
         nearestSprites(st.deathBurstLayer);
@@ -1387,7 +1387,7 @@
     /* liveArena */
     var tt = REDUCE_MOTION ? 0 : t, W = AW | 0, H = AH | 0, i, x, y;
     var P = RAMPS[phase] || RAMPS[1], RA = NEU.roomArt;
-    st.flameLayer.removeChildren().forEach(function (c) { c.destroy({ children: true }); });
+    st.flameLayer.removeChildren().forEach(function (c) { c.destroy({ children: true, context: true }); });
     if (RA && RA.flamePixi) {
       for (i = 1; i <= 3; i += 2) {
         RA.flamePixi(st.flameLayer, AX + ((W * i / 4) | 0), AY + ((H * 0.30) | 0) - 8, 1, 3, nowMs, i, P.fl);
@@ -1463,7 +1463,7 @@
     }
 
     /* chains */
-    st.chainLayer.removeChildren().forEach(function (c) { c.destroy({ children: true }); });
+    st.chainLayer.removeChildren().forEach(function (c) { c.destroy({ children: true, context: true }); });
     st.chainFallbackGfx.clear();
     if (phase !== 2) {
       var link = NEU.sheets && NEU.sheets.chain;
@@ -1520,7 +1520,7 @@
     }
 
     /* depth-sorted things: body, clone, hooks */
-    st.actorsLayer.removeChildren().forEach(function (c) { c.destroy({ children: true }); });
+    st.actorsLayer.removeChildren().forEach(function (c) { c.destroy({ children: true, context: true }); });
     var things: any[] = [{ x: bx, y: by, z: bz, kind: 'body' }];
     if (clone) things.push({ x: clone.x, y: clone.y, z: 20, kind: 'clone' });
     hooks.forEach(function (h) { things.push({ x: h.x, y: h.y, z: 0, kind: 'hook', warn: h.warn }); });
@@ -1667,7 +1667,7 @@
 
     /* release glow & ghosts */
     var bp = proj(bx, by, bz);
-    st.releaseGhostLayer.removeChildren().forEach(function (c) { c.destroy({ children: true }); });
+    st.releaseGhostLayer.removeChildren().forEach(function (c) { c.destroy({ children: true, context: true }); });
     if (release > 0 && NEU.poltFx) {
       if (NEU.poltFx.glow && NEU.poltFx.glow.beginPixi) {
         var rg = NEU.poltFx.glow.beginPixi(innerWidth, innerHeight);
@@ -1760,7 +1760,7 @@
       st.cardLayer.visible = false;
     }
 
-    st.lineLayer.removeChildren().forEach(function (c) { c.destroy({ children: true }); });
+    st.lineLayer.removeChildren().forEach(function (c) { c.destroy({ children: true, context: true }); });
     st.lineText.visible = false;
     if (line && !cardUp && nowMs - lineT < 5000) {
       var ty = (AY - 28) | 0;

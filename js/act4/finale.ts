@@ -312,7 +312,7 @@
     var gfx = NEU.gfx, pixi = gfx.pixi, stage = gfx.root('finale');
     var old = stage.removeChildren(), parent = stage, stack = [], saved = g;
     var ids = drawPixiIds, next = drawPixiNext;
-    old.forEach(function (child) { child.destroy({ children: true }); });
+    old.forEach(function (child) { child.destroy({ children: true, context: true }); });
     var ctx: any = {
       globalAlpha: 1, fillStyle: '#000', globalCompositeOperation: 'source-over', imageSmoothingEnabled: false,
       save: function () {

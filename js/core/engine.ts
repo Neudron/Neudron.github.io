@@ -88,7 +88,7 @@
   }
   function destroyRootChildren(root) {
     var removed = root.removeChildren();
-    for (var i = 0; i < removed.length; i++) { detachPooledGlow(removed[i]); removed[i].destroy({ children: true }); }
+    for (var i = 0; i < removed.length; i++) { detachPooledGlow(removed[i]); removed[i].destroy({ children: true, context: true }); }
   }
   /* Last frame's sprites still point at these textures; empty the root first (a destroyed
      source crashes the next render, e.g. a scene mounting over us). Chunk eviction happens

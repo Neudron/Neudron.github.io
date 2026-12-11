@@ -3004,7 +3004,7 @@
   function drawPixi(sp, perfMs?) {
     var gfx = NEU.gfx, pixi = gfx.pixi, root = gfx.root('rhythm'), old = ctx;
     var stack = [], pathOps = [], curX = 0, curY = 0, batchG = null, batchParent = null;
-    root.removeChildren().forEach(function (child) { child.destroy({ children: true }); });
+    root.removeChildren().forEach(function (child) { child.destroy({ children: true, context: true }); });
     pixiParent = root;
     pixiFlush = function () { batchG = null; batchParent = null; };
     function buildPath(shape) {

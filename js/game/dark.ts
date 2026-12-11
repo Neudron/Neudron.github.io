@@ -681,7 +681,7 @@
     var gfx = NEU.gfx, pixi = gfx.pixi, stage = gfx.root('dark');
     var w = innerWidth, h = innerHeight;
     if (pixiMasked) { pixiMasked.mask = null; pixiMasked = null; }
-    stage.removeChildren().forEach(function (child) { child.destroy({ children: true }); });
+    stage.removeChildren().forEach(function (child) { child.destroy({ children: true, context: true }); });
     var shook = NEU.juice ? NEU.juice.begin(ctx, w, h) : false;
     var tr = ctx.getTransform();
     var world = new pixi.Container();

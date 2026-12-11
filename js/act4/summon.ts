@@ -1361,7 +1361,7 @@
   var pbox = null, ppool = [], pn = 0, pw = 0, ph = 0;
   function pixiOn() { var G = NEU.gfx; return !!(G && G.mounted === 'engine'); }
   function pdrop() {
-    if (pbox) { try { pbox.destroy({ children: true }); } catch (e) {} }
+    if (pbox) { try { pbox.destroy({ children: true, context: true }); } catch (e) {} }
     pbox = null; ppool = []; pn = 0; pw = ph = 0;
     if (NEU.gfx) try { NEU.gfx.release('engine/summon'); } catch (e) {}
   }

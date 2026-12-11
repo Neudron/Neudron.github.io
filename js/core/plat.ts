@@ -742,7 +742,7 @@
   var pixiTintPool = [], pixiTintUsed = 0, pixiLastGfx = null;
   var pixiMeasureCtx: any = null;
   /* sprites in the plat root still reference the textures release() destroys; drop them first so swapOut/snapshot never draw dead textures. Not for draw-time paths (chunk eviction): that would wipe the frame being built. */
-  function pixiRelease(name) { NEU.gfx.root('plat').removeChildren().forEach(function (c) { c.destroy({ children: true }); }); NEU.gfx.release(name); }
+  function pixiRelease(name) { NEU.gfx.root('plat').removeChildren().forEach(function (c) { c.destroy({ children: true, context: true }); }); NEU.gfx.release(name); }
   function clearPixiCaches(all?) {
     pixiFrameCache.forEach(function (tex) { if (tex && !tex.destroyed) tex.destroy(false); });
     pixiFrameCache.clear();
@@ -967,7 +967,7 @@
     var gfx = NEU.gfx, pixi = gfx.pixi, root = gfx.root('plat'), J = NEU.juice, L = current;
     if (pixiLastGfx !== gfx) { pixiFrameCache.clear(); pixiTintPool.length = 0; pixiLastGfx = gfx; }
     pixiTintUsed = 0;
-    root.removeChildren().forEach(function (child) { child.destroy({ children: true }); });
+    root.removeChildren().forEach(function (child) { child.destroy({ children: true, context: true }); });
     if (!api.backdrop) root.addChild(new pixi.Graphics().rect(0, 0, w, h).fill('#0b0a12'));
     var viewLayer = new pixi.Container();
     viewLayer.setFromMatrix(new pixi.Matrix(view.scale, 0, 0, view.scale, ox, oy));

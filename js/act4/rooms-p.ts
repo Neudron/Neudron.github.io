@@ -739,7 +739,7 @@
     if (cv.height !== h) cv.height = h;
     if (!NEU.gfx || !NEU.engineLook || !NEU.engineLook.pixiContext) return;
     var gfx = NEU.gfx, root = gfx.root('bolt');
-    root.removeChildren().forEach(function (child) { child.destroy({ children: true }); });
+    root.removeChildren().forEach(function (child) { child.destroy({ children: true, context: true }); });
     paintBoltFrame(NEU.engineLook.pixiContext(root, { prefix: 'bolt/', width: w, height: h }), w, h, reduce);
     gfx.present('bolt', cv);
   }
@@ -824,7 +824,7 @@
       cv = getBoltCanvas();
       if (NEU.gfx && NEU.engineLook && NEU.engineLook.pixiContext) {
         var gfx = NEU.gfx, root = gfx.root('bolt');
-        root.removeChildren().forEach(function (child) { child.destroy({ children: true }); });
+        root.removeChildren().forEach(function (child) { child.destroy({ children: true, context: true }); });
         if (NEU.engineTrans && NEU.engineTrans.drawPixi) NEU.engineTrans.drawPixi(root, 640, 360, 1);
         gfx.present('bolt', cv);
       }

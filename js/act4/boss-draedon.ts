@@ -474,7 +474,7 @@
   }
   var pixiDynTex: any[] = [];
   function clearPixi(stage?) {
-    if (stage) stage.removeChildren().forEach(function (child) { child.destroy({ children: true }); });
+    if (stage) stage.removeChildren().forEach(function (child) { child.destroy({ children: true, context: true }); });
     while (pixiDynTex.length) pixiDynTex.pop().destroy(true);
   }
   function drawPixi() {
