@@ -959,6 +959,8 @@ body.is-playing { overflow: hidden; }
   white-space: nowrap;
 }
 .bh__msg small { color: var(--dim); }
+.bh__cont { display: inline-flex; align-items: center; gap: 8px; margin-top: 8px; }
+.bh__soul { flex: none; width: 16px; height: 16px; background: url(../img/act4/deltarune/tvtime/soul.png) 0 0 / 200% 100% no-repeat; image-rendering: pixelated; }
 .bh__msg.is-low { top: 74%; }                 /* the result popup owns the middle */
 
 /* The result popup (bullet.js): inside .bh, so it sits on the room's own
