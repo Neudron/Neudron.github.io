@@ -337,6 +337,34 @@
     b7_altar: function (R, g, room, c) { paintDressed(R, g, room, c, [14, 13]); }
   };
 
+  /* b_world: paint each former room's painter over its area rect, with
+     R translated by the area offset; ice cells are handed to ANIM in
+     whole-room coordinates. */
+  function areaOff(room, id) {
+    var as = room && room.areas || [], i;
+    for (i = 0; i < as.length; i++) if (as[i].id === id) return [as[i].x0, as[i].y0];
+    return [0, 0];
+  }
+  (PAINT as any).b_world = function (R, g, room, c) {
+    var areas = room.areas || [], i, a, sub, ca, y;
+    if (!areas.length) { paintDressed(R, g, room, c, undefined); return; }
+    for (i = 0; i < areas.length; i++) {
+      a = areas[i];
+      var fn: any = PAINT[a.id] || paintDressed;
+      sub = { id: a.id, w: a.x1 - a.x0 + 1, h: a.y1 - a.y0 + 1, grid: [], entities: room.entities };
+      for (y = a.y0; y <= a.y1; y++) sub.grid.push((room.grid[y] || '').substring(a.x0, a.x1 + 1));
+      ca = {};
+      (function (offx, offy) {
+        var Rw = function (x, yy, w, h, col) { R(x + offx * T, yy + offy * T, w, h, col); };
+        fn(Rw, g, sub, ca);
+      })(a.x0, a.y0);
+      if (ca.ice && ca.ice.length) {
+        if (!c.ice) c.ice = [];
+        for (var k = 0; k < ca.ice.length; k += 2) c.ice.push(ca.ice[k] + a.x0, ca.ice[k + 1] + a.y0);
+      }
+    }
+  };
+
   /* ── live floor overlays ─────────────────────────────────────────── */
   function brazierLit(d) {
     var es = d.api && d.api.ents ? d.api.ents() : [], n = 0;
@@ -440,6 +468,13 @@
     }
   };
 
+
+  (ANIM as any).b_world = function (g, o, S, d, c) {
+    var room = roomOf(d);
+    function sh(id) { var f = areaOff(room, id); return { x: o.x + f[0] * T * S, y: o.y + f[1] * T * S }; }
+    if (ANIM.b4_ice) ANIM.b4_ice(g, o, S, d, c);
+    if (ANIM.b7_altar) ANIM.b7_altar(g, sh('b7_altar'), S, d, c);
+  };
   KK.kind('castlefloor', {
     interactive: function () { return false; },
     floor: true,
@@ -779,6 +814,10 @@
       LL.drawPlayer(g, ox + (other * T + 8) * S, oy + 6 * T * S, p.face || 'down', 0, false, S, d.now);
       g.globalAlpha = 1;
     }
+  };
+
+  (FX as any).b_world = function (g, e, d) {
+    if (FX.b1_throne) FX.b1_throne(g, e, d);
   };
   KK.kind('castlefx', {
     interactive: function () { return false; },

@@ -204,7 +204,7 @@
     var p = api && api.player, T = (NEU.engine && NEU.engine.TILE) || 16;
     var x0, y0;
     if (!p) return false;
-    x0 = 13 * T; y0 = 7 * T;
+    x0 = 13 * T; y0 = 15 * T;   /* a_woods coords: A1 local (13,7) + the +8 north shift */
     return p.x >= x0 && p.x <= x0 + T && p.y >= y0 && p.y <= y0 + T;
   }
   function woodsCrackArm(api) {
@@ -586,25 +586,65 @@
      list changes with save flags (the crack, the figure), so a copy taken
      once at load would go stale. */
   var WOODS_SEAM = [46, 47, 48, 46, 45, 47, 48, 46, 47, 45, 46, 48];   // rows 4..15, x 45..50
+  var HOLLOW = {
+    tileset: 'woods',
+    tiles: [
+      '##########',
+      '#....|...#',
+      '#........#',
+      '#....|...#',
+      '#........#',
+      '#........#',
+      '#........#',
+      '####.#####'
+    ].join('\n'),
+    spawns: { south: { x: 4, y: 6, face: 'up' }, default: { x: 4, y: 6, face: 'up' } },
+    entities: woodsLook(8).concat([
+      { t: 'plate', x: 1, y: 1 },
+      { t: 'plate', x: 8, y: 6 },
+      { t: 'block', x: 2, y: 2, push: true } as any,
+      { t: 'block', x: 7, y: 5, push: true } as any,
+      P('lantern', 1, 4, { solid: true }), P('shrooms', 8, 1), P('ferns', 3, 6),
+      { t: 'exit', x: 4, y: 7, to: 'a1_clearing', spawn: 'hollow', style: 'tunnel' } as any,
+      { t: 'exit', x: 8, y: 0, to: 'wex_hollow_trunk', spawn: 'from_wex_moonwell_north', style: 'tunnel', locked: 'solved:a1_hollow',
+        lines: ['roots, packed tight. they shift when something heavy settles.'] } as any
+    ]),
+    onEnter: function (c) {
+      if (c.flagged('a1_hollow_seen')) return;
+      c.flag('a1_hollow_seen', 1);
+      say(c, ['two flat stones in the dirt. two stones on the floor.', 'push each one onto its own plate. ' + (NEU.keys ? NEU.keys.label('r') : 'r') + ' starts over.']);
+    },
+    onSolved: function (c) {
+      c.markSolved('a1_hollow');
+      if (NEU.save) { if (NEU.save.has('lance')) NEU.save.addCoins(45); else NEU.save.give('lance'); }
+      say(c, ['the roots at the north end let go.', 'something was left here in the dirt, wrapped in cloth.']);
+    }
+  } as any;
+
   var WOODS_SRC = [
-    { id: 'a1_clearing', room: A1, x: 0, y: 0, x0: 0, x1: 22, spawn: 'a1_default',
-      spawns: { a1_default: { x: 10, y: 7, face: 'right' }, a1_north: { x: 10, y: 3, face: 'down' }, a1_east: { x: 22, y: 7, face: 'left' },
-                from_wex_woods_01: { x: 10, y: 2, face: 'down' }, a1_hollow_back: { x: 14, y: 3, face: 'down' } },
+    { id: 'a1_clearing', room: A1, x: 0, y: 8, x0: 0, x1: 22, spawn: 'a1_default',
+      spawns: { a1_default: { x: 10, y: 15, face: 'right' }, a1_north: { x: 10, y: 11, face: 'down' }, a1_east: { x: 22, y: 15, face: 'left' },
+                from_wex_woods_01: { x: 10, y: 10, face: 'down' }, a1_hollow_back: { x: 14, y: 11, face: 'down' } },
       spawnMap: { default: 'a1_default', north: 'a1_north', east: 'a1_east', hollow: 'a1_hollow_back' } },
-    { id: 'a2_path', room: A2, x: 22, y: 4, x0: 1, x1: 24, spawn: 'a2_west',
-      spawns: { a2_west: { x: 23, y: 7, face: 'right' }, a2_east: { x: 46, y: 11, face: 'left' } },
+    { id: 'a2_path', room: A2, x: 22, y: 12, x0: 1, x1: 24, spawn: 'a2_west',
+      spawns: { a2_west: { x: 23, y: 15, face: 'right' }, a2_east: { x: 46, y: 19, face: 'left' } },
       spawnMap: { west: 'a2_west', east: 'a2_east' } },
-    { id: 'a3_fork', room: A3, x: 46, y: 4, x0: 1, x1: 23, spawn: 'a3_west',
-      spawns: { a3_west: { x: 47, y: 11, face: 'right' }, castle: { x: 56, y: 6, face: 'down' }, altar: { x: 68, y: 11, face: 'left' } },
-      spawnMap: { west: 'a3_west', castle: 'castle', altar: 'altar' } }
+    { id: 'a3_fork', room: A3, x: 46, y: 12, x0: 1, x1: 23, spawn: 'a3_west',
+      spawns: { a3_west: { x: 47, y: 19, face: 'right' }, castle: { x: 56, y: 14, face: 'down' }, altar: { x: 68, y: 19, face: 'left' } },
+      spawnMap: { west: 'a3_west', castle: 'castle', altar: 'altar' } },
+    /* the hollow pocket north of the clearing, behind the root gate;
+       wex_hollow_trunk stays its own room beyond the hollow's north door */
+    { id: 'a1_hollow', room: HOLLOW, x: 10, y: 0, x0: 0, x1: 9, spawn: 'hollow_south',
+      spawns: { hollow_south: { x: 14, y: 6, face: 'up' } },
+      spawnMap: { south: 'hollow_south', default: 'hollow_south' } }
   ];
   function woodsArea(s) {
-    var g = s.room.tiles.split('\n').slice(0, 16 - s.y), rows = [], spawns = {}, j, i, y, wx, ch, k, ox = s.x + s.x0;
+    var g = s.room.tiles.split('\n').slice(0, 24 - s.y), rows = [], spawns = {}, j, i, y, wx, ch, k, ox = s.x + s.x0;
     for (j = 0; j < g.length; j++) {
       y = s.y + j; ch = g[j].substring(s.x0, s.x1 + 1).split('');
       for (i = 0; i < ch.length; i++) {
         wx = ox + i;
-        if (y >= 4 && wx >= 45 && wx <= 50 && ch[i] === '.' && wx <= WOODS_SEAM[y - 4]) ch[i] = '~';
+        if (y >= 12 && wx >= 45 && wx <= 50 && ch[i] === '.' && wx <= WOODS_SEAM[y - 12]) ch[i] = '~';
       }
       rows.push(ch.join(''));
     }
@@ -633,29 +673,48 @@
   function mergeMist(room, dx, dy, x0, x1) {
     return room.mist.map(function (y) { return { y: dy + y, x0: dx + x0, x1: dx + x1 }; });
   }
-  var WOODS = E.merge('a_woods', WOODS_SRC.map(woodsArea), { tileset: 'woods', extra: {
-    beams: mergeBeams(A1, 0, 0).concat(mergeBeams(A2, 22, 4), mergeBeams(A3, 46, 4)),
-    mist: mergeMist(A1, 0, 0, 0, 22).concat(mergeMist(A2, 22, 4, 1, 24), mergeMist(A3, 46, 4, 1, 23)),
-    /* the merged room's only plate is a2's teaching log, so the default
-       all-plates-covered rule is its win check; this is its payoff */
-    onSolved: function (c) {
-      c.markSolved('a_woods');
+  function woodsSolved(c) {
+    var hd = !!(c.entHere && c.entHere(11, 1, 'block') && c.entHere(18, 6, 'block'));
+    if (hd && !c.flagged('solved:a1_hollow') && HOLLOW.onSolved) HOLLOW.onSolved(c);
+    var a2d = !!(c.entHere && c.entHere(27, 19, 'block'));
+    if (a2d && !c.flagged('solved:a2_path')) {
+      c.markSolved('a2_path');
       if (NEU.save) NEU.save.addCoins(20);
       say(c, ['the log settles onto the flat stone. underneath, coins somebody spent a long time not spending.',
               'you take them. the forest does not argue.']);
     }
+    return hd && a2d;
+  }
+  function setTile(def, x, y, ch) {
+    var rows = (def.tiles || '').split('\n');
+    if (y < 0 || y >= rows.length) return;
+    var r = rows[y];
+    if (x < 0 || x >= r.length) return;
+    rows[y] = r.substring(0, x) + ch + r.substring(x + 1);
+    def.tiles = rows.join('\n');
+    if (def.grid) def.grid[y] = rows[y];
+  }
+  var WOODS = E.merge('a_woods', WOODS_SRC.map(woodsArea), { tileset: 'woods', extra: {
+    beams: mergeBeams(A1, 0, 8).concat(mergeBeams(A2, 22, 12), mergeBeams(A3, 46, 12)),
+    mist: mergeMist(A1, 0, 8, 0, 22).concat(mergeMist(A2, 22, 12, 1, 24), mergeMist(A3, 46, 12, 1, 23)),
+    solved: woodsSolved,
+    onSolved: function (c) { c.markSolved('a_woods'); }
   } });
+  setTile(WOODS, 14, 8, ',');
+  setTile(WOODS, 14, 9, ',');
+  if (WOODS.grid) WOODS.tiles = WOODS.grid.join('\n');
   Object.defineProperty(WOODS, 'entities', { enumerable: true, configurable: true, get: function () {
-    var out = woodsLook(16)
-      .concat(mergeWoodsEntities(A1, 'a1_clearing', 0, 0), mergeWoodsEntities(A2, 'a2_path', 22, 4), mergeWoodsEntities(A3, 'a3_fork', 46, 4));
-    out.push(P('oak', 20, 6, { big: 1, rx: 18, solid: true }), P('oak', 25, 8, { big: 1, rx: 18, solid: true }), P('oak', 44, 10, { big: 1, rx: 18, solid: true }), P('oak', 47, 6, { big: 1, solid: true }), P('oak', 49, 12, { big: 1, rx: 18, solid: true }));
-    out.push({ t: 'exit', x: 10, y: 1, to: 'wex_woods_01', spawn: 'from_forest_trail', style: 'tunnel' } as any);
+    var out = woodsLook(24)
+      .concat(mergeWoodsEntities(A1, 'a1_clearing', 0, 8), mergeWoodsEntities(A2, 'a2_path', 22, 12), mergeWoodsEntities(A3, 'a3_fork', 46, 12), mergeWoodsEntities(HOLLOW, 'a1_hollow', 10, 0));
+    out.push(P('oak', 20, 14, { big: 1, rx: 18, solid: true }), P('oak', 25, 16, { big: 1, rx: 18, solid: true }), P('oak', 44, 18, { big: 1, rx: 18, solid: true }), P('oak', 47, 14, { big: 1, solid: true }), P('oak', 49, 20, { big: 1, rx: 18, solid: true }));
+    out.push({ t: 'exit', x: 14, y: 7, to: 'a_woods', spawn: 'a1_hollow_back', style: 'tunnel' } as any);
+    out.push({ t: 'exit', x: 10, y: 9, to: 'wex_woods_01', spawn: 'from_forest_trail', style: 'tunnel' } as any);
     /* R1/R5 (WO-RWK-WOODS): two more things to look at and one to knock on, one per old area, on the existing bark-tree skin. */
-    out.push({ t: 'npc', x: 27, y: 8, colour: '#4A4560', skin: 'barktree', look: 'tree', solid: true,
+    out.push({ t: 'npc', x: 27, y: 16, colour: '#4A4560', skin: 'barktree', look: 'tree', solid: true,
       lines: ['the rings on this one are counted wrong.', 'it keeps a tally of something else.'] } as any);
-    out.push({ t: 'npc', x: 52, y: 8, colour: '#4A4560', skin: 'barktree', look: 'tree', solid: true,
+    out.push({ t: 'npc', x: 52, y: 16, colour: '#4A4560', skin: 'barktree', look: 'tree', solid: true,
       lines: ['someone leaned here a long time ago.', 'the shape of them is still the only dry spot.'] } as any);
-    out.push({ t: 'npc', x: 5, y: 9, colour: '#4A4560', skin: 'barktree', look: 'tree', secret: 'woods_hollow', solid: true,
+    out.push({ t: 'npc', x: 5, y: 17, colour: '#4A4560', skin: 'barktree', look: 'tree', secret: 'woods_hollow', solid: true,
       run: function (c) {
         if (c.flagged('woods_hollow')) { c.say(['the hollow is empty now.'], 'narr'); return; }
         c.flag('woods_hollow', 1);
@@ -749,7 +808,7 @@
     if (NEU.juice && NEU.juice.hit) NEU.juice.hit('large', { colour: '#B892FF' });
     say(c, ['you let the grave nova go against the soot.', 'it peels away. cut deep underneath: 0.']);
   }
-  E.register('b1_throne', {
+  var B1 = {
     tileset: 'castle',
     tiles: grid(29, 17, function (x, y) {
       if (y >= 2 && y <= 4 && x >= 8 && x <= 20) return 'D';
@@ -819,7 +878,7 @@
       }
     },
     onEnter: function () { cast = null; }
-  } as any);
+  } as any;
 
   var witchLines = [
     ["oh good. someone came.", 'witch'],
@@ -910,8 +969,8 @@
      clusters bend the road between them, so the stone has to go east
      first, then north, then east again — a corner taken wrong costs
      a reset, never a bricked room (the floor is open). The rule is
-     stated by the lectern by the west door, and nowhere else. */
-  E.register('b2_blocks', {
+     told on first entry; there is no lectern in the merged castle. */
+  var B2 = {
     tileset: 'castle',
     tiles: grid(27, 15, both(
       atSet([[10, 3], [11, 3], [10, 4], [11, 4], [10, 5], [11, 5], [16, 9], [17, 9], [16, 10], [17, 10], [16, 11], [17, 11]], '|'),
@@ -949,7 +1008,7 @@
       if (NEU.juice && NEU.juice.hit) NEU.juice.hit('large', { colour: '#7BE38A' });
     },
     onReset: function () { resetHint('b2_blocks'); }
-  });
+  } as any;
 
   /* ══ B3 — four fires, one order ══════════════════════════════════
      Four braziers on the north dais. The order is a chain of three
@@ -984,7 +1043,7 @@
       if (NEU.juice && NEU.juice.hit) NEU.juice.hit('large', { colour: '#FF8A3A' });
     }
   }
-  E.register('b3_braziers', {
+  var B3 = {
     tileset: 'castle',
     clues: B3_CLUES,
     tiles: grid(27, 15, function (x, y) {
@@ -1023,7 +1082,7 @@
     ]).concat(columns([4, 9, 22, 9])),
     onEnter: function () { b3seq = []; },
     onReset: function () { b3seq = []; resetHint('b3_braziers'); }
-  });
+  } as any;
 
   /* ══ B4 — the cold bells ════════════════════════════════════════
      A frozen pool takes the middle of the room; four bells stand on
@@ -1060,7 +1119,7 @@
       { t: 'trigger', x: x, y: y, w: 1, h: 1, bell: n, run: function (c) { b4Bell(c, n); } }
     ];
   }
-  E.register('b4_ice', {
+  var B4 = {
     tileset: 'castle',
     tiles: grid(25, 15, function (x, y) {
       if (x >= 6 && x <= 18 && y >= 5 && y <= 9) return (x === 12 && y === 7) ? '|' : 'i';
@@ -1094,14 +1153,14 @@
     ])),
     onEnter: function () { b4seq = []; b4last = -1; },
     onReset: function () { b4seq = []; b4last = -1; resetHint('b4_ice'); }
-  });
+  } as any;
 
   /* ══ B5 — the key in the gallery ═════════════════════════════════
      A long gallery of instruments and armour, and one brass key lying
      in the north-east bay where the pillars hide the floor. Find it,
      carry it to the keyhole by the east door, press. No presses, no
      plates, no mirrors: reading the room is the puzzle. */
-  E.register('b5_two', {
+  var B5 = {
     tileset: 'castle',
     tiles: grid(27, 15, both(
       both(vband(3, 5, 8), vband(9, 11, 8)),
@@ -1143,7 +1202,7 @@
                                     'every label says the same word: LATER.'])
     ]),
     onReset: function () { resetHint('b5_two'); }
-  });
+  } as any;
 
   /* ══ B6 — the torch, again ═══════════════════════════════════════
      A crypt in two pockets and a cross corridor. The torch hangs by
@@ -1191,7 +1250,7 @@
     c.say(['you lift the lantern down and light it.',
            'the dark gives back a little of itself.'], 'narr');
   }
-  E.register('b6_dark', {
+  var B6 = {
     tileset: 'castle',
     tiles: grid(25, 15, both(
       both(band(3, 8, 4), band(16, 21, 4)),
@@ -1240,12 +1299,13 @@
     dark: function () { return b6lit ? 0 : 72; },
     light: function (c) { return b6carry ? { x: c.player.x, y: c.player.y } : null; },
     carry: function () { return b6carry; },
+    mirrorFace: function () { return 0; },
     onReset: function () {
       b6carry = false;
       if (NEU.save) NEU.save.flag('b6_carry', 0);
       resetHint('b6_dark');
     }
-  } as any);
+  } as any;
 
   /* ══ B7 — the antechapel ══════════════════════════════════════════
      The altar stands north on its plinth; the way down is a seal in
@@ -1318,7 +1378,7 @@
     }
   }
 
-  E.register('b7_altar', {
+  var B7 = {
     tileset: 'castle',
     tiles: grid(29, 17, function (x, y) {
       if (x >= 13 && x <= 15 && y >= 5 && y <= 6) return 'A';
@@ -1381,7 +1441,149 @@
       b7order = [];
       if (!c.flagged('solved:b7_altar')) c.flag('b7_lit', 0);
     }
-  } as any);
+  } as any;
+
+  /* ── b_world: b1...b7 as areas of one room (the long hall and arena
+     stay their own rooms past the b7 bronze doors). Seam gates between
+     neighbouring areas are same-room exits on the shared wall: locked
+     they bump-talk with the old room's lines, open they land one cell
+     inside the next area. Old b ids stay aliases (spawnMap per area),
+     and each area keeps its own onEnter, entity origins and solved
+     flag, so saves and the solved:b2..b6 chain walk the same road.
+     Lectern signs are gone: castleArea turns their lines into the
+     area's first-entry text (bX_seen). */
+  var CASTLE_SRC = [
+    { id: 'b1_throne', def: B1, x: 0, dflt: 'south' },
+    { id: 'b2_blocks', def: B2, x: 29, dflt: 'west' },
+    { id: 'b3_braziers', def: B3, x: 56, dflt: 'west' },
+    { id: 'b4_ice', def: B4, x: 83, dflt: 'west' },
+    { id: 'b5_two', def: B5, x: 108, dflt: 'west' },
+    { id: 'b6_dark', def: B6, x: 135, dflt: 'west' },
+    { id: 'b7_altar', def: B7, x: 160, dflt: 'west' }
+  ];
+  var CASTLE_INTERN: any = { b1_throne: 1, b2_blocks: 1, b3_braziers: 1, b4_ice: 1, b5_two: 1, b6_dark: 1, b7_altar: 1 };
+  function castleAreaDef(id) {
+    for (var i = 0; i < CASTLE_SRC.length; i++) if (CASTLE_SRC[i].id === id) return CASTLE_SRC[i].def;
+    return null;
+  }
+  function castleAreaId(c) {
+    var p = c && c.player, cx, cy, i, a;
+    if (!p || !CASTLE || !CASTLE.areas) return null;
+    cx = Math.floor(p.x / 16); cy = Math.floor((p.y - 1) / 16);
+    for (i = 0; i < CASTLE.areas.length; i++) {
+      a = CASTLE.areas[i];
+      if (cx >= a.x0 && cx <= a.x1 && cy >= a.y0 && cy <= a.y1) return a.id;
+    }
+    return null;
+  }
+  function castleArea(s) {
+    var spawns: any = {}, map: any = {}, k, ents = [], src = s.def.entities || [], i, e, lect = null;
+    for (k in s.def.spawns || {}) {
+      spawns[s.id + '_' + k] = { x: s.def.spawns[k].x, y: s.def.spawns[k].y, face: s.def.spawns[k].face };
+      map[k] = s.id + '_' + k;
+    }
+    for (i = 0; i < src.length; i++) {
+      e = src[i];
+      if (e.t === 'castlefloor' || e.t === 'castlefx') continue;
+      if (e.t === 'exit' && CASTLE_INTERN[e.to]) continue;
+      if (e.t === 'sign' && e.skin === 'lectern') { lect = e.lines; continue; }
+      ents.push(e);
+    }
+    var def: any = { id: s.id, x: s.x, y: 0, tiles: s.def.tiles, spawns: spawns, spawn: s.id + '_' + s.dflt, spawnMap: map, entities: ents };
+    def.onEnter = function (c) {
+      if (s.def.onEnter) s.def.onEnter(c);
+      if (lect && !c.flagged(s.id + '_seen')) {
+        c.flag(s.id + '_seen', 1);
+        say(c, lect);
+      }
+    };
+    return def;
+  }
+  function castleSolved(c) {
+    var b2on = !!(c.entHere && c.entHere(48, 5, 'block'));
+    if (b2on && !c.flagged('solved:b2_blocks') && B2.onSolved) B2.onSolved(c);
+    var b7done = !!c.flagged('b7_lit');
+    if (b7done && !c.flagged('solved:b7_altar') && B7.onSolved) B7.onSolved(c);
+    return (b2on || c.flagged('solved:b2_blocks')) && c.flagged('solved:b3_braziers') &&
+           c.flagged('solved:b4_ice') && c.flagged('solved:b5_two') &&
+           c.flagged('solved:b6_dark') && (b7done || c.flagged('solved:b7_altar'));
+  }
+  function castleReset() {
+    var c: any = E.api, area = castleAreaId(c), fl = function (k) { return !!(NEU.save && NEU.save.flagged(k)); };
+    if (!fl('solved:b3_braziers')) b3seq = [];
+    if (!fl('solved:b4_ice')) { b4seq = []; b4last = -1; }
+    if (!fl('solved:b7_altar')) { b7order = []; if (NEU.save) NEU.save.flag('b7_lit', 0); }
+    if (!fl('solved:b6_dark') && area === 'b6_dark') B6.onReset();
+    if (b6ents && c) b6ents = c.ents();
+    if (!area || fl('solved:' + area)) return;
+    if (area === 'b6_dark') return;
+    var d = castleAreaDef(area);
+    if (d && d.onReset) d.onReset();
+  }
+  var CASTLE_SHAFTS: any = [], ci2, cs2;
+  for (ci2 = 0; ci2 < CASTLE_SRC.length; ci2++) {
+    cs2 = CASTLE_SRC[ci2];
+    var shs2 = cs2.def.shafts || [], si2;
+    for (si2 = 0; si2 < shs2.length; si2++) {
+      var se2: any = [shs2[si2][0] + cs2.x, shs2[si2][1], shs2[si2][2], shs2[si2][3], shs2[si2][4]];
+      CASTLE_SHAFTS.push(se2);
+    }
+  }
+  var CASTLE = E.merge('b_world', CASTLE_SRC.map(castleArea), { tileset: 'castle', extra: {
+    shafts: CASTLE_SHAFTS,
+    clues: B3.clues,
+    shade: function (c) {
+      var a = castleAreaId(c);
+      if (a === 'b3_braziers') return B3.shade(c);
+      return { b1_throne: 0.55, b2_blocks: 0.5, b4_ice: 0.35, b5_two: 0.42, b7_altar: 0.55 }[a || ''] || 0;
+    },
+    dark: function (c) { return castleAreaId(c) === 'b6_dark' ? B6.dark() : 0; },
+    light: function (c) { return castleAreaId(c) === 'b6_dark' ? B6.light(c) : null; },
+    carry: function () { return b6carry; },
+    castFx: B1.castFx,
+    doorCtx: B1.doorCtx,
+    trapState: B7.trapState,
+    solved: castleSolved,
+    onSolved: function (c) { c.markSolved('b_world'); },
+    onReset: castleReset
+  } });
+  /* carved cells at each forward gate's row keep the seam walkable
+     tile-to-tile (the gates themselves teleport spawn-to-spawn) */
+  setTile(CASTLE, 28, 8, '+'); setTile(CASTLE, 29, 8, '.'); setTile(CASTLE, 29, 6, '.');
+  setTile(CASTLE, 55, 6, '+'); setTile(CASTLE, 56, 6, '.');
+  setTile(CASTLE, 82, 6, '+'); setTile(CASTLE, 83, 6, '.'); setTile(CASTLE, 83, 11, '.');
+  setTile(CASTLE, 107, 11, '+'); setTile(CASTLE, 108, 11, '.'); setTile(CASTLE, 108, 7, '.');
+  setTile(CASTLE, 134, 7, '+'); setTile(CASTLE, 135, 7, '.');
+  setTile(CASTLE, 159, 7, '+'); setTile(CASTLE, 160, 7, '.'); setTile(CASTLE, 160, 8, '+');
+  CASTLE.entities.push({ t: 'castlefloor', x: 0, y: 0 } as any, { t: 'castlefx', x: 0, y: 16, roomSpan: true } as any);
+  CASTLE.entities.push(
+    { t: 'exit', x: 28, y: 8, to: 'b_world', spawn: 'b2_blocks_west', locked: 'witch_met', style: 'door', via: 'door',
+      lines: ['a heavy door, and it is locked from her side.',
+              'she has not told you about it yet. go and be told.'] } as any,
+    { t: 'exit', x: 29, y: 6, to: 'b_world', spawn: 'b1_throne_north', style: 'arch', via: 'door' } as any,
+    { t: 'exit', x: 55, y: 6, to: 'b_world', spawn: 'b3_braziers_west', locked: 'solved:b2_blocks', style: 'door',
+      lines: ['a door with no handle, set flush in the wall.',
+              'it opens when the stone rests on the plate on the dais.'] } as any,
+    { t: 'exit', x: 56, y: 6, to: 'b_world', spawn: 'b2_blocks_east', style: 'curtain' } as any,
+    { t: 'exit', x: 82, y: 6, to: 'b_world', spawn: 'b4_ice_west', locked: 'solved:b3_braziers', style: 'gate',
+      lines: ['an iron gate, cold to the touch.',
+              'it lifts when all four braziers hold, lit in the order the room gives.'] } as any,
+    { t: 'exit', x: 83, y: 11, to: 'b_world', spawn: 'b3_braziers_east', style: 'arch', via: 'door' } as any,
+    { t: 'exit', x: 107, y: 11, to: 'b_world', spawn: 'b5_two_west', locked: 'solved:b4_ice', style: 'door',
+      lines: ['the door is frozen into its frame.',
+              'it opens when the four bells have rung in their turn.'] } as any,
+    { t: 'exit', x: 108, y: 7, to: 'b_world', spawn: 'b4_ice_east', style: 'curtain' } as any,
+    { t: 'exit', x: 134, y: 7, to: 'b_world', spawn: 'b6_dark_west', locked: 'solved:b5_two', style: 'door',
+      lines: ['a door with a brass keyhole beside it.',
+              'something in this gallery is the key. it is lying around somewhere.'] } as any,
+    { t: 'exit', x: 135, y: 7, to: 'b_world', spawn: 'b5_two_east', style: 'arch', via: 'door' } as any,
+    { t: 'exit', x: 159, y: 7, to: 'b_world', spawn: 'b7_altar_west', locked: 'solved:b6_dark', style: 'gate',
+      lines: ['an iron gate. there is no light on the other side of it either.',
+              'it will not lift for somebody standing in the dark.'] } as any,
+    { t: 'exit', x: 160, y: 8, to: 'b_world', spawn: 'b6_dark_east', locked: 'solved:b6_dark', style: 'door',
+      lines: ['a door, barred from the other side.',
+              'whatever is through there, you will come at it the long way first.'] } as any
+  );
 
   /* ══ the long hall ════════════════════════════════════════════════
      Twenty-five rows south of the antechapel: a carpeted processional
@@ -1511,45 +1713,8 @@
     } else c.say(['it will not open yet.'], 'narr');
   }
 
-  /* ══ A1 hollow — the root room ══════════════════════════════════
-     Behind the root north of the campfire: a small cave with two
-     stones to push onto two plates. The rule is the same as B2 but
-     smaller: each stone needs a turn. The far door is a way into the
-     deep woods and only opens once the plates hold. */
-  E.register('a1_hollow', {
-    tileset: 'woods',
-    tiles: [
-      '##########',
-      '#....|...#',
-      '#........#',
-      '#....|...#',
-      '#........#',
-      '#........#',
-      '#........#',
-      '####.#####'
-    ].join('\n'),
-    spawns: { south: { x: 4, y: 6, face: 'up' }, default: { x: 4, y: 6, face: 'up' } },
-    entities: woodsLook(8).concat([
-      { t: 'plate', x: 1, y: 1 },
-      { t: 'plate', x: 8, y: 6 },
-      { t: 'block', x: 2, y: 2, push: true } as any,
-      { t: 'block', x: 7, y: 5, push: true } as any,
-      P('lantern', 1, 4, { solid: true }), P('shrooms', 8, 1), P('ferns', 3, 6),
-      { t: 'exit', x: 4, y: 7, to: 'a1_clearing', spawn: 'hollow', style: 'tunnel' } as any,
-      { t: 'exit', x: 8, y: 0, to: 'wex_hollow_trunk', spawn: 'from_wex_moonwell_north', style: 'tunnel', locked: 'solved:a1_hollow',
-        lines: ['roots, packed tight. they shift when something heavy settles.'] } as any
-    ]),
-    onEnter: function (c) {
-      if (c.flagged('a1_hollow_seen')) return;
-      c.flag('a1_hollow_seen', 1);
-      say(c, ['two flat stones in the dirt. two stones on the floor.', 'push each one onto its own plate. ' + (NEU.keys ? NEU.keys.label('r') : 'r') + ' starts over.']);
-    },
-    onSolved: function (c) {
-      c.markSolved('a1_hollow');
-      if (NEU.save) { if (NEU.save.has('lance')) NEU.save.addCoins(45); else NEU.save.give('lance'); }
-      say(c, ['the roots at the north end let go.', 'something was left here in the dirt, wrapped in cloth.']);
-    }
-  });
+  /* a1_hollow is now an area of a_woods (HOLLOW, merged above); its id
+     stays an alias with the south spawn. */
 
   /* wex_hollow_trunk is handcrafted in js/act4/rooms-trunk.ts, loaded after
      gen-wex-woods.ts so its register replaces the generated placeholder.
