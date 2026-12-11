@@ -949,7 +949,7 @@
     var gfx = NEU.gfx, pixi = gfx.pixi, stage = gfx.root('bullet');
     var w: any = innerWidth, h = innerHeight;
     if (bulletLayer && bulletLayer.parent) bulletLayer.parent.removeChild(bulletLayer);
-    stage.removeChildren().forEach(function (ch) { ch.destroy({ children: true }); });
+    stage.removeChildren().forEach(function (ch) { ch.destroy({ children: true, context: true }); });
     if (bulletLayerParent !== stage) {
       bulletLayerParent = stage;
       bulletLayer = new pixi.Container();
@@ -1169,7 +1169,7 @@
     if (NEU.gfx) {
       var gfx = NEU.gfx, stage = gfx.root('bullet');
       if (bulletLayer && bulletLayer.parent) bulletLayer.parent.removeChild(bulletLayer);
-      stage.removeChildren().forEach(function (ch) { ch.destroy({ children: true }); });
+      stage.removeChildren().forEach(function (ch) { ch.destroy({ children: true, context: true }); });
       boxPixi(stage);
       if (dm.deathPixi) alivePixi = dm.deathPixi(stage, F.x, F.y, ms, F.mode === 'blue' ? '#3C6BFF' : PAL.soul);
       gfx.present('bullet', cv);
@@ -1303,7 +1303,7 @@
   }
   function close() {
     running = false;
-    if (bulletLayer) { bulletLayer.destroy({ children: true }); bulletLayer = null; bulletLayerParent = null; }
+    if (bulletLayer) { bulletLayer.destroy({ children: true, context: true }); bulletLayer = null; bulletLayerParent = null; }
     if (NEU.gfx) NEU.gfx.release('bullet');
     if (NEU.kernel && NEU.kernel.current() === 'bullet') NEU.kernel.pop();
     wrap.hidden = true;

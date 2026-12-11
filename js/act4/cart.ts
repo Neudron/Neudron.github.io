@@ -469,7 +469,7 @@
   }
   function drawPixi() {
     var gfx = NEU.gfx, pixi = gfx.pixi, stage = gfx.root('cart');
-    stage.removeChildren().forEach(function (child) { child.destroy({ children: true }); });
+    stage.removeChildren().forEach(function (child) { child.destroy({ children: true, context: true }); });
     var saved = ctx, matrix = new DOMMatrix(), stack = [], pathOps = [];
     var layer = stage, batch = null;
     function ensureLayer() {

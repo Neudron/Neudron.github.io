@@ -184,7 +184,7 @@
       grp.addChild(sg);
     }
     if (drawn) root.addChild(grp);
-    else { grp.destroy({ children: true }); drawSheetPixi(root, e, d); }
+    else { grp.destroy({ children: true, context: true }); drawSheetPixi(root, e, d); }
   }
 
   /* A door's name plate: a few letters in a 3x5 pixel font, on the wall

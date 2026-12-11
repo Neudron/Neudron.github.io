@@ -463,7 +463,7 @@
   function drawPixi() {
     if (!live) return;
     var gfx = NEU.gfx, pixi = gfx.pixi, root = gfx.root('elevator');
-    root.removeChildren().forEach(function (child) { child.destroy({ children: true }); });
+    root.removeChildren().forEach(function (child) { child.destroy({ children: true, context: true }); });
     var old = ctx, matrix = new DOMMatrix(), stack = [], path;
     var paint: any = {
       fillStyle: '#000000', strokeStyle: '#000000', globalAlpha: 1, lineWidth: 1,

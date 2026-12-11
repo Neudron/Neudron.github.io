@@ -79,7 +79,7 @@ export function attachPolt(pixi: typeof PIXI, app: PIXI.Application): PoltGfx {
   function release(): void {
     if (outSprite && !outSprite.destroyed) outSprite.destroy();
     outSprite = null;
-    if (glowStage && !glowStage.destroyed) glowStage.destroy({ children: true });
+    if (glowStage && !glowStage.destroyed) glowStage.destroy({ children: true, context: true });
     glowStage = null;
     pool.length = 0;
     used = 0;

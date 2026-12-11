@@ -257,7 +257,7 @@
   function drawPixi(dt) {
     var gfx = NEU.gfx, pixi = gfx.pixi, root = gfx.root('note');
     var a = build(), y, i, page, b, stack = [], strokePath = null;
-    root.removeChildren().forEach(function (child) { child.destroy({ children: true }); });
+    root.removeChildren().forEach(function (child) { child.destroy({ children: true, context: true }); });
     b = (NEU.juice && NEU.juice.bias) ? NEU.juice.bias : { x: 0, y: 0 };
     ctx.setTransform(1, 0, 0, 1, Math.round(b.x), Math.round(b.y));
     function layer(key, source, make) {

@@ -235,7 +235,7 @@
      openFn runs NOW (locks, overlays and callbacks keep today's timing); the overlay only paints over it. */
   var overlay = null, topOverlay = null;
   function clearTopOverlay() {
-    if (topOverlay) { topOverlay.destroy({ children: true }); topOverlay = null; }
+    if (topOverlay) { topOverlay.destroy({ children: true, context: true }); topOverlay = null; }
   }
   function enterMode(name, openFn, opts) {
     var k = get(name), before = (opts && opts.before) || (NEU.kernel && NEU.kernel.bridge ? NEU.kernel.bridge() : null);
@@ -266,7 +266,7 @@
           topOverlay = new gfx.pixi.Container();
           gfx.top.addChild(topOverlay);
         } else {
-          topOverlay.removeChildren().forEach(function (child) { child.destroy({ children: true }); });
+          topOverlay.removeChildren().forEach(function (child) { child.destroy({ children: true, context: true }); });
         }
         var sc = NEU.kernel && NEU.kernel.scenes && NEU.kernel.scenes[gfx.mounted];
         var mcv = sc && sc.canvas;

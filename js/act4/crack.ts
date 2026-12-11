@@ -292,7 +292,7 @@
     document.body.appendChild(box);
     function finish() {
       if (pbox) {
-        try { pbox.destroy({ children: true }); } catch (e) {}
+        try { pbox.destroy({ children: true, context: true }); } catch (e) {}
         pbox = null;
         if (NEU.gfx) try { NEU.gfx.release('crack'); } catch (e) {}
       }

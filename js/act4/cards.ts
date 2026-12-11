@@ -760,7 +760,7 @@
   function drawPixi() {
     var gfx = NEU.gfx, pixi = gfx.pixi, root = gfx.root('cards'), old = ctx;
     var matrix = new DOMMatrix(), stack = [], path = null;
-    root.removeChildren().forEach(function (child) { child.destroy({ children: true }); });
+    root.removeChildren().forEach(function (child) { child.destroy({ children: true, context: true }); });
     var paint: any = {
       fillStyle: '#000000', strokeStyle: '#000000', globalAlpha: 1, lineWidth: 1,
       font: '16px "Determination Mono"', imageSmoothingEnabled: false,

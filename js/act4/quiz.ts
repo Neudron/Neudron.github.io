@@ -556,7 +556,7 @@
   function introDraw(f) {
     if (!cx || !NEU.sheetDraw || !NEU.gfx) return false;
     var gfx = NEU.gfx, pixi = gfx.pixi, root = gfx.root('quiz');
-    root.removeChildren().forEach(function (child) { child.destroy({ children: true }); });
+    root.removeChildren().forEach(function (child) { child.destroy({ children: true, context: true }); });
     root.addChild(new pixi.Graphics().rect(0, 0, cv.width, cv.height).fill('#000000'));
     var ok = NEU.sheetDrawPixi ? NEU.sheetDrawPixi(root, 'fanIntro', cv.width / 2, cv.height / 2, { frame: f, scale: 2 / 3 }) : false;
     if (ok) {
@@ -996,7 +996,7 @@
     var savedT = old.getTransform ? old.getTransform() : null;
     var matrix = savedT ? DOMMatrix.fromMatrix(savedT) : new DOMMatrix([2 / 3, 0, 0, 2 / 3, 0, 0]);
     var stack = [], segs = [], curX = 0, curY = 0;
-    root.removeChildren().forEach(function (child) { child.destroy({ children: true }); });
+    root.removeChildren().forEach(function (child) { child.destroy({ children: true, context: true }); });
     var paint: any = {
       fillStyle: '#000000', strokeStyle: '#000000', globalAlpha: 1, lineWidth: 1,
       font: '24px "Determination Mono", monospace', imageSmoothingEnabled: false,

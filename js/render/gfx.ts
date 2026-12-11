@@ -187,7 +187,7 @@ import { attachPolt } from './polt';
     function release(name: string): void {
       const matches = (key: string) => key === name || key.startsWith(name + '/');
       if (api.mounted && matches(api.mounted)) swapOut(true);
-      for (const [key, child] of roots) if (matches(key)) { child.destroy({ children: true }); roots.delete(key); }
+      for (const [key, child] of roots) if (matches(key)) { child.destroy({ children: true, context: true }); roots.delete(key); }
       for (const [key, entry] of textures) if (matches(key)) { entry.texture.destroy(true); textures.delete(key); }
       if (matches('polt')) polt.release();
     }

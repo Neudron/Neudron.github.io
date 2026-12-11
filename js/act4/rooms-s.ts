@@ -350,7 +350,7 @@
   function beadPaintPixi() {
     if (!beadUi || !beadUi.cv) return;
     var gfx = NEU.gfx, root = gfx.root('s_beads'), i, cx, cy, rx, ry, el;
-    root.removeChildren().forEach(function (child) { child.destroy({ children: true }); });
+    root.removeChildren().forEach(function (child) { child.destroy({ children: true, context: true }); });
     spritePixi(root, 's_beads/mat', 0, 0, function () { return mat('beads'); });
     for (i = 0; i < 3; i++) {
       cx = 100 + i * 60; cy = cordY(cx) + 6;
@@ -425,7 +425,7 @@
   function shellPaintPixi() {
     if (!shellUi || !shellUi.cv) return;
     var gfx = NEU.gfx, pixi = gfx.pixi, root = gfx.root('s_shells'), i, cx, up, t;
-    root.removeChildren().forEach(function (child) { child.destroy({ children: true }); });
+    root.removeChildren().forEach(function (child) { child.destroy({ children: true, context: true }); });
     spritePixi(root, 's_shells/mat', 0, 0, function () { return mat('shells'); });
     spritePixi(root, 's_shells/pea', 155, 113, function () {
       var c = mkCv(11, 11); pea(c.getContext('2d'), 5, 5); return c;
@@ -498,7 +498,7 @@
   function windPaintPixi() {
     if (!windUi || !windUi.cv) return;
     var gfx = NEU.gfx, pixi = gfx.pixi, root = gfx.root('s_wind'), G = grass(), len, x, y, pose;
-    root.removeChildren().forEach(function (child) { child.destroy({ children: true }); });
+    root.removeChildren().forEach(function (child) { child.destroy({ children: true, context: true }); });
     len = Math.max(0, Math.min(220, (windCharge / 1.5) * 220)) | 0;
     pose = calm() ? 0 : ((nowMs() / 300) | 0);
     spritePixi(root, 's_wind/mat', 0, 0, function () { return mat('wind'); });
@@ -1232,7 +1232,7 @@
   var spiralPixiIds = new WeakMap(), spiralPixiNext = 0;
   function spiralPaintPixi(st) {
     var gfx = NEU.gfx, pixi = gfx.pixi, root = gfx.root('x_spiral');
-    root.removeChildren().forEach(function (child) { child.destroy({ children: true }); });
+    root.removeChildren().forEach(function (child) { child.destroy({ children: true, context: true }); });
     var gNode = new pixi.Graphics();
     var flushed = false;
     function flushRects() {

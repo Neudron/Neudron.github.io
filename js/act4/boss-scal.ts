@@ -551,7 +551,7 @@
     var tmp = new pixi.Container();
     while (stage.children.length) tmp.addChild(stage.children[0]);
     gfx.renderer.render({ container: tmp, target: splitTex, clear: true });
-    tmp.destroy({ children: true });
+    tmp.destroy({ children: true, context: true });
     var ca = Math.cos(r.ang), sa = Math.sin(r.ang), nx = -sa, ny = ca, L = (VW + VH) * 2;
     stage.addChild(new pixi.Graphics().rect(0, 0, VW, VH).fill('#000000'));
     for (var side = -1; side <= 1; side += 2) {
@@ -1629,7 +1629,7 @@
       var playing = ms <= 1700;
       if (NEU.gfx) {
         var gfx = NEU.gfx, pixi = gfx.pixi, stage = gfx.root('scal');
-        stage.removeChildren().forEach(function (ch) { ch.destroy({ children: true }); });
+        stage.removeChildren().forEach(function (ch) { ch.destroy({ children: true, context: true }); });
         stage.addChild(new pixi.Graphics().rect(0, 0, VW, VH).fill(COL.void_));
         framePixi(stage);
         if (dm.deathPixi) playing = dm.deathPixi(stage, px, py, ms, COL.soul);
@@ -1653,7 +1653,7 @@
     if (!NEU.perf || NEU.perf.paced(now)) {
       if (NEU.gfx) {
         var gfx = NEU.gfx, pixi = gfx.pixi, stage = gfx.root('scal');
-        stage.removeChildren().forEach(function (ch) { ch.destroy({ children: true }); });
+        stage.removeChildren().forEach(function (ch) { ch.destroy({ children: true, context: true }); });
         stage.addChild(new pixi.Graphics().rect(0, 0, VW, VH).fill(COL.void_));
         framePixi(stage);
         if (NEU.glyph && NEU.glyph.compact() && NEU.glyph.drawPixi) {
@@ -1835,7 +1835,7 @@
   function drawPixi(now) {
     var gfx = NEU.gfx, pixi = gfx.pixi, stage = gfx.root('scal');
     var w = VW, h: any = VH;
-    stage.removeChildren().forEach(function (ch) { ch.destroy({ children: true }); });
+    stage.removeChildren().forEach(function (ch) { ch.destroy({ children: true, context: true }); });
     stage.addChild(new pixi.Graphics().rect(0, 0, w, h).fill(COL.void_));
 
     var shakeRoot = new pixi.Container();
