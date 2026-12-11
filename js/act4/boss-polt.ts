@@ -80,6 +80,7 @@
   var F = dm.fight(0, 0);
 
   var running = false, last = 0, t = 0, dying = 0;
+  var paused = false;   /* Esc pause (the shared overlay panel): stepFn holds still */
   var AX = 0, AY = 0, AW = 0, AH = 0;
   var px = 0, py = 0, keys: any = {}, hp = MAXHP, inv = 0;
   var bullets = [], hooks = [], legs = [];
@@ -323,6 +324,7 @@
     /* the pace cap (perf.js): `last` advances on drawn frames only,
        so dt covers the skipped vsyncs */
     var dt = Math.min(0.033, (nowMs - last) / 1000); last = nowMs;
+    if (paused) return;   /* frozen under the pause panel: no update, no dt debt */
     if (NEU.juice && NEU.juice.frozen()) { draw(nowMs); return; }
     if (kit) dt *= kit.slow;                        /* the C strip slows the fight to 0.2x, as Scal's does */
     t += dt;
@@ -1794,8 +1796,12 @@
 
   addEventListener('keydown', function (e) {
     if (wrap.hidden) return;
+    if (paused && ((NEU.menu && NEU.menu.active) || (NEU.settings && NEU.settings.open_))) return;   /* the pause panel owns the keys */
     if (e.key === 'Escape') {
-      e.preventDefault();
+      /* ESC opens the shared pause panel (CONTINUE / CONFIG / EXIT), like Scal's;
+         without the menu — or off the fight — the confirmed exit stands. */
+      if (e.repeat || document.getElementById('confirmExit')) { e.preventDefault(); return; }
+      if (running && !dying && NEU.menu && NEU.menu.pause) { e.preventDefault(); pauseOpen(); return; }
       if (NEU.engine && NEU.engine.confirmExit) {
         NEU.engine.confirmExit('Polterghast', close);
       } else { close(); }
@@ -1827,7 +1833,22 @@
   });
   /* A key let go outside the tab never sends keyup, so a Shift released
      there would leave the soul slow. Losing focus drops every held key. */
-  addEventListener('blur', function () { keys = {}; dropAssistKeys(); });
+  /* Pause: hold the fight (update and timers) under the shared overlay
+     panel; EXIT runs the same close() as leaving did. A hidden tab or a
+     blur lands here too. */
+  function pauseOpen() {
+    if (!running || paused || dying || mode === 'won') return;
+    paused = true; keys = {}; dropAssistKeys();
+    if (NEU.menu && NEU.menu.pause) NEU.menu.pause({ name: 'Polterghast', overlay: true, resume: pauseClose,
+      exit: function () { paused = false; close(); } });
+    else paused = false;
+  }
+  function pauseClose() {
+    if (!paused) return;
+    paused = false; last = performance.now();
+  }
+  addEventListener('blur', function () { keys = {}; dropAssistKeys(); if (running) pauseOpen(); });
+  document.addEventListener('visibilitychange', function () { if (document.hidden && running) pauseOpen(); });
 
   function open() {
     wrap.hidden = false;
@@ -1837,7 +1858,7 @@
     if (msg) msg.hidden = true;
     layout();
     B.open('polt'); MAXHP = B.playerHp(6); IFRAMES = B.iframes(dm.IFRAMES || 1.1);
-    t = 0; lastHit = -1; hp = MAXHP; inv = 0; bullets = []; attackWarns.length = 0; attackFrameAcc = 0; keys = {}; dying = 0; release = 0;
+    t = 0; lastHit = -1; hp = MAXHP; inv = 0; bullets = []; attackWarns.length = 0; attackFrameAcc = 0; keys = {}; dying = 0; release = 0; paused = false;
     autoN = 0; dropAssistKeys();
     moveIntent = null; bossHidden = false;
     seq = null; dim = 0;                   /* VIP-04: no bar/timer/blackout survives a replay */
@@ -1877,7 +1898,7 @@
   function close() {
     var status = document.getElementById('poltTell');
     if (status) status.textContent = '';
-    running = false; dying = 0; release = 0; B.close('polt');
+    running = false; dying = 0; release = 0; paused = false; B.close('polt');
     if (NEU.gfx) NEU.gfx.release('polt');
     resetPixi();
     if (NEU.kernel && NEU.kernel.current() === 'polt') NEU.kernel.pop();
@@ -1925,6 +1946,7 @@
                get fx() { return NEU.poltFx ? NEU.poltFx.stats() : null; },
                get depth() { return { farWall: true, chains: true, aura: true }; },
                get running() { return running; },
+               get paused() { return paused; },
                get phase() { return phase; },
                get hp() { return bossHP; },
                get iframe() { return inv; },

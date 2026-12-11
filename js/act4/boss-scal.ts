@@ -2528,7 +2528,7 @@
   function pauseOpen() {
     if (!running || paused || dying || mode === 'won' || mode === 'intro') return;
     paused = true; keys = {}; charging = false; chargeF = 0; assisting = false;
-    if (NEU.menu && NEU.menu.pause) NEU.menu.pause({ name: 'Supreme Calamitas', view: wrap, resume: pauseClose,
+    if (NEU.menu && NEU.menu.pause) NEU.menu.pause({ name: 'Supreme Calamitas', overlay: true, resume: pauseClose,
       exit: function () { paused = false; close(); } });
   }
   function pauseClose() {

@@ -1088,9 +1088,11 @@
     box.hidden = false;
     box.classList.toggle('is-calm', reduced());
     box.classList.toggle('is-console', paused);
+    box.classList.toggle('is-overlay', paused && !!(host && host.overlay));
     box._win.classList.toggle('console-panel', paused);
     setScreen(name || 'root');
-    if (paused) fitView(host && host.view || defaultView());
+    /* overlay hosts (boss Esc) float over the untouched scene: never fit it */
+    if (paused && !(host && host.overlay)) fitView(host && host.view || defaultView());
   }
 
   /* silent: the caller is leaving (Exit), so the host is not resumed */
@@ -1100,7 +1102,7 @@
     paused = false;
     var h = host;
     host = null;
-    box.classList.remove('is-console', 'is-under');
+    box.classList.remove('is-console', 'is-under', 'is-overlay');
     box._win.classList.remove('console-panel');
     fitViews = null;
     if (!(NEU.settings && NEU.settings.open_)) unfitView();
@@ -1264,7 +1266,9 @@
     /* host (optional): { resume, exit, name?, view?, nextSong? } from a scene
        that owns its own pause. CONTINUE/Escape close and call host.resume();
        EXIT confirms, then calls host.exit() instead of leaving the room.
-       view = element(s) to fit beside the panel. */
+       view = element(s) to fit beside the panel.
+       overlay = true: big soul-navigated panel anchored centre-left; the
+       scene is left exactly where it is (no fit, no shift). */
     pause: function (h?) {
       if (active && paused) return;
       paused = true; host = h && (h.resume || h.exit) ? h : null; open('root');
