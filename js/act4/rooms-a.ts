@@ -1052,8 +1052,8 @@
   /* ══ A1 hollow — the root room ══════════════════════════════════
      Behind the root north of the campfire: a small cave with two
      stones to push onto two plates. The rule is the same as B2 but
-     smaller: each stone needs a turn. The far door is a way into the
-     deep woods and only opens once the plates hold. */
+     smaller: each stone needs a turn. The far door into the deep
+     woods stands open; the plates still pay out what was left here. */
   E.register('a1_hollow', {
     tileset: 'woods',
     tiles: [
@@ -1074,8 +1074,7 @@
       { t: 'block', x: 7, y: 5, push: true } as any,
       P('lantern', 1, 4, { solid: true }), P('shrooms', 8, 1), P('ferns', 3, 6),
       { t: 'exit', x: 4, y: 7, to: 'a1_clearing', spawn: 'hollow', style: 'tunnel' } as any,
-      { t: 'exit', x: 8, y: 0, to: 'wex_hollow_trunk', spawn: 'from_wex_moonwell_north', style: 'tunnel', locked: 'solved:a1_hollow',
-        lines: ['roots, packed tight. they shift when something heavy settles.'] } as any
+      { t: 'exit', x: 8, y: 0, to: 'wex_hollow_trunk', spawn: 'from_wex_moonwell_north', style: 'tunnel' } as any
     ]),
     onSolved: function (c) {
       c.markSolved('a1_hollow');
