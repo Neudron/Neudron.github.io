@@ -50,8 +50,12 @@
     return b ? { x0: b.x, y0: b.y, x1: b.x + b.w, y1: b.y + b.h }
              : { x0: A.AX, y0: A.AY, x1: A.AX + A.AW, y1: A.AY + A.AH };
   }
-  function hx(x) { var b = bounds(); return clamp(x, b.x0 + 12, b.x1 - 12); }
-  function hy(y) { var b = bounds(); return clamp(y, b.y0 + 24, b.y1 - 24); }
+  /* margins match boss-scal's clampBoss (SCAL_MX/SCAL_MY: her drawn half-body
+     60x62 + 8), so a telegraphed end point she dashes to is the end point she
+     actually reaches — with the old 12/24 she stopped up to 56 px short,
+     past the warn line's end in spirit if not in test. */
+  function hx(x) { var b = bounds(); return clamp(x, b.x0 + 68, b.x1 - 68); }
+  function hy(y) { var b = bounds(); return clamp(y, b.y0 + 70, b.y1 - 70); }
   function segDist(px, py, x0, y0, x1, y1) {
     var dx = x1 - x0, dy = y1 - y0, L2 = dx * dx + dy * dy;
     var u = L2 ? clamp(((px - x0) * dx + (py - y0) * dy) / L2, 0, 1) : 0;

@@ -274,6 +274,19 @@
     var inset = Math.max(half, Math.min(half + 8, AW / 2));
     return side < 0 ? AX + inset : AX + AW - inset;
   }
+  /* Her drawn body is centred on bx/by and half-size 60x62 at scale 2
+     (scal 60x60, scalHood 60x62; the shield arcs reach 55 px), so a centre
+     clamped only 12/24 px inside the walls (scal-attacks hx/hy, and the old
+     by = AY - 24 rest) put a third of the animation past the frame. Every
+     write to bx/by funnels through clampBoss (ADAPT.setBoss, open,
+     startSeekers, arm, layout); on an arena smaller than the sprite the
+     centre parks mid-arena (broX's rule). */
+  var SCAL_MX = 68, SCAL_MY = 70;   /* half her drawn body + 8 px breathing room */
+  function clampBoss() {
+    var mx = Math.min(SCAL_MX, AW / 2), my = Math.min(SCAL_MY, AH / 2);
+    bx = Math.min(Math.max(bx, AX + mx), AX + AW - mx);
+    by = Math.min(Math.max(by, AY + my), AY + AH - my);
+  }
   /* The next volley, read off the same clock brothersTick fires on, so
      the wind-up pose is a true telegraph of what comes. */
   function broNext() {
@@ -757,6 +770,7 @@
     }
     px = Math.min(Math.max(px, AX + 12), AX + AW - 12);
     py = Math.min(Math.max(py, AY + 12), AY + AH - 12);
+    clampBoss();
     /* keep the worm's arena in step with resizes */
     if (NEU.scalWorm && scalWormReady) NEU.scalWorm.setArena(AX, AY, AW, AH);
     if (NEU.scalSeekers && seekersReady) NEU.scalSeekers.setArena(AX, AY, AW, AH);
@@ -846,14 +860,13 @@
      for it — fightTick returns above her hover/orbit chain while ringOn,
      so nothing moves bx/by until the last seeker dies — which is what
      the source does anyway (she is immobile here), and her resting
-     position (by = AY - 24) is ABOVE the frame, where a ring would not
-     fit. */
+     position (the clamped arena top) is where a ring would not fit. */
   var ringOn = false;
   function startSeekers() {
     if (!NEU.scalSeekers) return;         /* module absent: skip the phase */
     ringOn = true; invuln = true; dropBullets();
     clearSched();
-    bx = AX + AW / 2; by = AY + AH * 0.34;
+    bx = AX + AW / 2; by = AY + AH * 0.34; clampBoss();
     NEU.scalSeekers.spawn();
     sfxPlay('maelstrom');
     say("* she puts ten eyes between you and her.");
@@ -2535,7 +2548,7 @@
     shot: spawn,
     clearAll: function () { dropBullets(); },
     clearTag: function (tag) { bullets = bullets.filter(function (b) { if (b.tag === tag) { b.fuse = 0; return false; } return true; }); },
-    setBoss: function (x, y) { bx = x; by = y; },
+    setBoss: function (x, y) { bx = x; by = y; clampBoss(); },
     setHP: function (n) { bossHP = n; },
     level: function (n) { phase = n >= 2 ? 2 : 1; setPh(n); phaseFlash(); },
     boom: boom,
@@ -2660,7 +2673,7 @@
     mode = 'intro';
     px = AX + AW / 2; py = AY + AH - 60;
     F = dm.fight(px, py, { dashCd: dm.BOSS_DASH_CD });
-    bx = AX + AW / 2; by = AY - 24;
+    bx = AX + AW / 2; by = AY - 24; clampBoss();
     say('* the small one was not small.');
     running = true; last = performance.now();
     requestAnimationFrame(stepFn);
@@ -2788,7 +2801,7 @@
                   strikeable (mode 'fight', not invulnerable) */
                arm: function (sx, sy, bx2, by2) {
                  mode = 'fight'; invuln = false; sep = null; hearts = []; bros = []; ringOn = false;
-                 px = sx; py = sy; bx = bx2; by = by2; F.x = px; F.y = py;
+                 px = sx; py = sy; bx = bx2; by = by2; clampBoss(); F.x = px; F.y = py;
                },
                bossMax: function () { return bossMax; },
                /* test-only: one hit on the soul (the caller owns god) and

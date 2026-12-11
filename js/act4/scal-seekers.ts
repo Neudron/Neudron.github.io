@@ -10,8 +10,8 @@
 
    THE RING RADIUS IS NOT THE SOURCE'S. SoulSeekerSupreme spawns at 225
    Terraria px from SCal — about 151 site px on this project's 224:150
-   ratio — but she rests at `by = AY - 24`, ABOVE the arena frame, and a
-   151px ring around her would put half the seekers off-screen. The
+   ratio — but she rests clamped at the arena top (`by = AY + SCAL_MY`),
+   and a 151px ring around her would put half the seekers off-screen. The
    fight parks her inside the arena for this phase (which is what the
    source does anyway: she is immobile and invulnerable while the
    seekers work) and the radius is trimmed to 110 so the whole ring
@@ -69,9 +69,6 @@
                      cd: VOLLEY_EVERY * (i + 1) / SEEKERS });
     spawned = true;
     place();
-    /* a ring warning on every slot, so the wave reads before it fires */
-    for (var j = 0; j < seekers.length; j++)
-      if (NEU.scalAtk && NEU.scalAtk.warn) NEU.scalAtk.warn({ x: seekers[j].x, y: seekers[j].y, r: 16, life: 24 });
   }
   function clear() {
     seekers.length = 0;
@@ -175,9 +172,6 @@
     for (i = 0; i < seekers.length; i++) {
       s = seekers[i];
       var rot = Math.atan2(s.y - (AY + AH / 2), s.x - (AX + AW / 2));
-      var rim = new pixi.Graphics();
-      rim.circle(s.x, s.y, 15).fill({ color: '#000000', alpha: 0.55 }).stroke({ color: '#FF8AA0', width: 2 });
-      root.addChild(rim);
       if (!spritePixi(root, 'soulSeeker', s.x, s.y, 0.7, rot, now, ['soulSeekerGlow'])) {
         var sg = new pixi.Graphics();
         sg.rect((s.x - 12) | 0, (s.y - 12) | 0, 24, 24).fill('#E0405A');
