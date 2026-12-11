@@ -1,0 +1,76 @@
+  ok   rooms loaded
+
+1. stranded() flood over a_woods + b_world (solid entities block)
+  ok   no stranded spawn/exit pair
+  ok   no bad exit spawns (scoped)
+
+2. save compat: baseline spawns/pickups/exits survive
+  ok   all 61 baseline spawn keys present
+  ok   baseline pickups+origins intact
+  ok   baseline a_woods exits intact
+  ok   blocks only in hollow, exactly 2 (no cube-push elsewhere)
+
+3. river spine
+  ok   rivers: exactly 2 systems (north a2, south spine), each >=60 cells (337 w cells)
+
+4. fallen logs
+  ok   >=3 log clusters
+  ok   log @47,5 over water, severs banks without it, reachable
+  ok   log @94,6 over water, severs banks without it, reachable
+  ok   log @42,9 over water, severs banks without it, reachable
+  ok   log @91,23 over water, severs banks without it, reachable
+  ok   log @6,26 over water, severs banks without it, reachable
+  ok   log @6,37 over water, severs banks without it, reachable
+  ok   log @14,37 over water, severs banks without it, reachable
+  ok   log @23,37 over water, severs banks without it, reachable
+  ok   log @39,37 over water, severs banks without it, reachable
+  ok   log @51,37 over water, severs banks without it, reachable
+  ok   log @66,37 over water, severs banks without it, reachable
+  ok   log @73,37 over water, severs banks without it, reachable
+  ok   log @81,37 over water, severs banks without it, reachable
+  ok   log @91,37 over water, severs banks without it, reachable
+  ok   log @83,38 over water, severs banks without it, reachable
+
+5. mushroom ecology
+  ok   no bare decor shrooms left
+  ok   21 functional shroom clusters (baseline count)
+  ok   functions food+glow+quest all present
+  ok   every cluster reachable + flagged + fn
+
+6. hollow stones (push proof)
+  ok   two stones, two plates: solvable by pushes
+
+7. keypress walkthrough (tile-step over real grids)
+  ok   tavern -> MAIN door -> b_world b1 path exists
+    tavern -> MAIN door -> b_world b1: 76 steps, presses: UUUU>[exit:a_woods]RRRRRRRRRRRRRRRRRURURURRRRRRRURRRRRRRRRRRDDDDDRDRRRRRRRRRRRRRRRRUUUUUU>[exit:b_world]
+  ok   tavern -> BACK door -> b_world hearth path exists
+    tavern -> BACK door -> b_world hearth: 126 steps, presses: UUUU>[exit:a_woods]RRRRRRRRRRRRRRRRRURURURRRRRRRURRRRRRRRRRRDDDDDRDRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRURRUURRRRRRRRRRRRRRRRRRRRUUUUU>[exit:b_world]
+  ok   b_world main court -> out to a_woods castle spawn path exists
+    b_world main court -> out to a_woods castle spawn: 1 steps, presses: >[exit:a_woods]
+  ok   b_world ash court(b7_altar_east) -> out ridge altar spawn path exists
+    b_world ash court(b7_altar_east) -> out ridge altar spawn: 1 steps, presses: >[exit:a_woods]
+  ok   b_world hearth(b3_braziers_back) -> out backwall spawn path exists
+    b_world hearth(b3_braziers_back) -> out backwall spawn: 1 steps, presses: >[exit:a_woods]
+  ok   home (bed_free earned) -> MAIN door -> b_world b1 path exists
+    home (bed_free earned) -> MAIN door -> b_world b1: 78 steps, presses: RRRRUU>[exit:a_woods]RRRRRRRRRRRRRRRRRURURURRRRRRRURRRRRRRRRRRDDDDDRDRRRRRRRRRRRRRRRRUUUUUU>[exit:b_world]
+
+8. renders
+    /home/neu/.t3/worktrees/Neudron.github.io/t3-83299259-854a40339d8095a1/plans/review/shots/forest-reimag/forest-full.png
+    /home/neu/.t3/worktrees/Neudron.github.io/t3-83299259-854a40339d8095a1/plans/review/shots/forest-reimag/area-a1_clearing.png
+    /home/neu/.t3/worktrees/Neudron.github.io/t3-83299259-854a40339d8095a1/plans/review/shots/forest-reimag/area-a2_path.png
+    /home/neu/.t3/worktrees/Neudron.github.io/t3-83299259-854a40339d8095a1/plans/review/shots/forest-reimag/area-a3_fork.png
+    /home/neu/.t3/worktrees/Neudron.github.io/t3-83299259-854a40339d8095a1/plans/review/shots/forest-reimag/area-a1_hollow.png
+    /home/neu/.t3/worktrees/Neudron.github.io/t3-83299259-854a40339d8095a1/plans/review/shots/forest-reimag/area-wex_hollow_trunk.png
+    /home/neu/.t3/worktrees/Neudron.github.io/t3-83299259-854a40339d8095a1/plans/review/shots/forest-reimag/area-wex_moonwell.png
+    /home/neu/.t3/worktrees/Neudron.github.io/t3-83299259-854a40339d8095a1/plans/review/shots/forest-reimag/area-f_grove.png
+    /home/neu/.t3/worktrees/Neudron.github.io/t3-83299259-854a40339d8095a1/plans/review/shots/forest-reimag/area-f_cave.png
+    /home/neu/.t3/worktrees/Neudron.github.io/t3-83299259-854a40339d8095a1/plans/review/shots/forest-reimag/area-f_wellgate.png
+    /home/neu/.t3/worktrees/Neudron.github.io/t3-83299259-854a40339d8095a1/plans/review/shots/forest-reimag/area-f_stream.png
+    /home/neu/.t3/worktrees/Neudron.github.io/t3-83299259-854a40339d8095a1/plans/review/shots/forest-reimag/area-f_pool.png
+    /home/neu/.t3/worktrees/Neudron.github.io/t3-83299259-854a40339d8095a1/plans/review/shots/forest-reimag/area-f_homepath.png
+    /home/neu/.t3/worktrees/Neudron.github.io/t3-83299259-854a40339d8095a1/plans/review/shots/forest-reimag/area-f_deep.png
+    /home/neu/.t3/worktrees/Neudron.github.io/t3-83299259-854a40339d8095a1/plans/review/shots/forest-reimag/area-f_pines.png
+    /home/neu/.t3/worktrees/Neudron.github.io/t3-83299259-854a40339d8095a1/plans/review/shots/forest-reimag/area-f_ridge.png
+    /home/neu/.t3/worktrees/Neudron.github.io/t3-83299259-854a40339d8095a1/plans/review/shots/forest-reimag/area-f_backwall.png
+
+forest-proof: 35 pass, 0 fail
