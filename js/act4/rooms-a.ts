@@ -428,7 +428,7 @@
       spawns: { a2_west: { x: 1, y: 7, face: 'right' }, a2_east: { x: 26, y: 9, face: 'left' } },
       spawnMap: { west: 'a2_west', east: 'a2_east' },
       entities: [
-        { t: 'npc', x: 8, y: 8, colour: '#C4705F', mush: 'mush1', sheet: 'mushroom', solid: true,
+        { t: 'npc', x: 8, y: 8, origin: { room: 'a2_path', x: 8, y: 6 }, colour: '#C4705F', mush: 'mush1', sheet: 'mushroom', solid: true,
           run: function (c) { NEU.chop && NEU.chop({ room: { id: 'a_woods' }, ents: c.ents, say: c.say, key: c.key }, 'mush1'); } } as any,
         { t: 'npc', x: 16, y: 4, colour: '#4A4560', skin: 'barktree', look: 'tree', solid: true,
           lines: ['the trees here have no bark on the north side.', 'there is no north here.'] } as any,
@@ -1024,8 +1024,8 @@
     ]),
     onSolved: function (c) {
       c.markSolved('a1_hollow');
+      /* no forced text: the engine's solve hit and the unlocked trunk door are the feedback */
       if (NEU.save) { if (NEU.save.has('lance')) NEU.save.addCoins(45); else NEU.save.give('lance'); }
-      say(c, ['the roots at the north end let go. something was left in the dirt, wrapped in cloth.']);
     }
   });
 

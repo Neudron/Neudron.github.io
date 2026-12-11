@@ -931,23 +931,6 @@
       }), d);
     }
   };
-  skins.signfork = {
-    width: 0,
-    draw: function (g, e, d) {
-      blit(g, sprite('signfork', 34, 36, 17, 33, function (R, gg) {
-        shadowOval(R, gg, 0, 0, 7, 2, 0.45);
-        R(-1, -30, 3, 30, '#4A3424'); R(-1, -30, 1, 30, '#6A4A30');
-        /* the left arm: up, to the castle, fresh paint */
-        R(-15, -28, 14, 7, '#2B2014'); R(-14, -27, 12, 5, '#C8A86A'); R(-17, -26, 2, 3, '#2B2014'); R(-16, -25, 1, 1, '#C8A86A');
-        R(-12, -25, 8, 1, '#5A3A1A');
-        /* the right arm: the altar, weathered, hanging at an angle */
-        R(2, -20, 13, 6, '#2B2014'); R(3, -19, 11, 4, '#6A5440'); R(15, -18, 2, 3, '#2B2014');
-        R(4, -18, 3, 1, '#3A2A1A'); R(9, -17, 3, 1, '#3A2A1A');
-        R(6, -15, 6, 1, '#1E1612');
-        R(-3, -4, 7, 2, C.m1); R(1, -6, 1, 3, C.u3);
-      }), d);
-    }
-  };
   /* the barkless tree in a2 — pale on one side, the side there is no north on */
   skins.barktree = {
     width: 0,

@@ -21,7 +21,7 @@
     return key;
   }
   function markVisit(id) {
-    if (!id || !NEU.save) return;
+    if (!id || !NEU.save || NEU.save.flagged('visit:' + id)) return;
     NEU.save.flag('visit:' + id, 1);
   }
   function wrapGo(orig) {
@@ -39,7 +39,7 @@
     rooms = NEU.engine && NEU.engine.rooms;
     if (rooms && rooms.length) {
       for (i = 0; i < rooms.length; i++) {
-        if (rooms[i] === 'a_woods') continue; /* merged room: its three areas are the stops, as before the merge */
+        if (rooms[i] === 'a_woods' || rooms[i] === 'b_world') continue; /* merged rooms: their areas are the stops, as before the merge */
         if (NEU.save && NEU.save.flagged('visit:' + rooms[i])) out.push(rooms[i]);
       }
       return out;
@@ -273,6 +273,16 @@
         if (typeof orig !== 'function' || orig.__chair) continue;
         NEU.engine[names[i]] = wrapGo(orig);
       }
+    }
+    /* walking between areas of a merged room calls no go(); save.capture runs on every area change, so mark the area there */
+    if (NEU.save && NEU.save.capture && !NEU.save.capture.__chair) {
+      var capture = NEU.save.capture, marked: any = function () {
+        var r = capture.apply(NEU.save, arguments), w = NEU.engine && NEU.engine.where && NEU.engine.where();
+        markVisit(w && w.room);
+        return r;
+      };
+      marked.__chair = 1;
+      NEU.save.capture = marked;
     }
     if (NEU.snail && NEU.snail.open && !NEU.snail.open.__chair) {
       orig = NEU.snail.open;
