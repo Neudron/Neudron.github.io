@@ -11,7 +11,9 @@
 
   var K_VOL = 'opt_music';
   var K_MUTE = 'opt_mute';
-  var DEFAULT_VOL = 55;          /* out of 100 — present, not insistent */
+  var K_MASTER = 'opt_master';
+  var K_MUSICMUTE = 'opt_musicMute';
+  var DEFAULT_VOL = 100;         /* out of 100 — MAX by default */
   var PEAK = 0.20;               /* what 100 actually means at the bus  */
 
   var LOOK = 0.20;               /* seconds of notes scheduled ahead    */
@@ -156,11 +158,26 @@
   var actx = null, bus = null, duckG = null, noise = null;
   var armed = false, pending = null, failed = false;
 
+  function num(k, dflt) {
+    var v = NEU.save && NEU.save.flag ? NEU.save.flag(k) : null;
+    if (v === undefined || v === null || isNaN(v)) return dflt;
+    return Math.max(0, Math.min(100, +v));
+  }
   function vol() {
-    var v = NEU.save && NEU.save.flag ? NEU.save.flag(K_VOL) : null;
-    if (v === undefined || v === null || isNaN(v)) v = DEFAULT_VOL;
-    v = Math.max(0, Math.min(100, +v));
-    return NEU.save && NEU.save.flagged(K_MUTE) ? 0 : v;
+    /* master x music; either mute (or a zero slider) silences the bus */
+    if (NEU.save && (NEU.save.flagged(K_MUTE) || NEU.save.flagged(K_MUSICMUTE))) return 0;
+    return num(K_MASTER, 100) * num(K_VOL, DEFAULT_VOL) / 100;
+  }
+  function testTone() {
+    arm();
+    if (!actx || failed || !bus) return false;
+    try {
+      var t = actx.currentTime + 0.02;
+      tone(bus, 'triangle', freq(69), t, 0.16, 0.14, 0);
+      tone(bus, 'triangle', freq(73), t + 0.14, 0.16, 0.14, 0);
+      tone(bus, 'triangle', freq(76), t + 0.28, 0.22, 0.14, 0);
+      return true;
+    } catch (e) { return false; }
   }
 
   /* Ramp a param if the browser gives us one, set it if it does not.
@@ -576,6 +593,7 @@
     stop: function () { play(null); },
     duck: duck,
     setVolume: setVolume,
+    test: testTone,
     refresh: follow,
     get volume() { return vol(); },
     get track() { return curId; },

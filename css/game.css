@@ -153,9 +153,8 @@
 /* ── typewriter strips (NEU.glyph.type) ── the text is whole in the DOM;
    a stepped clip reveals it one letter-width at a time. */
 .dr-type { display: inline-block; }
-@media (prefers-reduced-motion: no-preference) {
-  html:not(.rm) .dr-type { animation: drType calc(var(--n) * 28ms) steps(var(--n)) both; }
-}
+html:not(.rm) .dr-type { animation: drType calc(var(--n) * 28ms) steps(var(--n)) both; }
+
 @keyframes drType { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 
 /* ── title plate: the drawn logo, and the soul that drops onto it ── */
@@ -168,10 +167,9 @@
   width: 16px; height: 16px; margin: 0 0 4px -8px; flex: none;
   background: url(../img/act4/deltarune/tvtime/soul.png) 0 0 / 200% 100%; image-rendering: pixelated;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .menu.is-intro .menu__drop { animation: drDrop .9s steps(9) both; }
-  .menu.is-intro .menu__logo { animation: drLand .9s steps(9) both; }
-}
+.menu.is-intro .menu__drop { animation: drDrop .9s steps(9) both; }
+.menu.is-intro .menu__logo { animation: drLand .9s steps(9) both; }
+
 @keyframes drDrop {
   0% { transform: translateY(-120px); } 45% { transform: translateY(0); }
   60% { transform: translateY(-16px); } 75% { transform: translateY(0); }
@@ -197,9 +195,8 @@
 .menu__win[data-mood="finalbreath"] .menu__h { color: var(--mood); font-size: 48px; line-height: 1; justify-content: center; }
 .menu__win[data-mood="finalbreath"] .menu__h::before, .menu__win[data-mood="finalbreath"] .menu__h::after { background: var(--mood); }
 .menu__win[data-mood="finalbreath"] .menu__file { color: var(--dr-rim); text-align: center; }
-@media (prefers-reduced-motion: no-preference) {
-  .menu__win[data-mood="finalbreath"] .menu__h { animation: drPulse 1.2s steps(6) infinite; }
-}
+.menu__win[data-mood="finalbreath"] .menu__h { animation: drPulse 1.2s steps(6) infinite; }
+
 
 /* ── difficulty personalities ─────────────────────────────────────
    Each tier gets its own colour, banner and motion in the detail panel,
@@ -248,10 +245,9 @@
 .menu__side[data-mood="easy"] .menu__banner b { letter-spacing: 0; }
 .menu__side[data-mood="finalbreath"] .menu__banner b { letter-spacing: 0; }
 .menu__side[data-mood="ultrakill"] .menu__banner b { text-shadow: 4px 0 #FFFF00, -4px 0 #4A3A5E; }
-@media (prefers-reduced-motion: no-preference) {
-  .menu__new { animation: drPop .3s steps(3) both; }
-  .menu__side[data-mood="bot"] .menu__banner b { animation: drBob 2.4s steps(6) infinite; }
-  .menu__side[data-mood="bot"] .menu__banner b::after { content: 'z'; display: inline-block; margin-left: 8px; font-size: 32px; animation: drZ 2.4s steps(6) infinite; }
+.menu__new { animation: drPop .3s steps(3) both; }
+.menu__side[data-mood="bot"] .menu__banner b { animation: drBob 2.4s steps(6) infinite; }
+.menu__side[data-mood="bot"] .menu__banner b::after { content: 'z'; display: inline-block; margin-left: 8px; font-size: 32px; animation: drZ 2.4s steps(6) infinite; }
 /* Bot lock (menu.js): while Easy is uncleared, four chains run from
    the Bot panel's corners to one padlock at their crossing. */
 .menu__side.is-botlocked { position: relative; }
@@ -261,19 +257,17 @@
 .botlock__pad svg { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
 .menu__tier.is-locked { color: var(--dr-off); }
 @keyframes botRattle { 0% { transform: translate(0, 0); } 50% { transform: translate(2px, -1px); } 100% { transform: translate(-2px, 1px); } }
-@media (prefers-reduced-motion: no-preference) {
-  .botlock.is-rattling .botlock__svg, .botlock.is-rattling .botlock__pad { animation: botRattle .18s steps(2) 3; }
-}
-  .menu__side[data-mood="easy"] .menu__banner b { animation: drBreathe 3.2s steps(8) infinite; }
-  .menu__side[data-mood="medium"] .menu__banner b { animation: drStamp .36s steps(3) both; }
-  .menu__side[data-mood="hard"] .menu__banner b { transform: skewX(-12deg); animation: drDash .4s steps(4) both, drJudder .5s steps(2) .4s infinite; }
-  .menu__side[data-mood="vhard"] .menu__banner b { animation: drThud .5s steps(5) both; }
-  .menu__side[data-mood="vhard"] { animation: drShake .3s steps(3) .45s; }
-  .menu__side[data-mood="ultrakill"] .menu__banner b { animation: drGlitch .5s steps(2) infinite; }
-  .menu__side[data-mood="finalbreath"] .menu__banner b { animation: drPulse 1.2s steps(6) infinite; }
-  .menu__side[data-mood="finalbreath"] .menu__banner b::before { animation: drSoulShake .5s steps(2) infinite; }
-  .menu__tier[data-i="5"]:focus::before, .menu__tier[data-i="6"]:focus::before { animation: drSoulShake .5s steps(2) infinite; }
-}
+html:not(.rm) .botlock.is-rattling .botlock__svg, html:not(.rm) .botlock.is-rattling .botlock__pad { animation: botRattle .18s steps(2) 3; }
+.menu__side[data-mood="easy"] .menu__banner b { animation: drBreathe 3.2s steps(8) infinite; }
+.menu__side[data-mood="medium"] .menu__banner b { animation: drStamp .36s steps(3) both; }
+.menu__side[data-mood="hard"] .menu__banner b { transform: skewX(-12deg); animation: drDash .4s steps(4) both, drJudder .5s steps(2) .4s infinite; }
+.menu__side[data-mood="vhard"] .menu__banner b { animation: drThud .5s steps(5) both; }
+.menu__side[data-mood="vhard"] { animation: drShake .3s steps(3) .45s; }
+.menu__side[data-mood="ultrakill"] .menu__banner b { animation: drGlitch .5s steps(2) infinite; }
+.menu__side[data-mood="finalbreath"] .menu__banner b { animation: drPulse 1.2s steps(6) infinite; }
+.menu__side[data-mood="finalbreath"] .menu__banner b::before { animation: drSoulShake .5s steps(2) infinite; }
+.menu__tier[data-i="5"]:focus::before, .menu__tier[data-i="6"]:focus::before { animation: drSoulShake .5s steps(2) infinite; }
+
 @keyframes drPop { 0% { transform: scale(0); } 66% { transform: scale(1.4); } 100% { transform: scale(1); } }
 @keyframes drBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
 @keyframes drZ { 0% { transform: translate(0, 0); opacity: 1; } 100% { transform: translate(12px, -16px); opacity: .2; } }
@@ -289,9 +283,8 @@
 
 /* ── typed rows: each stat line arrives in turn (statList's --n / --d) ── */
 .menu__stats li { position: relative; }
-@media (prefers-reduced-motion: no-preference) {
-  html:not(.rm) .menu__stats li { animation: drType calc(var(--n) * 14ms) steps(var(--n)) var(--d) both; }
-}
+html:not(.rm) .menu__stats li { animation: drType calc(var(--n) * 14ms) steps(var(--n)) var(--d) both; }
+
 /* ── Final Breath's lie, and her cuts through it ─────────────────────
    While lying the panel wears Easy's calm blue and shows Easy's numbers
    with cheerful tags. Each cut drops the lie away, stamps the real value
@@ -318,10 +311,9 @@
   content: ''; position: absolute; left: -12px; right: -12px; top: 50%; height: 2px; margin-top: -1px;
   background: rgba(255, 32, 32, .55); transform: rotate(-1.2deg); pointer-events: none;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .menu__side.is-lying .menu__banner b { animation: drBob 2.4s steps(6) infinite; }
-  .menu__side.is-broken[data-mood="finalbreath"] .menu__banner b { animation: drSlam .45s steps(4) both, drPulse 1.2s steps(6) .45s infinite; }
-}
+.menu__side.is-lying .menu__banner b { animation: drBob 2.4s steps(6) infinite; }
+.menu__side.is-broken[data-mood="finalbreath"] .menu__banner b { animation: drSlam .45s steps(4) both, drPulse 1.2s steps(6) .45s infinite; }
+
 @keyframes drFall { 0% { transform: none; opacity: 1; } 100% { transform: translate(24px, 18px) rotate(14deg); opacity: 0; } }
 @keyframes drMark { 0% { transform: scale(2.2) rotate(-6deg); } 100% { transform: none; } }
 @keyframes drSlam { 0% { transform: scale(2.6) rotate(-8deg); } 70% { transform: scale(.94) rotate(1deg); } 100% { transform: none; } }
@@ -418,9 +410,8 @@
   .menu .menu__act, .menu .menu__tier { min-height: 40px; padding: 0 24px; }
 }
 .menu.is-calm *, .menu.is-calm *::before, .menu.is-calm *::after { transition: none !important; animation: none !important; }
-@media (prefers-reduced-motion: reduce) {
-  .menu, .menu * { transition: none !important; animation: none !important; }
-}
+html.rm .menu, html.rm .menu * { transition: none !important; animation: none !important; }
+
 /* Child `font:` shorthands reset ligature settings; re-apply after them. */
 .menu * { font-variant-ligatures: none; font-feature-settings: "liga" 0, "dlig" 0; }
 /* Three save slots. The label wraps instead of clipping a long group or
@@ -516,9 +507,8 @@
 @keyframes shopkit-in { from { opacity: 0; } to { opacity: 1; } }
 .shop__row, .mage__row { position: relative; }
 .shop__tip, .shopkit__tip { pointer-events: none; }
-@media (prefers-reduced-motion: reduce) {
-  .shopkit__tip, .shopkit__test { transition: none !important; animation: none !important; }
-}
+html.rm .shopkit__tip, html.rm .shopkit__test { transition: none !important; animation: none !important; }
+
 
 /* ── free weapon practice room ────────────────────────────────── */
 .dummy {
@@ -545,9 +535,8 @@
 }
 .dummy__hit { border-color: var(--accent); background: #2A1E3A; }
 .dummy button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-@media (prefers-reduced-motion: reduce) {
-  .dummy, .dummy * { animation: none !important; transition: none !important; }
-}
+html.rm .dummy, html.rm .dummy * { animation: none !important; transition: none !important; }
+
 
 /* Merchant duel (js/act4/rhythm.js). One 2 px panel style; space stays
    reserved while hidden so the stage never shifts. */
@@ -859,13 +848,12 @@ html.rm .bh:not([hidden]), html.rm .dk:not([hidden]) { animation: none; }
 .craft__cell--ghost { box-shadow: inset 0 0 0 2px rgba(237,231,222,0.25); }
 
 /* calm motion: no bubbles, no steam, no bounce */
-@media (prefers-reduced-motion: reduce) {
-  .craft__brew::after { animation: none; }
-  .craft__steam::after { animation: none; }
-  .craft__backdrop-steam::after { animation: none; }
-  .craft__cell:hover { transform: none; transition: none; }
-  .craft__cell:focus-visible { transform: none; transition: none; }
-}
+html.rm .craft__brew::after { animation: none; }
+html.rm .craft__steam::after { animation: none; }
+html.rm .craft__backdrop-steam::after { animation: none; }
+html.rm .craft__cell:hover { transform: none; transition: none; }
+html.rm .craft__cell:focus-visible { transform: none; transition: none; }
+
 
 
 /* ── soup drink beat (inventory.js W1.2) ─────────────────────────
@@ -884,10 +872,9 @@ html.rm .bh:not([hidden]), html.rm .dk:not([hidden]) { animation: none; }
   box-shadow: 0 0 0 0 #fff, 6px -3px 0 0 #fff, -4px -6px 0 0 #fff;
   animation: inv-soup-steam 0.8s steps(4) both;
 }
-@media (prefers-reduced-motion: reduce) {
-  .inv__soup-drink img { animation: none; }
-  .inv__soup-drink::after { animation: none; display: none; }
-}
+html.rm .inv__soup-drink img { animation: none; }
+html.rm .inv__soup-drink::after { animation: none; display: none; }
+
 
 
 /* ── crack: liquid chrome, arrow hint, red portal (WO W1.3) ──────
@@ -953,11 +940,10 @@ html.rm .bh:not([hidden]), html.rm .dk:not([hidden]) { animation: none; }
 }
 
 /* calm motion: static chrome, no sweep/bob/pulse */
-@media (prefers-reduced-motion: reduce) {
-  html.rm #crack .crack__glow, html.rm #crack .crack__portal { animation: none; }
-  #panel #crack.is-portal { animation: none; }
-  .crack-hint { animation: none; }
-}
+html.rm.rm #crack .crack__glow, html.rm.rm #crack .crack__portal { animation: none; }
+html.rm #panel #crack.is-portal { animation: none; }
+html.rm .crack-hint { animation: none; }
+
 
 
 /* ── Settings, in the DR panel kit ────────────────────────────────
@@ -1040,10 +1026,10 @@ html.rm .bh:not([hidden]), html.rm .dk:not([hidden]) { animation: none; }
 .sett__row:first-child { border-top: 0; }
 .sett__row:focus-within .sett__lbl, .sett__row.is-focused .sett__lbl { color: var(--dr-sel); }
 .sett__lbl { font: 400 16px/1.4 var(--font, monospace); color: var(--dr-rim); }
-/* the hint moves to the strip under the window; it stays in the label for screen readers */
+/* every option shows what it does, right under its label */
 .sett__lbl small {
-  position: absolute; width: 1px; height: 1px; overflow: hidden;
-  clip-path: inset(50%); white-space: nowrap; font-size: 16px;
+  display: block; margin-top: 2px; color: var(--dr-hint);
+  font-size: 16px; line-height: 1.4; white-space: normal;
 }
 .sett__lbl small.sett__fx { color: var(--dr-sel); }
 .sett__dots { flex: 1 1 auto; height: 1px; margin: 0 8px; border-bottom: 2px dotted var(--dr-line); }
@@ -1278,7 +1264,8 @@ html.rm .tphud.is-dock .tphud__hprow { transition: none; }
 @keyframes tphudBotHue { from { background-position: 0 50%; } to { background-position: 200% 50%; } }
 @keyframes tphudBotSway { 0%, 100% { transform: rotateY(-38deg) rotateX(10deg); } 50% { transform: rotateY(38deg) rotateX(-10deg); } }
 html.rm .tphud.is-dock .tphud__tier[data-tier="bot"] { animation: none; transform: none; }
-@media (prefers-reduced-motion: reduce) { .tphud.is-dock .tphud__tier[data-tier="bot"] { animation: none; transform: none; } }
+html.rm .tphud.is-dock .tphud__tier[data-tier="bot"] { animation: none; transform: none; }
+
 @keyframes tphudHurt { 0%, 100% { transform: translate(0, 0); } 25% { transform: translate(-4px, 0); } 75% { transform: translate(4px, 0); } }
 /* Phone: one column, the stats as a row, a shorter list, so the whole menu
    including the description fits the phone screen without a scroll. */
@@ -1295,11 +1282,10 @@ html.rm .tphud.is-dock .tphud__tier[data-tier="bot"] { animation: none; transfor
   .tphud { gap: 8px; padding: 4px 8px; bottom: 8px; }
   .tphud__bar { width: 96px; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .inv, .inv *, .inv *::before, .inv *::after { animation: none !important; transition: none !important; }
-  .tphud__fill { transition: none !important; }
-  .tphud__hp { animation: none !important; }
-}
+html.rm .inv, html.rm .inv *, html.rm .inv *::before, html.rm .inv *::after { animation: none !important; transition: none !important; }
+html.rm .tphud__fill { transition: none !important; }
+html.rm .tphud__hp { animation: none !important; }
+
 html.rm .inv, html.rm .inv *, html.rm .inv *::before, html.rm .inv *::after { animation: none !important; transition: none !important; }
 html.rm .tphud__hp { animation: none !important; }
 
@@ -1401,9 +1387,8 @@ html.rm .tphud__hp { animation: none !important; }
   .mage__menu { flex: 1 1 auto; padding: 8px; }
   .mage__warnBig { font-size: 48px; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .mage, .mage * { animation: none !important; transition: none !important; }
-}
+html.rm .mage, html.rm .mage * { animation: none !important; transition: none !important; }
+
 
 /* The stall (js/act4/shop.js). The base .shop rules live in style.css; this block
    lays the window out as an Undertale shop: title bar, the scene with the merchant
@@ -1443,16 +1428,14 @@ html.rm .tphud__hp { animation: none !important; }
   .shop__keys { display: block; }
 }
 @media (pointer: coarse) { .shop__win { max-height: none; } }
-@media (prefers-reduced-motion: reduce) {
-  .shop *, .shop *::before, .shop *::after { animation: none !important; transition: none !important; }
-}
+html.rm .shop *, html.rm .shop *::before, html.rm .shop *::after { animation: none !important; transition: none !important; }
+
 
 /* Card duel (js/act4/cards.js). The picture is the canvas; this only
    parks the overlay. Motion lives in the draw, and stops with the media query. */
 .cards[hidden] { display: none !important; }
-@media (prefers-reduced-motion: reduce) {
-  .cards, .cards * { animation: none !important; transition: none !important; }
-}
+html.rm .cards, html.rm .cards * { animation: none !important; transition: none !important; }
+
 
 /* Exo Mechs (js/act4/boss-exo.js). z 76, under .tbox. */
 .exo {
@@ -1490,9 +1473,8 @@ html.rm .tphud__hp { animation: none !important; }
   position: absolute; right: 16px; bottom: 16px; margin: 0;
   font: 400 16px/1.25 var(--font, monospace);
 }
-@media (prefers-reduced-motion: reduce) {
-  .exo, .exo * { animation: none !important; transition: none !important; }
-}
+html.rm .exo, html.rm .exo * { animation: none !important; transition: none !important; }
+
 
 /* Merchant stall after the rap (rhythm.js). Sits inside #fnf, under .tbox. */
 .fnf__stall {
@@ -1510,9 +1492,8 @@ html.rm .tphud__hp { animation: none !important; }
 }
 .fnf__stall button.is-sel { color: #ff0; }
 .fnf__stall button.is-sel::before { content: '\2665'; position: absolute; left: 8px; top: 0; color: #f00; }
-@media (prefers-reduced-motion: reduce) {
-  .fnf, .fnf * { animation: none !important; transition: none !important; }
-}
+html.rm .fnf, html.rm .fnf * { animation: none !important; transition: none !important; }
+
 
 /* Painter lightning (rooms-p.js). Under .tbox (96). */
 .bolt {
@@ -1524,9 +1505,8 @@ html.rm .tphud__hp { animation: none !important; }
   display: block; width: 100%; height: 100%;
   image-rendering: pixelated;
 }
-@media (prefers-reduced-motion: reduce) {
-  .bolt, .bolt * { animation: none !important; transition: none !important; }
-}
+html.rm .bolt, html.rm .bolt * { animation: none !important; transition: none !important; }
+
 
 /* Minecart (js/act4/cart.js). Under .tbox (96). */
 .cart { position: fixed; inset: 0; z-index: 76; background: #140e0a; }
@@ -1536,9 +1516,8 @@ html.rm .tphud__hp { animation: none !important; }
   position: absolute; left: 16px; bottom: 16px; margin: 0; color: #f0d8a8;
   font: 400 16px/1.25 "Pixelify Sans", monospace;
 }
-@media (prefers-reduced-motion: reduce) {
-  .cart, .cart * { animation: none !important; transition: none !important; }
-}
+html.rm .cart, html.rm .cart * { animation: none !important; transition: none !important; }
+
 
 /* Elevator (js/act4/elevator.js). Under .tbox (96), over the cart. */
 .elv { position: fixed; inset: 0; z-index: 77; background: #14110e; }
@@ -1561,9 +1540,8 @@ html.rm .tphud__hp { animation: none !important; }
   background: #2a241c; border: 4px solid #8a7a62; cursor: pointer;
   font: 400 32px/1 "Pixelify Sans", monospace;
 }
-@media (prefers-reduced-motion: reduce) {
-  .elv, .elv * { animation: none !important; transition: none !important; }
-}
+html.rm .elv, html.rm .elv * { animation: none !important; transition: none !important; }
+
 
 /* Draedon (js/act4/boss-draedon.js). z 76, under .tbox. */
 .draedon {
@@ -1594,9 +1572,8 @@ html.rm .tphud__hp { animation: none !important; }
   position: absolute; left: 16px; bottom: 16px; margin: 0;
   font: 400 16px/1.25 var(--font, monospace);
 }
-@media (prefers-reduced-motion: reduce) {
-  .draedon, .draedon * { animation: none !important; transition: none !important; }
-}
+html.rm .draedon, html.rm .draedon * { animation: none !important; transition: none !important; }
+
 
 /* Snail station (js/act4/snail.js). Under .tbox (96). */
 .snail { position: fixed; inset: 0; z-index: 76; background: #1a120c; }
@@ -1613,9 +1590,8 @@ html.rm .tphud__hp { animation: none !important; }
   position: absolute; left: 16px; bottom: 16px; margin: 0; color: #f0d8a8;
   font: 400 16px/1.25 "Pixelify Sans", monospace;
 }
-@media (prefers-reduced-motion: reduce) {
-  .snail, .snail * { animation: none !important; transition: none !important; }
-}
+html.rm .snail, html.rm .snail * { animation: none !important; transition: none !important; }
+
 
 /* Desk note (js/act4/note.js). Centred, under .tbox (96). */
 .note {
@@ -1628,9 +1604,8 @@ html.rm .tphud__hp { animation: none !important; }
   margin: 0; padding: 0 16px 16px; color: #e4d8c0;
   font: 400 16px/1.25 "Pixelify Sans", monospace;
 }
-@media (prefers-reduced-motion: reduce) {
-  .note, .note * { animation: none !important; transition: none !important; }
-}
+html.rm .note, html.rm .note * { animation: none !important; transition: none !important; }
+
 
 /* Village lockdown (js/act4/chase.js). Under .tbox (96). */
 #sAlarm.s-alarm {
@@ -1642,9 +1617,8 @@ html.rm .tphud__hp { animation: none !important; }
   from { opacity: 1; }
   to { opacity: 0.15; }
 }
-@media (prefers-reduced-motion: reduce) {
-  #sAlarm.s-alarm { animation: none; opacity: 0.85; }
-}
+html.rm #sAlarm.s-alarm { animation: none; opacity: 0.85; }
+
 
 /* Supreme finale (js/act4/finale.js). Under .tbox (96). */
 .finale { position: fixed; inset: 0; z-index: 76; background: #07060c; }
@@ -1655,9 +1629,8 @@ html.rm .tphud__hp { animation: none !important; }
   text-align: center; color: #e8d4ff; pointer-events: none;
   font: 400 64px/1 "Pixelify Sans", monospace;
 }
-@media (prefers-reduced-motion: reduce) {
-  .finale, .finale * { animation: none !important; transition: none !important; }
-}
+html.rm .finale, html.rm .finale * { animation: none !important; transition: none !important; }
+
 
 /* Flying chair (js/act4/chair.js). Replaces the snail menu. Under .tbox (96). */
 .chair { position: fixed; inset: 0; z-index: 76; background: #120818; }
@@ -1673,9 +1646,8 @@ html.rm .tphud__hp { animation: none !important; }
   position: absolute; left: 16px; bottom: 16px; margin: 0; color: #e8d4ff;
   font: 400 16px/1.25 "Pixelify Sans", monospace;
 }
-@media (prefers-reduced-motion: reduce) {
-  .chair, .chair * { animation: none !important; transition: none !important; }
-}
+html.rm .chair, html.rm .chair * { animation: none !important; transition: none !important; }
+
 
 /* Photograph (js/act4/photo.js). Centred, under .tbox (96). */
 .photo {
@@ -1689,9 +1661,8 @@ html.rm .tphud__hp { animation: none !important; }
   font: 400 16px/1.25 "Pixelify Sans", monospace;
 }
 .photo__mark { color: #E8404A; }
-@media (prefers-reduced-motion: reduce) {
-  .photo, .photo * { animation: none !important; transition: none !important; }
-}
+html.rm .photo, html.rm .photo * { animation: none !important; transition: none !important; }
+
 
 
 /* ── W10: the rift and the sky arrival are fullscreen fixed layers.
@@ -1765,9 +1736,8 @@ html.rm .tphud__hp { animation: none !important; }
   opacity: 0; transition: opacity .3s; pointer-events: none;
 }
 .crack-sky__cap.is-on { opacity: 1; }
-@media (prefers-reduced-motion: reduce) {
-  .crack-sky__cap { transition: none; }
-}
+html.rm .crack-sky__cap { transition: none; }
+
 /* D1 hand-off: --fx/--fy are the d0 spawn's screen point (hero feet), set by crack.js from NEU.plat.spawnScreen; feet sit at (40, 88) in the 80x96 hero box */
 .crack-sky { --fx: calc(50vw - 24px); --fy: 240px; }
 .crack-sky__ground { top: var(--fy); }
@@ -1790,7 +1760,8 @@ html.rm .tphud__hp { animation: none !important; }
 .tv.is-cracking::after { content: ''; position: absolute; left: 8px; top: 7px; width: 68px; height: 48px; pointer-events: none; background: linear-gradient(35deg, transparent 47%, #dce8ff 48%, #dce8ff 50%, transparent 51%), linear-gradient(135deg, transparent 47%, #dce8ff 48%, #dce8ff 50%, transparent 51%); transform-origin: center; animation: tv-crack 1.7s steps(6, end) both; }
 .tv.is-static::after { background: repeating-linear-gradient(0deg, #dce8ff 0 2px, #111321 2px 4px); opacity: .65; }
 @keyframes tv-crack { from { transform: scale(.1); } to { transform: scale(1); } }
-@media (prefers-reduced-motion: reduce) { .tv.is-cracking::after { animation: none; } }
+html.rm .tv.is-cracking::after { animation: none; }
+
 
 .tv.is-cracking img { transform: none; }
 
@@ -1946,8 +1917,8 @@ html.text-lg, html.text-xl { --console-w: min(300px, calc(40vw / var(--cz))); }
 /* the pause shrinks the room into the strip beside the panel: blank the page under it (just below .eng's 70) */
 body:has(> .menu.is-console:not([hidden]))::before { content: ''; position: fixed; inset: 0; z-index: 69; background: #050507; }
 /* settings: centred, fixed height so switching category does not resize it; the pane scrolls */
-.sett { z-index: 94; inset: 0; margin: auto; width: min(520px, calc((100vw - 32px) / var(--cz)));
-  height: min(560px, calc((100dvh - 48px) / var(--cz))); }
+.sett { z-index: 94; inset: 0; margin: auto; width: min(440px, calc((100vw - 32px) / var(--cz)));
+  height: min(500px, calc((100dvh - 48px) / var(--cz))); }
 #confirmExit.dr-ask { z-index: 95; }
 .menu.is-under { visibility: hidden; }
 .menu.is-console .menu__head, .menu.is-console .menu__desc, .menu.is-console .menu__keys,
@@ -2007,9 +1978,7 @@ body:has(#confirmExit) .menu.is-console { visibility: hidden; }
   background: rgba(255, 255, 255, 0.03); text-align: left; padding: 0 16px; height: 44px; color: var(--console-ink); }
 #confirmExit .dr-ask__opt[aria-pressed="true"] { background: rgba(255, 255, 255, 0.12); color: #fff; outline: 2px solid #fff; outline-offset: -4px; }
 #confirmExit .dr-ask__soul { display: none; }
-@media (prefers-reduced-motion: no-preference) {
-  html:not(.is-calm) .menu.is-console:not(.is-calm) .console-panel::after { animation: console-in .16s steps(4) both; }
-}
+html:not(.rm):not(.neu-console-still) .menu.is-console:not(.is-calm) .console-panel::after { animation: console-in .16s steps(4) both; }
 @keyframes console-in { from { opacity: 0; transform: translateX(-24px); } to { opacity: 1; transform: none; } }
 .sett__note:empty { display: none; }
 

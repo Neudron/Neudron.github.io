@@ -162,6 +162,7 @@
         master.connect(ctx.destination);
       }
       if (ctx.state === 'suspended') ctx.resume();
+      master.gain.value = 0.35 * chanLvl();
       return ctx;
     }
 
@@ -180,7 +181,17 @@
        The absence of any low end is what makes it read as "broken". */
     /* the Sound switch (settings.js); read when the sound plays, because
        this file loads before settings.js does */
-    function hushed() { return !!(NEU.settings && NEU.settings.muted); }
+    function hushed() {
+      /* page sounds ride the SFX channel: master x sfx, either mute silences */
+      if (NEU.settings && NEU.settings.muted) return true;
+      if (NEU.settings && NEU.settings.gain) return NEU.settings.gain('sfx') <= 0;
+      if (NEU.save && NEU.save.flagged && NEU.save.flagged('opt_sfxMute')) return true;
+      return false;
+    }
+    function chanLvl() {
+      if (NEU.settings && NEU.settings.gain) return NEU.settings.gain('sfx');
+      return 1;
+    }
 
     function dud() {
       if (hushed() || !wake()) return;

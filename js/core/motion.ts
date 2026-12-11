@@ -43,8 +43,8 @@
   }
 
   var st = load();
-  if (!/^(auto|full|reduced)$/.test(st.m)) st.m = 'auto';
-  if (!/^(auto|full|reduced)$/.test(st.f)) st.f = 'auto';
+  if (!/^(auto|full|reduced)$/.test(st.m)) st.m = 'full';   /* unset = full: animations ON by default; calm is opt-in */
+  if (!/^(auto|full|reduced)$/.test(st.f)) st.f = 'full';
 
   var subs = [];
 

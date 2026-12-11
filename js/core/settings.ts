@@ -51,6 +51,13 @@
   var K_PARTCAP = 'opt_particleCap';/* active-particle ceiling, default 500 */
   var K_BOSSIND = 'bossIndicators'; /* boolean, default ON: false hides boss telegraph indicators. Unset = on */
   var K_DEBUG = 'opt_debugger';     /* default OFF: records the bounded debug log below */
+  var K_MASTER = 'opt_master';      /* 0..100, default 100 (MAX) */
+  var K_SFX = 'opt_sfx';            /* 0..100, default 100 (MAX) */
+  var K_UI = 'opt_ui';              /* 0..100, default 100 (MAX) */
+  var K_MUSICMUTE = 'opt_musicMute';/* per-channel mutes; level kept */
+  var K_SFXMUTE = 'opt_sfxMute';
+  var K_UIMUTE = 'opt_uiMute';
+  var K_CONSOLE = 'opt_consoleAnim';/* unset = ON; 0 = panels static (nausea option) */
 
   var M = NEU.motion || {
     reduced: function () { return false; }, calmFlash: function () { return false; },
@@ -93,6 +100,22 @@
     return v === undefined || v === null ? true : !!v;
   }
 
+  function consoleAnim() {
+    var v = NEU.save && NEU.save.data && NEU.save.data.flags ? NEU.save.data.flags[K_CONSOLE] : undefined;
+    return v === undefined || v === null ? true : !!v;
+  }
+
+  /* Channel gain: master x channel, 0 if either mute is on. Read live
+     by sans.js / music.js / main.js so sliders move sound at once. */
+  function chanGain(kind) {
+    if (state(K_MUTE)) return 0;
+    var m = num(K_MASTER, 100) / 100;
+    if (!m) return 0;
+    if (kind === 'music') return state(K_MUSICMUTE) ? 0 : m * num(K_MUSIC, 100) / 100;
+    if (kind === 'ui') return state(K_UIMUTE) ? 0 : m * num(K_UI, 100) / 100;
+    return state(K_SFXMUTE) ? 0 : m * num(K_SFX, 100) / 100;
+  }
+
   function shakePct() {
     var v = num(K_SHAKEPCT, NaN);
     if (isNaN(v)) v = state(K_SHAKE) ? 0 : 100;   /* old saves: the switch */
@@ -115,13 +138,14 @@
       /* One budget, one flash rate, one intensity. The save file owns the
          values; juice holds only the live copies it reads each effect. */
       if (NEU.juice.setParticleCap) NEU.juice.setParticleCap(num(K_PARTCAP, 500));
-      if (NEU.juice.setOverlayIntensity) NEU.juice.setOverlayIntensity(num(K_OVERLAY, 50) / 100);
+      if (NEU.juice.setOverlayIntensity) NEU.juice.setOverlayIntensity(num(K_OVERLAY, 100) / 100);
       if (NEU.juice.setPhotosensitive) NEU.juice.setPhotosensitive(state(K_PHOTOSENS));
     }
     debugOn(state(K_DEBUG));
     document.documentElement.classList.toggle('text-lg', textSize() === 125);
     document.documentElement.classList.toggle('text-xl', textSize() === 150);
     document.documentElement.classList.toggle('neu-hints-off', !hints());
+    document.documentElement.classList.toggle('neu-console-still', !consoleAnim());
     /* Music reads the flag itself. Sound effects (sans.js) read this
        attribute, so they need no import from this file. */
     document.documentElement.dataset.muted = state(K_MUTE) ? '1' : '';
@@ -537,12 +561,16 @@
     apply(); refresh();
   }
   function defaults() {
-    M.set('auto', 'auto');
+    M.set('full', 'full');   /* MAX: full motion + full flashing by default */
     if (NEU.save) {
       NEU.save.flag(K_SHAKEPCT, 100); NEU.save.flag(K_SHAKE, 0); NEU.save.flag(K_STOP, 0);
       NEU.save.flag(K_PART, 0); NEU.save.flag(K_TEXT, 0); NEU.save.flag(K_TEXTSIZE, 100); NEU.save.flag(K_RELAX, 0);
       NEU.save.flag(K_HINTS, 1);
-      NEU.save.flag(K_PHOTOSENS, 0); NEU.save.flag(K_PARTCAP, 500); NEU.save.flag(K_OVERLAY, 50);
+      NEU.save.flag(K_PHOTOSENS, 0); NEU.save.flag(K_PARTCAP, 500); NEU.save.flag(K_OVERLAY, 100);
+      NEU.save.flag(K_MASTER, 100); NEU.save.flag(K_SFX, 100); NEU.save.flag(K_UI, 100);
+      NEU.save.flag(K_MUSIC, 100); NEU.save.flag(K_MUTE, 0);
+      NEU.save.flag(K_MUSICMUTE, 0); NEU.save.flag(K_SFXMUTE, 0); NEU.save.flag(K_UIMUTE, 0);
+      NEU.save.flag(K_CONSOLE, 1);
       NEU.save.flag(K_BOSSIND, true); NEU.save.flag(K_DEBUG, 0);
     }
     apply(); refresh();
@@ -585,6 +613,10 @@
       l.className = 'sett__lbl';
       if (NEU.glyph) NEU.glyph.put(l, r.def && r.label !== '???' ? KEY_GLYPH[r.def] : 'key', r.label);
       else l.textContent = r.label;
+      var kd = document.createElement('small');
+      kd.textContent = r.fixed ? 'fixed key — cannot be rebound.' :
+        'click, then press a key. conflicts swap places.';
+      l.appendChild(kd);
       line.appendChild(l);
 
       var dots = document.createElement('span');
@@ -766,12 +798,12 @@
     pConfig.appendChild(ask);
 
     pConfig.appendChild(seg('settMotion', 'motion',
-        'calm keeps things still unless you move them. the game works either way.',
+        'full (default): every animation on. calm keeps things still unless you move them. device follows your system setting. the game works either way.',
         [['auto', 'device'], ['full', 'full'], ['reduced', 'calm']],
         function () { return M.pref; },
         function (v) { M.set(v, null); refresh(); }));
     pConfig.appendChild(seg('settFlashing', 'flashing',
-        'calm dims impacts instead of flashing the screen white.',
+        'full (default): impacts flash at full strength. calm dims impacts instead of flashing the screen white.',
         [['auto', 'match motion'], ['full', 'full'], ['reduced', 'calm']],
         function () { return M.flashPref; },
         function (v) { M.set(null, v); refresh(); }));
@@ -809,6 +841,9 @@
     var dbgLbl = document.createElement('span');
     dbgLbl.className = 'sett__lbl';
     dbgLbl.textContent = 'debug report';
+    var dbgD = document.createElement('small');
+    dbgD.textContent = 'copy or download the captured event log for a bug report.';
+    dbgLbl.appendChild(dbgD);
     var dbgSm = document.createElement('small');
     dbgSm.id = 'settDebugNote';
     dbgSm.setAttribute('aria-live', 'polite');
@@ -849,6 +884,9 @@
     var resetLbl = document.createElement('span');
     resetLbl.className = 'sett__lbl';
     resetLbl.textContent = 'reset all keybinds';
+    var resetD = document.createElement('small');
+    resetD.textContent = 'every rebound key goes back to its default.';
+    resetLbl.appendChild(resetD);
     var resetDots = document.createElement('span');
     resetDots.className = 'sett__dots';
     var kr = document.createElement('button');
@@ -866,20 +904,84 @@
 
     /* 3. Sound pane */
     var pSound = panes.sound;
-    pSound.appendChild(row('settSound', 'sound',
-        'all sound. m turns it on and off from anywhere.', function (on) {
+    /* Full mixer, Valorant-style: master / music / sfx / ui, each with
+       its own level, its own mute (level kept), and a test button.
+       Every value persists in the save file (opt_* flags). */
+    function chanSlider(id, label, hint, key, after) {
+      return slider(id, label, hint,
+        function () { return num(key, 100); },
+        function (v) {
+          if (NEU.save) NEU.save.flag(key, v);
+          if (after) after(v);
+          if (NEU.music) NEU.music.refresh();
+        });
+    }
+    function chanMute(id, label, hint, muteKey) {
+      return row(id, label, hint, function (on) {
+        if (NEU.save) NEU.save.flag(muteKey, on ? 0 : 1);
+        if (NEU.music) NEU.music.refresh();
+        apply();
+      });
+    }
+    function testRow(label, hint, fn) {
+      var r = document.createElement('div');
+      r.className = 'sett__row';
+      var l = document.createElement('span');
+      l.className = 'sett__lbl';
+      l.textContent = label;
+      var s = document.createElement('small');
+      s.textContent = hint;
+      l.appendChild(s);
+      var dots = document.createElement('span');
+      dots.className = 'sett__dots';
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'sett__act';
+      b.textContent = 'test';
+      b.setAttribute('aria-label', 'test ' + label);
+      b.addEventListener('click', function () { fn(); });
+      r.appendChild(l); r.appendChild(dots); r.appendChild(b);
+      return r;
+    }
+    pSound.appendChild(chanSlider('settMaster', 'master volume',
+        'scales every sound below. zero is silence everywhere. m mutes from anywhere.',
+        K_MASTER, null));
+    pSound.appendChild(row('settSound', 'master sound on',
+        'all sound on or off. m turns it on and off from anywhere; levels are kept.', function (on) {
       mute(!on);
     }));
-    pSound.appendChild(slider('settMusic', 'music',
+    pSound.appendChild(chanSlider('settMusic', 'music volume',
         'the soundtrack. drag to zero for silence.',
-        function () { return num(K_MUSIC, 55); },
-        function (v) {
-          if (NEU.music) NEU.music.setVolume(v);
-          else if (NEU.save) NEU.save.flag(K_MUSIC, v);
-        }));
+        K_MUSIC, null));
+    pSound.appendChild(chanMute('settMusicMute', 'music on',
+        'mute only the soundtrack; the slider level is kept.', K_MUSICMUTE));
+    pSound.appendChild(testRow('music', 'plays a short test tone through the music channel.', function () {
+      if (NEU.music && NEU.music.test) NEU.music.test();
+    }));
+    pSound.appendChild(chanSlider('settSfx', 'effects (sfx) volume',
+        'hits, doors, text blips and world sounds.',
+        K_SFX, null));
+    pSound.appendChild(chanMute('settSfxMute', 'effects on',
+        'mute only effects; the slider level is kept.', K_SFXMUTE));
+    pSound.appendChild(testRow('effects', 'plays a snap through the effects channel.', function () {
+      if (NEU.sfx && NEU.sfx.snap) NEU.sfx.snap();
+    }));
+    pSound.appendChild(chanSlider('settUi', 'ui volume',
+        'menu hover and press ticks, settings clicks.',
+        K_UI, null));
+    pSound.appendChild(chanMute('settUiMute', 'ui sound on',
+        'mute only menu ticks; the slider level is kept.', K_UIMUTE));
+    pSound.appendChild(testRow('ui', 'plays a press tick through the ui channel.', function () {
+      if (NEU.sfx && NEU.sfx.ui) NEU.sfx.ui('press');
+    }));
 
     /* 4. Display pane */
     var pDisplay = panes.display;
+    pDisplay.appendChild(row('settConsoleAnim', 'console background animation',
+        'the pause and settings panels slide in over the game. off keeps them perfectly still — pick this if panel movement makes you queasy.', function (on) {
+      if (NEU.save) NEU.save.flag(K_CONSOLE, on ? 1 : 0);
+      apply();
+    }));
     pDisplay.appendChild(seg('settTextSize', 'text size', 'zooms the whole page',
         [['100', '100%'], ['125', '125%'], ['150', '150%']],
         function () { return String(textSize()); },
@@ -889,8 +991,8 @@
           apply();
         }));
     pDisplay.appendChild(slider('settOverlay', 'visual overlay',
-        'full-screen flashes. drag to zero for none; middle is normal.',
-        function () { return num(K_OVERLAY, 50); },
+        'full-screen flashes. drag to zero for none; 100% is full strength (default).',
+        function () { return num(K_OVERLAY, 100); },
         function (v) { if (NEU.save) NEU.save.flag(K_OVERLAY, v); apply(); }));
 
     /* 5. Accessibility pane */
@@ -901,7 +1003,8 @@
     st.textContent = deviceLine();
     pA11y.appendChild(st);
 
-    pA11y.appendChild(row('settHints', 'show hints', '', function (on) { set(K_HINTS, on); }));
+    pA11y.appendChild(row('settHints', 'show hints',
+        'on: words and labels everywhere. off: compact icons only, shorter text.', function (on) { set(K_HINTS, on); }));
     pA11y.appendChild(row('settPhotosens', 'photosensitivity',
         'flashes capped at three a second, no screen shake, no afterimages. warnings stay.',
         function (on) { set(K_PHOTOSENS, on); }));
@@ -943,14 +1046,16 @@
     panes.config.appendChild(slots);
     tabReset('sound', function () {
       mute(false);
-      if (NEU.music) NEU.music.setVolume(55); else flags({ opt_music: 55 });
+      flags({ opt_master: 100, opt_sfx: 100, opt_ui: 100, opt_musicMute: 0, opt_sfxMute: 0, opt_uiMute: 0 });
+      if (NEU.music) NEU.music.setVolume(100); else flags({ opt_music: 100 });
+      if (NEU.music) NEU.music.refresh();
     });
     tabReset('display', function () {
       var o = {}; o[K_SHAKEPCT] = 100; o[K_SHAKE] = 0; o[K_STOP] = 0; o[K_PART] = 0;
-      o[K_TEXTSIZE] = 100; o[K_TEXT] = 0; flags(o); M.set('auto', 'auto');
+      o[K_TEXTSIZE] = 100; o[K_TEXT] = 0; o[K_CONSOLE] = 1; flags(o); M.set('full', 'full');
     });
     tabReset('accessibility', function () {
-      var o = {}; o[K_RELAX] = 0; o[K_PHOTOSENS] = 0; o[K_PARTCAP] = 500; o[K_OVERLAY] = 50; o[K_HINTS] = 1; flags(o);
+      var o = {}; o[K_RELAX] = 0; o[K_PHOTOSENS] = 0; o[K_PARTCAP] = 500; o[K_OVERLAY] = 100; o[K_HINTS] = 1; flags(o);
     });
 
     twoPane.appendChild(catsNav);
@@ -1004,7 +1109,9 @@
     btn.id = 'settBtn';
     btn.className = 'sett__btn';
     btn.type = 'button';
-    btn.textContent = 'settings';   /* a word, not an icon: the menus read as text */
+    btn.setAttribute('aria-label', 'settings');
+    btn.title = 'settings';
+    btn.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path fill="currentColor" d="M19.4 13a7.5 7.5 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.6 7.6 0 0 0-1.7-1L14.9 3H9.1L8.7 6a7.6 7.6 0 0 0-1.7 1l-2.4-1-2 3.4L4.6 11a7.5 7.5 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.6 7.6 0 0 0 1.7 1l.4 3h5.8l.4-3a7.6 7.6 0 0 0 1.7-1l2.4 1 2-3.4-2-1.6zM12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7z"/></svg>';
     btn.addEventListener('click', function () { open_ ? close() : open(); });
     document.body.appendChild(btn);
   }
@@ -1023,6 +1130,10 @@
       ['settPhotosens', state(K_PHOTOSENS)],
       ['settRelaxed', state(K_RELAX)],
       ['settBossInd', bossInd()],
+      ['settMusicMute', !state(K_MUSICMUTE)],
+      ['settSfxMute', !state(K_SFXMUTE)],
+      ['settUiMute', !state(K_UIMUTE)],
+      ['settConsoleAnim', consoleAnim()],
       ['settDebug', state(K_DEBUG)]
     ];
     for (var i = 0; i < rows.length; i++) {
@@ -1033,7 +1144,11 @@
       }
     }
     var m = document.getElementById('settMusic');
-    if (m) m.value = String(num(K_MUSIC, 55));
+    if (m) m.value = String(num(K_MUSIC, 100));
+    [['settMaster', K_MASTER], ['settSfx', K_SFX], ['settUi', K_UI]].forEach(function (pair) {
+      var el2 = document.getElementById(pair[0]);
+      if (el2) el2.value = String(num(pair[1], 100));
+    });
     var sk = document.getElementById('settShake');
     if (sk) {
       sk.value = String(shakePct());
@@ -1041,7 +1156,7 @@
     }
     var ov = document.getElementById('settOverlay');
     if (ov) {
-      ov.value = String(num(K_OVERLAY, 50));
+      ov.value = String(num(K_OVERLAY, 100));
       ov.setAttribute('aria-valuetext', +ov.value === 0 ? 'off' : ov.value + '%');
     }
     var dv = document.getElementById('settDevice');
@@ -1258,112 +1373,11 @@
     }
   }, true);
 
-  /* ── notes: tell people what is on, and how to change it ─────────
-     Games put the warning up front (Xbox Accessibility Guidelines
-     118, Playdate's reduce-flashing note), but a modal before the
-     page is a wall. These are small, polite and non-blocking
-     (role=status), shown once each, and every one has the fix as a
-     button, not as instructions. */
-  var note = null;
-  function hideNote() {
-    if (!note) return;
-    var onHide = note.__onHide;
-    if (note.__tuckObs) note.__tuckObs.disconnect();
-    note.remove(); note = null;
-    /* Dismissing a held warning releases the game. Runs after the note is
-       gone, so a callback that reopens settings never re-tucks this node. */
-    if (onHide) onHide();
-  }
-  function tuckNote() {
-    if (!note) return;
-    var tb = document.getElementById('tbox');
-    if (!tb || tb.hidden) { note.style.bottom = '24px'; return; }
-    note.style.bottom = Math.max(24, Math.round(innerHeight - tb.getBoundingClientRect().top + 12)) + 'px';
-  }
-  function showNote(text, actions, onHide?) {
-    hideNote();
-    note = document.createElement('div');
-    note.className = 'rmnote';
-    note.setAttribute('role', 'status');
-    note.__onHide = onHide || null;
-    var p = document.createElement('p');
-    p.className = 'rmnote__t';
-    p.textContent = text;
-    note.appendChild(p);
-    var row = document.createElement('div');
-    row.className = 'rmnote__row';
-    actions.forEach(function (a) {
-      var b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'rmnote__b' + (a[2] ? ' is-primary' : '');
-      b.textContent = a[0];
-      b.addEventListener('click', function () { hideNote(); if (a[1]) a[1](); });
-      row.appendChild(b);
-    });
-    note.appendChild(row);
-    document.body.appendChild(note);
-    /* The regular choice is lit and preselected, so a reflex Z or Enter keeps
-       the game as made; the calm one is still one arrow away. Players were
-       turning motion off by accident when no button had the cursor. */
-    var first: any = row.querySelector('.is-primary');
-    if (first) { try { first.focus({ preventScroll: true }); } catch (x) { first.focus(); } }
-    row.addEventListener('keydown', function (e) {
-      var bs = Array.prototype.slice.call(row.children), i = bs.indexOf(document.activeElement);
-      if (i < 0) return;
-      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-        e.preventDefault(); e.stopPropagation();
-        bs[(i + (e.key === 'ArrowRight' ? 1 : bs.length - 1)) % bs.length].focus();
-      } else if ((e.key === 'z' || e.key === 'Z') && !e.repeat) {
-        e.preventDefault(); e.stopPropagation(); bs[i].click();
-      }
-    });
-    var tboxEl = document.getElementById('tbox');
-    if (tboxEl && typeof MutationObserver !== 'undefined') {
-      /* re-tuck after the box's text settles: its top can shift after `hidden` clears */
-      note.__tuckObs = new MutationObserver(function () {
-        tuckNote();
-        if (typeof requestAnimationFrame === 'function') requestAnimationFrame(tuckNote);
-      });
-      note.__tuckObs.observe(tboxEl, { attributes: true, attributeFilter: ['hidden'],
-        childList: true, subtree: true, characterData: true });
-      addEventListener('resize', tuckNote);
-    }
-    tuckNote();
-  }
-
-  /* First visit with the device asking for less motion: say it, once. */
-  function deviceNote() {
-    if (!M.device || M.pref !== 'auto' || !M.once('device')) return;
-    showNote('your device asks for less motion, so this site stays calm: ' +
-             'no spinning, shaking or flashing on its own. everything still works.',
-      [['turn motion on', function () { M.set('full', null); refresh(); }, true],
-       ['keep it calm', null],
-       ['settings', open]]);
-  }
-
-  /* Before the first game scene: the photosensitivity heads-up. Both
-     callers (engine.enter, bullet.open) invoke this before their first
-     frame, so holding here means the warning lands before any flash —
-     not partway through a fight that is already lighting up. */
-  var flashHeld = false;
-  function releaseFlash() {
-    if (flashHeld && NEU.juice) NEU.juice.pause(false);
-    flashHeld = false;
-  }
-  function warnFlash() {
-    if (!M.once('flash')) return;
-    if (M.calmFlash() && shakePct() === 0) return;   /* already calm */
-    /* The note is non-blocking by design, so the game must be held while
-       it is up. The combat scenes check juice.frozen() at their step top;
-       pausing there stops the sim before the first impact can flash. */
-    if (NEU.juice && NEU.juice.pause) { NEU.juice.pause(true); flashHeld = true; }
-    showNote('heads up: the game has flashing lights and screen shake. ' +
-             'you can turn them down any time with settings (top left).',
-      [['ok', null, true],
-       ['make it calm', calmAll],
-       ['settings', open]], releaseFlash);
-  }
-
+  /* ── no popups ── defaults are MAX with every animation on; calm is
+     opt-in only, in this panel. Callers (engine.enter, bullet.open)
+     still invoke warnFlash(); it is now a no-op by design. */
+  function hideNote() {}
+  function warnFlash() {}
   /* The old "reduce flashing" switch, carried over once into motion.js. */
   function migrate() {
     if (!state(K_FLASH)) return;
@@ -1377,7 +1391,6 @@
   build();
   apply();
   M.on(function () { apply(); refresh(); });
-  setTimeout(deviceNote, 1800);
   /* The switch is in index.html's .ctl cluster, beside the light. */
   var mt = document.getElementById('muteToggle');
   if (mt) mt.addEventListener('click', function () { mute(!state(K_MUTE)); });
@@ -1397,13 +1410,18 @@
     get hitstop() { return state(K_STOP); },
     get particles() { return state(K_PART); },
     get photosensitive() { return state(K_PHOTOSENS); },
-    get overlayIntensity() { return num(K_OVERLAY, 50) / 100; },
+    get overlayIntensity() { return num(K_OVERLAY, 100) / 100; },
     get particleCap() { return num(K_PARTCAP, 500); },
     get relaxedQuiz() { return state(K_RELAX); },
     get bossIndicators() { return bossInd(); },
     debug: { get on() { return dbgOn; }, log: dbgLog, report: debugReport, ring: makeRing, format: fmtReport,
              get entries() { return ring.list(); }, cap: DBG_CAP },
     get muted() { return state(K_MUTE); },
-    get music() { return num(K_MUSIC, 55); }
+    gain: chanGain,
+    get master() { return num(K_MASTER, 100); },
+    get sfx() { return num(K_SFX, 100); },
+    get ui() { return num(K_UI, 100); },
+    get consoleAnim() { return consoleAnim(); },
+    get music() { return num(K_MUSIC, 100); }
   };
 })();

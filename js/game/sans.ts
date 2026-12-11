@@ -48,7 +48,39 @@
   /* Sound has its own switch (settings.js, M), read at the moment it
      plays. Reduced motion used to silence it too, which left people with
      calm motion on their device and no sound they had never asked to lose. */
-  function hush() { return !!(NEU.settings && NEU.settings.muted); }
+  /* Sound channels (settings.js owns the flags): master x (ui|sfx),
+     each with its own mute. hush(kind) and destFor route every synth
+     through its channel gain, so sliders take effect live. */
+  function flagN(k, dflt) {
+    var v = NEU.save && NEU.save.flag ? NEU.save.flag(k) : null;
+    if (v === undefined || v === null || isNaN(v)) return dflt;
+    return Math.max(0, Math.min(100, +v));
+  }
+  function chanGain(kind) {
+    if (NEU.settings && NEU.settings.muted) return 0;
+    var m = flagN('opt_master', 100) / 100;
+    if (!m) return 0;
+    if (kind === 'ui') {
+      if (NEU.save && NEU.save.flagged('opt_uiMute')) return 0;
+      return m * flagN('opt_ui', 100) / 100;
+    }
+    if (NEU.save && NEU.save.flagged('opt_sfxMute')) return 0;
+    return m * flagN('opt_sfx', 100) / 100;
+  }
+  function hush(kind) { return chanGain(kind || 'sfx') <= 0; }
+  var chanNodes: any = {};
+  function destFor(a, kind) {
+    var key = kind === 'ui' ? 'ui' : 'sfx';
+    var n = chanNodes[key];
+    if (!n || n._ctx !== a) {
+      n = a.createGain();
+      n._ctx = a;
+      n.connect(a.destination);
+      chanNodes[key] = n;
+    }
+    try { n.gain.value = chanGain(key); } catch (e) {}
+    return n;
+  }
   var CARRY   = matchMedia('(pointer: coarse)').matches;   // tap-to-carry
   function pageGfx() { return NEU.pageGfx || null; }
   function sceneMounted() {
@@ -203,7 +235,7 @@
   };
 
   function blip(who) {
-    if (hush()) return;
+    if (hush('sfx')) return;
     if (who && who !== 'sans') { synthVoice(VOICE[who] || VOICE.narr); return; }
     if (blipOk && blipPool.length) {
       try {
@@ -213,6 +245,7 @@
            scatter on the rate is what stops a long line reading as a
            machine gun. */
         a.playbackRate = 1 + (Math.random() * 0.1 - 0.05);
+        a.volume = 0.32 * chanGain('sfx');
         var p = a.play();
         if (p && p.catch) p.catch(synthBlip);
         return;
@@ -230,7 +263,7 @@
       o.frequency.setValueAtTime(420 + Math.random() * 90, t);
       g.gain.setValueAtTime(0.05, t);
       g.gain.exponentialRampToValueAtTime(0.0001, t + 0.035);
-      o.connect(g); g.connect(actx.destination);
+      o.connect(g); g.connect(destFor(actx, 'sfx'));
       o.start(t); o.stop(t + 0.04);
     } catch (e) {}
   }
@@ -249,7 +282,7 @@
       if (v.to !== v.f) o.frequency.exponentialRampToValueAtTime(v.to + d, t + v.ms);
       g.gain.setValueAtTime(v.g, t);
       g.gain.exponentialRampToValueAtTime(0.0001, t + v.ms);
-      o.connect(g); g.connect(actx.destination);
+      o.connect(g); g.connect(destFor(actx, 'sfx'));
       o.start(t); o.stop(t + v.ms + 0.01);
     } catch (e) {}
   }
@@ -282,10 +315,11 @@
   } catch (e) { tSampleOk = false; }
 
   function totemSound() {
-    if (hush()) return;
+    if (hush('sfx')) return;
     if (tSampleOk && tSample) {
       try {
         tSample.currentTime = 0;
+        tSample.volume = 0.5 * Math.pow(10, (-16 - -10.7) / 20) * chanGain('sfx');
         var p = tSample.play();
         if (p && p.catch) p.catch(synthTotem);
         return;
@@ -303,7 +337,7 @@
       out.gain.setValueAtTime(0.0001, t);
       out.gain.exponentialRampToValueAtTime(0.22, t + 0.05);
       out.gain.exponentialRampToValueAtTime(0.0001, t + 1.5);
-      out.connect(actx.destination);
+      out.connect(destFor(actx, 'sfx'));
 
       [523.25, 659.25, 783.99].forEach(function (f, i) {      // C E G
         var o = actx.createOscillator(), g = actx.createGain();
@@ -346,7 +380,7 @@
   }
 
   function whoosh() {
-    if (hush()) return;
+    if (hush('sfx')) return;
     try {
       var a = ctx(), t = a.currentTime, len = 0.26;
       var s = a.createBufferSource(); s.buffer = noiseBuf(len);
@@ -358,13 +392,13 @@
       g.gain.setValueAtTime(0.0001, t);
       g.gain.exponentialRampToValueAtTime(0.20, t + 0.05);
       g.gain.exponentialRampToValueAtTime(0.0001, t + len);
-      s.connect(bp); bp.connect(g); g.connect(a.destination);
+      s.connect(bp); bp.connect(g); g.connect(destFor(a, 'sfx'));
       s.start(t); s.stop(t + len);
     } catch (e) {}
   }
 
   function snap() {
-    if (hush()) return;
+    if (hush('sfx')) return;
     try {
       var a = ctx(), t = a.currentTime;
       var s = a.createBufferSource(); s.buffer = noiseBuf(0.09);
@@ -372,7 +406,7 @@
       var g = a.createGain();
       g.gain.setValueAtTime(0.34, t);
       g.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
-      s.connect(hp); hp.connect(g); g.connect(a.destination);
+      s.connect(hp); hp.connect(g); g.connect(destFor(a, 'sfx'));
       s.start(t); s.stop(t + 0.1);
 
       var o = a.createOscillator(), og = a.createGain();   // the weight under it
@@ -381,13 +415,13 @@
       o.frequency.exponentialRampToValueAtTime(52, t + 0.16);
       og.gain.setValueAtTime(0.30, t);
       og.gain.exponentialRampToValueAtTime(0.0001, t + 0.34);
-      o.connect(og); og.connect(a.destination);
+      o.connect(og); og.connect(destFor(a, 'sfx'));
       o.start(t); o.stop(t + 0.35);
     } catch (e) {}
   }
 
   function locked() {
-    if (hush()) return;
+    if (hush('sfx')) return;
     try {
       var a = ctx(), t = a.currentTime;
       for (var k = 0; k < 2; k++) {
@@ -397,7 +431,7 @@
         var g = a.createGain();
         g.gain.setValueAtTime(0.16, t + k * 0.1);
         g.gain.exponentialRampToValueAtTime(0.0001, t + k * 0.1 + 0.05);
-        s.connect(bp); bp.connect(g); g.connect(a.destination);
+        s.connect(bp); bp.connect(g); g.connect(destFor(a, 'sfx'));
         s.start(t + k * 0.1); s.stop(t + k * 0.1 + 0.06);
       }
     } catch (e) {}
@@ -407,7 +441,7 @@
      it fires on every arrow key, and anything with body to it becomes
      unbearable by the fourth tile. Sine, 25ms, no decay tail. */
   function tick() {
-    if (hush()) return;
+    if (hush('ui')) return;
     try {
       var a = ctx(), t = a.currentTime;
       var o = a.createOscillator(), g = a.createGain();
@@ -415,7 +449,7 @@
       o.frequency.setValueAtTime(1180, t);
       g.gain.setValueAtTime(0.045, t);
       g.gain.exponentialRampToValueAtTime(0.0001, t + 0.025);
-      o.connect(g); g.connect(a.destination);
+      o.connect(g); g.connect(destFor(a, 'ui'));
       o.start(t); o.stop(t + 0.03);
     } catch (e) {}
   }
@@ -433,7 +467,7 @@
      when there is no AudioContext. */
   function rise(ms) {
     var stopped = false, o = null, g = null, a = null, len = ms / 1000;
-    if (hush()) return function () {};
+    if (hush('sfx')) return function () {};
     try {
       a = ctx();
       var t = a.currentTime;
@@ -443,7 +477,7 @@
       o.frequency.exponentialRampToValueAtTime(620, t + len);
       g.gain.setValueAtTime(0.04, t);
       g.gain.exponentialRampToValueAtTime(0.0001, t + len);
-      o.connect(g); g.connect(a.destination);
+      o.connect(g); g.connect(destFor(a, 'sfx'));
       o.start(t); o.stop(t + len);
     } catch (e) {}
     return function stop() {
@@ -461,7 +495,7 @@
   }
 
   function stinger(kind) {
-    if (hush()) return;
+    if (hush('sfx')) return;
     try {
       var a = ctx(), t = a.currentTime;
       var root = kind === 3 ? 523.25 : 392;      /* C5 for kind 3, G4 for kind 2 */
@@ -474,14 +508,14 @@
         g.gain.setValueAtTime(0.0001, st);
         g.gain.exponentialRampToValueAtTime(0.09, st + 0.012);
         g.gain.exponentialRampToValueAtTime(0.0001, st + 0.13);
-        o.connect(g); g.connect(a.destination);
+        o.connect(g); g.connect(destFor(a, 'sfx'));
         o.start(st); o.stop(st + 0.14);
       }
     } catch (e) {}
   }
 
   function heart() {
-    if (hush()) return;
+    if (hush('sfx')) return;
     try {
       var a = ctx(), t = a.currentTime;
       for (var k = 0; k < 2; k++) {
@@ -492,7 +526,7 @@
         g.gain.setValueAtTime(0.0001, st);
         g.gain.exponentialRampToValueAtTime(0.16, st + 0.008);
         g.gain.exponentialRampToValueAtTime(0.0001, st + 0.04);
-        o.connect(g); g.connect(a.destination);
+        o.connect(g); g.connect(destFor(a, 'sfx'));
         o.start(st); o.stop(st + 0.045);
       }
     } catch (e) {}
@@ -505,7 +539,7 @@
      A call within 50 ms of the last one is dropped, so a volley reads as
      one hit. */
   var lastHit = -1e9;
-  function voice(a, type, f0, f1, dur, peak) {
+  function voice(a, type, f0, f1, dur, peak, kind) {
     var t = a.currentTime, o = a.createOscillator(), g = a.createGain();
     o.type = type;
     o.frequency.setValueAtTime(f0, t);
@@ -513,31 +547,31 @@
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(peak, t + 0.002);
     g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g); g.connect(a.destination);
+    o.connect(g); g.connect(destFor(a, kind));
     o.start(t); o.stop(t + dur + 0.01);
   }
   function hit(w) {
-    if (hush()) return;
+    if (hush('sfx')) return;
     var now = Date.now();
     if (now - lastHit < 50) return;
     lastHit = now;
     w = Math.max(0.01, Math.min(1, w === undefined ? 0.6 : w));
     try {
       var a = ctx(), j = 1 + (Math.random() * 0.1 - 0.05);
-      voice(a, 'square', 3000 * j, 0, 0.006, 0.06 * w);
-      voice(a, 'triangle', 180 * j, 90 * j, 0.06, 0.09 * w);
-      voice(a, 'sine', 55 * j, 0, 0.25, 0.06 * w);
+      voice(a, 'square', 3000 * j, 0, 0.006, 0.06 * w, 'sfx');
+      voice(a, 'triangle', 180 * j, 90 * j, 0.06, 0.09 * w, 'sfx');
+      voice(a, 'sine', 55 * j, 0, 0.25, 0.06 * w, 'sfx');
     } catch (e) {}
   }
 
   /* UI tones: hover is a short high sine, press a sine gliding down a
      fifth. Quiet enough to sit under every menu sound. */
   function ui(kind) {
-    if (hush()) return;
+    if (hush('ui')) return;
     try {
       var a = ctx();
-      if (kind === 'hover') voice(a, 'sine', 1320, 0, 0.025, 0.02);
-      else voice(a, 'sine', 880, 660, 0.045, 0.035);
+      if (kind === 'hover') voice(a, 'sine', 1320, 0, 0.025, 0.02, 'ui');
+      else voice(a, 'sine', 880, 660, 0.045, 0.035, 'ui');
     } catch (e) {}
   }
 
