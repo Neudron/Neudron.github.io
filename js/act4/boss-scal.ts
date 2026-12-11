@@ -2075,17 +2075,17 @@
     for (var sw = 0; sw < F.swings.length; sw++) drawSwingPixi(shakeRoot, F.swings[sw]);
     drawSparksPixi(shakeRoot, lastDt);
     if (rageMode > 0) {
-      shakeRoot.addChild(new pixi.Graphics().circle(px, py, 14 + Math.sin(now / 80) * 2)
+      shakeRoot.addChild(new pixi.Graphics().circle(Math.round(px), Math.round(py), 14 + Math.sin(now / 80) * 2)
         .fill({ color: '#E4C46A', alpha: 0.35 }));
     }
     if (shieldT > 0) {
-      shakeRoot.addChild(new pixi.Graphics().circle(px, py, 16 + Math.sin(now / 90) * 1.5)
+      shakeRoot.addChild(new pixi.Graphics().circle(Math.round(px), Math.round(py), 16 + Math.sin(now / 90) * 1.5)
         .stroke({ color: '#B8E6FF', alpha: 0.8, width: 3 }));
     }
     if (charging && chargeF > 0.05) {
       var fr = Math.min(1, chargeF / FIRE_HOLD);
       var cg = new pixi.Graphics();
-      cg.moveTo(px, py - 12).arc(px, py, 12, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * fr)
+      cg.moveTo(Math.round(px), Math.round(py) - 12).arc(Math.round(px), Math.round(py), 12, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * fr)
         .stroke({ color: fr >= 1 ? '#E8FBFF' : '#7FE6FF', width: 2 });
       shakeRoot.addChild(cg);
     }
@@ -2099,7 +2099,7 @@
     if (off > 0) splitViewPixi(stage, rift, off);
     lookPixi(stage, 'over', ak, w, h);
     if (ak && mode === 'fight') {
-      stage.addChild(new pixi.Graphics().circle(px, py, 10).stroke({
+      stage.addChild(new pixi.Graphics().circle(Math.round(px), Math.round(py), 10).stroke({
         color: NEU.scalSoul && NEU.scalSoul.mode && NEU.scalSoul.mode() === 'blue' ? '#B8E6FF' : '#FFB0B0',
         alpha: 0.85, width: 2
       }));

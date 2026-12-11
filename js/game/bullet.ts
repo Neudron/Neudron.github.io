@@ -1039,12 +1039,12 @@
     if (t - pulseAt < 0.3) {
       var pk = (t - pulseAt) / 0.3;
       shakeRoot.addChild(new pixi.Graphics()
-        .circle(F.x, F.y, 12 + (PULSE_R - 12) * (1 - Math.pow(1 - pk, 3)))
+        .circle(Math.round(F.x), Math.round(F.y), 12 + (PULSE_R - 12) * (1 - Math.pow(1 - pk, 3)))
         .stroke({ color: PAL.meter, alpha: 1 - pk, width: 3 }));
     }
     if (carrying() && cell > 0 && charge < 100) {
       var cg = new pixi.Graphics();
-      cg.moveTo(F.x, F.y - 9).arc(F.x, F.y, 9, -Math.PI / 2, -Math.PI / 2 + cell * Math.PI * 2)
+      cg.moveTo(Math.round(F.x), Math.round(F.y) - 9).arc(Math.round(F.x), Math.round(F.y), 9, -Math.PI / 2, -Math.PI / 2 + cell * Math.PI * 2)
         .stroke({ color: PAL.elec, alpha: 0.85, width: 2 });
       shakeRoot.addChild(cg);
     }
@@ -1057,7 +1057,7 @@
     if (won && outroF > 0 && !reducedFx()) {
       var wk = 1 - outroF / 54;
       shakeRoot.addChild(new pixi.Graphics()
-        .circle(F.x, F.y, 10 + (AW / 2) * (1 - Math.pow(1 - wk, 3)))
+        .circle(Math.round(F.x), Math.round(F.y), 10 + (AW / 2) * (1 - Math.pow(1 - wk, 3)))
         .stroke({ color: PAL.full, alpha: 1 - wk, width: 4 }));
     }
 

@@ -1945,6 +1945,7 @@
                /* Replay tests use the same cooldown and phase checks as a weapon strike. */
                hurtBoss: function (n) { return tryHit(bossTarget, n); },
                get clone() { return !!clone; },
+               get clonePos() { return clone ? { x: clone.x, y: clone.y } : null; },
                get hooks() { return hooks.length; },
                /* VIP-05 movement proof surfaces */
                get move() { return moveIntent; },

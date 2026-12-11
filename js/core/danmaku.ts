@@ -33,7 +33,7 @@
 
   function stamp(ctx, rows, cx, cy, s, on, off?) {
     var h = rows.length, w = rows[0].length;
-    var x0 = (cx - w * s / 2) | 0, y0 = (cy - h * s / 2) | 0;
+    var x0 = Math.round(cx - w * s / 2), y0 = Math.round(cy - h * s / 2);   /* nearest px: the sprite centre lands on the rounded soul centre, not a truncated one */
     /* One colour for the whole sprite unless an off colour can change a
        cell. Same pixels as before, with fewer fillStyle writes. */
     if (!off) ctx.fillStyle = on;
@@ -64,7 +64,7 @@
     var gfx = NEU.gfx;
     if (!gfx || !root) return;
     var pixi = gfx.pixi, h = rows.length, w = rows[0].length;
-    var x0 = (cx - w * s / 2) | 0, y0 = (cy - h * s / 2) | 0;
+    var x0 = Math.round(cx - w * s / 2), y0 = Math.round(cy - h * s / 2);   /* nearest px: the sprite centre lands on the rounded soul centre, not a truncated one */
     var a = alpha === undefined ? 1 : alpha;
     if (a <= 0) return;
     if (!off && String(on).indexOf('rgba') !== 0) {
@@ -681,35 +681,36 @@
      resource glows, the colour swap, the dash pip, the damage numbers. */
   function drawFX(ctx, F, inv) {
     var col = F.mode === 'blue' ? COL_BLUE : COL_SOUL;
+    var sx = Math.round(F.x), sy = Math.round(F.y);   /* one rounded centre for heart, focus plate and graze ring */
     for (var i = 0; i < F.trail.length; i++) {
       ctx.globalAlpha = 0.12 * (i + 1);
       stamp(ctx, HEART, F.trail[i].x, F.trail[i].y, 2, col);
     }
     ctx.globalAlpha = 1;
-    if (F.adrenT > 0) glow(ctx, F.x, F.y, 44, COL_ADREN, 0.7);
-    if (F.rageT > 0) glow(ctx, F.x, F.y, 32, COL_RAGE, 0.6);
-    if (F.modeT > 0) glow(ctx, F.x, F.y, 20, '#FFFFFF', F.modeT / 0.3);
+    if (F.adrenT > 0) glow(ctx, sx, sy, 44, COL_ADREN, 0.7);
+    if (F.rageT > 0) glow(ctx, sx, sy, 32, COL_RAGE, 0.6);
+    if (F.modeT > 0) glow(ctx, sx, sy, 20, '#FFFFFF', F.modeT / 0.3);
     /* graze outline: a white heart one pixel-step around the soul, on
        the graze flash (at most 3 Hz, set by the fight) */
     if (F.grazeFlashT > 0) {
-      stamp(ctx, HEART, F.x - 2, F.y, 2, '#FFFFFF');
-      stamp(ctx, HEART, F.x + 2, F.y, 2, '#FFFFFF');
-      stamp(ctx, HEART, F.x, F.y - 2, 2, '#FFFFFF');
-      stamp(ctx, HEART, F.x, F.y + 2, 2, '#FFFFFF');
+      stamp(ctx, HEART, sx - 2, sy, 2, '#FFFFFF');
+      stamp(ctx, HEART, sx + 2, sy, 2, '#FFFFFF');
+      stamp(ctx, HEART, sx, sy - 2, 2, '#FFFFFF');
+      stamp(ctx, HEART, sx, sy + 2, 2, '#FFFFFF');
     }
     /* The dash pip that sat here (#B8E6FF, 2x6 at x+9, y-11) read as a
        stray blue-white line stuck to the heart; it now lives in the HUD
        panel (hud, DASH). Nothing but the heart is drawn on the soul. */
-    drawSoul(ctx, F.x, F.y, F.dashI > 0 ? 0 : inv, col);
+    drawSoul(ctx, sx, sy, F.dashI > 0 ? 0 : inv, col);
     /* focus (Shift) shows the honest hitbox: a pale 3px core on a dark
        plate, so it reads even when a bright bullet passes under it. The
        thin ring is the graze boundary — one step wider than the core —
        never a second hitbox. Both are >=3:1 on the arena (VIP-12). */
     if (F.focus) {
-      ctx.fillStyle = COL_VOID; ctx.fillRect((F.x - 2) | 0, (F.y - 2) | 0, 5, 5);
-      ctx.fillStyle = COL_BONE; ctx.fillRect((F.x - 1) | 0, (F.y - 1) | 0, 3, 3);
+      ctx.fillStyle = COL_VOID; ctx.fillRect(sx - 2, sy - 2, 5, 5);
+      ctx.fillStyle = COL_BONE; ctx.fillRect(sx - 1, sy - 1, 3, 3);
       ctx.strokeStyle = COL_BONE; ctx.lineWidth = 1; ctx.globalAlpha = 0.55;
-      ctx.beginPath(); ctx.arc(F.x, F.y, SOUL_R + GRAZE_R, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(sx, sy, SOUL_R + GRAZE_R, 0, Math.PI * 2); ctx.stroke();
       ctx.globalAlpha = 1;
     }
     ctx.font = FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
@@ -738,24 +739,25 @@
     var gfx = NEU.gfx;
     if (!gfx || !root) return;
     var pixi = gfx.pixi, col = F.mode === 'blue' ? COL_BLUE : COL_SOUL;
+    var sx = Math.round(F.x), sy = Math.round(F.y);   /* one rounded centre for heart, focus plate and graze ring */
     for (var i = 0; i < F.trail.length; i++) {
       stampPixi(root, HEART, F.trail[i].x, F.trail[i].y, 2, col, undefined, 0.12 * (i + 1));
     }
-    if (F.adrenT > 0) glowPixi(root, F.x, F.y, 44, COL_ADREN, 0.7);
-    if (F.rageT > 0) glowPixi(root, F.x, F.y, 32, COL_RAGE, 0.6);
-    if (F.modeT > 0) glowPixi(root, F.x, F.y, 20, '#FFFFFF', F.modeT / 0.3);
+    if (F.adrenT > 0) glowPixi(root, sx, sy, 44, COL_ADREN, 0.7);
+    if (F.rageT > 0) glowPixi(root, sx, sy, 32, COL_RAGE, 0.6);
+    if (F.modeT > 0) glowPixi(root, sx, sy, 20, '#FFFFFF', F.modeT / 0.3);
     if (F.grazeFlashT > 0) {
-      stampPixi(root, HEART, F.x - 2, F.y, 2, '#FFFFFF');
-      stampPixi(root, HEART, F.x + 2, F.y, 2, '#FFFFFF');
-      stampPixi(root, HEART, F.x, F.y - 2, 2, '#FFFFFF');
-      stampPixi(root, HEART, F.x, F.y + 2, 2, '#FFFFFF');
+      stampPixi(root, HEART, sx - 2, sy, 2, '#FFFFFF');
+      stampPixi(root, HEART, sx + 2, sy, 2, '#FFFFFF');
+      stampPixi(root, HEART, sx, sy - 2, 2, '#FFFFFF');
+      stampPixi(root, HEART, sx, sy + 2, 2, '#FFFFFF');
     }
-    drawSoulPixi(root, F.x, F.y, F.dashI > 0 ? 0 : inv, col);
+    drawSoulPixi(root, sx, sy, F.dashI > 0 ? 0 : inv, col);
     if (F.focus) {
       var fg = new pixi.Graphics();
-      fg.rect((F.x - 2) | 0, (F.y - 2) | 0, 5, 5).fill(COL_VOID);
-      fg.rect((F.x - 1) | 0, (F.y - 1) | 0, 3, 3).fill(COL_BONE);
-      fg.circle(F.x, F.y, SOUL_R + GRAZE_R).stroke({ color: COL_BONE, width: 1, alpha: 0.55 });
+      fg.rect(sx - 2, sy - 2, 5, 5).fill(COL_VOID);
+      fg.rect(sx - 1, sy - 1, 3, 3).fill(COL_BONE);
+      fg.circle(sx, sy, SOUL_R + GRAZE_R).stroke({ color: COL_BONE, width: 1, alpha: 0.55 });
       root.addChild(fg);
     }
     for (var j = 0; j < F.pops.length; j++) {
