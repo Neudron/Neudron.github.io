@@ -413,17 +413,33 @@
       A.t = 1; A.planned = true;
       var cost = [], early = [], hits = [], sp = NEU.danmaku.SPEED / 60;
       var cx = box.AX + box.AW / 2, cy = box.AY + box.AH / 2;
+      /* Flat scratch reused across replans (grows to the largest field seen):
+         each bullet's position 1..27 frames out + its squared touch radius,
+         computed once per replan instead of once per heading (9x). The
+         expressions are the scan's own, so bx/by/rr2 are bit-identical and
+         every decision matches the per-heading scan exactly. */
+      var n = bullets ? bullets.length : 0;
+      if (!A._bx || A._bx.length < 27 * n) {
+        A._bx = new Float64Array(27 * n); A._by = new Float64Array(27 * n); A._r2 = new Float64Array(n);
+      }
+      var pbx = A._bx, pby = A._by, pr2 = A._r2, i2, f2;
+      for (i2 = 0; i2 < n; i2++) {
+        var bb = bullets[i2], rr = (bb.r === undefined ? 4 : bb.r) + 5.2;
+        pr2[i2] = rr * rr;
+        for (f2 = 1; f2 <= 27; f2++) {
+          pbx[(f2 - 1) * n + i2] = bb.x + (bb.vx || 0) * f2 / 60;
+          pby[(f2 - 1) * n + i2] = bb.y + (bb.vy || 0) * f2 / 60;
+        }
+      }
       for (d = 0; d < 9; d++) {
         var ix = AUTO[d][0], iy = AUTO[d][1], c = 0, hitEarly = 0, sx = F.x, sy = F.y;
         for (f = 1; f <= 27; f++) {
           sx = Math.min(Math.max(F.x + ix * sp * f, box.AX + 7), box.AX + box.AW - 7);
           sy = Math.min(Math.max(F.y + iy * sp * f, box.AY + 7), box.AY + box.AH - 7);
-          var touch = 0;
-          for (i = 0; bullets && i < bullets.length; i++) {
-            var b = bullets[i], rr = (b.r === undefined ? 4 : b.r) + 5.2;
-            var bx = b.x + (b.vx || 0) * f / 60, by = b.y + (b.vy || 0) * f / 60;
-            var ex = sx - bx, ey = sy - by;
-            if (ex * ex + ey * ey < rr * rr) { touch = 1; break; }
+          var touch = 0, base = (f - 1) * n;
+          for (i = 0; i < n; i++) {
+            var ex = sx - pbx[base + i], ey = sy - pby[base + i];
+            if (ex * ex + ey * ey < pr2[i]) { touch = 1; break; }
           }
           if (touch) { c++; if (f <= 6) hitEarly = 1; }
         }
