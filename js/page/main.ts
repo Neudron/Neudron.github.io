@@ -99,7 +99,7 @@
 
     function paint(v) {
       shown = v;
-      if (fill) fill.style.right = (100 - v) + '%';
+      if (fill) fill.style.transform = 'scaleX(' + (v / 100) + ')';
       if (pct)  pct.textContent = String(Math.round(v)).padStart(3, '0');
     }
 
@@ -110,7 +110,7 @@
     }
 
     function crawl() {
-      target = Math.min(96, target + 7);
+      target = Math.min(96, target + 14);
       if (target < 96) setTimeout(crawl, reduce ? 24 : 95);
       else finish();
     }

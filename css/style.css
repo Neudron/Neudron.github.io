@@ -190,9 +190,11 @@ html { scrollbar-color: #3A3548 #14141C; scrollbar-width: thin; }
   background: var(--crypt); overflow: hidden;
 }
 .boot__bar span {
-  position: absolute; inset: 0 100% 0 0;
+  position: absolute; inset: 0;
   background: var(--accent);
-  transition: right .25s linear;
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform .25s linear;
 }
 .boot__pct {
   font-family: "VT323", monospace; font-size: 16px;

@@ -116,8 +116,10 @@ function init() {
   let backdropTex = null;
   let backdrop = null;
   let starVersion = -1;
-  const STAR_UPLOAD_MS = 2000;  // 0.5 Hz ceiling: each upload re-renders the transmission pass
+  const STAR_UPLOAD_MS = 2000;  // piggyback floor: uploads ride a render that is happening anyway
+  const STAR_IDLE_MS = 8000;    // settled ceiling: no forced transmission render for twinkle alone
   let starUploadAt = -Infinity;
+  let lastHeroT = 1;
 
   if (STARS && STARS.canvas) {
     backdropTex = new THREE.CanvasTexture(STARS.canvas);
@@ -427,13 +429,21 @@ function init() {
 
     const dt = Math.min(clock.getDelta(), 1 / 30);
 
-    /* The star canvas repaints at 16 Hz; re-upload at most every STAR_UPLOAD_MS.
-       A skipped change stays pending (starVersion not advanced) and goes up on a later frame. */
-    if (backdropTex && STARS && STARS.version !== starVersion && performance.now() - starUploadAt >= STAR_UPLOAD_MS) {
-      starVersion = STARS.version;
-      starUploadAt = performance.now();
-      backdropTex.needsUpdate = true;
-      dirty = true;
+    /* The star canvas repaints at 16 Hz. Upload it when a render is happening
+       anyway (pose moving or dirty), else only every STAR_IDLE_MS: a settled
+       cube must not force a full transmission render for twinkle alone. A
+       skipped change stays pending (starVersion not advanced). */
+    const settled = !dragging && squash === 0 && NEU.heroT === lastHeroT &&
+      (reduce || (spinY === 0 && velY === 0 && spinX === 0 && velX === 0 && leanX === leanTX && leanY === leanTY));
+    lastHeroT = NEU.heroT;
+    if (backdropTex && STARS && STARS.version !== starVersion) {
+      const gapMs = performance.now() - starUploadAt;
+      if (gapMs >= STAR_UPLOAD_MS && (!settled || gapMs >= STAR_IDLE_MS)) {
+        starVersion = STARS.version;
+        starUploadAt = performance.now();
+        backdropTex.needsUpdate = true;
+        dirty = true;
+      }
     }
 
     if (reduce) {
@@ -455,6 +465,18 @@ function init() {
 
       leanX += (leanTX - leanX) * Math.min(1, dt * 5);
       leanY += (leanTY - leanY) * Math.min(1, dt * 5);
+
+      /* Snap spring and lean to exact rest once the remaining excursion is
+         under 1e-3 rad (a fifth of a pixel on screen). Without it the tail
+         renders a transmission pass per frame for seconds while the pose
+         crawls through float32 dust the render gate cannot call settled.
+         Excursion of a spring: spin² + vel²/K (omega² = K). */
+      if (!dragging) {
+        if (spinY * spinY + velY * velY / K < 1e-6) { spinY = 0; velY = 0; }
+        if (spinX * spinX + velX * velX / K < 1e-6) { spinX = 0; velX = 0; }
+        if (Math.abs(leanTX - leanX) < 1e-3) leanX = leanTX;
+        if (Math.abs(leanTY - leanY) < 1e-3) leanY = leanTY;
+      }
 
       /* scroll turns it away and lets it sink, so leaving the hero
          reads as the object receding rather than a layer fading */
