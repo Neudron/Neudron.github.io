@@ -80,7 +80,7 @@
       else if (ch === 'D' || ch === 'd') daisCell(R, x, y, X, Y, at, ch === 'd');
       else if (ch === 'A') plinthCell(R, x, y, X, Y, at);
       else if (ch === 'i') { iceCell(R, g, x, y, X, Y, at); ice.push(x, y); }
-      else flagCell(R, x, y, X, Y, opts.floor);
+      else flagCell(R, x, y, X, Y, typeof opts.floor === 'function' ? opts.floor(x, y) : opts.floor);
       if (ch === 'P') { R(X + 1, Y + 2, 14, 11, C.mort); R(X + 2, Y + 3, 12, 9, '#1E1A28'); }
     }
     c.ice = ice;
@@ -112,10 +112,51 @@
     }
     if (opts.extra) opts.extra(R, g, room, c, at);
   }
+  /* floor moods for the one-map castle: each area wears its own stone */
+  var TONES = {
+    cold: ['#2A2E42', '#2E3448', '#282B3E', '#333A50'],
+    warm: ['#3A2A2C', '#43302E', '#36262A', '#4A3432'],
+    crypt: ['#17131D', '#1B1622', '#14111A', '#1F1A26'],
+    ash: ['#3A3436', '#403838', '#363032', '#463C3C']
+  };
+  var TONE_HI = { warm: '#5A4040', crypt: '#2A2432', ash: '#585050', cold: '#3E4660' };
+  function plankCell(R, x, y, X, Y) {
+    /* library boards: long 4px planks, a butt joint now and then, seams
+       barely darker than the wood so the floor reads as one surface */
+    var cols = ['#3A281E', '#3E2B1F', '#38261C', '#3C2A1D'];
+    for (var i = 0; i < 4; i++) {
+      var row = y * 4 + i;
+      R(X, Y + i * 4, T, 4, cols[(hash(0, row, 70) * 4) | 0]);
+      R(X, Y + i * 4 + 3, T, 1, '#2C1E15');
+      if (hash(x, row, 71) < 0.28) R(X + ((hash(x, row, 72) * 12) | 0) + 2, Y + i * 4, 1, 3, '#2C1E15');
+      if (hash(x, row, 73) < 0.12) R(X + ((hash(x, row, 74) * 10) | 0), Y + i * 4 + 1, 3, 1, '#4A3524');
+    }
+  }
+  function tileCell(R, x, y, X, Y) {
+    /* the kitchen: square fired tiles, two tones in a loose check, wide grout */
+    var dark = ((x + y) & 1) === 0;
+    R(X, Y, T, T, '#2A1C1A');
+    R(X + 1, Y + 1, T - 2, T - 2, dark ? '#4A302A' : '#5A3A30');
+    R(X + 2, Y + 2, T - 6, 1, dark ? '#5A3C34' : '#6A4A3C');
+    if (hash(x, y, 75) < 0.12) R(X + 10, Y + 11, 3, 2, '#2A1C1A');
+    if (hash(x, y, 76) > 0.9) R(X + 4, Y + 8, 5, 1, '#3E2822');
+  }
+  function snowCell(R, x, y, X, Y) {
+    /* moonlit snow over flagstones: the stone shows where the wind took it */
+    R(X, Y, T, T, '#8EA0BA');
+    var h = hash(x, y, 80);
+    if (h < 0.3) { R(X + 2, Y + 3, 7, 5, '#5A6478'); R(X + 3, Y + 4, 5, 3, '#6A7488'); }
+    R(X + ((hash(x, y, 81) * 8) | 0), Y + ((hash(x, y, 82) * 8) | 0), 7, 4, '#A8B8D0');
+    R(X + ((hash(x, y, 83) * 10) | 0), Y + ((hash(x, y, 84) * 12) | 0), 5, 2, '#C4D2E6');
+    if (h > 0.8) R(X + ((hash(x, y, 85) * 13) | 0), Y + ((hash(x, y, 86) * 13) | 0), 1, 1, '#F0F6FF');
+  }
   function flagCell(R, x, y, X, Y, style) {
+    if (style === 'wood') { plankCell(R, x, y, X, Y); return; }
+    if (style === 'warm') { tileCell(R, x, y, X, Y); return; }
+    if (style === 'snow') { snowCell(R, x, y, X, Y); return; }
     /* irregular slabs: one big + two small, or four, by cell */
     var h = hash(x, y, 1), i;
-    var tones = style === 'cold' ? ['#2A2E42', '#2E3448', '#282B3E', '#333A50'] : [C.s0, C.s1, C.s2, C.s3];
+    var tones = TONES[style] || [C.s0, C.s1, C.s2, C.s3], hi = TONE_HI[style] || C.sHi;
     if (h < 0.5) {
       R(X, Y, T, T, tones[(hash(x, y, 2) * 4) | 0]);
       R(X, Y + 9, 9, 7, tones[(hash(x, y, 3) * 4) | 0]); R(X + 9, Y + 9, 7, 7, tones[(hash(x, y, 4) * 4) | 0]);
@@ -125,7 +166,8 @@
       R(X, Y + 8, T, 1, C.mort); R(X + ((hash(x, y, 9) < 0.5) ? 8 : 6), Y, 1, 8, C.mort); R(X + 10, Y + 8, 1, 8, C.mort);
     }
     R(X, Y, T, 1, C.mort); R(X, Y + ((x & 1) ? 0 : 8), 1, 8, C.mort);
-    R(X + 1, Y + 1, 6, 1, C.sHi); R(X + 1, Y + 9, 4, 1, C.sHi);
+    R(X + 1, Y + 1, 6, 1, hi); R(X + 1, Y + 9, 4, 1, hi);
+    if (style === 'ash' && hash(x, y, 14) > 0.55) { R(X + 3 + ((hash(x, y, 13) * 8) | 0), Y + 5, 3, 1, '#5A524E'); R(X + 9, Y + 11, 2, 1, '#4A4440'); }
     var r = hash(x, y, 12);
     if (r < 0.14) { R(X + 4, Y + 4, 3, 1, C.crack); R(X + 6, Y + 5, 2, 1, C.crack); R(X + 7, Y + 6, 1, 2, C.crack); }
     if (r > 0.9) { R(X + 11, Y + 12, 2, 1, '#4A4258'); }
@@ -307,174 +349,253 @@
   }
 
   /* ── per-room paint ─────────────────────────────────────────────── */
-  /* Dressed painter: the generic castle with windows, tapestries
-     and cobwebs laid out from the room's own size, so every rebuilt
-     room (and the long hall) wears the same dressing without a
-     hand-copy per room. b7 keeps its seal disc + ash circle. */
-  function paintDressed(R, g, room, c, sealAt) {
-    var Wd = room.w, Ht = room.h;
+  /* Dressed painter: the generic castle with windows, tapestries and
+     cobwebs laid out from the room's own size (the long hall and the
+     arena wear it). */
+  function paintDressed(R, g, room, c) {
+    var Wd = room.w;
     paintCastle(R, g, room, c, { extra: function (R2, g2) {
       var x;
       for (x = 2; x + 3 < Wd - 1; x += 8) window_(R2, g2, x, 1, 8);
       if (Wd >= 25) { tapestry(R2, 6, 1, 8, 18, '#3A1E2E', true); tapestry(R2, Wd - 14, 1, 8, 18, '#2A1E2A'); }
       cobweb(R2, g2, 1 * T, 2 * T, false); cobweb(R2, g2, (Wd - 2) * T, 2 * T, true);
-      if (sealAt) {
-        var tx = sealAt[0] * T + 8, ty = sealAt[1] * T + 8;
-        ringPaint(R2, tx, ty, 22, 22, '#6A6470');
-        ringPaint(R2, tx, ty, 19, 19, '#2E2838');
-        ringPaint(R2, tx, ty, 15, 15, '#4A4450');
-        for (var q = 0; q < 4; q++) {
-          var qx = tx + (q < 2 ? -1 : 1) * 13, qy = ty + (q % 2 ? -1 : 1) * 13;
-          R2(qx - 2, qy - 2, 4, 4, '#1A1620'); R2(qx - 1, qy - 1, 2, 2, '#8A8278');
-        }
-        var cx = 14 * T + 8, cy = 4 * T + 8;
-        ringPaint(R2, cx, cy, 44, 30, '#6A6470', function (t) { return hash((t * 60) | 0, 1, 90) < 0.25; });
-        ringPaint(R2, cx, cy, 40, 27, '#4A4450', function (t) { return hash((t * 50) | 0, 2, 91) < 0.3; });
-      }
     } });
   }
-  var PAINT = {
-    b7_altar: function (R, g, room, c) { paintDressed(R, g, room, c, [14, 13]); }
-  };
 
-  /* b_world: paint each former room's painter over its area rect, with
-     R translated by the area offset; ice cells are handed to ANIM in
-     whole-room coordinates. */
-  function areaOff(room, id) {
-    var as = room && room.areas || [], i;
-    for (i = 0; i < as.length; i++) if (as[i].id === id) return [as[i].x0, as[i].y0];
-    return [0, 0];
+  /* ── b_world: the castle as one map ───────────────────────────────
+     Seven areas, seven moods: a floor, a wash over the area and its own
+     furniture, all laid out from room.areas so nothing here repeats the
+     room file's rects. Dressers get the area's world tile origin. */
+  function areaHit(room, x, y) {
+    var as = room.areas || [];
+    for (var i = 0; i < as.length; i++) {
+      var a = as[i];
+      if (x >= a.x0 && x <= a.x1 && y >= a.y0 && y <= a.y1) return a;
+    }
+    return null;
   }
-  (PAINT as any).b_world = function (R, g, room, c) {
-    var areas = room.areas || [], i, a, sub, ca, y;
-    if (!areas.length) { paintDressed(R, g, room, c, undefined); return; }
-    for (i = 0; i < areas.length; i++) {
-      a = areas[i];
-      var fn: any = PAINT[a.id] || paintDressed;
-      sub = { id: a.id, w: a.x1 - a.x0 + 1, h: a.y1 - a.y0 + 1, grid: [], entities: room.entities };
-      for (y = a.y0; y <= a.y1; y++) sub.grid.push((room.grid[y] || '').substring(a.x0, a.x1 + 1));
-      ca = {};
-      (function (offx, offy) {
-        var Rw = function (x, yy, w, h, col) { R(x + offx * T, yy + offy * T, w, h, col); };
-        fn(Rw, g, sub, ca);
-      })(a.x0, a.y0);
-      if (ca.ice && ca.ice.length) {
-        if (!c.ice) c.ice = [];
-        for (var k = 0; k < ca.ice.length; k += 2) c.ice.push(ca.ice[k] + a.x0, ca.ice[k + 1] + a.y0);
+  var MOOD = {
+    b1_throne: { floor: null },
+    b2_blocks: { floor: 'cold', wash: '#8FA8D8', a: 0.05 },
+    b3_braziers: { floor: 'warm', wash: '#FF9A40', a: 0.09 },
+    b4_ice: { floor: 'cold', wash: '#CFE0FF', a: 0.06 },
+    b5_two: { floor: 'wood', wash: '#C89A60', a: 0.04 },
+    b6_dark: { floor: 'crypt' },
+    b7_altar: { floor: 'ash', wash: '#FF5A2A', a: 0.04 }
+  };
+  function worldFloor(room) {
+    return function (x, y) {
+      var a = areaHit(room, x, y), m = a && MOOD[a.id];
+      if (!m) return null;
+      /* the cloister: snow inside the arcade, swept stone under it */
+      if (a.id === 'b4_ice' && x - a.x0 >= 4 && x - a.x0 <= 17 && y - a.y0 >= 4 && y - a.y0 <= 10) return 'snow';
+      return m.floor;
+    };
+  }
+  /* a pool of light or shadow: three stepped bands, no gradient */
+  function pool(R, g, cx, cy, rx, ry, col, a) {
+    var b = [1, 0.7, 0.42];
+    for (var i = 0; i < 3; i++) { g.globalAlpha = a; blob(R, cx, cy, Math.round(rx * b[i]), Math.round(ry * b[i]), col); }
+    g.globalAlpha = 1;
+  }
+  function portrait(R, X, Y, w, h, kind) {
+    var i;
+    R(X - 2, Y - 2, w + 4, h + 4, '#5A4420'); R(X - 1, Y - 1, w + 2, h + 2, C.gold); R(X, Y, w, h, '#1A1420');
+    R(X - 1, Y - 1, w + 2, 1, C.goldHi);
+    if (kind === 0) {
+      /* two on two thrones, the paint between them scraped to the board */
+      var mx = X + (w >> 1);
+      R(X + 1, Y + h - 4, w - 2, 3, '#2E2238');
+      R(X + 1, Y + 5, 4, 6, '#5A3A5A'); R(X + 2, Y + 3, 2, 2, '#C8A890');
+      R(X + w - 5, Y + 5, 4, 6, '#3A2A4A'); R(X + w - 4, Y + 3, 2, 2, '#C8A890');
+      R(mx - 1, Y + 1, 2, h - 2, '#6A5A48'); R(mx, Y + 3, 1, 3, '#8A7A60');
+    } else if (kind === 1) {
+      /* the castle from the woods, one warm light down in the trees */
+      R(X, Y, w, h, '#141C2C'); R(X + 2, Y + 2, 2, 2, '#D8E4F0');
+      R(X + 4, Y + 5, 5, 6, '#2A2438'); R(X + 5, Y + 3, 1, 2, '#2A2438'); R(X + 8, Y + 4, 1, 1, '#2A2438'); R(X + 6, Y + 7, 1, 1, '#E4C46A');
+      R(X, Y + h - 5, w, 5, '#10241E');
+      for (i = 0; i < w; i += 3) R(X + i, Y + h - 7 + (i % 2), 2, 3, '#10241E');
+      R(X + w - 4, Y + h - 3, 1, 1, '#FFD98A');
+    } else {
+      /* an empty frame: the wall shows through, and the nail */
+      R(X, Y, w, h, C.f1); R(X + (w >> 1), Y + 2, 1, 1, '#8A8278');
+    }
+  }
+  var SPINE = ['#6A2A2A', '#2A4A6A', '#5A5A2A', '#4A2A5A', '#7A5A3A', '#3A5A4A', '#8A7A5A'];
+  function shelves(R, X, Y, w, h) {
+    R(X, Y, w, h, '#2A1A12'); R(X, Y, w, 2, '#4A3020'); R(X, Y + h - 2, w, 2, '#1A100A');
+    for (var sy = Y + 3; sy + 6 < Y + h - 1; sy += 7) {
+      R(X + 1, sy + 6, w - 2, 1, '#4A3020');
+      for (var bx = X + 2; bx < X + w - 2;) {
+        var bw = 1 + ((hash(bx, sy, 78) * 2.5) | 0), bh = 4 + ((hash(bx, sy, 79) * 2.5) | 0);
+        if (hash(bx, sy, 80) < 0.1) { bx += 3; continue; }   /* a gap where a book was taken */
+        R(bx, sy + 6 - bh, Math.min(bw, X + w - 2 - bx), bh, SPINE[(hash(bx, sy, 81) * SPINE.length) | 0]);
+        bx += bw + (hash(bx, sy, 82) < 0.2 ? 1 : 0);
       }
+    }
+  }
+  var DRESS = {
+    b1_throne: function (R, g, ax, ay) {
+      window_(R, g, ax + 8, ay + 1, 10); window_(R, g, ax + 14, ay + 1, 10);
+      tapestry(R, ax + 11, ay + 1, 8, 16, '#3A1E2E', true);
+      cobweb(R, g, (ax + 1) * T, (ay + 2) * T, false); cobweb(R, g, (ax + 21) * T, (ay + 2) * T, true);
+      pool(R, g, (ax + 11) * T + 8, (ay + 9) * T, 60, 34, '#BFD3FF', 0.05);
+    },
+    b2_blocks: function (R, g, ax, ay) {
+      /* bays between the pillars: cool glass onto the cloister, and portraits */
+      var glass = ['#1C2A4A', '#24355A', '#1C2A4A', '#33507A'];
+      for (var k = 0; k < 7; k++) {
+        var bx = ax + 3 + k * 6;
+        if (k & 1) portrait(R, bx * T + 2, (ay + 3) * T - 8, 12, 16, k >> 1);
+        else window_(R, g, bx, ay + 3, 8, glass);
+      }
+      cobweb(R, g, (ax + 1) * T, (ay + 4) * T, false);
+    },
+    b3_braziers: function (R, g, ax, ay, room, at) {
+      var X0 = (ax + 8) * T, Y0 = (ay + 1) * T, W6 = 6 * T, i, x, y;
+      /* the hearth: stone surround, mantel, the black firebox, coals, a pot on a chain */
+      R(X0 - 2, Y0 - 12, W6 + 4, 28, '#4A3A36'); R(X0 - 2, Y0 - 12, W6 + 4, 2, '#6A5A50');
+      R(X0 - 4, Y0 - 15, W6 + 8, 4, '#5A4A44'); R(X0 - 4, Y0 - 15, W6 + 8, 1, '#7A6A60');
+      R(X0 + 8, Y0 - 6, W6 - 16, 22, '#0A0606');
+      for (i = 0; i < 6; i++) R(X0 + 10 + i * 13, Y0 + 11, 9, 5, i & 1 ? '#8A2A10' : '#C8501A');
+      R(X0 + 47, Y0 - 6, 1, 7, '#2A2428'); blob(R, X0 + 48, Y0 + 5, 7, 5, '#141018'); R(X0 + 41, Y0 + 1, 15, 2, '#3A3440');
+      /* shelves of jars either side of it */
+      for (var s2 = 0; s2 < 2; s2++) {
+        var sx = (ax + (s2 ? 15 : 2)) * T;
+        R(sx, Y0 + 2, 4 * T, 2, '#4A3020'); R(sx, Y0 + 4, 4 * T, 1, '#21160F');
+        for (i = 0; i < 6; i++) {
+          var jx = sx + 3 + i * 10, jh = 5 + ((hash(i, s2, 77) * 4) | 0);
+          R(jx, Y0 + 2 - jh, 6, jh, ['#5A3A2A', '#3A4A5A', '#6A5A3A'][i % 3]); R(jx + 1, Y0 + 2 - jh, 2, 1, '#8A7A6A');
+        }
+      }
+      /* the long table over its stone: planks, a lip, bread and cups */
+      for (y = ay; y <= ay + 13; y++) for (x = ax; x <= ax + 21; x++) {
+        if (at(x, y) !== 'A') continue;
+        var TX = x * T, TY = y * T;
+        R(TX, TY - 2, T, T, '#4A3020');
+        R(TX, TY + 2, T, 1, '#2E1E14'); R(TX, TY + 7, T, 1, '#2E1E14');
+        if (at(x, y - 1) !== 'A') R(TX, TY - 2, T, 1, '#6A4A30');
+        if (at(x, y + 1) !== 'A') { R(TX, TY + T - 2, T, 2, '#2A1A10'); if (x % 3 === 0) R(TX + 2, TY + T, 2, 2, '#21160F'); }
+        if (hash(x, y, 95) < 0.35) { blob(R, TX + 6, TY + 3, 3, 2, '#C89A5A'); R(TX + 5, TY + 2, 2, 1, '#E8C48A'); }
+        else if (hash(x, y, 96) < 0.4) { R(TX + 10, TY + 1, 3, 4, '#8A8A9A'); R(TX + 10, TY + 1, 3, 1, '#C8C8D8'); }
+      }
+      pool(R, g, X0 + W6 / 2, Y0 + 40, 90, 46, '#FFB347', 0.06);
+    },
+    b4_ice: function (R, g, ax, ay) {
+      /* the grille in the north wall: the ash court's fire behind iron */
+      var GX = (ax + 9) * T, GY = (ay + 1) * T - 10, GW = 4 * T, GH = 24, i;
+      R(GX - 3, GY - 3, GW + 6, GH + 6, '#4E4466');
+      R(GX, GY, GW, GH, '#2A0E08'); R(GX + 6, GY + 4, GW - 12, GH - 6, '#5A1A0C'); R(GX + 14, GY + 8, GW - 28, GH - 10, '#8A2A10');
+      R(GX + 22, GY + 12, GW - 44, GH - 14, '#C8501A');
+      for (i = 2; i < GW; i += 5) R(GX + i, GY, 2, GH, '#0C0A10');
+      R(GX, GY + 8, GW, 2, '#0C0A10'); R(GX, GY + 16, GW, 2, '#0C0A10');
+      icicles(R, ax + 1, ax + 8, ay + 1); icicles(R, ax + 13, ax + 20, ay + 1);
+      /* the well: a ring of stone, a lid of ice, the winch over it */
+      var wx = (ax + 11) * T, wy = (ay + 7) * T;
+      blob(R, wx, wy, 15, 13, '#3A4254'); blob(R, wx, wy - 1, 13, 11, '#5A6478'); blob(R, wx, wy - 1, 10, 8, '#2A3040');
+      blob(R, wx, wy - 1, 9, 7, '#7AA4C4'); R(wx - 5, wy - 4, 6, 1, '#D8F0FF'); R(wx + 2, wy + 1, 3, 1, '#B8E0F4');
+      R(wx - 10, wy - 18, 2, 14, '#3A3440'); R(wx + 8, wy - 18, 2, 14, '#3A3440'); R(wx - 10, wy - 19, 20, 2, '#4A4058');
+      R(wx - 1, wy - 17, 1, 9, '#6A6070');
+      snow(R, g, (ax + 2) * T, (ay + 3) * T, 10, 5); snow(R, g, (ax + 19) * T + 8, (ay + 12) * T, 12, 5);
+      snow(R, g, (ax + 4) * T, (ay + 12) * T + 4, 8, 4); snow(R, g, (ax + 17) * T, (ay + 4) * T, 7, 3);
+      pool(R, g, wx, wy, 72, 52, '#DCE8FF', 0.06);
+      pool(R, g, GX + GW / 2, (ay + 2) * T + 8, 34, 16, '#FF8A3A', 0.07);
+    },
+    b5_two: function (R, g, ax, ay, room, at) {
+      var x, y;
+      window_(R, g, ax + 4, ay + 1, 8); window_(R, g, ax + 17, ay + 1, 8);
+      shelves(R, (ax + 6) * T, (ay + 1) * T - 12, 4 * T, 26);
+      shelves(R, (ax + 12) * T, (ay + 1) * T - 12, 4 * T, 26);
+      /* the free-standing cases, painted over their '+' runs and a little taller than a tile */
+      for (y = ay; y <= ay + 13; y++) for (x = ax; x <= ax + 21; x++) if (at(x, y) === '+') shelves(R, x * T, y * T - 8, T, 23);
+      cobweb(R, g, (ax + 1) * T, (ay + 2) * T, false); cobweb(R, g, (ax + 21) * T, (ay + 2) * T, true);
+      pool(R, g, (ax + 11) * T, (ay + 8) * T + 8, 40, 26, '#FFC873', 0.05);
+    },
+    b6_dark: function (R, g, ax, ay, room, at) {
+      var x, y, i;
+      /* burial niches along the north face, a skull in most */
+      for (x = ax + 1; x <= ax + 20; x += 2) {
+        if (x === ax + 9 || x === ax + 11) continue;
+        var NX = x * T + 3, NY = (ay + 1) * T - 8;
+        R(NX - 1, NY - 1, 12, 14, '#2A2432'); R(NX, NY + 2, 10, 11, '#08060C'); R(NX + 2, NY, 6, 2, '#08060C');
+        if (hash(x, ay, 88) < 0.6) { R(NX + 3, NY + 7, 4, 3, '#B8B0A0'); R(NX + 4, NY + 8, 1, 1, '#08060C'); R(NX + 6, NY + 8, 1, 1, '#08060C'); }
+      }
+      /* stone coffins over the 'A' pairs */
+      for (y = ay; y <= ay + 13; y++) for (x = ax; x <= ax + 21; x++) {
+        if (at(x, y) !== 'A' || at(x, y - 1) === 'A') continue;
+        var CX = x * T, CY = y * T;
+        R(CX + 1, CY - 2, 14, 2 * T + 1, '#14111A'); R(CX + 2, CY - 2, 12, 2 * T - 2, '#5A5468'); R(CX + 2, CY - 2, 12, 1, '#8A8498');
+        R(CX + 7, CY + 2, 2, 22, '#3A3444'); R(CX + 4, CY + 7, 8, 2, '#3A3444');
+      }
+      cobweb(R, g, (ax + 1) * T, (ay + 2) * T, false); cobweb(R, g, (ax + 21) * T, (ay + 2) * T, true);
+      cobweb(R, g, (ax + 1) * T, (ay + 9) * T, false); cobweb(R, g, (ax + 21) * T, (ay + 9) * T, true);
+      /* the dark, baked in; the candles give a little of it back */
+      g.globalAlpha = 0.5; R(ax * T, ay * T, 22 * T, 14 * T, '#05040A'); g.globalAlpha = 1;
+      var es = room.entities || [];
+      for (i = 0; i < es.length; i++) {
+        if (es[i].part === 'b6_dark' && es[i].v === 'candles') pool(R, g, es[i].x * T + 8, es[i].y * T + 6, 34, 22, '#FFB347', 0.05);
+      }
+    },
+    b7_altar: function (R, g, ax, ay) {
+      var cx = (ax + 21) * T + 8, cy = (ay + 8) * T, i;
+      /* the ring of old ash round the altar: broken, never swept */
+      pool(R, g, cx, cy, 60, 38, '#120C0C', 0.18);
+      ringPaint(R, cx, cy, 52, 34, '#6A6470', function (t) { return hash((t * 60) | 0, 1, 90) < 0.25; });
+      ringPaint(R, cx, cy, 48, 31, '#4A4450', function (t) { return hash((t * 50) | 0, 2, 91) < 0.3; });
+      for (i = 0; i < 48; i++) {
+        var an = hash(i, 3, 92) * Math.PI * 2, rr = 34 + hash(i, 4, 93) * 26;
+        R(Math.round(cx + Math.cos(an) * rr), Math.round(cy + Math.sin(an) * rr * 0.66), 2, 1, i & 1 ? '#6A625E' : '#3A3434');
+      }
+      /* red glass and long red cloth either side of the doors */
+      var red = ['#5A1A1A', '#8A2A1A', '#3A1010', '#AA4A2A'];
+      window_(R, g, ax + 13, ay + 1, 10, red); window_(R, g, ax + 29, ay + 1, 10, red);
+      tapestry(R, ax + 17, ay + 1, 8, 20, '#5A1418'); tapestry(R, ax + 25, ay + 1, 8, 20, '#5A1418');
+      cobweb(R, g, (ax + 1) * T, (ay + 2) * T, false); cobweb(R, g, (ax + 43) * T, (ay + 2) * T, true);
+      pool(R, g, cx, (ay + 3) * T, 70, 30, '#FF8A3A', 0.05);
+    }
+  };
+  var PAINT = {
+    b_world: function (R, g, room, c) {
+      paintCastle(R, g, room, c, { floor: worldFloor(room), extra: function (R2, g2, rm, cc, at) {
+        var as = room.areas || [], i, a, m;
+        for (i = 0; i < as.length; i++) {
+          a = as[i]; m = MOOD[a.id];
+          if (!m || !m.wash) continue;
+          g2.globalAlpha = m.a; R2(a.x0 * T, a.y0 * T, (a.x1 - a.x0 + 1) * T, (a.y1 - a.y0 + 1) * T, m.wash); g2.globalAlpha = 1;
+        }
+        for (i = 0; i < as.length; i++) if (DRESS[as[i].id]) DRESS[as[i].id](R2, g2, as[i].x0, as[i].y0, room, at);
+      } });
     }
   };
 
   /* ── live floor overlays ─────────────────────────────────────────── */
-  function brazierLit(d) {
-    var es = d.api && d.api.ents ? d.api.ents() : [], n = 0;
-    for (var i = 0; i < es.length; i++) if (es[i].t === 'brazier' && es[i].lit) n++;
-    return n;
-  }
   var ANIM = {
-    b4_ice: function (g, o, S, d, c) {
-      var room = roomOf(d), m = null, ch = null;
-      if (room && room.mouseAt) { m = room.mouseAt(); ch = room.cheeseAt(); }
-      var w = c.ice, t = d.now / 1000, i;
-      /* the glints that crawl across the ice */
-      if (w && !still()) {
-        for (i = 0; i < w.length; i += 2) {
-          var x = w[i], y = w[i + 1], ph = (t * 0.45 + (x + y) * 0.13) % 1.4;
-          if (ph > 1) continue;
-          W(g, o, S, x * T + ((ph * 16) | 0), y * T + 2, 1, 12, '#F4FCFF');
-          W(g, o, S, x * T + ((ph * 16) | 0) + 2, y * T + 4, 1, 8, '#C8E8FA');
+    b_world: function (g, o, S, d) {
+      var room = roomOf(d), as = room && room.areas || [], now = d.now, i, a, k;
+      for (i = 0; i < as.length; i++) {
+        a = as[i];
+        if (a.id === 'b3_braziers') {
+          /* the hearth fire over the coals */
+          var hx = o.x + ((a.x0 + 8) * T + 16) * S, hy = o.y + ((a.y0 + 1) * T + 14) * S;
+          for (k = 0; k < 4; k++) flame(g, hx + k * 18 * S, hy, S, 2, now, k);
+        } else if (a.id === 'b4_ice' && !still()) {
+          /* the light past the grille swells and settles, half a beat a second */
+          g.globalAlpha = 0.06 + 0.06 * Math.sin(now / 1000 * Math.PI);
+          W(g, o, S, (a.x0 + 9) * T + 4, (a.y0 + 1) * T - 8, 4 * T - 8, 20, '#FFB347');
+          g.globalAlpha = 1;
+        } else if (a.id === 'b7_altar' && !still()) {
+          /* the ring smoulders: ten embers walking round it */
+          var cx = (a.x0 + 21) * T + 8, cy = (a.y0 + 8) * T;
+          for (k = 0; k < 10; k++) {
+            var an = (now / 4000 + k / 10) * Math.PI * 2;
+            W(g, o, S, Math.round(cx + Math.cos(an) * 50), Math.round(cy + Math.sin(an) * 33), 1, 1, k & 1 ? '#FF8A3A' : '#E4602A');
+          }
         }
-      }
-      if (room && room.cracks) for (var key in room.cracks) if (Object.prototype.hasOwnProperty.call(room.cracks, key)) {
-        var cell = key.split(','), xx = Number(cell[0]) * T, yy = Number(cell[1]) * T;
-        W(g, o, S, xx + 7, yy + 1, 2, 6, '#30283A');
-        W(g, o, S, xx + 5, yy + 6, 2, 4, '#30283A');
-        W(g, o, S, xx + 7, yy + 9, 2, 6, '#30283A');
-      }
-      if (!m || !ch) return;
-      var next = room.nextCell && room.nextCell();
-      if (next) {
-        var nx = next.x * T + 8, ny = next.y * T + 8;
-        g.globalAlpha = 0.55;
-        W(g, o, S, nx - 4, ny - 4, 2, 2, '#D7F0FF');
-        W(g, o, S, nx - 1, ny - 6, 2, 2, '#D7F0FF');
-        W(g, o, S, nx + 2, ny - 4, 2, 2, '#D7F0FF');
-        W(g, o, S, nx - 2, ny, 4, 4, '#D7F0FF');
-        g.globalAlpha = 1;
-      }
-      /* the cheese: a wedge under the ice, seen through it */
-      var cx = ch.x * T + 8, cy = ch.y * T + 9;
-      g.globalAlpha = 0.85;
-      W(g, o, S, cx - 4, cy - 2, 8, 5, '#F0CC72');
-      W(g, o, S, cx - 2, cy - 3, 5, 2, '#FCE8A0');
-      W(g, o, S, cx - 2, cy, 1, 1, '#C8A04A');
-      W(g, o, S, cx + 1, cy + 1, 1, 1, '#C8A04A');
-      g.globalAlpha = 1;
-      /* the mouse: a dark shape under the ice, tail, body, head, ear.
-         A thin pane of ice is laid over it so it reads as submerged,
-         but it stays dark enough to track. */
-      var mx = m.x * T + 8, my = m.y * T + 9;
-      var bob = still() ? 0 : (Math.sin(t * 5) > 0 ? 1 : 0);
-      g.globalAlpha = 0.9;
-      W(g, o, S, mx - 8, my + 1 + bob, 4, 1, '#30283A');
-      W(g, o, S, mx - 8, my - 1 + bob, 1, 2, '#30283A');
-      W(g, o, S, mx - 5, my - 3 + bob, 9, 6, '#30283A');
-      W(g, o, S, mx - 3, my - 4 + bob, 5, 1, '#30283A');
-      W(g, o, S, mx + 3, my - 4 + bob, 4, 5, '#30283A');
-      W(g, o, S, mx + 2, my - 7 + bob, 3, 3, '#30283A');
-      W(g, o, S, mx + 3, my - 6 + bob, 1, 1, '#E1A9B6');
-      W(g, o, S, mx + 5, my - 3 + bob, 1, 1, '#F4EDF2');
-      g.globalAlpha = 0.18;
-      W(g, o, S, mx - 6, my - 7 + bob, 13, 11, '#82B4D4');    /* the ice over it */
-      g.globalAlpha = 1;
-    },
-    b7_altar: function (g, o, S, d, c) {
-      var room = roomOf(d), st = room && room.trapState ? room.trapState() : null;
-      var tx = 14 * T + 8, ty = 13 * T + 8, k;
-      if (st) {
-        /* four locking bars, drawn retracting over 900-1300 ms */
-        for (k = 0; k < 4; k++) {
-          var bx = tx + (k < 2 ? -1 : 1) * (10 - st.bars * 4);
-          var by = ty + (k % 2 ? -1 : 1) * 13;
-          if (st.bars < 1) W(g, o, S, bx - 1, by - 1, 3, 3, '#3A3440');
-        }
-        /* the orange seam flickers at 0.5 Hz while the seal is shut */
-        var flick = still() ? 0.5 : 0.5 + 0.5 * Math.sin(d.now / 1000 * Math.PI);
-        if (!st.halves) W(g, o, S, tx - 1, ty - 18, 2, 36, flick > 0.6 ? '#FF8A3A' : '#8A2A10');
-        /* the two halves slide 14 px apart in four steps: black, orange light */
-        if (st.halves > 0) {
-          var off = st.halves * 3.5;
-          W(g, o, S, tx - 18 - off, ty - 9, 16, 18, '#08060C');
-          W(g, o, S, tx + 2 + off, ty - 9, 16, 18, '#08060C');
-          W(g, o, S, tx - 4 - off, ty - 8, 3, 16, flick > 0.5 ? '#FF8A3A' : '#8A2A10');
-          W(g, o, S, tx + 1 + off, ty - 8, 3, 16, flick > 0.5 ? '#FFB347' : '#8A2A10');
-        }
-        /* twelve embers rise 200-1200, then dust with the halves 1300-2300 */
-        var rise = st.embers > 0 ? st.embers : st.dust;
-        if (st.kick && !still()) W(g, o, S, tx - 20, ty - 11, 40, 1, '#FFB347');
-        if (rise > 0) for (k = 0; k < 12; k++) {
-          var ex = tx + ((hash(k, 1, 71) * 40) | 0) - 20;
-          var ey = ty + 12 - ((rise * (18 + ((hash(k, 2, 72) * 14) | 0))) | 0);
-          W(g, o, S, ex, ey, 1, 1, k & 1 ? '#FF8A3A' : '#E8C47A');
-        }
-      }
-      /* once the ashes are in, the circle smoulders */
-      if (!flagged('firedoor') || still()) return;
-      var cx = 14 * T + 8, cy = 4 * T + 2, now = d.now;
-      for (var i = 0; i < 10; i++) {
-        var a = (now / 4000 + i / 10) * Math.PI * 2;
-        W(g, o, S, Math.round(cx + Math.cos(a) * 44), Math.round(cy + Math.sin(a) * 30), 1, 1, i & 1 ? '#FF8A3A' : '#E4602A');
       }
     }
   };
 
 
-  (ANIM as any).b_world = function (g, o, S, d, c) {
-    var room = roomOf(d);
-    function sh(id) { var f = areaOff(room, id); return { x: o.x + f[0] * T * S, y: o.y + f[1] * T * S }; }
-    if (ANIM.b4_ice) ANIM.b4_ice(g, o, S, d, c);
-    if (ANIM.b7_altar) ANIM.b7_altar(g, sh('b7_altar'), S, d, c);
-  };
   KK.kind('castlefloor', {
     interactive: function () { return false; },
     floor: true,
@@ -676,149 +797,51 @@
     }
     return out;
   }
-  /* the padlock the bolt breaks, painted in world px (the engine's door
-     art skips its own padlock while the cast runs: d.padlockOff) */
-  var PAD_ROWS = ['.sss.', 's...s', 's...s', 'kkkkk', 'kGGGk', 'kGkGk', 'kgggk', 'kkkkk'];
-  var PAD_COL = { s: '#7A7A8A', k: '#1A1410', G: '#8A7A4A', g: '#5E5440' };
-  function padlockWorld(g, O, S, x, y, cracked) {
-    for (var r = 0; r < PAD_ROWS.length; r++) for (var k = 0; k < 5; k++) {
-      var ch = PAD_ROWS[r].charAt(k);
-      if (ch !== '.') W(g, O, S, x + k, Math.round(y) + r, 1, 1, PAD_COL[ch]);
-    }
-    if (cracked) { W(g, O, S, x + 2, Math.round(y) + 4, 1, 1, '#1A1410'); W(g, O, S, x + 3, Math.round(y) + 5, 1, 1, '#1A1410'); }
-  }
   /* live things that sit ABOVE the shade */
   var FX = {
-    /* b1_throne: dust motes adrift in the moonlight, and the spell
-       Calamitas casts at the east door. World coords in, screen out via
-       W(g, O, S, …); the room hands us castFx() while a cast runs. */
-    b1_throne: function (g, e, d) {
+    /* b_world: dust in every shaft of moonlight, snow into the open
+       cloister, ash and embers lifting off the court. World px in,
+       screen out via W(g, O, S, …). All of it stops under still(). */
+    b_world: function (g, e, d) {
       var room = roomOf(d);
-      if (!room || !room.grid) return;
-      var S = d.S, now = d.now;
+      if (!room || !room.grid || still()) return;
+      var S = d.S, now = d.now, i, k;
       var O = { x: d.sx - (e.x + 0.5) * T * S, y: d.sy - (e.y + 1) * T * S };
-      /* motes drifting down the three shafts */
-      if (!still()) {
-        var SX = [4, 18, 11], SL = [90, 90, 110], SS = [0.32, -0.32, 0];
-        for (var i = 0; i < 15; i++) {
-          var k = i % 3, len = SL[k];
-          var yy = ((now / 14 + i * 53) % (len + 60)) - 30;
-          var xx = SX[k] * T + 8 + yy * SS[k] + Math.sin(now / 1100 + i * 2.2) * 2.5;
-          var fade = 1 - yy / (len + 60);
+      var sh = room.shafts || [];
+      for (k = 0; k < sh.length; k++) {
+        var len = sh[k][1], top = (sh[k][5] || 0) * T + T + 10;
+        for (i = 0; i < 4; i++) {
+          var yy = ((now / 16 + i * 41 + k * 23) % (len + 30)) - 15;
+          var fade = 1 - Math.abs(yy - len / 2) / (len / 2 + 15);
           if (fade <= 0) continue;
-          g.globalAlpha = 0.26 * fade;
-          W(g, O, S, xx, T + 8 + yy, 1, 1, i % 4 ? '#C8D8FF' : '#FFFFFF');
-        }
-        g.globalAlpha = 1;
-      }
-      var fx = room.castFx && room.castFx();
-      if (!fx) return;
-      /* the lock's sigil: four rings, each lit 175 ms after the last from 300 ms */
-      var sgx = 19 * T + 8, sgy = 7 * T + 10;
-      for (var rg = 0; rg < 4; rg++) {
-        var lit = fx.t >= 300 + rg * 175, n = 16 + rg * 4, rx = 8 + rg * 6, ry = 5 + rg * 3.5;
-        g.globalAlpha = lit ? (fx.t >= 1700 ? 0.55 : 0.4) : 0.08;
-        for (var b = 0; b < n; b++) {
-          var ba = b / n * Math.PI * 2;
-          W(g, O, S, Math.round(sgx + Math.cos(ba) * rx), Math.round(sgy + Math.sin(ba) * ry), 1, 1,
-            b % 3 ? '#7A5AE0' : '#C9A0FF');
+          g.globalAlpha = 0.28 * fade;
+          W(g, O, S, Math.round(sh[k][0] * T + 8 + yy * sh[k][3] + Math.sin(now / 1100 + i * 2.2 + k) * 2.5), Math.round(top + yy), 1, 1, i & 1 ? '#C8D8FF' : '#FFFFFF');
         }
       }
-      g.globalAlpha = 1;
-      /* witch's hands → the door */
-      var x0 = 9 * T + 8, y0 = 3 * T - 2, x1 = 22 * T - 4, y1 = 8 * T + 8;
-      if (fx.phase === 'wind') {
-        /* motes drawn up into her hands */
-        for (var m = 0; m < 6; m++) {
-          var my = y0 - ((now / 12 + m * 9) % 26);
-          var mx = x0 + Math.sin(now / 300 + m) * 4;
-          g.globalAlpha = still() ? 0.5 : 0.35 + 0.3 * Math.sin(now / 120 + m);
-          W(g, O, S, mx, my, 1, 1, '#C9A0FF');
-        }
-        g.globalAlpha = 1;
-      } else if (fx.phase === 'fly') {
-        var p = Math.min(1, (fx.t - 1000) / 700);
-        var e2 = p * p * (3 - 2 * p);
-        for (var tr = 1; tr <= 4; tr++) {
-          var tp = Math.max(0, e2 - tr * 0.06);
-          g.globalAlpha = 0.3 / tr;
-          W(g, O, S, x0 + (x1 - x0) * tp, y0 + (y1 - y0) * tp - Math.sin(tp * Math.PI) * 22, 2, 2, '#8A5AE0');
-        }
-        var bx = x0 + (x1 - x0) * e2, by = y0 + (y1 - y0) * e2 - Math.sin(p * Math.PI) * 22;
-        g.globalAlpha = 1;
-        W(g, O, S, bx - 4, by - 4, 8, 8, '#6A2A9E');
-        W(g, O, S, bx - 2, by - 2, 5, 5, '#C9A0FF');
-        W(g, O, S, bx - 1, by - 1, 2, 2, '#FFFFFF');
-      } else if (fx.phase === 'hit') {
-        var hp = Math.min(1, (fx.t - 1700) / 700);
-        for (var r2 = 0; r2 < 3; r2++) {
-          var rr = 4 + hp * 26 + r2 * 6;
-          g.globalAlpha = (1 - hp) * 0.5 / (r2 + 1);
-          for (var a2 = 0; a2 < 16; a2++) {
-            var ang = a2 / 16 * Math.PI * 2;
-            W(g, O, S, Math.round(x1 + Math.cos(ang) * rr), Math.round(y1 - 6 + Math.sin(ang) * rr * 0.6), 1, 1,
-              r2 ? '#8A5AE0' : '#EDE7FF');
+      var as = room.areas || [];
+      for (k = 0; k < as.length; k++) {
+        var a = as[k], X0 = a.x0 * T, Y0 = a.y0 * T;
+        if (a.id === 'b4_ice') {
+          /* snow drifting down through the open middle of the cloister */
+          for (i = 0; i < 18; i++) {
+            var sx = X0 + 4 * T + hash(i, 1, 60) * 14 * T, fall = (now / 28 + hash(i, 2, 61) * 200) % (9 * T);
+            g.globalAlpha = 0.55 * (1 - fall / (9 * T));
+            W(g, O, S, Math.round(sx + Math.sin(now / 900 + i) * 3), Math.round(Y0 + 2 * T + fall), 1, 1, '#E8F2FF');
+          }
+        } else if (a.id === 'b7_altar') {
+          /* embers off the ring, rising and going out */
+          var cx = X0 + 21 * T + 8, cy = Y0 + 8 * T;
+          for (i = 0; i < 10; i++) {
+            var life = ((now / 22 + hash(i, 3, 62) * 300) % 90) / 90;
+            g.globalAlpha = 0.7 * (1 - life);
+            W(g, O, S, Math.round(cx - 40 + hash(i, 4, 63) * 80 + Math.sin(now / 500 + i) * 3), Math.round(cy - life * 70), 1, 1, i % 3 ? '#FF8A3A' : '#FFD07A');
           }
         }
-        g.globalAlpha = (1 - hp) * 0.6;
-        W(g, O, S, x1 - 5, y1 - 5, 10, 10, '#FFFFFF');
-        g.globalAlpha = 1;
       }
-      /* the door's own beats: the flash, light through the seams, the
-         padlock cracking then dropping, and dust from the lintel */
-      var DX = 22 * T + 8, DY = 9 * T;
-      if (fx.t >= 1700 && fx.t < 1780) {
-        g.globalAlpha = 0.25; W(g, O, S, 0, 0, room.w * T, room.h * T, '#FFFFFF'); g.globalAlpha = 1;
-      }
-      if (fx.t >= 1700 && fx.t < 2100) {
-        g.globalAlpha = 0.85 * Math.min(1, (fx.t - 1700) / 200);
-        W(g, O, S, DX - 3, DY - 20, 1, 18, '#FFE7A0');
-        W(g, O, S, DX, DY - 20, 1, 18, '#FFE7A0');
-        W(g, O, S, DX + 3, DY - 20, 1, 18, '#FFE7A0');
-        g.globalAlpha = 1;
-      }
-      if (fx.t >= 1700 && fx.t < 2300) {
-        var fall = fx.t > 2100 ? Math.pow((fx.t - 2100) / 200, 2) * 22 : 0;
-        g.globalAlpha = fx.t > 2100 ? Math.max(0, 1 - (fx.t - 2100) / 200) : 1;
-        padlockWorld(g, O, S, DX - 2, DY - 15 + fall, fx.t < 2100);
-        g.globalAlpha = 1;
-      }
-      if (fx.t >= 2100 && fx.t < 2500) {
-        for (var dm = 0; dm < 6; dm++) {
-          var dp = (fx.t - 2100 - dm * 60) / 400;
-          if (dp < 0 || dp > 1) continue;
-          g.globalAlpha = 0.6 * (1 - dp);
-          W(g, O, S, DX - 5 + dm * 2, DY - 22 + dp * 24, 1, 1, '#E8E0FF');
-        }
-        g.globalAlpha = 1;
-      }
-    },
-    b5_two: function (g, e, d) {
-      /* stand where the mirror looks, and your reflection holds the other plate */
-      var room = roomOf(d), f = room && room.mirrorFace ? room.mirrorFace() : 0;
-      var p = d.api && d.api.player, LL = Lk();
-      if (!f || !p || !LL) return;
-      var cx = Math.floor(p.x / T), cy = Math.floor((p.y - 1) / T);
-      var src = f === 1 ? 15 : 5, other = f === 1 ? 5 : 15;
-      if (cy !== 5 || cx !== src) return;
-      var S = d.S, ox = d.sx - (e.x + 0.5) * T * S, oy = d.sy - (e.y + 1) * T * S;
-      var a = still() ? 0.55 : 0.45 + 0.15 * Math.sin(d.now / 300);
-      if (g._pixi && NEU.gfx && LL.drawPlayerPixi) {
-        var grp = new NEU.gfx.pixi.Container();
-        grp.alpha = a;
-        LL.drawPlayerPixi(grp, ox + (other * T + 8) * S, oy + 6 * T * S, p.face || 'down', 0, false, S, d.now);
-        g._root.addChild(grp);
-        return;
-      }
-      g.globalAlpha = a;
-      LL.drawPlayer(g, ox + (other * T + 8) * S, oy + 6 * T * S, p.face || 'down', 0, false, S, d.now);
       g.globalAlpha = 1;
     }
   };
 
-  (FX as any).b_world = function (g, e, d) {
-    if (FX.b1_throne) FX.b1_throne(g, e, d);
-  };
   KK.kind('castlefx', {
     interactive: function () { return false; },
     draw: function (g, e, d) {
@@ -846,10 +869,10 @@
             if (hy > by1) by1 = hy;
           };
           for (var i = 0; i < sh.length; i++) {
-            /* [tile x, length px, width px, slant, colour] from the north wall down */
+            /* [tile x, length px, width px, slant, colour, wall row] from that north wall down */
             var bx = sh[i][0] * T + 8, len = sh[i][1], w = sh[i][2], sl = sh[i][3] || 0.3, col = sh[i][4] || '#BFD3FF';
             for (var s = 0; s < len; s += 2) {
-              var k = s / len, cx = Math.round(bx + s * sl), y = T + 10 + s;
+              var k = s / len, cx = Math.round(bx + s * sl), y = (sh[i][5] || 0) * T + T + 10 + s;
               gg.globalAlpha = 0.09 * (1 - k * 0.7);
               gg.fillStyle = col; gg.fillRect(cx - (w >> 1), y, w, 2); grow(cx - (w >> 1), y, w, 2);
               gg.globalAlpha = 0.06 * (1 - k);

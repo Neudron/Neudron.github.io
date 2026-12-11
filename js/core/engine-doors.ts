@@ -1099,14 +1099,11 @@
      By the passage it leads to first (some exits are a story beat), then
      by zone and wall. Keyed `room>to`. */
   var BY_EXIT = {
-    'a_woods>b1_throne': { style: 'stairs' },          /* up to the castle */
-    'a_woods>b7_altar': { style: 'tunnel' },           /* "not swept in a long time" */
-    'b1_throne>a_woods': { style: 'door' },            /* the castle's front door */
-    'b7_altar>a_woods': { style: 'tunnel' },           /* back out to the woods */
     'b7_altar>b8_hall': { style: 'double' },
+    'b_world>b8_hall': { style: 'double' },            /* the bronze doors out of the ash court */
     'b8_hall>b8_arena': { style: 'double' },
     'b8_arena>b8_hall': { style: 'double' },
-    'd_city>b7_altar': { style: 'portal', tint: '#FF8A3A' },   /* the fire door, from the other side */
+    'd_city>b_world': { style: 'portal', tint: '#FF8A3A' },   /* the fire door, from the other side */
     'd_city>h3_trip': { style: 'portal', tint: '#FF6BD6' },    /* "a door painted on the street" */
     'h3_trip>d1_street': { style: 'portal', tint: '#FF6BD6' },
     'g_8>h1_storm': { style: 'stairs' },               /* "a staircase down" */
