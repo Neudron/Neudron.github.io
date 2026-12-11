@@ -420,11 +420,44 @@
     }
   }
 
+  /* Bot lock: until Easy is cleared (easy_clear, written by act4's
+     ending while Easy is picked) Bot sits chained in its detail
+     panel: four chains from the corners to one padlock at the
+     crossing. Landing on Bot (mouse hover moves focus here too)
+     rattles them — tick + sparks; picking it is refused with a
+     shake. */
+  function botLocked() {
+    /* no predicate (a stubbed diff) means no gate to apply */
+    return !!(NEU.diff && NEU.diff.botUnlocked && !NEU.diff.botUnlocked());
+  }
+  function botLockFx(sound) {
+    var L = box._botlock;
+    if (sound && NEU.sfx && NEU.sfx.tick) NEU.sfx.tick();
+    if (!L) return;
+    L.classList.remove('is-rattling'); void L.offsetWidth; L.classList.add('is-rattling');
+    setTimeout(function () { L.classList.remove('is-rattling'); }, 700);
+    if (NEU.juice && NEU.juice.burst) {
+      var r = L.getBoundingClientRect();
+      NEU.juice.burst(r.left + r.width / 2, r.top + r.height / 2, 14, '#C8B8FF', 130, 'impact');
+    }
+  }
+  function denyBot() {
+    if (NEU.sfx && NEU.sfx.locked) NEU.sfx.locked();
+    var b = box._body.querySelector('.menu__tier[data-i="0"]');
+    if (NEU.juice && NEU.juice.shakeEl) {
+      if (b) NEU.juice.shakeEl(b, 'medium');
+      if (box._botlock) NEU.juice.shakeEl(box._botlock, 'medium');
+    }
+    botLockFx(false);
+    note('* locked. clear easy first.');
+  }
+
   function tierPanel(n) {
     var s = box._side, T = NEU.diff && NEU.diff.table ? NEU.diff.table() : null;
     seqStop();
     s.textContent = '';
-    s.classList.remove('is-lying', 'is-broken');
+    box._botlock = null;
+    s.classList.remove('is-lying', 'is-broken', 'is-botlocked');
     if (!T) return;
     var id = NEU.diff.list()[n], mood = MOOD[id];
     var lie = id === 'finalbreath' && cutsOk() ? 1 : -1;   /* Easy's numbers, told as good news */
@@ -456,6 +489,14 @@
     rows.push(['healing', T.heals[n] ? 'on' : 'off', T.heals[n] !== T.heals[ref], lie >= 0 ? 'on (always!)' : '']);
     var ul = statList(rows);
     s.appendChild(ul);
+    if (id === 'bot' && botLocked()) {
+      s.classList.add('is-botlocked');
+      var lk = el('div', 'botlock');
+      lk.setAttribute('aria-hidden', 'true');
+      lk.innerHTML = '<svg class="botlock__svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><path d="M1 1 L50 50 M99 1 L50 50 M1 99 L50 50 M99 99 L50 50" fill="none" stroke="#C8B8FF" stroke-width="1.3" stroke-dasharray="2.4 1.7"/></svg><span class="botlock__pad"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><path d="M5 9 V5 a3 3 0 0 1 6 0 V9" fill="none" stroke="#EDE7DE" stroke-width="2"/><rect x="3" y="8" width="10" height="7" fill="#C8B8FF"/><rect x="7" y="10" width="2" height="3" fill="#000"/></svg></span>';
+      s.appendChild(lk);
+      box._botlock = lk;
+    }
     if (lie >= 0) tearLies(s, ul, n, cv);
   }
 
@@ -506,7 +547,8 @@
     if (n.classList && n.classList.contains('menu__tier')) {
       var i = +n.getAttribute('data-i'), snd = MOOD_SFX[NEU.diff.list()[i]];
       tierPanel(i);
-      if (snd && NEU.sfx && NEU.sfx[snd]) NEU.sfx[snd](snd === 'hit' ? 0.7 : undefined);
+      if (NEU.diff.list()[i] === 'bot' && botLocked()) botLockFx(true);
+      else if (snd && NEU.sfx && NEU.sfx[snd]) NEU.sfx[snd](snd === 'hit' ? 0.7 : undefined);
       text = n.querySelector('.menu__tier-fx') ? n.querySelector('.menu__tier-fx').textContent : '';
       if (box._side.classList.contains('is-lying')) text = LIE_LINE;
     } else if (n.classList && n.classList.contains('menu__act')) {
@@ -527,6 +569,8 @@
     box._win.removeAttribute('data-mood');
     box._side.textContent = '';
     box._side.removeAttribute('data-mood');
+    box._side.classList.remove('is-botlocked');
+    box._botlock = null;
     box._desc.textContent = '';
     box._desc.removeAttribute('data-mood');
     box._win.setAttribute('data-tag', screen === 'root' ? (paused ? 'paused' : 'start') : (TAG[screen] || 'menu'));
@@ -719,6 +763,11 @@
         b.type = 'button';
         b.setAttribute('role', 'option');
         b.setAttribute('data-i', n);
+        if (id === 'bot' && botLocked()) {
+          b.classList.add('is-locked');
+          b.setAttribute('aria-disabled', 'true');
+          b.setAttribute('aria-label', 'Bot, locked. Clear Easy first.');
+        }
         b.appendChild(el('b', 'menu__tier-name', NEU.diff.name ? NEU.diff.name(n) : id));
         var desc = el('span', 'menu__tier-fx', FX[id] || FALLBACK_FX);
         if (NEU.glyph) {
@@ -736,6 +785,7 @@
   }
 
   function chooseTier(id, sure?) {
+    if (id === 'bot' && botLocked()) { denyBot(); return; }
     /* the one tier with no way back from a mistake asks first; Keep is
        focused, so a stray Z backs out instead of starting */
     if (id === 'finalbreath' && !sure) {

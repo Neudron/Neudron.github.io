@@ -717,6 +717,12 @@
         'how hard the fights press you. takes effect on the next fight.',
         function () { return NEU.diff ? NEU.diff.index() : 2; },
         function (v) {
+          if (v === 0 && NEU.diff && NEU.diff.botUnlocked && !NEU.diff.botUnlocked()) {
+            if (NEU.sfx && NEU.sfx.locked) NEU.sfx.locked();
+            if (fx) fx.textContent = '* locked. clear easy first.';
+            paintDiff(NEU.diff.index());
+            return;
+          }
           if (v >= 5 && NEU.diff && v !== NEU.diff.index()) { askTier(v); return; }
           hideAsk();
           if (NEU.diff && NEU.diff.list) NEU.diff.set(NEU.diff.list()[v]);

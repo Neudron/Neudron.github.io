@@ -27,6 +27,10 @@
     glyph: function (i) { return GLYPHS[i === undefined ? index() : i] || GLYPHS[2]; },
     id: function () { return IDS[index()]; },
     index: index,
+    /* Bot opens only once Easy is cleared: act4's ending writes
+       easy_clear while Easy is the picked tier. Predicate only;
+       set() stays a plain writer for fixtures and other callers. */
+    botUnlocked: function () { return !!(NEU.save && NEU.save.flagged && NEU.save.flagged('easy_clear')); },
     set: function (id) {
       if (IDS.indexOf(id) < 0 || !NEU.save) return false;
       NEU.save.flag('opt_diff', id);
