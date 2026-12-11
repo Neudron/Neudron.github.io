@@ -134,6 +134,10 @@
      land, spawn, save or area hook ever keys off a chunk coordinate. */
   var CHUNK_TILES = 32, CHUNK_PX = 512, CHUNK_BUDGET = 24 * 1024 * 1024;
   var chunks = {}, chunkOrder = [], chunkBytes = 0, chunkRoom = null, chunked = false;
+  /* In-flight sliced chunk bake (scout-10 F1): one job, painted in
+     vertical strips over as many frames as the 2ms bake box needs. */
+  var bakeJob = null, bakeVis = null, bakePre = null;
+  var BAKE_MS = 2, BAKE_COLS = 4;
   /* Baked small-room layers share the chunks' 24 MiB byte budget (LRU):
      an evicted layer re-bakes on its next visit, exactly like a chunk. */
   var layerOrder = [], layerBytes = 0;
@@ -1135,7 +1139,7 @@
   /* ── the baked layer ──────────────────────────────────────────── */
   function resetChunks(id?) {
     dropRoomTex('chunk');
-    chunks = {}; chunkOrder = []; chunkBytes = 0;
+    chunks = {}; chunkOrder = []; chunkBytes = 0; bakeJob = null;
     chunkRoom = id || (room ? room.id : null);
   }
   function chunkKey(cx, cy) { return cx + ',' + cy; }
@@ -1157,6 +1161,66 @@
     if (!cv) return null;
     chunks[k] = cv; chunkOrder.push(k); chunkBytes += CHUNK_PX * CHUNK_PX * 4;
     return cv;
+  }
+  function firstMissingChunk(range, prewarmOnly) {
+    if (!range) return null;
+    for (var cy = range.y0; cy <= range.y1; cy++) for (var cx = range.x0; cx <= range.x1; cx++) {
+      var k = chunkKey(cx, cy);
+      if (chunks[k]) continue;
+      if (bakeJob && bakeJob.cx === cx && bakeJob.cy === cy) continue;
+      if (prewarmOnly && visibleKeys[k]) continue;
+      return { cx: cx, cy: cy };
+    }
+    return null;
+  }
+  function bakeTarget() {
+    if (bakeJob) {
+      var jk = chunkKey(bakeJob.cx, bakeJob.cy);
+      var jx = bakeJob.cx, jy = bakeJob.cy;
+      var inPre = bakePre && jx >= bakePre.x0 && jx <= bakePre.x1 && jy >= bakePre.y0 && jy <= bakePre.y1;
+      if (!visibleKeys[jk] && !inPre) bakeJob = null;   /* walked away: drop the slice work */
+      else return null;                                  /* keep finishing this job */
+    }
+    return firstMissingChunk(bakeVis, false) || firstMissingChunk(bakePre, true);
+  }
+  /* Spend at most BAKE_MS on chunk painting this frame. A missing chunk
+     shows the flat placeholder until its job publishes, exactly as a
+     second missing chunk did under the one-bake budget. */
+  function pumpBake() {
+    if (!room) return;
+    var L = look();
+    if (!L || !L.bakeChunk) return;
+    if (!L.paintChunkCols || !L.chunkCanvas) {
+      var t = bakeTarget();
+      if (t) needChunk(t.cx, t.cy);
+      return;
+    }
+    var t0 = performance.now();
+    for (;;) {
+      if (!bakeJob) {
+        var t = bakeTarget();
+        if (!t) return;
+        var cv = L.chunkCanvas();
+        if (!cv) return;
+        bakeJob = { cx: t.cx, cy: t.cy, cv: cv, col: 0 };
+      }
+      var j = bakeJob;
+      var x1 = Math.min(CHUNK_TILES, j.col + BAKE_COLS);
+      var ok;
+      try { ok = L.paintChunkCols(room, tilesets[room.tileset], room.tileset, j.cx, j.cy, j.cv, j.col, x1); }
+      catch (e) {
+        if (window.console && console.warn) console.warn('[neu] chunk bake failed: ' + chunkKey(j.cx, j.cy), e);
+        bakeJob = null; return;
+      }
+      if (!ok) { bakeJob = null; return; }
+      j.col = x1;
+      if (j.col >= CHUNK_TILES) {
+        bakeJob = null;
+        var k = chunkKey(j.cx, j.cy);
+        if (!chunks[k]) { chunks[k] = j.cv; chunkOrder.push(k); chunkBytes += CHUNK_PX * CHUNK_PX * 4; }
+      }
+      if (performance.now() - t0 >= BAKE_MS) return;
+    }
   }
   function evictChunks(vis) {
     var guard = 0, k, cv;
@@ -1194,20 +1258,17 @@
     var vis = chunkRange(camSX, camSY, v, 0, 0);
     var ahead = Math.ceil(v.w / (CHUNK_TILES * TILE)) + 1;
     var pre = chunkRange(camSX, camSY, v, ahead * CHUNK_TILES * TILE, 0);
-    var k, cx, cy, cv, made = 0, prewarmed = false;
+    var k, cx, cy, cv;
     visibleKeys = {};
-    /* visible chunks first, bounded so a cold teleport cannot spike a frame */
     for (cy = vis.y0; cy <= vis.y1; cy++) for (cx = vis.x0; cx <= vis.x1; cx++) {
       k = chunkKey(cx, cy); visibleKeys[k] = 1;
       cv = chunks[k];
       if (cv) touchChunk(k);
-      else if (made < 1) { if (needChunk(cx, cy)) made++; }
     }
-    /* prewarm exactly one chunk per frame, one camera-width outside the view (shares the bake budget above) */
-    for (cy = pre.y0; cy <= pre.y1 && !prewarmed && made < 1; cy++) for (cx = pre.x0; cx <= pre.x1 && !prewarmed && made < 1; cx++) {
-      k = chunkKey(cx, cy);
-      if (!visibleKeys[k] && !chunks[k]) { needChunk(cx, cy); prewarmed = true; }
-    }
+    /* sliced bake: at most BAKE_MS of painting per frame, visible chunks
+       first, then prewarm one camera-width outside the view */
+    bakeVis = vis; bakePre = pre;
+    pumpBake();
     evictChunks(visibleKeys);
     for (cy = vis.y0; cy <= vis.y1; cy++) for (cx = vis.x0; cx <= vis.x1; cx++) {
       k = chunkKey(cx, cy);
