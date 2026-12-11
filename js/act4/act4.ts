@@ -213,6 +213,7 @@
     return false;
   }
   function where() { var w = NEU.engine.where(); return w ? w.room : null; }   /* the area, not the shared physical room */
+  function physRoom() { var a = NEU.engine && NEU.engine.api && NEU.engine.api.room; return a && a.id ? a.id : where(); }
   function recall() {
     var E = NEU.engine;
     if (!E || !E.enter || !E.running) return false;
@@ -222,6 +223,8 @@
         (NEU.activeMinigame && !CLOSEABLE[NEU.activeMinigame]) || !onlySafe()) return refuse();
     /* before busy, the drawPlayer patch and the room snapshot: closing a
        mode can change the room and enter() resets busy */
+    var hadMode = !!((NEU.activeMinigame && CLOSEABLE[NEU.activeMinigame]) ||
+      (NEU.kernel && NEU.kernel.stack && NEU.kernel.stack.some(function (n) { return n !== 'engine'; })));
     if (!closeModes()) return refuse();
     recalling = true;
     NEU.save.flag('used_recall', 1);
@@ -229,7 +232,7 @@
     NEU.save.flag('home_open', 1);
     var api = E.api, cv = document.getElementById('engCanvas'), end = NEU.engineTrans && NEU.engineTrans.get('portal:recall');
     var ringEl = null, strips = [], started = Date.now(), look = NEU.engineLook, drawPlayer = look && look.drawPlayer, drawPlayerPixi = look && look.drawPlayerPixi;
-    var ids = [], watch = 0, expect = where(), irisMs = 400;
+    var ids = [], watch = 0, expect = physRoom(), area0 = where(), graceUntil = hadMode ? Date.now() + 2500 : 0, irisMs = 400;
     /* the Pixi canvas gets its style from the scene's own cv every present, so the dim goes on the #eng wrapper */
     var fx: any = document.getElementById('eng') || cv;
     function rowsAt() {
@@ -269,13 +272,13 @@
     }
     /* A room change that is not ours ends the sequence: engine.js has no
        event for it, and api.later dies with the visit, so we poll. */
-    watch = setInterval(function () { if (!E.running || where() !== expect) finish(); }, 50);
+    watch = setInterval(function () { if (!E.running || physRoom() !== expect || (where() !== area0 && Date.now() > graceUntil)) finish(); }, 50);
     function home(iris) {
       /* enter(), not go(): go() silently no-ops while another iris is
          still running, which would leave busy held forever. enter()
          always lands and releases the lock itself, so busy is re-taken. */
       E.enter('e_home', 'bed', { iris: iris });
-      expect = where();
+      expect = physRoom(); area0 = where();
       irisMs = Math.round(E.debug.iris * 1000);
       if (api && api.busy) api.busy(true);
     }

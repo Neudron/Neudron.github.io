@@ -1,42 +1,42 @@
-/* rooms-d.js — the city, and the long way home.
+/* rooms-d.js — the city, rebuilt from scratch.
    ───────────────────────────────────────────────────────────────────
-   Through the fire door. Zone D is three streets and a merchant; Zone
-   E is New Home, which is deliberately the quietest place in the whole
-   act and knows it.
+   One continuous district (d_city), eleven areas you WALK between
+   through open mouths in the shared walls — the Scal/home pattern:
+   nothing is locked, nothing speaks unless pressed, and the walk
+   loops back on itself so there is always a second way.
 
-   The rooms are DATA. How they look — facades, the wet road, the stall,
-   the dry fountain, the wallpaper, the moon on the floorboards — is
-   js/act4/look-city.js: one `cityfloor` per room (the whole room
-   painted once and blitted) and `cityprop`s that stand and sort with
-   you. The tile grid is collision and the fallback; an `o` is solid
-   ground under a prop (a counter, a lamp post, a basin, a clock).
+     d1_street   the fire door, the painted portal, the wex door,
+                 a save, the bus stop, the cat's bench
+     d_dealers   THE DEALERS' HALL — the merchant's own section, him
+                 centre at the main stall under the neon moon, two
+                 lesser dealers either side with their junk
+     d_cafe      the terrace, closed in paint, open in fact
+     d_pigeons   a roof court over the east drop; pigeons, one lady
+     d_garden    paths, trees, a mushroom in the damp corner
+     d_canal     the walk along the water, a fisherman, a bridge
+     d2_alley    dumpsters, graffiti, the garage door (photo)
+     d3_square   the fountain (no door in it), the chalk circle,
+                 the hall clock, YOUR front door in the north wall
+     d_lane      the south lane, bins, a tin of coins in the crates
+     d_yard      the workshop yard behind the alley
+     d_station   the station mouth, a save, a man waiting since spring
 
-   Every exit is in a wall or an edge and is taken by walking into it;
-   its `style` tells js/core/engine-doors.js what to draw there. Every
-   arrival spawn is the floor cell just inside that exit, facing away.
+   The tile grid is collision and the fallback; look-city.js paints
+   the whole district once (facades, road, canal, square) and the
+   props stand and sort with you. An 'o' is solid ground under a
+   prop: a counter, a basin, a lamp post, a tree.
 
-   WHY THE MERCHANT WORKS:
+   Old ids (d1_street, d2_alley, d3_square) are areas of d_city with
+   every spawn they had, so old saves and the doors that pointed
+   here (fire door, e_home front door, alley garage, wex city, the
+   trip portal) land exactly where they always did. The one thing
+   that moved on purpose: the front door is in the square's north
+   wall now, in a house frontage — it used to open out of the
+   fountain basin, which made no sense to anyone.
 
-   1. THE GLOW IS THE TUTORIAL FOR THE CRACK. One item on his shelves
-      is lit. You learn "glowing = the game is pointing at this" here,
-      cheaply, and it gets called in five hours later when a single
-      cracked pixel in the cube panel is the only way forward.
-
-   2. THE AXE IS ON THE COUNTER AND NOT FOR SALE. You see it, you want
-      it, you cannot have it, and the reason is a person rather than a
-      price. That is a promise the rap battle pays off.
-
-   3. THE JUNK IS REAL JUNK. Nine items you will never need. A shop
-      where everything is useful is not a shop, it is a menu.
-
-   WHY NEW HOME IS QUIET ON PURPOSE:
-   Three near-identical grey corridors after a castle, a boss and a
-   city. The tempo drop is the point — the last corridor has to land
-   quietly, and it cannot land quietly if the room before it was
-   exciting. They are dressed now, but in grey and moonlight; what
-   differs between them is small and wrong (the moon's phase, the
-   clock, the wallpaper) and nobody points at it.                     */
-
+   The alley crate puzzle is gone. The crate is a crate. Under it,
+   where the pale mark was, the garage crew left a tin of coins for
+   whoever moves it — no pushing required, the mark is retired. */
 (function () {
   'use strict';
   var NEU = window.NEU = window.NEU || {};
@@ -55,13 +55,6 @@
   };
 
   E.tileset('city', {
-    /* Texture from the real Deltarune atlases, PALETTE from this site.
-       look-city.js paints over all of it; this is what renders if that
-       file is missing, and what the engine bakes underneath.
-
-       `colours` stays as the fallback and MUST NOT be deleted. It is what
-       let every room ship before the art existed, and it is what renders if
-       a sheet 404s. `o` is solid ground under a prop. */
     src: 'img/act4/tiles/city.png',
     rects: { '#': [0, 0], '|': [16, 0], '.': [32, 0], ',': [48, 0], '=': [64, 0], '_': [80, 0], '+': [96, 0] },
     solid: '#|+o',
@@ -69,16 +62,18 @@
                ',': '#1E2434', '=': '#232838', '_': '#2A2033', '+': '#3A3245', 'o': '#1A1D28' }
   });
   E.tileset('home', {
-    /* As above: look-city.js paints the corridors; this is the fallback. */
     src: 'img/act4/tiles/home.png',
     rects: { '#': [0, 0], '|': [16, 0], '.': [32, 0], ',': [48, 0], '_': [64, 0], '+': [80, 0] },
     solid: '#|+o',
-    /* Grey. Only grey. The one warm thing in the whole zone is the
-       carpet in the last corridor, and it is the only thing your eye
-       has to look at when he finally speaks. */
     colours: { '#': '#1A1A1E', '|': '#232329', '.': '#212127',
                ',': '#26262D', '_': '#3A2E28', '+': '#33333A', 'o': '#232329' }
   });
+
+  /* city folk: the generic figure's rows under their own name, so a
+     plain dealer whose only job is talking still has a look of his
+     own (fixes35 bans the fallback 'figure' for plain npcs). */
+  var EL = NEU.engineLook;
+  if (EL && EL.props && EL.props.figure && !EL.props.folk) EL.props.folk = EL.props.figure;
 
   function say(c, l, w?) { c.say(l, w || 'narr'); }
   function P(v, x, y, extra?) {
@@ -86,74 +81,10 @@
     for (var k in extra || {}) e[k] = extra[k];
     return e;
   }
-
-  /* ══ D1 — the street with the stall ══════════════════════════════
-     A wet street at night. Facades along the top, the road across the
-     middle, a parapet over the canal at the bottom. The stall is the
-     focal point: warm, strung with bulbs, under a pink neon moon, and
-     the merchant stands BETWEEN his shelves and his counter (two props
-     either side of him in the sort). You came out of the fire door in
-     the west wall; the alley mouth is the east wall; the painted door
-     is on the plum building's front wall, left of the stall. */
-  var D1 = {
-    tileset: 'city',
-    tiles: [
-      '##########################',
-      '##########################',
-      '##########################',
-      '#.......ooooo.....ooo....#',
-      '#..o....o...o..o.....o.o.#',
-      '#.......ooooo............#',
-      '#........................#',
-      '#........................#',
-      '#........................#',
-      '#........................#',
-      '#......o...ooo..o..o...o.#',
-      '#........................#',
-      '##########################'
-    ].join('\n'),
-    /* portal: the painted door in the north wall, one tile inside it. The
-       pot's exit lands here; `east` is the alley side. */
-    spawns: { fire: { x: 1, y: 7, face: 'right' }, stall: { x: 10, y: 6, face: 'up' }, east: { x: 24, y: 7, face: 'left' },
-              portal: { x: 6, y: 3, face: 'down' } },
-    entities: [
-      { t: 'cityfloor', v: 'd1_street', x: 0, y: 0 },
-      { t: 'save', x: 4, y: 10 },
-      P('stallback', 10, 3),
-      /* hint: a speech bubble over him, so the shop reads as something to talk to */
-      { t: 'npc', x: 10, y: 4, solid: true, colour: '#E4C46A', look: 'merchant', hint: true, run: function (c) { shop(c); } },
-      /* the counter answers for him: you talk to a merchant across it,
-         and from the road he is just out of arm's reach */
-      P('stallfront', 10, 5, { run: function (c) { shop(c); } }),
-      P('axe', 12, 5, { lines: ['an axe, on the counter, behind the till.',
-                                'it is not on the board with the prices.'] }),
-      P('neonpink', 10, 2),
-      P('lamp', 3, 4), P('lamp', 15, 4), P('lamp', 23, 4), P('lamp', 7, 10),
-      P('shelter', 19, 3),
-      P('busstop', 21, 4, { lines: ['BUS STOP.',
-                                    'the timetable is a drawing of a bus. someone has coloured it in, carefully.'] }),
-      P('bench', 12, 10),
-      P('cat', 13, 10, { dy: 7, lines: ['a black cat, asleep on the bench.',
-                                        'it is not your cat. it is nobody\'s cat, which it seems to have arranged.'] }),
-      P('planter', 16, 10), P('bin', 19, 10), P('hydrant', 23, 10),
-      { t: 'exit', x: 25, y: 7, to: 'd2_alley', spawn: 'west', style: 'arch' },
-      { t: 'exit', x: 0, y: 7, to: 'b_world', spawn: 'b7_altar_fire', style: 'door' },
-      /* The way back to the pot. Nothing else leads into the trip room
-         from the city, so without this the five mushrooms could never
-         reach the pot. Open only while tripping (see rooms-g h3_trip).
-         It is in the wall now, so sober you bump it and it says so,
-         and tripping you walk straight through it. */
-      { t: 'exit', x: 6, y: 2, to: 'h3_trip', spawn: 'in', locked: 'tripping', style: 'portal',
-        lines: ['a door painted on the wall. it has no handle while you are sober.'] }
-    ],
-    onEnter: function (c) {
-      if (c.flagged('d1_seen')) return;
-      c.flag('d1_seen', 1);
-      say(c, ['the door lets you out somewhere with weather.',
-              'there is a stall. there is always a stall.']);
-    }
-  };
-
+  function mush(id) {
+    return function (c) { NEU.chop && NEU.chop(c, id); };
+  }
+  function coins(c, n) { if (NEU.save && NEU.save.addCoins) NEU.save.addCoins(n); }
   /* The shop. Nine pieces of junk and one thing that matters, and the
      only difference is that one of them is lit. */
   var STOCK = [
@@ -306,202 +237,331 @@
     if (NEU.save) NEU.save.flag('shop_seen', 1);
   }
 
-  /* ══ D2 — the alley ══════════════════════════════════════════════
-     Behind the street: brick backs, a fire escape with laundry on it,
-     a dripping air conditioner, a bare bulb over a back door, steam
-     from a grate, and NEU sprayed on the wall in lilac — crossed out,
-     and sprayed again underneath, worse, in teal. Two mushrooms grow
-     in the damp corners. In from the street's alley mouth on the west;
-     out up the steps on the east. */
-  var D2 = {
-    tileset: 'city',
-    tiles: [
-      '####################',
-      '####################',
-      '####################',
-      '##..oo......o....###',
-      '#...oo...........o.#',
-      '#..................#',
-      '#..................#',
-      '#..ooo.........oo..#',
-      '##.........o.......#',
-      '####################'
-    ].join('\n'),
-    spawns: { west: { x: 1, y: 6, face: 'right' }, east: { x: 18, y: 5, face: 'left' },
-              garage: { x: 10, y: 3, face: 'up' } },
-    entities: [
-      { t: 'cityfloor', v: 'd2_alley', x: 0, y: 0 },
-      P('dumpster', 4, 4),
-      P('cat', 5, 4, { dy: 26, dx: -2, awake: true }),
-      P('crates', 12, 3), P('pallets', 17, 4),
-      /* the alley's one puzzle, two pushes: the crate goes back on the pale mark by the garage */
-      { t: 'plate', x: 9, y: 3 },
-      { t: 'block', x: 9, y: 5, push: true } as any,
-      P('bags', 4, 7), P('crates', 15, 7), P('pallets', 16, 7), P('barrel', 11, 8),
-      P('bulb', 14, 2),
-      { t: 'npc', x: 2, y: 3, solid: true, colour: '#C4705F', mush: 'mush3', sheet: 'mushroom',
-        run: function (c) { NEU.chop && NEU.chop(c, 'mush3'); } },
-      P('neonglow', 7, 2, { lines: ['someone has written NEU on the wall.',
-                                    'someone else has crossed it out and written it again, worse.'] }),
-      { t: 'npc', x: 17, y: 8, solid: true, colour: '#C4705F', mush: 'mush5', sheet: 'mushroom',
-        run: function (c) { NEU.chop && NEU.chop(c, 'mush5'); } },
-      { t: 'exit', x: 19, y: 5, to: 'd3_square', spawn: 'west', style: 'stairs' },
-      { t: 'exit', x: 0, y: 6, to: 'd1_street', spawn: 'east', style: 'arch' },
-      /* Shut until the photograph is a flag. The sand starts on the other side. */
-      { t: 'exit', x: 10, y: 2, to: 's0_sand', spawn: 'west', locked: 'photo',
-        style: 'door', label: 'garage',
-        lines: ['a garage door, shut.', 'it is waiting on a photograph.'] }
-    ],
-    onEnter: function (c) {
-      if (c.flagged('d2_seen') || c.flagged('solved:d2_alley')) return;
-      c.flag('d2_seen', 1);
-      say(c, ['a crate sits in the middle of the alley, and a pale mark waits by the garage.',
-              'shove it onto the mark. ' + (NEU.keys ? NEU.keys.label('r') : 'r') + ' starts over.']);
-    }
-  };
+  /* ── the district ─────────────────────────────────────────────────
+     One map, eleven areas cropped out of it (the e_home pattern).
+     Walls shared between areas are one tile thick here and two
+     deep where the paint needs a facade band; every walk-through
+     mouth is carved in both, so the district floods as one room —
+     proven by tests/fixes10003.mjs (stranded/untouchable). */
 
-  /* ══ D3 — the square ═════════════════════════════════════════════
-     The end of the city. An old hall with a clock that keeps the real
-     time (the only thing here that is right), a dry fountain with a
-     very confident statue on the axis, four trees, four lamps, and the
-     chalk circle on the same axis below it. The east side is a
-     balustrade over the drop, with the rest of the city far below.
-     In through the park gate in the west wall. */
-  var D3 = {
-    tileset: 'city',
-    tiles: [
-      '#########################',
-      '#########################',
-      '#########################',
-      '#..o...ooo.....ooo...o..#',
-      '#.....o...........o.....#',
-      '#..........ooo..........#',
-      '#.........ooooo.........#',
-      '#.........ooooo.........#',
-      '#..........ooo..........#',
-      '#.......................#',
-      '#.....o...........o.....#',
-      '#..o.................o..#',
-      '#.......................#',
-      '#########################'
-    ].join('\n'),
-    /* `north` is where you come back to when you walk west out of the
-       house. the hall's front door (e_home) asks for it by name. You step
-       back out of the chalk circle, toward the fountain. */
-    spawns: { west: { x: 1, y: 7, face: 'right' },
-              north: { x: 12, y: 10, face: 'down' } },
-    entities: [
-      { t: 'cityfloor', v: 'd3_square', x: 0, y: 0 },
-      { t: 'save', x: 2, y: 5 },
-      P('fountain', 12, 8, { lines: ['a fountain with no water and no fish and a great deal of confidence.'] }),
-      P('lamp', 3, 3), P('lamp', 21, 3), P('lamp', 3, 11), P('lamp', 21, 11),
-      P('tree', 6, 4), P('tree', 18, 4), P('tree', 6, 10), P('tree', 18, 10),
-      P('bench', 8, 3), P('bench', 16, 3),
-      { t: 'npc', x: 22, y: 12, solid: true, colour: '#C4705F', mush: 'mush4', sheet: 'mushroom',
-        run: function (c) { NEU.chop && NEU.chop(c, 'mush4'); } },
-      P('chalk', 12, 11, { run: function (c) { drink(c); } }),
-      { t: 'exit', x: 0, y: 7, to: 'd2_alley', spawn: 'east', style: 'gate' },
-      /* the way back in: the house's front door, one step north of where it lets you out */
-      { t: 'exit', x: 12, y: 9, to: 'e_home', spawn: 'front', style: 'door' },
-      /* the city's one secret, off the main line in the south-east corner: the rail bench */
-      P('bench', 23, 11, { run: function (c) {
-        if (c.flagged('city_secret')) { c.say(['the city below keeps every window on.'], 'narr'); return; }
-        c.flag('city_secret', 1);
-        c.say(['over the rail, the city below has every window on.',
-               'one of them is dark. you know the room behind it anyway.'], 'narr');
-      } })
-    ],
-    onEnter: function (c) {
-      if (c.flagged('d3_seen')) return;
-      c.flag('d3_seen', 1);
-      say(c, ['the square. it is the end of the city and it does not pretend otherwise.',
-              'if you are carrying something that takes you home, this is the place.']);
-    }
-  };
+  var MW = 88, MH = 48;
+  var grid: any = [], gy, gx;
+  for (gy = 0; gy < MH; gy++) {
+    var grow: any = [];
+    for (gx = 0; gx < MW; gx++) grow.push('#');
+    grid.push(grow);
+  }
+  function carve(x, y, w, h, ch?) {
+    for (var j = y; j < y + h; j++) for (var i = x; i < x + w; i++)
+      if (grid[j] && grid[j][i] !== undefined) grid[j][i] = ch || '.';
+  }
+  function spot(x, y) { carve(x, y, 1, 1, 'o'); }
 
-  /* ── the city is one street (PLAN 7.1) ───────────────────────────
-     D1, D2 and D3 stay as source rooms. d_city copies their tiles and
-     entities at the offsets PLAN 7.1 gives, drops the exits they shared,
-     and shuts the alley's two side walls except at its seams. Each old
-     id is an alias into d_city with its own area. A copied entity keeps
-     its old room and cell in `origin`, so gone:… flags saved before the
-     merge still match. */
-  /* E.merge (engine.js) builds the room and the aliases; each source is
-     cropped to x0..x1 here. Spawns are in d_city coordinates; every old
-     id keeps the spawns it declared and its 0..13 area rect. */
-  var CITY_SRC = [
-    { id: 'd1_street', room: D1, dx: 0, dy: 1, x0: 0, x1: 24, spawn: 'fire',
-      spawns: { fire: { x: 1, y: 8, face: 'right' }, stall: { x: 10, y: 7, face: 'up' }, portal: { x: 6, y: 4, face: 'down' },
-                from_wex_city_01: { x: 22, y: 4, face: 'down' } },
-      spawnMap: { fire: 'fire', stall: 'stall', portal: 'portal', east: 'alley_west' } },
-    { id: 'd2_alley', room: D2, dx: 24, dy: 2, x0: 1, x1: 18, spawn: 'alley_west',
-      spawns: { alley_west: { x: 25, y: 8, face: 'right' }, garage: { x: 34, y: 5, face: 'up' }, alley_east: { x: 42, y: 7, face: 'left' } },
-      spawnMap: { west: 'alley_west', east: 'alley_east', garage: 'garage' } },
-    { id: 'd3_square', room: D3, dx: 42, dy: 0, x0: 1, x1: 24, spawn: 'square_west',
-      spawns: { square_west: { x: 43, y: 7, face: 'right' }, north: { x: 54, y: 10, face: 'down' } },
-      spawnMap: { west: 'square_west', north: 'north' } }
-  ];
-  var CITY_IDS = ['d1_street', 'd2_alley', 'd3_square'];
-  function cityArea(s) {
-    var g = s.room.tiles.split('\n'), rows = [], ents: any = [], spawns = {}, x, y, j, row, e, copy, key, ox = s.dx + s.x0;
-    for (j = 0; j < g.length; j++) {
-      y = j + s.dy; row = '';
-      /* the alley's west and east walls: shut, except at the seams — open
-         mouths three rows wide, (24,7-9)-(25,7-9) and (42,6-8)-(43,6-8),
-         so the city walks through as one street, not through doorways */
-      for (x = s.x0; x <= s.x1; x++)
-        row += (x + s.dx === 25 && (y < 7 || y > 9)) || (x + s.dx === 42 && (y < 6 || y > 8)) ? '#' : g[j].charAt(x);
-      rows.push(row);
+  /* interiors */
+  carve(1, 3, 24, 12); carve(1, 7, 24, 3, ',');          /* street + road    */
+  carve(27, 3, 24, 12); carve(36, 9, 5, 6, '_');        /* dealers + carpet */
+  carve(53, 3, 16, 12);                                  /* cafe terrace     */
+  carve(71, 3, 16, 12);                                  /* pigeon roof      */
+  carve(1, 17, 16, 14); carve(1, 22, 16, 2, ','); carve(7, 17, 2, 14, ','); /* garden */
+  carve(19, 17, 24, 12);                                 /* canal walk       */
+  carve(19, 31, 21, 1, ',');                             /* canal south bank */
+  carve(45, 19, 16, 12);                                 /* alley            */
+  carve(63, 19, 24, 13);                                 /* square           */
+  carve(1, 32, 29, 15);                                  /* south lane       */
+  carve(31, 32, 30, 15);                                 /* workshop yard    */
+  carve(63, 35, 24, 12);                                 /* station          */
+  carve(40, 28, 3, 5);                                   /* bridge           */
+  /* walk-through mouths between areas */
+  carve(25, 7, 2, 2); carve(51, 7, 2, 2); carve(69, 7, 2, 2);       /* north row  */
+  carve(3, 15, 2, 2); carve(36, 15, 2, 2); carve(55, 15, 2, 2);     /* street>garden, dealers>canal, cafe>alley */
+  carve(78, 15, 2, 4);                                              /* pigeons>square (through the hall band) */
+  carve(17, 22, 2, 2); carve(43, 22, 2, 2); carve(61, 23, 2, 2);    /* mid row    */
+  carve(5, 31, 2, 2); carve(50, 31, 2, 2);                          /* garden>lane, alley>yard */
+  carve(30, 38, 2, 2); carve(61, 38, 2, 2);                         /* lane>yard, yard>station */
+  carve(72, 32, 2, 3);                                              /* square>station steps */
+  /* solid ground under standing props */
+  carve(35, 4, 7, 1, 'o'); carve(35, 6, 7, 1, 'o');                 /* the merchant's shelves + counter */
+  carve(72, 22, 5, 1, 'o'); carve(71, 23, 7, 2, 'o');               /* fountain basin */
+  carve(72, 25, 5, 1, 'o'); carve(73, 26, 3, 1, 'o');
+  spot(3, 4); spot(15, 4); spot(23, 4); spot(7, 12); spot(19, 4); spot(21, 5);
+  spot(16, 12); spot(19, 12); spot(23, 12);
+  spot(27, 12); spot(50, 12);
+  spot(54, 4); spot(67, 4); spot(68, 12);
+  spot(71, 4); spot(85, 5);
+  spot(3, 20); spot(14, 20); spot(3, 28); spot(14, 28); spot(15, 21);
+  spot(20, 19); spot(41, 20); spot(28, 18); spot(20, 27);
+  spot(52, 30);
+  spot(65, 21); spot(83, 21); spot(65, 29); spot(83, 29); spot(68, 21); spot(80, 21);
+  spot(4, 34); spot(28, 34); spot(10, 45); spot(20, 38);
+  spot(55, 36); spot(59, 34);
+  spot(64, 36); spot(85, 36);
+
+  var MAPROWS = grid.map(function (r) { return r.join(''); });
+
+  /* ── small kindnesses with coins in them ────────────────────────── */
+  function fountainWish(c) {
+    if (c.flagged('fountain_wish')) {
+      say(c, ['the fountain has your coin. it has the last twelve too.',
+              'somewhere down there is a park bench with your name on it.']);
+      return;
     }
-    for (j = 0; j < s.room.entities.length; j++) {
-      e = s.room.entities[j];
-      if (e.t === 'cityfloor' || (e.t === 'exit' && CITY_IDS.indexOf(e.to) >= 0)) continue;
-      copy = {};
-      for (key in e) copy[key] = e[key];
-      copy.origin = { room: s.id, x: e.x, y: e.y };
-      copy.x = e.x - s.x0;   // merge adds the area offset (dx + x0)
-      ents.push(copy);
+    c.flag('fountain_wish', 1);
+    coins(c, 5);
+    say(c, ['you fish out the coin somebody left for luck, and five more with it.',
+            'the fountain does not mind. the fountain has never once minded.']);
+  }
+  function crateJoke(c) {
+    if (c.flagged('alley_tin')) {
+      say(c, ['the crate sits where it always sat. the pale mark is worn off now.',
+              'nobody is pushing anything anywhere. it is nice.']);
+      return;
     }
-    for (key in s.spawns) spawns[key] = { x: s.spawns[key].x - ox, y: s.spawns[key].y - s.dy, face: s.spawns[key].face };
-    return { id: s.id, x: ox, y: s.dy, tiles: rows.join('\n'), spawns: spawns, spawn: s.spawn, spawnMap: s.spawnMap,
-             onEnter: s.room.onEnter, entities: ents, area: { y0: 0, y1: 13 } };
+    c.flag('alley_tin', 1);
+    coins(c, 5);
+    say(c, ['under the crate: a tin of coins, taped, with GARAGE CREW written on it.',
+            'the crew pays for a moved crate. the crate has moved conceptually. take it.']);
+  }
+  function laneCache(c) {
+    if (c.flagged('lane_cache')) {
+      say(c, ['the crate is empty of everything but crate.']);
+      return;
+    }
+    c.flag('lane_cache', 1);
+    coins(c, 8);
+    say(c, ['behind the lane crates: a biscuit tin of coins nobody missed.',
+            'eight. the lane provides.']);
+  }
+  function citySecret(c) {
+    if (c.flagged('city_secret')) { say(c, ['the city below keeps every window on.']); return; }
+    c.flag('city_secret', 1);
+    say(c, ['over the rail, the city below has every window on.',
+            'one of them is dark. you know the room behind it anyway.']);
+  }
+  function talker(lines) {
+    return function (c) { say(c, lines); };
   }
 
-  var CITY: any = E.merge('d_city', CITY_SRC.map(cityArea), { tileset: 'city' });
-  CITY.entities = [{ t: 'cityfloor', v: 'd_city', x: 0, y: 0 } as any].concat(CITY.entities)
-    .concat([{ t: 'exit', x: 22, y: 3, to: 'wex_city_01', spawn: 'from_city_street', style: 'door' }]);
-  /* merge() copies onEnter per area, but solved/onSolved live on d_city
-     itself: the alley crate settling is the merged room's win. */
-  CITY.onSolved = function (c) {
-    var first = !c.flagged('solved:d2_alley');
-    c.markSolved('d2_alley');
-    if (first && NEU.save) NEU.save.addCoins(20);
-    say(c, ['the crate settles onto the pale mark by the garage.',
-            'taped under it: a tin of coins. the garage crew pays for whoever puts it back.']);
-  };
+  /* ── areas ──────────────────────────────────────────────────────────
+     Entities and spawns are in DISTRICT coordinates; the merge
+     subtracts the area offset, exactly like e_home. */
+  var AREAS = [
+    { id: 'd1_street', x0: 0, y0: 0, x1: 25, y1: 15, spawn: 'fire',
+      spawns: { default: { x: 1, y: 8, face: 'right' }, fire: { x: 1, y: 8, face: 'right' }, portal: { x: 6, y: 3, face: 'down' },
+                from_wex_city_01: { x: 22, y: 3, face: 'down' } },
+      spawnMap: { fire: 'fire', stall: 'stall', portal: 'portal', east: 'alley_west' },
+      ents: [
+        { t: 'save', x: 3, y: 12 },
+        P('lamp', 3, 4), P('lamp', 15, 4), P('lamp', 23, 4), P('lamp', 7, 12),
+        P('shelter', 19, 4),
+        P('busstop', 21, 5, { lines: ['BUS STOP.',
+                                      'the timetable is a drawing of a bus. someone has coloured it in, carefully.'] }),
+        P('bench', 12, 12),
+        P('cat', 13, 12, { dy: 7, lines: ['a black cat, asleep on the bench.',
+                                          'it is not your cat. it is nobody\'s cat, which it seems to have arranged.'] }),
+        P('planter', 16, 12), P('bin', 19, 12), P('hydrant', 23, 12),
+        { t: 'sign', x: 5, y: 6, lines: ['DEALERS →  (north-east, through the mouth in the wall)',
+                                        'the man on the corner sends his regards. do not ask how.'] },
+        { t: 'exit', x: 0, y: 8, to: 'b_world', spawn: 'b7_altar_fire', style: 'portal' },
+        /* the painted door: nothing else leads into the trip room from
+           the city, so the five mushrooms reach the pot through here.
+           Open only while tripping (see rooms-g h3_trip). */
+        { t: 'exit', x: 6, y: 2, to: 'h3_trip', spawn: 'in', locked: 'tripping', style: 'portal',
+          lines: ['a door painted on the wall. it has no handle while you are sober.'] },
+        { t: 'exit', x: 22, y: 2, to: 'wex_city_01', spawn: 'from_city_street', style: 'door' }
+      ] },
+    { id: 'd_dealers', x0: 26, y0: 0, x1: 51, y1: 15, spawn: 'stall',
+      spawns: { stall: { x: 38, y: 7, face: 'up' }, dealers: { x: 38, y: 10, face: 'down' } },
+      ents: [
+        P('stallback', 38, 4),
+        /* HIM. the main dealer, centre of his own hall, between his
+           shelves and his counter, neon moon overhead. the counter
+           answers for him: you talk to a merchant across it. */
+        { t: 'npc', x: 38, y: 5, solid: true, colour: '#E4C46A', look: 'merchant', hint: true, run: function (c) { shop(c); } },
+        P('stallfront', 38, 6, { run: function (c) { shop(c); } }),
+        P('axe', 40, 6, { lines: ['an axe, on the counter, behind the till.',
+                                  'it is not on the board with the prices.'] }),
+        P('neonpink', 38, 3),
+        P('bulb', 30, 3), P('bulb', 34, 3), P('bulb', 42, 3), P('bulb', 46, 3),
+        /* the lesser dealers. real dealers, small stock, big opinions. */
+        { t: 'npc', x: 29, y: 7, solid: true, colour: '#7A9A5A', look: 'folk', run: talker([
+          'socks. dry ones. mostly paired.',
+          'the good ones are on the left. the left is where i keep the good ones. this is the whole business model.']) },
+        P('crates', 30, 7), P('barrel', 31, 7),
+        { t: 'npc', x: 47, y: 7, solid: true, colour: '#5A8AB8', look: 'folk', run: talker([
+          'maps. every street, drawn wrong on purpose.',
+          'wrong maps are the honest ones. the right ones lie about being finished.']) },
+        P('pallets', 45, 7), P('crates', 46, 7),
+        P('lamp', 27, 12), P('lamp', 50, 12),
+        P('bench', 33, 12), P('bench', 43, 12),
+        { t: 'sign', x: 34, y: 13, lines: ['DEALERS\' HALL. household rules:',
+                                          '1. the man in the middle is the dealer. the rest of us are ambience.',
+                                          '2. no refunds on atmosphere.'] }
+      ] },
+    { id: 'd_cafe', x0: 52, y0: 0, x1: 69, y1: 15, spawn: 'cafe',
+      spawns: { cafe: { x: 60, y: 10, face: 'down' } },
+      ents: [
+        { t: 'npc', x: 58, y: 5, solid: true, colour: '#D89A48', look: 'folk', run: talker([
+          'cafe\'s shut. been shut since the painting.',
+          'i sit here anyway. the pigeons tip better than people. one of them pays in a button, monthly.']) },
+        P('bench', 56, 10), P('bench', 64, 10),
+        P('planter', 54, 4), P('planter', 67, 4),
+        P('crates', 61, 9, { lines: ['a table, technically.',
+                                    'two chairs upside-down on it. the cafe is a still life now.'] }),
+        P('cat', 65, 10, { dy: 7, awake: true, lines: ['the cafe cat. it has a saucer. the saucer is empty and guarded.'] }),
+        P('lamp', 68, 12),
+        { t: 'sign', x: 60, y: 13, lines: ['MENU: soup (painted). bread (painted).',
+                                          'the owner serves pigeons only. no substitutions.'] }
+      ] },
+    { id: 'd_pigeons', x0: 70, y0: 0, x1: 87, y1: 15, spawn: 'pigeons',
+      spawns: { pigeons: { x: 78, y: 10, face: 'down' } },
+      ents: [
+        { t: 'npc', x: 76, y: 6, solid: true, colour: '#8A8EA8', look: 'folk', run: talker([
+          'mind the ledge. the pigeons have seniority.',
+          'that one is the landlord. the other nine are his tenants and owe rent.']) },
+        P('bench', 80, 12),
+        P('cat', 84, 12, { dy: 7, awake: true, lines: ['the roof cat, watching the landlord pigeon.',
+                                                      'the landlord pigeon is watching back. standoff.'] }),
+        P('lamp', 71, 4), P('planter', 85, 5),
+        { t: 'sign', x: 73, y: 12, lines: ['ROOF COURT. do not chase the pigeons.',
+                                          'chasing them moves them six feet. it teaches them nothing and ruins your morning.'] }
+      ] },
+    { id: 'd_garden', x0: 0, y0: 16, x1: 17, y1: 31, spawn: 'garden',
+      spawns: { garden: { x: 8, y: 24, face: 'down' } },
+      ents: [
+        P('tree', 3, 20), P('tree', 14, 20), P('tree', 3, 28), P('tree', 14, 28),
+        P('bench', 8, 24), P('lamp', 15, 21),
+        P('planter', 6, 27), P('planter', 11, 27),
+        P('cat', 9, 24, { dy: 7, lines: ['a garden cat, asleep where the sun has decided to be.',
+                                        'it is the same cat. the cat gets around.'] }),
+        { t: 'sign', x: 4, y: 18, lines: ['the sprinklers water the paths. the paths water the sprinklers.',
+                                         'everybody is doing their best.'] }
+      ] },
+    { id: 'd_canal', x0: 18, y0: 16, x1: 43, y1: 31, spawn: 'canal',
+      spawns: { canal: { x: 30, y: 24, face: 'down' } },
+      ents: [
+        P('lamp', 20, 19), P('lamp', 41, 20),
+        P('bench', 24, 19), P('bin', 28, 18), P('hydrant', 20, 27),
+        { t: 'npc', x: 41, y: 27, solid: true, colour: '#4A6A8A', look: 'folk', run: talker([
+          'fishing the canal. caught a boot in 2019. best year of the decade.',
+          'the ducks here are union. do not feed them without a permit.']) },
+        { t: 'sign', x: 39, y: 28, lines: ['mind the bridge. the gap is load-bearing.'] }
+      ] },
+    { id: 'd2_alley', x0: 44, y0: 16, x1: 61, y1: 31, spawn: 'alley_west',
+      spawns: { alley_west: { x: 45, y: 23, face: 'right' }, alley_east: { x: 60, y: 23, face: 'left' },
+                garage: { x: 52, y: 19, face: 'down' } },
+      spawnMap: { west: 'alley_west', east: 'alley_east', garage: 'garage' },
+      ents: [
+        P('dumpster', 47, 21),
+        P('cat', 48, 21, { dy: 26, dx: -2, awake: true }),
+        P('crates', 55, 20), P('pallets', 59, 21),
+        P('crates', 52, 22, { run: crateJoke }),
+        P('bags', 47, 29), P('crates', 58, 29), P('barrel', 52, 30),
+        P('bulb', 57, 18),
+        P('neonglow', 51, 19, { lines: ['someone has written NEU on the wall.',
+                                        'someone else has crossed it out and written it again, worse.'] }),
+        { t: 'npc', x: 46, y: 26, solid: true, colour: '#C4705F', mush: 'mush3', sheet: 'mushroom', origin: { room: 'd2_alley', x: 2, y: 3 }, run: mush('mush3') },
+        { t: 'npc', x: 60, y: 29, solid: true, colour: '#C4705F', mush: 'mush5', sheet: 'mushroom', origin: { room: 'd2_alley', x: 17, y: 8 }, run: mush('mush5') },
+        /* (the alley mouths east/west are open walk now, not exits) */
+        { t: 'exit', x: 52, y: 18, to: 's0_sand', spawn: 'west', locked: 'photo',
+          style: 'door', label: 'garage',
+          lines: ['a garage door, shut.', 'it is waiting on a photograph.'] }
+      ] },
+    { id: 'd3_square', x0: 62, y0: 16, x1: 87, y1: 33, spawn: 'square_west',
+      spawns: { square_west: { x: 63, y: 23, face: 'right' }, north: { x: 66, y: 19, face: 'down' } },
+      spawnMap: { west: 'square_west', north: 'north' },
+      ents: [
+        { t: 'save', x: 64, y: 20 },
+        P('lamp', 65, 21), P('lamp', 83, 21), P('lamp', 65, 29), P('lamp', 83, 29),
+        P('tree', 68, 21), P('tree', 80, 21),
+        P('bench', 70, 20), P('bench', 78, 20),
+        P('fountain', 74, 26, { run: fountainWish }),
+        P('cat', 70, 27, { dy: 7, lines: ['the square cat, on the fountain\'s south rim.',
+                                         'it has seniority over the statue. the statue has accepted this.'] }),
+        P('chalk', 74, 29, { run: function (c) { drink(c); } }),
+        { t: 'npc', x: 84, y: 30, solid: true, colour: '#C4705F', mush: 'mush4', sheet: 'mushroom', origin: { room: 'd3_square', x: 22, y: 12 }, run: mush('mush4') },
+        /* the city's one secret, off the main line by the rail: the bench */
+        P('bench', 85, 27, { run: citySecret }),
+        /* YOUR front door, in the house frontage in the square's north
+           wall. (It used to open out of the fountain basin. It does
+           not do that any more; the fountain is for wishing.) */
+        { t: 'exit', x: 66, y: 18, to: 'e_home', spawn: 'front', style: 'door' }
+      ] },
+    { id: 'd_lane', x0: 0, y0: 32, x1: 30, y1: 47, spawn: 'lane',
+      spawns: { lane: { x: 12, y: 42, face: 'up' } },
+      ents: [
+        P('lamp', 4, 34), P('lamp', 28, 34),
+        P('bags', 6, 44), P('barrel', 10, 45), P('bin', 20, 38),
+        P('bench', 14, 40),
+        P('cat', 15, 40, { dy: 7, lines: ['the lane cat. it owns the bench. the bench is a formality.'] }),
+        P('crates', 26, 44, { run: laneCache }),
+        { t: 'sign', x: 5, y: 33, lines: ['SOUTH LANE. mind the ducks crossing to the canal.'] }
+      ] },
+    { id: 'd_yard', x0: 31, y0: 32, x1: 61, y1: 47, spawn: 'yard',
+      spawns: { yard: { x: 46, y: 40, face: 'up' } },
+      ents: [
+        P('dumpster', 34, 36),
+        P('cat', 35, 36, { dy: 26, dx: -2, awake: true }),
+        P('pallets', 40, 44), P('barrel', 55, 36), P('crates', 57, 44),
+        P('lamp', 59, 34),
+        { t: 'sign', x: 46, y: 33, lines: ['WORKSHOP YARD. the garage crew parks here.',
+                                          'do not move the crates. the crates have tenure.'] }
+      ] },
+    { id: 'd_station', x0: 62, y0: 34, x1: 87, y1: 47, spawn: 'station',
+      spawns: { station: { x: 74, y: 42, face: 'up' } },
+      ents: [
+        { t: 'save', x: 70, y: 44 },
+        P('shelter', 66, 38), P('shelter', 80, 38),
+        P('bench', 74, 42),
+        P('lamp', 64, 36), P('lamp', 85, 36),
+        P('cat', 72, 42, { dy: 7, lines: ['the station cat. it has read every timetable. it missed its train in 2011 and has never forgiven transport.'] }),
+        { t: 'npc', x: 78, y: 41, solid: true, colour: '#9A8A7A', look: 'folk', run: talker([
+          'waiting on the 9:40. it is a metaphor now. i have made peace with it.',
+          'the cat keeps my seat warm. we have an arrangement.']) },
+        { t: 'sign', x: 74, y: 36, lines: ['STATION. trains to: the square (above), the lane (left), metaphors (platform 2).'] }
+      ] }
+  ];
 
-  /* world C1 spike (dev-only): city areas, a seam corridor, and the
-     e_home hall crop in one room. Built on first flag set. */
+  var CITY: any = E.merge('d_city', AREAS.map(function (a: any) {
+    var spawns = {}, ents: any = [], k;
+    for (k in a.spawns) spawns[k] = { x: a.spawns[k].x - a.x0, y: a.spawns[k].y - a.y0, face: a.spawns[k].face };
+    a.ents.forEach(function (e: any) {
+      var c: any = {}; for (var j in e) c[j] = e[j];
+      c.x -= a.x0; c.y -= a.y0;
+      ents.push(c);
+    });
+    var cut = [];
+    for (var y = a.y0; y <= a.y1; y++) cut.push(MAPROWS[y].slice(a.x0, a.x1 + 1));
+    return { id: a.id, x: a.x0, y: a.y0, tiles: cut.join('\n'), spawns: spawns,
+             spawn: a.spawn, spawnMap: a.spawnMap || {}, entities: ents };
+  }), { tileset: 'city' });
+  if (CITY) CITY.entities = [{ t: 'cityfloor', v: 'd_city', x: 0, y: 0 } as any].concat(CITY.entities);
+
+  /* world spike (dev-only): the whole district again as ws_* areas
+     plus a synthetic seam strip east, so warp tests can cross area
+     boundaries in one merged room. Built on first flag set. */
   var spikeDef: any = null;
   function spikeBuild() {
     if (spikeDef) return spikeDef;
-    var areas: any = CITY_SRC.map(cityArea), last, rows, y, seam = [], hall, i;
-    for (i = 0; i < areas.length; i++) areas[i].id = 'ws_' + areas[i].id;
-    last = areas[areas.length - 1];
-    rows = last.tiles.split('\n');
-    for (y = 9; y <= 11; y++) rows[y] = rows[y].slice(0, -1) + '.';
-    last.tiles = rows.join('\n');
-    for (y = 0; y < 14; y++) seam.push(y >= 9 && y <= 11 ? '............' : '############');
-    var map = NEU.homeMap || [], wall = '######################', hrows = [wall, wall];
-    for (y = 9; y <= 11; y++) hrows.push((map[y] || '').slice(1, 23));
-    while (hrows.length < 8) hrows.push(wall);
-    hall = { id: 'ws_home_hall', x: 79, y: 6, tiles: hrows.join('\n'),
-             spawns: { hall: { x: 0, y: 4, face: 'right' } }, spawn: 'hall', entities: [] };
-    areas.push({ id: 'ws_seam', x: 67, y: 0, tiles: seam.join('\n'),
-                 spawns: { seam: { x: 6, y: 10, face: 'right' }, porch: { x: 11, y: 10, face: 'right' } }, spawn: 'seam', entities: [] });
-    areas.push(hall);
+    var areas: any = AREAS.map(function (a: any) {
+      var spawns = {}, ents: any = [], k;
+      for (k in a.spawns) spawns[k] = { x: a.spawns[k].x - a.x0, y: a.spawns[k].y - a.y0, face: a.spawns[k].face };
+      a.ents.forEach(function (e: any) {
+        var c: any = {}; for (var j in e) c[j] = e[j];
+        c.x -= a.x0; c.y -= a.y0;
+        ents.push(c);
+      });
+      var cut = [];
+      for (var y = a.y0; y <= a.y1; y++) cut.push(MAPROWS[y].slice(a.x0, a.x1 + 1));
+      return { id: 'ws_' + a.id, x: a.x0, y: a.y0, tiles: cut.join('\n'), spawns: spawns,
+               spawn: a.spawn, spawnMap: {}, entities: ents };
+    });
+    var seamRows = [], sy;
+    for (sy = 0; sy < MH; sy++) seamRows.push(sy === 0 || sy === MH - 1 ? '############' : '#..........#');
+    areas.push({ id: 'ws_seam', x: MW, y: 0, tiles: seamRows.join('\n'),
+                 spawns: { seam: { x: 2, y: 24, face: 'right' }, porch: { x: 10, y: 24, face: 'left' } },
+                 spawn: 'seam', entities: [] });
     spikeDef = E.merge('w_spike', areas, { tileset: 'city' });
-    if (spikeDef) spikeDef.entities = [{ t: 'cityfloor', v: 'w_spike', x: 0, y: 0 } as any].concat(spikeDef.entities);
+    if (spikeDef) spikeDef.entities = [{ t: 'cityfloor', v: 'd_city', x: 0, y: 0 } as any].concat(spikeDef.entities);
     return spikeDef;
   }
   NEU.worldSpikeBuild = spikeBuild;
@@ -515,7 +575,10 @@
       spikeOn = v;
     }
   });
-
+  /* shop() above is the merchant's whole behaviour: the glow is the
+     tutorial, the axe is not for sale, the junk is real junk, and
+     after enough songs the board stays open. He moved halls. He did
+     not change. The next function is the chalk circle's, below. */
   function drink(c) {
     if (!c.has('recall')) {
       if (c.flagged('used_recall')) {
@@ -533,6 +596,7 @@
     if (NEU.act4 && NEU.act4.recall) NEU.act4.recall();
   }
 
-  /* HOME: removed for the from-scratch rebuild. */
+  /* The district is registered as the one merged room. Old ids ride
+     as aliases (merge above), so act4RoomsD names the room itself. */
   NEU.act4RoomsD = ['d_city'];
 })();
