@@ -340,6 +340,60 @@
 }
 .menu__keys .glyph__copy { margin-right: 24px; }
 .menu__note:empty { display: none; }
+
+/* ── Final Breath gate: type the word, then the console boots ────────
+   The word is shown letter by letter; a controller presses Z on a
+   letter to add it, a keyboard types the box. Wrong entries shake and
+   clear, and the gate waits. Motion is steps() and never above 3 Hz. */
+.breath-letters { display: flex; flex-wrap: nowrap; gap: 6px; margin: 0 0 8px; }
+.breath-letter {
+  width: 36px; height: 48px; padding: 0;
+  font: 400 32px/1 var(--font, monospace); color: var(--dr-rim);
+  background: #000; border: 2px solid var(--dr-line);
+}
+.breath-letter:hover { color: #000; background: var(--mood, #FF2020); border-color: var(--mood, #FF2020); }
+.breath-letter:focus { outline: 3px solid var(--mood, #FF2020); outline-offset: 2px; }
+.breath-letter.is-typed {
+  color: #000; background: var(--mood, #FF2020); border-color: var(--mood, #FF2020);
+}
+.breath-letter.is-next { outline: 3px solid var(--mood, #FF2020); outline-offset: 2px; }
+.breath-input {
+  display: block; width: 100%; max-width: 420px; box-sizing: border-box;
+  margin: 0 0 8px; padding: 8px 12px;
+  font: 400 32px/1 var(--font, monospace); letter-spacing: 4px; text-transform: uppercase;
+  color: var(--dr-rim); background: #000; border: 2px solid var(--dr-line);
+}
+.breath-input:focus { outline: 3px solid var(--mood, #FF2020); outline-offset: 2px; border-color: var(--mood, #FF2020); }
+.breath-msg { margin: 0 0 8px; min-height: 24px; font: 400 16px/1.5 var(--font, monospace); color: var(--dr-hint); }
+.breath-msg.is-bad { color: #FF5050; }
+.menu__screen.is-wrong { animation: breathShake .3s steps(3) both; }
+@keyframes breathShake { 0%, 100% { transform: none; } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+
+/* the console boot between the gate and the first room: black, logo,
+   stepped bar, one cut. Below the dialogue box (96), above the menu (93). */
+#powerUp {
+  position: fixed; inset: 0; z-index: 95; display: grid; place-items: center;
+  background: #000; image-rendering: pixelated;
+}
+#powerUp::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: repeating-linear-gradient(to bottom, rgba(255,255,255,.045) 0 2px, transparent 2px 4px);
+}
+.powerUp__inner { position: relative; z-index: 1; display: grid; justify-items: center; gap: 16px; }
+.powerUp__logo .menu__logo { width: 220px; height: 70px; }
+.powerUp__bar { display: flex; gap: 6px; width: 240px; }
+.powerUp__bar i { flex: 1; height: 14px; background: #2A2636; }
+.powerUp__bar i.is-on { background: #FF2020; }
+.powerUp__line {
+  margin: 0; font: 400 16px/1 var(--font, monospace); letter-spacing: 2px;
+  color: #FF8080; text-transform: uppercase;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .powerUp__inner { animation: puFlicker 1.8s steps(2) infinite; }
+  .powerUp__logo .menu__logo { animation: puWake .9s steps(6) both; }
+}
+@keyframes puFlicker { 0%, 100% { opacity: 1; } 48% { opacity: .82; } 52% { opacity: 1; } }
+@keyframes puWake { 0% { opacity: 0; transform: translateY(6px); } 60% { opacity: 1; transform: none; } 100% { opacity: 1; } }
 @media (max-height: 800px) {
   .menu__win { padding: 16px; }
   .menu__keys { margin-top: 4px; }
