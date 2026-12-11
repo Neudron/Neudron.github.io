@@ -2,7 +2,7 @@
 interface Window {
   NEU: {
     gfx?: {
-      pixi: typeof import('pixi.js');
+      pixi: Pick<typeof import('pixi.js'), 'Application' | 'CanvasSource' | 'Color' | 'ColorMatrixFilter' | 'Container' | 'Graphics' | 'Matrix' | 'Rectangle' | 'RenderTexture' | 'Sprite' | 'Text' | 'Texture' | 'TextureStyle' | 'TilingSprite'>;
       renderer: import('pixi.js').Renderer;
       on(name: string): boolean;
       root(name: string): import('pixi.js').Container;

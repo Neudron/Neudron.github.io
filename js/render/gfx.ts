@@ -1,5 +1,5 @@
 /* Pixi loads after discovery; scene painters opt in separately. */
-import type { Container, Texture } from 'pixi.js';
+import { Application, CanvasSource, Color, ColorMatrixFilter, Container, Graphics, Matrix, Rectangle, RenderTexture, Sprite, Text, Texture, TextureStyle, TilingSprite } from 'pixi.js';
 import { attachPolt } from './polt';
 
 (function () {
@@ -19,7 +19,9 @@ import { attachPolt } from './polt';
     document.body.appendChild(el);
   }
 
-  import('pixi.js').then(async (pixi) => {
+  /* Painters reach Pixi through NEU.gfx.pixi; name only what they use so the bundle treeshakes the rest. */
+  const pixi = { Application, CanvasSource, Color, ColorMatrixFilter, Container, Graphics, Matrix, Rectangle, RenderTexture, Sprite, Text, Texture, TextureStyle, TilingSprite };
+  (async () => {
     pixi.TextureStyle.defaultOptions.scaleMode = 'nearest';
     let app!: InstanceType<typeof pixi.Application>;
     /* first try refuses software GL; the retry accepts it */
@@ -42,7 +44,7 @@ import { attachPolt } from './polt';
     const top = new pixi.Container();
     app.stage.addChild(top);
     let original: HTMLCanvasElement | null = null;
-    const polt = attachPolt(pixi, app);
+    const polt = attachPolt(app);
     const api = { pixi, renderer: app.renderer, on, root, top, texture, text, present, snapshot, release, polt, mounted: null as string | null };
 
     function root(name: string): Container {
@@ -205,5 +207,5 @@ import { attachPolt } from './polt';
       }
     });
     NEU.gfx = api;
-  }).catch(() => { delete NEU.gfx; notice(); });
+  })().catch(() => { delete NEU.gfx; notice(); });
 })();

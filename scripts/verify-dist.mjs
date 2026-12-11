@@ -51,17 +51,24 @@ const scriptTags = [...html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/g)].map((m) 
 const shell = byName(/^assets\/shell\.[a-f0-9]+\.js$/);
 const game = byName(/^assets\/game\.[a-f0-9]+\.js$/);
 const scene = byName(/^assets\/scene\.[A-Z0-9]+\.js$/);
-const gfx = byName(/^assets\/gfx\.[a-f0-9]+\.js$/);
-const pageGfx = byName(/^assets\/page-gfx\.[a-f0-9]+\.js$/);
+const gfx = byName(/^assets\/gfx\.[A-Z0-9]+\.js$/);
+const pageGfx = byName(/^assets\/page\.[A-Z0-9]+\.js$/);
+const shared = byName(/^assets\/shared-[A-Z0-9]+\.js$/);
 if (shell.length !== 1) fail('expected one shell bundle, got ' + shell.length);
 if (game.length !== 1) fail('expected one game bundle, got ' + game.length);
 if (scene.length !== 1) fail('expected one scene entry, got ' + scene.length);
 if (gfx.length !== 1) fail('expected one Pixi renderer chunk, got ' + gfx.length);
-if (pageGfx.length !== 1) fail('expected one page Pixi renderer chunk, got ' + pageGfx.length);
+if (pageGfx.length !== 1) fail('expected one page Pixi renderer entry, got ' + pageGfx.length);
+if (!shared.length) fail('expected at least one shared Pixi chunk, got ' + shared.length);
 const pixiMarker = Buffer.from('PixiJS Deprecation Warning');
 const pixiAssets = files.filter((f) => fs.readFileSync(path.join(DIST, f)).includes(pixiMarker));
-if (pixiAssets.length !== 2 || !pixiAssets.includes(gfx[0]) || !pixiAssets.includes(pageGfx[0])) fail('Pixi marker must appear only in gfx and page-gfx: ' + pixiAssets.join(', '));
-else ok('Pixi marker appears only in gfx and page-gfx');
+if (!pixiAssets.length || pixiAssets.some((f) => !shared.includes(f))) fail('Pixi marker must appear only in shared chunks: ' + pixiAssets.join(', '));
+else ok('Pixi marker appears only in shared chunks (' + pixiAssets.length + ')');
+const sharedNames = shared.map((f) => path.basename(f));
+const sharedRefs = files.filter((f) => /\.(?:js|html|css)$/.test(f) && sharedNames.some((n) => read(f).includes(n)));
+const sharedLeak = sharedRefs.filter((f) => f !== gfx[0] && f !== pageGfx[0] && !shared.includes(f));
+if (sharedLeak.length) fail('shared Pixi chunks must be named only by the entries and each other: ' + sharedLeak.join(', '));
+else if (sharedRefs.length) ok('shared Pixi chunks are named only by the entries and each other');
 const pageGfxName = pageGfx[0] ? path.basename(pageGfx[0]) : '';
 const pageGfxRefs = files.filter((f) => /\.(?:js|html|css)$/.test(f) && read(f).includes(pageGfxName));
 if (pageGfxName && (pageGfxRefs.length !== 1 || pageGfxRefs[0] !== shell[0])) fail('page-gfx must be named only by the shell: ' + pageGfxRefs.join(', '));
@@ -175,7 +182,7 @@ else ok('manifest icons resolve; save key neu.save.v1 is in the shell bundle');
 const rootAllowed = new Set(['index.html', '404.html', 'CNAME', '.nojekyll', 'og.png', 'robots.txt',
   'sitemap.xml', 'llms.txt', 'humans.txt', 'manifest.json', 'apple-touch-icon.png', 'icon-512.png']);
 const unknown = files.filter((f) =>
-  !rootAllowed.has(f) && !/^assets\/(?:shell|game|gfx|page-gfx)\.[a-f0-9]+\.js$/.test(f) &&
+  !rootAllowed.has(f) && !/^(?:assets\/(?:shell|game)\.[a-f0-9]+\.js|assets\/(?:gfx|page)\.[A-Z0-9]+\.js|assets\/shared-[A-Z0-9]+\.js)$/.test(f) &&
   !/^assets\/scene(?:-chunk)?[-.][A-Z0-9]+\.js$/.test(f) && !/^css\/[a-z]+\.[a-f0-9]+\.css$/.test(f) &&
   !/^(?:fonts|img|audio|\.well-known)\//.test(f));
 if (unknown.length) fail('files outside the artifact allowlist: ' + unknown.join(', '));
@@ -183,7 +190,7 @@ else ok('artifact file allowlist clean (' + files.length + ' files)');
 
 const gz = (f) => gzipSync(fs.readFileSync(path.join(DIST, f)), { level: 9 }).length;
 const kb = (n) => (n / 1024).toFixed(1) + 'K';
-for (const f of [shell[0], game[0], scene[0], gfx[0], pageGfx[0], 'index.html']) {
+for (const f of [shell[0], game[0], scene[0], gfx[0], pageGfx[0], ...shared, 'index.html']) {
   if (!f) continue;
   console.log('     ' + f.padEnd(34) + kb(fs.statSync(path.join(DIST, f)).size).padStart(8) +
     ' raw  ' + kb(gz(f)).padStart(8) + ' gzip');

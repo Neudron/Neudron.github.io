@@ -1,26 +1,26 @@
-import type * as PIXI from 'pixi.js';
+import { Container, RenderTexture, Sprite, type Application, type Texture } from 'pixi.js';
 
 export interface PoltGfx {
-  begin(w: number, h: number): PIXI.Container | null;
-  stamp(stage: PIXI.Container, texture: PIXI.Texture, x: number, y: number, r: number, alpha: number): void;
-  end(parent: PIXI.Container, w: number, h: number): void;
+  begin(w: number, h: number): Container | null;
+  stamp(stage: Container, texture: Texture, x: number, y: number, r: number, alpha: number): void;
+  end(parent: Container, w: number, h: number): void;
   release(): void;
 }
 
-export function attachPolt(pixi: typeof PIXI, app: PIXI.Application): PoltGfx {
-  let rt: PIXI.RenderTexture | null = null;
+export function attachPolt(app: Application): PoltGfx {
+  let rt: RenderTexture | null = null;
   let rtW = 0;
   let rtH = 0;
-  let glowStage: PIXI.Container | null = null;
-  let outSprite: PIXI.Sprite | null = null;
-  const pool: PIXI.Sprite[] = [];
+  let glowStage: Container | null = null;
+  let outSprite: Sprite | null = null;
+  const pool: Sprite[] = [];
   let used = 0;
 
-  function begin(w: number, h: number): PIXI.Container | null {
+  function begin(w: number, h: number): Container | null {
     const bw = Math.max(1, w >> 1);
     const bh = Math.max(1, h >> 1);
     if (!rt || rt.destroyed) {
-      rt = pixi.RenderTexture.create({ width: bw, height: bh, scaleMode: 'nearest', dynamic: true });
+      rt = RenderTexture.create({ width: bw, height: bh, scaleMode: 'nearest', dynamic: true });
       rtW = bw;
       rtH = bh;
     } else if (rtW !== bw || rtH !== bh) {
@@ -29,18 +29,18 @@ export function attachPolt(pixi: typeof PIXI, app: PIXI.Application): PoltGfx {
       rtH = bh;
     }
     if (!glowStage || glowStage.destroyed) {
-      glowStage = new pixi.Container();
+      glowStage = new Container();
     }
     glowStage.scale.set(0.5, 0.5);
     used = 0;
     return glowStage;
   }
 
-  function stamp(stage: PIXI.Container, texture: PIXI.Texture, x: number, y: number, r: number, alpha: number): void {
+  function stamp(stage: Container, texture: Texture, x: number, y: number, r: number, alpha: number): void {
     if (!stage || stage !== glowStage || !texture) return;
     let sprite = pool[used];
     if (!sprite || sprite.destroyed) {
-      sprite = new pixi.Sprite(texture);
+      sprite = new Sprite(texture);
       pool[used] = sprite;
     } else {
       sprite.texture = texture;
@@ -56,14 +56,14 @@ export function attachPolt(pixi: typeof PIXI, app: PIXI.Application): PoltGfx {
     if (sprite.parent !== stage) stage.addChild(sprite);
   }
 
-  function end(parent: PIXI.Container, w: number, h: number): void {
+  function end(parent: Container, w: number, h: number): void {
     if (!rt || rt.destroyed || !glowStage || glowStage.destroyed || !parent) return;
     for (let i = used; i < pool.length; i++) {
       if (pool[i] && !pool[i].destroyed) pool[i].visible = false;
     }
     app.renderer.render({ container: glowStage, target: rt, clear: true, clearColor: [0, 0, 0, 0] });
     if (!outSprite || outSprite.destroyed) {
-      outSprite = new pixi.Sprite(rt);
+      outSprite = new Sprite(rt);
     } else {
       outSprite.texture = rt;
     }
