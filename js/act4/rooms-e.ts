@@ -19,8 +19,8 @@
    camera frames your room alone, the rest of the map is not painted, and
    your door opens on the woods. look-home.js paints all of it.
 
-   The house's one puzzle is the hall: two of dad's boxes in front of
-   the den and two strips of tape where they go, one push each. Its one
+   The house's one puzzle is the hall: two big books wedged in the den
+   doorway. Push both clear of the door to get into the den. Its one
    secret is the loose board in your room, paid off on the sofa, on the
    fridge and in the study. */
 (function () {
@@ -175,11 +175,20 @@
       say(c, ['the workshop. bolted.', 'from the inside. there is nobody inside to have done that.']);
       if (NEU.sfx && NEU.sfx.locked) NEU.sfx.locked();
     } }),
-    /* dad's boxes and the tape that says where they go: one push each */
-    { t: 'block', x: 12, y: 11, push: true, skin: 'box' },
-    { t: 'block', x: 12, y: 10, push: true, skin: 'box' },
-    { t: 'plate', x: 11, y: 11, skin: 'tape' },
-    { t: 'plate', x: 13, y: 10, skin: 'tape' },
+    /* two big books wedged in the den doorway (12,11) and (12,12):
+       push both clear of the doorway column to walk through */
+    { t: 'block', x: 12, y: 11, push: true, skin: 'book', tone: 1 },
+    { t: 'block', x: 12, y: 12, push: true, skin: 'book', tone: 2 },
+    { t: 'npc', x: 10, y: 10, look: 'signpost', run: function (c) {
+      if (c.flagged('home_book_sign')) {
+        say(c, ['the books. push them clear of the doorway.', key('r') + ' puts them back.']);
+        return;
+      }
+      c.flag('home_book_sign', 1);
+      say(c, ['two big books wedged in the den doorway.',
+              'walk into one and press ' + key('z') + ' to push it. shove both clear of the doorway.',
+              key('r') + ' puts them back if they wedge somewhere worse.']);
+    } },
     P('lamp', 6, 10, { glow: 'ceiling' }), P('lamp', 19, 10, { glow: 'ceiling' }), P('lamp', 31, 10, { glow: 'ceiling' })
   ];
 
@@ -285,12 +294,9 @@
     { id: 'e_hall', x0: 0, y0: 8, x1: 35, y1: 11, ents: HALL, spawn: 'front',
       spawns: { front: { x: 1, y: 10, face: 'right' } },
       onEnter: function (c) {
+        /* the signpost by the books teaches the push; this only marks the visit */
         if (!isOpen(c) || c.flagged('home_seen')) return;
         c.flag('home_seen', 1);
-        if (c.solved('e_home')) return;
-        say(c, ['the hall. somebody has been packing.',
-                'two boxes in front of the den, and strips of tape on the floor where they go.',
-                'one push each. ' + key('r') + ' puts them back.']);
       } },
     { id: 'e_bed', x0: 0, y0: 0, x1: 10, y1: 7, ents: BED, spawn: 'bed',
       spawns: { bed: { x: 3, y: 3, face: 'down' } },
@@ -346,32 +352,39 @@
     var map = {}; for (k in spawns) map[k] = k;
     return { id: a.id, x: a.x0, y: a.y0, tiles: cut(a.x0, a.y0, a.x1, a.y1), spawns: spawns, spawn: a.spawn, spawnMap: map,
              entities: ents, onEnter: a.onEnter, area: a.zone ? { zone: a.zone } : {} };
-  }), { tileset: 'home', extra: { puzzle: true } });
+  }), { tileset: 'home' });
   HOME.entities = [{ t: 'homefloor', x: 0, y: 0 } as any].concat(HOME.entities);
 
   HOME.onEnter = function (c) {
     var open = isOpen(c);
     if (open && !c.flagged('home_open')) c.flag('home_open', 1);
-    /* the boxes stay where you put them */
-    if (c.solved('e_home')) seatBoxes(c);
+    /* the books stay clear of the doorway once solved */
+    if (c.solved('e_home')) seatBooks(c);
   };
   /* before the house exists the camera frames your room alone */
   var ROOM_ONLY = { x: 0, y: 0, w: 11, h: 9 };
   HOME.camRect = function () { return isOpenNow() ? null : ROOM_ONLY; };
-  function seatBoxes(c) {
-    var es = c.ents(), blocks = [], plates = [], i;
-    for (i = 0; i < es.length; i++) {
-      if (es[i].t === 'block') blocks.push(es[i]);
-      if (es[i].t === 'plate') plates.push(es[i]);
-    }
-    for (i = 0; i < blocks.length && i < plates.length; i++) { blocks[i].x = plates[i].x; blocks[i].y = plates[i].y; }
+  function seatBooks(c) {
+    var es = c.ents(), blocks = [], i;
+    for (i = 0; i < es.length; i++) if (es[i].t === 'block') blocks.push(es[i]);
+    var SPOTS = [[10, 11], [11, 11]];
+    for (i = 0; i < blocks.length && i < SPOTS.length; i++) { blocks[i].x = SPOTS[i][0]; blocks[i].y = SPOTS[i][1]; }
   }
+  /* solved when the doorway column is clear and the den is walkable;
+     the books must exist first: before the house opens they are filtered
+     out, and "no book anywhere near the door" would read as solved in
+     your bedroom, paying out before the hall is even entered */
+  HOME.solved = function (c) {
+    var n = 0, es = c.ents(), i;
+    for (i = 0; i < es.length; i++) if (es[i].t === 'block') n++;
+    return n > 0 && !c.entHere(12, 11, 'block') && !c.entHere(12, 12, 'block') && !c.entHere(12, 13, 'block') && !c.entHere(12, 14, 'block');
+  };
   HOME.onSolved = function (c) {
     var first = !c.solved('e_home');
     c.markSolved('e_home');
     if (first && NEU.save && NEU.save.addCoins) NEU.save.addCoins(15);
-    say(c, ['both boxes sit on their tape.',
-            'his handwriting on the side of each: STUDY. and on the bottom of one, taped: some coins, for whoever did the lifting.']);
+    say(c, ['both books are clear of the doorway.',
+            'a folded note between the pages of one: STUDY. and some coins, for whoever did the lifting.']);
   };
 
   NEU.act4RoomsE = ['e_home'];
