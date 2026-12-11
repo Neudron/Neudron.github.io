@@ -21,7 +21,8 @@ const CHROME = process.env.NEU_CHROME ||
 const SHOTS_DIR = path.join(ROOT, 'tests', 'evidence', 'merchant-rework');
 const DO_SHOTS = process.argv.includes('--shots');
 const VISUAL_ONLY = process.argv.includes('--visual-only');
-const SKIP_CORE = process.argv.includes('--visual-only');
+const OBJECTIVES_ONLY = process.argv.includes('--objectives-only');
+const SKIP_CORE = VISUAL_ONLY || OBJECTIVES_ONLY;
 
 let pass = 0, fail = 0;
 function ok(name, cond, detail) {
@@ -96,6 +97,54 @@ async function openPage(opts = {}) {
 }
 
 try {
+  if (!SKIP_CORE || OBJECTIVES_ONLY) {
+  /* ── Objective gates: every authored box at Bot / Easy / Medium / Hard ─ */
+  console.log('\nObjective exit matrix: every song box at Bot / Easy / Medium / Hard');
+  {
+    const { ctx, page, pageErrs } = await openPage();
+    const tiers = ['bot', 'easy', 'medium', 'hard'];
+    const boxCounts = await page.evaluate(() => {
+      const R = NEU.rhythm, counts = [];
+      for (let song = 0; song < 4; song++) { R.close(); R.open({ song }); counts[song] = R.boxes.length; }
+      R.close(); return counts;
+    });
+    let actual = 0;
+    for (const tier of tiers) for (let song = 0; song < 4; song++) for (let box = 0; box < boxCounts[song]; box++) {
+      const r = await page.evaluate(([tier, song, box]) => {
+        const R = NEU.rhythm, S = R.state;
+        R.close(); NEU.diff.set(tier); R.open({ song }); R.startSong(song, false);
+        const b = R.breaks[box], beat = 60 / R.bpm[0], recipe = R.boxes[box].recipe || 'coin';
+        for (const n of R.notes) if (n.mine && n.t < R.returnAt[box]) { n.done = true; n.hit = true; }
+        const seekTo = target => { window.__clk = window.__clk - R.songPos() + target; };
+        const stepFrames = n => { for (let k = 0; k < n; k++) { window.__clk += 1 / 60; NEU.kernel.scenes.rhythm.tick(1 / 60); } };
+        seekTo(b + 0.05); stepFrames(2);
+        let objective = null;
+        for (let tries = 0; tries < 8; tries++) {
+          seekTo(b + 14 * beat + 0.02); stepFrames(2);
+          const o = S.breakView && S.breakView.objective;
+          if (o) objective = { label: o.label, got: o.got, need: o.need, done: o.done, forced: o.forced, loops: o.loops };
+          if (objective && objective.done) break;
+        }
+        const row = { tier, song, recipe, objective, out: false, returned: false, hazards: -1, telegraphs: -1 };
+        seekTo(b + R.dodge + 0.1); stepFrames(2);
+        row.out = S.brk === 'out' && S.hazards.length === 0 && S.telegraphs.length === 0;
+        seekTo(R.returnAt[box] + 0.03); stepFrames(2);
+        row.returned = S.mode === 'chart' && S.boxA === 0 && !S.fbox && !R.soul();
+        row.hazards = S.hazards.length; row.telegraphs = S.telegraphs.length;
+        R.close(); return row;
+      }, [tier, song, box]);
+      actual++;
+      const o = r.objective;
+      const resolved = o && o.done && (o.forced ? o.loops === 6 : o.got >= o.need);
+      ok(`${r.tier}/song ${r.song}/${r.recipe}: objective resolves and box returns cleanly`, resolved && r.out && r.returned && r.hazards === 0 && r.telegraphs === 0, r);
+    }
+    const expected = boxCounts.reduce((sum, n) => sum + n, 0) * tiers.length;
+    ok('matrix covers every authored song box at all four tiers', actual === expected && expected > 0, { actual, expected });
+    ok('zero page errors in objective matrix', pageErrs.length === 0, pageErrs);
+    await ctx.close();
+  }
+  }
+
   if (!SKIP_CORE) {
   {
     const { ctx, page, seek, tick } = await openPage();
@@ -756,6 +805,7 @@ try {
   }
   } /* end !SKIP_CORE */
 
+  if (!OBJECTIVES_ONLY) {
   /* ── 6. Visual overhaul gates V1-V10 (decoded from real screenshots) ─ */
   console.log('\n6. Visual overhaul gates V1-V10');
   {
@@ -1611,9 +1661,10 @@ try {
     ok(`${tag}: zero page errors`, pageErrs.length === 0, pageErrs);
     await ctx.close();
   }
+  }
 
   /* ── 5. Optional desktop captures (normal + reduced motion) ─────── */
-  if (DO_SHOTS) {
+  if (DO_SHOTS && !OBJECTIVES_ONLY) {
     console.log('\n5. Capturing desktop screenshots (normal + reduced motion)');
     fs.mkdirSync(SHOTS_DIR, { recursive: true });
     for (const red of [false, true]) {
