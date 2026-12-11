@@ -575,6 +575,7 @@
       if (sprite.__glowCol !== col) {
         bakeDxCol = col;
         sprite.texture = gfx.texture('shared/danmaku/glow-unit/' + col, bakeGlowUnit);
+        sprite.texture.source.scaleMode = 'linear';   /* radial gradient, not pixel art: nearest banded it at fractional radii */
         sprite.__glowCol = col;
       }
       sprite.x = (x - r) | 0; sprite.y = (y - r) | 0;
@@ -585,6 +586,7 @@
     }
     bakeDxCol = col;
     var tex = gfx.texture('shared/danmaku/glow-unit/' + col, bakeGlowUnit);
+    tex.source.scaleMode = 'linear';   /* radial gradient, not pixel art: nearest banded it at fractional radii */
     sprite = new gfx.pixi.Sprite(tex);
     sprite.x = (x - r) | 0; sprite.y = (y - r) | 0;
     sprite.scale.set(r / 64);

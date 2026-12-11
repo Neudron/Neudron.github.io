@@ -734,8 +734,10 @@
       view.scale = Math.max(1, Math.round(h / 540)); view.w = Math.ceil(w / view.scale); view.h = Math.ceil(h / view.scale);
       return;
     }
-    view.h = 360; view.w = clamp(Math.round(360 * w / h), 240, 640);
-    view.scale = Math.min(w / view.w, h / view.h);
+    /* same rule in device px: integer scale nearest the old 360-high framing, view grows/shrinks to fill */
+    var tw = clamp(Math.round(360 * w / h), 240, 640);
+    view.scale = Math.max(1, Math.round(Math.min(w / tw, h / 360)));
+    view.w = Math.ceil(w / view.scale); view.h = Math.ceil(h / view.scale);
   }
   var pixiImgIds = new WeakMap(), pixiImgNext = 0;
   var pixiImgTex = new WeakMap();
