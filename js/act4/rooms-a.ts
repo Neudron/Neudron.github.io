@@ -596,6 +596,34 @@
       if (NEU.quest) NEU.quest.mark('a4_witch');
     }
   }
+  /* The ash-court bowl. With her ashes in hand the choice is asked in
+     the soul menu and nothing is taken until Z picks PUT ASHES IN;
+     choosing Do not (or X) leaves the ashes in your bag. Putting them
+     in sets altar_ashes. */
+  function altarAshes(c) {
+    if (c.flagged('altar_ashes')) {
+      c.say(['the bowl holds her ashes now.'], 'narr');
+      return;
+    }
+    if (!c.has('ashes')) {
+      c.say(['a stone bowl on a stone plinth.',
+             'there is a ring of ash in it that has been there long enough to be part of the stone.'], 'narr');
+      return;
+    }
+    if (!NEU.engine || !NEU.engine.choice) {
+      c.say(['the bowl waits for the ashes.'], 'narr');
+      return;
+    }
+    NEU.engine.choice({ prompt: '* the bowl waits.', options: ['PUT ASHES IN', 'Do not'] }, function (i) {
+      if (i !== 0) return;
+      if (NEU.save) NEU.save.take('ashes');
+      c.flag('altar_ashes', 1);
+      if (NEU.sfx && NEU.sfx.tick) NEU.sfx.tick();
+      if (NEU.juice && NEU.juice.hit) NEU.juice.hit('large', { colour: '#FF8A3A' });
+      c.say(['you put the ashes in the bowl.',
+             'the ashes settle into the stone.'], 'narr');
+    });
+  }
   function throne2(c) {
     var es = c.ents(), self = null, i;
     for (i = 0; i < es.length; i++) if (es[i].look === 'throne' && es[i].skin === 'throne2') self = es[i];
@@ -671,7 +699,9 @@
         /* the fire door: drawn burning so it cannot be read as any other way out */
         { t: 'exit', x: 38, y: 13, to: 'd1_street', spawn: 'fire', sheet: 'firedoor', style: 'portal', via: 'portal:fire' } as any,
         { t: 'save', x: 15, y: 3 },
-        { t: 'altar', x: 21, y: 8, skin: 'altar', solid: true,
+        { t: 'altar', x: 21, y: 8, skin: 'altar', solid: true, needs: 'ashes', gives: 'altar_ashes',
+          run: altarAshes,
+          lines: ['the bowl holds her ashes now.'],
           empty: ['a stone bowl on a stone plinth.',
                   'there is a ring of ash in it that has been there long enough to be part of the stone.'] } as any,
         { t: 'npc', x: 41, y: 11, colour: '#C4705F', mush: 'mush2', sheet: 'mushroom',

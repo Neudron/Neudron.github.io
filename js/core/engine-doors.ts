@@ -1130,6 +1130,13 @@
      under their frames) is drawn in the wall it backs onto, so the art
      sits in the wall and the cell you walk onto is its lit threshold. */
   var DIRV = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] };
+  function flagOpen(e) {
+    if (!e.locked && !(e.lockedAny && e.lockedAny.length)) return true;
+    if (e.locked && NEU.save && NEU.save.flagged(e.locked)) return true;
+    if (e.lockedAny) for (var i = 0; i < e.lockedAny.length; i++)
+      if (NEU.save && NEU.save.flagged(e.lockedAny[i])) return true;
+    return false;
+  }
   function roomInfo() {
     var api = NEU.engine && NEU.engine.api, rm = api && api.room;
     if (!rm || !rm.grid) return null;
@@ -1147,7 +1154,7 @@
     var rid = typeof d.room === 'string' ? d.room : (d.room && d.room.id) || '';
     var ts = d.tileset || (d.room && d.room.tileset) || 'castle';
     var info = roomInfo(), onFloor = false, lift = 0, shift = 0;
-    var open = d.open !== undefined ? !!d.open : (!e.locked || !!(NEU.save && NEU.save.flagged(e.locked)));
+    var open = d.open !== undefined ? !!d.open : flagOpen(e);
     if (info && info.rm.id === rid) {
       var ch = cellAt(info, e.x, e.y);
       onFloor = info.solid.indexOf(ch) < 0;
@@ -1369,7 +1376,7 @@
   function draw(g, e, d) {
     if (!e || e.sheet || !g || !g.drawImage) return false;
     var r = state(e, d), S = d.S | 0 || 1;
-    var open = d.open !== undefined ? !!d.open : (!e.locked || !!(NEU.save && NEU.save.flagged(e.locked)));
+    var open = d.open !== undefined ? !!d.open : flagOpen(e);
     var near = d.near || 0, nl = open ? (d.step !== undefined ? d.step : nearStep(near)) : 0;
     if (r.S !== S) { r.S = S; r.slots = [null, null, null, null, null, null, null]; }
     var si = open ? 3 + nl : d.padlockOff ? 6 : 0, b = r.slots[si];
@@ -1409,7 +1416,7 @@
     if (!e || e.sheet) return undefined;
     d = d || {};
     var r = state(e, d);
-    var open = d.open !== undefined ? !!d.open : (!e.locked || !!(NEU.save && NEU.save.flagged(e.locked)));
+    var open = d.open !== undefined ? !!d.open : flagOpen(e);
     var nl = open ? (d.step !== undefined ? d.step : nearStep(d.near || 0)) : 0, si = (open ? 3 : 0) + nl;
     if (r.light[si]) return r.light[si];
     var C = colours(r.ts, r.name === 'portal' || r.name === 'rift' || r.name === 'frame' ? null : r.tint,

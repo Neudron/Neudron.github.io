@@ -83,6 +83,38 @@
     root.addChild(g);
     return true;
   }
+  /* A shut sheet door (the fire door before her ashes are in): dim
+     the sheet and bar it, so closed reads at a glance instead of as
+     the open doorway the sheet picture alone shows. Open = the sheet
+     plus its fire light (the exit kind's light), no bars. */
+  function sheetBox(e, d) {
+    var sh = e.sheet && NEU.sheets && NEU.sheets[e.sheet];
+    if (!sh) return null;
+    var sc = sheetScale(sh, d.S, e);
+    return { x: d.sx - sh.fw * sc / 2, y: d.sy - sh.fh * sc, w: sh.fw * sc, h: sh.fh * sc, sc: sc };
+  }
+  function sheetShut(g, e, d) {
+    var b = sheetBox(e, d);
+    if (!b) return;
+    g.globalAlpha = 0.45; g.fillStyle = '#0A0C18';
+    g.fillRect(Math.round(b.x), Math.round(b.y), Math.round(b.w), Math.round(b.h));
+    g.globalAlpha = 1; g.fillStyle = '#574B66';
+    var bh = Math.max(1, Math.round(3 * b.sc));
+    g.fillRect(Math.round(b.x), Math.round(b.y + b.h * 0.3), Math.round(b.w), bh);
+    g.fillRect(Math.round(b.x), Math.round(b.y + b.h * 0.62), Math.round(b.w), bh);
+    g.fillRect(Math.round(b.x), Math.round(b.y + b.h * 0.82), Math.round(b.w), bh);
+  }
+  function sheetShutPixi(root, e, d) {
+    var b = sheetBox(e, d);
+    if (!b || !NEU.gfx || !NEU.gfx.pixi) return;
+    var gr = new NEU.gfx.pixi.Graphics();
+    gr.rect(b.x, b.y, b.w, b.h).fill({ color: 0x0A0C18, alpha: 0.45 });
+    var bh = Math.max(1, Math.round(3 * b.sc));
+    gr.rect(b.x, b.y + b.h * 0.3, b.w, bh).fill(0x574B66);
+    gr.rect(b.x, b.y + b.h * 0.62, b.w, bh).fill(0x574B66);
+    gr.rect(b.x, b.y + b.h * 0.82, b.w, bh).fill(0x574B66);
+    root.addChild(gr);
+  }
   function sheetWidth(e, S) {
     var sh = e.sheet && NEU.sheets && NEU.sheets[e.sheet];
     return sh ? sh.fw * sheetScale(sh, S, e) / S : 10;
@@ -209,7 +241,15 @@
       }
     }
   }
-  function unlocked(e) { return !e.locked || !!(NEU.save && NEU.save.flagged(e.locked)); }
+  /* Open when no lock is set, the named flag is set, or any lockedAny
+     flag is set (the fire door: Scal dead, or her ashes in the bowl). */
+  function unlocked(e) {
+    if (!e.locked && !(e.lockedAny && e.lockedAny.length)) return true;
+    if (e.locked && NEU.save && NEU.save.flagged(e.locked)) return true;
+    if (e.lockedAny) for (var i = 0; i < e.lockedAny.length; i++)
+      if (NEU.save && NEU.save.flagged(e.lockedAny[i])) return true;
+    return false;
+  }
 
   /* ── exit ─────────────────────────────────────────────────────────── */
   /* Exits are entered by WALKING into them (engine.js walkExits); Z / E
@@ -238,7 +278,7 @@
     fire: function (e, sys) {
       /* A locked door says what it is waiting for. "Nothing happens"
          is the least useful sentence a game can produce. */
-      if (e.locked && !(NEU.save && NEU.save.flagged(e.locked))) {
+      if ((e.locked || e.lockedAny) && !unlocked(e)) {
         /* a door can answer for itself: the root asks for an axe, not for a flag */
         if (typeof e.run === 'function') { e.run(sys); return; }
         sys.say(e.lines || ['it will not move yet.'], 'narr');
@@ -264,7 +304,7 @@
     draw: function (g, e, d) {
       var DR = NEU.engineDoors;
       if (DR && DR.draw && DR.draw(g, e, d)) return;
-      if (e.sheet) { drawSheet(g, e, d); return; }
+      if (e.sheet) { drawSheet(g, e, d); if (!unlocked(e)) sheetShut(g, e, d); return; }
       var S = d.S, x = d.sx, y = d.sy - 14 * S;
       if (e.label) plate(g, e.label, d.sx, d.sy - 24 * S, d.S, unlocked(e));
       else {
@@ -281,18 +321,20 @@
     drawPixi: function (root, e, d) {
       var DR = NEU.engineDoors;
       if (DR && DR.drawPixi && DR.drawPixi(root, e, d)) return;
-      if (e.sheet) { drawSheetPixi(root, e, d); return; }
+      if (e.sheet) { drawSheetPixi(root, e, d); if (!unlocked(e)) sheetShutPixi(root, e, d); return; }
       K['exit'].draw(L().pixiContext(root, { prefix: 'engine/' }), e, d);
     },
     width: function (e, S) { return e.sheet ? sheetWidth(e, S) : 0; },
     light: function (e, d) {
       var DR = NEU.engineDoors;
       if (DR && DR.light && d) { var r = DR.light(e, d); if (r !== undefined) return r; }
-      if (e.sheet === 'firedoor') return { r: 70, col: '#FF8A3A', glow: 0.22 };
+      if (e.sheet === 'firedoor') return unlocked(e)
+        ? { r: 70, col: '#FF8A3A', glow: 0.22, flicker: true }
+        : { r: 20, col: '#6E8CFF', glow: 0.08, a: 0.55 };
       /* A door that carries `glowOpen` glows in that colour once its lock
          is satisfied: the prize corridor's doors you earned, in the gold
          the show lit them with on its board a moment before. */
-      if (e.glowOpen && e.locked && NEU.save && NEU.save.flagged(e.locked)) {
+      if (e.glowOpen && (e.locked || e.lockedAny) && unlocked(e)) {
         return { r: 30, col: e.glowOpen, glow: 0.24 };
       }
       return null;
@@ -460,6 +502,8 @@
   kind('altar', {
     interactive: function () { return true; },
     fire: function (e, sys) {
+      /* a room's altar may answer for itself (b7: the soul-choice) */
+      if (hasRun(e)) { e.run(sys.api); return; }
       if (!NEU.save || !NEU.save.has(e.needs)) {
         sys.say(e.empty || ['it wants something you do not have.'], 'narr');
         return;
