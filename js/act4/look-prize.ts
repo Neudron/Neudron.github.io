@@ -662,6 +662,66 @@
     P.r(cx, cy - 2, 1, 3, K); P.r(cx, cy, 2, 1, K);
   }
 
+  /* ══ g_hall — the whole backstage, one paint ═══════════════════════
+     One room: the hall, the arch wall with nine openings, three rows of
+     stages. The paint is static; the rank gate is the engine's — an
+     entity with `rank` is not drawn unless the save holds it. The stage
+     skins reuse the old prize rooms' floors; the constants must match
+     rooms-g.ts (STAGE_X/Y, SW/SH). */
+  var G_X = [1, 17, 33], G_Y = [12, 21, 30], G_W = 13, G_H = 8;
+  var G_DRAPE = ['#8A6A42', '#8A7A62', '#6A4A32', '#3A4A6A', '#6A4A32', '#8A8070', '#4A3428', '#8A9ABA', '#C0C8E0'];
+  var G_SKIN: any[] = [
+    function (P, x, y, w, h) { fLino(P, x, y, w, h, '#3A3C34', '#34362F'); },
+    function (P, x, y, w, h) { fTiles(P, x, y, w, h, '#D8CDB4', '#C4B89E', '#8A7A62'); },
+    function (P, x, y, w, h) { fParquet(P, x, y, w, h, '#6A4A32', '#5A3C28'); },
+    function (P, x, y, w, h) { fTiles(P, x, y, w, h, '#2A3A5A', '#24304A', '#141C2C'); },
+    function (P, x, y, w, h) { fParquet(P, x, y, w, h, '#5A4030', '#4A3224'); },
+    function (P, x, y, w, h) { fTiles(P, x, y, w, h, '#D8D0C0', '#C4B8A8', '#8A8070'); },
+    function (P, x, y, w, h) { fParquet(P, x, y, w, h, '#4A3428', '#3A2820'); },
+    function (P, x, y, w, h) { fMarble(P, x, y, w, h, '#D8D8E0', '#C0C0CC', '#8A8AA0'); },
+    function (P, x, y, w, h) { fMarble(P, x, y, w, h, '#E8E8F0', '#D0D0DC', '#A0A0B8'); }
+  ];
+  PAINT.g_hall = function (P, room) {
+    var Wd = room.w * T, Hd = room.h * T, x, y, n, cx, cy, st;
+    P.r(0, 0, Wd, Hd, '#141018');
+    /* hall floor: dark boards, then the red walk of fame */
+    for (y = 3 * T; y < 11 * T; y++) for (x = T; x < Wd - T; x++)
+      P.r(x, y, 1, 1, ((y / 8) | 0) % 2 ? '#2A1923' : '#25161F');
+    for (y = 5 * T; y < 7 * T; y++) for (x = T; x < Wd - T; x++)
+      P.r(x, y, 1, 1, ((x / 8) | 0) % 2 ? '#8A1A2A' : '#A02030');
+    /* north wall: damask and the proscenium cap */
+    P.r(0, 0, Wd, 3 * T, '#2A1430');
+    for (x = 0; x < Wd; x += 8) P.r(x, 0, 4, 3 * T, '#3A1C3C');
+    P.r(0, 0, Wd, 4, '#1A0C1E'); P.r(0, 3 * T - 4, Wd, 4, '#1A0C1E');
+    /* the arch wall: row 11, three openings to the hall */
+    P.r(0, 11 * T, Wd, T, '#2A1430');
+    for (x = 0; x < 3; x++) {
+      cx = (G_X[x] + 5) * T;
+      P.r(cx - 2, 11 * T, 36, T, '#0A070C');
+      P.r(cx, 11 * T, 24, T, '#3A0E1C');
+      P.r(cx - 2, 11 * T, 3, T, '#5A3A4A');
+      P.r(cx + 24, 11 * T, 3, T, '#5A3A4A');
+    }
+    for (x = 0; x < 3; x++) for (var f = 0; f < 4; f++) P.px((G_X[x] + 1 + f * 3) * T, 12 * T - 2, '#FFD34E');
+    /* the nine stages: floor skin, border, drape, rug, light */
+    for (n = 0; n < 9; n++) {
+      st = { x: G_X[n % 3], y: G_Y[(n / 3) | 0] };
+      cx = st.x * T; cy = st.y * T;
+      G_SKIN[n](P, cx + 2, cy + 2, G_W * T - 4, G_H * T - 4);
+      P.r(cx, cy, G_W * T, 3, '#2A1430'); P.r(cx, cy + 3, G_W * T, 2, '#1A0C1E');
+      P.r(cx + 2, cy + 5, G_W * T - 4, 6, G_DRAPE[n]);
+      rug(P, cx + G_W * T / 2 - 40, cy + G_H * T / 2 + 10, 80, 40, '#3A1430', '#C8A04A', '#E4C46A');
+      pool(P, cx + G_W * T / 2, cy + G_H * T - 12, 60, 26, '#FFE6A0', 0.10);
+      P.text(['Z','C-','C','B-','B','A-','A','S','T'][n], cx + G_W * T / 2 - 8, cy + 14, '#E8DCC8');
+    }
+    stageLight(P, Wd / 2, 3 * T, 11 * T, 120, 260, '#FFE6A0', 0.06);
+    pool(P, Wd / 2, 9 * T, 160, 60, '#FFE6A0', 0.07);
+  };
+  ANIM.g_hall = function (g, o, S, now) {
+    /* the arch bulbs breathe; never a strobe */
+    var ph = now % 2600;
+    if (ph < 120) W(g, o, S, 6 * T, 11 * T - 2, 24, 2, '#FFD34E');
+  };
   /* ── Z: participation ──────────────────────────────────────────── */
   PAINT.g_0 = function (P, room) {
     shell(P, room, {

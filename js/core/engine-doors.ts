@@ -1106,8 +1106,8 @@
     'd_city>b_world': { style: 'portal', tint: '#FF8A3A' },   /* the fire door, from the other side */
     'd_city>h3_trip': { style: 'portal', tint: '#FF6BD6' },    /* "a door painted on the street" */
     'h3_trip>d1_street': { style: 'portal', tint: '#FF6BD6' },
-    'g_8>h1_storm': { style: 'stairs' },               /* "a staircase down" */
-    'h1_storm>g_8': { style: 'stairs', dir: 'up' },
+    'g_hall>h1_storm': { style: 'stairs' },              /* "a staircase down" from the one backstage */
+    'h1_storm>g_hall': { style: 'stairs', dir: 'up' },
     'h2_machine>h1_storm': { style: 'rift' },
     'e_home>a1_clearing': { style: 'door', fp: true },   /* first person: your door, out into the woods (before the house opens; after, alt keeps the walk seamless) */
     'e_home>d3_square': { style: 'door', fp: true }   /* first person: the front door, out into the square */
