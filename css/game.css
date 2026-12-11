@@ -1908,6 +1908,31 @@ body:has(> .menu.is-console:not([hidden]))::before { content: ''; position: fixe
 }
 .menu.is-console .menu__act:first-child { border-top: 0; }
 .menu.is-console .menu__act::before, .sett__cat::before { display: none; }
+/* boss pause overlay (host.overlay, e.g. Scal/Polt Esc): 4x the console panel
+   (1200px wide vs 300, 64px type vs 16), centred on the left edge, scene
+   untouched underneath — no fit, no shift. The soul marks the selected row. */
+.menu.is-console.is-overlay {
+  top: 50%; transform: translateY(-50%);
+  width: min(calc(1200px / var(--cz)), calc((100vw - 40px) / var(--cz)));
+}
+.menu.is-console.is-overlay .menu__win { width: 100%; }
+.menu.is-console.is-overlay .menu__act {
+  min-height: 128px; padding: 0 64px 0 160px;
+  font-size: 64px; line-height: 128px;
+}
+.menu.is-console.is-overlay .menu__act::before {
+  display: block; visibility: hidden; left: 64px; width: 64px; height: 64px; margin-top: -32px;
+}
+.menu.is-console.is-overlay .menu__act:focus::before,
+.menu.is-console.is-overlay .menu__act:focus-visible::before { visibility: visible; }
+.menu.is-console.is-overlay .menu__sum { margin-top: 48px; padding-top: 32px; }
+.menu.is-console.is-overlay .menu__sum-r { min-height: 64px; font-size: 32px; line-height: 64px; }
+.menu.is-console.is-overlay .menu__note { font-size: 32px; }
+@media (max-height: 900px) {
+  .menu.is-console.is-overlay .menu__act { min-height: 96px; font-size: 32px; line-height: 96px; padding-left: 96px; }
+  .menu.is-console.is-overlay .menu__act::before { left: 32px; width: 32px; height: 32px; margin-top: -16px; }
+  .menu.is-console.is-overlay .menu__sum-r { min-height: 48px; line-height: 48px; }
+}
 .menu.is-console .menu__act:hover, .menu.is-console .menu__act:focus-visible, .menu.is-console .menu__act:focus,
 .sett__cat:hover, .sett__cat:focus-visible, .sett__cat[aria-selected="true"], .sett__cat.is-active {
   background: rgba(255, 255, 255, 0.12); color: #fff; outline: 2px solid #fff; outline-offset: -4px;
