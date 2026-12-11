@@ -44,7 +44,7 @@ const GAME = [
   'js/act4/cart.js', 'js/act4/elevator.js', 'js/core/cel.js', 'js/core/cel-view.js', 'js/act4/cel-mode.js', 'js/act4/inventory.js',
   'js/act4/shopkit.js', 'js/act4/dummy.js',
   'js/core/tphud.js', 'js/game/deck.js',
-  'js/act4/gen-wex-woods.js', 'js/act4/rooms-trunk.js', 'js/act4/rooms-forest.js', 'js/act4/gen-wex-city.js',
+  'js/act4/gen-wex-woods.js', 'js/act4/gen-wex-city.js',
   'js/act4/gen-wex-savanna.js', 'js/act4/gen-wex-lab.js'
 ];
 const FILES = [

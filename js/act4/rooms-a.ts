@@ -279,7 +279,6 @@
     var list: any = [
       { t: 'save', x: 6, y: 5 },
       { t: 'exit', x: 10, y: 1, to: 'wex_woods_01', spawn: 'from_forest_trail', style: 'tunnel' } as any,
-      { t: 'exit', x: 15, y: 2, to: 'a1_hollow', spawn: 'south', style: 'tunnel' } as any,
       /* knock on it: a secret the fork's signpost remembers */
       { t: 'npc', x: 3, y: 8, colour: '#4A4560', skin: 'barktree', look: 'tree', secret: 'woods_hollow', solid: true,
         run: function (c) {
@@ -381,8 +380,8 @@
     '#~~.................~~~#',
     '##~~...............~~###',
     '###~~~...........~~~~###',
-    '#####~~~~~~~~~~~~~~#####',
-    '########################'
+    '#####~~~~~~~.~~~~~~#####',
+    '############.###########'
   ];
   var A2_TILES = [
     '############################',
@@ -395,9 +394,9 @@
     ',,,,~~~wwwwwwwwwwwwwwww,ww~#',
     '#~~~~..mmm.............,..~#',
     '###~~~.................,,,,,',
-    '#####~~~~~~~~~~~~~~~~~~~~~~#',
-    '############################',
-    '############################'
+    '#####~~~~~~~~~~~~~.~~~~~~~~#',
+    '##################.#########',
+    '##################.#########'
   ];
   var A3_TILES = [
     '##########################',
@@ -416,6 +415,356 @@
     '##########################',
     '##########################',
     '##########################'  /* 16 rows = one screen tall: no letterbox bars (fixes9924) */
+  ];
+
+  /* ══ THE DEEP FOREST — the rest of the same map ═════════════════════
+     Everything that used to be its own room behind a tunnel is an area
+     of a_woods now, walked into with no transition (one-world rule:
+     a door must justify itself). The old ids alias in with every spawn
+     they had, keyed `<id>_<spawn>`, and entities keep their old room as
+     origin, so a coin taken in f_deep stays taken.
+
+       a1 ─ a2 ─ a3 ═ ridge ─ backwall        (north line: the castle)
+       │     │          │       └ back door into the hearth (b3)
+     hollow  cave     pines     ridge gatehouse = the b7 arch, a3 gate = b1
+       │     │          │
+     trunk ─ grove ┘    │
+       │     │          │
+     moonwell ─ wellgate ─ stream ─ pool ─ homepath ─ deep
+
+     A loop round the deep woods, two cross-cuts (a2 down the root cave
+     to the stream, the trunk through the grove), and the castle's north
+     wall is one line from the gate to the back door. The only doors
+     left are the ones the world needs: the castle (gate stairs, the
+     ridge gatehouse, the back door) and the exo woods sockets (a1 north,
+     the trunk west, the moonwell west and south). */
+  function coin(x, y, item) {
+    return { t: 'pickup', x: x, y: y, item: item, colour: '#FFD98A',
+      lines: ['one old coin, warm as if just dropped.', 'you keep it. it does not explain itself.'] } as any;
+  }
+  function X(x, y, to, spawn, style) { return { t: 'exit', x: x, y: y, to: to, spawn: spawn, style: style } as any; }
+  /* one forest area: spawns namespaced `<id>_<name>`, the old names kept
+     in the spawn map so every old door and save still lands. `dy` pads
+     rows on top (a trail in): entities and spawns move down by it, and
+     their origin keeps the old room-local cell. */
+  function fArea(id, x, y, tiles, spawns, ents, dflt?, dy?) {
+    var sp = {}, map: any = {}, k, out = [];
+    dy = dy || 0;
+    for (k in spawns) { sp[id + '_' + k] = { x: spawns[k].x, y: spawns[k].y + dy, face: spawns[k].face }; map[k] = id + '_' + k; }
+    map.default = id + '_' + (dflt || 'default');
+    for (k = 0; k < ents.length; k++) {
+      var e = ents[k], c: any = {};
+      for (var j in e) c[j] = e[j];
+      if (dy) { c.origin = c.origin || { room: id, x: e.x, y: e.y }; c.y = e.y + dy; }
+      /* a tree on open floor is a trunk you walk round (the woods rule, fixes459) */
+      if (c.t === 'woodsprop' && (c.v === 'oak' || c.v === 'pine' || c.v === 'dead')) c.solid = true;
+      out.push(c);
+    }
+    return { id: id, x: x, y: y, tiles: tiles.join('\n'), spawn: map.default, spawns: sp, spawnMap: map, entities: out };
+  }
+  var FOREST_SRC: any = [
+    /* the hollow: inside the tree under the clearing. Two stones, two
+       plates; the plates still pay out what was left here. */
+    fArea('a1_hollow', 4, 13, [
+      '########.#',
+      '#....|...#',
+      '#........#',
+      '#....|...#',
+      '#........#',
+      '#........#',
+      '#........#',
+      '####.#####'
+    ], { south: { x: 4, y: 6, face: 'up' }, north: { x: 8, y: 1, face: 'down' }, default: { x: 8, y: 1, face: 'down' } }, [
+      { t: 'plate', x: 1, y: 1 },
+      { t: 'plate', x: 8, y: 6 },
+      { t: 'block', x: 2, y: 2, push: true },
+      { t: 'block', x: 7, y: 5, push: true },
+      P('lantern', 1, 4, { solid: true }), P('shrooms', 8, 1), P('ferns', 3, 6)
+    ]),
+    /* the trunk: the rest stop under the hollow. A fire and a save in the
+       south-west nook, one coin in the far corner. West: the exo woods. */
+    fArea('wex_hollow_trunk', 1, 21, [
+      '#######.#######',
+      '#.............#',
+      '#..TT.....TT..#',
+      '#.....#.#......',
+      '#..T..#.#..T..#',
+      '#,,,,,,,,,,,,,#',
+      '#..T..#.#..T..#',
+      '#.....#.#.....#',
+      '#.....#.#.....#',
+      '#.............#',
+      '#######.#######'
+    ], { default: { x: 7, y: 5, face: 'right' }, from_wex_woods_04_east: { x: 1, y: 5, face: 'right' },
+         from_wex_moonwell_north: { x: 7, y: 9, face: 'up' }, from_f_grove_west: { x: 13, y: 3, face: 'left' } }, [
+      X(0, 5, 'wex_woods_04', 'from_wex_hollow_trunk_west', 'arch'),
+      { t: 'save', x: 2, y: 9 },
+      { t: 'pickup', x: 13, y: 1, item: 'hollow_coin', colour: '#FFD98A',
+        lines: ['in the far corner of the trunk, where the ring corridor stops: one old coin.',
+                'you keep it. it does not explain itself.'] },
+      P('campfire', 1, 9, { solid: true }), P('lantern', 8, 9, { solid: true }),
+      P('shrooms', 12, 7), P('ferns', 2, 3)
+    ]),
+    /* the dry well. West and south: the exo woods. */
+    fArea('wex_moonwell', 1, 32, [
+      '#######.#######',
+      '#.............#',
+      '#.##.......##.#',
+      '#.............#',
+      '#.....TTT.....#',
+      ',,,,,,,,,,,,,,,',
+      '#.............#',
+      '#.............#',
+      '#.##.......##.#',
+      '#.............#',
+      '#######.#######'
+    ], { default: { x: 7, y: 5, face: 'right' }, from_wex_woods_09_east: { x: 1, y: 5, face: 'right' },
+         from_wex_hollow_trunk_south: { x: 7, y: 1, face: 'down' }, from_wex_root_cause_north: { x: 7, y: 9, face: 'up' },
+         from_f_wellgate_west: { x: 13, y: 5, face: 'left' } }, [
+      X(0, 5, 'wex_woods_09', 'from_wex_moonwell_west', 'tunnel'),
+      X(7, 10, 'wex_root_cause', 'from_wex_moonwell_south', 'arch'),
+      P('moon', 7, 4, { r: 44 }),
+      P('lantern', 4, 6, { solid: true }), P('lantern', 10, 6, { solid: true }),
+      P('oak', 12, 2), P('dead', 2, 2), P('rock', 6, 8, { solid: true }),
+      P('shrooms', 2, 9), P('ferns', 12, 9), P('stump', 12, 3, { solid: true })
+    ]),
+    /* the grove: the hub and rest stop, east of the trunk. */
+    fArea('f_grove', 16, 19, [
+      '###################',
+      '#.................#',
+      '#.TT...........TT.#',
+      '#.................#',
+      '#......TTTTT......#',
+      ',,,,,,,,,,,,,,,,,,,',
+      '#.................#',
+      '#..##.......##....#',
+      '#.................#',
+      '#........T........#',
+      '#.................#',
+      '#.......,.........#',
+      '#########.#########'
+    ], { default: { x: 9, y: 6, face: 'down' }, from_wex_hollow_trunk_east: { x: 1, y: 5, face: 'right' },
+         from_f_wellgate_east: { x: 9, y: 11, face: 'up' }, from_f_ridge_south: { x: 17, y: 5, face: 'left' },
+         from_f_cave_east: { x: 17, y: 5, face: 'left' }, from_f_stream_south: { x: 9, y: 1, face: 'down' } }, [
+      { t: 'save', x: 4, y: 6 },
+      P('oak', 8, 3, { big: 1 }), P('campfire', 9, 9, { solid: true }),
+      P('lantern', 3, 4, { solid: true }), P('lantern', 15, 6, { solid: true }),
+      P('menhir', 16, 9, { solid: true }), P('moon', 9, 7, { r: 52 }),
+      P('shrooms', 14, 3), P('ferns', 3, 10), P('bush', 16, 6), P('dead', 5, 11)
+    ]),
+    /* the root cave: a trail down from the stream walk (a2), a thicket
+       with rock teeth, out west to the grove and south to the stream. */
+    fArea('f_cave', 35, 13, [
+      '#######,#######',
+      '######.,.######',
+      '#####..,..#####',
+      '####...,...####',
+      '###....,....###',
+      '##.....,.....##',
+      '#######.#######',
+      '#.............#',
+      '#.TT.......TT.#',
+      '#.............#',
+      '#.............#',
+      ',,,,,,,,,,,,,,#',
+      '#.............#',
+      '#.TT.......TT.#',
+      '#.............#',
+      '#......,......#',
+      '#######.#######',
+      '#######,#######',
+      '#######,#######'
+    ], { default: { x: 7, y: 5, face: 'right' }, from_a_woods_east: { x: 7, y: 1, face: 'down' },
+         from_f_deep_east: { x: 7, y: 9, face: 'up' }, from_f_grove_south: { x: 1, y: 5, face: 'right' } }, [
+      P('lantern', 7, 4, { solid: true }), P('rock', 3, 3, { solid: true }),
+      P('rock', 11, 3, { solid: true }), P('shrooms', 7, 8), P('dead', 2, 9),
+      P('ferns', 12, 9), P('stump', 12, 6, { solid: true })
+    ], 'default', 6),
+    /* the wellgate: the moonwell's east terrace; north up to the grove,
+       east along the stream. */
+    fArea('f_wellgate', 16, 32, [
+      '#########.#####',
+      '#.............#',
+      '#..##.....##...',
+      '#..#.......#..#',
+      '#......T......#',
+      ',,,,,,,,,,,,,,#',
+      '#......T......#',
+      '#..#.......#..#',
+      '#..##.....##..#',
+      '#.............#',
+      '###############'
+    ], { default: { x: 7, y: 5, face: 'right' }, from_wex_moonwell_east: { x: 1, y: 5, face: 'right' },
+         from_f_stream_south: { x: 13, y: 2, face: 'left' }, from_f_grove_east: { x: 9, y: 1, face: 'down' } }, [
+      P('moon', 7, 3, { r: 36 }),
+      P('toro', 6, 4, { solid: true }), P('toro', 8, 6, { solid: true }),
+      P('lantern', 2, 4, { solid: true }), P('lantern', 12, 6, { solid: true }),
+      P('oak', 2, 2), P('pine', 12, 2, { h: 70 }), P('shrooms', 3, 9),
+      P('ferns', 11, 8), P('rock', 12, 9, { solid: true })
+    ]),
+    /* the stream: the lit top path runs west to east; the stones in the
+       middle are the only crossing; the root cave drops in from the north. */
+    fArea('f_stream', 31, 32, [
+      '###########.#######',
+      '#.................#',
+      ',,,,,,,,,,,,,,,,,,,',
+      '#..~~~~.....~~~~..#',
+      '#.................#',
+      '#.wwwwww.,,,wwwwww#',
+      '#.................#',
+      '#..~~~~.....~~~~..#',
+      '#.................#',
+      '#........,........#',
+      '###################'
+    ], { default: { x: 9, y: 2, face: 'right' }, from_f_wellgate_north: { x: 1, y: 2, face: 'right' },
+         from_f_pool_west: { x: 17, y: 2, face: 'left' }, from_f_grove_north: { x: 11, y: 1, face: 'down' } }, [
+      P('moon', 9, 6, { r: 40 }),
+      P('lantern', 2, 3, { solid: true }), P('lantern', 16, 3, { solid: true }),
+      P('log', 4, 6), P('dead', 10, 4), P('shrooms', 5, 8), P('ferns', 13, 8),
+      P('bush', 17, 6), P('rock', 1, 8, { solid: true }), P('pine', 17, 1, { h: 60 })
+    ]),
+    /* the pool: where the stream slows; the walk hugs its south bank. */
+    fArea('f_pool', 50, 32, [
+      '#################',
+      '#...............#',
+      '..~~~~~...~~~~~.#',
+      '#...............#',
+      '#....wwwwww.....#',
+      '#....wwwwww..T...',
+      '#....wwwwww.....#',
+      '#...............#',
+      '#.~~~~~...~~~~~.#',
+      '#...............#',
+      '#......,........#',
+      '#################'
+    ], { default: { x: 7, y: 9, face: 'up' }, from_f_stream_east: { x: 1, y: 2, face: 'right' },
+         from_f_homepath_north: { x: 15, y: 5, face: 'left' } }, [
+      P('moon', 12, 3, { r: 44 }),
+      P('lantern', 3, 7, { solid: true }), P('oak', 15, 2), P('dead', 3, 3),
+      P('shrooms', 15, 9), P('ferns', 2, 9), P('rock', 14, 7, { solid: true })
+    ]),
+    /* the home path: the swept south trail, a fallen pair of trunks, one
+       coin in the south grass where the path stops caring. */
+    fArea('f_homepath', 67, 32, [
+      '###############',
+      '#.............#',
+      '#..##.....##..#',
+      '#.............#',
+      '#......TT.....#',
+      ',,,,,,,,,,,,,,,',
+      '#.............#',
+      '#..##.....##..#',
+      '#.............#',
+      '#......,......#',
+      '###############'
+    ], { default: { x: 7, y: 5, face: 'right' }, from_f_pool_south: { x: 1, y: 5, face: 'right' },
+         from_f_deep_west: { x: 13, y: 5, face: 'left' } }, [
+      coin(2, 9, 'f_homepath_coin'),
+      P('menhir', 3, 3, { solid: true }), P('lantern', 7, 6, { solid: true }),
+      P('oak', 12, 8), P('dead', 12, 3), P('ferns', 2, 4), P('shrooms', 10, 2),
+      P('stump', 4, 8, { solid: true })
+    ]),
+    /* the dark grove: big trees, a blue shroom cluster, one coin far
+       south-east off every path. North the pines climb to the ridge. */
+    fArea('f_deep', 82, 32, [
+      '########.########',
+      '#...............#',
+      '#.TTT.......TTT.#',
+      '#...............#',
+      '#...............#',
+      ',...............#',
+      '#...............#',
+      '#..##.......##..#',
+      '#...............#',
+      '#.......,.......#',
+      '#...............#',
+      '#################'
+    ], { default: { x: 8, y: 5, face: 'right' }, from_f_pines_south: { x: 8, y: 1, face: 'down' },
+         from_f_homepath_east: { x: 1, y: 5, face: 'right' }, from_f_cave_west: { x: 15, y: 4, face: 'left' } }, [
+      coin(15, 10, 'f_deep_coin'),
+      P('oak', 8, 7, { big: 1 }), P('lantern', 2, 4, { solid: true }),
+      P('dead', 14, 2), P('pine', 1, 9, { h: 66 }), P('bush', 15, 7),
+      P('ferns', 3, 7), P('shrooms', 4, 9), P('shrooms', 6, 10, { seed: 1 }),
+      P('shrooms', 12, 9, { seed: 2 })
+    ]),
+    /* the pines: a tall pine descent from the ridge down to the dark
+       grove. The trail in from the ridge is the padding on top. */
+    fArea('f_pines', 83, 12, [
+      '#######,#######',
+      '######.,.######',
+      '#####..,..#####',
+      '####...,...####',
+      '###....,....###',
+      '##.....,.....##',
+      '#......,......#',
+      '#######.#######',
+      '#.............#',
+      '#.T...T...T...#',
+      '#.............#',
+      '#..T.....T....#',
+      '#.............#',
+      '#.....T.......#',
+      '#.............#',
+      '#..T.....T....#',
+      '#.............#',
+      '#.T...T...T...#',
+      '#.............#',
+      '#######.#######'
+    ], { default: { x: 7, y: 6, face: 'down' }, from_f_backwall_south: { x: 7, y: 1, face: 'down' },
+         from_f_deep_north: { x: 7, y: 11, face: 'up' } }, [
+      P('pine', 2, 3, { h: 92 }), P('pine', 12, 3, { h: 100 }), P('pine', 7, 5, { h: 88 }),
+      P('pine', 2, 8, { h: 96 }), P('pine', 12, 8, { h: 90 }),
+      P('lantern', 6, 7, { solid: true }), P('dead', 7, 9),
+      P('shrooms', 4, 11), P('ferns', 10, 11)
+    ], 'default', 7),
+    /* the ridge: the castle's east shoulder, painted whole on the north
+       wall (look-woods castleVista). Its gatehouse is a real way in: the
+       arch into the ash court (b7). The moss track from the gate walks in
+       from the west; east is the back door's wall, south the pines. */
+    fArea('f_ridge', 78, 0, [
+      '###################',
+      '###################',
+      '###################',
+      '#.................#',
+      '#.....TT...TT.....#',
+      '#.................#',
+      '#..................',
+      '#.TT...........TT.#',
+      '#.................#',
+      ',........,........#',
+      '#.................#',
+      '############.######'
+    ], { default: { x: 9, y: 6, face: 'right' }, from_f_grove_east: { x: 12, y: 10, face: 'up' },
+         from_f_backwall_west: { x: 17, y: 6, face: 'left' } }, [
+      { t: 'exit', x: 9, y: 2, to: 'b_world', spawn: 'b7_altar_east', style: 'arch' } as any,
+      P('moon', 9, 4, { r: 48 }),
+      P('toro', 2, 5, { solid: true }), P('toro', 16, 5, { solid: true }),
+      P('lantern', 9, 8, { solid: true }), P('dead', 17, 10),
+      P('ferns', 4, 8), P('rock', 2, 10, { solid: true }), P('bush', 16, 9)
+    ]),
+    /* the back door's wall: the castle's east face, brick to the ground.
+       The door is a real exit into the hearth (b3). */
+    fArea('f_backwall', 97, 0, [
+      '###############.#',
+      '#...............#',
+      '#...............#',
+      '#..TT.......TT..#',
+      '#...............#',
+      '#...............#',
+      '................#',
+      '#...............#',
+      '#...............#',
+      '#.......,.......#',
+      '#...............#',
+      '#################'
+    ], { default: { x: 8, y: 6, face: 'right' }, from_b3_back: { x: 15, y: 1, face: 'down' },
+         from_f_ridge_east: { x: 1, y: 6, face: 'right' }, from_f_pines_north: { x: 8, y: 10, face: 'up' } }, [
+      X(15, 0, 'b_world', 'b3_braziers_back', 'door'),
+      P('lantern', 14, 1, { solid: true }), P('lantern', 4, 7, { solid: true }),
+      P('shrooms', 11, 3, { seed: 3 }), P('shrooms', 13, 4, { seed: 1 }),
+      P('oak', 2, 2), P('dead', 3, 9), P('ferns', 14, 9),
+      P('rock', 2, 10, { solid: true }), P('bush', 15, 8)
+    ])
   ];
   var WOODS_SRC: any = [
     { id: 'a1_clearing', x: 0, y: 0, tiles: A1_TILES.join('\n'), spawn: 'a1_default',
@@ -441,8 +790,8 @@
         P('shrooms', 7, 8), P('shrooms', 10, 9, { seed: 2 }), P('ferns', 5, 8), P('ferns', 20, 9), P('bush', 26, 4), P('ferns', 14, 9)
       ] },
     { id: 'a3_fork', x: 52, y: 0, tiles: A3_TILES.join('\n'), spawn: 'a3_west',
-      spawns: { a3_west: { x: 1, y: 9, face: 'right' }, castle: { x: 12, y: 3, face: 'down' }, altar: { x: 24, y: 9, face: 'left' } },
-      spawnMap: { west: 'a3_west', castle: 'castle', altar: 'altar' },
+      spawns: { a3_west: { x: 1, y: 9, face: 'right' }, castle: { x: 12, y: 3, face: 'down' } },
+      spawnMap: { west: 'a3_west', castle: 'castle', altar: 'altar' },   /* altar: the ridge gatehouse (FOREST_SRC f_ridge) */
       entities: [
         /* the fork's one secret, in the unswept south grass. origin pinned:
            a save that took it keeps it taken (gone:a3_fork:15,9) */
@@ -451,7 +800,6 @@
                   'you keep it. it does not explain itself.'] },
         { t: 'save', x: 8, y: 7 },
         { t: 'exit', x: 12, y: 2, to: 'b_world', spawn: 'b1_throne_south', style: 'stairs', dir: 'up' } as any,
-        { t: 'exit', x: 25, y: 9, to: 'b_world', spawn: 'b7_altar_east', style: 'arch' } as any,
         P('moon', 12, 5, { r: 50 }),
         P('toro', 10, 4, { solid: true }), P('toro', 14, 4, { solid: true }),
         P('oak', 21, 7, { big: 1, seed: 41, solid: true }),
@@ -462,9 +810,21 @@
         P('bush', 23, 8), P('ferns', 16, 5)
       ] }
   ];
-  var WOODS = E.merge('a_woods', WOODS_SRC, { tileset: 'woods', extra: {
-    beams: [[10, 7, 110, 28], [32, 8, 90, 18], [64, 6, 90, 34]],
-    mist: [{ y: 9, x0: 0, x1: 23 }, { y: 3, x0: 0, x1: 23 }, { y: 8, x0: 24, x1: 51 }, { y: 11, x0: 52, x1: 77 }]
+  /* the ridge gatehouse is where the ash court's arch lets you out */
+  FOREST_SRC[FOREST_SRC.length - 2].spawns.altar = { x: 9, y: 3, face: 'down' };   /* area-local */
+  var WOODS = E.merge('a_woods', WOODS_SRC.concat(FOREST_SRC), { tileset: 'woods', extra: {
+    beams: [[10, 7, 110, 28], [32, 8, 90, 18], [64, 6, 90, 34], [23, 25, 90, 24], [88, 6, 80, 30]],
+    mist: [{ y: 9, x0: 0, x1: 23 }, { y: 3, x0: 0, x1: 23 }, { y: 8, x0: 24, x1: 51 }, { y: 11, x0: 52, x1: 77 },
+           { y: 39, x0: 16, x1: 66 }, { y: 28, x0: 16, x1: 49 }, { y: 40, x0: 67, x1: 98 }]
+  }, hooks: {
+    /* the hollow's two stones on its two plates (the only plates in the forest) */
+    onSolved: function (c) {
+      /* the engine keys solved by room (a_woods); a save from when the
+         hollow was its own room already has its reward */
+      var paid = c.solved('a1_hollow');
+      c.markSolved('a_woods'); c.markSolved('a1_hollow');
+      if (!paid && NEU.save) { if (NEU.save.has('lance')) NEU.save.addCoins(45); else NEU.save.give('lance'); }
+    }
   } });
   /* A1's list changes with save flags (the crack, the figure), so the
      merged room's entities are a live getter: the merge's own copy of the
@@ -477,9 +837,7 @@
       c.part = 'a1_clearing';
       return c;
     });
-    var out = woodsLook(14).concat(a1, WOODS_STATIC);
-    /* cave mouth in the hollow pocket's east wall (rooms-forest.js f_cave) */
-    out.push({ t: 'exit', x: 19, y: 6, to: 'f_cave', spawn: 'from_a_woods_east', style: 'cave' } as any);
+    var out = woodsLook(WOODS.h).concat(a1, WOODS_STATIC);
     if (NEU.save && (NEU.save.has('mush1') || NEU.save.flagged('gone:a2_path:mush1'))) {
       return out.filter(function (e: any) { return e.mush !== 'mush1'; });
     }
@@ -1019,44 +1377,6 @@
       }, 320);
     } else c.say(['it will not open yet.'], 'narr');
   }
-
-  /* ══ A1 hollow — the root room ══════════════════════════════════
-     Behind the root north of the campfire: a small cave with two
-     stones to push onto two plates. The rule is the same as B2 but
-     smaller: each stone needs a turn. The far door into the deep
-     woods stands open; the plates still pay out what was left here. */
-  E.register('a1_hollow', {
-    tileset: 'woods',
-    tiles: [
-      '##########',
-      '#....|...#',
-      '#........#',
-      '#....|...#',
-      '#........#',
-      '#........#',
-      '#........#',
-      '####.#####'
-    ].join('\n'),
-    spawns: { south: { x: 4, y: 6, face: 'up' }, default: { x: 4, y: 6, face: 'up' } },
-    entities: woodsLook(8).concat([
-      { t: 'plate', x: 1, y: 1 },
-      { t: 'plate', x: 8, y: 6 },
-      { t: 'block', x: 2, y: 2, push: true } as any,
-      { t: 'block', x: 7, y: 5, push: true } as any,
-      P('lantern', 1, 4, { solid: true }), P('shrooms', 8, 1), P('ferns', 3, 6),
-      { t: 'exit', x: 4, y: 7, to: 'a1_clearing', spawn: 'hollow', style: 'tunnel' } as any,
-      { t: 'exit', x: 8, y: 0, to: 'wex_hollow_trunk', spawn: 'from_wex_moonwell_north', style: 'tunnel' } as any
-    ]),
-    onSolved: function (c) {
-      c.markSolved('a1_hollow');
-      /* no forced text: the engine's solve hit and the unlocked trunk door are the feedback */
-      if (NEU.save) { if (NEU.save.has('lance')) NEU.save.addCoins(45); else NEU.save.give('lance'); }
-    }
-  });
-
-  /* wex_hollow_trunk is handcrafted in js/act4/rooms-trunk.ts, loaded after
-     gen-wex-woods.ts so its register replaces the generated placeholder.
-     Regenerating gen-wex-woods.ts is safe: the override still lands last. */
 
   /* Locked exits: an exit with `locked` refuses until the flag is set,
      and says which room it is waiting on rather than nothing. */

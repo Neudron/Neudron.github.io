@@ -13,7 +13,7 @@ if (!fs.existsSync(path.join(ROOT, 'tests', 'reach.mjs'))) {
 }
 const { loadRooms } = await import('../tests/reach.mjs');
 const ROOM_FILES = ['rooms-a.js', 'rooms-d.js', 'rooms-e.js', 'rooms-g.js', 'rooms-p.js', 'rooms-s.js',
-  'gen-wex-woods.js', 'gen-wex-city.js', 'gen-wex-savanna.js', 'gen-wex-lab.js', 'rooms-trunk.js', 'rooms-forest.js'];
+  'gen-wex-woods.js', 'gen-wex-city.js', 'gen-wex-savanna.js', 'gen-wex-lab.js'];
 const PLAT_FILES = ['mountain.js', 'dungeon.js'];
 const MODE_EDGES = [
   { from: 'p1_tavern', to: 'm0', spawn: null, via: 'mode', mode: 'platform' },
@@ -28,7 +28,7 @@ const MODE_EDGES = [
 // The Exo arena is entered by the scripted fight sequence (rooms-s.js:776); its hatch exits to the foyer (rooms-s.js:871).
 // Platform ascent and the tavern exits intentionally move forward or return to the woods.
 const ONE_WAY = new Set([
-  'a1_hollow>wex_hollow_trunk', 'e_home>wex_savanna_01', 'dgn>e_home',
+  'e_home>wex_savanna_01', 'dgn>e_home',
   'p1_tavern>m0', 'm7>p1_tavern',
   'p1_tavern>a_woods',
   'e_home>a1_clearing',

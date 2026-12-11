@@ -178,6 +178,9 @@
 
   /* ── rooms ────────────────────────────────────────────────────── */
   function register(id, def) {
+    /* an id merged in as an area stays an area: a later placeholder of
+       the same id (gen-wex-woods' trunk and moonwell) must not split it out */
+    if (aliases[id] && aliases[id].area) return rooms[aliases[id].id];
     def.id = id;
     def.grid = def.tiles.split('\n').filter(function (r) { return r.length; });
     def.h = def.grid.length;

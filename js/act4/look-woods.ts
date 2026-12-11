@@ -521,17 +521,17 @@
      of it, blue shrooms at its foot — the wall from the doorway
      photograph, so the back way in reads as a place before it is a
      door. The exit itself is the engine's door at the same cell. */
-  function backDoorWall(R, g, rm, doorTile) {
-    var X1 = rm.w * T, i, dx = doorTile * T;
-    R(0, 0, X1, 54, '#171226');
+  function backDoorWall(R, g, x0, x1, doorTile) {
+    var X0 = x0 * T, X1 = (x1 + 1) * T, i, dx = doorTile * T;
+    R(X0, 0, X1 - X0, 54, '#171226');
     for (var y = 8; y < 54; y += 8) {
-      R(0, y, X1, 1, '#0B0912');
+      R(X0, y, X1 - X0, 1, '#0B0912');
       var off = ((y / 8) & 1) ? 7 : 0;
-      for (i = off; i < X1; i += 14) R(i, y - 7, 1, 7, '#0B0912');
+      for (i = X0 + off; i < X1; i += 14) R(i, y - 7, 1, 7, '#0B0912');
     }
-    for (i = 0; i < X1; i += 5) for (var yy = 2; yy < 54; yy += 11)
+    for (i = X0; i < X1; i += 5) for (var yy = 2; yy < 54; yy += 11)
       if (hash(i, yy, 21) < 0.25) R(i, yy, 3, 1, '#241E33');
-    R(0, 0, X1, 2, '#2E2840'); R(0, 52, X1, 2, '#0C0A12');
+    R(X0, 0, X1 - X0, 2, '#2E2840'); R(X0, 52, X1 - X0, 2, '#0C0A12');
     /* the pillar, left of the door */
     var px = dx - 2 * T + 4, pw = 20;
     R(px, 0, pw, 54, '#2A2238');
@@ -614,6 +614,30 @@
         if (at(x, y) === ',' && at(x - 1, y) === 'w' && at(x + 1, y) === 'w') ford(R, at, x, y);
       }
     },
+    /* inside the tree: the walls are root, the light comes down the trunk */
+    a1_hollow: function (R, g, ax, ay, room, at, ar) {
+      var x, y, i;
+      for (y = ar.y0; y <= ar.y1; y++) for (x = ar.x0; x <= ar.x1; x++) {
+        var ch = at(x, y);
+        if (ch !== '#' && ch !== '|') continue;
+        var X = x * T, Y = y * T;
+        R(X, Y, T, T, ch === '|' ? '#1A1214' : '#120C0E');
+        /* heartwood grain runs up the trunk */
+        for (i = 0; i < 3; i++) {
+          var rx = X + 1 + i * 5 + ((hash(x, y, 520 + i) * 2) | 0);
+          R(rx, Y, 2, T, i & 1 ? C.bark : C.bark2); R(rx, Y + ((hash(x, y, 530 + i) * 12) | 0), 1, 3, C.barkHi);
+        }
+        if (y < ar.y1 && at(x, y + 1) !== '#' && at(x, y + 1) !== '|') R(X, Y + T - 2, T, 2, '#08060A');
+      }
+      moonPool(R, g, (ax + 5) * T, (ay + 4) * T, 52, 34);
+    },
+    wex_moonwell: function (R, g, ax, ay) { moonPool(R, g, (ax + 7) * T + 8, (ay + 4) * T + 8, 34, 20); },
+    /* the castle's east shoulder; its gatehouse is the arch into the ash court */
+    f_ridge: function (R, g, ax, ay) {
+      castleVista(R, g, ax, ax + 18, ax + 9);
+      moonPool(R, g, (ax + 9) * T + 8, (ay + 5) * T + 8, 44, 26);
+    },
+    f_backwall: function (R, g, ax) { backDoorWall(R, g, ax, ax + 16, ax + 15); },
     a3_fork: function (R, g, ax, ay, room, at) {
       var x1 = ax + 25, gate = ax + 12, s, x, y, i;
       castleWall(R, g, ax, x1, gate, 3 * T);
@@ -634,42 +658,7 @@
     a_woods: function (R, g, room, c) {
       paintWoods(R, g, room, c, { extra: function (R2, g2, rm, cc, at) {
         var as = room.areas || [];
-        for (var i = 0; i < as.length; i++) if (DRESS[as[i].id]) DRESS[as[i].id](R2, g2, as[i].x0, as[i].y0, room, at);
-      } });
-    },
-    a1_hollow: function (R, g, room, c) {
-      paintWoods(R, g, room, c, { extra: function (R2, g2, rm, cc, at) {
-        var x, y, i;
-        /* inside the tree: the walls are root, the light comes down the trunk */
-        for (y = 0; y < rm.h; y++) for (x = 0; x < rm.w; x++) {
-          var ch = at(x, y);
-          if (ch !== '#' && ch !== '|') continue;
-          var X = x * T, Y = y * T;
-          R2(X, Y, T, T, ch === '|' ? '#1A1214' : '#120C0E');
-          /* heartwood grain runs up the trunk */
-          for (i = 0; i < 3; i++) {
-            var rx = X + 1 + i * 5 + ((hash(x, y, 520 + i) * 2) | 0);
-            R2(rx, Y, 2, T, i & 1 ? C.bark : C.bark2); R2(rx, Y + ((hash(x, y, 530 + i) * 12) | 0), 1, 3, C.barkHi);
-          }
-          if (at(x, y + 1) !== '#' && at(x, y + 1) !== '|') R2(X, Y + T - 2, T, 2, '#08060A');
-        }
-        moonPool(R2, g2, (rm.w >> 1) * T, (rm.h >> 1) * T, 52, 34);
-      } });
-    },
-    wex_moonwell: function (R, g, room, c) {
-      paintWoods(R, g, room, c, { extra: function (R2, g2) {
-        moonPool(R2, g2, 7 * T + 8, 4 * T + 8, 34, 20);
-      } });
-    },
-    f_ridge: function (R, g, room, c) {
-      paintWoods(R, g, room, c, { extra: function (R2, g2, rm) {
-        castleVista(R2, g2, 0, rm.w - 1, 9);
-        moonPool(R2, g2, 9 * T + 8, 5 * T + 8, 44, 26);
-      } });
-    },
-    f_backwall: function (R, g, room, c) {
-      paintWoods(R, g, room, c, { extra: function (R2, g2, rm) {
-        backDoorWall(R2, g2, rm, 15);
+        for (var i = 0; i < as.length; i++) if (DRESS[as[i].id]) DRESS[as[i].id](R2, g2, as[i].x0, as[i].y0, room, at, as[i]);
       } });
     }
   };
