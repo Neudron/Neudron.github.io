@@ -752,15 +752,31 @@
       default: return null;
     }
   }
+  /* the long hall: a fire you have passed settles and dies behind you,
+     over the four tiles behind your feet; turn round and the fires ahead
+     of you are lit again. Face picks the way you are advancing. */
+  function hallFire(e, pl) {
+    if (!pl || pl.y === undefined) return 1;
+    var pc = pl.y / T;
+    var behind = pl.face === 'down' ? pc - e.y : e.y - pc;
+    if (behind <= 0) return 1;
+    var s = 1 - behind / 4;
+    return s > 0 ? s : 0;
+  }
+  function inHall(d) { var r = roomOf(d); return !!(r && r.id === 'b8_hall'); }
   function propLive(g, e, d) {
     var S = d.S, x = d.sx, y = d.sy, now = d.now;
+    var hs = inHall(d) ? hallFire(e, d.api && d.api.player) : 1;
+    if (hs <= 0.03) return;
+    if (hs < 1) g.globalAlpha = hs;
     if (e.v === 'candelabra') {
-      flame(g, x - 7 * S, y - 32 * S, S, 1, now, e.x); flame(g, x + 7 * S, y - 32 * S, S, 1, now, e.x + 1);
-      flame(g, x, y - 34 * S, S, 1, now, e.x + 2);
-    } else if (e.v === 'sconce') flame(g, x, y - 14 * S, S, 2, now, e.x);
+      flame(g, x - 7 * S, y - 32 * S, S, hs, now, e.x); flame(g, x + 7 * S, y - 32 * S, S, hs, now, e.x + 1);
+      flame(g, x, y - 34 * S, S, hs, now, e.x + 2);
+    } else if (e.v === 'sconce') flame(g, x, y - 14 * S, S, 2 * hs, now, e.x);
     else if (e.v === 'candles') {
-      flame(g, x - 4 * S, y - 7 * S, S, 1, now, e.x); flame(g, x, y - 10 * S, S, 1, now, e.y); flame(g, x + 4 * S, y - 6 * S, S, 1, now, e.x + 2);
+      flame(g, x - 4 * S, y - 7 * S, S, hs, now, e.x); flame(g, x, y - 10 * S, S, hs, now, e.y); flame(g, x + 4 * S, y - 6 * S, S, hs, now, e.x + 2);
     }
+    if (hs < 1) g.globalAlpha = 1;
   }
   KK.kind('castleprop', {
     interactive: function () { return false; },
@@ -779,18 +795,27 @@
     width: function () { return 0; },
     light: function (e, d) {
       if (e.lightIf && !flagged(e.lightIf)) return null;
-      return propLight(e);
+      var li = propLight(e);
+      if (li && inHall(d)) {
+        var hs = hallFire(e, d.api && d.api.player);
+        if (hs <= 0.03) return null;
+        li.r = Math.round(li.r * (0.3 + 0.7 * hs));
+        if (li.glow) li.glow *= hs;
+      }
+      return li;
     }
   });
 
   /* ── the fx layer: window light, above the sprites ──────────────── */
   var fxCache = {};
   /* the lights that never move, for the baked shade */
-  function lampsOf(room) {
+  function lampsOf(room, pl) {
     var out = [], es = room.entities || [];
     for (var i = 0; i < es.length; i++) {
       var e = es[i], li = null;
-      if (e.t === 'castleprop' && !e.lightIf && lampR(e)) li = { r: lampR(e) };
+      if (room.id === 'b8_hall' && e.t !== 'exit' && pl && hallFire(e, pl) <= 0.03) continue;
+      if (e.t === 'exit' && e.style === 'double') li = { r: 78 };   /* the giant bronze leaves cut their own pool in the shade */
+      else if (e.t === 'castleprop' && !e.lightIf && lampR(e)) li = { r: lampR(e) };
       else if (e.t === 'save') li = { r: 46 };
       else if (e.lamp) li = { r: e.lamp };
       if (li) out.push({ x: (e.x + 0.5) * T, y: (e.y + 1) * T - 8, r: li.r * 1.15 });
@@ -850,7 +875,7 @@
       var sa = typeof room.shade === 'function' ? room.shade(d.api) : room.shade;
       /* PERF: the lamps are only read when the shade is first built, so they
          are passed as a function, not gathered here every frame */
-      if (sa > 0) A.drawShade(g, e, d, A.shadeFor(room, sa, function () { return lampsOf(room); }));
+      if (sa > 0) A.drawShade(g, e, d, A.shadeFor(room, sa, function () { return lampsOf(room, d.api && d.api.player); }));
       if (FX[room.id]) FX[room.id](g, e, d);
       if (!room.shafts) return;
       var c = fxCache[room.id];
