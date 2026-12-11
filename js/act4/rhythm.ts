@@ -485,6 +485,51 @@
     keys = {};
     stopScore();
   }
+  /* Precompute rendered scores while the minigame is idle so the next start hits the
+     content cache. One build per idle callback; builds never run during a song. */
+  var warmQueue: number[] = [], warmBusy = false, warmTier = -1, warmSeed = -1, warmStarted = false;
+  function warmOrder() {
+    var first = round;
+    try { if (typeof clearedCount === 'function') first = +clearedCount() || 0; } catch (e) {}
+    first = Math.max(0, Math.min(3, first | 0));
+    var out = [first];
+    for (var k = 0; k < 4; k++) { var r = (first + k) % 4; if (out.indexOf(r) < 0) out.push(r); }
+    return out;
+  }
+  function scheduleWarmStep(fn: () => void) {
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(fn, { timeout: 30000 });
+    else setTimeout(fn, 100);
+  }
+  function pumpWarm() {
+    if (!actx || warmBusy) return;
+    if (running) return;
+    var key = tierIndex() + '|' + getSeed();
+    if (key !== (warmTier + '|' + warmSeed)) { warmTier = tierIndex(); warmSeed = getSeed(); warmQueue = warmOrder(); }
+    if (!warmQueue.length) return;
+    warmBusy = true;
+    var step = function () {
+      warmBusy = false;
+      if (!warmQueue.length) return;
+      if (running) return;
+      var si = warmQueue.shift();
+      try { NEU.merchantScore.warmScore(si, tierIndex(), getSeed(), actx.sampleRate || 44100); } catch (e) {}
+      if (warmQueue.length) scheduleWarmStep(step);
+    };
+    scheduleWarmStep(step);
+  }
+  function armWarm() {
+    if (warmStarted) return;
+    warmStarted = true;
+    var once = function () {
+      removeEventListener('pointerdown', once);
+      removeEventListener('keydown', once);
+      try { audio(); } catch (e) {}
+      pumpWarm();
+    };
+    addEventListener('pointerdown', once, { once: true });
+    addEventListener('keydown', once, { once: true });
+  }
+
   /* Song start / retry. index: 0..2 the required songs, 3 the encore. lead: the first entry of a
      fight, which opens with the mic intro. Everything per-attempt resets here; only the cleared
      count outlives it. */
@@ -1678,6 +1723,7 @@
 
   function win() {
     running = false; dropCast();
+    pumpWarm();
     won = true;
     winAt = performance.now();
     releaseTransport();
@@ -3569,6 +3615,7 @@
     /* the engine re-adds is-playing itself for the room it enters next */
     document.body.classList.remove('is-playing');
     if (NEU.quest) NEU.quest.lock(false);
+    pumpWarm();
     if (NEU.engine) NEU.engine.enter('d1_street', 'stall');
     /* the stall opens only when the hand-over lands: the band is gone first,
        the counter axe is gone, and only then does he come around the till */
@@ -3582,6 +3629,8 @@
       });
     }
   }
+
+  armWarm();
 
   if (NEU.kernel) NEU.kernel.register('rhythm', {
     tick: function (dt) { if (running) step(undefined); },

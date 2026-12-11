@@ -192,6 +192,16 @@ if (scoreMod && scoreMod.SONGS) {
     ok(`song ${i}: peak is bounded`, peak <= 0.95 + 1e-9, peak);
   }
   ok('the four rendered mixes are not the same signal', new Set(rms).size === 4, rms);
+
+  /* content memo: a rebuilt notes array for the same chart must reuse the events and PCM */
+  const memoNotes = scoreMod.chartForSong(0, 2, 0).notes;
+  const memoEv = scoreMod.eventsForSong(0, memoNotes, 0);
+  const memoPcm = scoreMod.buildScore(8000, memoEv).pcm;
+  const freshNotes = scoreMod.chartForSong(0, 2, 0).notes;
+  const freshEv = scoreMod.eventsForSong(0, freshNotes, 0);
+  ok('equal chart from a rebuilt notes array reuses the events object', freshEv === memoEv);
+  ok('equal chart from a rebuilt notes array reuses the rendered PCM', scoreMod.buildScore(8000, freshEv).pcm === memoPcm);
+  ok('repeated eventsForSong for the same chart is memoised', scoreMod.eventsForSong(0, freshNotes, 0) === freshEv);
 } else {
   ok('merchant-score exposes the SONGS book, songTiming, chartForSong, eventsForSong', false);
 }
