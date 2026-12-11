@@ -182,11 +182,11 @@ try {
       const w = document.getElementById('fnf').getBoundingClientRect();
       const t0 = R.songPos(); window.tick(60); const adv = R.songPos() - t0;   /* 1 real second */
       return { open: R.cast.isOpen, rate: R.songRate, panel: !!panel, left: rect && rect.left, adv,
-               footer: panel && /tab/i.test(panel.textContent) && /cancel/i.test(panel.textContent),
+               footer: panel && /select/i.test(panel.textContent) && /cancel/i.test(panel.textContent),
                wrapScaled: w.width < innerWidth * 0.9 };
     });
     ok('C opens the strip and slows the song to 0.25', o.open && Math.abs(o.rate - 0.25) < 1e-9, o);
-    ok('panel is docked left with Tab/Z/C footer; fight is fitted to the right', o.panel && o.left === 20 && o.footer && o.wrapScaled, o);
+    ok('panel is docked left with select/Z/C footer; fight is fitted to the right', o.panel && o.left === 20 && o.footer && o.wrapScaled, o);
     ok('1 real second advances 0.25 song seconds', Math.abs(o.adv - 0.25) < 0.02, o.adv);
     const c = await ev(page, () => {
       const R = NEU.rhythm, S = R.state;
@@ -215,7 +215,7 @@ try {
     const cast = await ev(page, () => {
       const R = NEU.rhythm, S = R.state; S.tp = 100; S.stylePct = 100;
       window.K('c'); window.K('c', false);
-      const afterTab = (window.K('Tab'), window.K('Tab', false, {}), R.cast.sel);
+      const afterTab = (window.K('ArrowDown'), window.K('ArrowDown', false, {}), R.cast.sel);
       window.K('z'); window.K('z', false);
       const pop = document.querySelector('.cast-dmg');
       return { k: R.styleScale, open: R.cast.isOpen, rate: R.songRate, tp: S.tp, style: S.stylePct, running: R.running,

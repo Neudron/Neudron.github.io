@@ -272,14 +272,16 @@
   var close = document.getElementById('questClose');
   if (close) close.addEventListener('click', function () { NEU.quest.hide(); });
 
-  /* TAB toggles it. preventDefault is required — tab's default job is
-     moving focus, and letting both happen means the panel opens and
-     the focus ring simultaneously jumps somewhere off screen.
-     Suppressed inside inputs so the dev console can still be typed in,
-     and while a sequence is locked. */
+  /* TAB toggles it — and nothing else. preventDefault runs BEFORE
+     every guard below: Tab's old job, moving focus, is gone even where
+     the toggle itself is suppressed (a locked sequence, a running
+     fight, a modal over this panel, a text field being typed in), so
+     no context can leak a tab-focus jump. Menus keep their own arrow
+     and Z keys; they never needed Tab to reach anything. */
   addEventListener('keydown', function (e) {
     if (e.key !== 'Tab') return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    e.preventDefault();
     var t: any = e.target;
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
     if (locked) return;
@@ -294,9 +296,10 @@
     if (NEU.menu && NEU.menu.active) return;
     if (NEU.dummy && NEU.dummy.active) return;
     if (NEU.cards && NEU.cards.running) return;
-    e.preventDefault();
+    if (NEU.inv && NEU.inv.isOpen && NEU.inv.isOpen()) return;
+    if (document.getElementById('confirmExit')) return;
     panel.classList.contains('is-open') ? NEU.quest.hide() : NEU.quest.open();
-  });
+  }, true);  /* capture: preventDefault lands before any handler that stops propagation */
 
   render();
 })();

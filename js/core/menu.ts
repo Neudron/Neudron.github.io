@@ -7,8 +7,9 @@
    This module only lays out buttons and hands focus between them.
 
    z 93: under settings (94) and the dialogue box (96), over every
-   scene. Arrow keys wrap, Escape goes back one screen, Tab is trapped
-   inside the overlay, and every action works with a mouse as well.  */
+   scene. Arrow keys wrap, Escape goes back one screen, Tab does
+   nothing here (it only ever toggles objectives), and every action
+   works with a mouse as well.  */
 
 (function () {
   'use strict';
@@ -1052,8 +1053,9 @@
   function toggle() { active ? close() : open('root'); }
 
   /* ── keyboard ───────────────────────────────────────────────────
-     Capture, so a scene underneath never sees the key. Tab is stepped
-     by index so jsdom and every browser agree on the order. */
+     Capture, so a scene underneath never sees the key. Arrows step by
+     index so jsdom and every browser agree on the order; Tab is
+     swallowed — it belongs to the objectives toggle alone. */
   addEventListener('keydown', function (e) {
     if (!active || !box) return;
     /* Settings opened from Config sits above this overlay, and so does
@@ -1061,13 +1063,13 @@
     if (NEU.settings && NEU.settings.open_) return;
     if (document.getElementById('confirmExit')) return;
     /* A pasted save is text: arrows move the caret, Enter is a newline
-       and Space is a space. Tab and Escape still belong to the dialog. */
+       and Space is a space. Escape still belongs to the dialog; Tab
+       does nothing anywhere. */
     var t: any = e.target;
     var typing = !!t && (t.tagName === 'TEXTAREA' || t.tagName === 'INPUT');
     if (e.key === 'Tab') {
       e.preventDefault();
       e.stopImmediatePropagation();
-      focusAt(index + (e.shiftKey ? -1 : 1));
       return;
     }
     if (e.key === 'Escape' || (!typing && (e.key === 'x' || e.key === 'X'))) {

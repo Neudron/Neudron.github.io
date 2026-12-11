@@ -2009,7 +2009,7 @@
       if (k === 'Escape' && e.repeat) { e.preventDefault(); return; }
       if (k === 'ArrowLeft' || k === 'ArrowUp') { e.preventDefault(); sel = 'yes'; paint(); return; }
       if (k === 'ArrowRight' || k === 'ArrowDown') { e.preventDefault(); sel = 'no'; paint(); return; }
-      if (k === 'Tab') { e.preventDefault(); sel = sel === 'yes' ? 'no' : 'yes'; paint(); return; }
+      if (k === 'Tab') { e.preventDefault(); return; }  /* arrows/Z choose; Tab is objectives-only and suppressed here */
       if (k === 'Escape' || k === 'x' || k === 'X') { e.preventDefault(); cleanup(); return; }
       if (k === 'z' || k === 'Z' || k === 'Enter') {
         e.preventDefault();

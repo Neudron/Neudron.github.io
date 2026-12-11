@@ -450,7 +450,7 @@
         b.addEventListener('click', function () { sel = n; confirm(); });
         b.addEventListener('mouseenter', function () { sel = n; markSel(); });
         /* A row that takes focus becomes the cursor. Enter acts on the row the
-           player can see focused, so Tab cannot leave the cursor behind. */
+           player can see focused, so the cursor cannot be left behind. */
         b.addEventListener('focus', function () { if (sel !== n) { sel = n; markSel(); } });
         /* One shared shop component for both merchants: icon, one-line
            effect, keyboard tooltip with numbers and comparison, TEST. */
@@ -661,8 +661,8 @@
     return true;
   }
 
-  /* Tab stays on the stall. This is a CAPTURE listener that stops the press,
-     the way engine.js confirmExit does. The settings panel owns Tab while open. */
+  /* Tab does nothing on the stall — arrows move the cursor, Z confirms.
+     CAPTURE, so the press is stopped before anything underneath sees it. */
   addEventListener('keydown', function (e) {
     if (e.key === 'Tab') {
       if (wrap.hidden || !active) return;
@@ -670,11 +670,6 @@
           (NEU.menu && NEU.menu.active) || (NEU.dummy && NEU.dummy.active)) return;
       e.preventDefault();
       e.stopImmediatePropagation();
-      var els = Array.prototype.slice.call(wrap.querySelectorAll('button:not(:disabled)'));
-      if (!els.length) return;
-      var i = Array.prototype.indexOf.call(els, document.activeElement);
-      var nx = e.shiftKey ? (i <= 0 ? els.length - 1 : i - 1) : (i + 1) % els.length;
-      els[nx].focus();
     }
   }, true);
 
