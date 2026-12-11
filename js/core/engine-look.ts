@@ -1217,9 +1217,13 @@
       if ((!restSet || !restSet.has(e.p)) && e.n.destroy) { try { e.n.destroy({ children: true, context: true }); } catch (_e) {} }
     }
   }
+  /* gfx.texture runs bake only on a miss, synchronously: bake reads the canvas set just before the call */
+  var pxBakeImg = null;
+  function pxBakeTex() { return pxBakeImg; }
   function pxTexture(gfx, prefix, img, smooth) {
     var key = (prefix || 'engine/') + pxCanvasId(img);
-    var tex = gfx.texture(key, function () { return img; });
+    pxBakeImg = img;
+    var tex = gfx.texture(key, pxBakeTex);
     tex.source.scaleMode = smooth ? 'linear' : 'nearest';
     return tex;
   }
@@ -1387,17 +1391,25 @@
         var fFam = m && m[2] ? m[2] : 'monospace';
         var grp = acquirePixi(curLayer, 'Container');
         grp.setFromMatrix(new pixi.Matrix(matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f));
-        var t = acquirePixi(grp, 'Text');
-        t.text = String(txt);
-        if (t.style) {
-          t.style.fontFamily = fFam; t.style.fontSize = fSize;
-          t.style.fontWeight = 'normal'; t.style.fontStyle = 'normal';
-          t.style.fill = pctx.fillStyle; t.style.stroke = { color: 'transparent', width: 0 };
+        var useSpr = !!(gfx.text && typeof pctx.fillStyle === 'string');
+        var t;
+        if (useSpr) {
+          t = gfx.text(String(txt), { fontFamily: fFam, fontSize: fSize, fill: pctx.fillStyle });
+          grp.addChild(t);
+        } else {
+          t = acquirePixi(grp, 'Text');
+          t.text = String(txt);
+          if (t.style) {
+            t.style.fontFamily = fFam; t.style.fontSize = fSize;
+            t.style.fontWeight = 'normal'; t.style.fontStyle = 'normal';
+            t.style.fill = pctx.fillStyle; t.style.stroke = { color: 'transparent', width: 0 };
+          }
         }
         var ax = pctx.textAlign === 'center' ? 0.5 : (pctx.textAlign === 'right' || pctx.textAlign === 'end') ? 1 : 0;
         var ay = pctx.textBaseline === 'middle' ? 0.5 : pctx.textBaseline === 'bottom' ? 1 : 0;
+        /* gfx.text bakes a 2px pad around the glyphs (Pixi Text does not): undo it per anchor */
         t.anchor.set(ax, ay);
-        t.position.set(x, y);
+        t.position.set(useSpr ? x + (2 * ax - 1) * 2 : x, useSpr ? y + (1 - 2 * ay) * 2 - 1 : y);
         t.alpha = pctx.globalAlpha;
         t.blendMode = blendOf(pctx.globalCompositeOperation);
       },

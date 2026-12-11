@@ -738,6 +738,11 @@
     view.scale = Math.min(w / view.w, h / view.h);
   }
   var pixiImgIds = new WeakMap(), pixiImgNext = 0;
+  var pixiImgTex = new WeakMap();
+  var pixiUpdated = new Set();
+  /* gfx.texture runs bake only on a miss, synchronously: bake reads the canvas set just before the call */
+  var bakePlatImg: any = null;
+  function bakePlatImgTex() { return bakePlatImg; }
   var pixiFrameCache = new Map();
   var pixiTintPool = [], pixiTintUsed = 0, pixiLastGfx = null;
   var pixiMeasureCtx: any = null;
@@ -991,9 +996,15 @@
         flush();
         var id = pixiImgIds.get(source);
         if (!id) { id = ++pixiImgNext; pixiImgIds.set(source, id); }
-        var baseTex = gfx.texture('plat/room/img/' + id, function () { return source; });
+        var baseTex = pixiImgTex.get(source);
+        if (!baseTex || baseTex.destroyed) {
+          bakePlatImg = source;
+          baseTex = gfx.texture('plat/room/img/' + id, bakePlatImgTex);
+          pixiImgTex.set(source, baseTex);
+        }
         baseTex.source.scaleMode = 'nearest';
-        if (source.tagName === 'CANVAS' && !source.__neuStatic) baseTex.source.update();
+        /* one GPU re-upload per canvas source per frame; repeats in the same frame carry identical pixels */
+        if (source.tagName === 'CANVAS' && !source.__neuStatic && !pixiUpdated.has(source)) { baseTex.source.update(); pixiUpdated.add(source); }
         var tex = baseTex;
         if (sx !== 0 || sy !== 0 || sw !== iw || sh !== ih) {
           var fkey = id + ':' + sx + ':' + sy + ':' + sw + ':' + sh;
@@ -1011,34 +1022,51 @@
       fillText: function (text, x, y, maxWidth?) {
         flush();
         var f = parsePixiFont(pctx.font);
-        var label = acquirePlat(parent, 'Text');
-        label.text = String(text);
-        if (label.style) {
-          label.style.fontFamily = f.fontFamily; label.style.fontSize = f.fontSize;
-          label.style.fontWeight = f.fontWeight; label.style.fontStyle = f.fontStyle;
-          label.style.fill = typeof pctx.fillStyle === 'string' ? pctx.fillStyle : '#ffffff';
-          label.style.stroke = { color: 'transparent', width: 0 };
+        var style = { fontFamily: f.fontFamily, fontSize: f.fontSize, fontWeight: f.fontWeight, fontStyle: f.fontStyle, fill: typeof pctx.fillStyle === 'string' ? pctx.fillStyle : '#ffffff' };
+        var useSpr = !!gfx.text;
+        var label;
+        if (useSpr) {
+          label = gfx.text(String(text), style);
+          parent.addChild(label);
+        } else {
+          label = acquirePlat(parent, 'Text');
+          label.text = String(text);
+          if (label.style) {
+            label.style.fontFamily = f.fontFamily; label.style.fontSize = f.fontSize;
+            label.style.fontWeight = f.fontWeight; label.style.fontStyle = f.fontStyle;
+            label.style.fill = style.fill; label.style.stroke = { color: 'transparent', width: 0 };
+          }
         }
         var ax = pctx.textAlign === 'center' ? 0.5 : (pctx.textAlign === 'right' || pctx.textAlign === 'end') ? 1 : 0;
         var ay = (pctx.textBaseline === 'top' || pctx.textBaseline === 'hanging') ? 0 : pctx.textBaseline === 'middle' ? 0.5 : (pctx.textBaseline === 'bottom' || pctx.textBaseline === 'ideographic') ? 1 : 0.8;
-        label.anchor.set(ax, ay); label.position.set(x, y); label.alpha = pctx.globalAlpha;
-        if (maxWidth > 0 && label.width > maxWidth) label.scale.x = maxWidth / label.width;
+        /* gfx.text bakes a 2px pad around the glyphs (Pixi Text does not): undo it per anchor so glyphs land where Text put them */
+        label.anchor.set(ax, ay); label.position.set(useSpr ? x + (2 * ax - 1) * 2 : x, useSpr ? y + (1 - 2 * ay) * 2 - 1 : y); label.alpha = pctx.globalAlpha;
+        if (maxWidth > 0 && label.width > maxWidth) label.scale.x *= maxWidth / label.width;
       },
       strokeText: function (text, x, y, maxWidth?) {
         flush();
         var f = parsePixiFont(pctx.font);
-        var label = acquirePlat(parent, 'Text');
-        label.text = String(text);
-        if (label.style) {
-          label.style.fontFamily = f.fontFamily; label.style.fontSize = f.fontSize;
-          label.style.fontWeight = f.fontWeight; label.style.fontStyle = f.fontStyle;
-          label.style.fill = 'transparent';
-          label.style.stroke = { color: typeof pctx.strokeStyle === 'string' ? pctx.strokeStyle : '#000000', width: pctx.lineWidth };
+        var style = { fontFamily: f.fontFamily, fontSize: f.fontSize, fontWeight: f.fontWeight, fontStyle: f.fontStyle, fill: 'transparent', stroke: { color: typeof pctx.strokeStyle === 'string' ? pctx.strokeStyle : '#000000', width: pctx.lineWidth } };
+        var useSpr = !!gfx.text;
+        var label;
+        if (useSpr) {
+          label = gfx.text(String(text), style);
+          parent.addChild(label);
+        } else {
+          label = acquirePlat(parent, 'Text');
+          label.text = String(text);
+          if (label.style) {
+            label.style.fontFamily = f.fontFamily; label.style.fontSize = f.fontSize;
+            label.style.fontWeight = f.fontWeight; label.style.fontStyle = f.fontStyle;
+            label.style.fill = 'transparent';
+            label.style.stroke = style.stroke;
+          }
         }
         var ax = pctx.textAlign === 'center' ? 0.5 : (pctx.textAlign === 'right' || pctx.textAlign === 'end') ? 1 : 0;
         var ay = (pctx.textBaseline === 'top' || pctx.textBaseline === 'hanging') ? 0 : pctx.textBaseline === 'middle' ? 0.5 : (pctx.textBaseline === 'bottom' || pctx.textBaseline === 'ideographic') ? 1 : 0.8;
-        label.anchor.set(ax, ay); label.position.set(x, y); label.alpha = pctx.globalAlpha;
-        if (maxWidth > 0 && label.width > maxWidth) label.scale.x = maxWidth / label.width;
+        var spad = 2 + (Number(pctx.lineWidth) || 0);
+        label.anchor.set(ax, ay); label.position.set(useSpr ? x + (2 * ax - 1) * spad : x, useSpr ? y + (1 - 2 * ay) * spad - 1 : y); label.alpha = pctx.globalAlpha;
+        if (maxWidth > 0 && label.width > maxWidth) label.scale.x *= maxWidth / label.width;
       },
       measureText: function (str) {
         if (!pixiMeasureCtx && document.createElement) {
@@ -1058,7 +1086,8 @@
     for (y = y0; y * n < cy + view.h; y++) for (x = x0; x * n < cx + view.w; x++) {
       if (x >= 0 && y >= 0 && x * CHUNK < current.w && y * CHUNK < current.h) {
         var ck = current.id + ':' + x + ',' + y, cv = chunk(x, y);
-        var tex = gfx.texture('plat/room/chunk/' + ck, function () { return cv; });
+        bakePlatImg = cv;
+        var tex = gfx.texture('plat/room/chunk/' + ck, bakePlatImgTex);
         tex.source.scaleMode = 'nearest';
         var sp = acquirePlat(container, 'Sprite');
         sp.texture = tex;
@@ -1069,6 +1098,7 @@
   function drawPixi(dpr, w, h, now, dtf, ox, oy, cx, cy, drawX, drawY) {
     var gfx = NEU.gfx, pixi = gfx.pixi, root = gfx.root('plat'), J = NEU.juice, L = current;
     if (pixiLastGfx !== gfx) { pixiFrameCache.clear(); pixiTintPool.length = 0; pixiLastGfx = gfx; }
+    pixiUpdated.clear();
     pixiTintUsed = 0;
     if (!root.__neuFrameRoot) root.__neuFrameRoot = true;
     resetPlatPool(root);
@@ -1081,7 +1111,8 @@
     if (current.arena && current.cameraMode === 'arena') drawArenaBounds(worldCtx, cx, cy);
     if (L.chunked) drawChunksPixi(worldCtx.__pixi, cx, cy);
     else if (baked) {
-      var btex = gfx.texture('plat/room/baked/' + L.id, function () { return baked; });
+      bakePlatImg = baked;
+      var btex = gfx.texture('plat/room/baked/' + L.id, bakePlatImgTex);
       btex.source.scaleMode = 'nearest';
       var bsp = acquirePlat(worldCtx.__pixi, 'Sprite'); bsp.texture = btex; bsp.position.set(-cx, -cy);
     }
