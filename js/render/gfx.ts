@@ -69,14 +69,18 @@ import { attachPolt } from './polt';
       const fam = Array.isArray(style.fontFamily)
         ? style.fontFamily.map((f: string) => /[\s,]/.test(f) && !/^["']/.test(f) ? `"${f}"` : f).join(', ')
         : (style.fontFamily || 'monospace');
-      const sz = style.fontSize || 16;
+      /* Bake at the mounted root's device scale (fight scale x DPR) and draw the sprite at 1/k:
+         a 16px label magnified 3x by nearest filtering was the pixelated fight text. */
+      const mr = api.mounted ? roots.get(api.mounted) : null;
+      const k = mr ? Math.min(4, Math.max(1, Math.round((mr.scale.x || 1) * 4) / 4)) : 1;
+      const sz = (style.fontSize || 16) * k;
       const wt = style.fontWeight ? style.fontWeight + ' ' : '';
       const st = style.fontStyle ? style.fontStyle + ' ' : '';
       const font = `${st}${wt}${sz}px ${fam}`;
       const fill = style.fill !== undefined ? String(style.fill) : '#ffffff';
       const sk = style.stroke;
       const skCol = sk && sk.color ? String(sk.color) : '';
-      const skW = sk && sk.width ? Number(sk.width) : 0;
+      const skW = (sk && sk.width ? Number(sk.width) : 0) * k;
       const key = `${s}\x00${font}\x00${fill}\x00${skCol}\x00${skW}`;
       let entry = textCache.get(key);
       if (entry && !entry.texture.destroyed) {
@@ -136,6 +140,7 @@ import { attachPolt } from './polt';
         textCache.set(key, entry);
       }
       const sp = new pixi.Sprite(entry.texture) as any;
+      sp.scale.set(1 / k);
       sp.text = s;
       sp.style = style;
       return sp;

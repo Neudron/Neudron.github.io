@@ -136,8 +136,11 @@
      into the wall interlude. Track them so a phase transition can kill
      the stragglers. */
   var sched = [];
-  function later(fn, ms) { var id = setTimeout(fn, ms); sched.push(id); return id; }
+  /* Esc pause: a timer that fires while paused waits and runs on resume */
+  var paused = false, heldFns = [];
+  function later(fn, ms) { var id = setTimeout(function () { if (paused) heldFns.push(fn); else fn(); }, ms); sched.push(id); return id; }
   function clearSched() {
+    heldFns = [];
     for (var i = 0; i < sched.length; i++) clearTimeout(sched[i]);
     sched = [];
   }
@@ -868,6 +871,7 @@
   function stepFn(now) {
     if (!running) return;   /* startDeath() owns the death loop; handing off here started a second one */
     requestAnimationFrame(stepFn);
+    if (paused) { last = now; return; }      /* frozen: no update, no draw, no dt debt on resume */
     if (held) return;
     if (NEU.perf && !NEU.perf.paced(now)) return;
     var dt = Math.min(0.033, (now - last) / 1000); last = now;
@@ -1995,14 +1999,16 @@
     var fa = flashAlpha();
     if (fa > 0) stage.addChild(new pixi.Graphics().rect(0, 0, w, h).fill({ color: '#FF4632', alpha: fa }));
 
-    if (breakT < 0 && dm.hudPixi) dm.hudPixi(stage, F, { w: w, h: h, AY: AY, AH: AH,
+    /* the bar is hidden for the whole desperation (attack level 4); the YOU panel, TP and rage stay */
+    var despBar = (NEU.scalAtk && NEU.scalAtk.level ? NEU.scalAtk.level() : 0) >= 4;
+    if (breakT < 0 && dm.hudPixi) dm.hudPixi(stage, F, { w: w, h: h, AY: AY, AH: AH, panelOnly: despBar,
       name: (w < 560 ? 'Calamitas' : 'Supreme Witch, Calamitas') + (invuln && w >= 560 ? ' — shielded' : ''),
       hp: bossHP, max: bossMax, invuln: invuln,
       glitch: ph >= 3, ticks: HUD_TICKS,
       php: hp, pmax: MAXHP, phase: phase,
       tp: tpShown, rage: rageShown, rageOn: rageMode > 0, AX: AX });
     var hbw = dm.barW ? dm.barW(w) : Math.min(480, w - 200);
-    if (breakT < 0) {
+    if (breakT < 0 && !despBar) {
       var hbg = new pixi.Graphics();
       dm.rimRectPixi(hbg, PHASE_LOOK[ph].hud, (((w - hbw) / 2) | 0) - 4, 32, hbw + 8, 20, 2);
       stage.addChild(hbg);
@@ -2344,11 +2350,13 @@
   addEventListener('keydown', function (e) {
     if (wrap.hidden || !NEU.scal.active || NEU.activeMinigame !== 'scal') return;
     if (e.key === 'F3') { showHitboxes = !showHitboxes; return; }
+    if (paused && ((NEU.menu && NEU.menu.active) || (NEU.settings && NEU.settings.open_))) return;   /* the pause panel owns the keys */
     if (e.key === 'Escape') {
-      /* ESC works through the whole fight now. Leaving mid-fight costs
-         the run, so that is the confirmed exit; the win and death
-         screens are over and close clean. */
+      /* ESC opens the shared pause panel (CONTINUE / CONFIG / EXIT), like the rhythm game; the win and
+         death screens are over and close clean. Without the menu, the confirmed exit. */
+      if (e.repeat || document.getElementById('confirmExit')) { e.preventDefault(); return; }
       if (mode === 'won' || dying) { close(); return; }
+      if (running && NEU.menu && NEU.menu.pause) { e.preventDefault(); pauseOpen(); return; }
       if (NEU.engine && NEU.engine.confirmExit) {
         NEU.engine.confirmExit('Supreme Calamitas', close);
       } else { close(); }
@@ -2390,6 +2398,21 @@
       }
     }
   });
+  /* Pause: freeze the fight (update, draw, deferred timers), drop held keys and a charging shot so resume
+     restores exactly; EXIT runs the same close() as leaving did. Blur and a hidden tab land here too. */
+  function pauseOpen() {
+    if (!running || paused || dying || mode === 'won' || mode === 'intro') return;
+    paused = true; keys = {}; charging = false; chargeF = 0; assisting = false;
+    if (NEU.menu && NEU.menu.pause) NEU.menu.pause({ name: 'Supreme Calamitas', view: wrap, resume: pauseClose,
+      exit: function () { paused = false; close(); } });
+  }
+  function pauseClose() {
+    if (!paused) return;
+    paused = false; last = performance.now();
+    var fns = heldFns; heldFns = [];
+    for (var i = 0; i < fns.length; i++) fns[i]();
+  }
+  document.addEventListener('visibilitychange', function () { if (document.hidden && active) pauseOpen(); });
   addEventListener('keyup', function (e) {
     /* Same three-condition guard as keydown — the old one checked only
        wrap.hidden, so a release could fire while another minigame held
@@ -2400,7 +2423,7 @@
   });
   /* A Shift (or arrow) let go outside the tab never sends its keyup, so the
      soul stayed slow, or kept walking, until the next press. */
-  addEventListener('blur', function () { keys = {}; assisting = false; });
+  addEventListener('blur', function () { keys = {}; assisting = false; if (active) pauseOpen(); });
 
   /* ── the attack machine's hands (scal-attacks.js) ─────────────────
      Everything she does reaches the fight through this object. The getters
@@ -2549,7 +2572,7 @@
     var status = document.getElementById('scalTell');
     if (status) status.textContent = '';
     B.close('scal');
-    active = false; running = false; dying = 0; stripOpen = false; breakT = -1;
+    active = false; running = false; dying = 0; stripOpen = false; breakT = -1; paused = false;
     cineOff();
     if (NEU.talk && NEU.talk.close) NEU.talk.close();
     freeSplitTex();
@@ -2602,7 +2625,7 @@
     /* her sounds for other screens (the difficulty menu's cuts): the same
        pooled, loudness-matched clips, loaded on first use */
     sfx: function (n) { if (!SFX) preloadSfx(); sfxPlay(n); },
-               get running() { return running; },
+               get running() { return running; }, get paused() { return paused; },
                get active() { return active; },
                get hp() { return bossHP; },
                get php() { return hp; },

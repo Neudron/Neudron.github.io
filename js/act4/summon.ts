@@ -47,7 +47,7 @@
 
   var TILE = 16, ROOM = 'b8_arena';
   /* the circle's centre in world px: the middle of the altar block */
-  var CX = 10.5 * TILE, CY = 6.25 * TILE;
+  var CX = 14.5 * TILE, CY = 6.25 * TILE;
   var RX = 60, RY = 45;                      /* outer ring; the floor is seen at 3/4 */
   var BASE_DARK = 150, SUMMON_DARK = 34;
 
@@ -506,7 +506,7 @@
      brimstone, its hot core, the sigil's eye) tinted from stepped ramps
      (each step tinted once, cached), and ten sparks riding the gutters.
      A frame of the hall is 4 drawImages and 10 fillRects. */
-  var HW = 21 * TILE, HH = 13 * TILE;
+  var HW = 29 * TILE, HH = 17 * TILE;
   var HC = { s: ['#1E1826', '#231C2C', '#1A1522', '#271F30'], mort: '#0F0B14', hi: '#33293E',
              vein: '#3E1018', veinHi: '#5E161C',
              cap: '#09060C', capT: '#140F18', rim: '#33283A', rim2: '#1E1624',
@@ -1142,7 +1142,7 @@
     g = cv.getContext('2d');
     embers = []; ash = [];
     for (var i = 0; i < 46; i++) embers.push(newEmber(true));
-    for (i = 0; i < 26; i++) ash.push({ x: Math.random() * 21 * TILE, y: Math.random() * 13 * TILE,
+    for (i = 0; i < 26; i++) ash.push({ x: Math.random() * 29 * TILE, y: Math.random() * 17 * TILE,
                                         s: Math.random() < 0.3 ? 2 : 1, v: 4 + Math.random() * 6, ph: Math.random() * 6 });
     lastNow = 0;
     raf = requestAnimationFrame(frame);
@@ -1413,7 +1413,7 @@
               oy + Math.round(f.y) * S, S, S, 0xE8E0FF, 1);
         continue;
       }
-      if (moving) { f.y += f.v * dt; f.x += Math.sin(now / 900 + f.ph) * 4 * dt; if (f.y > 13 * TILE) { f.y = 0; f.x = Math.random() * 21 * TILE; } }
+      if (moving) { f.y += f.v * dt; f.x += Math.sin(now / 900 + f.ph) * 4 * dt; if (f.y > 17 * TILE) { f.y = 0; f.x = Math.random() * 29 * TILE; } }
       prect(ox + Math.round(f.x) * S, oy + Math.round(f.y) * S, f.s * S, f.s * S, cold ? 0x8A8290 : 0x5A5260, 1);
     }
     if (!cold) for (i = 0; i < embers.length; i++) {

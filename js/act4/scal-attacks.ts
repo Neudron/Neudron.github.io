@@ -255,9 +255,11 @@
     dashedLinePixi(g, x + w, y + h, x, y + h, dash, gap);
     dashedLinePixi(g, x, y + h, x, y, dash, gap);
   }
+  /* settings.bossIndicators (default on): off hides the telegraph overlays only; timings and hits are untouched */
+  function indOn() { var st = NEU.settings; return !(st && st.bossIndicators === false); }
   function drawCeilMarksPixi(root) {
     var gfx = NEU.gfx;
-    if (!gfx || !root) return;
+    if (!gfx || !root || !indOn()) return;
     var y = A.AY + A.AH - G.ceil.C, xs = [A.AX - 14, A.AX + A.AW + 14], i, j, x;
     var g = new gfx.pixi.Graphics();
     for (i = 0; i < 2; i++) {
@@ -279,7 +281,7 @@
     }
     for (wk = 0, wn = 0; wk < F.warn.length; wk++) if (G.fr - F.warn[wk].at < F.warn[wk].life) F.warn[wn++] = F.warn[wk];
     F.warn.length = wn;
-    for (i = 0; i < F.warn.length; i++) {
+    for (i = 0, wn = indOn() ? F.warn.length : 0; i < wn; i++) {
       w = F.warn[i];
       t = clamp((G.fr - w.at) / Math.max(1, w.life), 0, 1);
       fade = clamp((1 - t) / 0.22, 0, 1) * clamp(t / 0.14, 0, 1);
@@ -2554,9 +2556,12 @@
        seekers, the desperation phase starts instead of a win. */
     gate: function (pct) {
       if (!G) return;   /* no fight (reset ran, a shot still in flight) */
-      var k = G.lvl + G.pendN;
-      if (G.desp || k >= 4 || pct > GATE[k]) return;
-      G.pendN++;
+      /* Order-proof: count every gate this HP share is already past, not just the next one, so a
+         hit that jumps 75 -> 20 % queues both transitions and none is skipped or left waiting for another hit. */
+      if (G.desp) return;
+      var want = 0;
+      while (want < 4 && pct <= GATE[want]) want++;
+      if (want > G.lvl + G.pendN) G.pendN = want - G.lvl;
     },
     /* dev `skip`: the phase a starting HP share belongs to. Every gate at or
        above it is passed; a share of 2 % or less is the desperation (the
@@ -2681,7 +2686,7 @@
       clip.mask = mask;
       root.addChild(clip);
       drawFxPixi(clip);
-      for (i = 0; i < G.tele.length; i++) {
+      for (i = 0; i < (indOn() ? G.tele.length : 0); i++) {
         t = G.tele[i];
         var k = Math.sin(Math.PI * (G.fr - t.at) / t.life), c = Math.cos(t.a), sn = Math.sin(t.a);
         var tw = Math.max(3, t.bw ? t.bw * 2 * 0.35 : 3), tg = Math.round(lerp(0x6A, 0xE0, k)), tb = Math.round(lerp(0x50, 0xC0, k));
@@ -3209,6 +3214,7 @@
     bc.rotation = ang;
     root.addChild(bc);
     if (phase === 'charge') {
+      if (!indOn()) return;
       var e = Math.min(1, t / 0.25);
       var csp = new pixi.Sprite(beamGradTex(p, palKey, 4));
       csp.anchor.set(0, 0.5);

@@ -84,7 +84,7 @@ function resolveRoomAlias(aliases, id, spawn) {
 }
 
 function styleVia(style) {
-  if (/^(door|gate|curtain|alley)$/.test(style || '')) return 'door';
+  if (/^(door|double|gate|curtain|alley)$/.test(style || '')) return 'door';
   if (/^(lift|stairs)$/.test(style || '')) return 'stairs';
   if (style === 'hatch') return 'fall';
   if (/^(path|tunnel|arch|ridge)$/.test(style || '')) return 'slide';
