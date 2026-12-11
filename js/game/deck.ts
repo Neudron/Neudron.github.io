@@ -472,20 +472,7 @@
     if (e.key === 'Escape')     { e.preventDefault(); close(); return; }
     if (e.key === 'ArrowLeft' || e.key === 'ArrowUp')    { e.preventDefault(); pick(sel - 1); return; }
     if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); pick(sel + 1); return; }
-    if (e.key === 'Tab') {
-      var focusables: any = [elPlay].filter(function (el) { return el && !el.hidden; });
-      if (focusables.length) {
-        var idx = focusables.indexOf(document.activeElement);
-        if (e.shiftKey) {
-          if (idx <= 0) { e.preventDefault(); focusables[focusables.length - 1].focus(); }
-        } else {
-          if (idx === -1 || idx >= focusables.length - 1) { e.preventDefault(); focusables[0].focus(); }
-        }
-      } else {
-        e.preventDefault();
-      }
-      return;
-    }
+    if (e.key === 'Tab') { e.preventDefault(); return; }  /* arrows pick, Z launches */
     if (e.key === 'Enter' || e.key === 'z' || e.key === 'Z' || e.key === ' ') {
       e.preventDefault(); launch();
     }

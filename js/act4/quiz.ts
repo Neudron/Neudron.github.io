@@ -455,18 +455,7 @@
   }
   addEventListener('resize', function () { if (open_) sizeFx(); });
 
-  /* ── keyboard focus ─────────────────────────────────────────────
-     The show is a modal overlay, so Tab stays inside it. THE LIST IS
-     COMPUTED ON EVERY PRESS, NEVER CACHED: the four option buttons are
-     rebuilt for every question, so a list captured at open() would be
-     pointing at detached elements by question two. */
-  function focusables() {
-    var out = [], all = wrap.querySelectorAll('button'), k;
-    for (k = 0; k < all.length; k++) {
-      if (!all[k].hidden && !all[k].disabled) out.push(all[k]);
-    }
-    return out;
-  }
+  /* Arrows walk the answers (optionKey below); Tab does nothing here. */
 
   var lastFocus = null;
 
@@ -665,9 +654,9 @@
         });
         elOpts.appendChild(b);
       });
-      /* Put the caret on option A each question. Without it, Tab from
-         the quit button is the only way to reach an answer, and the
-         twelve-second timer runs while you look for it. */
+      /* Put the caret on option A each question, so arrows and Enter
+         answer at once and the twelve-second timer is not spent
+         looking for the first answer. */
       if (elOpts.firstChild && (elOpts.firstChild as any).focus) (elOpts.firstChild as any).focus();
     }
     span = limit();
@@ -1299,17 +1288,7 @@
     /* "Leave Quiz?" owns the keyboard while it is up. */
     if (document.getElementById('confirmExit')) return;
     if (phaseKey(e)) { e.preventDefault(); return; }
-    if (e.key === 'Tab') {
-      var els = focusables();
-      if (!els.length) { e.preventDefault(); return; }
-      var idx = els.indexOf(document.activeElement);
-      if (e.shiftKey) {
-        if (idx <= 0) { e.preventDefault(); els[els.length - 1].focus(); }
-      } else {
-        if (idx === -1 || idx >= els.length - 1) { e.preventDefault(); els[0].focus(); }
-      }
-      return;
-    }
+    if (e.key === 'Tab') { e.preventDefault(); return; }
     if (ended) {
       /* The show is finished and the score is saved, so there is
          nothing to leave: Enter, Space and Escape all mean "go on". */

@@ -484,7 +484,7 @@
       for (var i = 0; i < btns.length; i++) {
         var on = btns[i].getAttribute('data-v') === v;
         btns[i].setAttribute('aria-checked', String(on));
-        btns[i].tabIndex = on ? 0 : -1;
+        btns[i].tabIndex = -1;  /* never a tab stop: arrows move inside the group */
       }
     }
     opts.forEach(function (o, i) {
@@ -560,7 +560,7 @@
       b.setAttribute('aria-selected', String(isSel));
       if (isSel) b.classList.add('is-active');
       else b.classList.remove('is-active');
-      b.tabIndex = isSel ? 0 : -1;
+      b.tabIndex = -1;  /* never a tab stop: arrows move between categories */
     }
     for (var name in panes) {
       if (panes.hasOwnProperty(name)) {
@@ -686,7 +686,7 @@
       catBtn.setAttribute('data-cat', catId);
       catBtn.setAttribute('role', 'tab');
       catBtn.setAttribute('aria-selected', catId === currentCat ? 'true' : 'false');
-      catBtn.tabIndex = catId === currentCat ? 0 : -1;
+      catBtn.tabIndex = -1;
       catBtn.textContent = catLabel;
 
       catBtn.addEventListener('click', function () {
@@ -1055,18 +1055,17 @@
     }
   }
 
-  /* The panel's focusables. Disabled ones are skipped: a trap that wraps
-     to one eats Tabs silently. A radiogroup is ONE tab stop (its picked
-     option has tabIndex 0); arrows move inside it.
+  /* The panel's controls, for the arrow walk. Nothing here is a tab
+     stop (every tabIndex is -1): arrows move focus, Z/Enter presses.
 
      ONLY VISIBLE CONTROLS. The five panes all live in the DOM at once;
      four are [hidden] (display:none). Focusing into a hidden pane is a
-     no-op in every engine, so Tab from the last control of the visible
-     pane — reduce particles, in Config — used to "land" on the hidden
-     keybinds reset and sit there, eating every later Tab. Walk up from
-     each candidate and drop anything under a hidden ancestor. */
+     no-op in every engine, so an arrow from the last control of the
+     visible pane — reduce particles, in Config — must not "land" on
+     the hidden keybinds reset. Walk up from each candidate and drop
+     anything under a hidden ancestor. */
   function focusables() {
-    var all = panel.querySelectorAll('button:not(:disabled):not([tabindex="-1"]), input:not(:disabled)');
+    var all = panel.querySelectorAll('button:not(:disabled), input:not(:disabled)');
     var out = [], i, node, hidden;
     for (i = 0; i < all.length; i++) {
       hidden = false;
@@ -1078,7 +1077,7 @@
       if (!hidden) out.push(all[i]);
     }
     /* jsdom returns selector-list matches grouped by selector rather
-       than in document order, which would wrap the trap backwards.
+       than in document order, which would walk backwards.
        Sort explicitly so the order is the same in every engine. */
     out.sort(function (a, b) { return (a.compareDocumentPosition(b) & 4) ? -1 : 1; });
     return out;
@@ -1179,7 +1178,13 @@
         e.preventDefault();
         var curPane = panes[currentCat];
         if (curPane) {
-          var firstInPane = curPane.querySelector('button:not(:disabled), input:not(:disabled)');
+          /* First VISIBLE control: a plain querySelector could land on
+             the hidden difficulty-confirm buttons, and focusing one is
+             a no-op — ArrowRight would eat the press and stay put. */
+          var walk0 = focusables(), firstInPane = null;
+          for (var fi = 0; fi < walk0.length; fi++) {
+            if (curPane.contains(walk0[fi])) { firstInPane = walk0[fi]; break; }
+          }
           if (firstInPane) firstInPane.focus();
         }
       }
@@ -1187,6 +1192,28 @@
     }
 
     if (inPanes) {
+      var ae: any = document.activeElement;
+      if ((e.key === 'z' || e.key === 'Z') && ae && ae.tagName === 'BUTTON') {
+        e.preventDefault();
+        ae.click();
+        return;
+      }
+      /* Arrows walk the pane's controls, wrapping. A radiogroup keeps
+         its own arrow handling on the button, and a slider keeps its
+         native arrows, so both step aside here. */
+      if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') &&
+          !(e.target && e.target.type === 'range') &&
+          !(ae && ae.getAttribute && ae.getAttribute('role') === 'radio')) {
+        var walk = focusables();
+        if (walk.length) {
+          e.preventDefault();
+          var wi = walk.indexOf(ae);
+          var nx = wi < 0 ? (e.key === 'ArrowDown' ? 0 : walk.length - 1)
+            : (wi + (e.key === 'ArrowDown' ? 1 : -1) + walk.length) % walk.length;
+          walk[nx].focus();
+          return;
+        }
+      }
       if (e.key === 'ArrowLeft' && e.target && e.target.tagName !== 'INPUT') {
         var actCat = panel.querySelector('.sett__cat[aria-selected="true"]') || panel.querySelector('.sett__cat');
         if (actCat) {
@@ -1213,29 +1240,15 @@
   /* Capture, not bubble: the minigames bind ESC on window too, and a bubble
      listener runs after them, so their ESC branch would already have fired. */
 
-  /* Tab stays inside the panel. This is a CAPTURE listener that stops the
-     press, the way engine.js confirmExit does. quest.js binds Tab on window
-     and preventDefaults every press, and the panel does not lock it. The
-     trap used to run on the bubble phase, after that had already happened,
-     so a Tab in the middle of the panel opened the quest log behind it and
-     focus never moved: only the two ends wrapped. Every Tab is handled here,
-     by index, so the order is the same whatever the browser's own would be.
-
-     Buttons AND inputs. The trap used to collect only buttons, so the moment
-     a slider was added Tab walked straight out of a dialog marked aria-modal
-     and left the player behind the scrim with no way back to the close
-     button. Disabled switches are excluded the same way — a trap that wraps
-     to one eats Tabs silently. */
+  /* Tab does nothing in the panel: it only toggles objectives, and the
+     objectives stay shut under this modal. Arrows walk the controls
+     (above), Z/Enter presses the focused one, Esc backs out. This
+     CAPTURE listener stops the press before anything underneath. */
   addEventListener('keydown', function (e) {
     if (e.key === 'Tab') {
       if (!open_ || !panel) return;
       e.preventDefault();
       e.stopImmediatePropagation();
-      var els = focusables();
-      if (!els.length) return;
-      var i = Array.prototype.indexOf.call(els, document.activeElement);
-      var nx = e.shiftKey ? (i <= 0 ? els.length - 1 : i - 1) : (i + 1) % els.length;
-      els[nx].focus();
     }
   }, true);
 

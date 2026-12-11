@@ -273,15 +273,6 @@
     }, reduced() ? 500 : 1300);
   }
 
-  /* The panel's focusables, live — the grid is rebuilt on every click,
-     so the list must be queried at keydown time, not cached. */
-  function focusables() {
-    var out = [], all = wrap.querySelectorAll('button'), k;
-    for (k = 0; k < all.length; k++) {
-      if (!all[k].hidden && !all[k].disabled) out.push(all[k]);
-    }
-    return out;
-  }
 
   var lastFocus = null;
 
@@ -466,20 +457,7 @@
     if (entering) { e.preventDefault(); return; }  /* the room is still fading out underneath */
     if (taken) { e.preventDefault(); return; }   /* the soup is made: nothing to cancel, the pot is handing the room back */
     if (e.key === 'Escape') { e.preventDefault(); close(); if (NEU.engine) NEU.engine.enter('h3_trip', 'in'); return; }
-    if (e.key === 'Tab') {
-      /* Without the trap a Tab from the last cell walked straight out
-         of the overlay and left the player behind it, arrow-keying a
-         grid that was no longer on screen. */
-      var els = focusables();
-      if (!els.length) return;
-      var i = Array.prototype.indexOf.call(els, document.activeElement);
-      if (e.shiftKey) {
-        if (i <= 0) { e.preventDefault(); els[els.length - 1].focus(); }
-      } else {
-        if (i === -1 || i >= els.length - 1) { e.preventDefault(); els[0].focus(); }
-      }
-      return;
-    }
+    if (e.key === 'Tab') { e.preventDefault(); return; }  /* the soul walks by arrows, Z presses */
     if (e.key.indexOf('Arrow') === 0 || e.key === 'Shift') { held_[e.key] = true; e.preventDefault(); return; }
     if (e.key === ' ' || e.key === 'Enter' || e.key === 'z' || e.key === 'Z') {
       e.preventDefault();

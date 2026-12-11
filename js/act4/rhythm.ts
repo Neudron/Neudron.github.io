@@ -700,7 +700,7 @@
       pan.appendChild(b);
     });
     var f = document.createElement('p');
-    f.className = 'cast-keys'; f.textContent = 'TAB select · Z cast · C cancel';
+    f.className = 'cast-keys'; f.textContent = '↑↓ select · Z cast · C cancel';
     pan.appendChild(f); dock.appendChild(pan); document.body.appendChild(dock);
     castPanel = dock;
     castSync();
@@ -753,10 +753,13 @@
     addStyle(row.style * styleK);
     return true;
   }
-  /* keys while the strip is up: Tab/Shift+Tab choose, Z/Enter cast, C cancels. Directions and X fall through. */
+  /* keys while the strip is up: arrows choose, Z/Enter cast, C cancels.
+     Tab does nothing (objectives only, and shut under this fight). */
   function castKey(e) {
     var k = e.key;
-    if (k === 'Tab') { e.preventDefault(); if (!e.repeat) castPick(e.shiftKey ? -1 : 1); return true; }
+    if (k === 'Tab') { e.preventDefault(); return true; }
+    if (k === 'ArrowDown' || k === 'ArrowRight') { e.preventDefault(); if (!e.repeat) castPick(1); return true; }
+    if (k === 'ArrowUp' || k === 'ArrowLeft') { e.preventDefault(); if (!e.repeat) castPick(-1); return true; }
     if (k === 'Enter' || k === 'z' || k === 'Z') { e.preventDefault(); if (!e.repeat) castConfirm(); return true; }
     if (k === 'c' || k === 'C') { e.preventDefault(); if (!e.repeat) closeCast(false); return true; }
     return false;

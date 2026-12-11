@@ -217,12 +217,7 @@
       e.preventDefault(); e.stopImmediatePropagation(); close(); return;
     }
     if (e.key === 'Tab') {
-      e.preventDefault(); e.stopImmediatePropagation();
-      var els = Array.prototype.slice.call(box.querySelectorAll('button:not(:disabled)'));
-      if (!els.length) return;
-      var i = Array.prototype.indexOf.call(els, document.activeElement);
-      els[(i + (e.shiftKey ? -1 : 1) + els.length) % els.length].focus();
-      return;
+      e.preventDefault(); e.stopImmediatePropagation(); return;  /* Z strikes, Esc leaves */
     }
     if (e.key === 'z' || e.key === 'Z' || e.key === 'Enter' || e.key === ' ') {
       e.preventDefault(); e.stopImmediatePropagation(); strike();
