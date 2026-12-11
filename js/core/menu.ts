@@ -78,7 +78,7 @@
      fights already use; the three calm tiers stay quiet */
   var MOOD_SFX = { hard: 'whoosh', vhard: 'hit', ultrakill: 'snap', finalbreath: 'heart' };
   var TAG = { root: 'menu', difficulty: 'difficulty', progress: 'progress', save: 'save',
-              confirm: 'confirm', export: 'export', import: 'import' };
+              confirm: 'confirm', export: 'export', import: 'import', breath: 'breath' };
 
   var box = null, screen = 'root', active = false, returnTo = null;
   var list = [], index = 0, announce = null;
@@ -159,7 +159,7 @@
     box.addEventListener('focusin', function (e) { describe(e.target); });
     /* the pointer moves the same cursor the arrows do */
     body.addEventListener('mouseover', function (e) {
-      var b = e.target && e.target.closest ? e.target.closest('.menu__act, .menu__tier') : null;
+      var b = e.target && e.target.closest ? e.target.closest('.menu__act, .menu__tier, .breath-letter') : null;
       var i = list.indexOf(b);
       if (i >= 0 && b !== document.activeElement) focusAt(i);
     });
@@ -575,13 +575,13 @@
     box._desc.textContent = '';
     box._desc.removeAttribute('data-mood');
     box._win.setAttribute('data-tag', screen === 'root' ? (paused ? 'paused' : 'start') : (TAG[screen] || 'menu'));
-    box._win.classList.toggle('is-wide', screen === 'root' || screen === 'difficulty');
+    box._win.classList.toggle('is-wide', screen === 'root' || screen === 'difficulty' || screen === 'breath');
   }
 
   /* The buttons currently on screen, in visual order. */
   function focusables() {
     var nodes = box._body.querySelectorAll(
-      '.menu__act:not(:disabled), .menu__tier:not(:disabled), textarea:not(:disabled), input:not(:disabled)');
+      '.menu__act:not(:disabled), .menu__tier:not(:disabled), .breath-letter:not(:disabled), textarea:not(:disabled), input:not(:disabled)');
     return Array.prototype.slice.call(nodes);
   }
 
@@ -785,17 +785,146 @@
     note(hasSave() ? 'your progress is kept.' : 'pick again any time you press play.');
   }
 
+  /* ── Final Breath: type the word, then the console boots ──────────
+     The last tier cannot be started by a press alone. The word is the
+     acceptance: a keyboard types it into the box, a controller walks
+     the letters and presses Z. Both fill one value, and the gate opens
+     only on an exact match. A wrong entry shakes and is refused with
+     nothing spent. The boot between the gate and the first room keeps
+     the menu open, so the engine stays frozen and no key slips in. */
+  var BREATH_WORD = 'BREATHE';
+  function breathScreen() {
+    clear();
+    box._win.setAttribute('data-mood', 'finalbreath');
+    heading('breathe in.');
+    box._body.appendChild(el('p', 'menu__file', 'nothing heals on this tier. type the word to accept it.'));
+    var letters = el('div', 'breath-letters');
+    for (var i = 0; i < BREATH_WORD.length; i++) {
+      (function (n) {
+        var b = el('button', 'breath-letter', BREATH_WORD.charAt(n));
+        b.type = 'button';
+        b.setAttribute('aria-label', 'letter ' + BREATH_WORD.charAt(n));
+        b.addEventListener('click', function () { type(n); });
+        letters.appendChild(b);
+      })(i);
+    }
+    var input = el('input', 'breath-input');
+    input.type = 'text';
+    input.maxLength = BREATH_WORD.length;
+    input.autocomplete = 'off';
+    input.spellcheck = false;
+    input.setAttribute('aria-label', 'type the word to accept Final Breath');
+    var msg = el('p', 'breath-msg');
+    msg.setAttribute('aria-live', 'polite');
+    msg.textContent = 'keyboard: type the word. controller: a letter, then Z.';
+    box._body.appendChild(letters);
+    box._body.appendChild(input);
+    box._body.appendChild(msg);
+    box._body.appendChild(button('clear', 'menu__mini', function () {
+      typed = ''; input.value = ''; paint(); input.focus();
+    }));
+    box._body.appendChild(button('Back', 'menu__back', function () {
+      setScreen('difficulty');
+      focusAt(NEU.diff.list().indexOf('finalbreath'));
+    }));
+    note('wrong entries shake and are refused. nothing is spent.');
+
+    var typed = '';
+    function paint() {
+      if (document.activeElement !== input) input.value = typed;
+      Array.prototype.forEach.call(letters.children, function (b, n) {
+        b.classList.toggle('is-typed', n < typed.length);
+        b.classList.toggle('is-next', n === typed.length);
+      });
+    }
+    function wrong() {
+      msg.textContent = 'that is not the word. type it again.';
+      msg.classList.add('is-bad');
+      box._body.classList.remove('is-wrong');
+      void box._body.offsetWidth;
+      box._body.classList.add('is-wrong');
+      typed = '';
+      input.value = '';
+      paint();
+      input.focus();
+    }
+    function enter() {
+      if (typed.toUpperCase() === BREATH_WORD) accept(); else wrong();
+    }
+    function type(n) {
+      if (typed.length >= BREATH_WORD.length) return;
+      typed += BREATH_WORD.charAt(n);
+      paint();
+      if (typed.toUpperCase() === BREATH_WORD) accept();
+    }
+    var booting = false;
+    function accept() {
+      if (booting || !active || screen !== 'breath') return;
+      booting = true;
+      if (NEU.sfx && NEU.sfx.heart) NEU.sfx.heart();
+      bootToRoom(function () {
+        if (NEU.diff && NEU.diff.set) NEU.diff.set('finalbreath');
+        if (!hasSave() && NEU.save && NEU.save.newGame) NEU.save.newGame();
+        close();
+        if (NEU.act4 && NEU.act4.open) NEU.act4.open();
+        var ov = document.getElementById('powerUp');
+        if (ov && ov.parentNode) ov.parentNode.removeChild(ov);
+      });
+    }
+    input.addEventListener('input', function () {
+      typed = input.value.toUpperCase().slice(0, BREATH_WORD.length);
+      paint();
+      if (typed.toUpperCase() === BREATH_WORD) accept();
+    });
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); enter(); }
+    });
+    paint();
+    input.focus();
+  }
+
+  /* ── the console boot between the gate and the first room ─────────
+     One short frame: the logo wakes, a stepped bar fills, then a cut.
+     The menu stays open the whole time (engine frozen), so the room
+     cannot receive a key before it exists. Reduced motion gets the
+     finished frame, no flicker, no bar sweep. */
+  function bootToRoom(done) {
+    var old = document.getElementById('powerUp');
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+    var ov = el('div', 'powerUp');
+    ov.id = 'powerUp';
+    ov.setAttribute('aria-hidden', 'true');
+    var inner = el('div', 'powerUp__inner');
+    var logo = el('div', 'powerUp__logo');
+    logo.innerHTML = logoSvg();
+    var bar = el('div', 'powerUp__bar');
+    var segs = [];
+    for (var i = 0; i < 12; i++) { var s = el('i'); bar.appendChild(s); segs.push(s); }
+    var line = el('p', 'powerUp__line', 'console waking');
+    inner.appendChild(logo);
+    inner.appendChild(bar);
+    inner.appendChild(line);
+    ov.appendChild(inner);
+    document.body.appendChild(ov);
+    function frame(n) {
+      for (var i = 0; i < segs.length; i++) segs[i].className = i < n ? 'is-on' : '';
+      line.textContent = n >= segs.length ? 'console ready' : 'console waking';
+    }
+    if (reduced()) { frame(segs.length); setTimeout(done, 120); return; }
+    var start = null;
+    function tick(t) {
+      if (start === null) start = t;
+      var k = Math.min(1, (t - start) / 1400);
+      frame(Math.min(segs.length, Math.ceil(k * segs.length)));
+      if (k < 1) requestAnimationFrame(tick); else done();
+    }
+    requestAnimationFrame(tick);
+  }
+
   function chooseTier(id, sure?) {
     if (id === 'bot' && botLocked()) { denyBot(); return; }
-    /* the one tier with no way back from a mistake asks first; Keep is
-       focused, so a stray Z backs out instead of starting */
-    if (id === 'finalbreath' && !sure) {
-      if (NEU.sfx && NEU.sfx.heart) NEU.sfx.heart();
-      ask('no healing.', 'nothing heals you on this tier. every hit stays with you.', 'breathe in',
-        function () { chooseTier(id, true); },
-        function () { setScreen('difficulty'); focusAt(NEU.diff.list().indexOf(id)); }, id);
-      return;
-    }
+    /* the last tier is not started by a press: type its word first */
+    if (id === 'finalbreath' && !sure) { setScreen('breath'); return; }
     if (NEU.diff && NEU.diff.set) NEU.diff.set(id);
     /* Play always lands here: a tier picked over an existing save keeps the save */
     if (!hasSave() && NEU.save && NEU.save.newGame) NEU.save.newGame();
@@ -938,7 +1067,8 @@
 
   var SCREENS = {
     root: root, difficulty: difficulty, progress: progress, save: saveScreen,
-    confirm: confirmScreen, export: exportScreen, import: importScreen
+    confirm: confirmScreen, export: exportScreen, import: importScreen,
+    breath: breathScreen
   };
 
   function setScreen(name) {
@@ -1076,6 +1206,10 @@
       e.preventDefault();
       e.stopImmediatePropagation();
       if (screen === 'root') close();
+      else if (screen === 'breath') {
+        setScreen('difficulty');
+        focusAt(NEU.diff.list().indexOf('finalbreath'));
+      }
       else if (screen === 'confirm') {
         var back = pending && pending.onNo; pending = null;
         if (back) back(); else setScreen('save');
