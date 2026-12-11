@@ -156,14 +156,21 @@ try {
 
   console.log('\n7b. Scal win card: Z/Esc close clean, no room pause behind it');
   const waitOk = async (fn, ms) => { try { await page.waitForFunction(fn, null, { timeout: ms || 10000 }); return true; } catch (e) { return false; } };
+  /* the Z advance can land on the card itself under load and take CONTINUE;
+     then the fight is closed and the next key is a room key, so retry */
   const toCard = async () => {
-    await page.evaluate(() => { NEU.scal.open(); NEU.scal.simulate(0.5); NEU.scal.win(); });
-    for (let i = 0; i < 16; i++) {
-      if (await page.evaluate(() => !document.getElementById('bhMsg').hidden)) break;
-      await page.keyboard.press('z');
-      await page.waitForTimeout(300);
+    for (let k = 0; k < 3; k++) {
+      await page.evaluate(() => { NEU.scal.open(); NEU.scal.simulate(0.5); NEU.scal.win(); });
+      for (let i = 0; i < 16; i++) {
+        if (await page.evaluate(() => !document.getElementById('bhMsg').hidden)) break;
+        await page.keyboard.press('z');
+        await page.waitForTimeout(300);
+      }
+      await waitOk(() => !document.getElementById('bhMsg').hidden || !NEU.scal.active, 15000);
+      if (await page.evaluate(() => NEU.scal.active && !document.getElementById('bhMsg').hidden)) return true;
+      await waitOk(() => !NEU.menu.active || (NEU.menu.close(), false), 2000);
     }
-    return waitOk(() => !document.getElementById('bhMsg').hidden, 15000);
+    return false;
   };
   ok('win card arrives (Z path)', await toCard());
   const html1 = await page.$eval('#bhMsg', n => n.innerHTML);
