@@ -267,6 +267,22 @@ console.log('\n4e. every fight key goes through the rebinding table');
   NEU.keys.reset();
 }
 
+console.log('\n4e2. her body stays framed, and seekers wear no circles');
+{
+  const NEU = fresh(), S = NEU.scal, b = S.box;
+  S.arm(b.x + b.w / 2, b.y + b.h - 60, b.x - 500, b.y - 500);
+  ok('past the top-left wall her centre clamps inside her drawn body (60x62 + breathing room)', S.bx >= b.x + 60 && S.by >= b.y + 62);
+  S.arm(b.x + b.w / 2, b.y + b.h - 60, b.x + b.w + 500, b.y + b.h + 500);
+  ok('past the bottom-right wall it clamps too', S.bx <= b.x + b.w - 60 && S.by <= b.y + b.h - 62);
+  S.open();
+  ok('the intro rest is inside the frame, not above it', S.by >= b.y + 62 && S.bx >= b.x + 60 && S.bx <= b.x + b.w - 60);
+  NEU.scalSeekers.init({ AX: b.x, AY: b.y, AW: b.w, AH: b.h, target: () => ({ x: S.bx, y: S.by }) });
+  NEU.scalSeekers.spawn();
+  ok('seeker spawn leaves no warn ring on any slot', (NEU.scalAtk.warns || []).length === 0);
+  const skSrc = fs.readFileSync(path.join(ROOT, 'js/act4/scal-seekers.ts'), 'utf8');
+  ok('no rim circle is drawn around a seeker', skSrc.indexOf('rim.circle') < 0 && skSrc.indexOf('#FF8AA0') < 0);
+}
+
 console.log('\n4f. progress survives a reload: sans, console, broken hero key');
 {
   const A = fresh(), wa = A.__w;
