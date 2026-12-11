@@ -1458,7 +1458,8 @@
           if (sx !== 0 || sy !== 0 || sw !== iw || sh !== ih) {
             var fkey = prefix + pxCanvasId(img) + '|' + sx + ',' + sy + ',' + sw + ',' + sh;
             tex = pixiFrameTexCache ? pixiFrameTexCache.get(fkey) : null;
-            if (!tex || tex.destroyed) {
+            /* a room change releases the base texture (dropRoomTex): the framed copy outlives its source, so re-frame on the live base or Pixi binds a destroyed source and the frame loop dies */
+            if (!tex || tex.destroyed || !tex.source || tex.source !== base.source) {
               tex = new pixi.Texture({ source: base.source, frame: new pixi.Rectangle(sx, sy, sw, sh) });
               if (pixiFrameTexCache) {
                 if (pixiFrameTexCache.size > 512) pixiFrameTexCache.clear();
