@@ -513,14 +513,14 @@
     /* Each knock is lower and longer than the last. Pitch dropping is
        what makes three identical clicks read as something getting
        closer rather than a button being pressed three times. */
-    if (!(NEU.settings && NEU.settings.muted)) try {      /* the Sound switch */
+    if (!(NEU.settings && ((NEU.settings.gain && NEU.settings.gain('sfx') <= 0) || NEU.settings.muted))) try {      /* the SFX channel */
       if (!actx) actx = new (window.AudioContext || (window as any).webkitAudioContext)();
       var a = actx;
       var o = a.createOscillator(), g = a.createGain(), t = a.currentTime;
       o.type = 'sawtooth';
       o.frequency.setValueAtTime(160 - clicks * 38, t);
       o.frequency.exponentialRampToValueAtTime(Math.max(30, 60 - clicks * 14), t + 0.35);
-      g.gain.setValueAtTime(0.10 + clicks * 0.05, t);
+      g.gain.setValueAtTime((0.10 + clicks * 0.05) * ((NEU.settings && NEU.settings.gain) ? NEU.settings.gain('sfx') : 1), t);
       g.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
       o.connect(g); g.connect(a.destination);
       o.start(t); o.stop(t + 0.5);

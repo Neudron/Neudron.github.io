@@ -174,7 +174,7 @@
   function sfxPlay(name) {
     var pool = SFX && SFX[name];
     if (!pool || !pool.length) return;
-    if (NEU.settings && NEU.settings.muted) return;       /* the Sound switch */
+    if (NEU.settings && ((NEU.settings.gain && NEU.settings.gain('sfx') <= 0) || NEU.settings.muted)) return;       /* the SFX channel */
     var a = pool[sfxI++ % pool.length];
     try {
       a.currentTime = 0;
@@ -182,6 +182,7 @@
          at one fixed pitch every time reads as a recording, and the
          four pooled copies would otherwise sound like one clip */
       a.playbackRate = 1 + (Math.random() * 0.1 - 0.05);
+      if (NEU.settings && NEU.settings.gain) a.volume = 0.9 * NEU.settings.gain('sfx');
       var p = a.play();
       if (p && p.catch) p.catch(function () {});
     } catch (e) {}

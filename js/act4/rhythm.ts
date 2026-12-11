@@ -164,7 +164,7 @@
   /* setValueAtTime every frame is a needless audio-thread call: only write on a real change */
   function syncMute() {
     if (!actx || !masterGain) return;
-    var v = (NEU.settings && NEU.settings.muted) ? 0 : 0.35;
+    var v = (NEU.settings && NEU.settings.gain) ? 0.35 * NEU.settings.gain('sfx') : ((NEU.settings && NEU.settings.muted) ? 0 : 0.35);
     if (muteSet === v) return;
     muteSet = v;
     masterGain.gain.setValueAtTime(v, actx.currentTime);
@@ -404,7 +404,7 @@
   function playChuckle() {
     try {
       var a = audio(), b = loadVoices(a).bufs.chuckle;
-      if (!b || !unlocked || (NEU.settings && NEU.settings.muted)) return false;
+      if (!b || !unlocked || (NEU.settings && ((NEU.settings.gain && NEU.settings.gain('sfx') <= 0) || NEU.settings.muted))) return false;
       var v = a.createBufferSource();
       v.buffer = b; v.connect(masterGain); v.start();
       return true;
