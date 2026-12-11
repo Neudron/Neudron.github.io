@@ -540,12 +540,8 @@
     var alpha = a === undefined ? 1 : a;
     if (alpha <= 0) return;
     r = Math.max(1, r | 0);
-    var tex = gfx.texture('shared/danmaku/glow-unit/' + col, function () {
-      var R = 64, c = document.createElement('canvas'); c.width = c.height = R * 2;
-      var g = c.getContext('2d'), gr = g.createRadialGradient(R, R, 0, R, R, R);
-      gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(0,0,0,0)');
-      g.fillStyle = gr; g.fillRect(0, 0, R * 2, R * 2); return c;
-    });
+    bakeDxCol = col;
+    var tex = gfx.texture('shared/danmaku/glow-unit/' + col, bakeGlowUnit);
     var sprite = new gfx.pixi.Sprite(tex);
     sprite.x = (x - r) | 0; sprite.y = (y - r) | 0;
     sprite.scale.set(r / 64);
@@ -565,6 +561,31 @@
     ctx.fillStyle = '#FFFFFF'; ctx.fillRect((b.x - cs / 2) | 0, (b.y - cs / 2) | 0, cs, cs);
   }
 
+  /* Hoisted texture bakes: gfx.texture runs bake only on a cache miss, synchronously,
+     so each bake reads the scratch params set immediately before its call. No closure per call. */
+  var bakeDxR = 0, bakeDxS = 0, bakeDxCs = 0, bakeDxCol = '';
+  function bakeGlowUnit() {
+    var R = 64, c = document.createElement('canvas'); c.width = c.height = R * 2;
+    var g = c.getContext('2d'), gr = g.createRadialGradient(R, R, 0, R, R, R);
+    gr.addColorStop(0, bakeDxCol); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, R * 2, R * 2); return c;
+  }
+  function bakeBulletGlow() {
+    var c = document.createElement('canvas'); c.width = c.height = bakeDxR * 2;
+    var g = c.getContext('2d'), gr = g.createRadialGradient(bakeDxR, bakeDxR, 0, bakeDxR, bakeDxR, bakeDxR);
+    gr.addColorStop(0, bakeDxCol); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, bakeDxR * 2, bakeDxR * 2); return c;
+  }
+  function bakeBulletBody() {
+    var c = document.createElement('canvas'); c.width = c.height = bakeDxS + 2;
+    var g = c.getContext('2d'); g.fillStyle = COL_VOID; g.fillRect(0, 0, bakeDxS + 2, bakeDxS + 2);
+    g.fillStyle = bakeDxCol; g.fillRect(1, 1, bakeDxS, bakeDxS); return c;
+  }
+  function bakeBulletCore() {
+    var c = document.createElement('canvas'); c.width = c.height = bakeDxCs;
+    var g = c.getContext('2d'); g.fillStyle = '#FFFFFF'; g.fillRect(0, 0, bakeDxCs, bakeDxCs); return c;
+  }
+
   var bulletPools = new WeakMap();
   function drawBulletPixi(root, b, index) {
     var gfx = NEU.gfx, pool = bulletPools.get(root);
@@ -578,24 +599,22 @@
       root.addChild(sprites[0], sprites[1], sprites[2]);
     }
     var r = Math.max(1, (b.r * 3) | 0), s = (b.r * 2) | 0, cs = s > 5 ? 2 : 1, col = b.c;
-    sprites[0].texture = gfx.texture('shared/danmaku/glow/' + r + '/' + col, function () {
-      var c = document.createElement('canvas'); c.width = c.height = r * 2;
-      var g = c.getContext('2d'), gr = g.createRadialGradient(r, r, 0, r, r, r);
-      gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(0,0,0,0)');
-      g.fillStyle = gr; g.fillRect(0, 0, r * 2, r * 2); return c;
-    });
+    /* texture() only on a param change (or release): a persisting bullet reuses its sprites' textures */
+    if (!sprites[0].texture || sprites[0].texture.destroyed || sprites[0].dxbr !== r || sprites[0].dxbc !== col) {
+      sprites[0].dxbr = r; sprites[0].dxbc = col; bakeDxR = r; bakeDxCol = col;
+      sprites[0].texture = gfx.texture('shared/danmaku/glow/' + r + '/' + col, bakeBulletGlow);
+    }
     sprites[0].x = (b.x - r) | 0; sprites[0].y = (b.y - r) | 0;
     sprites[0].alpha = 0.35; sprites[0].blendMode = 'add';
-    sprites[1].texture = gfx.texture('shared/danmaku/body/' + s + '/' + col, function () {
-      var c = document.createElement('canvas'); c.width = c.height = s + 2;
-      var g = c.getContext('2d'); g.fillStyle = COL_VOID; g.fillRect(0, 0, s + 2, s + 2);
-      g.fillStyle = col; g.fillRect(1, 1, s, s); return c;
-    });
+    if (!sprites[1].texture || sprites[1].texture.destroyed || sprites[1].dxbs !== s || sprites[1].dxbc !== col) {
+      sprites[1].dxbs = s; sprites[1].dxbc = col; bakeDxS = s; bakeDxCol = col;
+      sprites[1].texture = gfx.texture('shared/danmaku/body/' + s + '/' + col, bakeBulletBody);
+    }
     sprites[1].x = ((b.x - b.r) | 0) - 1; sprites[1].y = ((b.y - b.r) | 0) - 1;
-    sprites[2].texture = gfx.texture('shared/danmaku/core/' + cs, function () {
-      var c = document.createElement('canvas'); c.width = c.height = cs;
-      var g = c.getContext('2d'); g.fillStyle = '#FFFFFF'; g.fillRect(0, 0, cs, cs); return c;
-    });
+    if (!sprites[2].texture || sprites[2].texture.destroyed || sprites[2].dxbcs !== cs) {
+      sprites[2].dxbcs = cs; bakeDxCs = cs;
+      sprites[2].texture = gfx.texture('shared/danmaku/core/' + cs, bakeBulletCore);
+    }
     sprites[2].x = (b.x - cs / 2) | 0; sprites[2].y = (b.y - cs / 2) | 0;
     for (var i = 0; i < sprites.length; i++) sprites[i].visible = true;
   }

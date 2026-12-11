@@ -1122,9 +1122,13 @@
     if (!cv.__pxCid) cv.__pxCid = ++pxCidSeq;
     return String(cv.__pxCid);
   }
+  /* gfx.texture runs bake only on a miss, synchronously: bake reads the canvas set just before the call */
+  var pxBakeImg = null;
+  function pxBakeTex() { return pxBakeImg; }
   function pxTexture(gfx, prefix, img, smooth) {
     var key = (prefix || 'engine/') + pxCanvasId(img);
-    var tex = gfx.texture(key, function () { return img; });
+    pxBakeImg = img;
+    var tex = gfx.texture(key, pxBakeTex);
     tex.source.scaleMode = smooth ? 'linear' : 'nearest';
     return tex;
   }
@@ -1293,11 +1297,15 @@
         var m = String(pctx.font || '').match(/(\d+(?:\.\d+)?)px\s*(.*)/);
         var fSize = m ? parseFloat(m[1]) : 16;
         var fFam = m && m[2] ? m[2] : 'monospace';
-        var t = new pixi.Text({ text: String(txt), style: { fontFamily: fFam, fontSize: fSize, fill: pctx.fillStyle } });
+        var useSpr = !!(gfx.text && typeof pctx.fillStyle === 'string');
+        var t = useSpr
+          ? gfx.text(String(txt), { fontFamily: fFam, fontSize: fSize, fill: pctx.fillStyle })
+          : new pixi.Text({ text: String(txt), style: { fontFamily: fFam, fontSize: fSize, fill: pctx.fillStyle } });
         var ax = pctx.textAlign === 'center' ? 0.5 : (pctx.textAlign === 'right' || pctx.textAlign === 'end') ? 1 : 0;
         var ay = pctx.textBaseline === 'middle' ? 0.5 : pctx.textBaseline === 'bottom' ? 1 : 0;
+        /* gfx.text bakes a 2px pad around the glyphs (Pixi Text does not): undo it per anchor */
         t.anchor.set(ax, ay);
-        t.position.set(x, y);
+        t.position.set(useSpr ? x + (2 * ax - 1) * 2 : x, useSpr ? y + (1 - 2 * ay) * 2 - 1 : y);
         t.alpha = pctx.globalAlpha;
         t.blendMode = blendOf(pctx.globalCompositeOperation);
         var grp = new pixi.Container();
