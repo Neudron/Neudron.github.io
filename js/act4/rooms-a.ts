@@ -780,13 +780,14 @@
         '#....................#',
         '##################__##',
         '##################__##'].join('\n'),
-      spawns: { b3_braziers_west: { x: 18, y: 11, face: 'up' }, b3_braziers_east: { x: 1, y: 6, face: 'right' }, b3_braziers_back: { x: 18, y: 11, face: 'up' } },
+      spawns: { b3_braziers_west: { x: 18, y: 11, face: 'up' }, b3_braziers_east: { x: 1, y: 6, face: 'right' }, b3_braziers_back: { x: 20, y: 7, face: 'left' } },
       spawnMap: { west: 'b3_braziers_west', east: 'b3_braziers_east', back: 'b3_braziers_back', default: 'b3_braziers_west' },
       entities: [
         { t: 'save', x: 7, y: 4 },
-        /* the back door: south wall onto the carpet end, out to the
-           forest ring's brick wall (f_backwall, rooms-forest.js) */
-        { t: 'exit', x: 18, y: 13, to: 'f_backwall', spawn: 'from_b3_back', style: 'door' } as any,
+        /* the back door: the hearth's outer (east) wall, out to the
+           forest's brick wall (f_backwall). Never on the gallery's
+           carpet: that cell is the walk from b2 up into the hearth. */
+        { t: 'exit', x: 21, y: 7, to: 'f_backwall', spawn: 'from_b3_back', style: 'door' } as any,
         Q('glow', 10, 3, { r: 84, col: '#FFB347', g: 0.1 }), Q('glow', 11, 3, { r: 84, col: '#FFB347', g: 0.1 }),
         Q('urn', 1, 2, { solid: true }), Q('urn', 20, 2, { solid: true }), Q('urn', 1, 11, { solid: true }),
         Q('candles', 7, 9), Q('candles', 12, 10, { seed: 1 }),
