@@ -255,51 +255,48 @@
     });
   }
 
-  /* ══ A1 — where you arrive ═══════════════════════════════════════
-     Deliberately small and almost empty. One route out, lit. The
-     first thing a player does in an unfamiliar space is look for the
-     exit, and finding it immediately is what buys patience for A2.
-
-     LAYOUT. An oval clearing walled by black forest, one shaft of
-     moonlight on the spot you wake in, a ring of pale stones, a fire
-     somebody let go out. The lit path starts under your feet and runs
-     east between two hedges into a tunnel of trees — the only lit thing
-     in the room, so it is the only thing to do. Three lanterns hang
-     along it ("somebody has lit a path"). The exit is the far end of
-     that tunnel, IN the east wall: walk to the end of the light and you
-     are through. Arriving back from A2 puts you one step inside it.
-     After the TV is restored, a red-chrome crack stands on the lit
-     path. Stepping on it opens the dungeon surface. The same flag
-     puts a hooded figure on the cold campfire; they have no face,
-     only two pale eyes, and one line about a painting. The list is a
-     getter so the flag is read on each visit, not at load. */
-  /* the root across the gap north of the campfire: it wants the axe, nothing else */
-  function rootChop(c) {
-    if (!c.has('axe')) {
-      say(c, ['a root has grown across a gap in the trees.', 'it is thicker than your arm. something sharp would do.']);
-      return;
-    }
-    c.flag('a1_root', 1);
-    if (NEU.juice && NEU.juice.hit) NEU.juice.hit('medium');
-    say(c, ['you put the axe through the root. it gives.', 'behind it, a gap just wide enough.']);
-  }
+  /* ══ THE WOODS — one map, three areas (a_woods) ═══════════════════
+     Rebuilt from zero (t3/rebuild-home-scal-approach). Home's door opens
+     on a1; the lit path is the critical path the whole way, and every
+     unlit trail is a short offshoot (Zelda: critical path + offshoots).
+     One idea per area (Celeste), told in light:
+       a1 threshold  wake by the stones; the lit path east. Through a
+                     gap in the canopy, far off, the castle (BotW: show
+                     the goal first). Two mossy trails north: the deep
+                     woods, and the hollow tree (open: no axe, no root).
+       a2 stream     the long walk. Canopy closes, the castle is gone
+                     (occlude). A black stream; the first mushroom in a
+                     patch of moonlight on the far bank, seen long before
+                     the ford lets you reach it.
+       a3 gate       the trees open and the castle front fills the sky
+                     (reveal). Swept steps up to the gate; a save beside
+                     them (Dark Souls: a fire before the climb). The moss
+                     track east is where the castle's back way drops you,
+                     beside that same save: the castle closes into a loop.
+     Nothing speaks unless pressed. Old ids a1_clearing / a2_path /
+     a3_fork are areas and alias in with every spawn they had. */
   function a1Entities() {
-    var list: any = woodsLook(13).concat([
+    var list: any = [
       { t: 'save', x: 6, y: 5 },
-      { t: 'npc', x: 17, y: 6, colour: '#4A4560', skin: 'sign1', look: 'signpost', solid: true,
-        lines: ['a signpost. the writing has run.',
-                'you can make out one word. "ahead".'] } as any,
-      { t: 'exit', x: 23, y: 7, to: 'a2_path', spawn: 'west', style: 'tunnel' } as any,
-      { t: 'exit', x: 14, y: 2, to: 'a1_hollow', spawn: 'south', style: 'tunnel', locked: 'a1_root', run: rootChop } as any,
+      { t: 'exit', x: 10, y: 1, to: 'wex_woods_01', spawn: 'from_forest_trail', style: 'tunnel' } as any,
+      { t: 'exit', x: 15, y: 2, to: 'a1_hollow', spawn: 'south', style: 'tunnel' } as any,
+      /* knock on it: a secret the fork's signpost remembers */
+      { t: 'npc', x: 3, y: 8, colour: '#4A4560', skin: 'barktree', look: 'tree', secret: 'woods_hollow', solid: true,
+        run: function (c) {
+          if (c.flagged('woods_hollow')) { c.say(['the hollow is empty now.'], 'narr'); return; }
+          c.flag('woods_hollow', 1);
+          if (NEU.sfx && NEU.sfx.tick) NEU.sfx.tick();
+          c.say(['you knock. it knocks back, once, a little late.'], 'narr');
+        } } as any,
       P('moon', 10, 7),
       P('campfire', 13, 4, { solid: true }),
-      P('lantern', 12, 6, { solid: true }), P('lantern', 16, 8, { solid: true }), P('lantern', 20, 5),
-      P('oak', 4, 3), P('oak', 16, 2, { big: 1 }), P('pine', 7, 2, { h: 70 }), P('pine', 19, 4),
-      P('dead', 21, 9), P('oak', 3, 9), P('pine', 18, 10, { h: 56 }), P('oak', 6, 11),
-      P('stump', 4, 7, { solid: true }), P('rock', 15, 9, { solid: true }), P('ferns', 7, 9),
-      P('shrooms', 4, 6), P('shrooms', 14, 3, { seed: 1 }), P('ferns', 12, 2), P('bush', 3, 5),
-      P('bush', 22, 8), P('ferns', 9, 10)
-    ]);
+      P('lantern', 12, 6, { solid: true }), P('lantern', 16, 8, { solid: true }), P('lantern', 20, 6, { solid: true }),
+      P('oak', 4, 3, { big: 1 }), P('pine', 7, 2, { h: 70 }), P('ferns', 18, 4), P('oak', 2, 6),
+      P('dead', 21, 9), P('oak', 4, 10, { big: 1 }), P('pine', 17, 10, { h: 56 }), P('bush', 21, 5),
+      P('stump', 5, 8, { solid: true }), P('rock', 15, 9, { solid: true }), P('ferns', 7, 9),
+      P('shrooms', 4, 6), P('shrooms', 14, 3, { seed: 1 }), P('ferns', 12, 3), P('bush', 3, 5),
+      P('bush', 19, 8), P('ferns', 9, 10)
+    ];
     if (NEU.save && NEU.save.flagged && NEU.save.flagged('tv_restored')) {
       list.push({ t: 'trigger', x: 0, y: 0, w: 24, h: 13, run: woodsCrackArm });
       list.push({ t: 'crack', x: 13, y: 7 });
@@ -372,257 +369,115 @@
   if (NEU.roomArt && NEU.roomArt.skins) {
     NEU.roomArt.skins.hood = { width: 0, draw: hoodDraw };
   }
-  var A1 = {
-    tileset: 'woods',
-    tiles: [
-      '########################',
-      '########~~~~~~##########',
-      '####~~~~......~~~~~~####',
-      '###~~...........~~~~~###',
-      '##~~.............~~~~~##',
-      '##~...............~~~~##',
-      '##~...............~~~~~#',
-      '##~......,,,,,,,,,,,,,,#',
-      '##~~..............~~~~~#',
-      '###~~............~~~~###',
-      '####~~~.........~~~~####',
-      '######~~~~~~~~~~~~######',
-      '########################'
-    ].join('\n'),
-    beams: [[10, 7, 110, 28]],
-    mist: [9, 3],
-    spawns: { default: { x: 10, y: 7, face: 'right' }, east: { x: 22, y: 7, face: 'left' },
-              north: { x: 10, y: 3, face: 'down' } },
-    get entities() { return a1Entities(); },
-    onEnter: function (c) {
-      crackLatched = false;
-      if (c.flagged('a1_seen')) return;
-      c.flag('a1_seen', 1);
-      say(c, ['it is very dark, and the ground is very cold.',
-              'somebody has lit a path. that was thoughtful of them.',
-              'it only goes one way.']);
-    }
-  };
-
-  /* ══ A2 — the long walk ══════════════════════════════════════════
-     The first mushroom. You cannot take it and the game says why in
-     one line, which is the entire setup for a payoff two hours away.
-
-     THE TWO LIT PATHS MUST STAY JOINED AT BOTH ENDS. You arrive on the
-     top path and the exit east is on the BOTTOM one, so the columns at
-     x=1 and x=24 are the only reason this room can be finished at all.
-     Between the two paths runs a black stream (row 5, solid water):
-     it is what makes the walk long and it is never crossed — no bridge,
-     on purpose, or the room stops being a walk. Without the end
-     columns the two corridors never touch, and a player who walks east
-     gets nothing — which is what shipped first and what the
-     reachability proof in fixes8 now exists to catch.
-
-     One cell wide and lit, same as the descents in A1, because A1
-     already taught "lit ground is walkable" and this room should not
-     have to teach it twice. They sit hard against the walls on purpose:
-     hold right until you stop and you are standing in the gap, so the
-     turn costs no aiming. The mushroom sits in a mossy hollow on the
-     south bank under a patch of moonlight, so it is seen from the top
-     path across the water long before you can reach it. */
-  var A2 = {
-    tileset: 'woods',
-    tiles: [
-      '##########################',
-      '##~~~~~~~~~~~~~~~~~~~~~~##',
-      '#~~..~~~~~..~~~~~~..~~~~~#',
-      '#,,,,,,,,,,,,,,,,,,,,,,,,#',
-      '#,~...~~~~~..~~~~~..~~~~,#',
-      '#,wwwwwwwwwwwwwwwwwwwwww,#',
-      '#,~~...~mm..~~~~~...~~~~,#',
-      '#,,,,,,,,,,,,,,,,,,,,,,,,#',
-      '#~~~~..~~~~~~~..~~~~~~~~~#',
-      '##~~~~~~~~~~~~~~~~~~~~~~##',
-      '##########################'
-    ].join('\n'),
-    beams: [[8, 6, 90, 18], [18, 2, 70, 16]],
-    mist: [5, 8],
-    spawns: { west: { x: 1, y: 3, face: 'right' }, east: { x: 24, y: 7, face: 'left' } },
-    /* the woods' one teaching puzzle, two pushes east along the south
-       path: a fallen log onto the flat stone. on the bottom path on
-       purpose, so the long walk east along the top stays a walk. */
-    entities: woodsLook(11).concat([
-      { t: 'plate', x: 5, y: 7 },
-      { t: 'block', x: 3, y: 7, push: true } as any,
-      /* signpost npc, not t:'sign': run reads the reset key at read time (merge copies props, so a getter would freeze) */
-      { t: 'npc', x: 4, y: 6, colour: '#4A4560', look: 'signpost', solid: true, run: function (c) { c.say(['a fallen log on the south path, and a flat stone past it.',
-              'push the log onto the stone. ' + (NEU.keys ? NEU.keys.label('r') : 'r') + ' starts over.'], 'narr'); } } as any,
-      { t: 'npc', x: 8, y: 6, colour: '#C4705F', mush: 'mush1', sheet: 'mushroom', solid: true,
-        run: function (c) { NEU.chop && NEU.chop({ room: { id: 'a_woods' }, ents: c.ents, say: c.say, key: c.key }, 'mush1'); } } as any,
-      { t: 'npc', x: 18, y: 2, colour: '#4A4560', skin: 'barktree', look: 'tree', solid: true,
-        lines: ['the trees here have no bark on the north side.',
-                'there is no north here.'] } as any,
-      { t: 'exit', x: 25, y: 7, to: 'a3_fork', spawn: 'west', style: 'path' } as any,
-      { t: 'exit', x: 0, y: 3, to: 'a1_clearing', spawn: 'east', style: 'tunnel' } as any,
-      P('moon', 8, 6, { r: 40 }), P('moon', 18, 2, { r: 36 }),
-      P('lantern', 4, 2, { solid: true }), P('lantern', 11, 4, { solid: true }), P('lantern', 10, 2),
-      P('lantern', 5, 8, { solid: true }), P('lantern', 15, 8, { solid: true }), P('lantern', 21, 6),
-      P('pine', 2, 1, { h: 60 }), P('oak', 7, 1), P('pine', 13, 1, { h: 72 }), P('oak', 22, 1, { big: 1 }),
-      P('pine', 3, 9, { h: 46 }), P('oak', 10, 10, { h: 34, rx: 22, ry: 14 }), P('oak', 18, 10, { h: 36, rx: 24, ry: 15 }), P('pine', 23, 9, { h: 44 }),
-      P('dead', 15, 4), P('log', 13, 5), P('rock', 3, 4, { solid: true }), P('rock', 21, 2, { solid: true }),
-      P('stump', 12, 2, { solid: true }), P('shrooms', 10, 6), P('shrooms', 17, 6, { seed: 2 }),
-      P('ferns', 5, 6), P('ferns', 20, 6), P('ferns', 8, 2), P('bush', 24, 2), P('ferns', 14, 8)
-    ])
-  };
-
-  /* ══ A3 — the fork ═══════════════════════════════════════════════
-     Left is the castle. Right is the altar room you cannot open yet,
-     and it says so as a promise rather than a wall. The difference
-     between "locked" and "not yet" is one line of dialogue and it is
-     the difference between curiosity and annoyance.
-
-     LAYOUT. The castle's curtain wall closes the whole north edge; its
-     gate is the exit at (10,1), up three swept steps between two stone
-     lanterns that someone keeps lit — the lit path runs straight to it.
-     You arrive from the west on the same lit path. At the junction it
-     turns north; the other branch carries on east as an unswept mossy
-     track under fallen leaves, past the oldest tree in the wood, to an
-     overgrown arch in the east edge (b7). Read at a glance: lit means
-     expected, moss means "not swept in a long time". */
-  var A3 = {
-    tileset: 'woods',
-    tiles: [
-      '########################',
-      '########################',
-      '#~~~~~~~.,,,.~~~~~~~~~~#',
-      '#~~~~~~..,,,..~~~~~~~~~#',
-      '#~~~~.....,.....~~~~~~~#',
-      '#~~.......,......T~~~~~#',
-      '#~........,.......~~~~~#',
-      '#,,,,,,,,,,mmmmmmmmmmmm#',
-      '#~~.................mm~#',
-      '#~~~~~...........~~~~~~#',
-      '#~~~~~~~~~~~~~~~~~~~~~~#',
-      '########################'
-    ].join('\n'),
-    beams: [[10, 4, 70, 30]],
-    mist: [8],
-    spawns: { west: { x: 1, y: 7, face: 'right' },
-              castle: { x: 10, y: 2, face: 'down' },
-              altar: { x: 22, y: 7, face: 'left' } },
-    entities: woodsLook(12).concat([
-      /* the fork's one secret: off either path, in the unswept south grass */
-      { t: 'pickup', x: 15, y: 9, item: 'a3_lucky_coin', colour: '#FFD98A',
-        lines: ['under the south grass, where nobody sweeps: one old coin, warm as if just dropped.',
-                'you keep it. it does not explain itself.'] },
-      { t: 'save', x: 5, y: 6 },
-      { t: 'exit', x: 10, y: 1, to: 'b_world', spawn: 'b1_throne_south', style: 'stairs', dir: 'up' } as any,
-      { t: 'exit', x: 23, y: 7, to: 'b_world', spawn: 'b7_altar_east', style: 'arch' } as any,
-      { t: 'exit', x: 0, y: 7, to: 'a2_path', spawn: 'east', style: 'path' } as any,
-      { t: 'npc', x: 11, y: 6, colour: '#8A8598', look: 'signpost', skin: 'signfork', solid: true,
-        lines: function (s) {
-          var l = s.flagged('witch_met')
-            ? ['the left one goes up to her. you have been up it.',
-               'the right one is still waiting for somebody to care about it.']
-            : ['two ways. the left one has been swept.',
-               'the right one has not been swept in a long time.'];
-          return s.flagged('woods_hollow') ? l.concat(['far behind you, a tree knocks once. it is probably the wind.']) : l;
-        } } as any,
-      P('moon', 10, 4, { r: 50 }),
-      P('toro', 8, 3, { solid: true }), P('toro', 12, 3, { solid: true }),
-      P('oak', 17, 5, { big: 1, seed: 41 }),
-      P('pine', 3, 2, { h: 50 }), P('oak', 6, 3), P('pine', 15, 3, { h: 66 }), P('oak', 21, 3),
-      P('oak', 2, 9), P('pine', 6, 10, { h: 60 }), P('dead', 19, 9), P('oak', 13, 10), P('pine', 22, 10, { h: 50 }),
-      P('menhir', 15, 8, { solid: true }), P('rock', 4, 8, { solid: true }), P('stump', 8, 9, { solid: true }),
-      P('shrooms', 18, 6), P('shrooms', 7, 5, { seed: 3 }), P('ferns', 3, 5), P('ferns', 13, 9),
-      P('bush', 21, 8), P('ferns', 16, 4)
-    ]),
-    onEnter: function (c) {
-      if (c.flagged('a3_seen')) return;
-      c.flag('a3_seen', 1);
-      say(c, ['the path splits.',
-              'one way is lit and looks expected of you.']);
-    }
-  };
-
-  /* E.merge (engine.js) builds a_woods' tiles, spawns, areas and aliases.
-     Each source room is cropped to x0..x1 at (x, y), rows past 16 are
-     clipped, and the A2/A3 seam's floor turns to path ('~'). Spawns are
-     in a_woods coordinates. Entities stay a live getter below: A1's own
-     list changes with save flags (the crack, the figure), so a copy taken
-     once at load would go stale. */
-  var WOODS_SEAM = [46, 47, 48, 46, 45, 47, 48, 46, 47, 45, 46, 48];   // rows 4..15, x 45..50
-  var WOODS_SRC = [
-    { id: 'a1_clearing', room: A1, x: 0, y: 0, x0: 0, x1: 22, spawn: 'a1_default',
-      spawns: { a1_default: { x: 10, y: 7, face: 'right' }, a1_north: { x: 10, y: 3, face: 'down' }, a1_east: { x: 22, y: 7, face: 'left' },
-                from_wex_woods_01: { x: 10, y: 2, face: 'down' }, a1_hollow_back: { x: 14, y: 3, face: 'down' } },
-      spawnMap: { default: 'a1_default', north: 'a1_north', east: 'a1_east', hollow: 'a1_hollow_back' } },
-    { id: 'a2_path', room: A2, x: 22, y: 4, x0: 1, x1: 24, spawn: 'a2_west',
-      spawns: { a2_west: { x: 23, y: 7, face: 'right' }, a2_east: { x: 46, y: 11, face: 'left' } },
-      spawnMap: { west: 'a2_west', east: 'a2_east' } },
-    { id: 'a3_fork', room: A3, x: 46, y: 4, x0: 1, x1: 23, spawn: 'a3_west',
-      spawns: { a3_west: { x: 47, y: 11, face: 'right' }, castle: { x: 56, y: 6, face: 'down' }, altar: { x: 68, y: 11, face: 'left' } },
-      spawnMap: { west: 'a3_west', castle: 'castle', altar: 'altar' } }
+  var A1_TILES = [
+    '########################',
+    '##########.#############',
+    '#####~~~~~.~~~~.~~~#####',
+    '###~~.....m....m..~~~###',
+    '##~~...............~~~##',
+    '##~................~~~##',
+    '#~~.................~~~#',
+    '#~.......,,,,,,,,,,,,,,,',
+    '#~~.................~~~#',
+    '##~~...............~~###',
+    '###~~~...........~~~~###',
+    '#####~~~~~~~~~~~~~~#####',
+    '########################'
   ];
-  function woodsArea(s) {
-    var g = s.room.tiles.split('\n').slice(0, 16 - s.y), rows = [], spawns = {}, j, i, y, wx, ch, k, ox = s.x + s.x0;
-    for (j = 0; j < g.length; j++) {
-      y = s.y + j; ch = g[j].substring(s.x0, s.x1 + 1).split('');
-      for (i = 0; i < ch.length; i++) {
-        wx = ox + i;
-        if (y >= 4 && wx >= 45 && wx <= 50 && ch[i] === '.' && wx <= WOODS_SEAM[y - 4]) ch[i] = '~';
-      }
-      rows.push(ch.join(''));
-    }
-    for (k in s.spawns) spawns[k] = { x: s.spawns[k].x - ox, y: s.spawns[k].y - s.y, face: s.spawns[k].face };
-    var def: any = { id: s.id, x: ox, y: s.y, tiles: rows.join('\n'), spawns: spawns, spawn: s.spawn, spawnMap: s.spawnMap };
-    if (s.room.onEnter) def.onEnter = s.room.onEnter;
-    return def;
-  }
-  function mergeWoodsEntities(room, id, dx, dy) {
-    var entities = room.entities || [], out: any = [], i, e, copy;
-    for (i = 0; i < entities.length; i++) {
-      e = entities[i];
-      if (e.t === 'woodsfloor' || e.t === 'woodsfx' ||
-          (e.t === 'exit' && (e.to === 'a1_clearing' || e.to === 'a2_path' || e.to === 'a3_fork'))) continue;
-      copy = {};
-      for (var k in e) copy[k] = e[k];
-      copy.origin = { room: id, x: e.x, y: e.y };
-      copy.x += dx; copy.y += dy;
-      out.push(copy);
-    }
-    return out;
-  }
-  function mergeBeams(room, dx, dy) {
-    return room.beams.map(function (b) { return [b[0] + dx, b[1] + dy, b[2], b[3]]; });
-  }
-  function mergeMist(room, dx, dy, x0, x1) {
-    return room.mist.map(function (y) { return { y: dy + y, x0: dx + x0, x1: dx + x1 }; });
-  }
-  var WOODS = E.merge('a_woods', WOODS_SRC.map(woodsArea), { tileset: 'woods', extra: {
-    beams: mergeBeams(A1, 0, 0).concat(mergeBeams(A2, 22, 4), mergeBeams(A3, 46, 4)),
-    mist: mergeMist(A1, 0, 0, 0, 22).concat(mergeMist(A2, 22, 4, 1, 24), mergeMist(A3, 46, 4, 1, 23)),
-    /* the merged room's only plate is a2's teaching log, so the default
-       all-plates-covered rule is its win check; this is its payoff */
-    onSolved: function (c) {
-      c.markSolved('a_woods');
-      if (NEU.save) NEU.save.addCoins(20);
-      say(c, ['the log settles onto the flat stone. underneath, coins somebody spent a long time not spending.',
-              'you take them. the forest does not argue.']);
-    }
+  var A2_TILES = [
+    '############################',
+    '#####~~~~~~~~~~~~~~~~~~~~###',
+    '###~~~....~~~~.....~~~~~~~##',
+    '##~~..,,,,,,,,,,,,,,,,,,..~~',
+    '#~~..,,.........~~.....,..~#',
+    '#~..,,~wwwwwwwwwwwwwwww,ww~#',
+    '~..,,~~wwwwwwwwwwwwwwww,ww~#',
+    ',,,,~~~wwwwwwwwwwwwwwww,ww~#',
+    '#~~~~..mmm.............,..~#',
+    '###~~~.................,,,,,',
+    '#####~~~~~~~~~~~~~~~~~~~~~~#',
+    '############################',
+    '############################'
+  ];
+  var A3_TILES = [
+    '##########################',
+    '##########################',
+    '##########################',
+    '#######~~..,,,..~~########',
+    '#####~~....,,,....~~~#####',
+    '###~~......,,,......~~~###',
+    '##~~........,........~~~##',
+    '#~~.........,.........~~~#',
+    '#~..........,..........~~#',
+    ',,,,,,,,,,,,,mmmmmmmmmmmmm',
+    '#~......................~#',
+    '#~~....................~~#',
+    '##~~~~.........~~~~~~~~~##',
+    '##########################',
+    '##########################',
+    '##########################'  /* 16 rows = one screen tall: no letterbox bars (fixes9924) */
+  ];
+  var WOODS_SRC: any = [
+    { id: 'a1_clearing', x: 0, y: 0, tiles: A1_TILES.join('\n'), spawn: 'a1_default',
+      spawns: { a1_default: { x: 10, y: 7, face: 'right' }, a1_north: { x: 10, y: 3, face: 'down' }, a1_east: { x: 22, y: 7, face: 'left' },
+                from_wex_woods_01: { x: 10, y: 2, face: 'down' }, a1_hollow_back: { x: 15, y: 3, face: 'down' } },
+      spawnMap: { default: 'a1_default', north: 'a1_north', east: 'a1_east', hollow: 'a1_hollow_back' },
+      /* a1_seen marks the save as act IV (slot label, keys, menu): set, never said */
+      onEnter: function (c) { crackLatched = false; if (!c.flagged('a1_seen')) c.flag('a1_seen', 1); } },
+    { id: 'a2_path', x: 24, y: 0, tiles: A2_TILES.join('\n'), spawn: 'a2_west',
+      spawns: { a2_west: { x: 1, y: 7, face: 'right' }, a2_east: { x: 26, y: 9, face: 'left' } },
+      spawnMap: { west: 'a2_west', east: 'a2_east' },
+      entities: [
+        { t: 'npc', x: 8, y: 8, colour: '#C4705F', mush: 'mush1', sheet: 'mushroom', solid: true,
+          run: function (c) { NEU.chop && NEU.chop({ room: { id: 'a_woods' }, ents: c.ents, say: c.say, key: c.key }, 'mush1'); } } as any,
+        { t: 'npc', x: 16, y: 4, colour: '#4A4560', skin: 'barktree', look: 'tree', solid: true,
+          lines: ['the trees here have no bark on the north side.', 'there is no north here.'] } as any,
+        P('moon', 8, 8, { r: 40 }), P('moon', 16, 6, { r: 44 }),
+        P('lantern', 7, 2, { solid: true }), P('lantern', 13, 4, { solid: true }), P('lantern', 19, 2, { solid: true }),
+        P('lantern', 22, 4, { solid: true }), P('lantern', 25, 8, { solid: true }),
+        P('pine', 3, 1, { h: 60 }), P('oak', 9, 1, { big: 1 }), P('pine', 14, 1, { h: 72 }), P('oak', 21, 1), P('pine', 26, 2, { h: 50 }),
+        P('pine', 4, 10, { h: 46 }), P('oak', 12, 10, { h: 34, rx: 22, ry: 14 }), P('oak', 19, 10, { h: 36, rx: 24, ry: 15 }),
+        P('dead', 17, 4), P('rock', 3, 4, { solid: true }), P('stump', 11, 2, { solid: true }),
+        P('shrooms', 7, 8), P('shrooms', 10, 9, { seed: 2 }), P('ferns', 5, 8), P('ferns', 20, 9), P('bush', 26, 4), P('ferns', 14, 9)
+      ] },
+    { id: 'a3_fork', x: 52, y: 0, tiles: A3_TILES.join('\n'), spawn: 'a3_west',
+      spawns: { a3_west: { x: 1, y: 9, face: 'right' }, castle: { x: 12, y: 3, face: 'down' }, altar: { x: 24, y: 9, face: 'left' } },
+      spawnMap: { west: 'a3_west', castle: 'castle', altar: 'altar' },
+      entities: [
+        /* the fork's one secret, in the unswept south grass. origin pinned:
+           a save that took it keeps it taken (gone:a3_fork:15,9) */
+        { t: 'pickup', x: 7, y: 11, item: 'a3_lucky_coin', colour: '#FFD98A', origin: { room: 'a3_fork', x: 15, y: 9 },
+          lines: ['under the south grass, where nobody sweeps: one old coin, warm as if just dropped.',
+                  'you keep it. it does not explain itself.'] },
+        { t: 'save', x: 8, y: 7 },
+        { t: 'exit', x: 12, y: 2, to: 'b_world', spawn: 'b1_throne_south', style: 'stairs', dir: 'up' } as any,
+        { t: 'exit', x: 25, y: 9, to: 'b_world', spawn: 'b7_altar_east', style: 'arch' } as any,
+        P('moon', 12, 5, { r: 50 }),
+        P('toro', 10, 4, { solid: true }), P('toro', 14, 4, { solid: true }),
+        P('oak', 21, 7, { big: 1, seed: 41, solid: true }),
+        P('pine', 4, 4, { h: 50 }), P('oak', 7, 3), P('pine', 17, 3, { h: 66 }), P('oak', 22, 4),
+        P('oak', 2, 11), P('pine', 6, 12, { h: 60, solid: 1 }), P('dead', 20, 11, { solid: 1 }), P('oak', 14, 12, { solid: 1 }), P('pine', 23, 11, { h: 50 }),
+        P('menhir', 17, 10, { solid: true }), P('rock', 4, 8, { solid: true }), P('stump', 10, 11, { solid: true }),
+        P('shrooms', 19, 6), P('shrooms', 6, 6, { seed: 3 }), P('ferns', 3, 7), P('ferns', 12, 11),
+        P('bush', 23, 8), P('ferns', 16, 5)
+      ] }
+  ];
+  var WOODS = E.merge('a_woods', WOODS_SRC, { tileset: 'woods', extra: {
+    beams: [[10, 7, 110, 28], [32, 8, 90, 18], [64, 6, 90, 34]],
+    mist: [{ y: 9, x0: 0, x1: 23 }, { y: 3, x0: 0, x1: 23 }, { y: 8, x0: 24, x1: 51 }, { y: 11, x0: 52, x1: 77 }]
   } });
-  Object.defineProperty(WOODS, 'entities', { enumerable: true, configurable: true, get: function () {
-    var out = woodsLook(16)
-      .concat(mergeWoodsEntities(A1, 'a1_clearing', 0, 0), mergeWoodsEntities(A2, 'a2_path', 22, 4), mergeWoodsEntities(A3, 'a3_fork', 46, 4));
-    out.push(P('oak', 20, 6, { big: 1, rx: 18, solid: true }), P('oak', 25, 8, { big: 1, rx: 18, solid: true }), P('oak', 44, 10, { big: 1, rx: 18, solid: true }), P('oak', 47, 6, { big: 1, solid: true }), P('oak', 49, 12, { big: 1, rx: 18, solid: true }));
-    out.push({ t: 'exit', x: 10, y: 1, to: 'wex_woods_01', spawn: 'from_forest_trail', style: 'tunnel' } as any);
-    /* R1/R5 (WO-RWK-WOODS): two more things to look at and one to knock on, one per old area, on the existing bark-tree skin. */
-    out.push({ t: 'npc', x: 27, y: 8, colour: '#4A4560', skin: 'barktree', look: 'tree', solid: true,
-      lines: ['the rings on this one are counted wrong.', 'it keeps a tally of something else.'] } as any);
-    out.push({ t: 'npc', x: 52, y: 8, colour: '#4A4560', skin: 'barktree', look: 'tree', solid: true,
-      lines: ['someone leaned here a long time ago.', 'the shape of them is still the only dry spot.'] } as any);
-    out.push({ t: 'npc', x: 5, y: 9, colour: '#4A4560', skin: 'barktree', look: 'tree', secret: 'woods_hollow', solid: true,
-      run: function (c) {
-        if (c.flagged('woods_hollow')) { c.say(['the hollow is empty now.'], 'narr'); return; }
-        c.flag('woods_hollow', 1);
-        if (NEU.sfx && NEU.sfx.tick) NEU.sfx.tick();
-        c.say(['you knock. it knocks back, once, a little late.'], 'narr');
-      } } as any);
+  /* A1's list changes with save flags (the crack, the figure), so the
+     merged room's entities are a live getter: the merge's own copy of the
+     static a2/a3 lists, plus a1 read fresh on each visit. */
+  var WOODS_STATIC = WOODS ? WOODS.entities : [];
+  if (WOODS) Object.defineProperty(WOODS, 'entities', { enumerable: true, configurable: true, get: function () {
+    var a1 = a1Entities().map(function (e) {
+      var c: any = {}; for (var k in e) c[k] = e[k];
+      if (!c.origin) c.origin = { room: 'a1_clearing', x: e.x, y: e.y };
+      c.part = 'a1_clearing';
+      return c;
+    });
+    var out = woodsLook(14).concat(a1, WOODS_STATIC);
     if (NEU.save && (NEU.save.has('mush1') || NEU.save.flagged('gone:a2_path:mush1'))) {
       return out.filter(function (e: any) { return e.mush !== 'mush1'; });
     }
@@ -1167,15 +1022,10 @@
       { t: 'exit', x: 8, y: 0, to: 'wex_hollow_trunk', spawn: 'from_wex_moonwell_north', style: 'tunnel', locked: 'solved:a1_hollow',
         lines: ['roots, packed tight. they shift when something heavy settles.'] } as any
     ]),
-    onEnter: function (c) {
-      if (c.flagged('a1_hollow_seen')) return;
-      c.flag('a1_hollow_seen', 1);
-      say(c, ['two flat stones in the dirt. two stones on the floor.', 'push each one onto its own plate. ' + (NEU.keys ? NEU.keys.label('r') : 'r') + ' starts over.']);
-    },
     onSolved: function (c) {
       c.markSolved('a1_hollow');
       if (NEU.save) { if (NEU.save.has('lance')) NEU.save.addCoins(45); else NEU.save.give('lance'); }
-      say(c, ['the roots at the north end let go.', 'something was left here in the dirt, wrapped in cloth.']);
+      say(c, ['the roots at the north end let go. something was left in the dirt, wrapped in cloth.']);
     }
   });
 
