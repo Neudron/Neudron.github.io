@@ -10,8 +10,8 @@
                 lamps (light only). `v` picks the look; a prop with
                 `run` or `lines` is pressable and talks like an npc;
                 `ask: flag` keeps it scenery until that flag is set.
-     skins      box (dad's moving boxes, on the block kind) and tape
-                (where they go, on the plate kind).
+     skins      book (the big books wedged in the den doorway, on the
+                block kind; `tone` picks the cover).
 
    Static art is baked once; per frame is one blit plus a few rects.
    Reduced motion holds every overlay on its rest frame. */
@@ -568,29 +568,22 @@
     light: function (e, d) { var p = PROPS[e.v]; return p && p.light ? p.light(e, d) : null; }
   });
 
-  /* ── skins: dad's boxes and the tape where they go ──────────────── */
-  RA.skins.box = {
+  /* ── skin: the big books wedged in the den doorway ──────────────── */
+  RA.skins.book = {
     width: 15,
     draw: function (g, e, d) {
       var ox = e.drawX == null ? 0 : (e.drawX - e.x) * T, oy = e.drawY == null ? 0 : (e.drawY - e.y) * T;
-      RA.blit(g, RA.sprite('home:box', 18, 20, 9, 18, function (R) {
+      var tone = e.tone === 2 ? ['#2E6058', '#1E403A', '#4A8478'] : ['#7A3038', '#4E1F26', '#9A4A52'];
+      RA.blit(g, RA.sprite('home:book' + (e.tone || 1), 18, 20, 9, 18, function (R) {
         R(-8, 0, 16, 2, 'rgba(0,0,0,0.35)');
-        R(-7, -15, 14, 15, '#3A2A18');
-        R(-6, -14, 12, 5, '#C89A5A'); R(-6, -14, 12, 1, '#E0B878'); R(-1, -14, 2, 5, '#E8D8A0');   /* top, taped */
-        R(-6, -9, 12, 8, '#A87A44'); R(-6, -2, 12, 1, '#8A6234');
-        R(-4, -7, 1, 2, '#2A1A10'); R(-2, -7, 1, 2, '#2A1A10'); R(0, -7, 2, 1, '#2A1A10'); R(3, -7, 1, 2, '#2A1A10');   /* STUDY */
+        R(-7, -16, 14, 16, '#1E1410');
+        R(-6, -15, 12, 15, tone[0]); R(-6, -15, 12, 1, tone[2]);
+        R(-6, -15, 3, 15, tone[1]);                                     /* spine */
+        R(-3, -15, 9, 2, '#EDE0C4'); R(-3, -15, 9, 1, '#FFF4D8');       /* top pages */
+        R(3, -13, 3, 13, '#DCC9A0'); R(3, -10, 3, 1, '#B8A078'); R(3, -6, 3, 1, '#B8A078'); R(3, -2, 3, 1, '#B8A078');   /* fore-edge */
+        R(-4, -11, 6, 1, tone[2]); R(-4, -9, 4, 1, tone[2]);           /* title lines */
+        R(-2, -6, 2, 2, '#E8C86A');                                    /* a gilt diamond */
       }), d, ox, oy);
-    }
-  };
-  RA.skins.tape = {
-    width: 0,
-    draw: function (g, e, d) {
-      RA.blit(g, RA.sprite('home:tape', 16, 16, 8, 16, function (R) {
-        var c = '#E8D8A0';
-        R(-6, -14, 4, 1, c); R(-6, -14, 1, 4, c); R(2, -14, 4, 1, c); R(5, -14, 1, 4, c);
-        R(-6, -3, 4, 1, c); R(-6, -6, 1, 4, c); R(2, -3, 4, 1, c); R(5, -6, 1, 4, c);
-        R(-1, -9, 2, 2, c);
-      }), d);
     }
   };
 
