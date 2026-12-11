@@ -55,10 +55,7 @@
 
   if ((window as any).__NEU_PAGE_GFX_URL__) {
     addEventListener('load', function () {
-      var script = document.createElement('script');
-      script.async = true;
-      script.src = (window as any).__NEU_PAGE_GFX_URL__;
-      script.onload = function () {
+      import((window as any).__NEU_PAGE_GFX_URL__).then(function () {
         if (NEU.pageGfx) { paint(); return; }
         if (!reduce) return;
         var tries = 0;
@@ -66,8 +63,7 @@
           if (NEU.pageGfx) { paint(); return; }
           if (++tries < 20) requestAnimationFrame(waitReady);
         })();
-      };
-      document.head.appendChild(script);
+      }).catch(function () { /* renderer failed to load; stars stay unpainted, as before */ });
     });
   }
 

@@ -117,29 +117,38 @@ async function main() {
   await fs.mkdir(path.join(DIST, 'assets'), { recursive: true });
   await fs.mkdir(path.join(DIST, 'css'), { recursive: true });
 
-  /* Pixi renderer: its own chunk, fetched by the game chunk after discovery */
-  const gfx = await build({
+  /* Pixi renderer: one split ESM build. The gfx and page entries share a
+     single Pixi chunk, so Pixi ships and parses once instead of twice.
+     The page entry loads on window load; the game chunk pulls the gfx
+     entry in after discovery. */
+  const pixiBuild = await build({
     absWorkingDir: ROOT,
-    entryPoints: [path.join(ROOT, 'js/render/gfx.ts')],
-    bundle: true, format: 'iife', target: 'es2020', minify: true, legalComments: 'inline',
-    write: false, logLevel: 'silent'
+    entryPoints: [path.join(ROOT, 'js/render/gfx.ts'), path.join(ROOT, 'js/render/page.ts')],
+    bundle: true, splitting: true, format: 'esm', target: 'es2020', minify: true, legalComments: 'inline',
+    outdir: path.join(DIST, 'assets'), entryNames: '[name].[hash]', chunkNames: 'shared-[hash]',
+    metafile: true, logLevel: 'silent'
   });
-  const gfxMin = gfx.outputFiles[0].text;
-  const gfxName = 'gfx.' + hash(gfxMin) + '.js';
-  await writeAsset('assets', gfxName, gfxMin);
-  const gfxLoader = '\n;(function(){var s=document.createElement("script");s.src="assets/' + gfxName + '";s.async=true;document.head.appendChild(s);})();\n';
-
-  const pageGfx = await build({
-    absWorkingDir: ROOT, entryPoints: ['js/render/page.ts'],
-    bundle: true, format: 'iife', target: 'es2020', minify: true, legalComments: 'inline',
-    write: false, metafile: true, logLevel: 'silent'
-  });
-  const pageInputs = Object.keys(pageGfx.metafile.inputs);
-  if (!pageInputs.includes('js/render/page.ts') || pageInputs.some((f) => f !== 'js/render/page.ts' && !f.startsWith('node_modules/')))
-    throw new Error('page-gfx contains unexpected inputs: ' + pageInputs.join(', '));
-  const pageGfxMin = pageGfx.outputFiles[0].text;
-  const pageGfxName = 'page-gfx.' + hash(pageGfxMin) + '.js';
-  await writeAsset('assets', pageGfxName, pageGfxMin);
+  const pixiOut = (re, label) => {
+    const hit = Object.keys(pixiBuild.metafile.outputs).filter((f) => re.test(f));
+    if (hit.length !== 1) throw new Error('expected one ' + label + ' output, got: ' + hit.join(', '));
+    return hit[0];
+  };
+  const gfxEntry = pixiOut(/assets\/gfx\.[A-Z0-9]+\.js$/, 'gfx entry');
+  const pageEntry = pixiOut(/assets\/page\.[A-Z0-9]+\.js$/, 'page entry');
+  /* esbuild splitting emits one shared chunk per module group, not one file. */
+  const sharedFiles = Object.keys(pixiBuild.metafile.outputs).filter((f) => /assets\/shared-[A-Z0-9]+\.js$/.test(f));
+  if (!sharedFiles.length) throw new Error('no shared Pixi chunks in esbuild output');
+  for (const [label, entry] of [['gfx', gfxEntry], ['page', pageEntry]]) {
+    const inputs = Object.keys(pixiBuild.metafile.outputs[entry].inputs);
+    const allowed = label === 'gfx' ? ['js/render/gfx.ts', 'js/render/polt.ts'] : ['js/render/page.ts'];
+    if (!inputs.some((f) => allowed.includes(f)) || inputs.some((f) => !allowed.includes(f) && !f.startsWith('node_modules/')))
+      throw new Error(label + ' entry contains unexpected inputs: ' + inputs.join(', '));
+  }
+  const gfxName = path.basename(gfxEntry);
+  const pageGfxName = path.basename(pageEntry);
+  /* import() in a classic script resolves against that script's URL, and
+     the game chunk sits next to the gfx entry in assets/. */
+  const gfxLoader = '\n;import("./' + gfxName + '").catch(function () {});\n';
 
   /* code split at the two seams the browser needs */
   const gameSrc = await concat(GAME) + gfxLoader;
@@ -150,7 +159,7 @@ async function main() {
   await writeAsset('assets', gameName, gameMin);
 
   const prelude = await read('scripts/prelude.js');
-  const shellSrc = 'window.__NEU_PAGE_GFX_URL__ = "assets/' + pageGfxName + '";\n' +
+  const shellSrc = 'window.__NEU_PAGE_GFX_URL__ = "./' + pageGfxName + '";\n' +
     'window.__NEU_GAME_URL__ = "assets/' + gameName + '";\n' +
     prelude + '\n;\n' + await concat(SHELL);
   assertNoGeneratedOriginal('shell bundle', shellSrc);
@@ -231,8 +240,9 @@ async function main() {
   console.log('dist ready');
   console.log('  shell', shellName, (shellMin.length / 1024).toFixed(1) + 'K raw');
   console.log('  game ', gameName, (gameMin.length / 1024).toFixed(1) + 'K raw');
-  console.log('  gfx  ', gfxName, (gfxMin.length / 1024).toFixed(1) + 'K raw');
-  console.log('  page-gfx', pageGfxName, (pageGfxMin.length / 1024).toFixed(1) + 'K raw');
+  console.log('  gfx  ', gfxName, ((await fs.stat(path.join(DIST, 'assets', gfxName))).size / 1024).toFixed(1) + 'K raw');
+  console.log('  page ', pageGfxName, ((await fs.stat(path.join(DIST, 'assets', pageGfxName))).size / 1024).toFixed(1) + 'K raw');
+  console.log('  shared pixi x' + sharedFiles.length, ((await Promise.all(sharedFiles.map(async (f) => (await fs.stat(path.join(DIST, 'assets', path.basename(f)))).size))).reduce((a, b) => a + b, 0) / 1024).toFixed(1) + 'K raw');
   console.log('  scene', sceneName, ((await fs.stat(path.join(DIST, 'assets', sceneName))).size / 1024).toFixed(1) + 'K raw');
 }
 
