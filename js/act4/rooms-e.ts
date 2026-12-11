@@ -188,11 +188,7 @@
     P('sofa', 6, 17, { dx: 8, run: function (c) { sofa(c); } }),
     P('lamp', 10, 14, { glow: 'floor' }),
     P('none', 1, 14, { lines: ['his books, and yours shelved in between them by height.'] }),
-    P('none', 33, 14, { lines: function () {
-      var l = ['the fridge hums. a drawing is held to it by a magnet shaped like a fish.'];
-      if (isOpenNow() && NEU.save && NEU.save.flagged('home_tin')) l.push('the same three people as the one in your tin. the television is smaller in this one.');
-      return l;
-    } }),
+    P('fridge', 33, 14, { run: function (c) { fridge(c); } }),
     P('table', 27, 17, { dx: 8, lines: ['two chairs pulled out. one pushed in.'] }),
     P('lamp', 28, 16, { glow: 'kitchen' })
   ];
@@ -256,27 +252,59 @@
     say(c, ['the television is off. it is still warm.']);
   }
 
-  /* ── sans on the sofa: three talks, then the page ────────────────── */
+  /* ── sans on the sofa: talk a lot, fetch the ketchup, then he talks ── */
+  var KETCHUP_LINE = 'KETCHUP is on the fridge, provide it';
+  var SWORD_TALK = ["you've still got the hilt of that sword. the broken one.",
+     "it's not a sword anymore. it's a key.",
+     'put it through the screen.'];
   var TALKS = [
     ["hey. you're back.", "sit down, or don't. the cushion's been holding your spot."],
     ['so. the tv. the one on the page, upstairs.',
      "it's been on the whole time. every time you closed something, it kept playing."],
-    ["you've still got the hilt of that sword. the broken one.",
-     "it's not a sword anymore. it's a key.",
-     'put it through the screen.']
+    ['one more thing, and then i will tell you about the sword.',
+     'i need ketchup. a man cannot aim at a television on an empty stomach.',
+     KETCHUP_LINE]
   ];
+  function hasKetchup() { return !!(NEU.save && NEU.save.has && NEU.save.has('ketchup')); }
+  /* the fridge in the kitchen, right of the den: ketchup waits here once he asks */
+  function fridge(c) {
+    if (c.flagged('ketchup_given')) { say(c, ['the fridge hums. the ketchup is gone to a better place.']); return; }
+    if (!c.flagged('ketchup_asked')) {
+      var l = ['the fridge hums. a drawing is held to it by a magnet shaped like a fish.'];
+      if (isOpenNow() && NEU.save && NEU.save.flagged('home_tin')) l.push('the same three people as the one in your tin. the television is smaller in this one.');
+      say(c, l); return;
+    }
+    if (hasKetchup()) { say(c, ["you've got it already. take it to him on the sofa."]); return; }
+    if (NEU.save) NEU.save.give('ketchup');
+    c.flag('ketchup_has', 1);
+    if (NEU.quest) NEU.quest.mark('a4_ketchup');
+    if (NEU.juice) NEU.juice.hit('small');
+    say(c, ['the fridge door opens on leftovers and one bottle that matters.',
+            'you take the ketchup. red cap, still cold.',
+            'take it to him.']);
+  }
   function sofa(c) {
     if (!sansHere(c)) { say(c, ['the cushion still has the shape of him in it.']); return; }
-    var n = Math.min(TALKS.length - 1, (NEU.save && NEU.save.flag('sofa_n')) || 0);
+    if (hasKetchup()) {
+      if (NEU.save) NEU.save.take('ketchup');
+      c.flag('ketchup_given', 1);
+      if (NEU.quest) NEU.quest.mark('a4_ketch_give');
+      if (NEU.juice) NEU.juice.hit('small');
+      then(c, ['heh. thanks, kid.', 'now, about that sword.'].concat(SWORD_TALK), 'sans', function () {
+        c.flag('tv_breakable', 1);
+        if (NEU.quest) NEU.quest.mark('a4_told');
+        c.leave();
+      });
+      return;
+    }
+    var n = Math.min(2, (NEU.save && NEU.save.flag('sofa_n')) || 0);
     var lines = TALKS[n].slice();
     if (n === 0 && c.flagged('home_tin')) lines.push('you found the tin, huh. he kept every one of those.');
     if (n === 1 && c.flagged('home_tin')) lines.splice(1, 0, 'you drew it bigger than the house. you were right.');
-    if (n < TALKS.length - 1) { c.flag('sofa_n', n + 1); say(c, lines, 'sans'); return; }
-    then(c, lines, 'sans', function () {
-      c.flag('tv_breakable', 1);
-      if (NEU.quest) NEU.quest.mark('a4_told');
-      c.leave();
-    });
+    if (n < 2) { c.flag('sofa_n', n + 1); say(c, lines, 'sans'); return; }
+    c.flag('ketchup_asked', 1);
+    if (NEU.quest) NEU.quest.mark('a4_ketch_ask');
+    say(c, lines, 'sans');
   }
 
   /* ── the areas ───────────────────────────────────────────────────── */

@@ -334,6 +334,24 @@
     var told = !!(NEU.quest && NEU.quest.has && NEU.quest.has('a4_told'));
     return (open() && !flagged('tv_breakable') && !told) || (flagged('dad_note') && !flagged('tv_zero'));
   }
+  /* the ketchup errand, for the marks below: 0 talk to sans, 1 the fridge, 2 take it back to him, 3 the television */
+  function ketchStage() {
+    if (flagged('ketchup_given') || flagged('tv_breakable')) return 3;
+    if (NEU.save && NEU.save.has && NEU.save.has('ketchup')) return 2;
+    if (flagged('ketchup_asked')) return 1;
+    return 0;
+  }
+  /* BIG bobbing ! over the thing you are meant to do next. Reduced motion roots it. */
+  function bigMark(g, d, x, y) {
+    var bob = still() ? 0 : Math.round(Math.sin((d.now || 0) / 220)) * 2;
+    y += bob;
+    q(g, d, x - 9, y - 24, 18, 24, '#120F18');
+    q(g, d, x - 8, y - 23, 16, 22, '#FFD84A');
+    q(g, d, x - 2, y - 20, 4, 12, '#120F18');
+    q(g, d, x - 2, y - 6, 4, 4, '#120F18');
+    q(g, d, x - 4, y, 8, 2, '#120F18');
+    q(g, d, x - 2, y + 2, 4, 2, '#120F18');
+  }
   /* a pulse for the things you are meant to notice */
   function glint(g, d, x, y) {
     if (still()) { q(g, d, x, y, 1, 1, '#FFFFFF'); return; }
@@ -407,10 +425,19 @@
         var band = still() ? 5 : ((d.now / 140) | 0) % h;
         q(g, d, x, y + band, w, 2, '#4A78C8');
         q(g, d, x + 4, y + 5, 9, 6, '#6A9ADA'); q(g, d, x + 6, y + 7, 2, 2, '#E8F0FF');
+        if (flagged('tv_breakable')) bigMark(g, d, 0, -44);
       },
       light: function () { return tvOn() ? { r: 60, col: '#8AB0FF', glow: 0.2 } : null; }
     },
+    fridge: {
+      over: function (g, e, d) { if (ketchStage() === 1) bigMark(g, d, 0, -50); }
+    },
     sofa: {
+      over: function (g, e, d) {
+        var st = ketchStage();
+        var onSofa = open() && !flagged('tv_breakable') && !(NEU.quest && NEU.quest.has && NEU.quest.has('a4_told'));
+        if (onSofa && (st === 0 || st === 2)) bigMark(g, d, 0, -40);
+      },
       draw: function (g, e, d) {
         RA.blit(g, RA.sprite('home:sofa', 70, 34, 35, 30, function (R) {
           R(-33, 0, 66, 3, 'rgba(0,0,0,0.35)');
