@@ -1511,11 +1511,12 @@
   };
 
   /* ══ H2 — the biggest room in the world ═════════════════════════
-     A concrete floor that runs out of light before it runs out of
-     floor. The only light is the machine's: a cold pool, and then the
-     dark stepping in, ring by ring, to black at the walls. When you
-     have made its one decision it turns its light off and the pool goes
-     with it. */
+     The landing's floor carried indoors: wet flagstones, worn path,
+     puddles and cliff rock, running out of light before they run out
+     of floor. The only light is the machines': a cold pool in the
+     door-gap's blue, and then the dark stepping in, ring by ring, to
+     storm-black at the walls. When you have made its one decision the
+     light goes off and the pool goes with it. */
   /* the machine is spent once it has made its one decision (vend_pick), or
      once six punches have put its light out (the older way, still honoured) */
   function machineOff() {
@@ -1523,34 +1524,48 @@
     return !!(s && (s.flagged('vend_pick') || (s.flag('punches') || 0) >= 6));
   }
   STATE.h2 = function () { return machineOff() ? 'off' : 'on'; };
+  /* puddles on the same plan as the landing's: painted once, rippled in ANIM.h2 */
+  var H2_PUD = [[8, 6, 10], [21, 6, 9], [11, 12, 12], [19, 13, 8], [6, 15, 7]];
   PAINT.h2 = function (P, room, st) {
     var Wd = room.w * T, Hd = room.h * T, x, y, i;
     var cx = 15 * T + 8, cy = 8 * T + 8, off = st === 'off';
-    /* the slab: 32px pours, expansion joints, stains */
-    for (y = 0; y < Hd; y += 32) for (x = 0; x < Wd; x += 32) {
-      var k = hsh(x * 3 + y * 7);
-      P.r(x, y, 32, 32, k > 0.5 ? '#262A36' : '#22262F');
-      P.r(x, y, 32, 1, '#1A1D26'); P.r(x, y, 1, 32, '#1A1D26');
-      P.dith4(x + 1, y + 1, 31, 31, '#2A2E3A', (x / 32) & 1);
-      if (k > 0.7) { P.a(0.5); P.oval(x + 8 + ((k * 14) | 0), y + 16, 6, 3, '#1A1C24'); P.a(1); }
-      if (k < 0.15) P.line(x + 4, y + 6, x + 14, y + 12, '#1A1D26');
+    /* wet flagstones, the landing's floor carried indoors: 8px stones in
+       the same three storm blues, same moss in the joints */
+    for (y = 0; y < Hd; y += T) for (x = 0; x < Wd; x += T) {
+      var tx = x / T, ty = y / T;
+      for (i = 0; i < 4; i++) {
+        var sx = x + (i & 1) * 8, sy = y + (i >> 1) * 8, k = hsh(tx * 13 + ty * 31 + i);
+        P.r(sx, sy, 8, 8, k > 0.66 ? '#283252' : k > 0.33 ? '#222A46' : '#1E263E');
+        P.r(sx, sy, 8, 1, '#323C60'); P.r(sx, sy + 7, 8, 1, '#141A2C'); P.r(sx + 7, sy, 1, 8, '#141A2C');
+      }
+      if (hsh(tx * 3 + ty * 17) > 0.8) { P.r(x + 3, y + 12, 3, 2, '#2E5040'); P.px(x + 4, y + 11, '#4A7A5A'); }
     }
-    /* painted floor markings: a yellow walkway from the hatch to the machine */
-    for (y = cy + 18; y < Hd - T; y += 8) { P.r(cx - 14, y, 2, 4, '#8A7A2A'); P.r(cx + 13, y, 2, 4, '#8A7A2A'); }
-    for (x = cx - 16; x < cx + 17; x += 6) P.r(x, cy + 14, 3, 2, '#8A7A2A');
-    /* the walls: corrugated steel, barely there */
-    P.r(0, 0, Wd, 2 * T, '#0C0E14');
-    for (x = 0; x < Wd; x += 4) { P.r(x, 4, 2, 2 * T - 6, '#141822'); }
-    P.r(0, 2 * T - 2, Wd, 2, '#06070A');
-    P.r(0, 2 * T, T, Hd, '#0A0C10'); P.r(Wd - T, 2 * T, T, Hd, '#0A0C10');
-    P.r(0, Hd - T, Wd, T, '#0A0C10');
+    /* the worn path from the hatch to the machines, the landing's path band */
+    P.a(0.22); P.r(cx - 14, cy + 14, 29, Hd - T - cy - 14, '#6A7AB0'); P.a(1);
+    for (x = cx - 16; x < cx + 17; x += 6) P.r(x, cy + 14, 3, 2, '#4A5680');
+    /* puddles holding the machines' light, as on the landing */
+    for (i = 0; i < H2_PUD.length; i++) {
+      var px = H2_PUD[i][0] * T + 8, py = H2_PUD[i][1] * T + 8, pw = H2_PUD[i][2];
+      P.oval(px, py, pw + 1, 4, '#141A2C'); P.oval(px, py, pw, 3, '#1A2850');
+      P.r(px - pw + 3, py - 1, pw, 1, '#6E8CFF'); P.r(px - 2, py + 1, pw - 2, 1, '#3A4E8A'); P.px(px + 2, py - 2, '#9FB8FF');
+    }
+    /* the walls: the landing's cliff rock, not steel — dark blocks, worn lip */
+    P.r(0, 0, Wd, 2 * T, '#0E1020');
+    for (y = 0; y < 2 * T; y += 6) for (x = ((y / 6) & 1) * 9; x < Wd; x += 18) {
+      P.r(x, y, 16, 5, '#161A2C'); P.r(x, y, 16, 1, '#20263C'); P.r(x + 15, y, 1, 5, '#0A0C18');
+    }
+    P.r(0, 2 * T - 2, Wd, 2, '#060810');
+    P.r(0, 2 * T, T, Hd, '#0C0E18'); P.r(Wd - T, 2 * T, T, Hd, '#0C0E18');
+    P.r(0, Hd - T, Wd, T, '#0C0E18');
+    for (y = 2 * T; y < Hd - T; y += 6) { P.r(T - 2, y, 2, 5, '#2A3048'); P.r(Wd - T, y, 2, 5, '#2A3048'); }
+    P.r(0, Hd - T, Wd, 2, '#2A3048');
     /* the hatch's alcove in the south wall */
-    P.r(15 * T, Hd - T, T, T, '#1A1D26'); P.r(15 * T - 2, Hd - T, 2, T, '#2A2E3A'); P.r(16 * T, Hd - T, 2, T, '#2A2E3A');
-    /* the machine's pool */
+    P.r(15 * T, Hd - T, T, T, '#161A2C'); P.r(15 * T - 2, Hd - T, 2, T, '#2A3048'); P.r(16 * T, Hd - T, 2, T, '#2A3048');
+    /* the machines' pool, in the door-gap's cold blue */
     if (!off) {
-      P.a(0.1); P.oval(cx, cy + 4, 70, 46, '#9FE0FF');
-      P.a(0.1); P.oval(cx, cy + 4, 46, 30, '#9FE0FF');
-      P.a(0.12); P.oval(cx, cy + 4, 26, 16, '#C8F0FF'); P.a(1);
+      P.a(0.1); P.oval(cx, cy + 4, 70, 46, '#6E8CFF');
+      P.a(0.1); P.oval(cx, cy + 4, 46, 30, '#6E8CFF');
+      P.a(0.12); P.oval(cx, cy + 4, 26, 16, '#9FB8FF'); P.a(1);
     }
     /* the dark: stepped rings closing in from the walls (decision 4 of
        engine-look: light has hard edges) */
@@ -1561,18 +1576,29 @@
       for (y = 0; y < Hd; y += 2) {
         var dy = (y + 1 - cy) / 0.75;
         var span = rr * rr - dy * dy;
-        if (span <= 0) { P.r(0, y, Wd, 2, '#020306'); continue; }
+        if (span <= 0) { P.r(0, y, Wd, 2, '#04050E'); continue; }
         var hw = Math.round(Math.sqrt(span));
-        if (cx - hw > 0) P.r(0, y, cx - hw, 2, '#020306');
-        if (cx + hw < Wd) P.r(cx + hw, y, Wd - cx - hw, 2, '#020306');
+        if (cx - hw > 0) P.r(0, y, cx - hw, 2, '#04050E');
+        if (cx + hw < Wd) P.r(cx + hw, y, Wd - cx - hw, 2, '#04050E');
       }
     }
     P.a(1);
   };
   ANIM.h2 = function (g, o, S, now) {
+    var t = now / 1000;
+    /* drips from the dark above: a ring spreads in each puddle, as the
+       landing's rain rings do — motion only, the paint holds the light */
+    for (var i = 0; i < H2_PUD.length; i++) {
+      var px = H2_PUD[i][0] * T + 8, py = H2_PUD[i][1] * T + 8, pw = H2_PUD[i][2];
+      var ph = (t * 0.45 + i * 0.37) % 1, rr = 1 + ph * pw, a;
+      for (a = 0; a < 10; a++) {
+        var th = a / 10 * Math.PI * 2;
+        W(g, o, S, Math.round(px + Math.cos(th) * rr), Math.round(py + Math.sin(th) * rr * 0.35), 1, 1, ph > 0.7 ? '#3A4E8A' : '#6E8CFF');
+      }
+    }
     if (machineOff()) return;
     /* a moth, circling the only light in the world */
-    var t = now / 1000, cx = 15 * T + 8, cy = 8 * T - 18;
+    var cx = 15 * T + 8, cy = 8 * T - 18;
     var mx = cx + Math.round(Math.cos(t * 1.7) * 14 + Math.sin(t * 4.3) * 2), my = cy + Math.round(Math.sin(t * 1.7) * 6);
     var wing = ((now / 60) | 0) & 1;
     W(g, o, S, mx, my, 1, 1, '#C8C0B0');
