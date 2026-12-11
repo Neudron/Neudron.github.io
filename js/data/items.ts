@@ -23,6 +23,7 @@
     { id: 'recall', name: 'Recall Potion', kind: 'key', price: 0, sell: 0, fx: 'recall', stats: {}, desc: 'takes you home, as often as you like.' },
     { id: 'boss_key', name: 'Bone Key', kind: 'key', price: 0, sell: 0, fx: 'key', stats: {}, desc: 'it opens something unpleasant.' },
     { id: 'dad_card', name: "Dad's Card", kind: 'quest', price: 0, sell: 0, fx: 'quest', stats: {}, desc: 'he kept the receipt.' },
+    { id: 'ketchup', name: 'Ketchup', kind: 'quest', price: 0, sell: 0, fx: 'quest', stats: {}, desc: 'red cap, still cold. for sans.' },
     { id: 'pkg_misleading', name: 'Misleading-looking Package', kind: 'quest', price: 0, sell: 0, fx: 'quest', stats: {}, desc: 'it looks exactly as advertised.' },
     { id: 'photo', name: 'Old Photograph', kind: 'quest', price: 0, sell: 0, fx: 'quest', stats: {}, desc: 'everyone was younger then.' },
     { id: 'axe', name: 'Axe', kind: 'quest', price: 0, sell: 0, fx: 'quest', stats: {}, desc: 'it remembers being a sword.' },

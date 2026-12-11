@@ -702,12 +702,25 @@
     }
     return key.length === 1 ? key.toLowerCase() : key;
   }
+  /* a finished line paints its KETCHUP red; typing itself stays plain text */
+  function paintLine(text) {
+    var i = text.indexOf('KETCHUP');
+    if (i < 0) { ttxt.textContent = text; return; }
+    ttxt.textContent = '';
+    ttxt.appendChild(document.createTextNode(text.slice(0, i)));
+    var sp = document.createElement('span');
+    sp.style.color = '#FF4A3A';
+    sp.textContent = 'KETCHUP';
+    ttxt.appendChild(sp);
+    ttxt.appendChild(document.createTextNode(text.slice(i + 7)));
+  }
   function typeLine(line, v) {
     clearInterval(typing);
     typing = setInterval(function () {
       ttxt.textContent = line.slice(0, ++typePos);
       if (typePos % 2 === 0 && (!xHeld || typePos % 10 === 0)) blip(v);
       if (typePos >= line.length) {
+        paintLine(line);
         clearInterval(typing); typing = null;
         if (tmore) tmore.hidden = false;
         next.hold = setTimeout(next, xHeld ? 120 : TALK_IDLE);
@@ -772,7 +785,7 @@
       /* a newer line (or a close) superseded this one while it waited */
       if (gen !== lineGen || tbox.hidden) return;
       if (reduced) {                       // no typing, just the line
-        ttxt.textContent = line;
+        paintLine(line);
         if (tmore) tmore.hidden = false;
         next.hold = setTimeout(next, xHeld ? 120 : TALK_IDLE);
         return;
@@ -816,7 +829,7 @@
     if (tbox.hidden) return;
     if (typing && ttxt.textContent.length < curLine.length) {
       clearInterval(typing); typing = null;
-      ttxt.textContent = curLine;
+      paintLine(curLine);
       if (tmore) tmore.hidden = false;
       clearTimeout(next.hold); next.hold = setTimeout(next, xHeld ? 120 : TALK_IDLE);
       return;
