@@ -228,6 +228,12 @@
   /* eventsForSong(song, notes, seed?, intro?): everything buildScore renders, from the same notes the player sees. */
   function eventsForSong(x: any, notes: ChartNote[], seed?: number, intro?: number) {
     var s = songOf(x), tm = songTiming(s), bl = tm.beat, intr = intro === undefined ? INTRO : intro;
+    var si = SONGS.indexOf(s), key = null;
+    if (si >= 0 && notes) {
+      key = si + '|' + (seed || 0) + '|' + intr + '|' + notesSignature(notes);
+      var memoEv = memoGet(evByKey, key);
+      if (memoEv) return memoEv;
+    }
     var p0 = -intr - 4 * bl, i: number, k: number, beats: any[] = [], calls: any[] = [], items: any[] = [], cues: any[] = [], perc: any[] = [], bass: any[] = [];
     for (i = -4; i < 0; i++) beats.push({ t: i * bl, barStart: i === -4, secStart: false, countIn: true });
     var total = Math.floor(tm.duration / bl + 1e-6), secAt: any = { 0: 1 };
@@ -251,16 +257,63 @@
         bass.push({ t: (br * 4 + s.bass.pat[i][0]) * bl, f: root, d: s.bass.pat[i][1] * bl, a: s.bass.amp, k: s.bass.decay });
       }
     }
-    return { round: s.id ? SONGS.indexOf(s) : 0, song: SONGS.indexOf(s), p0: p0, songLen: tm.duration, seed: seed || 0,
+    var ev = { round: s.id ? SONGS.indexOf(s) : 0, song: SONGS.indexOf(s), p0: p0, songLen: tm.duration, seed: seed || 0,
       beats: beats, calls: calls, cues: cues, items: items, perc: perc, bass: bass, voice: s.voice };
+    if (key) { evKeyByObj.set(ev, key); memoSet(evByKey, key, ev, EV_MEMO_MAX); }
+    return ev;
   }
 
-  /* Cache ONLY the current chart buffer for reuse on retry with matching (round, seed, sr) */
-  var cached: any = null;
+  /* Content caches: startSong rebuilds the notes array, loopBack re-enters startScore
+     every 8 beats, and retries switch songs. The signature covers every field buildScore
+     reads from notes, so equal charts share the events object and rendered PCM without
+     re-stringifying or rebuilding. Keys are (song, seed, intro, notes) for events and
+     (events key, sr) for PCM. */
+  var evByKey = new Map();        /* content key -> events object, LRU */
+  var scoreByKey = new Map();    /* content key -> built score, LRU */
+  var evKeyByObj = new WeakMap();/* events object -> its content key */
+  var sigByNotes = new WeakMap();/* notes array -> chart signature */
+  var EV_MEMO_MAX = 16, SCORE_MEMO_MAX = 8;
+
+  function notesSignature(notes: ChartNote[]) {
+    var sig = sigByNotes.get(notes);
+    if (sig !== undefined) return sig;
+    var h1 = 0x811c9dc5, h2 = 0x9e3779b1;
+    function mix(v: number) {
+      h1 = Math.imul(h1 ^ v, 16777619) >>> 0;
+      h2 = Math.imul(h2 ^ v, 2246822519) >>> 0;
+    }
+    mix(notes.length);
+    for (var i = 0; i < notes.length; i++) {
+      var n = notes[i];
+      mix(Math.round(n.t * 1e6));
+      mix(Math.round(n.end * 1e6));
+      mix(n.lane + 1);
+      mix(n.mine ? 0x100 : 0);
+      if (n.kind) { for (var c = 0; c < n.kind.length; c++) mix(n.kind.charCodeAt(c) + 1); }
+      else mix(0);
+    }
+    sig = (h1 >>> 0).toString(16) + '-' + (h2 >>> 0).toString(16);
+    sigByNotes.set(notes, sig);
+    return sig;
+  }
+
+  function memoGet(map: Map<any, any>, key: string): any {
+    var v = map.get(key);
+    if (v !== undefined) { map.delete(key); map.set(key, v); }
+    return v;
+  }
+
+  function memoSet(map: Map<any, any>, key: string, val: any, max: number) {
+    if (map.has(key)) map.delete(key);
+    map.set(key, val);
+    if (map.size > max) map.delete(map.keys().next().value);
+  }
 
   function buildScore(sampleRate: number, ev: any) {
-    var cacheKey = sampleRate + '|' + JSON.stringify(ev);
-    if (cached && cached.key === cacheKey) return cached.val;
+    var evKey = evKeyByObj.get(ev);
+    var cacheKey = evKey === undefined ? sampleRate + '|' + JSON.stringify(ev) : evKey + '|' + sampleRate;
+    var cached = memoGet(scoreByKey, cacheKey);
+    if (cached) return cached;
 
     var p0 = ev.p0;
     var endT = ev.songLen + 0.5;
@@ -356,10 +409,20 @@
     }
 
     var val = { pcm: pcm, sr: sampleRate, p0: p0, songLen: ev.songLen, round: ev.round, seed: ev.seed || 0, song: ev.song };
-    cached = { key: cacheKey, val: val };
+    memoSet(scoreByKey, cacheKey, val, SCORE_MEMO_MAX);
     return val;
   }
 
-  NEU.merchantScore = { buildScore: buildScore, eventsForRound: eventsForRound, eventsForSong: eventsForSong, chartForSong: chartForSong,
+  /* Precompute one song's rendered score at the current chart/tier/seed/sample rate.
+     Returns the built value; a warm call hits the cache and returns immediately. */
+  function warmScore(songIndex: number, tierIndex: number, seed: number, sampleRate: number) {
+    var si = Math.max(0, Math.min(SONGS.length - 1, songIndex | 0));
+    var ti = Math.max(0, Math.min(THR.length - 1, tierIndex | 0));
+    var sd = +seed || 0;
+    var notes = chartForSong(si, ti, sd).notes;
+    return buildScore(sampleRate, eventsForSong(si, notes, sd, INTRO));
+  }
+
+  NEU.merchantScore = { buildScore: buildScore, warmScore: warmScore, eventsForRound: eventsForRound, eventsForSong: eventsForSong, chartForSong: chartForSong,
                         songTiming: songTiming, SONGS: SONGS, THR: THR, TIERS: TIERS, INTRO: INTRO, EASE_IN: EASE_IN };
 })();
