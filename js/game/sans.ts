@@ -640,6 +640,7 @@
      — the dog handing over the hammer is narration first and him
      second, and forcing that into one voice loses the beat. */
   var queue = [], queueV = [], typing = null, curV = 'sans', curLine = '';
+  var lineGen = 0, sansFontTried = false;
   var typePos = 0, xHoldTimer = null, xHeld = false;
   var curIdx = 0, curTotal = 0, watch = null;
   var tface = document.getElementById('tboxFace');
@@ -656,7 +657,7 @@
   var SH = NEU.sheets || {};
   function shSrc(k) { return SH[k] ? SH[k].src : ''; }
   var sansImg = btn.querySelector('img');
-  var FACE = { sans: 'img/Sans_sprite.webp', dog: 'img/annoying-dog.gif', tv: 'img/tv.svg',
+  var FACE = { sans: 'img/act123/sans-face.png', dog: 'img/annoying-dog.gif', tv: 'img/tv.svg',
                witch: 'img/act4/witch-face.png',
                /* real mod filenames — HoodlessHeadIcon/HoodedHeadIcon from
                   NPCs/SupremeCalamitas/, see js/data/sheets.js scalFace* */
@@ -729,6 +730,7 @@
     next();
   }
   function next() {
+    var gen = ++lineGen;
     clearInterval(typing); clearTimeout(next.hold);
     if (!queue.length) {
       tbox.hidden = true;
@@ -766,15 +768,31 @@
     ttxt.textContent = '';
     blipPool.forEach(function (a) { if (a.preload !== 'auto') { a.preload = 'auto'; try { a.load(); } catch (e) {} } });
     if (tmore) tmore.hidden = true;
-    if (reduced) {                       // no typing, just the line
-      ttxt.textContent = line;
-      if (tmore) tmore.hidden = false;
-      next.hold = setTimeout(next, xHeld ? 120 : TALK_IDLE);
-      return;
-    }
-    curLine = line;
-    typePos = 0;
-    typeLine(line, curV);
+    var begin = function () {
+      /* a newer line (or a close) superseded this one while it waited */
+      if (gen !== lineGen || tbox.hidden) return;
+      if (reduced) {                       // no typing, just the line
+        ttxt.textContent = line;
+        if (tmore) tmore.hidden = false;
+        next.hold = setTimeout(next, xHeld ? 120 : TALK_IDLE);
+        return;
+      }
+      curLine = line;
+      typePos = 0;
+      typeLine(line, curV);
+    };
+    /* Sans talks in Comic Neue (--font-talk), but that face only fetches
+       on first use: without this gate his first lines paint in the
+       fallback cursive and swap mid-word. Load it once (capped) before
+       a sans line starts; every other speaker types immediately. */
+    if (curV === 'sans' && !sansFontTried && document.fonts && document.fonts.load) {
+      sansFontTried = true;
+      var finished = false;
+      var finish = function () { if (!finished) { finished = true; begin(); } };
+      try { document.fonts.load('400 32px "Comic Neue"', line).then(finish, finish); }
+      catch (err) { finish(); }
+      setTimeout(finish, 2000);
+    } else begin();
   }
 
   /* The dialogue box is the only one on the site and every new scene

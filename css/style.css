@@ -615,8 +615,13 @@ html.is-lite .glass { display: none; }
    real return rather than a scroll past someone who never left. */
 .sans {
   position: fixed;
+  /* integer offsets only: a fractional right/bottom (3vw/3vh of an odd
+     viewport) lands the 23x30 sprite between device pixels and smears
+     it, pixelated or not. round() snaps the clamped value to 1px. */
   right: clamp(14px, 3vw, 38px);
+  right: round(clamp(14px, 3vw, 38px), 1px);
   bottom: clamp(14px, 3vh, 34px);
+  bottom: round(clamp(14px, 3vh, 34px), 1px);
   z-index: 40;
   opacity: 0; transform: translateY(12px);
   transition: opacity .5s ease, transform .5s var(--bounce);
