@@ -534,23 +534,58 @@
     ctx.globalCompositeOperation = op; ctx.globalAlpha = ga;
   }
 
-  function glowPixi(root, x, y, r, col, a?) {
+  var glowPools = new WeakMap();
+  function bakeGlowUnit(col) {
+    return function () {
+      var R = 64, c = document.createElement('canvas'); c.width = c.height = R * 2;
+      var g = c.getContext('2d'), gr = g.createRadialGradient(R, R, 0, R, R, R);
+      gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, R * 2, R * 2); return c;
+    };
+  }
+  /* With an index, the sprite is a pooled slot (syncPool pattern):
+     reused across frames in place, and the unit texture is only
+     re-fetched when the colour changes. */
+  function glowPixi(root, x, y, r, col, a?, index?) {
     var gfx = NEU.gfx;
     if (!gfx || !root) return;
     var alpha = a === undefined ? 1 : a;
     if (alpha <= 0) return;
     r = Math.max(1, r | 0);
-    var tex = gfx.texture('shared/danmaku/glow-unit/' + col, function () {
-      var R = 64, c = document.createElement('canvas'); c.width = c.height = R * 2;
-      var g = c.getContext('2d'), gr = g.createRadialGradient(R, R, 0, R, R, R);
-      gr.addColorStop(0, col); gr.addColorStop(1, 'rgba(0,0,0,0)');
-      g.fillStyle = gr; g.fillRect(0, 0, R * 2, R * 2); return c;
-    });
-    var sprite = new gfx.pixi.Sprite(tex);
+    var sprite: any = null;
+    if (index !== undefined && index !== null) {
+      var pool = glowPools.get(root);
+      if (!pool) { pool = []; glowPools.set(root, pool); }
+      sprite = pool[index];
+      if (!sprite) {
+        sprite = new gfx.pixi.Sprite();
+        sprite.blendMode = 'add';
+        sprite.__pooled = true;
+        pool[index] = sprite;
+        root.addChild(sprite);
+      }
+      if (sprite.__glowCol !== col) {
+        sprite.texture = gfx.texture('shared/danmaku/glow-unit/' + col, bakeGlowUnit(col));
+        sprite.__glowCol = col;
+      }
+      sprite.x = (x - r) | 0; sprite.y = (y - r) | 0;
+      sprite.scale.set(r / 64);
+      sprite.alpha = alpha;
+      sprite.visible = true;
+      return;
+    }
+    var tex = gfx.texture('shared/danmaku/glow-unit/' + col, bakeGlowUnit(col));
+    sprite = new gfx.pixi.Sprite(tex);
     sprite.x = (x - r) | 0; sprite.y = (y - r) | 0;
     sprite.scale.set(r / 64);
     sprite.alpha = alpha; sprite.blendMode = 'add';
     root.addChild(sprite);
+  }
+
+  function hideGlowPool(root, used) {
+    var pool = glowPools.get(root);
+    if (!pool) return;
+    for (var i = used; i < pool.length; i++) if (pool[i]) pool[i].visible = false;
   }
 
   /* One bullet look, shared by every fight: a dark plate separates the
@@ -1127,7 +1162,7 @@
     adrenaline: adrenaline, rage: rage, soulMode: soulMode,
     stageLook: stageLook,
     stageLookPixi: stageLookPixi,
-    glow: glow, glowPixi: glowPixi, drawBullet: drawBullet, drawBulletPixi: drawBulletPixi, syncPool: syncPool,
+    glow: glow, glowPixi: glowPixi, hideGlowPool: hideGlowPool, drawBullet: drawBullet, drawBulletPixi: drawBulletPixi, syncPool: syncPool,
     drawFX: drawFX, drawFXPixi: drawFXPixi, drawFlash: drawFlash, drawFlashPixi: drawFlashPixi,
     hud: hud, hudPixi: hudPixi, bossBar: bossBar, bossBarPixi: bossBarPixi, barW: barW,
     DASH_CD: DASH_CD, BOSS_DASH_CD: BOSS_DASH_CD, ADREN_ON: ADREN_ON,
