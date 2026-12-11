@@ -61,7 +61,7 @@
     { id: 'act3 sleep', marks: ['sleep', 'console'] },
     { id: 'tv', marks: ['docked'], counts: { charge: 2 }, flags: { console_charge: 100 } },
     { id: 'deck', marks: ['deck'] },
-    { id: 'act4 start', marks: ['a4_in', 'a4_witch'], flags: { witch_met: 1 },
+    { id: 'act4 start', marks: ['a4_in'],
       scene: { room: 'a1_clearing', spawn: 'default' } },
     { id: 'scal room', scene: { room: 'b6_dark', spawn: 'default' } },
     { id: 'scal fight', scene: { room: 'b8_arena', spawn: 'west' } },

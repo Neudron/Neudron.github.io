@@ -52,7 +52,6 @@
      is not a list, it is wallpaper. quest.js shows one act at a time. */
   var STEPS = [
     { id: 'a4_in',    text: 'find the sixth tile' },
-    { id: 'a4_witch', text: 'hear her out' },
     { id: 'a4_scal',  text: 'meet what was really back there' },
     { id: 'a4_ashes', text: 'put the ashes where they go' },
     { id: 'a4_recall',text: 'find the one item that is lit' },

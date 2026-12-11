@@ -553,7 +553,7 @@
      pressed.
 
      The walk is a loop told in light (kishōtenketsu):
-       b1 court     SW   story — the witch, two thrones, the soot
+       b1 court     SW   story — two thrones, the soot
        b2 gallery   S    view  — portraits; windows onto the cloister
        b3 hearth    E    rest  — the one warm room, a save by the fire
        b4 cloister  mid  sky   — snow, the moon, ember glow past a grille
@@ -573,30 +573,6 @@
     c.flag('throne_zero', 1);
     if (NEU.juice && NEU.juice.hit) NEU.juice.hit('large', { colour: '#B892FF' });
     say(c, ['you let the grave nova go against the soot.', 'it peels away. cut deep underneath: 0.']);
-  }
-  var witchLines = [
-    'oh good. someone came.',
-    'there is a thing in the back of my castle and it will not leave.',
-    'small. loud. very rude about it.',
-    'the rooms between here and there are quiet. nothing in your way.',
-    'go on. it is through the bronze doors, past the ashes.'
-  ];
-  /* One line a press, and nothing waits on her: the castle is open.
-     The last line records that you heard her out (witch_met, a4_witch). */
-  function witchTalk(c) {
-    var n = NEU.save ? (NEU.save.flag('witch_talks') || 0) : 0;
-    if (n >= witchLines.length) {
-      c.say(c.flagged('b6_hollow')
-        ? ['it is through there. i will wait here.', 'you found my hollow knight. it has no biscuit tin. i have checked.']
-        : ['it is through there. i will wait here.', 'i am very good at waiting.'], 'witch');
-      return;
-    }
-    c.say([witchLines[n]], 'witch');
-    if (NEU.save) NEU.save.flag('witch_talks', n + 1);
-    if (n + 1 >= witchLines.length) {
-      c.flag('witch_met', 1);
-      if (NEU.quest) NEU.quest.mark('a4_witch');
-    }
   }
   /* The ash-court bowl. With her ashes in hand the choice is asked in
      the soul menu and nothing is taken until Z picks PUT ASHES IN;
@@ -817,8 +793,8 @@
         inspect('banner', 15, 2, ['a banner. the crest is a teapot.',
                                   'nobody in the castle will explain the teapot.'])
       ] },
-    /* b1 — the court (SW). In up the gate stairs from the woods. The
-       witch by the first throne, the soot between the two. */
+    /* b1 — the court (SW). In up the gate stairs from the woods. Two
+       thrones, the soot between them. */
     { id: 'b1_throne', x: 0, y: 28, spawn: 'b1_throne_south',
       tiles: [
         '######################',
@@ -841,15 +817,9 @@
         { t: 'exit', x: 11, y: 13, to: 'a_woods', spawn: 'castle', style: 'door' } as any,
         Q('throne', 9, 2, { solid: true }),
         { t: 'npc', x: 13, y: 2, colour: '#3A2140', look: 'throne', skin: 'throne2', solid: true,
-          lines: function (s) {
-            return s.flagged('witch_met')
-              ? ['the second throne has been sat in. she is not a good guest.', 'the cushion has not been plumped since.']
-              : ['a second throne, beside the first.', 'the dust on it has been disturbed recently.'];
-          },
+          lines: function () { return ['a second throne, beside the first.', 'the dust on it has been disturbed recently.']; },
           run: throne2 } as any,
         { t: 'npc', x: 11, y: 2, colour: '#2A2030', look: 'inscription', skin: 'scorch', run: throneZero } as any,
-        { t: 'npc', x: 9, y: 4, colour: '#C2405F', key: 'witch', skin: 'witchcast', solid: true,
-          lines: ['...'], run: witchTalk } as any,
         Q('candelabra', 6, 3, { solid: true }), Q('candelabra', 16, 3, { solid: true }),
         Q('sconce', 7, 1), Q('sconce', 15, 1),
         Q('glow', 11, 3, { r: 54, col: '#FFC873', g: 0.08 }), Q('glow', 11, 9, { r: 60 }),
