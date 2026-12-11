@@ -365,6 +365,19 @@
     return cv;
   }
 
+  /* Time-sliced chunk bake (scout-10 F1): the engine paints a chunk in
+     vertical strips across frames. Strips are column ranges because no
+     painter overhangs sideways (the foliage fringe drops 1px into the
+     tile below, inside the same strip), so strip-by-strip yields the
+     identical canvas as bakeChunk, pixel for pixel. */
+  function chunkCanvas() { return mkCanvas(CHUNK * T, CHUNK * T); }
+  function paintChunkCols(room, ts, tsName, cx, cy, cv, x0, x1) {
+    var g = cv.getContext && cv.getContext('2d');
+    if (!g) return false;
+    paintRect(g, room, ts, tsName, cx * CHUNK * T, cy * CHUNK * T, cx * CHUNK + x0, cy * CHUNK, x1 - x0, CHUNK);
+    return true;
+  }
+
   function floorCell(g, rect, p, z, mat, x, y, at) {
     var X = x * T, Y = y * T, i, h = hash(x, y, 1);
     if (mat === 'path') {
@@ -1656,7 +1669,7 @@
 
   NEU.engineLook = {
     zone: zone, palette: palette, material: material, bakeRoom: bakeRoom,
-    bakeChunk: bakeChunk, CHUNK: CHUNK,
+    bakeChunk: bakeChunk, chunkCanvas: chunkCanvas, paintChunkCols: paintChunkCols, CHUNK: CHUNK,
     ALLOC_CAP: ALLOC_CAP, allocStats: allocStats, mkCanvas: mkCanvas,
     drawAnimated: drawAnimated, drawAnimatedPixi: drawAnimatedPixi,
     stamp: stamp, stampPixi: stampPixi, shadow: shadow, shadowPixi: shadowPixi,
