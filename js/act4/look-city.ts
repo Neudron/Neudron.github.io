@@ -4,21 +4,21 @@
    them read as PLACES rather than tile grids, the same way summon.js
    dresses b8_arena:
 
-     cityfloor   one per room, floor paint under everything: the whole
-                 room — facades, pavements, the road, the canal, the
-                 square, the chalk circle — painted
+     cityfloor   one per district, floor paint under everything: the
+                 whole 88x48 city — facades, the road, the canal, the
+                 square, the hall clock, your house door — painted
                  once into an offscreen canvas at one pixel per world
                  unit and blitted scaled each frame (exactly how the
                  engine blits its own baked tile layer). The tile grid
                  underneath is collision and the no-art fallback only.
                  A handful of small animated overlays ride on top:
-                 neon, puddle rings, steam, a clock, dust in the light.
+                 neon, puddle rings, steam, a clock, canal shimmer.
      cityprop    everything that stands and sorts with the player:
-                 street lamps, the stall (two halves, so the merchant
-                 stands between his shelves and his counter), the bus
-                 shelter, benches, the cat, bins, a dumpster, the dry
-                 fountain, trees, the chalk circle, clocks, a coat
-                 stand. Each one is baked ONCE into a 1x sprite and
+                 street lamps, the dealer's main stall (two halves, so
+                 he stands between his shelves and his counter), the
+                 bus shelter, benches, the cat (singular, everywhere),
+                 bins, dumpsters, the fountain, trees, the chalk
+                 circle. Each one is baked ONCE into a 1x sprite and
                  blitted; only its few moving pixels are drawn live.
                  A prop with `run` or `lines` is pressable and talks
                  exactly like an npc (it borrows the npc kind's fire,
@@ -26,8 +26,8 @@
 
    PERFORMANCE: nothing here allocates, builds a gradient or blurs per
    frame. Static art is baked once (scale-independent: the blit does
-   the scaling, nearest-neighbour); per frame is one drawImage per room
-   and per prop plus a few dozen integer fillRects.
+   the scaling, nearest-neighbour); per frame is one drawImage per
+   prop plus a few dozen integer fillRects.
 
    Reduced motion: every overlay holds its rest frame — the neon stays
    lit, nothing drips, swings, drifts or flickers.                     */
@@ -36,6 +36,7 @@
   var NEU = window.NEU = window.NEU || {};
   var KK = NEU.engineKinds;
   if (!KK) return;
+
 
   var T = 16, PAD = 40;
 
@@ -215,11 +216,111 @@
     P(x, y - 4, w, 1, '#0A0910'); P(x, y - 5, w, 1, '#3A3848');
   }
 
-  /* ═══ D1 — the street with the stall ══════════════════════════════ */
-  var D1_LAMPS = [[3, 4], [15, 4], [23, 4], [7, 10]];
-  function paintD1(P) {
-    var W = 416, i, x;
-    /* rooftops into the dark above the room */
+  /* ═══ the district — one painting for the whole map ═══════════════
+     Global pixel coordinates match rooms-d.ts: tile (x,y) is the
+     rect (x*16, y*16). The north facades live in rows 0-2, the hall
+     frontage in the square's rows 16-18, the alley backs in its
+     rows 16-18, and every mouth between areas is worn darker where
+     the walk goes. */
+
+  /* the neon crescent and star over the main dealer's stall */
+  var NX = 450; /* stall centre shift: street-local 166 -> dealers 616 */
+  var NEON = null;
+  function neonPts() {
+    if (NEON) return NEON;
+    NEON = [];
+    var cx = 166 + NX, cy = 22, x, y;
+    for (y = -9; y <= 9; y++) for (x = -9; x <= 9; x++) {
+      var d0 = Math.sqrt(x * x + y * y), dx = x - 3, dy = y + 2, d1 = Math.sqrt(dx * dx + dy * dy);
+      if ((Math.abs(d0 - 7) < 0.55 && d1 >= 5.5) || (Math.abs(d1 - 5.5) < 0.55 && d0 <= 7)) NEON.push([cx + x, cy + y]);
+    }
+    var star = [[180, 14], [180, 15], [180, 16], [179, 15], [181, 15], [178, 15], [182, 15], [180, 13], [180, 17]];
+    for (x = 0; x < star.length; x++) NEON.push([star[x][0] + NX, star[x][1]]);
+    return NEON;
+  }
+  function neonPaint(P, on) {
+    var pts = neonPts(), i;
+    P(160 + NX, 26, 1, 4, '#2A2836'); P(176 + NX, 26, 1, 4, '#2A2836');
+    for (i = 0; i < pts.length; i++) P(pts[i][0], pts[i][1], 1, 1, on ? '#FFC8F0' : '#4A2242');
+  }
+  function neonOn() {
+    return bake('neon-on-city', 40, 34, 0, 0, function (P) {
+      var pts = neonPts(), i;
+      P.a(0.18);
+      for (i = 0; i < pts.length; i++) P(pts[i][0] - 157 - NX, pts[i][1] - 6, 3, 3, '#FF6BD6');
+      P.a(1);
+      for (i = 0; i < pts.length; i++) P(pts[i][0] - 156 - NX, pts[i][1] - 5, 1, 1, '#FFD0F2');
+    });
+  }
+
+  /* NEU in spray paint, crossed out, and NEU again, worse */
+  function graffiti(P, glow, ox, oy) {
+    var c1 = glow ? '#E8D8FF' : '#6A4A9A', c2 = glow ? '#9AF2E4' : '#2E6A64';
+    var L = ['10001', '11001', '10101', '10011', '10001'], Em = ['11111', '10000', '11110', '10000', '11111'], U = ['10001', '10001', '10001', '10001', '01110'];
+    var gl = [L, Em, U], gi, r, c;
+    for (gi = 0; gi < 3; gi++) for (r = 0; r < 5; r++) for (c = 0; c < 5; c++)
+      if (gl[gi][r].charAt(c) === '1') P(ox + gi * 12 + c * 2, oy + r * 2, 2, 2, c1);
+    for (c = 0; c < 34; c++) P(ox - 2 + c, oy + 4 + ((c / 6) | 0) % 2, 1, 1, '#9A2A3A');
+    for (gi = 0; gi < 3; gi++) for (r = 0; r < 5; r++) for (c = 0; c < 5; c++)
+      if (gl[gi][r].charAt(c) === '1') P(ox + 4 + gi * 11 + c * 2 + ((r + gi) & 1), oy + 13 + r + ((gi * 3 + c) % 3 === 0 ? 1 : 0), 2, 1, c2);
+  }
+  function graffitiGlow() {
+    return bake('graffiti-glow-city', 60, 40, 0, 0, function (P) {
+      P.a(0.16);
+      P(0, 0, 52, 16, '#B892FF');
+      P.a(1);
+      graffiti(P, true, 2, 2);
+    });
+  }
+
+  /* the chalk circle, south of the fountain in the square */
+  var CHALK = { x: 1192, y: 472 };
+  function chalk(P) {
+    var cx = CHALK.x, cy = CHALK.y, i;
+    P.a(0.75);
+    for (i = 0; i < 64; i++) {
+      if (i > 54 && i < 58) continue;
+      var a = i / 64 * Math.PI * 2, r = 17 + (hash(i) > 0.8 ? 1 : 0);
+      P(cx + Math.round(Math.cos(a) * r), cy + Math.round(Math.sin(a) * r * 0.55), 1, 1, '#D8D0E0');
+    }
+    for (i = 0; i < 40; i++) {
+      var b = i / 40 * Math.PI * 2;
+      P(cx + Math.round(Math.cos(b) * 12), cy + Math.round(Math.sin(b) * 12 * 0.55), 1, 1, '#B8B0C8');
+    }
+    P(cx - 1, cy - 4, 3, 1, '#D8D0E0'); P(cx - 1, cy - 3, 1, 2, '#D8D0E0'); P(cx + 1, cy - 3, 1, 2, '#D8D0E0');
+    P(cx - 3, cy - 1, 1, 3, '#D8D0E0'); P(cx + 3, cy - 1, 1, 3, '#D8D0E0'); P(cx - 2, cy + 2, 5, 1, '#D8D0E0'); P(cx - 2, cy - 1, 1, 1, '#D8D0E0'); P(cx + 2, cy - 1, 1, 1, '#D8D0E0');
+    P(cx - 26, cy, 5, 1, '#C8C0D8'); P(cx - 23, cy - 1, 1, 1, '#C8C0D8'); P(cx - 23, cy + 1, 1, 1, '#C8C0D8');
+    P(cx + 22, cy, 5, 1, '#C8C0D8'); P(cx + 23, cy - 1, 1, 1, '#C8C0D8'); P(cx + 23, cy + 1, 1, 1, '#C8C0D8');
+    P(cx + 30, cy + 6, 3, 1, '#E8E0F0');
+    P.a(1);
+  }
+
+  var LAMPS_XY = [[3, 4], [15, 4], [23, 4], [7, 12], [27, 12], [50, 12], [68, 12], [71, 4],
+                 [15, 21], [20, 19], [41, 20], [65, 21], [83, 21], [65, 29], [83, 29],
+                 [4, 34], [28, 34], [59, 34], [64, 36], [85, 36]];
+
+  function paintCity(P) {
+    var i, x, j;
+    P(0, 0, 1408, 768, '#0B0C12');
+
+    /* shared wall bands between areas: painted stone, so seams read
+       as the buildings' party walls and not as voids. The grounds
+       and the carved mouths paint over this afterwards. */
+    P(0, 240, 1408, 32, '#16151E');
+    P(400, 48, 32, 192, '#16151E');
+    P(816, 48, 32, 192, '#16151E');
+    P(1104, 48, 32, 192, '#16151E');
+    P(272, 272, 32, 224, '#16151E');
+    P(688, 272, 32, 224, '#16151E');
+    P(976, 304, 32, 192, '#16151E');
+    P(0, 496, 288, 16, '#16151E');
+    P(704, 496, 288, 16, '#16151E');
+    P(480, 512, 32, 224, '#16151E');
+    P(976, 512, 32, 224, '#16151E');
+    P(992, 512, 416, 48, '#16151E');
+    P(0, 752, 1408, 16, '#16151E');
+
+    /* ── north facades: the street (x 0-416, painted as it always was) ── */
     bricks(P, 0, -12, 128, 60, PLUM, 11);
     cornice(P, 0, -12, 128, '#3A2C3A', '#544258', '#0C0910');
     P(18, -26, 10, 14, '#1A1420'); P(18, -26, 10, 2, '#3A2C3A'); P(20, -30, 2, 4, '#120E16');
@@ -228,59 +329,37 @@
     cornice(P, 128, -4, 80, '#2C3448', '#46506A', '#0A0C14');
     bricks(P, 208, -16, 144, 64, UMBER, 37);
     cornice(P, 208, -16, 144, '#3A302A', '#56483E', '#0E0A08');
-    /* a water tower on C's roof, black against the black */
     P(300, -38, 26, 16, '#0E0C10'); P(302, -40, 22, 2, '#1A1618'); P(304, -22, 2, 6, '#0E0C10'); P(318, -22, 2, 6, '#0E0C10');
     for (i = 0; i < 26; i += 4) P(300 + i, -36, 1, 12, '#16131A');
     bricks(P, 352, -26, 64, 74, SOOT, 53);
     cornice(P, 352, -26, 64, '#24232F', '#3A384A', '#08080C');
     P(398, -38, 1, 12, '#2A2836'); P(394, -34, 9, 1, '#2A2836'); P(396, -30, 5, 1, '#2A2836');
-    /* party walls between the buildings */
     P(127, -12, 2, 60, '#0A080E'); P(207, -16, 2, 64, '#0A080E'); P(351, -26, 2, 74, '#08080C');
-
-    /* A — upper windows; a rolled-down shutter; the painted-door wall */
     win(P, 10, 2, 14, 14, 'warm', 1); win(P, 38, 2, 14, 14, 'dark', 2);
     win(P, 66, 2, 14, 14, 'dark', 3); win(P, 96, 2, 14, 14, 'low', 4);
     P(12, 22, 70, 6, '#0C0A10'); P(13, 23, 68, 4, '#2A2230');
     for (i = 0; i < 9; i++) P(16 + i * 7, 24, 4, 2, i === 4 ? '#5A4A60' : '#3A3044');
     P(14, 28, 66, 20, '#0C0A10');
     for (i = 0; i < 18; i += 2) { P(15, 29 + i, 64, 1, '#34323F'); P(15, 30 + i, 64, 1, '#262532'); }
-    /* graffiti on the shutter: a lilac heart, a teal scrawl */
     P.a(0.85);
     P(26, 34, 3, 2, '#B892FF'); P(31, 34, 3, 2, '#B892FF'); P(25, 36, 10, 2, '#B892FF'); P(27, 38, 6, 2, '#B892FF'); P(29, 40, 2, 1, '#B892FF');
     P(44, 36, 8, 1, '#4AB8A8'); P(51, 35, 6, 1, '#4AB8A8'); P(56, 37, 9, 1, '#4AB8A8'); P(64, 34, 1, 5, '#4AB8A8');
     P.a(1);
-    /* the painted door: a door-shaped chalk-lilac outline with stars */
+    /* the painted door (the trip portal, tile 6,2) */
     P.a(0.7);
     P(93, 24, 22, 1, '#C8A8FF'); P(93, 24, 1, 24, '#C8A8FF'); P(114, 24, 1, 24, '#C8A8FF');
     P(88, 28, 1, 3, '#C8A8FF'); P(87, 29, 3, 1, '#C8A8FF');
     P(118, 33, 1, 3, '#C8A8FF'); P(117, 34, 3, 1, '#C8A8FF');
     P(116, 22, 1, 1, '#C8A8FF'); P(90, 40, 1, 1, '#C8A8FF');
     P.a(1);
-
-    /* B — the stall's building: a window box, the neon sign (off state) */
-    win(P, 146, 2, 36, 12, 'low', 5);
-    P(144, 15, 40, 3, '#3A2A24'); for (i = 0; i < 9; i++) P(146 + i * 4, 13, 3, 2, i & 1 ? '#7A3A5A' : '#3A6A3A');
-    neonPaint(P, false);
-
-    /* C — the cafe, closed: big window, teal awning, upper flats */
-    win(P, 222, 2, 14, 14, 'warm', 6); win(P, 254, 2, 14, 14, 'tv', 7);
+    /* the wex door in the street facade (tile 22,2) */
+    P(350, 24, 20, 24, '#07070C'); P(352, 26, 16, 22, '#2E2430');
+    P(353, 27, 6, 20, '#241A28'); P(366, 37, 2, 2, '#C8A04A');
+    P(348, 48, 24, 2, '#3E3C4E');
+    win(P, 224, 2, 14, 14, 'warm', 6); win(P, 254, 2, 14, 14, 'tv', 7);
     win(P, 286, 2, 14, 14, 'dark', 8); win(P, 318, 2, 14, 14, 'warm', 9);
-    P(216, 20, 72, 6, '#1C3A3A');
-    for (i = 0; i < 72; i += 8) { P(216 + i, 20, 4, 6, '#2E5E58'); P(216 + i, 26, 4, 2, '#2E5E58'); P(220 + i, 26, 4, 1, '#1C3A3A'); }
-    P(216, 20, 72, 1, '#4A8A80');
-    P(218, 29, 62, 18, '#07070C'); P(219, 30, 60, 16, '#3A2618');
-    P(219, 30, 60, 3, '#5A3A20');
-    /* stacked chairs, upside down on tables */
-    for (i = 0; i < 4; i++) { x = 224 + i * 14; P(x, 40, 9, 2, '#1A100A'); P(x + 1, 42, 1, 4, '#1A100A'); P(x + 7, 42, 1, 4, '#1A100A'); P(x + 1, 35, 1, 5, '#1A100A'); P(x + 7, 35, 1, 5, '#1A100A'); }
-    P(248, 30, 1, 16, '#07070C');
-    P(284, 28, 14, 20, '#07070C'); P(285, 29, 12, 19, '#1E1A1E'); P(294, 38, 2, 2, '#C8A04A');
-    P(300, 24, 50, 4, '#0E0B0A');
-    P(304, 25, 3, 2, '#8A7A6A'); P(310, 25, 2, 2, '#8A7A6A'); P(316, 25, 4, 2, '#8A7A6A'); P(324, 25, 2, 2, '#8A7A6A');
-
-    /* D — the tall narrow tenement and its fire escape */
     win(P, 360, -18, 10, 12, 'dark', 10); win(P, 392, -18, 10, 12, 'warm', 11);
     win(P, 360, 4, 10, 12, 'cool', 12); win(P, 392, 4, 10, 12, 'warm', 13);
-    /* the cat in the lit window, sitting */
     P(395, 9, 4, 4, '#07070C'); P(395, 8, 1, 1, '#07070C'); P(398, 8, 1, 1, '#07070C'); P(399, 12, 2, 1, '#07070C');
     for (i = 0; i < 2; i++) {
       var fy = -4 + i * 22;
@@ -288,399 +367,298 @@
       for (x = 356; x < 412; x += 4) P(x, fy - 6, 1, 6, '#1A1922');
     }
     P(404, -4, 1, 22, '#2A2836'); P(408, -4, 1, 22, '#2A2836');
-    for (i = -2; i < 18; i += 3) P(404, i, 5, 1, '#2A2836');
     P(362, 28, 36, 20, '#07070C'); P(364, 30, 14, 18, '#1A1822'); P(366, 32, 10, 6, '#2A2840'); P(375, 40, 2, 2, '#8A7A6A');
-    P(382, 32, 12, 6, '#0E0E16'); P(383, 33, 2, 1, '#E8E0D0'); P(386, 33, 4, 1, '#8A8598');
-    /* street numbers */
-    P(366, 26, 1, 3, '#C8A04A'); P(368, 26, 2, 1, '#C8A04A'); P(369, 27, 1, 2, '#C8A04A');
 
-    /* side wall and the parapet over the canal. The east wall fell outside
-       this street's clip; a capped bollard will end its last lamp instead. */
-    sideWall(P, 0, 48, 144, 1);
+    /* ── north facades: the dealers' hall frontage (x 416-832) ── */
+    bricks(P, 416, -8, 128, 56, SLATE, 61);
+    cornice(P, 416, -8, 128, '#2C3448', '#46506A', '#0A0C14');
+    bricks(P, 544, -14, 144, 62, UMBER, 67);
+    cornice(P, 544, -14, 144, '#3A302A', '#56483E', '#0E0A08');
+    bricks(P, 688, -6, 144, 54, PLUM, 71);
+    cornice(P, 688, -6, 144, '#3A2C3A', '#544258', '#0C0910');
+    P(543, -14, 2, 62, '#0A080E'); P(687, -14, 2, 62, '#0A080E');
+    win(P, 428, 2, 14, 14, 'warm', 21); win(P, 462, 2, 14, 14, 'dark', 22);
+    win(P, 700, 2, 14, 14, 'low', 23); win(P, 736, 2, 14, 14, 'dark', 24);
+    win(P, 776, 2, 14, 14, 'warm', 25); win(P, 556, -4, 12, 12, 'dark', 26);
+    win(P, 640, -4, 12, 12, 'cool', 27);
+    neonPaint(P, false);
+    /* shopfronts: the neighbours' awnings, the hall's open mouth */
+    P(424, 20, 104, 6, '#5A2430');
+    for (i = 0; i < 13; i++) P(424 + i * 8, 26, 4, 3, '#7A3444');
+    P(424, 20, 104, 1, '#9A5468');
+    P(432, 29, 88, 19, '#07070C'); P(434, 31, 84, 15, '#3A2A1E');
+    for (i = 0; i < 7; i++) P(440 + i * 11, 36, 5, 6, i & 1 ? '#8A6A42' : '#5A7A8A');
+    P(704, 20, 104, 6, '#1C3A3A');
+    for (i = 0; i < 13; i++) P(704 + i * 8, 26, 4, 3, '#2E5E58');
+    P(704, 20, 104, 1, '#4A8A80');
+    P(712, 29, 88, 19, '#07070C'); P(714, 31, 84, 15, '#2E3A34');
+    for (i = 0; i < 6; i++) P(722 + i * 13, 35, 6, 7, i % 3 ? '#7A4632' : '#4A6A7A');
+    /* the hall mouth itself: dark opening under the neon, x 544-688 */
+    P(556, 24, 120, 24, '#06060C'); P(558, 26, 116, 22, '#14101C');
+    P(556, 24, 120, 2, '#3A2A3E'); P(612, 30, 8, 2, '#FFD890');
+    for (i = 0; i < 8; i++) P(568 + i * 15, 40, 8, 3, '#2A221E');
+
+    /* ── north facades: the cafe (x 832-1120) and the roof court ── */
+    bricks(P, 832, -10, 144, 58, SOOT, 73);
+    cornice(P, 832, -10, 144, '#24232F', '#3A384A', '#08080C');
+    bricks(P, 976, -6, 144, 54, SLATE, 79);
+    cornice(P, 976, -6, 144, '#2C3448', '#46506A', '#0A0C14');
+    P(975, -10, 2, 58, '#08080C');
+    win(P, 844, 2, 14, 14, 'warm', 31); win(P, 880, 2, 14, 14, 'dark', 32);
+    win(P, 988, 2, 14, 14, 'tv', 33); win(P, 1032, 2, 14, 14, 'dark', 34);
+    win(P, 1072, 2, 14, 14, 'low', 35);
+    P(848, 18, 128, 6, '#1C3A3A');
+    for (i = 0; i < 16; i++) P(848 + i * 8, 24, 4, 3, i & 1 ? '#2E5E58' : '#1C3A3A');
+    P(848, 18, 128, 1, '#4A8A80');
+    P(852, 27, 120, 21, '#07070C'); P(854, 29, 116, 17, '#3A2618');
+    P(854, 29, 116, 3, '#5A3A20');
+    for (i = 0; i < 4; i++) { x = 864 + i * 26; P(x, 40, 9, 2, '#1A100A'); P(x + 1, 42, 1, 4, '#1A100A'); P(x + 7, 42, 1, 4, '#1A100A'); P(x + 1, 35, 1, 5, '#1A100A'); P(x + 7, 35, 1, 5, '#1A100A'); }
+    P(1000, 16, 64, 10, '#241A28'); P(1000, 16, 64, 1, '#5A4660');
+    for (i = 0; i < 5; i++) P(1008 + i * 11, 20, 6, 2, '#C8A04A');
+    P(1032, 30, 18, 18, '#07070C'); P(1034, 32, 14, 16, '#1E1A1E'); P(1044, 40, 2, 2, '#8A7A6A');
+    /* the roof court: a low parapet line and chimneys, city below east */
+    bricks(P, 1120, 14, 288, 34, SOOT, 83);
+    P(1180, -6, 18, 20, '#1A1618'); P(1182, -8, 14, 3, '#2A2836');
+    P(1280, 0, 12, 14, '#1A1618'); P(1282, -2, 8, 3, '#2A2836');
+    parapet(P, 1120, 34, 288);
+    P(1408, -8, 40, 300, '#04050A');
+    for (i = 0; i < 26; i++) {
+      P(1412 + ((hash(i * 13 + 4) * 32) | 0), 20 + ((hash(i * 17 + 9) * 220) | 0), 1, 1, i % 4 ? '#3A3A5A' : '#8A7A50');
+    }
+
+    /* ── grounds ── */
+    /* the street: pavement, road, pavement */
+    slabs(P, 16, 48, 384, 64, 3);
+    P(16, 110, 384, 2, '#3E3C50'); P(16, 112, 384, 1, '#2C2A3A'); P(16, 113, 384, 3, '#0A0A10');
+    asphalt(P, 16, 116, 384, 42, 5);
+    P(16, 116, 384, 1, '#0C0C12'); P(16, 156, 384, 2, '#0C0C12');
+    for (x = 40; x < 400; x += 96) { P(x, 155, 8, 3, '#07070A'); for (i = 0; i < 8; i += 2) P(x + i, 156, 1, 2, '#2A2A36'); }
+    for (x = 24; x < 396; x += 24) { P(x, 135, 12, 2, hash(x) > 0.25 ? '#6A6452' : '#3E3A30'); }
+    fillEll(P, 88, 136, 8, 5, '#0A0A10'); fillEll(P, 88, 135, 7, 4, '#2A2834');
+    for (i = -5; i <= 5; i += 2) P(88 + i, 133, 1, 5, '#16151E');
+    P(82, 132, 12, 1, '#3A3846');
+    P(16, 158, 384, 2, '#3E3C50'); P(16, 160, 384, 1, '#2C2A3A');
+    slabs(P, 16, 161, 384, 79, 9);
+    sideWall(P, 0, 48, 192, 1);
     P(0, 48, 16, 2, '#07070C');
+    P(296, 186, 8, 5, '#C8C0B0'); P(297, 187, 6, 1, '#8A8598'); P(297, 189, 4, 1, '#8A8598');
 
-    /* the north pavement */
-    slabs(P, 16, 48, 384, 46, 3);
-    /* kerb: a lit top edge, a dark face dropping to the road */
-    P(16, 92, 384, 2, '#3E3C50'); P(16, 94, 384, 1, '#2C2A3A'); P(16, 95, 384, 3, '#0A0A10');
-    /* the road */
-    asphalt(P, 16, 98, 384, 44, 5);
-    /* gutters */
-    P(16, 98, 384, 1, '#0C0C12'); P(16, 140, 384, 2, '#0C0C12');
-    for (x = 40; x < 400; x += 96) { P(x, 139, 8, 3, '#07070A'); for (i = 0; i < 8; i += 2) P(x + i, 140, 1, 2, '#2A2A36'); }
-    /* centre line, worn */
-    for (x = 20; x < 396; x += 24) { if (x > 214 && x < 262) continue; P(x, 119, 12, 2, hash(x) > 0.25 ? '#6A6452' : '#3E3A30'); }
-    /* the crossing */
-    for (i = 0; i < 7; i++) {
-      P(222, 101 + i * 6, 36, 3, '#45434F');
-      if (hash(i + 40) > 0.5) P(228 + ((hash(i) * 20) | 0), 101 + i * 6, 5, 3, '#2E2C38');
+    /* the dealers' hall floor: dark slabs, a plum carpet down the middle */
+    slabs(P, 432, 48, 384, 192, 21);
+    P.a(0.35); P(432, 48, 384, 192, '#120E1A'); P.a(1);
+    P(576, 144, 80, 96, '#2A2033');
+    P(572, 144, 2, 96, '#4A3658'); P(654, 144, 2, 96, '#4A3658');
+    for (j = 144; j < 240; j += 16) { P(576, j, 80, 1, '#352840'); }
+    P(552, 56, 128, 64, '#241E2C'); P(552, 56, 128, 2, '#4A3A50'); P(548, 120, 136, 3, '#191420');
+
+    /* the cafe terrace */
+    slabs(P, 848, 48, 256, 192, 31);
+    P.a(0.18); P(848, 48, 256, 192, '#2A1E16'); P.a(1);
+    /* the roof court */
+    slabs(P, 1136, 48, 256, 176, 41);
+    P.a(0.2); P(1136, 48, 256, 176, '#141824'); P.a(1);
+    parapet(P, 1120, 224, 288);
+
+    /* the garden: dark ground, worn cross paths, tree pits */
+    P(16, 272, 256, 224, '#131A14');
+    slabs(P, 16, 352, 256, 32, 91);
+    slabs(P, 112, 272, 32, 224, 93);
+    P.a(0.4); P(16, 352, 256, 32, '#3E3A2A'); P.a(1);
+    var treepits = [[3, 20], [14, 20], [3, 28], [14, 28]];
+    for (i = 0; i < treepits.length; i++) fillEll(P, treepits[i][0] * 16 + 8, treepits[i][1] * 16 + 8, 12, 6, '#0E140E');
+    for (i = 0; i < 30; i++) {
+      P(20 + ((hash(i * 7 + 1) * 248) | 0), 276 + ((hash(i * 11 + 2) * 216) | 0), 2, 1, i % 3 ? '#2E4A36' : '#7A5A2E');
     }
-    /* the manhole, steaming (overlay) */
-    fillEll(P, 88, 121, 8, 5, '#0A0A10'); fillEll(P, 88, 120, 7, 4, '#2A2834');
-    for (i = -5; i <= 5; i += 2) P(88 + i, 118, 1, 5, '#16151E');
-    P(82, 117, 12, 1, '#3A3846');
-    /* the south pavement */
-    P(16, 142, 384, 2, '#3E3C50'); P(16, 144, 384, 1, '#2C2A3A');
-    slabs(P, 16, 145, 384, 47, 9);
-    /* tree pit with a sapling's shadow, cracks, a dropped flyer */
-    P(296, 170, 8, 5, '#C8C0B0'); P(297, 171, 6, 1, '#8A8598'); P(297, 173, 4, 1, '#8A8598');
-    /* the parapet and the canal below it */
-    parapet(P, 0, 192, W);
-    P(0, 208, W, 40, '#06080F');
+
+    /* the canal walk, parapet, water, south bank, bridge */
+    slabs(P, 304, 272, 384, 176, 51);
+    parapet(P, 304, 448, 384);
+    P(304, 464, 336, 32, '#0A1424');
     for (i = 0; i < 40; i++) {
-      var wx = (hash(i * 3) * W) | 0, wy = 211 + ((hash(i * 5) * 26) | 0);
-      P(wx, wy, 3 + ((hash(i) * 6) | 0), 1, '#121A30');
+      P(308 + ((hash(i * 3) * 328) | 0), 468 + ((hash(i * 5) * 24) | 0), 3 + ((hash(i) * 6) | 0), 1, '#16283E');
     }
-    /* wet light: pools under lamps, streaks on the road, puddles */
-    for (i = 0; i < D1_LAMPS.length; i++) {
-      var lx = D1_LAMPS[i][0] * 16 + 8, ly = (D1_LAMPS[i][1] + 1) * 16;
-      pool(P, lx, ly - 2, 30, 13, '#FFB45E', 0.07);
-      streak(P, lx, D1_LAMPS[i][1] < 6 ? 100 : 228, D1_LAMPS[i][1] < 6 ? 140 : 246, '#FFC878');
-    }
-    pool(P, 168, 98, 44, 10, '#FFB45E', 0.06);
-    streak(P, 168, 100, 140, '#FF8AD8');
-    streak(P, 120, 210, 246, '#FF8AD8');
-    puddle(P, 172, 133, 9, 3, '#FF8AD8');
-    puddle(P, 332, 104, 7, 2, '#FFC878');
-    puddle(P, 40, 160, 6, 2, null);
-    puddle(P, 120, 126, 5, 2, null);
-    /* the last lamp's pool ends on a capped bollard inside D1's own clip,
-       not on the hard edge where this street is cut into the one-map room */
-    P(393, 45, 6, 1, '#FFD890'); P(392, 46, 8, 2, '#07070C'); P(393, 46, 6, 1, '#3A3848');
-    P(394, 48, 4, 17, '#0A0910'); P(395, 48, 1, 17, '#2A2836');
-    P(391, 64, 10, 2, '#0A0910');
-  }
+    slabs(P, 304, 496, 336, 16, 53);
+    /* the bridge at x 40-42 */
+    P(640, 448, 48, 64, '#3A2C22');
+    for (j = 448; j < 512; j += 4) P(640, j, 48, 1, '#2A1E16');
+    P(640, 448, 3, 64, '#4A3828'); P(685, 448, 3, 64, '#4A3828');
 
-  /* the neon crescent and star above the stall */
-  var NEON = null;
-  function neonPts() {
-    if (NEON) return NEON;
-    NEON = [];
-    var cx = 166, cy = 22, x, y;
-    for (y = -9; y <= 9; y++) for (x = -9; x <= 9; x++) {
-      var d0 = Math.sqrt(x * x + y * y), dx = x - 3, dy = y + 2, d1 = Math.sqrt(dx * dx + dy * dy);
-      if ((Math.abs(d0 - 7) < 0.55 && d1 >= 5.5) || (Math.abs(d1 - 5.5) < 0.55 && d0 <= 7)) NEON.push([cx + x, cy + y]);
-    }
-    var star = [[180, 14], [180, 15], [180, 16], [179, 15], [181, 15], [178, 15], [182, 15], [180, 13], [180, 17]];
-    for (x = 0; x < star.length; x++) NEON.push(star[x]);
-    return NEON;
-  }
-  function neonPaint(P, on) {
-    var pts = neonPts(), i;
-    P(160, 26, 1, 4, '#2A2836'); P(176, 26, 1, 4, '#2A2836');
-    for (i = 0; i < pts.length; i++) P(pts[i][0], pts[i][1], 1, 1, on ? '#FFC8F0' : '#4A2242');
-  }
-  function neonOn() {
-    return bake('neon-on', 40, 34, 0, 0, function (P) {
-      var pts = neonPts(), i;
-      P.a(0.18);
-      for (i = 0; i < pts.length; i++) P(pts[i][0] - 157, pts[i][1] - 6, 3, 3, '#FF6BD6');
-      P.a(1);
-      for (i = 0; i < pts.length; i++) P(pts[i][0] - 156, pts[i][1] - 5, 1, 1, '#FFD0F2');
-    });
-  }
-
-  /* ═══ D2 — the alley ═══════════════════════════════════════════════ */
-  function paintD2(P) {
-    var W = 320, i, x;
-    bricks(P, 0, -20, 168, 68, UMBER, 71);
-    bricks(P, 168, -10, 152, 58, SOOT, 79);
-    P(167, -20, 2, 68, '#08070A');
-    cornice(P, 0, -20, 168, '#2A221E', '#3E342C', '#0A0806');
-    cornice(P, 168, -10, 152, '#1E1D27', '#302E3C', '#08080C');
-    /* back windows, mostly dark, one with a grille */
-    win(P, 14, -10, 12, 12, 'dark', 1); win(P, 46, -10, 12, 12, 'low', 2);
-    win(P, 110, -10, 12, 12, 'dark', 3); win(P, 196, -2, 12, 12, 'dark', 4); win(P, 276, -2, 12, 12, 'cool', 5);
-    for (i = 0; i < 4; i++) P(197 + i * 3, -2, 1, 12, '#3A3846');
-    /* the fire escape, zig-zagging down the left building */
+    /* the alley: backs above, setts below, the garage shutter */
+    bricks(P, 704, 252, 144, 52, UMBER, 71);
+    bricks(P, 848, 258, 144, 46, SOOT, 79);
+    P(847, 252, 2, 52, '#08070A');
+    cornice(P, 704, 252, 144, '#2A221E', '#3E342C', '#0A0806');
+    cornice(P, 848, 258, 144, '#1E1D27', '#302E3C', '#08080C');
+    win(P, 718, 258, 12, 12, 'dark', 41); win(P, 750, 258, 12, 12, 'low', 42);
+    win(P, 856, 264, 12, 12, 'dark', 43); win(P, 952, 264, 12, 12, 'cool', 44);
     for (i = 0; i < 2; i++) {
-      var fy = 4 + i * 20;
-      P(8, fy, 72, 2, '#07070A'); P(8, fy - 7, 72, 1, '#2E2C38');
-      for (x = 8; x < 80; x += 4) P(x, fy - 7, 1, 7, '#1C1B24');
+      var afy = 266 + i * 18;
+      P(712, afy, 72, 2, '#07070A'); P(712, afy - 7, 72, 1, '#2E2C38');
+      for (x = 712; x < 784; x += 4) P(x, afy - 7, 1, 7, '#1C1B24');
     }
-    for (i = 0; i < 14; i++) P(30 + i * 2, 6 + i, 3, 1, '#2E2C38');
-    /* laundry on the escape: three shirts and a sock */
-    P(12, -4, 60, 1, '#4A4858');
-    P(16, -3, 8, 7, '#5A4A6A'); P(15, -3, 10, 2, '#5A4A6A');
-    P(30, -3, 7, 9, '#6A4A4A'); P(44, -3, 9, 6, '#4A5A6A'); P(43, -3, 11, 2, '#4A5A6A'); P(60, -3, 3, 6, '#C8C0B0'); P(60, 2, 5, 2, '#C8C0B0');
-    /* NEU in spray paint, crossed out, and NEU again, worse */
-    graffiti(P, false);
-    /* AC unit dripping onto the ground (overlay drop) */
-    P(248, 18, 26, 14, '#07070A'); P(249, 19, 24, 12, '#3A3E4A'); P(249, 19, 24, 2, '#545A6A');
-    for (i = 0; i < 5; i++) P(252 + i * 4, 22, 2, 8, '#262A34');
-    P(261, 32, 1, 3, '#2A3A5A');
-    /* the back door and its bare bulb */
-    P(214, 18, 22, 30, '#07070A'); P(216, 20, 18, 28, '#2A2026'); P(217, 21, 16, 26, '#3A2C30');
-    P(218, 24, 12, 1, '#2A2026'); P(218, 36, 12, 1, '#2A2026'); P(230, 33, 2, 2, '#8A7A5A');
-    P(224, 10, 2, 5, '#1A1A22'); P(223, 15, 4, 3, '#FFE6A8'); P(224, 16, 2, 1, '#FFFFFF');
-    pool(P, 225, 22, 26, 18, '#FFD890', 0.06);
-    /* drainpipe */
-    P(160, -20, 4, 68, '#1A1A22'); P(161, -20, 1, 68, '#2E2E3A'); P(158, 10, 8, 2, '#121218'); P(158, 34, 8, 2, '#121218');
-    P(159, 44, 6, 4, '#1A1A22');
-
-    /* walls left and right, the near wall below */
-    sideWall(P, 0, 48, 96, 1); sideWall(P, 304, 48, 96, -1);
-    P(16, 48, 16, 0, '#000');
-    /* the alley floor: old setts, wet, with a gutter down the middle */
-    P(16, 48, 288, 96, '#16151D');
-    for (var j = 48; j < 144; j += 5) for (i = 16; i < 304; i += 7) {
-      var k = hash(i * 7 + j * 13 + 3), off = ((j / 5) & 1) ? 3 : 0;
-      P(i + off, j, 6, 4, k < 0.25 ? '#1A1922' : k > 0.8 ? '#221F2A' : '#1D1C26');
-      if (k > 0.94) P(i + off + 1, j, 4, 1, '#2A2834');
+    P(720, 256, 60, 1, '#4A4858');
+    P(724, 257, 8, 7, '#5A4A6A'); P(744, 257, 7, 9, '#6A4A4A'); P(764, 257, 9, 6, '#4A5A6A');
+    graffiti(P, false, 812, 264);
+    /* the AC unit over the puddle */
+    P(936, 270, 26, 14, '#07070A'); P(937, 271, 24, 12, '#3A3E4A'); P(937, 271, 24, 2, '#545A6A');
+    for (i = 0; i < 5; i++) P(940 + i * 4, 274, 2, 8, '#262A34');
+    /* the garage shutter (tile 52,17-18) */
+    P(822, 260, 44, 44, '#07070A');
+    for (j = 262; j < 302; j += 3) P(824, j, 40, 1, (j / 3) % 2 ? '#3A3E4E' : '#23242E');
+    P(822, 260, 44, 2, '#565A6E'); P(838, 284, 12, 3, '#14151C');
+    P(828, 254, 32, 6, '#8A7A4A');
+    for (i = 0; i < 5; i++) P(832 + i * 6, 256, 4, 2, '#241C10');
+    /* the alley floor */
+    P(720, 304, 256, 192, '#16151D');
+    for (j = 304; j < 496; j += 5) for (i = 720; i < 976; i += 7) {
+      var k2 = hash(i * 7 + j * 13 + 3), off2 = (((j / 5) | 0) & 1) ? 3 : 0;
+      P(i + off2, j, 6, 4, k2 < 0.25 ? '#1A1922' : k2 > 0.8 ? '#221F2A' : '#1D1C26');
+      if (k2 > 0.94) P(i + off2 + 1, j, 4, 1, '#2A2834');
     }
-    P(16, 103, 288, 2, '#0C0C12'); P(16, 102, 288, 1, '#22212C');
-    /* contact shadow under the back walls */
-    P.a(0.5); P(16, 48, 288, 5, '#050508'); P.a(0.25); P(16, 53, 288, 3, '#050508'); P.a(1);
-    /* puddle under the AC, a stain, the steam grate */
-    puddle(P, 262, 58, 9, 3, '#FFE6A8');
-    puddle(P, 120, 128, 12, 3, '#B892FF');
-    puddle(P, 40, 112, 6, 2, null);
-    P(140, 82, 16, 12, '#07070A');
-    for (i = 0; i < 16; i += 3) P(140 + i, 83, 2, 10, '#2A2834');
-    P(140, 82, 16, 1, '#3A3848');
-    /* a bootprint trail, and weeds where the wall meets the ground */
-    for (i = 0; i < 6; i++) { P.a(0.6); P(40 + i * 22, 92 + (i & 1) * 5, 3, 2, '#0E0D14'); P.a(1); }
-    for (i = 0; i < 12; i++) { x = 20 + ((hash(i * 9) * 280) | 0); P(x, 140, 1, 3, '#2E4A36'); P(x + 2, 141, 1, 2, '#3E5E46'); }
-    /* the near wall */
-    P(0, 144, W, 18, '#100F16');
-    for (i = 0; i < W; i += 16) { P(i, 146, 15, 7, hash(i + 3) > 0.5 ? '#24222E' : '#201E2A'); P(i, 146, 15, 1, '#32303E'); }
-    P(0, 144, W, 2, '#07070A');
-    for (i = 0; i < W; i += 10) P(i + ((hash(i) * 6) | 0), 153, 1, 3, '#2E4A36');
-    /* chain-link on the near wall */
-    for (i = 0; i < W; i += 4) { P(i, 140, 1, 1, '#3A3846'); P(i + 2, 139, 1, 1, '#3A3846'); }
-    P(0, 138, W, 1, '#2A2836');
-    /* D1's last lamp pool is cut at this clip; continue its stepped colour
-       in three fading bands so it decays across the seam instead of ending
-       square. Same palette, kerb and clip widths untouched. */
-    P.a(0.06); P(16, 55, 2, 14, '#FFB45E');
-    P.a(0.035); P(18, 57, 2, 10, '#FFB45E');
-    P.a(0.018); P(20, 60, 2, 4, '#FFB45E');
-    P.a(1);
-  }
-  function graffiti(P, glow) {
-    var c1 = glow ? '#E8D8FF' : '#6A4A9A', c2 = glow ? '#9AF2E4' : '#2E6A64';
-    /* N E U, 5-px tall, chunky */
-    var L = ['10001', '11001', '10101', '10011', '10001'], Em = ['11111', '10000', '11110', '10000', '11111'], U = ['10001', '10001', '10001', '10001', '01110'];
-    var gl = [L, Em, U], gi, r, c, ox = 104, oy = 22;
-    for (gi = 0; gi < 3; gi++) for (r = 0; r < 5; r++) for (c = 0; c < 5; c++)
-      if (gl[gi][r].charAt(c) === '1') P(ox + gi * 12 + c * 2, oy + r * 2, 2, 2, c1);
-    /* the cross-out */
-    for (c = 0; c < 34; c++) P(ox - 2 + c, oy + 4 + ((c / 6) | 0) % 2, 1, 1, '#9A2A3A');
-    /* again, worse: lower, wobbling, teal */
-    for (gi = 0; gi < 3; gi++) for (r = 0; r < 5; r++) for (c = 0; c < 5; c++)
-      if (gl[gi][r].charAt(c) === '1') P(ox + 4 + gi * 11 + c * 2 + ((r + gi) & 1), oy + 13 + r + ((gi * 3 + c) % 3 === 0 ? 1 : 0), 2, 1, c2);
-  }
-  function graffitiGlow() {
-    return bake('graffiti-glow', 60, 40, -96, -18, function (P) {
-      P.a(0.16);
-      P(-4, -2, 52, 16, '#B892FF');
-      P.a(1);
-      graffiti(P, true);
-    });
-  }
+    P(720, 399, 256, 2, '#0C0C12'); P(720, 398, 256, 1, '#22212C');
+    puddle(P, 950, 314, 9, 3, '#FFE6A8');
+    puddle(P, 764, 424, 12, 3, '#B892FF');
+    puddle(P, 744, 400, 6, 2, null);
+    P(820, 380, 16, 12, '#07070A');
+    for (i = 0; i < 16; i += 3) P(820 + i, 381, 2, 10, '#2A2834');
+    P(820, 380, 16, 1, '#3A3848');
 
-  /* ═══ D3 — the square ═════════════════════════════════════════════ */
-  var D3_LAMPS = [[3, 3], [21, 3], [3, 11], [21, 11]];
-  function paintD3(P) {
-    var W = 400, i, x, j;
-    /* north: the old hall, a clock in its gable */
-    bricks(P, 0, -8, 136, 56, SLATE, 91);
-    bricks(P, 264, -8, 136, 56, SLATE, 97);
-    cornice(P, 0, -8, 136, '#2C3448', '#46506A', '#0A0C14');
-    cornice(P, 264, -8, 136, '#2C3448', '#46506A', '#0A0C14');
-    /* the tower */
-    P(136, -36, 128, 84, '#1C1A26');
-    bricks(P, 140, -30, 120, 78, { m: '#12111A', b: '#262434', d: '#201E2C', l: '#302E40' }, 101);
-    P(136, -36, 128, 4, '#3C3A4E'); P(136, -36, 128, 1, '#56546A');
-    P(136, -32, 4, 80, '#2E2C3C'); P(260, -32, 4, 80, '#2E2C3C');
-    /* clock face (hands live in the overlay) */
-    /* the gable: a stepped pediment over the clock */
-    for (i = 0; i < 10; i++) P(160 + i * 4, -26 + (9 - i) * 2 + 4, 80 - i * 8, 2, i & 1 ? '#2E2C3C' : '#3A384A');
-    fillEll(P, 200, 4, 15, 15, '#0A0910');
-    fillEll(P, 200, 4, 14, 14, '#5A5468');
-    fillEll(P, 200, 4, 13, 13, '#2A2632');
-    fillEll(P, 200, 4, 12, 12, '#D8D0BC');
-    fillEll(P, 200, 5, 11, 11, '#CFC6B0');
+    /* the square: flags, the hall frontage, your house door */
+    P(1008, 304, 368, 208, '#22212C');
+    for (j = 304; j < 512; j += 12) for (i = 1008; i < 1376; i += 16) {
+      var off3 = (((j / 12) | 0) & 1) ? 8 : 0, k3 = hash(i * 3 + j * 11 + 5);
+      P(i + off3 - 8, j, 15, 11, k3 < 0.2 ? '#1E1D28' : k3 > 0.85 ? '#2A2836' : '#24232F');
+      P(i + off3 - 8, j, 15, 1, '#2C2B38');
+    }
+    /* hall + tower (centre x 1192 = tile 74) */
+    bricks(P, 992, 244, 400, 60, SLATE, 91);
+    cornice(P, 992, 244, 400, '#2C3448', '#46506A', '#0A0C14');
+    P(1152, 220, 80, 84, '#1C1A26');
+    bricks(P, 1156, 224, 72, 80, { m: '#12111A', b: '#262434', d: '#201E2C', l: '#302E40' }, 101);
+    P(1152, 220, 80, 4, '#3C3A4E'); P(1152, 220, 80, 1, '#56546A');
+    P(1152, 224, 4, 80, '#2E2C3C'); P(1228, 224, 4, 80, '#2E2C3C');
+    for (i = 0; i < 6; i++) P(1172 + i * 3, 232 + (5 - i) * 2, 40 - i * 6, 2, i & 1 ? '#2E2C3C' : '#3A384A');
+    fillEll(P, 1192, 260, 15, 15, '#0A0910');
+    fillEll(P, 1192, 260, 14, 14, '#5A5468');
+    fillEll(P, 1192, 260, 13, 13, '#2A2632');
+    fillEll(P, 1192, 260, 12, 12, '#D8D0BC');
+    fillEll(P, 1192, 261, 11, 11, '#CFC6B0');
     for (i = 0; i < 12; i++) {
-      var a = i / 12 * Math.PI * 2;
-      P(200 + Math.round(Math.cos(a) * 10), 4 + Math.round(Math.sin(a) * 10), 1, i % 3 ? 1 : 2, '#2A2632');
+      var ca = i / 12 * Math.PI * 2;
+      P(1192 + Math.round(Math.cos(ca) * 10), 260 + Math.round(Math.sin(ca) * 10), 1, i % 3 ? 1 : 2, '#2A2632');
     }
-    /* the hall's doors, shut, and banners */
-    P(180, 24, 40, 24, '#07070C'); P(182, 26, 36, 22, '#2A2030');
-    P(184, 22, 32, 2, '#07070C'); P(186, 20, 28, 2, '#07070C');
-    P(199, 24, 2, 24, '#14101A');
-    for (j = 30; j < 48; j += 6) { P(185, j, 12, 1, '#3A2E40'); P(203, j, 12, 1, '#3A2E40'); }
-    P(195, 36, 2, 2, '#C8A04A'); P(203, 36, 2, 2, '#C8A04A');
-    P(176, 46, 48, 2, '#3E3C4E'); P(172, 47, 56, 1, '#2A2836');
-    P(150, 6, 10, 26, '#5A2440'); P(150, 6, 10, 2, '#7A3458'); P(152, 30, 6, 4, '#5A2440'); P(154, 12, 2, 10, '#C8A04A');
-    P(240, 6, 10, 26, '#5A2440'); P(240, 6, 10, 2, '#7A3458'); P(242, 30, 6, 4, '#5A2440'); P(244, 12, 2, 10, '#C8A04A');
-    /* windows either side */
-    for (i = 0; i < 4; i++) {
-      win(P, 12 + i * 32, 4, 12, 16, i === 1 ? 'warm' : 'dark', 30 + i);
-      win(P, 276 + i * 32, 4, 12, 16, i === 2 ? 'warm' : 'dark', 40 + i);
-    }
-    for (i = 0; i < 3; i++) {
-      P(20 + i * 40, 30, 20, 18, '#07070C'); P(22 + i * 40, 32, 16, 16, '#1A1A26');
-      P(284 + i * 40, 30, 20, 18, '#07070C'); P(286 + i * 40, 32, 16, 16, '#1A1A26');
-    }
-    /* walls: the west (a gate in it), the east is the edge: a balustrade */
-    sideWall(P, 0, 48, 160, 1);
-    /* the plaza: big pale flags in a radial-ish pattern */
-    P(16, 48, 368, 160, '#22212C');
-    for (j = 48; j < 208; j += 12) for (i = 16; i < 384; i += 16) {
-      var off = ((j / 12) & 1) ? 8 : 0, k = hash(i * 3 + j * 11 + 5);
-      P(i + off - 8, j, 15, 11, k < 0.2 ? '#1E1D28' : k > 0.85 ? '#2A2836' : '#24232F');
-      P(i + off - 8, j, 15, 1, '#2C2B38');
-    }
-    /* the ring of darker setts around the fountain, and the spokes */
+    /* the hall's own doors, painted shut, decor only */
+    P(1172, 276, 40, 28, '#07070C'); P(1174, 278, 36, 26, '#2A2030');
+    P(1191, 278, 2, 26, '#14101A');
+    P(1186, 292, 2, 2, '#C8A04A'); P(1196, 292, 2, 2, '#C8A04A');
+    P(1168, 302, 48, 2, '#3E3C4E');
+    P(1140, 252, 10, 26, '#5A2440'); P(1140, 252, 10, 2, '#7A3458'); P(1142, 260, 2, 10, '#C8A04A');
+    P(1250, 252, 10, 26, '#5A2440'); P(1250, 252, 10, 2, '#7A3458'); P(1252, 260, 2, 10, '#C8A04A');
+    win(P, 1096, 254, 12, 16, 'warm', 51); win(P, 1116, 254, 12, 16, 'dark', 52);
+    win(P, 1272, 254, 12, 16, 'dark', 53); win(P, 1292, 254, 12, 16, 'warm', 54);
+    win(P, 1312, 254, 12, 16, 'dark', 55);
+    /* your house: plum frontage, tile 66 door in the west segment */
+    bricks(P, 992, 248, 96, 56, PLUM, 97);
+    cornice(P, 992, 248, 96, '#3A2C3A', '#544258', '#0C0910');
+    win(P, 1012, 256, 14, 14, 'warm', 7);
+    P(1054, 268, 20, 36, '#07070C'); P(1056, 270, 16, 34, '#2E2432');
+    P(1057, 271, 6, 32, '#241A28'); P(1065, 271, 6, 32, '#241A28');
+    P(1067, 288, 2, 2, '#C8A04A');
+    P(1052, 302, 24, 2, '#3E3C4E');
+    P(1058, 262, 2, 2, '#C8A04A'); P(1061, 262, 3, 1, '#C8A04A');
+    /* the fountain's ring of darker setts and spokes */
     for (i = 0; i < 4; i++) {
       var rr = 58 + i * 2;
       P.a(0.6 - i * 0.12);
       for (j = 0; j < 220; j++) {
         var an = j / 220 * Math.PI * 2;
-        P(200 + Math.round(Math.cos(an) * rr), 116 + Math.round(Math.sin(an) * rr * 0.62), 2, 1, '#16151E');
+        P(1192 + Math.round(Math.cos(an) * rr), 392 + Math.round(Math.sin(an) * rr * 0.62), 2, 1, '#16151E');
       }
     }
     P.a(1);
-    for (i = 0; i < 4; i++) {
-      var sx = i < 2 ? 200 : (i === 2 ? 40 : 360), sy = i === 0 ? 50 : (i === 1 ? 152 : 116);
-      if (i < 2) for (j = 0; j < 36; j += 3) P(sx - 1, sy + (i ? j : j), 2, 2, '#1A1924');
-      else for (j = 0; j < 90; j += 4) P(i === 2 ? 40 + j : 270 + j, 116, 2, 1, '#1A1924');
-    }
-    P(16, 48, 368, 1, '#07070C');
-    P.a(0.5); P(16, 48, 368, 5, '#050508'); P.a(1);
-    /* leaves blown into the corners */
-    for (i = 0; i < 30; i++) {
-      x = 20 + ((hash(i * 7 + 1) * 360) | 0); j = 52 + ((hash(i * 11 + 2) * 150) | 0);
-      if (Math.abs(x - 200) < 56 && Math.abs(j - 116) < 40) continue;
-      P(x, j, 2, 1, i % 3 ? '#5A3A2A' : '#7A5A2E');
-    }
-    /* the east edge: a balustrade over the drop, the rest of the city far below */
-    P(384, 48, 16, 160, '#16151E');
-    P(384, 48, 3, 160, '#3E3C4E'); P(384, 48, 1, 160, '#56546A');
-    for (j = 52; j < 206; j += 8) { P(388, j, 6, 6, '#2E2C3A'); P(388, j, 6, 1, '#4A485A'); P(389, j + 5, 4, 2, '#0C0C12'); }
-    P(394, 48, 2, 160, '#2A2836');
-    P(400, -8, 40, 240, '#04050A');
-    for (i = 0; i < 26; i++) {
-      x = 404 + ((hash(i * 13 + 4) * 32) | 0); j = 60 + ((hash(i * 17 + 9) * 150) | 0);
-      P(x, j, 1, 1, i % 4 ? '#3A3A5A' : '#8A7A50');
-    }
-    /* south: a low hedge on a stone kerb */
-    P(0, 208, W, 16, '#121119');
-    P(0, 206, 384, 4, '#3A3848'); P(0, 206, 384, 1, '#4E4C5E');
-    for (i = 0; i < 384; i += 6) { P(i, 196 + ((hash(i) * 3) | 0), 7, 11, '#1C2E24'); P(i + 1, 197 + ((hash(i + 1) * 3) | 0), 3, 2, '#2E4A36'); }
-    P(0, 205, 384, 1, '#0E1610');
-    /* light on the stones */
-    for (i = 0; i < D3_LAMPS.length; i++) pool(P, D3_LAMPS[i][0] * 16 + 8, (D3_LAMPS[i][1] + 1) * 16 - 2, 34, 15, '#FFB45E', 0.07);
-    pool(P, 200, 128, 70, 34, '#9FB8FF', 0.03);
-    /* the chalk circle: drawn by someone in a hurry */
-    chalk(P);
-  }
-  var CHALK = { x: 200, y: 188 };
-  function chalk(P) {
-    var cx = CHALK.x, cy = CHALK.y, i;
-    P.a(0.75);
+    for (j = 0; j < 36; j += 3) { P(1191, 340 + j, 2, 2, '#1A1924'); P(1191, 444 - j, 2, 2, '#1A1924'); }
+    for (j = 0; j < 90; j += 4) { P(1024 + j, 391, 2, 1, '#1A1924'); P(1270 + j, 391, 2, 1, '#1A1924'); }
+    /* east balustrade over the drop; the city far below in the margin */
+    P(1376, 304, 16, 208, '#16151E');
+    P(1376, 304, 3, 208, '#3E3C4E'); P(1376, 304, 1, 208, '#56546A');
+    for (j = 308; j < 508; j += 8) { P(1380, j, 6, 6, '#2E2C3A'); P(1380, j, 6, 1, '#4A485A'); P(1381, j + 5, 4, 2, '#0C0C12'); }
+    P(1388, 304, 2, 208, '#2A2836');
+    P(1408, 300, 40, 250, '#04050A');
+    /* south hedge (tiles 32-33), gap at the station steps x 72-73 */
+    P(992, 512, 160, 32, '#121119'); P(1184, 512, 208, 32, '#121119');
+    P(992, 510, 160, 3, '#3A3848'); P(992, 510, 160, 1, '#4E4C5E');
+    P(1184, 510, 208, 3, '#3A3848'); P(1184, 510, 208, 1, '#4E4C5E');
     for (i = 0; i < 64; i++) {
-      if (i > 54 && i < 58) continue;              /* where it was not closed */
-      var a = i / 64 * Math.PI * 2, r = 17 + (hash(i) > 0.8 ? 1 : 0);
-      P(cx + Math.round(Math.cos(a) * r), cy + Math.round(Math.sin(a) * r * 0.55), 1, 1, '#D8D0E0');
+      x = 996 + i * 6;
+      if (x > 1148 && x < 1188) continue;
+      P(x, 498 + ((hash(i) * 3) | 0), 7, 13, '#1C2E24'); P(x + 1, 501 + ((hash(i + 1) * 3) | 0), 3, 2, '#2E4A36');
     }
-    for (i = 0; i < 40; i++) {
-      var b = i / 40 * Math.PI * 2;
-      P(cx + Math.round(Math.cos(b) * 12), cy + Math.round(Math.sin(b) * 12 * 0.55), 1, 1, '#B8B0C8');
-    }
-    /* a crude potion, the circle's request */
-    P(cx - 1, cy - 4, 3, 1, '#D8D0E0'); P(cx - 1, cy - 3, 1, 2, '#D8D0E0'); P(cx + 1, cy - 3, 1, 2, '#D8D0E0');
-    P(cx - 3, cy - 1, 1, 3, '#D8D0E0'); P(cx + 3, cy - 1, 1, 3, '#D8D0E0'); P(cx - 2, cy + 2, 5, 1, '#D8D0E0'); P(cx - 2, cy - 1, 1, 1, '#D8D0E0'); P(cx + 2, cy - 1, 1, 1, '#D8D0E0');
-    /* hurried arrows pointing in */
-    P(cx - 26, cy, 5, 1, '#C8C0D8'); P(cx - 23, cy - 1, 1, 1, '#C8C0D8'); P(cx - 23, cy + 1, 1, 1, '#C8C0D8');
-    P(cx + 22, cy, 5, 1, '#C8C0D8'); P(cx + 23, cy - 1, 1, 1, '#C8C0D8'); P(cx + 23, cy + 1, 1, 1, '#C8C0D8');
-    /* the chalk itself, dropped */
-    P(cx + 30, cy + 6, 3, 1, '#E8E0F0');
+    /* contact shadows under the north bands */
+    P.a(0.5);
+    P(16, 48, 384, 5, '#050508'); P(432, 48, 384, 5, '#050508');
+    P(848, 48, 256, 5, '#050508'); P(1008, 304, 368, 5, '#050508');
+    P(720, 304, 256, 5, '#050508');
     P.a(1);
-  }
-
-  /* a painter shifted by (dx, dy) that only paints world x0..x1 */
-  function clipTo(P, dx, dy, x0, x1) {
-    var C: any = function (x, y, w, h, col) {
-      var a = Math.max(x0, Math.round(x) + dx), b = Math.min(x1, Math.round(x) + dx + Math.round(w));
-      if (b > a) P(a, y + dy, b - a, h, col);
-    };
-    C.a = P.a;
-    return C;
-  }
-  function paintCity(P) {
-    paintD1(clipTo(P, 0, 16, 0, 400));
-    paintD2(clipTo(P, 384, 32, 400, 688));
-    paintD3(clipTo(P, 672, 0, 688, 1072));
-    /* feather the alley-square seam: each clip ends at x=688 in its own
-       ground tone, so wash a stepped alpha band across the join instead */
-    for (var fi = 0; fi < 16; fi++) {
-      var fa = 0.5 * (1 - Math.abs(658 + fi * 4 - 688) / 34);
-      if (fa <= 0) continue;
-      P.a(fa);
-      P(656 + fi * 4, -16, 4, 240, fi < 8 ? '#22212C' : '#16151D');
-    }
+    /* worn mouths where the walk goes through */
+    P.a(0.35); P(400, 112, 32, 32, '#0A0A10'); P(816, 112, 32, 32, '#0A0A10');
+    P(1104, 112, 32, 32, '#0A0A10'); P(576, 240, 32, 32, '#0A0A10');
+    P(1104, 240, 32, 32, '#0A0A10'); P(1152, 512, 32, 48, '#23222C');
+    P(272, 352, 32, 32, '#0A0A10'); P(688, 352, 32, 32, '#0A0A10');
+    P(976, 368, 32, 32, '#0A0A10'); P(80, 496, 32, 32, '#0A0A10');
+    P(800, 496, 32, 32, '#0A0A10'); P(480, 608, 32, 32, '#0A0A10');
+    P(976, 608, 32, 32, '#0A0A10'); P(576, 496, 32, 32, '#0A0A10');
     P.a(1);
-    /* worn main line through the alley-square mouth (rows 6-8): the route
-       reads by wear + width, not by a gate — darker setts on the alley side
-       bleeding into paler square flags, feathered at both ends */
-    for (var wi = 0; wi < 16; wi++) {
-      var wa = 0.45 * (1 - Math.abs(656 + wi * 4 - 688) / 36);
-      if (wa <= 0) continue;
-      P.a(wa);
-      P(656 + wi * 4, 100, 4, 40, wi < 8 ? '#17161F' : '#23222C');
+
+    /* the south lane, the yard, the station */
+    slabs(P, 16, 512, 464, 224, 61);
+    P.a(0.35); P(16, 512, 464, 224, '#14121A'); P.a(1);
+    P(16, 602, 464, 2, '#3E3C50'); P(16, 640, 464, 2, '#3E3C50');
+    asphalt(P, 16, 604, 464, 36, 63);
+    for (x = 40; x < 470; x += 48) P(x, 621, 14, 2, hash(x) > 0.3 ? '#6A6452' : '#3E3A30');
+    for (i = 0; i < 10; i++) {
+      P.a(0.3); fillEll(P, 40 + ((hash(i * 7) * 420) | 0), 540 + ((hash(i * 11) * 180) | 0), 16, 5, '#0D0C12'); P.a(1);
     }
+    P(512, 512, 480, 224, '#1A1820');
+    slabs(P, 512, 512, 480, 224, 71);
+    P.a(0.3); P(512, 512, 480, 224, '#120F18'); P.a(1);
+    P.a(0.35); fillEll(P, 720, 640, 10, 3, '#0D0C12'); fillEll(P, 880, 690, 8, 3, '#0D0C12'); P.a(1);
+    slabs(P, 1008, 560, 368, 192, 81);
+    for (j = 512; j < 560; j += 4) P(1152, j, 32, 1, '#2A2836');
+    P.a(0.5);
+    for (x = 1024; x < 1360; x += 24) P(x, 730, 12, 3, '#8A7A3A');
     P.a(1);
-    /* the alley's south wall, under its last two rows (the street has its parapet) */
-    P(400, 192, 288, 32, '#0C0C0E');
+    /* the station arch in the south wall */
+    P(1160, 722, 64, 30, '#07070C'); P(1164, 726, 56, 26, '#14121E');
+    P(1180, 734, 24, 18, '#06060C');
+    P(1156, 714, 72, 8, '#241A28'); P(1156, 714, 72, 1, '#5A4660');
+    for (i = 0; i < 5; i++) P(1164 + i * 13, 718, 7, 2, '#C8A04A');
 
-    /* The end tenement turns toward the alley. Carry its roof and footing
-       around the corner to the lower cornice and deeper wall base. */
-    for (i = 0; i < 8; i++) {
-      var x = 400 + i * 2, roof = -10 + i * 3, foot = 64 + i * 2;
-      P(x, roof, 2, foot - roof, '#191820');
-      P(x, roof, 2, 2, '#393542');
-      P(x, roof + 3, 2, 2, '#0D0C12');
-      for (var y = 0; y < 64; y += 8) {
-        if (y + i * 2 >= roof + 5) P(x, y + i * 2, 2, 1, '#25232B');
-      }
-      P(x, foot, 2, 2, '#09090E');
-    }
-    P(399, -10, 1, 74, '#38343E');
-
-    /* No gatepost at the street-alley mouth: the opening runs rows 7-9
-       and the paving simply fans across it into the setts, with a drain
-       crossing in the direction of travel. */
-    for (var i = 0; i < 11; i++) {
-      var lip = 391 + (i % 3) * 2, row = 116 + i * 4;
-      P(lip, row, 421 - lip, 4, '#1C1B24');
-      for (var stone = lip; stone < 421; stone += 8) {
-        P(stone, row, 6, 3, i % 2 ? '#292731' : '#302D35');
-      }
-    }
-    P(392, 135, 33, 1, '#101016');
-    P(395, 134, 16, 1, '#4C4746');
-    P(411, 134, 13, 1, '#302E38');
-
-    /* The alley fence stands above the canal parapet. Turn the coping
-       back in three ledges and tie the south jamb into both walls. */
-    for (i = 0; i < 4; i++) {
-      var cap = 204 - i * 10;
-      P(397 + i * 5, cap, 5, 12, '#22202B');
-      P(397 + i * 5, cap, 5, 2, '#46414F');
-      P(397 + i * 5, cap + 10, 5, 2, '#100F16');
-    }
+    /* wet light: pools under every lamp, puddles where they belong */
+    for (i = 0; i < LAMPS_XY.length; i++)
+      pool(P, LAMPS_XY[i][0] * 16 + 8, (LAMPS_XY[i][1] + 1) * 16 - 2, 30, 13, '#FFB45E', 0.07);
+    pool(P, 616, 114, 46, 12, '#FF8AD8', 0.06);
+    pool(P, 1192, 404, 70, 34, '#9FB8FF', 0.03);
+    puddle(P, 172, 133, 9, 3, '#FF8AD8');
+    puddle(P, 332, 104, 7, 2, '#FFC878');
+    puddle(P, 40, 190, 6, 2, null);
+    puddle(P, 120, 180, 5, 2, null);
+    puddle(P, 360, 504, 8, 2, '#7A9FD8');
+    puddle(P, 200, 640, 9, 3, '#FFC878');
+    puddle(P, 700, 700, 10, 3, null);
+    puddle(P, 1100, 680, 8, 2, '#B8C8E8');
+    /* the chalk circle */
+    chalk(P);
   }
 
   var ROOMS: any = {
-    d_city: { w: 67, h: 14, paint: paintCity }
+    d_city: { w: 88, h: 48, paint: paintCity }
   };
   function roomArt(id) {
     var r = ROOMS[id];
     if (!r) return null;
     return bake('room:' + id, r.w * T + PAD * 2, r.h * T + PAD * 2, PAD, PAD, r.paint);
   }
+
 
   /* ── room overlays: the few pixels that move ───────────────────── */
 
@@ -704,44 +682,18 @@
   }
 
   var ANIM: any = {
-    d1_street: function (g, now, S, ox, oy) {
+    d_city: function (g, now, S, ox, oy) {
       var mv = !still();
-      /* the neon: lit, with one short stutter every few seconds */
+      /* the neon over the main dealer's stall: lit, one short stutter */
       var off = mv && ((now % 6400) < 140 || ((now + 900) % 11300) < 90);
-      if (!off) blit(g, neonOn(), ox + 156 * S, oy + 5 * S, S);
-      /* the TV upstairs at C */
-      if (mv) { var tv = ((now / 520) | 0) % 4; Q(255, 3, 12, 6, tv === 1 ? '#5A86C8' : tv === 3 ? '#2E4A7A' : '#46689E'); }
-      if (!mv) return;
-      steam(88, 116, now, 4);
-      ripple(172, 133, now, 1300, 0); ripple(332, 104, now, 1700, 0.4);
-      ripple(40, 160, now, 1500, 0.7); ripple(120, 126, now, 1900, 0.2);
-      /* the canal moves */
-      for (var i = 0; i < 6; i++) {
-        var x = ((hash(i) * 416 + now / (60 + i * 9)) % 430) - 8;
-        QG.globalAlpha = 0.5; Q(x, 212 + i * 4, 6, 1, '#2A3A62');
-      }
-      QG.globalAlpha = 1;
-    },
-    d2_alley: function (g, now, S, ox, oy) {
-      var mv = !still();
-      /* the graffiti hums: a slow breathe, never a strobe */
-      g.globalAlpha = mv ? 0.55 + 0.45 * (0.5 + 0.5 * Math.sin(now / 1400)) : 1;
-      blit(g, graffitiGlow(), ox + 0, oy + 0, S);
-      g.globalAlpha = 1;
-      if (!mv) return;
-      /* the drip */
-      var t = (now % 1700) / 1700;
-      if (t < 0.5) Q(261, 35 + Math.round(t * 2 * 21), 1, 2, '#8AA8E0');
-      else ripple(262, 58, now, 1700, 0.5);
-      steam(148, 86, now, 5);
-      ripple(120, 128, now, 2100, 0.3);
-    },
-    d3_square: function (g, now, S) {
-      /* the clock keeps the real time; the one thing in the city that is right */
+      if (!off) blit(g, neonOn(), ox + 606 * S, oy + 5 * S, S);
+      /* the cafe TV upstairs, flickering */
+      if (mv) { var tv = ((now / 520) | 0) % 4; Q(989, 3, 12, 12, tv === 1 ? '#5A86C8' : tv === 3 ? '#2E4A7A' : '#46689E'); }
+      /* the hall clock keeps the real time; the one thing here that is right */
       var d = new Date(), m = d.getMinutes() + d.getSeconds() / 60, h = (d.getHours() % 12) + m / 60;
-      hand(200, 4, h / 12 * Math.PI * 2 - Math.PI / 2, 6, '#1A1620');
-      hand(200, 4, m / 60 * Math.PI * 2 - Math.PI / 2, 9, '#1A1620');
-      Q(200, 4, 1, 1, '#C8A04A');
+      hand(1192, 260, h / 12 * Math.PI * 2 - Math.PI / 2, 6, '#1A1620');
+      hand(1192, 260, m / 60 * Math.PI * 2 - Math.PI / 2, 9, '#1A1620');
+      Q(1192, 260, 1, 1, '#C8A04A');
       /* the chalk circle wakes when you are carrying what it wants */
       if (has('recall')) {
         var k = still() ? 1 : 0.5 + 0.5 * Math.sin(now / 600);
@@ -753,27 +705,38 @@
         }
         QG.globalAlpha = 1;
       }
-      if (still()) return;
-      /* the city far below the balustrade, twinkling slowly */
-      for (var j = 0; j < 6; j++) {
-        var on = ((now / 1300 + j * 0.37) % 1) < 0.5;
-        if (on) Q(406 + ((hash(j * 5) * 28) | 0), 70 + ((hash(j * 9) * 130) | 0), 1, 1, '#FFD890');
+      if (!mv) return;
+      /* the graffiti hums: a slow breathe */
+      g.globalAlpha = 0.55 + 0.45 * (0.5 + 0.5 * Math.sin(now / 1400));
+      blit(g, graffitiGlow(), ox + 812 * S, oy + 262 * S, S);
+      g.globalAlpha = 1;
+      /* steam: the street manhole, the alley grate, the station vent */
+      steam(88, 120, now, 4);
+      steam(828, 386, now, 4);
+      steam(1072, 700, now, 3);
+      /* puddle rings */
+      ripple(172, 133, now, 1300, 0); ripple(332, 104, now, 1700, 0.4);
+      ripple(40, 190, now, 1500, 0.7); ripple(120, 180, now, 1900, 0.2);
+      ripple(950, 314, now, 1700, 0.5);
+      /* the canal moves */
+      for (var ci = 0; ci < 6; ci++) {
+        var cx2 = ((hash(ci) * 340 + now / (60 + ci * 9)) % 350) + 304;
+        QG.globalAlpha = 0.5; Q(cx2, 470 + ci * 4, 6, 1, '#2A4A7A');
+      }
+      QG.globalAlpha = 1;
+      /* the AC drip */
+      var t = (now % 1700) / 1700;
+      if (t < 0.5) Q(949, 284 + Math.round(t * 2 * 24), 1, 2, '#8AA8E0');
+      /* the city far below the balustrade and the roof court, twinkling */
+      for (var cw = 0; cw < 8; cw++) {
+        var on = ((now / 1300 + cw * 0.37) % 1) < 0.5;
+        if (on) Q(1412 + ((hash(cw * 5) * 30) | 0), 60 + ((hash(cw * 9) * 420) | 0), 1, 1, '#FFD890');
       }
       /* a leaf crossing the square */
       var lt = (now % 14000) / 14000;
-      if (lt < 0.4) Q(20 + lt / 0.4 * 360, 160 + Math.sin(lt * 30) * 6, 2, 1, '#7A5A2E');
+      if (lt < 0.4) Q(1020 + lt / 0.4 * 340, 470 + Math.sin(lt * 30) * 6, 2, 1, '#7A5A2E');
     }
   };
-  /* d_city: each street's overlays, moved to its place in the room */
-  ANIM.d_city = function (g, now, S, ox, oy) {
-    var parts: any = [['d1_street', 0, 16], ['d2_alley', 384, 32], ['d3_square', 672, 0]];
-    for (var i = 0; i < parts.length; i++) {
-      var sx = ox + parts[i][1] * S, sy = oy + parts[i][2] * S;
-      qset(g, sx, sy, S);
-      ANIM[parts[i][0]](g, now, S, sx, sy);
-    }
-  };
-
   KK.kind('cityfloor', {
     interactive: function () { return false; },
     floor: true,
@@ -1031,6 +994,7 @@
         var ta = i / 70 * Math.PI * 2;
         P(Math.round(Math.cos(ta) * 30), -31 + Math.round(Math.sin(ta) * 14), 1, 1, i % 4 ? '#3A3846' : '#2E4A36');
       }
+      P.a(0.55); fillEll(P, 0, -32, 26, 12, '#1E3A5E'); P.a(1);
       for (i = 0; i < 10; i++) P(18 + i, -38 + ((i * 7) % 3) + (i >> 1), 1, 1, '#0E0D14');
       for (i = 0; i < 18; i++) P(-26 + ((hash(i * 3) * 52) | 0), -44 + ((hash(i * 7) * 22) | 0), 2, 1, i % 3 ? '#4A3424' : '#6A4A2A');
       /* the upper bowl, on the pedestal, also dry */
@@ -1054,7 +1018,20 @@
       P(-6, -12, 12, 5, '#07070C'); P(-5, -11, 10, 3, '#8A7A4A'); P(-4, -10, 8, 1, '#C8A04A');
       /* a single coin, which is the whole of the wishing */
       P(12, -40, 2, 1, '#C8A04A');
-    }, light: function () { return null; } },
+    }, light: function () { return null; },
+      anim: function (e, now) {
+      /* a slow drip off the statue, and a sheen that moves. the
+         fountain is not dry any more; it is just shy. */
+      if (still()) return;
+      var dt = (now % 900) / 900;
+      if (dt < 0.5) Q(0, -52 + Math.round(dt * 2 * 14), 1, 2, '#9FC4EE');
+      for (var i = 0; i < 3; i++) {
+        var t = ((now / 1400 + i / 3) % 1);
+        QG.globalAlpha = 0.7 * (1 - t);
+        Q(-20 + ((t * 40) | 0), -40 + ((i * 5) % 4), 3, 1, '#9FC4EE');
+      }
+      QG.globalAlpha = 1;
+    } },
     tree: { w: 44, h: 66, ax: 22, ay: 62, paint: function (P) {
       P.a(0.45); fillEll(P, 0, -1, 12, 3, '#000000'); P.a(1);
       P(-8, -8, 16, 8, '#07070C'); P(-7, -7, 14, 6, '#3A3848'); P(-7, -7, 14, 1, '#56546A');
