@@ -53,27 +53,28 @@
   var wtimes = [], whead = 0, wn = 0;
 
   /* THE PACE CAP — why draws skip frames on fast panels.
-     Everything on screen advances at 60 Hz (the engine's fixed step)
-     or on a dt. On a 240 Hz panel an uncapped draw of that state runs
-     four times between two logic steps — four full redraws of the
-     same pixels — and the budget there (4.16 ms per vsync) is smaller
-     than one arena draw (~9 ms), so the browser misses vsyncs at
-     random: the stutter, on a core pinned at 100%+. Rendering at most
-     twice per 60 Hz step (8.33 ms, an integer divisor of 240/144)
-     halves the work and puts the misses back on the even grid. A 60 Hz
-     panel clears PACE every frame and never notices.
+     Everything on screen advances at 60 Hz (the engine's fixed step,
+     the bosses' dt cap) and every draw rebuilds the whole Pixi tree.
+     On a 240 Hz panel an uncapped draw runs four times between two
+     logic steps — four full rebuilds for one step of new state, and
+     the budget there (4.16 ms per vsync) is smaller than one arena
+     draw (~9 ms), so the browser misses vsyncs at random: the stutter,
+     on a core pinned at 100%+. PACE holds rebuilds to the 60 Hz sim
+     rate: one redraw per step, on every panel at 60 Hz or faster.
+     Simulation is untouched — the engine still steps at 60 Hz and the
+     dt scenes still advance their clock on drawn frames only, so no
+     input or game time is dropped, only redundant rebuilds. A 60 Hz
+     panel clears PACE every frame and sees no change at all; faster
+     panels lose only the between-step interpolation draws, which the
+     pixel-rounded camera mostly painted identically anyway.
 
-     THE SLACK. rAF timestamps are coarsened to 0.1 ms, so some of the
-     8.33 ms gaps on a 120 Hz panel read 8.3, fall short of PACE by a
-     hair, and are skipped at random: the 60-120 fps stutter. One
-     millisecond of slack keeps a 120 Hz panel on every vsync and a
-     240 Hz one on every other one; 60, 144 and 165 Hz land where they
-     did. */
-  /* No artificial 120 Hz cap: render follows the display's rAF cadence.
-     Simulation stays on its fixed 60 Hz step (engine STEP, boss dt cap);
-     paced() only dedupes multiple callers sharing one vsync timestamp. */
-  var PACE = 0;
-  var SLACK = 0;
+     THE SLACK. rAF timestamps are coarsened to 0.1 ms, so some 16.7 ms
+     gaps on a 60 Hz panel read 16.6, fall short of PACE by a hair, and
+     would be skipped at random: the 30-60 fps stutter. One millisecond
+     of slack keeps a 60 Hz panel on every vsync, a 120 Hz one on every
+     other vsync and a 240 Hz one on every fourth. */
+  var PACE = 1000 / 60;
+  var SLACK = 1;
   var pacedLast = 0, pacedNow = -1, pacedOk = true;
   /* ONE VERDICT PER VSYNC. Every rAF callback of a frame is handed the
      same `now`, and more than one loop asks (the engine's room draw and
