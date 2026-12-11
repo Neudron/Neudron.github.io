@@ -998,95 +998,137 @@
      Bronze double doors: two slabs part from the centre seam as you
      come near (nl 0/1/2 widens the lit gap), light spilling between
      them. Built for the long hall south of the antechapel. */
-  style('double', 'twin bronze slabs in a stone frame: they slide apart from the centre seam as you near, widening a lit crack',
+  style('double', 'GIANT twin bronze slabs (three tiles wide, three tall) in a studded stone frame on a stepped sill: they slide apart from the centre seam as you near, widening a lit crack',
   {
     draw: function (o, open, nl, C) {
       var fr = doorFrame(C), w = C.ts === 'home' ? ['#3A3036', '#55464C', '#706066', '#8E7C80'] : WOOD;
-      var gap = open ? [0, 3, 6][nl] : 0;
-      var sl = Math.floor((10 - gap) / 2), sr = 10 - gap - sl;
-      var k;
+      var gap = open ? [0, 6, 12][nl] : 0;
+      var sl = Math.floor((38 - gap) / 2), sr = 38 - gap - sl;
+      var k, pi, bx, bw;
       if (o === 'F') {
-        R(OUT, -8, -24, 16, 24);
-        R(fr[1], -7, -23, 14, 23); R(fr[2], -7, -23, 14, 1); R(fr[2], -7, -23, 1, 23); R(fr[0], 6, -22, 1, 22);
-        R(OUT, -2, -25, 4, 3); R(open ? GOLD[2] : fr[3], -1, -24, 2, 2);
-        R(OUT, -6, -20, 12, 20);
+        /* the giant leaf: 48 px wide and 45 tall — three grid positions
+           each way — in a studded stone frame over a stepped sill. The
+           bake box (60x68, anchor 30,46) holds it with room to spare. */
+        R(OUT, -26, 2, 52, 6); R(fr[1], -24, 0, 48, 3); R(fr[2], -24, 0, 48, 1);
+        R(OUT, -24, -37, 48, 40);
+        R(fr[1], -22, -35, 44, 38); R(fr[2], -22, -35, 44, 1); R(fr[2], -22, -35, 1, 38); R(fr[0], 21, -34, 1, 37);
+        R(fr[2], -22, -35, 44, 2); R(fr[0], -22, -33, 44, 2);
+        R(OUT, -4, -38, 8, 4); R(GOLD[1], -3, -37, 6, 3); R(GOLD[2], -3, -37, 6, 1);
+        for (k = -20; k <= 20; k += 5) D(GOLD[1], k, -32);
+        /* opening, and the lit hall behind it */
+        R(OUT, -19, -31, 38, 34);
         if (open) {
-          R(C.L[1], -5, -19, 10, 19); R(C.L[2], -4, -17, 8, 17); R(C.L[3], -3, -14, 6, 14); R(C.L[4], -2, -10, 4, 10);
-          if (gap) R(C.L[4], -Math.floor(gap / 2), -19, gap, 19);
-        } else R(COLD[0], -5, -19, 10, 19);
-        /* left slab, right slab: bronze with iron straps; the seam edges catch the light */
-        R(GOLD[1], -5, -19, sl, 19); R(GOLD[1], 5 - sr, -19, sr, 19);
-        for (k = 2; k < sl; k += 3) R(GOLD[0], -5 + k, -19, 1, 19);
-        for (k = 2; k < sr; k += 3) R(GOLD[0], 5 - sr + k, -19, 1, 19);
-        R(GOLD[2], -5, -19, sl, 1); R(GOLD[2], 5 - sr, -19, sr, 1);
-        R(GOLD[3], -1 - Math.floor(gap / 2) + (gap ? 0 : 0), -19, 1, 19); R(GOLD[3], Math.floor(gap / 2), -19, 1, 19);
-        R(IRON[1], -5, -16, sl, 2); R(IRON[1], 5 - sr, -16, sr, 2);
-        R(IRON[1], -5, -6, sl, 2); R(IRON[1], 5 - sr, -6, sr, 2);
-        /* the seam hardware: two ring handles meeting at the centre */
-        R(OUT, -3, -12, 2, 4); R(GOLD[1], -2, -11, 1, 2);
-        R(OUT, 1, -12, 2, 4); R(GOLD[1], 1, -11, 1, 2);
-        R(OUT, -5, -19, 2, 1); R(OUT, 3, -19, 2, 1); D(OUT, -5, -18); D(OUT, 4, -18);
-        R(fr[3], -7, -1, 3, 1); R(fr[3], 4, -1, 3, 1);
+          R(C.L[1], -19, -31, 38, 34); R(C.L[2], -17, -29, 34, 32); R(C.L[3], -15, -27, 30, 30); R(C.L[4], -13, -25, 26, 28);
+          if (gap) R(C.L[4], -Math.floor(gap / 2), -31, gap, 34);
+        } else R(COLD[0], -19, -31, 38, 34);
+        /* two bronze slabs parting at the centre seam */
+        R(GOLD[1], -19, -31, sl, 34); R(GOLD[1], 19 - sr, -31, sr, 34);
+        for (k = 4; k < sl; k += 4) R(GOLD[0], -19 + k, -31, 1, 34);
+        for (k = 4; k < sr; k += 4) R(GOLD[0], 19 - sr + k, -31, 1, 34);
+        R(GOLD[2], -19, -31, sl, 1); R(GOLD[2], 19 - sr, -31, sr, 1);
+        R(GOLD[3], -20 + sl, -31, 1, 34); R(GOLD[3], 19 - sr, -31, 1, 34);
+        /* raised panel mouldings, two per slab */
+        var pxs = [-19, 19 - sr], pws = [sl, sr];
+        for (pi = 0; pi < 2; pi++) {
+          bx = pxs[pi]; bw = pws[pi];
+          if (bw < 10) continue;
+          R(GOLD[2], bx + 2, -28, bw - 4, 1); R(GOLD[0], bx + 2, -17, bw - 4, 1);
+          R(GOLD[2], bx + 2, -28, 1, 12); R(GOLD[0], bx + bw - 3, -28, 1, 12);
+          R(GOLD[3], bx + 3, -27, bw - 6, 1);
+          R(GOLD[2], bx + 2, -13, bw - 4, 1); R(GOLD[0], bx + 2, -2, bw - 4, 1);
+          R(GOLD[2], bx + 2, -13, 1, 12); R(GOLD[0], bx + bw - 3, -13, 1, 12);
+          R(GOLD[3], bx + 3, -12, bw - 6, 1);
+        }
+        /* iron straps with rivets */
+        R(IRON[1], -19, -24, sl, 2); R(IRON[1], 19 - sr, -24, sr, 2);
+        R(IRON[1], -19, -8, sl, 2); R(IRON[1], 19 - sr, -8, sr, 2);
+        R(IRON[2], -19, -24, sl, 1); R(IRON[2], 19 - sr, -24, sr, 1);
+        for (k = 2; k < sl; k += 4) { D(IRON[3], -19 + k, -24); D(IRON[3], -19 + k, -8); }
+        for (k = 2; k < sr; k += 4) { D(IRON[3], 19 - sr + k, -24); D(IRON[3], 19 - sr + k, -8); }
+        /* ring handles meeting at the seam */
+        R(OUT, -6, -16, 4, 7); R(GOLD[1], -5, -15, 2, 5); R(GOLD[2], -5, -15, 2, 1);
+        R(OUT, 2, -16, 4, 7); R(GOLD[1], 2, -15, 2, 5); R(GOLD[2], 2, -15, 2, 1);
+        D(OUT, -20, -30); D(OUT, 19, -30); D(OUT, -20, 2); D(OUT, 19, 2);
         if (!open) {
-          R(OUT, -8, -12, 16, 4); R(IRON[1], -7, -11, 14, 2); R(IRON[2], -7, -11, 14, 1);
-          D(IRON[3], -6, -11); D(IRON[3], 5, -11);
-          padlock(-2, -14);
+          R(OUT, -20, -15, 40, 4); R(IRON[1], -19, -14, 38, 2); R(IRON[2], -19, -14, 38, 1);
+          D(IRON[3], -18, -14); D(IRON[3], 17, -14);
+          padlock(-2, -21);
         }
       } else if (o === 'E') {
-        R(OUT, -8, -23, 16, 23);
+        /* edge-on, but just as tall: the leaf runs three tiles up the wall */
+        R(OUT, -8, -36, 16, 36);
         if (open) {
-          R(C.L[0], -8, -20, 12, 8);
-          R(C.L[1], -8, -12, 12, 12); R(C.L[2], -8, -11, 9, 10); R(C.L[3], -8, -10, 5, 8); R(C.L[4], -8, -9, 2, 6);
-          if (gap) R(C.L[4], -4 - Math.floor(gap / 2), -12, gap, 12);
-        } else { R(COLD[0], -8, -20, 12, 20); R(VOID, -8, -12, 6, 10); }
-        R(fr[1], -8, -23, 12, 3); R(fr[2], -8, -23, 12, 1);
-        R(OUT, 3, -24, 5, 24); R(fr[1], 4, -23, 3, 23); R(fr[3], 4, -23, 1, 23); R(fr[2], 4, -23, 3, 1);
+          R(C.L[0], -8, -33, 12, 10);
+          R(C.L[1], -8, -23, 12, 23); R(C.L[2], -8, -22, 9, 22); R(C.L[3], -8, -21, 5, 21); R(C.L[4], -8, -20, 2, 18);
+          if (gap) R(C.L[4], -4 - Math.floor(gap / 2), -23, gap, 23);
+        } else { R(COLD[0], -8, -33, 12, 33); R(VOID, -8, -23, 6, 23); }
+        R(fr[1], -8, -36, 12, 3); R(fr[2], -8, -36, 12, 1);
+        R(OUT, 3, -37, 5, 37); R(fr[1], 4, -36, 3, 36); R(fr[3], 4, -36, 1, 36); R(fr[2], 4, -36, 3, 1);
         R(C.cap, -8, -2, 11, 2); R(C.rim, -8, -2, 11, 1);
-        /* the two slabs edge-on, parted by the lit gap */
-        R(GOLD[1], -2 - Math.floor(gap / 2), -20, 2, 18); R(GOLD[1], Math.floor(gap / 2), -20, 2, 18);
-        if (!open) { chain(-7, -18, 2, -4); padlock(-2, -15); }
+        R(GOLD[1], -2 - Math.floor(gap / 2), -33, 2, 31); R(GOLD[1], Math.floor(gap / 2), -33, 2, 31);
+        R(GOLD[2], -2 - Math.floor(gap / 2), -33, 2, 1); R(GOLD[2], Math.floor(gap / 2), -33, 2, 1);
+        if (!open) { chain(-7, -31, 2, -8); padlock(-2, -28); }
       } else {
-        /* B: jambs, sill, and the slabs parting over the threshold */
-        R(OUT, -8, -16, 16, 16);
-        if (open) { R(C.L[1], -5, -14, 10, 14); R(C.L[2], -5, -10, 10, 10); R(C.L[3], -4, -6, 8, 6); R(C.L[4], -3, -3, 6, 3);
-          if (gap) R(C.L[4], -Math.floor(gap / 2), -14, gap, 14); }
-        else R(COLD[0], -5, -14, 10, 14);
-        R(fr[1], -8, -22, 3, 22); R(fr[3], -8, -22, 3, 1); R(fr[2], -6, -22, 1, 22);
-        R(fr[1], 5, -22, 3, 22); R(fr[3], 5, -22, 3, 1); R(fr[2], 5, -22, 1, 22);
-        R(C.st[3], -5, -22, 10, 1); R(C.st[2], -5, -21, 10, 1);
-        /* taller bronze slabs, parting at the centre seam */
-        R(OUT, -5, -20, sl, 13); R(GOLD[1], -5, -20, sl, 13);
-        R(OUT, 5 - sr, -20, sr, 13); R(GOLD[1], 5 - sr, -20, sr, 13);
-        R(GOLD[2], -5, -20, sl, 1); R(GOLD[2], 5 - sr, -20, sr, 1);
-        R(GOLD[3], -1, -20, 1, 13); R(GOLD[3], 0, -20, 1, 13);
-        R(GOLD[0], -5, -14, sl, 1); R(GOLD[0], 5 - sr, -14, sr, 1);
-        R(IRON[1], -5, -17, sl, 2); R(IRON[1], 5 - sr, -17, sr, 2);
-        for (k = 3; k < sl; k += 3) R(GOLD[0], -5 + k, -20, 1, 13);
-        for (k = 3; k < sr; k += 3) R(GOLD[0], 5 - sr + k, -20, 1, 13);
-        D(IRON[3], -4, -16); if (sr > 2) D(IRON[3], 5 - sr + 1, -16);
-        R(OUT, -7, -22, 14, 6); R(VELV[1], -6, -21, 12, 4); R(VELV[2], -5, -20, 10, 2);
-        for (k = -6; k < 6; k += 2) D(open ? GOLD[2] : DULL[1], k, -18);
-        if (!open) { R(OUT, -7, -10, 14, 3); R(IRON[2], -6, -9, 12, 1); padlock(-2, -12); }
+        /* B: jambs, lintel and velvet valance over the slabs parting
+           above the threshold — 48 wide, 37 tall, matching the F leaf. */
+        R(OUT, -24, -37, 48, 40);
+        if (open) {
+          R(C.L[1], -18, -31, 36, 33); R(C.L[2], -16, -29, 32, 31); R(C.L[3], -14, -27, 28, 29); R(C.L[4], -12, -25, 24, 27);
+          if (gap) R(C.L[4], -Math.floor(gap / 2), -31, gap, 33);
+        } else R(COLD[0], -18, -31, 36, 33);
+        R(fr[1], -24, -37, 6, 37); R(fr[1], 18, -37, 6, 37);
+        R(fr[2], -18, -37, 1, 37); R(fr[2], 17, -37, 1, 37);
+        R(fr[1], -24, -37, 48, 4); R(fr[2], -24, -37, 48, 1); R(fr[0], -24, -33, 48, 1);
+        R(OUT, -3, -39, 6, 3); R(GOLD[1], -2, -38, 4, 2); R(GOLD[2], -2, -38, 4, 1);
+        for (k = -20; k <= 20; k += 5) D(GOLD[1], k, -34);
+        sl = Math.floor((36 - gap) / 2); sr = 36 - gap - sl;
+        R(GOLD[1], -18, -27, sl, 25); R(GOLD[1], 18 - sr, -27, sr, 25);
+        for (k = 4; k < sl; k += 4) R(GOLD[0], -18 + k, -27, 1, 25);
+        for (k = 4; k < sr; k += 4) R(GOLD[0], 18 - sr + k, -27, 1, 25);
+        R(GOLD[2], -18, -27, sl, 1); R(GOLD[2], 18 - sr, -27, sr, 1);
+        R(GOLD[3], -19 + sl, -27, 1, 25); R(GOLD[3], 18 - sr, -27, 1, 25);
+        var bxp = [-18, 18 - sr], bwp = [sl, sr];
+        for (pi = 0; pi < 2; pi++) {
+          bx = bxp[pi]; bw = bwp[pi];
+          if (bw < 10) continue;
+          R(GOLD[2], bx + 2, -23, bw - 4, 1); R(GOLD[0], bx + 2, -8, bw - 4, 1);
+          R(GOLD[2], bx + 2, -23, 1, 16); R(GOLD[0], bx + bw - 3, -23, 1, 16);
+          R(GOLD[3], bx + 3, -22, bw - 6, 1);
+        }
+        R(IRON[1], -18, -19, sl, 2); R(IRON[1], 18 - sr, -19, sr, 2);
+        R(IRON[1], -18, -6, sl, 2); R(IRON[1], 18 - sr, -6, sr, 2);
+        R(IRON[2], -18, -19, sl, 1); R(IRON[2], 18 - sr, -19, sr, 1);
+        for (k = 2; k < sl; k += 4) { D(IRON[3], -18 + k, -19); D(IRON[3], -18 + k, -6); }
+        for (k = 2; k < sr; k += 4) { D(IRON[3], 18 - sr + k, -19); D(IRON[3], 18 - sr + k, -6); }
+        /* the red valance hanging from the lintel, tassels along its hem */
+        R(OUT, -18, -31, 36, 6); R(VELV[1], -17, -30, 34, 4); R(VELV[2], -16, -29, 32, 2);
+        for (k = -16; k < 18; k += 4) D(GOLD[2], k, -25);
+        R(fr[1], -24, 0, 48, 3); R(fr[2], -24, 0, 48, 1);
+        if (!open) {
+          R(OUT, -19, -14, 38, 4); R(IRON[1], -18, -13, 36, 2); R(IRON[2], -18, -13, 36, 1);
+          D(IRON[3], -17, -13); D(IRON[3], 16, -13);
+          padlock(-2, -20);
+        }
       }
     },
     glow: function (o, open, nl, C) {
       if (!open) {
         A(0.6);
-        if (o === 'F') R(COLD[2], -5, -1, 10, 1); else if (o === 'B') R(COLD[2], -5, -14, 10, 1); else R(COLD[2], 3, -12, 1, 10);
+        if (o === 'F') R(COLD[2], -19, 3, 38, 1); else if (o === 'B') R(COLD[2], -18, 1, 36, 1); else R(COLD[2], 3, -33, 1, 33);
         A(1); return;
       }
-      var gap = [0, 3, 6][nl];
+      var gap = [0, 6, 12][nl];
       if (o === 'F') {
-        if (nl === 0) { A(0.7); R(C.L[3], -5, -1, 10, 1); A(1); spill(o, C.L[3], 0, 8, 3, 0.35); return; }
-        A(0.45); R(C.L[4], -Math.floor(gap / 2), -19, gap, 19); A(1);
-        spill(o, C.L[3], 0, gap + 2, 6 + 4 * nl, 0.5);
+        if (nl === 0) { A(0.7); R(C.L[3], -19, 3, 38, 1); A(1); spill(o, C.L[3], 0, 20, 4, 0.35); return; }
+        A(0.45); R(C.L[4], -Math.floor(gap / 2), -31, gap, 34); A(1);
+        spill(o, C.L[3], 0, gap + 4, 8 + 4 * nl, 0.5);
       } else if (o === 'E') {
-        A(0.35); R(C.L[4], -8, -11, 10, 9); A(1);
+        A(0.35); R(C.L[4], -8, -33, 10, 33); A(1);
         spill(o, C.L[3], -6, nl === 0 ? 4 : 8, nl === 0 ? 3 : 6 + 4 * nl, 0.5);
       } else {
-        if (nl === 0) { A(0.35); R(C.L[4], -5, -12, 10, 12); A(1); spill(o, C.L[3], 0, nl === 0 ? 6 : 8, nl === 0 ? 3 : 4 + 3 * nl, 0.45); return; }
-        A(0.4); R(C.L[4], -Math.floor(gap / 2), -14, gap, 14); A(1);
-        spill(o, C.L[3], 0, gap + 2, 4 + 4 * nl, 0.45);
+        if (nl === 0) { A(0.35); R(C.L[4], -18, -31, 36, 33); A(1); spill(o, C.L[3], 0, 10, 3, 0.45); return; }
+        A(0.4); R(C.L[4], -Math.floor(gap / 2), -31, gap, 33); A(1);
+        spill(o, C.L[3], 0, gap + 4, 5 + 4 * nl, 0.45);
       }
     },
     motes: 1
@@ -1294,8 +1336,8 @@
       for (i = 0; i < 4; i++) {
         var u = (t * (0.12 + hashf(i, 1) * 0.1) + hashf(i, 2)) % 1;
         var mx, my;
-        if (o === 'F') { mx = -4 + hashf(i, 3) * 8; my = 6 - u * 22; }
-        else if (o === 'B') { mx = -4 + hashf(i, 3) * 8; my = -4 - u * 20; }
+        if (o === 'F') { mx = r.name === 'double' ? -16 + hashf(i, 3) * 32 : -4 + hashf(i, 3) * 8; my = r.name === 'double' ? 0 - u * 30 : 6 - u * 22; }
+        else if (o === 'B') { mx = r.name === 'double' ? -16 + hashf(i, 3) * 32 : -4 + hashf(i, 3) * 8; my = r.name === 'double' ? -2 - u * 26 : -4 - u * 20; }
         else if (o === 'H') { mx = -4 + hashf(i, 3) * 8; my = -4 - u * 14; }
         else { mx = -6 + u * 18; my = -10 + hashf(i, 3) * 8 - u * 3; }
         q(C.L[4], Math.round(mx), Math.round(my), 1, 1);
@@ -1403,6 +1445,7 @@
     door:    { r: 30, glow: 0.22 }, arch:  { r: 32, glow: 0.2 },  tunnel: { r: 18, glow: 0.12 },
     stairs:  { r: 28, glow: 0.2 },  gate:  { r: 26, glow: 0.18 }, portal: { r: 36, glow: 0.3, flicker: true },
     frame:   { r: 28, glow: 0.24 }, curtain: { r: 30, glow: 0.24 }, hatch: { r: 22, glow: 0.2 },
+    double:  { r: 58, glow: 0.3 },
     path:    { r: 34, glow: 0.2, flicker: true }, alley: { r: 30, glow: 0.2 }, rift: { r: 34, glow: 0.3, flicker: true }
   };
   function light(e, d) {

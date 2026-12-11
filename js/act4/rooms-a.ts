@@ -823,8 +823,8 @@
       tiles: [
         '############################################',
         '############################################',
-        '#................DDDDDDDDD.................#',
-        '#...|.....|......DDDDDDDDD......|.....|....#',
+        '#................DDD___DDD.................#',
+        '#...|.....|......DDD___DDD......|.....|....#',
         '#................ddd___ddd.................#',
         '#...................___....................#',
         '#...|.....|.........___.........|.....|....#',
@@ -1041,31 +1041,51 @@
   if (CASTLE) CASTLE.entities = castleLook(CASTLE.tiles.split('\n').length).concat(CASTLE.entities);
 
   /* ══ the long hall ════════════════════════════════════════════════
-     Twenty-five rows south of the antechapel: a carpeted processional
+     Forty-one rows south of the antechapel: a carpeted processional
      hall, candelabra in pairs, and at the north end the bronze double
-     doors. They part as you near (engine-doors 'double': the two slabs
-     slide apart and the light between them widens). Nothing here is
-     solved; the room is the walk. */
+     doors, three tiles wide and three tall in a three-row wall band
+     (the exit sits in the band's bottom row so the giant leaf fits the
+     wall). They part as you near (engine-doors 'double'). Nothing here
+     is solved; the room is the walk. The walk itself is the dimming:
+     shade deepens step by step as you advance north, and the fires
+     behind you settle and die (look-castle hallFire) instead of
+     burning at your back all the way. The carpet runs wall to
+     wall, door to door, with no stone gap at either end (the carpet
+     strip cuts the south wall band, so the exit stays reachable). */
   E.register('b8_hall', {
     tileset: 'castle',
-    tiles: grid(13, 25, function (x, y) {
-      if (x >= 5 && x <= 7 && y >= 2 && y <= 22) return '_';
-      if ((x === 2 || x === 10) && (y === 5 || y === 10 || y === 15 || y === 20)) return '|';
+    tiles: grid(13, 41, function (x, y) {
+      if (y <= 2) return '#';
+      if (y >= 38) return x >= 5 && x <= 7 && y < 40 ? '_' : '#';   /* exit cell itself stays wall: a floor exit would lift the B door off-grid */
+      if (x >= 5 && x <= 7 && y >= 3 && y <= 37) return '_';
+      if ((x === 2 || x === 10) && (y === 5 || y === 10 || y === 15 || y === 20 || y === 25 || y === 30 || y === 35)) return '|';
       return null;
     }),
-    shade: 0.6,
-    spawns: { south: { x: 6, y: 23, face: 'up' }, north: { x: 6, y: 2, face: 'down' } },
-    entities: castleLook(25).concat([
-      { t: 'exit', x: 6, y: 0, to: 'b8_arena', spawn: 'south', style: 'double',
+    /* quantized to 0.05 steps: shadeFor caches one canvas per alpha */
+    shade: function (c) {
+      var pl = c && c.player, prog = pl ? 1 - pl.y / (41 * 16) : 0;
+      if (prog < 0) prog = 0; else if (prog > 1) prog = 1;
+      return Math.round((0.58 + 0.32 * prog) * 20) / 20;
+    },
+    spawns: { south: { x: 6, y: 37, face: 'up' }, north: { x: 6, y: 3, face: 'down' } },
+    entities: castleLook(41).concat([
+      { t: 'exit', x: 6, y: 2, to: 'b8_arena', spawn: 'south', style: 'double',
         lines: ['bronze double doors. beyond them, a heartbeat.'] } as any,
-      { t: 'exit', x: 6, y: 24, to: 'b_world', spawn: 'b7_altar_hall', style: 'double' } as any,
+      { t: 'exit', x: 6, y: 40, to: 'b_world', spawn: 'b7_altar_hall', style: 'double' } as any,
       Q('candelabra', 2, 7, { solid: true }), Q('candelabra', 10, 7, { solid: true }),
-      Q('candelabra', 2, 17, { solid: true }), Q('candelabra', 10, 17, { solid: true }),
-      Q('sconce', 2, 1), Q('sconce', 10, 1), Q('sconce', 2, 23), Q('sconce', 10, 23),
+      Q('candelabra', 2, 15, { solid: true }), Q('candelabra', 10, 15, { solid: true }),
+      Q('candelabra', 2, 23, { solid: true }), Q('candelabra', 10, 23, { solid: true }),
+      Q('candelabra', 2, 31, { solid: true }), Q('candelabra', 10, 31, { solid: true }),
+      Q('sconce', 2, 1), Q('sconce', 10, 1), Q('sconce', 2, 12), Q('sconce', 10, 12),
+      Q('sconce', 2, 20), Q('sconce', 10, 20), Q('sconce', 2, 28), Q('sconce', 10, 28),
+      Q('sconce', 2, 39), Q('sconce', 10, 39),
       Q('glow', 6, 12, { r: 60, col: '#FFC873', g: 0.07 }),
-      inspect('statue', 3, 12, ['a processional statue, hands raised to nothing.',
+      Q('glow', 6, 24, { r: 60, col: '#FFC873', g: 0.07 }),
+      Q('glow', 6, 32, { r: 60, col: '#FFC873', g: 0.07 }),
+      inspect('statue', 3, 20, ['a processional statue, hands raised to nothing.',
                                 'something was carried down this hall once. it is not being carried up.'])
-    ]).concat(columns([2, 5, 10, 5, 2, 10, 10, 10, 2, 15, 10, 15, 2, 20, 10, 20]))
+    ]).concat(columns([2, 5, 10, 5, 2, 10, 10, 10, 2, 15, 10, 15, 2, 20, 10, 20,
+                       2, 25, 10, 25, 2, 30, 10, 30, 2, 35, 10, 35]))
   });
 
   /* ══ B8 — the summoning hall ════════════════════════════════════
