@@ -569,8 +569,6 @@ html.rm .dummy, html.rm .dummy * { animation: none !important; transition: none 
 @media (max-width: 600px) {
   .fnf .bh__keys { display: none; }
 }
-/* the touch pad owns the bottom 200px on a phone */
-@media (pointer: coarse) { .fnf__msg { bottom: 216px; } }
 
 /* The one textbox (#tbox, sans.js say()), Deltarune style: black,
    the same two-step white frame as .inv (box-shadow, never
@@ -1434,7 +1432,7 @@ html.rm .mage, html.rm .mage * { animation: none !important; transition: none !i
   .shop__h { font-size: 16px; }
   .shop__keys { display: block; }
 }
-@media (pointer: coarse) { .shop__win { max-height: none; } }
+@media (pointer: coarse) { .shop__win { max-height: none; } .fnf__stall button, .shopkit__test { min-height: 44px; } }
 html.rm .shop *, html.rm .shop *::before, html.rm .shop *::after { animation: none !important; transition: none !important; }
 
 

@@ -885,6 +885,8 @@ html.is-jolt { animation: neuJolt .26s steps(2, end); }
   -webkit-user-drag: none; user-select: none;
 }
 .keyobj.is-held { cursor: grabbing; }
+/* the clamp floors at 30px on a phone; a thumb needs the full 44 */
+@media (pointer: coarse) { .keyobj { width: 44px; height: 44px; } }
 
 /* ── a thing in your hand ─────────────────────────────────────────
    On a phone, carrying is a STATE you tap into, not a finger you keep
@@ -1265,7 +1267,6 @@ body.is-blackout::before {
   background: #000;
   transform-origin: 50% 50%;
 }
-@media (pointer: coarse) { .quiz__tv { padding-bottom: 200px; } }
 
 /* Deltarune's 640x480 split: a 2:1 stage over the dialog box, laid out in
    percentages of the 640x320 picture (x / 6.4, y / 3.2). */
@@ -1421,7 +1422,7 @@ html.rm .quiz__tenna.is-swap > i { animation: none; }
 .quiz.is-finale .quiz__opts, .quiz.is-finale .quiz__timer { display: none; }
 /* the answer keys mean nothing now; the go button says what does */
 .quiz.is-finale .bh__keys { visibility: hidden; }
-/* On a phone the line names keys there are none of, and the pad sits on it. */
+/* On a phone the line names keys there are none of. */
 @media (pointer: coarse) { .bh__keys { display: none; } }
 .quiz__end {
   position: absolute; z-index: 3; inset: 0; overflow: auto;
@@ -1653,7 +1654,6 @@ html.rm .shop__row.is-glow { animation: none; }
 @media (max-width: 359px) {
   .shop__p { grid-column: 2; justify-self: start; }
 }
-@media (pointer: coarse) { .shop__win { max-height: calc(100dvh - 232px); } }
 
 /* ── the pot ──────────────────────────────────────────────────────
    A crafting grid is a spatial idea, so it is a real grid of real
@@ -1837,6 +1837,8 @@ html:has(> body > .eng:not([hidden])), html:has(> body.is-playing) { overflow: h
   cursor: pointer;
 }
 .quest__x:hover { border-color: var(--accent); }
+/* 26px box, 44px thumb target on a phone (hit area only, no layout change) */
+@media (pointer: coarse) { .quest__x::before { content: ""; position: absolute; inset: -9px; } }
 
 /* ── dev console ──────────────────────────────────────────────────*/
 .dev {
@@ -2330,6 +2332,7 @@ html.rm .errline { animation: none; }
   transition: background-color .25s ease, transform .25s var(--bounce);
 }
 .gal__dot::before { content: ""; position: absolute; inset: -9px; }   /* 28px hit area */
+@media (pointer: coarse) { .gal__dot::before { inset: -15px; } }   /* 44px hit area */
 .gal__dot:hover { background: var(--dim); }
 .gal__dot[aria-current="true"] { background: var(--gal-purple); transform: scale(1.35); }
 

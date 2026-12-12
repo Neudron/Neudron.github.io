@@ -2110,7 +2110,7 @@
     /* A cancelled PICKUP still leaves it in your hand — that is the
        recoverable state, and a tap elsewhere still drops it. A cancelled
        mouse drag goes home, as before. */
-    if (grabTap && grabId !== null && e.pointerId === grabId) { grabId = null; return; }
+    if (grabTap && grabId !== null && e.pointerId === grabId) { grabId = null; carrySword(); return; }
     flyHome();
   });
 
