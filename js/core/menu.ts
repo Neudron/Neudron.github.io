@@ -1207,6 +1207,18 @@
     if (e.key === 'Escape' || (!typing && (e.key === 'x' || e.key === 'X'))) {
       e.preventDefault();
       e.stopImmediatePropagation();
+      /* While typing in the export/import area, the first Escape only
+         steps focus to the buttons after it: arrows are caret keys in
+         a textarea and Tab is dead, so without this the Load/Download
+         button could not be reached at all, and Escape threw the
+         whole screen away. A second Escape (now on a button) backs out. */
+      if (typing && e.key === 'Escape' && (screen === 'export' || screen === 'import')) {
+        var fl = focusables(), ti = fl.indexOf(e.target);
+        if (ti >= 0 && fl.length > 1) {
+          list = fl; index = (ti + 1) % fl.length; fl[index].focus();
+          return;
+        }
+      }
       if (screen === 'root') close();
       else if (screen === 'breath') {
         setScreen('difficulty');
