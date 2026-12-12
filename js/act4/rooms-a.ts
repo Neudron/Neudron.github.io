@@ -100,7 +100,7 @@
     colours: { '#': '#0B0E14', '~': '#101725', '.': '#0D1119',
                ',': '#1C2333', '=': '#161320', '|': '#241d2e',
                '_': '#2A1E33', '+': '#3A3245',
-               'w': '#0A1626', 'T': '#1E1820', 'm': '#1C3432' }
+               'w': '#0A1626', 'T': '#1E1820', 'm': '#1C3432', 'L': '#6A4A2E' }
   });
   E.tileset('castle', {
     /* Texture from the real Deltarune atlases, PALETTE from this site.
@@ -146,6 +146,46 @@
   function P(v, x, y, extra?) {
     var e = { t: 'woodsprop', v: v, x: x, y: y };
     for (var k in extra || {}) e[k] = extra[k];
+    return e;
+  }
+  /* functional mushroom clusters: kind 'shroom' (look-woods), one per blue
+     cluster. fn food = eat a cap (mend, then coins); glow = press to light
+     the caps steady + a navigation line; quest = quiet all seven for coins.
+     Flags are explicit per cluster (stable: a1's list rebuilds live). */
+  var SHROOM_QUEST_FLAGS = ['woods_shroom_q1', 'woods_shroom_q2', 'woods_shroom_q3', 'woods_shroom_q4', 'woods_shroom_q5', 'woods_shroom_q6', 'woods_shroom_q7'];
+  function shroomRun(ent) {
+    return function (c) {
+      if (ent.fn === 'food') {
+        if (c.flagged(ent.flag)) { c.say(['the blue caps are picked clean. the glow stays.'], 'narr'); return; }
+        c.flag(ent.flag, 1);
+        if (NEU.save && NEU.save.count && NEU.save.count('mend') > 0) {
+          NEU.save.addCoins(8);
+          c.say(['you eat the soft blue cap. borrowed health, warm and gone.', 'eight old coins under the caps. you keep those instead.'], 'narr');
+        } else {
+          if (NEU.save) NEU.save.give('mend');
+          c.say(['you eat the soft blue cap. it tastes like borrowed health.', 'mend sits firmer in your hands now.'], 'narr');
+        }
+        return;
+      }
+      if (ent.fn === 'glow') {
+        if (c.flagged(ent.flag)) { c.say(ent.lines || ['the caps burn blue and steady.'], 'narr'); return; }
+        c.flag(ent.flag, 1);
+        c.say(ent.lines || ['the caps burn blue and steady.'], 'narr');
+        return;
+      }
+      if (c.flagged(ent.flag)) { c.say(['this cluster is quiet now. the others still lean toward the water.'], 'narr'); return; }
+      c.flag(ent.flag, 1);
+      var n = SHROOM_QUEST_FLAGS.filter(function (f) { return c.flagged(f); }).length;
+      if (n >= SHROOM_QUEST_FLAGS.length) {
+        if (NEU.save) NEU.save.addCoins(40);
+        c.say(['every blue cluster in the forest has gone quiet at your touch.', 'under the last caps: forty old coins, warm as if just dropped.'], 'narr');
+      } else c.say(['the cluster goes quiet. ' + n + ' of seven.', 'the blue caps lean toward the water. follow them down.'], 'narr');
+    };
+  }
+  function SH(x, y, fn, flag, extra?) {
+    var e: any = { t: 'shroom', v: 'shrooms', x: x, y: y, fn: fn, flag: flag };
+    for (var k in extra || {}) e[k] = extra[k];
+    e.run = shroomRun(e);
     return e;
   }
   function woodsLook(h) {
@@ -293,7 +333,7 @@
       P('oak', 4, 3, { big: 1 }), P('pine', 7, 2, { h: 70 }), P('ferns', 18, 4), P('oak', 2, 6),
       P('dead', 21, 9), P('oak', 4, 10, { big: 1 }), P('pine', 17, 10, { h: 56 }), P('bush', 21, 5),
       P('stump', 5, 8, { solid: true }), P('rock', 15, 9, { solid: true }), P('ferns', 7, 9),
-      P('shrooms', 4, 6), P('shrooms', 14, 3, { seed: 1 }), P('ferns', 12, 3), P('bush', 3, 5),
+      SH(4, 6, 'food', 'woods_shroom_f1'), SH(14, 3, 'glow', 'woods_shroom_g1', { seed: 1, lines: ['the blue caps lean east, where the stream begins. follow the water.'] }), P('ferns', 12, 3), P('bush', 3, 5),
       P('bush', 19, 8), P('ferns', 9, 10)
     ];
     if (NEU.save && NEU.save.flagged && NEU.save.flagged('tv_restored')) {
@@ -382,30 +422,30 @@
     '###~~~...........~~~~###',
     '#####~~~~~~~.~~~~~~#####',
     '############.###########'
-  ];
+    ];
   var A2_TILES = [
     '############################',
     '#####~~~~~~~~~~~~~~~~~~~~###',
     '###~~~....~~~~.....~~~~~~~##',
     '##~~..,,,,,,,,,,,,,,,,,,..~~',
     '#~~..,,.........~~.....,..~#',
-    '#~..,,~wwwwwwwwwwwwwwww,ww~#',
-    '~..,,~~wwwwwwwwwwwwwwww,ww~#',
-    ',,,,~~~wwwwwwwwwwwwwwww,ww~#',
-    '#~~~~..mmm.............,..~#',
-    '###~~~.................,,,,,',
-    '#####~~~~~~~~~~~~~.~~~~~~~~#',
-    '##################.#########',
-    '##################.#########'
-  ];
+    '#~..,,~wwwwwwwwwwwwwwwwLwwww',
+    '~..,,~~wwwwwwwwwwwwwwwwLwwww',
+    ',,,,~~~wwwwwwwwwwwwwwwwLww~#',
+    '#~~~~..mmm.........w...,..~#',
+    '###~~~............Lw~..,,,,,',
+    '#####~~~~~~~~~~~~~Lw~~~~~~~#',
+    '##################.w########',
+    '##################.w########'
+    ];
   var A3_TILES = [
     '##########################',
     '##########################',
     '##########################',
     '#######~~..,,,..~~########',
     '#####~~....,,,....~~~#####',
-    '###~~......,,,......~~~###',
-    '##~~........,........~~~##',
+    'ww#~~......,,,......~~~###',
+    'ww~~........,........~~~##',
     '#~~.........,.........~~~#',
     '#~..........,..........~~#',
     ',,,,,,,,,,,,,mmmmmmmmmmmmm',
@@ -414,8 +454,8 @@
     '##~~~~.........~~~~~~~~~##',
     '##########################',
     '##########################',
-    '##########################'  /* 16 rows = one screen tall: no letterbox bars (fixes9924) */
-  ];
+    '##########################'
+    ];
 
   /* ══ THE DEEP FOREST — the rest of the same map ═════════════════════
      Everything that used to be its own room behind a tunnel is an area
@@ -473,28 +513,28 @@
       '#........#',
       '#........#',
       '#........#',
-      '####.#####'
+      '##w#.#####'
     ], { south: { x: 4, y: 6, face: 'up' }, north: { x: 8, y: 1, face: 'down' }, default: { x: 8, y: 1, face: 'down' } }, [
       { t: 'plate', x: 1, y: 1 },
       { t: 'plate', x: 8, y: 6 },
       { t: 'block', x: 2, y: 2, push: true },
       { t: 'block', x: 7, y: 5, push: true },
-      P('lantern', 1, 4, { solid: true }), P('shrooms', 8, 1), P('ferns', 3, 6)
+      P('lantern', 1, 4, { solid: true }), SH(8, 1, 'quest', 'woods_shroom_q1'), P('ferns', 3, 6)
     ]),
     /* the trunk: the rest stop under the hollow. A fire and a save in the
        south-west nook, one coin in the far corner. West: the exo woods. */
     fArea('wex_hollow_trunk', 1, 21, [
-      '#######.#######',
-      '#.............#',
-      '#..TT.....TT..#',
-      '#.....#.#......',
-      '#..T..#.#..T..#',
-      '#,,,,,,,,,,,,,#',
-      '#..T..#.#..T..#',
-      '#.....#.#.....#',
-      '#.....#.#.....#',
-      '#.............#',
-      '#######.#######'
+      '#####ww.#######',
+      '#....ww.......#',
+      '#..TTww...TT..#',
+      '#....ww.#......',
+      '#..T.ww.#..T..#',
+      '#,,,,LL,,,,,,,#',
+      '#..T.ww.#..T..#',
+      '#....ww.#.....#',
+      '#....ww.#.....#',
+      '#....ww.......#',
+      '#####ww.#######'
     ], { default: { x: 7, y: 5, face: 'right' }, from_wex_woods_04_east: { x: 1, y: 5, face: 'right' },
          from_wex_moonwell_north: { x: 7, y: 9, face: 'up' }, from_f_grove_west: { x: 13, y: 3, face: 'left' } }, [
       X(0, 5, 'wex_woods_04', 'from_wex_hollow_trunk_west', 'arch'),
@@ -503,21 +543,21 @@
         lines: ['in the far corner of the trunk, where the ring corridor stops: one old coin.',
                 'you keep it. it does not explain itself.'] },
       P('campfire', 1, 9, { solid: true }), P('lantern', 8, 9, { solid: true }),
-      P('shrooms', 12, 7), P('ferns', 2, 3)
+      SH(12, 7, 'food', 'woods_shroom_f2'), P('ferns', 2, 3)
     ]),
     /* the dry well. West and south: the exo woods. */
     fArea('wex_moonwell', 1, 32, [
-      '#######.#######',
-      '#.............#',
-      '#.##.......##.#',
-      '#.............#',
-      '#.....TTT.....#',
-      ',,,,,,,,,,,,,,,',
-      '#.............#',
-      '#.............#',
-      '#.##.......##.#',
-      '#.............#',
-      '#######.#######'
+      '#####ww.#######',
+      '#....ww.......#',
+      '#.##.ww....##.#',
+      '#....ww.......#',
+      '#....wwwwwwww.#',
+      ',,,,,LL,wwwwwLL',
+      '#....ww........',
+      '#....ww.......#',
+      '#.##.ww....##.#',
+      '#....ww.......#',
+      '#####ww.#######'
     ], { default: { x: 7, y: 5, face: 'right' }, from_wex_woods_09_east: { x: 1, y: 5, face: 'right' },
          from_wex_hollow_trunk_south: { x: 7, y: 1, face: 'down' }, from_wex_root_cause_north: { x: 7, y: 9, face: 'up' },
          from_f_wellgate_west: { x: 13, y: 5, face: 'left' } }, [
@@ -526,7 +566,7 @@
       P('moon', 7, 4, { r: 44 }),
       P('lantern', 4, 6, { solid: true }), P('lantern', 10, 6, { solid: true }),
       P('oak', 12, 2), P('dead', 2, 2), P('rock', 6, 8, { solid: true }),
-      P('shrooms', 2, 9), P('ferns', 12, 9), P('stump', 12, 3, { solid: true })
+      SH(2, 9, 'glow', 'woods_shroom_g2', { lines: ['the caps lean east, past the log in the well water.'] }), P('ferns', 12, 9), P('stump', 12, 3, { solid: true })
     ]),
     /* the grove: the hub and rest stop, east of the trunk. */
     fArea('f_grove', 16, 19, [
@@ -550,14 +590,14 @@
       P('oak', 8, 3, { big: 1 }), P('campfire', 9, 9, { solid: true }),
       P('lantern', 3, 4, { solid: true }), P('lantern', 15, 6, { solid: true }),
       P('menhir', 16, 9, { solid: true }), P('moon', 9, 7, { r: 52 }),
-      P('shrooms', 14, 3), P('ferns', 3, 10), P('bush', 16, 6), P('dead', 5, 11)
+      SH(14, 3, 'quest', 'woods_shroom_q2'), P('ferns', 3, 10), P('bush', 16, 6), P('dead', 5, 11)
     ]),
     /* the root cave: a trail down from the stream walk (a2), a thicket
        with rock teeth, out west to the grove and south to the stream. */
     fArea('f_cave', 35, 13, [
-      '#######,#######',
-      '######.,.######',
-      '#####..,..#####',
+      '#######,w######',
+      '######.,w######',
+      '#####..,ww#####',
       '####...,...####',
       '###....,....###',
       '##.....,.....##',
@@ -577,7 +617,7 @@
     ], { default: { x: 7, y: 5, face: 'right' }, from_a_woods_east: { x: 7, y: 1, face: 'down' },
          from_f_deep_east: { x: 7, y: 9, face: 'up' }, from_f_grove_south: { x: 1, y: 5, face: 'right' } }, [
       P('lantern', 7, 4, { solid: true }), P('rock', 3, 3, { solid: true }),
-      P('rock', 11, 3, { solid: true }), P('shrooms', 7, 8), P('dead', 2, 9),
+      P('rock', 11, 3, { solid: true }), SH(7, 8, 'food', 'woods_shroom_f3'), P('dead', 2, 9),
       P('ferns', 12, 9), P('stump', 12, 6, { solid: true })
     ], 'default', 6),
     /* the wellgate: the moonwell's east terrace; north up to the grove,
@@ -586,20 +626,20 @@
       '#########.#####',
       '#.............#',
       '#..##.....##...',
-      '#..#.......#..#',
-      '#......T......#',
-      ',,,,,,,,,,,,,,#',
-      '#......T......#',
-      '#..#.......#..#',
-      '#..##.....##..#',
-      '#.............#',
+      '#..#.......#www',
+      '#...........www',
+      'LLwwwwwLwwwwwww',
+      '............www',
+      '#..#.......#www',
+      '#..##.....##www',
+      '#...........www',
       '###############'
     ], { default: { x: 7, y: 5, face: 'right' }, from_wex_moonwell_east: { x: 1, y: 5, face: 'right' },
          from_f_stream_south: { x: 13, y: 2, face: 'left' }, from_f_grove_east: { x: 9, y: 1, face: 'down' } }, [
       P('moon', 7, 3, { r: 36 }),
       P('toro', 6, 4, { solid: true }), P('toro', 8, 6, { solid: true }),
-      P('lantern', 2, 4, { solid: true }), P('lantern', 12, 6, { solid: true }),
-      P('oak', 2, 2), P('pine', 12, 2, { h: 70 }), P('shrooms', 3, 9),
+      P('lantern', 2, 4, { solid: true }), P('lantern', 11, 6, { solid: true }),
+      P('oak', 2, 2), P('pine', 12, 2, { h: 70 }), SH(3, 9, 'glow', 'woods_shroom_g3', { lines: ['the caps lean east, down the south river.'] }),
       P('ferns', 11, 8), P('rock', 12, 9, { solid: true })
     ]),
     /* the stream: the lit top path runs west to east; the stones in the
@@ -609,8 +649,8 @@
       '#.................#',
       ',,,,,,,,,,,,,,,,,,,',
       '#..~~~~.....~~~~..#',
-      '#.................#',
-      '#.wwwwww.,,,wwwwww#',
+      '#.................w',
+      'wwwwwwwwLLLwwwwwwww',
       '#.................#',
       '#..~~~~.....~~~~..#',
       '#.................#',
@@ -620,7 +660,7 @@
          from_f_pool_west: { x: 17, y: 2, face: 'left' }, from_f_grove_north: { x: 11, y: 1, face: 'down' } }, [
       P('moon', 9, 6, { r: 40 }),
       P('lantern', 2, 3, { solid: true }), P('lantern', 16, 3, { solid: true }),
-      P('log', 4, 6), P('dead', 10, 4), P('shrooms', 5, 8), P('ferns', 13, 8),
+      P('log', 4, 6), P('dead', 10, 4), SH(5, 8, 'quest', 'woods_shroom_q3'), P('ferns', 13, 8),
       P('bush', 17, 6), P('rock', 1, 8, { solid: true }), P('pine', 17, 1, { h: 60 })
     ]),
     /* the pool: where the stream slows; the walk hugs its south bank. */
@@ -629,9 +669,9 @@
       '#...............#',
       '..~~~~~...~~~~~.#',
       '#...............#',
-      '#....wwwwww.....#',
-      '#....wwwwww..T...',
-      '#....wwwwww.....#',
+      'w.wwwwwwwwwwwwwww',
+      'wLL..wwwwwwwwTw.L',
+      '#....wwwwwwwwww.w',
       '#...............#',
       '#.~~~~~...~~~~~.#',
       '#...............#',
@@ -641,81 +681,81 @@
          from_f_homepath_north: { x: 15, y: 5, face: 'left' } }, [
       P('moon', 12, 3, { r: 44 }),
       P('lantern', 3, 7, { solid: true }), P('oak', 15, 2), P('dead', 3, 3),
-      P('shrooms', 15, 9), P('ferns', 2, 9), P('rock', 14, 7, { solid: true })
+      SH(15, 9, 'food', 'woods_shroom_f4'), P('ferns', 2, 9), P('rock', 14, 7, { solid: true })
     ]),
     /* the home path: the swept south trail, a fallen pair of trunks, one
        coin in the south grass where the path stops caring. */
     fArea('f_homepath', 67, 32, [
-      '###############',
-      '#.............#',
-      '#..##.....##..#',
-      '#.............#',
-      '#......TT.....#',
-      ',,,,,,,,,,,,,,,',
-      '#.............#',
-      '#..##.....##..#',
-      '#.............#',
-      '#......,......#',
-      '###############'
+      '######ww#######',
+      '#.....ww......#',
+      '#..##.ww..##..#',
+      '#.....ww......#',
+      'wwwwwwwwwwwww.w',
+      'L,,,,,LL,,,,,,L',
+      '#.....wwwwwwwww',
+      '#..##.ww..##..#',
+      '#.....ww......#',
+      '#.....ww......#',
+      '######ww#######'
     ], { default: { x: 7, y: 5, face: 'right' }, from_f_pool_south: { x: 1, y: 5, face: 'right' },
          from_f_deep_west: { x: 13, y: 5, face: 'left' } }, [
       coin(2, 9, 'f_homepath_coin'),
-      P('menhir', 3, 3, { solid: true }), P('lantern', 7, 6, { solid: true }),
-      P('oak', 12, 8), P('dead', 12, 3), P('ferns', 2, 4), P('shrooms', 10, 2),
+      P('menhir', 3, 3, { solid: true }), P('lantern', 5, 6, { solid: true }),
+      P('oak', 12, 8), P('dead', 12, 3), P('ferns', 2, 4), SH(10, 2, 'glow', 'woods_shroom_g4', { lines: ['the caps lean east, over the log. the river runs that way.'] }),
       P('stump', 4, 8, { solid: true })
     ]),
     /* the dark grove: big trees, a blue shroom cluster, one coin far
        south-east off every path. North the pines climb to the ridge. */
     fArea('f_deep', 82, 32, [
-      '########.########',
-      '#...............#',
-      '#.TTT.......TTT.#',
-      '#...............#',
-      '#...............#',
-      ',...............#',
-      '#...............#',
-      '#..##.......##..#',
-      '#...............#',
-      '#.......,.......#',
-      '#...............#',
-      '#################'
+      '########.w#######',
+      '#........ww.....#',
+      '#.TTT....ww.TTT.#',
+      '#........ww.....#',
+      'w.wwwwwwwww.....#',
+      'L........LL.....#',
+      'wLwwwwwwwww.....#',
+      '#..##....ww.##..#',
+      '#........ww.....#',
+      '#.......,ww.....#',
+      '#........ww.....#',
+      '#########ww######'
     ], { default: { x: 8, y: 5, face: 'right' }, from_f_pines_south: { x: 8, y: 1, face: 'down' },
          from_f_homepath_east: { x: 1, y: 5, face: 'right' }, from_f_cave_west: { x: 15, y: 4, face: 'left' } }, [
       coin(15, 10, 'f_deep_coin'),
-      P('oak', 8, 7, { big: 1 }), P('lantern', 2, 4, { solid: true }),
+      P('oak', 8, 7, { big: 1 }), P('lantern', 2, 3, { solid: true }),
       P('dead', 14, 2), P('pine', 1, 9, { h: 66 }), P('bush', 15, 7),
-      P('ferns', 3, 7), P('shrooms', 4, 9), P('shrooms', 6, 10, { seed: 1 }),
-      P('shrooms', 12, 9, { seed: 2 })
+      P('ferns', 3, 7), SH(4, 9, 'quest', 'woods_shroom_q4'), SH(6, 10, 'food', 'woods_shroom_f5', { seed: 1 }),
+      SH(12, 9, 'glow', 'woods_shroom_g5', { seed: 2, lines: ['the caps lean north, up the pine river to the ridge.'] })
     ]),
     /* the pines: a tall pine descent from the ridge down to the dark
        grove. The trail in from the ridge is the padding on top. */
     fArea('f_pines', 83, 12, [
-      '#######,#######',
-      '######.,.######',
-      '#####..,..#####',
-      '####...,...####',
-      '###....,....###',
-      '##.....,.....##',
-      '#......,......#',
-      '#######.#######',
-      '#.............#',
-      '#.T...T...T...#',
-      '#.............#',
-      '#..T.....T....#',
-      '#.............#',
-      '#.....T.......#',
-      '#.............#',
-      '#..T.....T....#',
-      '#.............#',
-      '#.T...T...T...#',
-      '#.............#',
-      '#######.#######'
+      '#######,ww#####',
+      '######.,ww#####',
+      '#####..,ww#####',
+      '####...,ww.####',
+      '###....,ww..###',
+      '##.....,ww...##',
+      '#......,ww....#',
+      '#######.ww#####',
+      '#.......ww....#',
+      '#.T...T.wwT...#',
+      '#.......ww....#',
+      '#..T....LL....#',
+      '#.......ww....#',
+      '#.....T.ww....#',
+      '#.......ww....#',
+      '#..T....ww....#',
+      '#.......ww....#',
+      '#.T...T.wwT...#',
+      '#.......ww....#',
+      '#######.ww#####'
     ], { default: { x: 7, y: 6, face: 'down' }, from_f_backwall_south: { x: 7, y: 1, face: 'down' },
          from_f_deep_north: { x: 7, y: 11, face: 'up' } }, [
       P('pine', 2, 3, { h: 92 }), P('pine', 12, 3, { h: 100 }), P('pine', 7, 5, { h: 88 }),
       P('pine', 2, 8, { h: 96 }), P('pine', 12, 8, { h: 90 }),
       P('lantern', 6, 7, { solid: true }), P('dead', 7, 9),
-      P('shrooms', 4, 11), P('ferns', 10, 11)
+      SH(4, 11, 'quest', 'woods_shroom_q5'), P('ferns', 10, 11), { t: 'sign', x: 11, y: 4, lines: ['east of the log the pines cut open. the ridge stands there, and the castle on it.'] }
     ], 'default', 7),
     /* the ridge: the castle's east shoulder, painted whole on the north
        wall (look-woods castleVista). Its gatehouse is a real way in: the
@@ -727,18 +767,18 @@
       '###################',
       '#.................#',
       '#.....TT...TT.....#',
-      '#.................#',
-      '#..................',
-      '#.TT...........TT.#',
-      '#.................#',
-      ',........,........#',
-      '#.................#',
-      '############.######'
+      '#...............ww#',
+      '#...............LL.',
+      '#.TT...........Tww#',
+      '#................w#',
+      ',........,...wwwww#',
+      '#............wwwww#',
+      '############.w#####'
     ], { default: { x: 9, y: 6, face: 'right' }, from_f_grove_east: { x: 12, y: 10, face: 'up' },
          from_f_backwall_west: { x: 17, y: 6, face: 'left' } }, [
       { t: 'exit', x: 9, y: 2, to: 'b_world', spawn: 'b7_altar_east', style: 'arch' } as any,
       P('moon', 9, 4, { r: 48 }),
-      P('toro', 2, 5, { solid: true }), P('toro', 16, 5, { solid: true }),
+      P('toro', 2, 5, { solid: true }), P('toro', 15, 5, { solid: true }),
       P('lantern', 9, 8, { solid: true }), P('dead', 17, 10),
       P('ferns', 4, 8), P('rock', 2, 10, { solid: true }), P('bush', 16, 9)
     ]),
@@ -761,7 +801,7 @@
          from_f_ridge_east: { x: 1, y: 6, face: 'right' }, from_f_pines_north: { x: 8, y: 10, face: 'up' } }, [
       X(15, 0, 'b_world', 'b3_braziers_back', 'door'),
       P('lantern', 14, 1, { solid: true }), P('lantern', 4, 7, { solid: true }),
-      P('shrooms', 11, 3, { seed: 3 }), P('shrooms', 13, 4, { seed: 1 }),
+      SH(11, 3, 'food', 'woods_shroom_f6', { seed: 3 }), SH(13, 4, 'glow', 'woods_shroom_g6', { seed: 1, lines: ['the caps lean west, over the ridge log. the door is past it.'] }),
       P('oak', 2, 2), P('dead', 3, 9), P('ferns', 14, 9),
       P('rock', 2, 10, { solid: true }), P('bush', 15, 8)
     ])
@@ -787,7 +827,7 @@
         P('pine', 3, 1, { h: 60 }), P('oak', 9, 1, { big: 1 }), P('pine', 14, 1, { h: 72 }), P('oak', 21, 1), P('pine', 26, 2, { h: 50 }),
         P('pine', 4, 10, { h: 46 }), P('oak', 12, 10, { h: 34, rx: 22, ry: 14 }), P('oak', 19, 10, { h: 36, rx: 24, ry: 15 }),
         P('dead', 17, 4), P('rock', 3, 4, { solid: true }), P('stump', 11, 2, { solid: true }),
-        P('shrooms', 7, 8), P('shrooms', 10, 9, { seed: 2 }), P('ferns', 5, 8), P('ferns', 20, 9), P('bush', 26, 4), P('ferns', 14, 9)
+        SH(7, 8, 'quest', 'woods_shroom_q6'), SH(10, 9, 'food', 'woods_shroom_f7', { seed: 2 }), P('ferns', 5, 8), P('ferns', 20, 9), P('bush', 26, 4), P('ferns', 14, 9)
       ] },
     { id: 'a3_fork', x: 52, y: 0, tiles: A3_TILES.join('\n'), spawn: 'a3_west',
       spawns: { a3_west: { x: 1, y: 9, face: 'right' }, castle: { x: 12, y: 3, face: 'down' } },
@@ -806,7 +846,7 @@
         P('pine', 4, 4, { h: 50 }), P('oak', 7, 3), P('pine', 17, 3, { h: 66 }), P('oak', 22, 4),
         P('oak', 2, 11), P('pine', 6, 12, { h: 60, solid: 1 }), P('dead', 20, 11, { solid: 1 }), P('oak', 14, 12, { solid: 1 }), P('pine', 23, 11, { h: 50 }),
         P('menhir', 17, 10, { solid: true }), P('rock', 4, 8, { solid: true }), P('stump', 10, 11, { solid: true }),
-        P('shrooms', 19, 6), P('shrooms', 6, 6, { seed: 3 }), P('ferns', 3, 7), P('ferns', 12, 11),
+        SH(19, 6, 'glow', 'woods_shroom_g7', { lines: ['the caps lean west, where the stream starts under the castle wall.'] }), SH(6, 6, 'quest', 'woods_shroom_q7', { seed: 3 }), P('ferns', 3, 7), P('ferns', 12, 11),
         P('bush', 23, 8), P('ferns', 16, 5)
       ] }
   ];

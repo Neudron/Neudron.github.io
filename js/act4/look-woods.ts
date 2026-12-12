@@ -342,6 +342,24 @@
       water.push(x, y);
     }
     c.water = water;
+    /* 4b. fallen logs: bark planks over the water (tile 'L', walkable).
+       E-W when water or log neighbours run that way, else N-S. */
+    for (y = 0; y < Ht; y++) for (x = 0; x < Wd; x++) {
+      if (at(x, y) !== 'L') continue;
+      X = x * T; Y = y * T;
+      var ew = at(x - 1, y) === 'w' || at(x + 1, y) === 'w' || at(x - 1, y) === 'L' || at(x + 1, y) === 'L';
+      R(X, Y, T, T, C.w0);
+      if (ew) {
+        R(X - 2, Y + 5, T + 4, 6, C.bark); R(X - 2, Y + 5, T + 4, 2, C.barkHi); R(X - 2, Y + 9, T + 4, 2, '#120E14');
+        if (at(x - 1, y) !== 'L') R(X, Y + 6, 3, 4, '#6A5444');
+        if (at(x + 1, y) !== 'L') R(X + T - 3, Y + 6, 3, 4, '#6A5444');
+      } else {
+        R(X + 5, Y - 2, 6, T + 4, C.bark); R(X + 5, Y - 2, 2, T + 4, C.barkHi); R(X + 9, Y - 2, 2, T + 4, '#120E14');
+        if (at(x, y - 1) !== 'L') R(X + 6, Y, 4, 3, '#6A5444');
+        if (at(x, y + 1) !== 'L') R(X + 6, Y + T - 3, 4, 3, '#6A5444');
+      }
+      if (hash(x, y, 190) < 0.4) R(X + 3 + ((hash(x, y, 191) * 8) | 0), Y + 4, 4, 2, C.m1);
+    }
     /* 5. contact shadow under every solid that has open ground below */
     g.globalAlpha = 0.55;
     for (y = 0; y < Ht; y++) for (x = 0; x < Wd; x++) {
@@ -910,6 +928,22 @@
     },
     width: function () { return 0; },          /* shadows are baked in */
     light: function (e) { return propLight(e); }
+  });
+
+  /* functional blue clusters: same sprite and pulse as the old decor prop,
+     pressed instead. Lit steady (and wider) once its flag is set. */
+  KK.kind('shroom', {
+    interactive: function (e) { return !!e.run; },
+    draw: function (g, e, d) {
+      var f = WPROP[e.v || 'shrooms'];
+      if (f) blit(g, f(e), d, e.dx || 0, e.dy || 0);
+      propLive(g, e, d);
+    },
+    width: function () { return 0; },
+    light: function (e) {
+      var lit = NEU.save && e.flag && NEU.save.flagged && NEU.save.flagged(e.flag);
+      return lit ? { r: 34, col: '#6AD8F0', glow: 0.3 } : { r: 22, col: '#6AD8F0', glow: 0.18 };
+    }
   });
 
   /* ── the fx layer: moonbeams + ground mist, above every sprite ───── */

@@ -1,0 +1,43 @@
+  ok   rooms loaded
+
+1. stranded() flood over a_woods + b_world (solid entities block)
+  ok   no stranded spawn/exit pair
+  ok   no bad exit spawns (scoped)
+
+2. save compat: baseline spawns/pickups/exits survive
+  ok   all 61 baseline spawn keys present
+  ok   baseline pickups+origins intact
+  ok   baseline a_woods exits intact
+  ok   blocks only in hollow, exactly 2 (no cube-push elsewhere)
+
+3. river spine
+  FAIL every w cell in ONE connected river (84 w cells) -> {"riverComps":5}
+
+4. fallen logs
+  FAIL >=3 log clusters -> []
+
+5. mushroom ecology
+  FAIL no bare decor shrooms left -> ["4,6","14,3","31,8","34,9","71,6","58,6","12,14","13,28","3,41","30,22","42,27","19,41","36,40","65,41","77,34","86,41","88,42","94,41","87,30","108,3","110,4"]
+  FAIL 21 functional shroom clusters (baseline count) -> 0
+  FAIL functions food+glow+quest all present -> {}
+  ok   every cluster reachable + flagged + fn
+
+6. hollow stones (push proof)
+  ok   two stones, two plates: solvable by pushes
+
+7. keypress walkthrough (tile-step over real grids)
+  ok   tavern -> MAIN door -> b_world b1 path exists
+    tavern -> MAIN door -> b_world b1: 76 steps, presses: UUUU>[exit:a_woods]RRRRRRRRRRRRRRRRRURURURRRRRRRURRRRRRRRRRRDDDDDRDRRRRRRRRRRRRRRRRUUUUUU>[exit:b_world]
+  ok   tavern -> BACK door -> b_world hearth path exists
+    tavern -> BACK door -> b_world hearth: 126 steps, presses: UUUU>[exit:a_woods]RRRRRRRRRRRRRRRRRURURURRRRRRRURRRRRRRRRRRDDDDDRDRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRUUURRRRRRRRRRRRRRRRRUUUUU>[exit:b_world]
+  ok   b_world main court -> out to a_woods castle spawn path exists
+    b_world main court -> out to a_woods castle spawn: 1 steps, presses: >[exit:a_woods]
+  ok   b_world ash court(b7_altar_east) -> out ridge altar spawn path exists
+    b_world ash court(b7_altar_east) -> out ridge altar spawn: 1 steps, presses: >[exit:a_woods]
+  ok   b_world hearth(b3_braziers_back) -> out backwall spawn path exists
+    b_world hearth(b3_braziers_back) -> out backwall spawn: 1 steps, presses: >[exit:a_woods]
+  FAIL home -> castle (attempt) path exists
+
+8. renders
+
+forest-proof: 14 pass, 6 fail
