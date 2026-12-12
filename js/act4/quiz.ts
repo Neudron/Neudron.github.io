@@ -1051,7 +1051,7 @@
         root.addChild(group);
       },
       fillText: function (s, x, y) {
-        var str = String(s), font = paint.font, fill = paint.fillStyle;
+        var str = String(s).replace(/f(?=[fil])/gi, 'f\u200C'), font = paint.font, fill = paint.fillStyle;
         old.font = font;
         var m = old.measureText ? old.measureText(str) : null;
         var szMatch = /(\d+(?:\.\d+)?)px/.exec(font);

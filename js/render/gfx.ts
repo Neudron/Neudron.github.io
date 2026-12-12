@@ -110,7 +110,8 @@ import { attachPolt } from './polt';
             const mc = document.createElement('canvas');
             measureCtx = mc.getContext('2d');
           }
-          const lines = s.split('\n');
+          /* ZWNJ after f breaks Pixelify fi/fl ligatures on canvas (ctx.fontVariantLigatures is absent in Chromium); measured width then matches DOM liga-off. */
+          const lines = s.split('\n').map((l) => l.replace(/f(?=[fil])/gi, 'f\u200C'));
           const lh = Math.ceil(sz * 1.25);
           const pad = Math.ceil(skW) + 2;
           let maxW = 1;
@@ -222,6 +223,28 @@ import { attachPolt } from './polt';
         try { entry.texture.source.resource = entry.bake(); entry.texture.source.update(); } catch (_) { /* keep old pixels */ }
       }
     });
+    /* Text baked before the webfont arrived keeps fallback glyphs/metrics
+       forever: the cache key carries no loaded-state. Re-bake once fonts
+       are in, same recovery as the context-restore path above. */
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => {
+        for (const entry of textCache.values()) {
+          if (entry.texture.destroyed) continue;
+          try { entry.texture.source.resource = entry.bake(); entry.texture.source.update(); } catch (_) { /* keep old pixels */ }
+        }
+      }, () => {});
+    }
+    /* Text baked before the webfont arrived keeps fallback glyphs and
+       fallback metrics (the cache key has no loaded-state); re-bake once
+       fonts land, the same pass the context-restore handler runs. */
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => {
+        for (const entry of textCache.values()) {
+          if (entry.texture.destroyed) continue;
+          try { entry.texture.source.resource = entry.bake(); entry.texture.source.update(); } catch (_) { /* keep old pixels */ }
+        }
+      }, () => {});
+    }
     NEU.gfx = api;
   })().catch(() => { delete NEU.gfx; notice(); });
 })();

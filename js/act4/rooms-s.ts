@@ -150,7 +150,7 @@
     cap.style.margin = '8px 0 0';
     cap.style.padding = '8px';
     cap.style.fontSize = '16px';
-    cap.style.fontFamily = '"Determination Mono", monospace';
+    cap.style.fontFamily = '"Determination Mono", "Pixelify Sans", monospace';
     cap.style.color = '#EDE7DE';
     cap.style.background = '#08080B';
     cap.textContent = hint;

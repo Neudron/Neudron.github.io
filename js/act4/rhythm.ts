@@ -3167,10 +3167,10 @@
       },
       measureText: function (s) {
         old.font = paint.font;
-        return old.measureText(s);
+        return old.measureText(String(s).replace(/f(?=[fil])/gi, 'f\u200C'));
       },
       fillText: function (s, x, y) {
-        var str = String(s), font = paint.font, align = paint.textAlign || 'left', base = paint.textBaseline || 'alphabetic', fill = paint.fillStyle;
+        var str = String(s).replace(/f(?=[fil])/gi, 'f\u200C'), font = paint.font, align = paint.textAlign || 'left', base = paint.textBaseline || 'alphabetic', fill = paint.fillStyle;
         var key = font + '|' + align + '|' + base + '|' + fill + '|' + str;
         pixiFlush();
         var entry = pixiTxtCache.get(key);

@@ -1453,7 +1453,7 @@
         }
         if (measureCtx) {
           measureCtx.font = ctx.font;
-          return measureCtx.measureText(String(text));
+          return measureCtx.measureText(String(text).replace(/f(?=[fil])/gi, 'f\u200C'));
         }
         return { width: String(text).length * 8 };
       },
@@ -1463,11 +1463,11 @@
         var m = /(\d+(?:\.\d+)?)px\s*(.*)$/i.exec(ctx.font || '');
         var fontSize = m ? Number(m[1]) : 16;
         var fontWeight = /\bbold\b/i.test(ctx.font || '') ? 'bold' : 'normal';
-        var fontFamily = m && m[2] ? m[2].replace(/["']/g, '').split(',').map(function (s) { return s.trim(); }) : ['Determination Mono', 'monospace'];
+        var fontFamily = m && m[2] ? m[2].replace(/["']/g, '').split(',').map(function (s) { return s.trim(); }) : ['Determination Mono', 'Pixelify Sans', 'monospace'];
         var ax = ctx.textAlign === 'center' ? 0.5 : (ctx.textAlign === 'right' || ctx.textAlign === 'end') ? 1 : 0;
         var ay = ctx.textBaseline === 'middle' ? 0.5 : (ctx.textBaseline === 'bottom' || ctx.textBaseline === 'alphabetic') ? 1 : 0;
         var label = new pixi.Text({
-          text: String(text),
+          text: String(text).replace(/f(?=[fil])/gi, 'f\u200C'),
           style: { fontFamily: fontFamily, fontSize: fontSize, fontWeight: fontWeight as any, fill: resolveColor(ctx.fillStyle) }
         });
         label.anchor.set(ax, ay);

@@ -1032,7 +1032,7 @@
           parent.addChild(label);
         } else {
           label = acquirePlat(parent, 'Text');
-          label.text = String(text);
+          label.text = String(text).replace(/f(?=[fil])/gi, 'f\u200C');
           if (label.style) {
             label.style.fontFamily = f.fontFamily; label.style.fontSize = f.fontSize;
             label.style.fontWeight = f.fontWeight; label.style.fontStyle = f.fontStyle;
@@ -1056,7 +1056,7 @@
           parent.addChild(label);
         } else {
           label = acquirePlat(parent, 'Text');
-          label.text = String(text);
+          label.text = String(text).replace(/f(?=[fil])/gi, 'f\u200C');
           if (label.style) {
             label.style.fontFamily = f.fontFamily; label.style.fontSize = f.fontSize;
             label.style.fontWeight = f.fontWeight; label.style.fontStyle = f.fontStyle;
@@ -1077,7 +1077,7 @@
         }
         if (!pixiMeasureCtx) return { width: String(str).length * 8 };
         pixiMeasureCtx.font = pctx.font;
-        return pixiMeasureCtx.measureText(str);
+        return pixiMeasureCtx.measureText(String(str).replace(/f(?=[fil])/gi, 'f\u200C'));
       }
     };
     return pctx;
