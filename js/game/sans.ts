@@ -763,6 +763,10 @@
   }
   function say(lines, who?, cue?) {
     clearTimeout(xHoldTimer); xHoldTimer = null; xHeld = false; xDown = false;
+    /* Replacing an open dialogue ends the old one as interrupted: its
+       watcher saves where it was instead of absorbing this dialogue's
+       line indices (the single watcher would otherwise lie). */
+    if (watch && !tbox.hidden) watch(-1, -1);
     queue = lines.slice();
     talkCue = cue;
     queueV = lines.map(function (_, i) {
@@ -782,8 +786,9 @@
     if (!queue.length) {
       tbox.hidden = true;
       srSay(''); setFace();
-      /* the talk ended or was cut short — the watcher wants to know */
-      if (watch) watch(-1, -1);
+      /* the talk ended or was cut short — the watcher wants to know:
+         a natural end carries the total, a close/shutUp carries -1 */
+      if (watch) watch(-1, curTotal);
       return;
     }
     var line = queue.shift().replace(/^\* /, '');

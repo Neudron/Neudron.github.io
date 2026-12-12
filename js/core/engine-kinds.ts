@@ -454,14 +454,18 @@
       sys.say(lines, who, e.textlessCue);
       if (NEU.juice) NEU.juice.hit('tick');
       if (NEU.talkWatch) {
+        /* seen is the 0-based index of the line on screen (init `at`
+           covers the first line, whose watch call precedes registration):
+           interrupting resumes AT that line, not past it. A natural end
+           (total >= 0) replays whole by resetting the flag to 0. */
         var seen = at;
-        NEU.talkWatch(function (i) {
+        NEU.talkWatch(function (i, t) {
           if (i < 0) {
             NEU.talkUnwatch();
-            if (NEU.save) NEU.save.flag(dk, seen >= total ? 0 : seen);
+            if (NEU.save) NEU.save.flag(dk, t >= 0 ? 0 : seen);
             return;
           }
-          seen = at + i;
+          seen = at + i - 1;
         });
       }
     },
