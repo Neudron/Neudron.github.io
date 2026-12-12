@@ -373,6 +373,43 @@ console.log('\n3. win card: soul + CONTINUE, Z/Esc close');
   ok('Esc still closes the win card', !S.active && NEU.activeMinigame === null);
 }
 
+console.log('\n4i. corrupt, future and pre-v4 saves: migrate without crashing, quarantine without stripping');
+{
+  const J = o => JSON.stringify(o);
+  const KEY = 'neu.save.v1', BAK = 'neu.save.bak', BAD = 'neu.save.bad';
+  const base4 = (over = {}) => Object.assign({ v: 4, act: 3, room: 'e_home', spawn: 'bed', flags: {}, items: [], coins: 0, counts: {}, equip: { melee: 'blade', ranged: 'soulfire', spell1: 'brimstone', spell2: 'soulshield' }, quest: { done: {}, counts: {} }, quiz: null, best: {}, stamp: 1000 }, over);
+  const A = boot({ [KEY]: J({ v: 3, room: 'e6_room', items: {}, flags: {}, coins: 9 }) });
+  ok('a v3 save with non-array items still migrates to e_home (boot did not throw mid-migrate)', A.save.data.room === 'e_home' && A.save.data.v === 4 && A.save.coins() === 9);
+  const F = boot({ [KEY]: J(base4({ v: 99, coins: 42, future_new_field: { x: 1 } })) });
+  ok('a newer-version save is quarantined whole, not loaded with future fields stripped', F.save.data.v === 4 && F.save.coins() === 0 && (F.__w.localStorage.getItem(BAD) || '').includes('"v":99'));
+  const C = boot({ [KEY]: '{broken', [BAK]: J({ v: 3, room: 'e6_room', items: {}, flags: {}, coins: 66 }) });
+  ok('a corrupt main file falls back to a backup that itself needs migrating', C.save.coins() === 66 && C.save.data.room === 'e_home');
+  const I = boot({});
+  let res = null, threw = false;
+  try { res = I.save.importJSON(J({ v: 3, room: 'e6_room', items: {}, flags: {} })); } catch (e) { threw = true; }
+  ok('importing a v3 save with non-array items does not throw (the menu caller has no try/catch)', !threw && !!(res && res.ok));
+  const D = boot({ [KEY]: J(base4({ coins: 55 })) });
+  const out = D.save.deserialise('[]');
+  ok('deserialise rejects garbage instead of wiping the live save', out === null && D.save.coins() === 55);
+  const S = boot({ [KEY]: '{"v":4,"room":"e_home","flags":{},"items":[],"coins":1,"counts":{},"equip":{},"quest":{"done":{},"counts":{}},"quiz":null,"best":{},"stamp":1e999}' });
+  let st = null; try { st = JSON.parse(S.__w.localStorage.getItem(KEY)).stamp; } catch (e) {}
+  ok('an infinite stamp normalises finite instead of persisting as null', typeof st === 'number' && isFinite(st));
+  const N = boot({ [KEY]: J(base4({ flags: { bossIndicators: 0, opt_hints: 0 } })) });
+  N.save.newGame();
+  ok('new game keeps the bossIndicators option beside the opt_ ones', N.save.data.flags.bossIndicators === 0 && N.save.data.flags.opt_hints === 0);
+  const W = boot({ [KEY]: J(base4({ coins: 111 })), [BAK]: J(base4({ coins: 222 })) });
+  W.save.wipe();
+  ok('wipe removes the backup copy too, so wiped progress cannot resurrect', W.__w.localStorage.getItem(KEY) === null && W.__w.localStorage.getItem(BAK) === null);
+  const K = boot({ [KEY]: J(base4({ coins: 10, stamp: 1000 })) }), kw = K.__w;
+  kw.localStorage.setItem(KEY, J(base4({ coins: 999, stamp: K.save.data.stamp + 100000 })));
+  K.save.flag('probe_abort', 1); K.save.flush();
+  ok('a newer other-tab save is not overwritten', JSON.parse(kw.localStorage.getItem(KEY)).coins === 999);
+  kw.localStorage.setItem(KEY, J(base4({ coins: 10, stamp: 1 })));
+  K.save.flush();
+  const kk = JSON.parse(kw.localStorage.getItem(KEY));
+  ok('the aborted change retries on the next flush without needing a new write', !!(kk.flags && kk.flags.probe_abort === 1));
+}
+
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 console.log(fail ? 'SOME FAIL' : 'ALL PASS');
 process.exit(fail ? 1 : 0);
