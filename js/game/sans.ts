@@ -2039,7 +2039,31 @@
     var pc = document.getElementById('panelClose');
     pc && pc.addEventListener('click', closePanel);
     addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' && !panel.hidden) closePanel();
+      if (e.key === 'Escape' && !panel.hidden) { closePanel(); return; }
+      /* Keyboard walk inside the panel: Tab is dead site-wide and
+         openPanel only lands focus on the close button, so without
+         this 'step in' (and the crack) were mouse-only. Arrows cycle
+         the panel's visible buttons, Z presses the focused one;
+         Enter/Space keep their native button behaviour. */
+      if (panel.hidden || !panel.contains(document.activeElement)) return;
+      var btns: any[] = [];
+      var all = panel.querySelectorAll('button');
+      for (var bi = 0; bi < all.length; bi++) {
+        var bb: any = all[bi];
+        if (!bb.hidden && !bb.disabled) btns.push(bb);
+      }
+      if (!btns.length) return;
+      var at = btns.indexOf(document.activeElement as any);
+      if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
+        e.preventDefault();
+        btns[(at + 1) % btns.length].focus();
+      } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
+        e.preventDefault();
+        btns[(at - 1 + btns.length) % btns.length].focus();
+      } else if ((e.key === 'z' || e.key === 'Z') && at >= 0 && !e.repeat) {
+        e.preventDefault();
+        btns[at].click();
+      }
     });
   }
 

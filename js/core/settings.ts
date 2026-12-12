@@ -853,11 +853,22 @@
       askMsg.textContent = v === 5 ? 'ultrakill: half your HP, faster everything. sure?' :
                                      'final breath: 1 HP. no heals. sure?';
       ask.hidden = false;
+      /* Keyboard: Tab never reaches these buttons, and the slider's own
+         arrows only adjust it, so put focus on the safe answer. Arrows
+         toggle yes/no in the pane handler below; answering returns
+         focus to the slider instead of dropping it on <body>. */
+      askNo.focus();
     }
     askYes.addEventListener('click', function () {
       NEU.diff.set(NEU.diff.list()[askTier_]); hideAsk(); paintDiff(askTier_);
+      var rg = document.getElementById('settDiff');
+      if (rg) rg.focus();
     });
-    askNo.addEventListener('click', function () { hideAsk(); paintDiff(NEU.diff.index()); });
+    askNo.addEventListener('click', function () {
+      hideAsk(); paintDiff(NEU.diff.index());
+      var rg = document.getElementById('settDiff');
+      if (rg) rg.focus();
+    });
     pConfig.appendChild(ask);
 
     pConfig.appendChild(seg('settMotion', 'motion',
@@ -1339,6 +1350,12 @@
     if (e.key === 'Escape') {
       e.preventDefault();
       e.stopImmediatePropagation();
+      /* The difficulty confirm is a question: Esc answers No (and the
+         click handler puts focus back on the slider), it does not
+         leave the pane with the question still hanging. */
+      var cfEsc = document.getElementById('settDiffConfirm');
+      var noEsc = cfEsc && !cfEsc.hidden ? document.getElementById('settDiffNo') : null;
+      if (noEsc) { noEsc.click(); return; }
       if (inPanes) {
         var activeBtn = panel.querySelector('.sett__cat[aria-selected="true"]') || panel.querySelector('.sett__cat');
         if (activeBtn) activeBtn.focus();
@@ -1383,11 +1400,32 @@
         ae.click();
         return;
       }
+      /* The difficulty confirm, while it is up: any arrow toggles
+         yes/no (focus defaults to no in askTier). Z/Enter click the
+         focused button above / natively. */
+      var cfNow = document.getElementById('settDiffConfirm');
+      if (cfNow && !cfNow.hidden) {
+        var yBtn = document.getElementById('settDiffYes'), nBtn = document.getElementById('settDiffNo');
+        if (ae === yBtn || ae === nBtn) {
+          if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+            e.preventDefault();
+            (ae === yBtn ? nBtn : yBtn).focus();
+          }
+          return;
+        }
+        if (ae && ae.id === 'settDiff' && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+          e.preventDefault();
+          if (nBtn) nBtn.focus();
+          return;
+        }
+      }
       /* Arrows walk the pane's controls, wrapping. A radiogroup keeps
-         its own arrow handling on the button, and a slider keeps its
-         native arrows, so both step aside here. */
+         its own arrow handling on the button, so it steps aside here.
+         A slider's Left/Right still adjust it (below); Up/Down walk
+         like every other control — stepping aside left focus parked
+         on the first slider (difficulty) with every control below it
+         unreachable, Escape+ArrowRight only landing back on it. */
       if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') &&
-          !(e.target && e.target.type === 'range') &&
           !(ae && ae.getAttribute && ae.getAttribute('role') === 'radio')) {
         var walk = focusables();
         if (walk.length) {
