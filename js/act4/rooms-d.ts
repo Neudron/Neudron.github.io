@@ -295,6 +295,16 @@
   spot(4, 34); spot(28, 34); spot(10, 45); spot(20, 38);
   spot(55, 36); spot(59, 34);
   spot(64, 36); spot(85, 36);
+  /* standing furniture (benches, crates, dumpsters, shelters): solid
+     ground under the prop, like the lamps and trees above */
+  spot(12, 12); spot(30, 7); spot(31, 7); spot(45, 7); spot(46, 7); spot(33, 12); spot(43, 12);
+  spot(56, 10); spot(64, 10); spot(61, 9); spot(80, 12);
+  spot(8, 24); spot(6, 27); spot(11, 27); spot(24, 19);
+  spot(47, 21); spot(55, 20); spot(59, 21); spot(52, 22); spot(47, 29); spot(58, 29);
+  spot(70, 20); spot(78, 20); spot(85, 27);
+  spot(6, 44); spot(14, 40); spot(26, 44);
+  spot(34, 36); spot(40, 44); spot(57, 44);
+  spot(66, 38); spot(80, 38); spot(74, 42);
 
   var MAPROWS = grid.map(function (r) { return r.join(''); });
 
@@ -426,7 +436,7 @@
                                           'chasing them moves them six feet. it teaches them nothing and ruins your morning.'] }
       ] },
     { id: 'd_garden', x0: 0, y0: 16, x1: 17, y1: 31, spawn: 'garden',
-      spawns: { garden: { x: 8, y: 24, face: 'down' } },
+      spawns: { garden: { x: 8, y: 25, face: 'down' } },
       ents: [
         P('tree', 3, 20), P('tree', 14, 20), P('tree', 3, 28), P('tree', 14, 28),
         P('bench', 8, 24), P('lamp', 15, 21),
@@ -475,7 +485,7 @@
         P('tree', 68, 21), P('tree', 80, 21),
         P('bench', 70, 20), P('bench', 78, 20),
         P('fountain', 74, 26, { run: fountainWish }),
-        P('cat', 70, 27, { dy: 7, lines: ['the square cat, on the fountain\'s south rim.',
+        P('cat', 72, 27, { dy: 7, lines: ['the square cat, on the fountain\'s south rim.',
                                          'it has seniority over the statue. the statue has accepted this.'] }),
         P('chalk', 74, 29, { run: function (c) { drink(c); } }),
         { t: 'npc', x: 84, y: 30, solid: true, colour: '#C4705F', mush: 'mush4', sheet: 'mushroom', origin: { room: 'd3_square', x: 22, y: 12 }, run: mush('mush4') },
@@ -507,7 +517,7 @@
                                           'do not move the crates. the crates have tenure.'] }
       ] },
     { id: 'd_station', x0: 62, y0: 34, x1: 87, y1: 47, spawn: 'station',
-      spawns: { station: { x: 74, y: 42, face: 'up' } },
+      spawns: { station: { x: 74, y: 43, face: 'up' } },
       ents: [
         { t: 'save', x: 70, y: 44 },
         P('shelter', 66, 38), P('shelter', 80, 38),
