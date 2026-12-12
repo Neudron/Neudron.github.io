@@ -1,0 +1,141 @@
+{
+ "source": "InfernumMode d8a013a8 PolterghastBehaviorOverride.cs",
+ "cycles": {
+  "phase1": [
+   "EctoplasmUppercutCharges",
+   "LegSwipes",
+   "WispCircleCharges",
+   "EctoplasmUppercutCharges",
+   "SpiritPetal"
+  ],
+  "phase2": [
+   "AsgoreRingSoulAttack",
+   "ArcingSouls",
+   "EctoplasmUppercutCharges",
+   "VortexCharge",
+   "SpiritPetal",
+   "LegSwipes",
+   "WispCircleCharges",
+   "ArcingSouls",
+   "EctoplasmUppercutCharges",
+   "VortexCharge",
+   "LegSwipes",
+   "SpiritPetal"
+  ],
+  "phase3": [
+   "CloneSplit",
+   "AsgoreRingSoulAttack",
+   "VortexCharge",
+   "ArcingSouls",
+   "SpiritPetal",
+   "EctoplasmUppercutCharges",
+   "LegSwipes",
+   "CloneSplit",
+   "VortexCharge",
+   "WispCircleCharges",
+   "ArcingSouls",
+   "EctoplasmUppercutCharges",
+   "LegSwipes",
+   "SpiritPetal"
+  ]
+ },
+ "phase2LifeRatio": 0.65,
+ "phase3LifeRatio": 0.35,
+ "minGhostCircleRadius": 600,
+ "damage": {
+  "soul": 230,
+  "phantoplasmShot": 230,
+  "ghostlyVortex": 235,
+  "circlingPhantoplasmShot": 250
+ },
+ "attacks": {
+  "DeathAnimation": {
+   "_line": 326,
+   "slowdownTime": 210,
+   "screenFocusDelay": 60,
+   "screenFocusTime": 90,
+   "explodeDelay": 370
+  },
+  "LegSwipes": {
+   "_line": 523,
+   "attackTransitionDelay": 75,
+   "swingDelay": 96,
+   "swipeTime": 85,
+   "swipeCount": 7,
+   "vortexReleaseRate": 3,
+   "hoverSpeed": 26,
+   "swipeArc": 1.03,
+   "horizontalOffset": 840
+  },
+  "WispCircleCharges": {
+   "_line": 612,
+   "hoverTime": 150,
+   "chargeCount": 6,
+   "slowdownTime": 12,
+   "chargeTime": 45,
+   "ectoplasmPerRing": 8,
+   "offsetPerRing": 296,
+   "maxRingOffset": 4000,
+   "chargeSpeed": 36
+  },
+  "AsgoreRingSoulAttack": {
+   "_line": 703,
+   "ringCount": 7,
+   "soulsPerRing": 24,
+   "ringReleaseRate": 67,
+   "ringCreationDelay": 90,
+   "attackTransitionDelay": 120
+  },
+  "EctoplasmUppercutCharges": {
+   "_line": 815,
+   "descendTime": 75,
+   "telegraphTime": 27,
+   "chargeTime": 67,
+   "chargeCount": 3,
+   "ectoplasmReleaseRate": 6,
+   "verticalOffset": 1325,
+   "chargeSpeed": 36.5
+  },
+  "ArcingSouls": {
+   "_line": 938,
+   "shootDelay": 35,
+   "shootRate": 56,
+   "shootTime": 300,
+   "attackTransitionDelay": 90
+  },
+  "SpiritPetal": {
+   "_line": 994,
+   "slowdownTime": 60,
+   "shootTime": 240
+  },
+  "VortexCharge": {
+   "_line": 1069,
+   "chargeCount": 1,
+   "aimTime": 20,
+   "slowdownTime": 12,
+   "chargeTime": 40
+  },
+  "CloneSplit": {
+   "_line": 1163,
+   "totalCharges": 4,
+   "cloneCount": 5,
+   "splitDelay": 15,
+   "hoverTime": 25,
+   "chargeTime": 34,
+   "postChargeDelay": 20
+  },
+  "DesperationAttack": {
+   "_line": 1285,
+   "vignetteFadeinTime": 60,
+   "attackDelay": 102,
+   "vortexSpiralCount": 4,
+   "vortexSpiralSpawnRate": 24,
+   "vortexSpiralTime": 540,
+   "spiritFlameTime": 540,
+   "soulsPerRing": 24,
+   "ringReleaseRate": 60,
+   "overallRingSpeedFactor": 1.5,
+   "soulBurstCount": 30
+  }
+ }
+}

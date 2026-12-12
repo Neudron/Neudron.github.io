@@ -1,0 +1,56 @@
+{
+  "candidate": "92a15b5",
+  "seed": 698,
+  "frames": 900,
+  "samples": [
+    {
+      "id": "polt",
+      "frames": 900,
+      "shotCount": 101,
+      "attacks": [
+        "EctoplasmUppercutCharges",
+        "LegSwipes",
+        "SpiritPetal",
+        "WispCircleCharges"
+      ],
+      "phases": [
+        1
+      ],
+      "telegraphs": 0,
+      "hazards": 0,
+      "sha256": "bc13c7589e63ce4d953155c6d24a09d57090e06ea4b02d8fe6d901d50a309e96"
+    },
+    {
+      "id": "draedon",
+      "frames": 900,
+      "shotCount": 0,
+      "attacks": [
+        "Hover",
+        "PrecisionBlast"
+      ],
+      "phases": [
+        1
+      ],
+      "telegraphs": 593,
+      "hazards": 300,
+      "sha256": "836ea64fa119365c76c7eb6a653232f4213e0545589d9d0be16f533504dc97e7"
+    },
+    {
+      "id": "exo",
+      "frames": 900,
+      "shotCount": 0,
+      "attacks": [
+        "DirectionChangingSpinBursts",
+        "DownwardCrossSlices",
+        "EnergyBladeSlices",
+        "LaserSpinBursts"
+      ],
+      "phases": [
+        1
+      ],
+      "telegraphs": 297,
+      "hazards": 286,
+      "sha256": "85f93b57421027edc1a4cde63b4ea58a376218f8d6896045a17a7219a6615a7f"
+    }
+  ]
+}

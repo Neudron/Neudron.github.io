@@ -1,0 +1,37 @@
+{
+  "candidate": "96132aa",
+  "seed": 695,
+  "frames": 1200,
+  "samples": [
+    {
+      "level": 0,
+      "start": 0.9,
+      "shotCount": 343,
+      "sha256": "b9ecd610d148d929209de28ad337b85cbb16fbe82b1cbf0ae9a1b49a230a44db"
+    },
+    {
+      "level": 1,
+      "start": 0.6,
+      "shotCount": 12,
+      "sha256": "c9dc302f45acddda0ea1ed880ee1334d580bf3cc73f872fd75c9fb4a99107977"
+    },
+    {
+      "level": 2,
+      "start": 0.35,
+      "shotCount": 70,
+      "sha256": "11b0589b517335b6588309b87e42c57ec4c6d6e931cb9e416b1f67edac6f21ac"
+    },
+    {
+      "level": 3,
+      "start": 0.2,
+      "shotCount": 70,
+      "sha256": "fe95060aba9fb82e47ad4e93175ae22518f0e40e057f2cf50ede66f3e022ae1b"
+    },
+    {
+      "level": 4,
+      "start": 0.02,
+      "shotCount": 13,
+      "sha256": "168269c3c9875deb03937d7ce0cc19050fd3a732d91fc1419d447b6cf6aba9a8"
+    }
+  ]
+}

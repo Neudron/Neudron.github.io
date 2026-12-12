@@ -100,4 +100,22 @@ for (const [ai, count] of [
       ai + ' frame ' + fr + ' is outside ' + count + ' frames');
   }
 }
+/* lens24: a rocket that hits the hero explodes once. explode() used to push a
+   second reference to the same shot, so the boom lived as two entries (drawn
+   twice, ageing twice, gone at half its 0.3s life). */
+{
+  const P = foeWindow.NEU.plat, def = P.levels.dgn;
+  const heroObj = { x: 500, y: 516, face: 1, hp: 6, inv: 0, dead: 0, vx: 0, vy: 0 };
+  Object.assign(P, { hw: 10, hh: 32, hero: () => heroObj,
+    view: () => ({ w: 900, h: 700 }), cam: () => ({ x: 0, y: 0 }), solid: () => false,
+    cell: () => ' ', level0: () => ({ hp: 6, entities: [] }), replaying: () => false,
+    C: { hurtInv: 1 }, hurt: () => {} });
+  def.onOpen();
+  const rocket = { k: 'rocket', x: 490, y: 500, vx: 300, vy: 0, r: 4, age: 0, life: 2, boom: 32 };
+  foeWindow.NEU.dgnFoes.shots.push(rocket);
+  def.tick(1 / 60);
+  assert.equal(foeWindow.NEU.dgnFoes.shots.filter(s => s === rocket).length, 1, 'rocket boom is a single entry after a hero hit');
+  for (let i = 0; i < 10; i++) def.tick(1 / 60);
+  assert.equal(foeWindow.NEU.dgnFoes.shots.filter(s => s === rocket).length, 1, 'boom still lives at 0.167s of its 0.3s life');
+}
 console.log('dungeon sprites: matte removal, alpha preservation, rotation, atlas bounds and animation windows pass');

@@ -1,0 +1,60 @@
+{
+  "candidate": "w3-base",
+  "seed": 715,
+  "frames": 1200,
+  "samples": [
+    {
+      "level": 0,
+      "start": 0.9,
+      "shotCount": 502,
+      "sha256": "c4df2d221361236e5a337ec390c0af6a575a245e1e3d78ab752e49b9731d6eca"
+    },
+    {
+      "level": 1,
+      "start": 0.6,
+      "shotCount": 113,
+      "sha256": "77f6879df8b4406db783d7a7547d52b5adcd7585561f293a696b7b5e46d52608"
+    },
+    {
+      "level": 2,
+      "start": 0.35,
+      "shotCount": 307,
+      "sha256": "7e55a52077e3766e3e10a613affafc2c0c4f5f5bfd702177e13b13d1c7d0807f"
+    },
+    {
+      "level": 3,
+      "start": 0.2,
+      "shotCount": 307,
+      "sha256": "fde9895b0b188c06c65ce5e7db691e3f4a94f6b39176b2e999743e660b8b094b"
+    },
+    {
+      "level": 4,
+      "start": 0.02,
+      "shotCount": 20,
+      "sha256": "e98d73a97867228323b8a20af60c5cdf1d01f689c67fe2920a2c79768ed7393a"
+    }
+  ],
+  "crossings": [
+    {
+      "start": 0.78,
+      "hitFrame": 300,
+      "levelBefore": 0,
+      "levelAfter": 1,
+      "sha256": "5e0c0955e6499c4f11956bae7a099bbead5cf14af5c75d26f6d620c20aeb39fa"
+    },
+    {
+      "start": 0.48,
+      "hitFrame": 300,
+      "levelBefore": 1,
+      "levelAfter": 2,
+      "sha256": "114b18caa478af9b8ea65f5b4b6ccde574dd5851712f7a18d4c37fb4bebaaa08"
+    },
+    {
+      "start": 0.28,
+      "hitFrame": 300,
+      "levelBefore": 2,
+      "levelAfter": 3,
+      "sha256": "b40e9e44b1358f7b50e6014aeee5022443abc45067c6e5e3f3135d4842884243"
+    }
+  ]
+}

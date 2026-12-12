@@ -1,0 +1,62 @@
+{
+  "candidate": "w3-base",
+  "seed": 716,
+  "frames": 2400,
+  "samples": [
+    {
+      "id": "polt",
+      "frames": 2400,
+      "shotCount": 523,
+      "attacks": [
+        "AsgoreRingSoulAttack",
+        "CloneSplit",
+        "EctoplasmUppercutCharges",
+        "HookCrossfire",
+        "LegSwipes",
+        "PhantomOrbit",
+        "VortexCharge"
+      ],
+      "phases": [
+        1,
+        2,
+        3
+      ],
+      "telegraphs": 0,
+      "hazards": 0,
+      "sha256": "9a5143ae687a486d122a3589791b60a41d9733b1ee42f15c8785cda77c335dfc"
+    },
+    {
+      "id": "draedon",
+      "frames": 2400,
+      "shotCount": 0,
+      "attacks": [
+        "Hover",
+        "PrecisionBlast"
+      ],
+      "phases": [
+        1,
+        2
+      ],
+      "telegraphs": 1590,
+      "hazards": 821,
+      "sha256": "d970d75c88e4714d9687b4b2012636ab8b70102869fd44ccbcf1ac42eb86acf0"
+    },
+    {
+      "id": "exo",
+      "frames": 2400,
+      "shotCount": 0,
+      "attacks": [
+        "DirectionChangingSpinBursts",
+        "DownwardCrossSlices",
+        "EnergyBladeSlices",
+        "LaserSpinBursts"
+      ],
+      "phases": [
+        1
+      ],
+      "telegraphs": 807,
+      "hazards": 754,
+      "sha256": "32b3b1dc87f605e0a8aa1f519386e48d5864746fced919bda473501d55bb693b"
+    }
+  ]
+}

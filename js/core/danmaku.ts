@@ -165,6 +165,7 @@
     for (var i = 0; i < list.length; i++) {
       var b = list[i];
       b.age = (b.age || 0) + dt;
+      b.ox = b.x; b.oy = b.y;   /* hits() sweeps the step: a fast shot must not jump the soul */
       b.x += b.vx * dt;
       b.y += b.vy * dt;
       if (b.x < minX || b.x > maxX || b.y < minY || b.y > maxY) continue;
@@ -176,9 +177,13 @@
   function hits(list, px, py, r) {
     var pr = r || SOUL_R;
     for (var i = 0; i < list.length; i++) {
-      var b = list[i];
-      var dx = b.x - px;
-      var dy = b.y - py;
+      var b = list[i], dx, dy;
+      if (b.ox !== undefined && b.oy !== undefined) {
+        var sx = b.x - b.ox, sy = b.y - b.oy, l2 = sx * sx + sy * sy;
+        var u = l2 ? ((px - b.ox) * sx + (py - b.oy) * sy) / l2 : 0;
+        u = u < 0 ? 0 : u > 1 ? 1 : u;
+        dx = b.ox + sx * u - px; dy = b.oy + sy * u - py;
+      } else { dx = b.x - px; dy = b.y - py; }
       var rr = b.r + pr;
       if (dx * dx + dy * dy < rr * rr) return b;
     }
