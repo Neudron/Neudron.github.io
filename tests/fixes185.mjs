@@ -261,6 +261,37 @@ console.log('\n4e. every fight key goes through the rebinding table');
   NEU.keys.reset();
 }
 
+console.log('\n4e3. keybind rows always labelled; Tab free only in landing scroll mode');
+{
+  const NEU = boot({}), w = NEU.__w, doc = w.document;
+  const rows = NEU.keys.rows();
+  ok('every keybind row is labelled by function on a fresh save (no ???)',
+     rows.every(r => r.label && r.label !== '???'));
+  const byDef = {};
+  rows.forEach(r => { if (r.def) byDef[r.def] = r.label; });
+  ok('focus / fight menu / reset room / items rows name their verb',
+     byDef.Shift === 'focus' && byDef.c === 'fight menu' && byDef.r === 'reset room' && byDef.i === 'items');
+  ok('the answer row names its verb', rows.some(r => r.fixed && r.label === 'answer'));
+
+  const tabPrevented = (win) => {
+    const ev = new win.KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true });
+    win.dispatchEvent(ev);
+    return ev.defaultPrevented;
+  };
+  doc.body.classList.remove('is-playing');
+  ok('Tab keeps native focus movement in landing scroll mode (panel closed)', tabPrevented(w) === false);
+  doc.body.classList.add('is-playing');
+  ok('Tab is swallowed while playing', tabPrevented(w) === true);
+  doc.body.classList.remove('is-playing');
+  NEU.quest.open();
+  ok('Tab is swallowed while the objectives panel is open', tabPrevented(w) === true);
+  NEU.quest.hide();
+  ok('Tab is free again once the panel closes', tabPrevented(w) === false);
+
+  const F = fresh();
+  ok('Tab is swallowed mid-fight', tabPrevented(F.__w) === true);
+}
+
 console.log('\n4e2. her body stays framed, and seekers wear no circles');
 {
   const NEU = fresh(), S = NEU.scal, b = S.box;

@@ -27,7 +27,6 @@
   function norm(k) { return k.length === 1 ? k.toLowerCase() : k; }
   function isReserved(k) { return RESERVED.indexOf(k) >= 0 || /^F([1-9]|1[0-2])$/.test(k); }
   function bindings() { return (NEU.save && NEU.save.flag('opt_keys')) || {}; }
-  function flagged(k) { return !!(NEU.save && NEU.save.flagged(k)); }
   function mark(k) { if (NEU.save && !NEU.save.flagged(k)) NEU.save.flag(k, 1); }
 
   function get(def) { return bindings()[def] || def; }
@@ -72,21 +71,19 @@
       }).join('');
   }
 
-  /* The verbs the player has not met read ??? here. The row count never
-     changes, so the panel does not jump as the game reveals things. */
+  /* Every row labelled by its function, met or not: a verb name is not
+     a story spoiler, and a player looking up a key must find it here. */
   function rows() {
-    var fight = flagged('keys_fight'), scal = flagged('keys_scal'),
-        act4 = flagged('a1_seen'), quiz = flagged('keys_quiz');
     function bound(def, text) { return { def: def, label: text, key: label(def), fixed: false }; }
     function fixed(text, key) { return { def: null, label: text, key: key, fixed: true }; }
     return [
       bound('w', 'move up'), bound('a', 'move left'), bound('s', 'move down'), bound('d', 'move right'),
-      bound('z', 'confirm' + (fight ? ' · strike' : '')),
-      bound('x', 'cancel · skip text' + (fight ? ' · dash' : '')),
-      bound('Shift', fight ? 'focus' : '???'),
-      bound('c', scal ? 'fight menu' : '???'),
-      bound('r', act4 ? 'reset room' : '???'),
-      bound('i', act4 ? 'items' : '???'),
+      bound('z', 'confirm · strike'),
+      bound('x', 'cancel · skip text · dash'),
+      bound('Shift', 'focus'),
+      bound('c', 'fight menu'),
+      bound('r', 'reset room'),
+      bound('i', 'items'),
       bound('Tab', 'quest log'),
       bound('m', 'mute'),
       bound('e', 'interact'),
@@ -94,7 +91,7 @@
       fixed('confirm', 'enter / space'),
       fixed('back · close', 'esc'),
       fixed('settings', 'ctrl + shift + ,'),
-      fixed(quiz ? 'answer' : '???', 'a b c d · 1–4')
+      fixed('answer', 'a b c d · 1–4')
     ];
   }
 

@@ -279,12 +279,18 @@
      the toggle itself is suppressed (a locked sequence, a running
      fight, a modal over this panel, a text field being typed in), so
      no context can leak a tab-focus jump. Menus keep their own arrow
-     and Z keys; they never needed Tab to reach anything. */
+     and Z keys; they never needed Tab to reach anything. The one
+     exemption: landing scroll mode (game not playing, this panel
+     closed), where native Tab moves focus between page buttons so a
+     keyboard-only visitor can reach them. */
   addEventListener('keydown', function (e) {
     if (e.key !== 'Tab') return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    e.preventDefault();
     var t: any = e.target;
+    if (!document.body.classList.contains('is-playing') &&
+        !(t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) &&
+        !(panel && panel.classList.contains('is-open'))) return;
+    e.preventDefault();
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
     if (locked) return;
     if (!panel) return;
