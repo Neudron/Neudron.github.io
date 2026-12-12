@@ -230,7 +230,7 @@
   function drawPixi() {
     var gfx = NEU.gfx, pixi = gfx.pixi, stage = gfx.root('snail');
     var children = stage.removeChildren(), i, rm = reduced(), bx = 124, by = 106, sy, sway;
-    children.forEach(function (child) { child.destroy(); });
+    children.forEach(function (child) { child.destroy({ children: true, context: true }); });
     function rect(x, y, w, h, color, alpha?) {
       stage.addChild(new pixi.Graphics().rect(x, y, w, h).fill({ color: color, alpha: alpha == null ? 1 : alpha }));
     }
