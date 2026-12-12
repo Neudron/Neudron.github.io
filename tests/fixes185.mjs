@@ -14,7 +14,7 @@ import { installGfxStub } from './lib/gfx-stub.mjs';
       heal 30 s, admin god / dmgMul / skip, combos in the pools, melee
       and fireball damage, rebound keys, save round-trip (sans, console,
       broken hero key), the 65 % zoom scale (the summoning hall is fixes48's). */
-import { readSrc, srcExists, srcStat, srcPath } from './lib/src.mjs';
+import { readSrc, srcExists } from './lib/src.mjs';
 import { JSDOM } from 'jsdom';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -33,10 +33,6 @@ const MODULES = [
 let pass = 0, fail = 0;
 const ok = (n, c) => { c ? (pass++, console.log('  ok   ' + n))
                          : (fail++, console.log('  FAIL ' + n)); };
-const EPS = 0.5;
-/* a segment is out when either end is out */
-const far = (s, a) => !inside({ x: s.x0, y: s.y0 }, a) || !inside({ x: s.x1, y: s.y1 }, a);
-
 function boot(store) {
   const dom = new JSDOM(HTML, { pretendToBeVisual: true, url: 'https://www.neu.ac/', runScripts: 'outside-only' });
   const w = dom.window;
@@ -87,8 +83,6 @@ function boot(store) {
 
 /* ArenaShrinkFlameWalls: no telegraphs, spec 3B. The summons and the transition are invulnerable set pieces with their own checks (fixes45/47/51).
    ShadowDemon_ReleaseExplodingShadowBlasts: each flame is itself the telegraph, a visible 32 f flight to its ringed burst point. */
-const SPECIAL = new Set(['ArenaShrinkFlameWalls', 'SummonSepulcher', 'SummonBrothers', 'SummonSeekers', 'PhaseTransition',
-                         'ShadowDemon_ReleaseExplodingShadowBlasts']);
 function fresh(store) {
   const NEU = boot(store);
   NEU.scal.invincible(true);

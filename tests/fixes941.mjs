@@ -21,7 +21,7 @@
        UNKNOWN. dist/ is public: the jar, its audio and its textures must not
        be there, and no audio file may appear under dist/img/. */
 
-import { readSrc, srcExists, srcStat, srcPath } from './lib/src.mjs';
+import { readSrc, srcExists } from './lib/src.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

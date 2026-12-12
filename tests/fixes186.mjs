@@ -6,9 +6,8 @@
    the reason: the final all-out has none by spec 3B; the summons and the
    transition are invulnerable set pieces with their own checks; the shadow
    flames fly a visible 32 f to their ringed burst point. */
-import { readSrc, srcExists, srcStat, srcPath } from './lib/src.mjs';
+import { readSrc, srcExists } from './lib/src.mjs';
 import { JSDOM } from 'jsdom';
-import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { seedRandom } from './lib/seed.mjs';
@@ -25,10 +24,6 @@ const MODULES = [
 let pass = 0, fail = 0;
 const ok = (n, c) => { c ? (pass++, console.log('  ok   ' + n))
                          : (fail++, console.log('  FAIL ' + n)); };
-const EPS = 0.5;
-/* a segment is out when either end is out */
-const far = (s, a) => !inside({ x: s.x0, y: s.y0 }, a) || !inside({ x: s.x1, y: s.y1 }, a);
-
 function boot(store) {
   const dom = new JSDOM(HTML, { pretendToBeVisual: true, url: 'https://www.neu.ac/', runScripts: 'outside-only' });
   const w = dom.window;
@@ -87,22 +82,6 @@ function fresh(store) {
   NEU.scal.simulate(3.0);
   return NEU;
 }
-/* a recording 2d context: every stroke() and fillRect() with the width / colour in force */
-function rec() {
-  const log = { strokes: [], fills: [] };
-  const c = {
-    lineWidth: 1, strokeStyle: '', fillStyle: '', globalAlpha: 1, globalCompositeOperation: 'source-over', lineCap: 'butt',
-    save() {}, restore() {}, beginPath() {}, moveTo() {}, lineTo() {}, arc() {}, rect() {}, clip() {}, closePath() {},
-    translate() {}, rotate() {}, scale() {}, fill() {}, setLineDash() {}, drawImage() {}, fillText() {}, strokeText() {},
-    createLinearGradient() { return { addColorStop() {} }; }, createRadialGradient() { return { addColorStop() {} }; },
-    stroke() { log.strokes.push({ w: c.lineWidth, s: String(c.strokeStyle) }); },
-    strokeRect() { log.strokes.push({ w: c.lineWidth, s: String(c.strokeStyle), rect: true }); },
-    fillRect(x, y, w, h) { log.fills.push({ x, y, w, h, f: String(c.fillStyle) }); }
-  };
-  return { c, log };
-}
-const alphaOf = f => { const m = /rgba\([^)]*,\s*([\d.]+)\)/.exec(f); return m ? +m[1] : 1; };
-
 console.log('\n1. every attack telegraphs at least 24 frames before it hurts');
 {
   const NEU = fresh(), S = NEU.scal, A = NEU.scalAtk;
