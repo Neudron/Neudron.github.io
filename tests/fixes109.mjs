@@ -7,10 +7,9 @@
    This drives dark.js with a recording ctx, stands still for 30 frames and
    checks that each cache-hit frame clears the canvas before drawImage. */
 
-import { readSrc, srcExists, srcStat, srcPath } from './lib/src.mjs';
+import { readSrc } from './lib/src.mjs';
 import { JSDOM } from 'jsdom';
 import { installGfxStub } from './lib/gfx-stub.mjs';
-import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
