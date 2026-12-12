@@ -1567,7 +1567,6 @@
       try { g.imageSmoothingEnabled = false; } catch (e3) {}
       if (e.v === 'holo') holo(g, x - 5 * S, y - 14 * S, S);
       else if (e.v === 'eye') eye(g, x - 3 * S, y - 8 * S, eyeOn(e.t || 0), S);
-      else if (e.v === 'chair' || e.v === 'draedon') draedon(g, x, y + 2, face, 1);
       else if (e.v === 'rack') rack(g, x - 8 * S, y - 32 * S, e.t || 0, S);
       else if (e.v === 'tank') tank(g, x - 12 * S, y - 40 * S, e.t || 0, S);
       else if (e.v === 'cable') cable(g, x, y, S);

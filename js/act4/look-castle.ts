@@ -276,16 +276,6 @@
     R(X + 1, top + 3, 1, bot - top - 5, C.gMoon);                   /* moon catching the leading */
     R(X - 3, bot + 1, w + 6, 2, '#5A5070'); R(X - 3, bot + 3, w + 6, 1, '#1A1424');   /* sill */
   }
-  function rose(R, cx, cy, r) {
-    var a, i;
-    blob(R, cx, cy, r + 2, r + 2, '#4E4466');
-    blob(R, cx, cy, r, r, C.gLead);
-    for (i = 0; i < 8; i++) {
-      a = i / 8 * Math.PI * 2;
-      blob(R, Math.round(cx + Math.cos(a) * r * 0.58), Math.round(cy + Math.sin(a) * r * 0.58), 2, 2, i & 1 ? C.g2 : C.g1);
-    }
-    blob(R, cx, cy, 3, 3, C.g3); R(cx - 1, cy - 1, 2, 2, C.gMoon);
-  }
   function tapestry(R, x, y, w, len, col, sigil?) {
     var X = x * T + 8 - (w >> 1), top = y * T - 9, i;
     R(X - 1, top - 1, w + 2, 2, '#6A5A3A');                         /* rod */

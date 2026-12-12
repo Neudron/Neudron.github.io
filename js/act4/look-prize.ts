@@ -316,8 +316,6 @@
     }
     P.r(x - 1, y - 14, 2, 4, mixc(leaf, '#000000', 0.4));
   }
-  /* a hanging bulb on a cord, painted into a wall */
-  function bulbOn(P, x, y, c) { P.r(x - 1, y - 1, 3, 3, K); P.r(x, y, 1, 1, c); }
 
   /* a star, 7px */
   function star(P, cx, cy, c, hi) {
@@ -327,190 +325,6 @@
     if (hi) P.r(cx, cy - 1, 1, 1, hi);
   }
 
-  /* ══ G0 — the prize corridor ════════════════════════════════════
-     A game show's backstage hall: plum damask wall, a red walk-of-fame
-     carpet, nine prosceniums in the north wall. An EARNED door's arch
-     is lit in its rank's colour, a spotlight pools on the threshold and
-     its star on the carpet is gold; an unearned one is dark, roped off
-     and grey. The south edge is the stage lip, footlights, and the
-     audience — mostly the backs of heads, a few turned round to watch
-     you not get in. */
-  function doorOpen(dr) { return flagged(dr.lock); }
-  STATE.g0 = function (e) {
-    var s = '';
-    for (var i = 0; i < e.doors.length; i++) s += doorOpen(e.doors[i]) ? '1' : '0';
-    return s;
-  };
-  /* bulb positions round one proscenium, relative to its centre x and
-     the wall top: computed once, read every frame */
-  var ARCH = (function () {
-    var out = [], i;
-    for (i = -12; i <= 12; i += 4) out.push([i, 10]);
-    for (i = 15; i <= 43; i += 5) { out.push([-12, i]); out.push([12, i]); }
-    return out;
-  })();
-
-  PAINT.g0 = function (P, room, st, e) {
-    var Wd = room.w * T, i, x, y;
-    /* floor: dark stage boards, 8px courses, staggered seams */
-    for (y = 3 * T; y < 8 * T; y += 8) {
-      var row = (y / 8) | 0;
-      P.r(0, y, Wd, 8, row & 1 ? '#25161F' : '#2A1923');
-      P.r(0, y, Wd, 1, '#34212C');
-      P.r(0, y + 7, Wd, 1, '#170D14');
-      for (x = (row * 37) % 40; x < Wd; x += 40 + ((hsh(row * 7 + x) * 24) | 0)) P.r(x, y + 1, 1, 6, '#170D14');
-      for (x = 0; x < Wd; x += 13) if (hsh(x + row * 91) > 0.82) P.r(x, y + 3, 3, 1, '#311E29');
-    }
-    /* the threshold: a marble strip under the doors */
-    P.r(0, 3 * T, Wd, 12, '#2E2638');
-    for (x = 0; x < Wd; x += 16) { P.r(x, 3 * T, 1, 12, '#221C2C'); P.line(x + 3, 3 * T + 2, x + 9, 3 * T + 9, '#3A3248'); }
-    P.r(0, 3 * T + 12, Wd, 1, '#1A1220');
-    P.a(0.7); P.r(0, 3 * T, Wd, 3, '#0E0812'); P.a(1);
-    /* the carpet: red pile, gold edging, a diamond every 8px */
-    var cy0 = 5 * T + 2, cy1 = 7 * T - 2;
-    P.r(T, cy0, Wd - 2 * T, cy1 - cy0, '#6A1226');
-    P.dith4(T, cy0 + 3, Wd - 2 * T, cy1 - cy0 - 6, '#7A1A2E');
-    for (x = T + 6; x < Wd - T - 4; x += 12) { P.px(x, (cy0 + cy1) / 2 - 1, '#82203A'); P.r(x - 1, (cy0 + cy1) / 2, 3, 1, '#82203A'); P.px(x, (cy0 + cy1) / 2 + 1, '#82203A'); }
-    for (x = T + 12; x < Wd - T - 4; x += 12) { P.px(x, cy0 + 5, '#7A1A30'); P.px(x, cy1 - 6, '#7A1A30'); }
-    P.r(T, cy0, Wd - 2 * T, 2, '#9A7A2E'); P.r(T, cy0, Wd - 2 * T, 1, '#E4C46A');
-    P.r(T, cy1 - 2, Wd - 2 * T, 2, '#9A7A2E'); P.r(T, cy1 - 1, Wd - 2 * T, 1, '#5A4420');
-    P.r(T, cy1, Wd - 2 * T, 2, '#140A10');
-    /* fringe at the carpet's west end */
-    for (y = cy0; y < cy1; y += 2) P.r(T - 2, y, 2, 1, '#C8A04A');
-    /* north wall: cap, cornice, damask velvet, dado */
-    P.r(0, 0, Wd, 3 * T, '#2A0F32');
-    P.r(0, 0, Wd, 5, '#0B060E');
-    P.r(0, 5, Wd, 1, '#5A4420'); P.r(0, 6, Wd, 2, '#9A7A2E'); P.r(0, 6, Wd, 1, '#E4C46A'); P.r(0, 8, Wd, 1, '#3A2A10');
-    P.r(0, 9, Wd, 4, '#1E0A24');
-    for (y = 14; y < 42; y += 12) for (x = ((y / 12) & 1) * 6; x < Wd; x += 12) {
-      P.px(x, y, '#3C1846'); P.r(x - 1, y + 1, 3, 1, '#3C1846'); P.r(x - 2, y + 2, 5, 1, '#36143F');
-      P.r(x - 1, y + 3, 3, 1, '#3C1846'); P.px(x, y + 4, '#3C1846'); P.px(x, y + 2, '#5A2A62');
-    }
-    P.r(0, 41, Wd, 1, '#9A7A2E'); P.r(0, 42, Wd, 6, '#170A14'); P.r(0, 42, Wd, 1, '#2C1A20');
-    /* the doors */
-    for (i = 0; i < e.doors.length; i++) proscenium(P, e.doors[i], st.charAt(i) === '1');
-    /* wall sconces in the gaps, and a gold star over each gap */
-    for (i = 0; i + 1 < e.doors.length; i++) {
-      x = e.doors[i].x * T + 8 + 24;
-      P.a(0.1); P.oval(x, 18, 7, 9, '#FFB347'); P.a(0.12); P.oval(x, 17, 4, 5, '#FFD890'); P.a(1);
-      P.r(x - 3, 30, 7, 2, K); P.r(x - 2, 30, 5, 1, '#C8A04A');      /* wall plate */
-      P.r(x, 26, 1, 4, '#9A7A2E');                                   /* arm */
-      P.r(x - 3, 25, 7, 2, K); P.r(x - 2, 25, 5, 1, '#E4C46A');      /* drip tray */
-      P.r(x - 1, 20, 3, 5, '#E8DCC8'); P.r(x - 1, 20, 1, 5, '#FFFFFF'); /* candle */
-      P.r(x - 1, 16, 2, 3, '#FFB347'); P.r(x, 15, 1, 2, '#FFE6A0');
-    }
-    /* dressing-room mirror at the far east end */
-    var mx = 29 * T + 1;
-    P.r(mx, 13, 26, 26, K); P.r(mx + 1, 14, 24, 24, '#9A7A2E'); P.r(mx + 3, 16, 20, 20, '#2A3446');
-    P.r(mx + 5, 18, 6, 1, '#6A7A96'); P.r(mx + 5, 19, 3, 1, '#6A7A96'); P.line(mx + 14, 34, mx + 21, 27, '#3A465A');
-    for (i = 0; i < 5; i++) { bulbOn(P, mx + 3 + i * 5, 15, '#FFF2C4'); bulbOn(P, mx + 3 + i * 5, 37, '#FFF2C4'); }
-    P.text('STAR', mx + 6, 24, '#E4C46A');
-    /* side walls: stage wings, heavy curtain folds */
-    wing(P, 0, 0, 8 * T); wing(P, Wd - T, 0, 8 * T);
-    /* the stage lip and footlights */
-    var ly = 8 * T;
-    P.r(0, ly - 3, Wd, 3, '#3A2418'); P.r(0, ly - 3, Wd, 1, '#5A3A26');
-    for (x = 24; x < Wd - 16; x += 32) {
-      P.a(0.2); P.r(x - 8, ly - 12, 18, 9, '#FFB347'); P.r(x - 4, ly - 16, 10, 4, '#FFB347'); P.a(1);
-      P.r(x - 3, ly - 4, 8, 3, K); P.r(x - 2, ly - 4, 6, 1, '#FFE6A0'); P.r(x - 2, ly - 3, 6, 1, '#C8A04A');
-    }
-    /* the pit: brass rail, then the audience in three rows */
-    P.r(0, ly, Wd, room.h * T - ly, '#07040A');
-    P.r(0, ly, Wd, 2, '#C8A04A'); P.r(0, ly + 2, Wd, 1, '#5A4420'); P.r(0, ly + 3, Wd, 3, '#030205');
-    var HAIR = ['#2A1E34', '#3A2A1E', '#1E1A2A', '#4A3A52', '#2E2420'];
-    for (var rw = 2; rw >= 0; rw--) {
-      var sy = ly + 13 + rw * 13, off = rw & 1 ? 7 : 0;
-      for (x = 2 + off; x < Wd - 4; x += 14) {
-        var who = hsh(x * 3 + rw * 101);
-        if (who > 0.3) {
-          /* a head; about one in eight has turned round to look at you */
-          var turned = who > 0.93, hair = HAIR[((who * 50) | 0) % HAIR.length];
-          P.oval(x + 5, sy - 3, 4, 4, K);
-          P.oval(x + 5, sy - 3, 3, 3, turned ? '#C8B4A8' : hair);
-          if (turned) {
-            P.r(x + 2, sy - 7, 7, 2, hair); P.px(x + 2, sy - 5, hair); P.px(x + 8, sy - 5, hair);
-            P.px(x + 4, sy - 3, '#1A1020'); P.px(x + 6, sy - 3, '#1A1020'); P.r(x + 4, sy - 1, 3, 1, '#8A5A5A');
-          } else { P.r(x + 3, sy - 6, 3, 1, mixc(hair, '#FFFFFF', 0.2)); }
-        }
-        /* the seat back, rounded */
-        P.r(x + 1, sy, 9, 9, K); P.r(x, sy + 1, 11, 8, K);
-        P.r(x + 2, sy + 1, 7, 7, '#4A1222'); P.r(x + 1, sy + 2, 9, 6, '#4A1222');
-        P.r(x + 2, sy + 1, 7, 1, '#6A2232'); P.r(x + 2, sy + 4, 7, 1, '#3A0C1A');
-      }
-      /* each row further back is darker */
-      if (rw) { P.a(0.18 * rw); P.r(0, sy - 8, Wd, 18, '#07040A'); P.a(1); }
-    }
-  };
-
-  function wing(P, x, y, h) {
-    P.r(x, y, T, h, '#3A0A18');
-    for (var i = 0; i < T; i += 4) {
-      P.r(x + i, y, 2, h, '#4E1222'); P.r(x + i + 1, y, 1, h, '#62182C'); P.r(x + i + 3, y, 1, h, '#22060E');
-    }
-    P.r(x, y, T, 4, '#0B060E');
-    for (i = 0; i < T; i += 3) P.r(x + i, y + h - 3, 2, 3, '#C8A04A');
-  }
-
-  function proscenium(P, dr, open) {
-    var cx = dr.x * T + 8, tint = dr.tint;
-    var base = open ? mixc(tint, '#2A1A30', 0.45) : mixc(tint, '#1A1420', 0.78);
-    var hi = open ? mixc(tint, '#FFFFFF', 0.25) : mixc(tint, '#1A1420', 0.6);
-    var lo = open ? mixc(tint, '#0A060C', 0.6) : '#120E16';
-    /* spotlight pool on the threshold and boards in front */
-    if (open) {
-      P.a(0.13); for (var k = 0; k < 4; k++) P.r(cx - 10 - k * 3, 3 * T + k * 6, 21 + k * 6, 6, tint);
-      P.a(0.2); P.r(cx - 8, 3 * T, 17, 12, '#FFF2C4'); P.a(1);
-    }
-    /* its star on the walk of fame */
-    P.oval(cx, 5 * T + 16, 5, 4, open ? '#8A2236' : '#5A1022');
-    star(P, cx, 5 * T + 16, open ? '#E4C46A' : '#3A2430', open ? '#FFF2C4' : null);
-    /* columns and arch */
-    P.r(cx - 15, 8, 31, 40, K);
-    P.r(cx - 14, 9, 29, 6, base); P.r(cx - 14, 9, 29, 1, hi);
-    P.r(cx - 14, 15, 5, 33, base); P.r(cx + 10, 15, 5, 33, base);
-    P.r(cx - 14, 15, 1, 33, hi); P.r(cx + 14, 15, 1, 33, lo); P.r(cx - 10, 15, 1, 33, lo); P.r(cx + 10, 15, 1, 33, hi);
-    P.r(cx - 15, 45, 7, 3, lo); P.r(cx + 9, 45, 7, 3, lo);
-    /* keystone */
-    P.r(cx - 3, 6, 7, 6, K); P.r(cx - 2, 7, 5, 4, open ? tint : base); P.px(cx, 8, open ? '#FFFFFF' : hi);
-    /* the recess: lit warm inside if earned, cold black if not */
-    P.r(cx - 9, 15, 19, 33, open ? '#2A1A14' : '#07050A');
-    if (open) { P.a(0.35); P.r(cx - 7, 17, 15, 31, tint); P.a(1); P.r(cx - 9, 15, 19, 2, '#140C0A'); }
-    else { P.dith4(cx - 9, 15, 19, 33, '#120E18'); }
-    /* bulbs: lit in rank colour, or dead grey */
-    for (var i = 0; i < ARCH.length; i++) {
-      var b = ARCH[i];
-      if (open) bulbOn(P, cx + b[0], b[1], mixc(tint, '#FFFFFF', 0.45));
-      else bulbOn(P, cx + b[0], b[1], '#2A2432');
-    }
-  }
-
-  ANIM.g0 = function (g, o, S, now, room, e) {
-    /* chase lights round every earned arch: one bulb in three bright,
-       stepping every 300 ms (each bulb toggles ~1 Hz, well under 3) */
-    var step = (now / 300) | 0, i, j;
-    for (i = 0; i < e.doors.length; i++) {
-      var dr = e.doors[i];
-      if (!doorOpen(dr)) continue;
-      var cx = dr.x * T + 8;
-      for (j = 0; j < ARCH.length; j++) if ((j + step) % 3 === 0) W(g, o, S, cx + ARCH[j][0], ARCH[j][1], 1, 1, '#FFFFFF');
-    }
-    /* sconce flames */
-    for (i = 0; i + 1 < e.doors.length; i++) {
-      var x = e.doors[i].x * T + 8 + 24, f = ((now / 140 + i * 3) | 0) % 4;
-      if (f === 1) W(g, o, S, x, 14, 1, 1, '#FFB347');
-      else if (f === 3) W(g, o, S, x - 1, 15, 1, 1, '#FFE6A0');
-    }
-    /* the audience blinks */
-    var ly = 8 * T;
-    for (var rw = 0; rw < 3; rw++) {
-      var sy = ly + 13 + rw * 13, off = rw & 1 ? 7 : 0;
-      for (x = 2 + off; x < room.w * T - 4; x += 14) {
-        var who = hsh(x * 3 + rw * 101);
-        if (who <= 0.93) continue;
-        if (((now + who * 9000) % 4200) < 150) W(g, o, S, x + 4, sy - 3, 3, 1, '#C8B4A8');
-      }
-    }
-  };
 
   /* the velvet rope across a door you did not earn; drawn after the
      door itself (same cell, later in the list) so it sits in front */
@@ -646,17 +460,6 @@
     P.oval(x + w / 2, y + h / 2, Math.max(1, (w / 10) | 0), Math.max(1, (h / 7) | 0), base);
     for (i = x; i < x + w; i += 2) { P.px(i, y - 2, border); P.px(i, y + h + 1, border); }
   }
-  /* walls */
-  function wStripe(P, x, y, w, h, a, b, step) {
-    P.r(x, y, w, h, a);
-    for (var i = 0; i < w; i += step) P.r(x + i, y, 2, h, b);
-  }
-  function wPanel(P, x, y, w, h, top, wood, woodHi) {
-    var split = y + ((h * 0.55) | 0);
-    P.r(x, y, w, split - y, top);
-    P.r(x, split, w, y + h - split, wood); P.r(x, split, w, 1, woodHi); P.r(x, split + 1, w, 1, mixc(wood, '#000000', 0.4));
-    for (var i = x + 4; i < x + w - 8; i += 14) { P.r(i, split + 3, 10, y + h - split - 5, mixc(wood, '#000000', 0.2)); P.r(i, split + 3, 10, 1, mixc(wood, '#000000', 0.45)); }
-  }
   function clock(P, cx, cy, face, rim) {
     P.oval(cx, cy, 5, 5, K); P.oval(cx, cy, 4, 4, rim); P.oval(cx, cy, 3, 3, face);
     P.r(cx, cy - 2, 1, 3, K); P.r(cx, cy, 2, 1, K);
@@ -721,35 +524,6 @@
     /* the arch bulbs breathe; never a strobe */
     var ph = now % 2600;
     if (ph < 120) W(g, o, S, 6 * T, 11 * T - 2, 24, 2, '#FFD34E');
-  };
-  /* ── Z: participation ──────────────────────────────────────────── */
-  PAINT.g_0 = function (P, room) {
-    shell(P, room, {
-      cap: '#0C0E10', rim: '#2A3034', door: '#2A3A3A', wash: '#E8F0E0', skirt: '#1A1E1C', skirtHi: '#3A403A',
-      floor: function (P, x, y, w, h) { fLino(P, x, y, w, h, '#3A3C34', '#34362F'); },
-      wall: function (P, x, y, w, h) { P.r(x, y, w, h, '#4A5048'); P.r(x, y + h - 9, w, 9, '#3E443E'); P.r(x, y + h - 10, w, 1, '#5A6058'); }
-    });
-    /* the fluorescent tube, and the cold light it throws */
-    stageLight(P, 88, 8, 2 * T, 34, 80, '#E8FFF0', 0.1);
-    P.r(64, 3, 48, 4, K); P.r(65, 4, 46, 2, '#DCF2E4'); P.r(65, 5, 46, 1, '#A8C0B0');
-    pool(P, 88, 60, 46, 22, '#E8FFF0', 0.08);
-    /* a cork noticeboard, one notice, and a bunting that has given up */
-    P.r(20, 8, 26, 18, K); P.r(21, 9, 24, 16, '#8A6A42'); P.dith4(21, 9, 24, 16, '#6E5232');
-    P.r(24, 11, 9, 7, '#E8DCC8'); P.r(25, 12, 7, 1, '#8A8598'); P.r(25, 14, 5, 1, '#8A8598'); P.px(28, 11, '#C2405F');
-    P.r(36, 15, 7, 8, '#D8E8F0'); P.r(37, 17, 5, 1, '#8A8598');
-    var bx = 120;
-    for (var i = 0; i < 6; i++) {
-      var by = 10 + [0, 2, 3, 3, 2, 0][i];
-      if (i === 3) { P.r(bx + i * 7 + 2, 26, 4, 3, '#C2A040'); continue; }   /* one flag has fallen to the skirting */
-      P.r(bx + i * 7, by, 5, 1, K); P.r(bx + i * 7 + 1, by + 1, 3, 2, i & 1 ? '#C2405F' : '#C2A040'); P.px(bx + i * 7 + 2, by + 3, i & 1 ? '#C2405F' : '#C2A040');
-    }
-    P.line(bx, 10, bx + 38, 10, '#1A1A1A');
-    clock(P, 160, 14, '#E8E8DC', '#6A706A');
-  };
-  ANIM.g_0 = function (g, o, S, now) {
-    /* the tube dips now and then — a slow sag, never a strobe */
-    var ph = now % 5200;
-    if (ph < 260) { W(g, o, S, 65, 4, 46, 2, '#8AA090'); }
   };
   /* folding table: three cells wide, centred on its cell */
   PROP.ftable = {
@@ -865,24 +639,6 @@
     }
   };
 
-  /* ── C: the break room machine ──────────────────────────────────── */
-  PAINT.g_2 = function (P, room) {
-    shell(P, room, {
-      cap: '#0C1014', rim: '#2A3640', door: '#1A3A4A', wash: '#9FE0FF',
-      floor: function (P, x, y, w, h) { fTiles(P, x, y, w, h, '#2E3A3E', '#283236', '#1E2629'); },
-      wall: function (P, x, y, w, h) {
-        P.r(x, y, w, h, '#2A4A4E');
-        for (var j = 0; j < h; j += 5) for (var i = ((j / 5) & 1) * 4; i < w; i += 8) P.r(x + i, y + j, 7, 4, '#30565A');
-      }
-    });
-    /* the machine's own light, the only one in here */
-    pool(P, 88, 50, 40, 18, '#9FE0FF', 0.13);
-    P.a(0.1); P.r(70, 3, 36, 29, '#9FE0FF'); P.a(1);
-    /* a calendar three years out of date, a sign about the fridge */
-    P.r(130, 7, 14, 17, K); P.r(131, 8, 12, 15, '#E8E4D8'); P.r(131, 8, 12, 4, '#C2405F');
-    for (var j = 0; j < 3; j++) for (var i = 0; i < 3; i++) P.px(133 + i * 4, 14 + j * 3, '#5A5668');
-    P.r(24, 12, 24, 9, K); P.r(25, 13, 22, 7, '#F0E8C8'); P.text('PRESS', 26, 14, '#3A3448');
-  };
   NPCART.prize2 = {
     w: 26, h: 40, ax: 13, ay: 39, shadow: 18,
     light: function () { return { r: 46, col: '#9FE0FF', glow: 0.18 }; },
@@ -919,32 +675,6 @@
     paint: function (P) { P.oval(5, 3, 4, 2, K); P.oval(5, 3, 3, 1, '#C2405F'); P.r(4, 5, 2, 5, K); P.r(2, 10, 6, 1, K); }
   };
 
-  /* ── B–: the dry aquarium ───────────────────────────────────────── */
-  PAINT.g_3 = function (P, room) {
-    shell(P, room, {
-      cap: '#060A14', rim: '#1E2A44', door: '#123050', wash: '#7AB8FF',
-      floor: function (P, x, y, w, h) {
-        P.r(x, y, w, h, '#1A2236'); P.dith4(x, y, w, h, '#1E2840');
-        /* caustics painted on the floor, of water that is not there */
-        for (var i = 0; i < 26; i++) {
-          var cx = x + ((hsh(i * 5) * w) | 0), cy = y + ((hsh(i * 9 + 1) * h) | 0);
-          P.r(cx, cy, 4, 1, '#2A3A5A'); P.r(cx + 3, cy + 1, 3, 1, '#2A3A5A'); P.px(cx - 1, cy + 1, '#2A3A5A');
-        }
-      },
-      wall: function (P, x, y, w, h) {
-        P.r(x, y, w, h, '#14284A');
-        for (var j = 0; j < h; j += 6) for (var i = 0; i < w; i += 12) { P.r(x + i + ((j / 6) & 1) * 6, y + j + 2, 5, 1, '#1C3660'); }
-      }
-    });
-    /* the tank lamp spills down the wall and across the floor */
-    P.a(0.12); P.r(70, 3, 60, 30, '#7AB8FF'); P.a(1);
-    pool(P, 96, 52, 46, 16, '#7AB8FF', 0.1);
-    rug(P, 72, 70, 50, 26, '#1E3A5A', '#2A4E78', '#3A6A9A');
-    /* a framed photograph of a fish, on the wall */
-    P.r(22, 9, 16, 13, K); P.r(23, 10, 14, 11, '#8A7A4A'); P.r(25, 12, 10, 7, '#3A6A9A');
-    P.r(27, 14, 5, 3, '#E4A64A'); P.px(32, 15, '#E4A64A'); P.px(33, 14, '#E4A64A'); P.px(33, 16, '#E4A64A');
-    P.r(160, 9, 20, 9, K); P.r(161, 10, 18, 7, '#E8DCC8'); P.text('FISH', 162, 11, '#123050');
-  };
   NPCART.prize3 = {
     w: 50, h: 38, ax: 25, ay: 37, shadow: 0,
     light: function () { return { r: 40, col: '#7AB8FF', glow: 0.16 }; },
@@ -998,29 +728,6 @@
     }
   };
 
-  /* ── B: the poster of a better room ─────────────────────────────── */
-  PAINT.g_4 = function (P, room) {
-    shell(P, room, {
-      cap: '#0E0C0A', rim: '#2E2A24', door: '#3A2E20', wash: '#FFE6A0', skirt: '#1A1612', skirtHi: '#3A3228',
-      floor: function (P, x, y, w, h) { fBoards(P, x, y, w, h, '#2E261E', '#342A22'); },
-      wall: function (P, x, y, w, h) {
-        P.r(x, y, w, h, '#4A4434');
-        for (var i = 0; i < w; i += 8) { P.r(x + i, y, 1, h, '#423C2E'); P.dith4(x + i + 3, y, 2, h, '#544E3C'); }
-        /* peeling: curls of paper and the plaster behind */
-        var peel = [[14, 6], [60, 14], [150, 8], [172, 18], [128, 20]];
-        for (var k = 0; k < peel.length; k++) {
-          var px = x + peel[k][0], py = y + peel[k][1];
-          P.r(px, py, 6, 5, '#6A6250'); P.r(px + 1, py + 1, 4, 3, '#2A2620'); P.r(px + 5, py - 1, 2, 2, '#5A5442');
-        }
-        /* a damp stain */
-        P.a(0.45); P.oval(x + 40, y + 4, 9, 5, '#2A261A'); P.a(1);
-      }
-    });
-    /* the bare bulb's light */
-    pool(P, 104, 62, 50, 22, '#FFE6A0', 0.1);
-    /* a cord to the ceiling */
-    P.r(104, 0, 1, 34, '#1A1612');
-  };
   NPCART.prize4 = {
     w: 46, h: 30, ax: 23, ay: 30, shadow: 0,
     paint: function (P) {
@@ -1082,51 +789,6 @@
     }
   };
 
-  /* ── A–: a recital for one ──────────────────────────────────────── */
-  PAINT.g_5 = function (P, room) {
-    var Wd = room.w * T;
-    shell(P, room, {
-      cap: '#0C0608', rim: '#3A1420', door: '#5A1022', wash: '#FFD890',
-      floor: function (P, x, y, w, h) { fParquet(P, x, y, w, h, '#2A1C18', '#33221C'); },
-      wall: function (P, x, y, w, h) {
-        /* the house curtain, closed behind the stage, and a valance */
-        P.r(x, y, w, h, '#5A0E1E');
-        for (var i = 0; i < w; i += 6) { P.r(x + i, y, 2, h, '#7A1A2C'); P.r(x + i + 2, y, 1, h, '#8E2436'); P.r(x + i + 5, y, 1, h, '#3A0612'); }
-        P.r(x, y, w, 6, '#7A1A2C'); P.r(x, y + 6, w, 1, '#C8A04A');
-        for (i = 0; i < w; i += 12) P.oval(x + i + 6, y + 6, 6, 2, '#6A1424');
-        for (i = 0; i < w; i += 3) P.px(x + i, y + 9, '#C8A04A');
-      }
-    });
-    /* the stage: rows 2-4, raised, boards running across */
-    var sy0 = 2 * T, sy1 = 5 * T;
-    fBoards(P, T, sy0, Wd - 2 * T, sy1 - sy0, '#4A3424', '#523A28');
-    P.a(0.45); P.r(T, sy0, Wd - 2 * T, 3, '#000000'); P.a(1);
-    P.r(T, sy1 - 2, Wd - 2 * T, 2, '#C8A04A'); P.r(T, sy1, Wd - 2 * T, 3, '#1A0E0A'); P.r(T, sy1 + 3, Wd - 2 * T, 2, '#120A08');
-    /* footlights along its edge */
-    for (var x = 2 * T; x < Wd - T; x += 16) {
-      P.a(0.16); P.r(x - 6, sy1 - 12, 14, 10, '#FFD890'); P.a(1);
-      P.r(x - 2, sy1 - 3, 5, 2, K); P.r(x - 1, sy1 - 3, 3, 1, '#FFE6A0');
-    }
-    /* the spotlight on the piano */
-    stageLight(P, 6 * T + 8, 3, 3 * T + 12, 6, 54, '#FFF2C4', 0.08);
-    pool(P, 6 * T + 8, 3 * T + 10, 34, 12, '#FFF2C4', 0.12);
-    /* the house: an aisle carpet to the door */
-    P.r(5 * T, sy1 + 5, 3 * T, room.h * T - T - sy1 - 5, '#4A1424'); P.dith4(5 * T, sy1 + 5, 3 * T, room.h * T - T - sy1 - 5, '#5A1A2E');
-    P.r(5 * T, sy1 + 5, 1, room.h * T - T - sy1 - 5, '#C8A04A'); P.r(8 * T - 1, sy1 + 5, 1, room.h * T - T - sy1 - 5, '#C8A04A');
-    /* the side wings: curtain pulled back and tied */
-    for (var s = 0; s < 2; s++) {
-      var wx = s ? Wd - T : 0;
-      for (var i = 0; i < T; i += 4) { P.r(wx + i, 0, 2, 6 * T, '#6A1424'); P.r(wx + i + 2, 0, 1, 6 * T, '#3A0612'); }
-      P.r(wx + 2, 3 * T, 12, 3, '#C8A04A');
-    }
-  };
-  ANIM.g_5 = function (g, o, S, now) {
-    /* a note drifts up off the piano now and then */
-    var t = (now % 3600) / 3600;
-    if (t > 0.6) return;
-    var y = 3 * T - 14 - Math.round(t * 28), x = 6 * T + 12 + Math.round(Math.sin(t * 9) * 3);
-    W(g, o, S, x, y, 2, 2, '#FFF2C4'); W(g, o, S, x + 2, y - 5, 1, 6, '#FFF2C4'); W(g, o, S, x + 3, y - 5, 2, 1, '#FFF2C4');
-  };
   NPCART.prize5 = {
     w: 50, h: 34, ax: 25, ay: 33, shadow: 30,
     paint: function (P) {
@@ -1187,25 +849,6 @@
       P.r(i, y + 3, 3, 1, '#C8A04A'); P.r(i, y + h - 3, 3, 1, '#C8A04A');
     }
   }
-  PAINT.g_6 = function (P, room) {
-    shell(P, room, {
-      cap: '#0A0806', rim: '#2E2418', door: '#2A3A20', wash: '#FFD890', skirt: '#1A1008', skirtHi: '#4A3420',
-      floor: function (P, x, y, w, h) { fBoards(P, x, y, w, h, '#2A1E14', '#2E2216'); },
-      wall: function (P, x, y, w, h) {
-        /* floor-to-ceiling shelves of the same book */
-        P.r(x, y, w, h, '#3A2414');
-        for (var j = y + 1; j + 8 <= y + h; j += 9) { shelfRow(P, x + 2, j, w - 4, 8); P.r(x + 1, j + 8, w - 2, 1, '#5A3A20'); }
-        for (var i = x; i < x + w; i += 40) { P.r(i, y, 3, h, '#4A3020'); P.r(i, y, 1, h, '#6A4A2A'); }
-      }
-    });
-    /* a library ladder leaning on the shelves */
-    P.line(150, 4, 156, 32, '#6A4A2A'); P.line(160, 4, 166, 32, '#6A4A2A');
-    for (var k = 0; k < 6; k++) P.line(151 + k, 8 + k * 4, 161 + k, 8 + k * 4, '#8A6A42');
-    /* the reading rug and the lamp's pool */
-    rug(P, 52, 84, 72, 26, '#2A4A2E', '#6A2A1E', '#C8A04A');
-    pool(P, 56, 96, 34, 16, '#FFD890', 0.14);
-    pool(P, 104, 56, 40, 14, '#FFD890', 0.06);
-  };
   NPCART.prize6 = {
     w: 52, h: 42, ax: 26, ay: 41, shadow: 0,
     paint: function (P) {
@@ -1249,33 +892,6 @@
     }
   };
 
-  /* ── S: the very small door ─────────────────────────────────────── */
-  PAINT.g_7 = function (P, room) {
-    var Wd = room.w * T;
-    shell(P, room, {
-      cap: '#0C0A10', rim: '#3A3448', door: '#3A1A40', wash: '#FFE6A0', skirt: '#1A1620', skirtHi: '#5A5468',
-      floor: function (P, x, y, w, h) { fMarble(P, x, y, w, h, '#3A3448', '#2E2A3A', '#4A4458'); },
-      wall: function (P, x, y, w, h) {
-        P.r(x, y, w, h, '#4A4458'); P.dith4(x, y, w, h, '#524C62');
-        /* pilasters */
-        for (var i = x + 8; i < x + w; i += 32) { P.r(i, y, 6, h, '#5A5468'); P.r(i, y, 1, h, '#6A6478'); P.r(i + 5, y, 1, h, '#3A3448'); }
-      }
-    });
-    /* the carpet from the door to the door */
-    var cx = 6 * T + 8;
-    P.r(cx - 10, 2 * T, 21, room.h * T - 3 * T, '#6A1226'); P.dith4(cx - 10, 2 * T, 21, room.h * T - 3 * T, '#7A1A2E');
-    P.r(cx - 10, 2 * T, 2, room.h * T - 3 * T, '#C8A04A'); P.r(cx + 9, 2 * T, 2, room.h * T - 3 * T, '#C8A04A');
-    /* an enormous gilded frame, built for a door forty times the size */
-    P.r(cx - 30, 3, 61, 29, K);
-    P.r(cx - 29, 4, 59, 28, '#C8A04A'); P.r(cx - 29, 4, 59, 1, '#FFE6A0');
-    P.r(cx - 25, 8, 51, 24, '#9A7A2E'); P.r(cx - 23, 10, 47, 22, '#1E1828');
-    P.dith4(cx - 23, 10, 47, 22, '#2A2236');
-    for (var i = cx - 27; i < cx + 28; i += 6) { P.px(i, 6, '#FFF2C4'); }
-    P.r(cx - 4, 1, 9, 5, K); P.r(cx - 3, 2, 7, 3, '#E4C46A'); P.px(cx, 3, '#FFFFFF');
-    /* spotlights in from both sides */
-    P.a(0.1); P.oval(cx, 26, 20, 8, '#FFF2C4'); P.a(1);
-    pool(P, cx, 40, 22, 8, '#FFE6A0', 0.12);
-  };
   NPCART.prize7 = {
     w: 16, h: 14, ax: 8, ay: 14, shadow: 0,
     light: function () { return { r: 14, col: '#FFE6A0', glow: 0.2 }; },
@@ -1312,52 +928,6 @@
     }
   };
 
-  /* ── T: the best room ───────────────────────────────────────────── */
-  PAINT.g_8 = function (P, room) {
-    var Wd = room.w * T, Hd = room.h * T;
-    shell(P, room, {
-      cap: '#14121A', rim: '#6A6478', door: '#3A3448', wash: '#FFFFFF', skirt: '#4A4458', skirtHi: '#9A92A8',
-      floor: function (P, x, y, w, h) { fMarble(P, x, y, w, h, '#C8C0D0', '#B8B0C4', '#D8D0E0'); },
-      wall: function (P, x, y, w, h) {
-        P.r(x, y, w, h, '#8A8298'); P.dith4(x, y, w, h, '#928AA0');
-        /* three tall windows full of night */
-        for (var i = 0; i < 3; i++) {
-          var wx = x + 30 + i * 70;
-          P.r(wx - 1, y + 2, 22, h - 3, K); P.r(wx, y + 3, 20, h - 5, '#0E1430');
-          P.oval(wx + 10, y + 4, 10, 3, '#0E1430');
-          P.px(wx + 4, y + 8, '#E8DAFF'); P.px(wx + 14, y + 12, '#E8DAFF'); P.px(wx + 9, y + 19, '#9FB8FF'); P.px(wx + 16, y + 6, '#9FB8FF');
-          P.r(wx + 9, y + 3, 2, h - 5, '#6A6478'); P.r(wx, y + 15, 20, 1, '#6A6478');
-        }
-      }
-    });
-    /* the stairwell in the west wall: steps going down into the dark */
-    var sy = 5 * T;
-    P.r(0, sy - 2, T, T + 4, K);
-    for (var k = 0; k < 5; k++) P.r(k * 3, sy + 1 + k, T - k * 3, T - 2 - k * 2 > 0 ? T - 2 - k * 2 : 1, mixc('#6A6478', '#000000', k / 5));
-    /* the compass star inlaid round the plinth */
-    var cx = 7 * T + 8, cy = 5 * T + 10;
-    P.ring(cx, cy, 34, 20, '#A89EB8'); P.ring(cx, cy, 30, 17, '#E4C46A');
-    for (var a = 0; a < 8; a++) {
-      var ang = a * Math.PI / 4, r = a & 1 ? 18 : 30;
-      P.line(cx, cy, Math.round(cx + Math.cos(ang) * r), Math.round(cy + Math.sin(ang) * r * 0.6), a & 1 ? '#A89EB8' : '#C8A04A');
-    }
-    /* the skylight: a shaft of white from the top of the room */
-    stageLight(P, cx, 0, cy + 6, 26, 42, '#FFFFFF', 0.08);
-    stageLight(P, cx, 0, cy + 6, 14, 26, '#FFFFFF', 0.08);
-    pool(P, cx, cy + 2, 26, 12, '#FFFFFF', 0.16);
-    /* a bloom of light around the room's edge from the windows */
-    P.a(0.1); P.r(T, 2 * T, Wd - 2 * T, 10, '#9FB8FF'); P.a(1);
-    P.a(0.25); P.r(T, Hd - 2 * T, Wd - 2 * T, T, '#4A4458'); P.a(1);
-  };
-  ANIM.g_8 = function (g, o, S, now) {
-    /* dust in the beam: six motes drifting down, slowly */
-    var cx = 7 * T + 8;
-    for (var i = 0; i < 6; i++) {
-      var t = ((now / 9000) + hsh(i)) % 1;
-      var y = Math.round(t * 80), x = cx - 10 + ((hsh(i + 7) * 20) | 0) + Math.round(Math.sin(now / 1400 + i) * 2);
-      W(g, o, S, x, y, 1, 1, '#FFFFFF');
-    }
-  };
   NPCART.prize8 = {
     w: 22, h: 22, ax: 11, ay: 21, shadow: 16,
     light: function () { return { r: 46, col: '#FFFFFF', glow: 0.14 }; },
