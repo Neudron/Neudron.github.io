@@ -172,6 +172,7 @@
           var a = new Audio('audio/act4/' + names[n] + '.ogg');
           a.preload = 'auto';
           a.volume = Math.min(1, 0.5 * Math.pow(10, (TARGET - LUFS[names[n]]) / 20));
+          (a as any)._base = a.volume;   /* LUFS-normalised level; sfxPlay scales this, never replaces it */
           pool.push(a);
         }
       } catch (e) { pool = []; }
@@ -189,7 +190,7 @@
          at one fixed pitch every time reads as a recording, and the
          four pooled copies would otherwise sound like one clip */
       a.playbackRate = 1 + (Math.random() * 0.1 - 0.05);
-      if (NEU.settings && NEU.settings.gain) a.volume = 0.9 * NEU.settings.gain('sfx');
+      if (NEU.settings && NEU.settings.gain) a.volume = Math.min(1, ((a as any)._base || 0.9) * NEU.settings.gain('sfx'));
       var p = a.play();
       if (p && p.catch) p.catch(function () {});
     } catch (e) {}

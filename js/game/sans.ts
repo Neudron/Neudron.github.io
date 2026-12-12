@@ -576,7 +576,8 @@
   }
 
   NEU.sfx = { whoosh: whoosh, snap: snap, locked: locked, tick: tick,
-              rise: rise, stinger: stinger, heart: heart, hit: hit, ui: ui };
+              rise: rise, stinger: stinger, heart: heart, hit: hit, ui: ui,
+              hurt: function () { hit(1); } };   /* rhythm soul-hit (rhythm.js impact) */
 
   /* ── UI tones (B11) ─────────────────────────────────────────────
      One delegated listener per gesture, not one per button. A hover
