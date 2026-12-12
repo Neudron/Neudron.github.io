@@ -80,7 +80,7 @@
     if (!s.quest.counts || typeof s.quest.counts !== 'object') s.quest.counts = {};
     if (s.quiz !== null && (typeof s.quiz !== 'object' || !s.quiz)) s.quiz = null;
     if (!s.best || typeof s.best !== 'object') s.best = {};
-    if (typeof s.stamp !== 'number') s.stamp = 0;
+    if (typeof s.stamp !== 'number' || !isFinite(s.stamp)) s.stamp = 0;
     return {
       v: s.v, act: s.act, room: s.room, spawn: s.spawn,
       flags: Object.assign({}, s.flags),
@@ -165,7 +165,7 @@
       }
       else if (MAP[s.room]) { s.spawn = MAP[s.room][1]; s.room = MAP[s.room][0]; }
       /* dad's card armed his door even before the slot existed in the hall */
-      if (s.items && s.items.indexOf('dad_card') >= 0) (s.flags = s.flags || {}).dad_door = 1;
+      if (Array.isArray(s.items) && s.items.indexOf('dad_card') >= 0) (s.flags = s.flags || {}).dad_door = 1;
       s.v = 4;
       return s;
     }
@@ -195,7 +195,7 @@
 
     var s;
     try { s = JSON.parse(raw); } catch (e) { s = null; }
-    if (!s || typeof s !== 'object' || typeof s.v !== 'number') {
+    if (!validVersion(s)) {
       /* Quarantine rather than delete. If someone ever asks "where did
          my file go", the answer is a key away. */
       /* A second corrupt save gets its own key, so the first copy stays. */
@@ -221,7 +221,9 @@
   function flush() {
     clearTimeout(timer); timer = null;
     if (!dirty && playPending <= 0) return;
-    dirty = false;
+    /* dirty clears only after a successful write below: clearing it here
+       dropped the change for good when the stamp check aborted or the
+       store was unreachable, so no later flush (pagehide included) retried. */
     var st = store();
     if (!st) { ok = false; return; }
     /* Another tab saved after this one loaded, so its file is newer than
@@ -237,7 +239,7 @@
       } else {
         var theirs = JSON.parse(previous);
         prevValid = validVersion(theirs);
-        theirStamp = theirs && typeof theirs.stamp === 'number' ? theirs.stamp : 0;
+        theirStamp = theirs && typeof theirs.stamp === 'number' && isFinite(theirs.stamp) ? theirs.stamp : 0;
       }
       if (theirStamp > (mem.stamp || 0)) {
         warn('this game is open in another tab, which has newer progress. reload to save here.');
@@ -253,6 +255,7 @@
       }
       var raw = JSON.stringify(mem);
       st.setItem(KEY, raw);
+      dirty = false;
       lastRaw = raw; lastRawValid = validVersion(mem); lastStamp = mem.stamp;
       ok = true;
       if (NEU.settings && NEU.settings.debug) NEU.settings.debug.log('save', 'flush ok ' + JSON.stringify(mem).length + 'B room=' + (mem.room || '-'));
@@ -358,6 +361,7 @@
       Object.keys(mem.flags).forEach(function (k) {
         if (k.indexOf('opt_') === 0) next.flags[k] = mem.flags[k];
       });
+      if ('bossIndicators' in mem.flags) next.flags['bossIndicators'] = mem.flags['bossIndicators'];   /* the one option not named opt_ (settings K_BOSSIND) */
       return NEU.save.apply(next);
     },
     playtime: function () { return Math.max(0, (Number(mem.flags.t_play) || 0) + playPending); },
@@ -477,7 +481,7 @@
       lastRaw = null; lastRawValid = false; lastStamp = 0;
       mem = blank();
       var st = store();
-      try { if (st) st.removeItem(KEY); } catch (e) {}
+      try { if (st) { st.removeItem(KEY); st.removeItem(BAK); } } catch (e) {}   /* a stale backup would resurrect the wiped save after one corrupt write */
       if (NEU.quest && NEU.quest.reset) NEU.quest.reset();
       if (NEU.settings && NEU.settings.apply) NEU.settings.apply();
       return mem;
@@ -488,6 +492,7 @@
     deserialise: function (json) {
       var s;
       try { s = JSON.parse(json); } catch (e) { if (NEU.settings && NEU.settings.debug) NEU.settings.debug.log('save', 'deserialise failed', e && e.stack); return null; }
+      if (!validVersion(s)) { if (NEU.settings && NEU.settings.debug) NEU.settings.debug.log('save', 'deserialise rejected: invalid version'); return null; }
       return NEU.save.apply(migrate(s));
     },
 
