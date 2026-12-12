@@ -1552,7 +1552,7 @@
     B.leaf = s.c;
     /* the wall on this side: papered room, or the bark the door stands in */
     function wall(back) {
-      var w = fpMk(LW, LH), q = w.g, W = back ? WOOD.map(function (c) { return mix(c, FPF[2], 0.35); }) : WOOD;
+      var w = fpMk(LW, LH), q = w.g, W = back ? WOOD.map(function (c) { return mix(c, to === 'woods' ? FPF[2] : CT.warm, to === 'woods' ? 0.35 : 0.18); }) : WOOD;
       if (!back) {
         /* look-home paper: the bed's blue in your room, the hall's warm brown at the front door */
         var paper = from === 'home' ? (to === 'woods' ? ['#46547A', '#2E3650'] : ['#96765C', '#8A6A52']) : null;
@@ -1560,13 +1560,19 @@
         for (x = 0; x < LW; x += 10) fpR(q, paper ? mix(paper[1], '#000000', 0.12) : mix(CF.faceLo, '#000000', 0.45), x, 0, 5, LH);
         fpR(q, WOOD[1], 0, 100, LW, LH - 100); fpR(q, WOOD[2], 0, 100, LW, 2); fpR(q, WOOD[0], 0, 102, LW, 1);
         for (x = 6; x < LW; x += 14) fpR(q, WOOD[0], x, 103, 1, LH);
-      } else {
+      } else if (to === 'woods') {
         fpR(q, mix(FPF[0], '#000000', 0.3), 0, 0, LW, LH);
         for (x = 0; x < LW; x += 5) fpR(q, mix(FPF[0], FPF[1], 0.45), x, 0, 1, LH);
         for (n = 0; n < 10; n++) fpBlob(q, mix(FPF[1], '#000000', 0.25), hashf(n, 5) * LW, 95 + hashf(n, 6) * 55, 7 + hashf(n, 7) * 9, 3 + hashf(n, 8) * 3);
+      } else {
+        /* the far side of a non-woods door is built frontage, not bark: destination zone bricks */
+        fpR(q, mix(CT.face, '#000000', 0.4), 0, 0, LW, LH);
+        for (x = 0; x < LW; x += 10) fpR(q, mix(CT.faceLo, '#000000', 0.4), x, 0, 5, LH);
+        for (var by = 14; by < 100; by += 12) fpR(q, mix(CT.face, '#000000', 0.58), 0, by, LW, 1);
+        fpR(q, mix(CT.floor, '#000000', 0.45), 0, 100, LW, LH - 100);
       }
       fpFrameArt(q, W, ox, oy);
-      if (back) for (n = 0; n < 5; n++) {
+      if (back && to === 'woods') for (n = 0; n < 5; n++) {
         var vx = (n % 2 ? ox + DW + 2 + (n >> 1) * 6 : ox - 3 - (n >> 1) * 6), vl = 10 + hashf(n, 9) * 20;
         fpR(q, mix(FPF[2], '#000000', 0.4), vx, oy - 4, 1, vl); fpBlob(q, mix(FPF[2], '#000000', 0.3), vx, oy - 4 + vl, 4, 3);
       }
@@ -1607,8 +1613,14 @@
     rg = g.createRadialGradient(cx - 10, cy + 8, 2, cx - 10, cy + 8, 74);
     rg.addColorStop(0, fpRgba(CF.warm, 0.6)); rg.addColorStop(1, fpRgba(CF.warm, 0));
     g.fillStyle = rg; g.fillRect(0, 0, LW, LH);
-    fpR(g, '#3A2A18', cx - 36, cy - 46, 20, 26); fpR(g, '#46609E', cx - 34, cy - 44, 16, 22); fpR(g, '#7E94C4', cx - 31, cy - 38, 10, 3);
-    fpR(g, '#0B0910', cx + 4, cy + 16, 38, 10); fpR(g, '#2A2438', cx + 4, cy + 16, 38, 3); fpR(g, '#9A8FB4', cx + 6, cy + 13, 10, 4); fpR(g, '#3E3454', cx + 16, cy + 19, 26, 3); fpR(g, '#0B0910', cx + 4, cy + 22, 3, 10); fpR(g, '#0B0910', cx + 39, cy + 22, 3, 10);
+    if (to === 'woods') {
+      fpR(g, '#3A2A18', cx - 36, cy - 46, 20, 26); fpR(g, '#46609E', cx - 34, cy - 44, 16, 22); fpR(g, '#7E94C4', cx - 31, cy - 38, 10, 3);
+      fpR(g, '#0B0910', cx + 4, cy + 16, 38, 10); fpR(g, '#2A2438', cx + 4, cy + 16, 38, 3); fpR(g, '#9A8FB4', cx + 6, cy + 13, 10, 4); fpR(g, '#3E3454', cx + 16, cy + 19, 26, 3); fpR(g, '#0B0910', cx + 4, cy + 22, 3, 10); fpR(g, '#0B0910', cx + 39, cy + 22, 3, 10);
+    } else {
+      /* the hall you left by the front door: sideboard and coats, not the bedroom */
+      fpR(g, '#241A12', cx - 42, cy + 12, 58, 8); fpR(g, '#2A2018', cx - 40, cy + 20, 4, 12); fpR(g, '#2A2018', cx + 10, cy + 20, 4, 12);
+      fpR(g, '#1E2838', cx + 26, cy - 40, 14, 32); fpR(g, '#141C28', cx + 44, cy - 34, 10, 26);
+    }
     B.back = s.c;
     /* the light that falls out of the opening: a halo, a pool toward you, rays */
     function beam(warm) {
