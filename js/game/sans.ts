@@ -146,8 +146,29 @@
   var LINES = [
     "swing and a miss. classic.",
     "still here, buddy.",
-    "..."
+    "you're really committed to this bit.",
+    "i'm rooting for the sword. no hard feelings.",
+    "third time's the charm. well. second, then.",
+    "...still here. it never gets old. it does. i'm lying."
   ];
+  /* Rotating idle lines for the corner after the sword is gone, and
+     one-line death quips (NEU.sans.deathQuip) for whoever owns a death
+     screen: failure used to be humor-silent. */
+  var IDLE_LINES = [
+    "door's up top. the key's around here somewhere.",
+    "still not a door down here.",
+    "you've got the key. i've got the corner. we're both thriving.",
+    "no sword, no rush. take your time."
+  ];
+  var idleSpin = 0;
+  var DEATH_QUIPS = [
+    "welp. down you go.",
+    "again? i'll wait.",
+    "that's gonna leave a mark. on the floor.",
+    "death by a thousand respawns.",
+    "hey. at least you're consistent."
+  ];
+  var deathSpin = 0;
   var BREAK = [
     "...huh.",
     "welp. there goes the plot device.",
@@ -727,6 +748,24 @@
      player who walks away still gets through the scene. Z/Enter/X skip
      or advance well before it fires. */
   var TALK_IDLE = 6000;
+  /* Text speed (settings): instant / fast / standard / slow, default
+     standard = the old 42ms. Read live so a mid-line change lands on
+     the next line. opt_waitForMe turns the idle auto-advance off:
+     the line waits for the player, however long that takes. */
+  function textSpeedMs() {
+    var v = NEU.save && NEU.save.flag ? NEU.save.flag('opt_textSpeed') : null;
+    if (v === 'instant') return 0;
+    if (v === 'fast') return 14;
+    if (v === 'slow') return 90;
+    return 42;
+  }
+  function waitForMe() { return !!(NEU.save && NEU.save.flagged && NEU.save.flagged('opt_waitForMe')); }
+  function armHold() {
+    clearTimeout(next.hold);
+    if (xHeld) { next.hold = setTimeout(next, 120); return; }
+    if (waitForMe()) { next.hold = null; return; }
+    next.hold = setTimeout(next, TALK_IDLE);
+  }
   function routedTalkKey(e) {
     var key = e.key || '';
     if (NEU.keys && NEU.keys.route) {
@@ -751,6 +790,14 @@
   }
   function typeLine(line, v) {
     clearInterval(typing);
+    var ms = xHeld ? 8 : textSpeedMs();
+    if (!ms) {
+      typing = null;
+      paintLine(line);
+      if (tmore) tmore.hidden = false;
+      armHold();
+      return;
+    }
     typing = setInterval(function () {
       ttxt.textContent = line.slice(0, ++typePos);
       if (typePos % 2 === 0 && (!xHeld || typePos % 10 === 0)) blip(v);
@@ -758,9 +805,9 @@
         paintLine(line);
         clearInterval(typing); typing = null;
         if (tmore) tmore.hidden = false;
-        next.hold = setTimeout(next, xHeld ? 120 : TALK_IDLE);
+        armHold();
       }
-    }, xHeld ? 8 : 42);
+    }, ms);
   }
   function say(lines, who?, cue?) {
     clearTimeout(xHoldTimer); xHoldTimer = null; xHeld = false; xDown = false;
@@ -827,7 +874,7 @@
       if (reduced) {                       // no typing, just the line
         paintLine(line);
         if (tmore) tmore.hidden = false;
-        next.hold = setTimeout(next, xHeld ? 120 : TALK_IDLE);
+        armHold();
         return;
       }
       curLine = line;
@@ -853,6 +900,8 @@
      talks through this — same typing, same voices, same portraits,
      same z-index, no second box to keep in sync. */
   NEU.talk = function (lines, who, cue) { say(lines, who, cue); };
+  NEU.talk.holdPending = function () { return !!next.hold; };
+  NEU.talk.holdPending = function () { return !!next.hold; };
   /* Clear the box without saying anything new — rooms call this on
      entry so a door does not carry the last room's half-typed line. */
   NEU.talk.close = function () {
@@ -871,7 +920,7 @@
       clearInterval(typing); typing = null;
       paintLine(curLine);
       if (tmore) tmore.hidden = false;
-      clearTimeout(next.hold); next.hold = setTimeout(next, xHeld ? 120 : TALK_IDLE);
+      armHold();
       return;
     }
     next();
@@ -893,17 +942,15 @@
     }
     if (!xHeld) return;
     xHeld = false;
-    clearTimeout(next.hold);
     if (typing) typeLine(curLine, curV);
-    else if (!tbox.hidden) next.hold = setTimeout(next, TALK_IDLE);
+    else if (!tbox.hidden) armHold();
   };
   function cancelXHold() {
     clearTimeout(xHoldTimer); xHoldTimer = null; xDown = false;
     if (!xHeld) return;
     xHeld = false;
-    clearTimeout(next.hold);
     if (typing) typeLine(curLine, curV);
-    else if (!tbox.hidden) next.hold = setTimeout(next, TALK_IDLE);
+    else if (!tbox.hidden) armHold();
   }
   var xDown = false;
   addEventListener('keydown', function (e) {
@@ -1273,7 +1320,7 @@
     if (hasFood) { summonDog(); return; }
     if (state === 'broken') {
       say(dogOut ? ["he's not going anywhere either."]
-                 : ["door's up top. the key's around here somewhere."]);
+                 : [IDLE_LINES[idleSpin++ % IDLE_LINES.length]]);
       return;
     }
     if (state === 'here') {
@@ -1932,7 +1979,7 @@
           return;
         }
         popTotem();
-        say([LINES[Math.min(swings + 1, LINES.length - 1)]]);   // 0 is the miss line
+        say([LINES[(swings + 1 + idleSpin++) % LINES.length]]);   // rotating pool, 0 is the miss line
         swings++;
         paintPips();
         var lit = pips && pips.children[swings - 1];
@@ -2934,6 +2981,8 @@
     get carried()    { return kstate === 'carry'; },
     get tvBroken()   { return tvBroken; },
     get lines()   { return LINES.length; },
+    deathQuip: function () { say([DEATH_QUIPS[deathSpin++ % DEATH_QUIPS.length]]); },
+    get deathQuips() { return DEATH_QUIPS.length; },
     get beats()   { return beatOn ? beatI : 0; }
   };
 })();

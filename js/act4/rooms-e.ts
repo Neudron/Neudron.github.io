@@ -136,6 +136,7 @@
       if (c.flagged('board_creak')) return;
       c.flag('board_creak', 1);
       if (NEU.sfx && NEU.sfx.locked) NEU.sfx.locked();
+      if (NEU.juice) NEU.juice.hit('small');   /* juice twin: the creak must be visible, not only audible */
     } },
     P('board', 8, 6, { ask: 'board_creak', run: function (c) {
       if (c.flagged('home_tin')) { say(c, ['the tin is back under the board, where it lives.']); return; }

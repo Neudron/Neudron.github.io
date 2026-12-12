@@ -89,7 +89,17 @@
         bx.fillStyle = e.t === 'colorBlock' ? (e.col === 'red' ? '#a84444' : e.col === 'green' ? '#43a05a' : '#c9a53a')
           : e.t === 'clutterDoor' ? '#4a4787' : e.t === 'lightningBlock' ? '#cfe9ef' : '#6b6257';
         bx.fillRect(x, y, e.w, e.h); bx.globalAlpha = 1;
-        if (e.t === 'fakeWall' || e.t === 'colorBlock' || e.t === 'lockBlock') { bx.strokeStyle = '#c9b79a'; bx.strokeRect(x + 0.5, y + 0.5, e.w - 1, e.h - 1); } }
+        if (e.t === 'fakeWall' || e.t === 'colorBlock' || e.t === 'lockBlock') { bx.strokeStyle = '#c9b79a'; bx.strokeRect(x + 0.5, y + 0.5, e.w - 1, e.h - 1); }
+        if (e.t === 'colorBlock') {
+          /* shape twin: hatch direction per colour (red \, green /, other --), survives greyscale */
+          bx.save(); bx.beginPath(); bx.rect(x, y, e.w, e.h); bx.clip();
+          bx.strokeStyle = 'rgba(0,0,0,0.35)'; bx.lineWidth = 1; bx.beginPath();
+          var hx, hy;
+          if (e.col === 'red') { for (hx = x - e.h; hx < x + e.w; hx += 4) { bx.moveTo(hx, y); bx.lineTo(hx + e.h, y + e.h); } }
+          else if (e.col === 'green') { for (hx = x; hx < x + e.w + e.h; hx += 4) { bx.moveTo(hx, y); bx.lineTo(hx - e.h, y + e.h); } }
+          else { for (hy = y + 2; hy < y + e.h; hy += 4) { bx.moveTo(x, hy); bx.lineTo(x + e.w, hy); } }
+          bx.stroke(); bx.restore();
+        } }
       else if (e.t === 'lightning') { if (!e.on) continue; bx.fillStyle = '#fff7a0'; bx.fillRect(e.box.x - cx, e.box.y - cy, e.w, e.h); }
       else if (e.t === 'colorSwitch') { bx.strokeStyle = '#e8d05a'; bx.strokeRect(e.x - 8 - cx, e.y - 8 - cy, 16, 16); bx.fillStyle = bx.strokeStyle; bx.fillRect(e.x - 2 - cx, e.y - 2 - cy, 4, 4); }
       else if (e.t === 'key') { if (!e.coll) continue; bx.fillStyle = '#f0d060'; bx.fillRect(x - 4, y - 4, 8, 8); }
@@ -97,7 +107,10 @@
       else if (e.t === 'refill' || e.t === 'dreamRefill') {
         if (!e.coll) { bx.strokeStyle = 'rgba(255,255,255,0.3)'; bx.strokeRect(x - 4, y - 4, 8, 8); continue; }
         bx.fillStyle = e.t === 'dreamRefill' ? '#ffd23a' : e.two ? '#ff6def' : '#5ef05e';
-        bx.beginPath(); bx.moveTo(x, y - 6); bx.lineTo(x + 5, y); bx.lineTo(x, y + 6); bx.lineTo(x - 5, y); bx.closePath(); bx.fill();
+        /* shape twins: double refill = two conjoined diamonds; dream = centre dot */
+        var ro = e.two && e.t !== 'dreamRefill' ? [-3.5, 3.5] : [0], ri;
+        for (ri = 0; ri < ro.length; ri++) { bx.beginPath(); bx.moveTo(x + ro[ri], y - 6); bx.lineTo(x + ro[ri] + 5, y); bx.lineTo(x + ro[ri], y + 6); bx.lineTo(x + ro[ri] - 5, y); bx.closePath(); bx.fill(); }
+        if (e.t === 'dreamRefill') { bx.fillStyle = '#fff'; bx.fillRect(x - 1, y - 1, 2, 2); }
       }
       else if (e.t === 'spring') { bx.fillStyle = e.flash > 0 ? '#fff' : '#e8b42a'; bx.fillRect(e.box.x - cx, e.box.y - cy, e.box.w, e.box.h); }
       else if (e.t === 'jumpThru') { bx.fillStyle = '#c9a56b'; bx.fillRect(x, y, e.w, 2); }
@@ -131,7 +144,12 @@
       else if (e.t === 'dreamBlock' && e.coll) { bx.fillStyle = '#3a3a5c'; bx.fillRect(x, y, e.w, e.h); bx.strokeStyle = '#7a6ad0'; bx.strokeRect(x + 0.5, y + 0.5, e.w - 1, e.h - 1); }
       else if (e.t === 'blockField') { bx.strokeStyle = 'rgba(255,200,80,0.4)'; bx.strokeRect(x + 0.5, y + 0.5, e.w - 1, e.h - 1); }
       else if (e.t === 'swapBlock' && !e.gone) { bx.fillStyle = '#7a5a8a'; bx.fillRect(x, y, e.w, e.h); bx.strokeStyle = '#d0a0e0'; bx.strokeRect(x + 0.5, y + 0.5, e.w - 1, e.h - 1); }
-      else if (e.t === 'booster' && !e.gone) { bx.fillStyle = e.red ? '#ff5a5a' : '#5ab8ff'; bx.beginPath(); bx.arc(x, y, 7, 0, Math.PI * 2); bx.fill(); }
+      else if (e.t === 'booster' && !e.gone) { bx.fillStyle = e.red ? '#ff5a5a' : '#5ab8ff'; bx.beginPath(); bx.arc(x, y, 7, 0, Math.PI * 2); bx.fill();
+        /* shape twin: single chevron = short hop, double = indefinite */
+        bx.strokeStyle = '#fff'; bx.lineWidth = 1.5; bx.beginPath();
+        bx.moveTo(x - 3, y + 2); bx.lineTo(x, y - 1); bx.lineTo(x + 3, y + 2);
+        if (e.red) { bx.moveTo(x - 3, y + 5); bx.lineTo(x, y + 2); bx.lineTo(x + 3, y + 5); }
+        bx.stroke(); }
       else if (e.t === 'dashSwitch') { bx.fillStyle = e.on ? '#ffd23a' : '#88a0b0'; bx.fillRect(x, y, e.w, e.h); }
       else if (e.t === 'seeker' && !e.gone) { bx.fillStyle = '#ff8a3a'; bx.beginPath(); bx.arc(x, y, 6, 0, Math.PI * 2); bx.fill(); bx.fillStyle = '#fff'; bx.beginPath(); bx.arc(x, y, 2, 0, Math.PI * 2); bx.fill(); }
       else if (e.t === 'seekerBarrier') { bx.fillStyle = 'rgba(120,180,255,0.25)'; bx.fillRect(x, y, e.w, e.h); }
@@ -148,6 +166,14 @@
     bx.fillStyle = p.dead ? 'rgba(255,80,80,0.4)' : p.st === S.TUNNEL ? '#ffe46b' : p.dashes > 1 ? '#ff6def' : p.dashes ? '#ac3232' : '#44b7ff';
     bx.fillRect(x, y, hb[0], hb[1]);
     bx.fillStyle = '#fff'; bx.fillRect(p.facing > 0 ? x + hb[0] - 2 : x + 1, y + 2, 1, 1);
+    /* shape twin: dash pips above the player, one filled per dash left */
+    var nd = Math.max(0, Math.min(2, p.dashes | 0)), pi2, pcx = x + hb[0] / 2;
+    for (pi2 = 0; pi2 < 2; pi2++) {
+      var px2 = pcx + (pi2 === 0 ? -4 : 4), py2 = y - 5;
+      bx.beginPath(); bx.moveTo(px2, py2 - 3); bx.lineTo(px2 + 3, py2); bx.lineTo(px2, py2 + 3); bx.lineTo(px2 - 3, py2); bx.closePath();
+      if (pi2 < nd) { bx.fillStyle = '#fff'; bx.fill(); }
+      else { bx.strokeStyle = 'rgba(255,255,255,0.45)'; bx.lineWidth = 1; bx.stroke(); }
+    }
   }
   function drawPixi(M, p, C, cx, cy, rooms, room) {
     var gfx = NEU.gfx, pixi = gfx.pixi, root = gfx.root('cel');

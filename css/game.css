@@ -1036,6 +1036,10 @@ html.rm .crack-hint { animation: none; }
 }
 .sett__lbl small.sett__fx { color: var(--dr-sel); }
 .sett__dots { flex: 1 1 auto; height: 1px; margin: 0 8px; border-bottom: 2px dotted var(--dr-line); }
+.sett__testdot { display: block; width: 8px; height: 8px; margin: -4px auto 0; border-radius: 50%; background: var(--dr-sel, #7fd0ff); opacity: 0; }
+.sett__testdot.is-on { animation: settDotPulse .65s ease-out; }
+@keyframes settDotPulse { 0% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(2.2); } }
+@media (prefers-reduced-motion: reduce) { .sett__testdot.is-on { animation: none; opacity: .7; } }
 .sett__val-wrap { display: inline-flex; align-items: center; gap: 8px; font-size: 16px; color: var(--dr-rim); }
 .sett__arrow { font-size: 16px; color: #ED1C24; user-select: none; }
 

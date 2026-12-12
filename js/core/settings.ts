@@ -58,6 +58,8 @@
   var K_SFXMUTE = 'opt_sfxMute';
   var K_UIMUTE = 'opt_uiMute';
   var K_CONSOLE = 'opt_consoleAnim';/* unset = ON; 0 = panels static (nausea option) */
+  var K_TEXTSPEED = 'opt_textSpeed';/* instant|fast|standard|slow; unset = standard (42ms) */
+  var K_WAIT = 'opt_waitForMe';     /* on = dialogue never auto-advances on idle */
 
   var M = NEU.motion || {
     reduced: function () { return false; }, calmFlash: function () { return false; },
@@ -634,7 +636,7 @@
       NEU.save.flag(K_MASTER, 100); NEU.save.flag(K_SFX, 100); NEU.save.flag(K_UI, 100);
       NEU.save.flag(K_MUSIC, 100); NEU.save.flag(K_MUTE, 0);
       NEU.save.flag(K_MUSICMUTE, 0); NEU.save.flag(K_SFXMUTE, 0); NEU.save.flag(K_UIMUTE, 0);
-      NEU.save.flag(K_CONSOLE, 1);
+      NEU.save.flag(K_CONSOLE, 1); NEU.save.flag(K_TEXTSPEED, 'standard'); NEU.save.flag(K_WAIT, 0);
       NEU.save.flag(K_BOSSIND, true); NEU.save.flag(K_DEBUG, 0);
     }
     if (NEU.diff) NEU.diff.set('medium');   /* the global reset reaches every tab; Config's lives in its own tab reset too */
@@ -1011,12 +1013,24 @@
       l.appendChild(s);
       var dots = document.createElement('span');
       dots.className = 'sett__dots';
+      var dot = document.createElement('span');
+      dot.className = 'sett__testdot';
+      dot.setAttribute('aria-hidden', 'true');
+      dots.appendChild(dot);
       var b = document.createElement('button');
       b.type = 'button';
       b.className = 'sett__act';
       b.textContent = 'test';
       b.setAttribute('aria-label', 'test ' + label);
-      b.addEventListener('click', function () { fn(); });
+      b.addEventListener('click', function () {
+        fn();
+        /* visual twin for the sound: pulse the dot so a silent player
+           can verify the channel fired. Class stays 650ms. */
+        dot.classList.remove('is-on');
+        void dot.offsetWidth;
+        dot.classList.add('is-on');
+        setTimeout(function () { dot.classList.remove('is-on'); }, 650);
+      });
       r.appendChild(l); r.appendChild(dots); r.appendChild(b);
       return r;
     }
@@ -1067,6 +1081,12 @@
           NEU.save.flag(K_TEXTSIZE, +v); NEU.save.flag(K_TEXT, +v === 125 ? 1 : 0);
           apply();
         }));
+    pDisplay.appendChild(seg('settTextSpeed', 'text speed', 'how fast dialogue types itself. instant shows the whole line.',
+        [['instant', 'instant'], ['fast', 'fast'], ['standard', 'standard'], ['slow', 'slow']],
+        function () { var v = NEU.save && NEU.save.data && NEU.save.data.flags ? NEU.save.data.flags[K_TEXTSPEED] : null; return (v === 'instant' || v === 'fast' || v === 'slow') ? v : 'standard'; },
+        function (v) { if (NEU.save) NEU.save.flag(K_TEXTSPEED, v); }));
+    pDisplay.appendChild(row('settWait', 'wait for me in dialogue',
+        'lines stay on screen until you press z, enter or x. the 6-second auto-advance is off.', function (on) { set(K_WAIT, on); }));
     pDisplay.appendChild(slider('settOverlay', 'visual overlay',
         'full-screen flashes. drag to zero for none; 100% is full strength (default).',
         function () { return num(K_OVERLAY, 100); },
@@ -1130,7 +1150,7 @@
       if (NEU.music) NEU.music.refresh();
     });
     tabReset('display', function () {
-      var o = {}; o[K_TEXTSIZE] = 100; o[K_TEXT] = 0; o[K_CONSOLE] = 1; o[K_OVERLAY] = 100; flags(o);
+      var o = {}; o[K_TEXTSIZE] = 100; o[K_TEXT] = 0; o[K_CONSOLE] = 1; o[K_OVERLAY] = 100; o[K_TEXTSPEED] = 'standard'; o[K_WAIT] = 0; flags(o);
     });
     tabReset('accessibility', function () {
       var o = {}; o[K_RELAX] = 0; o[K_PHOTOSENS] = 0; o[K_HINTS] = 1; flags(o);
@@ -1212,7 +1232,8 @@
       ['settSfxMute', !state(K_SFXMUTE)],
       ['settUiMute', !state(K_UIMUTE)],
       ['settConsoleAnim', consoleAnim()],
-      ['settDebug', state(K_DEBUG)]
+      ['settDebug', state(K_DEBUG)],
+      ['settWait', state(K_WAIT)]
     ];
     for (var i = 0; i < rows.length; i++) {
       var el = document.getElementById(rows[i][0]);
@@ -1245,7 +1266,7 @@
     }
     var dv = document.getElementById('settDevice');
     if (dv) dv.textContent = deviceLine();
-    ['settMotion', 'settFlashing', 'settPartBudget', 'settTextSize'].forEach(function (id) {
+    ['settMotion', 'settFlashing', 'settPartBudget', 'settTextSize', 'settTextSpeed'].forEach(function (id) {
       var g = document.getElementById(id);
       if (g && g._paint) g._paint();
     });

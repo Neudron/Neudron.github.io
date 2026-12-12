@@ -1166,7 +1166,8 @@
   /* ── api.later: timers that die with the visit (F4) ──────────────
      A hook that schedules something and then gets walked away from
      must not fire into the next room. */
-  function frozenNow() { return !!(NEU.menu && NEU.menu.active) || !!(NEU.settings && NEU.settings.open_); }
+  var blurFrozen = false;   /* window lost focus while visible: the world waits, like the pause menu */
+  function frozenNow() { return blurFrozen || !!(NEU.menu && NEU.menu.active) || !!(NEU.settings && NEU.settings.open_); }
   function later(fn, ms) {
     var id = setTimeout(fire, ms);
     function fire() {
@@ -2077,8 +2078,10 @@
     if (kn) keys[kn] = false;
   });
   /* Alt-tab away with a key held and the keyup never arrives. */
-  addEventListener('blur', function () { keys = {}; if (physical) physical.heldKeys = {}; });
+  addEventListener('blur', function () { blurFrozen = true; keys = {}; if (physical) physical.heldKeys = {}; });
+  addEventListener('focus', function () { blurFrozen = false; });
   document.addEventListener('visibilitychange', function () {
+    blurFrozen = !!document.hidden;
     if (document.hidden) { keys = {}; if (physical) physical.heldKeys = {}; }
   });
 
