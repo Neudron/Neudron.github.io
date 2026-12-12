@@ -880,7 +880,6 @@
       c.fillStyle = 'rgba(255,255,255,0.22)'; c.fillRect(x + i * 12 - 1, y - 1, 10, 10);
       c.fillStyle = on ? s.ink : 'rgba(255,255,255,0.45)';
       c.fillRect(x + i * 12, y, 8, 8);
-      if (NEU.save && NEU.save.flagged && NEU.save.flagged('mtn_coin:' + ids[i])) { c.fillStyle = '#FFD070'; c.fillRect(x + i * 12 + 2, y + 2, 4, 4); }
     }
   }
   function hud(c, L, view, now, a) {
