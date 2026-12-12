@@ -977,25 +977,6 @@ declare function spinnerMotion(e: any): void; // no definition in the repo: pre-
         if (overlap(b.x - 2, b.y - 2, b.w + 4, b.h + 4, s)) { e.att = true; s.statics.push(e); } } }
   }
   function overlapPlayerBody(e) { var b = boxAt(p.x, p.y, p.hb); return overlap(b[0], b[1], b[2], b[3], e); }
-  function blockedBelow(e) {
-    if (gridHit(e.x, e.y + e.h + 1, e.w, 1)) return true;
-    for (var i = 0; i < solids.length; i++) { var s = solids[i]; if (s !== e && s.coll && overlap(e.x, e.y + e.h + 1, e.w, 1, s)) return true; }
-    return false;
-  }
-  function breakDashBlocks(e) {
-    for (var i = 0; i < solids.length; i++) { var s = solids[i];
-      if (s.t === 'dashBlock' && s.coll && overlap(e.x, e.y + e.h, e.w, 2, s)) { s.coll = false; s.broken = true; } }
-  }
-  function openGates(all, sw) {
-    var i, e, best = null, d = 1e18, dd;
-    for (i = 0; i < ents.length; i++) { e = ents[i]; if (e.t !== 'templeGate' || e.opened || !e.coll) continue;
-      if (all || e.type === 'NearestSwitch') {
-        if (all) e.openGate();
-        else { dd = (e.x - sw.x) * (e.x - sw.x) + (e.y - sw.y) * (e.y - sw.y); if (dd < d) { d = dd; best = e; } }
-      }
-    }
-    if (best) best.openGate();
-  }
   function refillLike(e, use) {
     e.coll = true; e.respawn = 0; e.co = 0; e.box = { x: e.x - 8, y: e.y - 8, w: 16, h: 16 };
     e.hit = function () { return hurtHit(e.box); };

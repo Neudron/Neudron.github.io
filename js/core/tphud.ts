@@ -74,15 +74,6 @@
   }
 
   function keyText(def) { return NEU.keys && NEU.keys.label ? String(NEU.keys.label(def)).toUpperCase() : def.toUpperCase(); }
-  function paintKeys() {
-    var i, s, n, t;
-    for (i = 0; i < SLOTS.length; i++) {
-      s = SLOTS[i]; n = chips[s.key].querySelector('.tphud__key');
-      t = (s.hold ? 'HOLD ' : '') + keyText(s.def);
-      if (n.textContent !== t) { n.textContent = t; chips[s.key].setAttribute('aria-keyshortcuts', keyText(s.def)); }
-    }
-  }
-
   /* hearts: one 7x7 pixel heart per max HP, full or empty; the row shakes once when HP drops */
   var HEART = ['.kk.kk.', 'krrkrrk', 'krwrrrk', 'krrrrrk', '.krrrk.', '..krk..', '...k...'];
   function heartPaint(cv, on) {
@@ -116,26 +107,6 @@
     y = (h.y - c.y) * sc + Math.round((Math.round(window.innerHeight * dpr) - v.h * v.scale) / 2) / dpr;
     on = x + 12 * sc > r.left && x - 12 * sc < r.right && y > r.top && y - 28 * sc < r.bottom;
     if (on !== clear) { clear = on; el.classList.toggle('is-clear', on); }
-  }
-
-  /* the heal items you carry (the strip's consumables), as icon + count */
-  function paintUse() {
-    var heals = NEU.items && NEU.items.list ? NEU.items.list('heal') : [], out = [], i, n, sig = '', node, cv;
-    for (i = 0; i < heals.length && out.length < 4; i++) {
-      n = NEU.save && NEU.save.count ? NEU.save.count(heals[i].id) : 0;
-      if (n > 0) { out.push({ d: heals[i], n: n }); sig += heals[i].id + ':' + n + ','; }
-    }
-    if (sig === useSig) return;
-    useSig = sig; useEl.innerHTML = '';
-    for (i = 0; i < out.length; i++) {
-      node = document.createElement('div'); node.className = 'tphud__chip tphud__item'; node.title = out[i].d.name;
-      node.setAttribute('role', 'button'); node.setAttribute('aria-label', out[i].d.name + ' x' + out[i].n);
-      cv = document.createElement('canvas'); cv.className = 'tphud__icon'; cv.width = 16; cv.height = 16;
-      if (NEU.itemIcon) NEU.itemIcon(cv, out[i].d);
-      node.appendChild(cv);
-      node.insertAdjacentHTML('beforeend', '<b class="tphud__cost">x' + out[i].n + '</b>');
-      useEl.appendChild(node);
-    }
   }
 
   function reduced() {

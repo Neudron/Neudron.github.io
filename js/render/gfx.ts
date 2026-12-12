@@ -61,7 +61,7 @@ import { attachPolt } from './polt';
     app.stage.addChild(top);
     let original: HTMLCanvasElement | null = null;
     const polt = attachPolt(app);
-    const api = { pixi, renderer: app.renderer, on, root, top, texture, text, present, snapshot, release, polt, mounted: null as string | null };
+    const api = { pixi, renderer: app.renderer, root, top, texture, text, present, snapshot, release, polt, mounted: null as string | null };
 
     function root(name: string): Container {
       let child = roots.get(name);
