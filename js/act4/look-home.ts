@@ -555,7 +555,12 @@
       if (e.ask && !flagged(e.ask)) return false;
       return typeof e.run === 'function' || !!e.lines;
     },
+    /* ask-gated run props stay scenery: no prompt cap, and fire() no-ops.
+       (engineKinds.interactive ORs hasRun, so the kind's own interactive
+       verdict alone never gates a run prop.) */
+    noPrompt: function (e) { return !!(e.ask && !flagged(e.ask)); },
     fire: function (e, sys) {
+      if (e.ask && !flagged(e.ask)) return;
       if (typeof e.run === 'function') { e.run(sys.api); return; }
       var N = KK.all && KK.all.npc;
       if (e.lines && N && N.fire) N.fire(e, sys);
