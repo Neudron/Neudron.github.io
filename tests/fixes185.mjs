@@ -373,6 +373,23 @@ console.log('\n3. win card: soul + CONTINUE, Z/Esc close');
   ok('Esc still closes the win card', !S.active && NEU.activeMinigame === null);
 }
 
+console.log('\n5. fast darts cannot step over the soul');
+{
+  const NEU = fresh(), S = NEU.scal;
+  const trial = (vx, dy) => {
+    S.open(); S.invincible(true); S.simulate(2.5); S.invincible(false);
+    const box = S.box, sx = box.x + box.w / 2, sy = box.y + box.h / 2;
+    S.arm(sx, sy, box.x + 90, box.y + 90); S.placeSoul(sx, sy);
+    const php0 = S.php, step = vx / 60;
+    S.shotAt(sx - step / 2 - 3 * step, sy + dy, 4, vx, 0);
+    for (let f = 0; f < 10; f++) S.simulate(1 / 60);
+    return S.php === php0 - 1;
+  };
+  ok('a 547px/s dart passing 6.5px from the soul centre hits (swept)', trial(547, 6.5));
+  ok('a 547px/s dart through the centre hits', trial(547, 0));
+  ok('a slow dart passing 6.5px from the centre still hits', trial(120, 6.5));
+}
+
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 console.log(fail ? 'SOME FAIL' : 'ALL PASS');
 process.exit(fail ? 1 : 0);

@@ -380,7 +380,7 @@
       if (s.k === 'bolt') { dx = s.tx - s.x; dy = s.ty - s.y; d = Math.sqrt(dx * dx + dy * dy); if (d < 12) { s.k = 'fire'; s.age = 0; s.life = 2; s.r = 28; s.vx = s.vy = 0; } else { s.vx = dx / d * 700; s.vy = dy / d * 700; } }
       s.x += s.vx * dt; s.y += s.vy * dt;
       if (s.age >= s.life) { shots.splice(i, 1); continue; }
-      if (!s.ghost && s.k !== 'beam' && s.k !== 'fire' && s.k !== 'boom' && solidAt(s.x, s.y)) { if (s.boom) explode(s); shots.splice(i, 1); continue; }
+      if (!s.ghost && s.k !== 'beam' && s.k !== 'fire' && s.k !== 'boom' && solidAt(s.x, s.y)) { if (s.boom) explode(s); else shots.splice(i, 1); continue; }
       if (s.k === 'beam') { if (s.hit && onBeam(s.path)) hurtHero(1, 0); s.hit = 0; continue; }
       if (kit) kit.graze(s);
       if (Math.abs(hx() - s.x) < P.hw + s.r && Math.abs(hy() - s.y) < P.hh / 2 + s.r) {
@@ -400,7 +400,7 @@
     }
     for (i = foes.length - 1; i >= 0; i--) if (foes[i].dead) foes.splice(i, 1);
   }
-  function explode(s) { if (s.k === 'boom') return; s.k = 'boom'; s.age = 0; s.life = 0.3; s.r = s.boom; s.vx = s.vy = 0; shots.push(s); if (Math.abs(hx() - s.x) < s.boom + P.hw && Math.abs(hy() - s.y) < s.boom + P.hh / 2) hurtHero(1, sgn(hx() - s.x)); }
+  function explode(s) { if (s.k === 'boom') return; s.k = 'boom'; s.age = 0; s.life = 0.3; s.r = s.boom; s.vx = s.vy = 0; if (Math.abs(hx() - s.x) < s.boom + P.hw && Math.abs(hy() - s.y) < s.boom + P.hh / 2) hurtHero(1, sgn(hx() - s.x)); }
   function onBeam(p) {
     var i, ax, ay, bx, by, t, qx, qy, L;
     for (i = 0; i + 3 < p.length; i += 2) {

@@ -344,7 +344,7 @@
     /* A boundary is a clean slate: no bullet from the old pattern survives,
        and the soul gets the shared ~2 s i-frame window to read the new one.
        enterPhase(1) also runs on every begin(), so a death restarts fair. */
-    bullets = [];
+    bullets = []; bones = []; blasters = [];
     /* A real phase boundary (not the opening) extends to the shared ~2 s
        window. Delta form keeps IFRAMES/PHASE_IFRAMES the only authorities;
        the opening keeps its tier-scaled IFRAMES so every difficulty reads. */

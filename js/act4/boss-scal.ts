@@ -1252,6 +1252,7 @@
           ? Math.atan2(b.vy, b.vx) + Math.PI / 2
           : Math.atan2(b.vy, b.vx);
       }
+      var ox = b.x, oy = b.y;   /* swept test below: a fast dart must not step over the soul */
       if (b.orb) {
         /* a spinning sword: on a circle about its brother, its radius
            closing from r0 to r1 over its fuse (the Catastrophe ring) */
@@ -1285,7 +1286,10 @@
       }
       keep.push(b);
       if (inv <= 0 && mode !== 'won') {
-        var dx = b.x - px, dy = b.y - py, rr = b.r + PLAYER_R;
+        var sdx = b.x - ox, sdy = b.y - oy, sl2 = sdx * sdx + sdy * sdy;
+        var su = sl2 ? ((px - ox) * sdx + (py - oy) * sdy) / sl2 : 0;
+        su = su < 0 ? 0 : su > 1 ? 1 : su;
+        var dx = ox + sdx * su - px, dy = oy + sdy * su - py, rr = b.r + PLAYER_R;
         /* Graze region: the bullet's edge within 8 px of the soul's
            contact distance. The first entry pays GRAZE_PTS once per
            bullet (b.grazed is the per-bullet cooldown); staying in the
