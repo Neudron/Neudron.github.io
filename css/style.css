@@ -2218,7 +2218,7 @@ html.rm .errline { animation: none; }
    --card-opacity ...); with no pointer they fall back to a resting
    card with the foil hidden. */
 .gallery { scroll-margin-top: 64px; /* a #gallery jump lands the heading clear of the fixed corner controls */
-  --gal-purple: #8b5cf6; --gal-w: clamp(230px, 34vw, 420px); }
+  --gal-purple: #8b5cf6; --gal-w: min(420px, 34vw, calc((100vw - 96px) / 2.8)); }
 .gal { position: relative; outline-offset: 12px; }
 .gal__track {
   position: relative;
@@ -2347,8 +2347,8 @@ html.rm .holo, html.rm .holo.is-hot .holo__face img { transform: none; }
    (centres at x<0 / x>vw, unclickable). Shrink the card and tuck the
    sides in, and drop the arrows below the dots so they never cover a
    side card's centre. */
-@media (max-width: 600px) {
-  .gallery { --gal-w: min(42vw, 210px); }
+@media (max-width: 680px) {
+  .gallery { --gal-w: min(210px, 42vw, calc((100vw - 32px) / 2.72)); }
   .gal__slide[data-pos="-1"] { transform: translateX(calc(-100% - 8px)) scale(.72); }
   .gal__slide[data-pos="1"]  { transform: translateX(calc(100% + 8px))  scale(.72); }
   .gal__slide[data-pos="l"]  { transform: translateX(calc(-150% - 8px)) scale(.55); }
