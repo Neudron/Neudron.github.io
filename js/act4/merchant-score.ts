@@ -190,7 +190,8 @@
         cand.push({ h: hv, note: { t: (b + 0.5) * bl, end: (b + 0.5) * bl, lane: pick, mine: true, beat: b + 0.5, opt: true } });
       }
       if (si >= 2 && ti >= 2 && s.chord && b % 2 === 0 && (hv = h01(sd, si, b * 8 + 3)) < thr) {
-        cand.push({ h: hv, note: { t: a.t, end: a.t, lane: (a.lane + 2) % 4, mine: true, beat: b, opt: true } });
+        /* chords first exist at Medium, so they sort at their entry threshold, never ahead of a note an easier tier already has */
+        cand.push({ h: Math.max(hv, THR[2] / 100), note: { t: a.t, end: a.t, lane: (a.lane + 2) % 4, mine: true, beat: b, opt: true } });
       }
     });
     function clash(t: number, end: number, lane: number, self?: any) {
