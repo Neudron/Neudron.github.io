@@ -292,9 +292,8 @@
          for the edge the crossing will start from */
       planSweep(false);
       steer(dashFrom.x, dashFrom.y, WITHDRAW_SPD, Math.min(1, dt * 6));
-      dashFrom.x = head.x;               // the line hangs off her
-      dashFrom.y = head.y;
       integrate(dt);
+      planSweep(true);   // aim from where she is: the drawn line is the dash she will make
       stepT -= dt;
       if (stepT <= 0) {
         enterStep(stepIdx + 1);
