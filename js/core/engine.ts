@@ -739,10 +739,15 @@
     if (keys[neg] && keys[pos]) return (keyAt[pos] || 0) > (keyAt[neg] || 0) ? 1 : -1;
     return keys[pos] ? 1 : keys[neg] ? -1 : 0;
   }
+  /* Landing while a direction is held must not bounce straight back
+     through the return door (a1 tunnel: spawn 1 tile out, held key
+     walks in again). Doors stay disarmed until that key is released. */
+  var rearmWait = false;
   function walkExits() {
     if (!room || busy || fadeDir || slideD || NEU.activeMinigame) return;
     if (NEU.tboxOpen && NEU.tboxOpen()) return;
     var ix = axis('left', 'right'), iy = axis('up', 'down');
+    if (rearmWait) { if (!ix && !iy) rearmWait = false; else return; }
     var hit = null;
     for (var i = 0; i < ents.length; i++) {
       var e = ents[i];
@@ -848,6 +853,7 @@
     fpDrop();
     physicalExit = null; physical = null; transitionPlayer = null; transitionStarting = false;
     cine = wasCine; if (!cine) keys = held; busy = false;
+    if (!wasCine) rearmWait = !!(keys.left || keys.right || keys.up || keys.down);
   }
   function fpDrop() { var f = NEU.engineDoors && NEU.engineDoors.fp; if (f) f.end(); }
   function startPhysicalSlide(kind, dir, ms) {
@@ -1128,6 +1134,7 @@
       var eoy = ov(py - PLAYER_H, py, ex.y * TILE, ex.y * TILE + TILE);
       ex.__arm = !(eox >= 5 && eoy >= 4);
     }
+    rearmWait = !sameRoom && !!(keys.left || keys.right || keys.up || keys.down);
     vx = 0; vy = 0; walked = 0; face = s.face || 'down';
     slideD = 0; slideDead = false; promptFor = null; sitting = null;
     room.__spawn = target.spawn;
