@@ -78,12 +78,6 @@
   function rows(a) { return a.join('\n'); }
 
   var RANKS = ['Z', 'C–', 'C', 'B–', 'B', 'A–', 'A', 'S', 'T'];
-  /* each rank's colour on its arch, and the kind of door it is: the
-     low ranks get a stage door, the middle a curtain, the top a gate,
-     and T — the best room — something that is not a door at all */
-  var TINT = ['#9A94B0', '#C07A44', '#E09A4E', '#8EA6D0', '#B4CCF4', '#F0D070', '#FFD34E', '#FF8AD0', '#A8F0FF'];
-  var STYLE = ['door', 'door', 'door', 'curtain', 'curtain', 'curtain', 'gate', 'gate', 'portal'];
-  function doorX(n) { return 4 + n * 3; }
 
   /* ══ G0 — the corridor of doors ══════════════════════════════════
      32 x 11. The doors are IN the north wall (row 2): you go through
