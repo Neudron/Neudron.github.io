@@ -356,7 +356,9 @@
       var next = blank();
       next.stamp = mem.stamp;
       Object.keys(mem.flags).forEach(function (k) {
-        if (k.indexOf('opt_') === 0) next.flags[k] = mem.flags[k];
+        /* bossIndicators is a setting that predates the opt_ prefix; dropping
+           it here silently turned telegraph warnings back on for a new game. */
+        if (k.indexOf('opt_') === 0 || k === 'bossIndicators') next.flags[k] = mem.flags[k];
       });
       return NEU.save.apply(next);
     },

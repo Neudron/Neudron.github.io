@@ -189,6 +189,39 @@ try {
     await waitOk(() => !NEU.scal.active && NEU.engine.where() && NEU.engine.where().room === 'b7_altar'));
   ok('no pause menu opened behind the Esc close', !(await page.evaluate(() => NEU.menu.active)));
   ok('arrival iris completes after Esc too', await waitOk(() => NEU.engine.debug.fade === 0));
+  console.log('\n6b. settings persistence: diff slider sync, per-tab resets, newGame keeps bossIndicators, defaults reach');
+  {
+    const r = await page.evaluate(() => {
+      const S = NEU.settings, F = (k, v) => NEU.save.flag(k, v), V = id => document.getElementById(id);
+      const clickReset = pane => {
+        const b = [...document.querySelectorAll('#pane-' + pane + ' .sett__tabreset')].filter(x => x.textContent === 'reset this tab');
+        b[b.length - 1].click();
+      };
+      const out = {};
+      NEU.diff.set('hard'); S.open();
+      out.diffSliderOnOpen = V('settDiff').value;
+      F('opt_shakePct', 10); F('opt_overlay', 5); F('opt_consoleAnim', 0);
+      clickReset('display');
+      out.afterDisplay = { shake: S.shakePct, overlay: S.overlayIntensity, console: S.consoleAnim };
+      NEU.motion.set('reduced', 'reduced'); F('opt_overlay', 5);
+      clickReset('config');
+      out.afterConfig = { shake: S.shakePct, overlay: S.overlayIntensity, motion: NEU.motion.pref, diff: V('settDiff').value };
+      F('bossIndicators', false); NEU.save.newGame();
+      out.afterNewGame = S.bossIndicators;
+      NEU.diff.set('hard'); F('opt_master', 10); S.defaults();
+      out.afterDefaults = { diff: NEU.diff.index(), masterValuetext: V('settMaster').getAttribute('aria-valuetext') };
+      S.close();
+      return out;
+    });
+    ok('diff slider follows tier set outside the panel', r.diffSliderOnOpen === '3', r.diffSliderOnOpen);
+    ok('display tab reset: own overlay+console reset, config shake untouched',
+      r.afterDisplay.overlay === 1 && r.afterDisplay.console === true && r.afterDisplay.shake === 10, r.afterDisplay);
+    ok('config tab reset: shake+motion+diff reset, display overlay untouched',
+      r.afterConfig.shake === 100 && r.afterConfig.motion === 'full' && r.afterConfig.diff === '2' && r.afterConfig.overlay === 0.05, r.afterConfig);
+    ok('newGame keeps bossIndicators off', r.afterNewGame === false, r.afterNewGame);
+    ok('global defaults: diff medium + slider valuetext follows',
+      r.afterDefaults.diff === 2 && r.afterDefaults.masterValuetext === '100%', r.afterDefaults);
+  }
   console.log('\n7. 960x540 + large text: wider panel, view still shows four corners');
   await ctx.close();
   const b = await open({ width: 960, height: 540 });

@@ -153,6 +153,11 @@
        that reads "pressed" while muted would say the opposite. */
     var mt = document.getElementById('muteToggle');
     if (mt) mt.setAttribute('aria-pressed', state(K_MUTE) ? 'false' : 'true');
+    /* The levels live in the save file, so a loaded slot/import changes them
+       under the bus and under the [data-k] help text. Neither rereads on its
+       own schedule: music only moves when told, keys only on set/reset. */
+    if (NEU.music && NEU.music.refresh) NEU.music.refresh();
+    if (NEU.keys && NEU.keys.refresh) NEU.keys.refresh();
   }
 
   function set(k, v) {
@@ -525,11 +530,14 @@
   function paintDiff(v?) {
     var rg = document.getElementById('settDiff');
     var fx = document.getElementById('settDiffFx');
-    if (rg && v !== undefined) {
-      rg.value = String(v);
-      rg.setAttribute('aria-valuetext', NEU.diff && NEU.diff.name ? NEU.diff.name(v) : String(v));
-    }
     var tier = v === undefined ? (NEU.diff ? NEU.diff.index() : 2) : v;
+    /* Always sync the slider: refresh() calls with no tier after the tier
+       changed elsewhere (menu picker, a tab reset, a loaded slot), and the
+       description text already followed the tier while the thumb did not. */
+    if (rg) {
+      rg.value = String(tier);
+      rg.setAttribute('aria-valuetext', NEU.diff && NEU.diff.name ? NEU.diff.name(tier) : String(tier));
+    }
     if (fx) {
       fx.textContent = diffFx(tier);
       if (NEU.glyph) {
@@ -636,6 +644,7 @@
       NEU.save.flag(K_CONSOLE, 1);
       NEU.save.flag(K_BOSSIND, true); NEU.save.flag(K_DEBUG, 0);
     }
+    if (NEU.diff) NEU.diff.set('medium');   /* the global reset reaches every tab; Config's lives in its own tab reset too */
     apply(); refresh();
   }
 
@@ -1101,7 +1110,9 @@
     function flags(o) { if (NEU.save) for (var k in o) if (o.hasOwnProperty(k)) NEU.save.flag(k, o[k]); }
     tabReset('config', function () {
       if (NEU.diff) NEU.diff.set('medium');
-      flags({ bossIndicators: true, opt_debugger: 0 }); debugOn(false);
+      M.set('full', 'full');
+      var o = {}; o[K_SHAKEPCT] = 100; o[K_SHAKE] = 0; o[K_STOP] = 0; o[K_PART] = 0;
+      o[K_PARTCAP] = 500; o[K_BOSSIND] = true; o[K_DEBUG] = 0; flags(o); debugOn(false);
     });
     /* the pause console has no Save row; the menu's own slot screen stays reachable from here */
     var slots = document.createElement('button');
@@ -1115,11 +1126,10 @@
       if (NEU.music) NEU.music.refresh();
     });
     tabReset('display', function () {
-      var o = {}; o[K_SHAKEPCT] = 100; o[K_SHAKE] = 0; o[K_STOP] = 0; o[K_PART] = 0;
-      o[K_TEXTSIZE] = 100; o[K_TEXT] = 0; o[K_CONSOLE] = 1; flags(o); M.set('full', 'full');
+      var o = {}; o[K_TEXTSIZE] = 100; o[K_TEXT] = 0; o[K_CONSOLE] = 1; o[K_OVERLAY] = 100; flags(o);
     });
     tabReset('accessibility', function () {
-      var o = {}; o[K_RELAX] = 0; o[K_PHOTOSENS] = 0; o[K_PARTCAP] = 500; o[K_OVERLAY] = 100; o[K_HINTS] = 1; flags(o);
+      var o = {}; o[K_RELAX] = 0; o[K_PHOTOSENS] = 0; o[K_HINTS] = 1; flags(o);
     });
 
     twoPane.appendChild(catsNav);
@@ -1208,10 +1218,16 @@
       }
     }
     var m = document.getElementById('settMusic');
-    if (m) m.value = String(num(K_MUSIC, 100));
+    if (m) {
+      m.value = String(num(K_MUSIC, 100));
+      m.setAttribute('aria-valuetext', +m.value === 0 ? 'off' : m.value + '%');
+    }
     [['settMaster', K_MASTER], ['settSfx', K_SFX], ['settUi', K_UI]].forEach(function (pair) {
       var el2 = document.getElementById(pair[0]);
-      if (el2) el2.value = String(num(pair[1], 100));
+      if (el2) {
+        el2.value = String(num(pair[1], 100));
+        el2.setAttribute('aria-valuetext', +el2.value === 0 ? 'off' : el2.value + '%');
+      }
     });
     var sk = document.getElementById('settShake');
     if (sk) {
