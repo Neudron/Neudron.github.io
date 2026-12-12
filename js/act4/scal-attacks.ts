@@ -818,10 +818,15 @@
       shotRamp(A.bx, A.by, a, V(16), 0, { tag: 'brim', fuse: 6 });
     }
     if (lf % (P2 ? 50 : 60) === 0 && lf < 330) {
-      bomb(A.bx, A.by, Math.cos(a) * V(12), Math.sin(a) * V(12), 120, 12, V(6));
+      var bb = bomb(A.bx, A.by, Math.cos(a) * V(12), Math.sin(a) * V(12), 120, 12, V(6));
       r = restAt(A.bx, A.by, a, V(12), 120);
-      warn({ x: r.x, y: r.y, r: 30, life: 120, w: 2 });
+      (st.p.rings = st.p.rings || []).push({ b: bb, w: warn({ x: r.x, y: r.y, r: 30, life: 120, w: 2 }) });
     }
+    /* warn() caps life at 30 f: re-arm each bomb's burst ring while it flies */
+    var rings = st.p.rings || [], ri;
+    for (ri = 0; ri < rings.length; ri++)
+      if (rings[ri].b && rings[ri].b.fuse > 0 && G.fr - rings[ri].w.at >= 24) rings[ri].w.at = G.fr;
+    st.p.rings = rings.filter(function (q) { return q.b && q.b.fuse > 0; });
     if (lf === 360) { G.beam = null; finale(12, V(6.5)); }
     return lf >= 400;
   };
@@ -921,6 +926,9 @@
       w = st.p.w = warn({ x: 0, y: 0, r: 60, w: 4, rFill: true, life: 96 });
     }
     if (f < 75) { w.x = hx(A.px); w.y = hy(A.py - D(450)); }
+    /* warn() caps life at 30 f: re-arm the tracking ring or it vanishes
+       long before the snap it warns about (the demons' ring does the same) */
+    if (G.fr - w.at >= 24) w.at = G.fr;
     if (f === 95) {
       G.berserk = true;
       A.setBoss(w.x, w.y);
