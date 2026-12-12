@@ -1600,7 +1600,7 @@
   }
   window.addEventListener('keydown', onKey);
   window.addEventListener('keyup', onKey);
-  function feetOn(e) { return player.onGround && Math.abs(player.y - e.y * TILE) < 0.5 && player.x + HW > e.x * TILE && player.x - HW < e.x * TILE + TILE; }
+  function feetOn(e) { return player.onGround && Math.abs(player.y - e.y * TILE) < 1 && player.x + HW > e.x * TILE && player.x - HW < e.x * TILE + TILE; }
   function climbing(e) { return player.st === 1 && Math.floor((player.x + player.face * (HW + 1)) / TILE) === Math.floor(e.x) && player.y - HH < e.y * TILE + TILE && player.y > e.y * TILE; }
   kinds.refill = { touch: function (e) { if (!(e.t0 > 0)) { refill(); e.t0 = 2.5; } }, tick: function (e, dt) { if (e.t0 > 0) { e.t0 -= dt; if (e.t0 <= 0) e.t0 = 0; } } };
   kinds.spring = { touch: function (e) {
