@@ -122,6 +122,15 @@ body {
   overflow-x: hidden;
 }
 
+/* Pixelify's fi/fl/ff ligatures merge into one glyph that reads as a
+   capital letter ("office" -> o + ligature + ice); the menu already
+   opted out. Component font: shorthands reset the inherited value,
+   so this needs !important to hold everywhere. */
+*, *::before, *::after {
+  font-variant-ligatures: none !important;
+  font-feature-settings: "liga" 0, "dlig" 0 !important;
+}
+
 body.is-booting { overflow: hidden; }
 
 .sr-only {

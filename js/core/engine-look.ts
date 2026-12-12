@@ -1412,7 +1412,7 @@
           grp.addChild(t);
         } else {
           t = acquirePixi(grp, 'Text');
-          t.text = String(txt);
+          t.text = String(txt).replace(/f(?=[fil])/gi, 'f\u200C');
           if (t.style) {
             t.style.fontFamily = fFam; t.style.fontSize = fSize;
             t.style.fontWeight = 'normal'; t.style.fontStyle = 'normal';
@@ -1813,7 +1813,7 @@
       var label = acquirePixi(root, 'Text');
       label.text = NEU.keys.label('z').toUpperCase();
       if (label.style) {
-        label.style.fontFamily = '"Determination Mono",monospace';
+        label.style.fontFamily = '"Determination Mono","Pixelify Sans",monospace';
         label.style.fontSize = 16; label.style.fontWeight = 'normal'; label.style.fontStyle = 'normal';
         label.style.fill = OUT; label.style.stroke = { color: 'transparent', width: 0 };
       }

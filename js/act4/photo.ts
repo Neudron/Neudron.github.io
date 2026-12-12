@@ -109,7 +109,7 @@
     rr(g, 120, 6, 80, 1, '#F4ECD8'); rr(g, 120, 23, 80, 1, '#C8B898');
     rr(g, 118, 8, 2, 14, '#DCCDAE'); rr(g, 200, 8, 2, 14, '#DCCDAE');
     g.fillStyle = '#2A2A3A';
-    g.font = '16px "Determination Mono"';
+    g.font = '16px "Determination Mono","Pixelify Sans",monospace';
     if (NEU.glyph && NEU.glyph.compact()) NEU.glyph.draw(g, 'camera', 126, 6);
     else g.fillText('PLACES', 133, 19);
   }
@@ -177,7 +177,7 @@
     /* the inner edge of the print */
     rr(g, x + 2, y + 57, 56, 1, '#C8C0B0');
     g.fillStyle = '#2A2A3A';
-    g.font = '16px "Determination Mono"';
+    g.font = '16px "Determination Mono","Pixelify Sans",monospace';
     lbl = p.id === 'savanna' ? 'village' : p.id;
     if (!(NEU.glyph && NEU.glyph.compact())) g.fillText(lbl, x + 2, y + p.h - 6);
     /* pin */

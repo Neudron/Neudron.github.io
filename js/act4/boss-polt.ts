@@ -917,7 +917,7 @@
       pixiMeasureCtx = (mc.getContext && mc.getContext('2d')) || ctx;
     }
     pixiMeasureCtx.font = font;
-    return pixiMeasureCtx.measureText(String(text)).width;
+    return pixiMeasureCtx.measureText(String(text).replace(/f(?=[fil])/gi, 'f\u200C')).width;
   }
 
   function nearestSprites(container) {
@@ -1100,7 +1100,7 @@
           txt.style.fill = shim.fillStyle;
           txt._sk = sk;
         }
-        var str = String(s);
+        var str = String(s).replace(/f(?=[fil])/gi, 'f\u200C');
         txt.text = str;
         var ax = shim.textAlign === 'center' ? 0.5 : (shim.textAlign === 'right' || shim.textAlign === 'end') ? 1 : 0;
         var ay = shim.textBaseline === 'top' ? 0 : shim.textBaseline === 'middle' ? 0.5 : shim.textBaseline === 'bottom' ? 1 : 0.8;
