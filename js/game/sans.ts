@@ -1357,7 +1357,7 @@
   var chip = document.getElementById('keyChip');
   var kel  = document.getElementById('keyObj');
   var fxEl = document.createElement('canvas'); fxEl.className = 'keyfx'; fxEl.setAttribute('aria-hidden', 'true'); document.body.appendChild(fxEl);
-  var fxc = fxEl.getContext('2d'); var fxDirty = false, fxFlash = null, fxSpark = [];
+  var fxDirty = false, fxFlash = null, fxSpark = [];
 
   var kstate = 'off';                    // off | fall | rest | held | carry | thrown
   var kIdle = false;                     // mirrors the is-idle class, so it is toggled only on change
@@ -1422,7 +1422,6 @@
       stage.addChild(keyGlowSprite);
       stage.addChild(keyGfx);
     }
-    if (fxc && fxc.globalCompositeOperation !== 'copy') fxc.globalCompositeOperation = 'copy';
   }
 
   function keyFxPixi(now, pg) {
@@ -1545,7 +1544,6 @@
     if (!pg) return;
     if (fxEl.width !== innerWidth || fxEl.height !== innerHeight) {
       fxEl.width = innerWidth; fxEl.height = innerHeight; fxDirty = false;
-      if (fxc) fxc.globalCompositeOperation = 'copy';
     }
     var live = hasKey && (kstate === 'held' || kstate === 'carry' || kstate === 'thrown' || kstate === 'fall') || fxFlash || fxSpark.length;
     if (!live) {
@@ -2003,7 +2001,6 @@
   function unlockDoor() {
     if (doorOpened) return;
     doorOpened = true;
-    NEU.doorOpen = true;
     if (NEU.doorGlow) NEU.doorGlow(true);   // stays lit: it is usable, not locked
     if (NEU.quest) NEU.quest.mark('door');
     syncInsideChip();
@@ -2452,7 +2449,6 @@
   };
 
   NEU.fitClicker = function () { fitClicker(); };
-  NEU.hasClicker = function () { return hasClicker; };
   function fitClicker() {
     /* The blackout is over, so the grey room opening that was queued for
        it must not happen now. */
@@ -2846,7 +2842,7 @@
         kel.hidden = false;
       }
     }
-    if (has('door')) { doorOpened = true; NEU.doorOpen = true; if (NEU.doorGlow) NEU.doorGlow(true); syncInsideChip(); }
+    if (has('door')) { doorOpened = true; if (NEU.doorGlow) NEU.doorGlow(true); syncInsideChip(); }
 
     /* the cosmolight: the hammer stage, the jam, the smash, the blackout */
     if (has('hammer')) dogTalks = DOGTALK.length;
@@ -2924,14 +2920,11 @@
     get asleep()  { return asleep; },
     get wantSleep(){ return wantSleep; },
     get onScreen(){ return onScreen; },
-    get switchSeen() { return switchSeen; },
     get hasConsole() { return hasConsole; },
     get docked()  { return docked; },
     get voice()   { return curV; },
     get hasHammer(){ return hasHammer; },
     get broken()  { return broken; },
-    get hasClicker(){ return hasClicker; },
-    get dogTalks(){ return dogTalks; },
     get swings()  { return swings; },
     get hasKey()  { return hasKey; },
     get hasFood() { return hasFood; },
@@ -2941,8 +2934,6 @@
     get carried()    { return kstate === 'carry'; },
     get tvBroken()   { return tvBroken; },
     get lines()   { return LINES.length; },
-    get ledge()   { return !!ledgeDoc; },
-    get homeY()   { return homeDoc().y; },
     get beats()   { return beatOn ? beatI : 0; }
   };
 })();

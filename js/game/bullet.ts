@@ -95,7 +95,6 @@
               ui: '#F6E6C8', lilac: '#FF9F43', blood: '#FF5D73', dim: '#D9A066',
               soul: '#E23B55', void_: '#0E0805', elec: '#2E8BFF',
               panel: '#24170F', slot: '#2E1F14', full: '#7BE38A', meter: '#FFC447' };
-  var FONT = '16px "Determination Mono","Pixelify Sans",monospace';
 
   /* Each phase: where it starts, the soul it wants, its line, and its
      emitters [kind, every]. Emitters drift out of sync on purpose —
@@ -140,7 +139,6 @@
     '.##..',
     '.#...'
   ];
-  var BOLT_PAL = { '#': '#FFF06A' };
 
   var blasters = [], bones = [], wallTelegraphs = [], grazeSparks = [];
   var BL_CHARGE = 0.85, BL_FIRE = 0.42;

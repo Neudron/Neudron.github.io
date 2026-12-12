@@ -154,11 +154,6 @@
       emit(horiz ? x0 + s - 8 : bx, horiz ? by : y0 + s - 8, 8, 8);
     }
   }
-  function pulseGap(side, cx, cy, hs, t, corners) {
-    ctx.fillStyle = CYAN;
-    pulseGapRects(side, cx, cy, hs, t, corners, function (x, y, w, h) { ctx.fillRect(x, y, w, h); });
-  }
-
   /* D3: 'tele' 600 ms before every 'dark' (torch at 34 px for 1.2 s, each 7 s) */
   /* WO4: endless phase 3 blacks out on a 4.5 s cycle, story and earlier phases keep 7 s */
   function bkPer() { return endless && phase >= 3 ? 4500 : 7000; }
@@ -486,29 +481,11 @@
     emit(x - hs, y - hs, s, t); emit(x - hs, y + hs - t, s, t);
     emit(x - hs, y - hs, t, s); emit(x + hs - t, y - hs, t, s);
   }
-  function frame(x, y, hs, t) {
-    frameRects(x, y, hs, t, function (rx, ry, rw, rh) { ctx.fillRect(rx, ry, rw, rh); });
-  }
-
   /* D5/D6: shockwave; oldest drops at 8 */
   function ringAdd(x, y, col, r0, r1, dur, s?) {
     if (rings.length >= 8) rings.shift();
     rings.push({ x: x, y: y, col: col, t0: performance.now(), dur: dur, r0: r0, r1: r1, s: s ? 1 : 0 });
   }
-  /* world rings take the camera, s:1 rings do not; 3 px squares */
-  function drawRings(now, camX, camY, wm) {
-    ctx.globalCompositeOperation = 'lighter';
-    for (var i = rings.length - 1; i >= 0; i--) {
-      var R = rings[i], k = (now - R.t0) / R.dur;
-      if (k >= 1) { rings.splice(i, 1); continue; }
-      if (k < 0 || !!R.s !== wm) continue;
-      var r = R.r0 + (R.r1 - R.r0) * (1 - Math.pow(1 - k, 3));
-      ctx.globalAlpha = 1 - k; ctx.fillStyle = R.col;
-      frame((R.s ? R.x : R.x - camX) | 0, (R.s ? R.y : R.y - camY) | 0, r | 0, 3);
-    }
-    ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
-  }
-
   /* D2: the one thing to walk toward, as a world point. null when done. */
   function goal() {
     if (endless) return { x: px < W / 2 ? W : 0, y: py < H / 2 ? H : 0, col: CYAN };
@@ -958,8 +935,7 @@
     drawPixi(now);
   }
 
-  var baked = null, grad = null, gradR = 0, gradW = 0, gradH = 0;
-  var litCv = null, litKey = null;   /* last finished masked frame, and the inputs it was drawn from */
+  var baked = null, grad = null, gradR = 0;
   function bake() {
     var S = NEU.sheets || {};
     var fl = NEU.sheetReady && NEU.sheetReady(S.darkFloor);
@@ -995,50 +971,6 @@
       b.fillStyle = L.col;     b.fillRect((L.x / 2 - 3) | 0, (L.y / 2 - 24) | 0, 6, 6);
     }
     baked = c;
-  }
-
-  /* progress meter: four segments, the current one fills, a triangle marks it.
-     Drawn after juice.end so it never shakes. No text. */
-  function drawMeter(now, w) {
-    var mw = Math.min(240, w - 200), mx = ((w - mw) / 2) | 0, my = 14;
-    var calm = !!(NEU.motion && NEU.motion.reduced && NEU.motion.reduced());
-    var SEG = [0.40, 0.25, 0.20, 0.15], kk = 0, acc = 0, i, sx, sw, col;
-    if (endless) {
-      var EB = [[0, 150], [150, 350], [350, 600], [600, 1000]], e = EB[phase], m = walked / 8;
-      kk = Math.min(1, Math.max(0, (m - e[0]) / (e[1] - e[0])));
-    } else if (phase < 3) {
-      var sb = [[0, 0.45], [0.45, 0.75], [0.75, 1]], b = sb[phase], rt = routeT();
-      kk = Math.min(1, Math.max(0, (rt - b[0]) / (b[1] - b[0])));
-    } else kk = Math.min(1, talks / 4);
-    for (i = 0; i < 4; i++) {
-      sx = mx + mw * acc + 2; sw = mw * SEG[i] - 4; col = PH_COL[i]; acc += SEG[i];
-      if (i < phase) { ctx.globalAlpha = 0.9; ctx.fillStyle = col; ctx.fillRect(sx, my, sw, 8); continue; }
-      ctx.globalAlpha = 1; ctx.fillStyle = INK; ctx.fillRect(sx, my, sw, 8);
-      if (i > phase) { ctx.globalAlpha = 0.35; ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.strokeRect(sx + 1, my + 1, sw - 2, 6); continue; }
-      ctx.globalAlpha = 0.9; ctx.fillStyle = col; ctx.fillRect(sx, my, sw * kk, 8);
-      if (!calm) { ctx.globalAlpha = 0.5 + 0.3 * Math.sin(now / 200); ctx.fillStyle = '#FFFFFF'; ctx.fillRect(sx, my, sw, 1); }
-      ctx.globalAlpha = 1; ctx.fillStyle = PH_COL[phase];
-      var tx = sx + sw * kk;
-      ctx.beginPath(); ctx.moveTo(tx - 3, my + 12); ctx.lineTo(tx + 3, my + 12); ctx.lineTo(tx, my + 18); ctx.closePath(); ctx.fill();
-    }
-    /* 400 ms outline around the whole bar on each phase change */
-    var fk = (now - phaseAt) / 400;
-    if (fk >= 0 && fk < 1) { ctx.globalAlpha = 1 - fk; ctx.fillStyle = PH_COL[phase]; frame(mx + mw / 2, my + 4, mw / 2 + 4, 2); }
-    ctx.globalAlpha = 1;
-  }
-
-  function prompt(x, y, col?) {
-    ctx.fillStyle = col || CYAN;
-    ctx.font = '16px "Determination Mono","Pixelify Sans",monospace';
-    ctx.textAlign = 'center';
-    var key = (NEU.keys ? NEU.keys.label('z') : 'z').toUpperCase();
-    if (NEU.glyph && NEU.glyph.compact()) {
-      ctx.strokeStyle = ctx.fillStyle;
-      var width = Math.ceil(ctx.measureText(key).width) + 8;
-      ctx.strokeRect(Math.round(x - width / 2), Math.round(y - 16), width, 20);
-      ctx.fillText(key, x, y);
-    } else ctx.fillText('press ' + key, x, y);
-    ctx.textAlign = 'left';
   }
 
   function name(e) {
@@ -1151,14 +1083,13 @@
       var r = swRect();
       if (r) { px = r.left + r.width / 2; py = r.top + r.height / 2; }
     },
-    interact: interact, walkFrame: walkFrame,
-    pulses: pulses, pulseR: pulseR, inGap: inGap,
+    interact: interact,
+    pulses: pulses, pulseR: pulseR,
     get gauntQ() { return gauntQ; },
     hazards: HAZARDS, landmarks: LANDMARKS, hazardPhase: hazardPhase,
     sweeps: SWEEPS, sweepPos: sweepPos, blackout: blackout,
     get watcher() { return watch; },
     get phase() { return phase; },
-    routeT: routeT,
     get lit() { return lit; },
     get lastLandmark() { return lastMark; },
     get charge() { return charge; },
