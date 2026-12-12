@@ -110,6 +110,14 @@ button { touch-action: manipulation; }
 
 html { scroll-behavior: smooth; }
 html { overflow-x: clip; }
+/* device reduced-motion must hold even when motion.js pref is unset ('full'):
+   smooth scrolling, the cue bounce, parallax drift and reveal slides off. */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .cue i { animation: none !important; }
+  .el, .lay { transform: none !important; }
+  .rev:not(.el) { opacity: 1 !important; translate: none !important; transition: none !important; }
+}
 
 body {
   margin: 0;
@@ -536,7 +544,7 @@ body.is-scrolled .cue { opacity: 0; pointer-events: none; }
 .works li { border-top: 1px solid var(--rule); }
 .works li:last-child { border-bottom: 1px solid var(--rule); }
 
-.works a {
+.works a, .works li > div {
   display: grid;
   grid-template-columns: 3.2rem 1fr auto;
   align-items: baseline;
@@ -574,6 +582,7 @@ body.is-scrolled .cue { opacity: 0; pointer-events: none; }
 html.is-lite .glass { display: none; }
 
 .colophon { color: var(--dim); font-size: 16px; margin: 0; }
+.colophon + .colophon { margin-top: 1em; }
 
 /* ── reveals ────────────────────────────────────────────────────── */
 .rev {

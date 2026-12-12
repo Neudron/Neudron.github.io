@@ -16,20 +16,8 @@
 window.NEU_WORKS = [
   {
     title: 'this site',
-    desc:  'One piece of glass, no framework, no build step.',
+    desc:  'One piece of glass, no framework.',
     meta:  '2026',
     link:  'https://github.com/neudron/neudron.github.io'
-  },
-  {
-    title: 'a second thing',
-    desc:  'Replace me — or delete the whole entry.',
-    meta:  '2026',
-    link:  ''
-  },
-  {
-    title: 'a third thing',
-    desc:  '',
-    meta:  'wip',
-    link:  ''
   }
 ];
