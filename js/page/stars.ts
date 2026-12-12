@@ -215,8 +215,43 @@
     NEU.stars.version++;
   }
 
+  /* Canvas2D fallback: the same field, drawn with the context this
+     module already holds. Without it the sky is blank whenever Pixi
+     init is slow (reduced motion polls only 20 frames for it, then
+     never paints again), fails (no WebGL), or simply has not arrived
+     yet at first paint — resize() above already called paint(). */
+  function paint2d() {
+    ctx.fillStyle = lit ? '#EFEBE4' : '#08080B';
+    ctx.globalAlpha = 1;
+    ctx.fillRect(0, 0, w, h);
+    for (var i = 0; i < stars.length; i++) {
+      var s = stars[i];
+      var near = !reduce && (s.x - px) * (s.x - px) + (s.y - py) * (s.y - py) < GLOW_R2;
+      ctx.globalAlpha = near ? Math.min(1, s.base + 0.35) : s.alpha;
+      ctx.fillStyle = s.color;
+      ctx.fillRect(s.x, s.y, PIXEL, PIXEL);
+      if (near) {
+        ctx.globalAlpha = 0.45 * Math.min(1, s.base + 0.35);
+        ctx.fillRect(s.x - PIXEL, s.y, PIXEL * 3, PIXEL);
+        ctx.fillRect(s.x, s.y - PIXEL, PIXEL, PIXEL * 3);
+      }
+    }
+    if (secretReady) {
+      ctx.globalAlpha = reduce || Math.floor(performance.now() / 2000) % 2 === 0 ? 1 : 0.35;
+      ctx.fillStyle = lit ? '#9A7424' : '#FFF2CF';
+      ctx.fillRect(
+        secretDocX - (window.scrollX || window.pageXOffset || 0),
+        secretDocY - (window.scrollY || window.pageYOffset || 0),
+        PIXEL, PIXEL
+      );
+    }
+    ctx.globalAlpha = 1;
+    NEU.stars.version++;
+  }
+
   function paint() {
     if (NEU.pageGfx) paintPixi(NEU.pageGfx);
+    else paint2d();
   }
 
   /* ── loop ───────────────────────────────────────────────────── */

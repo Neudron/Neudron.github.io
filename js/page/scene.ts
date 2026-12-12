@@ -38,7 +38,19 @@ NEU.motion?.on((r) => { reduce = r; });
 const canvas = document.getElementById('glassCanvas');
 const stage  = document.getElementById('glassStage');
 
-if (canvas) init();
+if (!canvas) NEU.fireReady();
+else try { init(); } catch (err) {
+  /* Anything past the renderer constructor (PMREM, SVG parse, extrude,
+     a synchronous compileAsync throw) used to escape init() with
+     fireReady never called: the boot card then held the page for the
+     full 9s bail-out in main.js, over a blank stage. Same fallback as
+     the no-WebGL path above, and release the boot at once. */
+  if (stage) {
+    stage.innerHTML = '<div class="nogl"><b>neu</b></div>';
+    stage.style.opacity = '1';
+  }
+  NEU.fireReady();
+}
 
 function init() {
 
@@ -551,13 +563,13 @@ function init() {
      back to compiling on the first frame, exactly as before. The lab
      measurement was software GL, which has no parallel compile, so it
      could not show the gain — that needs a real GPU (ledger 2026-10-23). */
-  const start = () => tick();
+  /* Released from start(), after compileAsync settles and the first
+     tick has had its chance to render — not from inside the loop,
+     which early-returns when the hero is off screen (a visitor on a
+     restored scroll position must not wait for a render that never
+     runs), and not on a bare rAF, which fired while compilation was
+     still pending and lifted the boot card onto a blank canvas. */
+  const start = () => { try { tick(); } finally { NEU.fireReady(); } };
   if (renderer.compileAsync) renderer.compileAsync(scene, camera).then(start, start);
   else start();
-
-  /* Released on the frame after the first render — not from inside the
-     loop, which early-returns when the hero is off screen. A visitor
-     landing on a restored scroll position must not be trapped behind
-     the boot overlay waiting for a render that never runs. */
-  requestAnimationFrame(() => NEU.fireReady());
 }
