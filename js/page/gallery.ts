@@ -80,6 +80,10 @@
   }
 
   function go(i, quiet?) {
+    /* keep keyboard focus on the front card's OPEN button when arrowing
+       away from it: it becomes display:none, which would drop focus to <body> */
+    var hadOpen = document.activeElement && document.activeElement.classList &&
+      document.activeElement.classList.contains('gal__open');
     active = ((i % n) + n) % n;
     slides.forEach(function (s, k) {
       var d = dist(k);
@@ -93,6 +97,7 @@
       if (k === active) d.setAttribute('aria-current', 'true'); else d.removeAttribute('aria-current');
     });
     if (!quiet) live.textContent = 'Photo ' + (active + 1) + ' of ' + n + ': ' + slides[active].querySelector('img').alt;
+    if (hadOpen) { var ob = slides[active].querySelector('.gal__open'); if (ob) ob.focus(); }
   }
 
   prev.addEventListener('click', function () { go(active - 1); });
