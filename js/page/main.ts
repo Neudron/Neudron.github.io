@@ -291,7 +291,7 @@
       if (hushed()) return;
       if (sample && !sample.src) { sample.src = 'audio/vine-boom.mp3'; try { sample.load(); } catch (e) {} }
       if (sampleOk && sample) {
-        try { sample.currentTime = 0; sample.play(); return; } catch (e) {}
+        try { sample.volume = 0.55 * chanLvl(); sample.currentTime = 0; sample.play(); return; } catch (e) {}
       }
       synthBoom();
     }

@@ -516,6 +516,7 @@
     if (!(NEU.settings && ((NEU.settings.gain && NEU.settings.gain('sfx') <= 0) || NEU.settings.muted))) try {      /* the SFX channel */
       if (!actx) actx = new (window.AudioContext || (window as any).webkitAudioContext)();
       var a = actx;
+      if (a.state === 'suspended') a.resume();   /* Safari keeps a fresh context suspended until resume() */
       var o = a.createOscillator(), g = a.createGain(), t = a.currentTime;
       o.type = 'sawtooth';
       o.frequency.setValueAtTime(160 - clicks * 38, t);
