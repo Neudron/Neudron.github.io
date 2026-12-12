@@ -684,7 +684,7 @@
     if (e.key === 'Escape') { close(); e.preventDefault(); return; }
     if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') { move(-1); e.preventDefault(); return; }
     if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') { move(1); e.preventDefault(); return; }
-    if (e.key === 'Enter' || e.key === 'z' || e.key === 'Z') { confirm(); e.preventDefault(); return; }
+    if (e.key === 'Enter' || e.key === 'z' || e.key === 'Z') { if (!e.repeat) confirm(); e.preventDefault(); return; }
     if (e.key === 'x' || e.key === 'X') { back(); e.preventDefault(); return; }
   });
 

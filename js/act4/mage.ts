@@ -549,7 +549,7 @@
     out = [];
     for (i = 0; i < ids.length; i++) {
       def = NEU.items.get(ids[i]);
-      if (def && KINDS[def.kind]) out.push(def);
+      if (def && KINDS[def.kind] && def.sell > 0 && !isEquipped(def.id)) out.push(def);
     }
     return out;
   }
@@ -842,7 +842,8 @@
     if (k === 'Enter' || k === 'z' || k === 'Z') {
       e.preventDefault();
       if (Math.floor(shown) < full.length) { shown = full.length; paintSay(); return; }
-      confirm();
+      /* a held key auto-repeats: one press, one confirm, never a drained purse */
+      if (!e.repeat) confirm();
     }
     /* X goes back one menu level; on the top menu it leaves, like Esc's exit */
     if (k === 'x' || k === 'X') {

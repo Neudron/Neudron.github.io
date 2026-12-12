@@ -34,7 +34,7 @@
     var ids = NEU.save && NEU.save.items ? NEU.save.items() : [], out = [], i, d;
     for (i = 0; i < ids.length; i++) {
       d = def(ids[i]);
-      if (d && KINDS[d.kind]) out.push(d);
+      if (d && KINDS[d.kind] && d.sell > 0 && !isEquipped(d.id)) out.push(d);
     }
     return out;
   }
@@ -63,7 +63,7 @@
 
   function sell(id) {
     var d = def(id), pay;
-    if (!d || !KINDS[d.kind] || !NEU.save || NEU.save.count(id) < 1) return false;
+    if (!d || !KINDS[d.kind] || !(d.sell > 0) || !NEU.save || NEU.save.count(id) < 1) return false;
     if (isEquipped(id)) return false;
     pay = d.sell || 0;
     NEU.save.take(id);
