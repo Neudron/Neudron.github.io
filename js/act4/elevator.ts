@@ -610,6 +610,8 @@
     if (NEU.activeMinigame === 'elevator') NEU.activeMinigame = null;
     if (document.body) document.body.classList.remove('is-playing');
     if (NEU.kernel && NEU.kernel.current() === 'elevator') NEU.kernel.pop();
+    /* a finished ride sits live under the cabin (finish() closes it, close() must too) */
+    if (NEU.cart && NEU.cart.state && NEU.cart.state.phase === 'done') NEU.cart.close();
   }
   function onKey(e) {
     var routed, k;

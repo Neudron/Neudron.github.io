@@ -242,7 +242,7 @@
     },
     deck:  function () {
       if (!NEU.deck) { log('deck.js not loaded'); return; }
-      if (NEU.deck.open() === false) return;
+      if (NEU.deck.open({ shelf: true }) === false) return;
       hide(); log('booting.');
     },
     set:   function () {
