@@ -513,7 +513,7 @@ html.rm .menu, html.rm .menu * { transition: none !important; animation: none !i
 .shopkit__tip.is-in { animation: shopkit-in .18s ease-out; }
 @keyframes shopkit-in { from { opacity: 0; } to { opacity: 1; } }
 .shop__row, .mage__row { position: relative; }
-.shop__tip, .shopkit__tip { pointer-events: none; }
+.shopkit__tip { pointer-events: none; }
 html.rm .shopkit__tip, html.rm .shopkit__test { transition: none !important; animation: none !important; }
 
 
@@ -844,13 +844,11 @@ html.rm .bh:not([hidden]), html.rm .dk:not([hidden]) { animation: none; }
 @keyframes craftRimSteam { from { transform: translateX(-50%) translateY(6px); opacity: .5; } to { transform: translateX(-50%) translateY(-40px); opacity: 0; } }
 
 /* slots: dark stone cells; hover and focus get a lilac 2px outline and a
-   small bounce; recipe-needed empty cells ghost a 20% mushroom outline */
+   small bounce */
 .craft__cell { --bounce: craftBounce .2s both; }
 .craft__cell:hover { outline: 2px solid #C3B1E1; outline-offset: 2px; transform: translateY(-2px); transition: transform .18s var(--bounce); }
 .craft__cell:focus-visible { outline: 2px solid #C3B1E1; outline-offset: 2px; transform: translateY(-2px); transition: transform .18s var(--bounce); }
 @keyframes craftBounce { 0% { transform: scale(1); } 50% { transform: scale(1.1); } 100% { transform: scale(1); } }
-.craft__cell--ghost img { opacity: 0.2; }
-.craft__cell--ghost { box-shadow: inset 0 0 0 2px rgba(237,231,222,0.25); }
 
 /* calm motion: no bubbles, no steam, no bounce */
 html.rm .craft__brew::after { animation: none; }
@@ -1029,7 +1027,7 @@ html.rm .crack-hint { animation: none; }
   font-size: 16px; color: var(--dr-rim);
 }
 .sett__row:first-child { border-top: 0; }
-.sett__row:focus-within .sett__lbl, .sett__row.is-focused .sett__lbl { color: var(--dr-sel); }
+.sett__row:focus-within .sett__lbl { color: var(--dr-sel); }
 .sett__lbl { font: 400 16px/1.4 var(--font, monospace); color: var(--dr-rim); }
 /* every option shows what it does, right under its label */
 .sett__lbl small {
@@ -1070,7 +1068,7 @@ html.rm .crack-hint { animation: none; }
 .sett__rng:focus-visible { outline: 2px solid var(--dr-sel); outline-offset: 2px; }
 
 /* the soul: beside the open category's focused row */
-.sett__row:focus-within::before, .sett__row.is-focused::before {
+.sett__row:focus-within::before {
   content: ''; position: absolute; left: 4px; top: 50%;
   width: 16px; height: 16px; margin-top: -8px;
   background: url(../img/act4/deltarune/tvtime/soul.png) 0 0 / 200% 100%;
@@ -1432,7 +1430,7 @@ html.rm .mage, html.rm .mage * { animation: none !important; transition: none !i
   .shop__h { font-size: 16px; }
   .shop__keys { display: block; }
 }
-@media (pointer: coarse) { .shop__win { max-height: none; } .fnf__stall button, .shopkit__test { min-height: 44px; } }
+@media (pointer: coarse) { .shop__win { max-height: none; } .shopkit__test { min-height: 44px; } }
 html.rm .shop *, html.rm .shop *::before, html.rm .shop *::after { animation: none !important; transition: none !important; }
 
 
@@ -1481,22 +1479,6 @@ html.rm .cards, html.rm .cards * { animation: none !important; transition: none 
 html.rm .exo, html.rm .exo * { animation: none !important; transition: none !important; }
 
 
-/* Merchant stall after the rap (rhythm.js). Sits inside #fnf, under .tbox. */
-.fnf__stall {
-  position: absolute; left: 16px; right: 16px; top: 96px; bottom: auto; z-index: 4;   /* above the fighters, never over them */
-  max-width: 480px; margin: 0 auto; box-sizing: border-box;
-  padding: 16px; background: #000; color: #fff;
-  border: 4px solid #fff;
-  font: 400 16px/1.5 "Pixelify Sans", monospace;
-}
-.fnf__stall[hidden] { display: none !important; }
-.fnf__stall button {
-  position: relative; display: block; width: 100%; min-height: 32px; margin: 0 0 8px; padding: 0 16px 0 40px;
-  text-align: left; color: #fff; background: #000; border: 0; cursor: pointer;
-  font: 400 16px/2 "Pixelify Sans", monospace;
-}
-.fnf__stall button.is-sel { color: #ff0; }
-.fnf__stall button.is-sel::before { content: '\2665'; position: absolute; left: 8px; top: 0; color: #f00; }
 html.rm .fnf, html.rm .fnf * { animation: none !important; transition: none !important; }
 
 
@@ -1780,27 +1762,6 @@ html.rm .tv.is-cracking::after { animation: none; }
    menus. Overrides only: each surface's own block above keeps its layout,
    its tests and its behaviour. */
 
-/* ── the notes (settings.js showNote): motion and flashing ──
-   On the public page the note is a plain pixel box (no game art there);
-   inside the game it is the dark-world window. The regular choice is
-   .is-primary: lit yellow, first, and focused when the note opens. */
-.rmnote {
-  padding: 16px; background: #000; color: var(--dr-rim);
-  border: 2px solid var(--dr-rim); border-radius: 0; box-shadow: none;
-}
-body.is-playing .rmnote { border: 24px solid transparent; border-radius: 0;
-  border-image: url(../img/act4/deltarune/ui/dwbox.png) 12 fill / 24px stretch;
-  background: none; box-shadow: none; outline: none; image-rendering: pixelated; padding: 0 8px 4px; }
-.rmnote__t { font: 400 16px/1.5 var(--font); text-wrap: balance; }
-.rmnote .rmnote__b { position: relative; box-sizing: border-box; height: 40px; min-height: 40px;
-  border: solid transparent; border-width: 0 20px; border-radius: 0;
-  border-image: var(--dr-bar-off) 0 10 fill / 0 20px stretch; image-rendering: pixelated;
-  background: none; color: var(--dr-rim); font: 400 16px/1 var(--font); cursor: pointer; padding: 0 16px 0 20px; }
-.rmnote .rmnote__b.is-primary { color: var(--dr-sel); }
-.rmnote .rmnote__b:hover, .rmnote .rmnote__b:focus { border-image-source: var(--dr-bar-on); outline: none; }
-/* the soul is game art: only inside the game */
-body.is-playing .rmnote .rmnote__b:focus::before { content: ''; position: absolute; left: 0; top: 50%; width: 16px; height: 16px; margin-top: -8px;
-  background: url(../img/act4/deltarune/tvtime/soul.png) 0 0 / 200% 100%; image-rendering: pixelated; }
 
 /* ── the stall (shop.js) ── */
 .shop {
@@ -1819,8 +1780,6 @@ body.is-playing .rmnote .rmnote__b:focus::before { content: ''; position: absolu
 .shop .shop__row.is-sel::before { visibility: visible; }
 /* the soul and the yellow are the cursor; a second ring would be two cursors */
 .shop .shop__row:focus-visible { outline: 2px solid var(--dr-sel); outline-offset: -2px; }
-.shop .shop__row.is-glow { color: var(--dr-gold); animation: none; }
-.shop .shop__row.is-glow.is-sel { color: var(--dr-sel); }
 .shop .shop__keys { font-size: 16px; color: var(--dr-hint); }
 .shopkit__tip { background: #000; border: 2px solid var(--dr-rim); border-radius: 0; color: var(--dr-rim); }
 .shopkit__test { background: #000; border: 2px solid var(--dr-rim); border-radius: 0; color: var(--dr-gold); }
@@ -1887,16 +1846,16 @@ body.is-playing .rmnote .rmnote__b:focus::before { content: ''; position: absolu
    each a system-colour border, and every "you are here" an outline. */
 @media (forced-colors: active) {
   .menu__win, .menu__desc, .sett__box, .sett__desc, .deck__win, .deck__desc, .dr-ask__box,
-  body.is-playing .rmnote, .shop .shop__win, .mage .mage__menu, .mage .mage__box, .inv, .dummy .dummy__win {
+  .shop .shop__win, .mage .mage__menu, .mage .mage__box, .inv, .dummy .dummy__win {
     border: 2px solid CanvasText; border-image: none;
   }
-  .menu__act, .menu__tier, .deck__tile, .deck__play, .dr-ask__opt, .rmnote .rmnote__b,
+  .menu__act, .menu__tier, .deck__tile, .deck__play, .dr-ask__opt,
   .dummy .dummy__exit, .dummy .dummy__hit {
     border: 2px solid ButtonText; border-image: none;
   }
   .deck__tile.group-start::before { left: 0; right: 0; }
   .menu__act:focus, .menu__tier:focus, .deck__tile.is-on, .dr-ask__opt[aria-pressed="true"],
-  .rmnote .rmnote__b:focus, .dummy button:focus, .shop .shop__row.is-sel, .mage .mage__row.is-sel,
+  .dummy button:focus, .shop .shop__row.is-sel, .mage .mage__row.is-sel,
   .sett__cat[aria-selected="true"], .sett__row:focus-within {
     outline: 3px solid Highlight; outline-offset: 2px;
   }
