@@ -1140,7 +1140,7 @@
         if (sx !== 0 || sy !== 0 || sw !== fw || sh !== fh) {
           var skey = id + ':' + sx + ':' + sy + ':' + sw + ':' + sh;
           tex = subTextures[skey];
-          if (!tex || tex.destroyed) {
+          if (!tex || tex.destroyed || !tex.source || tex.source !== baseTex.source) {
             tex = new pixi.Texture({ source: baseTex.source, frame: new pixi.Rectangle(sx, sy, sw, sh) });
             subTextures[skey] = tex;
           }
@@ -1181,9 +1181,9 @@
       },
       destroy: function () {
         var i;
-        for (i = 0; i < gfxPool.length; i++) if (gfxPool[i] && !gfxPool[i].destroyed) gfxPool[i].destroy();
+        for (i = 0; i < gfxPool.length; i++) if (gfxPool[i] && !gfxPool[i].destroyed) gfxPool[i].destroy({ children: true, context: true });
         for (i = 0; i < sprPool.length; i++) if (sprPool[i] && !sprPool[i].destroyed) sprPool[i].destroy();
-        for (i = 0; i < txtPool.length; i++) if (txtPool[i] && !txtPool[i].destroyed) txtPool[i].destroy();
+        for (i = 0; i < txtPool.length; i++) if (txtPool[i] && !txtPool[i].destroyed) txtPool[i].destroy({ texture: true, textureSource: true });
         for (var k in subTextures) if (subTextures[k] && !subTextures[k].destroyed) subTextures[k].destroy(false);
         gfxPool.length = 0; sprPool.length = 0; txtPool.length = 0; subTextures = {};
       }

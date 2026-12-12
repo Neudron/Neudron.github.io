@@ -146,7 +146,7 @@
   function paintPixi() {
     var gfx = NEU.gfx, pixi = gfx.pixi, stage = gfx.root('chair');
     var rm = reduced(), tw = rm ? 1 : (Math.floor(clock / 0.9) & 1), i, bob, flut, z, list;
-    stage.removeChildren().forEach(function (child) { child.destroy(); });
+    stage.removeChildren().forEach(function (child) { child.destroy({ children: true, context: true }); });
     ensureArt();
     function image(key, source, x, y) {
       var sprite = new pixi.Sprite(gfx.texture('chair/' + key, typeof source === 'function' ? source : function () { return source; }));
