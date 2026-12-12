@@ -90,7 +90,6 @@
       document.body.classList.add('is-playing');
       if (NEU.keys && NEU.keys.refresh) NEU.keys.refresh();
       if (NEU.kernel) NEU.kernel.push('cel');
-      if (NEU.save) NEU.save.flag('cel_seen', 1);
     }, shut);
     return true;
   }
@@ -108,7 +107,6 @@
     idx++;
     if (NEU.save) NEU.save.flag('cel_route', { i: idx });
     if (idx >= ROUTE.length) {
-      if (NEU.save) NEU.save.flag('cel_done', 1);
       close();
       if (NEU.talk) NEU.talk(['* the shaft goes quiet. the cabin is still waiting.'], 'narr');
       return;
