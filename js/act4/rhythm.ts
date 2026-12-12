@@ -965,6 +965,7 @@
     if (msg && msg.style.visibility !== (bp ? 'hidden' : '')) msg.style.visibility = bp ? 'hidden' : '';
     if (bp) {
       runBreak(sp, bp);
+      if (won) return;   /* win() already drew the clear screen */
       if (S.stylePct <= 0) { lose(); return; }
       draw(sp, ts);
       return;
@@ -1653,6 +1654,7 @@
       }
       var playerR = (dm ? dm.soul.R : 3.2) / g.boxScale;
       simAttacks(atk, dsp, playerR);
+      if (!soulF) return;   /* an overcharge win inside simAttacks (a lure) already cleared the stage */
       var hi, hdt = dt * (NEU.boss ? NEU.boss.mul('bulletSpeed') : 1) * projStepScale(g);
       var keep = [];
       for (hi = 0; hi < S.hazards.length; hi++) {
