@@ -18,8 +18,12 @@
     window.addEventListener('resize', resize);
   }
   function resize() {
-    var s = Math.max(1, Math.floor(Math.min(window.innerWidth / VW, window.innerHeight / VH)));
-    out.width = VW * s; out.height = VH * s; if (ox) ox.imageSmoothingEnabled = false;
+    /* integer scale in DEVICE px (engine rule): CSS-integer at fractional DPR made texels fractional device px */
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var sd = Math.max(Math.ceil(dpr), Math.floor(Math.min(window.innerWidth * dpr / VW, window.innerHeight * dpr / VH)));
+    out.width = VW * sd; out.height = VH * sd;
+    out.style.width = (VW * sd / dpr) + 'px'; out.style.height = (VH * sd / dpr) + 'px';
+    if (ox) ox.imageSmoothingEnabled = false;
   }
   function visibleRooms(M, cx, cy) {
     var a = [], i, r;

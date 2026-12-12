@@ -394,6 +394,8 @@ function init() {
 
   function resize() {
     const w2 = innerWidth, h2 = innerHeight;
+    /* zoom/monitor move fires resize with a new DPR: refresh ratio or backing stays at old resolution */
+    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
     renderer.setSize(w2, h2, false);
     camera.aspect = w2 / h2;
     camera.fov = w2 < 720 ? 44 : 32;
