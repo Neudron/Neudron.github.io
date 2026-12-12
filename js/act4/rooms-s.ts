@@ -141,10 +141,17 @@
     var cv = document.createElement('canvas');
     cv.width = 320;
     cv.height = 192;
-    var k = Math.max(1, Math.floor(Math.min((window.innerWidth || 1280) / 320, (window.innerHeight || 720) * 0.9 / 192)));
     cv.style.display = 'block';
-    cv.style.width = (320 * k) + 'px';
     cv.style.aspectRatio = '5 / 3';
+    /* the inline width below overrides the responsive .kernel-play canvas rule, so refit on
+       resize (self-removing once a close fn takes the box out of the DOM); below 1x, shrink
+       fractionally instead of cropping edges off a 320px canvas */
+    var mountFit = function () {
+      if (!boxEl.parentNode) { removeEventListener('resize', mountFit); return; }
+      var raw = Math.min((window.innerWidth || 1280) / 320, (window.innerHeight || 720) * 0.9 / 192);
+      var k = Math.floor(raw);
+      cv.style.width = (k >= 1 ? 320 * k : Math.round(raw * 320)) + 'px';
+    };
     cv.style.imageRendering = 'pixelated';
     var cap = document.createElement('p');
     cap.style.margin = '8px 0 0';
@@ -157,6 +164,8 @@
     boxEl.appendChild(cv);
     boxEl.appendChild(cap);
     document.body.appendChild(boxEl);
+    mountFit();
+    addEventListener('resize', mountFit);
     var g = cv.getContext('2d');
     if (g) g.imageSmoothingEnabled = false;
     return { box: boxEl, cv: cv, g: g };

@@ -106,10 +106,15 @@
 
   /* the band fades while the hero stands behind it, so it never hides the player at floor level */
   function paintClear() {
-    var P = NEU.plat, h = P.hero && P.hero(), c = P.cam && P.cam(), v = P.view && P.view(), r, x, y, on;
+    var P = NEU.plat, h = P.hero && P.hero(), c = P.cam && P.cam(), v = P.view && P.view(), r, x, y, on, dpr, sc;
     if (!h || !c || !v) return;
-    r = hpRowEl.getBoundingClientRect(); x = (h.x - c.x) * v.scale; y = (h.y - c.y) * v.scale;
-    on = x + 12 * v.scale > r.left && x - 12 * v.scale < r.right && y > r.top && y - 28 * v.scale < r.bottom;
+    /* plat scale is DEVICE px (canvas is innerWidth*dpr); strip rect is CSS px, so /dpr like
+       plat spawnScreen, letterbox offset (ox/oy in draw) included */
+    dpr = window.devicePixelRatio || 1; sc = v.scale / dpr;
+    r = hpRowEl.getBoundingClientRect();
+    x = (h.x - c.x) * sc + Math.round((Math.round(window.innerWidth * dpr) - v.w * v.scale) / 2) / dpr;
+    y = (h.y - c.y) * sc + Math.round((Math.round(window.innerHeight * dpr) - v.h * v.scale) / 2) / dpr;
+    on = x + 12 * sc > r.left && x - 12 * sc < r.right && y > r.top && y - 28 * sc < r.bottom;
     if (on !== clear) { clear = on; el.classList.toggle('is-clear', on); }
   }
 
