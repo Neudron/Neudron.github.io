@@ -959,6 +959,93 @@
     container.addChild(sp);
   }
 
+  function pooledGfx(st, pool, idx) {
+    var g = pool[idx];
+    if (!g || g.destroyed) {
+      g = new st.pixi.Graphics();
+      g.__pooled = true;
+      pool[idx] = g;
+    }
+    g.clear();
+    g.visible = true;
+    return g;
+  }
+  function addGlowPooled(st, pool, idx, container, x, y, r, col, alpha) {
+    var sp = pool[idx];
+    r = Math.max(1, r | 0);
+    if (!sp || sp.destroyed) {
+      sp = new st.pixi.Sprite();
+      sp.__pooled = true;
+      pool[idx] = sp;
+    }
+    sp.texture = radialGlowTex(st.gfx, r, col);
+    sp.position.set((x - r) | 0, (y - r) | 0);
+    sp.alpha = alpha === undefined ? 1 : alpha;
+    sp.blendMode = 'add';
+    sp.visible = true;
+    container.addChild(sp);
+  }
+  function setSheetSprite(spr, gfx, sh, im, sx, sy) {
+    var tk = sh.src + '/' + sx + '/' + sy + '/' + sh.fw + '/' + sh.fh;
+    if (spr.__tk !== tk) {
+      spr.texture = gfx.texture('shared/sheets/' + tk, function () {
+        var canvas = document.createElement('canvas'); canvas.width = sh.fw; canvas.height = sh.fh;
+        var bc = canvas.getContext('2d');
+        if (bc) { bc.imageSmoothingEnabled = false; bc.drawImage(im, sx, sy, sh.fw, sh.fh, 0, 0, sh.fw, sh.fh); }
+        return canvas;
+      });
+      if (spr.texture && spr.texture.source) spr.texture.source.scaleMode = 'nearest';
+      spr.__tk = tk;
+    }
+  }
+  function pooledSheetPixi(st, pool, idx, container, key, x, y, o) {
+    var sh = NEU.sheets[key];
+    if (!sh) return false;
+    o = o || {};
+    if (sh.seq) return !!(NEU.sheetDrawPixi && NEU.sheetDrawPixi(container, key, x, y, o));
+    var n = sh.frames || 1, cols = sh.cols || 1;
+    var clock = sh.fps ? (((o.now === undefined ? Date.now() : o.now) / (1000 / sh.fps)) | 0) : 0;
+    var col = ((o.col || 0) % cols + cols) % cols, fr, L;
+    if (sh.lin) { L = (o.frame === undefined || o.frame === null) ? (clock % sh.idle) : (o.frame | 0); col = ((L / n) | 0) % cols; fr = L % n; }
+    else fr = (o.frame === undefined || o.frame === null) ? clock % n : (((o.frame % n) + n) % n);
+    var im = NEU.sheetReady(sh);
+    var slot = pool[idx];
+    if (!im) { if (slot && !slot.cont.destroyed) slot.cont.visible = false; return false; }
+    var sx = col * sh.fw, sy = fr * sh.fh;
+    var scale = o.scale || 1, flip = scale < 0; scale = Math.abs(scale);
+    var dw = sh.fw * scale, dh = sh.fh * scale, dx = (-dw / 2) | 0, dy = (o.anchor === 'feet' ? -dh : -dh / 2) | 0;
+    var pixi = st.pixi;
+    if (!slot || slot.cont.destroyed) {
+      var cont = new pixi.Container();
+      cont.__pooled = true;
+      var layers = [new pixi.Sprite(), new pixi.Sprite(), new pixi.Sprite(), new pixi.Sprite()];
+      cont.addChild(layers[0], layers[1], layers[2], layers[3]);
+      slot = { cont: cont, layers: layers };
+      pool[idx] = slot;
+    }
+    var mainAlpha = o.alpha === undefined ? 1 : o.alpha;
+    function layer(li, sh2, im2, sxx, syy, alpha, blend) {
+      var spr = slot.layers[li];
+      setSheetSprite(spr, st.gfx, sh2, im2, sxx, syy);
+      spr.position.set(dx, dy); spr.rotation = 0;
+      spr.scale.set((dw | 0) / sh2.fw, (dh | 0) / sh2.fh);
+      spr.alpha = alpha; spr.blendMode = blend; spr.visible = true;
+    }
+    layer(0, sh, im, sx, sy, mainAlpha, 'normal');
+    if (o.glow) layer(1, sh, im, sx, sy, mainAlpha * 0.5, 'add');
+    else slot.layers[1].visible = false;
+    for (var gi = 0; gi < 2; gi++) {
+      var gk = o.glowKeys && o.glowKeys[gi], gs = gk && NEU.sheets[gk], gim = gs && NEU.sheetReady(gs);
+      if (gs && gim) layer(2 + gi, gs, gim, (col % (gs.cols || 1)) * gs.fw, (fr % (gs.frames || 1)) * gs.fh, 0.55, 'add');
+      else slot.layers[2 + gi].visible = false;
+    }
+    slot.cont.position.set(x, y); slot.cont.rotation = o.rot || 0;
+    slot.cont.scale.set(flip ? -1 : 1, 1);
+    slot.cont.visible = true;
+    container.addChild(slot.cont);
+    return true;
+  }
+
   function createPixiShim(pixi, gfx, container) {
     var gfxPool: any[] = [], sprPool: any[] = [], txtPool: any[] = [];
     var gfxIdx = 0, sprIdx = 0, txtIdx = 0;
@@ -1193,6 +1280,19 @@
 
   function resetPixi() {
     if (!pixiState) return;
+    var poolNames = ['chainPool', 'sheetPool'];
+    for (var pi = 0; pi < poolNames.length; pi++) {
+      var poolArr = pixiState[poolNames[pi]] || [];
+      for (var pj = 0; pj < poolArr.length; pj++)
+        if (poolArr[pj] && !poolArr[pj].cont.destroyed) poolArr[pj].cont.destroy({ children: true, context: true });
+    }
+    var nodePools = ['glowPool', 'releaseGlowPool', 'tintPool', 'outlinePool', 'warnPool', 'fallbackPool'];
+    for (var ni = 0; ni < nodePools.length; ni++) {
+      var narr = pixiState[nodePools[ni]] || [];
+      for (var nj = 0; nj < narr.length; nj++)
+        if (narr[nj] && !narr[nj].destroyed) narr[nj].destroy({ children: true, context: true });
+    }
+    if (pixiState.shadowGfx && !pixiState.shadowGfx.destroyed) pixiState.shadowGfx.destroy({ children: true, context: true });
     if (pixiState.worldShim) pixiState.worldShim.destroy();
     if (pixiState.hudShim) pixiState.hudShim.destroy();
     if (pixiState.deathShim) pixiState.deathShim.destroy();
@@ -1272,6 +1372,10 @@
       rotate: function (a) { shakeMat.rotateSelf(a * 180 / Math.PI); }
     };
 
+    var shadowGfx = new pixi.Graphics();
+    shadowGfx.__pooled = true;
+    shadowGfx.visible = false;
+
     pixiState = {
       gfx: gfx,
       pixi: pixi,
@@ -1290,6 +1394,8 @@
       warnLayer: warnLayer,
       bulletLayer: bulletLayer,
       bulletPool: [],
+      chainPool: [], sheetPool: [], glowPool: [], tintPool: [], outlinePool: [],
+      warnPool: [], fallbackPool: [], releaseGlowPool: [], shadowGfx: shadowGfx,
       bulletFallbackGfx: bulletFallbackGfx,
       releaseGlowLayer: releaseGlowLayer,
       releaseGhostLayer: releaseGhostLayer,
@@ -1466,12 +1572,12 @@
       lg.rect((lp.fx - 5) | 0, (lp.fy - 5) | 0, 4, 4).fill('#FFFFFF');
     }
 
-    /* chains */
-    st.chainLayer.removeChildren().forEach(function (c) { c.destroy({ children: true, context: true }); });
+    /* chains (pooled slots: never wiped, hidden when unused) */
+    var chainUsed = 0;
     st.chainFallbackGfx.clear();
     if (phase !== 2) {
       var link = NEU.sheets && NEU.sheets.chain;
-      var haveLink = !!(NEU.sheetReady && NEU.sheetReady(link) && NEU.sheetDrawPixi);
+      var haveLink = !!(NEU.sheetReady && NEU.sheetReady(link));
       for (i = 0; i < hooks.length; i++) {
         var p1 = proj(bx, by + 40, bz), p2 = proj(hooks[i].x, hooks[i].y, 0);
         if (!haveLink) {
@@ -1485,12 +1591,12 @@
         var n = Math.max(1, Math.min(24, (len / step) | 0));
         for (var s2 = 1; s2 <= n; s2++) {
           var t2 = s2 / (n + 1);
-          NEU.sheetDrawPixi(st.chainLayer, 'chain', p1.x + dx2 * t2, p1.y + dy2 * t2, { scale: 0.7, rot: ang, now: nowMs });
+          pooledSheetPixi(st, st.chainPool, chainUsed++, st.chainLayer, 'chain', p1.x + dx2 * t2, p1.y + dy2 * t2, { scale: 0.7, rot: ang, now: nowMs });
         }
       }
       if (!haveLink) st.chainFallbackGfx.stroke({ width: 2, color: '#7FE3C4', alpha: 0.28 });
-      else nearestSprites(st.chainLayer);
     }
+    for (var ci = chainUsed; ci < st.chainPool.length; ci++) st.chainPool[ci].cont.visible = false;
 
     /* chargePath & fallback attackWarns */
     var tg = st.telegraphGfx;
@@ -1524,7 +1630,9 @@
     }
 
     /* depth-sorted things: body, clone, hooks */
-    st.actorsLayer.removeChildren().forEach(function (c) { c.destroy({ children: true, context: true }); });
+    st.actorsLayer.removeChildren(); /* pooled actor nodes detach; re-added in draw order below */
+    var sheetIdx = 0, glowIdx = 0, tintIdx = 0, outlineIdx = 0, warnIdx = 0, fbIdx = 0;
+    st.shadowGfx.visible = false;
     var things: any[] = [{ x: bx, y: by, z: bz, kind: 'body' }];
     if (clone) things.push({ x: clone.x, y: clone.y, z: 20, kind: 'clone' });
     hooks.forEach(function (h) { things.push({ x: h.x, y: h.y, z: 0, kind: 'hook', warn: h.warn }); });
@@ -1537,8 +1645,10 @@
       tTex.source.scaleMode = 'nearest';
       var tw = (tc.width * s) | 0, th = (tc.height * s) | 0;
       var bx0 = Math.round(x0) - (tw >> 1), by0 = Math.round(y0) - (th >> 1);
-      var sp = new pixi.Sprite(tTex);
-      sp.position.set(bx0, by0); sp.width = tw; sp.height = th; sp.alpha = alpha;
+      var sp = st.tintPool[tintIdx++];
+      if (!sp || sp.destroyed) { sp = new pixi.Sprite(); sp.__pooled = true; st.tintPool[tintIdx - 1] = sp; }
+      sp.texture = tTex;
+      sp.position.set(bx0, by0); sp.width = tw; sp.height = th; sp.alpha = alpha; sp.blendMode = 'normal'; sp.visible = true;
       st.actorsLayer.addChild(sp);
     }
     function addOutlinePixi(key, fr, col, x0, y0, s, alpha) {
@@ -1549,9 +1659,11 @@
       var tw = (tc.width * s) | 0, th = (tc.height * s) | 0;
       var bx0 = Math.round(x0) - (tw >> 1), by0 = Math.round(y0) - (th >> 1);
       for (var oi = 0; oi < 4; oi++) {
-        var sp = new pixi.Sprite(tTex);
+        var sp = st.outlinePool[outlineIdx++];
+        if (!sp || sp.destroyed) { sp = new pixi.Sprite(); sp.__pooled = true; st.outlinePool[outlineIdx - 1] = sp; }
+        sp.texture = tTex;
         sp.position.set(bx0 + OFS[oi][0], by0 + OFS[oi][1]);
-        sp.width = tw; sp.height = th; sp.alpha = alpha;
+        sp.width = tw; sp.height = th; sp.alpha = alpha; sp.blendMode = 'normal'; sp.visible = true;
         st.actorsLayer.addChild(sp);
       }
     }
@@ -1562,18 +1674,17 @@
       var sc = Math.max(0.5, p.k);
       var bs = o.kind === 'hook' ? sc : sc * BOSS_SCALE;
       if (o.kind === 'hook') {
-        var drewHook = NEU.sheetDrawPixi && NEU.sheetDrawPixi(st.actorsLayer, 'hook', Math.round(p.x), Math.round(p.y), {
+        var drewHook = pooledSheetPixi(st, st.sheetPool, sheetIdx++, st.actorsLayer, 'hook', Math.round(p.x), Math.round(p.y), {
           scale: sc * 0.8, frame: REDUCE_MOTION ? 0 : undefined, now: nowMs
         });
-        if (drewHook) {
-          nearestSprites(st.actorsLayer.children[st.actorsLayer.children.length - 1]);
-        } else {
-          st.actorsLayer.addChild(new pixi.Graphics()
-            .rect((p.x - 9 * sc) | 0, (p.y - 9 * sc) | 0, (18 * sc) | 0, (18 * sc) | 0)
-            .fill(COL.ecto));
+        if (!drewHook) {
+          var hfb = pooledGfx(st, st.fallbackPool, fbIdx++);
+          hfb.rect((p.x - 9 * sc) | 0, (p.y - 9 * sc) | 0, (18 * sc) | 0, (18 * sc) | 0)
+            .fill(COL.ecto);
+          st.actorsLayer.addChild(hfb);
         }
         if (o.warn) {
-          var hg = new pixi.Graphics();
+          var hg = pooledGfx(st, st.warnPool, warnIdx++);
           var r = 14, L = 6, x0 = (p.x - r) | 0, y0 = (p.y - r) | 0, x1 = (p.x + r) | 0, y1 = (p.y + r) | 0;
           hg.rect(x0, y0, L, 2).rect(x0, y0, 2, L)
             .rect(x1 - L, y0, L, 2).rect(x1 - 2, y0, 2, L)
@@ -1594,32 +1705,40 @@
       var isBody = o.kind === 'body';
       if (isBody) {
         var gy = AY + AH - 30, sh = 1 - Math.min(0.5, Math.abs(gy - byp) / 600);
-        st.actorsLayer.addChild(new pixi.Graphics()
-          .rect(bxp - ((34 * bs * sh) | 0), gy - 2, (68 * bs * sh) | 0, 8)
+        st.shadowGfx.clear();
+        st.shadowGfx.rect(bxp - ((34 * bs * sh) | 0), gy - 2, (68 * bs * sh) | 0, 8)
           .rect(bxp - ((22 * bs * sh) | 0), gy, (44 * bs * sh) | 0, 4)
-          .fill({ color: '#000000', alpha: 0.16 }));
+          .fill({ color: '#000000', alpha: 0.16 });
+        st.shadowGfx.visible = true;
+        st.actorsLayer.addChild(st.shadowGfx);
       }
-      if (dm.glow) addGlowSprite(gfx, pixi, st.actorsLayer, bxp, byp, (o.kind === 'clone' ? 84 : 96) * bs, o.kind === 'clone' ? COL.red : COL.ecto, phase >= 2 ? 0.34 : 0.26);
+      if (dm.glow) addGlowPooled(st, st.glowPool, glowIdx++, st.actorsLayer, bxp, byp, (o.kind === 'clone' ? 84 : 96) * bs, o.kind === 'clone' ? COL.red : COL.ecto, phase >= 2 ? 0.34 : 0.26);
       if (isBody && vuln > 0 && mode !== 'won') addOutlinePixi('polter', fr, VULN_COL, bxp, byp, bs, 1);
       if (o.kind === 'body' && glow > 0) addOutlinePixi('polter', fr, COL.red, bxp, byp, bs, Math.min(1, glow));
       if (isBody && NEU.poltFx) NEU.poltFx.drawFx(null, 'ghost', { reduced: REDUCE_MOTION, ghost: function (g) {
         var gp = proj(g.x, g.y, o.z);
-        if (NEU.sheetDrawPixi && NEU.sheetDrawPixi(st.actorsLayer, 'polter', Math.round(gp.x), Math.round(gp.y), {
+        pooledSheetPixi(st, st.sheetPool, sheetIdx++, st.actorsLayer, 'polter', Math.round(gp.x), Math.round(gp.y), {
           scale: bs, alpha: g.a, frame: fr, now: nowMs
-        })) nearestSprites(st.actorsLayer.children[st.actorsLayer.children.length - 1]);
+        });
       } });
-      var drew = !!(NEU.sheetDrawPixi && NEU.sheetDrawPixi(st.actorsLayer, 'polter', bxp, byp, {
+      var drew = pooledSheetPixi(st, st.sheetPool, sheetIdx++, st.actorsLayer, 'polter', bxp, byp, {
         scale: bs, glowKeys: glows, frame: fr, now: nowMs
-      }));
-      if (drew) nearestSprites(st.actorsLayer.children[st.actorsLayer.children.length - 1]);
+      });
       if (o.kind === 'clone' && drew) addTintPixi('polter', fr, COL.red, 0.5, bxp, byp, bs, 1);
       if (drew) return;
-      st.actorsLayer.addChild(new pixi.Graphics()
-        .rect((p.x - w / 4) | 0, (p.y - h / 4) | 0, (w / 2) | 0, (h / 2) | 0)
+      var bfb2 = pooledGfx(st, st.fallbackPool, fbIdx++);
+      bfb2.rect((p.x - w / 4) | 0, (p.y - h / 4) | 0, (w / 2) | 0, (h / 2) | 0)
         .fill(o.kind === 'clone' ? '#5A2A3E' : '#1E3A44')
         .rect((p.x - w / 4 + 4) | 0, (p.y - h / 4 + 4) | 0, (w / 2 - 8) | 0, (h / 2 - 8) | 0)
-        .fill(o.kind === 'clone' ? COL.red : COL.ecto));
+        .fill(o.kind === 'clone' ? COL.red : COL.ecto);
+      st.actorsLayer.addChild(bfb2);
     });
+    for (var su = sheetIdx; su < st.sheetPool.length; su++) st.sheetPool[su].cont.visible = false;
+    for (var gu = glowIdx; gu < st.glowPool.length; gu++) st.glowPool[gu].visible = false;
+    for (var tu = tintIdx; tu < st.tintPool.length; tu++) st.tintPool[tu].visible = false;
+    for (var ou = outlineIdx; ou < st.outlinePool.length; ou++) st.outlinePool[ou].visible = false;
+    for (var wu = warnIdx; wu < st.warnPool.length; wu++) st.warnPool[wu].visible = false;
+    for (var fu = fbIdx; fu < st.fallbackPool.length; fu++) st.fallbackPool[fu].visible = false;
 
     /* VIP-02: shape-true warnings AFTER VFX and BEFORE bullets */
     if (NEU.poltFx && NEU.poltFx.drawFxPixi) {
@@ -1671,7 +1790,8 @@
 
     /* release glow & ghosts */
     var bp = proj(bx, by, bz);
-    st.releaseGhostLayer.removeChildren().forEach(function (c) { c.destroy({ children: true, context: true }); });
+    st.releaseGhostLayer.removeChildren(); /* pooled glow sprites detach; re-added below */
+    var relIdx = 0;
     if (release > 0 && NEU.poltFx) {
       if (NEU.poltFx.glow && NEU.poltFx.glow.beginPixi) {
         var rg = NEU.poltFx.glow.beginPixi(innerWidth, innerHeight);
@@ -1686,12 +1806,13 @@
         st.releaseGlowLayer.visible = false;
       }
       NEU.poltFx.drawFx(null, 'ghost', {
-        ghost: function (gh) { addGlowSprite(gfx, pixi, st.releaseGhostLayer, gh.x, gh.y, 32, '#7FE3C4', gh.a); },
+        ghost: function (gh) { addGlowPooled(st, st.releaseGlowPool, relIdx++, st.releaseGhostLayer, gh.x, gh.y, 32, '#7FE3C4', gh.a); },
         reduced: liveReduced()
       });
     } else {
       st.releaseGlowLayer.visible = false;
     }
+    for (var ru = relIdx; ru < st.releaseGlowPool.length; ru++) st.releaseGlowPool[ru].visible = false;
 
     /* shared shaken calls */
     st.worldShim.beginFrame();
