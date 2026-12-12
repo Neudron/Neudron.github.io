@@ -225,12 +225,26 @@
 
   /* ── the one timeline ───────────────────────────────────────────*/
   var run = 0, timers = [];
+  /* An overlay above the show owns the player, so the show's clock
+     must not run behind it: the keydown guard below already yields
+     to settings/menu/confirmExit, but the intervals and later() kept
+     firing, burning questions (and expiring dodge/shoot phases)
+     while the "Leave Quiz?" prompt was still up. Timers defer until
+     the overlay is gone; the run check still kills every beat of a
+     closed or restarted show. */
+  function overlayOwns() {
+    return !!((NEU.settings && NEU.settings.open_) ||
+        (NEU.menu && NEU.menu.active) || (NEU.dummy && NEU.dummy.active) ||
+        document.getElementById('confirmExit'));
+  }
   function later(fn, ms) {
     var r = run;
     var id = setTimeout(function () {
       var k = timers.indexOf(id);
       if (k >= 0) timers.splice(k, 1);
-      if (r === run && open_) fn();
+      if (r !== run || !open_) return;
+      if (overlayOwns()) { later(fn, 100); return; }
+      fn();
     }, pace(ms));
     timers.push(id);
     return id;
@@ -664,6 +678,7 @@
     clearInterval(tick);
     if (elBar) elBar.classList.remove('is-low');
     tick = setInterval(function () {
+      if (overlayOwns()) return;
       t -= 0.1;
       if (elBar) {
         elBar.style.width = Math.max(0, (t / span) * 100) + '%';
@@ -675,7 +690,7 @@
   }
 
   function answer(n) {
-    if (locked || state !== 'ask') return;
+    if (locked || state !== 'ask' || overlayOwns()) return;
     locked = true;
     state = 'reveal';
     clearInterval(tick); tick = null;
@@ -843,7 +858,7 @@
   /* Any key, click or tap on the finale. Every beat lands at once, so
      what you skip to is the result, and then the set switches off. */
   function skip() {
-    if (!open_ || !ended || leaving) return;
+    if (!open_ || !ended || leaving || overlayOwns()) return;
     leaving = true;
     stopTimers();
     showRank(false);
@@ -1088,6 +1103,7 @@
 
   function dodgeTick() {
     if (!open_ || phase !== 'dodge') { stopPhase(); return; }
+    if (overlayOwns()) return;
     if (!NEU.gfx) { dodgeFrame(); return; }
     withQuizPixi(dodgeFrame);
   }
@@ -1165,6 +1181,7 @@
 
   function shootTick() {
     if (!open_ || phase !== 'shoot') { stopPhase(); return; }
+    if (overlayOwns()) return;
     if (!NEU.gfx) { shootFrame(); return; }
     withQuizPixi(shootFrame);
   }
