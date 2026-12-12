@@ -172,23 +172,25 @@
   var TR = { close: 36, kick: 90, dimDone: 90, sigFrames: 360,
              ring1: { count: 16, gap: 3 }, ring2: { count: 20, gap: 0 } };
   var trans = null;
-  function transStart(to) { trans = { to: clamp(to | 0, 1, 3), f: 0, sent: 0 }; }
-  function transRing(st, cfg, a, name, speed, doHit) {
-    var shape = { kind: 'ring', x: st.x, y: st.y, a: a,
+  function transStart(to) { trans = { to: clamp(to | 0, 1, 3), f: 0, sent: 0, shapes: {} }; }
+  function transRing(st, cfg, a, name, speed, doHit, key) {
+    /* the shape the warn showed is the shape that fires, as attack() caches it */
+    var shape = trans.shapes[key] || (trans.shapes[key] = { kind: 'ring', x: st.x, y: st.y, a: a,
       r: D(160, st), spread: 0, len: 0, count: cfg.count, gap: cfg.gap,
-      phase: trans.to, telegraphFrames: TELE_MIN };
+      phase: trans.to, telegraphFrames: TELE_MIN });
     if (!doHit && A && A.warn) A.warn(shape);
     else if (A && A.hit) A.hit(shape, name, speed);
   }
   function transStep(f, st) {
     if (!trans) return;
     var aim = Math.atan2(st.ty - st.y, st.tx - st.x), sp = V(14 * dp('bulletSpeed'), st);
-    /* ring 1: 16 darts, a 3-dart gap centred on the player's bearing */
-    if (f === 0) transRing(st, TR.ring1, aim - 9.5 * TAU / 16, 'PhaseTransition', sp, false);
-    if (f === 24) transRing(st, TR.ring1, aim - 9.5 * TAU / 16, 'PhaseTransition', sp, true);
+    /* ring 1: 16 darts, a 3-dart gap centred on the player's bearing (attack()'s gap formula) */
+    var a1 = aim - (((TR.ring1.count / 2) | 0) + (TR.ring1.gap - 1) / 2) * TAU / TR.ring1.count;
+    if (f === 0) transRing(st, TR.ring1, a1, 'PhaseTransition', sp, false, 'r1');
+    if (f === 24) transRing(st, TR.ring1, a1, 'PhaseTransition', sp, true, 'r1');
     /* ring 2: 20 darts, half a step rotated off ring 1 */
-    if (f === 24) transRing(st, TR.ring2, aim + TAU / 40, 'PhaseTransition', sp, false);
-    if (f === 48) transRing(st, TR.ring2, aim + TAU / 40, 'PhaseTransition', sp, true);
+    if (f === 24) transRing(st, TR.ring2, aim + TAU / 40, 'PhaseTransition', sp, false, 'r2');
+    if (f === 48) transRing(st, TR.ring2, aim + TAU / 40, 'PhaseTransition', sp, true, 'r2');
     trans.f = f; trans.sent = f >= 48 ? 2 : f >= 24 ? 1 : 0;
     if (f >= TR.kick) trans = null;
   }

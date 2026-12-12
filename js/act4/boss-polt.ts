@@ -351,7 +351,7 @@
     dm.tick(F, dt, 1 - Math.min(1, Math.max(0, Math.hypot(px - bx, py - by) - 40) / 260));
     if (kit) { kit.hp = hp; kit.tick(dt); }
     tickAttacks(dt);
-    stepTransition();
+    stepTransition(dt);
 
     /* him — Plantera-like chase, faster each phase */
     var chase = [0, 1.0, 1.7, 2.6][phase];
@@ -555,9 +555,9 @@
     if (killing) bossHP = 1;
     var pct = bossHP / bossMax;
     /* one gate authority: the transition owns the lock, not this hit */
-    if (!seq && pct <= PHASE_GATES[2] && phase < 3)
+    if (!killing && !seq && pct <= PHASE_GATES[2] && phase < 3)
       beginTransition(3, "* it makes another one of itself.");
-    else if (!seq && pct <= PHASE_GATES[1] && phase < 2)
+    else if (!killing && !seq && pct <= PHASE_GATES[1] && phase < 2)
       beginTransition(2, "* the hooks let go.");
     if (killing) startSig();
   }
@@ -733,24 +733,30 @@
   function beginTransition(to, msg) {
     REDUCE_MOTION = liveReduced();
     if (REDUCE_MOTION || !cine) { applyPhase(to, msg); return; }   /* hard cut, no flash/shake */
-    seq = { f: 0, to: to, msg: msg, stage: 'finish' };
+    seq = { f: 0, to: to, msg: msg, stage: 'finish', acc: 0 };
     dim = 0.6;                             /* blackout peaks at 0.6 alpha */
     if (NEU.poltAtk && NEU.poltAtk.transition) NEU.poltAtk.transition.start(to);
     say(msg);
   }
-  function stepTransition() {
+  function stepTransition(dt) {
     if (!seq) return;
-    var f = seq.f;
-    if (f === 12) { applyPhase(seq.to, null); seq.stage = 'lock'; }
-    if (f === 36) seq.stage = 'settle';
-    if (NEU.poltAtk && NEU.poltAtk.transition)
-      NEU.poltAtk.transition.step(f, { x: bx, y: by, tx: px, ty: py, aw: AW, ah: AH });
-    dim = f < TR_CLOSE ? 0.6 : 0.6 * (TR_KICK - f) / (TR_KICK - TR_CLOSE);
-    if (dim < 0) dim = 0;
-    if (f >= TR_KICK) {                    /* large kick + hit-stop on the playable beat */
-      if (!REDUCE_MOTION && NEU.juice) NEU.juice.hit('large', { dx: px - bx, dy: py - by, shake: cap('large') });
-      seq = null; dim = 0;
-    } else seq.f++;
+    /* 60 Hz frames on an accumulator, like tickAttacks: one f per display
+       frame ran the whole blackout at half length on a 120 Hz panel. */
+    seq.acc += dt;
+    while (seq && seq.acc >= 1 / 60 - 1e-9) { /* epsilon: FP drift in now-deltas must not lag a frame */
+      seq.acc -= 1 / 60;
+      var f = seq.f;
+      if (f === 12) { applyPhase(seq.to, null); seq.stage = 'lock'; }
+      if (f === 36) seq.stage = 'settle';
+      if (NEU.poltAtk && NEU.poltAtk.transition)
+        NEU.poltAtk.transition.step(f, { x: bx, y: by, tx: px, ty: py, aw: AW, ah: AH });
+      dim = f < TR_CLOSE ? 0.6 : 0.6 * (TR_KICK - f) / (TR_KICK - TR_CLOSE);
+      if (dim < 0) dim = 0;
+      if (f >= TR_KICK) {                    /* large kick + hit-stop on the playable beat */
+        if (!REDUCE_MOTION && NEU.juice) NEU.juice.hit('large', { dx: px - bx, dy: py - by, shake: cap('large') });
+        seq = null; dim = 0;
+      } else seq.f++;
+    }
   }
 
   /* one white frame per phase (0.4 s, under 3 Hz). Reduced motion
