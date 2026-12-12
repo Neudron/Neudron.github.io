@@ -643,7 +643,7 @@
   window.addEventListener('load', function () {
     setTimeout(function () {
       var NEU = (window as any).NEU;
-      if (NEU && NEU.deck && NEU.deck.open) NEU.deck.open();
+      if (NEU && NEU.deck && NEU.deck.open) NEU.deck.open({ shelf: true });
     }, 0);
   });
 })();
