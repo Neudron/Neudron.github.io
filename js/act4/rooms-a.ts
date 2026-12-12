@@ -66,10 +66,6 @@
     }
     return wexRegA(id, def);
   };
-  /* set dressing: never pressed, never solid (engine-kinds `decor`).
-     A stand-in engine without decor (the reach proof) gets none. */
-  var D = E.decor || function () { return []; };
-  var PURPLE = { colour: '#7E3E78' };
 
   /* ── tilesets ─────────────────────────────────────────────────────
      Palette only for now. Every colour here is from the site's own
