@@ -608,13 +608,6 @@
     return r;
   }
 
-  function section(box, title) {
-    var h = document.createElement('h3');
-    h.className = 'sett__sec';
-    h.textContent = title;
-    box.appendChild(h);
-  }
-
   function deviceLine() {
     return M.device ? 'your device asks for less motion, so calm is on. ' +
                       'pick "full" below to change it here, or on your device: ' + M.steps() :
@@ -1532,13 +1525,10 @@
     get particleCap() { return num(K_PARTCAP, 500); },
     get relaxedQuiz() { return state(K_RELAX); },
     get bossIndicators() { return bossInd(); },
-    debug: { get on() { return dbgOn; }, log: dbgLog, transition: dbgTransition, snapshot: dbgSnap, report: debugReport, reportJSON: debugReportJSON, ring: makeRing, format: fmtReport,
+    debug: { get on() { return dbgOn; }, log: dbgLog, transition: dbgTransition, report: debugReport, reportJSON: debugReportJSON, ring: makeRing, format: fmtReport,
              get entries() { return ring.list(); }, cap: DBG_CAP },
     get muted() { return state(K_MUTE); },
     gain: chanGain,
-    get master() { return num(K_MASTER, 100); },
-    get sfx() { return num(K_SFX, 100); },
-    get ui() { return num(K_UI, 100); },
     get consoleAnim() { return consoleAnim(); },
     get music() { return num(K_MUSIC, 100); }
   };

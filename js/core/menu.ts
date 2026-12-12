@@ -602,19 +602,6 @@
     return h;
   }
 
-  /* The act boundary is already owned by save.js's slot meta: a1_seen
-     is where "acts I-III" ends and Act IV begins. No new flag, no
-     second copy of where the story is. */
-  function actLabel(data) {
-    return data.flags && data.flags.a1_seen ? 'IV' : 'I\u2013III';
-  }
-
-  function countOn(o) {
-    var n = 0, k;
-    for (k in o) if (Object.prototype.hasOwnProperty.call(o, k) && o[k]) n++;
-    return n;
-  }
-
   /* A question with two ways out. Every destructive action in here
      goes through ask(): overwriting a slot, importing a file, starting
      over. One shape, so none of them can be missed. */
@@ -707,11 +694,6 @@
   }
 
   function hasSave() { return !!(NEU.save && NEU.save.load && NEU.save.load()); }
-
-  function continueGame() {
-    close();
-    if (NEU.act4 && NEU.act4.open) NEU.act4.open();
-  }
 
   /* Read-only window onto the two owners: quest.view() already hides the
      unreachable steps, and save.js owns every number shown here. No

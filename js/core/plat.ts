@@ -692,13 +692,6 @@
     if (g) { g.imageSmoothingEnabled = false; fn(function (x, y, ww, hh, col) { g.fillStyle = col; g.fillRect(x, y, ww, hh); }, g); }
     return s;
   }
-  function rowsOf(R, rows, pal, x, y) {
-    var r, i, ch;
-    for (r = 0; r < rows.length; r++) for (i = 0; i < rows[r].length; i++) {
-      ch = rows[r].charAt(i);
-      if (ch !== '.' && pal[ch]) R(x + i, y + r, 1, 1, pal[ch]);
-    }
-  }
   function put(c, s, x, y) { if (s && s.cv) c.drawImage(s.cv, x | 0, y | 0); }
   function glow(c, x, y, r, col, a) {
     if (c && c.__pixi && NEU.gfx) {
@@ -1675,20 +1668,14 @@
   kinds.barrier = { touch: function () {} };
 
   var api: any = { level: level, open: open, slideOpen: slideOpen, dungeonFall: dungeonFall, close: close, running: function () { return live; },
-    painters: painters, pad: padB, spr: spr, rows: rowsOf, ell: ell, mod: mod, spike: spikeShape, glow: glow, fr: fr, steel: STEEL,
-    mk: mk, C: C, TILE: TILE, hw: HW, hh: HH,
+    painters: painters, spr: spr, ell: ell, mod: mod, spike: spikeShape, glow: glow, fr: fr,
+    mk: mk, C: C, hw: HW, hh: HH,
     hash: function (x, y, z) {
       var h = (x * 374761393 + y * 668265263 + (z || 0) * 2147483647) | 0;
       h = (h ^ (h >>> 13)) * 1274126177 | 0;
       return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
     },
-    mix: function (a, b, t) {
-      var x = [parseInt(a.substr(1, 2), 16), parseInt(a.substr(3, 2), 16), parseInt(a.substr(5, 2), 16)];
-      var y = [parseInt(b.substr(1, 2), 16), parseInt(b.substr(3, 2), 16), parseInt(b.substr(5, 2), 16)], i, v, o = '#';
-      for (i = 0; i < 3; i++) { v = Math.round(x[i] + (y[i] - x[i]) * t); o += (v < 16 ? '0' : '') + v.toString(16); }
-      return o.toUpperCase();
-    },
-    reduced: redNow, bakedCanvas: function () { return baked; }, rebake: function () { if (current && !replaying && NEU.gfx) pixiRelease('plat/room/baked/' + current.id); bake(); },
+    reduced: redNow, bakedCanvas: function () { return baked; },
     /* bake a room into the cache without opening it; restores the live level */
     prebake: function (id) {
       var keepLevel = current, keepBaked = baked;
@@ -1708,15 +1695,15 @@
     view: function () { return { w: view.w, h: view.h, scale: view.scale }; },
     backdrop: null, live: null, foreground: null, hud: null, skin: null,
     get state() { return getStateSafe(); }, step: step, replay: replay, tick: tick,
-    setHold: function (on) { if (player) { player.hold = !!on; if (on) { player.vx = player.vy = 0; player.st = 0; } } }, holding: function () { return !!(player && player.hold); },
+    setHold: function (on) { if (player) { player.hold = !!on; if (on) { player.vx = player.vy = 0; player.st = 0; } } },
+    holding: function () { return !!(player && player.hold); },
     setFlight: function (on) { if (player) { player.flying = !!on; if (!on) player.vy = Math.max(player.vy, 0); } }, flying: function () { return !!(player && player.flying); },
     hurt: hurt, die: die, heal: function (n) { if (current && current.hp) player.hp = Math.min(current.hp, player.hp + n); },
     grantInvuln: function (s) { if (player) player.inv = Math.max(player.inv || 0, s || 0); },
     hero: function () { return player; }, celOn: function () { return !!cel; }, level0: function () { return current; },
     wind: windNow, time: function () { return simClock; },
-    restartRoom: function () { if (!current) return false; respawn(); return true; },
     solid: function (tx, ty) { return !!current && solidCell(cell(tx, ty)); }, cell: function (tx, ty) { return current ? cell(tx, ty) : '#'; },
-    chunkCount: function () { return chunkOrder.length; }, replaying: function () { return replaying; },
+    replaying: function () { return replaying; },
     snap: function () { if (current) placeCamera(-1); }, fallOf: fallOf, dropChunks: function () { chunks = {}; chunkOrder = []; if (!replaying && NEU.gfx) pixiRelease('plat/room/chunk'); }, ent: function (t, c, x, y, e, now) { if (ENT[t]) ENT[t](c, x, y, e, now || 0); },
     levelId: function () { return current ? current.id : ''; },
     get levels() { return levels; }, _kinds: kinds,

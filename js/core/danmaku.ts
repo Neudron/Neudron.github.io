@@ -337,7 +337,7 @@
   /* Double-tap a direction to dash (Terraria's Shield of Cthulhu). Off now:
      TAP is 0 and the dash is X only. Kept so an old caller cannot break. */
   function tap(F, k) {
-    var dbl = F.tapK === k && F.clock - F.tapAt < NEU.danmaku.TAP;
+    var dbl = F.tapK === k && F.clock - F.tapAt < 0;
     F.tapK = dbl ? '' : k; F.tapAt = F.clock;
     if (!dbl || (F.mode === 'blue' && (k === 'up' || k === 'down'))) return false;
     return dash(F, k === 'right' ? 1 : k === 'left' ? -1 : 0, k === 'down' ? 1 : k === 'up' ? -1 : 0);
@@ -1199,18 +1199,17 @@
     arenaFor: arenaFor,
     arenaRimPixi: arenaRimPixi, rimRectPixi: rimRectPixi,
     assist: assist,
-    fight: fight, move: move, dash: dash, tap: tap, key: key, keyName: keyName,
+    fight: fight, move: move, dash: dash, key: key, keyName: keyName,
     tick: tick, hurt: hurt, mul: mul, slow: slow, pop: pop, bossHit: bossHit,
-    adrenaline: adrenaline, rage: rage, soulMode: soulMode,
+    soulMode: soulMode,
     stageLook: stageLook,
     stageLookPixi: stageLookPixi,
     glow: glow, glowPixi: glowPixi, hideGlowPool: hideGlowPool, drawBullet: drawBullet, drawBulletPixi: drawBulletPixi, syncPool: syncPool,
     drawFX: drawFX, drawFXPixi: drawFXPixi, drawFlash: drawFlash, drawFlashPixi: drawFlashPixi,
-    hud: hud, hudPixi: hudPixi, bossBar: bossBar, bossBarPixi: bossBarPixi, barW: barW,
-    DASH_CD: DASH_CD, BOSS_DASH_CD: BOSS_DASH_CD, ADREN_ON: ADREN_ON,
+    hud: hud, hudPixi: hudPixi, bossBarPixi: bossBarPixi, barW: barW,
+    BOSS_DASH_CD: BOSS_DASH_CD,
     TAP: 0,      /* double-tap window, s; 0 = off: X is the only dash */
     soul: {
-      draw: drawSoul,
       drawPixi: drawSoulPixi,
       R: SOUL_R,
       stamp: stamp,

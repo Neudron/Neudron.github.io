@@ -2460,7 +2460,7 @@
     TILE: TILE,
     /* live: the scale the view was fitted at (decision 10) */
     get SCALE() { return S; },
-    REACH: REACH, PLAYER_H: PLAYER_H, PLAYER_W: PLAYER_W, SPEED: SPEED,
+    SPEED: SPEED,
     /* read-only internals for tests and the dev console */
     get debug() {
       return { scale: S, cam: { x: camX, y: camY }, focus: { x: camFocusX, y: camFocusY }, camLead: { x: camLeadX, y: camLeadY }, vel: { x: vx, y: vy },
