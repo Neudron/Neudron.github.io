@@ -145,6 +145,10 @@
       ['reduce hit-stop', 'reduce particles', 'larger text', 'sound'], 0]
   ];
   var PER_CAT = 4, seedNext = null;
+  /* ?seed=N pins every deal on this page load (reproducible show); no seed
+     keeps the fresh-seed story path. seedNext (dev tenna seed) still wins. */
+  var seedM = /[?&]seed=(-?\d+)/.exec((typeof location !== 'undefined' && location.search) || '');
+  var urlSeed = seedM ? (+seedM[1] >>> 0) : null;
 
   /* mulberry-style LCG: small, deterministic, ES5 */
   function rng(seed) {
@@ -160,7 +164,7 @@
   }
   /* A run: [category, question, options (shuffled), index of right one]. */
   function makeDeal(seed) {
-    var r = rng(seed), cats = [], by = {}, out = [], k, c, n, order, idx, q;
+    var r = (NEU.rand && NEU.rand.seeded) ? NEU.rand.seeded(seed) : rng(seed), cats = [], by = {}, out = [], k, c, n, order, idx, q;
     for (k = 0; k < POOL.length; k++) {
       c = POOL[k][0];
       if (!by[c]) { by[c] = []; cats.push(c); }
@@ -177,7 +181,7 @@
     }
     return out;
   }
-  var deal = makeDeal((Math.random() * 4294967296) >>> 0);
+  var deal = makeDeal(urlSeed == null ? ((Math.random() * 4294967296) >>> 0) : urlSeed);
 
   /* ── the board ──────────────────────────────────────────────────*/
   var RANKS = [
@@ -506,7 +510,7 @@
     stopTimers();
     stopPhase();
     clearFx();
-    deal = makeDeal(seedNext == null ? (Math.random() * 4294967296) >>> 0 : seedNext);
+    deal = makeDeal(seedNext == null ? (urlSeed == null ? ((Math.random() * 4294967296) >>> 0) : urlSeed) : seedNext);
     seedNext = null;
     i = 0; score = 0; locked = false; ended = false; leaving = false;
     dodged = false; shot = false;
