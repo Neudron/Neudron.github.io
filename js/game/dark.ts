@@ -95,6 +95,17 @@
   var FDIR = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
   var BO_X = 420 + 1676 * 0.75;          /* D3: blackouts start past the line's t = 0.75 */
   var lit = [false, false, false];       /* D6: landmarks relit this run */
+  /* P2-7: lantern light economy on the default dark. C7: the default
+     radius is unchanged until the lantern is taken off the lilac lamp
+     (the warning is that light itself, not a sign); then radius follows
+     fuel 34..LIGHT, burned by distance walked (a tank lasts ~2500 px),
+     refilled full at the two lamps (a spent green lamp refills nothing).
+     Endless keeps its own distance-shrinking torch and never carries it.
+     The crypt keeps its baked-paint dark (no engine hooks): this tank
+     lives only in the dark room. */
+  var LANTERN = { x: 504, y: 432 };
+  var lantern = false, fuel = 0;
+  function lanRad() { return lantern ? Math.round((34 + (LIGHT - 34) * fuel / 100) / 2) * 2 : LIGHT; }
   var watch = { on: false, x: 0, y: 0, fadeAt: 0 };   /* D4; at = spawn time */
   var hzPh = [];                         /* D3: last phase per seam, for the live-edge frame and the graze */
   var motes = [];                        /* D8, filled by seedDebris */
@@ -400,9 +411,15 @@
     } else {
       px = Math.min(Math.max(px + dx, 20), W - 20);
       py = Math.min(Math.max(py + dy, 20), H - 20);
+      if (!endless && lantern) fuel = Math.max(0, fuel - Math.hypot(dx, dy) / 25);   /* P2-7: ~2500 px a tank; dx/dy are 0 while talking, knock-back teleports never charged */
       for (var m = 0; m < LANDMARKS.length; m++) {
         if (Math.hypot(px - LANDMARKS[m].x, py - LANDMARKS[m].y) < 110) {
           if (m === 1 && spent) continue;
+          if (!lantern && !endless && Math.hypot(px - LANTERN.x, py - LANTERN.y) < 48) {
+            lantern = true; fuel = 100;
+            say('you take the lantern off the lilac lamp. it will not last the whole dark.');
+            if (NEU.sfx && NEU.sfx.snap) NEU.sfx.snap();
+          } else if (lantern && m < 2) fuel = 100;   /* the lamps are the refill points */
           if (m < 2) lastMark = m;   /* the door is never a checkpoint */
           if (!lit[m]) relight(m);
         }
@@ -446,7 +463,7 @@
         /* D4: any movement dismisses the watcher; stillness for 2.5 s brings it */
         if (moving || Math.hypot(px - ax, py - ay) > 40) { idleSince = now; ax = px; ay = py; unwatch(now); }
         else if (!watch.on && now - idleSince > RAMP[phase].idle) {
-          var rr = (endless ? torch : LIGHT) + 20, fv = FDIR[face];
+          var rr = (endless ? torch : lanRad()) + 20, fv = FDIR[face];
           watch.on = true; watch.x = px - fv[0] * rr; watch.y = py - fv[1] * rr;
         }
         if (watch.on) {
@@ -628,6 +645,12 @@
       });
     }
     stage.addChild(g);
+    if (!endless && lantern) {   /* P2-7: fuel bar under the progress meter */
+      var fg = new NEU.gfx.pixi.Graphics();
+      fg.rect(mx, my + 26, mw, 5).stroke({ color: '#5a5378', width: 1, alpha: 1 });
+      if (fuel > 0) fg.rect(mx + 1, my + 27, Math.max(0, (mw - 2) * fuel / 100), 3).fill('#C9A227');
+      stage.addChild(fg);
+    }
   }
   function promptPixi(stage, x, y, col?) {
     var gfx = NEU.gfx, pixi = gfx.pixi;
@@ -709,11 +732,11 @@
 
     var camX = px - w / 2, camY = py - h / 2;
     if (endless) torch = Math.max(34, LIGHT - (walked / 8) * 0.08);
-    var bk = blackout(now), rad = Math.round(endless ? torch : LIGHT);
+    var bk = blackout(now), rad = Math.round(endless ? torch : lanRad());
     if (bk === 'dark') rad = 34;
     else if (bk === 'tele') {
       var BK = bkPer(), bs = ((now % BK - (BK - 600)) / 150) | 0;
-      rad = bs % 2 ? 96 : 132;
+      rad = Math.min(rad, bs % 2 ? 96 : 132);   /* P2-7: telegraph flicker never raises a low lantern */
       if (bs !== bkStep) { bkStep = bs; if (NEU.sfx && NEU.sfx.tick) NEU.sfx.tick(); }
     }
     if (!baked) bake();
@@ -733,6 +756,12 @@
       litGroup.addChild(new pixi.Graphics().rect(dx + 12, dy + 12, DOOR.w - 24, DOOR.h - 18).fill(CYAN));
     }
     drawPlayerPixi(litGroup, (px - camX) | 0, (py - camY) | 0);
+    if (!lantern && !endless) {
+      var lg = new pixi.Graphics();
+      lg.rect(((LANTERN.x - 6 - camX) | 0), ((LANTERN.y - 8 - camY) | 0), 12, 16).fill('#C9A227');
+      lg.rect(((LANTERN.x - 3 - camX) | 0), ((LANTERN.y - 14 - camY) | 0), 6, 6).fill('#FFE08A');
+      litGroup.addChild(lg);
+    }
     var maskTex = gfx.texture('dark/torch/' + rad, function () {
       var c = document.createElement('canvas');
       c.width = bsize; c.height = bsize;
@@ -1032,6 +1061,7 @@
     mode = 'dark';
     torch = LIGHT;
     if (endless) { talks = 0; through = false; walked = 0; px = 420; py = 380; lastMark = 0; lit = [false, false, false]; charge = 3; spent = false; }
+    if (endless || !through) { lantern = false; fuel = 0; }   /* P2-7 */
     knocks = 0; phase = phaseMax = 0; phaseAt = -1e9;
     sweepSpeed(90, 0); for (var so = 0; so < SWEEPS.length; so++) SWEEPS[so].off = 0;
     routeUntil = 0; idleSince = performance.now(); presence = 0;
@@ -1078,7 +1108,7 @@
     routeUntil = 0; idleSince = 0; presence = 0;
     px = 420; py = 380; walked = 0; face = 'down';
     lastMark = 0; knocks = 0; lit = [false, false, false]; watch.on = false;
-    charge = 3; spent = false;
+    charge = 3; spent = false; lantern = false; fuel = 0;
     phase = phaseMax = 0; phaseAt = -1e9;
     sweepSpeed(90, 0); for (var so = 0; so < SWEEPS.length; so++) SWEEPS[so].off = 0;
     pulses.length = 0; gauntOn = false; gauntQ = 0;
@@ -1111,6 +1141,9 @@
     get watcher() { return watch; },
     get phase() { return phase; },
     get lit() { return lit; },
+    get lantern() { return lantern; },
+    get fuel() { return fuel; },
+    get lightRad() { return lanRad(); },
     get lastLandmark() { return lastMark; },
     get charge() { return charge; },
     get pos() { return { x: px, y: py }; },
