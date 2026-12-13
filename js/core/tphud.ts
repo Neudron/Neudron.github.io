@@ -19,7 +19,7 @@
 
   var NEU = window.NEU = window.NEU || {};
   var el = null, fill = null, num = null, deltaEl = null, tierEl = null, chips = {}, hpEl = null, hpnEl = null, hpRowEl = null, useEl = null, clear = false, hs = 1, dock = false, hpShown = -1, hpMax = 0, useSig = '', hurtT = 0;
-  var shown = 0, kit = null;
+  var shown = 0, kit = null, chip = null;
   var flashT = 0, last = 0, raf = 0;
 
   /* hold: the dock shows 'hold Z' for the soul shot; def is the key binding the label reads */
@@ -47,6 +47,14 @@
     }
     el.innerHTML = html + '</div><div class="tphud__use"></div>';
     document.body.appendChild(el);
+    chip = document.createElement('button');
+    chip.id = 'uiRestore'; chip.type = 'button'; chip.hidden = true; chip.textContent = 'show ui';
+    chip.addEventListener('click', function () { setUIHidden(false); });
+    document.body.appendChild(chip);
+    chip = document.createElement('button');
+    chip.id = 'uiRestore'; chip.type = 'button'; chip.hidden = true; chip.textContent = 'show ui';
+    chip.addEventListener('click', function () { setUIHidden(false); });
+    document.body.appendChild(chip);
     fill = el.querySelector('.tphud__fill');
     num = el.querySelector('.tphud__num');
     deltaEl = el.querySelector('.tphud__delta'); tierEl = el.querySelector('.tphud__tier');
@@ -250,5 +258,36 @@
 
   /* the HUD scale the Scal fight uses (its quarter steps above 860 x 660), so the panel and the boss bar match it at every window size */
   function scale() { return NEU.scal && NEU.scal.scaleFor ? NEU.scal.scaleFor(window.innerWidth, window.innerHeight, window.devicePixelRatio || 1) : 1; }
-  NEU.tphud = { pick: pick, frame: frame, scale: scale };
+  /* P0-42: hide ambient chrome below .tbox (CSS owns the list); PNG export reuses the largest live canvas. */
+  function setUIHidden(on) {
+    document.documentElement.classList.toggle('ui-hidden', !!on);
+    if (chip) chip.hidden = !on;
+    return !!on;
+  }
+  function exportPNG() {
+    var best = null, bestArea = 0, nodes = document.querySelectorAll('canvas'), i, r, area;
+    for (i = 0; i < nodes.length; i++) {
+      if (!nodes[i].width || !nodes[i].height) continue;
+      r = nodes[i].getBoundingClientRect();
+      area = r.width * r.height;
+      if (area > bestArea) { best = nodes[i]; bestArea = area; }
+    }
+    if (!best) return false;
+    requestAnimationFrame(function () {
+      try {
+        var cv = document.createElement('canvas');
+        cv.width = best.width; cv.height = best.height;
+        cv.getContext('2d').drawImage(best, 0, 0);
+        cv.toBlob(function (b) {
+          if (!b || !window.URL) return;
+          var a = document.createElement('a'), url = window.URL.createObjectURL(b);
+          a.href = url; a.download = 'neu.png';
+          document.body.appendChild(a); a.click(); a.remove();
+          setTimeout(function () { window.URL.revokeObjectURL(url); }, 1000);
+        }, 'image/png');
+      } catch (e) { /* tainted canvas: nothing to save */ }
+    });
+    return true;
+  }
+  NEU.tphud = { pick: pick, frame: frame, scale: scale, setUIHidden: setUIHidden, exportPNG: exportPNG };
 })();

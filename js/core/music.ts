@@ -547,6 +547,8 @@
     if (NEU.dark && NEU.dark.running) return 'dark';
     if (NEU.bullet && NEU.bullet.running) return 'bullet';
     if (NEU.deck && NEU.deck.running) return 'console';
+    /* P0-7: page track keys off NEU.sans.onScreen, not #sans[hidden]. */
+    if (NEU.sans) return NEU.sans.onScreen ? 'page' : null;
     var sans = document.getElementById('sans');
     return sans && !sans.hidden ? 'page' : null;
   }

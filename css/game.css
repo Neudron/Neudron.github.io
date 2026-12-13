@@ -956,6 +956,16 @@ html.rm .crack-hint { animation: none; }
    right with the soul beside the focused one, the focused row's hint
    in the strip below, the key bar at the bottom. z 94, under .tbox.
    All font sizes are multiples of 16px. */
+/* hide-UI (P0-42): ambient chrome below .tbox (z96) goes; modals (.menu/.sett) stay so Esc can always restore. */
+html.ui-hidden .ctl, html.ui-hidden .quest__t, html.ui-hidden .quest,
+html.ui-hidden .sett__btn, html.ui-hidden .tphud, html.ui-hidden .sans,
+html.ui-hidden .cat, html.ui-hidden .swcue, html.ui-hidden .skip { display: none !important; }
+#uiRestore {
+  position: fixed; right: 16px; bottom: 16px; z-index: 95;
+  padding: 8px 12px; color: var(--dr-rim, #EDE7DE); background: #000;
+  border: 2px solid #666; font: 400 16px/1 var(--font, monospace); cursor: pointer;
+}
+#uiRestore[hidden] { display: none !important; }
 .sett {
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   gap: 16px; padding: 24px 24px 72px; box-sizing: border-box;
@@ -963,7 +973,7 @@ html.rm .crack-hint { animation: none; }
 }
 .sett__box {
   width: min(880px, 94vw);
-  max-height: none; overflow: visible;
+  max-height: calc(100dvh - 168px); overflow-y: auto;
   padding: 24px 16px 8px;
   color: var(--dr-rim);
   font-size: 16px;
@@ -981,7 +991,7 @@ html.rm .crack-hint { animation: none; }
 .sett__x:hover { color: var(--dr-sel); border-color: var(--dr-sel); }
 .sett__x:focus-visible { color: var(--dr-sel); border-color: var(--dr-sel); outline: 2px solid var(--dr-sel); outline-offset: 2px; }
 
-.sett__two-pane { display: flex; gap: 24px; min-height: 340px; }
+.sett__two-pane { display: flex; gap: 24px; min-height: 0; }
 .sett__cats { flex: 0 0 248px; display: flex; flex-direction: column; gap: 8px; padding-top: 16px; }
 .sett__cat {
   display: flex; align-items: center; gap: 16px;
@@ -1237,7 +1247,7 @@ html.neu-hints-off:not(.rm) .inv__list li.is-equipped span::after { content: '  
 .tphud__stats { display: contents; }
 .tphud.is-dock { zoom: var(--hs, 1); inset: 0; left: 0; right: 0; top: 0; bottom: 0; transform: none; display: block; padding: 0; background: none; border: 0; box-shadow: none; color: #EDE7DE; pointer-events: none; }
 .tphud.is-dock .tphud__acts, .tphud.is-dock .tphud__use, .tphud.is-dock .tphud__tab { display: none; }
-.tphud.is-dock .tphud__tabs { display: block; position: absolute; top: 10px; right: 20px; perspective: 520px; text-align: right; }
+.tphud.is-dock .tphud__tabs { display: block; position: absolute; top: 118px; right: 20px; perspective: 520px; text-align: right; }
 .tphud__tier { color: #C0BCC8; white-space: nowrap; }
 .tphud.is-dock .tphud__tier { display: inline-block; font-size: 20px; line-height: 1.1; text-shadow: 2px 2px 0 #000; }
 .tphud__tier:empty { display: none; }
@@ -1253,7 +1263,7 @@ html.rm .tphud.is-dock .tphud__hprow { transition: none; }
 .tphud.is-dock .tphud__hp.is-hurt { animation: tphudHurt .35s steps(4, end); }
 .tphud__heart { width: 14px; height: 14px; image-rendering: pixelated; }
 .tphud__hpn { min-width: 40px; text-align: right; }
-.tphud.is-dock .tphud__tp { position: absolute; left: 20px; top: 50%; transform: translateY(-50%); flex-direction: column; gap: 6px; text-shadow: 2px 2px 0 #000; }
+.tphud.is-dock .tphud__tp { position: absolute; left: 52px; top: 50%; transform: translateY(-50%); flex-direction: column; gap: 6px; text-shadow: 2px 2px 0 #000; }
 .tphud.is-dock .tphud__bar { position: relative; width: 20px; height: clamp(120px, 32vh, 240px); border-width: 2px; background: #3A1A06; box-shadow: 2px 2px 0 #000; }
 .tphud.is-dock .tphud__fill { position: absolute; left: 0; right: 0; bottom: 0; width: 100% !important; }
 .tphud.is-dock .tphud__num, .tphud.is-dock .tphud__delta { min-width: 0; text-align: center; }

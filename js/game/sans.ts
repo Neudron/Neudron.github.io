@@ -136,8 +136,8 @@
   /* ── what he says ───────────────────────────────────────────────
      Written for this page rather than quoted, so nothing here is
      lifted dialogue. Index 0 is the greeting; 1 onward are swings.
-     The list holds on its last entry, so a very determined visitor
-     gets "..." forever, which is the correct response. */
+     Swing lines cycle (index 1 onward), so a very determined visitor
+     never gets "..." forever. */
   var GREET = [
     "heya. you're lookin' at me like i owe you money.",
     "i don't. but if you feel strongly about it, there's a sword at the top of the page.",
@@ -146,7 +146,9 @@
   var LINES = [
     "swing and a miss. classic.",
     "still here, buddy.",
-    "..."
+    "...",
+    "you're still swinging. noted.",
+    "i've stopped counting. apparently you have too."
   ];
   var BREAK = [
     "...huh.",
@@ -1240,21 +1242,24 @@
     if (NEU.quest) NEU.quest.mark('sans');
   }
   function hideSans() {
+    /* P0-7: he stays up (fixed bottom-right, reachable from the first
+       viewport); leaving #contact now only arms the sleep swap. */
     onScreen = false;
-    clearTimeout(hideT);
-    sans.classList.remove('is-in');
-    hideT = setTimeout(function () { sans.hidden = true; trySleep(); }, 520);
     shutUp();
+    trySleep();
   }
 
+  /* P0-7: reachable from the first viewport — shown at boot, whatever the
+     scroll position. The observer still tracks #contact for the sleep
+     swap (onScreen), it just no longer hides him. */
+  showSans();
   var contact = document.getElementById('contact');
   if (contact && 'IntersectionObserver' in window) {
     new IntersectionObserver(function (es) {
       es.forEach(function (e) { e.isIntersecting ? showSans() : hideSans(); });
     }, { threshold: 0.35 }).observe(contact);
-  } else {
-    showSans();
   }
+  onScreen = false;   /* until the observer's first callback says otherwise (music.pick keys silence off this) */
 
   /* ── click sans ─────────────────────────────────────────────────*/
   /* stars.js places the hidden sky star by his sleeve and calls this on click. */
@@ -1294,7 +1299,7 @@
 
   /* ── pick it up ─────────────────────────────────────────────────*/
   function overSans(x, y) {
-    if (sans.hidden) return false;
+    if (!sans.classList.contains('is-in')) return false;   /* P0-7: hidden attr now stays set for music.pick() */
     var r = sans.getBoundingClientRect();
     var m = 14;                                   // a little forgiveness
     return x >= r.left - m && x <= r.right + m && y >= r.top - m && y <= r.bottom + m;
@@ -1932,7 +1937,7 @@
           return;
         }
         popTotem();
-        say([LINES[Math.min(swings + 1, LINES.length - 1)]]);   // 0 is the miss line
+        say([LINES[1 + (swings % (LINES.length - 1))]]);   // 0 is the miss line; swing lines cycle
         swings++;
         paintPips();
         var lit = pips && pips.children[swings - 1];
@@ -2877,6 +2882,7 @@
     /* the sleep, the console, the dock */
     if (has('sleep')) {
       asleep = true; wantSleep = false;
+      if (sans) sans.hidden = true;   /* P0-7 dropped the HTML hidden attr; a restored sleep still hides him */
       if (sleepEl) { sleepEl.hidden = false; sleepEl.classList.add('is-in'); }
       if (sleepBeat && !sleepBeatDone()) sleepBeat.hidden = false;
       if (sleepDeepDone() && sleepEl) { sleepEl.classList.add('is-deep'); sleepEl.style.setProperty('--sleep-p', '1'); sleepHeld = SLEEP_HOLD_SECS; }

@@ -84,8 +84,7 @@
 <!-- The switch is broken on the first press. On the second, this. -->
 <div class="cat" id="cat" aria-hidden="true"><img id="catImg" alt="" width="220" height="216"></div>
 
-<!-- sans, bottom right. Hidden until you reach the contact section, so
-     the trip up for the sword is a real one. See js/sans.js. -->
+<!-- sans, bottom right. Visible from the first viewport. See js/sans.js. -->
 <div class="sans" id="sans" hidden>
   <button class="sans__btn" id="sansBtn" aria-label="Talk to sans">
     <img src="img/act123/sans-idle.png" alt="" width="23" height="30" draggable="false">
@@ -427,6 +426,8 @@
 
     <h1 class="lay lay--name"><span class="sr-only">neu</span></h1>
     <p class="lay lay--tag">a small corner of the internet</p>
+    <p class="lay lay--pitch">boss fights, rhythm, puzzles — one small game</p>
+    <a class="lay lay--cta" href="?encounter=scal">step in</a>
   </div>
   <a class="cue" href="#about" data-nav aria-label="Scroll to content">
     <span class="cue__label" aria-hidden="true">scroll</span>
@@ -462,7 +463,7 @@
 </section>
 
 <!-- ═══ 04 · gallery ═══════════════════════════════════════════════ -->
-<section class="sec gallery" id="gallery">
+<section class="sec gallery" id="gallery" hidden>
   <div class="stage">
     <h2 class="lay lay--h">gallery</h2>
     <div class="gal lay" id="gal" role="region" aria-roledescription="carousel" aria-label="Photo gallery" tabindex="-1">

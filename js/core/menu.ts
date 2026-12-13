@@ -662,6 +662,12 @@
       box._body.appendChild(button('CONFIG', '', function () {
         if (NEU.settings && NEU.settings.open) NEU.settings.open();
       }));
+      box._body.appendChild(button('HIDE UI', '', function () {
+        if (NEU.tphud && NEU.tphud.setUIHidden) { NEU.tphud.setUIHidden(true); close(); }
+      }));
+      box._body.appendChild(button('SAVE PNG', '', function () {
+        if (NEU.tphud && NEU.tphud.exportPNG) NEU.tphud.exportPNG();
+      }));
       box._body.appendChild(button('EXIT', 'menu__danger', function () {
         NEU.engine.confirmExit(host && host.name || 'the game', function () {
           var h = host;
