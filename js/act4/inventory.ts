@@ -246,7 +246,7 @@
   function equippedItem(slot) { return NEU.items.get(NEU.save.equipped(slot)); }
   function selectedItem() { return rows[sel] || null; }
   function statText(candidate, current) {
-    var names = [['dmg', 'DMG'], ['cd', 'COOLDOWN'], ['tp', 'TP COST'], ['r', 'RANGE']], parts = [], i, key, name, a, b, marker;
+    var names = [['dmg', 'DAMAGE'], ['cd', 'COOLDOWN'], ['tp', 'ENERGY COST'], ['r', 'RANGE']], parts = [], i, key, name, a, b, marker;
     var cs = candidate && candidate.stats ? candidate.stats : {}, os = current && current.stats ? current.stats : {};
     for (i = 0; i < names.length; i++) {
       key = names[i][0]; name = names[i][1];
@@ -266,14 +266,14 @@
     if (!item) return '';
     var st = item.stats || {}, p = [];
     if (item.kind === 'melee' || item.kind === 'ranged') {
-      p.push('DMG ' + (st.dmg || 0));
-      if (st.cd !== undefined) p.push('CD ' + st.cd + 's');
-      if (st.r) p.push('RNG ' + st.r);
+      p.push('DAMAGE ' + (st.dmg || 0));
+      if (st.cd !== undefined) p.push('COOLDOWN ' + st.cd + 's');
+      if (st.r) p.push('RANGE ' + st.r);
       if (st.n) p.push('×' + st.n);
       if (st.hold !== undefined) p.push('HOLD ' + st.hold + 's');
     } else if (item.kind === 'spell') {
-      if (st.tp) p.push('TP ' + st.tp + '%');
-      if (st.dmg) p.push('DMG ' + st.dmg);
+      if (st.tp) p.push('ENERGY (TP) ' + st.tp + '%');
+      if (st.dmg) p.push('DAMAGE ' + st.dmg);
       if (st.n) p.push('×' + st.n);
       if (st.heal) p.push('HEAL ' + st.heal);
     } else p.push(KIND_LABEL[item.kind] || String(item.kind || '').toUpperCase());
@@ -285,9 +285,9 @@
   function fightText(item) {
     if (!item) return '';
     var st = item.stats || {};
-    if (item.kind === 'melee') return item.name + '\n' + 'DMG ' + st.dmg + '   RANGE ' + st.r + '   COOLDOWN ' + st.cd + 's';
-    if (item.kind === 'ranged') return item.name + '\n' + 'DMG ' + st.dmg + (item.fx === 'shot' ? '   x' + st.n : '') + '   COOLDOWN ' + st.cd + 's';
-    return item.name + '\n' + 'TP ' + st.tp + '%' + (st.n ? '   x' + st.n : '');
+    if (item.kind === 'melee') return item.name + '\n' + 'DAMAGE ' + st.dmg + '   RANGE ' + st.r + '   COOLDOWN ' + st.cd + 's';
+    if (item.kind === 'ranged') return item.name + '\n' + 'DAMAGE ' + st.dmg + (item.fx === 'shot' ? '   x' + st.n : '') + '   COOLDOWN ' + st.cd + 's';
+    return item.name + '\n' + 'ENERGY (TP) ' + st.tp + '%' + (st.n ? '   x' + st.n : '');
   }
   /* The soul is the real tvtime sprite; the canvas repaints once it loads. */
   function drawSoul(ctx, x, y) {
@@ -366,7 +366,7 @@
   function render() {
     if (!box) return;
     clicked = -1;
-    box.querySelector('.inv__coins').textContent = '◎ ' + (NEU.save && NEU.save.coins ? NEU.save.coins() : 0);
+    box.querySelector('.inv__coins').textContent = '◎ ' + (NEU.save && NEU.save.coins ? NEU.save.coins() : 0) + ' coins';
     var buttons = box.querySelectorAll('.inv__tab'), i, j, c, it, html, focus, equipped;
     for (i = 0; i < buttons.length; i++) {
       buttons[i].className = 'inv__tab' + (tab === i ? ' is-sel' : '');

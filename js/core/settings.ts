@@ -40,6 +40,7 @@
   var K_FLASH = 'opt_noFlash';
   var K_TEXT  = 'opt_largeText';
   var K_TEXTSIZE = 'opt_textSize';   /* 100 | 125 | 150; old saves: opt_largeText = 125 */
+  var K_TEXTSLOW = 'opt_textSlow';   /* on = dialogue types at half speed (comfort preset) */
   var K_HINTS = 'opt_hints';
   var K_STOP  = 'opt_hitstop';      /* on = juice skips the held frame   */
   var K_PART  = 'opt_particles';    /* on = juice spawns no debris       */
@@ -618,6 +619,16 @@
 
   /* One click for people who just want it calm. Presets are what
      God of War Ragnarök and The Last of Us Part II lead with. */
+  /* Milder than calmAll: gentler shake (not off), fewer particles,
+     slower dialogue text. Writes the ordinary flags, so any later
+     explicit pick on those rows simply replaces its piece (P0-45). */
+  function comfortAll() {
+    if (NEU.save) {
+      NEU.save.flag(K_SHAKEPCT, 25); NEU.save.flag(K_PARTCAP, 160);
+      NEU.save.flag(K_TEXTSLOW, 1);
+    }
+    apply(); refresh();
+  }
   function calmAll() {
     M.set('reduced', 'reduced');
     if (NEU.save) {
@@ -630,7 +641,7 @@
     M.set('full', 'full');   /* MAX: full motion + full flashing by default */
     if (NEU.save) {
       NEU.save.flag(K_SHAKEPCT, 100); NEU.save.flag(K_SHAKE, 0); NEU.save.flag(K_STOP, 0);
-      NEU.save.flag(K_PART, 0); NEU.save.flag(K_TEXT, 0); NEU.save.flag(K_TEXTSIZE, 100); NEU.save.flag(K_RELAX, 0);
+      NEU.save.flag(K_PART, 0); NEU.save.flag(K_TEXT, 0); NEU.save.flag(K_TEXTSIZE, 100); NEU.save.flag(K_TEXTSLOW, 0); NEU.save.flag(K_RELAX, 0);
       NEU.save.flag(K_HINTS, 1);
       NEU.save.flag(K_PHOTOSENS, 0); NEU.save.flag(K_PARTCAP, 500); NEU.save.flag(K_OVERLAY, 100);
       NEU.save.flag(K_MASTER, 100); NEU.save.flag(K_SFX, 100); NEU.save.flag(K_UI, 100);
@@ -813,7 +824,7 @@
        opt_diff flag immediately; fights sample it on entry and retry.
        First in the pane: at 720p the rest scrolls, this one does not. */
     var diffRow = slider('settDiff', 'difficulty',
-        'how hard the fights press you. takes effect on the next fight.',
+        'tiers change boss fights only — plat and cel are untouched. takes effect on the next fight.',
         function () { return NEU.diff ? NEU.diff.index() : 2; },
         function (v) {
           if (v === 0 && NEU.diff && NEU.diff.botUnlocked && !NEU.diff.botUnlocked()) {
@@ -1111,6 +1122,10 @@
         'full-screen flashes. drag to zero for none; 100% is full strength (default).',
         function () { return num(K_OVERLAY, 100); },
         function (v) { if (NEU.save) NEU.save.flag(K_OVERLAY, v); apply(); }));
+    pDisplay.appendChild(row('settFps', 'frame meter',
+        'fps and frame time in a corner, plus the auto quality level when effects are cut. ?fps=1 in the address turns it on too.', function (on) {
+      if (NEU.perf) { if (on) NEU.perf.start(); else NEU.perf.stop(); }
+    }));
 
     /* 5. Accessibility pane */
     var pA11y = panes.accessibility;
@@ -1120,7 +1135,7 @@
     st.textContent = deviceLine();
     pA11y.appendChild(st);
 
-    pA11y.appendChild(row('settHints', 'show hints',
+    pA11y.appendChild(row('settHints', 'words instead of icons',
         'on: words and labels everywhere. off: compact icons only, shorter text.', function (on) { set(K_HINTS, on); }));
     pA11y.appendChild(row('settPhotosens', 'photosensitivity',
         'flashes capped at three a second, no screen shake, no afterimages. warnings stay.',
@@ -1136,11 +1151,16 @@
     calm.type = 'button'; calm.className = 'sett__act'; calm.id = 'settCalm';
     calm.textContent = 'make everything calm';
     calm.addEventListener('click', calmAll);
+    var comfort = document.createElement('button');
+    comfort.type = 'button'; comfort.className = 'sett__act'; comfort.id = 'settComfort';
+    comfort.textContent = 'comfort preset';
+    comfort.addEventListener('click', comfortAll);
     var dflt = document.createElement('button');
     dflt.type = 'button'; dflt.className = 'sett__act'; dflt.id = 'settDefaults';
     dflt.textContent = 'reset to defaults';
     dflt.addEventListener('click', defaults);
     foot.appendChild(calm);
+    foot.appendChild(comfort);
     foot.appendChild(dflt);
     pA11y.appendChild(foot);
 
@@ -1252,7 +1272,8 @@
       ['settSfxMute', !state(K_SFXMUTE)],
       ['settUiMute', !state(K_UIMUTE)],
       ['settConsoleAnim', consoleAnim()],
-      ['settDebug', state(K_DEBUG)]
+      ['settDebug', state(K_DEBUG)],
+      ['settFps', !!(NEU.perf && NEU.perf.running)]
     ];
     for (var i = 0; i < rows.length; i++) {
       var el = document.getElementById(rows[i][0]);
@@ -1562,7 +1583,8 @@
     get shake() { return reducedNow() || shakePct() === 0; },
     get flash() { return M.calmFlash(); },
     get shakePct() { return shakePct(); },
-    calmAll: calmAll, defaults: defaults,
+    calmAll: calmAll, comfort: comfortAll, defaults: defaults,
+    get textSlow() { return state(K_TEXTSLOW); },
     warnFlash: warnFlash, hideNote: hideNote,
     get text() { return state(K_TEXT); },
     get hints() { return hints(); },

@@ -93,7 +93,7 @@
     /* strip colours: Scal's brimstone by default, a fight passes its own */
     var th = opts.theme || {};
     var T = { rim: th.rim || '#8C1A22', acc: th.acc || '#FF9E30', hot: th.hot || '192,20,10', hotLine: th.hotLine || '#FF3A1A',
-      soul: th.soul || '#E23B55', title: th.title || 'TP  ACTIONS', well: th.well || '#3A1016' };
+      soul: th.soul || '#E23B55', title: th.title || 'TP (energy) ACTIONS', well: th.well || '#3A1016' };
     var FONT_UI = '16px "Determination Mono","Pixelify Sans",monospace';
     var HEART = ['.##.##.', '#######', '#######', '.#####.', '..###..', '...#...'];
     var charge = false, chargeT = 0, meleeCd = 0, rangedCd = 0, healCd = 0;
@@ -626,7 +626,7 @@
       var kn = function (d) { return NEU.keys && NEU.keys.label ? NEU.keys.label(d) : d; };
       ctx.textAlign = 'left'; ctx.fillStyle = '#8A8598'; ctx.fillText(NEU.glyph && NEU.glyph.compact() ? NEU.glyph.key('z') + '  ·  ' + NEU.glyph.key('x') : kn('z') + ' use  ·  ' + kn('x') + ' back', bx + 24, fy + 64);
       ctx.textAlign = 'right'; ctx.fillStyle = '#5A5668'; if (NEU.glyph && NEU.glyph.compact()) NEU.glyph.draw(ctx, 'graze', bx + bw - 40, fy + 61);
-      else ctx.fillText('graze bullets for TP', bx + bw - 24, fy + 64); ctx.textAlign = 'left';
+      else ctx.fillText('graze = near misses, earn TP', bx + bw - 24, fy + 64); ctx.textAlign = 'left';
       ctx.restore();
     }
     function drawStripPixi(root: import('pixi.js').Container) {
@@ -717,7 +717,7 @@
       text(panel, NEU.glyph && NEU.glyph.compact() ? NEU.glyph.key('z') + '  ·  ' + NEU.glyph.key('x') : kn('z') + ' use  ·  ' + kn('x') + ' back', bx + 24, fy + 64, '#8A8598');
       if (NEU.glyph && NEU.glyph.compact()) {
         if (NEU.glyph.drawPixi) NEU.glyph.drawPixi(panel, 'graze', bx + bw - 40, fy + 61, '#5A5668');
-      } else text(panel, 'graze bullets for TP', bx + bw - 24, fy + 64, '#5A5668', true);
+      } else text(panel, 'graze = near misses, earn TP', bx + bw - 24, fy + 64, '#5A5668', true);
     }
     function draw(ctx) {
       var i, j, s, sw, x, y, p, k, a, radius;
