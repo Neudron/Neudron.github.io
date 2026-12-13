@@ -22,6 +22,7 @@
 (function () {
   'use strict';
   var NEU = window.NEU = window.NEU || {};
+  function dbgLog(kind, msg) { try { var d = (NEU.debugger && NEU.debugger.log) ? NEU.debugger : (NEU.settings && NEU.settings.debug); if (d && d.log) d.log(kind, msg); } catch (e) {} }
 
   var wrap = document.getElementById('fnf');
   if (!wrap) { NEU.rhythm = { open: function () {} }; return; }
@@ -40,7 +41,7 @@
   var PANEL = { rim: '#775577', acc: '#FFC90E' };
   var reduced = (window.NEU && window.NEU.motion) ? window.NEU.motion.reduced() : !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   /* NEU.motion (motion.js) is the one source; it can change live. */
-  if (window.NEU && window.NEU.motion) window.NEU.motion.on(function (r) { reduced = r; });
+  if (window.NEU && window.NEU.motion) window.NEU.motion.on(function (r) { reduced = r; dbgLog('rhythm.pulse', 'reduced-motion=' + (r ? 'on' : 'off')); });
   function still() { return reduced || !!(NEU.settings && NEU.settings.reduced); }
 
   var WINDOW_MS = 160;                // PBOT1 shit edge at Medium. Past it, a miss.
@@ -158,6 +159,7 @@
       masterGain = a.createGain();
       masterGain._ctx = a;
       masterGain.connect(a.destination);
+      dbgLog('rhythm.audio', 'master->destination direct (no compressor) sampleRate=' + a.sampleRate);
       muteSet = -1;
     }
     syncMute();
@@ -236,10 +238,14 @@
   }
   function now(perfMs?) { return ctxAt(perfMs); }
   /* Signed calibration offset (applied once to judgements/holds/misses; songPos stays uncalibrated) */
+  var lastOffset = null;
   function offset() {
     var v = NEU.save && NEU.save.flag ? NEU.save.flag('opt_rhythm_offset') : 0;
     v = +v;
-    return isFinite(v) ? Math.max(-0.25, Math.min(0.25, v)) : 0;
+    v = isFinite(v) ? Math.max(-0.25, Math.min(0.25, v)) : 0;
+    if (lastOffset !== null && v !== lastOffset) dbgLog('rhythm.offset', Math.round(lastOffset * 1000) + 'ms -> ' + Math.round(v * 1000) + 'ms');
+    lastOffset = v;
+    return v;
   }
   function songPos(perfMs?) {
     if (!unlocked || holdReasons.size > 0 || S.paused) return heldSp;
@@ -276,6 +282,7 @@
     r = +r;
     if (!(r > 0) || !isFinite(r) || r === songRate) return songRate;
     songRate = r;
+    dbgLog('rhythm.rate', 'rate=' + r + ' song=' + round);
     dirtyGeom(); ctxMemoPerf = -1;
     if (!actx || !running || !unlocked || !loopSrc || holdReasons.size > 0 || S.paused) return songRate;
     var T = actx.currentTime;
@@ -553,6 +560,7 @@
     unlocked = (a.state === 'running');
     setAnchor(a.currentTime, startAt, 1);
     if (unlocked) startScore(startAt, 0);
+    dbgLog('rhythm.song', 'song=' + round + ' rate=' + songRate + ' attempt=' + attempt + ' practice=' + !!practice);
   }
 
   /* ── campaign: one songIndex (= round), one clearSong with a terminal latch ──────────────
@@ -580,6 +588,7 @@
       S.settled = NEU.merchantRewards.settleEncore({ tier: NEU.diff && NEU.diff.list ? NEU.diff.list()[tierIndex()] : 'medium', peakStylePct: S.peakStyle, scored: playMode !== 'free' });
     }
     handoverDue = round === 2 && inOrder;    /* the third required song settles the axe hand-over on leave */
+    dbgLog('rhythm.clear', 'song=' + round + ' cause=' + songDone.cause + ' rank=' + (rankOf() || '-') + ' score=' + Math.floor(S.score) + ' acc=' + (S.acc * 100).toFixed(1) + '% miss=' + S.misses + ' practice=' + practice);
     win();
     return true;
   }
@@ -1789,6 +1798,7 @@
       msg.style.visibility = '';
       msg.hidden = false;
       failBySong[round] = (failBySong[round] || 0) + 1;
+      dbgLog('rhythm.fail', 'song=' + round + ' fails=' + failBySong[round] + ' offer=' + (!botplay() && failBySong[round] >= 3));
       var zChip = NEU.danmaku && NEU.danmaku.keyChip ? NEU.danmaku.keyChip('z') : keycap('z');
       var failOffer = (!botplay() && failBySong[round] >= 3) ? '<br>slower? ' + zChip + ' Bot &middot; Easy' : '';
       msg.innerHTML = 'he stops, mid-bar. "no."' +
@@ -3543,6 +3553,7 @@
     layout();
     S.paused = false; releaseTransport();
     running = true;
+    dbgLog('rhythm.restart', 'song=' + round);
     startSong(round, false);              /* a loss replays the song that was lost, never the cleared ones */
     if (!NEU.kernel) loop();
     if (NEU.kernel) NEU.kernel.push('rhythm');
@@ -3584,6 +3595,7 @@
     if (opts && opts.link && first > 2) first = Math.min(first, clearedCount());
     /* a link that opens past progress is practice until this stall closes */
     practice = first > clearedCount() && first < 3;
+    if (practice) dbgLog('rhythm.practice', 'song=' + first + ' cleared=' + clearedCount());
     playMode = opts && opts.mode === 'free' && first === 3 ? 'free' : 'score';
     S.paused = false; releaseTransport();
     won = false;
