@@ -68,7 +68,9 @@
     EXIT: 'leave the game. your save is kept.',
     Play: 'carry on, or start from the beginning.',
     Config: 'sound, keys, motion and difficulty.',
-    Save: 'three slots, plus export and import.',
+    Save: 'three slots, plus copying your save as text.',
+    'Copy save text': 'your save as text, to keep or move to another browser.',
+    'Load save text': 'paste text you copied earlier to load that save.',
     Exit: 'leave the game. your save is kept.',
     Back: 'go back one screen.',
     Keep: 'leave it as it is.',
@@ -529,7 +531,7 @@
     for (i = 0; i < 3; i++) {
       card = cards[i] || { empty: true, ok: true };
       m = card.meta || {};
-      rows.push(['slot ' + (i + 1), card.empty ? 'empty' : (!card.ok ? 'unreadable' : (m.diff || 'saved') + ' \u00b7 ' + fmtTime(m.t_play))]);
+      rows.push(['slot ' + (i + 1), card.empty ? 'empty' : (!card.ok ? 'unreadable' : (m.diff || 'saved') + (m.pct != null ? ' \u00b7 ' + m.pct + '%' : '') + ' \u00b7 ' + fmtTime(m.t_play))]);
     }
     s.textContent = '';
     s.appendChild(el('h4', 'menu__side-h', 'slots'));
@@ -642,7 +644,8 @@
       ['difficulty', String(d).toLowerCase() + (host && host.nextSong ? ' \u00b7 next song' : '')],
       ['sound', S.muted ? 'off' : (S.music !== undefined ? S.music + '%' : 'on')],
       ['motion', S.reduced ? 'calm' : 'full'],
-      ['shake', S.shakePct === 0 || S.shake && S.shakePct === undefined ? 'off' : (S.shakePct !== undefined ? S.shakePct + '%' : 'on')]
+      ['shake', S.shakePct === 0 || S.shake && S.shakePct === undefined ? 'off' : (S.shakePct !== undefined ? S.shakePct + '%' : 'on')],
+      ['session', NEU.save && NEU.save.sessionPlaytime ? fmtTime(NEU.save.sessionPlaytime()) : '0:00']
     ];
   }
   function sumFill(box_) {
@@ -746,6 +749,8 @@
         b.type = 'button';
         b.setAttribute('role', 'option');
         b.setAttribute('data-i', n);
+        if (n === (NEU.diff && NEU.diff.index ? NEU.diff.index() : 2)) { b.classList.add('is-selected'); b.setAttribute('aria-selected', 'true'); }
+        else b.setAttribute('aria-selected', 'false');
         if (id === 'bot' && botLocked()) {
           b.classList.add('is-locked');
           b.setAttribute('aria-disabled', 'true');
@@ -764,7 +769,7 @@
     }
     var back = button('Back', 'menu__back', function () { setScreen('root'); });
     box._body.appendChild(back);
-    note(hasSave() ? 'your progress is kept.' : 'pick again any time you press play.');
+    note(hasSave() ? 'your progress is kept.' : 'saved in this browser only. pick again any time you press play.');
   }
 
   /* ── Final Breath: type the word, then the console boots ──────────
@@ -936,7 +941,7 @@
     else {
       var m = card.meta || {};
       label = 'slot ' + n + ' \u00b7 ' + (m.group || '?') + ' \u00b7 ' + (m.done || 0) +
-        ' steps \u00b7 ' + (m.diff || '') + ' \u00b7 ' + fmtTime(m.t_play) +
+        ' steps' + (m.pct != null ? ' \u00b7 ' + m.pct + '%' : '') + ' \u00b7 ' + (m.diff || '') + ' \u00b7 ' + fmtTime(m.t_play) +
         ' \u00b7 ' + fmtDate(m.saved);
     }
     row.appendChild(el('span', 'menu__slot-h', label));
@@ -945,7 +950,7 @@
       function write() {
         var saved = NEU.save && NEU.save.saveSlot ? NEU.save.saveSlot(n) : false;
         setScreen('save');
-        note(saved ? 'saved to slot ' + n + '.' : 'could not save.');
+        note(saved ? 'saved \u2713 slot ' + n + '.' : 'could not save.');
       }
       if (card.empty) write();
       else ask('overwrite slot ' + n + '?', 'the file in this slot will be replaced.',
@@ -981,8 +986,8 @@
     box._body.appendChild(slotRow(3));
     var util = el('div', 'menu__actions');
     util.appendChild(button('Progress', 'menu__mini', function () { setScreen('progress'); }));
-    util.appendChild(button('Export', 'menu__mini', function () { setScreen('export'); }));
-    util.appendChild(button('Import', 'menu__mini', function () { importText = ''; setScreen('import'); }));
+    util.appendChild(button('Copy save text', 'menu__mini', function () { setScreen('export'); }));
+    util.appendChild(button('Load save text', 'menu__mini', function () { importText = ''; setScreen('import'); }));
     box._body.appendChild(util);
     box._body.appendChild(button('New Game', 'menu__danger', function () {
       ask('erase this progress and start over?',
@@ -1081,6 +1086,7 @@
   function close(silent?) {
     if (!active) return;
     active = false;
+    var wasPaused = paused;
     paused = false;
     var h = host;
     host = null;
@@ -1095,6 +1101,7 @@
     var back = returnTo;
     returnTo = null;
     if (back && back !== document.body && document.contains(back) && back.focus) back.focus();
+    if (!silent && wasPaused && NEU.quest && NEU.quest.nextText && NEU.talk) { var nt = NEU.quest.nextText(); if (nt) NEU.talk([nt], 'narr'); }
     if (h && !silent && h.resume) h.resume();
   }
 

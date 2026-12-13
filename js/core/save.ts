@@ -47,6 +47,7 @@
   var dirty = false, timer = null;
   var lastRaw = null, lastRawValid = false, lastStamp = 0;   /* our own last KEY write, for the stamp check in flush() */
   var playPending = 0;   /* engine seconds not yet folded into mem.flags.t_play */
+  var sessSec = 0;         /* engine seconds this page session (the pause clock) */
 
   function blank() {
     return { v: VERSION, act: 3, room: null, spawn: null,
@@ -326,8 +327,11 @@
       var key = slotKey(n);
       if (!key) return false;
       NEU.save.capture();
+      var prog = NEU.quest && NEU.quest.progress ? NEU.quest.progress() : null;
       var meta = { group: mem.flags.a1_seen ? 'act IV' : 'acts I-III',
-        done: Object.keys(mem.quest.done).length, diff: NEU.diff ? NEU.diff.name() : 'Medium',
+        done: prog ? prog.done : Object.keys(mem.quest.done).length,
+        total: prog ? prog.total : 0, pct: prog ? prog.pct : 0,
+        diff: NEU.diff ? NEU.diff.name() : 'Medium',
         t_play: NEU.save.playtime(), saved: Date.now() };
       try { store().setItem(key, JSON.stringify({ v: VERSION, data: mem, meta: meta })); }
       catch (e) { warn("couldn't save this slot. storage is full or blocked."); return false; }
@@ -367,6 +371,7 @@
       return NEU.save.apply(next);
     },
     playtime: function () { return Math.max(0, (Number(mem.flags.t_play) || 0) + playPending); },
+    sessionPlaytime: function () { return Math.max(0, sessSec); },
 
     /* Pulls the live state out of quest.js rather than keeping a
        second copy — one source of truth is the rule that keeps this
@@ -479,7 +484,7 @@
     },
 
     wipe: function () {
-      clearTimeout(timer); timer = null; dirty = false; playPending = 0;
+      clearTimeout(timer); timer = null; dirty = false; playPending = 0; sessSec = 0;
       lastRaw = null; lastRawValid = false; lastStamp = 0;
       mem = blank();
       var st = store();
@@ -518,7 +523,7 @@
   })();
   setInterval(function () {
     if (NEU.engine && NEU.engine.running && document.visibilityState !== 'hidden') {
-      playPending++;   /* folded into mem at the next real flush: a full sync write a second just for the clock bought nothing */
+      playPending++; sessSec++;   /* folded into mem at the next real flush: a full sync write a second just for the clock bought nothing */
     }
   }, 1000);
 })();

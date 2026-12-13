@@ -251,6 +251,13 @@
       if (NEU.tboxOpen && NEU.tboxOpen()) return;
       /* a run hook wins, as it does for npcs: the Z room's pen is a cheat */
       if (e.run) { e.run(sys.api); return; }
+      if (e.secret && e.flag && NEU.save && NEU.save.flagged && !NEU.save.flagged(e.flag)) {
+        NEU.save.flag(e.flag, 1);
+        if (NEU.juice && NEU.juice.hit) NEU.juice.hit('small');
+        var sn = 0, sids = ['secret_h1', 'secret_h2', 'secret_h3'], si;
+        for (si = 0; si < sids.length; si++) if (NEU.save.flagged(sids[si])) sn++;
+        if (sn >= 3 && !NEU.save.flagged('hall_secrets_all')) NEU.save.flag('hall_secrets_all', 1);
+      }
       sys.say(e.lines, e.who || 'narr');
       if (NEU.sfx && NEU.sfx.tick) NEU.sfx.tick();
     },

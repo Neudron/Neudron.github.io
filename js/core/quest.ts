@@ -114,7 +114,14 @@
       li.appendChild(mark); li.appendChild(label);
       list.appendChild(li);
     }
-    if (tally) tally.textContent = completed() + '/' + total();
+    if (tally) {
+      var md = 0, mt = 0, sd = 0, stt = 0, ti;
+      for (ti = 0; ti < STEPS.length; ti++) {
+        if ((STEPS[ti] as any).kind === 'side') { stt++; if (done[STEPS[ti].id]) sd++; }
+        else { mt++; if (done[STEPS[ti].id]) md++; }
+      }
+      tally.textContent = stt ? md + '/' + mt + ' main \u00b7 ' + sd + '/' + stt + ' side' : completed() + '/' + total();
+    }
   }
 
   /* A read-only, spoiler-safe window for the progress screen. Steps the
@@ -135,7 +142,7 @@
       grp.total++;
       if (done[s.id]) grp.n++;
       if (vis) grp.any = true;
-      grp.rows.push({ text: vis ? s.text : '???', done: !!done[s.id],
+      grp.rows.push({ text: vis ? s.text : '???', done: !!done[s.id], kind: (s as any).kind === 'side' ? 'side' : 'main',
         count: s.count ? (counts[s.id] || 0) : null, of: s.count || null });
     }
     for (k = 0; k < groups.length; k++) {
@@ -144,6 +151,27 @@
       out.push({ group: grp.group, n: grp.n, total: grp.total, rows: grp.rows });
     }
     return out;
+  }
+
+  var toastTimer = null;
+  function toastDone(text) {
+    if (!document.body) return;
+    var el = document.getElementById('questToast');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'questToast';
+      el.setAttribute('role', 'status');
+      el.style.cssText = 'position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:80;' +
+        'font:400 16px/1.3 var(--font, monospace);color:#FFFFFF;background:#170D1F;' +
+        'border:3px solid #B892FF;padding:16px 24px;max-width:90vw;text-align:center';
+      document.body.appendChild(el);
+    }
+    el.textContent = 'done: ' + text;
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 3000);
+  }
+  function toastIfClosed(text) {
+    if (panel && !panel.classList.contains('is-open')) toastDone(text);
   }
 
   function flash() {
@@ -165,7 +193,8 @@
       done[id] = true;
       if (NEU.settings && NEU.settings.debug) NEU.settings.debug.log('quest', 'mark ' + id);
       if (st && st.count) counts[id] = st.count;
-      render(); flash();
+      render();
+      if (panel && panel.classList.contains('is-open')) flash(); else toastIfClosed(st ? st.text : id);
       if (NEU.save && NEU.save.capture) NEU.save.capture();
     },
     bump: function (id, to) {
@@ -174,22 +203,34 @@
       if (!s || done[id]) return;
       counts[id] = Math.max(counts[id] || 0, to);
       if (NEU.settings && NEU.settings.debug) NEU.settings.debug.log('quest', 'bump ' + id + ' -> ' + counts[id]);
-      if (counts[id] >= (s.count || 1)) { done[id] = true; flash(); }
+      if (counts[id] >= (s.count || 1)) { done[id] = true; if (panel && panel.classList.contains('is-open')) flash(); else toastIfClosed(s.text); }
       render();
       if (NEU.save && NEU.save.capture) NEU.save.capture();
     },
     has: function (id) { return !!done[id]; },
     unlock: function (id) { unveiled[id] = true; render(); },
-
+    total: total,
+    completed: completed,
+    progress: function () {
+      var md = 0, mt = 0, sd = 0, stt = 0, i;
+      for (i = 0; i < STEPS.length; i++) {
+        if ((STEPS[i] as any).kind === 'side') { stt++; if (done[STEPS[i].id]) sd++; }
+        else { mt++; if (done[STEPS[i].id]) md++; }
+      }
+      var tot = mt + stt, dn = md + sd;
+      return { done: dn, total: tot, pct: tot ? Math.round(100 * dn / tot) : 0,
+               main: { done: md, total: mt }, side: { done: sd, total: stt } };
+    },
     view: view,
+
 
     /* The first open step after the last completed one: the "what next"
        that the wake cue names. Falls back to the first open step at all. */
     nextText: function () {
       var last = -1, i;
-      for (i = 0; i < STEPS.length; i++) if (done[STEPS[i].id]) last = i;
-      for (i = last + 1; i < STEPS.length; i++) if (!done[STEPS[i].id]) return STEPS[i].text;
-      for (i = 0; i < STEPS.length; i++) if (!done[STEPS[i].id]) return STEPS[i].text;
+      for (i = 0; i < STEPS.length; i++) if (done[STEPS[i].id] && (STEPS[i] as any).kind !== 'side') last = i;
+      for (i = last + 1; i < STEPS.length; i++) if (!done[STEPS[i].id] && (STEPS[i] as any).kind !== 'side') return STEPS[i].text;
+      for (i = 0; i < STEPS.length; i++) if (!done[STEPS[i].id] && (STEPS[i] as any).kind !== 'side') return STEPS[i].text;
       return null;
     },
 

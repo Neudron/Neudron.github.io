@@ -611,28 +611,58 @@
   window.addEventListener('appinstalled', drop);
 })();
 
+/* Honest deep-link banner: a link that names a room or encounter that
+   does not exist (or not yet) says so instead of failing silently. */
+function linkBanner(text) {
+  if (typeof document === 'undefined' || !document.body) return;
+  var old = document.getElementById('linkBanner');
+  if (old && old.parentNode) old.parentNode.removeChild(old);
+  var el = document.createElement('div');
+  el.id = 'linkBanner';
+  el.setAttribute('role', 'alert');
+  el.style.cssText = 'position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:93;' +
+    'font:400 16px/1.3 var(--font, monospace);color:#FFFFFF;background:#170D1F;' +
+    'border:3px solid #FFD84A;padding:16px 24px;max-width:90vw;text-align:center';
+  el.textContent = text;
+  document.body.appendChild(el);
+  setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 6000);
+}
+
 /* Direct scene link: ?encounter=rhythm[&song=N] opens that encounter on load (same reach as the console's reset command). */
 (function directEncounter() {
-  var m = /[?&]encounter=(bullet|dark|scal|polt|exo|draedon|rhythm|quiz|cart|mage)(?:&song=(\d))?(?:&|$)/.exec(location.search);
+  var m = /[?&]encounter=([a-z]+)(?:&song=(\d+))?(?:&|$)/.exec(location.search);
   if (!m) return;
   window.addEventListener('load', function () {
     setTimeout(function () {
+      var known = 'bullet dark scal polt exo draedon rhythm quiz cart mage'.split(' ');
+      if (known.indexOf(m[1]) < 0) { linkBanner('no such encounter: ' + m[1] + '. nothing opened.'); return; }
       var e = (window as any).NEU && (window as any).NEU[m[1]];
       /* e may still be the prelude stub (no cleared()), so rhythm.open clamps the encore itself */
+      if (m[1] === 'rhythm' && m[2] && e && e.cleared && (+m[2]) > (+e.cleared() || 0))
+        linkBanner('song ' + ((+m[2]) + 1) + ' is still locked. practice mode.');
       if (e && e.open) e.open(m[2] ? { song: +m[2], link: true } : undefined);
+      else linkBanner('no such encounter: ' + m[1] + '. nothing opened.');
     }, 300);
   });
 })();
 
 /* Direct room link: ?room=b2_blocks opens that walking room on load (LAN review of one scene). */
 (function directRoom() {
-  var m = /[?&]room=([a-z][a-z0-9]*_[a-z0-9_]+)(?:&|$)/.exec(location.search);
+  var m = /[?&]room=([a-z][a-z0-9_]*)(?:&|$)/.exec(location.search);
   var sp = /[?&]spawn=([a-z0-9_]+)(?:&|$)/.exec(location.search);
-  if (!m) return;
+  if (!m) {
+    var bad = /[?&]room=([^&]+)/.exec(location.search);
+    if (bad) window.addEventListener('load', function () { linkBanner('no such room: ' + bad[1] + '. nothing opened.'); });
+    return;
+  }
   window.addEventListener('load', function () {
     setTimeout(function () {
       var E = (window as any).NEU && (window as any).NEU.engine;
+      var rooms = null;
+      try { rooms = E && E.rooms; } catch (err) { rooms = null; }
+      if (E && Array.isArray(rooms) && rooms.indexOf(m[1]) < 0) { linkBanner('no such room: ' + m[1] + '. nothing opened.'); return; }
       if (E && E.enter) E.enter(m[1], sp ? sp[1] : undefined);
+      else linkBanner('no such room: ' + m[1] + '. nothing opened.');
     }, 300);
   });
 })();
