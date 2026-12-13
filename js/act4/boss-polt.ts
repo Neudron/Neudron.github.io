@@ -85,6 +85,7 @@
   function chip(k) { return dm.keyChip ? dm.keyChip(k) : '[' + String(k || 'z').toLowerCase() + ']'; }
   function failOffer() { return deathFirst && B.tier && B.tier !== 'bot' ? '<br>slower? ' + chip('z') + ' Bot &middot; Easy' : ''; }
   var paused = false;   /* Esc pause (the shared overlay panel): stepFn holds still */
+  var practice = false; /* P1-8 hub rematch: a practice win stamps nothing */
   var AX = 0, AY = 0, AW = 0, AH = 0;
   var px = 0, py = 0, keys: any = {}, hp = MAXHP, inv = 0;
   var bullets = [], hooks = [], legs = [];
@@ -653,6 +654,7 @@
   /* the one place a kill is recorded: the soul fight and the dungeon fight (dgn-polt.js) both end here, so
      polt_dead and tv_restored keep a single author. Idempotent: every effect is a flag or a one-shot. */
   function finish() {
+    if (practice) return;
     if (NEU.save) NEU.save.flag('polt_dead', 1);
     if (NEU.save) NEU.save.flag('tv_restored', 1);
     if (NEU.save) NEU.save.flush();   /* death save: sync, so a tab closed mid-beat keeps the kill */
@@ -671,7 +673,7 @@
     /* the shatter plays AFTER the save, so a tab closed mid-beat keeps
        the kill. Seen once, it is skippable. */
     var seen = !!(NEU.save && NEU.save.flagged && NEU.save.flagged('polt_shatter'));
-    if (NEU.save) NEU.save.flag('polt_shatter', 1);
+    if (!practice && NEU.save) NEU.save.flag('polt_shatter', 1);
     function after() {
       if (wrap.hidden) return;
       if (msg) {
@@ -1899,6 +1901,12 @@
       st.cardLayer.visible = false;
     }
 
+    if (B.showHitboxes) {   /* P1-8: shared F3 hitbox overlay */
+      lg.circle(px, py, PLAYER_R).stroke({ color: '#00FF00', width: 1 });
+      lg.circle(bx, by, 22).stroke({ color: '#FF4444', width: 1 });
+      if (clone) lg.circle(clone.x, clone.y, 22).stroke({ color: '#FF4444', width: 1 });
+      for (i = 0; i < bullets.length; i++) lg.circle(bullets[i].x, bullets[i].y, bullets[i].r).stroke({ color: '#00FF00', width: 1 });
+    }
     st.lineLayer.removeChildren().forEach(function (c) { c.destroy({ children: true, context: true }); });
     st.lineText.visible = false;
     if (line && !cardUp && nowMs - lineT < 5000) {
@@ -1931,6 +1939,7 @@
 
   addEventListener('keydown', function (e) {
     if (wrap.hidden) return;
+    if (e.key === 'F3') { if (B.f3) B.f3(e); return; }
     if (paused && ((NEU.menu && NEU.menu.active) || (NEU.settings && NEU.settings.open_))) return;   /* the pause panel owns the keys */
     if (e.key === 'Escape') {
       /* ESC opens the shared pause panel (CONTINUE / CONFIG / EXIT), like Scal's;
@@ -1987,14 +1996,15 @@
   addEventListener('blur', function () { keys = {}; dropAssistKeys(); if (running) pauseOpen(); });
   document.addEventListener('visibilitychange', function () { if (document.hidden && running) pauseOpen(); });
 
-  function open() {
+  function open(opts?) {
+    practice = !!(opts && opts.practice);
     wrap.hidden = false;
     NEU.activeMinigame = 'polt';        /* the room underneath must not move or take Escape */
     document.body.classList.add('is-playing');
     if (NEU.quest) NEU.quest.lock(true);
     if (msg) msg.hidden = true;
     layout();
-    B.open('polt'); MAXHP = B.playerHp(6); IFRAMES = B.iframes(dm.IFRAMES || 1.1);
+    B.open('polt'); if (practice && NEU.save && NEU.save.flag) NEU.save.flag('boss_entered', 0); MAXHP = B.playerHp(6); IFRAMES = B.iframes(dm.IFRAMES || 1.1);
     t = 0; lastHit = -1; hp = MAXHP; inv = 0; bullets = []; attackWarns.length = 0; attackFrameAcc = 0; keys = {}; dying = 0; release = 0; paused = false;
     autoN = 0; dropAssistKeys();
     moveIntent = null; bossHidden = false;
@@ -2083,7 +2093,7 @@
                get fx() { return NEU.poltFx ? NEU.poltFx.stats() : null; },
                get depth() { return { farWall: true, chains: true, aura: true }; },
                get running() { return running; },
-               get paused() { return paused; },
+               get paused() { return paused; }, get practice() { return practice; }, get hitboxes() { return B.showHitboxes; },
                get phase() { return phase; },
                get hp() { return bossHP; },
                get iframe() { return inv; },

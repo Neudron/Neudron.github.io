@@ -13,14 +13,27 @@
   var B = {
     /* one latch per open: NEU.diff owns the tier, this only says which
        fight is reading it and when the read ends. */
-    open: function (name) {
+    showHitboxes: false,   /* P1-8: the shared F3 overlay toggle (Scal/Polt/Exo/Draedon) */
+    f3: function (e) {
+      if (e && e.key === 'F3') { B.showHitboxes = !B.showHitboxes; return true; }
+      return false;
+    },
+    open: function (name, opts) {
       if (NEU.diff && NEU.diff.begin) NEU.diff.begin();
       cur = name || 'fight';
+      /* P1-14: boss-entered marker — a reload mid-fight reopens the
+         encounter intro (engine.reopenEntered). Practice writes nothing. */
+      if (!opts || !opts.practice) {
+        if (NEU.save && NEU.save.flag && 'scal polt exo draedon'.split(' ').indexOf(cur) >= 0)
+          NEU.save.flag('boss_entered', cur);
+      }
       if (NEU.settings && NEU.settings.debug) { NEU.settings.debug.log('fight', 'start ' + cur + ' (' + B.tier + ')'); NEU.settings.debug.transition('fight'); }
       return cur;
     },
     close: function (name) {
       var was = cur;
+      if (was && NEU.save && NEU.save.flag && NEU.save.flag('boss_entered') === was)
+        NEU.save.flag('boss_entered', 0);   /* P1-14: a clean exit/kill clears the marker */
       if (!name || name === cur) cur = null;
       if (was && NEU.settings && NEU.settings.debug) { NEU.settings.debug.log('fight', 'end ' + was); NEU.settings.debug.transition('fight'); }
     },

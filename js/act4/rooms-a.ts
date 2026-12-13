@@ -1391,8 +1391,27 @@
   });
 
   function enterArena(c) {
-    /* She is dead. The door stays a door, and nothing comes through it. */
-    if (c.flagged('scal_dead')) { c.say(['the door is open now. behind it there is a draft and a stage nobody is using.'], 'narr'); return; }
+    /* She is dead: the stage is empty, and it is now the practice hub (P1-8):
+       any cleared boss, any order, write-nothing. Unpicked, the old line. */
+    if (c.flagged('scal_dead')) {
+      var hub: any[] = [];
+      function hubAdd(label, flag, open) { if (c.flagged(flag) && NEU[open] && NEU[open].open) hub.push({ label: label, open: open }); }
+      hubAdd('scal — practice', 'scal_dead', 'scal');
+      hubAdd('polterghast — practice', 'polt_dead', 'polt');
+      hubAdd('exo mechs — practice', 'exo_won', 'exo');
+      hubAdd('draedon — practice', 'draedon_won', 'draedon');
+      if (NEU.engine && NEU.engine.choice && hub.length) {
+        var labels = hub.map(function (h) { return h.label; }).concat(['leave the stage empty']);
+        NEU.engine.choice({ prompt: '* the stage is empty. practice?', options: labels }, function (i) {
+          if (i < 0 || i >= hub.length) { c.say(['the door is open now. behind it there is a draft and a stage nobody is using.'], 'narr'); return; }
+          var mod = NEU[hub[i].open];
+          c.leave();
+          if (NEU.engineTrans && NEU.engineTrans.enterMode) NEU.engineTrans.enterMode('mode:boss', function () { mod.open({ practice: true }); }, { look: '#280204' });
+          else mod.open({ practice: true });
+        });
+      } else c.say(['the door is open now. behind it there is a draft and a stage nobody is using.'], 'narr');
+      return;
+    }
     if (NEU.scal && NEU.scal.open) {
       setTimeout(function () {
         /* Her face, her lines — then the fight the moment the box

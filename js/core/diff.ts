@@ -14,7 +14,8 @@
     bossHp:      [1, 1, 1, 1, 1.25, 1.5, 1.5],
     dmg:         [2, 1.25, 1, 1, 1, 1, 1],
     healCd:      [0.5, 0.75, 1, 1.25, 1.5, 2, 2],
-    heals:       [1, 1, 1, 1, 1, 1, 0]
+    heals:       [1, 1, 1, 1, 1, 1, 0],
+    platForgive: [1.6, 1.3, 1, 0.9, 0.8, 0.7, 0.6]   /* P1-36: plat coyote/buffer/hurt-inv scale; cel untouched */
   };
   function index() {
     var v = NEU.save && NEU.save.flag ? NEU.save.flag('opt_diff') : null;

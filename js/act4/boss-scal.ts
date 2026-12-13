@@ -138,7 +138,8 @@
     try { tier = NEU.boss && NEU.boss.tier ? NEU.boss.tier : (NEU.diff && NEU.diff.fid ? NEU.diff.fid() : ''); } catch (e) {}
     return (deathFirst && tier !== 'bot') ? '<br>slower? ' + chip('z') + ' Bot &middot; Easy' : '';
   }
-  var showHitboxes = false;  // F3 toggle
+  var showHitboxes = false;  // F3 toggle (shared state lives in NEU.boss, P1-8)
+  var practice = false;      /* P1-8 hub rematch: a practice win stamps nothing */
   /* Attack timers outlive the attack that scheduled them — a gigablast
      that is mid-spread when she phases out would keep dropping bullets
      into the wall interlude. Track them so a phase transition can kill
@@ -1628,13 +1629,13 @@
     clearSched();
     if (NEU.juice) { NEU.juice.hit('huge', { colour: '#FF6B4A' });
                      NEU.juice.burst(bx, by, 60, COL.brim, 260); }
-    if (NEU.save) { NEU.save.give('ashes'); NEU.save.flag('scal_dead', 1); NEU.save.flush(); }   /* death save: sync, so a tab closed mid-beat keeps the kill */
-    if (NEU.quest) { NEU.quest.mark('a4_scal'); NEU.quest.mark('a4_ashes'); }
+    if (!practice && NEU.save) { NEU.save.give('ashes'); NEU.save.flag('scal_dead', 1); NEU.save.flush(); }   /* death save: sync, so a tab closed mid-beat keeps the kill */
+    if (!practice && NEU.quest) { NEU.quest.mark('a4_scal'); NEU.quest.mark('a4_ashes'); }
     endPh();
     /* The shatter plays AFTER the save above, so a tab closed mid-beat
        keeps the kill. Seen once, it is skippable. */
     var seen = !!(NEU.save && NEU.save.flagged('scal_shatter'));
-    if (NEU.save) NEU.save.flag('scal_shatter', 1);
+    if (!practice && NEU.save) NEU.save.flag('scal_shatter', 1);
     function after() {
       if (!active) return;
       /* beat 1: a breath on the shattered frame, then her dialogue */
@@ -2479,7 +2480,7 @@
 
   addEventListener('keydown', function (e) {
     if (wrap.hidden || !NEU.scal.active || NEU.activeMinigame !== 'scal') return;
-    if (e.key === 'F3') { showHitboxes = !showHitboxes; return; }
+    if (e.key === 'F3') { if (B.f3 && B.f3(e)) showHitboxes = B.showHitboxes; return; }
     if (paused && ((NEU.menu && NEU.menu.active) || (NEU.settings && NEU.settings.open_))) return;   /* the pause panel owns the keys */
     if (e.key === 'Escape') {
       /* ESC opens the shared pause panel (CONTINUE / CONFIG / EXIT), like the rhythm game; the win and
@@ -2627,9 +2628,12 @@
   var keysOrig = null;
   /* the hint row, looked up once per open: the draw loop used to query it every frame */
   var keysHint = null;
-  function open() {
+  function open(opts?) {
+    practice = !!(opts && opts.practice);
     /* one tier latch for the whole fight; health and phase stay here */
     B.open('scal');
+    if (practice && NEU.save && NEU.save.flag) NEU.save.flag('boss_entered', 0);   /* practice writes no marker */
+    showHitboxes = !!(B && B.showHitboxes);
     MAXHP = B.withHeart(NEU.diff ? NEU.diff.fpick([16, 12, 8, 7, 6, 4, 1]) : 8);
     /* a retry starts from a clean attack machine: the last attempt's beam,
        warnings and flares must not draw through the intro. startLead()
@@ -2771,7 +2775,7 @@
     /* her sounds for other screens (the difficulty menu's cuts): the same
        pooled, loudness-matched clips, loaded on first use */
     sfx: function (n) { if (!SFX) preloadSfx(); sfxPlay(n); },
-               get running() { return running; }, get paused() { return paused; },
+               get running() { return running; }, get paused() { return paused; }, get practice() { return practice; }, get hitboxes() { return showHitboxes; },
                get active() { return active; },
                get hp() { return bossHP; },
                get php() { return hp; },

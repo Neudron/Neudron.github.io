@@ -2466,6 +2466,20 @@
   NEU.engine = {
     register: register, alias: alias, merge: merge, tileset: tileset, decor: decor, enter: enter, leave: leave, resume: resume, go: go,
     confirmExit: confirmExit, choice: choice,
+    /* P1-14: reload reopens the encounter intro. boss.ts stamps
+       boss_entered at fight open and clears it at close; consumed here
+       (act4.open calls it right after the saved room is entered). */
+    reopenEntered: function () {
+      if (!NEU.save || !NEU.save.flag || !NEU.save.flagged('boss_entered')) return false;
+      var name = NEU.save.flag('boss_entered');
+      var cleared = { scal: 'scal_dead', polt: 'polt_dead', exo: 'exo_won', draedon: 'draedon_won' };
+      if (!name || !cleared[name] || NEU.save.flagged(cleared[name])) { NEU.save.flag('boss_entered', 0); return false; }
+      var m = NEU[name];
+      if (!m || !m.open) { NEU.save.flag('boss_entered', 0); return false; }
+      NEU.save.flag('boss_entered', 0);   /* consumed: the reopen itself re-stamps via boss.open */
+      m.open();
+      return true;
+    },
     clearKeys: function () { keys = {}; if (physical) physical.heldKeys = {}; },
     partInfo: partInfo,
     where: function () { return room ? { room: currentArea || room.id, spawn: room.__spawn } : null; },

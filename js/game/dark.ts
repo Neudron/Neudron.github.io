@@ -189,6 +189,7 @@
      the corner rather than a drawing of one. */
   var mode = 'dark';
   var running = false, last = 0;
+  var paused = false;   /* P1-13: Esc/blur pause in the dark room (shared overlay panel) */
   var px = 420, py = 380, keys: any = {};
   var talks = 0, through = false, fixed = false;
   var found = false;
@@ -369,6 +370,7 @@
     if (!running) return;
     if (!NEU.kernel) raf = requestAnimationFrame(step);
     var dt = Math.min(0.033, (now - last) / 1000); last = now;
+    if (paused) return;   /* P1-13: frozen under the pause panel, no dt debt */
     if (NEU.juice && NEU.juice.frozen()) { draw(now); return; }
 
     var vx = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
@@ -981,9 +983,22 @@
     if (k === 'ArrowDown'  || k === 's' || k === 'S') return 'down';
     return null;
   }
+  function pauseOpen() {
+    if (!running || paused || mode !== 'dark') return;
+    paused = true; keys = {};
+    if (NEU.menu && NEU.menu.pause) NEU.menu.pause({ name: 'Dark Room', overlay: true, resume: pauseClose,
+      exit: function () { paused = false; close(); } });
+    else paused = false;
+  }
+  function pauseClose() { if (!paused) return; paused = false; last = performance.now(); }
   addEventListener('keydown', function (e) {
     if (wrap.hidden) return;
-    if (e.key === 'Escape') { close(); return; }
+    if (paused && ((NEU.menu && NEU.menu.active) || (NEU.settings && NEU.settings.open_))) return;   /* the pause panel owns the keys */
+    if (e.key === 'Escape') {
+      if (e.repeat) { e.preventDefault(); return; }   /* the leave dialog itself ignores a second open */
+      if (mode === 'dark' && NEU.menu && NEU.menu.pause) { e.preventDefault(); pauseOpen(); return; }
+      close(); return;
+    }
     if (e.key === 'z' || e.key === 'Z' || e.key === 'e' || e.key === 'E') { e.preventDefault(); interact(); return; }
     var n = name(e); if (n) { keys[n] = true; e.preventDefault(); }
   });
@@ -991,7 +1006,8 @@
     if (wrap.hidden) return;
     var n = name(e); if (n) keys[n] = false;
   });
-  addEventListener('blur', function () { keys = {}; });
+  addEventListener('blur', function () { keys = {}; pauseOpen(); });
+  document.addEventListener('visibilitychange', function () { if (document.hidden) pauseOpen(); });
 
   /* Out of the door and onto the page, still driving the character. */
   function toWalk() {
@@ -1042,6 +1058,7 @@
     if (NEU.gfx) NEU.gfx.release('dark');
     if (NEU.kernel && NEU.kernel.current() === 'dark') NEU.kernel.pop();
     if (endless && NEU.save) NEU.save.best('dark', walked / 8);
+    paused = false;
     running = false;
     endless = false;
     wrap.hidden = true;
@@ -1097,6 +1114,7 @@
     _at: function (x, y) { px = x; py = y; },   /* tests */
     _walk: function (m) { walked = m * 8; },    /* tests: endless metres */
     get running() { return running; },
+    get paused() { return paused; },
     get endless() { return endless; },
     get talks() { return talks; },
     get through() { return through; },

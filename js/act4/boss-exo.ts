@@ -40,6 +40,7 @@
   var compSummoned = false, finSummoned = false, overdriveOpen = false;
   var playerHp = 6, playerMax = 6, musicPhase = -1, kit = null, held = {}, god = false;
   var practice = false;   /* chain already cleared: re-entry is practice, writes nothing */
+  var paused = false;     /* P1-13: Esc/blur pause (shared overlay panel), like Scal/Polt */
   var gates = [], gateSeen = { a: 0, b: 0, c: 0 };
   var lastVuln = null, lastHud = null, hudTxt = '', capText = '', capT = 0;
   var state = {
@@ -332,6 +333,7 @@
   }
   function step(dt) {
     var n = 0;
+    if (paused) return;   /* P1-13: frozen under the pause panel, no dt debt */
     if (mode !== 'fight') return;
     if (!dt || dt < 0) return;
     if (dt > 2) dt = dt / 1000;
@@ -450,6 +452,12 @@
         }
         if (mechs.ares.alive) drawAres(paint, bodies.ares.x, bodies.ares.y);
         if (mechs.twins.alive) drawTwins(paint, bodies.twins.x, bodies.twins.y);
+        if (B.showHitboxes && paint.arc && paint.stroke) {   /* P1-8: shared F3 hitbox overlay */
+          var tg = targets(), ti;
+          paint.strokeStyle = '#00FF00'; paint.lineWidth = 1;
+          paint.beginPath(); paint.arc(F.x, F.y, 6, 0, 6.2832); paint.stroke();
+          for (ti = 0; ti < tg.length; ti++) { paint.beginPath(); paint.arc(tg[ti].x, tg[ti].y, tg[ti].r, 0, 6.2832); paint.stroke(); }
+        }
       });
       paint.flushBatch();
       if (NEU.danmaku && NEU.danmaku.soul && NEU.danmaku.soul.drawPixi) NEU.danmaku.soul.drawPixi(fore, F.x, F.y, false);
@@ -552,12 +560,27 @@
     }
     return k;
   }
+  function pauseOpen() {
+    if (wrap.hidden || paused || mode !== 'fight') return;
+    paused = true; held = {};
+    if (NEU.menu && NEU.menu.pause) NEU.menu.pause({ name: 'Exo Mechs', overlay: true, resume: pauseClose,
+      exit: function () { paused = false; close(); } });
+    else paused = false;
+  }
+  function pauseClose() { if (!paused) return; paused = false; acc = 0; }
   function onDown(e) {
     var k, dir;
     if (wrap.hidden) return;
+    if (B.f3 && B.f3(e)) return;
+    if (paused && ((NEU.menu && NEU.menu.active) || (NEU.settings && NEU.settings.open_))) return;   /* the pause panel owns the keys */
     k = routed(e);
     if (!k) return;
-    if (k === 'Escape') { if (NEU.engine && NEU.engine.confirmExit) NEU.engine.confirmExit('Exo Mechs', close); else close(); return; }
+    if (k === 'Escape') {
+      if (e.repeat || document.getElementById('confirmExit')) return;
+      if (mode === 'fight' && NEU.menu && NEU.menu.pause) { pauseOpen(); return; }
+      if (NEU.engine && NEU.engine.confirmExit) NEU.engine.confirmExit('Exo Mechs', close); else close();
+      return;
+    }
     if (mode === 'select') {
       if (k === '1' || k === '2' || k === '3') { pick(ORDER[Number(k) - 1]); return; }
       if (k === 'ArrowDown' || k === 's') { sel = (sel + 1) % 3; paintSel(); return; }
@@ -583,9 +606,10 @@
     if (dir) held[dir] = false;
     if (kit && kit.keyup) kit.keyup(k);
   }
-  function open() {
-    practice = !!(NEU.save && NEU.save.flagged && NEU.save.flagged('exo_won'));
-    B.open('exo');
+  function open(opts?) {
+    practice = !!((opts && opts.practice) || (NEU.save && NEU.save.flagged && NEU.save.flagged('exo_won')));
+    paused = false;
+    B.open('exo'); if (practice && NEU.save && NEU.save.flag) NEU.save.flag('boss_entered', 0);
     wrap.hidden = false;
     mode = 'select';
     held = {};
@@ -604,6 +628,7 @@
     publish();
   }
   function close() {
+    paused = false;
     B.close('exo');
     mode = 'select';
     if (NEU.kernel && NEU.kernel.current() === 'exo') NEU.kernel.pop();
@@ -627,6 +652,8 @@
   }
   addEventListener('keydown', onDown);
   addEventListener('keyup', onUp);
+  addEventListener('blur', function () { held = {}; if (mode === 'fight') pauseOpen(); });
+  document.addEventListener('visibilitychange', function () { if (document.hidden && mode === 'fight') pauseOpen(); });
   addEventListener('resize', function () { if (!wrap.hidden) layout(); });
 
   if (NEU.thanatosAtk) NEU.thanatosAtk.attach({
@@ -647,6 +674,7 @@
     step: step,
     damage: damage,
     hurtPlayer: hurtPlayer,
+    get paused() { return paused; }, get practice() { return practice; }, get hitboxes() { return B.showHitboxes; },
     god: function (on) { god = !!on; },
     state: state
   };

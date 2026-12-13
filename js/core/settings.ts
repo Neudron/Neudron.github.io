@@ -826,7 +826,7 @@
        opt_diff flag immediately; fights sample it on entry and retry.
        First in the pane: at 720p the rest scrolls, this one does not. */
     var diffRow = slider('settDiff', 'difficulty',
-        'tiers change boss fights only — plat and cel are untouched. takes effect on the next fight.',
+        'tiers change boss fights and plat forgiveness — cel is untouched. takes effect on the next fight.',
         function () { return NEU.diff ? NEU.diff.index() : 2; },
         function (v) {
           if (v === 0 && NEU.diff && NEU.diff.botUnlocked && !NEU.diff.botUnlocked()) {
