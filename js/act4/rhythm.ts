@@ -102,6 +102,14 @@
   ];
 
   var actx = null, masterGain = null, scoreCache = null;
+  /* Debugger hook: guarded, never a dependency. NEU.debugger is the API
+     being built in parallel; settings.debug is the one live today. */
+  function dbg(kind, msg, stack?) {
+    try {
+      var d: any = (NEU.debugger && NEU.debugger.log) ? NEU.debugger : (NEU.settings && NEU.settings.debug);
+      if (d && d.log) d.log(kind, msg, stack);
+    } catch (e) {}
+  }
   var running = false, round = 0, notes = [], lastSp = 0, lastJudgeSp = 0, phase = -1;
   var transportGen = 0, unlocked = false, heldSp = 0, resumePlayAt = -1;
   /* rate-aware clock: songPosAt(t) = songStart + (t - ctxStart) * rate; recent segments stay for delayed, stamped input */
@@ -175,6 +183,7 @@
     var v = 0.35 * rhythmLevel();
     if (muteSet === v) return;
     muteSet = v;
+    dbg('rhythm-gain', v.toFixed(3));
     masterGain.gain.setValueAtTime(v, actx.currentTime);
   }
   function audio() {

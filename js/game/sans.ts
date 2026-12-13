@@ -68,6 +68,14 @@
     return m * flagN('opt_sfx', 100) / 100;
   }
   function hush(kind) { return chanGain(kind || 'sfx') <= 0; }
+  /* Debugger hook: guarded, never a dependency. NEU.debugger is the API
+     being built in parallel; settings.debug is the one live today. */
+  function dbg(kind, msg, stack?) {
+    try {
+      var d: any = (NEU.debugger && NEU.debugger.log) ? NEU.debugger : (NEU.settings && NEU.settings.debug);
+      if (d && d.log) d.log(kind, msg, stack);
+    } catch (e) {}
+  }
   var chanNodes: any = {};
   function destFor(a, kind) {
     var key = kind === 'ui' ? 'ui' : 'sfx';
@@ -78,7 +86,9 @@
       n.connect(a.destination);
       chanNodes[key] = n;
     }
-    try { n.gain.value = chanGain(key); } catch (e) {}
+    var g = chanGain(key);
+    if (n._gain !== g) { dbg('sfx-gain', key + ' ' + (n._gain === undefined ? 'new' : n._gain) + ' -> ' + g); n._gain = g; }
+    try { n.gain.value = g; } catch (e) {}
     return n;
   }
   var CARRY   = matchMedia('(pointer: coarse)').matches;   // tap-to-carry
@@ -230,10 +240,14 @@
     for (var bi = 0; bi < 4; bi++) {
       var ba = new Audio('audio/txtsans.wav');
       ba.preload = 'none'; ba.volume = 0.32;
-      ba.addEventListener('error', function () { blipOk = false; });
+      ba.addEventListener('error', function () {
+        blipOk = false;
+        var m = 'blip sample failed: audio/txtsans.wav';
+        dbg('audio-sample', m, new Error(m).stack);
+      });
       blipPool.push(ba);
     }
-  } catch (e) { blipOk = false; }
+  } catch (e) { blipOk = false; dbg('audio-sample', 'blip pool failed: ' + (e && e.message), e && e.stack); }
 
   /* ── who is talking ─────────────────────────────────────────────
      snd_txtsans is HIS voice. Using it for the dog, for the narrator,
@@ -271,7 +285,7 @@
         a.playbackRate = 1 + (Math.random() * 0.1 - 0.05);
         a.volume = 0.32 * chanGain('sfx');
         var p = a.play();
-        if (p && p.catch) p.catch(synthBlip);
+        if (p && p.catch) p.catch(function (e) { dbg('audio-sample', 'blip play failed: ' + (e && e.message), e && e.stack); synthBlip(); });
         return;
       } catch (e) {}
     }
@@ -281,7 +295,7 @@
   function synthBlip() {
     try {
       actx = actx || new (window.AudioContext || window.webkitAudioContext)();
-      if (actx.state === 'suspended') actx.resume();
+      resumeCtx(actx);
       var o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime;
       o.type = 'square';
       o.frequency.setValueAtTime(420 + Math.random() * 90, t);
@@ -298,7 +312,7 @@
   function synthVoice(v) {
     try {
       actx = actx || new (window.AudioContext || window.webkitAudioContext)();
-      if (actx.state === 'suspended') actx.resume();
+      resumeCtx(actx);
       var o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime;
       var d = (Math.random() - 0.5) * v.jit;
       o.type = v.type;
@@ -335,8 +349,12 @@
     /* a "you nearly died" cue, deliberately 3 dB above the -19 LUFS target
        (-16 LUFS; the file measures -10.7 LUFS, ebur128, 2026-11-03) */
     tSample.volume = 0.5 * Math.pow(10, (-16 - -10.7) / 20);
-    tSample.addEventListener('error', function () { tSampleOk = false; });
-  } catch (e) { tSampleOk = false; }
+    tSample.addEventListener('error', function () {
+      tSampleOk = false;
+      var m = 'totem sample failed: ' + tSample.src;
+      dbg('audio-sample', m, new Error(m).stack);
+    });
+  } catch (e) { tSampleOk = false; dbg('audio-sample', 'totem pool failed: ' + (e && e.message), e && e.stack); }
 
   function totemSound() {
     if (hush('sfx')) return;
@@ -345,7 +363,7 @@
         tSample.currentTime = 0;
         tSample.volume = 0.5 * Math.pow(10, (-16 - -10.7) / 20) * chanGain('sfx');
         var p = tSample.play();
-        if (p && p.catch) p.catch(synthTotem);
+        if (p && p.catch) p.catch(function (e) { dbg('audio-sample', 'totem play failed: ' + (e && e.message), e && e.stack); synthTotem(); });
         return;
       } catch (e) {}
     }
@@ -355,7 +373,7 @@
   function synthTotem() {
     try {
       actx = actx || new (window.AudioContext || window.webkitAudioContext)();
-      if (actx.state === 'suspended') actx.resume();
+      resumeCtx(actx);
       var t = actx.currentTime;
       var out = actx.createGain();
       out.gain.setValueAtTime(0.0001, t);
@@ -397,9 +415,12 @@
     for (var i = 0; i < ch.length; i++) ch[i] = Math.random() * 2 - 1;
     return b;
   }
+  function resumeCtx(a) {
+    try { if (a.state === 'suspended') { dbg('audio-ctx', 'resume'); a.resume(); } } catch (e) {}
+  }
   function ctx() {
     actx = actx || new (window.AudioContext || window.webkitAudioContext)();
-    if (actx.state === 'suspended') actx.resume();
+    resumeCtx(actx);
     return actx;
   }
 
