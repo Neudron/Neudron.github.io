@@ -37,6 +37,8 @@ declare function spinnerMotion(e: any): void; // no definition in the repo: pre-
   var HB = { normal: [8, 11, -4, -11], duck: [8, 6, -4, -6], hurt: [8, 9, -4, -11], duckHurt: [8, 4, -4, -6] };
   var DONE = {};
   var FL = NEU.celFlags || {};   // rule-experiment toggles read as FL.name (scripts/cel/variants.mjs); none are live, keep it that way in play
+  function dbgCel(msg) { if (NEU.debugger && NEU.debugger.log) NEU.debugger.log('cel', msg); else if (NEU.settings && NEU.settings.debug && NEU.settings.debug.log) NEU.settings.debug.log('cel', msg); }
+  function celMapId(map, nm) { return typeof map === 'string' && map ? map : (nm && (nm.id || nm.name)) || '-'; }
 
   function sign(v) { return v > 0 ? 1 : v < 0 ? -1 : 0; }
   function roundEven(v) { var fl = Math.floor(v), d = v - fl; return d > 0.5 ? fl + 1 : d < 0.5 ? fl : (fl % 2 === 0 ? fl : fl + 1); }
@@ -347,6 +349,7 @@ declare function spinnerMotion(e: any): void; // no definition in the repo: pre-
     if (p.dead) return;
     p.dead = true; p.deadTimer = 0; p.sx = p.sy = 0; L.deaths++;
     if (L.log) L.log('death', L.frame, room.name, p.x, p.y);
+    dbgCel('death ' + room.name + ' deaths=' + L.deaths + ' frame=' + L.frame);
   }
   function startDash() {
     p.dashes = Math.max(0, p.dashes - 1); p.demoDashed = In.crouch.pressed(); In.dash.consume(); In.crouch.consume();
@@ -798,6 +801,7 @@ declare function spinnerMotion(e: any): void; // no definition in the repo: pre-
   function next(r, dx, dy) {
     var padX = dx * 4, padY = dy === 1 ? 12 : dy * 4, tx = p.x, ty = p.y;
     if (L.log) L.log('exit', L.frame, room.name, '->', r.name, p.x, p.y, p.sx, p.sy);
+    dbgCel('room-exit ' + room.name + ' -> ' + r.name + ' deaths=' + L.deaths + ' frame=' + L.frame);
     loadRoom(r);
     while (dx !== 0 && ty >= r.y + r.h) ty -= 1;
     while (!inBounds(r, tx, ty, padX, padY)) { tx += dx; ty += dy; }
@@ -818,6 +822,7 @@ declare function spinnerMotion(e: any): void; // no definition in the repo: pre-
       L.trans = null;
       p.wallSlideTimer = WallSlideTime; p.jumpGrace = 0; p.forceMoveXTimer = 0; refillDash(); refillStamina();
       if (L.log) L.log('enter', L.frame, room.name, p.x, p.y, p.sx, p.sy);
+      dbgCel('room-enter ' + room.name + ' deaths=' + L.deaths + ' frame=' + L.frame);
     }
   }
   function naiveTowards(tx, ty) {
@@ -999,6 +1004,7 @@ declare function spinnerMotion(e: any): void; // no definition in the repo: pre-
     var s = L.respawn || room.spawns[0];
     p = freshPlayer(s[0], s[1]); loadRoom(room); setDuck(false); setState(INTRORESPAWN); L.freeze = 0; DTN.count = 0; DTN.attacking = false;
     var t = camTargetAt(p.x, p.y); L.cam.x = t.x; L.cam.y = t.y;
+    dbgCel('respawn ' + room.name + ' deaths=' + L.deaths + ' frame=' + L.frame);
   }
 
   /* ---------- one Engine.Update ---------- */
@@ -1013,6 +1019,7 @@ declare function spinnerMotion(e: any): void; // no definition in the repo: pre-
   }
   function start(map, opts) {
     opts = opts || {};
+    if (M && p) dbgCel('close map=' + celMapId('', M) + ' room=' + (room && room.name) + ' deaths=' + L.deaths + ' frames=' + L.frame + ' done=' + L.done + ' tas=' + (L.log ? 'on' : 'off'));
     var nm = typeof map === 'string' ? NEU.celMaps[map] : map;
     if (nm !== M || !G) { M = nm; buildGrid(); }
     var r = null, i;
@@ -1029,6 +1036,7 @@ declare function spinnerMotion(e: any): void; // no definition in the repo: pre-
     p.wake = opts.wake || 0;
     setState(opts.intro === false ? NORMAL : M.intro === 'WakeUp' ? (p.wake > 0 ? INTROWAKEUP : NORMAL) : !/^WalkIn/.test(M.intro || 'WalkInRight') ? NORMAL : INTROWALK);
     for (i = 0; i < In.jump.nodes.length; i++) In.jump.down[In.jump.nodes[i]] = false;
+    dbgCel('open ' + (typeof map === 'string' ? 'route-entry ' : '') + 'map=' + celMapId(map, nm) + ' room=' + r.name + ' tas=' + (opts.log ? 'on' : 'off'));
     return api;
   }
   /* snapshot/restore for search tools: plain data only (coroutines are data, entity closures stay) */

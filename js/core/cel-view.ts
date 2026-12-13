@@ -6,6 +6,7 @@
   var NEU = window.NEU = window.NEU || {};
   var VW = 320, VH = 180, imgs = {}, imgSrc = new WeakMap(), subTexCache = new WeakMap(), buf = null, bx = null, out = null, ox = null, styleT = 0, host = false;
   var PH = { fg9: '#7a5230', bg1: '#2a2033' };
+  function dbgView(msg) { if (NEU.debugger && NEU.debugger.log) NEU.debugger.log('cel-view', msg); else if (NEU.settings && NEU.settings.debug && NEU.settings.debug.log) NEU.settings.debug.log('cel-view', msg); }
   function img(src) {
     if (!imgs[src]) { imgs[src] = new Image(); imgs[src].src = src; imgSrc.set(imgs[src], src); }
     return imgs[src].complete && imgs[src].naturalWidth ? imgs[src] : null;
@@ -16,6 +17,7 @@
     resize();
     window.removeEventListener('resize', resize);
     window.addEventListener('resize', resize);
+    dbgView('attach map=' + ((NEU.cel && NEU.cel.map && (NEU.cel.map.id || NEU.cel.map.name)) || '-') + ' room=' + ((NEU.cel && NEU.cel.room && NEU.cel.room.name) || '-'));
   }
   function resize() {
     /* integer scale in DEVICE px (engine rule): CSS-integer at fractional DPR made texels fractional device px */

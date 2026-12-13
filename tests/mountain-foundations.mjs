@@ -328,4 +328,94 @@ check('advanced room resets velocity and resource state after a death without a 
   assert.equal(p.replay(ADV, p.levels[ADV].recording).reached, true, 'room remains completable after a death');
 });
 
+
+check('cel debugger stub captures open/route/death/respawn/room/close/tas without changing sim', () => {
+  vm.runInContext(readSrc(path.join(root, 'js/core/cel.js'), 'utf8'), realm, { filename: 'js/core/cel.js' });
+  const cel = neu.cel;
+  assert.ok(cel, 'cel kernel registered');
+  const ev = [];
+  neu.debugger = { log: (k, m) => ev.push(k + ' ' + m) };
+  const row = 'x'.repeat(40);
+  const mkRoom = (name, x, ents) => ({ name, x, y: 0, w: 320, h: 184, fg: [...Array(22).fill('0'.repeat(40)), row], bg: [], ents: ents || [], trig: [], spawns: [[x + 16, 176]] });
+  const killMap = { id: 'dbgkill', rooms: [mkRoom('a', 0, [{ t: 'killbox', x: 8, y: 168, w: 24, h: 16 }]), mkRoom('b', 320)] };
+  neu.celMaps = { dbgkill: killMap };
+  cel.start('dbgkill', { intro: false });
+  assert.ok(ev.some(s => s === 'cel open route-entry map=dbgkill room=a tas=off'), ev.join('|'));
+  for (let n = 0; n < 90; n++) cel.step({});
+  assert.ok(ev.some(s => s.startsWith('cel death a deaths=1')), ev.join('|'));
+  assert.ok(ev.some(s => s.startsWith('cel respawn a deaths=1')), ev.join('|'));
+  const walkMap = { id: 'dbgwalk', rooms: [mkRoom('a', 0), mkRoom('b', 320)] };
+  neu.celMaps.dbgwalk = walkMap;
+  cel.start('dbgwalk', { intro: false, log: () => {} });
+  assert.ok(ev.some(s => s.startsWith('cel close map=dbgkill')), ev.join('|'));
+  assert.ok(ev.some(s => s === 'cel open route-entry map=dbgwalk room=a tas=on'), ev.join('|'));
+  cel.put({ x: 312, y: 176 });
+  for (let n = 0; n < 200 && !ev.some(s => s.startsWith('cel room-enter b')); n++) cel.step({ R: true });
+  assert.ok(ev.some(s => s.startsWith('cel room-exit a -> b')), ev.join('|'));
+  assert.ok(ev.some(s => s.startsWith('cel room-enter b')), ev.join('|'));
+  const scen = () => { cel.start('dbgwalk', { intro: false }); for (let n = 0; n < 120; n++) cel.step({ R: true }); return JSON.stringify(cel.snapshot()); };
+  const withStub = scen();
+  delete neu.debugger;
+  const withoutStub = scen();
+  assert.equal(withoutStub, withStub, 'debugger logging must not change the sim');
+});
+check('mountain replay emits tas on/off to the debugger stub', () => {
+  const ev = [];
+  neu.debugger = { log: (k, m) => ev.push(k + ' ' + m) };
+  const r = p.replay('mtest_easy', p.levels.mtest_easy.recording);
+  assert.ok(ev.some(s => s === 'cel tas replay on mtest_easy'), ev.join('|'));
+  assert.ok(ev.some(s => s.startsWith('cel tas replay off mtest_easy reached=')), ev.join('|'));
+  assert.equal(r.reached, true);
+});
+
+check('cel debugger stub captures open/route, room transition, death/respawn, close summary', () => {
+  vm.runInContext(readSrc(path.join(root, 'js/core/cel.js'), 'utf8'), realm, { filename: 'js/core/cel.js' });
+  const cel = neu.cel;
+  const floor = [...Array(22).fill(''), 'x'.repeat(40)];
+  const room = (name, x, ents) => ({ name, x, y: 0, w: 320, h: 184, fg: floor, bg: [], ents: ents || [], trig: [], spawns: [[x + 16, 168]] });
+  const mapWalk = { id: 'dbgwalk', rooms: [room('a', 0), room('b', 320)] };
+  const mapKill = { id: 'dbgkill', rooms: [room('a', 0, [{ t: 'killbox', x: 0, y: 168, w: 320, h: 8 }]), room('b', 320)] };
+  neu.celMaps = { dbgwalk: mapWalk, dbgkill: mapKill };
+  const ev = [];
+  neu.debugger = { log: (k, m) => ev.push(k + ' ' + m) };
+  cel.start('dbgwalk', { intro: false });
+  assert.ok(ev.some(e => e === 'cel open route-entry map=dbgwalk room=a tas=off'), 'route-entry open: ' + ev.join(' | '));
+  for (let n = 0; n < 600 && cel.room.name === 'a'; n++) cel.step({ R: true });
+  assert.ok(ev.some(e => e.startsWith('cel room-exit a -> b')), 'room-exit: ' + ev.join(' | '));
+  assert.ok(ev.some(e => e.startsWith('cel room-enter b')), 'room-enter: ' + ev.join(' | '));
+  cel.start('dbgkill', { intro: false, log: () => {} });
+  const tail = ev.slice(ev.findIndex(e => e.startsWith('cel open map=dbgkill')));
+  assert.ok(tail[0] && tail[0].startsWith('cel open map=dbgkill room=a tas=on'), 'tas on open: ' + tail.join(' | '));
+  for (let n = 0; n < 300 && !ev.some(e => e.startsWith('cel respawn')); n++) cel.step({});
+  assert.ok(ev.some(e => /^cel death a deaths=[1-9]/.test(e)), 'death count: ' + ev.join(' | '));
+  assert.ok(ev.some(e => /^cel respawn a deaths=[1-9]/.test(e)), 'respawn count: ' + ev.join(' | '));
+  cel.start('dbgwalk', { intro: false, room: 'b' });
+  const ci = ev.findIndex(e => e.startsWith('cel close map=dbgkill'));
+  assert.ok(ci >= 0 && /deaths=[1-9]/.test(ev[ci]) && /tas=on/.test(ev[ci]), 'close summary: ' + ev.join(' | '));
+  delete neu.debugger;
+});
+check('cel debugger logging does not change simulation state', () => {
+  const floor = [...Array(22).fill(''), 'x'.repeat(40)];
+  const mk = () => ({ id: 'dbgdet', rooms: [{ name: 'a', x: 0, y: 0, w: 320, h: 184, fg: floor, bg: [], ents: [], trig: [], spawns: [[16, 168]] }] });
+  const run = (withStub) => {
+    vm.runInContext(readSrc(path.join(root, 'js/core/cel.js'), 'utf8'), realm, { filename: 'js/core/cel.js' });
+    neu.celMaps = { dbgdet: mk() };
+    if (withStub) neu.debugger = { log() {} }; else delete neu.debugger;
+    const c = neu.cel;
+    c.start('dbgdet', { intro: false });
+    for (let n = 0; n < 240; n++) c.step(n < 120 ? { R: true } : {});
+    return JSON.stringify(c.snapshot());
+  };
+  assert.equal(run(true), run(false), 'snapshot identical with and without debugger stub');
+  delete neu.debugger;
+});
+check('mountain replay emits tas replay on/off to debugger stub', () => {
+  const ev = [];
+  neu.debugger = { log: (k, m) => ev.push(k + ' ' + m) };
+  const r = p.replay('mtest_easy', p.levels.mtest_easy.recording);
+  assert.ok(ev.some(e => e === 'cel tas replay on mtest_easy'), 'tas on: ' + ev.join(' | '));
+  assert.ok(ev.some(e => e.startsWith('cel tas replay off mtest_easy reached=' + r.reached + ' deaths=' + r.deaths + ' frames=' + r.frames)), 'tas off: ' + ev.join(' | '));
+  delete neu.debugger;
+});
+
 console.log('mountain foundation: ' + checks + ' checks passed; advanced room route, ablations and reset verified');
