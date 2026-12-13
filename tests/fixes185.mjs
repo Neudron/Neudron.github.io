@@ -33,7 +33,7 @@ const MODULES = [
 let pass = 0, fail = 0;
 const ok = (n, c) => { c ? (pass++, console.log('  ok   ' + n))
                          : (fail++, console.log('  FAIL ' + n)); };
-function boot(store, url) {
+function boot(store, url, modules) {
   const dom = new JSDOM(HTML, { pretendToBeVisual: true, url: url || 'https://www.neu.ac/', runScripts: 'outside-only' });
   const w = dom.window;
   w.document.querySelectorAll('noscript').forEach(n => n.remove());
@@ -70,7 +70,7 @@ function boot(store, url) {
   seedRandom(w, 185);
   if (store) for (const k of Object.keys(store)) w.localStorage.setItem(k, store[k]);
   installGfxStub(w);
-  for (const f of MODULES) {
+  for (const f of (modules || MODULES)) {
     const p = path.join(ROOT, 'js', f);
     if (!srcExists(p)) { console.log('  !! missing ' + f); continue; }
     try { w.eval(readSrc(p, 'utf8')); }
@@ -548,5 +548,68 @@ console.log('\n6. BOSS-FEEL P0: dash buffer, retry intro, death beat + offer, pa
   ok('seed=42: quiz initial deal identical over two boots', q1.length > 10 && q1 === q2);
 }
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
+console.log('\n5. sans/talk debugger logs: counts and ids only, never line text');
+{
+  const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+  const until = async (fn, ms = 5000) => { const t0 = Date.now(); while (!fn()) { if (Date.now() - t0 > ms) return false; await sleep(10); } return true; };
+  const logs = [], ever = [];
+  const NEU = boot(null, 'https://www.neu.ac/', ['game/sans.js']);
+  const w = NEU.__w, doc = w.document;
+  NEU.debugger = { log: (k, m) => { logs.push(k + ' ' + m); ever.push(k + ' ' + m); } };
+  const has = (s) => logs.some(l => l.indexOf(s) >= 0);
+  ok('sans-only boot defines NEU.talk/deathQuip', typeof NEU.talk === 'function' && !!(NEU.sans && typeof NEU.sans.deathQuip === 'function'));
+  const SECRET = 'SECRETLINE zzalpha zzbeta';
+  NEU.talk([SECRET, 'SECRETLINE zzgamma', 'SECRETLINE zzdelta'], 'narr');
+  ok('debugger: talk.open lines=3', has('talk.open lines=3'), logs.join('|'));
+  ok('setup: first line fully typed', await until(() => doc.getElementById('tboxTxt').textContent === SECRET));
+  NEU.talk.ff();
+  ok('debugger: seen-line skip counted idx=1/3', has('talk.skip skips=1 idx=1/3'), logs.join('|'));
+  NEU.talk.close();
+  ok('debugger: backlog dump on close lines=1', has('talk.backlog lines=1'), logs.join('|'));
+  ok('debugger: talk.close lines=3 on close()', has('talk.close lines=3'), logs.join('|'));
+  NEU.talk(['SECRETLINE zzone', 'SECRETLINE zztwo'], 'narr');
+  NEU.talk(['SECRETLINE zzthree'], 'narr');
+  ok('debugger: backlog dump on replace', logs.filter(l => l === 'talk.backlog lines=1').length >= 2, logs.join('|'));
+  ok('debugger: talk.open lines=1 on replace', has('talk.open lines=1'), logs.join('|'));
+  NEU.talk.holdStart();
+  ok('debugger: hold-X activation logged', await until(() => has('talk.holdx')), logs.join('|'));
+  NEU.talk.holdEnd();
+  NEU.talk.close();
+  NEU.talk(['SECRETLINE zzend'], 'narr');
+  ok('setup: end line fully typed', await until(() => doc.getElementById('tboxTxt').textContent === 'SECRETLINE zzend'));
+  NEU.talk.ff();
+  ok('debugger: natural talk.close lines=1', has('talk.close lines=1'), logs.join('|'));
+  logs.length = 0;
+  NEU.sans.deathQuip();
+  NEU.sans.deathQuip();
+  ok('debugger: death quips by id only', has('talk.deathquip id=0') && has('talk.deathquip id=1'), logs.join('|'));
+  NEU.talk.close();
+  logs.length = 0;
+  NEU.devSkip();
+  ok('debugger: kstate/sword.state transitions logged', await until(() => has('key.kstate') && has('sword.state')), logs.join('|'));
+  ok('debugger: sword.state -> broken', has('-> broken'), logs.join('|'));
+  doc.getElementById('sansBtn').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+  ok('debugger: idle rotation idx=0', has('talk.idle idx=0'), logs.join('|'));
+  class FakeGfx { clear(){return this} beginPath(){return this} circle(){return this} stroke(){return this} rect(){return this} fill(){return this} moveTo(){return this} lineTo(){return this} arc(){return this} closePath(){return this} }
+  const fakeStage = { removeChildren() {}, addChild(c) { c.parent = this; } };
+  NEU.pageGfx = () => ({ stage: () => fakeStage, render() {}, pixi: { Texture: class {}, CanvasSource: class {}, Sprite: class { constructor() { this.anchor = { set() {} }; this.position = { set() {} }; } }, Graphics: FakeGfx } });
+  const fxStage = { removeChildren() {}, addChild(c) { c.parent = this; } };
+  const Chain = class { clear() { return this; } beginPath() { return this; } circle() { return this; } stroke() { return this; } rect() { return this; } fill() { return this; } moveTo() { return this; } lineTo() { return this; } arc() { return this; } closePath() { return this; } };
+  NEU.pageGfx = {
+    stage: () => fxStage, render() {},
+    pixi: {
+      Texture: class {}, CanvasSource: class {},
+      Sprite: class { constructor() { this.anchor = { set() {} }; this.position = { set() {} }; } },
+      Graphics: Chain
+    }
+  };
+  doc.getElementById('keyObj').dispatchEvent(new w.MouseEvent('pointerdown', { bubbles: true, clientX: 10, clientY: 10 }));
+  ok('debugger: keyfx on when key held', await until(() => has('keyfx on')), logs.join('|'));
+  doc.body.classList.add('is-playing');
+  ok('debugger: keyfx off when scene mounted', await until(() => has('keyfx off')), logs.join('|'));
+  doc.body.classList.remove('is-playing');
+  const joined = ever.join('\n');
+  ok('debugger: no line text leaks', joined.indexOf('SECRETLINE') < 0 && joined.indexOf('zzalpha') < 0 && joined.indexOf('zzend') < 0, joined.slice(0, 400));
+}
 console.log(fail ? 'SOME FAIL' : 'ALL PASS');
 process.exit(fail ? 1 : 0);
