@@ -42,6 +42,10 @@
 
   var NEU = window.NEU = window.NEU || {};
   if (NEU.perf) return;
+  /* Debugger emits (parallel NEU.debugger API; settings.debug fallback). Guarded: absent/off = no-op, returns whether emitted. */
+  function dbgTarget() { try { var d = NEU.debugger || (NEU.settings && NEU.settings.debug); if (!d || typeof d.log !== 'function' || d.on === false) return null; return d; } catch (e) { return null; } }
+  function dbgLog(kind, msg) { var d = dbgTarget(); if (!d) return false; try { d.log(kind, msg); return true; } catch (e) { return false; } }
+  var rollupLast = 0, paceModeLogged = false, paceState = true;
 
   var TARGET = 1000 / 60;     /* 16.67 */
   var WARN   = 20;
@@ -95,6 +99,7 @@
   function adapt(now) {
     var dt = adaptPrev ? now - adaptPrev : 0;
     adaptPrev = now;
+    if (dt > 100 && dt <= 250) dbgLog('perf-hitch', 'hitch ' + dt.toFixed(1) + 'ms freeze>100ms scene=' + scene() + ' degrade=' + level);
     if (!adaptOn || !dt) return;
     if (dt > 250) { slow = good = 0; return; }
     if (dt > 28) { slow++; good = 0; }
@@ -105,16 +110,27 @@
     else if (good >= 300) nl = Math.max(0, level - 1);
     else return;
     slow = good = 0;
+    var lvlFrom = level;
     level = nl;
     if (NEU.juice && NEU.juice.setDegrade) NEU.juice.setDegrade(level);
+    else dbgLog('perf-degrade', 'degrade ' + lvlFrom + ' -> ' + level);
   }
   function paced(now) {
     if (now === pacedNow) return pacedOk;
     pacedNow = now;
     adapt(now);
-    if (now - pacedLast < PACE - SLACK) return (pacedOk = false);
-    pacedLast = now;
-    return (pacedOk = true);
+    var okNow = !(now - pacedLast < PACE - SLACK);
+    if (!okNow) pacedOk = false; else { pacedLast = now; pacedOk = true; }
+    /* Emit only: PACE cadence mode once, fps-cap (paced verdict) changes, 10s p95 rollup. */
+    var paceMode = PACE > 0 ? 'capped ' + PACE.toFixed(1) + 'ms' : 'uncapped display-cadence (dedupe only)';
+    if (!paceModeLogged && dbgLog('perf-pace', 'PACE cadence mode=' + paceMode + ' pace=' + PACE + 'ms fpsCap=' + (PACE > 0 ? (1000 / PACE).toFixed(0) : 'none'))) paceModeLogged = true;
+    if (okNow !== paceState) { paceState = okNow; dbgLog('perf-pace', 'fps cap change paced=' + okNow + ' mode=' + paceMode + ' pace=' + PACE + 'ms'); }
+    if (!rollupLast) rollupLast = now;
+    else if (now - rollupLast >= 10000 && dbgTarget()) {
+      var rs = stats();
+      if (rs.n && dbgLog('perf-rollup', 'p95 ' + rs.p95.toFixed(1) + 'ms p99 ' + rs.p99.toFixed(1) + 'ms p50 ' + rs.p50.toFixed(1) + 'ms mean ' + rs.mean.toFixed(1) + 'ms fps ' + Math.round(rs.fps) + ' n=' + rs.n + ' worst=' + rs.worst.toFixed(1) + 'ms scene=' + scene() + ' degrade=' + level)) rollupLast = now;
+    }
+    return pacedOk;
   }
 
   var times = [], head = 0, n = 0;
@@ -249,7 +265,7 @@
   NEU.perf = {
     start: start, stop: stop, toggle: function () { return running ? (stop(), false) : (start(), true); },
     stats: stats, line: line, work: work, workStats: workStats, WORK_TARGET: WORK_TARGET, scene: scene, paced: paced, PACE: PACE,
-    _pacedReset: function () { pacedLast = 0; pacedNow = -1; pacedOk = true; adaptPrev = 0; slow = good = 0; },
+    _pacedReset: function () { pacedLast = 0; pacedNow = -1; pacedOk = true; adaptPrev = 0; slow = good = 0; rollupLast = 0; paceModeLogged = false; paceState = true; },
     _adaptOn: function (on) { adaptOn = !!on; },
     get adaptLevel() { return level; },
     get running() { return running; },
