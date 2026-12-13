@@ -92,6 +92,25 @@
      shortcut: counters, not an EMA; revisit if flapping is seen. */
   var adaptOn = !/jsdom/i.test((window.navigator && navigator.userAgent) || '');
   var adaptPrev = 0, slow = 0, good = 0, level = 0;
+  var fxFloor = 0, lowEnd = false;   /* P1-23: effects row / software-GL preset floor */
+  function applyDegrade() { if (NEU.juice && NEU.juice.setDegrade) NEU.juice.setDegrade(Math.max(level, fxFloor)); }
+  function renderScale() {
+    if (!lowEnd && NEU.lowEnd) applyLowEnd();   /* gfx may flag software GL before perf loads */
+    var s = NEU.settings && NEU.settings.renderScaleSet ? NEU.settings.renderScale : 1;
+    if (lowEnd && !(NEU.settings && NEU.settings.renderScaleSet)) s = 0.75;
+    return Math.max(0.5, Math.min(1, +s || 1));
+  }
+  function applyLowEnd() { if (!lowEnd) { lowEnd = true; announceLowEnd(); } fxFloor = Math.max(fxFloor, 1); applyDegrade(); return true; }
+  function announceLowEnd() {
+    if (!document.body || document.getElementById('lowEndNotice')) return;
+    var el = document.createElement('div');
+    el.id = 'lowEndNotice'; el.setAttribute('role', 'status');
+    el.textContent = 'Low-end graphics detected: effects reduced and render scale 75% (Display settings).';
+    el.style.cssText = 'position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:99998;' +
+      'max-width:90vw;padding:8px 14px;background:#08080B;color:#EDE7DE;border:1px solid #8C2F4A;' +
+      'font:16px/1.4 monospace;pointer-events:none;text-align:center';
+    document.body.appendChild(el);
+  }
   function adapt(now) {
     var dt = adaptPrev ? now - adaptPrev : 0;
     adaptPrev = now;
@@ -106,7 +125,7 @@
     else return;
     slow = good = 0;
     level = nl;
-    if (NEU.juice && NEU.juice.setDegrade) NEU.juice.setDegrade(level);
+    applyDegrade();
   }
   function paced(now) {
     if (now === pacedNow) return pacedOk;
@@ -236,7 +255,7 @@
            'ms · p95 ' + s.p95.toFixed(1) + 'ms · p99 ' + s.p99.toFixed(1) + 'ms · worst ' + s.worst.toFixed(1) +
            'ms · ' + s.n + ' frames · ' + scene() + ' · ' + s.verdict +
            ' (budget ' + TARGET.toFixed(1) + '/' + WARN.toFixed(1) + '/' + FAIL.toFixed(1) + ')' +
-           ' · degrade ' + level +
+           ' · degrade ' + level + ' · fx ' + fxFloor + (lowEnd ? ' · low-end' : '') +
            (w.n ? ' · work p99 ' + w.p99.toFixed(1) + 'ms (target ' + WORK_TARGET + ')' : '');
   }
 
@@ -250,6 +269,11 @@
     start: start, stop: stop, toggle: function () { return running ? (stop(), false) : (start(), true); },
     stats: stats, line: line, work: work, workStats: workStats, WORK_TARGET: WORK_TARGET, scene: scene, paced: paced, PACE: PACE,
     _pacedReset: function () { pacedLast = 0; pacedNow = -1; pacedOk = true; adaptPrev = 0; slow = good = 0; },
+    setEffects: function (n) { fxFloor = Math.max(0, Math.min(2, Math.floor(+n) || 0)); applyDegrade(); return fxFloor; },
+    applyLowEnd: applyLowEnd,
+    renderScale: renderScale,
+    get fxFloor() { return fxFloor; },
+    get lowEnd() { return lowEnd; },
     _adaptOn: function (on) { adaptOn = !!on; },
     get adaptLevel() { return level; },
     get running() { return running; },

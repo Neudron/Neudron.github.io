@@ -25,7 +25,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..');
 const HTML = readSrc(path.join(ROOT, 'index.html'), 'utf8');
 const MODULES = [
-  'core/quest.js', 'core/save.js', 'core/keys.js', 'core/juice.js', 'core/danmaku.js',
+  'core/quest.js', 'core/save.js', 'core/keys.js', 'core/juice.js', 'core/perf.js', 'core/danmaku.js',
   'data/sheets.js', 'core/engine-look.js', 'core/engine-kinds.js', 'core/engine.js',
   'act4/act4.js', 'core/rand.js', 'act4/scal-attacks.js', 'act4/boss-scal.js', 'act4/scal-worm.js',
   'act4/scal-seekers.js', 'core/settings.js', 'core/keys.js'
@@ -326,7 +326,7 @@ console.log('\n4f. progress survives a reload: sans, console, broken hero key');
 console.log('\n4g. the combat view fills a zoomed-out (65 %) window');
 {
   const NEU = fresh(), S = NEU.scal;
-  ok('1969 x 1231 css px (65 % zoom) scales the fight to 1.75x', S.scaleFor(1969, 1231, 1) === 1.75);
+  ok('1969 x 1231 css px (65 % zoom) scales the fight to a whole 1x device px (P1-22 integer)', S.scaleFor(1969, 1231, 1) === 1);
   ok('a phone and a laptop keep 1x', S.scaleFor(390, 844, 1) === 1 && S.scaleFor(1280, 720, 1) === 1);
 }
 
@@ -546,6 +546,34 @@ console.log('\n6. BOSS-FEEL P0: dash buffer, retry intro, death beat + offer, pa
   const q1 = quizDeal('https://www.neu.ac/?seed=42');
   const q2 = quizDeal('https://www.neu.ac/?seed=42');
   ok('seed=42: quiz initial deal identical over two boots', q1.length > 10 && q1 === q2);
+}
+/* P1-22/P1-23: display width, integer boss scale, low-end preset. */
+{
+  const NEU = boot(null);
+  const w = NEU.__w;
+  ok('P1-22: displayMode defaults Locked', NEU.settings.displayMode === 'locked');
+  ok('P1-23: effects defaults full, render scale 100% unset', NEU.settings.effects === 'full' && NEU.settings.renderScale === 1 && !NEU.settings.renderScaleSet);
+  NEU.save.flag('opt_displayMode', 'wider');
+  ok('P1-22: Wider flag reads back', NEU.settings.displayMode === 'wider');
+  NEU.save.flag('opt_displayMode', 'locked');
+  Object.defineProperty(w, 'innerWidth', { value: 2560, configurable: true });
+  Object.defineProperty(w, 'innerHeight', { value: 1080, configurable: true });
+  const fr = NEU.engine.frame;
+  ok('P1-22: Locked caps 2560x1080 to a 1920-wide 16:9 frame', fr.locked === true && fr.w === 1920 && fr.h === 1080 && fr.insetX === 320);
+  w.matchMedia = () => ({ matches: true, addListener() {}, addEventListener() {} });
+  NEU.save.flag('opt_displayMode', 'wider');
+  const fr2 = NEU.engine.frame;
+  ok('P1-22: Wider on desktop fills 2560x1080', fr2.locked === false && fr2.w === 2560);
+  NEU.save.flag('opt_displayMode', 'locked');
+  const sf = NEU.scal.scaleFor;
+  const intCases = [[2560, 1080, 2], [1920, 1080, 1.25], [3440, 1440, 1], [1920, 1080, 2]];
+  ok('P1-22: boss scale is a whole device pixel', intCases.every(([vw, vh, d]) => { const v = sf(vw, vh, d); return Math.abs(v * Math.min(d, 2) - Math.round(v * Math.min(d, 2))) < 1e-9 && v >= 1; }));
+  ok('P1-23: low-end preset applies and announces', NEU.perf.applyLowEnd() === true && NEU.perf.lowEnd === true && NEU.perf.fxFloor >= 1 && NEU.juice.degrade >= 1 && !!w.document.getElementById('lowEndNotice'));
+  ok('P1-23: low-end render scale 75% when user unset', NEU.perf.renderScale() === 0.75);
+  NEU.save.flag('opt_renderScale', 100);
+  ok('P1-23: explicit render scale wins over low-end', NEU.perf.renderScale() === 1);
+  NEU.perf.setEffects(0);
+  ok('P1-23: effects row Full clears the floor', NEU.perf.fxFloor === 0);
 }
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 console.log(fail ? 'SOME FAIL' : 'ALL PASS');
