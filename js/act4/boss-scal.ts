@@ -676,10 +676,22 @@
     sfxPlay('giga-hit'); sfxPlay('maelstrom');
     phaseFlash();
   }
+  /* P2-3: the break's bomblets land on the music grid. music.ts schedules
+     16th steps of (60/bpm)/4 s; a beat is 4 steps. No phase API exists
+     (the audio clock and this fixed-step clock share none), so the beat
+     interval comes from the live track's bpm — the scal track's 148 when
+     music is down. */
+  function breakBeatSec() {
+    var m = NEU.music, bpm = 0;
+    try {
+      if (m && m.tracks) bpm = (m.track && m.tracks[m.track] && m.tracks[m.track].bpm) || (m.tracks.scal && m.tracks.scal.bpm) || 0;
+    } catch (e) {}
+    return 60 / (bpm || 148);
+  }
   function breakTick(dt) {
     breakT += dt;
     /* a bomblet every beat, ringed round where she stood */
-    var beat = Math.floor(breakT / 0.38);
+    var beat = Math.floor(breakT / breakBeatSec());
     if (beat !== breakBeat) {
       breakBeat = beat;
       var a = beat * 2.4;
@@ -2852,6 +2864,7 @@
   });
 
   NEU.scal = { open: open, close: close, TUNE: TUNE,
+    gridBeat: function () { return breakBeatSec(); },   /* P2-3 test hook */
     /* her sounds for other screens (the difficulty menu's cuts): the same
        pooled, loudness-matched clips, loaded on first use */
     sfx: function (n) { if (!SFX) preloadSfx(); sfxPlay(n); },
