@@ -109,6 +109,36 @@
     else if (window.console) console.warn('[save] ' + msg);
   }
 
+  /* Optional debug hooks: the debugger is a separate module, so every
+     call is guarded and none may change save behaviour. Counts and keys
+     only here: a flag can hold a secret and its value never leaves. */
+  function dbg(kind, msg) {
+    try { if (NEU.debugger && NEU.debugger.log) NEU.debugger.log(kind, msg); } catch (e) {}
+  }
+  function dbgTransition(why) {
+    try { if (NEU.debugger && NEU.debugger.transition) NEU.debugger.transition(why); } catch (e) {}
+  }
+  function flagCount(f) {
+    var n = 0, k;
+    for (k in f) if (Object.prototype.hasOwnProperty.call(f, k)) n++;
+    return n;
+  }
+  /* How many room/spawn/equip fields normalise() had to repair. */
+  function validationDetail(raw, out) {
+    var s = raw && typeof raw === 'object' ? raw : {}, d = { room: 0, spawn: 0, equip: 0 }, eq = s.equip && typeof s.equip === 'object' ? s.equip : {}, slot;
+    if (s.room !== out.room) d.room++;
+    if (s.spawn !== out.spawn) d.spawn++;
+    for (slot in DEFAULT_EQUIP) if (eq[slot] !== out.equip[slot]) d.equip++;
+    return d;
+  }
+  function snapLite(s) {
+    return { room: s && s.room, spawn: s && s.spawn, equip: s && s.equip && typeof s.equip === 'object' ? Object.assign({}, s.equip) : s && s.equip };
+  }
+  function validationChanges(raw, out) {
+    var d = validationDetail(raw, out);
+    return 'validationChanges=' + (d.room + d.spawn + d.equip) + ' room=' + d.room + ' spawn=' + d.spawn + ' equip=' + d.equip;
+  }
+
   /* ── migration ──────────────────────────────────────────────────
      Runs oldest-first so a v1 file can climb to v3 through every step
      rather than needing an N×N table of direct conversions. */
@@ -201,17 +231,22 @@
          my file go", the answer is a key away. */
       /* A second corrupt save gets its own key, so the first copy stays. */
       try { st.setItem(st.getItem(BAD) === null ? BAD : BAD + '.' + Date.now(), raw); st.removeItem(KEY); } catch (e2) {}
+      dbg('save', 'read: corrupt file quarantined');
       try {
         var backup = JSON.parse(st.getItem(BAK));
         if (validVersion(backup)) {
           warn('your save file was unreadable. the last good copy was restored.');
+          dbg('save', 'read: backup restored');
           return normalise(migrate(backup));
         }
       } catch (e3) {}
       warn("your save file was unreadable. starting fresh.");
+      dbg('save', 'read: corrupt file, no backup');
       return null;
     }
-    return normalise(migrate(s));
+    var migrated = migrate(s), before = snapLite(migrated), out = normalise(migrated);
+    dbg('save', 'read v' + s.v + '->v' + out.v + ' ' + validationChanges(before, out) + ' flags=' + flagCount(out.flags) + ' items=' + out.items.length);
+    return out;
   }
 
   /* ── write ──────────────────────────────────────────────────────*/
@@ -226,7 +261,7 @@
        dropped the change for good when the stamp check aborted or the
        store was unreachable, so no later flush (pagehide included) retried. */
     var st = store();
-    if (!st) { ok = false; return; }
+    if (!st) { ok = false; dbg('save', 'flush skipped: storage unavailable'); return; }
     /* Another tab saved after this one loaded, so its file is newer than
        our copy. Writing ours would silently throw its progress away. */
     var previous = null, prevValid = false;
@@ -244,6 +279,8 @@
       }
       if (theirStamp > (mem.stamp || 0)) {
         warn('this game is open in another tab, which has newer progress. reload to save here.');
+        dbg('save', 'flush blocked: newer save in another tab');
+        dbgTransition('save-stale-tab');
         return;
       }
     } catch (e0) {}
@@ -260,11 +297,15 @@
       lastRaw = raw; lastRawValid = validVersion(mem); lastStamp = mem.stamp;
       ok = true;
       if (NEU.settings && NEU.settings.debug) NEU.settings.debug.log('save', 'flush ok ' + JSON.stringify(mem).length + 'B room=' + (mem.room || '-'));
+      dbg('save', 'flush ok ' + raw.length + 'B flags=' + flagCount(mem.flags) + ' items=' + mem.items.length + ' stamp=' + mem.stamp);
+      dbgTransition('save-flush');
     } catch (e) {
       ok = false;
       dirty = true;   // keep the change: the next flush retries it
       warn("couldn't save — storage is full or blocked. this session still works.");
       if (NEU.settings && NEU.settings.debug) NEU.settings.debug.log('save', 'flush FAILED ' + (e && e.message), e && e.stack);
+      dbg('save', 'flush FAILED ' + (e && e.message));
+      dbgTransition('save-flush-failed');
     }
   }
 
@@ -309,7 +350,8 @@
   }
 
   function restoreSnapshot(s) {
-    var data = normalise(migrate(s));
+    var mig = migrate(s), before = snapLite(mig), data = normalise(mig);
+    dbg('save', 'restore ' + validationChanges(before, data));
     /* A deliberate load replaces the current file, including an older slot. */
     var stored;
     try { stored = JSON.parse(store().getItem(KEY)); } catch (e) {}
@@ -333,30 +375,39 @@
         total: prog ? prog.total : 0, pct: prog ? prog.pct : 0,
         diff: NEU.diff ? NEU.diff.name() : 'Medium',
         t_play: NEU.save.playtime(), saved: Date.now() };
+      dbg('save', 'slot ' + n + ' saved pct=' + meta.pct + ' done=' + meta.done + '/' + meta.total);
       try { store().setItem(key, JSON.stringify({ v: VERSION, data: mem, meta: meta })); }
-      catch (e) { warn("couldn't save this slot. storage is full or blocked."); return false; }
+      catch (e) { dbg('save', 'slot ' + n + ' save FAILED'); warn("couldn't save this slot. storage is full or blocked."); return false; }
       return true;
     },
     loadSlot: function (n) {
       if (!slotKey(n)) return false;
       var s = slot(n, true);
-      if (!s.data) return false;
+      if (!s.data) { dbg('save', 'slot ' + n + ' load rejected'); return false; }
+      dbg('save', 'slot ' + n + ' loaded');
       restoreSnapshot(s.data);
+      dbgTransition('save-slot-load');
       return true;
     },
     deleteSlot: function (n) {
       if (!slotKey(n)) return false;
-      try { store().removeItem(slotKey(n)); return true; } catch (e) { return false; }
+      try { store().removeItem(slotKey(n)); dbg('save', 'slot ' + n + ' deleted'); return true; } catch (e) { return false; }
     },
-    exportJSON: function () { NEU.save.capture(); return NEU.save.serialise(); },
+    exportJSON: function () {
+      NEU.save.capture();
+      var text = NEU.save.serialise();
+      dbg('save', 'export items=' + mem.items.length + ' flags=' + flagCount(mem.flags) + ' counts=' + Object.keys(mem.counts).length + ' bytes=' + text.length);
+      return text;
+    },
     importJSON: function (text) {
-      if (typeof text !== 'string' || text.length > 262144) return { ok: false, why: 'invalid file size' };
+      if (typeof text !== 'string' || text.length > 262144) { dbg('save', 'import rejected: invalid file size'); return { ok: false, why: 'invalid file size' }; }
       var s;
       try {
         s = JSON.parse(text, function (k, value) { return k === '__proto__' ? undefined : value; });
-      } catch (e) { return { ok: false, why: 'unreadable JSON' }; }
-      if (!validVersion(s)) return { ok: false, why: s && s.v > VERSION ? 'newer save version' : 'invalid save version' };
+      } catch (e) { dbg('save', 'import rejected: unreadable JSON'); return { ok: false, why: 'unreadable JSON' }; }
+      if (!validVersion(s)) { dbg('save', 'import rejected: ' + (s && s.v > VERSION ? 'newer save version' : 'invalid save version')); return { ok: false, why: s && s.v > VERSION ? 'newer save version' : 'invalid save version' }; }
       restoreSnapshot(s);
+      dbg('save', 'import ok items=' + mem.items.length + ' flags=' + flagCount(mem.flags) + ' counts=' + Object.keys(mem.counts).length + ' droppedItems=' + Math.max(0, (Array.isArray(s.items) ? s.items.length : 0) - mem.items.length) + ' droppedFlags=' + Math.max(0, flagCount(s.flags) - flagCount(mem.flags)));
       return { ok: true, why: '' };
     },
     newGame: function () {
@@ -368,7 +419,10 @@
         if (k.indexOf('opt_') === 0 || k === 'bossIndicators') next.flags[k] = mem.flags[k];
       });
       if ('bossIndicators' in mem.flags) next.flags['bossIndicators'] = mem.flags['bossIndicators'];   /* the one option not named opt_ (settings K_BOSSIND) */
-      return NEU.save.apply(next);
+      dbg('save', 'newGame');
+      var fresh = NEU.save.apply(next);
+      dbgTransition('save-new-game');
+      return fresh;
     },
     playtime: function () { return Math.max(0, (Number(mem.flags.t_play) || 0) + playPending); },
     sessionPlaytime: function () { return Math.max(0, sessSec); },
@@ -383,6 +437,7 @@
         if (w) { mem.room = w.room; mem.spawn = w.spawn; }
       }
       foldPlay();
+      dbg('save', 'capture room=' + (mem.room || '-') + ' items=' + mem.items.length + ' flags=' + flagCount(mem.flags));
       write();
       return mem;
     },
@@ -475,11 +530,14 @@
 
     /* Apply a loaded file to the live game. */
     apply: function (s) {
-      mem = normalise(s); playPending = 0;
+      var before = snapLite(s), next = normalise(s), changed = validationChanges(before, next);
+      mem = next; playPending = 0;
       if (NEU.quest && NEU.quest.restore) NEU.quest.restore(mem.quest);
       if (NEU.settings && NEU.settings.apply) NEU.settings.apply();
       write(true);
       if (NEU.settings && NEU.settings.debug) { NEU.settings.debug.log('save', 'apply v' + mem.v + ' room=' + (mem.room || '-')); NEU.settings.debug.transition('save'); }
+      dbg('save', 'apply v' + mem.v + ' ' + changed + ' items=' + mem.items.length + ' flags=' + flagCount(mem.flags));
+      dbgTransition('save-apply');
       return mem;
     },
 
@@ -491,6 +549,8 @@
       try { if (st) { st.removeItem(KEY); st.removeItem(BAK); } } catch (e) {}   /* a stale backup would resurrect the wiped save after one corrupt write */
       if (NEU.quest && NEU.quest.reset) NEU.quest.reset();
       if (NEU.settings && NEU.settings.apply) NEU.settings.apply();
+      dbg('save', 'wipe');
+      dbgTransition('save-wipe');
       return mem;
     },
 
@@ -498,8 +558,8 @@
     serialise: function () { foldPlay(); return JSON.stringify(mem); },
     deserialise: function (json) {
       var s;
-      try { s = JSON.parse(json); } catch (e) { if (NEU.settings && NEU.settings.debug) NEU.settings.debug.log('save', 'deserialise failed', e && e.stack); return null; }
-      if (!validVersion(s)) { if (NEU.settings && NEU.settings.debug) NEU.settings.debug.log('save', 'deserialise rejected: invalid version'); return null; }
+      try { s = JSON.parse(json); } catch (e) { dbg('save', 'deserialise failed'); if (NEU.settings && NEU.settings.debug) NEU.settings.debug.log('save', 'deserialise failed', e && e.stack); return null; }
+      if (!validVersion(s)) { dbg('save', 'deserialise rejected: invalid version'); if (NEU.settings && NEU.settings.debug) NEU.settings.debug.log('save', 'deserialise rejected: invalid version'); return null; }
       return NEU.save.apply(migrate(s));
     },
 

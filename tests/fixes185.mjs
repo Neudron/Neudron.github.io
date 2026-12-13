@@ -435,6 +435,37 @@ console.log('\n4i. corrupt, future and pre-v4 saves: migrate without crashing, q
   ok('the aborted change retries on the next flush without needing a new write', !!(kk.flags && kk.flags.probe_abort === 1));
 }
 
+console.log('\n4j. the debugger sees save events, counts only');
+{
+  const J = o => JSON.stringify(o);
+  const KEY = 'neu.save.v1';
+  const base4 = (over = {}) => Object.assign({ v: 4, act: 3, room: 'e_home', spawn: 'bed', flags: {}, items: [], coins: 0, counts: {}, equip: { melee: 'blade', ranged: 'soulfire', spell1: 'brimstone', spell2: 'soulshield' }, quest: { done: {}, counts: {} }, quiz: null, best: {}, stamp: 1000 }, over);
+  const A = boot({ [KEY]: J(base4({ flags: { secret_token: 'hunter2' }, items: ['bread'] })) });
+  const logs = [], trans = [];
+  A.debugger = { log: (k, m) => logs.push(k + ' ' + m), transition: w => trans.push(w) };
+  A.save.flag('secret_token', 'hunter2');
+  A.save.flush();
+  A.save.capture();
+  const imp = A.save.importJSON(J(base4({ flags: { another_secret: 'abc123' }, items: ['bread', 'dust'], equip: { melee: 'blade' } })));
+  A.save.exportJSON();
+  A.save.newGame();
+  A.save.saveSlot(1);
+  A.save.loadSlot(1);
+  ok('save events reach NEU.debugger.log', imp.ok && logs.length > 0 && logs.every(l => l.indexOf('save ') === 0));
+  ok('flush, apply and slot load emit transitions', ['save-flush', 'save-apply', 'save-slot-load'].every(t => trans.indexOf(t) >= 0));
+  ok('logs carry counts, never flag values', logs.some(l => /flags=\d+/.test(l)) && !logs.join(' ').includes('hunter2') && !logs.join(' ').includes('abc123'));
+  ok('import validation reports changed room/spawn/equip counts', logs.some(l => /validationChanges=\d+ room=\d+ spawn=\d+ equip=\d+/.test(l)));
+  ok('equip repairs count each missing slot', logs.some(l => /equip=[1-9]/.test(l)));
+  A.debugger = { log: () => { throw new Error('boom'); }, transition: () => { throw new Error('boom'); } };
+  ok('a throwing debugger never breaks the save', (A.save.flag('probe_throw', 1), A.save.flush(), A.save.data.flags.probe_throw === 1));
+  A.debugger = { log: (k, m) => logs.push(k + ' ' + m), transition: w => trans.push(w) };
+  ok('import logs dropped item/flag counts, not contents', logs.some(l => /droppedItems=\d+ droppedFlags=\d+/.test(l)));
+  ok('slot save stamps the completion percentage', logs.some(l => /pct=\d+/.test(l)));
+  A.__w.localStorage.setItem(KEY, J(base4({ stamp: A.save.data.stamp + 100000 })));
+  A.save.flag('probe', 1); A.save.flush();
+  ok('the stale-tab block is a transition, not an overwrite', trans.indexOf('save-stale-tab') >= 0);
+}
+
 console.log('\n5. fast darts cannot step over the soul');
 {
   const NEU = fresh(), S = NEU.scal;
