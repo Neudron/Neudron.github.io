@@ -50,6 +50,19 @@
   var tally = document.getElementById('questTally');
   var toggle= document.getElementById('questToggle');
 
+  /* Debugger emit: prefer the parallel NEU.debugger.log, fall back to
+     the current settings ring. Ids and counts only, never step text. */
+  function dbg(msg) {
+    try {
+      var d: any = (NEU as any).debugger;
+      if (d && d.log) { d.log('quest', msg); return; }
+      if (NEU.settings && NEU.settings.debug && NEU.settings.debug.log) NEU.settings.debug.log('quest', msg);
+    } catch (e) {}
+  }
+  function kindOf(st) { return st && (st as any).kind === 'side' ? 'side' : 'main'; }
+  var lastTally = null;
+  var lastTabHidden = false;
+
   function total() { return STEPS.length; }
   function completed() {
     var n = 0;
@@ -120,7 +133,10 @@
         if ((STEPS[ti] as any).kind === 'side') { stt++; if (done[STEPS[ti].id]) sd++; }
         else { mt++; if (done[STEPS[ti].id]) md++; }
       }
-      tally.textContent = stt ? md + '/' + mt + ' main \u00b7 ' + sd + '/' + stt + ' side' : completed() + '/' + total();
+      var tallyTxt = stt ? md + '/' + mt + ' main \u00b7 ' + sd + '/' + stt + ' side' : completed() + '/' + total();
+      tally.textContent = tallyTxt;
+      if (lastTally !== null && tallyTxt !== lastTally) dbg('tally ' + tallyTxt);
+      lastTally = tallyTxt;
     }
   }
 
@@ -154,7 +170,8 @@
   }
 
   var toastTimer = null;
-  function toastDone(text) {
+  function toastDone(text, id) {
+    dbg('toast ' + (id || '-'));
     if (!document.body) return;
     var el = document.getElementById('questToast');
     if (!el) {
@@ -170,8 +187,8 @@
     if (toastTimer) clearTimeout(toastTimer);
     toastTimer = setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 3000);
   }
-  function toastIfClosed(text) {
-    if (panel && !panel.classList.contains('is-open')) toastDone(text);
+  function toastIfClosed(text, id) {
+    if (panel && !panel.classList.contains('is-open')) toastDone(text, id);
   }
 
   function flash() {
@@ -191,10 +208,10 @@
       var st = null;
       for (var i = 0; i < STEPS.length; i++) if (STEPS[i].id === id) st = STEPS[i];
       done[id] = true;
-      if (NEU.settings && NEU.settings.debug) NEU.settings.debug.log('quest', 'mark ' + id);
+      dbg('mark ' + id + ' ' + kindOf(st));
       if (st && st.count) counts[id] = st.count;
       render();
-      if (panel && panel.classList.contains('is-open')) flash(); else toastIfClosed(st ? st.text : id);
+      if (panel && panel.classList.contains('is-open')) flash(); else toastIfClosed(st ? st.text : id, id);
       if (NEU.save && NEU.save.capture) NEU.save.capture();
     },
     bump: function (id, to) {
@@ -202,8 +219,8 @@
       for (var i = 0; i < STEPS.length; i++) if (STEPS[i].id === id) s = STEPS[i];
       if (!s || done[id]) return;
       counts[id] = Math.max(counts[id] || 0, to);
-      if (NEU.settings && NEU.settings.debug) NEU.settings.debug.log('quest', 'bump ' + id + ' -> ' + counts[id]);
-      if (counts[id] >= (s.count || 1)) { done[id] = true; if (panel && panel.classList.contains('is-open')) flash(); else toastIfClosed(s.text); }
+      dbg('bump ' + id + ' ' + kindOf(s) + ' ' + counts[id] + '/' + (s.count || 1));
+      if (counts[id] >= (s.count || 1)) { done[id] = true; if (panel && panel.classList.contains('is-open')) flash(); else toastIfClosed(s.text, id); }
       render();
       if (NEU.save && NEU.save.capture) NEU.save.capture();
     },
@@ -227,11 +244,12 @@
     /* The first open step after the last completed one: the "what next"
        that the wake cue names. Falls back to the first open step at all. */
     nextText: function () {
-      var last = -1, i;
+      var last = -1, i, hit = null;
       for (i = 0; i < STEPS.length; i++) if (done[STEPS[i].id] && (STEPS[i] as any).kind !== 'side') last = i;
-      for (i = last + 1; i < STEPS.length; i++) if (!done[STEPS[i].id] && (STEPS[i] as any).kind !== 'side') return STEPS[i].text;
-      for (i = 0; i < STEPS.length; i++) if (!done[STEPS[i].id] && (STEPS[i] as any).kind !== 'side') return STEPS[i].text;
-      return null;
+      for (i = last + 1; i < STEPS.length; i++) if (!done[STEPS[i].id] && (STEPS[i] as any).kind !== 'side') { hit = STEPS[i]; break; }
+      if (!hit) for (i = 0; i < STEPS.length; i++) if (!done[STEPS[i].id] && (STEPS[i] as any).kind !== 'side') { hit = STEPS[i]; break; }
+      dbg('nextText ' + (hit ? hit.id + ' main' : '-'));
+      return hit ? hit.text : null;
     },
 
     /* Later acts register their own steps rather than this file
@@ -250,13 +268,17 @@
     },
     open: function () {
       if (locked || !panel) return;
+      var wasOpen = panel.classList.contains('is-open');
       render();
       panel.classList.add('is-open');
+      if (!wasOpen) dbg('panel open');
       if (toggle) toggle.setAttribute('aria-expanded', 'true');
     },
     hide: function () {
       if (!panel) return;
+      var wasOpen = panel.classList.contains('is-open');
       panel.classList.remove('is-open');
+      if (wasOpen) dbg('panel close');
       if (toggle) toggle.setAttribute('aria-expanded', 'false');
     },
     /* Sequences call lock(true) on entry and lock(false) on exit. It
@@ -265,8 +287,15 @@
        the whole screen while they run. */
     lock: function (on) {
       locked = !!on;
+      var wasOpen = panel && panel.classList.contains('is-open');
       if (panel) panel.classList.remove('is-open');
-      if (toggle) { toggle.hidden = !!on; toggle.setAttribute('aria-expanded', 'false'); }
+      if (wasOpen) dbg('panel close');
+      if (toggle) {
+        toggle.hidden = !!on; toggle.setAttribute('aria-expanded', 'false');
+        var nowHidden: any = !!toggle.hidden;
+        if (nowHidden !== lastTabHidden) dbg('tab ' + (nowHidden ? 'hidden' : 'shown'));
+        lastTabHidden = nowHidden;
+      }
     },
     /* Un-tick a set of steps so a repeatable loop can be replayed
        honestly. Distinct from reset(), which wipes everything — here
