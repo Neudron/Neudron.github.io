@@ -137,6 +137,17 @@
   var dying = 0;
   /* C5 death beat + P0-12 intro retry + P0-3 fail offer (session-scoped) */
   var deathSeen = false, deathFirst = false, deathBufRetry = false, enteredOnce = false, introDur = TUNE.intro;
+  /* P1-2 records: every real hit funnels through hitPlayer(); the attempt
+     clock is fight time t (sim dt, paused/hit-stop excluded by stepFn). */
+  var hitsTaken = 0, attemptTier = '';
+  function recFlag(k: any) { return NEU.save && NEU.save.flag ? NEU.save.flag(k) : undefined; }
+  function recAttempts() { return Number(recFlag('meta_scal_attempts')) || 0; }
+  function recLine(bestHits: any, bestTime: any) {
+    var s = 'hits ' + hitsTaken + ' \u00b7 time ' + t.toFixed(1) + 's \u00b7 attempt ' + recAttempts();
+    if (bestHits !== undefined && bestHits !== null) s += ' \u00b7 best ' + bestHits + ' hits';
+    if (bestTime !== undefined && bestTime !== null) s += ' \u00b7 best ' + Number(bestTime).toFixed(1) + 's';
+    return s;
+  }
   function chip(k) { var lab = kn(k).toLowerCase(); return dm.keyChip ? dm.keyChip(lab) : '[' + lab + ']'; }
   function failOffer() {
     var tier = '';
@@ -1165,6 +1176,7 @@
     }
     inv = IFRAMES;
     hp--;
+    hitsTaken++;   /* P1-2: the one hitsTaken funnel (shield/dash/god never reach here) */
     dm.hurt(F, px, py - 12);
     if (NEU.sfx && NEU.sfx.locked) NEU.sfx.locked();
     /* Taking a hit is a MEDIUM event. The player needs to feel it
@@ -1633,7 +1645,13 @@
     clearSched();
     if (NEU.juice) { NEU.juice.hit('huge', { colour: '#FF6B4A' });
                      NEU.juice.burst(bx, by, 60, COL.brim, 260); }
-    if (NEU.save) { NEU.save.give('ashes'); NEU.save.flag('scal_dead', 1); NEU.save.flush(); }   /* death save: sync, so a tab closed mid-beat keeps the kill */
+    if (NEU.save) { NEU.save.give('ashes'); NEU.save.flag('scal_dead', 1);
+      /* P1-2 records: best hits/time only ever improve; clear:<tier> stamps the latched tier */
+      var bh = recFlag('meta_scal_best_hits'), bt = recFlag('meta_scal_best_time');
+      if (bh === undefined || bh === null || hitsTaken < Number(bh)) NEU.save.flag('meta_scal_best_hits', hitsTaken);
+      if (bt === undefined || bt === null || t < Number(bt)) NEU.save.flag('meta_scal_best_time', Math.round(t * 10) / 10);
+      if (attemptTier) NEU.save.flag('clear:' + attemptTier, 1);
+      NEU.save.flush(); }   /* death save: sync, so a tab closed mid-beat keeps the kill */
     if (NEU.quest) { NEU.quest.mark('a4_scal'); NEU.quest.mark('a4_ashes'); }
     endPh();
     /* The shatter plays AFTER the save above, so a tab closed mid-beat
@@ -1683,7 +1701,7 @@
         if (deathBufRetry) { deathBufRetry = false; dbgLog('retry after death (buffered) deathFirst=' + deathFirst); open(); return; }
         if (msg) { msg.hidden = false;
           var sz = deathFirst ? ' style="font-size:2em"' : '';
-          dbgLog('lose card tier=' + tierName() + ' deathFirst=' + deathFirst); msg.innerHTML = '<b' + sz + '>she waits.</b><br><span' + sz + '>press ' + chip('z') + ' to try again &middot; esc to leave</span>' + failOffer(); }
+          dbgLog('lose card tier=' + tierName() + ' deathFirst=' + deathFirst); msg.innerHTML = '<b' + sz + '>she waits.</b><br><span' + sz + '>press ' + chip('z') + ' to try again &middot; esc to leave</span><br><span' + sz + '>' + recLine(recFlag('meta_scal_best_hits'), recFlag('meta_scal_best_time')) + '</span>' + failOffer(); }
         return;
       }
     }
@@ -1726,6 +1744,7 @@
         msg.innerHTML = '<b>she sits back down.</b><br>' +
           '"the small one was me. obviously."<br>' +
           'she leaves you a handful of ash.<br>' +
+          '<span>HITS ' + hitsTaken + ' \u00b7 ' + t.toFixed(1) + 's \u00b7 attempt ' + recAttempts() + '</span><br>' +
           '<span class="bh__cont"><span class="bh__soul" aria-hidden="true"></span>CONTINUE</span><br>' +
           '<small>press ' + chip('z') + ' to continue &middot; esc to leave</small>';
       }
@@ -2635,6 +2654,9 @@
   function open() {
     /* one tier latch for the whole fight; health and phase stay here */
     B.open('scal');
+    hitsTaken = 0;
+    attemptTier = B.tier || (NEU.diff && NEU.diff.fid ? NEU.diff.fid() : 'medium');   /* B stub (lone-file harness) has no tier: Medium is its identity */
+    if (NEU.save && NEU.save.flag) NEU.save.flag('meta_scal_attempts', recAttempts() + 1);   /* P1-2 */
     MAXHP = B.withHeart(NEU.diff ? NEU.diff.fpick([16, 12, 8, 7, 6, 4, 1]) : 8);
     /* a retry starts from a clean attack machine: the last attempt's beam,
        warnings and flares must not draw through the intro. startLead()
@@ -2781,6 +2803,9 @@
                get active() { return active; },
                get hp() { return bossHP; },
                get php() { return hp; },
+               get hitsTaken() { return hitsTaken; },   /* P1-2 test hook */
+               records: function () { return { hits: hitsTaken, time: t, attempts: recAttempts(),
+                 bestHits: recFlag('meta_scal_best_hits'), bestTime: recFlag('meta_scal_best_time'), tier: attemptTier }; },
                get booms() { return booms.length; },
                get embers() { return embers; },
                get flashA() { return flashAlpha(); },

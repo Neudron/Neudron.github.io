@@ -51,6 +51,8 @@
   var lastRaw = null, lastRawValid = false, lastStamp = 0;   /* our own last KEY write, for the stamp check in flush() */
   var playPending = 0;   /* engine seconds not yet folded into mem.flags.t_play */
   var sessSec = 0;         /* engine seconds this page session (the pause clock) */
+  var lastDropped: any = { room: 0, spawn: 0, equip: 0, items: 0, total: 0 };   /* P1-4: entries validate() dropped from the last load */
+  var staleEl: any = null;   /* P1-5: the persistent stale-tab banner, once built */
 
   function blank() {
     return { v: VERSION, act: 3, room: null, spawn: null,
@@ -85,7 +87,7 @@
     if (s.quiz !== null && (typeof s.quiz !== 'object' || !s.quiz)) s.quiz = null;
     if (!s.best || typeof s.best !== 'object') s.best = {};
     if (typeof s.stamp !== 'number' || !isFinite(s.stamp)) s.stamp = 0;
-    return {
+    var out: any = {
       v: s.v, act: s.act, room: s.room, spawn: s.spawn,
       flags: Object.assign({}, s.flags),
       items: s.items.slice(),
@@ -97,6 +99,83 @@
       best: Object.assign({}, s.best),
       stamp: s.stamp
     };
+    if (!(s as any)._val) {   /* restoreSnapshot()->apply() normalises twice; the second pass must not zero the dropped report */
+      validate(out);
+      try { Object.defineProperty(out, '_val', { value: true }); } catch (e) {}
+    }
+    return out;
+  }
+
+  /* P1-4: check a normalised save against the registries that exist yet.
+     A registry that has not loaded (rooms at boot, items in a fixture boot)
+     skips its check instead of dropping everything. Drops reset to the
+     safe value (no room -> act4 opens HOME; default equip) and are counted
+     in lastDropped, surfaced by importJSON and NEU.save.dropped(). */
+  function validate(s: any) {
+    var d: any = { room: 0, spawn: 0, equip: 0, items: 0, total: 0 };
+    var haveItems = !!(NEU.items && NEU.items.get);
+    if (haveItems) {
+      var clean: any[] = [], seen: any = {}, i: any, id: any;
+      for (i = 0; i < s.items.length; i++) {
+        id = s.items[i];
+        if (typeof id !== 'string' || !NEU.items.get(id) || seen[id]) { d.items++; continue; }
+        seen[id] = true; clean.push(id);
+      }
+      s.items = clean;
+      for (id in s.counts) {
+        if (!Object.prototype.hasOwnProperty.call(s.counts, id)) continue;
+        var n = Number(s.counts[id]);
+        if (!NEU.items.get(id) || !isFinite(n) || n < 0) { delete s.counts[id]; d.items++; continue; }
+        s.counts[id] = Math.floor(n);
+        if (s.items.indexOf(id) < 0 && s.counts[id] > 0) s.items.push(id);
+      }
+      var KIND: any = { melee: 'melee', ranged: 'ranged', spell1: 'spell', spell2: 'spell' };
+      for (id in KIND) {
+        if (!Object.prototype.hasOwnProperty.call(KIND, id)) continue;
+        var want = s.equip[id], def: any = typeof want === 'string' ? NEU.items.get(want) : null;
+        var owned = want === DEFAULT_EQUIP[id] || s.items.indexOf(want) >= 0;
+        if (!def || def.kind !== KIND[id] || !owned) { s.equip[id] = DEFAULT_EQUIP[id]; d.equip++; }
+      }
+    }
+    var rooms: any = NEU.engine && NEU.engine.rooms;
+    if (Array.isArray(rooms) && rooms.length) {
+      if (s.room !== null && s.room !== undefined && (typeof s.room !== 'string' || rooms.indexOf(s.room) < 0)) {
+        s.room = null; s.spawn = null; d.room++;
+      } else if (s.spawn !== null && s.spawn !== undefined) {
+        var dbg: any = NEU.engine.debug;
+        var okSpawn = typeof s.spawn === 'string' && s.spawn.length > 0 &&
+          (!dbg || typeof dbg.spawnOk !== 'function' || dbg.spawnOk(s.room, s.spawn));
+        if (!okSpawn) { s.spawn = null; d.spawn++; }
+      }
+    } else if (s.spawn !== null && s.spawn !== undefined && typeof s.spawn !== 'string') {
+      s.spawn = null; d.spawn++;
+    }
+    d.total = d.room + d.spawn + d.equip + d.items;
+    lastDropped = d;
+    if (d.total > 0) warn('some saved entries did not match this version and were dropped (' + d.total + ').');
+    return d;
+  }
+
+  /* P1-5: a stale tab keeps its session but must never overwrite newer
+     progress. The one-line talk warning scrolled away; this banner stays
+     until the page reloads, and every later flush re-shows it. */
+  function staleBanner() {
+    if (staleEl && staleEl.parentNode) return staleEl;
+    if (!document.body) return null;
+    staleEl = document.createElement('div');
+    staleEl.id = 'saveStale';
+    staleEl.setAttribute('role', 'alert');
+    staleEl.style.cssText = 'position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:96;' +
+      'font:400 16px/1.3 var(--font, monospace);color:#FFFFFF;background:#170D1F;' +
+      'border:3px solid #B892FF;padding:16px 24px;max-width:90vw;text-align:center';
+    staleEl.appendChild(document.createTextNode('this game is open in another tab with newer progress. '));
+    var btn: any = document.createElement('button');
+    btn.type = 'button'; btn.textContent = 'reload';
+    btn.style.cssText = 'font:inherit;color:inherit;background:none;border:1px solid #B892FF;padding:0 8px;cursor:pointer';
+    btn.addEventListener('click', function () { window.location.reload(); });
+    staleEl.appendChild(btn);
+    document.body.appendChild(staleEl);
+    return staleEl;
   }
 
   function store() {
@@ -284,6 +363,7 @@
         warn('this game is open in another tab, which has newer progress. reload to save here.');
         dbg('save', 'flush blocked: newer save in another tab');
         dbgTransition('save-stale-tab');
+        staleBanner();   /* P1-5: persistent, and re-shown on every later flush/transition */
         return;
       }
     } catch (e0) {}
@@ -324,6 +404,16 @@
      because neither alone covers every browser. */
   addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'hidden') flush();
+  });
+  /* P1-5: another tab's write lands here as a storage event; warn at once
+     instead of waiting for this tab's next flush (e.g. a room transition). */
+  addEventListener('storage', function (e: any) {
+    if (!e || e.key !== KEY || !e.newValue) return;
+    try {
+      var theirs: any = JSON.parse(e.newValue);
+      var st = theirs && typeof theirs.stamp === 'number' && isFinite(theirs.stamp) ? theirs.stamp : 0;
+      if (st > (mem.stamp || 0)) staleBanner();
+    } catch (err) {}
   });
   addEventListener('pagehide', flush);
   addEventListener('beforeunload', flush);
@@ -411,7 +501,7 @@
       if (!validVersion(s)) { dbg('save', 'import rejected: ' + (s && s.v > VERSION ? 'newer save version' : 'invalid save version')); return { ok: false, why: s && s.v > VERSION ? 'newer save version' : 'invalid save version' }; }
       restoreSnapshot(s);
       dbg('save', 'import ok items=' + mem.items.length + ' flags=' + flagCount(mem.flags) + ' counts=' + Object.keys(mem.counts).length + ' droppedItems=' + Math.max(0, (Array.isArray(s.items) ? s.items.length : 0) - mem.items.length) + ' droppedFlags=' + Math.max(0, flagCount(s.flags) - flagCount(mem.flags)));
-      return { ok: true, why: '' };
+      return { ok: true, why: '', dropped: lastDropped };   /* P1-4 dropped-count report */
     },
     newGame: function () {
       var next = blank();
@@ -419,7 +509,7 @@
       Object.keys(mem.flags).forEach(function (k) {
         /* bossIndicators is a setting that predates the opt_ prefix; dropping
            it here silently turned telegraph warnings back on for a new game. */
-        if (k.indexOf('opt_') === 0 || k === 'bossIndicators') next.flags[k] = mem.flags[k];
+        if (k.indexOf('opt_') === 0 || k.indexOf('meta_') === 0 || k.indexOf('clear:') === 0 || k === 'bossIndicators') next.flags[k] = mem.flags[k];   /* P1-2: records (meta_*, clear:<tier>) survive newGame */
       });
       if ('bossIndicators' in mem.flags) next.flags['bossIndicators'] = mem.flags['bossIndicators'];   /* the one option not named opt_ (settings K_BOSSIND) */
       dbg('save', 'newGame');
@@ -427,6 +517,7 @@
       dbgTransition('save-new-game');
       return fresh;
     },
+    dropped: function () { return lastDropped; },   /* P1-4: what validate() dropped from the last load */
     playtime: function () { return Math.max(0, (Number(mem.flags.t_play) || 0) + playPending); },
     sessionPlaytime: function () { return Math.max(0, sessSec); },
 
