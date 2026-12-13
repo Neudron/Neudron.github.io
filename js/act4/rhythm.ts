@@ -13,7 +13,7 @@
 
    WHAT MAKES IT FAIR:
    1. PBOT1 judgement windows, named on screen: SICK!! ≤45ms, GOOD ≤90,
-      BAD ≤135, SHIT ≤160. Past 160 is a miss.
+      BAD ≤135, OFF ≤160. Past 160 is a miss.
    2. CALL AND RESPONSE. His notes and yours share one song. Yours sit
       four beats after his, so you are asked to repeat, not sightread.
    3. YOU CANNOT LOSE PERMANENTLY. Health runs out, the round restarts,
@@ -53,8 +53,8 @@
   var WIN_SCALE = [1.30, 1.20, 1.00, 0.95, 0.90, 0.85, 0.80];
   var DROP_AFTER = 0.16;              // a hold released with more than this still owed loses score (Medium)
 
-  /* Judgement table, in PBOT1 order: sick, good, bad, shit, miss. */
-  var NAMES = ['SICK!!', 'GOOD', 'BAD', 'SHIT', 'MISS'];
+  /* Judgement table, in PBOT1 order: sick, good, bad, off, miss. */
+  var NAMES = ['SICK!!', 'GOOD', 'BAD', 'OFF', 'MISS'];
   var POPCOL = ['#FFD34E', '#7BE38A', '#4AC2E0', '#EBB0F7', '#F7708E'];
   var ACC = [1, 0.75, 0.5, 0.25, 0];  /* accuracy weight per judgement */
   var EDGE = [45, 90, 135, 160];      /* sick, good, bad, shit edges at Medium; the last is WINDOW_MS */
@@ -128,7 +128,7 @@
                           out: { dur: EASE_OUT }, clear: { dur: 0.9 }, fail: { dur: 0.5 } },
                 trans: { 'intro>chart': { dur: 0.35, ease: 'outCubic' } } };
   var LANE_STAG = 0.05, FALL = 36;    /* s between lanes; px a receptor drops */
-  var lastFx = null, tAcc = 0, clearBoomed = false, failing = false, failSp = 0, failPrev = 0;
+  var lastFx = null, tAcc = 0, clearBoomed = false, failing = false, failSp = 0, failPrev = 0, failAt = 0, failArrowA = 1;
   function makeFx() { var a = NEU.anim.make(FXCFG); a.set('chart'); return a; }
   S.fx = makeFx();
   /* the one survival number is stylePct (0..500); health is its legacy view, never a second meter */
@@ -161,10 +161,17 @@
     }
     syncMute();
   }
+  /* Rhythm rides the music channel plus its own slider (opt_rhythm), never the sfx bus. */
+  function rhythmLevel() {
+    var base = (NEU.settings && NEU.settings.gain) ? NEU.settings.gain('music') : ((NEU.settings && NEU.settings.muted) ? 0 : 1);
+    var own = 100;
+    if (NEU.save && NEU.save.flag) { var ov = +NEU.save.flag('opt_rhythm'); if (isFinite(ov)) own = Math.max(0, Math.min(100, ov)); }
+    return base * own / 100;
+  }
   /* setValueAtTime every frame is a needless audio-thread call: only write on a real change */
   function syncMute() {
     if (!actx || !masterGain) return;
-    var v = (NEU.settings && NEU.settings.gain) ? 0.35 * NEU.settings.gain('sfx') : ((NEU.settings && NEU.settings.muted) ? 0 : 0.35);
+    var v = 0.35 * rhythmLevel();
     if (muteSet === v) return;
     muteSet = v;
     masterGain.gain.setValueAtTime(v, actx.currentTime);
@@ -404,7 +411,7 @@
   function playChuckle() {
     try {
       var a = audio(), b = loadVoices(a).bufs.chuckle;
-      if (!b || !unlocked || (NEU.settings && ((NEU.settings.gain && NEU.settings.gain('sfx') <= 0) || NEU.settings.muted))) return false;
+      if (!b || !unlocked || rhythmLevel() <= 0) return false;
       var v = a.createBufferSource();
       v.buffer = b; v.connect(masterGain); v.start();
       return true;
@@ -805,16 +812,16 @@
     if (c >= 0.9) return 'EXCELLENT';
     if (c >= 0.8) return 'GREAT';
     if (c >= 0.6) return 'GOOD';
-    return 'SHIT';
+    return 'KEEP GOING';
   }
-  /* r: 0 sick, 1 good, 2 bad, 3 shit, 4 miss. ms: the timing error. */
-  function judge(r, m, free?) {
+  /* r: 0 sick, 1 good, 2 bad, 3 off, 4 miss. ms: |timing error|; errMs: signed (negative = EARLY). */
+  function judge(r, m, free?, errMs?) {
     /* PBOT1 score curve: flat 500 inside 5 ms, then a sigmoid that floors at 9 */
     var curve = m < 5 ? 500 : Math.floor(500 * (1 - 1 / (1 + Math.exp(-0.08 * (m - 54.99)))) + 9);
     S.score += r === 4 ? -100 : curve;
     if (TP_GAIN[r]) awardTp(TP_GAIN[r]);
     S.combo = BREAK[r] ? 0 : S.combo + 1;
-    S.judgement = NAMES[r];
+    S.judgement = NAMES[r]; S.lastErrMs = (errMs === null || errMs === undefined) ? null : Math.round(errMs);
     S.lastJudgeR = r;
     judgedT = now();
     S.judged++; S.weight += ACC[r]; S.acc = S.weight / S.judged;
@@ -825,11 +832,17 @@
     /* Replace active popup cleanly above the strumline so judgements never pile over receptors. */
     var g = geom();
     pops.length = 0;
+    var ptxt = NAMES[r];
+    if (errMs !== null && errMs !== undefined && r !== 4) {
+      var em = Math.round(errMs);
+      ptxt += (em < 0 ? ' EARLY -' : ' LATE +') + Math.abs(em) + 'ms';
+    }
     pops.push({
-      text: NAMES[r], x: g.popX, y: g.popY, t: judgedT, col: POPCOL[r],
-      size: Math.max(24, 9 * g.P), r: r, combo: S.combo, missStreak: S.consecMiss
+      text: ptxt, x: g.popX, y: g.popY, t: judgedT, col: POPCOL[r],
+      size: Math.max(24, 9 * g.P), r: r, combo: S.combo, missStreak: S.consecMiss,
+      err: (errMs === null || errMs === undefined) ? null : Math.round(errMs)
     });
-    addStyle(STYLE[r] * styleK);                    /* last: an overcharge here is terminal only after the bookkeeping */
+    if (!(free && r === 4 && m === 0)) addStyle(STYLE[r] * styleK);   /* empty-lane taps are free; last: overcharge is terminal only after bookkeeping */
   }
 
   /* Hold gains for the stretch since the last tick, in calibrated song time, while key is down. */
@@ -886,13 +899,14 @@
     }
     best.hit = true;
     confirmAt[1][lane] = singAt[1] = now(perf); singLane[1] = lane;
+    var sm = ms(ctxOfSong(jsp) - ctxOfSong(best.t));
     if (best.kind === 'bomb') {
       best.done = true;
-      judge(4, bm, true);
+      judge(4, bm, true, sm);
       return;
     }
     if (best.end === best.t) best.done = true;
-    judge(bm <= EDGE[0] * ws ? 0 : bm <= EDGE[1] * ws ? 1 : bm <= EDGE[2] * ws ? 2 : 3, bm);
+    judge(bm <= EDGE[0] * ws ? 0 : bm <= EDGE[1] * ws ? 1 : bm <= EDGE[2] * ws ? 2 : 3, bm, undefined, sm);
     if (best.kind) applyKind(best, sp);
     blip(lane, true);
   }
@@ -1768,14 +1782,13 @@
     /* forced cut: no easing out of whatever phase it was, the arena and the soul are gone, then the shake */
     S.fx.set('fail', true); S.hazards = []; S.telegraphs = []; pendingWave = null; S.breakView = null; hazBreak = -1; S.boxA = 0; S.soulA = 0; S.fbox = null; soulF = null;
     impact('fail');
-    failSp = songPos(); failing = true; failPrev = performance.now();
+    failSp = songPos(); failing = true; failPrev = performance.now(); failAt = failPrev; failArrowA = S.arrowA;
     if (msg) {
       placeMsg(true);
       msg.style.visibility = '';
       msg.hidden = false;
       msg.innerHTML = 'he stops, mid-bar. "no."' +
-        '<br><small>' + keycap('Z') + '<span class="glyph__copy">enter to go again</span>' + keycap('X') + '<span class="glyph__copy">dash</span>' +
-        keycap('← ↓ ↑ →') + '<span class="glyph__copy">soul</span>' + keycap('ESC') + '<span class="glyph__copy">leave</span></small>';
+        '<br><small>' + keycap('z') + '<span class="glyph__copy">retry</span> · ' + keycap('esc') + '<span class="glyph__copy">leave</span></small>';
     }
     failLoop();
   }
@@ -1786,6 +1799,9 @@
     failPrev = t;
     S.fx.step(dt > 0 && dt < 0.1 ? dt : 0);
     if (S.fx.u >= 1) failing = false;
+    var fel = t - failAt;   /* notes fade over 250 ms, then the stage is empty */
+    S.arrowA = fel < 250 ? failArrowA * Math.max(0, 1 - fel / 250) : 0;
+    if (fel >= 250) pops.length = 0;
     draw(failSp);
     if (failing) requestAnimationFrame(failLoop);
   }
@@ -2914,7 +2930,7 @@
   function drawCounter(g) {
     var C = g.ctr, r = C.h >> 1, cx = C.x + (C.w >> 1), cy = C.y + r, k = g.k, trim = gilt() ? '#E4C46A' : '#8A7BA8';
     diamond(cx, cy, r + 2, '#07050A'); diamond(cx, cy, r, trim); diamond(cx, cy, r - 3, '#161022');
-    text(round >= 3 ? 'ENC' : (round + 1) + '/3', cx, cy, Math.round((round >= 3 ? 14 : 18) * k), '#F5E9E0');
+    text(round >= 3 ? 'ENC' : (round + 1) + '/3 · three songs, in order', cx, cy, Math.round((round >= 3 ? 14 : 11) * k), '#F5E9E0');
   }
 
   /* bare Week 6 glyphs: kind 0 static, 1 note, 2 press, 3 confirm; ph = seconds into a two-frame action */
@@ -2943,6 +2959,9 @@
   function drawReceptors(g, sp, t, held) {
     if (won || S.arrowA <= 0.001) return;
     var P = g.P, aw = N * P;
+    var pbl = beatLen(sp), page = sp - Math.floor(sp / pbl) * pbl;
+    var psc = still() ? 1 : 1 + 0.08 * (1 - clamp01(page / 0.09));
+    var pgs = Math.max(1, Math.round(P * psc)), poff = Math.round((N * P - N * pgs) / 2);
     ctx.globalAlpha = S.arrowA;
     for (var l = 0; l < 4; l++) {
       var ax = g.mineX + l * g.pitch, ay = g.strumY;
@@ -2950,9 +2969,9 @@
       if (down && pressAt[l] < 0) pressAt[l] = t; else if (!down) pressAt[l] = -1;
       var hitRecent = t - confirmAt[1][l] >= 0 && t - confirmAt[1][l] < 0.11, isHeld = !!held[l];
       var blocked = l === S.blockLane && sp < S.blockUntil;
-      if (hitRecent || isHeld) glyph(3, l, ax, ay, P, t - confirmAt[1][l]);
-      else if (down || blocked) glyph(2, l, ax, ay, P, t - Math.max(0, pressAt[l]));
-      else glyph(0, l, ax, ay, P);
+      if (hitRecent || isHeld) glyph(3, l, ax + poff, ay + poff, pgs, t - confirmAt[1][l]);
+      else if (down || blocked) glyph(2, l, ax + poff, ay + poff, pgs, t - Math.max(0, pressAt[l]));
+      else glyph(0, l, ax + poff, ay + poff, pgs);
       if (blocked) {            /* the axe lane's crimson lock cross, small and over the glyph only */
         var cx = ax + (aw >> 1), cy = ay + (aw >> 1);
         for (var d = -2; d <= 2; d++) {

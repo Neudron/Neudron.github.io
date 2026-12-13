@@ -1393,7 +1393,8 @@
     pn = 0;
     var S = origin.S, ox = origin.x, oy = origin.y, cold = dead(), dk = run ? dbg.dark : 0;
     var bw = Math.max(4, Math.round(Math.min(w, h) / 64)), nearQ = Math.round(near * 20) / 20;
-    var aStr = ((cold ? 0.035 : 0.06) * (1 + nearQ)).toFixed(3);
+    var bp = (!cold && near >= 0.12 && !still()) ? Math.round(Math.max(0, 1 - beatAcc / 250) * 4) / 4 : 0;
+    var aStr = ((cold ? 0.035 : 0.06) * (1 + nearQ) * (1 + 0.6 * nearQ * bp)).toFixed(3);
     var vc = vignette(w, h, bw, aStr);
     pspr(pshared('vig:' + w + ':' + h + ':' + bw, vc, vigKey), 0, 0, w, h, 0xFFFFFF, 1);
     if (!cold) {
