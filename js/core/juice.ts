@@ -400,6 +400,9 @@ var degrade = 0;   /* 0..2, set by perf.js when frame time collapses; never touc
     return b;
   }
   function drawBooms(ctx, dt) {
+    /* A caller passing dt 0/NaN (note: drawParts(ctx, dt || 0)) would freeze
+       a ring forever — step it at frame rate so rings always expire. */
+    var sdt = dt > 0 ? dt : 1 / 60;
     var any = false, k, j;
     for (k = 0; k < BOOM_N; k++) if (booms[k].life > 0) { any = true; break; }
     if (!any) return;
@@ -407,7 +410,7 @@ var degrade = 0;   /* 0..2, set by perf.js when frame time collapses; never touc
     for (k = 0; k < BOOM_N; k++) {
       var b = booms[k];
       if (b.life <= 0) continue;
-      b.life -= dt;
+      b.life -= sdt;
       if (b.life <= 0) continue;
       var age = b.max - b.life;
       var u = Math.min(1, age / RING_T);

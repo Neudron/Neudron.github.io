@@ -58,6 +58,12 @@ import { WebGLRenderer, Container, Sprite, Texture, Graphics, CanvasSource, Text
       } else if (target.source.pixelWidth !== canvas.width || target.source.pixelHeight !== canvas.height) {
         target.source.resize(canvas.width, canvas.height);
       }
+      /* Pixi clears its FBO, but the copy-back draws onto this 2D canvas with
+         whatever composite its context currently has — a canvas resize in
+         keyFx resets that to source-over, so old rings composite over new
+         ones and never erase. Clear explicitly, then restore the context. */
+      const ctx2d = canvas.getContext('2d');
+      if (ctx2d) { ctx2d.save(); ctx2d.globalCompositeOperation = 'source-over'; ctx2d.clearRect(0, 0, canvas.width, canvas.height); ctx2d.restore(); }
       renderer.render({ container: stage(id), target });
     }
     NEU.pageGfx = { pixi: { WebGLRenderer, Container, Sprite, Texture, Graphics, CanvasSource }, renderer, stage, render };

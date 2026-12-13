@@ -1721,13 +1721,15 @@
   /* One overlay canvas for everything the key does on screen. Early-outs
      with no draw calls while there is nothing to show. */
   function keyFx(now) {
-    if (sceneMounted()) { dbgFx(false); return; }
     var pg = pageGfx();
     if (!pg) { dbgFx(false); return; }
     if (fxEl.width !== innerWidth || fxEl.height !== innerHeight) {
       fxEl.width = innerWidth; fxEl.height = innerHeight; fxDirty = false;
     }
-    var live = hasKey && (kstate === 'held' || kstate === 'carry' || kstate === 'thrown' || kstate === 'fall') || fxFlash || fxSpark.length;
+    /* sceneMounted folds into live: while a scene is up (dark walk on this
+       page) the overlay must still clear its last frame once, not freeze
+       the drag rings on screen for the whole scene. */
+    var live = !sceneMounted() && (hasKey && (kstate === 'held' || kstate === 'carry' || kstate === 'thrown' || kstate === 'fall') || fxFlash || fxSpark.length);
     dbgFx(!!live);
     if (!live) {
       if (fxDirty) {
