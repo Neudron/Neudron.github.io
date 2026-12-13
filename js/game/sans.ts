@@ -183,6 +183,29 @@
   function handX() { return innerWidth / 2; }
   function handY() { return innerHeight - 76; }
 
+  /* Keyboard aim (P2-9): arrows/WASD walk an aim point for the tap-carried
+     sword and key. NEU.keys routing at the door handles rebinds, so the
+     def names w/a/s/d arrive here. */
+  function aimDirOf(e) {
+    var k = e.key || '';
+    if (NEU.keys && NEU.keys.route) { var r = NEU.keys.route(k, null); k = r.to || k; }
+    var kl = k.length === 1 ? k.toLowerCase() : k;
+    if (kl === 'ArrowLeft' || kl === 'a') return [-1, 0];
+    if (kl === 'ArrowRight' || kl === 'd') return [1, 0];
+    if (kl === 'ArrowUp' || kl === 'w') return [0, -1];
+    if (kl === 'ArrowDown' || kl === 's') return [0, 1];
+    return null;
+  }
+  function aimStepTo(pt, d) {
+    pt.x = Math.max(0, Math.min(innerWidth, pt.x + d[0] * 24));
+    pt.y = Math.max(0, Math.min(innerHeight, pt.y + d[1] * 24));
+    return pt;
+  }
+  function aimTyping(e) {
+    var t = e.target;
+    return !!(t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || '') || t.isContentEditable));
+  }
+
   /* ── what he says ───────────────────────────────────────────────
      Written for this page rather than quoted, so nothing here is
      lifted dialogue. Index 0 is the greeting; 1 onward are swings.
@@ -1164,6 +1187,7 @@
   var fx = 0, fy = 0, ft = 0;      // flight: target + start time
   var FLY_MS = 620;
   var grabId = null, grabTap = false;
+  var sAim = null;   /* keyboard aim (screen px) while tap-carrying the sword; null = rides the hand */
 
   /* The ledge. A miss used to send the sword all the way back to the
      top of the document, and the second one of those is not a joke any
@@ -1295,7 +1319,7 @@
       /* Tap-carry with no finger down: it rides in the hand. Re-derived
          every frame, which is what makes it survive a scroll and a
          rotation without a resize or scroll listener. */
-      if (grabTap && grabId === null) { px = handX(); py = handY(); }
+      if (grabTap && grabId === null && !sAim) { px = handX(); py = handY(); }
     }
 
     /* Spatial continuity. Once it is above the fold you have no idea
@@ -1488,6 +1512,7 @@
     state = 'held';
     NEU.sword && NEU.sword.setPose('held');
     px = e.clientX; py = e.clientY;
+    sAim = null;
     grabId = e.pointerId; grabTap = tapCarry(e);
     if (!grabTap) sword.setPointerCapture && sword.setPointerCapture(e.pointerId);
     tellCarry('sword');
@@ -1550,6 +1575,8 @@
      is ky - scrollY, applied only at draw time. */
   var kx = 0, ky = 0, kvx = 0, kvy = 0, krot = 0, kRest = 90, klast = 0;
   var kGrabId = null, kGrabTap = false, kGrabX = 0, kGrabY = 0, kFromCarry = false;
+  var kAim = null;   /* keyboard aim (screen px) while carrying the key; null = rides the hand */
+  var kAim = null;   /* keyboard aim (screen px) while carrying the key; null = rides the hand */
   var TAP_SLOP = 10;                    // px of travel before a tap is a flick
   function docH() {
     var b = document.body, e = document.documentElement;
@@ -1757,8 +1784,8 @@
          it. That is the whole fix: a carried key used to keep its document
          y and slide away the moment you scrolled. The draw below already
          subtracts scrollY, so nothing else changes. */
-      kx = handX();
-      ky = scrollY + handY();
+      if (kAim) { kx = kAim.x; ky = scrollY + kAim.y; }
+      else { kx = handX(); ky = scrollY + handY(); }
       krot += (0 - krot) * 0.2;
       kvx = 0; kvy = 0;
     } else if (kstate === 'rest') {
@@ -1939,7 +1966,7 @@
       kGrabId = e.pointerId; kGrabTap = tapCarry(e);
       kGrabX = e.clientX; kGrabY = e.clientY;
       kFromCarry = (kstate === 'carry');
-      kstate = 'held'; trk.length = 0;
+      kstate = 'held'; trk.length = 0; kAim = null; kAim = null;
       kx = e.clientX; ky = e.clientY + scrollY;
       kel.classList.add('is-held');
       kel.setPointerCapture && kel.setPointerCapture(e.pointerId);
@@ -1981,13 +2008,23 @@
     /* Keyboard: Enter or Z picks the key up, the next one puts it down. */
     kel.tabIndex = 0;
     kel.setAttribute('role', 'button');
-    kel.setAttribute('aria-label', 'the key. press Enter to pick it up, Enter again to put it down');
+    kel.setAttribute('aria-label', 'the key. press Enter to pick it up, arrow keys to aim, Enter again to throw it');
     kel.removeAttribute('aria-hidden');
     kel.addEventListener('keydown', function (e) {
       if (!carryKeyPressed(e)) return;
       e.preventDefault();
-      if (kstate === 'carry') dropKey();
+      if (kstate === 'carry') { if (kAim) kbThrowKey(); else dropKey(); }
       else if (kstate !== 'off' && kstate !== 'held') carryKey();
+    });
+
+    /* Keyboard aim for the carried key: arrows/WASD walk the aim point the
+       key rides at, exactly where a held pointer drag would put it. */
+    addEventListener('keydown', function (e) {
+      if (kstate !== 'carry' || aimTyping(e)) return;
+      var d = aimDirOf(e); if (!d) return;
+      e.preventDefault();
+      if (!kAim) kAim = { x: handX(), y: handY() };
+      aimStepTo(kAim, d);
     });
 
     /* A carried key lets the page scroll through it (css: .keyobj.is-carried),
@@ -2005,12 +2042,29 @@
   }
 
   function carryKey() {
+    kAim = null; kFromCarry = true;
     kstate = 'carry';
     if (kel) kel.classList.add('is-carried');
     showChip(chip, true);       /* the chip is the standing "in hand" tell */
     tellCarry('key');
   }
+  /* Keyboard flick (P2-9): no pointer velocity to sample, so the aim
+     offset from the hand IS the flick — direction hand->aim at flick
+     speed, through the same thrown/keyHit path as a pointer release. */
+  function kbThrowKey() {
+    var dx = kAim.x - handX(), dy = kAim.y - handY();
+    var dist = Math.hypot(dx, dy);
+    kAim = null;
+    if (dist < 40) { dropKey(); return; }
+    var sp = Math.max(THROW_MIN + 400, Math.min(3000, 1200 + dist * 1.6));
+    kvx = dx / dist * sp; kvy = dy / dist * sp;
+    if (kel) kel.classList.remove('is-held');
+    uncarryKey();
+    kstate = 'thrown'; keyHit.nagged = false;
+    if (NEU.sfx && NEU.sfx.whoosh) NEU.sfx.whoosh();
+  }
   function dropKey() {
+    kAim = null;
     uncarryKey();
     kstate = 'thrown';          /* zero velocity: gravity takes it from here */
   }
@@ -2089,6 +2143,7 @@
 
   function attempt(x, y) {
     if (state !== 'held') return;
+    sAim = null;
     beatsStop();
     uncarrySword();
     if (hilt) {                                // the hilt has one target
@@ -2311,18 +2366,29 @@
   function carryKeyPressed(e) { return e.key === 'Enter' || e.key === 'z' || e.key === 'Z'; }
   sword.tabIndex = 0;
   sword.setAttribute('role', 'button');
-  sword.setAttribute('aria-label', 'the sword. press Enter to pick it up, Enter again to let go');
+  sword.setAttribute('aria-label', 'the sword. press Enter to pick it up, arrow keys to aim, Enter again to swing');
   sword.removeAttribute('aria-hidden');
   sword.addEventListener('keydown', function (e) {
     if (!carryKeyPressed(e)) return;
     e.preventDefault();
     if (state === 'stuck') {
-      state = 'held'; grabId = null; grabTap = true;
+      state = 'held'; grabId = null; grabTap = true; sAim = null;
       NEU.sword && NEU.sword.setPose('held');
       carrySword(); tellCarry('sword'); beatsStart();
     } else if (state === 'held' && grabTap && grabId === null) {
-      attempt(handX(), handY());
+      attempt(sAim ? px : handX(), sAim ? py : handY());
     }
+  });
+  /* Keyboard aim for the tap-carried sword: arrows/WASD walk the aim
+     point (px,py); Enter/Z on the sword then swings at the aim instead
+     of the fixed hand spot, which is nowhere near sans. */
+  addEventListener('keydown', function (e) {
+    if (state !== 'held' || !grabTap || grabId !== null || aimTyping(e)) return;
+    var d = aimDirOf(e); if (!d) return;
+    e.preventDefault();
+    if (!sAim) sAim = { x: px, y: py };
+    aimStepTo(sAim, d);
+    px = sAim.x; py = sAim.y;
   });
   addEventListener('pointercancel', function (e) {
     delete downAt[e.pointerId];

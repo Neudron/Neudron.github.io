@@ -339,10 +339,18 @@ function init() {
   let squash = 0;
   let idleT = 0;
 
+  /* Keyboard aim (P2-9): held arrows/WASD turn the cube directly and park
+     it where left — the spring home would pull it back before Enter could
+     confirm the door, the same reason reduced motion parks it. A pointer
+     drag takes over and un-parks. Pointer path below is untouched. */
+  let kbPark = false;
+  const kbHeld = { l: false, r: false, u: false, d: false };
+
   const K = 60, C = 9;   // damping ratio ≈ 0.58 → one soft overshoot
 
   canvas.addEventListener('pointerdown', e => {
     if (NEU.heroT < 0.25) return;
+    kbPark = false; kbHeld.l = kbHeld.r = kbHeld.u = kbHeld.d = false;
     dragging = true; dragged = false;
     lastX = e.clientX; lastY = e.clientY;
     idleT = 0;
@@ -384,6 +392,49 @@ function init() {
   });
   canvas.addEventListener('pointercancel', endDrag);
   canvas.addEventListener('pointerleave', () => { endDrag(); leanTX = leanTY = 0; });
+
+  /* Keys go through NEU.keys routing, so a rebound WASD still turns the
+     cube (keys.ts rewrites at the door; arrows are reserved there).
+     Only while the cube is on screen — elsewhere arrows scroll the page. */
+  function kbDirOf(e: KeyboardEvent) {
+    const r = NEU.keys && NEU.keys.route ? NEU.keys.route(e.key, null) : null;
+    const k = r ? (r.to || e.key) : e.key;
+    const kl = k.length === 1 ? k.toLowerCase() : k;
+    if (kl === 'ArrowLeft' || kl === 'a') return 'l';
+    if (kl === 'ArrowRight' || kl === 'd') return 'r';
+    if (kl === 'ArrowUp' || kl === 'w') return 'u';
+    if (kl === 'ArrowDown' || kl === 's') return 'd';
+    return null;
+  }
+  function kbGate(e: KeyboardEvent) {
+    if (NEU.heroT < 0.25) return false;
+    if (document.body.classList.contains('is-playing')) return false;
+    if (NEU.kernel && NEU.kernel.current()) return false;
+    if (NEU.settings && NEU.settings.open_) return false;
+    const t = e.target as any;
+    return !(t && (/^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(t.tagName || '') || t.isContentEditable));
+  }
+  addEventListener('keydown', e => {
+    const dir = kbDirOf(e);
+    if (dir) {
+      if (!kbGate(e)) return;
+      e.preventDefault();
+      kbHeld[dir] = true; kbPark = true; idleT = 0;
+      return;
+    }
+    const r = NEU.keys && NEU.keys.route ? NEU.keys.route(e.key, null) : null;
+    const k = r ? (r.to || e.key) : e.key;
+    if ((k === 'Enter' || k === 'z' || k === 'Z') && !e.repeat && kbGate(e)) {
+      /* The click equivalent: a door facing you opens, anything else squashes. */
+      if (doorFacesCamera() && NEU.tryDoor) NEU.tryDoor();
+      else squash = 1;
+    }
+  });
+  addEventListener('keyup', e => {
+    const dir = kbDirOf(e);
+    if (dir) kbHeld[dir] = false;
+  });
+  addEventListener('blur', () => { kbHeld.l = kbHeld.r = kbHeld.u = kbHeld.d = false; });
 
   /* ── size ─────────────────────────────────────────────────────── */
   /* Pull the camera back until the bounding sphere clears BOTH axes.
@@ -460,13 +511,20 @@ function init() {
       }
     }
 
+    if (kbHeld.l || kbHeld.r || kbHeld.u || kbHeld.d) {
+      spinY += ((kbHeld.r ? 1 : 0) - (kbHeld.l ? 1 : 0)) * 1.7 * dt;
+      spinX = Math.max(-0.62, Math.min(0.62, spinX + ((kbHeld.d ? 1 : 0) - (kbHeld.u ? 1 : 0)) * 0.95 * dt));
+      velY = velX = 0;
+      idleT = 0;
+    }
+
     if (reduce) {
       velY = velX = 0;
       root.rotation.set(spinX, spinY, 0);
       root.position.y = 0;
       if (root.scale.x !== 1) root.scale.setScalar(1);
     } else {
-      if (dragging) { velY *= 0.86; velX *= 0.86; }
+      if (dragging || kbPark) { velY *= 0.86; velX *= 0.86; }
       else {
         idleT += dt;
         if (idleT > 8 && t > 0.6 && !dragging && document.body.classList.contains('is-ready')) { idleT = 0; velY -= 2.6; velX += 0.5; }

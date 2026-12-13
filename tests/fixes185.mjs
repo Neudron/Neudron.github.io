@@ -1262,5 +1262,42 @@ console.log('\nP2-2 boss rush chain');
   NEU.rush.afterClose('polt');
 }
 
+console.log('\n6. P2-9 keyboard aim: sword aim+swing, key aim+throw');
+{
+  const until = async (fn, ms = 8000) => { const t0 = Date.now(); while (!fn()) { if (Date.now() - t0 > ms) return false; await new Promise(r => setTimeout(r, 10)); } return true; };
+  const key = (w, k) => new w.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true });
+  {
+    const NEU = boot(null, 'https://www.neu.ac/', ['game/sans.js']);
+    const w = NEU.__w, doc = w.document;
+    let lastPos = null, pose = '', swung = false;
+    NEU.sword = { setScreenPos(x, y) { lastPos = { x, y }; }, setPose(p) { pose = p; }, setBoost() {}, show() {}, hide() {}, materialise() {}, setHilt() {}, swing(hit, done) { swung = true; hit(); done(); }, breakApart() {} };
+    doc.getElementById('sansBtn').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+    ok('P2-9 sword: spawn lands stuck', await until(() => pose === 'stuck'));
+    const swordEl = doc.getElementById('sword');
+    swordEl.dispatchEvent(key(w, 'Enter'));
+    ok('P2-9 sword: Enter pickup rides the hand', await until(() => lastPos && lastPos.x === w.innerWidth / 2 && lastPos.y === w.innerHeight - 76));
+    for (let i = 0; i < 17; i++) w.dispatchEvent(key(w, 'ArrowLeft'));
+    for (let i = 0; i < 25; i++) w.dispatchEvent(key(w, 'ArrowUp'));
+    ok('P2-9 sword: arrows move the aim point onto sans', await until(() => lastPos && lastPos.x < 200 && lastPos.y < 200));
+    swordEl.dispatchEvent(key(w, 'Enter'));
+    ok('P2-9 sword: Enter swings at the aim (lands)', await until(() => swung));
+  }
+  {
+    const NEU = boot(null, 'https://www.neu.ac/', ['game/sans.js']);
+    const w = NEU.__w, doc = w.document;
+    Object.defineProperty(w.document.documentElement, 'scrollHeight', { value: 5000, configurable: true });
+    Object.defineProperty(w.document.body, 'scrollHeight', { value: 5000, configurable: true });
+    NEU.doorScreenPos = () => ({ x: w.innerWidth / 2, y: 200, r: 40 });
+    NEU.tvBreakable = () => false;
+    NEU.devSkip();
+    await until(() => !doc.getElementById('keyObj').hidden);
+    const kel = doc.getElementById('keyObj');
+    kel.dispatchEvent(key(w, 'Enter'));
+    for (let i = 0; i < 20; i++) w.dispatchEvent(key(w, 'ArrowUp'));
+    ok('P2-9 key: arrows aim the carried key upward', await until(() => { const m = /translate3d\(\s*(-?\d+)px,\s*(-?\d+)px/.exec(kel.style.transform); return m && +m[2] < 300; }));
+    kel.dispatchEvent(key(w, 'Enter'));
+    ok('P2-9 key: Enter throws the aimed key into the door (panel opens)', await until(() => !doc.getElementById('panel').hidden));
+  }
+}
 console.log(fail ? 'SOME FAIL' : 'ALL PASS');
 process.exit(fail ? 1 : 0);
