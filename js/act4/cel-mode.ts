@@ -8,7 +8,7 @@
   var STEP = 1 / 60, ROUTE = ['forest-path', 'the-squeeze',
     'isa-good-friend', 'thegur90', 'cat-in-box-01', 'donker19',
     'beefy-uncle', 'holly', 'dozing', 'death-kontrol', 'radley-mctuneston'];
-  var overlay, canvas, hud, attachedView = null, live = false, loading = false, idx = 0, acc = 0, keys = {}, prevMini = null, activeEng = null;
+  var overlay, canvas, hud, attachedView = null, live = false, loading = false, idx = 0, acc = 0, keys = {}, prevMini = null, activeEng = null, menuBack = false;
   /* the dev route's layout (cel.html); NEU.keys.route applies the player's rebinds first */
   var MAP = { ArrowLeft: 'L', ArrowRight: 'R', ArrowUp: 'U', ArrowDown: 'D', c: 'J', ' ': 'K', x: 'X', z: 'G', Shift: 'H', v: 'Z' };
   /* each mod map was converted against one kernel; unmerged rule sets stay apart (same table as cel.html) */
@@ -63,8 +63,14 @@
     hud = overlay.querySelector('.celm__hud');
   }
   function saved() { var s = NEU.save && NEU.save.flag('cel_route'); return s && typeof s.i === 'number' ? s : { i: 0 }; }
+  function back() {   /* launched from the title menu: leaving returns there */
+    if (!menuBack) return;
+    menuBack = false;
+    if (NEU.menu && NEU.menu.title) NEU.menu.title();
+  }
   function shut() {
     loading = false;
+    back();
     if (NEU.talk) NEU.talk(['* the -1 button clicks. far below, water.', '* the lower shaft is flooded.'], 'narr');
   }
   function begin(room) {
@@ -72,9 +78,10 @@
     keys = {}; acc = 0;
     NEU.cel.start(ROUTE[idx], opts);
   }
-  function open() {
+  function open(fromMenu) {
     var s;
     if (live || loading) return true;
+    menuBack = !!fromMenu;
     s = saved();
     if (s.i >= ROUTE.length) s = { i: 0 };
     idx = s.i; loading = true;
@@ -102,6 +109,7 @@
     if (!prevMini) document.body.classList.remove('is-playing');
     if (NEU.gfx) NEU.gfx.release('cel');
     if (NEU.kernel && NEU.kernel.current() === 'cel') NEU.kernel.pop();
+    back();
   }
   function next() {   /* heart taken: the next map on the route */
     idx++;

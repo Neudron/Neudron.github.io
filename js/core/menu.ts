@@ -85,6 +85,7 @@
     Play: 'carry on, or start from the beginning.',
     Config: 'sound, keys, motion and difficulty.',
     Save: 'three slots, plus copying your save as text.',
+    'Cel rooms': 'the lower shaft: mod rooms on their own track.',
     'Copy save text': 'your save as text, to keep or move to another browser.',
     'Load save text': 'paste text you copied earlier to load that save.',
     Exit: 'leave the game. your save is kept.',
@@ -554,9 +555,19 @@
     s.appendChild(statList(rows));
   }
 
+  function celPanel() {
+    var s = box._side;
+    var f = NEU.save && NEU.save.flag ? NEU.save.flag('cel_route') : null;
+    var i = f && typeof f.i === 'number' ? Math.min(11, Math.max(0, f.i)) : 0;
+    s.textContent = '';
+    s.appendChild(el('h4', 'menu__side-h', 'cel rooms'));
+    s.appendChild(statList([['route', i + '/11']]));
+  }
+
   function rootPanel(label) {
     if (label === 'Config') configPanel();
     else if (label === 'Save') slotsPanel();
+    else if (label === 'Cel rooms') celPanel();
     else filePanel();
   }
 
@@ -718,6 +729,13 @@
       if (NEU.settings && NEU.settings.open) NEU.settings.open();
     }));
     box._body.appendChild(button('Save', '', function () { setScreen('save'); }));
+    if (NEU.celMode && NEU.celMode.open) {
+      box._body.appendChild(button('Cel rooms', '', function () {
+        dbgLog('menu', 'cel rooms requested');
+        close();
+        NEU.celMode.open(true);
+      }));
+    }
     filePanel();
     note('');
   }

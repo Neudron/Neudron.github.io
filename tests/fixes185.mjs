@@ -784,6 +784,23 @@ console.log('\n6. BOSS-FEEL P0: dash buffer, retry intro, death beat + offer, pa
       text.includes('items: 2/38') && text.includes('doors: 2/9') && text.includes('chambers: 1/8') && text.includes('cel maps: 4/11') && text.includes('tiers: 1/7'), text.slice(0, 400));
     ok('hearts and veiled secrets are counts only', text.includes('hearts: 1/3') && text.includes('secrets: 1/5') && !text.includes('secret_h1'));
   }
+  console.log('\n11. P2-5 cel rooms menu route: title menu -> cel-mode -> back to title menu');
+  {
+    const NEU = boot({});
+    load(NEU, ['data/items.js', 'core/diff.js', 'core/menu.js', 'act4/cel-mode.js']);
+    let started = null;
+    NEU.cel = { room: { name: 'gate' }, start: (id) => { started = id; } };
+    NEU.celView = { attach() {} };
+    NEU.celMaps = { 'forest-path': {} };
+    const w = NEU.__w;
+    NEU.menu.open();
+    const b = [...w.document.querySelectorAll('button')].find(x => x.textContent.trim() === 'Cel rooms');
+    ok('title menu carries a Cel rooms entry', !!b);
+    if (b) b.click();
+    ok('Cel rooms opens cel-mode at the route start, menu closed', NEU.celMode.running === true && started === 'forest-path' && !NEU.menu.active, String(started));
+    NEU.celMode.close();
+    ok('closing cel-mode returns to the title menu', NEU.celMode.running === false && NEU.menu.active === true && [...w.document.querySelectorAll('button')].some(x => x.textContent.trim() === 'Cel rooms'));
+  }
 }
 console.log('\n4h. P1-15/P1-16: space bindable, latch toggle, gamepad at the door, one-hand presets');
 {
