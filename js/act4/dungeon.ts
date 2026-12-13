@@ -631,7 +631,9 @@
     flag('dgn_lit_' + e.n, 1);
   } });
   kd('bench', { touch: function (e, input, melee) {
-    if (melee && !flagged('dgn_bench')) { flag('dgn_bench', 1); talk(['* the bench holds the warmth of everyone who sat here.']); }
+    if (!melee) return;
+    P.heal(6);
+    if (!flagged('dgn_bench')) { flag('dgn_bench', 1); talk(['* the bench holds the warmth of everyone who sat here.']); }
   } });
   kd('dgnlever', { touch: function (e, input, melee) {
     if (!melee || flagged('dgn_drain')) return;

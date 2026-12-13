@@ -7,7 +7,7 @@
 
   var W = 320, H = 180, BEAM_X = 40;
   var START = 28, REST = 132, FIRE = 150;
-  var GRANTS = ['phaseslayer', 'pulse_rifle', 'exoblade', 'magnomaly', 'flying_chair'];
+  var GRANTS = ['phaseslayer', 'pulse_rifle', 'exoblade', 'magnomaly'];
 
   var live = false, age = 0, beam = 0, skin = 1, bodyY = START, fade = 1;
   var still = false, granted = false, shook = false, hitOnce = false, burstOnce = false, fxT = -1;
@@ -42,7 +42,7 @@
     still = true;
     if (NEU.save) for (i = 0; i < GRANTS.length; i++) NEU.save.give(GRANTS[i]);
     if (NEU.juice && NEU.juice.hit) NEU.juice.hit('large');
-    if (NEU.talk) NEU.talk(['Supreme.', 'the chair lifts. the snails are done.'], 'figure');
+    if (NEU.talk) NEU.talk(['Supreme.', 'the snails are done.'], 'figure');
   }
   function spawnAcid() {
     if (parts.length) return;

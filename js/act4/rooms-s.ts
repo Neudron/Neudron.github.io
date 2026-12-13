@@ -610,6 +610,10 @@
      These fourteen definitions are DATA until mergeVillage() runs: the
      authored map in .opencode/plans/neu-v3/levels/village.md fixes their
      offsets and corridors. Old ids become areas and aliases. */
+  function snailNpc(x, y) {
+    return { t: 'npc', x: x, y: y, colour: '#C47A32',
+      run: function () { if (NEU.snail) NEU.snail.open(); } };
+  }
   villageBuild = true;
   addBox('s1_gate', sp('west', 'east', 'north', 'south'), [
     gate('west', 's0_sand', 'east'),
@@ -617,7 +621,8 @@
     gate('north', 's4_shade', 'south'),
     gate('south', 's2_well', 'south'),
     { t: 'save', x: 2, y: 2 },
-    prop('acacia', 8, 2)
+    prop('acacia', 8, 2),
+    snailNpc(6, 6)
   ], function (c) {
     if (NEU.snail) NEU.snail.arrive('s1');
     if (c.flagged('s1_seen')) return;
@@ -639,14 +644,15 @@
       { t: 'exit', x: 3, y: 4, to: 's1_gate', spawn: 'south', style: 'arch' },
       { t: 'exit', x: 5, y: 2, to: 's5_baobab', spawn: 'west', locked: 'solved:s2_well', style: 'door',
         lines: ['a gate of sticks.', 'it opens when the stone sits on the plate.'] },
-      { t: 'sign', x: 4, y: 1, textlessCue: 'block', lines: ['one stone. one plate. push it right.'] }
+      { t: 'sign', x: 4, y: 1, textlessCue: 'block', lines: ['one stone. one plate.'] }
     ]),
     onEnter: function (c) {
       if (c.flagged('s2_seen')) return;
       c.flag('s2_seen', 1);
       say(c, ['one stone, one plate.',
               'press ' + keyName('z') + ' to push it.',
-              'press ' + keyName('r') + ' if you hate the result.'], ['block', 'key:z', 'key:r']);
+              'press ' + keyName('u') + ' to take a push back.',
+              'press ' + keyName('r') + ' if you hate the result.'], ['block', 'key:z', 'key:u', 'key:r']);
     },
     onSolved: function (c) { c.markSolved('s2_well'); }
   });
@@ -657,7 +663,8 @@
     gate('north', 's9_beads', 'south'),
     prop('hut', 3, 2),
     prop('stall', 8, 6),
-    prop('stall', 2, 6)
+    prop('stall', 2, 6),
+    snailNpc(2, 4)
   ], function () { if (NEU.snail) NEU.snail.arrive('s3'); }, 12, 10, 2, '.');
 
   addBox('s4_shade', sp('south', 'east', 'north'), [
@@ -685,7 +692,8 @@
       { t: 'exit', x: 0, y: 3, to: 's3_market', spawn: 'east', style: 'arch' },
       { t: 'exit', x: 3, y: 6, to: 's11_elder', spawn: 'north', style: 'arch' },
       prop('kraal', 3, 1),
-      { t: 'sign', x: 5, y: 3, textlessCue: 'plate', lines: ['two stones. two plates. one push each, to the right.'] }
+      { t: 'sign', x: 5, y: 3, textlessCue: 'plate', lines: ['two stones. two plates.'] },
+      snailNpc(1, 2)
     ]),
     onEnter: function (c) {
       if (NEU.snail) NEU.snail.arrive('s6');
@@ -710,9 +718,8 @@
     for (i = 0; i < es.length; i++) if (es[i].t === 'brazier' && es[i].n === n) b = es[i];
     if (!b || b.lit) return;
     if (hearth.length !== n) {
-      for (i = 0; i < es.length; i++) if (es[i].t === 'brazier') es[i].lit = false;
-      hearth = [];
-      say(c, ['they go out.', 'left to right. the room is not subtle.']);
+      b.lit = false;
+      say(c, ['that one stays cold.', 'left to right. the room is not subtle.']);
       return;
     }
     b.lit = true;
@@ -770,7 +777,8 @@
     prop('hut', 5, 4),
     prop('stool', 6, 5),
     { t: 'npc', x: 4, y: 5, colour: '#5C3A18',
-      lines: ['the elder is asleep in the shade.', 'the shade is doing all the work.'] }
+      lines: ['the elder is asleep in the shade.', 'the shade is doing all the work.'] },
+    snailNpc(6, 1)
   ], function () { if (NEU.snail) NEU.snail.arrive('s11'); }, 11, 10, 8, '.');
 
   room('s14_station', {
@@ -787,6 +795,7 @@
     ],
     onEnter: function (c) {
       if (NEU.snail) NEU.snail.arrive('s14');
+      if (NEU.save && NEU.save.give) NEU.save.give('flying_chair');
       if (c.flagged('s14_seen')) return;
       c.flag('s14_seen', 1);
       say(c, ['a stair, then dark, then a snail the size of a cart.',

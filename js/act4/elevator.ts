@@ -134,7 +134,7 @@
       phase = 'floor';
       if (screen) paintFloor();
       if (NEU.save) { NEU.save.flag('elevator_floor', 1); if (clue) NEU.save.flag('floor0_open', 1); }
-      if (NEU.talk) NEU.talk(clue ? ['* YOU ARE ON FLOOR 0.', '* the button stays pressed in.'] : ['* YOU ARE ON FLOOR 0.'], 'narr');
+      if (NEU.talk) NEU.talk(clue ? ['* YOU ARE ON FLOOR 0.', '* the button stays pressed in.'] : ['* YOU ARE ON FLOOR 0.', '* not pressed in. a throne room above the woods. a television in the city.'], 'narr');
       draw();
       return;
     }

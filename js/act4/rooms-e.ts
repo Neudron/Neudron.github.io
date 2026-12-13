@@ -118,6 +118,7 @@
     } },
     /* your door: the woods until you come home; after that, walking through stays seamless */
     { t: 'exit', x: 5, y: 7, to: 'a1_clearing', spawn: 'default', style: 'door', locked: 'bed_free',
+      lines: ['your bedroom door is shut.', 'power the console off at the desk in this room.'],
       alt: { to: 'e_hall', spawn: 'front', when: OPEN } },
     P('door', 5, 7, { solid: true, when: 'must_leave', lines: [
       'the door is shut and it is going to stay shut.',
@@ -181,7 +182,7 @@
     { t: 'block', x: 12, y: 12, push: true, skin: 'book', tone: 2 },
     { t: 'npc', x: 10, y: 10, look: 'signpost', run: function (c) {
       if (c.flagged('home_book_sign')) {
-        say(c, ['the books. push them clear of the doorway.', key('r') + ' puts them back.']);
+        say(c, ['the books. push them clear of the doorway.', key('u') + ' takes one push back.', key('r') + ' puts them back.']);
         return;
       }
       c.flag('home_book_sign', 1);
@@ -248,7 +249,7 @@
     P('none', 30, 2, { lines: ['on the bench, a clockwork dog, half finished. it has the right ears.',
                                'a key sticks out of its side. it does not turn yet.'] }),
     { t: 'exit', x: 35, y: 5, to: 'wex_savanna_01', spawn: 'default', locked: 'photo', style: 'door',
-      lines: ['a back door. it does not open onto the street.', 'the lock wants something you would recognise. a picture, maybe.'] },
+      lines: ['a back door. it does not open onto the street.', 'the lock wants something you would recognise. a picture, maybe.', 'a photograph in the bedroom desk, at home.'] },
     P('lamp', 28, 4, { glow: 'bulb' })
   ];
 

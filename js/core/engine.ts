@@ -447,9 +447,10 @@
      Walk into one and press z: it moves a whole cell in the direction
      you face, if the cell beyond is clear. Grid-snapped — a block that
      slides continuously can straddle two cells, and then "is it on the
-     plate" has no honest answer. No undo; an unsolvable arrangement
-     resets the WHOLE room (Deltarune's answer, and the right one). */
+     plate" has no honest answer. U undoes one push; an unsolvable
+     arrangement resets the WHOLE room (R). */
   var DIRV = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
+  var pushHist = [];   /* one entry per push: the block and its cell before it moved */
 
   function tryPush() {
     var d = DIRV[face];
@@ -460,6 +461,7 @@
     if (!b || !b.push) return false;
     var tx = cx + d[0], ty = cy + d[1];
     if (solidAt(tx, ty) || entSolid(tx, ty)) return false;
+    pushHist.push({ e: b, x: b.x, y: b.y });
     /* the grid moves at once; drawX/drawY only eases the sprite there */
     if (b.drawX == null) { b.drawX = b.x; b.drawY = b.y; }
     b.x = tx; b.y = ty;
@@ -477,6 +479,23 @@
     if (NEU.sfx && NEU.sfx.snap) NEU.sfx.snap();
     checkPuzzle();
     return true;
+  }
+
+  function undoPush() {
+    while (pushHist.length) {
+      var h = pushHist[pushHist.length - 1], b = h.e;
+      if (!b || b.dead || ents.indexOf(b) < 0) { pushHist.pop(); continue; }
+      var pcx = Math.floor(px / TILE), pcy = Math.floor((py - 1) / TILE);
+      var occ = entHere(h.x, h.y, '');
+      if ((pcx === h.x && pcy === h.y) || (occ && occ !== b && (occ.solid || occ.t === 'block'))) return false;
+      pushHist.pop();
+      if (b.drawX == null) { b.drawX = b.x; b.drawY = b.y; }
+      b.x = h.x; b.y = h.y;
+      if (NEU.sfx && NEU.sfx.snap) NEU.sfx.snap();
+      checkPuzzle();
+      return true;
+    }
+    return false;
   }
 
   /* A slide dies on the last ice cell. If that cell holds a slideOnly
@@ -508,6 +527,7 @@
     }
     if (!done) return;
     room.__solved = true;
+    pushHist = [];
     if (NEU.sfx && NEU.sfx.tick) NEU.sfx.tick();
     /* Solving a room is a LARGE moment. It is the only reward the
        puzzle gives and it should feel like one. */
@@ -536,6 +556,13 @@
     slideDead = false;
     ents = spawnEnts(room);
     buildPartIndex();
+    pushHist = [];
+    var pcx = Math.floor(px / TILE), pcy = Math.floor((py - 1) / TILE);
+    if (entSolid(pcx, pcy)) {
+      var sp2 = (room.spawns && room.spawns[room.__spawn]) || (room.spawns && room.spawns.default);
+      if (!sp2 && room.spawns) { var nm = Object.keys(room.spawns); if (nm.length) sp2 = room.spawns[nm[0]]; }
+      if (sp2) { px = (sp2.x + 0.5) * TILE; py = (sp2.y + 1) * TILE; vx = 0; vy = 0; face = sp2.face || face; }
+    }
     if (room.onReset) room.onReset();
     say(['the room resets itself. it has done this before.'], 'narr');
   }
@@ -1112,6 +1139,7 @@
     room.__solved = NEU.save ? NEU.save.flagged('solved:' + target.id) : false;
     ents = spawnEnts(room);
     buildPartIndex();
+    pushHist = [];
     var s = (room.spawns && room.spawns[target.spawn]) || (room.spawns && room.spawns.default);
     if (!s) {
       /* An exit naming a spawn the target room does not declare is a
@@ -2066,6 +2094,7 @@
       return;
     }
     if (e.key === 'r' || e.key === 'R') { e.preventDefault(); if (!busy && !frozenNow() && !(NEU.inv && NEU.inv.isOpen && NEU.inv.isOpen())) resetPuzzle(); return; }   /* R still works over a line */
+    if (e.key === 'u' || e.key === 'U') { e.preventDefault(); if (!e.repeat && !busy && !frozenNow() && !(NEU.inv && NEU.inv.isOpen && NEU.inv.isOpen())) undoPush(); return; }
     var kn = keyName(e); if (kn) { if (!keys[kn]) keyAt[kn] = ++keySeq; keys[kn] = true; e.preventDefault(); }
   });
   /* Always clear on release: a key released while a minigame had the page
@@ -2400,7 +2429,7 @@
       if (!cine) return;
       keys.left = ix < 0; keys.right = ix > 0; keys.up = iy < 0; keys.down = iy > 0;
     },
-    entHere: entHere, reset: resetPuzzle, check: checkPuzzle,
+    entHere: entHere, reset: resetPuzzle, check: checkPuzzle, undo: undoPush,
     ents: function () { return ents; },
     entsInPart: entsInPart,
     key: function (prefix, e) { return entityKey(prefix, room, e); },

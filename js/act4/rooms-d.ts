@@ -474,7 +474,7 @@
         /* (the alley mouths east/west are open walk now, not exits) */
         { t: 'exit', x: 52, y: 18, to: 's0_sand', spawn: 'west', locked: 'photo',
           style: 'door', label: 'garage',
-          lines: ['a garage door, shut.', 'it is waiting on a photograph.'] }
+          lines: ['a garage door, shut.', 'it is waiting on a photograph.', 'a photograph in the bedroom desk, at home.'] }
       ] },
     { id: 'd3_square', x0: 62, y0: 16, x1: 87, y1: 33, spawn: 'square_west',
       spawns: { square_west: { x: 63, y: 23, face: 'right' }, north: { x: 66, y: 19, face: 'down' } },
