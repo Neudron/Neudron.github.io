@@ -157,11 +157,19 @@
   /* ── audio plumbing ─────────────────────────────────────────────*/
   var actx = null, bus = null, duckG = null, noise = null;
   var comp: any = null, heardIds: string[] = [], heardLoaded = false;
+  /* Debugger hook: guarded, never a dependency. NEU.debugger is the API
+     being built in parallel; settings.debug is the one live today. */
+  function dbg(kind, msg, stack?) {
+    try {
+      var d: any = (NEU.debugger && NEU.debugger.log) ? NEU.debugger : (NEU.settings && NEU.settings.debug);
+      if (d && d.log) d.log(kind, msg, stack);
+    } catch (e) {}
+  }
   function heardList(): string[] {
     if (!heardLoaded) { heardLoaded = true; try { var raw = NEU.save && NEU.save.flag ? NEU.save.flag('opt_music_heard') : null; if (raw) heardIds = String(raw).split(',').filter(function (x) { return !!x; }); } catch (e) {} }
     return heardIds;
   }
-  function markHeard(id) { var l = heardList(); if (l.indexOf(id) < 0) { l.push(id); try { if (NEU.save && NEU.save.flag) NEU.save.flag('opt_music_heard', l.join(',')); } catch (e) {} } }
+  function markHeard(id) { var l = heardList(); if (l.indexOf(id) < 0) { l.push(id); dbg('music-heard', id + ' (' + l.length + ')'); try { if (NEU.save && NEU.save.flag) NEU.save.flag('opt_music_heard', l.join(',')); } catch (e) {} } }
   var armed = false, pending = null, failed = false;
 
   function num(k, dflt) {
@@ -176,7 +184,7 @@
   }
   function testTone() {
     arm();
-    if (!actx || failed || !bus) return false;
+    if (!actx || failed || !bus) { dbg('audio-test', 'no context'); return false; }
     try {
       var id = curId && TRACKS[curId] ? curId : 'woods';
       var tr = TRACKS[id];
@@ -186,8 +194,9 @@
       var v: any = { tr: tr, lg: lg };
       var sd = stepDur(tr), t0 = actx.currentTime + 0.02;
       for (var st = 0; st < 64; st++) schedule(v, st, t0 + st * sd);   /* 4 bars of the current track */
+      dbg('audio-test', 'tone ' + id);
       return true;
-    } catch (e) { return false; }
+    } catch (e) { dbg('audio-test', 'failed: ' + (e && e.message), e && e.stack); return false; }
   }
 
   /* Ramp a param if the browser gives us one, set it if it does not.
@@ -225,9 +234,9 @@
           comp.threshold.value = -18; comp.knee.value = 24; comp.ratio.value = 6;
           comp.attack.value = 0.004; comp.release.value = 0.18;
           bus.connect(comp); comp.connect(actx.destination);
-        } catch (e) { comp = null; }
+        } catch (e) { comp = null; dbg('audio-comp', 'compressor failed: ' + (e && e.message), e && e.stack); }
       }
-      if (!comp) bus.connect(actx.destination);
+      if (!comp) { bus.connect(actx.destination); dbg('audio-comp', actx.createDynamicsCompressor ? 'fallback: bus -> destination' : 'no compressor: bus -> destination'); }
 
       /* One second of white noise, made once. Every hat and snare in
          the game is a filtered slice of this buffer; allocating a new
@@ -269,7 +278,7 @@
     if (!actx || failed) return;
     var parked = false;
     try { parked = actx.state === 'suspended'; } catch (e) {}
-    if (parked) { try { actx.resume(); } catch (e2) {} }
+    if (parked) { dbg('audio-ctx', 'resume'); try { actx.resume(); } catch (e2) {} }
     if (fresh || parked) replay();
   }
 
@@ -480,6 +489,7 @@
   function play(id) {
     if (id && !TRACKS[id]) return false;
     if (id === curId) return true;              /* same zone: do nothing */
+    if ((id || null) !== (curId || null)) dbg('music-track', (curId || '-') + ' -> ' + (id || '-'));
     if (id) markHeard(id);
 
     if (!armed) { pending = id; curId = id; return false; }
@@ -520,7 +530,7 @@
 
   /* Bus follows the save file: the level, or zero while muted. */
   function follow() {
-    if (bus) ramp(bus.gain, (vol() / 100) * PEAK, 0.15);
+    if (bus) { var g = (vol() / 100) * PEAK; dbg('music-gain', g.toFixed(3)); ramp(bus.gain, g, 0.15); }
   }
 
   function setVolume(v) {
