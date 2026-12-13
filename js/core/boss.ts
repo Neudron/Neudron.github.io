@@ -10,19 +10,35 @@
   function mul(k) { return NEU.diff && NEU.diff.f ? NEU.diff.f(k) : 1; }
   function pick(a, fallback) { return NEU.diff && NEU.diff.fpick ? NEU.diff.fpick(a) : fallback; }
 
+  /* Debug funnel: boss-framing transitions only, never per frame. The
+     NEU.debugger facade lands in a parallel change; until it does the
+     settings logger takes the same calls, and with neither they are a no-op. */
+  function dbg(kind, msg) {
+    var d = NEU.debugger || (NEU.settings && NEU.settings.debug);
+    if (d && d.log) d.log(kind, msg);
+  }
+  function dbgT(why) {
+    var d = NEU.debugger || (NEU.settings && NEU.settings.debug);
+    if (d && d.transition) d.transition(why);
+  }
+  var lastTier = null;
+
   var B = {
     /* one latch per open: NEU.diff owns the tier, this only says which
        fight is reading it and when the read ends. */
     open: function (name) {
       if (NEU.diff && NEU.diff.begin) NEU.diff.begin();
       cur = name || 'fight';
-      if (NEU.settings && NEU.settings.debug) { NEU.settings.debug.log('fight', 'start ' + cur + ' (' + B.tier + ')'); NEU.settings.debug.transition('fight'); }
+      dbg('fight', 'start ' + cur + ' (' + B.tier + ')');
+      if (lastTier !== null && lastTier !== B.tier) dbg('tier', lastTier + ' -> ' + B.tier);
+      lastTier = B.tier;
+      dbgT('fight');
       return cur;
     },
     close: function (name) {
       var was = cur;
       if (!name || name === cur) cur = null;
-      if (was && NEU.settings && NEU.settings.debug) { NEU.settings.debug.log('fight', 'end ' + was); NEU.settings.debug.transition('fight'); }
+      if (was) { dbg('fight', 'end ' + was); dbgT('fight'); }
     },
     /* raw multiplier for the attacks module (its own speed/tele/gap maths) */
     mul: mul,
@@ -40,6 +56,8 @@
     /* kit.js keeps the heal authority; it reads these at fight open */
     healCd: function (s) { return s * mul('healCd'); },
     heals: function () { return mul('heals') > 0; },
+    /* one guarded funnel for the boss modules' own framing events */
+    dbg: dbg, dbgT: dbgT,
     get active() { return cur; },
     get tier() { return NEU.diff && NEU.diff.fid ? NEU.diff.fid() : 'medium'; }
   };
