@@ -130,6 +130,14 @@
   var line = '', lineT = 0;
   var bx = 0, by = 0;        // her position
   var dying = 0;
+  /* C5 death beat + P0-12 intro retry + P0-3 fail offer (session-scoped) */
+  var deathSeen = false, deathFirst = false, deathBufRetry = false, enteredOnce = false, introDur = TUNE.intro;
+  function chip(k) { var lab = kn(k).toLowerCase(); return dm.keyChip ? dm.keyChip(lab) : '[' + lab + ']'; }
+  function failOffer() {
+    var tier = '';
+    try { tier = NEU.boss && NEU.boss.tier ? NEU.boss.tier : (NEU.diff && NEU.diff.fid ? NEU.diff.fid() : ''); } catch (e) {}
+    return (deathFirst && tier !== 'bot') ? '<br>slower? ' + chip('z') + ' Bot &middot; Easy' : '';
+  }
   var showHitboxes = false;  // F3 toggle
   /* Attack timers outlive the attack that scheduled them — a gigablast
      that is mid-spread when she phases out would keep dropping bullets
@@ -976,7 +984,7 @@
     }
     if (inv > 0) inv -= dt;
 
-    if (mode === 'intro') { if (t > TUNE.intro) startLead(); }
+    if (mode === 'intro') { if (t > introDur) startLead(); }
     else if (mode === 'wall') NEU.scalAtk.tick(dt);
     else if (mode === 'brothers') brothersTick(dt);
     else if (mode === 'break') breakTick(dt);
@@ -1641,6 +1649,7 @@
 
   function startDeath() {
     running = false; dying = performance.now(); stripOpen = false; breakT = -1;
+    deathFirst = !deathSeen; deathSeen = true; deathBufRetry = false;
     /* No state survives the death beat: bullets and hazards gone. */
     dropBullets();
     if (NEU.scalAtk && NEU.scalAtk.reset) NEU.scalAtk.reset();
@@ -1653,19 +1662,23 @@
   function deathStep(now) {
     var ms = now - dying;
     if (!NEU.perf || NEU.perf.paced(now)) {
-      var playing = ms <= 1700;
+      var limit = deathFirst ? 800 : 500; /* C5: first beat <=0.8s, repeats <=0.5s to control */
+      var playing = ms <= limit;
       if (NEU.gfx) {
         var gfx = NEU.gfx, pixi = gfx.pixi, stage = gfx.root('scal');
         stage.removeChildren().forEach(function (ch) { ch.destroy({ children: true, context: true }); });
         stage.addChild(new pixi.Graphics().rect(0, 0, VW, VH).fill(COL.void_));
         framePixi(stage);
-        if (dm.deathPixi) playing = dm.deathPixi(stage, px, py, ms, COL.soul);
+        if (dm.deathPixi) playing = dm.deathPixi(stage, px, py, ms, COL.soul) && playing;
         gfx.present('scal', cv);
       }
+      if (deathBufRetry && ms >= (deathFirst ? 400 : 0)) playing = false; /* buffered press skips, first beat gated at 0.4s */
       if (!playing) {
         dying = 0;
+        if (deathBufRetry) { deathBufRetry = false; open(); return; }
         if (msg) { msg.hidden = false;
-          msg.innerHTML = '<b>she waits.</b><br>press ' + kn('z').toUpperCase() + ' to try again &middot; esc to leave'; }
+          var sz = deathFirst ? ' style="font-size:2em"' : '';
+          msg.innerHTML = '<b' + sz + '>she waits.</b><br><span' + sz + '>press ' + chip('z') + ' to try again &middot; esc to leave</span>' + failOffer(); }
         return;
       }
     }
@@ -1709,7 +1722,7 @@
           '"the small one was me. obviously."<br>' +
           'she leaves you a handful of ash.<br>' +
           '<span class="bh__cont"><span class="bh__soul" aria-hidden="true"></span>CONTINUE</span><br>' +
-          '<small>press ' + kn('z').toUpperCase() + ' to continue &middot; esc to leave</small>';
+          '<small>press ' + chip('z') + ' to continue &middot; esc to leave</small>';
       }
       /* 'static smash': stinger, no new audio file. */
       if (NEU.sfx && NEU.sfx.stinger) NEU.sfx.stinger(3);
@@ -2502,6 +2515,7 @@
         close(); return;
       }
     }
+    if (dying && !e.repeat && (e.key === 'z' || e.key === 'Z' || e.key === 'Enter')) { e.preventDefault(); deathBufRetry = true; return; }
     if (!running && !dying && !e.repeat && mode !== 'won' &&
         (e.key === 'z' || e.key === 'Z' || e.key === 'Enter')) {
       /* The document-level retry of the bullet minigame used to hear
@@ -2532,7 +2546,7 @@
      restores exactly; EXIT runs the same close() as leaving did. Blur and a hidden tab land here too. */
   function pauseOpen() {
     if (!running || paused || dying || mode === 'won' || mode === 'intro') return;
-    paused = true; keys = {}; charging = false; chargeF = 0; assisting = false;
+    paused = true; keys = {}; assisting = false; /* P0-41: charge survives auto-pause */
     if (NEU.menu && NEU.menu.pause) NEU.menu.pause({ name: 'Supreme Calamitas', overlay: true, resume: pauseClose,
       exit: function () { paused = false; close(); } });
   }
@@ -2544,6 +2558,7 @@
   }
   document.addEventListener('visibilitychange', function () { if (document.hidden && active) pauseOpen(); });
   addEventListener('keyup', function (e) {
+    if (paused) return; /* a release under the pause panel must not fire the kept charge */
     /* Same three-condition guard as keydown — the old one checked only
        wrap.hidden, so a release could fire while another minigame held
        the input lock. */
@@ -2690,6 +2705,7 @@
     /* start her sheets in the intro: cold, her body drew as a magenta box */
     if (NEU.sheetReady) for (var wk in NEU.sheets) if (/^(scal|cat|sepul|soulS|dart|hellb|fireb|gigab)/.test(wk)) NEU.sheetReady(NEU.sheets[wk]);
     mode = 'intro';
+    introDur = enteredOnce ? 0.3 : TUNE.intro; enteredOnce = true; deathBufRetry = false;
     px = AX + AW / 2; py = AY + AH - 60;
     F = dm.fight(px, py, { dashCd: dm.BOSS_DASH_CD });
     bx = AX + AW / 2; by = AY - 24; clampBoss();
@@ -2764,6 +2780,7 @@
                get flashA() { return flashAlpha(); },
                get phase() { return phase; },
                get mode() { return mode; },
+               get dying() { return !!dying; }, get deathFirst() { return deathFirst; }, get deathBuf() { return deathBufRetry; }, get introDur() { return introDur; }, get playerChargeF() { return chargeF; }, get playerCharging() { return charging; },
                get hearts() { return hearts.length; },
                get myBeam() { return myBeam; },
                get bros() { return bros.length; },

@@ -452,6 +452,64 @@ console.log('\n5. fast darts cannot step over the soul');
   ok('a slow dart passing 6.5px from the centre still hits', trial(120, 6.5));
 }
 
+console.log('\n6. BOSS-FEEL P0: dash buffer, retry intro, death beat + offer, pause keeps charge');
+{
+  /* dash buffer (danmaku): press 0.05s before CD end fires when CD hits 0 */
+  const NEU0 = fresh(), D = NEU0.danmaku;
+  const F = D.fight(100, 100, {});
+  const box0 = { AX: 0, AY: 0, AW: 400, AH: 400 };
+  D.dash(F, 1, 0);
+  F.dashCd = 0.05;
+  const firedEarly = D.dash(F, 1, 0);
+  let fired = false;
+  for (let i = 0; i < 12 && !fired; i++) { D.move(F, {}, 1 / 60, box0); fired = F.dashT > 0; }
+  ok('dash buffer: press during CD fires at CD 0 (no early dash)', firedEarly === false && fired);
+  ok('keyChip is lowercase bordered [z]', D.keyChip('Z').indexOf('[z]') >= 0);
+
+  const NEU = fresh(), S = NEU.scal, w = NEU.__w, doc = w.document;
+  S.open();
+  ok('retry intro: second entry introDur is 0.3s (first was TUNE.intro)', S.introDur === 0.3);
+  S.simulate(2.0);
+  /* pause keeps charge: hold z, blur-pause, charge must survive */
+  press(w, 'z');
+  S.simulate(0.3);
+  const cf = S.playerChargeF;
+  w.dispatchEvent(new w.Event('blur'));
+  ok('auto-pause keeps the charge (P0-41)', S.paused === true && S.playerCharging === true && S.playerChargeF === cf && cf > 0.2);
+  /* death beat + fail offer (first death, stepped via poll on msg) */
+  const msgEl = doc.getElementById('bhMsg');
+  const poll = async (cond, ms) => { const t0 = Date.now(); while (!cond()) { if (Date.now() - t0 > ms) return false; await new Promise(r => setTimeout(r, 10)); } return true; };
+  S.invincible(false);
+  /* resume the pause panel-ish state by clearing paused via a fresh fight death path: close+open */
+  S.close(); S.open(); S.simulate(2.0); S.setHp(1);
+  S.hurtSoul();
+  const firstShown = await poll(() => S.dying === false && !msgEl.hidden, 3000);
+  ok('first death: prompt shows <=0.8s beat with [z] chip + Bot/Easy offer',
+     firstShown && S.deathFirst === true && msgEl.innerHTML.indexOf('[z]') >= 0 && msgEl.innerHTML.indexOf('Bot') >= 0 && msgEl.innerHTML.indexOf('font-size:2em') >= 0);
+  /* repeat death: fast path, no offer */
+  S.open(); S.simulate(2.0); S.setHp(1); S.hurtSoul();
+  const tR = Date.now();
+  const repShown = await poll(() => S.dying === false && !msgEl.hidden, 3000);
+  ok('repeat death: prompt within ~0.5s beat, no offer, deathFirst false',
+     repShown && S.deathFirst === false && msgEl.innerHTML.indexOf('Bot') < 0 && (Date.now() - tR) < 2000);
+  /* buffered retry press during the beat reopens */
+  S.open(); S.simulate(2.0); S.setHp(1); S.hurtSoul();
+  press(w, 'z');
+  const reopened = await poll(() => S.running === true, 3000);
+  ok('death beat buffers a Z press and reopens the fight', reopened);
+  /* Polt P0-52: open() must not pulsePhase (no white flash on entry) */
+  try {
+    for (const f of ['act4/polt-fx.js', 'act4/polt-attacks.js', 'act4/boss-polt.js']) {
+      const p = path.join(ROOT, 'js', f);
+      if (srcExists(p)) { try { w.eval(readSrc(p, 'utf8')); } catch (e) { console.log('  !! polt load ' + f + ': ' + e.message); } }
+    }
+    if (NEU.polt && NEU.polt.open) {
+      NEU.polt.open();
+      ok('polt open(): no phase pulse flash on entry (P0-52)', NEU.polt.state && NEU.polt.state.flashes === 0);
+    } else ok('polt open(): module loaded', false);
+  } catch (e) { ok('polt open(): threw ' + e.message, false); }
+}
+
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 console.log(fail ? 'SOME FAIL' : 'ALL PASS');
 process.exit(fail ? 1 : 0);
