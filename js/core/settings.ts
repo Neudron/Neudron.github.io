@@ -63,6 +63,7 @@
   var K_CONSOLE = 'opt_consoleAnim';/* unset = ON; 0 = panels static (nausea option) */
   var K_TEXTSPEED = 'opt_textSpeed';/* instant|fast|standard|slow; unset = standard (42ms) */
   var K_WAIT = 'opt_waitForMe';     /* on = dialogue never auto-advances on idle */
+  var K_FPSCAP = 'opt_fpsCap';     /* auto|60|120|display; unset = auto (uncapped, C1 verdict) */
 
   var M = NEU.motion || {
     reduced: function () { return false; }, calmFlash: function () { return false; },
@@ -108,6 +109,16 @@
   function consoleAnim() {
     var v = NEU.save && NEU.save.data && NEU.save.data.flags ? NEU.save.data.flags[K_CONSOLE] : undefined;
     return v === undefined || v === null ? true : !!v;
+  }
+
+  /* Frame cap is opt-in only (P1-12): unset/invalid reads auto = uncapped.
+     perf.ts owns the live pace; this flag is just its stored pick. */
+  function fpsCapMode() {
+    var v = NEU.save && NEU.save.data && NEU.save.data.flags ? NEU.save.data.flags[K_FPSCAP] : null;
+    return (v === '60' || v === '120' || v === 'display') ? v : 'auto';
+  }
+  function applyFpsCap() {
+    if (NEU.perf && NEU.perf.setCap) NEU.perf.setCap(fpsCapMode());
   }
 
   /* Channel gain: master x channel, 0 if either mute is on. Read live
@@ -163,6 +174,7 @@
        own schedule: music only moves when told, keys only on set/reset. */
     if (NEU.music && NEU.music.refresh) NEU.music.refresh();
     if (NEU.keys && NEU.keys.refresh) NEU.keys.refresh();
+    applyFpsCap();   /* a loaded slot/import changes the cap under the bus too */
   }
 
   function set(k, v) {
@@ -622,12 +634,13 @@
   /* One click for people who just want it calm. Presets are what
      God of War Ragnarök and The Last of Us Part II lead with. */
   /* Milder than calmAll: gentler shake (not off), fewer particles,
-     slower dialogue text. Writes the ordinary flags, so any later
-     explicit pick on those rows simply replaces its piece (P0-45). */
+     slower dialogue text, and a 120 frame cap at high-Hz panels.
+     Writes the ordinary flags, so any later explicit pick on those
+     rows simply replaces its piece (P0-45, P1-12). */
   function comfortAll() {
     if (NEU.save) {
       NEU.save.flag(K_SHAKEPCT, 25); NEU.save.flag(K_PARTCAP, 160);
-      NEU.save.flag(K_TEXTSLOW, 1);
+      NEU.save.flag(K_TEXTSLOW, 1); NEU.save.flag(K_FPSCAP, '120');
     }
     apply(); refresh();
   }
@@ -649,7 +662,7 @@
       NEU.save.flag(K_MASTER, 100); NEU.save.flag(K_SFX, 100); NEU.save.flag(K_UI, 100);
       NEU.save.flag(K_MUSIC, 100); NEU.save.flag(K_MUTE, 0);
       NEU.save.flag(K_MUSICMUTE, 0); NEU.save.flag(K_SFXMUTE, 0); NEU.save.flag(K_UIMUTE, 0);
-      NEU.save.flag(K_CONSOLE, 1); NEU.save.flag(K_TEXTSPEED, 'standard'); NEU.save.flag(K_WAIT, 0);
+      NEU.save.flag(K_CONSOLE, 1); NEU.save.flag(K_TEXTSPEED, 'standard'); NEU.save.flag(K_WAIT, 0); NEU.save.flag(K_FPSCAP, 'auto');
       NEU.save.flag(K_BOSSIND, true); NEU.save.flag(K_DEBUG, 0);
     }
     if (NEU.diff) NEU.diff.set('medium');   /* the global reset reaches every tab; Config's lives in its own tab reset too */
@@ -1146,6 +1159,11 @@
         'fps and frame time in a corner, plus the auto quality level when effects are cut. ?fps=1 in the address turns it on too.', function (on) {
       if (NEU.perf) { if (on) NEU.perf.start(); else NEU.perf.stop(); }
     }));
+    pDisplay.appendChild(seg('settFpsCap', 'frame cap',
+        'auto never caps your screen (default). 60 or 120 draws at most that many frames a second; display matches your screen rate.',
+        [['auto', 'Auto'], ['60', '60'], ['120', '120'], ['display', 'Display']],
+        function () { return fpsCapMode(); },
+        function (v) { if (NEU.save) NEU.save.flag(K_FPSCAP, v); applyFpsCap(); }));
 
     /* 5. Accessibility pane */
     var pA11y = panes.accessibility;
@@ -1210,7 +1228,7 @@
       if (NEU.music) NEU.music.refresh();
     });
     tabReset('display', function () {
-      var o = {}; o[K_TEXTSIZE] = 100; o[K_TEXT] = 0; o[K_CONSOLE] = 1; o[K_OVERLAY] = 100; o[K_TEXTSPEED] = 'standard'; o[K_WAIT] = 0; flags(o);
+      var o = {}; o[K_TEXTSIZE] = 100; o[K_TEXT] = 0; o[K_CONSOLE] = 1; o[K_OVERLAY] = 100; o[K_TEXTSPEED] = 'standard'; o[K_WAIT] = 0; o[K_FPSCAP] = 'auto'; flags(o);
     });
     tabReset('accessibility', function () {
       var o = {}; o[K_RELAX] = 0; o[K_PHOTOSENS] = 0; o[K_HINTS] = 1; flags(o);
@@ -1335,7 +1353,7 @@
     if (jk && jk._render) jk._render();
     var dv = document.getElementById('settDevice');
     if (dv) dv.textContent = deviceLine();
-    ['settMotion', 'settFlashing', 'settPartBudget', 'settTextSize', 'settTextSpeed'].forEach(function (id) {
+    ['settMotion', 'settFlashing', 'settPartBudget', 'settTextSize', 'settTextSpeed', 'settFpsCap'].forEach(function (id) {
       var g = document.getElementById(id);
       if (g && g._paint) g._paint();
     });
@@ -1621,6 +1639,7 @@
     get muted() { return state(K_MUTE); },
     gain: chanGain,
     get consoleAnim() { return consoleAnim(); },
+    get fpsCap() { return fpsCapMode(); },
     get music() { return num(K_MUSIC, 100); }
   };
 })();
