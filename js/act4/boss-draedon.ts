@@ -213,7 +213,8 @@
       adapter: {
         targets: function () { return [boss]; },
         damage: function (t, n) { damage(n); },
-        hurtPlayer: hurtPlayer
+        hurtPlayer: hurtPlayer,
+        phase: function () { return phase; }
       }
     });
   }
@@ -648,6 +649,7 @@
     running: function () { return !wrap.hidden && (mode === 'fight' || mode === 'nuke' || mode === 'fall'); }
   });
   NEU.draedon = {
-    open: open, close: close, step: step, damage: damage, hurt: hurtPlayer, state: state
+    open: open, close: close, step: step, damage: damage, hurt: hurtPlayer, state: state,
+    get running() { return !wrap.hidden && (mode === 'fight' || mode === 'nuke' || mode === 'fall'); }
   };
 })();

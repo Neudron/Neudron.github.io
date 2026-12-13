@@ -213,7 +213,7 @@
     return (s && s.relaxedQuiz) || (NEU.diff && NEU.diff.fpick([1, 1, 0, 0, 0, 0, 0])) ? 24 : 12;
   }
   var span = 12;
-  var i = 0, score = 0, t = 0, tick = null, locked = false, open_ = false;
+  var i = 0, score = 0, t = 0, tick = null, locked = false, open_ = false, clockOn = false, arming = false;
   /* Where the show is: idle | intro | ask | reveal | dodge | shoot |
      round3 | finale | off. `ended` is true from the finale on; the
      shoot phase and Tenna's faux Round 3 both run with i at 20, so
@@ -254,7 +254,7 @@
     return id;
   }
   function stopTimers() {
-    clearInterval(tick); tick = null;
+    clearInterval(tick); tick = null; clockOn = false;
     for (var k = 0; k < timers.length; k++) clearTimeout(timers[k]);
     timers = [];
   }
@@ -665,7 +665,7 @@
         b.className = 'quiz__o';
         b.innerHTML = '<b>' + 'ABCD'[n] + '</b>' + opt;
         b.addEventListener('click', function () { answer(n); });
-        b.addEventListener('focus', function () {
+        b.addEventListener('focus', function () { if (!arming) startClock();
           var all = elOpts.children, k;
           for (k = 0; k < all.length; k++) all[k].classList.remove('is-sel');
           b.classList.add('is-sel');
@@ -675,12 +675,20 @@
       /* Put the caret on option A each question, so arrows and Enter
          answer at once and the twelve-second timer is not spent
          looking for the first answer. */
+      arming = true;
       if (elOpts.firstChild && (elOpts.firstChild as any).focus) (elOpts.firstChild as any).focus();
+      arming = false;
     }
     span = limit();
     t = span;
-    clearInterval(tick);
-    if (elBar) elBar.classList.remove('is-low');
+    clearInterval(tick); tick = null; clockOn = false;
+    if (elBar) { elBar.classList.remove('is-low'); elBar.style.width = '100%'; }
+    /* P1-32 read-first: the clock starts on the first input, not on the
+       reveal of the question. Reading is not the scored skill. */
+  }
+  function startClock() {
+    if (clockOn || tick) return;
+    clockOn = true;
     tick = setInterval(function () {
       if (overlayOwns()) return;
       t -= 0.1;
@@ -697,7 +705,7 @@
     if (locked || state !== 'ask' || overlayOwns()) return;
     locked = true;
     state = 'reveal';
-    clearInterval(tick); tick = null;
+    clearInterval(tick); tick = null; clockOn = false;
     var q = deal[i], right = q[3];
     var btns = elOpts ? elOpts.children : [];
     for (var k = 0; k < btns.length; k++) {
@@ -1319,6 +1327,7 @@
     if (e.key === 'Escape') { e.preventDefault(); leave(); return; }
     if (introOn) { if (INTRO_SKIP[e.key]) { e.preventDefault(); endIntro(); } return; }
     if (phase || i >= deal.length) return;
+    if (state === 'ask') startClock();
     if (optionKey(e)) { e.preventDefault(); return; }
     var k = 'abcd'.indexOf(String(e.key).toLowerCase());
     if (k >= 0) { e.preventDefault(); answer(k); return; }
@@ -1349,6 +1358,7 @@
                get state() { return state; },
                get look() { return { pose: look.pose, face: look.face }; },
                get limit() { return limit(); },
+               get clockOn() { return clockOn; },
                get soul() { return { x: soul.x, y: soul.y }; },
                get questions() { return deal; }, ranks: RANKS, pool: POOL,
                rankFor: rankFor, opens: opens };

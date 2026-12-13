@@ -423,21 +423,38 @@
   }
 
   /* ── the last thing ─────────────────────────────────────────────*/
+  /* P1-28 thin slice: the ending reads the save it is finishing. Bosses
+     beaten, ground covered and the sincere beat all change with the
+     flags already on the file; the joke still gets the last word. */
+  function endingLines() {
+    var seen = NEU.save && NEU.save.flagged ? function (f) { return !!NEU.save.flagged(f); } : function () { return false; };
+    var prog = NEU.quest && NEU.quest.progress ? NEU.quest.progress() : null;
+    var pct = prog ? prog.pct : 0;
+    var lines = [
+      "you're back. you've got wall in your hair.",
+      "i finished the game while you were in there. it was fine. six out of ten.",
+      "got you a hotdog. it's cold. that's not on me, you were gone a while.",
+      "so that's the site. that's all of it.",
+      "there's nothing else. genuinely. you can stop clicking things now."
+    ];
+    if (seen('exo_won')) lines.push('and the machines at the end of the sky. you went up there and outlasted them. i heard.');
+    if (seen('draedon_won')) lines.push('and the one who built them. you met him too. politely, i hope.');
+    if (pct >= 75) lines.push('seriously, though. you stayed for nearly all of it. thank you. really.');
+    else lines.push('seriously, though. you stayed. most people stop at the woods, and that is fine too.');
+    lines.push('credits, while i remember: the dog did the east wing. the rest of it was mostly you.');
+    lines.push('you have seen ' + pct + '% of this place. ' +
+      (pct >= 90 ? 'there is almost nothing left, and what is left can wait.'
+       : pct >= 50 ? 'there is more out there, if you go looking. or not. both are fine.'
+       : 'most of it is still out there, whenever you want it.'));
+    lines.push('...', "you're not going to stop clicking things, are you.");
+    return lines;
+  }
+
   function ending() {
     if (NEU.save) NEU.save.flag('act4_done', 1);
     if (NEU.save) NEU.save.flag('easy_clear', 1);   /* badge on any-tier clear (C3); a Bot clear stamps no tier */
     if (NEU.quest) NEU.quest.mark('a4_end');
-    if (NEU.talk) {
-      NEU.talk([
-        "you're back. you've got wall in your hair.",
-        "i finished the game while you were in there. it was fine. six out of ten.",
-        "got you a hotdog. it's cold. that's not on me, you were gone a while.",
-        "so that's the site. that's all of it.",
-        "there's nothing else. genuinely. you can stop clicking things now.",
-        "...",
-        "you're not going to stop clicking things, are you."
-      ], 'sans');
-    }
+    if (NEU.talk) NEU.talk(endingLines(), 'sans');
   }
 
   /* A refresh mid-trip must not quietly sober the page up: the flag
@@ -461,7 +478,7 @@
   }
 
   NEU.act4 = {
-    open: open, wake: wake, settle: settle, ending: ending, install: install, sync: sync, recall: recall, closeModes: closeModes,
+    open: open, wake: wake, settle: settle, ending: ending, endingLines: endingLines, install: install, sync: sync, recall: recall, closeModes: closeModes,
     get start() { return START; },
     get done() { return !!(NEU.save && NEU.save.flagged('act4_done')); },
     steps: STEPS

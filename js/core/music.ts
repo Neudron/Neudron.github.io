@@ -123,6 +123,27 @@
       boss: 'polt'
     },
 
+    /* Exo Mechs (P1-26). Eight bars: the second four answer the first
+       (pat8 fields, picked by schedule). Phases derive exo.1..6 on top. */
+    exo: {
+      bpm: 162, root: 43, scale: HARM, chords: [0, 0, 3, 4, 0, 0, 5, 4], base: 0.55,
+      pad:  { wave: 'sawtooth', gain: 0.018, oct: 0 },
+      bass: { wave: 'square',   gain: 0.085, oct: -12, pat: pat('00.00.0.00.00.0.'), pat8: pat('00.00.0.03.32.0.') },
+      lead: { wave: 'square',   gain: 0.040, oct: 12,  pat: pat('7.4.2.4.9.b.9.7.'), pat8: pat('7.4.2.4.e.d.b.9.') },
+      perc: { gain: 0.095, pat: pat0('k.hks.hkk.hks.hh'), pat8: pat0('khhkshhkkhskshhh') },
+      boss: 'exo'
+    },
+
+    /* Draedon. Faster than everything else; the campaign's last tempo. */
+    draedon: {
+      bpm: 172, root: 46, scale: PHDM, chords: [0, 1, 0, 4, 0, 1, 5, 4], base: 0.6,
+      pad:  { wave: 'sawtooth', gain: 0.018, oct: 0 },
+      bass: { wave: 'square',   gain: 0.085, oct: -12, pat: pat('0.0.0.0.4.4.2.2.'), pat8: pat('0.0.3.3.4.4.2.2.') },
+      lead: { wave: 'square',   gain: 0.040, oct: 12,  pat: pat('0.4.7.4.b.7.4.2.'), pat8: pat('0.4.7.9.b.d.b.7.') },
+      perc: { gain: 0.095, pat: pat0('khhkshhkkhhkshhh'), pat8: pat0('k.hks.hkkhks.hhh') },
+      boss: 'draedon'
+    },
+
     /* Acts I-III and the bullet room: quiet beds, own key and tempo. */
     page:    { bpm: 72, root: 53, scale: DORI, chords: [0, 3, 0, 4], base: 0.4,
       pad: { wave: 'triangle', gain: 0.02, oct: 0 },
@@ -358,6 +379,11 @@
     var bar = Math.floor(step / SPB) % tr.chords.length;
     var idx = step % SPB;
     var croot = tr.chords[bar];
+    /* 8-bar variation: bars 5-8 answer bars 1-4 where a track carries pat8 */
+    var alt = Math.floor(step / SPB) % 8 >= 4;
+    var bp = alt && tr.bass && tr.bass.pat8 ? tr.bass.pat8 : tr.bass && tr.bass.pat;
+    var lp = alt && tr.lead && tr.lead.pat8 ? tr.lead.pat8 : tr.lead && tr.lead.pat;
+    var pp = alt && tr.perc && tr.perc.pat8 ? tr.perc.pat8 : tr.perc && tr.perc.pat;
 
     /* The pad is one chord per bar, not one per step — a sustained
        voice re-triggered sixteen times a bar is a buzz, not a pad. */
@@ -370,17 +396,17 @@
       }
     }
 
-    if (tr.bass && tr.bass.pat[idx] !== null && tr.bass.pat[idx] !== undefined)
+    if (tr.bass && bp && bp[idx] !== null && bp[idx] !== undefined)
       tone(v.lg.bass, tr.bass.wave,
-           freq(note(tr, croot + tr.bass.pat[idx]) + tr.bass.oct),
+           freq(note(tr, croot + bp[idx]) + tr.bass.oct),
            t, sd * 1.7, tr.bass.gain, 0);
 
-    if (tr.lead && tr.lead.pat[idx] !== null && tr.lead.pat[idx] !== undefined)
+    if (tr.lead && lp && lp[idx] !== null && lp[idx] !== undefined)
       tone(v.lg.lead, tr.lead.wave,
-           freq(note(tr, croot + tr.lead.pat[idx]) + tr.lead.oct),
+           freq(note(tr, croot + lp[idx]) + tr.lead.oct),
            t, sd * 1.4, tr.lead.gain, 0);
 
-    if (tr.perc && tr.perc.pat[idx]) drum(v.lg.perc, tr.perc.pat[idx], t, tr.perc.gain);
+    if (tr.perc && pp && pp[idx]) drum(v.lg.perc, pp[idx], t, tr.perc.gain);
   }
 
   function makeVoice(id) {
@@ -550,7 +576,7 @@
   /* ── director: most specific first. Rhythm game returns silence (its own tempo fights). */
   function pick() {
     if (NEU.rhythm && NEU.rhythm.running) return null;
-    var bs = ['scal', 'polt'], bi, bb;
+    var bs = ['scal', 'polt', 'exo', 'draedon'], bi, bb;
     for (bi = 0; bi < bs.length; bi++) {
       bb = bs[bi];
       if (!(NEU[bb] && NEU[bb].running)) { bossSec[bb] = null; continue; }

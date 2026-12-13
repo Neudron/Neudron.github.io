@@ -1033,6 +1033,8 @@
         Q('candles', 8, 9, { solid: true, live: true }), Q('candles', 13, 9, { solid: true, live: true, seed: 1 }),
         Q('candles', 13, 6, { solid: true, live: true }), Q('candles', 18, 9, { solid: true, live: true, seed: 1 }),
         Q('glow', 10, 8, { r: 40, col: '#FFB347', g: 0.06, live: true }), Q('glow', 17, 7, { r: 36, col: '#FFB347', g: 0.06, live: true }),
+        /* P1-33/C7: guttering sconces at the dark thresholds, west and east doors */
+        Q('sconce', 9, 11), Q('sconce', 12, 11), Q('sconce', 19, 7),
         Q('bones', 2, 5), Q('bones', 19, 2), Q('rubble', 6, 2), Q('urn', 20, 11, { solid: true }),
         Q('column', 4, 6), Q('column', 17, 6), Q('column', 4, 9), Q('column', 17, 9),
         Q('column', 10, 2), Q('column', 11, 2), Q('column', 10, 3), Q('column', 11, 3),
@@ -1262,7 +1264,7 @@
     shafts: [[8, 70, 14, 0.25, '#CFE0FF', 28], [14, 70, 14, -0.25, '#CFE0FF', 28],
              [25, 52, 10, 0.2, '#CFE0FF', 30], [37, 52, 10, 0.2, '#CFE0FF', 30], [49, 52, 10, 0.2, '#CFE0FF', 30],
              [61, 52, 10, 0.2, '#CFE0FF', 30], [4, 60, 12, 0.25, '#CFE0FF', 14], [17, 60, 12, -0.25, '#CFE0FF', 14]],
-    shade: 0.45
+    shade: function (c) { return NEU.settings && NEU.settings.brighterDark ? 0.2 : 0.45; }
   } });
   if (CASTLE) CASTLE.entities = castleLook(CASTLE.tiles.split('\n').length).concat(CASTLE.entities);
 
@@ -1291,7 +1293,8 @@
     shade: function (c) {
       var pl = c && c.player, prog = pl ? 1 - pl.y / (41 * 16) : 0;
       if (prog < 0) prog = 0; else if (prog > 1) prog = 1;
-      return Math.round((0.58 + 0.32 * prog) * 20) / 20;
+      var base = Math.round((0.58 + 0.32 * prog) * 20) / 20;
+      return NEU.settings && NEU.settings.brighterDark ? Math.max(0.25, Math.round(base * 0.55 * 20) / 20) : base;
     },
     spawns: { south: { x: 6, y: 37, face: 'up' }, north: { x: 6, y: 3, face: 'down' } },
     entities: castleLook(41).concat([

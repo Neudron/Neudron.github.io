@@ -547,6 +547,84 @@ console.log('\n6. BOSS-FEEL P0: dash buffer, retry intro, death beat + offer, pa
   const q2 = quizDeal('https://www.neu.ac/?seed=42');
   ok('seed=42: quiz initial deal identical over two boots', q1.length > 10 && q1 === q2);
 }
+
+console.log('\nP1-I probes: music ids, kit heal-on-action, quiz read-first, ending, dark toggle');
+{
+  const NEU = fresh(), w = NEU.__w;
+  const load = (f) => { const pp = path.join(ROOT, 'js', f); if (srcExists(pp)) { try { w.eval(readSrc(pp, 'utf8')); } catch (e) { console.log('  !! probe boot ' + f + ': ' + e.message); } } };
+  load('core/music.js');
+  const T = NEU.music && NEU.music.tracks;
+  ok('P1-26: exo track exists, 8 chords, pat8 variation', !!(T && T.exo && T.exo.boss === 'exo' && T.exo.chords.length === 8 && T.exo.lead.pat8.length === 16 && T.exo.bass.pat8.length === 16));
+  ok('P1-26: draedon track exists, 8 chords, pat8 variation', !!(T && T.draedon && T.draedon.boss === 'draedon' && T.draedon.chords.length === 8 && T.draedon.lead.pat8.length === 16));
+  NEU.music.bossPhase('exo', 2);
+  NEU.exo = { get running() { return true; } };
+  NEU.scal = { get running() { return false; } };
+  ok('P1-26: director picks exo.2 while exo runs', NEU.music._pick() === 'exo.2');
+  NEU.music.bossPhase('exo', -1);
+  NEU.music.bossPhase('exo', 6);
+  ok('P1-26: exo.6 derives +36 bpm off the base track', !!(NEU.music.tracks['exo.6'] && NEU.music.tracks['exo.6'].bpm === NEU.music.tracks.exo.bpm + 36));
+  NEU.music.bossPhase('exo', -1);
+  NEU.exo = { get running() { return false; } };
+  NEU.draedon = { get running() { return true; } };
+  NEU.music.bossPhase('draedon', 3);
+  ok('P1-26: director picks draedon.3 while draedon runs', NEU.music._pick() === 'draedon.3');
+  NEU.music.bossPhase('draedon', -1);
+  NEU.draedon = { get running() { return false; } };
+  load('core/diff.js');
+  NEU.save.flag('opt_diff', 'finalbreath'); NEU.diff.begin();
+  ok('P1-31/C9: finalbreath heals row is 0', NEU.diff.f('heals') === 0);
+  load('core/kit.js');
+  let ph = 1;
+  const kit = NEU.kit.create({ maxHp: 6, healCd: 30, F: { x: 0, y: 0, fx: 0, fy: -1, swings: [] }, box: { AX: 0, AY: 0, AW: 800, AH: 600 }, adapter: { phase: function () { return ph; } } });
+  kit.hp = 3;
+  kit.keydown('c'); kit.keydown('z');
+  ok('P1-31: free HEAL works and locks (cd frac 1)', kit.hp === 5 && kit.cooldowns().heal === 1);
+  kit.tick(60);
+  ok('P1-31: waiting alone does not recharge the heal', kit.cooldowns().heal === 1);
+  ph = 2; kit.tick(0.016);
+  ok('P1-31: boss phase turn pays half the heal', Math.abs(kit.cooldowns().heal - 0.5) < 1e-6);
+  kit.graze({ x: 0, y: 0, r: 4, grazed: false }); kit.graze({ x: 0, y: 0, r: 4, grazed: false });
+  ok('P1-31: two grazes pay a fifth each', Math.abs(kit.cooldowns().heal - 0.1) < 1e-6);
+  kit.graze({ x: 0, y: 0, r: 4, grazed: false });
+  ok('P1-31: graze chain reopens HEAL', kit.cooldowns().heal === 0);
+  kit.keydown('c'); kit.keydown('z');
+  ok('P1-31: HEAL usable again after action chain', kit.hp === 6);
+  const kitNH = NEU.kit.create({ maxHp: 6, healCd: 30, noHeal: true, F: { x: 0, y: 0, fx: 0, fy: -1, swings: [] }, box: { AX: 0, AY: 0, AW: 800, AH: 600 }, adapter: {} });
+  kitNH.hp = 3; kitNH.keydown('c'); kitNH.keydown('z');
+  ok('P1-31: noHeal (heals:0) kit never heals', kitNH.hp === 3);
+  /* ending slice: same function, different saves, different lines */
+  const lowLines = NEU.act4.endingLines();
+  ok('P1-28: low-progress ending names its % and the rest still out there', /\d+%/.test(lowLines.join(' ')) && lowLines.join(' ').includes('still out there'));
+  NEU.save.flag('exo_won', 1); NEU.save.flag('draedon_won', 1);
+  NEU.act4.install();
+  NEU.act4.steps.forEach(s => NEU.quest.mark(s.id));
+  ['sans','break','door','survive','dog','hammer','smash','greydoor','answers','clicker','fixed','sleep','console','charge','docked','deck'].forEach(id => NEU.quest.mark(id));
+  const hiLines = NEU.act4.endingLines();
+  ok('P1-28: boss flags add their lines', hiLines.join(' ').includes('machines') && hiLines.join(' ').includes('built them'));
+  ok('P1-28: high-progress ending differs from low', hiLines.join(' ') !== lowLines.join(' ') && hiLines.join(' ').includes('thank you'));
+  ok('P1-28: credits line present', hiLines.join(' ').includes('credits'));
+  ok('P1-33: brighterDark defaults off, flag turns it on', NEU.settings.brighterDark === false && (NEU.save.flag('opt_brighterDark', 1), NEU.settings.brighterDark === true));
+  /* P1-32 L2 fixture: the first thing Sans says about the sword is the instruction itself */
+  const roomSrc = readSrc(path.join(ROOT, 'js', 'act4/rooms-e.ts'), 'utf8');
+  ok('P1-32: sword instruction reads first (literal, joke second)', roomSrc.includes("var SWORD_TALK = ['put the broken sword hilt through the television screen.',"));
+}
+{
+  const NEU = fresh(), w = NEU.__w;
+  const pp = path.join(ROOT, 'js', 'act4/quiz.js');
+  try { w.eval(readSrc(pp, 'utf8')); } catch (e) { console.log('  !! quiz probe boot: ' + e.message); }
+  if (NEU.quiz) {
+    NEU.quiz.fast(false);
+    NEU.quiz.open();
+    let asked = false;
+    for (let k = 0; k < 100 && !asked; k++) { await new Promise(r => setTimeout(r, 50)); asked = NEU.quiz.state === 'ask'; }
+    ok('P1-32: quiz reaches ask state', asked);
+    ok('P1-32: clock is off while reading (read-first)', asked && NEU.quiz.clockOn === false);
+    if (asked) {
+      w.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+      ok('P1-32: first input starts the clock', NEU.quiz.clockOn === true);
+    }
+  } else ok('P1-32: quiz module loaded', false);
+}
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 console.log(fail ? 'SOME FAIL' : 'ALL PASS');
 process.exit(fail ? 1 : 0);

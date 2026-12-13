@@ -2015,7 +2015,8 @@
       },
       damage: function (target, n) { tryHit(target, Math.max(1, Math.round(n / 6))); },
       hurtPlayer: function (n) { hitDead = hurtRaw(hitDx, hitDy, n); },
-      sfx: function (n) { if (NEU.sfx && NEU.sfx[n]) NEU.sfx[n](); }
+      sfx: function (n) { if (NEU.sfx && NEU.sfx[n]) NEU.sfx[n](); },
+      phase: function () { return phase; }
     } }) : null;
     bx = AX + AW / 2; by = AY + 80; bz = 0;
     charging = 0; glow = 0; nextCharge = 5;
