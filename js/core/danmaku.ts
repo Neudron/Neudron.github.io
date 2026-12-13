@@ -23,9 +23,10 @@
   var COL_BONE = '#EDE7DE';
   var COL_VOID = '#08080B';
   /* One authority for the true hitbox and the graze band. Every fight reads
-     these instead of keeping its own copy (VIP-12: no second hitbox owner). */
+     these instead of keeping its own copy (VIP-12: no second hitbox owner).
+     GRAZE_R is the band's width outside the hitbox edge (P1-9: one rule). */
   var SOUL_R = 3.2;
-  var GRAZE_R = 7;
+  var GRAZE_R = 8;
   /* Boss bar: the invulnerable state is plated gold, never a grey fill. */
   var BAR_GOLD = '#E8B83C';
   var BAR_GOLD_LIT = '#FFE08A';
@@ -174,6 +175,10 @@
     return keep;
   }
 
+  /* Big bullets read bigger than they kill (P1-9): from r 8 the hitbox is
+     0.55x the drawn radius, so a wall of huge shots stays fair. */
+  function hitR(b) { return b.r >= 8 ? b.r * 0.55 : b.r; }
+
   function hits(list, px, py, r) {
     var pr = r || SOUL_R;
     for (var i = 0; i < list.length; i++) {
@@ -184,10 +189,40 @@
         u = u < 0 ? 0 : u > 1 ? 1 : u;
         dx = b.ox + sx * u - px; dy = b.oy + sy * u - py;
       } else { dx = b.x - px; dy = b.y - py; }
-      var rr = b.r + pr;
+      var rr = hitR(b) + pr;
       if (dx * dx + dy * dy < rr * rr) return b;
     }
     return null;
+  }
+
+  /* The one graze test (P1-9): a bullet whose edge is inside the band pays
+     once on entry (b.grazed), then the trickle while it stays. 0 = outside,
+     1 = first entry, 2 = still inside. Callers own what the pay is. */
+  function graze(b, px, py, ox, oy) {
+    if (!b) return 0;
+    var dx = b.x - px, dy = b.y - py;
+    if (ox !== undefined && oy !== undefined) {
+      /* swept, like hits(): a fast bullet must not step over the band */
+      var sx = b.x - ox, sy = b.y - oy, l2 = sx * sx + sy * sy;
+      var u = l2 ? ((px - ox) * sx + (py - oy) * sy) / l2 : 0;
+      u = u < 0 ? 0 : u > 1 ? 1 : u;
+      dx = ox + sx * u - px; dy = oy + sy * u - py;
+    }
+    var rr = hitR(b) + SOUL_R, gz = rr + GRAZE_R;
+    var d2 = dx * dx + dy * dy;
+    if (d2 >= gz * gz) return 0;
+    if (b.grazed) return 2;
+    b.grazed = true;
+    return 1;
+  }
+
+  /* Draw order, biggest first, so the smallest bullet lands on top and the
+     one the eye must not lose is never hidden (P1-9). */
+  function drawOrder(list) {
+    var idx = [], i;
+    for (i = 0; i < list.length; i++) idx.push(i);
+    idx.sort(function (a, b) { return list[b].r - list[a].r; });
+    return idx;
   }
 
   var cachedShards = null;
@@ -682,9 +717,10 @@
   }
 
   function syncPool(root, bullets) {
-    for (var i = 0; i < bullets.length; i++) drawBulletPixi(root, bullets[i], i);
+    var order = drawOrder(bullets);
+    for (var i = 0; i < order.length; i++) drawBulletPixi(root, bullets[order[i]], i);
     var pool = bulletPools.get(root) || [];
-    for (var j = bullets.length; j < pool.length; j++)
+    for (var j = order.length; j < pool.length; j++)
       for (var k = 0; k < pool[j].length; k++) pool[j][k].visible = false;
   }
 
@@ -1240,6 +1276,9 @@
     shot: shot,
     step: step,
     hits: hits,
+    hitR: hitR,
+    graze: graze,
+    drawOrder: drawOrder,
     death: death,
     deathPixi: deathPixi,
     resetDeath: resetDeath,

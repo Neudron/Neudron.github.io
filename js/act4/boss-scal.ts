@@ -93,7 +93,7 @@
      GRAZE_PTS once on first entry, then GRAZE_PTS per second while it
      stays in range (the wiki's points/30 per frame at its 30 fps). The
      points value is not on the wiki, so 8/250 (3.2 %) is ours [D]. */
-  var TP_UNIT = 1 / 250, GRAZE_PTS = 8 * TP_UNIT, GRAZE_PAD = 8;
+  var TP_UNIT = 1 / 250, GRAZE_PTS = 8 * TP_UNIT;
   /* The shared fight feel (core/danmaku.js): dash, adrenaline, damage
      numbers, the HUD. Her rage and tp stay her own; the HUD shows them. */
   var F = dm.fight(0, 0);
@@ -101,10 +101,15 @@
      counter; one that sweeps toward it reads as charging, which is the
      whole point of RipperUI's presentation. */
   var rageShown = 0, tpShown = 0;
-  /* Body grazes (worm and seeker darts) have no bullet record to hold
-     a first-graze flag, so they latch here and moveBullets' single
-     end-of-frame pass pays them the continued trickle. */
+  /* Body grazes (worm and seeker darts) pay through the same band as
+     bullets: gz 1 on entry, then moveBullets' end-of-frame pass pays the
+     continued trickle. */
   var grazedByBody = false;
+  function bodyGraze(d, gz) {
+    if (!gz) return;
+    if (gz === 1) { addTp(GRAZE_PTS); grazeFlash(d.x, d.y); }
+    grazedByBody = true;
+  }
   /* the soul's velocity (screen px/s), measured each frame: the attacks lead
      their aim by it (NEU.scalAtk predict()) */
   var pvx = 0, pvy = 0;
@@ -898,19 +903,52 @@
   }
 
   /* ── loop ───────────────────────────────────────────────────────*/
+  /* P1-11 fixed step: the sim always advances in 1/60 steps off an
+     accumulator, so the pattern is identical at any display rate.
+     prevSnap holds pre-step positions; draw lerps prev -> current by
+     acc / STEP and restores right after, so interpolation never feeds
+     back into the sim (simulate() stays the same 1/60 update calls). */
+  var STEP = 1 / 60, MAX_STEPS = 8, acc = 0, prevSnap = null;
+  function snapList(list) {
+    var out = [], i;
+    for (i = 0; i < list.length; i++) out.push({ o: list[i], x: list[i].x, y: list[i].y });
+    return out;
+  }
+  function snapAll() {
+    return { px: px, py: py, bx: bx, by: by, bros: snapList(bros), bullets: snapList(bullets), hearts: snapList(hearts), shots: snapList(myShots) };
+  }
+  function frame(dtSec, now) {
+    acc += dtSec;
+    if (acc >= STEP - 1e-9) prevSnap = snapAll();
+    var n = 0;
+    while (acc >= STEP - 1e-9 && n++ < MAX_STEPS && running) { update(STEP); acc -= STEP; }
+    if (n >= MAX_STEPS) acc = 0;
+    if (acc < 0) acc = 0;
+    lastDt = STEP * n;
+    var alpha = Math.min(1, acc / STEP), i, s, o;
+    if (!prevSnap || alpha <= 0) { drawSafe(now); return; }
+    var cur = snapAll(), keys = ['bros', 'bullets', 'hearts', 'shots'];
+    px = prevSnap.px + (cur.px - prevSnap.px) * alpha; py = prevSnap.py + (cur.py - prevSnap.py) * alpha;
+    bx = prevSnap.bx + (cur.bx - prevSnap.bx) * alpha; by = prevSnap.by + (cur.by - prevSnap.by) * alpha;
+    for (i = 0; i < keys.length; i++) {
+      var pl = prevSnap[keys[i]];
+      for (s = 0; s < pl.length; s++) { o = pl[s].o; o.x = pl[s].x + (o.x - pl[s].x) * alpha; o.y = pl[s].y + (o.y - pl[s].y) * alpha; }
+    }
+    drawSafe(now);
+    px = cur.px; py = cur.py; bx = cur.bx; by = cur.by;
+    for (i = 0; i < keys.length; i++) { var cl = cur[keys[i]]; for (s = 0; s < cl.length; s++) { cl[s].o.x = cl[s].x; cl[s].o.y = cl[s].y; } }
+  }
   function stepFn(now) {
     if (!running) return;   /* startDeath() owns the death loop; handing off here started a second one */
-    requestAnimationFrame(stepFn);
-    if (paused) { last = now; return; }      /* frozen: no update, no draw, no dt debt on resume */
+    if (!NEU.kernel) requestAnimationFrame(stepFn);
+    if (paused) { last = now; acc = 0; return; }      /* frozen: no update, no draw, no dt debt on resume */
     if (held) return;
     if (NEU.perf && !NEU.perf.paced(now)) return;
-    var dt = Math.min(0.033, (now - last) / 1000); last = now;
-    lastDt = dt;
+    var dt = Math.max(0, Math.min(0.25, (now - last) / 1000)); last = now;
     /* Hit-stop: hold the frame, keep rendering. Skipping the render
        too would read as a dropped frame rather than a held one. */
-    if (NEU.juice && NEU.juice.frozen()) { drawSafe(now); return; }
-    update(dt);
-    drawSafe(now);
+    if (NEU.juice && NEU.juice.frozen()) { acc = 0; drawSafe(now); return; }
+    frame(dt, now);
   }
   /* One bad frame must not end the fight. A draw that threw between a
      save() and its restore() (TwinCharge, scal-attacks.js) left the arena
@@ -1023,7 +1061,7 @@
       NEU.scalSeekers.setPlayer(px, py, pvx, pvy);
       NEU.scalSeekers.tick(dt);
       NEU.scalSeekers.tickDarts(dt, px, py,
-        function () { grazedByBody = true; },
+        bodyGraze,
         function () { if (inv <= 0 && mode !== 'won') hitPlayer(); });
       if (!NEU.scalSeekers.alive()) {
         ringOn = false; invuln = false;
@@ -1038,7 +1076,7 @@
         NEU.scalWorm.setPlayer(px, py);
         NEU.scalWorm.tick(dt);
         NEU.scalWorm.tickDarts(dt, px, py,
-          function () { grazedByBody = true; },
+          bodyGraze,
           function () { if (inv <= 0 && mode !== 'won') hitPlayer(); });
       }
       if (!hearts.length) {
@@ -1298,14 +1336,12 @@
         var sdx = b.x - ox, sdy = b.y - oy, sl2 = sdx * sdx + sdy * sdy;
         var su = sl2 ? ((px - ox) * sdx + (py - oy) * sdy) / sl2 : 0;
         su = su < 0 ? 0 : su > 1 ? 1 : su;
-        var dx = ox + sdx * su - px, dy = oy + sdy * su - py, rr = b.r + PLAYER_R;
-        /* Graze region: the bullet's edge within 8 px of the soul's
-           contact distance. The first entry pays GRAZE_PTS once per
-           bullet (b.grazed is the per-bullet cooldown); staying in the
-           region pays the per-second trickle every frame. */
-        var gz = rr + GRAZE_PAD;
-        if (dx * dx + dy * dy < gz * gz) {
-          if (!b.grazed) { b.grazed = true; addTp(GRAZE_PTS); grazeFlash(b.x, b.y); }
+        var dx = ox + sdx * su - px, dy = oy + sdy * su - py, rr = dm.hitR(b) + PLAYER_R;
+        /* P1-9: the one band. First entry pays GRAZE_PTS once per bullet;
+           staying in the region pays the per-second trickle every frame. */
+        var gz = dm.graze(b, px, py, ox, oy);
+        if (gz) {
+          if (gz === 1) { addTp(GRAZE_PTS); grazeFlash(b.x, b.y); }
           addTp(GRAZE_PTS * dt);
         }
         if (dx * dx + dy * dy < rr * rr && hitPlayer()) return;
@@ -2014,7 +2050,11 @@
     var tailMoved = bullets.length > poolMaxBullets || bullets.length + booms.length > poolMaxGlows;
     if (bullets.length > poolMaxBullets) poolMaxBullets = bullets.length;
     if (bullets.length + booms.length > poolMaxGlows) poolMaxGlows = bullets.length + booms.length;
-    for (var i = 0; i < bullets.length; i++) {
+    /* Biggest first, so the smallest bullet draws on top (P1-9). The
+       pool slot follows draw order (di), not spawn order (i). */
+    var bOrder = dm.drawOrder ? dm.drawOrder(bullets) : null;
+    for (var di = 0; di < bullets.length; di++) {
+      var i = bOrder ? bOrder[di] : di;
       var b = bullets[i], sz = (b.r * 2) | 0;
       var key = b.k === 1 ? 'fireblast' : b.k === 2 ? 'gigablast'
               : (b.k === 3 || b.k === 5) ? 'hellblast' : 'dart';
@@ -2043,7 +2083,7 @@
         tailMoved = true;
       }
       smokePixi(smokeG, b);
-      if (!spritePixi(bulletClip, key, b.x, b.y, sc, brot, undefined, undefined, undefined, undefined, undefined, i)) {
+      if (!spritePixi(bulletClip, key, b.x, b.y, sc, brot, undefined, undefined, undefined, undefined, undefined, di)) {
         var bg2 = new pixi.Graphics();
         bg2.rect((b.x - b.r) | 0, (b.y - b.r) | 0, sz, sz).fill(b.c);
         if (b.k === 2) bg2.rect((b.x - 3) | 0, (b.y - 3) | 0, 6, 6).fill(COL.brimHi);
@@ -2051,7 +2091,7 @@
         tailMoved = true;
       } else {
         if (bulletMadeSlot) { tailMoved = true; bulletMadeSlot = false; }
-        if (tailMoved) bulletClip.addChild(bulletPool[i].cont);
+        if (tailMoved) bulletClip.addChild(bulletPool[di].cont);
       }
     }
     for (var bh2 = bullets.length; bh2 < bulletPool.length; bh2++) bulletPool[bh2].cont.visible = false;
@@ -2710,8 +2750,8 @@
     F = dm.fight(px, py, { dashCd: dm.BOSS_DASH_CD });
     bx = AX + AW / 2; by = AY - 24; clampBoss();
     say('* the small one was not small.');
-    running = true; last = performance.now();
-    requestAnimationFrame(stepFn);
+    running = true; last = performance.now(); acc = 0; prevSnap = null;
+    if (!NEU.kernel) requestAnimationFrame(stepFn);
     if (NEU.kernel) NEU.kernel.push('scal');
   }
   function close() {
@@ -2761,7 +2801,7 @@
   });
 
   if (NEU.kernel) NEU.kernel.register('scal', {
-    tick: function (dt) {},
+    tick: function (dt) { stepFn(performance.now()); },
     open: open, close: close,
     running: function () { return running; },
     snapshot: function () { return NEU.gfx && NEU.gfx.mounted === 'scal' ? NEU.gfx.snapshot() : cv; }

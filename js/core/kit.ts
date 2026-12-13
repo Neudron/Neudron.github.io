@@ -100,7 +100,7 @@
     /* hold Z this long and the release also swings a charged melee arc */
     var CHARGE_FULL = 1.0;
     var shots = [], swings = [], beam = null, dash = null, hp = MAXH, casts = [];
-    var grazePts = 8 / 250, grazePad = 8, playerR = 4;
+    var grazePts = 8 / 250;
     var GRAZE_TEXT = 'GRAZE';
 
     function item(id) { return NEU.items && NEU.items.get ? NEU.items.get(id) : null; }
@@ -933,26 +933,27 @@
       drawBurstsPixi(root);
       if (stripOpen || stripVis() > 0) drawStripPixi(root);
     }
-    function graze(bullet) {
-      if (!bullet || bullet.grazed) return false;
-      var dx = bullet.x - F.x, dy = bullet.y - F.y, r = (bullet.r || 0) + playerR + grazePad;
-      if (dx * dx + dy * dy > r * r) return false;
-      bullet.grazed = true; addTp(grazePts); F.grazes = F.grazes || []; F.grazes.push({ x: bullet.x, y: bullet.y, t: 0, label: GRAZE_TEXT });
+    /* P1-9: the one band (core/danmaku.js). Pays once per bullet. */
+    function pay(b) {
+      addTp(grazePts); F.grazes = F.grazes || []; F.grazes.push({ x: b.x, y: b.y, t: 0, label: GRAZE_TEXT });
       return true;
+    }
+    function graze(bullet) {
+      if (!bullet || !NEU.danmaku || !NEU.danmaku.graze) return false;
+      return NEU.danmaku.graze(bullet, F.x, F.y) === 1 ? pay(bullet) : false;
     }
     /* line hazards have no bullet array: keep one pseudo-bullet at the closest
        point on the segment so a near pass pays once, then re-arms on exit. */
     function grazeLine(s) {
-      if (!s) return false;
+      if (!s || !NEU.danmaku || !NEU.danmaku.graze) return false;
       var a = s.a || 0, ca = Math.cos(a), sa = Math.sin(a), len = s.len || 0;
       var px = F.x - s.x, py = F.y - s.y, t = px * ca + py * sa;
       if (t < 0) t = 0; else if (t > len) t = len;
-      var gx = s.x + ca * t, gy = s.y + sa * t, dx = gx - F.x, dy = gy - F.y;
-      var far = 8 + playerR + grazePad + 24;
       if (!s._g) s._g = { x: 0, y: 0, r: 8, grazed: false };
-      s._g.x = gx; s._g.y = gy;
-      if (dx * dx + dy * dy > far * far) s._g.grazed = false;
-      return graze(s._g);
+      s._g.x = s.x + ca * t; s._g.y = s.y + sa * t;
+      var gz = NEU.danmaku.graze(s._g, F.x, F.y);
+      if (!gz) { s._g.grazed = false; return false; }
+      return gz === 1 ? pay(s._g) : false;
     }
     function hit(n) {
       if (shield) { shield = false; sfx('snap'); return true; }

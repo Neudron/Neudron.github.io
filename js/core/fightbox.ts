@@ -43,7 +43,7 @@
     SPEED: 3.6, SNEAK: 1.8,             /* px per tick; sneak is the focus speed */
     IFRAME: 22, WARN: 20, INSET: 6,
     POINTS: 72, PASSES: 6, TOL: 0.5,
-    GRAZE_R: 14.4,                      /* kept for callers that graze the soul */
+    GRAZE_R: 14.4,                      /* ring fallback when danmaku is absent */
     CULL_R: 170, CULL_K: 0.75,
     RETREAT_BOX: 10, RETREAT_FX: 20,    /* ticks: box shrink, then retreat FX to 20 */
     SPAWN_BOX: 10, SPAWN_FX: 12,
@@ -52,6 +52,12 @@
     DMG_RISE: 12, DMG_SHOW: 40, SHAKE: 4  /* damage number: rises 12, gone at 40 */
   };
   var SHAPES = ['RECT', 'CIRCLE', 'HEX', 'TRI', 'DIAMOND', 'OCT', 'TRAP', 'TRI_DOWN', 'HEX_FLAT'];
+
+  /* The ring shows the real graze band (P1-9), not a second number. */
+  function grazeRing() {
+    var dm = NEU.danmaku;
+    return dm && dm.soul ? dm.soul.R + dm.GRAZE_R : K.GRAZE_R;
+  }
   var N = K.POINTS, TAU = Math.PI * 2, HALF_PI = Math.PI / 2;
 
   /* Reduced motion cuts every ease, morph and tween to its end frame. */
@@ -246,12 +252,11 @@
       var dx = b.x - f.cx, dy = b.y - f.cy, r = Math.max(f.w, f.h) * K.CULL_K + K.CULL_R;
       return dx * dx + dy * dy > r * r;
     };
-    /* Graze: within GRAZE_R of the soul centre, once per bullet. */
+    /* Graze: the one band from core/danmaku.js (P1-9), once per bullet. */
     f.graze = function (b) {
-      if (!b || b.grazed) return false;
-      var dx = b.x - f.soul.x, dy = b.y - f.soul.y;
-      if (dx * dx + dy * dy > K.GRAZE_R * K.GRAZE_R) return false;
-      b.grazed = true; f.ring = K.GRAZE_RING;
+      var gz = NEU.danmaku && NEU.danmaku.graze ? NEU.danmaku.graze(b, f.soul.x, f.soul.y) : 0;
+      if (!gz) return false;
+      f.ring = K.GRAZE_RING;
       return true;
     };
     f.dmg = function (x, y, n) { f.dmgs.push({ x: x, y: y, n: n, t: 0 }); return f; };
@@ -261,7 +266,7 @@
       var i, d, still = reduced(), r, dx, dy, al;
       ctx.save();
       if (f.ring > 0) {
-        r = still ? K.GRAZE_R : K.GRAZE_R * (0.6 + 0.4 * f.ring / K.GRAZE_RING);
+        r = still ? grazeRing() : grazeRing() * (0.6 + 0.4 * f.ring / K.GRAZE_RING);
         ctx.globalAlpha = f.ring / K.GRAZE_RING;
         ctx.strokeStyle = '#fff'; ctx.lineWidth = 1;
         ctx.beginPath(); ctx.arc(f.soul.x, f.soul.y, r, 0, TAU); ctx.stroke();
@@ -281,7 +286,7 @@
     f.drawPixi = function (container) {
       var pixi = NEU.gfx.pixi, still = reduced(), i, d, r, dx, dy, al;
       if (f.ring > 0) {
-        r = still ? K.GRAZE_R : K.GRAZE_R * (0.6 + 0.4 * f.ring / K.GRAZE_RING);
+        r = still ? grazeRing() : grazeRing() * (0.6 + 0.4 * f.ring / K.GRAZE_RING);
         container.addChild(new pixi.Graphics().circle(f.soul.x, f.soul.y, r)
           .stroke({ color: 0xffffff, width: 1, alpha: f.ring / K.GRAZE_RING }));
       }

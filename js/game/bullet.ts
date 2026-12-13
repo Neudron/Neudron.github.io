@@ -357,7 +357,7 @@
      Escalation: a red warm-up, a blue middle (pair, bone run, a plain
      blaster), a faster blue last-but-one (triple, pair), and a short
      red final pattern to the twenty-second mark. */
-  var VGAP = 0.3, GRAZE_R = dm.GRAZE_R || 7, GRAZE_GAIN = 4, GRAZE_GAP = 0.4;
+  var VGAP = 0.3, GRAZE_GAIN = 4, GRAZE_GAP = 0.4;
   var PULSE_R = 72, pulseAt = -9;
   var VBLOCK = {
     ring:    { dur: 2.4, at: [0.5, 1.8], kind: 'ring' },
@@ -613,13 +613,10 @@
     bullets = dm.step(bullets, bdt, { AX: AX, AY: AY, AW: AW, AH: AH });
     var b = dm.hits(bullets, F.x, F.y, PLAYER_R);
     if (b && hitPlayer(b.vx, b.vy)) return;
-    /* graze: a bullet that passes close without touching fills the meter */
-    for (var g = 0; g < bullets.length; g++) {
-      var gbl = bullets[g];
-      if (gbl.gz) continue;
-      var gd = Math.sqrt((gbl.x - F.x) * (gbl.x - F.x) + (gbl.y - F.y) * (gbl.y - F.y)) - gbl.r;
-      if (gd >= PLAYER_R && gd < PLAYER_R + GRAZE_R) { gbl.gz = true; grazed(); }
-    }
+    /* graze: a bullet that passes close without touching fills the meter
+       (P1-9: the one danmaku band, once per bullet) */
+    for (var g = 0; g < bullets.length; g++)
+      if (dm.graze(bullets[g], F.x, F.y) === 1) grazed();
 
     var floor = AY + AH, kbo = [];
     for (var n = 0; n < bones.length; n++) {

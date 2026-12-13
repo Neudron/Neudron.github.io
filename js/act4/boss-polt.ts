@@ -314,6 +314,41 @@
   }
 
 
+  /* P1-11 fixed step: the sim advances in 1/60 steps off an accumulator
+     (the kit slow scales the feed, as the old per-frame dt *= kit.slow
+     did), so the pattern is identical at any display rate. prevSnap
+     holds pre-step positions; draw lerps prev -> current by acc / STEP
+     and restores right after, so interpolation never feeds the sim. */
+  var STEP = 1 / 60, MAX_STEPS = 8, acc = 0, prevSnap = null;
+  function snapList(list) {
+    var out = [], i;
+    for (i = 0; i < list.length; i++) out.push({ o: list[i], x: list[i].x, y: list[i].y });
+    return out;
+  }
+  function snapAll() {
+    return { px: px, py: py, bx: bx, by: by, bullets: snapList(bullets), hooks: snapList(hooks), clone: snapList(clone ? [clone] : []) };
+  }
+  function frame(dtSec, nowMs) {
+    if (kit) dtSec *= kit.slow;                        /* the C strip slows the fight to 0.2x, as Scal's does */
+    acc += dtSec;
+    if (acc >= STEP - 1e-9) prevSnap = snapAll();
+    var n = 0;
+    while (acc >= STEP - 1e-9 && n++ < MAX_STEPS && running) { update(STEP); acc -= STEP; }
+    if (n >= MAX_STEPS) acc = 0;
+    if (acc < 0) acc = 0;
+    var alpha = Math.min(1, acc / STEP), i, s, o;
+    if (!prevSnap || alpha <= 0) { draw(nowMs); return; }
+    var cur = snapAll(), keys = ['bullets', 'hooks', 'clone'];
+    px = prevSnap.px + (cur.px - prevSnap.px) * alpha; py = prevSnap.py + (cur.py - prevSnap.py) * alpha;
+    bx = prevSnap.bx + (cur.bx - prevSnap.bx) * alpha; by = prevSnap.by + (cur.by - prevSnap.by) * alpha;
+    for (i = 0; i < keys.length; i++) {
+      var pl = prevSnap[keys[i]];
+      for (s = 0; s < pl.length; s++) { o = pl[s].o; o.x = pl[s].x + (o.x - pl[s].x) * alpha; o.y = pl[s].y + (o.y - pl[s].y) * alpha; }
+    }
+    draw(nowMs);
+    px = cur.px; py = cur.py; bx = cur.bx; by = cur.by;
+    for (i = 0; i < keys.length; i++) { var cl = cur[keys[i]]; for (s = 0; s < cl.length; s++) { cl[s].o.x = cl[s].x; cl[s].o.y = cl[s].y; } }
+  }
   function stepFn(nowMs) {
     if (!running) {
       if (!NEU.kernel && release > 0) requestAnimationFrame(stepFn);
@@ -327,10 +362,13 @@
     if (NEU.perf && !NEU.perf.paced(nowMs)) return;
     /* the pace cap (perf.js): `last` advances on drawn frames only,
        so dt covers the skipped vsyncs */
-    var dt = Math.min(0.033, (nowMs - last) / 1000); last = nowMs;
-    if (paused) return;   /* frozen under the pause panel: no update, no dt debt */
-    if (NEU.juice && NEU.juice.frozen()) { draw(nowMs); return; }
-    if (kit) dt *= kit.slow;                        /* the C strip slows the fight to 0.2x, as Scal's does */
+    var dt = Math.max(0, Math.min(0.25, (nowMs - last) / 1000)); last = nowMs;
+    if (paused) { acc = 0; return; }   /* frozen under the pause panel: no update, no dt debt */
+    if (NEU.juice && NEU.juice.frozen()) { acc = 0; draw(nowMs); return; }
+    frame(dt, nowMs);
+  }
+  function update(dt) {
+    REDUCE_MOTION = liveReduced();          /* VIP-01: read the live store every frame */
     t += dt;
     if (inv > 0) inv -= dt;
 
@@ -434,7 +472,6 @@
     if (vuln > 0) vuln -= dt;
     if (phaseFlash > 0) phaseFlash = Math.max(0, phaseFlash - dt);
     moveBullets(dt * dm.slow(F));
-    draw(nowMs);
   }
 
   /* The telegraph's rising tone (sans.js sfx.rise). It is held here so
@@ -493,7 +530,7 @@
       if (b.x < AX - 50 || b.x > AX + AW + 50 || b.y < AY - 50 || b.y > AY + AH + 50) continue;
       keep.push(b);
       if (kit) kit.graze(b);                          /* near misses fill TP, so the C strip has something to spend */
-      if (segHit(ox, oy, b.x, b.y, b.r + PLAYER_R) && hurt(b.vx, b.vy)) return;
+      if (segHit(ox, oy, b.x, b.y, (dm.hitR ? dm.hitR(b) : b.r) + PLAYER_R) && hurt(b.vx, b.vy)) return;
     }
     bullets = keep;
     /* contact damage while charging */
@@ -1760,18 +1797,20 @@
         reduced: REDUCE_MOTION, compatCol: phase === 3 ? COL.red : COL.ectoHi });
     }
 
-    /* bullets (pooled) */
+    /* bullets (pooled), biggest first so the smallest draws on top (P1-9) */
     var bfb = st.bulletFallbackGfx;
     bfb.clear();
-    for (var b = 0; b < bullets.length; b++) {
+    var bOrder = dm.drawOrder ? dm.drawOrder(bullets) : null;
+    for (var di = 0; di < bullets.length; di++) {
+      var b = bOrder ? bOrder[di] : di;
       var bl = bullets[b], sz = (bl.r * 2) | 0;
       var key = bl.k === 1 ? 'potentShot' : 'pShot';
-      var slot = st.bulletPool[b];
+      var slot = st.bulletPool[di];
       if (!slot) {
         slot = { glow: new pixi.Sprite(), shot: new pixi.Sprite() };
         slot.glow.blendMode = 'add';
         slot.shot.anchor.set(0.5, 0.5);
-        st.bulletPool[b] = slot;
+        st.bulletPool[di] = slot;
         st.bulletLayer.addChild(slot.glow, slot.shot);
       }
       var gr = Math.max(1, (bl.r * 4) | 0);
@@ -2028,7 +2067,7 @@
     flashedPhase = 1; /* P0-52: open is not a phase change — no pulsePhase white flash on entry */
     if (NEU.music && NEU.music.bossPhase) NEU.music.bossPhase('polt', 1);
     say('* something in the wall has been listening the whole time.');
-    running = true; last = performance.now();
+    running = true; last = performance.now(); acc = 0; prevSnap = null;
     if (!NEU.kernel) requestAnimationFrame(stepFn);
     if (NEU.kernel) NEU.kernel.push('polt');
   }
@@ -2103,6 +2142,8 @@
                hit: function (dx, dy) { return hurt(dx, dy); },
                /* Replay tests use the same cooldown and phase checks as a weapon strike. */
                hurtBoss: function (n) { return tryHit(bossTarget, n); },
+               /* test hook, Scal-style: advance the fixed-step sim directly */
+               simulate: function (sec) { var n = Math.round(sec * 60), i; for (i = 0; i < n && running; i++) update(1 / 60); },
                get clone() { return !!clone; },
                get clonePos() { return clone ? { x: clone.x, y: clone.y } : null; },
                get hooks() { return hooks.length; },
