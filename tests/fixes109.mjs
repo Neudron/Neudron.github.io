@@ -64,5 +64,27 @@ w.NEU.dark.close();
 ok('guarded debugger captured dark start scene=dark', dbgLogs.some(l=>l.startsWith('dark ')&&l.includes('start scene=dark')));
 ok('guarded debugger captured dark end scene=dark', dbgLogs.some(l=>l.startsWith('dark ')&&l.includes('end scene=dark')));
 
+/* P2-7 lantern economy: default radius unchanged until the pickup on the
+   lilac lamp, then fuel burns by distance, lamps refill, crypt rad maps. */
+let tNow = 1000;
+function runFrames(n) { for (let i = 0; i < n && queued; i++) { const fr = queued; queued = null; tNow += 16; cur = []; fr(tNow); cur = null; } }
+w.NEU.dark.open({ endless: false });
+ok('no lantern yet: default dark unchanged', w.NEU.dark.lantern === false && w.NEU.dark.fuel === 0 && w.NEU.dark.lightRad === 132);
+runFrames(5);
+w.NEU.dark._at(504, 432); runFrames(1);
+ok('lantern pickup at the lilac lamp fills the tank', w.NEU.dark.lantern === true && w.NEU.dark.fuel === 100 && w.NEU.dark.lightRad === 132);
+w.NEU.dark._at(800, 300);
+w.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'd' }));
+runFrames(60);
+w.dispatchEvent(new w.KeyboardEvent('keyup', { key: 'd' }));
+ok('walking burns fuel and shrinks the radius', w.NEU.dark.fuel < 100 && w.NEU.dark.fuel > 80 && w.NEU.dark.lightRad < 132 && w.NEU.dark.lightRad >= 34, w.NEU.dark.fuel + '/' + w.NEU.dark.lightRad);
+w.NEU.dark._at(1174, 844); runFrames(1);
+ok('reaching a lamp refills the tank', w.NEU.dark.fuel === 100, w.NEU.dark.fuel);
+w.NEU.dark.close();
+w.NEU.dark.open({ endless: true });
+runFrames(3);
+ok('endless never carries the lantern', w.NEU.dark.lantern === false && w.NEU.dark.fuel === 0);
+w.NEU.dark.close();
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
