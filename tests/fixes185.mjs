@@ -547,6 +547,38 @@ console.log('\n6. BOSS-FEEL P0: dash buffer, retry intro, death beat + offer, pa
   const q2 = quizDeal('https://www.neu.ac/?seed=42');
   ok('seed=42: quiz initial deal identical over two boots', q1.length > 10 && q1 === q2);
 }
+
+/* dbg09: danmaku NEU.debugger summaries, stub capture, summary-on-close */
+{
+  const NEU = boot(null);
+  const logs = [];
+  NEU.debugger = { log: (k, m) => logs.push(k + ' ' + m) };
+  const dm = NEU.danmaku;
+  const F = dm.fight(100, 100);
+  const box = { AX: 50, AY: 50, AW: 200, AH: 200 };
+  dm.hurt(F, F.x, F.y); dm.hurt(F, F.x, F.y);
+  for (let i = 0; i < 26; i++) F.grazes.push({});
+  dm.tick(F, 0.016, null);
+  dm.move(F, { focus: true }, 0.016, box, []);
+  dm.dash(F, 1, 0);
+  dm.move(F, { focus: false }, 0.2, box, []);
+  F.dashCd = 0.05; dm.dash(F, 1, 0);
+  dm.move(F, {}, 0.06, box, []);
+  const ctx = { fillStyle: '', globalAlpha: 1, fillRect() {} };
+  dm.death(ctx, F.x, F.y, 10); dm.death(ctx, F.x, F.y, 20);
+  const list = []; dm.shot(list, 0, 0, 0, 0, 4, '#fff', 0, 1); dm.shot(list, 0, 0, 0, 0, 4, '#fff', 0, 1);
+  const preClose = logs.length;
+  ok('danmaku: no hurt=/deaths= summary before close', !logs.some((l) => l.includes('hurt=')));
+  dm.closeFight(F, 'test');
+  const sum = logs[logs.length - 1] || '';
+  ok('danmaku: summary-on-close counts hurt/deaths/grazes/dashBuf/cap',
+    sum.startsWith('danmaku fight-close test') && /hurt=2 /.test(sum) && /deaths=1 /.test(sum) && /grazes=26 /.test(sum) && /dashBuf=1 /.test(sum) && /capHits=1 /.test(sum));
+  const j = logs.join('\n');
+  ok('danmaku: start/focus/tint/graze-threshold/bullet-cap kinds logged',
+    /fight-start/.test(j) && /focus on/.test(j) && /focus off/.test(j) && /tint dash/.test(j) && /tint normal/.test(j) && /graze-threshold 25/.test(j) && /bullet-cap hits=1/.test(j));
+  dm.closeFight(F, 'again');
+  ok('danmaku: closeFight idempotent', logs.length === preClose + 1);
+}
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 console.log(fail ? 'SOME FAIL' : 'ALL PASS');
 process.exit(fail ? 1 : 0);

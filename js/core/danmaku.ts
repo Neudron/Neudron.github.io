@@ -9,6 +9,38 @@
 
   var NEU = window.NEU = window.NEU || {};
 
+  /* Debugger summaries (guarded): counts only, emitted on fight close /
+     thresholds / state edges — never per bullet or per frame. */
+  var dbgDeaths = 0, dbgCapHits = 0, dbgDeathOpen = false;
+  function dbgDeathHit() { if (!dbgDeathOpen) { dbgDeathOpen = true; dbgDeaths++; } }
+  function dLog(msg) {
+    var d = NEU.debugger;
+    if (!d || !d.log) return false;
+    try { d.log('danmaku', msg); } catch (e) {}
+    return true;
+  }
+  function dState(F) {
+    var d = NEU.debugger;
+    if (!d || !d.log || !F || typeof F !== 'object') return null;
+    if (!F._dbg) F._dbg = { hurt: 0, graze: 0, grazeLen: (F.grazes ? F.grazes.length : 0), grazeNext: 25,
+      dash: 0, dashBuf: 0, focus: !!F.focus, tint: F.dashI > 0 ? 'dash' : 'normal',
+      deaths0: dbgDeaths, cap0: dbgCapHits, closed: false };
+    return F._dbg;
+  }
+  function dTint(F, on) {
+    var s = dState(F), t = on ? 'dash' : 'normal';
+    if (!s || s.tint === t) return;
+    s.tint = t; dLog('tint ' + t);
+  }
+  function closeFight(F, why?) {
+    var s = dState(F);
+    if (!s || s.closed) return;
+    s.closed = true;
+    dLog('fight-close ' + (why || 'end') + ' hurt=' + s.hurt + ' deaths=' + Math.max(0, dbgDeaths - s.deaths0) +
+      ' grazes=' + s.graze + ' dash=' + s.dash + ' dashBuf=' + s.dashBuf +
+      ' capHits=' + Math.max(0, dbgCapHits - s.cap0) + ' clock=' + ((F.clock || 0).toFixed(1)));
+  }
+
   var HEART = [
     '.##.##.',
     '#######',
@@ -142,7 +174,11 @@
   }
 
   function shot(list, x, y, vx, vy, r, colour, kind, maxCap) {
-    if (list.length >= (maxCap || 900)) return null;
+    if (list.length >= (maxCap || 900)) {
+      dbgCapHits++;
+      if (dbgCapHits === 1 || dbgCapHits % 100 === 0) dLog('bullet-cap hits=' + dbgCapHits + ' cap=' + (maxCap || 900));
+      return null;
+    }
     var b = {
       x: x, y: y,
       vx: vx, vy: vy,
@@ -223,10 +259,10 @@
        Shards are only built after the 420ms held heart, so any frame
        still inside that window belongs to a new death: drop the old
        cache before it can be used. */
-    if (sinceMs < 420) cachedShards = null;
+    if (sinceMs < 420) { cachedShards = null; dbgDeathHit(); }
 
     if (sinceMs > 1700) {
-      cachedShards = null;
+      cachedShards = null; dbgDeathOpen = false;
       return false;
     }
 
@@ -257,13 +293,13 @@
   }
 
   function resetDeath() {
-    cachedShards = null;
+    cachedShards = null; dbgDeathOpen = false;
   }
 
   function deathPixi(root, px, py, sinceMs, col?) {
-    if (sinceMs < 420) cachedShards = null;
+    if (sinceMs < 420) { cachedShards = null; dbgDeathHit(); }
     if (sinceMs > 1700) {
-      cachedShards = null;
+      cachedShards = null; dbgDeathOpen = false;
       return false;
     }
     var gfx = NEU.gfx;
@@ -308,7 +344,7 @@
   /* o.dashCd: this fight's dash cooldown (default DASH_CD). swings and
      grazes are the view's event lists: melee arcs and graze points. */
   function fight(x, y, o) {
-    return { x: x, y: y, vy: 0, mode: 'red', modeT: 0, ground: false, focus: false,
+    var F = { x: x, y: y, vy: 0, mode: 'red', modeT: 0, ground: false, focus: false,
              fx: 0, fy: -1, dvx: 0, dvy: 0, dashT: 0, dashI: 0, dashCd: 0, dashBuf: 0, dashBufIx: 0, dashBufIy: 0,
              dashCdMax: (o && o.dashCd) || DASH_CD,
              speed: (o && o.speed) || 0, focusSpd: (o && o.focus) || 0,
@@ -316,6 +352,9 @@
              adren: 0, adrenT: 0, rage: 0, rageT: 0, rageFull: 0,
              swings: [], grazes: [], grazeAt: -9, grazeFlashT: 0,
              pops: [], chip: 1, hitAt: -9, hudAt: 0, flashT: 0, flashAt: -9, live: '' };
+    dState(F);
+    dLog('fight-start mode=' + F.mode + ' dashCd=' + F.dashCdMax);
+    return F;
   }
 
   function soulMode(F, m) {
@@ -332,6 +371,8 @@
     var l = Math.sqrt(ix * ix + iy * iy) || 1;
     F.dvx = ix / l * DASH_V; F.dvy = iy / l * DASH_V;
     F.dashT = DASH_T; F.dashI = DASH_I; F.dashCd = F.dashCdMax || DASH_CD;
+    var ds = dState(F); if (ds) ds.dash++;
+    dTint(F, true);
     if (NEU.sfx && NEU.sfx.whoosh) NEU.sfx.whoosh();
     return true;
   }
@@ -355,15 +396,17 @@
     if (F.dashCd > 0) F.dashCd -= dt;
     if (F.dashBuf > 0) {
       F.dashBuf -= dt;
-      if (F.dashBuf > 0 && F.dashCd <= 0) { var dbIx = F.dashBufIx, dbIy = F.dashBufIy; F.dashBuf = 0; dash(F, dbIx, dbIy); }
+      if (F.dashBuf > 0 && F.dashCd <= 0) { var dbIx = F.dashBufIx, dbIy = F.dashBufIy; F.dashBuf = 0; if (dash(F, dbIx, dbIy)) { var bs = dState(F); if (bs) bs.dashBuf++; } }
     }
-    if (F.dashI > 0) F.dashI -= dt;
+    if (F.dashI > 0) { F.dashI -= dt; if (F.dashI <= 0) dTint(F, false); }
     if (F.modeT > 0) F.modeT -= dt;
     /* Projected arenas still move and clamp in the same screen pixels as SCal. */
     var travel = dt / scale, edge = EDGE / scale;
     /* Shift held: the soul's slow, precise speed. The dash has its own. */
     var y0 = F.y, sp = keys.focus ? (F.focusSpd || NEU.danmaku.FOCUS) : (F.speed || NEU.danmaku.SPEED);
-    F.focus = !!keys.focus;
+    var nf = !!keys.focus, fs0 = dState(F);
+    if (fs0 && fs0.focus !== nf) { fs0.focus = nf; dLog('focus ' + (nf ? 'on' : 'off')); }
+    F.focus = nf;
     var up = keys.up || keys.jump;
     if (F.dashT > 0) {
       F.dashT -= dt;
@@ -496,6 +539,15 @@
   /* near: 0..1 closeness to the boss's hit area, or null when the boss
      runs a rage model of its own. A full bar burns itself after 3 s. */
   function tick(F, dt, near) {
+    var gs = dState(F);
+    if (gs && F.grazes) {
+      var gl = F.grazes.length;
+      if (gl > gs.grazeLen) {
+        gs.graze += gl - gs.grazeLen;
+        if (gs.graze >= gs.grazeNext) { dLog('graze-threshold ' + gs.grazeNext + ' grazes=' + gs.graze); gs.grazeNext += 25; }
+      }
+      gs.grazeLen = gl;
+    }
     F.clock += dt;
     if (F.adrenT > 0) F.adrenT -= dt;
     else F.adren = Math.min(1, F.adren + dt / ADREN_FILL);
@@ -520,7 +572,7 @@
     }
   }
 
-  function hurt(F, x, y) { F.adren = 0; pop(F, x, y, 1, '#FF6B6B'); }
+  function hurt(F, x, y) { var hs = dState(F); if (hs) hs.hurt++; F.adren = 0; pop(F, x, y, 1, '#FF6B6B'); }
   function mul(F) { return (F.adrenT > 0 ? 2 : 1) * (F.rageT > 0 ? 2 : 1); }
   function slow(F) { return F.adrenT > ADREN_ON - ADREN_SLOW ? 0.45 : 1; }
 
@@ -1218,7 +1270,7 @@
     arenaFor: arenaFor,
     arenaRimPixi: arenaRimPixi, rimRectPixi: rimRectPixi,
     assist: assist,
-    fight: fight, move: move, dash: dash, key: key, keyName: keyName,
+    fight: fight, closeFight: closeFight, move: move, dash: dash, key: key, keyName: keyName,
     tick: tick, hurt: hurt, mul: mul, slow: slow, pop: pop, bossHit: bossHit,
     soulMode: soulMode,
     stageLook: stageLook,
