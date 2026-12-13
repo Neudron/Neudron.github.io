@@ -111,6 +111,19 @@
   var camX = 0, camY = 0, camFocusX = 0, camFocusY = 0, camLeadX = 0, camLeadY = 0;
   var camHold = false, camPan = null, camZoomState = null, kickX = 0, kickY = 0;
   var S = 3;
+  /* debugger (NEU.debugger lands in a parallel lane; these guarded calls
+     no-op until then). Transitions only, plus engLogT for anything that
+     can repeat: max one entry per kind per second. Never typed text. */
+  var engDbgT: any = {}, engFrozenWas = false, engScaleWas = 0, engDprWas = 0;
+  function engLog(kind, msg) { if (NEU.debugger && NEU.debugger.log) NEU.debugger.log(kind, msg); }
+  function engLogT(kind, msg) { var n = Date.now(); if (engDbgT[kind] && n - engDbgT[kind] < 1000) return; engDbgT[kind] = n; engLog(kind, msg); }
+  function engTrans(why) { if (NEU.debugger && NEU.debugger.transition) NEU.debugger.transition(why); }
+  function engScaleLog() {
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (S === engScaleWas && dpr === engDprWas) return;
+    var from = engScaleWas; engScaleWas = S; engDprWas = dpr;
+    engLogT('render.scale', (from ? from + ' -> ' : '') + S + ' dpr=' + dpr + ' ' + innerWidth + 'x' + innerHeight);
+  }
   var fade = 0, fadeDir = 0, fadeThen = null;
   /* Seconds the iris takes. A door is quick (0.22); arriving from a
      scene that has just played its own ending can ask for a slower one
@@ -337,11 +350,15 @@
   function checkArea() {
     var a = areaAt(), id = a && a.id;
     if (id === currentArea) return;
+    var prevArea = currentArea, prevZone = areaZone;
     currentArea = id || null;
     areaZone = (a && a.zone) || null;
     room.__spawn = a ? a.spawn : ((room.spawns || {}).default ? 'default' : room.__spawn);
     if (NEU.save) NEU.save.capture();
-    if (a && a.onEnter) a.onEnter(API);
+    engLog('room.area', (prevArea || '-') + ' -> ' + (id || '-') + ' in ' + room.id);
+    var nz = areaZone || room.tileset;
+    if (nz !== prevZone) engLog('room.zone', (prevZone || '-') + ' -> ' + nz + ' in ' + room.id);
+    if (a && a.onEnter) { engLog('room.hook', 'onEnter area ' + a.id + ' in ' + room.id); a.onEnter(API); }
   }
 
   /* decor('tree', [x, y, x, y, ...], extra) — a row of one prop or
@@ -487,14 +504,16 @@
       if (!b || b.dead || ents.indexOf(b) < 0) { pushHist.pop(); continue; }
       var pcx = Math.floor(px / TILE), pcy = Math.floor((py - 1) / TILE);
       var occ = entHere(h.x, h.y, '');
-      if ((pcx === h.x && pcy === h.y) || (occ && occ !== b && (occ.solid || occ.t === 'block'))) return false;
+      if ((pcx === h.x && pcy === h.y) || (occ && occ !== b && (occ.solid || occ.t === 'block'))) { engLogT('puzzle.undo', 'blocked occupied ' + h.x + ',' + h.y + ' in ' + (room && room.id)); return false; }
       pushHist.pop();
       if (b.drawX == null) { b.drawX = b.x; b.drawY = b.y; }
       b.x = h.x; b.y = h.y;
       if (NEU.sfx && NEU.sfx.snap) NEU.sfx.snap();
       checkPuzzle();
+      engLogT('puzzle.undo', 'restored to ' + h.x + ',' + h.y + ' in ' + (room && room.id));
       return true;
     }
+    engLogT('puzzle.undo', 'empty in ' + (room && room.id));
     return false;
   }
 
@@ -541,12 +560,14 @@
     /* A solved room stays solved: R must never relock a door you
        earned (b5 used to clear its own flag, b6 put its lights out). */
     if (NEU.save && NEU.save.flagged('solved:' + room.id)) {
+      engLogT('puzzle.reset', 'blocked solved-stays ' + room.id);
       say(['the room is done. it stays done.'], 'narr');
       return;
     }
     /* R-spam is the cheese: brute-forcing a puzzle by resetting every
        second is not solving it. */
     if (performance.now() - lastReset < 4000) {
+      engLogT('puzzle.reset', 'blocked settling ' + room.id);
       say(['the room is still settling. give it a moment.'], 'narr');
       return;
     }
@@ -564,6 +585,7 @@
       if (sp2) { px = (sp2.x + 0.5) * TILE; py = (sp2.y + 1) * TILE; vx = 0; vy = 0; face = sp2.face || face; }
     }
     if (room.onReset) room.onReset();
+    engLog('puzzle.reset', room.id + ' ents=' + ents.length);
     say(['the room resets itself. it has done this before.'], 'narr');
   }
 
@@ -832,9 +854,10 @@
     if (e === lastInteractedEntity && now - lastInteractedTime < INTERACT_COOLDOWN) return;
     lastInteractedEntity = e;
     lastInteractedTime = now;
-    var K = kinds();
-    if (K) { K.fire(e, SYS); return; }
-    if (typeof e.run === 'function') e.run(API);
+    var K = kinds(), r: any;
+    if (K) r = K.fire(e, SYS);
+    else if (typeof e.run === 'function') r = e.run(API);
+    engLogT('prop.fire', 't=' + (e.t || '?') + ' @' + e.x + ',' + e.y + ' -> ' + (r === undefined ? 'ok' : String(r)));
   }
 
   function checkTriggers() {
@@ -987,9 +1010,10 @@
     busy = false;
   }
   function go(id, spawn, via, exit) {
-    if (!resolve(id, spawn)) { say(['there is nothing through there. yet.'], 'narr'); return; }
+    if (!resolve(id, spawn)) { engLog('lost_room', 'go ' + id + ' spawn=' + spawn + ' unresolved from ' + (room && room.id)); say(['there is nothing through there. yet.'], 'narr'); return; }
     var T = NEU.engineTrans, kind = null, dir = face;
     if (fadeDir || transitionStarting || (T && T.active)) return;
+    engLog('exit.use', (room && room.id || '?') + ' -> ' + id + ' spawn=' + spawn + ' via=' + (via || '-') + ' exit=' + (exit ? exit.t + '@' + exit.x + ',' + exit.y : '-'));
     if (T && room && T.enabled[room.tileset]) {
       if (!exit) for (var ei = 0; ei < ents.length; ei++) if (ents[ei].t === 'exit' && ents[ei].to === id) { exit = ents[ei]; break; }
       var doors = NEU.engineDoors, pick = doors && doors.byExit[room.id + '>' + id];
@@ -1125,12 +1149,13 @@
 
   function land(id, spawn, opts?) {
     var target = resolve(id, spawn), selected;
-    if (!target) return false;
+    if (!target) { engLog('lost_room', 'land ' + id + ' spawn=' + spawn + ' unresolved from ' + (room && room.id)); return false; }
+    var fromRoom = room && room.id;
     /* Same resolved room (a seamless area seam): keep its baked art/chunks
        and, under keepCamera, the live camera instead of snapping to spawn. */
     var sameRoom = !!(room && target.id === room.id);
     var keepCam = opts && opts.keepCamera ? { x: camX, y: camY, fx: camFocusX, fy: camFocusY, lx: camLeadX, ly: camLeadY } : null;
-    if (room && room.onExit) room.onExit(API);
+    if (room && room.onExit) { engLog('room.hook', 'onExit ' + room.id + ' -> ' + target.id); room.onExit(API); }
     clearLater();
     room = rooms[target.id];
     if (!sameRoom) dropRoomTex();   /* the old room's baked layer and chunks (contract §4) */
@@ -1147,6 +1172,7 @@
          design: prefer any declared spawn, then floor, and say so. */
       var names = room.spawns ? Object.keys(room.spawns) : [];
       s = names.length ? room.spawns[names[0]] : firstOpenCell();
+      engLog('lost_room', 'room ' + target.id + ' spawn "' + target.spawn + '" missing -> ' + s.x + ',' + s.y);
       if (window.console && console.warn)
         console.warn('[neu] room "' + target.id + '" has no spawn "' + target.spawn +
                      '" — landing at ' + s.x + ',' + s.y);
@@ -1171,7 +1197,8 @@
     currentArea = selected ? selected.id : null;
     areaZone = (selected && selected.zone) || null; ambNow = -1;
     if (selected) room.__spawn = selected.spawn;
-    S = chooseScale();
+    engLog('room.spawn', target.id + ' spawn=' + (target.spawn || 'default') + ' -> ' + s.x + ',' + s.y + ' face=' + face + ' area=' + (currentArea || '-'));
+    S = chooseScale(); engScaleLog();
     if (!sameRoom) bake();
     if (keepCam) {
       camX = keepCam.x; camY = keepCam.y; camFocusX = keepCam.fx; camFocusY = keepCam.fy;
@@ -1181,13 +1208,15 @@
     if (L) L.weatherReset(L.zone(room.tileset).weather, room);
     /* A room change must not carry the old room's dialogue. */
     if (NEU.talk && NEU.talk.close) NEU.talk.close();
-    if (room.onEnter) room.onEnter(API);
-    if (selected && selected.onEnter) selected.onEnter(API);
+    if (room.onEnter) { engLog('room.hook', 'onEnter ' + room.id); room.onEnter(API); }
+    if (selected && selected.onEnter) { engLog('room.hook', 'onEnter area ' + selected.id + ' in ' + room.id); selected.onEnter(API); }
     prevPX = px; prevPY = py; prevCamX = camX; prevCamY = camY;
     if (!sameRoom) catResetAtSpawn();   /* the cat teleports across rooms, in behind you */
     if (reduced) { fade = 0; fadeDir = 0; fadeThen = null; }   // hard cut under reduced motion
     if (NEU.act4 && NEU.act4.sync) NEU.act4.sync();   /* objectives follow the flags, so a save from before a step existed still shows it done */
     if (NEU.save) NEU.save.capture();
+    engLog('room.enter', (fromRoom || '-') + ' -> ' + room.id + ' spawn=' + room.__spawn + ' area=' + (currentArea || '-') + ' zone=' + (areaZone || room.tileset));
+    engTrans('room');
     return true;
   }
 
@@ -1195,7 +1224,14 @@
      A hook that schedules something and then gets walked away from
      must not fire into the next room. */
   var blurFrozen = false;   /* window lost focus while visible: the world waits, like the pause menu */
-  function frozenNow() { return blurFrozen || !!(NEU.menu && NEU.menu.active) || !!(NEU.settings && NEU.settings.open_); }
+  function frozenNow() {
+    var f = blurFrozen || !!(NEU.menu && NEU.menu.active) || !!(NEU.settings && NEU.settings.open_);
+    if (f !== engFrozenWas) {
+      engFrozenWas = f;
+      engLogT('pause.frozen', f ? 'frozen blur=' + blurFrozen + ' menu=' + !!(NEU.menu && NEU.menu.active) + ' settings=' + !!(NEU.settings && NEU.settings.open_) : 'resumed');
+    }
+    return f;
+  }
   function later(fn, ms) {
     var id = setTimeout(fire, ms);
     function fire() {
@@ -1491,7 +1527,7 @@
     cv.style.width = innerWidth + 'px'; cv.style.height = innerHeight + 'px';
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.imageSmoothingEnabled = false;
-    S = chooseScale();
+    S = chooseScale(); engScaleLog();
     if (room) camClamp();
   }
   /* A window drag fires resize dozens of times a frame; lay out once per frame. */
@@ -2107,11 +2143,12 @@
     if (kn) keys[kn] = false;
   });
   /* Alt-tab away with a key held and the keyup never arrives. */
-  addEventListener('blur', function () { blurFrozen = true; keys = {}; if (physical) physical.heldKeys = {}; });
-  addEventListener('focus', function () { blurFrozen = false; });
+  addEventListener('blur', function () { blurFrozen = true; engLogT('pause.frozen', 'frozen blur=true room=' + (room && room.id)); keys = {}; if (physical) physical.heldKeys = {}; });
+  addEventListener('focus', function () { blurFrozen = false; engLogT('pause.frozen', 'resumed via focus room=' + (room && room.id)); });
   addEventListener('keydown', function () { blurFrozen = false; });   /* input proves the player is back, focus event or not */
   document.addEventListener('visibilitychange', function () {
     blurFrozen = !!document.hidden;
+    engLogT('pause.frozen', (blurFrozen ? 'frozen' : 'resumed') + ' via visibility hidden=' + !!document.hidden + ' room=' + (room && room.id));
     if (document.hidden) { keys = {}; if (physical) physical.heldKeys = {}; }
   });
 
@@ -2126,7 +2163,7 @@
   /* ── open / close ─────────────────────────────────────────────── */
   /* opts.iris: seconds for the iris to open on arrival (default 0.22). */
   function enter(id, spawn, opts?) {
-    if (!resolve(id, spawn)) return false;
+    if (!resolve(id, spawn)) { engLog('lost_room', 'enter ' + id + ' spawn=' + spawn + ' unresolved'); return false; }
     if (physicalExit) delete physicalExit.__transitionNear;
     fpDrop();
     if ((transitionPlayer || physical) && NEU.engineTrans) NEU.engineTrans.cut();
@@ -2488,7 +2525,7 @@
     chunkInfo: chunkInfo,
     api: API,
     /* dev */
-    warp: function (id, spawn) { if (!resolve(id, spawn)) return false; return running ? land(id, spawn) : enter(id, spawn); },
+    warp: function (id, spawn) { if (!resolve(id, spawn)) { engLog('lost_room', 'warp ' + id + ' spawn=' + spawn + ' unresolved'); return false; } return running ? land(id, spawn) : enter(id, spawn); },
     drawPlayer: drawPlayerCompat,
     TILE: TILE,
     /* live: the scale the view was fitted at (decision 10) */

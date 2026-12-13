@@ -547,6 +547,31 @@ console.log('\n6. BOSS-FEEL P0: dash buffer, retry intro, death beat + offer, pa
   const q2 = quizDeal('https://www.neu.ac/?seed=42');
   ok('seed=42: quiz initial deal identical over two boots', q1.length > 10 && q1 === q2);
 }
+
+/* engine debugger logs: enter a room -> the report carries the room entry.
+   NEU.debugger is wired to settings.debug here, as the parallel lane will
+   expose it; engine calls are guarded, so unwired boots stay silent. */
+{
+  const NEU = boot(null);
+  NEU.settings.set('opt_debugger', true);
+  NEU.debugger = NEU.settings.debug;
+  let hookIn = 0;
+  NEU.engine.tileset('dbgtest', { solid: '#', colours: { '#': '#101010', '.': '#202020', ',': '#303030' } });
+  NEU.engine.register('dbg_test', {
+    tileset: 'dbgtest',
+    tiles: '#####\n#...#\n#...#\n#####',
+    spawns: { default: { x: 1, y: 1, face: 'down' } },
+    entities: [],
+    onEnter: function () { hookIn++; }
+  });
+  const entered = NEU.engine.enter('dbg_test', 'default');
+  const rep = NEU.settings.debug.report();
+  ok('engine enter logs room into debugger report', entered === true && /room\.enter/.test(rep) && /dbg_test/.test(rep), rep.split('\n').slice(0, 12).join(' | '));
+  ok('engine room onEnter hook fired', hookIn === 1, hookIn);
+  ok('engine missing room logs lost_room', NEU.engine.enter('dbg_nope', 'default') === false && NEU.settings.debug.entries.some(e => e.k === 'lost_room' && /dbg_nope/.test(e.m)));
+  NEU.engine.register('dbg_nodefault', { tileset: 'dbgtest', tiles: '#####\n#...#\n#...#\n#####', spawns: { only: { x: 2, y: 1, face: 'down' } }, entities: [] });
+  ok('engine missing spawn logs lost_room fallback', NEU.engine.enter('dbg_nodefault', 'no_such_spawn') === true && NEU.settings.debug.entries.some(e => e.k === 'lost_room' && /dbg_nodefault/.test(e.m) && /no_such_spawn/.test(e.m)));
+}
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 console.log(fail ? 'SOME FAIL' : 'ALL PASS');
 process.exit(fail ? 1 : 0);
