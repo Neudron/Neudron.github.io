@@ -51,7 +51,7 @@ const FIXTURE = [
   'js/act4/exo-ares.js', 'js/act4/exo-twins.js', 'js/act4/crack.js', 'js/act4/cart.js',
   'js/act4/elevator.js', 'js/core/cel.js', 'js/core/cel-view.js', 'js/act4/cel-mode.js', 'js/act4/inventory.js', 'js/act4/shopkit.js', 'js/act4/dummy.js', 'js/core/tphud.js', 'js/game/deck.js',
   'js/act4/gen-wex-woods.js', 'js/act4/gen-wex-city.js', 'js/act4/gen-wex-savanna.js', 'js/act4/gen-wex-lab.js',
-  'js/core/music.js', 'js/core/perf.js', 'js/core/settings.js', 'js/core/menu.js', 'js/core/dev.js'
+  'js/core/music.js', 'js/core/perf.js', 'js/core/i18n.js', 'js/core/settings.js', 'js/core/menu.js', 'js/core/dev.js'
 ];
 
 /* ── 1. parse index.html the way the parser sees it ───────────────*/
