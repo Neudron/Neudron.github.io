@@ -12,7 +12,7 @@ assert.ok(graph.edges.some(e => e.from === 's_village' && e.to === 'x0_foyer' &&
 assert.ok(graph.edges.every(e => e.via), 'assigns a transition kind to every edge');
 /* The home is one merged room; its one conditional same-room alternate stays in the graph. */
 assert.equal(graph.roomIds.length, 114, 'merged rooms + the generated wex rooms (a_woods holds the whole forest; b_world joins the old b1-b7; g_hall joins g0_hall+g_0..g_8)');
-assert.equal(graph.edges.length, 380, 'merged-world edges + home alternate + wex socket and district edges');
+assert.equal(graph.edges.length, 324, 'merged-world edges + home alternate + wex socket and district edges (P2-6 hub+loops: 33 edges/district)');
 assert.ok(graph.edges.some(e => e.from === 'b_world' && e.to === 'a_woods' && e.originalTo === 'a_woods' && e.spawn === 'castle'), 'castle return matches merged forest door mapping');
 assert.ok(graph.edges.some(e => e.from === 'b_world' && e.to === 'a_woods' && e.originalTo === 'a_woods' && e.spawn === 'altar'), 'altar return matches merged forest door mapping');
 const issues = validate(graph);

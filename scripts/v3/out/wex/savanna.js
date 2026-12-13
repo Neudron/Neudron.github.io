@@ -56,13 +56,13 @@
     spawns: {
       'default': { x: 7, y: 5, face: 'right' },
       'from_wex_savanna_01_east': { x: 1, y: 5, face: 'right' },
-      'from_wex_savanna_03_west': { x: 13, y: 5, face: 'left' },
-      'from_wex_savanna_07_north': { x: 7, y: 9, face: 'up' }
+      'from_wex_savanna_07_north': { x: 7, y: 9, face: 'up' },
+      'from_wex_savanna_03_west': { x: 13, y: 5, face: 'left' }
     },
     entities: [
       { t: 'exit', x: 0, y: 5, to: 'wex_savanna_01', spawn: 'from_wex_savanna_02_west', style: 'arch' },
-      { t: 'exit', x: 14, y: 5, to: 'wex_savanna_03', spawn: 'from_wex_savanna_02_east', style: 'ridge' },
       { t: 'exit', x: 7, y: 10, to: 'wex_savanna_07', spawn: 'from_wex_savanna_02_south', style: 'ridge' },
+      { t: 'exit', x: 14, y: 5, to: 'wex_savanna_03', spawn: 'from_wex_savanna_02_east', style: 'ridge' },
       { t: 'savannaprop', v: 'dunecrest', x: 6, y: 5 },
       { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['A termite mound squats by the path. The path climbs a little here.'] }
     ]
@@ -85,14 +85,14 @@
     ].join('\n'),
     spawns: {
       'default': { x: 7, y: 5, face: 'right' },
-      'from_wex_savanna_02_east': { x: 1, y: 5, face: 'right' },
       'from_wex_savanna_04_west': { x: 13, y: 5, face: 'left' },
-      'from_wex_savanna_08_north': { x: 7, y: 9, face: 'up' }
+      'from_wex_savanna_08_north': { x: 7, y: 9, face: 'up' },
+      'from_wex_savanna_02_east': { x: 1, y: 5, face: 'right' }
     },
     entities: [
-      { t: 'exit', x: 0, y: 5, to: 'wex_savanna_02', spawn: 'from_wex_savanna_03_west', style: 'ridge' },
       { t: 'exit', x: 14, y: 5, to: 'wex_savanna_04', spawn: 'from_wex_savanna_03_east', style: 'arch' },
       { t: 'exit', x: 7, y: 10, to: 'wex_savanna_08', spawn: 'from_wex_savanna_03_south', style: 'arch' },
+      { t: 'exit', x: 0, y: 5, to: 'wex_savanna_02', spawn: 'from_wex_savanna_03_west', style: 'ridge' },
       { t: 'savannaprop', v: 'paintedwall', x: 11, y: 3 },
       { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['The ridge narrows to a spine here. The path loops back on itself.'] }
     ]
@@ -116,13 +116,11 @@
     spawns: {
       'default': { x: 7, y: 5, face: 'right' },
       'from_wex_savanna_03_east': { x: 1, y: 5, face: 'right' },
-      'from_wex_split_baobab_west': { x: 13, y: 5, face: 'left' },
-      'from_wex_savanna_09_north': { x: 7, y: 9, face: 'up' }
+      'from_wex_split_baobab_west': { x: 13, y: 5, face: 'left' }
     },
     entities: [
       { t: 'exit', x: 0, y: 5, to: 'wex_savanna_03', spawn: 'from_wex_savanna_04_west', style: 'arch' },
       { t: 'exit', x: 14, y: 5, to: 'wex_split_baobab', spawn: 'from_wex_savanna_04_east', style: 'ridge' },
-      { t: 'exit', x: 7, y: 10, to: 'wex_savanna_09', spawn: 'from_wex_savanna_04_south', style: 'ridge' },
       { t: 'savannaprop', v: 'deadtree', x: 11, y: 5 },
       { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['The grass goes on saying nothing. The path descends, politely.'] }
     ]
@@ -203,15 +201,13 @@
     ].join('\n'),
     spawns: {
       'default': { x: 7, y: 5, face: 'right' },
-      'from_wex_savanna_06_east': { x: 1, y: 5, face: 'right' },
-      'from_wex_savanna_08_west': { x: 13, y: 5, face: 'left' },
       'from_wex_savanna_02_south': { x: 7, y: 1, face: 'down' },
+      'from_wex_savanna_06_east': { x: 1, y: 5, face: 'right' },
       'from_wex_savanna_12_north': { x: 7, y: 9, face: 'up' }
     },
     entities: [
-      { t: 'exit', x: 0, y: 5, to: 'wex_savanna_06', spawn: 'from_wex_savanna_07_west', style: 'ridge' },
-      { t: 'exit', x: 14, y: 5, to: 'wex_savanna_08', spawn: 'from_wex_savanna_07_east', style: 'arch' },
       { t: 'exit', x: 7, y: 0, to: 'wex_savanna_02', spawn: 'from_wex_savanna_07_north', style: 'ridge' },
+      { t: 'exit', x: 0, y: 5, to: 'wex_savanna_06', spawn: 'from_wex_savanna_07_west', style: 'ridge' },
       { t: 'exit', x: 7, y: 10, to: 'wex_savanna_12', spawn: 'from_wex_savanna_07_south', style: 'arch' },
       { t: 'savannaprop', v: 'paintedwall', x: 10, y: 3 },
       { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['The ridge narrows to a spine here. The path descends, politely.'] }
@@ -235,16 +231,12 @@
     ].join('\n'),
     spawns: {
       'default': { x: 7, y: 5, face: 'right' },
-      'from_wex_savanna_07_east': { x: 1, y: 5, face: 'right' },
       'from_wex_savanna_09_west': { x: 13, y: 5, face: 'left' },
-      'from_wex_savanna_03_south': { x: 7, y: 1, face: 'down' },
-      'from_wex_savanna_13_north': { x: 7, y: 9, face: 'up' }
+      'from_wex_savanna_03_south': { x: 7, y: 1, face: 'down' }
     },
     entities: [
-      { t: 'exit', x: 0, y: 5, to: 'wex_savanna_07', spawn: 'from_wex_savanna_08_west', style: 'arch' },
       { t: 'exit', x: 14, y: 5, to: 'wex_savanna_09', spawn: 'from_wex_savanna_08_east', style: 'ridge' },
       { t: 'exit', x: 7, y: 0, to: 'wex_savanna_03', spawn: 'from_wex_savanna_08_north', style: 'arch' },
-      { t: 'exit', x: 7, y: 10, to: 'wex_savanna_13', spawn: 'from_wex_savanna_08_south', style: 'ridge' },
       { t: 'savannaprop', v: 'deadtree', x: 4, y: 8 },
       { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['The grass goes on saying nothing. You skirt the middle and keep going.'] }
     ]
@@ -267,16 +259,12 @@
     ].join('\n'),
     spawns: {
       'default': { x: 7, y: 5, face: 'right' },
-      'from_wex_savanna_08_east': { x: 1, y: 5, face: 'right' },
       'from_wex_dry_well_west': { x: 13, y: 5, face: 'left' },
-      'from_wex_savanna_04_south': { x: 7, y: 1, face: 'down' },
-      'from_wex_savanna_14_north': { x: 7, y: 9, face: 'up' }
+      'from_wex_savanna_08_east': { x: 1, y: 5, face: 'right' }
     },
     entities: [
-      { t: 'exit', x: 0, y: 5, to: 'wex_savanna_08', spawn: 'from_wex_savanna_09_west', style: 'ridge' },
       { t: 'exit', x: 14, y: 5, to: 'wex_dry_well', spawn: 'from_wex_savanna_09_east', style: 'arch' },
-      { t: 'exit', x: 7, y: 0, to: 'wex_savanna_04', spawn: 'from_wex_savanna_09_north', style: 'ridge' },
-      { t: 'exit', x: 7, y: 10, to: 'wex_savanna_14', spawn: 'from_wex_savanna_09_south', style: 'arch' },
+      { t: 'exit', x: 0, y: 5, to: 'wex_savanna_08', spawn: 'from_wex_savanna_09_west', style: 'ridge' },
       { t: 'savannaprop', v: 'gateposts', x: 4, y: 3 },
       { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['A baobab shoulder carries the room. You cross it without stopping.'] }
     ]
@@ -299,13 +287,13 @@
     ].join('\n'),
     spawns: {
       'default': { x: 7, y: 5, face: 'right' },
-      'from_wex_savanna_09_east': { x: 1, y: 5, face: 'right' },
       'from_wex_split_baobab_south': { x: 7, y: 1, face: 'down' },
+      'from_wex_savanna_09_east': { x: 1, y: 5, face: 'right' },
       'from_wex_termite_cathedral_north': { x: 7, y: 9, face: 'up' }
     },
     entities: [
-      { t: 'exit', x: 0, y: 5, to: 'wex_savanna_09', spawn: 'from_wex_dry_well_west', style: 'arch' },
       { t: 'exit', x: 7, y: 0, to: 'wex_split_baobab', spawn: 'from_wex_dry_well_north', style: 'arch' },
+      { t: 'exit', x: 0, y: 5, to: 'wex_savanna_09', spawn: 'from_wex_dry_well_west', style: 'arch' },
       { t: 'exit', x: 7, y: 10, to: 'wex_termite_cathedral', spawn: 'from_wex_dry_well_south', style: 'ridge' },
       { t: 'savannaprop', v: 'kraal', x: 7, y: 4 },
       { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['a dry well with three paths worn into its rim'] }
@@ -329,14 +317,14 @@
     ].join('\n'),
     spawns: {
       'default': { x: 7, y: 5, face: 'right' },
+      'from_wex_savanna_16_north': { x: 7, y: 9, face: 'up' },
       'from_wex_savanna_12_west': { x: 13, y: 5, face: 'left' },
-      'from_wex_savanna_06_south': { x: 7, y: 1, face: 'down' },
-      'from_wex_savanna_16_north': { x: 7, y: 9, face: 'up' }
+      'from_wex_savanna_06_south': { x: 7, y: 1, face: 'down' }
     },
     entities: [
+      { t: 'exit', x: 7, y: 10, to: 'wex_savanna_16', spawn: 'from_wex_savanna_11_south', style: 'arch' },
       { t: 'exit', x: 14, y: 5, to: 'wex_savanna_12', spawn: 'from_wex_savanna_11_east', style: 'arch' },
       { t: 'exit', x: 7, y: 0, to: 'wex_savanna_06', spawn: 'from_wex_savanna_11_north', style: 'ridge' },
-      { t: 'exit', x: 7, y: 10, to: 'wex_savanna_16', spawn: 'from_wex_savanna_11_south', style: 'arch' },
       { t: 'savannaprop', v: 'paintedwall', x: 10, y: 5 },
       { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['The ridge narrows to a spine here. You skirt the middle and keep going.'] }
     ]
@@ -359,16 +347,16 @@
     ].join('\n'),
     spawns: {
       'default': { x: 7, y: 5, face: 'right' },
-      'from_wex_savanna_11_east': { x: 1, y: 5, face: 'right' },
       'from_wex_savanna_13_west': { x: 13, y: 5, face: 'left' },
-      'from_wex_savanna_07_south': { x: 7, y: 1, face: 'down' },
-      'from_wex_savanna_17_north': { x: 7, y: 9, face: 'up' }
+      'from_wex_savanna_17_north': { x: 7, y: 9, face: 'up' },
+      'from_wex_savanna_11_east': { x: 1, y: 5, face: 'right' },
+      'from_wex_savanna_07_south': { x: 7, y: 1, face: 'down' }
     },
     entities: [
-      { t: 'exit', x: 0, y: 5, to: 'wex_savanna_11', spawn: 'from_wex_savanna_12_west', style: 'arch' },
       { t: 'exit', x: 14, y: 5, to: 'wex_savanna_13', spawn: 'from_wex_savanna_12_east', style: 'ridge' },
-      { t: 'exit', x: 7, y: 0, to: 'wex_savanna_07', spawn: 'from_wex_savanna_12_north', style: 'arch' },
       { t: 'exit', x: 7, y: 10, to: 'wex_savanna_17', spawn: 'from_wex_savanna_12_south', style: 'ridge' },
+      { t: 'exit', x: 0, y: 5, to: 'wex_savanna_11', spawn: 'from_wex_savanna_12_west', style: 'arch' },
+      { t: 'exit', x: 7, y: 0, to: 'wex_savanna_07', spawn: 'from_wex_savanna_12_north', style: 'arch' },
       { t: 'savannaprop', v: 'deadtree', x: 5, y: 5 },
       { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['The grass goes on saying nothing. You cross it without stopping.'] }
     ]
@@ -392,14 +380,10 @@
     spawns: {
       'default': { x: 7, y: 5, face: 'right' },
       'from_wex_savanna_12_east': { x: 1, y: 5, face: 'right' },
-      'from_wex_savanna_14_west': { x: 13, y: 5, face: 'left' },
-      'from_wex_savanna_08_south': { x: 7, y: 1, face: 'down' },
       'from_wex_savanna_18_north': { x: 7, y: 9, face: 'up' }
     },
     entities: [
       { t: 'exit', x: 0, y: 5, to: 'wex_savanna_12', spawn: 'from_wex_savanna_13_west', style: 'ridge' },
-      { t: 'exit', x: 14, y: 5, to: 'wex_savanna_14', spawn: 'from_wex_savanna_13_east', style: 'arch' },
-      { t: 'exit', x: 7, y: 0, to: 'wex_savanna_08', spawn: 'from_wex_savanna_13_north', style: 'ridge' },
       { t: 'exit', x: 7, y: 10, to: 'wex_savanna_18', spawn: 'from_wex_savanna_13_south', style: 'arch' },
       { t: 'savannaprop', v: 'gateposts', x: 5, y: 7 },
       { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['A baobab shoulder carries the room. The path climbs a little here.'] }
@@ -423,15 +407,11 @@
     ].join('\n'),
     spawns: {
       'default': { x: 7, y: 5, face: 'right' },
-      'from_wex_savanna_13_east': { x: 1, y: 5, face: 'right' },
       'from_wex_termite_cathedral_west': { x: 13, y: 5, face: 'left' },
-      'from_wex_savanna_09_south': { x: 7, y: 1, face: 'down' },
       'from_wex_savanna_19_north': { x: 7, y: 9, face: 'up' }
     },
     entities: [
-      { t: 'exit', x: 0, y: 5, to: 'wex_savanna_13', spawn: 'from_wex_savanna_14_west', style: 'arch' },
       { t: 'exit', x: 14, y: 5, to: 'wex_termite_cathedral', spawn: 'from_wex_savanna_14_east', style: 'ridge' },
-      { t: 'exit', x: 7, y: 0, to: 'wex_savanna_09', spawn: 'from_wex_savanna_14_north', style: 'arch' },
       { t: 'exit', x: 7, y: 10, to: 'wex_savanna_19', spawn: 'from_wex_savanna_14_south', style: 'ridge' },
       { t: 'savannaprop', v: 'acacia', x: 9, y: 3 },
       { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['One acacia, doing the shade alone. The path loops back on itself.'] }
@@ -456,13 +436,13 @@
     spawns: {
       'default': { x: 7, y: 5, face: 'right' },
       'from_wex_savanna_14_east': { x: 1, y: 5, face: 'right' },
-      'from_wex_dry_well_south': { x: 7, y: 1, face: 'down' },
-      'from_wex_mirror_ridge_north': { x: 7, y: 9, face: 'up' }
+      'from_wex_mirror_ridge_north': { x: 7, y: 9, face: 'up' },
+      'from_wex_dry_well_south': { x: 7, y: 1, face: 'down' }
     },
     entities: [
       { t: 'exit', x: 0, y: 5, to: 'wex_savanna_14', spawn: 'from_wex_termite_cathedral_west', style: 'ridge' },
-      { t: 'exit', x: 7, y: 0, to: 'wex_dry_well', spawn: 'from_wex_termite_cathedral_north', style: 'ridge' },
       { t: 'exit', x: 7, y: 10, to: 'wex_mirror_ridge', spawn: 'from_wex_termite_cathedral_south', style: 'arch' },
+      { t: 'exit', x: 7, y: 0, to: 'wex_dry_well', spawn: 'from_wex_termite_cathedral_north', style: 'ridge' },
       { t: 'savannaprop', v: 'waterhole', x: 4, y: 3 },
       { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['a termite mound shaped like a cathedral'] }
     ]
@@ -485,12 +465,10 @@
     ].join('\n'),
     spawns: {
       'default': { x: 7, y: 5, face: 'right' },
-      'from_wex_savanna_17_west': { x: 13, y: 5, face: 'left' },
       'from_wex_savanna_11_south': { x: 7, y: 1, face: 'down' },
       'from_wex_savanna_21_north': { x: 7, y: 9, face: 'up' }
     },
     entities: [
-      { t: 'exit', x: 14, y: 5, to: 'wex_savanna_17', spawn: 'from_wex_savanna_16_east', style: 'ridge' },
       { t: 'exit', x: 7, y: 0, to: 'wex_savanna_11', spawn: 'from_wex_savanna_16_north', style: 'arch' },
       { t: 'exit', x: 7, y: 10, to: 'wex_savanna_21', spawn: 'from_wex_savanna_16_south', style: 'ridge' },
       { t: 'savannaprop', v: 'deadtree', x: 4, y: 5 },
@@ -515,13 +493,11 @@
     ].join('\n'),
     spawns: {
       'default': { x: 7, y: 5, face: 'right' },
-      'from_wex_savanna_16_east': { x: 1, y: 5, face: 'right' },
       'from_wex_savanna_18_west': { x: 13, y: 5, face: 'left' },
       'from_wex_savanna_12_south': { x: 7, y: 1, face: 'down' },
       'from_wex_savanna_22_north': { x: 7, y: 9, face: 'up' }
     },
     entities: [
-      { t: 'exit', x: 0, y: 5, to: 'wex_savanna_16', spawn: 'from_wex_savanna_17_west', style: 'ridge' },
       { t: 'exit', x: 14, y: 5, to: 'wex_savanna_18', spawn: 'from_wex_savanna_17_east', style: 'arch' },
       { t: 'exit', x: 7, y: 0, to: 'wex_savanna_12', spawn: 'from_wex_savanna_17_north', style: 'ridge' },
       { t: 'exit', x: 7, y: 10, to: 'wex_savanna_22', spawn: 'from_wex_savanna_17_south', style: 'arch' },
@@ -547,15 +523,15 @@
     ].join('\n'),
     spawns: {
       'default': { x: 7, y: 5, face: 'right' },
+      'from_wex_savanna_13_south': { x: 7, y: 1, face: 'down' },
       'from_wex_savanna_17_east': { x: 1, y: 5, face: 'right' },
       'from_wex_savanna_19_west': { x: 13, y: 5, face: 'left' },
-      'from_wex_savanna_13_south': { x: 7, y: 1, face: 'down' },
       'from_wex_savanna_23_north': { x: 7, y: 9, face: 'up' }
     },
     entities: [
+      { t: 'exit', x: 7, y: 0, to: 'wex_savanna_13', spawn: 'from_wex_savanna_18_north', style: 'arch' },
       { t: 'exit', x: 0, y: 5, to: 'wex_savanna_17', spawn: 'from_wex_savanna_18_west', style: 'arch' },
       { t: 'exit', x: 14, y: 5, to: 'wex_savanna_19', spawn: 'from_wex_savanna_18_east', style: 'ridge' },
-      { t: 'exit', x: 7, y: 0, to: 'wex_savanna_13', spawn: 'from_wex_savanna_18_north', style: 'arch' },
       { t: 'exit', x: 7, y: 10, to: 'wex_savanna_23', spawn: 'from_wex_savanna_18_south', style: 'ridge' },
       { t: 'savannaprop', v: 'acacia', x: 9, y: 5 },
       { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['One acacia, doing the shade alone. The path descends, politely.'] }
@@ -579,16 +555,14 @@
     ].join('\n'),
     spawns: {
       'default': { x: 7, y: 5, face: 'right' },
-      'from_wex_savanna_18_east': { x: 1, y: 5, face: 'right' },
       'from_wex_mirror_ridge_west': { x: 13, y: 5, face: 'left' },
       'from_wex_savanna_14_south': { x: 7, y: 1, face: 'down' },
-      'from_wex_savanna_24_north': { x: 7, y: 9, face: 'up' }
+      'from_wex_savanna_18_east': { x: 1, y: 5, face: 'right' }
     },
     entities: [
-      { t: 'exit', x: 0, y: 5, to: 'wex_savanna_18', spawn: 'from_wex_savanna_19_west', style: 'ridge' },
       { t: 'exit', x: 14, y: 5, to: 'wex_mirror_ridge', spawn: 'from_wex_savanna_19_east', style: 'arch' },
       { t: 'exit', x: 7, y: 0, to: 'wex_savanna_14', spawn: 'from_wex_savanna_19_north', style: 'ridge' },
-      { t: 'exit', x: 7, y: 10, to: 'wex_savanna_24', spawn: 'from_wex_savanna_19_south', style: 'arch' },
+      { t: 'exit', x: 0, y: 5, to: 'wex_savanna_18', spawn: 'from_wex_savanna_19_west', style: 'ridge' },
       { t: 'savannaprop', v: 'dunecrest', x: 4, y: 5 },
       { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['A termite mound squats by the path. You skirt the middle and keep going.'] }
     ]
@@ -611,13 +585,13 @@
     ].join('\n'),
     spawns: {
       'default': { x: 7, y: 5, face: 'right' },
-      'from_wex_savanna_19_east': { x: 1, y: 5, face: 'right' },
       'from_wex_termite_cathedral_south': { x: 7, y: 1, face: 'down' },
+      'from_wex_savanna_19_east': { x: 1, y: 5, face: 'right' },
       'from_wex_braid_fork_north': { x: 7, y: 9, face: 'up' }
     },
     entities: [
-      { t: 'exit', x: 0, y: 5, to: 'wex_savanna_19', spawn: 'from_wex_mirror_ridge_west', style: 'arch' },
       { t: 'exit', x: 7, y: 0, to: 'wex_termite_cathedral', spawn: 'from_wex_mirror_ridge_north', style: 'arch' },
+      { t: 'exit', x: 0, y: 5, to: 'wex_savanna_19', spawn: 'from_wex_mirror_ridge_west', style: 'arch' },
       { t: 'exit', x: 7, y: 10, to: 'wex_braid_fork', spawn: 'from_wex_mirror_ridge_south', style: 'ridge' },
       { t: 'savannaprop', v: 'kraal', x: 4, y: 7 },
       { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['a laterite ridge that echoes your steps late'] }
@@ -641,12 +615,12 @@
     ].join('\n'),
     spawns: {
       'default': { x: 7, y: 5, face: 'right' },
-      'from_wex_savanna_22_west': { x: 13, y: 5, face: 'left' },
-      'from_wex_savanna_16_south': { x: 7, y: 1, face: 'down' }
+      'from_wex_savanna_16_south': { x: 7, y: 1, face: 'down' },
+      'from_wex_savanna_22_west': { x: 13, y: 5, face: 'left' }
     },
     entities: [
-      { t: 'exit', x: 14, y: 5, to: 'wex_savanna_22', spawn: 'from_wex_savanna_21_east', style: 'arch' },
       { t: 'exit', x: 7, y: 0, to: 'wex_savanna_16', spawn: 'from_wex_savanna_21_north', style: 'ridge' },
+      { t: 'exit', x: 14, y: 5, to: 'wex_savanna_22', spawn: 'from_wex_savanna_21_east', style: 'arch' },
       { t: 'savannaprop', v: 'gateposts', x: 7, y: 8 },
       { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['A baobab shoulder carries the room. The path descends, politely.'] }
     ]
@@ -670,13 +644,13 @@
     spawns: {
       'default': { x: 7, y: 5, face: 'right' },
       'from_wex_savanna_21_east': { x: 1, y: 5, face: 'right' },
-      'from_wex_savanna_23_west': { x: 13, y: 5, face: 'left' },
-      'from_wex_savanna_17_south': { x: 7, y: 1, face: 'down' }
+      'from_wex_savanna_17_south': { x: 7, y: 1, face: 'down' },
+      'from_wex_savanna_23_west': { x: 13, y: 5, face: 'left' }
     },
     entities: [
       { t: 'exit', x: 0, y: 5, to: 'wex_savanna_21', spawn: 'from_wex_savanna_22_west', style: 'arch' },
-      { t: 'exit', x: 14, y: 5, to: 'wex_savanna_23', spawn: 'from_wex_savanna_22_east', style: 'ridge' },
       { t: 'exit', x: 7, y: 0, to: 'wex_savanna_17', spawn: 'from_wex_savanna_22_north', style: 'arch' },
+      { t: 'exit', x: 14, y: 5, to: 'wex_savanna_23', spawn: 'from_wex_savanna_22_east', style: 'ridge' },
       { t: 'savannaprop', v: 'acacia', x: 3, y: 3 },
       { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['One acacia, doing the shade alone. You skirt the middle and keep going.'] }
     ]
@@ -699,14 +673,14 @@
     ].join('\n'),
     spawns: {
       'default': { x: 7, y: 5, face: 'right' },
-      'from_wex_savanna_22_east': { x: 1, y: 5, face: 'right' },
       'from_wex_savanna_24_west': { x: 13, y: 5, face: 'left' },
-      'from_wex_savanna_18_south': { x: 7, y: 1, face: 'down' }
+      'from_wex_savanna_18_south': { x: 7, y: 1, face: 'down' },
+      'from_wex_savanna_22_east': { x: 1, y: 5, face: 'right' }
     },
     entities: [
-      { t: 'exit', x: 0, y: 5, to: 'wex_savanna_22', spawn: 'from_wex_savanna_23_west', style: 'ridge' },
       { t: 'exit', x: 14, y: 5, to: 'wex_savanna_24', spawn: 'from_wex_savanna_23_east', style: 'arch' },
       { t: 'exit', x: 7, y: 0, to: 'wex_savanna_18', spawn: 'from_wex_savanna_23_north', style: 'ridge' },
+      { t: 'exit', x: 0, y: 5, to: 'wex_savanna_22', spawn: 'from_wex_savanna_23_west', style: 'ridge' },
       { t: 'savannaprop', v: 'dunecrest', x: 3, y: 5 },
       { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['A termite mound squats by the path. You cross it without stopping.'] }
     ]
@@ -730,13 +704,11 @@
     spawns: {
       'default': { x: 7, y: 5, face: 'right' },
       'from_wex_savanna_23_east': { x: 1, y: 5, face: 'right' },
-      'from_wex_braid_fork_west': { x: 13, y: 5, face: 'left' },
-      'from_wex_savanna_19_south': { x: 7, y: 1, face: 'down' }
+      'from_wex_braid_fork_west': { x: 13, y: 5, face: 'left' }
     },
     entities: [
       { t: 'exit', x: 0, y: 5, to: 'wex_savanna_23', spawn: 'from_wex_savanna_24_west', style: 'arch' },
       { t: 'exit', x: 14, y: 5, to: 'wex_braid_fork', spawn: 'from_wex_savanna_24_east', style: 'ridge' },
-      { t: 'exit', x: 7, y: 0, to: 'wex_savanna_19', spawn: 'from_wex_savanna_24_north', style: 'arch' },
       { t: 'savannaprop', v: 'paintedwall', x: 7, y: 8 },
       { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['The ridge narrows to a spine here. The path climbs a little here.'] }
     ]

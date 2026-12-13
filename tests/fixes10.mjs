@@ -85,8 +85,8 @@ console.log('\n1. the complete map');
      rooms, 418 edges, and aliases for the old ids. */
   const graph = buildGraph(ROOT);
   const physical = graph.rooms;
-  ok('114 physical rooms and 380 edges include the merged woods, city, village, castle, home and wex',
-     graph.roomIds.length === 114 && graph.edges.length === 380 &&
+  ok('114 physical rooms and 324 edges include the merged woods, city, village, castle, home and wex',
+     graph.roomIds.length === 114 && graph.edges.length === 324 &&
      !!physical.e_home &&
      !!physical.a_woods && !!physical.d_city && !!physical.s_village && !!physical.wex_woods_01);
   const villageAreas = ['s1_gate', 's2_well', 's3_market', 's4_shade', 's5_baobab',
