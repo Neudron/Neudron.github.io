@@ -198,13 +198,13 @@
     if (!practice && NEU.save) NEU.save.flag('draedon_won', 0);
     dbg('boss', 'draedon lose (nuke, draedon_won cleared)');
     dbgT('draedon-lose');
-    resetFight();
+    if (NEU.rush && NEU.rush.noteDeath && NEU.rush.noteDeath('draedon')) close(); else resetFight();
   }
   function wake() {
     var sleep = document.getElementById('sleep');
     mode = 'wake';
     soulY = bodyY;
-    if (practice) { close(); return; }   /* P1-8: practice wake stamps nothing and stays in this room */
+    if (practice) { if (NEU.rush && NEU.rush.noteWin) NEU.rush.noteWin('draedon'); close(); return; }   /* P1-8: practice wake stamps nothing and stays in this room */
     if (NEU.save) NEU.save.flag('draedon_won', 1);
     dbg('boss', 'draedon win (draedon_won set)');
     dbgT('draedon-win');
@@ -286,7 +286,7 @@
     iframe = Math.round(B.iframes(60));
     playerHp -= n || 1;
     if (NEU.juice) NEU.juice.hit('medium');
-    if (playerHp <= 0) { dbg('boss', 'draedon lose'); dbgT('draedon-lose'); resetFight(); }
+    if (playerHp <= 0) { dbg('boss', 'draedon lose'); dbgT('draedon-lose'); if (NEU.rush && NEU.rush.noteDeath && NEU.rush.noteDeath('draedon')) close(); else resetFight(); }
     else publish();                              /* mirror Exo: host HP is read live */
   }
   function onLine(s) {
@@ -649,7 +649,7 @@
     if (kit && kit.keyup) kit.keyup(k);
   }
   function open(opts?) {
-    practice = !!(opts && opts.practice);
+    practice = !!((opts && (opts.practice || opts.rush)) || (NEU.rush && NEU.rush.armedFor && NEU.rush.armedFor('draedon')));
     paused = false;
     B.open('draedon'); if (practice && NEU.save && NEU.save.flag) NEU.save.flag('boss_entered', 0);
     dbg('boss', 'draedon enter');
@@ -675,6 +675,7 @@
     if (NEU.activeMinigame === 'draedon') NEU.activeMinigame = null;
     if (document.getElementById('exo') && document.getElementById('exo').hidden)
       document.body.classList.remove('is-playing');
+    if (NEU.rush && NEU.rush.afterClose) NEU.rush.afterClose('draedon');
   }
   addEventListener('keydown', onDown);
   addEventListener('keyup', onUp);

@@ -207,6 +207,7 @@
     if (pickEl) pickEl.hidden = mode !== 'select';
   }
   function win() {
+    if (NEU.rush && NEU.rush.noteWin) NEU.rush.noteWin('exo');
     mode = 'won';
     /* Practice (chain already cleared): no re-stamp, no Draedon hijack. */
     if (!practice && NEU.save) NEU.save.flag('exo_won', 1);
@@ -276,7 +277,7 @@
     playerHp -= n || 1;
     if (NEU.juice) NEU.juice.hit('medium');
     /* A loss restarts the fight. The hour in the save stays. */
-    if (playerHp <= 0) { dbg('boss', 'exo lose'); dbgT('exo-lose'); resetFight(); }
+    if (playerHp <= 0) { dbg('boss', 'exo lose'); dbgT('exo-lose'); if (NEU.rush && NEU.rush.noteDeath && NEU.rush.noteDeath('exo')) close(); else resetFight(); }
     else publish();
   }
   function targets() {
@@ -615,7 +616,7 @@
     if (kit && kit.keyup) kit.keyup(k);
   }
   function open(opts?) {
-    practice = !!((opts && opts.practice) || (NEU.save && NEU.save.flagged && NEU.save.flagged('exo_won')));
+    practice = !!((opts && (opts.practice || opts.rush)) || (NEU.rush && NEU.rush.armedFor && NEU.rush.armedFor('exo')) || (NEU.save && NEU.save.flagged && NEU.save.flagged('exo_won')));
     paused = false;
     B.open('exo'); if (practice && NEU.save && NEU.save.flag) NEU.save.flag('boss_entered', 0);
     dbg('boss', 'exo open' + (practice ? ' practice' : ''));
@@ -649,6 +650,7 @@
     wrap.hidden = true;
     document.body.classList.remove('is-playing');
     if (NEU.activeMinigame === 'exo') NEU.activeMinigame = null;
+    if (NEU.rush && NEU.rush.afterClose) NEU.rush.afterClose('exo');
   }
 
   mountIcons();

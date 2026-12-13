@@ -1423,10 +1423,12 @@
       hubAdd('polterghast — practice', 'polt_dead', 'polt');
       hubAdd('exo mechs — practice', 'exo_won', 'exo');
       hubAdd('draedon — practice', 'draedon_won', 'draedon');
+      if (NEU.rush && NEU.rush.available && NEU.rush.available(c).length) hub.push({ label: 'boss rush — pick an order', open: 'rush' });
       if (NEU.engine && NEU.engine.choice && hub.length) {
         var labels = hub.map(function (h) { return h.label; }).concat(['leave the stage empty']);
         NEU.engine.choice({ prompt: '* the stage is empty. practice?', options: labels }, function (i) {
           if (i < 0 || i >= hub.length) { c.say(['the door is open now. behind it there is a draft and a stage nobody is using.'], 'narr'); return; }
+          if (hub[i].open === 'rush') { NEU.rush.fromHub(c); return; }
           var mod = NEU[hub[i].open];
           c.leave();
           if (NEU.engineTrans && NEU.engineTrans.enterMode) NEU.engineTrans.enterMode('mode:boss', function () { mod.open({ practice: true }); }, { look: '#280204' });

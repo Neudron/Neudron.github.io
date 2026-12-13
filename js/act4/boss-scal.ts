@@ -1702,6 +1702,7 @@
     if (tb) tb.classList.remove('tbox--cine');
   }
   function win() {
+    if (NEU.rush && NEU.rush.noteWin) NEU.rush.noteWin('scal');
     mode = 'won'; running = false; modeLog('win'); dbgLog('win card tier=' + tierName() + ' hp=' + hpPct() + '%'); dbgTrans('scal-win'); dropBullets(); stripOpen = false; breakT = -1;
     /* nothing of the fight survives the verdict: no attack timers, no
        warnings, no desperation stage — same scrub startDeath() runs */
@@ -1741,6 +1742,7 @@
   }
 
   function startDeath() {
+    if (NEU.rush && NEU.rush.noteDeath) NEU.rush.noteDeath('scal');
     running = false; dying = performance.now(); stripOpen = false; breakT = -1;
     deathFirst = !deathSeen; deathSeen = true; deathBufRetry = false; dbgLog('death beat ' + (deathFirst ? 'first' : 'repeat') + ' deathFirst=' + deathFirst + ' tier=' + tierName()); dbgTrans('scal-death');
     /* No state survives the death beat: bullets and hazards gone. */
@@ -2733,7 +2735,7 @@
   /* the hint row, looked up once per open: the draw loop used to query it every frame */
   var keysHint = null;
   function open(opts?) {
-    practice = !!(opts && opts.practice);
+    practice = !!((opts && (opts.practice || opts.rush)) || (NEU.rush && NEU.rush.armedFor && NEU.rush.armedFor('scal')));
     /* one tier latch for the whole fight; health and phase stay here */
     B.open('scal');
     hitsTaken = 0; spared = false;
@@ -2860,6 +2862,7 @@
     /* Back to the room you came from, win or lose. */
     if (NEU.engine) NEU.engine.enter(NEU.save && NEU.save.flagged('scal_dead') ? 'b7_altar' : 'b8_arena',
                                      NEU.save && NEU.save.flagged('scal_dead') ? 'north' : 'west');
+    if (NEU.rush && NEU.rush.afterClose) NEU.rush.afterClose('scal');
   }
 
   /* F8 opens the fight from anywhere — a dev command for testing the

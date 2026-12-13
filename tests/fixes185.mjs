@@ -1219,5 +1219,48 @@ console.log('\n5. sans/talk debugger logs: counts and ids only, never line text'
   const joined = ever.join('\n');
   ok('debugger: no line text leaks', joined.indexOf('SECRETLINE') < 0 && joined.indexOf('zzalpha') < 0 && joined.indexOf('zzend') < 0, joined.slice(0, 400));
 }
+
+console.log('\nP2-2 boss rush chain');
+{
+  const NEU = boot(null, 'https://www.neu.ac/', ['core/save.js', 'act4/boss-rush.js']);
+  const store = { scal_dead: 1, polt_dead: 1 };
+  const writes = [];
+  NEU.save = { flagged: k => !!store[k], flag: (k, v) => { if (v === undefined) return store[k]; writes.push(k); store[k] = v; }, flush() {} };
+  const opened = [];
+  const stub = (name, php) => ({ php, state: { playerHp: php, pmax: php }, open(o) { opened.push([name, !!(o && o.practice), !!(o && o.rush)]); this.php = php; this.state.playerHp = php; } });
+  NEU.polt = stub('polt', 6); NEU.scal = stub('scal', 8); NEU.exo = stub('exo', 6); NEU.draedon = stub('draedon', 6);
+  NEU.boss = { playerHp: n => n };
+  const talks = []; NEU.talk = lines => talks.push(lines.join('|'));
+  let choiceOpts = null, choiceCb = null;
+  NEU.engine = { choice: (o, cb) => { choiceOpts = o; choiceCb = cb; } };
+  let left = 0;
+  const ctx = { flagged: k => !!store[k], leave: () => left++ };
+  ok('rush: start filters unavailable exo, keeps picked order', NEU.rush.start(['exo', 'polt', 'scal'], ctx) && NEU.rush.order.join('>') === 'polt>scal', NEU.rush.order.join('>'));
+  ok('rush: first fight opens practice+rush after leaving hub room', left === 1 && opened.length === 1 && opened[0][0] === 'polt' && opened[0][1] && opened[0][2], JSON.stringify(opened));
+  NEU.polt.php = 4;
+  ok('rush: win recorded for armed boss only', NEU.rush.noteWin('scal') === false && NEU.rush.noteWin('polt') === true);
+  ok('rush: win close advances to bench, next fight not yet open', NEU.rush.afterClose('polt') && opened.length === 1 && choiceCb && /bench/.test(choiceOpts.prompt), choiceOpts && choiceOpts.prompt);
+  choiceCb(0);
+  ok('rush: bench choice opens next boss practice+rush', opened.length === 2 && opened[1][0] === 'scal' && opened[1][1] && opened[1][2], JSON.stringify(opened));
+  NEU.scal.php = 5;
+  NEU.rush.noteWin('scal'); NEU.rush.afterClose('scal');
+  ok('rush: finished chain stamps best hits/time/chain only', !NEU.rush.active && store.meta_rush_best_hits === 5 && typeof store.meta_rush_best_time === 'number' && store.meta_rush_best_chain === 'polt>scal' && store.meta_rush_attempts === 1, JSON.stringify(store));
+  ok('rush: no story flags written by chain', writes.filter(k => k.indexOf('meta_rush_') !== 0).length === 0 && !store.exo_won && !store.draedon_won, writes.join(','));
+  NEU.rush.start(['polt'], ctx); NEU.polt.php = 0; NEU.rush.noteWin('polt'); NEU.rush.afterClose('polt');
+  ok('rush: worse chain does not overwrite best hits', store.meta_rush_best_hits === 5 && store.meta_rush_attempts === 2, JSON.stringify(store));
+  NEU.rush.start(['polt', 'scal'], ctx);
+  ok('rush: close without win aborts chain', NEU.rush.afterClose('polt') && !NEU.rush.active && store.meta_rush_best_hits === 5);
+  NEU.rush.start(['polt', 'scal'], ctx);
+  ok('rush: death ends chain', NEU.rush.noteDeath('polt') === true && !NEU.rush.active);
+  ok('rush: post-death retry stays armed practice, wins nothing', NEU.rush.armedFor('polt') === true && NEU.rush.noteWin('polt') === false);
+  ok('rush: retry close disarms', NEU.rush.afterClose('polt') === false && NEU.rush.armedFor('polt') === false);
+  NEU.rush.fromHub(ctx);
+  const firstOpts = choiceOpts, firstCb = choiceCb;
+  firstCb(0);
+  choiceCb(1);
+  ok('rush: hub select picks order then starts chain', firstOpts.options.indexOf('polterghast') >= 0 && NEU.rush.active && NEU.rush.armed === 'scal', JSON.stringify(firstOpts.options));
+  NEU.rush.afterClose('polt');
+}
+
 console.log(fail ? 'SOME FAIL' : 'ALL PASS');
 process.exit(fail ? 1 : 0);

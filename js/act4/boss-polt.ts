@@ -707,6 +707,7 @@
   }
 
   function win() {
+    if (NEU.rush && NEU.rush.noteWin) NEU.rush.noteWin('polt');
     running = false; mode = 'won'; bullets = []; release = RELEASE_F;
     dbgTr('polt win music=polt:-1');
     if (NEU.music && NEU.music.bossPhase) NEU.music.bossPhase('polt', -1);
@@ -737,6 +738,7 @@
   function startDeath() {
     dbgLog('polt.death', 'beat start first=' + (!deathSeen));
     dbgTr('polt death beat');
+    if (NEU.rush && NEU.rush.noteDeath) NEU.rush.noteDeath('polt');
     running = false; dying = performance.now();
     deathFirst = !deathSeen; deathSeen = true; deathBufRetry = false;
     if (dm.resetDeath) dm.resetDeath();
@@ -2051,7 +2053,7 @@
   document.addEventListener('visibilitychange', function () { if (document.hidden && running) pauseOpen(); });
 
   function open(opts?) {
-    practice = !!(opts && opts.practice);
+    practice = !!((opts && (opts.practice || opts.rush)) || (NEU.rush && NEU.rush.armedFor && NEU.rush.armedFor('polt')));
     wrap.hidden = false;
     NEU.activeMinigame = 'polt';        /* the room underneath must not move or take Escape */
     document.body.classList.add('is-playing');
@@ -2127,6 +2129,7 @@
          that can never finish the game. */
       NEU.crack.reset();
     }
+    if (NEU.rush && NEU.rush.afterClose) NEU.rush.afterClose('polt');
   }
 
   if (NEU.kernel) NEU.kernel.register('polt', {
