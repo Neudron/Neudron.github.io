@@ -39,13 +39,14 @@
   var initialId = null, compId = null, finId = null;
   var compSummoned = false, finSummoned = false, overdriveOpen = false;
   var playerHp = 6, playerMax = 6, musicPhase = -1, kit = null, held = {}, god = false;
+  var practice = false;   /* chain already cleared: re-entry is practice, writes nothing */
   var gates = [], gateSeen = { a: 0, b: 0, c: 0 };
   var lastVuln = null, lastHud = null, hudTxt = '', capText = '', capT = 0;
   var state = {
     mode: 'select', primary: null, complement: null, final: null,
     phase: 1, hp: MAX, max: MAX, ratio: 1, attack: null, vents: false,
     vulnerable: false, telegraph: null, hazard: null, frame: 0, parallax: 0,
-    compRatio: 1, playerHp: 6, pmax: 6, overdrive: false, gates: gates,
+    compRatio: 1, playerHp: 6, pmax: 6, overdrive: false, gates: gates, practice: false,
     combo: null, comboTelegraph: null, comboHazard: null
   };
 
@@ -196,18 +197,20 @@
     state.playerHp = playerHp;
     state.pmax = playerMax;
     state.overdrive = overdriveOpen;
+    state.practice = practice;
     state.gates = gates;
     if (pickEl) pickEl.hidden = mode !== 'select';
   }
   function win() {
     mode = 'won';
-    if (NEU.save) NEU.save.flag('exo_won', 1);
-    if (NEU.talk) NEU.talk(['* The last vent closes.'], 'narr');
+    /* Practice (chain already cleared): no re-stamp, no Draedon hijack. */
+    if (!practice && NEU.save) NEU.save.flag('exo_won', 1);
+    if (NEU.talk) NEU.talk([practice ? '* Practice clear. Nothing is stamped.' : '* The last vent closes.'], 'narr');
     if (NEU.music && NEU.music.bossPhase) NEU.music.bossPhase('exo', -1);
     musicPhase = -1;
     publish();
     /* Mechs are dead. Draedon stays. */
-    if (NEU.draedon && NEU.draedon.open) NEU.draedon.open();
+    if (!practice && NEU.draedon && NEU.draedon.open) NEU.draedon.open();
   }
   function resetFight() {
     var n, id;
@@ -405,7 +408,7 @@
     paint.fillStyle = '#06080C';
     paint.fillRect(0, 0, w, h);
     art().arena(paint, box, phase || 1, fightFrame, REDUCE);
-    if (mode === 'select') art().caption(paint, 'CHOOSE YOUR FIRST OPPONENT', (w / 2) | 0, 40);
+    if (mode === 'select') art().caption(paint, practice ? 'PRACTICE — PICK ANY MECH' : 'CHOOSE YOUR FIRST OPPONENT', (w / 2) | 0, 40);
     gfx.present('exo', cv);
   }
   function drawBackdrop() {
@@ -437,7 +440,7 @@
       paint.fillStyle = '#06080C';
       paint.fillRect(0, 0, w, h);
       art().arena(paint, box, phase || 1, fightFrame, REDUCE);
-      if (mode === 'select') art().caption(paint, 'CHOOSE YOUR FIRST OPPONENT', (w / 2) | 0, 40);
+      if (mode === 'select') art().caption(paint, practice ? 'PRACTICE — PICK ANY MECH' : 'CHOOSE YOUR FIRST OPPONENT', (w / 2) | 0, 40);
       clipArena(function () {
         drawAtk();
         if (NEU.exoCombos && NEU.exoCombos.drawPixi) NEU.exoCombos.drawPixi(paint.currentLayer());
@@ -581,6 +584,7 @@
     if (kit && kit.keyup) kit.keyup(k);
   }
   function open() {
+    practice = !!(NEU.save && NEU.save.flagged && NEU.save.flagged('exo_won'));
     B.open('exo');
     wrap.hidden = false;
     mode = 'select';
