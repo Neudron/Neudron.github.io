@@ -45,6 +45,8 @@
   var K_PART  = 'opt_particles';    /* on = juice spawns no debris       */
   var K_RELAX = 'opt_relaxedQuiz';  /* on = the quiz gives twice the time */
   var K_MUSIC = 'opt_music';        /* owned by music.js; read here    */
+  var K_RHYTHM = 'opt_rhythm';      /* rhythm duel level, rides music  */
+  var K_OFFSET = 'opt_rhythm_offset'; /* rhythm calibration, seconds     */
   var K_MUTE  = 'opt_mute';         /* on = silent; the level is kept  */
   var K_PHOTOSENS = 'opt_photosensitive'; /* opt-in: clamp flashes, no shake */
   var K_OVERLAY = 'opt_overlay';    /* 0..100 -> 0..1, default 50       */
@@ -1020,6 +1022,35 @@
       r.appendChild(l); r.appendChild(dots); r.appendChild(b);
       return r;
     }
+    function jukeRow() {
+      var r = document.createElement('div');
+      r.className = 'sett__row';
+      var l = document.createElement('span');
+      l.className = 'sett__lbl';
+      l.textContent = 'jukebox';
+      var s = document.createElement('small');
+      s.textContent = 'tracks you have heard. press one to play it here.';
+      l.appendChild(s);
+      var dots = document.createElement('span');
+      dots.className = 'sett__dots';
+      var box: any = document.createElement('div');
+      box.className = 'sett__val-wrap';
+      box.id = 'settJuke';
+      box._render = function () {
+        box.textContent = '';
+        var ids = (NEU.music && NEU.music.heard) ? NEU.music.heard() : [];
+        if (!ids.length) { var sp = document.createElement('span'); sp.textContent = 'none yet'; box.appendChild(sp); return; }
+        ids.forEach(function (id) {
+          var b = document.createElement('button');
+          b.type = 'button'; b.className = 'sett__act'; b.textContent = id;
+          b.addEventListener('click', function () { if (NEU.music) NEU.music.play(id); });
+          box.appendChild(b);
+        });
+      };
+      box._render();
+      r.appendChild(l); r.appendChild(dots); r.appendChild(box);
+      return r;
+    }
     pSound.appendChild(chanSlider('settMaster', 'master volume',
         'scales every sound below. zero is silence everywhere. m mutes from anywhere.',
         K_MASTER, null));
@@ -1032,9 +1063,18 @@
         K_MUSIC, null));
     pSound.appendChild(chanMute('settMusicMute', 'music on',
         'mute only the soundtrack; the slider level is kept.', K_MUSICMUTE));
-    pSound.appendChild(testRow('music', 'plays a short test tone through the music channel.', function () {
+    pSound.appendChild(testRow('music', 'plays 4 bars of the current track through the music channel.', function () {
       if (NEU.music && NEU.music.test) NEU.music.test();
     }));
+    pSound.appendChild(chanSlider('settRhythm', 'rhythm volume',
+        'the merchant duel song and calls. rides the music level above; zero is silence in the duel.',
+        K_RHYTHM, null));
+    pSound.appendChild(slider('settOffset', 'rhythm offset',
+        'calibration in ms: positive if your hits read late. 0 is exact; arrow keys nudge 5 ms.',
+        function () { var v = NEU.save && NEU.save.flag ? +NEU.save.flag(K_OFFSET) : 0; return Math.max(-250, Math.min(250, Math.round((isFinite(v) ? v : 0) * 1000 / 5) * 5)); },
+        function (v) { if (NEU.save) NEU.save.flag(K_OFFSET, Math.max(-250, Math.min(250, +v)) / 1000); },
+        null, { min: -250, max: 250, step: 5, text: function (v) { return (v > 0 ? '+' : '') + v + 'ms'; } }));
+    pSound.appendChild(jukeRow());
     pSound.appendChild(chanSlider('settSfx', 'effects (sfx) volume',
         'hits, doors, text blips and world sounds.',
         K_SFX, null));
@@ -1125,7 +1165,7 @@
     panes.config.appendChild(slots);
     tabReset('sound', function () {
       mute(false);
-      flags({ opt_master: 100, opt_sfx: 100, opt_ui: 100, opt_musicMute: 0, opt_sfxMute: 0, opt_uiMute: 0 });
+      flags({ opt_master: 100, opt_sfx: 100, opt_ui: 100, opt_musicMute: 0, opt_sfxMute: 0, opt_uiMute: 0, opt_rhythm: 100, opt_rhythm_offset: 0 });
       if (NEU.music) NEU.music.setVolume(100); else flags({ opt_music: 100 });
       if (NEU.music) NEU.music.refresh();
     });
@@ -1226,7 +1266,7 @@
       m.value = String(num(K_MUSIC, 100));
       m.setAttribute('aria-valuetext', +m.value === 0 ? 'off' : m.value + '%');
     }
-    [['settMaster', K_MASTER], ['settSfx', K_SFX], ['settUi', K_UI]].forEach(function (pair) {
+    [['settMaster', K_MASTER], ['settSfx', K_SFX], ['settUi', K_UI], ['settRhythm', K_RHYTHM]].forEach(function (pair) {
       var el2 = document.getElementById(pair[0]);
       if (el2) {
         el2.value = String(num(pair[1], 100));
@@ -1243,6 +1283,14 @@
       ov.value = String(num(K_OVERLAY, 100));
       ov.setAttribute('aria-valuetext', +ov.value === 0 ? 'off' : ov.value + '%');
     }
+    var off = document.getElementById('settOffset');
+    if (off) {
+      var offv = NEU.save && NEU.save.flag ? +NEU.save.flag(K_OFFSET) : 0, oms = Math.round((isFinite(offv) ? offv : 0) * 1000);
+      off.value = String(Math.max(-250, Math.min(250, oms)));
+      off.setAttribute('aria-valuetext', (oms > 0 ? '+' : '') + oms + 'ms');
+    }
+    var jk: any = document.getElementById('settJuke');
+    if (jk && jk._render) jk._render();
     var dv = document.getElementById('settDevice');
     if (dv) dv.textContent = deviceLine();
     ['settMotion', 'settFlashing', 'settPartBudget', 'settTextSize'].forEach(function (id) {

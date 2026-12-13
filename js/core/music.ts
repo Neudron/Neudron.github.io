@@ -156,6 +156,12 @@
 
   /* ── audio plumbing ─────────────────────────────────────────────*/
   var actx = null, bus = null, duckG = null, noise = null;
+  var comp: any = null, heardIds: string[] = [], heardLoaded = false;
+  function heardList(): string[] {
+    if (!heardLoaded) { heardLoaded = true; try { var raw = NEU.save && NEU.save.flag ? NEU.save.flag('opt_music_heard') : null; if (raw) heardIds = String(raw).split(',').filter(function (x) { return !!x; }); } catch (e) {} }
+    return heardIds;
+  }
+  function markHeard(id) { var l = heardList(); if (l.indexOf(id) < 0) { l.push(id); try { if (NEU.save && NEU.save.flag) NEU.save.flag('opt_music_heard', l.join(',')); } catch (e) {} } }
   var armed = false, pending = null, failed = false;
 
   function num(k, dflt) {
@@ -172,10 +178,14 @@
     arm();
     if (!actx || failed || !bus) return false;
     try {
-      var t = actx.currentTime + 0.02;
-      tone(bus, 'triangle', freq(69), t, 0.16, 0.14, 0);
-      tone(bus, 'triangle', freq(73), t + 0.14, 0.16, 0.14, 0);
-      tone(bus, 'triangle', freq(76), t + 0.28, 0.22, 0.14, 0);
+      var id = curId && TRACKS[curId] ? curId : 'woods';
+      var tr = TRACKS[id];
+      if (!tr) return false;
+      var lg: any = {}, names = ['pad', 'bass', 'lead', 'perc'], i;
+      for (i = 0; i < names.length; i++) { lg[names[i]] = actx.createGain(); lg[names[i]].gain.value = 1; lg[names[i]].connect(bus); }
+      var v: any = { tr: tr, lg: lg };
+      var sd = stepDur(tr), t0 = actx.currentTime + 0.02;
+      for (var st = 0; st < 64; st++) schedule(v, st, t0 + st * sd);   /* 4 bars of the current track */
       return true;
     } catch (e) { return false; }
   }
@@ -208,7 +218,16 @@
          builds, the duck must survive it. */
       duckG.gain.value = ducked ? DUCK : 1;
       duckG.connect(bus);
-      bus.connect(actx.destination);
+      comp = null;
+      if (actx.createDynamicsCompressor) {
+        try {
+          comp = actx.createDynamicsCompressor();
+          comp.threshold.value = -18; comp.knee.value = 24; comp.ratio.value = 6;
+          comp.attack.value = 0.004; comp.release.value = 0.18;
+          bus.connect(comp); comp.connect(actx.destination);
+        } catch (e) { comp = null; }
+      }
+      if (!comp) bus.connect(actx.destination);
 
       /* One second of white noise, made once. Every hat and snare in
          the game is a filtered slice of this buffer; allocating a new
@@ -461,6 +480,7 @@
   function play(id) {
     if (id && !TRACKS[id]) return false;
     if (id === curId) return true;              /* same zone: do nothing */
+    if (id) markHeard(id);
 
     if (!armed) { pending = id; curId = id; return false; }
     if (!build()) { curId = id; return false; }
@@ -605,6 +625,8 @@
     get intensity() { return voices.length ? voices[voices.length - 1].x : 0; },
     get voices() { return voices.length; },
     tracks: TRACKS,
+    heard: function () { return heardList().slice(); },
+    get comp() { return comp; },
     /* tests + dev. `_v` hands out the live voice array so a suite can
        assert the crossfade (two voices, one dying) and the layer gates
        without listening to anything. */
