@@ -16,6 +16,7 @@
 
   var NEU = window.NEU = window.NEU || {};
   if (NEU.shopkit) return;
+  function dbgEco(kind,msg){try{if(NEU.debugger&&NEU.debugger.log)NEU.debugger.log(kind,msg);else if(NEU.settings&&NEU.settings.debug&&NEU.settings.debug.log)NEU.settings.debug.log(kind,msg);}catch(e){}}
 
   var KINDS = { melee: 1, ranged: 1, spell: 1, heal: 1 };
   var WEAPONS = { melee: 1, ranged: 1, spell: 1 };
@@ -50,6 +51,7 @@
     if (id === 'recall') {
       if (NEU.save.has('recall')) return false;
       NEU.save.give('recall');
+      dbgEco('merchant', 'buy recall 0g');
       if (NEU.quest && NEU.quest.mark) NEU.quest.mark('a4_recall');
       return true;
     }
@@ -58,6 +60,7 @@
     if (d.kind !== 'heal' && NEU.save.count(id) > 0) return false;
     if (NEU.save.coins() < d.price || !NEU.save.spend(d.price)) return false;
     NEU.save.give(id);
+    dbgEco('merchant', 'buy ' + id + ' ' + d.price + 'g');
     return true;
   }
 
@@ -68,6 +71,7 @@
     pay = d.sell || 0;
     NEU.save.take(id);
     NEU.save.addCoins(pay);
+    dbgEco('merchant', 'sell ' + id + ' ' + pay + 'g');
     return true;
   }
 

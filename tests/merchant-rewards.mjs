@@ -269,5 +269,39 @@ const axeDone = (N) => { N.save.give('axe'); N.quest.mark('a4_axe'); };
   ok('shop.offer() then shows PLAY ENCORE once', s.N.shop.offer() === true && /PLAY ENCORE/.test(s.rows()[0]) && s.N.shop.offer() === false, s.rows());
 }
 
+console.log('\n9. debugger economy log (stub capture: NEU.debugger.log)');
+{
+  const t = fresh(), N = t.NEU;
+  let logs = [];
+  N.debugger = { log: (k, m) => logs.push(k + ':' + m) };
+  const has = (s) => logs.some(x => x === s);
+  for (let i = 0; i < 15; i++) N.save.addCoins(1);
+  ok('coins throttled: 15x +1 -> one +10 summary', logs.filter(x => x.indexOf('economy:coins') === 0).length === 1 && has('economy:coins +10 x10 total=10'), logs);
+  N.save.addCoins(25);
+  ok('coins big delta flushes pending sum', has('economy:coins +30 x6 total=40'), logs);
+  logs = [];
+  N.save.give('bread'); N.save.give('bread');
+  ok('give heal logs count', has('economy:give bread x1') && has('economy:give bread x2'), logs);
+  N.save.take('bread');
+  ok('take heal logs left', has('economy:take bread left=1'), logs);
+  const n0 = logs.length;
+  N.save.give('counterfoil'); N.save.give('counterfoil');
+  ok('give unique logs once', has('economy:give counterfoil') && logs.filter(x => x === 'economy:give counterfoil').length === 1 && logs.length === n0 + 1, logs);
+  N.save.equip('melee', 'counterfoil');
+  ok('equip logs prev->new (unequip of prev)', has('economy:equip melee blade->counterfoil'), logs);
+  N.save.addCoins(1000); logs = [];
+  const d = N.items.get('scythe');
+  ok('merchant buy logs item+price', N.shopkit.buy('scythe') === true && has('merchant:buy scythe ' + d.price + 'g'), logs);
+  ok('merchant sell logs item+price', N.shopkit.sell('scythe') === true && has('merchant:sell scythe ' + d.sell + 'g'), logs);
+  logs = [];
+  const kit = N.kit.create({});
+  for (let i = 0; i < 5; i++) {
+    kit.addTp(1);
+    kit.keydown('c'); kit.keydown('ArrowDown'); kit.keydown('z');
+  }
+  const tpLogs = logs.filter(x => x.indexOf('tp:spend') === 0);
+  ok('tp spend throttled: 5 spends -> 1 summary', tpLogs.length === 1 && /tp:spend x5 250% last=brimstone/.test(tpLogs[0]), logs);
+}
+
 console.log('\n' + (fail ? fail + ' FAILED, ' + pass + ' passed' : 'ALL PASS (' + pass + ')'));
 process.exit(fail ? 1 : 0);
