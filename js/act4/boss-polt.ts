@@ -605,7 +605,7 @@
     sheen.className = 'tvRestored__sheen' + (REDUCE_MOTION ? ' is-still' : '');
     sheen.setAttribute('aria-hidden', 'true');
     card.appendChild(sheen);
-    if (!REDUCE_MOTION) {
+    if (!REDUCE_MOTION && !(NEU.juice && NEU.juice.flashCalm)) {
       var flash = document.createElement('div');
       flash.className = 'tvRestored__flash';
       flash.setAttribute('aria-hidden', 'true');
@@ -773,7 +773,8 @@
     REDUCE_MOTION = liveReduced();
     if (flashedPhase === phase) return;
     flashedPhase = phase;
-    if (REDUCE_MOTION) return;
+    /* P1-21: the calm set routes through juice.flashCalm — no white frame. */
+    if (REDUCE_MOTION || (NEU.juice && NEU.juice.flashCalm)) return;
     phaseFlash = 0.4;
     phaseFlashes += 1;
   }
@@ -1882,7 +1883,7 @@
     }
 
     st.phaseFlashGfx.clear();
-    if (phaseFlash > 0 && !REDUCE_MOTION) {
+    if (phaseFlash > 0 && !REDUCE_MOTION && !(NEU.juice && NEU.juice.flashCalm)) {
       st.phaseFlashGfx.rect(0, 0, innerWidth, innerHeight).fill({ color: '#FFFFFF', alpha: Math.min(0.7, phaseFlash / 0.4) });
     }
 

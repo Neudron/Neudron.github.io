@@ -312,6 +312,16 @@
   /* ── the level hooks ──────────────────────────────────────────────── */
   function active(f) { var v = P.view(); return Math.abs(f.x - hx()) < v.w * 1.5 && Math.abs(f.y - hy()) < v.h * 1.5; }
   function onScreen(x, y, m) { var v = P.view(), c = P.cam(); return x > c.x - m && x < c.x + v.w + m && y > c.y - m && y < c.y + v.h + m; }
+  /* P1-19: clamped edge point for an off-view threat, or null when visible.
+     Pure (world coords in, world coords out) so HUD and tests share it. */
+  function caret(x, y, cx, cy, w, h) {
+    var m = 14;
+    if (x >= cx && x <= cx + w && y >= cy && y <= cy + h) return null;
+    var px = Math.max(cx + m, Math.min(cx + w - m, x)), py = Math.max(cy + m, Math.min(cy + h - m, y));
+    var side = x < cx ? 'l' : x > cx + w ? 'r' : y < cy ? 't' : 'b';
+    if ((side === 'l' || side === 'r') && (y < cy || y > cy + h)) side = Math.abs(x - px) >= Math.abs(y - py) ? side : (y < cy ? 't' : 'b');
+    return { x: px, y: py, side: side };
+  }
   /* D7: a foe belongs to the zone it spawned in; it never wanders into its neighbour. */
   function zoneOf(f) {
     var zs = def.zones, i, id = f.sp ? f.sp.zone : f.zoneId;
@@ -499,6 +509,19 @@
       if (f.d.ai === 'caster' && f.d.spell === 'souls' && f.t < TELEGRAPH.souls && !f.tp && !f.mute) P.fr(c, (f.dx + f.face * 10 - 2) | 0, (f.dy - 12) | 0, 4, 4, '#9AF0FF');
       if (f.warn && f.d.ai === 'spirit') ring(c, f.dx, f.dy, f.r + 6, '#7FE3C4');
     }
+    /* P1-19: off-screen threat carets at the view edge (world coords here). */
+    for (i = 0; i < foes.length; i++) {
+      f = foes[i]; if (f.dead) continue;
+      var cp = caret(f.dx, f.dy, cx, cy, v.w, v.h);
+      if (!cp) continue;
+      var cc = f.d.ai === 'caster' ? '#9AF0FF' : '#FF6A3A';
+      c.fillStyle = cc; c.beginPath();
+      if (cp.side === 'l') { c.moveTo(cp.x - 6, cp.y); c.lineTo(cp.x + 4, cp.y - 6); c.lineTo(cp.x + 4, cp.y + 6); }
+      else if (cp.side === 'r') { c.moveTo(cp.x + 6, cp.y); c.lineTo(cp.x - 4, cp.y - 6); c.lineTo(cp.x - 4, cp.y + 6); }
+      else if (cp.side === 't') { c.moveTo(cp.x, cp.y - 6); c.lineTo(cp.x - 6, cp.y + 4); c.lineTo(cp.x + 6, cp.y + 4); }
+      else { c.moveTo(cp.x, cp.y + 6); c.lineTo(cp.x - 6, cp.y - 4); c.lineTo(cp.x + 6, cp.y - 4); }
+      c.closePath(); c.fill();
+    }
     for (i = 0; i < shots.length; i++) {
       s = shots[i];
       if (s.k === 'beam') { for (p = 0; p + 3 < s.path.length; p += 2) line(c, s.path[p], s.path[p + 1], s.path[p + 2], s.path[p + 3], '#D8A0FF', 2); continue; }
@@ -575,5 +598,5 @@
     foes.length = 0; shots.length = 0; pops.length = 0; fxs.length = 0; dying.length = 0; kit = null;
   };
   NEU.dgnFoes = { F: F, kinds: KIND, foes: foes, shots: shots, pops: pops, dying: dying, frameOf: frameOf, spawn: spawn, hit: hitFoe, axe: axe, kit: function () { return kit; },
-    gun: GUN, spell: SPELL, moods: MOODS, beamPath: beamPath, spot: spot, telegraph: TELEGRAPH };
+    gun: GUN, spell: SPELL, moods: MOODS, beamPath: beamPath, spot: spot, telegraph: TELEGRAPH, caret: caret };
 })();

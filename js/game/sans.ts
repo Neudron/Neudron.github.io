@@ -68,6 +68,32 @@
     return m * flagN('opt_sfx', 100) / 100;
   }
   function hush(kind) { return chanGain(kind || 'sfx') <= 0; }
+  /* P1-19 captions funnel: every NEU.sfx voice calls cue() FIRST, before
+     its hush() gate, so a muted player still gets the word. cueCaption is
+     the one element; caption(text) is the public door (crack, bosses). */
+  var cueTimer: any = null;
+  var CUES: any = { whoosh: '[whoosh]', snap: '[snap]', locked: '[door locked]', tick: '[tick]',
+    rise: '[rising tone]', stinger: '[phase change]', heart: '[heartbeat]', hit: '[hit]',
+    ui: '[ui tick]', hurt: '[hurt]' };
+  function cuesOn() {
+    if (NEU.settings && NEU.settings.soundCues) return true;
+    return !!(NEU.save && NEU.save.flagged && NEU.save.flagged('opt_soundCues'));
+  }
+  function caption(text) {
+    if (!cuesOn() || !text) return;
+    var el: any = document.getElementById('cueCaption');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'cueCaption'; el.className = 'cue-caption';
+      el.setAttribute('aria-live', 'polite');
+      document.body.appendChild(el);
+    }
+    el.textContent = text;
+    el.classList.add('is-on');
+    if (cueTimer) clearTimeout(cueTimer);
+    cueTimer = setTimeout(function () { el.classList.remove('is-on'); }, 1600);
+  }
+  function sfxCue(name) { caption(CUES[name]); }
   var chanNodes: any = {};
   function destFor(a, kind) {
     var key = kind === 'ui' ? 'ui' : 'sfx';
@@ -404,6 +430,7 @@
   }
 
   function whoosh() {
+    sfxCue('whoosh');
     if (hush('sfx')) return;
     try {
       var a = ctx(), t = a.currentTime, len = 0.26;
@@ -422,6 +449,7 @@
   }
 
   function snap() {
+    sfxCue('snap');
     if (hush('sfx')) return;
     try {
       var a = ctx(), t = a.currentTime;
@@ -445,6 +473,7 @@
   }
 
   function locked() {
+    sfxCue('locked');
     if (hush('sfx')) return;
     try {
       var a = ctx(), t = a.currentTime;
@@ -465,6 +494,7 @@
      it fires on every arrow key, and anything with body to it becomes
      unbearable by the fourth tile. Sine, 25ms, no decay tail. */
   function tick() {
+    sfxCue('tick');
     if (hush('ui')) return;
     try {
       var a = ctx(), t = a.currentTime;
@@ -490,6 +520,7 @@
      lands. Every one of them is quiet, and every one is a silent no-op
      when there is no AudioContext. */
   function rise(ms) {
+    sfxCue('rise');
     var stopped = false, o = null, g = null, a = null, len = ms / 1000;
     if (hush('sfx')) return function () {};
     try {
@@ -519,6 +550,7 @@
   }
 
   function stinger(kind) {
+    sfxCue('stinger');
     if (hush('sfx')) return;
     try {
       var a = ctx(), t = a.currentTime;
@@ -539,6 +571,7 @@
   }
 
   function heart() {
+    sfxCue('heart');
     if (hush('sfx')) return;
     try {
       var a = ctx(), t = a.currentTime;
@@ -575,10 +608,11 @@
     o.start(t); o.stop(t + dur + 0.01);
   }
   function hit(w) {
-    if (hush('sfx')) return;
     var now = Date.now();
     if (now - lastHit < 50) return;
     lastHit = now;
+    sfxCue('hit');
+    if (hush('sfx')) return;
     w = Math.max(0.01, Math.min(1, w === undefined ? 0.6 : w));
     try {
       var a = ctx(), j = 1 + (Math.random() * 0.1 - 0.05);
@@ -591,6 +625,7 @@
   /* UI tones: hover is a short high sine, press a sine gliding down a
      fifth. Quiet enough to sit under every menu sound. */
   function ui(kind) {
+    sfxCue('ui');
     if (hush('ui')) return;
     try {
       var a = ctx();
@@ -601,7 +636,8 @@
 
   NEU.sfx = { whoosh: whoosh, snap: snap, locked: locked, tick: tick,
               rise: rise, stinger: stinger, heart: heart, hit: hit, ui: ui,
-              hurt: function () { hit(1); } };   /* rhythm soul-hit (rhythm.js impact) */
+              caption: caption,
+              hurt: function () { sfxCue('hurt'); hit(1); } };   /* rhythm soul-hit (rhythm.js impact) */
 
   /* ── UI tones (B11) ─────────────────────────────────────────────
      One delegated listener per gesture, not one per button. A hover

@@ -975,9 +975,12 @@
     if (shake && hitEl && !reduced) { hitEl.classList.remove('is-hit'); void hitEl.offsetWidth; hitEl.classList.add('is-hit'); }
   }
   function soulAt(x, y) {
-    if (spr('soul', hurt > 0 && Math.floor(hurt * 20) % 2 ? 1 : 0, x, y)) return;
+    /* P1-21: the 10 Hz hurt blink is steady red under the calm set (juice.blink). */
+    var calmQ = reduced || (NEU.juice && NEU.juice.flashCalm) || (NEU.settings && NEU.settings.photosensitive);
+    var onQ = hurt > 0 && !calmQ && (NEU.juice && NEU.juice.blink ? NEU.juice.blink(hurt, 10) : Math.floor(hurt * 20) % 2);
+    if (spr('soul', onQ ? 1 : 0, x, y)) return;
     x = Math.round(x); y = Math.round(y);
-    cx.fillStyle = hurt > 0 && Math.floor(hurt * 20) % 2 ? '#FFFFFF' : '#FF2030';
+    cx.fillStyle = onQ ? '#FFFFFF' : '#FF2030';
     cx.fillRect(x - 4, y - 3, 3, 2); cx.fillRect(x + 1, y - 3, 3, 2);
     cx.fillRect(x - 4, y - 1, 8, 2); cx.fillRect(x - 3, y + 1, 6, 1);
     cx.fillRect(x - 2, y + 2, 4, 1); cx.fillRect(x - 1, y + 3, 2, 1);
@@ -1215,7 +1218,7 @@
       if (pops[n].t <= 0) { pops.splice(n, 1); continue; }
       if (spr('shock', Math.min(2, Math.floor((0.3 - pops[n].t) * 10)), pops[n].x, pops[n].y)) continue;
       var pr = 22 - pops[n].t * 50;
-      if (pops[n].t > 0.2) { cx.fillStyle = '#FFFFFF'; cx.fillRect(pops[n].x - 10, pops[n].y - 10, 20, 20); }
+      if (pops[n].t > 0.2 && !reduced && !(NEU.juice && NEU.juice.flashCalm)) { cx.fillStyle = '#FFFFFF'; cx.fillRect(pops[n].x - 10, pops[n].y - 10, 20, 20); }
       cx.strokeStyle = '#FFFFFF'; cx.lineWidth = 2;
       cx.strokeRect(pops[n].x - pr, pops[n].y - pr, pr * 2, pr * 2);
     }

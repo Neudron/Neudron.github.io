@@ -547,6 +547,78 @@ console.log('\n6. BOSS-FEEL P0: dash buffer, retry intro, death beat + offer, pa
   const q2 = quizDeal('https://www.neu.ac/?seed=42');
   ok('seed=42: quiz initial deal identical over two boots', q1.length > 10 && q1 === q2);
 }
+
+/* P1-18..21: vision scale + contrast, captions, colour presets, photosensitive routing. */
+console.log('\n5. P1 accessibility batch (18-21)');
+{
+  /* P1-18: textScale reaches canvas HUD pops */
+  {
+    const NEU = boot(), w = NEU.__w;
+    NEU.save.flag('opt_textSize', 150); NEU.settings.apply();
+    ok('P1-18: textScale() is 1.5 at 150% (settings + danmaku agree)', NEU.settings.textScale() === 1.5 && NEU.danmaku.textScale() === 1.5);
+    const fonts = [], ctx = { fillStyle:'', globalAlpha:1, textAlign:'', textBaseline:'',
+      fillRect(){}, fillText(){}, beginPath(){}, arc(){}, fill(){}, stroke(){}, moveTo(){}, lineTo(){}, closePath(){} };
+    Object.defineProperty(ctx, 'font', { set(v){ fonts.push(v); }, get(){ return fonts[fonts.length-1]; } });
+    const F = NEU.danmaku.fight(100, 100);
+    F.pops.push({ x:100, y:100, n:7, age:0.01, c:'#fff', big:true });
+    NEU.danmaku.drawFX(ctx, F, 0);
+    ok('P1-18: big pop draws at 48px under 150% text', fonts.some(f => f.indexOf('72px') >= 0));
+    NEU.save.flag('opt_textSize', 100); NEU.settings.apply();
+    ok('P1-18: textScale back to 1 at 100%', NEU.danmaku.textScale() === 1);
+  }
+  /* P1-18 contrast + P1-20 presets */
+  {
+    const NEU = boot(), w = NEU.__w, doc = w.document;
+    NEU.save.flag('opt_contrast', 1); NEU.settings.apply();
+    ok('P1-18: high contrast flag paints html.neu-contrast', NEU.settings.contrast === true && doc.documentElement.classList.contains('neu-contrast'));
+    const baseSoul = NEU.danmaku.cols().soul;
+    NEU.save.flag('opt_colorPreset', 'deuteranopia'); NEU.settings.apply();
+    ok('P1-20: deuteranopia preset reaches danmaku cols', NEU.settings.colourPreset === 'deuteranopia' && NEU.danmaku.cols().soul !== baseSoul);
+    const red = NEU.danmaku.remapCol('#FF2030'), grn = NEU.danmaku.remapCol('#28C840');
+    ok('P1-20: deuteranopia remap keeps red/green bullets apart', red !== grn && red !== '#FF2030');
+    NEU.save.flag('opt_colorPreset', 'mono'); NEU.settings.apply();
+    const mono = NEU.danmaku.remapCol('#FF2030');
+    ok('P1-20: mono remap is a true grey', mono[1] === mono[3] && mono[3] === mono[5] && NEU.danmaku.cols().soul === '#F2F2F2');
+    const shapes = [0,1,2,3].map(k => NEU.danmaku.shapeOf(k));
+    ok('P1-20: bullet kinds 0-3 have four distinct shapes', new Set(shapes).size === 4);
+    NEU.save.flag('opt_colorPreset', 'standard'); NEU.settings.apply();
+    ok('P1-20: standard preset passes bullet colours through', NEU.danmaku.remapCol('#FF2030') === '#FF2030' && NEU.danmaku.cols().soul === baseSoul);
+  }
+  /* P1-19 captions funnel (sans) */
+  {
+    const NEU = boot(), w = NEU.__w, doc = w.document;
+    const p = path.join(ROOT, 'js', 'game/sans.js');
+    if (srcExists(p)) { try { w.eval(readSrc(p, 'utf8')); } catch (e) { console.log('  !! sans load ' + e.message); } }
+    NEU.sfx.stinger(2);
+    ok('P1-19: no caption element while sound cues are off', !doc.getElementById('cueCaption'));
+    NEU.save.flag('opt_soundCues', 1);
+    NEU.sfx.stinger(2);
+    const cap = doc.getElementById('cueCaption');
+    ok('P1-19: stinger captions [phase change] when cues on', NEU.settings.soundCues === true && !!cap && cap.textContent === '[phase change]' && cap.classList.contains('is-on'));
+    NEU.save.flag('opt_mute', 1); NEU.settings.apply();
+    NEU.sfx.heart();
+    ok('P1-19: muted heartbeat still captions (funnel before hush)', cap.textContent === '[heartbeat]');
+  }
+  /* P1-21 photosensitive routing: one helper, zero flash under the calm set */
+  {
+    const NEU = boot(), w = NEU.__w;
+    NEU.scal.invincible(true); NEU.scal.open(); NEU.scal.simulate(3.0);
+    NEU.scalAtk.setLevel(2);
+    const hot = NEU.scal.flashA;
+    ok('P1-21: Scal phase flash is live at full settings', hot > 0);
+    NEU.juice.setPhotosensitive(true);
+    ok('P1-21: juice.flashCalm follows the photosensitive switch', NEU.juice.flashCalm === true);
+    ok('P1-21: Scal flashAlpha is zero under the calm set (same flash)', NEU.scal.flashA === 0);
+    ok('P1-21: blink is steady under the calm set, toggles at full', NEU.juice.blink(0.05, 10) === true && NEU.juice.blink(0.17, 10) === true);
+    NEU.juice.setPhotosensitive(false);
+    ok('P1-21: blink toggles again at full settings', NEU.juice.blink(0.05, 10) !== NEU.juice.blink(0.17, 10));
+    const cv = w.document.createElement('canvas'); cv.width = 64; cv.height = 64;
+    NEU.juice.setPhotosensitive(true);
+    const sh = NEU.juice.shatter({ canvas: cv });
+    ok('P1-21: shatter under the calm set is the black cut (0 shards)', sh && sh.shards === 0);
+    if (sh && sh.skip) sh.skip();
+  }
+}
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 console.log(fail ? 'SOME FAIL' : 'ALL PASS');
 process.exit(fail ? 1 : 0);

@@ -509,6 +509,8 @@
     }
     clicks++;
     if (NEU.save) NEU.save.flag('crack_clicks', clicks);
+    /* P1-19: the creak gets a word when captions are on (pitch already drops). */
+    if (NEU.sfx && NEU.sfx.caption) NEU.sfx.caption(clicks === 1 ? '[crack creaks]' : clicks === 2 ? '[crack widens]' : '[crack opens]');
 
     /* Each knock is lower and longer than the last. Pitch dropping is
        what makes three identical clicks read as something getting

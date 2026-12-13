@@ -496,7 +496,8 @@ var degrade = 0;   /* 0..2, set by perf.js when frame time collapses; never touc
       c.fillStyle = '#000000'; c.fillRect(0, 0, W, H); c.restore();
       if (layer) { layer.addChild(new gfx.pixi.Graphics().rect(0, 0, W, H).fill(0x000000)); gfx.present(gfx.mounted, cv); }
     }
-    if (reduced) { black(); timer = setTimeout(finish, 600); return { shards: 0, skip: finish }; }
+    /* P1-21: under the calm set the shatter is a black cut, not shards. */
+    if (reduced || photosensitive || calmFlash || customNoFlash) { black(); timer = setTimeout(finish, 600); return { shards: 0, skip: finish }; }
     var snap = document.createElement('canvas');
     snap.width = W; snap.height = H;
     var sc = snap.getContext && snap.getContext('2d');
@@ -605,6 +606,17 @@ var degrade = 0;   /* 0..2, set by perf.js when frame time collapses; never touc
     get noShake() { return customNoShake || photosensitive; },
     /* Every flash gate in the game reads this one: the switch OR calm flashing. */
     get noFlash() { return customNoFlash || calmFlash; },
+    /* P1-21 one live helper for the calm set: photosensitivity OR calm
+       flashing OR the no-flash switch. Boss phase flashes, the quiz hurt
+       blink and the shatter all route here, so under the calm set no
+       full-white frame is ever drawn. */
+    get flashCalm() { return photosensitive || calmFlash || customNoFlash; },
+    /* A blink that cannot strobe: steady ON under the calm set, else the
+       square wave at hz toggles. t is seconds (any clock the caller owns). */
+    blink: function (t, hz) {
+      if (photosensitive || calmFlash || customNoFlash) return true;
+      return Math.floor(t * (hz || 10)) % 2 === 0;
+    },
     get noHitstop() { return customNoHitstop; },
     get noParticles() { return customNoParticles; },
     get trauma() { return trauma; },
