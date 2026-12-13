@@ -94,22 +94,22 @@
 
   var WAKE_YAP = [
     "you're awake.",
+    "go power the console off at the desk. then look at that crack.",
     "you've been out about four hours. toby sat with you.",
     "you fought a witch. you took her ashes. you went through a door made of fire.",
     "you bought a potion off a man who doesn't own a shop.",
     "you went home. you broke a television. you did a quiz.",
     "then you punched a vending machine and ate something you found in it.",
     "the soup was your idea. i want that on the record.",
-    "you tripped on the way in. twice.",
-    "go power the console off at the desk. then look at that crack."
+    "you tripped on the way in. twice."
   ];
 
   var BED = [
     /* sans, sitting on the end of your bed, until you have been home */
     { t: 'npc', x: 2, y: 3, look: 'sans', who: 'sans', solid: true, unless: OPEN,
-      lines: ["the door's been weird all night.",
-              'it goes to a forest. i checked. i shut it again.',
-              "the console's on the desk if you want out. power it off, your save stays."] },
+      lines: ["the console's on the desk if you want out. power it off, your save stays.",
+              "the door's been weird all night.",
+              'it goes to a forest. i checked. i shut it again.'] },
     { t: 'consolepc', x: 7, y: 2, run: function (c) {
       var must = c.flagged('must_leave');
       if (NEU.save) { NEU.save.flag('must_leave', 0); NEU.save.flag('bed_free', 1); }
@@ -160,21 +160,21 @@
     /* the study: his card opens it, in place */
     P('door', 16, 7, { solid: true, slot: true, unless: 'study_open', run: function (c) {
       if (!c.flagged('dad_door')) {
-        say(c, ["dad's study. locked since he left.", 'there is a slot by the handle about the size of a card.']);
+        say(c, ['locked. a card opens it: there is a slot by the handle, about the size of a card.', "dad's study. locked since he left."]);
         if (NEU.sfx && NEU.sfx.locked) NEU.sfx.locked();
         return;
       }
       openDoor(c, this, 'study_open');
-      say(c, ['the card goes into the slot like it has done it before.', 'the latch lifts.']);
+      say(c, ['push the card into the slot.','the card goes in like it has done it before. the latch lifts.']);
     } }),
     /* the workshop: bolted from inside, opened from inside */
     P('door', 28, 7, { solid: true, bolt: true, unless: 'shop_open', run: function (c) {
       if (inside(c, 7)) {
         openDoor(c, this, 'shop_open');
-        say(c, ['you slide the bolt back.', 'the hall is right there. it always was.']);
+        say(c, ['slide the bolt back to open the way.', 'the hall is right there. it always was.']);
         return;
       }
-      say(c, ['the workshop. bolted.', 'from the inside. there is nobody inside to have done that.']);
+      say(c, ['the workshop is bolted from the inside.', 'there is nobody inside to have done that.']);
       if (NEU.sfx && NEU.sfx.locked) NEU.sfx.locked();
     } }),
     /* two big books wedged in the den doorway (12,11) and (12,12):
@@ -183,13 +183,14 @@
     { t: 'block', x: 12, y: 12, push: true, skin: 'book', tone: 2 },
     { t: 'npc', x: 10, y: 10, look: 'signpost', run: function (c) {
       if (c.flagged('home_book_sign')) {
-        say(c, ['the books. push them clear of the doorway.', key('u') + ' takes one push back.', key('r') + ' puts them back.']);
+        say(c, ['push the books clear of the doorway.', key('u') + ' takes one push back.', key('r') + ' puts a book back.']);
         return;
       }
       c.flag('home_book_sign', 1);
-      say(c, ['two big books wedged in the den doorway.',
-              'walk into one and press ' + key('z') + ' to push it. shove both clear of the doorway.',
-              key('r') + ' puts them back if they wedge somewhere worse.']);
+      say(c, ['two big books block the den doorway.',
+              'walk into a book and press ' + key('z') + ' to push it.',
+              'push both clear of the doorway so you can walk through.',
+              'press ' + key('r') + ' to put a book back, if it wedges worse.']);
     } },
     P('lamp', 6, 10, { glow: 'ceiling' }), P('lamp', 19, 10, { glow: 'ceiling' }), P('lamp', 31, 10, { glow: 'ceiling' })
   ];
@@ -208,16 +209,16 @@
       var e: any = this;
       if (c.flagged('cat_following')) { say(c, ['the cat looks at you like you owe it money.', 'it is keeping up. that is its whole job now.']); return; }
       if (!c.has('fish')) {
-        say(c, ['a cat. on the kitchen floor, sitting like it owns the fridge.',
-                'it looks at the counter. then at you. then at the counter.',
-                'a fish would settle this.']);
+        say(c, ['a cat is sitting on the kitchen floor.',
+                'give it a fish and it will follow you.',
+                'it keeps looking at the counter. there is a fish up there.']);
         return;
       }
       c.flag('cat_following', 1);
       if (NEU.save) NEU.save.take('fish');
       e.dead = true;
       if (NEU.engine && NEU.engine.catSummon) NEU.engine.catSummon((e.x + 0.5) * 16, (e.y + 1) * 16);
-      say(c, ['you hold out the fish.', 'the cat considers this.', 'the cat is following you now. it has decided.']);
+      say(c, ['hold out the fish.', 'the cat takes it. the cat is following you now.', 'it has decided.']);
     } })
   ];
 
@@ -250,7 +251,7 @@
     P('none', 30, 2, { lines: ['on the bench, a clockwork dog, half finished. it has the right ears.',
                                'a key sticks out of its side. it does not turn yet.'] }),
     { t: 'exit', x: 35, y: 5, to: 'wex_savanna_01', spawn: 'default', locked: 'photo', style: 'door',
-      lines: ['a back door. it does not open onto the street.', 'the lock wants something you would recognise. a picture, maybe.', 'a photograph in the bedroom desk, at home.'] },
+      lines: ['this door is locked. bring a photograph.', 'a photograph is in the bedroom desk, at home.', 'a back door. it does not open onto the street. the lock wants something you would recognise. a picture, maybe.'] },
     P('lamp', 28, 4, { glow: 'bulb' })
   ];
 
@@ -285,17 +286,17 @@
   }
 
   /* ── sans on the sofa: talk a lot, fetch the ketchup, then he talks ── */
-  var KETCHUP_LINE = 'KETCHUP is on the fridge, provide it';
-  var SWORD_TALK = ["you've still got the hilt of that sword. the broken one.",
-     "it's not a sword anymore. it's a key.",
-     'put it through the screen.'];
+  var KETCHUP_LINE = 'the KETCHUP is on the fridge. bring it to me.';
+  var SWORD_TALK = ['put the broken sword hilt through the television screen.',
+     "you have got the hilt. the broken one, from the page.",
+     "it is not a sword anymore. it is a key."];
   var TALKS = [
     ["hey. you're back.", "sit down, or don't. the cushion's been holding your spot."],
     ['so. the tv. the one on the page, upstairs.',
      "it's been on the whole time. every time you closed something, it kept playing."],
     ['one more thing, and then i will tell you about the sword.',
-     'i need ketchup. a man cannot aim at a television on an empty stomach.',
-     KETCHUP_LINE]
+     KETCHUP_LINE,
+     'i need ketchup. a man cannot aim at a television on an empty stomach.']
   ];
   function hasKetchup() { return !!(NEU.save && NEU.save.has && NEU.save.has('ketchup')); }
   /* the fridge in the kitchen, right of the den: ketchup waits here once he asks */
@@ -306,14 +307,14 @@
       if (isOpenNow() && NEU.save && NEU.save.flagged('home_tin')) l.push('the same three people as the one in your tin. the television is smaller in this one.');
       say(c, l); return;
     }
-    if (hasKetchup()) { say(c, ["you've got it already. take it to him on the sofa."]); return; }
+    if (hasKetchup()) { say(c, ['you have the ketchup. take it to him on the sofa.', 'he is waiting. probably.']); return; }
     if (NEU.save) NEU.save.give('ketchup');
     c.flag('ketchup_has', 1);
     if (NEU.quest) NEU.quest.mark('a4_ketchup');
     if (NEU.juice) NEU.juice.hit('small');
-    say(c, ['the fridge door opens on leftovers and one bottle that matters.',
-            'you take the ketchup. red cap, still cold.',
-            'take it to him.']);
+    say(c, ['you take the ketchup. red cap, still cold.',
+            'take it to him on the sofa.',
+            'the fridge door opens on leftovers and one bottle that matters.']);
   }
   function sofa(c) {
     if (!sansHere(c)) { say(c, ['the cushion still has the shape of him in it.']); return; }
@@ -322,7 +323,7 @@
       c.flag('ketchup_given', 1);
       if (NEU.quest) NEU.quest.mark('a4_ketch_give');
       if (NEU.juice) NEU.juice.hit('small');
-      then(c, ['heh. thanks, kid.', 'now, about that sword.'].concat(SWORD_TALK), 'sans', function () {
+      then(c, ['thanks, kid. now listen, because this part matters.'].concat(SWORD_TALK), 'sans', function () {
         c.flag('tv_breakable', 1);
         if (NEU.quest) NEU.quest.mark('a4_told');
         c.leave();
@@ -375,8 +376,8 @@
       onEnter: function (c) {
         if (c.flagged('shop_seen')) return;
         c.flag('shop_seen', 1);
-        say(c, ["dad's workshop. the lift opens into it, which you did not know it could do.",
-                'the door to the hall is bolted, from this side.']);
+        say(c, ['the door to the hall is bolted, from this side.',
+                "dad's workshop. the lift opens into it, which you did not know it could do."]);
       } },
     { id: 'e_den', x0: 0, y0: 12, x1: 35, y1: 21, ents: DEN, spawn: 'den',
       spawns: { den: { x: 12, y: 15, face: 'down' } } }

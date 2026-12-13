@@ -710,10 +710,12 @@
     var camX = px - w / 2, camY = py - h / 2;
     if (endless) torch = Math.max(34, LIGHT - (walked / 8) * 0.08);
     var bk = blackout(now), rad = Math.round(endless ? torch : LIGHT);
-    if (bk === 'dark') rad = 34;
+    var bright = !!(NEU.settings && NEU.settings.brighterDark);
+    if (bright) rad = Math.round(rad * 1.35);
+    if (bk === 'dark') rad = bright ? 52 : 34;
     else if (bk === 'tele') {
       var BK = bkPer(), bs = ((now % BK - (BK - 600)) / 150) | 0;
-      rad = bs % 2 ? 96 : 132;
+      rad = bright ? (bs % 2 ? 130 : 170) : (bs % 2 ? 96 : 132);
       if (bs !== bkStep) { bkStep = bs; if (NEU.sfx && NEU.sfx.tick) NEU.sfx.tick(); }
     }
     if (!baked) bake();

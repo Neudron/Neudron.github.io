@@ -45,6 +45,7 @@
   var K_STOP  = 'opt_hitstop';      /* on = juice skips the held frame   */
   var K_PART  = 'opt_particles';    /* on = juice spawns no debris       */
   var K_RELAX = 'opt_relaxedQuiz';  /* on = the quiz gives twice the time */
+  var K_DARK  = 'opt_brighterDark'; /* on = dark rooms render brighter (P1-33, C7) */
   var K_MUSIC = 'opt_music';        /* owned by music.js; read here    */
   var K_RHYTHM = 'opt_rhythm';      /* rhythm duel level, rides music  */
   var K_OFFSET = 'opt_rhythm_offset'; /* rhythm calibration, seconds     */
@@ -1384,6 +1385,8 @@
         [['standard', 'standard'], ['deuteranopia', 'red-green'], ['tritanopia', 'blue-yellow'], ['mono', 'mono']],
         function () { return colourPreset(); },
         function (v) { if (NEU.save) NEU.save.flag(K_COLOUR, v); }));
+    pA11y.appendChild(row('settBrightDark', 'brighter dark rooms',
+        'opt-in: dark rooms and blackouts render brighter. hazards unchanged.', function (on) { set(K_DARK, on); }));
 
     var foot = document.createElement('div');
     foot.className = 'sett__foot';
@@ -1507,6 +1510,7 @@
       ['settParticles', state(K_PART)],
       ['settPhotosens', state(K_PHOTOSENS)],
       ['settRelaxed', state(K_RELAX)],
+      ['settBrightDark', state(K_DARK)],
       ['settBossInd', bossInd()],
       ['settMusicMute', !state(K_MUSICMUTE)],
       ['settSfxMute', !state(K_SFXMUTE)],
@@ -1848,6 +1852,7 @@
     get soundCues() { return state(K_CUES); },
     get colourPreset() { return colourPreset(); },
     textScale: function () { return textSize() / 100; },
+    get brighterDark() { return state(K_DARK); },
     get bossIndicators() { return bossInd(); },
     debug: { get on() { return dbgOn; }, log: dbgLog, transition: dbgTransition, report: debugReport, reportJSON: debugReportJSON, ring: makeRing, format: fmtReport,
              get entries() { return ring.list(); }, cap: DBG_CAP },

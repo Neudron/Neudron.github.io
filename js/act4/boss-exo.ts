@@ -297,7 +297,8 @@
         damage: function (t, n) {
           if (t && t.id && NEU.exo && NEU.exo.damage) NEU.exo.damage(t.id, n);
         },
-        hurtPlayer: hurtPlayer
+        hurtPlayer: hurtPlayer,
+        phase: function () { return phase; }
       }
     });
   }
@@ -683,7 +684,7 @@
     step: step,
     damage: damage,
     hurtPlayer: hurtPlayer,
-    get paused() { return paused; }, get practice() { return practice; }, get hitboxes() { return B.showHitboxes; },
+    get paused() { return paused; }, get practice() { return practice; }, get hitboxes() { return B.showHitboxes; }, get running() { return !wrap.hidden && (mode === 'fight' || mode === 'won'); },
     god: function (on) { god = !!on; },
     state: state
   };

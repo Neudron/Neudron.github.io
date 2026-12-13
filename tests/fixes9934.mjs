@@ -19,7 +19,10 @@ try {
   kit.tick(29); if (!kit.stripOpen) kit.keydown('c'); kit.keydown('z');
   assert.equal(kit.hp, 2, 'still blocked at 29s');
   kit.tick(1.01); if (!kit.stripOpen) kit.keydown('c'); kit.keydown('z');
-  assert.equal(kit.hp, 4, 'heal after 30s');
+  assert.equal(kit.hp, 2, 'waiting alone does not recharge (P1-I fight-to-recharge)');
+  for (let i = 0; i < 5; i++) kit.graze({ x: 110, y: 118, r: 4, grazed: false });
+  if (!kit.stripOpen) kit.keydown('c'); kit.keydown('z');
+  assert.equal(kit.hp, 4, 'heal after graze credits pay the cooldown down');
 
   /* 2 exo wiring */
   NEU.exo.close(); NEU.exo.open(); NEU.exo.pick('thanatos');
@@ -32,9 +35,10 @@ try {
   heal();
   assert.equal(NEU.exo.state.playerHp, 4, 'exo cooldown holds');
   tap('c');                       /* close the strip left open by the blocked heal */
-  NEU.exo.god(true); stepExo(1860); NEU.exo.god(false);
+  NEU.exo.god(true); stepExo(60); NEU.exo.god(false);
+  for (let i = 0; i < 5; i++) NEU.kitLive.graze({ x: 510, y: 390, r: 4, grazed: false });
   heal();
-  assert.equal(NEU.exo.state.playerHp, 6, 'exo heal after 31s');
+  assert.equal(NEU.exo.state.playerHp, 6, 'exo heal after graze credits');
 
   /* 3 draedon wiring */
   NEU.draedon.close(); NEU.draedon.open();
@@ -47,9 +51,10 @@ try {
   heal();
   assert.equal(NEU.draedon.state.playerHp, 4, 'draedon cooldown holds');
   tap('c');                       /* close strip left open by the blocked heal */
-  NEU.cheat.god = true; stepDraedon(1860); NEU.cheat.god = false;
+  NEU.cheat.god = true; stepDraedon(60); NEU.cheat.god = false;
+  for (let i = 0; i < 5; i++) NEU.kitLive.graze({ x: 510, y: 390, r: 4, grazed: false });
   heal();
-  assert.equal(NEU.draedon.state.playerHp, 6, 'draedon heal after 31s');
+  assert.equal(NEU.draedon.state.playerHp, 6, 'draedon heal after graze credits');
 
   /* 4 strip slows the fight (Exo) */
   NEU.exo.close(); NEU.exo.open(); NEU.exo.pick('thanatos'); NEU.exo.god(true);
@@ -80,15 +85,15 @@ try {
   NEU.exo.close(); NEU.exo.open(); NEU.exo.pick('thanatos'); NEU.exo.god(true);
   const hz = { x: -5000, y: 0, len: 20000 };
   NEU.thanatosAtk.hazard = () => hz;
-  assert.equal(exoKit.tp, 0, 'exo kit TP starts clean');
+  const tp0 = exoKit.tp;   /* §2 graze credits left TP in the persisted kit */
   let grazed = false;
   for (let y = 0; y <= 1200; y += 2) {
     hz.y = y; stepExo(1);
-    if (exoKit.tp > 0) { grazed = true; break; }
+    if (exoKit.tp > tp0) { grazed = true; break; }
   }
   NEU.exo.god(false);
   assert.ok(grazed, 'exo grazed the hazard line');
-  assert.ok(Math.abs(exoKit.tp - 8 / 250) < 1e-9, 'exo graze is one award');
+  assert.ok(Math.abs(exoKit.tp - tp0 - 8 / 250) < 1e-9, 'exo graze is one award');
 
   /* 7 draedon graze wiring: haz/vulnerableNow are fight-module locals, not
      stubbable from outside; pin the call site instead (allowed fallback). */

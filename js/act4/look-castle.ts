@@ -519,7 +519,7 @@
       cobweb(R, g, (ax + 1) * T, (ay + 2) * T, false); cobweb(R, g, (ax + 21) * T, (ay + 2) * T, true);
       cobweb(R, g, (ax + 1) * T, (ay + 9) * T, false); cobweb(R, g, (ax + 21) * T, (ay + 9) * T, true);
       /* the dark, baked in; the candles give a little of it back */
-      g.globalAlpha = 0.5; R(ax * T, ay * T, 22 * T, 14 * T, '#05040A'); g.globalAlpha = 1;
+      g.globalAlpha = NEU.settings && NEU.settings.brighterDark ? 0.22 : 0.5; R(ax * T, ay * T, 22 * T, 14 * T, '#05040A'); g.globalAlpha = 1;
       var es = room.entities || [];
       for (i = 0; i < es.length; i++) {
         if (es[i].part === 'b6_dark' && es[i].v === 'candles') pool(R, g, es[i].x * T + 8, es[i].y * T + 6, 34, 22, '#FFB347', 0.05);

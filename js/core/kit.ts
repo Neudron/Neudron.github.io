@@ -180,6 +180,16 @@
       if (sweepT >= 0) { sweepT += frames / 60 / 0.45; if (sweepT >= 1 || still) sweepT = -1; }
     }
     function heal(n) { hp = Math.min(MAXH, hp + n); }
+    /* P1-31 heal-on-action (C9): the free heal recharges by fighting, not by
+       waiting. Graze, TP spent and boss phase turns pay the cooldown down;
+       heals:0 tiers never open it (opts.noHeal below). Amounts are fractions
+       of HEALCD, so the diff healCd multiplier still scales the wait. */
+    var lastPhase = null;
+    function healCredit(n) {
+      if (healCd <= 0) return;
+      healCd = Math.max(0, healCd - n);
+      if (healCd <= 0) sfx('tick');
+    }
     function melee() {
       if (meleeCd > 0 || opts.noMelee) return;
       var it = item(equipped('melee'));
@@ -250,7 +260,7 @@
     function rowState(row) {
       var d = row.data, st = d && d.stats || {}, fx = d && d.fx, cost = (st.tp || 0) / 100, pct = Math.round(cost * 100);
       if (row.kind === 'heal-free') return { icon: 'heal', col: '#5CF08C', cost: 0, ok: !opts.noHeal && healCd <= 0 && hp < MAXH, tag: 'FREE',
-        why: opts.noHeal ? 'NO HEALS' : healCd > 0 ? 'WAIT ' + Math.ceil(healCd) + 's' : 'HP FULL' };
+        why: opts.noHeal ? 'NO HEALS' : healCd > 0 ? 'FIGHT TO RECHARGE' : 'HP FULL' };
       if (row.kind === 'consumable') return { icon: 'heal', col: '#5CF08C', cost: 0, ok: true,
         tag: 'x' + (NEU.save && NEU.save.count ? NEU.save.count(d.id) : 1), why: '' };
       if (!d) return { icon: 'buster', col: '#5A5668', cost: 0, ok: false, tag: '', why: 'EMPTY' };
@@ -275,6 +285,7 @@
       var tpBefore = tp;
       tp = Math.max(0, tp - cost);
       if (tp !== tpBefore) tpEvents.push(tp - tpBefore);
+      if (fx === 'beam' || fx === 'shield' || fx === 'nova' || fx === 'heal') healCredit(cost * HEALCD);
       if (fx === 'beam') {
         var tg = nearest();
         beam = { x: F.x, y: F.y, ang: tg ? Math.atan2(tg.y - F.y, tg.x - F.x) : facing(), charge: 0, fire: 0, ticks: 0 };
@@ -320,7 +331,8 @@
     function tick(dt) {
       var i, j, s, list, t, dx, dy, d, desired, current, turn, due;
       dt = Math.max(0, Number(dt) || 0);
-      meleeCd = Math.max(0, meleeCd - dt); rangedCd = Math.max(0, rangedCd - dt); healCd = Math.max(0, healCd - dt);
+      meleeCd = Math.max(0, meleeCd - dt); rangedCd = Math.max(0, rangedCd - dt);
+      if (adapter.phase) { var phNow = adapter.phase(); if (lastPhase === null) lastPhase = phNow; else if (phNow !== lastPhase) { lastPhase = phNow; healCredit(HEALCD * 0.5); } }
       if (charge) chargeT += dt;
       if (!opts.danmakuMovement && F.dashI > 0) F.dashI = Math.max(0, F.dashI - dt);
       if (dash) {
@@ -944,7 +956,7 @@
     }
     /* P1-9: the one band (core/danmaku.js). Pays once per bullet. */
     function pay(b) {
-      addTp(grazePts); F.grazes = F.grazes || []; F.grazes.push({ x: b.x, y: b.y, t: 0, label: GRAZE_TEXT });
+      addTp(grazePts); healCredit(HEALCD * 0.2); F.grazes = F.grazes || []; F.grazes.push({ x: b.x, y: b.y, t: 0, label: GRAZE_TEXT });
       return true;
     }
     function graze(bullet) {
