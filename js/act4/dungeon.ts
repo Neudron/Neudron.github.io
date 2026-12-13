@@ -632,8 +632,10 @@
   } });
   kd('bench', { touch: function (e, input, melee) {
     if (!melee) return;
+    var first = !flagged('dgn_bench');
     P.heal(6);
-    if (!flagged('dgn_bench')) { flag('dgn_bench', 1); talk(['* the bench holds the warmth of everyone who sat here.']); }
+    if (NEU.settings && NEU.settings.debug) NEU.settings.debug.log('dungeon', 'bench rest heal 6' + (first ? ' (first)' : ''));
+    if (first) { flag('dgn_bench', 1); talk(['* the bench holds the warmth of everyone who sat here.']); }
   } });
   kd('dgnlever', { touch: function (e, input, melee) {
     if (!melee || flagged('dgn_drain')) return;

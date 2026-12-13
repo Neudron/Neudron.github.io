@@ -480,6 +480,7 @@
       if (!tavFound(e)) {
         e._found = true;
         if (NEU.save && NEU.save.flag) NEU.save.flag('tavern_secret', 1);
+        if (NEU.settings && NEU.settings.debug) NEU.settings.debug.log('secret', 'tavern tavern_secret');
         sys.say(['under the loose board: a note. "the soup is fine." it is not.'], 'narr');
         if (NEU.juice && NEU.juice.hit) NEU.juice.hit('small');
         sys.burst(e, 5, '#E8DCC0');

@@ -197,6 +197,7 @@
     paintPixi();
   }
   function travel(id) {
+    if (NEU.settings && NEU.settings.debug) NEU.settings.debug.log('chair', 'stop ' + id);
     if (NEU.save) NEU.save.flag('chair_dest', id);
     if (NEU.talk) NEU.talk(['* the chair sets down.'], 'narr');
     close();
@@ -237,8 +238,12 @@
   }
   function open() {
     var hint;
-    if (live || !owns()) return;
+    if (live || !owns()) {
+      if (!live && NEU.settings && NEU.settings.debug) NEU.settings.debug.log('chair', 'open blocked (no flying_chair)');
+      return;
+    }
     live = true;
+    if (NEU.settings && NEU.settings.debug) NEU.settings.debug.log('chair', 'open stops=' + visited().length);
     sel = 0;
     NEU.activeMinigame = 'chair';
     root = document.createElement('div');

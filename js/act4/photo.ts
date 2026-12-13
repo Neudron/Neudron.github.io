@@ -335,6 +335,7 @@
   }
   function take() {
     if (!NEU.save || !NEU.save.flagged('dad_note')) {
+      if (NEU.settings && NEU.settings.debug) NEU.settings.debug.log('photo', 'gate blocked (dad_note missing)');
       speak(SHUT);
       return false;
     }
@@ -345,6 +346,7 @@
       speak(HINTS);
     }
     NEU.save.flag('photo', 1);
+    if (NEU.settings && NEU.settings.debug) NEU.settings.debug.log('photo', 'gate taken');
     open();
     return true;
   }
