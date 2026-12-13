@@ -1606,7 +1606,7 @@
       return run ? BASE_DARK + (SUMMON_DARK - BASE_DARK) * dbg.dark : BASE_DARK;
     },
     light: function () {
-      if (run && dbg.dark > 0) return { x: CX, y: CY + 8 };
+      if ((run && dbg.dark > 0) || near > 0.2) return { x: CX, y: CY + 8 };
       return api ? api.player : null;
     },
     aftermath: dead,

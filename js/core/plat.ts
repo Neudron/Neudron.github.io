@@ -532,7 +532,7 @@
     simClock = 0;
     if (current.cel && NEU.cel) celBoot();
     if (current.onRespawn) current.onRespawn();
-    if (current.cameraMode === 'mountain' || current.tileset === 'dungeon') placeCamera(-1);
+    if (current.cameraMode === 'mountain' || current.cameraMode === 'static' || current.tileset === 'dungeon') placeCamera(-1);
   }
   function bake() {
     if (!current || !document.createElement) return;
@@ -633,6 +633,18 @@
   }
   function placeCamera(dt) {
     var worldH = current.h * TILE, worldW = (current.camW ? current.camW(player) : current.w) * TILE, tx, ty, k, cfg;   /* camW: a level may stop the camera short of its far edge */
+    if (current.cameraMode === 'static') {
+      /* Challenge screens (C16): no follow, no look-ahead, no easing. The
+         authored screen is framed once (hard cut on open/respawn); the view
+         only cuts again when the hero leaves the framed screen. */
+      if (dt < 0) {
+        camera.x = worldW <= view.w ? (worldW - view.w) / 2 : clamp(player.x - view.w / 2, 0, worldW - view.w);
+        camera.y = worldH <= view.h ? (worldH - view.h) / 2 : clamp(player.y - HH - view.h / 2, 0, worldH - view.h);
+        return;
+      }
+      if (player.x < camera.x || player.x > camera.x + view.w || player.y - HH < camera.y || player.y > camera.y + view.h) placeCamera(-1);
+      return;
+    }
     if (current.cameraMode === 'arena') {
       /* Bullet-hell arena: per-room mode on the one camera, never a second
          global. 16x16 deadzone, 12-24 px look-ahead, frame-rate-independent

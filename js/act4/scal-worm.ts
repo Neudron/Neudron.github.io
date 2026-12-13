@@ -411,6 +411,16 @@
     var gfx = NEU.gfx;
     if (!gfx || !root || !spawned) return;
     var pixi = gfx.pixi, i, b, key, frame, d, s, side, tdx, tdy, tl, tux, tuy, tpx, tpy, prog;
+    /* clip every worm child (trail, telegraph line to dashTo, darts) to the
+       fight arena rect; the mask itself is never added to the tree. */
+    if (pixi.Container && pixi.Graphics) {
+      var clip = new pixi.Container();
+      var mask = new pixi.Graphics();
+      mask.rect(AX, AY, AW, AH).fill(0xFFFFFF);
+      clip.mask = mask;
+      root.addChild(clip);
+      root = clip;
+    }
 
     if (actName === 'telegraph' || actName === 'dash') {
       var lg = new pixi.Graphics();

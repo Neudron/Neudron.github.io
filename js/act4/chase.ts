@@ -144,6 +144,8 @@
     syncDom();
     if (!lockdown() || NEU.chase.over) return;
     if (!NEU.engine || !NEU.engine.api || !NEU.engine.room || NEU.engine.room.charAt(0) !== 's') return;
+    /* read-grace: the chaser holds still while a dialogue box is open */
+    if (NEU.tboxOpen && NEU.tboxOpen()) return;
     sec = typeof dt === 'number' ? dt : 0;
     if (sec > 2) sec = sec / 1000;
     if (!(sec > 0)) return;

@@ -245,7 +245,7 @@
     tiles = rows.join('\n');
     return P.level(id, {
       tiles: tiles, spawn: spawn, entities: entities, tileset: 'mountain',
-      chunked: true, resetOnDeath: true, cameraMode: 'mountain', camera: detail.camera || { focusY: 0.52 },
+      chunked: true, resetOnDeath: true, cameraMode: 'static', camera: detail.camera || { focusY: 0.52 }, /* prototypes are challenge screens: static camera (C16) */
       wind: detail.wind || null, quickRespawn: true,
       stage: detail.stage, altitude: detail.altitude,
       mechanicRequirements: detail.mechanics,

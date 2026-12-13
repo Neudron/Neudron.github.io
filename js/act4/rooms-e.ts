@@ -124,7 +124,7 @@
       'the door is shut and it is going to stay shut.',
       'the console on the desk is still on. power it off.',
       'there is a crack you need to go and look at first.'] }),
-    P('none', 1, 3, { lines: function () {
+    P('none', 1, 3, { seat: true, lines: function () {
       return isOpenNow() ? ['your bed. you could sleep for a week.', 'not yet.']
                          : ['your bed. still warm.', 'you were not asleep. you were waiting for something.'];
     } }),

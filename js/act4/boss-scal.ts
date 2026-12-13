@@ -1177,9 +1177,9 @@
      without it) and -1 when the fight ends, win, death or leave. */
   var PHASE_LOOK = [
     { field: '#14050A', rim: '#FF3A2A', hi: '#FFB070', storm: 0, hud: '#5A5468' },
-    { field: '#1A0408', rim: '#FF6A1A', hi: '#FFC46A', storm: 1, hud: '#B8602E' },
-    { field: '#1E0210', rim: '#E0204A', hi: '#FFA0B4', storm: 2, hud: '#D03048' },
-    { field: '#280204', rim: '#FF2A1A', hi: '#FFFFFF', storm: 3, hud: '#FFC46A' }
+    { field: '#1A0C02', rim: '#FF8A1A', hi: '#FFD98A', storm: 1, hud: '#C07A28' },
+    { field: '#16041C', rim: '#B44AFF', hi: '#E8B8FF', storm: 2, hud: '#8A4AC8' },
+    { field: '#040818', rim: '#7AB8FF', hi: '#FFFFFF', storm: 3, hud: '#6A9AD8' }
   ];
   var ph = 0, phEnded = true, phMusic = -2;
   function setPh(n) {
