@@ -23,7 +23,7 @@
       ],
       "telegraphs": 0,
       "hazards": 0,
-      "sha256": "63a072ace5f77d767d8723e4a4cc310b2dafd11e5118aa5625462a12ddc5b698"
+      "sha256": "a8830a918740889984b563e11fd215cef044af491b661395799e2d670bccd9b3"
     },
     {
       "id": "draedon",
@@ -39,7 +39,7 @@
       ],
       "telegraphs": 1590,
       "hazards": 821,
-      "sha256": "d970d75c88e4714d9687b4b2012636ab8b70102869fd44ccbcf1ac42eb86acf0"
+      "sha256": "57a7ec1a420fc4f27fee15114c458c664060614e00ccf20ec3f4856fce0737d2"
     },
     {
       "id": "exo",

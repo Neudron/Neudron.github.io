@@ -7,7 +7,7 @@
       "level": 0,
       "start": 0.9,
       "shotCount": 343,
-      "sha256": "b9ecd610d148d929209de28ad337b85cbb16fbe82b1cbf0ae9a1b49a230a44db"
+      "sha256": "dc20611562e0aacb6008397e8acc75240006b2adf91c7b18f35376080f2939cc"
     },
     {
       "level": 1,
@@ -19,13 +19,13 @@
       "level": 2,
       "start": 0.35,
       "shotCount": 70,
-      "sha256": "11b0589b517335b6588309b87e42c57ec4c6d6e931cb9e416b1f67edac6f21ac"
+      "sha256": "f993df9dfdfe5a0c5a85f52eaee12d8e3a131347f9c9b8714846b203d24b71ff"
     },
     {
       "level": 3,
       "start": 0.2,
       "shotCount": 70,
-      "sha256": "fe95060aba9fb82e47ad4e93175ae22518f0e40e057f2cf50ede66f3e022ae1b"
+      "sha256": "572cab65a771d31f9f9e14bad8c154e8b1e07291852c42db42fedaec4b659773"
     },
     {
       "level": 4,

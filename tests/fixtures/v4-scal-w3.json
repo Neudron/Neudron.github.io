@@ -7,25 +7,25 @@
       "level": 0,
       "start": 0.9,
       "shotCount": 502,
-      "sha256": "c4df2d221361236e5a337ec390c0af6a575a245e1e3d78ab752e49b9731d6eca"
+      "sha256": "c1bcfbdfeecad46c1210ad429f3b36424422689831af4fce0a2570df40783eaf"
     },
     {
       "level": 1,
       "start": 0.6,
       "shotCount": 113,
-      "sha256": "77f6879df8b4406db783d7a7547d52b5adcd7585561f293a696b7b5e46d52608"
+      "sha256": "ee1459d940ade6adf93603c3cb24b95f3b65a371b8a6056837fbe586dfe2694a"
     },
     {
       "level": 2,
       "start": 0.35,
       "shotCount": 307,
-      "sha256": "7e55a52077e3766e3e10a613affafc2c0c4f5f5bfd702177e13b13d1c7d0807f"
+      "sha256": "8c336f7d79e8007d0227e5d33dcd714a7709753fd9234d349e2d0f34f42fdbfa"
     },
     {
       "level": 3,
       "start": 0.2,
       "shotCount": 307,
-      "sha256": "fde9895b0b188c06c65ce5e7db691e3f4a94f6b39176b2e999743e660b8b094b"
+      "sha256": "db5a34e25cf2420e248b3a5b2aee7e7429b52c0e091cc5f7afef0a33bf9df559"
     },
     {
       "level": 4,
@@ -40,7 +40,7 @@
       "hitFrame": 300,
       "levelBefore": 0,
       "levelAfter": 1,
-      "sha256": "5e0c0955e6499c4f11956bae7a099bbead5cf14af5c75d26f6d620c20aeb39fa"
+      "sha256": "8108b5df015449abf68f6a6ebbd34d9f5dfb4a2665206b8e270546babf337fac"
     },
     {
       "start": 0.48,
@@ -54,7 +54,7 @@
       "hitFrame": 300,
       "levelBefore": 2,
       "levelAfter": 3,
-      "sha256": "b40e9e44b1358f7b50e6014aeee5022443abc45067c6e5e3f3135d4842884243"
+      "sha256": "985921f321a4b971d0511a1a2c2f68f436f1b48cc90746a2cfbda1d423e5dfab"
     }
   ]
 }

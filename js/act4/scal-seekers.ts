@@ -120,9 +120,9 @@
   }
 
   /* ── darts ─────────────────────────────────────────────────────── */
-  /* Identical contract to scal-worm.tickDarts: grazeCb takes no
-     arguments, hitCb takes the dart. The fight routes both set-pieces
-     through the same two callbacks. */
+  /* Identical contract to scal-worm.tickDarts: grazeCb takes the dart
+     and its graze level (1 entry, 2 trickle), hitCb takes the dart. The
+     fight routes both set-pieces through the same two callbacks. */
   function tickDarts(dt, soulX, soulY, grazeCb, hitCb) {
     if (!(dt > 0)) return;
     for (var i = darts.length - 1; i >= 0; i--) {
@@ -135,7 +135,8 @@
         if (hitCb) hitCb(d);
         continue;
       }
-      if (ds <= GRAZE_R && grazeCb) grazeCb();
+      var gz = NEU.danmaku && NEU.danmaku.graze ? NEU.danmaku.graze(d, soulX, soulY) : 0;
+      if (gz && grazeCb) grazeCb(d, gz);
       if (d.x < AX - CULL || d.x > AX + AW + CULL ||
           d.y < AY - CULL || d.y > AY + AH + CULL) darts.splice(i, 1);
     }

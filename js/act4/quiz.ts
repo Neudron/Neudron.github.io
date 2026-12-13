@@ -459,15 +459,26 @@
   /* ── the studio's frame loop ────────────────────────────────────
      Tenna and the confetti, while the overlay is open and only then. */
   var looping = false, clock = 0, lastNow = 0;
-  function frame(now) {
+  function frame(now: any, dtSec?: any) {
     if (!open_) { looping = false; return; }
     if (!NEU.kernel) requestAnimationFrame(frame);
-    var dt = (now - lastNow) / 1000;
+    var dt = dtSec > 0 ? dtSec : (now - lastNow) / 1000;
     lastNow = now;
     if (!(dt > 0) || dt > 0.05) dt = 0.016;
     clock += dt;
     paint();
     stepFx(dt);
+    /* P1-11: dodge/shoot step on this kernel accumulator at their
+       fixed 33 ms step instead of a private setInterval clock. */
+    if (phase === 'dodge' || phase === 'shoot') {
+      phaseAcc += dt;
+      var guard = 0;
+      while (phaseAcc >= DT && guard++ < 4 && (phase === 'dodge' || phase === 'shoot')) {
+        phaseAcc -= DT;
+        if (phase === 'dodge') dodgeTick(); else shootTick();
+      }
+      if (guard >= 4) phaseAcc = 0;
+    }
   }
   function startLoop() {
     if (looping || typeof requestAnimationFrame !== 'function') return;
@@ -913,7 +924,7 @@
   var cx = cv ? cv.getContext('2d') : null;
   var soul = { x: 240, y: 210 }, dodgeTime = 0, dodgeHits = 0;
   var fires = [];
-  var phase = null, phaseLoop = null, dodged = false, shot = false;
+  var phase = null, phaseLoop = null, phaseAcc = 0, dodged = false, shot = false;
   var DT = 0.033;
 
   /* The minigames keep their 480x240 logic (speeds, hit tests, timers)
@@ -952,6 +963,7 @@
   function stopPhase() {
     clearInterval(phaseLoop);
     phaseLoop = null;
+    phaseAcc = 0;
     phase = null;
     held = {};
     if (cv) cv.hidden = true;
@@ -1011,7 +1023,7 @@
     host("DODGE FIRE! don't get hit!");
     pose('point', 'grin');
     phase = 'dodge';
-    phaseLoop = setInterval(dodgeTick, 33);
+    phaseAcc = 0;
   }
 
   var pixiImgIds = new WeakMap(), pixiImgNext = 0;
@@ -1198,7 +1210,7 @@
     host("SHOOT THE TARGETS! don't let them shoot you!");
     pose('shock', 'grin');
     phase = 'shoot';
-    phaseLoop = setInterval(shootTick, 33);
+    phaseAcc = 0;
   }
 
   function shootTick() {
@@ -1352,7 +1364,7 @@
   });
 
   if (NEU.kernel) NEU.kernel.register('quiz', {
-    tick: function (dt) { if (looping) frame(performance.now()); },
+    tick: function (dt) { if (looping) frame(performance.now(), dt / 1000); },
     open: open, close: close,
     snapshot: function () { return NEU.gfx && NEU.gfx.mounted === 'quiz' ? NEU.gfx.snapshot() : cv; },
     running: function () { return open_; }

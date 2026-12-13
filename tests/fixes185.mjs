@@ -845,6 +845,87 @@ console.log('\n4i. P1-3: backlog ring + seen journal, ESC-dropped lines kept');
     ok('backlog ring caps at 30 lines, newest kept', ring.length === 30 && ring[ring.length - 1].text === 'ring 34' && !ring.some((l) => l.text === 'ring 0') && !ring.some((l) => l.text === 'line one'), ring.length + ' first=' + (ring[0] && ring[0].text));
   }
 }
+/* P1-9/P1-11: graze unification + fixed-step pattern identity. The Scal
+   simulate() hash below is recorded on the pre-P1-11 tree; the same
+   fights driven through the rAF loop at 60 Hz and 240 Hz cadence must
+   land on the same state hash (fixed 1/60 steps, draw-only interp). */
+{
+  const fnv = (s) => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return ('0000000' + h.toString(16)).slice(-8); };
+  const r3 = (v) => Math.round((v || 0) * 1000);
+  const scalHash = (NEU) => fnv(NEU.scal.bullets.map((b) => [b.x, b.y, b.vx, b.vy, b.r].map(r3).join(',')).join(';') + '|' + NEU.scalAtk.debug.history.map((h) => h.name + '@' + h.f).join(',') + '|' + r3(NEU.scal.bx) + ',' + r3(NEU.scal.by) + ',' + r3(NEU.scal.px) + ',' + r3(NEU.scal.py));
+  const D0 = boot(null, 'https://www.neu.ac/?seed=777').danmaku;
+  ok('P1-9 hitR: r>=8 bullet kills at 0.55x visual, smaller at true r', Math.abs(D0.hitR({ r: 12 }) - 6.6) < 1e-9 && D0.hitR({ r: 4 }) === 4 && Math.abs(D0.hitR({ r: 8 }) - 4.4) < 1e-9);
+  const gb = { x: 114, y: 100, r: 4 };
+  ok('P1-9 graze: 1 on band entry, 2 while inside, 0 outside', D0.graze(gb, 100, 100) === 1 && D0.graze(gb, 100, 100) === 2 && D0.graze({ x: 140, y: 100, r: 4, grazed: true }, 100, 100) === 0);
+  ok('P1-9 drawOrder: biggest first so the smallest draws on top', D0.drawOrder([{ r: 3 }, { r: 12 }, { r: 5 }]).join(',') === '1,2,0');
+  const runScalSim = () => {
+    const NEU = boot(null, 'https://www.neu.ac/?seed=777');
+    NEU.scal.invincible(true); NEU.scal.open(); NEU.scal.hold(true); NEU.scal.simulate(3);
+    for (const name of NEU.scalAtk.pools[0].slice(0, 3)) { NEU.scal.force(name); NEU.scal.simulate(2); }
+    return scalHash(NEU);
+  };
+  const simHash = runScalSim();
+  console.log('  P1-11 probe scalSimHash=' + simHash);
+  ok('P1-11 scal simulate() pattern hash unchanged (' + simHash + ')', simHash === '54021d78');
+  const scalCadence = (hz) => {
+    const NEU = boot(null, 'https://www.neu.ac/?seed=777'), w = NEU.__w;
+    let raf = null; w.requestAnimationFrame = (cb) => { raf = cb; return 1; };
+    NEU.scal.invincible(true); NEU.scal.open();
+    const base = w.performance.now(), stepMs = 1000 / hz;
+    for (let i = 1; i <= hz * 3; i++) { const cb = raf; raf = null; if (cb) cb(base + i * stepMs); }
+    return scalHash(NEU);
+  };
+  const sc60 = scalCadence(60), sc240 = scalCadence(240);
+  console.log('  P1-11 probe scalCadence60=' + sc60 + ' scalCadence240=' + sc240);
+  ok('P1-11 scal: 60 Hz and 240 Hz cadence land on identical state', sc60 === sc240);
+  const poltHash = (NEU) => fnv(NEU.polt.bullets.map((b) => [b.x, b.y, b.vx, b.vy, b.r, b.k || 0].map(r3).join(',')).join(';') + '|' + NEU.polt.phase + '|' + (NEU.polt.state.attack || '') + '|' + NEU.polt.bullets.length);
+  const poltCadence = (hz) => {
+    const NEU = boot(null, 'https://www.neu.ac/?seed=777'), w = NEU.__w;
+    for (const f of ['act4/polt-fx.js', 'act4/polt-attacks.js', 'act4/boss-polt.js']) {
+      const p = path.join(ROOT, 'js', f);
+      if (srcExists(p)) { try { w.eval(readSrc(p, 'utf8')); } catch (e) { console.log('  !! polt load ' + f + ': ' + e.message); } }
+    }
+    let raf = null; w.requestAnimationFrame = (cb) => { raf = cb; return 1; };
+    NEU.cheat = { god: true };   /* no soul hits: hit-stop runs on the wall clock and would flake the cadence */
+    NEU.polt.open();
+    const base = w.performance.now(), stepMs = 1000 / hz, samples = [];
+    for (let i = 1; i <= hz * 3; i++) { const cb = raf; raf = null; if (cb) cb(base + i * stepMs); if (i % (hz / 2) === 0) samples.push(poltHash(NEU)); }
+    return fnv(samples.join('|'));
+  };
+  const pc60 = poltCadence(60), pc240 = poltCadence(240);
+console.log('  P1-11 probe poltCadence60=' + pc60 + ' poltCadence240=' + pc240);
+  ok('P1-11 polt: 60 Hz and 240 Hz cadence land on identical state', pc60 === pc240);
+}
+
+/* P1-11 quiz: the dodge phase steps on the kernel accumulator. Drive a
+   real show to DODGE FIRE (poll + answer, never sleep-assert), then
+   step the kernel tick clock by hand and watch the soul move. */
+{
+  const NEU = boot(null, 'https://www.neu.ac/?seed=42'), w = NEU.__w, doc = w.document;
+  for (const f of ['core/kernel.js', 'core/rand.js', 'act4/quiz.js']) {
+    const p = path.join(ROOT, 'js', f);
+    if (srcExists(p)) { try { w.eval(readSrc(p, 'utf8')); } catch (e) { console.log('  !! quiz load ' + f + ': ' + e.message); } }
+  }
+  const qpoll = async (cond, ms) => { const t0 = Date.now(); while (!cond()) { if (Date.now() - t0 > ms) return false; await new Promise(r => setTimeout(r, 10)); } return true; };
+  const answerAsked = () => {
+    const q = NEU.quiz.questions[NEU.quiz.index];
+    const opts = doc.querySelectorAll('#quizOpts .quiz__o');
+    if (!q || opts.length !== 4 || [...opts].some(b => b.classList.contains('is-right'))) return false;
+    press(w, 'abcd'[q[3]]); return true;
+  };
+  NEU.quiz.open();
+  const reached = await qpoll(() => NEU.quiz.phase === 'dodge' || (answerAsked(), false), 20000);
+  ok('P1-11 quiz: DODGE FIRE reached on the kernel step', reached && NEU.quiz.phase === 'dodge');
+  if (NEU.quiz.phase === 'dodge') {
+    press(w, 'ArrowLeft');
+    const x0 = NEU.quiz.soul.x;
+    for (let i = 0; i < 10; i++) NEU.kernel.scenes.quiz.tick(34);
+    const moved = x0 - NEU.quiz.soul.x;
+    ok('P1-11 quiz: 10 stepped kernel ticks move the dodge soul (' + Math.round(moved) + ' px)', moved > 60);
+    press(w, 'ArrowLeft', 'keyup');
+  }
+  NEU.quiz.close();
+}
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 console.log('\n5. sans/talk debugger logs: counts and ids only, never line text');
 {

@@ -381,12 +381,10 @@
         if (hitCb) hitCb(d);
         continue;
       }
-      if (ds <= GRAZE_R) {
-        /* continuous window like the bullet mover's graze rule — the
-           meter should feed the same way whichever hostile body a
-           shot grazes; no once-per-dart latch */
-        if (grazeCb) grazeCb(d);
-      }
+      /* P1-9: the one band, passed the dart's own radius. The caller
+         owns the pay; gz is 1 on entry, 2 while it stays. */
+      var gz = NEU.danmaku && NEU.danmaku.graze ? NEU.danmaku.graze(d, soulX, soulY) : 0;
+      if (gz && grazeCb) grazeCb(d, gz);
       if (d.x < AX - CULL || d.x > AX + AW + CULL ||
           d.y < AY - CULL || d.y > AY + AH + CULL) darts.splice(i, 1);
     }
