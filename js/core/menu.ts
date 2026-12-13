@@ -17,6 +17,22 @@
   var NEU = window.NEU = window.NEU || {};
   if (NEU.menu) return;                       /* built already */
 
+  function dbgLog(kind, msg) {
+    try { var d = (NEU as any).debugger || (NEU.settings && NEU.settings.debug); if (d && d.log) d.log(kind, msg); } catch (e) {}
+  }
+
+
+
+
+
+
+
+
+
+
+
+
+
   /* One short line per tier. These describe the maths in diff.js and
      nothing else — no story, no names of rooms, fights or items. */
   var FX = {
@@ -663,12 +679,15 @@
     if (paused) {
       box._body.appendChild(button('CONTINUE...', 'menu__primary', function () { close(); }));
       box._body.appendChild(button('CONFIG', '', function () {
+        dbgLog('menu', 'settings requested paused');
         if (NEU.settings && NEU.settings.open) NEU.settings.open();
       }));
       box._body.appendChild(button('HIDE UI', '', function () {
+        dbgLog('menu', 'hide-ui requested');
         if (NEU.tphud && NEU.tphud.setUIHidden) { NEU.tphud.setUIHidden(true); close(); }
       }));
       box._body.appendChild(button('SAVE PNG', '', function () {
+        dbgLog('menu', 'png-export requested');
         if (NEU.tphud && NEU.tphud.exportPNG) NEU.tphud.exportPNG();
       }));
       box._body.appendChild(button('EXIT', 'menu__danger', function () {
@@ -695,6 +714,7 @@
       setScreen('difficulty');
     }));
     box._body.appendChild(button('Config', '', function () {
+      dbgLog('menu', 'settings requested');
       if (NEU.settings && NEU.settings.open) NEU.settings.open();
     }));
     box._body.appendChild(button('Save', '', function () { setScreen('save'); }));
@@ -1084,6 +1104,7 @@
     box.classList.toggle('is-overlay', paused && !!(host && host.overlay));
     box._win.classList.toggle('console-panel', paused);
     setScreen(name || 'root');
+    dbgLog('menu', 'open screen=' + screen + ' paused=' + paused);
     /* overlay hosts (boss Esc) float over the untouched scene: never fit it */
     if (paused && !(host && host.overlay)) fitView(host && host.view || defaultView());
   }
@@ -1104,6 +1125,7 @@
     seqStop();
     box.classList.remove('is-intro');
     box.hidden = true;
+    dbgLog('menu', 'close screen=' + screen + ' paused=' + wasPaused + ' silent=' + !!silent);
     var back = returnTo;
     returnTo = null;
     if (back && back !== document.body && document.contains(back) && back.focus) back.focus();
@@ -1278,6 +1300,7 @@
        scene is left exactly where it is (no fit, no shift). */
     pause: function (h?) {
       if (active && paused) return;
+      dbgLog('pause', 'open host=' + (h && h.name || '-'));
       paused = true; host = h && (h.resume || h.exit) ? h : null; open('root');
     },
     /* The settings slider shows the same one-line description as the

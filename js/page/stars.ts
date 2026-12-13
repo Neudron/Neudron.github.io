@@ -48,6 +48,24 @@
   /* NEU.motion (motion.js) is the one source; it can change live. */
   if (window.NEU && window.NEU.motion) window.NEU.motion.on(function (r) { reduce = r; });
 
+  function dbgLog(kind, msg) {
+    try { var d = (NEU as any).debugger || (NEU.settings && NEU.settings.debug); if (d && d.log) d.log(kind, msg); } catch (e) {}
+  }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
   var canvas = document.getElementById('starCanvas');
   if (!canvas) return;
   var ctx = canvas.getContext('2d');
@@ -257,7 +275,7 @@
   /* ── loop ───────────────────────────────────────────────────── */
   var last = 0;
   var visible = !document.hidden;
-  document.addEventListener('visibilitychange', function () { visible = !document.hidden; });
+  document.addEventListener('visibilitychange', function () { visible = !document.hidden; dbgLog('landing', visible ? 'stars visible' : 'stars hidden'); });
 
   function tick(now) {
     requestAnimationFrame(tick);
@@ -294,6 +312,7 @@
   addEventListener('resize', resize, { passive: true });
   addEventListener('scroll', function () { layoutSecret(); }, { passive: true });
   resize();
+  dbgLog('landing', 'stars mount ' + w + 'x' + h);
 
   if (reduce) {
     /* A still night sky: the field is there, nothing blinks.

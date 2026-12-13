@@ -321,17 +321,14 @@
       if (t && t !== window && (t.src || t.href)) dbgLog('asset', 'failed to load ' + String(t.src || t.href).split('/').slice(-2).join('/') + ' (' + String(t.tagName || '?').toLowerCase() + ')');
     };
     var onVis = function () { dbgLog('page', document.hidden ? 'hidden' : 'visible'); };
-    var onSet = function (e) { dbgLog('settings', e.detail && e.detail.open ? 'panel opened' : 'panel closed'); };
     addEventListener('error', onErr);
     addEventListener('error', onRes, true);
     addEventListener('unhandledrejection', onRej);
     document.addEventListener('visibilitychange', onVis);
-    addEventListener('neu:settings', onSet);
     dbgOff.push(function () {
       removeEventListener('keydown', onKey, true); removeEventListener('pointerdown', onPtr, true);
       removeEventListener('error', onErr); removeEventListener('error', onRes, true);
       removeEventListener('unhandledrejection', onRej); document.removeEventListener('visibilitychange', onVis);
-      removeEventListener('neu:settings', onSet);
     });
     ['error', 'warn'].forEach(function (lv) {
       var orig = console[lv];
@@ -451,6 +448,7 @@
       sw.setAttribute('aria-checked', String(!on));
       syncText();
       cb(!on);
+      dbgLog('setting', id + ' ' + (!on ? 'on' : 'off'));
     });
     syncText();
 
@@ -507,7 +505,7 @@
     function vtext() { rg.setAttribute('aria-valuetext', fmt(+rg.value)); }
     function push() { set_(+rg.value); vtext(); }
     rg.addEventListener('input', push);
-    rg.addEventListener('change', function () { push(); if (after) after(+rg.value); });
+    rg.addEventListener('change', function () { push(); dbgLog('setting', id + ' -> ' + rg.value); if (after) after(+rg.value); });
     /* Label only. Building the panel must not WRITE a value: that turned
        an old save's "no shake" into 100 % before anyone touched it. */
     vtext();
@@ -1396,6 +1394,7 @@
     var first = panel.querySelector('.sett__cat') || panel.querySelector('[role="radio"][tabindex="0"]');
     (first || panel.querySelector('.sett__x')).focus();
     requestAnimationFrame(function () { panel.classList.add('is-in'); });
+    dbgLog('settings', 'panel opened');
     dispatchEvent(new CustomEvent('neu:settings', { detail: { open: true } }));
   }
 
@@ -1412,6 +1411,7 @@
     returnTo = null;
     if (back && back !== document.body && document.contains(back) && back.focus) back.focus();
     else if (btn) btn.focus();
+    dbgLog('settings', 'panel closed');
     dispatchEvent(new CustomEvent('neu:settings', { detail: { open: false } }));
   }
 
