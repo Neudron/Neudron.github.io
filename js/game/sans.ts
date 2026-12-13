@@ -45,6 +45,20 @@
      answer so the settings panel can turn motion back on for a player
      whose OS asks for calm, and calm back on for one whose OS does not. */
   function calm() { return NEU.motion ? NEU.motion.reduced() : reduced; }
+  /* Debugger talk/key logs: counts and ids only, never line text. */
+  function dbgTalk(kind, msg) {
+    try {
+      var d = NEU.debugger;
+      if (d && d.log) d.log(kind, msg);
+      else if (NEU.settings && NEU.settings.debug && NEU.settings.debug.log) NEU.settings.debug.log(kind, msg);
+    } catch (e) {}
+  }
+  var talkSkips = 0, dbgKLast = 'off', dbgSLast = 'away', dbgFxLive = false;
+  function dbgFx(live) {
+    if (live === dbgFxLive) return;
+    dbgFxLive = live;
+    dbgTalk('keyfx', live ? 'on' : 'off');
+  }
   /* Sound has its own switch (settings.js, M), read at the moment it
      plays. Reduced motion used to silence it too, which left people with
      calm motion on their device and no sound they had never asked to lose. */
@@ -839,6 +853,7 @@
     /* Replacing an open dialogue ends the old one as interrupted: its
        watcher saves where it was instead of absorbing this dialogue's
        line indices (the single watcher would otherwise lie). */
+    if (!tbox.hidden && queue.length) dbgTalk('talk.backlog', 'lines=' + queue.length);
     if (watch && !tbox.hidden) watch(-1, -1);
     queue = lines.slice();
     talkCue = cue;
@@ -846,6 +861,7 @@
       return Array.isArray(who) ? (who[i] || 'narr') : (who || 'sans');
     });
     curIdx = 0; curTotal = lines.length;
+    dbgTalk('talk.open', 'lines=' + curTotal);
     tbox.hidden = false;
     /* a room up and the box would cover the player's feet: open it at the top instead */
     var E = NEU.engine, ps = E && E.room && E.api && E.api.playerScreen ? E.api.playerScreen() : null;
@@ -857,6 +873,7 @@
     var gen = ++lineGen;
     clearInterval(typing); clearTimeout(next.hold);
     if (!queue.length) {
+      dbgTalk('talk.close', 'lines=' + curTotal);
       tbox.hidden = true;
       srSay(''); setFace();
       /* the talk ended or was cut short — the watcher wants to know:
@@ -930,10 +947,13 @@
   /* Clear the box without saying anything new — rooms call this on
      entry so a door does not carry the last room's half-typed line. */
   NEU.talk.close = function () {
+    var wasOpen = !tbox.hidden;
+    if (wasOpen && queue.length) dbgTalk('talk.backlog', 'lines=' + queue.length);
     clearInterval(typing); clearTimeout(next.hold);
     clearTimeout(xHoldTimer); xHoldTimer = null; xHeld = false; xDown = false;
     queue = [];
     if (tbox) tbox.hidden = true;
+    if (wasOpen) dbgTalk('talk.close', 'lines=' + curTotal);
     srSay(''); setFace();
     if (watch) watch(-1, -1);
   };
@@ -948,6 +968,8 @@
       armHold();
       return;
     }
+    talkSkips++;
+    dbgTalk('talk.skip', 'skips=' + talkSkips + ' idx=' + curIdx + '/' + curTotal);
     next();
   };
   NEU.talk.holdStart = function () {
@@ -955,6 +977,7 @@
     xHoldTimer = setTimeout(function () {
       xHoldTimer = null;
       xHeld = true;
+      dbgTalk('talk.holdx', 'lines=' + (queue.length + (typing ? 1 : 0)));
       if (typing) typeLine(curLine, curV);
       else { clearTimeout(next.hold); next.hold = setTimeout(next, 120); }
     }, 350);
@@ -1017,9 +1040,12 @@
      screen while still talking, and a dialog box for someone who is no
      longer there is just litter. */
   function shutUp() {
+    var wasOpen = !tbox.hidden;
+    if (wasOpen && queue.length) dbgTalk('talk.backlog', 'lines=' + queue.length);
     clearInterval(typing); clearTimeout(next.hold);
     clearTimeout(xHoldTimer); xHoldTimer = null; xHeld = false; xDown = false;
     queue = []; queueV = []; ttxt.textContent = ''; tbox.hidden = true;
+    if (wasOpen) dbgTalk('talk.close', 'lines=' + curTotal);
     srSay(''); setFace();
     if (watch) watch(-1, -1);
   }
@@ -1127,6 +1153,8 @@
     requestAnimationFrame(loop);
     now = now || performance.now();
     var dt = Math.min(0.05, (now - slast) / 1000); slast = now;
+    if (kstate !== dbgKLast) { dbgTalk('key.kstate', dbgKLast + ' -> ' + kstate); dbgKLast = kstate; }
+    if (state !== dbgSLast) { dbgTalk('sword.state', dbgSLast + ' -> ' + state); dbgSLast = state; }
 
     /* The key runs its own physics independent of the sword's state —
        by the time it exists the sword is gone, and it has to keep
@@ -1347,8 +1375,13 @@
     /* Feeding him beats everything else he might have to say. */
     if (hasFood) { summonDog(); return; }
     if (state === 'broken') {
-      say(dogOut ? ["he's not going anywhere either."]
-                 : [IDLE_LINES[idleSpin++ % IDLE_LINES.length]]);
+      if (dogOut) say(["he's not going anywhere either."]);
+      else {
+        var idleIdx = idleSpin % IDLE_LINES.length;
+        idleSpin++;
+        dbgTalk('talk.idle', 'idx=' + idleIdx);
+        say([IDLE_LINES[idleIdx]]);
+      }
       return;
     }
     if (state === 'here') {
@@ -1614,13 +1647,14 @@
   /* One overlay canvas for everything the key does on screen. Early-outs
      with no draw calls while there is nothing to show. */
   function keyFx(now) {
-    if (sceneMounted()) return;
+    if (sceneMounted()) { dbgFx(false); return; }
     var pg = pageGfx();
-    if (!pg) return;
+    if (!pg) { dbgFx(false); return; }
     if (fxEl.width !== innerWidth || fxEl.height !== innerHeight) {
       fxEl.width = innerWidth; fxEl.height = innerHeight; fxDirty = false;
     }
     var live = hasKey && (kstate === 'held' || kstate === 'carry' || kstate === 'thrown' || kstate === 'fall') || fxFlash || fxSpark.length;
+    dbgFx(!!live);
     if (!live) {
       if (fxDirty) {
         if (pg) {
@@ -3019,7 +3053,7 @@
     get carried()    { return kstate === 'carry'; },
     get tvBroken()   { return tvBroken; },
     get lines()   { return LINES.length; },
-    deathQuip: function () { say([DEATH_QUIPS[deathSpin++ % DEATH_QUIPS.length]]); },
+    deathQuip: function () { var dqId = deathSpin % DEATH_QUIPS.length; deathSpin++; dbgTalk('talk.deathquip', 'id=' + dqId); say([DEATH_QUIPS[dqId]]); },
     get deathQuips() { return DEATH_QUIPS.length; },
     get beats()   { return beatOn ? beatI : 0; }
   };
