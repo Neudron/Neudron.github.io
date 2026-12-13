@@ -120,6 +120,49 @@ ok('off stops recording', await page.evaluate(n => NEU.settings.debug.entries.le
 ok('toggles persist in the save flags', await page.evaluate(() => NEU.save.flag('opt_debugger') === 0 && NEU.save.flag('bossIndicators') === false));
 ok('the debugger sent no non-GET request', external.length === 0, external);
 
+/* public NEU.debugger API: shape, off no-op, on records, caps, header fields */
+const apiShape = await page.evaluate(() => {
+  const d = NEU.debugger || {};
+  return { fns: ['on','off','isOn','log','transition','report','reportJSON','entries'].map(k => typeof d[k]),
+           onState: d.isOn ? d.isOn() : null };
+});
+ok('NEU.debugger exposes the public API', apiShape.fns.every(t => t === 'function') && apiShape.onState === false, apiShape);
+const offProbe = await page.evaluate(() => {
+  const n = NEU.debugger.entries().length;
+  NEU.debugger.log('probe', 'dbg01-off-probe'); NEU.debugger.transition('dbg01-off');
+  return { n, found: NEU.debugger.entries().some(e => e.m.indexOf('dbg01-off-probe') >= 0) };
+});
+ok('NEU.debugger.log is a no-op while off', !offProbe.found, offProbe);
+const onProbe = await page.evaluate(() => {
+  const onRet = NEU.debugger.on();
+  NEU.debugger.log('probe', 'dbg01-on-probe', 'stack line');
+  NEU.debugger.log('probe', 'x'.repeat(500), 'y'.repeat(2000));
+  NEU.debugger.transition('dbg01-on');
+  const es = NEU.debugger.entries();
+  const long = es.filter(e => /^x+$/.test(e.m))[0];
+  return { onRet, isOn: NEU.debugger.isOn(),
+    found: es.some(e => e.k === 'probe' && e.m.indexOf('dbg01-on-probe') >= 0 && e.s === 'stack line'),
+    msgLen: long ? long.m.length : -1, stackLen: long && long.s ? long.s.length : -1,
+    txt: NEU.debugger.report(), jsn: JSON.parse(NEU.debugger.reportJSON()) };
+});
+ok('on() turns it on and log lands in entries', onProbe.onRet === true && onProbe.isOn === true && onProbe.found, { onRet: onProbe.onRet, found: onProbe.found });
+ok('msg capped at 320 and stack at 1200', onProbe.msgLen === 320 && onProbe.stackLen === 1200, { msgLen: onProbe.msgLen, stackLen: onProbe.stackLen });
+ok('log appears in text report', onProbe.txt.indexOf('dbg01-on-probe') >= 0 && /probe/.test(onProbe.txt));
+ok('report header enriched', /version:/.test(onProbe.txt) && /saveVersion:/.test(onProbe.txt) && /route:/.test(onProbe.txt) && /reducedMotion:/.test(onProbe.txt) && /pointer:/.test(onProbe.txt) && /webgl:/.test(onProbe.txt) && /flagCount:/.test(onProbe.txt) && /playtime:/.test(onProbe.txt), onProbe.txt.split('\n').slice(0, 16));
+ok('report state has flags/playtime/particles', /flags=\d+/.test(onProbe.txt) && /playtime=/.test(onProbe.txt) && /parts=\d+/.test(onProbe.txt), onProbe.txt.match(/^state:.*$/m));
+ok('JSON shape has header fields and entries', onProbe.jsn.app === 'neu debug report' && Array.isArray(onProbe.jsn.entries) &&
+  onProbe.jsn.entries.some(e => e.m.indexOf('dbg01-on-probe') >= 0) && typeof onProbe.jsn.flagCount === 'number' &&
+  typeof onProbe.jsn.route === 'string' && typeof onProbe.jsn.webgl === 'string' &&
+  typeof onProbe.jsn.reducedMotion === 'string' && typeof onProbe.jsn.pointer === 'string' &&
+  'version' in onProbe.jsn && 'saveVersion' in onProbe.jsn && 'playtime' in onProbe.jsn, Object.keys(onProbe.jsn));
+const offAgain = await page.evaluate(() => {
+  const r = NEU.debugger.off();
+  const n = NEU.debugger.entries().length;
+  NEU.debugger.log('probe', 'dbg01-off-again');
+  return { r, isOn: NEU.debugger.isOn(), n2: NEU.debugger.entries().length, n, flag: NEU.save.flag('opt_debugger') };
+});
+ok('off() stops recording and persists flag 0', offAgain.r === false && offAgain.isOn === false && offAgain.n2 === offAgain.n && offAgain.flag === 0, offAgain);
+
 console.log(`${pass} passed, ${fail} failed`);
 await browser.close(); srv.close && srv.close();
 process.exit(fail ? 1 : 0);
