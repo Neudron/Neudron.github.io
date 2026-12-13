@@ -33,7 +33,8 @@
     entities: [
       { t: 'exit', x: 14, y: 5, to: 'wex_city_02', spawn: 'from_wex_city_01_east', style: 'door' },
       { t: 'exit', x: 7, y: 10, to: 'wex_city_06', spawn: 'from_wex_city_01_south', style: 'door' },
-      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['a room made for walking through, not staying in.'] }
+      { t: 'cityprop', v: 'shelter', x: 4, y: 6 },
+      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['A gable end cuts the sky. You cross it without stopping.'] }
     ]
   });
 
@@ -62,7 +63,8 @@
       { t: 'exit', x: 0, y: 5, to: 'wex_city_01', spawn: 'from_wex_city_02_west', style: 'door' },
       { t: 'exit', x: 14, y: 5, to: 'wex_city_03', spawn: 'from_wex_city_02_east', style: 'stairs' },
       { t: 'exit', x: 7, y: 10, to: 'wex_city_07', spawn: 'from_wex_city_02_south', style: 'stairs' },
-      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['a room made for walking through, not staying in.'] }
+      { t: 'cityprop', v: 'stallback', x: 6, y: 5 },
+      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['The arcade drips somewhere offstage. The path climbs a little here.'] }
     ]
   });
 
@@ -91,7 +93,8 @@
       { t: 'exit', x: 0, y: 5, to: 'wex_city_02', spawn: 'from_wex_city_03_west', style: 'stairs' },
       { t: 'exit', x: 14, y: 5, to: 'wex_city_04', spawn: 'from_wex_city_03_east', style: 'door' },
       { t: 'exit', x: 7, y: 10, to: 'wex_city_08', spawn: 'from_wex_city_03_south', style: 'door' },
-      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['a room made for walking through, not staying in.'] }
+      { t: 'cityprop', v: 'planter', x: 11, y: 3 },
+      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['A chimney breathes slow smoke over the roofline. The path loops back on itself.'] }
     ]
   });
 
@@ -120,7 +123,8 @@
       { t: 'exit', x: 0, y: 5, to: 'wex_city_03', spawn: 'from_wex_city_04_west', style: 'door' },
       { t: 'exit', x: 14, y: 5, to: 'wex_flooded_clock_court', spawn: 'from_wex_city_04_east', style: 'stairs' },
       { t: 'exit', x: 7, y: 10, to: 'wex_city_09', spawn: 'from_wex_city_04_south', style: 'stairs' },
-      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['a room made for walking through, not staying in.'] }
+      { t: 'cityprop', v: 'lamp', x: 11, y: 5 },
+      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['A shut kiosk keeps the corner. The path descends, politely.'] }
     ]
   });
 
@@ -147,6 +151,7 @@
     entities: [
       { t: 'exit', x: 0, y: 5, to: 'wex_city_04', spawn: 'from_wex_flooded_clock_court_west', style: 'stairs' },
       { t: 'exit', x: 7, y: 10, to: 'wex_lantern_arcade', spawn: 'from_wex_flooded_clock_court_south', style: 'door' },
+      { t: 'cityprop', v: 'fountain', x: 6, y: 5 },
       { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['a clock court knee-deep in still water'] }
     ]
   });
@@ -176,7 +181,8 @@
       { t: 'exit', x: 14, y: 5, to: 'wex_city_07', spawn: 'from_wex_city_06_east', style: 'stairs' },
       { t: 'exit', x: 7, y: 0, to: 'wex_city_01', spawn: 'from_wex_city_06_north', style: 'door' },
       { t: 'exit', x: 7, y: 10, to: 'wex_city_11', spawn: 'from_wex_city_06_south', style: 'stairs' },
-      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['a room made for walking through, not staying in.'] }
+      { t: 'cityprop', v: 'stallback', x: 6, y: 7 },
+      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['The arcade drips somewhere offstage. The path loops back on itself.'] }
     ]
   });
 
@@ -207,7 +213,8 @@
       { t: 'exit', x: 14, y: 5, to: 'wex_city_08', spawn: 'from_wex_city_07_east', style: 'door' },
       { t: 'exit', x: 7, y: 0, to: 'wex_city_02', spawn: 'from_wex_city_07_north', style: 'stairs' },
       { t: 'exit', x: 7, y: 10, to: 'wex_city_12', spawn: 'from_wex_city_07_south', style: 'door' },
-      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['a room made for walking through, not staying in.'] }
+      { t: 'cityprop', v: 'planter', x: 10, y: 3 },
+      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['A chimney breathes slow smoke over the roofline. The path descends, politely.'] }
     ]
   });
 
@@ -238,7 +245,8 @@
       { t: 'exit', x: 14, y: 5, to: 'wex_city_09', spawn: 'from_wex_city_08_east', style: 'stairs' },
       { t: 'exit', x: 7, y: 0, to: 'wex_city_03', spawn: 'from_wex_city_08_north', style: 'door' },
       { t: 'exit', x: 7, y: 10, to: 'wex_city_13', spawn: 'from_wex_city_08_south', style: 'stairs' },
-      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['a room made for walking through, not staying in.'] }
+      { t: 'cityprop', v: 'lamp', x: 4, y: 8 },
+      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['A shut kiosk keeps the corner. You skirt the middle and keep going.'] }
     ]
   });
 
@@ -269,7 +277,8 @@
       { t: 'exit', x: 14, y: 5, to: 'wex_lantern_arcade', spawn: 'from_wex_city_09_east', style: 'door' },
       { t: 'exit', x: 7, y: 0, to: 'wex_city_04', spawn: 'from_wex_city_09_north', style: 'stairs' },
       { t: 'exit', x: 7, y: 10, to: 'wex_city_14', spawn: 'from_wex_city_09_south', style: 'door' },
-      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['a room made for walking through, not staying in.'] }
+      { t: 'cityprop', v: 'bin', x: 4, y: 3 },
+      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['The viaduct hums overhead. You cross it without stopping.'] }
     ]
   });
 
@@ -298,6 +307,7 @@
       { t: 'exit', x: 0, y: 5, to: 'wex_city_09', spawn: 'from_wex_lantern_arcade_west', style: 'door' },
       { t: 'exit', x: 7, y: 0, to: 'wex_flooded_clock_court', spawn: 'from_wex_lantern_arcade_north', style: 'door' },
       { t: 'exit', x: 7, y: 10, to: 'wex_tiled_fountain', spawn: 'from_wex_lantern_arcade_south', style: 'stairs' },
+      { t: 'cityprop', v: 'hydrant', x: 7, y: 4 },
       { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['lanterns that never share a shadow'] }
     ]
   });
@@ -327,7 +337,8 @@
       { t: 'exit', x: 14, y: 5, to: 'wex_city_12', spawn: 'from_wex_city_11_east', style: 'door' },
       { t: 'exit', x: 7, y: 0, to: 'wex_city_06', spawn: 'from_wex_city_11_north', style: 'stairs' },
       { t: 'exit', x: 7, y: 10, to: 'wex_city_16', spawn: 'from_wex_city_11_south', style: 'door' },
-      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['a room made for walking through, not staying in.'] }
+      { t: 'cityprop', v: 'planter', x: 10, y: 5 },
+      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['A chimney breathes slow smoke over the roofline. You skirt the middle and keep going.'] }
     ]
   });
 
@@ -358,7 +369,8 @@
       { t: 'exit', x: 14, y: 5, to: 'wex_city_13', spawn: 'from_wex_city_12_east', style: 'stairs' },
       { t: 'exit', x: 7, y: 0, to: 'wex_city_07', spawn: 'from_wex_city_12_north', style: 'door' },
       { t: 'exit', x: 7, y: 10, to: 'wex_city_17', spawn: 'from_wex_city_12_south', style: 'stairs' },
-      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['a room made for walking through, not staying in.'] }
+      { t: 'cityprop', v: 'lamp', x: 5, y: 5 },
+      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['A shut kiosk keeps the corner. You cross it without stopping.'] }
     ]
   });
 
@@ -389,7 +401,8 @@
       { t: 'exit', x: 14, y: 5, to: 'wex_city_14', spawn: 'from_wex_city_13_east', style: 'door' },
       { t: 'exit', x: 7, y: 0, to: 'wex_city_08', spawn: 'from_wex_city_13_north', style: 'stairs' },
       { t: 'exit', x: 7, y: 10, to: 'wex_city_18', spawn: 'from_wex_city_13_south', style: 'door' },
-      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['a room made for walking through, not staying in.'] }
+      { t: 'cityprop', v: 'bin', x: 5, y: 7 },
+      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['The viaduct hums overhead. The path climbs a little here.'] }
     ]
   });
 
@@ -420,7 +433,8 @@
       { t: 'exit', x: 14, y: 5, to: 'wex_tiled_fountain', spawn: 'from_wex_city_14_east', style: 'stairs' },
       { t: 'exit', x: 7, y: 0, to: 'wex_city_09', spawn: 'from_wex_city_14_north', style: 'door' },
       { t: 'exit', x: 7, y: 10, to: 'wex_city_19', spawn: 'from_wex_city_14_south', style: 'stairs' },
-      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['a room made for walking through, not staying in.'] }
+      { t: 'cityprop', v: 'shelter', x: 9, y: 3 },
+      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['A gable end cuts the sky. The path loops back on itself.'] }
     ]
   });
 
@@ -449,6 +463,7 @@
       { t: 'exit', x: 0, y: 5, to: 'wex_city_14', spawn: 'from_wex_tiled_fountain_west', style: 'stairs' },
       { t: 'exit', x: 7, y: 0, to: 'wex_lantern_arcade', spawn: 'from_wex_tiled_fountain_north', style: 'stairs' },
       { t: 'exit', x: 7, y: 10, to: 'wex_covered_market', spawn: 'from_wex_tiled_fountain_south', style: 'door' },
+      { t: 'cityprop', v: 'crates', x: 4, y: 3 },
       { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['street names on the tiles, all of them changed'] }
     ]
   });
@@ -478,7 +493,8 @@
       { t: 'exit', x: 14, y: 5, to: 'wex_city_17', spawn: 'from_wex_city_16_east', style: 'stairs' },
       { t: 'exit', x: 7, y: 0, to: 'wex_city_11', spawn: 'from_wex_city_16_north', style: 'door' },
       { t: 'exit', x: 7, y: 10, to: 'wex_city_21', spawn: 'from_wex_city_16_south', style: 'stairs' },
-      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['a room made for walking through, not staying in.'] }
+      { t: 'cityprop', v: 'lamp', x: 4, y: 5 },
+      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['A shut kiosk keeps the corner. The path climbs a little here.'] }
     ]
   });
 
@@ -509,7 +525,8 @@
       { t: 'exit', x: 14, y: 5, to: 'wex_city_18', spawn: 'from_wex_city_17_east', style: 'door' },
       { t: 'exit', x: 7, y: 0, to: 'wex_city_12', spawn: 'from_wex_city_17_north', style: 'stairs' },
       { t: 'exit', x: 7, y: 10, to: 'wex_city_22', spawn: 'from_wex_city_17_south', style: 'door' },
-      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['a room made for walking through, not staying in.'] }
+      { t: 'cityprop', v: 'bin', x: 7, y: 6 },
+      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['The viaduct hums overhead. The path loops back on itself.'] }
     ]
   });
 
@@ -540,7 +557,8 @@
       { t: 'exit', x: 14, y: 5, to: 'wex_city_19', spawn: 'from_wex_city_18_east', style: 'stairs' },
       { t: 'exit', x: 7, y: 0, to: 'wex_city_13', spawn: 'from_wex_city_18_north', style: 'door' },
       { t: 'exit', x: 7, y: 10, to: 'wex_city_23', spawn: 'from_wex_city_18_south', style: 'stairs' },
-      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['a room made for walking through, not staying in.'] }
+      { t: 'cityprop', v: 'shelter', x: 9, y: 5 },
+      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['A gable end cuts the sky. The path descends, politely.'] }
     ]
   });
 
@@ -571,7 +589,8 @@
       { t: 'exit', x: 14, y: 5, to: 'wex_covered_market', spawn: 'from_wex_city_19_east', style: 'door' },
       { t: 'exit', x: 7, y: 0, to: 'wex_city_14', spawn: 'from_wex_city_19_north', style: 'stairs' },
       { t: 'exit', x: 7, y: 10, to: 'wex_city_24', spawn: 'from_wex_city_19_south', style: 'door' },
-      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['a room made for walking through, not staying in.'] }
+      { t: 'cityprop', v: 'stallback', x: 4, y: 5 },
+      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['The arcade drips somewhere offstage. You skirt the middle and keep going.'] }
     ]
   });
 
@@ -600,6 +619,7 @@
       { t: 'exit', x: 0, y: 5, to: 'wex_city_19', spawn: 'from_wex_covered_market_west', style: 'door' },
       { t: 'exit', x: 7, y: 0, to: 'wex_tiled_fountain', spawn: 'from_wex_covered_market_north', style: 'door' },
       { t: 'exit', x: 7, y: 10, to: 'wex_high_bridge', spawn: 'from_wex_covered_market_south', style: 'stairs' },
+      { t: 'cityprop', v: 'busstop', x: 4, y: 7 },
       { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['a market roof held up by old notices'] }
     ]
   });
@@ -627,7 +647,8 @@
     entities: [
       { t: 'exit', x: 14, y: 5, to: 'wex_city_22', spawn: 'from_wex_city_21_east', style: 'door' },
       { t: 'exit', x: 7, y: 0, to: 'wex_city_16', spawn: 'from_wex_city_21_north', style: 'stairs' },
-      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['a room made for walking through, not staying in.'] }
+      { t: 'cityprop', v: 'bin', x: 7, y: 8 },
+      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['The viaduct hums overhead. The path descends, politely.'] }
     ]
   });
 
@@ -656,7 +677,8 @@
       { t: 'exit', x: 0, y: 5, to: 'wex_city_21', spawn: 'from_wex_city_22_west', style: 'door' },
       { t: 'exit', x: 14, y: 5, to: 'wex_city_23', spawn: 'from_wex_city_22_east', style: 'stairs' },
       { t: 'exit', x: 7, y: 0, to: 'wex_city_17', spawn: 'from_wex_city_22_north', style: 'door' },
-      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['a room made for walking through, not staying in.'] }
+      { t: 'cityprop', v: 'shelter', x: 3, y: 3 },
+      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['A gable end cuts the sky. You skirt the middle and keep going.'] }
     ]
   });
 
@@ -685,7 +707,8 @@
       { t: 'exit', x: 0, y: 5, to: 'wex_city_22', spawn: 'from_wex_city_23_west', style: 'stairs' },
       { t: 'exit', x: 14, y: 5, to: 'wex_city_24', spawn: 'from_wex_city_23_east', style: 'door' },
       { t: 'exit', x: 7, y: 0, to: 'wex_city_18', spawn: 'from_wex_city_23_north', style: 'stairs' },
-      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['a room made for walking through, not staying in.'] }
+      { t: 'cityprop', v: 'stallback', x: 3, y: 5 },
+      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['The arcade drips somewhere offstage. You cross it without stopping.'] }
     ]
   });
 
@@ -714,7 +737,8 @@
       { t: 'exit', x: 0, y: 5, to: 'wex_city_23', spawn: 'from_wex_city_24_west', style: 'door' },
       { t: 'exit', x: 14, y: 5, to: 'wex_high_bridge', spawn: 'from_wex_city_24_east', style: 'stairs' },
       { t: 'exit', x: 7, y: 0, to: 'wex_city_19', spawn: 'from_wex_city_24_north', style: 'door' },
-      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['a room made for walking through, not staying in.'] }
+      { t: 'cityprop', v: 'planter', x: 7, y: 8 },
+      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['A chimney breathes slow smoke over the roofline. The path climbs a little here.'] }
     ]
   });
 
@@ -741,6 +765,7 @@
     entities: [
       { t: 'exit', x: 0, y: 5, to: 'wex_city_24', spawn: 'from_wex_high_bridge_west', style: 'stairs' },
       { t: 'exit', x: 7, y: 0, to: 'wex_covered_market', spawn: 'from_wex_high_bridge_north', style: 'stairs' },
+      { t: 'cityprop', v: 'dumpster', x: 8, y: 5 },
       { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['a bridge whose shadow falls on a different street'] }
     ]
   });

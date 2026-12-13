@@ -138,7 +138,10 @@
       phase = 'floor';
       if (screen) paintFloor();
       if (NEU.save) { NEU.save.flag('elevator_floor', 1); if (clue) NEU.save.flag('floor0_open', 1); }
-      if (NEU.talk) NEU.talk(clue ? ['* YOU ARE ON FLOOR 0.', '* the button stays pressed in.'] : ['* YOU ARE ON FLOOR 0.', '* not pressed in. a throne room above the woods. a television in the city.'], 'narr');
+      var fl = clue ? ['* YOU ARE ON FLOOR 0.', '* the button stays pressed in.'] : ['* YOU ARE ON FLOOR 0.', '* not pressed in. a throne room above the woods. a television in the city.'];
+      /* P1-29: the city secret (rooms-d bench) reads from afar, here. */
+      if (!clue && NEU.save && NEU.save.flagged && NEU.save.flagged('city_secret')) fl.push('* the city below keeps every window on. one of them is dark.');
+      if (NEU.talk) NEU.talk(fl, 'narr');
       draw();
       return;
     }

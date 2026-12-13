@@ -275,7 +275,11 @@
       say(c, ['the screen clears. for a moment it holds a single number.', '0.', 'then snow.']);
       return;
     }
-    if (c.flagged('tv_zero')) { say(c, ['snow. the number does not come back.', 'you remember it anyway.']); return; }
+    if (c.flagged('tv_zero')) {
+      var vl = ['snow. the number does not come back.', 'you remember it anyway.'];
+      if (c.flagged('throne_zero')) vl.push('the stone between the thrones remembers it too.');
+      say(c, vl); return;
+    }
     if (sansHere(c)) { say(c, ['the television is on. it is showing the same thing as the one upstairs.', 'it has been the whole time.']); return; }
     say(c, ['the television is off. it is still warm.']);
   }

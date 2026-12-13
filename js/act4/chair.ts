@@ -48,7 +48,19 @@
     for (k in flags) if (k.indexOf('visit:') === 0 && flags[k]) out.push(k.slice(6));
     return out;
   }
-  function label(id) { return String(id).split('_').join(' '); }
+  /* P1-24 / C6: no map screen — the stop list reads by zone name, so a
+     stop is a place again ('woods — a1 clearing'), not a coordinate. */
+  var ZONE_NAMES = { a: 'woods', b: 'castle', d: 'city', e: 'home', f: 'deep woods', g: 'prize hall', h: 'the storm', p: 'tavern', s: 'savanna', x: 'the lab' };
+  function zoneOf(id) {
+    var s = String(id), head;
+    if (s.indexOf('wex_') === 0) {
+      head = s.slice(4).split('_')[0];
+      return head ? 'wex ' + head : 'wex';
+    }
+    head = s.split('_')[0].replace(/[0-9]+$/, '');
+    return ZONE_NAMES[head] || head;
+  }
+  function label(id) { return zoneOf(id) + ' — ' + String(id).split('_').join(' '); }
   function fill() {
     var list, i, li;
     if (!listEl) return;
@@ -131,7 +143,7 @@
     }
     return c;
   }
-  function zoneOf(id) {
+  function artZone(id) {
     var c = String(id || '').charAt(0);
     return c === 'p' ? 'tavern' : c === 'e' ? 'dad' : c === 's' ? 'sand' : 'woods';
   }
@@ -186,7 +198,7 @@
     rect(214 + flut, 138 + bob, 2, 4, '#C45A6A'); rect(224 - flut, 138 + bob, 2, 4, '#C45A6A');
     scroll('near', art.near, 124, rm ? 0 : clock * 14);
     rect(0, 160, CW, 20, '#241640'); rect(0, 160, CW, 1, '#4A3A6A'); rect(0, 164, CW, 16, '#1A1030');
-    list = visited(); z = zoneOf(list[sel]);
+    list = visited(); z = artZone(list[sel]);
     if (!art.cards[z]) art.cards[z] = bakeCard(z);
     image('card/' + z, art.cards[z], 244, 14);
     gfx.present('chair', cv);
