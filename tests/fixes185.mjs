@@ -547,6 +547,100 @@ console.log('\n6. BOSS-FEEL P0: dash buffer, retry intro, death beat + offer, pa
   const q2 = quizDeal('https://www.neu.ac/?seed=42');
   ok('seed=42: quiz initial deal identical over two boots', q1.length > 10 && q1 === q2);
 }
+/* P1-A: records (P1-2), save validation + dropped report (P1-4),
+   stale-tab banner (P1-5), completion denominators (P1-1). */
+{
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const until = async (fn, ms = 4000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (fn()) return true; await sleep(20); } return !!fn(); };
+  const load = (NEU, files) => {
+    const w = NEU.__w;
+    for (const f of files) {
+      const p = path.join(ROOT, 'js', f);
+      if (!srcExists(p)) { console.log('  !! missing ' + f); continue; }
+      try { w.eval(readSrc(p, 'utf8')); } catch (e) { console.log('  !! ' + f + ': ' + e.message); }
+    }
+  };
+  console.log('\n7. P1-2 records: hits funnel, best/attempts, clear stamp, meta_ survives newGame');
+  {
+    const NEU = boot({});
+    const S = NEU.scal;
+    S.invincible(false);
+    S.open(); S.simulate(0.3);
+    S.setHp(99);
+    for (let i = 0; i < 3; i++) S.hurtSoul();
+    ok('3 real hits funnel to hitsTaken=3 (shield/dash never counted)', S.hitsTaken === 3 && S.records().hits === 3, String(S.hitsTaken));
+    S.win();
+    const card = await until(() => !NEU.__w.document.getElementById('bhMsg').hidden);
+    const html = NEU.__w.document.getElementById('bhMsg').innerHTML;
+    ok('win card shows HITS 3', card && html.includes('HITS 3'), html);
+    ok('win stamps best-hits and clear:<tier>', NEU.save.flag('meta_scal_best_hits') === 3 && NEU.save.flagged('clear:medium'), JSON.stringify(NEU.save.data.flags));
+    ok('open counts an attempt', NEU.save.flag('meta_scal_attempts') === 1);
+    S.open();
+    ok('reopen counts attempt 2 and resets hits', NEU.save.flag('meta_scal_attempts') === 2 && S.hitsTaken === 0);
+    NEU.save.newGame();
+    ok('meta_* and clear:<tier> survive newGame', NEU.save.flag('meta_scal_attempts') === 2 && NEU.save.flag('meta_scal_best_hits') === 3 && NEU.save.flagged('clear:medium'));
+  }
+  console.log('\n8. P1-4 fuzz fixtures: bogus room/spawn/equip/items dropped with a count');
+  {
+    const KEY = 'neu.save.v1';
+    const J = o => JSON.stringify(o);
+    const NEU = boot({});
+    load(NEU, ['data/items.js', 'core/diff.js']);
+    const tile = ['#####', '#...#', '#...#', '#...#', '#####'].join('\n');
+    NEU.engine.register('e_home', { tiles: tile, tileset: 'woods', spawns: { bed: { x: 1, y: 1 } } });
+    NEU.engine.register('e_bed', { tiles: tile, tileset: 'woods', spawns: { default: { x: 1, y: 1 } } });
+    const base = { v: 4, act: 3, room: 'no_such_room', spawn: 'bed', flags: {}, items: ['blade', 'bogus_item', 'blade'], coins: 7, counts: { bogus_item: 2, bread: 1 }, equip: { melee: 'bogus_item', ranged: 'scythe', spell1: 'brimstone', spell2: 'soulshield' }, quest: { done: {}, counts: {} }, quiz: null, best: {}, stamp: 5 };
+    const res = NEU.save.importJSON(J(base));
+    ok('import of fuzz save succeeds and reports drops', !!(res && res.ok && res.dropped), JSON.stringify(res));
+    ok('bogus room dropped to null (act4 falls back to HOME/default)', NEU.save.data.room === null && res.dropped.room === 1, JSON.stringify(res.dropped));
+    ok('bogus/duplicate items dropped, known items kept', NEU.save.data.items.includes('blade') && !NEU.save.data.items.includes('bogus_item') && res.dropped.items >= 2);
+    ok('bad equip slots reset to defaults', NEU.save.data.equip.melee === 'blade' && res.dropped.equip >= 1);
+    ok('dropped() agrees with the import report', NEU.save.dropped().total === res.dropped.total && res.dropped.total >= 4, JSON.stringify(res.dropped));
+    const res2 = NEU.save.importJSON(J({ ...base, room: 'e_home', spawn: 'nowhere', items: ['blade'], counts: {}, equip: { melee: 'blade', ranged: 'soulfire', spell1: 'brimstone', spell2: 'soulshield' } }));
+    ok('bogus spawn in a real room dropped', NEU.save.data.room === 'e_home' && NEU.save.data.spawn === null && res2.dropped.spawn === 1, JSON.stringify(res2.dropped));
+  }
+  console.log('\n9. P1-5 stale tab: persistent banner + reload, re-warned on transition');
+  {
+    const KEY = 'neu.save.v1';
+    const J = o => JSON.stringify(o);
+    const NEU = boot({ [KEY]: J({ v: 4, act: 3, room: 'e_home', spawn: 'bed', flags: {}, items: [], coins: 10, counts: {}, equip: { melee: 'blade', ranged: 'soulfire', spell1: 'brimstone', spell2: 'soulshield' }, quest: { done: {}, counts: {} }, quiz: null, best: {}, stamp: 1000 }) });
+    const w = NEU.__w;
+    w.localStorage.setItem(KEY, J({ v: 4, act: 3, room: 'e_home', spawn: 'bed', flags: {}, items: [], coins: 999, counts: {}, equip: {}, quest: { done: {}, counts: {} }, quiz: null, best: {}, stamp: NEU.save.data.stamp + 100000 }));
+    NEU.save.flag('probe_stale', 1); NEU.save.flush();
+    const banner = () => w.document.getElementById('saveStale');
+    ok('newer other-tab save shows the persistent banner, not a scrolled-away line', !!banner() && /another tab/.test(banner().textContent), banner() ? banner().textContent : 'none');
+    ok('banner carries a reload button', !!banner() && [...banner().querySelectorAll('button')].some(b => b.textContent === 'reload'));
+    ok('other-tab coins untouched by the stale flush', JSON.parse(w.localStorage.getItem(KEY)).coins === 999);
+    banner().remove();
+    NEU.save.capture(); NEU.save.flush();
+    ok('a later transition re-warns with the banner again', !!banner());
+  }
+  console.log('\n10. P1-1 completion screen: per-category n/total, names veiled');
+  {
+    const KEY = 'neu.save.v1';
+    const J = o => JSON.stringify(o);
+    const NEU = boot({ [KEY]: J({ v: 4, act: 3, room: 'e_home', spawn: 'bed', flags: { 'rank:T': 1, 'rank:S': 1, dgn_heart_1: 1, dgn_bell: 1, secret_h1: 1, 'clear:medium': 1, cel_route: { i: 4 } }, items: ['blade', 'tea'], coins: 3, counts: {}, equip: { melee: 'blade', ranged: 'soulfire', spell1: 'brimstone', spell2: 'soulshield' }, quest: { done: { sans: 1 }, counts: {} }, quiz: null, best: {}, stamp: 1000 }) });
+    load(NEU, ['data/items.js', 'core/diff.js', 'core/menu.js']);
+    NEU.menu.open();
+    const w = NEU.__w;
+    const clickText = async (txt) => {
+      const t0 = Date.now();
+      while (Date.now() - t0 < 4000) {
+        const b = [...w.document.querySelectorAll('button')].find(x => x.textContent.trim() === txt);
+        if (b) { b.click(); return true; }
+        await sleep(20);
+      }
+      return false;
+    };
+    const toSave = await clickText('Save');
+    const toProg = await clickText('Progress');
+    const text = await until(() => w.document.body.textContent.includes('items:')) ? w.document.body.textContent : '';
+    ok('completion screen reached via Save > Progress', toSave && toProg);
+    ok('per-category totals shown (items /38, doors /9, chambers /8, cel /11, tiers /7)',
+      text.includes('items: 2/38') && text.includes('doors: 2/9') && text.includes('chambers: 1/8') && text.includes('cel maps: 4/11') && text.includes('tiers: 1/7'), text.slice(0, 400));
+    ok('hearts and veiled secrets are counts only', text.includes('hearts: 1/3') && text.includes('secrets: 1/5') && !text.includes('secret_h1'));
+  }
+}
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 console.log(fail ? 'SOME FAIL' : 'ALL PASS');
 process.exit(fail ? 1 : 0);

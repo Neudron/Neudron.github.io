@@ -726,6 +726,38 @@
       group.appendChild(ul);
       box._body.appendChild(group);
     }
+    /* P1-1 completion denominators: every category reads n/total. Names
+       stay veiled: secrets are a count only, and quest rows above already
+       read ??? until reachable. Counts come from the owners (items list,
+       save flags), never a second copy here. */
+    var flags = data.flags || {};
+    function flagN(list: any) { var n = 0; for (var fi = 0; fi < list.length; fi++) if (flags[list[fi]]) n++; return n; }
+    var ownedItems: any = {}, itemN = 0, allItems = NEU.items && NEU.items.all ? NEU.items.all : [];
+    var held = data.items || [];
+    for (var hi = 0; hi < held.length; hi++) if (!ownedItems[held[hi]] && NEU.items && NEU.items.get && NEU.items.get(held[hi])) { ownedItems[held[hi]] = 1; itemN++; }
+    var rankN = 0, rk: any;
+    for (rk in flags) if (Object.prototype.hasOwnProperty.call(flags, rk) && rk.indexOf('rank:') === 0 && flags[rk]) rankN++;
+    var tierIds = NEU.diff && NEU.diff.list ? NEU.diff.list() : [];
+    var tierList: any[] = [];
+    for (var ti = 0; ti < tierIds.length; ti++) tierList.push('clear:' + tierIds[ti]);
+    var celRoute = flags['cel_route'] && typeof flags['cel_route'].i === 'number' ? Math.min(11, Math.max(0, flags['cel_route'].i)) : 0;
+    var qp = NEU.quest && NEU.quest.progress ? NEU.quest.progress() : { done: 0, total: 0 };
+    var cats: any[] = [
+      ['quests', qp.done, qp.total],
+      ['items', itemN, allItems.length || 38],
+      ['doors', rankN, 9],
+      ['hearts', flagN(['dgn_heart_1', 'dgn_heart_2', 'dgn_heart_3']), 3],
+      ['chambers', flagN(['dgn_bell', 'dgn_book', 'dgn_drain', 'dgn_mimic', 'dgn_bridge', 'dgn_forge', 'dgn_cell', 'dgn_vault']), 8],
+      ['cel maps', celRoute, 11],
+      ['tiers', flagN(tierList), tierIds.length || 7],
+      ['secrets', flagN(['secret_h1', 'secret_h2', 'secret_h3', 'dgn_book', 'dgn_vault']), 5]
+    ];
+    var catBox = el('div', 'menu__prog');
+    catBox.appendChild(el('h4', '', 'the rest'));
+    var cul = el('ul', '');
+    for (var ci = 0; ci < cats.length; ci++) cul.appendChild(el('li', '', cats[ci][0] + ': ' + cats[ci][1] + '/' + cats[ci][2]));
+    catBox.appendChild(cul);
+    box._body.appendChild(catBox);
     var info = el('div', 'menu__file');
     info.appendChild(el('span', '', 'coins: ' +
       (NEU.save && NEU.save.coins ? NEU.save.coins() : (data.coins || 0))));

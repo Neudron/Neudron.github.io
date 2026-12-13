@@ -2501,7 +2501,8 @@
                lights: (room && look()) ? lightsFor(0, camX, camY, view()).list.length : 0,
                cine: cine, seat: sitting ? { x: sitting.x, y: sitting.y } : null,
                cat: cat ? { x: cat.x, y: cat.y, face: cat.face, moving: cat.moving, walked: cat.walked, trail: catTrail.length } : null,
-               view: view(), timers: timers.length, sys: SYS };
+               view: view(), timers: timers.length, sys: SYS,
+               spawnOk: function (id: any, spawn: any) { var t = resolve(id, spawn); return !!(t && rooms[t.id] && rooms[t.id].spawns && rooms[t.id].spawns[t.spawn]); } };
     },
     /* place the follower at a world point (the kitchen cat, recruited) */
     catSummon: function (x, y) { if (catActive()) catPlace(x, y); },
