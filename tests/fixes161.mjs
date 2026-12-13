@@ -286,6 +286,19 @@ console.log('\n5. post-tenna leave + reload stays playable');
   NEU.save.flag('tv_restored', 1);
   NEU.deck.open({ shelf: true });
   ok('tv_restored reopens the deck', NEU.deck.running === true);
+  if (NEU.deck.running) NEU.deck.close();
+  NEU.save.flag('must_leave', 1);
+  NEU.save.flag('wake_yap', 0);
+  NEU.save.flag('scal_spared', 1);
+  h.lines.length = 0;
+  NEU.engine.enter('e_home', 'bed');
+  ok('wake yap reads scal_spared (let her live, no ashes)', h.lines.some(l => /let her live/.test(String(l.text))) && !h.lines.some(l => /took her ashes/.test(String(l.text))), JSON.stringify(h.lines.slice(0, 2)));
+  h.lines.length = 0;
+  NEU.save.flag('wake_yap', 0);
+  NEU.save.flag('scal_spared', 0);
+  NEU.save.flag('scal_dead', 1);
+  NEU.engine.enter('e_home', 'bed');
+  ok('wake yap on scal_dead keeps the ashes line', h.lines.some(l => /took her ashes/.test(String(l.text))), JSON.stringify(h.lines.slice(0, 2)));
   h.close();
 }
 

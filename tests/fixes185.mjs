@@ -445,6 +445,42 @@ console.log('\n3. win card: soul + CONTINUE, Z/Esc close');
   ok('Esc still closes the win card', !S.active && NEU.activeMinigame === null);
 }
 
+console.log('\n3b. P2-1 MERCY: MAX TP + vulnerable spares her (scal_spared only), kill path intact');
+{
+  const NEU = fresh(), w = NEU.__w, S = NEU.scal;
+  const save = NEU.save;
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const key = k => w.dispatchEvent(new w.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
+  const toMercy = () => { key('c'); for (let i = 0; i < 4; i++) key('ArrowDown'); };
+  S.arm(S.px, S.py, S.bx, S.by);
+  S.setTp(50);
+  toMercy();
+  ok('strip selection reaches MERCY (5th row)', S.stripSel === 4);
+  key('z');
+  ok('MERCY at 50% TP is refused (fight runs on)', !save.flagged('scal_spared') && S.active && S.mode === 'fight');
+  key('x');
+  S.arm(S.px, S.py, S.bx, S.by);
+  S.setTp(100);
+  S.setInvuln(true);
+  toMercy();
+  key('z');
+  ok('MERCY while she is invulnerable is refused', !save.flagged('scal_spared') && S.mode === 'fight');
+  S.setInvuln(false);
+  key('z');   /* strip stays open after a refusal */
+  ok('MERCY at MAX TP on vulnerable Scal spares her', save.flagged('scal_spared') === true && S.mode === 'won' && S.spared === true);
+  ok('spare stamps neither scal_dead nor ashes', !save.flagged('scal_dead') && !save.has('ashes'));
+  ok('spare marks a4_scal but not a4_ashes', NEU.quest.has('a4_scal') && !NEU.quest.has('a4_ashes'));
+  for (let i = 0; i < 500 && w.document.getElementById('bhMsg').hidden; i++) await sleep(20);
+  const html = w.document.getElementById('bhMsg').innerHTML;
+  ok('spare card differs from kill card (no handful of ash)', /did not/.test(html) && !html.includes('handful of ash') && html.includes('CONTINUE'), html);
+  key('z');
+  ok('Z closes the spare card', !S.active && NEU.activeMinigame === null);
+  const K = fresh(), KS = K.scal;
+  KS.win();
+  ok('kill still stamps scal_dead + ashes, no scal_spared', K.save.flagged('scal_dead') === true && K.save.has('ashes') && !K.save.flagged('scal_spared'));
+  ok('kill marks a4_ashes', K.quest.has('a4_ashes'));
+}
+
 console.log('\n4i. corrupt, future and pre-v4 saves: migrate without crashing, quarantine without stripping');
 {
   const J = o => JSON.stringify(o);

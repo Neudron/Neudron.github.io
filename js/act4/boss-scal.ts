@@ -1660,6 +1660,13 @@
     '* "...you win. this once."',
     '* the ash on the altar is still warm.'
   ];
+  /* P2-1 MERCY: the spare ending. Same staged verdict, no death, no ash. */
+  var SPARE_LINES = [
+    '* she lowers her hands.',
+    '* "...you stopped. why."',
+    '* "sit down, then. tea."'
+  ];
+  var spared = false;   /* set by the MERCY strip row, reset on open() */
   var winStage = 0, winT0 = 0, talkStarted = false;
   function cineOn() {
     var tb = document.getElementById('tbox');
@@ -1679,28 +1686,30 @@
     if (NEU.scalSeekers) NEU.scalSeekers.clear();
     ringOn = false;
     clearSched();
-    if (NEU.juice) { NEU.juice.hit('huge', { colour: '#FF6B4A' });
+    if (NEU.juice && !spared) { NEU.juice.hit('huge', { colour: '#FF6B4A' });
                      NEU.juice.burst(bx, by, 60, COL.brim, 260); }
-    if (NEU.save) { NEU.save.give('ashes'); NEU.save.flag('scal_dead', 1);
+    else if (NEU.juice && NEU.juice.burst) NEU.juice.burst(bx, by, 14, '#FFE8A0', 120);
+    if (NEU.save && spared) { NEU.save.flag('scal_spared', 1); NEU.save.flush(); }   /* P2-1: no ashes, no scal_dead, no kill records */
+    else if (NEU.save) { NEU.save.give('ashes'); NEU.save.flag('scal_dead', 1);
       /* P1-2 records: best hits/time only ever improve; clear:<tier> stamps the latched tier */
       var bh = recFlag('meta_scal_best_hits'), bt = recFlag('meta_scal_best_time');
       if (bh === undefined || bh === null || hitsTaken < Number(bh)) NEU.save.flag('meta_scal_best_hits', hitsTaken);
       if (bt === undefined || bt === null || t < Number(bt)) NEU.save.flag('meta_scal_best_time', Math.round(t * 10) / 10);
       if (attemptTier) NEU.save.flag('clear:' + attemptTier, 1);
       NEU.save.flush(); }   /* death save: sync, so a tab closed mid-beat keeps the kill */
-    if (NEU.quest) { NEU.quest.mark('a4_scal'); NEU.quest.mark('a4_ashes'); }
+    if (NEU.quest) { NEU.quest.mark('a4_scal'); if (!spared) NEU.quest.mark('a4_ashes'); }
     endPh();
     /* The shatter plays AFTER the save above, so a tab closed mid-beat
        keeps the kill. Seen once, it is skippable. */
     var seen = !!(NEU.save && NEU.save.flagged('scal_shatter'));
-    if (NEU.save) NEU.save.flag('scal_shatter', 1);
+    if (!spared && NEU.save) NEU.save.flag('scal_shatter', 1);
     function after() {
       if (!active) return;
       /* beat 1: a breath on the shattered frame, then her dialogue */
       winStage = 1; winT0 = performance.now(); talkStarted = false;
       requestAnimationFrame(winStep);
     }
-    if (NEU.juice && NEU.juice.shatter) {
+    if (!spared && NEU.juice && NEU.juice.shatter) {
       var k = cv.width / VW;
       NEU.juice.shatter({ canvas: cv, x: bx * k, y: by * k, skippable: seen, onDone: after });
     } else after();
@@ -1768,7 +1777,7 @@
         if (!NEU.talk) { winStage = 2; winT0 = now; }
         else if (now - winT0 >= 700) {
           talkStarted = true; cineOn();
-          NEU.talk(VICTORY_LINES, 'scal');
+          NEU.talk(spared ? SPARE_LINES : VICTORY_LINES, 'scal');
         }
       } else if (!NEU.tboxOpen || !NEU.tboxOpen()) {
         cineOff(); winStage = 2; winT0 = now;
@@ -1777,9 +1786,9 @@
       winStage = 3; dbgLog('win card shown tier=' + tierName());
       if (msg) {
         msg.hidden = false;
-        msg.innerHTML = '<b>she sits back down.</b><br>' +
-          '"the small one was me. obviously."<br>' +
-          'she leaves you a handful of ash.<br>' +
+        msg.innerHTML = (spared
+          ? '<b>she lets her hands fall.</b><br>"you could have. you did not."<br>she pours two cups of tea instead.<br>'
+          : '<b>she sits back down.</b><br>"the small one was me. obviously."<br>she leaves you a handful of ash.<br>') +
           '<span>HITS ' + hitsTaken + ' \u00b7 ' + t.toFixed(1) + 's \u00b7 attempt ' + recAttempts() + '</span><br>' +
           '<span class="bh__cont"><span class="bh__soul" aria-hidden="true"></span>CONTINUE</span><br>' +
           '<small>press ' + chip('z') + ' to continue &middot; esc to leave</small>';
@@ -2294,7 +2303,11 @@
     { name: 'RAGE', icon: 'rage', col: '#E4C46A', cost: 0,
       ok: function () { return rage >= 1 && rageMode === 0; },
       tag: function () { return 'FREE'; },
-      why: function () { return rageMode ? 'BURNING' : Math.floor(rage * 100) + '% FULL'; } }
+      why: function () { return rageMode ? 'BURNING' : Math.floor(rage * 100) + '% FULL'; } },
+    { name: 'MERCY', fx: 'mercy', icon: 'heal', col: '#FFE8A0', cost: 0,
+      ok: function () { return tp >= 1 && mode === 'fight' && !invuln; },
+      tag: function () { return 'MAX TP'; },
+      why: function () { return mode !== 'fight' || invuln ? 'NOT NOW' : 'NEED MAX TP'; } }
   ];
   /* Spell presentation follows the same effects as kit.js. */
   var SPELL_LOOK = { nova: { icon: 'buster', col: '#C9A4FF' }, heal: { icon: 'heal', col: '#5CF08C' }, beam: { icon: 'buster', col: '#FF6A2A' }, shield: { icon: 'shield', col: '#8FD8FF' } };
@@ -2350,6 +2363,9 @@
       }
     } else if (o.fx === 'heal') {
       tp = Math.max(0, tp - o.cost); hp = Math.min(MAXHP, hp + o.stats.heal);
+    } else if (o.fx === 'mercy') {
+      spared = true; win();
+      return;
     } else {
       rage = 0; rageMode = 1; rageModeT = 8;
       sfxPlay('giga-hit');
@@ -2694,7 +2710,7 @@
   function open() {
     /* one tier latch for the whole fight; health and phase stay here */
     B.open('scal');
-    hitsTaken = 0;
+    hitsTaken = 0; spared = false;
     attemptTier = B.tier || (NEU.diff && NEU.diff.fid ? NEU.diff.fid() : 'medium');   /* B stub (lone-file harness) has no tier: Medium is its identity */
     if (NEU.save && NEU.save.flag) NEU.save.flag('meta_scal_attempts', recAttempts() + 1);   /* P1-2 */
     MAXHP = B.withHeart(NEU.diff ? NEU.diff.fpick([16, 12, 8, 7, 6, 4, 1]) : 8);
@@ -2934,6 +2950,7 @@
                 get enrage() { return enrageLabel(); },
                 get line() { return line; },
                 win: function () { win(); },
+                get spared() { return spared; },
                 get phaseLook() { return PHASE_LOOK; },
                 get broCol() { return BRO_COL; },
                 get banner() { return bannerTxt; },
