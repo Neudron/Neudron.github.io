@@ -309,7 +309,7 @@
      grazes are the view's event lists: melee arcs and graze points. */
   function fight(x, y, o) {
     return { x: x, y: y, vy: 0, mode: 'red', modeT: 0, ground: false, focus: false,
-             fx: 0, fy: -1, dvx: 0, dvy: 0, dashT: 0, dashI: 0, dashCd: 0,
+             fx: 0, fy: -1, dvx: 0, dvy: 0, dashT: 0, dashI: 0, dashCd: 0, dashBuf: 0, dashBufIx: 0, dashBufIy: 0,
              dashCdMax: (o && o.dashCd) || DASH_CD,
              speed: (o && o.speed) || 0, focusSpd: (o && o.focus) || 0,
              trail: [], tapK: '', tapAt: -9, clock: 0,
@@ -324,9 +324,11 @@
   }
 
   function dash(F, ix?, iy?) {
-    if (F.dashCd > 0) return false;
     if (ix === undefined) { ix = F.fx; iy = F.fy; }
     if (F.mode === 'blue') { iy = 0; ix = ix || F.fx || 1; }
+    /* 0.1 s press buffer (plat dashBuf mirror): a press just before CD end fires at CD 0. */
+    if (F.dashCd > 0) { F.dashBuf = 0.1; F.dashBufIx = ix; F.dashBufIy = iy; return false; }
+    F.dashBuf = 0;
     var l = Math.sqrt(ix * ix + iy * iy) || 1;
     F.dvx = ix / l * DASH_V; F.dvy = iy / l * DASH_V;
     F.dashT = DASH_T; F.dashI = DASH_I; F.dashCd = F.dashCdMax || DASH_CD;
@@ -351,6 +353,10 @@
     var iy = (keys.down ? 1 : 0) - (keys.up ? 1 : 0);
     if (ix || iy) { F.fx = ix; F.fy = iy; }
     if (F.dashCd > 0) F.dashCd -= dt;
+    if (F.dashBuf > 0) {
+      F.dashBuf -= dt;
+      if (F.dashBuf > 0 && F.dashCd <= 0) { var dbIx = F.dashBufIx, dbIy = F.dashBufIy; F.dashBuf = 0; dash(F, dbIx, dbIy); }
+    }
     if (F.dashI > 0) F.dashI -= dt;
     if (F.modeT > 0) F.modeT -= dt;
     /* Projected arenas still move and clamp in the same screen pixels as SCal. */
@@ -706,17 +712,19 @@
     /* The dash pip that sat here (#B8E6FF, 2x6 at x+9, y-11) read as a
        stray blue-white line stuck to the heart; it now lives in the HUD
        panel (hud, DASH). Nothing but the heart is drawn on the soul. */
-    drawSoul(ctx, sx, sy, F.dashI > 0 ? 0 : inv, col);
-    /* focus (Shift) shows the honest hitbox: a pale 3px core on a dark
-       plate, so it reads even when a bright bullet passes under it. The
-       thin ring is the graze boundary — one step wider than the core —
-       never a second hitbox. Both are >=3:1 on the arena (VIP-12). */
+    /* dash i-frames: pale tint, distinct from both vulnerable red and inv-blink */
+    drawSoul(ctx, sx, sy, F.dashI > 0 ? 0 : inv, F.dashI > 0 ? '#BFEFFF' : col);
+    /* focus (Shift) shows the honest hitbox: true r=SOUL_R (3.2, 6.4px across) on a dark
+       plate; unfocused, a faint always-on core dot marks the centre. The
+       thin ring is the graze boundary. Both are >=3:1 on the arena (VIP-12). */
     if (F.focus) {
-      ctx.fillStyle = COL_VOID; ctx.fillRect(sx - 2, sy - 2, 5, 5);
-      ctx.fillStyle = COL_BONE; ctx.fillRect(sx - 1, sy - 1, 3, 3);
+      ctx.fillStyle = COL_VOID; ctx.fillRect(sx - 4, sy - 4, 9, 9);
+      ctx.fillStyle = COL_BONE; ctx.beginPath(); ctx.arc(sx, sy, SOUL_R, 0, Math.PI * 2); ctx.fill();
       ctx.strokeStyle = COL_BONE; ctx.lineWidth = 1; ctx.globalAlpha = 0.55;
       ctx.beginPath(); ctx.arc(sx, sy, SOUL_R + GRAZE_R, 0, Math.PI * 2); ctx.stroke();
       ctx.globalAlpha = 1;
+    } else {
+      ctx.globalAlpha = 0.45; ctx.fillStyle = COL_BONE; ctx.fillRect(sx - 1, sy - 1, 2, 2); ctx.globalAlpha = 1;
     }
     ctx.font = FONT; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
     for (var j = 0; j < F.pops.length; j++) {
@@ -757,13 +765,17 @@
       stampPixi(root, HEART, sx, sy - 2, 2, '#FFFFFF');
       stampPixi(root, HEART, sx, sy + 2, 2, '#FFFFFF');
     }
-    drawSoulPixi(root, sx, sy, F.dashI > 0 ? 0 : inv, col);
+    drawSoulPixi(root, sx, sy, F.dashI > 0 ? 0 : inv, F.dashI > 0 ? '#BFEFFF' : col);
     if (F.focus) {
       var fg = new pixi.Graphics();
-      fg.rect(sx - 2, sy - 2, 5, 5).fill(COL_VOID);
-      fg.rect(sx - 1, sy - 1, 3, 3).fill(COL_BONE);
+      fg.rect(sx - 4, sy - 4, 9, 9).fill(COL_VOID);
+      fg.circle(sx, sy, SOUL_R).fill(COL_BONE);
       fg.circle(sx, sy, SOUL_R + GRAZE_R).stroke({ color: COL_BONE, width: 1, alpha: 0.55 });
       root.addChild(fg);
+    } else {
+      var fd = new pixi.Graphics();
+      fd.circle(sx, sy, 1.5).fill({ color: COL_BONE, alpha: 0.45 });
+      root.addChild(fd);
     }
     for (var j = 0; j < F.pops.length; j++) {
       var p = F.pops[j], px = Math.round(p.x), py = Math.round(p.y);
@@ -1194,7 +1206,14 @@
     }
   }
 
+  /* Shared lowercase key-chip for boss prompts: bordered [z], never Z (reads as 2). */
+  function keyChip(k) {
+    var lab = String(k === undefined || k === null ? 'z' : k).toLowerCase();
+    return '<span class="danmaku-keychip" style="display:inline-block;border:1px solid currentColor;border-radius:3px;padding:0 4px;line-height:1.25;font-size:.9em">[' + lab + ']</span>';
+  }
+
   NEU.danmaku = {
+    keyChip: keyChip,
     arena: arena,
     arenaFor: arenaFor,
     arenaRimPixi: arenaRimPixi, rimRectPixi: rimRectPixi,

@@ -80,6 +80,10 @@
   var F = dm.fight(0, 0);
 
   var running = false, last = 0, t = 0, dying = 0;
+  /* C5 death beat + P0-3 fail offer (session-scoped, mirrors Scal) */
+  var deathSeen = false, deathFirst = false, deathBufRetry = false;
+  function chip(k) { return dm.keyChip ? dm.keyChip(k) : '[' + String(k || 'z').toLowerCase() + ']'; }
+  function failOffer() { return deathFirst && B.tier && B.tier !== 'bot' ? '<br>slower? ' + chip('z') + ' Bot &middot; Easy' : ''; }
   var paused = false;   /* Esc pause (the shared overlay panel): stepFn holds still */
   var AX = 0, AY = 0, AW = 0, AH = 0;
   var px = 0, py = 0, keys: any = {}, hp = MAXHP, inv = 0;
@@ -686,6 +690,7 @@
 
   function startDeath() {
     running = false; dying = performance.now();
+    deathFirst = !deathSeen; deathSeen = true; deathBufRetry = false;
     if (dm.resetDeath) dm.resetDeath();
     if (NEU.sfx && NEU.sfx.snap) NEU.sfx.snap();
   }
@@ -693,11 +698,14 @@
   function deathStep(nowMs) {
     if (NEU.perf && !NEU.perf.paced(nowMs)) { requestAnimationFrame(deathStep); return; }
     var ms = nowMs - dying;
-    var playing = NEU.gfx ? deathPixi(ms) : ms <= 1700;
+    var limit = deathFirst ? 800 : 500;
+    var playing = (NEU.gfx ? deathPixi(ms) : true) && ms <= limit;
+    if (deathBufRetry && ms >= (deathFirst ? 400 : 0)) playing = false;
     if (!playing) {
       dying = 0;
+      if (deathBufRetry) { deathBufRetry = false; open(); return; }
       if (msg) { msg.hidden = false;
-        msg.innerHTML = '<b>it waits.</b><br>enter to try again &middot; esc to leave'; }
+        msg.innerHTML = '<b' + (deathFirst ? ' style="font-size:2em"' : '') + '>it waits.</b><br>press ' + chip('z') + ' to try again &middot; esc to leave' + failOffer(); }
       return;
     }
     if (!NEU.kernel) requestAnimationFrame(deathStep);
@@ -1936,6 +1944,8 @@
     }
     /* The win screen is over: z there must not reopen the fight and
        hand the kill out a second time. */
+    if (dying && !e.repeat && (e.key === 'Enter' || e.key === 'z' || e.key === 'Z')) { e.preventDefault(); deathBufRetry = true; return; }
+
     if (!running && !dying && mode !== 'won' && (e.key === 'Enter' || e.key === 'z' || e.key === 'Z')) { e.preventDefault(); open(); return; }
     /* z strikes before the soul looks at the key (Enter only retries); x dashes.
        A held key's auto-repeat is not a strike. */
@@ -2015,7 +2025,7 @@
     attachAttacks();
     if (NEU.poltAtk) NEU.poltAtk.start(phase, false);
     phaseWanted = 0; lastAttack = NEU.poltAtk ? NEU.poltAtk.current() : null;
-    pulsePhase();
+    flashedPhase = 1; /* P0-52: open is not a phase change — no pulsePhase white flash on entry */
     if (NEU.music && NEU.music.bossPhase) NEU.music.bossPhase('polt', 1);
     say('* something in the wall has been listening the whole time.');
     running = true; last = performance.now();
@@ -2108,6 +2118,8 @@
                           stage: seq ? seq.stage : 'play', transition: !!seq, dim: dim,
                           hooks: hooks.map(function (h) { return { x: h.x, y: h.y, warn: !!h.warn }; }) };
                },
+               /* the shared feel state (core/danmaku.js), for tests */
+               get dying() { return !!dying; }, get deathFirst() { return deathFirst; }, get deathBuf() { return deathBufRetry; },
                /* the shared feel state (core/danmaku.js), for tests */
                get feel() { return F; } };
 })();

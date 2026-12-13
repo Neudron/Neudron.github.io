@@ -1394,7 +1394,6 @@
     /* She is dead. The door stays a door, and nothing comes through it. */
     if (c.flagged('scal_dead')) { c.say(['the door is open now. behind it there is a draft and a stage nobody is using.'], 'narr'); return; }
     if (NEU.scal && NEU.scal.open) {
-      c.leave();
       setTimeout(function () {
         /* Her face, her lines — then the fight the moment the box
            closes. She introduces herself before the pattern does. */
@@ -1406,6 +1405,7 @@
           tries++;
           if (!NEU.tboxOpen || !NEU.tboxOpen() || tries > 60) {
             clearInterval(wait);
+            c.leave(); /* P0-51: talk ran over the mounted arena; leave only now */
             if (NEU.engineTrans && NEU.engineTrans.enterMode) NEU.engineTrans.enterMode('mode:boss', function () { NEU.scal.open(); }, { look: '#280204' });
             else NEU.scal.open();
           }

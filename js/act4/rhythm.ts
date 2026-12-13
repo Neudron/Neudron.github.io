@@ -129,6 +129,7 @@
                 trans: { 'intro>chart': { dur: 0.35, ease: 'outCubic' } } };
   var LANE_STAG = 0.05, FALL = 36;    /* s between lanes; px a receptor drops */
   var lastFx = null, tAcc = 0, clearBoomed = false, failing = false, failSp = 0, failPrev = 0;
+  var failBySong = {}; /* P0-3 rhythm hook: 3 fails on one song offers Bot/Easy */
   function makeFx() { var a = NEU.anim.make(FXCFG); a.set('chart'); return a; }
   S.fx = makeFx();
   /* the one survival number is stylePct (0..500); health is its legacy view, never a second meter */
@@ -1773,9 +1774,12 @@
       placeMsg(true);
       msg.style.visibility = '';
       msg.hidden = false;
+      failBySong[round] = (failBySong[round] || 0) + 1;
+      var zChip = NEU.danmaku && NEU.danmaku.keyChip ? NEU.danmaku.keyChip('z') : keycap('z');
+      var failOffer = (!botplay() && failBySong[round] >= 3) ? '<br>slower? ' + zChip + ' Bot &middot; Easy' : '';
       msg.innerHTML = 'he stops, mid-bar. "no."' +
-        '<br><small>' + keycap('Z') + '<span class="glyph__copy">enter to go again</span>' + keycap('X') + '<span class="glyph__copy">dash</span>' +
-        keycap('← ↓ ↑ →') + '<span class="glyph__copy">soul</span>' + keycap('ESC') + '<span class="glyph__copy">leave</span></small>';
+        '<br><small>' + zChip + '<span class="glyph__copy">enter to go again</span>' + keycap('X') + '<span class="glyph__copy">dash</span>' +
+        keycap('← ↓ ↑ →') + '<span class="glyph__copy">soul</span>' + keycap('ESC') + '<span class="glyph__copy">leave</span></small>' + failOffer;
     }
     failLoop();
   }
