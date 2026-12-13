@@ -2758,6 +2758,12 @@
      flag is what makes an object two acts old gain a new verb. Before
      the      flag it is a television. After it, it is a television you can
      put a thrown key through. Nothing about the television changes. */
+  /* TV flag transitions, for the debug report. NEU.debugger is the
+     parallel lane's API; NEU.settings.debug is this build's. Both guarded. */
+  function tvLog(m) {
+    if (NEU.debugger && NEU.debugger.log) { try { NEU.debugger.log('tv', m); } catch (e) {} }
+    else if (NEU.settings && NEU.settings.debug && NEU.settings.debug.log) { try { NEU.settings.debug.log('tv', m); } catch (e) {} }
+  }
   NEU.tvBreakable = function () {
     return !!(NEU.save && NEU.save.flagged('tv_breakable')) && !tvBroken && !tvFixed;
   };
@@ -2772,6 +2778,7 @@
     tvBroken = true;
     hideHilt();
     if (NEU.save) NEU.save.flag('tv_broken', 1);
+    tvLog('tv_broken=1');
     if (tvEl) { tvEl.classList.add('is-broke'); tvEl.classList.remove('is-live'); }
     if (NEU.sfx && NEU.sfx.snap) NEU.sfx.snap();
     if (NEU.quest) NEU.quest.mark('a4_smash');
@@ -2803,6 +2810,7 @@
       tvBroken = false; tvFixed = true;
       hideHilt();
       if (NEU.save) { NEU.save.flag('tv_broken', 0); NEU.save.flag('tv_fixed', 1); }
+      tvLog('tv_fixed=1 crack_armed=' + (NEU.save && NEU.save.flagged('crack_armed') ? 1 : 0));
       if (tvEl) {
         tvEl.classList.remove('is-broke');
         tvEl.classList.remove('is-ready');
