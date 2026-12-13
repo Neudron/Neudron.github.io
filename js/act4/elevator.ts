@@ -3,6 +3,7 @@
 (function () {
   'use strict';
   var NEU = window.NEU = window.NEU || {};
+  function dbgLog(k,m){try{var D=NEU.debugger||(NEU.settings&&NEU.settings.debug);if(D&&D.log)D.log(k,m);}catch(e){}}
   var STEP = 1 / 60;
   var W = 480, H = 270;
   var overlay, canvas, ctx, screen, live, reduced;
@@ -140,6 +141,7 @@
     }
     if (which !== '?' || phase === 'drop' || phase === 'rise' || phase === 'doors' || phase === 'vista') return;
     phase = 'drop';
+    dbgLog('elevator','ride-start phase=drop');
     t = 0;
     yFrom = y;
     light = true;
@@ -165,6 +167,7 @@
   function finish() {
     if (sent) return;
     sent = true;
+    dbgLog('elevator','ride-end phase=vista');
     phase = 'vista';
     door = 1;
     piston = 1;

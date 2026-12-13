@@ -18,6 +18,7 @@
   'use strict';
 
   var NEU = window.NEU = window.NEU || {};
+  function dbgLog(k,m){try{var D=NEU.debugger||(NEU.settings&&NEU.settings.debug);if(D&&D.log)D.log(k,m);}catch(e){}}
 
   var wrap = document.getElementById('dk');
   var cv: any   = document.getElementById('dkCanvas');
@@ -1035,8 +1036,10 @@
     if (endless) say('the light is going. see how far you get.');
     if (!NEU.kernel) raf = requestAnimationFrame(step);
     if (NEU.kernel) NEU.kernel.push('dark');
+    dbgLog('dark','start scene=dark endless='+(endless?1:0)+' mode='+mode);
   }
   function close() {
+    if (running) dbgLog('dark','end scene=dark endless='+(endless?1:0)+' mode='+mode);
     if (!NEU.kernel) cancelAnimationFrame(raf);   /* close+reopen inside one frame must not run two loops */
     if (pixiMasked) { pixiMasked.mask = null; pixiMasked = null; }
     if (NEU.gfx) NEU.gfx.release('dark');
