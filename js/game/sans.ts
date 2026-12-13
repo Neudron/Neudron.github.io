@@ -702,6 +702,36 @@
   var lineGen = 0, sansFontTried = false;
   var typePos = 0, xHoldTimer = null, xHeld = false;
   var curIdx = 0, curTotal = 0, watch = null;
+  /* Backlog ring + seen journal: a line the player skips, holds X past,
+     or loses to ESC/the speaker leaving is kept here, newest last,
+     capped at 30 so the ring stays a short reread, not a transcript.
+     Every line that starts is journaled as seen (persisted), which is
+     what C4's first-view-full / seen-skippable distinction reads. */
+  var backlog = [], seenJournal = null;
+  function seenList() {
+    if (!seenJournal) { var v = NEU.save && NEU.save.flag ? NEU.save.flag('talk_seen') : null; seenJournal = Array.isArray(v) ? v.slice() : []; }
+    return seenJournal;
+  }
+  function logLine(who, text) {
+    text = String(text || '').replace(/^\* /, '');
+    if (!text) return;
+    var last = backlog[backlog.length - 1];
+    if (!last || last.who !== who || last.text !== text) {
+      backlog.push({ who: who, text: text });
+      if (backlog.length > 30) backlog.shift();
+    }
+    var s = seenList();
+    if (s.indexOf(text) < 0) {
+      s.push(text);
+      if (s.length > 300) s.splice(0, s.length - 300);
+      if (NEU.save && NEU.save.flag) NEU.save.flag('talk_seen', s);
+    }
+  }
+  /* Lines still queued when the box dies (ESC, a new say(), shutUp) go
+     to the backlog whole instead of vanishing with the queue. */
+  function dumpQueue() {
+    for (var i = 0; i < queue.length; i++) logLine(queueV[i] || 'sans', queue[i]);
+  }
   var tface = document.getElementById('tboxFace');
   var tfaceImg = document.getElementById('tboxFaceImg');
   /* The box is not a live region itself. The typewriter rewrites its
@@ -819,6 +849,7 @@
        watcher saves where it was instead of absorbing this dialogue's
        line indices (the single watcher would otherwise lie). */
     if (watch && !tbox.hidden) watch(-1, -1);
+    dumpQueue();
     queue = lines.slice();
     talkCue = cue;
     queueV = lines.map(function (_, i) {
@@ -846,6 +877,7 @@
     var line = queue.shift().replace(/^\* /, '');
     srSay(line);
     curV = queueV.shift() || 'sans';
+    logLine(curV, line);
     curIdx++;
     if (cueBox) {
       var cue = Array.isArray(talkCue) ? talkCue[curIdx - 1] : talkCue;
@@ -906,11 +938,16 @@
   NEU.talk = function (lines, who, cue) { say(lines, who, cue); };
   NEU.talk.holdPending = function () { return !!next.hold; };
   NEU.talk.holdPending = function () { return !!next.hold; };
+  /* The reread path: last 30 lines, speaker included; seen() is the
+     persisted journal C4 skippability checks against. */
+  NEU.talk.backlog = function () { return backlog.slice(); };
+  NEU.talk.seen = function (text) { return seenList().indexOf(String(text || '').replace(/^\* /, '')) >= 0; };
   /* Clear the box without saying anything new — rooms call this on
      entry so a door does not carry the last room's half-typed line. */
   NEU.talk.close = function () {
     clearInterval(typing); clearTimeout(next.hold);
     clearTimeout(xHoldTimer); xHoldTimer = null; xHeld = false; xDown = false;
+    dumpQueue();
     queue = [];
     if (tbox) tbox.hidden = true;
     srSay(''); setFace();
@@ -998,6 +1035,7 @@
   function shutUp() {
     clearInterval(typing); clearTimeout(next.hold);
     clearTimeout(xHoldTimer); xHoldTimer = null; xHeld = false; xDown = false;
+    dumpQueue();
     queue = []; queueV = []; ttxt.textContent = ''; tbox.hidden = true;
     srSay(''); setFace();
     if (watch) watch(-1, -1);
@@ -2103,7 +2141,7 @@
          this 'step in' (and the crack) were mouse-only. Arrows cycle
          the panel's visible buttons, Z presses the focused one;
          Enter/Space keep their native button behaviour. */
-      if (panel.hidden || !panel.contains(document.activeElement)) return;
+      if (panel.hidden) return;
       var btns: any[] = [];
       var all = panel.querySelectorAll('button');
       for (var bi = 0; bi < all.length; bi++) {
@@ -2111,6 +2149,16 @@
         if (!bb.hidden && !bb.disabled) btns.push(bb);
       }
       if (!btns.length) return;
+      /* Focus fell outside the open panel (a dialog restore to body, a
+         scroll): the first arrow recovers to the first button instead
+         of dying silently until the panel is reopened. */
+      if (!panel.contains(document.activeElement)) {
+        if (e.key === 'ArrowDown' || e.key === 'ArrowRight' || e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
+          e.preventDefault();
+          btns[0].focus();
+        }
+        return;
+      }
       var at = btns.indexOf(document.activeElement as any);
       if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
         e.preventDefault();

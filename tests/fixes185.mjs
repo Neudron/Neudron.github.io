@@ -270,7 +270,7 @@ console.log('\n4e3. keybind rows always labelled; Tab free only in landing scrol
   const byDef = {};
   rows.forEach(r => { if (r.def) byDef[r.def] = r.label; });
   ok('focus / fight menu / reset room / items rows name their verb',
-     byDef.Shift === 'focus' && byDef.c === 'fight menu' && byDef.r === 'reset room' && byDef.i === 'items');
+     byDef.Shift === 'focus' && byDef.c === 'fight menu' && byDef.r === 'reset / respawn' && byDef.i === 'items');
   ok('the answer row names its verb', rows.some(r => r.fixed && r.label === 'answer'));
 
   const tabPrevented = (win) => {
@@ -546,6 +546,66 @@ console.log('\n6. BOSS-FEEL P0: dash buffer, retry intro, death beat + offer, pa
   const q1 = quizDeal('https://www.neu.ac/?seed=42');
   const q2 = quizDeal('https://www.neu.ac/?seed=42');
   ok('seed=42: quiz initial deal identical over two boots', q1.length > 10 && q1 === q2);
+}
+console.log('\n4h. P1-15/P1-16: space bindable, latch toggle, gamepad at the door, one-hand presets');
+{
+  const NEU = boot({}), w = NEU.__w;
+  ok('Space can be bound to a verb (P1-16)', NEU.keys.set('z', ' ').ok === true && NEU.keys.route(' ').to === 'z' && NEU.keys.label('z') === 'space');
+  NEU.keys.reset();
+  /* jsdom events are never trusted, so the latch is driven through the
+     synth door (the pad), which is the same code path a real press takes
+     after the trust gate. */
+  let downs = 0, ups = 0, padShift = false;
+  w.addEventListener('keydown', (e) => { if (e.key === 'Shift') downs++; });
+  w.addEventListener('keyup', (e) => { if (e.key === 'Shift') ups++; });
+  const shiftPad = (on) => { padShift = on; w.navigator.getGamepads = () => [{ connected: true, axes: [0, 0], buttons: Array.from({ length: 16 }, (_, i) => ({ pressed: i === 4 && padShift, value: i === 4 && padShift ? 1 : 0 })) }]; NEU.keys.padPoll(); };
+  NEU.keys.setLatchMode('Shift', 'toggle');
+  ok('latch mode persists in the save flag', (NEU.save.flag('opt_latch') || {}).Shift === 'toggle');
+  shiftPad(true);
+  ok('toggle Shift: first press latches down', NEU.keys.isLatched('Shift') === true && downs === 1, downs + '/' + ups);
+  shiftPad(false);
+  ok('toggle Shift: release swallowed, verb stays down', NEU.keys.isLatched('Shift') === true && ups === 0, downs + '/' + ups);
+  shiftPad(true);
+  ok('toggle Shift: second press releases, keyup reaches listeners', NEU.keys.isLatched('Shift') === false && ups === 1, downs + '/' + ups);
+  shiftPad(false);
+  NEU.keys.setLatchMode('Shift', 'hold');
+  /* gamepad: stub the platform, drive the door poll by hand */
+  let padA = false;
+  w.navigator.getGamepads = () => [{ connected: true, axes: [0.9, 0], buttons: Array.from({ length: 16 }, (_, i) => ({ pressed: i === 0 && padA, value: i === 0 && padA ? 1 : 0 })) }];
+  const heard = [];
+  w.addEventListener('keydown', (e) => heard.push('+' + e.key));
+  w.addEventListener('keyup', (e) => heard.push('-' + e.key));
+  padA = true; NEU.keys.padPoll();
+  ok('pad A (past deadzone stick too) synthesizes def keydowns', heard.includes('+z') && heard.includes('+d'), heard.join(','));
+  ok('pad use flips glyphs to the pad device', NEU.keys.device() === 'pad' && NEU.keys.label('z') === 'A', NEU.keys.label('z'));
+  padA = false; w.navigator.getGamepads = () => [{ connected: true, axes: [0, 0], buttons: Array.from({ length: 16 }, () => ({ pressed: false, value: 0 })) }];
+  NEU.keys.padPoll();
+  ok('pad release synthesizes keyups once', heard.includes('-z') && heard.filter((k) => k === '-z').length === 1, heard.join(','));
+  NEU.keys.preset('righthand');
+  ok('righthand preset moves the cluster to , . /', NEU.keys.get('z') === ',' && NEU.keys.get('x') === '.' && NEU.keys.get('e') === '/', NEU.keys.get('z') + NEU.keys.get('x') + NEU.keys.get('e'));
+  NEU.keys.reset();
+  ok('reset restores defaults after a preset', NEU.keys.get('z') === 'z');
+}
+
+console.log('\n4i. P1-3: backlog ring + seen journal, ESC-dropped lines kept');
+{
+  const NEU = boot({}), w = NEU.__w;
+  const pp = path.join(ROOT, 'js', 'game', 'sans.ts');
+  try { w.eval(readSrc(pp, 'utf8')); } catch (e) { console.log('  !! sans boot: ' + e.message); }
+  if (!NEU.talk || !NEU.talk.backlog) { ok('sans talk booted with backlog API', false); }
+  else {
+    NEU.save.flag('opt_textSpeed', 'instant');
+    NEU.talk(['line one', 'line two', 'line three'], 'narr');
+    ok('a started line is in the backlog', NEU.talk.backlog().some((l) => l.text === 'line one'), JSON.stringify(NEU.talk.backlog()));
+    NEU.talk.close();   /* the ESC path */
+    const after = NEU.talk.backlog();
+    ok('ESC-dropped queued lines land in the backlog', after.some((l) => l.text === 'line two') && after.some((l) => l.text === 'line three'), JSON.stringify(after));
+    ok('seen journal recorded the dropped lines', NEU.talk.seen('line two') === true);
+    NEU.talk(Array.from({ length: 35 }, (_, i) => 'ring ' + i), 'narr');
+    NEU.talk.close();
+    const ring = NEU.talk.backlog();
+    ok('backlog ring caps at 30 lines, newest kept', ring.length === 30 && ring[ring.length - 1].text === 'ring 34' && !ring.some((l) => l.text === 'ring 0') && !ring.some((l) => l.text === 'line one'), ring.length + ' first=' + (ring[0] && ring[0].text));
+  }
 }
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 console.log(fail ? 'SOME FAIL' : 'ALL PASS');

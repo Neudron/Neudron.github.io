@@ -16,7 +16,7 @@
   var NEU = window.NEU = window.NEU || {};
 
   var DEFS = ['w', 'a', 's', 'd', 'z', 'x', 'Shift', 'c', 'r', 'i', 'Tab', 'm', 'e'];
-  var RESERVED = ['Escape', 'Enter', ' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
+  var RESERVED = ['Escape', 'Enter', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
                   'Control', 'Alt', 'AltGraph', 'Meta', 'OS', 'CapsLock', 'Dead',
                   'Unidentified', 'Process', 'ContextMenu'];
   /* Moved, but still does its own job: the page and the browser need these. */
@@ -30,7 +30,11 @@
   function mark(k) { if (NEU.save && !NEU.save.flagged(k)) NEU.save.flag(k, 1); }
 
   function get(def) { return bindings()[def] || def; }
-  function label(def) { var k = get(def); return NAMES[k] || k.toLowerCase(); }
+  /* Last device used wins the glyphs: a pad player reads A/B/LB, never WASD. */
+  var device = 'keyboard';
+  var PADGLYPH = { w: '↑', a: '←', s: '↓', d: '→', z: 'A', x: 'B', Shift: 'LB', c: 'RB', r: 'Y', e: 'X', Tab: 'View' };
+  function setDevice(d) { if (device !== d) { device = d; refresh(); } }
+  function label(def) { var k = get(def); if (device === 'pad' && PADGLYPH[def]) return PADGLYPH[def]; return NAMES[k] || k.toLowerCase(); }
 
   function route(key, ctx) {
     var k = norm(key), b = bindings(), rev = {}, d;
@@ -82,7 +86,7 @@
       bound('x', 'cancel · skip text · dash'),
       bound('Shift', 'focus'),
       bound('c', 'fight menu'),
-      bound('r', 'reset room'),
+      bound('r', 'reset / respawn'),
       bound('i', 'items'),
       bound('Tab', 'quest log'),
       bound('m', 'mute'),
@@ -100,7 +104,78 @@
   var capturing = null;
   function capture(cb) { capturing = cb; }
 
+  /* ── synthetic events (gamepad, latch release) ────────────────────
+     Dispatch is synchronous, so a counter marks events born here:
+     they skip the trust gate but still take the normal route rewrite. */
+  var synth = 0;
+  function emit(key, type) {
+    var t = document.body || document;
+    var ev = new KeyboardEvent(type, { key: key, bubbles: true, cancelable: true });
+    synth++;
+    t.dispatchEvent(ev);
+    synth--;
+  }
+
+  /* ── hold/toggle latch, per verb ──────────────────────────────────
+     A toggle verb stays down after the key comes up (focus, grab) and
+     releases on the next press. The mode persists; the held state does
+     not — blur releases everything rather than stranding a verb on. */
+  var LATCHABLE = ['Shift', 'z', 'x'];
+  var latchedDown = {};
+  function latchModes() { return (NEU.save && NEU.save.flag('opt_latch')) || {}; }
+  function latchMode(def) { return latchModes()[def] === 'toggle' ? 'toggle' : 'hold'; }
+  function isLatched(def) { return !!latchedDown[def]; }
+  function releaseLatch(def) { if (!latchedDown[def]) return; latchedDown[def] = false; emit(get(def), 'keyup'); }
+  function setLatchMode(def, mode) {
+    var m = {}, cur = latchModes(), d;
+    for (d in cur) m[d] = cur[d];
+    if (mode === 'toggle') m[def] = 'toggle'; else delete m[def];
+    if (NEU.save) NEU.save.flag('opt_latch', m);
+    if (mode !== 'toggle') releaseLatch(def);
+    refresh();
+  }
+  addEventListener('blur', function () { var d; for (d in latchedDown) releaseLatch(d); });
+
+  /* ── gamepad, at this door only ───────────────────────────────────
+     The pad synthesizes def names (through the route, like a rebound
+     key) with an analog deadzone; no game ever polls a pad itself. */
+  var padWas = {};
+  var PADMAP = { 0: 'z', 1: 'x', 2: 'e', 3: 'r', 4: 'Shift', 5: 'c', 8: 'Tab', 9: 'Escape', 12: 'w', 13: 's', 14: 'a', 15: 'd' };
+  function padPoll() {
+    if (!navigator.getGamepads) return;
+    var pads = navigator.getGamepads(), gp = null, i, d, bi;
+    var want: any = {};
+    for (i = 0; pads && i < pads.length; i++) if (pads[i] && pads[i].connected) { gp = pads[i]; break; }
+    if (!gp) return;
+    var ax = gp.axes || [], btns = gp.buttons || [];
+    if ((ax[0] || 0) < -0.35) want.a = 1;
+    if ((ax[0] || 0) > 0.35) want.d = 1;
+    if ((ax[1] || 0) < -0.35) want.w = 1;
+    if ((ax[1] || 0) > 0.35) want.s = 1;
+    for (bi in PADMAP) { var b = btns[+bi]; if (b && (b.pressed || b.value > 0.35)) want[PADMAP[bi]] = 1; }
+    for (d in want) if (!padWas[d]) emit(get(d), 'keydown');
+    for (d in padWas) if (!want[d]) emit(get(d), 'keyup');
+    padWas = want;
+    for (d in want) { setDevice('pad'); break; }
+  }
+  if (navigator.getGamepads) setInterval(padPoll, 50);
+
+  /* ── one-hand presets ─────────────────────────────────────────────
+     Whole clusters move at once through the same set()/swap path a
+     single rebind takes, so labels and routing follow for free. */
+  var PRESETS = {
+    lefthand: { z: 'q', x: 'e', e: 'z', c: 'r', i: 'f' },
+    righthand: { z: ',', x: '.', e: '/', c: 'm', Shift: 'n', i: 'b' }
+  };
+  function preset(name) {
+    var p = PRESETS[name], d;
+    if (!p) return { ok: false, why: 'no such preset' };
+    for (d in p) set(d, p[d]);
+    return { ok: true, why: '' };
+  }
+
   function onKey(e) {
+    var fromSynth = synth > 0;
     if (e.type === 'keydown') {
       var m = NEU.activeMinigame;
       if (m === 'bullet' || m === 'polt' || m === 'scal') mark('keys_fight');
@@ -111,20 +186,44 @@
         capturing = null;
         e.stopImmediatePropagation();
         e.preventDefault();
-        cb(e.key === 'Escape' ? null : e.key);
+        /* a pad press must not pose as the new binding for a verb */
+        cb(fromSynth ? null : (e.key === 'Escape' ? null : e.key));
         return;
       }
     }
-    if (!e.isTrusted || e.ctrlKey || e.altKey || e.metaKey) return;
-    var t = e.target;
-    if (t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || '') || t.isContentEditable)) return;
+    if (!fromSynth) {
+      if (!e.isTrusted || e.ctrlKey || e.altKey || e.metaKey) return;
+      var t = e.target;
+      if (t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || '') || t.isContentEditable)) return;
+      if (e.type === 'keydown') setDevice('keyboard');
+    }
     var r = route(e.key, { quiz: NEU.activeMinigame === 'quiz' });
+    var def = norm(r.to);
+    if (!r.swallow && LATCHABLE.indexOf(def) >= 0 && latchMode(def) === 'toggle') {
+      if (e.type === 'keydown' && !e.repeat) {
+        if (latchedDown[def]) {
+          latchedDown[def] = false;
+          emit(get(def), 'keyup');
+          e.stopImmediatePropagation();
+          e.preventDefault();
+          return;
+        }
+        latchedDown[def] = true;
+      } else if (e.type === 'keydown') {
+        if (latchedDown[def]) { e.stopImmediatePropagation(); e.preventDefault(); return; }
+      } else if (latchedDown[def]) {
+        e.stopImmediatePropagation();
+        e.preventDefault();
+        return;
+      }
+    }
     if (r.swallow) { e.stopImmediatePropagation(); e.preventDefault(); return; }
     if (norm(r.to) === norm(e.key)) return;
     e.stopImmediatePropagation();
     var ev = new KeyboardEvent(e.type, { key: r.to, bubbles: true, cancelable: true,
       repeat: e.repeat, shiftKey: e.shiftKey || r.to === 'Shift', location: e.location });
-    if (!t.dispatchEvent(ev)) e.preventDefault();
+    var host = fromSynth ? (document.body || document) : e.target;
+    if (!host.dispatchEvent(ev)) e.preventDefault();
   }
 
   addEventListener('keydown', onKey, true);
@@ -134,6 +233,9 @@
 
   NEU.keys = {
     route: route, set: set, reset: reset, get: get, label: label,
-    rows: rows, refresh: refresh, capture: capture
+    rows: rows, refresh: refresh, capture: capture,
+    latchMode: latchMode, setLatchMode: setLatchMode, isLatched: isLatched,
+    latchable: LATCHABLE.slice(), preset: preset,
+    device: function () { return device; }, padPoll: padPoll
   };
 })();

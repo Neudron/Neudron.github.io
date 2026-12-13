@@ -2107,6 +2107,21 @@ html.rm .sword.is-burst::after { animation: none; display: none; }
 .fps[data-v="over"] { background: #F0A868; }
 .fps[data-v="fail"] { background: #E86A6A; }
 .sett__note { margin: 16px 0 0; font: 400 16px/1.4 var(--font); color: var(--dim); }
+#settBacklog { white-space: pre-line; }
+/* landing chord line: the settings/mute/objectives chords where a
+   keyboard visitor can see them before needing them */
+.chord-line {
+  position: fixed; left: var(--gutter); bottom: 16px; z-index: 30;
+  margin: 0; font: 400 16px var(--font); color: var(--dim);
+  pointer-events: none;
+}
+body.is-playing .chord-line, body.is-booting .chord-line { display: none; }
+/* the secret star's keyboard twin: invisible until focused */
+.star-secret {
+  position: absolute; width: 32px; height: 32px; padding: 0;
+  background: none; border: 0; opacity: 0; cursor: pointer;
+}
+.star-secret:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 .sett__note--top { margin: 0 48px 8px 0; color: var(--text); }
 /* Section heads: the panel grew past one screen of switches, and a
    long flat list is the thing settings guides warn about first. */

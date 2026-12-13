@@ -440,6 +440,7 @@
      so every reset in the first four seconds after the PAGE loaded was
      refused as spam. */
   var lastReset = -Infinity;
+  var busySince = 0, resetQueued = false;   /* R watchdog state (P1-6) */
   var slideD = 0;         /* direction of an active ice slide; 0 = not sliding */
   var slideDead = false;  /* the direction a slide just died in — a held key must not re-commit */
 
@@ -544,9 +545,10 @@
       say(['the room is done. it stays done.'], 'narr');
       return;
     }
-    /* R-spam is the cheese: brute-forcing a puzzle by resetting every
-       second is not solving it. */
-    if (performance.now() - lastReset < 4000) {
+    /* The settling line stays in the story; in practice it is only a
+       300 ms debounce against the key auto-repeating, not a 4 s lockout
+       that left a stuck player with no verb at all. */
+    if (performance.now() - lastReset < 300) {
       say(['the room is still settling. give it a moment.'], 'narr');
       return;
     }
@@ -1601,6 +1603,8 @@
   function update(dt) {
     if (room) { prevPX = px; prevPY = py; prevCamX = camX; prevCamY = camY; }
     clock += dt;
+    if (busy) { if (!busySince) busySince = performance.now(); }
+    else { busySince = 0; if (resetQueued) { resetQueued = false; resetPuzzle(); } }
     if (fadeDir) {
       fade += fadeDir * dt / fadeSpan;
       if (fade >= 1 && fadeDir > 0) { fade = 1; fadeDir = 0; fadeSpan = IRIS; var f = fadeThen; fadeThen = null; if (f) f(); }
@@ -2094,7 +2098,20 @@
       if (n) fire(n); else tryPush();
       return;
     }
-    if (e.key === 'r' || e.key === 'R') { e.preventDefault(); if (!busy && !frozenNow() && !(NEU.inv && NEU.inv.isOpen && NEU.inv.isOpen())) resetPuzzle(); return; }   /* R still works over a line */
+    if (e.key === 'r' || e.key === 'R') {
+      e.preventDefault();
+      if (frozenNow() || (NEU.inv && NEU.inv.isOpen && NEU.inv.isOpen())) return;
+      /* Busy watchdog: R queues behind the cutscene and fires the moment
+         control returns; a busy that outlasts ~3 s is wedged, so R forces
+         it clear and resets instead of being silently eaten. */
+      if (busy) {
+        if (busySince && performance.now() - busySince > 3000) { API.busy(false); resetPuzzle(); }
+        else resetQueued = true;
+        return;
+      }
+      resetPuzzle();
+      return;
+    }   /* R still works over a line */
     if (e.key === 'u' || e.key === 'U') { e.preventDefault(); if (!e.repeat && !busy && !frozenNow() && !(NEU.inv && NEU.inv.isOpen && NEU.inv.isOpen())) undoPush(); return; }
     var kn = keyName(e); if (kn) { if (!keys[kn]) keyAt[kn] = ++keySeq; keys[kn] = true; e.preventDefault(); }
   });
