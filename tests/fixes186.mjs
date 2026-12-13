@@ -152,6 +152,19 @@ console.log('\n2. scal fight debug logs (stub NEU.debugger capture)');
   N2.scal.close();
   ok('debug log: win-path close captured', seen2.some(s => /close tier=/.test(s)));
 }
+console.log('\n3. P2-3 beat grid (music bpm drives break + telegraph lengths)');
+{
+  const NEU = boot(), A = NEU.scalAtk, S = NEU.scal;
+  const near = (a, b) => Math.abs(a - b) < 1e-9;
+  NEU.music = { tracks: { scal: { bpm: 148 } }, track: 'scal' };
+  ok('P2-3: break beat is a quarter note at 148 bpm (60/148)', near(S.gridBeat(), 60 / 148));
+  ok('P2-3: teleT snaps to whole 16th steps (148 bpm: 30 f, 24 f)', A.kit.teleT(30) === 30 && A.kit.teleT(24) === 24);
+  NEU.music = { tracks: { scal: { bpm: 100 } }, track: 'scal' };
+  ok('P2-3: break beat follows the live track (100 bpm -> 0.6 s)', near(S.gridBeat(), 0.6));
+  ok('P2-3: teleT quantises to 16ths at 100 bpm (3 steps = 27 f)', A.kit.teleT(24) === 27 && A.kit.teleT(30) === 27);
+  delete NEU.music;
+  ok('P2-3: no music -> scal 148 fallback', near(S.gridBeat(), 60 / 148) && A.kit.teleT(30) === 30);
+}
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 console.log(fail ? 'SOME FAIL' : 'ALL PASS');
 process.exit(fail ? 1 : 0);

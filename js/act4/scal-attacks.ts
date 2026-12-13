@@ -153,8 +153,20 @@
     var u = 2 + 3 * Math.pow(clamp(t, 0, 1), 0.6), i = Math.min(4, u | 0), k = u - i, a = BRIM_RGB[i], b = BRIM_RGB[i + 1];
     return ((a[0] + (b[0] - a[0]) * k) | 0) + ',' + ((a[1] + (b[1] - a[1]) * k) | 0) + ',' + ((a[2] + (b[2] - a[2]) * k) | 0);
   }
-  /* telegraph length: every telegraph is 24-30 f (60 fps), whatever pace the attack asks for */
-  function teleT(T) { return clamp(T, 24, 30) * mul('tele'); }
+  /* telegraph length: every telegraph is 24-30 f (60 fps), whatever pace the attack asks for.
+     P2-3: snapped to whole music steps (16ths of (60/bpm)/4 s, as in music.ts
+     stepDur), read live from NEU.music.tracks with the scal track's 148 bpm
+     as fallback. No audio-phase API exists (audio clock vs fixed-step clock),
+     so lengths quantise to the grid; starts cannot align to the audio clock. */
+  function stepF() {
+    var m = NEU.music, bpm = 0;
+    try { if (m && m.tracks) bpm = (m.track && m.tracks[m.track] && m.tracks[m.track].bpm) || (m.tracks.scal && m.tracks.scal.bpm) || 0; } catch (e) {}
+    return 3600 / (4 * (bpm || 148));   /* one 16th step in 60 fps frames */
+  }
+  function teleT(T) {
+    var f = stepF(), steps = Math.max(1, Math.round(clamp(T, 24, 30) / f));
+    return clamp(Math.round(steps * f), 24, 30) * mul('tele');
+  }
   /* a warning: a line (a = angle) or a ring (r = radius) that ramps up to its hit frame */
   function warn(o) { o.life = clamp(o.life || 24, 24, 30); o.at = G.fr; fx().warn.push(o); return o; }
   /* a safe gap (cyan, dashed, no fill): len across the wall, full depth of the
