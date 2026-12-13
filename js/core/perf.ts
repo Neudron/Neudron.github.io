@@ -73,11 +73,20 @@
      millisecond of slack keeps a 120 Hz panel on every vsync and a
      240 Hz one on every other one; 60, 144 and 165 Hz land where they
      did. */
-  /* No artificial 120 Hz cap: render follows the display's rAF cadence.
+  /* No artificial cap by default: render follows the display's rAF cadence.
      Simulation stays on its fixed 60 Hz step (engine STEP, boss dt cap);
-     paced() only dedupes multiple callers sharing one vsync timestamp. */
+     paced() only dedupes multiple callers sharing one vsync timestamp.
+     P1-12: the player can opt into a cap (settings Display row:
+     auto/60/120/display); auto stays uncapped — the C1 measurement
+     (plans/perf/pace-c1-report.md) never cleared its 2x gate. */
   var PACE = 0;
-  var SLACK = 0;
+  var SLACK = 1;   /* rAF stamps coarsened to 0.1 ms: a true period gap can read 8.3 < 8.33 */
+  var capMode = 'auto';
+  function setCap(mode) {
+    capMode = (mode === '60' || mode === '120' || mode === 'display') ? mode : 'auto';
+    PACE = capMode === '60' ? 1000 / 60 : capMode === '120' ? 1000 / 120 : capMode === 'display' ? 1000 / hz : 0;
+    return PACE;
+  }
   var pacedLast = 0, pacedNow = -1, pacedOk = true;
   /* ONE VERDICT PER VSYNC. Every rAF callback of a frame is handed the
      same `now`, and more than one loop asks (the engine's room draw and
@@ -87,27 +96,55 @@
      NEVER drew: the room canvas stayed black behind the overlay, or the
      overlay's embers/vignette never painted over the room. The decision
      is made once per timestamp and shared by all callers of that frame. */
-  /* AUTO DEGRADE. Fed once per distinct rAF timestamp from paced(). 45
-     consecutive frames over 28 ms raise the level (1: half the particle
-     ceiling, 2: also drop decoration families and trails); 300 consecutive
-     frames under 22 ms lower it. A gap over 250 ms (hidden tab) or a lone
+  /* AUTO DEGRADE. Fed once per distinct rAF timestamp from paced(). Enough
+     consecutive slow frames raise the level (1: half the particle
+     ceiling, 2: also drop decoration families and trails); enough good
+     frames lower it. Thresholds and counts scale with the detected hz
+     (see adapt). A gap over 250 ms (hidden tab) or a lone
      hitch resets nothing but the run, so it cannot flip the level. Off under
      jsdom, where the pump clock is arbitrary, unless a suite turns it on.
      shortcut: counters, not an EMA; revisit if flapping is seen. */
   var adaptOn = !/jsdom/i.test((window.navigator && navigator.userAgent) || '');
   var adaptPrev = 0, slow = 0, good = 0, level = 0;
+  /* Hz DETECTION (P1-12). The panel rate is the floor the rAF gaps keep
+     coming back to, so the estimate is the minimum gap in a 240-sample
+     ring, snapped to a standard rate when close. Min, not median: slow
+     frames must not drag the estimate down (that is the degrade's job),
+     and a long ring keeps one slow stretch from re-teaching it. Runs
+     even with adapt off (jsdom feeds), so suites can read perf.hz. */
+  var HZ_STD = [30, 60, 75, 90, 120, 144, 165, 240, 360];
+  var hz = 60, hzRing: number[] = [], hzHead = 0, hzN = 0;
+  function sampleHz(dt) {
+    if (!(dt > 0) || dt > 250) return;
+    hzRing[hzHead] = dt; hzHead = (hzHead + 1) % 240; if (hzN < 240) hzN++;
+    if (hzN < 10) return;
+    var mn = Infinity, i;
+    for (i = 0; i < hzN; i++) if (hzRing[i] < mn) mn = hzRing[i];
+    var est = 1000 / mn, best = est;
+    for (i = 0; i < HZ_STD.length; i++) if (Math.abs(est - HZ_STD[i]) / HZ_STD[i] <= 0.12) { best = HZ_STD[i]; break; }
+    hz = Math.max(30, Math.min(360, Math.round(best)));
+  }
   function adapt(now) {
     var dt = adaptPrev ? now - adaptPrev : 0;
     adaptPrev = now;
     if (dt > 100 && dt <= 250) dbgLog('perf-hitch', 'hitch ' + dt.toFixed(1) + 'ms freeze>100ms scene=' + scene() + ' degrade=' + level);
-    if (!adaptOn || !dt) return;
+    if (!dt) return;
+    sampleHz(dt);
+    if (!adaptOn) return;
     if (dt > 250) { slow = good = 0; return; }
-    if (dt > 28) { slow++; good = 0; }
-    else if (dt <= 22) { good++; slow = 0; }
+    /* Hz-scaled thresholds: 28/22 ms at 60 Hz (1.68/1.32 periods), tightening
+       with the period on faster panels, never looser than the 60 Hz budget —
+       a 30 ms frame is slow on any panel. Frame counts scale with hz so the
+       time-to-degrade (~0.75 s of slow frames, ~5 s good) holds at every rate. */
+    var period = 1000 / hz;
+    var slowMs = Math.min(28, Math.max(period * 1.68, period + 2));
+    var goodMs = Math.min(22, Math.max(period * 1.32, period + 1));
+    if (dt > slowMs) { slow++; good = 0; }
+    else if (dt <= goodMs) { good++; slow = 0; }
     else return;
     var nl = level;
-    if (slow >= 45) nl = Math.min(2, level + 1);
-    else if (good >= 300) nl = Math.max(0, level - 1);
+    if (slow >= Math.max(45, Math.round(hz * 0.75))) nl = Math.min(2, level + 1);
+    else if (good >= Math.max(300, Math.round(hz * 5))) nl = Math.max(0, level - 1);
     else return;
     slow = good = 0;
     var lvlFrom = level;
@@ -119,6 +156,7 @@
     if (now === pacedNow) return pacedOk;
     pacedNow = now;
     adapt(now);
+    if (capMode === 'display') PACE = 1000 / hz;
     var okNow = !(now - pacedLast < PACE - SLACK);
     if (!okNow) pacedOk = false; else { pacedLast = now; pacedOk = true; }
     /* Emit only: PACE cadence mode once, fps-cap (paced verdict) changes, 10s p95 rollup. */
@@ -131,6 +169,7 @@
       if (rs.n && dbgLog('perf-rollup', 'p95 ' + rs.p95.toFixed(1) + 'ms p99 ' + rs.p99.toFixed(1) + 'ms p50 ' + rs.p50.toFixed(1) + 'ms mean ' + rs.mean.toFixed(1) + 'ms fps ' + Math.round(rs.fps) + ' n=' + rs.n + ' worst=' + rs.worst.toFixed(1) + 'ms scene=' + scene() + ' degrade=' + level)) rollupLast = now;
     }
     return pacedOk;
+
   }
 
   var times = [], head = 0, n = 0;
@@ -166,18 +205,26 @@
     if (!n) return { n: 0, fps: 0, dropped: 0, mean: 0, p50: 0, p95: 0, p99: 0, worst: 0, verdict: 'no data' };
     var a = times.slice(0, n).sort(function (x, y) { return x - y; });
     var sum = 0, i;
+    var period = 1000 / hz;
+    var dropMs = Math.min(DROP, period * 1.5);   /* 25 ms at 60 Hz; 6.25 ms (1.5 periods) at 240 Hz */
     var dropped = 0;
-    for (i = 0; i < n; i++) { sum += a[i]; if (a[i] > DROP) dropped++; }
+    for (i = 0; i < n; i++) { sum += a[i]; if (a[i] > dropMs) dropped++; }
     var mean = sum / n;
     var p50 = a[(n * 0.50) | 0];
     var p95 = a[Math.min(n - 1, (n * 0.95) | 0)];
     var p99 = a[Math.min(n - 1, (n * 0.99) | 0)];
     var worst = a[n - 1];
-    /* Judged on the 1% low, not the mean and not p95. See the header. */
-    /* +1 ms: a vsync-locked 60 Hz frame lands at 16.67 ms plus rAF jitter and is on budget */
-    var verdict = p99 <= TARGET + 1 ? 'ok' : p99 <= WARN ? 'warn' : p99 <= FAIL ? 'over' : 'fail';
+    /* Judged on the 1% low, not the mean and not p95. See the header.
+       Hz-aware (P1-12): the budget is the detected panel's period, so a
+       240 Hz panel running at 60 effective fps reports over, not a fake
+       ok. Identical to the old fixed budget at 60 Hz (period+1 = 17.67,
+       warn/fail capped at WARN/FAIL). +1 ms covers rAF jitter/coarsening. */
+    var okMs = period + 1;
+    var warnMs = Math.min(WARN, okMs + Math.max(2, period * 0.2));
+    var failMs = Math.min(FAIL, period * 4 + 4);
+    var verdict = p99 <= okMs ? 'ok' : p99 <= warnMs ? 'warn' : p99 <= failMs ? 'over' : 'fail';
     return { n: n, fps: mean ? 1000 / mean : 0, mean: mean, p50: p50, p95: p95, p99: p99, dropped: dropped,
-             worst: worst, worstEver: worstEver, verdict: verdict };
+             worst: worst, worstEver: worstEver, verdict: verdict, hz: hz, period: +period.toFixed(2) };
   }
 
   /* Which scene the number belongs to. Same polling idea as music.js
@@ -210,7 +257,7 @@
     el.textContent =
       'mean ' + Math.round(s.fps) + ' fps   ' +
       s.p50.toFixed(1) + ' / ' + s.p99.toFixed(1) + ' / ' + s.worst.toFixed(1) + ' ms' +
-      '   ' + scene() + '   degrade ' + level;
+      '   ' + hz + 'Hz · ' + scene() + '   degrade ' + level;
   }
 
   function frame(now) {
@@ -252,20 +299,23 @@
            'ms · p95 ' + s.p95.toFixed(1) + 'ms · p99 ' + s.p99.toFixed(1) + 'ms · worst ' + s.worst.toFixed(1) +
            'ms · ' + s.n + ' frames · ' + scene() + ' · ' + s.verdict +
            ' (budget ' + TARGET.toFixed(1) + '/' + WARN.toFixed(1) + '/' + FAIL.toFixed(1) + ')' +
-           ' · degrade ' + level +
+           ' · panel ~' + hz + 'Hz · degrade ' + level +
            (w.n ? ' · work p99 ' + w.p99.toFixed(1) + 'ms (target ' + WORK_TARGET + ')' : '');
   }
 
   /* Backgrounding is not a stutter. Drop the stale timestamp so the
      first frame back is not measured against it. */
   document.addEventListener('visibilitychange', function () {
-    if (!document.hidden) { last = 0; adaptPrev = 0; slow = good = 0; }
+    if (!document.hidden) { last = 0; adaptPrev = 0; slow = good = 0; hzRing = []; hzHead = 0; hzN = 0; }
   });
 
   NEU.perf = {
     start: start, stop: stop, toggle: function () { return running ? (stop(), false) : (start(), true); },
-    stats: stats, line: line, work: work, workStats: workStats, WORK_TARGET: WORK_TARGET, scene: scene, paced: paced, PACE: PACE,
-    _pacedReset: function () { pacedLast = 0; pacedNow = -1; pacedOk = true; adaptPrev = 0; slow = good = 0; rollupLast = 0; paceModeLogged = false; paceState = true; },
+    stats: stats, line: line, work: work, workStats: workStats, WORK_TARGET: WORK_TARGET, scene: scene, paced: paced, setCap: setCap,
+    get PACE() { return PACE; },
+    get capMode() { return capMode; },
+    get hz() { return hz; },
+    _pacedReset: function () { pacedLast = 0; pacedNow = -1; pacedOk = true; adaptPrev = 0; slow = good = 0; rollupLast = 0; paceModeLogged = false; paceState = true; hzRing = []; hzHead = 0; hzN = 0; hz = 60; },
     _adaptOn: function (on) { adaptOn = !!on; },
     get adaptLevel() { return level; },
     get running() { return running; },
