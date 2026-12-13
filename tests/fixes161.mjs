@@ -302,5 +302,41 @@ console.log('\n5. post-tenna leave + reload stays playable');
   h.close();
 }
 
+/* P2-4: kernel fixed-step accumulator + interpolation alpha; cart migrated. */
+{
+  const kb = boot(), K = kb.NEU.kernel;
+  ok('kernel exposes STEP + stepper factory', K.STEP === 1 / 60 && typeof K.createStepper === 'function' && K.lerp(0, 10, 0.25) === 2.5);
+  const stp = K.createStepper();
+  let c = 0; const inc = () => c++;
+  stp.advance(8, inc);
+  ok('stepper: sub-step frame runs 0 steps, alpha ~0.48', c === 0 && stp.alpha > 0.4 && stp.alpha < 0.55, 'c=' + c + ' alpha=' + stp.alpha);
+  stp.advance(9, inc);
+  ok('stepper: crossing STEP runs exactly 1 step', c === 1, 'c=' + c);
+  stp.advance(100, inc);
+  ok('stepper: irregular 100ms frame runs 6 steps', c === 7, 'c=' + c);
+  stp.advance(5000, inc);   /* clamped to 250ms, capped at 8 steps/advance */
+  ok('stepper: huge dt clamped to maxDt and maxSteps', c === 15 && stp.steps === 15, 'c=' + c + ' steps=' + stp.steps);
+  ok('stepper: alpha stays in [0,1] and mirrors to kernel.alpha', stp.alpha <= 1 && K.alpha === stp.alpha, 'alpha=' + stp.alpha + ' kernel=' + K.alpha);
+  stp.reset();
+  ok('stepper: reset clears acc and alpha', stp.acc === 0 && stp.alpha === 0);
+  let fs = 0, fr = 0, lastAlpha = -1;
+  K.register('p24probe', { fixed: true, running: () => true, step: () => fs++, render: (a) => { fr++; lastAlpha = a; } });
+  K.push('p24probe');
+  kb.pump(40);
+  ok('kernel loop drives fixed scene via accumulator + render(alpha)', fs > 0 && fr > 0 && lastAlpha >= 0 && lastAlpha <= 1, 'steps=' + fs + ' renders=' + fr);
+  K.pop(); K.unregister('p24probe');
+  const cartScene = K.scenes.cart;
+  ok('cart registered as kernel fixed scene', !!(cartScene && cartScene.fixed && typeof cartScene.step === 'function' && cartScene.stepper));
+  kb.NEU.cart.open();
+  const f0 = kb.NEU.cart.state.frames;
+  cartScene.tick(8);
+  ok('cart tick: sub-step dt does not advance the sim', kb.NEU.cart.state.frames === f0);
+  cartScene.tick(50);
+  ok('cart tick: 50ms advances exactly 3 fixed steps', kb.NEU.cart.state.frames === f0 + 3, 'frames=' + kb.NEU.cart.state.frames);
+  cartScene.tick(5000);
+  ok('cart tick: huge dt capped at 8 steps by stepper', kb.NEU.cart.state.frames === f0 + 11, 'frames=' + kb.NEU.cart.state.frames);
+  kb.NEU.cart.close();
+}
+
 console.log('\n' + (fail === 0 ? 'ALL PASS (' + pass + ')' : fail + ' FAILED, ' + pass + ' passed'));
 process.exit(fail === 0 ? 0 : 1);

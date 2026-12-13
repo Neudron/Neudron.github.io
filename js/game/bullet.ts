@@ -205,6 +205,8 @@
   var t = 0, hp = 3, maxHP = 3, inv = 0, last = 0;
   var iScale = 1;   /* tier i-frame scale: the timer runs at 1/iScale, the grant stays the shared IFRAMES */
   var F = dm.fight(0, 0), keys = {};
+  var prevFX = 0, prevFY = 0;   /* soul pos before the last fixed step (render interpolation) */
+  var bStepper = NEU.kernel && NEU.kernel.createStepper ? NEU.kernel.createStepper({ maxSteps: 2 }) : null;
   var bullets = [], emitters = [], phase = 0, phaseAt = 0;
   var bulletDraw = [];
   /* VIP-12 z-sort: large and slow drawn first, small and fast on top.
@@ -562,17 +564,32 @@
     }
     return k;
   }
-  function step(now) {
+  function step(now) {           /* own-rAF fallback when there is no kernel */
     if (!running) return;
     if (!NEU.kernel) requestAnimationFrame(step);
-
-    var dt = Math.max(0, Math.min(0.033, (now - last) / 1000)); last = now;
-    if (paused) return;   /* P1-13: frozen under the pause panel, no dt debt */
+    var dtMs = Math.max(0, now - last); last = now;
+    advanceFrame(dtMs);
+  }
+  /* P2-4: fixed 60 Hz stepping on the kernel accumulator (was a private
+     last/dt clock capped at 33 ms); the kernel tick feeds dtMs, the
+     fallback rAF above feeds the same path. Debt past the step cap is
+     dropped, as the old 33 ms clamp dropped it. */
+  function advanceFrame(dtMs) {
+    if (!running || paused) return;   /* P1-13: frozen under the pause panel, no dt debt */
     if (NEU.juice && NEU.juice.frozen()) { draw(); return; }
+    var n = 0;
+    if (bStepper) {
+      n = bStepper.advance(dtMs, function (s) { if (running) stepSim(s); });
+      if (bStepper.acc >= 1 / 60) bStepper.acc = 0;
+    } else { stepSim(Math.min(0.033, dtMs / 1000)); n = 1; }
+    if (running || !n) draw();   /* a finished/dead step already drew (or draws in deathStep) */
+  }
+  function stepSim(dt) {
     t += dt;
     if (phaseFor() !== phase) enterPhase(phaseFor());
     squeezeBox();
 
+    prevFX = F.x; prevFY = F.y;   /* pre-step soul pos: draw() lerps prev->cur by stepper alpha */
     dm.move(F, !endless && NEU.boss && NEU.boss.tier === 'bot' ? autoKeys() : keys, dt, { AX: AX, AY: AY, AW: AW, AH: AH });
     dm.tick(F, dt, null);
     var bdt = dt * dm.slow(F);           // adrenaline's first beat slows the room
@@ -691,7 +708,6 @@
       if (NEU.sfx && NEU.sfx.heart) NEU.sfx.heart();
     }
     if (!endless && t >= span()) { finish(true); return; }
-    draw();
   }
 
 
@@ -736,7 +752,23 @@
 
   function draw() {
     if (!NEU.gfx) return;
-    drawPixi();
+    var a = bStepper && running ? bStepper.alpha : 1;
+    if (!(a > 0) || a >= 1) { drawPixi(); return; }
+    /* P2-4 render interpolation: draw soul + bullets (via the ox/oy
+       dm.step already keeps) between the last two fixed steps. */
+    var sx = F.x, sy = F.y, saved = [], i, b;
+    if (NEU.kernel && NEU.kernel.lerp) { F.x = NEU.kernel.lerp(prevFX, F.x, a); F.y = NEU.kernel.lerp(prevFY, F.y, a); }
+    else { F.x = prevFX + (F.x - prevFX) * a; F.y = prevFY + (F.y - prevFY) * a; }
+    for (i = 0; i < bullets.length; i++) {
+      b = bullets[i];
+      if (b.ox === undefined) continue;
+      saved.push(b, b.x, b.y);
+      b.x = b.ox + (b.x - b.ox) * a; b.y = b.oy + (b.y - b.oy) * a;
+    }
+    try { drawPixi(); } finally {
+      F.x = sx; F.y = sy;
+      for (i = 0; i < saved.length; i += 3) { saved[i].x = saved[i + 1]; saved[i].y = saved[i + 2]; }
+    }
   }
   var bulletLayerParent = null, bulletLayer = null;
   function bulletTextPixi(root, text, x, y, col, ax?, maxW?) {
@@ -1110,6 +1142,7 @@
     F = dm.fight(0, 0);
     layout();
     F.x = AX + AW / 2; F.y = AY + AH - 60;
+    prevFX = F.x; prevFY = F.y; if (bStepper) bStepper.reset();
     bullets = []; blasters = []; bones = []; aims = []; wallTelegraphs = []; grazeSparks = [];
     meter = 0; lastGz = -9; grazeFx = -9; pulseAt = -9; marks = []; telegraphs = [];
     cell = 0; cellLostAt = 0;
@@ -1346,7 +1379,7 @@
     }
   });
   if (NEU.kernel) NEU.kernel.register('bullet', {
-    tick: function (dt) { if (running) step(performance.now()); },
+    tick: function (dt) { if (running) advanceFrame(dt); },
     open: open, close: close,
     running: function () { return running; },
     snapshot: function () { return NEU.gfx && NEU.gfx.mounted === 'bullet' ? NEU.gfx.snapshot() : cv; }

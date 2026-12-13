@@ -17,6 +17,13 @@
      NEU.kernel.legacy(scene)         adapter for an unmigrated scene object
      NEU.kernel.start() / stop()
      NEU.kernel.rafId                 0 when stopped
+     NEU.kernel.createStepper(opts)   fixed-step accumulator {advance(dtMs,fn), alpha, acc, steps, reset()}; opts={step,maxSteps,maxDt} defaults 1/60s, 8, 0.25s
+     NEU.kernel.STEP / STEP_MS        the fixed 60 Hz step (s / ms)
+     NEU.kernel.alpha                 interpolation alpha from the last stepper advance
+     NEU.kernel.lerp(a, b, t)         prev/cur lerp for scenes that keep both states
+     Fixed scenes: register {fixed:true, step(dtSec), render?(alpha), stepper?} —
+     the kernel loop accumulates real dt, calls step(STEP) N times, then render(alpha)
+     once. Scenes without `fixed` keep the legacy variable tick(dtMs) untouched.
 
    Sim clock vs wall clock: `after` uses performance.now() today; dark pulses
    stay on wall clock until fixes5 moves to the sim clock (plan caveat). */
@@ -30,8 +37,42 @@
   var rafId = 0;
   var last = 0;
   var running = false;
+  var STEP = 1 / 60, STEP_MS = 1000 / 60;
+  var kernelAlpha = 0;
 
   function now() { return (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now(); }
+
+  /* Fixed-step accumulator (P2-4). One implementation so scenes stop
+     hand-rolling acc/while loops (cart, elevator, plat each had one).
+     advance(dtMs, fn) clamps the frame dt, runs fn(STEP) per whole step
+     up to maxSteps, keeps the sub-step remainder, and exposes it as
+     alpha in [0,1] for render interpolation (lerp prev/cur by alpha).
+     Leftover past maxSteps stays buffered, matching the old cart loop. */
+  function createStepper(opts?) {
+    opts = opts || {};
+    var stepSec = opts.step || STEP;
+    var maxSteps = opts.maxSteps || 8;
+    var maxDtSec = opts.maxDt != null ? opts.maxDt : 0.25;
+    var acc = 0, total = 0, alpha = 0;
+    var st = {
+      advance: function (dtMs, fn) {
+        acc += Math.max(0, Math.min(maxDtSec, (dtMs || 0) / 1000));
+        var n = 0;
+        while (acc >= stepSec && n < maxSteps) { if (fn) fn(stepSec); acc -= stepSec; n++; total++; }
+        alpha = Math.min(1, acc / stepSec);
+        kernelAlpha = alpha;
+        return n;
+      },
+      reset: function () { acc = 0; alpha = 0; kernelAlpha = 0; },
+      get alpha() { return alpha; },
+      get acc() { return acc; },
+      set acc(v) { acc = Math.max(0, v || 0); alpha = Math.min(1, acc / stepSec); },
+      get steps() { return total; },
+      get step() { return stepSec; }
+    };
+    return st;
+  }
+  function lerp(a, b, t) { return a + (b - a) * t; }
 
   function tick(ts) {
     if (!running) { rafId = 0; return; }
@@ -50,8 +91,15 @@
     }
     // tick active scenes (top of stack only for now; stacked scenes pause)
     var top = stack.length ? stack[stack.length - 1] : null;
-    if (top && scenes[top] && typeof scenes[top].tick === 'function' && isRunning(top)) {
-      try { scenes[top].tick(dt); } catch (e) { if (window.console) console.error('kernel.tick ' + top, e); }
+    if (top && scenes[top] && isRunning(top)) {
+      var sc = scenes[top];
+      try {
+        if (sc.fixed && typeof sc.step === 'function') {
+          var stp = sc.stepper || (sc.stepper = createStepper());
+          stp.advance(dt, function (s) { sc.step(s); });
+          if (typeof sc.render === 'function') sc.render(stp.alpha);
+        } else if (typeof sc.tick === 'function') sc.tick(dt);
+      } catch (e) { if (window.console) console.error('kernel.tick ' + top, e); }
     }
     rafId = requestAnimationFrame(tick);
   }
@@ -123,6 +171,11 @@
     pop: pop,
     replace: replace,
     after: after,
+    createStepper: createStepper,
+    lerp: lerp,
+    STEP: STEP,
+    STEP_MS: STEP_MS,
+    get alpha() { return kernelAlpha; },
     bridge: bridge,
     legacy: legacy,
     start: start,

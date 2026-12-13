@@ -471,13 +471,21 @@
     /* P1-11: dodge/shoot step on this kernel accumulator at their
        fixed 33 ms step instead of a private setInterval clock. */
     if (phase === 'dodge' || phase === 'shoot') {
-      phaseAcc += dt;
-      var guard = 0;
-      while (phaseAcc >= DT && guard++ < 4 && (phase === 'dodge' || phase === 'shoot')) {
-        phaseAcc -= DT;
-        if (phase === 'dodge') dodgeTick(); else shootTick();
+      if (phaseStepper) {
+        /* P2-4: kernel accumulator at the fixed 33 ms step (was phaseAcc). */
+        phaseStepper.advance(dt * 1000, function () {
+          if (phase === 'dodge') dodgeTick(); else if (phase === 'shoot') shootTick();
+        });
+        if (phaseStepper.acc >= DT) phaseStepper.acc = 0;   /* cap debt dropped, as the old guard did */
+      } else {
+        phaseAcc += dt;
+        var guard = 0;
+        while (phaseAcc >= DT && guard++ < 4 && (phase === 'dodge' || phase === 'shoot')) {
+          phaseAcc -= DT;
+          if (phase === 'dodge') dodgeTick(); else shootTick();
+        }
+        if (guard >= 4) phaseAcc = 0;
       }
-      if (guard >= 4) phaseAcc = 0;
     }
   }
   function startLoop() {
@@ -934,6 +942,7 @@
   var fires = [];
   var phase = null, phaseLoop = null, phaseAcc = 0, dodged = false, shot = false;
   var DT = 0.033;
+  var phaseStepper = NEU.kernel && NEU.kernel.createStepper ? NEU.kernel.createStepper({ step: DT, maxSteps: 4 }) : null;
 
   /* The minigames keep their 480x240 logic (speeds, hit tests, timers)
      but draw on the game's own 320x160 canvas through a 2/3 transform,
@@ -971,7 +980,7 @@
   function stopPhase() {
     clearInterval(phaseLoop);
     phaseLoop = null;
-    phaseAcc = 0;
+    phaseAcc = 0; if (phaseStepper) phaseStepper.reset();
     phase = null;
     held = {};
     if (cv) cv.hidden = true;
@@ -1034,7 +1043,7 @@
     host("DODGE FIRE! don't get hit!");
     pose('point', 'grin');
     phase = 'dodge';
-    phaseAcc = 0;
+    phaseAcc = 0; if (phaseStepper) phaseStepper.reset();
   }
 
   var pixiImgIds = new WeakMap(), pixiImgNext = 0;
@@ -1221,7 +1230,7 @@
     host("SHOOT THE TARGETS! don't let them shoot you!");
     pose('shock', 'grin');
     phase = 'shoot';
-    phaseAcc = 0;
+    phaseAcc = 0; if (phaseStepper) phaseStepper.reset();
   }
 
   function shootTick() {

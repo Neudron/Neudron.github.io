@@ -733,13 +733,18 @@
     draw();
     return getState();
   }
-  function tick(dtMs) {
-    var acc = (tick as any).acc || 0, n = 0;
-    if (!live) return;
+  /* P2-4: fixed stepping comes from the kernel accumulator; the frozen
+     (hit-stop) gate stays here, redraw without advancing the sim. */
+  var stepper = null;
+  function fixedStep(dt) {
     if (NEU.juice && NEU.juice.frozen && NEU.juice.frozen()) { draw(); return; }
-    acc += Math.min(0.25, Math.max(0, dtMs) / 1000);
-    while (acc >= STEP && n < 8) { step(STEP); acc -= STEP; n++; }
-    (tick as any).acc = acc;
+    step(dt);
+  }
+  function tick(dtMs) {
+    if (!live) return;
+    if (!stepper) stepper = NEU.kernel && NEU.kernel.createStepper ? NEU.kernel.createStepper() : null;
+    if (!stepper) { fixedStep(STEP); return; }
+    stepper.advance(dtMs, fixedStep);
   }
   function replay(recording) {
     var old = NEU.kernel ? NEU.kernel.stack.slice() : null;
@@ -787,9 +792,12 @@
     events: EV,
     CLEAR: CLEAR
   };
-  if (NEU.kernel) NEU.kernel.register('cart', {
-    tick: tick, open: open, close: close,
+  if (NEU.kernel) {
+    if (!stepper && NEU.kernel.createStepper) stepper = NEU.kernel.createStepper();
+    NEU.kernel.register('cart', {
+    tick: tick, fixed: true, step: fixedStep, stepper: stepper, open: open, close: close,
     snapshot: function () { return NEU.gfx && NEU.gfx.mounted === 'cart' ? NEU.gfx.snapshot() : canvas; },
     running: function () { return live; }
-  });
+    });
+  }
 })();
