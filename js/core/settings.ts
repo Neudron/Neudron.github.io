@@ -239,13 +239,20 @@
     var s: any = {}, w: any = null;
     try { w = NEU.engine && NEU.engine.where ? NEU.engine.where() : null; } catch (e) {}
     s.room = w ? w.room + '@' + (w.spawn || '-') : '-';
-    try { s.plat = NEU.plat && NEU.plat.levelId ? NEU.plat.levelId() || '-' : '-'; } catch (e) { s.plat = '?'; }
+    try { var pid = NEU.plat && NEU.plat.levelId ? NEU.plat.levelId() || '' : '';
+      s.plat = pid || '-';
+      s.platMode = pid ? (NEU.plat.celOn && NEU.plat.celOn() ? 'cel' : 'plat') : '-'; } catch (e) { s.plat = '?'; s.platMode = '?'; }
     try { s.fight = (NEU.boss && NEU.boss.active) || '-'; } catch (e) { s.fight = '?'; }
     try { s.scal = NEU.scal && NEU.scal.active ? 'p' + NEU.scal.phase + ' L' + (NEU.scalAtk && NEU.scalAtk.level ? NEU.scalAtk.level() : '?') + ' ' + NEU.scal.mode : '-'; } catch (e) { s.scal = '?'; }
     try { s.polt = NEU.polt && NEU.polt.running ? 'p' + NEU.polt.phase : '-'; } catch (e) { s.polt = '?'; }
     try { s.rhythm = NEU.rhythm && NEU.rhythm.running ? 'r' + NEU.rhythm.songIndex : '-'; } catch (e) { s.rhythm = '?'; }
-    try { s.quiz = NEU.quiz && NEU.quiz.running ? 'p' + NEU.quiz.phase : '-'; } catch (e) { s.quiz = '?'; }
+    try { s.quiz = NEU.quiz && NEU.quiz.running ? 'p' + NEU.quiz.phase + ' i' + NEU.quiz.index + ' s' + NEU.quiz.score : '-'; } catch (e) { s.quiz = '?'; }
     s.mini = NEU.activeMinigame || '-';
+    try { if (s.mini !== '-') {
+      if (s.mini === 'plat') s.mini += ':' + (s.platMode || 'plat') + (s.plat !== '-' ? ':' + s.plat : '');
+      else if (s.mini === 'rhythm' && NEU.rhythm) s.mini += ':r' + NEU.rhythm.songIndex;
+      else if (s.mini === 'quiz' && NEU.quiz && NEU.quiz.running) s.mini += ':p' + NEU.quiz.phase;
+    } } catch (e) {}
     return s;
   }
   function dbgSnap() {
@@ -256,7 +263,15 @@
     try { if (NEU.polt && NEU.polt.running) out.push('poltHP=' + NEU.polt.hp); } catch (e) {}
     try { var ps: any = NEU.plat && NEU.plat.state; if (ps && NEU.plat.levelId && NEU.plat.levelId()) out.push('platHP=' + ps.hp + ' ppos=' + (ps.x | 0) + ',' + (ps.y | 0)); } catch (e) {}
     try { var sd: any = NEU.save && NEU.save.data; if (sd) out.push('saveRoom=' + (sd.room || '-') + ' coins=' + sd.coins); } catch (e) {}
-    return out.join(' ').slice(0, 320);
+    try { var rs: any = NEU.rhythm && NEU.rhythm.state; if (NEU.rhythm && NEU.rhythm.running && rs && typeof rs.score === 'number') out.push('rhythmScore=' + Math.floor(rs.score)); } catch (e) {}
+    try { if (NEU.perf) { var pf: any = NEU.perf.stats && NEU.perf.stats(); if (pf && pf.n > 0) out.push('fps=' + Math.round(pf.fps));
+      var dg = NEU.perf.adaptLevel; if (dg === undefined && NEU.juice) dg = NEU.juice.degrade;
+      if (dg !== undefined && dg !== null) out.push('degrade=' + dg); } } catch (e) {}
+    try { if (NEU.juice) { if (NEU.juice.activeParticles) out.push('parts=' + NEU.juice.activeParticles());
+      if (NEU.juice.activeBooms !== undefined) out.push('booms=' + NEU.juice.activeBooms); } } catch (e) {}
+    try { var fl2: any = NEU.save && NEU.save.data && NEU.save.data.flags; if (fl2) out.push('flags=' + Object.keys(fl2).length); } catch (e) {}
+    try { if (NEU.save && NEU.save.playtime) out.push('playtime=' + Math.round(NEU.save.playtime())); } catch (e) {}
+    return out.join(' ').slice(0, 640);
   }
   var dbgLast: any = null;
   /* Called at the real choke points (engine.enter, boss open/close, the
@@ -279,23 +294,70 @@
     return { room: NEU.engine && NEU.engine.room || '-', fight: NEU.boss && NEU.boss.active || '-',
              tier: NEU.boss && NEU.boss.tier || '-' };
   }
-  function debugReport() {
-    var w = dbgWhere(), f = dbgFlags(), fl = [];
-    for (var k in f) fl.push(k + '=' + f[k]);
-    return fmtReport(ring.list(), ring.dropped, {
+  var dbgGL: any = null;
+  function dbgWebgl() {
+    if (dbgGL !== null) return dbgGL;
+    dbgGL = '-';
+    try {
+      var cv = document.createElement('canvas');
+      var gl: any = cv.getContext('webgl2') || cv.getContext('webgl');
+      if (gl) {
+        var ext = gl.getExtension('WEBGL_debug_renderer_info');
+        var rend = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+        var lose = gl.getExtension('WEBGL_lose_context');
+        if (lose) lose.loseContext();
+        if (rend) dbgGL = String(rend).replace(/\s+/g, ' ').slice(0, 160);
+      }
+    } catch (e) { dbgGL = '-'; }
+    return dbgGL;
+  }
+  function dbgRoute() {
+    try {
+      var q = new URLSearchParams(location.search), parts: any = [];
+      var rm = q.get('room'); if (rm) parts.push('room=' + String(rm).slice(0, 80));
+      var en = q.get('encounter'); if (en) parts.push('encounter=' + String(en).slice(0, 80));
+      var base = String(location.pathname || '/').split('/').pop() || '/';
+      return base + (parts.length ? '?' + parts.join('&') : '');
+    } catch (e) { return '-'; }
+  }
+  function dbgHeader() {
+    var w = dbgWhere(), f = dbgFlags(), fl = [], k;
+    for (k in f) if (Object.prototype.hasOwnProperty.call(f, k)) fl.push(k + '=' + f[k]);
+    var appVer: any = '-';
+    try { appVer = (NEU as any).VERSION || (NEU as any).appVersion || '-'; } catch (e) {}
+    var saveVer: any = '-';
+    try { saveVer = NEU.save && NEU.save.VERSION !== undefined ? NEU.save.VERSION : '-'; } catch (e) {}
+    var red = '-', coarse = '-';
+    try { red = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'on' : 'off'; } catch (e) { try { red = M.reduced() ? 'on' : 'off'; } catch (e2) {} }
+    try { coarse = matchMedia('(pointer: coarse)').matches ? 'coarse' : 'fine'; } catch (e) {}
+    var flagCount: any = '-';
+    try { var fa: any = NEU.save && NEU.save.data && NEU.save.data.flags; flagCount = fa ? Object.keys(fa).length : '-'; } catch (e) {}
+    var play = '-';
+    try { if (NEU.save && NEU.save.playtime) play = Math.round(NEU.save.playtime()) + 's'; } catch (e) {}
+    var vp = '-';
+    try { vp = innerWidth + 'x' + innerHeight + ' @' + (devicePixelRatio || 1) + 'x'; } catch (e) {}
+    return {
       saved: new Date().toISOString(), debugger: dbgOn ? 'on' : 'off',
-      room: w.room, fight: w.fight, difficulty: w.tier,
-      viewport: innerWidth + 'x' + innerHeight + ' @' + (devicePixelRatio || 1) + 'x',
-      settings: fl.join(' ') || '-',
+      version: String(appVer), saveVersion: String(saveVer), route: dbgRoute(),
+      room: w.room, fight: w.fight, difficulty: w.tier, viewport: vp,
+      reducedMotion: red, pointer: coarse, webgl: dbgWebgl(),
+      playtime: play, flagCount: flagCount,
+      settings: fl.join(' ') || '-', settingsObj: f,
       state: dbgSnap() || '-',
       capture: 'last ' + DBG_CAP + ' events only (bounded ring, oldest dropped); the debugger records only while on; room/fight/phase/save transitions are hooked where they happen, with a 0.5s poll left only as a safety net for settings; errors carry stacks; typed text is never recorded'
-    });
+    };
+  }
+  function debugReport() {
+    var h: any = dbgHeader();
+    delete h.settingsObj;
+    return fmtReport(ring.list(), ring.dropped, h);
   }
   function debugReportJSON() {
-    var w = dbgWhere(), f = dbgFlags();
-    return JSON.stringify({ app: 'neu debug report', saved: new Date().toISOString(),
-      debugger: dbgOn ? 'on' : 'off', room: w.room, fight: w.fight, difficulty: w.tier,
-      state: dbgSnap(), settings: f, dropped: ring.dropped, entries: ring.list() }, null, 1);
+    var h: any = dbgHeader(), f = h.settingsObj || {};
+    delete h.settingsObj; delete h.settings;
+    h.app = 'neu debug report'; h.settings = f;
+    h.dropped = ring.dropped; h.entries = ring.list();
+    return JSON.stringify(h, null, 1);
   }
   function dbgStop() { dbgOff.forEach(function (f) { f(); }); dbgOff = []; }
   function dbgStart() {
@@ -1622,5 +1684,18 @@
     gain: chanGain,
     get consoleAnim() { return consoleAnim(); },
     get music() { return num(K_MUSIC, 100); }
+  };
+
+  /* Public debugger API for other lanes: guarded no-op when off (dbgLog/
+     dbgTransition already check), caps enforced inside dbgLog. */
+  NEU.debugger = {
+    on: function () { if (NEU.save) set(K_DEBUG, true); else debugOn(true); return dbgOn; },
+    off: function () { if (NEU.save) set(K_DEBUG, false); else debugOn(false); return dbgOn; },
+    isOn: function () { return dbgOn; },
+    log: function (kind, msg, stack) { try { dbgLog(kind, msg, stack); } catch (e) {} },
+    transition: function (why) { try { dbgTransition(why); } catch (e) {} },
+    report: debugReport,
+    reportJSON: debugReportJSON,
+    entries: function () { try { return ring.list(); } catch (e) { return []; } }
   };
 })();
