@@ -45,6 +45,7 @@
 (function () {
   'use strict';
   var NEU = window.NEU = window.NEU || {};
+  function dbgEco(kind,msg){try{if(NEU.debugger&&NEU.debugger.log)NEU.debugger.log(kind,msg);else if(NEU.settings&&NEU.settings.debug&&NEU.settings.debug.log)NEU.settings.debug.log(kind,msg);}catch(e){}}
   if (!NEU.engine || !NEU.engine.register) return;
   var E = NEU.engine;
 
@@ -431,6 +432,7 @@
     if (p < 6) return;
     /* sixth: commit, drop the bag, and let the EAT call the walk back */
     if (NEU.save) { NEU.save.flag('vend_pick', n + 1); NEU.save.flag('tripping', 1); }
+    dbgEco('prize', 'vend_pick slot=' + (n + 1) + ' tripping');
     if (NEU.quest) { NEU.quest.mark('a4_nutz'); NEU.quest.mark('a4_trip'); }
     if (NEU.vendDrop) NEU.vendDrop(n, function () { trip(c); });
     else trip(c);

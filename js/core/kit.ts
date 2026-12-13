@@ -131,6 +131,14 @@
     }
     function damage(t, n, kind) { if (adapter.damage) adapter.damage(t, n, kind); }
     var tpEvents = [];
+    var tpSpendN = 0, tpSpendPct = 0, tpSpendLast = '';
+    function dbgTpSpend(id, pct) {
+      tpSpendN++; tpSpendPct += pct; tpSpendLast = id;
+      if (tpSpendN >= 5) {
+        try { if (NEU.debugger && NEU.debugger.log) NEU.debugger.log('tp', 'spend x' + tpSpendN + ' ' + tpSpendPct + '% last=' + tpSpendLast); else if (NEU.settings && NEU.settings.debug && NEU.settings.debug.log) NEU.settings.debug.log('tp', 'spend x' + tpSpendN + ' ' + tpSpendPct + '% last=' + tpSpendLast); } catch (e) {}
+        tpSpendN = 0; tpSpendPct = 0; tpSpendLast = '';
+      }
+    }
     function addTp(n) {
       var before = tp;
       tp = Math.max(0, Math.min(1, tp + n));
@@ -278,6 +286,7 @@
           vx: Math.cos(a) * 220, vy: Math.sin(a) * 220, r: 6, dmg: st.dmg || 1, age: 0, life: 2, hit: [], pierce: false }); }
       } else if (fx === 'heal') heal(st.heal === 'full' ? MAXH : Number(st.heal) || 0);
       else { var rb = tp; tp += cost; if (tp !== rb) tpEvents.push(tp - rb); return; }
+      if (cost > 0) dbgTpSpend(def.id || '?', Math.round(cost * 100));
       var CF = { beam: 'fxGigBrim', shield: 'fxGigWard', nova: 'fxGigNova', heal: 'fxGigMend' };
       if (CF[fx]) casts.push({ x: F.x, y: F.y - 8, t: 0.45, d: 0.45, k: CF[fx] });
       if (row.kind === 'consumable' && NEU.save) NEU.save.take(def.id);

@@ -31,6 +31,9 @@
   'use strict';
 
   var NEU = window.NEU = window.NEU || {};
+  function dbgEco(kind, msg) { try { if (NEU.debugger && NEU.debugger.log) NEU.debugger.log(kind, msg); else if (NEU.settings && NEU.settings.debug && NEU.settings.debug.log) NEU.settings.debug.log(kind, msg); } catch (e) {} }
+  var coinPend = 0, coinN = 0;
+  function coinLog(delta, total, force) { coinPend += delta; coinN++; if (force || Math.abs(coinPend) >= 10 || coinN >= 10) { dbgEco('economy', 'coins ' + (coinPend > 0 ? '+' : '') + coinPend + ' x' + coinN + ' total=' + total); coinPend = 0; coinN = 0; } }
 
   var KEY = 'neu.save.v1';
   var BAD = 'neu.save.bad';
@@ -452,8 +455,10 @@
     addCoins: function (n) {
       n = Number(n);
       if (!isFinite(n)) n = 0;
+      var before = mem.coins;
       mem.coins = Math.max(0, mem.coins + n);
       write();
+      if (mem.coins !== before) coinLog(mem.coins - before, mem.coins, false);
       return mem.coins;
     },
     spend: function (n) {
@@ -461,6 +466,7 @@
       if (!isFinite(n) || n < 0 || mem.coins < n) return false;
       mem.coins -= n;
       write();
+      if (n > 0) coinLog(-n, mem.coins, true);
       return true;
     },
     count: function (item) {
@@ -478,7 +484,8 @@
         mem.counts[item] = NEU.save.count(item) + 1;
         if (mem.items.indexOf(item) < 0) mem.items.push(item);
         write();
-      } else if (mem.items.indexOf(item) < 0) { mem.items.push(item); write(); }
+        dbgEco('economy', 'give ' + item + ' x' + mem.counts[item]);
+      } else if (mem.items.indexOf(item) < 0) { mem.items.push(item); write(); dbgEco('economy', 'give ' + item); }
     },
     take: function (item) {
       var def = NEU.items && NEU.items.get ? NEU.items.get(item) : null;
@@ -492,11 +499,12 @@
             if (hi >= 0) mem.items.splice(hi, 1);
           }
           write();
+          dbgEco('economy', 'take ' + item + ' left=' + (mem.counts[item] || 0));
         }
         return;
       }
       var i = mem.items.indexOf(item);
-      if (i >= 0) { mem.items.splice(i, 1); write(); }
+      if (i >= 0) { mem.items.splice(i, 1); write(); dbgEco('economy', 'take ' + item); }
     },
     has: function (item) { return NEU.save.count(item) > 0 || isDefault(item); },
     items: function () { return mem.items.slice(); },
@@ -505,8 +513,10 @@
         slot === 'spell1' || slot === 'spell2' ? 'spell' : null;
       var def = NEU.items && NEU.items.get ? NEU.items.get(item) : null;
       if (!kind || !def || def.kind !== kind || (!isDefault(item) && !NEU.save.has(item))) return false;
+      var prev = mem.equip[slot] || DEFAULT_EQUIP[slot] || '-';
       mem.equip[slot] = item;
       write();
+      if (prev !== item) dbgEco('economy', 'equip ' + slot + ' ' + prev + '->' + item);
       return true;
     },
     equipped: function (slot) { return mem.equip[slot] || DEFAULT_EQUIP[slot] || null; },

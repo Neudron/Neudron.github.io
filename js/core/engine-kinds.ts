@@ -32,6 +32,7 @@
   function hasRun(e) { return typeof e.run === 'function'; }
   function tboxOpen() { return !!(NEU.tboxOpen && NEU.tboxOpen()); }
   function sfx(name) { if (NEU.sfx && NEU.sfx[name]) NEU.sfx[name](); }
+  function dbgEco(kind,msg){try{if(NEU.debugger&&NEU.debugger.log)NEU.debugger.log(kind,msg);else if(NEU.settings&&NEU.settings.debug&&NEU.settings.debug.log)NEU.settings.debug.log(kind,msg);}catch(e){}}
   function L() { return NEU.engineLook; }
 
   /* A speech bubble over an npc that has something to say (e.hint): the
@@ -513,6 +514,7 @@
         return;
       }
       NEU.save.take(e.needs);
+      dbgEco('altar', 'offer ' + e.needs + ' -> ' + e.gives);
       sys.flag(e.gives, 1);
       sys.say(e.lines || ['it takes it.'], 'narr');
     },
