@@ -681,6 +681,8 @@
 <script src="js/core/music.js"></script>
 <!-- samples nothing until the dev console asks; dev.js exposes it -->
 <script src="js/core/perf.js"></script>
+<!-- i18n: string table; settings reads NEU.i18n.t at panel build, so it loads first -->
+<script src="js/core/i18n.js"></script>
 <script src="js/core/settings.js"></script>
 <!-- the in-game Play/Config/Save menu: after settings and save, so it can
      reuse their panels and the difficulty table without a second store. -->

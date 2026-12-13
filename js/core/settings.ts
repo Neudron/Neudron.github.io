@@ -1003,8 +1003,8 @@
         function (v) {
           if (v > 0 && !reducedNow() && NEU.juice && NEU.juice.shakeEl) NEU.juice.shakeEl(box, 'small');
         }));
-    pConfig.appendChild(row('settHitstop', 'reduce hit-stop',
-        'impacts land without the held frame', function (on) {
+    pConfig.appendChild(row('settHitstop', NEU.i18n ? NEU.i18n.t('settings.hitstop.label') : 'reduce hit-stop',
+        NEU.i18n ? NEU.i18n.t('settings.hitstop.hint') : 'impacts land without the held frame', function (on) {
       set(K_STOP, on);
     }));
     pConfig.appendChild(row('settParticles', 'reduce particles',
