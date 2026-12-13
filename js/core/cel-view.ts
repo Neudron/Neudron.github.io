@@ -7,6 +7,15 @@
   var VW = 320, VH = 180, imgs = {}, imgSrc = new WeakMap(), subTexCache = new WeakMap(), buf = null, bx = null, out = null, ox = null, styleT = 0, host = false;
   var PH = { fg9: '#7a5230', bg1: '#2a2033' };
   function dbgView(msg) { if (NEU.debugger && NEU.debugger.log) NEU.debugger.log('cel-view', msg); else if (NEU.settings && NEU.settings.debug && NEU.settings.debug.log) NEU.settings.debug.log('cel-view', msg); }
+  /* P1-20 cel fills per colour preset; the hatch direction below already
+     twins each colour by shape, so the fill never carries it alone. */
+  function celFill(col) {
+    var p = (NEU.settings && NEU.settings.colourPreset) || 'standard';
+    if (p === 'mono') return col === 'red' ? '#8c8c8c' : col === 'green' ? '#d9d9d9' : '#b3b3b3';
+    if (p === 'deuteranopia') return col === 'red' ? '#e08a2e' : col === 'green' ? '#3a86c8' : '#c9a53a';
+    if (p === 'tritanopia') return col === 'red' ? '#e0567a' : col === 'green' ? '#2aa198' : '#c9a53a';
+    return col === 'red' ? '#a84444' : col === 'green' ? '#43a05a' : '#c9a53a';
+  }
   function img(src) {
     if (!imgs[src]) { imgs[src] = new Image(); imgs[src].src = src; imgSrc.set(imgs[src], src); }
     return imgs[src].complete && imgs[src].naturalWidth ? imgs[src] : null;
@@ -88,7 +97,7 @@
       else if (e.t === 'colorBlock' || e.t === 'clutterDoor' || e.t === 'fakeWall' || e.t === 'clutterCabinet' || e.t === 'door' || e.t === 'lockBlock' || e.t === 'lightningBlock' || e.t === 'movingPlatform' || e.t === 'cloud') {
         if ((e.t === 'fakeWall' && e.broken) || (e.t === 'cloud' && !e.coll)) continue;
         bx.globalAlpha = (e.t === 'colorBlock' && !e.coll) ? 0.18 : 1;
-        bx.fillStyle = e.t === 'colorBlock' ? (e.col === 'red' ? '#a84444' : e.col === 'green' ? '#43a05a' : '#c9a53a')
+        bx.fillStyle = e.t === 'colorBlock' ? celFill(e.col)
           : e.t === 'clutterDoor' ? '#4a4787' : e.t === 'lightningBlock' ? '#cfe9ef' : '#6b6257';
         bx.fillRect(x, y, e.w, e.h); bx.globalAlpha = 1;
         if (e.t === 'fakeWall' || e.t === 'colorBlock' || e.t === 'lockBlock') { bx.strokeStyle = '#c9b79a'; bx.strokeRect(x + 0.5, y + 0.5, e.w - 1, e.h - 1); }

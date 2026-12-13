@@ -174,6 +174,28 @@ a { color: inherit; }
   :root { --ghost: #B9B4C4; --dim: #C6C1D0; }
 }
 
+/* P1-18 high-contrast toggle (settings, opt_contrast): dim text and
+   borders come up to >=7:1 on their surfaces in both themes. */
+html.neu-contrast {
+  --text: #FFFFFF; --dim: #E3DEEA; --ghost: #D8D3E0;
+  --edge: #C9C3D4; --accent: #D9C6FF; --rule: #8A8598;
+}
+html.neu-contrast body.is-lit-mode {
+  --text: #000000; --dim: #24202E; --ghost: #353040;
+  --edge: #454050; --accent: #3D1FA0; --rule: #8A857B;
+}
+
+/* P1-19 sound captions (sans.js): the word a sound makes, lower-centre,
+   held ~1.6 s. Hidden until a caption lands; never a tab stop. */
+.cue-caption {
+  position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%);
+  z-index: 95; padding: 6px 14px; pointer-events: none;
+  background: var(--ink); color: var(--text); border: 2px solid var(--edge);
+  font: 400 16px/1.4 var(--font); opacity: 0; transition: opacity .15s linear;
+}
+.cue-caption.is-on { opacity: 1; }
+html.neu-contrast .cue-caption { border-color: var(--text); }
+
 /* Text selection speaks the palette instead of the browser default. */
 ::selection { background: #B892FF; color: #08080B; }
 .is-lit-mode ::selection { background: #5E33BE; color: #EDE7DE; }

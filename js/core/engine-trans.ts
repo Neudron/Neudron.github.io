@@ -86,7 +86,7 @@
      the new frame) with ONE flash: white, 0.9 fading to 0 over 0.75 of the 480 ms (360 ms, over the 0.34 s floor).
      The flash toggle (and calm motion) turn the white into a dim of the same shape. */
   function drawBoss(ctx, w, h, scale, a) {
-    var cut = 0.25, u = a.t < cut ? 0 : (a.t - cut) / (1 - cut), calm = NEU.juice && NEU.juice.noFlash;
+    var cut = 0.25, u = a.t < cut ? 0 : (a.t - cut) / (1 - cut), calm = NEU.juice && (NEU.juice.noFlash || NEU.juice.flashCalm);
     ctx.save(); ctx.imageSmoothingEnabled = false;
     var src = a.t < cut ? a.canvas : (a.incoming || a.canvas);
     if (src) ctx.drawImage(src, 0, 0, w, h);

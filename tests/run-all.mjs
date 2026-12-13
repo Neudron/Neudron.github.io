@@ -50,6 +50,7 @@ const SUITE_TIMEOUT = {
   /* fixes40: quiz phases run real-time on the rAF accumulator since P1-11 (16 s of phases per show, three shows). */
   'fixes40.mjs': 240_000,
   'fixes21.mjs': 300_000,
+  'fixes185.mjs': 300_000,
 };
 /* Real-browser (Chromium) and >100 s suites: they set the commit gate's floor
    (110-150 s each under load) and fixes693 is flaky, so the stale (commit)

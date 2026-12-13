@@ -277,7 +277,8 @@
   function flashAlpha() {
     var a = t - flashAt;
     if (a < 0 || a >= FLASH_LEN) return 0;
-    var peak = (NEU.juice && NEU.juice.noFlash) ? 0.2 : 0.35;
+    /* P1-21: under the calm set the phase flash is gone, not dimmed. */
+    var peak = (NEU.juice && NEU.juice.flashCalm) ? 0 : (NEU.juice && NEU.juice.noFlash) ? 0.2 : 0.35;
     return peak * (1 - a / FLASH_LEN);
   }
 

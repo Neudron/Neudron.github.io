@@ -554,7 +554,7 @@
       var hudOpts = { w: w, h: h, AY: box.AY, AH: box.AH,
         hp: hp, max: MAX, php: playerHp, pmax: playerMax, phase: phase, name: 'draedon' };
       if (NEU.danmaku && NEU.danmaku.hudPixi) NEU.danmaku.hudPixi(fore, F, hudOpts);
-      if (flash && !REDUCE) band(0, 0, w, h, '#FFFFFF');
+      if (flash && !REDUCE && !(NEU.juice && NEU.juice.flashCalm)) band(0, 0, w, h, '#FFFFFF'); /* P1-21 */
     } finally { ctx = saved; }
     gfx.present('draedon', cv);
   }

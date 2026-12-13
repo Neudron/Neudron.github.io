@@ -66,6 +66,9 @@
   var K_TEXTSPEED = 'opt_textSpeed';/* instant|fast|standard|slow; unset = standard (42ms) */
   var K_WAIT = 'opt_waitForMe';     /* on = dialogue never auto-advances on idle */
   var K_FPSCAP = 'opt_fpsCap';     /* auto|60|120|display; unset = auto (uncapped, C1 verdict) */
+  var K_CONTRAST = 'opt_contrast';  /* on = html.neu-contrast (P1-18): every text pair raised */
+  var K_CUES = 'opt_soundCues';     /* on = NEU.sfx captions (P1-19): visual twins for sounds */
+  var K_COLOUR = 'opt_colorPreset'; /* standard|deuteranopia|tritanopia|mono (P1-20) */
 
   var M = NEU.motion || {
     reduced: function () { return false; }, calmFlash: function () { return false; },
@@ -144,6 +147,10 @@
     var n = num(K_TEXTSIZE, 0);
     return n === 125 || n === 150 ? n : (state(K_TEXT) ? 125 : 100);
   }
+  function colourPreset() {
+    var v = NEU.save && NEU.save.data && NEU.save.data.flags ? NEU.save.data.flags[K_COLOUR] : null;
+    return v === 'deuteranopia' || v === 'tritanopia' || v === 'mono' ? v : 'standard';
+  }
 
   function apply() {
     if (NEU.juice) {
@@ -162,6 +169,7 @@
     debugOn(state(K_DEBUG));
     document.documentElement.classList.toggle('text-lg', textSize() === 125);
     document.documentElement.classList.toggle('text-xl', textSize() === 150);
+    document.documentElement.classList.toggle('neu-contrast', state(K_CONTRAST));
     document.documentElement.classList.toggle('neu-hints-off', !hints());
     document.documentElement.classList.toggle('neu-console-still', !consoleAnim());
     /* Music reads the flag itself. Sound effects (sans.js) read this
@@ -726,6 +734,7 @@
       NEU.save.flag(K_MUSICMUTE, 0); NEU.save.flag(K_SFXMUTE, 0); NEU.save.flag(K_UIMUTE, 0);
       NEU.save.flag(K_CONSOLE, 1); NEU.save.flag(K_TEXTSPEED, 'standard'); NEU.save.flag(K_WAIT, 0); NEU.save.flag(K_FPSCAP, 'auto');
       NEU.save.flag(K_BOSSIND, true); NEU.save.flag(K_DEBUG, 0);
+      NEU.save.flag(K_CONTRAST, 0); NEU.save.flag(K_CUES, 0); NEU.save.flag(K_COLOUR, 'standard');
     }
     if (NEU.diff) NEU.diff.set('medium');   /* the global reset reaches every tab; Config's lives in its own tab reset too */
     apply(); refresh();
@@ -1327,6 +1336,18 @@
         'twenty-four seconds a question, not twelve', function (on) {
       set(K_RELAX, on);
     }));
+    /* P1-18/19/20: the rest of the Accessibility pane. */
+    pA11y.appendChild(row('settContrast', 'high contrast',
+        'every text pair raised to near-black on near-white (or the reverse). the canvas fights stay as they are.',
+        function (on) { set(K_CONTRAST, on); }));
+    pA11y.appendChild(row('settCues', 'sound captions',
+        'sounds get a word on screen: [phase change], [heartbeat]. meant to be read muted.',
+        function (on) { set(K_CUES, on); }));
+    pA11y.appendChild(seg('settColour', 'colour preset',
+        'bullet and colour-block colours remapped for colour vision. shapes already differ by kind, so colour never carries the point alone.',
+        [['standard', 'standard'], ['deuteranopia', 'red-green'], ['tritanopia', 'blue-yellow'], ['mono', 'mono']],
+        function () { return colourPreset(); },
+        function (v) { if (NEU.save) NEU.save.flag(K_COLOUR, v); }));
 
     var foot = document.createElement('div');
     foot.className = 'sett__foot';
@@ -1376,7 +1397,7 @@
       var o = {}; o[K_TEXTSIZE] = 100; o[K_TEXT] = 0; o[K_CONSOLE] = 1; o[K_OVERLAY] = 100; o[K_TEXTSPEED] = 'standard'; o[K_WAIT] = 0; o[K_FPSCAP] = 'auto'; flags(o);
     });
     tabReset('accessibility', function () {
-      var o = {}; o[K_RELAX] = 0; o[K_PHOTOSENS] = 0; o[K_HINTS] = 1; flags(o);
+      var o = {}; o[K_RELAX] = 0; o[K_PHOTOSENS] = 0; o[K_HINTS] = 1; o[K_CONTRAST] = 0; o[K_CUES] = 0; o[K_COLOUR] = 'standard'; flags(o);
     });
 
     twoPane.appendChild(catsNav);
@@ -1457,7 +1478,9 @@
       ['settConsoleAnim', consoleAnim()],
       ['settDebug', state(K_DEBUG)],
       ['settFps', !!(NEU.perf && NEU.perf.running)],
-      ['settWait', state(K_WAIT)]
+      ['settWait', state(K_WAIT)],
+      ['settContrast', state(K_CONTRAST)],
+      ['settCues', state(K_CUES)]
     ];
     for (var i = 0; i < rows.length; i++) {
       var el = document.getElementById(rows[i][0]);
@@ -1498,7 +1521,7 @@
     if (jk && jk._render) jk._render();
     var dv = document.getElementById('settDevice');
     if (dv) dv.textContent = deviceLine();
-    ['settMotion', 'settFlashing', 'settPartBudget', 'settTextSize', 'settTextSpeed', 'settFpsCap'].forEach(function (id) {
+    ['settMotion', 'settFlashing', 'settPartBudget', 'settTextSize', 'settTextSpeed', 'settFpsCap', 'settColour'].forEach(function (id) {
       var g = document.getElementById(id);
       if (g && g._paint) g._paint();
     });
@@ -1785,6 +1808,10 @@
     get overlayIntensity() { return num(K_OVERLAY, 100) / 100; },
     get particleCap() { return num(K_PARTCAP, 500); },
     get relaxedQuiz() { return state(K_RELAX); },
+    get contrast() { return state(K_CONTRAST); },
+    get soundCues() { return state(K_CUES); },
+    get colourPreset() { return colourPreset(); },
+    textScale: function () { return textSize() / 100; },
     get bossIndicators() { return bossInd(); },
     debug: { get on() { return dbgOn; }, log: dbgLog, transition: dbgTransition, report: debugReport, reportJSON: debugReportJSON, ring: makeRing, format: fmtReport,
              get entries() { return ring.list(); }, cap: DBG_CAP },
