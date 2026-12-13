@@ -130,7 +130,9 @@
     } else if (room !== HOME && NEU.talk) {
       NEU.talk(['you were already somewhere. you are there again.'], 'narr');
     }
-    return NEU.engine.enter(room, spawn);
+    var entered = NEU.engine.enter(room, spawn);
+    if (entered && NEU.engine.reopenEntered) NEU.engine.reopenEntered();
+    return entered;
   }
 
   /* ── the recall potion ─────────────────────────────────────────

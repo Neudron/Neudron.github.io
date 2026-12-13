@@ -22,6 +22,8 @@
   var ticked = true;   /* did the last step run the level tick? a frozen step (hit-stop, death, inventory) leaves foes where they were */
   var look = 0;   /* terraria camera: the eased facing look-ahead, px */
   var levelSlide = null;   /* D4: a 400 ms snapshot slide between mountain levels; holds the hero in place */
+  /* P1-36: plat forgiveness per tier (Medium = 1, unchanged); cel.ts has its own constants, untouched. */
+  function forgive() { return NEU.diff && NEU.diff.p ? NEU.diff.p('platForgive') : 1; }
   function redNow() {
     if (NEU.motion && NEU.motion.reduced) return NEU.motion.reduced();
     try { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; }
@@ -146,7 +148,7 @@
     if (player.dead > 0 || player.inv > 0) return false;
     if (NEU.cheat && NEU.cheat.god) return false;
     if (!current || !current.hp) { die(); return true; }
-    var frameMul = NEU.boss ? NEU.boss.iframes(1) : 1;
+    var frameMul = forgive() * (NEU.boss ? NEU.boss.iframes(1) : 1);
     player.hp = Math.max(0, player.hp - (n || 1)); player.inv = C.hurtInv * frameMul; player.hurtFlash = 0.14;
     if (frameMul !== 1 && !tierLogged) { tierLogged = true; dbg('tier forgiveness iframes x' + Math.round(frameMul * 100) / 100); }
     player.vx = (dir || -player.face) * C.kbX; player.vy = C.kbY; player.st = 0; player.varJump = 0;
@@ -401,15 +403,15 @@
       return getState();
     }
     if (player.hold) input = {};   /* a level's soul section holds the hero where he stands: no walking, swinging or dashing underneath it */
-    player.jumpBuf = input.jump && !prev.jump ? C.buffer : Math.max(0, player.jumpBuf - dt);
-    player.dashBuf = input.dash && !prev.dash ? C.buffer : Math.max(0, player.dashBuf - dt);
-    player.meleeBuf = input.melee && !prev.melee ? C.buffer : Math.max(0, player.meleeBuf - dt);
+    player.jumpBuf = input.jump && !prev.jump ? C.buffer * forgive() : Math.max(0, player.jumpBuf - dt);
+    player.dashBuf = input.dash && !prev.dash ? C.buffer * forgive() : Math.max(0, player.dashBuf - dt);
+    player.meleeBuf = input.melee && !prev.melee ? C.buffer * forgive() : Math.max(0, player.meleeBuf - dt);
     player.dashCd = Math.max(0, player.dashCd - dt); player.dashAttack = Math.max(0, player.dashAttack - dt);
     player.inv = Math.max(0, player.inv - dt); player.swing = Math.max(0, player.swing - dt);
     if (player.slideDir) { player.wallSlide = Math.max(0, player.wallSlide - dt); player.slideDir = 0; }
     if (!cl) {
     player.onGround = player.vy >= 0 && blocked(player.x, player.y + 1, 1, player.y);
-    if (player.onGround) { player.stamina = C.stamina; player.wallSlide = C.slideTime; player.coyote = C.coyote; player.pogo = false; }
+    if (player.onGround) { player.stamina = C.stamina; player.wallSlide = C.slideTime; player.coyote = C.coyote * forgive(); player.pogo = false; }
     else player.coyote = Math.max(0, player.coyote - dt);
     if (player.refillCd > 0) player.refillCd -= dt; else if (player.onGround) refill();
     if (player.varJump > 0) player.varJump = Math.max(0, player.varJump - dt);
@@ -1743,6 +1745,7 @@
     get levels() { return levels; }, _kinds: kinds,
     cam: function () { return { x: camera.x, y: camera.y }; },
     /* the render alpha camera, hero and (dgn-foes) bodies share: prev step to this step */
+    forgive: forgive,
     pose: heroPose, tint: tint, flashCol: flashCol, alpha: function () { return reduced || !ticked ? 1 : Math.min(1, accumulator / STEP); } };
   NEU.plat = api;
   if (NEU.kernel) NEU.kernel.register('plat', {

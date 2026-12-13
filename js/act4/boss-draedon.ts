@@ -56,6 +56,7 @@
   var mode = 'fight', phase = 1, hp = MAX, playerHp = 6, playerMax = 6, iframe = 0;
   var index = 0, cur = null, tele = null, haz = null, sig = false;
   var acc = 0, frame = 0, musicPhase = -1, kit = null, held = {};
+  var paused = false, practice = false;   /* P1-13 pause; P1-8 hub practice writes nothing */
   var shatterBusy = 0, impactT = 0, shieldOn = false;
   var lastVuln = null, lastBang = null, lastPrompt = null, lastCount = null, lastHud = null;
   var haze = 0, fog = 0, count = 0, countT = 0, flash = 0, flashes = 0;
@@ -194,7 +195,7 @@
       dbg('draedon', 'nuke blocked');
       return;
     }
-    if (NEU.save) NEU.save.flag('draedon_won', 0);
+    if (!practice && NEU.save) NEU.save.flag('draedon_won', 0);
     dbg('boss', 'draedon lose (nuke, draedon_won cleared)');
     dbgT('draedon-lose');
     resetFight();
@@ -203,6 +204,7 @@
     var sleep = document.getElementById('sleep');
     mode = 'wake';
     soulY = bodyY;
+    if (practice) { close(); return; }   /* P1-8: practice wake stamps nothing and stays in this room */
     if (NEU.save) NEU.save.flag('draedon_won', 1);
     dbg('boss', 'draedon win (draedon_won set)');
     dbgT('draedon-win');
@@ -517,6 +519,11 @@
       drawTele(tele);
       drawHaz(haz);
       art().draedon(paint, boss.x | 0, (boss.y + 8) | 0, tsec());
+      if (B.showHitboxes && paint.arc && paint.stroke) {   /* P1-8: shared F3 hitbox overlay */
+        paint.strokeStyle = '#00FF00'; paint.lineWidth = 1;
+        paint.beginPath(); paint.arc(F.x, F.y, 6, 0, 6.2832); paint.stroke();
+        paint.beginPath(); paint.arc(boss.x, boss.y, boss.r, 0, 6.2832); paint.stroke();
+      }
       if (mode === 'nuke') {
         wy = (box.AY - 90 + Math.min(1, countT / 180) * (box.AH * 0.62)) | 0;
         art().warhead(paint, (box.AX + box.AW / 2) | 0, wy, tsec());
@@ -570,6 +577,7 @@
   }
   function step(dt) {
     var n = 0;
+    if (paused) return;   /* P1-13: frozen under the pause panel, no dt debt */
     if (mode !== 'fight' && mode !== 'nuke' && mode !== 'fall') return;
     if (!dt || dt < 0) return;
     if (dt > 2) dt = dt / 1000;
@@ -590,12 +598,27 @@
     }
     return k;
   }
+  function pauseOpen() {
+    if (wrap.hidden || paused || (mode !== 'fight' && mode !== 'nuke' && mode !== 'fall')) return;
+    paused = true; held = {};
+    if (NEU.menu && NEU.menu.pause) NEU.menu.pause({ name: 'Draedon', overlay: true, resume: pauseClose,
+      exit: function () { paused = false; close(); } });
+    else paused = false;
+  }
+  function pauseClose() { if (!paused) return; paused = false; acc = 0; }
   function onDown(e) {
     var k, dir, tp0;
     if (wrap.hidden) return;
+    if (B.f3 && B.f3(e)) return;
+    if (paused && ((NEU.menu && NEU.menu.active) || (NEU.settings && NEU.settings.open_))) return;   /* the pause panel owns the keys */
     k = routed(e);
     if (!k) return;
-    if (k === 'Escape') { if (NEU.engine && NEU.engine.confirmExit) NEU.engine.confirmExit('Draedon', close); else close(); return; }
+    if (k === 'Escape') {
+      if (e.repeat || document.getElementById('confirmExit')) return;
+      if (NEU.menu && NEU.menu.pause) { pauseOpen(); return; }
+      if (NEU.engine && NEU.engine.confirmExit) NEU.engine.confirmExit('Draedon', close); else close();
+      return;
+    }
     if (mode !== 'fight' && mode !== 'nuke') return;
     if (kit && kit.stripOpen) { kit.hp = playerHp; kit.keydown(k); playerHp = Math.max(playerHp, kit.hp); publish(); return; }
     if (k === 'x' || k === 'X') {
@@ -624,8 +647,10 @@
     if (dir) held[dir] = false;
     if (kit && kit.keyup) kit.keyup(k);
   }
-  function open() {
-    B.open('draedon');
+  function open(opts?) {
+    practice = !!(opts && opts.practice);
+    paused = false;
+    B.open('draedon'); if (practice && NEU.save && NEU.save.flag) NEU.save.flag('boss_entered', 0);
     dbg('boss', 'draedon enter');
     wrap.hidden = false;
     layout();
@@ -637,6 +662,7 @@
     if (NEU.gfx) draw();
   }
   function close() {
+    paused = false;
     B.close('draedon');
     dbg('boss', 'draedon exit');
     if (NEU.kernel && NEU.kernel.current() === 'draedon') NEU.kernel.pop();
@@ -651,6 +677,8 @@
   }
   addEventListener('keydown', onDown);
   addEventListener('keyup', onUp);
+  addEventListener('blur', function () { held = {}; pauseOpen(); });
+  document.addEventListener('visibilitychange', function () { if (document.hidden) pauseOpen(); });
   addEventListener('resize', function () { if (!wrap.hidden) layout(); });
   if (NEU.kernel) NEU.kernel.register('draedon', {
     tick: function (dt) { step(dt); },
@@ -660,6 +688,7 @@
     running: function () { return !wrap.hidden && (mode === 'fight' || mode === 'nuke' || mode === 'fall'); }
   });
   NEU.draedon = {
-    open: open, close: close, step: step, damage: damage, hurt: hurtPlayer, state: state
+    open: open, close: close, step: step, damage: damage, hurt: hurtPlayer, state: state,
+    get paused() { return paused; }, get practice() { return practice; }, get hitboxes() { return B.showHitboxes; }
   };
 })();

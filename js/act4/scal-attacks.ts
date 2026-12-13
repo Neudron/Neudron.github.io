@@ -2245,6 +2245,9 @@
   ATK.ComboEyeHex = combo('EyeLockBeams', 'HexCollapse');
   /* the spin's beam sweeps while hellblasts cross it; both at half cadence */
   ATK.ComboLaserHell = combo('FireLaserSpin', 'HellblastBarrage');
+  /* P1-36: top-tier (Ultrakill+) add-on — a thinned combo joins the pool
+     instead of pure speed. Never in the pool below tier 5 (see refill). */
+  ATK.ComboTopTier = combo('HellblastBarrage', 'FireblastVolley');
 
   /* PortalLaserbeams (WotG's PerpendicularPortalLaserbeams: shape and timing
      only). Each dash cycle: her reposition dash to a third of the arena, then
@@ -2349,7 +2352,7 @@
     FireLaserSpin: { tele: 30 }, DarkMagicBombWalls: { tele: 30 }, GigablastCross: { tele: 24 },
     CalamitousRend: { tele: 30, big: 1 }, DarknessLightSlashes: { tele: 30 }, ComboLaserHell: { tele: 30, big: 1 },
     JudgementCut: { tele: 30, big: 1 }, PortalLaserbeams: { tele: 30 },
-    FireLaserSpinClassic: { tele: 30 }, BombBulletHell: { tele: 30, big: 1 }, RapidTeleports: { tele: 24 },
+    FireLaserSpinClassic: { tele: 30 }, BombBulletHell: { tele: 30, big: 1 }, RapidTeleports: { tele: 24 }, ComboTopTier: { tele: 30, big: 1 },
     BecomeBerserk: { tele: 30 }, SummonShadowDemon: { tele: 30 }, SummonBrothers: { tele: 30 },
     SummonSeekers: { tele: 30 }, SummonSepulcher: { tele: 30 }, PhaseTransition: { tele: 30 }, DesperationPhase: { tele: 30 }
   };
@@ -2361,7 +2364,9 @@
      the first pick swaps with another one, so no attack runs twice in a
      row across a refill either. */
   function refill() {
-    G.bag = shuffle(POOL[Math.min(G.lvl, 2)].slice());
+    var pool = POOL[Math.min(G.lvl, 2)].slice();
+    if (NEU.diff && NEU.diff.fi && NEU.diff.fi() >= 5 && pool.indexOf('ComboTopTier') < 0) pool.push('ComboTopTier');
+    G.bag = shuffle(pool);
     var n = G.bag.length - 1;
     if (n > 0 && G.bag[n] === G.last) {
       var j = (RNG() * n) | 0, t = G.bag[j];
@@ -2618,6 +2623,7 @@
     /* the test hooks: every attack the machine started, with its phase and
        frame (debug.history), and the lightning strikes in this phase */
     debug: {
+      get bag() { return G && G.bag ? G.bag.slice() : []; },
       get history() { return G ? G.hist : lastHist; },
       get lightning() { return G ? G.lightPh : 0; },
       /* the live warnings (line, ring), for fixes73: each has its life in frames */

@@ -198,6 +198,7 @@
   var outroF = 0;                          // frames left in the win's shatter
 
   var running = false, won = false, chargeWon = false;
+  var paused = false;   /* P1-13: Esc/blur pause (shared overlay panel), like Scal/Polt */
   /* Act III variant: a seeded plan of blocks, and the graze meter. */
   var variant = false, plan = null, planRng = null, qi = 0, attempt = 0;
   var meter = 0, lastGz = -9;
@@ -566,6 +567,7 @@
     if (!NEU.kernel) requestAnimationFrame(step);
 
     var dt = Math.max(0, Math.min(0.033, (now - last) / 1000)); last = now;
+    if (paused) return;   /* P1-13: frozen under the pause panel, no dt debt */
     if (NEU.juice && NEU.juice.frozen()) { draw(); return; }
     t += dt;
     if (phaseFor() !== phase) enterPhase(phaseFor());
@@ -1231,9 +1233,20 @@
   }
 
   /* ── input ────────────────────────────────────────────────────────*/
+  function pauseOpen() {
+    if (!running || paused) return;
+    paused = true; keys = {};
+    if (NEU.menu && NEU.menu.pause) NEU.menu.pause({ name: 'Bullet Hell', overlay: true, resume: pauseClose,
+      exit: function () { paused = false; close(); } });
+    else paused = false;
+  }
+  function pauseClose() { if (!paused) return; paused = false; last = performance.now(); }
   addEventListener('keydown', function (e) {
     if (wrap.hidden || NEU.activeMinigame !== 'bullet') return;
+    if (paused && ((NEU.menu && NEU.menu.active) || (NEU.settings && NEU.settings.open_))) return;   /* the pause panel owns the keys */
     if (e.key === 'Escape') {
+      if (e.repeat || document.getElementById('confirmExit')) { e.preventDefault(); return; }
+      if (running && NEU.menu && NEU.menu.pause) { e.preventDefault(); pauseOpen(); return; }
       if (NEU.engine && NEU.engine.confirmExit) {
         NEU.engine.confirmExit('Bullet Hell', close);
       } else { close(); }
@@ -1266,7 +1279,8 @@
   });
   /* A key let go outside the tab never sends keyup, so a Shift released
      there would leave the soul slow. Losing focus drops every held key. */
-  addEventListener('blur', function () { keys = {}; });
+  addEventListener('blur', function () { keys = {}; if (running) pauseOpen(); });
+  document.addEventListener('visibilitychange', function () { if (document.hidden && running) pauseOpen(); });
 
   /* The win's shatter: the particles and shake decay, then it stops. */
   function outro() {
@@ -1300,6 +1314,7 @@
   }
   function close() {
     if (running) dbgLog('bullet','end scene=bullet endless='+(endless?1:0)+' won='+(won?1:0));
+    paused = false;
     running = false;
     if (bulletLayer) { bulletLayer.destroy({ children: true, context: true }); bulletLayer = null; bulletLayerParent = null; }
     if (NEU.gfx) NEU.gfx.release('bullet');
@@ -1337,7 +1352,7 @@
     snapshot: function () { return NEU.gfx && NEU.gfx.mounted === 'bullet' ? NEU.gfx.snapshot() : cv; }
   });
 
-  NEU.bullet = { open: open, close: close, get endless() { return endless; }, get running() { return running; },
+  NEU.bullet = { open: open, close: close, get endless() { return endless; }, get running() { return running; }, get paused() { return paused; },
                  get won() { return won; }, get phase() { return phase; }, get soul() { return F; },
                  get inv() { return inv * iScale; }, hit: function () { return hitPlayer(0, 0); },
                  get variant() { return variant; }, get plan() { return plan; }, get meter() { return meter; }, get hp() { return hp; },
