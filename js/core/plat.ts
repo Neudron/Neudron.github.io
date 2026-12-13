@@ -27,6 +27,19 @@
     try { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; }
   }
   var player = fresh();
+  /* Debug hooks: NEU.settings.debug is off by default, so every emit is one
+     guarded property read. Dash fires are throttled (first per 5 s, plus a
+     count summary on close) because a good run fires hundreds. */
+  var dashFires = 0, dashLogAt = -1e9, tierLogged = false, assistLogged = false;
+  function dbg(msg) { if (NEU.settings && NEU.settings.debug) NEU.settings.debug.log('plat', msg); }
+  function dbgT(why) { if (NEU.settings && NEU.settings.debug) NEU.settings.debug.transition(why); }
+  function dashFired() {
+    var t = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+    dashFires++;
+    if (t - dashLogAt < 5000) return;
+    dashLogAt = t;
+    dbg('dash fire #' + dashFires + ' d=' + Math.round(player.dashX * 100) / 100 + ',' + Math.round(player.dashY * 100) / 100);
+  }
 
   function fresh() {
     return { x: 0, y: 0, vx: 0, vy: 0, face: 1, dashes: 1, onGround: false, st: 0, prev: {},
@@ -124,6 +137,7 @@
   function die() {
     if (player.dead > 0) return;
     player.dead = current && current.quickRespawn ? 0.18 : DEATH; player.vx = 0; player.vy = 0; player.st = 0;
+    dbg('death ' + (current && current.quickRespawn ? 'quick' : 'wipe') + ' hp=' + player.hp + (replaying ? ' replay' : ''));
     if (NEU.juice && NEU.juice.hit && !replaying) NEU.juice.hit('medium');
     if (NEU.sfx && NEU.sfx.hit && !replaying) NEU.sfx.hit(1);
   }
@@ -132,7 +146,9 @@
     if (player.dead > 0 || player.inv > 0) return false;
     if (NEU.cheat && NEU.cheat.god) return false;
     if (!current || !current.hp) { die(); return true; }
-    player.hp = Math.max(0, player.hp - (n || 1)); player.inv = C.hurtInv * (NEU.boss ? NEU.boss.iframes(1) : 1); player.hurtFlash = 0.14;
+    var frameMul = NEU.boss ? NEU.boss.iframes(1) : 1;
+    player.hp = Math.max(0, player.hp - (n || 1)); player.inv = C.hurtInv * frameMul; player.hurtFlash = 0.14;
+    if (frameMul !== 1 && !tierLogged) { tierLogged = true; dbg('tier forgiveness iframes x' + Math.round(frameMul * 100) / 100); }
     player.vx = (dir || -player.face) * C.kbX; player.vy = C.kbY; player.st = 0; player.varJump = 0;
     if (NEU.juice && NEU.juice.hit && !replaying) { NEU.juice.hit('medium', { colour: '#FF5577', dx: player.vx, dy: player.vy }); if (NEU.juice.burst) NEU.juice.burst(player.x, player.y - HH / 2, 10, '#FF5577', 140); }
     if (NEU.sfx && NEU.sfx.hit && !replaying) NEU.sfx.hit(0.8);
@@ -229,6 +245,7 @@
     if (player.onGround && dx && dy > 0) { player.dashX = sign(dx); player.dashY = 0; player.vy = 0; player.vx *= C.slideMult; player.duck = true; }
     if (dx) player.face = sign(dx);
     player.dashTime = C.dashTime; player.st = 2; player.varJump = 0;
+    dashFired();
   }
   function slipCheck() {
     var px = player.face > 0 ? player.x + HW : player.x - HW - 1, py = player.y - HH + 8;
@@ -509,6 +526,7 @@
      original death behavior (including coin/quest state), avoiding regressions. */
   function respawn() {
     var source, checkpoint, i, hadBroken;
+    dbg('respawn ' + (current.quickRespawn ? 'quick' : 'wipe') + ' ' + current.id + ' @' + current.spawn.x + ',' + current.spawn.y);
     if (current.resetOnDeath) {
       source = levels[current.id];
       checkpoint = current.spawn;
@@ -1481,7 +1499,8 @@
     NEU.activeMinigame = 'plat';
     if (NEU.kernel && NEU.kernel.current() !== 'plat') NEU.kernel.push('plat');
     draw();
-    if (NEU.settings && NEU.settings.debug) NEU.settings.debug.transition('plat');
+    dbg('open ' + id + ' @' + current.spawn.x + ',' + current.spawn.y + (current.quickRespawn ? ' quick' : '') + (NEU.boss ? ' tier ' + NEU.boss.tier : ''));
+    dbgT('plat');
     return true;
   }
   function snapCanvas() { return NEU.gfx && NEU.gfx.mounted === 'plat' ? NEU.gfx.snapshot() : canvas; }
@@ -1525,6 +1544,10 @@
     if (!live) return;
     if (NEU.boss) NEU.boss.close('plat');
     clearLevelSlide();
+    dbg('close ' + (current ? current.id : '-') + (keepGfx ? ' swap' : ''));
+    if (dashFires) dbg('dash fires ' + dashFires);
+    dashFires = 0; dashLogAt = -1e9; tierLogged = false;
+    dbgT('plat');
     live = false; cel = null;
     if (!keepGfx && !replaying) { clearPixiCaches(true); if (NEU.gfx) NEU.gfx.release('plat'); }
     if (overlay) overlay.hidden = true;
@@ -1538,7 +1561,12 @@
     /* dt arrives in ms (kernel rAF delta); convert to seconds before the 0.25 s clamp, or every frame adds 0.00025 s and the hero never moves */
     accumulator += Math.min(0.25, Math.max(0, dt) / 1000) * (current.slow ? current.slow() : 1);
     var n = 0;
-    while (accumulator >= STEP && n++ < MAX_STEPS && live) { step(STEP, current.assist ? current.assist(keys) || keys : keys); accumulator -= STEP; }   /* a level's assist (the Bot tier) may speak for the hero when no real key is held */
+    var as;
+    while (accumulator >= STEP && n++ < MAX_STEPS && live) {
+      as = current.assist ? current.assist(keys) : null;   /* a level's assist (the Bot tier) may speak for the hero when no real key is held */
+      if (as && !assistLogged) { assistLogged = true; dbg('tier assist on'); }
+      step(STEP, as || keys); accumulator -= STEP;
+    }
     if (levelSlide && NEU.engineTrans && NEU.engineTrans.active) NEU.engineTrans.step(dt / 1000);
     draw();
   }
@@ -1549,7 +1577,8 @@
     var oldMini = NEU.activeMinigame, oldSlide = levelSlide, oldCel = cel;
     replaying = true;
     levelSlide = null;
-    if (!open(id, opts)) { replaying = false; levelSlide = oldSlide; return { reached: false, deaths: 0, frames: 0 }; }
+    dbg('replay start ' + id + ' segments=' + recording.length);
+    if (!open(id, opts)) { dbg('replay end ' + id + ' open-failed'); replaying = false; levelSlide = oldSlide; return { reached: false, deaths: 0, frames: 0 }; }
     var frames = 0, deaths = 0, i, j, pair, state, wasDead = false;
     for (i = 0; i < recording.length; i++) {
       pair = recording[i];
@@ -1564,6 +1593,7 @@
     accumulator = oldAccumulator; simClock = oldClock; afterimages = oldImages; baked = oldBaked; levelSlide = oldSlide;
     if (oldStack && NEU.kernel) { NEU.kernel.stack.length = 0; for (i = 0; i < oldStack.length; i++) NEU.kernel.stack.push(oldStack[i]); }
     NEU.activeMinigame = oldMini;
+    dbg('replay end ' + id + ' reached=' + reached + ' deaths=' + deaths + ' frames=' + frames);
     if (overlay) overlay.hidden = !live; return { reached: reached, deaths: deaths, frames: frames, end: end };
   }
   function getStateSafe() { return live ? getState() : null; }
@@ -1659,6 +1689,7 @@
     current.spawn = { x: e.x, y: e.y - 1 };
     if (e.active) return;
     e.active = true;
+    dbg('checkpoint ' + e.x + ',' + e.y + (e.id ? ' ' + e.id : ''));
     if (!replaying && current.onCheckpoint) current.onCheckpoint(e);
   } };
   kinds.exit = { touch: function () { current.exited = true; if (!replaying && typeof current.onExit === 'function') current.onExit(); } };
