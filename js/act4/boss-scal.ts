@@ -765,13 +765,22 @@
      px that still fits the 700x460 arena plus its HUD (860x660), so
      ctrl- does not shrink the fight and ctrl+ never clips it: when even
      1x does not fit, VS stays 1 and dm.arena shrinks the arena as it
-     always did. Pixel art is drawn with smoothing off, so a quarter
-     step only ever doubles a pixel column now and then. */
+     always did. P1-22: the step is a whole DEVICE pixel (integer boss
+     scale), and Locked display caps the frame at 16:9 like the engine. */
   var VS = 1, VW = 800, VH = 600, NEED_W = 860, NEED_H = 660;
   function scaleFor(vw, vh, dpr) {
     var d = Math.min(dpr || 1, 2), raw = Math.min(vw / NEED_W, vh / NEED_H);
     if (raw <= 1) return 1;
-    return Math.max(1, Math.floor(raw * d * 4) / 4 / d);
+    var sd = Math.floor(raw * d);
+    return sd < d ? 1 : sd / d;   /* whole device px, but never past the fit */
+  }
+  function bossFrame() {
+    var iw = Math.max(1, innerWidth), ih = Math.max(1, innerHeight);
+    var mode = NEU.settings && NEU.settings.displayMode ? NEU.settings.displayMode : 'locked';
+    var wide = false;
+    try { wide = !!(window.matchMedia && matchMedia('(pointer: fine) and (min-width: 1024px)').matches); } catch (e) {}
+    if (mode === 'wider' && wide || iw / ih <= 16 / 9) return { w: iw, h: ih, locked: false };
+    return { w: Math.floor(ih * 16 / 9), h: ih, locked: true };
   }
   var dprMq = null;
   function watchDpr() {
@@ -784,12 +793,14 @@
   }
   function onDpr() { watchDpr(); if (running) layout(); }
   function layout() {
-    var dpr = Math.min(devicePixelRatio || 1, 2);
-    VS = scaleFor(innerWidth, innerHeight, devicePixelRatio || 1);
-    VW = innerWidth / VS; VH = innerHeight / VS;
-    cv.width = (innerWidth * dpr) | 0; cv.height = (innerHeight * dpr) | 0;
-    cv.style.width = innerWidth + 'px'; cv.style.height = innerHeight + 'px';
-    ctx.setTransform(dpr * VS, 0, 0, dpr * VS, 0, 0);
+    var dpr = Math.min(devicePixelRatio || 1, 2), fr = bossFrame();
+    var rs = NEU.perf && NEU.perf.renderScale ? NEU.perf.renderScale() : 1;
+    VS = scaleFor(fr.w, fr.h, devicePixelRatio || 1);
+    VW = fr.w / VS; VH = fr.h / VS;
+    cv.width = Math.max(1, (fr.w * dpr * rs) | 0); cv.height = Math.max(1, (fr.h * dpr * rs) | 0);
+    cv.style.width = fr.w + 'px'; cv.style.height = fr.h + 'px';
+    if (wrap) { wrap.classList.toggle('bh--locked', !!fr.locked); wrap.style.display = fr.locked ? 'grid' : ''; wrap.style.placeItems = fr.locked ? 'center' : ''; }
+    ctx.setTransform(dpr * rs * VS, 0, 0, dpr * rs * VS, 0, 0);
     ctx.imageSmoothingEnabled = false;
     var ar = dm.arena ? dm.arena(VW, VH, 700, 460, 24) : null;
     if (ar) {
@@ -978,8 +989,8 @@
     try { draw(now); }
     catch (e) {
       cv.width = cv.width;
-      var dpr = Math.min(devicePixelRatio || 1, 2);
-      ctx.setTransform(dpr * VS, 0, 0, dpr * VS, 0, 0);
+      var dpr = Math.min(devicePixelRatio || 1, 2), rs2 = NEU.perf && NEU.perf.renderScale ? NEU.perf.renderScale() : 1;
+      ctx.setTransform(dpr * rs2 * VS, 0, 0, dpr * rs2 * VS, 0, 0);
       ctx.imageSmoothingEnabled = false;
       if (!drawFailed) { drawFailed = true; if (window.console && console.error) console.error(e); }
     }

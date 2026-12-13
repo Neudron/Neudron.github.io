@@ -2,6 +2,8 @@
 import { WebGLRenderer, Container, Sprite, Texture, Graphics, CanvasSource, TextureStyle } from 'pixi.js';
 
 (async function () {
+  /* ?renderer=2d: capture-only (P1-34, non-shipping). No WebGL page effects. */
+  if (new URLSearchParams(location.search).get('renderer') === '2d') { (window.NEU as any).gfxCapture2d = true; return; }
   TextureStyle.defaultOptions.scaleMode = 'nearest';
   const NEU = window.NEU = window.NEU || {};
   let renderer!: WebGLRenderer;
@@ -61,5 +63,7 @@ import { WebGLRenderer, Container, Sprite, Texture, Graphics, CanvasSource, Text
     NEU.pageGfx = { pixi: { WebGLRenderer, Container, Sprite, Texture, Graphics, CanvasSource }, renderer, stage, render };
   } catch (_) {
     delete NEU.pageGfx;
+    (NEU as any).webglFail = true;
+    try { window.dispatchEvent(new CustomEvent('neu-webgl-fail')); } catch (_e) { /* older engines */ }
   }
 })();

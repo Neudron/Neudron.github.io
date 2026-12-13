@@ -1000,6 +1000,8 @@ html.rm .sword.is-carried::after, html.rm .keyobj.is-carried::after { animation:
   background: rgba(8,8,11,.96);
 }
 .bh canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+.bh--locked { background: repeating-linear-gradient(45deg, #0d0d14 0 16px, #050507 16px 32px); }
+.bh--locked canvas { outline: 2px solid #2a2a35; outline-offset: -2px; }
 body.is-playing { overflow: hidden; }
 
 .bh__msg {
@@ -1776,6 +1778,10 @@ html.rm #cineBars { transition: none; }
    the dialogue box (96) still sit above it, which is the point. */
 .eng { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; height: 100svh; z-index: 70; background: #08080B; display: grid; place-items: center; transform-origin: center center; }
 .eng canvas { display: block; max-width: 100%; max-height: 100%; image-rendering: pixelated; }
+/* P1-22 locked display: dressed pillarbox bars + HUD inset to the frame */
+.eng--locked { background: repeating-linear-gradient(45deg, #0d0d14 0 16px, #050507 16px 32px); }
+.eng--locked canvas { outline: 2px solid #2a2a35; outline-offset: -2px; }
+body.frame-locked .quest__t, body.frame-locked .quest { left: var(--frame-inset-x, 0px); }
 /* a room covers the page: no page scrollbar over it (html's overflow-x: clip stops body's overflow reaching the viewport) */
 html:has(> body > .eng:not([hidden])), html:has(> body.is-playing) { overflow: hidden; }
 

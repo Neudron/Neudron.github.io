@@ -1428,13 +1428,33 @@
   }
 
   /* ── camera ───────────────────────────────────────────────────── */
+  /* P1-22 display width. Locked (default, C15): the game frame fits 16:9
+     inside the window and the canvas shrinks to it, so ultrawide gets
+     dressed pillarbox bars instead of a wider room. Wider fills the
+     window. Desktop only: a coarse/small viewport never widens. */
+  var frameW = 0, frameH = 0;
+  function desktopWide() {
+    try { return !!(window.matchMedia && matchMedia('(pointer: fine) and (min-width: 1024px)').matches); } catch (e) { return false; }
+  }
+  function frameLocked() {
+    var mode = NEU.settings && NEU.settings.displayMode ? NEU.settings.displayMode : 'locked';
+    return !(mode === 'wider' && desktopWide());
+  }
+  function displayFrame() {
+    var iw = Math.max(1, innerWidth), ih = Math.max(1, innerHeight);
+    var lk = frameLocked();
+    if (!lk || iw / ih <= 16 / 9) return { w: iw, h: ih, locked: false };
+    return { w: Math.floor(ih * 16 / 9), h: ih, locked: true };
+  }
+  function renderScale() { return NEU.perf && NEU.perf.renderScale ? NEU.perf.renderScale() : 1; }
   function chooseScale() {
     /* Integer in DEVICE px, not CSS px: at fractional DPR (125%/150% scaling)
        an integer CSS scale still rasterised at e.g. 7.5 device px per world px
        and every sprite column alternated 7/8 px. S stays the CSS scale the
        pixi frame draws in; S * dprEff (the layout cap) is the integer Sd. */
     var dprEff = Math.min(window.devicePixelRatio || 1, 2);
-    var dw = innerWidth * dprEff, dh = innerHeight * dprEff;
+    var fr = displayFrame();
+    var dw = fr.w * dprEff * renderScale(), dh = fr.h * dprEff * renderScale();
     var sd = Math.floor(Math.min(dw / (20 * TILE), dh / (12 * TILE)));
     var cap = Math.floor(12 * dprEff);
     sd = Math.max(Math.ceil(2 * dprEff), Math.min(cap, sd || Math.ceil(2 * dprEff)));
@@ -1447,7 +1467,8 @@
     return sd / dprEff;
   }
   function view() {
-    return { w: innerWidth / S, h: innerHeight / S, uh: Math.max(1, innerHeight) / S };
+    var fw = frameW || innerWidth, fh = frameH || innerHeight;
+    return { w: fw / S, h: fh / S, uh: Math.max(1, fh) / S };
   }
   function camClamp() {
     var v = view();
@@ -1530,10 +1551,13 @@
 
   /* ── loop ─────────────────────────────────────────────────────── */
   function layout() {
-    var dpr = Math.min(devicePixelRatio || 1, 2);
-    cv.width = (innerWidth * dpr) | 0; cv.height = (innerHeight * dpr) | 0;
-    cv.style.width = innerWidth + 'px'; cv.style.height = innerHeight + 'px';
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    var dpr = Math.min(devicePixelRatio || 1, 2), fr = displayFrame(), rs = renderScale();
+    frameW = fr.w; frameH = fr.h;
+    cv.width = Math.max(1, (fr.w * dpr * rs) | 0); cv.height = Math.max(1, (fr.h * dpr * rs) | 0);
+    cv.style.width = fr.w + 'px'; cv.style.height = fr.h + 'px';
+    if (wrap) wrap.classList.toggle('eng--locked', !!fr.locked);
+    try { document.documentElement.style.setProperty('--frame-inset-x', Math.max(0, ((innerWidth - fr.w) / 2) | 0) + 'px'); document.body.classList.toggle('frame-locked', !!fr.locked); } catch (e) {}
+    ctx.setTransform(dpr * rs, 0, 0, dpr * rs, 0, 0);
     ctx.imageSmoothingEnabled = false;
     S = chooseScale(); engScaleLog();
     if (room) camClamp();
@@ -1857,7 +1881,7 @@
 
   /* Pixi frame: paints into gfx.root('engine') and presents once at the end. */
   function draw(now) {
-    var w = innerWidth, h = innerHeight;
+    var w = frameW || innerWidth, h = frameH || innerHeight;
     if (!pixiOn()) {
       /* Running without Pixi/WebGL: one honest line, not a black screen. */
       if (running && ctx) {
@@ -2567,6 +2591,7 @@
     TILE: TILE,
     /* live: the scale the view was fitted at (decision 10) */
     get SCALE() { return S; },
+    get frame() { var fr = displayFrame(); return { w: frameW || fr.w, h: frameH || fr.h, locked: fr.locked, insetX: Math.max(0, ((innerWidth - (frameW || fr.w)) / 2) | 0) }; },
     SPEED: SPEED,
     /* read-only internals for tests and the dev console */
     get debug() {

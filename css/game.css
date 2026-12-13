@@ -1252,6 +1252,7 @@ html.neu-hints-off:not(.rm) .inv__list li.is-equipped span::after { content: '  
 .tphud.is-dock { zoom: var(--hs, 1); inset: 0; left: 0; right: 0; top: 0; bottom: 0; transform: none; display: block; padding: 0; background: none; border: 0; box-shadow: none; color: #EDE7DE; pointer-events: none; }
 .tphud.is-dock .tphud__acts, .tphud.is-dock .tphud__use, .tphud.is-dock .tphud__tab { display: none; }
 .tphud.is-dock .tphud__tabs { display: block; position: absolute; top: 118px; right: 20px; perspective: 520px; text-align: right; }
+body.frame-locked .tphud.is-dock .tphud__tabs { right: calc(20px + var(--frame-inset-x, 0px)); }
 .tphud__tier { color: #C0BCC8; white-space: nowrap; }
 .tphud.is-dock .tphud__tier { display: inline-block; font-size: 20px; line-height: 1.1; text-shadow: 2px 2px 0 #000; }
 .tphud__tier:empty { display: none; }

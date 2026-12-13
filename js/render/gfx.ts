@@ -6,18 +6,51 @@ import { attachPolt } from './polt';
   const NEU: any = ((window as any).NEU = (window as any).NEU || {});
   function on(_name: string): boolean { return true; }
 
-  /* No 2D fallback (ruling): if WebGL cannot start, say so and keep the page usable. */
+  /* No 2D fallback for players (ruling R4/C11): if WebGL cannot start, the
+     recovery screen (DOM) replaces the game. ?renderer=2d is a capture
+     flag only: it skips WebGL so painters stay on their 2D paths for
+     screenshots. It never ships as a player path. */
+  const capture2d = new URLSearchParams(location.search).get('renderer') === '2d';
   function notice(): void {
-    if (document.getElementById('gfxNotice')) return;
+    if (document.getElementById('gfxRecovery')) return;
     const el = document.createElement('div');
-    el.id = 'gfxNotice';
-    el.setAttribute('role', 'status');
-    el.textContent = 'Graphics could not start: this game needs WebGL. Try enabling hardware acceleration or another browser.';
-    el.style.cssText = 'position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:99999;' +
-      'max-width:90vw;padding:8px 14px;background:#08080B;color:#EDE7DE;border:1px solid #8C2F4A;' +
-      'font:13px/1.4 monospace;pointer-events:none;text-align:center';
+    el.id = 'gfxRecovery';
+    el.setAttribute('role', 'alert');
+    el.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#08080B;color:#EDE7DE;' +
+      'display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;font-family:monospace';
+    const h = document.createElement('h1'); h.textContent = 'Graphics could not start';
+    h.style.cssText = 'font-size:32px;line-height:1.2;margin:0';
+    const p = document.createElement('p');
+    p.textContent = 'This game needs WebGL. Try enabling hardware acceleration, updating the browser, or another browser. The page below still works.';
+    p.style.cssText = 'font-size:16px;line-height:1.5;max-width:560px;margin:0';
+    const btn = document.createElement('button'); btn.type = 'button'; btn.textContent = 'try again';
+    btn.style.cssText = 'font:16px monospace;padding:8px 16px;background:#08080B;color:#EDE7DE;border:1px solid #8C2F4A;cursor:pointer';
+    btn.addEventListener('click', () => location.reload());
+    const shelf = document.createElement('div');
+    shelf.id = 'gfxDemoShelf';
+    shelf.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:8px';
+    const cap = document.createElement('p'); cap.textContent = 'demo shelf (runs without WebGL):';
+    cap.style.cssText = 'font-size:16px;margin:0;color:#8A8598';
+    const dc = document.createElement('canvas'); dc.width = 256; dc.height = 144;
+    dc.style.cssText = 'border:1px solid #2a2a35;image-rendering:pixelated;background:#050507';
+    shelf.appendChild(cap); shelf.appendChild(dc);
+    el.appendChild(h); el.appendChild(p); el.appendChild(btn); el.appendChild(shelf);
     document.body.appendChild(el);
+    const g = dc.getContext('2d');
+    if (!g) return;
+    let reduced = false;
+    try { reduced = matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (_) {}
+    const frame = (t: number) => {
+      g.imageSmoothingEnabled = false; g.fillStyle = '#050507'; g.fillRect(0, 0, 256, 144);
+      const x = reduced ? 120 : Math.round(16 + (t / 14) % 208), y = reduced ? 64 : Math.round(64 + Math.sin(t / 300) * 40);
+      g.fillStyle = '#E23B55'; g.fillRect(x, y, 16, 16); g.fillStyle = '#EDE7DE'; g.fillRect(x, y, 16, 4);
+      g.fillStyle = '#8A8598'; g.font = '16px monospace'; g.fillText('neu.ac', 8, 24);
+      if (!reduced && document.getElementById('gfxRecovery')) requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
   }
+  window.addEventListener('neu-webgl-fail', () => notice());
+  if ((NEU as any).webglFail) notice();   /* page renderer may have failed before this module loaded */
 
   /* A failed failIfMajorPerformanceCaveat:true init poisons later context
      creation on software GL (SwiftShader): the retry then fails too and no
@@ -38,10 +71,13 @@ import { attachPolt } from './polt';
   /* Painters reach Pixi through NEU.gfx.pixi; name only what they use so the bundle treeshakes the rest. */
   const pixi = { Application, CanvasSource, Color, ColorMatrixFilter, Container, Graphics, Matrix, Rectangle, RenderTexture, Sprite, Text, Texture, TextureStyle, TilingSprite };
   (async () => {
+    if (capture2d) { (NEU as any).gfxCapture2d = true; return; }
     pixi.TextureStyle.defaultOptions.scaleMode = 'nearest';
+    const soft = softwareGL();
+    if (soft) { (NEU as any).lowEnd = true; if (NEU.perf && NEU.perf.applyLowEnd) NEU.perf.applyLowEnd(); }
     let app!: InstanceType<typeof pixi.Application>;
     /* first try refuses software GL; the retry accepts it (skipped when the probe already knows) */
-    for (const caveat of (softwareGL() ? [false] : [true, false])) {
+    for (const caveat of (soft ? [false] : [true, false])) {
       try {
         app = new pixi.Application();
         await app.init({ autoStart: false, backgroundAlpha: 0, antialias: false, roundPixels: true,

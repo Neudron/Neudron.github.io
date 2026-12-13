@@ -69,6 +69,9 @@
   var K_CONTRAST = 'opt_contrast';  /* on = html.neu-contrast (P1-18): every text pair raised */
   var K_CUES = 'opt_soundCues';     /* on = NEU.sfx captions (P1-19): visual twins for sounds */
   var K_COLOUR = 'opt_colorPreset'; /* standard|deuteranopia|tritanopia|mono (P1-20) */
+  var K_DISPLAY = 'opt_displayMode'; /* locked|wider; unset = locked (C15) */
+  var K_FX = 'opt_effects';          /* full|reduced effects row (P1-23) */
+  var K_RENDER = 'opt_renderScale';  /* 100|75|50 render scale % (P1-23) */
 
   var M = NEU.motion || {
     reduced: function () { return false; }, calmFlash: function () { return false; },
@@ -125,6 +128,25 @@
   function applyFpsCap() {
     if (NEU.perf && NEU.perf.setCap) NEU.perf.setCap(fpsCapMode());
   }
+  /* P1-22/P1-23 reads. Unset = locked / full / 100: a blank save stays blank. */
+  function displayMode() {
+    var v = NEU.save && NEU.save.data && NEU.save.data.flags ? NEU.save.data.flags[K_DISPLAY] : undefined;
+    return v === 'wider' ? 'wider' : 'locked';
+  }
+  function effectsMode() {
+    var v = NEU.save && NEU.save.data && NEU.save.data.flags ? NEU.save.data.flags[K_FX] : undefined;
+    return v === 'reduced' ? 'reduced' : 'full';
+  }
+  function renderScaleUser() {
+    var v = NEU.save && NEU.save.data && NEU.save.data.flags ? NEU.save.data.flags[K_RENDER] : undefined;
+    if (v === undefined || v === null || isNaN(v)) return 1;
+    return Math.max(0.5, Math.min(1, +v / 100));
+  }
+  function renderScaleSet() {
+    var v = NEU.save && NEU.save.data && NEU.save.data.flags ? NEU.save.data.flags[K_RENDER] : undefined;
+    return v !== undefined && v !== null;
+  }
+  function relayout() { try { window.dispatchEvent(new Event('resize')); } catch (e) {} }
 
   /* Channel gain: master x channel, 0 if either mute is on. Read live
      by sans.js / music.js / main.js so sliders move sound at once. */
@@ -185,6 +207,8 @@
     if (NEU.music && NEU.music.refresh) NEU.music.refresh();
     if (NEU.keys && NEU.keys.refresh) NEU.keys.refresh();
     applyFpsCap();   /* a loaded slot/import changes the cap under the bus too */
+    /* reduced only: a Full refresh must not clear the low-end fx floor (P1-23); the row itself clears it on choice */
+    if (effectsMode() === 'reduced' && NEU.perf && NEU.perf.setEffects) NEU.perf.setEffects(1);
   }
 
   function set(k, v) {
@@ -1318,6 +1342,18 @@
         [['auto', 'Auto'], ['60', '60'], ['120', '120'], ['display', 'Display']],
         function () { return fpsCapMode(); },
         function (v) { if (NEU.save) NEU.save.flag(K_FPSCAP, v); applyFpsCap(); }));
+    pDisplay.appendChild(seg('settDisplay', 'display width', 'ultrawide only: locked keeps a 16:9 frame with dressed bars (default); wider fills the screen.',
+        [['locked', 'Locked'], ['wider', 'Wider']],
+        function () { return displayMode(); },
+        function (v) { if (NEU.save) NEU.save.flag(K_DISPLAY, v); relayout(); }));
+    pDisplay.appendChild(seg('settEffects', 'effects', 'reduced halves the particle ceiling and weather. the low-end auto preset picks this for you and says so.',
+        [['full', 'Full'], ['reduced', 'Reduced']],
+        function () { return effectsMode(); },
+        function (v) { if (NEU.save) NEU.save.flag(K_FX, v); if (NEU.perf && NEU.perf.setEffects) NEU.perf.setEffects(v === 'reduced' ? 1 : 0); }));
+    pDisplay.appendChild(seg('settRender', 'render scale', 'draws at a smaller backing size and upscales. 75% or 50% helps weak graphics chips.',
+        [['100', '100%'], ['75', '75%'], ['50', '50%']],
+        function () { return String(Math.round(renderScaleUser() * 100)); },
+        function (v) { if (NEU.save) NEU.save.flag(K_RENDER, +v); relayout(); }));
 
     /* 5. Accessibility pane */
     var pA11y = panes.accessibility;
@@ -1521,7 +1557,7 @@
     if (jk && jk._render) jk._render();
     var dv = document.getElementById('settDevice');
     if (dv) dv.textContent = deviceLine();
-    ['settMotion', 'settFlashing', 'settPartBudget', 'settTextSize', 'settTextSpeed', 'settFpsCap', 'settColour'].forEach(function (id) {
+    ['settMotion', 'settFlashing', 'settPartBudget', 'settTextSize', 'settTextSpeed', 'settFpsCap', 'settColour', 'settDisplay', 'settEffects', 'settRender'].forEach(function (id) {
       var g = document.getElementById(id);
       if (g && g._paint) g._paint();
     });
@@ -1819,6 +1855,10 @@
     gain: chanGain,
     get consoleAnim() { return consoleAnim(); },
     get fpsCap() { return fpsCapMode(); },
+    get displayMode() { return displayMode(); },
+    get effects() { return effectsMode(); },
+    get renderScale() { return renderScaleUser(); },
+    get renderScaleSet() { return renderScaleSet(); },
     get music() { return num(K_MUSIC, 100); }
   };
 

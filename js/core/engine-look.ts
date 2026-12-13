@@ -991,6 +991,8 @@
     parts = []; wKind = kind; wRoom = room; flash = 0; nextBolt = 4 + Math.random() * 6;
     if (!kind || reduced) return;
     var n = { woods: 22, dust: 26, drizzle: 70, storm: 140, sparkle: 18 }[kind] || 0;
+    var fx = Math.max(NEU.perf && NEU.perf.fxFloor ? NEU.perf.fxFloor : 0, NEU.juice && NEU.juice.degrade ? NEU.juice.degrade : 0);
+    if (fx >= 2) n = Math.ceil(n * 0.25); else if (fx >= 1) n = Math.ceil(n * 0.5);
     if (noParticles()) n = Math.ceil(n * 0.3);
     var W = room.w * T, H = room.h * T;
     for (var i = 0; i < n; i++) parts.push(spawn(kind, W, H, true, i));
