@@ -113,6 +113,34 @@ ok('photo gate attempt logs when dad_note is missing', world.some(s => /^photo:g
 ok('chair logs the missing grant', world.some(s => /^chair:open blocked/.test(s)), world);
 ok('elevator logs floor 0', world.some(s => /^elevator:floor 0/.test(s)), world);
 ok('finale grant logs the items', world.some(s => /^finale:grant /.test(s)), world);
+
+/* page/landing direct emits: settings row (real ring), then stub-captured
+   gallery / pause menu / boot-error dedupe through NEU.debugger */
+await page.evaluate(() => NEU.settings.open());
+await page.click('#settHitstop');
+ok('row toggle emits direct setting log', await page.evaluate(() => NEU.settings.debug.entries.some(e => e.k === 'setting' && /settHitstop/.test(e.m))));
+await page.evaluate(() => NEU.settings.close());
+await page.evaluate(() => { window.__dbg = []; NEU.debugger = { log: (k, m, s) => window.__dbg.push([k, String(m), s || '']), transition: (w) => window.__dbg.push(['state', String(w), '']) }; });
+await page.evaluate(() => document.querySelector('.gal__arrow--next').click());
+ok('gallery next emits index change', await page.evaluate(() => window.__dbg.some(e => e[0] === 'gallery' && /photo 2\//.test(e[1]))), await page.evaluate(() => window.__dbg));
+await page.evaluate(() => NEU.menu.pause());
+await page.evaluate(() => { document.querySelectorAll('.menu__act').forEach(b => { if (b.textContent === 'SAVE PNG') b.click(); }); });
+ok('pause menu + png emit', await page.evaluate(() => window.__dbg.some(e => e[0] === 'pause') && window.__dbg.some(e => e[0] === 'menu' && /png-export/.test(e[1]))), await page.evaluate(() => window.__dbg));
+await page.evaluate(() => {
+  const ev = () => new ErrorEvent('error', { message: 'stub boom', filename: 'x.js', lineno: 7, colno: 3, error: new Error('stub boom') });
+  dispatchEvent(ev()); dispatchEvent(ev());
+});
+await page.evaluate(() => new Promise(r => setTimeout(r, 100)));
+ok('page error captured once with dedupe', await page.evaluate(() => window.__dbg.filter(e => e[0] === 'page-error').length === 1), await page.evaluate(() => window.__dbg.filter(e => e[0] === 'page-error')));
+/* deep-link + landing on a fresh page, stub pre-seeded before any script */
+const page2 = await ctx.newPage();
+await page2.addInitScript(() => { window.__dbg = []; window.NEU = { debugger: { log: (k, m) => window.__dbg.push([k, String(m)]), transition: (w) => window.__dbg.push(['state', String(w)]) } }; });
+await page2.goto(srv.url + '/index.html?room=zzz_nope&seed=abc', { waitUntil: 'domcontentloaded' });
+await page2.waitForFunction(() => window.__dbg && window.__dbg.some(e => e[0] === 'link' && /room zzz_nope/.test(e[1])), null, { timeout: 8000 }).catch(() => {});
+const links = await page2.evaluate(() => window.__dbg);
+ok('deep-link room fallback + bad seed logged', links.some(e => e[0] === 'link' && /room zzz_nope unknown/.test(e[1])) && links.some(e => e[0] === 'link' && /seed abc invalid/.test(e[1])), links);
+ok('landing stars mount logged', links.some(e => e[0] === 'landing' && /stars mount/.test(e[1])), links);
+await page2.close();
 if (process.env.NEU_REPORT) (await import('node:fs')).writeFileSync(process.env.NEU_REPORT, await page.evaluate(() => NEU.settings.debug.report()));
 await page.evaluate(() => { for (let i = 0; i < 5000; i++) NEU.settings.debug.log('spam', 'n' + i); });
 ok('log stays under cap', await page.evaluate(() => NEU.settings.debug.entries.length <= NEU.settings.debug.cap));

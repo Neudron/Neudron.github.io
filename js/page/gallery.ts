@@ -24,10 +24,26 @@
   var slides = [].slice.call(gal.querySelectorAll('.gal__slide'));
   var n = slides.length;
   var active = 0;
+  var prevActive = 0;
 
   function calm() {
     return NEU.motion ? NEU.motion.reduced() : matchMedia('(prefers-reduced-motion: reduce)').matches;
   }
+
+  function dbgLog(kind, msg) {
+    try { var d = (NEU as any).debugger || (NEU.settings && NEU.settings.debug); if (d && d.log) d.log(kind, msg); } catch (e) {}
+  }
+
+
+
+
+
+
+
+
+
+
+
 
   /* ── controls ───────────────────────────────────────────────────── */
   function btn(cls, label, html?) {
@@ -61,7 +77,9 @@
   zoom.appendChild(zimg);
   document.body.appendChild(zoom);
   zoom.addEventListener('click', function () { zoom.close(); });
+  zoom.addEventListener('close', function () { dbgLog('gallery', 'close photo ' + (active + 1) + '/' + n); });
   function openZoom() {
+    dbgLog('gallery', 'open photo ' + (active + 1) + '/' + n);
     var img = slides[active].querySelector('img');
     zimg.src = img.currentSrc || img.src; zimg.alt = img.alt;
     if (zoom.showModal) zoom.showModal(); else zoom.setAttribute('open', '');
@@ -85,6 +103,7 @@
     var hadOpen = document.activeElement && document.activeElement.classList &&
       document.activeElement.classList.contains('gal__open');
     active = ((i % n) + n) % n;
+    if (active !== prevActive) { dbgLog('gallery', 'photo ' + (active + 1) + '/' + n + ' index=' + active); prevActive = active; }
     slides.forEach(function (s, k) {
       var d = dist(k);
       var far = d < -1 || d > 1;

@@ -27,6 +27,8 @@
     ready: false,
     heroT: 1,          // 1 = hero fully in frame, 0 = fully scrolled past
     _q: [],
+    dbgLog: function (k, m, s) { try { var d = (NEU as any).debugger || (NEU.settings && NEU.settings.debug); if (d && d.log) d.log(k, m, s); } catch (e) {} },
+    dbgTransition: function (w) { try { var d = (NEU as any).debugger || (NEU.settings && NEU.settings.debug); if (d && d.transition) d.transition(w); } catch (e) {} },
     onReady: function (fn) { this.ready ? fn() : this._q.push(fn); },
     fireReady: function () {
       if (this.ready) return;
@@ -117,9 +119,10 @@
 
     function finish() {
       var released = false;
-      function release() {
+      function release(src) {
         if (released) return;
         released = true;
+        NEU.dbgLog('landing', 'boot released ' + (src || '?'));
         target = 100; paint(100);
         setTimeout(function () {
           done = true;
@@ -134,8 +137,8 @@
           showIfNear();
         }, reduce ? 40 : 400);
       }
-      NEU.onReady(release);
-      setTimeout(release, 9000);
+      NEU.onReady(function () { release('ready'); });
+      setTimeout(function () { release('timeout'); }, 9000);
     }
 
     requestAnimationFrame(frame);
@@ -573,13 +576,25 @@
     line.appendChild(btn);
     (document.body || document.documentElement).appendChild(line);
   }
-  addEventListener('error', showBrokenLine);
+  var pageErrSeen = {}, pageErrN = 0;
+  function pageErr(msg, file, line, col, stack) {
+    if (pageErrN > 20) return;
+    var key = msg + '@' + (file || '') + ':' + (line || 0) + ':' + (col || 0);
+    if (pageErrSeen[key]) return;
+    pageErrSeen[key] = 1; pageErrN++;
+    NEU.dbgLog('page-error', msg + (file ? ' @' + String(file).split('/').pop() + ':' + line : ''), stack);
+  }
+  addEventListener('error', function (e: any) {
+    showBrokenLine();
+    pageErr((e && e.message) || 'error', e && e.filename, e && e.lineno, e && e.colno, e && e.error && e.error.stack);
+  });
   addEventListener('unhandledrejection', function (e) {
     /* A sound the browser refuses, or fails to play, rejects play() with
        one of these names. Every sound on the page has a synth fallback
        for that, so it is not a broken page and gets no line. */
     var r = e && e.reason;
     if (r && /^(NotAllowedError|NotSupportedError|AbortError)$/.test(r.name)) return;
+    pageErr('unhandled rejection: ' + ((r && r.message) || r || 'error'), '', 0, 0, r && r.stack);
     showBrokenLine();
   });
 })();
@@ -613,6 +628,22 @@
 
 /* Honest deep-link banner: a link that names a room or encounter that
    does not exist (or not yet) says so instead of failing silently. */
+function pageDbg(kind, msg) { try { var N = (window as any).NEU; var d = N && (N.debugger || (N.settings && N.settings.debug)); if (d && d.log) d.log(kind, msg); } catch (e) {} }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 function linkBanner(text) {
   if (typeof document === 'undefined' || !document.body) return;
   var old = document.getElementById('linkBanner');
@@ -635,13 +666,13 @@ function linkBanner(text) {
   window.addEventListener('load', function () {
     setTimeout(function () {
       var known = 'bullet dark scal polt exo draedon rhythm quiz cart mage'.split(' ');
-      if (known.indexOf(m[1]) < 0) { linkBanner('no such encounter: ' + m[1] + '. nothing opened.'); return; }
+      if (known.indexOf(m[1]) < 0) { pageDbg('link', 'encounter ' + m[1] + ' unknown banner'); linkBanner('no such encounter: ' + m[1] + '. nothing opened.'); return; }
       var e = (window as any).NEU && (window as any).NEU[m[1]];
       /* e may still be the prelude stub (no cleared()), so rhythm.open clamps the encore itself */
-      if (m[1] === 'rhythm' && m[2] && e && e.cleared && (+m[2]) > (+e.cleared() || 0))
-        linkBanner('song ' + ((+m[2]) + 1) + ' is still locked. practice mode.');
-      if (e && e.open) e.open(m[2] ? { song: +m[2], link: true } : undefined);
-      else linkBanner('no such encounter: ' + m[1] + '. nothing opened.');
+      var locked = m[1] === 'rhythm' && m[2] && e && e.cleared && (+m[2]) > (+e.cleared() || 0);
+      if (locked) { pageDbg('link', 'encounter rhythm song=' + m[2] + ' locked practice-mode'); linkBanner('song ' + ((+m[2]) + 1) + ' is still locked. practice mode.'); }
+      if (e && e.open) { pageDbg('link', 'encounter ' + m[1] + ' song=' + (m[2] || '-') + ' opened'); e.open(m[2] ? { song: +m[2], link: true } : undefined); }
+      else { pageDbg('link', 'encounter ' + m[1] + ' no-open banner'); linkBanner('no such encounter: ' + m[1] + '. nothing opened.'); }
     }, 300);
   });
 })();
@@ -652,7 +683,7 @@ function linkBanner(text) {
   var sp = /[?&]spawn=([a-z0-9_]+)(?:&|$)/.exec(location.search);
   if (!m) {
     var bad = /[?&]room=([^&]+)/.exec(location.search);
-    if (bad) window.addEventListener('load', function () { linkBanner('no such room: ' + bad[1] + '. nothing opened.'); });
+    if (bad) window.addEventListener('load', function () { pageDbg('link', 'room ' + String(bad[1]).slice(0, 24) + ' invalid-format banner'); linkBanner('no such room: ' + bad[1] + '. nothing opened.'); });
     return;
   }
   window.addEventListener('load', function () {
@@ -660,9 +691,9 @@ function linkBanner(text) {
       var E = (window as any).NEU && (window as any).NEU.engine;
       var rooms = null;
       try { rooms = E && E.rooms; } catch (err) { rooms = null; }
-      if (E && Array.isArray(rooms) && rooms.indexOf(m[1]) < 0) { linkBanner('no such room: ' + m[1] + '. nothing opened.'); return; }
-      if (E && E.enter) E.enter(m[1], sp ? sp[1] : undefined);
-      else linkBanner('no such room: ' + m[1] + '. nothing opened.');
+      if (E && Array.isArray(rooms) && rooms.indexOf(m[1]) < 0) { pageDbg('link', 'room ' + m[1] + ' unknown banner'); linkBanner('no such room: ' + m[1] + '. nothing opened.'); return; }
+      if (E && E.enter) { pageDbg('link', 'room ' + m[1] + ' spawn=' + (sp ? sp[1] : '-') + ' entered'); E.enter(m[1], sp ? sp[1] : undefined); }
+      else { pageDbg('link', 'room ' + m[1] + ' no-engine banner'); linkBanner('no such room: ' + m[1] + '. nothing opened.'); }
     }, 300);
   });
 })();
@@ -677,3 +708,47 @@ function linkBanner(text) {
     }, 0);
   });
 })();
+
+/* Deep-link seed: ?seed=N pins quiz/scal randomness (their own parsers);
+   log the parse outcome here so a bad link says why it fell back. */
+(function directSeed() {
+  var m = /[?&]seed=([^&]*)/.exec(location.search);
+  if (!m) return;
+  window.addEventListener('load', function () {
+    if (/^-?\d+$/.test(m[1])) pageDbg('link', 'seed ' + m[1] + ' parsed');
+    else pageDbg('link', 'seed ' + m[1].slice(0, 16) + ' invalid random-fallback');
+  });
+})();
+
+/* Deep-link seed: ?seed=N pins quiz/scal randomness (their own parsers);
+   log the parse outcome here so a bad link says why it fell back. */
+
+/* Deep-link seed: ?seed=N pins quiz/scal randomness (their own parsers);
+   log the parse outcome here so a bad link says why it fell back. */
+
+/* Deep-link seed: ?seed=N pins quiz/scal randomness (their own parsers);
+   log the parse outcome here so a bad link says why it fell back. */
+
+/* Deep-link seed: ?seed=N pins quiz/scal randomness (their own parsers);
+   log the parse outcome here so a bad link says why it fell back. */
+
+/* Deep-link seed: ?seed=N pins quiz/scal randomness (their own parsers);
+   log the parse outcome here so a bad link says why it fell back. */
+
+/* Deep-link seed: ?seed=N pins quiz/scal randomness (their own parsers);
+   log the parse outcome here so a bad link says why it fell back. */
+
+/* Deep-link seed: ?seed=N pins quiz/scal randomness (their own parsers);
+   log the parse outcome here so a bad link says why it fell back. */
+
+/* Deep-link seed: ?seed=N pins quiz/scal randomness (their own parsers);
+   log the parse outcome here so a bad link says why it fell back. */
+
+/* Deep-link seed: ?seed=N pins quiz/scal randomness (their own parsers);
+   log the parse outcome here so a bad link says why it fell back. */
+
+/* Deep-link seed: ?seed=N pins quiz/scal randomness (their own parsers);
+   log the parse outcome here so a bad link says why it fell back. */
+
+/* Deep-link seed: ?seed=N pins quiz/scal randomness (their own parsers);
+   log the parse outcome here so a bad link says why it fell back. */
