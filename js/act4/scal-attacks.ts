@@ -18,6 +18,8 @@
 (function () {
   'use strict';
   var NEU = window.NEU = window.NEU || {};
+  function dbgLog(m) { var d = NEU.debugger || (NEU.settings && NEU.settings.debug); if (d && d.log) { try { d.log('scal', m); } catch (e) {} } }
+  function dbgTrans(w) { var d = NEU.debugger || (NEU.settings && NEU.settings.debug); if (d && d.transition) { try { d.transition(w); } catch (e) {} } }
   var TAU = Math.PI * 2, TF = 1 / 60;
 
   var A = null;            /* the adapter boss-scal.js hands in with attach() */
@@ -1118,7 +1120,7 @@
       A.invuln(true); G.sub = 0; G.desp = G.desp || { stage: '' }; G.desp.stage = DESP_STAGE[0];
       st.p.s = newSt();
       G.hist.push({ name: DESP[0], lvl: G.lvl, f: G.fr });
-      titleCard(DESP[0]);
+      titleCard(DESP[0]); dbgLog('desperation stage=' + G.desp.stage + ' attack=' + DESP[0]);
     }
     if (ATK[DESP[G.sub]](st.p.s)) {
       if (DESP[G.sub] === 'GravityOfRuin') blueOff();
@@ -1126,7 +1128,7 @@
       G.sub++; st.p.s = newSt();
       G.desp.stage = DESP_STAGE[G.sub];
       G.hist.push({ name: DESP[G.sub], lvl: G.lvl, f: G.fr });
-      titleCard(DESP[G.sub]);
+      titleCard(DESP[G.sub]); dbgLog('desperation stage=' + G.desp.stage + ' attack=' + DESP[G.sub]);
     } else st.p.s.f++;
     return false;
   };
@@ -2385,12 +2387,12 @@
   function gateNow() {
     var pend = G.lightPh === 0;
     G.lvl++;
-    if (NEU.settings && NEU.settings.debug) NEU.settings.debug.log('fight', 'scal gate -> level ' + G.lvl);
     G.lightPh = 0;
     A.level(G.lvl);
     refill();
     if (G.lvl === 4) { G.desp = { stage: '' }; A.setHP(1); G.queue = [AFTER_PT[4]]; }
     else G.queue = (pend ? ['BrimstoneLightning'] : []).concat([AFTER_PT[G.lvl]]);
+    dbgLog('gate -> level ' + G.lvl + ' attack=' + (cur ? cur.name : '-') + ' next=PhaseTransition queue=' + G.queue.join(',')); dbgTrans('scal-phase');
     return 'PhaseTransition';
   }
 
@@ -2549,7 +2551,7 @@
       G = fresh(); acc = 0; K = A.AW / 2000;
       var sm = /[?&]seed=(-?\d+)/.exec((typeof location !== 'undefined' && location.search) || '');
       RNG = NEU.rand.seeded(sm ? (+sm[1] >>> 0) : ((Math.random() * 4294967296) >>> 0));
-      begin('SummonSepulcher');
+      begin('SummonSepulcher'); dbgLog('attack machine start attack=SummonSepulcher'); dbgTrans('scal');
     },
     /* the fight is closed */
     reset: function () {
@@ -2576,7 +2578,7 @@
       if (G.desp) return;
       var want = 0;
       while (want < 4 && pct <= GATE[want]) want++;
-      if (want > G.lvl + G.pendN) G.pendN = want - G.lvl;
+      if (want > G.lvl + G.pendN) { G.pendN = want - G.lvl; dbgLog('gate pending lvl=' + want + ' hp=' + Math.round(pct * 1000) / 10 + '% attack=' + (cur ? cur.name : '-')); }
     },
     /* dev `skip`: the phase a starting HP share belongs to. Every gate at or
        above it is passed; a share of 2 % or less is the desperation (the
@@ -2592,10 +2594,9 @@
     setLevel: function (n) {
       if (!G) return;
       G.lvl = n; G.lightPh = 0; G.queue = []; refill();
-      if (NEU.settings && NEU.settings.debug) NEU.settings.debug.log('fight', 'scal setLevel ' + n);
       A.level(n);
       if (n === 4) { G.desp = { stage: '' }; A.setHP(1); G.queue = ['DesperationPhase']; }
-      begin(G.queue.length ? G.queue.shift() : cycleNext());
+      begin(G.queue.length ? G.queue.shift() : cycleNext()); dbgLog('setLevel ' + n + ' attack=' + (cur ? cur.name : '-')); dbgTrans('scal-phase');
     },
     /* the debug hook (NEU.scal.force) and the tests: run one attack now */
     force: function (name) {

@@ -17,6 +17,8 @@
 (function () {
   'use strict';
   var NEU = window.NEU = window.NEU || {};
+  function dbgLog(m) { var d = NEU.debugger || (NEU.settings && NEU.settings.debug); if (d && d.log) { try { d.log('scal', m); } catch (e) {} } }
+  function dbgTrans(w) { var d = NEU.debugger || (NEU.settings && NEU.settings.debug); if (d && d.transition) { try { d.transition(w); } catch (e) {} } }
 
   /* ── tuning ────────────────────────────────────────────────────── */
   var SEG_COUNT   = 21;    // 20 body beads + 1 tail
@@ -117,7 +119,7 @@
   function enterStep(i) {
     stepIdx = i % SCRIPT.length;
     var st = SCRIPT[stepIdx];
-    actName = st.act;
+    actName = st.act; dbgLog('worm act -> ' + actName + ' step=' + stepIdx);
     stepT = st.t || 0;
     if (actName === 'telegraph') {
       sweepIdx = 0;
@@ -500,7 +502,7 @@
     orbCd = 0;
     enterStep(0);
     rebuildBeads();
-    spawned = true;
+    spawned = true; dbgLog('worm spawn act=' + actName); dbgTrans('scal-worm');
   }
 
   function setArena(ax, ay, aw, ah) {
@@ -519,7 +521,7 @@
       targetFn = typeof opts.target === 'function' ? opts.target : null;
       plX = AX + AW / 2;
       plY = AY + AH / 2;
-      spawned = false;
+      spawned = false; dbgLog('worm init');
       trail = [];
       beads = [];
       darts = [];

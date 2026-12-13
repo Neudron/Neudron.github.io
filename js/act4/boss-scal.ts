@@ -22,6 +22,11 @@
 (function () {
   'use strict';
   var NEU = window.NEU = window.NEU || {};
+  function dbgLog(m) { var d = NEU.debugger || (NEU.settings && NEU.settings.debug); if (d && d.log) { try { d.log('scal', m); } catch (e) {} } }
+  function dbgTrans(w) { var d = NEU.debugger || (NEU.settings && NEU.settings.debug); if (d && d.transition) { try { d.transition(w); } catch (e) {} } }
+  function hpPct() { return bossMax > 0 ? Math.round(1000 * bossHP / bossMax) / 10 : 0; }
+  function tierName() { try { return (NEU.boss && NEU.boss.tier) || (NEU.diff && NEU.diff.fid ? NEU.diff.fid() : '-') || '-'; } catch (e) { return '-'; } }
+  function modeLog(tag) { dbgLog('mode -> ' + mode + ' [' + tag + '] hp=' + hpPct() + '% tier=' + tierName()); dbgTrans('scal-mode'); }
   /* The live page loads core/boss.js; a lone-file harness keeps the old
      identity behaviour, so recorded Medium traces do not move. */
   var ident = function (n) { return n; };
@@ -644,7 +649,7 @@
   var BREAK_LEN = 3.4;
   function startBreak() {
     breakT = 0; breakBeat = -1; breakLine = false;
-    mode = 'break'; invuln = true;
+    mode = 'break'; invuln = true; modeLog('startBreak');
     dropBullets(); clearSched();
     sep = null; hearts = []; bros = []; ringOn = false;
     if (NEU.scalSeekers) NEU.scalSeekers.clear();
@@ -673,7 +678,7 @@
     }
     if (breakT >= BREAK_LEN) {
       breakT = -1;
-      mode = 'fight';
+      mode = 'fight'; modeLog('breakEnd');
       /* the shield stays up: the transition and the whole desperation are
          hers to spend, and gateNow sets her HP to 1 on the way in */
     }
@@ -819,7 +824,7 @@
      Sepulcher comes up (SupremeCalamitas.cs:341). Mode 'wall' is the name
      this lead-in has always had; no walls are fired in it any more. */
   function startLead() {
-    mode = 'wall'; invuln = true;
+    mode = 'wall'; invuln = true; modeLog('startLead'); if (skipFrac || introDur < TUNE.intro) dbgLog('intro skip introDur=' + introDur + ' skipFrac=' + skipFrac);
     clearSched();
     sfxPlay('maelstrom');
     NEU.scalAtk.start();
@@ -832,7 +837,7 @@
   }
 
   function spawnSepulcher() {
-    mode = 'fight'; invuln = true;
+    mode = 'fight'; invuln = true; modeLog('spawnSepulcher');
     /* Position marker only — movement, trail, act machine and darts
        all live in js/act4/scal-worm.js now. Everything else reads `sep`
        for truthiness alone (resolveTarget, moveMyShots, fightTick,
@@ -873,7 +878,7 @@
   var ringOn = false;
   function startSeekers() {
     if (!NEU.scalSeekers) return;         /* module absent: skip the phase */
-    ringOn = true; invuln = true; dropBullets();
+    ringOn = true; invuln = true; modeLog('startSeekers'); dropBullets();
     clearSched();
     bx = AX + AW / 2; by = AY + AH * 0.34; clampBoss();
     NEU.scalSeekers.spawn();
@@ -887,7 +892,7 @@
   /* the dev `skip` share this fight opened at (0 = a normal fight) */
   var skipFrac = 0;
   function startBrothers() {
-    mode = 'brothers'; invuln = true; dropBullets();
+    mode = 'brothers'; invuln = true; modeLog('startBrothers'); dropBullets();
     clearSched();
     bros = [
       { side: -1, x: broX('slash', -1), y: AY + AH / 2, hp: 90, t: 0, kind: 'slash', n: 0, dash: 0, dashTo: 0, enraged: false },
@@ -1139,7 +1144,7 @@
     }
 
     if (!bros.length) {
-      phase = 2; mode = 'fight'; invuln = false;
+      phase = 2; mode = 'fight'; invuln = false; modeLog('brothersDone');
       if (NEU.sfx && NEU.sfx.stinger) NEU.sfx.stinger(2);
       say("* she laughs. that is the first noise she has made.");
       later(function () { if (running) say("* now she is trying."); }, 2200);
@@ -1194,7 +1199,7 @@
     }
     if (n === ph && !phEnded) return;
     ph = n; phEnded = false;
-    if (NEU.settings && NEU.settings.debug) NEU.settings.debug.log('fight', 'scal phase ' + raw + ' (look ' + n + ')');
+    dbgLog('phase ' + raw + ' look ' + n + ' hp=' + hpPct() + '% lvl=' + (NEU.scalAtk && NEU.scalAtk.level ? NEU.scalAtk.level() : '?') + ' attack=' + (NEU.scalAtk && NEU.scalAtk.attack && NEU.scalAtk.attack() ? NEU.scalAtk.attack() : '-')); dbgTrans('scal-phase');
   }
   function endPh() {
     if (phEnded) return;
@@ -1328,7 +1333,7 @@
 
   function startCharge() {
     if (charging || dying || mode === 'intro' || mode === 'won') return;
-    charging = true; chargeF = 0;
+    charging = true; chargeF = 0; dbgLog('charge start');
   }
 
   /* Z released: a slash if it was a tap, a fireball if it was held. */
@@ -1336,7 +1341,7 @@
     if (!charging) return;
     charging = false;
     var held = chargeF;
-    chargeF = 0;
+    chargeF = 0; dbgLog('charge release held=' + Math.round(held * 1000) / 1000 + ' outcome=' + (held < FIRE_HOLD ? 'melee' : 'fireball'));
     if (held < FIRE_HOLD) melee(); else fireball();
   }
 
@@ -1617,7 +1622,7 @@
     if (tb) tb.classList.remove('tbox--cine');
   }
   function win() {
-    mode = 'won'; running = false; dropBullets(); stripOpen = false; breakT = -1;
+    mode = 'won'; running = false; modeLog('win'); dbgLog('win card tier=' + tierName() + ' hp=' + hpPct() + '%'); dbgTrans('scal-win'); dropBullets(); stripOpen = false; breakT = -1;
     /* nothing of the fight survives the verdict: no attack timers, no
        warnings, no desperation stage — same scrub startDeath() runs */
     if (NEU.scalAtk && NEU.scalAtk.reset) NEU.scalAtk.reset();
@@ -1649,7 +1654,7 @@
 
   function startDeath() {
     running = false; dying = performance.now(); stripOpen = false; breakT = -1;
-    deathFirst = !deathSeen; deathSeen = true; deathBufRetry = false;
+    deathFirst = !deathSeen; deathSeen = true; deathBufRetry = false; dbgLog('death beat ' + (deathFirst ? 'first' : 'repeat') + ' deathFirst=' + deathFirst + ' tier=' + tierName()); dbgTrans('scal-death');
     /* No state survives the death beat: bullets and hazards gone. */
     dropBullets();
     if (NEU.scalAtk && NEU.scalAtk.reset) NEU.scalAtk.reset();
@@ -1675,10 +1680,10 @@
       if (deathBufRetry && ms >= (deathFirst ? 400 : 0)) playing = false; /* buffered press skips, first beat gated at 0.4s */
       if (!playing) {
         dying = 0;
-        if (deathBufRetry) { deathBufRetry = false; open(); return; }
+        if (deathBufRetry) { deathBufRetry = false; dbgLog('retry after death (buffered) deathFirst=' + deathFirst); open(); return; }
         if (msg) { msg.hidden = false;
           var sz = deathFirst ? ' style="font-size:2em"' : '';
-          msg.innerHTML = '<b' + sz + '>she waits.</b><br><span' + sz + '>press ' + chip('z') + ' to try again &middot; esc to leave</span>' + failOffer(); }
+          dbgLog('lose card tier=' + tierName() + ' deathFirst=' + deathFirst); msg.innerHTML = '<b' + sz + '>she waits.</b><br><span' + sz + '>press ' + chip('z') + ' to try again &middot; esc to leave</span>' + failOffer(); }
         return;
       }
     }
@@ -1715,7 +1720,7 @@
         cineOff(); winStage = 2; winT0 = now;
       }
     } else if (winStage === 2 && now - winT0 >= 600) {
-      winStage = 3;
+      winStage = 3; dbgLog('win card shown tier=' + tierName());
       if (msg) {
         msg.hidden = false;
         msg.innerHTML = '<b>she sits back down.</b><br>' +
@@ -2515,13 +2520,13 @@
         close(); return;
       }
     }
-    if (dying && !e.repeat && (e.key === 'z' || e.key === 'Z' || e.key === 'Enter')) { e.preventDefault(); deathBufRetry = true; return; }
+    if (dying && !e.repeat && (e.key === 'z' || e.key === 'Z' || e.key === 'Enter')) { e.preventDefault(); deathBufRetry = true; dbgLog('death beat buffered retry deathFirst=' + deathFirst); return; }
     if (!running && !dying && !e.repeat && mode !== 'won' &&
         (e.key === 'z' || e.key === 'Z' || e.key === 'Enter')) {
       /* The document-level retry of the bullet minigame used to hear
          this too and restarted its own timer over the death screen. */
       e.preventDefault(); e.stopPropagation();
-      open(); return;
+      dbgLog('retry after death (card) deathFirst=' + deathFirst); open(); return;
     }
     if (!running || mode === 'intro') return;
     /* The C strip owns the keys while it is open. */
@@ -2546,19 +2551,19 @@
      restores exactly; EXIT runs the same close() as leaving did. Blur and a hidden tab land here too. */
   function pauseOpen() {
     if (!running || paused || dying || mode === 'won' || mode === 'intro') return;
-    paused = true; keys = {}; assisting = false; /* P0-41: charge survives auto-pause */
+    paused = true; keys = {}; assisting = false; /* P0-41: charge survives auto-pause */ dbgLog('pause open charging=' + charging + ' chargeF=' + Math.round(chargeF * 1000) / 1000 + ' heldFns=' + heldFns.length); dbgTrans('scal-pause');
     if (NEU.menu && NEU.menu.pause) NEU.menu.pause({ name: 'Supreme Calamitas', overlay: true, resume: pauseClose,
       exit: function () { paused = false; close(); } });
   }
   function pauseClose() {
     if (!paused) return;
     paused = false; last = performance.now();
-    var fns = heldFns; heldFns = [];
+    dbgLog('pause close charging=' + charging + ' chargeF=' + Math.round(chargeF * 1000) / 1000); var fns = heldFns; heldFns = [];
     for (var i = 0; i < fns.length; i++) fns[i]();
   }
   document.addEventListener('visibilitychange', function () { if (document.hidden && active) pauseOpen(); });
   addEventListener('keyup', function (e) {
-    if (paused) return; /* a release under the pause panel must not fire the kept charge */
+    if (paused) { if (e.key === 'z' || e.key === 'Z') dbgLog('charge release suppressed (paused, kept)'); return; } /* a release under the pause panel must not fire the kept charge */
     /* Same three-condition guard as keydown — the old one checked only
        wrap.hidden, so a release could fire while another minigame held
        the input lock. */
@@ -2619,7 +2624,7 @@
   function clearSpecials() {
     sep = null; hearts = []; bros = []; ringOn = false; invuln = false; breakT = -1;
     if (NEU.scalSeekers) NEU.scalSeekers.clear();
-    if (mode !== 'won') mode = 'fight';
+    if (mode !== 'won') { mode = 'fight'; modeLog('clearSpecials'); }
   }
 
   /* ── open / close ───────────────────────────────────────────────*/
@@ -2713,11 +2718,12 @@
     running = true; last = performance.now();
     requestAnimationFrame(stepFn);
     if (NEU.kernel) NEU.kernel.push('scal');
+    dbgLog('open tier=' + tierName() + ' hp=' + hpPct() + '% introDur=' + introDur + ' skipFrac=' + skipFrac + ' mode=' + mode); if (introDur < TUNE.intro) dbgLog('intro skip (shortened) introDur=' + introDur); dbgTrans('scal-open');
   }
   function close() {
     var status = document.getElementById('scalTell');
     if (status) status.textContent = '';
-    B.close('scal');
+    if (active) { dbgLog('close tier=' + tierName() + ' hp=' + hpPct() + '% mode=' + mode); dbgTrans('scal-close'); } B.close('scal');
     active = false; running = false; dying = 0; stripOpen = false; breakT = -1; paused = false;
     cineOff();
     if (NEU.talk && NEU.talk.close) NEU.talk.close();

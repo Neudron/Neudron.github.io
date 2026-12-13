@@ -115,6 +115,43 @@ console.log('\n1. every attack telegraphs at least 24 frames before it hurts');
 }
 
 
+console.log('\n2. scal fight debug logs (stub NEU.debugger capture)');
+{
+  const NEU = boot(), S = NEU.scal, A = NEU.scalAtk, w = NEU.__w;
+  const seen = [];
+  NEU.debugger = { log: (k, m) => seen.push(k + ' ' + m), transition: (t) => seen.push('transition ' + t) };
+  const has = (re) => seen.some(s => re.test(s));
+  S.invincible(true); S.open(); S.simulate(3.0);
+  ok('debug log: open + intro end + transition captured', has(/open tier=/) && has(/mode -> wall/) && has(/^transition /));
+  S.open();
+  ok('debug log: shortened re-entry intro logged as intro skip', has(/intro skip/));
+  S.simulate(3.0);
+  A.gate(0.7);
+  ok('debug log: gate pending carries hp frac and current attack', has(/gate pending lvl=1 hp=70% attack=\S+/));
+  A.setLevel(2);
+  ok('debug log: phase/setLevel carry hp frac and attack name', has(/phase 2 look .*hp=/) && has(/setLevel 2 attack=\S+/));
+  if (NEU.scalWorm) NEU.scalWorm.spawn(200, 200);
+  if (NEU.scalSeekers) NEU.scalSeekers.spawn();
+  ok('debug log: worm spawn/act and seekers spawn captured', has(/worm spawn/) && has(/worm act ->/) && has(/seekers spawn n=10/));
+  w.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'z' }));
+  w.dispatchEvent(new w.KeyboardEvent('keyup', { key: 'z' }));
+  ok('debug log: charge start/release captured', has(/charge start/) && has(/charge release held=/));
+  w.dispatchEvent(new w.Event('blur'));
+  w.dispatchEvent(new w.KeyboardEvent('keyup', { key: 'z' }));
+  ok('debug log: pause keeps charge (release suppressed while paused)', has(/charge release suppressed \(paused, kept\)/) || has(/pause open charging=/));
+  S.invincible(false);
+  for (let i = 0; i < 40 && !S.dying; i++) S.hurtSoul();
+  w.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'z' }));
+  ok('debug log: deathFirst beat + buffered retry captured', has(/death beat first deathFirst=true/) && has(/death beat buffered retry/));
+  S.close();
+  ok('debug log: close captured', has(/close tier=/));
+  const N2 = boot(), seen2 = [];
+  N2.debugger = { log: (k, m) => seen2.push(k + ' ' + m), transition: (t) => seen2.push('transition ' + t) };
+  N2.scal.invincible(true); N2.scal.open(); N2.scal.win();
+  ok('debug log: win card carries tier (no hitsTaken field in fight)', seen2.some(s => /win card tier=/.test(s)));
+  N2.scal.close();
+  ok('debug log: win-path close captured', seen2.some(s => /close tier=/.test(s)));
+}
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 console.log(fail ? 'SOME FAIL' : 'ALL PASS');
 process.exit(fail ? 1 : 0);

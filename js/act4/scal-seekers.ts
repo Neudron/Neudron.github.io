@@ -20,6 +20,8 @@
 (function () {
   'use strict';
   var NEU = window.NEU = window.NEU || {};
+  function dbgLog(m) { var d = NEU.debugger || (NEU.settings && NEU.settings.debug); if (d && d.log) { try { d.log('scal', m); } catch (e) {} } }
+  function dbgTrans(w) { var d = NEU.debugger || (NEU.settings && NEU.settings.debug); if (d && d.transition) { try { d.transition(w); } catch (e) {} } }
 
   /* ── tuning ────────────────────────────────────────────────────── */
   var SEEKERS   = 10;          // wiki: "a large rotating ring of 10"
@@ -67,10 +69,11 @@
     for (var i = 0; i < SEEKERS; i++)
       seekers.push({ a: i * Math.PI * 2 / SEEKERS, x: 0, y: 0, hp: SEEKER_HP,
                      cd: VOLLEY_EVERY * (i + 1) / SEEKERS });
-    spawned = true;
+    spawned = true; dbgLog('seekers spawn n=' + seekers.length); dbgTrans('scal-seekers');
     place();
   }
   function clear() {
+    if (spawned || seekers.length) dbgLog('seekers clear alive=' + seekers.length + ' darts=' + darts.length);
     seekers.length = 0;
     darts.length = 0;
     spawned = false;
@@ -147,7 +150,7 @@
         s.hp--;
         if (s.hp <= 0) {
           if (NEU.juice) NEU.juice.burst(s.x, s.y, 10, '#FF4A2A', 1.2);
-          seekers.splice(i, 1);
+          seekers.splice(i, 1); dbgLog('seeker down alive=' + seekers.length);
         }
         return true;
       }
