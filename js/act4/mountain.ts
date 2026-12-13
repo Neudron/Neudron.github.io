@@ -899,6 +899,7 @@
     if (prevHud) prevHud(c, L, view, now, a);
   };
 
+  function dbgReplay(msg) { if (NEU.debugger && NEU.debugger.log) NEU.debugger.log('cel', msg); else if (NEU.settings && NEU.settings.debug && NEU.settings.debug.log) NEU.settings.debug.log('cel', msg); }
   var origOpen = P.open, origReplay = P.replay;
   P.open = function (id, opts) {
     var ascent = !!P.levels[id] && (/^m[0-7]$/.test(id) || /^mtest_(easy|medium|hard|springs|start|flags)$/.test(id));
@@ -917,10 +918,12 @@
   };
   P.replay = function (id, rec) {
     var prev = NEU.mountain.active, mood = NEU.mountain.mood, priorId = currentId, r;
+    dbgReplay('tas replay on ' + id);
     r = origReplay(id, rec);
     NEU.mountain.active = prev;
     NEU.mountain.mood = mood;
     currentId = priorId;
+    dbgReplay('tas replay off ' + id + ' reached=' + (r && r.reached) + ' deaths=' + (r && r.deaths) + ' frames=' + (r && r.frames));
     return r;
   };
   if (NEU.kernel && NEU.kernel.scenes && NEU.kernel.scenes.plat && NEU.kernel.scenes.plat.tick) {
