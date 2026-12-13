@@ -91,6 +91,7 @@
   stub('deck',   { running: false },
        ['open'], ['close']);
   stub('act4',   {}, ['install', 'open'], []);
+  stub('celMode', { running: false }, ['open'], ['close']);
   stub('engine', { running: false },
        ['enter'], ['leave', 'where', 'zone'], { where: null, zone: null });
   stub('scal',   { running: false, active: false, hp: 0, soulHP: 0, tp: 0, box: null },
