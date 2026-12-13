@@ -453,6 +453,46 @@ try {
     t4.heldDrift < 1e-9 && Math.abs(t4.spResumed - t4.spMid - 1) <= QUANTUM && t4.calls.join() === '0.25,1,0.25', t4);
   ok('closing the encounter resets the rate to live', t4.rate === 1, t4);
 
+  /* 2b2. P1-10 practice: 0.5/0.75 rate (speed only, no tier change), approach scale, Easy/Bot ramp, R section restart writes nothing */
+  const t4b = await page.evaluate(() => {
+    const R = NEU.rhythm;
+    NEU.diff.set('medium');
+    NEU.save.flag('opt_rhythm_rate', 100); NEU.save.flag('opt_rhythm_approach', 100);
+    R.open();
+    const tier0 = NEU.diff.fi();
+    const app100 = R.approachS(0, 2), k100 = R.geom().K;
+    R.setPracticeRate(0.5);
+    const sp0 = R.songPos(); window.__clk += 2; const d50 = R.songPos() - sp0;
+    R.setPracticeRate(0.75);
+    const sp1 = R.songPos(); window.__clk += 2; const d75 = R.songPos() - sp1;
+    const tier1 = NEU.diff.fi();
+    NEU.save.flag('opt_rhythm_approach', 150);
+    const app150 = R.approachS(0, 2), k150 = R.geom().K;
+    NEU.save.flag('opt_rhythm_approach', 100);
+    const rampEnd = Math.min(R.sec[1], 16 * 60 / R.bpm[0]);
+    const ramp = { bot0: R.rampFactor(0, 0), easy0: R.rampFactor(0, 1), easyMid: R.rampFactor(rampEnd / 2, 1), easyEnd: R.rampFactor(rampEnd, 1), med0: R.rampFactor(0, 2) };
+    R.setPracticeRate(1);
+    const target = R.sec[1];
+    window.__clk = window.__clk - R.songPos() + target + 2;
+    const flagsBefore = JSON.stringify(NEU.save.data.flags);
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'r', bubbles: true }));
+    const flagsAfter = JSON.stringify(NEU.save.data.flags);
+    const spAfter = R.songPos(), wantStart = target - 4 * (60 / R.bpm[0]);
+    const beforeDone = R.notes.filter(n => n.t < target).every(n => n.done);
+    const afterLive = R.notes.some(n => n.t >= target && !n.done);
+    const rateAfter = R.songRate, practiceAfter = R.practiceRate;
+    R.close(); R.setPracticeRate(1);
+    NEU.save.flag('opt_rhythm_approach', 100);
+    return { tier0, tier1, d50, d75, app100, app150, k100, k150, ramp, target, spAfter, wantStart, beforeDone, afterLive, flagsSame: flagsBefore === flagsAfter, rateAfter, practiceAfter };
+  });
+  ok('practice rate 0.5/0.75 advances song at that speed and never changes tier',
+    Math.abs(t4b.d50 - 1) <= QUANTUM && Math.abs(t4b.d75 - 1.5) <= QUANTUM && t4b.tier0 === 2 && t4b.tier1 === 2, t4b);
+  ok('approach flag 150% scales approach time and scroll speed by 1.5x', Math.abs(t4b.app150 / t4b.app100 - 1.5) < 1e-9 && Math.abs(t4b.k150 / t4b.k100 - 1 / 1.5) < 1e-9, t4b);
+  ok('beginner ramp: Bot/Easy start at 0.75 rate, reach 1 by sixteen beats, Medium unscaled',
+    t4b.ramp.bot0 === 0.75 && t4b.ramp.easy0 === 0.75 && Math.abs(t4b.ramp.easyMid - 0.875) < 1e-9 && t4b.ramp.easyEnd === 1 && t4b.ramp.med0 === 1, t4b);
+  ok('R section restart returns to section start count-in, resets later notes, writes no save flag',
+    Math.abs(t4b.spAfter - t4b.wantStart) <= QUANTUM && t4b.beforeDone && t4b.afterLive && t4b.flagsSame && t4b.practiceAfter === 1, t4b);
+
   /* 2c. Spoken count-in: four cues on the score anchor, one per cue across retry, skip, pause and late decode */
   const t5 = await page.evaluate(async () => {
     const R = NEU.rhythm, bl = 60 / 104, cue = k => (k - 4) * bl;

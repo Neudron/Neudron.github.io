@@ -48,6 +48,8 @@
   var K_MUSIC = 'opt_music';        /* owned by music.js; read here    */
   var K_RHYTHM = 'opt_rhythm';      /* rhythm duel level, rides music  */
   var K_OFFSET = 'opt_rhythm_offset'; /* rhythm calibration, seconds     */
+  var K_RATE = 'opt_rhythm_rate';      /* rhythm practice speed, percent  */
+  var K_APPROACH = 'opt_rhythm_approach'; /* note approach time, percent    */
   var K_MUTE  = 'opt_mute';         /* on = silent; the level is kept  */
   var K_PHOTOSENS = 'opt_photosensitive'; /* opt-in: clamp flashes, no shake */
   var K_OVERLAY = 'opt_overlay';    /* 0..100 -> 0..1, default 50       */
@@ -1245,6 +1247,16 @@
         function () { var v = NEU.save && NEU.save.flag ? +NEU.save.flag(K_OFFSET) : 0; return Math.max(-250, Math.min(250, Math.round((isFinite(v) ? v : 0) * 1000 / 5) * 5)); },
         function (v) { if (NEU.save) NEU.save.flag(K_OFFSET, Math.max(-250, Math.min(250, +v)) / 1000); },
         null, { min: -250, max: 250, step: 5, text: function (v) { return (v > 0 ? '+' : '') + v + 'ms'; } }));
+    pSound.appendChild(seg('settRate', 'rhythm practice speed',
+        'slows the merchant duel song for practice. 75% or 50% never changes your tier or windows.',
+        [['100', '100%'], ['75', '75%'], ['50', '50%']],
+        function () { var v = NEU.save && NEU.save.flag ? +NEU.save.flag(K_RATE) : 100; return v === 50 || v === 75 ? String(v) : '100'; },
+        function (v) { if (NEU.save) NEU.save.flag(K_RATE, +v); if (NEU.rhythm && NEU.rhythm.setPracticeRate) NEU.rhythm.setPracticeRate(+v); }));
+    pSound.appendChild(slider('settApproach', 'note approach',
+        'how long notes stay on screen before the receptor. 100% is exact; higher reads slower, lower is tighter.',
+        function () { return num(K_APPROACH, 100); },
+        function (v) { if (NEU.save) NEU.save.flag(K_APPROACH, v); },
+        null, { min: 50, max: 150, step: 5, text: function (v) { return v + '%'; } }));
     pSound.appendChild(jukeRow());
     pSound.appendChild(chanSlider('settSfx', 'effects (sfx) volume',
         'hits, doors, text blips and world sounds.',
@@ -1356,7 +1368,7 @@
     panes.config.appendChild(slots);
     tabReset('sound', function () {
       mute(false);
-      flags({ opt_master: 100, opt_sfx: 100, opt_ui: 100, opt_musicMute: 0, opt_sfxMute: 0, opt_uiMute: 0, opt_rhythm: 100, opt_rhythm_offset: 0 });
+      flags({ opt_master: 100, opt_sfx: 100, opt_ui: 100, opt_musicMute: 0, opt_sfxMute: 0, opt_uiMute: 0, opt_rhythm: 100, opt_rhythm_offset: 0, opt_rhythm_rate: 100, opt_rhythm_approach: 100 });
       if (NEU.music) NEU.music.setVolume(100); else flags({ opt_music: 100 });
       if (NEU.music) NEU.music.refresh();
     });
