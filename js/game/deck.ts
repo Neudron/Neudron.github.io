@@ -425,7 +425,16 @@
   /* ── open / close ───────────────────────────────────────────────*/
   function open(opts) {
     if (open_) return;
-    if (NEU.save && NEU.save.flagged('tv_fixed') && !NEU.save.flagged('tv_restored')) {
+    /* The lock window is the soup wake -> Polterghast ride, not tv_fixed
+       alone: wake arms crack_armed in the same breath as restoreTV
+       (act4.wake). A rank-T click on the smashed set also restores it
+       (tv_fixed, sans restoreTV) BEFORE the soup, while Act IV progress
+       still sits behind this deck's woods tile — locking there sealed
+       the only re-entry route and softlocked post-Tenna saves. So:
+       lock on tv_fixed, except the pre-wake rank-T fix (rank:T set,
+       crack not yet armed), which must stay openable. */
+    if (NEU.save && NEU.save.flagged('tv_fixed') && !NEU.save.flagged('tv_restored') &&
+        (NEU.save.flagged('crack_armed') || !NEU.save.flagged('rank:T'))) {
       if (NEU.talk) NEU.talk(['the television has nothing new for you yet.'], 'tv');
       return false;
     }

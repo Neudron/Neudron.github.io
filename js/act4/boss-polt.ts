@@ -655,6 +655,8 @@
   function finish() {
     if (NEU.save) NEU.save.flag('polt_dead', 1);
     if (NEU.save) NEU.save.flag('tv_restored', 1);
+    if (NEU.debugger && NEU.debugger.log) { try { NEU.debugger.log('tv', 'tv_restored=1'); } catch (e) {} }
+    else if (NEU.settings && NEU.settings.debug && NEU.settings.debug.log) { try { NEU.settings.debug.log('tv', 'tv_restored=1'); } catch (e) {} }
     if (NEU.save) NEU.save.flush();   /* death save: sync, so a tab closed mid-beat keeps the kill */
     if (NEU.restoreTV) NEU.restoreTV();
     showTvCard();
