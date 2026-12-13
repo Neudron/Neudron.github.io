@@ -105,7 +105,7 @@
   var running = false, round = 0, notes = [], lastSp = 0, lastJudgeSp = 0, phase = -1;
   var transportGen = 0, unlocked = false, heldSp = 0, resumePlayAt = -1;
   /* rate-aware clock: songPosAt(t) = songStart + (t - ctxStart) * rate; recent segments stay for delayed, stamped input */
-  var anchor = { ctxStart: 0, songStart: 0, rate: 1 }, anchors = [anchor], songRate = 1;
+  var anchor = { ctxStart: 0, songStart: 0, rate: 1 }, anchors = [anchor], songRate = 1, practiceRate = 1;
   /* spoken count-in (beats -4..-1) and the Merchant chuckle: decoded once per audio context */
   var VOICE_NAMES = ['three', 'two', 'one', 'go', 'chuckle'], voiceCache = null, voiceNodes = [], voiced = {};
   var holdReasons = new Set();
@@ -320,8 +320,39 @@
   function approachS(round, tier) {
     var ti = Math.max(0, Math.min(APPROACH_S.length - 1, tier | 0 || 0));
     var ri = Math.max(0, Math.min(SONG_APPROACH.length - 1, round | 0 || 0));
-    return Math.max(MIN_APPROACH, APPROACH_S[ti] * SONG_APPROACH[ri]);
+    return Math.max(MIN_APPROACH, APPROACH_S[ti] * SONG_APPROACH[ri]) * approachScale();
   }
+  function approachScale() {
+    var v = NEU.save && NEU.save.flag ? +NEU.save.flag('opt_rhythm_approach') : 100;
+    if (!isFinite(v)) v = 100;
+    return Math.max(50, Math.min(150, v)) / 100;
+  }
+  /* Practice speed (100/75/50%): slows the song only, never the tier or the wall-time windows. */
+  function practiceRateFromFlag() {
+    var v = NEU.save && NEU.save.flag ? +NEU.save.flag('opt_rhythm_rate') : 100;
+    return v === 50 ? 0.5 : v === 75 ? 0.75 : 1;
+  }
+  function setPracticeRate(r) {
+    r = +r;
+    if (r > 1) r = r / 100;
+    if (r !== 0.5 && r !== 0.75 && r !== 1) return practiceRate;
+    practiceRate = r;
+    if (NEU.save && NEU.save.flag) NEU.save.flag('opt_rhythm_rate', Math.round(r * 100));
+    if (running && !S.cast) setSongRate(rateAt(songPos()));
+    else if (!S.cast) songRate = rateAt(0);
+    return practiceRate;
+  }
+  /* Easy/Bot ease in: the first sixteen beats run at three-quarter speed, then the song takes its full rate. */
+  function rampFactor(sp, tier?) {
+    var ti = tier === undefined ? tierIndex() : (tier | 0);
+    if (ti > 1) return 1;
+    var end = Math.min(SEC.length > 1 ? SEC[1] : 1e9, 16 * 60 / (BPM[0] || 120));
+    if (!(end > 0)) return 1;
+    var u = sp / end;
+    if (!(u > 0)) return 0.75;
+    return u >= 1 ? 1 : 0.75 + 0.25 * u;
+  }
+  function rateAt(sp) { return Math.round(practiceRate * rampFactor(sp) * 20) / 20; }
   function loadChart() {
     var c = MSC.chartForSong(round, tierIndex(), getSeed());
     notes = c.notes.map(function (n) {
@@ -478,7 +509,7 @@
     if (!wasHeld) heldSp = songPos();
     for (var k = 0; k < 4; k++) if ((k - 4) * 60 / BPM[0] <= heldSp + 1e-6) voiced[k] = true;   /* already heard */
     holdReasons.add(reason);
-    if (reason !== 'leave') songRate = 1;    /* a full pause restarts at normal speed; only the hit-stop hold keeps the cast's slow time */
+    if (reason !== 'leave') songRate = rateAt(heldSp);    /* a full pause restarts at the practice rate; only the hit-stop hold keeps the cast's slow time */
     stopScore();
   }
   function resumeFromHold() {
@@ -540,10 +571,11 @@
     dropCast(); S.castArmed = true; S.mercRecoil = 9; S.dmgPop = null; S.beam = null;
     grazeSeen.clear(); lureSeen.clear(); castRows = resolveRows();
     resetScore(); splashes.length = 0;
-    holdReasons.clear(); resumePlayAt = -1; voiced = {}; songRate = 1;
+    holdReasons.clear(); resumePlayAt = -1; voiced = {}; practiceRate = practiceRateFromFlag(); songRate = 1;
     introOn = !!lead; boomed = false;
     loadChart();
     var startAt = introOn ? p0Of(round) : (-4 * 60 / BPM[0]);
+    songRate = rateAt(startAt);
     heldSp = startAt; lastSp = startAt; lastJudgeSp = startAt - offset();
     phase = 0; S.round = round; S.judgement = ''; S.paused = false;
     resetFeel();
@@ -551,8 +583,39 @@
     say(TAUNT[round][0]);
     var a = audio();
     unlocked = (a.state === 'running');
-    setAnchor(a.currentTime, startAt, 1);
+    setAnchor(a.currentTime, startAt, songRate);
     if (unlocked) startScore(startAt, 0);
+  }
+
+  /* Practice only: rewind to the current section's bar-line (with the usual four-beat count-in),
+     same seed, fresh chart. Writes nothing to the save. */
+  function restartSection() {
+    if (!running || won || S.paused || holdReasons.size > 0) return -1;
+    var sp = songPos(), s = sectionOf(sp), target = SEC[s];
+    if (!(target >= 0)) return -1;
+    dropCast();
+    transportGen++; attempt++;
+    songDone = null; handoverDue = false;
+    S.stylePct = 50; S.peakStyle = 50; S.tp = 0; S.drainFrom = 1; S.drainTo = 1; S.settled = null;
+    S.castArmed = true; S.mercRecoil = 9; S.dmgPop = null; S.beam = null;
+    grazeSeen.clear(); lureSeen.clear(); castRows = resolveRows();
+    resetScore(); splashes.length = 0;
+    holdReasons.clear(); resumePlayAt = -1; voiced = {};
+    introOn = false; boomed = false;
+    loadChart();
+    for (var i = 0; i < notes.length; i++) if (notes[i].t < target) notes[i].hit = notes[i].done = true;
+    practiceRate = practiceRateFromFlag();
+    var startAt = target - 4 * blOf(target);
+    songRate = rateAt(startAt);
+    heldSp = startAt; lastSp = startAt; lastJudgeSp = startAt - offset();
+    phase = startAt >= 0 ? 1 : 0;
+    resetFeel(); S.section = s; S.round = round;
+    for (var k = 0; k < 4; k++) if ((k - 4) * 60 / BPM[0] <= startAt + 1e-6) voiced[k] = true;
+    var a = audio();
+    unlocked = (a.state === 'running');
+    setAnchor(a.currentTime, startAt, songRate);
+    if (unlocked) startScore(startAt, 0);
+    return target;
   }
 
   /* ── campaign: one songIndex (= round), one clearSong with a terminal latch ──────────────
@@ -758,7 +821,7 @@
     if (!S.cast) return;
     dropCast();
     if (rearm === false) S.castArmed = false;
-    setSongRate(1);
+    setSongRate(rateAt(songPos()));
   }
   function castStep(sp) {
     if (!S.cast) return;
@@ -963,6 +1026,7 @@
     idleDrawKey = '';
     var sp = songPos(ts), jsp = judgePos(ts);
     castStep(sp);
+    if (!S.cast && (practiceRate !== 1 || tierIndex() <= 1)) setSongRate(rateAt(sp));
     S.countdown = countLabel(sp);
     S.section = sectionOf(sp);
     if (introOn) {
@@ -1046,7 +1110,8 @@
     if (!introOn || S.paused || holdReasons.size > 0 || sp >= lead) return false;
     introOn = false;
     heldSp = lead; lastSp = lead; lastJudgeSp = lead - offset();
-    if (unlocked) startScore(lead, 0); else setAnchor(now(), lead, 1);
+    songRate = rateAt(lead);
+    if (unlocked) startScore(lead, 0); else setAnchor(now(), lead, songRate);
     return true;
   }
   function easeU(u) {
@@ -1891,8 +1956,8 @@
   var geomCache: any = null;
   function dirtyGeom() { geomCache = null; }
   function geom() {
-    var gw = innerWidth, gh = innerHeight, gr = round, gt = tierIndex();
-    if (geomCache && geomCache.gw === gw && geomCache.gh === gh && geomCache.gr === gr && geomCache.gt === gt) return geomCache;
+    var gw = innerWidth, gh = innerHeight, gr = round, gt = tierIndex(), ga = approachScale();
+    if (geomCache && geomCache.gw === gw && geomCache.gh === gh && geomCache.gr === gr && geomCache.gt === gt && geomCache.ga === ga) return geomCache;
     /* Design surface 1280x720, centred, scaled by k. Every anchor is the design anchor x k; sprites keep an
        integer pitch P (~4k), so receptor pitch is 17P and the box side is floor4(392k). */
     var w = innerWidth, h = innerHeight, tall = h > w;
@@ -1929,7 +1994,7 @@
     var chestX = who[1], chestY = playerY - 22 * P;
 
     geomCache = {
-      gw: gw, gh: gh, gr: gr, gt: gt,
+      gw: gw, gh: gh, gr: gr, gt: gt, ga: ga,
       w: w, h: h, P: P, C: C, k: k, ox: ox, oy: oy, s: P, hs: P, pitch: pitch, pitchH: pitch,
       colLeft: colLeft, colRight: colRight, noteStartY: noteStartY,
       hisX: who[0] - 2 * pitch, hisY: strumY, mineX: mineX, cx: who[1], strumY: strumY,
@@ -3495,6 +3560,7 @@
     if (!e.repeat && (e.key === 'c' || e.key === 'C') && openCast()) { e.preventDefault(); return; }
     /* a held key repeats: pause, restart and exit fire once per press */
     if (e.repeat && (e.key === 'Escape' || e.key === 'Enter' || e.key === 'z' || e.key === 'Z' || e.key === 'r' || e.key === 'R')) { e.preventDefault(); return; }
+    if (!e.repeat && (e.key === 'r' || e.key === 'R') && running && !S.paused && !won && restartSection() >= 0) { e.preventDefault(); return; }
     if (won && (e.key === 'Escape' || e.key === 'Enter' || e.key === 'z' || e.key === 'Z')) {
       e.preventDefault();
       confirmWin(e.key === 'Escape');
@@ -3654,6 +3720,7 @@
 
   NEU.rhythm = { open: open, close: close, win: win, songPos: songPos, songPosAt: songPosAt,
                  setSongRate: setSongRate, get songRate() { return songRate; }, playChuckle: playChuckle,
+                 setPracticeRate: setPracticeRate, get practiceRate() { return practiceRate; }, restartSection: restartSection, rampFactor: rampFactor, approachScale: approachScale,
                  awardGraze: awardGraze, acceptSoulHit: acceptSoulHit, awardLure: awardLure,
                  cast: { rows: function () { return castRows.slice(); }, get isOpen() { return !!S.cast; }, get sel() { return S.cast ? S.cast.sel : -1; },
                          open: openCast, close: closeCast, pick: castPick, confirm: castConfirm },
