@@ -103,6 +103,13 @@
     "the soup was your idea. i want that on the record.",
     "you tripped on the way in. twice."
   ];
+  /* P2-1: the wake recap reads her fate off the per-kill flags. */
+  function wakeYap() {
+    var lines = WAKE_YAP.slice();
+    if (NEU.save && NEU.save.flagged('scal_spared') && !NEU.save.flagged('scal_dead'))
+      lines[3] = "you fought a witch. you let her live. you went through a door made of fire.";
+    return lines;
+  }
 
   var BED = [
     /* sans, sitting on the end of your bed, until you have been home */
@@ -356,7 +363,7 @@
         var must = c.flagged('must_leave');
         c.flag('bed_free', must ? 0 : 1);
         if (must) {
-          if (!c.flagged('wake_yap')) { c.flag('wake_yap', 1); c.say(WAKE_YAP, 'sans'); }
+          if (!c.flagged('wake_yap')) { c.flag('wake_yap', 1); c.say(wakeYap(), 'sans'); }
           return;
         }
         if (isOpen(c) || c.flagged('home_intro')) return;

@@ -1364,7 +1364,7 @@
       { t: 'scalfloor', v: 'cracks', x: 18, y: 13 },
       { t: 'scalfloor', v: 'cracks', x: 7, y: 7 },
       { t: 'scalprop', v: 'altar', summon: true, x: 14, y: 6, colour: '#C2405F',
-        run: function (c) { if (NEU.summon) NEU.summon.start(c); else enterArena(c); } },
+        run: function (c) { if (c.flagged('scal_spared')) { enterArena(c); return; } if (NEU.summon) NEU.summon.start(c); else enterArena(c); } },
       { t: 'scalprop', v: 'vent', n: 0, x: 14, y: 3 },
       { t: 'scalprop', v: 'vent', n: 1, x: 19, y: 5 },
       { t: 'scalprop', v: 'vent', n: 2, x: 19, y: 9 },
@@ -1435,6 +1435,7 @@
       } else c.say(['the door is open now. behind it there is a draft and a stage nobody is using.'], 'narr');
       return;
     }
+    if (c.flagged('scal_spared')) { c.say(['she is sitting in the circle, alive and annoyed about it.', '"the tea was a mistake. sit anyway."'], 'narr'); return; }
     if (NEU.scal && NEU.scal.open) {
       setTimeout(function () {
         /* Her face, her lines — then the fight the moment the box
