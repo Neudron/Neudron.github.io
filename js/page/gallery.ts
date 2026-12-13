@@ -145,6 +145,22 @@
     e.preventDefault();
   });
 
+  /* Focus recovery: the walk above only fires from inside the gallery,
+     so one stray blur stranded the carousel on body. When the gallery
+     is on screen, the first arrow pulls focus back in and steps the
+     photo it asked for instead of scrolling past silently. */
+  addEventListener('keydown', function (e) {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
+    if (document.body.classList.contains('is-playing') || NEU.activeMinigame) return;
+    if (gal.contains(document.activeElement)) return;
+    var r = gal.getBoundingClientRect();
+    if (r.bottom < 0 || r.top > window.innerHeight) return;
+    e.preventDefault();
+    gal.focus();
+    go(active + (e.key === 'ArrowRight' ? 1 : -1));
+  });
+
   /* ── holo tilt ──────────────────────────────────────────────────── */
   function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
 

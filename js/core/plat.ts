@@ -1610,6 +1610,9 @@
     if (k == null) return;
     down = e.type === 'keydown';
     if (current.key && current.key(k, down)) { e.preventDefault(); return; }
+    /* Universal R: plat respawns on demand, not only on death — the same
+       verb the walk room resets and cel respawns with. */
+    if ((k === 'r' || k === 'R') && down && !e.repeat && current) { e.preventDefault(); respawn(); return; }
     if (k === 'Escape' && down) { close(); e.preventDefault(); return; }
     if (k === 'ArrowLeft' || k === 'a' || k === 'A') keys.left = down;
     if (k === 'ArrowRight' || k === 'd' || k === 'D') keys.right = down;

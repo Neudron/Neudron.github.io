@@ -124,7 +124,7 @@
     }
     NEU.celView.draw(STEP);
     p = C.player;
-    if (hud) hud.textContent = ROUTE[idx] + ' · ' + C.room.name + ' · deaths ' + C.level.deaths + (p && p.dashes > 1 ? ' · 2 dashes' : '');
+    if (hud) hud.textContent = ROUTE[idx] + ' · ' + C.room.name + ' · deaths ' + C.level.deaths + (p && p.dashes > 1 ? ' · 2 dashes' : '') + ' · r respawn';
   }
   /* capture phase: while the shaft is open the cabin below must not see these keys */
   function onKey(e) {
@@ -135,6 +135,8 @@
     k = r.to.length === 1 ? r.to.toLowerCase() : r.to;
     down = e.type === 'keydown';
     if (k === 'Escape') { if (down) close(); e.preventDefault(); e.stopImmediatePropagation(); return; }
+    /* Universal R: cel respawns on demand, same verb as walk/plat. */
+    if (k === 'r') { if (down && NEU.cel && NEU.cel.respawn) NEU.cel.respawn(); e.preventDefault(); e.stopImmediatePropagation(); return; }
     if (MAP[k]) { keys[MAP[k]] = down; e.preventDefault(); e.stopImmediatePropagation(); }
   }
   window.addEventListener('keydown', onKey, true);

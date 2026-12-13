@@ -799,6 +799,29 @@
       line.appendChild(b);
       host.appendChild(line);
     });
+    drawLatches();
+  }
+
+  function drawLatches() {
+    var row = document.getElementById('settLatches');
+    if (!row || !NEU.keys || !NEU.keys.latchable) return;
+    var old = row.querySelectorAll('.sett__act');
+    for (var i = 0; i < old.length; i++) old[i].remove();
+    NEU.keys.latchable.forEach(function (def) {
+      var r: any = null;
+      NEU.keys.rows().forEach(function (x) { if (x.def === def) r = x; });
+      var lb = document.createElement('button');
+      lb.type = 'button';
+      lb.className = 'sett__act';
+      var isTog = NEU.keys.latchMode(def) === 'toggle';
+      lb.textContent = (r ? r.label : def) + ': ' + (isTog ? 'toggle' : 'hold');
+      lb.setAttribute('aria-label', (r ? r.label : def) + ' — hold, or toggle with one tap');
+      lb.addEventListener('click', function () {
+        NEU.keys.setLatchMode(def, NEU.keys.latchMode(def) === 'toggle' ? 'hold' : 'toggle');
+        drawLatches();
+      });
+      row.appendChild(lb);
+    });
   }
 
   function build() {
@@ -1053,6 +1076,56 @@
     resetRow.appendChild(resetDots);
     resetRow.appendChild(kr);
     pKeys.appendChild(resetRow);
+
+    var presetRow = document.createElement('div');
+    presetRow.className = 'sett__row';
+    var presetLbl = document.createElement('span');
+    presetLbl.className = 'sett__lbl';
+    presetLbl.textContent = 'one-hand presets';
+    var presetD = document.createElement('small');
+    presetD.textContent = 'every verb moves to one hand at once.';
+    presetLbl.appendChild(presetD);
+    var presetDots = document.createElement('span');
+    presetDots.className = 'sett__dots';
+    presetRow.appendChild(presetLbl);
+    presetRow.appendChild(presetDots);
+    ['lefthand', 'righthand'].forEach(function (nm) {
+      var pb = document.createElement('button');
+      pb.type = 'button';
+      pb.className = 'sett__act';
+      pb.textContent = nm === 'lefthand' ? 'left hand' : 'right hand';
+      pb.addEventListener('click', function () {
+        if (NEU.keys) NEU.keys.preset(nm);
+        kn.textContent = nm + ' preset applied.';
+        drawKeys();
+      });
+      presetRow.appendChild(pb);
+    });
+    pKeys.appendChild(presetRow);
+
+    /* hold/toggle latches, one button per latchable verb: tap once and
+       the verb stays down until the next tap (focus/grab while one-handed). */
+    var latchRow = document.createElement('div');
+    latchRow.className = 'sett__row';
+    latchRow.id = 'settLatches';
+    var latchLbl = document.createElement('span');
+    latchLbl.className = 'sett__lbl';
+    latchLbl.textContent = 'hold / toggle';
+    var latchD = document.createElement('small');
+    latchD.textContent = 'toggle: one tap holds the verb until the next tap.';
+    latchLbl.appendChild(latchD);
+    var latchDots = document.createElement('span');
+    latchDots.className = 'sett__dots';
+    latchRow.appendChild(latchLbl);
+    latchRow.appendChild(latchDots);
+    pKeys.appendChild(latchRow);
+    drawLatches();
+
+    var bl = document.createElement('p');
+    bl.className = 'sett__note';
+    bl.id = 'settBacklog';
+    bl.textContent = 'recent text: nothing yet. lines you skip land here.';
+    pKeys.appendChild(bl);
 
     /* 3. Sound pane */
     var pSound = panes.sound;
@@ -1400,6 +1473,11 @@
       if (g && g._paint) g._paint();
     });
     paintDiff();
+    var bl2 = document.getElementById('settBacklog');
+    if (bl2 && NEU.talk && NEU.talk.backlog) {
+      var blines = NEU.talk.backlog();
+      bl2.textContent = blines.length ? 'recent text:\n' + blines.map(function (l) { return l.who + ': ' + l.text; }).join('\n') : 'recent text: nothing yet. lines you skip land here.';
+    }
     var dr = document.getElementById('settDiffRow');
     if (dr) {
       var seen = !!(NEU.save && (NEU.save.flagged('opt_seenTitle') || NEU.save.flagged('a1_seen')));

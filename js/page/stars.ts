@@ -130,6 +130,21 @@
     onSecret: null    // sans.js sets this: the reward for clicking the hidden star
   };
 
+  /* Keyboard twin for the secret: the star is a canvas cell, so the
+     pointer test below is unreachable by keys. This invisible button
+     sits on the same cell, is a Tab stop on the landing, and fires the
+     same secret through the same guard. */
+  var secretBtn = document.createElement('button');
+  secretBtn.type = 'button';
+  secretBtn.className = 'star-secret';
+  secretBtn.setAttribute('aria-label', 'a star that is not like the others');
+  secretBtn.hidden = true;
+  secretBtn.addEventListener('click', function () {
+    if (!secretReady || !NEU.stars.onSecret || document.body.classList.contains('is-playing') || NEU.activeMinigame) return;
+    NEU.stars.onSecret();
+  });
+  document.body.appendChild(secretBtn);
+
   /* canvas is pointer-events none, so a click on the star's cell reaches the page */
   addEventListener('click', function (e: any) {
     if (!secretReady || !NEU.stars.onSecret || document.body.classList.contains('is-playing') || NEU.activeMinigame || e.target.closest('a,button,input,textarea,select,label,[role="button"],#boot')) return;
@@ -180,6 +195,9 @@
     secretDocX = Math.round(r.left + (window.scrollX || window.pageXOffset || 0) - 17);
     secretDocY = Math.round(r.top + (window.scrollY || window.pageYOffset || 0) + 12);
     secretReady = true;
+    secretBtn.hidden = false;
+    secretBtn.style.left = (secretDocX - 13) + 'px';
+    secretBtn.style.top = (secretDocY - 13) + 'px';
     paint();
   }
 

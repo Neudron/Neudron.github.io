@@ -1083,7 +1083,7 @@ declare function spinnerMotion(e: any): void; // no definition in the repo: pre-
   function puppetTo(e, x, y) { if (!e.coll) e.coll = true; solidMoveTo(e, x, y); }
   var api = NEU.cel = {
     setCell: setCell, put: put, puppetTo: puppetTo,
-    start: start, step: step, DT: DT, snapshot: snapshot, restore: restore, setDuck: function (v) { setDuck(!!v); },
+    start: start, step: step, respawn: respawn, DT: DT, snapshot: snapshot, restore: restore, setDuck: function (v) { setDuck(!!v); },
     get player() { return p; }, get room() { return room; }, get level() { return L; }, get ents() { return ents; }, get map() { return M; },
     get grid() { return G; }, cellAt: cellAt, STATES: { NORMAL: NORMAL, CLIMB: CLIMB, DASH: DASH, SWIM: SWIM, DREAMDASH: DREAMDASH, INTROWALK: INTROWALK, TUNNEL: TUNNEL, CASSETTEFLY: CASSETTEFLY, BOOST: BOOST }
   };
