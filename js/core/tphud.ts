@@ -259,11 +259,73 @@
   /* the HUD scale the Scal fight uses (its quarter steps above 860 x 660), so the panel and the boss bar match it at every window size */
   function scale() { return NEU.scal && NEU.scal.scaleFor ? NEU.scal.scaleFor(window.innerWidth, window.innerHeight, window.devicePixelRatio || 1) : 1; }
   /* P0-42: hide ambient chrome below .tbox (CSS owns the list); PNG export reuses the largest live canvas. */
-  function setUIHidden(on) {
-    document.documentElement.classList.toggle('ui-hidden', !!on);
-    if (chip) chip.hidden = !on;
-    return !!on;
+  /* P2-8: hidden UI is photo mode - freeze sim+draw, bounded free-look
+     (arrows/WASD pan, +/- engine zoom, P PNG, Esc/chip exit). A dummy kernel
+     scene on top pauses every kernel scene (plat included); engine gates via
+     frozenNow + draw skip. Exit resets the kernel clock (last=0, the perf
+     visibilitychange pattern) so resume carries no dt debt. */
+  var photoFrozen = false, photoDirty = false, photoZoom = 1;
+  var PHOTO_ZOOMS = [1, 1.25, 1.5, 1.75, 2], PHOTO_PAN = 32;
+  function photoEng() { return (NEU.engine && NEU.engine.running && NEU.engine.api && NEU.engine.debug) ? NEU.engine : null; }
+  function photoPan(dx, dy) {
+    if (!photoFrozen) return false;
+    if (NEU.plat && NEU.plat.running && NEU.plat.running() && NEU.plat.panCam) return NEU.plat.panCam(dx, dy);
+    var E = photoEng(), d, v;
+    if (!E || !E.api.cam) return false;
+    d = E.debug; v = d.view;
+    E.api.cam.to(d.cam.x + v.w / 2 + dx, d.cam.y + (v.uh || v.h) / 2 + dy, 0);
+    photoDirty = true;
+    return true;
   }
+  function photoZoomStep(dir) {
+    if (!photoFrozen) return false;
+    var i = PHOTO_ZOOMS.indexOf(photoZoom);
+    i = Math.max(0, Math.min(PHOTO_ZOOMS.length - 1, (i < 0 ? 0 : i) + (dir > 0 ? 1 : -1)));
+    photoZoom = PHOTO_ZOOMS[i];
+    var E = photoEng();
+    if (E && E.api.cam && E.api.cam.zoom) E.api.cam.zoom(photoZoom, 0);
+    return true;
+  }
+  function setUIHidden(on) {
+    on = !!on;
+    document.documentElement.classList.toggle('ui-hidden', on);
+    if (chip) chip.hidden = !on;
+    if (on && !photoFrozen) {
+      photoFrozen = true; photoDirty = false; photoZoom = 1;
+      if (NEU.kernel) {
+        if (NEU.kernel.register && !(NEU.kernel.scenes && NEU.kernel.scenes.photoMode))
+          NEU.kernel.register('photoMode', { tick: function () {}, running: function () { return photoFrozen; } });
+        NEU.kernel.push('photoMode');
+      }
+      var E = photoEng();
+      if (E && E.api.cam) E.api.cam.hold();
+    } else if (!on && photoFrozen) {
+      photoFrozen = false; photoDirty = false; photoZoom = 1;
+      if (NEU.kernel) {
+        if (NEU.kernel.current && NEU.kernel.current() === 'photoMode') NEU.kernel.pop();
+        if (NEU.kernel.resetClock) NEU.kernel.resetClock();
+      }
+      var E2 = photoEng();
+      if (E2 && E2.api.cam) { if (E2.api.cam.zoom) E2.api.cam.zoom(1, 0); if (E2.api.cam.release) E2.api.cam.release(); }
+    }
+    return on;
+  }
+  window.addEventListener('keydown', function (e) {
+    if (!photoFrozen || e.type !== 'keydown') return;
+    var routed = (NEU.keys && NEU.keys.route) ? NEU.keys.route(e.key, {}) : { to: e.key, swallow: false };
+    if (routed.swallow && routed.to !== 'Escape') return;
+    var k = routed.to, handled = true;
+    if (k === 'Escape') setUIHidden(false);
+    else if (k === 'ArrowLeft' || k === 'a' || k === 'A') photoPan(-PHOTO_PAN, 0);
+    else if (k === 'ArrowRight' || k === 'd' || k === 'D') photoPan(PHOTO_PAN, 0);
+    else if (k === 'ArrowUp' || k === 'w' || k === 'W') photoPan(0, -PHOTO_PAN);
+    else if (k === 'ArrowDown' || k === 's' || k === 'S') photoPan(0, PHOTO_PAN);
+    else if (k === '+' || k === '=') photoZoomStep(1);
+    else if (k === '-' || k === '_') photoZoomStep(-1);
+    else if (k === 'p' || k === 'P') exportPNG();
+    else handled = false;
+    if (handled) { if (e.preventDefault) e.preventDefault(); if (e.stopPropagation) e.stopPropagation(); }
+  }, true);
   function exportPNG() {
     var best = null, bestArea = 0, nodes = document.querySelectorAll('canvas'), i, r, area;
     for (i = 0; i < nodes.length; i++) {
@@ -289,5 +351,12 @@
     });
     return true;
   }
-  NEU.tphud = { pick: pick, frame: frame, scale: scale, setUIHidden: setUIHidden, exportPNG: exportPNG };
+  NEU.tphud = {
+    pick: pick, frame: frame, scale: scale, setUIHidden: setUIHidden, exportPNG: exportPNG,
+    pan: photoPan, zoomStep: photoZoomStep,
+    get photoFrozen() { return photoFrozen; },
+    get photoDirty() { return photoDirty; },
+    set photoDirty(v) { photoDirty = !!v; },
+    get photoLook() { return { zoom: photoZoom }; }
+  };
 })();

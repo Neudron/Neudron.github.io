@@ -218,6 +218,44 @@ release();
 holdKey('ArrowUp', 80);
 ok('the photograph opens the garage', NEU.engine.room === 's0_sand' && NEU.save.flagged('photo') === true);
 
+console.log('\n4b. photo mode freeze + bounded look (P2-8)');
+{
+  b.w.eval(readSrc(path.join(ROOT, 'js/core/tphud.js'), 'utf8')); /* late: its own rAF loop must not compete with pumps above */
+  release();
+  const pAt = () => NEU.engine.api.player;
+  NEU.plat.open('d0');
+  const h0 = NEU.plat.hero().x, t0 = NEU.plat.time();
+  ok('photo mode enters frozen on the kernel top', NEU.tphud.setUIHidden(true) === true && NEU.tphud.photoFrozen === true && NEU.kernel.current() === 'photoMode');
+  b.pump(30);
+  ok('plat sim frozen in photo mode', NEU.plat.time() === t0 && NEU.plat.hero().x === h0);
+  NEU.tphud.pan(100000, 100000);
+  const camA = NEU.plat.cam(), lv = NEU.plat.level0(), vw = NEU.plat.view();
+  NEU.tphud.pan(100000, 100000);
+  const camB = NEU.plat.cam();
+  ok('plat look clamps at the level bound', camA.x === camB.x && camA.y === camB.y && camA.x <= Math.max(0, lv.w * 16 - vw.w) && camA.y <= Math.max(0, lv.h * 16 - vw.h));
+  NEU.plat.close();
+  NEU.tphud.setUIHidden(false);
+  ok('exit pops the photo scene', NEU.tphud.photoFrozen === false && NEU.kernel.current() !== 'photoMode');
+  const e0 = pAt();
+  NEU.tphud.setUIHidden(true);
+  b.w.dispatchEvent(new b.w.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+  b.pump(30);
+  ok('engine player frozen for look keys', pAt().x === e0.x && pAt().y === e0.y);
+  const ec0 = NEU.engine.debug.cam;
+  NEU.tphud.pan(100000, 100000); b.pump(2);
+  const ecA = NEU.engine.debug.cam;
+  NEU.tphud.pan(100000, 100000); b.pump(2);
+  const ecB = NEU.engine.debug.cam;
+  ok('engine look moved and clamps at the bound', (ecA.x !== ec0.x || ecA.y !== ec0.y) && ecA.x === ecB.x && ecA.y === ecB.y);
+  for (let i = 0; i < 9; i++) NEU.tphud.zoomStep(1);
+  ok('zoom clamps at max', NEU.tphud.photoLook.zoom === 2);
+  NEU.tphud.setUIHidden(false);
+  const e1 = pAt(); b.pump(2); const e2 = pAt();
+  ok('resume carries no dt debt', Math.abs(e2.x - e1.x) < 20 && Math.abs(e2.y - e1.y) < 20);
+  holdKey('ArrowRight', 6);
+  ok('game moves again after photo exit', pAt().x !== e2.x || pAt().y !== e2.y);
+}
+
 console.log('\n5. post-tenna leave + reload stays playable');
 {
   const MODULES_PAGE = [

@@ -1290,7 +1290,7 @@
      must not fire into the next room. */
   var blurFrozen = false;   /* window lost focus while visible: the world waits, like the pause menu */
   function frozenNow() {
-    var f = blurFrozen || !!(NEU.menu && NEU.menu.active) || !!(NEU.settings && NEU.settings.open_);
+    var f = blurFrozen || !!(NEU.menu && NEU.menu.active) || !!(NEU.settings && NEU.settings.open_) || !!(NEU.tphud && NEU.tphud.photoFrozen);
     if (f !== engFrozenWas) {
       engFrozenWas = f;
       engLogT('pause.frozen', f ? 'frozen blur=' + blurFrozen + ' menu=' + !!(NEU.menu && NEU.menu.active) + ' settings=' + !!(NEU.settings && NEU.settings.open_) : 'resumed');
@@ -1860,7 +1860,10 @@
     }
     /* the pace cap (perf.js): on a 240 Hz panel an uncapped draw burns
        four redraws of one 60 Hz step and misses the vsync budget. */
-    if (!NEU.perf || NEU.perf.paced(now)) { draw(now); }
+    /* P2-8 photo: frozen frame stays presented; only a pan (photoDirty) redraws. last already advanced each frozen frame and acc was cleared on entry, so resume takes one frame of dt. */
+    if (NEU.tphud && NEU.tphud.photoFrozen) {
+      if (NEU.tphud.photoDirty) { NEU.tphud.photoDirty = false; draw(now); }
+    } else if (!NEU.perf || NEU.perf.paced(now)) { draw(now); }
   }
 
   /* ── draw ─────────────────────────────────────────────────────── */

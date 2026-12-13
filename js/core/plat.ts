@@ -1572,6 +1572,7 @@
   function close() { closeInner(false); }
   function tick(dt) {
     if (!live || paused) return;
+    if (NEU.tphud && NEU.tphud.photoFrozen) return; /* P2-8: kernel dt still advances outside, accumulator untouched */
     /* dt arrives in ms (kernel rAF delta); convert to seconds before the 0.25 s clamp, or every frame adds 0.00025 s and the hero never moves */
     accumulator += Math.min(0.25, Math.max(0, dt) / 1000) * (current.slow ? current.slow() : 1);
     var n = 0;
@@ -1620,6 +1621,7 @@
   function onKey(e) {
     var k, down;
     if (!live || !onTop()) return;
+    if (NEU.tphud && NEU.tphud.photoFrozen) return; /* P2-8: look keys belong to photo mode, never arm the hero */
     k = routed(e);
     if (k == null) return;
     down = e.type === 'keydown';
@@ -1756,6 +1758,14 @@
     levelId: function () { return current ? current.id : ''; },
     get levels() { return levels; }, _kinds: kinds,
     cam: function () { return { x: camera.x, y: camera.y }; },
+    /* P2-8 photo look: hard-clamped to the level rect, draws one frozen frame */
+    panCam: function (dx, dy) {
+      if (!current || !live) return false;
+      var nx = clamp(camera.x + dx, 0, Math.max(0, current.w * TILE - view.w)), ny = clamp(camera.y + dy, 0, Math.max(0, current.h * TILE - view.h));
+      if (nx === camera.x && ny === camera.y) return false;
+      camera.x = nx; camera.y = ny; prevCamX = nx; prevCamY = ny; draw();
+      return true;
+    },
     /* the render alpha camera, hero and (dgn-foes) bodies share: prev step to this step */
     forgive: forgive,
     pose: heroPose, tint: tint, flashCol: flashCol, alpha: function () { return reduced || !ticked ? 1 : Math.min(1, accumulator / STEP); } };

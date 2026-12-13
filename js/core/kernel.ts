@@ -180,6 +180,8 @@
     legacy: legacy,
     start: start,
     stop: stop,
+    /* P2-8: drop the stale timestamp on photo exit (perf visibilitychange pattern) so resume dt is one frame, never the frozen span */
+    resetClock: function () { last = 0; },
     get rafId() { return rafId; },
     scenes: scenes
   };
