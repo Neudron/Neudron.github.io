@@ -6,6 +6,7 @@
 (function () {
   'use strict';
   var NEU = window.NEU = window.NEU || {};
+  function dbgLog(kind, msg) { if (NEU.debugger && NEU.debugger.log) NEU.debugger.log(kind, msg); }
   function dp(k) { return NEU.boss && NEU.boss.mul ? NEU.boss.mul(k) : 1; }
   var ATK: any = {};
   var A = null, phase = 1, index = 0, current = null, signature = false, pending = 0;
@@ -207,7 +208,8 @@
     current = { name: signature ? 'DesperationAttack' : CYCLES[phase][index], f: 0, p: {} };
   }
   function setPhase(n) {
-    phase = clamp(n | 0, 1, 3); index = 0; signature = false;
+    phase = clamp(n | 0, 1, 3); dbgLog('poltAtk.phase', 'phase=' + phase + ' palette=' + (phase === 3 ? 'RED' : 'ECTO') + ' attack=' + CYCLES[phase][0]);
+    index = 0; signature = false;
     current = { name: CYCLES[phase][0], f: 0, p: {} };
   }
   /* One record per verb: the data a reader (or a test) needs without
@@ -258,7 +260,7 @@
     /* deferred: the running volley finishes, then the new cycle leads.
        `now` cuts immediately. */
     phase: function (n, now) {
-      if (now || !current) setPhase(n); else pending = clamp(n | 0, 1, 3);
+      if (now || !current) setPhase(n); else { pending = clamp(n | 0, 1, 3); dbgLog('poltAtk.phase', 'pending=' + pending); }
     },
     /* true until the outgoing volley reaches its own duration: the phase
        gate must not swap cycles while an attack is still live. */
@@ -269,7 +271,7 @@
     timing: function () { return TIMING; },
     defs: defs,
     stateAt: stateAt,
-    signature: function () { start(phase, true); },
+    signature: function () { dbgLog('polt.signature', 'attack=DesperationAttack phase=' + phase); start(phase, true); },
     reset: function () { current = null; index = 0; signature = false; trans = null; pending = 0; },
     cycles: function () { return CYCLES; },
     /* Lead of every attack, in 60 Hz frames. The warn issues at

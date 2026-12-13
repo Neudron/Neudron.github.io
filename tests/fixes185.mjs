@@ -551,8 +551,17 @@ console.log('\n6. BOSS-FEEL P0: dash buffer, retry intro, death beat + offer, pa
       if (srcExists(p)) { try { w.eval(readSrc(p, 'utf8')); } catch (e) { console.log('  !! polt load ' + f + ': ' + e.message); } }
     }
     if (NEU.polt && NEU.polt.open) {
+      const dbgLog = [], dbgTr = [];
+      NEU.debugger = { log: (k, m) => dbgLog.push(k + ' ' + m), transition: (m) => dbgTr.push(String(m)) };
       NEU.polt.open();
       ok('polt open(): no phase pulse flash on entry (P0-52)', NEU.polt.state && NEU.polt.state.flashes === 0);
+      ok('polt debugger: open log (P0-52 no-pulse)', dbgLog.some(x => x.indexOf('polt.open') >= 0 && x.indexOf('P0-52') >= 0));
+      NEU.polt.cine = false;
+      NEU.polt.hurtBoss(400);
+      ok('polt debugger: phase log', dbgLog.some(x => x.indexOf('polt.phase') >= 0 && x.indexOf('phase=2') >= 0 && x.indexOf('palette=ECTO') >= 0 && x.indexOf('music=polt:2') >= 0));
+      ok('polt debugger: phase transition', dbgTr.some(x => x.indexOf('polt phase=2') >= 0));
+      NEU.polt.win();
+      ok('polt debugger: win log names flags only', dbgLog.some(x => x.indexOf('polt.win') >= 0 && x.indexOf('polt_dead') >= 0 && x.indexOf('tv_restored') >= 0));
     } else ok('polt open(): module loaded', false);
   } catch (e) { ok('polt open(): threw ' + e.message, false); }
 }
