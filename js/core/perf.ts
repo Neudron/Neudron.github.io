@@ -194,7 +194,7 @@
     el.textContent =
       'mean ' + Math.round(s.fps) + ' fps   ' +
       s.p50.toFixed(1) + ' / ' + s.p99.toFixed(1) + ' / ' + s.worst.toFixed(1) + ' ms' +
-      '   ' + scene();
+      '   ' + scene() + '   degrade ' + level;
   }
 
   function frame(now) {
@@ -236,6 +236,7 @@
            'ms · p95 ' + s.p95.toFixed(1) + 'ms · p99 ' + s.p99.toFixed(1) + 'ms · worst ' + s.worst.toFixed(1) +
            'ms · ' + s.n + ' frames · ' + scene() + ' · ' + s.verdict +
            ' (budget ' + TARGET.toFixed(1) + '/' + WARN.toFixed(1) + '/' + FAIL.toFixed(1) + ')' +
+           ' · degrade ' + level +
            (w.n ? ' · work p99 ' + w.p99.toFixed(1) + 'ms (target ' + WORK_TARGET + ')' : '');
   }
 
@@ -258,4 +259,6 @@
     _paint: paint,
     get el() { return el; }
   };
+  /* a player link can ask for the meter: ?fps=1 (P0-18); the Display row toggles it too */
+  try { if (new URLSearchParams(location.search).get('fps') === '1') start(); } catch (e) {}
 })();

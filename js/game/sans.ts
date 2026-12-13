@@ -760,7 +760,7 @@
         if (tmore) tmore.hidden = false;
         next.hold = setTimeout(next, xHeld ? 120 : TALK_IDLE);
       }
-    }, xHeld ? 8 : 42);
+    }, xHeld ? 8 : (NEU.settings && NEU.settings.textSlow ? 84 : 42));
   }
   function say(lines, who?, cue?) {
     clearTimeout(xHoldTimer); xHoldTimer = null; xHeld = false; xDown = false;
