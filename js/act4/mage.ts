@@ -4,6 +4,7 @@
 (function () {
   'use strict';
   var NEU = window.NEU = window.NEU || {};
+  function dbgLog(k,m){try{var D=NEU.debugger||(NEU.settings&&NEU.settings.debug);if(D&&D.log)D.log(k,m);}catch(e){}}
   var wrap = document.getElementById('mage');
   if (!wrap) {
     NEU.mage = { open: function () {}, close: function () {}, provoke: function () {}, buy: function () { return false; }, sell: function () { return false; } };
@@ -725,6 +726,7 @@
     if (warnEl) warnEl.hidden = true;
     if (api) api.active = true;
     NEU.activeMinigame = 'mage';
+    dbgLog('mage','open scene=mage');
     wrap.hidden = false;
     if (NEU.kernel) NEU.kernel.push('mage');
     mode = 'main';
@@ -743,6 +745,7 @@
   }
 
   function close() {
+    if (active) dbgLog('mage','close scene=mage');
     if (NEU.gfx) NEU.gfx.release('mage');
     active = false;
     seq = null;

@@ -22,6 +22,7 @@
   'use strict';
 
   var NEU = window.NEU = window.NEU || {};
+  function dbgLog(k,m){try{var D=NEU.debugger||(NEU.settings&&NEU.settings.debug);if(D&&D.log)D.log(k,m);}catch(e){}}
 
   var wrap = document.getElementById('bh');
   var cv: any   = document.getElementById('bhCanvas');
@@ -1298,8 +1299,10 @@
     document.body.classList.add('is-playing');
     if (NEU.quest) NEU.quest.lock(true);
     begin();
+    dbgLog('bullet','start scene=bullet endless='+(endless?1:0)+' variant='+(variant?1:0));
   }
   function close() {
+    if (running) dbgLog('bullet','end scene=bullet endless='+(endless?1:0)+' won='+(won?1:0));
     running = false;
     if (bulletLayer) { bulletLayer.destroy({ children: true, context: true }); bulletLayer = null; bulletLayerParent = null; }
     if (NEU.gfx) NEU.gfx.release('bullet');

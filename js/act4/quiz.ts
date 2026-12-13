@@ -45,6 +45,9 @@
 (function () {
   'use strict';
   var NEU = window.NEU = window.NEU || {};
+  function dbgLog(k,m){try{var D=NEU.debugger||(NEU.settings&&NEU.settings.debug);if(D&&D.log)D.log(k,m);}catch(e){}}
+  var timerInputSeen=false;
+  function qFirstInput(){if(!timerInputSeen){timerInputSeen=true;dbgLog('quiz','timer-started-on-first-input span='+span+' i='+i);}}
 
   var wrap = document.getElementById('quiz');
   if (!wrap) { NEU.quiz = { open: function () {} }; return; }
@@ -510,8 +513,13 @@
     stopTimers();
     stopPhase();
     clearFx();
-    deal = makeDeal(seedNext == null ? (urlSeed == null ? ((Math.random() * 4294967296) >>> 0) : urlSeed) : seedNext);
+    var seedSrc = seedNext != null ? 'dev' : (urlSeed != null ? 'url' : 'random');
+    var seedUsed = seedNext != null ? seedNext : (urlSeed != null ? urlSeed : ((Math.random() * 4294967296) >>> 0));
+    deal = makeDeal(seedUsed);
     seedNext = null;
+    var _cats={},_nc=0; for(var _di=0;_di<deal.length;_di++){if(!_cats[deal[_di][0]]){_cats[deal[_di][0]]=1;_nc++;}}
+    dbgLog('quiz','deal n='+deal.length+' cats='+_nc+' seedSrc='+seedSrc+' seed='+seedUsed);
+    timerInputSeen=false;
     i = 0; score = 0; locked = false; ended = false; leaving = false;
     dodged = false; shot = false;
     wrap.classList.remove('is-finale', 'is-off');
@@ -523,6 +531,7 @@
     board();
     roundBanner('ROUND 1: THE LEGEND OF TENNA');
     state = 'intro';
+    dbgLog('quiz','phase intro i='+i);
     host('');
     /* the set warms up like an old television, then he is on */
     if (!fast && !reduced) { wrap.classList.remove('is-on'); void wrap.offsetWidth; wrap.classList.add('is-on'); }
@@ -605,6 +614,7 @@
     if (NEU.kernel && NEU.kernel.current() === 'quiz') NEU.kernel.pop();
     run++;
     ended = false; leaving = false; state = 'idle';
+    dbgLog('quiz','phase idle i='+i);
     introOn = false;
     if (cv) cv.hidden = true;
     stopTimers();
@@ -652,6 +662,8 @@
     if (i >= deal.length && !shot) { shot = true; shootStart(8); return; }
     if (i >= deal.length) { finish(); return; }
     state = 'ask';
+    timerInputSeen=false;
+    if(i===0) dbgLog('quiz','phase ask i='+i);
     locked = false;
     var q = deal[i];
     if (elCat) elCat.textContent = q[0];
@@ -695,6 +707,7 @@
 
   function answer(n) {
     if (locked || state !== 'ask' || overlayOwns()) return;
+    qFirstInput();
     locked = true;
     state = 'reveal';
     clearInterval(tick); tick = null;
@@ -734,6 +747,7 @@
     stopTimers();
     stopPhase();
     ended = true; leaving = false; state = 'finale';
+    dbgLog('quiz','phase finale i='+i+' score='+score);
     roundBanner('');
     runRank = rankFor(score); bestRank = runRank;
     if (NEU.save) {
@@ -853,6 +867,7 @@
   function off() {
     if (!open_ || state === 'off') return;
     state = 'off';
+    dbgLog('quiz','phase off i='+i);
     pose('bow', 'off');
     if (NEU.sfx && NEU.sfx.whoosh) NEU.sfx.whoosh();
     wrap.classList.add('is-off');
@@ -986,6 +1001,7 @@
   function dodgeStart(duration) {
     if (!cv || !cx || fast) { dodgeDone(); return; }
     state = 'dodge';
+    dbgLog('quiz','phase dodge i='+i);
     soul = { x: 240, y: 210 }; dodgeTime = duration; dodgeHits = 0; fires = [];
     roundLen = duration; hurt = 0;
     mini(true);
@@ -1150,6 +1166,7 @@
     stopPhase();
     if (!open_) return;
     state = 'intro';
+    dbgLog('quiz','phase intro i='+i);
     if (elQ) elQ.textContent = '';
     roundBanner('ROUND 2: THE ONE I SAID WAS LAST');
     host((dodgeHits ? 'OUCH! ' + dodgeHits + (dodgeHits === 1 ? ' hit. ' : ' hits. ') : 'NOT A SCRATCH! ') +
@@ -1170,6 +1187,7 @@
   function shootStart(duration) {
     if (!cv || !cx || fast) { shootDone(); return; }
     state = 'shoot';
+    dbgLog('quiz','phase shoot i='+i);
     shootTime = duration; shootHits = 0; shootMisses = 0; targets = [];
     crosshair = { x: 240, y: 120 };
     roundLen = duration; pops = [];
@@ -1249,6 +1267,7 @@
     stopPhase();
     if (!open_) return;
     state = 'round3';
+    dbgLog('quiz','phase round3 i='+i);
     if (elQ) elQ.textContent = '';
     roundBanner('');
     /* Faux Round 3: Tenna tries to start a third round, the act breaks. */
@@ -1286,6 +1305,7 @@
     if (!os.length || locked) return false;
     var at = os.indexOf(document.activeElement);
     if (ARROWS[e.key]) {
+      qFirstInput();
       var step = (e.key === 'ArrowLeft' || e.key === 'ArrowUp') ? -1 : 1;
       var to = at < 0 ? 0 : (at + step + os.length) % os.length;
       os[to].focus();

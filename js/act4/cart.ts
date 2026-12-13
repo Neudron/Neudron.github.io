@@ -3,6 +3,7 @@
 (function () {
   'use strict';
   var NEU = window.NEU = window.NEU || {};
+  function dbgLog(k,m){try{var D=NEU.debugger||(NEU.settings&&NEU.settings.debug);if(D&&D.log)D.log(k,m);}catch(e){}}
   var STEP = 1 / 60, RIDE = 4500, MID = 2250, HOLE = 48, HIT = 18, TELE = 30, AIR = 36, RAIL = 27;
   var GAP_LEAD = 48; /* 0.8 s floor: gaps must be painted before impact at full speed */
   var EV = [], CLEAR, overlay, canvas, ctx;
@@ -632,11 +633,13 @@
     NEU.activeMinigame = 'cart';
     document.body.classList.add('is-playing');
     if (NEU.kernel) NEU.kernel.push('cart');
+    dbgLog('cart','open scene=cart');
     draw();
     return true;
   }
   function close() {
     if (!live && (!overlay || overlay.hidden)) return;
+    if (live) dbgLog('cart','close scene=cart phase='+phase);
     live = false;
     if (NEU.gfx) NEU.gfx.release('cart');
     if (overlay) overlay.hidden = true;

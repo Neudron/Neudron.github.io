@@ -47,6 +47,8 @@ w.HTMLCanvasElement.prototype.getContext = function () {
 const gfx = installGfxStub(w);
 gfx.pixi.Container.prototype.setMask = function ({ mask }) { this.mask = mask; };
 w.eval(readSrc(path.join(ROOT, 'js', 'game', 'dark.js'), 'utf8'));
+const dbgLogs=[];
+w.NEU.debugger={log:(k,m)=>dbgLogs.push(k+' '+m)};
 w.NEU.dark.open({ endless: false });
 for (let i = 0; i < 30 && queued; i++) {
   const f = queued; queued = null;
@@ -58,6 +60,9 @@ ok('dark run produced frames', frames.length >= 10);
 ok('dark scene is presented every frame', gfx._trace.presents.filter(n => n === 'dark').length >= 10);
 ok('each frame replaces previous scene children', frames.slice(1).every((frame, i) => frames[i].children.every(child => child.destroyed) && frame.children.length > 0));
 ok('the torch mask texture is reused', gfx._trace.textures.length > 0 && frames.at(-1).textures === frames.at(-2).textures);
+w.NEU.dark.close();
+ok('guarded debugger captured dark start scene=dark', dbgLogs.some(l=>l.startsWith('dark ')&&l.includes('start scene=dark')));
+ok('guarded debugger captured dark end scene=dark', dbgLogs.some(l=>l.startsWith('dark ')&&l.includes('end scene=dark')));
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
