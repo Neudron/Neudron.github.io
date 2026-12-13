@@ -15,7 +15,7 @@
 
   var NEU = window.NEU = window.NEU || {};
 
-  var DEFS = ['w', 'a', 's', 'd', 'z', 'x', 'Shift', 'c', 'r', 'i', 'Tab', 'm', 'e'];
+  var DEFS = ['w', 'a', 's', 'd', 'z', 'x', 'Shift', 'c', 'r', 'i', 'Tab', 'm', 'e', 'v'];
   var RESERVED = ['Escape', 'Enter', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
                   'Control', 'Alt', 'AltGraph', 'Meta', 'OS', 'CapsLock', 'Dead',
                   'Unidentified', 'Process', 'ContextMenu'];
@@ -128,7 +128,8 @@
       bound('w', 'move up'), bound('a', 'move left'), bound('s', 'move down'), bound('d', 'move right'),
       bound('z', 'confirm · strike'),
       bound('x', 'cancel · skip text · dash'),
-      bound('Shift', 'focus'),
+      bound('Shift', 'focus · sprint (walk)'),
+      bound('v', 'slow walk toggle'),
       bound('c', 'fight menu'),
       bound('r', 'reset / respawn'),
       bound('i', 'items'),

@@ -270,7 +270,7 @@ console.log('\n4e3. keybind rows always labelled; Tab free only in landing scrol
   const byDef = {};
   rows.forEach(r => { if (r.def) byDef[r.def] = r.label; });
   ok('focus / fight menu / reset room / items rows name their verb',
-     byDef.Shift === 'focus' && byDef.c === 'fight menu' && byDef.r === 'reset / respawn' && byDef.i === 'items');
+     byDef.Shift === 'focus · sprint (walk)' && byDef.c === 'fight menu' && byDef.r === 'reset / respawn' && byDef.i === 'items' && byDef.v === 'slow walk toggle');
   ok('the answer row names its verb', rows.some(r => r.fixed && r.label === 'answer'));
 
   const tabPrevented = (win) => {

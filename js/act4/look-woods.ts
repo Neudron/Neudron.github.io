@@ -999,6 +999,17 @@
         mg.globalAlpha = 0.05; blob(MR, px, cy, rx, ry, '#BFD3FF');
         mg.globalAlpha = 0.05; blob(MR, px, cy, (rx * 0.6) | 0, Math.max(1, ry - 1), '#BFD3FF');
       }
+      /* vertical falloff: feather the strip's top and bottom edges so the
+         16px band never reads as a hard bar */
+      if (mg) {
+        var mfg = mg.createLinearGradient(0, 0, 0, 16);
+        mfg.addColorStop(0, 'rgba(0,0,0,1)'); mfg.addColorStop(0.35, 'rgba(0,0,0,0)');
+        mfg.addColorStop(0.65, 'rgba(0,0,0,0)'); mfg.addColorStop(1, 'rgba(0,0,0,1)');
+        mg.globalAlpha = 1;
+        mg.globalCompositeOperation = 'destination-out';
+        mg.fillStyle = mfg; mg.fillRect(0, 0, mw, 16);
+        mg.globalCompositeOperation = 'source-over';
+      }
       c.mist = mc;
       var rows = room.mist || [];
       for (var ri = 0; ri < rows.length; ri++) {

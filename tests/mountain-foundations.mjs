@@ -63,7 +63,7 @@ check('three original, tall, explicitly provisional prototype levels are authore
     const def = p.levels['mtest_' + difficulty];
     assert.ok(def, difficulty + ' exists');
     assert.ok(def.h > 18 && def.w >= 24, 'tall geometry');
-    assert.equal(def.cameraMode, 'mountain');
+    assert.equal(def.cameraMode, 'static'); /* challenge screens: static camera (C16/P1-38) */
     assert.equal(def.chunked, true);
     assert.equal(def.testing.status, 'simulated-route-passed');
     assert.ok(def.entities.some(e => e.t === 'exit'));
@@ -79,6 +79,27 @@ check('camera stays finite and tracks tall room with no crash', () => {
   assert.ok(Number.isFinite(before.x) && Number.isFinite(before.y));
   assert.ok(Number.isFinite(after.x) && Number.isFinite(after.y));
   assert.ok(after.y >= 0 && after.y <= p.level0().h * 16);
+});
+check('challenge screens use a static camera (hard cuts only, C16/P1-38)', () => {
+  assert.ok(neu.mountain.openPrototype('easy'));
+  const room = p.level0();
+  assert.equal(room.cameraMode, 'static');
+  const cam0 = p.cam();
+  assert.ok(Number.isFinite(cam0.x) && Number.isFinite(cam0.y));
+  for (let n = 0; n < 10; n++) p.step(1 / 60, 'right');
+  assert.deepEqual(p.cam(), cam0, 'no follow/easing while the hero stays on the framed screen');
+  /* leaving the framed screen cuts the view in one step */
+  assert.ok(neu.mountain.openPrototype('hard'));
+  const tall = p.cam();
+  p.hero().y = 40; p.hero().vy = 0;
+  p.step(1 / 60, '');
+  assert.notDeepEqual(p.cam(), tall, 'hero outside the framed screen cuts the camera');
+  /* traversal levels keep the follow camera */
+  assert.ok(p.open('m0'));
+  const trav = p.cam();
+  p.hero().x += 400;
+  p.step(1 / 60, '');
+  assert.notEqual(p.cam().x, trav.x, 'legacy traversal level still follows');
 });
 check('restart restores moved blocks, consumed refills and broken tiles', () => {
   assert.ok(neu.mountain.openPrototype('hard'));

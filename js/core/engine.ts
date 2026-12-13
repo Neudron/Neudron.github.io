@@ -138,6 +138,9 @@
   var sitting = null;                  // { ent, x, y } — seated on a seat entity until a move key
   var cine = false;                    // a scripted walk owns the stick (api.drive)
   var paceV = 0, paceA = 0;            // api.pace: the scripted walk's top speed and acceleration (0 = the usual)
+  var sprintHeld = false;              // walk pace verbs: Shift held = sprint 1.6x, opt_slowWalk = slow walk 0.5x
+  function slowWalkOn() { return !!(NEU.save && NEU.save.flagged && NEU.save.flagged('opt_slowWalk')); }
+  function paceMul() { return sprintHeld ? 1.6 : (slowWalkOn() ? 0.5 : 1); }
   var ents = [];                       // live copy of room.entities
   var images = {};
   var layers = {};                     // baked static layer per room id (small rooms)
@@ -1793,7 +1796,7 @@
 
     if (ix || iy) {
       var len = Math.sqrt(ix * ix + iy * iy);
-      var top = cine && paceV ? paceV : SPEED, acc = cine && paceA ? paceA : ACCEL;   /* a scripted walk may set its own pace */
+      var top = cine && paceV ? paceV : SPEED * paceMul(), acc = cine && paceA ? paceA : ACCEL * paceMul();   /* scripted pace wins; else sprint/slow-walk verbs */
       /* accelerate along the input vector: a diagonal ramps at the same rate as a straight */
       var a = len > 1 ? acc * dt / len : acc * dt;
       vx = approach(vx, ix / len * top, a);
@@ -2212,12 +2215,22 @@
       var fd = DIRV[face];
       var fb = fd && entHere(Math.floor(px / TILE) + fd[0], Math.floor((py - 1) / TILE) + fd[1], 'block');
       if (fb && fb.push) { tryPush(); return; }
+      /* Sit first when standing at a seat's front cell: city benches and
+         the home bed (flagged seat) seat the player via api.sit. */
+      if (sitting) { API.sit(sitting.ent); return; }
+      var seat = nearest(function (e) { return !e.run && (e.seat || (e.t === 'cityprop' && e.v === 'bench')); });
+      if (seat) {
+        var pcx = Math.floor(px / TILE), pcy = Math.floor((py - 1) / TILE);
+        if (pcx === seat.x && pcy === seat.y + 1) { API.sit(seat); return; }
+      }
       /* Interact first, push second. A block you are standing next to
          is almost never what you meant when there is an npc in reach. */
       var n = nearest(interactive);
       if (n) fire(n); else tryPush();
       return;
     }
+    if (e.key === 'Shift') sprintHeld = true;
+    if (e.key === 'v' || e.key === 'V') { e.preventDefault(); if (!e.repeat && NEU.save && NEU.save.flag) NEU.save.flag('opt_slowWalk', slowWalkOn() ? 0 : 1); return; }
     if (e.key === 'r' || e.key === 'R') {
       e.preventDefault();
       if (frozenNow() || (NEU.inv && NEU.inv.isOpen && NEU.inv.isOpen())) return;
@@ -2240,11 +2253,12 @@
   addEventListener('keyup', function (e) {
     if (!running) return;
     var kn = keyName(e);
+    if (e.key === 'Shift') sprintHeld = false;
     if (physical && kn) { delete physical.heldKeys[kn]; e.preventDefault(); return; }
     if (kn) keys[kn] = false;
   });
   /* Alt-tab away with a key held and the keyup never arrives. */
-  addEventListener('blur', function () { blurFrozen = true; engLogT('pause.frozen', 'frozen blur=true room=' + (room && room.id)); keys = {}; if (physical) physical.heldKeys = {}; });
+  addEventListener('blur', function () { blurFrozen = true; sprintHeld = false; engLogT('pause.frozen', 'frozen blur=true room=' + (room && room.id)); keys = {}; if (physical) physical.heldKeys = {}; });
   addEventListener('focus', function () { blurFrozen = false; engLogT('pause.frozen', 'resumed via focus room=' + (room && room.id)); });
   addEventListener('keydown', function () { blurFrozen = false; });   /* input proves the player is back, focus event or not */
   document.addEventListener('visibilitychange', function () {
@@ -2653,7 +2667,7 @@
       return { scale: S, cam: { x: camX, y: camY }, focus: { x: camFocusX, y: camFocusY }, camLead: { x: camLeadX, y: camLeadY }, vel: { x: vx, y: vy },
                baked: !!(room && (chunked || layers[room.id])), fade: fade, iris: fadeSpan, transition: transitionCategory, prompt: promptFor,
                lights: (room && look()) ? lightsFor(0, camX, camY, view()).list.length : 0,
-               cine: cine, seat: sitting ? { x: sitting.x, y: sitting.y } : null,
+               cine: cine, pace: { sprint: sprintHeld, slow: slowWalkOn(), mul: paceMul() }, seat: sitting ? { x: sitting.x, y: sitting.y } : null,
                cat: cat ? { x: cat.x, y: cat.y, face: cat.face, moving: cat.moving, walked: cat.walked, trail: catTrail.length } : null,
                view: view(), timers: timers.length, sys: SYS,
                spawnOk: function (id: any, spawn: any) { var t = resolve(id, spawn); return !!(t && rooms[t.id] && rooms[t.id].spawns && rooms[t.id].spawns[t.spawn]); } };

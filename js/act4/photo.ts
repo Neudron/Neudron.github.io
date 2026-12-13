@@ -1,6 +1,6 @@
 /* photo.js — the photograph from the desk compartment.
    Kernel scene "photo". Five places, one crossed out in red.
-   The cross changes on every open and on visibilitychange. */
+   The cross is rolled once per save and stays put; z/e enlarges it. */
 (function () {
   'use strict';
   var NEU = window.NEU = window.NEU || {};
@@ -21,7 +21,7 @@
     'dad kept the door. none of them say who crossed the name out.'
   ];
   var overlay, canvas, ctx, mark, live = false, reduced = false;
-  var crossed = 0, drift = 0, look = 0, tick = 0;
+  var crossed = 0, drift = 0, look = 0, tick = 0, big = false, crossRolled = false;
   var art = null;
 
   function motion() {
@@ -47,7 +47,7 @@
   function state() {
     var off = offsets();
     return {
-      open: live, places: names(), panels: panels(), crossed: PLACES[crossed].name,
+      open: live, places: names(), panels: panels(), crossed: PLACES[crossed].name, big: big,
       lines: HINTS.slice(), drift: reduced ? 0 : drift, far: off.far, near: off.near,
       sky: '#1A2840', ground: '#3A2E24', red: RED
     };
@@ -57,10 +57,14 @@
     if (overlay) overlay.setAttribute('data-crossed', name);
     if (mark) mark.textContent = name;
   }
-  function roll() {
-    var n = (Math.random() * PLACES.length) | 0;
-    if (n === crossed) n = (n + 1) % PLACES.length;
-    crossed = n;
+  function stableCross() {
+    var v = NEU.save && NEU.save.flag ? NEU.save.flag('photo_cross') : undefined;
+    if (typeof v === 'number' && v >= 0 && v < PLACES.length) crossed = v | 0;
+    else if (!crossRolled) {
+      crossed = (Math.random() * PLACES.length) | 0;
+      if (NEU.save && NEU.save.flag) NEU.save.flag('photo_cross', crossed);
+    }
+    crossRolled = true;
     showMark();
   }
   function rr(g, x, y, w, h, c) { g.fillStyle = c; g.fillRect(x, y, w, h); }
@@ -269,6 +273,22 @@
     if (selected) sprite('cross-' + wob, selected.x, selected.y, function () {
       return bake(62, 60, function (g) { cross(g, 0, 0, wob); });
     });
+    if (big && selected) {
+      var bigTex = gfx.texture('photo/big-' + selected.id, function () { return bake(62, 80, function (g) {
+        g.translate(-selected.x, 2 - selected.y); drawPolaroid(g, selected, crossed);
+      }); });
+      bigTex.source.scaleMode = 'nearest';
+      var bigItem = new gfx.pixi.Sprite(bigTex);
+      bigItem.scale.set(2);
+      bigItem.position.set(W / 2 - 62, 10);
+      root.addChild(bigItem);
+      var bigCross = gfx.texture('photo/bigcross-' + wob, function () { return bake(62, 60, function (g) { cross(g, 0, 0, wob); }); });
+      bigCross.source.scaleMode = 'nearest';
+      var bigCrossItem = new gfx.pixi.Sprite(bigCross);
+      bigCrossItem.scale.set(2);
+      bigCrossItem.position.set(W / 2 - 62, 10);
+      root.addChild(bigCrossItem);
+    }
     showMark();
     gfx.present('photo', canvas);
   }
@@ -313,7 +333,8 @@
     live = true;
     look = 0;
     tick = 0;
-    roll();
+    big = false;
+    stableCross();
     if (overlay) overlay.hidden = false;
     NEU.activeMinigame = 'photo';
     if (NEU.kernel) NEU.kernel.push('photo');
@@ -329,6 +350,7 @@
     if (NEU.gfx) NEU.gfx.release('photo');
     live = false;
     look = 0;
+    big = false;
     if (overlay) overlay.hidden = true;
     if (NEU.activeMinigame === 'photo') NEU.activeMinigame = null;
     if (NEU.kernel && NEU.kernel.current() === 'photo') NEU.kernel.pop();
@@ -359,6 +381,7 @@
   function step(dt, key) {
     if (!live) return state();
     if (key === 'close') { close(); return state(); }
+    if (key === 'enlarge') { big = !big; draw(); return state(); }
     if (key === 'left') look -= 4;
     else if (key === 'right') look += 4;
     if (look < -16) look = -16;
@@ -383,6 +406,9 @@
       look -= 4;
       if (look < -16) look = -16;
       draw();
+    } else if (k === 'z' || k === 'Z' || k === 'e' || k === 'E' || k === 'Enter') {
+      big = !big;
+      draw();
     } else if (k === 'd' || k === 'D' || k === 'ArrowRight') {
       look += 4;
       if (look > 16) look = 16;
@@ -402,7 +428,7 @@
   }
   window.addEventListener('keydown', onKey);
   document.addEventListener('visibilitychange', function () {
-    roll();
+    stableCross(); /* tab switches never re-roll the cross */
     if (live) draw();
   });
   window.addEventListener('resize', function () { if (live) fitScale(); });

@@ -889,6 +889,20 @@
     gr.addColorStop(0.89, 'rgba(0,0,0,' + (qa * 0.14) + ')');
     gr.addColorStop(1, 'rgba(0,0,0,0)');
     c.fillStyle = gr; c.fillRect(0, 0, D, D);
+    /* dither the three band edges (4 steps kept): checker holes along each
+       boundary radius break the hard rings into pixel steps. */
+    c.globalCompositeOperation = 'destination-out';
+    var bands = [0.425, 0.665, 0.885], bi, br, steps, si, aa;
+    for (bi = 0; bi < bands.length; bi++) {
+      br = qr * bands[bi];
+      steps = Math.max(8, Math.floor(2 * Math.PI * br * 2));
+      for (si = 0; si < steps; si += 2) {
+        aa = si / steps * Math.PI * 2;
+        c.fillRect(Math.round(D / 2 + Math.cos(aa) * br), Math.round(D / 2 + Math.sin(aa) * br), 1, 1);
+        c.fillRect(Math.round(D / 2 + Math.cos(aa) * (br + 1)), Math.round(D / 2 + Math.sin(aa) * (br + 1)), 1, 1);
+      }
+    }
+    c.globalCompositeOperation = 'source-over';
     cutCount++;
     return (cutSprites[key] = { cv: cv, D: D, qr: qr });
   }

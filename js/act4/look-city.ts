@@ -398,6 +398,15 @@
     P(556, 24, 120, 2, '#3A2A3E'); P(612, 30, 8, 2, '#FFD890');
     for (i = 0; i < 8; i++) P(568 + i * 15, 40, 8, 3, '#2A221E');
 
+    /* transition columns at the street/dealers seam (x 396-436): stepped
+       facade tops and brick tones step SOOT -> SLATE instead of one hard
+       vertical cliff at x=416. Paint only; prop dy seating untouched. */
+    bricks(P, 396, -26, 10, 74, SOOT, 97); cornice(P, 396, -26, 10, '#2A2836', '#3E3C4E', '#0A0C14');
+    bricks(P, 406, -20, 10, 68, '#282636', 98); cornice(P, 406, -20, 10, '#2C2C3E', '#424257', '#0A0C14');
+    bricks(P, 416, -14, 10, 62, '#2A3044', 99); cornice(P, 416, -14, 10, '#2E344A', '#46506A', '#0A0C14');
+    bricks(P, 426, -8, 10, 56, SLATE, 100); cornice(P, 426, -8, 10, '#2C3448', '#46506A', '#0A0C14');
+    P(395, -26, 1, 74, '#141320'); P(435, -8, 1, 56, '#141320');
+
     /* ── north facades: the cafe (x 832-1120) and the roof court ── */
     bricks(P, 832, -10, 144, 58, SOOT, 73);
     cornice(P, 832, -10, 144, '#24232F', '#3A384A', '#08080C');

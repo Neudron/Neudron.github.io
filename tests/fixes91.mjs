@@ -166,9 +166,9 @@ console.log('\n10. the panel hides verbs until the player meets them');
   const { NEU } = boot();
   const n0 = NEU.keys.rows().length;
   const shift = () => NEU.keys.rows().find(r => r.def === 'Shift');
-  ok('Shift reads focus before the fight (P0-10)', shift().label === 'focus');
+  ok('Shift reads focus · sprint (walk) before the fight (P0-10)', shift().label === 'focus · sprint (walk)');
   NEU.save.flag('keys_fight', 1);
-  ok('Shift reads focus after the fight', shift().label === 'focus');
+  ok('Shift reads focus · sprint (walk) after the fight', shift().label === 'focus · sprint (walk)');
   ok('row count is constant', NEU.keys.rows().length === n0);
 }
 
@@ -195,7 +195,7 @@ console.log('\n12. settings panel draws one key button per rebindable row');
   const panel = w.document.querySelector('.sett');
   ok('panel opened', panel && panel.hidden === false);
   const btns = w.document.querySelectorAll('.sett__key');
-  ok('one .sett__key per rebindable row (12)', btns.length === 12);
+  ok('one .sett__key per rebindable row (13)', btns.length === 13);
   ok('controls section has a reset button', !!w.document.getElementById('settKeysReset'));
   btns[4].click();
   w.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
