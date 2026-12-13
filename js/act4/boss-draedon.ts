@@ -12,7 +12,8 @@
   var ident = function (n) { return n; };
   var B = NEU.boss || { open: function (n) { return n; }, close: function () {},
     hp: ident, playerHp: ident, hit: ident, iframes: ident, gap: ident, tele: ident,
-    healCd: ident, heals: function () { return true; } };
+    healCd: ident, heals: function () { return true; }, dbg: function () {}, dbgT: function () {} };
+  var dbg = B.dbg || function () {}, dbgT = B.dbgT || function () {};
   var wrap = document.getElementById('draedon');
   if (!wrap) {
     NEU.draedon = { open: function () {}, state: {} };
@@ -151,11 +152,14 @@
   function beginSig() {
     sig = true;
     begin('PissedLaser');
+    dbg('draedon', 'signature laser');
   }
   function beginNuke() {
     hp = 0;
     phase = 3;
     mode = 'nuke';
+    dbg('draedon', 'phase 3 nuke');
+    dbgT('draedon-nuke');
     count = 3;
     countT = 0;
     haze = 0;
@@ -187,9 +191,12 @@
     if (blocked) {
       mode = 'fall';
       soulY = F.y;
+      dbg('draedon', 'nuke blocked');
       return;
     }
     if (NEU.save) NEU.save.flag('draedon_won', 0);
+    dbg('boss', 'draedon lose (nuke, draedon_won cleared)');
+    dbgT('draedon-lose');
     resetFight();
   }
   function wake() {
@@ -197,6 +204,8 @@
     mode = 'wake';
     soulY = bodyY;
     if (NEU.save) NEU.save.flag('draedon_won', 1);
+    dbg('boss', 'draedon win (draedon_won set)');
+    dbgT('draedon-win');
     /* Wake in the village (s1_gate) so the lockdown chase can start:
        chase.js only ticks in `s` rooms and its figure waits in s11_elder. */
     state.room = 's1_gate';
@@ -262,6 +271,7 @@
     hp -= n;
     if (hp / MAX <= 0.5 && phase < 2) {
       phase = 2;
+      dbg('draedon', 'phase 2');
       paintPhase();
       if (!sig) startCycle();
     }
@@ -273,7 +283,7 @@
     iframe = Math.round(B.iframes(60));
     playerHp -= n || 1;
     if (NEU.juice) NEU.juice.hit('medium');
-    if (playerHp <= 0) resetFight();
+    if (playerHp <= 0) { dbg('boss', 'draedon lose'); dbgT('draedon-lose'); resetFight(); }
     else publish();                              /* mirror Exo: host HP is read live */
   }
   function onLine(s) {
@@ -616,6 +626,7 @@
   }
   function open() {
     B.open('draedon');
+    dbg('boss', 'draedon enter');
     wrap.hidden = false;
     layout();
     resetFight();
@@ -627,6 +638,7 @@
   }
   function close() {
     B.close('draedon');
+    dbg('boss', 'draedon exit');
     if (NEU.kernel && NEU.kernel.current() === 'draedon') NEU.kernel.pop();
     if (NEU.gfx) NEU.gfx.release('draedon');
     clearPixi();

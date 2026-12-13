@@ -13,7 +13,8 @@
   var ident = function (n) { return n; };
   var B = NEU.boss || { open: function (n) { return n; }, close: function () {},
     hp: ident, playerHp: ident, hit: ident, healCd: ident,
-    heals: function () { return true; } };
+    heals: function () { return true; }, dbg: function () {}, dbgT: function () {} };
+  var dbg = B.dbg || function () {}, dbgT = B.dbgT || function () {};
   var wrap = document.getElementById('exo');
   if (!wrap) { NEU.exo = { open: function () {}, state: {} }; return; }
   var cv: any = document.getElementById('exoCanvas');
@@ -119,6 +120,7 @@
   function syncPhase() {
     var p = compute(), changed = p !== phase;
     phase = p;
+    if (changed) dbg('exo', 'phase ' + p);
     if (changed && NEU.thanatosAtk && mechs.thanatos.alive) NEU.thanatosAtk.phase(p >= 6 ? 6 : 1);
     if (NEU.music && NEU.music.bossPhase && musicPhase !== phase) {
       NEU.music.bossPhase('exo', phase);
@@ -156,6 +158,7 @@
       mechs[compId].hp = MAX;
       named = '* ' + LABEL[compId] + ' joins.';
       caption(named);
+      dbg('exo', 'summon ' + compId + ' at phase ' + phase);
     }
     comp = mechs[compId];
     /* ThanatosHeadBehaviorOverride.cs:210-215 */
@@ -163,6 +166,7 @@
       finSummoned = true;
       mechs[finId].alive = true;
       mechs[finId].hp = MAX;
+      dbg('exo', 'summon ' + finId + ' at phase ' + phase);
     }
   }
   function publish() {
@@ -205,6 +209,8 @@
     mode = 'won';
     /* Practice (chain already cleared): no re-stamp, no Draedon hijack. */
     if (!practice && NEU.save) NEU.save.flag('exo_won', 1);
+    dbg('boss', practice ? 'exo win (practice)' : 'exo win (exo_won set)');
+    dbgT('exo-win');
     if (NEU.talk) NEU.talk([practice ? '* Practice clear. Nothing is stamped.' : '* The last vent closes.'], 'narr');
     if (NEU.music && NEU.music.bossPhase) NEU.music.bossPhase('exo', -1);
     musicPhase = -1;
@@ -269,7 +275,7 @@
     playerHp -= n || 1;
     if (NEU.juice) NEU.juice.hit('medium');
     /* A loss restarts the fight. The hour in the save stays. */
-    if (playerHp <= 0) resetFight();
+    if (playerHp <= 0) { dbg('boss', 'exo lose'); dbgT('exo-lose'); resetFight(); }
     else publish();
   }
   function targets() {
@@ -534,6 +540,7 @@
     initialId = id;
     compId = ORDER[(at + 1) % 3];
     finId = ORDER[(at + 2) % 3];
+    dbg('exo', 'chain ' + initialId + ' > ' + compId + ' > ' + finId);
     sel = at;
     paintSel();
     chooseHint(false);
@@ -586,6 +593,7 @@
   function open() {
     practice = !!(NEU.save && NEU.save.flagged && NEU.save.flagged('exo_won'));
     B.open('exo');
+    dbg('boss', 'exo open' + (practice ? ' practice' : ''));
     wrap.hidden = false;
     mode = 'select';
     held = {};
@@ -605,6 +613,7 @@
   }
   function close() {
     B.close('exo');
+    dbg('boss', 'exo close');
     mode = 'select';
     if (NEU.kernel && NEU.kernel.current() === 'exo') NEU.kernel.pop();
     if (NEU.gfx) NEU.gfx.release('exo');
