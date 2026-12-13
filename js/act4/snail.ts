@@ -56,7 +56,9 @@
   function arrive(id) {
     var s = stopById(id);
     if (!s || !NEU.save) return;
-    if (!NEU.save.flagged(s.flag)) NEU.save.flag(s.flag, 1);
+    var fresh = !NEU.save.flagged(s.flag);
+    if (fresh) NEU.save.flag(s.flag, 1);
+    if (fresh && NEU.settings && NEU.settings.debug) NEU.settings.debug.log('snail', 'stop opened ' + s.id + ' (' + s.name + ')');
     from = s;
   }
   function fillList() {
@@ -292,6 +294,7 @@
   }
   function beginRide(stop) {
     var i;
+    if (NEU.settings && NEU.settings.debug) NEU.settings.debug.log('snail', 'ride ' + (from ? from.id : '-') + ' -> ' + stop.id);
     dest = stop;
     phase = 'ride';
     prog = 0;

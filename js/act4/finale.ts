@@ -40,6 +40,7 @@
     if (granted) return;
     granted = true;
     still = true;
+    if (NEU.settings && NEU.settings.debug) NEU.settings.debug.log('finale', 'grant ' + GRANTS.join(','));
     if (NEU.save) for (i = 0; i < GRANTS.length; i++) NEU.save.give(GRANTS[i]);
     if (NEU.juice && NEU.juice.hit) NEU.juice.hit('large');
     if (NEU.talk) NEU.talk(['Supreme.', 'the snails are done.'], 'figure');

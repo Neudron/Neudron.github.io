@@ -94,6 +94,25 @@ await page.waitForFunction(() => NEU.settings.debug.entries.some(e => e.k === 's
 const trans = await page.evaluate(() => NEU.settings.debug.entries.map(e => e.k + ':' + e.m));
 ok('boss choke logs fight start/end', trans.some(s => s.indexOf('fight:start scal') === 0) && trans.some(s => s === 'fight:end scal'), trans.filter(s => s.indexOf('fight:') === 0));
 ok('engine.enter logs a room transition with snapshot', trans.some(s => s.indexOf('state:') === 0 && /room=/.test(s) && /a1_clearing/.test(s)), trans.filter(s => s.indexOf('state:') === 0).slice(-3));
+/* world objects log through the same guarded API: capture the calls instead of
+   driving every subsystem to its choke point in a browser */
+const world = await page.evaluate(() => {
+  const seen = [], real = NEU.settings.debug.log;
+  NEU.settings.debug.log = (k, m) => seen.push(k + ':' + m);
+  try {
+    NEU.snail.arrive('s1');
+    NEU.photo.take();
+    NEU.chair.open();
+    NEU.elevator.open(); NEU.elevator.step(0.016, '0'); NEU.elevator.close();
+    NEU.finale.open(); NEU.finale.close();
+  } finally { NEU.settings.debug.log = real; }
+  return seen;
+});
+ok('snail stop opened logs its id', world.some(s => /^snail:stop opened s1/.test(s)), world);
+ok('photo gate attempt logs when dad_note is missing', world.some(s => /^photo:gate blocked/.test(s)), world);
+ok('chair logs the missing grant', world.some(s => /^chair:open blocked/.test(s)), world);
+ok('elevator logs floor 0', world.some(s => /^elevator:floor 0/.test(s)), world);
+ok('finale grant logs the items', world.some(s => /^finale:grant /.test(s)), world);
 if (process.env.NEU_REPORT) (await import('node:fs')).writeFileSync(process.env.NEU_REPORT, await page.evaluate(() => NEU.settings.debug.report()));
 await page.evaluate(() => { for (let i = 0; i < 5000; i++) NEU.settings.debug.log('spam', 'n' + i); });
 ok('log stays under cap', await page.evaluate(() => NEU.settings.debug.entries.length <= NEU.settings.debug.cap));

@@ -114,6 +114,7 @@
   }
   /* floor 0, once the two clues are in: out of the cabin and into the workshop memory */
   function descend() {
+    if (NEU.settings && NEU.settings.debug) NEU.settings.debug.log('elevator', 'floor 0 -> e_home');
     close();
     if (NEU.cart && NEU.cart.close) NEU.cart.close();
     if (NEU.plat && NEU.plat.close && NEU.plat.running && NEU.plat.running()) NEU.plat.close();
@@ -124,6 +125,7 @@
     if (!live || sent) return;
     if (which === '-1') {   /* the lower shaft: optional mod rooms (cel-mode.js) */
       if (phase !== 'cabin' && phase !== 'floor') return;
+      if (NEU.settings && NEU.settings.debug) NEU.settings.debug.log('elevator', 'floor -1 (cel rooms)');
       if (NEU.celMode) NEU.celMode.open();
       return;
     }
@@ -132,6 +134,7 @@
       /* a button that stays pressed in opens the floor: the second press goes down */
       if (NEU.save && NEU.save.flagged && NEU.save.flagged('floor0_open')) { descend(); return; }
       var clue = !!(NEU.save && NEU.save.flagged && NEU.save.flagged('throne_zero') && NEU.save.flagged('tv_zero'));
+      if (NEU.settings && NEU.settings.debug) NEU.settings.debug.log('elevator', 'floor 0' + (clue ? ' stays in' : ' not pressed in'));
       phase = 'floor';
       if (screen) paintFloor();
       if (NEU.save) { NEU.save.flag('elevator_floor', 1); if (clue) NEU.save.flag('floor0_open', 1); }
@@ -140,6 +143,7 @@
       return;
     }
     if (which !== '?' || phase === 'drop' || phase === 'rise' || phase === 'doors' || phase === 'vista') return;
+    if (NEU.settings && NEU.settings.debug) NEU.settings.debug.log('elevator', 'call ? from ' + phase);
     phase = 'drop';
     dbgLog('elevator','ride-start phase=drop');
     t = 0;

@@ -820,7 +820,10 @@
        painted door) stays press-only, or it would nag every time you
        crossed its cell. */
     var solid = solidAt(hit.x, hit.y);
-    if (solid || hit.label) fire(hit);
+    if (solid || hit.label) {
+      if (NEU.settings && NEU.settings.debug) NEU.settings.debug.log('door', 'locked-bump ' + room.id + '>' + (hit.to || '?') + ' lock=' + (hit.locked || (hit.lockedAny || []).join('|') || '-') + ' at ' + hit.x + ',' + hit.y);
+      fire(hit);
+    }
   }
 
   /* Rapid e on the same entity inside the cooldown is one press. */
@@ -949,7 +952,10 @@
     if (p.stage === 'close') {
       var shut = 2 - Math.min(2, Math.floor(p.elapsed / 0.09));
       if (shut < p.shut) { p.shut = shut; p.exit.__transitionNear = shut / 2; if (NEU.sfx && NEU.sfx.tick) NEU.sfx.tick(); }
-      if (p.elapsed >= 0.18) finishPhysical();
+      if (p.elapsed >= 0.18) {
+        if (NEU.settings && NEU.settings.debug) NEU.settings.debug.log('door', 'close ' + p.from + '>' + p.id);
+        finishPhysical();
+      }
       return;
     }
     if (p.stage === 'fall') {
@@ -990,7 +996,7 @@
     if (!transitionCanvas) transitionCanvas = document.createElement('canvas');
     if (!transitionNewCanvas) transitionNewCanvas = document.createElement('canvas');
     physical = { id: id, spawn: spawn, kind: kind, dir: dir, exit: exit, from: room.id, heldKeys: held, wasCine: wasCine, stage: kind === 'door' ? 'open' : kind === 'fall' ? 'fall' : 'slide', elapsed: 0, step: 0, shut: 2, fromY: py };
-    if (kind === 'door') { exit.__transitionNear = 0; exit.__arm = false; }
+    if (kind === 'door') { exit.__transitionNear = 0; exit.__arm = false; if (NEU.settings && NEU.settings.debug) NEU.settings.debug.log('door', 'open ' + room.id + '>' + id); }
     /* a story door crosses in first person (engine-doors fp): the overlay owns the picture, land() runs under it */
     var fpd = kind === 'door' && NEU.engineDoors && NEU.engineDoors.fp, fpk = fpd && fpd.wants(exit, room.id, id), fpt = fpk && resolve(id, spawn);
     if (fpt && (physical.fp = fpd.begin(fpk, room.tileset, rooms[fpt.id].tileset))) physical.stage = 'fp';
