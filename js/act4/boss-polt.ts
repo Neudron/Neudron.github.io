@@ -41,6 +41,8 @@
   var msg = document.getElementById('poltMsg');
 
   var dm = NEU.danmaku || {};
+  function dbgLog(kind, msg) { if (NEU.debugger && NEU.debugger.log) NEU.debugger.log(kind, msg); }
+  function dbgTr(msg) { if (NEU.debugger && NEU.debugger.transition) NEU.debugger.transition(msg); }
   var COL = { bone: '#EDE7DE', soul: '#E23B55', dim: '#8A8598',
               ecto: '#7FE3C4', ectoHi: '#C4FFF0', red: '#E04A6B', void_: '#04060A' };
 
@@ -461,6 +463,7 @@
 
   /* the signature at 1 HP: the kill is held until this has been survived */
   function startSig() {
+    dbgTr('polt signature desperation phase=' + phase + ' frames=' + SIG_FRAMES);
     sig = SIG_FRAMES / 60; sigRing = 0; sigSpin = 0;   /* VIP-04: 360f */
     if (NEU.poltAtk) NEU.poltAtk.signature();
     say('* it makes one last thing of itself.');
@@ -653,6 +656,7 @@
   /* the one place a kill is recorded: the soul fight and the dungeon fight (dgn-polt.js) both end here, so
      polt_dead and tv_restored keep a single author. Idempotent: every effect is a flag or a one-shot. */
   function finish() {
+    dbgLog('polt.win', 'flags=polt_dead,tv_restored');
     if (NEU.save) NEU.save.flag('polt_dead', 1);
     if (NEU.save) NEU.save.flag('tv_restored', 1);
     if (NEU.save) NEU.save.flush();   /* death save: sync, so a tab closed mid-beat keeps the kill */
@@ -663,6 +667,7 @@
 
   function win() {
     running = false; mode = 'won'; bullets = []; release = RELEASE_F;
+    dbgTr('polt win music=polt:-1');
     if (NEU.music && NEU.music.bossPhase) NEU.music.bossPhase('polt', -1);
     if (NEU.juice) { NEU.juice.hit('huge', { colour: '#7FE3C4', shake: cap('huge') });
                      NEU.juice.burst(bx, by, 60, COL.ecto, 260); }
@@ -689,6 +694,8 @@
   }
 
   function startDeath() {
+    dbgLog('polt.death', 'beat start first=' + (!deathSeen));
+    dbgTr('polt death beat');
     running = false; dying = performance.now();
     deathFirst = !deathSeen; deathSeen = true; deathBufRetry = false;
     if (dm.resetDeath) dm.resetDeath();
@@ -703,7 +710,8 @@
     if (deathBufRetry && ms >= (deathFirst ? 400 : 0)) playing = false;
     if (!playing) {
       dying = 0;
-      if (deathBufRetry) { deathBufRetry = false; open(); return; }
+      if (deathBufRetry) { dbgLog('polt.death', 'beat retry reopen'); deathBufRetry = false; open(); return; }
+      dbgLog('polt.death', 'beat prompt');
       if (msg) { msg.hidden = false;
         msg.innerHTML = '<b' + (deathFirst ? ' style="font-size:2em"' : '') + '>it waits.</b><br>press ' + chip('z') + ' to try again &middot; esc to leave' + failOffer(); }
       return;
@@ -728,6 +736,8 @@
   function applyPhase(to, msg) {
     phase = to;
     if (NEU.settings && NEU.settings.debug) NEU.settings.debug.log('fight', 'polt phase ' + to);
+    dbgLog('polt.phase', 'phase=' + to + ' palette=' + (to === 3 ? 'RED' : 'ECTO') + ' music=polt:' + to + ' name=' + BOSS_NAMES[to]);
+    dbgTr('polt phase=' + to + ' palette=' + (to === 3 ? 'RED' : 'ECTO') + ' music=polt:' + to);
     pulsePhase();                          /* body reaction: one white frame */
     if (NEU.poltFx) NEU.poltFx.card(BOSS_NAMES[to]);
     if (!sig && NEU.poltAtk && !NEU.poltAtk.busy()) NEU.poltAtk.phase(to);
@@ -741,6 +751,7 @@
   function beginTransition(to, msg) {
     REDUCE_MOTION = liveReduced();
     if (REDUCE_MOTION || !cine) { applyPhase(to, msg); return; }   /* hard cut, no flash/shake */
+    dbgTr('polt beginTransition to=' + to + ' palette=' + (to === 3 ? 'RED' : 'ECTO') + ' music=polt:' + to);
     seq = { f: 0, to: to, msg: msg, stage: 'finish', acc: 0 };
     dim = 0.6;                             /* blackout peaks at 0.6 alpha */
     if (NEU.poltAtk && NEU.poltAtk.transition) NEU.poltAtk.transition.start(to);
@@ -776,6 +787,7 @@
     if (REDUCE_MOTION) return;
     phaseFlash = 0.4;
     phaseFlashes += 1;
+    dbgLog('polt.flash', 'phase=' + phase + ' flashes=' + phaseFlashes + ' palette=' + (phase === 3 ? 'RED' : 'ECTO'));
   }
 
   /* ── the bottom chamber ─────────────────────────────────────────
@@ -2026,6 +2038,8 @@
     if (NEU.poltAtk) NEU.poltAtk.start(phase, false);
     phaseWanted = 0; lastAttack = NEU.poltAtk ? NEU.poltAtk.current() : null;
     flashedPhase = 1; /* P0-52: open is not a phase change — no pulsePhase white flash on entry */
+    dbgLog('polt.open', 'phase=1 flashes=' + phaseFlashes + ' pulse=none P0-52 palette=ECTO music=polt:1');
+    dbgTr('polt open phase=1 flashes=' + phaseFlashes + ' palette=ECTO music=polt:1');
     if (NEU.music && NEU.music.bossPhase) NEU.music.bossPhase('polt', 1);
     say('* something in the wall has been listening the whole time.');
     running = true; last = performance.now();
@@ -2048,6 +2062,8 @@
     attackWarns.length = 0;
     if (NEU.poltFx) NEU.poltFx.clear();
     if (NEU.music && NEU.music.bossPhase) NEU.music.bossPhase('polt', -1);
+    dbgLog('polt.close', 'phase=' + phase + ' flashes=' + phaseFlashes + ' music=polt:-1');
+    dbgTr('polt close phase=' + phase + ' flashes=' + phaseFlashes);
     if (NEU.activeMinigame === 'polt') NEU.activeMinigame = null;
     wrap.hidden = true;
     document.body.classList.remove('is-playing');

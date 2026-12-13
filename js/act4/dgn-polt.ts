@@ -16,6 +16,8 @@
 (function () {
   'use strict';
   var NEU = window.NEU = window.NEU || {};
+  function dbgLog(kind, msg) { if (NEU.debugger && NEU.debugger.log) NEU.debugger.log(kind, msg); }
+  function dbgTr(msg) { if (NEU.debugger && NEU.debugger.transition) NEU.debugger.transition(msg); }
   var P = NEU.plat, CH = NEU.dungeon && NEU.dungeon.chamber;
   if (!P || !P.level || !CH) return;
   var D_ = { autoplay: false };
@@ -782,6 +784,8 @@
     b.enraged = hy() < 2 * T;   /* Infernum: boss above the world surface. Here: the hero out through the roof */
     if (b.phase !== ph) {
       b.phase = ph; b.cycle = 0;
+      dbgLog('dgnPolt.phase', 'phase=' + (ph + 1) + ' palette=' + (ph === 2 ? 'RED' : 'ECTO') + ' music=polt:' + (ph + 1) + ' name=' + NAMES[ph]);
+      dbgTr('dgnPolt phase=' + (ph + 1) + ' music=polt:' + (ph + 1));
       if (NEU.poltFx && NEU.poltFx.card) NEU.poltFx.card(NAMES[ph]);
       if (NEU.music && NEU.music.bossPhase) NEU.music.bossPhase('polt', ph + 1);
       if (NEU.juice && NEU.juice.hit) NEU.juice.hit('large', { colour: COL.ecto });
@@ -827,6 +831,7 @@
       if (NEU.juice && NEU.juice.hit) NEU.juice.hit('large', { colour: COL.ecto });
       endFight();
     } else if (b.hp <= 0) {   /* CheckDead :1576: he does not die, he starts to; every hostile shot goes first, or the returning souls would keep eating the release count */
+      dbgLog('dgnPolt.signature', 'attack=DesperationAttack mode=' + b.mode);
       b.hp = 1; b.dying = 1; b.despair = 1; b.inv = true; b.souls = 0; shots.length = 0;
     }
     return true;
@@ -1028,6 +1033,8 @@
     L.kit = kit;   /* tphud docks its hearts and TP bar on the live level's kit */
     reset();
     if (NEU.poltFx && NEU.poltFx.card) NEU.poltFx.card(NAMES[0]);   /* the name card, not a text box: the fight must not wait on a dismiss */
+    dbgLog('dgnPolt.open', 'phase=1 palette=ECTO music=polt:1');
+    dbgTr('dgnPolt open phase=1 music=polt:1');
     return true;
   }
   function watch() {
@@ -1049,6 +1056,8 @@
     boxClose(true); shots.length = 0; fxs.length = 0; exitIn = 0;
     if (NEU.poltFx && NEU.poltFx.clear) NEU.poltFx.clear();
     if (state === 'active') {
+      dbgLog('dgnPolt.close', 'music=polt:-1');
+      dbgTr('dgnPolt close');
       if (NEU.music && NEU.music.bossPhase) NEU.music.bossPhase('polt', -1);
       if (L && L.id === 'dgn') { L.hp = cap0; L.spawn = spawn0 || L.spawn; delete L.kit; if (h && h.hp > L.hp) h.hp = L.hp; }
     }

@@ -108,7 +108,7 @@
      it static for the same time. Draw-only, never touches input. */
   var CARD_F = 90, card = { text: '', age: 0 };
   var cardPool = typeof WeakMap !== 'undefined' ? new WeakMap() : null;
-  function titleCard(text) { card.text = text || ''; card.age = 0; }
+  function titleCard(text) { card.text = text || ''; card.age = 0; if (NEU.debugger && NEU.debugger.log) NEU.debugger.log('polt.card', 'text=' + card.text); }
   function drawCardPixi(container: import('pixi.js').Container, cx, cy, o) {
     var gfx = NEU.gfx, entry = cardPool ? cardPool.get(container) : null;
     if (!gfx || !container) return;
