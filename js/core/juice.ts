@@ -65,6 +65,19 @@
      brightness, 0 turns every full-screen overlay off. */
   var particleCap = 500, overlayIntensity = 0.5, photosensitive = false;
 var degrade = 0;   /* 0..2, set by perf.js when frame time collapses; never touches the particleCap setting */
+  /* Debugger emits (parallel NEU.debugger API; settings.debug fallback). Guarded: absent/off = no-op. */
+  function dbgTarget() { try { var d = NEU.debugger || (NEU.settings && NEU.settings.debug); if (!d || typeof d.log !== 'function' || d.on === false) return null; return d; } catch (e) { return null; } }
+  function dbgLog(kind, msg) { var d = dbgTarget(); if (!d) return false; try { d.log(kind, msg); return true; } catch (e) { return false; } }
+  /* Throttled emit points (1/10s), each carrying a count since the last emit. */
+  var capHitLast = -10000, capHitN = 0, boomHitLast = -10000, boomHitN = 0, boomHitTotal = 0;
+  function noteCapHit(family, same, cap) {
+    capHitN++;
+    var now = performance.now();
+    if (now - capHitLast < 10000) return;
+    capHitLast = now;
+    dbgLog('juice-particle-cap', 'particle cap hit family=' + family + ' same=' + same + '/' + cap + ' active roomCap=' + particleCap + ' degrade=' + degrade + ' count=' + capHitN);
+    capHitN = 0;
+  }
 
   /* ── trauma ─────────────────────────────────────────────────────*/
   var trauma = 0, DECAY = 1.5;
@@ -168,7 +181,10 @@ var degrade = 0;   /* 0..2, set by perf.js when frame time collapses; never touc
        not move anything, and removing it entirely takes the weight out
        of every impact for people who only asked for less motion. */
     var stop = t.stop * (reduced ? 0.33 : 1);
-    if (stop > 0 && !customNoHitstop) freezeUntil = Math.max(freezeUntil, performance.now() + stop * 1000);
+    if (stop > 0 && !customNoHitstop) {
+      freezeUntil = Math.max(freezeUntil, performance.now() + stop * 1000);
+      if (stop * 1000 > 100) dbgLog('juice-freeze', 'freeze ' + (stop * 1000).toFixed(1) + 'ms tier=' + tier);
+    }
     return t;
   }
 
@@ -322,16 +338,17 @@ var degrade = 0;   /* 0..2, set by perf.js when frame time collapses; never touc
       if (parts[k].f === family) same++;
     }
     /* The photosensitivity opt-in removes decoration, not tells. */
-    if (((photosensitive || degrade >= 2) && f.prio === 0) || f.cap <= same) return;
+    if (f.cap <= same) { noteCapHit(family, same, f.cap); return; }
+    if ((photosensitive || degrade >= 2) && f.prio === 0) return;
     room = (degrade >= 1 ? particleCap >> 1 : particleCap) - room;
-    if (room <= 0 && f.prio === 0) return;
+    if (room <= 0 && f.prio === 0) { noteCapHit(family, same, f.cap); return; }
     if (room <= 0) for (k = 0; k < POOL && room < n; k++) {
       /* Never retire gameplay feedback to make room for more feedback of
          the same tier; decoration and generic impact debris go first. */
       if (parts[k].life > 0 && parts[k].prio < f.prio) { parts[k].life = 0; room++; }
     }
     n = Math.min(n, room, f.cap - same);
-    if (n <= 0) return;
+    if (n <= 0) { noteCapHit(family, same, f.cap); return; }
     for (k = 0; k < n; k++) {
       p = parts[pi++ % POOL];
       a = Math.random() * Math.PI * 2;
@@ -363,7 +380,11 @@ var degrade = 0;   /* 0..2, set by perf.js when frame time collapses; never touc
     var col = opts.col || '#FFD34E', R = opts.r || (14 + t.parts * 1.6);
     var still = reduced, b = null, k, n;
     for (k = 0; k < BOOM_N; k++) if (booms[k].life <= 0) { b = booms[k]; break; }
-    if (!b) b = booms[0];                 // oldest-ish slot; 8 live booms is already a storm
+    if (!b) { /* oldest-ish slot; 8 live booms is already a storm */
+      b = booms[0]; boomHitN++; boomHitTotal++;
+      var bnow = performance.now();
+      if (bnow - boomHitLast >= 10000) { boomHitLast = bnow; dbgLog('juice-boom', 'boom slot exhaustion slots=' + BOOM_N + '/' + BOOM_N + ' exhaustions sinceLast=' + boomHitN + ' total=' + boomHitTotal); boomHitN = 0; }
+    }
     b.x = x; b.y = y; b.R = R; b.c = col; b.still = still;
     b.max = b.life = still ? RING_STILL : SMOKE_T;
     b.puffs = [];
@@ -585,9 +606,10 @@ var degrade = 0;   /* 0..2, set by perf.js when frame time collapses; never touc
     setNoParticles: function (on) { customNoParticles = !!on; },
     setParticleCap: function (n) {
       n = +n;
-      particleCap = isFinite(n) ? Math.max(0, Math.min(POOL, Math.round(n))) : POOL;
+      var nv = isFinite(n) ? Math.max(0, Math.min(POOL, Math.round(n))) : POOL;
+      if (nv !== particleCap) { var pcFrom = particleCap; particleCap = nv; dbgLog('perf-cap', 'particleCap (effects/fps cap) ' + pcFrom + ' -> ' + nv); }
     },
-    setDegrade: function (n) { n = Math.floor(+n); degrade = isFinite(n) ? Math.max(0, Math.min(2, n)) : 0; },
+    setDegrade: function (n) { n = Math.floor(+n); var nv2 = isFinite(n) ? Math.max(0, Math.min(2, n)) : 0; if (nv2 !== degrade) { var dgFrom = degrade; degrade = nv2; dbgLog('perf-degrade', 'degrade ' + dgFrom + ' -> ' + nv2 + ' particleCap=' + particleCap + ' effectiveCap=' + (nv2 >= 1 ? particleCap >> 1 : particleCap)); } },
     get degrade() { return degrade; },
     setOverlayIntensity: function (v) {
       v = +v;
@@ -619,6 +641,7 @@ var degrade = 0;   /* 0..2, set by perf.js when frame time collapses; never touc
       flashTimes = []; flashCount = 0;
       for (var k = 0; k < POOL; k++) parts[k].life = 0;
       for (k = 0; k < BOOM_N; k++) booms[k].life = 0;
+      capHitLast = -10000; capHitN = 0; boomHitLast = -10000; boomHitN = 0; boomHitTotal = 0;
     }
   };
 })();
