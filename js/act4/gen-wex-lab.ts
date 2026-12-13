@@ -33,7 +33,8 @@
     entities: [
       { t: 'exit', x: 14, y: 5, to: 'wex_lab_02', spawn: 'from_wex_lab_01_east', style: 'frame' },
       { t: 'exit', x: 7, y: 10, to: 'wex_lab_06', spawn: 'from_wex_lab_01_south', style: 'frame' },
-      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['a room made for walking through, not staying in.'] }
+      { t: 'exoprop', v: 'rack', x: 4, y: 6 },
+      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['A gantry crosses overhead, empty. You cross it without stopping.'] }
     ]
   });
 
@@ -62,7 +63,8 @@
       { t: 'exit', x: 0, y: 5, to: 'wex_lab_01', spawn: 'from_wex_lab_02_west', style: 'frame' },
       { t: 'exit', x: 14, y: 5, to: 'wex_lab_03', spawn: 'from_wex_lab_02_east', style: 'lift' },
       { t: 'exit', x: 7, y: 10, to: 'wex_lab_07', spawn: 'from_wex_lab_02_south', style: 'lift' },
-      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['a room made for walking through, not staying in.'] }
+      { t: 'exoprop', v: 'tank', x: 6, y: 5 },
+      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['A vessel sweats condensation in the corner. The path climbs a little here.'] }
     ]
   });
 
@@ -91,7 +93,8 @@
       { t: 'exit', x: 0, y: 5, to: 'wex_lab_02', spawn: 'from_wex_lab_03_west', style: 'lift' },
       { t: 'exit', x: 14, y: 5, to: 'wex_lab_04', spawn: 'from_wex_lab_03_east', style: 'frame' },
       { t: 'exit', x: 7, y: 10, to: 'wex_lab_08', spawn: 'from_wex_lab_03_south', style: 'frame' },
-      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['a room made for walking through, not staying in.'] }
+      { t: 'exoprop', v: 'eye', x: 11, y: 3 },
+      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['A console blinks at nobody. The path loops back on itself.'] }
     ]
   });
 
@@ -120,7 +123,8 @@
       { t: 'exit', x: 0, y: 5, to: 'wex_lab_03', spawn: 'from_wex_lab_04_west', style: 'frame' },
       { t: 'exit', x: 14, y: 5, to: 'wex_suspended_gantry', spawn: 'from_wex_lab_04_east', style: 'lift' },
       { t: 'exit', x: 7, y: 10, to: 'wex_lab_09', spawn: 'from_wex_lab_04_south', style: 'lift' },
-      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['a room made for walking through, not staying in.'] }
+      { t: 'exoprop', v: 'cable', x: 11, y: 5 },
+      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['A pipe ticks as it cools. The path descends, politely.'] }
     ]
   });
 
@@ -147,6 +151,7 @@
     entities: [
       { t: 'exit', x: 0, y: 5, to: 'wex_lab_04', spawn: 'from_wex_suspended_gantry_west', style: 'lift' },
       { t: 'exit', x: 7, y: 10, to: 'wex_humming_vessel', spawn: 'from_wex_suspended_gantry_south', style: 'frame' },
+      { t: 'exoprop', v: 'warn', x: 6, y: 5 },
       { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['a suspended gantry over a floor you cannot see'] }
     ]
   });
@@ -176,7 +181,8 @@
       { t: 'exit', x: 14, y: 5, to: 'wex_lab_07', spawn: 'from_wex_lab_06_east', style: 'lift' },
       { t: 'exit', x: 7, y: 0, to: 'wex_lab_01', spawn: 'from_wex_lab_06_north', style: 'frame' },
       { t: 'exit', x: 7, y: 10, to: 'wex_lab_11', spawn: 'from_wex_lab_06_south', style: 'lift' },
-      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['a room made for walking through, not staying in.'] }
+      { t: 'exoprop', v: 'tank', x: 6, y: 7 },
+      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['A vessel sweats condensation in the corner. The path loops back on itself.'] }
     ]
   });
 
@@ -207,7 +213,8 @@
       { t: 'exit', x: 14, y: 5, to: 'wex_lab_08', spawn: 'from_wex_lab_07_east', style: 'frame' },
       { t: 'exit', x: 7, y: 0, to: 'wex_lab_02', spawn: 'from_wex_lab_07_north', style: 'lift' },
       { t: 'exit', x: 7, y: 10, to: 'wex_lab_12', spawn: 'from_wex_lab_07_south', style: 'frame' },
-      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['a room made for walking through, not staying in.'] }
+      { t: 'exoprop', v: 'eye', x: 10, y: 3 },
+      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['A console blinks at nobody. The path descends, politely.'] }
     ]
   });
 
@@ -238,7 +245,8 @@
       { t: 'exit', x: 14, y: 5, to: 'wex_lab_09', spawn: 'from_wex_lab_08_east', style: 'lift' },
       { t: 'exit', x: 7, y: 0, to: 'wex_lab_03', spawn: 'from_wex_lab_08_north', style: 'frame' },
       { t: 'exit', x: 7, y: 10, to: 'wex_lab_13', spawn: 'from_wex_lab_08_south', style: 'lift' },
-      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['a room made for walking through, not staying in.'] }
+      { t: 'exoprop', v: 'cable', x: 4, y: 8 },
+      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['A pipe ticks as it cools. You skirt the middle and keep going.'] }
     ]
   });
 
@@ -269,7 +277,8 @@
       { t: 'exit', x: 14, y: 5, to: 'wex_humming_vessel', spawn: 'from_wex_lab_09_east', style: 'frame' },
       { t: 'exit', x: 7, y: 0, to: 'wex_lab_04', spawn: 'from_wex_lab_09_north', style: 'lift' },
       { t: 'exit', x: 7, y: 10, to: 'wex_lab_14', spawn: 'from_wex_lab_09_south', style: 'frame' },
-      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['a room made for walking through, not staying in.'] }
+      { t: 'exoprop', v: 'holo', x: 4, y: 3 },
+      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['A lens gathers the room into one bright disc. You cross it without stopping.'] }
     ]
   });
 
@@ -298,6 +307,7 @@
       { t: 'exit', x: 0, y: 5, to: 'wex_lab_09', spawn: 'from_wex_humming_vessel_west', style: 'frame' },
       { t: 'exit', x: 7, y: 0, to: 'wex_suspended_gantry', spawn: 'from_wex_humming_vessel_north', style: 'frame' },
       { t: 'exit', x: 7, y: 10, to: 'wex_cold_console', spawn: 'from_wex_humming_vessel_south', style: 'lift' },
+      { t: 'exoprop', v: 'rack', x: 7, y: 4 },
       { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['a vessel humming a note you recognise'] }
     ]
   });
@@ -327,7 +337,8 @@
       { t: 'exit', x: 14, y: 5, to: 'wex_lab_12', spawn: 'from_wex_lab_11_east', style: 'frame' },
       { t: 'exit', x: 7, y: 0, to: 'wex_lab_06', spawn: 'from_wex_lab_11_north', style: 'lift' },
       { t: 'exit', x: 7, y: 10, to: 'wex_lab_16', spawn: 'from_wex_lab_11_south', style: 'frame' },
-      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['a room made for walking through, not staying in.'] }
+      { t: 'exoprop', v: 'eye', x: 10, y: 5 },
+      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['A console blinks at nobody. You skirt the middle and keep going.'] }
     ]
   });
 
@@ -358,7 +369,8 @@
       { t: 'exit', x: 14, y: 5, to: 'wex_lab_13', spawn: 'from_wex_lab_12_east', style: 'lift' },
       { t: 'exit', x: 7, y: 0, to: 'wex_lab_07', spawn: 'from_wex_lab_12_north', style: 'frame' },
       { t: 'exit', x: 7, y: 10, to: 'wex_lab_17', spawn: 'from_wex_lab_12_south', style: 'lift' },
-      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['a room made for walking through, not staying in.'] }
+      { t: 'exoprop', v: 'cable', x: 5, y: 5 },
+      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['A pipe ticks as it cools. You cross it without stopping.'] }
     ]
   });
 
@@ -389,7 +401,8 @@
       { t: 'exit', x: 14, y: 5, to: 'wex_lab_14', spawn: 'from_wex_lab_13_east', style: 'frame' },
       { t: 'exit', x: 7, y: 0, to: 'wex_lab_08', spawn: 'from_wex_lab_13_north', style: 'lift' },
       { t: 'exit', x: 7, y: 10, to: 'wex_lab_18', spawn: 'from_wex_lab_13_south', style: 'frame' },
-      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['a room made for walking through, not staying in.'] }
+      { t: 'exoprop', v: 'holo', x: 5, y: 7 },
+      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['A lens gathers the room into one bright disc. The path climbs a little here.'] }
     ]
   });
 
@@ -420,7 +433,8 @@
       { t: 'exit', x: 14, y: 5, to: 'wex_cold_console', spawn: 'from_wex_lab_14_east', style: 'lift' },
       { t: 'exit', x: 7, y: 0, to: 'wex_lab_09', spawn: 'from_wex_lab_14_north', style: 'frame' },
       { t: 'exit', x: 7, y: 10, to: 'wex_lab_19', spawn: 'from_wex_lab_14_south', style: 'lift' },
-      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['a room made for walking through, not staying in.'] }
+      { t: 'exoprop', v: 'rack', x: 9, y: 3 },
+      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['A gantry crosses overhead, empty. The path loops back on itself.'] }
     ]
   });
 
@@ -449,6 +463,7 @@
       { t: 'exit', x: 0, y: 5, to: 'wex_lab_14', spawn: 'from_wex_cold_console_west', style: 'lift' },
       { t: 'exit', x: 7, y: 0, to: 'wex_humming_vessel', spawn: 'from_wex_cold_console_north', style: 'lift' },
       { t: 'exit', x: 7, y: 10, to: 'wex_pressure_court', spawn: 'from_wex_cold_console_south', style: 'frame' },
+      { t: 'exoprop', v: 'tank', x: 4, y: 3 },
       { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['a cold console still showing yesterday\'s result'] }
     ]
   });
@@ -478,7 +493,8 @@
       { t: 'exit', x: 14, y: 5, to: 'wex_lab_17', spawn: 'from_wex_lab_16_east', style: 'lift' },
       { t: 'exit', x: 7, y: 0, to: 'wex_lab_11', spawn: 'from_wex_lab_16_north', style: 'frame' },
       { t: 'exit', x: 7, y: 10, to: 'wex_lab_21', spawn: 'from_wex_lab_16_south', style: 'lift' },
-      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['a room made for walking through, not staying in.'] }
+      { t: 'exoprop', v: 'cable', x: 4, y: 5 },
+      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['A pipe ticks as it cools. The path climbs a little here.'] }
     ]
   });
 
@@ -509,7 +525,8 @@
       { t: 'exit', x: 14, y: 5, to: 'wex_lab_18', spawn: 'from_wex_lab_17_east', style: 'frame' },
       { t: 'exit', x: 7, y: 0, to: 'wex_lab_12', spawn: 'from_wex_lab_17_north', style: 'lift' },
       { t: 'exit', x: 7, y: 10, to: 'wex_lab_22', spawn: 'from_wex_lab_17_south', style: 'frame' },
-      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['a room made for walking through, not staying in.'] }
+      { t: 'exoprop', v: 'holo', x: 7, y: 6 },
+      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['A lens gathers the room into one bright disc. The path loops back on itself.'] }
     ]
   });
 
@@ -540,7 +557,8 @@
       { t: 'exit', x: 14, y: 5, to: 'wex_lab_19', spawn: 'from_wex_lab_18_east', style: 'lift' },
       { t: 'exit', x: 7, y: 0, to: 'wex_lab_13', spawn: 'from_wex_lab_18_north', style: 'frame' },
       { t: 'exit', x: 7, y: 10, to: 'wex_lab_23', spawn: 'from_wex_lab_18_south', style: 'lift' },
-      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['a room made for walking through, not staying in.'] }
+      { t: 'exoprop', v: 'rack', x: 9, y: 5 },
+      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['A gantry crosses overhead, empty. The path descends, politely.'] }
     ]
   });
 
@@ -571,7 +589,8 @@
       { t: 'exit', x: 14, y: 5, to: 'wex_pressure_court', spawn: 'from_wex_lab_19_east', style: 'frame' },
       { t: 'exit', x: 7, y: 0, to: 'wex_lab_14', spawn: 'from_wex_lab_19_north', style: 'lift' },
       { t: 'exit', x: 7, y: 10, to: 'wex_lab_24', spawn: 'from_wex_lab_19_south', style: 'frame' },
-      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['a room made for walking through, not staying in.'] }
+      { t: 'exoprop', v: 'tank', x: 4, y: 5 },
+      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['A vessel sweats condensation in the corner. You skirt the middle and keep going.'] }
     ]
   });
 
@@ -600,6 +619,7 @@
       { t: 'exit', x: 0, y: 5, to: 'wex_lab_19', spawn: 'from_wex_pressure_court_west', style: 'frame' },
       { t: 'exit', x: 7, y: 0, to: 'wex_cold_console', spawn: 'from_wex_pressure_court_north', style: 'frame' },
       { t: 'exit', x: 7, y: 10, to: 'wex_lens_array', spawn: 'from_wex_pressure_court_south', style: 'lift' },
+      { t: 'exoprop', v: 'eye', x: 4, y: 7 },
       { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['a court of plates that remember'] }
     ]
   });
@@ -627,7 +647,8 @@
     entities: [
       { t: 'exit', x: 14, y: 5, to: 'wex_lab_22', spawn: 'from_wex_lab_21_east', style: 'frame' },
       { t: 'exit', x: 7, y: 0, to: 'wex_lab_16', spawn: 'from_wex_lab_21_north', style: 'lift' },
-      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['a room made for walking through, not staying in.'] }
+      { t: 'exoprop', v: 'holo', x: 7, y: 8 },
+      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['A lens gathers the room into one bright disc. The path descends, politely.'] }
     ]
   });
 
@@ -656,7 +677,8 @@
       { t: 'exit', x: 0, y: 5, to: 'wex_lab_21', spawn: 'from_wex_lab_22_west', style: 'frame' },
       { t: 'exit', x: 14, y: 5, to: 'wex_lab_23', spawn: 'from_wex_lab_22_east', style: 'lift' },
       { t: 'exit', x: 7, y: 0, to: 'wex_lab_17', spawn: 'from_wex_lab_22_north', style: 'frame' },
-      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['a room made for walking through, not staying in.'] }
+      { t: 'exoprop', v: 'rack', x: 3, y: 3 },
+      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['A gantry crosses overhead, empty. You skirt the middle and keep going.'] }
     ]
   });
 
@@ -685,7 +707,8 @@
       { t: 'exit', x: 0, y: 5, to: 'wex_lab_22', spawn: 'from_wex_lab_23_west', style: 'lift' },
       { t: 'exit', x: 14, y: 5, to: 'wex_lab_24', spawn: 'from_wex_lab_23_east', style: 'frame' },
       { t: 'exit', x: 7, y: 0, to: 'wex_lab_18', spawn: 'from_wex_lab_23_north', style: 'lift' },
-      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['a room made for walking through, not staying in.'] }
+      { t: 'exoprop', v: 'tank', x: 3, y: 5 },
+      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['A vessel sweats condensation in the corner. You cross it without stopping.'] }
     ]
   });
 
@@ -714,7 +737,8 @@
       { t: 'exit', x: 0, y: 5, to: 'wex_lab_23', spawn: 'from_wex_lab_24_west', style: 'frame' },
       { t: 'exit', x: 14, y: 5, to: 'wex_lens_array', spawn: 'from_wex_lab_24_east', style: 'lift' },
       { t: 'exit', x: 7, y: 0, to: 'wex_lab_19', spawn: 'from_wex_lab_24_north', style: 'frame' },
-      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['a room made for walking through, not staying in.'] }
+      { t: 'exoprop', v: 'eye', x: 7, y: 8 },
+      { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['A console blinks at nobody. The path climbs a little here.'] }
     ]
   });
 
@@ -741,6 +765,7 @@
     entities: [
       { t: 'exit', x: 0, y: 5, to: 'wex_lab_24', spawn: 'from_wex_lens_array_west', style: 'lift' },
       { t: 'exit', x: 7, y: 0, to: 'wex_pressure_court', spawn: 'from_wex_lens_array_north', style: 'lift' },
+      { t: 'exoprop', v: 'cable', x: 8, y: 5 },
       { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['an array of lenses pointing at nothing'] }
     ]
   });

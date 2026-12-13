@@ -234,6 +234,13 @@
                     'complaints go in the bin. there is no bin.'],
             run: function (c) {
               var hs = ['PRIZE BACKSTAGE. nine stages, one host.', 'complaints go in the bin. there is no bin.'];
+              /* P1-29: each storm secret changes a line here, in the hall */
+              if (NEU.save && NEU.save.flagged && NEU.save.flagged('secret_h1'))
+                hs.push('psst. down in the storm: something scratched under the loose stones.');
+              if (NEU.save && NEU.save.flagged && NEU.save.flagged('secret_h2'))
+                hs.push('the second panel counts too. one, then two, then nothing.');
+              if (NEU.save && NEU.save.flagged && NEU.save.flagged('secret_h3'))
+                hs.push('the little mushroom is still keeping its message to itself.');
               if (NEU.save && NEU.save.flagged && NEU.save.flagged('hall_secrets_all'))
                 hs.push('psst. the storm rooms keep count. three marks. you found them all.');
               c.say(hs, 'narr');

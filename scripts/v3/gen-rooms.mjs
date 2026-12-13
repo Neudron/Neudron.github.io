@@ -71,6 +71,43 @@ function walkable(tiles, x, y) {
   return !!row && x >= 0 && x < row.length && row[x] !== '#';
 }
 
+/* P1-24 landmark recipe: every room carries one prop and one line, so
+   neighbours differ by what stands in them and what is said in them.
+   Silhouette maps are injective per district (landmarks disjoint from
+   silhouettes), and validate() re-checks adjacency instead of trusting
+   the tables. v values are verified against each district look kind:
+   woodsprop (look-woods), cityprop (look-city), savannaprop
+   (look-savanna), exoprop (look-exo) — a wrong v draws magenta. */
+const DISTRICT_PROP_KIND = { woods: 'woodsprop', city: 'cityprop', savanna: 'savannaprop', lab: 'exoprop' };
+const SIL_PROP = {
+  woods: { canopy: 'oak', stump: 'stump', arch: 'menhir', spire: 'dead', thicket: 'bush',
+           hollow_trunk: 'log', moonwell: 'rock', root_cause: 'lantern', watchtower: 'campfire', glass_clearing: 'toro' },
+  city: { gable: 'shelter', arcade: 'stallback', chimney: 'planter', kiosk: 'lamp', viaduct: 'bin',
+          flooded_clock_court: 'fountain', lantern_arcade: 'hydrant', tiled_fountain: 'crates', covered_market: 'busstop', high_bridge: 'dumpster' },
+  savanna: { acacia: 'acacia', termite: 'dunecrest', ridge: 'paintedwall', grass: 'deadtree', baobab: 'gateposts',
+             split_baobab: 'waterhole', dry_well: 'kraal', termite_cathedral: 'waterhole', mirror_ridge: 'kraal', braid_fork: 'waterhole' },
+  lab: { gantry: 'rack', vessel: 'tank', console: 'eye', pipe: 'cable', lens: 'holo',
+         suspended_gantry: 'warn', humming_vessel: 'rack', cold_console: 'tank', pressure_court: 'eye', lens_array: 'cable' }
+};
+const SIL_LINE = {
+  canopy: 'the canopy closes overhead', stump: 'an old stump holds the middle of the room',
+  arch: 'a stone arch leans over the path', spire: 'a dead spire keeps the wind off',
+  thicket: 'the thicket takes both walls', gable: 'a gable end cuts the sky',
+  arcade: 'the arcade drips somewhere offstage', chimney: 'a chimney breathes slow smoke over the roofline',
+  kiosk: 'a shut kiosk keeps the corner', viaduct: 'the viaduct hums overhead',
+  acacia: 'one acacia, doing the shade alone', termite: 'a termite mound squats by the path',
+  ridge: 'the ridge narrows to a spine here', grass: 'the grass goes on saying nothing',
+  baobab: 'a baobab shoulder carries the room', gantry: 'a gantry crosses overhead, empty',
+  vessel: 'a vessel sweats condensation in the corner', console: 'a console blinks at nobody',
+  pipe: 'a pipe ticks as it cools', lens: 'a lens gathers the room into one bright disc'
+};
+const BEAT_LINE = {
+  cross: 'You cross it without stopping.', climb: 'The path climbs a little here.',
+  loop: 'The path loops back on itself.', descend: 'The path descends, politely.',
+  skirt: 'You skirt the middle and keep going.'
+};
+const SIL_FALLBACK_PROP = { woods: 'ferns', city: 'bags', savanna: 'deadtree', lab: 'eye' };
+
 export function buildDistricts(recipe) {
   const seen = new Set();
   return recipe.districts.map(d => {
@@ -92,6 +129,9 @@ export function buildDistricts(recipe) {
       rooms.push({
         id: id, index: i, col: col, row: row, landmark: landmark,
         silhouette: silhouette, beat: beat, topology: topology, mask: mask, focal: landmark ? d.landmarks[li].focal : '',
+        prop: (SIL_PROP[d.key] || {})[landmark ? d.landmarkSilhouettes[li] : silhouette] || SIL_FALLBACK_PROP[d.key] || 'ferns',
+        line: landmark ? d.landmarks[li].focal
+          : ((SIL_LINE[silhouette] ? SIL_LINE[silhouette][0].toUpperCase() + SIL_LINE[silhouette].slice(1) + '. ' : '') + (BEAT_LINE[beat] || 'A room made for walking through, not staying in.')),
         tiles: carve(topology),
         spawns: { default: { x: 7, y: 5, face: 'right' } }, exits: []
       });
@@ -162,6 +202,8 @@ export function validate(districts, baselineIds) {
         if (!nr) continue;
         if (nr.silhouette === r.silhouette) throw new Error(r.id + '/' + nr.id + ': repeated silhouette');
         if (nr.beat === r.beat) throw new Error(r.id + '/' + nr.id + ': repeated traversal beat');
+        if (nr.prop === r.prop) throw new Error(r.id + '/' + nr.id + ': repeated landmark prop');
+        if (nr.line === r.line) throw new Error(r.id + '/' + nr.id + ': repeated landmark line');
       }
     });
     /* one socket pair = two exits + two reciprocal landings */
@@ -196,7 +238,19 @@ export function validate(districts, baselineIds) {
 const q = s => "'" + String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'";
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 
-function renderRoom(room, ts) {
+function propCell(room) {
+  const bad = new Set(['7,3']);
+  Object.values(room.spawns).forEach(s => bad.add(s.x + ',' + s.y));
+  room.exits.forEach(e => bad.add(e.x + ',' + e.y));
+  for (let n = 0; n < 60; n++) {
+    const x = 2 + ((room.index * 3 + n) % 11), y = 2 + ((room.index + n * 2) % 7);
+    const row = room.tiles[y];
+    if (row && row[x] !== '#' && !bad.has(x + ',' + y)) return { x, y };
+  }
+  return { x: 3, y: 3 };
+}
+
+function renderRoom(room, ts, dkey) {
   let s = '  E.register(' + q(room.id) + ', {\n';
   s += '    tileset: ' + q(ts) + ',\n';
   s += '    tiles: [\n' + room.tiles.map(t => '      ' + q(t)).join(',\n') + '\n    ].join(\'\\n\'),\n';
@@ -206,8 +260,10 @@ function renderRoom(room, ts) {
   }).join(',\n') + '\n    },\n';
   const ents = room.exits.map(e => '      { t: \'exit\', x: ' + e.x + ', y: ' + e.y + ', to: ' + q(e.to) +
     ', spawn: ' + q(e.spawn) + ', style: ' + q(e.style) + ' }');
+  const pc = propCell(room), pk = DISTRICT_PROP_KIND[dkey] || 'woodsprop';
+  ents.push('      { t: ' + q(pk) + ', v: ' + q(room.prop) + ', x: ' + pc.x + ', y: ' + pc.y + ' }');
   ents.push('      { t: \'npc\', x: 7, y: 3, colour: \'#7E3E78\', look: \'wex\', lines: [' +
-    q(room.landmark ? room.focal : 'a room made for walking through, not staying in.') + '] }');
+    q(room.landmark ? room.focal : room.line) + '] }');
   s += '    entities: [\n' + ents.join(',\n') + '\n    ]\n  });\n';
   return s;
 }
@@ -224,7 +280,7 @@ export function renderDistrict(d, slice) {
   s += '  E.tileset(' + q(d.tileset) + ', { solid: \'#\', colours: { ' +
     Object.keys(d.colours).map(k => q(k) + ': ' + q(d.colours[k])).join(', ') + ' } });\n\n';
   s += '  NEU.act4RoomsWex = NEU.act4RoomsWex || [];\n\n';
-  rooms.forEach(r => { s += renderRoom(r, d.tileset) + '\n'; });
+  rooms.forEach(r => { s += renderRoom(r, d.tileset, d.key) + '\n'; });
   s += '  NEU.' + arr + ' = [' + rooms.map(r => q(r.id)).join(', ') + '];\n';
   s += '  NEU.act4RoomsWex = NEU.act4RoomsWex.concat(NEU.' + arr + ');\n';
   s += '})();\n';
@@ -239,7 +295,7 @@ export function renderManifest(districts) {
       edges: d.edges.length,
       rooms: d.rooms.map(r => ({
         id: r.id, index: r.index, landmark: r.landmark, col: r.col, row: r.row,
-        topology: r.topology, silhouette: r.silhouette, beat: r.beat, mask: r.mask,
+        topology: r.topology, silhouette: r.silhouette, beat: r.beat, mask: r.mask, prop: r.prop, line: r.line,
         spawns: Object.keys(r.spawns), exits: r.exits.map(e => ({ to: e.to, spawn: e.spawn }))
       }))
     }))

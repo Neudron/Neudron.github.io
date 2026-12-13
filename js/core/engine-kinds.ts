@@ -382,7 +382,10 @@
     interactive: function () { return true; },
     fire: function (e, sys) {
       if (NEU.save) { NEU.save.capture(); NEU.save.flush(); }
-      sys.say(['saved.'], 'narr');
+      /* P1-25: a bench, not a clipboard — resting here mends plat HP
+         (a no-op outside a plat level, which caps it anyway). */
+      if (NEU.plat && NEU.plat.heal) NEU.plat.heal(999);
+      sys.say(['saved. you rest a moment.', 'the light here is glad to see you.'], 'narr');
       sfx('tick');
       if (NEU.juice) NEU.juice.hit('tick');
     },
@@ -564,11 +567,19 @@
       g.fillStyle = '#463C56'; g.fillRect(x, y + 10 * S, 14 * S, 4 * S);
       g.fillStyle = '#6A5E7C'; g.fillRect(x + 2 * S, y + 7 * S, 10 * S, S);
       g.fillStyle = '#2E2638'; g.fillRect(x + 6 * S, y + 8 * S, 2 * S, 3 * S);
+      /* P1-7 object-state hint: a stone that is not home glints after
+         pushes or a reset (engine sets glint). Steady under reduced
+         motion, blinking otherwise — never a sign saying the answer. */
+      if (e.glint) {
+        var lit = L().reduced ? true : ((d.now / 450) | 0) % 2 === 0;
+        if (lit) { g.fillStyle = '#FFF2C4'; g.fillRect(x, y, 14 * S, S); g.fillRect(x, y, S, 5 * S); g.fillRect(x + 13 * S, y, S, 5 * S); }
+      }
     },
     drawPixi: function (root, e, d) {
       var ox = e.drawX == null ? 0 : Math.round((e.drawX - e.x) * TILE * d.S);
       var oy = e.drawY == null ? 0 : Math.round((e.drawY - e.y) * TILE * d.S);
-      var ok = kindDrawPixi(root, d, 'block', 32, 32, 16, 32, ox, oy, function (g) {
+      var gph = e.glint ? (L().reduced ? '-g' : '-g' + (((d.now || 0) / 450) | 0) % 2) : '';
+      var ok = kindDrawPixi(root, d, 'block' + gph, 32, 32, 16, 32, ox, oy, function (g) {
         var kx = e.drawX, ky = e.drawY; e.drawX = null; e.drawY = null;
         K['block'].draw(g, e, { S: 1, sx: 16, sy: 32, now: d.now });
         e.drawX = kx; e.drawY = ky;

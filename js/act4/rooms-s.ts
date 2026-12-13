@@ -1162,7 +1162,36 @@
       entities: [{ t: 'savannafloor', x: 0, y: 0 },
                  { t: 'savannafx', x: 1, y: V_H - 1, roomSpan: true }]
                 .concat(ents).concat(V_FIELD_ENTS),
+      gating: true,
       solved: villageSolved,
+      /* P1-7: assisted solve, per puzzle row. Blocks move on their own
+         plates (origin-pinned), the hearth counts as lit, and each
+         unsettled puzzle stamps its own assisted: flag. */
+      onAssist: function (c) {
+        var es = c.ents(), i, j, p, covered, b, pl;
+        for (i = 0; i < V_PUZZLES.length; i++) {
+          p = V_PUZZLES[i];
+          covered = true;
+          for (j = 0; j < p.plates.length; j++)
+            if (!c.entHere(p.plates[j][0], p.plates[j][1], 'block')) covered = false;
+          if (p.flag && !c.flagged(p.flag)) covered = false;
+          if (covered) continue;
+          if (NEU.save) NEU.save.flag('assisted:' + p.id, 1);
+          if (p.flag) { c.flag(p.flag, 1); hearth = [0, 1, 2]; }
+          for (j = 0; j < p.plates.length; j++) {
+            if (c.entHere(p.plates[j][0], p.plates[j][1], 'block')) continue;
+            for (var k = 0; k < es.length; k++) {
+              b = es[k];
+              if (b.t !== 'block' || !b.origin || b.origin.room !== p.id) continue;
+              pl = null;
+              for (var m = 0; m < es.length; m++) if (es[m].t === 'plate' && es[m].x === b.x && es[m].y === b.y) pl = es[m];
+              if (pl) continue;
+              b.drawX = null; b.drawY = null; b.x = p.plates[j][0]; b.y = p.plates[j][1];
+              break;
+            }
+          }
+        }
+      },
       onSolved: function (c) {
         c.markSolved('s_village');
         if (NEU.juice && NEU.juice.hit) NEU.juice.hit('large');

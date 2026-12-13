@@ -129,6 +129,7 @@
   });
 
   function say(c, l, w?) { c.say(l, w || 'narr'); }
+  function keyName(def) { return NEU.keys ? NEU.keys.label(def) : def; }
 
   /* ── the woods' look ───────────────────────────────────────────────
      Every woods room carries one `woodsfloor` (its whole floor, painted
@@ -315,6 +316,11 @@
     var list: any = [
       { t: 'save', x: 6, y: 5 },
       { t: 'exit', x: 10, y: 1, to: 'wex_woods_01', spawn: 'from_forest_trail', style: 'tunnel' } as any,
+      /* P1-37: the storm hatch — the back door of the prize corridor
+         opens both ways in the world graph sense: down to h1_storm
+         without the quiz, so the corridor is a detour, not the road. */
+      { t: 'exit', x: 12, y: 11, to: 'h1_storm', spawn: 'top', style: 'hatch',
+        lines: ['a trapdoor in the wet grass. cold air comes up it, smelling of thunderstorms.'] } as any,
       /* knock on it: a secret the fork's signpost remembers */
       { t: 'npc', x: 3, y: 8, colour: '#4A4560', skin: 'barktree', look: 'tree', secret: 'woods_hollow', solid: true,
         run: function (c) {
@@ -846,6 +852,16 @@
         P('bush', 23, 8), P('ferns', 16, 5)
       ] }
   ];
+  /* P1-7: the hollow teaches pushing the way the savanna well does
+     (rooms-s s2_well onEnter) — back-ported to the first push room. */
+  FOREST_SRC[0].onEnter = function (c) {
+    if (c.flagged('a1_push_seen')) return;
+    c.flag('a1_push_seen', 1);
+    say(c, ['two stones, two plates.',
+            'press ' + keyName('z') + ' to push it.',
+            'press ' + keyName('u') + ' to take a push back.',
+            'press ' + keyName('r') + ' if you hate the result.']);
+  };
   /* the ridge gatehouse is where the ash court's arch lets you out */
   FOREST_SRC[FOREST_SRC.length - 2].spawns.altar = { x: 9, y: 3, face: 'down' };   /* area-local */
   var WOODS = E.merge('a_woods', WOODS_SRC.concat(FOREST_SRC), { tileset: 'woods', extra: {
@@ -962,7 +978,11 @@
      to east, so an old `west` spawn is where you arrive from the room
      before and `east` where you arrive from the room after. */
   function throneZero(c) {
-    if (c.flagged('throne_zero')) { say(c, ['a 0, cut into the stone. older than the thrones.']); return; }
+    if (c.flagged('throne_zero')) {
+      var tl = ['a 0, cut into the stone. older than the thrones.'];
+      if (c.flagged('tv_zero')) tl.push('a television at home said the same.');
+      say(c, tl); return;
+    }
     if (!c.has('nova')) { say(c, ['the stone between the thrones is scorched black.', 'whatever burned here burned hot.']); return; }
     c.flag('throne_zero', 1);
     if (NEU.juice && NEU.juice.hit) NEU.juice.hit('large', { colour: '#B892FF' });

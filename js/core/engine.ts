@@ -440,6 +440,55 @@
      so every reset in the first four seconds after the PAGE loaded was
      refused as spam. */
   var lastReset = -Infinity;
+  /* ── puzzle mercy (P1-7 / C10) ─────────────────────────────────────
+     Object state first: after enough pushes (or one reset) the stones
+     that are not home glint, so the room itself teaches without a sign
+     saying the answer. A gating room — a locked exit waits on its
+     solve, or the def says gating:true — offers an assisted solve
+     after two resets or about three minutes in the room: one more R
+     settles the stones and stamps assisted: beside solved:. A room
+     with its own multi-puzzle state (the village) takes over via
+     onAssist. */
+  var roomSince = 0, roomResets = 0, roomPushes = 0;
+  function gatingRoom() {
+    if (!room || room.__solved) return false;
+    if (room.gating) return true;
+    for (var i = 0; i < ents.length; i++)
+      if (ents[i].t === 'exit' && ents[i].locked && String(ents[i].locked).indexOf('solved:') === 0) return true;
+    return false;
+  }
+  function glintStep() {
+    var hot = roomResets >= 1 || roomPushes >= 6, i, e;
+    for (i = 0; i < ents.length; i++) {
+      e = ents[i];
+      if (e.t !== 'block') continue;
+      e.glint = hot && !entHere(e.x, e.y, 'plate') ? 1 : 0;
+    }
+  }
+  function assistReady() {
+    return gatingRoom() && (roomResets >= 2 || (roomSince && performance.now() - roomSince >= 180000));
+  }
+  function maybeOfferAssist() {
+    if (!assistReady() || room.__assistOffered) return;
+    room.__assistOffered = true;
+    say(['the stones have settled on being stuck. press r once more and this room will settle the puzzle for you — it will be marked assisted.'], 'narr');
+  }
+  function doAssist() {
+    if (typeof room.onAssist === 'function') room.onAssist(API);
+    else {
+      var free = ents.filter(function (e) { return e.t === 'block' && e.push && !entHere(e.x, e.y, 'plate'); });
+      ents.forEach(function (pl) {
+        if (pl.t !== 'plate' || pl.dead || entHere(pl.x, pl.y, 'block')) return;
+        var b = free.shift(); if (!b) return;
+        b.drawX = null; b.drawY = null; b.x = pl.x; b.y = pl.y;
+      });
+    }
+    if (NEU.save) NEU.save.flag('assisted:' + room.id, 1);
+    room.__assistOffered = false;
+    glintStep();
+    checkPuzzle();
+    say([room.__solved ? 'the room settles. assisted — the flag remembers.' : 'the room will not settle it further. the stones stay where they are.'], 'narr');
+  }
   var slideD = 0;         /* direction of an active ice slide; 0 = not sliding */
   var slideDead = false;  /* the direction a slide just died in — a held key must not re-commit */
 
@@ -477,6 +526,7 @@
       b.x = nx; b.y = ny;
     }
     if (NEU.sfx && NEU.sfx.snap) NEU.sfx.snap();
+    roomPushes++; glintStep();
     checkPuzzle();
     return true;
   }
@@ -525,7 +575,7 @@
         return !!entHere(p.x, p.y, 'block');
       });
     }
-    if (!done) return;
+    if (!done) { maybeOfferAssist(); return; }
     room.__solved = true;
     pushHist = [];
     if (NEU.sfx && NEU.sfx.tick) NEU.sfx.tick();
@@ -551,6 +601,7 @@
       return;
     }
     lastReset = performance.now();
+    if (assistReady() && room.__assistOffered) { doAssist(); return; }
     room.__solved = false;
     slideD = 0;
     slideDead = false;
@@ -564,7 +615,9 @@
       if (sp2) { px = (sp2.x + 0.5) * TILE; py = (sp2.y + 1) * TILE; vx = 0; vy = 0; face = sp2.face || face; }
     }
     if (room.onReset) room.onReset();
-    say(['the room resets itself. it has done this before.'], 'narr');
+    roomResets++; glintStep();
+    if (assistReady() && !room.__assistOffered) { room.__assistOffered = true; say(['the room resets itself. it has done this before.', 'the stones have settled on being stuck. press r once more and this room will settle the puzzle for you — it will be marked assisted.'], 'narr'); }
+    else say(['the room resets itself. it has done this before.'], 'narr');
   }
 
   /* ── movement ─────────────────────────────────────────────────────
@@ -1140,6 +1193,7 @@
     ents = spawnEnts(room);
     buildPartIndex();
     pushHist = [];
+    roomSince = performance.now(); roomResets = 0; roomPushes = 0; room.__assistOffered = false;
     var s = (room.spawns && room.spawns[target.spawn]) || (room.spawns && room.spawns.default);
     if (!s) {
       /* An exit naming a spawn the target room does not declare is a
@@ -2439,6 +2493,7 @@
     key: function (prefix, e) { return entityKey(prefix, room, e); },
     solved: function (id) { return NEU.save ? NEU.save.flagged('solved:' + id) : false; },
     markSolved: function (id) { if (NEU.save) NEU.save.flag('solved:' + id, 1); },
+    assisted: function (id) { return NEU.save ? NEU.save.flagged('assisted:' + id) : false; },
     later: later,
     /* the live room definition — rooms with hooks (dark, light, onReset)
        expose their state through it, and tests read it the same way */

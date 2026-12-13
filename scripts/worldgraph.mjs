@@ -24,7 +24,7 @@ const MODE_EDGES = [
 ];
 // One-way routes are intentional: d3_square is the park-gate entry to the city end; home's front door (e_home) opens onto it and the square's own threshold takes you back in.
 // Your bedroom door opens on the woods only until you have come home (rooms-e.js: the exit spawns `unless` home_open); the workshop's back door is the savanna's way in.
-// The way down to the storm is the stairs in the T stage of g_hall, the rank T room; the trapdoor in the arch wall drops shut behind you (rooms-g.js: the g_hall exits).
+// The way down to the storm is the stairs in the T stage of g_hall, the rank T room; the trapdoor in the arch wall drops shut behind you (rooms-g.js: the g_hall exits). The a1 hatch (rooms-a.js) reaches the same landing directly: the prize corridor is a detour, not the road (P1-37).
 // The Exo arena is entered by the scripted fight sequence (rooms-s.js:776); its hatch exits to the foyer (rooms-s.js:871).
 // Platform ascent and the tavern exits intentionally move forward or return to the woods.
 const ONE_WAY = new Set([
@@ -32,7 +32,7 @@ const ONE_WAY = new Set([
   'p1_tavern>m0', 'm7>p1_tavern',
   'p1_tavern>a_woods',
   'e_home>a1_clearing',
-  'g_hall>a1_clearing', 'x2_arena>x0_foyer',
+  'g_hall>a1_clearing', 'a_woods>h1_storm', 'x2_arena>x0_foyer',
   ...Array.from({ length: 7 }, (_, i) => `m${i}>m${i + 1}`),
   ...Array.from({ length: 3 }, (_, i) => `h${i}>h${i + 1}`),
   ...Array.from({ length: 3 }, (_, i) => `v${i}>v${i + 1}`)
