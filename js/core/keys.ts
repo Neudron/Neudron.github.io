@@ -29,6 +29,45 @@
   function bindings() { return (NEU.save && NEU.save.flag('opt_keys')) || {}; }
   function mark(k) { if (NEU.save && !NEU.save.flagged(k)) NEU.save.flag(k, 1); }
 
+  /* Guarded debugger emit: NEU.debugger.log (parallel API), else the
+     settings.debug.log already on this branch (no-op while off). */
+  function dbg(kind, msg) {
+    try {
+      var d = (NEU.debugger && NEU.debugger.log) ||
+              (NEU.settings && NEU.settings.debug && NEU.settings.debug.log);
+      if (d) d(kind, msg);
+    } catch (e) {}
+  }
+  function typingTarget(t) {
+    return !!(t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || '') || t.isContentEditable));
+  }
+  var lastSource = null;
+  function source(src) {
+    if (lastSource === src) return;
+    var prev = lastSource;
+    lastSource = src;
+    dbg('input', 'source ' + (prev || 'none') + ' -> ' + src);
+  }
+  var tabLast = {};
+  function tabCtx() {
+    try {
+      if (NEU.activeMinigame) return 'fight:' + NEU.activeMinigame;
+      if (NEU.boss && NEU.boss.active) return 'fight';
+      var q = document.getElementById('quest');
+      if (q && q.classList.contains('is-open')) return 'panel:quest';
+      if (NEU.settings && NEU.settings.open_) return 'panel:settings';
+      if (document.body && document.body.classList.contains('is-playing')) return 'playing';
+    } catch (e) {}
+    return 'landing';
+  }
+  function tabLog() { /* keys always exempts Tab (NEVER); downstream may swallow */
+    var ctx = tabCtx(), now = Date.now();
+    if (tabLast[ctx] && now - tabLast[ctx] < 2000) return;
+    tabLast[ctx] = now;
+    dbg('input', 'tab free (keys exempt) ctx=' + ctx);
+  }
+
+
   function get(def) { return bindings()[def] || def; }
   function label(def) { var k = get(def); return NAMES[k] || k.toLowerCase(); }
 
@@ -43,7 +82,10 @@
   }
 
   function set(def, key) {
-    if (isReserved(key)) return { ok: false, why: 'that key is reserved' };
+    if (isReserved(key)) {
+      dbg('input', 'rebind ' + def + ' rejected reserved');
+      return { ok: false, why: 'that key is reserved' };
+    }
     var k = norm(key), b = bindings(), prev = get(def), other = null, nb = {}, out = {}, d;
     for (d in b) nb[d] = b[d];
     for (var i = 0; i < DEFS.length; i++)
@@ -53,12 +95,14 @@
     for (d in nb) if (nb[d] !== d) out[d] = nb[d];
     if (NEU.save) NEU.save.flag('opt_keys', out);
     refresh();
+    dbg('input', 'rebind ' + def + ' -> ' + k + (other ? ' swapped ' + other : ''));
     return { ok: true, swapped: other, why: '' };
   }
 
   function reset() {
     if (NEU.save) NEU.save.flag('opt_keys', null);
     refresh();
+    dbg('input', 'rebind reset');
   }
 
   /* Every [data-k] element shows the keys named in it, so the help text
@@ -98,7 +142,11 @@
   /* Next keydown of any trust goes to the callback, Escape gives null.
      Routing is off until it lands. */
   var capturing = null;
-  function capture(cb) { capturing = cb; }
+  function capture(cb) {
+    if (capturing) dbg('input', 'capture latch replaced');
+    capturing = cb;
+    dbg('input', 'capture start');
+  }
 
   function onKey(e) {
     if (e.type === 'keydown') {
@@ -111,13 +159,21 @@
         capturing = null;
         e.stopImmediatePropagation();
         e.preventDefault();
+        if (!typingTarget(e.target)) source('keyboard');
+        dbg('input', e.key === 'Escape' ? 'capture cancel' : 'capture accepted');
         cb(e.key === 'Escape' ? null : e.key);
         return;
       }
     }
+    /* Source/Tab logging only: no typed text, text fields excluded.
+       Routing below keeps its trust check unchanged. */
+    if (e.type === 'keydown' && !typingTarget(e.target)) {
+      source('keyboard');
+      if (e.key === 'Tab' && !e.ctrlKey && !e.altKey && !e.metaKey) tabLog();
+    }
     if (!e.isTrusted || e.ctrlKey || e.altKey || e.metaKey) return;
     var t = e.target;
-    if (t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || '') || t.isContentEditable)) return;
+    if (typingTarget(t)) return;
     var r = route(e.key, { quiz: NEU.activeMinigame === 'quiz' });
     if (r.swallow) { e.stopImmediatePropagation(); e.preventDefault(); return; }
     if (norm(r.to) === norm(e.key)) return;
@@ -129,6 +185,19 @@
 
   addEventListener('keydown', onKey, true);
   addEventListener('keyup', onKey, true);
+  addEventListener('pointerdown', function (e) {
+    if (e.pointerType === 'touch') source('touch');
+  }, true);
+  addEventListener('gamepadconnected', function (e) {
+    var g: any = e.gamepad || {};
+    dbg('input', 'gamepad connected ' + String(g.id || '?').replace(/\s+/g, ' ').slice(0, 40));
+    source('gamepad');
+  });
+  addEventListener('gamepaddisconnected', function (e) {
+    var g: any = e.gamepad || {};
+    dbg('input', 'gamepad disconnected ' + String(g.id || '?').replace(/\s+/g, ' ').slice(0, 40));
+    if (lastSource === 'gamepad') lastSource = null;
+  });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', refresh);
   else refresh();
 

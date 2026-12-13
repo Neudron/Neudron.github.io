@@ -292,6 +292,53 @@ console.log('\n4e3. keybind rows always labelled; Tab free only in landing scrol
   ok('Tab is swallowed mid-fight', tabPrevented(F.__w) === true);
 }
 
+console.log('\n4e4. keys debugger emit (stub NEU.debugger.log)');
+{
+  const NEU = boot({}), w = NEU.__w, doc = w.document;
+  const seen = [];
+  NEU.debugger = { log: (k, m) => seen.push(k + ':' + m) };
+  const has = s => seen.some(x => x === s);
+  press(w, 'a');
+  ok('debugger: first keyboard source logged', has('input:source none -> keyboard'), seen);
+  const pev = new w.Event('pointerdown', { bubbles: true });
+  Object.defineProperty(pev, 'pointerType', { value: 'touch' });
+  w.dispatchEvent(pev);
+  ok('debugger: touch glyph source switch logged', has('input:source keyboard -> touch'), seen);
+  const gev = new w.Event('gamepadconnected'); gev.gamepad = { id: 'Test Pad' };
+  w.dispatchEvent(gev);
+  ok('debugger: gamepad connect + source logged',
+     has('input:gamepad connected Test Pad') && has('input:source touch -> gamepad'), seen);
+  const dev = new w.Event('gamepaddisconnected'); dev.gamepad = { id: 'Test Pad' };
+  w.dispatchEvent(dev);
+  ok('debugger: gamepad disconnect logged', has('input:gamepad disconnected Test Pad'), seen);
+  seen.length = 0;
+  doc.body.classList.remove('is-playing');
+  press(w, 'Tab');
+  const tabs1 = seen.filter(x => x.indexOf('tab free') >= 0).length;
+  press(w, 'Tab');
+  const tabs2 = seen.filter(x => x.indexOf('tab free') >= 0).length;
+  ok('debugger: Tab free logged once per ctx (throttled), landing',
+     tabs1 >= 1 && tabs2 === tabs1 && seen.some(x => /tab free.*ctx=landing/.test(x)), seen);
+  seen.length = 0;
+  const inp = doc.createElement('input'); doc.body.appendChild(inp);
+  inp.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }));
+  ok('debugger: Tab in a text field is not logged', !seen.some(x => x.indexOf('tab free') >= 0), seen);
+  let got = 'unset';
+  NEU.keys.capture(k => { got = k; });
+  ok('debugger: capture start logged', has('input:capture start'), seen);
+  press(w, 'Escape');
+  ok('debugger: capture Escape logs cancel, cb gets null', got === null && has('input:capture cancel'), seen);
+  NEU.keys.capture(k => { got = k; if (k) NEU.keys.set('z', k); });
+  press(w, 'k');
+  ok('debugger: capture accept + rebind result logged',
+     got === 'k' && has('input:capture accepted') && has('input:rebind z -> k'), seen);
+  seen.length = 0;
+  const bad = NEU.keys.set('x', 'Escape');
+  ok('debugger: reserved rebind rejected logged', !bad.ok && has('input:rebind x rejected reserved'), seen);
+  NEU.keys.reset();
+  ok('debugger: rebind reset logged', has('input:rebind reset'), seen);
+}
+
 console.log('\n4e2. her body stays framed, and seekers wear no circles');
 {
   const NEU = fresh(), S = NEU.scal, b = S.box;
