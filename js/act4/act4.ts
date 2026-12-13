@@ -120,10 +120,14 @@
     var s = (NEU.save && NEU.save.data) || {};
     var rooms = (NEU.engine && NEU.engine.rooms) || [];
     var resume = s.room && rooms.indexOf(s.room) >= 0;
+    var lost = s.room && !resume ? s.room : null;
+    if (lost && NEU.save && NEU.save.flag) NEU.save.flag('lost_room', lost);
     var room = resume ? s.room : HOME;
     var spawn = resume ? (s.spawn || 'default') : 'default';
 
-    if (room !== HOME && NEU.talk) {
+    if (lost && NEU.talk) {
+      NEU.talk(['that room is gone. you are home instead.'], 'narr');
+    } else if (room !== HOME && NEU.talk) {
       NEU.talk(['you were already somewhere. you are there again.'], 'narr');
     }
     return NEU.engine.enter(room, spawn);

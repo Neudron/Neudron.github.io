@@ -313,6 +313,7 @@
       if (file) {
         if (NEU.diff && NEU.diff.name) rows.push('tier ' + NEU.diff.name().toLowerCase());
         if (NEU.save.playtime) rows.push((NEU.save.playtime() / 3600).toFixed(1) + ' hrs on record');
+        if (NEU.quest && NEU.quest.progress) rows.push(NEU.quest.progress().pct + '% complete');
       }
       rows.push(!g.run ? 'not available' : file ? 'continue' : 'ready');
       elMeta.innerHTML = '';

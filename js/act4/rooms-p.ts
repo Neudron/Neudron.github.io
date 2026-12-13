@@ -467,17 +467,19 @@
     R(-8, -6, 16, 6, '#12081E'); R(-7, -5, 14, 5, '#5A3418');
     R(-7, -5, 14, 1, '#8A5A32'); R(-4, -3, 3, 1, '#2A1810');
   }
+  function tavFound(e) { return !!(e._found || (NEU.save && NEU.save.flagged && NEU.save.flagged('tavern_secret'))); }
   function drawSecret(g, e, d) {
     pix(g);
     pic('vzi:secret', 18, 9, 9, 8, paintSecret, g, d);
-    if (e._found) box(g, '#E8DCC0', (d.sx | 0) - 2 * (d.S || 1), (d.sy | 0) - 4 * (d.S || 1), 4 * (d.S || 1), 3 * (d.S || 1));
+    if (tavFound(e)) box(g, '#E8DCC0', (d.sx | 0) - 2 * (d.S || 1), (d.sy | 0) - 4 * (d.S || 1), 4 * (d.S || 1), 3 * (d.S || 1));
   }
   K.kind('tavernsecret', {
     interactive: function () { return true; },
     fire: function (e, sys) {
       if (openBox(e, sys)) return;
-      if (!e._found) {
+      if (!tavFound(e)) {
         e._found = true;
+        if (NEU.save && NEU.save.flag) NEU.save.flag('tavern_secret', 1);
         sys.say(['under the loose board: a note. "the soup is fine." it is not.'], 'narr');
         if (NEU.juice && NEU.juice.hit) NEU.juice.hit('small');
         sys.burst(e, 5, '#E8DCC0');

@@ -231,7 +231,13 @@
         { t: 'save', x: W - 4, y: 8 },
         P('podium', 16, 8, { solid: true,
             lines: ['PRIZE BACKSTAGE. nine stages, one host.',
-                    'complaints go in the bin. there is no bin.'] }),
+                    'complaints go in the bin. there is no bin.'],
+            run: function (c) {
+              var hs = ['PRIZE BACKSTAGE. nine stages, one host.', 'complaints go in the bin. there is no bin.'];
+              if (NEU.save && NEU.save.flagged && NEU.save.flagged('hall_secrets_all'))
+                hs.push('psst. the storm rooms keep count. three marks. you found them all.');
+              c.say(hs, 'narr');
+            } }),
         P('palm', 2, 4), P('palm', W - 3, 8), P('palm', 1, 8)
       ];
       for (var n = 0; n < 9; n++) {
@@ -320,7 +326,7 @@
       P('stormlamp', 7, 4, { solid: true, lines: ['a lamp that keeps burning in weather that should have put it out.', 'the glass is warm. nobody maintains it.'] }),
       P('stormlamp', 13, 4, { solid: true, lines: ['the other lamp. it dims when the door flashes.', 'there is no wiring.'] }),
       P('rubble', 14, 7, { lines: ['wet gravel. something scratched underneath, or just the rain.'] }),
-      P('rubble', 5, 8, { lines: ['under the loose stones, a rune scratched by hand.', 'someone stood here a long time, waiting for the weather to stop.'], secret: true }),
+      P('rubble', 5, 8, { lines: ['under the loose stones, a rune scratched by hand.', 'someone stood here a long time, waiting for the weather to stop.'], secret: true, flag: 'secret_h1' }),
       P('rod', 18, 3, { solid: true, lines: ['an iron rod, ridged with old burns.', 'it hums when the sky forks.'] })
     ],
     onEnter: function (c) {
@@ -376,7 +382,7 @@
       P('pillar', 5, 4), P('pillar', 25, 4), P('pillar', 5, 13), P('pillar', 25, 13),
       P('coin', 22, 11, { lines: ['a coin.', 'it is painted on the floor. someone thought that was funny.'] }),
       P('hpanel', 8, 8, { lines: ['a service panel on a stalk, blinking at a slow, patient rate.', 'the readout is a row of dashes. it has been blinking since before you came in.'] }),
-      P('hpanel', 22, 8, { lines: ['the second panel. its light is out of step with the first.', 'under the grime, a scratch: one, then two, then nothing. someone counted.'], secret: true })
+      P('hpanel', 22, 8, { lines: ['the second panel. its light is out of step with the first.', 'under the grime, a scratch: one, then two, then nothing. someone counted.'], secret: true, flag: 'secret_h2' })
     ],
     onEnter: function (c) {
       /* The trip is committed on the decision, so a reload before the
@@ -646,7 +652,7 @@
       P('tinyshroom', 6, 3, { lines: ['a small mushroom. a spot of green on it, like a stain.'] }),
       P('tinyshroom', 14, 7, { k: 1, lines: ['another tiny one, growing out of a ring of darker soil.'] }),
       P('tinyshroom', 7, 7, { k: 2, lines: ['this one is bent toward the wall, as if listening.'] }),
-      P('tinyshroom', 13, 3, { k: 3, lines: ['under its cap, a message in spore-print: nothing you can read.', 'you are certain it means something.'], secret: true }),
+      P('tinyshroom', 13, 3, { k: 3, lines: ['under its cap, a message in spore-print: nothing you can read.', 'you are certain it means something.'], secret: true, flag: 'secret_h3' }),
       P('spoon', 6, 5, { lines: ['a spoon, hanging in the air.', 'it points at the pot, the way a compass points north.'] }),
       P('spoon', 14, 5, { k: 1, lines: ['a second spoon. it is not reflecting you.'] })
     ],
