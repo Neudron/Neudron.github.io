@@ -33,8 +33,8 @@ const MODULES = [
 let pass = 0, fail = 0;
 const ok = (n, c) => { c ? (pass++, console.log('  ok   ' + n))
                          : (fail++, console.log('  FAIL ' + n)); };
-function boot(store) {
-  const dom = new JSDOM(HTML, { pretendToBeVisual: true, url: 'https://www.neu.ac/', runScripts: 'outside-only' });
+function boot(store, url) {
+  const dom = new JSDOM(HTML, { pretendToBeVisual: true, url: url || 'https://www.neu.ac/', runScripts: 'outside-only' });
   const w = dom.window;
   w.document.querySelectorAll('noscript').forEach(n => n.remove());
   const st = w.setTimeout.bind(w), si = w.setInterval.bind(w);
@@ -421,6 +421,43 @@ console.log('\n5. fast darts cannot step over the soul');
   ok('a slow dart passing 6.5px from the centre still hits', trial(120, 6.5));
 }
 
+
+/* P0-17: ?seed=N makes Scal patterns and the quiz deal reproducible.
+   Same seed => same attack-history hash over two independent boots;
+   no seed => history still runs (fresh random seed as before). */
+{
+  const runScal = (url) => {
+    const NEU = boot(null, url);
+    NEU.scal.invincible(true);
+    NEU.scal.open();
+    NEU.scal.simulate(3);
+    const shots = [];
+    for (const name of NEU.scalAtk.pools[0].slice(0, 6)) {
+      NEU.scal.force(name); NEU.scal.simulate(2);
+      for (const b of NEU.scal.bullets.slice(0, 40)) shots.push(Math.round((b.vx || 0) * 100) + ',' + Math.round((b.vy || 0) * 100));
+    }
+    return NEU.scalAtk.debug.history.map((h) => h.name + '@' + h.f + ':' + h.lvl).join(',') + '|' + shots.join(';');
+  };
+  const h1 = runScal('https://www.neu.ac/?seed=777');
+  const h2 = runScal('https://www.neu.ac/?seed=777');
+  ok('seed=777: Scal pattern hash identical over two runs (' + h1.split('|')[0].split(',').length + ' attacks)', h1.length > 100 && h1 === h2);
+  ok('seed=778: Scal pattern hash differs from seed=777', runScal('https://www.neu.ac/?seed=778') !== h1);
+  const hNs = runScal('https://www.neu.ac/');
+  ok('no seed: Scal fight still produces a pattern history', hNs.length > 0);
+  /* quiz: load quiz module(es) not in this suite boot, then compare deals */
+  const quizDeal = (url) => {
+    const NEU = boot(null, url);
+    const w = NEU.__w;
+    for (const f of ['core/rand.js', 'act4/quiz.js']) {
+      const pp = path.join(ROOT, 'js', f);
+      if (srcExists(pp)) { try { w.eval(readSrc(pp, 'utf8')); } catch (e) { console.log('  !! quiz seed boot ' + f + ': ' + e.message); } }
+    }
+    return JSON.stringify(NEU.quiz.questions);
+  };
+  const q1 = quizDeal('https://www.neu.ac/?seed=42');
+  const q2 = quizDeal('https://www.neu.ac/?seed=42');
+  ok('seed=42: quiz initial deal identical over two boots', q1.length > 10 && q1 === q2);
+}
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 console.log(fail ? 'SOME FAIL' : 'ALL PASS');
 process.exit(fail ? 1 : 0);

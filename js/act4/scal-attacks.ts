@@ -34,7 +34,8 @@
   }
   function D(d) { return d * K; }
   function V(v) { return v * 60 * K * mul('bulletSpeed'); }
-  /* the pattern stream: Math.random until start() gives each fight its own seeded one */
+  /* the pattern stream: NEU.rand.seeded from ?seed=N when the link carries
+     one (reproducible fight), a fresh random seed otherwise (story path) */
   var RNG = Math.random;
   function rnd(a, b) { return a + RNG() * (b - a); }
   function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
@@ -2546,7 +2547,8 @@
     /* the fight begins: the lead-in, which is the Sepulcher's 270 f delay */
     start: function () {
       G = fresh(); acc = 0; K = A.AW / 2000;
-      RNG = NEU.rand.seeded((Math.random() * 4294967296) >>> 0);
+      var sm = /[?&]seed=(-?\d+)/.exec((typeof location !== 'undefined' && location.search) || '');
+      RNG = NEU.rand.seeded(sm ? (+sm[1] >>> 0) : ((Math.random() * 4294967296) >>> 0));
       begin('SummonSepulcher');
     },
     /* the fight is closed */

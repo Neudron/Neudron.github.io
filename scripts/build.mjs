@@ -8,7 +8,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fanRefs, isReferencedFan } from './lib/fan-refs.mjs';
-import { readSource } from './lib/source.mjs';
+import { readSource, tsTwin } from './lib/source.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = path.join(ROOT, 'dist');
@@ -61,12 +61,75 @@ function assertNoGeneratedOriginal(label, s) {
     throw new Error(label + ' still references removed AI-generated art: img/act4/original/');
 }
 
-async function concat(files) {
-  const parts = [];
-  for (const f of files) {
-    parts.push('/* ' + f + ' */\n' + readSource(path.join(ROOT, f)));
+function concatParts(files) {
+  return files.map((f) => ({ file: f, src: readSource(path.join(ROOT, f)) }));
+}
+/* Join like the old concat(), recording each part's first line in the joined
+   text so a transform sourcemap can be remapped to real source files. */
+function joinParts(parts) {
+  let out = '';
+  for (const p of parts) {
+    if (out) out += '\n;\n';
+    const head = '/* ' + p.file + ' */\n';
+    p.startLine = out.split('\n').length - 1 + 1;
+    p.lineCount = p.src.split('\n').length;
+    const abs = path.join(ROOT, p.file);
+    p.source = '../../' + path.relative(ROOT, tsTwin(abs) || abs).split(path.sep).join('/');
+    out += head + p.src;
   }
-  return parts.join('\n;\n');
+  return out;
+}
+/* Sourcemap VLQ (base64) decode/encode + remap of a single-input transform
+   map onto the concat parts: segments landing in a part point at that file. */
+const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+const B64V = Object.fromEntries([...B64].map((c, i) => [c, i]));
+function vlqDecode(str) {
+  const vals = []; let shift = 0, cur = 0;
+  for (const ch of str) {
+    const d = B64V[ch];
+    cur += (d & 31) << shift;
+    if (d & 32) shift += 5;
+    else { const neg = cur & 1; cur >>= 1; vals.push(neg ? -cur : cur); cur = 0; shift = 0; }
+  }
+  return vals;
+}
+function vlqEncode(v) {
+  let x = v < 0 ? ((-v) << 1) | 1 : v << 1, out = '';
+  do { let d = x & 31; x >>= 5; if (x) d |= 32; out += B64[d]; } while (x);
+  return out;
+}
+function remapConcatMap(mapText, parts, outName) {
+  const map = JSON.parse(mapText);
+  const sources = [], contents = [], idxBySource = new Map();
+  const partFor = (line) => {
+    for (let i = parts.length - 1; i >= 0; i--)
+      if (line >= parts[i].startLine && line < parts[i].startLine + parts[i].lineCount) return parts[i];
+    return null;
+  };
+  let pSrc = 0, pLine = 0, pCol = 0, oSrc = 0, oLine = 0, oCol = 0;
+  const lines = map.mappings.split(';').map((lineStr) => {
+    let genCol = 0, prevGenCol = 0; const segs = [];
+    if (lineStr) for (const segStr of lineStr.split(',')) {
+      if (!segStr) continue;
+      const v = vlqDecode(segStr);
+      genCol += v[0];
+      let out = vlqEncode(genCol - prevGenCol); prevGenCol = genCol;
+      if (v.length >= 4) {
+        pSrc += v[1]; pLine += v[2]; pCol += v[3];
+        const part = partFor(pLine);
+        if (part) {
+          let si = idxBySource.get(part.source);
+          if (si === undefined) { si = sources.length; idxBySource.set(part.source, si); sources.push(part.source); contents.push(part.src); }
+          const nl = pLine - part.startLine;
+          out += vlqEncode(si - oSrc) + vlqEncode(nl - oLine) + vlqEncode(pCol - oCol);
+          oSrc = si; oLine = nl; oCol = pCol;
+        }
+      }
+      segs.push(out);
+    }
+    return segs.join(',');
+  });
+  return { version: 3, file: outName, sources, sourcesContent: contents, names: [], mappings: lines.join(';') };
 }
 
 function assertBundleCoverage(html) {
@@ -124,7 +187,7 @@ async function main() {
   const pixiBuild = await build({
     absWorkingDir: ROOT,
     entryPoints: [path.join(ROOT, 'js/render/gfx.ts'), path.join(ROOT, 'js/render/page.ts')],
-    bundle: true, splitting: true, format: 'esm', target: 'es2020', minify: true, legalComments: 'inline',
+    bundle: true, splitting: true, format: 'esm', target: 'es2020', minify: true, legalComments: 'inline', sourcemap: 'external',
     outdir: path.join(DIST, 'assets'), entryNames: '[name].[hash]', chunkNames: 'shared-[hash]',
     metafile: true, logLevel: 'silent'
   });
@@ -151,21 +214,32 @@ async function main() {
   const gfxLoader = '\n;import("./' + gfxName + '").catch(function () {});\n';
 
   /* code split at the two seams the browser needs */
-  const gameSrc = await concat(GAME) + gfxLoader;
+  const gameParts = concatParts(GAME);
+  const gameSrc = joinParts(gameParts) + gfxLoader;
   assertNoGeneratedOriginal('game bundle', gameSrc);
   /* keep the /*! licence notice (fightbox.js ports MIT code); shell and scene stay 'none' */
-  const gameMin = (await transform(gameSrc, { minify: true, target: 'es2018', legalComments: 'inline' })).code;
+  const gameTr = await transform(gameSrc, { minify: true, target: 'es2018', legalComments: 'inline', sourcemap: true, sourcefile: 'game-bundle.js' });
+  const gameMin = gameTr.code;
   const gameName = 'game.' + hash(gameMin) + '.js';
-  await writeAsset('assets', gameName, gameMin);
+  await writeAsset('assets', gameName, gameMin + '\n//# sourceMappingURL=' + gameName + '.map\n');
+  await writeAsset('assets', gameName + '.map', JSON.stringify(remapConcatMap(gameTr.map, gameParts, gameName)));
 
   const prelude = await read('scripts/prelude.js');
+  const shellParts = [{ file: 'scripts/prelude.js', src: prelude }, ...concatParts(SHELL)];
   const shellSrc = 'window.__NEU_PAGE_GFX_URL__ = "./' + pageGfxName + '";\n' +
     'window.__NEU_GAME_URL__ = "assets/' + gameName + '";\n' +
-    prelude + '\n;\n' + await concat(SHELL);
+    joinParts(shellParts);
   assertNoGeneratedOriginal('shell bundle', shellSrc);
-  const shellMin = (await transform(shellSrc, { minify: true, target: 'es2018', legalComments: 'none' })).code;
+  const shellTr = await transform(shellSrc, { minify: true, target: 'es2018', legalComments: 'none', sourcemap: true, sourcefile: 'shell-bundle.js' });
+  const shellMin = shellTr.code;
   const shellName = 'shell.' + hash(shellMin) + '.js';
-  await writeAsset('assets', shellName, shellMin);
+  /* shell parts start after the two window.* header lines joinParts did not
+     count; shift segment lines back by remapping against parts whose
+     startLine was computed inside joinParts from its own text start. The
+     two header lines precede every part, so adjust before remap. */
+  for (const part of shellParts) part.startLine += 2;
+  await writeAsset('assets', shellName, shellMin + '\n//# sourceMappingURL=' + shellName + '.map\n');
+  await writeAsset('assets', shellName + '.map', JSON.stringify(remapConcatMap(shellTr.map, shellParts, shellName)));
 
   const scene = await build({
     absWorkingDir: ROOT,
@@ -179,12 +253,21 @@ async function main() {
     target: 'es2022',
     minify: true,
     legalComments: 'none',
+    sourcemap: 'external',
     metafile: true,
     logLevel: 'silent'
   });
   const entry = Object.keys(scene.metafile.outputs).find((f) => /assets\/scene\.[A-Z0-9]+\.js$/.test(f));
   if (!entry) throw new Error('scene entry missing from esbuild output');
   const sceneName = path.basename(entry);
+  /* esbuild external maps ship beside each bundle; link them so a prod
+     stack trace resolves without guessing the hashed name. */
+  for (const out of [...Object.keys(pixiBuild.metafile.outputs), ...Object.keys(scene.metafile.outputs)]) {
+    if (!out.endsWith('.js')) continue;
+    const abs = path.join(ROOT, out);
+    const txt = await fs.readFile(abs, 'utf8');
+    if (!txt.includes('sourceMappingURL=')) await fs.writeFile(abs, txt + '\n//# sourceMappingURL=' + path.basename(out) + '.map\n');
+  }
 
   /* css keeps its own directory so ../fonts and ../img still resolve */
   for (const [src, out] of [['css/style.css', 'style'], ['css/game.css', 'game']]) {
@@ -244,6 +327,8 @@ async function main() {
   console.log('  page ', pageGfxName, ((await fs.stat(path.join(DIST, 'assets', pageGfxName))).size / 1024).toFixed(1) + 'K raw');
   console.log('  shared pixi x' + sharedFiles.length, ((await Promise.all(sharedFiles.map(async (f) => (await fs.stat(path.join(DIST, 'assets', path.basename(f)))).size))).reduce((a, b) => a + b, 0) / 1024).toFixed(1) + 'K raw');
   console.log('  scene', sceneName, ((await fs.stat(path.join(DIST, 'assets', sceneName))).size / 1024).toFixed(1) + 'K raw');
+  for (const m of (await fs.readdir(path.join(DIST, 'assets'))).filter((f) => f.endsWith('.map')).sort())
+    console.log('  map  ', m, (((await fs.stat(path.join(DIST, 'assets', m))).size) / 1024).toFixed(1) + 'K');
 }
 
 main().catch((e) => { console.error(e); process.exit(1); });
