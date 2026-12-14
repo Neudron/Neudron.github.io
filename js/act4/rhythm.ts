@@ -76,7 +76,7 @@
   var EASE_IN = 0.6;                 /* the arrows fade out before the soul moves */
   var EASE_OUT = 0.45;               /* and are back a beat later: this is the return */
   var INTRO = 2.4;                   /* mics collide, explode, the disco sphere drops */
-  var WIND_UP = 0.3;                 /* s: the merchant's tell before each throw wave */
+  /* WIND_UP lives in rhythm-attacks.ts (NEU.rhythmAttacks), aliased in the WO-E section below. */
   var BPM = [], SEC = [], BREAK_AT = [], BREAK_RAW = [], RETURN_AT = [];
   function barOf(s) { return 4 * 60 / BPM[Math.min(s, BPM.length - 1)]; }
   function setAll(dst, src) { dst.length = 0; for (var i = 0; i < src.length; i++) dst.push(src[i]); }
@@ -1151,138 +1151,21 @@
      corner : mark far corner, he sprints in, freezes a straight aim through the soul, dashes 0.48 s
      ring/wall : marked-origin axe ring, two-slot wall that moves two lanes at a time
      S.breakView is valid only while S.mode === 'break' (see publishView). */
-  var ARENA_SIZE = 320;
-  var ARENA_BOX = { AX: 0, AY: 0, AW: ARENA_SIZE, AH: ARENA_SIZE };
-  var WALL_SLOTS = 12;
-  var WALL_GAPS = [0.2, 0.42, 0.7, 0.95, 0.7, 0.45, 0.2, 0.0, 0.24, 0.5, 0.28, 0.05];
-  var BOTTLE_FLOOR = 292;
-  var HAZARD_RADIUS = { coin: 12, axe: 12, bottle: 10, wisp: 9 };
-  function hitRadius(h) { return HAZARD_RADIUS[h.kind]; }
-  function wallSlots(_g?) { return WALL_SLOTS; }
-  var RIM = 16, TIP_T = 0.30, TIP_R = 10, HOOK_T = 1.5, HOOK_BOTTLE = 0.65, RETRACT_T = 0.25;
-  var DASH_APPROACH = 0.35, DASH_T = 0.48, DASH_REC = 0.55, DASH_R = 16, LURE_R = 42, ROPE_SLACK = 72;
-  var TELL: any = { coin: [0.45, 0.35], bottle: [0.5, 0.35], ring: [0.5, 0.35], wall: [0.65, 0.35], hook: [0.7, 0.55], dash: [0.75, 0.6] };
-  var PATOF: any = { coin: 0, bottle: 1, ring: 2, wall: 3 };
-  var BEATS: any = { coin: [2, 6, 10, 13], bottle: [2, 6, 10, 13], ring: [2, 6, 10, 13], wall: [2, 8],
-                     hook: [2, 6, 10], corner: [2, 9], 'corner-alt': [2, 8] };
-  /* The objective: a box stays open (the song loops 8 beats back) until the soul has done what the recipe asks.
-     need is per tier [bot, easy, medium, hard, vhard, ultrakill, finalbreath]; Bot counts every resolved attack. */
-  var OBJ: any = {
-    coin:   { label: 'DODGE VOLLEYS', need: [2, 3, 4, 5, 6, 7, 8] },
-    bottle: { label: 'DODGE VOLLEYS', need: [2, 3, 4, 5, 6, 7, 8] },
-    ring:   { label: 'DODGE VOLLEYS', need: [2, 3, 4, 5, 6, 7, 8] },
-    wall:   { label: 'SLIP WALLS', need: [1, 2, 2, 3, 3, 4, 4] },
-    hook:   { label: 'DODGE HOOKS', need: [3, 4, 5, 5, 6, 7, 8] },
-    corner: { label: 'LURE HIM INTO THE CORNER', need: [1, 1, 1, 2, 2, 2, 3] }
-  };
-  OBJ['corner-alt'] = OBJ.corner;
-  var MAX_LOOPS = 6, LOOP_BEATS = 8, LOOP_AT = 14;
-  /* once the authored beats run out the recipe repeats on a grid: (first beat, period) and the least gap after the last */
-  var GRID: any = { coin: [2, 4], bottle: [2, 4], ring: [2, 4], wall: [2, 8], hook: [2, 4], dash: [2, 8] };
-  var MING: any = { coin: 2, bottle: 2, ring: 2, wall: 4, hook: 3, dash: 6 };
-  var FORCED_LINE = "fine. i'll let that one go. don't get used to it.";
-  var HAND_Y = [70, 250, 130, 200];
-  /* tell = authored base scaled by the tier's 'tele' factor, never under the kind's floor */
-  function tellOf(kind) { var t = TELL[kind]; return Math.max(t[1], t[0] * (NEU.boss ? NEU.boss.mul('tele') : 1)); }
-  function clampN(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
-  /* x of a lobbed bottle thrown from x0 so that it is at row y with x equal tx (descending root) */
-  function lobVx(x0, y0, vy, sy, tx) {
-    var D = vy * vy - 560 * (y0 - sy), t = D > 0 ? (-vy + Math.sqrt(D)) / 280 : -vy / 280;
-    return Math.max(-280, Math.min(280, (tx - x0) / Math.max(0.3, t)));
-  }
+  /* Constants & pure planners: rhythm-attacks.ts (loaded first) owns them; aliases keep callers unchanged. */
+  var RA = NEU.rhythmAttacks;
+  var ARENA_SIZE = RA.ARENA_SIZE, ARENA_BOX = RA.ARENA_BOX, WALL_SLOTS = RA.WALL_SLOTS, WALL_GAPS = RA.WALL_GAPS;
+  var BOTTLE_FLOOR = RA.BOTTLE_FLOOR, HAZARD_RADIUS = RA.HAZARD_RADIUS, RIM = RA.RIM;
+  var TIP_T = RA.TIP_T, TIP_R = RA.TIP_R, HOOK_T = RA.HOOK_T, HOOK_BOTTLE = RA.HOOK_BOTTLE, RETRACT_T = RA.RETRACT_T;
+  var DASH_APPROACH = RA.DASH_APPROACH, DASH_T = RA.DASH_T, DASH_REC = RA.DASH_REC, DASH_R = RA.DASH_R, LURE_R = RA.LURE_R, ROPE_SLACK = RA.ROPE_SLACK;
+  var PATOF = RA.PATOF, BEATS = RA.BEATS, OBJ = RA.OBJ, MAX_LOOPS = RA.MAX_LOOPS, LOOP_BEATS = RA.LOOP_BEATS, LOOP_AT = RA.LOOP_AT;
+  var GRID = RA.GRID, MING = RA.MING, FORCED_LINE = RA.FORCED_LINE, HAND_Y = RA.HAND_Y, WIND_UP = RA.WIND_UP;
+  var hitRadius = RA.hitRadius, wallSlots = RA.wallSlots, tellOf = RA.tellOf, clampN = RA.clampN, lobVx = RA.lobVx;
   /* Hooks into the style/TP owner (WO-D, near judge): graze award, accepted soul contact, lure style. */
   var HOOKS = { awardGraze: awardGraze, acceptSoulHit: acceptSoulHit, awardLure: awardLure };
 
-  /* planWave: the committed objects of one throw. o = { tell, hand:{x,y}, id, gap } */
-  function planWave(pat, n, so, tb, o?) {
-    var side = n & 1, out = [], tele = [], k, a, T = (o && o.tell) || WIND_UP;
-    var sx = Math.max(24, Math.min(ARENA_SIZE - 24, so ? so.x : ARENA_SIZE / 2));
-    var sy = Math.max(24, Math.min(ARENA_SIZE - 24, so ? so.y : ARENA_SIZE / 2));
-    if (pat === 0) {
-      var hd = (o && o.hand) || { x: side ? ARENA_SIZE + RIM : -RIM, y: HAND_Y[n & 3] };
-      for (k = 0; k < (tierIndex() >= 3 ? 2 : 1); k++) {
-        var cx = sx + (k ? (sx < 160 ? 70 : -70) : 0), cy = sy + (k ? (sy < 160 ? 70 : -70) : 0);
-        a = Math.atan2(cy - hd.y, cx - hd.x);
-        out.push({ kind: 'coin', x: hd.x, y: hd.y, vx: Math.cos(a) * 200, vy: Math.sin(a) * 200, grav: false, broke: false });
-        tele.push({ kind: 'aim', x0: hd.x, y0: hd.y, x1: cx, y1: cy, col: '#FFE35A', born: tb || 0, ttl: T + 0.28 });
-      }
-    } else if (pat === 1) {
-      var syT = Math.max(80, Math.min(268, sy));
-      for (k = 0; k < (tierIndex() >= 2 ? 2 : 1); k++) {
-        var from = (k === 0 && o && o.hand) ? (o.hand.x > 160 ? 1 : 0) : (n + k) & 1;
-        var x0 = from ? ARENA_SIZE + RIM : -RIM, y0 = 144, vy0 = -210 - k * 35;
-        var tx = k ? Math.max(32, Math.min(ARENA_SIZE - 32, sx + (sx < 160 ? 96 : -96))) : sx;
-        var lvx = lobVx(x0, y0, vy0, syT, tx);
-        out.push({ kind: 'bottle', x: x0, y: y0, vx: lvx, vy: vy0, grav: true, broke: false, age: 0 });
-        tele.push({ kind: 'lob', side: from, y: y0, x0: x0, y0: y0, vx: lvx, vy: vy0, tx: tx, ty: syT, col: '#4AC2E0', born: tb || 0, ttl: T + 0.34 });
-      }
-    } else if (pat === 2) {
-      var ph = n * 2.1;
-      var ox = Math.max(42, Math.min(ARENA_SIZE - 42, sx + Math.cos(ph) * 108));
-      var oy = Math.max(42, Math.min(ARENA_SIZE - 42, sy + Math.sin(ph) * 108));
-      if (Math.hypot(ox - sx, oy - sy) < 84) {
-        ox = sx < 160 ? 256 : 64;
-        oy = sy < 160 ? 256 : 64;
-      }
-      var aim = Math.atan2(sy - oy, sx - ox);
-      var ringTl: any = { kind: 'ring', x: ox, y: oy, aim: aim, col: '#C24AE0', born: tb || 0, ttl: T + 0.18 };
-      for (k = 0; k < 8; k++) {
-        a = aim + (k - 1) * Math.PI / 4;
-        var sp2 = k & 1 ? 145 : 95;
-        out.push({ kind: 'axe', x: ox, y: oy, vx: Math.cos(a) * sp2, vy: Math.sin(a) * sp2, grav: false, broke: false, spin: 0 });
-      }
-      if (n % 4 === 3) {
-        var wvx = Math.cos(aim + 1.9) * 42, wvy = Math.sin(aim + 1.9) * 42 + 20;
-        out.push({ kind: 'wisp', x: ox, y: oy, vx: wvx, vy: wvy, grav: false, broke: false, age: 0, spin: 0 });
-        ringTl.wispAngle = Math.atan2(wvy, wvx);
-      }
-      tele.push(ringTl);
-    } else {
-      var ns = WALL_SLOTS, sh = ARENA_SIZE / ns, gap = o && o.gap !== undefined ? o.gap : Math.round(WALL_GAPS[n % WALL_GAPS.length] * (ns - 2)), v2 = ARENA_SIZE / 2.9;
-      tele.push({ kind: 'wall', side: side, gap: gap, ns: ns, sh: sh, col: '#FFD34E', born: tb || 0, ttl: T + 0.38 });
-      for (k = 0; k < ns; k++) {
-        if (k === gap || k === gap + 1) continue;
-        out.push({ kind: 'coin', x: side ? ARENA_SIZE + RIM : -RIM, y: sh * (k + 0.5), vx: side ? -v2 : v2, vy: 0, grav: false, broke: false });
-      }
-    }
-    for (k = 0; k < out.length; k++) { out[k].wave = n; out[k].entered = false; if (o && o.id) out[k].id = o.id + ':' + k; }
-    return { i: pat, n: n, hazards: out, telegraphs: tele };
-  }
-  function spawnAt(pat, n, _g, so) { return planWave(pat, n, so, 0).hazards; }
+  var planWave = RA.planWave, spawnAt = RA.spawnAt;
 
-  /* rim path: the Merchant walks the perimeter, never across the box */
-  function rimS(x, y) {
-    var W = ARENA_SIZE + 2 * RIM, dT = Math.abs(y + RIM), dB = Math.abs(y - ARENA_SIZE - RIM), dL = Math.abs(x + RIM), dR = Math.abs(x - ARENA_SIZE - RIM);
-    var m = Math.min(dT, dB, dL, dR);
-    if (m === dT) return clampN((x + RIM) / W, 0, 1);
-    if (m === dR) return 1 + clampN((y + RIM) / W, 0, 1);
-    if (m === dB) return 3 - clampN((x + RIM) / W, 0, 1);
-    return 4 - clampN((y + RIM) / W, 0, 1);
-  }
-  function rimPt(s) {
-    var W = ARENA_SIZE + 2 * RIM, q = ((s % 4) + 4) % 4, u = q % 1, e = q | 0;
-    if (e === 0) return { x: u * W - RIM, y: -RIM };
-    if (e === 1) return { x: ARENA_SIZE + RIM, y: u * W - RIM };
-    if (e === 2) return { x: ARENA_SIZE + RIM - u * W, y: ARENA_SIZE + RIM };
-    return { x: -RIM, y: ARENA_SIZE + RIM - u * W };
-  }
-  function rimLerp(p, q, u) {
-    var s0 = rimS(p.x, p.y), d = rimS(q.x, q.y) - s0;
-    d = ((d + 6) % 4) - 2;
-    return u >= 1 ? { x: q.x, y: q.y } : rimPt(s0 + d * u);
-  }
-  /* first arena-edge crossing of the ray from (px,py) along (dx,dy) */
-  function rayExit(px, py, dx, dy) {
-    var t = 1e9;
-    if (dx > 1e-9) t = Math.min(t, (ARENA_SIZE - px) / dx); else if (dx < -1e-9) t = Math.min(t, -px / dx);
-    if (dy > 1e-9) t = Math.min(t, (ARENA_SIZE - py) / dy); else if (dy < -1e-9) t = Math.min(t, -py / dy);
-    return { x: px + dx * t, y: py + dy * t };
-  }
-  /* distance from point (px,py) to segment a-b */
-  function segDist(ax, ay, bx, by, px, py) {
-    var vx = bx - ax, vy = by - ay, l2 = vx * vx + vy * vy, t = l2 > 1e-9 ? clampN(((px - ax) * vx + (py - ay) * vy) / l2, 0, 1) : 0;
-    return Math.hypot(px - (ax + vx * t), py - (ay + vy * t));
-  }
+  var rimS = RA.rimS, rimPt = RA.rimPt, rimLerp = RA.rimLerp, rayExit = RA.rayExit, segDist = RA.segDist;
   function mkRec(a, kind, org, tgt, tellAt, releaseAt, endsAt) {
     var r: any = { id: 's' + round + 'b' + a.box + 'a' + a.recs.length, kind: kind, recipe: a.recipe, box: a.box,
                    origin: { x: org.x, y: org.y }, target: { x: tgt.x, y: tgt.y },
@@ -1911,55 +1794,7 @@
      Columns: idle, press, confirm (solid lane color), note.
      Rows: left, down, up, right. Lit from the top in every direction. */
   var N = 17, sheet = null;
-  function arrowAt(x, y) {             /* the left arrow: a head and a stem */
-    var dy = Math.abs(y - 8);
-    return (x >= 2 + dy && x <= 8 && dy <= 6) || (x >= 8 && x <= 14 && dy <= 2);
-  }
-  function coreAt(x, y) {              /* crisp inner chevron spine */
-    var dy = Math.abs(y - 8);
-    return (x >= 5 + dy && x <= 7 && dy <= 2) || (x >= 8 && x <= 11 && dy === 0);
-  }
-  function inArrow(l, x, y) {
-    if (x < 0 || y < 0 || x >= N || y >= N) return false;
-    return l === 0 ? arrowAt(x, y) : l === 3 ? arrowAt(N - 1 - x, y)
-         : l === 2 ? arrowAt(y, x) : arrowAt(N - 1 - y, x);
-  }
-  function inCore(l, x, y) {
-    if (x < 0 || y < 0 || x >= N || y >= N) return false;
-    return l === 0 ? coreAt(x, y) : l === 3 ? coreAt(N - 1 - x, y)
-         : l === 2 ? coreAt(y, x) : coreAt(N - 1 - y, x);
-  }
-  function near8(l, x, y) {
-    for (var j = -1; j <= 1; j++) for (var i = -1; i <= 1; i++) if (inArrow(l, x + i, y + j)) return true;
-    return false;
-  }
-  function buildSheet() {
-    sheet = document.createElement('canvas');
-    sheet.width = sheet.height = 4 * N;
-    var g = sheet.getContext && sheet.getContext('2d');
-    if (!g) return;
-    var IDLE_CORE = ['#8C58A8', '#4F88A4', '#5C966C', '#A4556E'];
-    for (var l = 0; l < 4; l++) {
-      var FR = [
-        ['#6A5584', '#C8B4DE', '#3D2B50', IDLE_CORE[l]], /* idle: beveled socket + lane core */
-        [DARK[l], '#241434', LANECOL[l], LANECOL[l]],    /* press: depressed bevel */
-        [LIGHT[l], '#FFFFFF', LANECOL[l], '#FFFFFF'],    /* confirm: crisp arcade flash */
-        [LANECOL[l], LIGHT[l], DARK[l], LIGHT[l]]        /* note: vivid body + chevron ridge */
-      ];
-      for (var f = 0; f < 4; f++) {
-        for (var y = 0; y < N; y++) for (var x = 0; x < N; x++) {
-          var c = null;
-          if (inArrow(l, x, y)) {
-            c = !inArrow(l, x, y - 1) ? FR[f][1]
-              : !inArrow(l, x, y + 1) ? FR[f][2]
-              : inCore(l, x, y) ? FR[f][3]
-              : FR[f][0];
-          } else if (near8(l, x, y)) c = INK;
-          if (c) { g.fillStyle = c; g.fillRect(f * N + x, l * N + y, 1, 1); }
-        }
-      }
-    }
-  }
+  function buildSheet() { sheet = NEU.rhythmArt.buildSheet(N, LANECOL, LIGHT, DARK, INK); }
   function arrow(f, l, x, y, s) {
     if (!sheet) buildSheet();
     ctx.drawImage(sheet, f * N, l * N, N, N, x, y, N * s, N * s);
@@ -2426,230 +2261,12 @@
     return { hasPoseAnchors: true, maxDisp: maxDisp, merchantY: g.baseline, playerY: g.playerY };
   }
 
-  /* hazards and chart items are authored as grids, outlined with INK, and
-     baked to canvases; the axe gets 8 pre-rotated frames (no ctx.rotate on
-     pixel art). */
-  function gMk(w, h) { var o = [], y, x; for (y = 0; y < h; y++) { o.push([]); for (x = 0; x < w; x++) o[y].push(null); } return o; }
-  function gSet(G, x, y, c) { if (y >= 0 && y < G.length && x >= 0 && x < G[0].length) G[y][x] = c; }
-  function gRect(G, x, y, w, h, c) { for (var j = 0; j < h; j++) for (var i = 0; i < w; i++) gSet(G, x + i, y + j, c); }
-  function gDisc(G, cx, cy, r, fn) {
-    for (var y = 0; y < G.length; y++) for (var x = 0; x < G[0].length; x++) {
-      var dx = x - cx, dy = y - cy, d = Math.sqrt(dx * dx + dy * dy);
-      if (d <= r) gSet(G, x, y, fn(dx, dy, d));
-    }
-  }
-  function gRot(G, a, n) {
-    var O = gMk(n, n), cx = (G[0].length - 1) / 2, cy = (G.length - 1) / 2, o = (n - 1) / 2, c = Math.cos(a), s = Math.sin(a), x, y;
-    for (y = 0; y < n; y++) for (x = 0; x < n; x++) {
-      var dx = x - o, dy = y - o, sx = Math.round(cx + dx * c + dy * s), sy = Math.round(cy - dx * s + dy * c);
-      if (sy >= 0 && sy < G.length && sx >= 0 && sx < G[0].length) O[y][x] = G[sy][sx];
-    }
-    return O;
-  }
-  function gInk(G) {
-    var w = G[0].length, h = G.length, O = gMk(w + 2, h + 2), x, y, i, j;
-    for (y = 0; y < h; y++) for (x = 0; x < w; x++) O[y + 1][x + 1] = G[y][x];
-    var P = gMk(w + 2, h + 2);
-    for (y = 0; y < h + 2; y++) for (x = 0; x < w + 2; x++) {
-      if (O[y][x]) { P[y][x] = O[y][x]; continue; }
-      for (j = -1; j <= 1 && !P[y][x]; j++) for (i = -1; i <= 1; i++)
-        if (O[y + j] && O[y + j][x + i]) { P[y][x] = INKC; break; }
-    }
-    return P;
-  }
-  function gBake(G) {
-    var c = mkc(G[0].length, G.length), g = c.getContext && c.getContext('2d'), x, y;
-    if (!g) return c;
-    for (y = 0; y < G.length; y++) for (x = 0; x < G[0].length; x++) if (G[y][x]) { g.fillStyle = G[y][x]; g.fillRect(x, y, 1, 1); }
-    return c;
-  }
-  function gStrings(rows, pal) {
-    var h = rows.length, w = rows[0].length, G = gMk(w, h), r, c, ch;
-    for (r = 0; r < h; r++) for (c = 0; c < w; c++) {
-      ch = rows[r].charAt(c);
-      if (ch !== '.' && pal[ch]) G[r][c] = pal[ch];
-    }
-    return gBake(G);
-  }
-  function flaskG(body, lite, dark, capKind) {
-    var G = gMk(14, 16);
-    if (capKind === 't') {
-      /* Potion: wide flanged gold-trimmed stopper */
-      gRect(G, 3, 0, 8, 2, '#E4C46A'); gRect(G, 5, 2, 4, 1, '#8A6040');
-      gRect(G, 5, 3, 4, 3, '#C8E0F0'); gRect(G, 5, 3, 1, 3, '#FFFFFF');
-    } else {
-      /* Recall: tall stepped crystal spire cap */
-      gRect(G, 6, 0, 2, 2, '#EBB0F7'); gRect(G, 5, 2, 4, 2, '#B892FF');
-      gRect(G, 5, 4, 4, 2, '#C8E0F0'); gRect(G, 5, 4, 1, 2, '#FFFFFF');
-    }
-    gDisc(G, 6.5, 10, 5.5, function (dx, dy, d) { return d > 4.4 ? ((dx + dy < 0) ? lite : dark) : (dx + dy < -3 ? lite : body); });
-    gSet(G, 4, 8, '#FFFFFF'); gSet(G, 4, 9, '#FFFFFF');
-    return G;
-  }
-  var artCache: any = {};
+  /* Sprite baking (grids, flask, art()) lives in rhythm-art.ts (NEU.rhythmArt);
+     this wrapper keeps the geom/sheet wiring rhythm.ts owns. */
   function art(C?, boxScale?) {
     var g = geom();
-    var cPitch = C || g.C || 3;
-    var bScale = boxScale || g.boxScale || 1.5;
-    var key = cPitch + '|' + Math.round(bScale * 1000);
-    if (artCache[key]) return artCache[key];
-    var G, i, A: any = {};
-
-    /* Bake 36x52 Player frames & 10x8 HUD head icon from merchant-duel.ts */
-    var MD = NEU.merchantDuel;
-    if (MD) {
-      A.player = {};
-      var fNames = ['idle', 'guard', 'hurt', 'victory'];
-      for (i = 0; i < fNames.length; i++) {
-        A.player[fNames[i]] = gStrings(MD.PLAYER_FRAMES[fNames[i]], MD.PLAYER_PAL);
-      }
-    }
-    A.head = gStrings([
-      '..kkkkkk..',
-      '.khHhhhhk.',
-      '.khsssssk.',
-      '.kewssssk.',
-      '.keessssk.',
-      '..kSSSSk..',
-      '..kccCck..',
-      '...kkkk...'
-    ], MD ? MD.PLAYER_PAL : { k: INKC, h: '#241d2e', H: '#3a2f4a', s: '#E8DCC8', S: '#c9b9a2', e: '#241d2e', w: '#FFFFFF', c: '#6F5FA6', C: '#8a7bc4' });
-
-    var mPal = {
-      k: INKC, G: '#E4C46A', g: '#B8923E', r: '#8A2E40', R: '#5E1E2C', B: '#FFE080',
-      s: '#E8DCC8', S: '#C9B9A2', e: '#241D2E', m: '#4E2D14', c: '#5A3418', F: '#FF6B7A'
-    };
-    A.merchHead = gStrings([
-      '..kkkkkkkk..',
-      '..kGGGGggk..',
-      '..kGGGGggk..',
-      '..krrBBrRk..',
-      '.kGGGGGGGGk.',
-      '..kkkkkkkk..',
-      '..kssssssk..',
-      '..keesssek..',
-      '..ksSSSSsk..',
-      '..kmmmmmmk..',
-      '.kggccccggk.',
-      '.kkkkkkkkkk.'
-    ], mPal);
-    A.merchGlare = gStrings([
-      '..kkkkkkkk..',
-      '..kGGGGggk..',
-      '..kGGGGggk..',
-      '..krrBBrRk..',
-      '.kGGGGGGGGk.',
-      '..kkkkkkkk..',
-      '..kesSSsek..',
-      '..kFesssFk..',
-      '..ksSSSSsk..',
-      '..kmmmmmmk..',
-      '.kggccccggk.',
-      '.kkkkkkkkkk.'
-    ], mPal);
-    A.soulIcon = gStrings([
-      '.kkk...kkk.',
-      'kRRRk.kRRRk',
-      'kRWRkkkRRRk',
-      'kRRRRRRRRRk',
-      'kRRRRRRRRRk',
-      '.kRRRRRRRk.',
-      '..kRRRRRk..',
-      '...kRRRk...',
-      '....kRk....',
-      '.....k.....'
-    ], { k: INKC, R: '#E23B55', W: '#FFBAC6' });
-    A.boltIcon = gStrings([
-      '...kkkkk.',
-      '..kBBBBk.',
-      '.kBWBBk..',
-      'kBBBBkkk.',
-      'kBWBBBBBk',
-      '.kkkkBBk.',
-      '..kBBBk..',
-      '.kBBkk...',
-      'kBBk.....',
-      'kkk......'
-    ], { k: INKC, B: '#B8E6FF', W: '#FFFFFF' });
-
-    /* Hit-core policy: bake each hazard per (C, boxScale) so its solid
-       non-contour core lands within -1..+2 CSS px of s * HAZARD_RADIUS. */
-    var coinD = Math.max(8, Math.ceil((2 * bScale * HAZARD_RADIUS.coin) / cPitch));
-    var coinR = (coinD - 1) / 2;
-    G = gMk(coinD, coinD);
-    gDisc(G, coinR, coinR, coinR + (coinD === 12 ? 0.9 : 0.7), function (dx, dy, d) {
-      if (d > coinR - 0.9) return dx + dy < 0 ? '#FFE35A' : '#6A4A08';
-      return '#C89A1A';
-    });
-    var mid = Math.max(2, (coinD >> 1) - 1);
-    gRect(G, mid, mid, 2, 2, INKC);
-    gSet(G, 2, 2, '#FFF6C0'); gSet(G, 3, 2, '#FFF6C0');
-    A.coin = gBake(gInk(G));
-
-    /* Bottle: inscribed disc diameter = non-contour width */
-    var botW = Math.max(8, Math.round((2 * bScale * HAZARD_RADIUS.bottle) / cPitch));
-    var botH = Math.max(14, Math.round(botW * 1.8));
-    G = gMk(botW, botH);
-    var neckW = Math.max(4, Math.floor(botW * 0.45)), neckX = (botW - neckW) >> 1;
-    gRect(G, neckX, 0, neckW, 2, '#8A6040'); gRect(G, neckX, 0, neckW, 1, '#B08A60');
-    gRect(G, neckX, 2, neckW, 3, '#4A8A5A'); gRect(G, neckX, 2, 1, 3, '#8AC8A0');
-    gRect(G, 1, 5, botW - 2, 2, '#4A8A5A');
-    gRect(G, 0, 7, botW, botH - 7, '#4A8A5A');
-    gRect(G, 1, 7, 2, botH - 8, '#8AC8A0');
-    gRect(G, botW - 1, 7, 1, botH - 7, '#2A5A3A');
-    gRect(G, 0, botH - 1, botW, 1, '#2A5A3A');
-    gRect(G, 1, 9, botW - 2, Math.max(3, botH - 13), '#E8DCC0');
-    gRect(G, 2, 10, Math.max(2, botW - 4), 1, '#8A7A5A');
-    A.bottle = gBake(gInk(G));
-
-    /* Axe: blade-tip reach from center = round(s * 12 / C), bounded within radius axeReach */
-    var axeReach = Math.max(5, Math.round((bScale * HAZARD_RADIUS.axe) / cPitch));
-    var axeBox = axeReach * 2 + 1;
-    G = gMk(axeBox, axeBox);
-    var ac = axeReach;
-    gRect(G, ac - 1, ac - axeReach + 1, 2, axeReach * 2 - 2, '#8A5A32');
-    gRect(G, ac, ac - axeReach + 1, 1, axeReach * 2 - 2, '#5A3418');
-    gRect(G, ac - 2, ac - axeReach + 1, 3, 4, '#5A6470');
-    for (var ay = ac - axeReach + 1; ay <= ac - 1; ay++) {
-      var dyA = ac - ay;
-      var maxCircleX = Math.floor(Math.sqrt(Math.max(0, axeReach * axeReach - dyA * dyA)));
-      var curveX = Math.max(2, axeReach - Math.abs(ay - (ac - (axeReach >> 1))));
-      var bx = Math.min(ac + maxCircleX, ac + curveX, axeBox - 1);
-      gRect(G, ac, ay, bx - ac + 1, 1, ay > ac - 2 ? '#5A6470' : '#9AA0A8');
-      gSet(G, bx, ay, '#E4E4EC');
-    }
-    A.axe = [];
-    var rotBox = axeBox + 4;
-    for (i = 0; i < 8; i++) A.axe.push(gBake(gInk(gRot(G, i * Math.PI / 4, rotBox))));
-
-    /* Wisp: violet core with a pale 2-texel heart */
-    var wispD = Math.max(9, Math.round((2 * bScale * HAZARD_RADIUS.wisp + 1.6) / cPitch));
-    var wispR = (wispD - 1) / 2;
-    G = gMk(wispD, wispD);
-    gDisc(G, wispR, wispR, wispR + 0.7, function (dx, dy, d) {
-      if (d > wispR - 0.9) return dx + dy < 0 ? '#D08AF0' : '#3A1050';
-      return dx + dy < -1 ? '#C24AE0' : '#7A2A9E';
-    });
-    var wmid = Math.max(2, (wispD >> 1) - 1);
-    gRect(G, wmid, wmid, 2, 2, '#F4D8FF');
-    A.wisp = gBake(gInk(G));
     if (!sheet) buildSheet();
-    A.sheet = sheet;
-
-    /* Chart items */
-    G = gMk(14, 16); gDisc(G, 6.5, 9.5, 5.5, function (dx, dy) { return dx + dy < -4 ? '#4A3A66' : '#1A1020'; });
-    gRect(G, 6, 2, 2, 3, '#8A6040'); gSet(G, 8, 1, '#FFD34E'); gSet(G, 9, 0, '#E04A6B'); gSet(G, 7, 0, '#FFD34E');
-    A.bomb = gBake(gInk(G));
-    A.potion = gBake(gInk(flaskG('#E04A6B', '#F7A0B0', '#751C33', 't')));
-    A.recall = gBake(gInk(flaskG('#4AC2E0', '#B0EBF7', '#1C5E75', 'spire')));
-    G = gMk(14, 16);
-    gDisc(G, 6.5, 8, 6.5, function (dx, dy) { return dy > 0 ? null : (dx + dy < -5 ? '#F7A0B0' : (dx + dy > 3 ? '#751C33' : '#E04A6B')); });
-    gSet(G, 4, 4, '#EDE7DE'); gSet(G, 5, 4, '#EDE7DE'); gSet(G, 9, 5, '#EDE7DE'); gSet(G, 8, 3, '#EDE7DE'); gSet(G, 3, 6, '#EDE7DE');
-    gRect(G, 5, 9, 4, 6, '#EDE7DE'); gRect(G, 8, 9, 1, 6, '#C9B9A2'); gRect(G, 5, 9, 4, 1, '#C9B9A2');
-    A.mushroom = gBake(gInk(G));
-
-    artCache[key] = A;
-    return A;
+    return NEU.rhythmArt.art(C || g.C || 3, boxScale || g.boxScale || 1.5, HAZARD_RADIUS, INKC, sheet);
   }
   function itemIcon(kind, lane, x, y, s) {
     var A = art(), spr = kind === 'axe' ? A.axe[0] : A[kind];

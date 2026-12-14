@@ -27,7 +27,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 let pass = 0, fail = 0;
 const ok = (n, c) => { c ? (pass++, console.log('  ok   ' + n))
                          : (fail++, console.log('  FAIL ' + n)); };
-const read = f => readSrc(path.join(ROOT, f), 'utf8');
+const read = (...fs) => fs.map(f => readSrc(path.join(ROOT, f), 'utf8')).join('\n');
 
 const HTML = read('index.html');
 const M = read('js/core/music.js');
@@ -95,7 +95,7 @@ const MODULES = [
   'data/sheets.js', 'core/engine-look.js', 'core/engine-kinds.js', 'core/engine.js', 'game/sword.js', 'game/sans.js',
   'game/bullet.js', 'game/dark.js', 'act4/act4.js', 'act4/rooms-a.js',
   'act4/rooms-d.js', 'core/rand.js', 'act4/scal-attacks.js', 'act4/boss-scal.js', 'act4/rooms-g.js', 'act4/quiz.js',
-  'core/anim.js', 'act4/rhythm.js', 'act4/craft.js', 'act4/boss-polt.js', 'act4/crack.js',
+  'core/anim.js', 'act4/rhythm-art.js', 'act4/rhythm-attacks.js', 'act4/rhythm.js', 'act4/craft.js', 'act4/boss-polt.js', 'act4/crack.js',
   'game/deck.js', 'core/music.js', 'core/perf.js', 'core/settings.js',
   'core/dev.js'
 ];
@@ -459,7 +459,7 @@ console.log('\n11. the switch silences the effects too, not only the music');
      /if \(!pool \|\| !pool\.length\) return;\s*\n\s*if \(NEU\.settings && \(\(NEU\.settings\.gain && NEU\.settings\.gain\('sfx'\) <= 0\) \|\| NEU\.settings\.muted\)\) return;/
        .test(read('js/act4/boss-scal.js')));
   ok('the rhythm game\'s master gain reads the music channel plus its own level',
-     /function rhythmLevel\(\)[\s\S]*?NEU\.settings\.gain\('music'\)/.test(read('js/act4/rhythm.js')));
+     /function rhythmLevel\(\)[\s\S]*?NEU\.settings\.gain\('music'\)/.test(read('js/act4/rhythm-art.js', 'js/act4/rhythm-attacks.js', 'js/act4/rhythm.js')));
   ok('the crack\'s knock reads it',
      /if \(!\(NEU\.settings && \(\(NEU\.settings\.gain && NEU\.settings\.gain\('sfx'\) <= 0\) \|\| NEU\.settings\.muted\)\)\) try \{/.test(read('js/act4/crack.js')));
   const P = read('js/page/main.js');
