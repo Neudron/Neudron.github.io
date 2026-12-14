@@ -969,7 +969,8 @@ html.ui-hidden .cat, html.ui-hidden .swcue, html.ui-hidden .skip { display: none
 .sett {
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   gap: 16px; padding: 24px 24px 72px; box-sizing: border-box;
-  background: var(--dr-dither) 0 0 / 4px 4px, rgba(0, 0, 0, 0.55);
+  /* opaque enough that the hero cube never shows through the rows (pristine §5) */
+  background: var(--dr-dither) 0 0 / 4px 4px, rgba(0, 0, 0, 0.88);
 }
 .sett__box {
   width: min(880px, 94vw);
@@ -1011,7 +1012,10 @@ html.ui-hidden .cat, html.ui-hidden .swcue, html.ui-hidden .skip { display: none
 .sett__cat[data-cat="display"]::before { background-position-y: -100px; }
 .sett__cat[data-cat="config"]::before { background-position-y: -150px; }
 .sett__cat[data-cat="sound"]::before { background-position-y: -200px; }
-.sett__cat[aria-selected="true"]::before, .sett__cat.is-active::before { background-position-x: 0; }
+.sett__cat[aria-selected="true"]::before, .sett__cat.is-active::before { background-position-x: 0; animation: settCatBob .8s steps(2) infinite; }
+@keyframes settCatBob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
+@media (prefers-reduced-motion: reduce) { .sett__cat[aria-selected="true"]::before, .sett__cat.is-active::before { animation: none; } }
+html.rm .sett__cat[aria-selected="true"]::before, html.rm .sett__cat.is-active::before { animation: none; }
 .sett__cat:hover, .sett__cat:focus-visible { outline: none; color: var(--dr-sel); }
 .sett__cat[aria-selected="true"], .sett__cat.is-active { color: var(--dr-sel); }
 
@@ -1086,7 +1090,11 @@ html.ui-hidden .cat, html.ui-hidden .swcue, html.ui-hidden .skip { display: none
   width: 16px; height: 16px; margin-top: -8px;
   background: url(../img/act4/deltarune/tvtime/soul.png) 0 0 / 200% 100%;
   image-rendering: pixelated;
+  animation: settSoul .5s steps(2) infinite;
 }
+@keyframes settSoul { 0%, 49% { background-position-x: 0; } 50%, 100% { background-position-x: 100%; } }
+@media (prefers-reduced-motion: reduce) { .sett__row:focus-within::before { animation: none; } }
+html.rm .sett__row:focus-within::before { animation: none; }
 .sett__note { color: var(--dr-hint); }
 .sett__desc {
   width: min(880px, 94vw); min-height: 72px; margin: 0; padding: 0 16px;

@@ -1423,7 +1423,7 @@
     });
     /* the pause console has no Save row; the menu's own slot screen stays reachable from here */
     var slots = document.createElement('button');
-    slots.type = 'button'; slots.className = 'sett__act sett__tabreset'; slots.textContent = 'Save slots';
+    slots.type = 'button'; slots.className = 'sett__act sett__tabreset'; slots.textContent = 'save slots';
     slots.addEventListener('click', function () { close(); if (NEU.menu && NEU.menu.open) NEU.menu.open('save'); });
     panes.config.appendChild(slots);
     tabReset('sound', function () {

@@ -1836,6 +1836,28 @@
     }
     var PL = PHASE_LOOK[ph];
     g.rect(AX, AY, AW, AH).fill(PL.field);
+    /* P2-11 arena transforms on the phase look: ph1 brimstone foot-glow,
+       ph2+ sky cracks, ph3 the frame itself becomes her wings. Static
+       stepped geometry (deterministic offsets), so calm motion is safe. */
+    if (ph === 1) {
+      g.rect(AX, AY + AH - 18, AW, 18).fill({ color: PL.hi, alpha: 0.10 });
+      g.rect(AX, AY + AH - 12, AW, 12).fill({ color: PL.hi, alpha: 0.16 });
+      g.rect(AX, AY + AH - 6, AW, 6).fill({ color: PL.hi, alpha: 0.22 });
+    }
+    if (ph >= 2) {
+      for (var ci = 0; ci < 5; ci++) {
+        var cx0 = AX + ((ci * 197 + 53) % (AW - 40)) + 20, cy0 = AY, cdx = (ci % 2 ? -7 : 9);
+        g.moveTo(cx0, cy0).lineTo(cx0 + cdx, cy0 + 26).lineTo(cx0 - cdx, cy0 + 52).lineTo(cx0 + cdx * 2, cy0 + 84);
+      }
+      g.stroke({ color: PL.hi, alpha: 0.5, width: 2 });
+    }
+    if (ph === 3) {
+      var wy0 = AY + AH * 0.32, wy1 = AY + AH * 0.5, wy2 = AY + AH * 0.68;
+      g.poly([AX, wy0, AX + 48, wy1, AX, wy2]).fill({ color: PL.rim, alpha: 0.32 });
+      g.poly([AX + AW, wy0, AX + AW - 48, wy1, AX + AW, wy2]).fill({ color: PL.rim, alpha: 0.32 });
+      g.poly([AX, wy0 + 22, AX + 30, wy1, AX, wy2 - 22]).fill({ color: PL.hi, alpha: 0.28 });
+      g.poly([AX + AW, wy0 + 22, AX + AW - 30, wy1, AX + AW, wy2 - 22]).fill({ color: PL.hi, alpha: 0.28 });
+    }
     for (var e = 0; e < embers.length; e++) {
       var m = embers[e], ex = (m.x * w + Math.sin(m.ph) * 6) | 0, ey = (m.y * h) | 0;
       g.rect(ex, ey, m.s, m.s).fill({ color: m.s === 3 ? '#FFB050' : '#FF5A2A', alpha: 0.35 + 0.4 * (1 - m.y) });
