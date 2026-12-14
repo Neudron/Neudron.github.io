@@ -12,7 +12,8 @@
     "bench": "node bench/renderers.mjs",
     "dev": "node scripts/dev.mjs",
     "test:mountain": "node tests/mountain-foundations.mjs",
-    "test:dungeon": "node tests/dungeon-sprites.mjs"
+    "test:dungeon": "node tests/dungeon-sprites.mjs",
+    "shot": "node scripts/screenshot.mjs"
   },
   "devDependencies": {
     "acorn": "8.19.0",
