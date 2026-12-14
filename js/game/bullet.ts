@@ -222,13 +222,14 @@
 
   /* ── layout ─────────────────────────────────────────────────────── */
   /* The fight is laid out in logical px (VW x VH) and drawn VS CSS px per
-     logical px: the 640x360 box plus its 96 px top and 184 px bottom HUD
-     always fit, at the same share of the screen at any resolution or zoom. */
+     logical px: the 640x360 box, its 96 px top and 184 px bottom HUD and a
+     220 px side gutter (the pause console, --overlay-w) always fit, at the
+     same share of the screen at any resolution or zoom. */
   var VS = 1, VW = 800, VH = 600;
   function layout() {
     var dpr = Math.min(devicePixelRatio || 1, 2);
     var w: any = innerWidth, h = innerHeight;
-    VS = dm.viewScale(w, h, devicePixelRatio || 1, 640 + 48, 96 + 360 + 184);
+    VS = dm.viewScale(w, h, devicePixelRatio || 1, 640 + 2 * 220, 96 + 360 + 184);
     VW = w / VS; VH = h / VS;
     cv.width = (w * dpr) | 0; cv.height = (h * dpr) | 0;
     cv.style.width = w + 'px'; cv.style.height = h + 'px';

@@ -156,10 +156,11 @@
      of DEVICE px that fits needW x needH, so the box is the same share of the
      screen at every resolution and browser zoom (device px do not change with
      zoom). No floor at 1: a small or zoomed-in window shrinks the whole fight
-     uniformly instead of squashing the arena. */
+     uniformly instead of squashing the arena; below 1 device px it is not
+     stepped, so a 600 px tall laptop window loses 6%, not 25%. */
   function viewScale(vw, vh, dpr, needW, needH) {
-    var d = dpr || 1, q = Math.floor(Math.min(vw / needW, vh / needH) * d * 4 + 1e-6) / 4;
-    return Math.max(0.25, q) / d;
+    var d = dpr || 1, r = Math.min(vw / needW, vh / needH) * d;
+    return Math.max(0.25, r < 1 ? r : Math.floor(r * 4 + 1e-6) / 4) / d;
   }
 
   /* Boss arena: 760x500 at <=800px tall, scaled up to 1.4x on taller

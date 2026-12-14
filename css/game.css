@@ -1890,8 +1890,8 @@ html.rm .tv.is-cracking::after { animation: none; }
    Nothing here is skewed or rotated. Calm mode: the plate is static (no entrance). Not for the title menu. */
 :root { --cz: 1; --console-w: clamp(240px, calc(28vw / var(--cz)), 300px); --console-ink: #f4e9d8;
   /* boss overlay: the gutter left of the centred arena, minus the 20px dock and a 16px gap. Bullet's box
-     is at most min(100vh, 93vw) wide (dm.viewScale over 688x640); Scal/Polt arenas are narrower. */
-  --overlay-w: clamp(280px, calc((50vw - min(50vh, 46.5vw) - 40px) / var(--cz)), 600px); }
+     is at most min(100vh, 59.26vw) wide (dm.viewScale over 1080x640); Scal/Polt arenas are narrower. */
+  --overlay-w: clamp(280px, calc((50vw - min(50vh, 29.63vw) - 40px) / var(--cz)), 600px); }
 /* larger text is a page zoom (--cz): vw/dvh are not zoomed, so divide them down; the panel may grow */
 html.text-lg { --cz: 1.25; }
 html.text-xl { --cz: 1.5; }

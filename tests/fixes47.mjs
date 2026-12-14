@@ -200,11 +200,12 @@ console.log('\n2b. dm.viewScale + the bullet box: same share of the screen at an
 {
   const b = boot(), vs = b.NEU.danmaku.viewScale;
   /* device px per logical px on an sw x sh screen at browser zoom z (css px = device px / z) */
-  const dev = (sw, sh, z) => vs(sw / z, sh / z, z, 688, 640) * z;
-  ok('a 1920x1080 window draws the box larger than 1x', vs(1920, 1080, 1, 688, 640) > 1);
+  const dev = (sw, sh, z) => vs(sw / z, sh / z, z, 1080, 640) * z;
+  ok('a 1920x1080 window draws the box larger than 1x', vs(1920, 1080, 1, 1080, 640) > 1);
+  ok('a 1366x620 laptop window keeps the box near 1x (not a 0.75 step)', vs(1366, 620, 1, 1080, 640) > 0.95);
   ok('2560x1440 at 67-200 % zoom: one device-px box', [0.67, 0.8, 1, 1.25, 1.5, 2].every(z => Math.abs(dev(2560, 1440, z) - dev(2560, 1440, 1)) < 1e-9));
   ok('box + HUD always fit, zoomed in too (no squashed arena)', [[640, 400, 2], [1280, 720, 1], [3840, 2160, 1.5], [390, 844, 3]]
-    .every(([vw, vh, d]) => { const s = vs(vw, vh, d, 688, 640); return vw / s >= 688 - 1e-6 && vh / s >= 640 - 1e-6; }));
+    .every(([vw, vh, d]) => { const s = vs(vw, vh, d, 1080, 640); return vw / s >= 1080 - 1e-6 && vh / s >= 640 - 1e-6; }));
   const w = b.w;
   w.innerWidth = 2560; w.innerHeight = 1440; w.devicePixelRatio = 1;
   b.NEU.bullet.open();
