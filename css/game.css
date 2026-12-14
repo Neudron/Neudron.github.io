@@ -1888,7 +1888,10 @@ html.rm .tv.is-cracking::after { animation: none; }
    engine.confirmExit. Pause and confirm dock left (menu.ts fits the scene
    into the free strip); the settings editor is centred over the scene.
    Nothing here is skewed or rotated. Calm mode: the plate is static (no entrance). Not for the title menu. */
-:root { --cz: 1; --console-w: clamp(240px, calc(28vw / var(--cz)), 300px); --console-ink: #f4e9d8; }
+:root { --cz: 1; --console-w: clamp(240px, calc(28vw / var(--cz)), 300px); --console-ink: #f4e9d8;
+  /* boss overlay: the gutter left of a centred 640px arena (dm.arena), minus the 20px dock and a 16px gap.
+     shortcut: sized for bullet's 640 box; Scal's 700 arena still overlaps ~30px at the edge. */
+  --overlay-w: clamp(280px, calc((50vw - 360px) / var(--cz)), 600px); }
 /* larger text is a page zoom (--cz): vw/dvh are not zoomed, so divide them down; the panel may grow */
 html.text-lg { --cz: 1.25; }
 html.text-xl { --cz: 1.5; }
@@ -1905,6 +1908,8 @@ body:has(> .menu.is-console:not([hidden]))::before { content: ''; position: fixe
 /* settings: centred, fixed height so switching category does not resize it; the pane scrolls */
 .sett { z-index: 94; inset: 0; margin: auto; width: min(440px, calc((100vw - 32px) / var(--cz)));
   height: min(500px, calc((100dvh - 48px) / var(--cz))); }
+/* over a boss overlay the editor takes the pause's place on the left, so the arena stays in view */
+body:has(> .menu.is-overlay.is-under) .sett { inset: 0 auto 0 calc(20px / var(--cz)); margin: auto 0; }
 #confirmExit.dr-ask { z-index: 95; }
 .menu.is-under { visibility: hidden; }
 .menu.is-console .menu__head, .menu.is-console .menu__desc, .menu.is-console .menu__keys,
@@ -1931,31 +1936,17 @@ body:has(> .menu.is-console:not([hidden]))::before { content: ''; position: fixe
 }
 .menu.is-console .menu__act:first-child { border-top: 0; }
 .menu.is-console .menu__act::before, .sett__cat::before { display: none; }
-/* boss pause overlay (host.overlay, e.g. Scal/Polt Esc): 4x the console panel
-   (1200px wide vs 300, 64px type vs 16), centred on the left edge, scene
+/* boss pause overlay (host.overlay, e.g. Scal/Polt Esc): 2x the console panel
+   (32px type), centred on the left edge in the gutter beside the arena, scene
    untouched underneath — no fit, no shift. The soul marks the selected row. */
-.menu.is-console.is-overlay {
-  top: 50%; transform: translateY(-50%);
-  width: min(calc(1200px / var(--cz)), calc((100vw - 40px) / var(--cz)));
-}
+.menu.is-console.is-overlay { top: 50%; transform: translateY(-50%); width: var(--overlay-w); }
 .menu.is-console.is-overlay .menu__win { width: 100%; }
-.menu.is-console.is-overlay .menu__act {
-  min-height: 128px; padding: 0 64px 0 160px;
-  font-size: 64px; line-height: 128px;
-}
+.menu.is-console.is-overlay .menu__act { min-height: 64px; padding: 0 12px 0 64px; font-size: 32px; line-height: 64px; }
 .menu.is-console.is-overlay .menu__act::before {
-  display: block; visibility: hidden; left: 64px; width: 64px; height: 64px; margin-top: -32px;
+  display: block; visibility: hidden; left: 20px; width: 32px; height: 32px; margin-top: -16px;
 }
 .menu.is-console.is-overlay .menu__act:focus::before,
 .menu.is-console.is-overlay .menu__act:focus-visible::before { visibility: visible; }
-.menu.is-console.is-overlay .menu__sum { margin-top: 48px; padding-top: 32px; }
-.menu.is-console.is-overlay .menu__sum-r { min-height: 64px; font-size: 32px; line-height: 64px; }
-.menu.is-console.is-overlay .menu__note { font-size: 32px; }
-@media (max-height: 900px) {
-  .menu.is-console.is-overlay .menu__act { min-height: 96px; font-size: 32px; line-height: 96px; padding-left: 96px; }
-  .menu.is-console.is-overlay .menu__act::before { left: 32px; width: 32px; height: 32px; margin-top: -16px; }
-  .menu.is-console.is-overlay .menu__sum-r { min-height: 48px; line-height: 48px; }
-}
 .menu.is-console .menu__act:hover, .menu.is-console .menu__act:focus-visible, .menu.is-console .menu__act:focus,
 .sett__cat:hover, .sett__cat:focus-visible, .sett__cat[aria-selected="true"], .sett__cat.is-active {
   background: rgba(255, 255, 255, 0.12); color: #fff; outline: 2px solid #fff; outline-offset: -4px;
@@ -1964,19 +1955,24 @@ body:has(> .menu.is-console:not([hidden]))::before { content: ''; position: fixe
 .menu.is-console .menu__danger { color: #ff9a8a; }
 .menu__sum { margin-top: 12px; padding-top: 8px; border-top: 2px solid var(--dr-line); }
 .menu__sum-r {
-  display: flex; justify-content: space-between; gap: 12px; margin: 0; min-height: 28px;
+  display: flex; justify-content: space-between; gap: 12px; margin: 0; min-height: 28px; padding: 0 16px;
   font: 400 16px/28px var(--font, monospace); color: var(--dr-hint);
 }
-.menu__sum-r b { font-weight: 400; color: var(--dr-sel); text-align: right; }
+.menu__sum-r b { font-weight: 400; color: var(--console-ink); text-align: right; }
 .menu.is-console .menu__note { margin: 4px 0 0; font-size: 16px; color: var(--dr-hint); }
 /* settings editor: categories as a wrapping tab strip, one pane scrolling below */
 .sett .sett__two-pane { flex-direction: column; gap: 8px; min-height: 0; }
 .sett .sett__cats { flex: none; flex-direction: row; flex-wrap: wrap; gap: 4px; padding: 0 0 8px; }
-.sett .sett__cat { width: auto; min-height: 40px; line-height: 40px; padding: 0 8px; }
+.sett .sett__cat { width: auto; min-height: 40px; line-height: 40px; padding: 0 8px 0 32px; }
+/* the console's soul on the focused tab (static: the row soul below is the animated one) */
+.sett .sett__cat:focus::before {
+  content: ''; display: block; position: absolute; left: 10px; top: 50%; width: 16px; height: 16px; margin-top: -8px;
+  background: url(../img/act4/deltarune/tvtime/soul.png) 0 0 / 200% 100%; image-rendering: pixelated; animation: none;
+}
 .sett .sett__two-pane { flex: 1 1 auto; }
 .sett .console-panel { flex: 1 1 auto; }
 .sett .sett__panes { flex: 1 1 auto; max-height: none; min-height: 0; padding: 0; border-left: 0; }
-.sett .sett__row { flex-wrap: wrap; padding-left: 8px; }
+.sett .sett__row { flex-wrap: wrap; border-top-width: 1px; border-top-color: rgba(244, 233, 216, 0.16); }
 .sett__h { position: static; padding: 0 0 8px; background: none; font-size: 16px; letter-spacing: 3px; color: var(--console-ink); }
 .sett__x { position: absolute; top: 4px; right: 8px; }
 /* confirm: same plate, centred text */
