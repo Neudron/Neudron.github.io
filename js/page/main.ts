@@ -78,6 +78,11 @@
         body.appendChild(d);
       }
 
+      var prev = document.createElement('span');
+      prev.className = 'works__prev';
+      prev.setAttribute('aria-hidden', 'true');
+      body.appendChild(prev);
+
       var meta = document.createElement('span');
       meta.className = 'works__meta';
       meta.textContent = w.meta || '';

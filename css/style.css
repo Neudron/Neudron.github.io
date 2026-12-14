@@ -595,19 +595,29 @@ body.is-scrolled .cue { opacity: 0; pointer-events: none; }
   gap: clamp(12px, 2.5vw, 32px);
   padding: clamp(18px, 2.4vw, 28px) 8px;
   text-decoration: none;
-  border-radius: 12px;
+  border-radius: 0;
   transition: background .35s ease, padding-left .35s var(--bounce);
 }
-.works a:hover { background: rgba(184,146,255,.08); padding-left: 18px; }
+.works a:hover, .works a:focus-visible { background: rgba(184,146,255,.08); padding-left: 18px; }
 @supports (background: color-mix(in srgb, red 8%, transparent)) {
-  .works a:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+  .works a:hover, .works a:focus-visible { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 }
 
 .works__n    { font: 400 16px/1.5 var(--font); color: var(--dim); }
 .works__t    { font: 700 16px/1.5 var(--font-display); }
 .works__d    { display: block; color: var(--dim); font-size: 16px; margin-top: 4px; max-width: 52ch; }
 .works__meta { font: 400 16px/1.5 var(--font); color: var(--dim); white-space: nowrap; }
-.works a:hover .works__meta { color: var(--accent); }
+/* cartridge preview: a 3s pixel-block loop in the row palette, on hover/focus only */
+.works__prev { display: block; height: 20px; margin-top: 10px; opacity: 0; transition: opacity .2s ease;
+  background-color: var(--ink);
+  background-image: repeating-linear-gradient(90deg, var(--accent) 0 8px, transparent 8px 16px), repeating-linear-gradient(90deg, var(--dim) 0 4px, transparent 4px 12px);
+  background-size: 32px 8px, 24px 8px; background-position: 0 2px, 0 14px; background-repeat: repeat-x;
+  animation: worksPrev 3s steps(4) infinite paused; }
+.works li:hover .works__prev, .works li:focus-within .works__prev { opacity: 1; animation-play-state: running; }
+@keyframes worksPrev { from { background-position: 0 2px, 0 14px; } to { background-position: 32px 2px, -24px 14px; } }
+html.rm .works__prev { animation: none; }
+@media (prefers-reduced-motion: reduce) { .works__prev { animation: none; } }
+.works a:hover .works__meta, .works a:focus-visible .works__meta { color: var(--accent); }
 
 .works__empty { color: var(--dim); }
 

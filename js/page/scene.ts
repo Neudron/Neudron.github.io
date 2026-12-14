@@ -109,6 +109,13 @@ function init() {
   room.dispose();
   pmrem.dispose();   // the generator's scratch targets are dead weight now
 
+  /* cold rim light (pristine §2): the env alone left the black shell
+     dissolving into the near-black hero; one dim blue key from back-left
+     gives the silhouette an edge. Lighting claim unverified on real GPU. */
+  const rim = new THREE.DirectionalLight(0x9fc4ff, 1.4);
+  rim.position.set(-4, 2.5, -3);
+  scene.add(rim);
+
   /* ── backdrop ─────────────────────────────────────────────────────
      The starfield, used as the thing the glass bends.
 
@@ -521,7 +528,7 @@ function init() {
     if (reduce) {
       velY = velX = 0;
       root.rotation.set(spinX, spinY, 0);
-      root.position.y = 0;
+      root.position.y = 0.22; /* cue lift (pristine §2) */
       if (root.scale.x !== 1) root.scale.setScalar(1);
     } else {
       if (dragging || kbPark) { velY *= 0.86; velX *= 0.86; }
@@ -551,11 +558,12 @@ function init() {
       }
 
       /* scroll turns it away and lets it sink, so leaving the hero
-         reads as the object receding rather than a layer fading */
+         reads as the object receding rather than a layer fading.
+         Rides 0.22 up so the bottom rim clears the scroll cue. */
       const gone = 1 - t;
       root.rotation.y = spinY + leanY + gone * 0.55;
       root.rotation.x = spinX + leanX - gone * 0.30;
-      root.position.y = -gone * 0.9;
+      root.position.y = 0.22 - gone * 0.9;
 
       if (squash > 0) {
         squash = Math.max(0, squash - dt * 5.2);
