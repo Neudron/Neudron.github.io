@@ -44,6 +44,7 @@ const height = parseInt(opt('--h', '800'), 10) || 800;
 
 const chromium = await loadChromium();
 const args = ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
+if (argv.includes('--no-webgl')) args.push('--disable-webgl', '--disable-webgl2');
 let browser;
 try { browser = await chromium.launch({ args }); }
 catch { browser = await chromium.launch({ executablePath: cachedChrome(), args }); }

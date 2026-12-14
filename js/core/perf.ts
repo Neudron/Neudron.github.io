@@ -138,7 +138,7 @@
     var el = document.createElement('div');
     el.id = 'lowEndNotice'; el.setAttribute('role', 'status');
     el.textContent = 'Low-end graphics detected: effects reduced and render scale 75% (Display settings).';
-    el.style.cssText = 'position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:99998;' +
+    el.style.cssText = 'position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:99998;' +
       'max-width:90vw;padding:8px 14px;background:#08080B;color:#EDE7DE;border:1px solid #8C2F4A;' +
       'font:16px/1.4 monospace;pointer-events:none;text-align:center';
     document.body.appendChild(el);
