@@ -136,11 +136,30 @@ export function buildDistricts(recipe) {
         spawns: { default: { x: 7, y: 5, face: 'right' } }, exits: []
       });
     }
-    const edges = [];
-    for (let r = 0; r < recipe.grid.rows; r++)
-      for (let c = 0; c < recipe.grid.cols - 1; c++) edges.push({ a: r * 5 + c, b: r * 5 + c + 1, dir: 'east' });
-    for (let c = 0; c < recipe.grid.cols; c++)
-      for (let r = 0; r < recipe.grid.rows - 1; r++) edges.push({ a: r * 5 + c, b: (r + 1) * 5 + c, dir: 'south' });
+    /* P2-6 layout: entry hub ring + side loops (recipe.layout), not the
+       full 5x5 grid. Ring edges join consecutive loop nodes (shared rungs
+       deduped); links are the mouths between hub and loops. Pairs must be
+       grid neighbours so exits sit in the correct outer walls. */
+    const layout = recipe.layout;
+    if (!layout || !layout.hub || !layout.loops || !layout.links) throw new Error('recipe.layout (hub/loops/links) required');
+    const pairEdge = (x, y) => {
+      const A = rooms[x], B = rooms[y];
+      if (B.row === A.row && B.col === A.col + 1) return { a: x, b: y, dir: 'east' };
+      if (A.row === B.row && A.col === B.col + 1) return { a: y, b: x, dir: 'east' };
+      if (B.col === A.col && B.row === A.row + 1) return { a: x, b: y, dir: 'south' };
+      if (A.col === B.col && A.row === B.row + 1) return { a: y, b: x, dir: 'south' };
+      throw new Error('layout pair not grid neighbours: ' + x + '-' + y);
+    };
+    const seenPair = new Set(), edges = [];
+    const addPair = (x, y) => {
+      const k = Math.min(x, y) + '-' + Math.max(x, y);
+      if (seenPair.has(k)) return;
+      seenPair.add(k); edges.push(pairEdge(x, y));
+    };
+    const ring = nodes => { for (let i = 0; i < nodes.length; i++) addPair(nodes[i], nodes[(i + 1) % nodes.length]); };
+    ring(layout.hub);
+    layout.loops.forEach(ring);
+    layout.links.forEach(p => addPair(p[0], p[1]));
     edges.forEach(e => {
       const A = rooms[e.a], B = rooms[e.b], back = OPP[e.dir];
       const aSpawn = 'from_' + A.id + '_' + e.dir, bSpawn = 'from_' + B.id + '_' + back;
@@ -151,7 +170,7 @@ export function buildDistricts(recipe) {
       A.spawns[bSpawn] = Object.assign({}, ENTER[e.dir]);
       e.aSpawn = aSpawn; e.bSpawn = bSpawn;
     });
-    return { key: d.key, tileset: d.tileset, colours: d.colours, rooms: rooms, edges: edges };
+    return { key: d.key, tileset: d.tileset, colours: d.colours, rooms: rooms, edges: edges, layout: layout };
   });
 }
 
@@ -228,6 +247,35 @@ export function validate(districts, baselineIds) {
       });
     }
     if (seen.size !== TOTAL) throw new Error(d.key + ': only ' + seen.size + '/25 rooms reachable from entry');
+    /* P2-6 shape: hub ring holds the entry (0), 4-6 side loops cover every
+       room, landmarks sit on loops, and no doorway is a bridge — removing
+       any one edge still leaves the district connected. */
+    const L = d.layout;
+    if (!L || !L.hub || L.hub.indexOf(0) < 0) throw new Error(d.key + ': layout hub must hold entry room 0');
+    if (!L.loops || L.loops.length < 4 || L.loops.length > 6) throw new Error(d.key + ': layout must hold 4-6 side loops');
+    const covered = new Set(L.hub), loopNodes = new Set();
+    L.loops.forEach(loop => {
+      if (!loop || loop.length < 3 || new Set(loop).size !== loop.length) throw new Error(d.key + ': loop is not a simple cycle: ' + loop);
+      loop.forEach(n => { covered.add(n); loopNodes.add(n); });
+    });
+    if (covered.size !== TOTAL) throw new Error(d.key + ': hub+loops cover ' + covered.size + '/25 rooms');
+    if (!landmarks.every(r => loopNodes.has(r.index))) throw new Error(d.key + ': a landmark sits outside every side loop');
+    const hasEdge = (x, y) => d.edges.some(e => (e.a === x && e.b === y) || (e.a === y && e.b === x));
+    const ringPairs = nodes => { for (let i = 0; i < nodes.length; i++) if (!hasEdge(nodes[i], nodes[(i + 1) % nodes.length])) throw new Error(d.key + ': missing loop edge ' + nodes[i] + '-' + nodes[(i + 1) % nodes.length]); };
+    ringPairs(L.hub); L.loops.forEach(ringPairs);
+    L.links.forEach(p => { if (!hasEdge(p[0], p[1])) throw new Error(d.key + ': missing link edge ' + p[0] + '-' + p[1]); });
+    d.edges.forEach(skip => {
+      const s2 = new Set([d.rooms[0].id]), q2 = [0];
+      while (q2.length) {
+        const i = q2.pop();
+        d.edges.forEach(e => {
+          if (e === skip) return;
+          if (e.a === i && !s2.has(d.rooms[e.b].id)) { s2.add(d.rooms[e.b].id); q2.push(e.b); }
+          if (e.b === i && !s2.has(d.rooms[e.a].id)) { s2.add(d.rooms[e.a].id); q2.push(e.a); }
+        });
+      }
+      if (s2.size !== TOTAL) throw new Error(d.key + ': bridge edge ' + d.rooms[skip.a].id + '<->' + d.rooms[skip.b].id + ' (every doorway must sit on a loop)');
+    });
   });
   const dup = ids.filter((x, i) => ids.indexOf(x) !== i);
   if (dup.length) throw new Error('duplicate generated ids: ' + dup.join(','));
@@ -292,7 +340,7 @@ export function renderManifest(districts) {
     version: 1, total: 100, perDistrict: 25,
     districts: districts.map(d => ({
       key: d.key, tileset: d.tileset, count: d.rooms.length,
-      edges: d.edges.length,
+      edges: d.edges.length, layout: d.layout,
       rooms: d.rooms.map(r => ({
         id: r.id, index: r.index, landmark: r.landmark, col: r.col, row: r.row,
         topology: r.topology, silhouette: r.silhouette, beat: r.beat, mask: r.mask, prop: r.prop, line: r.line,

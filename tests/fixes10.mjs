@@ -22,7 +22,7 @@ const ok = (n, c) => { c ? (pass++, console.log('  ok   ' + n))
 const FILES = ['core/quest.js','core/save.js','core/danmaku.js','data/sheets.js','core/engine-look.js', 'core/engine-kinds.js', 'core/engine.js','game/bullet.js','game/dark.js',
   'game/sans.js','act4/act4.js','act4/rooms-a.js','act4/rooms-d.js','act4/rooms-e.js','act4/rooms-s.js','act4/rooms-g.js',
   'act4/gen-wex-woods.js','act4/gen-wex-city.js','act4/gen-wex-savanna.js','act4/gen-wex-lab.js',
-  'core/rand.js', 'act4/scal-attacks.js','act4/boss-scal.js','act4/quiz.js','core/anim.js', 'act4/merchant-score.js', 'act4/rhythm-art.js', 'act4/rhythm-attacks.js', 'act4/rhythm.js','act4/craft.js',
+  'core/rand.js', 'act4/scal-attacks.js','act4/boss-scal.js','act4/quiz.js','core/anim.js', 'act4/merchant-score.js', 'act4/rhythm-art.js', 'act4/rhythm.js','act4/craft.js',
   'act4/boss-polt.js','act4/crack.js','game/deck.js','core/dev.js'];
 
 function boot() {
@@ -85,8 +85,8 @@ console.log('\n1. the complete map');
      rooms, 418 edges, and aliases for the old ids. */
   const graph = buildGraph(ROOT);
   const physical = graph.rooms;
-  ok('114 physical rooms and 380 edges include the merged woods, city, village, castle, home and wex',
-     graph.roomIds.length === 114 && graph.edges.length === 380 &&
+  ok('114 physical rooms and 324 edges include the merged woods, city, village, castle, home and wex',
+     graph.roomIds.length === 114 && graph.edges.length === 324 &&
      !!physical.e_home &&
      !!physical.a_woods && !!physical.d_city && !!physical.s_village && !!physical.wex_woods_01);
   const villageAreas = ['s1_gate', 's2_well', 's3_market', 's4_shade', 's5_baobab',
@@ -213,7 +213,7 @@ console.log('\n4. five mushrooms, three answers');
 console.log('\n5. the rap battle');
 {
   const { NEU } = boot();
-  const R = read('act4/rhythm-art.js', 'act4/rhythm-attacks.js', 'act4/rhythm.js');
+  const R = read('act4/rhythm-art.js', 'act4/rhythm.js');
   ok('rhythm loaded', !!NEU.rhythm);
   /* redesign: 3 required songs + an optional encore; charts[] is the song book, chart(i,tier,seed) the notes */
   const SB = NEU.rhythm.charts;

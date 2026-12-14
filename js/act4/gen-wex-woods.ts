@@ -56,13 +56,13 @@
     spawns: {
       'default': { x: 7, y: 5, face: 'right' },
       'from_wex_woods_01_east': { x: 1, y: 5, face: 'right' },
-      'from_wex_woods_03_west': { x: 13, y: 5, face: 'left' },
-      'from_wex_woods_07_north': { x: 7, y: 9, face: 'up' }
+      'from_wex_woods_07_north': { x: 7, y: 9, face: 'up' },
+      'from_wex_woods_03_west': { x: 13, y: 5, face: 'left' }
     },
     entities: [
       { t: 'exit', x: 0, y: 5, to: 'wex_woods_01', spawn: 'from_wex_woods_02_west', style: 'tunnel' },
-      { t: 'exit', x: 14, y: 5, to: 'wex_woods_03', spawn: 'from_wex_woods_02_east', style: 'arch' },
       { t: 'exit', x: 7, y: 10, to: 'wex_woods_07', spawn: 'from_wex_woods_02_south', style: 'arch' },
+      { t: 'exit', x: 14, y: 5, to: 'wex_woods_03', spawn: 'from_wex_woods_02_east', style: 'arch' },
       { t: 'woodsprop', v: 'stump', x: 6, y: 5 },
       { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['An old stump holds the middle of the room. The path climbs a little here.'] }
     ]
@@ -85,14 +85,14 @@
     ].join('\n'),
     spawns: {
       'default': { x: 7, y: 5, face: 'right' },
-      'from_wex_woods_02_east': { x: 1, y: 5, face: 'right' },
       'from_wex_woods_04_west': { x: 13, y: 5, face: 'left' },
-      'from_wex_woods_08_north': { x: 7, y: 9, face: 'up' }
+      'from_wex_woods_08_north': { x: 7, y: 9, face: 'up' },
+      'from_wex_woods_02_east': { x: 1, y: 5, face: 'right' }
     },
     entities: [
-      { t: 'exit', x: 0, y: 5, to: 'wex_woods_02', spawn: 'from_wex_woods_03_west', style: 'arch' },
       { t: 'exit', x: 14, y: 5, to: 'wex_woods_04', spawn: 'from_wex_woods_03_east', style: 'tunnel' },
       { t: 'exit', x: 7, y: 10, to: 'wex_woods_08', spawn: 'from_wex_woods_03_south', style: 'tunnel' },
+      { t: 'exit', x: 0, y: 5, to: 'wex_woods_02', spawn: 'from_wex_woods_03_west', style: 'arch' },
       { t: 'woodsprop', v: 'menhir', x: 11, y: 3 },
       { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['A stone arch leans over the path. The path loops back on itself.'] }
     ]
@@ -116,13 +116,11 @@
     spawns: {
       'default': { x: 7, y: 5, face: 'right' },
       'from_wex_woods_03_east': { x: 1, y: 5, face: 'right' },
-      'from_wex_hollow_trunk_west': { x: 13, y: 5, face: 'left' },
-      'from_wex_woods_09_north': { x: 7, y: 9, face: 'up' }
+      'from_wex_hollow_trunk_west': { x: 13, y: 5, face: 'left' }
     },
     entities: [
       { t: 'exit', x: 0, y: 5, to: 'wex_woods_03', spawn: 'from_wex_woods_04_west', style: 'tunnel' },
       { t: 'exit', x: 14, y: 5, to: 'wex_hollow_trunk', spawn: 'from_wex_woods_04_east', style: 'arch' },
-      { t: 'exit', x: 7, y: 10, to: 'wex_woods_09', spawn: 'from_wex_woods_04_south', style: 'arch' },
       { t: 'woodsprop', v: 'dead', x: 11, y: 5 },
       { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['A dead spire keeps the wind off. The path descends, politely.'] }
     ]
@@ -203,15 +201,13 @@
     ].join('\n'),
     spawns: {
       'default': { x: 7, y: 5, face: 'right' },
-      'from_wex_woods_06_east': { x: 1, y: 5, face: 'right' },
-      'from_wex_woods_08_west': { x: 13, y: 5, face: 'left' },
       'from_wex_woods_02_south': { x: 7, y: 1, face: 'down' },
+      'from_wex_woods_06_east': { x: 1, y: 5, face: 'right' },
       'from_wex_woods_12_north': { x: 7, y: 9, face: 'up' }
     },
     entities: [
-      { t: 'exit', x: 0, y: 5, to: 'wex_woods_06', spawn: 'from_wex_woods_07_west', style: 'arch' },
-      { t: 'exit', x: 14, y: 5, to: 'wex_woods_08', spawn: 'from_wex_woods_07_east', style: 'tunnel' },
       { t: 'exit', x: 7, y: 0, to: 'wex_woods_02', spawn: 'from_wex_woods_07_north', style: 'arch' },
+      { t: 'exit', x: 0, y: 5, to: 'wex_woods_06', spawn: 'from_wex_woods_07_west', style: 'arch' },
       { t: 'exit', x: 7, y: 10, to: 'wex_woods_12', spawn: 'from_wex_woods_07_south', style: 'tunnel' },
       { t: 'woodsprop', v: 'menhir', x: 10, y: 3 },
       { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['A stone arch leans over the path. The path descends, politely.'] }
@@ -235,16 +231,12 @@
     ].join('\n'),
     spawns: {
       'default': { x: 7, y: 5, face: 'right' },
-      'from_wex_woods_07_east': { x: 1, y: 5, face: 'right' },
       'from_wex_woods_09_west': { x: 13, y: 5, face: 'left' },
-      'from_wex_woods_03_south': { x: 7, y: 1, face: 'down' },
-      'from_wex_woods_13_north': { x: 7, y: 9, face: 'up' }
+      'from_wex_woods_03_south': { x: 7, y: 1, face: 'down' }
     },
     entities: [
-      { t: 'exit', x: 0, y: 5, to: 'wex_woods_07', spawn: 'from_wex_woods_08_west', style: 'tunnel' },
       { t: 'exit', x: 14, y: 5, to: 'wex_woods_09', spawn: 'from_wex_woods_08_east', style: 'arch' },
       { t: 'exit', x: 7, y: 0, to: 'wex_woods_03', spawn: 'from_wex_woods_08_north', style: 'tunnel' },
-      { t: 'exit', x: 7, y: 10, to: 'wex_woods_13', spawn: 'from_wex_woods_08_south', style: 'arch' },
       { t: 'woodsprop', v: 'dead', x: 4, y: 8 },
       { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['A dead spire keeps the wind off. You skirt the middle and keep going.'] }
     ]
@@ -267,16 +259,12 @@
     ].join('\n'),
     spawns: {
       'default': { x: 7, y: 5, face: 'right' },
-      'from_wex_woods_08_east': { x: 1, y: 5, face: 'right' },
       'from_wex_moonwell_west': { x: 13, y: 5, face: 'left' },
-      'from_wex_woods_04_south': { x: 7, y: 1, face: 'down' },
-      'from_wex_woods_14_north': { x: 7, y: 9, face: 'up' }
+      'from_wex_woods_08_east': { x: 1, y: 5, face: 'right' }
     },
     entities: [
-      { t: 'exit', x: 0, y: 5, to: 'wex_woods_08', spawn: 'from_wex_woods_09_west', style: 'arch' },
       { t: 'exit', x: 14, y: 5, to: 'wex_moonwell', spawn: 'from_wex_woods_09_east', style: 'tunnel' },
-      { t: 'exit', x: 7, y: 0, to: 'wex_woods_04', spawn: 'from_wex_woods_09_north', style: 'arch' },
-      { t: 'exit', x: 7, y: 10, to: 'wex_woods_14', spawn: 'from_wex_woods_09_south', style: 'tunnel' },
+      { t: 'exit', x: 0, y: 5, to: 'wex_woods_08', spawn: 'from_wex_woods_09_west', style: 'arch' },
       { t: 'woodsprop', v: 'bush', x: 4, y: 3 },
       { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['The thicket takes both walls. You cross it without stopping.'] }
     ]
@@ -299,13 +287,13 @@
     ].join('\n'),
     spawns: {
       'default': { x: 7, y: 5, face: 'right' },
-      'from_wex_woods_09_east': { x: 1, y: 5, face: 'right' },
       'from_wex_hollow_trunk_south': { x: 7, y: 1, face: 'down' },
+      'from_wex_woods_09_east': { x: 1, y: 5, face: 'right' },
       'from_wex_root_cause_north': { x: 7, y: 9, face: 'up' }
     },
     entities: [
-      { t: 'exit', x: 0, y: 5, to: 'wex_woods_09', spawn: 'from_wex_moonwell_west', style: 'tunnel' },
       { t: 'exit', x: 7, y: 0, to: 'wex_hollow_trunk', spawn: 'from_wex_moonwell_north', style: 'tunnel' },
+      { t: 'exit', x: 0, y: 5, to: 'wex_woods_09', spawn: 'from_wex_moonwell_west', style: 'tunnel' },
       { t: 'exit', x: 7, y: 10, to: 'wex_root_cause', spawn: 'from_wex_moonwell_south', style: 'arch' },
       { t: 'woodsprop', v: 'rock', x: 7, y: 4 },
       { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['a dry well reflecting a moon that is not overhead'] }
@@ -329,14 +317,14 @@
     ].join('\n'),
     spawns: {
       'default': { x: 7, y: 5, face: 'right' },
+      'from_wex_woods_16_north': { x: 7, y: 9, face: 'up' },
       'from_wex_woods_12_west': { x: 13, y: 5, face: 'left' },
-      'from_wex_woods_06_south': { x: 7, y: 1, face: 'down' },
-      'from_wex_woods_16_north': { x: 7, y: 9, face: 'up' }
+      'from_wex_woods_06_south': { x: 7, y: 1, face: 'down' }
     },
     entities: [
+      { t: 'exit', x: 7, y: 10, to: 'wex_woods_16', spawn: 'from_wex_woods_11_south', style: 'tunnel' },
       { t: 'exit', x: 14, y: 5, to: 'wex_woods_12', spawn: 'from_wex_woods_11_east', style: 'tunnel' },
       { t: 'exit', x: 7, y: 0, to: 'wex_woods_06', spawn: 'from_wex_woods_11_north', style: 'arch' },
-      { t: 'exit', x: 7, y: 10, to: 'wex_woods_16', spawn: 'from_wex_woods_11_south', style: 'tunnel' },
       { t: 'woodsprop', v: 'menhir', x: 10, y: 5 },
       { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['A stone arch leans over the path. You skirt the middle and keep going.'] }
     ]
@@ -359,16 +347,16 @@
     ].join('\n'),
     spawns: {
       'default': { x: 7, y: 5, face: 'right' },
-      'from_wex_woods_11_east': { x: 1, y: 5, face: 'right' },
       'from_wex_woods_13_west': { x: 13, y: 5, face: 'left' },
-      'from_wex_woods_07_south': { x: 7, y: 1, face: 'down' },
-      'from_wex_woods_17_north': { x: 7, y: 9, face: 'up' }
+      'from_wex_woods_17_north': { x: 7, y: 9, face: 'up' },
+      'from_wex_woods_11_east': { x: 1, y: 5, face: 'right' },
+      'from_wex_woods_07_south': { x: 7, y: 1, face: 'down' }
     },
     entities: [
-      { t: 'exit', x: 0, y: 5, to: 'wex_woods_11', spawn: 'from_wex_woods_12_west', style: 'tunnel' },
       { t: 'exit', x: 14, y: 5, to: 'wex_woods_13', spawn: 'from_wex_woods_12_east', style: 'arch' },
-      { t: 'exit', x: 7, y: 0, to: 'wex_woods_07', spawn: 'from_wex_woods_12_north', style: 'tunnel' },
       { t: 'exit', x: 7, y: 10, to: 'wex_woods_17', spawn: 'from_wex_woods_12_south', style: 'arch' },
+      { t: 'exit', x: 0, y: 5, to: 'wex_woods_11', spawn: 'from_wex_woods_12_west', style: 'tunnel' },
+      { t: 'exit', x: 7, y: 0, to: 'wex_woods_07', spawn: 'from_wex_woods_12_north', style: 'tunnel' },
       { t: 'woodsprop', v: 'dead', x: 5, y: 5 },
       { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['A dead spire keeps the wind off. You cross it without stopping.'] }
     ]
@@ -392,14 +380,10 @@
     spawns: {
       'default': { x: 7, y: 5, face: 'right' },
       'from_wex_woods_12_east': { x: 1, y: 5, face: 'right' },
-      'from_wex_woods_14_west': { x: 13, y: 5, face: 'left' },
-      'from_wex_woods_08_south': { x: 7, y: 1, face: 'down' },
       'from_wex_woods_18_north': { x: 7, y: 9, face: 'up' }
     },
     entities: [
       { t: 'exit', x: 0, y: 5, to: 'wex_woods_12', spawn: 'from_wex_woods_13_west', style: 'arch' },
-      { t: 'exit', x: 14, y: 5, to: 'wex_woods_14', spawn: 'from_wex_woods_13_east', style: 'tunnel' },
-      { t: 'exit', x: 7, y: 0, to: 'wex_woods_08', spawn: 'from_wex_woods_13_north', style: 'arch' },
       { t: 'exit', x: 7, y: 10, to: 'wex_woods_18', spawn: 'from_wex_woods_13_south', style: 'tunnel' },
       { t: 'woodsprop', v: 'bush', x: 5, y: 7 },
       { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['The thicket takes both walls. The path climbs a little here.'] }
@@ -423,15 +407,11 @@
     ].join('\n'),
     spawns: {
       'default': { x: 7, y: 5, face: 'right' },
-      'from_wex_woods_13_east': { x: 1, y: 5, face: 'right' },
       'from_wex_root_cause_west': { x: 13, y: 5, face: 'left' },
-      'from_wex_woods_09_south': { x: 7, y: 1, face: 'down' },
       'from_wex_woods_19_north': { x: 7, y: 9, face: 'up' }
     },
     entities: [
-      { t: 'exit', x: 0, y: 5, to: 'wex_woods_13', spawn: 'from_wex_woods_14_west', style: 'tunnel' },
       { t: 'exit', x: 14, y: 5, to: 'wex_root_cause', spawn: 'from_wex_woods_14_east', style: 'arch' },
-      { t: 'exit', x: 7, y: 0, to: 'wex_woods_09', spawn: 'from_wex_woods_14_north', style: 'tunnel' },
       { t: 'exit', x: 7, y: 10, to: 'wex_woods_19', spawn: 'from_wex_woods_14_south', style: 'arch' },
       { t: 'woodsprop', v: 'oak', x: 9, y: 3 },
       { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['The canopy closes overhead. The path loops back on itself.'] }
@@ -456,13 +436,13 @@
     spawns: {
       'default': { x: 7, y: 5, face: 'right' },
       'from_wex_woods_14_east': { x: 1, y: 5, face: 'right' },
-      'from_wex_moonwell_south': { x: 7, y: 1, face: 'down' },
-      'from_wex_watchtower_north': { x: 7, y: 9, face: 'up' }
+      'from_wex_watchtower_north': { x: 7, y: 9, face: 'up' },
+      'from_wex_moonwell_south': { x: 7, y: 1, face: 'down' }
     },
     entities: [
       { t: 'exit', x: 0, y: 5, to: 'wex_woods_14', spawn: 'from_wex_root_cause_west', style: 'arch' },
-      { t: 'exit', x: 7, y: 0, to: 'wex_moonwell', spawn: 'from_wex_root_cause_north', style: 'arch' },
       { t: 'exit', x: 7, y: 10, to: 'wex_watchtower', spawn: 'from_wex_root_cause_south', style: 'tunnel' },
+      { t: 'exit', x: 7, y: 0, to: 'wex_moonwell', spawn: 'from_wex_root_cause_north', style: 'arch' },
       { t: 'woodsprop', v: 'lantern', x: 4, y: 3 },
       { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['two roots grown around a door that was never built'] }
     ]
@@ -485,12 +465,10 @@
     ].join('\n'),
     spawns: {
       'default': { x: 7, y: 5, face: 'right' },
-      'from_wex_woods_17_west': { x: 13, y: 5, face: 'left' },
       'from_wex_woods_11_south': { x: 7, y: 1, face: 'down' },
       'from_wex_woods_21_north': { x: 7, y: 9, face: 'up' }
     },
     entities: [
-      { t: 'exit', x: 14, y: 5, to: 'wex_woods_17', spawn: 'from_wex_woods_16_east', style: 'arch' },
       { t: 'exit', x: 7, y: 0, to: 'wex_woods_11', spawn: 'from_wex_woods_16_north', style: 'tunnel' },
       { t: 'exit', x: 7, y: 10, to: 'wex_woods_21', spawn: 'from_wex_woods_16_south', style: 'arch' },
       { t: 'woodsprop', v: 'dead', x: 4, y: 5 },
@@ -515,13 +493,11 @@
     ].join('\n'),
     spawns: {
       'default': { x: 7, y: 5, face: 'right' },
-      'from_wex_woods_16_east': { x: 1, y: 5, face: 'right' },
       'from_wex_woods_18_west': { x: 13, y: 5, face: 'left' },
       'from_wex_woods_12_south': { x: 7, y: 1, face: 'down' },
       'from_wex_woods_22_north': { x: 7, y: 9, face: 'up' }
     },
     entities: [
-      { t: 'exit', x: 0, y: 5, to: 'wex_woods_16', spawn: 'from_wex_woods_17_west', style: 'arch' },
       { t: 'exit', x: 14, y: 5, to: 'wex_woods_18', spawn: 'from_wex_woods_17_east', style: 'tunnel' },
       { t: 'exit', x: 7, y: 0, to: 'wex_woods_12', spawn: 'from_wex_woods_17_north', style: 'arch' },
       { t: 'exit', x: 7, y: 10, to: 'wex_woods_22', spawn: 'from_wex_woods_17_south', style: 'tunnel' },
@@ -547,15 +523,15 @@
     ].join('\n'),
     spawns: {
       'default': { x: 7, y: 5, face: 'right' },
+      'from_wex_woods_13_south': { x: 7, y: 1, face: 'down' },
       'from_wex_woods_17_east': { x: 1, y: 5, face: 'right' },
       'from_wex_woods_19_west': { x: 13, y: 5, face: 'left' },
-      'from_wex_woods_13_south': { x: 7, y: 1, face: 'down' },
       'from_wex_woods_23_north': { x: 7, y: 9, face: 'up' }
     },
     entities: [
+      { t: 'exit', x: 7, y: 0, to: 'wex_woods_13', spawn: 'from_wex_woods_18_north', style: 'tunnel' },
       { t: 'exit', x: 0, y: 5, to: 'wex_woods_17', spawn: 'from_wex_woods_18_west', style: 'tunnel' },
       { t: 'exit', x: 14, y: 5, to: 'wex_woods_19', spawn: 'from_wex_woods_18_east', style: 'arch' },
-      { t: 'exit', x: 7, y: 0, to: 'wex_woods_13', spawn: 'from_wex_woods_18_north', style: 'tunnel' },
       { t: 'exit', x: 7, y: 10, to: 'wex_woods_23', spawn: 'from_wex_woods_18_south', style: 'arch' },
       { t: 'woodsprop', v: 'oak', x: 9, y: 5 },
       { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['The canopy closes overhead. The path descends, politely.'] }
@@ -579,16 +555,14 @@
     ].join('\n'),
     spawns: {
       'default': { x: 7, y: 5, face: 'right' },
-      'from_wex_woods_18_east': { x: 1, y: 5, face: 'right' },
       'from_wex_watchtower_west': { x: 13, y: 5, face: 'left' },
       'from_wex_woods_14_south': { x: 7, y: 1, face: 'down' },
-      'from_wex_woods_24_north': { x: 7, y: 9, face: 'up' }
+      'from_wex_woods_18_east': { x: 1, y: 5, face: 'right' }
     },
     entities: [
-      { t: 'exit', x: 0, y: 5, to: 'wex_woods_18', spawn: 'from_wex_woods_19_west', style: 'arch' },
       { t: 'exit', x: 14, y: 5, to: 'wex_watchtower', spawn: 'from_wex_woods_19_east', style: 'tunnel' },
       { t: 'exit', x: 7, y: 0, to: 'wex_woods_14', spawn: 'from_wex_woods_19_north', style: 'arch' },
-      { t: 'exit', x: 7, y: 10, to: 'wex_woods_24', spawn: 'from_wex_woods_19_south', style: 'tunnel' },
+      { t: 'exit', x: 0, y: 5, to: 'wex_woods_18', spawn: 'from_wex_woods_19_west', style: 'arch' },
       { t: 'woodsprop', v: 'stump', x: 4, y: 5 },
       { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['An old stump holds the middle of the room. You skirt the middle and keep going.'] }
     ]
@@ -611,13 +585,13 @@
     ].join('\n'),
     spawns: {
       'default': { x: 7, y: 5, face: 'right' },
-      'from_wex_woods_19_east': { x: 1, y: 5, face: 'right' },
       'from_wex_root_cause_south': { x: 7, y: 1, face: 'down' },
+      'from_wex_woods_19_east': { x: 1, y: 5, face: 'right' },
       'from_wex_glass_clearing_north': { x: 7, y: 9, face: 'up' }
     },
     entities: [
-      { t: 'exit', x: 0, y: 5, to: 'wex_woods_19', spawn: 'from_wex_watchtower_west', style: 'tunnel' },
       { t: 'exit', x: 7, y: 0, to: 'wex_root_cause', spawn: 'from_wex_watchtower_north', style: 'tunnel' },
+      { t: 'exit', x: 0, y: 5, to: 'wex_woods_19', spawn: 'from_wex_watchtower_west', style: 'tunnel' },
       { t: 'exit', x: 7, y: 10, to: 'wex_glass_clearing', spawn: 'from_wex_watchtower_south', style: 'arch' },
       { t: 'woodsprop', v: 'campfire', x: 4, y: 7 },
       { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['a watchtower with no ladder and one lit window'] }
@@ -641,12 +615,12 @@
     ].join('\n'),
     spawns: {
       'default': { x: 7, y: 5, face: 'right' },
-      'from_wex_woods_22_west': { x: 13, y: 5, face: 'left' },
-      'from_wex_woods_16_south': { x: 7, y: 1, face: 'down' }
+      'from_wex_woods_16_south': { x: 7, y: 1, face: 'down' },
+      'from_wex_woods_22_west': { x: 13, y: 5, face: 'left' }
     },
     entities: [
-      { t: 'exit', x: 14, y: 5, to: 'wex_woods_22', spawn: 'from_wex_woods_21_east', style: 'tunnel' },
       { t: 'exit', x: 7, y: 0, to: 'wex_woods_16', spawn: 'from_wex_woods_21_north', style: 'arch' },
+      { t: 'exit', x: 14, y: 5, to: 'wex_woods_22', spawn: 'from_wex_woods_21_east', style: 'tunnel' },
       { t: 'woodsprop', v: 'bush', x: 7, y: 8 },
       { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['The thicket takes both walls. The path descends, politely.'] }
     ]
@@ -670,13 +644,13 @@
     spawns: {
       'default': { x: 7, y: 5, face: 'right' },
       'from_wex_woods_21_east': { x: 1, y: 5, face: 'right' },
-      'from_wex_woods_23_west': { x: 13, y: 5, face: 'left' },
-      'from_wex_woods_17_south': { x: 7, y: 1, face: 'down' }
+      'from_wex_woods_17_south': { x: 7, y: 1, face: 'down' },
+      'from_wex_woods_23_west': { x: 13, y: 5, face: 'left' }
     },
     entities: [
       { t: 'exit', x: 0, y: 5, to: 'wex_woods_21', spawn: 'from_wex_woods_22_west', style: 'tunnel' },
-      { t: 'exit', x: 14, y: 5, to: 'wex_woods_23', spawn: 'from_wex_woods_22_east', style: 'arch' },
       { t: 'exit', x: 7, y: 0, to: 'wex_woods_17', spawn: 'from_wex_woods_22_north', style: 'tunnel' },
+      { t: 'exit', x: 14, y: 5, to: 'wex_woods_23', spawn: 'from_wex_woods_22_east', style: 'arch' },
       { t: 'woodsprop', v: 'oak', x: 3, y: 3 },
       { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['The canopy closes overhead. You skirt the middle and keep going.'] }
     ]
@@ -699,14 +673,14 @@
     ].join('\n'),
     spawns: {
       'default': { x: 7, y: 5, face: 'right' },
-      'from_wex_woods_22_east': { x: 1, y: 5, face: 'right' },
       'from_wex_woods_24_west': { x: 13, y: 5, face: 'left' },
-      'from_wex_woods_18_south': { x: 7, y: 1, face: 'down' }
+      'from_wex_woods_18_south': { x: 7, y: 1, face: 'down' },
+      'from_wex_woods_22_east': { x: 1, y: 5, face: 'right' }
     },
     entities: [
-      { t: 'exit', x: 0, y: 5, to: 'wex_woods_22', spawn: 'from_wex_woods_23_west', style: 'arch' },
       { t: 'exit', x: 14, y: 5, to: 'wex_woods_24', spawn: 'from_wex_woods_23_east', style: 'tunnel' },
       { t: 'exit', x: 7, y: 0, to: 'wex_woods_18', spawn: 'from_wex_woods_23_north', style: 'arch' },
+      { t: 'exit', x: 0, y: 5, to: 'wex_woods_22', spawn: 'from_wex_woods_23_west', style: 'arch' },
       { t: 'woodsprop', v: 'stump', x: 3, y: 5 },
       { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['An old stump holds the middle of the room. You cross it without stopping.'] }
     ]
@@ -730,13 +704,11 @@
     spawns: {
       'default': { x: 7, y: 5, face: 'right' },
       'from_wex_woods_23_east': { x: 1, y: 5, face: 'right' },
-      'from_wex_glass_clearing_west': { x: 13, y: 5, face: 'left' },
-      'from_wex_woods_19_south': { x: 7, y: 1, face: 'down' }
+      'from_wex_glass_clearing_west': { x: 13, y: 5, face: 'left' }
     },
     entities: [
       { t: 'exit', x: 0, y: 5, to: 'wex_woods_23', spawn: 'from_wex_woods_24_west', style: 'tunnel' },
       { t: 'exit', x: 14, y: 5, to: 'wex_glass_clearing', spawn: 'from_wex_woods_24_east', style: 'arch' },
-      { t: 'exit', x: 7, y: 0, to: 'wex_woods_19', spawn: 'from_wex_woods_24_north', style: 'tunnel' },
       { t: 'woodsprop', v: 'menhir', x: 7, y: 8 },
       { t: 'npc', x: 7, y: 3, colour: '#7E3E78', look: 'wex', lines: ['A stone arch leans over the path. The path climbs a little here.'] }
     ]

@@ -10,7 +10,7 @@ import { boot } from './lib/page.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (...fs) => fs.map(f => { try { return readSrc(path.join(ROOT, f), 'utf8'); } catch (e) { return ''; } }).join('\n');
 const sheetsSrc = read('js/data/sheets.js');
-const rhythmSrc = read('js/act4/rhythm-art.js', 'js/act4/rhythm-attacks.js', 'js/act4/rhythm.js');
+const rhythmSrc = read('js/act4/rhythm-art.js', 'js/act4/rhythm.js');
 const fbSrc = read('js/core/fightbox.js');
 const htmlSrc = read('index.html');
 const buildSrc = read('scripts/build.mjs');

@@ -34,7 +34,7 @@ const MODULES = [
   'data/sheets.js', 'core/engine-look.js', 'core/engine-kinds.js', 'core/engine.js', 'game/sword.js', 'game/sans.js',
   'game/bullet.js', 'game/dark.js', 'act4/act4.js', 'act4/rooms-a.js',
   'act4/rooms-d.js', 'core/rand.js', 'act4/scal-attacks.js', 'act4/boss-scal.js', 'act4/rooms-g.js', 'act4/quiz.js',
-  'core/anim.js', 'act4/rhythm-art.js', 'act4/rhythm-attacks.js', 'act4/rhythm.js', 'act4/craft.js', 'act4/boss-polt.js', 'act4/crack.js',
+  'core/anim.js', 'act4/rhythm-art.js', 'act4/rhythm.js', 'act4/craft.js', 'act4/boss-polt.js', 'act4/crack.js',
   'game/deck.js', 'core/music.js', 'core/perf.js', 'core/settings.js',
   'core/dev.js'
 ];

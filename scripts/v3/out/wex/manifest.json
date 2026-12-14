@@ -7,7 +7,75 @@
       "key": "woods",
       "tileset": "wex_woods",
       "count": 25,
-      "edges": 40,
+      "edges": 33,
+      "layout": {
+        "hub": [
+          0,
+          1,
+          6,
+          5
+        ],
+        "loops": [
+          [
+            2,
+            3,
+            4,
+            9,
+            8,
+            7
+          ],
+          [
+            13,
+            14,
+            19,
+            18
+          ],
+          [
+            11,
+            12,
+            17,
+            16
+          ],
+          [
+            10,
+            15,
+            20,
+            21,
+            16,
+            11
+          ],
+          [
+            22,
+            23,
+            24,
+            19,
+            18,
+            17
+          ]
+        ],
+        "links": [
+          [
+            1,
+            2
+          ],
+          [
+            9,
+            14
+          ],
+          [
+            6,
+            11
+          ],
+          [
+            5,
+            10
+          ],
+          [
+            21,
+            22
+          ]
+        ]
+      },
       "rooms": [
         {
           "id": "wex_woods_01",
@@ -52,8 +120,8 @@
           "spawns": [
             "default",
             "from_wex_woods_01_east",
-            "from_wex_woods_03_west",
-            "from_wex_woods_07_north"
+            "from_wex_woods_07_north",
+            "from_wex_woods_03_west"
           ],
           "exits": [
             {
@@ -61,12 +129,12 @@
               "spawn": "from_wex_woods_02_west"
             },
             {
-              "to": "wex_woods_03",
-              "spawn": "from_wex_woods_02_east"
-            },
-            {
               "to": "wex_woods_07",
               "spawn": "from_wex_woods_02_south"
+            },
+            {
+              "to": "wex_woods_03",
+              "spawn": "from_wex_woods_02_east"
             }
           ]
         },
@@ -84,15 +152,11 @@
           "line": "A stone arch leans over the path. The path loops back on itself.",
           "spawns": [
             "default",
-            "from_wex_woods_02_east",
             "from_wex_woods_04_west",
-            "from_wex_woods_08_north"
+            "from_wex_woods_08_north",
+            "from_wex_woods_02_east"
           ],
           "exits": [
-            {
-              "to": "wex_woods_02",
-              "spawn": "from_wex_woods_03_west"
-            },
             {
               "to": "wex_woods_04",
               "spawn": "from_wex_woods_03_east"
@@ -100,6 +164,10 @@
             {
               "to": "wex_woods_08",
               "spawn": "from_wex_woods_03_south"
+            },
+            {
+              "to": "wex_woods_02",
+              "spawn": "from_wex_woods_03_west"
             }
           ]
         },
@@ -118,8 +186,7 @@
           "spawns": [
             "default",
             "from_wex_woods_03_east",
-            "from_wex_hollow_trunk_west",
-            "from_wex_woods_09_north"
+            "from_wex_hollow_trunk_west"
           ],
           "exits": [
             {
@@ -129,10 +196,6 @@
             {
               "to": "wex_hollow_trunk",
               "spawn": "from_wex_woods_04_east"
-            },
-            {
-              "to": "wex_woods_09",
-              "spawn": "from_wex_woods_04_south"
             }
           ]
         },
@@ -211,23 +274,18 @@
           "line": "A stone arch leans over the path. The path descends, politely.",
           "spawns": [
             "default",
-            "from_wex_woods_06_east",
-            "from_wex_woods_08_west",
             "from_wex_woods_02_south",
+            "from_wex_woods_06_east",
             "from_wex_woods_12_north"
           ],
           "exits": [
             {
-              "to": "wex_woods_06",
-              "spawn": "from_wex_woods_07_west"
-            },
-            {
-              "to": "wex_woods_08",
-              "spawn": "from_wex_woods_07_east"
-            },
-            {
               "to": "wex_woods_02",
               "spawn": "from_wex_woods_07_north"
+            },
+            {
+              "to": "wex_woods_06",
+              "spawn": "from_wex_woods_07_west"
             },
             {
               "to": "wex_woods_12",
@@ -249,16 +307,10 @@
           "line": "A dead spire keeps the wind off. You skirt the middle and keep going.",
           "spawns": [
             "default",
-            "from_wex_woods_07_east",
             "from_wex_woods_09_west",
-            "from_wex_woods_03_south",
-            "from_wex_woods_13_north"
+            "from_wex_woods_03_south"
           ],
           "exits": [
-            {
-              "to": "wex_woods_07",
-              "spawn": "from_wex_woods_08_west"
-            },
             {
               "to": "wex_woods_09",
               "spawn": "from_wex_woods_08_east"
@@ -266,10 +318,6 @@
             {
               "to": "wex_woods_03",
               "spawn": "from_wex_woods_08_north"
-            },
-            {
-              "to": "wex_woods_13",
-              "spawn": "from_wex_woods_08_south"
             }
           ]
         },
@@ -287,27 +335,17 @@
           "line": "The thicket takes both walls. You cross it without stopping.",
           "spawns": [
             "default",
-            "from_wex_woods_08_east",
             "from_wex_moonwell_west",
-            "from_wex_woods_04_south",
-            "from_wex_woods_14_north"
+            "from_wex_woods_08_east"
           ],
           "exits": [
-            {
-              "to": "wex_woods_08",
-              "spawn": "from_wex_woods_09_west"
-            },
             {
               "to": "wex_moonwell",
               "spawn": "from_wex_woods_09_east"
             },
             {
-              "to": "wex_woods_04",
-              "spawn": "from_wex_woods_09_north"
-            },
-            {
-              "to": "wex_woods_14",
-              "spawn": "from_wex_woods_09_south"
+              "to": "wex_woods_08",
+              "spawn": "from_wex_woods_09_west"
             }
           ]
         },
@@ -325,18 +363,18 @@
           "line": "a dry well reflecting a moon that is not overhead",
           "spawns": [
             "default",
-            "from_wex_woods_09_east",
             "from_wex_hollow_trunk_south",
+            "from_wex_woods_09_east",
             "from_wex_root_cause_north"
           ],
           "exits": [
             {
-              "to": "wex_woods_09",
-              "spawn": "from_wex_moonwell_west"
-            },
-            {
               "to": "wex_hollow_trunk",
               "spawn": "from_wex_moonwell_north"
+            },
+            {
+              "to": "wex_woods_09",
+              "spawn": "from_wex_moonwell_west"
             },
             {
               "to": "wex_root_cause",
@@ -358,11 +396,15 @@
           "line": "A stone arch leans over the path. You skirt the middle and keep going.",
           "spawns": [
             "default",
+            "from_wex_woods_16_north",
             "from_wex_woods_12_west",
-            "from_wex_woods_06_south",
-            "from_wex_woods_16_north"
+            "from_wex_woods_06_south"
           ],
           "exits": [
+            {
+              "to": "wex_woods_16",
+              "spawn": "from_wex_woods_11_south"
+            },
             {
               "to": "wex_woods_12",
               "spawn": "from_wex_woods_11_east"
@@ -370,10 +412,6 @@
             {
               "to": "wex_woods_06",
               "spawn": "from_wex_woods_11_north"
-            },
-            {
-              "to": "wex_woods_16",
-              "spawn": "from_wex_woods_11_south"
             }
           ]
         },
@@ -391,27 +429,27 @@
           "line": "A dead spire keeps the wind off. You cross it without stopping.",
           "spawns": [
             "default",
-            "from_wex_woods_11_east",
             "from_wex_woods_13_west",
-            "from_wex_woods_07_south",
-            "from_wex_woods_17_north"
+            "from_wex_woods_17_north",
+            "from_wex_woods_11_east",
+            "from_wex_woods_07_south"
           ],
           "exits": [
-            {
-              "to": "wex_woods_11",
-              "spawn": "from_wex_woods_12_west"
-            },
             {
               "to": "wex_woods_13",
               "spawn": "from_wex_woods_12_east"
             },
             {
-              "to": "wex_woods_07",
-              "spawn": "from_wex_woods_12_north"
-            },
-            {
               "to": "wex_woods_17",
               "spawn": "from_wex_woods_12_south"
+            },
+            {
+              "to": "wex_woods_11",
+              "spawn": "from_wex_woods_12_west"
+            },
+            {
+              "to": "wex_woods_07",
+              "spawn": "from_wex_woods_12_north"
             }
           ]
         },
@@ -430,22 +468,12 @@
           "spawns": [
             "default",
             "from_wex_woods_12_east",
-            "from_wex_woods_14_west",
-            "from_wex_woods_08_south",
             "from_wex_woods_18_north"
           ],
           "exits": [
             {
               "to": "wex_woods_12",
               "spawn": "from_wex_woods_13_west"
-            },
-            {
-              "to": "wex_woods_14",
-              "spawn": "from_wex_woods_13_east"
-            },
-            {
-              "to": "wex_woods_08",
-              "spawn": "from_wex_woods_13_north"
             },
             {
               "to": "wex_woods_18",
@@ -467,23 +495,13 @@
           "line": "The canopy closes overhead. The path loops back on itself.",
           "spawns": [
             "default",
-            "from_wex_woods_13_east",
             "from_wex_root_cause_west",
-            "from_wex_woods_09_south",
             "from_wex_woods_19_north"
           ],
           "exits": [
             {
-              "to": "wex_woods_13",
-              "spawn": "from_wex_woods_14_west"
-            },
-            {
               "to": "wex_root_cause",
               "spawn": "from_wex_woods_14_east"
-            },
-            {
-              "to": "wex_woods_09",
-              "spawn": "from_wex_woods_14_north"
             },
             {
               "to": "wex_woods_19",
@@ -506,8 +524,8 @@
           "spawns": [
             "default",
             "from_wex_woods_14_east",
-            "from_wex_moonwell_south",
-            "from_wex_watchtower_north"
+            "from_wex_watchtower_north",
+            "from_wex_moonwell_south"
           ],
           "exits": [
             {
@@ -515,12 +533,12 @@
               "spawn": "from_wex_root_cause_west"
             },
             {
-              "to": "wex_moonwell",
-              "spawn": "from_wex_root_cause_north"
-            },
-            {
               "to": "wex_watchtower",
               "spawn": "from_wex_root_cause_south"
+            },
+            {
+              "to": "wex_moonwell",
+              "spawn": "from_wex_root_cause_north"
             }
           ]
         },
@@ -538,15 +556,10 @@
           "line": "A dead spire keeps the wind off. The path climbs a little here.",
           "spawns": [
             "default",
-            "from_wex_woods_17_west",
             "from_wex_woods_11_south",
             "from_wex_woods_21_north"
           ],
           "exits": [
-            {
-              "to": "wex_woods_17",
-              "spawn": "from_wex_woods_16_east"
-            },
             {
               "to": "wex_woods_11",
               "spawn": "from_wex_woods_16_north"
@@ -571,16 +584,11 @@
           "line": "The thicket takes both walls. The path loops back on itself.",
           "spawns": [
             "default",
-            "from_wex_woods_16_east",
             "from_wex_woods_18_west",
             "from_wex_woods_12_south",
             "from_wex_woods_22_north"
           ],
           "exits": [
-            {
-              "to": "wex_woods_16",
-              "spawn": "from_wex_woods_17_west"
-            },
             {
               "to": "wex_woods_18",
               "spawn": "from_wex_woods_17_east"
@@ -609,12 +617,16 @@
           "line": "The canopy closes overhead. The path descends, politely.",
           "spawns": [
             "default",
+            "from_wex_woods_13_south",
             "from_wex_woods_17_east",
             "from_wex_woods_19_west",
-            "from_wex_woods_13_south",
             "from_wex_woods_23_north"
           ],
           "exits": [
+            {
+              "to": "wex_woods_13",
+              "spawn": "from_wex_woods_18_north"
+            },
             {
               "to": "wex_woods_17",
               "spawn": "from_wex_woods_18_west"
@@ -622,10 +634,6 @@
             {
               "to": "wex_woods_19",
               "spawn": "from_wex_woods_18_east"
-            },
-            {
-              "to": "wex_woods_13",
-              "spawn": "from_wex_woods_18_north"
             },
             {
               "to": "wex_woods_23",
@@ -647,16 +655,11 @@
           "line": "An old stump holds the middle of the room. You skirt the middle and keep going.",
           "spawns": [
             "default",
-            "from_wex_woods_18_east",
             "from_wex_watchtower_west",
             "from_wex_woods_14_south",
-            "from_wex_woods_24_north"
+            "from_wex_woods_18_east"
           ],
           "exits": [
-            {
-              "to": "wex_woods_18",
-              "spawn": "from_wex_woods_19_west"
-            },
             {
               "to": "wex_watchtower",
               "spawn": "from_wex_woods_19_east"
@@ -666,8 +669,8 @@
               "spawn": "from_wex_woods_19_north"
             },
             {
-              "to": "wex_woods_24",
-              "spawn": "from_wex_woods_19_south"
+              "to": "wex_woods_18",
+              "spawn": "from_wex_woods_19_west"
             }
           ]
         },
@@ -685,18 +688,18 @@
           "line": "a watchtower with no ladder and one lit window",
           "spawns": [
             "default",
-            "from_wex_woods_19_east",
             "from_wex_root_cause_south",
+            "from_wex_woods_19_east",
             "from_wex_glass_clearing_north"
           ],
           "exits": [
             {
-              "to": "wex_woods_19",
-              "spawn": "from_wex_watchtower_west"
-            },
-            {
               "to": "wex_root_cause",
               "spawn": "from_wex_watchtower_north"
+            },
+            {
+              "to": "wex_woods_19",
+              "spawn": "from_wex_watchtower_west"
             },
             {
               "to": "wex_glass_clearing",
@@ -718,17 +721,17 @@
           "line": "The thicket takes both walls. The path descends, politely.",
           "spawns": [
             "default",
-            "from_wex_woods_22_west",
-            "from_wex_woods_16_south"
+            "from_wex_woods_16_south",
+            "from_wex_woods_22_west"
           ],
           "exits": [
             {
-              "to": "wex_woods_22",
-              "spawn": "from_wex_woods_21_east"
-            },
-            {
               "to": "wex_woods_16",
               "spawn": "from_wex_woods_21_north"
+            },
+            {
+              "to": "wex_woods_22",
+              "spawn": "from_wex_woods_21_east"
             }
           ]
         },
@@ -747,8 +750,8 @@
           "spawns": [
             "default",
             "from_wex_woods_21_east",
-            "from_wex_woods_23_west",
-            "from_wex_woods_17_south"
+            "from_wex_woods_17_south",
+            "from_wex_woods_23_west"
           ],
           "exits": [
             {
@@ -756,12 +759,12 @@
               "spawn": "from_wex_woods_22_west"
             },
             {
-              "to": "wex_woods_23",
-              "spawn": "from_wex_woods_22_east"
-            },
-            {
               "to": "wex_woods_17",
               "spawn": "from_wex_woods_22_north"
+            },
+            {
+              "to": "wex_woods_23",
+              "spawn": "from_wex_woods_22_east"
             }
           ]
         },
@@ -779,15 +782,11 @@
           "line": "An old stump holds the middle of the room. You cross it without stopping.",
           "spawns": [
             "default",
-            "from_wex_woods_22_east",
             "from_wex_woods_24_west",
-            "from_wex_woods_18_south"
+            "from_wex_woods_18_south",
+            "from_wex_woods_22_east"
           ],
           "exits": [
-            {
-              "to": "wex_woods_22",
-              "spawn": "from_wex_woods_23_west"
-            },
             {
               "to": "wex_woods_24",
               "spawn": "from_wex_woods_23_east"
@@ -795,6 +794,10 @@
             {
               "to": "wex_woods_18",
               "spawn": "from_wex_woods_23_north"
+            },
+            {
+              "to": "wex_woods_22",
+              "spawn": "from_wex_woods_23_west"
             }
           ]
         },
@@ -813,8 +816,7 @@
           "spawns": [
             "default",
             "from_wex_woods_23_east",
-            "from_wex_glass_clearing_west",
-            "from_wex_woods_19_south"
+            "from_wex_glass_clearing_west"
           ],
           "exits": [
             {
@@ -824,10 +826,6 @@
             {
               "to": "wex_glass_clearing",
               "spawn": "from_wex_woods_24_east"
-            },
-            {
-              "to": "wex_woods_19",
-              "spawn": "from_wex_woods_24_north"
             }
           ]
         },
@@ -865,7 +863,75 @@
       "key": "city",
       "tileset": "wex_city",
       "count": 25,
-      "edges": 40,
+      "edges": 33,
+      "layout": {
+        "hub": [
+          0,
+          1,
+          6,
+          5
+        ],
+        "loops": [
+          [
+            2,
+            3,
+            4,
+            9,
+            8,
+            7
+          ],
+          [
+            13,
+            14,
+            19,
+            18
+          ],
+          [
+            11,
+            12,
+            17,
+            16
+          ],
+          [
+            10,
+            15,
+            20,
+            21,
+            16,
+            11
+          ],
+          [
+            22,
+            23,
+            24,
+            19,
+            18,
+            17
+          ]
+        ],
+        "links": [
+          [
+            1,
+            2
+          ],
+          [
+            9,
+            14
+          ],
+          [
+            6,
+            11
+          ],
+          [
+            5,
+            10
+          ],
+          [
+            21,
+            22
+          ]
+        ]
+      },
       "rooms": [
         {
           "id": "wex_city_01",
@@ -910,8 +976,8 @@
           "spawns": [
             "default",
             "from_wex_city_01_east",
-            "from_wex_city_03_west",
-            "from_wex_city_07_north"
+            "from_wex_city_07_north",
+            "from_wex_city_03_west"
           ],
           "exits": [
             {
@@ -919,12 +985,12 @@
               "spawn": "from_wex_city_02_west"
             },
             {
-              "to": "wex_city_03",
-              "spawn": "from_wex_city_02_east"
-            },
-            {
               "to": "wex_city_07",
               "spawn": "from_wex_city_02_south"
+            },
+            {
+              "to": "wex_city_03",
+              "spawn": "from_wex_city_02_east"
             }
           ]
         },
@@ -942,15 +1008,11 @@
           "line": "A chimney breathes slow smoke over the roofline. The path loops back on itself.",
           "spawns": [
             "default",
-            "from_wex_city_02_east",
             "from_wex_city_04_west",
-            "from_wex_city_08_north"
+            "from_wex_city_08_north",
+            "from_wex_city_02_east"
           ],
           "exits": [
-            {
-              "to": "wex_city_02",
-              "spawn": "from_wex_city_03_west"
-            },
             {
               "to": "wex_city_04",
               "spawn": "from_wex_city_03_east"
@@ -958,6 +1020,10 @@
             {
               "to": "wex_city_08",
               "spawn": "from_wex_city_03_south"
+            },
+            {
+              "to": "wex_city_02",
+              "spawn": "from_wex_city_03_west"
             }
           ]
         },
@@ -976,8 +1042,7 @@
           "spawns": [
             "default",
             "from_wex_city_03_east",
-            "from_wex_flooded_clock_court_west",
-            "from_wex_city_09_north"
+            "from_wex_flooded_clock_court_west"
           ],
           "exits": [
             {
@@ -987,10 +1052,6 @@
             {
               "to": "wex_flooded_clock_court",
               "spawn": "from_wex_city_04_east"
-            },
-            {
-              "to": "wex_city_09",
-              "spawn": "from_wex_city_04_south"
             }
           ]
         },
@@ -1069,23 +1130,18 @@
           "line": "A chimney breathes slow smoke over the roofline. The path descends, politely.",
           "spawns": [
             "default",
-            "from_wex_city_06_east",
-            "from_wex_city_08_west",
             "from_wex_city_02_south",
+            "from_wex_city_06_east",
             "from_wex_city_12_north"
           ],
           "exits": [
             {
-              "to": "wex_city_06",
-              "spawn": "from_wex_city_07_west"
-            },
-            {
-              "to": "wex_city_08",
-              "spawn": "from_wex_city_07_east"
-            },
-            {
               "to": "wex_city_02",
               "spawn": "from_wex_city_07_north"
+            },
+            {
+              "to": "wex_city_06",
+              "spawn": "from_wex_city_07_west"
             },
             {
               "to": "wex_city_12",
@@ -1107,16 +1163,10 @@
           "line": "A shut kiosk keeps the corner. You skirt the middle and keep going.",
           "spawns": [
             "default",
-            "from_wex_city_07_east",
             "from_wex_city_09_west",
-            "from_wex_city_03_south",
-            "from_wex_city_13_north"
+            "from_wex_city_03_south"
           ],
           "exits": [
-            {
-              "to": "wex_city_07",
-              "spawn": "from_wex_city_08_west"
-            },
             {
               "to": "wex_city_09",
               "spawn": "from_wex_city_08_east"
@@ -1124,10 +1174,6 @@
             {
               "to": "wex_city_03",
               "spawn": "from_wex_city_08_north"
-            },
-            {
-              "to": "wex_city_13",
-              "spawn": "from_wex_city_08_south"
             }
           ]
         },
@@ -1145,27 +1191,17 @@
           "line": "The viaduct hums overhead. You cross it without stopping.",
           "spawns": [
             "default",
-            "from_wex_city_08_east",
             "from_wex_lantern_arcade_west",
-            "from_wex_city_04_south",
-            "from_wex_city_14_north"
+            "from_wex_city_08_east"
           ],
           "exits": [
-            {
-              "to": "wex_city_08",
-              "spawn": "from_wex_city_09_west"
-            },
             {
               "to": "wex_lantern_arcade",
               "spawn": "from_wex_city_09_east"
             },
             {
-              "to": "wex_city_04",
-              "spawn": "from_wex_city_09_north"
-            },
-            {
-              "to": "wex_city_14",
-              "spawn": "from_wex_city_09_south"
+              "to": "wex_city_08",
+              "spawn": "from_wex_city_09_west"
             }
           ]
         },
@@ -1183,18 +1219,18 @@
           "line": "lanterns that never share a shadow",
           "spawns": [
             "default",
-            "from_wex_city_09_east",
             "from_wex_flooded_clock_court_south",
+            "from_wex_city_09_east",
             "from_wex_tiled_fountain_north"
           ],
           "exits": [
             {
-              "to": "wex_city_09",
-              "spawn": "from_wex_lantern_arcade_west"
-            },
-            {
               "to": "wex_flooded_clock_court",
               "spawn": "from_wex_lantern_arcade_north"
+            },
+            {
+              "to": "wex_city_09",
+              "spawn": "from_wex_lantern_arcade_west"
             },
             {
               "to": "wex_tiled_fountain",
@@ -1216,11 +1252,15 @@
           "line": "A chimney breathes slow smoke over the roofline. You skirt the middle and keep going.",
           "spawns": [
             "default",
+            "from_wex_city_16_north",
             "from_wex_city_12_west",
-            "from_wex_city_06_south",
-            "from_wex_city_16_north"
+            "from_wex_city_06_south"
           ],
           "exits": [
+            {
+              "to": "wex_city_16",
+              "spawn": "from_wex_city_11_south"
+            },
             {
               "to": "wex_city_12",
               "spawn": "from_wex_city_11_east"
@@ -1228,10 +1268,6 @@
             {
               "to": "wex_city_06",
               "spawn": "from_wex_city_11_north"
-            },
-            {
-              "to": "wex_city_16",
-              "spawn": "from_wex_city_11_south"
             }
           ]
         },
@@ -1249,27 +1285,27 @@
           "line": "A shut kiosk keeps the corner. You cross it without stopping.",
           "spawns": [
             "default",
-            "from_wex_city_11_east",
             "from_wex_city_13_west",
-            "from_wex_city_07_south",
-            "from_wex_city_17_north"
+            "from_wex_city_17_north",
+            "from_wex_city_11_east",
+            "from_wex_city_07_south"
           ],
           "exits": [
-            {
-              "to": "wex_city_11",
-              "spawn": "from_wex_city_12_west"
-            },
             {
               "to": "wex_city_13",
               "spawn": "from_wex_city_12_east"
             },
             {
-              "to": "wex_city_07",
-              "spawn": "from_wex_city_12_north"
-            },
-            {
               "to": "wex_city_17",
               "spawn": "from_wex_city_12_south"
+            },
+            {
+              "to": "wex_city_11",
+              "spawn": "from_wex_city_12_west"
+            },
+            {
+              "to": "wex_city_07",
+              "spawn": "from_wex_city_12_north"
             }
           ]
         },
@@ -1288,22 +1324,12 @@
           "spawns": [
             "default",
             "from_wex_city_12_east",
-            "from_wex_city_14_west",
-            "from_wex_city_08_south",
             "from_wex_city_18_north"
           ],
           "exits": [
             {
               "to": "wex_city_12",
               "spawn": "from_wex_city_13_west"
-            },
-            {
-              "to": "wex_city_14",
-              "spawn": "from_wex_city_13_east"
-            },
-            {
-              "to": "wex_city_08",
-              "spawn": "from_wex_city_13_north"
             },
             {
               "to": "wex_city_18",
@@ -1325,23 +1351,13 @@
           "line": "A gable end cuts the sky. The path loops back on itself.",
           "spawns": [
             "default",
-            "from_wex_city_13_east",
             "from_wex_tiled_fountain_west",
-            "from_wex_city_09_south",
             "from_wex_city_19_north"
           ],
           "exits": [
             {
-              "to": "wex_city_13",
-              "spawn": "from_wex_city_14_west"
-            },
-            {
               "to": "wex_tiled_fountain",
               "spawn": "from_wex_city_14_east"
-            },
-            {
-              "to": "wex_city_09",
-              "spawn": "from_wex_city_14_north"
             },
             {
               "to": "wex_city_19",
@@ -1364,8 +1380,8 @@
           "spawns": [
             "default",
             "from_wex_city_14_east",
-            "from_wex_lantern_arcade_south",
-            "from_wex_covered_market_north"
+            "from_wex_covered_market_north",
+            "from_wex_lantern_arcade_south"
           ],
           "exits": [
             {
@@ -1373,12 +1389,12 @@
               "spawn": "from_wex_tiled_fountain_west"
             },
             {
-              "to": "wex_lantern_arcade",
-              "spawn": "from_wex_tiled_fountain_north"
-            },
-            {
               "to": "wex_covered_market",
               "spawn": "from_wex_tiled_fountain_south"
+            },
+            {
+              "to": "wex_lantern_arcade",
+              "spawn": "from_wex_tiled_fountain_north"
             }
           ]
         },
@@ -1396,15 +1412,10 @@
           "line": "A shut kiosk keeps the corner. The path climbs a little here.",
           "spawns": [
             "default",
-            "from_wex_city_17_west",
             "from_wex_city_11_south",
             "from_wex_city_21_north"
           ],
           "exits": [
-            {
-              "to": "wex_city_17",
-              "spawn": "from_wex_city_16_east"
-            },
             {
               "to": "wex_city_11",
               "spawn": "from_wex_city_16_north"
@@ -1429,16 +1440,11 @@
           "line": "The viaduct hums overhead. The path loops back on itself.",
           "spawns": [
             "default",
-            "from_wex_city_16_east",
             "from_wex_city_18_west",
             "from_wex_city_12_south",
             "from_wex_city_22_north"
           ],
           "exits": [
-            {
-              "to": "wex_city_16",
-              "spawn": "from_wex_city_17_west"
-            },
             {
               "to": "wex_city_18",
               "spawn": "from_wex_city_17_east"
@@ -1467,12 +1473,16 @@
           "line": "A gable end cuts the sky. The path descends, politely.",
           "spawns": [
             "default",
+            "from_wex_city_13_south",
             "from_wex_city_17_east",
             "from_wex_city_19_west",
-            "from_wex_city_13_south",
             "from_wex_city_23_north"
           ],
           "exits": [
+            {
+              "to": "wex_city_13",
+              "spawn": "from_wex_city_18_north"
+            },
             {
               "to": "wex_city_17",
               "spawn": "from_wex_city_18_west"
@@ -1480,10 +1490,6 @@
             {
               "to": "wex_city_19",
               "spawn": "from_wex_city_18_east"
-            },
-            {
-              "to": "wex_city_13",
-              "spawn": "from_wex_city_18_north"
             },
             {
               "to": "wex_city_23",
@@ -1505,16 +1511,11 @@
           "line": "The arcade drips somewhere offstage. You skirt the middle and keep going.",
           "spawns": [
             "default",
-            "from_wex_city_18_east",
             "from_wex_covered_market_west",
             "from_wex_city_14_south",
-            "from_wex_city_24_north"
+            "from_wex_city_18_east"
           ],
           "exits": [
-            {
-              "to": "wex_city_18",
-              "spawn": "from_wex_city_19_west"
-            },
             {
               "to": "wex_covered_market",
               "spawn": "from_wex_city_19_east"
@@ -1524,8 +1525,8 @@
               "spawn": "from_wex_city_19_north"
             },
             {
-              "to": "wex_city_24",
-              "spawn": "from_wex_city_19_south"
+              "to": "wex_city_18",
+              "spawn": "from_wex_city_19_west"
             }
           ]
         },
@@ -1543,18 +1544,18 @@
           "line": "a market roof held up by old notices",
           "spawns": [
             "default",
-            "from_wex_city_19_east",
             "from_wex_tiled_fountain_south",
+            "from_wex_city_19_east",
             "from_wex_high_bridge_north"
           ],
           "exits": [
             {
-              "to": "wex_city_19",
-              "spawn": "from_wex_covered_market_west"
-            },
-            {
               "to": "wex_tiled_fountain",
               "spawn": "from_wex_covered_market_north"
+            },
+            {
+              "to": "wex_city_19",
+              "spawn": "from_wex_covered_market_west"
             },
             {
               "to": "wex_high_bridge",
@@ -1576,17 +1577,17 @@
           "line": "The viaduct hums overhead. The path descends, politely.",
           "spawns": [
             "default",
-            "from_wex_city_22_west",
-            "from_wex_city_16_south"
+            "from_wex_city_16_south",
+            "from_wex_city_22_west"
           ],
           "exits": [
             {
-              "to": "wex_city_22",
-              "spawn": "from_wex_city_21_east"
-            },
-            {
               "to": "wex_city_16",
               "spawn": "from_wex_city_21_north"
+            },
+            {
+              "to": "wex_city_22",
+              "spawn": "from_wex_city_21_east"
             }
           ]
         },
@@ -1605,8 +1606,8 @@
           "spawns": [
             "default",
             "from_wex_city_21_east",
-            "from_wex_city_23_west",
-            "from_wex_city_17_south"
+            "from_wex_city_17_south",
+            "from_wex_city_23_west"
           ],
           "exits": [
             {
@@ -1614,12 +1615,12 @@
               "spawn": "from_wex_city_22_west"
             },
             {
-              "to": "wex_city_23",
-              "spawn": "from_wex_city_22_east"
-            },
-            {
               "to": "wex_city_17",
               "spawn": "from_wex_city_22_north"
+            },
+            {
+              "to": "wex_city_23",
+              "spawn": "from_wex_city_22_east"
             }
           ]
         },
@@ -1637,15 +1638,11 @@
           "line": "The arcade drips somewhere offstage. You cross it without stopping.",
           "spawns": [
             "default",
-            "from_wex_city_22_east",
             "from_wex_city_24_west",
-            "from_wex_city_18_south"
+            "from_wex_city_18_south",
+            "from_wex_city_22_east"
           ],
           "exits": [
-            {
-              "to": "wex_city_22",
-              "spawn": "from_wex_city_23_west"
-            },
             {
               "to": "wex_city_24",
               "spawn": "from_wex_city_23_east"
@@ -1653,6 +1650,10 @@
             {
               "to": "wex_city_18",
               "spawn": "from_wex_city_23_north"
+            },
+            {
+              "to": "wex_city_22",
+              "spawn": "from_wex_city_23_west"
             }
           ]
         },
@@ -1671,8 +1672,7 @@
           "spawns": [
             "default",
             "from_wex_city_23_east",
-            "from_wex_high_bridge_west",
-            "from_wex_city_19_south"
+            "from_wex_high_bridge_west"
           ],
           "exits": [
             {
@@ -1682,10 +1682,6 @@
             {
               "to": "wex_high_bridge",
               "spawn": "from_wex_city_24_east"
-            },
-            {
-              "to": "wex_city_19",
-              "spawn": "from_wex_city_24_north"
             }
           ]
         },
@@ -1723,7 +1719,75 @@
       "key": "savanna",
       "tileset": "wex_savanna",
       "count": 25,
-      "edges": 40,
+      "edges": 33,
+      "layout": {
+        "hub": [
+          0,
+          1,
+          6,
+          5
+        ],
+        "loops": [
+          [
+            2,
+            3,
+            4,
+            9,
+            8,
+            7
+          ],
+          [
+            13,
+            14,
+            19,
+            18
+          ],
+          [
+            11,
+            12,
+            17,
+            16
+          ],
+          [
+            10,
+            15,
+            20,
+            21,
+            16,
+            11
+          ],
+          [
+            22,
+            23,
+            24,
+            19,
+            18,
+            17
+          ]
+        ],
+        "links": [
+          [
+            1,
+            2
+          ],
+          [
+            9,
+            14
+          ],
+          [
+            6,
+            11
+          ],
+          [
+            5,
+            10
+          ],
+          [
+            21,
+            22
+          ]
+        ]
+      },
       "rooms": [
         {
           "id": "wex_savanna_01",
@@ -1768,8 +1832,8 @@
           "spawns": [
             "default",
             "from_wex_savanna_01_east",
-            "from_wex_savanna_03_west",
-            "from_wex_savanna_07_north"
+            "from_wex_savanna_07_north",
+            "from_wex_savanna_03_west"
           ],
           "exits": [
             {
@@ -1777,12 +1841,12 @@
               "spawn": "from_wex_savanna_02_west"
             },
             {
-              "to": "wex_savanna_03",
-              "spawn": "from_wex_savanna_02_east"
-            },
-            {
               "to": "wex_savanna_07",
               "spawn": "from_wex_savanna_02_south"
+            },
+            {
+              "to": "wex_savanna_03",
+              "spawn": "from_wex_savanna_02_east"
             }
           ]
         },
@@ -1800,15 +1864,11 @@
           "line": "The ridge narrows to a spine here. The path loops back on itself.",
           "spawns": [
             "default",
-            "from_wex_savanna_02_east",
             "from_wex_savanna_04_west",
-            "from_wex_savanna_08_north"
+            "from_wex_savanna_08_north",
+            "from_wex_savanna_02_east"
           ],
           "exits": [
-            {
-              "to": "wex_savanna_02",
-              "spawn": "from_wex_savanna_03_west"
-            },
             {
               "to": "wex_savanna_04",
               "spawn": "from_wex_savanna_03_east"
@@ -1816,6 +1876,10 @@
             {
               "to": "wex_savanna_08",
               "spawn": "from_wex_savanna_03_south"
+            },
+            {
+              "to": "wex_savanna_02",
+              "spawn": "from_wex_savanna_03_west"
             }
           ]
         },
@@ -1834,8 +1898,7 @@
           "spawns": [
             "default",
             "from_wex_savanna_03_east",
-            "from_wex_split_baobab_west",
-            "from_wex_savanna_09_north"
+            "from_wex_split_baobab_west"
           ],
           "exits": [
             {
@@ -1845,10 +1908,6 @@
             {
               "to": "wex_split_baobab",
               "spawn": "from_wex_savanna_04_east"
-            },
-            {
-              "to": "wex_savanna_09",
-              "spawn": "from_wex_savanna_04_south"
             }
           ]
         },
@@ -1927,23 +1986,18 @@
           "line": "The ridge narrows to a spine here. The path descends, politely.",
           "spawns": [
             "default",
-            "from_wex_savanna_06_east",
-            "from_wex_savanna_08_west",
             "from_wex_savanna_02_south",
+            "from_wex_savanna_06_east",
             "from_wex_savanna_12_north"
           ],
           "exits": [
             {
-              "to": "wex_savanna_06",
-              "spawn": "from_wex_savanna_07_west"
-            },
-            {
-              "to": "wex_savanna_08",
-              "spawn": "from_wex_savanna_07_east"
-            },
-            {
               "to": "wex_savanna_02",
               "spawn": "from_wex_savanna_07_north"
+            },
+            {
+              "to": "wex_savanna_06",
+              "spawn": "from_wex_savanna_07_west"
             },
             {
               "to": "wex_savanna_12",
@@ -1965,16 +2019,10 @@
           "line": "The grass goes on saying nothing. You skirt the middle and keep going.",
           "spawns": [
             "default",
-            "from_wex_savanna_07_east",
             "from_wex_savanna_09_west",
-            "from_wex_savanna_03_south",
-            "from_wex_savanna_13_north"
+            "from_wex_savanna_03_south"
           ],
           "exits": [
-            {
-              "to": "wex_savanna_07",
-              "spawn": "from_wex_savanna_08_west"
-            },
             {
               "to": "wex_savanna_09",
               "spawn": "from_wex_savanna_08_east"
@@ -1982,10 +2030,6 @@
             {
               "to": "wex_savanna_03",
               "spawn": "from_wex_savanna_08_north"
-            },
-            {
-              "to": "wex_savanna_13",
-              "spawn": "from_wex_savanna_08_south"
             }
           ]
         },
@@ -2003,27 +2047,17 @@
           "line": "A baobab shoulder carries the room. You cross it without stopping.",
           "spawns": [
             "default",
-            "from_wex_savanna_08_east",
             "from_wex_dry_well_west",
-            "from_wex_savanna_04_south",
-            "from_wex_savanna_14_north"
+            "from_wex_savanna_08_east"
           ],
           "exits": [
-            {
-              "to": "wex_savanna_08",
-              "spawn": "from_wex_savanna_09_west"
-            },
             {
               "to": "wex_dry_well",
               "spawn": "from_wex_savanna_09_east"
             },
             {
-              "to": "wex_savanna_04",
-              "spawn": "from_wex_savanna_09_north"
-            },
-            {
-              "to": "wex_savanna_14",
-              "spawn": "from_wex_savanna_09_south"
+              "to": "wex_savanna_08",
+              "spawn": "from_wex_savanna_09_west"
             }
           ]
         },
@@ -2041,18 +2075,18 @@
           "line": "a dry well with three paths worn into its rim",
           "spawns": [
             "default",
-            "from_wex_savanna_09_east",
             "from_wex_split_baobab_south",
+            "from_wex_savanna_09_east",
             "from_wex_termite_cathedral_north"
           ],
           "exits": [
             {
-              "to": "wex_savanna_09",
-              "spawn": "from_wex_dry_well_west"
-            },
-            {
               "to": "wex_split_baobab",
               "spawn": "from_wex_dry_well_north"
+            },
+            {
+              "to": "wex_savanna_09",
+              "spawn": "from_wex_dry_well_west"
             },
             {
               "to": "wex_termite_cathedral",
@@ -2074,11 +2108,15 @@
           "line": "The ridge narrows to a spine here. You skirt the middle and keep going.",
           "spawns": [
             "default",
+            "from_wex_savanna_16_north",
             "from_wex_savanna_12_west",
-            "from_wex_savanna_06_south",
-            "from_wex_savanna_16_north"
+            "from_wex_savanna_06_south"
           ],
           "exits": [
+            {
+              "to": "wex_savanna_16",
+              "spawn": "from_wex_savanna_11_south"
+            },
             {
               "to": "wex_savanna_12",
               "spawn": "from_wex_savanna_11_east"
@@ -2086,10 +2124,6 @@
             {
               "to": "wex_savanna_06",
               "spawn": "from_wex_savanna_11_north"
-            },
-            {
-              "to": "wex_savanna_16",
-              "spawn": "from_wex_savanna_11_south"
             }
           ]
         },
@@ -2107,27 +2141,27 @@
           "line": "The grass goes on saying nothing. You cross it without stopping.",
           "spawns": [
             "default",
-            "from_wex_savanna_11_east",
             "from_wex_savanna_13_west",
-            "from_wex_savanna_07_south",
-            "from_wex_savanna_17_north"
+            "from_wex_savanna_17_north",
+            "from_wex_savanna_11_east",
+            "from_wex_savanna_07_south"
           ],
           "exits": [
-            {
-              "to": "wex_savanna_11",
-              "spawn": "from_wex_savanna_12_west"
-            },
             {
               "to": "wex_savanna_13",
               "spawn": "from_wex_savanna_12_east"
             },
             {
-              "to": "wex_savanna_07",
-              "spawn": "from_wex_savanna_12_north"
-            },
-            {
               "to": "wex_savanna_17",
               "spawn": "from_wex_savanna_12_south"
+            },
+            {
+              "to": "wex_savanna_11",
+              "spawn": "from_wex_savanna_12_west"
+            },
+            {
+              "to": "wex_savanna_07",
+              "spawn": "from_wex_savanna_12_north"
             }
           ]
         },
@@ -2146,22 +2180,12 @@
           "spawns": [
             "default",
             "from_wex_savanna_12_east",
-            "from_wex_savanna_14_west",
-            "from_wex_savanna_08_south",
             "from_wex_savanna_18_north"
           ],
           "exits": [
             {
               "to": "wex_savanna_12",
               "spawn": "from_wex_savanna_13_west"
-            },
-            {
-              "to": "wex_savanna_14",
-              "spawn": "from_wex_savanna_13_east"
-            },
-            {
-              "to": "wex_savanna_08",
-              "spawn": "from_wex_savanna_13_north"
             },
             {
               "to": "wex_savanna_18",
@@ -2183,23 +2207,13 @@
           "line": "One acacia, doing the shade alone. The path loops back on itself.",
           "spawns": [
             "default",
-            "from_wex_savanna_13_east",
             "from_wex_termite_cathedral_west",
-            "from_wex_savanna_09_south",
             "from_wex_savanna_19_north"
           ],
           "exits": [
             {
-              "to": "wex_savanna_13",
-              "spawn": "from_wex_savanna_14_west"
-            },
-            {
               "to": "wex_termite_cathedral",
               "spawn": "from_wex_savanna_14_east"
-            },
-            {
-              "to": "wex_savanna_09",
-              "spawn": "from_wex_savanna_14_north"
             },
             {
               "to": "wex_savanna_19",
@@ -2222,8 +2236,8 @@
           "spawns": [
             "default",
             "from_wex_savanna_14_east",
-            "from_wex_dry_well_south",
-            "from_wex_mirror_ridge_north"
+            "from_wex_mirror_ridge_north",
+            "from_wex_dry_well_south"
           ],
           "exits": [
             {
@@ -2231,12 +2245,12 @@
               "spawn": "from_wex_termite_cathedral_west"
             },
             {
-              "to": "wex_dry_well",
-              "spawn": "from_wex_termite_cathedral_north"
-            },
-            {
               "to": "wex_mirror_ridge",
               "spawn": "from_wex_termite_cathedral_south"
+            },
+            {
+              "to": "wex_dry_well",
+              "spawn": "from_wex_termite_cathedral_north"
             }
           ]
         },
@@ -2254,15 +2268,10 @@
           "line": "The grass goes on saying nothing. The path climbs a little here.",
           "spawns": [
             "default",
-            "from_wex_savanna_17_west",
             "from_wex_savanna_11_south",
             "from_wex_savanna_21_north"
           ],
           "exits": [
-            {
-              "to": "wex_savanna_17",
-              "spawn": "from_wex_savanna_16_east"
-            },
             {
               "to": "wex_savanna_11",
               "spawn": "from_wex_savanna_16_north"
@@ -2287,16 +2296,11 @@
           "line": "A baobab shoulder carries the room. The path loops back on itself.",
           "spawns": [
             "default",
-            "from_wex_savanna_16_east",
             "from_wex_savanna_18_west",
             "from_wex_savanna_12_south",
             "from_wex_savanna_22_north"
           ],
           "exits": [
-            {
-              "to": "wex_savanna_16",
-              "spawn": "from_wex_savanna_17_west"
-            },
             {
               "to": "wex_savanna_18",
               "spawn": "from_wex_savanna_17_east"
@@ -2325,12 +2329,16 @@
           "line": "One acacia, doing the shade alone. The path descends, politely.",
           "spawns": [
             "default",
+            "from_wex_savanna_13_south",
             "from_wex_savanna_17_east",
             "from_wex_savanna_19_west",
-            "from_wex_savanna_13_south",
             "from_wex_savanna_23_north"
           ],
           "exits": [
+            {
+              "to": "wex_savanna_13",
+              "spawn": "from_wex_savanna_18_north"
+            },
             {
               "to": "wex_savanna_17",
               "spawn": "from_wex_savanna_18_west"
@@ -2338,10 +2346,6 @@
             {
               "to": "wex_savanna_19",
               "spawn": "from_wex_savanna_18_east"
-            },
-            {
-              "to": "wex_savanna_13",
-              "spawn": "from_wex_savanna_18_north"
             },
             {
               "to": "wex_savanna_23",
@@ -2363,16 +2367,11 @@
           "line": "A termite mound squats by the path. You skirt the middle and keep going.",
           "spawns": [
             "default",
-            "from_wex_savanna_18_east",
             "from_wex_mirror_ridge_west",
             "from_wex_savanna_14_south",
-            "from_wex_savanna_24_north"
+            "from_wex_savanna_18_east"
           ],
           "exits": [
-            {
-              "to": "wex_savanna_18",
-              "spawn": "from_wex_savanna_19_west"
-            },
             {
               "to": "wex_mirror_ridge",
               "spawn": "from_wex_savanna_19_east"
@@ -2382,8 +2381,8 @@
               "spawn": "from_wex_savanna_19_north"
             },
             {
-              "to": "wex_savanna_24",
-              "spawn": "from_wex_savanna_19_south"
+              "to": "wex_savanna_18",
+              "spawn": "from_wex_savanna_19_west"
             }
           ]
         },
@@ -2401,18 +2400,18 @@
           "line": "a laterite ridge that echoes your steps late",
           "spawns": [
             "default",
-            "from_wex_savanna_19_east",
             "from_wex_termite_cathedral_south",
+            "from_wex_savanna_19_east",
             "from_wex_braid_fork_north"
           ],
           "exits": [
             {
-              "to": "wex_savanna_19",
-              "spawn": "from_wex_mirror_ridge_west"
-            },
-            {
               "to": "wex_termite_cathedral",
               "spawn": "from_wex_mirror_ridge_north"
+            },
+            {
+              "to": "wex_savanna_19",
+              "spawn": "from_wex_mirror_ridge_west"
             },
             {
               "to": "wex_braid_fork",
@@ -2434,17 +2433,17 @@
           "line": "A baobab shoulder carries the room. The path descends, politely.",
           "spawns": [
             "default",
-            "from_wex_savanna_22_west",
-            "from_wex_savanna_16_south"
+            "from_wex_savanna_16_south",
+            "from_wex_savanna_22_west"
           ],
           "exits": [
             {
-              "to": "wex_savanna_22",
-              "spawn": "from_wex_savanna_21_east"
-            },
-            {
               "to": "wex_savanna_16",
               "spawn": "from_wex_savanna_21_north"
+            },
+            {
+              "to": "wex_savanna_22",
+              "spawn": "from_wex_savanna_21_east"
             }
           ]
         },
@@ -2463,8 +2462,8 @@
           "spawns": [
             "default",
             "from_wex_savanna_21_east",
-            "from_wex_savanna_23_west",
-            "from_wex_savanna_17_south"
+            "from_wex_savanna_17_south",
+            "from_wex_savanna_23_west"
           ],
           "exits": [
             {
@@ -2472,12 +2471,12 @@
               "spawn": "from_wex_savanna_22_west"
             },
             {
-              "to": "wex_savanna_23",
-              "spawn": "from_wex_savanna_22_east"
-            },
-            {
               "to": "wex_savanna_17",
               "spawn": "from_wex_savanna_22_north"
+            },
+            {
+              "to": "wex_savanna_23",
+              "spawn": "from_wex_savanna_22_east"
             }
           ]
         },
@@ -2495,15 +2494,11 @@
           "line": "A termite mound squats by the path. You cross it without stopping.",
           "spawns": [
             "default",
-            "from_wex_savanna_22_east",
             "from_wex_savanna_24_west",
-            "from_wex_savanna_18_south"
+            "from_wex_savanna_18_south",
+            "from_wex_savanna_22_east"
           ],
           "exits": [
-            {
-              "to": "wex_savanna_22",
-              "spawn": "from_wex_savanna_23_west"
-            },
             {
               "to": "wex_savanna_24",
               "spawn": "from_wex_savanna_23_east"
@@ -2511,6 +2506,10 @@
             {
               "to": "wex_savanna_18",
               "spawn": "from_wex_savanna_23_north"
+            },
+            {
+              "to": "wex_savanna_22",
+              "spawn": "from_wex_savanna_23_west"
             }
           ]
         },
@@ -2529,8 +2528,7 @@
           "spawns": [
             "default",
             "from_wex_savanna_23_east",
-            "from_wex_braid_fork_west",
-            "from_wex_savanna_19_south"
+            "from_wex_braid_fork_west"
           ],
           "exits": [
             {
@@ -2540,10 +2538,6 @@
             {
               "to": "wex_braid_fork",
               "spawn": "from_wex_savanna_24_east"
-            },
-            {
-              "to": "wex_savanna_19",
-              "spawn": "from_wex_savanna_24_north"
             }
           ]
         },
@@ -2581,7 +2575,75 @@
       "key": "lab",
       "tileset": "wex_lab",
       "count": 25,
-      "edges": 40,
+      "edges": 33,
+      "layout": {
+        "hub": [
+          0,
+          1,
+          6,
+          5
+        ],
+        "loops": [
+          [
+            2,
+            3,
+            4,
+            9,
+            8,
+            7
+          ],
+          [
+            13,
+            14,
+            19,
+            18
+          ],
+          [
+            11,
+            12,
+            17,
+            16
+          ],
+          [
+            10,
+            15,
+            20,
+            21,
+            16,
+            11
+          ],
+          [
+            22,
+            23,
+            24,
+            19,
+            18,
+            17
+          ]
+        ],
+        "links": [
+          [
+            1,
+            2
+          ],
+          [
+            9,
+            14
+          ],
+          [
+            6,
+            11
+          ],
+          [
+            5,
+            10
+          ],
+          [
+            21,
+            22
+          ]
+        ]
+      },
       "rooms": [
         {
           "id": "wex_lab_01",
@@ -2626,8 +2688,8 @@
           "spawns": [
             "default",
             "from_wex_lab_01_east",
-            "from_wex_lab_03_west",
-            "from_wex_lab_07_north"
+            "from_wex_lab_07_north",
+            "from_wex_lab_03_west"
           ],
           "exits": [
             {
@@ -2635,12 +2697,12 @@
               "spawn": "from_wex_lab_02_west"
             },
             {
-              "to": "wex_lab_03",
-              "spawn": "from_wex_lab_02_east"
-            },
-            {
               "to": "wex_lab_07",
               "spawn": "from_wex_lab_02_south"
+            },
+            {
+              "to": "wex_lab_03",
+              "spawn": "from_wex_lab_02_east"
             }
           ]
         },
@@ -2658,15 +2720,11 @@
           "line": "A console blinks at nobody. The path loops back on itself.",
           "spawns": [
             "default",
-            "from_wex_lab_02_east",
             "from_wex_lab_04_west",
-            "from_wex_lab_08_north"
+            "from_wex_lab_08_north",
+            "from_wex_lab_02_east"
           ],
           "exits": [
-            {
-              "to": "wex_lab_02",
-              "spawn": "from_wex_lab_03_west"
-            },
             {
               "to": "wex_lab_04",
               "spawn": "from_wex_lab_03_east"
@@ -2674,6 +2732,10 @@
             {
               "to": "wex_lab_08",
               "spawn": "from_wex_lab_03_south"
+            },
+            {
+              "to": "wex_lab_02",
+              "spawn": "from_wex_lab_03_west"
             }
           ]
         },
@@ -2692,8 +2754,7 @@
           "spawns": [
             "default",
             "from_wex_lab_03_east",
-            "from_wex_suspended_gantry_west",
-            "from_wex_lab_09_north"
+            "from_wex_suspended_gantry_west"
           ],
           "exits": [
             {
@@ -2703,10 +2764,6 @@
             {
               "to": "wex_suspended_gantry",
               "spawn": "from_wex_lab_04_east"
-            },
-            {
-              "to": "wex_lab_09",
-              "spawn": "from_wex_lab_04_south"
             }
           ]
         },
@@ -2785,23 +2842,18 @@
           "line": "A console blinks at nobody. The path descends, politely.",
           "spawns": [
             "default",
-            "from_wex_lab_06_east",
-            "from_wex_lab_08_west",
             "from_wex_lab_02_south",
+            "from_wex_lab_06_east",
             "from_wex_lab_12_north"
           ],
           "exits": [
             {
-              "to": "wex_lab_06",
-              "spawn": "from_wex_lab_07_west"
-            },
-            {
-              "to": "wex_lab_08",
-              "spawn": "from_wex_lab_07_east"
-            },
-            {
               "to": "wex_lab_02",
               "spawn": "from_wex_lab_07_north"
+            },
+            {
+              "to": "wex_lab_06",
+              "spawn": "from_wex_lab_07_west"
             },
             {
               "to": "wex_lab_12",
@@ -2823,16 +2875,10 @@
           "line": "A pipe ticks as it cools. You skirt the middle and keep going.",
           "spawns": [
             "default",
-            "from_wex_lab_07_east",
             "from_wex_lab_09_west",
-            "from_wex_lab_03_south",
-            "from_wex_lab_13_north"
+            "from_wex_lab_03_south"
           ],
           "exits": [
-            {
-              "to": "wex_lab_07",
-              "spawn": "from_wex_lab_08_west"
-            },
             {
               "to": "wex_lab_09",
               "spawn": "from_wex_lab_08_east"
@@ -2840,10 +2886,6 @@
             {
               "to": "wex_lab_03",
               "spawn": "from_wex_lab_08_north"
-            },
-            {
-              "to": "wex_lab_13",
-              "spawn": "from_wex_lab_08_south"
             }
           ]
         },
@@ -2861,27 +2903,17 @@
           "line": "A lens gathers the room into one bright disc. You cross it without stopping.",
           "spawns": [
             "default",
-            "from_wex_lab_08_east",
             "from_wex_humming_vessel_west",
-            "from_wex_lab_04_south",
-            "from_wex_lab_14_north"
+            "from_wex_lab_08_east"
           ],
           "exits": [
-            {
-              "to": "wex_lab_08",
-              "spawn": "from_wex_lab_09_west"
-            },
             {
               "to": "wex_humming_vessel",
               "spawn": "from_wex_lab_09_east"
             },
             {
-              "to": "wex_lab_04",
-              "spawn": "from_wex_lab_09_north"
-            },
-            {
-              "to": "wex_lab_14",
-              "spawn": "from_wex_lab_09_south"
+              "to": "wex_lab_08",
+              "spawn": "from_wex_lab_09_west"
             }
           ]
         },
@@ -2899,18 +2931,18 @@
           "line": "a vessel humming a note you recognise",
           "spawns": [
             "default",
-            "from_wex_lab_09_east",
             "from_wex_suspended_gantry_south",
+            "from_wex_lab_09_east",
             "from_wex_cold_console_north"
           ],
           "exits": [
             {
-              "to": "wex_lab_09",
-              "spawn": "from_wex_humming_vessel_west"
-            },
-            {
               "to": "wex_suspended_gantry",
               "spawn": "from_wex_humming_vessel_north"
+            },
+            {
+              "to": "wex_lab_09",
+              "spawn": "from_wex_humming_vessel_west"
             },
             {
               "to": "wex_cold_console",
@@ -2932,11 +2964,15 @@
           "line": "A console blinks at nobody. You skirt the middle and keep going.",
           "spawns": [
             "default",
+            "from_wex_lab_16_north",
             "from_wex_lab_12_west",
-            "from_wex_lab_06_south",
-            "from_wex_lab_16_north"
+            "from_wex_lab_06_south"
           ],
           "exits": [
+            {
+              "to": "wex_lab_16",
+              "spawn": "from_wex_lab_11_south"
+            },
             {
               "to": "wex_lab_12",
               "spawn": "from_wex_lab_11_east"
@@ -2944,10 +2980,6 @@
             {
               "to": "wex_lab_06",
               "spawn": "from_wex_lab_11_north"
-            },
-            {
-              "to": "wex_lab_16",
-              "spawn": "from_wex_lab_11_south"
             }
           ]
         },
@@ -2965,27 +2997,27 @@
           "line": "A pipe ticks as it cools. You cross it without stopping.",
           "spawns": [
             "default",
-            "from_wex_lab_11_east",
             "from_wex_lab_13_west",
-            "from_wex_lab_07_south",
-            "from_wex_lab_17_north"
+            "from_wex_lab_17_north",
+            "from_wex_lab_11_east",
+            "from_wex_lab_07_south"
           ],
           "exits": [
-            {
-              "to": "wex_lab_11",
-              "spawn": "from_wex_lab_12_west"
-            },
             {
               "to": "wex_lab_13",
               "spawn": "from_wex_lab_12_east"
             },
             {
-              "to": "wex_lab_07",
-              "spawn": "from_wex_lab_12_north"
-            },
-            {
               "to": "wex_lab_17",
               "spawn": "from_wex_lab_12_south"
+            },
+            {
+              "to": "wex_lab_11",
+              "spawn": "from_wex_lab_12_west"
+            },
+            {
+              "to": "wex_lab_07",
+              "spawn": "from_wex_lab_12_north"
             }
           ]
         },
@@ -3004,22 +3036,12 @@
           "spawns": [
             "default",
             "from_wex_lab_12_east",
-            "from_wex_lab_14_west",
-            "from_wex_lab_08_south",
             "from_wex_lab_18_north"
           ],
           "exits": [
             {
               "to": "wex_lab_12",
               "spawn": "from_wex_lab_13_west"
-            },
-            {
-              "to": "wex_lab_14",
-              "spawn": "from_wex_lab_13_east"
-            },
-            {
-              "to": "wex_lab_08",
-              "spawn": "from_wex_lab_13_north"
             },
             {
               "to": "wex_lab_18",
@@ -3041,23 +3063,13 @@
           "line": "A gantry crosses overhead, empty. The path loops back on itself.",
           "spawns": [
             "default",
-            "from_wex_lab_13_east",
             "from_wex_cold_console_west",
-            "from_wex_lab_09_south",
             "from_wex_lab_19_north"
           ],
           "exits": [
             {
-              "to": "wex_lab_13",
-              "spawn": "from_wex_lab_14_west"
-            },
-            {
               "to": "wex_cold_console",
               "spawn": "from_wex_lab_14_east"
-            },
-            {
-              "to": "wex_lab_09",
-              "spawn": "from_wex_lab_14_north"
             },
             {
               "to": "wex_lab_19",
@@ -3080,8 +3092,8 @@
           "spawns": [
             "default",
             "from_wex_lab_14_east",
-            "from_wex_humming_vessel_south",
-            "from_wex_pressure_court_north"
+            "from_wex_pressure_court_north",
+            "from_wex_humming_vessel_south"
           ],
           "exits": [
             {
@@ -3089,12 +3101,12 @@
               "spawn": "from_wex_cold_console_west"
             },
             {
-              "to": "wex_humming_vessel",
-              "spawn": "from_wex_cold_console_north"
-            },
-            {
               "to": "wex_pressure_court",
               "spawn": "from_wex_cold_console_south"
+            },
+            {
+              "to": "wex_humming_vessel",
+              "spawn": "from_wex_cold_console_north"
             }
           ]
         },
@@ -3112,15 +3124,10 @@
           "line": "A pipe ticks as it cools. The path climbs a little here.",
           "spawns": [
             "default",
-            "from_wex_lab_17_west",
             "from_wex_lab_11_south",
             "from_wex_lab_21_north"
           ],
           "exits": [
-            {
-              "to": "wex_lab_17",
-              "spawn": "from_wex_lab_16_east"
-            },
             {
               "to": "wex_lab_11",
               "spawn": "from_wex_lab_16_north"
@@ -3145,16 +3152,11 @@
           "line": "A lens gathers the room into one bright disc. The path loops back on itself.",
           "spawns": [
             "default",
-            "from_wex_lab_16_east",
             "from_wex_lab_18_west",
             "from_wex_lab_12_south",
             "from_wex_lab_22_north"
           ],
           "exits": [
-            {
-              "to": "wex_lab_16",
-              "spawn": "from_wex_lab_17_west"
-            },
             {
               "to": "wex_lab_18",
               "spawn": "from_wex_lab_17_east"
@@ -3183,12 +3185,16 @@
           "line": "A gantry crosses overhead, empty. The path descends, politely.",
           "spawns": [
             "default",
+            "from_wex_lab_13_south",
             "from_wex_lab_17_east",
             "from_wex_lab_19_west",
-            "from_wex_lab_13_south",
             "from_wex_lab_23_north"
           ],
           "exits": [
+            {
+              "to": "wex_lab_13",
+              "spawn": "from_wex_lab_18_north"
+            },
             {
               "to": "wex_lab_17",
               "spawn": "from_wex_lab_18_west"
@@ -3196,10 +3202,6 @@
             {
               "to": "wex_lab_19",
               "spawn": "from_wex_lab_18_east"
-            },
-            {
-              "to": "wex_lab_13",
-              "spawn": "from_wex_lab_18_north"
             },
             {
               "to": "wex_lab_23",
@@ -3221,16 +3223,11 @@
           "line": "A vessel sweats condensation in the corner. You skirt the middle and keep going.",
           "spawns": [
             "default",
-            "from_wex_lab_18_east",
             "from_wex_pressure_court_west",
             "from_wex_lab_14_south",
-            "from_wex_lab_24_north"
+            "from_wex_lab_18_east"
           ],
           "exits": [
-            {
-              "to": "wex_lab_18",
-              "spawn": "from_wex_lab_19_west"
-            },
             {
               "to": "wex_pressure_court",
               "spawn": "from_wex_lab_19_east"
@@ -3240,8 +3237,8 @@
               "spawn": "from_wex_lab_19_north"
             },
             {
-              "to": "wex_lab_24",
-              "spawn": "from_wex_lab_19_south"
+              "to": "wex_lab_18",
+              "spawn": "from_wex_lab_19_west"
             }
           ]
         },
@@ -3259,18 +3256,18 @@
           "line": "a court of plates that remember",
           "spawns": [
             "default",
-            "from_wex_lab_19_east",
             "from_wex_cold_console_south",
+            "from_wex_lab_19_east",
             "from_wex_lens_array_north"
           ],
           "exits": [
             {
-              "to": "wex_lab_19",
-              "spawn": "from_wex_pressure_court_west"
-            },
-            {
               "to": "wex_cold_console",
               "spawn": "from_wex_pressure_court_north"
+            },
+            {
+              "to": "wex_lab_19",
+              "spawn": "from_wex_pressure_court_west"
             },
             {
               "to": "wex_lens_array",
@@ -3292,17 +3289,17 @@
           "line": "A lens gathers the room into one bright disc. The path descends, politely.",
           "spawns": [
             "default",
-            "from_wex_lab_22_west",
-            "from_wex_lab_16_south"
+            "from_wex_lab_16_south",
+            "from_wex_lab_22_west"
           ],
           "exits": [
             {
-              "to": "wex_lab_22",
-              "spawn": "from_wex_lab_21_east"
-            },
-            {
               "to": "wex_lab_16",
               "spawn": "from_wex_lab_21_north"
+            },
+            {
+              "to": "wex_lab_22",
+              "spawn": "from_wex_lab_21_east"
             }
           ]
         },
@@ -3321,8 +3318,8 @@
           "spawns": [
             "default",
             "from_wex_lab_21_east",
-            "from_wex_lab_23_west",
-            "from_wex_lab_17_south"
+            "from_wex_lab_17_south",
+            "from_wex_lab_23_west"
           ],
           "exits": [
             {
@@ -3330,12 +3327,12 @@
               "spawn": "from_wex_lab_22_west"
             },
             {
-              "to": "wex_lab_23",
-              "spawn": "from_wex_lab_22_east"
-            },
-            {
               "to": "wex_lab_17",
               "spawn": "from_wex_lab_22_north"
+            },
+            {
+              "to": "wex_lab_23",
+              "spawn": "from_wex_lab_22_east"
             }
           ]
         },
@@ -3353,15 +3350,11 @@
           "line": "A vessel sweats condensation in the corner. You cross it without stopping.",
           "spawns": [
             "default",
-            "from_wex_lab_22_east",
             "from_wex_lab_24_west",
-            "from_wex_lab_18_south"
+            "from_wex_lab_18_south",
+            "from_wex_lab_22_east"
           ],
           "exits": [
-            {
-              "to": "wex_lab_22",
-              "spawn": "from_wex_lab_23_west"
-            },
             {
               "to": "wex_lab_24",
               "spawn": "from_wex_lab_23_east"
@@ -3369,6 +3362,10 @@
             {
               "to": "wex_lab_18",
               "spawn": "from_wex_lab_23_north"
+            },
+            {
+              "to": "wex_lab_22",
+              "spawn": "from_wex_lab_23_west"
             }
           ]
         },
@@ -3387,8 +3384,7 @@
           "spawns": [
             "default",
             "from_wex_lab_23_east",
-            "from_wex_lens_array_west",
-            "from_wex_lab_19_south"
+            "from_wex_lens_array_west"
           ],
           "exits": [
             {
@@ -3398,10 +3394,6 @@
             {
               "to": "wex_lens_array",
               "spawn": "from_wex_lab_24_east"
-            },
-            {
-              "to": "wex_lab_19",
-              "spawn": "from_wex_lab_24_north"
             }
           ]
         },
