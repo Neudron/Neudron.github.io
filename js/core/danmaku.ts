@@ -152,6 +152,16 @@
     return { AX: AX, AY: AY, AW: AW, AH: AH };
   }
 
+  /* View scale for a fight laid out in logical px: the largest quarter step
+     of DEVICE px that fits needW x needH, so the box is the same share of the
+     screen at every resolution and browser zoom (device px do not change with
+     zoom). No floor at 1: a small or zoomed-in window shrinks the whole fight
+     uniformly instead of squashing the arena. */
+  function viewScale(vw, vh, dpr, needW, needH) {
+    var d = dpr || 1, q = Math.floor(Math.min(vw / needW, vh / needH) * d * 4 + 1e-6) / 4;
+    return Math.max(0.25, q) / d;
+  }
+
   /* Boss arena: 760x500 at <=800px tall, scaled up to 1.4x on taller
      viewports so the fight fills the screen (A14). One authority so polt,
      exo, draedon and the twins' sub-arenas all agree on the geometry. */
@@ -1369,7 +1379,7 @@
     keyChip: keyChip,
     textScale: textScale, cols: cols, remapCol: remapCol, shapeOf: shapeOf, preset: presetName,
     arena: arena,
-    arenaFor: arenaFor,
+    arenaFor: arenaFor, viewScale: viewScale,
     arenaRimPixi: arenaRimPixi, rimRectPixi: rimRectPixi,
     assist: assist,
     fight: fight, closeFight: closeFight, move: move, dash: dash, key: key, keyName: keyName,

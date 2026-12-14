@@ -101,7 +101,7 @@ ok('Polt intro keeps an 8px gap above the arena frame',
 ok('Polt intro line still clamps below the HUD',
    /if \(ty \+ 16 > hudTop\) ty = \(hudTop - 16\) \| 0;/.test(polt));
 ok('Bullet Kid result card is centred on the arena rect',
-   /pop\.style\.top = \(\(AY \+ AH \/ 2\) \| 0\) \+ 'px'/.test(bullet));
+   /pop\.style\.top = \(\(AY \+ AH \/ 2\) \/ VH \* 100\)\.toFixed\(2\) \+ '%'/.test(bullet));   /* % of .bh: the box is drawn VS px per logical px */
 ok('result card keeps N.N s and tightens the wide decimal cells',
    /'<b class="bh__pop-n" style="letter-spacing:-\.06em">' \+ secs\.toFixed\(1\) \+ ' s<\/b> '/.test(bullet));
 ok('PHASE banner keeps its bright palette and literal text',

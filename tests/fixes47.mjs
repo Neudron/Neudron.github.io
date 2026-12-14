@@ -195,6 +195,25 @@ console.log('\n2. scaleFor(vw, vh, dpr)');
   }
 }
 
+/* ═══ 2b. the bullet box keeps its share of the screen (fight box bug) ═══ */
+console.log('\n2b. dm.viewScale + the bullet box: same share of the screen at any resolution and zoom');
+{
+  const b = boot(), vs = b.NEU.danmaku.viewScale;
+  /* device px per logical px on an sw x sh screen at browser zoom z (css px = device px / z) */
+  const dev = (sw, sh, z) => vs(sw / z, sh / z, z, 688, 640) * z;
+  ok('a 1920x1080 window draws the box larger than 1x', vs(1920, 1080, 1, 688, 640) > 1);
+  ok('2560x1440 at 67-200 % zoom: one device-px box', [0.67, 0.8, 1, 1.25, 1.5, 2].every(z => Math.abs(dev(2560, 1440, z) - dev(2560, 1440, 1)) < 1e-9));
+  ok('box + HUD always fit, zoomed in too (no squashed arena)', [[640, 400, 2], [1280, 720, 1], [3840, 2160, 1.5], [390, 844, 3]]
+    .every(([vw, vh, d]) => { const s = vs(vw, vh, d, 688, 640); return vw / s >= 688 - 1e-6 && vh / s >= 640 - 1e-6; }));
+  const w = b.w;
+  w.innerWidth = 2560; w.innerHeight = 1440; w.devicePixelRatio = 1;
+  b.NEU.bullet.open();
+  const B = b.NEU.bullet.box, V = b.NEU.bullet.view;
+  ok('bullet at 2560x1440: the 640x360 box is drawn ' + V.s + 'x (over half the screen), 16:9 kept',
+     V.s === 2.25 && B.AW === 640 && B.AH === 360 && B.AW * V.s / 2560 > 0.5);
+  b.NEU.bullet.close();
+}
+
 /* ═══ 3. player shots never use SCal sheets ═══ */
 console.log('\n3. the soul\'s shots are drawn without any of SCal\'s sheets');
 {

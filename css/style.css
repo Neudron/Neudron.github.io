@@ -2224,6 +2224,11 @@ html.text-lg { zoom: 1.25; }
 html.text-lg .eng { zoom: 0.8; }
 html.text-xl { zoom: 1.5; }
 html.text-xl .eng { zoom: 0.6667; }
+/* fight canvases are sized in window px (innerWidth), which the page zoom
+   would scale past the screen and shove the box right: undo it on the canvas
+   only (their HUD text already reads the text scale). */
+html.text-lg :is(#bhCanvas, #dkCanvas, #exoCanvas, #draedonCanvas, #poltCanvas) { zoom: 0.8; }
+html.text-xl :is(#bhCanvas, #dkCanvas, #exoCanvas, #draedonCanvas, #poltCanvas) { zoom: 0.6667; }
 
 /* ── print ───────────────────────────────────────────────────────
    Printed, the page should give you the words and not the room. The

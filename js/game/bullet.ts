@@ -47,7 +47,7 @@
     /* centre the card in the arena, not at a viewport percentage where it
        straddles the top frame line; tighten the pixel font's wide cells so
        "29.6 s" no longer reads as "29. 6 s". */
-    if (AH > 0) pop.style.top = ((AY + AH / 2) | 0) + 'px';
+    if (AH > 0) pop.style.top = ((AY + AH / 2) / VH * 100).toFixed(2) + '%';   /* % of .bh: right at any view scale or text zoom */
     pop.innerHTML = '<b class="bh__pop-t">' + (win ? 'you made it' : 'so close') + '</b> ' +
       '<b class="bh__pop-n" style="letter-spacing:-.06em">' + secs.toFixed(1) + ' s</b> ' +
       '<span class="bh__pop-s">' + (win ? 'survived the whole clock' : 'left to win') + '</span>';
@@ -221,16 +221,22 @@
   var cheat = '';                          // the 69420 buffer
 
   /* ── layout ─────────────────────────────────────────────────────── */
+  /* The fight is laid out in logical px (VW x VH) and drawn VS CSS px per
+     logical px: the 640x360 box plus its 96 px top and 184 px bottom HUD
+     always fit, at the same share of the screen at any resolution or zoom. */
+  var VS = 1, VW = 800, VH = 600;
   function layout() {
     var dpr = Math.min(devicePixelRatio || 1, 2);
     var w: any = innerWidth, h = innerHeight;
+    VS = dm.viewScale(w, h, devicePixelRatio || 1, 640 + 48, 96 + 360 + 184);
+    VW = w / VS; VH = h / VS;
     cv.width = (w * dpr) | 0; cv.height = (h * dpr) | 0;
     cv.style.width = w + 'px'; cv.style.height = h + 'px';
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.setTransform(dpr * VS, 0, 0, dpr * VS, 0, 0);
     ctx.imageSmoothingEnabled = false;
-    var ar = dm.arena(w, h, 640, 360, 22);
+    var ar = dm.arena(VW, VH, 640, 360, 22);
     AW = ar.AW; AH = ar.AH; AX = ar.AX; AY = ar.AY;
-    AY = Math.max(96, AY - 80) | 0; if (AY + AH > h - 184) AH = (h - 184 - AY) | 0;
+    AY = Math.max(96, AY - 80) | 0; if (AY + AH > VH - 184) AH = (VH - 184 - AY) | 0;
     BAX = AX; BAW = AW; squeezeBox();
     F.x =Math.min(Math.max(F.x, AX + 12), AX + AW - 12);
     F.y = Math.min(Math.max(F.y, AY + 12), AY + AH - 12);
@@ -783,7 +789,7 @@
   }
   function boxPixi(root) {
     var pixi = NEU.gfx.pixi, g = new pixi.Graphics();
-    g.rect(0, 0, innerWidth, innerHeight).fill(PAL.bg);
+    g.rect(0, 0, VW, VH).fill(PAL.bg);
     g.rect(AX - BORDER, AY - BORDER, AW + BORDER * 2, AH + BORDER * 2).fill(PAL.box);
     g.rect(AX, AY, AW, AH).fill(PAL.inner);
     root.addChild(g);
@@ -977,7 +983,7 @@
   }
   function drawPixi() {
     var gfx = NEU.gfx, pixi = gfx.pixi, stage = gfx.root('bullet');
-    var w: any = innerWidth, h = innerHeight;
+    var w: any = VW, h = VH;
     if (bulletLayer && bulletLayer.parent) bulletLayer.parent.removeChild(bulletLayer);
     stage.removeChildren().forEach(function (ch) { ch.destroy({ children: true, context: true }); });
     if (bulletLayerParent !== stage) {
@@ -1391,7 +1397,7 @@
                  get variant() { return variant; }, get plan() { return plan; }, get meter() { return meter; }, get hp() { return hp; },
                  get phases() { return PHASES; }, get bullets() { return bullets; },
                  get aims() { return aims; },
-                 get box() { return { AX: AX, AY: AY, AW: AW, AH: AH, BAW: BAW }; }, get telegraphs() { return telegraphs; }, get marks() { return marks; },
+                 get box() { return { AX: AX, AY: AY, AW: AW, AH: AH, BAW: BAW }; }, get view() { return { s: VS, w: VW, h: VH }; }, get telegraphs() { return telegraphs; }, get marks() { return marks; },
                  get attacks() { return { bullets: bullets.length, bones: bones.length, aims: aims.length, blasters: blasters.length, blasterAge: blasters.length ? blasters[0].t : -1, walls: wallTelegraphs.length, wallAt: wallTelegraphs.length ? wallTelegraphs[0].at : -1 }; }, get t() { return t; },
                  buildPlan: buildPlan, teleAlpha: teleAlpha, chargeTime: BL_CHARGE, cellCfg: CELL, coreGain: coreGain, sparkCols: sparkCols, get cell() { return cell; }, get pal() { return PAL; },
                  set t(v) { t = +v || 0; } };   /* dev/screenshots: jump the clock */
