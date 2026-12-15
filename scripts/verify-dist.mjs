@@ -61,23 +61,24 @@ if (gfx.length !== 1) fail('expected one Pixi renderer chunk, got ' + gfx.length
 if (pageGfx.length !== 1) fail('expected one page Pixi renderer entry, got ' + pageGfx.length);
 if (!shared.length) fail('expected at least one shared Pixi chunk, got ' + shared.length);
 const pixiMarker = Buffer.from('PixiJS Deprecation Warning');
-const pixiAssets = files.filter((f) => fs.readFileSync(path.join(DIST, f)).includes(pixiMarker));
+const pixiAssets = files.filter((f) => /\.js$/.test(f) && fs.readFileSync(path.join(DIST, f)).includes(pixiMarker));
 if (!pixiAssets.length || pixiAssets.some((f) => !shared.includes(f))) fail('Pixi marker must appear only in shared chunks: ' + pixiAssets.join(', '));
 else ok('Pixi marker appears only in shared chunks (' + pixiAssets.length + ')');
 const sharedNames = shared.map((f) => path.basename(f));
-const sharedRefs = files.filter((f) => /\.(?:js|html|css)$/.test(f) && sharedNames.some((n) => read(f).includes(n)));
+const codeText = (f) => read(f).replace(/\/\/# sourceMappingURL=[^\n]*/g, '');
+const sharedRefs = files.filter((f) => /\.(?:js|html|css)$/.test(f) && sharedNames.some((n) => codeText(f).includes(n)));
 const sharedLeak = sharedRefs.filter((f) => f !== gfx[0] && f !== pageGfx[0] && !shared.includes(f));
 if (sharedLeak.length) fail('shared Pixi chunks must be named only by the entries and each other: ' + sharedLeak.join(', '));
 else if (sharedRefs.length) ok('shared Pixi chunks are named only by the entries and each other');
 const pageGfxName = pageGfx[0] ? path.basename(pageGfx[0]) : '';
-const pageGfxRefs = files.filter((f) => /\.(?:js|html|css)$/.test(f) && read(f).includes(pageGfxName));
+const pageGfxRefs = files.filter((f) => /\.(?:js|html|css)$/.test(f) && codeText(f).includes(pageGfxName));
 if (pageGfxName && (pageGfxRefs.length !== 1 || pageGfxRefs[0] !== shell[0])) fail('page-gfx must be named only by the shell: ' + pageGfxRefs.join(', '));
 else if (pageGfxName) ok('page-gfx is named only by the shell');
 if (pageGfx[0] && ((game[0] && read(pageGfx[0]).includes(path.basename(game[0]))) || (gfx[0] && read(pageGfx[0]).includes(path.basename(gfx[0]))))) fail('page-gfx references game or gfx');
 else if (pageGfx[0]) ok('page-gfx is scene-free');
 /* Pixi is reached only through the game chunk, which arrives after discovery. */
 const gfxName = gfx[0] ? path.basename(gfx[0]) : '';
-const gfxRefs = files.filter((f) => /\.(?:js|html|css)$/.test(f) && read(f).includes(gfxName));
+const gfxRefs = files.filter((f) => /\.(?:js|html|css)$/.test(f) && codeText(f).includes(gfxName));
 if (gfxName && (gfxRefs.length !== 1 || gfxRefs[0] !== game[0])) fail('Pixi chunk must be named only by the game chunk: ' + gfxRefs.join(', '));
 else if (gfxName) ok('Pixi chunk is named only by the game chunk');
 if (scriptTags.length !== 2 || scriptTags[0] !== shell[0] || scriptTags[1] !== scene[0])
@@ -92,10 +93,10 @@ if (shell[0] && game[0] && scriptTags.every((s) => s !== game[0])) ok('normal vi
 /* 3. Private material, source trees, and superseded runtimes stay out. */
 const banned = files.filter((f) =>
   /^(tests|memory|_scripts|node_modules|\.git|\.github|\.opencode|bench)\//.test(f) ||
-  /\.(?:md|wasm|wat|ts|map)$/.test(f) || /(?:^|\/)(?:README|AGENTS|opencode\.json)/.test(f) ||
+  /\.(?:md|wasm|wat|ts)$/.test(f) || /(?:^|\/)(?:README|AGENTS|opencode\.json)/.test(f) ||
   /pixi/i.test(f));
 if (banned.length) fail('private/superseded files in artifact: ' + banned.join(', '));
-else ok('artifact excludes tests, notes, scripts, node_modules, source maps, Wasm');
+else ok('artifact excludes tests, notes, scripts, node_modules, Wasm (external sourcemaps ship beside bundles)');
 if (!files.includes('assets/' + path.basename(game[0]))) fail('game chunk missing');
 else ok('game chunk exists but is not in the initial HTML');
 
@@ -128,7 +129,7 @@ const requiredGameArt = [
   'img/act4/calamity/SupremeCalamitas.png',
   'img/act4/deltarune/tvtime/soul.png',
   'img/act4/terraria/axe.png',
-  'img/act4/tiles/woods.png',
+  'img/act4/tiles/castle.png',
   'img/act4/vfx/GigCast.png'
 ];
 const missingGameArt = requiredGameArt.filter((f) => !files.includes(f));
@@ -182,8 +183,8 @@ else ok('manifest icons resolve; save key neu.save.v1 is in the shell bundle');
 const rootAllowed = new Set(['index.html', '404.html', 'CNAME', '.nojekyll', 'og.png', 'robots.txt',
   'sitemap.xml', 'llms.txt', 'humans.txt', 'manifest.json', 'apple-touch-icon.png', 'icon-512.png']);
 const unknown = files.filter((f) =>
-  !rootAllowed.has(f) && !/^(?:assets\/(?:shell|game)\.[a-f0-9]+\.js|assets\/(?:gfx|page)\.[A-Z0-9]+\.js|assets\/shared-[A-Z0-9]+\.js)$/.test(f) &&
-  !/^assets\/scene(?:-chunk)?[-.][A-Z0-9]+\.js$/.test(f) && !/^css\/[a-z]+\.[a-f0-9]+\.css$/.test(f) &&
+  !rootAllowed.has(f) && !/^(?:assets\/(?:shell|game)\.[a-f0-9]+\.js(?:\.map)?|assets\/(?:gfx|page)\.[A-Z0-9]+\.js(?:\.map)?|assets\/shared-[A-Z0-9]+\.js(?:\.map)?)$/.test(f) &&
+  !/^assets\/scene(?:-chunk)?[-.][A-Z0-9]+\.js(?:\.map)?$/.test(f) && !/^css\/[a-z]+\.[a-f0-9]+\.css$/.test(f) &&
   !/^(?:fonts|img|audio|\.well-known)\//.test(f));
 if (unknown.length) fail('files outside the artifact allowlist: ' + unknown.join(', '));
 else ok('artifact file allowlist clean (' + files.length + ' files)');

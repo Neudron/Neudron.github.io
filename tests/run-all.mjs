@@ -44,8 +44,10 @@ const SUITE_TIMEOUT = {
      jsdom sprites; 16-way load roughly doubles them. Caps raised, never lowered. */
   'fixes168.mjs': 300_000,
   'fixes170.mjs': 420_000,
-  'fixes451.mjs': 240_000,
-  'fixes693.mjs': 240_000,
+  /* fixes451 (109 s solo) and fixes693 (49 s solo) rasterise three
+     Chromium viewports; under 16-way pre-push load both pass 240 s. */
+  'fixes451.mjs': 480_000,
+  'fixes693.mjs': 480_000,
   'fixes900.mjs': 240_000,
   /* fixes40: quiz phases run real-time on the rAF accumulator since P1-11 (16 s of phases per show, three shows). */
   'fixes40.mjs': 240_000,
