@@ -96,6 +96,16 @@
   /* the tier's sound when the cursor lands on it, from the sounds the
      fights already use; the three calm tiers stay quiet */
   var MOOD_SFX = { hard: 'whoosh', vhard: 'hit', ultrakill: 'snap', finalbreath: 'heart' };
+  /* Mood animation phase: recorded once per mood so leaving and
+     returning (Back in difficulty, breath gate round-trip) resumes the
+     pulse where it was instead of restarting it at zero. */
+  var moodStart: any = {};
+  function setMood(elm: any, id: string) {
+    var t = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (!moodStart[id]) moodStart[id] = t;
+    elm.setAttribute('data-mood', id);
+    elm.style.setProperty('--mood-age', String(-Math.round(t - moodStart[id])) + 'ms');
+  }
   var TAG = { root: 'menu', difficulty: 'difficulty', progress: 'progress', save: 'save',
               confirm: 'confirm', export: 'export', import: 'import', breath: 'breath' };
 
@@ -426,7 +436,7 @@
             s.classList.add('is-broken');
             var bb = s.querySelector('.menu__banner b');
             if (bb) bb.textContent = MOOD.finalbreath[0];
-            box._desc.setAttribute('data-mood', 'finalbreath');
+            setMood(box._desc, 'finalbreath');
             var m = s.querySelector('.glyph__meter');
             if (m && NEU.glyph) m.parentNode.replaceChild(NEU.glyph.meter(n + 1), m);
             if (cv) previewStart(cv, n);
@@ -482,8 +492,8 @@
     var id = NEU.diff.list()[n], mood = MOOD[id];
     var lie = id === 'finalbreath' && cutsOk() ? 1 : -1;   /* Easy's numbers, told as good news */
     if (lie >= 0) s.classList.add('is-lying');
-    s.setAttribute('data-mood', id);
-    box._desc.setAttribute('data-mood', lie >= 0 ? 'easy' : id);
+    setMood(s, id);
+    setMood(box._desc, lie >= 0 ? 'easy' : id);
     var top = el('div', 'menu__side-top');
     top.appendChild(el('h4', 'menu__side-h', NEU.diff.name(n)));
     if (NEU.glyph) top.appendChild(NEU.glyph.meter(lie >= 0 ? lie + 1 : n + 1));
@@ -831,6 +841,10 @@
           b.classList.add('is-locked');
           b.setAttribute('aria-disabled', 'true');
           b.setAttribute('aria-label', 'Bot, locked. Clear Easy first.');
+          var lk = el('span', 'menu__tier-lock');
+          lk.setAttribute('aria-hidden', 'true');
+          lk.innerHTML = '<svg class="menu__tier-locksvg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><path d="M2 2 L50 50 M98 2 L50 50 M2 98 L50 50 M98 98 L50 50" fill="none" stroke="#C8B8FF" stroke-width="3" stroke-dasharray="6 5"/></svg><span class="menu__tier-lockpad"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><path d="M5 9 V5 a3 3 0 0 1 6 0 V9" fill="none" stroke="#EDE7DE" stroke-width="2"/><rect x="3" y="8" width="10" height="7" fill="#C8B8FF"/><rect x="7" y="10" width="2" height="3" fill="#000"/></svg></span>';
+          b.appendChild(lk);
         }
         b.appendChild(el('b', 'menu__tier-name', NEU.diff.name ? NEU.diff.name(n) : id));
         var desc = el('span', 'menu__tier-fx', FX[id] || FALLBACK_FX);
@@ -858,7 +872,7 @@
   var BREATH_WORD = 'BREATHE';
   function breathScreen() {
     clear();
-    box._win.setAttribute('data-mood', 'finalbreath');
+    setMood(box._win, 'finalbreath');
     heading('breathe in.');
     box._body.appendChild(el('p', 'menu__file', 'nothing heals on this tier. type the word to accept it.'));
     var letters = el('div', 'breath-letters');
@@ -1080,7 +1094,7 @@
   function confirmScreen() {
     clear();
     var p = pending || { title: 'are you sure?', msg: '', yesLabel: 'yes', onNo: null, onYes: null };
-    if (p.mood) box._win.setAttribute('data-mood', p.mood);
+    if (p.mood) setMood(box._win, p.mood);
     heading(p.title);
     if (p.msg) box._body.appendChild(el('p', 'menu__file', p.msg));
     box._body.appendChild(button('Keep', 'menu__primary', function () {

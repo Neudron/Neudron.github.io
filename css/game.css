@@ -202,7 +202,7 @@ html:not(.rm) .dr-type { animation: drType calc(var(--n) * 28ms) steps(var(--n))
 .menu__win[data-mood="finalbreath"] .menu__h { color: var(--mood); font-size: 48px; line-height: 1; justify-content: center; }
 .menu__win[data-mood="finalbreath"] .menu__h::before, .menu__win[data-mood="finalbreath"] .menu__h::after { background: var(--mood); }
 .menu__win[data-mood="finalbreath"] .menu__file { color: var(--dr-rim); text-align: center; }
-.menu__win[data-mood="finalbreath"] .menu__h { animation: drPulse 1.2s steps(6) infinite; }
+.menu__win[data-mood="finalbreath"] .menu__h { animation: drPulse 1.2s steps(6) infinite; animation-delay: var(--mood-age, 0s); }
 
 
 /* ── difficulty personalities ─────────────────────────────────────
@@ -263,16 +263,20 @@ html:not(.rm) .dr-type { animation: drType calc(var(--n) * 28ms) steps(var(--n))
 .botlock__pad { position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px 0 0 -24px; padding: 6px; box-sizing: border-box; background: #000; border: 2px solid #C8B8FF; }
 .botlock__pad svg { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
 .menu__tier.is-locked { color: var(--dr-off); }
+.menu__tier-lock { position: relative; width: 38px; height: 38px; flex: none; margin-bottom: -6px; }
+.menu__tier-locksvg { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+.menu__tier-lockpad { position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; padding: 2px; box-sizing: border-box; background: #000; border: 2px solid #C8B8FF; }
+.menu__tier-lockpad svg { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
 @keyframes botRattle { 0% { transform: translate(0, 0); } 50% { transform: translate(2px, -1px); } 100% { transform: translate(-2px, 1px); } }
 html:not(.rm) .botlock.is-rattling .botlock__svg, html:not(.rm) .botlock.is-rattling .botlock__pad { animation: botRattle .18s steps(2) 3; }
-.menu__side[data-mood="easy"] .menu__banner b { animation: drBreathe 3.2s steps(8) infinite; }
+.menu__side[data-mood="easy"] .menu__banner b { animation: drBreathe 3.2s steps(8) infinite; animation-delay: var(--mood-age, 0s); }
 .menu__side[data-mood="medium"] .menu__banner b { animation: drStamp .36s steps(3) both; }
 .menu__side[data-mood="hard"] .menu__banner b { transform: skewX(-12deg); animation: drDash .4s steps(4) both, drJudder .5s steps(2) .4s infinite; }
 .menu__side[data-mood="vhard"] .menu__banner b { animation: drThud .5s steps(5) both; }
 .menu__side[data-mood="vhard"] { animation: drShake .3s steps(3) .45s; }
 .menu__side[data-mood="ultrakill"] .menu__banner b { animation: drGlitch .5s steps(2) infinite; }
-.menu__side[data-mood="finalbreath"] .menu__banner b { animation: drPulse 1.2s steps(6) infinite; }
-.menu__side[data-mood="finalbreath"] .menu__banner b::before { animation: drSoulShake .5s steps(2) infinite; }
+.menu__side[data-mood="finalbreath"] .menu__banner b { animation: drPulse 1.2s steps(6) infinite; animation-delay: var(--mood-age, 0s); }
+.menu__side[data-mood="finalbreath"] .menu__banner b::before { animation: drSoulShake .5s steps(2) infinite; animation-delay: var(--mood-age, 0s); }
 .menu__tier[data-i="5"]:focus::before, .menu__tier[data-i="6"]:focus::before { animation: drSoulShake .5s steps(2) infinite; }
 
 @keyframes drPop { 0% { transform: scale(0); } 66% { transform: scale(1.4); } 100% { transform: scale(1); } }
