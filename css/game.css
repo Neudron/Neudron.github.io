@@ -377,6 +377,13 @@ html:not(.rm) .menu__stats li { animation: drType calc(var(--n) * 14ms) steps(va
 .breath-input:focus { outline: 3px solid var(--mood, #FF2020); outline-offset: 2px; border-color: var(--mood, #FF2020); }
 .breath-msg { margin: 0 0 8px; min-height: 24px; font: 400 16px/1.5 var(--font, monospace); color: var(--dr-hint); }
 .breath-msg.is-bad { color: #FF5050; }
+/* centred gate column: the wide window otherwise leaves everything left */
+.menu__win[data-mood="finalbreath"].is-wide .menu__cols { grid-template-columns: minmax(0, 1fr); }
+.menu__win[data-mood="finalbreath"] .menu__side { display: none; }
+.menu__win[data-mood="finalbreath"] .breath-letters { justify-content: center; }
+.menu__win[data-mood="finalbreath"] .breath-input { margin-inline: auto; }
+.menu__win[data-mood="finalbreath"] .breath-msg { text-align: center; }
+.menu__win[data-mood="finalbreath"] .menu__act { width: min(420px, 100%); margin-inline: auto; }
 .menu__screen.is-wrong { animation: breathShake .3s steps(3) both; }
 @keyframes breathShake { 0%, 100% { transform: none; } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
 
