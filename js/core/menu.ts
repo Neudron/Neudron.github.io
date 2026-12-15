@@ -450,26 +450,336 @@
     }
   }
 
+  /* ── corroded iron pixel-art sprites for the Bot lock ─────────────
+     Lit and quantized on an exact integer pixel grid (shadows #55565e,
+     mid #8b8b94, worn highlights #c5c5cc, sparse rust flecks #7d6a55).
+     Rendered at exact 2x pixel scale via crispEdges SVG rects (no
+     mixels, crisp at 1x and 2x DPR, works identically in jsdom). */
+  var IRON_PAL: any = {
+    K: '#18191f', D: '#383942', S: '#55565e', G: '#70717a',
+    M: '#8b8b94', L: '#a8a9b2', H: '#c5c5cc', W: '#e2e3ea',
+    P: '#332920', O: '#574636', R: '#7d6a55', T: '#927b64'
+  };
+  var IRON_ART: any = {
+    padBig: [
+      '..........KKKKKK..........',
+      '........KKMHHHHMKK........',
+      '.......KMHWWWWLLLGK.......',
+      '.....KMLHLLMMMMLLMGMK.....',
+      '....KMMHMMSSKKMMLLMSMK....',
+      '....KMHMMSKM..MGMLLSMK....',
+      '....KMHHSSMK..KMLLMMMK....',
+      '....KHWMMKM....MGLLGSK....',
+      '....KHWLLK......KLLMGK....',
+      '....KHWLLK......KLLMGK....',
+      '....KHWMMK......KGMGGK....',
+      '....KHHGGK......KGOOGK....',
+      '..KKKHHGGKKKKKKKKGOOGKKK..',
+      '.KWWWHLLLHHHHGHGWHHHHHGGK.',
+      'KWHHHKKKKLLLLSLLLKKKKLLLPK',
+      'KLLLLLTTTLLLLSLLLLLLLLLLKK',
+      'KMMMMMSRRSGMMMGGGGGMMMMDKK',
+      'KMMLWGSPPPPPPKKPPPPMGWLDKK',
+      'KMMWHGSPDDDDDDDDDPPMGWHDKK',
+      'KMMGGGSSSSSPOOGSSDDMGGGDKK',
+      'KMMOOOOSSSPPKKGGGSSOOOODKK',
+      'KMMMGPPSSSSKKKKGGGSGSGSDKK',
+      'KMMLGPDSSSGKKKKMGGGGGMSDKK',
+      'KMMMGPDSSSGSKKLGGGGGGMSKKK',
+      'KMMMMPDSSGGSKKLGGGSGGMGSPK',
+      'KMMMMPDSGGGSKKLGGSSRGMSSPK',
+      'KMGGMMMSSGGSKKLGSSRRRODDKK',
+      'KMLLGGSSGGGKKKKGGGRROODDKK',
+      'KMMWWGSSGGGMMMMMGGGOSWWDKK',
+      'KMMWHGSSSSSSSSOOOOOGGHHKKK',
+      'KSSSPPDDDDDDDDDPPDDDDDKKKK',
+      '.KSPPPPPPPDKKKKKKKKPPKKKK.',
+      '..KKKKKKKKKKKKKKKKKKKKKK..'
+    ],
+    padMini: [
+      '....KKKKKK....',
+      '...KHHWWLLK...',
+      '..KHHWWWWMMK..',
+      '..KMMMKKMMMK..',
+      '..KMMK..KLLK..',
+      '..KMGK..KMGK..',
+      '.KKGSKKKKGSKK.',
+      'KWHLMLMWWWLLGK',
+      'KLLHLLLWWLLSSK',
+      'KLHHHHKKMMHHKK',
+      'KLLWWWKKHHHDKK',
+      'KLHHHHKKLLLSKK',
+      'KLLLLLKKLLOOKK',
+      'KGLDOSSSSODSDK',
+      'KGGPPPKKKKKKKK',
+      '.KKKKKKKKKKKK.'
+    ],
+    rowChains: [
+      '.KKKK..............KKKK.',
+      'MHHLLKK..........KKMMLLM',
+      'MHPMMMGM........MMKKMKSM',
+      'MMMKKLLM........MHHKKSSM',
+      '.MKMDSGGKK....KKMMWMDKM.',
+      '..KKDDGLLS....HMMSKKKK..',
+      '....KKKGLLGKKGLLGKKK....',
+      '.......KSSK..KSSK.......',
+      '.......KDGK..KSSK.......',
+      '....KKKSHMGKKMHMGKKK....',
+      '..KKMMWWSSHWSGGGLLDDKK..',
+      '.MMSDLLLKKSMMDKKWWWGMMM.',
+      'MHHKKSSM..KKKK..MGGKKLLM',
+      'MLDMPKKM........MDDSMKSM',
+      'MSWWWKK..........KKKSDDM',
+      '.KKKK..............KKKK.'
+    ],
+    centerRing: [
+      '.......KKKKKKKK.......',
+      '.....KKLWLLLLHLKK.....',
+      '....KLLWWWWWWHHLMK....',
+      '...KLLWMMGGGMHHHMMK...',
+      '..LLHWSSOODDSSLLHHGL..',
+      '.LLRTKKPKKKKKKGGLHMGL.',
+      '.RRTDKKK......KKMHGOL.',
+      'KRTDDKR........LOHHGSK',
+      'KLLDKK..........KMHGSK',
+      'KLWGSK..........KSWGPK',
+      'KLWGSK..........KLMGPK',
+      'KLWGSK..........KLWGPK',
+      'KLWMSK..........KLWGPK',
+      'KWWMSK..........KLWGSK',
+      'KLWWLGL........LLWGGSK',
+      '.LLLLMKK......KKRMMPL.',
+      '.LMMLLMSKKKKKKLLRROPL.',
+      '..MSMMMLDMMMMMLMSSDR..',
+      '...MSSLLLLHHHHGSKKR...',
+      '....MSSGGSSSSSSKKM....',
+      '.....KKDGKKKKSKKK.....',
+      '.......KKKKKKKK.......'
+    ],
+    cornerRing: [
+      '..KKKKKK..',
+      '.KHHHHHHK.',
+      'KHHHMMMMMK',
+      'KMMMKKGGGK',
+      'KMMK..KMMK',
+      'KMMK..KMMK',
+      'KWWWKKTTMK',
+      'KMMLLLDDMK',
+      '.KSSMMSSK.',
+      '..KKKKKK..'
+    ],
+    openTL: [
+      ['..KKKKK.....', '.KHHLLLK....', 'KHHGGLLLKK..', 'KHHHKKLLLLK.', 'KLLGM.MLLMMK', 'KMMMMM.MWWWK', '.KGGGGKKSSSK', '..KKGGLGSSSK', '....KMMSSSK.', '.....KKKKK..'],
+      ['..KKKKK.....', '.KHHLLLK....', 'KHHGGGGGKK..', 'KHHHKKKLLLK.', 'KMMGM.GMMMMK', 'KSSLLL.RRSSK', '.KKKKKKKKMMK', '..KKWWWWDDDK', '....KWWWDDK.', '.....KKKKK..'],
+      ['..KKKKK.....', 'KMHHHHHK....', 'KPLLLLHHKK..', 'KPLMKKMMMMK.', 'KHHGM.MMMMMK', 'KMMGGG.GWWKK', '.KKGGGKKWWKK', '..KKSSLGDDDK', '....KKMMMMK.', '.....KKKKK..']
+    ],
+    openTR: [
+      ['.....KKKKK..', '....KWWWLLK.', '..KKHHHWWMMK', '.KHHGGKKGGGK', 'KHHGGM.MMSSK', 'KHHHM.GGSSSK', 'KLLLKKSGGGK.', 'KMMMWLSSKK..', '.KSSSSSK....', '..KKKKK.....'],
+      ['.....KKKKK..', '....KWWWHHK.', '..KKWWWWWWKK', '.KWWMMKKGGGK', 'KWWMML.MMSSK', 'KWWWL.ROTSSK', 'KHHHKKDOOSK.', 'KHSSWLSSKK..', '.KSSSSSK....', '..KKKKK.....'],
+      ['.....KKKKK..', '....KWWWLLK.', '..KKMMMWWMMK', '.KHTTKKKGGGK', 'KHHOOR.MMSSK', 'KHHHM.GGWSSK', 'KLLLKKDSSSK.', 'KLSSWMDDKK..', '.KDDDDDK....', '..KKKKK.....']
+    ],
+    edgeTL: [
+      ['.KKK......', 'KHHHKK....', 'KHHHLLK...', '.KMMMLLK..', '..KMMMMMK.', '...KGGGLLK', '....KKSSSK', '......KKK.'],
+      ['.KKK......', 'KHHHKK....', 'KHHHLLK...', '.KMMMLLK..', '..KMMRRRK.', '...KMOOLLK', '....KKSSSK', '......KKK.']
+    ],
+    edgeTR: [
+      ['......KKK.', '....KKLLLK', '...KHHGGGK', '..KHHSSSK.', '.KHHSSSK..', 'KLLSSSK...', 'KSSSKK....', '.KKK......'],
+      ['......KKK.', '....KKLLLK', '...KHHGGGK', '..KHHSSSK.', '.KLMMSSK..', 'KLLDDSK...', 'KSSSKK....', '.KKK......']
+    ],
+    open45TL: [
+      ['....KKK.......', '...KHHHK......', '.KMHHLLLK.....', 'KMHHSSMMMK....', 'KMLSSKKLLLK...', 'KMLLGM.KKLLMK.', '.KMMMMM.GLMMMK', '..KMMMMKKWWSMK', '...KMMMHGMMSMK', '....KMGGGGSMK.', '.....KMSSSMK..', '......KKKKK...'],
+      ['....KKK.......', '..KGLLLK......', '..KPMMMMK.....', 'KGLLDDDLLK....', 'KMHHDKKGGGK...', 'KMLLGM.KKMMGK.', '.KMMMMM.RTGGMK', '..KMMMMKKDSSMK', '...KMMMMOSSKK.', '....KGSSSSSLK.', '.....KLSSSLK..', '......KKKKK...']
+    ],
+    open45TR: [
+      ['.......KKK....', '......KWWWK...', '.....KWWWHHLK.', '....KWWWHHLLLK', '...KWWWKKWWSLK', '.KLWMML.LMSSLK', 'KLWLLL.LMSSLK.', 'KLWWWKKGHSLK..', 'KLHLLWMSSLK...', '.KLMMMSSLK....', '..KLSSSLK.....', '...KKKKK......'],
+      ['.......KKK....', '......KWWWK...', '.....KWWWHHLK.', '....KWWWHHLLLK', '...KWWWKKWWSLK', '.KLWMML.LMSSLK', 'KLWLLL.ROMSLK.', 'KLWWWKKORRLK..', 'KLHLLWMSSLK...', '.KLMMMSSLK....', '..KLSSSLK.....', '...KKKKK......']
+    ],
+    edge45TL: [
+      ['..KK......', '.KLLK.....', 'KHHLLK....', 'KLLLMMK...', '.KMMMMMK..', '..KMMMMMK.', '...KMMMLLK', '....KSSSSK', '.....KLLK.', '......KK..']
+    ],
+    edge45TR: [
+      ['......KK..', '.....KWWK.', '....KHHMMK', '...KHHSSSK', '..KHHHSSK.', '.KHHHSSK..', 'KHHSSSK...', 'KMMMMK....', '.KSSK.....', '..KK......']
+    ]
+  };
+  function gridSvg(rows, cls) {
+    var h = rows.length, w = rows[0].length, out = '', y, x, x2, ch, row;
+    for (y = 0; y < h; y++) {
+      row = rows[y]; x = 0;
+      while (x < w) {
+        ch = row.charAt(x);
+        if (ch === '.' || !IRON_PAL[ch]) { x++; continue; }
+        x2 = x + 1;
+        while (x2 < w && row.charAt(x2) === ch) x2++;
+        out += '<rect x="' + x + '" y="' + y + '" width="' + (x2 - x) + '" height="1" fill="' + IRON_PAL[ch] + '"/>';
+        x = x2;
+      }
+    }
+    return '<svg' + (cls ? ' class="' + cls + '"' : '') + ' viewBox="0 0 ' + w + ' ' + h + '" aria-hidden="true" focusable="false" shape-rendering="crispEdges">' + out + '</svg>';
+  }
+  var _padBigSvg = null, _padMiniSvg = null, _rowChainsSvg = null;
+  function padBigSvg() { return _padBigSvg || (_padBigSvg = gridSvg(IRON_ART.padBig, '')); }
+  function padMiniSvg() { return _padMiniSvg || (_padMiniSvg = gridSvg(IRON_ART.padMini, '')); }
+  function rowChainsSvg() { return _rowChainsSvg || (_rowChainsSvg = gridSvg(IRON_ART.rowChains, 'menu__tier-locksvg')); }
+  /* Build forged pixel-art diagonal iron chains sized to the detail panel's
+     exact 2x art-pixel grid (no stretching / no mixels). Pass 1 stamps
+     corner shackles, open links and the center junction ring; Pass 2
+     stamps edge-on links on top so the links visibly interlock. */
+  function botChainsSvg(gw, gh) {
+    gw = Math.max(80, Math.min(420, Math.round(gw || 264)));
+    gh = Math.max(60, Math.min(340, Math.round(gh || 188)));
+    var buf = new Array(gw * gh);
+    function stamp(rows, cx, cy) {
+      var sh = rows.length, sw = rows[0].length;
+      var ox = Math.round(cx - sw / 2), oy = Math.round(cy - sh / 2), y, x, ch, px, py;
+      for (y = 0; y < sh; y++) {
+        py = oy + y;
+        if (py < 0 || py >= gh) continue;
+        for (x = 0; x < sw; x++) {
+          ch = rows[y].charAt(x);
+          if (ch === '.') continue;
+          px = ox + x;
+          if (px >= 0 && px < gw) buf[py * gw + px] = ch;
+        }
+      }
+    }
+    var cx = (gw - 1) / 2, cy = (gh - 1) / 2 + 6;
+    var use45 = (gw / Math.max(1, gh)) < 1.18;
+    var openA = use45 ? IRON_ART.open45TL : IRON_ART.openTL;
+    var openB = use45 ? IRON_ART.open45TR : IRON_ART.openTR;
+    var edgeA = use45 ? IRON_ART.edge45TL : IRON_ART.edgeTL;
+    var edgeB = use45 ? IRON_ART.edge45TR : IRON_ART.edgeTR;
+    var corners = [[9, 6, 0], [gw - 6, 6, 1], [9, gh - 6, 1], [gw - 6, gh - 6, 0]];
+    var pitch = 7.4, pass, arm, c, dx, dy, len, ux, uy, d, idx, set;
+    for (arm = 0; arm < 4; arm++) stamp(IRON_ART.cornerRing, corners[arm][0], corners[arm][1]);
+    for (pass = 0; pass < 2; pass++) {
+      if (pass === 1) stamp(IRON_ART.centerRing, cx, cy);
+      for (arm = 0; arm < 4; arm++) {
+        c = corners[arm]; dx = c[0] - cx; dy = c[1] - cy;
+        len = Math.sqrt(dx * dx + dy * dy) || 1;
+        ux = dx / len; uy = dy / len;
+        set = pass === 0 ? (c[2] ? openB : openA) : (c[2] ? edgeB : edgeA);
+        for (d = 11, idx = 0; d <= len - 4; d += pitch, idx++) {
+          if ((idx & 1) !== pass) continue;
+          stamp(set[(idx + arm) % set.length], cx + ux * d, cy + uy * d);
+        }
+      }
+    }
+    var out = '', y, x, x2, ch;
+    for (y = 0; y < gh; y++) {
+      x = 0;
+      while (x < gw) {
+        ch = buf[y * gw + x];
+        if (!ch || !IRON_PAL[ch]) { x++; continue; }
+        x2 = x + 1;
+        while (x2 < gw && buf[y * gw + x2] === ch) x2++;
+        out += '<rect x="' + x + '" y="' + y + '" width="' + (x2 - x) + '" height="1" fill="' + IRON_PAL[ch] + '"/>';
+        x = x2;
+      }
+    }
+    return '<svg class="botlock__svg" viewBox="0 0 ' + gw + ' ' + gh + '" aria-hidden="true" focusable="false" shape-rendering="crispEdges">' + out + '</svg>';
+  }
+
+  /* Menu particle canvas: renders NEU.juice.burst particles over the menu
+     while any burst is alive, and tears itself down as soon as the pool empties. */
+  var fx: any = null, rattleTimer: any = 0, chainRaf: any = 0, hoverLockAt = 0;
+  function fxStop() {
+    if (fx) {
+      if (fx.raf && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(fx.raf);
+      if (fx.cv && fx.cv.parentNode) fx.cv.parentNode.removeChild(fx.cv);
+      fx = null;
+    }
+  }
+  function fxTick(now) {
+    if (!fx || !active) { fxStop(); return; }
+    var w = Math.ceil((window.innerWidth || 1280) / 2), h = Math.ceil((window.innerHeight || 800) / 2);
+    if (fx.cv.width !== w || fx.cv.height !== h) { fx.cv.width = w; fx.cv.height = h; }
+    var dt = fx.last ? Math.min(0.05, (now - fx.last) / 1000) : 1 / 60;
+    fx.last = now;
+    fx.cx.clearRect(0, 0, w, h);
+    if (NEU.juice && NEU.juice.drawParts) NEU.juice.drawParts(fx.shim, dt);
+    var live = NEU.juice && NEU.juice.activeParticles ? NEU.juice.activeParticles() : 0;
+    var booms = NEU.juice && NEU.juice.activeBooms ? NEU.juice.activeBooms : 0;
+    if (live > 0 || booms > 0) fx.raf = requestAnimationFrame(fxTick);
+    else fxStop();
+  }
+  function fxStart() {
+    if (!active || !box || reduced() || !NEU.juice || !NEU.juice.drawParts) return;
+    if (typeof requestAnimationFrame !== 'function') return;
+    if (NEU.juice.activeParticles && !NEU.juice.activeParticles()) return;
+    if (!fx) {
+      var cv = el('canvas', 'menu__fx'), cx = null;
+      cv.width = Math.ceil((window.innerWidth || 1280) / 2);
+      cv.height = Math.ceil((window.innerHeight || 800) / 2);
+      cv.setAttribute('aria-hidden', 'true');
+      try { cx = cv.getContext && cv.getContext('2d'); } catch (e) { cx = null; }
+      if (!cx) return;
+      box.appendChild(cv);
+      /* Draw NEU.juice particles snapped to the menu's 2x art-pixel grid. */
+      var shim: any = {
+        globalAlpha: 1, fillStyle: '#8b8b94', strokeStyle: '#8b8b94', lineWidth: 1,
+        save: function () { cx.save(); },
+        restore: function () { cx.restore(); },
+        beginPath: function () { cx.beginPath(); },
+        arc: function (x, y, r, a, b) { cx.arc(x * 0.5, y * 0.5, r * 0.5, a, b); },
+        stroke: function () { cx.globalAlpha = shim.globalAlpha; cx.strokeStyle = shim.strokeStyle; cx.lineWidth = shim.lineWidth; cx.stroke(); },
+        fillRect: function (x, y, rw, rh) {
+          var gx = Math.round(x * 0.5), gy = Math.round(y * 0.5);
+          var gw = rw >= 3 ? 2 : 1, gh = rh >= 3 ? 2 : 1;
+          cx.globalAlpha = shim.globalAlpha;
+          if (gw > 1) { cx.fillStyle = '#18191f'; cx.fillRect(gx + 1, gy + 1, gw, gh); }
+          cx.fillStyle = shim.fillStyle;
+          cx.fillRect(gx, gy, gw, gh);
+        }
+      };
+      fx = { cv: cv, cx: cx, shim: shim, raf: 0, last: 0 };
+    }
+    if (!fx.raf) fx.raf = requestAnimationFrame(fxTick);
+  }
+
   /* Bot lock: until Easy is cleared (easy_clear, written by act4's
-     ending while Easy is picked) Bot sits chained in its detail
-     panel: four chains from the corners to one padlock at the
-     crossing. Landing on Bot (mouse hover moves focus here too)
-     rattles them — tick + sparks; picking it is refused with a
-     shake. */
+     ending while Easy is picked) Bot sits chained in its row and detail
+     panel: four forged iron chains from the corners to one corroded
+     iron padlock at the crossing. Landing on Bot (focus or hover)
+     rattles both locks and sheds iron/rust chips; picking it is refused
+     with a heavier rattle and shake. */
   function botLocked() {
     /* no predicate (a stubbed diff) means no gate to apply */
     return !!(NEU.diff && NEU.diff.botUnlocked && !NEU.diff.botUnlocked());
   }
-  function botLockFx(sound) {
-    var L = box._botlock;
+  function ironBurst(node, small, strong) {
+    if (!node || !NEU.juice || !NEU.juice.burst) return;
+    var r = node.getBoundingClientRect();
+    var cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    var gN = small ? (strong ? 4 : 3) : (strong ? 6 : 4);
+    var hN = small ? (strong ? 3 : 2) : (strong ? 4 : 3);
+    var rN = small ? (strong ? 3 : 2) : (strong ? 4 : 3);
+    var spd = small ? (strong ? 105 : 82) : (strong ? 138 : 108);
+    NEU.juice.burst(cx, cy, gN, '#9c9da6', spd, 'impact');
+    NEU.juice.burst(cx, cy, hN, '#d8d9e0', spd + 22, 'impact');
+    NEU.juice.burst(cx, cy, rN, '#b07a52', spd - 14, 'impact');
+  }
+  function botLockFx(sound, strong?) {
+    hoverLockAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    var L = box._botlock, R = box._botrowlock;
     if (sound && NEU.sfx && NEU.sfx.tick) NEU.sfx.tick();
-    if (!L) return;
-    L.classList.remove('is-rattling'); void L.offsetWidth; L.classList.add('is-rattling');
-    setTimeout(function () { L.classList.remove('is-rattling'); }, 700);
-    if (NEU.juice && NEU.juice.burst) {
-      var r = L.getBoundingClientRect();
-      NEU.juice.burst(r.left + r.width / 2, r.top + r.height / 2, 14, '#C8B8FF', 130, 'impact');
+    if (!L && !R) return;
+    clearTimeout(rattleTimer);
+    var targets = [L, R];
+    for (var i = 0; i < targets.length; i++) {
+      if (!targets[i]) continue;
+      targets[i].classList.remove('is-rattling', 'is-denied');
+      void targets[i].offsetWidth;
+      targets[i].classList.add('is-rattling');
+      if (strong) targets[i].classList.add('is-denied');
     }
+    rattleTimer = setTimeout(function () {
+      for (var j = 0; j < targets.length; j++) {
+        if (targets[j]) targets[j].classList.remove('is-rattling', 'is-denied');
+      }
+    }, strong ? 640 : 560);
+    if (L) ironBurst(L.querySelector('.botlock__pad') || L, false, !!strong);
+    if (R) ironBurst(R, true, !!strong);
+    fxStart();
   }
   function denyBot() {
     if (NEU.sfx && NEU.sfx.locked) NEU.sfx.locked();
@@ -478,13 +788,14 @@
       if (b) NEU.juice.shakeEl(b, 'medium');
       if (box._botlock) NEU.juice.shakeEl(box._botlock, 'medium');
     }
-    botLockFx(false);
+    botLockFx(false, true);
     note('* locked. clear easy first.');
   }
 
   function tierPanel(n) {
     var s = box._side, T = NEU.diff && NEU.diff.table ? NEU.diff.table() : null;
     seqStop();
+    if (chainRaf && typeof cancelAnimationFrame === 'function') { cancelAnimationFrame(chainRaf); chainRaf = 0; }
     s.textContent = '';
     box._botlock = null;
     s.classList.remove('is-lying', 'is-broken', 'is-botlocked');
@@ -523,9 +834,22 @@
       s.classList.add('is-botlocked');
       var lk = el('div', 'botlock');
       lk.setAttribute('aria-hidden', 'true');
-      lk.innerHTML = '<svg class="botlock__svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><path d="M1 1 L50 50 M99 1 L50 50 M1 99 L50 50 M99 99 L50 50" fill="none" stroke="#C8B8FF" stroke-width="1.3" stroke-dasharray="2.4 1.7"/></svg><span class="botlock__pad"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><path d="M5 9 V5 a3 3 0 0 1 6 0 V9" fill="none" stroke="#EDE7DE" stroke-width="2"/><rect x="3" y="8" width="10" height="7" fill="#C8B8FF"/><rect x="7" y="10" width="2" height="3" fill="#000"/></svg></span>';
+      var gw = s.clientWidth > 40 ? Math.round(s.clientWidth / 2) : 264;
+      var gh = s.clientHeight > 40 ? Math.round(s.clientHeight / 2) : 188;
+      lk.innerHTML = botChainsSvg(gw, gh) + '<span class="botlock__pad">' + padBigSvg() + '</span>';
       s.appendChild(lk);
       box._botlock = lk;
+      if (typeof requestAnimationFrame === 'function') {
+        chainRaf = requestAnimationFrame(function () {
+          chainRaf = 0;
+          if (!box || box._botlock !== lk || !s.clientWidth || !s.clientHeight) return;
+          var nw = Math.round(s.clientWidth / 2), nh = Math.round(s.clientHeight / 2);
+          if (Math.abs(nw - gw) > 2 || Math.abs(nh - gh) > 2) {
+            var old = lk.querySelector('.botlock__svg');
+            if (old) old.outerHTML = botChainsSvg(nw, nh);
+          }
+        });
+      }
     }
     if (lie >= 0) tearLies(s, ul, n, cv);
   }
@@ -606,11 +930,15 @@
   function layout() {
     previewStop();
     seqStop();
+    fxStop();
+    clearTimeout(rattleTimer);
+    if (chainRaf && typeof cancelAnimationFrame === 'function') { cancelAnimationFrame(chainRaf); chainRaf = 0; }
     box._win.removeAttribute('data-mood');
     box._side.textContent = '';
     box._side.removeAttribute('data-mood');
     box._side.classList.remove('is-botlocked');
     box._botlock = null;
+    box._botrowlock = null;
     box._desc.textContent = '';
     box._desc.removeAttribute('data-mood');
     box._win.setAttribute('data-tag', screen === 'root' ? (paused ? 'paused' : 'start') : (TAG[screen] || 'menu'));
@@ -843,8 +1171,13 @@
           b.setAttribute('aria-label', 'Bot, locked. Clear Easy first.');
           var lk = el('span', 'menu__tier-lock');
           lk.setAttribute('aria-hidden', 'true');
-          lk.innerHTML = '<svg class="menu__tier-locksvg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><path d="M2 2 L50 50 M98 2 L50 50 M2 98 L50 50 M98 98 L50 50" fill="none" stroke="#C8B8FF" stroke-width="3" stroke-dasharray="6 5"/></svg><span class="menu__tier-lockpad"><svg viewBox="0 0 16 16" aria-hidden="true" focusable="false" shape-rendering="crispEdges"><path d="M5 9 V5 a3 3 0 0 1 6 0 V9" fill="none" stroke="#EDE7DE" stroke-width="2"/><rect x="3" y="8" width="10" height="7" fill="#C8B8FF"/><rect x="7" y="10" width="2" height="3" fill="#000"/></svg></span>';
+          lk.innerHTML = rowChainsSvg() + '<span class="menu__tier-lockpad">' + padMiniSvg() + '</span>';
           b.appendChild(lk);
+          box._botrowlock = lk;
+          b.addEventListener('mouseenter', function () {
+            var now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+            if (document.activeElement === b && now - hoverLockAt > 260) botLockFx(true, false);
+          });
         }
         b.appendChild(el('b', 'menu__tier-name', NEU.diff.name ? NEU.diff.name(n) : id));
         var desc = el('span', 'menu__tier-fx', FX[id] || FALLBACK_FX);
@@ -1187,6 +1520,9 @@
     if (!(NEU.settings && NEU.settings.open_)) unfitView();
     previewStop();
     seqStop();
+    fxStop();
+    clearTimeout(rattleTimer);
+    if (chainRaf && typeof cancelAnimationFrame === 'function') { cancelAnimationFrame(chainRaf); chainRaf = 0; }
     box.classList.remove('is-intro');
     box.hidden = true;
     dbgLog('menu', 'close screen=' + screen + ' paused=' + wasPaused + ' silent=' + !!silent);

@@ -255,20 +255,33 @@ html:not(.rm) .dr-type { animation: drType calc(var(--n) * 28ms) steps(var(--n))
 .menu__new { animation: drPop .3s steps(3) both; }
 .menu__side[data-mood="bot"] .menu__banner b { animation: drBob 2.4s steps(6) infinite; }
 .menu__side[data-mood="bot"] .menu__banner b::after { content: 'z'; display: inline-block; margin-left: 8px; font-size: 32px; animation: drZ 2.4s steps(6) infinite; }
-/* Bot lock (menu.js): while Easy is uncleared, four chains run from
-   the Bot panel's corners to one padlock at their crossing. */
+/* Bot lock (menu.js): while Easy is uncleared, four forged pixel-art
+   iron chains run from the Bot panel's corners to one corroded iron
+   padlock at their crossing, with a matching mini emblem on the Bot
+   row. Both nudge in pixel steps and shed iron chips via .menu__fx. */
+.menu__fx { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 10; pointer-events: none; image-rendering: pixelated; }
 .menu__side.is-botlocked { position: relative; }
+.menu__side.is-botlocked > :not(.botlock) { opacity: .48; filter: saturate(.45); }
 .botlock { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
 .botlock__svg { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
-.botlock__pad { position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px 0 0 -24px; padding: 6px; box-sizing: border-box; background: #000; border: 2px solid #C8B8FF; }
+.botlock__pad { position: absolute; left: 50%; top: 50%; width: 52px; height: 66px; margin: -33px 0 0 -26px; }
 .botlock__pad svg { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
-.menu__tier.is-locked { color: var(--dr-off); }
-.menu__tier-lock { position: relative; width: 38px; height: 38px; flex: none; margin-bottom: -6px; }
+.menu__tier.is-locked { color: var(--dr-off); gap: 10px; }
+.menu__tier.is-locked:focus { color: #b5b6c0; }
+.menu__tier-lock { position: relative; width: 48px; height: 32px; flex: none; margin: 0; }
 .menu__tier-locksvg { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
-.menu__tier-lockpad { position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; padding: 2px; box-sizing: border-box; background: #000; border: 2px solid #C8B8FF; }
+.menu__tier-lockpad { position: absolute; left: 50%; top: 50%; width: 28px; height: 32px; margin: -16px 0 0 -14px; }
 .menu__tier-lockpad svg { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
-@keyframes botRattle { 0% { transform: translate(0, 0); } 50% { transform: translate(2px, -1px); } 100% { transform: translate(-2px, 1px); } }
-html:not(.rm) .botlock.is-rattling .botlock__svg, html:not(.rm) .botlock.is-rattling .botlock__pad { animation: botRattle .18s steps(2) 3; }
+@keyframes botRattle { 0%, 100% { transform: translate(0, 0); } 25% { transform: translate(3px, -2px); } 55% { transform: translate(-2px, 1px); } 80% { transform: translate(1px, -1px); } }
+@keyframes botChainRattle { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(2px, -1px); } }
+@keyframes botDeny { 0%, 100% { transform: translate(0, 0); } 20% { transform: translate(-4px, -2px); } 45% { transform: translate(4px, 2px); } 70% { transform: translate(-2px, 1px); } }
+@keyframes botRowNudge { 0%, 100% { transform: translate(0, 0); } 33% { transform: translate(2px, -1px); } 66% { transform: translate(-2px, 1px); } }
+html:not(.rm) .botlock.is-rattling .botlock__svg { animation: botChainRattle .16s steps(2) 3; }
+html:not(.rm) .botlock.is-rattling .botlock__pad { animation: botRattle .22s steps(4) 2; }
+html:not(.rm) .botlock.is-denied .botlock__pad { animation: botDeny .18s steps(4) 3; }
+html:not(.rm) .menu__tier-lock.is-rattling .menu__tier-locksvg { animation: botChainRattle .16s steps(2) 2; }
+html:not(.rm) .menu__tier-lock.is-rattling .menu__tier-lockpad { animation: botRowNudge .18s steps(3) 2; }
+html:not(.rm) .menu__tier-lock.is-denied .menu__tier-lockpad { animation: botRowNudge .14s steps(3) 3; }
 .menu__side[data-mood="easy"] .menu__banner b { animation: drBreathe 3.2s steps(8) infinite; animation-delay: var(--mood-age, 0s); }
 .menu__side[data-mood="medium"] .menu__banner b { animation: drStamp .36s steps(3) both; }
 .menu__side[data-mood="hard"] .menu__banner b { transform: skewX(-12deg); animation: drDash .4s steps(4) both, drJudder .5s steps(2) .4s infinite; }
