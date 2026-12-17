@@ -86,6 +86,7 @@ async function startServer() {
   if (opt('url', '')) return { url: opt('url'), stop() {} };
   const port = await freePort();
   const child = spawn(process.execPath, ['scripts/dev.mjs'], { cwd: REPO, env: { ...process.env, PORT: String(port) }, stdio: 'ignore' });
+  process.once('exit', () => child.kill()); // never leak the server if launch or a job throws
   const url = `http://127.0.0.1:${port}/`;
   for (let i = 0; i < 100; i++) {
     try { if ((await fetch(url)).ok) return { url, stop() { child.kill(); } }; } catch {}
@@ -215,6 +216,7 @@ function measure(results) {
   const looks = ok.length ? lookMetrics(ok.map((r) => r.crop), refCrops) : [];
   for (const res of looks) {
     const r = ok.find((o) => o.crop === res.file);
+    if (!r) continue;
     const v = (id) => { const row = rowOf(res, id); return row ? row.value : null; };
     r.m = { void: r.voidPct, dark: v('planeDark'), mid: v('planeMid'), light: v('planeLight'), black: v('black'), hueEntropy: v('hueEntropy'), satP50: v('satP50') };
     r.rows = res.rows.map((x) => ({ id: x.id, value: x.value, band: x.band, status: x.status }));
