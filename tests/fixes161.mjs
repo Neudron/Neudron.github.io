@@ -269,9 +269,10 @@ console.log('\n5. post-tenna leave + reload stays playable');
     'act4/boss-polt.js', 'act4/crack.js', 'act4/inventory.js', 'game/deck.js', 'core/music.js',
     'core/perf.js', 'core/settings.js', 'core/dev.js'
   ];
-  function bootPage(seed) {
-    const dom = new JSDOM(readSrc(path.join(ROOT, 'index.html'), 'utf8'), { pretendToBeVisual: true, runScripts: 'outside-only', url: 'https://www.neu.ac/' });
+  function bootPage(seed, url, pre) {
+    const dom = new JSDOM(readSrc(path.join(ROOT, 'index.html'), 'utf8'), { pretendToBeVisual: true, runScripts: 'outside-only', url: url || 'https://www.neu.ac/' });
     const w = dom.window;
+    if (pre) pre(w);
     if (seed) w.localStorage.setItem('neu.save.v1', seed);
     w.HTMLMediaElement.prototype.load = () => {};
     w.HTMLMediaElement.prototype.play = () => Promise.resolve();
@@ -338,6 +339,51 @@ console.log('\n5. post-tenna leave + reload stays playable');
   NEU.engine.enter('e_home', 'bed');
   ok('wake yap on scal_dead keeps the ashes line', h.lines.some(l => /took her ashes/.test(String(l.text))), JSON.stringify(h.lines.slice(0, 2)));
   h.close();
+
+  /* ?dev=<line> runs one console line after boot, on local origins only. */
+  console.log('\n5b. ?dev= deep link');
+  function devLink(url, line) {
+    const spy = { enter: [], open: [], search: null };
+    const q = [];
+    const h = bootPage(null, url + (line === undefined ? '' : '?dev=' + line + '&x=1'), w => { w.NEU = { _q: q, onReady(fn) { q.push(fn); } }; });
+    const N = h.NEU;
+    N.engine.enter = (id, sp) => { spy.enter.push([id, sp]); spy.search = h.w.location.search; return true; };
+    for (const m of ['cards', 'cart', 'mage', 'finale', 'photo', 'quiz', 'rhythm', 'elevator']) N[m] = { open: () => spy.open.push(m) };
+    N.crack = { arm: () => spy.open.push('crack') };
+    let threw = null;
+    try { q.splice(0).forEach(f => f()); } catch (e) { threw = e; }
+    return { spy, h, threw };
+  }
+  let r = devLink('http://192.168.1.5:3000/', 'tp%20e_home');
+  ok('?dev=tp e_home enters e_home', r.spy.enter.length === 1 && r.spy.enter[0][0] === 'e_home', JSON.stringify(r.spy.enter));
+  ok('the dev param is gone before run (no skip reload loop), other params stay', r.spy.search === '?x=1', r.spy.search);
+  r.h.close();
+  for (const m of ['cards', 'cart', 'mage', 'finale', 'photo', 'quiz', 'rhythm', 'crack']) {
+    r = devLink('http://localhost:3000/', 'tp%20' + m);
+    ok('?dev=tp ' + m + ' opens ' + m, r.spy.open.join() === m && r.spy.enter.length === 0, JSON.stringify(r.spy));
+    r.h.close();
+  }
+  r = devLink('http://127.0.0.1:3000/', 'tp%20elevator');
+  ok('?dev=tp elevator: h1_storm, then the elevator', r.spy.enter[0] && r.spy.enter[0][0] === 'h1_storm' && r.spy.open.join() === 'elevator', JSON.stringify(r.spy));
+  r.h.close();
+  r = devLink('http://10.0.0.7/', 'skip%20x');
+  ok('?dev=skip x clears the param, no throw', !r.threw && r.h.w.location.search === '?x=1', String(r.threw));
+  r.h.close();
+  for (const u of ['http://localhost/', 'http://127.0.0.1/', 'http://10.1.2.3/', 'http://172.16.0.1/', 'http://172.31.9.9/', 'http://192.168.0.9/']) {
+    r = devLink(u, 'tp%20e_home');
+    ok(u + ' is local: link runs', r.spy.enter.length === 1);
+    r.h.close();
+  }
+  for (const u of ['https://www.neu.ac/', 'http://172.32.0.1/', 'http://172.15.0.1/', 'http://11.0.0.1/', 'http://192.169.0.1/', 'http://10.evil.com/']) {
+    r = devLink(u, 'tp%20e_home');
+    ok(u + ' is not local: link ignored', r.spy.enter.length === 0);
+    r.h.close();
+  }
+  for (const line of ['', 'nope', 'tp%20nowhere']) {
+    r = devLink('http://localhost/', line);
+    ok('?dev=' + line + ' throws nothing', !r.threw, String(r.threw));
+    r.h.close();
+  }
 }
 
 /* P2-4: kernel fixed-step accumulator + interpolation alpha; cart migrated. */

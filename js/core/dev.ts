@@ -131,6 +131,8 @@
     return true;
   }
 
+  var MODES = { cards: 'open', cart: 'open', mage: 'open', finale: 'open', photo: 'open', quiz: 'open', rhythm: 'open', crack: 'arm', elevator: 'open' };
+
   function reloadPage() { try { location.reload(); } catch (e) {} }
 
   function sectionNames() { return CHAIN.map(function (s) { return s.id; }); }
@@ -299,6 +301,13 @@
         NEU.scal.setTp(Number(a)); log('tp ' + Math.round(NEU.scal.tp * 100) + '%.'); return;
       }
       var p = a.split(/\s+/), id = p[0];
+      /* scenes with no room: a fixed mode table. elevator rides down from the storm. */
+      var mode = MODES[id], m = mode && NEU[id];
+      if (m && m[mode]) {
+        hide();
+        if (id === 'elevator' && NEU.engine) NEU.engine.enter('h1_storm', undefined);
+        m[mode](); log('opened ' + id + '.'); return;
+      }
       if (NEU.engine && NEU.engine.rooms && NEU.engine.rooms.indexOf(id) >= 0) {
         hide(); log(NEU.engine.enter(id, p[1]) ? 'warped to ' + id + '.' : 'could not enter ' + id + '.'); return;
       }
@@ -644,6 +653,23 @@
       log('skipped to ' + p.id + '.');
     }, 400);
     else log('skipped to ' + p.id + '.');
+  })();
+
+  /* ?dev=<console line>: local and LAN origins only (dev.js ships in the live load order).
+     The param goes first, so a skip's reload cannot loop. One line, after boot. */
+  (function devLink() {
+    var q;
+    try { q = new URLSearchParams(location.search); } catch (e) { return; }
+    if (!q.has('dev')) return;
+    var h = location.hostname, m = /^(\d+)\.(\d+)\.\d+\.\d+$/.exec(h), b = m ? Number(m[2]) : -1;
+    var local = h === 'localhost' || h === '127.0.0.1' ||
+      (!!m && (m[1] === '10' || (m[1] === '192' && b === 168) || (m[1] === '172' && b >= 16 && b <= 31)));
+    if (!local) return;
+    var line = q.get('dev');
+    q.delete('dev');
+    try { history.replaceState(null, '', location.pathname + (q.toString() ? '?' + q : '') + location.hash); } catch (e) { return; }   /* a param that stays would loop a skip's reload */
+    function go() { try { run(line); } catch (e) { log('?dev= failed: ' + e); } }
+    NEU.onReady ? NEU.onReady(go) : go();
   })();
 
   NEU.dev = { show: show, hide: hide, run: run };
