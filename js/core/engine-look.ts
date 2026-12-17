@@ -957,6 +957,16 @@
     discCount++; discPx += D * D;
     return (discs[key] = { cv: cv, D: D });
   }
+  /* Lamp hue law: a flame-coloured light (orange to yellow, saturated) is the zone's `warm`. Functional
+     colours (cyan shrooms, lilac, neon pink, blue moon, the red campfire, a dim unlit gleam) keep their own. */
+  function lampHue(col, warm) {
+    if (!col || !warm) return col;
+    var c = hex2rgb(col), mx = Math.max(c[0], c[1], c[2]), mn = Math.min(c[0], c[1], c[2]), d = mx - mn, h;
+    if (!d || d / mx < 0.4) return col;
+    h = (mx === c[0] ? ((c[1] - c[2]) / d) % 6 : mx === c[1] ? (c[2] - c[0]) / d + 2 : (c[0] - c[1]) / d + 4) * 60;
+    if (h < 0) h += 360;
+    return h >= 20 && h <= 60 ? warm : col;
+  }
   var CUT_FR = [0.25, 0.5, 0.75, 1], CUT_A = [1, 0.75, 0.5, 0.25];
   var GLOW_FR = [1 / 3, 2 / 3, 1], GLOW_A = [1, 0.5, 0.25];
   /* (x, y) is the light centre in canvas lightmap px, (qx, qy) the canvas origin in world lightmap px */
@@ -1935,7 +1945,7 @@
     drawCat: drawCat, drawCatPixi: drawCatPixi,
     playerRows: function (f, p, b) { return playerRows(f, p, b).slice(); }, walkPhase: walkPhase,
     lookFor: lookFor, drawProp: drawProp, drawPropPixi: drawPropPixi, propWidth: propWidth, props: PROPS, living: LIVING,
-    bandOf: bandOf, drawLight: drawLight, drawLightPixi: drawLightPixi, glow: glow, glowPixi: glowPixi,
+    bandOf: bandOf, lampHue: lampHue, drawLight: drawLight, drawLightPixi: drawLightPixi, glow: glow, glowPixi: glowPixi,
     weatherReset: weatherReset, weatherStep: weatherStep, weatherDraw: weatherDraw, weatherDrawPixi: weatherDrawPixi,
     get weather() { return { kind: wKind, count: parts.length, flash: flash }; },
     drawPrompt: drawPrompt, drawPromptPixi: drawPromptPixi, drawIris: drawIris, drawIrisPixi: drawIrisPixi,

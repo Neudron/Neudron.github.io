@@ -1001,12 +1001,14 @@
         for (var mx2 = 0; mx2 < mw; mx2++) {
           var dens = 0, pi0 = Math.floor(mx2 / 22);
           for (var pj = pi0 - 1; pj <= pi0 + 2; pj++) {
-            var ppx = pj * 22, rx = 14 + ((hash(ppx, 1, 9) * 16) | 0), ry = 3 + ((hash(ppx, 2, 9) * 3) | 0), pcy = 6 + ((hash(ppx, 3, 9) * 4) | 0);
-            if (hash(ppx, 4, 9) < 0.4) continue;       /* banks, not a continuous bar: some puffs are missing */
+            var ppx = pj * 22, rx = 14 + ((hash(ppx, 1, 9) * 16) | 0), ry = 3 + ((hash(ppx, 2, 9) * 3) | 0), pcy = 4 + ((hash(ppx, 3, 9) * 8) | 0);
             var ex = (mx2 - ppx) / rx, ey = (my - pcy) / (ry + 2), pd = 1 - (ex * ex + ey * ey);
             if (pd > 0) dens += pd;
           }
-          var lvl = L().bandOf(dens * prof, MEDGE, mx2, my, 0.1);
+          /* one low-frequency envelope per ~112px, smoothed: banks taper to nothing at both ends */
+          var ec0 = mx2 / 96, ei = Math.floor(ec0), ef = ec0 - ei; ef = ef * ef * (3 - 2 * ef);
+          var env = hash(ei, 5, 9) * (1 - ef) + hash(ei + 1, 5, 9) * ef;
+          var lvl = L().bandOf(dens * prof * Math.max(0, Math.min(1, (env - 0.5) / 0.3)), MEDGE, mx2, my, 0.1);
           if (!lvl) continue;
           var mo = (my * mw + mx2) * 4;
           q[mo] = 0xBF; q[mo + 1] = 0xD3; q[mo + 2] = 0xFF; q[mo + 3] = Math.round(MA[lvl] * 255);

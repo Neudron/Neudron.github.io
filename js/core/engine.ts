@@ -1907,7 +1907,7 @@
       var r = li.r;
       if (p.x + r + 32 < camX || p.x - r - 32 > camX + v.w || p.y + r + 32 < camY || p.y - r - 32 > camY + v.h) continue;
       if (li.flicker && !reduced) r *= 1 + Math.sin(now / 70 + e.x * 3) * 0.05;
-      out.push({ x: p.x, y: p.y - 8, r: r, col: li.col, glow: li.glow, a: li.a });
+      out.push({ x: p.x, y: p.y - 8, r: r, col: L.lampHue ? L.lampHue(li.col, z.warm) : li.col, glow: li.glow, a: li.a });
     }
     /* the lit path lights itself in the dark zones — "lit ground is
        walkable" is the woods' whole tutorial */
