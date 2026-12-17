@@ -166,15 +166,16 @@
     for (i = 0; i < 3; i++) for (j = 0; j < 3; j++) { var v = 0; for (k = 0; k < 3; k++) v += T[i][k] * S[k][j]; M.push(g.gain * v); }
     return [M[0], M[1], M[2], 0, g.lift, M[3], M[4], M[5], 0, g.lift, M[6], M[7], M[8], 0, g.lift, 0, 0, 0, 1, 0];
   }
-  /* One pooled filter per node. resetPixiPool nulls `filters` on every recycled node, so the filter lives in a
-     WeakMap and a recycled or exited node can never carry a stale grade into the next scene. */
+  /* One pooled filter per scene root. resetPixiPool nulls `filters` on every recycled node, so the filter lives in a
+     WeakMap and a recycled or exited node can never carry a stale grade into the next scene. It is keyed by the
+     frame root, not the node: the pool hands the art role a different Container every other frame. */
   var gradeFilters = typeof WeakMap === 'function' ? new WeakMap() : null;
   function grade(node, zoneName) {
     if (!node) return;
     var g = ZONES[zoneName] && ZONES[zoneName].grade, pixi = NEU.gfx && NEU.gfx.pixi;
     if (!g || !gradeFilters || !pixi || !pixi.ColorMatrixFilter || NEU.lowEnd || (!g.amt && !g.desat && !g.lift && g.gain === 1)) { node.filters = null; return; }
-    var f = gradeFilters.get(node);
-    if (!f) { f = new pixi.ColorMatrixFilter(); f.resolution = 'inherit'; gradeFilters.set(node, f); }
+    var key = pixiPoolRootOf(node), f = gradeFilters.get(key);
+    if (!f) { f = new pixi.ColorMatrixFilter(); f.resolution = 'inherit'; gradeFilters.set(key, f); }
     if (f.__neuGrade !== zoneName) { f.matrix = gradeMatrix(g); f.__neuGrade = zoneName; }
     node.filters = [f];
   }

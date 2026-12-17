@@ -1968,7 +1968,10 @@
         var tx = Math.round((tp.x + (tp.toX - tp.x) * pt) / S) * S;
         var ty = Math.round((tp.y + (tp.toY - tp.y) * pt) / S) * S + (tp.bob || 0);
         var twalk = walked + (Math.abs(tx - tp.x) + Math.abs(ty - tp.y)) / S;
-        tl.drawPlayerPixi(proot, tx, ty, face, twalk, true, S, now);
+        /* the snapshots under it are already graded; the player is not, so it takes the same grade (no pop at the swap) */
+        var tpg = NEU.engineLook.acquirePixi(proot, 'Container');
+        NEU.engineLook.grade(tpg, areaZone || room.tileset);
+        tl.drawPlayerPixi(tpg, tx, ty, face, twalk, true, S, now);
       }
       NEU.gfx.present('engine', cv);
       return;
