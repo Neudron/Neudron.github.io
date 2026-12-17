@@ -1909,6 +1909,15 @@
       if (li.flicker && !reduced) r *= 1 + Math.sin(now / 70 + e.x * 3) * 0.05;
       out.push({ x: p.x, y: p.y - 8, r: r, col: L.lampHue ? L.lampHue(li.col, z.warm) : li.col, glow: li.glow, a: li.a });
     }
+    /* moonlight: one lilac pool per 12x12 tiles of open ground (ART-BIBLE §2); #B892FF is outside lampHue's 20..60 so it keeps its colour */
+    if (z.moon && !darkAmt) {
+      var MP = 12 * TILE, mi0 = Math.floor((camSX - 96) / MP), mi1 = Math.floor((camSX + v.w + 96) / MP);
+      var mj0 = Math.floor((camSY - 96) / MP), mj1 = Math.floor((camSY + v.h + 96) / MP);
+      for (var mj = mj0; mj <= mj1; mj++) for (var mi = mi0; mi <= mi1; mi++) {
+        var mcx = (mi + 0.5) * MP, mcy = (mj + 0.5) * MP;
+        if (!solidAt(Math.floor(mcx / TILE), Math.floor(mcy / TILE))) out.push({ x: mcx, y: mcy, r: 96, col: '#B892FF', glow: 0.10, a: 0.35 });
+      }
+    }
     /* the lit path lights itself in the dark zones — "lit ground is
        walkable" is the woods' whole tutorial */
     if (ambient < 0.8 && !darkAmt) {
@@ -1978,6 +1987,8 @@
     }
     var L = look(), K = kinds();
     /* Pixi shake: juice.begin() moves a throwaway shim; its matrix becomes the world container's */
+    /* the night around the world: sky zones (home) draw it into the background, under the graded art and the light */
+    var skyZ = !!(L && L.zone(room.tileset).sky), skyC = skyZ ? NEU.engineLook.acquirePixi(proot, 'Container') : null;
     var jp = PC(), wd = NEU.engineLook.acquirePixi(proot, 'Container');
     /* the art layer takes the zone grade; weather, light and the prompt sit above it in wd, ungraded */
     var art = NEU.engineLook.acquirePixi(wd, 'Container');
@@ -2000,7 +2011,8 @@
     var layer = chunked ? null : layers[room.id];
     var worldW = chunked ? room.w * TILE : (layer ? layer.width : (room.grid[0] || '').length * TILE);
     var worldH = chunked ? room.h * TILE : (layer ? layer.height : room.grid.length * TILE);
-    if (!L || !L.surroundPixi || !L.surroundPixi(art, room.tileset, -ox, -oy, worldW * S, worldH * S, w, h, S)) {
+    if (skyZ) L.sky(skyC, w, h, ox, oy, room.tileset, { now: now });
+    else if (!L || !L.surroundPixi || !L.surroundPixi(art, room.tileset, -ox, -oy, worldW * S, worldH * S, w, h, S)) {
       var sg = PC(art); sg.fillStyle = '#050507'; sg.fillRect(0, 0, w, h);
     }
     /* PERF: an opaque floor pass paints over the whole room, so the static

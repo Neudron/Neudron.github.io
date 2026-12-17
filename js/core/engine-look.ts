@@ -125,20 +125,20 @@
   function G(tint, amt, desat, gain, lift) { return { tint: tint, amt: amt, desat: desat, gain: gain, lift: lift }; }
   var STAGE = { floor: 'flag', ambient: 0.8, night: '#05050A', weather: null };
   var ZONES = {
-    woods:  { floor: 'grass',   ambient: 0.66, night: '#04060C', weather: 'woods',   warm: '#FFE2A0', grade: G0,
+    woods:  { floor: 'grass',   ambient: 0.66, night: '#04060C', weather: 'woods',   warm: '#FFE2A0', grade: G0, moon: true,
               ramp: ['#080A0D', '#142027', '#1E4142', '#2A5C4D', '#3B714F', '#4E8450'] },
     castle: { floor: 'flag',    ambient: 0.74, night: '#06040C', weather: 'dust',    warm: '#FFC873', grade: G('#56405E', 0, 0, 1.08, 0.02),
               ramp: ['#0A0A0C', '#1F1C27', '#382E43', '#56405E', '#765676', '#8D6C84'] },
-    city:   { floor: 'cobble',  ambient: 0.78, night: '#04050C', weather: 'drizzle', warm: '#FFB45E', grade: G0,
+    city:   { floor: 'cobble',  ambient: 0.78, night: '#04050C', weather: 'drizzle', warm: '#FFB45E', grade: G0, moon: true,
               ramp: ['#09090C', '#1B1B24', '#2B2B3C', '#3C4354', '#505E6A', '#64797F'] },
-    home:   { floor: 'plank',   ambient: 0.86, night: '#050506', weather: 'dust',    warm: '#F3D2A8', grade: G('#353B5D', 0, 0, 0.96, 0),
+    home:   { floor: 'plank',   ambient: 0.86, night: '#050506', weather: 'dust',    warm: '#F3D2A8', grade: G('#353B5D', 0, 0, 0.96, 0), sky: true,
               ramp: ['#09090E', '#191928', '#262643', '#353B5D', '#475A73', '#5C7B88'] },
     dad:    { floor: 'plank',   ambient: 0.35, night: '#0A0908', weather: 'dust',    warm: '#E8C890', grade: G0 },
     prize:  { floor: 'checker', ambient: 0.60, night: '#06040D', weather: 'sparkle', warm: '#D9B8FF', grade: G('#7A327C', 0, 0.10, 0.75, 0),
               ramp: ['#090912', '#211834', '#462459', '#7A327C', '#984780', '#AC657F'] },
-    storm:  { floor: 'wet',     ambient: 0.62, night: '#02030B', weather: 'storm',   warm: '#BFD3FF', grade: G0,
+    storm:  { floor: 'wet',     ambient: 0.62, night: '#02030B', weather: 'storm',   warm: '#BFD3FF', grade: G0, moon: true,
               ramp: ['#0A0A0F', '#171727', '#222642', '#2F405A', '#405F6F', '#537E82'] },
-    savanna:{ floor: 'sand',    ambient: 0.50, night: '#24102A', weather: null,      warm: '#FFE2A0', grade: G('#713921', 0.20, 0.15, 0.75, -0.03),
+    savanna:{ floor: 'sand',    ambient: 0.50, night: '#24102A', weather: null,      warm: '#FFE2A0', grade: G('#713921', 0.20, 0.15, 0.75, -0.03), moon: true,
               ramp: ['#14060D', '#321018', '#521A18', '#713921', '#8E632C', '#AA9738'] },
     exo:    { floor: 'metal',   ambient: 0.72, night: '#05060C', weather: null,      warm: '#BFD3FF', grade: G0,
               ramp: ['#09090C', '#1A1B23', '#2A313B', '#3B4A52', '#4E6667', '#617B76'] },
@@ -182,6 +182,86 @@
   function ramp(zoneName) {
     var z = ZONES[zoneName === 'dad' ? 'home' : zoneName];
     return ((z && z.ramp) || NEUTRAL_RAMP).concat(NEUTRAL_RAMP, ACCENT_RAMP);
+  }
+
+  /* ── the night around the world (ART-BIBLE §3) ──────────────────────────────────────────────
+     The sky behind a room's unwalkable void, and the side-view stages' sky (`sky`, below). It is drawn into the
+     frame background, under the graded art and the light, so the grade never touches it. Built once into cached
+     textures; per frame it is a few offset sprites and a hard-stepped twinkle. Stars are seeded by zone name. */
+  var SKY_BANDS: any[] = [[0, '#120D2A'], [0.30, '#0C0920'], [0.55, '#080614'], [0.70, '#06050D'], [0.85, '#05040B']];
+  var STAR_COLS = ['#E8E4F4', '#8C86A8', '#B892FF'];     /* 50 / 30 / 20 % */
+  var STAR_TILE = [512, 448], STAR_PER = [1500, 2250], STAR_PAR = [0.1, 0.2];   /* the two depths; 1/1500 + 1/2250 = 1 per 30x30 px */
+  var BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  function strHash(str) { var h = 2166136261; for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+  function seededRng(seed) {
+    var a = strHash(String(seed));
+    return function () { a = (a + 0x6D2B79F5) | 0; var t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  }
+  /* The pure generator: one star per `per` px (900 = 1 per 30x30), 2x2 (15 % 3x3) snapped to the pixel grid, kept inside
+     w x h so a tile never clips one. `t` is the twinkle group: 0 steady, 1 and 2 blink in antiphase. */
+  function skyStars(seed, w, h, per?) {
+    var n = Math.round(w * h / (per || 900)), rnd = seededRng(seed), out = [];
+    for (var i = 0; i < n; i++) {
+      var s = rnd() < 0.15 ? 3 : 2, r = rnd(), tw = rnd();
+      out.push({ x: Math.floor(rnd() * (w - s + 1)), y: Math.floor(rnd() * (h - s + 1)), s: s,
+        c: r < 0.5 ? STAR_COLS[0] : r < 0.8 ? STAR_COLS[1] : STAR_COLS[2], t: tw < 0.7 ? 0 : tw < 0.85 ? 1 : 2 });
+    }
+    return out;
+  }
+  function skyBandsTex(sh) {
+    return NEU.gfx.texture('engine/sky/bands/' + sh, function () {
+      var cv = mkCanvas(4, sh), g = cv.getContext('2d'), i, y, x;
+      for (i = 0; i < SKY_BANDS.length; i++) {
+        var y0 = Math.round(SKY_BANDS[i][0] * sh), y1 = i + 1 < SKY_BANDS.length ? Math.round(SKY_BANDS[i + 1][0] * sh) : sh;
+        g.fillStyle = SKY_BANDS[i][1]; g.fillRect(0, y0, 4, y1 - y0);
+      }
+      for (i = 1; i < SKY_BANDS.length; i++) {      /* the 1 px Bayer strip where two bands meet */
+        y = Math.round(SKY_BANDS[i][0] * sh); g.fillStyle = SKY_BANDS[i - 1][1];
+        for (x = 0; x < 4; x++) if (BAYER4[(y & 3) * 4 + x] < 8) g.fillRect(x, y, 1, 1);
+      }
+      return cv;
+    });
+  }
+  function skyStarTex(seed, d, t) {
+    return NEU.gfx.texture('engine/sky/stars/' + seed + '/' + d + '/' + t, function () {
+      var T = STAR_TILE[d], cv = mkCanvas(T, T), g = cv.getContext('2d'), st = skyStars(seed + ':' + d, T, T, STAR_PER[d]);
+      for (var i = 0; i < st.length; i++) if (st[i].t === t) { g.fillStyle = st[i].c; g.fillRect(st[i].x, st[i].y, st[i].s, st[i].s); }
+      return cv;
+    });
+  }
+  function skyMoonTex(R) {
+    return NEU.gfx.texture('engine/sky/moon/' + R, function () {
+      var D = R * 2 + 1, cv = mkCanvas(D, D), g = cv.getContext('2d'), x, y;
+      for (y = -R; y <= R; y++) for (x = -R; x <= R; x++) {
+        var d = Math.hypot(x, y); if (d > R) continue;
+        var lit = Math.hypot(x + R * 0.45, y - R * 0.1) > R * 0.95;     /* a crescent, lit on the right */
+        g.fillStyle = lit ? (d > R - 3 ? '#8E6BD6' : '#B892FF') : '#1A1430'; g.fillRect(x + R, y + R, 1, 1);
+      }
+      return cv;
+    });
+  }
+  /* sky(root, w, h, camX, camY, zoneName, opts?): bands, two parallax star depths (0.1 / 0.2 of the camera, whole px),
+     the moon fixed in sky space at (.82w, .20h) with R = 7 % of the height. camX/camY are screen px. opts.horizon (px) ends
+     the sky early for a side-view stage that paints its own ground; opts.now (ms) drives the twinkle (1 Hz, hard steps,
+     static under reduced motion). Returns false when it drew nothing (no Pixi, or `NEU.engineLook.skyOff` for the harness). */
+  function sky(root, w, h, camX, camY, zoneName, opts?) {
+    var gfx = NEU.gfx;
+    if (!root || !gfx || !gfx.pixi || w < 1 || h < 1 || (NEU.engineLook && NEU.engineLook.skyOff)) return false;
+    var sh = Math.max(1, Math.min(h, Math.round((opts && opts.horizon) || h))), seed = zoneName || 'neu', i, ts;
+    var now = opts && opts.now != null ? opts.now : (window.performance ? performance.now() : 0);
+    var phase = reduced ? 0 : Math.floor(now / 500) & 1;
+    ts = acquirePixi(root, 'TilingSprite'); ts.texture = skyBandsTex(sh); ts.width = w; ts.height = sh;
+    for (i = 0; i < 2; i++) {
+      var ox = -Math.round(camX * STAR_PAR[i]), oy = -Math.round(camY * STAR_PAR[i]);
+      for (var t = 0; t < 3; t++) {
+        ts = acquirePixi(root, 'TilingSprite'); ts.texture = skyStarTex(seed, i, t); ts.width = w; ts.height = sh;
+        ts.tilePosition.set(ox, oy);
+        ts.alpha = t === 0 || reduced ? 1 : (phase === t - 1 ? 1 : 0.4);
+      }
+    }
+    var R = Math.max(4, Math.round(h * 0.07)), mx = Math.round(w * 0.82), my = Math.round(sh * 0.2);
+    var mp = acquirePixi(root, 'Sprite'); mp.texture = skyMoonTex(R); mp.position.set(mx - R, my - R);
+    return true;
   }
 
   /* Cached 64px surrounds; woods may replace its tile with the canopy art. */
@@ -1950,7 +2030,7 @@
     get weather() { return { kind: wKind, count: parts.length, flash: flash }; },
     drawPrompt: drawPrompt, drawPromptPixi: drawPromptPixi, drawIris: drawIris, drawIrisPixi: drawIrisPixi,
     pixiContext: pixiContext, pxTexture: pxTexture,
-    acquirePixi: acquirePixi, resetPixiPool: resetPixiPool, grade: grade, ramp: ramp,
+    acquirePixi: acquirePixi, resetPixiPool: resetPixiPool, grade: grade, ramp: ramp, sky: sky, skyStars: skyStars, skyOff: false,
     relight: relight, mix: mix, shade: shade, rgba: rgba, hash: hash,
     get reduced() { return reduced; },
     /* tests flip this to exercise the reduced-motion path */

@@ -21,7 +21,7 @@
   var KK = NEU.engineKinds, RA = NEU.roomArt;
   if (!KK || !RA) return;
 
-  var T = 16, NIGHT = '#0B0A10';
+  var T = 16, GROUND = '#13101B', GROUND_LIP = '#1E1A2B';
   function flagged(f) { return !!(NEU.save && NEU.save.flagged && NEU.save.flagged(f)); }
   function open() { return flagged('home_open') || !!(NEU.quest && NEU.quest.has && NEU.quest.has('a4_home')); }
   function still() { return !!(NEU.engineLook && NEU.engineLook.reduced); }
@@ -59,7 +59,7 @@
     var map = grid();
     if (!map) return null;
     var W = map[0].length, H = map.length;
-    var s = RA.sprite('home:' + key, W * T, H * T, 0, 0, function (R) { paintHouse(R, map, W, H); if (!isOpen) nightOutside(R, W, H); });
+    var s = RA.sprite('home:' + key, W * T, H * T, 0, 0, function (R) { paintHouse(R, map, W, H); if (!isOpen) nightOutside(R, W, H, map); });
     bakes[key] = s;
     return s;
   }
@@ -185,7 +185,7 @@
     /* the window: the street, one lit square across the road */
     R(65, 10, 30, 20, '#2A2028'); R(67, 12, 26, 15, '#141A30');
     R(67, 21, 26, 6, '#1E2438'); R(70, 17, 5, 10, '#22283C'); R(79, 15, 7, 12, '#20263A');
-    R(81, 17, 2, 2, '#FFD890'); R(84, 13, 3, 3, '#E8E8D8');
+    R(81, 17, 2, 2, '#FFD890'); R(84, 13, 3, 3, '#B892FF'); R(84, 15, 1, 1, '#8E6BD6');
     R(79, 12, 2, 15, '#2A2028'); R(67, 19, 26, 1, '#2A2028'); R(64, 29, 32, 2, '#6A5A4A');
     /* the desk under the console */
     shadow(R, 96, 47, 32);
@@ -289,10 +289,18 @@
     R(541, 214, 3, 2, '#E8A040');                                                                 /* the fish magnet */
   }
 
-  /* the night outside your room, before the house exists */
-  function nightOutside(R, W, H) {
-    R(11 * T, 0, (W - 11) * T, H * T, NIGHT);
-    R(0, 7.5 * T, 11 * T, H * T, NIGHT);
+  /* the night outside your room, before the house exists: the engine's sky shows through every wall cell, and the cells
+     you could stand on get flat ground (never stars under your feet) */
+  function nightOutside(R, W, H, map) {
+    var g = R.g, x, y;
+    g.clearRect(11 * T, 0, (W - 11) * T, H * T);
+    g.clearRect(0, 7.5 * T, 11 * T, H * T);
+    for (y = 0; y < H; y++) for (x = 0; x < W; x++) {
+      if (map[y].charAt(x) === '#' || (x < 11 && y < 7)) continue;
+      var y0 = y * T + (y === 7 && x < 11 ? 8 : 0);
+      R(x * T, y0, T, y * T + T - y0, GROUND);
+      if (y > 0 && map[y - 1].charAt(x) === '#') R(x * T, y0, T, 1, GROUND_LIP);   /* a lit lip where the ground meets the sky */
+    }
     /* your room's south wall, whole again where the hall's face reached up into it */
     R(0, 7 * T, 5 * T, 8, CAP); R(6 * T, 7 * T, 5 * T, 8, CAP);
     R(0, 7 * T, 1, 8, CAP); R(5 * T - 1, 7 * T, 1, 8, CAP_HI); R(6 * T, 7 * T, 1, 8, CAP_HI);

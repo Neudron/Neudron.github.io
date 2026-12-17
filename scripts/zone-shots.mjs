@@ -170,13 +170,21 @@ async function shoot(browser, base, name) {
     if (!st.room && !st.mini) notes.push('no room or minigame');
     const file = path.join(OUT, name + '.png');
     await page.screenshot({ path: file });
+    /* sky mask (ART-BIBLE: sky pixels count as void): a second frame with the sky off; main() measures that one when it differs */
+    let skyFile = '';
+    if (st.room && !st.mini) {
+      await page.evaluate(() => { NEU.engineLook.skyOff = true; });
+      await frames(page, 6);
+      skyFile = path.join(OUT, name + '.nosky.png');
+      await page.screenshot({ path: skyFile });
+    }
     const invalid = [];
     if (st.failed) invalid.push(st.failed);
     if (st.banner) invalid.push('low-end banner');
     if (st.lowEnd) invalid.push('NEU.lowEnd');
     if (st.dialogue) invalid.push('dialogue still open after ' + presses + ' presses');
     if (notes.some((n) => /^(dev line never ran|not ready)/.test(n))) invalid.push(notes.filter((n) => /^(dev line never ran|not ready)/.test(n)).join('; '));
-    return { name, file, size: [w, h], state: st, notes, errs: errs.slice(0, 3), invalid };
+    return { name, file, skyFile, size: [w, h], state: st, notes, errs: errs.slice(0, 3), invalid };
   } finally { await ctx.close(); }
 }
 
@@ -291,7 +299,15 @@ async function main() {
     results.sort((a, b) => names.indexOf(a.name) - names.indexOf(b.name));
     for (const r of results) {
       if (!r.file) continue;
-      const img = IMG.loadImage(r.file), v = voidInfo(img);
+      let img = IMG.loadImage(r.file);
+      if (r.skyFile) {
+        const off = IMG.loadImage(r.skyFile);
+        let diff = 0;
+        for (let i = 0; i < img.data.length; i += 4) if (Math.abs(img.data[i] - off.data[i]) + Math.abs(img.data[i + 1] - off.data[i + 1]) + Math.abs(img.data[i + 2] - off.data[i + 2]) > 6) diff++;
+        r.skyPct = 100 * diff / (img.width * img.height);
+        if (r.skyPct > 1) img = off; else { fs.rmSync(r.skyFile, { force: true }); r.skyFile = ''; r.skyPct = 0; }
+      }
+      const v = voidInfo(img);
       r.voidPct = v.voidPct;
       if (v.voidPct >= 99.5) r.invalid.push('blank frame');
       if (v.box) { r.crop = path.join(OUT, r.name + '.crop.png'); IMG.saveImage(r.crop, IMG.crop(img, ...v.box)); r.cropBox = v.box; }
@@ -301,7 +317,7 @@ async function main() {
     if (shown.length) contact(shown);
     const doc = {
       run: RUN, size: SIZE, refs: REFS, bands, when: new Date().toISOString(),
-      scenes: results.map((r) => ({ scene: r.name, file: r.file && path.basename(r.file), invalid: r.invalid, metrics: r.m || null, voidPct: r.voidPct ?? null, cropBox: r.cropBox || null, state: r.state, notes: r.notes, errors: r.errs, rows: r.rows || null }))
+      scenes: results.map((r) => ({ scene: r.name, file: r.file && path.basename(r.file), invalid: r.invalid, metrics: r.m || null, voidPct: r.voidPct ?? null, skyPct: r.skyPct ?? null, cropBox: r.cropBox || null, state: r.state, notes: r.notes, errors: r.errs, rows: r.rows || null }))
     };
     /* a partial --only re-run merges into the old file so metrics.json stays whole */
     const mf = path.join(OUT, 'metrics.json');
