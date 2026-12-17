@@ -917,54 +917,56 @@
     if (lcv.width !== W || lcv.height !== H) { lcv.width = W; lcv.height = H; }
     return lctx;
   }
-  /* Four hard bands, centre fully lit. `a` scales the whole light.
-     Gradients are expensive to build and the radii breathe every frame
-     (torch flicker, the carried light), so each light is a SPRITE: the
-     gradient is rendered once into a small offscreen canvas per
-     (quantized radius, quantized alpha) and every frame just blits it,
-     scaled by the sub-step remainder, nearest-neighbour so the bands
-     stay hard. Radius steps are half a lightmap pixel (2 screen px). */
-  var cutSprites = {}, cutCount = 0;
-  function cutSprite(r, k) {
-    var qr = Math.max(0.5, Math.round(r * 2) / 2), qa = Math.round(k * 20) / 20;
-    var key = qr + '|' + qa, sp = cutSprites[key];
-    if (sp) return sp;
-    if (cutCount > 300) { cutSprites = {}; cutCount = 0; }   /* a runaway key set can never grow without bound */
-    var D = Math.ceil(qr * 2) + 2, cv = mkCanvas(D, D), c = cv.getContext && cv.getContext('2d');
-    if (!c) return null;
-    var gr = c.createRadialGradient(D / 2, D / 2, 0, D / 2, D / 2, qr);
-    gr.addColorStop(0, 'rgba(0,0,0,' + qa + ')');
-    gr.addColorStop(0.42, 'rgba(0,0,0,' + qa + ')');
-    gr.addColorStop(0.43, 'rgba(0,0,0,' + (qa * 0.72) + ')');
-    gr.addColorStop(0.66, 'rgba(0,0,0,' + (qa * 0.72) + ')');
-    gr.addColorStop(0.67, 'rgba(0,0,0,' + (qa * 0.4) + ')');
-    gr.addColorStop(0.88, 'rgba(0,0,0,' + (qa * 0.4) + ')');
-    gr.addColorStop(0.89, 'rgba(0,0,0,' + (qa * 0.14) + ')');
-    gr.addColorStop(1, 'rgba(0,0,0,0)');
-    c.fillStyle = gr; c.fillRect(0, 0, D, D);
-    /* dither the three band edges (4 steps kept): checker holes along each
-       boundary radius break the hard rings into pixel steps. */
-    c.globalCompositeOperation = 'destination-out';
-    var bands = [0.425, 0.665, 0.885], bi, br, steps, si, aa;
-    for (bi = 0; bi < bands.length; bi++) {
-      br = qr * bands[bi];
-      steps = Math.max(8, Math.floor(2 * Math.PI * br * 2));
-      for (si = 0; si < steps; si += 2) {
-        aa = si / steps * Math.PI * 2;
-        c.fillRect(Math.round(D / 2 + Math.cos(aa) * br), Math.round(D / 2 + Math.sin(aa) * br), 1, 1);
-        c.fillRect(Math.round(D / 2 + Math.cos(aa) * (br + 1)), Math.round(D / 2 + Math.sin(aa) * (br + 1)), 1, 1);
-      }
+  /* Four flat bands (core r/4, then r/2, 3r/4, r) with a 1-lightmap-px
+     ordered-dither strip on each band edge and none inside a band. The
+     4x4 Bayer matrix is indexed by the pixel's WORLD lightmap coordinate
+     (camera-independent), so the dither stays put while the camera moves.
+     bandOf is the pure part: level for a value v given ascending edges. */
+  var BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  function bandOf(v, edges, X, Y, strip) {
+    var n = 0, i, f;
+    for (i = 0; i < edges.length; i++) if (v >= edges[i]) n++;
+    if (strip > 0) for (i = 0; i < edges.length; i++) {
+      f = (v - edges[i]) / strip + 0.5;
+      if (f > 0 && f < 1) return i + ((BAYER4[((Y & 3) << 2) | (X & 3)] + 0.5) / 16 < f ? 1 : 0);
     }
-    c.globalCompositeOperation = 'source-over';
-    cutCount++;
-    return (cutSprites[key] = { cv: cv, D: D, qr: qr });
+    return n;
   }
-  function cutLight(g, x, y, r, a) {
+  /* one banded disc sprite, 1 canvas px per lightmap px. (px, py) is the
+     world lightmap coordinate of its top-left corner mod 4 (the phase). */
+  var discs = {}, discCount = 0, discPx = 0;
+  function bandDisc(qr, fr, alphas, rgb, px, py) {
+    var key = qr + '|' + fr[0] + '|' + alphas[0] + '|' + rgb + '|' + px + '|' + py, sp = discs[key];
+    if (sp) return sp;
+    if (discCount > 400 || discPx > 3000000) { discs = {}; discCount = 0; discPx = 0; }   /* a runaway key set can never grow without bound */
+    var D = 2 * Math.ceil(qr) + 2, cv = mkCanvas(D, D), c = cv.getContext && cv.getContext('2d');
+    if (!c || !c.createImageData) return null;
+    var img = c.createImageData(D, D), q = img && img.data, edges = [], i, x, y, dx, dy, lv, a, o;
+    if (!q || q.length < D * D * 4) return null;       /* a canvas stub with no pixel buffer */
+    for (i = 0; i < fr.length; i++) edges.push(qr * fr[i]);
+    var col = hex2rgb(rgb);
+    for (y = 0; y < D; y++) for (x = 0; x < D; x++) {
+      dx = x + 0.5 - D / 2; dy = y + 0.5 - D / 2;
+      lv = bandOf(Math.sqrt(dx * dx + dy * dy), edges, x + px, y + py, 1);
+      a = alphas[lv] || 0;
+      if (!a) continue;
+      o = (y * D + x) * 4;
+      q[o] = col[0]; q[o + 1] = col[1]; q[o + 2] = col[2]; q[o + 3] = Math.round(a * 255);
+    }
+    c.putImageData(img, 0, 0);
+    discCount++; discPx += D * D;
+    return (discs[key] = { cv: cv, D: D });
+  }
+  var CUT_FR = [0.25, 0.5, 0.75, 1], CUT_A = [1, 0.75, 0.5, 0.25];
+  var GLOW_FR = [1 / 3, 2 / 3, 1], GLOW_A = [1, 0.5, 0.25];
+  /* (x, y) is the light centre in canvas lightmap px, (qx, qy) the canvas origin in world lightmap px */
+  function cutLight(g, x, y, r, a, qx, qy) {
     if (r <= 0) return;
-    var sp = cutSprite(r, a === undefined ? 1 : a);
+    var qr = Math.max(0.5, Math.round(r * 2) / 2), qa = Math.round((a === undefined ? 1 : a) * 20) / 20;
+    var half = Math.ceil(qr) + 1, px = (x + qx - half) & 3, py = (y + qy - half) & 3;
+    var sp = bandDisc(qr, CUT_FR, CUT_A.map(function (v) { return v * qa; }), '#000000', px, py);
     if (!sp) return;
-    var sc = r / sp.qr, d = sp.D * sc;
-    g.drawImage(sp.cv, Math.round(x - d / 2), Math.round(y - d / 2), Math.round(d), Math.round(d));
+    g.drawImage(sp.cv, x - half, y - half);
   }
   /* The warm additive halo: same idea, in screen px, one sprite per
      (colour, radius step of 2px, alpha step of 0.02). */
@@ -1026,7 +1028,7 @@
       var i, L;
       for (i = 0; i < lights.length; i++) {
         L = lights[i];
-        cutLight(g, Math.round(L.x * lk.k) - lk.qx, Math.round(L.y * lk.k) - lk.qy, L.r * lk.k, L.a);
+        cutLight(g, Math.round(L.x * lk.k) - lk.qx, Math.round(L.y * lk.k) - lk.qy, L.r * lk.k, L.a, lk.qx, lk.qy);
       }
       g.globalCompositeOperation = 'source-over';
     }
@@ -1787,6 +1789,26 @@
     root.addChild(sprite);
   }
 
+  /* The lamp's additive pool, banded 1 / .5 / .25 at r*0.7 and dithered like the cut, on the
+     same lightmap grid (so the two rings share centres). Pooled by light index like glowPixi. */
+  function glowBandPixi(root, cx, cy, rLm, col, a, idx, qx, qy) {
+    if (rLm <= 0) return;
+    var gfx = NEU.gfx, pixi = gfx.pixi;
+    var qr = Math.max(1, Math.round(rLm * 2) / 2), qa = Math.max(0.02, Math.round(a * 50) / 50);
+    var half = Math.ceil(qr) + 1, px = (cx + qx - half) & 3, py = (cy + qy - half) & 3;
+    var sp = bandDisc(qr, GLOW_FR, GLOW_A.map(function (v) { return v * qa; }), col, px, py);
+    if (!sp) return;
+    var tex = pxTexture(gfx, 'engine/glow/', sp.cv);
+    var sprite = glowPool[idx];
+    if (sprite && sprite.destroyed) sprite = null;
+    if (!sprite) sprite = glowPool[idx] = new pixi.Sprite(tex); else sprite.texture = tex;
+    sprite.__glowPooled = true; sprite.__glowIdx = idx;
+    sprite.scale.set(LQ, LQ);
+    sprite.position.set((cx - half) * LQ, (cy - half) * LQ);
+    sprite.blendMode = 'add';
+    root.addChild(sprite);
+  }
+
   function drawLightPixi(root, w, h, ambient, night, lights, camX, camY, S) {
     if (ambient >= 0.999 && !lights.length) return;
     var g = lightCanvas(w, h);
@@ -1806,7 +1828,7 @@
       var i, L;
       for (i = 0; i < lights.length; i++) {
         L = lights[i];
-        cutLight(g, Math.round(L.x * lk.k) - lk.qx, Math.round(L.y * lk.k) - lk.qy, L.r * lk.k, L.a);
+        cutLight(g, Math.round(L.x * lk.k) - lk.qx, Math.round(L.y * lk.k) - lk.qy, L.r * lk.k, L.a, lk.qx, lk.qy);
       }
       g.globalCompositeOperation = 'source-over';
     }
@@ -1820,7 +1842,7 @@
     for (var li = 0; li < lights.length; li++) {
       var LL = lights[li];
       if (!LL.col || !LL.glow) continue;
-      glowPixi(root, Math.round((LL.x - camX) * S), Math.round((LL.y - camY) * S), LL.r * S * 0.7, LL.col, LL.glow, li);
+      glowBandPixi(root, Math.round(LL.x * lk.k) - lk.qx, Math.round(LL.y * lk.k) - lk.qy, LL.r * lk.k * 0.7, LL.col, LL.glow, li, lk.qx, lk.qy);
     }
   }
 
@@ -1913,7 +1935,7 @@
     drawCat: drawCat, drawCatPixi: drawCatPixi,
     playerRows: function (f, p, b) { return playerRows(f, p, b).slice(); }, walkPhase: walkPhase,
     lookFor: lookFor, drawProp: drawProp, drawPropPixi: drawPropPixi, propWidth: propWidth, props: PROPS, living: LIVING,
-    drawLight: drawLight, drawLightPixi: drawLightPixi, glow: glow, glowPixi: glowPixi,
+    bandOf: bandOf, drawLight: drawLight, drawLightPixi: drawLightPixi, glow: glow, glowPixi: glowPixi,
     weatherReset: weatherReset, weatherStep: weatherStep, weatherDraw: weatherDraw, weatherDrawPixi: weatherDrawPixi,
     get weather() { return { kind: wKind, count: parts.length, flash: flash }; },
     drawPrompt: drawPrompt, drawPromptPixi: drawPromptPixi, drawIris: drawIris, drawIrisPixi: drawIrisPixi,

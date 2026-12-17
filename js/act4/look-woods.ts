@@ -989,27 +989,30 @@
       var x1 = Math.min(cv.width, Math.ceil(bx1) + 1), y1 = Math.min(cv.height, Math.ceil(by1) + 1);
       if (x1 > x0 && y1 > y0) c.box = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
     }
-    /* a mist strip: soft stepped puffs, 128px wider than the room so a
-       slow drift can be a source-rect offset (nothing drawn outside) */
+    /* a mist strip: see-through puffs in three flat bands (faint, mid, thick) with a Bayer-dithered
+       strip where two bands meet, 128px wider than the room so a slow drift can be a source-rect
+       offset. No bright core: it only veils what is behind it. */
     var mw = room.w * T + 128, mc = mkCanvas(mw, 16), mg = mc.getContext && mc.getContext('2d');
-    if (mg) {
-      var MR = function (x, y, w, h, col) { mg.fillStyle = col; mg.fillRect(x, y, w, h); };
-      for (var px = 0; px < mw; px += 22) {
-        var rx = 14 + ((hash(px, 1, 9) * 16) | 0), ry = 3 + ((hash(px, 2, 9) * 3) | 0), cy = 8 + ((hash(px, 3, 9) * 4) | 0) - 2;
-        mg.globalAlpha = 0.05; blob(MR, px, cy, rx, ry, '#BFD3FF');
-        mg.globalAlpha = 0.05; blob(MR, px, cy, (rx * 0.6) | 0, Math.max(1, ry - 1), '#BFD3FF');
+    var img = mg && mg.createImageData ? mg.createImageData(mw, 16) : null, q = img && img.data;
+    if (q && q.length >= mw * 64 && L().bandOf) {
+      var MA = [0, 0.05, 0.1, 0.16], MEDGE = [0.12, 0.36, 0.62];
+      for (var my = 0; my < 16; my++) {
+        var prof = 1 - Math.abs(my - 7.5) / 8;       /* thin to nothing at the strip's top and bottom */
+        for (var mx2 = 0; mx2 < mw; mx2++) {
+          var dens = 0, pi0 = Math.floor(mx2 / 22);
+          for (var pj = pi0 - 1; pj <= pi0 + 2; pj++) {
+            var ppx = pj * 22, rx = 14 + ((hash(ppx, 1, 9) * 16) | 0), ry = 3 + ((hash(ppx, 2, 9) * 3) | 0), pcy = 6 + ((hash(ppx, 3, 9) * 4) | 0);
+            if (hash(ppx, 4, 9) < 0.4) continue;       /* banks, not a continuous bar: some puffs are missing */
+            var ex = (mx2 - ppx) / rx, ey = (my - pcy) / (ry + 2), pd = 1 - (ex * ex + ey * ey);
+            if (pd > 0) dens += pd;
+          }
+          var lvl = L().bandOf(dens * prof, MEDGE, mx2, my, 0.1);
+          if (!lvl) continue;
+          var mo = (my * mw + mx2) * 4;
+          q[mo] = 0xBF; q[mo + 1] = 0xD3; q[mo + 2] = 0xFF; q[mo + 3] = Math.round(MA[lvl] * 255);
+        }
       }
-      /* vertical falloff: feather the strip's top and bottom edges so the
-         16px band never reads as a hard bar */
-      if (mg) {
-        var mfg = mg.createLinearGradient(0, 0, 0, 16);
-        mfg.addColorStop(0, 'rgba(0,0,0,1)'); mfg.addColorStop(0.35, 'rgba(0,0,0,0)');
-        mfg.addColorStop(0.65, 'rgba(0,0,0,0)'); mfg.addColorStop(1, 'rgba(0,0,0,1)');
-        mg.globalAlpha = 1;
-        mg.globalCompositeOperation = 'destination-out';
-        mg.fillStyle = mfg; mg.fillRect(0, 0, mw, 16);
-        mg.globalCompositeOperation = 'source-over';
-      }
+      mg.putImageData(img, 0, 0);
       c.mist = mc;
       var rows = room.mist || [];
       for (var ri = 0; ri < rows.length; ri++) {
