@@ -129,7 +129,7 @@
               ramp: ['#080A0D', '#142027', '#1E4142', '#2A5C4D', '#3B714F', '#4E8450'] },
     castle: { floor: 'flag',    ambient: 0.74, night: '#06040C', weather: 'dust',    warm: '#FFC873', grade: G('#56405E', 0, 0, 1.08, 0.02),
               ramp: ['#0A0A0C', '#1F1C27', '#382E43', '#56405E', '#765676', '#8D6C84'] },
-    city:   { floor: 'cobble',  ambient: 0.78, night: '#04050C', weather: 'drizzle', warm: '#FFB45E', grade: G0, moon: true,
+    city:   { floor: 'cobble',  ambient: 0.78, night: '#04050C', weather: 'drizzle', warm: '#FFB45E', grade: G0,
               ramp: ['#09090C', '#1B1B24', '#2B2B3C', '#3C4354', '#505E6A', '#64797F'] },
     home:   { floor: 'plank',   ambient: 0.86, night: '#050506', weather: 'dust',    warm: '#F3D2A8', grade: G('#353B5D', 0, 0, 0.96, 0), sky: true,
               ramp: ['#09090E', '#191928', '#262643', '#353B5D', '#475A73', '#5C7B88'] },
@@ -138,7 +138,7 @@
               ramp: ['#090912', '#211834', '#462459', '#7A327C', '#984780', '#AC657F'] },
     storm:  { floor: 'wet',     ambient: 0.62, night: '#02030B', weather: 'storm',   warm: '#BFD3FF', grade: G0, moon: true,
               ramp: ['#0A0A0F', '#171727', '#222642', '#2F405A', '#405F6F', '#537E82'] },
-    savanna:{ floor: 'sand',    ambient: 0.50, night: '#24102A', weather: null,      warm: '#FFE2A0', grade: G('#713921', 0.20, 0.15, 0.75, -0.03), moon: true,
+    savanna:{ floor: 'sand',    ambient: 0.50, night: '#24102A', weather: null,      warm: '#FFE2A0', grade: G('#713921', 0.20, 0.15, 0.75, -0.03),
               ramp: ['#14060D', '#321018', '#521A18', '#713921', '#8E632C', '#AA9738'] },
     exo:    { floor: 'metal',   ambient: 0.72, night: '#05060C', weather: null,      warm: '#BFD3FF', grade: G0,
               ramp: ['#09090C', '#1A1B23', '#2A313B', '#3B4A52', '#4E6667', '#617B76'] },
@@ -243,10 +243,12 @@
   /* sky(root, w, h, camX, camY, zoneName, opts?): bands, two parallax star depths (0.1 / 0.2 of the camera, whole px),
      the moon fixed in sky space at (.82w, .20h) with R = 7 % of the height. camX/camY are screen px. opts.horizon (px) ends
      the sky early for a side-view stage that paints its own ground; opts.now (ms) drives the twinkle (1 Hz, hard steps,
-     static under reduced motion). Returns false when it drew nothing (no Pixi, or `NEU.engineLook.skyOff` for the harness). */
+     static under reduced motion). Returns false when it drew nothing (no Pixi, or `NEU.engineLook.skyOff` for the harness).
+     It adds ~8 pooled nodes per call: the stage root must be recycled each frame (resetPixiPool) or they pile up. */
   function sky(root, w, h, camX, camY, zoneName, opts?) {
     var gfx = NEU.gfx;
     if (!root || !gfx || !gfx.pixi || w < 1 || h < 1 || (NEU.engineLook && NEU.engineLook.skyOff)) return false;
+    NEU.engineLook.skyDrawn = true;
     var sh = Math.max(1, Math.min(h, Math.round((opts && opts.horizon) || h))), seed = zoneName || 'neu', i, ts;
     var now = opts && opts.now != null ? opts.now : (window.performance ? performance.now() : 0);
     var phase = reduced ? 0 : Math.floor(now / 500) & 1;
@@ -2030,7 +2032,7 @@
     get weather() { return { kind: wKind, count: parts.length, flash: flash }; },
     drawPrompt: drawPrompt, drawPromptPixi: drawPromptPixi, drawIris: drawIris, drawIrisPixi: drawIrisPixi,
     pixiContext: pixiContext, pxTexture: pxTexture,
-    acquirePixi: acquirePixi, resetPixiPool: resetPixiPool, grade: grade, ramp: ramp, sky: sky, skyStars: skyStars, skyOff: false,
+    acquirePixi: acquirePixi, resetPixiPool: resetPixiPool, grade: grade, ramp: ramp, sky: sky, skyStars: skyStars, skyOff: false, skyDrawn: false,
     relight: relight, mix: mix, shade: shade, rgba: rgba, hash: hash,
     get reduced() { return reduced; },
     /* tests flip this to exercise the reduced-motion path */

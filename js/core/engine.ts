@@ -1909,13 +1909,15 @@
       if (li.flicker && !reduced) r *= 1 + Math.sin(now / 70 + e.x * 3) * 0.05;
       out.push({ x: p.x, y: p.y - 8, r: r, col: L.lampHue ? L.lampHue(li.col, z.warm) : li.col, glow: li.glow, a: li.a });
     }
-    /* moonlight: one lilac pool per 12x12 tiles of open ground (ART-BIBLE §2); #B892FF is outside lampHue's 20..60 so it keeps its colour */
+    /* moonlight (ART-BIBLE §2): a lilac pool per 28x28 tiles, only where the 5x5 tiles round its centre are open ground, so pools
+       stay apart (pitch > 2 x 96 px) and never sit on trees or walls. #B892FF is outside lampHue's 20..60, so it keeps its colour */
     if (z.moon && !darkAmt) {
-      var MP = 12 * TILE, mi0 = Math.floor((camSX - 96) / MP), mi1 = Math.floor((camSX + v.w + 96) / MP);
+      var MP = 28 * TILE, mi0 = Math.floor((camSX - 96) / MP), mi1 = Math.floor((camSX + v.w + 96) / MP);
       var mj0 = Math.floor((camSY - 96) / MP), mj1 = Math.floor((camSY + v.h + 96) / MP);
       for (var mj = mj0; mj <= mj1; mj++) for (var mi = mi0; mi <= mi1; mi++) {
-        var mcx = (mi + 0.5) * MP, mcy = (mj + 0.5) * MP;
-        if (!solidAt(Math.floor(mcx / TILE), Math.floor(mcy / TILE))) out.push({ x: mcx, y: mcy, r: 96, col: '#B892FF', glow: 0.10, a: 0.35 });
+        var mcx = (mi + 0.5) * MP, mcy = (mj + 0.5) * MP, mtx = Math.floor(mcx / TILE), mty = Math.floor(mcy / TILE), mopen = true;
+        for (var my = -2; my <= 2 && mopen; my++) for (var mx = -2; mx <= 2; mx++) if (solidAt(mtx + mx, mty + my)) { mopen = false; break; }
+        if (mopen) out.push({ x: mcx, y: mcy, r: 96, col: '#B892FF', glow: 0.10, a: 0.35 });
       }
     }
     /* the lit path lights itself in the dark zones — "lit ground is
