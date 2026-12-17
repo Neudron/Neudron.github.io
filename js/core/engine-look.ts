@@ -117,19 +117,71 @@
      source of truth for "which zone is this". `floor` is the texture
      style; `ambient` is how much light the room has without any lamp;
      `weather` names an atmosphere below. */
+  /* grade = the per-scene colour matrix (ART-BIBLE §6): tint lerp by amt (luminance kept), desat, then
+     gain/lift. Identity (amt = desat = lift = 0, gain = 1) means no filter at all. ramp = the zone's
+     6 art steps (ART-BIBLE §4); `grade()` and `ramp()` below. dungeon/cart/fight/finale are stage keys:
+     their painters adopt grade() in Phase 4, the walk engine never asks for them. */
+  var G0 = { tint: '#000000', amt: 0, desat: 0, gain: 1, lift: 0 };
+  function G(tint, amt, desat, gain, lift) { return { tint: tint, amt: amt, desat: desat, gain: gain, lift: lift }; }
+  var STAGE = { floor: 'flag', ambient: 0.8, night: '#05050A', weather: null };
   var ZONES = {
-    woods:  { floor: 'grass',   ambient: 0.66, night: '#04060C', weather: 'woods',   warm: '#FFE2A0' },
-    castle: { floor: 'flag',    ambient: 0.74, night: '#06040C', weather: 'dust',    warm: '#FFC873' },
-    city:   { floor: 'cobble',  ambient: 0.78, night: '#04050C', weather: 'drizzle', warm: '#FFB45E' },
-    home:   { floor: 'plank',   ambient: 0.86, night: '#050506', weather: 'dust',    warm: '#F3D2A8' },
-    dad:    { floor: 'plank',   ambient: 0.35, night: '#0A0908', weather: 'dust',    warm: '#E8C890' },
-    prize:  { floor: 'checker', ambient: 0.84, night: '#06040D', weather: 'sparkle', warm: '#D9B8FF' },
-    storm:  { floor: 'wet',     ambient: 0.62, night: '#02030B', weather: 'storm',   warm: '#BFD3FF' },
-    savanna:{ floor: 'sand',    ambient: 0.82, night: '#08070A', weather: null,      warm: '#FFE2A0' },
-    exo:    { floor: 'metal',   ambient: 0.72, night: '#05060C', weather: null,      warm: '#BFD3FF' }
+    woods:  { floor: 'grass',   ambient: 0.66, night: '#04060C', weather: 'woods',   warm: '#FFE2A0', grade: G0,
+              ramp: ['#080A0D', '#142027', '#1E4142', '#2A5C4D', '#3B714F', '#4E8450'] },
+    castle: { floor: 'flag',    ambient: 0.74, night: '#06040C', weather: 'dust',    warm: '#FFC873', grade: G('#56405E', 0, 0, 1.08, 0.02),
+              ramp: ['#0A0A0C', '#1F1C27', '#382E43', '#56405E', '#765676', '#8D6C84'] },
+    city:   { floor: 'cobble',  ambient: 0.78, night: '#04050C', weather: 'drizzle', warm: '#FFB45E', grade: G0,
+              ramp: ['#09090C', '#1B1B24', '#2B2B3C', '#3C4354', '#505E6A', '#64797F'] },
+    home:   { floor: 'plank',   ambient: 0.86, night: '#050506', weather: 'dust',    warm: '#F3D2A8', grade: G('#353B5D', 0, 0, 0.96, 0),
+              ramp: ['#09090E', '#191928', '#262643', '#353B5D', '#475A73', '#5C7B88'] },
+    dad:    { floor: 'plank',   ambient: 0.35, night: '#0A0908', weather: 'dust',    warm: '#E8C890', grade: G0 },
+    prize:  { floor: 'checker', ambient: 0.60, night: '#06040D', weather: 'sparkle', warm: '#D9B8FF', grade: G('#7A327C', 0, 0.10, 0.75, 0),
+              ramp: ['#090912', '#211834', '#462459', '#7A327C', '#984780', '#AC657F'] },
+    storm:  { floor: 'wet',     ambient: 0.62, night: '#02030B', weather: 'storm',   warm: '#BFD3FF', grade: G0,
+              ramp: ['#0A0A0F', '#171727', '#222642', '#2F405A', '#405F6F', '#537E82'] },
+    savanna:{ floor: 'sand',    ambient: 0.50, night: '#24102A', weather: null,      warm: '#FFE2A0', grade: G('#713921', 0.20, 0.15, 0.75, -0.03),
+              ramp: ['#14060D', '#321018', '#521A18', '#713921', '#8E632C', '#AA9738'] },
+    exo:    { floor: 'metal',   ambient: 0.72, night: '#05060C', weather: null,      warm: '#BFD3FF', grade: G0,
+              ramp: ['#09090C', '#1A1B23', '#2A313B', '#3B4A52', '#4E6667', '#617B76'] },
+    dungeon:{ floor: STAGE.floor, ambient: STAGE.ambient, night: STAGE.night, weather: null, warm: '#FF9E4A', grade: G('#553C67', 0, 0, 1.04, 0),
+              ramp: ['#0A0A0E', '#1B1B2B', '#342B49', '#553C67', '#7A5180', '#97698E'] },
+    cart:   { floor: STAGE.floor, ambient: STAGE.ambient, night: STAGE.night, weather: null, warm: '#FFE2A0', grade: G('#683928', 0, 0, 1.10, 0.01),
+              ramp: ['#12070D', '#2E121A', '#4C1D1D', '#683928', '#845E34', '#9E8B41'] },
+    fight:  { floor: STAGE.floor, ambient: STAGE.ambient, night: STAGE.night, weather: null, warm: '#FFE2A0', grade: G('#313F5B', 0, 0, 0.74, 0),
+              ramp: ['#09090E', '#171727', '#242642', '#313F5B', '#435E70', '#567D84'] },
+    finale: { floor: STAGE.floor, ambient: STAGE.ambient, night: STAGE.night, weather: null, warm: '#FFE2A0', grade: G('#4F3B68', 0, 0.15, 1, 0),
+              ramp: ['#09090E', '#1B1B2B', '#2F2A4B', '#4F3B68', '#755082', '#996897'] }
   };
+  var NEUTRAL_RAMP = ['#0A0A0B', '#1E1E23', '#34313B', '#4C4554', '#675B6A', '#807180'];
+  var ACCENT_RAMP = ['#6A6AD4', '#B892FF', '#F7EBF9'];
   var DEFAULT_ZONE = { floor: 'flag', ambient: 0.8, night: '#05050A', weather: null, warm: '#FFE2A0' };
   function zone(name) { return ZONES[name] || DEFAULT_ZONE; }
+
+  /* The grade matrix M = G·T·S on 0..1 RGB (ART-BIBLE §6), as Pixi's 4x5 (rows R,G,B,A; cols r,g,b,a,offset).
+     S desaturates, T lerps toward the tint at constant luminance, G is gain*c + lift. */
+  function gradeMatrix(g) {
+    var t = hex2rgb(g.tint), tc = [t[0] / 255, t[1] / 255, t[2] / 255], wv = [0.2126, 0.7152, 0.0722];
+    var wt = wv[0] * tc[0] + wv[1] * tc[1] + wv[2] * tc[2] || 1, d = g.desat, x = 1 - 2 * d / 3, y = d / 3;
+    var S = [[x, y, y], [y, x, y], [y, y, x]], T = [], M = [], i, j, k;
+    for (i = 0; i < 3; i++) { T[i] = []; for (j = 0; j < 3; j++) T[i][j] = (i === j ? 1 - g.amt : 0) + g.amt * tc[i] * wv[j] / wt; }
+    for (i = 0; i < 3; i++) for (j = 0; j < 3; j++) { var v = 0; for (k = 0; k < 3; k++) v += T[i][k] * S[k][j]; M.push(g.gain * v); }
+    return [M[0], M[1], M[2], 0, g.lift, M[3], M[4], M[5], 0, g.lift, M[6], M[7], M[8], 0, g.lift, 0, 0, 0, 1, 0];
+  }
+  /* One pooled filter per node. resetPixiPool nulls `filters` on every recycled node, so the filter lives in a
+     WeakMap and a recycled or exited node can never carry a stale grade into the next scene. */
+  var gradeFilters = typeof WeakMap === 'function' ? new WeakMap() : null;
+  function grade(node, zoneName) {
+    if (!node) return;
+    var g = ZONES[zoneName] && ZONES[zoneName].grade, pixi = NEU.gfx && NEU.gfx.pixi;
+    if (!g || !gradeFilters || !pixi || !pixi.ColorMatrixFilter || NEU.lowEnd || (!g.amt && !g.desat && !g.lift && g.gain === 1)) { node.filters = null; return; }
+    var f = gradeFilters.get(node);
+    if (!f) { f = new pixi.ColorMatrixFilter(); f.resolution = 'inherit'; gradeFilters.set(node, f); }
+    if (f.__neuGrade !== zoneName) { f.matrix = gradeMatrix(g); f.__neuGrade = zoneName; }
+    node.filters = [f];
+  }
+  function ramp(zoneName) {
+    var z = ZONES[zoneName === 'dad' ? 'home' : zoneName];
+    return ((z && z.ramp) || NEUTRAL_RAMP).concat(NEUTRAL_RAMP, ACCENT_RAMP);
+  }
 
   /* Cached 64px surrounds; woods may replace its tile with the canopy art. */
   var surroundTiles = {}, surroundPatterns = [];
@@ -1865,7 +1917,7 @@
     get weather() { return { kind: wKind, count: parts.length, flash: flash }; },
     drawPrompt: drawPrompt, drawPromptPixi: drawPromptPixi, drawIris: drawIris, drawIrisPixi: drawIrisPixi,
     pixiContext: pixiContext, pxTexture: pxTexture,
-    acquirePixi: acquirePixi, resetPixiPool: resetPixiPool,
+    acquirePixi: acquirePixi, resetPixiPool: resetPixiPool, grade: grade, ramp: ramp,
     relight: relight, mix: mix, shade: shade, rgba: rgba, hash: hash,
     get reduced() { return reduced; },
     /* tests flip this to exercise the reduced-motion path */

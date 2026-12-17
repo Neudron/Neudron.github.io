@@ -1976,6 +1976,9 @@
     var L = look(), K = kinds();
     /* Pixi shake: juice.begin() moves a throwaway shim; its matrix becomes the world container's */
     var jp = PC(), wd = NEU.engineLook.acquirePixi(proot, 'Container');
+    /* the art layer takes the zone grade; weather, light and the prompt sit above it in wd, ungraded */
+    var art = NEU.engineLook.acquirePixi(wd, 'Container');
+    NEU.engineLook.grade(art, areaZone || room.tileset);
     var shook = NEU.juice ? NEU.juice.begin(jp, w, h) : false;
     if (shook) { var jm = jp.getTransform(); wd.setFromMatrix(new pixi.Matrix(jm.a, jm.b, jm.c, jm.d, jm.e, jm.f)); }
     var v = view();
@@ -1994,24 +1997,24 @@
     var layer = chunked ? null : layers[room.id];
     var worldW = chunked ? room.w * TILE : (layer ? layer.width : (room.grid[0] || '').length * TILE);
     var worldH = chunked ? room.h * TILE : (layer ? layer.height : room.grid.length * TILE);
-    if (!L || !L.surroundPixi || !L.surroundPixi(wd, room.tileset, -ox, -oy, worldW * S, worldH * S, w, h, S)) {
-      var sg = PC(wd); sg.fillStyle = '#050507'; sg.fillRect(0, 0, w, h);
+    if (!L || !L.surroundPixi || !L.surroundPixi(art, room.tileset, -ox, -oy, worldW * S, worldH * S, w, h, S)) {
+      var sg = PC(art); sg.fillStyle = '#050507'; sg.fillRect(0, 0, w, h);
     }
     /* PERF: an opaque floor pass paints over the whole room, so the static
        tiles beneath it are never seen. The same skip applies to chunks. */
     if (chunked && L) {
       if (!floorHidesLayer(K)) {
-        drawChunkLayer(camSX, camSY, ox, oy, S, v, wd);
-        L.drawAnimatedPixi(wd, room, tilesets[room.tileset], room.tileset, camSX, camSY, S, now, v);
+        drawChunkLayer(camSX, camSY, ox, oy, S, v, art);
+        L.drawAnimatedPixi(art, room, tilesets[room.tileset], room.tileset, camSX, camSY, S, now, v);
       }
     } else if (layer && L) {
       if (!floorHidesLayer(K)) {
-        var lsp = NEU.engineLook.acquirePixi(wd, 'Sprite');
+        var lsp = NEU.engineLook.acquirePixi(art, 'Sprite');
         lsp.texture = roomTex('layer/' + room.id, layer);
         lsp.position.set(-ox, -oy); lsp.width = layer.width * S; lsp.height = layer.height * S;
-        L.drawAnimatedPixi(wd, room, tilesets[room.tileset], room.tileset, camSX, camSY, S, now, v);
+        L.drawAnimatedPixi(art, room, tilesets[room.tileset], room.tileset, camSX, camSY, S, now, v);
       }
-    } else if (!floorHidesLayer(K)) drawFlat(camSX, camSY, v, PC(wd));
+    } else if (!floorHidesLayer(K)) drawFlat(camSX, camSY, v, PC(art));
 
     var d = drawCtx(now), i, e, k;
     renderEnts.length = 0;
@@ -2035,7 +2038,7 @@
       k = K ? K.get(e) : null;
       if (!k || !k.floor || !k.draw) continue;
       var pf = entAt(e); d.sx = sx(pf.x); d.sy = sy(pf.y);
-      K.drawPixi(wd, e, d, PO);
+      K.drawPixi(art, e, d, PO);
     }
     /* Doors in a south / east / west wall (side 'n' | 'e' | 'w') are wall
        furniture the player stands IN FRONT of: sorted by their bottom edge
@@ -2047,7 +2050,7 @@
       k = K ? K.get(e) : null;
       if (!k || !k.draw) continue;
       var pw = entAt(e); d.sx = sx(pw.x); d.sy = sy(pw.y);
-      doorCtx(d, e); K.drawPixi(wd, e, d, PO); d.room = room;
+      doorCtx(d, e); K.drawPixi(art, e, d, PO); d.room = room;
     }
     /* everything that stands, sorted by foot Y */
     var drawn = [];
@@ -2067,11 +2070,11 @@
       for (i = 0; i < drawn.length; i++) {
         var it = drawn[i];
         if (!it.e) {
-          if (!hideTransitionPlayer) L.shadowPixi(wd, sx(it.player ? drawPX : drawCX), sy(it.player ? drawPY : drawCY), it.player ? 9 : 7, S, it.player ? 0.42 : 0.32);
+          if (!hideTransitionPlayer) L.shadowPixi(art, sx(it.player ? drawPX : drawCX), sy(it.player ? drawPY : drawCY), it.player ? 9 : 7, S, it.player ? 0.42 : 0.32);
           continue;
         }
         var ww = it.k && it.k.width ? it.k.width(it.e, S) : 9;
-        if (ww > 0) { var pe = entAt(it.e); L.shadowPixi(wd, sx(pe.x), sy(pe.y), Math.min(14, ww * 0.8), S, 0.32); }
+        if (ww > 0) { var pe = entAt(it.e); L.shadowPixi(art, sx(pe.x), sy(pe.y), Math.min(14, ww * 0.8), S, 0.32); }
       }
     }
     for (i = 0; i < drawn.length; i++) {
@@ -2079,16 +2082,16 @@
       if (!dr.e) {
         if (L && !hideTransitionPlayer && dr.player) {
           var pextra = { settle: settle > 0, act: playerAct && playerAct.name, actP: playerAct ? 1 - playerAct.t / playerAct.max : 0, sit: sitting };
-          L.drawPlayerPixi(wd, sx(drawPX), sy(drawPY) - (sitting ? 11 * S : 0), face, walked, moving, S, now, pextra);
+          L.drawPlayerPixi(art, sx(drawPX), sy(drawPY) - (sitting ? 11 * S : 0), face, walked, moving, S, now, pextra);
         } else if (L && !hideTransitionPlayer && dr.cat && cat && L.drawCatPixi) {
-          L.drawCatPixi(wd, sx(drawCX), sy(drawCY), cat.face, cat.walked, cat.moving, S, now);
+          L.drawCatPixi(art, sx(drawCX), sy(drawCY), cat.face, cat.walked, cat.moving, S, now);
         }
         continue;
       }
       var pp = entAt(dr.e); d.sx = sx(pp.x); d.sy = sy(pp.y);
       if (dr.e.t === 'exit') doorCtx(d, dr.e);
-      if (dr.k && dr.k.draw) { K.drawPixi(wd, dr.e, d, PO); d.room = room; }
-      else { var fb = PC(wd); fb.fillStyle = dr.e.colour || '#B892FF'; fb.fillRect(d.sx - 3 * S, d.sy - 6 * S, 6 * S, 6 * S); }
+      if (dr.k && dr.k.draw) { K.drawPixi(art, dr.e, d, PO); d.room = room; }
+      else { var fb = PC(art); fb.fillStyle = dr.e.colour || '#B892FF'; fb.fillRect(d.sx - 3 * S, d.sy - 6 * S, 6 * S, 6 * S); }
     }
     /* speech bubbles (e.hint) go over everything: a counter drawn after
        its shopkeeper must not hide the sign that he has something to say */
@@ -2096,7 +2099,7 @@
       e = renderEnts[i];
       if (!e.hint || e.dead) continue;
       var ph = entAt(e); d.sx = sx(ph.x); d.sy = sy(ph.y);
-      K.hintPixi(wd, e, d);
+      K.hintPixi(art, e, d);
     }
 
     if (L) {
