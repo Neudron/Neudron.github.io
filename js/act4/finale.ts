@@ -7,6 +7,9 @@
 
   var W = 320, H = 180, BEAM_X = 40;
   var START = 28, REST = 132, FIRE = 150;
+  /* Skin dissolving under the beam: the beam's own lilac thread (juice roles), not heal green. */
+  var ROLE = NEU.juice && NEU.juice.role;
+  var BEAM_HI = ROLE ? ROLE.shot.core : '#F7EBF9', BEAM_LO = ROLE ? ROLE.player.core : '#B892FF';
   var GRANTS = ['phaseslayer', 'pulse_rifle', 'exoblade', 'magnomaly'];
 
   var live = false, age = 0, beam = 0, skin = 1, bodyY = START, fade = 1;
@@ -47,13 +50,13 @@
   }
   function spawnAcid() {
     if (parts.length) return;
-    parts.push({ x: 140, y: REST, vx: 48, vy: -24, c: '#39FF6A' });
-    parts.push({ x: 168, y: REST + 8, vx: -36, vy: 18, c: '#9AFF8A' });
-    parts.push({ x: 152, y: REST + 16, vx: 22, vy: -12, c: '#39FF6A' });
+    parts.push({ x: 140, y: REST, vx: 48, vy: -24, c: BEAM_LO });
+    parts.push({ x: 168, y: REST + 8, vx: -36, vy: 18, c: BEAM_HI });
+    parts.push({ x: 152, y: REST + 16, vx: 22, vy: -12, c: BEAM_LO });
     if (!burstOnce && NEU.juice && NEU.juice.burst) {
       burstOnce = true;
       fxT = 0;
-      NEU.juice.burst(156, REST, 12, '#39FF6A', 90);
+      NEU.juice.burst(156, REST, 12, BEAM_LO, 90);
     }
   }
   function play(t) {
@@ -100,7 +103,7 @@
     if (fade >= 1) { fade = 1; still = true; grant(); }
     if (fxT >= 0) { fxT += t; if (fxT > 0.9) fxT = -1; }
     if (!parts.length) {
-      for (i = 0; i < 3; i++) parts.push({ x: 144 + i * 10, y: REST, vx: 0, vy: 0, c: '#39FF6A' });
+      for (i = 0; i < 3; i++) parts.push({ x: 144 + i * 10, y: REST, vx: 0, vy: 0, c: BEAM_LO });
     }
   }
   /* ── art: sky, ground, figure, skeleton and skin are baked once ───── */
@@ -402,7 +405,7 @@
     still = false;
     if (reduced()) {
       beam = 1; skin = 0; bodyY = REST; fade = 0;
-      parts = [{ x: 148, y: REST, vx: 0, vy: 0, c: '#39FF6A' }];
+      parts = [{ x: 148, y: REST, vx: 0, vy: 0, c: BEAM_LO }];
     } else {
       beam = 0; skin = 1; bodyY = START; fade = 1;
       parts = [];
