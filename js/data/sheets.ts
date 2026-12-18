@@ -219,11 +219,16 @@
        NPCs/SupremeCalamitas/SepulcherBodyEnergyBall.cs:23 — frameCount 5. */
     sepulHeart: { src: IMG + 'calamity/SepulcherBodyEnergyBall.png',
                  from: 'NPCs/SupremeCalamitas/SepulcherBodyEnergyBall.cs',
-                 w: 22, h: 120, frames: 5, fw: 22, fh: 24, fps: 8 },
+                 w: 12, h: 65, frames: 5, fw: 12, fh: 13, fps: 8 },
+    /* the same orb art at the 0.8x the released orbs were drawn at, baked
+       to an integer-scale sheet (SepulcherBodyEnergyBall at 18x19/frame). */
+    sepulOrb: { src: IMG + 'calamity/SepulcherOrb.png',
+                 from: 'NPCs/SupremeCalamitas/SepulcherBodyEnergyBall.cs',
+                 w: 18, h: 95, frames: 5, fw: 18, fh: 19, fps: 8 },
 
     /* the Sepulcher — the worm she hides behind.
        NPCs/SupremeCalamitas/SepulcherHead.cs:45-48 — NPC.damage = 0,
-       NPC.width = 62, NPC.height = 64 (the sprite file is 62x88; the
+       NPC.width = 62, NPC.height = 64 (the sprite file is 62x88, baked down to 39x55 for integer-scale draws; the
        hitbox is smaller than the art). `NPC.damage = 0` is not a
        simplification — the mod's own worm deals NO contact damage,
        full stop. sepMaxSpeed = 20 (line 202) is a lunge, not a drift.
@@ -232,28 +237,28 @@
        screen size. All single-frame, no `.cs` frame count needed. */
     sepulcher: { src: IMG + 'calamity/SepulcherHead.png',
                  from: 'NPCs/SupremeCalamitas/SepulcherHead.cs',
-                 w: 62,  h: 88,   frames: 1,  fw: 62,  fh: 88, fps: 0 },
+                 w: 39,  h: 55,   frames: 1,  fw: 39,  fh: 55, fps: 0 },
     sepulBody: { src: IMG + 'calamity/SepulcherBody.png',
                  from: 'NPCs/SupremeCalamitas/SepulcherBody.png',
-                 w: 82,  h: 72,   frames: 1,  fw: 82,  fh: 72, fps: 0 },
+                 w: 45,  h: 40,   frames: 1,  fw: 45,  fh: 40, fps: 0 },
     sepulBodyAlt: { src: IMG + 'calamity/SepulcherBodyAlt.png',
                  from: 'NPCs/SupremeCalamitas/SepulcherBodyAlt.png',
-                 w: 86,  h: 82,   frames: 1,  fw: 86,  fh: 82, fps: 0 },
+                 w: 47,  h: 45,   frames: 1,  fw: 47,  fh: 45, fps: 0 },
     sepulTail: { src: IMG + 'calamity/SepulcherTail.png',
                  from: 'NPCs/SupremeCalamitas/SepulcherTail.cs',
-                 w: 54,  h: 54,   frames: 1,  fw: 54,  fh: 54, fps: 0 },
+                 w: 30,  h: 30,   frames: 1,  fw: 30,  fh: 30, fps: 0 },
     /* arms — the mod spawns these every 4 body segments (SepulcherArm.cs);
        present on disk since the original rip but wired into no
        manifest until now, so the worm has never had them. */
     sepulArm:     { src: IMG + 'calamity/SepulcherArm.png',
                  from: 'NPCs/SupremeCalamitas/SepulcherArm.png',
-                 w: 20,  h: 62,   frames: 1,  fw: 20,  fh: 62, fps: 0 },
+                 w: 11,  h: 34,   frames: 1,  fw: 11,  fh: 34, fps: 0 },
     sepulForearm: { src: IMG + 'calamity/SepulcherForearm.png',
                  from: 'NPCs/SupremeCalamitas/SepulcherForearm.png',
-                 w: 18,  h: 60,   frames: 1,  fw: 18,  fh: 60, fps: 0 },
+                 w: 10,  h: 33,   frames: 1,  fw: 10,  fh: 33, fps: 0 },
     sepulHand:    { src: IMG + 'calamity/SepulcherHand.png',
                  from: 'NPCs/SupremeCalamitas/SepulcherHand.png',
-                 w: 34,  h: 48,   frames: 1,  fw: 34,  fh: 48, fps: 0 },
+                 w: 19,  h: 26,   frames: 1,  fw: 19,  fh: 26, fps: 0 },
 
     /* a real SCal attack this fight does not implement yet (Phase 7).
        NPCs/SupremeCalamitas/SoulSeekerSupreme.cs:35 — frameCount 6. */

@@ -23,7 +23,8 @@
   /* ── tuning ────────────────────────────────────────────────────── */
   var SEG_COUNT   = 21;    // 20 body beads + 1 tail
   var SEG_SPACING = 34;    // px of trail arc between beads
-  var SEG_SCALE   = 0.55;  // body art is ~72-82px tall; overlap wanted
+  /* body art is baked at 0.55x (head 0.63x) into the sheets, so every worm
+     draw is integer scale 1 (pixel-density pass). */
   var TRAIL_STEP  = 4;     // min head travel per recorded sample
   var TRAIL_MAX   = 400;
 
@@ -399,11 +400,11 @@
     var a1x = b.x + c * 8,  a1y = b.y + s * 8;
     var a2x = b.x + c * 22, a2y = b.y + s * 22;
     var a3x = b.x + c * 36, a3y = b.y + s * 36;
-    if (!spritePixi(root, 'sepulArm', a1x, a1y, SEG_SCALE, pa, 0, now))
+    if (!spritePixi(root, 'sepulArm', a1x, a1y, 1, pa, 0, now))
       rectPixi(root, a1x, a1y, 6, '#3A2140');
-    if (!spritePixi(root, 'sepulForearm', a2x, a2y, SEG_SCALE, pa, 0, now))
+    if (!spritePixi(root, 'sepulForearm', a2x, a2y, 1, pa, 0, now))
       rectPixi(root, a2x, a2y, 6, '#3A2140');
-    if (!spritePixi(root, 'sepulHand', a3x, a3y, SEG_SCALE, pa, 0, now))
+    if (!spritePixi(root, 'sepulHand', a3x, a3y, 1, pa, 0, now))
       rectPixi(root, a3x, a3y, 5, '#4A2C50');
   }
 
@@ -432,7 +433,7 @@
     for (i = beads.length - 1; i >= 0; i--) {
       b = beads[i];
       if (i === beads.length - 1) {
-        if (!spritePixi(root, 'sepulTail', b.x, b.y, SEG_SCALE, b.rot, 0, now))
+        if (!spritePixi(root, 'sepulTail', b.x, b.y, 1, b.rot, 0, now))
           rectPixi(root, b.x, b.y, 10, '#2A1830');
         continue;
       }
@@ -443,7 +444,7 @@
         key = (i % 2) ? 'sepulHeart' : 'sepulBody';
         frame = (((now * 0.008) | 0) % 5 + 5) % 5;
       }
-      if (!spritePixi(root, key, b.x, b.y, SEG_SCALE, b.rot, frame, now))
+      if (!spritePixi(root, key, b.x, b.y, 1, b.rot, frame, now))
         rectPixi(root, b.x, b.y, 12, '#3A2140');
       if (i % 4 === 3) armsPixi(root, b, (i - 3) / 4, now);
     }
@@ -482,7 +483,7 @@
     for (i = 0; i < darts.length; i++) {
       d = darts[i];
       if (d.kind === 'orb') {
-        if (!spritePixi(root, 'sepulHeart', d.x, d.y, 0.8, 0,
+        if (!spritePixi(root, 'sepulOrb', d.x, d.y, 1, 0,
                         (((now * 0.008) | 0) % 5 + 5) % 5, now))
           rectPixi(root, d.x, d.y, d.r, '#C2405F');
       } else if (!spritePixi(root, 'dart', d.x, d.y, 0.5, Math.atan2(d.vy, d.vx), 0, now))
@@ -490,7 +491,7 @@
     }
 
     var hrot = Math.atan2(head.vy, head.vx) + HALF_PI;
-    if (!spritePixi(root, 'sepulcher', head.x, head.y, SEG_SCALE + 0.08, hrot, 0, now))
+    if (!spritePixi(root, 'sepulcher', head.x, head.y, 1, hrot, 0, now))
       rectPixi(root, head.x, head.y, 14, '#3A2140');
   }
 
