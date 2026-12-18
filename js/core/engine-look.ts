@@ -138,9 +138,9 @@
               ramp: ['#090912', '#211834', '#462459', '#7A327C', '#984780', '#AC657F'] },
     storm:  { floor: 'wet',     ambient: 0.62, night: '#02030B', weather: 'storm',   warm: '#BFD3FF', grade: G0, moon: true,
               ramp: ['#0A0A0F', '#171727', '#222642', '#2F405A', '#405F6F', '#537E82'] },
-    savanna:{ floor: 'sand',    ambient: 0.50, night: '#24102A', weather: null,      warm: '#FFE2A0', grade: G('#713921', 0.20, 0.15, 0.75, -0.03),
+    savanna:{ floor: 'sand',    ambient: 0.50, night: '#24102A', weather: 'heat',    warm: '#FFE2A0', grade: G('#713921', 0.20, 0.15, 0.75, -0.03),
               ramp: ['#14060D', '#321018', '#521A18', '#713921', '#8E632C', '#AA9738'] },
-    exo:    { floor: 'metal',   ambient: 0.72, night: '#05060C', weather: null,      warm: '#BFD3FF', grade: G0,
+    exo:    { floor: 'metal',   ambient: 0.72, night: '#05060C', weather: 'steam',   warm: '#BFD3FF', grade: G0,
               ramp: ['#09090C', '#1A1B23', '#2A313B', '#3B4A52', '#4E6667', '#617B76'] },
     dungeon:{ floor: STAGE.floor, ambient: STAGE.ambient, night: STAGE.night, weather: null, warm: '#FF9E4A', grade: G('#553C67', 0, 0, 1.04, 0),
               ramp: ['#0A0A0E', '#1B1B2B', '#342B49', '#553C67', '#7A5180', '#97698E'] },
@@ -1153,14 +1153,15 @@
      A handful of particles per zone, in world space, so they scroll with
      the room. Counts are small on purpose and scale down with the
      reduce-particles switch; under reduced motion nothing drifts. */
+  var BOLT_MIN = 4;   /* seconds between lightning bursts, never less (bible §5; flash is one burst, ~0.17 s) */
   var parts = [], wKind = null, wRoom = null, flash = 0, nextBolt = 0;
   function noParticles() { return !!(NEU.juice && NEU.juice.noParticles); }
   function noFlash() { return !!(NEU.juice && NEU.juice.noFlash); }
 
   function weatherReset(kind, room) {
-    parts = []; wKind = kind; wRoom = room; flash = 0; nextBolt = 4 + Math.random() * 6;
+    parts = []; wKind = kind; wRoom = room; flash = 0; nextBolt = BOLT_MIN + Math.random() * 6;
     if (!kind || reduced) return;
-    var n = { woods: 22, dust: 26, drizzle: 70, storm: 140, sparkle: 18 }[kind] || 0;
+    var n = { woods: 22, dust: 26, heat: 24, steam: 20, drizzle: 36, storm: 72, sparkle: 18 }[kind] || 0;
     var fx = Math.max(NEU.perf && NEU.perf.fxFloor ? NEU.perf.fxFloor : 0, NEU.juice && NEU.juice.degrade ? NEU.juice.degrade : 0);
     if (fx >= 2) n = Math.ceil(n * 0.25); else if (fx >= 1) n = Math.ceil(n * 0.5);
     if (noParticles()) n = Math.ceil(n * 0.3);
@@ -1171,8 +1172,11 @@
     var p: any = { x: Math.random() * W, y: anywhere ? Math.random() * H : -8, t: Math.random() * 10, k: 0, life: 0 };
     if (kind === 'woods') { p.k = (i % 3 === 0) ? 1 : 0; p.vx = (Math.random() - 0.5) * 6; p.vy = p.k ? 8 + Math.random() * 6 : 0; }
     else if (kind === 'dust') { p.vx = (Math.random() - 0.5) * 3; p.vy = -1 - Math.random() * 2; }
-    else if (kind === 'drizzle') { p.vx = -18; p.vy = 160 + Math.random() * 60; p.len = 4; }
-    else if (kind === 'storm') { p.vx = -70; p.vy = 300 + Math.random() * 120; p.len = 8; }
+    else if (kind === 'heat') { p.vx = 3 + Math.random() * 5; p.vy = -0.5 - Math.random() * 1.5; }
+    else if (kind === 'steam') { p.y = H * (0.45 + Math.random() * 0.55); p.vy = -(5 + Math.random() * 6); p.life = 0; p.max = 4 + Math.random() * 2; }
+    /* rain: sparse, fast, 26.6 deg from vertical (vx = -vy/2); spawn x spans the room plus the slant so the right edge fills */
+    else if (kind === 'drizzle') { p.vy = 260 + Math.random() * 60; p.vx = -p.vy / 2; p.len = 5; p.x = Math.random() * (W + H / 2); }
+    else if (kind === 'storm') { p.vy = 420 + Math.random() * 100; p.vx = -p.vy / 2; p.len = 8; p.x = Math.random() * (W + H / 2); }
     else if (kind === 'sparkle') { p.life = Math.random() * 1.4; }
     return p;
   }
@@ -1184,6 +1188,10 @@
       p.t += dt;
       if (wKind === 'woods' && !p.k) {             /* firefly */
         p.x += Math.sin(p.t * 0.9 + i) * 6 * dt; p.y += Math.cos(p.t * 0.7 + i * 2) * 5 * dt;
+      } else if (wKind === 'steam') {
+        p.life += dt; p.x += Math.sin(p.t * 0.8 + i) * 5 * dt; p.y += p.vy * dt;
+        if (p.life > p.max) parts[i] = spawn(wKind, W, H, false, i);
+        continue;
       } else if (wKind === 'sparkle') {
         p.life -= dt;
         if (p.life <= 0) { parts[i] = spawn(wKind, W, H, true, i); parts[i].life = 1.4; }
@@ -1192,11 +1200,11 @@
         p.x += (p.vx + (wKind === 'woods' ? Math.sin(p.t * 2 + i) * 8 : 0)) * dt;
         p.y += p.vy * dt;
       }
-      if (p.y > H + 8 || p.x < -16 || p.x > W + 16 || p.y < -16) parts[i] = spawn(wKind, W, H, wKind === 'dust' || (wKind === 'woods' && !p.k), i);
+      if (p.y > H + 8 || p.x < -16 || p.x > W + 16 || p.y < -16) parts[i] = spawn(wKind, W, H, wKind === 'dust' || wKind === 'heat' || (wKind === 'woods' && !p.k), i);
     }
     if (wKind === 'storm' && !noFlash()) {
       nextBolt -= dt;
-      if (nextBolt <= 0) { flash = 1; nextBolt = 5 + Math.random() * 7; }
+      if (nextBolt <= 0) { flash = 1; nextBolt = BOLT_MIN + 1 + Math.random() * 7; }
     }
     if (flash > 0) flash = Math.max(0, flash - dt * 6);
   }
@@ -1224,6 +1232,14 @@
         ctx.globalAlpha = 0.18 + 0.18 * Math.sin(p.t * 1.3 + i);
         ctx.fillStyle = '#E8DCC8'; ctx.fillRect(x, y, S, S);
         ctx.globalAlpha = 1;
+      } else if (wKind === 'heat') {
+        ctx.globalAlpha = 0.2 + 0.15 * Math.sin(p.t * 1.1 + i);
+        ctx.fillStyle = (i & 1) ? '#FFE2A0' : '#E0A458'; ctx.fillRect(x, y, S, S);
+        ctx.globalAlpha = 1;
+      } else if (wKind === 'steam') {
+        ctx.globalAlpha = Math.sin(Math.min(1, p.life / p.max) * Math.PI) * 0.2;
+        ctx.fillStyle = '#BFD3FF'; ctx.fillRect(x, y, S * 2, S); ctx.fillRect(x + S, y - S, S * 2, S);
+        ctx.globalAlpha = 1;
       } else if (wKind === 'drizzle' || wKind === 'storm') {
         ctx.globalAlpha = wKind === 'storm' ? 0.42 : 0.3;
         ctx.fillStyle = '#9FB8FF';
@@ -1231,7 +1247,7 @@
            that share an x are one tall rect (same pixels, ~3x fewer calls) */
         var L = p.len, runX = 0, runTop = 0, runN = 0;
         for (var s2 = 0; s2 < L; s2++) {
-          var bx = x + Math.round(p.vx / p.vy * s2 * S);
+          var bx = x - Math.round(p.vx / p.vy * s2 * S);
           if (runN && bx === runX) { runN++; continue; }
           if (runN) ctx.fillRect(runX, y - (runTop + runN - 1) * S, S, runN * S);
           runX = bx; runTop = s2; runN = 1;
@@ -1966,11 +1982,15 @@
         }
       } else if (wKind === 'dust') {
         g.rect(x, y, S, S).fill({ color: 0xE8DCC8, alpha: 0.18 + 0.18 * Math.sin(p.t * 1.3 + i) });
+      } else if (wKind === 'heat') {
+        g.rect(x, y, S, S).fill({ color: (i & 1) ? 0xFFE2A0 : 0xE0A458, alpha: 0.2 + 0.15 * Math.sin(p.t * 1.1 + i) });
+      } else if (wKind === 'steam') {
+        g.rect(x, y, S * 2, S).rect(x + S, y - S, S * 2, S).fill({ color: 0xBFD3FF, alpha: Math.sin(Math.min(1, p.life / p.max) * Math.PI) * 0.2 });
       } else if (wKind === 'drizzle' || wKind === 'storm') {
         var da = wKind === 'storm' ? 0.42 : 0.3;
         var L = p.len, runX = 0, runTop = 0, runN = 0;
         for (var s2 = 0; s2 < L; s2++) {
-          var bx = x + Math.round(p.vx / p.vy * s2 * S);
+          var bx = x - Math.round(p.vx / p.vy * s2 * S);
           if (runN && bx === runX) { runN++; continue; }
           if (runN) g.rect(runX, y - (runTop + runN - 1) * S, S, runN * S).fill({ color: 0x9FB8FF, alpha: da });
           runX = bx; runTop = s2; runN = 1;
