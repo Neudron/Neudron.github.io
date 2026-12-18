@@ -79,7 +79,13 @@
     }
     /* 2. floors */
     for (y = 0; y < H; y++) for (x = 0; x < W; x++) if (!wall(map, x, y)) floorCell(R, x, y, areaAt(x, y)[4]);
+    for (y = 0; y < H; y++) for (x = 0; x < W; x++) if (!wall(map, x, y)) {
+      if (wall(map, x, y - 1)) { R(x * T, y * T, T, 3, 'rgba(9,9,14,0.3)'); R(x * T, y * T + 3, T, 2, 'rgba(9,9,14,0.14)'); }
+      if (wall(map, x - 1, y)) R(x * T, y * T, 2, T, 'rgba(9,9,14,0.2)');
+      if (wall(map, x + 1, y)) R(x * T + T - 2, y * T, 2, T, 'rgba(9,9,14,0.2)');
+    }
     rugs(R);
+    moonShaft(R);
     /* 3. wall faces: a wall over a floor shows its paper, 24 px tall */
     for (y = 0; y < H; y++) for (x = 0; x < W; x++) {
       if (!wall(map, x, y) || wall(map, x, y + 1)) continue;
@@ -116,8 +122,11 @@
       R(X, by, T, 4, k > 0.5 ? pal[1] : pal[0]);
       R(X, by + 3, T, 1, pal[2]);
       var j = ((y * 4 + i) * 5) % 16;
-      if (((x + i + y) % 3) === 0) R(X + j, by, 1, 3, pal[2]);
+      if (((x + i + y) % 3) === 0) { R(X + j, by, 1, 3, pal[2]); R(X + j + 1, by, 1, 3, 'rgba(255,225,190,0.08)'); }
+      if (hash(x * 5 + i, y * 3 + 1) > 0.45) R(X + ((k * 977) | 0) % 9 + 1, by + 1, 5, 1, 'rgba(9,9,14,0.16)');   /* grain */
+      if (hash(x * 3 + i, y * 5 + 2) > 0.6) R(X + ((k * 331) | 0) % 8 + 2, by + 2, 4, 1, 'rgba(255,225,190,0.07)');
     }
+    if (hash(x * 13 + 7, y * 11) > 0.93) { R(X + 6, Y + 5, 3, 2, pal[2]); R(X + 7, Y + 5, 1, 1, pal[1]); }          /* a knot */
   }
 
   function rugs(R) {
@@ -134,7 +143,13 @@
     R(x + 3, y + 2, w - 6, 1, trim); R(x + 3, y + h - 3, w - 6, 1, trim);
     R(x + 2, y + 3, 1, h - 6, trim); R(x + w - 3, y + 3, 1, h - 6, trim);
     for (var i = x + 2; i < x + w - 2; i += 4) { R(i, y - 1, 1, 1, trim); R(i, y + h, 1, 1, trim); }
-    R(x, y + h, w, 1, 'rgba(0,0,0,0.25)');
+    for (var wy = y + 4; wy < y + h - 4; wy++) for (var wx = x + 4 + (wy & 1) * 2; wx < x + w - 4; wx += 4) R(wx, wy, 1, 1, (wy & 2) ? 'rgba(255,255,255,0.07)' : 'rgba(9,9,14,0.14)');   /* the weave */
+    if (h >= 20 && w >= 40) {                                                    /* a diamond medallion */
+      var mx = x + (w >> 1), my = y + (h >> 1);
+      for (var dy = -6; dy <= 6; dy++) { var dw = 6 - Math.abs(dy); R(mx - dw, my + dy, 1, 1, trim); R(mx + dw, my + dy, 1, 1, trim); }
+      R(mx - 1, my, 3, 1, trim); R(mx, my - 1, 1, 3, base);
+    }
+    R(x, y + h, w, 1, 'rgba(9,9,14,0.45)'); R(x + 1, y + h + 1, w - 2, 1, 'rgba(9,9,14,0.2)');
   }
 
   function face(R, x, y, p, tall) {
@@ -167,8 +182,21 @@
     }
   }
 
+  /* the window's moonlight on the floorboards: a cool-lilac shaft, two panes either side of the mullion, stepped, slanting down-left */
+  function moonShaft(R) {
+    for (var y = 32; y < 96; y++) {
+      var sh = (y - 32) >> 1, a = y < 48 ? 0.15 : y < 62 ? 0.11 : y < 76 ? 0.075 : 0.045;
+      for (var pane = 0; pane < 2; pane++) {
+        var x0 = (pane ? 81 : 67) - sh, x1 = (pane ? 93 : 79) - sh;
+        R(x0, y, x1 - x0, 1, 'rgba(184,146,255,' + a + ')');
+        R(x0 + 1, y, x1 - x0 - 2, 1, 'rgba(184,146,255,' + (a * 0.55) + ')');                  /* a brighter core */
+        if ((y & 1) === 0) R(x0 - 1, y, 1, 1, 'rgba(184,146,255,' + (a * 0.6) + ')');          /* a dithered edge */
+      }
+    }
+  }
+
   /* ── furniture (all on '+' cells; px are world units) ───────────── */
-  function shadow(R, x, y, w) { R(x + 1, y, w - 2, 2, 'rgba(0,0,0,0.3)'); }
+  function shadow(R, x, y, w) { R(x, y, w, 1, 'rgba(9,9,14,0.6)'); R(x + 1, y + 1, w - 2, 2, 'rgba(9,9,14,0.42)'); R(x + 3, y + 3, w - 6, 2, 'rgba(9,9,14,0.2)'); }
   function furniture(R) {
     var i;
     /* YOUR ROOM. the bed, head to the wall */
@@ -178,24 +206,37 @@
     R(18, 30, 28, 9, '#D8D4C8'); R(20, 31, 11, 6, '#F0ECE0'); R(33, 31, 11, 6, '#F0ECE0');  /* pillows */
     R(18, 39, 28, 22, '#3A5A9A'); R(18, 39, 28, 2, '#5A7ABA');                /* the quilt */
     for (i = 0; i < 4; i++) R(18, 44 + i * 4, 28, 1, '#2E4A80');
+    R(20, 42, 8, 1, '#7A9ADA'); R(32, 46, 10, 1, '#7A9ADA'); R(22, 51, 12, 1, '#6A8ADA'); R(36, 55, 8, 1, '#6A8ADA');   /* folds catch the moon */
+    R(18, 58, 28, 3, '#2E4A80'); R(18, 60, 28, 1, '#09090E'); R(30, 39, 1, 21, '#2E4A80');
+    R(21, 33, 8, 1, '#C8C4B8'); R(35, 33, 7, 1, '#C8C4B8'); R(18, 38, 28, 1, '#A8A498');   /* pillow dents, the turned-down sheet */
+    R(19, 64, 4, 2, '#475A73'); R(24, 65, 4, 2, '#353B5D'); R(19, 66, 9, 1, 'rgba(9,9,14,0.5)');       /* slippers */
     /* the bedside table (its lamp's light is a prop) */
     shadow(R, 49, 47, 14);
     R(49, 34, 14, 13, '#5A3E2A'); R(49, 34, 14, 2, '#7A5A3E'); R(54, 40, 4, 1, '#C8A050');
     R(52, 24, 8, 6, '#E8C890'); R(51, 24, 10, 1, '#C8A070'); R(55, 30, 2, 4, '#3A2A20');
-    /* the window: the street, one lit square across the road */
-    R(65, 10, 30, 20, '#2A2028'); R(67, 12, 26, 15, '#141A30');
+    /* the window: the street at night, a crescent moon, a few stars, curtains */
+    R(65, 10, 30, 20, '#2A2028'); R(67, 12, 26, 15, '#141A30'); R(67, 12, 26, 3, '#1A1C3A'); R(67, 15, 26, 2, '#171C36');
     R(67, 21, 26, 6, '#1E2438'); R(70, 17, 5, 10, '#22283C'); R(79, 15, 7, 12, '#20263A');
-    R(81, 17, 2, 2, '#FFD890'); R(84, 13, 3, 3, '#B892FF'); R(84, 15, 1, 1, '#8E6BD6');
-    R(79, 12, 2, 15, '#2A2028'); R(67, 19, 26, 1, '#2A2028'); R(64, 29, 32, 2, '#6A5A4A');
+    R(71, 18, 1, 1, '#FFD890'); R(81, 17, 2, 2, '#FFD890'); R(83, 20, 1, 1, '#B8A070');
+    R(86, 14, 1, 1, '#8E6BD6'); R(87, 13, 2, 1, '#B892FF'); R(87, 14, 1, 1, '#B892FF'); R(86, 15, 1, 3, '#8E6BD6'); R(87, 15, 2, 1, '#B892FF'); R(87, 16, 1, 1, '#B892FF');
+    R(87, 18, 2, 1, '#8E6BD6'); R(88, 13, 1, 1, '#F7EBF9'); R(90, 15, 1, 1, '#2A2A48');
+    R(69, 13, 1, 1, '#E8E4F4'); R(73, 14, 1, 1, '#8C86A8'); R(76, 13, 1, 1, '#E8E4F4'); R(83, 13, 1, 1, '#B892FF'); R(91, 17, 1, 1, '#E8E4F4'); R(68, 16, 1, 1, '#8C86A8');
+    R(79, 12, 2, 15, '#2A2028'); R(67, 19, 26, 1, '#2A2028'); R(64, 29, 32, 2, '#6A5A4A'); R(64, 29, 32, 1, '#8A7A66');
+    R(67, 12, 3, 16, '#2F2A4B'); R(67, 12, 1, 16, '#4F3B68'); R(90, 12, 3, 16, '#2F2A4B'); R(92, 12, 1, 16, '#09090E');
+    R(66, 29, 28, 1, 'rgba(184,146,255,0.45)');                                     /* moonlight on the sill */
     /* the desk under the console */
     shadow(R, 96, 47, 32);
     R(96, 33, 32, 8, '#6A4A30'); R(96, 33, 32, 2, '#8A6440'); R(97, 41, 3, 6, '#4A3020'); R(124, 41, 3, 6, '#4A3020');
     R(101, 41, 16, 4, '#5A3E28'); R(108, 42, 2, 1, '#C8A050');
     R(102, 35, 6, 3, '#2A2A30');                                               /* a pad, a cable */
+    R(99, 29, 4, 4, '#C8C0A8'); R(99, 29, 4, 1, '#F0ECE0'); R(103, 30, 1, 2, '#C8C0A8');   /* a mug */
+    R(105, 30, 7, 3, '#3A5A9A'); R(105, 30, 7, 1, '#5A7ABA'); R(106, 27, 6, 3, '#7A3A3A'); R(106, 27, 6, 1, '#9A5A5A');   /* books */
+    R(123, 31, 2, 2, '#B892FF'); R(122, 35, 5, 1, '#09090E'); R(110, 36, 8, 1, '#3A2A20'); R(110, 37, 5, 1, '#5A3E28');  /* a lilac note, pencils, a cable */
     /* the wardrobe */
     shadow(R, 144, 47, 16);
     R(144, 8, 16, 39, '#4A3020'); R(145, 9, 14, 37, '#6A4A30'); R(151, 9, 2, 37, '#3A2418');
     R(149, 24, 1, 4, '#C8A050'); R(154, 24, 1, 4, '#C8A050'); R(144, 8, 16, 2, '#8A6440');
+    R(146, 12, 5, 10, '#5A3E28'); R(153, 12, 5, 10, '#5A3E28'); R(146, 28, 5, 14, '#5A3E28'); R(153, 28, 5, 14, '#5A3E28'); R(144, 8, 1, 39, '#8A6440');
 
     /* THE STUDY. books to the ceiling */
     shadow(R, 176, 47, 32);
@@ -301,16 +342,98 @@
     var ts = NEU.engine && NEU.engine.tilesets && NEU.engine.tilesets().home;
     return (ts && ts.solid) || '#';
   }
+  /* the yard: the night garden every walkable cell outside your room becomes. Home ramp 0-5, woods teal for the grass, lilac sparingly. */
+  var G0 = '#09090E', G1 = '#191928', G2 = '#262643', G3 = '#353B5D', G4 = '#475A73', G5 = '#5C7B88';
+  var HEDGE = '#162433', HEDGE_HI = '#1F3547', GRASS = '#1E4142', GRASS_HI = '#2A5C4D', LAWN = '#12222A', LAWN2 = '#16292F';
+  var LANT = '#F3D2A8', LILAC = '#B892FF', LILAC_RIM = '#8E6BD6', LILAC_GL = '#F7EBF9';
+  var INK = 'rgba(9,9,14,0.4)', INK2 = 'rgba(9,9,14,0.2)';
+  /* a doorway column (the gap in a double wall) gets the cobbled path */
+  function pathCell(x, y) { return (x === 5 && y >= 7 && y <= 11) || ((x === 12 || x === 16 || x === 28) && (y === 7 || y === 8 || y === 12 || y === 13)) || (x === 12 && y === 11) || (x === 16 && y === 9) || (x === 28 && y === 9); }
+  function flags(R, X, Y, x, y, c0, c1, hi) {
+    var r, c, sx, sw, sx0, k, col;
+    R(X, Y, T, T, G1);
+    for (r = 0; r < 2; r++) for (c = -1; c < 2; c++) {
+      sx = X + c * 8 + (((x + y + r) & 1) ? 4 : 0); sx0 = Math.max(sx, X); sw = Math.min(sx + 7, X + T) - sx0;
+      if (sw <= 0) continue;
+      k = hash(x * 5 + c + r * 3, y * 7 + r);
+      col = k > 0.5 ? c1 : c0;
+      R(sx0, Y + r * 8, sw, 7, col);
+      if (k > 0.3) R(sx0, Y + r * 8, sw, 1, hi);
+      if (k < 0.2 && sw > 4) R(sx0 + 2, Y + r * 8 + 3, 2, 1, G1);       /* a crack */
+    }
+  }
+  function tuft(R, tx, ty) { R(tx, ty, 1, 3, GRASS); R(tx + 1, ty - 1, 1, 4, GRASS); R(tx + 2, ty, 1, 3, GRASS); R(tx + 1, ty - 1, 1, 1, GRASS_HI); R(tx + 2, ty, 1, 1, GRASS_HI); }
+  function bloom(R, bx, by) {
+    R(bx, by, 1, 4, GRASS); R(bx + 1, by + 2, 2, 1, GRASS);
+    R(bx - 1, by - 1, 3, 1, LILAC); R(bx, by - 2, 1, 3, LILAC); R(bx, by - 1, 1, 1, LILAC_GL); R(bx - 1, by, 1, 1, LILAC_RIM);
+  }
+  function yardCell(R, map, solid, x, y, H) {
+    var X = x * T, Y = y * T, kind = areaAt(x, y)[4], ch = map[y].charAt(x), k = hash(x, y), i;
+    var sky = function (dx, dy) { return y + dy < 0 || y + dy >= H || nightCell(map, solid, x + dx, y + dy) === 'sky'; };
+    var hedge = function (dx, dy) { var c = map[y + dy] && map[y + dy].charAt(x + dx); return !!c && c !== '#' && solid.indexOf(c) >= 0; };
+    if (solid.indexOf(ch) >= 0 && ch !== '#') {                                    /* furniture, outside your room: a clipped hedge block */
+      R(X, Y, T, T, HEDGE);
+      for (i = 0; i < 7; i++) R(X + ((hash(x * 9 + i, y) * 12) | 0), Y + 2 + ((hash(x, y * 9 + i) * 11) | 0), 4, 2, HEDGE_HI);
+      for (i = 0; i < 4; i++) R(X + ((hash(x * 5 + i, y + 3) * 13) | 0), Y + 3 + ((hash(x + 4, y * 5 + i) * 10) | 0), 2, 1, G0);
+      R(X, Y + T - 2, T, 2, G1);
+      if (!hedge(0, -1)) { R(X, Y, T, 2, HEDGE_HI); for (i = 0; i < T; i++) if (hash(x * 16 + i, y) > 0.35) R(X + i, Y, 1, 1, G4); }
+      if (!hedge(-1, 0)) R(X, Y, 1, T, G1);
+      if (!hedge(1, 0)) R(X + T - 1, Y, 1, T, G1);
+      return;
+    }
+    if (pathCell(x, y)) flags(R, X, Y, x, y, G3, G4, G5);                          /* the cobbled path: lighter, stepped */
+    else if (kind === 'honey' || kind === 'checker') flags(R, X, Y, x, y, G2, G3, G4);
+    else if (kind === 'concrete') {
+      R(X, Y, T, T, G1);
+      for (i = 0; i < 9; i++) R(X + ((hash(x * 7 + i, y) * 15) | 0), Y + ((hash(x, y * 7 + i) * 15) | 0), 1 + (i & 1), 1, i % 3 ? G2 : G3);
+    } else {
+      R(X, Y, T, T, k > 0.5 ? LAWN : LAWN2);
+      for (i = 0; i < 5; i++) R(X + ((hash(x * 3 + i, y + 8) * 14) | 0), Y + 2 + ((hash(x + 8, y * 3 + i) * 11) | 0), 1, 2, i & 1 ? GRASS : LAWN2);
+    }
+    if (!pathCell(x, y)) {
+      if (k > 0.74) tuft(R, X + 2 + ((k * 977) | 0) % 11, Y + 6 + ((k * 331) | 0) % 6);
+      if (hash(x * 3.1, y * 7.7) > 0.945) bloom(R, X + 3 + ((k * 563) | 0) % 9, Y + 6 + ((k * 211) | 0) % 5);
+    }
+    if (sky(0, -1) && !pathCell(x, y)) {                                              /* the hedge that edges the garden, facing the sky */
+      R(X, Y, T, 6, HEDGE); R(X, Y + 1, T, 1, HEDGE_HI);
+      for (i = 0; i < 3; i++) R(X + 1 + i * 5 + ((hash(x + i, y) * 3) | 0), Y + 2, 3, 2, HEDGE_HI);
+      for (i = 0; i < T; i++) if (hash(x * 16 + i, y + 5) > 0.3) R(X + i, Y, 1, 1, G4);   /* moonlit rim */
+      R(X, Y + 5, T, 1, G1); R(X, Y + 6, T, 2, INK); R(X, Y + 8, T, 1, INK2);
+    }
+    if (sky(0, 1)) { R(X, Y + T - 3, T, 1, G3); R(X, Y + T - 2, T, 1, G2); R(X, Y + T - 1, T, 1, G1); }   /* the terrace lip */
+    if (sky(-1, 0)) { R(X, Y, 1, T, G1); R(X + 1, Y, 1, T, G2); }
+    if (sky(1, 0)) { R(X + T - 1, Y, 1, T, G1); R(X + T - 2, Y, 1, T, G2); }
+  }
   function nightOutside(R, W, H, map) {
-    var g = R.g, solid = homeSolid(), bed: any = AREA[0], bx = (bed[2] + 1) * T, by = bed[3] * T + T / 2, x, y;
+    var g = R.g, solid = homeSolid(), bed: any = AREA[0], bx = (bed[2] + 1) * T, by = bed[3] * T + T / 2, x, y, i;
     g.clearRect(bx, 0, W * T - bx, H * T);
     g.clearRect(0, by, bx, H * T - by);
     for (y = 0; y < H; y++) for (x = 0; x < W; x++) {
       if (nightCell(map, solid, x, y) !== 'ground') continue;
       var y0 = Math.max(y * T, x * T < bx ? by : 0);
-      R(x * T, y0, T, y * T + T - y0, GROUND);
-      if (y > 0 && nightCell(map, solid, x, y - 1) === 'sky') R(x * T, y0, T, 1, GROUND_LIP);   /* a lit lip where the ground meets the sky */
+      g.save(); g.beginPath(); g.rect(x * T, y0, T, y * T + T - y0); g.clip();     /* the doorway's top half belongs to your room's wall */
+      yardCell(R, map, solid, x, y, H);
+      g.restore();
     }
+    /* contact shadows under the hedge blocks */
+    for (y = 0; y < H - 1; y++) for (x = 0; x < W; x++) {
+      var c = map[y].charAt(x), d = map[y + 1].charAt(x);
+      if (nightCell(map, solid, x, y) === 'ground' && c !== '#' && solid.indexOf(c) >= 0 && nightCell(map, solid, x, y + 1) === 'ground' && !(solid.indexOf(d) >= 0))
+        { R(x * T, y * T + T, T, 2, INK); R(x * T + 1, y * T + T + 2, T - 2, 2, INK2); }
+    }
+    /* the porch lantern beside the doorway, and a lilac pot on the other side */
+    var lx = 99, ly = 141, bxx, byy, dd;
+    for (byy = ly - 44; byy < ly + 44; byy += 2) for (bxx = lx - 44; bxx < lx + 44; bxx += 2) {
+      dd = Math.sqrt((bxx - lx) * (bxx - lx) + ((byy - ly) * 1.25) * ((byy - ly) * 1.25));
+      if (dd >= 44 || nightCell(map, solid, bxx >> 4, byy >> 4) !== 'ground') continue;
+      R(bxx, byy, 2, 2, 'rgba(243,210,168,' + (dd < 10 ? 0.4 : dd < 20 ? 0.26 : dd < 32 ? 0.15 : 0.07) + ')');
+    }
+    R(96, 159, 8, 2, INK); R(97, 157, 6, 2, G1); R(99, 145, 2, 12, G2); R(99, 145, 1, 12, G3);
+    R(96, 137, 8, 1, G4); R(97, 136, 6, 1, G3); R(96, 138, 1, 7, G2); R(103, 138, 1, 7, G2); R(96, 145, 8, 1, G3);
+    R(97, 138, 6, 7, LANT); R(98, 139, 4, 4, LILAC_GL); R(97, 138, 6, 1, 'rgba(255,255,255,0.35)');
+    R(64, 158, 12, 2, INK); R(65, 150, 9, 7, G3); R(64, 150, 11, 1, G4); R(65, 156, 9, 1, G0);
+    R(68, 142, 2, 8, GRASS); R(66, 144, 2, 4, GRASS_HI); R(71, 145, 2, 4, GRASS_HI); R(65, 142, 3, 2, GRASS); R(71, 141, 3, 2, GRASS);
+    R(66, 140, 2, 2, LILAC); R(72, 139, 2, 2, LILAC); R(69, 139, 2, 2, LILAC); R(69, 139, 1, 1, LILAC_GL); R(66, 141, 1, 1, LILAC_RIM);
     /* your room's south wall, whole again where the hall's face reached up into it */
     R(0, 7 * T, 5 * T, 8, CAP); R(6 * T, 7 * T, 5 * T, 8, CAP);
     R(0, 7 * T, 1, 8, CAP); R(5 * T - 1, 7 * T, 1, 8, CAP_HI); R(6 * T, 7 * T, 1, 8, CAP_HI);
