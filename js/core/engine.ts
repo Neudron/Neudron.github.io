@@ -1270,7 +1270,7 @@
       camLeadX = keepCam.lx; camLeadY = keepCam.ly; camClamp();
     } else camSnap();
     var L = look();
-    if (L) L.weatherReset(L.zone(room.tileset).weather, room);
+    if (L) L.weatherReset(room.weather !== undefined ? room.weather : L.zone(room.tileset).weather, room);
     /* A room change must not carry the old room's dialogue. */
     if (NEU.talk && NEU.talk.close) NEU.talk.close();
     if (room.onEnter) { engLog('room.hook', 'onEnter ' + room.id); room.onEnter(API); }

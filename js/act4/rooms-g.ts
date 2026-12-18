@@ -1,40 +1,14 @@
 /* rooms-g.js — the prize rooms, and what is behind the last one.
    ───────────────────────────────────────────────────────────────────
-   Zone G is nine small rooms off one corridor, one per rank. Zone H is
-   what happens after the vending machine.
+   Zone G is one room (g_hall) with nine stages, one per rank. Zone H is
+   what happens after the vending machine: h1_storm, h2_machine, h3_trip.
 
-   The rooms are DATA. What they look like — the corridor's prosceniums,
-   each prize's set, the storm landing, the machine hall, the trip — is
-   js/act4/look-prize.js (kinds prizefloor / prizeprop / prizenpc, all
-   pre-rendered once and blitted). Every room here carries ONE
-   prizefloor entity first; it paints that room's floors and walls.
+   LAYOUT: g_hall is a 49x36 TV-studio backstage (west host foyer +
+   3x3 velvet stage bays); h1_storm (21x13), h2_machine (31x19) and
+   h3_trip (22x12) are the three storm rooms. The look is look-prize.js.
 
-   WHY NINE SMALL ROOMS AND NOT ONE BIG REWARD:
-
-   1. EVERY RANK OPENS A DOOR. D- opens one. S+ opens nine. A run that
-      earns nothing is a run you resent; a run that earns less is a run
-      you want to improve on. That difference is the whole reason to
-      re-take the quiz.
-
-   2. THEY ARE DELIBERATELY SMALL. One joke, one object, one line each.
-      A prize room that takes five minutes to explore is a chore
-      wearing a reward's clothes. Each is still a PLACE: its own floor,
-      its own light, the prize as the one thing the set points at.
-
-   3. THE CORRIDOR SHOWS YOU THE DOORS YOU DID NOT EARN. Locked, named,
-      right there. An earned door's arch is lit in its rank's colour and
-      its star on the carpet is gold; an unearned one is dark, roped
-      off, and says what it waits for when you walk into it. Being told
-      what you missed is the point; hiding it would make a bad score
-      feel like a bug.
-
-   EXITS ARE WALKED INTO (engine.js walkExits). Every exit here sits in
-   a wall — the corridor's doors in its north wall, each prize room's
-   curtain in its south wall, the stairs in a west wall, the storm door
-   in the cliff — never on open floor, so crossing a room cannot fire
-   one by accident. The spawn on the far side is one tile inside,
-   facing away from the door it came through. Every exit carries a
-   `style` for js/core/engine-doors.js.
+   Exits are walked into (engine.js walkExits); each carries a `style`
+   for js/core/engine-doors.js.
 
    THE VENDING MACHINE:
    You have no money and the game never pretends otherwise. The verb is
@@ -49,41 +23,28 @@
   if (!NEU.engine || !NEU.engine.register) return;
   var E = NEU.engine;
 
-  /* 'o' is furniture: solid, painted as floor under the prop that
-     stands on it. 'v' is the storm's void: the sky under the landing. */
-  E.tileset('prize', {
-    /* Texture from the real Deltarune atlases, PALETTE from this site.
-       `colours` stays as the fallback and MUST NOT be deleted. It is what
-       let every room ship before the art existed, and it is what renders if
-       a sheet 404s (and under a harness with no canvas, it is the room). */
-    src: 'img/act4/tiles/prize.png',
-    rects: { '#': [0, 0], '|': [16, 0], '.': [32, 0], ',': [48, 0], '=': [64, 0], '_': [80, 0], '+': [96, 0] },
-    solid: '#|+o',
-    colours: { '#': '#14121C', '|': '#221E2E', '.': '#1A1724',
-               ',': '#241F33', '=': '#2E2740', '_': '#3A2140', '+': '#4A3255', 'o': '#1A1724' }
-  });
-  E.tileset('storm', {
-    src: 'img/act4/tiles/storm.png',
-    rects: { '#': [0, 0], '|': [16, 0], '.': [32, 0], ',': [48, 0], '=': [64, 0], '_': [80, 0], '+': [96, 0] },
-    solid: '#|+ov',
-    colours: { '#': '#0A0C18', '|': '#141A30', '.': '#101426',
-               ',': '#1A2140', '=': '#222A4A', '_': '#2E3A66', '+': '#3E4E82', 'o': '#101426', 'v': '#04050C', 'w': '#0A1428' }
-  });
-
   function say(c, l, w?) { c.say(l, w || 'narr'); }
   function P(v, x, y, more?) {
     var e = { t: 'prizeprop', v: v, x: x, y: y };
     for (var k in more || {}) e[k] = more[k];
     return e;
   }
-  function rows(a) { return a.join('\n'); }
+
+  E.tileset('prize', {
+    src: 'img/act4/tiles/prize.png',
+    rects: { '#': [0, 0], '.': [16, 0], ',': [32, 0], 'g': [48, 0], 'p': [64, 0], 's': [80, 0], 'v': [96, 0] },
+    solid: '#',
+    colours: { '#': '#140D1B', '.': '#26142A', ',': '#8C1B2D', 'g': '#4B584A', 'p': '#171828', 's': '#2B3532', 'v': '#254231' }
+  });
+  E.tileset('storm', {
+    src: 'img/act4/tiles/storm.png',
+    rects: { '#': [0, 0], '.': [16, 0], ',': [32, 0], 'w': [48, 0], 't': [64, 0], 'm': [80, 0], 'g': [96, 0] },
+    solid: '#',
+    colours: { '#': '#0C0E15', '.': '#171C22', ',': '#272C34', 'w': '#0D1728', 't': '#22282B', 'm': '#1C1428', 'g': '#2A1A36' }
+  });
 
   var RANKS = ['Z', 'C–', 'C', 'B–', 'B', 'A–', 'A', 'S', 'T'];
 
-  /* ══ G0 — the corridor of doors ══════════════════════════════════
-     32 x 11. The doors are IN the north wall (row 2): you go through
-     one by walking up into it, never by walking past it. Rows 3-7 are
-     the stage; rows 8-10 are the audience pit (solid, painted). */
   /* Nine prize rooms. Each is one gag and one line, because a small
      reward delivered instantly beats a big one you have to work for
      after already working for it. [rank, the thing, the line]. */
@@ -108,107 +69,44 @@
      'the best room is empty. that is either a joke or the point.']
   ];
 
-  /* Each prize's set. `tiles` puts the prize where the set points at it
-     (furniture 'o' under anything you cannot walk through); `at` is the
-     prize itself; `props` the dressing. The exit is always the curtain
-     in the middle of the south wall and `default` one tile above it. */
+  /* Each prize's set: only the logic-bearing props survive.
+     Stage 0 (Z) sits in North Bay 0 (x=16..22, y=3..10). */
   var SETS = [
-    { /* Z — a strip-lit office at five past five */
-      tiles: ['###########', '###########', '#.........#', '#...ooo...#', '#.........#',
-              '#.........#', '#.........#', '###########'],
-      at: [5, 3],
-      props: [P('ftable', 5, 3), P('cooler', 8, 2, { solid: true }), P('chairs', 3, 2, { solid: true }),
-              P('bin', 9, 6, { solid: true, lines: ['a bin full of certificates.', 'all of them start with the same letter.'] }),
-              P('pen', 3, 5, { lines: ['a pen on a string. the string goes into the wall.'], run: rankCheat })] },
-    { /* C– — a gallery, one exhibit, which is the wall */
-      tiles: ['#############', '#############', '#...........#', '#...........#', '#...........#',
-              '#...........#', '#...........#', '#############'],
-      at: [6, 3],
-      props: [P('stanchion', 4, 3, { solid: true }), P('stanchion', 8, 3, { solid: true }),
-              P('bench', 10, 5, { solid: true }), P('stool', 1, 6, { solid: true })] },
-    { /* C — the break room */
-      tiles: ['###########', '###########', '#.........#', '#.........#', '#.........#',
-              '#.........#', '#.........#', '###########'],
-      at: [5, 2],
-      props: [P('plant', 2, 2), P('cafe', 8, 4, { solid: true }), P('stool2', 9, 4), P('stool2', 7, 4)] },
-    { /* B– — the aquarium with no water in it */
-      tiles: ['#############', '#############', '#...ooo.....#', '#...........#', '#...........#',
-              '#...........#', '#...........#', '#############'],
-      at: [5, 2],
-      props: [P('net', 9, 2), P('armchair', 2, 4, { solid: true }), P('kelp', 11, 2), P('kelp', 1, 6)] },
-    { /* B — a bedsit with a poster of a better room */
-      tiles: ['#############', '#############', '#...........#', '#...........#', '#...........#',
-              '#...........#', '#...........#', '#############'],
-      at: [6, 1],
-      props: [P('bulb', 6, 3), P('bucket', 3, 4), P('cratetable', 9, 4, { solid: true }), P('mattress', 2, 6)] },
-    { /* A– — a recital for one */
-      tiles: ['#############', '#############', '#...........#', '#....ooo....#', '#...........#',
-              '#...........#', '#.o.o...o.o.#', '#...........#', '#############'],
-      at: [6, 3],
-      props: [P('pbench', 6, 4), P('stand', 9, 3, { solid: true }), P('bouquet', 3, 3),
-              P('seat', 2, 6), P('seat', 4, 6), P('seat', 8, 6), P('seat', 10, 6)] },
-    { /* A — the library of one book */
-      tiles: ['#############', '#############', '#...........#', '#...........#', '#....ooo....#',
-              '#...........#', '#...........#', '#...........#', '#############'],
-      at: [6, 4],
-      props: [P('readlamp', 3, 6, { solid: true }), P('armchair', 2, 6, { solid: true }), P('lectern', 10, 6, { solid: true }),
-              P('globe', 10, 3, { solid: true }), P('bookpile', 2, 3)] },
-    { /* S — a grand hall built for a very small door */
-      tiles: ['#############', '#############', '#...........#', '#...........#', '#...........#',
-              '#...........#', '#...........#', '#...........#', '#############'],
-      at: [6, 1],
-      props: [P('topiary', 3, 2, { solid: true }), P('topiary', 9, 2, { solid: true }),
-              P('magnifier', 8, 3), P('urn', 1, 7, { solid: true }), P('urn', 11, 7, { solid: true })] },
-    { /* T — the best room: marble, a skylight, an empty plinth, stairs */
-      tiles: ['###############', '###############', '#.............#', '#.............#', '#.............#',
-              '#.............#', '#.............#', '#.............#', '#.............#', '###############'],
-      at: [7, 5],
-      props: [P('column', 2, 2, { solid: true }), P('column', 12, 2, { solid: true }),
-              P('column', 2, 8, { solid: true }), P('column', 12, 8, { solid: true })] }
+    { tiles: '',
+      props: [P('bin', 17, 5, { solid: true, lines: ['a bin full of certificates.', 'all of them start with the same letter.'] }),
+              P('pen', 21, 5, { lines: ['a pen on a string. the string goes into the wall.'], run: rankCheat })] },
+    { tiles: '', props: [] },
+    { tiles: '', props: [] },
+    { tiles: '', props: [] },
+    { tiles: '', props: [] },
+    { tiles: '', props: [] },
+    { tiles: '', props: [] },
+    { tiles: '', props: [] },
+    { tiles: '', props: [] }
   ];
-  /* ══ THE BACKSTAGE — one room, nine stages (g_hall) ═══════════════
-     Rebuilt from zero (t3/tenna-rank-gated-rooms). The corridor and the
-     nine prize rooms are ONE physical room now: a hall, a wall with nine
-     openings, and three rows of stages behind it. No door between areas —
-     walking is walking. Rank gate, minimal and backwards compatible:
-       · a stage's set and prize carry `rank: '<R>'`. The engine hides a
-         ranked entity unless the save holds that rank or better (the
-         rank:* flags are cumulative and old saves keep them), so an
-         unearned stage's prize and set are not drawn, not solid and not
-         promptable — even if an old alias drops you inside.
-       · the rope carries `unrank: '<R>'`: visible while the rank is shut,
-         gone the moment it opens. The lock is visible because the prize
-         is not.
-       · the old ids g0_hall / g_0..g_8 stay as aliases into g_hall with
-         their old spawns, so links and saves land where they used to.
-       · no new save key, no new rank names, no change to scoring.
-     ══ ================================================================= */
-  var W = 47, H = 39;
-  var STAGE_X = [1, 17, 33], STAGE_Y = [12, 21, 30];
-  function stageAt(n: number) { return { x: STAGE_X[n % 3], y: STAGE_Y[(n / 3) | 0] }; }
-
-  /* The one tile grid: perimeter walls, the arch wall with three openings
-     to the hall, the hall carpet, open floor everywhere else. The stages
-     are floor zones, not separate rooms — that is the whole point. */
-  var HALL_TILES: string[] = (function () {
-    var t: string[] = [], x, y, ch, arch: any = {};
-    for (x = 0; x < 3; x++) { arch[STAGE_X[x] + 5] = 1; arch[STAGE_X[x] + 6] = 1; }
-    for (y = 0; y < H; y++) {
-      ch = '';
-      for (x = 0; x < W; x++) {
-        if (x === 0 || x === W - 1 || y < 3 || y === H - 1) { ch += '#'; continue; }
-        if (y === 11 && !arch[x]) { ch += '#'; continue; }
-        if (y >= 3 && y <= 10 && (y === 5 || y === 6)) { ch += ','; continue; }
-        ch += '.';
-      }
-      t.push(ch);
-    }
-    return t;
-  })();
+  /* ══ THE BACKSTAGE — Tenna's TV-World Studio Complex (g_hall, 68x32) ═
+     West Host Green Room (x=2..13, y=12..19) + Abandoned Service Alcove
+     (x=2..11, y=22..28) -> Signature CRT-Monitor Promenade Corridor
+     (x=14..52, y=13..19) flanked by 8 escalating backstage stages (Z..S)
+     -> East Rank-T Sanctum behind the colossal dark-cobalt CRT monoliths
+     (x=54..65, y=9..23) and the staircase down to h1_storm. */
+  var STAGE_AT: any[] = [
+    { prize: [19, 5],  ropes: [[18, 12], [19, 12], [20, 12]], plaque: [17, 13], spawn: [19, 9] },   /* 0: Z  (Plum Curtain Studio) */
+    { prize: [19, 26], ropes: [[18, 20], [19, 20], [20, 20]], plaque: [17, 19], spawn: [19, 23] },  /* 1: C- (Wavy Static Booth) */
+    { prize: [28, 5],  ropes: [[27, 12], [28, 12], [29, 12]], plaque: [26, 13], spawn: [28, 9] },   /* 2: C  (Static & Buzzer Set) */
+    { prize: [28, 26], ropes: [[27, 20], [28, 20], [29, 20]], plaque: [26, 19], spawn: [28, 23] },  /* 3: B- (Plum Curtain Stage) */
+    { prize: [37, 5],  ropes: [[36, 12], [37, 12], [38, 12]], plaque: [35, 13], spawn: [37, 9] },   /* 4: B  (VIP Green Room Lounge) */
+    { prize: [37, 26], ropes: [[36, 20], [37, 20], [38, 20]], plaque: [35, 19], spawn: [37, 23] },  /* 5: A- (VIP Green Room Recital) */
+    { prize: [46, 5],  ropes: [[45, 12], [46, 12], [47, 12]], plaque: [44, 13], spawn: [46, 9] },   /* 6: A  (Abandoned Poster Room) */
+    { prize: [46, 26], ropes: [[45, 20], [46, 20], [47, 20]], plaque: [44, 19], spawn: [46, 23] },  /* 7: S  (Abandoned Vault Room) */
+    { prize: [60, 16], ropes: [[52, 15], [52, 16], [52, 17]], plaque: [51, 14], spawn: [57, 16] }   /* 8: T  (Giant Cobalt CRT Sanctum) */
+  ];
+  var HALL_AT: any = { spawn: [6, 16], save: [4, 14], podium: [7, 14], stairs: [64, 16], hatch: [4, 25] };
 
   var stagePlaque = function (n: number, x: number, y: number) {
     var r = RANKS[n];
-    return P('podium', x, y, {
+    return P('plaque', x, y, {
+      k: n,
       lines: ['RANK ' + r + ' — ' + PRIZES[n][1], 'need ' + r + ' or better for this stage.'],
       run: function (c) {
         var open = !!(NEU.ranks && NEU.ranks.has(r));
@@ -220,17 +118,53 @@
 
   E.register('g_hall', {
     tileset: 'prize',
-    tiles: HALL_TILES.join('\n'),
+    tiles: [
+      /*0         1         2         3         4         5         6      */
+      /*01234567890123456789012345678901234567890123456789012345678901234567*/
+      '####################################################################', /* 00 */
+      '####################################################################', /* 01 */
+      '####################################################################', /* 02 */
+      '################ppppppp##ppppppp##ggggggg##sssssss##################', /* 03 */
+      '################ppppppp##ppppppp##ggggggg##sssssss##################', /* 04 */
+      '################ppppppp##ppppppp##ggggggg##sssssss##################', /* 05 */
+      '################ppppppp##ppppppp##ggggggg##sssssss##################', /* 06 */
+      '################ppppppp##ppppppp##ggggggg##sssssss##################', /* 07 */
+      '################ppppppp##ppppppp##ggggggg##sssssss##################', /* 08 */
+      '################ppppppp##ppppppp##ggggggg##sssssss####pppppppppppp##', /* 09 */
+      '################ppppppp##ppppppp##ggggggg##sssssss####pppppppppppp##', /* 10 */
+      '##################ppp######ppp######ggg######sss######pppppppppppp##', /* 11 */
+      '##gggggggggggg####ppp######ppp######ggg######sss######pppppppppppp##', /* 12 */
+      '##gggggggggggg.......................................#ppppvvvvvvpp##', /* 13 */
+      '##gggggggggggg.......................................#ppppvvvvvvpp##', /* 14 */
+      '##gggggggggggg,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,pppppvvvvvvvv##', /* 15 */
+      '##gggggggggggg,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,pppppvvvvvvvv##', /* 16 */
+      '##gggggggggggg,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,pppppvvvvvvvv##', /* 17 */
+      '##gggggggggggg.......................................#ppppvvvvvvpp##', /* 18 */
+      '##gggggggggggg.......................................#ppppvvvvvvpp##', /* 19 */
+      '#####sss##########ppp######ppp######ggg######sss######pppppppppppp##', /* 20 */
+      '#####sss##########ppp######ppp######ggg######sss######pppppppppppp##', /* 21 */
+      '##ssssssssss####ppppppp##ppppppp##ggggggg##sssssss####pppppppppppp##', /* 22 */
+      '##ssssssssss####ppppppp##ppppppp##ggggggg##sssssss####pppppppppppp##', /* 23 */
+      '##ssssssssss####ppppppp##ppppppp##ggggggg##sssssss##################', /* 24 */
+      '##ssssssssss####ppppppp##ppppppp##ggggggg##sssssss##################', /* 25 */
+      '##ssssssssss####ppppppp##ppppppp##ggggggg##sssssss##################', /* 26 */
+      '##ssssssssss####ppppppp##ppppppp##ggggggg##sssssss##################', /* 27 */
+      '##ssssssssss####ppppppp##ppppppp##ggggggg##sssssss##################', /* 28 */
+      '####################################################################', /* 29 */
+      '####################################################################', /* 30 */
+      '####################################################################'  /* 31 */
+    ].join('\n'),
     spawns: (function () {
-      var s: any = { hall: { x: 2, y: 5, face: 'right' }, default: { x: 2, y: 5, face: 'right' } };
-      for (var n = 0; n < 9; n++) s['stage' + n] = { x: stageAt(n).x + 6, y: stageAt(n).y + 4, face: 'up' };
+      var s: any = { hall: { x: HALL_AT.spawn[0], y: HALL_AT.spawn[1], face: 'right' }, default: { x: HALL_AT.spawn[0], y: HALL_AT.spawn[1], face: 'right' } };
+      for (var n = 0; n < 9; n++) s['stage' + n] = { x: STAGE_AT[n].spawn[0], y: STAGE_AT[n].spawn[1], face: n === 8 ? 'right' : 'up' };
       return s;
     })(),
     entities: (function () {
       var out: any[] = [
         { t: 'prizefloor', v: 'g_hall', x: 0, y: 0 },
-        { t: 'save', x: W - 4, y: 8 },
-        P('podium', 16, 8, { solid: true,
+        { t: 'prizefx', v: 'g_hall', x: 0, y: -1, roomSpan: true },
+        { t: 'save', x: HALL_AT.save[0], y: HALL_AT.save[1] },
+        P('podium', HALL_AT.podium[0], HALL_AT.podium[1], { solid: true,
             lines: ['PRIZE BACKSTAGE. nine stages, one host.',
                     'complaints go in the bin. there is no bin.'],
             run: function (c) {
@@ -246,24 +180,66 @@
                 hs.push('psst. the storm rooms keep count. three marks. you found them all.');
               c.say(hs, 'narr');
             } }),
-        P('palm', 2, 4), P('palm', W - 3, 8), P('palm', 1, 8)
+        /* West Host Green Room Lounge (Refs #3 & #5) */
+        P('fern', 3, 13, { solid: true, k: 0, lines: ['a potted studio palm. the leaves are slightly plastic and very proud of it.'] }),
+        P('couch', 11, 13, { solid: true, k: 0, lines: ['a star-patterned green room sofa. still warm from the last guest.'] }),
+        P('counter', 3, 19, { solid: true, k: 0, lines: ['a chrome dressing counter embossed with a silver star. the tap only pours static.'] }),
+        P('cloche', 9, 19, { solid: true, lines: ['a silver serving cloche on a chilled counter. you lift it an inch: applause track.'] }),
+        P('counter', 12, 19, { solid: true, k: 1 }),
+        /* Abandoned Service Alcove (Ref #7) */
+        P('phone', 10, 26, { solid: true, lines: ['an old rotary phone on a stool.', 'the handset rests on the sage tile, humming a dial tone nobody paid for.'] }),
+        /* Signature TV-Monitor Promenade studio dressing (Ref #2) */
+        P('camera', 15, 18, { solid: true, k: 0, lines: ['a broadcast dolly camera. its tally light blinks even when nobody is on air.'] }),
+        P('camera', 50, 18, { solid: true, k: 1, lines: ['a second camera aimed down the carpet. the viewfinder only shows snow.'] }),
+        P('cable', 23, 18, { k: 0 }), P('cable', 32, 18, { k: 1 }),
+        P('cable', 41, 18, { k: 0 }), P('cable', 55, 19, { k: 1 }),
+        /* Stage Set Dressing across the 9 escalating Tenna TV-World wings */
+        P('couch', 17, 8, { solid: true, k: 1, lines: ['a plush horned studio couch under a solitary spotlight.'] }),
+        P('micstand', 21, 8, { solid: true, k: 0 }),
+        P('buzzer', 21, 22, { solid: true, lines: ['a red backstage wall buzzer. pressing it plays a polite game-show wrong answer.'] }),
+        P('cuecard', 17, 23, { solid: true, k: 0, lines: ['a hand-lettered cue card on an easel. it says APPLAUSE in heavy marker.'] }),
+        P('micstand', 21, 27, { solid: true, k: 1 }),
+        P('buzzer', 30, 4, { solid: true, lines: ['another wall buzzer. this one has a tiny sticker that says DO NOT CHEAT.'] }),
+        P('tennacutout', 31, 4, { lines: ['a flat dark-blue cardboard cutout of the host.', 'the smile is printed slightly off-register.'] }),
+        P('cuecard', 26, 4, { solid: true, k: 1, lines: ['a cue card that says SMILE. the smile has been underlined three times.'] }),
+        P('camera', 26, 8, { solid: true, k: 0 }),
+        P('monitor_wedge', 30, 27, { solid: true, k: 0 }),
+        P('fern', 40, 23, { solid: true, k: 0 }),
+        P('monitor_wedge', 35, 24, { solid: true, k: 1 }),
+        P('baffle', 35, 27, { solid: true, k: 0, lines: ['a crimson-velvet studio acoustic baffle.', 'it dampens every frequency except middle c.'] }),
+        P('baffle', 39, 27, { solid: true, k: 1 }),
+        P('pianobench', 36, 28, { solid: true, lines: ['a tufted recital bench, positioned for three very decisive keys.'] }),
+        P('cable', 44, 7, { k: 0 }),
+        P('bookstack', 44, 5, { solid: true, k: 1 }),
+        P('bookstack', 48, 5, { solid: true, k: 2 }),
+        P('bookstack', 48, 8, { solid: true, k: 0, lines: ['a neat floor stack of identical copies of THE BOOK.', 'none of the spines have been cracked.'] }),
+        P('phone', 44, 27, { solid: true }),
+        P('cable', 48, 25, { k: 1 }),
+        /* Stage 8 (T) Climax — Colossal Dark Cobalt-Blue CRT Monoliths & VCR Decks (Ref #4) */
+        P('giant_tv', 56, 11, { solid: true, k: 0, lines: ['the back of a colossal dark-blue television.', 'a vcr deck hums quietly underneath it, recording nothing.'] }),
+        P('giant_tv', 61, 11, { solid: true, k: 1, lines: ['another monolithic crt looming over the dark soundstage planks.', 'its screen is pitch black, yet you feel watched.'] }),
+        P('giant_tv', 56, 21, { solid: true, k: 2 }),
+        P('monitor_wedge', 62, 21, { solid: true, k: 1 })
       ];
       for (var n = 0; n < 9; n++) {
-        var p = PRIZES[n], set = SETS[n], st = stageAt(n);
+        var p = PRIZES[n], set = SETS[n], st = STAGE_AT[n];
         /* the set and the prize belong to the rank: hidden until it is earned */
         var ents: any[] = set.props.map(function (e: any) { e.rank = RANKS[n]; return e; });
-        ents.push({ t: 'prizenpc', v: 'prize' + n, x: st.x + set.at[0], y: st.y + set.at[1],
+        ents.push({ t: 'prizenpc', v: 'prize' + n, x: st.prize[0], y: st.prize[1],
           solid: true, colour: '#B892FF', rank: RANKS[n], lines: [p[1], p[2]] });
         /* the rope is the visible lock: there while the rank is shut */
-        for (var k = 0; k < 3; k++) ents.push(P('rope', st.x + 3 + k * 4, st.y + 1, { unrank: RANKS[n] }));
-        ents.push(stagePlaque(n, st.x + 2, st.y + 6));
+        for (var k = 0; k < 3; k++) {
+          var rk = n === 8 ? (k + 3) : k;
+          ents.push(P('rope', st.ropes[k][0], st.ropes[k][1], { solid: true, unrank: RANKS[n], k: rk }));
+        }
+        ents.push(stagePlaque(n, st.plaque[0], st.plaque[1]));
         out = out.concat(ents);
       }
-      /* the T staircase down to the storm, in the south wall */
-      out.push({ t: 'exit', x: 38, y: H - 1, to: 'h1_storm', spawn: 'top', style: 'stairs',
+      /* the T staircase down to the storm */
+      out.push({ t: 'exit', x: HALL_AT.stairs[0], y: HALL_AT.stairs[1], to: 'h1_storm', spawn: 'top', style: 'stairs',
         lines: ['a staircase down, past the last curtain.'] });
-      /* the trapdoor in the arch wall, until the machines have been used */
-      out.push({ t: 'exit', x: 2, y: 11, to: 'a1_clearing', spawn: 'default', style: 'hatch',
+      /* the trapdoor, until the machines have been used */
+      out.push({ t: 'exit', x: HALL_AT.hatch[0], y: HALL_AT.hatch[1], to: 'a1_clearing', spawn: 'default', style: 'hatch',
         locked: 'vend_pick', confirm: 'the prize corridor',
         confirmNote: 'the trapdoor drops shut behind you. your save is kept.',
         lines: ['a trapdoor in the floor. chained, with a padlock the size of a fist.',
@@ -295,47 +271,62 @@
 
   NEU.act4RoomsG = ['g_hall', 'h1_storm', 'h2_machine', 'h3_trip'];
 
-  /* ══ H1 — the lightning door ═════════════════════════════════════
-     A landing in the middle of a storm: a cliff to the north with a
-     door the size of a house in it, standing ajar, weather pouring out
-     of the gap. The stairs from the best room come in through the west
-     wall; the south and east edges fall away into cloud ('v').
-
-     The door used to be an npc you pressed; it is an exit now, in the
-     cliff at (10,2), so you go in by walking up into the gap. It was
-     once sealed inside its own frame — the same mistake as b8_arena —
-     which walled off h2_machine and h3_trip, which nothing else leads
-     to. Here the gap opens straight onto the landing. */
+  /* ══ H1 — the lightning door (Monumental Storm Sanctuary, 21x21) ═
+     The stairs from the best room (g_hall stage8 spawn) come in at the
+     west stair causeway (0,5); the crackling rift crowns the north
+     stepped stone dais at (10,2); the ancient broken stone circle fills
+     the central ritual amphitheater; and weathered coastal steps descend
+     into the Black Mirror Tidal Pool (y=15..18) where the water trigger
+     wakes the portal during the trip walk. */
   E.register('h1_storm', {
     tileset: 'storm',
-    tiles: rows([
+    tiles: [
       '#####################',
       '#####################',
+      '######,,,,,,,,,######',
+      '#####,,,,,,,,,,,#####',
+      '##...,,,,,,,,,,,...##',
+      ',,,,,,,,..,,,..,,,,##',
+      '##......,,,,,......##',
+      '#......,,,,,,,......#',
+      '#....,,,.....,,,....#',
+      '#...,,.........,,...#',
+      '#...,,....,...,,....#',
+      '#...,,.........,,...#',
+      '#....,,,.....,,,....#',
+      '##.....,,,,,,,.....##',
+      '###.....,,,,,.....###',
+      '####..,,,www,,,..####',
+      '####..wwwwwwwww..####',
+      '#####.wwwwwwwww.#####',
+      '######wwwwwwwww######',
       '#####################',
-      '##.................vv',
-      '#..................vv',
-      '#..................vv',
-      '#.................vvv',
-      '#................vvvv',
-      '##..............vvvvv',
-      'vv.....vvv.....wwwvvv',
-      'vvvvvvvvvvvvvvvvvvvvv'
-    ]),
-    spawns: { top: { x: 1, y: 5, face: 'right' }, door: { x: 10, y: 3, face: 'down' } },
+      '#####################'
+    ].join('\n'),
+    spawns: {
+      default: { x: 1, y: 5, face: 'right' },
+      top: { x: 1, y: 5, face: 'right' },
+      door: { x: 10, y: 3, face: 'down' }
+    },
     entities: [
       { t: 'prizefloor', v: 'h1', x: 0, y: 0 },
-      { t: 'trigger', x: 15, y: 9, w: 3, h: 1, run: function (c) { water(c); } },
-      { t: 'save', x: 3, y: 7 },
-      /* the gap between the leaves: a tear of weather (style rift) */
+      { t: 'prizefx', v: 'h1', x: 0, y: -1, roomSpan: true },
+      { t: 'trigger', x: 9, y: 15, w: 3, h: 1, run: function (c) { water(c); } },
+      { t: 'save', x: 3, y: 4 },
       { t: 'exit', x: 10, y: 2, to: 'h2_machine', spawn: 'door', style: 'rift' },
       { t: 'exit', x: 0, y: 5, to: 'g_hall', spawn: 'stage8', style: 'stairs' },
-      P('menhir', 4, 3, { solid: true, lines: ['a standing stone. rain runs down it in bright threads.', 'the rune is older than the door and does not match it.'] }),
-      P('menhir', 16, 4, { solid: true, lines: ['another stone, turned to face the gap.', 'it was here before the stairs.'] }),
-      P('stormlamp', 7, 4, { solid: true, lines: ['a lamp that keeps burning in weather that should have put it out.', 'the glass is warm. nobody maintains it.'] }),
-      P('stormlamp', 13, 4, { solid: true, lines: ['the other lamp. it dims when the door flashes.', 'there is no wiring.'] }),
-      P('rubble', 14, 7, { lines: ['wet gravel. something scratched underneath, or just the rain.'] }),
-      P('rubble', 5, 8, { lines: ['under the loose stones, a rune scratched by hand.', 'someone stood here a long time, waiting for the weather to stop.'], secret: true, flag: 'secret_h1' }),
-      P('rod', 18, 3, { solid: true, lines: ['an iron rod, ridged with old burns.', 'it hums when the sky forks.'] })
+      P('menhir', 6, 8, { solid: true, k: 0, lines: ['a standing stone. rain runs down it in bright threads.', 'the rune is older than the door and does not match it.'] }),
+      P('menhir', 14, 8, { solid: true, k: 1, lines: ['another stone, turned to face the gap.', 'it was here before the stairs.'] }),
+      P('stormlamp', 7, 3, { solid: true, k: 0, lines: ['a lamp that keeps burning in weather that should have put it out.', 'the glass is warm. nobody maintains it.'] }),
+      P('stormlamp', 13, 3, { solid: true, k: 1, lines: ['the other lamp. it dims when the door flashes.', 'there is no wiring.'] }),
+      P('rubble', 5, 12, { lines: ['wet gravel. something scratched underneath, or just the rain.'] }),
+      P('rubble', 15, 12, { lines: ['under the loose stones, a rune scratched by hand.', 'someone stood here a long time, waiting for the weather to stop.'], secret: true, flag: 'secret_h1' }),
+      P('rod', 16, 10, { solid: true, lines: ['an iron rod, ridged with old burns.', 'it hums when the sky forks.'] }),
+      /* Monumental ruined storm colonnade pillars flanking the Rift Dais & Tidal Steps */
+      P('stormpillar', 6, 4, { solid: true, k: 0 }),
+      P('stormpillar', 14, 4, { solid: true, k: 3 }),
+      P('stormpillar', 6, 14, { solid: true, k: 1 }),
+      P('stormpillar', 14, 14, { solid: true, k: 2 })
     ],
     onEnter: function (c) {
       if (c.flagged('h1_seen')) return;
@@ -346,36 +337,36 @@
   });
 
   /* ══ H2 — the machine ════════════════════════════════════════════
-     The biggest room in the world: 31 x 19, wider than the screen, the
-     edges lost in the dark. One vending machine stands in the middle
-     under the only light. You come in through the bulkhead hatch in
-     the south wall and walk the whole way up to it. */
+     Three vending machines, one decision. You come in through the bulkhead
+     hatch exit (back to h1_storm) and walk up to them. */
   E.register('h2_machine', {
     tileset: 'storm',
-    tiles: rows([
+    weather: null,
+    tiles: [
       '###############################',
       '###############################',
-      '#.............................#',
-      '#.............................#',
-      '#....o...................o....#',
-      '#.............................#',
-      '#.............................#',
-      '#.............................#',
-      '#.............................#',
-      '#.............................#',
-      '#.............................#',
-      '#.............................#',
-      '#.............................#',
-      '#....o...................o....#',
-      '#.............................#',
-      '#.............................#',
-      '#.............................#',
-      '#.............................#',
-      '###############################'
-    ]),
-    spawns: { door: { x: 15, y: 17, face: 'up' } },
+      '###############################',
+      '#ttttttttttttttttttttttttttttt#',
+      '#ttttttttttttttttttttttttttttt#',
+      '#ttttttttttttttttttttttttttttt#',
+      '#ttttttttttttttttttttttttttttt#',
+      '#ttttttttt,,,,,,,,,,,ttttttttt#',
+      '#ttttttttt,,,,,,,,,,,ttttttttt#',
+      '#ttttttttt,,,,,,,,,,,ttttttttt#',
+      '#tttttttttttt,,,,,tttttttttttt#',
+      '#tttttttttttt,,,,,tttttttttttt#',
+      '#tttttttttttt,,,,,tttttttttttt#',
+      '#tttttttttttt,,,,,tttttttttttt#',
+      '#tttttttttttt,,,,,tttttttttttt#',
+      '#tttttttttttt,,,,,tttttttttttt#',
+      '#tttttttttttt,,,,,tttttttttttt#',
+      '#tttttttttttt,,,,,tttttttttttt#',
+      '###############,###############'
+    ].join('\n'),
+    spawns: { default: { x: 15, y: 17, face: 'up' }, door: { x: 15, y: 17, face: 'up' } },
     entities: [
       { t: 'prizefloor', v: 'h2', x: 0, y: 0 },
+      { t: 'prizefx', v: 'h2', x: 0, y: 18, roomSpan: true },
       /* three machines, one decision: the first slot you use is the
          only one that works. Every slot leads to the same trip. */
       { t: 'prizenpc', v: 'vend_a', x: 12, y: 8, solid: true, colour: '#E4C46A', look: 'vending',
@@ -385,12 +376,12 @@
       { t: 'prizenpc', v: 'vend_c', x: 18, y: 8, solid: true, colour: '#E4C46A', look: 'vending',
         run: function (c) { vend(c, 2); } },
       { t: 'exit', x: 15, y: 18, to: 'h1_storm', spawn: 'door', style: 'hatch' },
-      P('aframe', 12, 11, { lines: ['OUT OF ORDER.', 'the sign is not on the machine. it is on the room.'] }),
-      P('mbin', 21, 8, { solid: true }), P('crate2', 4, 15, { solid: true }), P('crate2', 5, 15, { solid: true, k: 1 }),
-      P('pillar', 5, 4), P('pillar', 25, 4), P('pillar', 5, 13), P('pillar', 25, 13),
-      P('coin', 22, 11, { lines: ['a coin.', 'it is painted on the floor. someone thought that was funny.'] }),
-      P('hpanel', 8, 8, { lines: ['a service panel on a stalk, blinking at a slow, patient rate.', 'the readout is a row of dashes. it has been blinking since before you came in.'] }),
-      P('hpanel', 22, 8, { lines: ['the second panel. its light is out of step with the first.', 'under the grime, a scratch: one, then two, then nothing. someone counted.'], secret: true, flag: 'secret_h2' })
+      P('aframe', 11, 13, { lines: ['OUT OF ORDER.', 'the sign is not on the machine. it is on the room.'] }),
+      P('coin', 17, 13, { lines: ['a coin.', 'it is painted on the floor. someone thought that was funny.'] }),
+      P('hpanel', 7, 6, { lines: ['a service panel on a stalk, blinking at a slow, patient rate.', 'the readout is a row of dashes. it has been blinking since before you came in.'] }),
+      P('hpanel', 23, 6, { lines: ['the second panel. its light is out of step with the first.', 'under the grime, a scratch: one, then two, then nothing. someone counted.'], secret: true, flag: 'secret_h2' }),
+      P('foldchair', 5, 11, { solid: true, lines: ['a lonely metal folding chair, angled slightly toward the glowing machines.', 'nobody is sitting in it.'] }),
+      P('trashbit', 24, 13, { lines: ['a crushed silver can with no label, and a torn golden foil wrapper.', 'someone stood here long ago.'] })
     ],
     onEnter: function (c) {
       /* The trip is committed on the decision, so a reload before the
@@ -477,9 +468,10 @@
 
   /* The walk is planned, not hand-waypointed: a 4-neighbour BFS over the room grid, solid tiles and
      solid props blocking. Goals: the cell above the bulkhead hatch in h2, the water inlet in h1. */
-  var WATER = { x: 15, y: 9, w: 3, h: 1 };
+  var TRIP_AT: any = { hatch: [15, 17], water: { x: 9, y: 15, w: 3, h: 1 } };
+  var WATER = TRIP_AT.water;
   var GOALS = {
-    h2_machine: function (x, y) { return x === 15 && y === 17; },
+    h2_machine: function (x, y) { return x === TRIP_AT.hatch[0] && y === TRIP_AT.hatch[1]; },
     h1_storm: function (x, y) { return x >= WATER.x && x < WATER.x + WATER.w && y === WATER.y; }
   };
   function plan(c, sx, sy) {
@@ -624,46 +616,46 @@
   }
 
   /* ══ H3 — the hallucination ══════════════════════════════════════
-     One urgent idea: SOUP. The pot is the only thing in focus: it sits
-     on its fire in the middle of a floor that rings out from it like a
-     dropped stone, ringed by mushrooms bigger than you. body.is-trip
-     (style.css) still turns everything else — you, the rain, the
-     portal; the room's own paint is pre-turned against that filter
-     (look-prize.js) so its palette lands as drawn. The way back to the
-     street is the portal in the east wall; `in` is one tile inside it. */
+     One urgent idea: SOUP. The pot is the only thing in focus.
+     body.is-trip (style.css) turns everything else. The way back to the
+     street is the portal exit (to d1_street); `in` is the spawn. */
   E.register('h3_trip', {
     tileset: 'storm',
-    tiles: rows([
-      '#####################',
-      '#####################',
-      '#..o.............o..#',
-      '#...................#',
-      '#...................#',
-      '#.........o.........#',
-      '#...................#',
-      '#...................#',
-      '#..o.............o..#',
-      '#####################'
-    ]),
-    spawns: { in: { x: 19, y: 5, face: 'left' } },
+    weather: 'sparkle',
+    tiles: [
+      '######################',
+      '######################',
+      '#mmmmmmmmmmmmmmmmmmmm#',
+      '#mmmmmggggggggmmmmmmm#',
+      '#mmmgggggggggggmmmmmm#',
+      '#mmmggggggggggggggggg#',
+      '#mmmmmgggggggmmmmmmmm#',
+      '#mmmmmmgggggmmmmmmmmm#',
+      '#mmmmmmmmmmmmmmmmmmmm#',
+      '#mmmmmmmmmmmmmmmmmmmm#',
+      '#mmmmmmmmmmmmmmmmmmmm#',
+      '######################'
+    ].join('\n'),
+    spawns: { default: { x: 19, y: 5, face: 'left' }, in: { x: 19, y: 5, face: 'left' } },
     entities: [
       { t: 'prizefloor', v: 'h3', x: 0, y: 0 },
-      { t: 'save', x: 17, y: 7 },
-      { t: 'prizenpc', v: 'pot', x: 10, y: 5, solid: true, colour: '#FF6BD6', pot: true,
+      { t: 'prizefx', v: 'h3', x: 0, y: 11, roomSpan: true },
+      { t: 'save', x: 16, y: 3 },
+      { t: 'prizenpc', v: 'pot', x: 9, y: 5, solid: true, colour: '#FF6BD6', pot: true,
         lines: ['a pot. an enormous pot. it is the only thing in focus.',
                 'it wants mushroom soup. you are certain of this in a way you cannot defend.'],
         run: function (c) { pot(c); } },
       { t: 'exit', x: 20, y: 5, to: 'd1_street', spawn: 'portal', style: 'portal' },
-      P('bigshroom', 3, 2, { k: 0, lines: ['a mushroom taller than you. its cap is a colour you have no name for.', 'it is pleased you came.'] }),
-      P('bigshroom', 17, 2, { k: 1, lines: ['a second giant, leaning toward the pot.', 'the gills are a very soft pink.'] }),
-      P('bigshroom', 3, 8, { k: 2, lines: ['this one has a face in the spores.', 'it does not blink.'] }),
-      P('bigshroom', 17, 8, { k: 3, lines: ['the last giant, half in shadow.', 'it smells of rain, though there is no rain here.'] }),
-      P('tinyshroom', 6, 3, { lines: ['a small mushroom. a spot of green on it, like a stain.'] }),
-      P('tinyshroom', 14, 7, { k: 1, lines: ['another tiny one, growing out of a ring of darker soil.'] }),
-      P('tinyshroom', 7, 7, { k: 2, lines: ['this one is bent toward the wall, as if listening.'] }),
-      P('tinyshroom', 13, 3, { k: 3, lines: ['under its cap, a message in spore-print: nothing you can read.', 'you are certain it means something.'], secret: true, flag: 'secret_h3' }),
-      P('spoon', 6, 5, { lines: ['a spoon, hanging in the air.', 'it points at the pot, the way a compass points north.'] }),
-      P('spoon', 14, 5, { k: 1, lines: ['a second spoon. it is not reflecting you.'] })
+      P('bigshroom', 5, 3, { k: 0, solid: true, lines: ['a mushroom taller than you. its cap is a colour you have no name for.', 'it is pleased you came.'] }),
+      P('bigshroom', 13, 3, { k: 1, solid: true, lines: ['a second giant, leaning toward the pot.', 'the gills are a very soft pink.'] }),
+      P('bigshroom', 5, 8, { k: 2, solid: true, lines: ['this one has a face in the spores.', 'it does not blink.'] }),
+      P('bigshroom', 13, 8, { k: 3, solid: true, lines: ['the last giant, half in shadow.', 'it smells of rain, though there is no rain here.'] }),
+      P('tinyshroom', 7, 7, { lines: ['a small mushroom. a spot of green on it, like a stain.'] }),
+      P('tinyshroom', 11, 7, { k: 1, lines: ['another tiny one, growing out of a ring of darker soil.'] }),
+      P('tinyshroom', 3, 5, { k: 2, lines: ['this one is bent toward the wall, as if listening.'] }),
+      P('tinyshroom', 16, 9, { k: 3, lines: ['under its cap, a message in spore-print: nothing you can read.', 'you are certain it means something.'], secret: true, flag: 'secret_h3' }),
+      P('spoon', 7, 4, { lines: ['a spoon, hanging in the air.', 'it points at the pot, the way a compass points north.'] }),
+      P('spoon', 11, 4, { k: 1, lines: ['a second spoon. it is not reflecting you.'] })
     ],
     onEnter: function (c) {
       /* Soup made but not yet woken (a reload in the 3.2s window, or a
