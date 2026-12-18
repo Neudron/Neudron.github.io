@@ -130,6 +130,26 @@ var degrade = 0;   /* 0..2, set by perf.js when frame time collapses; never touc
     huge:   { shake: 1.00, stop: 0.16,  flash: 0.10, parts: 44 }
   };
 
+  /* ART-BIBLE §7 colour roles. Frozen: call sites read, never write. Each role
+     also names a shape cue, so no role is told apart by hue alone. 110-150 deg
+     is `heal` only; the lilac thread (250-280 deg) is `player` and `shot` only. */
+  var ROLE = Object.freeze({
+    player: Object.freeze({ core: '#B892FF', rim: '#6A6AD4', glint: '#F7EBF9', shape: 'soul' }),
+    shot:   Object.freeze({ core: '#F7EBF9', rim: '#B892FF', shape: 'streak' }),
+    bullet: Object.freeze({ core: '#FF4A6E', rim: '#5A0A22', alt: '#4AE0FF', altRim: '#0A3A4A', shape: 'round' }),
+    hazard: Object.freeze({ core: '#FF7A2E', dark: '#3A1408', hz: 2, shape: 'line' }),
+    pickup: Object.freeze({ core: '#FFD25E', rim: '#8A5A10', shape: 'sparkle' }),
+    heal:   Object.freeze({ core: '#6EE08A', rim: '#1E5A30', shape: 'plus' })
+  });
+  /* Hit flash colour: an explicit opts.colour (a role colour) wins, then the
+     zone's ramp step 5 when opts.zone names one, else white as before. */
+  function flashColour(opts) {
+    if (opts.colour) return opts.colour;
+    var el = NEU.engineLook;
+    if (opts.zone && el && el.ramp) { var r = el.ramp(opts.zone); if (r && r[5]) return r[5]; }
+    return '#FFFFFF';
+  }
+
   /* Stores an impact direction as a unit vector. A missing, zero or
      non-finite direction stores {0,0}. "No direction" is the default, and
      it is the path every existing caller takes, so it must stay inert. */
@@ -173,7 +193,7 @@ var degrade = 0;   /* 0..2, set by perf.js when frame time collapses; never touc
     if (!noFlash && t.flash && canFlash(performance.now())) {
       flashUntil = performance.now() + t.flash * 1000;
       flashFrom = t.flash * 1000;
-      flashCol = opts.colour || '#FFFFFF';
+      flashCol = flashColour(opts);
       flashTimes.push(performance.now());
       flashCount++;
     }
@@ -650,6 +670,7 @@ var degrade = 0;   /* 0..2, set by perf.js when frame time collapses; never touc
     get reduced() { return reduced; },
     get calmFlash() { return calmFlash; },
     tiers: TIER,
+    role: ROLE,
     /* tests + the dev console */
     _reset: function () {
       trauma = 0; bias = { x: 0, y: 0 }; freezeUntil = 0; flashUntil = 0;
