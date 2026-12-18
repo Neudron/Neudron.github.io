@@ -57,6 +57,10 @@
   var dm = NEU.danmaku || {};
   var COL = { bone: '#EDE7DE', soul: '#E23B55', dim: '#8A8598', void_: '#0C0306',
               brim: '#FF4A2A', brimHi: '#FFC46A', dark: '#8C2F4A' };
+  /* ART-BIBLE §7 colour roles (fallback values match core/juice.ts ROLE).
+     Keep COL.soul (#E23B55) intact for Undertale red-soul lore. */
+  function roleOf(k) { var r = NEU.juice && NEU.juice.role; return r && r[k]; }
+  function roleCol(k, prop, fb) { var r = roleOf(k); return (r && r[prop]) || fb; }
 
   var PLAYER_R = (dm.soul && dm.soul.R) || 6, IFRAMES = dm.IFRAMES || 1.1;
   var MAXHP = 8;
@@ -1205,11 +1209,11 @@
     for (i = bros.length - 1; i >= 0; i--) {
       if (bros[i].hp <= 0) {
         var dead = bros.splice(i, 1)[0];
-        if (NEU.juice) { NEU.juice.hit('large', { dx: dead.x - px, dy: dead.y - py }); NEU.juice.burst(dead.x, dead.y, 22, dead.kind === 'fist' ? COL.brimHi : COL.brim, 1.5); }
+        if (NEU.juice) { NEU.juice.hit('large', { dx: dead.x - px, dy: dead.y - py, zone: 'fight' }); NEU.juice.burst(dead.x, dead.y, 22, dead.kind === 'fist' ? COL.brimHi : COL.brim, 1.5); }
         /* Survivor enrages */
         if (bros.length === 1) {
           bros[0].enraged = true;
-          if (NEU.juice) NEU.juice.hit('medium');
+          if (NEU.juice) NEU.juice.hit('medium', { zone: 'fight' });
           if (NEU.sfx && NEU.sfx.stinger) NEU.sfx.stinger(1);
           dropBullets();
           say(dead.kind === 'fist' ? "* the brawler falls. the blade rages." : "* the blade falls. the brawler rages.");
@@ -1234,7 +1238,7 @@
       shieldT = 0;
       inv = IFRAMES;
       if (NEU.sfx && NEU.sfx.snap) NEU.sfx.snap();
-      if (NEU.juice) { NEU.juice.hit('small'); NEU.juice.burst(px, py, 8, '#B8E6FF'); }
+      if (NEU.juice) { NEU.juice.hit('small', { zone: 'fight' }); NEU.juice.burst(px, py, 8, '#B8E6FF'); }
       return false;
     }
     inv = IFRAMES;
@@ -1244,7 +1248,7 @@
     if (NEU.sfx && NEU.sfx.locked) NEU.sfx.locked();
     /* Taking a hit is a MEDIUM event. The player needs to feel it
        without the screen becoming unreadable mid-pattern. */
-    if (NEU.juice) { NEU.juice.hit('medium', { dx: px - bx, dy: py - by }); NEU.juice.burst(px, py, 10, COL.soul); }
+    if (NEU.juice) { NEU.juice.hit('medium', { dx: px - bx, dy: py - by, zone: 'fight' }); NEU.juice.burst(px, py, 10, COL.soul); }
     if (hp <= 0) { startDeath(); return true; }
     return false;
   }
@@ -1626,7 +1630,7 @@
     if (kind === 'seeker') {
       if (!NEU.scalSeekers || !NEU.scalSeekers.hit(ref.x, ref.y, 0)) return false;
       if (NEU.sfx && NEU.sfx.snap) NEU.sfx.snap();
-      if (NEU.juice) { NEU.juice.hit('small'); NEU.juice.burst(ref.x, ref.y, 4, COL.brimHi); }
+      if (NEU.juice) { NEU.juice.hit('small', { zone: 'fight' }); NEU.juice.burst(ref.x, ref.y, 4, COL.brimHi); }
       return true;
     }
     if (kind === 'heart') {
@@ -1635,7 +1639,7 @@
       ref.hp -= eff;
       dm.pop(F, ref.x, ref.y, eff);
       if (NEU.sfx && NEU.sfx.snap) NEU.sfx.snap();
-      if (NEU.juice) { NEU.juice.hit('small'); NEU.juice.burst(ref.x, ref.y, 4, COL.brimHi); }
+      if (NEU.juice) { NEU.juice.hit('small', { zone: 'fight' }); NEU.juice.burst(ref.x, ref.y, 4, COL.brimHi); }
       if (ref.hp > 0) return true;         /* cracked, not broken */
       var hx = ref.x, hy = ref.y;
       hearts.splice(hi, 1);
@@ -1656,7 +1660,7 @@
         ref.dmgAccum -= hits;
       }
       if (NEU.sfx && NEU.sfx.snap) NEU.sfx.snap();
-      if (NEU.juice) { NEU.juice.hit('small'); NEU.juice.burst(ref.x, ref.y, 8, COL.brimHi); }
+      if (NEU.juice) { NEU.juice.hit('small', { zone: 'fight' }); NEU.juice.burst(ref.x, ref.y, 8, COL.brimHi); }
       /* Death handled in brothersTick */
       return true;
     }
@@ -1666,7 +1670,7 @@
     if (NEU.sfx && NEU.sfx.hit) NEU.sfx.hit();
     /* Landing one is SMALL — it happens often, and shaking hard on
        every strike would drown out the phase transitions. */
-    if (NEU.juice) { NEU.juice.hit('small'); NEU.juice.burst(bx, by, 7, COL.brimHi); }
+    if (NEU.juice) { NEU.juice.hit('small', { zone: 'fight' }); NEU.juice.burst(bx, by, 7, COL.brimHi); }
     bossHP = Math.max(0, bossHP);
     NEU.scalAtk.gate(bossHP / bossMax);
     /* W14: 0% is not the end — the bar breaks, she explodes back into
@@ -1712,7 +1716,7 @@
     if (NEU.scalSeekers) NEU.scalSeekers.clear();
     ringOn = false;
     clearSched();
-    if (NEU.juice && !spared) { NEU.juice.hit('huge', { colour: '#FF6B4A' });
+    if (NEU.juice && !spared) { NEU.juice.hit('huge', { colour: '#FF6B4A', zone: 'fight' });
                      NEU.juice.burst(bx, by, 60, COL.brim, 260); }
     else if (NEU.juice && NEU.juice.burst) NEU.juice.burst(bx, by, 14, '#FFE8A0', 120);
     if (!practice && NEU.save && spared) { NEU.save.flag('scal_spared', 1); NEU.save.flush(); }   /* P2-1: no ashes, no scal_dead, no kill records */
@@ -2099,9 +2103,10 @@
 
     if ((invuln || willCharge) && mode !== 'intro') {
       var shk = Math.sin(now / 160) * 3;
-      spritePixi(shakeRoot, 'scalShield', bx, by, 1.35, 0, false, 0, 0, 0.55);
-      spritePixi(shakeRoot, 'scalShieldTop', bx, by - 6 + shk, 1.15, 0);
-      spritePixi(shakeRoot, 'scalShieldBot', bx, by + 30 - shk, 1.15, 0);
+      /* Snapped to clean half-step/integer pixel scales (72x72 @1.5=108, 76x86 @1=76x86, 50x42 @1=50x42); non-hitbox overlays. */
+      spritePixi(shakeRoot, 'scalShield', bx, by, 1.5, 0, false, 0, 0, 0.55);
+      spritePixi(shakeRoot, 'scalShieldTop', bx, by - 6 + shk, 1, 0);
+      spritePixi(shakeRoot, 'scalShieldBot', bx, by + 30 - shk, 1, 0);
     }
 
     if (NEU.scalAtk.drawPixi) NEU.scalAtk.drawPixi(shakeRoot);
@@ -2179,7 +2184,8 @@
     for (var bh2 = bullets.length; bh2 < bulletPool.length; bh2++) bulletPool[bh2].cont.visible = false;
     for (var bm = 0; bm < booms.length; bm++) {
       var o = booms[bm];
-      spritePixi(shakeRoot, 'scalBoom', o.x, o.y, 1.2, 0, false, 0, Math.min(7, (o.t / 0.1) | 0));
+      /* 54x56 @1.0 = exact 1:1 native pixel scale (non-hitbox explosion VFX). */
+      spritePixi(shakeRoot, 'scalBoom', o.x, o.y, 1, 0, false, 0, Math.min(7, (o.t / 0.1) | 0));
     }
     var miniG = myShots.length ? new pixi.Graphics() : null;
     for (var ms = 0; ms < myShots.length; ms++) {
@@ -2193,7 +2199,7 @@
         bph, 'soul');
       if (bph !== 'charge' && mb.shook !== mb.n && NEU.juice && NEU.juice.hit) {
         mb.shook = mb.n;
-        NEU.juice.hit('small', { dx: Math.cos(mb.ang), dy: Math.sin(mb.ang), shake: 0.06 });
+        NEU.juice.hit('small', { dx: Math.cos(mb.ang), dy: Math.sin(mb.ang), shake: 0.06, zone: 'fight' });
       }
     }
     drawRingsPixi(shakeRoot, lastDt);
@@ -2201,7 +2207,8 @@
     if (ringOn && NEU.scalSeekers && NEU.scalSeekers.drawPixi) NEU.scalSeekers.drawPixi(shakeRoot, now);
     for (var q = 0; q < hearts.length; q++) {
       var hx = hearts[q].x, hy = hearts[q].y;
-      if (!spritePixi(shakeRoot, 'heart', hx, hy, 0.45, 0)) {
+      /* 44x61 @0.5 = exact 2:1 nearest downscale (22x30), still inside the r=18 (36x36) hitbox. */
+      if (!spritePixi(shakeRoot, 'heart', hx, hy, 0.5, 0)) {
         shakeRoot.addChild(new pixi.Graphics().rect((hx - 7) | 0, (hy - 7) | 0, 14, 14).fill('#C2405F'));
       }
     }
@@ -2286,8 +2293,9 @@
     drawBroBarsPixi(stage, w);
     if (stripOpen || stripVis() > 0) drawStripPixi(stage);
     if (healToast > 0) {
-      if (NEU.glyph && NEU.glyph.compact() && NEU.glyph.drawPixi) NEU.glyph.drawPixi(stage, 'heart', AX + AW / 2 - 7, AY - 56, '#B8FFD0');
-      else scalTextPixi(stage, 'HEAL READY', AX + AW / 2, AY - 56, '#B8FFD0', 0.5, 0);
+      var healCol = roleCol('heal', 'core', '#B8FFD0');
+      if (NEU.glyph && NEU.glyph.compact() && NEU.glyph.drawPixi) NEU.glyph.drawPixi(stage, 'heart', AX + AW / 2 - 7, AY - 56, healCol);
+      else scalTextPixi(stage, 'HEAL READY', AX + AW / 2, AY - 56, healCol, 0.5, 0);
     }
 
     var dialY = AY + AH + 80;
@@ -2359,7 +2367,7 @@
       why: function () { return mode !== 'fight' || invuln ? 'NOT NOW' : 'NEED MAX TP'; } }
   ];
   /* Spell presentation follows the same effects as kit.js. */
-  var SPELL_LOOK = { nova: { icon: 'buster', col: '#C9A4FF' }, heal: { icon: 'heal', col: '#5CF08C' }, beam: { icon: 'buster', col: '#FF6A2A' }, shield: { icon: 'shield', col: '#8FD8FF' } };
+  var SPELL_LOOK = { nova: { icon: 'buster', col: roleCol('player', 'core', '#C9A4FF') }, heal: { icon: 'heal', col: roleCol('heal', 'core', '#5CF08C') }, beam: { icon: 'buster', col: '#FF6A2A' }, shield: { icon: 'shield', col: '#8FD8FF' } };
   function equippedItem(slot) {
     return NEU.items.get(NEU.save.equipped(slot)) || NEU.items.get({ melee: 'blade', ranged: 'soulfire', spell1: 'brimstone', spell2: 'soulshield' }[slot]);
   }
@@ -2396,7 +2404,7 @@
     }
     if (i === 0) {
       hp += 1; healCd = HEAL_CD;
-      if (NEU.juice) NEU.juice.burst(px, py, 10, '#B8FFD0');
+      if (NEU.juice) NEU.juice.burst(px, py, 10, roleCol('heal', 'core', '#B8FFD0'));
       say('* a little warmth. one heart back.');
     } else if (o.fx === 'beam') {
       tp = Math.max(0, tp - o.cost); beamStart();
