@@ -271,7 +271,7 @@
         ctx.strokeStyle = '#fff'; ctx.lineWidth = 1;
         ctx.beginPath(); ctx.arc(f.soul.x, f.soul.y, r, 0, TAU); ctx.stroke();
       }
-      ctx.font = 'bold 14px monospace'; ctx.textAlign = 'center'; ctx.fillStyle = '#ff4040';
+      ctx.font = 'bold 16px "Pixelify Sans"'; ctx.textAlign = 'center'; ctx.fillStyle = '#ff4040';
       for (i = 0; i < f.dmgs.length; i++) {
         d = f.dmgs[i];
         dy = still ? K.DMG_RISE : Math.min(d.t, K.DMG_RISE);
@@ -295,7 +295,7 @@
         dy = still ? K.DMG_RISE : Math.min(d.t, K.DMG_RISE);
         dx = still || d.t >= K.DMG_RISE ? 0 : ((d.t & 1) ? 1 : -1) * K.SHAKE * (1 - d.t / K.DMG_RISE);
         al = d.t < K.DMG_RISE ? 1 : 1 - (d.t - K.DMG_RISE) / (K.DMG_SHOW - K.DMG_RISE);
-        var dst = { fontFamily: 'monospace', fontSize: 14, fontWeight: 'bold', fill: '#ff4040' };
+        var dst = { fontFamily: 'Pixelify Sans', fontSize: 16, fontWeight: 'bold', fill: '#ff4040' };
         var label = NEU.gfx.text ? NEU.gfx.text(String(d.n), dst) : new pixi.Text({ text: String(d.n), style: dst });
         label.anchor.set(0.5, 1); label.position.set(d.x + dx, d.y - dy); label.alpha = al;
         container.addChild(label);

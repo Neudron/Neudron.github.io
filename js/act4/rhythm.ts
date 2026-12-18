@@ -696,8 +696,8 @@
     lastDlgKey = '';
     msg.style.cssText = 'left:50%;right:auto;top:50%;bottom:auto;height:auto;min-height:0;' +
       'transform:translate(-50%, -50%);width:min(620px, calc(100% - 32px));text-align:center;' +
-      'background:#0E0B12;border:3px solid #9A7FB0;box-shadow:0 0 0 2px #09060E, inset 0 0 0 2px #2B1F3A;' +
-      'padding:20px 24px;color:#F5E9E0;opacity:1;';
+      'background:rgba(14,11,18,.82);border:var(--frame-w) solid #fff;box-shadow:inset 0 0 0 var(--frame-gap) #000, inset 0 0 0 calc(var(--frame-gap) + var(--frame-rule)) #fff;' +
+      'padding:24px 32px;color:#F5E9E0;opacity:1;';
   }
   function say(s) {
     S.taunt = s || '';
@@ -867,7 +867,7 @@
     S.dmgPop = { text: row.dmg + ' DMG', at: t, x: sx, y: sy };
     var d = document.createElement('div');
     d.className = 'cast-dmg'; d.textContent = row.dmg + ' DMG';
-    d.style.cssText = 'left:' + Math.round(sx + 8 * P) + 'px;top:' + Math.round(sy - 14 * P) + 'px;font-size:' + Math.max(18, 6 * P) + 'px';
+    d.style.cssText = 'left:' + Math.round(sx + 8 * P) + 'px;top:' + Math.round(sy - 14 * P) + 'px;font-size:' + Math.max(16, Math.round(6 * P / 16) * 16) + 'px';
     wrap.appendChild(d);
     setTimeout(function () { d.remove(); }, 900);
     if (NEU.sfx && NEU.sfx.tick) NEU.sfx.tick();
@@ -1986,7 +1986,7 @@
   var lastFontCtx: any = null, lastFont = '';
   function text(str, x, y, size, col, align?) {
     var rx = Math.round(x), ry = Math.round(y), sz = Math.round(size);
-    var f = sz + 'px "Determination Mono","Determination Sans","Pixelify Sans",monospace';
+    var f = sz + 'px "Pixelify Sans"';
     if (ctx !== lastFontCtx || f !== lastFont) { ctx.font = f; lastFontCtx = ctx; lastFont = f; }
     ctx.textAlign = align || 'center'; ctx.textBaseline = 'middle';
     var o = sz >= 48 ? 4 : 2;
@@ -2735,7 +2735,7 @@
     if (!str) return;
     var fs = Math.round(17 * k * textScale()), innerW = w - 2 * taper - 2 * bw - Math.round(8 * k), lines, lh;
     for (;;) {
-      var ff = fs + 'px "Determination Mono","Determination Sans","Pixelify Sans",monospace';
+      var ff = fs + 'px "Pixelify Sans"';
       ctx.font = ff; lastFontCtx = ctx; lastFont = ff;
       var words = str.split(' '), cur = '';
       lines = [];
@@ -2902,7 +2902,7 @@
     }
     var paint: any = {
       fillStyle: '#000000', strokeStyle: '#000000', globalAlpha: 1, lineWidth: 1,
-      lineJoin: 'miter', font: '16px "Determination Mono","Pixelify Sans",monospace',
+      lineJoin: 'miter', font: '16px "Pixelify Sans"',
       textAlign: 'left', textBaseline: 'alphabetic', imageSmoothingEnabled: false,
       save: function () {
         pixiFlush();

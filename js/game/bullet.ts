@@ -780,7 +780,7 @@
   var bulletLayerParent = null, bulletLayer = null;
   function bulletTextPixi(root, text, x, y, col, ax?, maxW?) {
     var gfx = NEU.gfx, pixi = gfx.pixi;
-    var st = { fontFamily: ['Determination Mono', 'Pixelify Sans', 'monospace'], fontSize: 16, fill: col };
+    var st = { fontFamily: ['Pixelify Sans'], fontSize: 16, fill: col };
     var tObj = gfx.text ? gfx.text(text, st) : new pixi.Text({ text: text, style: st });
     tObj.anchor.set(ax || 0, 0);
     tObj.position.set(x, y);

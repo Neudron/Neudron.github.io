@@ -661,9 +661,9 @@
     if (cv) blit(cv, x, y);
     else { ctx.fillStyle = '#FF00FF'; ctx.fillRect(x, y, CW, CH); }
     ctx.fillStyle = '#1A120C';
-    ctx.font = '32px "Determination Mono","Pixelify Sans",monospace';
+    ctx.font = '32px "Pixelify Sans"';
     ctx.fillText(id === 'HEAL' ? '+3' : '3', x + 24, y + 78);
-    ctx.font = '16px "Determination Mono","Pixelify Sans",monospace';
+    ctx.font = '16px "Pixelify Sans"';
     ctx.fillText(id, x + 8, y + 96);
   }
 
@@ -676,7 +676,7 @@
   }
 
   function text(s, x, y, size, col) {
-    ctx.font = size + 'px "Determination Mono","Pixelify Sans",monospace';
+    ctx.font = size + 'px "Pixelify Sans"';
     ctx.fillStyle = '#0A0604';
     ctx.fillText(s, x + 2, y + 2);
     ctx.fillStyle = col;
@@ -688,7 +688,7 @@
   function ruleLine(line, x, y, col) {
     var w;
     if (!line) return;
-    ctx.font = '16px "Determination Mono","Pixelify Sans",monospace';
+    ctx.font = '16px "Pixelify Sans"';
     if (ctx.measureText) {
       w = ctx.measureText(line).width;
       if (w) x = Math.min(x, 640 - w - 8);
@@ -703,7 +703,7 @@
     ctx.fillStyle = gold ? '#FFE080' : '#F0D8A8'; ctx.fillRect(x, y, w, h);
     ctx.fillStyle = f[0]; ctx.fillRect(x + 4, y + 4, w - 8, h - 18);
     ctx.fillStyle = f[1]; ctx.fillRect(x + 4, y + 4, w - 8, 2);
-    ctx.font = '16px "Determination Mono","Pixelify Sans",monospace';
+    ctx.font = '16px "Pixelify Sans"';
     ctx.fillStyle = '#1A120C'; ctx.fillText(id, x + 3, y + h - 3, w - 6);
   }
 
@@ -763,7 +763,7 @@
     root.removeChildren().forEach(function (child) { child.destroy({ children: true, context: true }); });
     var paint: any = {
       fillStyle: '#000000', strokeStyle: '#000000', globalAlpha: 1, lineWidth: 1,
-      font: '16px "Determination Mono","Pixelify Sans",monospace', imageSmoothingEnabled: false,
+      font: '16px "Pixelify Sans"', imageSmoothingEnabled: false,
       save: function () {
         stack.push({
           matrix: matrix, fillStyle: paint.fillStyle, strokeStyle: paint.strokeStyle,

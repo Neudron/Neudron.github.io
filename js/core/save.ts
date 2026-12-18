@@ -166,7 +166,7 @@
     staleEl.id = 'saveStale';
     staleEl.setAttribute('role', 'alert');
     staleEl.style.cssText = 'position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:96;' +
-      'font:400 16px/1.3 var(--font, monospace);color:#FFFFFF;background:#170D1F;' +
+      'font:400 16px/1.3 var(--font);color:#FFFFFF;background:#170D1F;' +
       'border:3px solid #B892FF;padding:16px 24px;max-width:90vw;text-align:center';
     staleEl.appendChild(document.createTextNode('this game is open in another tab with newer progress. '));
     var btn: any = document.createElement('button');

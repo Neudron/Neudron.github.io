@@ -109,7 +109,7 @@ ok('PHASE banner keeps its bright palette and literal text',
 ok('game.css keeps the boss frame under .tbox', /z-index: 76/.test(css));
 
 console.log('\n5. D-04 — rhythm score stays on the 16px grid');
-ok('score line is 16px', /sm: P <= 4 \? 16/.test(rhythm) && /Determination Mono/.test(rhythm));
+ok('score line is 16px', /sm: P <= 4 \? 16/.test(rhythm) && /Pixelify Sans/.test(rhythm));
 ok('score line format unchanged', /SCORE ' \+ Math\.floor\(S\.score\)/.test(rhythm));
 
 console.log('\n6. VJ P0 / P2 — strip reveal and short-viewport menu');

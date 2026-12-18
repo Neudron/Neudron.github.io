@@ -441,7 +441,7 @@
     return c.contains('text-xl') ? 1.5 : c.contains('text-lg') ? 1.25 : 1;
   }
   function font(px, bold?) {
-    return (bold ? 'bold ' : '') + Math.round(px * textScale()) + 'px "Determination Mono","Pixelify Sans",monospace';
+    return (bold ? 'bold ' : '') + Math.round(px * textScale()) + 'px "Pixelify Sans"';
   }
 
   /* o.dashCd: this fight's dash cooldown (default DASH_CD). swings and
@@ -949,7 +949,7 @@
       if (p.big) {
         var sz = p.age < 0.08 ? 48 : 32;
         st = {
-          fontFamily: ['Determination Mono', 'Pixelify Sans', 'monospace'],
+          fontFamily: ['Pixelify Sans'],
           fontSize: Math.round(sz * textScale()),
           fontWeight: 'bold',
           fill: p.c,
@@ -957,7 +957,7 @@
         };
       } else {
         st = {
-          fontFamily: ['Determination Mono', 'Pixelify Sans', 'monospace'],
+          fontFamily: ['Pixelify Sans'],
           fontSize: Math.round(16 * textScale()),
           fill: p.c
         };
@@ -1128,7 +1128,7 @@
 
   function hudText(pixi, text, x, y, col, ax?) {
     var gfx = NEU.gfx, st = {
-      fontFamily: ['Determination Mono', 'Pixelify Sans', 'monospace'],
+      fontFamily: ['Pixelify Sans'],
       fontSize: Math.round(16 * textScale()),
       fill: col
     };
@@ -1300,7 +1300,7 @@
       var t = stage.label.t, txt = stage.label.text.split('').join(' ');
       ctx.save();
       ctx.globalAlpha = t < 0.5 ? t * 2 : (1 - t) * 2;
-      ctx.font = Math.round(32 * textScale()) + 'px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+      ctx.font = Math.round(32 * textScale()) + 'px "Pixelify Sans"'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
       ctx.lineWidth = 3; ctx.strokeStyle = '#000';
       ctx.strokeText(txt, r.AX + r.AW / 2, r.AY - 44);
       ctx.fillStyle = '#FFE0C0';
@@ -1360,7 +1360,7 @@
       var t = stage.label.t, txt = stage.label.text.split('').join(' ');
       var la = Math.max(0, Math.min(1, t < 0.5 ? t * 2 : (1 - t) * 2));
       if (la > 0) {
-        var cst = { fontFamily: 'monospace', fontSize: Math.round(32 * textScale()), fill: '#FFE0C0', stroke: { color: '#000000', width: 3 } };
+        var cst = { fontFamily: 'Pixelify Sans', fontSize: Math.round(32 * textScale()), fill: '#FFE0C0', stroke: { color: '#000000', width: 3 } };
         var card = gfx.text ? gfx.text(txt, cst) : new pixi.Text({ text: txt, style: cst });
         card.anchor.set(0.5, 1);
         card.position.set(r.AX + r.AW / 2, r.AY - 44);

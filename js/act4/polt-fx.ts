@@ -124,8 +124,8 @@
     if (!entry || entry.shadow.destroyed || entry.main.destroyed || entry.pixi !== pixi) {
       entry = {
         pixi: pixi,
-        shadow: new pixi.Text({ text: '', style: { fontFamily: '"Determination Mono","Pixelify Sans",monospace', fontSize: 32, fill: WARN.ink } }),
-        main: new pixi.Text({ text: '', style: { fontFamily: '"Determination Mono","Pixelify Sans",monospace', fontSize: 32, fill: fill } }),
+        shadow: new pixi.Text({ text: '', style: { fontFamily: '"Pixelify Sans"', fontSize: 32, fill: WARN.ink } }),
+        main: new pixi.Text({ text: '', style: { fontFamily: '"Pixelify Sans"', fontSize: 32, fill: fill } }),
         fill: fill
       };
       entry.shadow.anchor.set(0.5, 0.5);

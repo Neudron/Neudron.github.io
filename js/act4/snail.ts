@@ -277,7 +277,7 @@
         var c = mk(W, H), k = c.getContext('2d');
         F(k, 112, 8, 96, 28, '#12081E'); F(k, 113, 9, 94, 26, '#3A2414'); F(k, 113, 9, 94, 1, '#5A3418'); F(k, 113, 34, 94, 1, '#22140A');
         F(k, 116, 12, 2, 2, '#C8A040'); F(k, 202, 12, 2, 2, '#C8A040'); F(k, 116, 29, 2, 2, '#C8A040'); F(k, 202, 29, 2, 2, '#C8A040');
-        k.font = '16px "Determination Mono", monospace'; k.textBaseline = 'alphabetic'; k.textAlign = 'center';
+        k.font = '16px "Pixelify Sans"'; k.textBaseline = 'alphabetic'; k.textAlign = 'center';
         k.fillStyle = '#12081E'; k.fillText('STATION', 161, 28); k.fillStyle = '#C8A040'; k.fillText('STATION', 160, 27);
         return c;
       });

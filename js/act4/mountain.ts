@@ -885,7 +885,7 @@
   function hud(c, L, view, now, a) {
     if (!L || L.tileset !== 'mountain' || typeof c.fillText !== 'function') return;
     var s = score(L.chapter || chapterOf(L.id)), coins = coinsOf(L), x = a.x0 + 16, y = a.y0 + 20;
-    c.font = '16px monospace'; c.textBaseline = 'top';
+    c.font = '16px "Pixelify Sans"'; c.textBaseline = 'top';
     c.fillStyle = '#12081E'; c.globalAlpha = 0.82; c.fillRect(x - 4, y - 4, 208, 62); c.globalAlpha = 1;
     c.fillStyle = s.ink;
     c.fillText(s.name, x, y);

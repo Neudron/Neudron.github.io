@@ -8,7 +8,7 @@
   var P = NEU.plat;
   if (!P || !P._kinds || !P.spr) return;
   var kinds = P._kinds, T = 16, INK = '#12081E', MAG = '#FF00FF', MAGD = '#9A009A';
-  var FONT = '16px "Determination Mono","Pixelify Sans",monospace';
+  var FONT = '16px "Pixelify Sans"';
   /* Terraria's 4-neighbour frame table (Framing.cs wallFrameLookup, the same cells WorldGen.TileFrame picks for a
      plain block): index = up 1 | left 2 | right 4 | down 8 -> [frameX, frameY, stepX, stepY] in frame units,
      three variants. 16..19 are the wall-only centre variants chosen by (x % 3, y % 3). */
