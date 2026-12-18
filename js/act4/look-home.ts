@@ -143,11 +143,11 @@
     R(x + 3, y + 2, w - 6, 1, trim); R(x + 3, y + h - 3, w - 6, 1, trim);
     R(x + 2, y + 3, 1, h - 6, trim); R(x + w - 3, y + 3, 1, h - 6, trim);
     for (var i = x + 2; i < x + w - 2; i += 4) { R(i, y - 1, 1, 1, trim); R(i, y + h, 1, 1, trim); }
-    for (var wy = y + 4; wy < y + h - 4; wy++) for (var wx = x + 4 + (wy & 1) * 2; wx < x + w - 4; wx += 4) R(wx, wy, 1, 1, (wy & 2) ? 'rgba(255,255,255,0.07)' : 'rgba(9,9,14,0.14)');   /* the weave */
+    for (var wy = y + 5; wy < y + h - 5; wy += 4) { R(x + 4, wy, w - 8, 1, 'rgba(255,255,255,0.07)'); R(x + 4, wy + 1, w - 8, 1, 'rgba(9,9,14,0.13)'); }   /* the weave: courses */
     if (h >= 20 && w >= 40) {                                                    /* a diamond medallion */
       var mx = x + (w >> 1), my = y + (h >> 1);
-      for (var dy = -6; dy <= 6; dy++) { var dw = 6 - Math.abs(dy); R(mx - dw, my + dy, 1, 1, trim); R(mx + dw, my + dy, 1, 1, trim); }
-      R(mx - 1, my, 3, 1, trim); R(mx, my - 1, 1, 3, base);
+      for (var dy = -6; dy <= 6; dy++) { var dw = 6 - Math.abs(dy); R(mx - dw, my + dy, dw * 2 + 1, 1, trim); if (Math.abs(dy) < 4) R(mx - dw + 2, my + dy, dw * 2 - 3, 1, base); }
+      R(mx - 1, my - 1, 3, 3, trim);
     }
     R(x, y + h, w, 1, 'rgba(9,9,14,0.45)'); R(x + 1, y + h + 1, w - 2, 1, 'rgba(9,9,14,0.2)');
   }
@@ -190,7 +190,6 @@
         var x0 = (pane ? 81 : 67) - sh, x1 = (pane ? 93 : 79) - sh;
         R(x0, y, x1 - x0, 1, 'rgba(184,146,255,' + a + ')');
         R(x0 + 1, y, x1 - x0 - 2, 1, 'rgba(184,146,255,' + (a * 0.55) + ')');                  /* a brighter core */
-        if ((y & 1) === 0) R(x0 - 1, y, 1, 1, 'rgba(184,146,255,' + (a * 0.6) + ')');          /* a dithered edge */
       }
     }
   }
@@ -374,9 +373,9 @@
     if (solid.indexOf(ch) >= 0 && ch !== '#') {                                    /* furniture, outside your room: a clipped hedge block */
       R(X, Y, T, T, HEDGE);
       for (i = 0; i < 7; i++) R(X + ((hash(x * 9 + i, y) * 12) | 0), Y + 2 + ((hash(x, y * 9 + i) * 11) | 0), 4, 2, HEDGE_HI);
-      for (i = 0; i < 4; i++) R(X + ((hash(x * 5 + i, y + 3) * 13) | 0), Y + 3 + ((hash(x + 4, y * 5 + i) * 10) | 0), 2, 1, G0);
+      for (i = 0; i < 4; i++) R(X + ((hash(x * 5 + i, y + 3) * 12) | 0), Y + 3 + ((hash(x + 4, y * 5 + i) * 10) | 0), 3, 1, G0);
       R(X, Y + T - 2, T, 2, G1);
-      if (!hedge(0, -1)) { R(X, Y, T, 2, HEDGE_HI); for (i = 0; i < T; i++) if (hash(x * 16 + i, y) > 0.35) R(X + i, Y, 1, 1, G4); }
+      if (!hedge(0, -1)) { R(X, Y, T, 2, HEDGE_HI); for (i = 0; i < T; i += 3) if (hash(x * 16 + i, y) > 0.35) R(X + i, Y, 3, 1, G4); }
       if (!hedge(-1, 0)) R(X, Y, 1, T, G1);
       if (!hedge(1, 0)) R(X + T - 1, Y, 1, T, G1);
       return;
@@ -385,19 +384,19 @@
     else if (kind === 'honey' || kind === 'checker') flags(R, X, Y, x, y, G2, G3, G4);
     else if (kind === 'concrete') {
       R(X, Y, T, T, G1);
-      for (i = 0; i < 9; i++) R(X + ((hash(x * 7 + i, y) * 15) | 0), Y + ((hash(x, y * 7 + i) * 15) | 0), 1 + (i & 1), 1, i % 3 ? G2 : G3);
+      for (i = 0; i < 9; i++) R(X + ((hash(x * 7 + i, y) * 14) | 0), Y + ((hash(x, y * 7 + i) * 14) | 0), 2, 2, i % 3 ? G2 : G3);
     } else {
       R(X, Y, T, T, k > 0.5 ? LAWN : LAWN2);
-      for (i = 0; i < 5; i++) R(X + ((hash(x * 3 + i, y + 8) * 14) | 0), Y + 2 + ((hash(x + 8, y * 3 + i) * 11) | 0), 1, 2, i & 1 ? GRASS : LAWN2);
+      for (i = 0; i < 5; i++) R(X + ((hash(x * 3 + i, y + 8) * 13) | 0), Y + 2 + ((hash(x + 8, y * 3 + i) * 11) | 0), 2, 2, i & 1 ? GRASS : LAWN2);
     }
     if (!pathCell(x, y)) {
-      if (k > 0.74) tuft(R, X + 2 + ((k * 977) | 0) % 11, Y + 6 + ((k * 331) | 0) % 6);
+      if (k > 0.82) tuft(R, X + 2 + ((k * 977) | 0) % 11, Y + 6 + ((k * 331) | 0) % 6);
       if (hash(x * 3.1, y * 7.7) > 0.945) bloom(R, X + 3 + ((k * 563) | 0) % 9, Y + 6 + ((k * 211) | 0) % 5);
     }
     if (sky(0, -1) && !pathCell(x, y)) {                                              /* the hedge that edges the garden, facing the sky */
       R(X, Y, T, 6, HEDGE); R(X, Y + 1, T, 1, HEDGE_HI);
       for (i = 0; i < 3; i++) R(X + 1 + i * 5 + ((hash(x + i, y) * 3) | 0), Y + 2, 3, 2, HEDGE_HI);
-      for (i = 0; i < T; i++) if (hash(x * 16 + i, y + 5) > 0.3) R(X + i, Y, 1, 1, G4);   /* moonlit rim */
+      for (i = 0; i < T; i += 3) if (hash(x * 16 + i, y + 5) > 0.3) R(X + i, Y, 3, 1, G4);   /* moonlit rim */
       R(X, Y + 5, T, 1, G1); R(X, Y + 6, T, 2, INK); R(X, Y + 8, T, 1, INK2);
     }
     if (sky(0, 1)) { R(X, Y + T - 3, T, 1, G3); R(X, Y + T - 2, T, 1, G2); R(X, Y + T - 1, T, 1, G1); }   /* the terrace lip */
