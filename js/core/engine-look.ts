@@ -208,8 +208,17 @@
     }
     return out;
   }
+  /* the bands and moon bake per size: on a resize or scale change the previous size's texture is destroyed, not left on the GPU */
+  var skySized: any = {};
+  function skySizedTex(kind, n, bake) {
+    var key = 'engine/sky/' + kind + '/' + n, last = skySized[kind];
+    if (last && last.key !== key && last.tex && !last.tex.destroyed) last.tex.destroy(true);
+    var tex = NEU.gfx.texture(key, bake);
+    skySized[kind] = { key: key, tex: tex };
+    return tex;
+  }
   function skyBandsTex(sh) {
-    return NEU.gfx.texture('engine/sky/bands/' + sh, function () {
+    return skySizedTex('bands', sh, function () {
       var cv = mkCanvas(4, sh), g = cv.getContext('2d'), i, y, x;
       for (i = 0; i < SKY_BANDS.length; i++) {
         var y0 = Math.round(SKY_BANDS[i][0] * sh), y1 = i + 1 < SKY_BANDS.length ? Math.round(SKY_BANDS[i + 1][0] * sh) : sh;
@@ -230,7 +239,7 @@
     });
   }
   function skyMoonTex(R) {
-    return NEU.gfx.texture('engine/sky/moon/' + R, function () {
+    return skySizedTex('moon', R, function () {
       var D = R * 2 + 1, cv = mkCanvas(D, D), g = cv.getContext('2d'), x, y;
       for (y = -R; y <= R; y++) for (x = -R; x <= R; x++) {
         var d = Math.hypot(x, y); if (d > R) continue;
@@ -248,7 +257,7 @@
   function sky(root, w, h, camX, camY, zoneName, opts?) {
     var gfx = NEU.gfx;
     if (!root || !gfx || !gfx.pixi || w < 1 || h < 1 || (NEU.engineLook && NEU.engineLook.skyOff)) return false;
-    NEU.engineLook.skyDrawn = true;
+    if (NEU.engineLook.skyDrawn === false) NEU.engineLook.skyDrawn = true;   /* the harness arms this probe; production never writes it */
     var sh = Math.max(1, Math.min(h, Math.round((opts && opts.horizon) || h))), seed = zoneName || 'neu', i, ts;
     var now = opts && opts.now != null ? opts.now : (window.performance ? performance.now() : 0);
     var phase = reduced ? 0 : Math.floor(now / 500) & 1;
@@ -2032,7 +2041,7 @@
     get weather() { return { kind: wKind, count: parts.length, flash: flash }; },
     drawPrompt: drawPrompt, drawPromptPixi: drawPromptPixi, drawIris: drawIris, drawIrisPixi: drawIrisPixi,
     pixiContext: pixiContext, pxTexture: pxTexture,
-    acquirePixi: acquirePixi, resetPixiPool: resetPixiPool, grade: grade, ramp: ramp, sky: sky, skyStars: skyStars, skyOff: false, skyDrawn: false,
+    acquirePixi: acquirePixi, resetPixiPool: resetPixiPool, grade: grade, ramp: ramp, sky: sky, skyStars: skyStars, skyOff: false, skyDrawn: null,
     relight: relight, mix: mix, shade: shade, rgba: rgba, hash: hash,
     get reduced() { return reduced; },
     /* tests flip this to exercise the reduced-motion path */

@@ -289,17 +289,27 @@
     R(541, 214, 3, 2, '#E8A040');                                                                 /* the fish magnet */
   }
 
-  /* the night outside your room, before the house exists: the engine's sky shows through every wall cell, and the cells
-     you could stand on get flat ground (never stars under your feet) */
+  /* the night outside your room, before the house exists: the engine's sky shows through every wall cell, and every cell
+     you could stand on (not solid in the home tileset) gets flat ground, never stars. 'room' cells are your room (painted
+     by paintHouse, left alone). The room is AREA[0]; its south wall's lower half belongs to the night. */
+  function nightCell(map, solid, x, y) {
+    var bed: any = AREA[0], ch = map[y].charAt(x);
+    if (x <= bed[2] && y < bed[3]) return 'room';
+    return solid.indexOf(ch) >= 0 && ch === '#' ? 'sky' : 'ground';   /* furniture is solid too but is floor, not void */
+  }
+  function homeSolid() {
+    var ts = NEU.engine && NEU.engine.tilesets && NEU.engine.tilesets().home;
+    return (ts && ts.solid) || '#';
+  }
   function nightOutside(R, W, H, map) {
-    var g = R.g, x, y;
-    g.clearRect(11 * T, 0, (W - 11) * T, H * T);
-    g.clearRect(0, 7.5 * T, 11 * T, H * T);
+    var g = R.g, solid = homeSolid(), bed: any = AREA[0], bx = (bed[2] + 1) * T, by = bed[3] * T + T / 2, x, y;
+    g.clearRect(bx, 0, W * T - bx, H * T);
+    g.clearRect(0, by, bx, H * T - by);
     for (y = 0; y < H; y++) for (x = 0; x < W; x++) {
-      if (map[y].charAt(x) === '#' || (x < 11 && y < 7)) continue;
-      var y0 = y * T + (y === 7 && x < 11 ? 8 : 0);
+      if (nightCell(map, solid, x, y) !== 'ground') continue;
+      var y0 = Math.max(y * T, x * T < bx ? by : 0);
       R(x * T, y0, T, y * T + T - y0, GROUND);
-      if (y > 0 && map[y - 1].charAt(x) === '#') R(x * T, y0, T, 1, GROUND_LIP);   /* a lit lip where the ground meets the sky */
+      if (y > 0 && nightCell(map, solid, x, y - 1) === 'sky') R(x * T, y0, T, 1, GROUND_LIP);   /* a lit lip where the ground meets the sky */
     }
     /* your room's south wall, whole again where the hall's face reached up into it */
     R(0, 7 * T, 5 * T, 8, CAP); R(6 * T, 7 * T, 5 * T, 8, CAP);
@@ -600,5 +610,5 @@
     }
   };
 
-  NEU.lookHome = { props: PROPS, bake: bakeHouse, _bakes: bakes, forget: function () { for (var k in bakes) { delete bakes[k]; delete RA._sprites['home:' + k]; } } };
+  NEU.lookHome = { props: PROPS, bake: bakeHouse, night: nightCell, nightSolid: homeSolid, _bakes: bakes, forget: function () { for (var k in bakes) { delete bakes[k]; delete RA._sprites['home:' + k]; } } };
 })();
