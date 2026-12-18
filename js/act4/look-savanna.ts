@@ -1034,31 +1034,34 @@
     R(-1, -24, 2, 4, '#AA9738');
     for (i = 0; i < 5; i++) R(-8 + i * 4, -29 - ((hs(i, 1, 1410) * 4) | 0), 2, 2, '#675B6A');
   }
+  /* the moon's reflection: lit left, horns open right, one row per band */
+  var MOON = ['...#####..', '.####.....', '####......', '####......', '####......', '####......', '.####.....', '...#####..'];
   function pWaterhole(R) {
-    var i, a, x, y, n, mx, hw;
+    var i, a, x, y, n, mx, x0, x1;
     A().blob(R, 0, -8, 24, 8, R1); A().blob(R, 0, -8, 21, 6, C.m1);
     A().blob(R, 0, -9, 19, 5, '#0E1C2C'); A().blob(R, -3, -10, 12, 2, '#183044');
-    /* the huge low moon, reflected: a lilac crescent cut into scanline
-       bands. Every other row shifts one px and every third row is water, so
-       the ripple reads as stepped horizontal bars, never a blob. */
-    for (y = -13; y <= -5; y++) {
-      n = y + 13;
-      if (n % 3 === 2) continue;
-      hw = Math.round(Math.sqrt(Math.max(0, 25 - (y + 9) * (y + 9) * 1.4)));
-      mx = 3 + ((n & 1) ? 1 : -1);
-      if (hw < 1) continue;
-      R(mx - hw, y, hw * 2 - Math.max(0, hw - 1), 1, C.lil);
-      R(mx - hw, y, 1, 1, C.lilr);
-      if (n === 0 || n === 1) R(mx - hw + 1, y, 2, 1, C.gl);
+    /* the huge low moon, reflected: a lilac crescent (outer disc minus an
+       offset disc) cut into scanline bands. Every third row is open water
+       and odd rows shift 1px, so the ripple reads as stepped bars. */
+    y = -14;
+    for (n = 0; n < MOON.length; n++) {
+      if (n === 3 || n === 6) y++;                      /* open-water row between bands */
+      mx = -4 + ((n & 1) ? 1 : 0);                       /* odd rows shift 1px: the ripple */
+      x0 = MOON[n].indexOf('#'); x1 = MOON[n].lastIndexOf('#');
+      R(mx + x0, y, x1 - x0 + 1, 1, C.lil);
+      R(mx + x0, y, 1, 1, C.lilr);
+      if (n === 0) R(mx + x0 + 2, y, 2, 1, C.gl);
+      y++;
     }
-    R(-14, -7, 7, 1, C.lilr); R(8, -6, 9, 1, C.lilr); R(-10, -5, 5, 1, C.lild); R(10, -8, 5, 1, C.lild);
-    R(-16, -11, 5, 1, '#6AA0A8'); R(12, -10, 4, 1, '#6AA0A8');
+    R(-14, -8, 7, 1, C.lilr); R(8, -7, 9, 1, C.lilr); R(-10, -5, 6, 1, C.lild); R(10, -9, 5, 1, C.lild);
+    R(-16, -11, 5, 1, '#6AA0A8'); R(13, -11, 4, 1, '#6AA0A8');
     for (i = 0; i < 10; i++) {
       a = i / 10 * 6.2832;
       R(Math.round(Math.cos(a) * 26) - 2, Math.round(Math.sin(a) * 9), 4, 1, i & 1 ? C.m3 : C.m0);
     }
     for (i = 0; i < 9; i++) {
       x = i ? (-24 + i * 6) : -20;
+      if (x > -15 && x < 15) continue;
       R(x, -16 - ((hs(i, 1, 1420) * 3) | 0), 1, 12, C.g1);
       R(x - 1, -17, 1, 4, C.g3);
     }
