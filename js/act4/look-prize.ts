@@ -1891,71 +1891,104 @@
 
   PAINT.h1 = function (R, g, room, c) {
     var Wd = room.w, Ht = room.h, x, y, X, Y, i;
+    /* Storm ramp (ART-BIBLE §4 storm) + deep indigo sky bands tuned for ambient=0.62 */
+    var STN = ['#0A0A0F', '#171727', '#222642', '#2F405A', '#405F6F', '#537E82'];
+    var SKYB = ['#231952', '#1C1642', '#18183A', '#17203A', '#1B2C48'];
+    var SEA_B = ['#182442', '#1D2F52', '#253C60', '#2F4B6E', '#3D627E'];
+    function isOuterOpen(tx, ty) {
+      if (at(room, tx, ty) !== '#') return false;
+      var f1 = ty + 1 < Ht && at(room, tx, ty + 1) !== '#';
+      var f2 = !f1 && ty + 2 < Ht && at(room, tx, ty + 2) !== '#' && at(room, tx, ty + 1) === '#';
+      if (f1 || f2) return false;
+      var adjWalk = (ty > 0 && at(room, tx, ty - 1) !== '#') || (tx > 0 && at(room, tx - 1, ty) !== '#') || (tx + 1 < Wd && at(room, tx + 1, ty) !== '#');
+      return !adjWalk;
+    }
+
     /* 1. Ground planes: storm moor flagstones (.), raised ritual stone dais (,),
           and the Black Mirror Tidal Pool (w) */
     for (y = 0; y < Ht; y++) for (x = 0; x < Wd; x++) {
       var ch = at(room, x, y);
       X = x * T; Y = y * T;
-      if (ch === '#') { R(X, Y, T, T, MO[0]); continue; }
+      if (ch === '#') { R(X, Y, T, T, STN[0]); continue; }
       if (ch === '.') {
-        /* Irregular dark rain-slick sanctuary flagstones */
+        /* Rain-slick storm-slate sanctuary flagstones with wet moonlit bevels */
         var fh = hash(x, y, 41);
-        var tones = [MO[1], MO[2], '#18202B', '#1F2834'];
+        var tones = ['#192136', '#1C243A', '#212A42', '#26324B'];
         if (fh < 0.5) {
           R(X, Y, T, T, tones[(hash(x, y, 42) * 4) | 0]);
           R(X, Y + 9, 9, 7, tones[(hash(x, y, 43) * 4) | 0]);
           R(X + 9, Y + 9, 7, 7, tones[(hash(x, y, 44) * 4) | 0]);
-          R(X, Y + 8, T, 1, MO[0]); R(X + 8, Y + 9, 1, 7, MO[0]);
+          R(X, Y + 8, T, 1, STN[0]); R(X + 8, Y + 9, 1, 7, STN[0]);
         } else {
           for (i = 0; i < 4; i++) R(X + (i & 1) * 8, Y + (i >> 1) * 8, 8, 8, tones[(hash(x, y, 45 + i) * 4) | 0]);
-          R(X, Y + 8, T, 1, MO[0]); R(X + 8, Y, 1, 8, MO[0]); R(X + 6, Y + 8, 1, 8, MO[0]);
+          R(X, Y + 8, T, 1, STN[0]); R(X + 8, Y, 1, 8, STN[0]); R(X + 6, Y + 8, 1, 8, STN[0]);
         }
-        R(X, Y, T, 1, MO[0]); R(X, Y, 1, T, MO[0]);
-        /* Wet moonlit top-left slab bevels */
-        R(X + 1, Y + 1, 6, 1, MO[3]); R(X + 1, Y + 9, 4, 1, MO[3]);
-        /* Occasional coastal moss tufts near outer cliffs */
-        if (hash(x, y, 49) > 0.78 && (x <= 4 || x >= 16 || y >= 13)) {
-          R(X + 3, Y + 11, 3, 2, '#1A2D28'); R(X + 4, Y + 10, 2, 1, '#26423A');
+        R(X, Y, T, 1, STN[0]); R(X, Y, 1, T, STN[0]);
+        /* Wet moonlit top-left slab bevels (storm steps 3-5) */
+        var wRim = hash(x, y, 48) > 0.62 ? STN[4] : STN[3];
+        R(X + 1, Y + 1, 7, 1, wRim); R(X + 1, Y + 2, 2, 1, STN[3]);
+        R(X + 1, Y + 9, 5, 1, STN[3]);
+        /* Oxidized amber-ochre ironstone & verdigris coastal lichen flecks (natural hue variety) */
+        if (hash(x, y, 49) > 0.58 && (x <= 5 || x >= 15 || y >= 12 || y <= 6)) {
+          R(X + 3, Y + 11, 4, 2, '#244A40'); R(X + 4, Y + 10, 3, 2, '#346854');
+          if (hash(x, y, 50) > 0.45) R(X + 5, Y + 10, 2, 1, '#4C8E70');
+        } else if (hash(x, y, 50) > 0.72) {
+          R(X + 10, Y + 4, 3, 2, '#4E3C28'); R(X + 10, Y + 4, 2, 1, '#84623C');
         }
       } else if (ch === ',') {
-        /* Elevated pale-slate ritual stonework (Dais, Causeway, Stone Ring & Steps) */
+        /* Elevated storm-slate ritual stonework (Dais, Causeway, Stone Ring & Steps) */
         var sh = hash(x, y, 51);
-        R(X, Y, T, T, sh < 0.45 ? SN[2] : SN[3]);
-        R(X, Y, T, 1, SN[1]); R(X, Y, 1, T, SN[1]);
-        R(X, Y + 8, T, 1, SN[1]); R(X + ((x & 1) ? 8 : 5), Y, 1, 8, SN[1]);
-        R(X + 1, Y + 1, 7, 1, SN[4]); R(X + 1, Y + 9, 5, 1, SN[4]);
-        /* Rift Dais carved rune border (y=2..4) and central weathered runner */
+        R(X, Y, T, T, sh < 0.42 ? STN[2] : (sh > 0.78 ? '#31425B' : '#28364F'));
+        R(X, Y, T, 1, STN[1]); R(X, Y, 1, T, STN[1]);
+        R(X, Y + 8, T, 1, STN[1]); R(X + ((x & 1) ? 8 : 5), Y, 1, 8, STN[1]);
+        /* Crisp wet moonlit top-left slate highlights */
+        R(X + 1, Y + 1, 8, 1, STN[4]); R(X + 1, Y + 9, 6, 1, STN[4]);
+        if (hash(x, y, 52) > 0.65) R(X + 1, Y + 1, 3, 1, STN[5]);
+        /* Warm weathered brass/sandstone inlay ticks along dais & ring joints */
+        if ((y === 2 || y === 3) && (x === 7 || x === 13)) {
+          R(X + 2, Y + 12, 12, 2, '#6A502C'); R(X + 4, Y + 12, 8, 1, '#B48844');
+        }
+        /* Rift Dais carved rune border (y=2..4) with lilac thread glyphs */
         if (y >= 2 && y <= 4 && x === 10) {
-          R(X + 2, Y, 12, T, '#252B3B'); R(X + 4, Y, 8, T, '#30394E');
-          R(X + 7, Y + 4, 2, 2, '#7E9AD0'); R(X + 7, Y + 11, 2, 2, '#7E9AD0');
+          R(X + 2, Y, 12, T, '#1D2036'); R(X + 4, Y, 8, T, '#2B3252');
+          R(X + 2, Y, 1, T, '#6A5434'); R(X + 13, Y, 1, T, '#6A5434');
+          R(X + 6, Y + 3, 4, 3, '#3B2D66'); R(X + 7, Y + 4, 2, 2, '#B892FF');
+          R(X + 6, Y + 10, 4, 3, '#3B2D66'); R(X + 7, Y + 11, 2, 2, '#8E6BD6');
+          R(X + 7, Y + 4, 1, 1, '#F7EBF9');
         }
         /* Beveled front stone step risers along the Rift Dais (y=4) & Coastal Steps (y=14) */
         if ((y === 4 && x >= 5 && x <= 15) || (y === 14 && x >= 8 && x <= 12)) {
-          R(X, Y + 10, T, 2, '#72829A');
-          R(X, Y + 12, T, 3, SN[1]);
-          R(X, Y + 15, T, 1, '#080A10');
-          if (y === 14 && x === 10) { R(X + 6, Y + 4, 4, 2, '#7AA4E4'); R(X + 7, Y + 6, 2, 2, '#A8C8FF'); }
+          R(X, Y + 9, T, 1, STN[5]);
+          R(X, Y + 10, T, 2, STN[4]);
+          R(X, Y + 12, T, 3, STN[1]);
+          R(X, Y + 15, T, 1, STN[0]);
+          if (y === 14 && x === 10) {
+            R(X + 5, Y + 3, 6, 4, '#34265A');
+            R(X + 6, Y + 4, 4, 2, '#8E6BD6'); R(X + 7, Y + 5, 2, 2, '#B892FF');
+            R(X + 7, Y + 4, 1, 1, '#F7EBF9');
+          }
         } else if (at(room, x, y + 1) === '.') {
-          R(X, Y + 14, T, 2, SN[1]);
+          R(X, Y + 13, T, 1, STN[4]);
+          R(X, Y + 14, T, 2, STN[1]);
         }
       } else if (ch === 'w') {
-        /* The Black Mirror Tidal Pool: deep obsidian-indigo coastal mirror base (continuous reflection painted below!) */
+        /* The Black Mirror Tidal Pool: deep indigo-teal storm mirror base */
         var deep = y >= 16 && x >= 7 && x <= 13;
-        R(X, Y, T, T, deep ? WT[0] : WT[1]);
-        if (!deep) R(X + 1, Y + 1, 14, 14, WT[1]);
-        /* Irregular stepped wet basalt shoreline rim & pale sea-foam wisps breaking rigid tile borders */
+        R(X, Y, T, T, deep ? '#0E162B' : '#14223B');
+        if (!deep) R(X + 1, Y + 1, 14, 14, '#182A46');
+        /* Irregular stepped wet basalt shoreline rim & moonlit sea-foam wisps */
         if (at(room, x, y - 1) !== 'w') {
-          R(X, Y, T, 2, '#162232'); R(X, Y + 2, T, 1, WT[3]);
-          if (hash(x, y, 56) > 0.35) R(X + 2, Y + 3, 5, 1, '#587CA4');
-          if (hash(x, y, 57) > 0.55) R(X + 10, Y + 2, 4, 1, '#7CA4CC');
+          R(X, Y, T, 2, '#1A2B42'); R(X, Y + 2, T, 1, STN[4]);
+          if (hash(x, y, 56) > 0.30) R(X + 2, Y + 3, 5, 1, '#6896AE');
+          if (hash(x, y, 57) > 0.50) R(X + 10, Y + 2, 4, 1, '#9CC6CE');
         }
-        if (at(room, x - 1, y) !== 'w') { R(X, Y, 2, T, '#142030'); R(X + 2, Y + 2, 1, T - 4, WT[2]); }
-        if (at(room, x + 1, y) !== 'w') { R(X + T - 2, Y, 2, T, '#0E1622'); }
-        if (hash(x, y, 58) > 0.55) R(X + 3, Y + 7, 7, 1, WT[2]);
+        if (at(room, x - 1, y) !== 'w') { R(X, Y, 2, T, '#15253C'); R(X + 2, Y + 2, 1, T - 4, STN[3]); }
+        if (at(room, x + 1, y) !== 'w') { R(X + T - 2, Y, 2, T, '#101C30'); }
+        if (hash(x, y, 58) > 0.48) R(X + 3, Y + 7, 7, 1, STN[3]);
       }
     }
 
-    /* 1b. Continuous Room-Space Black Mirror Tidal Pool Reflections (RIFT_REF zig-zag + 2 side glints, item #41!) */
+    /* 1b. Continuous Room-Space Black Mirror Tidal Pool Reflections (rift + lilac moon + amber lamps!) */
     var rcx0 = 10 * T + 8;
     for (var wyR = 15 * T + 3; wyR < 19 * T - 2; wyR++) {
       var depth = wyR - (15 * T + 3);
@@ -1963,28 +1996,29 @@
       if (at(room, (rcx0 / T) | 0, tyR) !== 'w') continue;
       if (depth < 46 && (depth & 1) === 0) {
         var jSway = ((hash(depth, 1, 63) * 3) | 0) - 1;
-        if (at(room, 8, tyR) === 'w') R(rcx0 - 24 + jSway, wyR, 8, 1, '#0F1A2C');
-        if (at(room, 12, tyR) === 'w') R(rcx0 + 16 - jSway, wyR, 8, 1, '#0F1A2C');
+        if (at(room, 8, tyR) === 'w') R(rcx0 - 24 + jSway, wyR, 8, 1, '#192948');
+        if (at(room, 12, tyR) === 'w') R(rcx0 + 16 - jSway, wyR, 8, 1, '#192948');
       }
-      /* Warm inverted amber stormlamp glints on left (x=7) & right (x=13) pool edges */
-      if (depth >= 8 && depth <= 42 && (depth % 3) === 0 && hash(depth, 4, 66) > 0.35) {
-        var lw = Math.max(2, 7 - (depth >> 3));
-        if (at(room, 7, tyR) === 'w') R(7 * T + 8 - (lw >> 1), wyR, lw, 1, depth < 20 ? '#9C6828' : '#583A18');
-        if (at(room, 13, tyR) === 'w') R(13 * T + 8 - (lw >> 1), wyR, lw, 1, depth < 20 ? '#9C6828' : '#583A18');
+      /* Warm inverted amber brass stormlamp glints on left (x=7) & right (x=13) pool edges */
+      if (depth >= 6 && depth <= 44 && (depth % 3) === 0 && hash(depth, 4, 66) > 0.30) {
+        var lw = Math.max(2, 8 - (depth >> 3));
+        if (at(room, 7, tyR) === 'w') R(7 * T + 8 - (lw >> 1), wyR, lw, 1, depth < 22 ? '#C48436' : '#7A5024');
+        if (at(room, 13, tyR) === 'w') R(13 * T + 8 - (lw >> 1), wyR, lw, 1, depth < 22 ? '#C48436' : '#7A5024');
       }
     }
-    /* Baked zig-zag RIFT_REF bars (rows 3 & 6 dropped) + 2 detached side glints */
+    /* Baked zig-zag RIFT_REF bars (rows 3 & 6 dropped) + lilac moon shimmer */
     for (var rri = 0; rri < RIFT_REF.length; rri++) {
       var rdx = RIFT_REF[rri][0], rrw = RIFT_REF[rri][1];
       if (!rrw) continue;
       var rry = 15 * T + 4 + rri * 5;
-      R(rcx0 - rrw + rdx, rry, rrw * 2, 2, rri < 4 ? WT[3] : WT[2]);
-      R(rcx0 - (rrw >> 1) + rdx, rry, rrw, 1, rri < 5 ? '#5686C8' : WT[4]);
-      if (rri < 3) R(rcx0 - 2 + rdx, rry, 4, 1, '#9CC6FF');
+      R(rcx0 - rrw + rdx, rry, rrw * 2, 2, rri < 4 ? '#355078' : '#253A5C');
+      R(rcx0 - (rrw >> 1) + rdx, rry, rrw, 1, rri < 5 ? '#7C86E4' : STN[5]);
+      if (rri < 3) R(rcx0 - 2 + rdx, rry, 4, 1, '#B892FF');
     }
-    /* Two detached moonlit water side glints breaking symmetry */
-    R(rcx0 - 18, 16 * T + 2, 5, 1, '#7CA6E0'); R(rcx0 - 17, 16 * T + 2, 2, 1, '#C4E0FF');
-    R(rcx0 + 14, 17 * T + 3, 4, 1, '#6892CC'); R(rcx0 + 15, 17 * T + 3, 2, 1, '#B4D4FF');
+    /* Detached moonlit & lilac water side glints breaking symmetry */
+    R(rcx0 - 18, 16 * T + 2, 5, 1, STN[5]); R(rcx0 - 17, 16 * T + 2, 2, 1, '#C4E0FF');
+    R(rcx0 + 14, 17 * T + 3, 5, 1, '#8E6BD6'); R(rcx0 + 15, 17 * T + 3, 2, 1, '#B892FF');
+    R(rcx0 + 24, 16 * T + 8, 6, 1, '#6A6AD4'); R(rcx0 + 26, 16 * T + 8, 2, 1, '#E8E4F4');
     /* Irregular wet basalt tide-rocks & sea-foam breaking rectangular shoreline tile borders */
     var tideRocks: any[] = [
       [8 * T + 13, 15 * T + 1, 6, 4], [12 * T - 2, 15 * T + 2, 7, 4],
@@ -1993,31 +2027,33 @@
     ];
     for (var tri = 0; tri < tideRocks.length; tri++) {
       var tr = tideRocks[tri];
-      R(tr[0], tr[1], tr[2], tr[3], '#0A0F18');
-      R(tr[0] + 1, tr[1], tr[2] - 2, tr[3] - 1, SN[1]);
-      R(tr[0] + 1, tr[1], tr[2] - 3, 1, SN[3]);
-      R(tr[0], tr[1] + tr[3], tr[2], 1, '#5A80A8'); /* tiny pale sea-foam wisp */
+      R(tr[0], tr[1], tr[2], tr[3], STN[0]);
+      R(tr[0] + 1, tr[1], tr[2] - 2, tr[3] - 1, STN[2]);
+      R(tr[0] + 1, tr[1], tr[2] - 3, 1, STN[5]);
+      R(tr[0], tr[1] + tr[3], tr[2], 1, '#7CA8BC');
     }
 
     /* 1c. Windswept West Causeway Architecture (x=1..4, y=4..6): step risers, rusted handrail posts, cairn & sea-grass */
-    R(1 * T + 12, 5 * T + 1, 2, 14, SN[1]); R(1 * T + 11, 5 * T + 1, 1, 14, SN[4]); /* stone step riser */
-    R(3 * T + 13, 5 * T + 1, 2, 14, SN[1]); R(3 * T + 12, 5 * T + 1, 1, 14, SN[4]);
-    /* Two rusted broken wrought-iron handrail posts on causeway cliff lip */
+    R(1 * T + 12, 5 * T + 1, 2, 14, STN[1]); R(1 * T + 11, 5 * T + 1, 1, 14, STN[5]);
+    R(3 * T + 13, 5 * T + 1, 2, 14, STN[1]); R(3 * T + 12, 5 * T + 1, 1, 14, STN[5]);
+    /* Two warm rusted bronze/iron handrail posts on causeway cliff lip */
     var railP = [[2 * T + 4, 4 * T + 12], [4 * T + 6, 4 * T + 12]];
     for (var rpi = 0; rpi < 2; rpi++) {
       var rpx = railP[rpi][0], rpy = railP[rpi][1];
-      R(rpx - 1, rpy + 2, 4, 2, '#080A10');
-      R(rpx, rpy - 7, 2, 10, '#3C2822'); R(rpx, rpy - 7, 1, 9, '#6C4838'); /* rusted iron post */
-      R(rpx + 2, rpy - 5, rpi === 0 ? 7 : 4, 1, '#54382C'); /* snapped horizontal rail stub */
+      R(rpx - 1, rpy + 2, 4, 2, STN[0]);
+      R(rpx, rpy - 7, 2, 10, '#5A3624'); R(rpx, rpy - 7, 1, 9, '#A0623E');
+      R(rpx, rpy - 7, 1, 2, '#D08B52');
+      R(rpx + 2, rpy - 5, rpi === 0 ? 7 : 4, 1, '#7D4E34');
     }
-    /* Tiny storm-lashed stacked stone cairn at (2,4) */
-    R(2 * T + 11, 4 * T + 9, 5, 3, SN[0]); R(2 * T + 12, 4 * T + 9, 3, 2, SN[2]);
-    R(2 * T + 12, 4 * T + 7, 3, 2, SN[3]); R(2 * T + 13, 4 * T + 6, 2, 1, SN[4]);
-    /* Wind-bent dark sea-grass tufts leaning right in the gale along cliff lips */
-    var grassPts: any[] = [[2, 4, 2, 13], [4, 4, 12, 13], [2, 6, 6, 4], [4, 6, 10, 8], [16, 4, 4, 10], [17, 7, 8, 6]];
+    /* Tiny storm-lashed stacked stone cairn at (2,4) with warm ochre lichen */
+    R(2 * T + 11, 4 * T + 9, 5, 3, STN[0]); R(2 * T + 12, 4 * T + 9, 3, 2, STN[2]);
+    R(2 * T + 12, 4 * T + 7, 3, 2, STN[4]); R(2 * T + 13, 4 * T + 6, 2, 1, STN[5]);
+    R(2 * T + 12, 4 * T + 9, 1, 1, '#9A783C');
+    /* Wind-bent coastal sea-grass tufts leaning right in the gale along cliff lips */
+    var grassPts: any[] = [[2, 4, 2, 13], [4, 4, 12, 13], [2, 6, 6, 4], [4, 6, 10, 8], [16, 4, 4, 10], [17, 7, 8, 6], [4, 12, 3, 10], [15, 13, 10, 7]];
     for (var gpi = 0; gpi < grassPts.length; gpi++) {
       var gpx = grassPts[gpi][0] * T + grassPts[gpi][2], gpy = grassPts[gpi][1] * T + grassPts[gpi][3];
-      R(gpx, gpy, 2, 2, '#152B24'); R(gpx + 1, gpy - 2, 2, 2, '#244A3E'); R(gpx + 3, gpy - 3, 2, 1, '#346454');
+      R(gpx, gpy, 2, 2, '#1A3830'); R(gpx + 1, gpy - 2, 2, 2, '#2E6250'); R(gpx + 3, gpy - 3, 2, 1, '#4C8E72');
     }
 
     /* 2. Contact shadows under cliffs and beside canyon walls */
@@ -2025,77 +2061,79 @@
       if (at(room, x, y) === '#') continue;
       X = x * T; Y = y * T;
       if (at(room, x, y - 1) === '#') {
-        g.globalAlpha = 0.55; R(X, Y, T, 3, '#000000');
-        g.globalAlpha = 0.25; R(X, Y + 3, T, 3, '#000000');
+        g.globalAlpha = 0.48; R(X, Y, T, 3, STN[0]);
+        g.globalAlpha = 0.22; R(X, Y + 3, T, 3, STN[0]);
         g.globalAlpha = 1;
       }
-      if (at(room, x - 1, y) === '#') { g.globalAlpha = 0.32; R(X, Y, 3, T, '#000000'); g.globalAlpha = 1; }
-      if (at(room, x + 1, y) === '#') { g.globalAlpha = 0.32; R(X + T - 3, Y, 3, T, '#000000'); g.globalAlpha = 1; }
+      if (at(room, x - 1, y) === '#') { g.globalAlpha = 0.28; R(X, Y, 3, T, STN[0]); g.globalAlpha = 1; }
+      if (at(room, x + 1, y) === '#') { g.globalAlpha = 0.28; R(X + T - 3, Y, 3, T, STN[0]); g.globalAlpha = 1; }
     }
 
-    /* 3. Hand-Cut Ritual Stone Circle from RING_STONES & INNER_KERB (item #38 — zero cos/sin ellipse!) */
+    /* 3. Hand-Cut Ritual Stone Circle from RING_STONES & INNER_KERB */
     var rcx = 10 * T + 8, rcy = 10 * T + 8;
-    pool(R, g, rcx, rcy, 78, 56, '#080B12', 0.22);
+    pool(R, g, rcx, rcy, 78, 56, '#0E1220', 0.22);
     for (var rsi = 0; rsi < RING_STONES.length; rsi++) {
       var st = RING_STONES[rsi];
       var sunk = st[5] === 's';
       var sxR = rcx + st[0], syR = rcy + st[1] + (sunk ? 1 : 0), swR = st[2], shR = st[3];
-      R(sxR - 1, syR, swR + 2, shR + 1, '#090C14'); /* recessed rain groove */
-      R(sxR, syR, swR, shR, sunk ? SN[1] : SN[st[4]]);
-      R(sxR, syR, swR - 1, 1, sunk ? SN[2] : SN[4]);
-      /* Moss tucking into north ring gaps */
-      if (st[1] < -20 && (rsi & 1) === 0) {
-        R(sxR + swR, syR + 1, 2, 2, '#1A342C'); R(sxR + swR, syR + 1, 1, 1, '#2D5446');
+      R(sxR - 1, syR, swR + 2, shR + 1, STN[0]);
+      R(sxR, syR, swR, shR, sunk ? STN[2] : STN[Math.min(4, st[4] + 1)]);
+      R(sxR, syR, swR - 1, 1, sunk ? STN[3] : STN[5]);
+      if (st[1] < -16 && (rsi & 1) === 0) {
+        R(sxR + swR, syR + 1, 2, 2, '#1F443A'); R(sxR + swR, syR + 1, 1, 1, '#3E7A64');
+      } else if (rsi % 5 === 1) {
+        R(sxR + 1, syR + shR - 2, 2, 1, '#7A5E36');
       }
     }
     /* 10 low hand-cut inner kerb stones */
     for (var iki = 0; iki < INNER_KERB.length; iki++) {
       var ik = INNER_KERB[iki];
-      R(rcx + ik[0] - 1, rcy + ik[1], ik[2] + 1, ik[3] + 1, '#0A0E18');
-      R(rcx + ik[0], rcy + ik[1], ik[2], ik[3], (iki & 1) ? SN[2] : SN[1]);
-      R(rcx + ik[0], rcy + ik[1], ik[2] - 1, 1, SN[3]);
+      R(rcx + ik[0] - 1, rcy + ik[1], ik[2] + 1, ik[3] + 1, STN[0]);
+      R(rcx + ik[0], rcy + ik[1], ik[2], ik[3], (iki & 1) ? STN[3] : STN[2]);
+      R(rcx + ik[0], rcy + ik[1], ik[2] - 1, 1, STN[5]);
     }
-    /* 8 hand-pixelled weathered rune marker tablets inlaid unevenly around perimeter (SW one shattered!) */
+    /* 8 weathered rune marker tablets inlaid unevenly around perimeter (SW one shattered!) */
     for (var ti2 = 0; ti2 < 8; ti2++) {
       var tang = ti2 * (Math.PI / 4) + (hash(ti2, 3, 73) - 0.5) * 0.16;
       var tmx2 = Math.round(rcx + Math.cos(tang) * 68);
       var tmy2 = Math.round(rcy + Math.sin(tang) * 48);
       if (ti2 === 3) {
-        /* Shattered SW marker tablet: broken stone shards & coastal moss cracks */
-        R(tmx2 - 5, tmy2 - 1, 4, 3, SN[1]); R(tmx2 - 4, tmy2 - 1, 2, 1, SN[4]);
-        R(tmx2 + 2, tmy2 + 2, 3, 2, SN[2]); R(tmx2 - 1, tmy2 + 3, 4, 2, '#1A342C');
-        R(tmx2 + 4, tmy2 - 2, 2, 2, '#2B4E42');
+        R(tmx2 - 5, tmy2 - 1, 4, 3, STN[2]); R(tmx2 - 4, tmy2 - 1, 2, 1, STN[5]);
+        R(tmx2 + 2, tmy2 + 2, 3, 2, STN[3]); R(tmx2 - 1, tmy2 + 3, 4, 2, '#224A3E');
+        R(tmx2 + 4, tmy2 - 2, 2, 2, '#3E7A64');
       } else {
-        R(tmx2 - 4, tmy2 - 2, 8, 5, '#0A0E18');
-        R(tmx2 - 3, tmy2 - 2, 6, 4, SN[2]); R(tmx2 - 3, tmy2 - 2, 5, 1, '#6A7C9A');
-        R(tmx2 - 1, tmy2 - 1, 2, 2, (ti2 & 1) ? '#5A84BC' : '#7CA8E4'); /* weathered glyph */
+        R(tmx2 - 4, tmy2 - 2, 8, 5, STN[0]);
+        R(tmx2 - 3, tmy2 - 2, 6, 4, STN[3]); R(tmx2 - 3, tmy2 - 2, 5, 1, STN[5]);
+        /* Alternating lilac thread & warm amber-gold storm runes for clear hue richness */
+        R(tmx2 - 1, tmy2 - 1, 2, 2, (ti2 & 1) ? '#B892FF' : (ti2 % 4 === 0 ? '#D8A24C' : '#7CA8E4'));
       }
     }
-    /* Central carved storm compass stone medallion */
-    blob(R, rcx, rcy, 9, 6, '#0C111C');
-    blob(R, rcx, rcy, 7, 5, SN[2]);
-    R(rcx - 6, rcy, 13, 1, '#6A7C9A'); R(rcx, rcy - 4, 1, 9, '#6A7C9A');
-    R(rcx - 1, rcy - 1, 3, 2, '#8CA6CC');
+    /* Central carved storm compass stone medallion with brass cardinal pins & lilac core */
+    blob(R, rcx, rcy, 10, 7, STN[0]);
+    blob(R, rcx, rcy, 8, 5, STN[3]);
+    R(rcx - 7, rcy, 15, 1, STN[5]); R(rcx, rcy - 4, 1, 9, STN[5]);
+    R(rcx - 7, rcy, 2, 1, '#C49448'); R(rcx + 6, rcy, 2, 1, '#C49448');
+    R(rcx, rcy - 4, 1, 2, '#C49448'); R(rcx, rcy + 3, 1, 2, '#C49448');
+    R(rcx - 1, rcy - 1, 3, 2, '#8E6BD6'); R(rcx, rcy - 1, 1, 1, '#F7EBF9');
 
-    /* 4. Varied Storm Puddles (H1_PUD + PUD_SHAPE: 2 big, 4 tiny, 5 shapes) + ring-to-pool rivulet (item #39!) */
+    /* 4. Varied Storm Puddles (H1_PUD + PUD_SHAPE) with sky/amber/lilac sheen + ring-to-pool rivulet */
     for (i = 0; i < H1_PUD.length; i++) {
       var pd = H1_PUD[i], px = pd[0] * T + 8, py = pd[1] * T + 8, pw = pd[2], ph2 = pd[3], sid = pd[4] || 0;
       var prof = PUD_SHAPE[sid % PUD_SHAPE.length];
+      var pudHi = (i === 1 || i === 4) ? '#A688DC' : (i === 0 || i === 2) ? '#C89852' : '#7CAEC4';
       if (sid === 1) {
-        /* 3-bead chain */
         for (var biP = 0; biP < 3; biP++) {
           var bpx = px + prof[biP][0], bpy = py + (biP - 1);
           var bwP = Math.max(2, Math.round((pw * prof[biP][1]) / 100));
-          R(bpx - 1, bpy - 1, bwP + 2, 3, '#0E1622');
-          R(bpx, bpy, bwP, 2, '#1E324C'); R(bpx, bpy, Math.max(1, bwP - 1), 1, '#5878A0');
+          R(bpx - 1, bpy - 1, bwP + 2, 3, '#10182A');
+          R(bpx, bpy, bwP, 2, '#243C5E'); R(bpx, bpy, Math.max(1, bwP - 1), 1, pudHi);
         }
       } else if (sid === 3) {
-        /* Twin drops with dry stone gap */
         for (var tiP = 0; tiP < 2; tiP++) {
           var tpx = px + prof[tiP][0], tpy = py + (tiP ? 1 : -1);
           var twP = Math.max(2, Math.round((pw * prof[tiP][1]) / 100));
-          R(tpx - 1, tpy - 1, twP + 2, 3, '#0E1622');
-          R(tpx, tpy, twP, 2, '#1D3048'); R(tpx, tpy, Math.max(1, twP - 1), 1, '#6C8EB8');
+          R(tpx - 1, tpy - 1, twP + 2, 3, '#10182A');
+          R(tpx, tpy, twP, 2, '#223A5A'); R(tpx, tpy, Math.max(1, twP - 1), 1, pudHi);
         }
       } else {
         var rCnt = prof.length;
@@ -2103,240 +2141,407 @@
           var dyP = Math.round(((dyi - (rCnt - 1) / 2) * (ph2 * 2)) / Math.max(1, rCnt - 1));
           var wwP = Math.max(3, Math.round((pw * 2 * prof[dyi][1]) / 100));
           var sxP = px - (wwP >> 1) + prof[dyi][0];
-          if (dyi === 0) R(sxP, py + dyP - 1, wwP, 1, '#0E1622');
-          R(sxP - 1, py + dyP, 1, 2, '#0E1622');
-          R(sxP, py + dyP, wwP, 2, (dyi <= (rCnt >> 1)) ? '#1B2D44' : '#223650');
-          if (dyi === 1) R(sxP + 2, py + dyP, Math.max(2, wwP - 4), 1, '#4C6E96');
+          if (dyi === 0) R(sxP, py + dyP - 1, wwP, 1, '#10182A');
+          R(sxP - 1, py + dyP, 1, 2, '#10182A');
+          R(sxP, py + dyP, wwP, 2, (dyi <= (rCnt >> 1)) ? '#1F3554' : '#294466');
+          if (dyi === 1) R(sxP + 2, py + dyP, Math.max(2, wwP - 4), 1, STN[5]);
         }
-        R(px - (pw >> 1), py - ph2 + 1, Math.max(2, pw - 2), 1, '#6C8EB8');
+        R(px - (pw >> 1), py - ph2 + 1, Math.max(2, pw - 2), 1, pudHi);
       }
     }
-    /* Meandering rainwater rivulet trickling from south ring channel down y=13..14 steps into the Tidal Pool! */
+    /* Meandering rainwater rivulet trickling from south ring channel down y=13..14 steps into the Tidal Pool */
     for (var rvY = 13 * T + 5; rvY <= 15 * T + 2; rvY += 2) {
       var rvX = 10 * T + 5 + (((rvY >> 2) % 3) - 1);
-      R(rvX - 1, rvY, 1, 2, '#0E1622');
-      R(rvX, rvY, 2, 2, '#223854');
-      if ((rvY & 4) === 0) R(rvX, rvY, 1, 1, '#6C94C4');
+      R(rvX - 1, rvY, 1, 2, '#10182A');
+      R(rvX, rvY, 2, 2, '#2A486C');
+      if ((rvY & 4) === 0) R(rvX, rvY, 1, 1, '#8EC2D4');
     }
 
-    /* 5. Asymmetric Gothic Basalt Cliffs, Collapsed East Rim, NE Snapped Fence, Outer Dark Sea & SE Lighthouse (item #42!) */
+    /* 5. Outer # tiles: Stepped Storm Indigo Sky + Distant Peaks + Cloud Banks + Lilac Crescent Moon (top),
+          Stormy Horizon Sea + Mist Headlands (bottom), and Wet Basalt Cliffs around the sanctuary! */
+    var Wp = Wd * T, Hp = Ht * T;
+    for (y = 0; y < Ht; y++) for (x = 0; x < Wd; x++) {
+      if (!isOuterOpen(x, y)) continue;
+      X = x * T; Y = y * T;
+      for (var pyS = 0; pyS < T; pyS++) {
+        var wyS = Y + pyS;
+        if (wyS < 7 * T) {
+          /* Upper sky: stepped deep storm indigo bands with 1px Bayer edge strips */
+          var bi = wyS < 28 ? 0 : wyS < 54 ? 1 : wyS < 78 ? 2 : wyS < 98 ? 3 : 4;
+          var seamAt = bi === 0 ? 27 : bi === 1 ? 53 : bi === 2 ? 77 : bi === 3 ? 97 : -9;
+          for (var pxS = 0; pxS < T; pxS++) {
+            var wxS = X + pxS;
+            var colS = SKYB[bi];
+            if (wyS === seamAt && ((wxS + wyS) & 1) === 0) colS = SKYB[Math.min(4, bi + 1)];
+            else if (wyS === seamAt + 1 && ((wxS + wyS) & 1) === 1) colS = SKYB[bi];
+            R(wxS, wyS, 1, 1, colS);
+          }
+        } else {
+          /* Coastal flanks & abyss: layered deep storm sea & sea-mist bands (teal-indigo) */
+          var si = wyS < 156 ? 0 : wyS < 204 ? 1 : wyS < 252 ? 2 : wyS < 292 ? 3 : 4;
+          R(X, wyS, T, 1, SEA_B[si]);
+        }
+      }
+    }
+    /* Subtle coastal sea-swell crests along left/right open flanks (y=7..14) */
+    for (var fwy = 7 * T + 6; fwy < 14 * T + 6; fwy += 9) {
+      for (var fwx = 0; fwx < Wp; fwx += 14) {
+        if (!isOuterOpen(((fwx + 4) / T) | 0, (fwy / T) | 0)) continue;
+        var fwOff = ((hash(fwx, fwy, 85) * 5) | 0);
+        R(fwx + fwOff, fwy, 7, 1, '#3B587A');
+        if (hash(fwx, fwy, 86) > 0.5) R(fwx + fwOff + 2, fwy - 1, 3, 1, STN[5]);
+      }
+    }
+    /* Upper-sky distant storm mountain ridge silhouettes (50% haze toward #0C0920) + moonlit rim */
+    for (var rxM = 0; rxM < Wp; rxM += 2) {
+      var txM = (rxM / T) | 0;
+      var peakL = Math.round(62 - Math.abs(rxM - 34) * 0.48 - Math.sin(rxM * 0.14) * 6);
+      var peakR = Math.round(74 - Math.abs(rxM - 296) * 0.52 - Math.cos(rxM * 0.12) * 7);
+      var pTop = rxM < 120 ? peakL : (rxM > 224 ? peakR : 999);
+      for (var ryM = Math.max(12, pTop); ryM < 112; ryM += 2) {
+        if (!isOuterOpen(txM, (ryM / T) | 0)) continue;
+        var isEdge = ryM <= pTop + 1;
+        R(rxM, ryM, 2, 2, isEdge ? (rxM > 224 ? '#4B648E' : '#324066') : (ryM < pTop + 12 ? '#23274A' : '#1B1D3B'));
+      }
+    }
+    /* Layered billowing storm cloud banks tucked into upper sky corners */
+    var cloudBanks: any[] = [
+      [14, 18, 22, 6], [42, 22, 20, 7], [68, 16, 16, 5],
+      [252, 28, 18, 5], [312, 40, 22, 7], [284, 58, 26, 7], [322, 74, 16, 5]
+    ];
+    for (var cbi = 0; cbi < cloudBanks.length; cbi++) {
+      var cb = cloudBanks[cbi];
+      var cbx = cb[0], cby = cb[1], crx = cb[2], cry = cb[3];
+      for (var cdy = -cry; cdy <= cry; cdy++) {
+        var chw = Math.round(crx * Math.sqrt(Math.max(0, 1 - (cdy * cdy) / (cry * cry || 1))));
+        for (var cdx = -chw; cdx < chw; cdx += 2) {
+          var ccx = cbx + cdx, ccy = cby + cdy;
+          if (ccx < 0 || ccx >= Wp || ccy < 0 || ccy >= Hp) continue;
+          if (!isOuterOpen((ccx / T) | 0, (ccy / T) | 0)) continue;
+          R(ccx, ccy, 2, 1, cdy <= -cry + 2 ? '#344668' : (cdy < 1 ? '#23284A' : '#181834'));
+        }
+      }
+    }
+    /* Sparse seeded 2x2 stars where clouds part (strictly inside outer open sky tiles!) */
+    var skyStars: any[] = [
+      [18, 8, '#E8E4F4'], [54, 10, '#8C86A8'], [82, 6, '#B892FF'], [28, 34, '#E8E4F4'],
+      [12, 52, '#8C86A8'], [258, 10, '#E8E4F4'], [316, 10, '#8C86A8'], [298, 36, '#B892FF'],
+      [252, 44, '#E8E4F4'], [324, 24, '#E8E4F4'], [310, 62, '#8C86A8'], [14, 118, '#8C86A8']
+    ];
+    for (var ssi = 0; ssi < skyStars.length; ssi++) {
+      var stx = skyStars[ssi][0], sty = skyStars[ssi][1];
+      if (isOuterOpen((stx / T) | 0, (sty / T) | 0)) R(stx, sty, 2, 2, skyStars[ssi][2]);
+    }
+    /* Lilac crescent moon glimpse in the top-right sky opening (ART-BIBLE §3 palette, tuned for ambient=0.62) */
+    var mcx = 17 * T + 18, mcy = 1 * T + 8, mr = 9;
+    /* Soft stepped halo strictly inside open sky */
+    for (var hdy = -14; hdy <= 14; hdy++) for (var hdx = -14; hdx <= 14; hdx++) {
+      var hd2 = hdx * hdx + hdy * hdy;
+      if (hd2 > 196 || hd2 < 81) continue;
+      var hpx = mcx + hdx, hpy = mcy + hdy;
+      if (!isOuterOpen((hpx / T) | 0, (hpy / T) | 0)) continue;
+      if (hd2 < 130 && ((hdx + hdy) & 1) === 0) R(hpx, hpy, 1, 1, '#3A3070');
+      else if (((hdx ^ hdy) & 3) === 0) R(hpx, hpy, 1, 1, '#2B2358');
+    }
+    for (var mdy = -mr; mdy <= mr; mdy++) for (var mdx = -mr; mdx <= mr; mdx++) {
+      var md = mdx * mdx + mdy * mdy;
+      if (md > mr * mr) continue;
+      var mpx = mcx + mdx, mpy = mcy + mdy;
+      if (!isOuterOpen((mpx / T) | 0, (mpy / T) | 0)) continue;
+      var cutD = (mdx + 4) * (mdx + 4) + (mdy + 2) * (mdy + 2);
+      var mCol = cutD < (mr - 1) * (mr - 1) ? '#261D48' : (md > (mr - 2) * (mr - 2) ? '#A882F0' : '#D5BAFF');
+      R(mpx, mpy, 1, 1, mCol);
+    }
+    /* Lower-flank stormy wave crests, mist bands & distant headland silhouette + lighthouse amber sea glint */
+    for (var wyW = 14 * T + 6; wyW < Hp; wyW += 7) {
+      for (var wxW = 0; wxW < Wp; wxW += 12) {
+        var txW = ((wxW + 4) / T) | 0, tyW = (wyW / T) | 0;
+        if (!isOuterOpen(txW, tyW)) continue;
+        var wOff = ((hash(wxW, wyW, 87) * 5) | 0);
+        var wLen = 6 + ((hash(wxW, wyW, 88) * 6) | 0);
+        var isNear = wyW > 17 * T;
+        R(wxW + wOff, wyW, wLen, 1, isNear ? STN[4] : STN[3]);
+        if (hash(wxW, wyW, 89) > 0.58) R(wxW + wOff + 1, wyW - 1, Math.max(2, wLen - 4), 1, STN[5]);
+      }
+    }
+    /* Warm lighthouse beacon reflection trail on the SE storm sea */
+    for (var lry = 18 * T + 2; lry < Hp - 2; lry += 4) {
+      if (!isOuterOpen(18, (lry / T) | 0)) continue;
+      var lrw = Math.max(3, 10 - ((lry - 18 * T) >> 2));
+      R(18 * T + 8 - (lrw >> 1) + (((lry >> 2) & 1) ? 1 : -1), lry, lrw, 1, lry < 19 * T + 8 ? '#C89644' : '#7A5628');
+    }
+
+    /* 5b. Asymmetric Gothic Basalt Cliffs, Wet Slate Masonry, Collapsed East Rim, NE Fence & SE Lighthouse */
     for (y = 0; y < Ht; y++) for (x = 0; x < Wd; x++) {
       if (at(room, x, y) !== '#') continue;
       X = x * T; Y = y * T;
       var f1 = y + 1 < Ht && at(room, x, y + 1) !== '#';
       var f2 = !f1 && y + 2 < Ht && at(room, x, y + 2) !== '#' && at(room, x, y + 1) === '#';
       if (f1 || f2) {
-        R(X, Y, T, T, SN[1]);
+        R(X, Y, T, T, STN[1]);
         for (var cr = 0; cr < 4; cr++) {
           var coff = ((y * 4 + cr) & 1) ? 7 : 2;
-          R(X, Y + cr * 4, T, 3, hash(x, y * 4 + cr, 81) < 0.45 ? SN[1] : SN[2]);
-          R(X + coff, Y + cr * 4, 1, 3, MO[0]);
-          R(X, Y + cr * 4 + 3, T, 1, MO[0]);
+          R(X, Y + cr * 4, T, 3, hash(x, y * 4 + cr, 81) < 0.42 ? STN[1] : STN[2]);
+          R(X + coff, Y + cr * 4, 1, 3, STN[0]);
+          R(X, Y + cr * 4 + 3, T, 1, STN[0]);
         }
         if (f2) {
-          R(X, Y, T, 2, SN[4]); R(X, Y + 2, T, 1, SN[2]);
+          R(X, Y, T, 1, STN[5]); R(X, Y + 1, T, 1, STN[4]); R(X, Y + 2, T, 1, STN[2]);
           if (y === 0 && (x === 6 || x === 8 || x === 12 || x === 14)) {
-            R(X + 3, Y, 10, 16, SN[2]); R(X + 3, Y, 2, 16, SN[4]); R(X + 12, Y, 1, 16, MO[0]);
+            R(X + 3, Y, 10, 16, STN[2]); R(X + 3, Y, 2, 16, STN[4]); R(X + 3, Y, 1, 16, STN[5]); R(X + 12, Y, 1, 16, STN[0]);
           }
         } else {
           if (y === 1 && (x === 6 || x === 8 || x === 12 || x === 14)) {
-            R(X + 3, Y, 10, 14, SN[2]); R(X + 3, Y, 2, 14, SN[4]); R(X + 12, Y, 1, 14, MO[0]);
+            R(X + 3, Y, 10, 14, STN[2]); R(X + 3, Y, 2, 14, STN[4]); R(X + 3, Y, 1, 14, STN[5]); R(X + 12, Y, 1, 14, STN[0]);
           }
-          if (hash(x, y, 83) > 0.6) { g.globalAlpha = 0.35; R(X + 6, Y + 1, 2, 13, '#06080E'); g.globalAlpha = 1; }
-          R(X, Y + 14, T, 2, MO[0]);
+          if (hash(x, y, 83) > 0.56) { g.globalAlpha = 0.34; R(X + 6, Y + 1, 2, 13, '#06080E'); g.globalAlpha = 1; }
+          if (hash(x, y, 84) > 0.68) R(X + 2, Y + 8, 3, 2, '#2B5648');
+          R(X, Y + 14, T, 2, STN[0]);
         }
       } else {
         var adjWalk = (y > 0 && at(room, x, y - 1) !== '#') || (x > 0 && at(room, x - 1, y) !== '#') || (x + 1 < Wd && at(room, x + 1, y) !== '#');
         if (adjWalk) {
-          /* Rocky basalt rim cap */
-          R(X, Y, T, T, MO[0]);
-          if (y > 0 && at(room, x, y - 1) !== '#') { R(X, Y, T, 2, SN[3]); R(X, Y + 2, T, 1, SN[1]); }
-          if (x > 0 && at(room, x - 1, y) !== '#') { R(X, Y, 2, T, SN[3]); R(X + 2, Y, 1, T, SN[1]); }
-          if (x + 1 < Wd && at(room, x + 1, y) !== '#') { R(X + T - 2, Y, 2, T, SN[2]); }
-          /* East collapsed rim (x >= 19, y=7..13): tumbled basalt blocks & sea-spray dots */
+          /* Wet storm-slate basalt rim cap separating cliffs cleanly from sky & sea */
+          R(X, Y, T, T, STN[1]);
+          R(X + 2, Y + 4, 5, 4, STN[2]); R(X + 9, Y + 9, 5, 4, STN[0]);
+          if (y > 0 && at(room, x, y - 1) !== '#') { R(X, Y, T, 1, STN[5]); R(X, Y + 1, T, 1, STN[4]); R(X, Y + 2, T, 1, STN[2]); }
+          if (x > 0 && at(room, x - 1, y) !== '#') { R(X, Y, 1, T, STN[5]); R(X + 1, Y, 1, T, STN[4]); R(X + 2, Y, 1, T, STN[2]); }
+          if (x + 1 < Wd && at(room, x + 1, y) !== '#') { R(X + T - 2, Y, 2, T, STN[3]); R(X + T - 3, Y, 1, T, STN[4]); }
           if (x >= 19 && y >= 7 && y <= 13) {
-            R(X + 1, Y + 2, 14, 12, WT[0]);
-            R(X + 2, Y + 3, 5, 4, SN[1]); R(X + 3, Y + 3, 3, 1, SN[3]);
-            R(X + 8, Y + 9, 5, 4, SN[0]); R(X + 9, Y + 9, 3, 1, SN[2]);
-            R(X + 6, Y + 6, 1, 1, '#84AED6'); R(X + 12, Y + 4, 2, 1, '#6892BC');
+            R(X + 1, Y + 2, 14, 12, '#13213A');
+            R(X + 2, Y + 3, 5, 4, STN[2]); R(X + 3, Y + 3, 3, 1, STN[5]);
+            R(X + 8, Y + 9, 5, 4, STN[1]); R(X + 9, Y + 9, 3, 1, STN[4]);
+            R(X + 6, Y + 6, 2, 1, '#9CC6CE'); R(X + 11, Y + 4, 2, 1, '#7AA8BC');
           }
-        } else {
-          /* Outer # corners: continuous dark storm sea (WT) with horizontal wave glints (no tile checkerboard!) */
-          R(X, Y, T, T, '#060B16');
-          if (hash(x, y, 87) > 0.45) R(X + 1, Y + 5, 8, 1, WT[1]);
-          if (hash(x, y, 88) > 0.62) R(X + 6, Y + 12, 6, 1, WT[2]);
         }
       }
     }
-    /* NE snapped iron fence on rim at x=16..18, y=3..4 */
-    R(16 * T + 4, 3 * T + 2, 2, 11, '#3C2822'); R(16 * T + 4, 3 * T + 2, 1, 10, '#6C4838');
-    R(17 * T + 6, 3 * T + 4, 2, 10, '#3C2822'); R(17 * T + 6, 3 * T + 4, 1, 9, '#6C4838');
-    R(16 * T + 5, 3 * T + 5, 18, 1, '#583A2C'); R(16 * T + 5, 3 * T + 9, 10, 1, '#442C22');
-    R(18 * T + 6, 4 * T + 4, 2, 8, '#3C2822'); R(18 * T + 2, 4 * T + 7, 5, 1, '#583A2C'); /* snapped bar */
-    /* SE corner distant coastal lighthouse on rocky skerry at (18,17) — blinks 1 frame / 6s in ANIM.h1! */
-    R(18 * T + 3, 17 * T + 12, 10, 4, SN[0]); R(18 * T + 4, 17 * T + 11, 8, 2, SN[2]);
-    R(18 * T + 6, 17 * T + 3, 4, 9, '#8E9AA8'); R(18 * T + 6, 17 * T + 6, 4, 2, '#9E2E36'); /* red stripe */
-    R(18 * T + 5, 17 * T + 1, 6, 2, ST[1]); R(18 * T + 7, 17 * T + 2, 2, 2, '#5E4A24'); /* dark lantern room */
+    /* NE snapped rusted bronze/iron fence on rim at x=16..18, y=3..4 */
+    R(16 * T + 4, 3 * T + 2, 2, 11, '#583422'); R(16 * T + 4, 3 * T + 2, 1, 10, '#9E603E');
+    R(17 * T + 6, 3 * T + 4, 2, 10, '#583422'); R(17 * T + 6, 3 * T + 4, 1, 9, '#9E603E');
+    R(16 * T + 5, 3 * T + 5, 18, 1, '#845034'); R(16 * T + 5, 3 * T + 9, 10, 1, '#663E28');
+    R(18 * T + 6, 4 * T + 4, 2, 8, '#583422'); R(18 * T + 2, 4 * T + 7, 5, 1, '#845034');
+    /* SE corner distant coastal lighthouse on rocky skerry at (18,17) */
+    R(18 * T + 2, 17 * T + 12, 12, 4, STN[0]); R(18 * T + 4, 17 * T + 11, 8, 2, STN[3]);
+    R(18 * T + 4, 17 * T + 10, 6, 1, STN[5]);
+    R(18 * T + 6, 17 * T + 3, 4, 9, '#B2BEC8'); R(18 * T + 6, 17 * T + 6, 4, 2, '#C03C44');
+    R(18 * T + 5, 17 * T + 1, 6, 2, STN[1]); R(18 * T + 7, 17 * T + 2, 2, 2, '#D8A848');
 
     /* 6. Sculpted Pointed Gothic Ruined Lancet Archway framing the Lightning Rift at (10, 2) */
     var ax0 = 9 * T, ay0 = 1, aw0 = 3 * T, acx = ax0 + 24;
-    /* Left intact gothic jamb & pier; asymmetrically crumbled/weathered right shoulder */
-    R(ax0 - 4, ay0 + 6, 9, 25, SN[0]); R(ax0 - 3, ay0 + 7, 7, 24, SN[2]); R(ax0 - 3, ay0 + 7, 2, 24, SN[4]);
-    R(ax0 + aw0 - 5, ay0 + 11, 9, 20, SN[0]); R(ax0 + aw0 - 4, ay0 + 12, 7, 19, SN[2]); R(ax0 + aw0 - 4, ay0 + 12, 2, 18, SN[3]);
-    /* Two dislodged weathered stones tumbled beside the crumbled right shoulder */
-    R(ax0 + aw0 + 4, ay0 + 24, 5, 4, SN[0]); R(ax0 + aw0 + 5, ay0 + 24, 3, 2, SN[3]);
-    R(ax0 + aw0 + 1, ay0 + 28, 4, 3, SN[1]); R(ax0 + aw0 + 2, ay0 + 28, 2, 1, SN[4]);
-    /* Stepped diagonal stone voussoirs climbing to a sharp pointed gothic lancet peak + chipped keystone */
+    R(ax0 - 4, ay0 + 6, 9, 25, STN[0]); R(ax0 - 3, ay0 + 7, 7, 24, STN[2]); R(ax0 - 3, ay0 + 7, 2, 24, STN[4]); R(ax0 - 3, ay0 + 7, 1, 24, STN[5]);
+    R(ax0 + aw0 - 5, ay0 + 11, 9, 20, STN[0]); R(ax0 + aw0 - 4, ay0 + 12, 7, 19, STN[2]); R(ax0 + aw0 - 4, ay0 + 12, 2, 18, STN[4]);
+    /* Dislodged weathered stones tumbled beside the crumbled right shoulder */
+    R(ax0 + aw0 + 4, ay0 + 24, 5, 4, STN[0]); R(ax0 + aw0 + 5, ay0 + 24, 3, 2, STN[3]); R(ax0 + aw0 + 5, ay0 + 24, 2, 1, STN[5]);
+    R(ax0 + aw0 + 1, ay0 + 28, 4, 3, STN[1]); R(ax0 + aw0 + 2, ay0 + 28, 2, 1, STN[4]);
     for (var vr = 0; vr < 13; vr++) {
       var halfSpan = Math.min(18, 3 + Math.round(vr * 1.45));
       var vy = ay0 + 2 + vr;
-      /* Outer carved stone voussoir ring (right shoulder crumbled slightly at vr=3..5) */
-      R(acx - halfSpan - 4, vy, 5, 2, (vr & 1) ? SN[3] : SN[2]);
-      R(acx - halfSpan - 4, vy, 2, 1, SN[4]);
+      R(acx - halfSpan - 4, vy, 5, 2, (vr & 1) ? STN[4] : STN[3]);
+      R(acx - halfSpan - 4, vy, 2, 1, STN[5]);
       if (!(vr >= 3 && vr <= 5)) {
-        R(acx + halfSpan - 1, vy, 5, 2, (vr & 1) ? SN[2] : SN[1]);
-        R(acx + halfSpan - 1, vy, 1, 1, SN[3]);
+        R(acx + halfSpan - 1, vy, 5, 2, (vr & 1) ? STN[3] : STN[2]);
+        R(acx + halfSpan - 1, vy, 1, 1, STN[4]);
       }
-      /* Pointed lancet luminous storm rift cavity tapering cleanly to apex */
-      R(acx - halfSpan + 1, vy, halfSpan * 2 - 2, 2, '#091020');
-      if (halfSpan > 5) R(acx - halfSpan + 4, vy, (halfSpan - 4) * 2, 2, '#162A52');
-      if (halfSpan > 9) R(acx - halfSpan + 8, vy, (halfSpan - 8) * 2, 2, '#3C6AC0');
-      if (halfSpan > 12) R(acx - 4, vy, 8, 2, '#A4CCFF');
+      /* Pointed lancet luminous storm-lilac rift cavity */
+      R(acx - halfSpan + 1, vy, halfSpan * 2 - 2, 2, '#0D1028');
+      if (halfSpan > 5) R(acx - halfSpan + 4, vy, (halfSpan - 4) * 2, 2, '#242C68');
+      if (halfSpan > 9) R(acx - halfSpan + 8, vy, (halfSpan - 8) * 2, 2, '#6A6AD4');
+      if (halfSpan > 12) R(acx - 4, vy, 8, 2, '#B892FF');
     }
-    /* Lower vertical pointed lancet opening */
-    R(acx - 17, ay0 + 15, 34, 16, '#091020');
-    R(acx - 13, ay0 + 15, 26, 16, '#162A52');
-    R(acx - 9, ay0 + 15, 18, 16, '#3C6AC0');
-    R(acx - 4, ay0 + 15, 8, 16, '#A4CCFF');
-    R(acx - 2, ay0 + 17, 4, 14, '#DCEEFF');
-    /* Chipped pale-slate keystone crowning the lancet peak */
-    R(acx - 3, ay0, 6, 4, SN[0]); R(acx - 2, ay0, 4, 3, SN[3]); R(acx - 2, ay0, 3, 1, SN[4]);
-    /* Glowing blue storm sigils on flanking arch jambs */
-    R(ax0 - 1, ay0 + 12, 2, 5, '#8EB8FF'); R(ax0 + aw0 - 2, ay0 + 14, 2, 5, '#8EB8FF');
-    R(ax0 - 1, ay0 + 21, 2, 4, '#6694E0'); R(ax0 + aw0 - 2, ay0 + 22, 2, 4, '#6694E0');
+    R(acx - 17, ay0 + 15, 34, 16, '#0D1028');
+    R(acx - 13, ay0 + 15, 26, 16, '#242C68');
+    R(acx - 9, ay0 + 15, 18, 16, '#6A6AD4');
+    R(acx - 4, ay0 + 15, 8, 16, '#B892FF');
+    R(acx - 2, ay0 + 17, 4, 14, '#F7EBF9');
+    /* Chipped pale-slate keystone with warm brass mount pin */
+    R(acx - 3, ay0, 6, 4, STN[0]); R(acx - 2, ay0, 4, 3, STN[4]); R(acx - 2, ay0, 3, 1, STN[5]);
+    R(acx - 1, ay0 + 1, 2, 1, '#D8A24C');
+    /* Glowing lilac storm sigils on flanking arch jambs */
+    R(ax0 - 1, ay0 + 12, 2, 5, '#B892FF'); R(ax0 + aw0 - 2, ay0 + 14, 2, 5, '#B892FF');
+    R(ax0 - 1, ay0 + 21, 2, 4, '#6A6AD4'); R(ax0 + aw0 - 2, ay0 + 22, 2, 4, '#6A6AD4');
 
-    /* 7. Dramatic baked storm lighting pools (cool rift blue vs warm amber lamps) */
-    pool(R, g, 10 * T + 8, 3 * T + 4, 72, 34, '#7EA8FF', 0.085);
-    pool(R, g, 10 * T + 8, 3 * T, 34, 18, '#C8DCFF', 0.075);
-    pool(R, g, 7 * T + 8, 3 * T + 10, 38, 24, '#FFB85A', 0.08);
-    pool(R, g, 13 * T + 8, 3 * T + 10, 38, 24, '#FFB85A', 0.08);
-    pool(R, g, 10 * T + 8, 16 * T + 8, 66, 28, '#5A84C4', 0.065);
+    /* 7. Grounded storm-lamp pools (cool #BFD3FF halo + warm brass/amber core vs lilac rift) */
+    pool(R, g, 10 * T + 8, 3 * T + 4, 72, 34, '#8E78E8', 0.075);
+    pool(R, g, 10 * T + 8, 3 * T, 34, 18, '#BFD3FF', 0.055);
+    pool(R, g, 7 * T + 8, 3 * T + 10, 44, 26, '#BFD3FF', 0.055);
+    pool(R, g, 7 * T + 8, 3 * T + 10, 28, 18, '#FFBE64', 0.09);
+    pool(R, g, 13 * T + 8, 3 * T + 10, 44, 26, '#BFD3FF', 0.055);
+    pool(R, g, 13 * T + 8, 3 * T + 10, 28, 18, '#FFBE64', 0.09);
+    pool(R, g, 10 * T + 8, 16 * T + 8, 66, 28, '#6A8AD0', 0.06);
 
     c.lamps = [
-      { x: 10 * T + 8, y: 2 * T + 8, r: 96, col: '#98C0FF', glow: 0.3 },
-      { x: 7 * T + 8, y: 3 * T + 6, r: 66, col: '#FFBE64', glow: 0.26 },
-      { x: 13 * T + 8, y: 3 * T + 6, r: 66, col: '#FFBE64', glow: 0.26 },
-      { x: 1 * T + 8, y: 5 * T + 8, r: 58, col: '#A0B8E0', glow: 0.16 },
-      { x: 10 * T + 8, y: 10 * T + 8, r: 78, col: '#7898CC', glow: 0.14 },
-      { x: 10 * T + 8, y: 16 * T + 8, r: 84, col: '#7CA8E8', glow: 0.22 }
+      { x: 10 * T + 8, y: 2 * T + 8, r: 92, col: '#B892FF', glow: 0.20 },
+      { x: 7 * T + 8, y: 3 * T + 6, r: 64, col: '#FFBE64', glow: 0.20 },
+      { x: 13 * T + 8, y: 3 * T + 6, r: 64, col: '#FFBE64', glow: 0.20 },
+      { x: 1 * T + 8, y: 5 * T + 8, r: 58, col: '#BFD3FF', glow: 0.16 },
+      { x: 10 * T + 8, y: 10 * T + 8, r: 78, col: '#6E8CA8', glow: 0.13 },
+      { x: 10 * T + 8, y: 16 * T + 8, r: 84, col: '#8CA8E8', glow: 0.18 },
+      { x: 18 * T + 8, y: 17 * T + 4, r: 36, col: '#FFD078', glow: 0.16 }
     ];
   };
 
   ANIM.h1 = function (g, room, d, o) {
     var S = d.S, now = d.now, ox = o ? o.x : 0, oy = o ? o.y : 0;
     var Wp = room.w * T, Hp = room.h * T;
-    /* One lightning beat per 4.7 s */
-    var ph = now % 4700;
-    var flash = ph < 120;
+    var frozen = still();
+    /* One lightning beat per 4.7 s (ART-BIBLE §5 <= 1 per 4s) */
+    var ph = frozen ? 2000 : (now % 4700);
+    var flash = !frozen && ph < 120;
     if (flash) {
       g.globalAlpha = 0.14;
       g.fillStyle = '#C8D8FF';
       g.fillRect(ox, oy, Wp * S, Hp * S);
-      /* Dramatic lightning-flash water glare across the entire Black Mirror Tidal Pool */
       g.globalAlpha = 0.28;
       g.fillStyle = '#9AC4FF';
       g.fillRect(ox + (6 * T) * S, oy + (16 * T) * S, (9 * T) * S, (3 * T) * S);
       g.fillRect(ox + (9 * T) * S, oy + (15 * T + 2) * S, (3 * T) * S, (4 * T - 2) * S);
-      /* Rift electric fork reflected down the Black Mirror Tidal Pool */
       g.globalAlpha = 0.58;
       g.fillStyle = '#E8F2FF';
       g.fillRect(ox + (10 * T + 5) * S, oy + (15 * T + 2) * S, 6 * S, 48 * S);
       g.fillRect(ox + (10 * T + 3) * S, oy + (16 * T + 6) * S, 10 * S, 2 * S);
       g.fillRect(ox + (10 * T + 2) * S, oy + (17 * T + 4) * S, 12 * S, 2 * S);
-      /* Central storm compass star lights up on the lightning beat */
       g.globalAlpha = 0.45;
       g.fillRect(ox + (10 * T + 6) * S, oy + (10 * T + 7) * S, 5 * S, 2 * S);
       g.globalAlpha = 1;
+    }
+    /* Subtle twinkling 2x2 sky stars (<= 1 Hz, static under reduced motion; strictly outside walkable ground!) */
+    var twStars: any[] = [
+      [18, 8, '#E8E4F4'], [82, 6, '#B892FF'], [258, 10, '#E8E4F4'], [298, 36, '#B892FF'], [324, 24, '#E8E4F4']
+    ];
+    var twTick = frozen ? -1 : ((now / 1100) | 0);
+    for (var tsi = 0; tsi < twStars.length; tsi++) {
+      if (twTick >= 0 && (twTick + tsi * 2) % 5 === 0) {
+        g.globalAlpha = 0.85;
+        g.fillStyle = '#F7EBF9';
+        g.fillRect(ox + twStars[tsi][0] * S, oy + twStars[tsi][1] * S, 2 * S, 2 * S);
+      }
+    }
+    /* Slow moon-veil cloud wisp drifting across the upper-right sky pocket */
+    if (!frozen) {
+      var cwX = 16 * T + 12 + (((now / 900) | 0) % 44);
+      g.globalAlpha = 0.16;
+      g.fillStyle = '#344668';
+      g.fillRect(ox + cwX * S, oy + (1 * T + 12) * S, 18 * S, 2 * S);
+      g.fillRect(ox + (cwX + 4) * S, oy + (1 * T + 11) * S, 10 * S, S);
+    }
+    /* Grounded cool storm-lamp halo pulse (#BFD3FF) + warm flame shimmer under (7,3) & (13,3) */
+    var lpStep = frozen ? 0 : (((now / 420) | 0) & 1);
+    for (var lpi = 0; lpi < 2; lpi++) {
+      var lxP = (lpi === 0 ? 7 : 13) * T + 8, lyP = 3 * T + 10;
+      g.globalAlpha = lpStep === lpi ? 0.12 : 0.08;
+      g.fillStyle = '#BFD3FF';
+      g.fillRect(ox + (lxP - 18) * S, oy + (lyP - 6) * S, 36 * S, 12 * S);
+      g.globalAlpha = lpStep === lpi ? 0.18 : 0.12;
+      g.fillStyle = '#FFD078';
+      g.fillRect(ox + (lxP - 9) * S, oy + (lyP - 3) * S, 18 * S, 7 * S);
     }
     /* Shared H1_PUD puddles reflect the flash and steady storm sky glints */
     for (var p = 0; p < H1_PUD.length; p++) {
       var pd = H1_PUD[p];
       var fx = pd[0] * T + 8, fy = pd[1] * T + 8;
       var fw = Math.max(2, pd[2] - 2);
-      g.globalAlpha = flash ? 0.65 : 0.22;
-      g.fillStyle = flash ? '#C8D8FF' : '#7896C0';
+      g.globalAlpha = flash ? 0.65 : 0.24;
+      g.fillStyle = flash ? '#C8D8FF' : (p === 1 || p === 4 ? '#A688DC' : '#7CAEC4');
       g.fillRect(ox + (fx - fw) * S, oy + (fy - 1) * S, fw * 2 * S, 2 * S);
     }
-    /* Live asymmetric ragged electric-blue corona tendrils licking the gothic lancet jambs (<= 2.5 Hz) */
-    var arcTick = (now / 420) | 0;
+    /* Live asymmetric ragged lilac-blue corona tendrils licking the gothic lancet jambs (<= 2.5 Hz) */
+    var arcTick = frozen ? 0 : ((now / 420) | 0);
     var arcSide = (arcTick & 1) ? 1 : -1;
     var arcY = 10 + ((arcTick * 5) % 16);
     g.globalAlpha = flash ? 0.9 : 0.65;
-    g.fillStyle = flash ? '#FFFFFF' : '#9CC8FF';
+    g.fillStyle = flash ? '#FFFFFF' : '#B892FF';
     g.fillRect(ox + (10 * T + 8 + arcSide * 11) * S, oy + arcY * S, 4 * S, S);
     g.fillRect(ox + (10 * T + 8 + arcSide * 8) * S, oy + (arcY + 1) * S, 3 * S, S);
-    g.fillStyle = '#5C92E8';
+    g.fillStyle = '#6A6AD4';
     g.fillRect(ox + (10 * T + 8 - arcSide * 12) * S, oy + (26 - (arcY >> 1)) * S, 4 * S, S);
     g.globalAlpha = 1;
-    /* Live rippling Rift reflection rotating RIFT_REF by rt + outer sea whitecaps (now/830) & SE lighthouse (now%6000<120) */
-    var rt = (now / 380) | 0;
+    /* Live rippling Rift reflection rotating RIFT_REF by rt + outer sea whitecaps + SE lighthouse */
+    var rt = frozen ? 0 : ((now / 380) | 0);
     for (var rb = 0; rb < RIFT_REF.length; rb++) {
       var rf = RIFT_REF[(rb + rt) % RIFT_REF.length];
       if (!rf[1]) continue;
       g.globalAlpha = flash ? 0.62 : (rb & 1) ? 0.36 : 0.22;
-      g.fillStyle = rb < 3 ? '#B4D4FF' : '#7AA8E8';
+      g.fillStyle = rb < 3 ? '#B892FF' : '#7AA8E8';
       g.fillRect(ox + (10 * T + 8 - (rf[1] >> 1) + rf[0]) * S, oy + (15 * T + 5 + rb * 5) * S, rf[1] * S, S);
     }
     /* Two subtle shifting side glints in the Black Mirror Tidal Pool */
-    g.globalAlpha = 0.34; g.fillStyle = '#9EC8FA';
+    g.globalAlpha = 0.36; g.fillStyle = '#9EC8FA';
     g.fillRect(ox + (10 * T - 10 + (rt & 1)) * S, oy + (16 * T + 2) * S, 4 * S, S);
-    g.fillRect(ox + (10 * T + 22 - (rt & 1)) * S, oy + (17 * T + 3) * S, 3 * S, S);
-    /* Outer sea 2px whitecaps stepping at now / 830 + distant SE lighthouse blink (1 frame / 6s) */
-    var wcTick = (now / 830) | 0;
-    g.globalAlpha = 0.45; g.fillStyle = '#86B0D8';
+    g.globalAlpha = 0.42; g.fillStyle = '#B892FF';
+    g.fillRect(ox + (10 * T + 22 - (rt & 1)) * S, oy + (17 * T + 3) * S, 4 * S, S);
+    /* Outer sea 2px whitecaps stepping at now / 830 + distant SE lighthouse blink */
+    var wcTick = frozen ? 0 : ((now / 830) | 0);
+    g.globalAlpha = 0.48; g.fillStyle = '#8EC2D4';
     for (var wi = 0; wi < H1_WHITECAPS.length; wi++) {
       var wcx = H1_WHITECAPS[wi][0] * T + 3 + (((wcTick + wi * 3) % 5) * 2);
       var wcy = H1_WHITECAPS[wi][1] * T + 6 + ((wi & 1) * 3);
       g.fillRect(ox + wcx * S, oy + wcy * S, 2 * S, S);
     }
-    if ((now % 6000) < 120) {
+    if (!frozen && (now % 5600) < 160) {
       g.globalAlpha = 0.92; g.fillStyle = '#FFFCE0';
       g.fillRect(ox + (18 * T + 6) * S, oy + (17 * T + 1) * S, 4 * S, 3 * S);
-      g.globalAlpha = 0.25; g.fillStyle = '#FFE89A';
-      g.fillRect(ox + (18 * T + 2) * S, oy + (17 * T) * S, 12 * S, 5 * S);
+      g.globalAlpha = 0.28; g.fillStyle = '#FFD078';
+      g.fillRect(ox + (18 * T + 1) * S, oy + (17 * T) * S, 14 * S, 5 * S);
+      g.fillRect(ox + (18 * T + 5) * S, oy + (18 * T + 4) * S, 7 * S, 2 * S);
     }
-    /* Held-step coastal mist wisps: (now / 380) | 0 with MIST_SPEED & MIST_DY (item #40!) */
-    var mStep = (now / 380) | 0;
-    for (var mb = 0; mb < 4; mb++) {
-      var my = (5 + mb * 4) * T + 6 + MIST_DY[(mStep + mb) % 3];
-      var mx = ((mStep * MIST_SPEED[mb] + mb * 83) % (Wp + 76)) - 76;
-      g.fillStyle = '#B8D0EC';
-      g.globalAlpha = 0.05;
-      g.fillRect(ox + mx * S, oy + (my + 2) * S, 10 * S, S);
-      g.fillRect(ox + (mx + 56) * S, oy + (my + 1) * S, 12 * S, S);
-      g.globalAlpha = 0.075;
-      g.fillRect(ox + (mx + 8) * S, oy + (my + 1) * S, 24 * S, 2 * S);
-      g.fillRect(ox + (mx + 34) * S, oy + (my + 2) * S, 24 * S, 2 * S);
-      g.globalAlpha = 0.09;
-      g.fillRect(ox + (mx + 14) * S, oy + my * S, 14 * S, 2 * S);
-      g.fillRect(ox + (mx + 38) * S, oy + (my + 1) * S, 12 * S, S);
-    }
-    /* Thinned falling storm rain streaks + 1-beat pixel splash rings (softens doubling w/ engine storm; keeps fixes906 tokens!) */
-    for (var i = 0; i < 30; i++) {
-      var k = ((now * 0.0014 + hash(i, 1, 91)) % 1);
-      var sx = 18 + ((hash(i, 2, 92) * (Wp - 36)) | 0);
-      var sy = 20 + ((hash(i, 3, 93) * (Hp - 42)) | 0);
-      if (k < 0.92) {
-        var dropY = sy - Math.round((0.92 - k) * 34);
-        var dropX = sx - Math.round((0.92 - k) * 11);
-        g.globalAlpha = 0.24;
-        g.fillStyle = '#7E98BE';
-        g.fillRect(ox + dropX * S, oy + dropY * S, S, 3 * S);
-      } else {
-        var sw = k < 0.96 ? 1 : 2;
-        g.globalAlpha = 0.36;
-        g.fillStyle = '#9EB8DC';
-        g.fillRect(ox + (sx - sw) * S, oy + sy * S, (sw * 2 + 1) * S, S);
+    /* Crisp pixel rain-splash flicks on exposed stone ledges (honors prefers-reduced-motion) */
+    if (!frozen) {
+      var ledgePts: any[] = [
+        [6, 4, 4, 10], [9, 4, 12, 10], [12, 4, 6, 10], [14, 4, 10, 10],
+        [2, 5, 6, 12], [4, 5, 11, 10], [16, 4, 8, 9],
+        [7, 7, 5, 12], [13, 7, 10, 12], [9, 14, 4, 10], [11, 14, 12, 10],
+        [8, 16, 6, 9], [12, 17, 10, 8]
+      ];
+      var spTick = (now / 150) | 0;
+      for (var lsi = 0; lsi < ledgePts.length; lsi++) {
+        var phL = (spTick + lsi * 3) % 9;
+        if (phL > 1) continue;
+        var lsx = ledgePts[lsi][0] * T + ledgePts[lsi][2];
+        var lsy = ledgePts[lsi][1] * T + ledgePts[lsi][3];
+        g.globalAlpha = phL === 0 ? 0.62 : 0.34;
+        g.fillStyle = phL === 0 ? '#BFD3FF' : '#537E82';
+        if (phL === 0) {
+          g.fillRect(ox + lsx * S, oy + (lsy - 2) * S, S, 2 * S);
+          g.fillRect(ox + (lsx - 2) * S, oy + lsy * S, 5 * S, S);
+        } else {
+          g.fillRect(ox + (lsx - 3) * S, oy + (lsy - 1) * S, 2 * S, S);
+          g.fillRect(ox + (lsx + 2) * S, oy + (lsy - 1) * S, 2 * S, S);
+        }
+      }
+      /* Held-step coastal mist wisps */
+      var mStep = (now / 380) | 0;
+      for (var mb = 0; mb < 4; mb++) {
+        var my = (5 + mb * 4) * T + 6 + MIST_DY[(mStep + mb) % 3];
+        var mx = ((mStep * MIST_SPEED[mb] + mb * 83) % (Wp + 76)) - 76;
+        g.fillStyle = '#B8D0EC';
+        g.globalAlpha = 0.045;
+        g.fillRect(ox + mx * S, oy + (my + 2) * S, 10 * S, S);
+        g.fillRect(ox + (mx + 56) * S, oy + (my + 1) * S, 12 * S, S);
+        g.globalAlpha = 0.07;
+        g.fillRect(ox + (mx + 8) * S, oy + (my + 1) * S, 24 * S, 2 * S);
+        g.fillRect(ox + (mx + 34) * S, oy + (my + 2) * S, 24 * S, 2 * S);
+        g.globalAlpha = 0.085;
+        g.fillRect(ox + (mx + 14) * S, oy + my * S, 14 * S, 2 * S);
+        g.fillRect(ox + (mx + 38) * S, oy + (my + 1) * S, 12 * S, S);
+      }
+      /* Falling storm rain streaks + 1-beat pixel splash rings */
+      for (var i = 0; i < 30; i++) {
+        var k = ((now * 0.0014 + hash(i, 1, 91)) % 1);
+        var sx = 18 + ((hash(i, 2, 92) * (Wp - 36)) | 0);
+        var sy = 20 + ((hash(i, 3, 93) * (Hp - 42)) | 0);
+        if (k < 0.92) {
+          var dropY = sy - Math.round((0.92 - k) * 34);
+          var dropX = sx - Math.round((0.92 - k) * 11);
+          g.globalAlpha = 0.24;
+          g.fillStyle = '#8EB4D4';
+          g.fillRect(ox + dropX * S, oy + dropY * S, S, 3 * S);
+        } else {
+          var sw = k < 0.96 ? 1 : 2;
+          g.globalAlpha = 0.42;
+          g.fillStyle = '#BFD3FF';
+          g.fillRect(ox + (sx - sw) * S, oy + sy * S, (sw * 2 + 1) * S, S);
+        }
       }
     }
     g.globalAlpha = 1;
@@ -2345,113 +2550,126 @@
   /* ── h2_machine: oversized tiled liminal vending hall ────────────── */
   PAINT.h2 = function (R, g, room, c) {
     var Wd = room.w, Ht = room.h, x, y, X, Y;
+    var STN = ['#0A0A0F', '#171727', '#222642', '#2F405A', '#405F6F', '#537E82'];
     for (y = 0; y < Ht; y++) for (x = 0; x < Wd; x++) {
       var ch = at(room, x, y);
       X = x * T; Y = y * T;
-      if (ch === '#') { R(X, Y, T, T, TL[0]); continue; }
+      if (ch === '#') {
+        /* Southern bulkhead wall (y=18): riveted storm-steel cladding instead of flat black bar */
+        if (y === Ht - 1) {
+          R(X, Y, T, T, STN[1]);
+          R(X, Y, T, 1, STN[4]); R(X, Y + 1, T, 1, STN[2]);
+          R(X, Y + 7, T, 1, STN[0]); R(X, Y + 8, T, 1, STN[3]);
+          R(X + 1, Y + 3, 2, 2, STN[3]); R(X + 13, Y + 3, 2, 2, STN[3]);
+          R(X + 1, Y + 12, 2, 2, hash(x, y, 61) > 0.65 ? '#7A5434' : STN[2]);
+          R(X + 13, Y + 12, 2, 2, STN[2]);
+          R(X, Y + 15, T, 1, STN[0]);
+          if (x === 14 || x === 16) {
+            R(X + 2, Y + 1, 12, 2, '#9CB2D4');
+          }
+          continue;
+        }
+        R(X, Y, T, T, STN[0]); continue;
+      }
       if (ch === 't') {
-        /* 8x8 ceramic tiles — east half visibly older & yellow-tinted #4E5A4A with feathered transition (item #45!) */
+        /* 8x8 ceramic tiles — deeper storm-slate west wing vs aged olive-slate east wing (keeps dark in band!) */
         var oldE = x > 16 || (x === 16 && hash(x, y, 45) > 0.25) || (x === 15 && hash(x, y, 45) > 0.65);
-        R(X, Y, T, T, oldE ? '#3C463A' : TL[2]);
+        R(X, Y, T, T, oldE ? '#242C26' : STN[1]);
         for (var ty = 0; ty < T; ty += 8) for (var tx = 0; tx < T; tx += 8) {
           var th = hash(x * 2 + (tx >> 3), y * 2 + (ty >> 3), 17);
-          var damp = hash(x >> 1, y >> 1, 29) < 0.25;
+          var damp = hash(x >> 1, y >> 1, 29) < 0.28;
           var tFill = oldE
-            ? (damp ? '#364034' : th < 0.25 ? '#424E3E' : th > 0.78 ? '#586452' : '#4E5A4A')
-            : (damp ? TL[1] : th < 0.2 ? TL[1] : th > 0.85 ? TL[3] : TL[2]);
-          var tTop = oldE ? (damp ? '#465242' : '#64705C') : (damp ? TL[2] : TL[3]);
+            ? (damp ? '#1E2521' : th < 0.25 ? '#252E28' : th > 0.78 ? '#333F36' : '#2C3730')
+            : (damp ? '#131625' : th < 0.2 ? '#15192B' : th > 0.85 ? '#242D46' : '#1D243A');
+          var tTop = oldE ? (damp ? '#2D3830' : '#404E42') : (damp ? '#243048' : STN[3]);
           R(X + tx, Y + ty, 7, 7, tFill);
           R(X + tx, Y + ty, 7, 1, tTop);
-          R(X + tx + 7, Y + ty, 1, 8, oldE ? '#181E1A' : TL[0]);
-          R(X + tx, Y + ty + 7, 8, 1, oldE ? '#181E1A' : TL[0]);
+          R(X + tx + 7, Y + ty, 1, 8, oldE ? '#101412' : STN[0]);
+          R(X + tx, Y + ty + 7, 8, 1, oldE ? '#101412' : STN[0]);
         }
       } else if (ch === ',') {
-        /* Worn industrial concrete approach with expansion joints, safety borders & wear */
-        R(X, Y, T, T, CN[2]);
+        /* Deeper storm-slate concrete approach with crisp expansion joints & peeling yellow safety stripes */
+        R(X, Y, T, T, '#1E2332');
         var chh = hash(x, y, 11);
-        if (chh < 0.42) R(X + ((chh * 20) | 0) % 8, Y + ((chh * 30) | 0) % 10, 5, 1, CN[1]);
-        if (chh > 0.7) R(X + ((chh * 41) | 0) % 10, Y + ((chh * 17) | 0) % 12, 3, 1, CN[3]);
+        if (chh < 0.42) R(X + ((chh * 20) | 0) % 8, Y + ((chh * 30) | 0) % 10, 5, 1, '#141825');
+        if (chh > 0.68) R(X + ((chh * 41) | 0) % 10, Y + ((chh * 17) | 0) % 12, 3, 1, STN[3]);
         /* Transverse concrete expansion joints every 2-3 tiles + chipped hairline cracks */
         if (y === 9 || y === 12 || y === 15) {
-          R(X, Y, T, 1, CN[0]); R(X, Y + 1, T, 1, CN[3]);
-          if (hash(x, y, 13) > 0.45) { R(X + 5, Y + 1, 1, 4, CN[0]); R(X + 6, Y + 4, 2, 1, CN[1]); }
+          R(X, Y, T, 1, STN[0]); R(X, Y + 1, T, 1, STN[3]);
+          if (hash(x, y, 13) > 0.45) { R(X + 5, Y + 1, 1, 4, STN[0]); R(X + 6, Y + 4, 2, 1, '#151926'); }
         }
         /* Faded peeling yellow industrial safety border line inset 2px from T-strip edges */
         var wT = at(room, x - 1, y) === 't', eT = at(room, x + 1, y) === 't';
         var nT = at(room, x, y - 1) === 't', sT = at(room, x, y + 1) === 't';
         if (wT) {
-          R(X, Y, 1, T, CN[0]);
-          if (hash(x, y, 19) > 0.22) R(X + 2, Y + 1, 2, 13, '#7A682C');
-          if (hash(x, y, 20) > 0.55) R(X + 2, Y + 3, 1, 5, '#584B20');
+          R(X, Y, 1, T, STN[0]);
+          if (hash(x, y, 19) > 0.22) R(X + 2, Y + 1, 2, 13, '#8A7230');
+          if (hash(x, y, 20) > 0.55) R(X + 2, Y + 3, 1, 5, '#58481E');
         }
         if (eT) {
-          R(X + 15, Y, 1, T, CN[0]);
-          if (hash(x, y, 21) > 0.22) R(X + 12, Y + 1, 2, 13, '#7A682C');
-          if (hash(x, y, 22) > 0.55) R(X + 13, Y + 6, 1, 6, '#584B20');
+          R(X + 15, Y, 1, T, STN[0]);
+          if (hash(x, y, 21) > 0.22) R(X + 12, Y + 1, 2, 13, '#8A7230');
+          if (hash(x, y, 22) > 0.55) R(X + 13, Y + 6, 1, 6, '#58481E');
         }
-        if (nT && hash(x, y, 23) > 0.2) R(X + 1, Y + 2, 14, 2, '#7A682C');
-        if (sT && hash(x, y, 24) > 0.2) R(X + 1, Y + 12, 14, 2, '#7A682C');
+        if (nT && hash(x, y, 23) > 0.2) R(X + 1, Y + 2, 14, 2, '#8A7230');
+        if (sT && hash(x, y, 24) > 0.2) R(X + 1, Y + 12, 14, 2, '#8A7230');
         /* Bolted steel threshold grate framing the southern bulkhead hatch (y=17) */
         if (y === 17 && x >= 14 && x <= 16) {
-          R(X, Y + 6, T, 10, '#14191E'); R(X + 1, Y + 7, T - 2, 8, '#262E36');
-          for (var gx2 = 2; gx2 <= 13; gx2 += 3) R(X + gx2, Y + 8, 2, 6, '#0B0E12');
-          R(X + 1, Y + 6, 2, 1, '#586470'); R(X + 13, Y + 6, 2, 1, '#586470');
-          R(X + 2, Y + 4, 4, 2, '#7A682C'); R(X + 10, Y + 4, 4, 2, '#7A682C');
+          R(X, Y + 6, T, 10, '#101420'); R(X + 1, Y + 7, T - 2, 8, STN[2]);
+          for (var gx2 = 2; gx2 <= 13; gx2 += 3) R(X + gx2, Y + 8, 2, 6, STN[0]);
+          R(X + 1, Y + 6, 2, 1, STN[5]); R(X + 13, Y + 6, 2, 1, STN[5]);
+          R(X + 2, Y + 4, 4, 2, '#9A7E34'); R(X + 10, Y + 4, 4, 2, '#9A7E34');
         }
       }
-      if (at(room, x, y - 1) === '#') R(X, Y, T, 3, '#080B0E');
+      if (at(room, x, y - 1) === '#') R(X, Y, T, 3, STN[0]);
     }
 
     /* Cracked & missing ceramic tile clusters exposing dark raw concrete subfloor */
     var brokenT: any[] = [[4, 5], [6, 14], [25, 6], [27, 12], [9, 15], [22, 14]];
     for (var bti = 0; bti < brokenT.length; bti++) {
       var btx = brokenT[bti][0] * T, bty = brokenT[bti][1] * T;
-      R(btx + 1, bty + 1, 14, 7, '#111618'); R(btx + 2, bty + 2, 11, 5, '#1D2426');
-      R(btx + 8, bty + 8, 7, 7, '#111618'); R(btx + 9, bty + 9, 5, 5, '#1A2022');
-      R(btx + 4, bty + 9, 3, 2, TL[3]); R(btx + 12, bty + 3, 2, 2, TL[3]); /* ceramic shards */
+      R(btx + 1, bty + 1, 14, 7, STN[0]); R(btx + 2, bty + 2, 11, 5, '#191E28');
+      R(btx + 8, bty + 8, 7, 7, STN[0]); R(btx + 9, bty + 9, 5, 5, '#161B24');
+      R(btx + 4, bty + 9, 3, 2, STN[3]); R(btx + 12, bty + 3, 2, 2, STN[4]);
     }
 
     /* Two asymmetrical recessed rusty brass floor drains with damp wall-vent seepage trails */
     var drains: any[] = [[9, 5], [24, 9]];
     for (var dri = 0; dri < drains.length; dri++) {
       var drx = drains[dri][0] * T + 3, dry = drains[dri][1] * T + 3;
-      /* Damp dark seepage trail from north wall toward drain */
-      R(drx + 3, 3 * T + 1, 4, dry - (3 * T), '#141D1E');
-      R(drx + 4, 3 * T + 1, 2, dry - (3 * T), '#101718');
-      /* Rusty brass rim + iron drain slots */
-      R(drx - 1, dry - 1, 12, 12, '#4A321C'); R(drx, dry, 10, 10, '#6A4A2A');
-      R(drx + 1, dry + 1, 8, 8, '#0C1010');
-      for (var dsy = 2; dsy <= 7; dsy += 2) R(drx + 2, dry + dsy, 6, 1, '#263030');
+      R(drx + 3, 3 * T + 1, 4, dry - (3 * T), '#121922');
+      R(drx + 4, 3 * T + 1, 2, dry - (3 * T), '#0D131B');
+      R(drx - 1, dry - 1, 12, 12, '#5A3A1E'); R(drx, dry, 10, 10, '#8A6030');
+      R(drx + 1, dry + 1, 8, 8, '#0B0F14');
+      for (var dsy = 2; dsy <= 7; dsy += 2) R(drx + 2, dry + dsy, 6, 1, STN[3]);
     }
 
     /* Bolted steel floor power-conduit channels from hpanels (7,6 & 23,6) to vending machines (12/15/18,8) */
-    R(7 * T + 8, 6 * T + 11, 5 * T + 4, 3, '#161E22'); R(7 * T + 8, 6 * T + 11, 5 * T + 4, 1, '#3B4C52');
-    R(12 * T + 9, 6 * T + 11, 3, 2 * T - 6, '#161E22'); R(12 * T + 9, 6 * T + 11, 1, 2 * T - 6, '#3B4C52');
-    R(12 * T + 12, 7 * T + 5, 3 * T - 2, 3, '#161E22'); R(12 * T + 12, 7 * T + 5, 3 * T - 2, 1, '#3B4C52');
-    R(18 * T + 8, 6 * T + 12, 5 * T + 2, 3, '#161E22'); R(18 * T + 8, 6 * T + 12, 5 * T + 2, 1, '#3B4C52');
-    R(18 * T + 7, 6 * T + 12, 3, 2 * T - 7, '#161E22'); R(18 * T + 7, 6 * T + 12, 1, 2 * T - 7, '#3B4C52');
+    R(7 * T + 8, 6 * T + 11, 5 * T + 4, 3, '#111624'); R(7 * T + 8, 6 * T + 11, 5 * T + 4, 1, STN[4]);
+    R(12 * T + 9, 6 * T + 11, 3, 2 * T - 6, '#111624'); R(12 * T + 9, 6 * T + 11, 1, 2 * T - 6, STN[4]);
+    R(12 * T + 12, 7 * T + 5, 3 * T - 2, 3, '#111624'); R(12 * T + 12, 7 * T + 5, 3 * T - 2, 1, STN[4]);
+    R(18 * T + 8, 6 * T + 12, 5 * T + 2, 3, '#111624'); R(18 * T + 8, 6 * T + 12, 5 * T + 2, 1, STN[4]);
+    R(18 * T + 7, 6 * T + 12, 3, 2 * T - 7, '#111624'); R(18 * T + 7, 6 * T + 12, 1, 2 * T - 7, STN[4]);
     for (var bcx = 8 * T; bcx <= 22 * T; bcx += 16) {
-      if (bcx <= 12 * T) R(bcx, 6 * T + 10, 2, 5, '#2A363A');
-      if (bcx >= 19 * T) R(bcx, 6 * T + 11, 2, 5, '#2A363A');
+      if (bcx <= 12 * T) R(bcx, 6 * T + 10, 2, 5, '#8C6834');
+      if (bcx >= 19 * T) R(bcx, 6 * T + 11, 2, 5, '#8C6834');
     }
 
     /* Dark ribbed rubber anti-fatigue mat under the 3 machines + stenciled bay numerals 01, 02, 03 + boot scuffs */
     var matX = 11 * T + 4, matY = 8 * T + 4, matW = 8 * T + 8, matH = 20;
-    R(matX, matY, matW, matH, '#101316'); R(matX + 1, matY + 1, matW - 2, matH - 2, '#1A1F24');
-    for (var my2 = matY + 3; my2 < matY + matH - 2; my2 += 3) R(matX + 2, my2, matW - 4, 1, '#0D1012');
-    /* Stenciled bay numerals 01, 02, 03 on clean concrete pads in front of vend_a..c */
-    glyphWord(R, '01', 12 * T + 8, 10 * T + 2, '#788490', 1);
-    glyphWord(R, '02', 15 * T + 8, 10 * T + 2, '#788490', 1);
-    glyphWord(R, '03', 18 * T + 8, 10 * T + 2, '#788490', 1);
-    /* Darkened boot-print & scuff wear leading up from hatch + concentrated at punching stance */
+    R(matX, matY, matW, matH, STN[0]); R(matX + 1, matY + 1, matW - 2, matH - 2, '#161A26');
+    for (var my2 = matY + 3; my2 < matY + matH - 2; my2 += 3) R(matX + 2, my2, matW - 4, 1, STN[0]);
+    glyphWord(R, '01', 12 * T + 8, 10 * T + 2, '#9AA8BC', 1);
+    glyphWord(R, '02', 15 * T + 8, 10 * T + 2, '#9AA8BC', 1);
+    glyphWord(R, '03', 18 * T + 8, 10 * T + 2, '#9AA8BC', 1);
     for (var bsi = 0; bsi < 8; bsi++) {
       var bsx = 15 * T + 5 + ((bsi & 1) ? 5 : -2);
       var bsy = 16 * T - bsi * 12;
-      R(bsx, bsy, 3, 4, '#22262C'); R(bsx + 1, bsy + 1, 2, 2, '#1B1F24');
+      R(bsx, bsy, 3, 4, '#141824'); R(bsx + 1, bsy + 1, 2, 2, STN[0]);
     }
-    blob(R, 12 * T + 8, 9 * T + 13, 6, 3, '#252930');
-    blob(R, 15 * T + 8, 9 * T + 14, 7, 3, '#23272E');
-    blob(R, 18 * T + 8, 9 * T + 13, 6, 3, '#252930');
+    blob(R, 12 * T + 8, 9 * T + 13, 6, 3, '#171B26');
+    blob(R, 15 * T + 8, 9 * T + 14, 7, 3, '#151924');
+    blob(R, 18 * T + 8, 9 * T + 13, 6, 3, '#171B26');
 
     /* 2-row tiled industrial wall with pilasters (x=9, 21), vents, sodium strips & stenciled "04" */
     for (y = 0; y < Ht; y++) for (x = 0; x < Wd; x++) {
@@ -2460,123 +2678,120 @@
       var f1 = y + 1 < Ht && at(room, x, y + 1) !== '#';
       var f2 = !f1 && y + 2 < Ht && at(room, x, y + 2) !== '#' && at(room, x, y + 1) === '#';
       if (f1 || f2) {
-        R(X, Y, T, T, TL[1]);
+        R(X, Y, T, T, STN[1]);
         for (var wy = 0; wy < T; wy += 4) {
-          R(X, Y + wy, T, 3, TL[2]);
-          R(X, Y + wy + 3, T, 1, TL[0]);
-          R(X + ((wy & 4) ? 8 : 0), Y + wy, 1, 3, TL[0]);
+          R(X, Y + wy, T, 3, STN[2]);
+          R(X, Y + wy + 3, T, 1, STN[0]);
+          R(X + ((wy & 4) ? 8 : 0), Y + wy, 1, 3, STN[0]);
         }
-        /* Two asymmetric pilasters: x=9 mounts red extinguisher cabinet; x=21 loses tiles exposing raw brick (item #45!) */
+        /* Two asymmetric pilasters: x=9 mounts red extinguisher cabinet; x=21 loses tiles exposing raw brick */
         if (x === 9) {
-          R(X + 1, Y, 14, T, TL[0]); R(X + 2, Y, 12, T, TL[3]);
-          R(X + 2, Y, 3, T, '#58706E'); R(X + 12, Y, 2, T, TL[1]);
+          R(X + 1, Y, 14, T, STN[0]); R(X + 2, Y, 12, T, STN[3]);
+          R(X + 2, Y, 3, T, STN[4]); R(X + 2, Y, 1, T, STN[5]); R(X + 12, Y, 2, T, STN[1]);
           if (f2) {
-            R(X, Y, T, 3, '#647C7A'); R(X + 1, Y + 3, 14, 2, TL[1]);
-            /* Upper red fire-extinguisher cabinet */
+            R(X, Y, T, 3, STN[5]); R(X + 1, Y + 3, 14, 2, STN[1]);
             R(X + 4, Y + 6, 8, 10, '#6E141C'); R(X + 5, Y + 7, 6, 9, '#B82834');
             R(X + 6, Y + 8, 4, 7, '#2A363C'); R(X + 7, Y + 10, 2, 5, '#E03A44'); R(X + 7, Y + 9, 2, 1, '#D8C068');
           } else {
             R(X + 4, Y, 8, 5, '#6E141C'); R(X + 5, Y, 6, 4, '#B82834');
-            R(X, Y + 12, T, 3, TL[1]); R(X, Y + 15, T, 1, '#080B0C');
+            R(X, Y + 12, T, 3, STN[1]); R(X, Y + 15, T, 1, STN[0]);
           }
           continue;
         }
         if (x === 21) {
-          R(X + 1, Y, 14, T, '#181E1A'); R(X + 2, Y, 12, T, '#4E5A4A');
-          R(X + 2, Y, 3, T, '#626E5C'); R(X + 12, Y, 2, T, '#364034');
+          R(X + 1, Y, 14, T, '#141816'); R(X + 2, Y, 12, T, '#364236');
+          R(X + 2, Y, 3, T, '#4C5A4A'); R(X + 12, Y, 2, T, '#263026');
           if (f2) {
-            R(X, Y, T, 3, '#687462'); R(X + 1, Y + 3, 14, 2, '#364034');
-            /* Missing tiles exposing warm red-brown brick courses */
+            R(X, Y, T, 3, STN[5]); R(X + 1, Y + 3, 14, 2, '#263026');
             R(X + 4, Y + 6, 8, 9, '#2A1814');
-            R(X + 4, Y + 6, 4, 2, '#6E382A'); R(X + 9, Y + 6, 3, 2, '#5A2C20');
-            R(X + 5, Y + 9, 5, 2, '#7C4232'); R(X + 4, Y + 12, 7, 2, '#623226');
+            R(X + 4, Y + 6, 4, 2, '#7C3E2E'); R(X + 9, Y + 6, 3, 2, '#643022');
+            R(X + 5, Y + 9, 5, 2, '#8C4834'); R(X + 4, Y + 12, 7, 2, '#6A3628');
           } else {
             R(X + 3, Y + 2, 9, 8, '#2A1814');
-            R(X + 3, Y + 2, 5, 2, '#743C2E'); R(X + 9, Y + 2, 3, 2, '#5C2E22');
-            R(X + 4, Y + 5, 4, 2, '#663428'); R(X + 9, Y + 5, 3, 2, '#784032');
-            R(X + 3, Y + 8, 6, 2, '#5A2C20');
-            R(X, Y + 12, T, 3, '#364034'); R(X, Y + 15, T, 1, '#080B0C');
+            R(X + 3, Y + 2, 5, 2, '#824232'); R(X + 9, Y + 2, 3, 2, '#643022');
+            R(X + 4, Y + 5, 4, 2, '#743A2C'); R(X + 9, Y + 5, 3, 2, '#884634');
+            R(X + 3, Y + 8, 6, 2, '#623022');
+            R(X, Y + 12, T, 3, '#263026'); R(X, Y + 15, T, 1, STN[0]);
           }
           continue;
         }
         if (f2) {
-          R(X, Y, T, 2, TL[3]);
+          R(X, Y, T, 1, STN[5]); R(X, Y + 1, T, 1, STN[4]);
           if (x === 12 || x === 15 || x === 18) {
-            R(X + 2, Y + 4, 12, 3, '#1A1C1E'); R(X + 3, Y + 5, 10, 1, '#C8A054');
-            R(X + 7, Y + 7, 2, 9, '#161C1E'); R(X + 7, Y + 7, 1, 9, '#2A3638');
+            R(X + 2, Y + 4, 12, 3, '#141620'); R(X + 3, Y + 5, 10, 1, '#D8A854');
+            R(X + 7, Y + 7, 2, 9, '#121622'); R(X + 7, Y + 7, 1, 9, '#3B4F66');
           } else if (x % 6 === 3) {
-            R(X + 3, Y + 5, 10, 8, TL[0]);
-            for (var vy = 6; vy <= 11; vy += 2) R(X + 4, Y + vy, 8, 1, TL[3]);
-            R(X + 5, Y + 13, 2, 3, '#18221D'); R(X + 10, Y + 13, 1, 3, '#2A1D18');
+            R(X + 3, Y + 5, 10, 8, STN[0]);
+            for (var vy = 6; vy <= 11; vy += 2) R(X + 4, Y + vy, 8, 1, STN[4]);
+            R(X + 5, Y + 13, 2, 3, '#182424'); R(X + 10, Y + 13, 1, 3, '#2E2018');
+          } else if (x === 7 || x === 23) {
+            R(X + 6, Y + 7, 4, 3, '#1D1834'); R(X + 7, Y + 8, 2, 1, '#B892FF');
           }
         } else {
-          R(X, Y + 11, T, 3, '#121818'); R(X, Y + 14, T, 2, '#080B0C');
+          R(X, Y + 11, T, 3, '#121624'); R(X, Y + 14, T, 2, STN[0]);
           if (x === 12 || x === 15 || x === 18) {
-            R(X + 7, Y, 2, 14, '#161C1E'); R(X + 7, Y, 1, 14, '#2A3638');
+            R(X + 7, Y, 2, 14, '#121622'); R(X + 7, Y, 1, 14, '#3B4F66');
           } else if (x % 6 === 3) {
-            R(X + 5, Y, 2, 11, '#14201C'); R(X + 10, Y, 1, 9, '#2A1C16');
+            R(X + 5, Y, 2, 11, '#142222'); R(X + 10, Y, 1, 9, '#2E1E18');
           } else if (hash(x, y, 41) > 0.62) {
-            R(X + 4 + ((hash(x, y, 42) * 8) | 0), Y + 1, 2, 11, '#16241C');
-            R(X + 6 + ((hash(x, y, 42) * 6) | 0), Y + 6, 1, 7, '#111A16');
+            R(X + 4 + ((hash(x, y, 42) * 8) | 0), Y + 1, 2, 11, '#162624');
+            R(X + 6 + ((hash(x, y, 42) * 6) | 0), Y + 6, 1, 7, '#111C1C');
           }
         }
       }
     }
-    /* Faded stenciled "04", north-wall ceiling-leak blots (x=8 & x=16), stopped 3:33 wall clock (x=4), & peeling safety stripe (items #44, #47!) */
-    glyphWord(R, '04', 5 * T + 4, 1 * T + 12, '#586E6B', 1);
-    /* Dark damp ceiling-stain blots on north wall directly above both ceiling leaks (x=8 & x=16) */
-    blob(R, 8 * T + 7, 1 * T + 6, 6, 4, '#111A18'); R(8 * T + 6, 1 * T + 9, 3, 18, '#14201C'); R(8 * T + 7, 1 * T + 10, 1, 17, '#0C1412');
-    blob(R, 16 * T + 8, 1 * T + 6, 6, 4, '#161E18'); R(16 * T + 7, 1 * T + 9, 3, 18, '#1B241C'); R(16 * T + 8, 1 * T + 10, 1, 17, '#101610');
+    /* Faded stenciled "04", north-wall ceiling-leak blots (x=8 & x=16), stopped 3:33 wall clock (x=4), & peeling safety stripe */
+    glyphWord(R, '04', 5 * T + 4, 1 * T + 12, STN[5], 1);
+    blob(R, 8 * T + 7, 1 * T + 6, 6, 4, '#101622'); R(8 * T + 6, 1 * T + 9, 3, 18, '#141D28'); R(8 * T + 7, 1 * T + 10, 1, 17, '#0C121A');
+    blob(R, 16 * T + 8, 1 * T + 6, 6, 4, '#141A20'); R(16 * T + 7, 1 * T + 9, 3, 18, '#1A2226'); R(16 * T + 8, 1 * T + 10, 1, 17, '#101418');
     /* Wall clock stopped at 3:33 on north wall at x=4 */
-    blob(R, 4 * T + 8, 1 * T + 9, 5, 5, '#101416'); blob(R, 4 * T + 8, 1 * T + 9, 4, 4, '#D8D4C2');
-    R(4 * T + 8, 1 * T + 9, 3, 1, '#14161A');  /* hour hand pointing right -> 3 */
-    R(4 * T + 7, 1 * T + 9, 1, 3, '#14161A'); R(4 * T + 6, 1 * T + 11, 1, 1, '#14161A'); /* minute hand pointing down-left -> 33 */
+    blob(R, 4 * T + 8, 1 * T + 9, 5, 5, STN[0]); blob(R, 4 * T + 8, 1 * T + 9, 4, 4, '#D8D4C2');
+    R(4 * T + 8, 1 * T + 9, 3, 1, '#14161A');
+    R(4 * T + 7, 1 * T + 9, 1, 3, '#14161A'); R(4 * T + 6, 1 * T + 11, 1, 1, '#14161A');
     R(4 * T + 8, 1 * T + 9, 1, 1, '#B83038');
     for (var hsi = 0; hsi < 5; hsi++) {
-      if (hsi === 2) continue; /* peeled away gap */
-      R(25 * T + hsi * 7, 2 * T + 7, 4, 4, '#7A682C');
-      R(25 * T + hsi * 7 + 4, 2 * T + 7, 3, 4, '#14181A');
+      if (hsi === 2) continue;
+      R(25 * T + hsi * 7, 2 * T + 7, 4, 4, '#8A7230');
+      R(25 * T + hsi * 7 + 4, 2 * T + 7, 3, 4, '#141822');
     }
 
-    /* Non-solid flank & approach storytelling: second leak bucket (16,12), fallen ceiling tile (22,10), 5 foot stickers + WAIT, mop in bucket (26,9), faded east arrow (items #44, #45, #47!) */
-    /* Second ceiling leak puddle & catch bucket at (16,12) */
-    blob(R, 16 * T + 8, 12 * T + 8, 7, 3, '#161C20');
-    R(16 * T + 5, 12 * T + 3, 7, 7, '#1A1E22'); R(16 * T + 6, 12 * T + 4, 5, 5, '#5A626A');
-    R(16 * T + 6, 12 * T + 4, 2, 5, '#7C8690'); R(16 * T + 6, 12 * T + 3, 5, 2, '#345864');
+    /* Non-solid flank & approach storytelling */
+    blob(R, 16 * T + 8, 12 * T + 8, 7, 3, '#101622');
+    R(16 * T + 5, 12 * T + 3, 7, 7, STN[0]); R(16 * T + 6, 12 * T + 4, 5, 5, STN[3]);
+    R(16 * T + 6, 12 * T + 4, 2, 5, STN[5]); R(16 * T + 6, 12 * T + 3, 5, 2, '#4A8296');
     /* Fallen speckled acoustic ceiling tile decal at (22,10) */
-    R(22 * T + 2, 10 * T + 3, 12, 10, '#141814'); R(22 * T + 1, 10 * T + 2, 12, 9, '#6C7466');
-    R(22 * T + 2, 10 * T + 3, 10, 7, '#7E8676'); R(22 * T + 7, 10 * T + 2, 1, 9, '#3A4036'); /* crack */
-    R(22 * T + 4, 10 * T + 5, 1, 1, '#484E44'); R(22 * T + 9, 10 * T + 7, 1, 1, '#484E44'); R(22 * T + 13, 10 * T + 9, 2, 2, '#6C7466');
+    R(22 * T + 2, 10 * T + 3, 12, 10, '#101418'); R(22 * T + 1, 10 * T + 2, 12, 9, '#5A6458');
+    R(22 * T + 2, 10 * T + 3, 10, 7, '#6C7668'); R(22 * T + 7, 10 * T + 2, 1, 9, '#2F362E');
+    R(22 * T + 4, 10 * T + 5, 1, 1, '#3C443A'); R(22 * T + 9, 10 * T + 7, 1, 1, '#3C443A'); R(22 * T + 13, 10 * T + 9, 2, 2, '#5A6458');
     /* 5 foot-sticker decals queueing up the approach + WAIT stencilled in prize GL */
-    glyphWord(R, 'WAIT', 15 * T + 8, 11 * T + 3, '#B8A64E', 1);
+    glyphWord(R, 'WAIT', 15 * T + 8, 11 * T + 3, '#C4AE52', 1);
     for (var qf = 0; qf < 5; qf++) {
       var qfy = 12 * T + 4 + qf * 13, qfx = 14 * T + 11 + ((qf & 1) ? 4 : -1);
-      R(qfx, qfy, 3, 4, '#9E8C3A'); R(qfx, qfy + 5, 2, 2, '#82722E');
-      R(qfx + 5, qfy + 1, 3, 4, '#9E8C3A'); R(qfx + 6, qfy + 6, 2, 2, '#82722E');
+      R(qfx, qfy, 3, 4, '#A4903A'); R(qfx, qfy + 5, 2, 2, '#7E6E2C');
+      R(qfx + 5, qfy + 1, 3, 4, '#A4903A'); R(qfx + 6, qfy + 6, 2, 2, '#7E6E2C');
     }
     /* Mop in a yellow janitorial bucket at (26,9) */
-    blob(R, 26 * T + 8, 9 * T + 12, 6, 2, '#1A201A');
+    blob(R, 26 * T + 8, 9 * T + 12, 6, 2, '#12181A');
     R(26 * T + 4, 9 * T + 5, 8, 7, '#6A541C'); R(26 * T + 5, 9 * T + 5, 6, 6, '#C4A036'); R(26 * T + 5, 9 * T + 5, 2, 6, '#E2C258');
-    R(26 * T + 5, 9 * T + 4, 6, 2, '#2B3E44'); /* murky bucket water */
-    for (var mp = 0; mp < 11; mp++) R(26 * T + 8 + (mp >> 1), 9 * T + 5 - mp, 1, 2, '#8C6842'); /* leaning mop handle */
-    R(26 * T + 6, 9 * T + 4, 4, 2, '#A8A496'); /* grey mop head strands */
+    R(26 * T + 5, 9 * T + 4, 6, 2, '#2B4052');
+    for (var mp = 0; mp < 11; mp++) R(26 * T + 8 + (mp >> 1), 9 * T + 5 - mp, 1, 2, '#8C6842');
+    R(26 * T + 6, 9 * T + 4, 4, 2, '#A8A496');
     /* Faded floor arrow pointing straight at the blank east wall at (27..28, 14) */
-    R(27 * T + 3, 14 * T + 7, 16, 2, '#6C7458');
-    R(28 * T + 1, 14 * T + 5, 3, 6, '#6C7458'); R(28 * T + 4, 14 * T + 6, 2, 4, '#7E8668'); R(28 * T + 6, 14 * T + 7, 2, 2, '#7E8668');
+    R(27 * T + 3, 14 * T + 7, 16, 2, '#5D6A56');
+    R(28 * T + 1, 14 * T + 5, 3, 6, '#5D6A56'); R(28 * T + 4, 14 * T + 6, 2, 4, '#707E68'); R(28 * T + 6, 14 * T + 7, 2, 2, '#707E68');
 
-    /* Damp floor puddles + asymmetric ceiling-tube reflections (left tube DEAD, right tube active & flickers in ANIM.h2! item #45) */
+    /* Damp floor puddles + asymmetric ceiling-tube reflections (left tube DEAD, right tube active) */
     var h2puds = [[8, 9, 10, 4], [22, 9, 10, 4], [11, 11, 8, 3], [19, 11, 8, 3]];
     for (var hp = 0; hp < h2puds.length; hp++) {
       var hpx = h2puds[hp][0] * T + 8, hpy = h2puds[hp][1] * T + 8;
-      blob(R, hpx, hpy, h2puds[hp][2], h2puds[hp][3], '#10181C');
-      R(hpx - 4, hpy - 1, 7, 1, '#2B3E44');
+      blob(R, hpx, hpy, h2puds[hp][2], h2puds[hp][3], '#0E1526');
+      R(hpx - 4, hpy - 1, 7, 1, STN[5]);
     }
-    /* Left ceiling-tube reflection is completely dead (dark matte housing shadow only); right tube reflects pale teal */
     g.globalAlpha = 0.08; R(3 * T + 4, 12 * T + 6, 36, 4, '#0C1214');
-    g.globalAlpha = 0.13; R(25 * T + 2, 10 * T + 6, 40, 5, '#6CA6A8');
-    g.globalAlpha = 0.08; R(25 * T + 6, 10 * T + 7, 32, 3, '#A6E0DC');
+    g.globalAlpha = 0.14; R(25 * T + 2, 10 * T + 6, 40, 5, '#6CA6B8');
+    g.globalAlpha = 0.09; R(25 * T + 6, 10 * T + 7, 32, 3, '#BFD3FF');
     for (var gi2 = 0; gi2 < 3; gi2++) {
-      g.globalAlpha = 0.06;
+      g.globalAlpha = 0.065;
       for (var mi = 0; mi < 3; mi++) {
         var mx = (12 + mi * 3) * T + 8, my = 8 * T + 12;
         blob(R, mx, my, 36 - gi2 * 9, 26 - gi2 * 6, '#E0A04A');
@@ -2585,56 +2800,71 @@
     /* Stepped wet-tile reflections of the three overhead sodium tubes */
     for (var ri = 0; ri < 3; ri++) {
       var rx2 = (12 + ri * 3) * T + 2;
-      g.globalAlpha = 0.14; R(rx2, 9 * T + 2, 12, 3, '#E0A04A');
-      g.globalAlpha = 0.09; R(rx2 + 1, 9 * T + 7, 10, 4, '#C88A38');
+      g.globalAlpha = 0.16; R(rx2, 9 * T + 2, 12, 3, '#E0A04A');
+      g.globalAlpha = 0.10; R(rx2 + 1, 9 * T + 7, 10, 4, '#C88A38');
       g.globalAlpha = 0.06; R(rx2 + 2, 9 * T + 13, 8, 4, '#A8742E');
     }
+    /* Cool storm-draft light spill framing the southern bulkhead hatch */
+    pool(R, g, 15 * T + 8, 17 * T + 8, 42, 18, '#BFD3FF', 0.075);
     g.globalAlpha = 1;
     c.lamps = [
       { x: 12 * T + 8, y: 8 * T + 4, r: 58, col: '#E0A04A', glow: 0.22 },
       { x: 15 * T + 8, y: 8 * T + 4, r: 58, col: '#E0A04A', glow: 0.22 },
       { x: 18 * T + 8, y: 8 * T + 4, r: 58, col: '#E0A04A', glow: 0.22 },
-      { x: 7 * T + 8,  y: 6 * T + 4, r: 34, col: '#5BDBE8', glow: 0.12 },
+      { x: 7 * T + 8,  y: 6 * T + 4, r: 34, col: '#8E6BD6', glow: 0.14 },
       { x: 23 * T + 8, y: 6 * T + 4, r: 34, col: '#5BDBE8', glow: 0.12 },
-      { x: 15 * T + 8, y: 17 * T + 4, r: 46, col: '#8AA8C0', glow: 0.14 }
+      { x: 15 * T + 8, y: 17 * T + 4, r: 52, col: '#BFD3FF', glow: 0.18 }
     ];
   };
 
   ANIM.h2 = function (g, room, d, o) {
     var S = d.S, now = d.now, ox = o ? o.x : 0, oy = o ? o.y : 0;
-    /* Subtle cyan telemetry floor reflections under the two service panels */
+    if (still()) return;
+    /* Subtle lilac & cyan telemetry floor reflections under the two service panels */
     var pTick = (now / 500) | 0;
-    g.fillStyle = '#58E4D8';
-    g.globalAlpha = (pTick & 1) ? 0.16 : 0.05;
+    g.fillStyle = '#B892FF';
+    g.globalAlpha = (pTick & 1) ? 0.18 : 0.05;
     g.fillRect(ox + (7 * T + 4) * S, oy + (6 * T + 14) * S, 8 * S, 3 * S);
+    g.fillStyle = '#58E4D8';
     g.globalAlpha = ((pTick + 1) & 1) ? 0.16 : 0.05;
     g.fillRect(ox + (23 * T + 4) * S, oy + (6 * T + 14) * S, 8 * S, 3 * S);
-    /* Diegetic slow ceiling-pipe water drip #1 into left tile puddle (8,9) every 1.8s + drip #2 into bucket (16,12) every 2.15s (item #44!) */
+    /* Diegetic slow ceiling-pipe water drip #1 into left puddle (8,9) + drip #2 into bucket (16,12) with splash flicks */
     var dPh = now % 1800;
     var dropX = 8 * T + 7, pudY = 9 * T + 8;
     if (dPh < 460) {
       var dyD = 3 * T + Math.round((dPh / 460) * (pudY - 3 * T));
-      g.globalAlpha = 0.72; g.fillStyle = '#A8DCE4';
+      g.globalAlpha = 0.72; g.fillStyle = '#BFD3FF';
       g.fillRect(ox + dropX * S, oy + dyD * S, S, 3 * S);
     } else if (dPh < 680) {
       var wide = dPh > 560;
-      g.globalAlpha = wide ? 0.42 : 0.72; g.fillStyle = '#C4F0F4';
-      g.fillRect(ox + (dropX - (wide ? 2 : 1)) * S, oy + pudY * S, (wide ? 5 : 3) * S, S);
+      g.globalAlpha = wide ? 0.42 : 0.76; g.fillStyle = '#BFD3FF';
+      g.fillRect(ox + (dropX - (wide ? 3 : 1)) * S, oy + pudY * S, (wide ? 7 : 3) * S, S);
+      if (!wide) { g.fillRect(ox + dropX * S, oy + (pudY - 2) * S, S, S); }
     }
     var dPh2 = (now + 740) % 2150;
     var dropX2 = 16 * T + 8, buckY = 12 * T + 4;
     if (dPh2 < 500) {
       var dyD2 = 3 * T + Math.round((dPh2 / 500) * (buckY - 3 * T));
-      g.globalAlpha = 0.72; g.fillStyle = '#A8DCE4';
+      g.globalAlpha = 0.72; g.fillStyle = '#BFD3FF';
       g.fillRect(ox + dropX2 * S, oy + dyD2 * S, S, 3 * S);
     } else if (dPh2 < 720) {
       var wide2 = dPh2 > 600;
-      g.globalAlpha = wide2 ? 0.42 : 0.72; g.fillStyle = '#C4F0F4';
-      g.fillRect(ox + (dropX2 - (wide2 ? 2 : 1)) * S, oy + buckY * S, (wide2 ? 5 : 3) * S, S);
+      g.globalAlpha = wide2 ? 0.42 : 0.76; g.fillStyle = '#C4F0F4';
+      g.fillRect(ox + (dropX2 - (wide2 ? 3 : 1)) * S, oy + buckY * S, (wide2 ? 7 : 3) * S, S);
+      if (!wide2) { g.fillRect(ox + dropX2 * S, oy + (buckY - 2) * S, S, S); }
     }
-    /* Right ceiling-tube reflection drops out for 1 frame in every 2.9 s (item #45!) */
+    /* Subtle storm-draft mist wisps drifting in over the southern bulkhead hatch grate */
+    var drStep = (now / 460) | 0;
+    for (var dw = 0; dw < 2; dw++) {
+      var dmx = 14 * T + 4 + (((drStep + dw * 16) % 34));
+      var dmy = 17 * T + 4 - (dw * 4);
+      g.globalAlpha = 0.08; g.fillStyle = '#BFD3FF';
+      g.fillRect(ox + dmx * S, oy + dmy * S, 10 * S, S);
+      g.fillRect(ox + (dmx + 2) * S, oy + (dmy - 1) * S, 6 * S, S);
+    }
+    /* Right ceiling-tube reflection drops out for 1 frame in every 2.9 s */
     if ((now % 2900) < 120) {
-      g.globalAlpha = 0.75; g.fillStyle = '#3C463A';
+      g.globalAlpha = 0.75; g.fillStyle = '#242C26';
       g.fillRect(ox + (25 * T + 2) * S, oy + (10 * T + 6) * S, 40 * S, 5 * S);
     }
     if (punches() >= 6) { g.globalAlpha = 1; return; }
@@ -2651,7 +2881,6 @@
       g.fillRect(ox + (mx + 2) * S, oy + (my + 6) * S, 8 * S, 4 * S);
       g.globalAlpha = 0.08;
       g.fillRect(ox + (mx + 3) * S, oy + (my + 12) * S, 6 * S, 2 * S);
-      /* Desynchronized subtle interior glass hum pulse (keeps NPCART.vending.anim untouched for fixes140!) */
       var hum = ((hTick + i * 2) % 4) === 0;
       if (hum) {
         g.globalAlpha = 0.14;
@@ -2664,7 +2893,6 @@
     for (var d2 = 0; d2 < 6; d2++) {
       var baseX = (12 + (d2 % 3) * 3) * T + 8;
       var baseY = 6 * T + 4 + ((d2 / 3) | 0) * 14;
-      /* Occasional 1-beat pause before darting to next deterministic jitter offset */
       var idxJ = ((hash(d2, mStep >> 1, 311) * 6) | 0);
       var jOff = H2_MOTH_JIT[(idxJ + (mStep & 1) * (d2 & 1)) % 6];
       g.globalAlpha = (d2 < 3) ? 0.76 : 0.42;
