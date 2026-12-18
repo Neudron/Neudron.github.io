@@ -359,8 +359,14 @@
     room.__spawn = a ? a.spawn : ((room.spawns || {}).default ? 'default' : room.__spawn);
     if (NEU.save) NEU.save.capture();
     engLog('room.area', (prevArea || '-') + ' -> ' + (id || '-') + ' in ' + room.id);
+    var pz = prevZone || room.tileset;
     var nz = areaZone || room.tileset;
     if (nz !== prevZone) engLog('room.zone', (prevZone || '-') + ' -> ' + nz + ' in ' + room.id);
+    if (nz !== pz) {
+      startZoneFade(pz, nz);
+      var L = look();
+      if (L && L.weatherFadeTo && room.weather === undefined) L.weatherFadeTo(L.zone(nz).weather, room, ZONE_FADE * 0.5);
+    }
     if (a && a.onEnter) { engLog('room.hook', 'onEnter area ' + a.id + ' in ' + room.id); a.onEnter(API); }
   }
 
@@ -1260,7 +1266,7 @@
     selected = target.area && (room.areas || []).filter(function (a) { return a.id === target.area; })[0];
     if (!selected) selected = areaAt();
     currentArea = selected ? selected.id : null;
-    areaZone = (selected && selected.zone) || null; ambNow = -1;
+    areaZone = (selected && selected.zone) || null; resetZoneFade(areaZone || room.tileset);
     if (selected) room.__spawn = selected.spawn;
     engLog('room.spawn', target.id + ' spawn=' + (target.spawn || 'default') + ' -> ' + s.x + ',' + s.y + ' face=' + face + ' area=' + (currentArea || '-'));
     S = chooseScale(); engScaleLog();
@@ -1270,7 +1276,7 @@
       camLeadX = keepCam.lx; camLeadY = keepCam.ly; camClamp();
     } else camSnap();
     var L = look();
-    if (L) L.weatherReset(room.weather !== undefined ? room.weather : L.zone(room.tileset).weather, room);
+    if (L) L.weatherReset(room.weather !== undefined ? room.weather : L.zone(areaZone || room.tileset).weather, room);
     /* A room change must not carry the old room's dialogue. */
     if (NEU.talk && NEU.talk.close) NEU.talk.close();
     if (room.onEnter) { engLog('room.hook', 'onEnter ' + room.id); room.onEnter(API); }
@@ -1867,19 +1873,42 @@
   }
 
   /* ── draw ─────────────────────────────────────────────────────── */
-  /* an area's own zone (home's dark study) fades in over ~0.3 s, not at the doorway's edge */
-  var ambNow = -1, ambAt = 0;
-  function easeAmbient(target, now) {
-    var dt = Math.min(0.1, Math.max(0, (now - ambAt) / 1000));
-    ambAt = now;
-    ambNow = ambNow < 0 || reduced ? target : ambNow + (target - ambNow) * Math.min(1, dt * 8);
-    return ambNow;
+  /* an area's own zone (home's dark study) cross-fades ambient, night, lamp warm, grade and weather over ~0.5 s */
+  var ZONE_FADE = 0.5;
+  var zoneFrom = null, zoneTo = null, zoneFade = 1, zoneFadeAt = 0;
+  var skyOpts = { now: 0 };
+  function startZoneFade(prevZ, nextZ) {
+    if (!nextZ || prevZ === nextZ) return;
+    if (reduced || !prevZ) { zoneFrom = null; zoneTo = nextZ; zoneFade = 1; zoneFadeAt = 0; return; }
+    if (zoneFrom === nextZ && zoneFade < 1) {
+      zoneFrom = zoneTo; zoneTo = nextZ; zoneFade = 1 - zoneFade; zoneFadeAt = frameNow;
+      return;
+    }
+    if (zoneFrom && zoneFade < 1) zoneFrom = zoneFade < 0.5 ? zoneFrom : zoneTo;
+    else zoneFrom = prevZ;
+    zoneTo = nextZ; zoneFade = 0; zoneFadeAt = frameNow;
+  }
+  function resetZoneFade(z) {
+    zoneFrom = null; zoneTo = z || null; zoneFade = 1; zoneFadeAt = 0;
+  }
+  function stepZoneFade(now) {
+    if (!zoneFrom || zoneFade >= 1) { zoneFadeAt = now; return; }
+    if (reduced) { zoneFrom = null; zoneFade = 1; zoneFadeAt = now; return; }
+    if (frozenNow() || zoneFadeAt <= 0) { zoneFadeAt = now; return; }
+    var dt = Math.min(0.1, Math.max(0, (now - zoneFadeAt) / 1000));
+    zoneFadeAt = now;
+    zoneFade += dt / ZONE_FADE;
+    if (zoneFade >= 1) { zoneFade = 1; zoneFrom = null; }
   }
   function lightsFor(now, camSX, camSY, v, playerX?, playerY?) {
     var L = look(), K = kinds(), out = [];
     var z = L.zone(areaZone || room.tileset);
+    var zPrev = (zoneFrom && zoneFade < 1 && !reduced) ? L.zone(zoneFrom) : null;
+    var ze = zPrev ? (zoneFade * zoneFade * (3 - 2 * zoneFade)) : 1;
     var darkAmt = typeof room.dark === 'function' ? room.dark(API) : room.dark;
-    var ambient = easeAmbient(z.ambient, now);
+    var ambient = zPrev ? (zPrev.ambient + (z.ambient - zPrev.ambient) * ze) : z.ambient;
+    var night = (zPrev && zPrev.night !== z.night && L.mix) ? L.mix(zPrev.night, z.night, ze) : z.night;
+    var warm = (zPrev && zPrev.warm !== z.warm && L.mix) ? L.mix(zPrev.warm, z.warm, ze) : z.warm;
     var d = drawCtx(now);
     if (darkAmt > 0) {
       /* A dark room. The light follows the room's `light` hook (b6's
@@ -1888,7 +1917,7 @@
          the view you could not see yourself at all. */
       ambient = 0.03;
       var lt = room.light ? room.light(API) : null;
-      if (lt) out.push({ x: lt.x, y: lt.y - 6, r: darkAmt * 0.7, col: z.warm, glow: 0.18, a: 1 });
+      if (lt) out.push({ x: lt.x, y: lt.y - 6, r: darkAmt * 0.7, col: warm, glow: 0.18, a: 1 });
       else if (!hideTransitionPlayer) out.push({ x: playerX, y: playerY - 6, r: 32, a: 0.85 });
     } else if (ambient < 0.9 && !hideTransitionPlayer) {
       /* a little stronger than the props' pools: the player is one dark tile on dark floor */
@@ -1907,7 +1936,7 @@
       var r = li.r;
       if (p.x + r + 32 < camX || p.x - r - 32 > camX + v.w || p.y + r + 32 < camY || p.y - r - 32 > camY + v.h) continue;
       if (li.flicker && !reduced) r *= 1 + Math.sin(now / 70 + e.x * 3) * 0.05;
-      out.push({ x: p.x, y: p.y - 8, r: r, col: L.lampHue ? L.lampHue(li.col, z.warm) : li.col, glow: li.glow, a: li.a });
+      out.push({ x: p.x, y: p.y - 8, r: r, col: L.lampHue ? L.lampHue(li.col, warm) : li.col, glow: li.glow, a: li.a });
     }
     /* moonlight (ART-BIBLE §2): a lilac pool per 28x28 tiles, only where the 5x5 tiles round its centre are open ground, so pools
        stay apart (pitch > 2 x 96 px) and never sit on trees or walls. #B892FF is outside lampHue's 20..60, so it keeps its colour */
@@ -1928,7 +1957,7 @@
       for (var cy = y0; cy <= y1; cy++) for (var cx = x0; cx <= x1; cx++)
         if (at(cx, cy) === ',') out.push({ x: (cx + 0.5) * TILE, y: (cy + 0.5) * TILE, r: 20, a: 0.55 });
     }
-    return { ambient: ambient, night: z.night, list: out };
+    return { ambient: ambient, night: night, list: out };
   }
 
   function drawCtx(now) {
@@ -1994,7 +2023,8 @@
     var jp = PC(), wd = NEU.engineLook.acquirePixi(proot, 'Container');
     /* the art layer takes the zone grade; weather, light and the prompt sit above it in wd, ungraded */
     var art = NEU.engineLook.acquirePixi(wd, 'Container');
-    NEU.engineLook.grade(art, areaZone || room.tileset);
+    stepZoneFade(now);
+    NEU.engineLook.grade(art, areaZone || room.tileset, zoneFrom, zoneFade);
     var shook = NEU.juice ? NEU.juice.begin(jp, w, h) : false;
     if (shook) { var jm = jp.getTransform(); wd.setFromMatrix(new pixi.Matrix(jm.a, jm.b, jm.c, jm.d, jm.e, jm.f)); }
     var v = view();
@@ -2013,7 +2043,7 @@
     var layer = chunked ? null : layers[room.id];
     var worldW = chunked ? room.w * TILE : (layer ? layer.width : (room.grid[0] || '').length * TILE);
     var worldH = chunked ? room.h * TILE : (layer ? layer.height : room.grid.length * TILE);
-    if (skyZ) L.sky(skyC, w, h, ox, oy, room.tileset, { now: now });
+    if (skyZ) { skyOpts.now = now; L.sky(skyC, w, h, ox, oy, room.tileset, skyOpts); }
     else if (!L || !L.surroundPixi || !L.surroundPixi(art, room.tileset, -ox, -oy, worldW * S, worldH * S, w, h, S)) {
       var sg = PC(art); sg.fillStyle = '#050507'; sg.fillRect(0, 0, w, h);
     }
