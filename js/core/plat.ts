@@ -785,10 +785,10 @@
     }
   }
   function parsePixiFont(fontStr) {
-    var m = String(fontStr || '16px monospace').match(/^(bold\s+|italic\s+)*(\d+(?:\.\d+)?)px\s+(.+)$/i);
+    var m = String(fontStr || '16px "Pixelify Sans"').match(/^(bold\s+|italic\s+)*(\d+(?:\.\d+)?)px\s+(.+)$/i);
     var prefix = m && m[1] ? m[1].trim().toLowerCase() : '';
     return {
-      fontFamily: m ? m[3] : 'monospace',
+      fontFamily: m ? m[3] : 'Pixelify Sans',
       fontSize: m ? parseFloat(m[2]) : 16,
       fontWeight: prefix.indexOf('bold') >= 0 ? 'bold' : 'normal',
       fontStyle: prefix.indexOf('italic') >= 0 ? 'italic' : 'normal'
@@ -923,7 +923,7 @@
     }
     var pctx: any = {
       fillStyle: '#000000', strokeStyle: '#000000', globalAlpha: 1, lineWidth: 1,
-      lineCap: 'butt', lineJoin: 'miter', font: '16px monospace', textAlign: 'left',
+      lineCap: 'butt', lineJoin: 'miter', font: '16px "Pixelify Sans"', textAlign: 'left',
       textBaseline: 'alphabetic', globalCompositeOperation: 'source-over', imageSmoothingEnabled: false,
       get __pixi() { flush(); return parent; },
       __flush: flush,

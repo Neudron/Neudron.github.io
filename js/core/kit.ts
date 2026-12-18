@@ -94,7 +94,7 @@
     var th = opts.theme || {};
     var T = { rim: th.rim || '#8C1A22', acc: th.acc || '#FF9E30', hot: th.hot || '192,20,10', hotLine: th.hotLine || '#FF3A1A',
       soul: th.soul || '#E23B55', title: th.title || 'TP (energy) ACTIONS', well: th.well || '#3A1016' };
-    var FONT_UI = '16px "Determination Mono","Pixelify Sans",monospace';
+    var FONT_UI = '16px "Pixelify Sans"';
     var HEART = ['.##.##.', '#######', '#######', '.#####.', '..###..', '...#...'];
     var charge = false, chargeT = 0, meleeCd = 0, rangedCd = 0, healCd = 0;
     /* hold Z this long and the release also swings a charged melee arc */
@@ -675,7 +675,7 @@
       }
       root.addChild(panel);
       function text(parent: import('pixi.js').Container, str: string, tx: number, ty: number, col: string, right?: boolean) {
-        var st = { fontFamily: '"Determination Mono","Pixelify Sans",monospace', fontSize: 16, fill: col };
+        var st = { fontFamily: '"Pixelify Sans"', fontSize: 16, fill: col };
         var t = gfx.text ? gfx.text(str, st) : new pixi.Text({ text: str, style: st });
         if (right) t.anchor.set(1, 0);
         t.position.set(tx, ty);
@@ -683,7 +683,7 @@
         return t;
       }
       artPixi.frame(panel, bx, by, bw, bh, T);
-      var titleSt = { fontFamily: '"Determination Mono","Pixelify Sans",monospace', fontSize: 16, fill: T.acc };
+      var titleSt = { fontFamily: '"Pixelify Sans"', fontSize: 16, fill: T.acc };
       var titleText = gfx.text ? gfx.text(T.title, titleSt) : new pixi.Text({ text: T.title, style: titleSt });
       tw = ((titleText.width || 120) + 24) | 0;
       artPixi.tab(panel, bx + 20, by - 12, tw, T);

@@ -17,14 +17,14 @@ import { attachPolt } from './polt';
     el.id = 'gfxRecovery';
     el.setAttribute('role', 'alert');
     el.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#08080B;color:#EDE7DE;' +
-      'display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;font-family:monospace';
+      'display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center;font-family:"Pixelify Sans"';
     const h = document.createElement('h1'); h.textContent = 'Graphics could not start';
     h.style.cssText = 'font-size:32px;line-height:1.2;margin:0';
     const p = document.createElement('p');
     p.textContent = 'This game needs WebGL. Try enabling hardware acceleration, updating the browser, or another browser. The page below still works.';
     p.style.cssText = 'font-size:16px;line-height:1.5;max-width:560px;margin:0';
     const btn = document.createElement('button'); btn.type = 'button'; btn.textContent = 'try again';
-    btn.style.cssText = 'font:16px monospace;white-space:nowrap;padding:8px 16px;background:#08080B;color:#EDE7DE;border:1px solid #8C2F4A;cursor:pointer';
+    btn.style.cssText = 'font:16px "Pixelify Sans";white-space:nowrap;padding:8px 16px;background:#08080B;color:#EDE7DE;border:1px solid #8C2F4A;cursor:pointer';
     btn.addEventListener('click', () => location.reload());
     const shelf = document.createElement('div');
     shelf.id = 'gfxDemoShelf';
@@ -44,7 +44,7 @@ import { attachPolt } from './polt';
       g.imageSmoothingEnabled = false; g.fillStyle = '#050507'; g.fillRect(0, 0, 256, 144);
       const x = reduced ? 120 : Math.round(16 + (t / 14) % 208), y = reduced ? 64 : Math.round(64 + Math.sin(t / 300) * 40);
       g.fillStyle = '#E23B55'; g.fillRect(x, y, 16, 16); g.fillStyle = '#EDE7DE'; g.fillRect(x, y, 16, 4);
-      g.fillStyle = '#C9C2D8'; g.font = 'bold 24px monospace'; g.fillText('neu.ac', 8, 32);
+      g.fillStyle = '#C9C2D8'; g.font = 'bold 32px "Pixelify Sans"'; g.fillText('neu.ac', 8, 32);
       if (!reduced && document.getElementById('gfxRecovery')) requestAnimationFrame(frame);
     };
     requestAnimationFrame(frame);
@@ -122,7 +122,7 @@ import { attachPolt } from './polt';
       const s = String(str ?? '');
       const fam = Array.isArray(style.fontFamily)
         ? style.fontFamily.map((f: string) => /[\s,]/.test(f) && !/^["']/.test(f) ? `"${f}"` : f).join(', ')
-        : (style.fontFamily || 'monospace');
+        : (style.fontFamily || 'Pixelify Sans');
       /* Bake at the mounted root's device scale (fight scale x DPR) and draw the sprite at 1/k:
          a 16px label magnified 3x by nearest filtering was the pixelated fight text. */
       const mr = api.mounted ? roots.get(api.mounted) : null;

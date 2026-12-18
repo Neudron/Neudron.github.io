@@ -1957,7 +1957,7 @@
       /* Running without Pixi/WebGL: one honest line, not a black screen. */
       if (running && ctx) {
         ctx.fillStyle = '#050507'; ctx.fillRect(0, 0, w, h);
-        ctx.fillStyle = '#E8E0C8'; ctx.font = '16px monospace'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+        ctx.fillStyle = '#E8E0C8'; ctx.font = '16px "Pixelify Sans"'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
         ctx.fillText('graphics failed' + (room ? ': ' + room.id : ''), 12, 24);
       }
       return;

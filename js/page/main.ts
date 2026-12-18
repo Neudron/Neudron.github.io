@@ -657,7 +657,7 @@ function linkBanner(text) {
   el.id = 'linkBanner';
   el.setAttribute('role', 'alert');
   el.style.cssText = 'position:fixed;left:50%;top:16px;transform:translateX(-50%);z-index:93;' +
-    'font:400 16px/1.3 var(--font, monospace);color:#FFFFFF;background:#170D1F;' +
+    'font:400 16px/1.3 var(--font);color:#FFFFFF;background:#170D1F;' +
     'border:3px solid #FFD84A;padding:16px 24px;max-width:90vw;text-align:center';
   el.textContent = text;
   document.body.appendChild(el);

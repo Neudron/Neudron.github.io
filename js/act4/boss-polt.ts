@@ -615,7 +615,7 @@
       '#tvRestored{position:fixed;top:0;left:0;right:0;bottom:0;z-index:95;display:flex;',
       'align-items:center;justify-content:center;background:#000;overflow:hidden;}',
       '#tvRestored .tvRestored__title{position:relative;z-index:2;color:#fff;letter-spacing:2px;',
-      'font-family:"Pixelify Sans",ui-monospace,monospace;font-size:96px;}',
+      'font-family:"Pixelify Sans";font-size:96px;}',
       '#tvRestored .tvRestored__sheen{position:absolute;top:0;bottom:0;width:96px;left:-96px;',
       'background:linear-gradient(90deg,rgba(0,0,0,0),#F4F6FA,rgba(0,0,0,0));',
       'animation:tvSheen 2.4s steps(6) 1;}',
@@ -654,7 +654,7 @@
     }
     var title = document.createElement('div');
     title.className = 'tvRestored__title';
-    title.style.fontFamily = '"Pixelify Sans", ui-monospace, monospace';
+    title.style.fontFamily = '"Pixelify Sans"';
     title.style.fontSize = '96px';
     if (NEU.glyph) NEU.glyph.put(title, 'deck', 'THE TV IS RESTORED');
     else title.textContent = 'THE TV IS RESTORED';
@@ -1161,7 +1161,7 @@
       return {
         weight: m && m[1] ? m[1].trim().toLowerCase() : 'normal',
         size: m ? parseFloat(m[2]) : 16,
-        family: m ? m[3] : '"Determination Mono","Pixelify Sans",monospace'
+        family: m ? m[3] : '"Pixelify Sans"'
       };
     }
 
@@ -1174,7 +1174,7 @@
       lineJoin: 'miter',
       globalCompositeOperation: 'source-over',
       imageSmoothingEnabled: false,
-      font: '16px "Determination Mono","Pixelify Sans",monospace',
+      font: '16px "Pixelify Sans"',
       textAlign: 'left',
       textBaseline: 'alphabetic',
       save: function () {
@@ -1332,7 +1332,7 @@
         shim.lineJoin = 'miter';
         shim.globalCompositeOperation = 'source-over';
         shim.imageSmoothingEnabled = false;
-        shim.font = '16px "Determination Mono","Pixelify Sans",monospace';
+        shim.font = '16px "Pixelify Sans"';
         shim.textAlign = 'left';
         shim.textBaseline = 'alphabetic';
       },
@@ -1403,7 +1403,7 @@
     var hudRuleGfx = new pixi.Graphics();
     var plateText = new pixi.Text({
       text: '',
-      style: { fontFamily: '"Determination Mono","Pixelify Sans",monospace', fontSize: 32, fill: COL.dim }
+      style: { fontFamily: '"Pixelify Sans"', fontSize: 32, fill: COL.dim }
     });
     plateText.anchor.set(1, 0);
     plateText.visible = false;
@@ -1413,7 +1413,7 @@
     var lineLayer = new pixi.Container();
     var lineText = new pixi.Text({
       text: '',
-      style: { fontFamily: '"Determination Mono","Pixelify Sans",monospace', fontSize: 16, fill: COL.bone }
+      style: { fontFamily: '"Pixelify Sans"', fontSize: 16, fill: COL.bone }
     });
     lineText.anchor.set(0, 0);
     lineText.visible = false;
@@ -1927,7 +1927,7 @@
     var lt = plateLabel();
     if (running && lt) {
       var lbw = dm.barW ? dm.barW(innerWidth) : 480, lbx = ((innerWidth - lbw) / 2) | 0;
-      var lw = measureTextW('32px "Determination Mono","Pixelify Sans",monospace', lt) || 160;
+      var lw = measureTextW('32px "Pixelify Sans"', lt) || 160;
       hrg.rect((lbx + lbw - lw - 8) | 0, 50, (lw + 16) | 0, 40).fill({ color: '#000000', alpha: 0.85 });
       var pFill = lt === 'VULNERABLE' ? VULN_COL : COL.dim;
       st.plateText.text = lt;
@@ -1947,7 +1947,7 @@
     st.cardLineGfx.clear();
     var cardUp = NEU.poltFx && mode === 'fight' && NEU.poltFx.cardOn();
     if (cardUp) {
-      var cw = measureTextW('32px "Determination Mono","Pixelify Sans",monospace', BOSS_NAMES[phase] || '') + 32;
+      var cw = measureTextW('32px "Pixelify Sans"', BOSS_NAMES[phase] || '') + 32;
       st.cardLineGfx.rect(((innerWidth - cw) / 2) | 0, 52, cw | 0, 40).fill({ color: '#000000', alpha: 0.85 });
       if (NEU.poltFx.drawFxPixi) {
         st.cardLayer.visible = true;
@@ -1975,7 +1975,7 @@
         if (NEU.glyph.drawPixi) NEU.glyph.drawPixi(st.lineLayer, gName, AX, ty);
       } else {
         var maxLn = Math.min(AW, innerWidth);
-        var measured = measureTextW('16px "Determination Mono","Pixelify Sans",monospace', line) || 400;
+        var measured = measureTextW('16px "Pixelify Sans"', line) || 400;
         var lnw = Math.min(AW, innerWidth, measured);
         st.cardLineGfx.rect(AX - 4, ty - 4, (lnw + 8) | 0, 24).fill({ color: '#000000', alpha: 0.85 });
         st.lineText.text = line;

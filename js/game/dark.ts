@@ -663,7 +663,7 @@
       var g = c.getContext('2d');
       if (g) {
         g.fillStyle = color;
-        g.font = '16px "Determination Mono","Pixelify Sans",monospace';
+        g.font = '16px "Pixelify Sans"';
         g.textAlign = 'center';
         var cx = 100, cy = 26;
         if (compact) {

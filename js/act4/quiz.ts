@@ -994,7 +994,10 @@
     cx.fillStyle = '#000'; cx.fillRect(0, 0, 480, 240);
     var im = bg && NEU.sheetReady(NEU.sheets.tvShootBg);
     if (im) { cx.drawImage(im, 0, 0, 480, 240); return; }
-    cx.strokeStyle = '#FFF'; cx.lineWidth = 3; cx.strokeRect(1.5, 1.5, 477, 237);
+    /* the shared frame: 4 white, 4 black gap, 2 white rule */
+    cx.strokeStyle = '#FFF'; cx.lineWidth = 4; cx.strokeRect(2, 2, 476, 236);
+    cx.strokeStyle = '#000'; cx.strokeRect(6, 6, 468, 228);
+    cx.strokeStyle = '#FFF'; cx.lineWidth = 2; cx.strokeRect(9, 9, 462, 222);
   }
   /* The rounds are not scored (the twenty questions are), but a hit you
      cannot see is a round you cannot read: a time bar along the top,
@@ -1003,7 +1006,7 @@
   function hud(left, label, col) {
     cx.fillStyle = '#2A1747'; cx.fillRect(0, 0, 480, 4);
     cx.fillStyle = '#FFD34E'; cx.fillRect(0, 0, Math.max(0, left / roundLen) * 480, 4);
-    cx.font = '24px "Determination Mono", monospace';
+    cx.font = '16px "Pixelify Sans"';
     cx.fillStyle = '#000'; cx.fillText(label, 11, 31);
     cx.fillStyle = col; cx.fillText(label, 10, 30);
   }
@@ -1055,7 +1058,7 @@
     root.removeChildren().forEach(function (child) { child.destroy({ children: true, context: true }); });
     var paint: any = {
       fillStyle: '#000000', strokeStyle: '#000000', globalAlpha: 1, lineWidth: 1,
-      font: '24px "Determination Mono", monospace', imageSmoothingEnabled: false,
+      font: '16px "Pixelify Sans"', imageSmoothingEnabled: false,
       save: function () {
         stack.push({
           matrix: matrix, fillStyle: paint.fillStyle, strokeStyle: paint.strokeStyle,

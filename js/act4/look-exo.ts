@@ -1138,13 +1138,13 @@
       g.fillRect(nx - 1, y, 2, 12);
     }
     g.fillStyle = '#3A4450'; g.fillRect(x - 2, y - 2, w + 4, 2); g.fillRect(x - 2, y + 12, w + 4, 2);
-    g.font = '16px "Determination Mono", monospace';
+    g.font = '16px "Pixelify Sans"';
     g.textBaseline = 'top';
     g.fillStyle = '#EEF3F6';
     g.fillText(BAR[id] || id.toUpperCase(), x, y + 18);
   }
   function caption(g, text, cx, y) {
-    g.font = '32px "Determination Mono", monospace';
+    g.font = '32px "Pixelify Sans"';
     g.textBaseline = 'top';
     g.textAlign = 'center';
     g.fillStyle = '#0A0C10';
@@ -1273,7 +1273,7 @@
       lineCap: 'butt',
       globalCompositeOperation: 'source-over',
       imageSmoothingEnabled: false,
-      font: '16px "Determination Mono", monospace',
+      font: '16px "Pixelify Sans"',
       textAlign: 'left',
       textBaseline: 'top',
       flushBatch: flushBatch,
@@ -1463,7 +1463,7 @@
         var m = /(\d+(?:\.\d+)?)px\s*(.*)$/i.exec(ctx.font || '');
         var fontSize = m ? Number(m[1]) : 16;
         var fontWeight = /\bbold\b/i.test(ctx.font || '') ? 'bold' : 'normal';
-        var fontFamily = m && m[2] ? m[2].replace(/["']/g, '').split(',').map(function (s) { return s.trim(); }) : ['Determination Mono', 'Pixelify Sans', 'monospace'];
+        var fontFamily = m && m[2] ? m[2].replace(/["']/g, '').split(',').map(function (s) { return s.trim(); }) : ['Pixelify Sans'];
         var ax = ctx.textAlign === 'center' ? 0.5 : (ctx.textAlign === 'right' || ctx.textAlign === 'end') ? 1 : 0;
         var ay = ctx.textBaseline === 'middle' ? 0.5 : (ctx.textBaseline === 'bottom' || ctx.textBaseline === 'alphabetic') ? 1 : 0;
         var label = new pixi.Text({

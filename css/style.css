@@ -38,7 +38,7 @@
 
    Pixelify Sans carries the body, interface and display: a pixel face
    with the old bitmap feel and a public redistribution grant. Comic
-   Neue sets talk; Cormorant Garamond and VT323 keep the boot screen.
+   Neue sets Sans's lines; Cormorant Garamond keeps the boot mark.
    No font file ships — the unlicensed webfont kit was removed, so
    there are no local @font-face rules to keep in sync.
 
@@ -68,12 +68,16 @@
   --accent: var(--lilac);    /* the accent that is actually safe to read */
 
   /* One pixel face on every surface; the CDN loads it once. */
-  --font:  "Pixelify Sans", ui-monospace, monospace;
+  --font:  "Pixelify Sans", sans-serif;
   --font-talk: 'Comic Neue', 'Comic Sans MS', cursive;
-  /* The objectives panel keeps a monospace stack so a list of tasks
-     still reads as an overlay, not page content. */
-  --font-quest: "Pixelify Sans", ui-monospace, monospace;
-  --font-display: "Pixelify Sans", ui-monospace, monospace;
+  /* The objectives panel shares the pixel face; the lilac rim keeps
+     it reading as an overlay, not page content. */
+  --font-quest: "Pixelify Sans", sans-serif;
+  --font-display: "Pixelify Sans", sans-serif;
+
+  /* The one frame (ART-BIBLE §8): white rule, black gap, white hairline.
+     .tbox, .tphud, .quiz__box and the rhythm panel all draw it. */
+  --frame-w: 4px; --frame-gap: 4px; --frame-rule: 2px;
 
   --bounce: cubic-bezier(.34, 1.36, .64, 1);
   --gutter: clamp(42px, 7vw, 120px);
@@ -236,7 +240,7 @@ html { scrollbar-color: #3A3548 #14141C; scrollbar-width: thin; }
   transition: transform .25s linear;
 }
 .boot__pct {
-  font-family: "VT323", monospace; font-size: 16px;
+  font-family: var(--font); font-size: 16px;
   color: var(--ghost); letter-spacing: .22em;
   -webkit-font-smoothing: antialiased;
 }
@@ -1415,23 +1419,23 @@ html.rm .quiz__tenna.is-swap > i { animation: none; }
 }
 .quiz__canvas.is-hit { animation: quizWrong .25s linear; }
 
-/* the dialog box: a 16px 9-slice, 2x on a wide stage */
+/* the dialog box: the shared .tbox frame (no 9-slice) */
 .quiz__box {
   position: relative; z-index: 2;
   display: grid; gap: 8px; align-content: start;
   margin: 5% 0 12px;
-  border: 16px solid #8888C8; background: #000;
-  border-image: url(../img/act4/deltarune/tvtime/box9.png) 16 fill / 16px stretch;
-  padding: 0 0 0 80px; min-height: 56px; box-sizing: content-box;
+  border: var(--frame-w) solid #fff; background: #000;
+  box-shadow: inset 0 0 0 var(--frame-gap) #000, inset 0 0 0 calc(var(--frame-gap) + var(--frame-rule)) #fff;
+  padding: 16px 16px 16px 96px; min-height: 56px; box-sizing: content-box;
   image-rendering: pixelated;
 }
 /* Tenna's head, left of the host line */
 .quiz__face {
-  position: absolute; left: 0; top: 0; width: 72px; height: 56px;
+  position: absolute; left: 16px; top: 16px; width: 72px; height: 56px;
   image-rendering: pixelated;
 }
 @media (min-width: 700px) {
-  .quiz__box { border-width: 32px; border-image-width: 32px; padding-left: 152px; min-height: 112px; }
+  .quiz__box { padding-left: 176px; min-height: 112px; }
   .quiz__face { width: 144px; height: 112px; }
 }
 .quiz__host {
@@ -1453,8 +1457,8 @@ html.rm .quiz__tenna.is-swap > i { animation: none; }
 }
 @media (pointer: coarse) { .quiz__o { min-height: 44px; } }
 .quiz__o b { color: #808080; }
-.quiz__o:hover, .quiz__o:focus { color: #FFFF00; outline: none; }
-.quiz__o.is-sel::before, .quiz__o:hover::before, .quiz__o.is-right::before {
+.quiz__o:hover, .quiz__o:focus, .quiz__o.is-sel { color: var(--accent); outline: none; }
+.quiz__o.is-sel::before, .quiz__o:hover::before, .quiz__o:focus::before, .quiz__o.is-right::before {
   content: ''; position: absolute; left: 4px; top: 50%;
   width: 16px; height: 16px; margin-top: -8px;
   background: url(../img/act4/deltarune/tvtime/soul.png) 0 0 / 200% 100%;
@@ -1471,7 +1475,7 @@ html.rm .quiz__tenna.is-swap > i { animation: none; }
   .quiz__host, .quiz__q, .quiz__o { font-size: 32px; }
   .quiz__host { grid-template-columns: 48px 1fr; }
   .quiz__o { padding-left: 48px; }
-  .quiz__o.is-sel::before, .quiz__o:hover::before, .quiz__o.is-right::before { width: 32px; height: 32px; margin-top: -16px; }
+  .quiz__o.is-sel::before, .quiz__o:hover::before, .quiz__o:focus::before, .quiz__o.is-right::before { width: 32px; height: 32px; margin-top: -16px; }
 }
 @keyframes quizIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes quizRight { 0% { transform: scale(1); } 40% { transform: scale(1.04); } 100% { transform: scale(1); } }
@@ -1658,16 +1662,16 @@ html.rm .quiz__beam { animation: none; }
 }
 .shop__top { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .shop__h {
-  margin: 0; font: 400 28px/1 var(--font-display); letter-spacing: .08em;
+  margin: 0; font: 400 32px/1 var(--font-display); letter-spacing: .08em;
   text-transform: uppercase; color: var(--shop-text);
 }
 .shop__gold {
-  font: 400 20px/1 var(--font); color: var(--shop-gold); white-space: nowrap;
+  font: 400 16px/1 var(--font); color: var(--shop-gold); white-space: nowrap;
   font-variant-numeric: tabular-nums; border: 2px solid var(--shop-gold); padding: 4px 10px;
 }
 .shop__say {
   margin: 0; min-height: 2.8em; padding-top: 12px; border-top: 2px solid var(--shop-line);
-  font: 400 18px/1.4 var(--font-talk); color: var(--shop-talk);
+  font: 400 16px/1.5 var(--font-talk); color: var(--shop-talk);
 }
 .shop__say::before { content: "* "; }
 .shop__board {
@@ -1679,7 +1683,7 @@ html.rm .quiz__beam { animation: none; }
   display: grid; grid-template-columns: 16px 1fr auto; column-gap: 8px; align-items: baseline;
   min-height: 44px; padding: 8px 12px; box-sizing: border-box;
   border: 2px solid transparent; border-radius: 0; background: none; text-align: left;
-  color: var(--shop-dim); font: 400 18px/1.2 var(--font); cursor: pointer;
+  color: var(--shop-dim); font: 400 16px/1.2 var(--font); cursor: pointer;
   transition: border-color .12s, background .12s, color .12s;
 }
 .shop__row:active { transform: translateY(1px); }
@@ -1699,7 +1703,7 @@ html.rm .quiz__beam { animation: none; }
 @media (max-width: 479px) {
   .shop { place-items: start center; overflow-x: hidden; }
   .shop__win { width: 100%; max-height: calc(100dvh - 32px); padding: 12px; box-shadow: 4px 4px 0 #000; }
-  .shop__h { font-size: 22px; }
+  .shop__h { font-size: 16px; }
   .shop__say { font-size: 16px; }
   .shop__row { font-size: 16px; padding: 8px; }
   .shop__row b { overflow-wrap: anywhere; }
@@ -1958,7 +1962,7 @@ html:has(> body > .eng:not([hidden])), html:has(> body.is-playing) { overflow: h
   display: flex; align-items: center; gap: 10px;
   margin-top: 22px !important; padding-top: 16px;
   border-top: 1px solid rgba(237,231,222,.14);
-  color: var(--accent) !important; font-size: 15px !important;
+  color: var(--accent) !important; font-size: 16px !important;
 }
 .panel__carry img { image-rendering: pixelated; flex: none; }
 .panel code { font-family: var(--font); color: var(--accent); }
@@ -2133,7 +2137,7 @@ html.rm .sword.is-burst::after { animation: none; display: none; }
 .fps {
   position: fixed; right: 12px; bottom: 12px; z-index: 84;
   padding: 6px 10px;
-  font: 400 16px/1 var(--font-mono, monospace);
+  font: 400 16px/1 var(--font);
   color: #14141C; background: var(--ghost);
   border: 2px solid var(--edge);
   white-space: pre; pointer-events: none;
