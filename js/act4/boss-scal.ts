@@ -335,7 +335,7 @@
   function scalTextPixi(root, text, x, y, col, ax?, ay?, font?) {
     var gfx = NEU.gfx, pixi = gfx.pixi;
     var style = {
-      fontFamily: ['Determination Mono', 'Pixelify Sans', 'monospace'],
+      fontFamily: ['Pixelify Sans', 'sans-serif'],
       fontSize: font || 16,
       fill: col
     };
@@ -1286,7 +1286,7 @@
      shield state flips. Static text on a dark plate (no flash, no
      motion), so it stays under reduced motion; the colours clear AA
      7:1 on the plate. */
-  var BANNER_FONT = '32px "Determination Mono","Pixelify Sans",monospace', BANNER_LEN = 1.4;
+  var BANNER_FONT = '32px "Pixelify Sans",sans-serif', BANNER_LEN = 1.4;
   var shownInv = null, bannerTxt = '', bannerAt = -9;
 
   /* Bullet and blast glows go to a half-size buffer and are added on
@@ -2331,7 +2331,7 @@
      SHIELD: 32 % TP for a barrier that takes one hit. RAGE: free once
      the bar is full. Using any option closes the strip. There is no
      DEFEND: a free +16 % TP on a key press was the whole TP economy. */
-  var FONT_UI = '16px "Determination Mono","Pixelify Sans",monospace';
+  var FONT_UI = '16px "Pixelify Sans",sans-serif';
   /* each row: its icon (7x7, '#' lit), its colour, whether it can be
      used now, the cost shown in TP orange when it can, and the reason
      shown in grey when it cannot. cost: the TP share it spends (for the

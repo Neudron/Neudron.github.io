@@ -1281,7 +1281,7 @@
     ctx.fillStyle = OUT;
     if (NEU.keys && NEU.keys.get('z') !== 'z') {
       /* a moved key draws its own letter; the bitmap stays for the default */
-      ctx.font = '16px "Determination Mono",monospace';
+      ctx.font = '16px "Pixelify Sans",sans-serif';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText(NEU.keys.label('z').toUpperCase(), Math.round(x + w / 2), Math.round(y + h / 2 - u));
       ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
@@ -1471,7 +1471,7 @@
       globalAlpha: 1,
       globalCompositeOperation: 'source-over',
       imageSmoothingEnabled: false,
-      font: '16px monospace',
+      font: '16px "Pixelify Sans",sans-serif',
       textAlign: 'left',
       textBaseline: 'alphabetic',
       save: function () {
@@ -1590,7 +1590,7 @@
         flushG();
         var m = String(pctx.font || '').match(/(\d+(?:\.\d+)?)px\s*(.*)/);
         var fSize = m ? parseFloat(m[1]) : 16;
-        var fFam = m && m[2] ? m[2] : 'monospace';
+        var fFam = m && m[2] ? m[2] : '"Pixelify Sans",sans-serif';
         var grp = acquirePixi(curLayer, 'Container');
         grp.setFromMatrix(new pixi.Matrix(matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f));
         var useSpr = !!(gfx.text && typeof pctx.fillStyle === 'string');
@@ -2025,7 +2025,7 @@
       var label = acquirePixi(root, 'Text');
       label.text = NEU.keys.label('z').toUpperCase();
       if (label.style) {
-        label.style.fontFamily = '"Determination Mono","Pixelify Sans",monospace';
+        label.style.fontFamily = '"Pixelify Sans",sans-serif';
         label.style.fontSize = 16; label.style.fontWeight = 'normal'; label.style.fontStyle = 'normal';
         label.style.fill = OUT; label.style.stroke = { color: 'transparent', width: 0 };
       }

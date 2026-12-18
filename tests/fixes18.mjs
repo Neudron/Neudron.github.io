@@ -111,9 +111,9 @@ console.log('\n1. sepulcher sheets + worm body');
   const [bw, bh] = pngDims('img/act4/calamity/SepulcherBody.png');
   const [aw, ah] = pngDims('img/act4/calamity/SepulcherBodyAlt.png');
   const [tw, th] = pngDims('img/act4/calamity/SepulcherTail.png');
-  ok('Body file is 82x72', bw === 82 && bh === 72);
-  ok('BodyAlt file is 86x82', aw === 86 && ah === 82);
-  ok('Tail file is 54x54', tw === 54 && th === 54);
+  ok('Body file is 45x40', bw === 45 && bh === 40);
+  ok('BodyAlt file is 47x45', aw === 47 && ah === 45);
+  ok('Tail file is 30x30', tw === 30 && th === 30);
 
   const B = read('act4/boss-scal.js');
   const WORM = read('act4/scal-worm.js');
