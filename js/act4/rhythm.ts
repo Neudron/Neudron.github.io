@@ -2216,11 +2216,39 @@
         wg.fillStyle = col;
         wg.fillRect(mx + lx * P, base + ly * P, lw * P, lh * P);
       };
-      /* Black battle backdrop (the scrolling magenta grid is drawn per frame in stage()) */
-      wg.fillStyle = '#000000';
-      wg.fillRect(0, 0, g.w, g.h);
-      wg.fillStyle = '#0A0710';
-      wg.fillRect(0, base, g.w, g.h - base);
+      /* Stepped violet horizon backdrop (zero smooth gradients, 1px Bayer seam strips) */
+      var BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+      var skyStops = [
+        { end: 0.30, col: '#090912' },
+        { end: 0.55, col: '#0E0A1D' },
+        { end: 0.78, col: '#150E2A' },
+        { end: 1.00, col: '#1E1338' }
+      ];
+      var bandTop = 0;
+      for (var si = 0; si < skyStops.length; si++) {
+        var bandEnd = si === skyStops.length - 1 ? base : Math.round(base * skyStops[si].end);
+        wg.fillStyle = skyStops[si].col;
+        wg.fillRect(0, bandTop, g.w, Math.max(0, bandEnd - bandTop));
+        if (si < skyStops.length - 1 && bandEnd > bandTop) {
+          wg.fillStyle = skyStops[si + 1].col;
+          for (var bx = 0; bx < g.w; bx += P) {
+            var gx = Math.floor(bx / P), gy = Math.floor((bandEnd - P) / P);
+            if (BAYER4[(gx & 3) + ((gy & 3) << 2)] < 8) wg.fillRect(bx, bandEnd - P, P, P);
+          }
+        }
+        bandTop = bandEnd;
+      }
+      /* Horizon accent line right above the dark plank floor */
+      wg.fillStyle = '#5A2A70';
+      wg.fillRect(0, Math.max(0, base - P), g.w, P);
+      /* Subtle stepped floor beneath baseline so the STYLE bar sits grounded */
+      wg.fillStyle = '#0D0916';
+      wg.fillRect(0, base, g.w, Math.max(0, g.h - base));
+      var floorMid = base + Math.round((g.h - base) * 0.45);
+      wg.fillStyle = '#07050D';
+      wg.fillRect(0, floorMid, g.w, Math.max(0, g.h - floorMid));
+      wg.fillStyle = '#181028';
+      wg.fillRect(0, floorMid, g.w, P);
 
       /* Baseline 4P plank band in muted counter-top tones (<= 1.4:1 against coal) */
       var pStart = Math.floor(-mx / (12 * P)) - 1, pEnd = Math.ceil((g.w - mx) / (12 * P)) + 1;
@@ -2276,7 +2304,7 @@
     var P = g.P, cell = GRID_CELL * P, i, k, o;
     for (k = 1; k >= 0; k--) {
       o = (Math.floor((T * GRID_DRIFT[k]) % GRID_CELL) + (k ? GRID_CELL / 2 : 0)) % GRID_CELL * P;
-      ctx.fillStyle = k ? '#210A29' : '#3A1445';
+      ctx.fillStyle = k ? '#261238' : '#4A1B5C';
       for (i = -cell + o; i < g.w; i += cell) ctx.fillRect(i, 0, P, g.baseline);
       for (i = -cell + o; i < g.baseline; i += cell) ctx.fillRect(0, i, g.w, P);
     }
@@ -2614,25 +2642,27 @@
     slab(cx - r, cy - r, 2 * r, st, function (yy) { var d = Math.abs(yy - r); return [d, 2 * r - d]; }, col);
   }
 
-  /* far-left TP strip: dark maroon track, orange fill growing up, pale edge at the boundary */
+  /* far-left TP strip: bible §8 bar border (2px #fff rule, 2px #000 gap), maroon track, orange fill growing up */
   function drawTP(g, t) {
-    var T = g.tp, k = g.k, tp = tpNow(), st = Math.max(2, Math.round(2 * k)), b = Math.max(2, Math.round(2 * k));
+    var T = g.tp, k = g.k, tp = tpNow(), st = Math.max(2, Math.round(2 * k));
+    var rule = Math.max(2, Math.round(2 * k)), gap = Math.max(2, Math.round(2 * k)), pad = rule + gap;
     var wAt = function (yy) { return T.w * (1 - 0.22 * Math.max(0, Math.min(T.h, yy)) / T.h); };
     var fillH = Math.round(T.h * tp / 100), edgeY = T.h - fillH;
-    slab(T.x - b, T.y - b, T.h + 2 * b, st, function (yy) { return [0, wAt(yy - b) + 2 * b]; }, '#1A0508');
-    slab(T.x, T.y, T.h, st, function (yy) { return [0, wAt(yy)]; }, '#5C1018');
+    slab(T.x - pad, T.y - pad, T.h + 2 * pad, st, function (yy) { return [0, wAt(yy - pad) + 2 * pad]; }, '#FFFFFF');
+    slab(T.x - gap, T.y - gap, T.h + 2 * gap, st, function (yy) { return [0, wAt(yy - gap) + 2 * gap]; }, '#000000');
+    slab(T.x, T.y, T.h, st, function (yy) { return [0, wAt(yy)]; }, '#3A0C16');
     if (fillH > 0) {
       slab(T.x, T.y + edgeY, fillH, st, function (yy) { return [0, wAt(edgeY + yy)]; }, '#F5A03C');
       slab(T.x + Math.round(2 * k), T.y + edgeY, fillH, st, function (yy) { return [0, Math.max(2, Math.round(4 * k))]; }, '#FFC775');
       slab(T.x, T.y + edgeY, Math.max(2, Math.round(2 * k)), 1, function (yy) { return [0, wAt(edgeY)]; }, '#FFE9C2');
     }
-    var tx = T.x + T.w + Math.round(8 * k), amber = '#FFC775';
+    var tx = T.x + T.w + Math.round(10 * k), amber = '#FFC775';
     text('TP', tx, T.y + Math.round(14 * k), Math.round(20 * k), amber, 'left');
     text(String(tp), tx, T.y + Math.round(48 * k), Math.round(34 * k), tp >= 100 ? '#FFE9C2' : '#F5E9E0', 'left');
     text('%', tx, T.y + Math.round(80 * k), Math.round(22 * k), amber, 'left');
     if (S.castReady) {            /* readiness is a marker AND words, and only while a cast is possible */
       diamond(T.x + (T.w >> 1), T.y - Math.round(18 * k), Math.max(4, Math.round(7 * k)), '#FFD34E');
-      text('[' + (S.castKey || 'C') + '] CAST', T.x, T.y + T.h + Math.round(22 * k), Math.round(15 * k), '#FFD34E', 'left');
+      text('[' + (S.castKey || 'C') + '] CAST', T.x, T.y + T.h + Math.round(24 * k), Math.round(15 * k), '#FFD34E', 'left');
     }
   }
 
@@ -2652,26 +2682,28 @@
     var blast = t - overAt < 0.5;
     var shown = blast ? 500 : pct, tier = Math.min(5, Math.floor(shown / 100));
     var frac = (blast || t < fullUntil || shown >= 500) ? 1 : (shown - tier * 100) / 100;
-    var grade = gradeOf(shown), col = GRADE_COL[grade], trim = gilt() ? '#E4C46A' : '#8A7BA8';
-    var x0 = B.x + sx, y0 = B.y, w = B.w, h = B.h, c = Math.max(3, Math.round(6 * k));
-    /* plate with chamfered corners */
-    ctx.fillStyle = '#07050A'; ctx.fillRect(x0 + c, y0, w - 2 * c, h); ctx.fillRect(x0, y0 + c, w, h - 2 * c);
-    ctx.fillStyle = trim; ctx.fillRect(x0 + c, y0 + 1, w - 2 * c, 2); ctx.fillRect(x0 + c, y0 + h - 3, w - 2 * c, 2);
-    ctx.fillRect(x0 + 1, y0 + c, 2, h - 2 * c); ctx.fillRect(x0 + w - 3, y0 + c, 2, h - 2 * c);
-    ctx.fillStyle = '#161022'; ctx.fillRect(x0 + c, y0 + 3, w - 2 * c, h - 6); ctx.fillRect(x0 + 3, y0 + c, w - 6, h - 2 * c);
+    var grade = gradeOf(shown), col = GRADE_COL[grade], trim = gilt() ? '#E4C46A' : '#FFFFFF';
+    var x0 = B.x + sx, y0 = B.y, w = B.w, h = B.h;
+    var ob = Math.max(2, Math.round(2 * k)), og = Math.max(2, Math.round(2 * k)), op = ob + og;
+    /* Crisp rectangular plate matching the unified frame grammar (2px #fff rule, 2px #000 gap) */
+    ctx.fillStyle = trim; ctx.fillRect(x0, y0, w, h);
+    ctx.fillStyle = '#000000'; ctx.fillRect(x0 + ob, y0 + ob, w - 2 * ob, h - 2 * ob);
+    ctx.fillStyle = '#120D1A'; ctx.fillRect(x0 + op, y0 + op, w - 2 * op, h - 2 * op);
     /* leading diamond: the live grade */
-    var dr = Math.round(24 * k), dcx = x0 + Math.round(32 * k), dcy = y0 + (h >> 1);
-    diamond(dcx, dcy, dr + 3, '#07050A'); diamond(dcx, dcy, dr, trim); diamond(dcx, dcy, dr - 3, '#1B1226'); diamond(dcx, dcy, dr - 6, col);
+    var dr = Math.round(22 * k), dcx = x0 + Math.round(34 * k), dcy = y0 + (h >> 1);
+    diamond(dcx, dcy, dr + 3, '#000000'); diamond(dcx, dcy, dr, trim); diamond(dcx, dcy, dr - 3, '#161022'); diamond(dcx, dcy, dr - 6, col);
     if (gilt()) { var sd = Math.max(2, Math.round(3 * k)); ctx.fillStyle = '#FFF2C4'; ctx.fillRect(dcx - (sd >> 1), dcy - dr - sd, sd, sd); ctx.fillRect(dcx - (sd >> 1), dcy + dr, sd, sd); }
-    text(grade, dcx, dcy, Math.round((grade === 'S+' ? 20 : 26) * k), '#120F18');
+    text(grade, dcx, dcy, Math.round((grade === 'S+' ? 18 : 24) * k), '#120F18');
     /* label, absolute value */
-    var lx = x0 + Math.round(68 * k), rx = x0 + w - Math.round(22 * k);
+    var lx = x0 + Math.round(68 * k), rx = x0 + w - Math.round(20 * k);
     text('STYLE', lx, y0 + Math.round(14 * k), Math.round(14 * k), '#C8B6D8', 'left');
     text(Math.round(shown) + '%', rx, y0 + Math.round(14 * k), Math.round(18 * k), '#F5E9E0', 'right');
-    /* track */
-    var tx = lx, ty = y0 + Math.round(25 * k), tw = rx - lx, th = Math.max(8, Math.round(18 * k));
-    ctx.fillStyle = '#07050A'; ctx.fillRect(tx - 2, ty - 2, tw + 4, th + 4);
-    ctx.fillStyle = '#2A1D3A'; ctx.fillRect(tx, ty, tw, th);
+    /* track: bible §8 rule (2px #fff rule, 2px #000 gap, then the fill) */
+    var tx = lx, ty = y0 + Math.round(26 * k), tw = rx - lx, th = Math.max(8, Math.round(16 * k));
+    var tr = Math.max(2, Math.round(2 * k)), tg = Math.max(2, Math.round(2 * k));
+    ctx.fillStyle = '#FFFFFF'; ctx.fillRect(tx - tr - tg, ty - tr - tg, tw + 2 * (tr + tg), th + 2 * (tr + tg));
+    ctx.fillStyle = '#000000'; ctx.fillRect(tx - tg, ty - tg, tw + 2 * tg, th + 2 * tg);
+    ctx.fillStyle = '#221830'; ctx.fillRect(tx, ty, tw, th);
     var fw = Math.round(tw * frac);
     if (fw > 0) {
       ctx.fillStyle = col; ctx.fillRect(tx, ty, fw, th);
@@ -2725,15 +2757,24 @@
     ctx.globalAlpha = 1;
   }
 
-  /* the Merchant's line, in a lozenge at the upper left (the DOM #fnfMsg mirrors the same text for screen readers) */
+  /* Helper: canonical .tbox double-border frame (bible §8: 4px #fff, 4px #000 gap, 2px #fff rule) */
+  function drawTboxFrame(x, y, w, h, k, innerCol, fillCol) {
+    var fw = Math.max(2, Math.round(4 * k)), fg = Math.max(2, Math.round(4 * k)), fr = Math.max(1, Math.round(2 * k));
+    ctx.fillStyle = '#FFFFFF'; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#000000'; ctx.fillRect(x + fw, y + fw, w - 2 * fw, h - 2 * fw);
+    ctx.fillStyle = innerCol || '#FFFFFF'; ctx.fillRect(x + fw + fg, y + fw + fg, w - 2 * (fw + fg), h - 2 * (fw + fg));
+    ctx.fillStyle = fillCol || '#120D1A';
+    ctx.fillRect(x + fw + fg + fr, y + fw + fg + fr, w - 2 * (fw + fg + fr), h - 2 * (fw + fg + fr));
+    return fw + fg + fr;
+  }
+
+  /* the Merchant's line, in a canonical .tbox frame at the upper left (DOM #fnfMsg mirrors the same text for screen readers) */
   function drawDialogue(g, sp, t) {
-    var x = g.hudX, y = g.dlgY, w = g.hudW, h = g.dlgH, k = g.k, taper = Math.round(h * 0.34), st = 2, bw = 3;
-    var edge = function (inset) { return function (yy) { var d = Math.abs(yy - h / 2) / (h / 2); return [taper * d + inset, w - taper * d - inset]; }; };
-    slab(x, y, h, st, edge(0), S.glare ? '#E04A6B' : '#A88EC2');
-    slab(x, y + bw, h - 2 * bw, st, function (yy) { return edge(bw)(yy + bw); }, '#140F1D');
+    var x = g.hudX, y = g.dlgY, w = g.hudW, h = g.dlgH, k = g.k;
+    var inset = drawTboxFrame(x, y, w, h, k, S.glare ? '#FF4A6E' : '#FFFFFF', '#120D1A');
     var str = S.mode === 'break' ? SOUL_HINTS_SHORT[Math.max(0, Math.min(3, S.brkI >= 0 ? S.brkI : 0))] : (S.taunt || (TAUNT[round] && TAUNT[round][0]) || '');
     if (!str) return;
-    var fs = Math.round(17 * k * textScale()), innerW = w - 2 * taper - 2 * bw - Math.round(8 * k), lines, lh;
+    var fs = Math.round(17 * k * textScale()), innerW = w - 2 * inset - Math.round(16 * k), lines, lh;
     for (;;) {
       var ff = fs + 'px "Pixelify Sans"';
       ctx.font = ff; lastFontCtx = ctx; lastFont = ff;
@@ -2745,18 +2786,20 @@
       }
       lines.push(cur);
       lh = Math.round(fs * 1.15);
-      if (lines.length * lh <= h - 2 * bw - 4 || fs <= 11) break;
+      if (lines.length * lh <= h - 2 * inset - 2 || fs <= 11) break;
       fs--;
     }
     var ty0 = y + (h >> 1) - ((lines.length - 1) * lh) / 2;
     for (var li = 0; li < lines.length; li++) text(lines[li], x + (w >> 1), ty0 + li * lh, fs, S.glare ? '#FF8CA3' : '#F5E9E0');
   }
 
-  /* top-right: which of the three required songs this is */
+  /* top-right: compact canonical .tbox song counter cleanly inside the right margin */
   function drawCounter(g) {
-    var C = g.ctr, r = C.h >> 1, cx = C.x + (C.w >> 1), cy = C.y + r, k = g.k, trim = gilt() ? '#E4C46A' : '#8A7BA8';
-    diamond(cx, cy, r + 2, '#07050A'); diamond(cx, cy, r, trim); diamond(cx, cy, r - 3, '#161022');
-    text(round >= 3 ? 'ENC' : (round + 1) + '/3 · three songs, in order', cx, cy, Math.round((round >= 3 ? 14 : 11) * k), '#F5E9E0');
+    var k = g.k, label = round >= 3 ? 'ENCORE' : 'SONG ' + (round + 1) + ' / 3';
+    var bw = Math.round(136 * k), bh = Math.round(44 * k);
+    var bx = g.w - g.hudX - bw, by = g.dlgY;
+    drawTboxFrame(bx, by, bw, bh, k, gilt() ? '#E4C46A' : '#FFFFFF', '#120D1A');
+    text(label, bx + (bw >> 1), by + (bh >> 1), Math.round(14 * k), gilt() ? '#E4C46A' : '#F7EBF9');
   }
 
   /* bare Week 6 glyphs: kind 0 static, 1 note, 2 press, 3 confirm; ph = seconds into a two-frame action */

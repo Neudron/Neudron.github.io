@@ -449,28 +449,51 @@
     }
   }
 
+  var BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  var SOUL = [
+    '..PP..PP..',
+    '.PGGPPBBP.',
+    'PGGPBBBBBP',
+    'PPBBBBBBBP',
+    'PPBBBBBBBP',
+    '.PBBBBBBP.',
+    '..PBBBBP..',
+    '...PBBP...',
+    '....PP....'
+  ];
+  var TBOX = { x: 112, y: 232, w: 416, h: 64, fill: '#12101A' };
+
+  function drawTbox(g, x, y, w, h, fill) {
+    g.globalAlpha = 0.45;
+    rr(g, x + 2, y + 2, w, h, '#000000');
+    g.globalAlpha = 1;
+    rr(g, x, y, w, h, '#FFFFFF');
+    rr(g, x + 4, y + 4, w - 8, h - 8, '#000000');
+    rr(g, x + 8, y + 8, w - 16, h - 16, '#FFFFFF');
+    rr(g, x + 10, y + 10, w - 20, h - 20, fill || TBOX.fill);
+  }
   function backLayer(g) {
-    var x, y, k, tone, px, py;
-    var T = ['#1A120C', '#241A12', '#2E2218'];
-    rr(g, 0, 0, 640, 480, '#100C08');
+    var x, y, k, px;
+    var T = ['#1C1518', '#261C1E', '#302422'];
+    rr(g, 0, 0, 640, 480, '#100C10');
     for (y = 0; y < 368; y += 16) {
       for (x = -((y >> 4) % 3) * 11; x < 640; x += 32) {
         k = Math.floor(hs(x, y, 2) * 3);
         rr(g, x, y, 31, 15, T[k]);
-        rr(g, x, y, 31, 1, k === 2 ? '#3A2A1C' : '#2E2218');
-        rr(g, x + 30, y, 1, 15, '#0C0806');
-        rr(g, x, y + 15, 32, 1, '#0C0806');
-        if (hs(x, y, 7) < 0.15) { px = x + 6 + ((hs(x, y, 8) * 18) | 0); rr(g, px, y + 5, 2, 2, '#120C08'); rr(g, px - 1, y + 4, 4, 1, '#0C0806'); }
+        rr(g, x, y, 31, 1, k === 2 ? '#3D2E28' : '#302422');
+        rr(g, x + 30, y, 1, 15, '#0E0A0C');
+        rr(g, x, y + 15, 32, 1, '#0E0A0C');
+        if (hs(x, y, 7) < 0.15) { px = x + 6 + ((hs(x, y, 8) * 18) | 0); rr(g, px, y + 5, 2, 2, '#140E10'); rr(g, px - 1, y + 4, 4, 1, '#0E0A0C'); }
       }
     }
     for (y = 368; y < 480; y += 16) {
       for (x = -((y >> 4) % 3) * 13; x < 640; x += 40) {
-        rr(g, x, y, 39, 15, hs(x, y, 4) < 0.5 ? '#0C0806' : '#120C08');
-        rr(g, x + 39, y, 1, 16, '#080504');
+        rr(g, x, y, 39, 15, hs(x, y, 4) < 0.5 ? '#120E14' : '#18121A');
+        rr(g, x + 39, y, 1, 16, '#0A070C');
       }
     }
-    rr(g, 0, 360, 640, 8, '#0A0604');
-    rr(g, 0, 360, 640, 1, '#2E2218');
+    rr(g, 0, 360, 640, 8, '#0C0810');
+    rr(g, 0, 360, 640, 1, '#3E3028');
     /* plaques behind the hit points */
     for (k = 0; k < 2; k++) {
       px = k ? 528 : 32;
@@ -485,8 +508,25 @@
     rr(g, 598, 26, 2, 2, '#FFB0B0');
   }
   function lightSprite(g) {
-    var cols = ['#3A2818', '#6A4828', '#A07030', '#FFD060'], rad = [200, 140, 90, 48], al = [0.10, 0.14, 0.18, 0.24], i;
-    for (i = 0; i < 4; i++) { g.globalAlpha = al[i]; blob(g, 200, 150, rad[i], Math.round(rad[i] * 0.75), cols[i]); }
+    /* 4-band Bayer-dithered warm overhead pool (bible §2; 2x2 lightmap px, zero smooth gradients) */
+    var lw = 240, lh = 180, cx = 120, cy = 60, rx = 112, ry = 104;
+    var gx, gy, dx, dy, d, b, col, al;
+    for (gy = 0; gy < lh; gy++) {
+      dy = (gy - cy) / ry;
+      for (gx = 0; gx < lw; gx++) {
+        dx = (gx - cx) / rx;
+        d = Math.sqrt(dx * dx + dy * dy);
+        if (d > 1) continue;
+        b = (BAYER4[(gx & 3) + ((gy & 3) << 2)] + 0.5) / 16;
+        if (d < 0.25 || (d < 0.31 && b > (d - 0.25) / 0.06)) { col = '#FFE2A0'; al = 0.28; }
+        else if (d < 0.50 || (d < 0.58 && b > (d - 0.50) / 0.08)) { col = '#FFE2A0'; al = 0.19; }
+        else if (d < 0.75 || (d < 0.83 && b > (d - 0.75) / 0.08)) { col = '#F3D2A8'; al = 0.12; }
+        else if (d < 0.94 || b > (d - 0.94) / 0.06) { col = '#D8A868'; al = 0.06; }
+        else continue;
+        g.globalAlpha = al;
+        rr(g, gx * 2, gy * 2, 2, 2, col);
+      }
+    }
     g.globalAlpha = 1;
   }
   function lampSprite(g) {
@@ -569,17 +609,7 @@
       x0 = 78 - Math.floor((y - 218) * 40 / 104);
       for (w = 0; w < 5; w++) T(x0 + 14 + ((hs(i, w, 3) * 480) | 0), y + (w & 1), 30 + ((hs(i, w, 4) * 70) | 0), 1, '#4A2E18');
     }
-    /* felt inset 400x56 with a trim */
-    T(118, 234, 404, 60, INK);
-    T(119, 235, 402, 58, '#C8A040');
-    T(119, 235, 402, 1, '#FFE080');
-    T(119, 292, 402, 1, '#8A6A20');
-    T(121, 237, 398, 54, '#12281E');
-    T(122, 238, 396, 52, '#1E4030');
-    for (i = 0; i < 90; i++) T(124 + ((hs(i, 1, 5) * 390) | 0), 240 + ((hs(i, 2, 5) * 48) | 0), 2, 1, '#2A5A40');
-    T(122, 238, 396, 2, '#2A5A40');
-    T(122, 288, 396, 2, '#163326');
-    /* front edge */
+    /* front edge (message box is drawn crisp on top of lamplight via art.tbox) */
     T(38, 322, 564, 1, INK);
     T(38, 323, 564, 8, '#3A2414');
     T(38, 323, 564, 1, '#5A3418');
@@ -631,15 +661,38 @@
       }
     });
   }
+  function soulCueSprite(g) {
+    /* Lilac soul + downward pointer cue above the selected card (bible §7/§8) */
+    var r, c, ch, col;
+    for (r = 0; r < SOUL.length; r++) for (c = 0; c < SOUL[r].length; c++) {
+      ch = SOUL[r].charAt(c);
+      if (ch === '.') continue;
+      col = ch === 'G' ? '#F7EBF9' : ch === 'B' ? '#B892FF' : '#6A6AD4';
+      rr(g, c + 1, r + 1, 1, 1, '#0A0614');
+      rr(g, c, r + 1, 1, 1, '#0A0614'); rr(g, c + 2, r + 1, 1, 1, '#0A0614');
+      rr(g, c + 1, r, 1, 1, '#0A0614'); rr(g, c + 1, r + 2, 1, 1, '#0A0614');
+    }
+    for (r = 0; r < SOUL.length; r++) for (c = 0; c < SOUL[r].length; c++) {
+      ch = SOUL[r].charAt(c);
+      if (ch === '.') continue;
+      col = ch === 'G' ? '#F7EBF9' : ch === 'B' ? '#B892FF' : '#6A6AD4';
+      rr(g, c + 1, r + 1, 1, 1, col);
+    }
+    /* Crisp downward chevron tail beneath the soul */
+    rr(g, 3, 10, 5, 1, '#0A0614'); rr(g, 4, 11, 3, 1, '#0A0614'); rr(g, 5, 12, 1, 1, '#0A0614');
+    rr(g, 4, 10, 3, 1, '#B892FF'); rr(g, 5, 11, 1, 1, '#F7EBF9');
+  }
   function build() {
     var i, ids = ['ATTACK', 'HEAL', 'DEFEND', 'PARRY'];
     if (art) return art;
     art = {
       back: bake(640, 480, backLayer),
-      light: bake(400, 300, lightSprite),
+      light: bake(480, 360, lightSprite),
       lamp: bake(16, 20, lampSprite),
       bust: bake(48, 64, bustSprite),
       table: bake(640, 140, tableLayer),
+      tbox: bake(TBOX.w + 2, TBOX.h + 2, function (g) { drawTbox(g, 0, 0, TBOX.w, TBOX.h, TBOX.fill); }),
+      cue: bake(12, 13, soulCueSprite),
       cb: bake(56, 76, backCard),
       face: {}
     };
@@ -650,13 +703,25 @@
   function drawFace(id, x, y, sel) {
     var a = build(), cv = a.face[id];
     x = Math.round(x); y = Math.round(y);
-    ctx.globalAlpha = sel ? 0.4 : 0.3;
+    ctx.globalAlpha = sel ? 0.45 : 0.3;
     ctx.fillStyle = '#000000';
     ctx.fillRect(x + (sel ? 4 : 2), y + (sel ? 4 : 2), CW, CH);
     ctx.globalAlpha = 1;
     if (sel) {
-      ctx.fillStyle = '#FFE080';
+      /* Canonical --accent lilac #B892FF focus frame + dark outline + glint corners */
+      ctx.fillStyle = '#0A0614';
+      ctx.fillRect(x - 4, y - 4, CW + 8, CH + 8);
+      ctx.fillStyle = '#B892FF';
+      ctx.fillRect(x - 3, y - 3, CW + 6, CH + 6);
+      ctx.fillStyle = '#6A6AD4';
       ctx.fillRect(x - 2, y - 2, CW + 4, CH + 4);
+      ctx.fillStyle = '#F7EBF9';
+      ctx.fillRect(x - 3, y - 3, 2, 2);
+      ctx.fillRect(x + CW + 1, y - 3, 2, 2);
+      ctx.fillRect(x - 3, y + CH + 1, 2, 2);
+      ctx.fillRect(x + CW + 1, y + CH + 1, 2, 2);
+      /* Directional soul/arrow cue above the selected card */
+      if (a.cue) blit(a.cue, x + ((CW - 24) >> 1), y - 26, 24, 26);
     }
     if (cv) blit(cv, x, y);
     else { ctx.fillStyle = '#FF00FF'; ctx.fillRect(x, y, CW, CH); }
@@ -683,17 +748,28 @@
     ctx.fillText(s, x, y);
   }
 
-  /* Keep a long rule on screen by sliding it left, never shrinking the 16px
-     game font (the pixel grid is the constraint, not the string length). */
-  function ruleLine(line, x, y, col) {
-    var w;
+  /* Wrap a rule inside the canonical .tbox frame without shrinking the 16px
+     game font; falls back to single-line clamping outside the box. */
+  function ruleBox(line, col) {
+    var maxW = TBOX.w - 48, words, cur, lines, i, tryS, y0, lh = 18;
     if (!line) return;
     ctx.font = '16px "Pixelify Sans"';
-    if (ctx.measureText) {
-      w = ctx.measureText(line).width;
-      if (w) x = Math.min(x, 640 - w - 8);
+    if (!ctx.measureText || ctx.measureText(line).width <= maxW) {
+      text(line, TBOX.x + 24, TBOX.y + 38, 16, col);
+      return;
     }
-    text(line, x < 8 ? 8 : x, y, 16, col);
+    words = line.split(' ');
+    cur = '';
+    lines = [];
+    for (i = 0; i < words.length; i++) {
+      tryS = cur ? cur + ' ' + words[i] : words[i];
+      if (cur && ctx.measureText(tryS).width > maxW) { lines.push(cur); cur = words[i]; }
+      else cur = tryS;
+    }
+    if (cur) lines.push(cur);
+    if (lines.length > 2) lines = [lines[0], lines.slice(1).join(' ')];
+    y0 = TBOX.y + (lines.length === 1 ? 38 : 28);
+    for (i = 0; i < lines.length; i++) text(lines[i], TBOX.x + 24, y0 + i * lh, 16, col);
   }
 
   /* A small face-up card used by the draw forecast and the mage's intent. */
@@ -734,15 +810,12 @@
   function drawEnd() {
     var e = reduced() ? 0 : state.endT | 0, i, x, y, win;
     win = state.result === 'win';
-    /* one readable board on either result; the win keeps its little parade */
-    ctx.globalAlpha = 0.78;
-    ctx.fillStyle = '#000000';
-    ctx.fillRect(120, 186, 400, 148);
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = win ? '#C8A040' : '#6A3A4A';
-    ctx.fillRect(120, 186, 400, 4);
-    text(win ? 'YOU WIN' : 'THE LAMP GOES OUT', 160, 210, 32, win ? '#FFE080' : '#C8B898');
-    text(win ? 'WIN' : 'LOSE', 288, 258, 32, win ? '#FFE080' : '#D07070');
+    /* one readable canonical .tbox board on either result; the win keeps its little parade */
+    drawTbox(ctx, 120, 184, 400, 152, TBOX.fill);
+    ctx.fillStyle = win ? '#B892FF' : '#FF4A6E';
+    ctx.fillRect(130, 194, 380, 2);
+    text(win ? 'YOU WIN' : 'THE LAMP GOES OUT', 160, 224, 32, win ? '#B892FF' : '#F7EBF9');
+    text(win ? 'WIN' : 'LOSE', 288, 266, 32, win ? '#F7EBF9' : '#FF4A6E');
     if (state.result === 'win') {
       /* hat tips, cards scatter, and the key + spell slide across */
       for (i = 0; i < 4; i++) {
@@ -868,13 +941,15 @@
     ctx.imageSmoothingEnabled = false;
     shook = NEU.juice && NEU.juice.begin ? NEU.juice.begin(ctx, w, h) : false;
     a = build();
-    ctx.fillStyle = '#100C08';
+    ctx.fillStyle = '#100C10';
     ctx.fillRect(0, 0, w, h);
     sway = reduced() ? 0 : Math.round(Math.sin(state.clock / 800) * 14);
     cx = 248 + sway;
     blit(a.back, 0, 0);
     blit(a.bust, 248, 26 + (reduced() ? 0 : (Math.floor(state.clock / 1200) & 1)) * 2, 144, 192);
-    blit(a.light, cx - 200, 42 - 150);
+    blit(a.table, 0, 200);
+    /* Crisp 4-band Bayer-dithered warm pool washes wall, opponent, and wood table */
+    blit(a.light, cx - 240, 56 - 120);
     ctx.fillStyle = '#C8B48A';
     ctx.fillRect(cx - 1, 0, 2, 24);
     blit(a.lamp, cx - 8, 24);
@@ -882,7 +957,8 @@
     k = reduced() ? 0 : Math.floor(state.clock / 340) % 3;
     ctx.fillStyle = '#FFE080'; ctx.fillRect(cx - 5, 30, 10, 10);
     ctx.fillStyle = '#FFF6C0'; ctx.fillRect(cx - 1, 34 - k, 2, 4 + k);
-    blit(a.table, 0, 200);
+    /* Canonical .tbox double-border message box seated crisply over the wood table */
+    blit(a.tbox, TBOX.x, TBOX.y);
     for (i = 0; i < 4; i++) blit(a.cb, 214 + i * 68, 152);
     n = state.deck.length > 6 ? 6 : state.deck.length;
     for (i = 0; i < n; i++) {
@@ -907,7 +983,7 @@
     if (state.intent && !state.over) {
       miniCard(state.intent.id, 124, 120, 48, 68, true);
       text('HE WILL PLAY', 118, 112, 16, '#FFE080');
-      ruleLine(RULES[state.intent.id], 124, 272, '#FFE080');
+      ruleBox(RULES[state.intent.id], '#F7EBF9');
     }
     for (i = 0; i < state.you.hand.length; i++) {
       f = flyFor(i);
@@ -922,7 +998,15 @@
       } else drawFace(state.you.hand[i], slotPos(i).x, slotPos(i).y, i === state.sel && !state.over);
     }
     if (!state.over && state.you.hand[state.sel]) {
-      ruleLine(RULES[state.you.hand[state.sel]], 196 + state.sel * 86, 476, '#F0D8A8');
+      var selLine = RULES[state.you.hand[state.sel]], selX = 196 + state.sel * 86;
+      if (selLine) {
+        ctx.font = '16px "Pixelify Sans"';
+        if (ctx.measureText) {
+          var selW = ctx.measureText(selLine).width;
+          if (selW) selX = Math.min(selX, 640 - selW - 8);
+        }
+        text(selLine, selX < 8 ? 8 : selX, 474, 16, '#F7EBF9');
+      }
     }
     if (state.slide && state.slide.t < state.slide.dur) {
       t = state.slide.t / state.slide.dur;
@@ -961,8 +1045,10 @@
         state.grainAt = state.clock;
         state.grain = freshGrain();
       }
-      ctx.fillStyle = '#C8C0B4';
+      ctx.globalAlpha = 0.35;
+      ctx.fillStyle = '#8C86A8';
       for (i = 0; i < state.grain.length; i++) ctx.fillRect(state.grain[i].x, state.grain[i].y, 1, 1);
+      ctx.globalAlpha = 1;
     }
     if (!reduced()) {
       if (state.flash) {

@@ -20,7 +20,17 @@
     'the painter left red in the grain. the figure kept a fire.',
     'dad kept the door. none of them say who crossed the name out.'
   ];
-  var overlay, canvas, ctx, mark, live = false, reduced = false;
+  var BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  var SKY_BANDS = [
+    { stop: 0.30, col: '#120D2A' },
+    { stop: 0.55, col: '#0C0920' },
+    { stop: 0.70, col: '#080614' },
+    { stop: 0.85, col: '#06050D' },
+    { stop: 1.00, col: '#05040B' }
+  ];
+  var SKY_FALLBACK = 'linear-gradient(180deg, #120D2A 0% 30%, #0C0920 30% 55%, #080614 55% 70%, #06050D 70% 85%, #05040B 85% 100%)';
+  var skyUrl = null;
+  var overlay, canvas, ctx, mark, footer, closeK, live = false, reduced = false;
   var crossed = 0, drift = 0, look = 0, tick = 0, big = false, crossRolled = false;
   var art = null;
 
@@ -88,11 +98,110 @@
   function fitScale() {
     if (!canvas) return;
     var vw = (window.innerWidth || 320) - 32;
-    var vh = (window.innerHeight || 180) - 96;
+    var vh = (window.innerHeight || 180) - 128;
     var k = Math.floor(Math.min(vw / W, vh / H));
     if (k < 1) k = 1;
     canvas.style.width = (W * k) + 'px';
     canvas.style.height = (H * k) + 'px';
+    if (footer) footer.style.width = (W * k) + 'px';
+  }
+  function makeSkyUrl() {
+    if (skyUrl !== null) return skyUrl;
+    skyUrl = '';
+    try {
+      var sw = 320, sh = 180;
+      var cv = bake(sw, sh, function (g) {
+        var y, x, bi, r, nextCol, bx, by, sy, sx, p, sc;
+        for (y = 0; y < sh; y++) {
+          r = y / sh;
+          bi = 0;
+          while (bi < SKY_BANDS.length - 1 && r >= SKY_BANDS[bi].stop) bi++;
+          rr(g, 0, y, sw, 1, SKY_BANDS[bi].col);
+          /* 1px Bayer dither strip at each band boundary (bible §3) */
+          if (bi < SKY_BANDS.length - 1) {
+            by = Math.floor(SKY_BANDS[bi].stop * sh);
+            if (y === by - 1) {
+              nextCol = SKY_BANDS[bi + 1].col;
+              for (x = 0; x < sw; x++) if (BAYER4[(x & 3) + ((y & 3) << 2)] < 8) rr(g, x, y, 1, 1, nextCol);
+            }
+          }
+        }
+        /* Seeded 2x2 star clusters, ~1 per 30x30 px (bible §3) */
+        for (sy = 0; sy < sh; sy += 30) {
+          for (sx = 0; sx < sw; sx += 30) {
+            bx = sx + 2 + ((hs(sx, sy, 31) * 24) | 0);
+            by = sy + 2 + ((hs(sx, sy, 37) * 24) | 0);
+            if (bx + 2 > sw || by + 2 > sh) continue;
+            p = hs(sx, sy, 41);
+            sc = p < 0.5 ? '#E8E4F4' : (p < 0.8 ? '#8C86A8' : '#B892FF');
+            rr(g, bx, by, 2, 2, sc);
+          }
+        }
+      });
+      if (cv && cv.toDataURL) skyUrl = cv.toDataURL('image/png') || '';
+    } catch (e) { skyUrl = ''; }
+    return skyUrl;
+  }
+  function makePointerSvg() {
+    var ns = 'http://www.w3.org/2000/svg';
+    var wrap = document.createElement('span');
+    wrap.setAttribute('aria-hidden', 'true');
+    wrap.style.cssText = 'display:inline-flex;align-items:center;flex:none;line-height:0;';
+    if (!document.createElementNS) return wrap;
+    var svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('width', '16');
+    svg.setAttribute('height', '16');
+    svg.setAttribute('viewBox', '0 0 8 8');
+    svg.setAttribute('style', 'display:block;image-rendering:pixelated;');
+    var rects = [
+      [1, 1, 2, 2, '#B892FF'], [5, 1, 2, 2, '#B892FF'],
+      [0, 2, 8, 2, '#B892FF'], [1, 4, 6, 1, '#B892FF'],
+      [2, 5, 4, 1, '#6A6AD4'], [3, 6, 2, 1, '#6A6AD4'],
+      [1, 2, 1, 1, '#F7EBF9']
+    ];
+    for (var i = 0; i < rects.length; i++) {
+      var rc = document.createElementNS(ns, 'rect');
+      rc.setAttribute('x', String(rects[i][0]));
+      rc.setAttribute('y', String(rects[i][1]));
+      rc.setAttribute('width', String(rects[i][2]));
+      rc.setAttribute('height', String(rects[i][3]));
+      rc.setAttribute('fill', String(rects[i][4]));
+      svg.appendChild(rc);
+    }
+    wrap.appendChild(svg);
+    return wrap;
+  }
+  function styleShell() {
+    if (overlay) {
+      var url = makeSkyUrl();
+      overlay.style.backgroundColor = '#080614';
+      overlay.style.backgroundImage = url ? 'url("' + url + '")' : SKY_FALLBACK;
+      overlay.style.backgroundSize = '100% 100%';
+      overlay.style.backgroundRepeat = 'no-repeat';
+      overlay.style.imageRendering = 'pixelated';
+      overlay.style.padding = '16px';
+      overlay.style.boxSizing = 'border-box';
+      overlay.style.gap = '16px';
+    }
+    if (canvas) {
+      /* Delicate dark framing shadow separating the cork board from the night sky */
+      canvas.style.flex = 'none';
+      canvas.style.boxShadow = '0 0 0 4px #000, 0 8px 0 4px #05040B, 0 0 0 8px rgba(18, 13, 42, 0.9)';
+      canvas.style.backgroundColor = '#3A2414';
+    }
+    if (footer) {
+      footer.style.cssText = 'position:static;flex:none;box-sizing:border-box;width:min(960px, 100vw - 32px);' +
+        'display:flex;align-items:center;justify-content:space-between;gap:24px;' +
+        'padding:12px 24px;background:#12101A;color:#F7EBF9;' +
+        'border:4px solid #fff;box-shadow:inset 0 0 0 4px #000, inset 0 0 0 6px #fff, 0 8px 0 0 #05040B;' +
+        'font:400 16px/1.25 "Pixelify Sans", sans-serif;';
+    }
+    if (mark) {
+      mark.style.cssText = 'margin:0;padding:0;color:#B892FF;font:400 16px/1.25 "Pixelify Sans", sans-serif;';
+    }
+    if (closeK) {
+      closeK.style.cssText = 'margin:0;margin-left:auto;padding:0;color:#E8E4F4;font:400 16px/1.25 "Pixelify Sans", sans-serif;';
+    }
   }
   function boardLayer(g) {
     var i, x, y;
@@ -201,13 +310,22 @@
       rr(g, x + 54 - i + wx, y + 10 + Math.floor(i * 0.9) + wy, 1, 1, RED_HI);
     }
   }
+  function focusPointer(g) {
+    /* Crisp lilac #B892FF pixel downward cue above the crossed/selected polaroid pin */
+    rr(g, 2, 0, 5, 1, '#0A0614'); rr(g, 0, 1, 9, 2, '#0A0614');
+    rr(g, 1, 3, 7, 1, '#0A0614'); rr(g, 2, 4, 5, 1, '#0A0614');
+    rr(g, 3, 5, 3, 1, '#0A0614'); rr(g, 4, 6, 1, 1, '#0A0614');
+    rr(g, 3, 1, 3, 1, '#F7EBF9');
+    rr(g, 2, 2, 5, 1, '#B892FF');
+    rr(g, 3, 3, 3, 1, '#B892FF');
+    rr(g, 4, 4, 1, 1, '#6A6AD4');
+  }
   function build() {
     if (art) return art;
     art = { board: bake(W, H, boardLayer) };
     return art;
   }
   function ensure() {
-    var closeK;
     overlay = document.getElementById('photo');
     if (!overlay) {
       overlay = document.createElement('div');
@@ -220,23 +338,46 @@
       canvas.setAttribute('aria-label', 'PLACES: ' + names().join(', '));
       canvas.width = W;
       canvas.height = H;
+      footer = document.createElement('div');
+      footer.id = 'photoBar';
+      footer.className = 'photo__bar';
+      var lead = document.createElement('div');
+      lead.style.cssText = 'display:inline-flex;align-items:center;gap:8px;min-width:0;';
+      lead.appendChild(makePointerSvg());
       mark = document.createElement('p');
       mark.id = 'photoMark';
       mark.setAttribute('role', 'status');
       mark.className = 'photo__mark';
+      lead.appendChild(mark);
       closeK = document.createElement('p');
       closeK.className = 'photo__hint';
       closeK.appendChild(document.createTextNode('close '));
       var span = document.createElement('span');
       span.setAttribute('data-k', 'x');
       closeK.appendChild(span);
+      footer.appendChild(lead);
+      footer.appendChild(closeK);
       overlay.appendChild(canvas);
-      overlay.appendChild(mark);
-      overlay.appendChild(closeK);
+      overlay.appendChild(footer);
       document.body.appendChild(overlay);
     }
     if (!(NEU.gfx && NEU.gfx.mounted === 'photo')) canvas = document.getElementById('photoCanvas');
+    footer = document.getElementById('photoBar');
     mark = document.getElementById('photoMark');
+    closeK = overlay ? overlay.querySelector('.photo__hint') : null;
+    if (!footer && overlay && mark && closeK && mark.parentNode === overlay) {
+      footer = document.createElement('div');
+      footer.id = 'photoBar';
+      footer.className = 'photo__bar';
+      var leadWrap = document.createElement('div');
+      leadWrap.style.cssText = 'display:inline-flex;align-items:center;gap:8px;min-width:0;';
+      leadWrap.appendChild(makePointerSvg());
+      leadWrap.appendChild(mark);
+      footer.appendChild(leadWrap);
+      footer.appendChild(closeK);
+      overlay.appendChild(footer);
+    }
+    styleShell();
     ctx = canvas && canvas.getContext ? canvas.getContext('2d') : null;
     if (ctx) ctx.imageSmoothingEnabled = false;
     if (NEU.keys && NEU.keys.refresh) NEU.keys.refresh();
@@ -270,9 +411,14 @@
       }); });
     });
     var wob = reduced ? 0 : ((Math.floor(tick / 67) % 3) - 1), selected = list[crossed];
-    if (selected) sprite('cross-' + wob, selected.x, selected.y, function () {
-      return bake(62, 60, function (g) { cross(g, 0, 0, wob); });
-    });
+    if (selected) {
+      sprite('ptr', selected.x + (selected.w >> 1) - 4, selected.y - 10, function () {
+        return bake(9, 7, focusPointer);
+      });
+      sprite('cross-' + wob, selected.x, selected.y, function () {
+        return bake(62, 60, function (g) { cross(g, 0, 0, wob); });
+      });
+    }
     if (big && selected) {
       var bigTex = gfx.texture('photo/big-' + selected.id, function () { return bake(62, 80, function (g) {
         g.translate(-selected.x, 2 - selected.y); drawPolaroid(g, selected, crossed);
