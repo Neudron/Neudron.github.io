@@ -17,21 +17,31 @@
   /* A baked floor is tiled into CHUNK-px canvases so no backing canvas ever
      crosses the 4096px cap (s0_sand is 362 tiles = 5984px wide). */
   var CHUNK = 2048;
-  var INK = '#12081E';
+  var INK = '#07030A';
   var paints = {}, bakes = {};
+  /* Dusk terracotta ramp (ART-BIBLE §4 savanna): R0 ink .. R5. Ground sits on
+     steps 1-3 (the dark plane), wall tops and props on 3-4, lit paths on 4-5. */
+  var R0 = '#14060D', R1 = '#321018', R2 = '#521A18', R3 = '#713921', R4 = '#8E632C', R5 = '#AA9738';
   var C = {
-    sd0: '#6A4A20', sd1: '#8A6430', sd2: '#B08440', sd3: '#C89A4A', sd4: '#E2B84A', sd5: '#F0D48A',
-    e0: '#4A2A14', e1: '#6A3A1C', e2: '#8A4A24', e3: '#A85E2C', e4: '#C47A32', e5: '#D8925A',
-    g0: '#3A3A14', g1: '#5A5A1E', g2: '#7A7A2A', g3: '#A89A3A', g4: '#C8B44A', g5: '#E6D27A',
-    b0: '#2A1A0C', b1: '#3A2410', b2: '#5C3A18', b3: '#8A5A28', b4: '#A87038', b5: '#C8904A',
-    k0: '#1A1020', k1: '#4A2A4A', k2: '#A8506A', k3: '#E89060', k4: '#F8C890',
-    /* golden-hour ground materials. stepped, never an alpha gradient */
-    r0: '#5A2A12', r1: '#8A3A18', r2: '#B05424', r3: '#D07634', r4: '#E89850',
-    m0: '#3A3A2A', m1: '#5A5640', m2: '#7A7454', m3: '#9A9068', m4: '#B8AE84',
-    s0: '#3A3428', s1: '#5A5240', s2: '#7A7058', s3: '#9A8E70', s4: '#B8AC8C',
-    dg0: '#6A4A18', dg1: '#8A6A2A', dg2: '#A8853A', dg3: '#C8A34A',
-    sun: '#FFD9A0'
+    /* sand: base R3-ish dark terracotta; ripples one step down, glints one up */
+    sd0: R1, sd1: R0, sd2: R1, sd3: R2, sd4: R3, sd5: R4,
+    /* packed earth path: the lit plane (path tiles carry a cut-only light) */
+    e0: R1, e1: R2, e2: R2, e3: '#5E2A1C', e4: R3, e5: R5,
+    /* dusk-olive dry grass */
+    g0: '#14100A', g1: '#2A2610', g2: '#4B451C', g3: '#756A27', g4: '#8A7E30', g5: R5,
+    /* earth bank: ink seams, shaded front, lit lip */
+    b0: R0, b1: R1, b2: R2, b3: R3, b4: R4, b5: R5,
+    k0: '#1A0E2E', k1: '#3A1E4E', k2: '#7A3258', k3: '#B25A4E', k4: '#D9944E',
+    /* ground materials. stepped, never an alpha gradient */
+    r0: R0, r1: '#4A1A14', r2: '#5E2418', r3: R3, r4: R4,
+    m0: '#14101A', m1: '#241E2C', m2: '#34313B', m3: '#4C4554', m4: '#675B6A',
+    s0: '#1E1E23', s1: '#34313B', s2: '#4C4554', s3: '#675B6A', s4: '#807180',
+    dg0: '#2A2610', dg1: '#4B451C', dg2: '#756A27', dg3: '#8A7E30',
+    sun: '#FFE2A0',
+    /* accents: lamp, lilac moon, rim, glint */
+    lamp: '#FFE2A0', lil: '#B892FF', lilr: '#8E6BD6', gl: '#F7EBF9', lild: '#1A1430'
   };
+
 
   function A() { return NEU.roomArt; }
   function L() { return NEU.engineLook; }
@@ -91,17 +101,19 @@
       }
     }
   }
+  /* dry grass; two tufts in five are dusk-teal (moon-cooled), the rest olive */
   function tuft(g, x, y, k) {
-    var h = 4 + (k > 0.5 ? 2 : 0);
-    rc(g, x, y + 5, 5, 1, C.g0);
-    rc(g, x + 2, y + 6 - h, 1, h, C.g2);
-    rc(g, x, y + 3, 1, 3, C.g1);
-    rc(g, x + 4, y + 2, 1, 4, C.g1);
-    rc(g, x + 1, y + 4, 1, 1, C.g2);
-    rc(g, x + 3, y + 3, 1, 2, C.g3);
-    rc(g, x + 2, y + 6 - h, 1, 1, C.g5);
-    rc(g, x, y + 3, 1, 1, C.g3);
-    rc(g, x + 4, y + 2, 1, 1, C.g4);
+    var h = 4 + (k > 0.5 ? 2 : 0), t = k < 0.5;
+    var a = t ? '#10282A' : C.g0, b = t ? '#1E4A48' : C.g1, c = t ? '#2E6A62' : C.g2, d = t ? '#4A9088' : C.g3;
+    rc(g, x, y + 5, 5, 1, a);
+    rc(g, x + 2, y + 6 - h, 1, h, c);
+    rc(g, x, y + 3, 1, 3, b);
+    rc(g, x + 4, y + 2, 1, 4, b);
+    rc(g, x + 1, y + 4, 1, 1, c);
+    rc(g, x + 3, y + 3, 1, 2, d);
+    rc(g, x + 2, y + 6 - h, 1, 1, k > 0.55 ? C.lilr : t ? C.lil : C.g5);
+    rc(g, x, y + 3, 1, 1, d);
+    rc(g, x + 4, y + 2, 1, 1, t ? d : C.g4);
   }
   function sandTone(room, x, y) {
     return hs(x, y, 7) < 0.14 ? 1 : 0;
@@ -128,6 +140,28 @@
     return null;
   }
 
+  /* 30% detail: a woven rug in front of huts and stalls, clay pots, a stone.
+     Every piece sits on the ground with its own step-0 ink contact. */
+  var RUGS = [[R2, R5, '#B25A4E'], [R1, '#6A6AD4', R4], [R2, R4, '#2A6A6A']];
+  function villageDetail(g, e, px, py) {
+    var v = e.v, rg, i, qx, qy;
+    if (v === 'hut' || v === 'stall' || v === 'loom' || v === 'market') {
+      rg = RUGS[((hs(e.x, e.y, 580) * 3) | 0) % 3];
+      qx = px - 11; qy = py + 2;
+      rc(g, qx, qy, 22, 8, INK); rc(g, qx + 1, qy + 1, 20, 6, rg[0]);
+      for (i = 0; i < 5; i++) rc(g, qx + 2 + i * 4, qy + 1, 2, 6, i & 1 ? rg[1] : rg[2]);
+      rc(g, qx + 1, qy + 1, 20, 1, rg[1]);
+    }
+    if (v === 'hut' || v === 'stall' || v === 'well' || v === 'midden') {
+      qx = px + 14; qy = py + 1;
+      rc(g, qx, qy + 6, 8, 2, INK);
+      rc(g, qx + 1, qy + 1, 6, 6, R2); rc(g, qx + 2, qy + 1, 2, 5, R3); rc(g, qx + 2, qy, 4, 1, R1); rc(g, qx + 6, qy + 2, 1, 4, R1);
+    }
+    if (v === 'acacia' || v === 'baobab' || v === 'deadtree' || v === 'mound') {
+      qx = px - 17; qy = py + 2;
+      rc(g, qx, qy + 3, 7, 1, INK); rc(g, qx + 1, qy, 5, 3, R3); rc(g, qx + 1, qy, 5, 1, R4); rc(g, qx + 5, qy + 1, 1, 2, R1);
+    }
+  }
   function sandTile(g, room, x, y, px, py) {
     var tone = sandTone(room, x, y), i, n, yy, xx, col, k;
     rc(g, px, py, T, T, tone ? C.sd3 : C.sd4);
@@ -328,17 +362,17 @@
   }
   /* station: tiled floor and wall, 8x8 tiles with grout */
   function stationTile(g, room, x, y, px, py, wall) {
-    var a, b, sx, sy, base, hl = wall ? ['#3A2A1C', '#4A3624'] : ['#3A2A1C', '#4A3624'];
+    var a, b, sx, sy, base, hl = wall ? [R2, R3] : ['#34313B', '#4C4554'];
     for (sy = 0; sy < 2; sy++) for (sx = 0; sx < 2; sx++) {
       a = (x * 2 + sx + y * 2 + sy + ((hs(x * 2 + sx, y * 2 + sy, 3) * 3) | 0)) & 1;
       base = hl[a];
       rc(g, px + sx * 8, py + sy * 8, 8, 8, base);
-      rc(g, px + sx * 8, py + sy * 8 + 7, 8, 1, '#2A1A0C');
-      rc(g, px + sx * 8 + 7, py + sy * 8, 1, 8, '#2A1A0C');
-      rc(g, px + sx * 8, py + sy * 8, 7, 1, wall ? '#5A4030' : '#4A3624');
-      if (hs(x * 2 + sx, y * 2 + sy, 9) < 0.3) rc(g, px + sx * 8 + 2 + ((hs(x, y, sx + 4) * 3) | 0), py + sy * 8 + 3, 2, 1, '#5A4030');
+      rc(g, px + sx * 8, py + sy * 8 + 7, 8, 1, wall ? R0 : '#1E1E23');
+      rc(g, px + sx * 8 + 7, py + sy * 8, 1, 8, wall ? R0 : '#1E1E23');
+      rc(g, px + sx * 8, py + sy * 8, 7, 1, wall ? R4 : '#675B6A');
+      if (hs(x * 2 + sx, y * 2 + sy, 9) < 0.3) rc(g, px + sx * 8 + 2 + ((hs(x, y, sx + 4) * 3) | 0), py + sy * 8 + 3, 2, 1, wall ? R4 : C.lilr);
     }
-    if (wall && isFloor(tk(room, x, y + 1))) { rc(g, px, py + 14, T, 2, '#1A1410'); }
+    if (wall && isFloor(tk(room, x, y + 1))) { rc(g, px, py + 14, T, 2, '#321018'); }
   }
 
   var FONT = {
@@ -370,41 +404,41 @@
   function stationDecor(g, ox, oy) {
     var bx = ox + 7 * T + 4, by = oy + 1, i, r, c;
     /* hanging sign board */
-    rc(g, bx + 6, by, 1, 2, '#12081E'); rc(g, bx + 38, by, 1, 2, '#12081E');
-    rc(g, bx, by + 2, 46, 12, '#12081E');
-    rc(g, bx + 1, by + 3, 44, 10, '#3A2414');
-    rc(g, bx + 1, by + 3, 44, 1, '#5A3418');
-    rc(g, bx + 1, by + 12, 44, 1, '#2A1A0C');
-    glyphs(g, 'STATION', bx + 2, by + 5, '#2A1A0C');
-    glyphs(g, 'STATION', bx + 2 + 0, by + 4, '#C8A040');
+    rc(g, bx + 6, by, 1, 2, '#0D0812'); rc(g, bx + 38, by, 1, 2, '#0D0812');
+    rc(g, bx, by + 2, 46, 12, '#0D0812');
+    rc(g, bx + 1, by + 3, 44, 10, '#521A18');
+    rc(g, bx + 1, by + 3, 44, 1, '#713921');
+    rc(g, bx + 1, by + 12, 44, 1, '#521A18');
+    glyphs(g, 'STATION', bx + 2, by + 5, '#521A18');
+    glyphs(g, 'STATION', bx + 2 + 0, by + 4, '#AA9738');
     /* snail emblem */
-    for (r = 0; r < SNAIL.length; r++) for (c = 0; c < 12; c++) if (SNAIL[r].charAt(c) === '#') rc(g, ox + 2 * T + 2 + c, oy + 3 + r, 1, 1, '#C47A32');
-    for (c = 0; c < 4; c++) rc(g, ox + 2 * T + 2 + 10, oy + 3 + 5 - (c > 1 ? 1 : 0), 1, 1, '#C47A32');
+    for (r = 0; r < SNAIL.length; r++) for (c = 0; c < 12; c++) if (SNAIL[r].charAt(c) === '#') rc(g, ox + 2 * T + 2 + c, oy + 3 + r, 1, 1, '#AA9738');
+    for (c = 0; c < 4; c++) rc(g, ox + 2 * T + 2 + 10, oy + 3 + 5 - (c > 1 ? 1 : 0), 1, 1, '#AA9738');
     /* bench */
     var bn = ox + 8 * T - 4, bb = oy + 3 * T + 4;
     rc(g, bn, bb + 8, 36, 3, 'rgba(0,0,0,0)');
-    rc(g, bn + 2, bb, 32, 3, '#8A5A28');
-    rc(g, bn + 2, bb, 32, 1, '#A87038');
-    rc(g, bn + 2, bb + 3, 32, 2, '#5C3A18');
-    rc(g, bn + 4, bb + 5, 3, 6, '#3A2410'); rc(g, bn + 29, bb + 5, 3, 6, '#3A2410');
-    rc(g, bn + 4, bb + 5, 1, 6, '#5C3A18');
+    rc(g, bn + 2, bb, 32, 3, '#8E632C');
+    rc(g, bn + 2, bb, 32, 1, '#AA9738');
+    rc(g, bn + 2, bb + 3, 32, 2, '#713921');
+    rc(g, bn + 4, bb + 5, 3, 6, '#521A18'); rc(g, bn + 29, bb + 5, 3, 6, '#521A18');
+    rc(g, bn + 4, bb + 5, 1, 6, '#713921');
     g.globalAlpha = 0.25; rc(g, bn + 6, bb + 11, 36, 2, '#000000'); g.globalAlpha = 1;
     /* one continuous rail line across the platform: sleepers first, then
        the two steel rails on top, so it reads in a single glance */
     var rx, rw, ry = oy + 6 * T + 8;
     for (rx = 0; rx < 11 * T; rx += 12) {
-      rc(g, ox + rx, ry, 8, 14, '#3A2410');
-      rc(g, ox + rx, ry, 8, 1, '#6A4A20');
+      rc(g, ox + rx, ry, 8, 14, '#521A18');
+      rc(g, ox + rx, ry, 8, 1, '#8E632C');
     }
     /* short spans: the bake gate rejects single fillRects wider than 64px */
     for (rx = 0; rx < 11 * T; rx += 48) {
       rw = Math.min(48, 11 * T - rx);
-      rc(g, ox + rx, ry + 2, rw, 2, '#141014');
-      rc(g, ox + rx, ry + 2, rw, 1, '#9A8E70');
-      rc(g, ox + rx, ry + 10, rw, 2, '#141014');
-      rc(g, ox + rx, ry + 10, rw, 1, '#9A8E70');
+      rc(g, ox + rx, ry + 2, rw, 2, '#1E1E23');
+      rc(g, ox + rx, ry + 2, rw, 1, '#AA9738');
+      rc(g, ox + rx, ry + 10, rw, 2, '#1E1E23');
+      rc(g, ox + rx, ry + 10, rw, 1, '#AA9738');
     }
-    for (rx = 0; rx < 11 * T; rx += 24) rc(g, ox + rx + 4, ry + 3, 1, 1, '#12081E');
+    for (rx = 0; rx < 11 * T; rx += 24) rc(g, ox + rx + 4, ry + 3, 1, 1, '#0D0812');
   }
 
   /* ── the dusk sky and the cliff around the room ─────────────────── */
@@ -439,7 +473,7 @@
       rc(g, px, h0 - 3 + wf, 4, oy - (h0 - 3 + wf), C.k1);
       rc(g, px, h0 - 3 + wf, 4, 1, C.k2);
       wn = wave(px, 23, 28, 5);
-      rc(g, px, oy - 9 + wn, 4, 9 - wn, '#3A1E3A');
+      rc(g, px, oy - 9 + wn, 4, 9 - wn, '#322032');
       rc(g, px, oy - 9 + wn, 4, 1, C.k1);
     }
     for (cx = 0; cx < cols; cx++) {
@@ -524,10 +558,10 @@
     for (x = 2; x < room.w; x += 7) {
       if (hs(x, 0, 1800) > 0.32) continue;
       px = ox + x * T + 4; py = oy - 12 - ((hs(x, 0, 1810) * 5) | 0);
-      rc(g, px, py, 1, 8, '#2A1830');
-      rc(g, px - 4, py, 10, 2, '#3A2038');
-      rc(g, px - 2, py - 2, 6, 2, '#3A2038');
-      rc(g, px + 4, py + 4, 5, 1, '#4A2A40');
+      rc(g, px, py, 1, 8, '#302134');
+      rc(g, px - 4, py, 10, 2, '#312130');
+      rc(g, px - 2, py - 2, 6, 2, '#312130');
+      rc(g, px + 4, py + 4, 5, 1, '#583C4F');
     }
     /* broken caps on walls that face open ground */
     for (y = 1; y < room.h - 1; y++) for (x = 1; x < room.w - 1; x++) {
@@ -578,18 +612,33 @@
         }
         if (!isPath(ch2) && hs(x, y, 500) < 0.08 && (tk(room, x, y - 1) === '#' || tk(room, x - 1, y) === '#' || tk(room, x + 1, y) === '#' || tk(room, x, y + 1) === '#'))
           tuft(g, px + 2 + ((hs(x, y, 510) * 8) | 0), py + 6 + ((hs(x, y, 520) * 6) | 0), hs(x, y, 530));
+        /* long dusk shadows, step-0 ink, stepped never smooth: a wall casts
+           8px south of itself and 6px east (the sun is low in the west) */
+        g.fillStyle = INK;
         if (tk(room, x, y - 1) === '#') {
-          g.fillStyle = '#000000';
-          g.globalAlpha = 0.32; g.fillRect(px, py, T, 2);
-          g.globalAlpha = 0.2; g.fillRect(px, py + 2, T, 2);
-          g.globalAlpha = 0.1; g.fillRect(px, py + 4, T, 2);
-          g.globalAlpha = 1;
+          g.fillRect(px, py, T, 4);
+          dither(g, px, py + 4, 0, INK, 2); dither(g, px, py + 8, 0, INK, 1);
         }
         if (tk(room, x - 1, y) === '#') {
-          g.fillStyle = '#000000';
-          g.globalAlpha = 0.26; g.fillRect(px, py, 2, T);
-          g.globalAlpha = 0.14; g.fillRect(px + 2, py, 2, T);
-          g.globalAlpha = 1;
+          g.fillRect(px, py, 2, T);
+          dither(g, px + 2, py, 3, INK, 2);
+        }
+        /* moon-cooled pebbles: lilac-grey stones with an ink contact */
+        if (ch2 === '.' && hs(x, y, 598) < 0.07) {
+          i2 = px + 3 + ((hs(x, y, 599) * 9) | 0); k = py + 4 + ((hs(x, y, 601) * 8) | 0);
+          g.fillRect(i2, k + 2, 5, 1);
+          g.fillStyle = C.s2; g.fillRect(i2, k, 4, 2);
+          g.fillStyle = C.s4; g.fillRect(i2, k, 3, 1);
+          g.fillStyle = INK;
+        }
+        /* dry-ground cracks: 1px step-0 hairlines, the 30% detail on sand */
+        if (ch2 === '.' && hs(x, y, 590) < 0.3) {
+          i2 = px + 2 + ((hs(x, y, 591) * 8) | 0); k = py + 3 + ((hs(x, y, 592) * 9) | 0);
+          g.fillRect(i2, k, 4, 1); g.fillRect(i2 + 3, k + 1, 3, 1); g.fillRect(i2 + 5, k + 2, 1, 2);
+        }
+        if (ch2 === '.' && hs(x, y, 595) < 0.2) {
+          g.fillStyle = C.lilr; g.fillRect(px + ((hs(x, y, 596) * 14) | 0), py + ((hs(x, y, 597) * 14) | 0), 1, 1);
+          g.fillStyle = INK;
         }
       }
       es = room.entities || [];
@@ -600,6 +649,7 @@
         tuft(g, px - 22, py - 6, hs(e.x, e.y, 540));
         tuft(g, px + 18, py - 5, hs(e.x, e.y, 550));
         if (hs(e.x, e.y, 560) < 0.7) tuft(g, px + 4, py - 1, hs(e.x, e.y, 570));
+        villageDetail(g, e, px, py);
       }
     } else {
       stationDecor(g, ox, oy);
@@ -613,15 +663,8 @@
       }
     }
     if (!station) {
-      /* Golden hour. Low sun in the west: three stepped warm bands, then
-         the two light sources baked into the floor (pool and fire). */
-      g.fillStyle = C.sun;
-      for (x = 0; x < room.w; x++) {
-        k = 1 - x / room.w;
-        g.globalAlpha = k > 0.66 ? 0.06 : k > 0.33 ? 0.04 : 0.02;
-        g.fillRect(ox + x * T, oy, T, rh);
-      }
-      g.globalAlpha = 1;
+      /* Dusk. No full-room wash: unlit ground stays in the dark plane,
+         lit pools and paths lift out of it. Light pools baked below. */
       es = room.sites || [];
       for (i = 0; i < es.length; i++) {
         if (!es[i].light) continue;
@@ -645,10 +688,10 @@
     }
     if (!station) drawFieldArt(g, room, ox, oy);
     /* the dusk wash on the top of the room: stepped, never a gradient */
-    g.fillStyle = C.k3;
+    g.fillStyle = C.k0;
     for (x = 0; x < room.w; x++) {
-      g.globalAlpha = 0.10; g.fillRect(ox + x * T, oy, T, 10);
-      g.globalAlpha = 0.06; g.fillRect(ox + x * T, oy + 10, T, 12);
+      g.globalAlpha = 0.28; g.fillRect(ox + x * T, oy, T, 10);
+      g.globalAlpha = 0.14; g.fillRect(ox + x * T, oy + 10, T, 12);
     }
     g.globalAlpha = 1;
   }
@@ -728,16 +771,19 @@
     for (i = 0; i < o.length; i += 2) g.fillRect(o[i], o[i + 1], 1, 1);
   }
   function castShadow(g, ax, ay, pw) {
-    /* Long shadow east: the low sun is behind the west edge of the frame. */
+    /* Crisp long dusk shadow east, step-0 ink in stepped rows: the low sun is
+       behind the west edge of the frame. Drawn under the sprite. */
     var x0 = ax - Math.round(pw * 0.28), w = Math.round(pw * 2.6);
     g.save();
     g.globalCompositeOperation = 'destination-over';
-    g.fillStyle = '#000000';
-    g.globalAlpha = 0.30; g.fillRect(ax - Math.round(pw * 0.25), ay - 1, Math.round(pw * 0.6), 2);
-    g.globalAlpha = 0.24; g.fillRect(x0, ay, Math.round(w * 0.55), 1);
-    g.globalAlpha = 0.18; g.fillRect(x0 + 6, ay + 1, Math.round(w * 0.72), 1);
-    g.globalAlpha = 0.12; g.fillRect(x0 + 14, ay + 2, w - 18, 1);
-    g.globalAlpha = 0.07; g.fillRect(x0 + 26, ay + 3, Math.max(1, w - 34), 1);
+    g.fillStyle = INK;
+    g.globalAlpha = 1; g.fillRect(ax - Math.round(pw * 0.3), ay - 1, Math.round(pw * 0.8), 2);
+    g.globalAlpha = 1; g.fillRect(x0, ay + 1, Math.round(w * 0.4), 1);
+    g.globalAlpha = 0.9; g.fillRect(x0, ay, Math.round(w * 0.62), 1);
+    g.globalAlpha = 0.62; g.fillRect(x0 + 4, ay + 1, Math.round(w * 0.76), 1);
+    g.globalAlpha = 0.48; g.fillRect(x0 + 10, ay + 2, Math.round(w * 0.8), 1);
+    g.globalAlpha = 0.34; g.fillRect(x0 + 20, ay + 3, Math.max(1, w - 32), 1);
+    g.globalAlpha = 0.2; g.fillRect(x0 + 34, ay + 4, Math.max(1, w - 50), 1);
     g.restore();
   }
   function ln(R, x0, y0, x1, y1, c, t) {
@@ -750,168 +796,176 @@
     for (i = 0; i < n; i++) R(x0 + ((hs(i, seed, 600) * (x1 - x0)) | 0), y0 + ((hs(i, seed, 610) * (y1 - y0)) | 0), 2, 1, c);
   }
 
+  /* a hung lantern: ink chain and frame, a #FFE2A0 core, a glint */
+  function lamp(R, x, y) {
+    R(x, y - 4, 1, 3, INK); R(x - 2, y - 1, 5, 6, INK);
+    R(x - 1, y, 3, 4, C.lamp); R(x, y, 1, 1, C.gl); R(x - 1, y + 3, 3, 1, R5);
+  }
   function pAcacia(R, g) {
     var x, i;
-    R(-5, -2, 10, 2, '#3A2410'); R(-4, -3, 8, 1, '#5C3A18');
+    R(-5, -2, 10, 2, '#521A18'); R(-4, -3, 8, 1, '#713921');
     for (i = 3; i < 15; i++) {
-      R(-3, -i, 1, 1, '#7A4E24'); R(-2, -i, 3, 1, '#5C3A18'); R(1, -i, 2, 1, '#3A2410');
+      R(-3, -i, 1, 1, '#8E632C'); R(-2, -i, 3, 1, '#713921'); R(1, -i, 2, 1, '#521A18');
     }
-    ln(R, -1, -13, -13, -26, '#3A2410', 3); ln(R, -2, -13, -13, -27, '#7A4E24', 1);
-    ln(R, 0, -13, 11, -27, '#3A2410', 3); ln(R, -1, -14, 10, -28, '#5C3A18', 1);
-    ln(R, 1, -9, 8, -15, '#3A2410', 2);
-    blobs(R, [[-15, -23, 9, 3], [0, -22, 14, 4], [15, -23, 9, 3]], '#2A3A14');
-    blobs(R, [[-13, -26, 9, 3], [2, -26, 13, 3], [15, -26, 8, 3]], '#4A5A1E');
-    blobs(R, [[-9, -31, 9, 2], [6, -31, 11, 2]], '#A89A3A');
-    blobs(R, [[-9, -30, 9, 3], [6, -30, 11, 3]], '#6A7A2A');
-    leaves(R, -20, 18, -34, -27, 14, '#A89A3A', 1);
-    leaves(R, -22, 20, -29, -23, 12, '#6A7A2A', 2);
-    leaves(R, -20, 20, -25, -20, 12, '#1E2A0E', 3);
-    R(-22, -21, 5, 1, '#1E2A0E'); R(10, -21, 7, 1, '#1E2A0E');
+    ln(R, -1, -13, -13, -26, '#521A18', 3); ln(R, -2, -13, -13, -27, '#8E632C', 1);
+    ln(R, 0, -13, 11, -27, '#521A18', 3); ln(R, -1, -14, 10, -28, '#713921', 1);
+    ln(R, 1, -9, 8, -15, '#521A18', 2);
+    blobs(R, [[-15, -23, 9, 3], [0, -22, 14, 4], [15, -23, 9, 3]], '#1A180A');
+    blobs(R, [[-13, -26, 9, 3], [2, -26, 13, 3], [15, -26, 8, 3]], '#2A2610');
+    blobs(R, [[-9, -31, 9, 2], [6, -31, 11, 2]], '#756A27');
+    blobs(R, [[-9, -30, 9, 3], [6, -30, 11, 3]], '#4B451C');
+    leaves(R, -20, 18, -34, -27, 14, '#AA9738', 1);
+    leaves(R, -22, 20, -29, -23, 12, '#4B451C', 2);
+    leaves(R, -20, 20, -25, -20, 12, '#202815', 3);
+    R(-22, -21, 5, 1, '#202815'); R(10, -21, 7, 1, '#202815');
     g.clearRect(R.ax - 6, R.ay - 29, 3, 1); g.clearRect(R.ax + 8, R.ay - 30, 2, 1); g.clearRect(R.ax - 17, R.ay - 25, 2, 1); g.clearRect(R.ax + 3, R.ay - 25, 3, 1);
   }
   function pHut(R) {
     var i, hw, row, c;
-    R(-14, -16, 28, 16, '#A86828');
-    R(-14, -16, 10, 16, '#C88A48');
-    R(6, -16, 8, 16, '#7A4A1C');
-    R(-14, -2, 28, 2, '#7A4A1C');
-    for (i = 0; i < 8; i++) R(-12 + ((hs(i, 1, 620) * 24) | 0), -14 + ((hs(i, 2, 620) * 12) | 0), 2, 1, i & 1 ? '#C88A48' : '#7A4A1C');
-    R(-14, -16, 28, 2, '#4A2A14');
-    R(-4, -12, 8, 12, '#2A1A0C');
-    R(-4, -12, 8, 1, '#1A1008');
-    R(-3, -11, 6, 7, '#8A2E2E'); R(-3, -11, 2, 7, '#B04040'); R(1, -11, 2, 7, '#5A1A1A');
-    R(-3, -5, 6, 1, '#5A1A1A'); R(-4, -12, 8, 1, '#3A2410');
+    R(-14, -16, 28, 16, '#8E632C');
+    R(-14, -16, 10, 16, '#8E632C');
+    R(6, -16, 8, 16, '#8E632C');
+    R(-14, -2, 28, 2, '#8E632C');
+    for (i = 0; i < 8; i++) R(-12 + ((hs(i, 1, 620) * 24) | 0), -14 + ((hs(i, 2, 620) * 12) | 0), 2, 1, i & 1 ? '#8E632C' : '#8E632C');
+    R(-14, -16, 28, 2, '#713921');
+    R(-4, -12, 8, 12, '#521A18');
+    R(-4, -12, 8, 1, '#321018');
+    R(-3, -11, 6, 7, '#713921'); R(-3, -11, 2, 7, '#8E632C'); R(1, -11, 2, 7, '#521A18');
+    R(-3, -5, 6, 1, '#521A18'); R(-4, -12, 8, 1, '#521A18');
     for (i = 0; i < 20; i++) {
       hw = Math.round(22 * (1 - i / 20)) + 1;
       row = -15 - i;
-      c = i < 3 ? '#6A4A20' : '#A07A3A';
+      c = i < 3 ? '#8E632C' : '#8E632C';
       R(-hw, row, hw * 2, 1, c);
-      R(-hw, row, Math.max(1, Math.round(hw * 0.7)), 1, i < 3 ? '#8A6430' : '#D0A85A');
-      if (i % 4 === 3) R(-hw + 1, row, hw * 2 - 2, 1, '#6A4A20');
-      R(-hw, row, 1, 1, '#F0D48A');
+      R(-hw, row, Math.max(1, Math.round(hw * 0.7)), 1, i < 3 ? '#8E632C' : '#8E632C');
+      if (i % 4 === 3) R(-hw + 1, row, hw * 2 - 2, 1, '#8E632C');
+      R(-hw, row, 1, 1, '#8E632C');
     }
-    for (i = 0; i < 22; i++) R(-18 + ((hs(i, 3, 630) * 30) | 0), -33 + ((hs(i, 4, 630) * 18) | 0), 1, 3, i & 1 ? '#F0D48A' : '#6A4A20');
-    R(-1, -36, 2, 3, '#6A4A20');
+    R(17, -22, 2, 22, C.b2); R(17, -22, 1, 22, C.b3); R(13, -23, 6, 1, C.b2); lamp(R, 15, -22);
+    for (i = 0; i < 22; i++) R(-18 + ((hs(i, 3, 630) * 30) | 0), -33 + ((hs(i, 4, 630) * 18) | 0), 1, 3, i & 1 ? '#8E632C' : '#8E632C');
+    R(-1, -36, 2, 3, '#8E632C');
   }
   function pWell(R) {
     var i;
-    A().blob(R, 0, -9, 17, 6, '#5A524A');
-    A().blob(R, 0, -10, 14, 4, '#1A3A4A');
-    R(-5, -11, 3, 1, '#6A9AAA'); R(-6, -10, 1, 1, '#6A9AAA');
-    R(-17, -8, 34, 9, '#7A7268');
-    R(-17, -8, 34, 1, '#A09888');
-    R(-17, 0, 34, 1, '#5A524A');
-    for (i = 0; i < 5; i++) { R(-17 + i * 8, -7, 1, 4, '#5A524A'); R(-13 + i * 8, -3, 1, 3, '#5A524A'); }
-    R(-17, -8, 5, 9, '#A09888'); R(-17, -7, 1, 8, '#A09888');
-    R(12, -7, 5, 8, '#5A524A');
-    R(-15, -29, 3, 22, '#8A5A28'); R(-15, -29, 1, 22, '#A87038'); R(-13, -29, 1, 22, '#5C3A18');
-    R(12, -29, 3, 22, '#8A5A28'); R(12, -29, 1, 22, '#A87038'); R(14, -29, 1, 22, '#5C3A18');
-    R(-17, -31, 34, 3, '#8A5A28'); R(-17, -31, 34, 1, '#A87038'); R(-17, -28, 34, 1, '#3A2410');
-    R(-1, -27, 1, 9, '#C8B898'); R(-3, -18, 6, 5, '#5C3A18'); R(-3, -18, 6, 1, '#8A5A28'); R(-2, -13, 4, 1, '#3A2410');
-    R(8, -30, 5, 2, '#5C3A18'); R(13, -30, 1, 5, '#3A2410');
+    A().blob(R, 0, -9, 17, 6, '#675B6A');
+    A().blob(R, 0, -10, 14, 4, '#2D485B');
+    R(-5, -11, 3, 1, '#779BA2'); R(-6, -10, 1, 1, '#779BA2');
+    R(-17, -8, 34, 9, '#807180');
+    R(-17, -8, 34, 1, '#807180');
+    R(-17, 0, 34, 1, '#675B6A');
+    for (i = 0; i < 5; i++) { R(-17 + i * 8, -7, 1, 4, '#675B6A'); R(-13 + i * 8, -3, 1, 3, '#675B6A'); }
+    R(-17, -8, 5, 9, '#807180'); R(-17, -7, 1, 8, '#807180');
+    R(12, -7, 5, 8, '#675B6A');
+    R(-15, -29, 3, 22, '#8E632C'); R(-15, -29, 1, 22, '#AA9738'); R(-13, -29, 1, 22, '#713921');
+    R(12, -29, 3, 22, '#8E632C'); R(12, -29, 1, 22, '#AA9738'); R(14, -29, 1, 22, '#713921');
+    R(-17, -31, 34, 3, '#8E632C'); R(-17, -31, 34, 1, '#AA9738'); R(-17, -28, 34, 1, '#521A18');
+    R(-1, -27, 1, 9, '#AA9738'); R(-3, -18, 6, 5, '#713921'); R(-3, -18, 6, 1, '#8E632C'); R(-2, -13, 4, 1, '#521A18');
+    R(8, -30, 5, 2, '#713921'); R(13, -30, 1, 5, '#521A18');
+    lamp(R, -9, -27);
   }
   function pBaobab(R) {
     var i, hw;
     for (i = 0; i < 31; i++) {
       hw = 13 + (i < 5 ? 5 - i : 0) - (i > 24 ? Math.round((i - 24) / 2) : 0);
-      R(-hw, -i, hw * 2, 1, '#5A4A3A');
-      R(-hw, -i, Math.max(2, Math.round(hw * 0.55)), 1, '#9A8A70');
-      R(-hw + Math.round(hw * 0.55), -i, Math.round(hw * 0.45), 1, '#7A6A54');
+      R(-hw, -i, hw * 2, 1, '#713921');
+      R(-hw, -i, Math.max(2, Math.round(hw * 0.55)), 1, '#AA9738');
+      R(-hw + Math.round(hw * 0.55), -i, Math.round(hw * 0.45), 1, '#8E632C');
     }
-    for (i = 0; i < 9; i++) R(-10 + i * 3 + ((hs(i, 7, 640) * 2) | 0), -28 + ((hs(i, 8, 640) * 6) | 0), 1, 8 + ((hs(i, 9, 640) * 14) | 0), '#3A2E22');
-    for (i = 0; i < 6; i++) R(-9 + ((hs(i, 1, 650) * 16) | 0), -(4 + ((hs(i, 2, 650) * 22) | 0)), 2, 1, '#B8A888');
-    R(-15, -2, 5, 2, '#7A6A54'); R(10, -2, 5, 2, '#5A4A3A'); R(-18, -1, 6, 1, '#9A8A70'); R(12, -1, 6, 1, '#5A4A3A');
-    ln(R, -8, -29, -18, -40, '#7A6A54', 5); ln(R, -3, -30, -6, -45, '#7A6A54', 5);
-    ln(R, 3, -30, 7, -44, '#5A4A3A', 5); ln(R, 8, -29, 18, -39, '#5A4A3A', 5);
-    blobs(R, [[-18, -43, 8, 3], [-6, -48, 8, 3], [8, -47, 8, 3], [19, -42, 8, 3]], '#2A3A14');
-    blobs(R, [[-18, -45, 7, 2], [-6, -50, 7, 2], [8, -49, 7, 2], [19, -44, 7, 2]], '#4A5A1E');
-    leaves(R, -25, 26, -52, -42, 12, '#A89A3A', 5);
+    for (i = 0; i < 9; i++) R(-10 + i * 3 + ((hs(i, 7, 640) * 2) | 0), -28 + ((hs(i, 8, 640) * 6) | 0), 1, 8 + ((hs(i, 9, 640) * 14) | 0), '#713921');
+    for (i = 0; i < 6; i++) R(-9 + ((hs(i, 1, 650) * 16) | 0), -(4 + ((hs(i, 2, 650) * 22) | 0)), 2, 1, '#AA9738');
+    R(-15, -2, 5, 2, '#8E632C'); R(10, -2, 5, 2, '#713921'); R(-18, -1, 6, 1, '#AA9738'); R(12, -1, 6, 1, '#713921');
+    ln(R, -8, -29, -18, -40, '#8E632C', 5); ln(R, -3, -30, -6, -45, '#8E632C', 5);
+    ln(R, 3, -30, 7, -44, '#713921', 5); ln(R, 8, -29, 18, -39, '#713921', 5);
+    blobs(R, [[-18, -43, 8, 3], [-6, -48, 8, 3], [8, -47, 8, 3], [19, -42, 8, 3]], '#1A180A');
+    blobs(R, [[-18, -45, 7, 2], [-6, -50, 7, 2], [8, -49, 7, 2], [19, -44, 7, 2]], '#2A2610');
+    leaves(R, -25, 26, -52, -42, 12, '#AA9738', 5);
   }
   function pKraal(R) {
     var i, h, x;
     for (i = 0; i < 16; i++) {
       x = -32 + i * 4;
       h = 12 + ((hs(i, 2, 660) * 3) | 0) - 1;
-      R(x, -h, 2, h, '#8A5A28'); R(x + 2, -h, 2, h, '#5C3A18');
-      R(x, -h - 1, 2, 1, '#8A5A28'); R(x + 2, -h - 1, 1, 1, '#5C3A18');
-      R(x, -h, 1, h, '#A87038');
+      R(x, -h, 2, h, '#8E632C'); R(x + 2, -h, 2, h, '#713921');
+      R(x, -h - 1, 2, 1, '#8E632C'); R(x + 2, -h - 1, 1, 1, '#713921');
+      R(x, -h, 1, h, '#AA9738');
     }
-    R(-32, -8, 64, 1, '#3A2410'); R(-32, -3, 64, 1, '#3A2410');
-    R(-32, -9, 64, 1, '#7A5A38');
-    for (i = 0; i < 16; i += 2) R(-32 + i * 4, -8, 2, 1, '#A07A3A');
+    R(-32, -8, 64, 1, '#521A18'); R(-32, -3, 64, 1, '#521A18');
+    R(-32, -9, 64, 1, '#8E632C');
+    for (i = 0; i < 16; i += 2) R(-32 + i * 4, -8, 2, 1, '#AA9738');
   }
   function cowrie(R, cx, cy, c) { /* small pots, shared by the stall */
-    A().blob(R, cx, cy, c, c - 1, '#6A3A1C');
-    A().blob(R, cx - 1, cy - 1, c - 1, c - 2, '#A85E2C');
-    R(cx - 2, cy - c + 1, 2, 1, '#D8925A');
-    R(cx - c + 1, cy - c - 1, 2 * c - 2, 1, '#8A4A24');
+    A().blob(R, cx, cy, c, c - 1, '#713921');
+    A().blob(R, cx - 1, cy - 1, c - 1, c - 2, '#8E632C');
+    R(cx - 2, cy - c + 1, 2, 1, '#AA9738');
+    R(cx - c + 1, cy - c - 1, 2 * c - 2, 1, '#8E632C');
   }
   function pStall(R) {
     var i, c;
-    R(-18, -30, 36, 16, '#2A1A0C');
-    R(-14, -28, 10, 10, '#5C3A18'); R(-14, -28, 10, 1, '#8A5A28'); R(4, -28, 8, 12, '#3A2410');
-    R(-17, -34, 2, 34, '#5C3A18'); R(-17, -34, 1, 34, '#8A5A28'); R(15, -34, 2, 34, '#3A2410');
+    R(-18, -30, 36, 16, '#521A18');
+    R(-14, -28, 10, 10, '#713921'); R(-14, -28, 10, 1, '#8E632C'); R(4, -28, 8, 12, '#521A18');
+    R(-17, -34, 2, 34, '#713921'); R(-17, -34, 1, 34, '#8E632C'); R(15, -34, 2, 34, '#521A18');
     for (i = 0; i < 10; i++) {
-      c = i & 1 ? '#E8DCC0' : '#C4323A';
+      c = i & 1 ? '#AA9738' : '#C04F5A';
       R(-20 + i * 4, -36, 4, 8, c);
-      R(-20 + i * 4, -36, 4, 1, i & 1 ? '#FFFFFF' : '#E85A5A');
-      R(-20 + i * 4, -28, 4, 2, i & 1 ? '#C8B898' : '#8A1E26');
-      R(-20 + i * 4 + 1, -26, 2, 1, i & 1 ? '#A89878' : '#8A1E26');
+      R(-20 + i * 4, -36, 4, 1, i & 1 ? '#807180' : '#AA9738');
+      R(-20 + i * 4, -28, 4, 2, i & 1 ? '#AA9738' : '#8F2E38');
+      R(-20 + i * 4 + 1, -26, 2, 1, i & 1 ? '#AA9738' : '#8F2E38');
     }
-    R(-20, -36, 40, 1, '#8A1E26');
-    R(-19, -14, 38, 3, '#A87038'); R(-19, -14, 38, 1, '#C8904A'); R(-19, -11, 38, 4, '#5C3A18'); R(-19, -8, 38, 1, '#3A2410');
-    R(-17, -7, 3, 7, '#3A2410'); R(14, -7, 3, 7, '#3A2410');
+    R(-20, -36, 40, 1, '#8F2E38');
+    R(-19, -14, 38, 3, '#AA9738'); R(-19, -14, 38, 1, '#AA9738'); R(-19, -11, 38, 4, '#713921'); R(-19, -8, 38, 1, '#521A18');
+    R(-17, -7, 3, 7, '#521A18'); R(14, -7, 3, 7, '#521A18');
     cowrie(R, -12, -17, 3); cowrie(R, -4, -18, 4); cowrie(R, 3, -16, 2);
-    R(9, -22, 8, 8, '#8A4A24'); R(9, -22, 8, 1, '#E8DCC0'); R(10, -23, 6, 1, '#C8B898'); R(9, -20, 8, 1, '#3A2410'); R(9, -16, 8, 1, '#3A2410'); R(9, -22, 2, 8, '#A85E2C');
-    R(-18, -16, 1, 1, '#E85A5A'); R(-16, -16, 1, 1, '#8AB0FF'); R(-14, -15, 1, 1, '#FFE35A');
+    lamp(R, -9, -26);
+    R(9, -22, 8, 8, '#8E632C'); R(9, -22, 8, 1, '#AA9738'); R(10, -23, 6, 1, '#AA9738'); R(9, -20, 8, 1, '#521A18'); R(9, -16, 8, 1, '#521A18'); R(9, -22, 2, 8, '#8E632C');
+    R(-18, -16, 1, 1, '#AA9738'); R(-16, -16, 1, 1, '#609ECA'); R(-14, -15, 1, 1, '#AA9738');
   }
   function pMound(R) {
     var i, hw, y;
     for (i = 0; i < 26; i++) {
       hw = Math.round(13 * Math.pow(1 - i / 26, 0.8)) + 1 + ((hs(i, 1, 670) * 2) | 0);
-      R(-hw, -i, hw * 2, 1, '#8A4A24');
-      R(-hw, -i, Math.max(1, Math.round(hw * 0.5)), 1, '#A85E2C');
-      R(hw - Math.max(2, Math.round(hw * 0.35)), -i, Math.max(2, Math.round(hw * 0.35)), 1, '#6A3A1C');
+      R(-hw, -i, hw * 2, 1, '#8E632C');
+      R(-hw, -i, Math.max(1, Math.round(hw * 0.5)), 1, '#8E632C');
+      R(hw - Math.max(2, Math.round(hw * 0.35)), -i, Math.max(2, Math.round(hw * 0.35)), 1, '#713921');
     }
-    for (i = 0; i < 6; i++) { y = -2 - i * 4; R(-8 + ((hs(i, 2, 680) * 14) | 0), y, 3, 1, '#4A2A14'); R(-6 + ((hs(i, 3, 680) * 12) | 0), y - 1, 2, 1, '#D8925A'); }
-    for (i = 0; i < 9; i++) R(-7 + ((hs(i, 4, 680) * 14) | 0), -2 - ((hs(i, 5, 680) * 20) | 0), 1, 2, '#4A2A14');
-    R(-2, -27, 4, 2, '#A85E2C'); R(0, -28, 2, 1, '#D8925A');
+    for (i = 0; i < 6; i++) { y = -2 - i * 4; R(-8 + ((hs(i, 2, 680) * 14) | 0), y, 3, 1, '#713921'); R(-6 + ((hs(i, 3, 680) * 12) | 0), y - 1, 2, 1, '#AA9738'); }
+    for (i = 0; i < 9; i++) R(-7 + ((hs(i, 4, 680) * 14) | 0), -2 - ((hs(i, 5, 680) * 20) | 0), 1, 2, '#713921');
+    R(-2, -27, 4, 2, '#8E632C'); R(0, -28, 2, 1, '#AA9738');
   }
   function pStool(R) {
-    R(-12, -9, 12, 3, '#8A5A28'); R(-12, -9, 12, 1, '#A87038'); R(-12, -6, 12, 1, '#3A2410');
-    R(-11, -5, 2, 5, '#5C3A18'); R(-4, -5, 2, 5, '#3A2410'); R(-11, -5, 1, 5, '#8A5A28');
-    R(2, -14, 10, 13, '#8A4A24'); R(2, -14, 3, 13, '#A85E2C'); R(9, -14, 3, 13, '#6A3A1C');
-    R(2, -15, 10, 3, '#E8DCC0'); R(2, -15, 10, 1, '#FFFFFF'); R(2, -13, 10, 1, '#A89878');
-    R(2, -10, 10, 1, '#3A2410'); R(3, -9, 2, 1, '#3A2410'); R(6, -8, 2, 1, '#3A2410'); R(9, -9, 2, 1, '#3A2410'); R(2, -2, 10, 1, '#3A2410');
+    R(-12, -9, 12, 3, '#8E632C'); R(-12, -9, 12, 1, '#AA9738'); R(-12, -6, 12, 1, '#521A18');
+    R(-11, -5, 2, 5, '#713921'); R(-4, -5, 2, 5, '#521A18'); R(-11, -5, 1, 5, '#8E632C');
+    R(2, -14, 10, 13, '#8E632C'); R(2, -14, 3, 13, '#8E632C'); R(9, -14, 3, 13, '#713921');
+    R(2, -15, 10, 3, '#AA9738'); R(2, -15, 10, 1, '#807180'); R(2, -13, 10, 1, '#AA9738');
+    R(2, -10, 10, 1, '#521A18'); R(3, -9, 2, 1, '#521A18'); R(6, -8, 2, 1, '#521A18'); R(9, -9, 2, 1, '#521A18'); R(2, -2, 10, 1, '#521A18');
   }
   /* The five sand-path landmarks. Back-to-front, sparse silhouettes: the
      same horizon stack the sky already uses, stepped into the walk. */
   function pDeadTree(R) {
     var i;
-    R(-3, -48, 6, 48, '#3A2410'); R(-2, -48, 2, 48, '#7A4E24');
-    for (i = 0; i < 11; i++) R(-4 + (i & 1), -46 + i * 4, 8 - (i & 1) * 2, 1, '#5C3A18');
-    ln(R, -2, -40, -22, -52, '#3A2410', 3); ln(R, -2, -40, -20, -51, '#7A4E24', 1);
-    ln(R, 2, -44, 20, -56, '#3A2410', 3); ln(R, 2, -44, 18, -55, '#7A4E24', 1);
-    ln(R, 0, -33, -12, -43, '#3A2410', 2); ln(R, 1, -28, 14, -37, '#3A2410', 2);
-    for (i = 0; i < 7; i++) R(-14 + i * 5 + ((hs(i, 2, 810) * 3) | 0), -3, 3, 2, '#E8DCC0');
-    R(-15, -6, 4, 3, '#C8B898'); R(9, -5, 3, 2, '#C8B898');
+    R(-3, -48, 6, 48, '#521A18'); R(-2, -48, 2, 48, '#8E632C');
+    for (i = 0; i < 11; i++) R(-4 + (i & 1), -46 + i * 4, 8 - (i & 1) * 2, 1, '#713921');
+    ln(R, -2, -40, -22, -52, '#521A18', 3); ln(R, -2, -40, -20, -51, '#8E632C', 1);
+    ln(R, 2, -44, 20, -56, '#521A18', 3); ln(R, 2, -44, 18, -55, '#8E632C', 1);
+    ln(R, 0, -33, -12, -43, '#521A18', 2); ln(R, 1, -28, 14, -37, '#521A18', 2);
+    for (i = 0; i < 7; i++) R(-14 + i * 5 + ((hs(i, 2, 810) * 3) | 0), -3, 3, 2, '#AA9738');
+    R(-15, -6, 4, 3, '#AA9738'); R(9, -5, 3, 2, '#AA9738');
   }
   function pBrokenSign(R) {
-    R(-3, -34, 5, 34, '#5C3A18'); R(-2, -34, 2, 34, '#8A5A28');
-    R(-20, -40, 40, 3, '#6A3A1C'); R(-20, -40, 40, 1, '#A87038');
-    R(-20, -37, 14, 3, '#6A3A1C'); R(-6, -37, 1, 3, '#3A2410');
-    R(8, -37, 12, 3, '#6A3A1C'); R(19, -41, 2, 5, '#3A2410');
-    R(-17, -32, 12, 1, '#C8904A'); R(9, -32, 8, 1, '#C8904A');
-    ln(R, 2, -34, 7, -28, '#3A2410', 2);
+    R(-3, -34, 5, 34, '#713921'); R(-2, -34, 2, 34, '#8E632C');
+    R(-20, -40, 40, 3, '#713921'); R(-20, -40, 40, 1, '#AA9738');
+    R(-20, -37, 14, 3, '#713921'); R(-6, -37, 1, 3, '#521A18');
+    R(8, -37, 12, 3, '#713921'); R(19, -41, 2, 5, '#521A18');
+    R(-17, -32, 12, 1, '#AA9738'); R(9, -32, 8, 1, '#AA9738');
+    ln(R, 2, -34, 7, -28, '#521A18', 2);
   }
   function pRustCar(R) {
     var i;
-    R(-26, -20, 52, 14, '#6A2A10'); R(-26, -20, 52, 2, '#A85E2C');
-    R(-16, -31, 30, 12, '#8A3A14'); R(-14, -30, 12, 10, '#3A2A34');
-    R(0, -30, 12, 10, '#3A2A34'); R(-14, -30, 1, 10, '#C8904A'); R(0, -30, 1, 10, '#C8904A');
-    R(-26, -12, 52, 3, '#3A1A0C'); R(-20, -9, 8, 6, '#2A1810'); R(12, -9, 8, 6, '#2A1810');
-    for (i = 0; i < 9; i++) R(-24 + i * 6 + ((hs(i, 3, 820) * 2) | 0), -18 + ((hs(i, 4, 820) * 6) | 0), 3, 1, '#D8925A');
-    ln(R, -24, -20, -30, -24, '#3A1A0C', 2);
+    R(-26, -20, 52, 14, '#713921'); R(-26, -20, 52, 2, '#8E632C');
+    R(-16, -31, 30, 12, '#713921'); R(-14, -30, 12, 10, '#4F3F49');
+    R(0, -30, 12, 10, '#4F3F49'); R(-14, -30, 1, 10, '#AA9738'); R(0, -30, 1, 10, '#AA9738');
+    R(-26, -12, 52, 3, '#521A18'); R(-20, -9, 8, 6, '#521A18'); R(12, -9, 8, 6, '#521A18');
+    for (i = 0; i < 9; i++) R(-24 + i * 6 + ((hs(i, 3, 820) * 2) | 0), -18 + ((hs(i, 4, 820) * 6) | 0), 3, 1, '#AA9738');
+    ln(R, -24, -20, -30, -24, '#521A18', 2);
   }
   function pDuneCrest(R) {
     var i, hw;
@@ -922,7 +976,7 @@
     }
     for (i = 0; i < 5; i++) {
       R(20 + i * 5, -12 - i * 2, 4, 1, C.sd5);
-      R(24 + i * 5, -13 - i * 2, 2, 1, '#F4E2A8');
+      R(24 + i * 5, -13 - i * 2, 2, 1, '#AA9738');
     }
     for (i = 0; i < 6; i++) R(-30 + i * 11, -2, 3, 1, C.g2);
   }
@@ -930,9 +984,9 @@
     var i, x, h;
     for (i = 0; i < 5; i++) {
       x = -40 + i * 18; h = 12 + ((hs(i, 5, 830) * 12) | 0);
-      R(x, -h, 16, h, '#5C3A18'); R(x, -h - 1, 16, 1, '#8A5A28');
-      R(x + 2, -h + 3, 4, 4, '#D8925A'); R(x + 10, -h + 3, 4, 4, '#D8925A');
-      R(x - 2, -h - 2, 20, 1, '#3A2410');
+      R(x, -h, 16, h, '#713921'); R(x, -h - 1, 16, 1, '#8E632C');
+      R(x + 2, -h + 3, 4, 4, '#AA9738'); R(x + 10, -h + 3, 4, 4, '#AA9738');
+      R(x - 2, -h - 2, 20, 1, '#521A18');
     }
   }
   /* ── the village landmarks. Each one reads as a silhouette at a glance. */
@@ -940,30 +994,32 @@
     var i, x;
     for (i = 0; i < 2; i++) {
       x = i ? 16 : -18;
-      R(x, -36, 8, 36, '#7A4A1C'); R(x, -36, 2, 36, '#A87038');
-      R(x + 6, -36, 2, 36, '#3A2410'); R(x - 2, -38, 12, 3, '#5C3A18');
-      R(x - 2, -38, 10, 1, '#C8904A');
-      R(x + 2, -33, 1, 1, '#C4323A'); R(x + 4, -31, 1, 1, '#8AB0FF'); R(x + 1, -28, 1, 1, '#FFE35A');
-      R(x + 5, -26, 1, 1, '#E8DCC0'); R(x + 2, -24, 1, 1, '#C4323A');
+      R(x, -36, 8, 36, '#8E632C'); R(x, -36, 2, 36, '#AA9738');
+      R(x + 6, -36, 2, 36, '#521A18'); R(x - 2, -38, 12, 3, '#713921');
+      R(x - 2, -38, 10, 1, '#AA9738');
+      R(x + 2, -33, 1, 1, '#C04F5A'); R(x + 4, -31, 1, 1, '#609ECA'); R(x + 1, -28, 1, 1, '#AA9738');
+      R(x + 5, -26, 1, 1, '#AA9738'); R(x + 2, -24, 1, 1, '#C04F5A');
     }
-    R(-18, -38, 42, 2, '#8A5A28'); R(-18, -38, 40, 1, '#C8904A');
+    lamp(R, 2, -36);
+    R(-18, -38, 42, 2, '#8E632C'); R(-18, -38, 40, 1, '#AA9738');
     for (x = -14; x < 22; x += 3) {
-      R(x, -36, 1, 4 + ((hs(x, 1, 1400) * 4) | 0), '#5C3A18');
-      R(x, -34, 1, 1, ((x / 3) & 1) ? '#C4323A' : '#FFE35A');
+      R(x, -36, 1, 4 + ((hs(x, 1, 1400) * 4) | 0), '#713921');
+      R(x, -34, 1, 1, ((x / 3) & 1) ? '#C04F5A' : '#AA9738');
     }
   }
   function pMarket(R) {
-    var i, x, y, cols = ['#C4323A', '#8AB0FF', '#FFE35A'];
+    var i, x, y, cols = ['#C04F5A', '#609ECA', '#AA9738'];
     for (i = 0; i < 3; i++) {
       x = -28 + i * 19;
-      R(x + 1, -30, 3, 30, '#5C3A18'); R(x + 14, -30, 3, 30, '#3A2410');
+      R(x + 1, -30, 3, 30, '#713921'); R(x + 14, -30, 3, 30, '#521A18');
       for (y = 0; y < 7; y++) R(x + y - 3, -36 + y, 22 - y * 2, 2, cols[i]);
-      R(x - 4, -29, 26, 2, cols[i]); R(x - 4, -29, 26, 1, '#E8DCC0');
-      R(x, -27, 18, 12, '#2A1A0C'); R(x + 1, -26, 16, 9, '#5C3A18');
-      R(x + 2, -25, 5, 6, '#C8904A'); R(x + 9, -24, 4, 5, '#A85E2C');
-      R(x + 2, -14, 6, 5, '#8A4A24'); R(x + 10, -14, 6, 5, '#A86828');
+      R(x - 4, -29, 26, 2, cols[i]); R(x - 4, -29, 26, 1, '#AA9738');
+      R(x, -27, 18, 12, '#521A18'); R(x + 1, -26, 16, 9, '#713921');
+      R(x + 2, -25, 5, 6, '#AA9738'); R(x + 9, -24, 4, 5, '#8E632C');
+      R(x + 2, -14, 6, 5, '#8E632C'); R(x + 10, -14, 6, 5, '#8E632C');
     }
-    for (i = 0; i < 6; i++) R(-26 + i * 10, -7, 5, 4, i & 1 ? '#8A5A28' : '#5C3A18');
+    R(-33, -26, 2, 26, C.b2); R(-33, -26, 1, 26, C.b3); R(-33, -27, 7, 1, C.b2); lamp(R, -29, -26);
+    for (i = 0; i < 6; i++) R(-26 + i * 10, -7, 5, 4, i & 1 ? '#8E632C' : '#713921');
   }
   function pFireRing(R) {
     var i, a;
@@ -971,24 +1027,41 @@
       a = i / 9 * 6.2832;
       R(Math.round(Math.cos(a) * 13) - 2, Math.round(Math.sin(a) * 5) - 2, 4, 3, i & 1 ? C.s2 : C.s1);
     }
-    A().blob(R, 0, -3, 9, 3, '#1A0E08'); A().blob(R, 0, -4, 6, 2, '#8A3A10');
-    A().blob(R, 0, -6, 4, 4, '#E85A1A'); A().blob(R, -1, -7, 2, 3, '#FFD34A');
-    R(-11, -18, 3, 16, '#3A2410'); R(8, -18, 3, 16, '#3A2410');
-    A().blob(R, 0, -19, 11, 5, '#3A2410'); A().blob(R, 0, -20, 9, 3, '#8A5A28');
-    R(-1, -24, 2, 4, '#A87038');
-    for (i = 0; i < 5; i++) R(-8 + i * 4, -29 - ((hs(i, 1, 1410) * 4) | 0), 2, 2, '#5A524A');
+    A().blob(R, 0, -3, 9, 3, '#321018'); A().blob(R, 0, -4, 6, 2, '#713921');
+    A().blob(R, 0, -6, 4, 4, '#AA9738'); A().blob(R, -1, -7, 2, 3, '#AA9738');
+    R(-11, -18, 3, 16, '#521A18'); R(8, -18, 3, 16, '#521A18');
+    A().blob(R, 0, -19, 11, 5, '#521A18'); A().blob(R, 0, -20, 9, 3, '#8E632C');
+    R(-1, -24, 2, 4, '#AA9738');
+    for (i = 0; i < 5; i++) R(-8 + i * 4, -29 - ((hs(i, 1, 1410) * 4) | 0), 2, 2, '#675B6A');
   }
+  /* the moon's reflection: lit left, horns open right, one row per band */
+  var MOON = ['...#####..', '.####.....', '####......', '####......', '####......', '####......', '.####.....', '...#####..'];
   function pWaterhole(R) {
-    var i, a, x;
-    A().blob(R, 0, -8, 24, 8, '#4A3A22'); A().blob(R, 0, -8, 21, 6, C.m1);
-    A().blob(R, 0, -9, 19, 5, '#1A3A4A'); A().blob(R, -3, -10, 12, 2, '#2E5A6A');
-    R(-16, -11, 8, 1, '#8FD0D8'); R(4, -9, 6, 1, '#8FD0D8');
+    var i, a, x, y, n, mx, x0, x1;
+    A().blob(R, 0, -8, 24, 8, R1); A().blob(R, 0, -8, 21, 6, C.m1);
+    A().blob(R, 0, -9, 19, 5, '#0E1C2C'); A().blob(R, -3, -10, 12, 2, '#183044');
+    /* the huge low moon, reflected: a lilac crescent (outer disc minus an
+       offset disc) cut into scanline bands. Every third row is open water
+       and odd rows shift 1px, so the ripple reads as stepped bars. */
+    y = -14;
+    for (n = 0; n < MOON.length; n++) {
+      if (n === 3 || n === 6) y++;                      /* open-water row between bands */
+      mx = -4 + ((n & 1) ? 1 : 0);                       /* odd rows shift 1px: the ripple */
+      x0 = MOON[n].indexOf('#'); x1 = MOON[n].lastIndexOf('#');
+      R(mx + x0, y, x1 - x0 + 1, 1, C.lil);
+      R(mx + x0, y, 1, 1, C.lilr);
+      if (n === 0) R(mx + x0 + 2, y, 2, 1, C.gl);
+      y++;
+    }
+    R(-14, -8, 7, 1, C.lilr); R(8, -7, 9, 1, C.lilr); R(-10, -5, 6, 1, C.lild); R(10, -9, 5, 1, C.lild);
+    R(-16, -11, 5, 1, '#6AA0A8'); R(13, -11, 4, 1, '#6AA0A8');
     for (i = 0; i < 10; i++) {
       a = i / 10 * 6.2832;
       R(Math.round(Math.cos(a) * 26) - 2, Math.round(Math.sin(a) * 9), 4, 1, i & 1 ? C.m3 : C.m0);
     }
     for (i = 0; i < 9; i++) {
       x = i ? (-24 + i * 6) : -20;
+      if (x > -15 && x < 15) continue;
       R(x, -16 - ((hs(i, 1, 1420) * 3) | 0), 1, 12, C.g1);
       R(x - 1, -17, 1, 4, C.g3);
     }
@@ -996,40 +1069,40 @@
   }
   function pLoom(R) {
     var i;
-    R(-14, -32, 3, 32, '#5C3A18'); R(11, -32, 3, 32, '#3A2410');
-    R(-16, -33, 30, 3, '#8A5A28'); R(-16, -33, 28, 1, '#C8904A');
-    for (i = 0; i < 9; i++) R(-12 + i * 3, -29, 1, 20, i & 1 ? '#C4323A' : '#FFE35A');
-    for (i = 0; i < 5; i++) R(-14, -27 + i * 5, 27, 1, i & 1 ? '#E8DCC0' : '#8A1E26');
-    R(-10, -9, 20, 6, '#5C3A18'); R(-10, -9, 20, 1, '#C8904A');
-    for (i = 0; i < 7; i++) R(-8 + i * 3, -7, 2, 2, ['#C4323A', '#8AB0FF', '#FFE35A'][i % 3]);
-    R(13, -14, 8, 10, '#8A4A24'); R(14, -15, 6, 2, '#C8904A');
+    R(-14, -32, 3, 32, '#713921'); R(11, -32, 3, 32, '#521A18');
+    R(-16, -33, 30, 3, '#8E632C'); R(-16, -33, 28, 1, '#AA9738');
+    for (i = 0; i < 9; i++) R(-12 + i * 3, -29, 1, 20, i & 1 ? '#C04F5A' : '#AA9738');
+    for (i = 0; i < 5; i++) R(-14, -27 + i * 5, 27, 1, i & 1 ? '#AA9738' : '#8F2E38');
+    R(-10, -9, 20, 6, '#713921'); R(-10, -9, 20, 1, '#AA9738');
+    for (i = 0; i < 7; i++) R(-8 + i * 3, -7, 2, 2, ['#C04F5A', '#609ECA', '#AA9738'][i % 3]);
+    R(13, -14, 8, 10, '#8E632C'); R(14, -15, 6, 2, '#AA9738');
   }
   function pMidden(R) {
     var i, x;
     for (i = 0; i < 16; i++) {
       x = -19 + ((hs(i, 1, 1430) * 36) | 0);
-      A().blob(R, x, -2 - ((hs(i, 2, 1430) * 6) | 0), 4, 2, i & 1 ? '#E8DCC0' : '#A89878');
+      A().blob(R, x, -2 - ((hs(i, 2, 1430) * 6) | 0), 4, 2, i & 1 ? '#AA9738' : '#AA9738');
     }
-    A().blob(R, 0, -10, 12, 5, '#8A7A58'); A().blob(R, 0, -11, 10, 3, '#C8B898');
-    R(-1, -14, 3, 10, '#3A2410'); R(-2, -15, 5, 2, '#5C3A18');
+    A().blob(R, 0, -10, 12, 5, '#AA9738'); A().blob(R, 0, -11, 10, 3, '#AA9738');
+    R(-1, -14, 3, 10, '#521A18'); R(-2, -15, 5, 2, '#713921');
     for (i = 0; i < 5; i++) {
-      R(-2 + i * 4, -16 - ((hs(i, 3, 1440) * 3) | 0), 1, 5, '#8A5A28');
-      R(-3 + i * 4, -18, 3, 2, i & 1 ? '#C4323A' : '#FFE35A');
+      R(-2 + i * 4, -16 - ((hs(i, 3, 1440) * 3) | 0), 1, 5, '#8E632C');
+      R(-3 + i * 4, -18, 3, 2, i & 1 ? '#C04F5A' : '#AA9738');
     }
   }
   function pPaintedWall(R) {
     var i, x;
-    R(-26, -30, 52, 30, '#8A5A28'); R(-26, -30, 52, 2, '#C8904A');
-    R(-26, -2, 52, 2, '#3A2410');
+    R(-26, -30, 52, 30, '#8E632C'); R(-26, -30, 52, 2, '#AA9738');
+    R(-26, -2, 52, 2, '#521A18');
     for (i = 0; i < 9; i++) {
       x = -22 + i * 5;
-      R(x, -26, 3, 8, i % 3 === 0 ? '#C4323A' : '#E8DCC0');
-      R(x + 1, -27, 2, 2, '#3A2410');
-      R(x, -16, 3, 3, i & 1 ? '#B05424' : '#F0D48A');
+      R(x, -26, 3, 8, i % 3 === 0 ? '#C04F5A' : '#AA9738');
+      R(x + 1, -27, 2, 2, '#521A18');
+      R(x, -16, 3, 3, i & 1 ? '#8E632C' : '#AA9738');
     }
-    R(-26, -11, 52, 1, '#3A2410');
-    for (i = 0; i < 6; i++) R(-24 + i * 9, -8, 5, 2, i & 1 ? '#E8DCC0' : '#B05424');
-    R(-8, -18, 16, 16, '#5C3A18'); R(-6, -16, 12, 12, '#2A1A0C');
+    R(-26, -11, 52, 1, '#521A18');
+    for (i = 0; i < 6; i++) R(-24 + i * 9, -8, 5, 2, i & 1 ? '#AA9738' : '#8E632C');
+    R(-8, -18, 16, 16, '#713921'); R(-6, -16, 12, 12, '#521A18');
   }
   function pStair(R) {
     var i, hw;
@@ -1046,12 +1119,12 @@
     var i, x;
     for (i = 0; i < 3; i++) {
       x = -18 + i * 18;
-      R(x, -40 - (i === 1 ? 4 : 0), 3, 40 + (i === 1 ? 4 : 0), '#5C3A18');
-      R(x, -40, 1, 40, '#A87038'); R(x + 2, -40, 1, 40, '#3A2410');
-      R(x - 10, -38, 22, 2, '#8A5A28');
-      R(x - 16, -36, 14, 3, i === 1 ? '#C4323A' : '#E8DCC0');
-      R(x - 16, -36, 14, 1, '#FFFFFF');
-      R(x + 2, -32, 12, 2, i === 2 ? '#8AB0FF' : '#FFE35A');
+      R(x, -40 - (i === 1 ? 4 : 0), 3, 40 + (i === 1 ? 4 : 0), '#713921');
+      R(x, -40, 1, 40, '#AA9738'); R(x + 2, -40, 1, 40, '#521A18');
+      R(x - 10, -38, 22, 2, '#8E632C');
+      R(x - 16, -36, 14, 3, i === 1 ? '#C04F5A' : '#AA9738');
+      R(x - 16, -36, 14, 1, '#807180');
+      R(x + 2, -32, 12, 2, i === 2 ? '#609ECA' : '#AA9738');
     }
     R(-22, -2, 44, 2, C.b2);
   }
@@ -1065,6 +1138,7 @@
     waterhole: [52, 24, pWaterhole], loom: [38, 36, pLoom], midden: [44, 30, pMidden],
     paintedwall: [64, 40, pPaintedWall], stair: [44, 36, pStair], windpoles: [52, 44, pWindPoles]
   };
+  var LAMPS = { stall: 32, market: 40, hut: 30, gateposts: 36, well: 32, firering: 52 };
   var spr = {};
   function propSprite(v) {
     var p = PROPS[v], pw, ph, ax, ay, W, H;
@@ -1095,6 +1169,12 @@
       g.fillStyle = '#FF00FF';
       g.fillRect(d.sx - 8 * S, d.sy - 16 * S, 16 * S, 16 * S);
     },
+    /* warm lantern pools, only on the props that hang one (every emitter
+       sits on a prop; the engine banding does the rest) */
+    light: function (e) {
+      var r = LAMPS[e.v];
+      return r ? { r: r, col: C.lamp, glow: 0.18, a: 0.5 } : null;
+    },
     drawPixi: function (root, e, d) {
       KK.all.savannaprop.draw(L().pixiContext(root, { prefix: 'engine/room/' }), e, d);
     }
@@ -1104,11 +1184,11 @@
   function lanternSprite() {
     if (!A()) return null;
     return A().sprite('vzs:lantern', 16, 26, 8, 24, function (R, g) {
-      R(0, -22, 1, 8, '#12081E');
-      R(-3, -14, 7, 2, '#3A2414'); R(-3, -3, 7, 2, '#3A2414');
-      R(-3, -12, 1, 9, '#5A3418'); R(3, -12, 1, 9, '#2A1A0C');
-      R(-2, -12, 5, 9, '#6A2A10');
-      R(-1, -15, 3, 1, '#5A3418');
+      R(0, -22, 1, 8, '#0D0812');
+      R(-3, -14, 7, 2, '#521A18'); R(-3, -3, 7, 2, '#521A18');
+      R(-3, -12, 1, 9, '#713921'); R(3, -12, 1, 9, '#521A18');
+      R(-2, -12, 5, 9, '#713921');
+      R(-1, -15, 3, 1, '#713921');
       outline(g, 16, 26);
     });
   }
@@ -1118,17 +1198,17 @@
     draw: function (g, e, d) {
       var S = d.S || 1, s = lanternSprite(), L2 = L();
       if (s) A().blit(g, s, d, 0, 0);
-      if (L2 && L2.glow) L2.glow(g, d.sx, d.sy - 8 * S, 14 * S, '#E89060', 0.24);
+      if (L2 && L2.glow) L2.glow(g, d.sx, d.sy - 8 * S, 14 * S, '#AA9738', 0.24);
       if (A() && A().flame) A().flame(g, d.sx, d.sy - 4 * S, S, 1, d.now || 0, (e.x * 3 + e.y) | 0);
     },
     drawPixi: function (root, e, d) {
       var S = d.S || 1, s = lanternSprite(), L2 = L();
       if (s && A() && A().blitPixi) A().blitPixi(root, s, d, 0, 0);
       else if (s) A().blit(L2.pixiContext(root, { prefix: 'engine/room/' }), s, d, 0, 0);
-      if (L2 && L2.glowPixi) L2.glowPixi(root, d.sx, d.sy - 8 * S, 14 * S, '#E89060', 0.24);
+      if (L2 && L2.glowPixi) L2.glowPixi(root, d.sx, d.sy - 8 * S, 14 * S, '#AA9738', 0.24);
       if (A() && A().flamePixi) A().flamePixi(root, d.sx, d.sy - 4 * S, S, 1, d.now || 0, (e.x * 3 + e.y) | 0);
     },
-    light: function () { return { r: 54, col: '#E89060', glow: 0.22, a: 0.9 }; }
+    light: function () { return { r: 54, col: '#AA9738', glow: 0.22, a: 0.9 }; }
   });
 
   /* ── world-space dusk fx: heat haze + wind. Nothing is pinned to the screen. */
@@ -1183,16 +1263,16 @@
             by = sites[z].y0 * T - 18 - i * 6 - bird * 2;
             if (bx < vl || bx > vr) continue;
             fl = flip && !hold;
-            rc(g, ox + bx * S, oy + by * S, S, S, '#12081E');
-            rc(g, ox + (bx - 2) * S, oy + (by - (fl ? 1 : 0)) * S, 2 * S, S, '#12081E');
-            rc(g, ox + (bx + 1) * S, oy + (by - (fl ? 1 : 0)) * S, 2 * S, S, '#12081E');
+            rc(g, ox + bx * S, oy + by * S, S, S, '#0D0812');
+            rc(g, ox + (bx - 2) * S, oy + (by - (fl ? 1 : 0)) * S, 2 * S, S, '#0D0812');
+            rc(g, ox + (bx + 1) * S, oy + (by - (fl ? 1 : 0)) * S, 2 * S, S, '#0D0812');
           }
         } else if (sites[z].amb === 'smoke') {
           for (i = 0; i < 4; i++) {
             dr = hold ? 0 : (Math.floor(t / 700 + i) & 3);
             px = sites[z].x0 * T + sites[z].w * T / 2 + (dr - 1) * 2;
             py = sites[z].y0 * T + sites[z].h * T / 2 - 22 - i * 5;
-            rc(g, ox + px * S, oy + py * S, 2 * S, 2 * S, i & 1 ? '#5A524A' : '#7A7268');
+            rc(g, ox + px * S, oy + py * S, 2 * S, 2 * S, i & 1 ? '#675B6A' : '#807180');
           }
         } else if (sites[z].amb === 'devil') {
           dr = hold ? 0 : (Math.floor(t / 2600) % 9);

@@ -156,28 +156,69 @@
   var DEFAULT_ZONE = { floor: 'flag', ambient: 0.8, night: '#05050A', weather: null, warm: '#FFE2A0' };
   function zone(name) { return ZONES[name] || DEFAULT_ZONE; }
 
-  /* The grade matrix M = G·T·S on 0..1 RGB (ART-BIBLE §6), as Pixi's 4x5 (rows R,G,B,A; cols r,g,b,a,offset).
-     S desaturates, T lerps toward the tint at constant luminance, G is gain*c + lift. */
-  function gradeMatrix(g) {
-    var t = hex2rgb(g.tint), tc = [t[0] / 255, t[1] / 255, t[2] / 255], wv = [0.2126, 0.7152, 0.0722];
-    var wt = wv[0] * tc[0] + wv[1] * tc[1] + wv[2] * tc[2] || 1, d = g.desat, x = 1 - 2 * d / 3, y = d / 3;
-    var S = [[x, y, y], [y, x, y], [y, y, x]], T = [], M = [], i, j, k;
-    for (i = 0; i < 3; i++) { T[i] = []; for (j = 0; j < 3; j++) T[i][j] = (i === j ? 1 - g.amt : 0) + g.amt * tc[i] * wv[j] / wt; }
-    for (i = 0; i < 3; i++) for (j = 0; j < 3; j++) { var v = 0; for (k = 0; k < 3; k++) v += T[i][k] * S[k][j]; M.push(g.gain * v); }
-    return [M[0], M[1], M[2], 0, g.lift, M[3], M[4], M[5], 0, g.lift, M[6], M[7], M[8], 0, g.lift, 0, 0, 0, 1, 0];
-  }
   /* One pooled filter per scene root. resetPixiPool nulls `filters` on every recycled node, so the filter lives in a
      WeakMap and a recycled or exited node can never carry a stale grade into the next scene. It is keyed by the
      frame root, not the node: the pool hands the art role a different Container every other frame. */
+  var gradeMats: any = Object.create(null);
+  var gradeBlendCfg = { tint: '#000000', amt: 0, desat: 0, gain: 1, lift: 0 };
+  function writeGradeMatrix(g, M) {
+    var t = hex2rgb(g.tint);
+    var tr = t[0] / 255, tg = t[1] / 255, tb = t[2] / 255;
+    var wt = 0.2126 * tr + 0.7152 * tg + 0.0722 * tb || 1;
+    var amt = g.amt, inv = 1 - amt, d = g.desat, x = 1 - 2 * d / 3, y = d / 3, gain = g.gain, lift = g.lift;
+    var s0 = 0.2126 / wt * amt, s1 = 0.7152 / wt * amt, s2 = 0.0722 / wt * amt;
+    var t00 = inv + tr * s0, t01 = tr * s1, t02 = tr * s2;
+    var t10 = tg * s0, t11 = inv + tg * s1, t12 = tg * s2;
+    var t20 = tb * s0, t21 = tb * s1, t22 = inv + tb * s2;
+    M[0]  = gain * (t00 * x + (t01 + t02) * y); M[1]  = gain * (t01 * x + (t00 + t02) * y); M[2]  = gain * (t02 * x + (t00 + t01) * y); M[3]  = 0; M[4]  = lift;
+    M[5]  = gain * (t10 * x + (t11 + t12) * y); M[6]  = gain * (t11 * x + (t10 + t12) * y); M[7]  = gain * (t12 * x + (t10 + t11) * y); M[8]  = 0; M[9]  = lift;
+    M[10] = gain * (t20 * x + (t21 + t22) * y); M[11] = gain * (t21 * x + (t20 + t22) * y); M[12] = gain * (t22 * x + (t20 + t21) * y); M[13] = 0; M[14] = lift;
+    M[15] = 0; M[16] = 0; M[17] = 0; M[18] = 1; M[19] = 0;
+    return M;
+  }
+  function gradeMatrix(g) { return writeGradeMatrix(g, new Array(20)); }
   var gradeFilters = typeof WeakMap === 'function' ? new WeakMap() : null;
-  function grade(node, zoneName) {
-    if (!node) return;
-    var g = ZONES[zoneName] && ZONES[zoneName].grade, pixi = NEU.gfx && NEU.gfx.pixi;
-    if (!g || !gradeFilters || !pixi || !pixi.ColorMatrixFilter || NEU.lowEnd || (!g.amt && !g.desat && !g.lift && g.gain === 1)) { node.filters = null; return; }
+  function gradeApply(node, g, staticKey) {
+    if (!g || (!g.amt && !g.desat && !g.lift && g.gain === 1)) { node.filters = null; return; }
+    var pixi = NEU.gfx && NEU.gfx.pixi;
     var key = pixiPoolRootOf(node), f = gradeFilters.get(key);
     if (!f) { f = new pixi.ColorMatrixFilter(); f.resolution = 'inherit'; gradeFilters.set(key, f); }
-    if (f.__neuGrade !== zoneName) { f.matrix = gradeMatrix(g); f.__neuGrade = zoneName; }
+    if (staticKey) {
+      if (f.__neuGrade !== staticKey) {
+        f.matrix = gradeMats[staticKey] || (gradeMats[staticKey] = gradeMatrix(g));
+        if (f.resources && f.resources.colorMatrixUniforms && f.resources.colorMatrixUniforms.update) f.resources.colorMatrixUniforms.update();
+        f.__neuGrade = staticKey;
+      }
+    } else {
+      var bm = f.__neuMat || (f.__neuMat = new Array(20));
+      writeGradeMatrix(g, bm);
+      f.matrix = bm;
+      if (f.resources && f.resources.colorMatrixUniforms && f.resources.colorMatrixUniforms.update) f.resources.colorMatrixUniforms.update();
+      f.__neuGrade = null;
+    }
     node.filters = [f];
+  }
+  /* Backwards-compatible: grade(node, zoneName). Optional (fromZone, blend 0..1) cross-fades between two zones
+     with zero per-frame filter or matrix allocation; reduced motion snaps cleanly to zoneName. */
+  function grade(node, zoneName, fromZone?, blend?) {
+    if (!node) return;
+    var pixi = NEU.gfx && NEU.gfx.pixi;
+    if (!gradeFilters || !pixi || !pixi.ColorMatrixFilter || NEU.lowEnd) { node.filters = null; return; }
+    if (fromZone && fromZone !== zoneName && blend !== undefined && blend < 1 && !reduced) {
+      if (blend <= 0) { gradeApply(node, ZONES[fromZone] && ZONES[fromZone].grade, fromZone); return; }
+      var ga = (ZONES[fromZone] && ZONES[fromZone].grade) || G0;
+      var gb = (ZONES[zoneName] && ZONES[zoneName].grade) || G0;
+      var e = blend * blend * (3 - 2 * blend);
+      var bg = gradeBlendCfg;
+      bg.amt = ga.amt + (gb.amt - ga.amt) * e;
+      bg.desat = ga.desat + (gb.desat - ga.desat) * e;
+      bg.gain = ga.gain + (gb.gain - ga.gain) * e;
+      bg.lift = ga.lift + (gb.lift - ga.lift) * e;
+      bg.tint = ga.amt === 0 ? gb.tint : (gb.amt === 0 ? ga.tint : mix(ga.tint, gb.tint, e));
+      gradeApply(node, bg, null);
+      return;
+    }
+    gradeApply(node, ZONES[zoneName] && ZONES[zoneName].grade, zoneName);
   }
   function ramp(zoneName) {
     var z = ZONES[zoneName === 'dad' ? 'home' : zoneName];
@@ -210,12 +251,25 @@
   }
   /* the bands and moon bake per size: on a resize or scale change the previous size's texture is destroyed, not left on the GPU */
   var skySized: any = {};
+  var skyStarKeys: any = Object.create(null);
   function skySizedTex(kind, n, bake) {
-    var key = 'engine/sky/' + kind + '/' + n, last = skySized[kind];
-    if (last && last.key !== key && last.tex && !last.tex.destroyed) last.tex.destroy(true);
+    var last = skySized[kind];
+    if (last && last.n === n && last.tex && !last.tex.destroyed) return last.tex;
+    if (last && last.tex && !last.tex.destroyed) last.tex.destroy(true);
+    var key = 'engine/sky/' + kind + '/' + n;
     var tex = NEU.gfx.texture(key, bake);
-    skySized[kind] = { key: key, tex: tex };
+    skySized[kind] = { n: n, key: key, tex: tex };
     return tex;
+  }
+  function skyStarKey(seed, d, t) {
+    var e = skyStarKeys[seed];
+    if (!e) {
+      e = skyStarKeys[seed] = [
+        ['engine/sky/stars/' + seed + '/0/0', 'engine/sky/stars/' + seed + '/0/1', 'engine/sky/stars/' + seed + '/0/2'],
+        ['engine/sky/stars/' + seed + '/1/0', 'engine/sky/stars/' + seed + '/1/1', 'engine/sky/stars/' + seed + '/1/2']
+      ];
+    }
+    return e[d][t];
   }
   function skyBandsTex(sh) {
     return skySizedTex('bands', sh, function () {
@@ -232,7 +286,7 @@
     });
   }
   function skyStarTex(seed, d, t) {
-    return NEU.gfx.texture('engine/sky/stars/' + seed + '/' + d + '/' + t, function () {
+    return NEU.gfx.texture(skyStarKey(seed, d, t), function () {
       var T = STAR_TILE[d], cv = mkCanvas(T, T), g = cv.getContext('2d'), st = skyStars(seed + ':' + d, T, T, STAR_PER[d]);
       for (var i = 0; i < st.length; i++) if (st[i].t === t) { g.fillStyle = st[i].c; g.fillRect(st[i].x, st[i].y, st[i].s, st[i].s); }
       return cv;
@@ -250,7 +304,7 @@
     });
   }
   /* sky(root, w, h, camX, camY, zoneName, opts?): bands, two parallax star depths (0.1 / 0.2 of the camera, whole px),
-     the moon fixed in sky space at (.82w, .20h) with R = 7 % of the height. camX/camY are screen px. opts.horizon (px) ends
+     the moon fixed in sky space at (.82w, .20sh) with R = 7 % of the sky height (sh). camX/camY are screen px. opts.horizon (px) ends
      the sky early for a side-view stage that paints its own ground; opts.now (ms) drives the twinkle (1 Hz, hard steps,
      static under reduced motion). Returns false when it drew nothing (no Pixi, or `NEU.engineLook.skyOff` for the harness).
      It adds ~8 pooled nodes per call: the stage root must be recycled each frame (resetPixiPool) or they pile up. */
@@ -270,7 +324,7 @@
         ts.alpha = t === 0 || reduced ? 1 : (phase === t - 1 ? 1 : 0.4);
       }
     }
-    var R = Math.max(4, Math.round(h * 0.07)), mx = Math.round(w * 0.82), my = Math.round(sh * 0.2);
+    var R = Math.max(4, Math.round(sh * 0.07)), mx = Math.round(w * 0.82), my = Math.round(sh * 0.2);
     var mp = acquirePixi(root, 'Sprite'); mp.texture = skyMoonTex(R); mp.position.set(mx - R, my - R);
     return true;
   }
@@ -1155,11 +1209,13 @@
      reduce-particles switch; under reduced motion nothing drifts. */
   var BOLT_MIN = 4;   /* seconds between lightning bursts, never less (bible §5; flash is one burst, ~0.17 s) */
   var parts = [], wKind = null, wRoom = null, flash = 0, nextBolt = 0;
+  var wAlpha = 1, wTargetKind = null, wHasTarget = false, wFadeDir = 0, wFadeSpan = 0.25;
   function noParticles() { return !!(NEU.juice && NEU.juice.noParticles); }
   function noFlash() { return !!(NEU.juice && NEU.juice.noFlash); }
 
   function weatherReset(kind, room) {
     parts = []; wKind = kind; wRoom = room; flash = 0; nextBolt = BOLT_MIN + Math.random() * 6;
+    wAlpha = 1; wTargetKind = null; wHasTarget = false; wFadeDir = 0;
     if (!kind || reduced) return;
     var n = { woods: 22, dust: 26, heat: 24, steam: 20, drizzle: 36, storm: 72, sparkle: 18 }[kind] || 0;
     var fx = Math.max(NEU.perf && NEU.perf.fxFloor ? NEU.perf.fxFloor : 0, NEU.juice && NEU.juice.degrade ? NEU.juice.degrade : 0);
@@ -1167,6 +1223,24 @@
     if (noParticles()) n = Math.ceil(n * 0.3);
     var W = room.w * T, H = room.h * T;
     for (var i = 0; i < n; i++) parts.push(spawn(kind, W, H, true, i));
+  }
+  /* Cross-fade weather on areaZone borders inside a merged room instead of blinking 72 raindrops off in 1 frame. */
+  function weatherFadeTo(kind, room, span?) {
+    var next = kind || null, half = Math.max(0.05, span || 0.25);
+    if (next === wKind && wFadeDir === 0 && !wHasTarget) return;
+    if (wHasTarget && next === wTargetKind && wFadeDir < 0) return;
+    if (reduced || !room) { weatherReset(next, room); return; }
+    if (next === wKind) {
+      /* reversed mid-fade back to the active kind: cancel the pending swap and fade back up */
+      wHasTarget = false; wTargetKind = null; wFadeSpan = half; wFadeDir = wAlpha < 1 ? 1 : 0;
+      return;
+    }
+    if (!wKind) {
+      weatherReset(next, room);
+      if (next) { wAlpha = 0; wFadeDir = 1; wFadeSpan = half; }
+      return;
+    }
+    wTargetKind = next; wHasTarget = true; wFadeDir = -1; wFadeSpan = half;
   }
   function spawn(kind, W, H, anywhere, i) {
     var p: any = { x: Math.random() * W, y: anywhere ? Math.random() * H : -8, t: Math.random() * 10, k: 0, life: 0 };
@@ -1181,7 +1255,24 @@
     return p;
   }
   function weatherStep(dt, room) {
-    if (!wKind || reduced || room !== wRoom) return;
+    if (room !== wRoom) return;
+    if (wFadeDir) {
+      if (reduced) {
+        if (wHasTarget) weatherReset(wTargetKind, room);
+        else { wAlpha = 1; wFadeDir = 0; }
+        return;
+      }
+      wAlpha += wFadeDir * (dt / wFadeSpan);
+      if (wFadeDir < 0 && wAlpha <= 0) {
+        var nextW = wTargetKind, halfW = wFadeSpan;
+        weatherReset(nextW, room);
+        if (nextW) { wAlpha = 0; wFadeDir = 1; wFadeSpan = halfW; }
+        return;
+      } else if (wFadeDir > 0 && wAlpha >= 1) {
+        wAlpha = 1; wFadeDir = 0;
+      }
+    }
+    if (!wKind || reduced) return;
     var W = room.w * T, H = room.h * T;
     for (var i = 0; i < parts.length; i++) {
       var p = parts[i];
@@ -1202,15 +1293,15 @@
       }
       if (p.y > H + 8 || p.x < -16 || p.x > W + 16 || p.y < -16) parts[i] = spawn(wKind, W, H, wKind === 'dust' || wKind === 'heat' || (wKind === 'woods' && !p.k), i);
     }
-    if (wKind === 'storm' && !noFlash()) {
+    if (wKind === 'storm' && wFadeDir >= 0 && !noFlash()) {
       nextBolt -= dt;
       if (nextBolt <= 0) { flash = 1; nextBolt = BOLT_MIN + 1 + Math.random() * 7; }
     }
     if (flash > 0) flash = Math.max(0, flash - dt * 6);
   }
   function weatherDraw(ctx, camX, camY, S, w, h) {
-    if (!wKind || reduced) return;
-    var i, p, x, y;
+    if (!wKind || reduced || wAlpha <= 0) return;
+    var i, p, x, y, wa = wAlpha;
     var op = ctx.globalCompositeOperation;
     for (i = 0; i < parts.length; i++) {
       p = parts[i];
@@ -1218,10 +1309,12 @@
       if (x < -20 || y < -20 || x > w + 20 || y > h + 20) continue;
       if (wKind === 'woods') {
         if (p.k) {   /* leaf */
+          ctx.globalAlpha = wa;
           ctx.fillStyle = (i & 1) ? '#5E7A3A' : '#8A6A2E';
           ctx.fillRect(x, y, S * 2, S);
+          ctx.globalAlpha = 1;
         } else {     /* firefly: a lit pixel and a soft halo */
-          var a = 0.45 + 0.55 * Math.max(0, Math.sin(p.t * 2.2 + i));
+          var a = (0.45 + 0.55 * Math.max(0, Math.sin(p.t * 2.2 + i))) * wa;
           ctx.globalCompositeOperation = 'lighter';
           ctx.globalAlpha = a * 0.35; ctx.fillStyle = '#D8F27A';
           ctx.fillRect(x - S, y - S, S * 3, S * 3);
@@ -1229,19 +1322,19 @@
           ctx.globalAlpha = 1; ctx.globalCompositeOperation = op;
         }
       } else if (wKind === 'dust') {
-        ctx.globalAlpha = 0.18 + 0.18 * Math.sin(p.t * 1.3 + i);
+        ctx.globalAlpha = (0.18 + 0.18 * Math.sin(p.t * 1.3 + i)) * wa;
         ctx.fillStyle = '#E8DCC8'; ctx.fillRect(x, y, S, S);
         ctx.globalAlpha = 1;
       } else if (wKind === 'heat') {
-        ctx.globalAlpha = 0.2 + 0.15 * Math.sin(p.t * 1.1 + i);
+        ctx.globalAlpha = (0.2 + 0.15 * Math.sin(p.t * 1.1 + i)) * wa;
         ctx.fillStyle = (i & 1) ? '#FFE2A0' : '#E0A458'; ctx.fillRect(x, y, S, S);
         ctx.globalAlpha = 1;
       } else if (wKind === 'steam') {
-        ctx.globalAlpha = Math.sin(Math.min(1, p.life / p.max) * Math.PI) * 0.2;
+        ctx.globalAlpha = Math.sin(Math.min(1, p.life / p.max) * Math.PI) * 0.2 * wa;
         ctx.fillStyle = '#BFD3FF'; ctx.fillRect(x, y, S * 2, S); ctx.fillRect(x + S, y - S, S * 2, S);
         ctx.globalAlpha = 1;
       } else if (wKind === 'drizzle' || wKind === 'storm') {
-        ctx.globalAlpha = wKind === 'storm' ? 0.42 : 0.3;
+        ctx.globalAlpha = (wKind === 'storm' ? 0.42 : 0.3) * wa;
         ctx.fillStyle = '#9FB8FF';
         /* PERF: a drop is a slanted run of S-px blocks; consecutive blocks
            that share an x are one tall rect (same pixels, ~3x fewer calls) */
@@ -1256,13 +1349,13 @@
         ctx.globalAlpha = 1;
       } else if (wKind === 'sparkle') {
         var k = Math.sin((p.life / 1.4) * Math.PI);
-        ctx.globalAlpha = k * 0.8; ctx.fillStyle = '#E8DAFF';
+        ctx.globalAlpha = k * 0.8 * wa; ctx.fillStyle = '#E8DAFF';
         ctx.fillRect(x, y - S, S, S * 3); ctx.fillRect(x - S, y, S * 3, S);
         ctx.globalAlpha = 1;
       }
     }
     if (flash > 0) {
-      ctx.globalAlpha = flash * 0.32; ctx.fillStyle = '#DDE6FF';
+      ctx.globalAlpha = flash * 0.32 * wa; ctx.fillStyle = '#DDE6FF';
       ctx.fillRect(0, 0, w, h); ctx.globalAlpha = 1;
     }
   }
@@ -1964,9 +2057,10 @@
   }
 
   function weatherDrawPixi(root, camX, camY, S, w, h) {
-    if (!wKind || reduced) return;
+    if (!wKind || reduced || wAlpha <= 0) return;
     var pixi = NEU.gfx.pixi, i, p, x, y;
     var g = acquirePixi(root, 'Graphics'), addG = null;
+    if (wAlpha < 1) g.alpha = wAlpha;
     for (i = 0; i < parts.length; i++) {
       p = parts[i];
       x = Math.round((p.x - camX) * S); y = Math.round((p.y - camY) * S);
@@ -1976,7 +2070,7 @@
           g.rect(x, y, S * 2, S).fill((i & 1) ? '#5E7A3A' : '#8A6A2E');
         } else {
           var a = 0.45 + 0.55 * Math.max(0, Math.sin(p.t * 2.2 + i));
-          if (!addG) { addG = acquirePixi(root, 'Graphics'); addG.blendMode = 'add'; }
+          if (!addG) { addG = acquirePixi(root, 'Graphics'); addG.blendMode = 'add'; if (wAlpha < 1) addG.alpha = wAlpha; }
           addG.rect(x - S, y - S, S * 3, S * 3).fill({ color: 0xD8F27A, alpha: a * 0.35 });
           addG.rect(x, y, S, S).fill({ color: 0xD8F27A, alpha: a });
         }
@@ -2057,8 +2151,8 @@
     playerRows: function (f, p, b) { return playerRows(f, p, b).slice(); }, walkPhase: walkPhase,
     lookFor: lookFor, drawProp: drawProp, drawPropPixi: drawPropPixi, propWidth: propWidth, props: PROPS, living: LIVING,
     bandOf: bandOf, lampHue: lampHue, drawLight: drawLight, drawLightPixi: drawLightPixi, glow: glow, glowPixi: glowPixi,
-    weatherReset: weatherReset, weatherStep: weatherStep, weatherDraw: weatherDraw, weatherDrawPixi: weatherDrawPixi,
-    get weather() { return { kind: wKind, count: parts.length, flash: flash }; },
+    weatherReset: weatherReset, weatherFadeTo: weatherFadeTo, weatherStep: weatherStep, weatherDraw: weatherDraw, weatherDrawPixi: weatherDrawPixi,
+    get weather() { return { kind: wKind, count: parts.length, flash: flash, alpha: wAlpha }; },
     drawPrompt: drawPrompt, drawPromptPixi: drawPromptPixi, drawIris: drawIris, drawIrisPixi: drawIrisPixi,
     pixiContext: pixiContext, pxTexture: pxTexture,
     acquirePixi: acquirePixi, resetPixiPool: resetPixiPool, grade: grade, ramp: ramp, sky: sky, skyStars: skyStars, skyOff: false, skyDrawn: null,

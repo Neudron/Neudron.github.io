@@ -118,6 +118,58 @@
     /* Draw the alpha-cleaned dungeon sprites for projectiles too. */
     return NEU.dungeonLook && NEU.dungeonLook.sheet ? NEU.dungeonLook.sheet(k) : NEU.sheetReady(sh);
   }
+  /* ART-BIBLE §7 colour roles + dungeon ramp helpers (fallbacks match core/juice.ts ROLE). */
+  function roleCol(k, prop, fb) { var r = NEU.juice && NEU.juice.role && NEU.juice.role[k]; return (r && r[prop]) || fb; }
+  function dgnStep(i, fb) { var r = NEU.engineLook && NEU.engineLook.ramp && NEU.engineLook.ramp('dungeon'); return (r && r[i]) || fb; }
+  /* Crisp pixel-art role-coded enemy projectile (1px dark rim + core + small glint, integer px)
+     so bullet/pellet/rocket/bolt never clash with pickup gold (#FFD25E) or hazard orange (#FF7A2E). */
+  function drawRoleShot(c, s, core, rim) {
+    var x = s.dx | 0, y = s.dy | 0;
+    if (s.k === 'pellet') {
+      P.fr(c, x - 3, y - 3, 6, 6, rim);
+      P.fr(c, x - 2, y - 2, 4, 4, core);
+      P.fr(c, x - 1, y - 1, 2, 1, '#FFB0C4');
+      return;
+    }
+    if (s.k === 'bolt') {
+      /* Diamond enemy bolt: distinct shape + crimson role hue */
+      P.fr(c, x - 1, y - 5, 2, 10, rim);
+      P.fr(c, x - 3, y - 3, 6, 6, rim);
+      P.fr(c, x - 5, y - 1, 10, 2, rim);
+      P.fr(c, x - 1, y - 4, 2, 8, core);
+      P.fr(c, x - 2, y - 2, 4, 4, core);
+      P.fr(c, x - 4, y - 1, 8, 2, core);
+      P.fr(c, x - 1, y - 1, 2, 2, '#FFD0DC');
+      return;
+    }
+    if (s.k === 'rocket') {
+      var horiz = Math.abs(s.vx || 0) >= Math.abs(s.vy || 0);
+      var sx = s.vx >= 0 ? 1 : -1, sy = s.vy >= 0 ? 1 : -1;
+      if (horiz) {
+        P.fr(c, x - 6, y - 3, 12, 6, rim);
+        P.fr(c, x - 5, y - 2, 10, 4, core);
+        P.fr(c, x + sx * 4, y - 1, 2, 2, '#FFD0DC');
+        P.fr(c, x - sx * 7, y - 1, 2, 2, roleCol('hazard', 'core', '#FF7A2E'));
+      } else {
+        P.fr(c, x - 3, y - 6, 6, 12, rim);
+        P.fr(c, x - 2, y - 5, 4, 10, core);
+        P.fr(c, x - 1, y + sy * 4, 2, 2, '#FFD0DC');
+        P.fr(c, x - 1, y - sy * 7, 2, 2, roleCol('hazard', 'core', '#FF7A2E'));
+      }
+      return;
+    }
+    /* 'bullet': crisp elongated round/streak with dark rim */
+    var bh = Math.abs(s.vx || 0) >= Math.abs(s.vy || 0);
+    if (bh) {
+      P.fr(c, x - 5, y - 3, 10, 6, rim);
+      P.fr(c, x - 4, y - 2, 8, 4, core);
+      P.fr(c, x - 2, y - 1, 4, 1, '#FFB0C4');
+    } else {
+      P.fr(c, x - 3, y - 5, 6, 10, rim);
+      P.fr(c, x - 2, y - 4, 4, 8, core);
+      P.fr(c, x - 1, y - 2, 1, 4, '#FFB0C4');
+    }
+  }
   function fxShot(c, s, k) {
     var im = fxIm(k), sh = im && NEU.dgSheets[k], w, h;
     if (!im) return false;
@@ -272,7 +324,7 @@
     if (f.d.ai === 'ranged') f.t = GUN[f.d.gun].hit;
     if (f.d.ai === 'caster') { sp = SPELL[f.d.spell]; if (rnd() < sp.hitTp) f.tp = spot(f); else if (f.d.spell === 'souls') { f.mute = true; f.cyc = Math.min(f.cyc, 2.33); } }
     if (f.d.flame) f.angry = true;
-    if (NEU.juice && NEU.juice.hit) NEU.juice.hit('small');
+    if (NEU.juice && NEU.juice.hit) NEU.juice.hit('small', { zone: 'dungeon' });
     if (f.hp <= 0) die(f);
   }
   function die(f) {
@@ -280,7 +332,7 @@
     var sh0 = sheet(f.s);
     f.dead = true; if (f.sp) f.sp.cd = 20;
     if (sh0 && !P.replaying()) dying.push({ s: f.s, fr: frameOf(f, sh0), x: f.x, y: f.y, face: f.face, h: f.h, ay: f.d.ai === 'skull' || f.d.ai === 'spirit' || f.d.ai === 'ball' || f.d.ai === 'wheel' ? (sh0.fh - f.h) / 2 : 2, t: 0.3, d: 0.3, sh: sh0 });
-    if (NEU.juice && NEU.juice.burst) NEU.juice.burst(f.x, f.y, 10, '#E8DCC8', 120);
+    if (NEU.juice && NEU.juice.burst) NEU.juice.burst(f.x, f.y, 10, dgnStep(5, '#E8DCC8'), 120);
     fxs.push({ x: f.x, y: f.y, t: 0.45, d: 0.45, k: f.d.hammer ? 'fxHolySmite' : 'fxGigHitY' });
     if (NEU.save && NEU.save.addCoins && !P.replaying()) NEU.save.addCoins(1 + ((rnd() * 2) | 0));
     if (f.d.big && rnd() < 1 / 6) spawn('s', f.x / T - 0.5, f.y / T - 0.5);
@@ -498,15 +550,19 @@
     box.AX = cx; box.AY = cy; box.AW = v.w; box.AH = v.h;
     if (!NEU.gfx) return;
     c.save(); c.translate(-cx, -cy);
+    var bulCore = roleCol('bullet', 'core', '#FF4A6E'), bulRim = roleCol('bullet', 'rim', '#5A0A22');
+    var bulAlt = roleCol('bullet', 'alt', '#4AE0FF'), bulAltRim = roleCol('bullet', 'altRim', '#0A3A4A');
+    var hazCore = roleCol('hazard', 'core', '#FF7A2E');
+    var blink2Hz = still || (((P.time() * 4) | 0) & 1) === 0;
     for (i = 0; i < foes.length; i++) {
       f = foes[i]; if (f.dead) continue;
-      if (f.d.ai === 'ranged' && f.aim && f.t >= 0 && f.t < TELEGRAPH.ranged) line(c, f.dx + f.face * 10, f.dy - 6, f.aim.x, f.aim.y, f.t < 0.25 ? '#FF4040' : 'rgba(255,64,64,0.45)', f.t < 0.25 ? 3 : 6);
+      if (f.d.ai === 'ranged' && f.aim && f.t >= 0 && f.t < TELEGRAPH.ranged) line(c, f.dx + f.face * 10, f.dy - 6, f.aim.x, f.aim.y, f.t < 0.25 ? hazCore : (blink2Hz ? 'rgba(255,122,46,0.55)' : 'rgba(255,122,46,0.28)'), f.t < 0.25 ? 3 : 6);
       if (f.st === 1 && f.aim && f.d.hammer) line(c, f.dx, f.dy - 8, f.aim.x, f.aim.y, 'rgba(255,224,128,0.6)', 8);
       if (f.path) for (p = 0; p + 3 < f.path.length; p += 2) line(c, f.path[p], f.path[p + 1], f.path[p + 2], f.path[p + 3], 'rgba(176,96,255,0.5)', 6);
-      if (f.mark) ring(c, f.mark.x, f.mark.y, 28, f.t < 0.5 ? '#FF6A3A' : 'rgba(255,106,58,0.5)');
+      if (f.mark) ring(c, f.mark.x, f.mark.y, 28, f.t < 0.5 ? hazCore : (blink2Hz ? 'rgba(255,122,46,0.55)' : 'rgba(255,122,46,0.28)'));
       if (f.tp) { ring(c, f.tp.x, f.tp.y, 6 + (still ? 0 : (f.tp.t * 20) | 0), '#E8D8FF'); P.fr(c, f.tp.x - 1, f.tp.y - 1, 2, 2, '#FFFFFF'); }
-      if (f.glow > 0 || f.st === 1 && f.d.ai === 'skull') ring(c, f.dx, f.dy, f.r + 4, '#FF4040');
-      if (f.d.ai === 'caster' && f.d.spell === 'souls' && f.t < TELEGRAPH.souls && !f.tp && !f.mute) P.fr(c, (f.dx + f.face * 10 - 2) | 0, (f.dy - 12) | 0, 4, 4, '#9AF0FF');
+      if (f.glow > 0 || f.st === 1 && f.d.ai === 'skull') ring(c, f.dx, f.dy, f.r + 4, hazCore);
+      if (f.d.ai === 'caster' && f.d.spell === 'souls' && f.t < TELEGRAPH.souls && !f.tp && !f.mute) P.fr(c, (f.dx + f.face * 10 - 2) | 0, (f.dy - 12) | 0, 4, 4, bulAlt);
       if (f.warn && f.d.ai === 'spirit') ring(c, f.dx, f.dy, f.r + 6, '#7FE3C4');
     }
     /* P1-19: off-screen threat carets at the view edge (world coords here). */
@@ -514,7 +570,7 @@
       f = foes[i]; if (f.dead) continue;
       var cp = caret(f.dx, f.dy, cx, cy, v.w, v.h);
       if (!cp) continue;
-      var cc = f.d.ai === 'caster' ? '#9AF0FF' : '#FF6A3A';
+      var cc = f.d.ai === 'caster' ? bulAlt : bulCore;
       c.fillStyle = cc; c.beginPath();
       if (cp.side === 'l') { c.moveTo(cp.x - 6, cp.y); c.lineTo(cp.x + 4, cp.y - 6); c.lineTo(cp.x + 4, cp.y + 6); }
       else if (cp.side === 'r') { c.moveTo(cp.x + 6, cp.y); c.lineTo(cp.x - 4, cp.y - 6); c.lineTo(cp.x - 4, cp.y + 6); }
@@ -526,7 +582,7 @@
       s = shots[i];
       if (s.k === 'beam') { for (p = 0; p + 3 < s.path.length; p += 2) line(c, s.path[p], s.path[p + 1], s.path[p + 2], s.path[p + 3], '#D8A0FF', 2); continue; }
       if (s.k === 'fire' || s.k === 'boom') {
-        P.glow(c, s.dx, s.dy, s.r * 1.5, '#FF6A3A', 0.3); ring(c, s.dx, s.dy, s.r, '#FFB050'); ring(c, s.dx, s.dy, s.r * 0.6, '#FFE0A0');
+        P.glow(c, s.dx, s.dy, s.r * 1.5, hazCore, 0.3); ring(c, s.dx, s.dy, s.r, hazCore); ring(c, s.dx, s.dy, s.r * 0.6, '#FFE0A0');
         var bim = fxIm(s.k === 'fire' ? 'dgFxFire' : 'dgFxBoom');
         if (bim) {
           if (s.k === 'fire') { var f: any = (s.age * 6) | 0, fs = 32; c.drawImage(bim, (f % 4) * fs, 0, fs, fs, (s.dx - fs / 2) | 0, (s.dy - fs / 2) | 0, fs, fs); }
@@ -546,8 +602,16 @@
         } else NEU.dungeonLook.cut(c, 'dgHammer', 0, 0, 38, 38, s.dx - 19, s.dy - 19);
         continue;
       }
-      k = { bullet: '#FFE8A0', pellet: '#FFD070', rocket: '#FF8A3A', soul: '#9AF0FF', flame: '#E8E8FF', ghost: '#7FE3C4', bolt: '#FF6A3A' }[s.k] || '#FFFFFF';
+      if (s.k === 'bullet' || s.k === 'pellet' || s.k === 'rocket' || s.k === 'bolt') {
+        P.glow(c, s.dx, s.dy, 12, bulCore, 0.25);
+        drawRoleShot(c, s, bulCore, bulRim);
+        continue;
+      }
+      k = { soul: bulAlt, flame: '#E8E8FF', ghost: '#7FE3C4' }[s.k] || bulCore;
+      var sRim = s.k === 'soul' || s.k === 'ghost' ? bulAltRim : dgnStep(0, '#0A0A0E');
       P.glow(c, s.dx, s.dy, 12, k, 0.25);
+      /* Subtle 1px dark contrast halo behind sprite shots so they read cleanly on purple dungeon stone. */
+      P.fr(c, (s.dx - s.r / 2 - 1) | 0, (s.dy - s.r / 2 - 1) | 0, Math.max(4, (s.r + 2) | 0), Math.max(4, (s.r + 2) | 0), sRim);
       if (!fxShot(c, s, FXS[s.k])) P.fr(c, (s.dx - s.r / 2) | 0, (s.dy - s.r / 2) | 0, Math.max(2, s.r), Math.max(2, s.r), k);
     }
     for (i = 0; i < fxs.length; i++) {

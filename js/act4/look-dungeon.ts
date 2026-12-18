@@ -162,6 +162,19 @@
         g.fillRect(x * T + 2, y * T + 11, 10, 1); g.fillRect(x * T + 2, y * T + 9, 2, 3); g.fillRect(x * T + 11, y * T + 10, 2, 3);
       }
     }
+    /* depth ribs on the back wall (dungeon ramp steps 2-4): a course line, staggered joints, hanging chain strands and hairline cracks.
+       Faint on purpose; they carry the stone's shape into the unlit rooms. */
+    for (y = y0; y < y0 + h; y++) for (x = x0; x < x0 + w; x++) {
+      ch = (L.grid[y] || '').charAt(x);
+      if (ch !== '.') continue;
+      rr = P.hash(x, y, 62);
+      g.globalAlpha = 0.5; g.fillStyle = '#342B49';
+      g.fillRect(x * T, y * T + T - 1, T, 1);
+      g.fillRect(x * T + (((x + y) & 1) ? 3 : 11), y * T + 8, 1, 7);
+      g.globalAlpha = 1;
+      if (rr < 0.05) { g.fillStyle = '#553C67'; g.fillRect(x * T + 5, y * T, 1, 2); g.fillRect(x * T + 5, y * T + 3, 1, 2); g.fillRect(x * T + 5, y * T + 6, 1, 2); g.fillRect(x * T + 4, y * T + 9, 3, 2); }
+      else if (rr > 0.96) { g.fillStyle = '#553C67'; g.fillRect(x * T + 4, y * T + 3, 2, 1); g.fillRect(x * T + 6, y * T + 4, 2, 1); g.fillRect(x * T + 7, y * T + 5, 1, 3); g.fillRect(x * T + 9, y * T + 8, 2, 1); }
+    }
     paintDress(g, L, x0, y0, w, h);
     for (y = y0; y < y0 + h; y++) for (x = x0; x < x0 + w; x++) {
       ch = (L.grid[y] || '').charAt(x);
@@ -320,13 +333,37 @@
       return cv;
     });
   }
+  /* 2x2 star clusters (ART-BIBLE §3 colours 50/30/20 %, about one per 30x30 px), parallax 0.1 in whole px; a fifth of them blink at 1 Hz, hard steps, none under reduced motion */
+  function starTile(blink) {
+    return layer('stars' + blink, function () {
+      var cv: any = P.mk(512, 512), g = cv.getContext && cv.getContext('2d'), i, n = blink ? 40 : 170, r, sz;
+      cv.__neuStatic = true;
+      if (!g) return cv;
+      for (i = 0; i < n; i++) {
+        r = P.hash(i, blink, 14); sz = P.hash(i, blink, 15) < 0.15 ? 3 : 2;
+        g.fillStyle = r < 0.5 ? '#E8E4F4' : r < 0.8 ? '#8C86A8' : '#B892FF';
+        g.fillRect((P.hash(i, blink, 16) * (512 - sz)) | 0, (P.hash(i, blink, 17) * (512 - sz)) | 0, sz, sz);
+      }
+      return cv;
+    });
+  }
+  function stars(c, cx, a, hz, now) {
+    var h = Math.min(512, hz - a.y0), b, x, y0 = a.y0, phase = reducedNow() ? -1 : ((now / 500) | 0) & 1;
+    if (h <= 0) return;
+    for (b = 0; b < 2; b++) {
+      c.globalAlpha = b === 0 || phase < 0 ? 1 : phase === 1 ? 1 : 0.4;
+      for (x = -P.mod(Math.round(cx * 0.1), 512) + Math.floor(a.x0 / 512) * 512; x < a.x1; x += 512) c.drawImage(starTile(b), 0, 0, 512, h, x, y0, 512, h);
+    }
+    c.globalAlpha = 1;
+  }
   function backdrop(c, cx, cy, L, now, a) {
-    var hz = 15 * T - cy, k, x, w = 640, layers: any = [['far', '#1A1230', 150, 40, 1, 0.2, 0], ['near', '#0B0716', 170, 24, 3, 0.5, 1]], q, cv;
+    var hz = 15 * T - cy, k, x, w = 640, mx, my, layers: any = [['far', '#1A1230', 150, 40, 1, 0.2, 0], ['near', '#0B0716', 170, 24, 3, 0.5, 1]], q, cv;
     c.fillStyle = '#05030A'; c.fillRect(a.x0, a.y0, a.x1 - a.x0, a.y1 - a.y0);
     if (hz <= a.y0) return;
     for (k = 0; k < SKY.length; k++) { c.fillStyle = SKY[k]; c.fillRect(a.x0, Math.floor(a.y0 + k * (hz - a.y0) / SKY.length), a.x1 - a.x0, Math.ceil((hz - a.y0) / SKY.length) + 1); }
-    P.ell(c, 0, 0, (a.x1 - 120 - cx * 0.05) | 0, (Math.max(a.y0 + 40, hz - 150)) | 0, 9, 9, '#E8E0F4'); P.ell(c, 0, 0, (a.x1 - 116 - cx * 0.05) | 0, (Math.max(a.y0 + 40, hz - 150) - 2) | 0, 7, 7, '#1E1434');
-    for (k = 0; k < 14; k++) P.fr(c, ((P.hash(k, 0, 9) * 900 - cx * 0.02) % (a.x1 - a.x0)) + a.x0 | 0, (a.y0 + P.hash(k, 1, 9) * Math.max(10, hz - a.y0 - 60)) | 0, 1, 1, k & 1 ? '#B8A8D8' : '#6A5A8A');
+    mx = (a.x1 - 120 - cx * 0.05) | 0; my = (Math.max(a.y0 + 40, hz - 150)) | 0;
+    P.ell(c, 0, 0, mx, my, 9, 9, '#8E6BD6'); P.ell(c, 0, 0, mx, my, 8, 8, '#B892FF'); P.ell(c, 0, 0, mx + 4, my - 2, 7, 7, '#1A1430');
+    stars(c, cx, a, hz, now);
     for (q = 0; q < layers.length; q++) {
       cv = ridge(layers[q][0], layers[q][1], layers[q][2], layers[q][3], layers[q][4], layers[q][6]);
       x = -P.mod(cx * layers[q][5], w) + Math.floor(a.x0 / w) * w - w;
@@ -384,6 +421,8 @@
 
   /* ── the light map: Terraria's four sweeps over the view + a 4-tile margin ── */
   var AIR = 0.91, SOLID = 0.55, LEVELS = 6;
+  /* ramp steps 0-2 of ART-BIBLE §4 'dungeon' darkened toward ink: the unlit stone reads purple (L >= .045), never true black */
+  var DARK = [[11, 9, 21], [15, 12, 28], [20, 15, 36]], DARK_A = 247;
   function sun(L) {
     var x, y;
     if (sunTop && sunTop.id === L.id) return sunTop;
@@ -444,7 +483,7 @@
   function lightAt(m, x, y) { x = Math.max(0, Math.min(m.cols - 1, x)); y = Math.max(0, Math.min(m.rows - 1, y)); return m.L[y * m.cols + x]; }
   /* half-tile cells, six steps, unlit is black: one ImageData pixel per cell, scaled x8 with no smoothing */
   function shade(c, L, cx, cy, a) {
-    var m = light(L, cx, cy, a.x1 - a.x0, a.y1 - a.y0), W2 = m.cols * 2, H2 = m.rows * 2, img, d, x, y, v, tx, ty, ox, oy, q, rk, cb = L.chamber && L.chamberHidden && L.chamberHidden() ? L.chamber : null;
+    var i4, tn, sealed, m = light(L, cx, cy, a.x1 - a.x0, a.y1 - a.y0), W2 = m.cols * 2, H2 = m.rows * 2, img, d, x, y, v, tx, ty, ox, oy, q, rk, cb = L.chamber && L.chamberHidden && L.chamberHidden() ? L.chamber : null;
     if (!lc || lc.width !== W2 || lc.height !== H2) { lc = P.mk(W2, H2); lg = lc.getContext && lc.getContext('2d'); limg = null; }
     if (!lg || !lg.createImageData) return;
     /* DGN-02: one ImageData per buffer size, not one per frame; every alpha is rewritten below and RGB stays 0 */
@@ -462,8 +501,15 @@
       if (rk === '#' || rk === '.' || isSpike(rk)) q = Math.max(q, rk === '#' ? 2 : isSpike(rk) ? 4 : 1);
       /* DGN-02: the top half of every tile a foot can stand on (brick or shelf, open above) never drops below step 3 */
       if ((rk === '#' || rk === '=') && !(y & 1) && ((L.grid[m.ty0 + ty - 1] || '').charAt(m.tx0 + tx) === '.' || (L.grid[m.ty0 + ty - 1] || '').charAt(m.tx0 + tx) === ' ')) q = Math.max(q, 3);
-      if (cb && m.tx0 + tx >= cb.x + 2 && m.tx0 + tx < cb.x + cb.w && m.ty0 + ty >= cb.y && m.ty0 + ty < cb.y + cb.h - 2) q = 0;   /* a sealed chamber's air is black; its two floor rows stay lit, so the corridor floor runs on unbroken past the door */
-      d[(y * W2 + x) * 4 + 3] = Math.round((LEVELS - 1 - q) / (LEVELS - 1) * 255);
+      sealed = !!cb && m.tx0 + tx >= cb.x + 2 && m.tx0 + tx < cb.x + cb.w && m.ty0 + ty >= cb.y && m.ty0 + ty < cb.y + cb.h - 2;   /* a sealed chamber's air is black; its two floor rows stay lit, so the corridor floor runs on unbroken past the door */
+      if (sealed) q = 0;
+      i4 = (y * W2 + x) * 4;
+      if (sealed) { d[i4] = d[i4 + 1] = d[i4 + 2] = 0; d[i4 + 3] = 255; continue; }
+      /* the dark is stone, not ink: a running bond of 16x8 bricks (world-anchored) picks one of three stepped purples, and the deepest step lets ~10 % of the wall art through */
+      tn = DARK[(P.hash((((m.tx0 * 2 + x) + (((m.ty0 * 2 + y) & 1))) >> 1), m.ty0 * 2 + y, 61) * 3) | 0];
+      v = (LEVELS - 1 - q) / (LEVELS - 1);   /* the tint fades with the light, so a half-lit wall dims toward violet without being lifted */
+      d[i4] = Math.round(tn[0] * v); d[i4 + 1] = Math.round(tn[1] * v); d[i4 + 2] = Math.round(tn[2] * v);
+      d[i4 + 3] = Math.round(v * DARK_A);
     }
     lg.putImageData(img, 0, 0);
     if (c.__pixi && NEU.gfx) {
@@ -477,7 +523,63 @@
       c.__pixi.addChild(sp);
     }
   }
-  function foreground(c, cx, cy, L, now, a) { shade(c, L, cx, cy, a); }
+  /* ── warm light on top of the dark: 4-band torch pools, rising embers, lilac rune crumbs ── */
+  var BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], POOL_R = 44, POOL_A = [0, 0.05, 0.09, 0.14, 0.20];   /* alpha by band, outer to core */
+  /* r/4 steps with a 1 px 4x4 Bayer edge between bands, one cached canvas drawn additively (ART-BIBLE §2) */
+  function poolCanvas() {
+    return layer('pool', function () {
+      var D = POOL_R * 2 + 1, cv: any = P.mk(D, D), g = cv.getContext && cv.getContext('2d'), x, y, dd, e, b, k;
+      cv.__neuStatic = true;
+      if (!g) return cv;
+      for (y = 0; y < D; y++) for (x = 0; x < D; x++) {
+        dd = Math.sqrt((x - POOL_R) * (x - POOL_R) + (y - POOL_R) * (y - POOL_R));
+        e = dd + (BAYER[(y & 3) * 4 + (x & 3)] / 16 - 0.5) * 2.5;
+        for (b = 0, k = 1; k <= 4; k++) if (e <= POOL_R * k / 4) b++;
+        if (b) { g.fillStyle = 'rgba(255,158,74,' + POOL_A[b] + ')'; g.fillRect(x, y, 1, 1); }
+      }
+      return cv;
+    });
+  }
+  /* 2x4 runes, '1' = lit pixel; three shapes picked by position */
+  var RUNES = ['0110,1001,0110,0100'.split(','), '1010,0100,1010,0100'.split(','), '0100,1110,0100,0110'.split(',')];
+  function rune(c, x, y, n, on) {
+    var r = RUNES[n % 3], i, j;
+    for (i = 0; i < 4; i++) for (j = 0; j < 4; j++) if (r[i].charAt(j) === '1') P.fr(c, x + j, y + i, 1, 1, on ? '#B892FF' : '#6A4A9A');
+  }
+  function torches(c, cx, cy, L, now, a) {
+    var ds = L.decor, es = L.entities, i, j, d, e, sx, sy, n = 0, still = reducedNow(), t = still ? 0 : now, f, u, ph, ex, ey, cv = poolCanvas(), ems = [];
+    function src(x, y, id) {
+      if (x < a.x0 - POOL_R || x > a.x1 + POOL_R || y < a.y0 - POOL_R - 36 || y > a.y1 + POOL_R) return;
+      f = still ? 1 : (((t / 130 + id) | 0) % 3 === 0 ? 0.8 : 1);
+      c.globalCompositeOperation = 'lighter'; c.globalAlpha = f;
+      c.drawImage(cv, (x - POOL_R) | 0, (y - POOL_R) | 0);
+      c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
+      ems.push(x, y, id);
+    }
+    for (i = 0; i < ds.length; i++) { d = ds[i]; if (d.k === 'L') src(d.x * T - cx + 8, d.y * T - cy + 18, d.x * 7 + d.y); }
+    if (es && NEU.save && NEU.save.flagged) for (i = 0; i < es.length; i++) {
+      e = es[i];
+      if (e.t === 'brazier' && !e.dead && NEU.save.flagged('dgn_lit_' + e.n)) src(e.x * T - cx + 8, e.y * T - cy + 8, e.n);
+    }
+    /* embers: three motes per source rise 30 px in 1.8 s, stepping left/right and cooling from gold to red; frozen in place under reduced motion */
+    for (i = 0; i < ems.length; i += 3) for (j = 0; j < 3; j++) {
+      ph = P.hash(ems[i + 2], j, 77);
+      u = still ? 0.2 + ph * 0.5 : P.mod(t / 1800 + ph, 1);
+      ex = ems[i] - 4 + ((ph * 9) | 0) + (((u * 6) | 0) & 1 ? 1 : -1); ey = ems[i + 1] - 6 - ((u * 30) | 0);
+      P.fr(c, ex, ey, 1 + (u < 0.3 ? 1 : 0), 1 + (u < 0.3 ? 1 : 0), u < 0.35 ? '#FFD070' : u < 0.7 ? '#FF9E4A' : '#B8501C');
+    }
+    /* a few lilac runes at the landmarks only (the bell niche, the shaft mouth) */
+    if (L.dress) for (i = 0; i < L.dress.length; i++) {
+      d = L.dress[i];
+      if (d.k !== 'bellfrm' && d.k !== 'pool') continue;
+      sx = d.x * T - cx + (d.k === 'bellfrm' ? 8 : 0); sy = d.y * T - cy;
+      if (sx < a.x0 - 120 || sx > a.x1 + 120 || sy < a.y0 - 80 || sy > a.y1 + 80) continue;
+      e = still ? 1 : (((now / 800 + i) | 0) % 5 !== 0);
+      if (d.k === 'bellfrm') { rune(c, sx - 64, sy + 12, 0, e); rune(c, sx - 64, sy + 40, 1, !e); rune(c, sx + 60, sy + 12, 2, e); rune(c, sx + 60, sy + 40, 0, !e); }
+      else { rune(c, sx - 3 * T + 4, sy - 22, 2, e); rune(c, sx + 2 * T + 8, sy - 22, 1, e); }
+    }
+  }
+  function foreground(c, cx, cy, L, now, a) { shade(c, L, cx, cy, a); torches(c, cx, cy, L, now, a); }
 
   /* ── HUD: the depth line top-left. Hearts, TP and the slots are the docked bar (tphud.js), one display each ─ */
   function hud(c, L, view, now, a) {
