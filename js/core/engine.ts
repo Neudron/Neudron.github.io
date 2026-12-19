@@ -2021,6 +2021,8 @@
     /* the night around the world: sky zones (home) draw it into the background, under the graded art and the light */
     var skyZ = !!(L && L.zone(room.tileset).sky), skyC = skyZ ? NEU.engineLook.acquirePixi(proot, 'Container') : null;
     var jp = PC(), wd = NEU.engineLook.acquirePixi(proot, 'Container');
+    var isWex = /^wex_/.test(room.tileset);
+    var wexFrame = isWex ? NEU.engineLook.acquirePixi(wd, 'Graphics') : null;
     /* the art layer takes the zone grade; weather, light and the prompt sit above it in wd, ungraded */
     var art = NEU.engineLook.acquirePixi(wd, 'Container');
     stepZoneFade(now);
@@ -2043,6 +2045,17 @@
     var layer = chunked ? null : layers[room.id];
     var worldW = chunked ? room.w * TILE : (layer ? layer.width : (room.grid[0] || '').length * TILE);
     var worldH = chunked ? room.h * TILE : (layer ? layer.height : room.grid.length * TILE);
+    var wexClip = isWex ? { x: -ox, y: -oy, w: worldW * S, h: worldH * S } : null;
+    if (wexFrame && wexClip) {
+      /* crisp stepped bevel + soft dark drop shadow anchoring floating wex_* dioramas into the starry sky */
+      var wr = (L && L.ramp ? L.ramp(room.tileset) : null) || ['#09090E', '#1B1B2B', '#34313B', '#4C4554'];
+      var rx = wexClip.x, ry = wexClip.y, rw = wexClip.w, rh = wexClip.h;
+      wexFrame.rect(rx - 4, ry - 2, rw + 8, rh + 10).fill({ color: 0x040308, alpha: 0.85 });
+      wexFrame.rect(rx - 4, ry - 4, rw + 8, rh + 8).fill(wr[0]);
+      wexFrame.rect(rx - 2, ry - 2, rw + 4, rh + 4).fill(wr[2]);
+      wexFrame.rect(rx + 2, ry + rh, rw, 2).fill(wr[1]);
+      wexFrame.rect(rx + rw, ry + 2, 2, rh).fill(wr[1]);
+    }
     if (skyZ) { skyOpts.now = now; L.sky(skyC, w, h, ox, oy, room.tileset, skyOpts); }
     else if (!L || !L.surroundPixi || !L.surroundPixi(art, room.tileset, -ox, -oy, worldW * S, worldH * S, w, h, S)) {
       var sg = PC(art); sg.fillStyle = '#050507'; sg.fillRect(0, 0, w, h);
@@ -2152,7 +2165,7 @@
     if (L) {
       var lt = lightsFor(now, camSX, camSY, v, drawPX, drawPY);
       L.weatherDrawPixi(wd, camSX, camSY, S, w, h);
-      L.drawLightPixi(wd, w, h, lt.ambient, lt.night, lt.list, camSX, camSY, S);
+      L.drawLightPixi(wd, w, h, lt.ambient, lt.night, lt.list, camSX, camSY, S, wexClip);
     }
 
     /* the interact prompt, above the light so it is always readable */

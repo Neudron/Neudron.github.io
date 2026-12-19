@@ -155,7 +155,7 @@
                    ramp: ['#080A0D', '#142027', '#1E4142', '#2A5C4D', '#3B714F', '#4E8450'] },
     wex_city:    { floor: 'cobble', ambient: 0.78, night: '#04050C', weather: 'drizzle', warm: '#FFB45E', grade: G0, sky: true,
                    ramp: ['#09090C', '#1B1B24', '#2B2B3C', '#3C4354', '#505E6A', '#64797F'] },
-    wex_savanna: { floor: 'sand',   ambient: 0.50, night: '#24102A', weather: 'heat',    warm: '#FFE2A0', grade: G('#713921', 0.20, 0.15, 0.75, -0.03), sky: true,
+    wex_savanna: { floor: 'sand',   ambient: 0.64, night: '#24102A', weather: 'heat',    warm: '#FFE2A0', grade: G('#713921', 0.16, 0.12, 0.90, 0), sky: true,
                    ramp: ['#14060D', '#321018', '#521A18', '#713921', '#8E632C', '#AA9738'] },
     wex_lab:     { floor: 'metal',  ambient: 0.72, night: '#05060C', weather: 'steam',   warm: '#BFD3FF', grade: G0, sky: true,
                    ramp: ['#09090C', '#1A1B23', '#2A313B', '#3B4A52', '#4E6667', '#617B76'] }
@@ -2116,20 +2116,26 @@
     root.addChild(sprite);
   }
 
-  function drawLightPixi(root, w, h, ambient, night, lights, camX, camY, S) {
+  function drawLightPixi(root, w, h, ambient, night, lights, camX, camY, S, clip?) {
     if (ambient >= 0.999 && !lights.length) return;
     var g = lightCanvas(w, h);
     if (!g) return;
     var W = lcv.width, H = lcv.height;
+    var cx0 = 0, cy0 = 0, cx1 = W, cy1 = H;
+    if (clip) {
+      cx0 = Math.max(0, Math.round(clip.x / LQ)); cy0 = Math.max(0, Math.round(clip.y / LQ));
+      cx1 = Math.min(W, Math.round((clip.x + clip.w) / LQ)); cy1 = Math.min(H, Math.round((clip.y + clip.h) / LQ));
+    }
     var lk = lightKeyOf(w, h, ambient, night, lights, camX, camY, S);
+    var cacheKey = clip ? lk.key + '|c' + cx0 + ',' + cy0 + ',' + cx1 + ',' + cy1 : lk.key;
     var dirty = false;
-    if (lk.key !== lightKey) {
-      lightKey = lk.key;
+    if (cacheKey !== lightKey) {
+      lightKey = cacheKey;
       dirty = true;
       g.globalCompositeOperation = 'source-over';
       g.clearRect(0, 0, W, H);
       g.fillStyle = rgba(night, Math.max(0, Math.min(1, 1 - ambient)));
-      g.fillRect(0, 0, W, H);
+      if (cx1 > cx0 && cy1 > cy0) g.fillRect(cx0, cy0, cx1 - cx0, cy1 - cy0);
       g.globalCompositeOperation = 'destination-out';
       g.imageSmoothingEnabled = false;
       var i, L;
@@ -2146,10 +2152,17 @@
     var sp = acquirePixi(root, 'Sprite');
     sp.texture = tex;
     sp.scale.set(LQ, LQ);
+    var glowRoot = root;
+    if (clip && lights.length) {
+      glowRoot = acquirePixi(root, 'Container');
+      var gMask = acquirePixi(root, 'Graphics');
+      gMask.rect(Math.round(clip.x), Math.round(clip.y), Math.round(clip.w), Math.round(clip.h)).fill(0xFFFFFF);
+      glowRoot.mask = gMask;
+    }
     for (var li = 0; li < lights.length; li++) {
       var LL = lights[li];
       if (!LL.col || !LL.glow) continue;
-      glowBandPixi(root, Math.round(LL.x * lk.k) - lk.qx, Math.round(LL.y * lk.k) - lk.qy, LL.r * lk.k * 0.7, LL.col, LL.glow, li, lk.qx, lk.qy);
+      glowBandPixi(glowRoot, Math.round(LL.x * lk.k) - lk.qx, Math.round(LL.y * lk.k) - lk.qy, LL.r * lk.k * 0.7, LL.col, LL.glow, li, lk.qx, lk.qy);
     }
   }
 
