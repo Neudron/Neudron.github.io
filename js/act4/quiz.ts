@@ -58,9 +58,112 @@
   var elOpts = $('quizOpts');
   var elBar  = $('quizBar');
   var elSay  = $('quizSay');
+  var elTv   = $('quizTv');
+  var elStage = wrap.querySelector('.quiz__stage') as HTMLElement | null;
+  var elSet  = wrap.querySelector('.quiz__set') as HTMLElement | null;
+  var elPod  = wrap.querySelector('.quiz__pod') as HTMLElement | null;
+  var elBoard = $('quizBoard');
+  var elRound = $('quizRound');
+  var elTennaHost = $('quizTenna');
   var elEnd  = $('quizEnd');
   var beams  = wrap.querySelectorAll('.quiz__beam');
   function lights(on) { for (var k = 0; k < beams.length; k++) (beams[k] as any).hidden = !on; }
+
+  /* Deep-night stepped backdrop (#05040B → #120D2A) with subtle faint lilac
+     stage halo and sparse 2×2 stars, matching the rest of the game. */
+  var Q_BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  var Q_BANDS = [
+    { stop: 0.28, col: '#120D2A' },
+    { stop: 0.52, col: '#0C0920' },
+    { stop: 0.72, col: '#080614' },
+    { stop: 0.88, col: '#06050D' },
+    { stop: 1.00, col: '#05040B' }
+  ];
+  var Q_FALLBACK = 'radial-gradient(ellipse 62% 52% at 50% 42%, rgba(184,146,255,0.12) 0%, rgba(18,13,42,0.0) 70%), linear-gradient(180deg, #120D2A 0% 28%, #0C0920 28% 52%, #080614 52% 72%, #06050D 72% 88%, #05040B 88% 100%)';
+  var bgUrl = null;
+  function qHash(x, y, s) {
+    var h = (x * 374761393 + y * 668265263 + (s || 0) * 2147483647) | 0;
+    h = (h ^ (h >>> 13)) * 1274126177 | 0;
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  }
+  function paintNightBackdrop(w, h, withStageHalo, starStep) {
+    try {
+      var bc = document.createElement('canvas');
+      bc.width = w; bc.height = h;
+      var bg = bc.getContext('2d');
+      if (!bg) return null;
+      bg.imageSmoothingEnabled = false;
+      var y, x, bi, b, by, half = 4, d0, d1, t, colA, colB, thr;
+      for (y = 0; y < h; y++) {
+        bi = 0;
+        while (bi < Q_BANDS.length - 1 && y >= Math.floor(Q_BANDS[bi].stop * h)) bi++;
+        colA = Q_BANDS[bi].col; colB = null; t = 0;
+        for (b = 0; b < Q_BANDS.length - 1; b++) {
+          by = Math.floor(Q_BANDS[b].stop * h);
+          d0 = by - half; d1 = by + half;
+          if (y >= d0 && y < d1) {
+            colA = Q_BANDS[b].col; colB = Q_BANDS[b + 1].col;
+            t = (y - d0 + 0.5) / (half * 2);
+            break;
+          }
+        }
+        bg.fillStyle = colA; bg.fillRect(0, y, w, 1);
+        if (colB) {
+          bg.fillStyle = colB;
+          for (x = 0; x < w; x += 2) {
+            thr = (Q_BAYER[((x >> 1) & 3) + ((y & 3) << 2)] + 0.5) / 16;
+            if (thr < t) bg.fillRect(x, y, 2, 1);
+          }
+        }
+      }
+      /* restrained lilac studio spotlight halo behind the centered stage (smooth stepped ellipses, no grid dots) */
+      if (withStageHalo) {
+        var cx0 = w * 0.5, cy0 = h * 0.42, rx = w * 0.46, ry = h * 0.42;
+        for (y = 0; y < h; y += 2) {
+          for (x = 0; x < w; x += 2) {
+            var nx = (x + 1 - cx0) / rx, ny = (y + 1 - cy0) / ry;
+            var dist = Math.sqrt(nx * nx + ny * ny);
+            if (dist < 0.52) {
+              bg.fillStyle = '#20153C'; bg.fillRect(x, y, 2, 2);
+            } else if (dist < 0.80) {
+              bg.fillStyle = '#181031'; bg.fillRect(x, y, 2, 2);
+            } else if (dist < 1.02) {
+              bg.fillStyle = '#130D2B'; bg.fillRect(x, y, 2, 2);
+            }
+          }
+        }
+      }
+      /* sparse 2×2 star clusters (never noisy single-px dots) */
+      var sy, sx, bx, sby, p;
+      for (sy = 0; sy < h; sy += starStep) {
+        for (sx = 0; sx < w; sx += starStep) {
+          if (qHash(sx, sy, 13) > 0.58) continue;
+          bx = sx + 2 + ((qHash(sx, sy, 31) * (starStep - 6)) | 0);
+          sby = sy + 2 + ((qHash(sx, sy, 37) * (starStep - 6)) | 0);
+          if (bx + 2 > w || sby + 2 > h) continue;
+          p = qHash(sx, sy, 41);
+          bg.fillStyle = p < 0.55 ? '#8C86A8' : (p < 0.85 ? '#B892FF' : '#E8E4F4');
+          bg.fillRect(bx, sby, 2, 2);
+        }
+      }
+      return bc;
+    } catch (e) { return null; }
+  }
+  function styleBackdrop() {
+    if (bgUrl === null) {
+      bgUrl = '';
+      var bc = paintNightBackdrop(320, 180, true, 32);
+      try { if (bc && bc.toDataURL) bgUrl = bc.toDataURL('image/png') || ''; } catch (e) { bgUrl = ''; }
+    }
+    if (elTv) {
+      elTv.style.backgroundColor = '#05040B';
+      elTv.style.backgroundImage = bgUrl ? 'url("' + bgUrl + '")' : Q_FALLBACK;
+      elTv.style.backgroundSize = '100% 100%';
+      elTv.style.backgroundRepeat = 'no-repeat';
+      elTv.style.imageRendering = 'pixelated';
+    }
+    if (elStage) elStage.style.background = 'transparent';
+  }
 
   var reduced = (window.NEU && window.NEU.motion) ? window.NEU.motion.reduced() : matchMedia('(prefers-reduced-motion: reduce)').matches;
   /* NEU.motion (motion.js) is the one source; it can change live. */
@@ -502,6 +605,7 @@
   function open() {
     if (open_) return;
     open_ = true;
+    styleBackdrop();
     /* Frames load on first open, not at init, so a player who never
        opens the quiz does not fetch the intro. Once per page. */
     if (!introPre) {
@@ -588,11 +692,22 @@
     introF++;
     later(introTick, 1000 / INTRO_FPS);
   }
+  function setIntroStageChrome(active) {
+    if (cv) cv.style.background = active ? 'transparent' : '';
+    if (elSet) {
+      elSet.style.backgroundImage = active ? 'none' : '';
+      elSet.style.backgroundColor = active ? 'transparent' : '';
+    }
+    if (elPod) elPod.style.visibility = active ? 'hidden' : '';
+    if (elBoard) elBoard.style.visibility = active ? 'hidden' : '';
+    if (elRound) elRound.style.visibility = active ? 'hidden' : '';
+    if (elTennaHost) elTennaHost.style.visibility = active ? 'hidden' : '';
+  }
   function introDraw(f) {
     if (!cx || !NEU.sheetDraw || !NEU.gfx) return false;
     var gfx = NEU.gfx, pixi = gfx.pixi, root = gfx.root('quiz');
     root.removeChildren().forEach(function (child) { child.destroy({ children: true, context: true }); });
-    root.addChild(new pixi.Graphics().rect(0, 0, cv.width, cv.height).fill('#000000'));
+    /* Leave the intro canvas transparent so #quizTv's single seamless deep-night backdrop shows behind the logo. */
     var ok = NEU.sheetDrawPixi ? NEU.sheetDrawPixi(root, 'fanIntro', cv.width / 2, cv.height / 2, { frame: f, scale: 2 / 3 }) : false;
     if (ok) {
       cx.setTransform(1, 0, 0, 1, 0, 0);
@@ -601,8 +716,9 @@
     return ok;
   }
   function playIntro() {
-    if (fast || reduced || !introSheet() || !cv) return afterIntro();
+    if (fast || reduced || !introSheet() || !cv) { setIntroStageChrome(false); return afterIntro(); }
     introOn = true; introF = 0; introTicks = 0;
+    setIntroStageChrome(true);
     cv.hidden = false;
     introTick();
   }
@@ -612,6 +728,7 @@
     introOn = false;
     stopTimers();
     if (cx) { cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, cv.width, cv.height); }
+    setIntroStageChrome(false);
     cv.hidden = true;
     if (NEU.gfx && NEU.gfx.mounted === 'quiz') NEU.gfx.release('quiz');
     afterIntro();
@@ -635,6 +752,7 @@
     ended = false; leaving = false; state = 'idle';
     dbgLog('quiz','phase idle i='+i);
     introOn = false;
+    setIntroStageChrome(false);
     if (cv) cv.hidden = true;
     stopTimers();
     stopPhase();

@@ -203,7 +203,7 @@
 
   /* ── g_hall: Tenna's TV-World Backstage (Refs 01–08) ────────────── */
   var PL = ['#130918', '#1F1027', '#2C1735', '#3D2148', '#543062'];   /* dark plum 90s carpet */
-  var CR = ['#460B18', '#781326', '#B01E34', '#D82C42', '#F25E6C'];   /* cherry-red runner */
+  var CR = ['#330A14', '#571224', '#7B1A32', '#96233F', '#963B51'];   /* muted burgundy-plum runner */
   var DP = ['#090B14', '#121524', '#1B1F34', '#262C46', '#353D5E'];   /* diagonal stage planks */
   var SG = ['#171E1C', '#25302D', '#34433E', '#455751', '#5B6F67'];   /* abandoned sage tiles */
   var VG = ['#162A1E', '#254732', '#3F744E', '#6CB278', '#A8DC9E'];   /* phosphor glitch void */
@@ -658,53 +658,51 @@
           R(fx0(4), Y + 5, 2, 1, '#6E4678'); R(fx0(10), Y + 11, 2, 1, '#7A4A6A');
         }
         /* mPick 6..9: calm plain plum carpet tiles! */
-        /* Crisp bright rose-crimson scalloped sawtooth molding along corridor south edge (y=19, Ref #2!) */
+        /* Muted rose-burgundy scalloped sawtooth molding along corridor south edge (y=19, Ref #2!) */
         if (y === 19 && at(room, x, y + 1) === '#') {
-          R(X, Y + 6, T, 1, '#E06480');
-          R(X, Y + 7, T, 2, '#B83854');
-          R(X, Y + 9, T, 1, '#6E182C');
-          R(X, Y + 10, T, 5, '#2A0B16');
+          R(X, Y + 6, T, 1, '#A8425E');
+          R(X, Y + 7, T, 2, '#882744');
+          R(X, Y + 9, T, 1, '#521428');
+          R(X, Y + 10, T, 5, '#220914');
           for (var sx = 0; sx < T; sx += 8) {
-            R(X + sx + 1, Y + 10, 6, 1, '#C23652');
-            R(X + sx + 2, Y + 11, 4, 1, '#98223C');
-            R(X + sx + 3, Y + 12, 2, 2, '#6E142A');
-            R(X + sx + 3, Y + 10, 2, 1, '#E66E88');
+            R(X + sx + 1, Y + 10, 6, 1, '#8E2844');
+            R(X + sx + 2, Y + 11, 4, 1, '#6E1C34');
+            R(X + sx + 3, Y + 12, 2, 2, '#4E1124');
+            R(X + sx + 3, Y + 10, 2, 1, '#B44C68');
           }
           R(X, Y + 15, T, 1, '#12050B');
         }
       } else if (ch === ',') {
-        /* Bold lush cherry-red broadcast carpet runner with crimson star-and-scroll damask (Ref #2!) */
-        R(X, Y, T, T, '#B41D34');
+        /* Plush muted burgundy-plum broadcast carpet runner with damask weave (pulled ~22% toward dusk/violet) */
+        R(X, Y, T, T, '#7D1932');
         /* Subtle darkened foot-traffic sheen down center row (y=16), interrupted by scuffs */
-        if (y === 16) R(X, Y + 3, T, 10, '#A4192E');
-        /* Intricate repeating star-and-scroll crimson damask weave */
+        if (y === 16) R(X, Y + 3, T, 10, '#6F162C');
+        /* Intricate repeating star-and-scroll damask weave */
         if ((x & 1) === 0) {
-          R(X + 6, Y + 6, 4, 2, '#CC263E'); R(X + 7, Y + 5, 2, 4, '#CC263E');
-          R(X + 2, Y + 3, 3, 1, '#9E162C'); R(X + 11, Y + 11, 3, 1, '#9E162C');
-          R(X + 3, Y + 11, 2, 2, '#9E162C'); R(X + 11, Y + 3, 2, 2, '#9E162C');
+          R(X + 6, Y + 6, 4, 2, '#8B1F3B'); R(X + 7, Y + 5, 2, 4, '#8B1F3B');
+          R(X + 2, Y + 3, 3, 1, '#6A1327'); R(X + 11, Y + 11, 3, 1, '#6A1327');
+          R(X + 3, Y + 11, 2, 2, '#6A1327'); R(X + 11, Y + 3, 2, 2, '#6A1327');
         } else {
-          R(X + 3, Y + 4, 3, 1, '#CC263E'); R(X + 10, Y + 10, 3, 1, '#CC263E');
-          R(X + 6, Y + 7, 4, 1, '#9E162C'); R(X + 7, Y + 6, 2, 3, '#9E162C');
-          R(X + 2, Y + 11, 2, 1, '#CC263E'); R(X + 12, Y + 4, 2, 1, '#CC263E');
+          R(X + 3, Y + 4, 3, 1, '#8B1F3B'); R(X + 10, Y + 10, 3, 1, '#8B1F3B');
+          R(X + 6, Y + 7, 4, 1, '#6A1327'); R(X + 7, Y + 6, 2, 3, '#6A1327');
+          R(X + 2, Y + 11, 2, 1, '#8B1F3B'); R(X + 12, Y + 4, 2, 1, '#8B1F3B');
         }
         /* Plush top highlight border & deep velvet bottom edge */
         if (at(room, x, y - 1) !== ',') {
           R(X, Y, T, 2, CR[4]);
-          R(X, Y + 2, T, 1, '#DF384D');
+          R(X, Y + 2, T, 1, '#922842');
         }
         if (at(room, x, y + 1) !== ',') {
-          R(X, Y + 12, T, 2, '#8F162A');
+          R(X, Y + 12, T, 2, '#611325');
           R(X, Y + 14, T, 2, CR[0]);
         }
-        /* Crisp golden knotted carpet fringe tassels at Green Room (x=14) & Rank T (x=52) ends */
-        if (x === 14 || x === 52) {
-          var isW = x === 14;
-          var ex = isW ? X : X + 13;
-          R(ex, Y, 3, T, '#6E1424');
-          R(isW ? X + 3 : X + 12, Y, 1, T, '#E2B64A');
+        /* Muted antique-brass carpet fringe tassels at Rank T (x=52) end (x=14 meets the doorway sill below) */
+        if (x === 52) {
+          R(X + 13, Y, 3, T, '#52101F');
+          R(X + 12, Y, 1, T, '#C49A42');
           for (var fy2 = 0; fy2 < T; fy2 += 3) {
-            R(isW ? X : X + 14, Y + fy2, 2, 2, '#E2B64A');
-            R(isW ? X : X + 15, Y + fy2, 1, 1, '#F6DF86');
+            R(X + 14, Y + fy2, 2, 2, '#C49A42');
+            R(X + 15, Y + fy2, 1, 1, '#DFC46C');
           }
         }
       } else if (bayFloorKind(x, y)) {
@@ -788,7 +786,7 @@
           }
         }
       } else if (ch === 'g') {
-        /* Green Room night-dimmed pastels: apricot #C89068 & mint #86B888 crossed by sweeping mint shafts (item #32!) */
+        /* Green Room dusk-violet-muted tiles: warm dusk apricot & muted sage crossed by soft mint shafts */
         for (py = 0; py < T; py += 8) for (px = 0; px < T; px += 8) {
           var wx = X + px, wy = Y + py;
           var odd = ((wx >> 3) + (wy >> 3)) & 1;
@@ -797,14 +795,14 @@
           var coreBeam = (diag >= 20 && diag < 48) || (diag >= 90 && diag < 108);
           var col;
           if (inBeam) {
-            col = odd ? (coreBeam ? '#96CC98' : '#86B888') : (coreBeam ? '#DEF6C8' : '#C6E4B0');
+            col = odd ? (coreBeam ? '#547058' : '#49624E') : (coreBeam ? '#6E806A' : '#617360');
           } else {
-            col = odd ? '#C89068' : '#DFB28C';
+            col = odd ? '#68493E' : '#795A4E';
           }
           R(wx, wy, 8, 8, col);
-          R(wx, wy, 8, 1, inBeam ? (odd ? '#B2E4B4' : '#F2FFE0') : (odd ? '#D8A27A' : '#EEC6A2'));
-          R(wx + 7, wy, 1, 8, inBeam ? '#649268' : '#96684C');
-          R(wx, wy + 7, 8, 1, inBeam ? '#649268' : '#96684C');
+          R(wx, wy, 8, 1, inBeam ? (odd ? '#66846A' : '#80927C') : (odd ? '#7A584C' : '#8C6C5E'));
+          R(wx + 7, wy, 1, 8, inBeam ? '#33483A' : '#47322C');
+          R(wx, wy + 7, 8, 1, inBeam ? '#33483A' : '#47322C');
         }
       } else if (ch === 'p') {
         /* Dark Diagonal-Planked Soundstage Floor (Rank T Sanctum & throats) */
@@ -907,35 +905,83 @@
     }
 
     /* 1b. Continuous Room-Space Floor Storytelling Features (Refs #3, #5, #6, #7, #8) */
+    /* (0) Stepped dusk-violet stone & antique-brass doorway threshold sill bridging x=13 (checker) and x=14 (carpet corridor) */
+    var thX = 14 * T - 6;
+    var thTop = 12 * T;
+    var thBot = 20 * T;
+    /* Soft transition wear/shadow on both sides so the room steps down into the corridor */
+    g.globalAlpha = 0.16; R(thX - 5, thTop, 5, thBot - thTop, '#090912');
+    g.globalAlpha = 0.34; R(thX - 2, thTop, 2, thBot - thTop, '#090912');
+    g.globalAlpha = 0.32; R(thX + 12, thTop, 2, thBot - thTop, '#090912');
+    g.globalAlpha = 0.14; R(thX + 14, thTop, 4, thBot - thTop, '#090912');
+    g.globalAlpha = 1;
+    /* Stone sill body, stepped bevel & mortar joints */
+    R(thX, thTop, 12, thBot - thTop, '#211834');
+    R(thX + 1, thTop, 10, thBot - thTop, '#2E243E');
+    R(thX + 1, thTop, 2, thBot - thTop, '#463858');
+    R(thX + 10, thTop, 1, thBot - thTop, '#161022');
+    R(thX, thTop, 1, thBot - thTop, '#0E0A16');
+    R(thX + 11, thTop, 1, thBot - thTop, '#0E0A16');
+    for (var jy = thTop + 16; jy < thBot; jy += 16) {
+      R(thX + 1, jy, 10, 1, '#161022');
+      R(thX + 1, jy + 1, 9, 1, '#3D3050');
+    }
+    /* Stepped end-cap piers anchoring north (y=12) and south (y=19) walls */
+    R(thX - 1, thTop, 14, 6, '#1A1424'); R(thX, thTop + 1, 12, 4, '#362A48'); R(thX + 1, thTop + 1, 10, 1, '#544468');
+    R(thX - 1, thBot - 10, 14, 10, '#1A1424'); R(thX, thBot - 9, 12, 8, '#322642'); R(thX + 1, thBot - 9, 10, 1, '#504062');
+    /* Inset tarnished antique-brass threshold strip + rivets */
+    R(thX + 4, thTop + 6, 4, thBot - thTop - 16, '#5A4222');
+    R(thX + 5, thTop + 6, 2, thBot - thTop - 16, '#9A7638');
+    R(thX + 5, thTop + 6, 1, thBot - thTop - 16, '#C8A458');
+    for (var rvy = thTop + 10; rvy < thBot - 12; rvy += 12) {
+      R(thX + 5, rvy, 1, 1, '#DFC46C');
+      R(thX + 6, rvy + 1, 1, 1, '#4E381B');
+    }
+    /* Carpet runner threshold border (y=15..17): stepped velvet & brass frame tying the runner to the sill */
+    var rtY = 15 * T, rtH = 3 * T;
+    R(thX + 9, rtY - 1, 10, rtH + 2, '#1A0C18');
+    R(thX + 9, rtY, 9, rtH, '#52101F');
+    R(thX + 10, rtY, 2, rtH, '#C49A42');
+    R(thX + 10, rtY, 1, rtH, '#DFC46C');
+    R(thX + 12, rtY + 1, 5, rtH - 2, '#7B1A32');
+    R(thX + 16, rtY, 1, rtH, '#9A7638');
+    R(thX + 17, rtY, 2, rtH, '#C49A42');
+    for (var rfr = rtY + 1; rfr < rtY + rtH - 1; rfr += 3) {
+      R(thX + 19, rfr, 2, 2, '#B08A38');
+      R(thX + 20, rfr, 1, 1, '#DFC46C');
+    }
+    R(thX + 10, rtY, 9, 2, '#963B51');
+    R(thX + 10, rtY + rtH - 2, 9, 2, '#330A14');
+
     /* (i) Stepped Octagonal crimson-and-gold Tenna Star Broadcast Mat (MAT_ROWS) w/ gold fringe + 1 kicked tassel (item #32!) */
     var pmx = 7 * T + 8, pmy = 14 * T + 11;
     for (var mri = 0; mri < MAT_ROWS.length; mri++) {
       var mdy = MAT_ROWS[mri][0], mhw = MAT_ROWS[mri][1];
-      R(pmx - mhw - 1, pmy + mdy, (mhw + 1) * 2, 1, '#5E1020');
-      R(pmx - mhw, pmy + mdy, mhw * 2, 1, (mri === 0 || mri === MAT_ROWS.length - 1) ? '#E2B64A' : '#B01E34');
+      R(pmx - mhw - 1, pmy + mdy, (mhw + 1) * 2, 1, '#420E1C');
+      R(pmx - mhw, pmy + mdy, mhw * 2, 1, (mri === 0 || mri === MAT_ROWS.length - 1) ? '#C49A42' : '#7B1A32');
       if (mri > 0 && mri < MAT_ROWS.length - 1) {
-        R(pmx - mhw, pmy + mdy, 2, 1, '#E2B64A');
-        R(pmx + mhw - 2, pmy + mdy, 2, 1, '#E2B64A');
+        R(pmx - mhw, pmy + mdy, 2, 1, '#C49A42');
+        R(pmx + mhw - 2, pmy + mdy, 2, 1, '#C49A42');
       }
       /* Gold fringe tassels every 3px along outer left/right edges */
       if (mri > 1 && mri < MAT_ROWS.length - 2 && (mri % 3 === 0)) {
-        R(pmx - mhw - 3, pmy + mdy, 2, 1, '#E2B64A');
+        R(pmx - mhw - 3, pmy + mdy, 2, 1, '#C49A42');
         if (mri === 15) {
           /* One tassel kicked askew! */
-          R(pmx + mhw + 2, pmy + mdy + 1, 3, 1, '#F6DF86');
-          R(pmx + mhw + 4, pmy + mdy + 2, 2, 1, '#E2B64A');
+          R(pmx + mhw + 2, pmy + mdy + 1, 3, 1, '#DFC46C');
+          R(pmx + mhw + 4, pmy + mdy + 2, 2, 1, '#C49A42');
         } else {
-          R(pmx + mhw + 1, pmy + mdy, 2, 1, '#E2B64A');
+          R(pmx + mhw + 1, pmy + mdy, 2, 1, '#C49A42');
         }
       }
     }
     for (var mfx = -9; mfx <= 9; mfx += 3) {
-      R(pmx + mfx, pmy - 13, 1, 2, '#E2B64A');
-      R(pmx + mfx, pmy + 12, 1, 2, '#E2B64A');
+      R(pmx + mfx, pmy - 13, 1, 2, '#C49A42');
+      R(pmx + mfx, pmy + 12, 1, 2, '#C49A42');
     }
-    R(pmx - 7, pmy - 1, 15, 2, '#E2B64A'); R(pmx - 1, pmy - 6, 3, 12, '#E2B64A');
-    R(pmx - 4, pmy - 3, 9, 6, '#F6DF86'); R(pmx - 2, pmy - 4, 5, 8, '#F6DF86');
-    R(pmx - 1, pmy - 1, 3, 2, '#B01E34');
+    R(pmx - 7, pmy - 1, 15, 2, '#C49A42'); R(pmx - 1, pmy - 6, 3, 12, '#C49A42');
+    R(pmx - 4, pmy - 3, 9, 6, '#DFC46C'); R(pmx - 2, pmy - 4, 5, 8, '#DFC46C');
+    R(pmx - 1, pmy - 1, 3, 2, '#7B1A32');
 
     /* (i-b) Corridor Red Runner Storytelling: Walk-of-Fame stars, dolly tracks, cue card, confetti & scuffs (item #28!) */
     /* Walk-of-Fame 7px gold star plaques with rank letters at each bay doorway */
@@ -948,31 +994,31 @@
     ];
     for (var wi = 0; wi < wof.length; wi++) {
       var wxW = wof[wi][0], wyW = wof[wi][1];
-      R(wxW - 4, wyW - 1, 9, 7, '#641020'); R(wxW - 3, wyW, 7, 5, '#E2B64A');
-      R(wxW - 1, wyW - 2, 3, 9, '#E2B64A'); R(wxW - 4, wyW + 2, 9, 1, '#F6DF86');
-      glyphWord(R, wof[wi][2], wxW, wyW, '#460B18', 1);
+      R(wxW - 4, wyW - 1, 9, 7, '#420E1C'); R(wxW - 3, wyW, 7, 5, '#C49A42');
+      R(wxW - 1, wyW - 2, 3, 9, '#C49A42'); R(wxW - 4, wyW + 2, 9, 1, '#DFC46C');
+      glyphWord(R, wof[wi][2], wxW, wyW, '#330A14', 1);
     }
     /* Two parallel darker 1px dolly tracks on y=15/17 starting from cameras (15,18) & (50,18) and fading out */
     for (var dt1 = 0; dt1 < 180; dt1 += 2) {
       if (dt1 > 110 && (dt1 & 2)) continue;
       if (dt1 > 150 && (dt1 % 6)) continue;
-      R(15 * T + 8 + dt1, 15 * T + 12, 2, 1, '#781222');
-      R(15 * T + 8 + dt1, 17 * T + 3, 2, 1, '#781222');
+      R(15 * T + 8 + dt1, 15 * T + 12, 2, 1, '#531020');
+      R(15 * T + 8 + dt1, 17 * T + 3, 2, 1, '#531020');
     }
     for (var dt2 = 0; dt2 < 170; dt2 += 2) {
       if (dt2 > 105 && (dt2 & 2)) continue;
       if (dt2 > 140 && (dt2 % 6)) continue;
-      R(50 * T + 6 - dt2, 15 * T + 12, 2, 1, '#781222');
-      R(50 * T + 6 - dt2, 17 * T + 3, 2, 1, '#781222');
+      R(50 * T + 6 - dt2, 15 * T + 12, 2, 1, '#531020');
+      R(50 * T + 6 - dt2, 17 * T + 3, 2, 1, '#531020');
     }
     /* Scuffed footprint trail breaking center sheen along y=16 */
     for (var rfp = 0; rfp < 24; rfp++) {
       var rfpx = 16 * T + 4 + rfp * 22 + ((hash(rfp, 1, 28) * 6) | 0);
       var rfpy = 16 * T + 5 + ((rfp & 1) ? 4 : 0);
-      R(rfpx, rfpy, 4, 2, '#7E1224'); R(rfpx + 1, rfpy, 2, 1, '#680E1E');
+      R(rfpx, rfpy, 4, 2, '#561022'); R(rfpx + 1, rfpy, 2, 1, '#450B17');
     }
     /* Dropped cue card near x=30 + confetti & paper streamer spill near Rank T end */
-    R(30 * T + 5, 16 * T + 10, 7, 5, '#580C1A'); R(30 * T + 4, 16 * T + 9, 7, 5, '#F2EAD6');
+    R(30 * T + 5, 16 * T + 10, 7, 5, '#3A0A14'); R(30 * T + 4, 16 * T + 9, 7, 5, '#D8CEBA');
     R(30 * T + 5, 16 * T + 10, 5, 1, '#C8283C'); R(30 * T + 5, 16 * T + 12, 4, 1, '#68606E');
     var conf: any[] = [
       [49 * T + 6, 15 * T + 8, '#F6DF86'], [50 * T + 3, 16 * T + 4, '#66E8F0'],
@@ -1533,7 +1579,7 @@
       g.globalAlpha = 1;
     }
     /* Host Podium warm spotlight in Green Room */
-    pool(R, g, 7 * T + 8, 15 * T, 52, 34, '#F6DF98', 0.075);
+    pool(R, g, 7 * T + 8, 15 * T, 52, 34, '#C8B698', 0.055);
     /* Humble stark pool in Stage B + warm recital glow in Stage A- */
     pool(R, g, 37 * T + 8, 6 * T + 4, 36, 26, '#E8E0C8', 0.065);
     pool(R, g, 37 * T + 8, 26 * T, 42, 30, '#F6B8C8', 0.075);
@@ -1548,8 +1594,8 @@
     /* 7. Lamps for prizefx baked shade cut-outs */
     c.lamps = [
       /* West Green Room & Abandoned Service Alcove */
-      { x: 7 * T + 8,  y: 15 * T + 8, r: 98, col: '#D8F0C4', glow: 0.20 },
-      { x: 11 * T + 8, y: 15 * T + 8, r: 76, col: '#B8E8B8', glow: 0.14 },
+      { x: 7 * T + 8,  y: 15 * T + 8, r: 98, col: '#9CB0A0', glow: 0.12 },
+      { x: 11 * T + 8, y: 15 * T + 8, r: 76, col: '#8AA496', glow: 0.09 },
       { x: 6 * T + 8,  y: 25 * T + 8, r: 78, col: '#9AB8A8', glow: 0.14 },
       /* Corridor CRT TV-Monitor Wall + Cherry-Red Runner */
       { x: 16 * T + 8, y: 15 * T + 8, r: 84, col: '#78E0EA', glow: 0.18 },

@@ -394,19 +394,223 @@
       if (hash(x * 3.1, y * 7.7) > 0.945) bloom(R, X + 3 + ((k * 563) | 0) % 9, Y + 6 + ((k * 211) | 0) % 5);
     }
     if (sky(0, -1) && !pathCell(x, y)) {                                              /* the hedge that edges the garden, facing the sky */
-      R(X, Y, T, 6, HEDGE); R(X, Y + 1, T, 1, HEDGE_HI);
-      for (i = 0; i < 3; i++) R(X + 1 + i * 5 + ((hash(x + i, y) * 3) | 0), Y + 2, 3, 2, HEDGE_HI);
-      for (i = 0; i < T; i += 3) if (hash(x * 16 + i, y + 5) > 0.3) R(X + i, Y, 3, 1, G4);   /* moonlit rim */
-      R(X, Y + 5, T, 1, G1); R(X, Y + 6, T, 2, INK); R(X, Y + 8, T, 1, INK2);
+      R(X, Y, T, 6, HEDGE);
+      for (i = 0; i < T; i += 8) {
+        var hh = hash(x * 7 + i, y * 13) > 0.45 ? 7 : 5;
+        R(X + i, Y, 8, hh, HEDGE);
+        R(X + i, Y + hh - 2, 8, 2, G1);
+        R(X + i, Y + hh, 8, 2, INK);
+        if (hash(x * 5 + i, y * 3) > 0.35) R(X + i + 2, Y + 1, 4, 2, HEDGE_HI);
+      }
+      R(X, Y + 7, T, 2, INK2);
     }
-    if (sky(0, 1)) { R(X, Y + T - 3, T, 1, G3); R(X, Y + T - 2, T, 1, G2); R(X, Y + T - 1, T, 1, G1); }   /* the terrace lip */
-    if (sky(-1, 0)) { R(X, Y, 1, T, G1); R(X + 1, Y, 1, T, G2); }
-    if (sky(1, 0)) { R(X + T - 1, Y, 1, T, G1); R(X + T - 2, Y, 1, T, G2); }
+    if (sky(0, 1)) {                                                                   /* stepped opaque stone/moss terrace lip (4px slabs) */
+      for (i = 0; i < T; i += 4) {
+        var lk = hash(x * 4 + (i >> 2), y * 11 + 3), lh = lk > 0.58 ? 4 : 2;
+        if (lk > 0.68) {
+          R(X + i, Y + T - lh, 4, lh, GRASS);
+          if (lh >= 4) R(X + i, Y + T - lh, 4, 2, GRASS_HI);
+        } else {
+          R(X + i, Y + T - lh, 4, lh, lk > 0.38 ? G3 : G2);
+          if (lh >= 4) R(X + i, Y + T - 2, 4, 2, G1);
+        }
+      }
+    }
+    if (sky(-1, 0)) {                                                                  /* stepped opaque west stone/moss edge (4px courses) */
+      for (i = 0; i < T; i += 4) {
+        var wk = hash(x * 13 + 1, y * 4 + (i >> 2)), ww = wk > 0.55 ? 4 : 2;
+        if (pathCell(x, y)) {
+          R(X, Y + i, ww, 4, wk > 0.45 ? G3 : G2);
+          if (wk > 0.72) R(X, Y + i, 2, 2, GRASS);
+        } else {
+          R(X, Y + i, ww, 4, wk > 0.72 ? GRASS : wk > 0.35 ? G2 : G1);
+        }
+      }
+    }
+    if (sky(1, 0)) {                                                                   /* stepped opaque east stone/moss edge (4px courses) */
+      for (i = 0; i < T; i += 4) {
+        var ek = hash(x * 13 + 5, y * 4 + (i >> 2)), ew = ek > 0.55 ? 4 : 2;
+        if (pathCell(x, y)) {
+          R(X + T - ew, Y + i, ew, 4, ek > 0.45 ? G3 : G2);
+          if (ek > 0.72) R(X + T - 2, Y + i, 2, 2, GRASS);
+        } else {
+          R(X + T - ew, Y + i, ew, 4, ek > 0.72 ? GRASS : ek > 0.35 ? G2 : G1);
+        }
+      }
+    }
+  }
+  /* stepped organic floating-island cliff undersides, ragged hedge crests, path corbels, and corner chamfers
+     painted strictly onto non-walkable 'sky' cells adjacent to 'ground' (never touches 'ground' or 'room'). */
+  function skyFringeCell(R, map, solid, x, y, W, H) {
+    var X = x * T, Y = y * T, i, wx, wy, h, w, k, k2;
+    var isG = function (dx, dy) {
+      var nx = x + dx, ny = y + dy;
+      return nx >= 0 && nx < W && ny >= 0 && ny < H && nightCell(map, solid, nx, ny) === 'ground';
+    };
+    var isP = function (dx, dy) { return isG(dx, dy) && pathCell(x + dx, y + dy); };
+    var isHedge = function (dx, dy) {
+      var c = map[y + dy] && map[y + dy].charAt(x + dx);
+      return isG(dx, dy) && c !== '#' && solid.indexOf(c) >= 0;
+    };
+    var hasN = isG(0, -1), hasS = isG(0, 1), hasW = isG(1, 0), hasE = isG(-1, 0);
+    if (!hasN && !hasS && !hasW && !hasE && !isG(1, 1) && !isG(-1, 1) && !isG(1, -1) && !isG(-1, -1)) return;
+
+    /* 1. south cliff underside: ground sits directly ABOVE this sky cell (broad 4px sculpted crags) */
+    if (hasN) {
+      var nearPathS = isP(-1, 0) || isP(1, 0);
+      for (i = 0; i < T; i += 4) {
+        wx = X + i;
+        k = hash((wx >> 2), y * 13 + 7);
+        k2 = hash((wx >> 3) + 3, y * 17);
+        h = Math.round((7.5 + Math.sin(wx * 0.11) * 3.0 + Math.sin(wx * 0.23 + 1.1) * 1.4 + k * 2.2) / 2) * 2;
+        if (nearPathS && ((isP(-1, 0) && i < 8) || (isP(1, 0) && i >= 8))) h = Math.max(h, 12);
+        if (h < 4) h = 4;
+        if (h > 14) h = 14;
+        /* dark slate cliff body + 2px deep underside shadow */
+        R(wx, Y, 4, h, G1);
+        R(wx, Y + h - 2, 4, 2, G0);
+        /* broad upper rock strata & recessed crevices (all >= 4x2 clusters) */
+        if (k > 0.34 && h >= 6) R(wx, Y, 4, 4, G2);
+        if (k > 0.58 && h >= 10) R(wx, Y + 4, 4, 4, G2);
+        if (k < 0.26 && h >= 8) R(wx, Y + 4, 4, 2, G0);
+        /* cohesive overhanging moss drapes or stone coping slabs */
+        if (!isP(0, -1) && k2 > 0.44) {
+          var mh = k > 0.55 ? 4 : 2;
+          R(wx, Y, 4, mh, GRASS);
+          if (k > 0.38 && mh >= 4) R(wx, Y, 4, 2, GRASS_HI);
+        } else if (k > 0.5) {
+          R(wx, Y, 4, 2, G3);
+        }
+      }
+    }
+
+    /* 2. north rim crest: ground sits directly BELOW this sky cell (broad 4px rounded mounds/slabs) */
+    if (hasS) {
+      var kindS = areaAt(x, y + 1)[4];
+      var hedgeBelow = isHedge(0, 1);
+      var lawnBelow = !isP(0, 1) && kindS !== 'honey' && kindS !== 'checker' && kindS !== 'concrete';
+      for (i = 0; i < T; i += 4) {
+        wx = X + i;
+        k = hash((wx >> 2) + 5, y * 11 + 2);
+        if (hedgeBelow) {
+          h = Math.round((5.0 + Math.sin(wx * 0.17) * 1.8 + k * 2.2) / 2) * 2;
+        } else if (lawnBelow) {
+          h = Math.round((3.4 + Math.sin(wx * 0.15 + 0.8) * 1.4 + k * 2.0) / 2) * 2;
+        } else {
+          h = Math.round((2.8 + Math.sin(wx * 0.16 + 2.0) * 1.2 + k * 1.8) / 2) * 2;
+        }
+        if (h < 2) h = 2;
+        if (h > 8) h = 8;
+        if (hedgeBelow || lawnBelow) {
+          R(wx, Y + T - h, 4, h, HEDGE);
+          if (h >= 4 && k > 0.35) R(wx, Y + T - h + 2, 4, 2, HEDGE_HI);
+          R(wx, Y + T - h, 4, 2, k > 0.62 ? GRASS_HI : HEDGE_HI);
+        } else {
+          /* terrace / flagstone edge: low stepped stone coping + moss cushions */
+          if (k > 0.62) {
+            var th = Math.min(h + 2, 6);
+            R(wx, Y + T - th, 4, th, GRASS);
+            R(wx, Y + T - th, 4, 2, GRASS_HI);
+          } else {
+            R(wx, Y + T - h, 4, h, G2);
+            if (k > 0.4) R(wx, Y + T - h, 4, 2, G3);
+          }
+        }
+      }
+    }
+
+    /* 3. west outer rim / left path-bridge shoulder: ground sits directly RIGHT of this sky cell */
+    if (hasW) {
+      var pathW = isP(1, 0);
+      for (i = 0; i < T; i += 4) {
+        wy = Y + i;
+        k = hash(x * 17 + 3, (wy >> 2));
+        if (pathW) {
+          w = k > 0.55 ? 6 : k > 0.25 ? 4 : 2;
+          if (hasN && i === 0) w = Math.max(w, 6);
+          if (isG(1, 1) && i === 12) w = Math.max(w, 6);
+          R(X + T - w, wy, w, 4, k > 0.42 ? G2 : G1);
+          if (k > 0.48 && w >= 4) R(X + T - w, wy, w, 2, G3);
+          if (k > 0.72 && w >= 4) R(X + T - w, wy + 2, 2, 2, GRASS);
+          else if (w >= 4 && i >= 4) R(X + T - w, wy + 2, w, 2, G1);
+        } else {
+          w = Math.round((3.4 + Math.sin(wy * 0.16 + 0.5) * 1.6 + k * 2.8) / 2) * 2;
+          if (w < 2) w = 2;
+          if (w > 8) w = 8;
+          R(X + T - w, wy, w, 4, G1);
+          R(X + T - w, wy, 2, 4, k > 0.55 ? G2 : G0);
+          if (w >= 4 && k > 0.42) R(X + T - 2, wy, 2, 4, G2);
+          if (k > 0.68 && w >= 4) R(X + T - w + 2, wy, 2, 4, GRASS);
+        }
+      }
+    }
+
+    /* 4. east outer rim / right path-bridge shoulder: ground sits directly LEFT of this sky cell */
+    if (hasE) {
+      var pathE = isP(-1, 0);
+      var nearLantern = (x === 6 && y === 8);
+      for (i = 0; i < T; i += 4) {
+        wy = Y + i;
+        k = hash(x * 17 + 9, (wy >> 2) + 4);
+        if (pathE) {
+          w = k > 0.55 ? 6 : k > 0.25 ? 4 : 2;
+          if (hasN && i === 0) w = Math.max(w, 6);
+          if (isG(-1, 1) && i === 12) w = Math.max(w, 6);
+          if (nearLantern && i >= 4 && i < 12) w = 2;     /* keep porch lantern globe crisp against the night sky */
+          R(X, wy, w, 4, k > 0.42 ? G2 : G1);
+          if (k > 0.48 && w >= 4) R(X, wy, w, 2, G3);
+          if (k > 0.72 && w >= 4) R(X + w - 2, wy + 2, 2, 2, GRASS);
+          else if (w >= 4 && i >= 4) R(X, wy + 2, w, 2, G1);
+        } else {
+          w = Math.round((3.4 + Math.sin(wy * 0.16 + 1.9) * 1.6 + k * 2.8) / 2) * 2;
+          if (w < 2) w = 2;
+          if (w > 8) w = 8;
+          R(X, wy, w, 4, G1);
+          R(X + w - 2, wy, 2, 4, k > 0.5 ? G3 : G2);
+          if (w >= 4 && k > 0.42) R(X, wy, 2, 4, G2);
+          if (k > 0.68 && w >= 4) R(X, wy, 2, 4, GRASS);
+        }
+      }
+    }
+
+    /* 5. outer convex corner chamfers (smooth diagonal rock & moss shoulders) */
+    if (!hasN && !hasW && isG(1, 1)) {                         /* NW corner */
+      R(X + T - 6, Y + T - 2, 6, 2, G2); R(X + T - 2, Y + T - 6, 2, 6, G2);
+      R(X + T - 4, Y + T - 4, 4, 4, GRASS);
+    }
+    if (!hasN && !hasE && isG(-1, 1)) {                        /* NE corner */
+      R(X, Y + T - 2, 6, 2, G2); R(X, Y + T - 6, 2, 6, G2);
+      R(X, Y + T - 4, 4, 4, GRASS);
+    }
+    if (!hasS && !hasW && isG(1, -1)) {                        /* SW corner */
+      R(X + T - 6, Y, 6, 4, G1); R(X + T - 4, Y + 4, 4, 2, G0);
+    }
+    if (!hasS && !hasE && isG(-1, -1)) {                       /* SE corner */
+      R(X, Y, 6, 4, G1); R(X, Y + 4, 4, 2, G0);
+    }
+    /* inner concave fillets where a stone path/bridge joins a cliff */
+    if (hasN && hasW && isP(1, 0)) {
+      R(X + T - 8, Y, 8, 6, G1); R(X + T - 6, Y, 6, 4, G2); R(X + T - 4, Y + 4, 4, 2, G0);
+      R(X + T - 4, Y, 4, 2, G3);
+    }
+    if (hasN && hasE && isP(-1, 0)) {
+      R(X, Y, 8, 6, G1); R(X, Y, 6, 4, G2); R(X, Y + 4, 4, 2, G0);
+      R(X, Y, 4, 2, G3);
+    }
   }
   function nightOutside(R, W, H, map) {
-    var g = R.g, solid = homeSolid(), bed: any = AREA[0], bx = (bed[2] + 1) * T, by = bed[3] * T + T / 2, x, y, i;
+    var g = R.g, solid = homeSolid(), bed: any = AREA[0], bx = (bed[2] + 1) * T, by = bed[3] * T + T / 2, x, y;
     g.clearRect(bx, 0, W * T - bx, H * T);
     g.clearRect(0, by, bx, H * T - by);
+    /* sculpted floating-island fringe on non-walkable sky cells adjacent to ground */
+    for (y = 0; y < H; y++) for (x = 0; x < W; x++) {
+      if (nightCell(map, solid, x, y) !== 'sky') continue;
+      var fy0 = Math.max(y * T, x * T < bx ? by : 0);
+      if (fy0 >= y * T + T) continue;
+      g.save(); g.beginPath(); g.rect(x * T, fy0, T, y * T + T - fy0); g.clip();
+      skyFringeCell(R, map, solid, x, y, W, H);
+      g.restore();
+    }
     for (y = 0; y < H; y++) for (x = 0; x < W; x++) {
       if (nightCell(map, solid, x, y) !== 'ground') continue;
       var y0 = Math.max(y * T, x * T < bx ? by : 0);

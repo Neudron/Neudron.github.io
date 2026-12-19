@@ -318,6 +318,7 @@
     active = true;
     if (wrap) wrap.hidden = false;
     if (canvas) { canvas.width = 640; canvas.height = 480; }
+    applyBackdrop();
     stackPush();
     NEU.activeMinigame = 'cards';       /* the room underneath must not move; act4.js claims stack hands back plat */
     draw();
@@ -462,6 +463,7 @@
     '....PP....'
   ];
   var TBOX = { x: 112, y: 232, w: 416, h: 64, fill: '#12101A' };
+  var BRICK_T = ['#1C1518', '#261C1E', '#302422'];
 
   function drawTbox(g, x, y, w, h, fill) {
     g.globalAlpha = 0.45;
@@ -472,28 +474,48 @@
     rr(g, x + 8, y + 8, w - 16, h - 16, '#FFFFFF');
     rr(g, x + 10, y + 10, w - 20, h - 20, fill || TBOX.fill);
   }
-  function backLayer(g) {
-    var x, y, k, px;
-    var T = ['#1C1518', '#261C1E', '#302422'];
-    rr(g, 0, 0, 640, 480, '#100C10');
+  function paintBricks(g, w, tileWrap) {
+    var x, y, k, px, off, drawX;
+    rr(g, 0, 0, w, 480, '#100C10');
     for (y = 0; y < 368; y += 16) {
-      for (x = -((y >> 4) % 3) * 11; x < 640; x += 32) {
+      off = -((y >> 4) % 3) * 11;
+      for (x = off; x < w; x += 32) {
         k = Math.floor(hs(x, y, 2) * 3);
-        rr(g, x, y, 31, 15, T[k]);
-        rr(g, x, y, 31, 1, k === 2 ? '#3D2E28' : '#302422');
-        rr(g, x + 30, y, 1, 15, '#0E0A0C');
-        rr(g, x, y + 15, 32, 1, '#0E0A0C');
-        if (hs(x, y, 7) < 0.15) { px = x + 6 + ((hs(x, y, 8) * 18) | 0); rr(g, px, y + 5, 2, 2, '#140E10'); rr(g, px - 1, y + 4, 4, 1, '#0E0A0C'); }
+        drawX = x;
+        for (;;) {
+          rr(g, drawX, y, 31, 15, BRICK_T[k]);
+          rr(g, drawX, y, 31, 1, k === 2 ? '#3D2E28' : '#302422');
+          rr(g, drawX + 30, y, 1, 15, '#0E0A0C');
+          rr(g, drawX, y + 15, 32, 1, '#0E0A0C');
+          if (hs(x, y, 7) < 0.15) {
+            px = drawX + 6 + ((hs(x, y, 8) * 18) | 0);
+            rr(g, px, y + 5, 2, 2, '#140E10');
+            rr(g, px - 1, y + 4, 4, 1, '#0E0A0C');
+          }
+          if (!tileWrap || drawX + 32 <= w) break;
+          drawX -= w;
+        }
       }
     }
     for (y = 368; y < 480; y += 16) {
-      for (x = -((y >> 4) % 3) * 13; x < 640; x += 40) {
-        rr(g, x, y, 39, 15, hs(x, y, 4) < 0.5 ? '#120E14' : '#18121A');
-        rr(g, x + 39, y, 1, 16, '#0A070C');
+      off = -((y >> 4) % 3) * 13;
+      for (x = off; x < w; x += 40) {
+        k = hs(x, y, 4) < 0.5 ? 0 : 1;
+        drawX = x;
+        for (;;) {
+          rr(g, drawX, y, 39, 15, k ? '#18121A' : '#120E14');
+          rr(g, drawX + 39, y, 1, 16, '#0A070C');
+          if (!tileWrap || drawX + 40 <= w) break;
+          drawX -= w;
+        }
       }
     }
-    rr(g, 0, 360, 640, 8, '#0C0810');
-    rr(g, 0, 360, 640, 1, '#3E3028');
+    rr(g, 0, 360, w, 8, '#0C0810');
+    rr(g, 0, 360, w, 1, '#3E3028');
+  }
+  function backLayer(g) {
+    var k, px;
+    paintBricks(g, 640, false);
     /* plaques behind the hit points */
     for (k = 0; k < 2; k++) {
       px = k ? 528 : 32;
@@ -687,6 +709,8 @@
     if (art) return art;
     art = {
       back: bake(640, 480, backLayer),
+      wallTile: bake(320, 480, function (g) { paintBricks(g, 320, true); }),
+      wallUrl: '',
       light: bake(480, 360, lightSprite),
       lamp: bake(16, 20, lampSprite),
       bust: bake(48, 64, bustSprite),
@@ -696,8 +720,26 @@
       cb: bake(56, 76, backCard),
       face: {}
     };
+    try {
+      if (art.wallTile && art.wallTile.toDataURL) art.wallUrl = art.wallTile.toDataURL('image/png') || '';
+    } catch (e) { art.wallUrl = ''; }
     for (i = 0; i < ids.length; i++) art.face[ids[i]] = faceArt(ids[i]);
     return art;
+  }
+
+  function applyBackdrop() {
+    var a;
+    if (!wrap || !wrap.style) return;
+    a = build();
+    wrap.style.backgroundColor = '#100C10';
+    wrap.style.imageRendering = 'pixelated';
+    if (a.wallUrl) {
+      wrap.style.backgroundImage = 'url("' + a.wallUrl + '")';
+      wrap.style.backgroundRepeat = 'repeat-x';
+      wrap.style.backgroundPosition = '50% 0';
+      wrap.style.backgroundSize = 'auto 100%';
+    }
+    if (canvas && canvas.style) canvas.style.background = 'transparent';
   }
 
   function drawFace(id, x, y, sel) {

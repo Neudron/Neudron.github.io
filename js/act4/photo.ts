@@ -9,7 +9,7 @@
     { id: 'woods', name: 'the woods', col: '#1E4A2A' },
     { id: 'city', name: 'the city', col: '#34425E' },
     { id: 'castle', name: 'the castle', col: '#5A4A58' },
-    { id: 'savanna', name: 'the savanna village', col: '#B08A38' },
+    { id: 'savanna', name: 'the savanna village', col: '#713921' },
     { id: 'house', name: 'the mechanical house', col: '#566470' }
   ];
   var SHUT = ['the desk is shut.', 'the seam does not move.'];
@@ -111,18 +111,32 @@
     try {
       var sw = 320, sh = 180;
       var cv = bake(sw, sh, function (g) {
-        var y, x, bi, r, nextCol, bx, by, sy, sx, p, sc;
+        var y, x, bi, b, by, half = 4, d0, d1, t, colA, colB, thr, bx, sy, sx, p, sc;
         for (y = 0; y < sh; y++) {
-          r = y / sh;
           bi = 0;
-          while (bi < SKY_BANDS.length - 1 && r >= SKY_BANDS[bi].stop) bi++;
-          rr(g, 0, y, sw, 1, SKY_BANDS[bi].col);
-          /* 1px Bayer dither strip at each band boundary (bible §3) */
-          if (bi < SKY_BANDS.length - 1) {
-            by = Math.floor(SKY_BANDS[bi].stop * sh);
-            if (y === by - 1) {
-              nextCol = SKY_BANDS[bi + 1].col;
-              for (x = 0; x < sw; x++) if (BAYER4[(x & 3) + ((y & 3) << 2)] < 8) rr(g, x, y, 1, 1, nextCol);
+          while (bi < SKY_BANDS.length - 1 && y >= Math.floor(SKY_BANDS[bi].stop * sh)) bi++;
+          colA = SKY_BANDS[bi].col;
+          colB = null;
+          t = 0;
+          /* 8px ordered 4x4 Bayer transition strip centered on each band boundary (2px horizontal pairs avoid isolated 1px islands) */
+          for (b = 0; b < SKY_BANDS.length - 1; b++) {
+            by = Math.floor(SKY_BANDS[b].stop * sh);
+            d0 = by - half;
+            d1 = by + half;
+            if (y >= d0 && y < d1) {
+              colA = SKY_BANDS[b].col;
+              colB = SKY_BANDS[b + 1].col;
+              t = (y - d0 + 0.5) / (half * 2);
+              break;
+            }
+          }
+          if (!colB) {
+            rr(g, 0, y, sw, 1, colA);
+          } else {
+            rr(g, 0, y, sw, 1, colA);
+            for (x = 0; x < sw; x += 2) {
+              thr = (BAYER4[((x >> 1) & 3) + ((y & 3) << 2)] + 0.5) / 16;
+              if (thr < t) rr(g, x, y, 2, 1, colB);
             }
           }
         }
@@ -204,23 +218,57 @@
     }
   }
   function boardLayer(g) {
-    var i, x, y;
-    /* cork */
+    var x, y, gx, gy, p, cw, ch, nx, ny, d;
+    /* warm cork base */
     rr(g, 0, 0, W, H, '#8A6A40');
-    for (i = 0; i < 3500; i++) {
-      x = ((hs(i, 1, 1) * W) | 0);
-      y = ((hs(i, 2, 1) * H) | 0);
-      if (hs(i, 3, 1) < 0.06) rr(g, x, y, 1, 1, hs(i, 4, 1) < 0.5 ? '#A0804C' : '#B89060');
+    /* soft elliptical recessed vignette (smooth solid steps, no boxy rectangle or 1px checker) */
+    for (y = 4; y < H - 4; y += 2) {
+      for (x = 4; x < W - 4; x += 2) {
+        nx = (x + 1 - W / 2) / (W / 2 - 4);
+        ny = (y + 1 - H / 2) / (H / 2 - 4);
+        d = Math.sqrt(nx * nx + ny * ny);
+        if (d > 1.06) rr(g, x, y, 2, 2, '#6E502E');
+        else if (d > 0.88) rr(g, x, y, 2, 2, '#7B5B36');
+        else if (d < 0.52) rr(g, x, y, 2, 2, '#927146');
+      }
     }
-    /* frame */
+    /* organic cork grain clusters (>= 3x2px, low-contrast warm browns, zero noisy dots) */
+    for (gy = 6; gy < H - 8; gy += 4) {
+      for (gx = 6 + ((gy & 4) ? 2 : 0); gx < W - 10; gx += 6) {
+        p = hs(gx, gy, 17);
+        if (p < 0.28) {
+          cw = p < 0.10 ? 6 : (p < 0.20 ? 4 : 3);
+          ch = hs(gx, gy, 23) < 0.35 ? 3 : 2;
+          rr(g, gx, gy, cw, ch, hs(gx, gy, 29) < 0.5 ? '#9A784C' : '#A28052');
+        } else if (p < 0.56) {
+          cw = p < 0.38 ? 6 : 4;
+          ch = 2;
+          rr(g, gx, gy, cw, ch, hs(gx, gy, 31) < 0.4 ? '#6C4F2F' : '#785835');
+        }
+      }
+    }
+    /* stepped inner wooden frame shadow/vignette so the cork feels recessed */
+    rr(g, 4, 4, W - 8, 2, '#422816'); rr(g, 4, 4, 2, H - 8, '#422816');
+    rr(g, 6, 6, W - 12, 2, '#5A3B22'); rr(g, 6, 6, 2, H - 12, '#5A3B22');
+    rr(g, 4, H - 6, W - 8, 2, '#4E311B'); rr(g, W - 6, 4, 2, H - 8, '#4E311B');
+    rr(g, 6, H - 8, W - 12, 2, '#644428'); rr(g, W - 8, 6, 2, H - 12, '#644428');
+    /* outer wooden frame with subtle bevel and horizontal wood grain */
     rr(g, 0, 0, W, 4, '#3A2414'); rr(g, 0, H - 4, W, 4, '#3A2414');
     rr(g, 0, 0, 4, H, '#3A2414'); rr(g, W - 4, 0, 4, H, '#3A2414');
-    rr(g, 0, 0, W, 1, '#5A3418'); rr(g, 0, 0, 1, H, '#5A3418');
-    rr(g, 0, H - 1, W, 1, '#2A1810'); rr(g, W - 1, 0, 1, H, '#2A1810');
-    /* masking tape header */
+    for (x = 8; x < W - 16; x += 22) {
+      rr(g, x, 1, 8, 2, '#4C2E18');
+      rr(g, x + 6, H - 3, 10, 2, '#2B190E');
+    }
+    rr(g, 0, 0, W, 1, '#643B20'); rr(g, 0, 0, 1, H, '#643B20');
+    rr(g, 0, H - 1, W, 1, '#1E1008'); rr(g, W - 1, 0, 1, H, '#1E1008');
+    /* masking tape header with soft drop shadow */
+    g.globalAlpha = 0.28;
+    rr(g, 120, 9, 82, 17, '#1A0E08');
+    g.globalAlpha = 1;
     rr(g, 120, 6, 80, 18, '#E8DCC0');
     rr(g, 120, 6, 80, 1, '#F4ECD8'); rr(g, 120, 23, 80, 1, '#C8B898');
     rr(g, 118, 8, 2, 14, '#DCCDAE'); rr(g, 200, 8, 2, 14, '#DCCDAE');
+    rr(g, 128, 10, 6, 2, '#DFD2B4'); rr(g, 184, 18, 8, 2, '#DFD2B4');
     g.fillStyle = '#2A2A3A';
     g.font = '16px "Pixelify Sans"';
     if (NEU.glyph && NEU.glyph.compact()) NEU.glyph.draw(g, 'camera', 126, 6);
@@ -253,12 +301,55 @@
     rr(g, x + 14, y + 30, 4, 10, '#5A3418'); rr(g, x + 15, y + 26, 2, 4, '#FFB347'); rr(g, x + 15, y + 27, 1, 2, '#FFE080');
   }
   function photoSavanna(g, x, y) {
-    rr(g, x, y, 56, 56, '#87CEEB');
-    rr(g, x, y + 36, 56, 20, '#C4A04A');
-    rr(g, x, y + 48, 56, 8, '#A07830');
-    rr(g, x + 40, y + 8, 8, 6, '#FFD700'); rr(g, x + 42, y + 6, 4, 2, '#FFD700'); rr(g, x + 42, y + 14, 4, 2, '#FFD700');
-    rr(g, x + 16, y + 18, 4, 22, '#6A4A28');
-    rr(g, x + 6, y + 14, 24, 6, '#2E6A34'); rr(g, x + 10, y + 10, 16, 4, '#2E6A34');
+    /* moody violet-indigo dusk sky with subtle Bayer band transitions */
+    rr(g, x, y, 56, 56, '#120D2A');
+    rr(g, x, y + 18, 56, 18, '#24102A');
+    rr(g, x, y + 29, 56, 8, '#3B192C');
+    var dx, dy;
+    for (dy = 15; dy < 21; dy++) {
+      for (dx = 0; dx < 56; dx++) {
+        if ((BAYER4[(dx & 3) + ((dy & 3) << 2)] + 0.5) / 16 < (dy - 14.5) / 6) rr(g, x + dx, y + dy, 1, 1, '#24102A');
+      }
+    }
+    for (dy = 26; dy < 32; dy++) {
+      for (dx = 0; dx < 56; dx++) {
+        if ((BAYER4[(dx & 3) + ((dy & 3) << 2)] + 0.5) / 16 < (dy - 25.5) / 6) rr(g, x + dx, y + dy, 1, 1, '#3B192C');
+      }
+    }
+    /* sparse dusk stars (2x2) */
+    rr(g, x + 8, y + 6, 2, 2, '#E8E4F4');
+    rr(g, x + 26, y + 8, 2, 2, '#B892FF');
+    /* small lilac crescent moon */
+    rr(g, x + 40, y + 6, 6, 8, '#B892FF');
+    rr(g, x + 42, y + 5, 4, 2, '#B892FF');
+    rr(g, x + 42, y + 13, 4, 2, '#B892FF');
+    rr(g, x + 40, y + 8, 2, 4, '#E8DCFF');
+    rr(g, x + 43, y + 6, 4, 7, '#120D2A');
+    rr(g, x + 44, y + 7, 3, 5, '#120D2A');
+    /* terracotta dusk sand dunes */
+    rr(g, x, y + 36, 56, 10, '#713921');
+    rr(g, x, y + 36, 56, 2, '#864628');
+    rr(g, x, y + 45, 56, 11, '#521A18');
+    rr(g, x + 4, y + 44, 14, 2, '#713921');
+    rr(g, x + 30, y + 44, 16, 2, '#713921');
+    rr(g, x + 10, y + 50, 12, 2, '#3C1214');
+    rr(g, x + 34, y + 49, 14, 2, '#3C1214');
+    /* distant village hut silhouette with faint warm doorway/window */
+    rr(g, x + 37, y + 32, 10, 6, '#241016');
+    rr(g, x + 35, y + 30, 14, 2, '#1A0B10');
+    rr(g, x + 38, y + 28, 8, 2, '#2B1418');
+    rr(g, x + 41, y + 34, 2, 3, '#E8A85C');
+    /* acacia tree silhouette with faint lilac rim facing the moon */
+    rr(g, x + 15, y + 21, 4, 18, '#1A0C12');
+    rr(g, x + 17, y + 22, 2, 16, '#24101A');
+    rr(g, x + 12, y + 19, 4, 3, '#1A0C12');
+    rr(g, x + 18, y + 19, 5, 3, '#1A0C12');
+    rr(g, x + 13, y + 38, 8, 2, '#3A1214');
+    rr(g, x + 4, y + 15, 28, 5, '#180E16');
+    rr(g, x + 8, y + 12, 20, 4, '#180E16');
+    rr(g, x + 12, y + 10, 12, 2, '#221324');
+    rr(g, x + 16, y + 11, 10, 1, '#583C72');
+    rr(g, x + 22, y + 14, 8, 2, '#4A3462');
   }
   function photoHouse(g, x, y) {
     rr(g, x, y, 56, 56, '#121820');
@@ -397,13 +488,49 @@
       root.addChild(item);
     }
     sprite('board', 0, 0, function () { return bake(W, H, boardLayer); });
-    sprite('sky', 4 + off.far, 16, function () { return bake(48, 8, function (g) {
-      rr(g, 0, 0, 48, 8, '#1A2840'); rr(g, 0, 0, 48, 1, '#3A4E78');
-      rr(g, 6, 3, 2, 2, '#E6EEF2'); rr(g, 22, 5, 1, 1, '#B8CCD6'); rr(g, 36, 2, 1, 1, '#B8CCD6'); rr(g, 42, 5, 2, 2, '#E6EEF2');
+    /* pinned scrap clippings keep layers[1] (far) and layers[2] (near) at 4 + off.far / 4 + off.near */
+    sprite('sky', 4 + off.far, 10, function () { return bake(62, 22, function (g) {
+      /* drop shadow */
+      g.globalAlpha = 0.42;
+      rr(g, 10, 6, 48, 14, '#000000');
+      g.globalAlpha = 1;
+      /* taped night-sky polaroid clipping */
+      rr(g, 8, 4, 48, 14, '#F4F0E6');
+      rr(g, 8, 4, 48, 1, '#FFFFFF');
+      rr(g, 8, 17, 48, 1, '#D8D0C0');
+      rr(g, 10, 6, 44, 9, '#120D2A');
+      rr(g, 10, 11, 44, 4, '#24102A');
+      rr(g, 16, 8, 2, 2, '#E8E4F4');
+      rr(g, 28, 7, 2, 2, '#B892FF');
+      rr(g, 42, 8, 2, 2, '#E8E4F4');
+      rr(g, 48, 10, 2, 2, '#8C86A8');
+      /* masking tape tab holding clipping to the cork */
+      g.globalAlpha = 0.28;
+      rr(g, 24, 2, 16, 5, '#1A0E08');
+      g.globalAlpha = 1;
+      rr(g, 24, 1, 16, 4, '#E8DCC0');
+      rr(g, 24, 1, 16, 1, '#F4ECD8');
+      rr(g, 24, 4, 16, 1, '#C8B898');
     }); });
-    sprite('ground', 4 + off.near, 150, function () { return bake(48, 8, function (g) {
-      rr(g, 0, 0, 48, 8, '#3A2E24'); rr(g, 0, 0, 48, 1, '#5A4636');
-      rr(g, 8, 3, 3, 1, '#2A2018'); rr(g, 24, 5, 5, 1, '#2A2018'); rr(g, 38, 2, 3, 1, '#2A2018');
+    sprite('ground', 4 + off.near, 142, function () { return bake(68, 24, function (g) {
+      /* drop shadow */
+      g.globalAlpha = 0.42;
+      rr(g, 10, 7, 52, 15, '#000000');
+      g.globalAlpha = 1;
+      /* pinned paper memo scrap with ink notes & red clue mark */
+      rr(g, 8, 5, 52, 15, '#E8DCC0');
+      rr(g, 8, 5, 52, 1, '#F4ECD8');
+      rr(g, 8, 19, 52, 1, '#C8B898');
+      rr(g, 56, 16, 4, 4, '#D6C6A4');
+      rr(g, 58, 18, 2, 2, '#8A6A40');
+      rr(g, 13, 10, 20, 2, '#5A4636');
+      rr(g, 37, 10, 12, 2, '#785E48');
+      rr(g, 13, 14, 14, 2, '#6E5642');
+      rr(g, 30, 14, 18, 2, '#B01018');
+      /* matching red thumbtack pin */
+      rr(g, 32, 2, 4, 4, '#8A0C14');
+      rr(g, 32, 2, 2, 2, '#C8202C');
+      rr(g, 32, 2, 1, 1, '#FF8A8A');
     }); });
     list.forEach(function (p, i) {
       sprite('place-' + p.id, p.x, p.y - 2, function () { return bake(62, 80, function (g) {

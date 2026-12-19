@@ -136,7 +136,7 @@
     dad:    { floor: 'plank',   ambient: 0.35, night: '#0A0908', weather: 'dust',    warm: '#E8C890', grade: G0 },
     prize:  { floor: 'checker', ambient: 0.60, night: '#06040D', weather: 'sparkle', warm: '#D9B8FF', grade: G('#7A327C', 0, 0.10, 0.75, 0),
               ramp: ['#090912', '#211834', '#462459', '#7A327C', '#984780', '#AC657F'] },
-    storm:  { floor: 'wet',     ambient: 0.62, night: '#02030B', weather: 'storm',   warm: '#BFD3FF', grade: G0, moon: true,
+    storm:  { floor: 'wet',     ambient: 0.62, night: '#02030B', weather: 'storm',   warm: '#BFD3FF', grade: G0, moon: true, sky: true,
               ramp: ['#0A0A0F', '#171727', '#222642', '#2F405A', '#405F6F', '#537E82'] },
     savanna:{ floor: 'sand',    ambient: 0.50, night: '#24102A', weather: 'heat',    warm: '#FFE2A0', grade: G('#713921', 0.20, 0.15, 0.75, -0.03),
               ramp: ['#14060D', '#321018', '#521A18', '#713921', '#8E632C', '#AA9738'] },
@@ -278,9 +278,20 @@
         var y0 = Math.round(SKY_BANDS[i][0] * sh), y1 = i + 1 < SKY_BANDS.length ? Math.round(SKY_BANDS[i + 1][0] * sh) : sh;
         g.fillStyle = SKY_BANDS[i][1]; g.fillRect(0, y0, 4, y1 - y0);
       }
-      for (i = 1; i < SKY_BANDS.length; i++) {      /* the 1 px Bayer strip where two bands meet */
-        y = Math.round(SKY_BANDS[i][0] * sh); g.fillStyle = SKY_BANDS[i - 1][1];
-        for (x = 0; x < 4; x++) if (BAYER4[(y & 3) * 4 + x] < 8) g.fillRect(x, y, 1, 1);
+      for (i = 1; i < SKY_BANDS.length; i++) {      /* 10 px multi-step 4x4 Bayer dissolve where two bands meet */
+        var yb = Math.round(SKY_BANDS[i][0] * sh);
+        var prevB = Math.round(SKY_BANDS[i - 1][0] * sh);
+        var nextB = i + 1 < SKY_BANDS.length ? Math.round(SKY_BANDS[i + 1][0] * sh) : sh;
+        var half = Math.min(5, Math.floor((yb - prevB) / 2), Math.floor((nextB - yb) / 2));
+        var span = half * 2;
+        for (var d = 0; d < span; d++) {
+          y = yb - half + d;
+          var thr = Math.round(16 * (1 - (d + 0.5) / span));
+          for (x = 0; x < 4; x++) {
+            g.fillStyle = BAYER4[(y & 3) * 4 + x] < thr ? SKY_BANDS[i - 1][1] : SKY_BANDS[i][1];
+            g.fillRect(x, y, 1, 1);
+          }
+        }
       }
       return cv;
     });
@@ -304,7 +315,7 @@
     });
   }
   /* sky(root, w, h, camX, camY, zoneName, opts?): bands, two parallax star depths (0.1 / 0.2 of the camera, whole px),
-     the moon fixed in sky space at (.82w, .20sh) with R = 7 % of the sky height (sh). camX/camY are screen px. opts.horizon (px) ends
+     the moon fixed in sky space at (.82w, .20sh) with R = 4.5 % of the sky height (sh). camX/camY are screen px. opts.horizon (px) ends
      the sky early for a side-view stage that paints its own ground; opts.now (ms) drives the twinkle (1 Hz, hard steps,
      static under reduced motion). Returns false when it drew nothing (no Pixi, or `NEU.engineLook.skyOff` for the harness).
      It adds ~8 pooled nodes per call: the stage root must be recycled each frame (resetPixiPool) or they pile up. */
@@ -324,7 +335,7 @@
         ts.alpha = t === 0 || reduced ? 1 : (phase === t - 1 ? 1 : 0.4);
       }
     }
-    var R = Math.max(4, Math.round(sh * 0.07)), mx = Math.round(w * 0.82), my = Math.round(sh * 0.2);
+    var R = Math.max(4, Math.round(sh * 0.045)), mx = Math.round(w * 0.82), my = Math.round(sh * 0.2);
     var mp = acquirePixi(root, 'Sprite'); mp.texture = skyMoonTex(R); mp.position.set(mx - R, my - R);
     return true;
   }

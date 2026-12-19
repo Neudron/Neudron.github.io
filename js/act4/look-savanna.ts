@@ -23,8 +23,9 @@
      steps 1-3 (the dark plane), wall tops and props on 3-4, lit paths on 4-5. */
   var R0 = '#14060D', R1 = '#321018', R2 = '#521A18', R3 = '#713921', R4 = '#8E632C', R5 = '#AA9738';
   var C = {
-    /* sand: base R3-ish dark terracotta; ripples one step down, glints one up */
-    sd0: R1, sd1: R0, sd2: R1, sd3: R2, sd4: R3, sd5: R4,
+    /* sand: base R3 terracotta; dark variant lifts close to R3 luminance with a
+       subtle dusk-plum shift so patches read as dune shade rather than holes */
+    sd0: R1, sd1: R0, sd2: '#582120', sd3: '#652A2A', sd4: R3, sd5: R4,
     /* packed earth path: the lit plane (path tiles carry a cut-only light) */
     e0: R1, e1: R2, e2: R2, e3: '#5E2A1C', e4: R3, e5: R5,
     /* dusk-olive dry grass */
@@ -36,7 +37,7 @@
     r0: R0, r1: '#4A1A14', r2: '#5E2418', r3: R3, r4: R4,
     m0: '#14101A', m1: '#241E2C', m2: '#34313B', m3: '#4C4554', m4: '#675B6A',
     s0: '#1E1E23', s1: '#34313B', s2: '#4C4554', s3: '#675B6A', s4: '#807180',
-    dg0: '#2A2610', dg1: '#4B451C', dg2: '#756A27', dg3: '#8A7E30',
+    dg0: '#3D3A2A', dg1: '#4B451C', dg2: '#756A27', dg3: '#8A7E30',
     sun: '#FFE2A0',
     /* accents: lamp, lilac moon, rim, glint */
     lamp: '#FFE2A0', lil: '#B892FF', lilr: '#8E6BD6', gl: '#F7EBF9', lild: '#1A1430'
@@ -771,19 +772,18 @@
     for (i = 0; i < o.length; i += 2) g.fillRect(o[i], o[i + 1], 1, 1);
   }
   function castShadow(g, ax, ay, pw) {
-    /* Crisp long dusk shadow east, step-0 ink in stepped rows: the low sun is
-       behind the west edge of the frame. Drawn under the sprite. */
-    var x0 = ax - Math.round(pw * 0.28), w = Math.round(pw * 2.6);
+    /* Grounded dusk shadow slightly east: the low sun is behind the west edge
+       of the frame. Clipped to prop scale so no stray line shoots across the
+       room. Drawn under the sprite. */
+    var x0 = ax - Math.round(pw * 0.36), w = Math.round(pw * 1.05);
     g.save();
     g.globalCompositeOperation = 'destination-over';
     g.fillStyle = INK;
-    g.globalAlpha = 1; g.fillRect(ax - Math.round(pw * 0.3), ay - 1, Math.round(pw * 0.8), 2);
-    g.globalAlpha = 1; g.fillRect(x0, ay + 1, Math.round(w * 0.4), 1);
-    g.globalAlpha = 0.9; g.fillRect(x0, ay, Math.round(w * 0.62), 1);
-    g.globalAlpha = 0.62; g.fillRect(x0 + 4, ay + 1, Math.round(w * 0.76), 1);
-    g.globalAlpha = 0.48; g.fillRect(x0 + 10, ay + 2, Math.round(w * 0.8), 1);
-    g.globalAlpha = 0.34; g.fillRect(x0 + 20, ay + 3, Math.max(1, w - 32), 1);
-    g.globalAlpha = 0.2; g.fillRect(x0 + 34, ay + 4, Math.max(1, w - 50), 1);
+    g.globalAlpha = 0.85; g.fillRect(x0, ay - 1, Math.round(pw * 0.74), 2);
+    g.globalAlpha = 0.55; g.fillRect(x0 + 2, ay, Math.round(w * 0.82), 1);
+    g.globalAlpha = 0.38; g.fillRect(x0 + 5, ay + 1, Math.round(w * 0.78), 1);
+    g.globalAlpha = 0.24; g.fillRect(x0 + 8, ay + 2, Math.max(1, Math.round(w * 0.62)), 1);
+    g.globalAlpha = 0.14; g.fillRect(x0 + 11, ay + 3, Math.max(1, Math.round(w * 0.42)), 1);
     g.restore();
   }
   function ln(R, x0, y0, x1, y1, c, t) {
