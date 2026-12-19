@@ -1642,8 +1642,10 @@ html.rm .note, html.rm .note * { animation: none !important; transition: none !i
 
 /* Village lockdown (js/act4/chase.js). Under .tbox (96). */
 #sAlarm.s-alarm {
-  position: fixed; left: 0; right: 0; top: 0; height: 16px;
-  z-index: 76; pointer-events: none; background: #E23B55;
+  position: fixed; left: 0; right: 0; top: 0; height: 8px;
+  z-index: 76; pointer-events: none;
+  background: repeating-linear-gradient(90deg, #E23B55 0 16px, #7A182B 16px 24px);
+  border-bottom: 2px solid #3A1408; box-shadow: 0 2px 0 #000;
   animation: s-alarm 800ms steps(2, end) infinite;
 }
 @keyframes s-alarm {

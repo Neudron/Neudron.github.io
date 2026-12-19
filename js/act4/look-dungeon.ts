@@ -501,12 +501,12 @@
       if (rk === '#' || rk === '.' || isSpike(rk)) q = Math.max(q, rk === '#' ? 2 : isSpike(rk) ? 4 : 1);
       /* DGN-02: the top half of every tile a foot can stand on (brick or shelf, open above) never drops below step 3 */
       if ((rk === '#' || rk === '=') && !(y & 1) && ((L.grid[m.ty0 + ty - 1] || '').charAt(m.tx0 + tx) === '.' || (L.grid[m.ty0 + ty - 1] || '').charAt(m.tx0 + tx) === ' ')) q = Math.max(q, 3);
-      sealed = !!cb && m.tx0 + tx >= cb.x + 2 && m.tx0 + tx < cb.x + cb.w && m.ty0 + ty >= cb.y && m.ty0 + ty < cb.y + cb.h - 2;   /* a sealed chamber's air is black; its two floor rows stay lit, so the corridor floor runs on unbroken past the door */
+      sealed = !!cb && m.tx0 + tx >= cb.x + 2 && m.tx0 + tx < cb.x + cb.w && m.ty0 + ty >= cb.y + 2 && m.ty0 + ty < cb.y + cb.h - 2;   /* a sealed chamber's air stays hidden (opaque unlit running-bond stone, never raw #000000); its solid 2-tile roof and 2 floor rows stay lit */
       if (sealed) q = 0;
       i4 = (y * W2 + x) * 4;
-      if (sealed) { d[i4] = d[i4 + 1] = d[i4 + 2] = 0; d[i4 + 3] = 255; continue; }
       /* the dark is stone, not ink: a running bond of 16x8 bricks (world-anchored) picks one of three stepped purples, and the deepest step lets ~10 % of the wall art through */
       tn = DARK[(P.hash((((m.tx0 * 2 + x) + (((m.ty0 * 2 + y) & 1))) >> 1), m.ty0 * 2 + y, 61) * 3) | 0];
+      if (sealed) { d[i4] = tn[0]; d[i4 + 1] = tn[1]; d[i4 + 2] = tn[2]; d[i4 + 3] = 255; continue; }
       v = (LEVELS - 1 - q) / (LEVELS - 1);   /* the tint fades with the light, so a half-lit wall dims toward violet without being lifted */
       d[i4] = Math.round(tn[0] * v); d[i4 + 1] = Math.round(tn[1] * v); d[i4 + 2] = Math.round(tn[2] * v);
       d[i4 + 3] = Math.round(v * DARK_A);
