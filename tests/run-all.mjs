@@ -32,6 +32,14 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { isFresh, loadCache, keyFor, record } from './affected.mjs';
 
+/* gate-100x: the machine-wide content-addressed store (tests/gate/store.mjs) decides what is stale and
+   records every PASS. NEU_GATE=legacy (or a tripped canary, or a missing store) runs today's per-worktree
+   cache exactly as before; the old cache is still written so a rollback resumes warm. */
+let G = null;
+if (process.env.NEU_GATE !== 'legacy') { try { G = await import('./gate/store.mjs'); if (G.legacyFlag()) G = null; } catch { G = null; } }
+const GATE_START = Date.now();
+const GATE_T0 = process.hrtime.bigint();
+
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.dirname(HERE);
 const TIMEOUT_MS = 120_000;
@@ -202,8 +210,16 @@ function persist() {
   try { record(pendRes, pendKeys); } catch (e) { console.log('WARN cache write: ' + e.message); }
   pendRes = {}; pendKeys = {}; nPend = 0;
 }
+const stored = new Set();
+function gateRecord(r) {
+  if (!G || stored.has(r.f)) return;
+  const moved = G.stable(r.f, r.deps, GATE_START);
+  if (moved) { console.log(`WARN ${r.f}: input ${moved} changed during the run; result not cached`); return; }
+  try { G.record(r.f, r.deps, { secs: +r.secs }); stored.add(r.f); } catch (e) { console.log('WARN store write: ' + e.message); }
+}
 function landed(r) {
   if (r.timedOut || r.status !== 0 || failCount(r.out)) return;
+  gateRecord(r);
   pendRes[r.f] = { ok: true, deps: r.deps };
   pendKeys[r.f] = keyFor(r.f, { deps: r.deps });
   if (++nPend >= 20) persist();
@@ -260,12 +276,14 @@ if (process.env.NEU_SUITES) {
   files = files.filter(f => want.has(f));
 }
 
+/* --proof (pre-push): every suite, push-only included, runs only if the store has no PASS for its current inputs. */
+const PROOF = argv.includes('--proof');
 let fresh = 0;
 if (!ALL && !names.length && !process.env.NEU_SUITES) {
-  const cache = loadCache();
-  const stale = files.filter(f => !isFresh(f, cache));
+  const cache = G ? null : loadCache();
+  const stale = files.filter(f => !(G ? G.lookup(f).hit : isFresh(f, cache)));
   fresh = files.length - stale.length;
-  files = stale.filter(f => !PUSH_ONLY.has(f));
+  files = PROOF ? stale : stale.filter(f => !PUSH_ONLY.has(f));
   if (files.length < stale.length) console.log(`deferred to pre-push: ${stale.filter(f => PUSH_ONLY.has(f)).join(' ')}`);
 }
 
@@ -318,6 +336,7 @@ for (const r of failed <= 3 ? rows : []) {
     console.log(`FLAKY ${r.f}: failed under load, passed alone`);
     results[r.f].ok = true;
     r.deps = again.deps;
+    gateRecord(again);
     failed--;
   }
 }
@@ -342,6 +361,7 @@ for (const r of rows) {
 if (files.length) record(results, keys);
 const cachedNote = fresh ? ` (${fresh} unchanged, skipped)` : '';
 console.log(failed === 0 ? `ALL ${files.length} SUITES PASS${cachedNote}` : `${failed}/${files.length} SUITES FAILED${cachedNote}`);
+if (G) { try { G.flushMemo(); G.logGate({ kind: PROOF ? 'run-proof' : ALL ? 'run-all' : 'run-stale', wall: +(Number(process.hrtime.bigint() - GATE_T0) / 1e9).toFixed(2), ran: files.length, hits: fresh, failed, store: 'v1' }); } catch {} }
 if (process.env.NEU_RESULTS_FILE) {
   try { fs.writeFileSync(process.env.NEU_RESULTS_FILE, JSON.stringify(results)); } catch {}
 }
