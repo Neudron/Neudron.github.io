@@ -214,7 +214,7 @@ const stored = new Set();
 function gateRecord(r) {
   if (!G || stored.has(r.f)) return;
   const moved = G.stable(r.f, r.deps, GATE_START);
-  if (moved) { console.log(`WARN ${r.f}: input ${moved} changed during the run; result not cached`); return; }
+  if (moved) { console.log(`WARN ${r.f}: input ${moved} changed during the run; result not cached`); try { G.noteDeps(r.f, r.deps); } catch {} return; }
   try { G.record(r.f, r.deps, { secs: +r.secs }); stored.add(r.f); } catch (e) { console.log('WARN store write: ' + e.message); }
 }
 function landed(r) {
