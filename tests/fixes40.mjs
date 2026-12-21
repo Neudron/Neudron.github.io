@@ -24,6 +24,7 @@ import { JSDOM } from 'jsdom';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { makeClock } from './lib/vclock.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 let pass = 0, fail = 0;
@@ -43,8 +44,11 @@ const MODULES = [
 
 /* Every delay the page asks for is multiplied by WARP. The phases
    count down per tick rather than per millisecond, so they still run
-   their full length — just on a faster clock. */
+   their full length — just on a faster clock. The clock itself is VIRTUAL
+   (lib/vclock.mjs): timers, rAF, Date.now and the suite's own wait/until all
+   read it, and it moves only when the suite waits, so no wall time is idle. */
 const WARP = 0.05;
+let CLK;
 
 function boot() {
   const dom = new JSDOM(HTML, { pretendToBeVisual: true, url: 'https://www.neu.ac/',
@@ -55,9 +59,7 @@ function boot() {
      .quiz — and jsdom 30 will not focus anything inside display:none.
      A real browser running the page never applies that block. */
   w.document.querySelectorAll('noscript').forEach(n => n.remove());
-  const st = w.setTimeout.bind(w), si = w.setInterval.bind(w);
-  w.setTimeout  = (f, ms, ...a) => st(f, (ms || 0) * WARP, ...a);
-  w.setInterval = (f, ms, ...a) => si(f, Math.max(1, (ms || 0) * WARP), ...a);
+  CLK = makeClock(w, { warp: WARP });
   w.IntersectionObserver = class { constructor(cb) { this.cb = cb; } observe() {} disconnect() {} };
   w.matchMedia = () => ({ matches: false, addListener() {}, addEventListener() {} });
   w.AudioContext = class {
@@ -84,7 +86,6 @@ function boot() {
     }, set() { return true; }
   });
   w.scrollTo = noop;
-  w.requestAnimationFrame = cb => st(() => cb(Date.now()), 16);
   w.Element.prototype.getBoundingClientRect = () =>
     ({ left: 100, top: 100, right: 146, bottom: 146, width: 46, height: 46, x: 100, y: 100 });
 
@@ -97,15 +98,15 @@ function boot() {
   return { w, NEU: w.NEU, doc: w.document };
 }
 
-const wait = ms => new Promise(r => setTimeout(r, ms));
+const wait = ms => CLK.advance(ms);
 const key = (w, k, type = 'keydown') => {
   const e = new w.KeyboardEvent(type, { key: k, bubbles: true, cancelable: true });
   w.dispatchEvent(e);
   return e;
 };
 async function until(fn, ms = 8000) {
-  const t0 = Date.now();
-  while (Date.now() - t0 < ms) { if (fn()) return true; await wait(5); }
+  const t0 = CLK.now();
+  while (CLK.now() - t0 < ms) { if (fn()) return true; await wait(5); }
   return !!fn();
 }
 
@@ -126,8 +127,8 @@ async function playShow(w, NEU, doc, { right = true } = {}) {
   const cv = doc.getElementById('quizCanvas');
   const end = doc.getElementById('quizEnd');
   let answered = 0;
-  const t0 = Date.now();
-  while (Date.now() - t0 < 30000) {
+  const t0 = CLK.now();
+  while (CLK.now() - t0 < 30000) {
     if (NEU.quiz.phase === 'dodge') seen.dodge = true;
     if (NEU.quiz.phase === 'shoot') seen.shoot = true;
     if (cv && !cv.hidden) seen.canvasShown = true;
@@ -243,8 +244,8 @@ console.log('\n3. a skip mid-tally lands the real numbers');
   NEU.quiz.open();
   /* every other answer right: ten of twenty is a B- */
   let k = 0;
-  const t0 = Date.now();
-  while (Date.now() - t0 < 30000 && doc.getElementById('quizEnd').hidden) {
+  const t0 = CLK.now();
+  while (CLK.now() - t0 < 30000 && doc.getElementById('quizEnd').hidden) {
     const q = NEU.quiz.questions[NEU.quiz.index];
     const opts = doc.querySelectorAll('#quizOpts .quiz__o');
     if (q && opts.length === 4 && ![...opts].some(b => b.classList.contains('is-right') || b.classList.contains('is-wrong'))) {
@@ -381,6 +382,7 @@ console.log('\n8. the room\'s box clears when the show opens, and the talk face 
      !/rel="preload"[^>]*as="font"|fonts\/webfonts\//.test(HTML));
 }
 
+ok('the virtual clock really ran (' + CLK.fired() + ' timers fired)', CLK.moved());
 console.log('');
 console.log(fail ? `${fail} FAILED, ${pass} passed` : `ALL PASS (${pass})`);
 process.exit(fail ? 1 : 0);

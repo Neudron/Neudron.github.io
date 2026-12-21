@@ -23,6 +23,7 @@ import { readSrc, srcExists, srcStat, srcPath } from './lib/src.mjs';
 import { JSDOM } from 'jsdom';
 import fs from 'node:fs';
 import path from 'node:path';
+import { makeClock } from './lib/vclock.mjs';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -45,6 +46,7 @@ const MODULES = [
    count down per tick rather than per millisecond, so they still run
    their full length — just on a faster clock. */
 const WARP = 0.02;
+let CLK;                                  // virtual clock (lib/vclock.mjs): moves only when the suite waits
 
 function boot() {
   const dom = new JSDOM(HTML, { pretendToBeVisual: true, url: 'https://www.neu.ac/',
@@ -55,9 +57,7 @@ function boot() {
      .quiz — and jsdom 30 will not focus anything inside display:none.
      A real browser running the page never applies that block. */
   w.document.querySelectorAll('noscript').forEach(n => n.remove());
-  const st = w.setTimeout.bind(w), si = w.setInterval.bind(w);
-  w.setTimeout  = (f, ms, ...a) => st(f, (ms || 0) * WARP, ...a);
-  w.setInterval = (f, ms, ...a) => si(f, Math.max(1, (ms || 0) * WARP), ...a);
+  CLK = makeClock(w, { warp: WARP });
   w.IntersectionObserver = class { constructor(cb) { this.cb = cb; } observe() {} disconnect() {} };
   w.matchMedia = () => ({ matches: false, addListener() {}, addEventListener() {} });
   w.AudioContext = class {
@@ -84,7 +84,6 @@ function boot() {
     }, set() { return true; }
   });
   w.scrollTo = noop;
-  w.requestAnimationFrame = cb => st(() => cb(Date.now()), 16);
   w.Element.prototype.getBoundingClientRect = () =>
     ({ left: 100, top: 100, right: 146, bottom: 146, width: 46, height: 46, x: 100, y: 100 });
 
@@ -97,15 +96,15 @@ function boot() {
   return { w, NEU: w.NEU, doc: w.document };
 }
 
-const wait = ms => new Promise(r => setTimeout(r, ms));
+const wait = ms => CLK.advance(ms);
 const key = (w, k, type = 'keydown') => {
   const e = new w.KeyboardEvent(type, { key: k, bubbles: true, cancelable: true });
   w.dispatchEvent(e);
   return e;
 };
 async function until(fn, ms = 8000) {
-  const t0 = Date.now();
-  while (Date.now() - t0 < ms) { if (fn()) return true; await wait(5); }
+  const t0 = CLK.now();
+  while (CLK.now() - t0 < ms) { if (fn()) return true; await wait(5); }
   return !!fn();
 }
 
@@ -126,8 +125,8 @@ async function playShow(w, NEU, doc, { right = true } = {}) {
   const cv = doc.getElementById('quizCanvas');
   const end = doc.getElementById('quizEnd');
   let answered = 0;
-  const t0 = Date.now();
-  while (Date.now() - t0 < 30000) {
+  const t0 = CLK.now();
+  while (CLK.now() - t0 < 30000) {
     if (NEU.quiz.phase === 'dodge') seen.dodge = true;
     if (NEU.quiz.phase === 'shoot') seen.shoot = true;
     if (cv && !cv.hidden) seen.canvasShown = true;
@@ -301,6 +300,8 @@ console.log('\n5. arrows move between options, Enter picks');
   ok('releasing the key stops it', NEU.quiz.soul.x === x2);
   NEU.quiz.close();
 }
+
+ok('the virtual clock really ran (' + CLK.fired() + ' timers fired)', CLK.moved());
 
 console.log('\n' + (fail === 0 ? `ALL PASS (${pass})` : `${fail} FAILED, ${pass} passed`));
 process.exit(fail === 0 ? 0 : 1);
