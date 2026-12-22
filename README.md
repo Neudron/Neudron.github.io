@@ -42,14 +42,18 @@ The project provides jsdom suites and build checks. These commands run them;
 no current pass status or suite count is asserted here.
 
 ```bash
-node tests/run-all.mjs          # stale suites only (what the pre-commit hook runs)
-node tests/run-all.mjs --all    # every suite (what the pre-push hook runs)
+node tests/run-all.mjs          # stale suites only
+node tests/run-all.mjs --all    # every suite, no cache
 npm run check
 npm run build && npm run verify
 # or one suite at a time:
 node tests/fixes5.mjs    # ... through the last fixes suite; the gate prints the live count
 node tests/playthrough.mjs
 ```
+
+With the hooks on (`git config core.hooksPath .githooks`), a commit waits only
+for `npm run check`. The stale suites and the build then run in the background
+on that commit, and a push needs a pass for all of them.
 
 `npm run check` parses tracked `js/` files for the project's ES5 syntax
 constraints. `npm run build` creates `dist/`; `npm run verify` checks the
