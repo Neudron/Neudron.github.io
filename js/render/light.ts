@@ -190,8 +190,8 @@ export interface LightFrame {
 
 /* the game is a deep night: air stays dark while warm lamps still cut through cleanly */
 function night(c: LightFrame['cfg']): LightFrame['cfg'] {
-  if (c.wallH < 0) return { ...c, amb: c.amb.map((v) => v * 1.44), expo: c.expo * 1.12, bloom: c.bloom * 0.50, haze: c.haze * 0.52 };   /* the side views were caves already: their stone has to stay readable */
-  return { ...c, amb: c.amb.map((v) => v * 0.74), key: c.key.map((v) => v * 0.64), fogA: c.fogA * 0.60, bloom: c.bloom * 0.50, haze: c.haze * 0.52 };
+  if (c.wallH < 0) return { ...c, amb: c.amb.map((v) => v * 1.42), expo: c.expo * 1.12, bloom: c.bloom * 0.54, haze: c.haze * 0.55 };   /* the side views were caves already: their stone has to stay readable */
+  return { ...c, amb: c.amb.map((v) => v * 0.77), key: c.key.map((v) => v * 0.68), fogA: c.fogA * 0.64, bloom: c.bloom * 0.54, haze: c.haze * 0.55 };
 }
 
 export function attachLight(app: Application) {

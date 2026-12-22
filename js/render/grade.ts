@@ -1,5 +1,5 @@
-/* The mood of the whole game, once, over every scene: deep night shadows with real zone colours kept alive.
-   Darker and moodier than raw full-colour paint, without draining every room to monochrome ash. Near white stays, so text and bullets still read. */
+/* The mood of the whole game, once, over every scene: deep night shadows with real zone colours kept alive,
+   plus a crisp screen-space pixelation pass so smooth lighting, shadows and effects snap to a unified pixel grid. */
 import { Filter, GlProgram, UniformGroup } from 'pixi.js';
 
 const VERT = `#version 300 es
@@ -13,19 +13,30 @@ const FRAG = `#version 300 es
 precision highp float;
 in vec2 vTextureCoord; out vec4 finalColor;
 uniform sampler2D uTexture;
-uniform vec4 uMood;   /* colour kept, darkness, -, - */
+uniform vec4 uInputSize;
+uniform vec4 uOutputFrame;
+uniform vec4 uMood;   /* colour kept, darkness, pixel block size (px), hud guard (+top/bot strip, -top-left/bot) */
 float luma(vec3 c){ return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
-/* deep night ramp: dark in the lows, lifted in the mids so stone, foliage and sprites keep crisp detail */
+/* deep night ramp: dark in the lows, gently lifted (~5%) so stone, foliage and sprites read clearly */
 vec3 ash(float y){
-  const vec3 R[8] = vec3[8](vec3(0.0, 0.0, 0.004), vec3(0.056, 0.048, 0.092), vec3(0.118, 0.098, 0.184), vec3(0.214, 0.184, 0.310), vec3(0.356, 0.314, 0.468), vec3(0.546, 0.500, 0.642), vec3(0.788, 0.750, 0.822), vec3(0.955, 0.932, 0.902));
+  const vec3 R[8] = vec3[8](vec3(0.0, 0.0, 0.004), vec3(0.062, 0.053, 0.098), vec3(0.128, 0.107, 0.194), vec3(0.228, 0.196, 0.324), vec3(0.374, 0.332, 0.486), vec3(0.564, 0.518, 0.656), vec3(0.800, 0.762, 0.832), vec3(0.958, 0.935, 0.906));
   float k = clamp(y / 0.97, 0.0, 1.0) * 7.0, i = min(6.0, floor(k)); return mix(R[int(i)], R[int(i) + 1], k - i); }
 float near(float h, float at, float wide){ float d = abs(h - at); d = min(d, 6.0 - d); return max(0.0, 1.0 - d / wide); }
 void main(){
-  vec4 src = texture(uTexture, vTextureCoord);
+  vec2 uv = vTextureCoord;
+  vec2 px = uv * uInputSize.xy;
+  bool hud = uMood.w > 0.0 ? (px.y < uMood.w || px.y > uOutputFrame.w - uMood.w - 10.0)
+           : uMood.w < 0.0 ? ((px.x < 220.0 && px.y < -uMood.w) || px.y > uOutputFrame.w + uMood.w) : false;
+  if (uMood.z > 1.0 && !hud) {
+    vec2 cell = vec2(uMood.z) * uInputSize.zw;
+    vec2 hiUv = max(0.5 * uInputSize.zw, (uOutputFrame.zw - 0.5) * uInputSize.zw);
+    uv = clamp((floor(uv / cell) + 0.5) * cell, 0.5 * uInputSize.zw, hiUv);
+  }
+  vec4 src = texture(uTexture, uv);
   if (src.a <= 0.0) { finalColor = vec4(0.0); return; }
   vec3 c = src.rgb / src.a; float y = luma(c), hi = max(c.r, max(c.g, c.b)), d = hi - min(c.r, min(c.g, c.b));
   float h = d < 0.001 ? 0.0 : hi == c.r ? mod((c.g - c.b) / d, 6.0) : hi == c.g ? (c.b - c.r) / d + 2.0 : (c.r - c.g) / d + 4.0;
-  float keep = 0.48 + 0.42 * near(h, 4.4, 0.85) + (0.46 * near(h, 0.0, 0.40) + 0.36 * near(h, 0.68, 0.55)) * smoothstep(0.08, 0.42, y + d * 0.25);
+  float keep = 0.51 + 0.40 * near(h, 4.4, 0.85) + (0.44 * near(h, 0.0, 0.40) + 0.34 * near(h, 0.68, 0.55)) * smoothstep(0.08, 0.42, y + d * 0.25);
   vec3 a = ash(y); float ya = luma(a);
   /* a small vivid red, flame or violet thing is a heart, a bullet, a lamp: it keeps its strength */
   float vivid = smoothstep(0.48, 0.78, d) * max(near(h, 0.14, 0.48), near(h, 4.4, 0.85));
@@ -35,7 +46,7 @@ void main(){
 }`;
 
 export function makeGrade() {
-  const fu = new UniformGroup({ uMood: { value: new Float32Array([1, 0.93, 0, 0]), type: 'vec4<f32>' as const } });
+  const fu = new UniformGroup({ uMood: { value: new Float32Array([1, 0.90, 3, 0]), type: 'vec4<f32>' as const } });
   const filter = new Filter({ glProgram: GlProgram.from({ vertex: VERT, fragment: FRAG, name: 'neu-grade' }), resources: { fu } });
   filter.resolution = 'inherit';
   return filter;
