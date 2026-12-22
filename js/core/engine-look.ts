@@ -312,19 +312,51 @@
       return cv;
     });
   }
+  /* baked at 1 px per art px and shown at SKY_PX: the sky keeps the same chunky grain as the rooms in front of it */
+  var SKY_PX = 3, NEB_W = 320, NEB_H = 224;
   function skyMoonTex(R) {
     return skySizedTex('moon', R, function () {
-      var D = R * 2 + 1, cv = mkCanvas(D, D), g = cv.getContext('2d'), x, y;
-      for (y = -R; y <= R; y++) for (x = -R; x <= R; x++) {
-        var d = Math.hypot(x, y); if (d > R) continue;
-        var lit = Math.hypot(x + R * 0.45, y - R * 0.1) > R * 0.95;     /* a crescent, lit on the right */
-        g.fillStyle = lit ? (d > R - 3 ? '#8E6BD6' : '#B892FF') : '#1A1430'; g.fillRect(x + R, y + R, 1, 1);
+      var H = R + 7, D = H * 2 + 1, cv = mkCanvas(D, D), g = cv.getContext('2d'), x, y;
+      var seas = [[-0.1, -0.45, 0.26], [0.42, -0.1, 0.3], [0.2, 0.42, 0.2], [0.62, 0.42, 0.14], [0.05, 0.05, 0.12]];
+      for (y = -H; y <= H; y++) for (x = -H; x <= H; x++) {
+        var d = Math.hypot(x, y), c = '';
+        if (d > R + 0.4) c = d < R + 3 ? '#2E2358' : d < R + 6.5 ? '#221A48' : '';
+        else {
+          var term = Math.hypot(x + R * 0.62, y - R * 0.12) - R * 1.02;          /* < 0: the dark side */
+          c = term < 0 ? '#2A2150' : term < 2 ? '#7D63C4' : d > R - 1.6 && x < 0 ? '#C9B4F5' : '#E9DDFF';
+          if (term >= 2) for (var i = 0; i < seas.length; i++) {
+            var q = Math.hypot(x - seas[i][0] * R, y - seas[i][1] * R) / (seas[i][2] * R);
+            if (q < 1) c = q > 0.72 && y > seas[i][1] * R ? '#F7F0FF' : '#C0A6F0';
+          }
+        }
+        if (c) { g.fillStyle = c; g.fillRect(x + H, y + H, 1, 1); }
+      }
+      return cv;
+    });
+  }
+  /* the river of stars: warped value noise cut into four flat tones, tileable both ways */
+  function skyNebulaTex() {
+    return NEU.gfx.texture('engine/sky/nebula', function () {
+      var cv = mkCanvas(NEB_W, NEB_H), g = cv.getContext('2d'), x, y;
+      function n(u, v, p, s) {                                              /* value noise with period p x p */
+        var i = Math.floor(u), j = Math.floor(v), f = u - i, k = v - j; f = f * f * (3 - 2 * f); k = k * k * (3 - 2 * k);
+        function h(a, b) { return hash(((a % p) + p) % p, ((b % p) + p) % p, s); }
+        return (h(i, j) * (1 - f) + h(i + 1, j) * f) * (1 - k) + (h(i, j + 1) * (1 - f) + h(i + 1, j + 1) * f) * k;
+      }
+      for (y = 0; y < NEB_H; y++) for (x = 0; x < NEB_W; x++) {
+        var u = x / NEB_W, v = y / NEB_H, wx = n(u * 5, v * 5, 5, 11) - 0.5, wy = n(u * 5, v * 5, 5, 23) - 0.5;
+        var f = n((u + wx * 0.16) * 7, (v + wy * 0.16) * 7, 7, 3) * 0.55 + n((u + wx * 0.1) * 17, (v + wy * 0.1) * 17, 17, 5) * 0.3 + n(u * 41, v * 41, 41, 7) * 0.15;
+        var c1 = Math.abs(((v - u * 1 + 0.12 * Math.sin(u * 6.2832) + 1.5) % 1) - 0.5) * 2;      /* a diagonal band that closes on itself */
+        f += 0.27 * (1 - c1 * 1.9);
+        var c = f > 0.84 ? '#3F2F72' : f > 0.74 ? '#30265E' : f > 0.64 ? '#241C4A' : f > 0.55 ? '#1C163C' : '';
+        if (c) { g.fillStyle = c; g.fillRect(x, y, 1, 1); }
+        if (f > 0.64 && hash(x, y, 91) > 0.985) { g.fillStyle = hash(x, y, 92) > 0.7 ? '#F1E6FF' : '#A58FE0'; g.fillRect(x, y, 1, 1); }
       }
       return cv;
     });
   }
   /* sky(root, w, h, camX, camY, zoneName, opts?): bands, two parallax star depths (0.1 / 0.2 of the camera, whole px),
-     the moon fixed in sky space at (.82w, .20sh) with R = 4.5 % of the sky height (sh). camX/camY are screen px. opts.horizon (px) ends
+     a nebula tile (0.05), the moon fixed in sky space at (.82w, .20sh) with R = 5.5 % of the sky height (sh). camX/camY are screen px. opts.horizon (px) ends
      the sky early for a side-view stage that paints its own ground; opts.now (ms) drives the twinkle (1 Hz, hard steps,
      static under reduced motion). Returns false when it drew nothing (no Pixi, or `NEU.engineLook.skyOff` for the harness).
      It adds ~8 pooled nodes per call: the stage root must be recycled each frame (resetPixiPool) or they pile up. */
@@ -336,6 +368,8 @@
     var now = opts && opts.now != null ? opts.now : (window.performance ? performance.now() : 0);
     var phase = reduced ? 0 : Math.floor(now / 500) & 1;
     ts = acquirePixi(root, 'TilingSprite'); ts.texture = skyBandsTex(sh); ts.width = w; ts.height = sh;
+    ts = acquirePixi(root, 'TilingSprite'); ts.texture = skyNebulaTex(); ts.width = w; ts.height = sh;
+    ts.tileScale.set(SKY_PX, SKY_PX); ts.tilePosition.set(-Math.round(camX * 0.05 / SKY_PX) * SKY_PX, -Math.round(camY * 0.05 / SKY_PX) * SKY_PX);
     for (i = 0; i < 2; i++) {
       var ox = -Math.round(camX * STAR_PAR[i]), oy = -Math.round(camY * STAR_PAR[i]);
       for (var t = 0; t < 3; t++) {
@@ -344,8 +378,8 @@
         ts.alpha = t === 0 || reduced ? 1 : (phase === t - 1 ? 1 : 0.4);
       }
     }
-    var R = Math.max(4, Math.round(sh * 0.045)), mx = Math.round(w * 0.82), my = Math.round(sh * 0.2);
-    var mp = acquirePixi(root, 'Sprite'); mp.texture = skyMoonTex(R); mp.position.set(mx - R, my - R);
+    var R = Math.max(6, Math.round(sh * 0.055 / SKY_PX)), mx = Math.round(w * 0.82), my = Math.round(sh * 0.2);
+    var mp = acquirePixi(root, 'Sprite'); mp.texture = skyMoonTex(R); mp.scale.set(SKY_PX, SKY_PX); mp.position.set(mx - (R + 7) * SKY_PX, my - (R + 7) * SKY_PX);
     return true;
   }
 
@@ -929,32 +963,42 @@
   }
 
   /* ── the player ──────────────────────────────────────────────────────
-     Same 9-wide character as v1 and dark.js. v2 adds a four-step walk
-     (stride, pass, stride, pass) with the body dipping a pixel on each
-     stride, a blink, and a one-frame settle when you stop. */
-  var PAL = { h: '#241d2e', H: '#3a2f4a', s: '#E8DCC8', S: '#c9b9a2', e: '#241d2e',
-              c: '#6F5FA6', C: '#8a7bc4', d: '#54468a', b: '#191426' };
+     15 wide, 23 tall: cowlick, pale scarf, violet coat. Head + coat + legs; a stride row set is one row shorter, so the
+     body dips a pixel on each stride and the feet stay on the floor. 'right' is 'left' flipped. */
+  var PAL = { k: '#1B1426', h: '#2F2542', H: '#4C3B69', j: '#7560A0', s: '#F3E2D4', S: '#D2AFAC', e: '#1B1426', p: '#E59AA4', c: '#6C57AC', C: '#9680DA', d: '#493A80', D: '#332860', w: '#EDE2F4', W: '#B7A2D2', b: '#2C2138', B: '#56456A' };
   var BODY = {
-    down:  ['..hhhhh..', '.hHhhhHh.', '.hsssssh.', '.hsesesh.', '.hsssssh.',
-            '..sssss..', '.cCcccCc.', 'scccccccs', '.cdcccdc.', '..ccccc..'],
-    up:    ['..hhhhh..', '.hHhhhHh.', '.hhhhhhh.', '.hhhhhhh.', '.hhhhhhh.',
-            '..sssss..', '.cCcccCc.', 'scccccccs', '.cdcccdc.', '..ccccc..'],
-    left:  ['..hhhh...', '.hHhhhh..', '.hssssh..', '.essssh..', '.hssssh..',
-            '..sssss..', '..cCccc..', '.sccccc..', '..cdccc..', '..cccc...']
+    down: [
+      '.......kk......', '....kkkkHkk....', '..kkhHHHHhhkk..', '.khHjjHHHhhhhk.', '.khHjHHHhhhhhk.',
+      'khHHHhhhhhhhhhk', 'khHhhshhhshhhhk', 'khhhssshsssshhk', 'khhsessssseshhk', '.khsessssseshk.',
+      '.khpsssssssphk.', '..kkSsssssSkk..', '..kwwwwwwwwwk..', '.kCcwwWWWwwcdk.', '.kCccccccccddk.',
+      'kCckcccccccdkdk', 'kCckcCccccddkdk', 'ksskccccccdksSk', '.kkkCcccddDkkk.'],
+    up: [
+      '......kk.......', '....kkHkkkk....', '..kkhHHHHhhkk..', '.khHjjHHHhhhhk.', '.khHjHHHHhhhhk.',
+      'khHHHHHhhhhhhhk', 'khHHHhhhhhhhhhk', 'khHhhhhhHhhhhhk', 'khhhHhhhhhhhhhk', '.khhHhhhhhhhhk.',
+      '.khhhhhhhhHhhk.', '..kkhhkhhkhkk..', '..kwwwwwwwwwk..', '.kCcwWWwwwwcdk.', '.kCcccwWcccddk.',
+      'kCckccwWcccdkdk', 'kCckccwwWccdkdk', 'ksskcckwkcdksSk', '.kkkCcckcddkkk.'],
+    left: [
+      '......kk.......', '....kkkHkkk....', '..kkhHHHHhhkk..', '.khHjjHHhhhhhk.', '.khHjHHhhhhhhk.',
+      '.khHHhhhhhhhhhk', '.kshhshhhhhhhhk', '.ksssshhhhhhhhk', '.kssessshhhhhhk', '.kssesssshhhhk.',
+      '.kspsssSshhhhk.', '..kkssssSkhkk..', '...kwwwwwwwk...', '..kwwWWWwwwwk..', '...kCcccccdkwk.',
+      '...kCckcccdkwWk', '...kCckcccdDkWk', '...kCcksskdDkk.', '...kCcckkcddDk.']
   };
   var BLINK = { down: BODY.down.slice(), left: BODY.left.slice() };
-  BLINK.down[3] = '.hsssssh.';
-  BLINK.left[3] = '.ssssssh.';
-  var LEGS = [['..c...c..', '..b...b..', '..b...b..'],   /* stand   */
-              ['...c.c...', '...b.b...', '..b...b..'],   /* stride A */
-              ['..c...c..', '..bb.bb..', '..b...b..']];  /* stride B */
-  /* Seated (api.sit): the 'down' torso with the legs folded forward —
-     two wide rows instead of three stray ones. Always faces the room. */
-  var SIT = ['..hhhhh..', '.hHhhhHh.', '.hsssssh.', '.hsesesh.', '.hsssssh.',
-             '..sssss..', '.cCcccCc.', 'scccccccs', '.cdcccdc.',
-             '..cccccc..', '..bbbbbb..'];
-  /* Crouch (api.sit's middle frame, act 'crouch'): the standing torso on bent knees, SIT's 11 rows. */
-  var CROUCH = BODY.down.slice(0, 8).concat(['..cccccc..', '.cccccccc.', '..bbbbbb..']);
+  BLINK.down[8] = 'khhssssssssshhk'; BLINK.down[9] = '.khkksssskkhhk.';
+  BLINK.left[8] = '.ksssssshhhhhhk'; BLINK.left[9] = '.kkksssshhhhhk.';
+  /* stand, stride A, stride B */
+  var LEGS = {
+    front: [['...kddDkDddk...', '...kbbbkbbbk...', '..kBbbbkBbbbk..', '..kkkkkkkkkkk..'],
+      ['...kddDkbbbk...', '..kBbbbkkkkk...', '..kkkkkk.......'],
+      ['...kbbbkDddk...', '...kkkkkBbbbk..', '.......kkkkkk..']],
+    side: [['....kddDDddk...', '....kbbbbbbk...', '...kBbbbbbbk...', '...kkkkkkkkk...'],
+      ['...kddDkkDddk..', '..kBbbk..kbbk..', '..kkkkk..kkkk..'],
+      ['....kDdddDk....', '...kBbbkbbbk...', '...kkkkkkkkk...']]
+  };
+  /* Seated (api.sit): the torso with the legs folded forward. Always faces the room. */
+  var SIT = BODY.down.slice(0, 16).concat(['ksskddDkDddksSk', '...kBbbkBbbk...', '...kkkkkkkkk...']);
+  /* Crouch (api.sit's middle frame, act 'crouch'): bent knees. */
+  var CROUCH = BODY.down.slice(0, 14).concat(['kCckcccccccdkdk', 'ksskccccccdksSk', '..kddddDddddk..', '..kBbbbkBbbbk..', '..kkkkkkkkkkk..']);
 
   var rowsMemo = {};   /* one rows array per pose, so stamp() can cache the baked sprite on it */
   function playerRows(face, phase, blink) {
@@ -963,7 +1007,7 @@
     var hit = rowsMemo[mk];
     if (hit) return hit;
     var body = (blink && BLINK[f]) ? BLINK[f] : BODY[f];
-    var legs = phase === 1 ? LEGS[1] : phase === 3 ? LEGS[2] : LEGS[0];
+    var legs = LEGS[f === 'left' ? 'side' : 'front'][phase === 1 ? 1 : phase === 3 ? 2 : 0];
     return (rowsMemo[mk] = body.concat(legs));
   }
 
@@ -1020,18 +1064,29 @@
     return p;
   }
   var PROPS = {
-    figure: { pal: { f: '#0B0910', e: '#E8DCC8' }, rows: [
-      '...kkk...', '..kccck..', '.kcCCcck.', '.kcfffck.', '.kcefeck.', '.kcfffck.', '.kccccck.',
-      'kcccdccck', 'kcCddddck', 'kccdddcck', 'kccdddcck', '.kcdddck.', '.kkkkkkk.'] },
-    witch: { pal: { f: '#0B0910', e: '#FFB0C0', h: '#1E1426' }, rows: [
-      '....k....', '...khk...', '...khk...', '..khhhk..', '.khhhhhk.', 'kkkkkkkkk',
-      '.kcfffck.', '.kcefeck.', '.kcfffck.', 'kcccdccck', 'kcCddddck', 'kccdddcck', '.kcdddck.', '.kkkkkkk.'] },
-    merchant: { pal: { f: '#2A1E14', e: '#FFF2C4', s: '#E8DCC8', b: '#6B4F2F' }, rows: [
-      '..kkkkk..', '.kCCCCCk.', 'kkkkkkkkk', '.kssssk..', '.ksesesk.', '.kssssk..', '..kssk...',
-      '.kcccccck', 'kcCbbbCck', 'kccbbbcck', 'kccbbbcck', '.kcbbbck.', '.kkkkkkk.'] },
-    sans: { pal: { w: '#EDE7DE', W: '#C9C2D6', e: '#241d2e', b: '#3B4F8A', B: '#2C3B6A', n: '#111017' }, rows: [
-      '..kkkkk..', '.kwwwwwk.', 'kwwWwwWwk', 'kwekwkewk', 'kwwwwwwwk', 'kWwnnnwWk', '.kwwwwwk.',
-      'kbbbbbbbk', 'kbBbbbBbk', 'kbbbbbbbk', '.kBbbbBk.', '.kwk.kwk.', '.kkk.kkk.'] },
+    figure: { pal: { f: '#0B0910', e: '#E8DCC8', g: '#C8A04A' }, rows: [
+      '.....kkkkk.....', '...kkCCCcckk...', '..kCCccccccdk..', '.kCCckkkkkcddk.', '.kCckfffffkcdk.',
+      '.kCckfefefkcdk.', '.kCckfefefkcdk.', '.kCckfffffkcdk.', '..kCckkkkkcdk..', '..kkCCgccddkk..',
+      '.kCCcccccccddk.', 'kCCckccccckcddk', 'kCcckcCccckccdk', 'kCcckcCccckccdk', 'kCckkcCcccdkcdk',
+      '.kkkkCcccddkkk.', '...kCCccccdDk..', '..kCCccccccdDk.', '..kcDccDccdDDk.', '..kkkkkkkkkkkk.'] },
+    witch: { pal: { f: '#EBD3D6', F: '#C9A3B4', e: '#1A1020', h: '#241A30', H: '#3E2D52', g: '#E8B84C', r: '#D8708A' }, rows: [
+      '.........kkk...', '.......kkhHk...', '......khhHk....', '.....khhhHk....', '.....khhhhHk...',
+      '....kggghhhHk..', '.kkkhhhhggghkkk', 'khhhhhhhhhhhhHk', '.kkkkkkkkkkkkk.', '..kHhfffffhHk..',
+      '..khfefffefhk..', '..khfefffefhk..', '.khhfrfffrfhhk.', '.khhkFfffFkhhk.', '.khkcCgcccckhk.',
+      '..kcCcccccdck..', '.kcCkccccckddk.', '.kFkkcCccdkkFk.', '...kcCccccdk...', '..kcCcccccddk..',
+      '..kcccDccDddk..', '..kkkkkkkkkkk..'] },
+    merchant: { pal: { s: '#E8C9A8', S: '#C49A80', e: '#2A1E14', b: '#8A6236', B: '#B08650', h: '#4A3020', w: '#E8DFCB', W: '#B9AC94', g: '#E4B44A', m: '#7A5638' }, rows: [
+      '....kkkkkkk....', '...kCCCCcccdk..', '..kCCccccccddk.', '..kggggggggggk.', 'kkkkkkkkkkkkkkk',
+      '.khsssssssssSk.', '.khsesssssesSk.', '.khsesssssesSk.', '.kssmmmmmmmsSk.', '..ksmmsssmmSk..',
+      '...kmmmmmmmk...', '.kkcwwwwwwwckk.', 'kCckwWwwwwWkcdk', 'kCckBbbbbbbkcdk', 'kCckBbbbgbbkcdk',
+      'ksskBbbbbbbkssk', '.kkkBbbbbbbkkk.', '..kcBbbbbbbdk..', '..kccbbbbbddk..', '..khhhkkkhhhk..',
+      '..kkkkk.kkkkk..'] },
+    sans: { pal: { w: '#F2EEE6', W: '#C4BCD2', e: '#171320', E: '#F4F7FF', b: '#4867B8', B: '#6E90DE', q: '#304684', n: '#171320', r: '#E9E4DC', R: '#B7AFC4', p: '#E07A9A' }, rows: [
+      '....kkkkkkk....', '..kkwwwwwwwkk..', '.kwwwwwwwwwWWk.', '.kwwwwwwwwwwWk.', 'kwweeewwweeewWk',
+      'kwweEewwweEewWk', 'kwweeewwweeewWk', 'kwwwwwweewwwwWk', '.kwnwwwwwwwnWk.', '.kwwnnnnnnnwWk.',
+      '..kkwnwnwnwkk..', '.kkBwwRRRwwqkk.', 'kBBbkwrrrwkbbqk', 'kBbkbkrrrkbkbqk', 'kBbkbbkrrkbkbqk',
+      'kbbkbbkrrkbkbqk', '.kwkbbkkkbqkwk.', '..kkkkkkkkkkk..', '...knnnknnnk...', '..kpppkkkpppk..',
+      '..kkkkk.kkkkk..'] },
     signpost: { pal: { k: '#2B2014', w: '#8A6A42', l: '#C8B48A', p: '#5A4430' }, rows: [
       'kkkkkkkkkk', 'kwwwwwwwwk', 'kwllllllwk', 'kwwwwwwwwk', 'kwllllwwwk', 'kwwwwwwwwk', 'kkkkkkkkkk',
       '....pp....', '....pp....', '....pp....', '...pppp...'] },
@@ -1548,7 +1603,9 @@
     node.alpha = 1;
     node.blendMode = 'normal';
     node.filters = null;
+    if (node.filterArea) node.filterArea = undefined;
     node.mask = null;
+    if (kind === 'Container') node.tint = 0xffffff;
     if (node.position && node.position.set) node.position.set(0, 0);
     if (node.scale && node.scale.set) node.scale.set(1, 1);
     node.rotation = 0;

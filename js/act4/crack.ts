@@ -439,7 +439,7 @@
     cv = box.querySelector('.crack-sky__hero');
     try { c = cv.getContext('2d'); } catch (e) { c = null; }
     if (c && NEU.engineLook && NEU.engineLook.drawPlayer)
-      NEU.engineLook.drawPlayer(c, 20, 44, 'right', 0, false, 3, 0, { settle: true });
+      NEU.engineLook.drawPlayer(c, 20, 44, 'right', 0, false, 2, 0, { settle: true });
     window.setTimeout(function () { cv.classList.add('is-landed'); }, SKY_LAND);
     window.setTimeout(function () { cap.className = 'crack-sky__cap is-on'; }, SKY_LAND + 120);
     window.setTimeout(done, SKY_DONE);
