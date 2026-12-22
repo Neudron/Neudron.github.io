@@ -383,6 +383,7 @@
   }
   /* a pool of light or shadow: three stepped bands, no gradient */
   function pool(R, g, cx, cy, rx, ry, col, a) {
+    if (NEU.engineLook.litOn()) return;   /* real light: js/render/light.ts */
     var b = [1, 0.7, 0.42];
     for (var i = 0; i < 3; i++) { g.globalAlpha = a; blob(R, cx, cy, Math.round(rx * b[i]), Math.round(ry * b[i]), col); }
     g.globalAlpha = 1;

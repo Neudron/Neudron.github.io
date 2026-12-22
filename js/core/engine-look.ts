@@ -1223,8 +1223,9 @@
   /* The warm additive halo: same idea, in screen px, one sprite per
      (colour, radius step of 2px, alpha step of 0.02). */
   var glowSprites = {}, glowCount = 0;
+  /* halos painted by hand: only the fallback path needs them, the lit frame lights the floor for real */
   function glow(ctx, x, y, r, col, a) {
-    if (r <= 0) return;
+    if (r <= 0 || litOn()) return;
     var qr = Math.max(2, Math.round(r / 2) * 2), qa = Math.max(0.02, Math.round(a * 50) / 50);
     var key = col + '|' + qr + '|' + qa, sp = glowSprites[key];
     if (!sp) {
@@ -2063,7 +2064,7 @@
      a transform, not a new Sprite per light per frame. */
   var glowPool = [];
   function glowPixi(root, x, y, r, col, a, idx) {
-    if (r <= 0) return;
+    if (r <= 0 || litOn()) return;
     var gfx = NEU.gfx, pixi = gfx.pixi;
     var qr = Math.max(2, Math.round(r / 2) * 2), qa = Math.max(0.02, Math.round(a * 50) / 50);
     var key = col + '|' + qr + '|' + qa, sp = glowSprites[key];
@@ -2208,6 +2209,65 @@
     if (flash > 0) g.rect(0, 0, w, h).fill({ color: 0xDDE6FF, alpha: flash * 0.32 });
   }
 
+  /* ── the lit frame ───────────────────────────────────────────────────
+     One row per tileset for js/render/light.ts. amb = what the air gives (colour x strength), cap = how much of it a
+     wall top keeps, key = sun / moon / window light with its direction (towards the source), len = how far walls throw
+     its shadow (0: no shadows, it only models the relief), wallH = px of wall face above the floor line, wet = floor
+     reflections, gainL = lamp strength, reach = lamp radius factor. */
+  var LIT0: any = { amb: [0.34, 0.33, 0.44], cap: 0.55, key: [0.10, 0.10, 0.16], dir: [-0.6, -0.8], len: 0, cloud: 0, wallH: 28, wet: 0, relief: 1,
+    expo: 1.7, fog: [0.3, 0.3, 0.4], fogA: 0, shade: [0.03, 0.02, 0.07], shadeA: 0.5, hi: [1, 0.98, 0.94], sat: 1.12, bloom: 1, haze: 0.012, contrast: 0.35,
+    gainL: 1.9, reach: 1.7 };
+  function lit(o) { var r: any = {}, k; for (k in LIT0) r[k] = LIT0[k]; for (k in o) r[k] = o[k]; return r; }
+  var LIT: any = {
+    woods:  lit({ gainL: 1.4, amb: [0.24, 0.34, 0.44], key: [0.42, 0.52, 0.72], dir: [-0.55, -0.83], len: 26, cloud: 0.75, fog: [0.42, 0.56, 0.66], fogA: 0.34, shade: [0.01, 0.05, 0.09], wallH: 0, cap: 1 }),
+    castle: lit({ amb: [0.62, 0.52, 0.84], key: [0.26, 0.22, 0.36], expo: 2.3, gainL: 2.0, reach: 2.1, shade: [0.05, 0.02, 0.09], fog: [0.45, 0.36, 0.55], fogA: 0.10 }),
+    city:   lit({ amb: [0.42, 0.47, 0.68], key: [0.22, 0.27, 0.42], expo: 2, len: 18, wet: 0.8, shade: [0.02, 0.04, 0.10], fog: [0.40, 0.46, 0.60], fogA: 0.14 }),
+    home:   lit({ amb: [0.42, 0.40, 0.56], key: [0.14, 0.14, 0.20] }),
+    dad:    lit({ amb: [0.30, 0.26, 0.28] }),
+    prize:  lit({ amb: [0.36, 0.24, 0.46], shade: [0.06, 0.01, 0.10] }),
+    storm:  lit({ amb: [0.28, 0.34, 0.54], key: [0.26, 0.32, 0.50], len: 22, cloud: 0.6, wet: 1, wallH: 0, cap: 1, shade: [0.01, 0.03, 0.09], fog: [0.40, 0.48, 0.64], fogA: 0.22 }),
+    savanna: lit({ amb: [0.44, 0.32, 0.46], key: [1.05, 0.62, 0.34], dir: [-0.92, -0.38], len: 40, cloud: 0.35, wallH: 0, cap: 1, shade: [0.10, 0.03, 0.12], hi: [1.04, 0.96, 0.84], fog: [0.95, 0.62, 0.42], fogA: 0.12 }),
+    exo:    lit({ amb: [0.30, 0.38, 0.46], key: [0.10, 0.14, 0.18], shade: [0.01, 0.05, 0.08], fog: [0.40, 0.55, 0.62], fogA: 0.12 })
+  };
+  LIT.wex_woods = LIT.woods; LIT.wex_city = LIT.city; LIT.wex_savanna = LIT.savanna; LIT.wex_lab = LIT.exo;
+  function litOn() { return !!(NEU.gfx && NEU.gfx.light && !NEU.lowEnd); }
+  var litOcc: any = { room: null, grid: null }, litMix: any = {};
+  function lin(col, warm) { var c = hex2rgb(col || warm || '#FFE2A0'); return [Math.pow(c[0] / 255, 1.7), Math.pow(c[1] / 255, 1.7), Math.pow(c[2] / 255, 1.7)]; }
+  function litCfg(name, from, k) {
+    var a = LIT[name] || LIT0, b = from ? LIT[from] || LIT0 : null;
+    if (!b || k >= 1) return a;
+    for (var f in a) litMix[f] = typeof a[f] === 'number' ? b[f] + (a[f] - b[f]) * k : a[f].map(function (v, i) { return b[f][i] + (v - b[f][i]) * k; });
+    return litMix;
+  }
+  /* art = the container that holds everything the light falls on; o = { zone, from, fade, room, solid, lights, figures, dark, w, h, S, ox, oy, now } */
+  function drawLit(art, o) {
+    var cfg = litCfg(o.zone, o.from, o.fade), room = o.room, g = room.grid, W = room.w || (g[0] || '').length, H = room.h || g.length, x, y, i;
+    if (litOcc.room !== room || litOcc.grid !== g) {
+      var data = new Uint8Array(W * H * 4), row, ch;
+      for (y = 0; y < H; y++) for (row = g[y] || '', x = 0; x < W; x++) {
+        ch = x < row.length ? row[x] : '#'; i = (y * W + x) * 4;
+        data[i] = o.solid.indexOf(ch) >= 0 ? 255 : 0; data[i + 1] = ch === ',' ? 255 : 0; data[i + 3] = 255;
+      }
+      litOcc = { room: room, grid: g, w: W, h: H, data: data, key: data };
+    }
+    function wall(tx, ty) { return tx < 0 || ty < 0 || tx >= W || ty >= H || litOcc.data[(ty * W + tx) * 4] > 0; }
+    var warm = zone(o.zone).warm, vw = o.w / o.S, vh = o.h / o.S, mx = o.ox / o.S + vw / 2, my = o.oy / o.S + vh / 2, list = [], L;
+    for (i = 0; i < o.lights.length; i++) {
+      L = o.lights[i];
+      var r = L.r * cfg.reach, tx = Math.floor(L.x / 16), ty = Math.floor(L.y / 16), s = 0;
+      if (Math.abs(L.x - mx) > vw / 2 + r || Math.abs(L.y - my) > vh / 2 + r) continue;
+      while (s < 48 && wall(tx, Math.floor((L.y + s) / 16))) s += 8;
+      list.push({ x: L.x, y: L.y, r: r, p: (L.a == null ? 1 : L.a) * cfg.gainL, c: lin(L.col, L.player ? '#CFC4E8' : warm), s: s >= 48 ? 0 : s, d: Math.abs(L.x - mx) + Math.abs(L.y - my) });
+    }
+    if (list.length > NEU.gfx.light.LMAX) list.sort(function (a, b) { return a.d - b.d; });
+    if (o.dark) { cfg = litCfg(o.zone, null, 1); var dk: any = {}; for (var f in cfg) dk[f] = cfg[f]; dk.amb = [0.035, 0.035, 0.055]; dk.key = [0, 0, 0]; dk.fogA = 0; cfg = dk; }
+    var fl = NEU.gfx.light.paint({ w: o.w, h: o.h, scale: o.S, ox: o.ox, oy: o.oy, time: reduced ? 0 : (o.now / 1000) % 3600, occ: litOcc, lights: list, figures: o.figures, cfg: cfg });
+    if (!litArea) litArea = new NEU.gfx.pixi.Rectangle();
+    litArea.x = -32; litArea.y = -32; litArea.width = o.lw + 64; litArea.height = o.lh + 64;
+    art.filterArea = litArea; art.filters = [fl];
+  }
+  var litArea: any = null;
+
   function drawPromptPixi(root, cx, cy, s, t) {
     var pixi = NEU.gfx.pixi;
     var u = Math.max(2, Math.round(s * 0.75));
@@ -2260,7 +2320,7 @@
     drawCat: drawCat, drawCatPixi: drawCatPixi,
     playerRows: function (f, p, b) { return playerRows(f, p, b).slice(); }, walkPhase: walkPhase,
     lookFor: lookFor, drawProp: drawProp, drawPropPixi: drawPropPixi, propWidth: propWidth, props: PROPS, living: LIVING,
-    bandOf: bandOf, lampHue: lampHue, drawLight: drawLight, drawLightPixi: drawLightPixi, glow: glow, glowPixi: glowPixi,
+    bandOf: bandOf, lampHue: lampHue, drawLight: drawLight, drawLightPixi: drawLightPixi, litOn: litOn, drawLit: drawLit, LIT: LIT, glow: glow, glowPixi: glowPixi,
     weatherReset: weatherReset, weatherFadeTo: weatherFadeTo, weatherStep: weatherStep, weatherDraw: weatherDraw, weatherDrawPixi: weatherDrawPixi,
     get weather() { return { kind: wKind, count: parts.length, flash: flash, alpha: wAlpha }; },
     drawPrompt: drawPrompt, drawPromptPixi: drawPromptPixi, drawIris: drawIris, drawIrisPixi: drawIrisPixi,

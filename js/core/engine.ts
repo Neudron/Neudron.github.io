@@ -1918,10 +1918,10 @@
       ambient = 0.03;
       var lt = room.light ? room.light(API) : null;
       if (lt) out.push({ x: lt.x, y: lt.y - 6, r: darkAmt * 0.7, col: warm, glow: 0.18, a: 1 });
-      else if (!hideTransitionPlayer) out.push({ x: playerX, y: playerY - 6, r: 32, a: 0.85 });
+      else if (!hideTransitionPlayer) out.push({ x: playerX, y: playerY - 6, r: 32, a: 0.85, player: true });
     } else if (ambient < 0.9 && !hideTransitionPlayer) {
       /* a little stronger than the props' pools: the player is one dark tile on dark floor */
-      out.push({ x: playerX, y: playerY - 6, r: 40, a: 0.62 });
+      out.push({ x: playerX, y: playerY - 6, r: 40, a: L.litOn && L.litOn() ? 0.3 : 0.62, player: true });
     }
     /* entity lights */
     for (var i = 0; i < ents.length; i++) {
@@ -1940,7 +1940,8 @@
     }
     /* moonlight (ART-BIBLE §2): a lilac pool per 28x28 tiles, only where the 5x5 tiles round its centre are open ground, so pools
        stay apart (pitch > 2 x 96 px) and never sit on trees or walls. #B892FF is outside lampHue's 20..60, so it keeps its colour */
-    if (z.moon && !darkAmt) {
+    var lit = !!(L.litOn && L.litOn());   /* js/render/light.ts brings its own moon and lights the path tiles itself */
+    if (z.moon && !darkAmt && !lit) {
       var MP = 28 * TILE, mi0 = Math.floor((camSX - 96) / MP), mi1 = Math.floor((camSX + v.w + 96) / MP);
       var mj0 = Math.floor((camSY - 96) / MP), mj1 = Math.floor((camSY + v.h + 96) / MP);
       for (var mj = mj0; mj <= mj1; mj++) for (var mi = mi0; mi <= mi1; mi++) {
@@ -1951,13 +1952,13 @@
     }
     /* the lit path lights itself in the dark zones — "lit ground is
        walkable" is the woods' whole tutorial */
-    if (ambient < 0.8 && !darkAmt) {
+    if (ambient < 0.8 && !darkAmt && !lit) {
       var x0 = Math.max(0, Math.floor(camSX / TILE)), y0 = Math.max(0, Math.floor(camSY / TILE));
       var x1 = Math.min(room.w - 1, Math.ceil((camSX + v.w) / TILE)), y1 = Math.min(room.h - 1, Math.ceil((camSY + v.h) / TILE));
       for (var cy = y0; cy <= y1; cy++) for (var cx = x0; cx <= x1; cx++)
         if (at(cx, cy) === ',') out.push({ x: (cx + 0.5) * TILE, y: (cy + 0.5) * TILE, r: 20, a: 0.55 });
     }
-    return { ambient: ambient, night: night, list: out };
+    return { ambient: ambient, night: night, list: out, dark: darkAmt > 0 };
   }
 
   function drawCtx(now) {
@@ -2010,7 +2011,9 @@
         var twalk = walked + (Math.abs(tx - tp.x) + Math.abs(ty - tp.y)) / S;
         /* the snapshots under it are already graded; the player is not, so it takes the same grade (no pop at the swap) */
         var tpg = NEU.engineLook.acquirePixi(proot, 'Container');
-        NEU.engineLook.grade(tpg, areaZone || room.tileset);
+        /* a lit frame has no grade to copy: tint the player by the zone's air instead */
+        if (tl.litOn && tl.litOn()) { var ta = (tl.LIT[areaZone || room.tileset] || { amb: [0.4, 0.4, 0.5] }).amb, tm = 215 / Math.max(ta[0], ta[1], ta[2]); tpg.tint = (Math.round(ta[0] * tm) << 16) | (Math.round(ta[1] * tm) << 8) | Math.round(ta[2] * tm); }
+        else NEU.engineLook.grade(tpg, areaZone || room.tileset);
         tl.drawPlayerPixi(tpg, tx, ty, face, twalk, true, S, now);
       }
       NEU.gfx.present('engine', cv);
@@ -2164,8 +2167,24 @@
 
     if (L) {
       var lt = lightsFor(now, camSX, camSY, v, drawPX, drawPY);
-      L.weatherDrawPixi(wd, camSX, camSY, S, w, h);
-      L.drawLightPixi(wd, w, h, lt.ambient, lt.night, lt.list, camSX, camSY, S, wexClip);
+      if (L.litOn && L.litOn()) {
+        /* rain, dust and leaves hang in the lamplight, so they go under the light, not over it */
+        L.weatherDrawPixi(art, camSX, camSY, S, w, h);
+        var figs = [], k1 = proot.scale.x || 1, jx = shook ? wd.x : 0, jy = shook ? wd.y : 0;
+        if (!hideTransitionPlayer) figs.push({ x: drawPX, y: drawPY, w: 5, h: 22 });
+        if (cat && catActive()) figs.push({ x: drawCX, y: drawCY, w: 5, h: 9 });
+        for (i = 0; i < drawn.length && figs.length < 8; i++) {
+          var fe = drawn[i];
+          if (!fe.e || fe.e.t === 'exit' || !fe.k || !fe.k.width) continue;
+          var fw = fe.k.width(fe.e, S);
+          if (fw > 0) { var fp = entAt(fe.e); figs.push({ x: fp.x, y: fp.y, w: Math.min(12, fw * 0.6), h: 18 }); }
+        }
+        L.drawLit(art, { zone: areaZone || room.tileset, from: zoneFrom, fade: zoneFade, room: room, solid: tilesets[room.tileset] ? tilesets[room.tileset].solid : '#',
+          lights: lt.list, figures: figs, dark: lt.dark, w: w * k1, h: h * k1, lw: w, lh: h, S: S * k1, ox: (ox - jx) * k1, oy: (oy - jy) * k1, now: now });
+      } else {
+        L.weatherDrawPixi(wd, camSX, camSY, S, w, h);
+        L.drawLightPixi(wd, w, h, lt.ambient, lt.night, lt.list, camSX, camSY, S, wexClip);
+      }
     }
 
     /* the interact prompt, above the light so it is always readable */

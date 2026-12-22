@@ -203,7 +203,7 @@ async function main() {
   if (!sharedFiles.length) throw new Error('no shared Pixi chunks in esbuild output');
   for (const [label, entry] of [['gfx', gfxEntry], ['page', pageEntry]]) {
     const inputs = Object.keys(pixiBuild.metafile.outputs[entry].inputs);
-    const allowed = label === 'gfx' ? ['js/render/gfx.ts', 'js/render/polt.ts'] : ['js/render/page.ts'];
+    const allowed = label === 'gfx' ? ['js/render/gfx.ts', 'js/render/light.ts', 'js/render/polt.ts'] : ['js/render/page.ts'];
     if (!inputs.some((f) => allowed.includes(f)) || inputs.some((f) => !allowed.includes(f) && !f.startsWith('node_modules/')))
       throw new Error(label + ' entry contains unexpected inputs: ' + inputs.join(', '));
   }

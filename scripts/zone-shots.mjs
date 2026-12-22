@@ -2,7 +2,7 @@
 /* scripts/zone-shots.mjs — dev-only shot + look-metric harness for the visual-polish plan.
  *
  *   node scripts/zone-shots.mjs [--run name] [--only a,b] [--size 1280x720] [--ref city,woods]
- *                               [--compare run] [--jobs 3] [--url http://host:port/] [--no-shoot] [--list]
+ *                               [--compare run] [--jobs 3] [--angle gl-egl|swiftshader] [--url http://host:port/] [--no-shoot] [--list]
  *
  * Every scene is a `?dev=<console line>` job (js/core/dev.ts). A job may carry more lines; the first goes in
  * the URL, the rest run through NEU.dev.run once the first has landed. Each job gets a fresh browser context.
@@ -284,7 +284,7 @@ async function main() {
       .map((p) => path.join(HOME, '.cache/ms-playwright', p)).find((p) => fs.existsSync(p));
     const { chromium } = require('playwright-core');
     const server = await startServer();
-    const browser = await chromium.launch({ executablePath: exe, args: ['--no-sandbox', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=swiftshader'] });
+    const browser = await chromium.launch({ executablePath: exe, args: ['--no-sandbox', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=' + opt('angle', fs.existsSync('/dev/dri/renderD128') ? 'gl-egl' : 'swiftshader')] });
     const results = [];
     try {
       const queue = names.slice();

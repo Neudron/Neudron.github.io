@@ -1,5 +1,6 @@
 /* Pixi loads after discovery; scene painters opt in separately. */
 import { Application, CanvasSource, Color, ColorMatrixFilter, Container, Graphics, Matrix, Rectangle, RenderTexture, Sprite, Text, Texture, TextureStyle, TilingSprite } from 'pixi.js';
+import { attachLight } from './light';
 import { attachPolt } from './polt';
 
 (function () {
@@ -97,7 +98,8 @@ import { attachPolt } from './polt';
     app.stage.addChild(top);
     let original: HTMLCanvasElement | null = null;
     const polt = attachPolt(app);
-    const api = { pixi, renderer: app.renderer, root, top, texture, text, present, snapshot, release, polt, mounted: null as string | null };
+    const light = attachLight(app);
+    const api = { pixi, renderer: app.renderer, root, top, texture, text, present, snapshot, release, polt, light, mounted: null as string | null };
 
     function root(name: string): Container {
       let child = roots.get(name);
