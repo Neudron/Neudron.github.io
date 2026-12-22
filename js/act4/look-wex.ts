@@ -15,7 +15,7 @@
   var KK = NEU.engineKinds, E = NEU.engine, A = NEU.roomArt;
   if (!KK || !KK.kind || !E || !E.register || !A) return;
   var T = 16, PAD = 12, hash = A.hash;
-  var FLOOR = { wex_woods: 'woodsfloor', wex_city: 'wexcity', wex_savanna: 'savannafloor' };
+  var FLOOR = { wex_woods: 'woodsfloor', wex_city: 'wexcity', wex_savanna: 'savannafloor', wex_lab: 'exofloor' };
   var FX = { wex_woods: 'woodsfx', wex_savanna: 'savannafx' };
   /* a passage you walk through goes on behind its frame; a house door does not */
   var ON = { arch: 1, tunnel: 1, path: 1, gate: 1, stairs: 1, alley: 1, ridge: 1 };
@@ -48,6 +48,13 @@
         if (ok) for (y = by; y < by + bh; y++) for (x = bx; x < bx + bw; x++) g[y][x] = '#';
       }
     }
+    else if (z === 'lab') {                                /* the hall goes on behind the partition: deck and rows of pods */
+      for (y = 1; y < H - 1; y++) for (x = 1; x < W - 1; x++) if (g[y][x] === '#' && !near(x, y, 1)) g[y][x] = '.';
+      for (y = 2; y < H - 4; y += 6) for (x = 1 + (y % 4); x < W - 3; x += 5) {
+        for (k = 0; k < 30 && g[y - 1 + (k / 6 | 0)][x - 2 + k % 6] === '.'; k++);
+        if (k === 30 && hash(x, y, sd) < 0.7 && !(x < 7 && y < 6)) for (k = 0; k < 6; k++) g[y + (k >> 1)][x + (k & 1)] = '#';
+      }
+    }
     for (i = 0; i < room.entities.length; i++) {           /* the way goes on past an open passage */
       e = room.entities[i];
       if (e.t !== 'exit' || !ON[e.style] || z === 'city' && e.style === 'stairs') continue;
@@ -72,7 +79,7 @@
       var room = d.room && d.room.grid ? d.room : d.api && d.api.room, k = room && KK.all[kindOf[room.tileset]];
       if (!k) return;
       var D = Object.create(d); D.room = wide(room); D.sx = d.sx - PAD * T * d.S; D.sy = d.sy - PAD * T * d.S;
-      if (d.api && d.api.player) { D.api = Object.create(d.api, { player: { value: { x: d.api.player.x + PAD * T, y: d.api.player.y + PAD * T } } }); }
+      if (d.api && d.api.player) { D.api = Object.create(d.api, { ents: { value: function () { return { push: function (o) { return d.api.ents().push(Object.assign({}, o, { x: o.x - PAD, y: o.y - PAD })); } }; } }, player: { value: { x: d.api.player.x + PAD * T, y: d.api.player.y + PAD * T } } }); }
       k.draw(g, e, D);
     };
   }

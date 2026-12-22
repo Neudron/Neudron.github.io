@@ -2280,11 +2280,12 @@
       if (NEU.glyph && NEU.glyph.compact() && NEU.glyph.drawPixi) {
         NEU.glyph.drawPixi(stage, (/hearts/i.test(line) ? 'heart' : /eyes/i.test(line) ? 'eyes' : /rage|brothers/i.test(line) ? 'fire' : 'warning'), AX, dialY - 12, COL.bone);
       } else {
+        var dtBg = new pixi.Graphics();
+        stage.addChild(dtBg);
         var dtTxt = scalTextPixi(stage, line, AX, dialY, COL.bone, 0, 0);
         if (dtTxt.width > AW) dtTxt.scale.x = AW / dtTxt.width;
-        var dtBg = new pixi.Graphics(), dtW = Math.ceil(Math.min(dtTxt.width, AW) / 2) * 2 + 20;
+        var dtW = Math.ceil(Math.min(dtTxt.width, AW) / 2) * 2 + 20;
         dtBg.rect(AX - 10, dialY - 6, dtW, 32).fill(COL.void_); dm.rimRectPixi(dtBg, PHASE_LOOK[ph].hud, AX - 10, dialY - 6, dtW, 32, 2);
-        stage.addChildAt(dtBg, stage.getChildIndex(dtTxt));
       }
     }
 

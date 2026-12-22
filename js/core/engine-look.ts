@@ -157,7 +157,7 @@
                    ramp: ['#09090C', '#1B1B24', '#2B2B3C', '#3C4354', '#505E6A', '#64797F'] },
     wex_savanna: { floor: 'sand',   ambient: 0.64, night: '#24102A', weather: 'heat',    warm: '#FFE2A0', grade: G('#713921', 0.16, 0.12, 0.90, 0),
                    ramp: ['#14060D', '#321018', '#521A18', '#713921', '#8E632C', '#AA9738'] },
-    wex_lab:     { floor: 'metal',  ambient: 0.72, night: '#05060C', weather: 'steam',   warm: '#BFD3FF', grade: G0, sky: true,
+    wex_lab:     { floor: 'metal',  ambient: 0.72, night: '#05060C', weather: 'steam',   warm: '#BFD3FF', grade: G0,
                    ramp: ['#09090C', '#1A1B23', '#2A313B', '#3B4A52', '#4E6667', '#617B76'] }
   };
   var NEUTRAL_RAMP = ['#0A0A0B', '#1E1E23', '#34313B', '#4C4554', '#675B6A', '#807180'];
@@ -720,89 +720,12 @@
     }
   }
 
-  /* Rich dark-plane dressing for the solid quadrant caps of generated 15x11 wex_* rooms.
-     Stays strictly muted below the walkable floor value so corridors always lead the eye. */
-  function wexCapDetail(rect, p, z, tsName, x, y, solid) {
-    var X = x * T, Y = y * T, r = z.ramp || NEUTRAL_RAMP, h = hash(x, y, 211);
-    var inner = solid(x - 1, y) && solid(x + 1, y) && solid(x, y - 1) && solid(x, y + 1);
-    if (tsName === 'wex_woods') {
-      /* dense overlapping rounded canopy that bridges tile borders with zero corner-dot grid */
-      var wx = ((hash(x, y, 212) * 3) | 0), wy = ((hash(x, y, 213) * 3) | 0);
-      rect(r[1], X, Y, T, T);
-      if (h < 0.35) { rect(r[0], X + wx + 1, Y + wy + 7, 10, 4); rect(r[0], X + wx + 3, Y + wy + 6, 6, 6); }
-      else if (h > 0.68) { rect(r[0], X + 4 - wx, Y + 10 - wy, 8, 4); }
-      /* rounded crown dome overlapping left/right depending on tile hash */
-      rect(r[2], X + wx, Y + wy + 1, 12, 6);
-      rect(r[2], X + wx + 2, Y + wy, 8, 8);
-      if (h > 0.55) { rect(r[2], X + 10 - wx, Y + 10 - wy, 6, 4); rect(r[2], X + 11 - wx, Y + 9 - wy, 4, 6); }
-      if (h > 0.72) { rect(r[3], X + wx + 3, Y + wy + 1, 5, 2); }
-      else if (inner && h < 0.16) { rect(r[3], X + 2, Y + 11, 4, 2); }
-      return;
-    }
-    if (tsName === 'wex_city') {
-      var off = (y & 1) ? 4 : 0;
-      rect(r[0], X, Y, T, T);
-      rect(r[1], X, Y + 1, T, 6); rect(r[1], X, Y + 9, T, 6);
-      rect(r[0], X + off, Y + 1, 1, 6); rect(r[0], X + ((off + 8) & 15), Y + 1, 1, 6);
-      rect(r[0], X + ((off + 4) & 15), Y + 9, 1, 6); rect(r[0], X + ((off + 12) & 15), Y + 9, 1, 6);
-      rect(r[2], X, Y + 1, T, 1); rect(r[2], X, Y + 9, T, 1);
-      if (inner && h < 0.14) {
-        /* dark roof vent / hatch */
-        rect(r[0], X + 4, Y + 4, 8, 8); rect(r[2], X + 5, Y + 5, 6, 2);
-      } else if (inner && h > 0.90) {
-        /* sparse dim warm/cool attic skylight */
-        rect(r[0], X + 5, Y + 5, 6, 6);
-        rect(h > 0.95 ? '#C88E4A' : '#4E6670', X + 6, Y + 6, 4, 4);
-        rect(h > 0.95 ? '#FFB45E' : '#64797F', X + 6, Y + 6, 2, 2);
-      }
-      return;
-    }
-    if (tsName === 'wex_savanna') {
-      var s1 = ((hash(x >> 1, y, 221) * 4) | 0);
-      rect(r[0], X, Y, T, T);
-      rect(r[1], X, Y + s1, T, 6);
-      rect(r[1], X, Y + ((s1 + 9) % 14), T, 5);
-      rect(r[2], X, Y + s1, T, 2);
-      if (h > 0.72) {
-        var gx = 3 + ((hash(x, y, 222) * 7) | 0), gy = 4 + ((hash(x, y, 223) * 7) | 0);
-        rect('#2A2610', X + gx, Y + gy + 2, 6, 2);
-        rect('#3D3A2A', X + gx + 1, Y + gy, 4, 2);
-      } else if (h < 0.16) {
-        /* faint sandstone ridge */
-        rect('#582120', X + 2, Y + s1 + 1, 8, 2);
-      }
-      return;
-    }
-    if (tsName === 'wex_lab') {
-      rect(r[0], X, Y, T, T);
-      rect(r[1], X + 1, Y + 1, T - 2, T - 2);
-      rect(r[2], X + 1, Y + 1, T - 2, 1); rect(r[2], X + 1, Y + 1, 1, T - 2);
-      rect(r[2], X + 2, Y + 2, 2, 2); rect(r[2], X + T - 4, Y + 2, 2, 2);
-      rect(r[2], X + 2, Y + T - 4, 2, 2); rect(r[2], X + T - 4, Y + T - 4, 2, 2);
-      if ((y === 1 || y === 9) && solid(x - 1, y) && solid(x + 1, y)) {
-        /* continuous horizontal bulkhead conduit along outer gallery rows */
-        rect(r[2], X, Y + 7, T, 2);
-        if ((x & 1) === 0) rect(r[3], X + 7, Y + 6, 2, 4);
-      } else if (inner && h > 0.80) {
-        /* grated vent panel */
-        rect(r[0], X + 4, Y + 5, 8, 6);
-        rect(r[2], X + 5, Y + 6, 6, 1); rect(r[2], X + 5, Y + 8, 6, 1);
-      } else if (inner && h > 0.66 && h <= 0.74) {
-        /* dim status LED pair */
-        rect(r[0], X + 5, Y + 6, 6, 4);
-        rect(h > 0.70 ? '#6A6AD4' : '#208A92', X + 6, Y + 7, 2, 2);
-        rect(h > 0.70 ? '#B892FF' : '#48C0C8', X + 9, Y + 7, 1, 2);
-      }
-    }
-  }
-
   function wallCell(g, rect, p, z, mat, x, y, solid, tsName?) {
     var X = x * T, Y = y * T;
     var open = !solid(x, y + 1);            /* a face shows */
     var capH = open ? 6 : T;
     var capCol = mat === 'foliage' ? p.leafLo : p.cap;
     rect(capCol, X, Y, T, capH);
-    if (!open && tsName && tsName.indexOf('wex_') === 0) wexCapDetail(rect, p, z, tsName, x, y, solid);
     /* rim on the cap wherever it meets open floor — the edge the eye
        uses to read where a wall ends */
     var rim = mat === 'foliage' ? p.leaf : p.capRim;
@@ -2174,26 +2097,20 @@
     root.addChild(sprite);
   }
 
-  function drawLightPixi(root, w, h, ambient, night, lights, camX, camY, S, clip?) {
+  function drawLightPixi(root, w, h, ambient, night, lights, camX, camY, S) {
     if (ambient >= 0.999 && !lights.length) return;
     var g = lightCanvas(w, h);
     if (!g) return;
     var W = lcv.width, H = lcv.height;
-    var cx0 = 0, cy0 = 0, cx1 = W, cy1 = H;
-    if (clip) {
-      cx0 = Math.max(0, Math.round(clip.x / LQ)); cy0 = Math.max(0, Math.round(clip.y / LQ));
-      cx1 = Math.min(W, Math.round((clip.x + clip.w) / LQ)); cy1 = Math.min(H, Math.round((clip.y + clip.h) / LQ));
-    }
     var lk = lightKeyOf(w, h, ambient, night, lights, camX, camY, S);
-    var cacheKey = clip ? lk.key + '|c' + cx0 + ',' + cy0 + ',' + cx1 + ',' + cy1 : lk.key;
     var dirty = false;
-    if (cacheKey !== lightKey) {
-      lightKey = cacheKey;
+    if (lk.key !== lightKey) {
+      lightKey = lk.key;
       dirty = true;
       g.globalCompositeOperation = 'source-over';
       g.clearRect(0, 0, W, H);
       g.fillStyle = rgba(night, Math.max(0, Math.min(1, 1 - ambient)));
-      if (cx1 > cx0 && cy1 > cy0) g.fillRect(cx0, cy0, cx1 - cx0, cy1 - cy0);
+      g.fillRect(0, 0, W, H);
       g.globalCompositeOperation = 'destination-out';
       g.imageSmoothingEnabled = false;
       var i, L;
@@ -2210,17 +2127,10 @@
     var sp = acquirePixi(root, 'Sprite');
     sp.texture = tex;
     sp.scale.set(LQ, LQ);
-    var glowRoot = root;
-    if (clip && lights.length) {
-      glowRoot = acquirePixi(root, 'Container');
-      var gMask = acquirePixi(root, 'Graphics');
-      gMask.rect(Math.round(clip.x), Math.round(clip.y), Math.round(clip.w), Math.round(clip.h)).fill(0xFFFFFF);
-      glowRoot.mask = gMask;
-    }
     for (var li = 0; li < lights.length; li++) {
       var LL = lights[li];
       if (!LL.col || !LL.glow) continue;
-      glowBandPixi(glowRoot, Math.round(LL.x * lk.k) - lk.qx, Math.round(LL.y * lk.k) - lk.qy, LL.r * lk.k * 0.7, LL.col, LL.glow, li, lk.qx, lk.qy);
+      glowBandPixi(root, Math.round(LL.x * lk.k) - lk.qx, Math.round(LL.y * lk.k) - lk.qy, LL.r * lk.k * 0.7, LL.col, LL.glow, li, lk.qx, lk.qy);
     }
   }
 

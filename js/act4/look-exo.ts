@@ -1875,6 +1875,49 @@
     live.push({ k: 'coolant', x: v ? x + (flip ? 5 : 10) : x, y: v ? y : y + (flip ? 5 : 10), h: len, v: v, n: x + y });
   }
 
+  /* one cell of a machine casing of any outline: a plated top, a face with a louvre, a lamp or a hatch where it meets the deck */
+  function casing(R, x, y, up, dn, lf, rt, live) {
+    var X = x * T, Y = y * T, h = hash(x, y, 57), q = Math.floor(h * 6);
+    R(X, Y, T, T, '#231F38'); R(X, Y + 7, T, 1, GUN[0]); R(X + (y & 1 ? 4 : 11), Y, 1, 7, GUN[0]); R(X + 1, Y + 1, 5, 1, '#322C4C');
+    if (h > 0.8) { R(X + 4, Y + 9, 8, 5, GUN[0]); for (q = 0; q < 3; q++) R(X + 5 + q * 2, Y + 10, 1, 3, TIT[2]); }
+    if (up) { R(X, Y, T, 1, GUN[5]); R(X, Y + 1, T, 1, GUN[3]); }
+    if (lf) { R(X, Y, 1, T, GUN[5]); R(X + 1, Y, 1, T, GUN[2]); }
+    if (rt) { R(X + 14, Y, 1, T, GUN[2]); R(X + 15, Y, 1, T, GUN[4]); }
+    if (!dn) return;
+    R(X, Y + 5, T, 19, GUN[0]); R(X, Y + 5, T, 1, GUN[5]); R(X, Y + 6, T, 14, GUN[2]); R(X, Y + 6, T, 1, GUN[4]); R(X, Y + 20, T, 2, TIT[2]); R(X, Y + 20, T, 1, TIT[4]);
+    if (lf) R(X, Y + 6, 1, 15, GUN[4]); if (rt) R(X + 15, Y + 6, 1, 15, GUN[1]);
+    q = Math.floor(h * 6);
+    if (q < 2) for (var i = 0; i < 4; i++) { R(X + 3, Y + 9 + i * 3, 10, 2, GUN[0]); R(X + 3, Y + 9 + i * 3, 10, 1, TIT[3]); }
+    else if (q < 4) { R(X + 2, Y + 8, 12, 10, GUN[0]); R(X + 3, Y + 9, 10, 8, '#0E3448'); R(X + 3, Y + 9, 10, 1, '#1A6E86'); live.push({ k: 'led', x: X + 5, y: Y + 12, w: 6, h: 1, c: q > 2 ? AMB : CY, n: x + y }); live.push({ k: 'led', x: X + 5, y: Y + 14, w: 3, h: 1, c: CY, n: x + y + 4 }); }
+    else if (q < 5) { R(X + 3, Y + 7, 3, 13, COP[2]); R(X + 3, Y + 7, 1, 13, COP[4]); R(X + 9, Y + 7, 3, 13, TIT[2]); R(X + 9, Y + 7, 1, 13, TIT[4]); R(X + 2, Y + 11, 11, 2, GUN[0]); }
+    else { R(X + 2, Y + 9, 12, 9, GUN[1]); R(X + 2, Y + 9, 12, 1, GUN[4]); R(X + 6, Y + 12, 4, 2, GUN[0]); R(X + 3, Y + 16, 1, 1, TIT[4]); R(X + 12, Y + 16, 1, 1, TIT[4]); }
+  }
+  /* a generated hall (look-wex.js) has walls of any shape: pods where a block fits one, long walls dressed, casings for the rest */
+  function anyWalls(R, room, wall, live, lamps) {
+    var x, y, k, n, done: any = {}, pods = room.seed || 0;
+    function open(a, b) { return !wall(a, b); }
+    function free(a, b) { return wall(a, b) && !done[a + ',' + b]; }
+    for (y = 0; y < room.h; y++) for (x = 0; x < room.w; x++) if (free(x, y) && open(x - 1, y) && open(x + 1, y)) {
+      for (n = 0; free(x, y + n) && open(x - 1, y + n) && open(x + 1, y + n); n++);
+      if (n < 4) continue;
+      for (k = 0; k < n; k++) done[x + ',' + (y + k)] = 1;
+      capRun(R, x * T, y * T, n * T, true, x > room.w / 2, live);
+    }
+    for (y = 0; y < room.h; y++) for (x = 0; x < room.w; x++) if (free(x, y)) {
+      for (k = 0; k < 20 && wall(x - 1 + k % 4, y - 1 + (k >> 2)) === (k % 4 % 3 > 0 && k > 3 && k < 16); k++);
+      if (k === 20) {
+        for (k = 0; k < 6; k++) done[(x + (k & 1)) + ',' + (y + (k >> 1))] = 1;
+        pod(R, x * T, y * T, ['arm', 'eye', 'worm', 'head'][pods++ % 4], live); lamps.push({ x: x + 0.5, y: y + 3.4, r: 28, col: '#78B8F0', a: 0.5 }); continue;
+      }
+      for (n = 0; free(x + n, y) && open(x + n, y + 1) && open(x + n, y - 1); n++);
+      if (n > 5) {
+        for (k = 0; k < n; k++) done[(x + k) + ',' + y] = 1;
+        wallBand(R, x * T, (x + n) * T, (y + 1) * T, y, live);
+        for (k = 1; k < n; k += 5) lamps.push({ x: x + k, y: y + 1.6, r: 34, col: k % 10 > 4 ? '#8FA8FF' : '#5CD4EC', a: 0.4 });
+      } else casing(R, x, y, open(x, y - 1), open(x, y + 1), open(x - 1, y), open(x + 1, y), live);
+    }
+  }
+
   function bakeRoom(room) {
     var hit = paints[room.id];
     if (hit) return hit;
@@ -1914,6 +1957,7 @@
         g.globalAlpha = 1;
       }
       /* walls: tops first, then faces from the back of the room to the front */
+      if (room.pad) { anyWalls(R, room, wall, live, lamps); return; }
       var seen: any = {}, pods = 0, bands = 0;
       for (x = 0; x < room.w; x++) for (y = 0; y < room.h; y++) if (wall(x, y) && !seen[x + ',' + y] && (n = runOf('#', x, y, true)) > 3) {
         for (k = 0; k < n; k++) seen[x + ',' + (y + k)] = 1;
