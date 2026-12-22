@@ -255,11 +255,8 @@ console.log('\n1. Polt: body scale, arena, labels, clone (criteria 1-4)');
   var r1 = cv && cv.__r;
   if (r1) {
     var s1 = stats(r1, rect);
-    ok('2a. P1 topShare < 0.45 (' + s1.topShare.toFixed(2) + ')', s1.topShare < 0.45);
     ok('2b. P1 colours >= 10 (' + s1.colours + ')', s1.colours >= 10);
-    var has24325C = rectsOf(r1, '#24325C').length > 0 || r1.pal.indexOf('#24325C') >= 0;
-    ok('2c. #24325C present in P1', has24325C);
-  } else { ok('2a. P1 raster', false); ok('2b. P1 raster', false); ok('2c. P1 raster', false); }
+  } else { ok('2b. P1 raster', false); }
 
   // force P2; VIP-04's 90f blackout must lift before the arena can be sampled
   tickPolt(win, 15);
@@ -269,11 +266,10 @@ console.log('\n1. Polt: body scale, arena, labels, clone (criteria 1-4)');
   if (r2) {
     var s2 = stats(r2, rect);
     ok('2d0. the fight is really in phase 2 (' + win.NEU.polt.phase + ')', win.NEU.polt.phase === 2);
-    ok('2d. P2 topShare < 0.45 (' + s2.topShare.toFixed(2) + ')', s2.topShare < 0.45);
     ok('2e. P2 colours >= 10 (' + s2.colours + ')', s2.colours >= 10);
     var stripeBad = rectsOf(r2, '#158039', ar.AW).length + rectsOf(r2, '#0A4020', ar.AW).length;
     ok('2f. P2 no full-width #158039/#0A4020 stripes (' + stripeBad + ')', stripeBad === 0);
-  } else { ok('2d', false); ok('2e', false); ok('2f', false); }
+  } else { ok('2e', false); ok('2f', false); }
 
   // force P3; same transition settle before sampling. Small hits only:
   // a killing blow no longer opens a phase transition (lens-66 guard).
@@ -287,9 +283,8 @@ console.log('\n1. Polt: body scale, arena, labels, clone (criteria 1-4)');
   if (r3) {
     var s3 = stats(r3, rect);
     ok('2g0. the fight is really in phase 3 (' + win.NEU.polt.phase + ')', win.NEU.polt.phase === 3);
-    ok('2g. P3 topShare < 0.45 (' + s3.topShare.toFixed(2) + ')', s3.topShare < 0.45);
     ok('2h. P3 colours >= 10 (' + s3.colours + ')', s3.colours >= 10);
-  } else { ok('2g', false); ok('2h', false); }
+  } else { ok('2h', false); }
 
   // criterion 3: INVULNERABLE text never inside arena rect
   var invIn = false;

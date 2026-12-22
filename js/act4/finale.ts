@@ -1,21 +1,14 @@
-/* finale.js — the figure's beam. Night sky and crescent moon, banded purple
-   beam tearing through the sky, then the skeleton by the campfire.
+/* finale.js — the figure's beam over a broken bridge at night, the fall,
+   then the skeleton by the brazier.
    Reduced motion is a fade onto that still frame. The kernel owns the clock. */
 (function () {
   'use strict';
   var NEU = window.NEU = window.NEU || {};
 
-  var W = 320, H = 180, BEAM_X = 40;
-  var HORIZON_Y = 148;
-  var START = 28, REST = 132, FIRE = 150;
+  var W = 480, H = 270;
+  var START = 60, REST = 197, FIRE = 225;   /* top of the hero, 46 px tall; the fire's rim */
   /* Owner decision A2: skin-dissolve burst and particles keep snail-acid green (matches snail.ts). */
   var ACID_LO = '#39FF6A', ACID_HI = '#9AFF8A';
-  /* finale ramp (ART-BIBLE §4) + sky/moon/lamp constants (ART-BIBLE §3, §5) */
-  var R0 = '#09090E', R1 = '#1B1B2B', R2 = '#2F2A4B', R3 = '#4F3B68', R4 = '#755082', R5 = '#996897';
-  var RIDGE_FAR = '#141226'; /* R1 (#1B1B2B) mixed 50% toward #0C0920 (ART-BIBLE §1) */
-  var WARM = '#FFE2A0', LILAC = '#B892FF', LILAC_RIM = '#6A6AD4', GLINT = '#F7EBF9';
-  var SKY_BANDS: any[] = [[0, '#120D2A'], [0.30, '#0C0920'], [0.55, '#080614'], [0.70, '#06050D'], [0.85, '#05040B']];
-  var STAR_COLS = ['#E8E4F4', '#8C86A8', '#B892FF']; /* 50 / 30 / 20 % */
   var GRANTS = ['phaseslayer', 'pulse_rifle', 'exoblade', 'magnomaly'];
 
   var live = false, age = 0, beam = 0, skin = 1, bodyY = START, fade = 1;
@@ -59,13 +52,13 @@
   }
   function spawnAcid() {
     if (parts.length) return;
-    parts.push({ x: 140, y: REST, vx: 48, vy: -24, c: ACID_LO });
-    parts.push({ x: 168, y: REST + 8, vx: -36, vy: 18, c: ACID_HI });
-    parts.push({ x: 152, y: REST + 16, vx: 22, vy: -12, c: ACID_LO });
+    parts.push({ x: HX - 12, y: REST + 6, vx: 72, vy: -36, c: ACID_LO });
+    parts.push({ x: HX + 18, y: REST + 18, vx: -54, vy: 27, c: ACID_HI });
+    parts.push({ x: HX, y: REST + 28, vx: 33, vy: -18, c: ACID_LO });
     if (!burstOnce && NEU.juice && NEU.juice.burst) {
       burstOnce = true;
       fxT = 0;
-      NEU.juice.burst(156, REST, 12, ACID_LO, 90);
+      NEU.juice.burst(HX, REST + 20, 12, ACID_LO, 90);
     }
   }
   function play(t) {
@@ -97,7 +90,8 @@
       if (skin === 0) grant();
     }
     if (fxT >= 0) { fxT += t; if (fxT > 0.9) fxT = -1; }
-    tickShed(t, beam >= 0.999 ? W - BEAM_X + 16 : Math.round(beam * (W - BEAM_X + 16)));
+    if (still) power = Math.max(0, power - t / 1.6);   /* spent: the light goes out and leaves him the fire */
+    tickShed(t);
     fade = 1;
   }
   function calm(t) {
@@ -110,16 +104,13 @@
     if (fade >= 1) { fade = 1; still = true; grant(); }
     if (fxT >= 0) { fxT += t; if (fxT > 0.9) fxT = -1; }
     if (!parts.length) {
-      for (i = 0; i < 3; i++) parts.push({ x: 144 + i * 10, y: REST, vx: 0, vy: 0, c: ACID_LO });
+      for (i = 0; i < 3; i++) parts.push({ x: HX - 14 + i * 14, y: REST + 8, vx: 0, vy: 0, c: ACID_LO });
     }
   }
-  /* ── art: sky, moon, ridges, ground, figure, skeleton baked once ──── */
-  var art = null, shed = [], embers = [], fxCv = null, fxCtx = null, fgCv = null, fgCtx = null;
-  var HAND_X = 40, HAND_Y = 113, BEAM_TOP = 56;
-  var FIRE_X = 202, FIRE_Y = 162;
-  var MOON_R = Math.max(4, Math.round(HORIZON_Y * 0.07));
-  var MOON_X = Math.round(W * 0.82), MOON_Y = Math.round(HORIZON_Y * 0.20);
-  var BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
+  /* ── art: 480 x 270. Static planes are baked once per light level; the frame is composed on one canvas ──── */
+  var FLOOR = 243, HX = 213, FIRE_X = 284, FIRE_Y = 224, MOON_X = 132, MOON_Y = 48, MOON_R = 27;
+  var ORX = 100, ORY = 130, SLOPE = (START + 31 - ORY) / (HX - ORX);   /* the beam: a straight line from the palm through the chest */
+  var art = null, shed = [], embers = [], power = 1, cv2 = null, c2 = null;
   function mk(w, h) {
     var c = document.createElement('canvas');
     c.width = w; c.height = h;
@@ -135,536 +126,557 @@
     c.fillStyle = col;
     c.fillRect(x, y, w, h);
   }
-  /* Crisp 4-band Bayer-dithered circle or ellipse light pool (ART-BIBLE §2). Zero smooth gradients. */
-  function ditherPool(c, cx, cy, rx, ry, col, alphas, maxY?) {
-    var x0 = Math.max(0, Math.floor(cx - rx)), x1 = Math.min(W - 1, Math.ceil(cx + rx));
-    var y0 = Math.max(0, Math.floor(cy - ry)), y1 = Math.min(maxY != null ? maxY : H - 1, Math.ceil(cy + ry));
-    var n = alphas.length, x, y, dx, dy, d, s, bi, frac, th;
-    var prev = c.globalAlpha;
-    c.fillStyle = col;
-    for (y = y0; y <= y1; y++) {
-      dy = (y - cy) / ry;
-      for (x = x0; x <= x1; x++) {
-        dx = (x - cx) / rx;
-        d = Math.sqrt(dx * dx + dy * dy);
-        if (d >= 1) continue;
-        s = d * n;
-        bi = Math.floor(s);
-        if (bi >= n) continue;
-        frac = s - bi;
-        th = (BAYER[y & 3][x & 3] + 0.5) / 16;
-        /* 1px Bayer transition strip right at each band edge */
-        if (frac > 0.84) {
-          if (th < (frac - 0.84) / 0.16) bi++;
-          if (bi >= n) continue;
-        }
-        c.globalAlpha = alphas[bi];
-        c.fillRect(x, y, 1, 1);
-      }
-    }
-    c.globalAlpha = prev;
+  function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
+  function noise(x, y, s) {
+    var i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, a, b;
+    u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v);
+    a = hs(i, j, s) * (1 - u) + hs(i + 1, j, s) * u; b = hs(i, j + 1, s) * (1 - u) + hs(i + 1, j + 1, s) * u;
+    return a * (1 - v) + b * v;
   }
-  function ridgeFarY(x) {
-    /* Flanking silhouettes framing the beam & player, dipping cleanly behind the campfire */
-    var y = 130;
-    if (x < 92) {
-      var u = 1 - x / 92;
-      y = Math.round(130 - u * u * 22 - Math.sin(x * 0.14) * 3.5 - Math.cos(x * 0.27) * 2);
-    } else if (x > 214) {
-      var v = (x - 214) / (W - 214);
-      y = Math.round(131 - v * v * 20 - Math.sin(x * 0.16 + 1) * 3.5 - Math.cos(x * 0.29) * 2);
-    } else {
-      /* Gentle distant crags across the central valley so the horizon reads layered, never flat */
-      y = Math.round(131 + Math.sin(x * 0.07) * 3 - Math.cos(x * 0.19) * 2);
+  function fbm(x, y, s) { return noise(x, y, s) * 0.56 + noise(x * 2.1, y * 2.1, s + 1) * 0.29 + noise(x * 4.3, y * 4.3, s + 2) * 0.15; }
+  /* col(x, y) -> a colour or '' ; written as horizontal runs */
+  function bake(w, h, col) {
+    var c = mk(w, h), k = c.getContext('2d'), x, y, a, p, q;
+    for (y = 0; y < h; y++) for (x = 0; x < w; x = a) {
+      p = col(x, y); a = x + 1;
+      while (a < w && (q = col(a, y)) === p) a++;
+      if (p) F(k, x, y, a - x, 1, p);
     }
-    /* Stepped ruined monolith spire on the far right beneath the moon */
-    if (x >= 286 && x <= 298) {
-      if (x >= 290 && x <= 294) return Math.min(y, 106);
-      return Math.min(y, 114);
-    }
-    /* Distant leaning obelisk/arch on the left flank */
-    if (x >= 60 && x <= 69) {
-      if (x >= 62 && x <= 65) return Math.min(y, 112);
-      return Math.min(y, 120);
-    }
-    /* Small broken ruin pillar near the mid-right distance */
-    if (x >= 244 && x <= 250) {
-      return Math.min(y, 120);
-    }
-    return Math.max(106, Math.min(HORIZON_Y - 3, y));
-  }
-  function ridgeNearY(x) {
-    var y = 143 + Math.sin(x * 0.065 + 0.8) * 2.2 + Math.cos(x * 0.19) * 1.2;
-    if (x < 52) y -= (52 - x) * 0.14;
-    if (x > 268) y -= (x - 268) * 0.12;
-    return Math.round(Math.max(135, Math.min(HORIZON_Y - 1, y)));
-  }
-  function bakeSky() {
-    var c = mk(W, H), k = c.getContext('2d'), i, y0, y1, y, x;
-    F(k, 0, 0, W, H, SKY_BANDS[SKY_BANDS.length - 1][1]);
-    for (i = 0; i < SKY_BANDS.length; i++) {
-      y0 = Math.round(SKY_BANDS[i][0] * HORIZON_Y);
-      y1 = i + 1 < SKY_BANDS.length ? Math.round(SKY_BANDS[i + 1][0] * HORIZON_Y) : HORIZON_Y;
-      F(k, 0, y0, W, y1 - y0, SKY_BANDS[i][1]);
-    }
-    /* Exact 1px Bayer strip where each sky band meets (ART-BIBLE §3) */
-    for (i = 1; i < SKY_BANDS.length; i++) {
-      y = Math.round(SKY_BANDS[i][0] * HORIZON_Y);
-      for (x = 0; x < W; x++) if (BAYER[y & 3][x & 3] < 8) F(k, x, y, 1, 1, SKY_BANDS[i - 1][1]);
-    }
-    /* Soft stepped Bayer moonlight aura behind the crescent moon (zero smooth gradients) */
-    ditherPool(k, MOON_X + 1, MOON_Y, MOON_R + 10, MOON_R + 10, LILAC, [0.09, 0.04], HORIZON_Y - 1);
     return c;
   }
+  function hex(c) { return [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)]; }
+  function mix(a, b, k) {
+    var p = hex(a), q = hex(b), i, s = '#';
+    for (i = 0; i < 3; i++) s += (256 + Math.round(p[i] + (q[i] - p[i]) * k)).toString(16).slice(1);
+    return s;
+  }
+
+  /* ── painter: material, tone and height per px; lit() turns them into hard tones under moon, fire and beam ── */
+  var STO = 1, CLO = 2, IRO = 3, BAN = 4, GOL = 5, SKN = 6, INK = 7, EYE = 8, WOD = 9, MOS = 10;
+  /* per material: by moon, by fire, by beam */
+  var RAMP: any = {
+    1: [['#0d0a1d', '#191433', '#282049', '#3a305f', '#504578', '#6e6396', '#9a90bc'], ['#150a1a', '#2b1528', '#4b2632', '#75393a', '#a65a3e', '#d98f50', '#f9cd84'], ['#0f0a24', '#1e123e', '#341d63', '#50308c', '#7650b8', '#a282e0', '#d6bfff']],
+    2: [['#0A080E', '#100E16', '#1E1828', '#2A2236', '#3b3050', '#574874', '#8576a6'], ['#0A080E', '#1a0f18', '#331a28', '#552a34', '#85443c', '#bd7048', '#eeb06a'], ['#0A080E', '#100E16', '#1E1828', '#35225a', '#5b3a94', '#9268d8', '#d9c0ff']],
+    3: [['#08070f', '#14121f', '#232034', '#36324c', '#514c6c', '#7a7698', '#b4b0cc'], ['#120810', '#2a1218', '#54241e', '#8a4226', '#c87032', '#f2a850', '#ffe29a'], ['#0c081c', '#1c1236', '#34205c', '#543a8a', '#7e60bc', '#ac90e6', '#e4d4ff']],
+    4: [['#1a0818', '#340e2a', '#54163a', '#76224a', '#983458', '#b85870', '#d88c96'], ['#260a14', '#4a101e', '#7c1c28', '#b03230', '#dc5a3c', '#f48c54', '#ffc486'], ['#1c0828', '#381046', '#5c1c68', '#842e8a', '#ac50ac', '#d082d0', '#f0bcf0']],
+    5: [['#241630', '#46304a', '#74545c', '#a8845e', '#cfb074', '#ecd9a0', '#fff6d8'], ['#3a1a14', '#6e341a', '#a85c24', '#dc9238', '#f8c458', '#ffe694', '#fffbe0'], ['#24123e', '#4a2c6a', '#7c5494', '#b088b8', '#d8b8d8', '#f0dcf4', '#fffaff']],
+    6: [['#2c2140', '#4c3c60', '#776488', '#a490ac', '#cdbccc', '#ebdfe4', '#fffaf4'], ['#3a1a20', '#6c3430', '#a86048', '#dc9468', '#f8c490', '#ffe6c0', '#fffaf0'], ['#2a1a4c', '#4e3580', '#7c5cb4', '#ac8ee0', '#d2bcf8', '#ece0ff', '#ffffff']],
+    7: [['#05040B', '#05040B', '#05040B', '#05040B', '#05040B', '#05040B', '#05040B']],
+    8: [['#E4E0D4', '#E4E0D4', '#E4E0D4', '#E4E0D4', '#E4E0D4', '#E4E0D4', '#E4E0D4']],
+    9: [['#120a18', '#231530', '#3a2444', '#573a58', '#7a566e', '#a08088', '#cbb0ac'], ['#1c0a10', '#3c1a1a', '#683020', '#9c502a', '#ce7e3e', '#f0b264', '#ffe0a0'], ['#160c28', '#2a1846', '#46296a', '#6a4494', '#946abe', '#bc98e4', '#e8d6ff']],
+    10: [['#0a1020', '#12202e', '#1c3440', '#2a4e52', '#417066', '#669678', '#9cc094'], ['#14100e', '#2c2414', '#4c421c', '#766a28', '#a89838', '#d8c858', '#f4ec94'], ['#100e2a', '#1e204c', '#323a72', '#4c5c98', '#7088bc', '#9cb4dc', '#d0e0ff']]
+  };
+  RAMP[7][1] = RAMP[7][2] = RAMP[7][0]; RAMP[8][1] = RAMP[8][2] = RAMP[8][0];
+  var mat, tone, high, pw, ph;
+  function sheet(w, h) { pw = w; ph = h; mat = new Uint8Array(w * h); tone = new Float32Array(w * h); high = new Float32Array(w * h); }
+  function P(x, y, m, t, z) {
+    if (x < 0 || y < 0 || x >= pw || y >= ph) return;
+    var i = y * pw + x; mat[i] = m; tone[i] = t; high[i] = z;
+  }
+  function R(x, y, w, h, m, t, z) { for (var j = y; j < y + h; j++) for (var i = x; i < x + w; i++) P(i, j, m, t, z); }
+  function inside(poly, x, y) {
+    var i, j, a, b, hit = false;
+    for (i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      a = poly[i]; b = poly[j];
+      if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) hit = !hit;
+    }
+    return hit;
+  }
+  function lit(ox, oy, beamK) {
+    var M = mat, T = tone, Z = high, w = pw, h = ph;
+    function zed(x, y, z) { return x < 0 || y < 0 || x >= w || y >= h ? z : M[y * w + x] ? Z[y * w + x] : z - 3; }
+    return bake(w, h, function (x, y) {
+      var i = y * w + x, m = M[i], z, nx, ny, X, Y, t, dx, dy, d, f, b, k, r;
+      if (!m) return '';
+      z = Z[i]; X = x + ox; Y = y + oy; t = T[i];
+      nx = clamp((zed(x + 1, y, z) - zed(x - 1, y, z)) * 0.4, -1, 1); ny = clamp((zed(x, y + 1, z) - zed(x, y - 1, z)) * 0.4, -1, 1);   /* + = faces left, + = faces up */
+      dx = FIRE_X - X; dy = FIRE_Y - 14 - Y; d = Math.hypot(dx, dy) || 1;
+      f = Math.max(0, 1 - d / 128); f = f * (0.75 + 0.7 * -(nx * dx + ny * dy) / d);
+      k = clamp(((X - ORX) + (Y - ORY) * SLOPE) / (1 + SLOPE * SLOPE), 0, 400);
+      dx = ORX + k - X; dy = ORY + k * SLOPE - Y; d = Math.hypot(dx, dy) || 1;
+      b = Math.max(0, 1 - d / 215) * 0.8 + Math.max(0, 1 - Math.hypot(ORX - X, ORY - Y) / 90) * 0.5;
+      b = beamK * b * (0.62 + 0.75 * -(nx * dx + ny * dy) / d);
+      if (f > b && f > 0.1) { r = 1; t += f * 3.4 - 0.2; }
+      else if (b > 0.14) { r = 2; t += b * 3.1 - 0.3; }
+      else { r = 0; t += (nx * 0.5 + ny * 0.86) * 0.9; }
+      return RAMP[m][r][clamp(Math.floor(t), 0, 6)];
+    });
+  }
+  /* one dressed stone out of a coursed wall: sets block tone and height for a px */
+  function masonry(x, y, bw, bh, s, base, z) {
+    var r = Math.floor(y / bh), ww = bw + Math.floor(hs(r, 3, s) * 5), u = x + Math.floor(hs(r, 1, s) * bw), c = Math.floor(u / ww), a = u - c * ww, b = y - r * bh, q = hs(c, r, s + 2);
+    if (a === 0 || b === 0) return [base - 1.3, z - 2];
+    if (q > 0.86 && a < 4 && b > bh - 4) return [base - 0.9, z - 1.5];   /* a chipped corner */
+    return [base + (q - 0.5) * 0.9 + (q > 0.7 && b > 2 && b < bh - 2 && a > 3 && a < ww - 4 && (a + b * 2) % 9 < 2 ? -0.5 : 0), z + (a === 1 || b === 1 ? -0.4 : 0)];
+  }
+
+  function bakeSky() {
+    var SKY = ['#0c0920', '#110c2a', '#171034', '#1f153f', '#291b4c', '#362358', '#472d64', '#5c3a6e'], NEB = ['#1e1446', '#2c1a5c', '#43257a', '#663694', '#9252a6'];
+    var HOLES = [[-9, -8, 5], [5, -13, 3], [-14, 5, 4], [2, 4, 6], [-4, 15, 4], [12, -4, 3], [11, 11, 3]];
+    return bake(W, 240, function (x, y) {
+      var dx = x + 0.5 - MOON_X, dy = y + 0.5 - MOON_Y, d = Math.hypot(dx, dy), i, q, n, m, a;
+      if (d < MOON_R) {
+        q = Math.hypot(dx + 9, dy + 5);   /* a waning gibbous: the shadow side is on the right */
+        a = q < 21 ? 0 : q < 27 ? 1 : q < 31 ? 2 : 3;
+        if (a < 3) for (i = 0; i < HOLES.length; i++) { n = Math.hypot(dx - HOLES[i][0], dy - HOLES[i][1]); if (n < HOLES[i][2]) { a += dx - HOLES[i][0] + dy - HOLES[i][1] < -HOLES[i][2] * 0.5 ? 2 : 1; break; } }
+        return ['#fff6e2', '#ecdcee', '#c3addc', '#8a72b6', '#6a549a'][Math.min(4, a)];
+      }
+      q = y / 236 * 7.4 + (noise(x / 40, y / 9, 4) - 0.5) * 0.7;
+      m = 1 - Math.abs(y - (x * 0.24 - 4) - (noise(x / 70, 2, 9) - 0.5) * 50) / 78;
+      n = m > 0 ? fbm(x / 58 + y / 90, y / 24 - x / 110, 21) * 0.95 + m * 0.42 : 0;
+      a = d < 33 ? 3 : d < 41 ? 2 : d < 52 ? 1 : 0;   /* the moon lifts whatever is behind it, cloud or clear sky */
+      if (n > 0.66) return NEB[Math.min(4, (n > 0.98 ? 4 : n > 0.9 ? 3 : n > 0.82 ? 2 : n > 0.74 ? 1 : 0) + a)];
+      return SKY[clamp(Math.floor(q) + a, 0, 7)];
+    });
+  }
   function bakeStars() {
-    /* ART-BIBLE §3: 2x2 clusters (15% 3x3), 1 per 30x30 px, seeded, #E8E4F4 50%, #8C86A8 30%, #B892FF 20%.
-       Strictly above the horizon ridge and clear of the moon disc. Three layers for 1 Hz antiphase twinkle. */
-    var out = [mk(W, H), mk(W, H), mk(W, H)];
-    var ks = [out[0].getContext('2d'), out[1].getContext('2d'), out[2].getContext('2d')];
-    var total = Math.round(W * HORIZON_Y / 900);
-    var i, x, y, s, rc, tw, col, grp, tries;
-    for (i = 0; i < total; i++) {
-      s = hs(i, 1, 11) < 0.15 ? 3 : 2;
-      for (tries = 0; tries < 10; tries++) {
-        x = Math.floor(hs(i, 2 + tries, 17) * (W - s));
-        y = Math.floor(hs(i, 3 + tries, 23) * (HORIZON_Y - s - 4));
-        if (y + s >= ridgeFarY(x) - 1 || y + s >= ridgeFarY(x + s - 1) - 1) continue;
-        if (Math.hypot(x + s * 0.5 - MOON_X, y + s * 0.5 - MOON_Y) < MOON_R + 5) continue;
-        break;
+    var out = [], g0, l, i, x, y, c;
+    for (l = 0; l < 3; l++) {
+      c = mk(W, 170); g0 = c.getContext('2d');
+      for (i = 0; i < (l ? 16 : 90); i++) {
+        x = Math.floor(hs(i, l, 31) * W); y = Math.floor(Math.pow(hs(i, l, 33), 1.3) * 160);
+        if (Math.hypot(x - MOON_X, y - MOON_Y) < 42) continue;
+        if (!l) F(g0, x, y, i % 5 ? 1 : 2, i % 5 ? 1 : 2, i % 3 ? '#8d82b8' : '#d9d0f2');
+        else { F(g0, x, y, 2, 2, '#fff4e6'); F(g0, x - 1, y, 1, 2, '#9f8fd0'); F(g0, x + 2, y, 1, 2, '#9f8fd0'); F(g0, x, y - 1, 2, 1, '#9f8fd0'); F(g0, x, y + 2, 2, 1, '#9f8fd0'); if (i < 3) { F(g0, x, y - 3, 1, 2, '#9f8fd0'); F(g0, x, y + 3, 1, 2, '#9f8fd0'); F(g0, x - 3, y, 2, 1, '#9f8fd0'); F(g0, x + 3, y, 2, 1, '#9f8fd0'); } }
       }
-      if (y + s >= ridgeFarY(x) - 1 || y + s >= ridgeFarY(x + s - 1) - 1) continue;
-      if (Math.hypot(x + s * 0.5 - MOON_X, y + s * 0.5 - MOON_Y) < MOON_R + 5) continue;
-      rc = hs(i, 4, 31);
-      col = rc < 0.5 ? STAR_COLS[0] : rc < 0.8 ? STAR_COLS[1] : STAR_COLS[2];
-      tw = hs(i, 5, 37);
-      grp = tw < 0.7 ? 0 : tw < 0.85 ? 1 : 2;
-      F(ks[grp], x, y, s, s, col);
-      /* Occasional tiny cross glint on larger steady bright stars (clusters, never stray 1x1 speckle) */
-      if (s === 3 && rc < 0.5) {
-        F(ks[grp], x + 1, y + 1, 1, 1, '#FFFFFF');
-      }
+      out.push(c);
     }
     return out;
   }
-  function bakeMoon() {
-    var D = MOON_R * 2 + 1, c = mk(D, D), k = c.getContext('2d'), x, y, d, lit;
-    for (y = -MOON_R; y <= MOON_R; y++) for (x = -MOON_R; x <= MOON_R; x++) {
-      d = Math.hypot(x, y);
-      if (d > MOON_R) continue;
-      lit = Math.hypot(x + MOON_R * 0.45, y - MOON_R * 0.1) > MOON_R * 0.95;
-      F(k, x + MOON_R, y + MOON_R, 1, 1, lit ? (d > MOON_R - 2.2 ? '#8E6BD6' : LILAC) : '#1A1430');
+  /* cloud bank: overlapping puffs, each toned from its own moon side */
+  function bakeCloud(n, s, cols) {
+    var puffs = [], i, w = n * 13 + 30, h = 34;
+    for (i = 0; i < n; i++) { var u = (i + 0.5) / n * 2 - 1; puffs.push([15 + i * 13 + hs(i, s, 1) * 6, 26 - (1 - u * u) * 9 - hs(i, s, 2) * 4, 5 + (1 - u * u) * 7 + hs(i, s, 3) * 3]); }
+    return bake(w, h, function (x, y) {
+      var j, p, d, best = -9, v;
+      if (y > 27) return '';
+      for (j = 0; j < puffs.length; j++) {
+        p = puffs[j]; d = Math.hypot((x - p[0]) * 0.72, y - p[1]) / p[2];
+        if (d < 1) { v = (-(x - p[0]) * 0.35 - (y - p[1])) / p[2]; if (v > best) best = v; }
+      }
+      if (best < -8) return '';
+      return y > 25 && hs(x >> 3, 1, s) > 0.5 ? '' : cols[best > 0.72 ? 3 : best > 0.38 ? 2 : best > -0.1 ? 1 : 0];
+    });
+  }
+  /* the keep they walked away from, far under the sky */
+  function bakeFar() {
+    var c = mk(W, 240), k = c.getContext('2d'), x, y, h, i, b;
+    var D = '#1a1140', B = '#261a52', L = '#5b4690', RD = '#150d36', RL = '#43307a';
+    for (x = 0; x < W; x++) {   /* two ranges of peaks, moon side paler */
+      h = Math.round(196 - noise(x / 44, 1, 41) * 52 - noise(x / 13, 2, 42) * 12); b = 196 - noise((x + 3) / 44, 1, 41) * 52 - noise((x + 3) / 13, 2, 42) * 12;
+      F(k, x, h, 1, 240 - h, b < h ? '#3d2c6c' : '#2c1f58'); F(k, x, h, 1, 2, b < h ? '#6a5496' : '#43317a');
+      if (b < h) F(k, x, h + 2, 1, Math.floor(6 + hs(x >> 1, 3, 8) * 9), '#4d3a80');
     }
-    /* Crisp subtle crater notch on the lit crescent */
-    F(k, MOON_R + 5, MOON_R - 2, 2, 2, '#8E6BD6');
+    function tower(x0, w, top, base, roof) {
+      F(k, x0, top, w, base - top, B); F(k, x0 + Math.ceil(w * 0.6), top, Math.floor(w * 0.4), base - top, D); F(k, x0, top, w > 7 ? 2 : 1, base - top, L);
+      F(k, x0 - 2, top, w + 4, 3, B); F(k, x0 - 2, top, Math.ceil(w / 2), 1, L); F(k, x0 - 1, top + 3, w + 2, 2, D);
+      if (!roof) { for (i = -2; i < w + 2; i += 4) { F(k, x0 + i, top - 3, 2, 3, i < w / 2 ? L : B); } return; }
+      for (i = 0; i < roof; i++) { h = Math.pow(i / roof, 1.25) * (w / 2 + 3); F(k, Math.round(x0 + w / 2 - h), top - roof + i, Math.max(1, Math.round(h * 2)), 1, RD); F(k, Math.round(x0 + w / 2 - h), top - roof + i, Math.max(1, Math.round(h * 0.6)), 1, RL); }
+      F(k, Math.round(x0 + w / 2), top - roof - 5, 1, 6, L); F(k, Math.round(x0 + w / 2) + 1, top - roof - 5, 4, 2, '#8a3a78');
+    }
+    for (x = 290; x < 420; x++) { h = Math.round(196 + Math.pow(Math.abs(x - 352) / 62, 2) * 34 + noise(x / 7, 5, 6) * 6); F(k, x, h, 1, 240 - h, '#1c1344'); F(k, x, h, 1, 1, x < 352 ? '#54408a' : '#2c1f58'); }
+    tower(346, 14, 142, 204, 32); tower(326, 10, 160, 206, 20); tower(370, 11, 156, 206, 24); tower(314, 9, 178, 210, 0); tower(386, 10, 176, 212, 13);
+    F(k, 323, 184, 66, 26, B); F(k, 323, 184, 66, 1, L); F(k, 360, 185, 29, 25, D); for (x = 324; x < 388; x += 5) F(k, x, 181, 3, 3, x < 352 ? L : B);
+    tower(336, 8, 172, 208, 14); tower(360, 8, 174, 208, 12);
+    F(k, 349, 196, 8, 14, '#0f0928'); F(k, 350, 194, 6, 2, '#0f0928'); F(k, 351, 200, 4, 10, '#e88a3c'); F(k, 352, 199, 2, 11, '#ffd27a');   /* the gate stands open */
+    [[352, 150], [352, 160], [330, 168], [374, 164], [374, 172], [339, 180], [364, 182], [317, 186], [390, 184], [328, 192], [378, 192], [342, 190], [367, 194]].forEach(function (p) { F(k, p[0], p[1], 2, 3, '#ffc25e'); F(k, p[0], p[1] + 3, 2, 1, '#a8583c'); });
+    /* the valley's old aqueduct, one arch fallen */
+    for (x = 104; x < W; x++) {
+      h = (x - 104) % 34; b = x > 236 && x < 262;
+      y = 206 + (x > 226 && x < 272 ? Math.floor(hs(x >> 2, 4, 4) * 12) + (b ? 16 : 0) : 0);
+      i = Math.abs(h - 20) < 11 ? 214 + Math.round(11 - Math.sqrt(121 - (h - 20) * (h - 20))) : 240;
+      F(k, x, y, 1, Math.max(0, i - y), h < 11 && h > 2 ? '#1a1242' : '#1f164a'); if (!b) F(k, x, y, 1, 1, '#4c3a80');
+      if (h === 9) F(k, x, 216, 1, 24, '#3d2e6e');
+    }
     return c;
   }
-  function bakeRidge() {
-    var c = mk(W, H), k = c.getContext('2d'), x, fy, fyNext, ny, nyNext;
-    /* Far silhouette ridge: R1 mixed 50% toward #0C0920 (ART-BIBLE §1) */
-    for (x = 0; x < W; x++) {
-      fy = ridgeFarY(x);
-      F(k, x, fy, 1, HORIZON_Y - fy + 4, RIDGE_FAR);
-      /* Whisper of moonlight rim on right-facing slopes facing the crescent moon */
-      fyNext = x + 1 < W ? ridgeFarY(x + 1) : fy;
-      if (fyNext > fy) F(k, x, fy, 1, 1, R2);
-      else if (x >= 286 && x <= 298 && fy <= 121 && (x === 294 || x === 298)) F(k, x, fy, 1, 12, R2);
-    }
-    /* Near ridge ledge: finale step 1 with step 2 top rim */
-    for (x = 0; x < W; x++) {
-      ny = ridgeNearY(x);
-      F(k, x, ny, 1, HORIZON_Y - ny + 4, R1);
-      nyNext = x + 1 < W ? ridgeNearY(x + 1) : ny;
-      if (ny < 144 || nyNext > ny) F(k, x, ny, 1, 1, R2);
-      /* Subtle cool violet catch from beam glow near the left ridge */
-      if (x >= 18 && x <= 112 && (x & 3) !== 0 && ny <= 145) F(k, x, ny, 1, 1, x < 72 ? R3 : R2);
-    }
-    return c;
+  function bakeMist(s, col, rim) {
+    return bake(W, 26, function (x, y) {   /* wraps at W */
+      var a = x / W * Math.PI * 2, t = 9 + Math.sin(a * 3 + s) * 3 + Math.sin(a * 7 + s * 2) * 2.4 + Math.sin(a * 13 + s) * 1.6;
+      return y < t ? '' : y < t + 1 ? rim : col;
+    });
   }
-  function bakeStone(k, x, y, w, h, rimCol, topCol, bodyCol) {
-    /* Stepped rock slab with contact shadow, bevelled top, and directional rim */
-    F(k, x + 1, y + h, w, 1, R0);
-    F(k, x, y + h - 1, w, 1, R0);
-    F(k, x, y, w, h, bodyCol);
-    F(k, x + 1, y, w - 2, Math.max(1, h >> 1), topCol);
-    F(k, x + 1, y, w - 2, 1, rimCol);
-  }
-  function bakeGround() {
-    var c = mk(W, H), k = c.getContext('2d'), x, y, i, sx, sy, sw, sh, rim, top, distF;
-    /* Layered ground strata using the finale ramp: #09090E, #1B1B2B, #2F2A4B, #4F3B68, #755082, #996897 */
-    F(k, 0, HORIZON_Y, W, H - HORIZON_Y, R1);
-    /* Horizon ledge rim (y = 148..150) */
-    F(k, 0, HORIZON_Y, W, 1, R3);
-    F(k, 0, HORIZON_Y + 1, W, 1, R2);
-    /* Midground stone terrace band with crisp 1px Bayer edge transitions */
-    F(k, 0, 152, W, 10, R2);
-    for (x = 0; x < W; x++) {
-      if (BAYER[152 & 3][x & 3] < 8) F(k, x, 152, 1, 1, R1);
-      if (BAYER[162 & 3][x & 3] < 8) F(k, x, 162, 1, 1, R2);
-      if (BAYER[171 & 3][x & 3] < 8) F(k, x, 171, 1, 1, R1);
+
+  /* the play plane: the caster's dais, the broken bridge, the brazier, a gothic ruin */
+  function paintStage() {
+    var x, y, q, i, e, h, r, t;
+    sheet(W, H);
+    function wall(x0, y0, x1, y1, bw, bh, s, base, z, keep?) { for (var j = y0; j < y1; j++) for (var a = x0; a < x1; a++) { if (keep && !keep(a, j)) continue; var v = masonry(a, j, bw, bh, s, base, z); P(a, j, STO, v[0], v[1]); } }
+    /* left: a standing column behind the caster */
+    var top = function (a) { return 74 + Math.floor(hs(a >> 2, 1, 14) * 9) + (a > 13 ? 7 : 0); };
+    for (y = 60; y < 204; y++) for (x = 0; x < 21; x++) {
+      if (y < top(x)) continue;
+      q = (y - 6) % 40; i = x % 5; r = 1 - Math.pow((x - 6) / 15, 2);
+      P(x, y, STO, q === 0 ? 0.6 : 1.5 + r * 0.7 - (i === 0 ? 0.9 : 0), q === 0 ? 0 : 3 + r * 3 - (i === 0 ? 1.4 : 0));
     }
-    F(k, 0, 162, W, 9, R1);
-    F(k, 0, 171, W, 9, R0);
-    /* Subtle purple-rose horizon glint beneath the beam emitter and moon */
-    for (x = 10; x < 128; x++) if (hs(x, 1, 5) > 0.25) F(k, x, HORIZON_Y, 1, 1, x < 68 ? R5 : R4);
-    for (x = 232; x < 312; x++) if (hs(x, 2, 5) > 0.4) F(k, x, HORIZON_Y, 1, 1, R4);
-    /* Perspective flagstone courses (stepped cracks separating broad flat slabs) */
-    var rows = [
-      { y: 152, h: 5, step: 22, off: 0, fill: R2, rim: R3 },
-      { y: 157, h: 6, step: 28, off: 11, fill: R2, rim: R3 },
-      { y: 163, h: 7, step: 34, off: 6, fill: R1, rim: R2 },
-      { y: 170, h: 10, step: 42, off: 19, fill: R1, rim: R2 }
-    ];
-    for (var ri = 0; ri < rows.length; ri++) {
-      var rw = rows[ri];
-      for (x = -rw.off; x < W; x += rw.step) {
-        var rx = x + Math.round((hs(x, ri, 41) - 0.5) * 4);
-        var rwd = rw.step - 2;
-        if (rx + rwd <= 0 || rx >= W) continue;
-        var cl = Math.max(0, rx), cr = Math.min(W, rx + rwd);
-        F(k, cl, rw.y, cr - cl, rw.h - 1, hs(rx, ri, 43) < 0.35 ? R3 : rw.fill);
-        F(k, cl, rw.y, cr - cl, 1, rw.rim);
-        /* Vertical mortar crevice */
-        if (rx >= 0 && rx < W) F(k, rx, rw.y, 1, rw.h, R0);
-        /* Horizontal seam */
-        F(k, cl, rw.y + rw.h - 1, cr - cl, 1, R0);
+    for (y = 124; y < 134; y++) for (x = 0; x < 25; x++) P(x, y, STO, y < 126 || y > 131 ? 2.3 : 1.7, y < 126 || y > 131 ? 9 : 7);
+    R(0, 196, 27, 8, STO, 2, 8); R(0, 196, 27, 2, STO, 2.6, 9);
+    /* right: the wall of a chapel, its window open to the sky */
+    var crest = function (a) { return a < 424 ? 152 : a < 432 ? 128 : a < 444 ? 116 + ((a >> 2) & 1) * 3 : a < 452 ? 108 : a < 462 ? 114 : a < 470 ? 126 : 118; };
+    wall(416, 100, 480, 238, 15, 9, 51, 1.6, 4, function (a, b) {
+      var dx = Math.abs(a + 0.5 - 460), hw = b < 168 ? 15 - Math.pow((168 - b) / 27, 1.7) * 15 : 15;
+      if (b < crest(a) + (hs(a >> 1, 6, 6) > 0.7 ? 2 : 0)) return false;
+      return !(b > 141 && b < 212 && dx < hw);
+    });
+    for (y = 136; y < 214; y++) for (x = 438; x < 480; x++) {   /* moulding round the window, and what is left of the tracery */
+      q = Math.abs(x + 0.5 - 460); h = y < 168 ? 15 - Math.pow(Math.max(0, 168 - y) / 27, 1.7) * 15 : 15; e = q - h;
+      if (y > 141 && y < 212 && e >= 0 && e < 4) P(x, y, STO, e < 2 ? 2.8 : 1.4, e < 2 ? 8 : 5);
+      if (y > 150 && y < 212 && q < 1.5 && (y < 176 || y > 196)) P(x, y, STO, 2, 6);
+      if (y > 160 && y < 168 && q < h && Math.abs(Math.hypot((q - 7.5), y - 168) - 6.5) < 1.3) P(x, y, STO, 2, 6);
+    }
+    R(436, 212, 44, 4, STO, 2.8, 9); R(436, 216, 44, 2, STO, 0.8, 4);
+    /* back parapet of the bridge, bitten by time */
+    wall(108, 212, 326, 238, 17, 9, 61, 1.4, 3, function (a, b) {
+      var m = (a - 108) % 38, up = m < 24 ? 212 : 224, cut = Math.floor(noise(a / 26, 7, 12) * 26 - 9);
+      return b >= Math.max(up, 212 + cut - (cut % 3)) && !(a > 306 && b < 224 + (a - 306) / 2);
+    });
+    for (x = 108; x < 320; x++) { y = 208; while (y < 238 && !mat[y * W + x]) y++; for (i = 0; i < 3 && y < 236; i++) P(x, y + i, STO, i < 2 ? 2.6 : 0.8, i < 2 ? 6 : 2); }
+    /* deck: flags in perspective, a moulded lip, a carved face; the right end has gone */
+    var edge = function (b) { return 338 + Math.floor((hs(b >> 2, 2, 9) - 0.5) * 12) - Math.max(0, b - 250) * 0.9; }, stub = function (b) { return 398 + Math.floor((hs(b >> 2, 5, 9) - 0.5) * 12) + Math.max(0, b - 250) * 0.7; };
+    for (y = 236; y < H; y++) for (x = 0; x < W; x++) {
+      if (x > edge(y) && x < stub(y)) continue;
+      if (y < 249) {
+        r = y < 239 ? 0 : y < 243 ? 1 : 2; q = (x - 240) * (1 - (y - 236) * 0.012) + r * 13 + 900; i = Math.floor(q / 26); e = q - i * 26; h = hs(i, r, 71);
+        t = 2.1 + (h - 0.5) * 0.9;
+        if (y === 236 || y === 239 || y === 243) P(x, y, STO, 1, 3); else if (e < 1) P(x, y, STO, 0.9, 3); else P(x, y, STO, t + (h > 0.75 && Math.floor(e + y * 3) % 17 < 3 ? -0.7 : 0), 4);
+      } else if (y < 253) P(x, y, STO, y < 251 ? 2.9 : 1.5, y < 251 ? 9 : 7);
+      else if (y < 255) P(x, y, STO, 0.4, 2);
+      else {
+        i = Math.floor(x / 22); e = Math.abs(x - i * 22 - 10.5); q = y - 268; h = q < 0 ? Math.hypot(e, q * 0.8) : e;   /* blind arcade */
+        if (h < 6.5) P(x, y, STO, 0.7, 1); else if (h < 8.5) P(x, y, STO, 2.2, 6); else { r = masonry(x, y, 22, 15, 81, 1.5, 4); P(x, y, STO, e > 9.6 ? 0.7 : r[0], e > 9.6 ? 2 : r[1]); }
       }
     }
-    /* Scattered stepped rubble clusters grounded across the mid & foreground */
-    var stones = [
-      [14, 162, 14, 5], [32, 169, 10, 4], [58, 155, 8, 3], [74, 166, 12, 4],
-      [96, 160, 7, 3], [114, 171, 14, 4], [134, 163, 9, 3], [156, 168, 11, 4],
-      [172, 157, 8, 3], [182, 166, 7, 3], [220, 167, 8, 3], [231, 158, 10, 3],
-      [246, 164, 13, 4], [268, 170, 16, 5], [292, 160, 18, 5], [304, 171, 14, 5],
-      [4, 173, 20, 6], [280, 174, 24, 5], [166, 173, 12, 4], [122, 155, 7, 3],
-      [84, 174, 12, 4], [210, 173, 10, 3]
-    ];
-    for (i = 0; i < stones.length; i++) {
-      sx = stones[i][0]; sy = stones[i][1]; sw = stones[i][2]; sh = stones[i][3];
-      distF = Math.abs(sx + sw * 0.5 - FIRE_X);
-      /* Directionally rim-light stones facing the campfire (#FFE2A0), beam (#755082/#996897), or moon (#4F3B68) */
-      if (distF < 46) {
-        top = R3; rim = distF < 28 ? WARM : R5;
-      } else if (sx < 110) {
-        top = R3; rim = sx < 68 ? R5 : R4;
-      } else if (sx > 240) {
-        top = R2; rim = R4;
-      } else {
-        top = R2; rim = R3;
-      }
-      bakeStone(k, sx, sy, sw, sh, rim, top, R1);
-      /* Warm fire-facing vertical side highlight on stones flanking the campfire */
-      if (distF < 52) {
-        var faceCol = distF < 30 ? WARM : R5;
-        if (sx + sw * 0.5 < FIRE_X) F(k, sx + sw - 1, sy, 1, Math.max(1, sh - 1), faceCol);
-        else F(k, sx, sy, 1, Math.max(1, sh - 1), faceCol);
-      }
-    }
-    /* Static raised stone dais directly under the cloaked figure */
-    bakeStone(k, 0, 149, 44, 6, R4, R3, R1);
-    bakeStone(k, 4, 154, 48, 5, R3, R2, R1);
-    /* Irregular rubble tufts breaking up the ruler-straight horizon seam */
-    var seams = [[54, 147, 7, 2], [90, 147, 10, 2], [138, 147, 6, 2], [168, 147, 8, 2], [238, 147, 9, 2], [274, 147, 11, 2], [306, 147, 8, 2]];
-    for (i = 0; i < seams.length; i++) {
-      F(k, seams[i][0], seams[i][1], seams[i][2], seams[i][3], R1);
-      F(k, seams[i][0] + 1, seams[i][1], seams[i][2] - 2, 1, Math.abs(seams[i][0] - FIRE_X) < 42 ? R4 : R3);
-    }
-    /* Crisp single 4-band Bayer warm ground pool over the stone slabs around the campfire (ART-BIBLE §2, §5; keeps palette <= 256) */
-    ditherPool(k, FIRE_X, FIRE_Y + 3, 56, 17, WARM, [0.38, 0.24, 0.13, 0.06]);
-    /* Subtle lilac-violet cast light pool beneath the figure's beam emitter */
-    ditherPool(k, 42, 152, 26, 7, LILAC, [0.22, 0.12, 0.05]);
-    /* Crisp contact shadows right beneath the figure & firepit */
-    F(k, 5, 150, 29, 2, R0);
-    F(k, 189, 166, 26, 3, R0);
-    return c;
+    /* dais and its two steps */
+    [[0, 100, 200], [100, 113, 214], [113, 126, 226]].forEach(function (s, n) {
+      wall(s[0], s[2] + 6, s[1], 243, 19, 10, 91 + n, 1.6, 6);
+      for (y = s[2]; y < s[2] + 7; y++) for (x = s[0]; x < s[1]; x++) { q = (x + (y - s[2]) * (x < 50 ? -0.6 : 0.4) + 40) % 24; P(x, y, STO, y > s[2] + 4 ? 2.9 : q < 1 ? 1.1 : 2.2 + (hs(Math.floor((x + 40) / 24), n, 5) - 0.5) * 0.7, y > s[2] + 4 ? 9 : 7); }
+      R(s[0], s[2] + 7, s[1] - s[0], 2, STO, 0.6, 3);
+      R(s[1] - 1, s[2] + 7, 1, 243 - s[2] - 7, STO, 2.4, 6); R(s[0], 241, s[1] - s[0] + 2, 2, STO, 0.6, 3);
+    });
+    /* moth and crescent cut into the dais */
+    R(30, 212, 44, 25, STO, 1.1, 3); for (x = 30; x < 74; x++) { P(x, 211, STO, 2.6, 8); P(x, 237, STO, 2.6, 8); } for (y = 211; y < 238; y++) { P(29, y, STO, 2.6, 8); P(74, y, STO, 2.2, 8); }
+    ['..............................', '.o..........................o.', '.ooooo..................ooooo.', '.oooooooo....o....o...ooooooo.', '..oooooooo....o..o...ooooooo..', '..ooo.ooooo...oooo..ooooo.oo..', '..oo...ooooo..oooo.ooooo...o..', '...oo.ooooooo.oooo.oooooo.oo..', '....oooooooooooooooooooooooo..',
+      '.....ooooooooooooooooooooo....', '........ooooo.oooo.ooooo......', '.......ooooo..oooo..ooooo.....', '......ooo.oo..oooo..oo.ooo....', '......ooooo....oo....ooooo....', '.......ooo.....oo.....ooo.....', '........o..............o......'].forEach(function (s, j) {
+      for (var a = 0; a < s.length; a++) if (s[a] === 'o') P(37 + a, 216 + j, STO, 2.5, 7);
+    });
+    /* rubble and tufts */
+    [[156, 243, 9, 6], [167, 244, 5, 3], [243, 239, 7, 5], [318, 242, 11, 8], [329, 244, 6, 4], [404, 242, 8, 6], [146, 246, 4, 3], [424, 240, 12, 7], [438, 243, 6, 4]].forEach(function (s) {
+      for (y = 0; y < s[3]; y++) for (x = 0; x < s[2]; x++) { if ((x === 0 || x === s[2] - 1) && (y === 0 || y > s[3] - 2 && s[2] > 7) || (y === 0 && x > s[2] * 0.6)) continue; P(s[0] + x, s[1] - s[3] + y, STO, y < 2 ? 2.6 : x > s[2] * 0.6 ? 1 : 1.9, y < 2 ? 9 : 7); }
+      R(s[0], s[1], s[2] + 1, 1, STO, 0.4, 2);
+    });
+    for (i = 0; i < 26; i++) { x = [104, 131, 176, 232, 300, 312, 333, 409, 432, 470][i % 10] + Math.floor(hs(i, 2, 3) * 9) - 4; y = i % 10 < 1 ? 213 : 238 + (i % 3) * 4; h = 2 + Math.floor(hs(i, 4, 3) * 5); if (x > 334 && x < 402) continue; for (q = 0; q < h; q++) P(x + (q > h * 0.6 ? (i & 1 ? 1 : -1) : 0), y - q, MOS, 1.6 + q * 0.35, 7); }
+    for (i = 0; i < 9; i++) { x = [418, 423, 427, 445, 450, 474, 477, 6, 11][i]; y = [156, 150, 134, 112, 118, 126, 124, 86, 84][i]; h = 12 + Math.floor(hs(i, 9, 9) * 26); for (q = 0; q < h; q++) { e = x + Math.round(Math.sin(q * 0.35 + i) * 1.3); P(e, y + q, MOS, 1.5, 9); if (q % 4 === i % 4) { P(e + 1, y + q, MOS, 2.4, 10); P(e - 1, y + q + 1, MOS, 2, 10); } } }   /* ivy */
+    /* pole for the banner */
+    R(386, 139, 34, 2, IRO, 2.6, 8); R(383, 138, 4, 4, GOL, 2.4, 10); for (i = 0; i < 12; i++) P(406 + i, 152 - i, IRO, 2, 8);
+    /* the brazier */
+    for (i = 0; i < 20; i++) { P(FIRE_X - 5 - (i >> 1), FLOOR - 19 + i, IRO, 2, 9); P(FIRE_X - 4 - (i >> 1), FLOOR - 19 + i, IRO, 1, 8); P(FIRE_X + 5 + (i >> 1), FLOOR - 19 + i, IRO, 1, 9); P(FIRE_X + 4 + (i >> 1), FLOOR - 19 + i, IRO, 2, 8); P(FIRE_X, FLOOR - 17 + i, IRO, 1.4, 10); P(FIRE_X + 1, FLOOR - 17 + i, IRO, 0.6, 9); }
+    R(FIRE_X - 10, FLOOR - 9, 21, 2, IRO, 1.6, 9);
+    for (y = 0; y < 10; y++) { h = Math.round(17 * Math.sqrt(1 - Math.pow(y / 10.5, 2))); for (x = -h; x <= h; x++) P(FIRE_X + x, FIRE_Y + y, IRO, (y < 2 ? 2.4 : 1) + (Math.abs(x + 4) < 3 && y > 2 ? 0.6 : 0) - (y < 2 ? 0 : y === 5 && x % 4 === 0 ? -1.2 : 0), y < 2 ? 12 : 11 - Math.abs(x) * 0.2 - y * 0.3); }
+    R(FIRE_X - 20, FIRE_Y - 1, 41, 2, IRO, 2.2, 13);
+    /* candles left burning on the dais */
+    CANDLES.forEach(function (s) { R(s[0], s[1], 3, s[2], SKN, 2.4, 10); P(s[0] + 2, s[1] + 2, SKN, 1.4, 9); R(s[0] - 1, s[1] + s[2] - 1, 5, 1, SKN, 1.8, 9); });
   }
-  function bakeFirePit() {
-    var c = mk(W, H), k = c.getContext('2d');
-    /* Six ring stones with warm fire-facing inner bevels */
-    var ring = [
-      [187, 163, 6, 4], [193, 166, 6, 3], [205, 166, 6, 3],
-      [211, 163, 6, 4], [190, 160, 5, 3], [209, 160, 5, 3]
-    ];
-    for (var i = 0; i < ring.length; i++) {
-      var st = ring[i];
-      F(k, st[0], st[1] + st[3], st[2], 1, R0);
-      F(k, st[0], st[1], st[2], st[3], R1);
-      F(k, st[0] + 1, st[1], st[2] - 2, 1, R3);
-      /* Inner face catching the firelight */
-      if (st[0] < FIRE_X) {
-        F(k, st[0] + st[2] - 1, st[1], 1, Math.max(1, st[3] - 1), WARM);
-        F(k, st[0] + st[2] - 2, st[1], 1, 1, '#F0B866');
-      } else {
-        F(k, st[0], st[1], 1, Math.max(1, st[3] - 1), WARM);
-        F(k, st[0] + 1, st[1], 1, 1, '#F0B866');
+  var CANDLES = [[82, 197, 7], [88, 200, 5], [94, 195, 9], [116, 220, 8], [121, 223, 6]];
+
+  function paintBanner(f) {
+    var x, y, s, len, u, em = ['...gggg...', '..gg..gg..', '.gg.......', '.gg....g..', '.gg...ggg.', '.gg....g..', '.ggg....g.', '..ggg.ggg.', '....gggg..'];
+    sheet(46, 72);
+    for (y = 0; y < 70; y++) for (x = 0; x < 24; x++) {
+      len = 58 - Math.abs(x - 11.5) * -0.55 - hs(x >> 1, 2, 17) * 7;   /* swallow tail, frayed */
+      if (y > len || hs(x >> 1, y >> 2, 18) > 0.985 && y > 20) continue;
+      s = Math.round(Math.sin(f * Math.PI / 3 - y * 0.11) * y * 0.075 - y * 0.12);
+      u = Math.sin(x * 0.55 + f * Math.PI / 3 - y * 0.11);
+      P(12 + x + s, y, x < 2 || x > 21 ? GOL : BAN, 2 + (u > 0.55 ? 0.9 : u < -0.5 ? -0.9 : 0), 4 + u * 1.5);
+    }
+    em.forEach(function (r, j) { for (x = 0; x < r.length; x++) if (r[x] === 'g') { s = Math.round(Math.sin(f * Math.PI / 3 - (j + 18) * 0.11) * (j + 18) * 0.075 - (j + 18) * 0.12); P(19 + x + s, 18 + j, GOL, 2.6, 6); } });
+  }
+
+  /* the figure: hood, mantle, a cloak the wind has been at for a long time */
+  var EDGE = [[6, 41, 43], [9, 40, 47], [13, 39, 53], [19, 39, 58], [27, 40, 59], [33, 40, 56], [36, 35, 60], [42, 31, 62], [54, 33, 60], [68, 30, 61], [84, 23, 64], [98, 14, 69], [109, 6, 73]];
+  function side(y, k) { for (var i = 1; i < EDGE.length - 1 && EDGE[i][0] < y; i++); var a = EDGE[i - 1], b = EDGE[i]; return a[k] + (b[k] - a[k]) * clamp((y - a[0]) / (b[0] - a[0]), 0, 1); }
+  function paintFigure(f) {
+    var x, y, l, r, u, w, z, t, q, hem, a = f * Math.PI / 3;
+    sheet(112, 112);
+    /* staff, crescent-headed, in the far hand */
+    for (y = 22; y < 109; y++) { x = 25 - Math.round((y - 22) * 0.03); P(x, y, WOD, 2.4, 6); P(x + 1, y, WOD, 1.7, 7); P(x + 2, y, WOD, 0.9, 6); if (y % 17 === 5) { P(x, y, GOL, 2.6, 8); P(x + 1, y, GOL, 2.2, 8); P(x + 2, y, GOL, 1.4, 8); } }
+    for (y = 0; y < 24; y++) for (x = 12; x < 40; x++) { q = Math.hypot(x + 0.5 - 26, y + 0.5 - 12); if (q < 11 && Math.hypot(x + 0.5 - 28, y + 0.5 - 8.5) > 8.6) P(x, y, GOL, 2.2 + (q > 9.6 ? -0.8 : 0.5), 5 + (11 - q)); }
+    for (y = 6; y < 110; y++) {
+      w = Math.max(0, (y - 54) / 55); q = Math.sin(a + y * 0.075) * w * 3.4;
+      l = Math.round(side(y, 1) - q - w * w * 4); r = Math.round(side(y, 2) - q * 0.4);
+      for (x = l; x <= r; x++) {
+        u = (x - l) / (r - l + 1); hem = 109 - Math.pow(hs(Math.floor((x + q) / 4), 3, 23), 1.6) * (u < 0.4 ? 22 : 9) - Math.abs((x + 400) % 4 - 1.5);
+        if (y > hem && y > 80) continue;
+        z = Math.sqrt(Math.max(0, 1 - Math.pow(u * 2 - 1, 2))) * 7; t = 1.5;
+        if (y > 34) { q = Math.sin(u * 17 + (y - 40) * 0.028 + Math.sin(a) * w); z += q * 1.6 * Math.min(1, (y - 30) / 30); t += q > 0.6 ? 0.5 : q < -0.55 ? -0.9 : 0; q = Math.sin(a + y * 0.075) * w * 3.4; }
+        P(x, y, CLO, t, z);
       }
     }
-    /* Crossed timber logs & ember bed */
-    F(k, 193, 162, 18, 5, '#22140A');
-    F(k, 194, 162, 16, 4, '#3A2414');
-    F(k, 194, 162, 16, 1, '#6E3E1C');
-    F(k, 196, 160, 12, 3, '#3A2414');
-    F(k, 197, 160, 10, 1, WARM);
-    /* Glowing hot coal bed */
-    F(k, 198, 161, 8, 2, '#FF7A2E');
-    F(k, 200, 161, 4, 1, WARM);
-    return c;
+    /* mantle: a short cape over the shoulders with a trim */
+    for (x = 29; x < 64; x++) { u = (x - 46) / 17; hem = 55 - Math.round(u * u * 7) + ((x + 1) % 6 < 3 ? 1 : 0); for (y = 35; y <= hem; y++) if (x >= side(y, 1) - 2 && x <= side(y, 2) + 1) P(x, y, y > hem - 2 ? GOL : CLO, y > hem - 2 ? 1.4 : 2 + ((x + (y >> 2)) % 7 === 0 ? -0.8 : 0.1), 9 + Math.sqrt(Math.max(0, 1 - u * u)) * 4 - (y > hem - 2 ? 0 : 0.6)); }
+    /* the hood's mouth */
+    for (y = 13; y < 34; y++) for (x = 44; x < 62; x++) { q = Math.hypot((x + 0.5 - 53) / 6.2, (y + 0.5 - 23.5) / 9); if (q < 1) P(x, y, INK, 0, 3); else if (q < 1.26 && x <= side(y, 2) + 1) P(x, y, CLO, 2.7, 11); }
+    R(50, 23, 3, 2, EYE, 0, 3); R(56, 23, 2, 2, EYE, 0, 3); P(50, 23, INK, 0, 3);
+    R(51, 34, 6, 5, GOL, 2.6, 15); R(53, 35, 2, 3, BAN, 3, 16);
+    /* near arm: the sleeve falls open from a thin wrist */
+    q = Math.round(Math.sin(a + 1) * 1.4);
+    var S = [[54, 37], [62, 35], [84, 28], [88, 30], [88, 37], [85, 45], [80 - q, 60], [76 - q, 69], [74 - q, 61], [70 - q, 64], [68, 54], [58, 52]];
+    for (y = 26; y < 72; y++) for (x = 52; x < 90; x++) if (inside(S, x + 0.5, y + 0.5)) { u = Math.sin((x - y * 0.55) * 0.62); P(x, y, CLO, 1.7 + (u > 0.55 ? 0.6 : u < -0.5 ? -0.8 : 0), 10 + u * 1.6); }
+    for (y = 28; y < 70; y++) for (x = 88; x > 60; x--) if (mat[y * 112 + x] === CLO && !mat[y * 112 + x + 1]) { P(x, y, GOL, 1.6, 13); break; }
+    ['......ss....', '.....ss.....', 'ssssss......', 'ssssssss....', 'sssssssssss.', 'sssssss.....', '.ssssssss...', '..ssss......', '....sss.....'].forEach(function (s, j) { for (x = 0; x < s.length; x++) if (s[x] === 's') P(86 + x, 27 + j, SKN, 3 - (j > 5 ? 0.8 : 0), 12 - Math.abs(j - 3)); });
+    ['.sss', 'ssss', 'dsss', 'ssss', 'dsss', '.sss'].forEach(function (s, j) { for (x = 0; x < 4; x++) if (s[x] !== '.') P(23 + x, 58 + j, SKN, s[x] === 'd' ? 1.2 : 2.6, 12); });
+    for (x = 27; x < 36; x++) for (y = 57; y < 67 - (x - 27) / 3; y++) P(x, y, CLO, 1.8 + (y < 59 ? 0.6 : y > 63 ? -0.8 : 0), 10);
   }
-  function bakeFigure() {
-    var c = mk(42, 56), k = c.getContext('2d'), cx = 16, r, hw, l, wd, i, ox;
-    var T = ['#0A080E', '#100E16', '#1E1828', '#2A2236'];
-    function row(y, a, wdt, rim) {
-      F(k, a, y, wdt, 1, T[1]);
-      F(k, a, y, Math.max(1, Math.round(wdt * 0.28)), 1, T[0]);
-      F(k, a + Math.round(wdt * 0.56), y, Math.max(1, Math.round(wdt * 0.24)), 1, T[2]);
-      F(k, a + Math.round(wdt * 0.80), y, Math.max(1, Math.round(wdt * 0.14)), 1, T[3]);
-      if (rim) {
-        F(k, a + wdt - 2, y, 1, 1, R4);
-        F(k, a + wdt - 1, y, 1, 1, y < 30 ? LILAC : R5);
+
+  /* brambles and fallen stone, close to the eye */
+  function bakeNear() {
+    var c = mk(W, H), k = c.getContext('2d'), INKY = '#0a0615', RIM = '#33215e';
+    function vine(p, w) {
+      var i, t, x, y, u, r, n = 90;
+      for (i = 0; i <= n; i++) {
+        t = i / n; u = 1 - t; x = Math.round(u * u * u * p[0] + 3 * u * u * t * p[2] + 3 * u * t * t * p[4] + t * t * t * p[6]); y = Math.round(u * u * u * p[1] + 3 * u * u * t * p[3] + 3 * u * t * t * p[5] + t * t * t * p[7]);
+        r = Math.max(1, Math.round(w * (1 - t * 0.75))); F(k, x, y, r, r, INKY); if (i % 3) F(k, x, y - 1, Math.max(1, r - 1), 1, RIM);
+        if (i % 9 === 4) { r = i % 2 ? 1 : -1; F(k, x + r * 2, y - 2, 2, 2, INKY); F(k, x + r * 3, y - 4, 1, 3, INKY); F(k, x + r, y, 2, 3, INKY); }
+        if (i % 22 === 11) { F(k, x - 3, y + 2, 5, 3, INKY); F(k, x - 5, y + 3, 4, 3, INKY); F(k, x - 4, y + 2, 3, 1, RIM); }
       }
     }
-    for (r = 14; r < 56; r++) {
-      hw = Math.round(6 + (r - 14) * 0.22); l = cx - hw; wd = hw * 2 + 1;
-      row(r, l, wd, true);
-      if (r > 52) F(k, l, r, wd - 1, 1, T[0]);
-    }
-    /* Deep vertical cloak folds catching beam rim light */
-    for (i = 0; i < 4; i++) {
-      r = 22 + ((hs(i, 7, 3) * 14) | 0);
-      F(k, cx - 6 + i * 4, r, 1, 12 + i * 2, T[0]);
-      F(k, cx - 5 + i * 4, r + 2, 1, 8, i >= 2 ? R3 : T[2]);
-    }
-    for (r = 0; r < 16; r++) {
-      ox = Math.round(4 * (1 - r / 15)); hw = r < 2 ? 1 : Math.min(9, Math.round(3 + r * 0.45));
-      row(r, cx + ox - hw, hw * 2 + 1, true);
-    }
-    /* Hood cavity + pale eyes */
-    F(k, cx + 1, 5, 7, 8, '#05040B');
-    F(k, cx + 2, 7, 2, 2, '#E4E0D4'); F(k, cx + 5, 7, 2, 2, '#E4E0D4');
-    /* Raised arm pointing into the beam with crisp lilac backlight */
-    F(k, cx + 3, 15, 22, 5, T[1]);
-    F(k, cx + 3, 16, 22, 3, T[2]);
-    F(k, cx + 3, 15, 22, 1, LILAC);
-    F(k, cx + 3, 16, 22, 1, R4);
-    F(k, cx + 3, 19, 22, 1, T[0]);
-    F(k, 36, 16, 3, 3, '#E4E0D4');
+    function stone(x, y, w, h) { var i; for (i = 0; i < h; i++) { var s = i < 2 ? 3 - i : 0; F(k, x + s, y + i, w - s * 2, 1, INKY); } F(k, x + 3, y, w - 8, 1, RIM); F(k, x + 1, y + 1, 3, 1, RIM); }
+    stone(-6, 252, 40, 20); stone(26, 260, 30, 12); stone(448, 250, 40, 22); stone(424, 261, 30, 12); stone(398, 265, 22, 8);
+    vine([-4, 262, 24, 214, 58, 226, 48, 254], 5); vine([4, 272, 40, 236, 74, 244, 98, 266], 4); vine([-6, 240, 10, 206, 30, 214, 24, 236], 3);
+    vine([486, 258, 456, 208, 424, 222, 440, 250], 5); vine([474, 274, 440, 236, 398, 246, 384, 268], 4); vine([484, 226, 470, 196, 452, 206, 458, 222], 3);
     return c;
   }
-  /* the skeleton is a few dozen rects: drawn live at rest, baked only for the dither mix */
-  function boneAt(k, ox, oy) {
-    var i, f = function (x, y, w, h, c) { F(k, ox + x, oy + y, w, h, c); };
-    f(5, 0, 10, 10, '#C9B9A2'); f(5, 0, 9, 9, '#E8DCC8'); f(5, 0, 4, 1, '#F4F0E6'); f(5, 0, 1, 4, '#F4F0E6');
-    f(6, 3, 3, 3, '#1A120C'); f(11, 3, 3, 3, '#1A120C'); f(9, 7, 2, 2, '#1A120C');
-    f(6, 9, 8, 2, '#E8DCC8');
-    f(9, 11, 2, 12, '#E8DCC8'); f(9, 11, 1, 12, '#F4F0E6');
-    for (i = 0; i < 4; i++) { f(4, 13 + i * 3, 12, 1, '#E8DCC8'); f(4, 13 + i * 3, 3, 1, '#F4F0E6'); }
-    f(5, 22, 10, 3, '#C9B9A2'); f(5, 22, 10, 1, '#E8DCC8');
-    f(5, 25, 2, 15, '#E8DCC8'); f(13, 25, 2, 15, '#E8DCC8'); f(5, 25, 1, 15, '#F4F0E6'); f(4, 38, 4, 2, '#C9B9A2'); f(12, 38, 4, 2, '#C9B9A2');
-    f(1, 13, 2, 12, '#E8DCC8'); f(17, 13, 2, 12, '#E8DCC8'); f(1, 13, 1, 12, '#F4F0E6');
+
+  /* one tongue of fire in six held shapes; three make the blaze */
+  function bakeFire(f) {
+    return bake(40, 46, function (x, y) {
+      var i, best = 0, X = x + 0.5 - 20, h, p, w, cx, k;
+      for (i = 0; i < 3; i++) {
+        h = [40, 25, 22][i] * (1 - 0.13 * Math.sin(f * 1.05 + i * 2.1)); p = (45.5 - y) / h; if (p > 1) continue;
+        cx = [0, -8, 8][i] + Math.sin(f * 1.05 + p * 3.4 + i * 2) * p * 4.2; w = [11, 7, 7][i] * Math.pow(1 - p, 0.75) * (0.72 + 0.6 * Math.sin(Math.min(1, p * 2.4) * Math.PI * 0.6));
+        k = 1 - Math.abs(X - cx) / Math.max(0.1, w); if (k <= 0) continue;
+        k = k * (1.15 - p * 0.75); best = Math.max(best, k > 0.72 ? 4 : k > 0.46 ? 3 : k > 0.2 ? 2 : 1);
+      }
+      return ['', '#b8302c', '#f0702c', '#ffb43e', '#fff2b4'][best];
+    });
   }
-  function bakeBone() {
-    var c = mk(20, 40);
-    boneAt(c.getContext('2d'), 0, 0);
-    return c;
+
+  /* ── the hero: the walk sprite doubled along its own corners, and the skeleton that fits inside it ── */
+  var HALF = ['', '', '', '', '..........kkkkk', '.......kkkbbbbb', '.....kkbbbbbbbb', '....kbbbbbbbbbb', '...kbbbbbbbbbbb', '...kbbbbbbbbbbb', '..kbbbbbbbbbbbb', '..kbbbbbbbbbbbb', '..kbbbbbbbbbbbb', '..kbbbooobbbbbb', '..kbbooooobbbbb', '..kbbooooobbbbb', '..kbbooooobbbbb', '..kkbooooobbbbo', '...kbbooobbbboo', '...kkbbbbbbbboo', '....kkbbbbbbbbb', '.....kkbobobobo', '......kbobobobo', '......kbbbbbbbb',
+    '.....kwwwwwwwww', '....kwwwwwwwwww', '....kWWwwWWwwWW', '.....kkWWWWWWWW', '..kkkkkkkkkkkkb', '.kbbkbbbbbbbbbb', '.kbkkkkkkkkkkkb', '.kbk.kbbbbbbbbb', '.kbk.kbkkkkkkkb', '.kbk.kkbbbbbbbb', '.kbk..kbkkkkkkb', '.kbbk.kkbbbbbbb', 'kbkbk..kkkkkkkb', 'kbkbk.kbbbbbbbb', '.k.k..kbbkkkbbb', '.......kkbbkkkk', '.......kbbk....', '.......kbbk....', '.......kbbk....', '......kkbbk....', '.....kbbbbk....', '.....kkkkkk....'];
+  function boneAt(x, y) { var s = HALF[y] || ''; return s[x < 15 ? x : 29 - x] || '.'; }
+  function bakeBone(ray) {
+    return bake(30, 46, function (x, y) {
+      var c = boneAt(x, y), lft, rgt;
+      if (c === '.') return '';
+      if (ray) return c === 'b' ? (boneAt(x - 1, y) !== 'b' || boneAt(x, y - 1) !== 'b' ? '#ffffff' : '#d4b8ff') : c === 'o' ? '#1c0a48' : '';
+      if (c === 'k') return '#1B1426';
+      if (c === 'o') return '#1A120C';
+      if (c === 'w') return x > 20 ? '#ffd9a6' : '#EDE2F4';
+      if (c === 'W') return x > 20 ? '#d99a80' : '#B7A2D2';
+      lft = boneAt(x - 1, y) !== 'b' || boneAt(x, y - 1) !== 'b'; rgt = boneAt(x + 1, y) !== 'b' || boneAt(x + 2, y) !== 'b' || boneAt(x, y + 1) !== 'b';
+      if (y < 24 ? x > 22 : x > 14 && rgt) return x > 24 || y >= 24 ? '#ffc07a' : '#f2d2a4';   /* the fire's side */
+      return lft ? '#F4F0E6' : rgt || (y < 24 && y > 19) ? '#C9B9A2' : '#E8DCC8';
+    });
   }
-  function bakeSkin() {
-    var c = mk(20, 40), k = c.getContext('2d'), L = NEU.engineLook;
-    if (L && L.drawPlayer) L.drawPlayer(k, 10, 40, 'down', 0, false, 2, 0);
-    else { F(k, 4, 14, 12, 10, '#C4A882'); F(k, 3, 24, 14, 12, '#6A5A8A'); F(k, 4, 36, 4, 4, '#3A2414'); F(k, 12, 36, 4, 4, '#3A2414'); }
-    return c;
+  function heroGrid(asleep) {
+    var L = NEU.engineLook, k = mk(15, 23).getContext('2d'), px = null, s = [], o = [], x, y, i, p, a, b, c, d;
+    if (L && L.drawPlayer) { L.drawPlayer(k, 7, 23, 'down', 0, false, 1, asleep ? 1 : 1000); px = k.getImageData(0, 0, 15, 23).data; }
+    for (i = 0; i < 345; i++) s.push(px ? px[i * 4 + 3] > 99 ? '#' + (16777216 + (px[i * 4] << 16) + (px[i * 4 + 1] << 8) + px[i * 4 + 2]).toString(16).slice(1) : '' : boneAt((i % 15) * 2, Math.floor(i / 15) * 2) === '.' ? '' : '#6c57ac');
+    var at = function (u, v) { return u < 0 || v < 0 || u > 14 || v > 22 ? '' : s[v * 15 + u]; };
+    for (y = 0; y < 46; y++) for (x = 0; x < 30; x++) {   /* scale2x: corners follow the drawing instead of doubling its steps */
+      i = x >> 1; p = y >> 1; a = at(i, p - 1); b = at(i + 1, p); c = at(i - 1, p); d = at(i, p + 1);
+      o.push(!(y & 1) ? !(x & 1) ? (c === a && c !== d && a !== b ? a : at(i, p)) : (a === b && a !== c && b !== d ? b : at(i, p)) : !(x & 1) ? (d === c && d !== b && c !== a ? c : at(i, p)) : (b === d && b !== a && d !== c ? d : at(i, p)));
+    }
+    return o;
   }
-  function ensureArt() {
-    if (art) return;
-    fxCv = mk(W, H); fxCtx = fxCv.getContext('2d');
-    fgCv = mk(W, H); fgCtx = fgCv.getContext('2d');
-    art = {
-      sky: bakeSky(), stars: bakeStars(), moon: bakeMoon(),
-      ridge: bakeRidge(), ground: bakeGround(), firePit: bakeFirePit(),
-      fig: bakeFigure(), bone: bakeBone(), skin: bakeSkin(), mix: {}
-    };
+  /* rim colours per side (left, right, top, bottom) over a body colour pulled toward the light around it */
+  function dress(s, rim, tint, k) {
+    var at = function (x, y) { return x < 0 || y < 0 || x > 29 || y > 45 ? '' : s[y * 30 + x]; };
+    return bake(30, 46, function (x, y) {
+      var c = at(x, y);
+      if (!c) return '';
+      if (rim[0] && !at(x - 1, y)) return rim[0];
+      if (rim[1] && !at(x + 1, y)) return rim[1];
+      if (rim[2] && !at(x, y - 1)) return rim[2];
+      if (rim[3] && !at(x, y + 1)) return rim[3];
+      return k ? mix(c, tint, k) : c;
+    });
   }
-  /* skin -> bones through a 2px ordered dither, cached per level (no alpha) */
+  /* skin gives way to bone from the crown down, along an acid seam */
   function mixFor(level) {
-    var c = art.mix[level], k, bx, by;
+    var c = art.mix[level], k;
     if (c) return c;
-    c = mk(20, 40); k = c.getContext('2d');
-    for (by = 0; by < 20; by++) for (bx = 0; bx < 10; bx++) {
-      k.drawImage(BAYER[by & 3][bx & 3] < level * 2 ? art.skin : art.bone, bx * 2, by * 2, 2, 2, bx * 2, by * 2, 2, 2);
+    c = art.mix[level] = mk(30, 46); k = c.getContext('2d');
+    k.drawImage(art.bone, 0, 0);
+    for (var y = 0; y < 46; y++) for (var x = 0; x < 30; x++) {
+      var v = y / 46 * 0.62 + noise(x / 5, y / 5, 61) * 0.38 - (1 - level / 14);
+      if (v > 0) k.drawImage(art.floorSkin, x, y, 1, 1, x, y, 1, 1);
+      if (v > 0 && v < 0.07 && art.solid[y * 30 + x]) F(k, x, y, 1, 1, v < 0.035 ? ACID_HI : ACID_LO);
     }
-    art.mix[level] = c;
     return c;
   }
-  /* Smooth cubic arc from the figure's raised hand up to the player's torso, then gliding slightly down clear of the moon */
-  function beamCY(x) {
-    if (x <= 142) {
-      var u = (x - HAND_X) / 102;
-      if (u < 0) u = 0; if (u > 1) u = 1;
-      u = u * u * (3 - 2 * u);
-      return Math.round(HAND_Y + (BEAM_TOP - HAND_Y) * u);
+
+  /* ── the beam ── */
+  var SHELL: any = [['#22104c', 23, 9, 15], ['#3A1066', 16, 6, 11], ['#6A2ACC', 12, 5, 9], ['#8E6BD6', 8, 3, 7], ['#B892FF', 5, 2, 8], ['#F4ECFF', 2, 0, 9]];
+  function beamY(x) { return ORY + (x - ORX) * SLOPE; }
+  /* columns x0..x1 at held frame n; wide(x) scales the shells. Tongues are swept along the flow; the pattern closes after 8 frames */
+  function shells(k, x0, x1, n, wide) {
+    var x, i, L, cy, s, u, q, a, b, v;
+    for (i = 0; i < SHELL.length; i++) for (x = x0; x < x1; x++) {
+      s = wide(x); if (s <= 0) continue;
+      L = SHELL[i]; cy = beamY(x); u = (x + 400 - n * L[3] / 2) / L[3]; q = Math.floor(u);
+      a = L[1] * s + L[2] * s * (1 - (u - q)) * hs(((q % 4) + 4) % 4, i, 5);
+      u += 0.5; q = Math.floor(u); b = L[1] * s + L[2] * s * (1 - (u - q)) * hs(((q % 4) + 4) % 4, i, 6);
+      if (i === 5 && s > 0.3) { a = Math.max(1, a); b = Math.max(1, b); }
+      v = Math.round(cy - a); F(k, x, v, 1, Math.round(cy + b) - v, L[0]);
     }
-    var v = (x - 142) / (W - 142);
-    if (v > 1) v = 1;
-    v = v * v * (3 - 2 * v);
-    return Math.round(BEAM_TOP + 22 * v);
-  }
-  /* Organic cosmic nebula rift wrapping the beam curve — NO rectangular box cutoff ever. */
-  function drawWash(c, bw, rm) {
-    var full = beam >= 0.999;
-    var x1 = full ? W : Math.min(W, HAND_X + bw);
-    var x, cy, u, tipTaper, origTaper, hh, yTop, yBot, y, dy, th, col, a;
-    var prev = c.globalAlpha;
-    for (x = HAND_X - 4; x < x1; x++) {
-      if (x < 0) continue;
-      cy = beamCY(x);
-      u = Math.max(0, Math.min(1, (x - HAND_X) / 102));
-      origTaper = Math.min(1, Math.max(0.25, (x - (HAND_X - 4)) / 18));
-      tipTaper = full ? 1 : Math.min(1, Math.max(0, (x1 - x) / 36));
-      /* Swells around the floating figure, glides thinner past x=142 so the moon floats cleanly above */
-      hh = Math.round((11 + Math.sin(u * Math.PI) * 16 + (x > 142 ? Math.max(0, 5 - (x - 142) * 0.04) : 0)) * origTaper * tipTaper);
-      if (!rm && tipTaper > 0.3) hh += Math.round(Math.sin(age * 4 + x * 0.09) * 1.4);
-      if (hh < 2) continue;
-      yTop = Math.max(0, cy - hh);
-      yBot = Math.min(HORIZON_Y - 1, cy + hh);
-      for (y = yTop; y <= yBot; y++) {
-        dy = Math.abs(y - cy) / hh;
-        th = (BAYER[y & 3][x & 3] + 0.5) / 16;
-        /* Bayer-dithered soft outer dissolve on top, bottom, origin, and leading edge */
-        if (dy > 0.72 && th < (dy - 0.72) / 0.28) continue;
-        if (!full && tipTaper < 0.85 && th > tipTaper / 0.85) continue;
-        if (origTaper < 0.85 && th > origTaper / 0.85) continue;
-        if (dy < 0.48) { col = R4; a = 0.24; }
-        else { col = R3; a = 0.16; }
-        c.globalAlpha = a;
-        F(c, x, y, 1, 1, col);
-      }
-    }
-    /* Crisp 2x2 cosmic flecks drifting within the rift envelope (never lone 1x1 noise) */
-    for (var i = 0; i < 14; i++) {
-      var frac = ((hs(i, 1, 51) + (rm ? 0 : age * (0.04 + hs(i, 2, 53) * 0.04))) % 1);
-      var sx = Math.round(HAND_X + 10 + frac * Math.max(1, x1 - HAND_X - 24));
-      if (sx < HAND_X + 6 || sx >= x1 - 6 || sx >= W - 2) continue;
-      var scy = beamCY(sx) + Math.round((hs(i, 3, 59) - 0.5) * 28);
-      if (scy < 4 || scy >= HORIZON_Y - 4) continue;
-      c.globalAlpha = i % 3 === 0 ? 0.55 : 0.32;
-      F(c, sx, scy, 2, 2, i % 4 === 0 ? GLINT : LILAC);
-    }
-    c.globalAlpha = prev;
-  }
-  /* Stepped 5-band purple beam with smooth arc, Bayer-dithered outer edge, and blazing tapered spearhead tip */
-  function drawBeam(c, bw, rm) {
-    var LAY: any = [['#3A1066', 24], ['#6A2ACC', 18], ['#8E6BD6', 12], [LILAC, 6], ['#F4ECFF', 2]];
-    var full = beam >= 0.999;
-    var x1 = full ? W : Math.min(W, HAND_X + bw);
-    var x, i, cy, hh, wob, origTap, tipTap, rightSlim, y, y0, y1, pulse;
-    for (x = HAND_X; x < x1; x += 2) {
-      cy = beamCY(x);
-      origTap = Math.min(1, 0.42 + (x - HAND_X) / 42);
-      tipTap = full ? 1 : Math.min(1, Math.max(0.08, (x1 - x) / 30));
-      /* Slightly tighten horizontally past the player for a sleeker cosmic ray */
-      rightSlim = x > 152 ? Math.max(0.72, 1 - (x - 152) * 0.003) : 1;
-      pulse = rm ? 0 : Math.sin(age * 16 - x * 0.22);
-      for (i = 0; i < 5; i++) {
-        hh = Math.max(i === 4 ? 1 : 2, Math.round(LAY[i][1] * origTap * tipTap * rightSlim));
-        if (i === 0 && !rm) hh += Math.round(pulse * 1.2);
-        wob = rm || i >= 3 ? 0 : Math.round(Math.sin(age * 14 + x * 0.28 + i) * 0.7);
-        y0 = cy - (hh >> 1) + wob;
-        y1 = y0 + hh - 1;
-        F(c, x, y0, Math.min(2, x1 - x), hh, LAY[i][0]);
-        /* 1px Bayer stipple on the outermost edge so the mantle dissolves into the rift without harsh bricks */
-        if (i === 0) {
-          y = y0 - 1;
-          if (y >= 0 && BAYER[y & 3][x & 3] < 8) F(c, x, y, Math.min(2, x1 - x), 1, R2);
-          if (y1 + 1 < HORIZON_Y && BAYER[(y1 + 1) & 3][x & 3] < 8) F(c, x, y1 + 1, Math.min(2, x1 - x), 1, R2);
-        }
-      }
-      /* Crisp cosmic energy streaks racing horizontally inside the outer mantle */
-      if (!rm && ((x + Math.floor(age * 96)) % 28) < 4 && x1 - x >= 4) {
-        F(c, x, cy + (x % 8 === 0 ? -7 : 6), 4, 1, GLINT);
-      }
-    }
-    /* Leading star-flare spearhead while the beam is actively streaking across the sky (no blunt cutoff!) */
-    if (!full && x1 > HAND_X + 6 && x1 < W) {
-      var ty = beamCY(x1);
-      ditherPool(c, x1 - 2, ty, 13, 13, LILAC, [0.42, 0.18], HORIZON_Y - 1);
-      F(c, x1 - 6, ty - 1, 14, 3, LILAC);
-      F(c, x1 - 3, ty - 6, 4, 13, LILAC);
-      F(c, x1 - 2, ty - 1, 8, 3, GLINT);
-      F(c, x1 - 1, ty - 4, 2, 9, GLINT);
+    for (x = x0; x < x1; x++) {   /* two strands wound round it, and grain racing along the shells */
+      s = wide(x); if (s < 0.5) continue; cy = beamY(x);
+      u = (x - n * 7) / 56 * Math.PI * 2;
+      if (Math.cos(u) > -0.2) F(k, x, Math.round(cy + Math.sin(u) * 14 * s), 1, 2, Math.cos(u) > 0.5 ? '#e2ccff' : '#a378f0');
+      if (Math.cos(u + 2.6) > -0.2) F(k, x, Math.round(cy + Math.sin(u + 2.6) * 11 * s), 1, 1, '#c9a6ff');
+      q = (((x - n * 14) % 112) + 112) % 112; if (q < 12) F(k, x, Math.round(cy - 7 * s), 1, 1, '#d8bcff'); if (q > 50 && q < 66) F(k, x, Math.round(cy + 6 * s), 1, 1, '#d8bcff'); if (q > 80 && q < 88) F(k, x, Math.round(cy + 9 * s), 1, 2, '#4a1a96');
     }
   }
-  /* Crisp energy sigil & diamond flare at the cloaked figure's raised hand (replaces plain hollow squares) */
-  function drawEmitter(c, rm) {
-    var pulse = rm ? 0 : (Math.floor(age * 4) & 1);
-    var r = 18 + pulse * 2;
-    ditherPool(c, HAND_X, HAND_Y, r, r, LILAC, [0.42, 0.18], HORIZON_Y - 1);
-    /* Crisp angled diamond rune ring */
-    for (var i = -10; i <= 10; i++) {
-      var span = 10 - Math.abs(i);
-      F(c, HAND_X + i, HAND_Y - span, 1, 1, i % 2 === 0 ? GLINT : LILAC);
-      F(c, HAND_X + i, HAND_Y + span, 1, 1, i % 2 === 0 ? GLINT : LILAC);
-    }
-    /* 4-point star flare */
-    F(c, HAND_X - 8, HAND_Y, 17, 1, LILAC);
-    F(c, HAND_X, HAND_Y - 8, 1, 17, LILAC);
-    F(c, HAND_X - 5, HAND_Y - 1, 11, 3, LILAC_RIM);
-    F(c, HAND_X - 1, HAND_Y - 5, 3, 11, LILAC_RIM);
-    F(c, HAND_X - 3, HAND_Y - 1, 7, 3, GLINT);
-    F(c, HAND_X - 1, HAND_Y - 3, 3, 7, GLINT);
-    /* Gauntlet cap */
-    F(c, HAND_X - 6, HAND_Y - 2, 6, 4, R0);
-    F(c, HAND_X - 6, HAND_Y - 2, 6, 1, R4);
+  function root0(x) { return Math.min(1, 0.3 + (x - ORX) / 46); }
+  function beamFrame(n) {
+    if (!art.beam[n]) { art.beam[n] = mk(W, 176); shells(art.beam[n].getContext('2d'), ORX, W, n, root0); }
+    return art.beam[n];
   }
-  function drawShed(c, rm) {
-    var i, p;
-    if (rm) return;
-    for (i = 0; i < shed.length; i++) {
-      p = shed[i];
-      F(c, Math.round(p.x), Math.round(p.y), 2, 2, i & 1 ? LILAC : GLINT);
+  function tipX() { return beam >= 0.999 ? W + 40 : Math.round(ORX + beam * (W + 40 - ORX)); }
+  function drawBeam(c, T) {
+    var n = Math.floor(T * 14) & 7, tip = tipX(), a;
+    if (power < 1) { a = Math.pow(power, 1.4); shells(c, ORX, W, n, function (x) { return root0(x) * a; }); return; }
+    a = Math.min(W, tip - 26);
+    if (a > ORX) c.drawImage(beamFrame(n), ORX, 0, a - ORX, 176, ORX, 0, a - ORX, 176);
+    if (tip - 26 < W) shells(c, Math.max(ORX, a), Math.min(W, tip), n, function (x) { return root0(x) * Math.pow(Math.max(0, (tip - x) / 26), 0.7); });
+  }
+  /* a rune ring standing in the beam's way; back half goes under the beam, front half over it */
+  function drawRing(c, T, front, cx, rx, ry, spin) {
+    var i, a, x, y, n = 72, cy = beamY(cx), s = Math.floor(T * 8) * spin;
+    for (i = 0; i < n; i++) {
+      a = i / n * Math.PI * 2; if (Math.cos(a) < 0 !== front) continue;
+      y = Math.sin(a) * ry; x = Math.round(cx + Math.cos(a) * rx - y * SLOPE * 0.9); y = Math.round(cy + y);
+      F(c, x, y, 1, 2, front ? '#efdcff' : '#8a58e0');
+      if ((((i + s) % 9) + 9) % 9 === 0) { F(c, x - 1, y - 1, 3, 3, front ? '#ffffff' : '#b088f4'); F(c, x + (front ? -3 : 2), y, 2, 1, '#caa4ff'); }
     }
   }
-  function drawEmbers(c, rm) {
-    var i, e, ex, ey;
-    for (i = 0; i < embers.length; i++) {
-      e = embers[i];
-      ex = Math.round(e.x + (rm ? 0 : Math.sin(age * 3 + i * 2) * 1.5));
-      ey = Math.round(e.y);
-      if (ey < 110 || ey > FIRE_Y) continue;
-      F(c, ex, ey, 2, 1, e.c);
+  /* what streams round a body held in the light */
+  function drawWake(c, T, by) {
+    var f = Math.floor(T * 10), i, a, x, y, cy = by + 26, k, w;
+    for (k = -1; k < 2; k += 2) for (i = 0; i < 46; i++) {
+      a = i / 46; x = Math.round(HX - 23 + a * 62); y = cy - (x - HX) * -SLOPE + k * Math.sin(Math.min(1, a * 1.5) * Math.PI * 0.62) * (26 + ((f + i >> 2) & 1)) + (a > 0.6 ? -k * (a - 0.6) * 22 : 0);
+      w = Math.round(5 * (1 - a) + 1); F(c, x, Math.round(y - w / 2), 2, w, '#8E6BD6'); F(c, x, Math.round(y - w / 2 + (k > 0 ? w - 2 : 0)), 2, Math.max(1, w >> 1), '#e6d2ff');
+    }
+    for (i = 0; i < 7; i++) { a = hs(i, f, 77) * 2 - 1; k = 5 + hs(i, f, 78) * 13; for (w = 0; w < k; w += 2) F(c, Math.round(HX - 19 - w * (1 - Math.abs(a) * 0.4)), Math.round(cy + 6 + a * (6 + w)), 2, w < k * 0.5 ? 2 : 1, w < k * 0.5 ? '#F4ECFF' : '#B892FF'); }
+  }
+  function drawScarf(c, T, x, y, up) {
+    var f = Math.floor(T * 9), i, s;
+    for (s = 0; s < 2; s++) for (i = 0; i < 20 - s * 6; i++) {
+      var w = Math.sin(f * 0.9 - i * 0.45 + s) * i * 0.2, h = i > 14 - s * 5 ? 2 : 3;
+      if (up) F(c, Math.round(x + s * 4 + w), y - i, h, 1, i % 7 === 3 ? '#B7A2D2' : '#EDE2F4');
+      else F(c, x + i, Math.round(y + s * 4 + w - i * 0.35), 1, h, i % 7 === 3 ? '#B7A2D2' : '#EDE2F4');
     }
   }
-  function tickShed(t, bw) {
-    var i, p, x;
+  function tickShed(t) {
+    var i, p, e, x, tip = Math.min(W, tipX());
     for (i = shed.length - 1; i >= 0; i--) {
-      p = shed[i]; p.y -= 20 * t; p.life -= t;
+      p = shed[i]; p.x += p.vx * t; p.y += p.vy * t; p.vy += 34 * t; p.life -= t;
       if (p.life <= 0) shed.splice(i, 1);
     }
     shedT += t;
-    if (shedT >= 0.08 && bw > 24 && shed.length < 16) {
+    if (shedT >= 0.05 && beam > 0.1 && power > 0.5 && shed.length < 26) {
       shedT = 0; shedN++;
-      x = HAND_X + 10 + ((hs(shedN, 1, 2) * Math.min(W - HAND_X - 16, bw - 12)) | 0);
-      shed.push({ x: x, y: beamCY(x) + (shedN & 1 ? 12 : -14), life: 0.55 });
+      x = ORX + 8 + hs(shedN, 1, 2) * (tip - ORX - 12); e = shedN & 1 ? 1 : -1;
+      if (beam < 0.999 && shedN % 3) x = tip - 14;
+      shed.push({ x: x, y: beamY(x) + e * 13, vx: 40 + hs(shedN, 2, 2) * 60, vy: e * (10 + hs(shedN, 3, 2) * 26) - 14, life: 0.4 + hs(shedN, 4, 2) * 0.7 });
     }
-    if (!embers.length) {
-      for (i = 0; i < 6; i++) {
-        embers.push({
-          x: FIRE_X - 6 + hs(i, 1, 71) * 12,
-          y: FIRE_Y - 6 - hs(i, 2, 73) * 28,
-          vy: 10 + hs(i, 3, 79) * 14,
-          c: i % 2 === 0 ? WARM : '#FF9E4A'
-        });
-      }
-    }
-    if (!reduced()) {
-      for (i = 0; i < embers.length; i++) {
-        embers[i].y -= embers[i].vy * t;
-        if (embers[i].y < 122) {
-          embers[i].y = FIRE_Y - 6;
-          embers[i].x = FIRE_X - 5 + hs(i, Math.floor(age * 10), 83) * 10;
-        }
-      }
+    for (i = 0; i < 9; i++) {
+      e = embers[i];
+      if (!e || e.life <= 0) { x = hs(i, Math.floor(age * 10), 83); embers[i] = { x: FIRE_X - 10 + x * 20, y: FIRE_Y - 10 - (e ? 0 : i * 5), vy: 14 + hs(i, 3, 79) * 16, life: 1 + x * 2.2 }; }
+      else { e.y -= e.vy * t; e.life -= t; }
     }
   }
+
+  function ensureArt() {
+    var i, f, asleep, awake;
+    if (art) return;
+    cv2 = mk(W, H); c2 = cv2.getContext('2d');
+    asleep = heroGrid(true); awake = heroGrid(false);
+    art = {
+      sky: bakeSky(), stars: bakeStars(), far: bakeFar(), near: bakeNear(), mist: [bakeMist(1, '#2f2158', '#584288'), bakeMist(4, '#241848', '#47347a')],
+      clouds: [bakeCloud(11, 3, ['#241749', '#33205e', '#4f3480', '#9a7cc0']), bakeCloud(8, 8, ['#241749', '#33205e', '#4a2f78', '#7a5aa6']), bakeCloud(9, 5, ['#2c1c54', '#3f2a6c', '#5c4088', '#8a6cae'])],
+      stage: [], fig: [], flag: [], fire: [], beam: [], mix: {}, bone: bakeBone(false), ray: null, solid: awake,
+      airSkin: dress(asleep, ['#f0e0ff', '#a97cf0', '#7a4cc8', '#e2c8ff'], '#a070f0', 0.24), fallSkin: dress(asleep, ['#b892f8', '', '#e6d2ff', ''], '#5a3a9c', 0.16),
+      floorSkin: dress(awake, ['#9a74e0', '#ffb45e', '#c9a8fa', ''], '#6a3a7c', 0.08), rayBone: bakeBone(true), rayBody: null
+    };
+    art.rayBody = bake(30, 46, function (x, y) { var s = asleep, a = function (u, v) { return u < 0 || v < 0 || u > 29 || v > 45 ? '' : s[v * 30 + u]; }; return !a(x, y) ? '' : a(x - 1, y) && a(x + 1, y) && a(x, y - 1) && a(x, y + 1) ? '#35147c' : '#e6d0ff'; });
+    paintStage(); for (i = 0; i < 3; i++) art.stage.push(lit(0, 0, i / 2));
+    for (f = 0; f < 6; f++) {
+      paintFigure(f); art.fig.push([0, 1, 2].map(function (n) { return lit(0, 98, n * 0.6); }));
+      paintBanner(f); art.flag.push([0, 1, 2].map(function (n) { return lit(382, 141, n / 2); }));
+      art.fire.push(bakeFire(f));
+    }
+  }
+  function compose() {
+    var c = c2, rm = reduced(), T = rm ? 0 : age, by = Math.round(bodyY), tip = tipX(), lv = power > 0.66 ? 2 : power > 0.25 ? 1 : 0, on = beam > 0.02 && power > 0, i, p, x, f, held;
+    c.imageSmoothingEnabled = false;
+    c.drawImage(art.sky, 0, 0);
+    c.drawImage(art.stars[0], 0, 0);
+    if (rm || Math.floor(T * 0.9) & 1) c.drawImage(art.stars[1], 0, 0);
+    if (rm || !(Math.floor(T * 0.7) & 1)) c.drawImage(art.stars[2], 0, 0);
+    [[0, 60, 96, 1.6], [1, 300, 128, 2.4], [2, 178, 150, 3.4]].forEach(function (s) { c.drawImage(art.clouds[s[0]], Math.round((s[1] + T * s[3]) % (W + 200)) - 100, s[2]); });
+    c.drawImage(art.far, 0, 0);
+    if (!rm && Math.floor(T * 1.3) % 5 === 2) F(c, 330, 168, 2, 3, '#a8583c');
+    for (i = 0; i < 2; i++) { x = Math.floor(T * (3 + i * 3)) % W; c.drawImage(art.mist[i], -x, 200 + i * 12); if (x) c.drawImage(art.mist[i], W - x, 200 + i * 12); }
+    /* stone: dark first, then lit as far as the beam has reached */
+    if (!on || tip < W || !lv) c.drawImage(art.stage[0], 0, 0);
+    if (on && lv) { x = Math.min(W, tip); c.drawImage(art.stage[lv], 0, 0, x, H, 0, 0, x, H); }
+    f = Math.floor(T * 5) % 6;
+    c.drawImage(art.flag[f][on && tip > 400 ? lv : 0], 382, 141);
+    CANDLES.forEach(function (s, j) { var h = 3 + (Math.floor(T * 5 + j * 1.7) & 1); F(c, s[0], s[1] - h, 3, h, '#ff9a3c'); F(c, s[0] + 1, s[1] - h - 1, 1, h, '#fff0b0'); });
+    c.drawImage(art.fire[Math.floor(T * 8) % 6], FIRE_X - 20, FIRE_Y - 46);
+    F(c, FIRE_X - 13, FIRE_Y - 1, 27, 1, '#ffb43e'); F(c, FIRE_X - 9, FIRE_Y - 1, 5, 1, '#fff2b4');
+    if (!rm) for (i = 0; i < embers.length; i++) { p = embers[i]; F(c, Math.round(p.x + Math.sin(T * 3 + i * 2) * 3), Math.round(p.y), p.life > 1 ? 2 : 1, p.life > 1 ? 2 : 1, p.life > 1 ? '#ffb43e' : '#e2563a'); }
+
+    if (on) { drawRing(c, T, false, ORX + 5, 6, 20, 1); drawRing(c, T, false, ORX + 20, 4, 13, -1); }
+    c.drawImage(art.fig[f][on ? lv : 0], 0, 98);
+    held = Math.floor(T * 3) % 11 === 4;   /* a slow blink */
+    if (held) F(c, 50, 121, 8, 2, '#05040B'); else { F(c, 49, 122, 1, 1, '#a878f0'); F(c, 58, 122, 1, 1, '#a878f0'); F(c, 51, 123, 7, 1, '#4a2a86'); F(c, 53, 121, 3, 2, '#05040B'); }
+    if (on) {
+      for (i = 0; i < 12; i++) { x = 48 + i * 4; p = Math.sin(i * 0.95 - Math.floor(T * 10)) * 5; F(c, x, Math.round(136 - i * 0.55 + p), 4, p > 0 ? 2 : 1, p > 0 ? '#F4ECFF' : '#8E6BD6'); }   /* it runs down the arm */
+      F(c, 48, 136, 3, 2, '#B892FF');
+      drawBeam(c, T);
+      F(c, ORX - 5, ORY - 5, 10, 10, '#B892FF'); F(c, ORX - 7, ORY - 3, 14, 6, '#B892FF'); F(c, ORX - 4, ORY - 3, 9, 6, '#ffffff'); F(c, ORX - 2, ORY - 9 - (f & 1) * 3, 2, 18 + (f & 1) * 6, '#F4ECFF');
+      drawRing(c, T, true, ORX + 5, 6, 20, 1); drawRing(c, T, true, ORX + 20, 4, 13, -1);
+    }
+    for (i = 0; i < shed.length; i++) { p = shed[i]; F(c, Math.round(p.x), Math.round(p.y), p.life > 0.3 ? 3 : 2, p.life > 0.3 ? 2 : 1, p.life > 0.5 ? '#F4ECFF' : p.life > 0.25 ? '#B892FF' : '#6A2ACC'); }
+
+    held = on && tip > HX - 10 && by < START + 12;
+    x = HX - 15;
+    if (by >= REST) F(c, HX - 13, FLOOR - 1, 27, 2, '#120a22'), F(c, HX - 9, FLOOR + 1, 19, 1, '#120a22');
+    if (skin >= 1 && by < REST) {
+      if (held) {
+        by += Math.floor(T * 7) & 1; drawWake(c, T, by); drawScarf(c, T, HX + 9, by + 25, false);
+        if (!noFlash() && (age > 0.46 && age < 0.72 || age > 1.14 && age < 1.4)) { c.drawImage(art.rayBody, x, by); c.drawImage(art.rayBone, x, by); }
+        else c.drawImage(art.airSkin, x, by);
+      } else if (by > START) {
+        for (i = 0; i < 6; i++) { p = 10 + hs(i, 4, 7) * 34; F(c, HX - 17 + i * 7, Math.round(by - 6 - p - (Math.floor(T * 14 + i) % 3) * 4), i % 2 ? 1 : 2, Math.round(p), i % 3 ? '#7a4cc8' : '#c9a6ff'); }
+        drawScarf(c, T, HX + 5, by + 24, true); c.drawImage(art.fallSkin, x, by);
+      } else c.drawImage(art.fallSkin, x, by + (Math.floor(T * 5) & 1));
+    } else if (skin >= 1) c.drawImage(art.floorSkin, x, by);
+    else if (skin > 0) {
+      c.drawImage(mixFor(clamp(Math.round(skin * 14), 0, 14)), x, by);
+      for (i = 0; i < 12; i++) { p = (T * (0.8 + hs(i, 1, 90)) + hs(i, 2, 90)) % 1; F(c, Math.round(HX - 14 + hs(i, 3, 90) * 28 + Math.sin(p * 6 + i) * 3), Math.round(by + (1 - skin) * 40 - p * 34), p < 0.5 ? 2 : 1, p < 0.5 ? 2 : 1, i & 1 ? ACID_LO : ACID_HI); }
+    } else {
+      i = rm ? 0 : Math.floor(T * 1.1) & 1;   /* it breathes out of habit */
+      c.drawImage(art.bone, 0, 28, 30, 18, x, by + 28, 30, 18); c.drawImage(art.bone, 0, 0, 30, 28, x, by + i, 30, 28);
+    }
+    for (i = 0; i < parts.length; i++) { p = parts[i]; F(c, Math.round(p.x) - 1, Math.round(p.y), 4, 2, p.c); F(c, Math.round(p.x), Math.round(p.y) - 1, 2, 4, p.c); }
+    c.drawImage(art.near, 0, 0);
+  }
   function draw() {
-    var bw, i, rm = reduced(), shookNow, by, lv, phase, tw1, tw2;
+    var shookNow, i, y;
     if (!g) return;
     ensureArt();
     g.imageSmoothingEnabled = false;
@@ -673,78 +685,15 @@
       if (still) root.classList.add('is-still');
     }
     if (wordEl) wordEl.hidden = beam < 0.85;
+    compose();
     shookNow = NEU.juice && NEU.juice.begin && NEU.juice.begin(g, W, H);
     if (shookNow) shook = true;
-
-    /* 1. Night sky (rigid, ungraded, ART-BIBLE §3) with <=1 Hz hard-step star twinkle */
-    phase = rm ? 0 : (Math.floor(age * 2) & 1);
-    tw1 = rm ? 1 : (phase === 0 ? 1 : 0.4);
-    tw2 = rm ? 1 : (phase === 1 ? 1 : 0.4);
-    g.drawImage(art.sky, 0, 0);
-    g.drawImage(art.stars[0], 0, 0);
-    g.globalAlpha = tw1; g.drawImage(art.stars[1], 0, 0);
-    g.globalAlpha = tw2; g.drawImage(art.stars[2], 0, 0);
-    g.globalAlpha = 1;
-    g.drawImage(art.moon, MOON_X - MOON_R, MOON_Y - MOON_R);
-
-    /* 2. Far & near horizon ridges (stars never appear below the ridge or ground!) */
-    g.drawImage(art.ridge, 0, 0);
-    /* 3. Layered ground plane + stone slabs + warm campfire ground pool + contact shadows */
-    g.drawImage(art.ground, 0, 0);
-    g.drawImage(art.firePit, 0, 0);
-    g.drawImage(art.fig, 3, 96);
-
-    /* 4. Per-frame FX buffer (beam, nebula rift, 4-band fire air glow, flame, embers, emitter sigil) */
-    if (fxCtx.clearRect) fxCtx.clearRect(0, 0, W, H);
-    fxCtx.imageSmoothingEnabled = false;
-    /* Crisp 4-band Bayer warm air glow around campfire flame (replaces smooth radial halo) */
-    ditherPool(fxCtx, FIRE_X, FIRE_Y - 5, 22, 20, WARM, [0.30, 0.18, 0.09, 0.04]);
-    if (NEU.roomArt && NEU.roomArt.flame) NEU.roomArt.flame(fxCtx, FIRE_X, FIRE_Y + 1, 1, 2, rm ? 0 : age * 1000, 0);
-    else { F(fxCtx, FIRE_X - 5, FIRE_Y - 8, 10, 9, '#E25822'); F(fxCtx, FIRE_X - 3, FIRE_Y - 12, 6, 8, '#FF9E4A'); F(fxCtx, FIRE_X - 2, FIRE_Y - 8, 4, 5, WARM); }
-    drawEmbers(fxCtx, rm);
-
-    bw = beam >= 0.999 ? (W - BEAM_X + 16) : Math.round(beam * (W - BEAM_X + 16));
-    if (bw > 0) {
-      drawWash(fxCtx, bw, rm);
-      drawBeam(fxCtx, bw, rm);
-      drawEmitter(fxCtx, rm);
-      drawShed(fxCtx, rm);
+    g.drawImage(cv2, 0, 0);
+    if (skin <= 0) {   /* pinpoints in the sockets: he is still looking at the fire */
+      i = reduced() ? 0 : Math.floor(age * 1.1) & 1; y = Math.round(bodyY) + 15 + i;
+      if (reduced() || Math.floor(age * 3) % 13 !== 6) { F(g, HX - 7, y, 2, 2, '#F4F0E6'); F(g, HX + 7, y, 2, 2, '#F4F0E6'); }
     }
-    by = Math.round(bodyY);
-    /* Falling speed-line wake & lilac motes beside the player while dropping from the beam */
-    if (bw > 0 && by > START + 2 && skin >= 1) {
-      var wakeTop = Math.max(beamCY(142) + 8, by - 18);
-      fxCtx.globalAlpha = 0.50;
-      F(fxCtx, 134, wakeTop, 1, Math.max(4, by - wakeTop + 8), LILAC);
-      F(fxCtx, 149, wakeTop + 3, 1, Math.max(4, by - wakeTop + 5), LILAC);
-      fxCtx.globalAlpha = 0.72;
-      F(fxCtx, 133, by - 6, 2, 2, GLINT);
-      F(fxCtx, 148, by - 10, 2, 2, LILAC);
-      fxCtx.globalAlpha = 1;
-      ditherPool(fxCtx, 142, by + 20, 16, 20, LILAC, [0.22, 0.11], HORIZON_Y - 1);
-    }
-    if (skin < 1 && bw > 0) {
-      ditherPool(fxCtx, 142, by + 20, 18, 22, LILAC, [0.30, 0.16, 0.07], HORIZON_Y - 1);
-    }
-    g.drawImage(fxCv, 0, 0);
-
-    /* 5. Floating player -> ordered-dither dissolve -> skeleton */
-    if (skin <= 0) boneAt(g, 132, by);
-    else if (skin >= 1) g.drawImage(art.skin, 132, by);
-    else { lv = Math.max(1, Math.min(7, Math.round(skin * 8))); g.drawImage(mixFor(lv), 132, by); }
-
-    /* 6. Foreground FX (snail-acid green particles & dissolve burst per owner decision A2) */
-    if (fgCtx.clearRect) fgCtx.clearRect(0, 0, W, H);
-    fgCtx.imageSmoothingEnabled = false;
-    if (skin > 0 && skin < 1 && bw > 0) {
-      ditherPool(fgCtx, 142, by + 18, 15, 19, ACID_LO, [0.22, 0.10], HORIZON_Y - 1);
-    }
-    for (i = 0; i < parts.length; i++) {
-      F(fgCtx, Math.round(parts[i].x), Math.round(parts[i].y), 2, 2, parts[i].c);
-    }
-    g.drawImage(fgCv, 0, 0);
-    if (fxT >= 0 && fxT <= 0.9 && NEU.fxBurst && !noFlash()) NEU.fxBurst(g, 'fxGigBoomV', 156, REST, fxT / 0.9, 2.4);
-
+    if (fxT >= 0 && fxT <= 0.9 && NEU.fxBurst && !noFlash()) NEU.fxBurst(g, 'fxGigBoomV', HX, REST + 20, fxT / 0.9, 1.5);
     if (shookNow && NEU.juice.end) NEU.juice.end(g, shookNow);
     if (NEU.juice && NEU.juice.overlay) NEU.juice.overlay(g, W, H);
   }
@@ -776,21 +725,18 @@
         if (args.length === 2) { x = args[0]; y = args[1]; w = sw; h = sh; }
         else if (args.length === 4) { x = args[0]; y = args[1]; w = args[2]; h = args[3]; }
         else { sx = args[0]; sy = args[1]; sw = args[2]; sh = args[3]; x = args[4]; y = args[5]; w = args[6]; h = args[7]; }
-        var isFx = source === fxCv, isFg = source === fgCv;
-        var key;
-        if (isFx) key = 'finale/fx';
-        else if (isFg) key = 'finale/fg';
+        var live2 = source === cv2, key;
+        if (live2) key = 'finale/frame';
         else {
           var id = ids.get(source);
           if (!id) { id = ++next; ids.set(source, id); drawPixiNext = next; }
           key = 'finale/' + id + '/' + [sx, sy, sw, sh].join('/');
         }
         var texture = gfx.texture(key, function () {
-          if (isFx) return fxCv;
-          if (isFg) return fgCv;
+          if (live2) return cv2;
           var canvas = mk(sw, sh); canvas.getContext('2d').drawImage(source, sx, sy, sw, sh, 0, 0, sw, sh); return canvas;
         });
-        if ((isFx || isFg) && texture.source) texture.source.update();
+        if (live2 && texture.source) texture.source.update();
         texture.source.scaleMode = 'nearest';
         var sprite = new pixi.Sprite(texture); sprite.position.set(x, y); sprite.width = w; sprite.height = h; sprite.alpha = ctx.globalAlpha;
         if (ctx.globalCompositeOperation === 'lighter') sprite.blendMode = 'add';
@@ -841,6 +787,7 @@
     if (live) return;
     live = true;
     age = 0;
+    power = 1;
     granted = false;
     shook = false;
     hitOnce = false;
@@ -851,7 +798,7 @@
     still = false;
     if (reduced()) {
       beam = 1; skin = 0; bodyY = REST; fade = 0;
-      parts = [{ x: 148, y: REST, vx: 0, vy: 0, c: ACID_LO }];
+      parts = [{ x: HX, y: REST + 8, vx: 0, vy: 0, c: ACID_LO }];
     } else {
       beam = 0; skin = 1; bodyY = START; fade = 1;
       parts = [];

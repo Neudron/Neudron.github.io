@@ -280,8 +280,8 @@ console.log('\n7. VIP-04 — ordered phase presentation ladder');
   const t0 = openGate(env, step);
   ok('gate opens at f0 in the finish beat with full blackout',
      !!t0 && t0.f === 0 && t0.stage === 'finish' && t0.dim === 0.6);
-  ok('PHASE_LOOK exposes field/rim/fog/hudFrame/vignette',
-     ['field', 'rim', 'fog', 'hudFrame', 'vignette'].every(k => k in env.NEU.polt.look));
+  ok('PHASE_LOOK exposes rim/fog/hudFrame/mist',
+     ['rim', 'fog', 'hudFrame', 'mist'].every(k => k in env.NEU.polt.look));
   step(12);
   ok('phase stays locked through f11', env.NEU.polt.transition && env.NEU.polt.phase === 1);
   step(1);

@@ -24,10 +24,8 @@
     'HEAL', 'ATTACK', 'ATTACK', 'DEFEND', 'PARRY', 'DEFEND', 'PARRY', 'ATTACK'];
   var ANIM = { lift: 150, flip: 200, travel: 250, effect: 300, discard: 150, hp: 60, retreat: 400 };
   var ICON = {
-    ATTACK: ['00100', '00100', '00100', '11111', '00100'],
-    HEAL: ['00100', '00100', '11111', '00100', '00100'],
-    DEFEND: ['01110', '11111', '11111', '11111', '01110'],
-    PARRY: ['00100', '01100', '11111', '00110', '00100']
+    DEFEND: ['1111111', '1110001', '1110001', '1110001', '1110001', '.11001.', '..111..'],
+    PARRY: ['...1...', '...1...', '..111..', '1111111', '..111..', '...1...', '...1...']
   };
   /* The one written copy of each rule, reused by the hand and the intent. */
   var RULES = {
@@ -65,7 +63,7 @@
       mage: { hp: 15, max: 15, hand: [], block: 0, blockShown: 0, parry: false },
       deck: [], mageDeck: [], discard: [],
       sel: 0, over: false, result: null, awarded: false,
-      clock: 0, flies: [], slide: null, grain: [], grainAt: -1000,
+      clock: 0, flies: [], laid: null,
       disp: { you: cap, mage: 15 }, fx: [], intent: null,
       pops: [], flash: null, legacy: false,
       exiting: false, exitT: 0, returned: false, endT: 0
@@ -88,13 +86,13 @@
   function fxHit(target, amount, heal?) {
     var calm;
     if (reduced() || !(amount > 0)) return;
-    state.pops.push({ x: target === 'you' ? 544 : 48, y: 50,
+    state.pops.push({ x: target === 'you' ? PLATE.you.x - 24 : PLATE.mage.x + PLATE_W + 6, y: PLATE[target].y + 28,
       text: (heal ? '+' : '-') + amount, t: 0, dur: 650, heal: !!heal });
     if (state.pops.length > 6) state.pops.shift();
     if (heal) return;
     calm = (NEU.motion && NEU.motion.calmFlash && NEU.motion.calmFlash()) ||
       (NEU.juice && NEU.juice.noFlash);
-    if (!calm) state.flash = { x: target === 'you' ? 528 : 32, y: 10, t: 0, dur: 120 };
+    if (!calm) state.flash = { x: PLATE[target].x, y: PLATE[target].y, t: 0, dur: 120 };
   }
 
   function drawUp(who) {
@@ -138,9 +136,9 @@
 
   /* Visual-only card timeline. State resolves synchronously so every old
      caller stays correct; the fx queue is what the eye follows. */
-  function queueFx(id, who) {
+  function queueFx(id, who, idx?) {
     if (!id || reduced()) return;
-    state.fx.push({ id: id, who: who, t: 0 });
+    state.fx.push({ id: id, who: who, t: 0, x: HAND_X + (idx || 0) * PITCH });
     if (state.fx.length > 2) state.fx.shift();
   }
 
@@ -190,7 +188,7 @@
       if (who === 'you') state.you.streak = 0;
     }
     state.discard.push(id);
-    if (who === 'you' && !reduced()) state.slide = { id: id, t: 0, dur: 280 };
+    if (who === 'you') state.laid = id;
     /* Juice tiers: small for the quiet cards, medium for a normal ATTACK,
        and large ONLY for the two beats that end or turn a fight — a parry
        that lands (the blow is reflected) or a killing blow (a plate hits 0). */
@@ -265,7 +263,7 @@
         state.you.block = 0;
       } else mageCard = null;
       settle();
-      queueFx(youCard, 'you');
+      queueFx(youCard, 'you', idx);
       if (mageCard) queueFx(mageCard, 'mage');
       if (!state.over) beginTurn();
     }
@@ -317,8 +315,7 @@
     beginTurn();
     active = true;
     if (wrap) wrap.hidden = false;
-    if (canvas) { canvas.width = 640; canvas.height = 480; }
-    applyBackdrop();
+    if (canvas) { canvas.width = W; canvas.height = H; }
     stackPush();
     NEU.activeMinigame = 'cards';       /* the room underneath must not move; act4.js claims stack hands back plat */
     draw();
@@ -361,10 +358,6 @@
       state.exitT += dt;
       if (state.exitT >= ANIM.retreat) { state.exiting = false; finishClose(); return; }
     }
-    if (state.slide) {
-      state.slide.t += dt;
-      if (state.slide.t >= state.slide.dur) state.slide = null;
-    }
     for (i = state.pops.length - 1; i >= 0; i--) {
       state.pops[i].t += dt;
       if (state.pops[i].t >= state.pops[i].dur) state.pops.splice(i, 1);
@@ -384,8 +377,6 @@
     draw();
   }
 
-  function slotPos(i) { return { x: 196 + i * 86, y: state.sel === i ? 348 : 360 }; }
-
   function qbez(a, b, c, t) {
     var u = 1 - t;
     return u * u * a + 2 * u * t * b + t * t * c;
@@ -400,13 +391,31 @@
     return null;
   }
 
-  /* ── art: static layers are baked once, the frame is a few blits ── */
+  /* ── art: one 640 x 360 grid shared with the shop. The painter's kit and the
+     mage himself come from mage.ts; static layers are baked once ── */
   var INK = '#12081E';
+  var W = 640, H = 360, HAND_X = 155, HAND_Y = 215, PITCH = 86, SW = 60, SH = 60, RACK = 320;
+  var MAGE_X = 220, LAMP_X = 474;
+  var SLOT = { mage: { x: 158, y: 144 }, you: { x: 422, y: 144 } };
+  var DECK = { x: 508, y: 146 }, NEXT = { x: 12, y: 252 };
+  var PLATE = { mage: { x: 10, y: 146 }, you: { x: 518, y: 230 } }, PLATE_W = 112, PLATE_H = 46;
   var art = null;
-  var PINS = ['#1A120C', '#2A1248', '#3A2414', '#5A3418', '#8A4A20'];
-  var FILL = { ATTACK: ['#8A2E2E', '#C84A4A'], PARRY: ['#2E5A8F', '#4A82C0'], HEAL: ['#2E8B57', '#4AB880'], DEFEND: ['#8A6A20', '#C8A040'] };
-  var HEART = ['.RR..RR.', 'RRRRRRRR', 'RRRRRRRR', 'RRRRRRRR', '.RRRRRR.', '..RRRR..', '...RR...'];
-  var HAT = ['...PP...', '..PPPP..', '..PPPP..', '.PPPPPP.', '.PPPPPP.', 'BBBBBBBB', 'bbbbbbbb'];
+  var TABLE = ['#1A120C', '#2A1A14', '#3A2414', '#5A3418', '#8A4A20', '#B06E34', '#D89C54'];
+  var STEEL = ['#2E2C52', '#5E6694', '#A6B2D4', '#EEF4FF'];
+  var IRON = ['#120C1C', '#2A2136', '#4A3A4E', '#8A5E58', '#E0905A'];
+  var WINE = ['#1C0A1A', '#31102A', '#4E1A38', '#702A44', '#96444C'];
+  var CLOTH = ['#100E28', '#1A183E', '#262656', '#343872', '#4A5296'];
+  /* plate dark, plate edge, picture ground, picture burst, gem */
+  var TONE = {
+    ATTACK: ['#7A1A34', '#D8485A', '#3A0C22', '#64142E', '#F06A6A'],
+    HEAL: ['#1A5A40', '#4AB880', '#0E2E2A', '#17493C', '#7CE8A8'],
+    DEFEND: ['#6E4414', '#C8A040', '#33203A', '#4E3152', '#F2D27A'],
+    PARRY: ['#28448A', '#6A9AE0', '#14204A', '#22367A', '#A8D0FF']
+  };
+  var HEART = ['.RR..RR.', 'RWRRRRRR', 'RRRRRRRR', 'RRRRRRRR', '.RRRRRR.', '..RRRR..', '...RR...'];
+  var HAT = ['...PP...', '..PPPP..', '..PPPP..', '.PPPPPP.', '.GGGGGG.', 'BBBBBBBB', 'bbbbbbbb'];
+  var KEY = ['..GGGG..........', '.GggggG.........', 'Gg.kk.gGGGGGGGGG', 'Gg.kk.gggggggggg', '.GggggG....gg.gg', '..GGGG.....gg.gg'];
+  var STAR = ['.....V.....', '.....V.....', '....VWV....', '....VWV....', '.VVVWWWVVV.', '...VWWWV...', '..VWWVWWV..', '..VVV.VVV..', '.VV.....VV.'];
 
   function rr(g, x, y, w, h, c) { g.fillStyle = c; g.fillRect(x, y, w, h); }
   function bake(w, h, fn) {
@@ -421,453 +430,395 @@
       return cv;
     } catch (e) { return null; }
   }
+  /* paint(P, kit) works on a cell grid; without the kit the flat base in fn stands */
+  function layer(w, h, fn, paint) {
+    return bake(w, h, function (g) {
+      var K = NEU.mageArt, P;
+      if (fn) fn(g);
+      if (!K) return;
+      P = K.grid(w, h); paint(P, K); P.flush(g);
+    });
+  }
   function hs(x, y, s) {
     var h = (x * 374761393 + y * 668265263 + (s || 0) * 2147483647) | 0;
     h = (h ^ (h >>> 13)) * 1274126177 | 0;
     return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-  }
-  function blob(g, cx, cy, rx, ry, c) {
-    var y, k, hw;
-    for (y = -ry; y <= ry; y++) {
-      k = 1 - (y * y) / ((ry + 0.5) * (ry + 0.5));
-      if (k <= 0) continue;
-      hw = Math.round(rx * Math.sqrt(k));
-      rr(g, cx - hw, cy + y, hw * 2 + 1, 1, c);
-    }
   }
   function blit(cv, x, y, w?, h?) {
     if (!cv || !ctx.drawImage) return;
     if (w) ctx.drawImage(cv, x, y, w, h); else ctx.drawImage(cv, x, y);
   }
   function icon(g, rows, pal, x, y) {
-    var r, c, ch, d;
-    for (d = 0; d < 4; d++) for (r = 0; r < rows.length; r++) for (c = 0; c < 8; c++) {
-      if (rows[r].charAt(c) !== '.') rr(g, x + c * 2 + (d === 0 ? -2 : d === 1 ? 2 : 0), y + r * 2 + (d === 2 ? -2 : d === 3 ? 2 : 0), 2, 2, INK);
-    }
-    for (r = 0; r < rows.length; r++) for (c = 0; c < 8; c++) {
+    var r, c, ch;
+    for (r = 0; r < rows.length; r++) for (c = 0; c < rows[r].length; c++) {
       ch = rows[r].charAt(c);
-      if (ch !== '.') rr(g, x + c * 2, y + r * 2, 2, 2, pal[ch]);
+      if (pal[ch]) rr(g, x + c, y + r, 1, 1, pal[ch]);
     }
+  }
+  /* flat [x,y,...] turned by a, scaled by s, moved to cx,cy */
+  function at(p, cx, cy, s, a?) {
+    var out = [], i, c = Math.cos(a || 0) * s, n = Math.sin(a || 0) * s;
+    for (i = 0; i < p.length; i += 2) out.push(cx + p[i] * c - p[i + 1] * n, cy + p[i] * n + p[i + 1] * c);
+    return out;
+  }
+  function panel(P, x, y, w, h, fill) {
+    P.rect(x, y, w, h, TABLE[0]); P.rect(x + 1, y + 1, w - 2, h - 2, TABLE[4]);
+    P.rect(x + 1, y + 1, w - 2, 1, TABLE[6]); P.rect(x + 1, y + 1, 1, h - 2, TABLE[5]); P.rect(x + w - 2, y + 2, 1, h - 3, TABLE[2]); P.rect(x + 2, y + h - 2, w - 3, 1, TABLE[2]);
+    P.rect(x + 3, y + 3, w - 6, h - 6, TABLE[1]); P.rect(x + 4, y + 4, w - 7, h - 7, TABLE[5]); P.rect(x + 4, y + 4, w - 8, h - 8, fill || '#1C1018');
   }
 
-  var BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-  var SOUL = [
-    '..PP..PP..',
-    '.PGGPPBBP.',
-    'PGGPBBBBBP',
-    'PPBBBBBBBP',
-    'PPBBBBBBBP',
-    '.PBBBBBBP.',
-    '..PBBBBP..',
-    '...PBBP...',
-    '....PP....'
-  ];
-  var TBOX = { x: 112, y: 232, w: 416, h: 64, fill: '#12101A' };
-  var BRICK_T = ['#1C1518', '#261C1E', '#302422'];
-
-  function drawTbox(g, x, y, w, h, fill) {
-    g.globalAlpha = 0.45;
-    rr(g, x + 2, y + 2, w, h, '#000000');
-    g.globalAlpha = 1;
-    rr(g, x, y, w, h, '#FFFFFF');
-    rr(g, x + 4, y + 4, w - 8, h - 8, '#000000');
-    rr(g, x + 8, y + 8, w - 16, h - 16, '#FFFFFF');
-    rr(g, x + 10, y + 10, w - 20, h - 20, fill || TBOX.fill);
+  /* ── the four emblems, drawn from points so the big card, the small card and
+     the strike over the table are the same thing at three sizes ── */
+  function sword(P, cx, cy, s, a, len, grip) {
+    P.poly(at([0, -len, 5, -len + 9, 4, 6, 0, 6], cx, cy, s, a), STEEL[1]);
+    P.poly(at([0, -len, -5, -len + 9, -4, 6, 0, 6], cx, cy, s, a), STEEL[2]);
+    P.poly(at([-5, -len + 9, -3.4, -len + 9, -2.6, 6, -4, 6], cx, cy, s, a), STEEL[3]);
+    P.poly(at([2, 10, 3, 19, -3, 19, -2, 10], cx, cy, s, a), grip[0]);
+    P.poly(at([-3, 13, 3, 12, 3, 14, -3, 15], cx, cy, s, a), grip[1]);
+    P.poly(at([-12, 4, -8, 6, 8, 6, 12, 4, 10, 10, -10, 10], cx, cy, s, a), '#C8A040');
+    P.poly(at([-12, 4, -8, 6, 0, 6, 0, 8, -9, 8], cx, cy, s, a), '#F2D27A');
+    var q = at([0, 21], cx, cy, s, a);
+    P.disc(q[0], q[1], 3.4 * s, 3.4 * s, grip[1]); P.rect(q[0] - 1, q[1] - 1, 1, 1, '#FFE6DA');
   }
-  function paintBricks(g, w, tileWrap) {
-    var x, y, k, px, off, drawX;
-    rr(g, 0, 0, w, 480, '#100C10');
-    for (y = 0; y < 368; y += 16) {
-      off = -((y >> 4) % 3) * 11;
-      for (x = off; x < w; x += 32) {
-        k = Math.floor(hs(x, y, 2) * 3);
-        drawX = x;
-        for (;;) {
-          rr(g, drawX, y, 31, 15, BRICK_T[k]);
-          rr(g, drawX, y, 31, 1, k === 2 ? '#3D2E28' : '#302422');
-          rr(g, drawX + 30, y, 1, 15, '#0E0A0C');
-          rr(g, drawX, y + 15, 32, 1, '#0E0A0C');
-          if (hs(x, y, 7) < 0.15) {
-            px = drawX + 6 + ((hs(x, y, 8) * 18) | 0);
-            rr(g, px, y + 5, 2, 2, '#140E10');
-            rr(g, px - 1, y + 4, 4, 1, '#0E0A0C');
-          }
-          if (!tileWrap || drawX + 32 <= w) break;
-          drawX -= w;
+  function heart(P, cx, cy, r, a, b, c) {
+    P.disc(cx - r * 0.5, cy - r * 0.3, r * 0.56, r * 0.56, a); P.disc(cx + r * 0.5, cy - r * 0.3, r * 0.56, r * 0.56, b);
+    P.poly([cx - r, cy - r * 0.1, cx, cy + r, cx, cy - r * 0.3], a); P.poly([cx + r, cy - r * 0.1, cx, cy + r, cx, cy - r * 0.3], b);
+    P.rect(cx - r * 0.65, cy - r * 0.6, Math.max(1, r * 0.35), Math.max(1, r * 0.25), c);
+  }
+  function emblem(P, K, id, cx, cy, s) {
+    var R = K.ramp;
+    if (id === 'ATTACK') sword(P, cx - 2 * s, cy + 3 * s, s, 0.62, 29, ['#3A0C22', '#D8485A']);
+    else if (id === 'PARRY') {
+      sword(P, cx - 5 * s, cy + 4 * s, s * 0.86, 0.72, 34, ['#14204A', '#6A9AE0']);
+      sword(P, cx + 5 * s, cy + 4 * s, s * 0.86, -0.72, 34, ['#3A0C22', '#D8485A']);
+      P.poly(at([0, -13, 2.4, -3, 12, 0, 2.4, 3, 0, 13, -2.4, 3, -12, 0, -2.4, -3], cx, cy - 4 * s, s), '#FFD060');
+      P.poly(at([0, -8, 2, -2, 7, 0, 2, 2, 0, 8, -2, 2, -7, 0, -2, -2], cx, cy - 4 * s, s), '#FFF6D8');
+    } else if (id === 'HEAL') {
+      P.rect(cx - 5 * s, cy - 23 * s, 10 * s, 6 * s, R.WOOD[4]); P.rect(cx - 5 * s, cy - 23 * s, 3 * s, 6 * s, R.WOOD[5]);
+      P.rect(cx - 7 * s, cy - 18 * s, 14 * s, 3 * s, '#A8C4D8');
+      P.rect(cx - 4 * s, cy - 15 * s, 8 * s, 9 * s, '#4C7C8C'); P.rect(cx - 4 * s, cy - 15 * s, 2 * s, 9 * s, '#D4F0F4');
+      P.disc(cx, cy + 6 * s, 17 * s, 16 * s, '#8FC0C8'); P.disc(cx, cy + 6 * s, 15.4 * s, 14.4 * s, '#234C56');
+      P.disc(cx, cy + 6 * s, 15.4 * s, 14.4 * s, function (x, y, cur) { return y < cy - 1 * s ? cur : x > cx + 9 * s || y > cy + 15 * s ? R.GRN[1] : R.GRN[2]; });
+      P.rect(cx - 13 * s, cy - 1 * s, 26 * s, 1, R.GRN[3]);
+      heart(P, cx, cy + 6 * s, 9 * s, '#FF7A86', '#C82848', '#FFE6DA');
+      P.poly(K.smooth(at([-13, 2, -12, -3, -9, -6, -10, -1, -11, 5], cx, cy + 2 * s, s)), '#EAFBFF');
+    } else {
+      var rim = [-18, -20, -8, -20, 0, -25, 8, -20, 18, -20, 18, 0, 11, 14, 0, 24, -11, 14, -18, 0];
+      P.poly(at(rim, cx, cy, s), '#8A5A22'); P.poly(at(rim, cx - 1, cy - 1, s * 0.97), '#F2D27A'); P.poly(at(rim, cx, cy, s * 0.9), '#C8A040');
+      P.poly(at(rim, cx, cy, s * 0.76), function (x) { return x < cx ? '#7A52B8' : '#4B2A78'; });
+      P.disc(cx, cy - 2 * s, 9.5 * s, 9.5 * s, function (x) { return x < cx - 3 * s ? '#FFF0C4' : '#F2D27A'; });
+      P.disc(cx + 4 * s, cy - 4 * s, 7.6 * s, 7.6 * s, function (x) { return x < cx ? '#7A52B8' : '#4B2A78'; });
+      [[-14, -17], [14, -17], [-14, 0], [14, 0], [0, 20]].forEach(function (r) { P.rect(cx + r[0] * s, cy + r[1] * s, Math.max(1, 2 * s), Math.max(1, 2 * s), '#FFF0C4'); });
+    }
+  }
+  /* what stands behind the emblem inside the picture */
+  function scene(P, K, id, x, y, w, h) {
+    var T = TONE[id], cx = x + w / 2, cy = y + h / 2, i, a, R = K.ramp;
+    function clip(c) { return function (px, py) { return px >= x && px < x + w && py >= y && py < y + h ? c : null; }; }
+    P.rect(x, y, w, h, T[2]);
+    if (id === 'ATTACK' || id === 'PARRY') {
+      for (i = 0; i < 12; i++) { a = i * Math.PI / 6 + 0.1; P.poly([cx, cy, cx + 70 * Math.cos(a), cy + 70 * Math.sin(a), cx + 70 * Math.cos(a + 0.22), cy + 70 * Math.sin(a + 0.22)], clip(T[3])); }
+    }
+    if (id === 'ATTACK') {
+      P.disc(cx - 1, cy + 1, w * 0.42, w * 0.42, clip('#B02A44')); P.disc(cx + 3, cy + 5, w * 0.41, w * 0.41, clip(T[2]));
+      P.rect(cx - w * 0.36, cy - h * 0.02, 2, 2, '#FFA8A0'); P.rect(cx + w * 0.3, cy + h * 0.3, 2, 3, '#D8485A'); P.rect(cx + w * 0.36, cy + h * 0.2, 1, 2, '#D8485A');
+    } else if (id === 'HEAL') {
+      P.disc(cx, cy + 3, w * 0.42, w * 0.42, clip(T[3])); P.disc(cx, cy + 3, w * 0.33, w * 0.33, clip('#22624E'));
+      [-1, 1].forEach(function (f) {
+        for (i = 0; i < 5; i++) {
+          var lx = cx + f * (w * 0.4 - Math.abs(i - 2)), ly = y + h - 8 - i * h * 0.15;
+          P.poly([lx, ly + 3, lx + f * 5, ly - 3, lx + f * 1, ly - 4], clip(R.GRN[2])); P.poly([lx, ly + 3, lx - f * 5, ly - 1, lx - f * 2, ly - 4], clip(R.GRN[1]));
         }
-      }
+      });
+    } else if (id === 'DEFEND') {
+      for (i = 0; i * 7 < h; i++) for (a = -1; a * 12 < w; a++) P.rect(x + a * 12 + (i & 1 ? 6 : 0), y + i * 7, 11, 6, clip(hs(a, i, 4) > 0.6 ? '#5C3C5E' : T[3]));
     }
-    for (y = 368; y < 480; y += 16) {
-      off = -((y >> 4) % 3) * 13;
-      for (x = off; x < w; x += 40) {
-        k = hs(x, y, 4) < 0.5 ? 0 : 1;
-        drawX = x;
-        for (;;) {
-          rr(g, drawX, y, 39, 15, k ? '#18121A' : '#120E14');
-          rr(g, drawX + 39, y, 1, 16, '#0A070C');
-          if (!tileWrap || drawX + 40 <= w) break;
-          drawX -= w;
-        }
-      }
-    }
-    rr(g, 0, 360, w, 8, '#0C0810');
-    rr(g, 0, 360, w, 1, '#3E3028');
+    P.rect(x, y + h - 3, w, 3, function (px, py, cur) { return cur === T[3] ? T[2] : cur; });
   }
-  function backLayer(g) {
-    var k, px;
-    paintBricks(g, 640, false);
-    /* plaques behind the hit points */
-    for (k = 0; k < 2; k++) {
-      px = k ? 528 : 32;
-      rr(g, px - 2, 10, 100, 70, INK);
-      rr(g, px, 12, 96, 66, '#1A120C');
-      rr(g, px, 12, 96, 2, '#5A3418'); rr(g, px, 12, 2, 66, '#5A3418');
-      rr(g, px + 94, 12, 2, 66, '#0C0806'); rr(g, px, 76, 96, 2, '#0C0806');
-      rr(g, px + 2, 14, 92, 62, '#241A12');
-    }
-    icon(g, HAT, { P: '#7A52B8', B: '#2A1248', b: '#4B2A78' }, 100, 22);
-    icon(g, HEART, { R: '#E04A4A' }, 592, 22);
-    rr(g, 598, 26, 2, 2, '#FFB0B0');
+  function stamp(P, K, id, cx, cy, s) {
+    var Q = K.grid(P.w, P.h);
+    emblem(Q, K, id, cx, cy, s); Q.outline(INK); P.paste(Q, 0, 0);
   }
-  function lightSprite(g) {
-    /* 4-band Bayer-dithered warm overhead pool (bible §2; 2x2 lightmap px, zero smooth gradients) */
-    var lw = 240, lh = 180, cx = 120, cy = 60, rx = 112, ry = 104;
-    var gx, gy, dx, dy, d, b, col, al;
-    for (gy = 0; gy < lh; gy++) {
-      dy = (gy - cy) / ry;
-      for (gx = 0; gx < lw; gx++) {
-        dx = (gx - cx) / rx;
-        d = Math.sqrt(dx * dx + dy * dy);
-        if (d > 1) continue;
-        b = (BAYER4[(gx & 3) + ((gy & 3) << 2)] + 0.5) / 16;
-        if (d < 0.25 || (d < 0.31 && b > (d - 0.25) / 0.06)) { col = '#FFE2A0'; al = 0.28; }
-        else if (d < 0.50 || (d < 0.58 && b > (d - 0.50) / 0.08)) { col = '#FFE2A0'; al = 0.19; }
-        else if (d < 0.75 || (d < 0.83 && b > (d - 0.75) / 0.08)) { col = '#F3D2A8'; al = 0.12; }
-        else if (d < 0.94 || b > (d - 0.94) / 0.06) { col = '#D8A868'; al = 0.06; }
-        else continue;
-        g.globalAlpha = al;
-        rr(g, gx * 2, gy * 2, 2, 2, col);
-      }
-    }
-    g.globalAlpha = 1;
+  function cardFrame(P, id, w, h, py, ph) {
+    var T = TONE[id];
+    P.rect(0, 0, w, h, INK); P.rect(1, 1, w - 2, h - 2, '#F0D8A8');
+    P.rect(1, 1, w - 2, 1, '#FFF2D2'); P.rect(1, 1, 1, h - 2, '#FFF2D2'); P.rect(w - 2, 2, 1, h - 3, '#B48A60'); P.rect(2, h - 2, w - 3, 1, '#B48A60');
+    [[0, 0], [w - 1, 0], [0, h - 1], [w - 1, h - 1]].forEach(function (c) { P.d[c[1] * w + c[0]] = undefined; });
+    [[1, 1], [w - 2, 1], [1, h - 2], [w - 2, h - 2]].forEach(function (c) { P.set(c[0], c[1], INK); });
+    P.rect(3, py, w - 6, ph, INK); P.rect(4, py + 1, w - 8, ph - 2, T[0]); P.rect(4, py + 1, w - 8, 1, T[1]);
   }
-  function lampSprite(g) {
-    rr(g, 0, 2, 16, 18, INK);
-    rr(g, 2, 0, 12, 2, INK);
-    rr(g, 1, 3, 14, 3, '#8A6A30'); rr(g, 1, 3, 14, 1, '#C8A050');
-    rr(g, 3, 6, 10, 10, '#FFE080');
-    rr(g, 3, 6, 2, 10, '#C8A050'); rr(g, 11, 6, 2, 10, '#C8A050');
-    rr(g, 6, 7, 2, 4, '#FFF6C0');
-    rr(g, 1, 16, 14, 3, '#8A6A30'); rr(g, 1, 16, 14, 1, '#C8A050');
-    rr(g, 5, 19, 6, 1, '#8A6A30');
+  function bigCard(id) {
+    return layer(CW, CH, function (g) { rr(g, 0, 0, CW, CH, '#F0D8A8'); }, function (P, K) {
+      var T = TONE[id];
+      cardFrame(P, id, CW, CH, 83, 17);
+      P.rect(4, 4, 64, 75, INK); P.rect(5, 5, 62, 73, '#C8A040'); scene(P, K, id, 6, 6, 60, 71);
+      stamp(P, K, id, 37, 44, 1.16);
+      [[5, 5, 1, 1], [66, 5, -1, 1], [5, 77, 1, -1], [66, 77, -1, -1]].forEach(function (c) { P.poly([c[0], c[1], c[0] + c[2] * 8, c[1], c[0], c[1] + c[3] * 8], '#C8A040'); P.set(c[0] + c[2], c[1] + c[3], '#F2D27A'); P.set(c[0] + c[2] * 2, c[1] + c[3] * 2, '#8A5A22'); });
+      P.disc(16, 15, 13, 10, INK); P.disc(16, 15, 12, 9, '#8A5A22'); P.disc(15.6, 14.6, 11.4, 8.4, '#F2D27A'); P.disc(16, 15, 10, 7.4, '#E4C274');
+      P.poly([36, 74, 43, 80, 36, 87, 29, 80], INK); P.poly([36, 75, 42, 80, 36, 86, 30, 80], '#C8A040'); P.poly([36, 77, 40, 80, 36, 84, 32, 80], T[4]); P.poly([36, 80, 40, 80, 36, 84], T[1]);
+    });
   }
-  function bustSprite(g) {
-    var i, k, y, h, w, x0, cx, L, R3;
-    function B(x, yy, ww, hh, c) { rr(g, 24 + x, yy, ww, hh, c); }
-    for (y = 30; y < 64; y++) {
-      h = 14 + Math.floor((y - 30) * 6 / 34);
-      B(-h - 1, y, h * 2 + 2, 1, INK);
-      B(-h, y, h * 2, 1, '#3B1F5C');
-      B(-h, y, 4, 1, '#1E0F33');
-      B(h - 6, y, 3, 1, '#6A3FA0');
-      B(h - 3, y, 2, 1, '#9A70D0');
-      B(h - 1, y, 1, 1, '#E8B060');
-      if (y > 40) { B(-6, y, 1, 1, '#2A1640'); B(3, y, 1, 1, '#4B2A78'); }
-    }
-    B(-6, 46, 2, 1, '#B892FF'); B(5, 46, 2, 1, '#B892FF');
-    B(-8, 16, 16, 13, INK);
-    B(-7, 16, 14, 12, '#C4A574');
-    B(4, 16, 3, 12, '#E6C9A0');
-    B(-7, 16, 14, 2, '#8A6A4A');
-    B(-5, 18, 4, 1, '#B8B0A8'); B(1, 18, 4, 1, '#B8B0A8');
-    B(-4, 20, 2, 2, '#F4F0A0'); B(1, 20, 2, 2, '#F4F0A0');
-    B(0, 20, 2, 5, '#C49B6A'); B(1, 20, 1, 5, '#E6C9A0');
-    for (i = 0; i < 16; i++) {
-      w = i < 6 ? 18 : (i < 10 ? 16 : (i < 13 ? 12 : (i < 15 ? 8 : 4)));
-      x0 = -(w >> 1); y = 22 + i;
-      B(x0 - 1, y, w + 2, 1, INK);
-      B(x0, y, w, 1, '#B8B0A8');
-      B(x0 + w - 5, y, 5, 1, '#E4DCD0');
-      B(x0, y, 2, 1, '#8A827A');
-      if ((i & 3) < 2) B(x0 + 3 + (i & 1), y, 1, 1, '#FFFFFF');
-    }
-    B(-21, 11, 42, 6, INK);
-    B(-20, 12, 40, 4, '#2A1248');
-    B(-20, 12, 40, 1, '#4B2A78');
-    B(13, 13, 7, 2, '#7A52B8');
-    B(-20, 15, 40, 1, INK);
-    for (k = 0; k < 11; k++) {
-      w = 20 - Math.round(14 * k / 10);
-      cx = k > 6 ? Math.floor((k - 6) * 4 / 4) : 0;
-      x0 = cx - (w >> 1); y = 10 - k;
-      B(x0 - 1, y, w + 2, 1, INK);
-      L = Math.max(1, Math.floor(w / 3)); R3 = w > 10 ? 3 : 2;
-      B(x0, y, L, 1, '#2A1640');
-      B(x0 + L, y, w - L - R3, 1, '#4B2A78');
-      B(x0 + w - R3, y, R3, 1, '#7A52B8');
-      if (k === 1) B(x0, y, w, 1, '#C8A040');
-    }
-    B(-3, -1, 6, 1, INK); B(2, -1, 4, 1, INK);
-    B(-1, 8, 2, 2, '#E8C860');
+  function smallCard(id) {
+    return layer(SW, SH, null, function (P, K) {
+      cardFrame(P, id, SW, SH, 42, 16);
+      P.rect(3, 3, SW - 6, 38, INK); P.rect(4, 4, SW - 8, 36, '#C8A040'); scene(P, K, id, 5, 5, SW - 10, 34);
+      stamp(P, K, id, 30, 22, 0.64);
+    });
   }
-  function tableLayer(g) {
-    var y, x0, i, w;
-    function T(xx, yy, ww, hh, c) { rr(g, xx, yy - 200, ww, hh, c); }
-    /* stool for the deck */
-    T(8, 208, 56, 8, '#3A2414'); T(8, 208, 56, 1, '#5A3418'); T(8, 215, 56, 1, '#1A120C');
-    T(14, 216, 6, 150, '#2A1C12'); T(52, 216, 6, 150, '#2A1C12');
-    /* far rail */
-    T(46, 206, 548, 12, INK);
-    T(48, 207, 544, 10, '#3A2414');
-    T(48, 207, 544, 1, '#5C3A1E');
-    /* top */
-    for (y = 218; y < 322; y++) {
-      x0 = 78 - Math.floor((y - 218) * 40 / 104);
-      T(x0 - 1, y, 640 - x0 * 2 + 2, 1, INK);
-      T(x0, y, 640 - x0 * 2, 1, y < 224 ? '#7A5230' : (y & 8 ? '#5C3A1E' : '#6B4423'));
-    }
-    for (i = 0; i < 3; i++) {
-      y = 252 + i * 26;
-      x0 = 78 - Math.floor((y - 218) * 40 / 104);
-      for (w = 0; w < 5; w++) T(x0 + 14 + ((hs(i, w, 3) * 480) | 0), y + (w & 1), 30 + ((hs(i, w, 4) * 70) | 0), 1, '#4A2E18');
-    }
-    /* front edge (message box is drawn crisp on top of lamplight via art.tbox) */
-    T(38, 322, 564, 1, INK);
-    T(38, 323, 564, 8, '#3A2414');
-    T(38, 323, 564, 1, '#5A3418');
-    T(38, 330, 564, 1, INK);
-    g.globalAlpha = 0.5;
-    T(38, 331, 564, 5, '#000000');
-    g.globalAlpha = 1;
+  /* crescent in a ring of thorns; the same back on the deck and in his hand */
+  function cardBack() {
+    return layer(SW, SH, function (g) { rr(g, 0, 0, SW, SH, '#1E3A5F'); }, function (P) {
+      var i, a, cx = 30, cy = 30;
+      P.rect(0, 0, SW, SH, INK); P.rect(1, 1, SW - 2, SH - 2, '#C8A040'); P.rect(1, 1, SW - 2, 1, '#F2D27A'); P.rect(1, 1, 1, SH - 2, '#F2D27A'); P.rect(SW - 2, 2, 1, SH - 3, '#8A5A22'); P.rect(2, SH - 2, SW - 3, 1, '#8A5A22');
+      P.rect(3, 3, SW - 6, SH - 6, INK); P.rect(4, 4, SW - 8, SH - 8, '#1E3A5F');
+      P.disc(cx, cy, 21, 21, '#0E1C30'); P.disc(cx, cy, 19, 19, '#1E3A5F');
+      for (i = 0; i < 10; i++) { a = i * Math.PI / 5; P.poly([cx + 19 * Math.cos(a - 0.12), cy + 19 * Math.sin(a - 0.12), cx + 25 * Math.cos(a + 0.12), cy + 25 * Math.sin(a + 0.12), cx + 19 * Math.cos(a + 0.16), cy + 19 * Math.sin(a + 0.16)], '#4A78B0'); }
+      P.disc(cx, cy, 20, 20, function (x, y, cur) { var d = (x + 0.5 - cx) * (x + 0.5 - cx) + (y + 0.5 - cy) * (y + 0.5 - cy); return d > 324 ? '#4A78B0' : cur; });
+      P.disc(cx - 1, cy, 13, 13, '#F2D27A'); P.disc(cx + 4, cy - 2, 11, 11, '#1E3A5F'); P.disc(cx - 1, cy, 13, 13, function (x, y, cur) { return cur === '#F2D27A' && y > cy + 5 ? '#C8A040' : cur; });
+      P.poly([36, 21, 37, 26, 42, 27, 37, 28, 36, 33, 35, 28, 30, 27, 35, 26], '#EEF4FF');
+      [[7, 7], [51, 7], [7, 51], [51, 51]].forEach(function (c) { P.rect(c[0] - 1, c[1] + 1, 4, 1, '#C8A040'); P.rect(c[0] + 1, c[1] - 1, 1, 4, '#C8A040'); });
+    });
   }
-  function backCard(g) {
-    var x, y, w2;
-    rr(g, 2, 0, 52, 76, '#0E1C30'); rr(g, 0, 2, 56, 72, '#0E1C30');
-    rr(g, 2, 2, 52, 72, '#1E3A5F');
-    rr(g, 4, 4, 48, 68, '#1E3A5F');
-    for (y = 4; y < 72; y++) for (x = 4; x < 52; x++) {
-      if (((x + y) & 7) === 0 || ((x - y + 80) & 7) === 0) rr(g, x, y, 1, 1, '#2E5A8F');
-    }
-    rr(g, 4, 4, 48, 1, '#0E1C30'); rr(g, 4, 71, 48, 1, '#0E1C30');
-    rr(g, 4, 4, 1, 68, '#0E1C30'); rr(g, 51, 4, 1, 68, '#0E1C30');
-    for (y = 0; y < 12; y++) {
-      w2 = (Math.min(y, 11 - y) + 1) * 2;
-      rr(g, 28 - (w2 >> 1), 32 + y, w2, 1, '#C8A040');
-      if (y > 2 && y < 9) rr(g, 28 - (Math.min(y - 3, 8 - y) + 1), 32 + y, (Math.min(y - 3, 8 - y) + 1) * 2, 1, '#8A6A20');
-    }
-    rr(g, 26, 34, 2, 1, '#FFE080');
-  }
-  function faceArt(id) {
-    return bake(CW, CH, function (g) {
-      var icn = ICON[id], r, c, f = FILL[id] || FILL.DEFEND, x, y;
-      rr(g, 0, 0, CW, CH, '#F0D8A8');
-      rr(g, 0, 0, CW, 2, '#1A120C'); rr(g, 0, CH - 2, CW, 2, '#1A120C');
-      rr(g, 0, 0, 2, CH, '#1A120C'); rr(g, CW - 2, 0, 2, CH, '#1A120C');
-      rr(g, 2, 2, CW - 4, 1, '#FFF0D0'); rr(g, 2, 2, 1, CH - 4, '#FFF0D0');
-      rr(g, CW - 4, 3, 2, CH - 6, '#D8BC88'); rr(g, 3, CH - 4, CW - 6, 2, '#D8BC88');
-      rr(g, 2, 2, 2, 2, '#1A120C'); rr(g, CW - 4, 2, 2, 2, '#1A120C'); rr(g, 2, CH - 4, 2, 2, '#1A120C'); rr(g, CW - 4, CH - 4, 2, 2, '#1A120C');
-      if (!icn) return;
-      for (r = 0; r < icn.length; r++) for (c = 0; c < 5; c++) if (icn[r].charAt(c) === '1') {
-        x = 16 + c * 8; y = 16 + r * 8;
-        rr(g, x + 1, y + 1, 8, 8, '#C8AC78');
-        rr(g, x, y, 8, 8, '#1A120C');
-      }
-      for (r = 0; r < icn.length; r++) for (c = 0; c < 5; c++) if (icn[r].charAt(c) === '1') {
-        x = 16 + c * 8; y = 16 + r * 8;
-        rr(g, x + 1, y + 1, 6, 6, f[0]);
-        if (c < 4 && icn[r].charAt(c + 1) === '1') rr(g, x + 6, y + 1, 4, 6, f[0]);
-        if (r < icn.length - 1 && icn[r + 1].charAt(c) === '1') rr(g, x + 1, y + 6, 6, 4, f[0]);
-        if (c < 4 && r < icn.length - 1 && icn[r + 1].charAt(c + 1) === '1' && icn[r].charAt(c + 1) === '1' && icn[r + 1].charAt(c) === '1') rr(g, x + 6, y + 6, 4, 4, f[0]);
-        if (r === 0 || icn[r - 1].charAt(c) !== '1') rr(g, x + 1, y + 1, 6, 1, f[1]);
-        if (c === 0 || icn[r].charAt(c - 1) !== '1') rr(g, x + 1, y + 1, 1, 6, f[1]);
+  function fanLayer(n) {
+    return layer(200, 190, null, function (P) {
+      var i, a, t;
+      for (i = 0; i < n; i++) {
+        a = (i - (n - 1) / 2) * 0.25; t = i / 3;
+        P.poly(at([-16, -83, 16, -83, 16, -37, -16, -37], 100, 194, 1, a), INK);
+        P.poly(at([-15, -82, 15, -82, 15, -38, -15, -38], 100, 194, 1, a), t > 0.5 ? '#F2D27A' : '#C8A040');
+        P.poly(at([-13, -80, 13, -80, 13, -40, -13, -40], 100, 194, 1, a), t > 0.6 ? '#2A4E7E' : t > 0.3 ? '#234470' : '#1E3A5F');
+        var c = at([0, -63, 3, -65], 100, 194, 1, a);
+        P.disc(c[0], c[1], 7, 7, '#F2D27A'); P.disc(c[2], c[3], 6, 6, t > 0.6 ? '#2A4E7E' : t > 0.3 ? '#234470' : '#1E3A5F');
       }
     });
   }
+
+  /* ── the den ── */
+  function denLight(x, y) {
+    var dx = (x - LAMP_X) / 1.25, dy = y - 52, t = Math.max(0, 1 - Math.sqrt(dx * dx + dy * dy) / 190);
+    return [0.24 + 0.62 * t, t * 1.02];
+  }
+  function drape(P, K, x0, x1, tie, lit) {
+    var m = lit ? x1 : x0, d = lit ? -1 : 1, w = x1 - x0;
+    P.poly(K.smooth([x0 - 2, 12, x1 + 2, 12, lit ? x1 + 2 : x0 + w * 0.62, 60, lit ? x1 : x0 + w * 0.42, tie, lit ? x1 + 3 : x0 + w * 0.7, 146, lit ? x0 + w * 0.3 : x0 - 3, 146, lit ? x0 + w * 0.58 : x0, tie, lit ? x0 + w * 0.38 : x0 - 2, 60]), function (x, y) {
+      var p = Math.abs(x - m) / (y < tie ? 1 - 0.45 * y / tie : 0.62), k = Math.sin(p * 0.72 + (y > tie ? 0.6 : 0)) * 1.25 + (lit ? 2.3 : 1.5) - (y > 126 ? 0.7 : 0) - (Math.abs(y - tie) < 4 ? 0.8 : 0);
+      return WINE[Math.max(0, Math.min(4, Math.round(k)))];
+    });
+    P.rect(lit ? x0 + w * 0.52 : x0 - 2, tie - 2, w * 0.5, 5, '#8A5A22'); P.rect(lit ? x0 + w * 0.52 : x0 - 2, tie - 2, w * 0.5, 2, lit ? '#F2D27A' : '#C8A040');
+    P.rect(m - (lit ? 2 : 0) + d * 3, tie + 3, 3, 12, '#C8A040'); P.rect(m - (lit ? 2 : 0) + d * 3, tie + 3, 1, 12, '#F2D27A');
+  }
+  function denLayer() {
+    return layer(W, 150, null, function (P, K) {
+      var i, x, R = K.ramp;
+      K.stones(P, 0, 10, W, 142, denLight, 31);
+      /* the alcove he sits in stays dark so the hat reads */
+      P.poly([228, 10, 412, 10, 412, 146, 228, 146], function (px, py, cur) { return py < 26 || px < 236 ? INK : R.COOL.indexOf(cur) > 0 ? R.COOL[R.COOL.indexOf(cur) - 1] : R.DUSK.indexOf(cur) > 1 ? R.DUSK[R.DUSK.indexOf(cur) - 2] : R.WARM.indexOf(cur) > 1 ? R.DUSK[R.WARM.indexOf(cur) - 2] : INK; });
+      drape(P, K, 190, 240, 92, false); drape(P, K, 402, 450, 92, true);
+      /* valance, rod and ceiling beam */
+      for (i = 0; i < 6; i++) { x = 188 + i * 44; P.poly(K.smooth([x - 2, 12, x + 46, 12, x + 40, 24, x + 22, 32, x + 4, 24]), function (px, py) { var k = Math.round((px - x) / 15 + 0.4 + (i > 3 ? 1 : 0) - (py - 12) / 14 + Math.sin(py * 0.9 + px * 0.12)); return WINE[Math.max(0, Math.min(4, k + 1))]; }); P.rect(x + 18, 31, 9, 1, '#8A5A22'); }
+      P.rect(182, 11, 276, 3, '#8A5A22'); P.rect(182, 11, 276, 1, '#F2D27A'); P.disc(181, 12.5, 4, 4, '#C8A040'); P.disc(459, 12.5, 4, 4, '#F2D27A');
+      P.rect(0, 0, W, 10, function (px, py) { var t = denLight(px, 20)[0]; return TABLE[py === 9 ? 0 : py === 8 ? (t > 0.6 ? 5 : 3) : (py === 3 && hs(px >> 5, 1, 9) > 0.4) || hs(px >> 4, py, 8) > 0.86 ? 1 : t > 0.6 ? 3 : 2]; });
+      for (x = 34; x < W; x += 148) { P.rect(x, 0, 6, 13, IRON[1]); P.rect(x + 1, 0, 1, 13, IRON[3]); P.rect(x + 1, 10, 4, 2, IRON[2]); }
+      K.window(P, 42, 16, 62, 86);
+      /* shelves: jars, tomes, a skull, dried things */
+      K.shelf(P, 512, 60, 122); K.shelf(P, 512, 110, 122);
+      K.vial(P, 518, 60, 14, 26, R.VIO); K.vial(P, 536, 60, 11, 18, R.RED); K.skull(P, 552, 46);
+      K.tome(P, 572, 60, 8, 28, R.RED); K.tome(P, 581, 60, 7, 24, R.BLU); K.tome(P, 589, 60, 9, 30, R.VIO); K.tome(P, 599, 60, 7, 25, R.GRN, true); K.vial(P, 616, 60, 13, 22, R.BLU);
+      K.tome(P, 518, 110, 9, 27, R.GRN); K.tome(P, 528, 110, 7, 31, R.VIO); K.tome(P, 536, 110, 8, 25, R.RED); K.vial(P, 552, 110, 16, 30, R.GRN); K.vial(P, 572, 110, 11, 20, R.BLU);
+      P.rect(590, 104, 34, 6, R.BLU[1]); P.rect(590, 104, 34, 1, R.BLU[2]); P.rect(620, 105, 4, 4, '#CFC4BC'); P.rect(594, 98, 28, 6, R.RED[1]); P.rect(594, 98, 28, 1, R.RED[2]); P.rect(618, 99, 4, 4, '#CFC4BC'); K.vial(P, 602, 98, 11, 16, R.VIO);
+      P.rect(0, 138, W, 4, function (px, py, cur) { return py > 139 ? INK : cur; });
+    });
+  }
+  function catSprite(t) {
+    return layer(46, 48, null, function (P, K) {
+      var B = K.ramp.RAVEN, rim = '#7C96E0';
+      P.poly(K.smooth([8, 33, 6, 24, 10, 16, 16, 13, 22, 16, 25, 24, 26, 33, 17, 35]), B[0]);
+      P.poly(K.smooth([6, 12, 9, 6, 15, 4, 21, 6, 23, 12, 20, 17, 14, 18, 8, 16]), B[0]);
+      P.poly([6, 11, 6, 1, 12, 6], B[0]); P.poly([17, 5, 23, 1, 23, 11], B[0]); P.poly([18, 5, 22, 3, 21, 8], '#4A2A4A');
+      P.poly(K.smooth([22, 32, 28, 32, 31 + t, 38, 29 + t, 45, 26 + t, 46, 27, 39, 24, 35]), B[0]);
+      P.rim(1, 0, rim); P.line(23, 19, 25, 26, rim);
+      P.rect(10, 32, 5, 2, B[2]); P.rect(17, 32, 5, 2, B[2]); P.rect(11, 17, 8, 1, '#A83A5A'); P.rect(14, 18, 2, 2, '#F2D27A');
+    });
+  }
+  function lampSprite() {
+    return layer(34, 48, null, function (P) {
+      P.rect(14, 0, 6, 1, IRON[3]); P.rect(13, 1, 2, 5, IRON[2]); P.rect(19, 1, 2, 5, IRON[3]); P.rect(14, 6, 6, 1, IRON[2]);
+      P.poly([17, 6, 27, 16, 31, 19, 3, 19, 7, 16], IRON[1]); P.poly([17, 6, 27, 16, 31, 19, 19, 19], IRON[2]); P.line(18, 7, 28, 17, IRON[4]); P.rect(3, 18, 28, 2, IRON[2]); P.rect(5, 19, 24, 1, IRON[4]);
+      [6, 12, 20, 26].forEach(function (x, i) { P.rect(x, 20, 2, 20, i === 0 || i === 3 ? IRON[1] : IRON[2]); P.rect(x + (i < 2 ? 1 : 0), 20, 1, 20, IRON[4]); });
+      P.rect(6, 29, 22, 1, IRON[2]);
+      P.rect(3, 40, 28, 3, IRON[2]); P.rect(3, 40, 28, 1, IRON[4]); P.poly([7, 43, 27, 43, 21, 46, 17, 48, 13, 46], IRON[1]); P.rect(16, 44, 4, 1, IRON[3]);
+    });
+  }
+
+  /* ── the table and everything that never moves on it ── */
+  function tableLayer() {
+    var top = 140, rows = [140, 150, 163, 180, 203, 233, 271, RACK];
+    return layer(W, H - top, function (g) {
+      rr(g, 0, 0, W, H - top, '#5C3A1E'); rr(g, 284, 0, 72, 78, '#3B1F5C'); rr(g, 284, 76, 72, 2, '#2A1248');
+      rr(g, 158, 4, 8, 8, '#1A120C'); rr(g, 422, 4, 8, 8, '#1A120C');
+    }, function (P, K) {
+      var i, r, x, y, R = K.ramp;
+      function tone(px, v) { var a = (px - 408) / 200, b = (v - 192) / 58, e = a * a + b * b; return e < 0.42 ? 2 : e < 1.35 ? 1 : e > 4.6 ? -1 : 0; }
+      P.rect(0, 0, W, H - top, function (px, py) {
+        var v = py + top;
+        for (r = 0; r < 6 && v >= rows[r + 1]; r++);
+        var z = (v - 60) / 100, seg = Math.floor(((px - 320) / z + 900 + r * 137) / 190), k = 3 + tone(px, v) + (hs(seg, r, 6) > 0.8 ? -1 : 0);
+        if (v === rows[r]) k++; else if (v === rows[r + 1] - 1) k = Math.min(k, 3) - 2;
+        else if (Math.floor(((px - 1 - 320) / z + 900 + r * 137) / 190) !== seg) k -= 2;
+        return TABLE[Math.max(0, Math.min(6, k))];
+      });
+      for (i = 0; i < 90; i++) { y = 2 + Math.floor(hs(i, 3, 3) * 176); P.rect(hs(i, 4, 3) * W, y, 10 + hs(i, 5, 3) * (20 + y / 3), y > 90 ? 2 : 1, K.shift(TABLE, hs(i, 6, 3) > 0.8 ? 1 : -1)); }
+      [[118, 74], [470, 88], [60, 58], [560, 150], [250, 40]].forEach(function (k) { P.disc(k[0], k[1], 6, 3, K.shift(TABLE, -1)); P.disc(k[0], k[1], 3, 1.5, K.shift(TABLE, -1)); });
+      /* runner cloth, wider toward us */
+      function cloth(d) { return [284 + d, 0, 356 - d, 0, 402 - d, RACK - top, 238 + d, RACK - top]; }
+      P.poly(at(cloth(-3), 0, 2, 1), K.shift(TABLE, -2));
+      P.poly(cloth(0), '#C8A040'); P.poly(cloth(2), CLOTH[0]);
+      P.poly(cloth(5), function (px, py) { var t = tone(px, py + top), w = Math.sin(px * 0.21 + py * 0.05); return CLOTH[Math.max(0, Math.min(4, 2 + (t > 0 ? 1 : 0) - (py > 90 ? 1 : 0) + (w > 0.86 ? 1 : w < -0.9 ? -1 : 0)))]; });
+      P.disc(320, 46, 19, 11, '#C8A040'); P.disc(328, 43, 16, 9, function (px, py) { return CLOTH[2 + (tone(px, py + top) > 0 ? 1 : 0)]; });
+      for (i = 0; i < 9; i++) { var a = i * Math.PI / 4.5 + 0.2; P.rect(320 + 28 * Math.cos(a), 46 + 17 * Math.sin(a), 2, 2, '#F2D27A'); }
+      P.rows(['..g..', '..G..', 'gGGGg', '..G..', '..g..'], { G: '#F2D27A', g: '#C8A040' }, 327, 42);
+      /* two card beds cut into the board, brass-lined */
+      [SLOT.mage, SLOT.you].forEach(function (s) {
+        var sx = s.x - 4, sy = s.y - top - 3, w = SW + 8, h = SH + 6;
+        P.rect(sx, sy, w, h, TABLE[1]); P.rect(sx + 1, sy + 1, w - 1, h - 1, '#C8A040'); P.rect(sx + 1, sy + h - 1, w - 1, 1, '#F2D27A'); P.rect(sx + w - 1, sy, 1, h, '#F2D27A');
+        P.rect(sx + 2, sy + 2, w - 4, h - 4, TABLE[0]); P.rect(sx + 3, sy + 4, w - 5, h - 6, TABLE[2]);
+        P.disc(s.x + 30, s.y - top + 30, 15, 15, TABLE[3]); P.disc(s.x + 35, s.y - top + 28, 13, 13, TABLE[2]);
+        [[sx, sy], [sx + w - 5, sy], [sx, sy + h - 5], [sx + w - 5, sy + h - 5]].forEach(function (c) { P.poly([c[0] + 2.5, c[1] - 1, c[0] + 6, c[1] + 2.5, c[0] + 2.5, c[1] + 6, c[0] - 1, c[1] + 2.5], '#8A5A22'); P.rect(c[0] + 1, c[1] + 1, 2, 2, '#F2D27A'); });
+      });
+      /* spilled wax, coins, a dagger laid by the player's plaque */
+      P.poly(K.smooth([598, 66, 606, 61, 624, 62, 633, 68, 628, 74, 612, 73, 604, 76]), '#C8A894'); P.poly(K.smooth([601, 66, 608, 62, 623, 63, 629, 67, 624, 71, 610, 70]), '#F4DFC4');
+      [[582, 74], [592, 79], [580, 82]].forEach(function (c) { P.rect(c[0] - 4, c[1] + 3, 11, 1, K.shift(TABLE, -2)); P.disc(c[0], c[1], 5, 3, '#8A5A22'); P.disc(c[0], c[1] - 1, 5, 3, '#C8A040'); P.rect(c[0] - 2, c[1] - 3, 4, 1, '#F2D27A'); });
+      P.poly(at([2, -38, 7, -28, 6, 28, -3, 28], 572, 171, 1, 1.62), K.shift(TABLE, -2)); sword(P, 568, 168, 0.95, 1.62, 44, ['#2A1248', '#9A70D0']);
+      /* front rail of the table: the rules are cut into it */
+      y = RACK - top;
+      P.rect(0, y, W, 40, TABLE[2]); P.rect(0, y, W, 1, function (px) { return TABLE[tone(px, 230) > 0 ? 6 : 5]; }); P.rect(0, y + 1, W, 2, TABLE[4]); P.rect(0, y + 3, W, 1, TABLE[1]);
+      P.rect(54, y + 5, 532, 34, TABLE[0]); P.rect(55, y + 6, 530, 32, '#C8A040'); P.rect(56, y + 7, 529, 31, '#8A5A22'); P.rect(56, y + 7, 528, 30, '#160C1A');
+      [27, 613].forEach(function (cx) {
+        P.disc(cx, y + 21, 17, 14, TABLE[1]); P.disc(cx, y + 21, 15, 12, TABLE[3]); P.disc(cx - 1, y + 21, 9, 9, TABLE[5]); P.disc(cx + 3, y + 19, 8, 8, TABLE[3]);
+        [-20, 20].forEach(function (d) { P.poly([cx + d, y + 21, cx + d * 1.25, y + 17, cx + d * 1.25, y + 25], TABLE[4]); });
+      });
+    });
+  }
+  function plaque(who) {
+    return layer(PLATE_W, PLATE_H, null, function (P) {
+      panel(P, 0, 0, PLATE_W, PLATE_H, who === 'you' ? '#2A1420' : '#1E1230');
+      [[2, 2], [PLATE_W - 5, 2], [2, PLATE_H - 5], [PLATE_W - 5, PLATE_H - 5]].forEach(function (c) { P.rect(c[0] - 1, c[1] - 1, 5, 5, INK); P.rect(c[0], c[1], 3, 3, '#C8A040'); P.rect(c[0], c[1], 2, 1, '#F2D27A'); });
+    });
+  }
+  function board(w, h) { return layer(w, h, null, function (P) { panel(P, 0, 0, w, h, '#1C1018'); }); }
   function soulCueSprite(g) {
-    /* Lilac soul + downward pointer cue above the selected card (bible §7/§8) */
-    var r, c, ch, col;
-    for (r = 0; r < SOUL.length; r++) for (c = 0; c < SOUL[r].length; c++) {
-      ch = SOUL[r].charAt(c);
-      if (ch === '.') continue;
-      col = ch === 'G' ? '#F7EBF9' : ch === 'B' ? '#B892FF' : '#6A6AD4';
-      rr(g, c + 1, r + 1, 1, 1, '#0A0614');
-      rr(g, c, r + 1, 1, 1, '#0A0614'); rr(g, c + 2, r + 1, 1, 1, '#0A0614');
-      rr(g, c + 1, r, 1, 1, '#0A0614'); rr(g, c + 1, r + 2, 1, 1, '#0A0614');
-    }
-    for (r = 0; r < SOUL.length; r++) for (c = 0; c < SOUL[r].length; c++) {
-      ch = SOUL[r].charAt(c);
-      if (ch === '.') continue;
-      col = ch === 'G' ? '#F7EBF9' : ch === 'B' ? '#B892FF' : '#6A6AD4';
-      rr(g, c + 1, r + 1, 1, 1, col);
-    }
-    /* Crisp downward chevron tail beneath the soul */
-    rr(g, 3, 10, 5, 1, '#0A0614'); rr(g, 4, 11, 3, 1, '#0A0614'); rr(g, 5, 12, 1, 1, '#0A0614');
-    rr(g, 4, 10, 3, 1, '#B892FF'); rr(g, 5, 11, 1, 1, '#F7EBF9');
+    icon(g, ['..PP..PP..', '.PGGPPBBP.', 'PGGPBBBBBP', 'PPBBBBBBBP', 'PPBBBBBBBP', '.PBBBBBBP.', '..PBBBBP..', '...PBBP...', '....PP....'], { G: '#F7EBF9', B: '#B892FF', P: '#6A6AD4' }, 1, 1);
+    rr(g, 4, 11, 4, 1, '#F7EBF9'); rr(g, 5, 12, 2, 1, '#F7EBF9');
   }
   function build() {
-    var i, ids = ['ATTACK', 'HEAL', 'DEFEND', 'PARRY'];
+    var K = NEU.mageArt, ids = Object.keys(TONE), i;
     if (art) return art;
     art = {
-      back: bake(640, 480, backLayer),
-      wallTile: bake(320, 480, function (g) { paintBricks(g, 320, true); }),
-      wallUrl: '',
-      light: bake(480, 360, lightSprite),
-      lamp: bake(16, 20, lampSprite),
-      bust: bake(48, 64, bustSprite),
-      table: bake(640, 140, tableLayer),
-      tbox: bake(TBOX.w + 2, TBOX.h + 2, function (g) { drawTbox(g, 0, 0, TBOX.w, TBOX.h, TBOX.fill); }),
-      cue: bake(12, 13, soulCueSprite),
-      cb: bake(56, 76, backCard),
-      face: {}
+      den: denLayer(), table: tableLayer(), lamp: lampSprite(), cat: [catSprite(0), catSprite(1), catSprite(2)],
+      back: cardBack(), fan: [0, 1, 2, 3, 4].map(fanLayer), face: {}, small: {}, mark: {}, eyes: {},
+      plate: { mage: plaque('mage'), you: plaque('you') }, cue: bake(12, 14, soulCueSprite),
+      sign: board(114, 19), tag: board(50, 19), status: board(66, 19), end: board(332, 92)
     };
-    try {
-      if (art.wallTile && art.wallTile.toDataURL) art.wallUrl = art.wallTile.toDataURL('image/png') || '';
-    } catch (e) { art.wallUrl = ''; }
-    for (i = 0; i < ids.length; i++) art.face[ids[i]] = faceArt(ids[i]);
+    for (i = 0; i < ids.length; i++) {
+      art.face[ids[i]] = bigCard(ids[i]);
+      art.small[ids[i]] = smallCard(ids[i]);
+      art.mark[ids[i]] = layer(64, 64, null, function (P, k) { emblem(P, k, ids[i], 32, 32, 1.1); P.outline(INK); });
+    }
+    if (K) {
+      art.body = K.body().bake(); art.arms = K.arms('fan').bake(); art.rest = K.arms('rest').bake();
+      Object.keys(K.EYES).forEach(function (id) { art.eyes[id] = K.eyes(id).bake(); });
+      art.lampFire = K.flames(9, 14); art.wickFire = K.flames(5, 11);
+      art.wax = layer(20, 60, null, function (P) { K.candle(P, 6, 56, 8, 40); });
+      art.stub = layer(20, 40, null, function (P) { K.candle(P, 6, 36, 7, 20); });
+    }
     return art;
   }
 
-  function applyBackdrop() {
-    var a;
-    if (!wrap || !wrap.style) return;
-    a = build();
-    wrap.style.backgroundColor = '#100C10';
-    wrap.style.imageRendering = 'pixelated';
-    if (a.wallUrl) {
-      wrap.style.backgroundImage = 'url("' + a.wallUrl + '")';
-      wrap.style.backgroundRepeat = 'repeat-x';
-      wrap.style.backgroundPosition = '50% 0';
-      wrap.style.backgroundSize = 'auto 100%';
-    }
-    if (canvas && canvas.style) canvas.style.background = 'transparent';
-  }
-
-  function drawFace(id, x, y, sel) {
-    var a = build(), cv = a.face[id];
-    x = Math.round(x); y = Math.round(y);
-    ctx.globalAlpha = sel ? 0.45 : 0.3;
-    ctx.fillStyle = '#000000';
-    ctx.fillRect(x + (sel ? 4 : 2), y + (sel ? 4 : 2), CW, CH);
-    ctx.globalAlpha = 1;
-    if (sel) {
-      /* Canonical --accent lilac #B892FF focus frame + dark outline + glint corners */
-      ctx.fillStyle = '#0A0614';
-      ctx.fillRect(x - 4, y - 4, CW + 8, CH + 8);
-      ctx.fillStyle = '#B892FF';
-      ctx.fillRect(x - 3, y - 3, CW + 6, CH + 6);
-      ctx.fillStyle = '#6A6AD4';
-      ctx.fillRect(x - 2, y - 2, CW + 4, CH + 4);
-      ctx.fillStyle = '#F7EBF9';
-      ctx.fillRect(x - 3, y - 3, 2, 2);
-      ctx.fillRect(x + CW + 1, y - 3, 2, 2);
-      ctx.fillRect(x - 3, y + CH + 1, 2, 2);
-      ctx.fillRect(x + CW + 1, y + CH + 1, 2, 2);
-      /* Directional soul/arrow cue above the selected card */
-      if (a.cue) blit(a.cue, x + ((CW - 24) >> 1), y - 26, 24, 26);
-    }
-    if (cv) blit(cv, x, y);
-    else { ctx.fillStyle = '#FF00FF'; ctx.fillRect(x, y, CW, CH); }
-    ctx.fillStyle = '#1A120C';
-    ctx.font = '32px "Pixelify Sans"';
-    ctx.fillText(id === 'HEAL' ? '+3' : '3', x + 24, y + 78);
-    ctx.font = '16px "Pixelify Sans"';
-    ctx.fillText(id, x + 8, y + 96);
-  }
-
-  function freshGrain() {
-    var g = [], i;
-    /* Deterministic grain: the whole duel must survive a throwing
-       Math.random (PLAN 9.4 proof). */
-    for (i = 0; i < 36; i++) g.push({ x: (hs(i, 1, 11) * 640) | 0, y: (hs(i, 2, 11) * 480) | 0 });
-    return g;
-  }
+  function slotPos(i) { return { x: HAND_X + i * PITCH, y: state.sel === i ? HAND_Y - 8 : HAND_Y }; }
 
   function text(s, x, y, size, col) {
     ctx.font = size + 'px "Pixelify Sans"';
     ctx.fillStyle = '#0A0604';
-    ctx.fillText(s, x + 2, y + 2);
+    ctx.fillText(s, x + 1, y + 1);
     ctx.fillStyle = col;
     ctx.fillText(s, x, y);
   }
-
-  /* Wrap a rule inside the canonical .tbox frame without shrinking the 16px
-     game font; falls back to single-line clamping outside the box. */
-  function ruleBox(line, col) {
-    var maxW = TBOX.w - 48, words, cur, lines, i, tryS, y0, lh = 18;
-    if (!line) return;
-    ctx.font = '16px "Pixelify Sans"';
-    if (!ctx.measureText || ctx.measureText(line).width <= maxW) {
-      text(line, TBOX.x + 24, TBOX.y + 38, 16, col);
-      return;
-    }
-    words = line.split(' ');
-    cur = '';
-    lines = [];
-    for (i = 0; i < words.length; i++) {
-      tryS = cur ? cur + ' ' + words[i] : words[i];
-      if (cur && ctx.measureText(tryS).width > maxW) { lines.push(cur); cur = words[i]; }
-      else cur = tryS;
-    }
-    if (cur) lines.push(cur);
-    if (lines.length > 2) lines = [lines[0], lines.slice(1).join(' ')];
-    y0 = TBOX.y + (lines.length === 1 ? 38 : 28);
-    for (i = 0; i < lines.length; i++) text(lines[i], TBOX.x + 24, y0 + i * lh, 16, col);
+  function mid(s, cx, y, size, col, bare?) {
+    var m;
+    ctx.font = size + 'px "Pixelify Sans"';
+    m = ctx.measureText ? ctx.measureText(s) : null;
+    cx = Math.round(cx - ((m && m.width) || 0) / 2);
+    if (!bare) { text(s, cx, y, size, col); return; }
+    ctx.fillStyle = col;
+    ctx.fillText(s, cx, y);
   }
 
-  /* A small face-up card used by the draw forecast and the mage's intent. */
-  function miniCard(id, x, y, w, h, gold) {
-    var f = FILL[id] || FILL.DEFEND;
-    ctx.fillStyle = INK; ctx.fillRect(x - 2, y - 2, w + 4, h + 4);
-    ctx.fillStyle = gold ? '#FFE080' : '#F0D8A8'; ctx.fillRect(x, y, w, h);
-    ctx.fillStyle = f[0]; ctx.fillRect(x + 4, y + 4, w - 8, h - 18);
-    ctx.fillStyle = f[1]; ctx.fillRect(x + 4, y + 4, w - 8, 2);
-    ctx.font = '16px "Pixelify Sans"';
-    ctx.fillStyle = '#1A120C'; ctx.fillText(id, x + 3, y + h - 3, w - 6);
+  function drawFace(id, x, y, sel) {
+    var a = build();
+    x = Math.round(x); y = Math.round(y);
+    ctx.globalAlpha = 0.45;
+    rr(ctx, x + 3, y + (sel ? 7 : 3), CW, CH - (sel ? 4 : 2), '#0A0414');
+    ctx.globalAlpha = 1;
+    if (sel) {
+      rr(ctx, x - 3, y - 2, CW + 6, CH + 4, INK); rr(ctx, x - 2, y - 3, CW + 4, CH + 6, INK);
+      rr(ctx, x - 2, y - 2, CW + 4, CH + 4, '#B892FF'); rr(ctx, x - 1, y - 2, CW + 2, 1, '#F7EBF9');
+      rr(ctx, x - 2, y - 1, 1, CH + 2, '#F7EBF9'); rr(ctx, x - 1, y - 1, CW + 2, CH + 2, '#6A6AD4');
+    }
+    blit(a.face[id], x, y);
+    if (sel) blit(a.cue, x + 30, y - 5);
+    mid(id === 'HEAL' ? '+3' : '3', x + 16, y + 20, 16, '#2A1230', true);
+    mid(id, x + CW / 2, y + 97, 16, '#FFF4DC');
+  }
+  function drawSmall(id, x, y) {
+    x = Math.round(x); y = Math.round(y);
+    blit(build().small[id], x, y);
+    mid(id, x + SW / 2, y + 55, 16, '#FFF4DC');
   }
 
   /* Visual timeline for a played card: lift, flip, travel, effect, discard.
      State already resolved; this is only what the eye follows. */
   function drawFx(fx) {
     var L = ANIM.lift, F = L + ANIM.flip, T = F + ANIM.travel,
-        E = T + ANIM.effect, D = E + ANIM.discard, t = fx.t, x, y, id;
+        E = T + ANIM.effect, D = E + ANIM.discard, t = fx.t, a = build(), you = fx.who === 'you', k, w, self;
+    var from = you ? { x: fx.x, y: HAND_Y - 40 } : { x: SLOT.mage.x, y: SLOT.mage.y - 14 };
+    var to = you ? SLOT.you : { x: 290, y: 146 };
     if (t >= D) return;
-    id = fx.id;
-    if (t < L) { x = 300; y = 356 - (t / L) * 24; }
-    else if (t < F) { x = 300; y = 332; ctx.globalAlpha = Math.abs((t - F / 2 - L) / (ANIM.flip / 2)); }
-    else if (t < T) {
-      x = 300 + ((fx.who === 'mage' ? 40 : -40) * ((t - F) / ANIM.travel));
-      y = 332 - 120 * ((t - F) / ANIM.travel);
-    } else if (t < E) { x = fx.who === 'mage' ? 100 : 540; y = 60; }
-    else { x = fx.who === 'mage' ? 100 : 540; y = 60 + ((t - E) / ANIM.discard) * 60; ctx.globalAlpha = 1 - (t - E) / ANIM.discard; }
-    drawFace(id, x - CW / 2, y - CH / 2, false);
-    ctx.globalAlpha = 1;
-    if (t >= T && t < E) {
-      var col = id === 'HEAL' ? '#4AB880' : id === 'DEFEND' ? '#C8A040' :
-                id === 'PARRY' ? '#4A82C0' : '#C84A4A';
-      ctx.fillStyle = col;
-      ctx.fillRect((fx.who === 'mage' ? 66 : 520), 30 + (((t - T) / ANIM.effect) * 30 | 0), 60, 4);
+    if (t < L) {
+      k = t / L;
+      if (you) drawFace(fx.id, fx.x, HAND_Y - 8 - 32 * k, false);
+      else drawSmall(fx.id, SLOT.mage.x, SLOT.mage.y - 14 * k);
+    } else if (t < F) {
+      k = (t - L) / ANIM.flip; w = Math.max(2, Math.round(SW * Math.abs(1 - 2 * k)));
+      blit(k < 0.5 ? a.small[fx.id] : a.back, Math.round(from.x + (SW - w) / 2), Math.round(from.y), w, SH);
+    } else if (t < T) {
+      k = (t - F) / ANIM.travel;
+      drawSmall(fx.id, from.x + (to.x - from.x) * k, qbez(from.y, 96, to.y, k));
+    } else if (t < E) {
+      drawSmall(fx.id, to.x, to.y);
+      k = (t - T) / ANIM.effect;
+      self = fx.id === 'HEAL' || fx.id === 'DEFEND' || fx.id === 'PARRY';
+      if (you === self) blit(a.mark[fx.id], PLATE.you.x + 24, PLATE.you.y - 10 - Math.round(k * 4) * 3);
+      else blit(a.mark[fx.id], 288, 74 - Math.round(k * 4) * 3);
+    } else if (!you) {
+      w = Math.max(2, Math.round(SW * (1 - (t - E) / ANIM.discard)));
+      blit(a.small[fx.id], Math.round(to.x + (SW - w) / 2), to.y, w, SH);
     }
   }
 
   function drawEnd() {
-    var e = reduced() ? 0 : state.endT | 0, i, x, y, win;
-    win = state.result === 'win';
-    /* one readable canonical .tbox board on either result; the win keeps its little parade */
-    drawTbox(ctx, 120, 184, 400, 152, TBOX.fill);
-    ctx.fillStyle = win ? '#B892FF' : '#FF4A6E';
-    ctx.fillRect(130, 194, 380, 2);
-    text(win ? 'YOU WIN' : 'THE LAMP GOES OUT', 160, 224, 32, win ? '#B892FF' : '#F7EBF9');
-    text(win ? 'WIN' : 'LOSE', 288, 266, 32, win ? '#F7EBF9' : '#FF4A6E');
-    if (state.result === 'win') {
-      /* hat tips, cards scatter, and the key + spell slide across */
-      for (i = 0; i < 4; i++) {
-        x = 214 + i * 68 + ((i & 1) ? 1 : -1) * ((e / 8) | 0);
-        y = 152 + ((e / 6) | 0) + i * 3;
-        drawFace(state.mageDeck.length ? state.mageDeck[i % state.mageDeck.length] : 'ATTACK', x, y, false);
-      }
-      x = Math.min(320, 120 + e);
-      ctx.fillStyle = '#C8A040'; ctx.fillRect(x, 300, 22, 8);
-      ctx.fillStyle = '#B892FF'; ctx.fillRect(x + 28, 300, 14, 8);
+    var e = reduced() ? 9999 : state.endT | 0, i, k, win = state.result === 'win', TO = [66, 150, 430, 520];
+    if (win) {
+      k = Math.min(1, e / 480);
+      for (i = 0; i < 4; i++) drawSmall(state.mageDeck.length ? state.mageDeck[i % state.mageDeck.length] : 'ATTACK', 290 + (TO[i] - 290) * k, qbez(120, 40, 150 + (i & 1) * 12, k));
+    }
+    blit(build().end, 154, 122);
+    mid(win ? 'YOU WIN' : 'THE LAMP GOES OUT', 320, win ? 176 : 158, 32, win ? '#C9A8FF' : '#F7EBF9');
+    if (!win) mid('LOSE', 320, 194, 32, '#FF6A86');
+    if (win) {
+      /* the key and the spell slide in on either side of the word */
+      k = Math.min(1, e / 400);
+      icon(ctx, KEY, { G: '#F2D27A', g: '#C8A040', k: INK }, Math.round(170 + 44 * k), 171);
+      icon(ctx, STAR, { V: '#B892FF', W: '#F7EBF9' }, Math.round(460 - 46 * k), 169);
     }
   }
 
@@ -975,148 +926,150 @@
     drawPixi();
   }
 
+  /* what his face and shoulders do, read off the running state */
+  function mood() {
+    var i, f, gap = state.mage.hp - state.disp.mage, t = state.clock;
+    if (state.over) return state.result === 'win' ? 'wide' : 'glad';
+    if (gap < 0) return 'wide';
+    if (gap > 0) return 'glad';
+    for (i = 0; i < state.fx.length; i++) {
+      f = state.fx[i];
+      if (f.who === 'mage' && f.t < 900) return f.id === 'ATTACK' || f.id === 'PARRY' ? 'glare' : 'open';
+    }
+    return !reduced() && t % 4300 > 4160 ? 'shut' : 'open';
+  }
+  function drawMage(a, still) {
+    var look = mood(), dx = 0, dy = still ? 0 : Math.floor(state.clock / 900) & 1, lost = state.over && state.result === 'win', n;
+    if (!still && look === 'wide' && !state.over) dx = (Math.floor(state.clock / 60) & 1) ? 3 : -3;
+    if (look === 'glare') dy += 2;
+    if (lost) dy = 7;
+    blit(a.body, MAGE_X + dx, dy);
+    blit(a.eyes[look], MAGE_X + 78 + dx, 72 + dy);
+    blit(a.table, 0, 140);
+    n = lost ? 0 : Math.min(4, state.mage.hand.length);
+    if (n) blit(a.fan[n], MAGE_X + dx, dy);
+    blit(n ? a.arms : a.rest, MAGE_X + dx, n ? dy : -8);
+  }
+  function drawPlate(who, a) {
+    var p = PLATE[who], s = state[who], i, n = Math.max(0, Math.round(state.disp[who])), y = p.y + PLATE_H + 3;
+    blit(a.plate[who], p.x, p.y);
+    icon(ctx, who === 'you' ? HEART : HAT, { R: '#E8485E', W: '#FFD0CC', P: '#9A70D0', G: '#F2D27A', B: '#6A3FA0', b: '#4B2A78' }, p.x + 10, p.y + 11);
+    text(who === 'you' ? 'YOU' : 'MAGE', p.x + 22, p.y + 19, 16, '#E8D8B8');
+    mid(String(n), p.x + 85, p.y + 30, 32, '#FFF4DC');
+    for (i = 0; i < s.max; i++) {
+      rr(ctx, p.x + 9 + i * 6, p.y + 34, 5, 6, '#0A0614');
+      if (i < n) { rr(ctx, p.x + 9 + i * 6, p.y + 34, 4, 5, who === 'you' ? '#C82848' : '#7A52B8'); rr(ctx, p.x + 9 + i * 6, p.y + 34, 4, 1, who === 'you' ? '#FF8A90' : '#C9A8FF'); }
+    }
+    if (s.blockShown > 0 || s.parry) {
+      blit(a.status, p.x, y);
+      icon(ctx, s.parry ? ICON.PARRY : ICON.DEFEND, { '1': s.parry ? '#8AB8F4' : '#F2D27A' }, p.x + 7, y + 7);
+      text(s.parry ? 'PARRY' : 'BLK' + s.blockShown, p.x + 15, y + 14, 16, s.parry ? '#8AB8F4' : '#F2D27A');
+    }
+  }
   function drawCanvas() {
-    var w, h, sway, cx, i, n, pos, f, t, x, y, shook, a, sel, k, pp, ft;
+    var i, n, f, t, x, shook, a, still, k, pp, ft, pos, sway, out, his = null, mine = false;
     if (!ctx || !state) return;
-    w = canvas.width || 640;
-    h = canvas.height || 480;
     ctx.imageSmoothingEnabled = false;
-    shook = NEU.juice && NEU.juice.begin ? NEU.juice.begin(ctx, w, h) : false;
+    shook = NEU.juice && NEU.juice.begin ? NEU.juice.begin(ctx, W, H) : false;
     a = build();
-    ctx.fillStyle = '#100C10';
-    ctx.fillRect(0, 0, w, h);
-    sway = reduced() ? 0 : Math.round(Math.sin(state.clock / 800) * 14);
-    cx = 248 + sway;
-    blit(a.back, 0, 0);
-    blit(a.bust, 248, 26 + (reduced() ? 0 : (Math.floor(state.clock / 1200) & 1)) * 2, 144, 192);
-    blit(a.table, 0, 200);
-    /* Crisp 4-band Bayer-dithered warm pool washes wall, opponent, and wood table */
-    blit(a.light, cx - 240, 56 - 120);
-    ctx.fillStyle = '#C8B48A';
-    ctx.fillRect(cx - 1, 0, 2, 24);
-    blit(a.lamp, cx - 8, 24);
-    /* live flame inside the baked cage: steps at under 3 Hz, holds still when calm */
-    k = reduced() ? 0 : Math.floor(state.clock / 340) % 3;
-    ctx.fillStyle = '#FFE080'; ctx.fillRect(cx - 5, 30, 10, 10);
-    ctx.fillStyle = '#FFF6C0'; ctx.fillRect(cx - 1, 34 - k, 2, 4 + k);
-    /* Canonical .tbox double-border message box seated crisply over the wood table */
-    blit(a.tbox, TBOX.x, TBOX.y);
-    for (i = 0; i < 4; i++) blit(a.cb, 214 + i * 68, 152);
-    n = state.deck.length > 6 ? 6 : state.deck.length;
-    for (i = 0; i < n; i++) {
-      x = 16 + i; y = 156 - i;
-      ctx.fillStyle = INK; ctx.fillRect(x - 1, y - 1, 42, 58);
-      ctx.fillStyle = i & 1 ? '#C8B080' : '#F0D8A8'; ctx.fillRect(x, y, 40, 56);
+    still = reduced();
+    out = state.over && state.result === 'lose';
+    rr(ctx, 0, 0, W, H, '#100C10');
+    blit(a.den, 0, 0);
+    /* the cat keeps the window: slow tail, slow blink */
+    k = still ? 0 : [0, 1, 2, 1][Math.floor(state.clock / 700) & 3];
+    blit(a.cat[k], 44, 68);
+    if (still || state.clock % 6100 < 5900) { rr(ctx, 54, 78, 2, 2, '#F2D27A'); rr(ctx, 60, 78, 2, 2, '#F2D27A'); }
+    sway = still ? 0 : Math.round(Math.sin(state.clock / 1100) * 2);
+    for (i = 0; i < 6; i++) rr(ctx, LAMP_X - 1 + Math.round(sway * i / 6), 8 + i * 3, i & 1 ? 1 : 3, 3, i & 1 ? '#8A5E58' : '#4A3A4E');
+    if (!out) {
+      rr(ctx, LAMP_X + sway - 11, 44, 22, 20, '#E8842C'); rr(ctx, LAMP_X + sway - 8, 46, 16, 18, '#FFB347'); rr(ctx, LAMP_X + sway - 5, 49, 10, 14, '#FFE080');
+      if (a.lampFire) blit(a.lampFire[still ? 0 : Math.floor(state.clock / 340) & 3], LAMP_X + sway - 7, 47);
+    } else rr(ctx, LAMP_X + sway - 11, 44, 22, 20, '#1C1428');
+    blit(a.lamp, LAMP_X + sway - 17, 24);
+    if (!still && !out) {
+      t = state.clock / 520; k = Math.floor(state.clock / 120) & 1;
+      x = LAMP_X + Math.round(Math.cos(t) * 25);
+      rr(ctx, x, 50 + Math.round(Math.sin(t * 1.7) * 13), 2, 2, '#CFC4BC'); rr(ctx, x - (k ? 2 : 1), 49 + Math.round(Math.sin(t * 1.7) * 13) + k, k ? 6 : 4, 1, '#F4ECDC');
     }
-    if (n) {
-      x = 16 + n - 1; y = 156 - (n - 1);
-      ctx.fillStyle = '#0E1C30'; ctx.fillRect(x, y, 40, 56);
-      ctx.fillStyle = '#1E3A5F'; ctx.fillRect(x + 2, y + 2, 36, 52);
-      ctx.fillStyle = '#C8A040'; ctx.fillRect(x + 16, y + 24, 8, 8);
-      ctx.fillStyle = '#8A6A20'; ctx.fillRect(x + 18, y + 26, 4, 4);
+    if (a.body) drawMage(a, still); else blit(a.table, 0, 140);
+
+    /* the draw pile and the two cards that come off it next */
+    n = Math.min(6, state.deck.length);
+    for (i = 0; i < n; i++) blit(a.back, DECK.x + (n - i >> 1), DECK.y + 5 - i);
+    blit(a.wax, 608, 152); blit(a.stub, 486, 121);
+    if (!out && a.wickFire) {
+      k = still ? 0 : Math.floor(state.clock / 170);
+      blit(a.wickFire[k & 3], 612, 155); blit(a.wickFire[(k + 2) & 3], 490, 124);
     }
-    /* the two cards you will draw next, face up on the shelf */
+    blit(a.tag, NEXT.x, NEXT.y - 20); text('NEXT', NEXT.x + 7, NEXT.y - 6, 16, '#F0D8A8');
     for (i = 0; i < 2; i++) {
       if (state.deck.length - 1 - i < 0) break;
-      miniCard(state.deck[state.deck.length - 1 - i], 16 + i * 52, 176, 30, 44, false);
+      drawSmall(state.deck[state.deck.length - 1 - i], NEXT.x + i * 65, NEXT.y);
     }
-    text('NEXT', 16, 168, 16, '#C8B898');
-    /* the mage's locked intent, lifted out of his face-down hand */
+
+    for (i = 0; i < state.fx.length; i++) { if (state.fx[i].who === 'you') mine = true; else his = state.fx[i]; }
+    if (state.laid && !mine) drawSmall(state.laid, SLOT.you.x, SLOT.you.y);
+    /* the mage's locked intent lies face up in his bed */
     if (state.intent && !state.over) {
-      miniCard(state.intent.id, 124, 120, 48, 68, true);
-      text('HE WILL PLAY', 118, 112, 16, '#FFE080');
-      ruleBox(RULES[state.intent.id], '#F7EBF9');
+      if (!his || his.t > ANIM.lift + ANIM.flip) drawSmall(state.intent.id, SLOT.mage.x, SLOT.mage.y);
+      blit(a.sign, 130, 121); text('HE WILL PLAY', 137, 135, 16, '#FFE080');
+      icon(ctx, HAT, { P: '#9A70D0', G: '#F2D27A', B: '#6A3FA0', b: '#4B2A78' }, 62, 331);
+      text(RULES[state.intent.id], 76, 339, 16, '#F2D27A');
+    }
+    if (!state.over && state.you.hand[state.sel]) {
+      icon(ctx, HEART, { R: '#E8485E', W: '#FFD0CC' }, 62, 346);
+      text(RULES[state.you.hand[state.sel]], 76, 354, 16, '#F7EBF9');
+    }
+    drawPlate('mage', a); drawPlate('you', a);
+    /* up to three streak gems beside the player's status */
+    for (i = 0; i < 3; i++) {
+      x = PLATE.you.x + 72 + i * 13; k = PLATE.you.y + PLATE_H + 7;
+      rr(ctx, x + 2, k, 6, 10, INK); rr(ctx, x, k + 2, 10, 6, INK);
+      rr(ctx, x + 3, k + 1, 4, 8, i < state.you.streak ? '#F0742C' : '#4A2C1A'); rr(ctx, x + 1, k + 3, 8, 4, i < state.you.streak ? '#F0742C' : '#4A2C1A');
+      if (i < state.you.streak) rr(ctx, x + 3, k + 2, 3, 3, '#FFE080');
     }
     for (i = 0; i < state.you.hand.length; i++) {
       f = flyFor(i);
+      pos = slotPos(i);
       if (f) {
-        t = f.t / f.dur;
-        if (t < 0) t = 0;
-        if (t > 1) t = 1;
-        pos = slotPos(i);
-        x = qbez(36, 110, pos.x, t);
-        y = qbez(188, 40, pos.y, t);
-        drawFace(f.id, x, y, false);
-      } else drawFace(state.you.hand[i], slotPos(i).x, slotPos(i).y, i === state.sel && !state.over);
-    }
-    if (!state.over && state.you.hand[state.sel]) {
-      var selLine = RULES[state.you.hand[state.sel]], selX = 196 + state.sel * 86;
-      if (selLine) {
-        ctx.font = '16px "Pixelify Sans"';
-        if (ctx.measureText) {
-          var selW = ctx.measureText(selLine).width;
-          if (selW) selX = Math.min(selX, 640 - selW - 8);
-        }
-        text(selLine, selX < 8 ? 8 : selX, 474, 16, '#F7EBF9');
-      }
-    }
-    if (state.slide && state.slide.t < state.slide.dur) {
-      t = state.slide.t / state.slide.dur;
-      drawFace(state.slide.id, qbez(300, 320, 284, t), qbez(360, 200, 236, t), false);
+        t = Math.max(0, Math.min(1, f.t / f.dur));
+        drawFace(f.id, qbez(DECK.x, 400, pos.x, t), qbez(DECK.y, 110, pos.y, t), false);
+      } else drawFace(state.you.hand[i], pos.x, pos.y, i === state.sel && !state.over);
     }
     for (i = 0; i < state.fx.length; i++) drawFx(state.fx[i]);
-    text(String(Math.round(state.disp.mage)), 48, 50, 32, '#F4EFE4');
-    text(String(Math.round(state.disp.you)), 544, 50, 32, '#F4EFE4');
-    text('MAGE', 48, 70, 16, '#C8B898');
-    text('YOU', 544, 70, 16, '#C8B898');
-    /* status icons and the pre-absorb block value sit under each HP plate */
-    if (state.mage.blockShown > 0) {
-      icon(ctx, ICON.DEFEND, { '1': '#C8A040' }, 48, 84);
-      text('BLK' + state.mage.blockShown, 68, 94, 16, '#C8A040');
-    }
-    if (state.mage.parry) {
-      icon(ctx, ICON.PARRY, { '1': '#4A82C0' }, 48, 84);
-      text('PARRY', 68, 94, 16, '#4A82C0');
-    }
-    if (state.you.blockShown > 0) {
-      icon(ctx, ICON.DEFEND, { '1': '#C8A040' }, 544, 84);
-      text('BLK' + state.you.blockShown, 564, 94, 16, '#C8A040');
-    }
-    if (state.you.parry) {
-      icon(ctx, ICON.PARRY, { '1': '#4A82C0' }, 544, 84);
-      text('PARRY', 564, 94, 16, '#4A82C0');
-    }
-    /* up to three streak pips under the player plate */
-    for (i = 0; i < 3; i++) {
-      ctx.fillStyle = INK; ctx.fillRect(543 + i * 12, 110, 10, 10);
-      ctx.fillStyle = i < state.you.streak ? '#C8A040' : '#2A1C12';
-      ctx.fillRect(545 + i * 12, 112, 6, 6);
-    }
-    if (!reduced()) {
-      if (state.clock - state.grainAt >= 400) {
-        state.grainAt = state.clock;
-        state.grain = freshGrain();
-      }
-      ctx.globalAlpha = 0.35;
-      ctx.fillStyle = '#8C86A8';
-      for (i = 0; i < state.grain.length; i++) ctx.fillRect(state.grain[i].x, state.grain[i].y, 1, 1);
-      ctx.globalAlpha = 1;
-    }
-    if (!reduced()) {
+    if (!still) {
       if (state.flash) {
         ft = state.flash.t / state.flash.dur;
-        ctx.globalAlpha = (1 - ft > 0 ? 1 - ft : 0) * 0.6;
-        ctx.fillStyle = '#FFE8E8';
-        ctx.fillRect(state.flash.x - 6, state.flash.y - 6, 108, 78);
+        ctx.globalAlpha = Math.max(0, 1 - ft) * 0.6;
+        rr(ctx, state.flash.x, state.flash.y, PLATE_W, PLATE_H, '#FFE8E8');
         ctx.globalAlpha = 1;
       }
       for (i = 0; i < state.pops.length; i++) {
         pp = state.pops[i];
         ft = pp.t / pp.dur;
-        ctx.globalAlpha = 1 - ft > 0 ? 1 - ft : 0;
-        text(pp.text, pp.x, pp.y - 30 - Math.round(ft * 26), 16, pp.heal ? '#4AB880' : '#FF6B6B');
+        ctx.globalAlpha = ft < 0.7 ? 1 : 0.5;
+        text(pp.text, pp.x, pp.y - Math.round(ft * 26), 16, pp.heal ? '#7CE8A8' : '#FF8A8A');
         ctx.globalAlpha = 1;
       }
     }
     if (NEU.juice && NEU.juice.end) NEU.juice.end(ctx, shook);
-    if (NEU.juice && NEU.juice.overlay) NEU.juice.overlay(ctx, w, h);
+    if (NEU.juice && NEU.juice.overlay) NEU.juice.overlay(ctx, W, H);
     if (NEU.juice && NEU.juice.drawParts) NEU.juice.drawParts(ctx, 0.016);
+    if (out) {
+      /* the lamp is out: only the moon, the cat and his eyes are left */
+      ctx.globalAlpha = 0.66;
+      rr(ctx, 0, 0, W, H, '#080414');
+      ctx.globalAlpha = 1;
+      blit(a.eyes.glad, MAGE_X + 78, 72 + (still ? 0 : Math.floor(state.clock / 900) & 1));
+      rr(ctx, 54, 78, 2, 2, '#F2D27A'); rr(ctx, 60, 78, 2, 2, '#F2D27A');
+    }
     if (state.over) drawEnd();
     if (state.exiting) {
       ctx.globalAlpha = Math.min(1, state.exitT / ANIM.retreat);
-      ctx.fillStyle = '#000000'; ctx.fillRect(0, 0, w, h);
+      rr(ctx, 0, 0, W, H, '#000000');
       ctx.globalAlpha = 1;
-      if (!reduced()) text('RETURNING TO THE DUNGEON', 180, 230, 16, '#C8B898');
+      if (!still) mid('RETURNING TO THE DUNGEON', 320, 184, 16, '#C8B898');
     }
   }
 
@@ -1185,9 +1138,9 @@
     oy = (r.height - el.height * s) / 2;
     x = (e.clientX - r.left - ox) / s;
     y = (e.clientY - r.top - oy) / s;
-    if (y < 344 || y > 464) return;
+    if (y < HAND_Y - 8) return;
     for (i = 0; i < state.you.hand.length; i++) {
-      px = 196 + i * 86;
+      px = HAND_X + i * PITCH;
       if (x >= px && x <= px + CW) {
         if (state.sel !== i) { state.sel = i; draw(); }
         else play(i);

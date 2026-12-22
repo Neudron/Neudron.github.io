@@ -52,16 +52,15 @@
   }
   function hazardCol() { var h = roleOf('hazard'); return (h && h.core) || '#FF7A2E'; }
   function hazardBlinkOn() { return REDUCE_MOTION || (((t * 4) | 0) & 1) === 0; }
-  function playerAccent(prop, fb) { var p = roleOf('player'); return (p && p[prop]) || fb; }
   var COL = { bone: '#EDE7DE', soul: '#E23B55', dim: '#8A8598',
               ecto: '#7FE3C4', ectoHi: '#C4FFF0', red: '#E04A6B', void_: '#04060A' };
 
   /* VIP-04: one full look per phase (index = phase). Every saturated pixel
      the phase changes reads from here, not from a draw-time ad-hoc hex. */
   var PHASE_LOOK = [null,
-    { field: '#070A14', rim: COL.bone, fog: '#0E1A3C', hudFrame: COL.bone, vignette: '#8AB4FF' },
-    { field: '#061418', rim: COL.ecto, fog: '#158039', hudFrame: COL.ecto, vignette: '#7FE3C4' },
-    { field: '#14070E', rim: COL.red, fog: '#5A0A1E', hudFrame: COL.red, vignette: '#E04A6B' }];
+    { rim: COL.bone, fog: '#0E1A3C', hudFrame: COL.bone, mist: '#8AB4FF' },
+    { rim: COL.ecto, fog: '#158039', hudFrame: COL.ecto, mist: '#7FE3C4' },
+    { rim: COL.red, fog: '#5A0A1E', hudFrame: COL.red, mist: '#E04A6B' }];
   /* the boss bar name is part of the phase presentation, not a static label */
   var BOSS_NAMES = ['', 'POLTERGHAST', 'NECROGHAST', 'NECROPLASM'];
   var SIG_FRAMES = 360;                   /* 6 s signature, expressed in frames */
@@ -171,8 +170,6 @@
     var floor = strip && !strip.hidden ? 112 : 44;
     var over = AY + AH + 72 - (innerHeight - floor);
     if (over > 0) AH = Math.max(300, AH - over) | 0;
-    arenaCache = {};
-    stageCache = {};
     kitBox.AX = AX; kitBox.AY = AY; kitBox.AW = AW; kitBox.AH = AH;   /* the C strip follows resizes */
   }
   addEventListener('resize', function () { if (running) layout(); });
@@ -845,20 +842,7 @@
     dbgLog('polt.flash', 'phase=' + phase + ' flashes=' + phaseFlashes + ' palette=' + (phase === 3 ? 'RED' : 'ECTO'));
   }
 
-  /* ── the bottom chamber ─────────────────────────────────────────
-     Baked once per phase and size into an offscreen canvas; a frame is
-     one drawImage plus the live fog, drips and torches. Ramps are 5 steps,
-     light from the upper left: a bright top-left bevel, a dark
-     bottom-right one, mortar in the darkest tone. */
-  var arenaCache = {}, stageCache = {}, tints = {};
-  var RAMPS = {
-    1: { w: ['#0B1024', '#141C3A', '#24325C', '#2B3A67', '#3E5490'], lip: '#6A82C4',
-         fl: ['#1A2A6A', '#3E6AD0', '#8AB4FF', '#E0F0FF'], lt: '#3E6AD0' },
-    2: { w: ['#0B1024', '#141C3A', '#24325C', '#2B3A67', '#3E5490'], lip: '#7FE3C4',
-         fl: ['#0A4020', '#2FA06A', '#7FE3C4', '#E0FFF4'], lt: '#7FE3C4' },
-    3: { w: ['#12061A', '#1E0A1E', '#4A1848', '#602050', '#8A2A6A'], lip: '#C0508C',
-         fl: ['#5A0A1E', '#C02A4A', '#FF7A8A', '#FFE0E0'], lt: '#E04A6B' }
-  };
+  var tints = {};
   function hsh(x, y, s) {
     var h = (x * 374761393 + y * 668265263 + (s || 0) * 2147483647) | 0;
     h = (h ^ (h >>> 13)) * 1274126177 | 0;
@@ -869,274 +853,19 @@
     c.width = Math.max(1, w | 0); c.height = Math.max(1, h | 0);
     return c;
   }
-  /* a stepped pixel ellipse, 2px rows */
-  function ell(g, cx, cy, rx, ry, col, a) {
-    g.globalAlpha = a; g.fillStyle = col;
-    for (var y = -ry; y < ry; y += 2) {
-      var k = 1 - ((y + 1) * (y + 1)) / (ry * ry), hw = k > 0 ? Math.round(rx * Math.sqrt(k)) : 0;
-      if (hw > 0) g.fillRect((cx - hw) | 0, (cy + y) | 0, hw * 2, 2);
-    }
-    g.globalAlpha = 1;
-  }
-  function bakeArena(ph) {
-    var W = AW | 0, H = AH | 0, c = mkc(W, H), g = c.getContext && c.getContext('2d');
-    if (!g) return null;
-    g.imageSmoothingEnabled = false;
-    var P = RAMPS[ph] || RAMPS[1], w = P.w, FLOOR = H - 44, x, y, row, k, h, tone;
-    function R(x0, y0, ww, hh, col) { g.fillStyle = col; g.fillRect(x0, y0, ww, hh); }
-    function A(x0, y0, ww, hh, col, a) { g.globalAlpha = a; g.fillStyle = col; g.fillRect(x0, y0, ww, hh); g.globalAlpha = 1; }
-    R(0, 0, W, H, w[2]);
-    /* running-bond bricks 32x16, mortar darkest, tone by hash */
-    for (row = 0, y = 0; y < FLOOR; y += 16, row++) {
-      for (x = (row & 1) ? -16 : 0; x < W; x += 32) {
-        h = hsh(x, row, ph); tone = h < 0.3 ? 1 : h < 0.62 ? 2 : 3;
-        R(x, y, 32, 16, w[0]);
-        R(x + 1, y + 1, 30, 14, w[tone]);
-        R(x + 1, y + 1, 30, 2, w[tone + 1]); R(x + 1, y + 1, 2, 14, w[tone + 1]);
-        R(x + 1, y + 13, 30, 2, w[tone - 1]); R(x + 29, y + 1, 2, 14, w[tone - 1]);
-        if (h > 0.95) { R(x + 9 + ((h * 997) & 7), y + 4, 2, 5, w[tone - 1]); R(x + 11 + ((h * 997) & 7), y + 9, 2, 3, w[tone - 1]); }
-      }
-    }
-    /* PLAN 9.5 — depth behind the fight: a desaturated far wall with
-       blind arches and hanging chains. Baked into the wall, so it is
-       always BEHIND the boss, the bullets and every telegraph. Kept
-       low-contrast on purpose: the player and the warning lines stay
-       the brightest things in the room. */
-    var farH = (H * 0.26) | 0;
-    A(0, 0, W, farH, '#050810', 0.5);
-    for (x = 24; x < W; x += 120) {
-      A(x, farH - 40, 56, 40, '#0B1024', 0.55);
-      ell(g, x + 28, farH - 40, 28, 18, '#0B1024', 0.55);
-      A(x + 4, farH - 36, 48, 36, '#070C1C', 0.45);
-    }
-    A(0, farH - 2, W, 2, w[3], 0.5);
-    for (x = 60; x < W - 20; x += 150) {
-      for (y = 0; y < farH + 28; y += 8) {
-        A(x, y, 2, 5, '#0A0E18', 0.5);
-        A(x + 3, y + 4, 2, 5, '#0A0E18', 0.5);
-      }
-      A(x - 4, farH + 28, 12, 3, '#0A0E18', 0.5);
-    }
-    /* a soft light pool behind where the boss hangs: the focal point */
-    ell(g, W >> 1, (H * 0.38) | 0, 220, 130, P.lt, 0.035);
-    ell(g, W >> 1, (H * 0.38) | 0, 150, 90, P.lt, 0.04);
-    ell(g, W >> 1, (H * 0.38) | 0, 80, 50, P.lt, 0.05);
-    /* wall falls into shadow toward the edges: 6 stepped bands per side */
-    for (k = 0; k < 6; k++) {
-      var d = (6 - k) * 16;
-      A(0, 0, W, d, '#000000', 0.08); A(0, FLOOR - d, W, d, '#000000', 0.08);
-      A(0, 0, d, FLOOR, '#000000', 0.08); A(W - d, 0, d, FLOOR, '#000000', 0.08);
-    }
-    /* two pillars, a quarter in from each side */
-    for (k = 1; k <= 3; k += 2) {
-      var px = ((W * k / 4) | 0) - 12;
-      A(px + 24, 0, 12, FLOOR, '#000000', 0.22); A(px + 36, 0, 8, FLOOR, '#000000', 0.12);
-      R(px, 0, 24, FLOOR, w[1]); R(px, 0, 4, FLOOR, w[4]); R(px + 4, 0, 10, FLOOR, w[3]);
-      R(px + 14, 0, 6, FLOOR, w[2]); R(px + 20, 0, 4, FLOOR, w[0]);
-      for (y = 48; y < FLOOR - 24; y += 64) { R(px - 2, y, 28, 5, w[3]); R(px - 2, y, 28, 2, w[4]); R(px - 2, y + 5, 28, 2, w[0]); }
-      R(px - 4, 0, 32, 14, w[3]); R(px - 4, 0, 32, 3, w[4]); R(px - 4, 14, 32, 4, w[0]);
-      R(px - 4, FLOOR - 14, 32, 14, w[3]); R(px - 4, FLOOR - 14, 32, 3, w[4]); R(px + 24, FLOOR - 14, 4, 14, w[0]);
-      /* the iron sconce the flame sits on, and the light it throws */
-      var sy = (H * 0.30) | 0;
-      ell(g, px + 12, sy - 12, 76, 56, P.lt, 0.05); ell(g, px + 12, sy - 12, 46, 34, P.lt, 0.05);
-      R(px + 4, sy, 16, 6, '#0A0E14'); R(px + 6, sy - 8, 12, 8, '#2A2A34'); R(px + 6, sy - 8, 12, 2, '#5A5A6A');
-    }
-    /* the floor: flagstones, a lit lip, and the wall's contact shadow */
-    R(0, FLOOR, W, H - FLOOR, w[1]);
-    for (x = 0; x < W; x += 64) {
-      tone = hsh(x, 9, ph) < 0.5 ? 1 : 2;
-      R(x, FLOOR + 6, 64, 16, w[tone]); R(x, FLOOR + 22, 64, H - FLOOR - 22, w[tone === 1 ? 2 : 1]);
-      R(x, FLOOR + 6, 64, 2, w[3]); R(x, FLOOR + 22, 64, 2, w[3]);
-      R(x, FLOOR + 6, 2, H - FLOOR - 6, w[0]); R(x + 62, FLOOR + 6, 2, H - FLOOR - 6, w[0]);
-    }
-    R(0, FLOOR + 22, W, 2, w[0]);
-    R(0, FLOOR, W, 6, w[4]); R(0, FLOOR, W, 2, P.lip); R(0, FLOOR + 6, W, 2, w[0]);
-    A(0, FLOOR - 8, W, 8, '#000000', 0.18); A(0, FLOOR - 4, W, 4, '#000000', 0.18);
-    A(0, H - 10, W, 10, '#000000', 0.2);
-    /* inner shadow under the rim */
-    A(0, 0, W, 1, '#000000', 0.4); A(0, H - 1, W, 1, '#000000', 0.4);
-    A(0, 0, 1, H, '#000000', 0.4); A(W - 1, 0, 1, H, '#000000', 0.4);
-    return c;
-  }
-  function arenaImg() {
-    var key = phase + ':' + (AW | 0) + 'x' + (AH | 0);
-    if (!(key in arenaCache)) arenaCache[key] = bakeArena(phase);
-    return arenaCache[key];
-  }
-
-  /* ── outer arena stage backdrop (ART-BIBLE §1, §4 fight, §5, §7) ──
-     Replaces the dead black void around the bullet box with a calm,
-     stepped arena-night chamber at 2x integer art-pixel scale.
-     70%+ calm flat steps (#09090E -> #171727 -> #242642), 4x4 Bayer
-     band edges, faint side masonry/curtain silhouettes, restrained lilac
-     (#B892FF / #6A6AD4) rim accents, and quiet margins behind HUD text. */
-  var BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-  function bayerAt(x, y) { return BAYER4[((y & 3) << 2) | (x & 3)] / 16; }
-  function bakeStage(vw, vh, ph) {
-    var S = 2, W = Math.max(1, Math.ceil(vw / S)), H = Math.max(1, Math.ceil(vh / S));
-    var ax = (AX / S) | 0, ay = (AY / S) | 0, aw = (AW / S) | 0, ah = (AH / S) | 0;
-    var c = mkc(W, H), g = c.getContext && c.getContext('2d');
-    if (!g) return null;
-    g.imageSmoothingEnabled = false;
-    var fr = fightRamp();
-    var c0 = fr[0], c1 = fr[1], c2 = fr[2], c3 = fr[3];
-    var cMid = ph === 2 ? '#192431' : ph === 3 ? '#241828' : c2;
-    var cDeep = ph === 2 ? '#111924' : ph === 3 ? '#1A1120' : '#121322';
-    var lilac = playerAccent('core', '#B892FF'), lilacRim = playerAccent('rim', '#6A6AD4');
-    var glint = playerAccent('glint', '#F7EBF9');
-    var x, y, r, h, row;
-    function R(x0, y0, ww, hh, col) { g.fillStyle = col; g.fillRect(x0 | 0, y0 | 0, ww | 0, hh | 0); }
-    function A(x0, y0, ww, hh, col, a) { g.globalAlpha = a; g.fillStyle = col; g.fillRect(x0 | 0, y0 | 0, ww | 0, hh | 0); g.globalAlpha = 1; }
-
-    /* 1. Stepped vertical gradient from fight[0] cap into calm fight[1] wall and subtle fight[2] lower band */
-    R(0, 0, W, H, c1);
-    var topEnd = Math.max(24, (H * 0.24) | 0);
-    var botStart = Math.min(H - 24, (H * 0.72) | 0);
-    for (y = 0; y < H; y++) {
-      if (y < 14) R(0, y, W, 1, c0);
-      else if (y < 26) {
-        var tTop = (y - 14) / 12;
-        for (x = 0; x < W; x++) if (tTop < bayerAt(x, y)) R(x, y, 1, 1, c0);
-      } else if (y < topEnd) {
-        if (y % 4 === 0) A(0, y, W, 1, c0, 0.22);
-      } else if (y >= botStart - 10 && y < botStart) {
-        var tBot = (y - (botStart - 10)) / 10;
-        for (x = 0; x < W; x++) if (tBot > bayerAt(x, y)) R(x, y, 1, 1, cDeep);
-      } else if (y >= botStart) {
-        R(0, y, W, 1, cDeep);
-        if (y % 4 === 0) A(0, y, W, 1, c0, 0.18);
-      }
-    }
-
-    /* 2. Quiet upper scanline/brick wall band behind the boss bar */
-    var bandH = Math.max(20, ay - 6);
-    for (row = 0, y = 26; y < bandH; y += 8, row++) {
-      for (x = (row & 1) ? -8 : 0; x < W; x += 16) {
-        h = hsh(x, row, 41 + ph);
-        if (h > 0.68) A(x + 1, y + 1, 14, 6, cMid, 0.38);
-        else if (h < 0.28) A(x + 1, y + 1, 14, 6, cDeep, 0.45);
-      }
-    }
-
-    /* 3. Flanking chamber wings (left/right curtains + low-contrast running-bond masonry) */
-    var wingL = Math.max(0, ax - 10), wingR = Math.min(W, ax + aw + 10);
-    var wings = [];
-    if (wingL > 20) wings.push([0, wingL, 1]);
-    if (W - wingR > 20) wings.push([wingR, W - wingR, -1]);
-    for (var wi = 0; wi < wings.length; wi++) {
-      var wx = wings[wi][0], ww = wings[wi][1], side = wings[wi][2];
-      /* subtle brick courses across the wing */
-      for (row = 0, y = 18; y < H - 14; y += 10, row++) {
-        for (x = wx + ((row & 1) ? -10 : 0); x < wx + ww; x += 20) {
-          var bx0 = Math.max(wx, x), bw0 = Math.min(wx + ww, x + 19) - bx0;
-          if (bw0 <= 0) continue;
-          h = hsh(x, row, 17 + ph);
-          if (h > 0.62) A(bx0, y + 1, bw0, 8, cMid, 0.48);
-          else if (h < 0.26) A(bx0, y + 1, bw0, 8, cDeep, 0.52);
-          A(bx0, y, bw0, 1, c0, 0.28);
-        }
-      }
-      /* tall stepped stage curtain folds near the outer edges (2-3 calm steps) */
-      var foldW = Math.min(44, Math.max(18, (ww * 0.45) | 0));
-      var fx = side > 0 ? wx : wx + ww - foldW;
-      A(fx, 14, foldW, H - 28, cDeep, 0.55);
-      for (var fi = 0; fi < foldW; fi += 12) {
-        var cw = Math.min(6, foldW - fi);
-        A(fx + fi, 14, cw, H - 28, cMid, 0.30);
-        A(fx + fi + cw, 14, 1, H - 28, c0, 0.28);
-      }
-      /* narrow distant night-sky lancet arch in each wing (ART-BIBLE §5 sky hint) */
-      if (ww >= 72) {
-        var archW = 24, archH = Math.min(110, Math.max(48, (H * 0.32) | 0));
-        var archX = side > 0 ? wx + ((ww - archW) * 0.52) | 0 : wx + ((ww - archW) * 0.48) | 0;
-        var archY = Math.max(38, ay + 18);
-        /* 3-step arched frame + recessed night sky echoing the arena's blind arches */
-        R(archX - 2, archY + 6, archW + 4, archH - 4, c0);
-        R(archX, archY + 2, archW, 4, c0);
-        R(archX + 3, archY - 1, archW - 6, 3, c0);
-        R(archX + 6, archY - 3, archW - 12, 2, c0);
-        R(archX, archY + 6, archW, archH - 6, '#120D2A');
-        R(archX + 2, archY + 3, archW - 4, 3, '#120D2A');
-        R(archX + 5, archY + 1, archW - 10, 2, '#120D2A');
-        R(archX + 8, archY - 1, archW - 16, 2, '#120D2A');
-        R(archX, archY + ((archH * 0.45) | 0), archW, archH - ((archH * 0.45) | 0), '#0C0920');
-        /* 1px stepped Bayer seam inside arch sky */
-        var sy = archY + ((archH * 0.45) | 0);
-        for (x = archX; x < archX + archW; x++) if (((x + sy) & 1) === 0) R(x, sy - 1, 1, 1, '#0C0920');
-        /* arch top bevel + faint stone sill */
-        R(archX - 3, archY + archH + 2, archW + 6, 3, cMid);
-        R(archX - 3, archY + archH + 2, archW + 6, 1, c3);
-        A(archX, archY + 6, 1, archH - 6, lilacRim, 0.35);
-        A(archX + archW - 1, archY + 6, 1, archH - 6, lilacRim, 0.35);
-        /* sparse calm 1-art-px (2x2 screen) seeded stars inside the arch */
-        for (var si = 0; si < 5; si++) {
-          var sh = hsh(si, wi, 91);
-          var sx = archX + 3 + ((hsh(si, wi, 12) * (archW - 6)) | 0);
-          var sy2 = archY + 8 + ((hsh(si, wi, 29) * (archH - 16)) | 0);
-          R(sx, sy2, 1, 1, sh < 0.5 ? '#E8E4F4' : sh < 0.8 ? '#8C86A8' : lilac);
-        }
-      }
-      /* quiet floor plinth line at bottom of wing */
-      R(wx, H - 30, ww, 2, cMid);
-      A(wx, H - 28, ww, 2, c0, 0.35);
-    }
-
-    /* 4. Restrained lilac ambient step around the arena box (2 stepped Bayer-faded rings) */
-    var pad1 = 14, pad2 = 6;
-    for (y = Math.max(0, ay - pad1); y < Math.min(H, ay + ah + pad1); y++) {
-      for (x = Math.max(0, ax - pad1); x < Math.min(W, ax + aw + pad1); x++) {
-        var inBox = x >= ax && x < ax + aw && y >= ay && y < ay + ah;
-        if (inBox) continue;
-        var dx = x < ax ? ax - x : x >= ax + aw ? x - (ax + aw - 1) : 0;
-        var dy = y < ay ? ay - y : y >= ay + ah ? y - (ay + ah - 1) : 0;
-        var d = Math.max(dx, dy);
-        if (d <= pad2 && bayerAt(x, y) < 0.32) A(x, y, 1, 1, lilacRim, 0.28);
-        else if (d <= pad1 && bayerAt(x, y) < 0.16) A(x, y, 1, 1, cMid, 0.45);
-      }
-    }
-
-    /* 5. Crisp proscenium horizontal rules & faint lilac corner brackets around the stage */
-    R(0, 14, W, 1, cMid);
-    A(0, 15, W, 1, lilacRim, 0.28);
-    R(0, H - 15, W, 1, cMid);
-    A(0, H - 14, W, 1, c0, 0.5);
-    /* Outer arena frame drop shadow + restrained lilac corner accents */
-    R(ax - 2, ay - 2, aw + 4, ah + 4, c0);
-    var br = 10, bx1 = ax - 5, by1 = ay - 5, bx2 = ax + aw + 4, by2 = ay + ah + 4;
-    if (bx1 >= 0 && by1 >= 0 && bx2 < W && by2 < H) {
-      A(bx1, by1, br, 1, lilac, 0.75); A(bx1, by1, 1, br, lilac, 0.75); R(bx1, by1, 1, 1, glint);
-      A(bx2 - br + 1, by1, br, 1, lilac, 0.75); A(bx2, by1, 1, br, lilac, 0.75); R(bx2, by1, 1, 1, glint);
-      A(bx1, by2, br, 1, lilac, 0.75); A(bx1, by2 - br + 1, 1, br, lilac, 0.75); R(bx1, by2, 1, 1, glint);
-      A(bx2 - br + 1, by2, br, 1, lilac, 0.75); A(bx2, by2 - br + 1, 1, br, lilac, 0.75); R(bx2, by2, 1, 1, glint);
-    }
-
-    /* 6. Faint CRT/stage scanline cadence on outer chamber only (every 4 art px = 8 screen px) */
-    for (y = 20; y < H - 16; y += 4) A(0, y, W, 1, c0, 0.14);
-
-    /* Keep the full-width top header band uniform behind the boss bar (no hard vertical seam). */
-    if (ay > 12) A(0, 0, W, Math.min(26, ay - 4), c1, 0.25);
-    return c;
-  }
-  function stageImg(vw, vh) {
-    var key = phase + ':' + (vw | 0) + 'x' + (vh | 0) + ':' + (AX | 0) + ',' + (AY | 0) + ',' + (AW | 0) + ',' + (AH | 0);
-    if (!(key in stageCache)) stageCache[key] = bakeStage(vw, vh, phase);
-    return stageCache[key];
-  }
+  /* the crypt around and behind the box: js/act4/look-polt.ts */
+  function placeOf(vw, vh) { return { w: vw, h: vh, x: AX | 0, y: AY | 0, aw: AW | 0, ah: AH | 0, ph: phase, now: 0, still: false }; }
   function paintStagePixi(gfx, bgGfx, stageSprite, vw, vh) {
-    var fr = fightRamp();
     bgGfx.clear();
-    bgGfx.rect(0, 0, vw, vh).fill(fr[1]);
-    var sc = stageImg(vw, vh);
-    if (sc && stageSprite) {
-      var sTex = gfx.texture('polt/stage/' + phase + '/' + (vw | 0) + 'x' + (vh | 0) + '/' + (AX | 0) + ',' + (AY | 0) + ',' + (AW | 0) + ',' + (AH | 0), function () { return sc; });
-      sTex.source.scaleMode = 'nearest';
-      stageSprite.texture = sTex;
-      stageSprite.position.set(0, 0);
-      stageSprite.scale.set(2, 2);
-      stageSprite.visible = true;
-    } else if (stageSprite) {
-      stageSprite.visible = false;
-    }
+    bgGfx.rect(0, 0, vw, vh).fill(fightRamp()[1]);
+    var pl = NEU.poltLook && NEU.poltLook.at(placeOf(vw, vh));
+    stageSprite.visible = !!pl;
+    if (!pl) return;
+    var tex = gfx.texture(pl.key, function () { return pl.c; });
+    tex.source.scaleMode = 'nearest';
+    stageSprite.texture = tex;
+    stageSprite.position.set(pl.x, pl.y);
+    stageSprite.scale.set(2, 2);
   }
 
 
@@ -1563,10 +1292,8 @@
     var bgGfx = new pixi.Graphics();
     var stageSprite = new pixi.Sprite();
     var worldContainer = new pixi.Container();
-    var arenaFieldGfx = new pixi.Graphics();
-    var arenaSprite = new pixi.Sprite();
+    var soulsGfx = new pixi.Graphics();
     var arenaRimGfx = new pixi.Graphics();
-    var flameLayer = new pixi.Container();
     var arenaLiveGfx = new pixi.Graphics();
     var chainLayer = new pixi.Container();
     var chainFallbackGfx = new pixi.Graphics();
@@ -1579,7 +1306,7 @@
     var releaseGhostLayer = new pixi.Container();
     var worldShimLayer = new pixi.Container();
     worldContainer.addChild(
-      arenaFieldGfx, arenaSprite, arenaRimGfx, flameLayer, arenaLiveGfx,
+      arenaRimGfx, arenaLiveGfx,
       chainLayer, chainFallbackGfx, telegraphGfx, actorsLayer, warnLayer,
       bulletLayer, bulletFallbackGfx, releaseGlowLayer, releaseGhostLayer, worldShimLayer
     );
@@ -1612,15 +1339,13 @@
     var deathContainer = new pixi.Container();
     var deathBgGfx = new pixi.Graphics();
     var deathStageSprite = new pixi.Sprite();
-    var deathFieldGfx = new pixi.Graphics();
-    var deathArenaSprite = new pixi.Sprite();
     var deathRimGfx = new pixi.Graphics();
     var deathShimLayer = new pixi.Container();
     var deathBurstLayer = new pixi.Container();
-    deathContainer.addChild(deathBgGfx, deathStageSprite, deathFieldGfx, deathArenaSprite, deathRimGfx, deathShimLayer, deathBurstLayer);
+    deathContainer.addChild(deathBgGfx, deathStageSprite, deathRimGfx, deathShimLayer, deathBurstLayer);
     deathContainer.visible = false;
 
-    root.addChild(bgGfx, stageSprite, worldContainer, hudContainer, deathContainer);
+    root.addChild(bgGfx, stageSprite, soulsGfx, worldContainer, hudContainer, deathContainer);
 
     var shakeMat = new DOMMatrix();
     var shakeStack: any[] = [];
@@ -1642,10 +1367,8 @@
       bgGfx: bgGfx,
       stageSprite: stageSprite,
       worldContainer: worldContainer,
-      arenaFieldGfx: arenaFieldGfx,
-      arenaSprite: arenaSprite,
+      soulsGfx: soulsGfx,
       arenaRimGfx: arenaRimGfx,
-      flameLayer: flameLayer,
       arenaLiveGfx: arenaLiveGfx,
       chainLayer: chainLayer,
       chainFallbackGfx: chainFallbackGfx,
@@ -1674,8 +1397,6 @@
       deathContainer: deathContainer,
       deathBgGfx: deathBgGfx,
       deathStageSprite: deathStageSprite,
-      deathFieldGfx: deathFieldGfx,
-      deathArenaSprite: deathArenaSprite,
       deathRimGfx: deathRimGfx,
       deathShim: createPixiShim(pixi, gfx, deathShimLayer),
       deathBurstLayer: deathBurstLayer,
@@ -1686,35 +1407,11 @@
     return pixiState;
   }
 
-  function paintFramePixi(gfx, fieldGfx, sprite, rimGfx) {
-    var look = PHASE_LOOK[phase] || PHASE_LOOK[1];
-    var ax = AX | 0, ay = AY | 0, aw = AW | 0, ah = AH | 0;
-    fieldGfx.clear();
-    fieldGfx.rect(ax, ay, aw, ah).fill(look.field);
-    var aCanvas = arenaImg();
-    if (aCanvas) {
-      var aTex = gfx.texture('polt/arena/' + phase + '/' + aw + 'x' + ah, function () { return aCanvas; });
-      aTex.source.scaleMode = 'nearest';
-      sprite.texture = aTex;
-      sprite.position.set(ax, ay);
-      sprite.visible = true;
-    } else {
-      sprite.visible = false;
-    }
+  /* the box edge in the phase's colour, on the inner lip of the painted iron frame */
+  function paintFramePixi(rimGfx) {
     rimGfx.clear();
-    rimGfx.rect(AX - 3, AY - 3, AW + 6, 3)
-      .rect(AX - 3, AY + AH, AW + 6, 3)
-      .rect(AX - 3, AY, 3, AH)
-      .rect(AX + AW, AY, 3, AH)
-      .fill(look.rim);
-  }
-
-  function ellGfx(g, cx, cy, rx, ry, col, a) {
-    for (var y = -ry; y < ry; y += 2) {
-      var k = 1 - ((y + 1) * (y + 1)) / (ry * ry), hw = k > 0 ? Math.round(rx * Math.sqrt(k)) : 0;
-      if (hw > 0) g.rect((cx - hw) | 0, (cy + y) | 0, hw * 2, 2);
-    }
-    g.fill({ color: col, alpha: a });
+    rimGfx.rect(AX - 2, AY - 2, AW + 4, 2).rect(AX - 2, AY + AH, AW + 4, 2).rect(AX - 2, AY, 2, AH).rect(AX + AW, AY, 2, AH)
+      .fill((PHASE_LOOK[phase] || PHASE_LOOK[1]).rim);
   }
 
   function deathPixi(ms) {
@@ -1725,7 +1422,7 @@
     st.bgGfx.clear();
     st.deathContainer.visible = true;
     paintStagePixi(gfx, st.deathBgGfx, st.deathStageSprite, innerWidth, innerHeight);
-    paintFramePixi(gfx, st.deathFieldGfx, st.deathArenaSprite, st.deathRimGfx);
+    paintFramePixi(st.deathRimGfx);
     st.deathShim.beginFrame();
     var playing = dm.death ? dm.death(st.deathShim, px, py, ms, COL.soul) : (ms <= 1700);
     st.deathBurstLayer.removeChildren().forEach(function (c) { c.destroy({ children: true, context: true }); });
@@ -1753,22 +1450,20 @@
     var shook = NEU.juice ? NEU.juice.begin(st.shakeCtx, innerWidth, innerHeight) : false;
     st.worldContainer.setFromMatrix(st.getShakeMatrix());
 
-    paintFramePixi(gfx, st.arenaFieldGfx, st.arenaSprite, st.arenaRimGfx);
+    paintFramePixi(st.arenaRimGfx);
 
     /* liveArena */
     var tt = REDUCE_MOTION ? 0 : t, W = AW | 0, H = AH | 0, i, x, y;
-    var P = RAMPS[phase] || RAMPS[1], RA = NEU.roomArt;
-    st.flameLayer.removeChildren().forEach(function (c) { c.destroy({ children: true, context: true }); });
-    if (RA && RA.flamePixi) {
-      for (i = 1; i <= 3; i += 2) {
-        RA.flamePixi(st.flameLayer, AX + ((W * i / 4) | 0), AY + ((H * 0.30) | 0) - 8, 1, 3, nowMs, i, P.fl);
-      }
+    if (NEU.poltLook) {
+      var lv = placeOf(innerWidth, innerHeight);
+      lv.now = nowMs; lv.still = REDUCE_MOTION;
+      NEU.poltLook.live(st.soulsGfx, lv);
     }
 
     var lg = st.arenaLiveGfx;
     lg.clear();
     if (phase === 2) {
-      var fogBase = PHASE_LOOK[2].fog, fogTop = PHASE_LOOK[2].vignette;
+      var fogBase = PHASE_LOOK[2].fog, fogTop = PHASE_LOOK[2].mist;
       for (x = 0; x < W; x += 64) {
         y = H - 18 - (((Math.sin((x + tt * 8) * 0.03) + 1) * 4) | 0);
         lg.rect(AX + x, AY + y, Math.min(64, W - x), H - y);
@@ -1795,19 +1490,8 @@
       }
     }
 
-    /* bossAura */
-    var auraCol = phase === 3 ? COL.red : phase === 2 ? COL.ecto : '#8AB4FF';
-    var pulse = 0.9 + 0.1 * Math.sin(tt * 2.6);
-    ellGfx(lg, bx, by + 44, 132, 42, auraCol, 0.10 * pulse);
-    ellGfx(lg, bx, by + 44, 86, 27, PHASE_LOOK[phase] ? PHASE_LOOK[phase].rim : COL.ecto, 0.08 * pulse);
-
-    /* drawVignette */
-    var look = PHASE_LOOK[phase] || PHASE_LOOK[1], vw = 22;
-    var va = REDUCE_MOTION ? 0.16 : 0.12 + 0.04 * Math.sin(t * 1.6);
-    lg.rect(AX | 0, AY | 0, AW | 0, vw).fill({ color: look.vignette, alpha: va });
-    lg.rect(AX | 0, AY + AH - vw | 0, AW | 0, vw).fill({ color: look.vignette, alpha: va });
-    lg.rect(AX | 0, AY | 0, vw, AH | 0).fill({ color: look.vignette, alpha: va });
-    lg.rect(AX + AW - vw | 0, AY | 0, vw, AH | 0).fill({ color: look.vignette, alpha: va });
+    /* he shines in the water under him */
+    if (NEU.poltLook) NEU.poltLook.shine(lg, bx, by + 44, phase === 3 ? COL.red : phase === 2 ? COL.ecto : '#8AB4FF', nowMs, REDUCE_MOTION);
 
     /* drawLegs */
     var pts: any[] = [];
@@ -2099,7 +1783,7 @@
           .rect(cx | 0, cy + ch0 - 3 | 0, cw0 | 0, 3)
           .rect(cx | 0, cy | 0, 3, ch0 | 0)
           .rect(cx + cw0 - 3 | 0, cy | 0, 3, ch0 | 0)
-          .fill({ color: crLook.vignette, alpha: 0.9 });
+          .fill({ color: crLook.mist, alpha: 0.9 });
       }
     }
     if (dim > 0) cr.rect(0, 0, innerWidth, innerHeight).fill({ color: '#000000', alpha: dim });
