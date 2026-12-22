@@ -8,7 +8,7 @@ import { attachPolt } from './polt';
   const NEU: any = ((window as any).NEU = (window as any).NEU || {});
   function on(_name: string): boolean { return true; }
   /* a bullet has to be seen against its arena: these fights take the grade at part strength. The quiz and the photo desk are half page layers: css grades them whole (#ash) */
-  const FIGHT: Record<string, number> = { scal: 0.52, exo: 0.52, draedon: 0.52, bullet: 0.52, dark: 0.52, quiz: 0, photo: 0 };
+  const FIGHT: Record<string, number> = { scal: 0.56, exo: 0.56, draedon: 0.56, bullet: 0.56, dark: 0.56, quiz: 0, photo: 0 };
 
   /* No 2D fallback for players (ruling R4/C11): if WebGL cannot start, the
      recovery screen (DOM) replaces the game. ?renderer=2d is a capture
@@ -247,7 +247,7 @@ import { attachPolt } from './polt';
       app.canvas.style.cssText = cv.style.cssText;
       const transform = cv.getContext('2d')?.getTransform();
       if (transform) root(name).setFromMatrix(new pixi.Matrix(transform.a, transform.b, transform.c, transform.d, transform.e, transform.f));
-      grade.resources.fu.uniforms.uMood[1] = FIGHT[name] ?? 0.86;
+      grade.resources.fu.uniforms.uMood[1] = FIGHT[name] ?? 0.93;
       if (!lost()) app.render();
     }
     function release(name: string): void {

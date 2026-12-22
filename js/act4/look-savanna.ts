@@ -18,9 +18,9 @@
   var paints = {}, bakes = {};
   var LIT = NEU.engineLook && NEU.engineLook.LIT;
   if (LIT && LIT.savanna) Object.assign(LIT.savanna, {
-    amb: [0.33, 0.26, 0.43], key: [0.60, 0.44, 0.40], dir: [-0.92, 0.36], len: 18, cloud: 0.55, wallH: FACE, cap: 1,
-    expo: 1.46, shade: [0.06, 0.03, 0.12], shadeA: 0.4, hi: [1.02, 0.97, 0.92], sat: 0.94, contrast: 0.22, relief: 0.75,
-    fog: [0.40, 0.30, 0.42], fogA: 0.24, gainL: 2.1, reach: 1.8
+    amb: [0.29, 0.23, 0.39], key: [0.50, 0.38, 0.42], dir: [-0.92, 0.36], len: 18, cloud: 0.62, wallH: FACE, cap: 1,
+    expo: 1.46, shade: [0.05, 0.03, 0.11], shadeA: 0.4, hi: [1.01, 0.97, 0.93], sat: 0.92, contrast: 0.24, relief: 0.78,
+    fog: [0.35, 0.27, 0.42], fogA: 0.27, gainL: 2.15, reach: 1.8
   });
 
   /* ramps run dark to light, violet to warm */
