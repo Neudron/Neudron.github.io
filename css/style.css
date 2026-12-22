@@ -89,7 +89,7 @@ body.is-lit-mode {
   --ink: #FFFFFF;    /* surfaces flip with the page: dark ink under dark text was 1:1 */
   --crypt: #F4F1EA;
   --text: #14141C;
-  --dim:  #6B6678;
+  --dim:  #59546A;   /* 4.5:1 down to the palest dusk tones of the day sky */
   --rule: #D6D0C6;
   --edge: #8A857B;   /* 3.09:1 on the light page */
   /* --lilac at 2.06:1 on this background is unreadable as text.
@@ -119,8 +119,8 @@ html { overflow-x: clip; }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .cue i { animation: none !important; }
-  .el, .lay { transform: none !important; }
-  .rev:not(.el) { opacity: 1 !important; translate: none !important; transition: none !important; }
+  .lay { transform: none !important; }
+  .rev { opacity: 1 !important; translate: none !important; transition: none !important; }
 }
 
 body {
@@ -424,7 +424,7 @@ html { scrollbar-color: #3A3548 #14141C; scrollbar-width: thin; }
 .stars {
   position: fixed; inset: 0;
   display: block;
-  width: 100%; height: 100%;
+  image-rendering: pixelated;    /* stars.js sizes it: art grid x a whole number */
   z-index: 0;
   pointer-events: none;
 }
@@ -474,42 +474,7 @@ main { position: relative; z-index: 2; pointer-events: none; }
 }
 
 /* parallax targets — main.js writes --ty, nothing else moves them */
-.el, .lay { transform: translate3d(0, var(--ty, 0), 0); }
-
-/* ── decorative cut-outs (inline SVG, zero image files) ─────────── */
-.el {
-  position: absolute;
-  color: var(--dim);
-  opacity: .3;
-  pointer-events: none;
-  z-index: 0;
-}
-/* Solid cut-outs, matching the reference site's own vocabulary.
-
-   Its silhouettes (recoverable from its contours data) are chunky
-   filled masses — a lopsided five-point star, a tilted die, a CD, a
-   flower — never thin outline icons. That was the mistake in the
-   previous pass: outline line-art reads as an icon set, not as paper
-   cut-outs scattered on a page.
-
-   These are generated with a low-frequency wobble so no edge is
-   perfectly circular, which is what makes them read as hand-cut.
-   Solid fills carry far more weight than a 1px stroke, so the large
-   masses sit much lower in opacity than the old outlines did.
-
-   `rotate` is the individual property, not `transform` — main.js owns
-   `transform` for the parallax, and the two compose without fighting. */
-.el--moon   { width: clamp(84px, 11vw, 168px);  right: 1%;   top: -16%;    opacity: .16; rotate: -10deg; }
-.el--star-a { width: clamp(26px, 3vw, 48px);    left: 5%;    top: 6%;      opacity: .32; color: var(--accent); }
-.el--star-b { width: 16px;                      right: 24%;  bottom: 2%;   opacity: .26; color: var(--accent); }
-
-.el--flower { width: clamp(62px, 8vw, 128px);   right: 5%;   top: -14%;    opacity: .15; rotate: 12deg; }
-.el--star-c { width: clamp(20px, 2.4vw, 34px);  left: -2%;   top: 16%;     opacity: .28; color: var(--accent); }
-
-.el--die    { width: clamp(66px, 8vw, 124px);   right: -2%;  bottom: -16%; opacity: .14; rotate: -12deg; }
-.el--disc   { width: clamp(80px, 10vw, 150px);  left: -8%;   top: 4%;      opacity: .12; rotate: 6deg; }
-
-.el--star-d { width: clamp(24px, 2.8vw, 44px);  right: 6%;   top: -10%;    opacity: .3;  color: var(--accent); }
+.lay { transform: translate3d(0, var(--ty, 0), 0); }
 
 /* ── hero ───────────────────────────────────────────────────────── */
 .hero .stage { min-height: 46vh; }
@@ -649,16 +614,6 @@ html.is-lite .glass { display: none; }
   transition: opacity .85s ease, translate .85s var(--bounce);
 }
 .rev.is-shown { opacity: 1; translate: 0 0; }
-.el.rev       { opacity: 0; }
-.el.rev.is-shown { opacity: .3; }
-.el--star-a.rev.is-shown { opacity: .32; }
-.el--star-b.rev.is-shown { opacity: .26; }
-.el--star-c.rev.is-shown { opacity: .28; }
-.el--star-d.rev.is-shown { opacity: .3; }
-.el--moon.rev.is-shown   { opacity: .16; }
-.el--flower.rev.is-shown { opacity: .15; }
-.el--die.rev.is-shown    { opacity: .14; }
-.el--disc.rev.is-shown   { opacity: .12; }
 
 /* stagger the work rows in */
 .works li.rev { transition-delay: calc(var(--i, 0) * 70ms); }
@@ -1991,9 +1946,8 @@ html.rm *, html.rm *::before, html.rm *::after {
   animation-iteration-count: 1 !important;
   transition-duration: .001ms !important;
 }
-html.rm .el, html.rm .lay { transform: none !important; }
+html.rm .lay { transform: none !important; }
 html.rm .rev { opacity: 1 !important; translate: none !important; }
-html.rm .el.rev { opacity: .3 !important; }
 html.rm .cue i { animation: none; }
 html.rm .sw__lever { transition: none; }
 html.rm .sw.is-broken .sw__lever, html.rm .sw.is-broken .sw__plate, html.rm .cat.is-on img, html.rm .cat.is-pop img, html.rm .pop.is-pop img { animation: none; transform: none; }
@@ -2157,7 +2111,7 @@ html.rm .sword.is-burst::after { animation: none; display: none; }
   margin: 0; font: 400 16px var(--font); color: var(--dim);
   pointer-events: none;
 }
-body.is-playing .chord-line, body.is-booting .chord-line { display: none; }
+body.is-playing .chord-line, body.is-booting .chord-line, body.is-scrolled .chord-line { display: none; }
 /* the secret star's keyboard twin: invisible until focused */
 .star-secret {
   position: absolute; width: 32px; height: 32px; padding: 0;
@@ -2210,7 +2164,7 @@ kbd { font: 400 16px/1 var(--font); padding: 2px 6px; border: 2px solid var(--ed
 
 /* the settings button: a short word, below the lights toggle and the objectives tab */
 .sett__btn {
-  position: fixed; left: var(--gutter); top: 96px; z-index: 40;
+  position: fixed; right: calc(var(--gutter) + 174px); top: 34px; z-index: 40;   /* in line with the two switches, clear of every heading */
   display: grid; place-items: center; width: 44px; height: 44px; padding: 0;
   color: var(--dim); font: 400 16px/1 var(--font-quest); cursor: pointer;
   background: var(--ink); border: 2px solid var(--edge);
@@ -2288,7 +2242,9 @@ html.rm .errline { animation: none; }
    --card-opacity ...); with no pointer they fall back to a resting
    card with the foil hidden. */
 .gallery { scroll-margin-top: 64px; /* a #gallery jump lands the heading clear of the fixed corner controls */
-  --gal-purple: #8b5cf6; --gal-w: min(420px, 34vw, calc((100vw - 96px) / 2.8)); }
+  --gal-purple: #8b5cf6; --gal-side: .66667;   /* cards are 125 art px wide: whole px at both widths, front and side */
+  --gal-w: max(125px, round(down, min(500px, 34vw, calc((100vw - 96px) / 2.8)), 125px)); }
+@media (min-width: 1496px) { .gallery { --gal-side: .75; } }
 .gal { position: relative; outline-offset: 12px; }
 .gal__track {
   position: relative;
@@ -2304,15 +2260,15 @@ html.rm .errline { animation: none; }
   transition: transform .55s var(--bounce), opacity .4s ease, filter .4s ease;
 }
 .gal__slide[data-pos="0"]  { z-index: 3; }
-.gal__slide[data-pos="-1"] { z-index: 2; transform: translateX(calc(-100% - 32px)) scale(.8); opacity: 1; filter: brightness(.55); cursor: pointer; }
-.gal__slide[data-pos="1"]  { z-index: 2; transform: translateX(calc(100% + 32px))  scale(.8); opacity: 1; filter: brightness(.55); cursor: pointer; }
+.gal__slide[data-pos="-1"] { z-index: 2; transform: translateX(calc(-100% - 32px)) scale(var(--gal-side)); opacity: 1; filter: brightness(.55); cursor: pointer; }
+.gal__slide[data-pos="1"]  { z-index: 2; transform: translateX(calc(100% + 32px))  scale(var(--gal-side)); opacity: 1; filter: brightness(.55); cursor: pointer; }
 .gal__slide[data-pos="l"]  { z-index: 1; transform: translateX(calc(-150% - 32px)) scale(.6); opacity: 0; pointer-events: none; }
 .gal__slide[data-pos="r"]  { z-index: 1; transform: translateX(calc(150% + 32px))  scale(.6); opacity: 0; pointer-events: none; }
 
 /* OPEN on the front card: the photo, as large as the screen allows; any click or Esc closes */
 .gal__zoom { padding: 0; border: 0; background: none; max-width: none; max-height: none; cursor: zoom-out; }
 .gal__zoom::backdrop { background: rgb(8 8 11 / .9); }
-.gal__zoom img { display: block; width: auto; height: 90vh; max-width: 92vw; object-fit: contain; border-radius: 14px; }
+.gal__zoom img { display: block; width: auto; height: 90vh; max-width: 92vw; object-fit: contain; image-rendering: pixelated; outline: 4px solid #F2EDE4; }
 
 /* small OPEN button on the front card only: clicking a card only brings
    it to the front plane; viewing it zoomed is this button's job */
@@ -2323,7 +2279,7 @@ html.rm .errline { animation: none; }
   font: 16px var(--font);
   letter-spacing: 1px;
   color: var(--text); background: var(--page);
-  border: 1px solid var(--edge); border-radius: 999px;
+  border: 2px solid var(--edge);
   cursor: pointer;
 }
 .gal__slide[data-pos="0"] .gal__open { display: inline-block; }
@@ -2339,13 +2295,13 @@ html.rm .errline { animation: none; }
 .holo.is-hot { will-change: transform; transition: transform .12s ease-out; }
 .holo__face {
   position: absolute; inset: 0;
-  border-radius: 14px; overflow: hidden;
+  overflow: hidden;
   isolation: isolate;                       /* blend modes stay inside the card */
   background: var(--ink);
-  box-shadow: 0 18px 40px -14px rgba(0,0,0,.7), 0 0 0 1px rgba(255,255,255,.08);
+  box-shadow: 0 0 0 4px #F2EDE4, 0 0 0 6px #17131F, 10px 12px 0 4px rgba(8,6,14,.55);   /* a printed card on the night: white edge, hard shadow */
 }
 .holo__face img {
-  display: block; width: 100%; height: 100%; object-fit: cover; user-select: none;
+  display: block; width: 100%; height: 100%; object-fit: cover; user-select: none; image-rendering: pixelated;
   /* the picture slides a few px against the card edge: reads as depth */
   transition: transform .9s var(--bounce);
 }
@@ -2384,19 +2340,19 @@ html.rm .errline { animation: none; }
   width: 44px; height: 44px; padding: 0;
   display: grid; place-items: center;
   color: var(--text); background: var(--page);
-  border: 1px solid var(--edge); border-radius: 50%;
+  border: 2px solid var(--edge);
   cursor: pointer;
   transition: border-color .25s ease, color .25s ease, transform .25s var(--bounce);
 }
 .gal__arrow--prev { left: 0; }
 .gal__arrow--next { right: 0; }
-.gal__arrow svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-.gal__arrow:hover { border-color: var(--gal-purple); color: var(--gal-purple); transform: scale(1.08); }
+.gal__arrow svg { width: 20px; height: 28px; fill: currentColor; shape-rendering: crispEdges; }
+.gal__arrow:hover { border-color: var(--gal-purple); color: var(--gal-purple); }
 
 .gal__dots { display: flex; justify-content: center; gap: 16px; }
 .gal__dot {
   position: relative; width: 10px; height: 10px; padding: 0;
-  border: 0; border-radius: 50%; background: var(--edge); cursor: pointer;
+  border: 0; background: var(--edge); cursor: pointer;
   transition: background-color .25s ease, transform .25s var(--bounce);
 }
 .gal__dot::before { content: ""; position: absolute; inset: -9px; }   /* 28px hit area */

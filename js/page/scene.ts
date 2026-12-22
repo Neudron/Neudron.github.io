@@ -135,7 +135,6 @@ function init() {
   let backdropTex = null;
   let backdrop = null;
   let starVersion = -1;
-  const STAR_UPLOAD_MS = 2000;  // piggyback floor: uploads ride a render that is happening anyway
   const STAR_IDLE_MS = 8000;    // settled ceiling: no forced transmission render for twinkle alone
   let starUploadAt = -Infinity;
   let lastHeroT = 1;
@@ -163,6 +162,9 @@ function init() {
     const dist = camera.position.z - BACKDROP_Z;
     const height = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * dist;
     backdrop.scale.set(height * camera.aspect, height, 1);
+    /* the art grid overhangs the viewport by a few px on the right and below */
+    backdropTex.repeat.set(STARS.fit.u, STARS.fit.v); backdropTex.offset.set(0, 1 - STARS.fit.v);
+    backdropTex.dispose(); starVersion = -1;   /* its size changed: the old upload cannot be reused */
   }
 
   /* ── the etch ─────────────────────────────────────────────────────
@@ -333,6 +335,7 @@ function init() {
     glass.color.setRGB(on ? 0.16 : 0.06, on ? 0.16 : 0.06, on ? 0.19 : 0.075);
     markMat.color.setHex(on ? 0x1a1a24 : 0x0a0a10);
     if (STARS && STARS.setLit) STARS.setLit(on);
+    starUploadAt = -Infinity;   /* the other sky shows at once, not at the next idle upload */
     dirty = true;
   };
 
@@ -501,8 +504,9 @@ function init() {
 
     const dt = Math.min(clock.getDelta(), 1 / 30);
 
-    /* The star canvas repaints at 16 Hz. Upload it when a render is happening
-       anyway (pose moving or dirty), else only every STAR_IDLE_MS: a settled
+    /* The star canvas repaints at 10 Hz and with every scroll step. It is
+       427 x 240, so it rides along with any render that happens anyway (pose
+       moving or dirty), else only every STAR_IDLE_MS: a settled
        cube must not force a full transmission render for twinkle alone. A
        skipped change stays pending (starVersion not advanced). */
     const settled = !dragging && squash === 0 && NEU.heroT === lastHeroT &&
@@ -510,7 +514,7 @@ function init() {
     lastHeroT = NEU.heroT;
     if (backdropTex && STARS && STARS.version !== starVersion) {
       const gapMs = performance.now() - starUploadAt;
-      if (gapMs >= STAR_UPLOAD_MS && (!settled || gapMs >= STAR_IDLE_MS)) {
+      if (!settled || gapMs >= STAR_IDLE_MS) {
         starVersion = STARS.version;
         starUploadAt = performance.now();
         backdropTex.needsUpdate = true;

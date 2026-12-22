@@ -26,7 +26,7 @@
    says so in plain words with the steps for that device, and every
    switch here stays usable (Xbox Accessibility Guidelines 117/118).
 
-   Opens on Ctrl + Shift + , and from the gear button top-left.
+   Opens on Ctrl + Shift + , and from the gear button top-right.
    The dialogue box (z-index 96) stays the top layer; this panel
    sits below it at 94.                                              */
 
@@ -1445,7 +1445,7 @@
 
     var keysNote = document.createElement('p');
     keysNote.className = 'sett__note';
-    keysNote.textContent = 'open this any time: settings (top left), or ctrl + shift + comma. ' +
+    keysNote.textContent = 'open this any time: settings (top right), or ctrl + shift + comma. ' +
                            'settings save on this device.';
     if (NEU.glyph) NEU.glyph.put(keysNote, 'gear', keysNote.textContent);
     box.appendChild(keysNote);
@@ -1485,7 +1485,7 @@
 
     document.body.appendChild(panel);
 
-    /* The settings button, top left. */
+    /* The settings button, top right. */
     btn = document.createElement('button');
     btn.id = 'settBtn';
     btn.className = 'sett__btn';

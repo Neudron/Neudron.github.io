@@ -410,14 +410,11 @@
      against the scroll — that opposition is what reads as depth,
      so keep some of each in every section.                        */
   var DEPTH = {
-    'el--moon': 0.15,  'el--star-a': -0.12, 'el--star-b': 0.09,
-    'el--flower': -0.11, 'el--star-c': 0.07,
-    'el--die': -0.12,  'el--disc': 0.13,    'el--star-d': -0.09,
     'lay--tag': 0.05, 'lay--h': -0.045, 'lay--bio': 0.035,
     'lay--works': 0.025, 'lay--links': -0.04, 'lay--colophon': 0.03
   };
 
-  var movers = [].slice.call(document.querySelectorAll('.el, .lay'));
+  var movers = [].slice.call(document.querySelectorAll('.lay'));
   movers.forEach(function (m) {
     var d = 0;
     for (var k in DEPTH) if (m.classList.contains(k)) d = DEPTH[k];
@@ -494,7 +491,7 @@
      failsafe entirely leaves content invisible if the observer
      never fires. This checks only what is actually on screen and
      stops itself once nothing is left hidden.                     */
-  var targets = [].slice.call(document.querySelectorAll('.lay, .el, .works li'));
+  var targets = [].slice.call(document.querySelectorAll('.lay, .works li'));
   var io = null;
 
   function show(el) {

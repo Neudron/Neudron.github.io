@@ -54,8 +54,8 @@
     if (html) b.innerHTML = html;
     return b;
   }
-  var prev = btn('gal__arrow gal__arrow--prev', 'Previous photo', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>');
-  var next = btn('gal__arrow gal__arrow--next', 'Next photo', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>');
+  var prev = btn('gal__arrow gal__arrow--prev', 'Previous photo', '<svg viewBox="0 0 5 7" aria-hidden="true"><path d="M3 0h1v1h-1v1h-1v1h-1v1h1v1h1v1h1v1h-1v-1h-1v-1h-1v-1h-1v-1h1v-1h1v-1h1z"/></svg>');
+  var next = btn('gal__arrow gal__arrow--next', 'Next photo', '<svg viewBox="0 0 5 7" aria-hidden="true"><path d="M1 0h1v1h1v1h1v1h1v1h-1v1h-1v1h-1v1h-1v-1h1v-1h1v-1h1v-1h-1v-1h-1v-1h-1z"/></svg>');
   var dotBox = document.createElement('div');
   dotBox.className = 'gal__dots';
   var dots = slides.map(function (_, i) {
