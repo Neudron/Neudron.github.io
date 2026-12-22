@@ -2377,7 +2377,7 @@
     drawCat: drawCat, drawCatPixi: drawCatPixi,
     playerRows: function (f, p, b) { return playerRows(f, p, b).slice(); }, walkPhase: walkPhase,
     lookFor: lookFor, drawProp: drawProp, drawPropPixi: drawPropPixi, propWidth: propWidth, props: PROPS, living: LIVING,
-    bandOf: bandOf, lampHue: lampHue, drawLight: drawLight, drawLightPixi: drawLightPixi, litOn: litOn, drawLit: drawLit, LIT: LIT, glow: glow, glowPixi: glowPixi,
+    bandOf: bandOf, lampHue: lampHue, drawLight: drawLight, drawLightPixi: drawLightPixi, litOn: litOn, drawLit: drawLit, LIT: LIT, litRow: lit, lin: lin, skyMoon: skyMoonTex, skyNebula: skyNebulaTex, glow: glow, glowPixi: glowPixi,
     weatherReset: weatherReset, weatherFadeTo: weatherFadeTo, weatherStep: weatherStep, weatherDraw: weatherDraw, weatherDrawPixi: weatherDrawPixi,
     get weather() { return { kind: wKind, count: parts.length, flash: flash, alpha: wAlpha }; },
     drawPrompt: drawPrompt, drawPromptPixi: drawPromptPixi, drawIris: drawIris, drawIrisPixi: drawIrisPixi,

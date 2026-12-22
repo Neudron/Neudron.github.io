@@ -834,7 +834,7 @@
     node.visible = true;
     node.alpha = 1;
     node.blendMode = 'normal';
-    node.filters = null;
+    node.filters = null; node.filterArea = null;
     node.mask = null;
     if (node.position && node.position.set) node.position.set(0, 0);
     if (node.scale && node.scale.set) node.scale.set(1, 1);
@@ -1130,11 +1130,14 @@
     if (!root.__neuFrameRoot) root.__neuFrameRoot = true;
     resetPlatPool(root);
     if (!api.backdrop) { var bgG = acquirePlat(root, 'Graphics'); bgG.rect(0, 0, w, h).fill('#0b0a12'); }
+    /* the far view has its own layer: a level's light (P.foreground may put a filter on the world) never falls on the sky */
+    var backCtx = null, vm = new pixi.Matrix(view.scale, 0, 0, view.scale, ox, oy);
+    if (api.backdrop) { var backLayer = acquirePlat(root, 'Container'); backLayer.setFromMatrix(vm); backCtx = createPixiCtx(backLayer); }
     var viewLayer = acquirePlat(root, 'Container');
-    viewLayer.setFromMatrix(new pixi.Matrix(view.scale, 0, 0, view.scale, ox, oy));
+    viewLayer.setFromMatrix(vm);
     var worldCtx = createPixiCtx(viewLayer);
     var shook = !!(J && J.begin && !reduced && J.trauma > 0 && J.begin(worldCtx, view.w, view.h));
-    if (api.backdrop) api.backdrop(worldCtx, cx, cy, L, now, area);
+    if (backCtx) { api.backdrop(backCtx, cx, cy, L, now, area); backCtx.__flush(); }
     if (current.arena && current.cameraMode === 'arena') drawArenaBounds(worldCtx, cx, cy);
     if (L.chunked) drawChunksPixi(worldCtx.__pixi, cx, cy);
     else if (baked) {

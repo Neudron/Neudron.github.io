@@ -4,7 +4,7 @@
    albedo's own slopes, emissive pixels, ground mist, tone curve and split tone. Both work on the world's pixel grid. */
 import { BufferImageSource, Container, Filter, Geometry, GlProgram, Mesh, RenderTexture, Shader, Texture, UniformGroup, type Application } from 'pixi.js';
 
-export const LMAX = 48, CMAX = 8;
+export const LMAX = 64, CMAX = 8;
 
 const MAP_VERT = `#version 300 es
 in vec2 aPosition; void main(){ gl_Position = vec4(aPosition, 0.0, 1.0); }`;
@@ -17,7 +17,7 @@ uniform vec4 uL[${LMAX}];   /* x, y (world px), radius, power */
 uniform vec4 uC[${LMAX}];   /* rgb, y shift of the shadow origin (a sconce in a wall shines from the floor in front) */
 uniform vec4 uP[${CMAX}];   /* foot x, y, half width, height of a figure that casts */
 uniform vec4 uBase;         /* world px of texel 0,0; light count; figure count */
-uniform vec4 uRoom;         /* tiles w, h; wall face height px; wet 0..1 */
+uniform vec4 uRoom;         /* tiles w, h; wall face height px, < 0 = side view; wet 0..1 */
 uniform vec4 uAmb;          /* ambient rgb; share of it a wall top keeps */
 uniform vec4 uKeyC;         /* key rgb; cloud amount */
 uniform vec4 uKeyD;         /* direction to the key (xy); shadow length px; time s */
@@ -44,24 +44,35 @@ float clear(vec2 a, vec2 b){
   return 1.0;
 }
 
+/* side view: stone soaks light up instead of cutting it off, so the first bricks round a lamp still glow */
+float rock(vec2 p){ return texelFetch(uOcc, ivec2(clamp(floor(p / 16.0), vec2(0.0), uRoom.xy - 1.0)), 0).r; }
+float soak(vec2 a, vec2 b){
+  vec2 d = b - a; float len = length(d), n = clamp(ceil(len / 6.0), 1.0, 26.0), k = 0.0; vec2 s = d / n;
+  for (float i = 0.0; i < n; i++) k += rock(a + s * i);
+  return exp(-k * len / n / 13.0);
+}
+
 void main(){
   vec2 px = uBase.xy + floor(gl_FragCoord.xy) + 0.5;
   vec2 t = floor(px / 16.0);
-  float wall = solidT(t), face = 0.0, h = 0.0;
+  bool side = uRoom.z < 0.0;
+  float wall = side ? rock(px) : solidT(t), face = 0.0, h = 0.0;
   vec2 q = px;
-  if (wall > 0.5) {
+  if (!side && wall > 0.5) {
     for (float k = 1.0; k <= 2.0; k++) if (solidT(t + vec2(0, k)) < 0.5) {
       float bot = (t.y + k) * 16.0; h = bot - px.y;
       if (h <= uRoom.z) { face = 1.0; q = vec2(px.x, bot + 2.0); }
       break;
     }
   }
-  float cap = wall * (1.0 - face);
-  vec3 sum = uAmb.rgb * mix(1.0 + 0.7 * pathAt(q), uAmb.w, cap);
+  float cap = side ? 0.0 : wall * (1.0 - face);
+  /* side view: G of the map is the sky's light after a flood fill, B a floor of light under spikes and ledges */
+  vec3 sum = side ? uAmb.rgb * mix(1.0, uAmb.w, wall) + uKeyC.rgb * pathAt(px) + vec3(0.26, 0.25, 0.32) * texelFetch(uOcc, ivec2(clamp(t, vec2(0.0), uRoom.xy - 1.0)), 0).b
+    : uAmb.rgb * mix(1.0 + 0.7 * pathAt(q), uAmb.w, cap);
   vec2 dirSum = vec2(0.0); float wSum = dot(uAmb.rgb, vec3(0.33)) * 1.5;
 
   /* the key: sun or moon, low, from uKeyD; walls throw a shadow uKeyD.z long */
-  if (dot(uKeyC.rgb, vec3(1.0)) > 0.0) {
+  if (!side && dot(uKeyC.rgb, vec3(1.0)) > 0.0) {
     float lit = 1.0;
     if (cap < 0.5) {
       float n = ceil(uKeyD.z / 4.0);
@@ -85,10 +96,10 @@ void main(){
     bool wet = uRoom.w > 0.0 && wall < 0.5 && abs(d.x) < 14.0 && -d.y > 0.0 && -d.y < 90.0;
     if (dist >= r && !wet) continue;
     vec2 o = L.xy + vec2(0.0, uC[i].a), s = vec2(-(o - q).y, (o - q).x); s /= max(1.0, length(s));
-    float vis = (clear(q, o) + clear(q, o + s * 4.0) + clear(q, o - s * 4.0)) / 3.0;
+    float vis = side ? (soak(q, o) + soak(q, o + s * 5.0) + soak(q, o - s * 5.0)) / 3.0 : (clear(q, o) + clear(q, o + s * 4.0) + clear(q, o - s * 4.0)) / 3.0;
     if (cap > 0.5) vis = 0.16;
     if (vis <= 0.0) continue;
-    if (cap < 0.5 && r > 26.0) for (int c = 0; c < ${CMAX}; c++) { if (float(c) >= uBase.w) break;
+    if (!side && cap < 0.5 && r > 26.0) for (int c = 0; c < ${CMAX}; c++) { if (float(c) >= uBase.w) break;
       vec2 f = uP[c].xy, qf = f - q, ql = o - q; float len = length(ql); if (len < 6.0) break;
       vec2 u = ql / len; float al = dot(qf, u);
       if (length(o - f) < 7.0 || (abs(qf.x) <= uP[c].z + 2.0 && qf.y >= -1.0 && qf.y < uP[c].w)) continue;
