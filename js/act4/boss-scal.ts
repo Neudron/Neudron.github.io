@@ -1833,41 +1833,15 @@
   function framePixi(root) {
     var pixi = NEU.gfx.pixi, w = VW, h: any = VH;
     var g = new pixi.Graphics();
-    for (var i = 0; i < 4; i++) {
-      var band = 40 + i * 28;
-      g.rect((AX - band * 1.6) | 0, (AY - band) | 0, (AW + band * 3.2) | 0, (AH + band * 2) | 0)
-       .fill({ color: '#6E0C16', alpha: 0.14 });
-    }
     var PL = PHASE_LOOK[ph];
-    g.rect(AX, AY, AW, AH).fill(PL.field);
-    /* P2-11 arena transforms on the phase look: ph1 brimstone foot-glow,
-       ph2+ sky cracks, ph3 the frame itself becomes her wings. Static
-       stepped geometry (deterministic offsets), so calm motion is safe. */
-    if (ph === 1) {
-      g.rect(AX, AY + AH - 18, AW, 18).fill({ color: PL.hi, alpha: 0.10 });
-      g.rect(AX, AY + AH - 12, AW, 12).fill({ color: PL.hi, alpha: 0.16 });
-      g.rect(AX, AY + AH - 6, AW, 6).fill({ color: PL.hi, alpha: 0.22 });
-    }
-    if (ph >= 2) {
-      for (var ci = 0; ci < 5; ci++) {
-        var cx0 = AX + ((ci * 197 + 53) % (AW - 40)) + 20, cy0 = AY, cdx = (ci % 2 ? -7 : 9);
-        g.moveTo(cx0, cy0).lineTo(cx0 + cdx, cy0 + 26).lineTo(cx0 - cdx, cy0 + 52).lineTo(cx0 + cdx * 2, cy0 + 84);
-      }
-      g.stroke({ color: PL.hi, alpha: 0.5, width: 2 });
-    }
-    if (ph === 3) {
-      var wy0 = AY + AH * 0.32, wy1 = AY + AH * 0.5, wy2 = AY + AH * 0.68;
-      g.poly([AX, wy0, AX + 48, wy1, AX, wy2]).fill({ color: PL.rim, alpha: 0.32 });
-      g.poly([AX + AW, wy0, AX + AW - 48, wy1, AX + AW, wy2]).fill({ color: PL.rim, alpha: 0.32 });
-      g.poly([AX, wy0 + 22, AX + 30, wy1, AX, wy2 - 22]).fill({ color: PL.hi, alpha: 0.28 });
-      g.poly([AX + AW, wy0 + 22, AX + AW - 30, wy1, AX + AW, wy2 - 22]).fill({ color: PL.hi, alpha: 0.28 });
-    }
+    if (!NEU.scalLook) g.rect(AX, AY, AW, AH).fill(PL.field);
+    else NEU.scalLook.draw(root, { x: AX, y: AY, aw: AW, ah: AH, w: w, h: h, ph: ph, t: t, still: rm() });
     for (var e = 0; e < embers.length; e++) {
       var m = embers[e], ex = (m.x * w + Math.sin(m.ph) * 6) | 0, ey = (m.y * h) | 0;
-      g.rect(ex, ey, m.s, m.s).fill({ color: m.s === 3 ? '#FFB050' : '#FF5A2A', alpha: 0.35 + 0.4 * (1 - m.y) });
+      g.rect(ex & ~1, ey & ~1, m.s > 1 ? 4 : 2, 2).fill({ color: m.s === 3 ? PL.hi : PL.rim, alpha: 0.35 + 0.4 * (1 - m.y) });
     }
     var br = rm() ? 0.5 : 0.5 + 0.5 * Math.sin(t * 1.9);
-    dm.arenaRimPixi(g, AX, AY, AW, AH, PL.rim, PL.hi, br);
+    dm.rimRectPixi(g, PL.rim, AX, AY, AW, AH, 2); dm.rimRectPixi(g, PL.hi, AX, AY, AW, AH, 2, 0.35 * br);
     var ob = NEU.scal && NEU.scal.box;
     if (ob) {
       g.rect(ob.x, ob.y, ob.w, ob.h).stroke({ color: '#FF1E12', alpha: 0.45 + 0.4 * Math.sin(t * 9), width: 3 });
@@ -2308,6 +2282,9 @@
       } else {
         var dtTxt = scalTextPixi(stage, line, AX, dialY, COL.bone, 0, 0);
         if (dtTxt.width > AW) dtTxt.scale.x = AW / dtTxt.width;
+        var dtBg = new pixi.Graphics(), dtW = Math.ceil(Math.min(dtTxt.width, AW) / 2) * 2 + 20;
+        dtBg.rect(AX - 10, dialY - 6, dtW, 32).fill(COL.void_); dm.rimRectPixi(dtBg, PHASE_LOOK[ph].hud, AX - 10, dialY - 6, dtW, 32, 2);
+        stage.addChildAt(dtBg, stage.getChildIndex(dtTxt));
       }
     }
 

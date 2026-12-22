@@ -27,6 +27,10 @@ float solidT(vec2 t){
   return texelFetch(uOcc, ivec2(t), 0).r;
 }
 float solidAt(vec2 p){ return solidT(floor(p / 16.0)); }
+/* what the sun meets: nothing stands beyond the edge of the world, and a block's shadow has round, ragged corners */
+float tall(vec2 t){ return t.x < 0.0 || t.y < 0.0 || t.x >= uRoom.x || t.y >= uRoom.y ? 0.0 : texelFetch(uOcc, ivec2(t), 0).r; }
+float tallAt(vec2 p){ vec2 q = p / 16.0 - 0.5, i = floor(q), f = q - i;
+  return mix(mix(tall(i), tall(i + vec2(1, 0)), f.x), mix(tall(i + vec2(0, 1)), tall(i + vec2(1, 1)), f.x), f.y); }
 float pathT(vec2 t){ return texelFetch(uOcc, ivec2(clamp(t, vec2(0.0), uRoom.xy - 1.0)), 0).g; }
 float pathAt(vec2 p){ vec2 q = p / 16.0 - 0.5, i = floor(q), f = smoothstep(0.0, 1.0, fract(q));
   return mix(mix(pathT(i), pathT(i + vec2(1, 0)), f.x), mix(pathT(i + vec2(0, 1)), pathT(i + vec2(1, 1)), f.x), f.y); }
@@ -40,7 +44,7 @@ float bayer(ivec2 p){ int x = p.x & 3, y = p.y & 3;
 float clear(vec2 a, vec2 b){
   vec2 d = b - a; float len = length(d); if (len < 9.0) return 1.0;
   float n = min(28.0, ceil(len / 5.0)); vec2 s = d / n;
-  for (float i = 1.0; i < n; i++) { vec2 q = a + s * i; if (length(b - q) < 9.0) break; if (solidAt(q) > 0.5) return 0.0; }
+  for (float i = 1.0; i < n; i++) { vec2 q = a + s * i; if (length(b - q) < 9.0 || floor(q / 16.0) == floor(b / 16.0)) break; if (solidAt(q) > 0.5) return 0.0; }
   return 1.0;
 }
 
@@ -76,7 +80,8 @@ void main(){
     float lit = 1.0;
     if (cap < 0.5) {
       float n = ceil(uKeyD.z / 4.0);
-      for (float i = 1.0; i <= n; i++) if (solidAt(q + uKeyD.xy * i * 4.0) > 0.5) { lit = 0.0; break; }
+      float rag = 0.5 + (vnoise(q / 5.0) - 0.5) * 0.36;
+      for (float i = 1.0; i <= n; i++) if (tallAt(q + uKeyD.xy * i * 4.0) > rag + 0.14 * i / n) { lit = 0.0; break; }
       if (face > 0.5) lit = max(lit * 0.55, 0.0);
     }
     for (int c = 0; c < ${CMAX}; c++) { if (float(c) >= uBase.w) break;

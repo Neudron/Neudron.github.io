@@ -1141,7 +1141,10 @@
   function barPixi(g, x, y, w, h, r, track, fill) {
     if (w > 0 && h > 0) g.rect(x, y, w, h).fill(track);
     var fw = Math.round(w * Math.max(0, Math.min(1, r)));
-    if (fw > 0 && h > 0) g.rect(x, y, fw, h).fill(fill);
+    if (fw > 0 && h > 0) {
+      g.rect(x, y, fw, h).fill(fill);
+      g.rect(x, y, fw, 2).fill({ color: '#FFFFFF', alpha: 0.4 }); g.rect(x, y + h - 2, fw, 2).fill({ color: '#000000', alpha: 0.3 });
+    }
   }
 
   function tpMeterPixi(root, tp, AX, AY, AH) {
@@ -1150,13 +1153,15 @@
     var x = Math.max(40, (AX - 52) | 0), y = AY | 0, slim = AX < 92;
     if (slim) { w = 6; x = Math.max(6, (AX - 12) | 0); }
     var g = new pixi.Graphics();
-    g.rect(x - 3, y - 3, w + 6, h + 6).fill('#000000');
-    g.rect(x - 2, y - 2, w + 4, 1).rect(x - 2, y + h + 1, w + 4, 1)
-     .rect(x - 2, y - 2, 1, h + 4).rect(x + w + 1, y - 2, 1, h + 4).fill('#FFFFFF');
-    g.rect(x, y, w, h).fill('#3A1A06');
+    /* the boss bar's own frame, stood on end: dark lip, iron, a notch every tenth */
+    g.rect(x - 4, y - 4, w + 8, h + 8).fill('#05050A');
+    g.rect(x - 2, y - 2, w + 4, h + 4).fill('#5A5468');
+    g.rect(x, y, w, h).fill('#1E0E08');
     var fh = Math.round(h * f);
     if (fh > 0) g.rect(x, y + h - fh, w, fh).fill(max ? '#FFD84A' : '#FF8A1E');
     if (fh > 2) g.rect(x, y + h - fh, w, 2).fill(max ? '#FFFFFF' : '#FFC88A');
+    g.rect(x, y, 2, h).fill({ color: '#FFFFFF', alpha: 0.18 }); g.rect(x + w - 4, y, 4, h).fill({ color: '#000000', alpha: 0.28 });
+    if (!slim) for (var ti = 1; ti < 10; ti++) g.rect(x, y + Math.round(h * ti / 10), ti === 5 ? w : 6, 2).fill({ color: '#05050A', alpha: 0.7 });
     root.addChild(g);
     if (!slim) {
       if (NEU.glyph && NEU.glyph.compact() && NEU.glyph.drawPixi) {
