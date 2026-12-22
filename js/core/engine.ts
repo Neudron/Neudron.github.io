@@ -1968,7 +1968,7 @@
   /* Floors that paint every pixel of the room opaque (the look modules'
      room paints). They are drawn right after the baked layer and the
      animated tiles and hide both, so neither is drawn under them. */
-  var OPAQUE_FLOOR = { woodsfloor: 1, castlefloor: 1, scalfloor: 1, cityfloor: 1, prizefloor: 1, homefloor: 1 };
+  var OPAQUE_FLOOR = { woodsfloor: 1, castlefloor: 1, scalfloor: 1, cityfloor: 1, prizefloor: 1, homefloor: 1, wexfloor: 1 };
   function floorHidesLayer(K) {
     if (!K) return false;
     for (var i = 0; i < ents.length; i++) {
@@ -2024,7 +2024,7 @@
     /* the night around the world: sky zones (home) draw it into the background, under the graded art and the light */
     var skyZ = !!(L && L.zone(room.tileset).sky), skyC = skyZ ? NEU.engineLook.acquirePixi(proot, 'Container') : null;
     var jp = PC(), wd = NEU.engineLook.acquirePixi(proot, 'Container');
-    var isWex = /^wex_/.test(room.tileset);
+    var isWex = /^wex_/.test(room.tileset) && !room.wide;
     var wexFrame = isWex ? NEU.engineLook.acquirePixi(wd, 'Graphics') : null;
     /* the art layer takes the zone grade; weather, light and the prompt sit above it in wd, ungraded */
     var art = NEU.engineLook.acquirePixi(wd, 'Container');

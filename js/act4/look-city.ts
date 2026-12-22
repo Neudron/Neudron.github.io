@@ -20,7 +20,6 @@
 
   var LIT = Lk() && Lk().LIT;
   if (LIT && LIT.city) {
-    if (LIT.wex_city === LIT.city) LIT.wex_city = Object.assign({}, LIT.city);   /* those rooms have 28 px walls painted by the engine: they keep its row */
     Object.assign(LIT.city, {
       amb: [0.27, 0.31, 0.50], cap: 0.84, key: [0.16, 0.20, 0.34], len: 14, wallH: 32, wet: 1.3, expo: 1.9, relief: 0.8,
       fog: [0.40, 0.42, 0.58], fogA: 0.10, shade: [0.03, 0.03, 0.10], shadeA: 0.5, gainL: 1.35, reach: 1.7, sat: 1.16, bloom: 1.0
@@ -1605,6 +1604,54 @@
     },
     width: function () { return 0; }
   });
+
+  /* ── the generated streets (look-wex.js): the same houses, dealt out by a seed instead of by hand ─────────────────
+     Every block of '#' is cut into lots from its south edge up; a lot over open ground gets doors and shops, one behind
+     another house only windows. ',' is paving, '.' setts. */
+  function lotsOf(room) {
+    var own = {}, out = [], x, y, n, w, d, k, i, sd = room.seed || 0, roofs = ['slate', 'pan', 'copper', 'scale', 'slate', 'tin', 'pan'], walls = ['brick', 'ochre', 'teal', 'rose', 'tudor', 'stone', 'brick'];
+    function free(x, y) { return x >= 0 && y >= 0 && x < room.w && y < room.h && at(room, x, y) === '#' && !own[x + ',' + y]; }
+    for (y = room.h - 1; y >= 0; y--) for (x = 0; x < room.w; x++) {
+      if (!free(x, y)) continue;
+      n = 0; while (free(x + n, y)) n++;
+      k = hash(x, y, sd + 3); w = n <= 7 ? n : 3 + ((k * 4) | 0); if (n - w < 3) w = n > 8 ? n >> 1 : n;
+      var most = 4 + ((hash(x, y, sd + 4) * 3) | 0), street = y + 1 < room.h && at(room, x, y + 1) !== '#';
+      for (d = 1; d < most; d++) { for (i = 0; i < w && free(x + i, y - d); i++); if (i < w) break; }
+      for (i = 0; i < w; i++) for (var j = 0; j < d; j++) own[(x + i) + ',' + (y - j)] = 1;
+      var up = '', dn = '', o: any = w < 2 ? { v: 1 } : {}, s;
+      for (i = 0; i < w; i++) { up += '.dl.dcls.tkb'.charAt((hash(x + i, y, sd + 5) * 12) | 0); dn += street ? '.WDwV.PwI.DB'.charAt((hash(x + i, y, sd + 6) * 12) | 0) : '.'; }
+      if (street && w > 3 && k > 0.45) { s = (hash(x, y, sd + 7) * 5) | 0; o.shops = [[w > 5 ? 1 : 0, w > 5 ? 5 : w, ['BAKE', 'TAPES', 'KEYS', 'PAWN', ''][s], [RED, BLU, GRN, PNK, BLU][s], s]]; }
+      out.push([x, w, y, y - d + 1, roofs[(hash(x, y, sd + 8) * 7) | 0], walls[(hash(x, y, sd + 9) * 7) | 0], up, dn, o]);
+    }
+    return out.sort(function (a, b) { return a[2] - b[2]; });
+  }
+  function paintStreet(R, g, room, c) {
+    var X1 = room.w * T, Y1 = room.h * T, lots = lotsOf(room), sd = room.seed || 0, x, y, i, h, ch, L, Q;
+    c.puddles = []; c.vents = []; c.smoke = []; c.dryers = []; c.tv = []; c.clock = null;
+    R(0, 0, X1, Y1, TAR[0]);
+    for (i = 0; i < lots.length; i++) {
+      L = lots[i]; house(R, L, c); h = hash(L[0], L[2], sd + 10); x = L[0] * T; y = L[3] * T;
+      if (L[2] - L[3] < 3 || L[1] < 2) continue;
+      if (h < 0.4) stack(R, x + 5 + ((h * 40) | 0), y + 6, 1 + ((h * 7) | 0), c, h < 0.2 ? 1 : 0);
+      if (L[1] > 3) { if (h > 0.6) skylight(R, x + 30, y + 16, 20, 12, h > 0.8 ? 1 : 0); else if (h > 0.25) dormer(R, ROOF[L[4]] || SLA, x + 34, y + 14, 'dlc'.charAt((h * 30 | 0) % 3)); else aerial(R, x + 44, y + 6); }
+      if (L[1] > 4 && h > 0.86) washing(R, x + 14, y + 22, 44);
+    }
+    function where(set) { return function (tx, ty) { return set.indexOf(at(room, tx, ty)) >= 0; }; }
+    blocks(onTiles(R, where(',')), 0, 0, X1, Y1, SLB, [11, 13, 10], 15, 27, 3 + sd % 5);
+    Q = onTiles(R, where('.')); setts(Q, 0, 0, X1, Y1, SET, 9 + sd % 5);
+    Q = onTiles(R, where('.,'));
+    for (y = 0; y < room.h; y++) for (x = 0; x < room.w; x++) {
+      ch = at(room, x, y); if (ch === '#') continue;
+      h = hash(x, y, sd + 11);
+      if (h < 0.1) puddle(Q, (h * 40) | 0, x * T - 6, y * T + 4, c); else if (h > 0.96) manhole(Q, x * T, y * T + 3, c); else if (h > 0.92) grate(Q, x * T + 1, y * T + 8); else if (h > 0.8) crack(Q, x * T + 3, y * T + 3, 7, '#3A3846', x + y); else if (h > 0.7) leaf(Q, x * T + 4, y * T + 9, x + y);
+      if (at(room, x, y - 1) === '#') R(x * T, y * T, T, 2, '#1C1A24');
+      if (at(room, x - 1, y) === '#') R(x * T, y * T, 2, T, '#1C1A24');
+    }
+  }
+  KK.kind('wexcity', { interactive: function () { return false; }, floor: true, draw: function (g, e, d) {
+    var room = roomOf(d); if (!room || !room.grid) return;
+    var c = A.roomPaint(room, paintStreet); animCity(g, A.drawPaint(g, e, d, c), d.S, { now: d.now, api: null, room: room }, c);
+  } });
 
   NEU.lookCity = { props: PROP, light: LIGHT, paint: paintCity };
 })();

@@ -151,11 +151,11 @@
     finale: { floor: STAGE.floor, ambient: STAGE.ambient, night: STAGE.night, weather: null, warm: '#FFE2A0', grade: G('#4F3B68', 0, 0.15, 1, 0),
               ramp: ['#09090E', '#1B1B2B', '#2F2A4B', '#4F3B68', '#755082', '#996897'] },
     /* generated 15x11 district rooms: inherit parent zone look/weather/grade + starry sky void fill */
-    wex_woods:   { floor: 'grass',  ambient: 0.66, night: '#04060C', weather: 'woods',   warm: '#FFE2A0', grade: G0, moon: true, sky: true,
+    wex_woods:   { floor: 'grass',  ambient: 0.66, night: '#04060C', weather: 'woods',   warm: '#FFE2A0', grade: G0,
                    ramp: ['#080A0D', '#142027', '#1E4142', '#2A5C4D', '#3B714F', '#4E8450'] },
-    wex_city:    { floor: 'cobble', ambient: 0.78, night: '#04050C', weather: 'drizzle', warm: '#FFB45E', grade: G0, sky: true,
+    wex_city:    { floor: 'cobble', ambient: 0.78, night: '#04050C', weather: 'drizzle', warm: '#FFB45E', grade: G0,
                    ramp: ['#09090C', '#1B1B24', '#2B2B3C', '#3C4354', '#505E6A', '#64797F'] },
-    wex_savanna: { floor: 'sand',   ambient: 0.64, night: '#24102A', weather: 'heat',    warm: '#FFE2A0', grade: G('#713921', 0.16, 0.12, 0.90, 0), sky: true,
+    wex_savanna: { floor: 'sand',   ambient: 0.64, night: '#24102A', weather: 'heat',    warm: '#FFE2A0', grade: G('#713921', 0.16, 0.12, 0.90, 0),
                    ramp: ['#14060D', '#321018', '#521A18', '#713921', '#8E632C', '#AA9738'] },
     wex_lab:     { floor: 'metal',  ambient: 0.72, night: '#05060C', weather: 'steam',   warm: '#BFD3FF', grade: G0, sky: true,
                    ramp: ['#09090C', '#1A1B23', '#2A313B', '#3B4A52', '#4E6667', '#617B76'] }
@@ -2298,7 +2298,8 @@
   }
   /* art = the container that holds everything the light falls on; o = { zone, from, fade, room, solid, lights, figures, dark, w, h, S, ox, oy, now } */
   function drawLit(art, o) {
-    var cfg = litCfg(o.zone, o.from, o.fade), room = o.room, g = room.grid, W = room.w || (g[0] || '').length, H = room.h || g.length, x, y, i;
+    /* a generated room is lit as the wider land painted round it: everything moves by its margin */
+    var cfg = litCfg(o.zone, o.from, o.fade), room = o.room.wide || o.room, g = room.grid, P = (room.pad || 0) * 16, W = room.w || (g[0] || '').length, H = room.h || g.length, x, y, i;
     if (litOcc.room !== room || litOcc.grid !== g) {
       var data = new Uint8Array(W * H * 4), row, ch;
       for (y = 0; y < H; y++) for (row = g[y] || '', x = 0; x < W; x++) {
@@ -2308,17 +2309,18 @@
       litOcc = { room: room, grid: g, w: W, h: H, data: data, key: data };
     }
     function wall(tx, ty) { return tx < 0 || ty < 0 || tx >= W || ty >= H || litOcc.data[(ty * W + tx) * 4] > 0; }
-    var warm = zone(o.zone).warm, vw = o.w / o.S, vh = o.h / o.S, mx = o.ox / o.S + vw / 2, my = o.oy / o.S + vh / 2, list = [], L;
+    var warm = zone(o.zone).warm, vw = o.w / o.S, vh = o.h / o.S, ox = o.ox + P * o.S, oy = o.oy + P * o.S, mx = ox / o.S + vw / 2, my = oy / o.S + vh / 2, list = [], L, lx, ly;
     for (i = 0; i < o.lights.length; i++) {
-      L = o.lights[i];
-      var r = L.r * cfg.reach, tx = Math.floor(L.x / 16), ty = Math.floor(L.y / 16), s = 0;
-      if (Math.abs(L.x - mx) > vw / 2 + r || Math.abs(L.y - my) > vh / 2 + r) continue;
-      while (s < 48 && wall(tx, Math.floor((L.y + s) / 16))) s += 8;
-      list.push({ x: L.x, y: L.y, r: r, p: (L.a == null ? 1 : L.a) * cfg.gainL, c: lin(L.col, L.player ? '#CFC4E8' : warm), s: s >= 48 ? 0 : s, d: Math.abs(L.x - mx) + Math.abs(L.y - my) });
+      L = o.lights[i]; lx = L.x + P; ly = L.y + P;
+      var r = L.r * cfg.reach, tx = Math.floor(lx / 16), s = 0;
+      if (Math.abs(lx - mx) > vw / 2 + r || Math.abs(ly - my) > vh / 2 + r) continue;
+      while (s < 48 && wall(tx, Math.floor((ly + s) / 16))) s += 8;
+      list.push({ x: lx, y: ly, r: r, p: (L.a == null ? 1 : L.a) * cfg.gainL, c: lin(L.col, L.player ? '#CFC4E8' : warm), s: s >= 48 ? 0 : s, d: Math.abs(lx - mx) + Math.abs(ly - my) });
     }
+    if (P) for (i = 0; i < o.figures.length; i++) { o.figures[i].x += P; o.figures[i].y += P; }
     if (list.length > NEU.gfx.light.LMAX) list.sort(function (a, b) { return a.d - b.d; });
     if (o.dark) { cfg = litCfg(o.zone, null, 1); var dk: any = {}; for (var f in cfg) dk[f] = cfg[f]; dk.amb = [0.035, 0.035, 0.055]; dk.key = [0, 0, 0]; dk.fogA = 0; cfg = dk; }
-    var fl = NEU.gfx.light.paint({ w: o.w, h: o.h, scale: o.S, ox: o.ox, oy: o.oy, time: reduced ? 0 : (o.now / 1000) % 3600, occ: litOcc, lights: list, figures: o.figures, cfg: cfg });
+    var fl = NEU.gfx.light.paint({ w: o.w, h: o.h, scale: o.S, ox: ox, oy: oy, time: reduced ? 0 : (o.now / 1000) % 3600, occ: litOcc, lights: list, figures: o.figures, cfg: cfg });
     if (!litArea) litArea = new NEU.gfx.pixi.Rectangle();
     litArea.x = -32; litArea.y = -32; litArea.width = o.lw + 64; litArea.height = o.lh + 64;
     art.filterArea = litArea; art.filters = [fl];
