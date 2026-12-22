@@ -1563,7 +1563,8 @@
     dashFires = 0; dashLogAt = -1e9; tierLogged = false;
     dbgT('plat');
     live = false; cel = null;
-    if (!keepGfx && !replaying) { clearPixiCaches(true); if (NEU.gfx) NEU.gfx.release('plat'); }
+    /* release first: it draws one last frame, which still uses the tint filters (closing during a hurt flash threw here) */
+    if (!keepGfx && !replaying) { if (NEU.gfx) NEU.gfx.release('plat'); clearPixiCaches(true); }
     if (overlay) overlay.hidden = true;
     if (current && current.onClose) current.onClose();
     if (NEU.activeMinigame === 'plat') NEU.activeMinigame = null;
