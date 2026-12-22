@@ -673,6 +673,13 @@
       [60, 158, 13, 7], [43, 154, 12, 7], [25, 149, 13, 7], [6, 145, 12, 7], [-12, 139, 13, 7], [-30, 134, 12, 7], [103, 157, 13, 7], [122, 153, 12, 7], [141, 155, 13, 7], [160, 151, 12, 7], [178, 144, 13, 7], [197, 137, 12, 7], [214, 129, 13, 7]
     ].forEach(function (s, n) { stone(R, s[0], s[1], s[2], s[3], n); });
 
+    /* faint violet pools under the two lanterns: the lamp shader stops at the room's grid, so out here it is paint */
+    [[-40, 152], [103, 180]].forEach(function (c) {
+      [[34, 13], [23, 9], [12, 5]].forEach(function (e) {
+        for (var dy = -e[1]; dy <= e[1]; dy++) { var hw = Math.round(e[0] * Math.sqrt(1 - dy * dy / (e[1] * e[1] + 1))); R(c[0] - hw, c[1] + dy, hw * 2, 1, 'rgba(184,146,255,0.07)'); }
+      });
+    });
+
     /* left: the kitchen garden, its rows and its keeper */
     for (j = 0; j < 3; j++) {
       y = 92 + j * 17; box(R, -108, y, 62, 13, WOOD, 3); R(-108, y + 13, 62, 2, GRASS[0]); R(-106, y + 2, 58, 8, EARTH[2]); for (i = 0; i < 3; i++) { R(-106, y + 3 + i * 3, 58, 1, EARTH[1]); R(-106, y + 2 + i * 3, 58, 1, EARTH[3]); }
@@ -688,6 +695,9 @@
       { h: '#8A6858', H: '#B08A6C', w: '#C8B090', k: '#3A2A38', r: '#A0485C', s: '#5A486E', S: '#7E6A98', p: '#5A486E', P: '#7E6A98', b: WOOD[3] }, -80, 101);
     /* the line between its post and the house; the washing on it moves */
     for (i = 0; i < 2; i++) { x = [-104, -22][i]; R(x, 66, 3, 26, WOOD[3]); R(x, 66, 1, 26, WOOD[5]); R(x - 3, 67, 9, 2, WOOD[4]); R(x - 1, 92, 6, 2, GRASS[0]); }
+    /* the garden lantern on its post */
+    R(-54, 153, 8, 2, GRASS[0]); R(-51, 126, 2, 28, '#2A2438'); R(-51, 126, 1, 28, '#5E5470'); R(-51, 126, 11, 2, '#453C56'); R(-43, 128, 1, 2, IRON[3]);
+    put(R, ['.kkk.', 'kkkkk', 'kyYyk', 'kYYyk', 'kyyok', 'kkkkk'], { k: '#17131F', y: '#B892FF', Y: '#E8DCC8', o: '#6E5890' }, -45, 130);
     /* a rain barrel and the can */
     R(-30, 124, 17, 2, GRASS[0]); R(-29, 106, 15, 18, WOOD[3]); for (i = 0; i < 15; i += 3) R(-29 + i, 106, 1, 18, WOOD[i ? 2 : 4]); R(-29, 109, 15, 2, IRON[3]); R(-29, 119, 15, 2, IRON[3]); R(-29, 105, 15, 3, WOOD[5]); R(-27, 106, 11, 1, '#5C7CB0');
     put(R, ['...mm.....', '..m..m....', 'M.mMMMm..m', '.MmMMMm.m.', '..mMMmmm..', '...Mmmm...', '...mmmm...'], { m: '#54808C', M: '#8CB4B4' }, -10, 146);

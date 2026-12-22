@@ -362,10 +362,19 @@
     draw: function (g, e, d) {
       var lift = L().reduced ? 0 : Math.round(Math.sin(d.now / 380 + e.x) * 1.5) * d.S;
       if (e.sheet) { var sy = d.sy; d.sy = sy - 3 * d.S + lift; drawSheet(g, e, d); d.sy = sy; return; }
-      var S = d.S, x = d.sx, y = d.sy - 7 * S + lift;
-      g.fillStyle = '#120F18'; g.fillRect(x - 3 * S, y - 3 * S, 6 * S, 6 * S);
-      g.fillStyle = e.colour || '#B892FF'; g.fillRect(x - 2 * S, y - 2 * S, 4 * S, 4 * S);
-      g.fillStyle = '#FFFFFF'; g.fillRect(x - S, y - S, S, S);
+      /* a cut gem over its own contact shadow */
+      var S = d.S, x = d.sx, y = d.sy - 7 * S + lift, col = e.colour || '#B892FF', i, hw;
+      var r = function (c, dx, dy, w, h) { g.fillStyle = c; g.fillRect(x + dx * S, y + dy * S, w * S, h * S); };
+      r('rgba(12,8,20,0.4)', -3, 6 - lift / S, 6, 2);
+      var rows = [1, 2, 3, 4, 4, 3, 2, 1];
+      for (i = 0; i < 8; i++) { hw = rows[i]; r('#1C1028', -hw - 1, i - 4, hw * 2 + 2, 1); }
+      r('#1C1028', -1, -5, 2, 1); r('#1C1028', -1, 4, 2, 1);
+      for (i = 0; i < 8; i++) {
+        hw = rows[i]; r(col, -hw, i - 4, hw * 2, 1);
+        if (i < 4) r('rgba(232,220,200,0.3)', -hw, i - 4, hw, 1); else r('rgba(28,8,56,0.45)', 0, i - 4, hw, 1);
+      }
+      r('#E8DCC8', -2, -2, 1, 2);
+      if (!L().reduced && (d.now + e.x * 370) % 1600 < 200) { r('#E8DCC8', 4, -6, 1, 3); r('#E8DCC8', 3, -5, 3, 1); }
     },
     drawPixi: function (root, e, d) {
       var lift = L().reduced ? 0 : Math.round(Math.sin(d.now / 380 + e.x) * 1.5) * d.S;

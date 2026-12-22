@@ -1,11 +1,14 @@
 /* Pixi loads after discovery; scene painters opt in separately. */
 import { Application, CanvasSource, Color, ColorMatrixFilter, Container, Graphics, Matrix, Rectangle, RenderTexture, Sprite, Text, Texture, TextureStyle, TilingSprite } from 'pixi.js';
+import { makeGrade } from './grade';
 import { attachLight } from './light';
 import { attachPolt } from './polt';
 
 (function () {
   const NEU: any = ((window as any).NEU = (window as any).NEU || {});
   function on(_name: string): boolean { return true; }
+  /* a bullet has to be seen against its arena: these fights take the grade at part strength. The quiz and the photo desk are half page layers: css grades them whole (#ash) */
+  const FIGHT: Record<string, number> = { scal: 0.6, exo: 0.6, draedon: 0.6, bullet: 0.6, dark: 0.6, quiz: 0, photo: 0 };
 
   /* No 2D fallback for players (ruling R4/C11): if WebGL cannot start, the
      recovery screen (DOM) replaces the game. ?renderer=2d is a capture
@@ -98,8 +101,9 @@ import { attachPolt } from './polt';
     app.stage.addChild(top);
     let original: HTMLCanvasElement | null = null;
     const polt = attachPolt(app);
-    const light = attachLight(app);
-    const api = { pixi, renderer: app.renderer, root, top, texture, text, present, snapshot, release, polt, light, mounted: null as string | null };
+    const light = attachLight(app), grade = makeGrade();
+    app.stage.filters = [grade];
+    const api = { pixi, renderer: app.renderer, root, top, texture, text, present, snapshot, release, polt, light, grade, mounted: null as string | null };
 
     function root(name: string): Container {
       let child = roots.get(name);
@@ -202,9 +206,13 @@ import { attachPolt } from './polt';
       sp.style = style;
       return sp;
     }
-    function snapshot(): HTMLCanvasElement {
-      return app.renderer.extract.canvas({ target: app.stage,
-        frame: new pixi.Rectangle(0, 0, app.canvas.width, app.canvas.height) }) as HTMLCanvasElement;
+    /* a snapshot goes back through the stage in a transition, so it is taken before the grade; only a canvas that leaves the stage keeps it */
+    function snapshot(graded = false): HTMLCanvasElement {
+      grade.enabled = graded;
+      try {
+        return app.renderer.extract.canvas({ target: app.stage,
+          frame: new pixi.Rectangle(0, 0, app.canvas.width, app.canvas.height) }) as HTMLCanvasElement;
+      } finally { grade.enabled = true; }
     }
     function swapOut(copy: boolean): void {
       if (!original) return;
@@ -212,7 +220,7 @@ import { attachPolt } from './polt';
         if (copy && !lost()) {
           app.render();
           const ctx = original.getContext('2d');
-          if (ctx) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false; ctx.clearRect(0, 0, original.width, original.height); ctx.drawImage(snapshot(), 0, 0); ctx.restore(); }
+          if (ctx) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false; ctx.clearRect(0, 0, original.width, original.height); ctx.drawImage(snapshot(true), 0, 0); ctx.restore(); }
         }
       } finally {
         app.canvas.replaceWith(original);
@@ -239,6 +247,7 @@ import { attachPolt } from './polt';
       app.canvas.style.cssText = cv.style.cssText;
       const transform = cv.getContext('2d')?.getTransform();
       if (transform) root(name).setFromMatrix(new pixi.Matrix(transform.a, transform.b, transform.c, transform.d, transform.e, transform.f));
+      grade.resources.fu.uniforms.uMood[1] = FIGHT[name] ?? 1;
       if (!lost()) app.render();
     }
     function release(name: string): void {

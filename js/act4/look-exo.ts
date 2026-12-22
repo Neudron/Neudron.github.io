@@ -461,8 +461,8 @@
       P(cx - 18, y + 5, 3, 2, GUN[1]); P(cx + 15, y + 5, 3, 2, GUN[1]); P(cx - 6, y + 4, 12, 3, GUN[0]); P(cx - 5, y + 5, 10, 1, (y / 44 | 0) % 2 ? MAG : CY);
       P(cx - 11, y + 11, 22, 2, '#0F4A66');
     }
-    /* Draedon in his chair: nearer with every step, an arm marking where he faces */
-    y = Math.round(-6 + c * 2 + (reduced() ? 0 : Math.round(Math.sin(t * 1.6) * 1.5)));
+    /* Draedon in his chair: nearer with every step, an arm marking where he faces; he sits under the text box's edge */
+    y = Math.round(56 + c + (reduced() ? 0 : Math.round(Math.sin(t * 1.6) * 1.5)));
     for (j = 0; j < order.length; j++) if (order[j].s > 0.02 && order[j].k - c > 6) step(order[j].k);
     i = face % 3 - 1;
     D(rimmed('chair' + i, chairSprite(i), '#6CD8EA', 0), cx - 36, y);

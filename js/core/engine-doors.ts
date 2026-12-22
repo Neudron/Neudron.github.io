@@ -566,9 +566,9 @@
         for (i = 0; i < 5; i++) { w = 7 + Math.round(i * 0.8); R(m[i > 2 ? 2 : 1], -w, -18 + i * 4 - (i > 3 ? 1 : 0), w * 2, 4); R(open ? mix(m[4], F.lamp, 0.5 - i * 0.1) : m[3], -w, -18 + i * 4 - (i > 3 ? 1 : 0), w * 2, 1); R(m[0], -w, -15 + i * 4 - (i > 3 ? 1 : 0), w * 2, 1); }
         frame(pr, 4, m, K.course); dress(C.z === 'woods' ? 'storm' : C.z, pr, open, false); sill(m, 14); lantern(-16, -26, open); lantern(16, -26, open);
       } else if (o === 'E') {
-        sideCut(C.z, C.to, open, nl, null, 36); R(m[0], -9, -31, 15, 30);
+        sideCut(C.z, C.to, open, nl, null, 36);
+        if (open) { var dim = function (c) { return mix(c, '#08080B', 0.55); }; R(dim(F.sky[1]), -9, -31, 15, 12); R(dim(F.sky[2]), -9, -19, 15, 8); R(dim(F.fl[0]), -9, -11, 15, 10); R(dim(F.sil), -1, -23, 4, 18); R(dim(F.sil), 3, -28, 3, 23); R('#B892FF', -6, -24, 2, 3); D('#E8DCC8', -6, -23); } else R(m[0], -9, -31, 15, 30);
         for (i = 0; i < 5; i++) { R(m[2], -9 + (v === 'up' ? 0 : 0), -28 + i * 5, 3 + i * 3, 5); R(open ? mix(m[4], F.lamp, 0.4 - i * 0.08) : m[3], -9, -28 + i * 5, 3 + i * 3, 1); R(m[1], -7 + i * 3, -27 + i * 5, 1, 4); }
-        if (open) { R(F.sky[2], -9, -34, 6, 6); R(F.lamp, -8, -33, 2, 3); }
       } else if (o === 'B') {
         backCut(C.z, C.to, open, nl, null, 8);
         for (i = 0; i < 5; i++) { R(open ? mix(m[2], F.path[0], i * 0.2) : m[1], -8 + (i >> 1), -17 + i * 4 - (i > 3 ? 1 : 0), 16 - (i >> 1) * 2, 4); R(open ? mix(m[4], F.lamp, i * 0.14) : m[2], -8 + (i >> 1), -17 + i * 4 - (i > 3 ? 1 : 0), 16 - (i >> 1) * 2, 1); }
@@ -592,17 +592,15 @@
       }
       frame(pr, K.j, K.m, K.course); sill(K.m, K.j + 7); dress(C.z, pr, open, true); if (!open) shutF('castle', h);
     }, motes: 1 });
-  style('hatch', 'a trapdoor in the floor: shut, chained and padlocked; open, its lid stands up and a ladder goes down into the light', {
+  style('hatch', 'a trapdoor in the floor: shut, chained and padlocked; open, its lid lies back and a ladder stands out of the light below', {
     draw: function (o, open, nl, C) {
-      var steel = C.z === 'exo', m = KIT[C.z].m, F = FAR[C.to], i, lid = open ? [9, 13, 15][nl] : 0;
+      var steel = C.z === 'exo', m = KIT[C.z].m, F = FAR[C.to], i, r, h = [3, 5, 6][nl], rail = '#8A8098';
       R(m[0], -11, -17, 22, 20); R(m[2], -10, -16, 20, 18); R(m[4], -10, -16, 20, 1); R(m[3], -10, -15, 1, 16); R(m[1], -10, 1, 20, 1); R(OUT, -8, -14, 16, 14);
-      if (open) {
-        R(F.sky[1], -7, -13, 14, 12); R(F.sky[2], -7, -8, 14, 7); R(F.path[0], -5, -5, 10, 4); R(F.lamp, 3, -8, 2, 3); D('#FFF4D0', 3, -7);
-        for (i = -1; i <= 0; i++) R(steel ? '#8CA4B4' : OAK[3], i ? -5 : 0, -14, 1, 12); for (i = -12; i < -2; i += 3) { R(steel ? '#B4C8D0' : '#B08C64', -5, i, 6, 1); }
-      }
-      if (!open) for (i = 0; i < 14; i++) for (var r = 0; r < 12; r++) D(leafPx(steel ? 'slide' : 'oak', i, r + 3, 18), -7 + i, -13 + r);
-      else { R(OUT, -9, -15 - lid, 18, lid + 1); for (i = 0; i < 16; i++) for (r = 0; r < lid - 1; r++) D(steel ? (i % 5 ? '#465A70' : '#2A3C50') : i % 4 === 3 ? OAK[0] : r === 2 || r === lid - 4 ? IRON[2] : OAK[1], -8 + i, -14 - lid + r); R(steel ? '#90A8B8' : OAK[3], -8, -14 - lid, 16, 1); }
-      if (!open) { chain(-8, -12, 7, -3); padlock(-2, -12); }
+      if (!open) { for (i = 0; i < 14; i++) for (r = 0; r < 12; r++) D(leafPx(steel ? 'slide' : 'oak', i, r + 3, 18), -7 + i, -13 + r); chain(-8, -12, 7, -3); padlock(-2, -12); return; }
+      R('#17131F', -7, -9, 14, 3); R('#2A2438', -7, -6, 14, 3); R(mix('#2A2438', '#B892FF', 0.4), -6, -3, 12, 2);     /* light from below */
+      R(OUT, -9, -18 - h, 18, h + 2); R('#2A2438', -8, -17 - h, 16, h); R(steel ? '#6E7488' : '#5E5468', -8, -17 - h, 16, 1); R(IRON[2], -8, -17 - h + (h >> 1), 16, 1);   /* the lid, laid back */
+      for (i = -5; i < 4; i += 8) { R(OUT, i - 1, -22, 4, 21); R(rail, i, -21, 2, 19); D('#E8DCC8', i, -21); }                                 /* the ladder stands proud of the hole */
+      for (i = -18; i < -2; i += 4) { R(rail, -3, i, 6, 1); R(OUT, -3, i + 1, 6, 1); }
     }, floorOnly: 1, motes: 1 });
 
   /* ── the grand ones ─────────────────────────────────────────────── */

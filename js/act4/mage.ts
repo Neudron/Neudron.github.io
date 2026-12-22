@@ -634,51 +634,14 @@
   function geode(P, x, yb) {
     crystal(P, x, yb, 10, 26, -8, BLU); crystal(P, x + 28, yb, 9, 24, 8, BLU); crystal(P, x + 8, yb + 2, 13, 42, -3, BLU); crystal(P, x + 20, yb + 2, 11, 32, 4, BLU); crystal(P, x + 4, yb + 4, 8, 16, -4, BLU);
   }
-  /* dark walnut frame with brass thorn corners, and a deckled parchment: nine-slice art for the two DOM panels */
-  function woodFrame() {
+  /* black speech-box frame, bone line, thorn corners: nine-slice art for the DOM panels */
+  function boneFrame() {
     var P = grid(48, 48), i;
-    P.rect(0, 0, 48, 48, WOOD[0]); P.rect(1, 1, 46, 46, WOOD[4]); P.rect(1, 1, 46, 1, WOOD[6]); P.rect(1, 1, 1, 46, WOOD[5]); P.rect(46, 2, 1, 45, WOOD[2]); P.rect(2, 46, 45, 1, WOOD[2]);
-    P.rect(3, 3, 42, 42, WOOD[3]); P.rect(6, 6, 36, 36, WOOD[1]); P.rect(7, 7, 35, 35, WOOD[5]); P.rect(7, 7, 34, 34, WOOD[1]); P.rect(8, 8, 32, 32, '#1C1018');
+    P.rect(0, 0, 48, 48, '#05030A'); P.rect(3, 3, 42, 42, '#E8E0DC'); P.rect(5, 5, 38, 38, '#05030A'); P.rect(6, 6, 36, 36, '#2A2140'); P.rect(7, 7, 34, 34, '#08060F');
     for (i = 0; i < 4; i++) {
       var fx = i & 1, fy = i > 1;
-      P.rows(['GGGGGGGGg.', 'Ggggggggd.', 'Gggdddd...', 'Ggdkk.....', 'GgdkGg....', 'Ggdkg.....', 'Ggd.......', 'Ggd.......', 'gd........', '..........'].map(function (r, n, all) { return fy ? all[9 - n] : r; }), { G: GOLD[3], g: GOLD[2], d: GOLD[1], k: INK }, fx ? 38 : 0, fy ? 38 : 0, fx);
+      P.rows(['.kkkkkkkk.', 'kBBBBBBBk.', 'kBkkkkBkk.', 'kBkBBBBBk.', 'kBkBkkkkk.', 'kBkBkVk...', 'kBBBkk....', 'kBkBk.....', 'kkkkk.....', '..........'].map(function (r, n, all) { return fy ? all[9 - n] : r; }), { B: '#E8E0DC', V: '#B892FF', k: '#05030A' }, fx ? 38 : 0, fy ? 38 : 0, fx);
     }
-    return P;
-  }
-  function parchFrame() {
-    var P = grid(48, 48), i, n, cut = [1, 1, 0, 0, 0, 1, 2, 2, 1, 1, 0, 1];
-    P.rect(0, 0, 48, 48, '#E6D3AA'); P.rect(9, 9, 30, 30, '#EAD9B2');
-    for (i = 0; i < 48; i++) {
-      n = cut[(i >> 2) % 12];
-      P.rect(i, 0, 1, n + 1, WOOD[0]); P.rect(i, n + 1, 1, 2, '#F8ECCB');
-      n = cut[((i >> 2) + 5) % 12];
-      P.rect(i, 47 - n, 1, n + 1, WOOD[0]); P.rect(i, 45 - n, 1, 2, '#9C7656'); P.rect(i, 43 - n, 1, 2, '#CBAE7E');
-    }
-    for (i = 3; i < 44; i++) {
-      n = cut[((i >> 2) + 3) % 12];
-      P.rect(0, i, n + 1, 1, WOOD[0]); P.rect(n + 1, i, 2, 1, '#F2E2BA');
-      n = cut[((i >> 2) + 8) % 12];
-      P.rect(47 - n, i, n + 1, 1, WOOD[0]); P.rect(45 - n, i, 2, 1, '#9C7656'); P.rect(43 - n, i, 2, 1, '#CBAE7E');
-    }
-    return P;
-  }
-  /* faded house mark in the paper, and the wax seal on its corner */
-  function mark() {
-    var P = grid(76, 76), i, a, c = '#DCC596';
-    P.disc(38, 38, 27, 27, c); P.disc(47, 34, 22, 22, function () { return '#EAD9B2'; });
-    for (i = 0; i < 16; i++) {
-      a = i * Math.PI / 8;
-      P.poly([38 + 31 * Math.cos(a - 0.09), 38 + 31 * Math.sin(a - 0.09), 38 + 38 * Math.cos(a + 0.06), 38 + 38 * Math.sin(a + 0.06), 38 + 31 * Math.cos(a + 0.12), 38 + 31 * Math.sin(a + 0.12)], c);
-    }
-    P.rows(['...c...', '...c...', '...c...', 'ccccccc', '...c...', '...c...', '...c...'], { c: c }, 46, 31);
-    return P;
-  }
-  function seal() {
-    var P = grid(26, 28);
-    P.poly([5, 14, 11, 14, 9, 28, 6, 24, 2, 26], RED[0]); P.poly([14, 14, 20, 14, 23, 26, 19, 23, 15, 27], RED[1]);
-    P.poly(smooth([3, 9, 6, 3, 12, 1, 20, 3, 24, 9, 23, 16, 18, 21, 10, 21, 4, 17]), RED[0]);
-    P.poly(smooth([4, 9, 7, 4, 12, 2, 19, 4, 22, 9, 21, 14, 16, 18, 10, 19, 5, 15]), RED[1]);
-    P.disc(12.5, 10.5, 6, 6, RED[0]); P.disc(12, 10, 5, 5, RED[2]); P.disc(14.5, 9, 4, 4, RED[1]); P.rect(7, 5, 4, 1, RED[2]); P.rect(6, 6, 2, 2, RED[3]);
     return P;
   }
   function url(P) {
@@ -687,27 +650,25 @@
   }
   /* the shop fills the frame: canvas under everything, sign, plaque and the two panels laid on the counter front */
   function skin() {
-    var st = document.createElement('style'), wood = url(woodFrame()), parch = url(parchFrame());
+    var st = document.createElement('style'), bone = url(boneFrame());
     st.textContent =
       '#mage{--px:max(calc(100vw / 640),calc(100vh / 360));background:#0F0A1C;overflow:hidden}' +
       '#mage .mage__art{position:absolute;inset:0;max-height:none;aspect-ratio:auto;margin:0;border:0;background:#0F0A1C}' +
       '#mage .mage__art canvas{object-fit:cover;object-position:50% 100%;background:#0F0A1C}' +
       '#mage .mage__head{position:absolute;left:0;right:0;top:0;z-index:1;padding:0 calc(var(--px) * 10);align-items:flex-start}' +
-      '#mage .mage__name,#mage .mage__sub{box-sizing:border-box;border:calc(var(--px) * 9) solid transparent;border-image:' + wood + ' 9 fill / calc(var(--px) * 9) stretch;image-rendering:pixelated;margin-top:calc(var(--px) * 9)}' +
-      '#mage .mage__name{padding:0 calc(var(--px) * 3);line-height:1}' +
+      '#mage .mage__name,#mage .mage__sub{box-sizing:border-box;border:calc(var(--px) * 9) solid transparent;border-image:' + bone + ' 9 fill / calc(var(--px) * 9) stretch;image-rendering:pixelated;margin-top:calc(var(--px) * 9)}' +
+      '#mage .mage__name{color:#F4EEE8;padding:0 calc(var(--px) * 3);line-height:1}' +
       '#mage .mage__sub{color:#D8C8EC;padding:0 calc(var(--px) * 2)}' +
       '#mage .mage__dock{position:absolute;z-index:1;left:calc(var(--px) * 10);right:calc(var(--px) * 10);bottom:calc(var(--px) * 8);height:calc(var(--px) * 122);padding:0;gap:calc(var(--px) * 8)}' +
-      '#mage .mage__menu,#mage .mage__box{box-sizing:border-box;border:calc(var(--px) * 9) solid transparent;padding:calc(var(--px) * 2) calc(var(--px) * 4);image-rendering:pixelated;scrollbar-color:#8A5A22 #1C1018;scrollbar-width:thin}' +
-      '#mage .mage__menu{border-image:' + wood + ' 9 fill / calc(var(--px) * 9) stretch}' +
-      '#mage .mage__box{border-image:' + parch + ' 9 fill / calc(var(--px) * 9) round;padding:calc(var(--px) * 4) calc(var(--px) * 6)}' +
-      '#mage .mage__say{color:#2A1426;position:relative}' +
-      '#mage .mage__box::before{content:"";position:absolute;right:calc(var(--px) * 34);top:calc(var(--px) * 16);width:calc(var(--px) * 76);height:calc(var(--px) * 76);background:' + url(mark()) + ' 0 0 / 100% 100% no-repeat;image-rendering:pixelated}' +
-      '#mage .mage__box::after{content:"";position:absolute;right:calc(var(--px) * 10);bottom:calc(var(--px) * 2);width:calc(var(--px) * 26);height:calc(var(--px) * 28);background:' + url(seal()) + ' 0 0 / 100% 100% no-repeat;image-rendering:pixelated}' +
-      '#mage .mage__keys{position:relative;margin-right:calc(var(--px) * 20);color:#5A3444;border-top-color:#A88460}' +
-      '#mage .mage__keys kbd{color:#6E1430;border-color:#8E6A52}' +
-      '#mage .mage__gold{position:sticky;bottom:calc(var(--px) * -2);margin-top:8px;padding-bottom:4px;background:#1C1018;border-top-color:#5A3418}' +
+      '#mage .mage__menu,#mage .mage__box{box-sizing:border-box;border:calc(var(--px) * 9) solid transparent;padding:calc(var(--px) * 2) calc(var(--px) * 4);image-rendering:pixelated;scrollbar-color:#75608F #08060F;scrollbar-width:thin}' +
+      '#mage .mage__menu,#mage .mage__box{border-image:' + bone + ' 9 fill / calc(var(--px) * 9) stretch}' +
+      '#mage .mage__box{padding:calc(var(--px) * 4) calc(var(--px) * 6)}' +
+      '#mage .mage__say{color:#F4EEE8;position:relative}' +
+      '#mage .mage__keys{color:#A9A2C4;border-top-color:#3A3056}' +
+      '#mage .mage__keys kbd{color:#E8E0DC;border-color:#75608F}' +
+      '#mage .mage__gold{position:sticky;bottom:calc(var(--px) * -2);margin-top:8px;padding-bottom:4px;background:#08060F;border-top-color:#3A3056}' +
       '#mage .mage__p{margin-left:auto}#mage .mage__row{padding-right:8px}#mage .mage__row .shopkit__fx{flex:1 1 100%}' +
-      '#mage .shopkit__test{background:#2A1A14;border-color:#8A5A22}';
+      '#mage .shopkit__test{background:#08060F;border-color:#75608F}';
     document.head.appendChild(st);
   }
 

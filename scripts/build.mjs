@@ -26,7 +26,7 @@ const GAME = [
   'js/data/items.js', 'js/core/danmaku.js', 'js/core/anim.js', 'js/core/fightbox.js', 'js/core/kit.js',
   'js/data/sheets.js', 'js/core/engine-look.js', 'js/core/engine-doors.js',
   'js/core/world-graph.js', 'js/core/engine-kinds.js', 'js/core/engine-trans.js', 'js/core/engine.js', 'js/core/plat.js',
-  'js/act4/look-dungeon.js', 'js/act4/dungeon.js', 'js/act4/dgn-foes.js', 'js/act4/look-mountain.js',
+  'js/act4/look-dungeon.js', 'js/act4/dungeon.js', 'js/act4/dgn-foes.js', 'js/act4/look-mountain.js', 'js/act4/look-descent.js',
   'js/act4/mountain.js', 'js/act4/rooms-p.js', 'js/game/bullet.js',
   'js/game/dark.js', 'js/act4/act4.js', 'js/act4/look-woods.js',
   'js/act4/look-castle.js', 'js/act4/rooms-a.js', 'js/act4/summon.js',
@@ -203,7 +203,7 @@ async function main() {
   if (!sharedFiles.length) throw new Error('no shared Pixi chunks in esbuild output');
   for (const [label, entry] of [['gfx', gfxEntry], ['page', pageEntry]]) {
     const inputs = Object.keys(pixiBuild.metafile.outputs[entry].inputs);
-    const allowed = label === 'gfx' ? ['js/render/gfx.ts', 'js/render/light.ts', 'js/render/polt.ts'] : ['js/render/page.ts'];
+    const allowed = label === 'gfx' ? ['js/render/gfx.ts', 'js/render/grade.ts', 'js/render/light.ts', 'js/render/polt.ts'] : ['js/render/page.ts'];
     if (!inputs.some((f) => allowed.includes(f)) || inputs.some((f) => !allowed.includes(f) && !f.startsWith('node_modules/')))
       throw new Error(label + ' entry contains unexpected inputs: ' + inputs.join(', '));
   }

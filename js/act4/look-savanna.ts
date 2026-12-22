@@ -18,9 +18,9 @@
   var paints = {}, bakes = {};
   var LIT = NEU.engineLook && NEU.engineLook.LIT;
   if (LIT && LIT.savanna) Object.assign(LIT.savanna, {
-    amb: [0.55, 0.47, 0.86], key: [0.94, 0.64, 0.20], dir: [-0.92, 0.36], len: 18, cloud: 0.25, wallH: FACE, cap: 1,
-    expo: 1.38, shade: [0.16, 0.08, 0.26], shadeA: 0.4, hi: [1.05, 0.97, 0.86], sat: 0.96, contrast: 0.12, relief: 0.6,
-    fog: [0.86, 0.58, 0.48], fogA: 0.12, gainL: 1.8, reach: 1.8
+    amb: [0.27, 0.23, 0.40], key: [0.40, 0.37, 0.62], dir: [-0.92, 0.36], len: 18, cloud: 0.7, wallH: FACE, cap: 1,
+    expo: 1.5, shade: [0.05, 0.03, 0.10], shadeA: 0.4, hi: [1, 0.97, 0.94], sat: 0.9, contrast: 0.25, relief: 0.8,
+    fog: [0.30, 0.25, 0.42], fogA: 0.3, gainL: 2.2, reach: 1.8
   });
 
   /* ramps run dark to light, violet to warm */
@@ -928,13 +928,22 @@
     R(-26, -50, 5, 6, INK); R(-27, -48, 7, 4, INK); R(-24, -52, 2, 3, BONE[1]); R(-22, -51, 1, 1, OCHRE[2]); R(-26, -49, 1, 3, INDIGO[1]);
     put(R, SKULL, bonePal(), 7, -8); R(-9, -1, 18, 1, P[0]);
   }
+  var ASH = ['#17131F', '#2A2438', '#3A3246', '#4A4256', '#5E5468'], ASHW = ['#100C16', '#1E1928', '#2E2838', '#453C50', '#6E6478'];
   function pBrokenSign(R) {
-    var i;
-    post(R, -2, 0, 36, 4, WOOD);
-    for (i = 0; i < 24; i++) { R(-21 + i, -37 + (i >> 3), 1, 10, WOOD[3]); R(-21 + i, -37 + (i >> 3), 1, 1, WOOD[4]); R(-21 + i, -28 + (i >> 3), 1, 1, WOOD[1]); }
-    R(3, -34, 3, 3, WOOD[3]); R(3, -30, 5, 3, WOOD[2]); R(-23, -34, 2, 5, WOOD[3]); R(-25, -32, 2, 2, WOOD[3]);
-    R(-17, -32, 8, 1, BONE[2]); R(-7, -31, 5, 1, BONE[2]); R(-16, -29, 5, 1, BONE[1]); R(-8, -28, 7, 1, BONE[1]); R(-1, -34, 1, 1, BONE[3]);
-    ln(R, 8, -1, 21, -6, WOOD[2], 4); ln(R, 8, -2, 20, -7, WOOD[4], 1);
+    var i, y;
+    R(-8, -2, 16, 3, ASHW[1]); R(-8, -2, 16, 1, ASHW[3]);
+    post(R, -2, 0, 36, 4, ASHW); R(-20, -33, 2, 1, '#8A1020'); R(-19, -32, 1, 2, '#8A1020');
+    /* two planks, one split off short, nailed askew on the post */
+    for (i = 0; i < 26; i++) {
+      y = -38 + (i >> 3);
+      R(-22 + i, y, 1, 6, ASHW[2]); R(-22 + i, y, 1, 1, ASHW[4]); R(-22 + i, y + 5, 1, 1, ASHW[0]);
+      if (i < 19 + (i & 1) * 2) { R(-22 + i, y + 7, 1, 5, ASHW[1]); R(-22 + i, y + 7, 1, 1, ASHW[3]); R(-22 + i, y + 11, 1, 1, ASHW[0]); }
+    }
+    R(-24, -37, 2, 4, ASHW[2]); R(-26, -36, 2, 2, ASHW[2]);                                   /* the arrow's point */
+    R(-18, -36, 4, 2, '#8A8090'); R(-12, -35, 6, 2, '#8A8090'); R(-3, -34, 3, 2, '#6E6478'); R(-17, -29, 7, 2, '#6E6478'); R(-8, -28, 3, 2, '#6E6478');   /* paint, mostly gone */
+    R(-1, -35, 1, 1, INK); R(1, -28, 1, 1, INK);                                               /* nails */
+    ln(R, 8, -1, 21, -6, ASHW[2], 4); ln(R, 8, -2, 20, -7, ASHW[4], 1);
+    tuft(R, -9, 0, 2, 4, ASH); tuft(R, 6, 1, 2, 7, ASH);
   }
   function pRustCar(R) {
     var P = ['#331E2A', '#552F33', '#7C4438', '#A05B40', '#BB7C54'], i;
@@ -948,14 +957,19 @@
   }
   /* a drift of blown sand with a crest the light runs along */
   function pDuneCrest(R) {
-    var x, h, P = [GROUND['.'][0], '#7A5149', '#956B55', '#B08664', '#BFA077'], r;
-    for (x = -40; x < 40; x++) {
-      h = Math.round(24 * Math.pow(Math.max(0, x < 6 ? (x + 40) / 46 : 1 - (x - 6) / 34), x < 6 ? 1.5 : 0.75)); if (h < 1) continue;
-      R(x, -h, 1, h, x < 6 ? P[2] : P[1]); R(x, -h, 1, Math.min(h, 2), P[4]);
-      if (x < 6) { R(x, -Math.round(h * 0.72), 1, Math.max(1, h >> 3), P[3]); R(x, -Math.round(h * 0.4), 1, Math.max(1, h >> 3), P[3]); }
-      else for (r = 5; r < h; r += 6) if ((x + r) % 9 < 6) R(x, -h + r, 1, 1, P[0]);
+    var x, i, h, P = ['#17131F', '#2A2438', '#3A3040', '#4A3E4C', '#5C5058', '#7A6E74'];
+    /* one rounded mound of px columns: lit windward side in two steps, a shaded slip face behind the crest */
+    function mound(cx, rx, hh, crest) {
+      for (x = -rx; x <= rx; x++) {
+        var u = x < crest ? (crest - x) / (crest + rx) : (x - crest) / (rx - crest);
+        h = Math.round(hh * (1 - u * u) * (x < crest ? 1 : 1 - u * 0.35)); if (h < 1) continue;
+        if (x < crest) { R(cx + x, -h, 1, h, P[3]); R(cx + x, -h, 1, Math.min(h, 3), P[4]); R(cx + x, -h, 1, 1, P[5]); if (h > 6) R(cx + x, -(h >> 2), 1, h >> 2, P[2]); }
+        else { R(cx + x, -h, 1, h, P[2]); R(cx + x, -h, 1, Math.max(1, Math.round(h * (1 - u) * 0.7)), P[1]); R(cx + x, -h, 1, 1, P[4]); }
+      }
     }
-    tuft(R, -8, -8, 2, 3, STRAW); tuft(R, 26, 0, 2, 4, STRAW); tuft(R, -30, 0, 2, 6, STRAW); tuft(R, 12, -5, 1, 9, STRAW);
+    mound(-22, 18, 11, 0); mound(8, 32, 22, 4); mound(30, 11, 7, -2);
+    for (i = 0; i < 4; i++) { R(-12 + i * 5 - (i & 1) * 3, -5 - i * 3, 7, 1, P[2]); R(-12 + i * 5 - (i & 1) * 3, -4 - i * 3, 7, 1, P[5]); }   /* wind ripples */
+    tuft(R, -34, 0, 2, 6, ASH); tuft(R, -6, 1, 2, 3, ASH); tuft(R, 30, 0, 2, 4, ASH);
   }
   function pRoofs(R) {
     var i, x, y, w;

@@ -978,21 +978,23 @@
   /* ══ PRIZE NPCS & VENDING MACHINES (NPCART) ══════════════════════ */
   var NPCART: any = STORM ? { pot: STORM.pot } : {};
 
-  /* ── h2 vending machine (32x50, exact olive/teal/sodium contract) ─ */
+  /* ── h2 vending machine (32x50) ─ */
   NPCART.vending = {
     w: 32, h: 50, ax: 16, ay: 48,
     paint: function (R, e?) {
       var off = punches() >= 6;
       var vid = (e && e.v) || '';
-      /* base shadow + olive metal cabinet body */
+      /* base shadow + ash-violet enamel cabinet body */
       R(2, 47, 28, 3, '#090C0C');
-      R(2, 2, 28, 45, '#3A4636');
-      R(2, 2, 28, 2, '#4E5C48');               /* top lip */
-      /* desaturated teal left stile & frame */
-      R(2, 4, 3, 42, '#2A403C');
-      R(2, 4, 1, 42, '#3B5650');
+      R(2, 2, 28, 45, '#2A2438');
+      R(2, 2, 28, 2, '#4A4260');               /* top lip */
+      R(27, 4, 3, 43, '#1E1928'); R(2, 45, 28, 2, '#1E1928');   /* the side turned from the light */
+      R(4, 4, 17, 1, '#7A7088'); R(4, 26, 17, 1, '#453C56'); R(4, 4, 1, 23, '#5E5470'); R(20, 4, 1, 23, '#453C56'); R(2, 30, 3, 2, '#8A1020');   /* tarnished bezel */
+      /* lighter left stile & frame */
+      R(2, 4, 3, 42, '#17131F');
+      R(2, 4, 1, 42, '#3A3248');
       /* top sodium light tube housing */
-      R(5, 0, 22, 3, '#1C221E');
+      R(5, 0, 22, 3, '#17131F');
       R(6, 1, 20, 2, off ? '#1A140C' : '#E0A04A');
       /* glass display window (left side, x=5..19, y=5..25) */
       R(5, 5, 15, 21, '#101818');
@@ -1030,14 +1032,14 @@
       R(6, 14, 13, 1, '#2D3C3A'); R(6, 20, 13, 1, '#2D3C3A');
       /* cracked glass highlight (preserves (9,15)=#D8E8C0) */
       R(8, 14, 2, 1, '#D8E8C0'); R(9, 15, 1, 2, '#D8E8C0'); R(10, 17, 2, 1, '#9CB08E');
-      /* right control panel + keypad + coin slot (note: (22,20) stays olive #3A4636) */
-      R(21, 7, 7, 10, '#242E24');
+      /* right control panel + keypad + coin slot */
+      R(21, 7, 7, 10, '#17131F');
       R(22, 8, 5, 3, off ? '#1A140C' : '#58826E');
       R(22, 12, 2, 1, '#6C7C68'); R(25, 12, 2, 1, '#6C7C68');
       R(22, 14, 2, 1, '#6C7C68'); R(25, 14, 2, 1, '#B85242');
-      R(22, 23, 5, 4, '#242E24'); R(24, 24, 1, 2, '#0D120D');
+      R(22, 23, 5, 4, '#17131F'); R(24, 24, 1, 2, '#0D120D');
       /* dispenser flap chute */
-      R(5, 33, 16, 9, '#18201A'); R(6, 34, 14, 7, '#0D120E'); R(6, 34, 14, 2, '#2B362C');
+      R(5, 33, 16, 9, '#100C16'); R(6, 34, 14, 7, '#0D120E'); R(6, 34, 14, 2, '#332C42');
       /* green-on-black mould bloom at lower-left seam (preserves (2,28)=#4A6B35, (3,28)=#141A10) */
       R(2, 28, 1, 3, '#4A6B35'); R(3, 28, 2, 2, '#141A10'); R(2, 31, 2, 1, '#344E24');
       /* rust streak running down the right edge (preserves (29,12)=#7A3A22) */
@@ -1048,8 +1050,8 @@
       R(11, 22, 2, 2, vid === 'vend_a' ? '#C8343E' : vid === 'vend_b' ? '#92A0AA' : vid === 'vend_c' ? '#DFC6EC' : '#6A5848');
       R(15, 22, 3, 2, vid === 'vend_a' ? '#E0AC38' : vid === 'vend_b' ? '#7E8C96' : vid === 'vend_c' ? '#B896D8' : '#4A6258');
       R(6, 15, 3, 1, '#B8B090'); R(11, 15, 3, 1, '#B8B090'); R(15, 15, 3, 1, '#B8B090');
-      R(22, 28, 5, 1, '#263024'); R(22, 30, 5, 1, '#263024'); R(22, 32, 5, 1, '#263024');
-      R(23, 35, 3, 4, '#18201A'); R(24, 36, 1, 2, '#0D120E');
+      R(22, 28, 5, 1, '#1A1524'); R(22, 30, 5, 1, '#1A1524'); R(22, 32, 5, 1, '#1A1524');
+      R(23, 35, 3, 4, '#100C16'); R(24, 36, 1, 2, '#0D120E');
       /* Unmistakable per-machine storytelling wear & cabinet accents (strictly avoiding all 9 fixes140 contract pixels! item #46) */
       if (vid === 'vend_a') {
         /* Red side stripe x=27..28, y=30..44 + 2 sticker blocks x=4..6, y=36..40 + header plate & kick scuffs */
@@ -1057,14 +1059,14 @@
         R(4, 36, 3, 2, '#FFE068'); R(4, 39, 3, 2, '#5CC8E0');
         R(6, 27, 14, 5, '#5E181E'); R(7, 28, 6, 3, '#C8303C'); R(13, 28, 6, 3, '#E8B23A');
         R(8, 29, 4, 1, '#FFF4C8'); R(14, 29, 4, 1, '#5E181E');
-        R(6, 42, 4, 2, '#1A2218'); R(12, 43, 6, 2, '#182016'); R(15, 42, 3, 1, '#263024');
+        R(6, 42, 4, 2, '#1A2218'); R(12, 43, 6, 2, '#182016'); R(15, 42, 3, 1, '#1A1524');
       } else if (vid === 'vend_b') {
         /* Cyan marquee y=3..4, x=13..28 + 3px dent shade at (24,38) + taped marquee & knuckle dent */
         R(13, 3, 16, 2, '#349AA8'); R(14, 3, 14, 1, '#7CEAF4');
         R(24, 38, 3, 2, '#1E261E'); R(25, 38, 2, 1, '#586652');
         R(6, 27, 14, 5, '#121518'); R(7, 28, 12, 3, '#22282E'); R(6, 29, 14, 1, '#101216');
         R(23, 21, 4, 2, '#222A20'); R(24, 21, 2, 1, '#546450');
-        R(22, 41, 4, 1, '#586654'); R(24, 42, 3, 1, '#263024');
+        R(22, 41, 4, 1, '#586654'); R(24, 42, 3, 1, '#1A1524');
       } else if (vid === 'vend_c') {
         /* 1px light glass crack x=14..20, y=18..26 (misses (9,15)!) + black-and-yellow hazard tape y=33, x=12..26 */
         R(14, 18, 1, 1, '#D8E8D4'); R(15, 19, 1, 1, '#D8E8D4'); R(16, 20, 1, 1, '#B4CCB4');

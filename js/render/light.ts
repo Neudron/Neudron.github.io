@@ -188,6 +188,12 @@ export interface LightFrame {
     fog: number[]; fogA: number; shade: number[]; shadeA: number; hi: number[]; sat: number; bloom: number; haze: number; contrast: number };
 }
 
+/* the game is a night: whatever a zone asks for, the air stays dark and the lamps stay small */
+function night(c: LightFrame['cfg']): LightFrame['cfg'] {
+  if (c.wallH < 0) return { ...c, amb: c.amb.map((v) => v * 1.5), expo: c.expo * 1.15, bloom: c.bloom * 0.45, haze: c.haze * 0.5 };   /* the side views were caves already: their stone has to stay readable */
+  return { ...c, amb: c.amb.map((v) => v * 0.8), key: c.key.map((v) => v * 0.6), fogA: c.fogA * 0.6, bloom: c.bloom * 0.45, haze: c.haze * 0.5 };
+}
+
 export function attachLight(app: Application) {
   let map: RenderTexture | null = null, occ: Texture | null = null, occKey: unknown = null;
   const v4 = (n = 1) => ({ value: new Float32Array(4 * n), type: 'vec4<f32>' as const, ...(n > 1 ? { size: n } : {}) });
@@ -202,7 +208,7 @@ export function attachLight(app: Application) {
 
   /* returns the filter to put on the art container; the map is already painted */
   function paint(f: LightFrame): Filter {
-    const S = f.scale, bx = Math.floor(f.ox / S), by = Math.floor(f.oy / S), mw = Math.ceil(f.w / S) + 2, mh = Math.ceil(f.h / S) + 2, c = f.cfg;
+    const S = f.scale, bx = Math.floor(f.ox / S), by = Math.floor(f.oy / S), mw = Math.ceil(f.w / S) + 2, mh = Math.ceil(f.h / S) + 2, c = night(f.cfg);
     if (!map || map.destroyed) map = RenderTexture.create({ width: mw, height: mh, scaleMode: 'nearest', dynamic: true });
     else if (map.width !== mw || map.height !== mh) map.resize(mw, mh);
     if (occKey !== f.occ.key || !occ || occ.destroyed) {

@@ -1553,7 +1553,7 @@ html.rm .cart, html.rm .cart * { animation: none !important; transition: none !i
 
 
 /* Elevator (js/act4/elevator.js). Under .tbox (96), over the cart. */
-.elv { position: fixed; inset: 0; z-index: 77; background: #14110e; }
+.elv { position: fixed; inset: 0; z-index: 77; background: #08060f; }
 .elv[hidden] { display: none !important; }
 /* the lower shaft (cel-mode.js) sits over the cabin: same rung, later in the DOM */
 .celm { position: fixed; inset: 0; z-index: 77; background: #0b0a12; display: flex; align-items: center; justify-content: center; }
@@ -1564,13 +1564,13 @@ html.rm .cart, html.rm .cart * { animation: none !important; transition: none !i
 .elv__screen {
   position: absolute; left: 50%; top: 32px; transform: translateX(-50%);
   margin: 0; min-width: 288px; padding: 8px 16px; text-align: center;
-  color: #b7ff9a; background: #10160f; border: 4px solid #3a4634;
+  color: #e8e0dc; background: #08060f; border: 4px solid #4a3e66;
   font: 400 16px/1.25 "Pixelify Sans", sans-serif;
 }
 .elv__pad { position: absolute; left: 0; right: 0; bottom: 32px; text-align: center; }
 .elv__pad button {
-  min-width: 64px; min-height: 48px; margin: 0 16px; color: #f4efe4;
-  background: #2a241c; border: 4px solid #8a7a62; cursor: pointer;
+  min-width: 64px; min-height: 48px; margin: 0 16px; color: #f4eee8;
+  background: #08060f; border: 4px solid #e8e0dc; cursor: pointer;
   font: 400 32px/1 "Pixelify Sans", sans-serif;
 }
 html.rm .elv, html.rm .elv * { animation: none !important; transition: none !important; }
@@ -2030,3 +2030,6 @@ html:not(.rm):not(.neu-console-still) .menu.is-console:not(.is-calm) .console-pa
 
 /* first-person door crossing (engine-doors fp): one 160-line pixel buffer, scaled up, never takes input */
 #doorFP { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 91; pointer-events: none; image-rendering: pixelated; display: none; }
+
+/* page layers take the same grade as the stage (js/render/grade.ts) */
+.quiz, .photo, .mage__dock { filter: url(#ash); }

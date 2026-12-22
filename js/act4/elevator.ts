@@ -56,7 +56,7 @@
       pad.appendChild(b0);
       pad.appendChild(bm);
       pad.appendChild(bq);
-      screen.style.cssText = 'color:#fcf5e0;background:#1d132c;border-color:#efcf78 #8a5e2d #6b4524 #d8ac4d;box-shadow:0 0 0 4px #1d1220';
+      screen.style.cssText = 'color:#f4eee8;background:#0e0a1a;border-color:#d8d0d4 #8a7fa6 #5a4e7a #b8b0c4;box-shadow:0 0 0 4px #08060f';
       overlay.appendChild(canvas);
       overlay.appendChild(screen);
       overlay.appendChild(pad);
@@ -753,17 +753,16 @@
     } finally { ctx = old; }
     gfx.present('elevator', canvas);
   }
-  /* the keys sit in the cabin's light: ivory-brass by lamp, dim in the dark, and the called floor burns */
+  /* black keys with a bone edge, dim in the dark; the called floor burns blood red */
   function dressKeys() {
     var ride = phase === 'drop' || phase === 'rise', called = phase === 'cabin' ? '' : phase === 'floor' ? 'elv0' : 'elvQ', look = phase + (ride && light), i, b, on, k;
     if (look === keyLook) return;
     keyLook = look;
     for (i = 0; i < 3; i++) {
       b = document.getElementById(['elv0', 'elvM', 'elvQ'][i]); on = b.id === called;
-      k = on ? ['#3a1608', '#ffd98a', '#fff3c4', '#e8934a', '#c46a34', '#ffcf7a'] : ride && light ? ['#24060c', '#c4574a', '#f08a68', '#7a2a2a', '#4e1a22', '#d8705a'] :
-        ride ? ['#c9c4dc', '#4a4664', '#6f6a8c', '#2f2b46', '#201c34', '#5d5878'] : phase === 'floor' ? ['#1d1220', '#a98a5c', '#cbb07a', '#6a4a30', '#4a3026', '#b89a66'] :
-          ['#2a1a12', '#e2bf6a', '#fbeeb0', '#8a5e2d', '#6b4524', '#efcf78'];
-      b.style.cssText = 'color:' + k[0] + ';background:' + k[1] + ';border-color:' + (on ? k[4] + ' ' + k[5] + ' ' + k[2] + ' ' + k[3] : k[2] + ' ' + k[3] + ' ' + k[4] + ' ' + k[5]) + ';box-shadow:0 0 0 4px #1d1220';
+      k = on ? ['#fff3dc', '#5a1020', '#c8485a', '#7a1c30', '#3a0a16', '#a83048'] : ride && light ? ['#ffb8b0', '#2a0a14', '#7a2434', '#4a1420', '#2a0a14', '#66202e'] :
+        ride ? ['#a9a2c4', '#0c0a16', '#4a4260', '#2f2946', '#201c34', '#3e3756'] : ['#f4eee8', '#0e0a1a', '#d8d0d4', '#8a7fa6', '#5a4e7a', '#b8b0c4'];
+      b.style.cssText = 'color:' + k[0] + ';background:' + k[1] + ';border-color:' + (on ? k[4] + ' ' + k[5] + ' ' + k[2] + ' ' + k[3] : k[2] + ' ' + k[3] + ' ' + k[4] + ' ' + k[5]) + ';box-shadow:0 0 0 4px #08060f';
     }
   }
   function draw() {
