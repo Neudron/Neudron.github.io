@@ -59,8 +59,6 @@
   var elBar  = $('quizBar');
   var elSay  = $('quizSay');
   var elTv   = $('quizTv');
-  var elStage = wrap.querySelector('.quiz__stage') as HTMLElement | null;
-  var elSet  = wrap.querySelector('.quiz__set') as HTMLElement | null;
   var elPod  = wrap.querySelector('.quiz__pod') as HTMLElement | null;
   var elBoard = $('quizBoard');
   var elRound = $('quizRound');
@@ -69,101 +67,424 @@
   var beams  = wrap.querySelectorAll('.quiz__beam');
   function lights(on) { for (var k = 0; k < beams.length; k++) (beams[k] as any).hidden = !on; }
 
-  /* Deep-night stepped backdrop (#05040B → #120D2A) with subtle faint lilac
-     stage halo and sparse 2×2 stars, matching the rest of the game. */
-  var Q_BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-  var Q_BANDS = [
-    { stop: 0.28, col: '#120D2A' },
-    { stop: 0.52, col: '#0C0920' },
-    { stop: 0.72, col: '#080614' },
-    { stop: 0.88, col: '#06050D' },
-    { stop: 1.00, col: '#05040B' }
-  ];
-  var Q_FALLBACK = 'radial-gradient(ellipse 62% 52% at 50% 42%, rgba(184,146,255,0.12) 0%, rgba(18,13,42,0.0) 70%), linear-gradient(180deg, #120D2A 0% 28%, #0C0920 28% 52%, #080614 52% 72%, #06050D 72% 88%, #05040B 88% 100%)';
-  var bgUrl = null;
-  function qHash(x, y, s) {
+  /* ── the studio ─────────────────────────────────────────────────
+     The whole frame on one art-px grid, K screen px to the px. All the
+     coordinates are the set's own 320x160 (the old stage picture); OX, OY
+     is where it hangs in the frame. BASE is baked once per size, tick()
+     lays the few moving things over it. */
+  var V = ['#0B0618', '#150C2C', '#21123F', '#301C5A', '#46297A', '#6540A2', '#8E68CC', '#BFA0EA'];
+  var M = ['#1A0620', '#360B34', '#5C124A', '#8E1C60', '#C42F74', '#EC5C8C', '#FF9CAA'];
+  var Y = ['#4A2430', '#7E4330', '#B8722E', '#E8AC3E', '#FFD668', '#FFF2B8'];
+  var C = ['#0B2242', '#124A6C', '#1C809C', '#3CC0D0', '#94F2EC'];
+  var INK = '#08040F';
+  var K = 3, OX = 53, OY = 0, AW = 427, AH = 240, big = false, base = null, shut = null, live = null, lastStep: any = -1, sets = [], bulbs = [], curtainAt = 0;
+  var pics: any = {}, toneMemo = {}, skins = {};
+  function hash(x, y, s) {
     var h = (x * 374761393 + y * 668265263 + (s || 0) * 2147483647) | 0;
     h = (h ^ (h >>> 13)) * 1274126177 | 0;
     return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
   }
-  function paintNightBackdrop(w, h, withStageHalo, starStep) {
+  /* n whole light steps up (warm) or down (violet) */
+  function tone(c, n) {
+    var k = c + n, v, i, a, m = n < 0 ? [0.72, 0.68, 0.84] : [1.2, 1.12, 1.06], out = '#';
+    if (toneMemo[k]) return toneMemo[k];
+    v = [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
+    for (a = Math.abs(n); a > 0; a--) for (i = 0; i < 3; i++) v[i] = Math.min(255, v[i] * m[i] + (n > 0 ? 4 : 0));
+    for (i = 0; i < 3; i++) out += ('0' + Math.round(v[i]).toString(16)).slice(-2);
+    return (toneMemo[k] = out);
+  }
+  function pad(w, h, ox, oy) {
+    var b = new Array(w * h), R: any = {
+      px: function (x, y, c) { x = Math.round(x) + ox; y = Math.round(y) + oy; if (x >= 0 && y >= 0 && x < w && y < h) b[y * w + x] = c; },
+      box: function (x, y, bw, bh, c) { for (var j = 0; j < bh; j++) for (var i = 0; i < bw; i++) R.px(x + i, y + j, c); },
+      line: function (x0, y0, x1, y1, c, t) {
+        var n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1), i;
+        for (i = 0; i <= n; i++) R.box(Math.round(x0 + (x1 - x0) * i / n), Math.round(y0 + (y1 - y0) * i / n), t || 1, t || 1, c);
+      },
+      oval: function (cx, cy, rx, ry, c) { for (var y = -ry; y <= ry; y++) for (var x = -rx; x <= rx; x++) if (x * x / (rx * rx) + y * y / (ry * ry) <= 1.02) R.px(cx + x, cy + y, c); },
+      rows: function (x, y, a, pal, flip) { for (var j = 0; j < a.length; j++) for (var i = 0; i < a[j].length; i++) { var c = pal[a[j].charAt(flip ? a[j].length - 1 - i : i)]; if (c) R.px(x + i, y + j, c); } },
+      light: function (x, y, bw, bh, fn) {
+        for (var j = y; j < y + bh; j++) for (var i = x; i < x + bw; i++) {
+          var X = i + ox, Q = j + oy, at = Q * w + X, n;
+          if (X < 0 || Q < 0 || X >= w || Q >= h || !b[at]) continue;
+          n = fn(i, j); if (n) b[at] = tone(b[at], n);
+        }
+      },
+      /* a raised plate: ink rim, lit top and left, shaded bottom and right */
+      plate: function (x, y, bw, bh, c, notch) {
+        R.box(x + (notch ? 1 : 0), y, bw - (notch ? 2 : 0), bh, INK); if (notch) R.box(x, y + 1, bw, bh - 2, INK);
+        R.box(x + 1, y + 1, bw - 2, bh - 2, c);
+        R.box(x + 1, y + 1, bw - 2, 1, tone(c, 2)); R.box(x + 1, y + 2, 1, bh - 3, tone(c, 1));
+        R.box(x + 1, y + bh - 2, bw - 2, 1, tone(c, -2)); R.box(x + bw - 2, y + 2, 1, bh - 3, tone(c, -1));
+      },
+      canvas: function () {
+        var c = document.createElement('canvas'), g, im, i, n; c.width = w; c.height = h;
+        g = c.getContext('2d'); im = g.createImageData(w, h);
+        for (i = 0; i < b.length; i++) if (b[i]) { n = parseInt(b[i].slice(1), 16); im.data[i * 4] = n >> 16; im.data[i * 4 + 1] = n >> 8 & 255; im.data[i * 4 + 2] = n & 255; im.data[i * 4 + 3] = 255; }
+        g.putImageData(im, 0, 0);
+        return c;
+      }
+    };
+    return R;
+  }
+  /* the owner's own stage pictures, drawn 1:1 (they are doubled px) */
+  function pic(name) {
+    var p = pics[name], sh = NEU.sheets && NEU.sheets.tvMini;
+    if (!p && sh && typeof Image === 'function') { p = pics[name] = new Image(); p.onload = function () { if (open_) bake(); }; p.src = sh.src.replace('mini.png', name + '.png'); }
+    return p && p.complete && p.naturalWidth ? p : null;
+  }
+
+  /* velvet: u runs across the cloth in folds, 0 = far from the stage light */
+  var FOLD = [1, 2, 3, 4, 4, 3, 2, 1, 1, 2, 3, 5, 4, 3, 2, 2, 1, 2, 4, 5, 4, 3, 2, 1, 1, 3, 4, 3, 2, 1];
+  function velvet(u, y) {
+    var n = FOLD[((Math.floor(u) % 30) + 30) % 30];
+    if (y < 25) n -= 2; else if (y < 34) n -= 1;
+    if (y > 138) n -= 1;
+    return M[Math.max(0, Math.min(5, n))];
+  }
+  function drape(R, flip) {
+    var y, x, e, hem, X;
+    for (y = 9; y < 154; y++) {
+      e = y < 94 ? 28 - Math.round(12 * Math.pow(Math.max(0, y - 30) / 64, 2)) : 16 + Math.round(8 * Math.min(1, (y - 94) / 30));
+      for (x = 0; x < e; x++) {
+        hem = 150 + [0, 1, 2, 2, 1, 0, 0, 1][(x >> 1) % 8];
+        if (y > hem) continue;
+        X = flip ? 319 - x : x;
+        R.px(X, y, y === hem ? M[0] : x === e - 1 ? M[1] : x === e - 2 && y > 25 ? M[5] : velvet((x + (e < 20 ? 3 : 0)) * 28 / e + (y > 94 ? 4 : 0), y));
+      }
+    }
+    for (x = 0; x < 17; x++) { X = flip ? 319 - x : x; y = 91 + Math.round(3 * x / 17); R.px(X, y, Y[4]); R.px(X, y + 1, Y[3]); R.px(X, y + 2, Y[1]); R.px(X, y + 3, M[0]); }
+    X = flip ? 304 : 13; R.box(X, 95, 3, 3, Y[4]); R.box(X, 98, 3, 1, Y[1]); R.box(X, 99, 1, 8, Y[3]); R.box(X + 1, 99, 1, 9, Y[2]); R.box(X + 2, 99, 1, 8, Y[1]);
+  }
+  function header(R) {
+    var x, y, t, q, b;
+    for (x = 0; x < 320; x++) {
+      q = (x % 40 - 19.5) / 20; b = 11 + Math.round(10 * Math.sqrt(Math.max(0, 1 - q * q)));
+      for (y = 10; y <= b; y++) { t = (y - 9) / (b - 8.9); R.px(x, y, y >= b - 1 ? (x + y) % 3 ? Y[3] : Y[1] : M[[1, 2, 4, 3, 2, 4, 5, 3][Math.floor(t * 8)] || 1]); }
+      if (b > 12) R.px(x, b + 1, V[0]);
+    }
+    for (x = 40; x < 320; x += 40) { R.box(x - 2, 9, 4, 4, Y[3]); R.box(x - 2, 9, 4, 1, Y[4]); R.box(x - 2, 12, 4, 1, Y[1]); R.box(x - 1, 13, 1, 7, Y[4]); R.box(x, 13, 1, 8, Y[2]); }
+    R.box(-14, 0, 348, 10, INK); R.box(-13, 0, 346, 1, Y[4]); R.box(-13, 1, 346, 1, Y[2]); R.box(-13, 2, 346, 6, M[1]); R.box(-13, 2, 346, 1, M[0]); R.box(-13, 7, 346, 1, M[2]); R.box(-13, 8, 346, 1, Y[3]); R.box(-13, 9, 346, 1, Y[1]);
+  }
+  function bulbAt(R, x, y) { R.box(x - 1, y, 5, 3, M[0]); R.box(x, y - 1, 3, 5, M[0]); bulbs.push([x, y, bulbs.length]); }
+
+  function crt(R, x, y, w, h, c, kind, horns?) {
+    var i;
+    if (horns) { R.line(x + w / 2 - 1, y - 1, x + w / 2 - 6, y - 9, V[6]); R.line(x + w / 2, y - 1, x + w / 2 + 5, y - 7, V[5]); R.box(x + w / 2 - 7, y - 10, 2, 2, M[5]); R.box(x + w / 2 + 5, y - 9, 2, 2, C[3]); R.box(x + w / 2 - 3, y - 2, 6, 2, INK); }
+    R.plate(x, y, w, h, c, true);
+    R.box(x + 2, y + 2, w - 8, h - 5, INK); R.box(x + 3, y + h - 3, w - 9, 1, tone(c, 1));
+    R.box(x + w - 5, y + 3, 3, 3, INK); R.box(x + w - 5, y + 3, 2, 2, tone(c, 3)); R.box(x + w - 5, y + 7, 3, 2, INK); R.box(x + w - 5, y + 7, 2, 1, Y[3]);
+    for (i = y + 11; i < y + h - 3; i += 2) R.box(x + w - 5, i, 3, 1, tone(c, -3));
+    sets.push({ x: x + 3, y: y + 3, w: w - 10, h: h - 7, k: kind, s: sets.length });
+  }
+  /* what is on: 0 snow, 1 bars, 2 cat, 3 night train, 4 bat and ball, 5 heart, 6 off */
+  var CAT = ['k..k', 'kkkk', 'kokok', 'kkkkk', '.kkk'], HEART = ['.r.r.', 'rrrrr', 'rrrrr', '.rrr.', '..r..'];
+  function onAir(g, s, n) {
+    var w = s.w, h = s.h, i, j, b, f = n >> 2;
+    function r(x, y, bw, bh, c) { x = Math.max(0, x); g.fillStyle = c; g.fillRect(s.x + x, s.y + y, Math.min(bw, w - x), Math.min(bh, h - y)); }
+    function art(a, x, y, pal) { for (var q = 0; q < a.length; q++) for (var z = 0; z < a[q].length; z++) if (pal[a[q][z]]) r(x + z, y + q, 1, 1, pal[a[q][z]]); }
+    g.fillStyle = '#0D0A24';
+    if (s.k === 6) { r(0, 0, w, h, '#0D0A24'); r(1, 1, 3, 1, V[4]); r(1, 2, 1, 2, V[4]); return; }
+    if (s.k === 0) for (j = 0; j < h; j += 2) for (i = 0; i < w; i += 2) { b = hash(i, j, f * 3 + s.s); r(i, j, 2, 2, b < 0.4 ? '#2B2450' : b < 0.7 ? '#544A7E' : b < 0.9 ? '#8C82B4' : '#CFC8E8'); }
+    if (s.k === 1) { b = ['#D8D0E8', Y[3], C[3], '#4FB27C', M[4], '#B03048', '#3A3AA8']; for (i = 0; i < w; i++) { j = b[Math.floor(i * 7 / w)]; r(i, 0, 1, h - 3, j); r(i, h - 3, 1, 3, i * 7 / w % 2 < 1 ? '#1A1440' : V[3]); } r(0, (n >> 1) % (h + 6) - 3, w, 1, '#1A1440'); }
+    if (s.k === 2) { r(0, 0, w, h, '#1C5A78'); r(0, h - 4, w, 4, '#1F3E50'); r(w - 5, 1, 3, 3, Y[4]); i = f % (w + 8) - 6; art(CAT, i, h - 8 - (f & 1), { k: '#140A22', o: Y[4] }); r(i, h - 3 - (f & 1), 1, 2, '#140A22'); r(i + 3, h - 3, 1, 2 - (f & 1), '#140A22'); }
+    if (s.k === 3) { r(0, 0, w, h, '#241352'); r(2, 1, 3, 3, '#F4E6C8'); r(3, 1, 2, 2, '#241352'); for (i = 0; i < w; i++) { j = Math.floor(hash((i + f) >> 2, 3, s.s) * 4) + 2; r(i, h - 2 - j, 1, j, '#120A2C'); } r(0, h - 3, w, 3, '#0D0720'); for (i = (f * 2) % 4 - 2; i < w; i += 4) r(i, h - 3, 2, 1, Y[4]); }
+    if (s.k === 4) { r(0, 0, w, h, '#0E2030'); for (j = 1; j < h; j += 3) r(w >> 1, j, 1, 1, '#2E6070'); i = f % ((w - 6) * 2); i = i > w - 6 ? (w - 6) * 2 - i : i; j = f % ((h - 3) * 2); j = j > h - 3 ? (h - 3) * 2 - j : j; r(i + 2, j, 2, 2, C[4]); r(1, Math.min(h - 4, j), 1, 4, M[5]); r(w - 2, Math.max(0, j - 1), 1, 4, Y[4]); }
+    if (s.k === 5) { r(0, 0, w, h, '#3C0E3E'); r(0, h - 2, w, 2, '#24082A'); art(HEART, (w - 5) >> 1, ((h - 5) >> 1) - (f % 4 === 0 ? 1 : 0), { r: M[5] }); }
+    r(1, 0, 3, 1, '#E8E0F8'); r(0, h - 1, w, 1, '#0D0A24');
+  }
+
+  function spot(R, x, y, c, flip) {
+    R.box(x + 4, y - 14, 1, 14, INK); R.box(x + 3, y - 1, 3, 2, V[4]);
+    R.rows(x, y, ['..kkkkk....', '.kdDDDdk...', 'kdDDDdkkkk.', 'kDDDdkccLLk', '.kDdkccLLWk', '..kkkcLLWWk', '....kcLWWk.', '.....kkkk..'], { k: INK, d: V[3], D: V[5], c: tone(c, -1), L: c, W: '#FFF8E0' }, flip);
+  }
+  /* a hard two-step beam from a lamp to a pool on the floor */
+  function beam(R, x0, y0, x1, y1, w1) {
+    R.light(26, y0, 268, y1 - y0, function (x, y) {
+      var t = (y - y0) / (y1 - y0), d = Math.abs(x - (x0 + (x1 - x0) * t)), w = 3 + (w1 - 3) * t;
+      return d < w * 0.55 ? 2 : d < w ? 1 : 0;
+    });
+  }
+
+  function wings(R, side) {
+    /* side -1 left, 1 right; s(x) counts outward from the arch */
+    var x, y, c, n, W = OX - 13, top = -OY;
+    function X(a, w?) { return side < 0 ? -14 - a - ((w || 1) - 1) : 333 + a; }
+    for (y = top; y < 126; y++) for (x = 0; x <= W; x++) {
+      n = Math.floor((y + 40) / 6); c = (y + 40) % 6; var u = x + (n % 2 ? 6 : 0) + 24, v = u % 12, id = Math.floor(u / 12);
+      var lit = (x < 7 ? 1 : 0) + (y > 20 && y < 112 ? 1 : 0);
+      R.px(X(x), y, c === 0 || v === 0 ? V[0] : tone(V[lit], c === 1 && hash(id, n, 5) > 0.3 ? 1 : hash(id, n, 9) > 0.82 ? -1 : 0));
+    }
+    for (y = 126; y < 162; y++) for (x = 0; x <= W; x++) {
+      n = y < 130 ? 0 : y < 137 ? 1 : y < 148 ? 2 : 3; c = [126, 130, 137, 148][n];
+      R.px(X(x), y, y === c ? V[0] : y === c + 1 ? V[3] : (x + n * 17) % 34 === 0 ? V[0] : V[x < 10 ? 2 : 1]);
+    }
+    R.box(X(0, W + 1), 121, W + 1, 5, V[1]); R.box(X(0, W + 1), 121, W + 1, 1, V[4]);
+    /* lighting bar over the wing: two rails and a lattice */
+    for (x = 0; x <= W; x++) { n = x % 12; for (y = 2; y < 9; y++) if (n === y - 2 || n === 12 - y + 2) R.px(X(x), y, V[3]); R.px(X(x), 1, V[5]); R.px(X(x), 2, V[2]); R.px(X(x), 9, V[4]); R.px(X(x), 10, INK); }
+    for (y = top; y < 1; y++) { R.px(X(8), y, V[3]); R.px(X(W - 6), y, V[3]); }
+    var sp = [M[4], C[3], Y[4]];
+    for (n = 0; n * 26 + 14 < W; n++) spot(R, X(5 + n * 26, 11), 13, sp[(n + (side > 0 ? 1 : 0)) % 3], side < 0);
+    if (W > 62) { crt(R, X(W - 27, 26), 104, 26, 22, ['#5A3A5E', '#2C4C6C'][side < 0 ? 0 : 1], side < 0 ? 3 : 0); crt(R, X(W - 25, 22), 86, 22, 18, ['#2C4C6C', '#6A3448'][side < 0 ? 0 : 1], side < 0 ? 5 : 1, true); }
+  }
+  /* the score ladder: a lamp board on a stand; the text is the live .quiz__board */
+  function ladder(R) {
+    var l = LAD, x = l.x - 3, w = l.w + 6, y = l.y - 7, h = l.h + 11, i;
+    R.box(x + 5, y + h, 3, 132 - y - h, INK); R.box(x + 6, y + h, 1, 132 - y - h, V[5]); R.box(x + w - 8, y + h, 3, 132 - y - h, INK); R.box(x + w - 7, y + h, 1, 132 - y - h, V[4]);
+    R.box(x + 1, 131, w - 2, 4, INK); R.box(x + 2, 132, w - 4, 1, V[5]); R.box(x + 2, 133, w - 4, 1, V[3]);
+    R.light(x + 3, y + 3, w + 1, h + 1, function () { return -2; });
+    R.plate(x, y, w, h, M[3], true); R.box(x + 2, y + 6, w - 4, h - 9, INK); R.box(x + 3, y + 7, w - 6, h - 11, '#120A24');
+    for (i = x + 3; i + 3 < x + w; i += 6) bulbAt(R, i, y + 2);
+  }
+  function applauseSign(R) {
+    var x = SIGN.x, y = SIGN.y;
+    R.box(x + 5, 10, 1, y - 10, INK); R.box(x + 32, 10, 1, y - 10, INK);
+    R.light(x + 2, y + 3, 38, 14, function () { return -2; });
+    R.plate(x, y, 38, 13, V[4], true); R.box(x + 2, y + 2, 34, 9, INK);
+  }
+  function camera(R, x) {
+    var y = 78, i;
+    /* pedestal */
+    R.box(x + 14, y + 20, 8, 34, INK); R.box(x + 15, y + 20, 2, 34, V[6]); R.box(x + 17, y + 20, 3, 34, V[4]); R.box(x + 20, y + 20, 1, 34, V[2]);
+    R.box(x + 12, y + 33, 12, 5, INK); R.box(x + 13, y + 34, 10, 1, V[6]); R.box(x + 13, y + 35, 10, 2, V[3]);
+    R.plate(x + 3, y + 53, 30, 7, V[3], true); R.box(x + 5, y + 60, 6, 4, INK); R.box(x + 6, y + 61, 2, 1, V[5]); R.box(x + 25, y + 60, 6, 4, INK); R.box(x + 26, y + 61, 2, 1, V[5]);
+    /* cable */
+    R.line(x + 31, y + 14, x + 35, y + 30, INK, 2); R.line(x + 35, y + 30, x + 34, y + 58, INK, 2); R.line(x + 34, y + 58, x + 40, y + 63, INK, 2);
+    /* hood, lens, body, finder */
+    R.rows(x - 5, y + 1, ['kkk.........', 'kDDkkk......', 'kDGGDDkkkkkk', 'kDgGGDdDDDdk', 'kDgbGGdDDDdk', 'kDgbcGdDDDdk', 'kDgbcGdDDDdk', 'kDggbGddddDk', 'kDgggGdkkkkk', 'kDggGGdk....', 'kDDGkkkk....', 'kkkk........'], { k: INK, D: V[5], d: V[3], G: V[2], g: '#0E0A24', b: C[1], c: C[3] });
+    R.plate(x + 6, y - 1, 27, 19, V[4], true); R.box(x + 9, y + 3, 14, 5, V[2]); R.box(x + 9, y + 3, 14, 1, INK); R.box(x + 10, y + 5, 4, 1, M[5]); R.box(x + 15, y + 5, 6, 1, V[6]);
+    for (i = 0; i < 4; i++) R.box(x + 9 + i * 3, y + 11, 2, 4, V[1]); R.box(x + 23, y + 11, 6, 4, INK); R.box(x + 24, y + 12, 4, 2, Y[3]);
+    R.plate(x + 18, y - 9, 13, 9, V[3], true); R.box(x + 28, y - 7, 5, 5, INK); R.box(x + 29, y - 6, 3, 3, C[2]);
+    R.box(x + 9, y - 4, 4, 3, INK);
+    R.line(x + 30, y + 18, x + 39, y + 24, INK, 3); R.line(x + 31, y + 18, x + 39, y + 23, V[6]);
+  }
+
+  var LAD: any = { x: 0, y: 0, w: 0, h: 0 }, SIGN: any = { x: 0, y: 0 };
+  function paintSet() {
+    var R = pad(AW, AH, OX, OY), x, y, i, s, u, z, l, a, c, d, e, im = pic('stage-bg'), g, cv2, data, side;
+    sets = []; bulbs = [];
+    R.box(-OX, -OY, AW, AH, INK);
+    /* flats behind the sets, lit by the big screen */
+    for (y = 9; y < 122; y++) for (x = 14; x < 306; x++) {
+      a = 52 + (y - 14) * 0.29; d = Math.max(a - x, x - (319 - a));
+      c = d < 7 ? 4 : d < 15 ? 3 : 2; z = (x + 6) % 14;
+      R.px(x, y, z === 0 ? V[0] : z === 1 ? V[c + 1] : z === 13 ? V[c - 1] : V[c]);
+    }
+    R.box(14, 118, 292, 1, V[5]); R.box(14, 119, 292, 3, V[1]);
+    /* chequer floor under the spots, the blue screen in its far tiles */
+    for (y = 122; y < 154; y++) for (x = 0; x < 320; x++) {
+      s = y - 76; u = Math.floor((x - 160) / s * 77 / 21 + 40); z = Math.floor(77 / s * 6.2);
+      e = y > 122 && Math.floor(77 / (s - 1) * 6.2) !== z;
+      l = Math.max(pool(x, y, 233, 147, 66, 10), pool(x, y, 93, 146, 40, 8));
+      a = (u + z) % 2 === 0;
+      c = a ? ['#54326F', '#9A649A', '#F2CFC0'][l] : ['#1C0F38', '#3C1B56', '#742F6C'][l];
+      if (l === 0 && y < 128 && x > 84 && x < 236) c = a ? '#4A46A8' : '#1D1C66';
+      R.px(x, y, e ? tone(c, 1) : c);
+    }
+    R.box(14, 122, 292, 1, V[0]);
+    /* sets piled up either side of the big one */
+    crt(R, 29, 100, 26, 22, '#6A3448', 1); crt(R, 56, 102, 23, 20, '#4C4878', 0);
+    crt(R, 27, 79, 24, 21, '#2C4C6C', 2); crt(R, 52, 83, 21, 19, '#6E4A3A', 5);
+    crt(R, 31, 60, 22, 19, '#4C4878', 4); crt(R, 30, 43, 19, 17, '#6A3448', 3, true);
+    crt(R, 264, 100, 26, 22, '#2C4C6C', 3); crt(R, 241, 102, 23, 20, '#6E4A3A', 4);
+    crt(R, 268, 79, 24, 21, '#6A3448', 0); crt(R, 247, 83, 21, 19, '#4C4878', 1);
+    crt(R, 267, 60, 22, 19, '#6E4A3A', 5); crt(R, 271, 43, 19, 17, '#2C4C6C', 6, true);
+    /* the TV TIME screen is the owner's picture, cut out along its gold frame */
+    if (im) {
+      cv2 = document.createElement('canvas'); cv2.width = 320; cv2.height = 160; g = cv2.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(im, 0, 0, 320, 160);
+      data = g.getImageData(0, 0, 320, 160).data;
+      var gold = function (X, q) { var o = (q * 320 + X) * 4; return data[o] > 240 && data[o + 1] > 150 && data[o + 1] < 215 && data[o + 2] < 110; };
+      for (y = 14; y < 121; y++) {
+        a = 40; z = 279; while (a < 160 && !gold(a, y)) a++; while (z > 160 && !gold(z, y)) z--;
+        if (a >= 160) continue;
+        for (x = a; x <= z; x++) { i = (y * 320 + x) * 4; R.px(x, y, '#' + ('00000' + (data[i] << 16 | data[i + 1] << 8 | data[i + 2]).toString(16)).slice(-6)); }
+        R.px(a - 1, y, INK); R.px(z + 1, y, INK);
+      }
+    } else for (y = 14; y < 121; y++) { a = Math.round(52 + (y - 14) * 0.29); R.box(a, y, 320 - a * 2, 1, y < 22 || y > 114 ? Y[3] : '#12126A'); }
+    R.box(82, 121, 156, 2, INK);
+    beam(R, 262, 26, 93, 146, 40); beam(R, 58, 26, 233, 147, 62);
+    header(R);
+    drape(R, false); drape(R, true);
+    /* contact shadows: the podium and the host */
+    R.light(74, 145, 40, 5, function (X, q) { return Math.abs(X - 93) < 20 - Math.abs(q - 147) * 2 ? -2 : 0; });
+    R.light(192, 146, 84, 6, function (X, q) { return Math.abs(X - 233) < 36 - Math.abs(q - 149) * 5 ? -2 : 0; });
+    /* two curved steps down to the pit */
+    for (x = 0; x < 320; x++) {
+      u = (x - 159.5) / 160; a = 154 - Math.round(5 * u * u);
+      for (y = a; y < 162; y++) R.px(x, y, y === a ? Y[4] : y === a + 1 ? Y[2] : y === a + 5 ? M[5] : y === a + 6 ? M[4] : M[Math.abs(u) < 0.35 ? 3 : Math.abs(u) < 0.75 ? 2 : 1]);
+    }
+    for (x = 10; x < 310; x += 12) { u = (x - 158.5) / 160; y = 156 - Math.round(5 * u * u); R.box(x, y, 3, 2, M[0]); bulbs.push([x, y, bulbs.length, 1]); }
+    spot(R, 45, 25, M[5], false); spot(R, 63, 25, Y[4], false); spot(R, 264, 25, C[3], true); spot(R, 246, 25, Y[4], true);
+    wings(R, -1); wings(R, 1);
+    /* the arch: two posts of bulbs */
+    for (side = 0; side < 2; side++) {
+      x = side ? 320 : -13;
+      R.box(x - 1, 10, 15, 152, INK); R.box(x, 10, 13, 152, V[4]); R.box(x, 10, 1, 152, Y[3]); R.box(x + 12, 10, 1, 152, Y[1]); R.box(x + 1, 10, 1, 152, V[6]); R.box(x + 2, 10, 1, 152, V[5]); R.box(x + 11, 10, 1, 152, V[2]);
+      R.box(x + 4, 12, 5, 136, M[1]); R.box(x + 4, 12, 1, 136, M[0]); R.box(x + 8, 12, 1, 136, M[2]);
+      for (y = 15; y < 146; y += 9) bulbAt(R, x + 5, y);
+      R.plate(x - 2, 149, 17, 14, M[3], true); R.box(x, 153, 13, 1, Y[3]); R.box(x, 154, 13, 1, Y[1]);
+    }
+    for (x = -10; x < 332; x += 9) bulbAt(R, x, 3);
+    if (OY) { for (x = -13; x < 333; x++) { R.px(x, -1, V[3]); if (x % 40 === 0) R.box(x, -OY, 2, OY, V[3]); } }
+    ladder(R); applauseSign(R); camera(R, 336 + Math.max(0, (OX - 13 - 44) >> 2));
+    return R.canvas();
+  }
+  function pool(x, y, cx0, cy0, rx, ry) { var a = (x - cx0) / rx, b = (y - cy0) / ry, d = a * a + b * b; return d < 0.5 ? 2 : d < 1 ? 1 : 0; }
+  function paintShut() {
+    var R = pad(320, 160, 0, 0), x, y, hem;
+    for (x = 0; x < 320; x++) { hem = 150 + [0, 1, 2, 2, 1, 0, 0, 1][(x >> 1) % 8]; for (y = 9; y <= hem; y++) R.px(x, y, y === hem ? M[0] : y > hem - 4 ? Y[y > hem - 2 ? 1 : 3] : velvet((x < 160 ? x : 319 - x) * 0.8, y)); }
+    R.box(159, 10, 1, 140, M[0]); R.box(160, 10, 1, 140, M[1]);
+    return R.canvas();
+  }
+
+  /* YOU, behind the podium. The walk hero, closer up. */
+  var HPAL = { k: '#1B1426', h: '#2F2542', H: '#4C3B69', j: '#7560A0', J: '#9A84C4', s: '#F3E2D4', S: '#D2AFAC', e: '#1B1426', o: '#FFFFFF', p: '#E59AA4', m: '#A65468', c: '#6C57AC', C: '#9680DA', d: '#493A80', D: '#332860', w: '#EDE2F4', W: '#B7A2D2', y: '#FFD34E' };
+  var HAIR = ['.............kk.............', '...........kkHjk............', '........kkkkhHHkkkk.........', '......kkhhhHHHHhhhhkk.......', '....kkhhHHHHHHHHhhhhhkk.....', '...khhHHjjjHHHHHHhhhhhhk....', '..khhHjjJJjjHHHHhhhhhhhhk...', '..khHHjJJjjHHHHhhhhHhhhhk...', '.khhHjjjjHHHHhhhhhhHHhhhhk..', '.khHHjjHHHHhhhhhhhhhHHhhhk..', '.khHHjHHHhhhhhhhhhhhhHhhhk..', 'khhHHHHHhhhhhhhhhhhhhhhhhhk.', 'khHHHHhhhsshhhhhhsshhhhhhhk.', 'khHHhhhhssshhhhhsssshhhhhhk.', 'khhHhhhsssSshhhSsssssShhhhk.', 'khhhhhSssssSSSSsssssssshhhk.'];
+  var FACE = ['khhhhSseeessssssseeesShhhhk.', 'khhhhsseoessssssseoesshhhhk.', 'khhhhsseeessssssseeesshhhhk.', '.khhhsseeessssssseeesshhhk..', '.khhhpppssssssssssspppHhhk..', '..khhsppssssmmmssssppshhk...', '...kkSssssssssssssssSkk.....'];
+  var BODY = ['.....kkSSsssssssssSkk.......', '....kwwwwwwwwwwwwwwwwk......', '...kwwwwwwWWwWWWwwwwwwk.....', '..kCwwWWwwwwwwwwwWWwwcdk....', '.kCCcwwWWWWWWWWWWWwwccddk...', '.kCcccccwwwwwwwwwcccccddk...', 'kCCcccCCcccccccccccccdddDk..', 'kCccckCccccyyccccccdkdddDk..', 'kCccckCccccyyccccccdkcddDk..', 'kCccckCcccccccccccddkcddDk..', 'kwwwwkCcccccccccccddkwwwWk..', 'kssssSkcccccccccccdkSssssk..'];
+  var MOOD = {
+    blink: { 0: 'khhhhSssssssssssssssssShhhk.', 1: 'khhhhsssssssssssssssssshhhk.', 2: 'khhhhsseeessssssseeesshhhhk.', 3: '.khhhssssssssssssssssshhhk..' },
+    glad: { 0: 'khhhhSssessssssssseessShhhk.', 1: 'khhhhssesessssssseseshhhhhk.', 2: 'khhhhsesssesssssesssehhhhhk.', 3: '.khhhssssssssssssssssshhhk..', 5: '..khhsppsssmmmmmsssppshhk...', 6: '...kkSssssssmmmssssssSkk....' },
+    sad: { 0: 'khhhhSsssseessssseesssShhhk.', 1: 'khhhhsseesssssssssseeshhhhk.', 2: 'khhhhsseeessssssseeesshhhhk.', 5: '..khhssssssmmmmmsssssshhk...' }
+  };
+  function blit(g, a, x, y, pal) {
+    for (var j = 0; j < a.length; j++) for (var i = 0, n; i < a[j].length; i += n) {
+      var c = a[j][i]; n = 1; while (a[j][i + n] === c) n++;
+      if (pal[c]) { g.fillStyle = pal[c]; g.fillRect(x + i, y + j, n, 1); }
+    }
+  }
+  var SLEEVE = ['.kkkk.', 'kssssk', 'ksssSk', 'kwwwWk', 'kCcccdk', 'kCcccdk', '.kCccdk', '.kCccdk', '.kCccdk', '..kCccdk', '..kCccdk', '...kCccdk', '...kCcccdk', '....kCcccdk', '.....kCcccd', '......kkccc'];
+  var LEFT = SLEEVE.map(function (r) { return r.replace(/C/g, 'q').replace(/d/g, 'C').replace(/q/g, 'd'); });
+  /* arms up: the body without its hanging sleeves; two more rows run down behind the podium */
+  BODY.push(BODY[9], BODY[9]);
+  var OPEN = BODY.map(function (r, q) { return q < 6 ? r : '.....k' + (q > 9 ? BODY[9] : r).slice(6, 20) + 'k'; });
+  function you(g, n) {
+    var glad = look.pose === 'cheer' && (state === 'reveal' || ended), sad = state === 'reveal' && look.pose === 'shrug';
+    var m = glad ? MOOD.glad : sad ? MOOD.sad : !reduced && n % 38 < 1 ? MOOD.blink : null;
+    var y = 74 + (sad ? 3 : 0) + (reduced ? 0 : glad ? -((n >> 1) & 1) * 2 : (n >> 3) & 1), f = FACE.map(function (r, q) { return (m && m[q]) || r; });
+    if (glad) { blit(g, SLEEVE, 72, y + 12, HPAL); blit(g, LEFT.map(function (r) { return (r + '............').slice(0, 12).split('').reverse().join(''); }), 101, y + 12, HPAL); }
+    blit(g, glad ? OPEN : BODY, 79, y + 23, HPAL); blit(g, HAIR, 79, y, HPAL); blit(g, f, 79, y + 16, HPAL);
+  }
+
+  var GLYPH = { A: ['.#.', '#.#', '###', '#.#', '#.#'], P: ['##.', '#.#', '##.', '#..', '#..'], L: ['#..', '#..', '#..', '#..', '###'], U: ['#.#', '#.#', '#.#', '#.#', '###'], S: ['.##', '#..', '.#.', '..#', '##.'], E: ['###', '#..', '##.', '#..', '###'] };
+  function tickStudio() {
+    var n = reduced ? 6 : Math.floor(clock * 8), g, k, b, on, im, W, x, s, y;
+    if (!live || !base || (n === lastStep && !reduced)) return;
+    if (reduced && lastStep === look.pose + state + introOn) return;
+    lastStep = reduced ? look.pose + state + introOn : n;
+    g = live.getContext('2d');
+    g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(base, 0, 0); g.setTransform(1, 0, 0, 1, OX, OY);
+    for (k = 0; k < sets.length; k++) onAir(g, sets[k], n);
+    for (k = 0; k < bulbs.length; k++) {
+      b = bulbs[k]; on = (b[2] + (n >> 2)) % 3 !== 0;
+      if (b[3]) { g.fillStyle = on ? Y[4] : M[2]; g.fillRect(b[0], b[1], 2, 1); continue; }
+      g.fillStyle = on ? Y[4] : Y[1]; g.fillRect(b[0], b[1], 3, 3); g.fillStyle = on ? Y[5] : Y[2]; g.fillRect(b[0], b[1], 2, 1); g.fillStyle = on ? Y[3] : Y[0]; g.fillRect(b[0] + 1, b[1] + 2, 2, 1);
+    }
+    /* the pit: his crowd, mirrored past the edges of the picture */
+    im = pic('crowd');
+    if (im) for (k = -1; k < 2; k++) { g.save(); g.translate(k < 0 ? 0 : k * 320 + (k ? 320 : 0), 160); if (k) g.scale(-1, 1); g.drawImage(im, (n >> 2) % 3 * 640, 0, 640, 160, 0, 0, 320, 80); g.restore(); }
+    on = look.pose === 'cheer' && !introOn;
+    for (k = 0; k < 8; k++) blit(g, GLYPH['APPLAUSE'[k]], SIGN.x + 3 + k * 4, SIGN.y + 4, { '#': on ? Y[4] : V[5] });
+    if (n % 8 < 5) { g.fillStyle = '#FF3B52'; g.fillRect(CAM(), 75, 2, 2); }
+    if (!introOn) you(g, n);
+    /* the house curtain: shut through the cold open, then drawn in six pulls */
+    s = introOn ? 0 : reduced ? 7 : Math.floor((clock - curtainAt) * 9);
+    if (shut && s < 6) { x = Math.round(160 * s * s / 36); g.drawImage(shut, x, 0, 160 - x, 160, 0, 0, 160 - x, 160); g.drawImage(shut, 160, 0, 160 - x, 160, 160 + x, 0, 160 - x, 160); }
+    if (ended) for (k = 0; k < 2; k++) {
+      W = reduced ? 0 : Math.round(Math.sin(n / 9 + k * 2) * 7) * 6; b = k ? 380 : -60; g.fillStyle = 'rgba(255,226,150,.13)';
+      for (y = -OY; y < 150; y++) { s = (y + OY) / (150 + OY); x = Math.round(b + (160 + W - b) * s); g.fillRect(x - Math.round(4 + 40 * s), y, Math.round(8 + 80 * s), 1); g.fillRect(x - Math.round(2 + 22 * s), y, Math.round(4 + 44 * s), 1); }
+    }
+  }
+  function CAM() { return 336 + Math.max(0, (OX - 13 - 44) >> 2) + 10; }
+
+  /* chunky plastic round a dark glass, for the answer desk and the final board */
+  function skin(el, w, h, c, name) {
+    var k = name + w + 'x' + h, R, x;
+    if (!skins[k]) {
+      R = pad(w, h, 0, 0); R.plate(0, 0, w, h, c, true); R.box(2, 2, w - 4, h - 4, tone(c, -1)); R.plate(4, 4, w - 8, h - 8, V[1]); R.box(5, 5, w - 10, h - 10, '#120A24');
+      R.box(5, 5, w - 10, 1, INK); R.box(5, 5, 1, h - 10, INK);
+      for (x = 8; x < w - 9; x += 8) { R.box(x, 1, 2, 2, Y[4]); R.box(x + 1, 2, 1, 1, Y[2]); if (name === 'end') { R.box(x, h - 3, 2, 2, Y[4]); R.box(x + 1, h - 2, 1, 1, Y[2]); } }
+      if (name === 'box') { R.plate(7, 7, 51, h - 14, V[4], true); R.box(9, 9, 47, h - 18, INK); R.box(10, 10, 45, h - 20, '#1B1D6E'); for (x = 12; x < h - 12; x += 4) R.box(10, x, 45, 1, '#17185C'); }
+      skins[k] = 'url("' + R.canvas().toDataURL('image/png') + '")';
+    }
+    el.style.backgroundImage = skins[k];
+  }
+  function fitBox() {
+    if (!elBox || !live) return;
+    try { skin(elBox, PW, Math.max(1, Math.round(elBox.offsetHeight / K)), V[4], 'box'); } catch (e) { /* no canvas: the CSS plate stays */ }
+  }
+  function bake() {
+    var w = window.innerWidth || 1280, h = window.innerHeight || 720, st;
+    big = w >= 1100 && h >= 900;
+    K = Math.max(1, Math.floor(Math.min(w / 420, (h - (big ? 400 : 240)) / 160)));
+    AW = Math.ceil(w / K); AH = Math.ceil(h / K); OX = (AW - 320) >> 1; OY = Math.max(0, Math.min(14, Math.round((AH - 250) / 3)));
+    PW = Math.min(AW - 40, big ? 430 : 350);
+    LAD = { w: 28, h: big ? 72 : 63, y: 42 }; LAD.x = -14 - ((OX - 13) >> 1) - 14; SIGN = { x: 333 + ((OX - 13 - 38) >> 1), y: 28 };
+    st = wrap.style;
+    st.setProperty('--k', K + 'px'); st.setProperty('--aw', String(AW)); st.setProperty('--ox', String(OX)); st.setProperty('--oy', String(OY)); st.setProperty('--pw', String(PW)); st.setProperty('--px', String((AW - PW) >> 1));
+    st.setProperty('--lx', String(LAD.x)); st.setProperty('--ly', String(LAD.y)); st.setProperty('--lr', String(LAD.h / 9));
     try {
-      var bc = document.createElement('canvas');
-      bc.width = w; bc.height = h;
-      var bg = bc.getContext('2d');
-      if (!bg) return null;
-      bg.imageSmoothingEnabled = false;
-      var y, x, bi, b, by, half = 4, d0, d1, t, colA, colB, thr;
-      for (y = 0; y < h; y++) {
-        bi = 0;
-        while (bi < Q_BANDS.length - 1 && y >= Math.floor(Q_BANDS[bi].stop * h)) bi++;
-        colA = Q_BANDS[bi].col; colB = null; t = 0;
-        for (b = 0; b < Q_BANDS.length - 1; b++) {
-          by = Math.floor(Q_BANDS[b].stop * h);
-          d0 = by - half; d1 = by + half;
-          if (y >= d0 && y < d1) {
-            colA = Q_BANDS[b].col; colB = Q_BANDS[b + 1].col;
-            t = (y - d0 + 0.5) / (half * 2);
-            break;
-          }
-        }
-        bg.fillStyle = colA; bg.fillRect(0, y, w, 1);
-        if (colB) {
-          bg.fillStyle = colB;
-          for (x = 0; x < w; x += 2) {
-            thr = (Q_BAYER[((x >> 1) & 3) + ((y & 3) << 2)] + 0.5) / 16;
-            if (thr < t) bg.fillRect(x, y, 2, 1);
-          }
-        }
-      }
-      /* restrained lilac studio spotlight halo behind the centered stage (smooth stepped ellipses, no grid dots) */
-      if (withStageHalo) {
-        var cx0 = w * 0.5, cy0 = h * 0.42, rx = w * 0.46, ry = h * 0.42;
-        for (y = 0; y < h; y += 2) {
-          for (x = 0; x < w; x += 2) {
-            var nx = (x + 1 - cx0) / rx, ny = (y + 1 - cy0) / ry;
-            var dist = Math.sqrt(nx * nx + ny * ny);
-            if (dist < 0.52) {
-              bg.fillStyle = '#20153C'; bg.fillRect(x, y, 2, 2);
-            } else if (dist < 0.80) {
-              bg.fillStyle = '#181031'; bg.fillRect(x, y, 2, 2);
-            } else if (dist < 1.02) {
-              bg.fillStyle = '#130D2B'; bg.fillRect(x, y, 2, 2);
-            }
-          }
-        }
-      }
-      /* sparse 2×2 star clusters (never noisy single-px dots) */
-      var sy, sx, bx, sby, p;
-      for (sy = 0; sy < h; sy += starStep) {
-        for (sx = 0; sx < w; sx += starStep) {
-          if (qHash(sx, sy, 13) > 0.58) continue;
-          bx = sx + 2 + ((qHash(sx, sy, 31) * (starStep - 6)) | 0);
-          sby = sy + 2 + ((qHash(sx, sy, 37) * (starStep - 6)) | 0);
-          if (bx + 2 > w || sby + 2 > h) continue;
-          p = qHash(sx, sy, 41);
-          bg.fillStyle = p < 0.55 ? '#8C86A8' : (p < 0.85 ? '#B892FF' : '#E8E4F4');
-          bg.fillRect(bx, sby, 2, 2);
-        }
-      }
-      return bc;
-    } catch (e) { return null; }
+      if (!live) { live = document.createElement('canvas'); live.className = 'quiz__studio'; live.setAttribute('aria-hidden', 'true'); if (elTv) elTv.insertBefore(live, elTv.firstChild); }
+      live.width = AW; live.height = AH;
+      base = paintSet(); if (!shut) shut = paintShut();
+      if (elEnd) skin(elEnd, 150, 140, M[3], 'end');
+      fitBox();
+      lastStep = -1; tickStudio();
+    } catch (e) { base = null; }
   }
-  function styleBackdrop() {
-    if (bgUrl === null) {
-      bgUrl = '';
-      var bc = paintNightBackdrop(320, 180, true, 32);
-      try { if (bc && bc.toDataURL) bgUrl = bc.toDataURL('image/png') || ''; } catch (e) { bgUrl = ''; }
-    }
-    if (elTv) {
-      elTv.style.backgroundColor = '#05040B';
-      elTv.style.backgroundImage = bgUrl ? 'url("' + bgUrl + '")' : Q_FALLBACK;
-      elTv.style.backgroundSize = '100% 100%';
-      elTv.style.backgroundRepeat = 'no-repeat';
-      elTv.style.imageRendering = 'pixelated';
-    }
-    if (elStage) elStage.style.background = 'transparent';
-  }
+  var PW = 350, elBox = wrap.querySelector('.quiz__box') as HTMLElement | null;
+
+  /* the set pieces that hold live text, on the same px as the picture */
+  (function () {
+    var st = document.createElement('style'), P = '#quiz ';
+    st.textContent = [
+      P + '{background:#08040F}', P + '.quiz__tv{display:block;overflow:hidden;background:#08040F}',
+      P + '.quiz__studio{position:absolute;left:0;top:0;width:calc(var(--aw,427)*var(--k));image-rendering:pixelated}',
+      P + '.quiz__beam{background:none;animation:none}',
+      P + '.quiz__stage{position:absolute;inset:0;width:auto;background:none}',
+      P + '.quiz__set{position:absolute;margin:0;left:calc(var(--ox)*var(--k));top:calc(var(--oy)*var(--k));width:calc(320*var(--k));background:none}',
+      P + '.quiz__set::after{display:none}',
+      P + '.quiz__canvas{background-color:#000}',
+      P + '.quiz__round{top:0;padding:0 calc(4*var(--k));height:calc(9*var(--k));line-height:calc(9*var(--k));font-size:16px;color:#FFE9A0;background:#360B34;box-shadow:0 0 0 var(--k) #E8AC3E,0 0 0 calc(2*var(--k)) #08040F}',
+      P + '.quiz__board{left:calc(var(--lx)*var(--k));top:calc(var(--ly)*var(--k));width:calc(28*var(--k));padding:0;display:block;background:none;border:0}',
+      P + '.quiz__board span{display:flex;justify-content:space-between;box-sizing:border-box;height:calc(var(--lr)*var(--k));padding:0 calc(2*var(--k));line-height:calc(var(--lr)*var(--k));color:#D9C8F4;font-size:16px;border-bottom:var(--k) solid #21123F;transition:none}',
+      P + '.quiz__board b{margin:0;color:#FFD668;font-weight:400}',
+      P + '.quiz__board span.is-lit{background:#FFD668;color:#1B0E2E;border-color:#B8722E}', P + '.quiz__board span.is-lit b{color:#1B0E2E}',
+      P + '.quiz__top{position:absolute;padding:0;left:calc((var(--ox) + 4)*var(--k));width:calc(312*var(--k));top:calc((var(--oy) + 151)*var(--k));align-items:flex-start}',
+      P + '.quiz__top span{padding:calc(2*var(--k)) calc(4*var(--k));line-height:16px;font-size:16px;background:#21123F;color:#FFE9A0;box-shadow:inset 0 var(--k) 0 #6540A2,inset 0 calc(-1*var(--k)) 0 #0B0618,0 0 0 var(--k) #08040F}',
+      P + '.quiz__top .quiz__cat{background:#8E1C60;color:#FFF;box-shadow:inset 0 var(--k) 0 #EC5C8C,inset 0 calc(-1*var(--k)) 0 #360B34,0 0 0 var(--k) #08040F}',
+      P + '.quiz__top span:empty{visibility:hidden}',
+      P + '.quiz__box{position:absolute;margin:0;left:calc(var(--px)*var(--k));bottom:calc(2*var(--k));width:calc(var(--pw)*var(--k));min-height:calc(76*var(--k));box-sizing:border-box;padding:calc(8*var(--k)) calc(9*var(--k)) calc(8*var(--k)) calc(64*var(--k));align-content:center;gap:calc(2*var(--k));border:0;box-shadow:none;background:#120A24 0 0/100% 100% no-repeat;image-rendering:pixelated}',
+      /* his drawings are cut off at px 13 and 58 of 72, so the monitor's frame sits on those cuts */
+      P + '.quiz__face{left:calc(-3*var(--k));top:auto;bottom:calc(10*var(--k));margin:0;clip-path:inset(0 calc(14*var(--k)) 0 calc(13*var(--k)));width:calc(72*var(--k));height:calc(56*var(--k))}',
+      P + '.quiz__host{color:#FFD668}', P + '.quiz__q{color:#FFF}',
+      P + '.quiz__opts{gap:calc(2*var(--k)) calc(3*var(--k));grid-auto-rows:1fr}', P + '.quiz__opts:empty,' + P + '.quiz__q:empty{display:none}',
+      P + '.quiz__o{min-height:calc(10*var(--k));padding:calc(2*var(--k)) calc(3*var(--k)) calc(3*var(--k)) calc(3*var(--k));gap:calc(3*var(--k));color:#F4ECFF;background:#301C5A;box-shadow:inset 0 var(--k) 0 #6540A2,inset 0 calc(-1*var(--k)) 0 #150C2C;animation:none}',
+      P + '.quiz__o b{flex:none;min-width:1.5em;text-align:center;font-weight:400;color:#1B0E2E;background:#FF9CAA}',
+      P + '.quiz__o:nth-child(2) b{background:#94F2EC}', P + '.quiz__o:nth-child(3) b{background:#FFD668}', P + '.quiz__o:nth-child(4) b{background:#BFA0EA}',
+      P + '.quiz__o:hover{color:#FFF;background:#46297A}',
+      P + '.quiz__o.is-sel{color:#1B0E2E;background:#FFD668;box-shadow:inset 0 var(--k) 0 #FFF2B8,inset 0 calc(-1*var(--k)) 0 #B8722E,0 0 0 var(--k) #EC5C8C}',
+      P + '.quiz__o.is-sel b{color:transparent;background:none}',
+      P + '.quiz__o.is-right{color:#FFF;background:#1B6B46;box-shadow:inset 0 var(--k) 0 #58D08C,inset 0 calc(-1*var(--k)) 0 #0C3428,0 0 0 var(--k) #58D08C}',
+      P + '.quiz__o.is-wrong{color:#FFF;background:#96203E;box-shadow:inset 0 var(--k) 0 #F0647C,inset 0 calc(-1*var(--k)) 0 #440C24,0 0 0 var(--k) #440C24}',
+      P + '.quiz__o:not(.is-sel)::before{display:none}', P + '.quiz__o.is-right b,' + P + '.quiz__o.is-wrong b{color:#1B0E2E;background:#FFF}', P + '.quiz__o.is-right::before,' + P + '.quiz__o.is-wrong::before{display:none}',
+      P + '.quiz__o.is-sel::before{left:calc(3*var(--k) + .75em);margin-left:-8px}',
+      P + '.quiz__opts:empty~.quiz__timer{visibility:hidden}',
+      P + '.quiz__timer{height:calc(3*var(--k));background:#21123F;box-shadow:0 0 0 var(--k) #08040F}',
+      P + '.quiz__timer i{background:repeating-linear-gradient(90deg,#FFD668 0 calc(5*var(--k)),#7E4330 0 calc(6*var(--k)))}',
+      P + '.quiz__timer i.is-low{background:repeating-linear-gradient(90deg,#FF5470 0 calc(5*var(--k)),#5C124A 0 calc(6*var(--k)))}',
+      P + '.quiz__end{inset:auto;left:calc(25*var(--k));top:calc(11*var(--k));width:calc(150*var(--k));height:calc(140*var(--k));box-sizing:border-box;overflow:hidden;padding:calc(7*var(--k));background:#120A24 0 0/100% 100% no-repeat;image-rendering:pixelated;gap:calc(2*var(--k))}',
+      P + '.quiz__rank{min-height:112px;font-size:112px;text-shadow:calc(2*var(--k)) calc(2*var(--k)) 0 #8E1C60}',
+      P + '.quiz__fin{text-shadow:var(--k) var(--k) 0 #8E1C60}',
+      P + '.quiz__small{color:#BFA0EA}',
+      P + '.quiz__go{margin-top:0;background:#FFD668;box-shadow:inset 0 var(--k) 0 #FFF2B8,inset 0 calc(-1*var(--k)) 0 #B8722E}',
+      P + '.quiz__end:has(#quizCheatBtn) .quiz__rank{font-size:64px;min-height:64px}',
+      '@media (min-width:1100px) and (min-height:900px){' + P + '.quiz__o.is-sel::before{margin-left:-16px}' + P + '.quiz__top span{font-size:32px;line-height:28px;padding:var(--k) calc(4*var(--k))}}',
+      /* from here bake() gives K 4, so the narrow pieces have room for 32 px too */
+      '@media (min-width:1680px) and (min-height:1040px){' + P + '.quiz__board span,' + P + '.quiz__go,' + P + '.quiz__doors,' + P + '.quiz__small{font-size:32px;line-height:32px}' + P + '.quiz__board span{line-height:calc(var(--lr)*var(--k))}' + P + '.quiz__round{font-size:32px;height:36px;line-height:36px}' + P + '.quiz__fin{font-size:48px;letter-spacing:0}' + P + '.quiz__rank{font-size:160px;min-height:160px}' + P + '.quiz__end:has(#quizCheatBtn) .quiz__rank{font-size:96px;min-height:96px}}'
+    ].join('\n');
+    document.head.appendChild(st);
+  })();
 
   var reduced = (window.NEU && window.NEU.motion) ? window.NEU.motion.reduced() : matchMedia('(prefers-reduced-motion: reduce)').matches;
   /* NEU.motion (motion.js) is the one source; it can change live. */
@@ -570,6 +891,7 @@
     if (!(dt > 0) || dt > 0.05) dt = 0.016;
     clock += dt;
     paint();
+    tickStudio();
     stepFx(dt);
     /* P1-11: dodge/shoot step on this kernel accumulator at their
        fixed 33 ms step instead of a private setInterval clock. */
@@ -596,7 +918,7 @@
     looping = true; lastNow = 0;
     if (!NEU.kernel) requestAnimationFrame(frame);
   }
-  addEventListener('resize', function () { if (open_) sizeFx(); });
+  addEventListener('resize', function () { if (open_) { sizeFx(); bake(); } });
 
   /* Arrows walk the answers (optionKey below); Tab does nothing here. */
 
@@ -605,7 +927,7 @@
   function open() {
     if (open_) return;
     open_ = true;
-    styleBackdrop();
+    bake();
     /* Frames load on first open, not at init, so a player who never
        opens the quiz does not fetch the intro. Once per page. */
     if (!introPre) {
@@ -694,10 +1016,6 @@
   }
   function setIntroStageChrome(active) {
     if (cv) cv.style.background = active ? 'transparent' : '';
-    if (elSet) {
-      elSet.style.backgroundImage = active ? 'none' : '';
-      elSet.style.backgroundColor = active ? 'transparent' : '';
-    }
     if (elPod) elPod.style.visibility = active ? 'hidden' : '';
     if (elBoard) elBoard.style.visibility = active ? 'hidden' : '';
     if (elRound) elRound.style.visibility = active ? 'hidden' : '';
@@ -707,7 +1025,7 @@
     if (!cx || !NEU.sheetDraw || !NEU.gfx) return false;
     var gfx = NEU.gfx, pixi = gfx.pixi, root = gfx.root('quiz');
     root.removeChildren().forEach(function (child) { child.destroy({ children: true, context: true }); });
-    /* Leave the intro canvas transparent so #quizTv's single seamless deep-night backdrop shows behind the logo. */
+    /* The intro canvas stays transparent: the shut curtain is behind the logo. */
     var ok = NEU.sheetDrawPixi ? NEU.sheetDrawPixi(root, 'fanIntro', cv.width / 2, cv.height / 2, { frame: f, scale: 2 / 3 }) : false;
     if (ok) {
       cx.setTransform(1, 0, 0, 1, 0, 0);
@@ -725,7 +1043,7 @@
   /* Natural end or skip. stopTimers() drops the pending frame tick. */
   function endIntro() {
     if (!introOn) return;
-    introOn = false;
+    introOn = false; curtainAt = clock;
     stopTimers();
     if (cx) { cx.setTransform(1, 0, 0, 1, 0, 0); cx.clearRect(0, 0, cv.width, cv.height); }
     setIntroStageChrome(false);
@@ -767,7 +1085,7 @@
     lastFocus = null;
   }
 
-  function host(s) { talkUntil = clock + Math.min(1.5, 0.3 + (s || '').length * 0.03); if (elSay) elSay.textContent = s; }
+  function host(s) { talkUntil = clock + Math.min(1.5, 0.3 + (s || '').length * 0.03); if (elSay) elSay.textContent = s; fitBox(); }
 
   function board() {
     var el = $('quizBoard');
@@ -827,6 +1145,7 @@
       arming = true;
       if (elOpts.firstChild && (elOpts.firstChild as any).focus) (elOpts.firstChild as any).focus();
       arming = false;
+      fitBox();
     }
     span = limit();
     t = span;
@@ -867,7 +1186,7 @@
       host(TENNA.right[(Math.random() * TENNA.right.length) | 0]);
       pose('cheer', 'happy');
       var b = btns[right] && btns[right].getBoundingClientRect ? btns[right].getBoundingClientRect() : null;
-      if (b) { burst(16, b.left + b.width / 2, b.top + b.height / 2, 0, -260, 520); flashIcon('fxGigOK', b.left + b.width / 2, b.top + b.height / 2, 3); }
+      if (b) { burst(16, b.left + b.width / 2, b.top + b.height / 2, 0, -260, 520); flashIcon('fxGigOK', b.right - 40, b.top + b.height / 2, 3); }
       if (NEU.sfx && NEU.sfx.tick) NEU.sfx.tick();
     } else {
       host(n < 0
@@ -875,7 +1194,7 @@
         : TENNA.wrong[(Math.random() * TENNA.wrong.length) | 0] + 'ABCD'[right] + ".");
       pose('shrug', n < 0 ? 'sad' : 'shock');
       var wb = n >= 0 && btns[n] && btns[n].getBoundingClientRect ? btns[n].getBoundingClientRect() : null;
-      flashIcon('fxGigNO', wb ? wb.left + wb.width / 2 : fxW / 2, wb ? wb.top + wb.height / 2 : fxH * 0.4, 3);
+      flashIcon('fxGigNO', wb ? wb.right - 40 : fxW / 2, wb ? wb.top + wb.height / 2 : fxH * 0.4, 3);
       if (NEU.sfx && NEU.sfx.locked) NEU.sfx.locked();
     }
     if (elNum) elNum.textContent = (i + 1) + ' / ' + deal.length + '   ·   ' + score + ' right';
@@ -1125,8 +1444,8 @@
     cx.fillStyle = '#2A1747'; cx.fillRect(0, 0, 480, 4);
     cx.fillStyle = '#FFD34E'; cx.fillRect(0, 0, Math.max(0, left / roundLen) * 480, 4);
     cx.font = '16px "Pixelify Sans"';
-    cx.fillStyle = '#000'; cx.fillText(label, 11, 31);
-    cx.fillStyle = col; cx.fillText(label, 10, 30);
+    cx.fillStyle = '#08040F'; for (var k = 0; k < 4; k++) cx.fillText(label, k % 2 ? 18 : 14, k < 2 ? 28 : 32);
+    cx.fillStyle = col; cx.fillText(label, 16, 30);
   }
   /* A hit has to read at a glance, not only in the counter: Tenna
      reacts for a moment and goes back to the round's pose, and a hit
