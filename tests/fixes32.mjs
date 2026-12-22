@@ -22,6 +22,8 @@ import { JSDOM } from 'jsdom';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { makeClock } from './lib/vclock.mjs';
+import { seedRandom } from './lib/seed.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 let pass = 0, fail = 0;
@@ -73,10 +75,14 @@ function installAudio(w, rec) {
   w.webkitAudioContext = w.AudioContext;
 }
 
+let CLK, fired = 0;                        // virtual clock (lib/vclock.mjs) of the window booted last
 function boot({ audio = true, fastClock = false } = {}) {
   const dom = new JSDOM(PAGE, { pretendToBeVisual: true, url: 'https://www.neu.ac/',
                                 runScripts: 'outside-only' });
   const w = dom.window;
+  if (CLK) fired += CLK.fired();
+  CLK = makeClock(w, { stamp: 'perf' });
+  seedRandom(w, 32);                       // fixed pattern: the beat counts in the labels repeat
   /* runScripts: 'outside-only' makes the parser treat scripting as off, so
      the <noscript> fallback hides .quiz. A real browser never applies it. */
   w.document.querySelectorAll('noscript').forEach(n => n.remove());
@@ -84,7 +90,7 @@ function boot({ audio = true, fastClock = false } = {}) {
      a human dismisses it. This suite drives fights with no human at the
      keyboard, so mark that one-time warning already seen in its fixture. */
   w.localStorage.setItem('neu.motion', JSON.stringify({ m: 'auto', f: 'auto', seen_flash: 1 }));
-  const st = w.setTimeout.bind(w);
+  const st = w.setTimeout;
   w.IntersectionObserver = class { constructor(cb) { this.cb = cb; } observe() {} disconnect() {} };
   w.matchMedia = () => ({ matches: false, addListener() {}, addEventListener() {} });
   const rec = { oscs: [], gains: [], plays: [] };
@@ -120,8 +126,6 @@ function boot({ audio = true, fastClock = false } = {}) {
        keep both on the fake clock or perf.paced() sees a backwards clock. */
     w.performance.now = () => fake;
     w.requestAnimationFrame = cb => st(() => { fake += 33; cb(fake); }, 1);
-  } else {
-    w.requestAnimationFrame = cb => st(() => cb(w.performance.now()), 16);
   }
   w.Element.prototype.getBoundingClientRect = () =>
     ({ left: 100, top: 100, right: 146, bottom: 146, width: 46, height: 46, x: 100, y: 100 });
@@ -135,10 +139,10 @@ function boot({ audio = true, fastClock = false } = {}) {
   return { w, NEU: w.NEU, doc: w.document, rec };
 }
 
-const wait = ms => new Promise(r => setTimeout(r, ms));
+const wait = ms => CLK.advance(ms);
 async function until(fn, ms = 8000) {
-  const t0 = Date.now();
-  while (Date.now() - t0 < ms) { if (fn()) return true; await wait(5); }
+  const t0 = CLK.now();
+  while (CLK.now() - t0 < ms) { if (fn()) return true; await wait(5); }
   return !!fn();
 }
 
@@ -400,6 +404,8 @@ try {
   ok('>>> a new run puts the beat timer back (begin, which open() calls) <<<',
      bIdx > -1 && sIdx > bIdx && bl.slice(bIdx, sIdx).indexOf('beatAt = -Infinity') > -1);
 } catch (e) { fail++; console.log('  FAIL threw: ' + e.message); }
+
+ok('the virtual clock really ran', fired + CLK.fired() > 0 && CLK.moved());
 
 console.log('\n' + (fail === 0 ? `ALL PASS (${pass})` : `${fail} FAILED, ${pass} passed`));
 process.exit(fail === 0 ? 0 : 1);

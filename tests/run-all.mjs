@@ -68,10 +68,9 @@ const SUITE_TIMEOUT = {
 const PUSH_ONLY = new Set(['fixes451.mjs', 'fixes689.mjs', 'fixes693.mjs', 'fixes900.mjs']);
 const timeoutFor = f => SUITE_TIMEOUT[f] || TIMEOUT_MS;
 const JOBS = Math.max(1, parseInt(process.env.NEU_JOBS, 10) || 16);
-/* Wall-clock-sensitive suites flake beside 16 busy workers; they run in a
-   quiet serial lane AFTER the parallel lane instead of forcing NEU_JOBS=1
-   globally. Comma list via NEU_SERIAL. */
-const SERIAL = new Set((process.env.NEU_SERIAL || 'fixes99.mjs,fixes145.mjs,fixes9944.mjs').split(',').map(s => s.trim()).filter(Boolean));
+/* Escape hatch: suites named in NEU_SERIAL (comma list) run one at a time AFTER the parallel lane.
+   None needs it now; fix a load-sensitive suite with lib/vclock.mjs instead. */
+const SERIAL = new Set((process.env.NEU_SERIAL || '').split(',').map(s => s.trim()).filter(Boolean));
 const SUITE_MS = /(\d+)\s*(?:passed|\/\d+|ok)|(\d+)\s*fail/i;
 const TIMINGS = path.join(HERE, '.timings.json');
 const TIMINGS_KEEP = 20;
@@ -159,7 +158,7 @@ function runSuite(f, workerId) {
       cwd: ROOT,
       env: { ...process.env, NEU_FIXTURE_DIR: fx, NEU_TRACE: trace, NEU_ROOT: ROOT,
         NODE_OPTIONS: ((process.env.NODE_OPTIONS || '') + ' --import=' + TRACER).trim(),
-        NODE_COMPILE_CACHE: process.env.NODE_COMPILE_CACHE || path.join(os.tmpdir(), 'neu-ccache') },
+        NODE_COMPILE_CACHE: process.env.NODE_COMPILE_CACHE || path.join(os.homedir(), '.cache', 'neu-gate', 'ccache') },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     kids.add(child);

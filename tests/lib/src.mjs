@@ -11,7 +11,7 @@ import os from 'node:os';
 
 /* Stripping is ~20% of a page-boot suite's CPU and every suite strips the
    same files, so the output is cached on disk by source content hash. */
-const STRIP_DIR = path.join(os.tmpdir(), 'neu-strip-' + process.version);
+const STRIP_DIR = path.join(os.homedir(), '.cache', 'neu-gate', 'strip-' + process.version);
 function strip(src) {
   const out = path.join(STRIP_DIR, crypto.createHash('sha1').update(src).digest('hex') + '.js');
   try { return fs.readFileSync(out, 'utf8'); } catch {}

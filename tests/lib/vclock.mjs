@@ -6,7 +6,7 @@
    used to wait — but no real time is spent idle, and a callback runs at exactly its virtual instant.
    `warp` keeps the old per-suite "page delays x WARP" scaling so the beats keep the same relative spacing.
    moved() lets a suite assert the clock really ran, so a timer that never fires fails instead of hanging. */
-export function makeClock(w, { warp = 1, frameMs = 16 } = {}) {
+export function makeClock(w, { warp = 1, frameMs = 16, stamp = 'date' } = {}) {
   let now = 0, seq = 0, fired = 0;
   const q = [];                                   // {id, t, f, a, every}
   const t0 = Date.now();
@@ -18,7 +18,7 @@ export function makeClock(w, { warp = 1, frameMs = 16 } = {}) {
   w.setTimeout = (f, ms, ...a) => sched(f, (ms || 0) * warp, a, false);
   w.setInterval = (f, ms, ...a) => sched(f, Math.max(1, (ms || 0) * warp), a, true);   // old: si(f, Math.max(1, ms*WARP)); sched truncates
   w.clearTimeout = w.clearInterval = id => { const i = q.findIndex(x => x.id === id); if (i >= 0) q.splice(i, 1); };
-  w.requestAnimationFrame = cb => sched(() => cb(t0 + now), frameMs, [], false);   // UNWARPED, like the old st(cb, 16)
+  w.requestAnimationFrame = cb => sched(() => cb(stamp === 'perf' ? now : t0 + now), frameMs, [], false);   // UNWARPED, like the old st(cb, 16)
   w.cancelAnimationFrame = w.clearTimeout;
   w.Date.now = () => t0 + now;
   w.performance.now = () => now;

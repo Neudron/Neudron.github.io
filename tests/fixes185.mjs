@@ -20,6 +20,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { seedRandom } from './lib/seed.mjs';
+import { makeClock } from './lib/vclock.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..');
@@ -33,13 +34,14 @@ const MODULES = [
 let pass = 0, fail = 0;
 const ok = (n, c) => { c ? (pass++, console.log('  ok   ' + n))
                          : (fail++, console.log('  FAIL ' + n)); };
+/* virtual clock (lib/vclock.mjs) of the window booted last: a wait runs that window's timers only,
+   so the fights left open by earlier sections no longer loop beside it and starve its polls */
+let CLK;
 function boot(store, url, modules) {
   const dom = new JSDOM(HTML, { pretendToBeVisual: true, url: url || 'https://www.neu.ac/', runScripts: 'outside-only' });
   const w = dom.window;
   w.document.querySelectorAll('noscript').forEach(n => n.remove());
-  const st = w.setTimeout.bind(w), si = w.setInterval.bind(w);
-  w.setTimeout  = (f, ms, ...a) => st(f, (ms || 0) * 0.05, ...a);
-  w.setInterval = (f, ms, ...a) => si(f, Math.max(1, (ms || 0) * 0.05), ...a);
+  CLK = makeClock(w, { warp: 0.05, frameMs: 1 });   // rAF was warped too: 16 * 0.05 -> 1 ms
   w.IntersectionObserver = class { constructor(cb) { this.cb = cb; } observe() {} disconnect() {} };
   w.matchMedia = () => ({ matches: false, addListener() {}, addEventListener() {} });
   w.AudioContext = class {
@@ -64,7 +66,6 @@ function boot(store, url, modules) {
     }, set() { return true; }
   });
   w.scrollTo = () => {};
-  w.requestAnimationFrame = cb => w.setTimeout(() => cb(Date.now()), 16);
   w.Element.prototype.getBoundingClientRect = () =>
     ({ left: 100, top: 100, right: 146, bottom: 146, width: 46, height: 46, x: 100, y: 100 });
   seedRandom(w, 185);
@@ -428,7 +429,7 @@ console.log('\n2b. DarknessLightSlashes: the lane band is as wide as what hurts'
 console.log('\n3. win card: soul + CONTINUE, Z/Esc close');
 {
   const NEU = fresh(), S = NEU.scal, w = NEU.__w;
-  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const sleep = ms => CLK.advance(ms);
   const key = k => w.dispatchEvent(new w.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
   async function toCard() {
     S.win();
@@ -449,7 +450,7 @@ console.log('\n3b. P2-1 MERCY: MAX TP + vulnerable spares her (scal_spared only)
 {
   const NEU = fresh(), w = NEU.__w, S = NEU.scal;
   const save = NEU.save;
-  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const sleep = ms => CLK.advance(ms);
   const key = k => w.dispatchEvent(new w.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
   const toMercy = () => { key('c'); for (let i = 0; i < 4; i++) key('ArrowDown'); };
   S.arm(S.px, S.py, S.bx, S.by);
@@ -592,7 +593,7 @@ console.log('\n6. BOSS-FEEL P0: dash buffer, retry intro, death beat + offer, pa
   ok('auto-pause keeps the charge (P0-41)', S.paused === true && S.playerCharging === true && S.playerChargeF === cf && cf > 0.2);
   /* death beat + fail offer (first death, stepped via poll on msg) */
   const msgEl = doc.getElementById('bhMsg');
-  const poll = async (cond, ms) => { const t0 = Date.now(); while (!cond()) { if (Date.now() - t0 > ms) return false; await new Promise(r => setTimeout(r, 10)); } return true; };
+  const poll = async (cond, ms) => { const t0 = CLK.now(); while (!cond()) { if (CLK.now() - t0 > ms) return false; await CLK.advance(10); } return true; };
   S.invincible(false);
   /* resume the pause panel-ish state by clearing paused via a fresh fight death path: close+open */
   S.close(); S.open(); S.simulate(2.0); S.setHp(1);
@@ -602,10 +603,10 @@ console.log('\n6. BOSS-FEEL P0: dash buffer, retry intro, death beat + offer, pa
      firstShown && S.deathFirst === true && msgEl.innerHTML.indexOf('[z]') >= 0 && msgEl.innerHTML.indexOf('Bot') >= 0 && msgEl.innerHTML.indexOf('font-size:2em') >= 0);
   /* repeat death: fast path, no offer */
   S.open(); S.simulate(2.0); S.setHp(1); S.hurtSoul();
-  const tR = Date.now();
+  const tR = CLK.now();
   const repShown = await poll(() => S.dying === false && !msgEl.hidden, 3000);
   ok('repeat death: prompt within ~0.5s beat, no offer, deathFirst false',
-     repShown && S.deathFirst === false && msgEl.innerHTML.indexOf('Bot') < 0 && (Date.now() - tR) < 2000);
+     repShown && S.deathFirst === false && msgEl.innerHTML.indexOf('Bot') < 0 && (CLK.now() - tR) < 2000);
   /* buffered retry press during the beat reopens */
   S.open(); S.simulate(2.0); S.setHp(1); S.hurtSoul();
   press(w, 'z');
@@ -730,8 +731,8 @@ console.log('\n6. BOSS-FEEL P0: dash buffer, retry intro, death beat + offer, pa
 /* P1-A: records (P1-2), save validation + dropped report (P1-4),
    stale-tab banner (P1-5), completion denominators (P1-1). */
 {
-  const sleep = ms => new Promise(r => setTimeout(r, ms));
-  const until = async (fn, ms = 4000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (fn()) return true; await sleep(20); } return !!fn(); };
+  const sleep = ms => CLK.advance(ms);
+  const until = async (fn, ms = 4000) => { const t0 = CLK.now(); while (CLK.now() - t0 < ms) { if (fn()) return true; await sleep(20); } return !!fn(); };
   const load = (NEU, files) => {
     const w = NEU.__w;
     for (const f of files) {
@@ -804,8 +805,8 @@ console.log('\n6. BOSS-FEEL P0: dash buffer, retry intro, death beat + offer, pa
     NEU.menu.open();
     const w = NEU.__w;
     const clickText = async (txt) => {
-      const t0 = Date.now();
-      while (Date.now() - t0 < 4000) {
+      const t0 = CLK.now();
+      while (CLK.now() - t0 < 4000) {
         const b = [...w.document.querySelectorAll('button')].find(x => x.textContent.trim() === txt);
         if (b) { b.click(); return true; }
         await sleep(20);
@@ -959,7 +960,7 @@ console.log('  P1-11 probe poltCadence60=' + pc60 + ' poltCadence240=' + pc240);
     const p = path.join(ROOT, 'js', f);
     if (srcExists(p)) { try { w.eval(readSrc(p, 'utf8')); } catch (e) { console.log('  !! quiz load ' + f + ': ' + e.message); } }
   }
-  const qpoll = async (cond, ms) => { const t0 = Date.now(); while (!cond()) { if (Date.now() - t0 > ms) return false; await new Promise(r => setTimeout(r, 10)); } return true; };
+  const qpoll = async (cond, ms) => { const t0 = CLK.now(); while (!cond()) { if (CLK.now() - t0 > ms) return false; await CLK.advance(10); } return true; };
   const answerAsked = () => {
     const q = NEU.quiz.questions[NEU.quiz.index];
     const opts = doc.querySelectorAll('#quizOpts .quiz__o');
@@ -1146,7 +1147,7 @@ console.log('\nP1-I probes: music ids, kit heal-on-action, quiz read-first, endi
     NEU.quiz.fast(false);
     NEU.quiz.open();
     let asked = false;
-    for (let k = 0; k < 100 && !asked; k++) { await new Promise(r => setTimeout(r, 50)); asked = NEU.quiz.state === 'ask'; }
+    for (let k = 0; k < 100 && !asked; k++) { await CLK.advance(50); asked = NEU.quiz.state === 'ask'; }
     ok('P1-32: quiz reaches ask state', asked);
     ok('P1-32: clock is off while reading (read-first)', asked && NEU.quiz.clockOn === false);
     if (asked) {
@@ -1158,8 +1159,8 @@ console.log('\nP1-I probes: music ids, kit heal-on-action, quiz read-first, endi
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 console.log('\n5. sans/talk debugger logs: counts and ids only, never line text');
 {
-  const sleep = (ms) => new Promise(r => setTimeout(r, ms));
-  const until = async (fn, ms = 5000) => { const t0 = Date.now(); while (!fn()) { if (Date.now() - t0 > ms) return false; await sleep(10); } return true; };
+  const sleep = (ms) => CLK.advance(ms);
+  const until = async (fn, ms = 5000) => { const t0 = CLK.now(); while (!fn()) { if (CLK.now() - t0 > ms) return false; await sleep(10); } return true; };
   const logs = [], ever = [];
   const NEU = boot(null, 'https://www.neu.ac/', ['game/sans.js']);
   const w = NEU.__w, doc = w.document;
@@ -1264,7 +1265,7 @@ console.log('\nP2-2 boss rush chain');
 
 console.log('\n6. P2-9 keyboard aim: sword aim+swing, key aim+throw');
 {
-  const until = async (fn, ms = 8000) => { const t0 = Date.now(); while (!fn()) { if (Date.now() - t0 > ms) return false; await new Promise(r => setTimeout(r, 10)); } return true; };
+  const until = async (fn, ms = 8000) => { const t0 = CLK.now(); while (!fn()) { if (CLK.now() - t0 > ms) return false; await CLK.advance(10); } return true; };
   const key = (w, k) => new w.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true });
   {
     const NEU = boot(null, 'https://www.neu.ac/', ['game/sans.js']);
@@ -1299,5 +1300,6 @@ console.log('\n6. P2-9 keyboard aim: sword aim+swing, key aim+throw');
     ok('P2-9 key: Enter throws the aimed key into the door (panel opens)', await until(() => !doc.getElementById('panel').hidden));
   }
 }
+ok('the virtual clock really ran', CLK.moved());
 console.log(fail ? 'SOME FAIL' : 'ALL PASS');
 process.exit(fail ? 1 : 0);
