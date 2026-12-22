@@ -1936,7 +1936,7 @@
       var r = li.r;
       if (p.x + r + 32 < camX || p.x - r - 32 > camX + v.w || p.y + r + 32 < camY || p.y - r - 32 > camY + v.h) continue;
       if (li.flicker && !reduced) r *= 1 + Math.sin(now / 70 + e.x * 3) * 0.05;
-      out.push({ x: p.x, y: p.y - 8, r: r, col: L.lampHue ? L.lampHue(li.col, warm) : li.col, glow: li.glow, a: li.a });
+      out.push({ x: p.x + (li.dx || 0), y: p.y - 8 + (li.dy || 0), r: r, col: L.lampHue ? L.lampHue(li.col, warm) : li.col, glow: li.glow, a: li.a });
     }
     /* moonlight (ART-BIBLE §2): a lilac pool per 28x28 tiles, only where the 5x5 tiles round its centre are open ground, so pools
        stay apart (pitch > 2 x 96 px) and never sit on trees or walls. #B892FF is outside lampHue's 20..60, so it keeps its colour */
@@ -2760,6 +2760,8 @@
     /* place the follower at a world point (the kitchen cat, recruited) */
     catSummon: function (x, y) { if (catActive()) catPlace(x, y); },
     nearest: function () { return nearest(promptable); },
-    exitSide: function (e) { return exitSide(e); }
+    exitSide: function (e) { return exitSide(e); },
+    /* the tileset of the room an exit leads to (the door art shows a glimpse of it) */
+    zoneOf: function (id, spawn) { var t = resolve(id, spawn); return t && rooms[t.id] ? rooms[t.id].tileset : null; }
   };
 })();

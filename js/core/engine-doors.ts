@@ -24,14 +24,14 @@
    the curtain parts, the portcullis lifts, the light grows, and gold
    chevrons on the floor point through it.
 
-   PERFORMANCE. Each (style, view, state, near-step, scale, zone) is
-   painted ONCE into two offscreen canvases — the piece, and the light
-   it spills (blitted additively) — and every frame is two drawImage
-   calls plus a handful of fillRects for what moves (motes, vines,
-   sparkles, chevrons). Nothing in draw() builds a gradient, a string
-   or an object after the first frame an exit is seen. Under reduced
-   motion nothing moves at all: the chevrons hold still and the light
-   does not flicker.                                                    */
+   What a passage is made of comes from the zone it stands in (KIT); what
+   you see through it is a small painting of the zone it leads to (FAR).
+
+   PERFORMANCE. Each (style, view, state, near-step, scale, zone, goal) is
+   painted ONCE into an offscreen canvas; a frame is one drawImage and a
+   handful of fillRects for what moves (flames, motes, sparkles, chevrons).
+   The light itself is the light engine's (light() below). Under reduced
+   motion nothing moves at all.                                         */
 
 (function () {
   'use strict';
@@ -39,7 +39,7 @@
   var T = 16;
 
   /* the bake box, in world px, and where the feet anchor sits in it */
-  var BW = 60, BH = 68, AX = 30, AY = 46;
+  var BW = 68, BH = 72, AX = 34, AY = 64;
 
   function look() { return NEU.engineLook; }
   function reduced() { var L = look(); return !!(L && L.reduced); }
@@ -52,7 +52,6 @@
   var DULL = ['#3A3428', '#5E5440', '#8A7A4A', '#A89868'];   /* a lock's brass */
   var COLD = ['#0E1226', '#1E2A4E', '#4A64A8', '#9FB8FF'];
   var VELV = ['#22081A', '#3E0F2C', '#62183F', '#8E2C58'];
-  var THORN = ['#1A1018', '#3A2433', '#5E3E52', '#86627A'];
 
   /* used when the engine has not registered the tileset (the gallery) */
   var TS_FALLBACK = {
@@ -85,17 +84,13 @@
     var c = (tsd && tsd.colours) || TS_FALLBACK[ts] || TS_FALLBACK.castle;
     var L = look();
     var warm = tint || (L && L.zone ? L.zone(ts).warm : null) || WARM[ts] || '#FFE2A0';
-    var wall = c['#'] || '#16141E', base = c['.'] || '#141420', leaf = c['~'] || '#101725';
+    var wall = c['#'] || '#16141E', base = c['.'] || '#141420';
     var P = {
       warm: warm,
       /* the light ramp: L4 is the core, L0 the edge of the spill */
       L: [mix(warm, '#120A10', 0.82), mix(warm, '#2A1418', 0.6), mix(warm, '#7A3A28', 0.35), warm, mix(warm, '#FFFFFF', 0.55)],
-      cap: relight(wall, 0.075, 1.0), rim: relight(wall, 0.165, 1.1),
       face: relight(wall, 0.205, 1.0), faceLo: relight(wall, 0.125, 1.0),
-      floor: relight(base, 0.165), floorLo: relight(base, 0.11),
-      /* the zone's stone, a step brighter than its walls so a frame reads */
-      st: [relight(wall, 0.1, 1.1), relight(wall, 0.18, 1.1), relight(wall, 0.27, 1.15), relight(wall, 0.37, 1.2), relight(wall, 0.5, 1.2)],
-      fol: [relight(leaf, 0.06, 1.3), relight(leaf, 0.11, 1.35), relight(leaf, 0.17, 1.35), relight(leaf, 0.25, 1.3), relight(leaf, 0.36, 1.25)],
+      floor: relight(base, 0.165),
       path: mix(relight(c[','] || base, 0.28, 1.3), warm, 0.3),
       /* the magic: a portal / rift / frame's own colour */
       M: null
@@ -109,15 +104,15 @@
   /* ── the painter ──────────────────────────────────────────────────────
      R() paints world px into the bake canvas, mirrored for a west-facing
      ('w') piece so every edge-on drawing is written once. */
-  var P = { g: null, S: 1, fl: false, nolock: false };
+  var P = { g: null, S: 1, fl: false, nolock: false, lamps: null };
   function R(c, x, y, w, h) {
     if (w <= 0 || h <= 0) return;
     if (P.fl) x = -x - w;
     P.g.fillStyle = c;
     P.g.fillRect((AX + x) * P.S, (AY + y) * P.S, w * P.S, h * P.S);
   }
-  function A(a) { P.g.globalAlpha = a; }
   function D(c, x, y) { R(c, x, y, 1, 1); }
+  function rub(x, y, w, h) { P.g.clearRect((AX + (P.fl ? -x - w : x)) * P.S, (AY + y) * P.S, w * P.S, h * P.S); }
   /* a little sprite from rows; '.' is empty, other chars index pal */
   function stamp(rows, pal, x, y) {
     for (var r = 0; r < rows.length; r++) for (var k = 0; k < rows[r].length; k++) {
@@ -125,1014 +120,586 @@
       if (ch !== '.' && pal[ch]) R(pal[ch], x + k, y + r, 1, 1);
     }
   }
-  /* rows of [y, x0, x1) spans — the outline of an arch, an oval, a mouth */
-  function spans(c, list) { for (var i = 0; i < list.length; i += 3) R(c, list[i + 1], list[i], list[i + 2] - list[i + 1], 1); }
-  /* a symmetric shape from half-widths, rows from y0 down */
-  function sym(c, y0, half, cx) {
-    cx = cx || 0;
-    for (var i = 0; i < half.length; i++) if (half[i] > 0) R(c, cx - half[i], y0 + i, half[i] * 2, 1);
-  }
-
-  var PADLOCK = ['.sss.', 's...s', 's...s', 'kkkkk', 'kGGGk', 'kGkGk', 'kgggk', 'kkkkk'];
-  function padlock(x, y) { if (P.nolock) return; stamp(PADLOCK, { s: IRON[3], k: OUT, G: DULL[3], g: DULL[2] }, x, y); }
+  var PADLOCK = ['..sss..', '.s...s.', '.s...s.', 'kkkkkkk', 'kHGGGgk', 'kHGkGgk', 'kHGkGgk', 'kGGGggk', 'kkkkkkk'];
+  function padlock(x, y) { if (P.nolock) return; stamp(PADLOCK, { s: IRON[3], k: OUT, H: DULL[3], G: DULL[2], g: DULL[1] }, x - 1, y); }
   /* a chain on a slope from (x0,y0) to (x1,y1), links alternating */
   function chain(x0, y0, x1, y1) {
     if (P.nolock) return;   /* the lock is gone: so is its chain (the cast's padlockOff) */
     var n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
     for (var i = 0; i <= n; i += 2) {
       var x = Math.round(x0 + (x1 - x0) * i / n), y = Math.round(y0 + (y1 - y0) * i / n);
-      if ((i >> 1) & 1) { R(OUT, x - 1, y - 1, 3, 3); R(IRON[2], x, y - 1, 1, 3); }
-      else { R(OUT, x - 1, y - 1, 3, 3); R(IRON[3], x - 1, y, 3, 1); }
+      R(OUT, x - 1, y - 1, 3, 3);
+      if ((i >> 1) & 1) R(IRON[2], x, y - 1, 1, 3); else R(IRON[3], x - 1, y, 3, 1);
     }
   }
   /* a plank, nailed, on a slope */
-  function plank(x0, y0, x1, y1, wd) {
+  function plank(x0, y0, x1, y1) {
     var n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
     for (var i = 0; i <= n; i++) {
       var x = Math.round(x0 + (x1 - x0) * i / n), y = Math.round(y0 + (y1 - y0) * i / n);
-      R(OUT, x - 1, y - 1, 3, 4); R(wd[2], x - 1, y, 3, 2); R(wd[3], x - 1, y, 3, 1);
+      R(OUT, x - 1, y - 1, 3, 5); R(OAK[2], x - 1, y, 3, 3); R(OAK[3], x - 1, y, 3, 1);
     }
-    D(IRON[3], Math.round(x0 + (x1 - x0) * 0.15), Math.round(y0 + (y1 - y0) * 0.15) + 1);
-    D(IRON[3], Math.round(x0 + (x1 - x0) * 0.85), Math.round(y0 + (y1 - y0) * 0.85) + 1);
-  }
-  /* the stepped spill of light on the floor, in front of a passage.
-     F: down from y 0; B: up from y -16; E: right from x 8. */
-  function spill(o, c, mid, w0, len, a) {
-    for (var r = 0; r < len; r++) {
-      var w = w0 + 2 * ((o === 'E' ? r / 3 : r * 2 / 3) | 0);
-      var k = r < len * 0.34 ? 1 : r < len * 0.67 ? 0.6 : 0.3;
-      A(a * k);
-      if (o === 'F' || o === 'H') R(c, mid - (w >> 1), r, w, 1);
-      else if (o === 'B') R(c, mid - (w >> 1), -17 - r, w, 1);
-      else R(c, 8 + r, mid - (w >> 1), 1, w);
-    }
-    A(1);
+    D(IRON[3], Math.round(x0 + (x1 - x0) * 0.12), Math.round(y0 + (y1 - y0) * 0.12) + 1);
+    D(IRON[3], Math.round(x0 + (x1 - x0) * 0.88), Math.round(y0 + (y1 - y0) * 0.88) + 1);
   }
 
+  /* ── what a passage is made of: the zone it stands in ───────────────
+     m: the frame, [joint, dark, mid, light, edge]; prof: which opening; j: how thick the frame is; course: its block height. */
+  var OAK = ['#2A1A18', '#4C3028', '#6E4836', '#8E6448'], LEAF = ['#16302C', '#24483A', '#386448', '#5A8A58', '#8CB878'];
+  var KIT = {
+    woods:   { m: ['#241A20', '#443230', '#64493A', '#8A694C', '#B2946C'], prof: 'round', j: 5, course: 9, leaf: 'oak' },
+    castle:  { m: ['#241E3A', '#443C62', '#625A86', '#8880AC', '#B8B0D2'], prof: 'gothic', j: 5, course: 6, leaf: 'oak' },
+    city:    { m: ['#24161E', '#54323A', '#7A4A4A', '#9C685E', '#C0907E'], prof: 'flat', j: 4, course: 4, leaf: 'shop' },
+    home:    { m: ['#3A2E40', '#6A5C72', '#988A9C', '#C2B4BE', '#EADEDC'], prof: 'flat', j: 3, course: 40, leaf: 'panel' },
+    savanna: { m: ['#4A2A22', '#844E34', '#AC7048', '#CE965E', '#EABE84'], prof: 'mud', j: 5, course: 8, leaf: 'cloth' },
+    prize:   { m: ['#442014', '#84501E', '#B8802C', '#DEB04A', '#FFE6A0'], prof: 'flat', j: 3, course: 40, leaf: 'star' },
+    exo:     { m: ['#141C2A', '#34445A', '#54687E', '#7E94A6', '#B4C8D0'], prof: 'bulk', j: 5, course: 12, leaf: 'slide' },
+    storm:   { m: ['#141C2E', '#34425C', '#52667E', '#76899E', '#A8BCC8'], prof: 'round', j: 6, course: 7, leaf: 'oak' }
+  };
+  function kitOf(ts) {
+    ts = String(ts || '').replace(/^wex_/, '');
+    ts = { lab: 'exo', mountain: 'storm', tavern: 'home', scal: 'castle', dungeon: 'castle' }[ts] || ts;
+    return KIT[ts] ? ts : 'castle';
+  }
+  /* the opening: half-widths, top row first, the last row is the sill */
+  function prof(top, w, h) { var a = top.slice(); while (a.length < h) a.push(w); return a; }
+  var PROF = {
+    gothic: prof([1, 2, 3, 4, 4, 5, 5, 6, 6, 6, 7, 7], 7, 30), round: prof([3, 4, 5, 6, 6, 7], 7, 28), mud: prof([4, 5, 6, 6, 7, 7], 7, 28),
+    flat: prof([7], 7, 28), bulk: prof([4, 5, 6, 7], 7, 29), wide: prof([9, 10], 10, 28), slot: prof([7], 7, 40), low: prof([4, 6, 7, 8, 8], 9, 23)
+  };
+  function inside(pr, x, y) { var h = pr[y + pr.length]; return h !== undefined && x >= -h && x < h; }
+  /* a frame of cut blocks that follows the opening: lit on its upper left, dark on its right, joints that fan over the arch */
+  function frame(pr, j, m, course) {
+    var top = -pr.length, spring = top; while (pr[spring - top] < 7) spring++;
+    function block(x, y) {
+      if (y >= spring || course > 30) return y < spring - 1 && course > 30 ? 0 : Math.floor((y + 200) / course) * 2 + (x < 0 ? 0 : 1);
+      return 100 + Math.floor(Math.atan2(spring + 2 - y, x + 0.5) * 7 / Math.PI + 0.5);
+    }
+    for (var y = Math.max(-AY, top - j - 1); y < 0; y++) for (var x = -9 - pr[pr.length - 1]; x < 9 + pr[pr.length - 1]; x++) {
+      if (inside(pr, x, y)) continue;
+      var d = 99;
+      for (var b = -j - 1; b <= j + 1; b++) for (var a = -j - 1; a <= j + 1; a++) if (y + b < 0 && inside(pr, x + a, y + b)) d = Math.min(d, a * a + b * b);
+      d = Math.sqrt(d);
+      if (d > j + 1.3) continue;
+      if (d > j + 0.3) { D(m[0], x, y); continue; }
+      var k = block(x, y), up = block(x, y - 1), h = hashf(k, 3), c = h < 0.3 ? 1 : h > 0.75 ? 3 : 2;
+      if (d < 1.2) c = x < 0 ? 1 : 3;                                  /* the reveal */
+      else if (d > j - 0.8) c = x < 0 || y < top ? 4 : 1;
+      if (block(x + 1, y) !== k || block(x, y + 1) !== k) c = 0; else if (up !== k && c < 4) c++;
+      D(m[c], x, y);
+    }
+  }
+  /* a course wall, seen face-on */
+  function courses(m, x, y, w, h, bh) {
+    R(m[2], x, y, w, h);
+    for (var r = 0; r * bh < h; r++) {
+      var y0 = y + r * bh, hh = Math.min(bh, y + h - y0), off = (r & 1) * 4;
+      R(m[3], x, y0, w, 1); R(m[0], x, y0 + hh - 1, w, 1);
+      for (var k = off - 8; k < w; k += 8) { if (k >= 0) R(m[0], x + k, y0, 1, hh); if (hashf(k + r * 7, 5) < 0.35) R(m[1], x + Math.max(0, k + 1), y0 + 1, Math.min(6, w - Math.max(0, k + 1)), Math.max(0, hh - 2)); }
+    }
+  }
+  /* a bracket lantern: the light() of the passage hangs in it */
+  function lantern(x, y, on, c?) {
+    R(OUT, x - 2, y - 1, 5, 8); R(IRON[2], x - 1, y - 1, 3, 1); D(IRON[3], x, y - 2);
+    R(on ? c || '#FFB84A' : COLD[1], x - 1, y, 3, 5); R(on ? '#FFE9A8' : COLD[2], x, y + 1, 1, 3); R(IRON[1], x - 2, y + 5, 5, 1);
+    if (on && P.lamps) P.lamps.push(x, y + 2);
+  }
+  /* leaves in clusters along a line of [x, y, r] */
+  function foliage(list, dark?) {
+    for (var pass = 0; pass < 4; pass++) for (var i = 0; i < list.length; i++) {
+      var b = list[i], r = b[2] - [-1, 0, 2, 3][pass];
+      for (var y = -r; y <= r; y++) for (var x = -r - 1; x <= r + 1; x++) {
+        var n = hashf(((b[0] + x) >> 1) * 13 + ((b[1] + y) >> 1) * 7 + pass, 9);
+        if (x * x * 0.8 + y * y * 1.2 > r * r * (0.7 + n * 0.5)) continue;
+        if (pass > 1 && n < 0.45) continue;
+        D(pass === 0 ? '#0E1C1E' : LEAF[Math.max(0, pass - (dark ? 1 : 0))], b[0] + x - (pass > 1 ? 1 : 0), b[1] + y - (pass > 1 ? 2 : 0));
+      }
+    }
+  }
+
+  /* ── the far side ───────────────────────────────────────────────────
+     Every open passage shows where it goes: a small painting of the DESTINATION zone, path running into it, one lamp at the end. */
+  var FAR = {
+    woods:   { sky: ['#122434', '#1E3E4A', '#3E7470'], sil: '#14282E', far: '#28504E', fl: ['#2E5046', '#3A6252'], path: ['#7E6E58', '#A29078'], lamp: '#FFC860' },
+    castle:  { sky: ['#1C1432', '#30244E', '#54427C'], sil: '#2A2046', far: '#43366A', fl: ['#4A4070', '#5C5284'], path: ['#7E2C56', '#A63E6A'], lamp: '#FFB84A' },
+    city:    { sky: ['#101632', '#222C56', '#544888'], sil: '#161E3C', far: '#2A3260', fl: ['#303C5C', '#3E4C70'], path: ['#56668C', '#7484A8'], lamp: '#FF5FAE' },
+    home:    { sky: ['#4A4268', '#5E5680', '#7E749C'], sil: '#5E3E38', far: '#74504A', fl: ['#84583E', '#9E7048'], path: ['#5A5CA6', '#7E82CA'], lamp: '#FFD070' },
+    savanna: { sky: ['#4A2654', '#9A4460', '#EE9A52'], sil: '#4C2840', far: '#7E3E50', fl: ['#A46646', '#BC8052'], path: ['#D49C6A', '#E8BC88'], lamp: '#FFC04A' },
+    prize:   { sky: ['#30103A', '#621C50', '#A03070'], sil: '#4A163E', far: '#7A2456', fl: ['#46264E', '#5E3664'], path: ['#A82854', '#CE4870'], lamp: '#FFCC50' },
+    exo:     { sky: ['#0E1A28', '#1A3244', '#2E5E70'], sil: '#142232', far: '#24404E', fl: ['#2C4054', '#3E566C'], path: ['#2E90A8', '#6ADCE8'], lamp: '#50E8FF' },
+    storm:   { sky: ['#101830', '#22345A', '#54709A'], sil: '#182440', far: '#30466C', fl: ['#304460', '#42587A'], path: ['#62789A', '#869EBC'], lamp: '#BFD3FF' }
+  };
+  function skyline(z, i, w) {
+    var u = i / w, d = Math.abs(i + 0.5 - w / 2);
+    switch (z) {
+      case 'woods': return d < w * 0.16 ? 0 : 5 + Math.round(d * 0.7) + [0, 2, 4, 1, 3][i % 5];
+      case 'castle': return d < w * 0.2 ? 0 : i % 5 < 2 ? 99 : 0;
+      case 'city': return d < w * 0.14 ? 0 : [7, 7, 7, 10, 10, 5, 5, 9, 9, 9, 6, 6][i % 12] + (d > w * 0.35 ? 3 : 0);
+      case 'home': return u < 0.36 ? 5 : u > 0.72 ? 9 : 0;
+      case 'savanna': return u > 0.55 && u < 0.98 ? (Math.abs(u - 0.76) < 0.05 ? 7 : 0) : 1;
+      case 'prize': return d < w * 0.22 ? 0 : 99;
+      case 'exo': return d < w * 0.2 ? 0 : i % 4 === 0 ? 99 : 6;
+    }
+    return 3 + Math.round(d * 0.8) + (i % 3);
+  }
+  function far(z, x, y, w, h, clip?) {
+    var F = FAR[z], hz = Math.round(h * 0.45), i, j, t;
+    function px(c, a, b, ww, hh) {                                     /* clipped to the opening */
+      if (!clip) { a = Math.max(0, a); b = Math.max(0, b); R(c, x + a, y + b, Math.min(ww, w - a), Math.min(hh, h - b)); return; }
+      for (var v = Math.max(0, b); v < Math.min(h, b + hh); v++) { var hw = clip[clip.length + y + v]; if (hw === undefined) continue; var l = Math.max(x + a, -hw), r = Math.min(x + a + ww, hw); R(c, l, y + v, r - l, 1); }
+    }
+    px(F.sky[0], 0, 0, w, h); px(F.sky[1], 0, hz * 0.4 | 0, w, h); px(F.sky[2], 0, hz - 4, w, 4);
+    if (z === 'savanna') { px('#FFD27A', w * 0.3 | 0, hz - 5, 4, 5); px('#FFB04A', (w * 0.3 | 0) - 1, hz - 3, 6, 3); }
+    if (z === 'woods' || z === 'storm') { px('#DCE6EA', w * 0.6 | 0, 3, 2, 2); }
+    for (i = 0; i < w; i++) {
+      t = Math.min(hz, skyline(z, i, w)); if (!t) continue;
+      px(F.sil, i, hz - t, 1, t);
+      if (i && skyline(z, i - 1, w) < skyline(z, i, w)) px(F.far, i, hz - t, 1, t);
+      else if (t < hz) px(F.far, i, hz - t, 1, 1);
+    }
+    if (z === 'savanna') { px(F.sil, w * 0.55 | 0, hz - 9, w * 0.44 | 0, 2); px(F.far, w * 0.6 | 0, hz - 10, w * 0.32 | 0, 1); }
+    if (z === 'city') for (i = 1; i < w; i += 3) if (skyline(z, i, w) > 6) px(hashf(i, 2) < 0.5 ? '#FFD070' : '#8890C0', i, hz - 5 - (i % 2), 1, 2);
+    if (z === 'prize') for (i = 1; i < w; i += 2) if (skyline(z, i, w)) px(F.far, i, 0, 1, hz);
+    for (j = hz; j < h; j++) {                                          /* the floor, and the way over it */
+      var u = (j - hz + 1) / (h - hz), hw = Math.max(1, Math.round((0.08 + 0.34 * u) * w)), row = Math.floor(2.4 / (u + 0.12)) & 1, mid = w / 2 | 0;
+      px(F.fl[row], 0, j, w, 1); px(F.path[row], mid - hw, j, hw * 2, 1); px(F.path[1], mid - hw, j, 1, 1);
+    }
+    t = w / 2 | 0; i = w > 20 ? 7 : 3;                                  /* the lamp at the end, and what it touches */
+    px(mix(F.path[1], F.lamp, 0.55), t - 2, hz, 4, 2); px(mix(F.sky[2], F.lamp, 0.35), t - 2, hz - 7, 4, 6);
+    px(F.lamp, t - 1, hz - 6, 2, 3); px('#FFF4D0', t - 1, hz - 5, 1, 1); px(F.sil, t - 1, hz - 3, 1, 3);
+  }
+
+  /* ── leaves: a door's own face, sampled so it can stand ajar ──────── */
+  function leafPx(kind, c, r, h) {
+    var e = c === 0 || r === 0 ? 1 : c === 13 || r === h - 1 ? -1 : 0, d, t;
+    switch (kind) {
+      case 'shop':
+        if (r > 3 && r < 14 && c > 2 && c < 11) return c === 3 || r === 4 ? '#1C343C' : (c + r) % 9 === 0 ? '#FFF0C0' : r > 10 ? '#E8A850' : '#FFCC70';
+        if (r === 18 && c > 1 && c < 12) return '#C4CED6'; if (r === 19 && c > 1 && c < 12) return '#24444C';
+        if (r > h - 5) return e < 0 ? '#5A6270' : r === h - 4 ? '#B0BAC4' : '#848E9A';
+        return e > 0 ? '#5CA0A0' : e < 0 ? '#1E4048' : '#36707A';
+      case 'panel':
+        d = Math.sqrt((c - 6.5) * (c - 6.5) + (r - 7) * (r - 7));
+        if (d < 3.2) return c === 6 || r === 7 ? '#5A2E50' : '#FFD890'; if (d < 4.3) return r < 7 ? '#C486AC' : '#4E2244';
+        if ((r === 14 || r === h - 4) && c > 2 && c < 11) return r === 14 ? '#54264A' : '#B06C98'; if ((c === 3 || c === 10) && r > 14 && r < h - 4) return c === 3 ? '#54264A' : '#B06C98';
+        if (c === 11 && (r === 15 || r === 16)) return r === 15 ? GOLD[3] : GOLD[1];
+        return e > 0 ? '#B06C98' : e < 0 ? '#54264A' : '#86466E';
+      case 'cloth':
+        t = r % 9; d = (c + (r / 9 | 0) * 2) % 4;
+        if (r > h - 4) return c % 2 ? '#E8C88C' : '#7A3A3A';
+        if (t < 2) return '#3E4480'; if (t === 2) return '#E8D8B0'; if (t < 6) return (t === 3 && d === 1) || (t === 4 && d !== 3) || (t === 5 && d === 1) ? '#F0C060' : '#B04A3A'; if (t === 6) return '#E8D8B0';
+        return c % 5 === 0 ? '#2E7A78' : '#46A098';
+      case 'star':
+        d = Math.abs(c - 6.5) + Math.abs(r - 9);
+        if (d < 3.6 || (Math.abs(c - 6.5) < 1 && Math.abs(r - 9) < 5) || (r === 9 && c > 1 && c < 12)) return r < 9 ? GOLD[3] : GOLD[2];
+        if (r > h - 4) return r === h - 3 ? GOLD[3] : GOLD[1];
+        if (c === 11 && r === 17) return GOLD[3];
+        return e > 0 ? '#D85888' : e < 0 ? '#621638' : (c + r) % 6 === 0 || (c - r + 60) % 6 === 0 ? '#86204E' : '#AC3064';
+      case 'slide':
+        if (c === 6 || c === 7) return c === 6 ? '#1A2636' : '#9CB4C4';
+        if (r === 9 || r === 10) return r === 9 ? '#50E8FF' : '#1E6478'; if (r % 10 === 5) return '#26364A'; if (r % 10 === 6) return '#86A0B2';
+        if ((r > h - 6) && ((c + r) >> 1) % 3 === 0) return '#D8A83A'; if (r > h - 6) return '#242A34';
+        return e > 0 || c === 8 ? '#90A8B8' : e < 0 ? '#2A3C50' : '#5A7086';
+    }
+    t = r === 5 || r === h - 7; if (t || r === 6 || r === h - 6) return c > 11 ? OAK[1] : c % 4 === 1 && t ? IRON[3] : t ? IRON[2] : IRON[1];
+    if (c === 11 && r > 13 && r < 18) return r === 14 ? GOLD[3] : r === 17 ? GOLD[1] : GOLD[2];
+    if (c % 4 === 3) return OAK[0]; if (c % 4 === 0 || r === 0) return OAK[3];
+    return hashf((c >> 2) * 5 + ((r + (c >> 2) * 5) / 7 | 0), 4) < 0.3 ? OAK[1] : OAK[2];
+  }
+  /* hinge on the left (or two halves that slide): lw of 14 px still in the way */
+  function leaf(kind, pr, lw) {
+    var h = pr.length, y0 = -h, r, c, x, col;
+    for (r = 0; r < h; r++) for (x = -7; x < 7; x++) {
+      if (!inside(pr, x, y0 + r)) continue;
+      if (kind === 'slide') { var half = lw / 2, c0 = x < 0 ? x + 7 + (7 - half) : x + half; if (x < 0 ? x + 7 >= half : 7 - x > half) continue; c = x < 0 ? Math.floor(c0) : Math.floor(c0) + (7 - Math.ceil(half)) - (7 - Math.ceil(half)); if (x >= 0) c = 7 + (x - (7 - Math.ceil(half))); }
+      else { if (x + 7 >= lw) continue; c = Math.floor((x + 7) * 14 / lw); }
+      col = leafPx(kind, c, r, h); D(col, x, y0 + r);
+    }
+    if (lw < 14 && kind !== 'slide') for (r = 0; r < h; r++) if (inside(pr, -7 + lw, y0 + r)) D(OUT, -7 + lw, y0 + r);
+  }
+  var AJAR = [9, 5, 3];
+
+  /* what a zone hangs on its frame */
+  function dress(z, pr, open, lamps) {
+    var t = -pr.length, m = KIT[z].m, i, k;
+    if (z === 'castle') {
+      R(m[0], -3, t - 8, 6, 8); R(m[4], -2, t - 7, 4, 1); R(m[3], -2, t - 6, 4, 5); R(open ? GOLD[2] : m[1], -1, t - 5, 2, 1); R(open ? GOLD[2] : m[1], -1, t - 4, 1, 2); R(open ? GOLD[2] : m[1], -1, t - 2, 2, 1);
+      R(m[0], -13, -3, 6, 3); R(m[4], -12, -3, 5, 1); R(m[2], -12, -2, 5, 2); R(m[0], 7, -3, 6, 3); R(m[3], 7, -3, 5, 1); R(m[1], 7, -2, 5, 2);
+      if (lamps) { lantern(-15, -25, open); lantern(15, -25, open); R(IRON[1], -15, -28, 4, 1); R(IRON[1], 12, -28, 4, 1); }
+    } else if (z === 'city') {
+      R(m[0], -13, t - 7, 26, 5); R('#8C96AA', -12, t - 6, 24, 3); R('#B6BECC', -12, t - 6, 24, 1); R('#4E566A', -12, t - 3, 24, 1);
+      if (lamps) { R(OUT, -3, t - 13, 6, 6); R(IRON[2], -3, t - 13, 6, 2); R(open ? '#FFD98A' : COLD[1], -2, t - 11, 4, 3); if (open && P.lamps) P.lamps.push(0, t - 10); }
+      R('#6A7284', -12, 0, 24, 2); R('#98A2B4', -12, 0, 24, 1);
+    } else if (z === 'home') {
+      R(m[0], -13, t - 6, 26, 4); R(m[4], -12, t - 5, 24, 1); R(m[2], -12, t - 4, 24, 2);
+      for (k = -1; k <= 1; k += 2) { i = k * 14; R(OUT, i - 3, -6, 6, 6); R('#A8583E', i - 2, -6, 4, 5); R('#CC7E56', i - 2, -6, 4, 1); foliage([[i, -9, 4]]); D('#F09AC0', i - 2, -11); D('#F6C8D8', i + 1, -9); D('#F09AC0', i, -13); }
+      if (lamps) lantern(-10, t + 3, open);
+    } else if (z === 'savanna') {
+      R(m[0], -15, t - 8, 30, 4); for (i = -14; i < 14; i++) { R(i % 3 ? '#B08A50' : '#7E5C34', i, t - 7, 1, 2); D('#D8B474', i, t - 8); }
+      for (i = -12; i < 12; i += 4) { k = t - 3; if (i > -6 && i < 4) { D('#F0E0C0', i + 1, k); R('#3E4480', i, k + 1, 3, 1); } }
+      for (i = t + 6; i < -4; i += 6) for (k = -1; k <= 1; k += 2) { R('#F0E0C0', k < 0 ? -11 : 9, i, 2, 1); R('#3E4480', k < 0 ? -11 : 9, i + 1, 2, 2); }
+      R('#F0E6D0', -5, t - 12, 2, 2); R('#F0E6D0', 3, t - 12, 2, 2); R('#E0D0B0', -4, t - 11, 2, 2); R('#E0D0B0', 2, t - 11, 2, 2); R('#E0D0B0', -2, t - 10, 4, 3); D(OUT, -1, t - 9); D(OUT, 0, t - 9);
+      if (lamps) { lantern(-14, t - 1, open, '#FF9A3A'); lantern(14, t - 1, open, '#FF9A3A'); }
+    } else if (z === 'prize') {
+      for (i = t; i < -2; i += 5) for (k = -1; k <= 1; k += 2) { R(open ? '#FFD24A' : '#5A4A5E', k < 0 ? -9 : 7, i, 2, 2); D(open ? '#FFF6D0' : '#7A6A7E', k < 0 ? -9 : 7, i); }
+      for (i = -6; i <= 4; i += 5) { R(open ? '#FFD24A' : '#5A4A5E', i, t - 3, 2, 2); D(open ? '#FFF6D0' : '#7A6A7E', i, t - 3); }
+      if (open && P.lamps) P.lamps.push(0, t - 2);
+    } else if (z === 'exo') {
+      k = open ? '#50E8FF' : '#FF5A5A'; i = open ? '#1E6478' : '#6A2430';
+      R(OUT, -5, t - 8, 10, 4); R(i, -4, t - 7, 8, 2); R(k, -4, t - 7, 8, 1);
+      for (i = t + 5; i < -8; i += 9) { R(k, -10, i, 1, 5); R(k, 9, i, 1, 5); }
+      for (i = 0; i < 4; i++) { R(i & 1 ? '#D8A83A' : '#242A34', -12, -6 + i, 4, 1); R(i & 1 ? '#D8A83A' : '#242A34', 8, -6 + i, 4, 1); }
+    } else if (z === 'storm') {
+      R(LEAF[1], -13, t + 2, 3, 6); R(LEAF[2], -13, t + 2, 2, 3); R(LEAF[1], 9, -8, 4, 5); R(LEAF[2], 9, -8, 3, 2); R(LEAF[2], -4, t - 7, 7, 1); R(LEAF[1], -5, t - 6, 5, 2);
+      for (i = 0; i < 6; i++) { k = [3, 5, 4, 7, 9, 10][i]; rub(k, t - 7 + i, 14 - k, 1); D(m[0], k, t - 7 + i); }   /* the corner that fell, and where it lies */
+      R(m[0], 13, -5, 6, 5); R(m[2], 14, -4, 4, 4); R(m[4], 14, -4, 3, 1); R(m[1], 16, -3, 2, 3);
+      k = open ? '#9CC8FF' : COLD[1]; for (i = -1; i <= 1; i += 2) { R(k, i * 10 - 1, -19, 2, 5); D(k, i * 10, -21); D(k, i * 10 - 1, -13); }
+      if (lamps) lantern(-15, -26, open);
+    } else {
+      foliage([[-11, t - 1, 6], [-3, t - 5, 6], [6, t - 4, 6], [12, t, 5], [-13, -3, 3], [13, -2, 3]]);
+      R('#A24A6E', -8, t - 4, 1, 1); R('#E08AA8', 7, t - 7, 1, 1); R('#E08AA8', -13, -5, 1, 1);
+      if (lamps) lantern(0, t + 1, open);
+    }
+  }
+  function shutF(z, h) {
+    if (z === 'exo') { if (!P.nolock) { R('#FF5A5A', -5, -17, 10, 2); R('#6A2430', -5, -15, 10, 1); } return; }
+    chain(-7, -h + 9, 6, -9); padlock(-2, -Math.round(h / 2) - 4);
+  }
+
+  /* seen edge-on: the way runs left through the wall. The far side of the cut shows its face, the near side only its cap. */
+  /* the far jamb of a side passage, seen face-on: big quiet pieces, the zone's own way of building */
+  function jamb(z, m, x, y, w, h) {
+    var i, b = y + h;
+    R(m[2], x, y, w, h);
+    if (z === 'castle' || z === 'city' || z === 'storm') {
+      for (i = y + 6; i < b; i += 6) { R(m[1], x, i, w, 1); R(m[1], x + (((i - y) / 6) & 1 ? 3 : 8), i - 5, 1, 5); }
+    } else if (z === 'savanna') { R('#F0E0C0', x, y + 7, w, 1); for (i = 0; i < w; i += 3) R('#3E4480', x + i, y + 9, 2, 1); R(m[1], x, b - 4, w, 4); }
+    else if (z === 'home' || z === 'prize') { R(m[3], x, b - 9, w, 1); R(m[1], x, b - 8, w, 8); for (i = 2; i < w; i += 5) R(m[2], x + i, b - 6, 3, 5); }
+    else if (z === 'exo') { R(m[1], x, y + (h >> 1), w, 1); R(m[3], x, y + (h >> 1) + 1, w, 1); D(m[4], x + w - 3, y + 3); D(m[4], x + w - 3, b - 3); }
+    else for (i = y + 5; i < b; i += 5) { R(m[1], x, i, w, 1); D(m[1], x + ((i * 3) % w + w) % w, i - 2); }
+    R(m[0], x, y, w, 1); R(m[1], x, y + 1, w, 1);                                 /* the lintel's shadow */
+    R(m[1], x, b - 1, w, 1);
+  }
+  function pier(m, x, top, bh) {
+    var h = -12 - top, i;
+    R(m[0], x - 1, top - 3, 9, h + 4); R(m[2], x, top, 7, h); R(m[3], x + 1, top, 2, h); R(m[4], x, top, 1, h); R(m[1], x + 5, top, 2, h);
+    for (i = top + bh + 1; i < -16; i += bh) { R(m[0], x, i, 7, 1); R(m[4], x, i + 1, 3, 1); }
+    R(m[4], x - 1, top - 2, 9, 1); R(m[3], x - 1, top - 1, 9, 1); R(m[1], x - 1, top, 9, 1);       /* capital */
+    R(m[3], x - 1, -15, 9, 2); R(m[4], x - 1, -15, 3, 1); R(m[1], x - 1, -13, 9, 1); R(m[1], x + 6, -15, 2, 3);     /* base */
+  }
+  function sideCut(z, dz, open, nl, kind, tall?) {
+    var K = KIT[z], m = K.m, F = FAR[dz], i, top = -(tall || 34), lw;
+    R(m[0], -9, top - 1, 19, 1 - top);
+    jamb(z, m, -9, top + 2, 12, -16 - top); R(m[4], -9, top, 12, 1); R(m[3], -9, top + 1, 12, 1);
+    if (open) {                                                         /* the far light on the cut's face, floor and all */
+      R(F.sky[1], -9, top + 5, 4, -14 - top - 5); R(F.sky[2], -9, -20, 4, 6); R(F.lamp, -8, -21, 2, 3); D('#FFF4D0', -8, -20);
+      R(m[0], -5, top + 4, 1, -18 - top); R(mix(m[3], F.lamp, 0.5), -4, top + 5, 1, -19 - top);
+    } else R(VOID, -9, top + 5, 4, -14 - top - 5);
+    R(open ? F.fl[0] : m[0], -9, -14, 18, 13);
+    if (open) { R(F.path[0], -9, -12, 18, 9); for (i = -6; i < 8; i += 5) R(F.fl[1], i, -12, 1, 9); R(F.path[1], -9, -12, 18, 1); R(mix(F.path[1], F.lamp, 0.4), -9, -11, 3, 7); }
+    /* the pier on the room's side, with its capital */
+    pier(m, 3, top, z === 'exo' ? 9 : K.course > 30 ? 60 : 6);
+    R(m[0], -9, -2, 19, 3); R(m[2], -9, -1, 18, 1); R(m[3], 3, -3, 7, 1); R(m[2], 3, -2, 7, 2);          /* the near side's cap */
+    if (kind) {
+      lw = open ? AJAR[nl] : 14;
+      if (lw === 14 || kind === 'slide') { if (lw > 3) { i = kind === 'slide' && open ? Math.round(12 * lw / 14) : 28; for (var r = 0; r < Math.min(i, -3 - top - 4); r++) { var c = leafPx(kind, 3, r, 29); R(leafPx(kind, 1, r, 29), 0, top + 5 + r, 1, 1); R(c, 1, top + 5 + r, 2, 1); D(OUT, -1, top + 5 + r); } } }
+      else for (i = 0; i < 14 - lw; i++) for (r = 0; r < 18; r++) D(leafPx(kind, Math.floor(i * 14 / (14 - lw)), Math.floor(r * 1.5), 28), 2 - i, top + 4 + r);
+    }
+    if (z === 'exo') { i = open ? '#50E8FF' : '#FF5A5A'; R(i, 6, top + 5, 2, 9); } else if (z === 'prize') for (i = top + 4; i < -16; i += 4) { R(open ? '#FFD24A' : '#5A4A5E', 6, i, 2, 2); } else lantern(12, top + 7, open, z === 'savanna' ? '#FF9A3A' : null);
+    if (z === 'woods') foliage([[-6, top - 1, 5], [2, top - 4, 6], [9, top - 2, 5]]);
+    if (!open) { if (kind) { if (z !== 'exo') padlock(0, -20); } else { plank(-7, top + 9, 2, -5); plank(-7, -7, 2, top + 12); } }
+  }
+  /* seen from behind: the wall's top with a gap in it, the way running down and out */
+  function backCut(z, dz, open, nl, kind, half?) {
+    var m = KIT[z].m, F = FAR[dz], w = half || 7, i, k, lw = open ? AJAR[nl] : 14;
+    R(m[0], -w - 6, -21, w * 2 + 12, 21);
+    if (open) {
+      R(F.fl[0], -w, -17, w * 2, 17); R(F.path[0], -w + 2, -17, w * 2 - 4, 17); for (i = -14; i < 0; i += 5) R(F.fl[1], -w + 2, i, w * 2 - 4, 1); R(F.path[1], -w + 2, -17, 1, 17);
+      R(mix(F.path[1], F.lamp, 0.35), -w + 1, -5, w * 2 - 2, 5); R(mix(F.path[1], F.lamp, 0.6), -w + 2, -2, w * 2 - 4, 2);
+    } else R(VOID, -w, -17, w * 2, 17);
+    for (k = -1; k <= 1; k += 2) {                                      /* two piers from above */
+      i = k < 0 ? -w - 5 : w; R(m[2], i, -20, 5, 20); R(m[4], i, -20, 5, 1); R(m[3], i, -19, 1, 19); R(m[1], i + 4, -19, 1, 19); R(m[0], i, -12, 5, 1); R(m[3], i, -11, 5, 1); R(m[0], i, -5, 5, 1); R(m[3], i, -4, 5, 1);
+      R(m[0], i - 1, -25, 7, 6); R(m[3], i, -24, 5, 4); R(m[4], i, -24, 5, 1);
+      if (z === 'exo') R(open ? '#50E8FF' : '#FF5A5A', i + 1, -23, 3, 2); else if (z === 'prize') { R(open ? '#FFD24A' : '#5A4A5E', i + 1, -23, 3, 2); } else if (z === 'woods') foliage([[i + 2, -23, 5]]); else lantern(i + 2, -29, open, z === 'savanna' ? '#FF9A3A' : null);
+    }
+    R(m[0], -w, -20, w * 2, 4); R(m[4], -w, -19, w * 2, 1); R(m[3], -w, -18, w * 2, 1);                /* the sill */
+    if (kind) {
+      if (kind === 'slide') { k = Math.round(lw / 2); if (k > 1) { R('#2A3C50', -7, -13, k, 5); R('#90A8B8', -7, -13, k, 2); R('#2A3C50', 7 - k, -13, k, 5); R('#90A8B8', 7 - k, -13, k, 2); } }
+      else { R(OUT, -7, -14, lw, 6); for (i = 0; i < lw; i++) { R(leafPx(kind, i * 14 / lw | 0, 2, 28), -7 + i, -13, 1, 2); R(leafPx(kind, i * 14 / lw | 0, 20, 28), -7 + i, -11, 1, 2); } }
+    }
+    if (!open) { if (!kind) { plank(-w, -13, w - 1, -4); plank(-w, -4, w - 1, -13); } else if (z !== 'exo') { chain(-7, -11, 6, -5); padlock(-2, -13); } }
+  }
+  function sill(m, w) { R(m[0], -w - 1, -1, w * 2 + 2, 4); R(m[4], -w, 0, w * 2, 1); R(m[2], -w, 1, w * 2, 1); }
+
   /* ── the styles ───────────────────────────────────────────────────────
-     draw(o, open, nl, C, v)  the piece        o: 'F'|'B'|'E'|'H'
-     glow(o, open, nl, C, v)  the light it spills (added)
-     anim(o, open, near, t, C, v)  per frame: small things that move
-     nl is the near step: 0 far, 1 close, 2 touching. v = variant. */
+     draw(o, open, nl, C, v)  the piece        o: 'F'|'B'|'E'|'H'|'P'
+     nl is the near step: 0 far, 1 close, 2 touching. v = variant. C.z is
+     the zone it stands in, C.to the zone it leads to. */
   var STYLES = {};
   var DESC = {};
   function style(name, desc, def) { STYLES[name] = def; DESC[name] = desc; }
-
-  /* ── door ─────────────────────────────────────────────────────────── */
-  function doorFrame(C) { return C.ts === 'castle' || C.ts === 'prize' ? C.st : C.wood; }
-  style('door', 'a wooden door in a frame: iron straps, a gold ring; it opens a crack as you come near and the room beyond spills out',
-  {
-    draw: function (o, open, nl, C) {
-      var fr = doorFrame(C), w = C.ts === 'home' ? ['#3A3036', '#55464C', '#706066', '#8E7C80'] : WOOD;
-      var lw, k;
-      if (o === 'F') {
-        R(OUT, -8, -24, 16, 24);
-        R(fr[1], -7, -23, 14, 23); R(fr[2], -7, -23, 14, 1); R(fr[2], -7, -23, 1, 23); R(fr[0], 6, -22, 1, 22);
-        R(OUT, -2, -25, 4, 3); R(open ? GOLD[2] : fr[3], -1, -24, 2, 2);
-        R(OUT, -6, -20, 12, 20);
-        /* behind the leaf: the other room, or cold dark */
-        if (open) {
-          R(C.L[1], -5, -19, 10, 19); R(C.L[2], -4, -17, 8, 17); R(C.L[3], -3, -14, 6, 14); R(C.L[4], -2, -10, 4, 10);
-          R(C.L[3], -5, -3, 10, 3); R(C.L[4], -4, -2, 8, 2);
-        } else R(COLD[0], -5, -19, 10, 19);
-        lw = open ? [10, 6, 2][nl] : 10;
-        R(w[1], -5, -19, lw, 19);
-        for (k = 3; k < lw; k += 3) R(w[0], -5 + k, -19, 1, 19);
-        R(w[2], -5, -19, lw, 1); R(w[2], -5, -19, 1, 19);
-        if (lw < 10) { R(w[0], -6 + lw, -19, 1, 19); R(OUT, -5 + lw, -19, 1, 19); }
-        R(IRON[1], -5, -16, Math.min(lw, 7), 2); R(IRON[2], -5, -16, Math.min(lw, 7), 1);
-        R(IRON[1], -5, -6, Math.min(lw, 7), 2); R(IRON[2], -5, -6, Math.min(lw, 7), 1);
-        if (lw >= 6) { var hx0 = -5 + lw - 3; R(OUT, hx0 - 1, -12, 3, 4); R(GOLD[1], hx0, -11, 1, 2); D(GOLD[3], hx0, -11); }
-        /* the arch at the top of the opening */
-        R(OUT, -5, -19, 2, 1); R(OUT, 3, -19, 2, 1); D(OUT, -5, -18); D(OUT, 4, -18);
-        R(fr[3], -7, -1, 3, 1); R(fr[3], 4, -1, 3, 1);
-        if (!open) {
-          R(OUT, -8, -12, 16, 4); R(IRON[1], -7, -11, 14, 2); R(IRON[2], -7, -11, 14, 1);
-          D(IRON[3], -6, -11); D(IRON[3], 5, -11);
-          padlock(-2, -14);
-        }
-      } else if (o === 'E') {
-        /* the passage through the wall, its far wall in shadow */
-        R(OUT, -8, -23, 16, 23);
-        if (open) {
-          R(C.L[0], -8, -20, 12, 8);
-          R(C.L[1], -8, -12, 12, 12); R(C.L[2], -8, -11, 9, 10); R(C.L[3], -8, -10, 5, 8); R(C.L[4], -8, -9, 2, 6);
-        } else { R(COLD[0], -8, -20, 12, 20); R(VOID, -8, -12, 6, 10); }
-        /* the lintel running back into the wall, and the front post */
-        R(fr[1], -8, -23, 12, 3); R(fr[2], -8, -23, 12, 1);
-        R(OUT, 3, -24, 5, 24); R(fr[1], 4, -23, 3, 23); R(fr[3], 4, -23, 1, 23); R(fr[2], 4, -23, 3, 1);
-        R(C.cap, -8, -2, 11, 2); R(C.rim, -8, -2, 11, 1);
-        lw = open ? nl : 0;
-        if (lw === 0) {
-          /* shut: the leaf is a thick plank across the passage */
-          R(OUT, -3, -20, 5, 18); R(w[1], -2, -20, 3, 18); R(w[3], 0, -20, 1, 18);
-          R(w[0], -2, -14, 3, 1); R(w[0], -2, -8, 3, 1);
-          R(IRON[2], -2, -17, 3, 1); R(IRON[2], -2, -5, 3, 1);
-          R(OUT, 1, -12, 2, 3); R(GOLD[2], 1, -11, 1, 1);
-        } else {
-          /* swung in against the far wall: now you see its face */
-          var fw = lw === 1 ? 4 : 8, fx = 1 - fw;
-          R(OUT, fx - 1, -21, fw + 2, lw === 1 ? 18 : 14);
-          R(w[lw === 1 ? 0 : 1], fx, -20, fw, lw === 1 ? 16 : 12);
-          for (k = 2; k < fw; k += 3) R(w[0], fx + k, -20, 1, lw === 1 ? 16 : 12);
-          R(w[2], fx, -20, fw, 1);
-          R(IRON[2], fx, -17, Math.min(fw, 5), 1); R(IRON[2], fx, -11, Math.min(fw, 5), 1);
-        }
-        if (!open) { chain(-7, -18, 2, -4); padlock(-2, -15); }
-      } else {
-        /* B: the jambs' tops, a stone sill, and the gap beyond */
-        R(OUT, -8, -16, 16, 16);
-        if (open) { R(C.L[1], -5, -14, 10, 14); R(C.L[2], -5, -10, 10, 10); R(C.L[3], -4, -6, 8, 6); R(C.L[4], -3, -3, 6, 3); }
-        else R(COLD[0], -5, -14, 10, 14);
-        R(fr[1], -8, -16, 3, 16); R(fr[3], -8, -16, 3, 1); R(fr[2], -6, -16, 1, 16);
-        R(fr[1], 5, -16, 3, 16); R(fr[3], 5, -16, 3, 1); R(fr[2], 5, -16, 1, 16);
-        R(C.st[3], -5, -16, 10, 1); R(C.st[2], -5, -15, 10, 1);
-        lw = open ? [10, 5, 2][nl] : 10;
-        if (lw > 2) {
-          R(OUT, -5, -12, lw, 5); R(w[1], -5, -11, lw, 3); R(w[3], -5, -11, lw, 1);
-          for (k = 3; k < lw; k += 3) R(w[0], -5 + k, -11, 1, 3);
-          D(IRON[3], -4, -10); if (lw > 6) D(IRON[3], 3, -10);
-        } else { R(OUT, -5, -14, 3, 12); R(w[2], -5, -14, 2, 11); }
-        /* the mat, on the floor in front */
-        R(OUT, -7, -22, 14, 6); R(VELV[1], -6, -21, 12, 4); R(VELV[2], -5, -20, 10, 2);
-        for (k = -6; k < 6; k += 2) D(open ? GOLD[2] : DULL[1], k, -18);
-        if (!open) { R(OUT, -7, -10, 14, 3); R(IRON[2], -6, -9, 12, 1); padlock(-2, -12); }
-      }
-    },
-    glow: function (o, open, nl, C) {
-      if (!open) {
-        A(0.6);
-        if (o === 'F') R(COLD[2], -5, -1, 10, 1); else if (o === 'B') R(COLD[2], -5, -14, 10, 1); else R(COLD[2], 3, -12, 1, 10);
-        A(1); return;
-      }
-      if (o === 'F') {
-        var lw = [10, 6, 2][nl], gx = -5 + lw, gw = 10 - lw;
-        if (nl === 0) { A(0.7); R(C.L[3], -5, -1, 10, 1); A(1); spill(o, C.L[3], 0, 8, 3, 0.35); return; }
-        A(0.4); R(C.L[4], gx, -19, gw, 19); A(1);
-        spill(o, C.L[3], gx + (gw >> 1), gw + 2, 6 + 4 * nl, 0.5);
-      } else if (o === 'E') {
-        A(0.35); R(C.L[4], -8, -11, 10, 9); A(1);
-        spill(o, C.L[3], -6, nl === 0 ? 4 : 8, nl === 0 ? 3 : 6 + 4 * nl, 0.5);
-      } else {
-        A(0.35); R(C.L[4], -5, -12, 10, 12); A(1);
-        spill(o, C.L[3], 0, nl === 0 ? 6 : 8, nl === 0 ? 3 : 4 + 3 * nl, 0.45);
-      }
-    },
-    motes: 1
-  });
-
-  /* ── arch ─────────────────────────────────────────────────────────── */
-  var ARCH_OUT = [4, 6, 7, 8, 8], ARCH_IN = [2, 4, 5];
-  style('arch', 'an open stone arch with a keystone: you see straight through it into the light of the next room; boarded over when shut',
-  {
-    draw: function (o, open, nl, C) {
-      var s = C.st, k;
-      if (o === 'F') {
-        sym(OUT, -25, [5, 7, 8, 9, 9], 0); R(OUT, -9, -20, 18, 20);
-        sym(s[2], -24, ARCH_OUT, 0); R(s[2], -8, -19, 16, 19);
-        /* mortar: courses and a fan of joints around the curve */
-        R(s[1], -8, -14, 3, 1); R(s[1], 5, -14, 3, 1); R(s[1], -8, -8, 3, 1); R(s[1], 5, -8, 3, 1);
-        R(s[1], -8, -3, 3, 1); R(s[1], 5, -3, 3, 1);
-        D(s[1], -6, -22); D(s[1], 5, -22); D(s[1], -7, -19); D(s[1], 6, -19);
-        R(s[3], -8, -19, 1, 19); R(s[3], -7, -23, 2, 1); R(s[3], -5, -24, 2, 1);
-        R(s[0], 7, -19, 1, 19);
-        /* the opening */
-        sym(OUT, -21, [3, 5, 6], 0); R(OUT, -6, -18, 12, 18);
-        var inner = [2, 4, 5];
-        if (open) {
-          sym(C.L[1], -20, inner, 0); R(C.L[1], -5, -17, 10, 17);
-          sym(C.L[2], -18, [2, 3], 0); R(C.L[2], -4, -16, 8, 16);
-          R(C.L[3], -3, -14, 6, 14); R(C.L[4], -2, -11, 4, 11);
-          /* the far room's floor, receding */
-          R(C.L[3], -5, -4, 10, 4); R(C.L[4], -4, -3, 8, 1); R(C.L[4], -5, -1, 10, 1);
-        } else {
-          sym(VOID, -20, inner, 0); R(VOID, -5, -17, 10, 17); R(COLD[0], -5, -4, 10, 4);
-        }
-        /* keystone */
-        R(OUT, -2, -26, 4, 7); R(open ? GOLD[2] : s[4], -1, -25, 2, 5); D(open ? GOLD[3] : s[4], -1, -25);
-        R(s[3], -9, -2, 4, 2); R(s[3], 5, -2, 4, 2); R(s[4], -9, -2, 4, 1); R(s[4], 5, -2, 4, 1);
-        if (!open) { plank(-6, -16, 5, -5, WOOD); plank(-6, -6, 5, -15, WOOD); }
-      } else if (o === 'E') {
-        R(OUT, -8, -25, 17, 25);
-        if (open) {
-          R(C.L[0], -8, -20, 11, 8);
-          R(C.L[1], -8, -12, 11, 11); R(C.L[2], -8, -11, 8, 9); R(C.L[3], -8, -10, 5, 7); R(C.L[4], -8, -8, 2, 4);
-        } else { R(VOID, -8, -20, 11, 19); R(COLD[0], -8, -12, 11, 10); }
-        /* the soffit of the arch, curving down into the front pier */
-        R(s[1], -8, -24, 12, 4); R(s[2], -8, -24, 12, 1);
-        spans(s[1], [-20, -1, 4, -19, 1, 4, -18, 2, 4]);
-        R(OUT, 3, -25, 6, 25); R(s[2], 4, -24, 4, 24); R(s[3], 4, -24, 1, 24); R(s[0], 7, -24, 1, 24);
-        R(s[1], 4, -18, 4, 1); R(s[1], 4, -11, 4, 1); R(s[1], 4, -5, 4, 1);
-        R(open ? GOLD[2] : s[4], 4, -24, 4, 3); R(OUT, 4, -21, 4, 1);
-        R(C.cap, -8, -2, 11, 2); R(C.rim, -8, -2, 11, 1);
-        if (!open) { plank(-6, -18, 1, -4, WOOD); plank(-6, -6, 1, -17, WOOD); }
-      } else {
-        R(OUT, -9, -17, 18, 17);
-        if (open) { R(C.L[1], -5, -15, 10, 15); R(C.L[2], -5, -11, 10, 11); R(C.L[3], -4, -7, 8, 7); R(C.L[4], -3, -3, 6, 3); }
-        else R(VOID, -5, -15, 10, 15);
-        /* the two piers, from above, with a ball on each */
-        for (k = -1; k <= 1; k += 2) {
-          var px = k < 0 ? -8 : 5;
-          R(s[2], px, -16, 3, 16); R(s[3], px, -16, 3, 1); R(s[1], px, -9, 3, 1);
-          R(OUT, px - 1, -20, 5, 5); R(s[3], px, -19, 3, 3); D(s[4], px, -19);
-        }
-        R(s[3], -5, -16, 10, 1); R(s[2], -5, -15, 10, 1);
-        if (!open) { plank(-6, -12, 5, -5, WOOD); plank(-6, -5, 5, -12, WOOD); }
-      }
-    },
-    glow: function (o, open, nl, C) {
-      if (!open) { A(0.45); if (o === 'F') R(COLD[1], -5, -4, 10, 4); A(1); return; }
-      if (o === 'F') { A(0.3 + 0.1 * nl); R(C.L[4], -4, -16, 8, 16); A(1); spill(o, C.L[3], 0, 10, 6 + 3 * nl, 0.45); }
-      else if (o === 'E') { A(0.3); R(C.L[4], -8, -11, 10, 9); A(1); spill(o, C.L[3], -6, 8, 6 + 3 * nl, 0.45); }
-      else { A(0.3); R(C.L[4], -5, -14, 10, 14); A(1); spill(o, C.L[3], 0, 8, 4 + 2 * nl, 0.4); }
-    },
-    motes: 1
-  });
-
-  /* ── tunnel / cave ──────────────────────────────────────────────────
-     v 'rock' is the cave: a stone rim with teeth instead of leaves. */
-  var MOUTH = [2, 4, 5, 6, 6, 7];          /* half-widths from y -21 */
-  function rim(C, v) { return v === 'rock' ? C.st : C.fol; }
-  /* a rounded clump of leaves: lit from the top left, shaded under */
-  function clump(f, x, y, w, h) {
-    R(f[2], x + 1, y, w - 2, h); R(f[2], x, y + 1, w, h - 2);
-    R(f[3], x + 1, y, w - 3, 1); R(f[3], x, y + 1, 2, 1); D(f[4], x + 1, y);
-    R(f[1], x + 1, y + h - 1, w - 2, 1); D(f[1], x + w - 1, y + h - 2);
+  function passage(kindOf) {
+    return function (o, open, nl, C) {
+      var K = KIT[C.z], pr = PROF[K.prof], kind = kindOf(K);
+      if (o === 'E') { sideCut(C.z, C.to, open, nl, kind); return; }
+      if (o !== 'F') { backCut(C.z, C.to, open, nl, kind); return; }
+      if (open) far(C.to, -8, -pr.length, 16, pr.length, pr); else for (var y = -pr.length; y < 0; y++) { var hw = pr[y + pr.length]; R(y < -8 ? VOID : COLD[0], -hw, y, hw * 2, 1); }
+      if (kind) leaf(kind, pr, open ? AJAR[nl] : 14);
+      frame(pr, K.j, K.m, K.course); sill(K.m, K.j + 7); dress(C.z, pr, open, true);
+      if (!open) { if (kind) shutF(C.z, pr.length); else { plank(-9, -21, 8, -7); plank(-9, -7, 8, -20); } }
+    };
   }
-  function clumpOut(x, y, w, h) { R(OUT, x, y - 1, w, h + 2); R(OUT, x - 1, y, w + 2, h); }
-  /* a hedge: outlines first, then a body to close the gaps, then leaves */
-  function hedge(f, list, body) {
-    var i;
-    for (i = 0; i < list.length; i += 4) clumpOut(list[i], list[i + 1], list[i + 2], list[i + 3]);
-    R(f[1], body[0], body[1], body[2], body[3]);
-    for (i = 0; i < list.length; i += 4) clump(f, list[i], list[i + 1], list[i + 2], list[i + 3]);
-  }
-  var HEDGE_F = [-12, -15, 6, 7, -12, -9, 5, 7, -12, -4, 6, 4, -11, -21, 7, 7, -7, -26, 7, 6, -2, -28, 6, 6,
-                 3, -26, 7, 6, 6, -21, 7, 7, 7, -15, 6, 7, 8, -9, 5, 7, 6, -4, 6, 4, -4, -24, 4, 4, 1, -24, 4, 4];
-  var HEDGE_E = [-9, -26, 7, 6, -4, -27, 7, 6, 1, -25, 7, 6, 4, -20, 6, 7, 5, -14, 5, 6, 4, -8, 6, 6, 3, -3, 6, 4,
-                 -9, -20, 6, 6, -4, -20, 6, 5, -9, -3, 7, 4, -3, -3, 6, 4];
-  style('tunnel', 'a black mouth in the hedge (or, as `cave`, in the rock): bands of depth down to a pin of light at the far end; brambles across it when shut',
-  {
-    draw: function (o, open, nl, C, v) {
-      var f = rim(C, v), k;
-      if (o === 'F') {
-        /* the leafy mass, wider than its cell */
-        if (v === 'rock') {
-          sym(OUT, -27, [5, 8, 10, 11, 11], 0); R(OUT, -11, -22, 22, 22);
-          sym(f[1], -26, [4, 7, 9, 10, 10], 0); R(f[1], -10, -21, 20, 21);
-          R(f[2], -10, -21, 4, 21); R(f[2], 6, -21, 4, 21); R(f[3], -10, -21, 1, 21); R(f[2], -7, -25, 14, 3); R(f[3], -6, -25, 12, 1);
-          R(f[0], -10, -12, 3, 1); R(f[0], 7, -8, 3, 1); R(f[0], -9, -4, 2, 1);
-        } else {
-          hedge(f, HEDGE_F, [-10, -24, 20, 24]);
-        }
-        /* the mouth: three bands of depth to black */
-        sym(f[0], -21, MOUTH, 0); R(f[0], -7, -15, 14, 15);
-        sym(OUT, -20, [1, 3, 4, 5, 5], 0); R(OUT, -6, -15, 12, 15);
-        sym(VOID, -18, [2, 3, 4], 0); R(VOID, -5, -15, 10, 14);
-        if (open) {
-          /* the light at the end of it */
-          R(C.L[1], -2, -11, 4, 4); R(C.L[2], -1, -11, 2, 3); D(C.L[4], -1, -10); D(C.L[3], 0, -10);
-          R(C.L[0], -4, -2, 8, 2);
-        } else R(COLD[0], -2, -11, 4, 3);
-        if (v === 'rock') { D(f[3], -4, -20); D(f[3], -1, -21); D(f[3], 2, -21); D(f[2], 4, -19); D(f[2], -4, -19); R(f[2], -2, -21, 1, 2); R(f[2], 1, -21, 1, 3); }
-        if (!open) {
-          for (k = 0; k < 2; k++) {
-            var a = k ? 1 : -1, x0 = -6 * a, i;
-            for (i = 0; i < 14; i++) {
-              var x = Math.round(x0 + a * i * 12 / 13), y = -17 + i;
-              R(THORN[1], x, y, 2, 1); if (i % 3 === 1) { D(THORN[3], x + a * 2, y - 1); D(THORN[2], x - a, y + 1); }
-            }
-          }
-          R(THORN[2], -6, -9, 12, 1); D(THORN[3], -3, -10); D(THORN[3], 3, -10);
-        }
-      } else if (o === 'E') {
-        if (v === 'rock') { R(OUT, -9, -27, 20, 29); R(f[1], -9, -26, 19, 13); }
-        else hedge(f, HEDGE_E, [-9, -26, 18, 26]);
-        R(f[0], -9, -14, 13, 13);
-        /* the dark going away to the left */
-        R(OUT, -9, -13, 12, 11); R(VOID, -9, -12, 8, 9);
-        if (open) { R(C.L[1], -9, -10, 2, 5); D(C.L[3], -9, -8); R(C.L[0], -6, -3, 9, 1); } else R(COLD[0], -9, -10, 2, 5);
-        if (v === 'rock') {
-          R(f[2], -9, -26, 19, 3); R(f[3], -9, -26, 19, 1); R(f[2], 4, -26, 6, 26); R(f[3], 4, -26, 1, 26);
-          D(f[2], -6, -13); D(f[2], -3, -13); R(f[2], 0, -13, 1, 2);
-        } else {
-          clump(f, -6, -16, 5, 3);
-        }
-        if (v === 'rock') { R(f[2], -9, -3, 13, 4); R(f[3], -8, -3, 11, 1); R(OUT, -9, 1, 14, 1); }
-        else { clump(f, -9, -3, 7, 4); clump(f, -3, -3, 6, 4); }
-        if (!open) {
-          for (k = 0; k < 12; k++) { R(THORN[1], -6 + (k >> 1), -13 + k, 2, 1); if (k % 3 === 0) D(THORN[3], -4 + (k >> 1), -14 + k); }
-          for (k = 0; k < 12; k++) { R(THORN[1], 0 - (k >> 1), -13 + k, 2, 1); if (k % 3 === 1) D(THORN[3], -2 - (k >> 1), -12 + k); }
-        }
-      } else {
-        R(OUT, -11, -18, 22, 19);
-        R(f[1], -11, -17, 6, 18); R(f[1], 5, -17, 6, 18);
-        if (v === 'rock') { R(f[2], -11, -17, 5, 3); R(f[2], 6, -17, 5, 3); R(f[3], -11, -17, 5, 1); R(f[3], 6, -17, 5, 1); }
-        else { clump(f, -11, -18, 6, 5); clump(f, 5, -18, 6, 5); clump(f, -10, -11, 5, 5); clump(f, 6, -10, 5, 5); clump(f, -11, -5, 5, 5); clump(f, 6, -4, 5, 5); }
-        R(f[0], -5, -16, 10, 16); R(OUT, -4, -14, 8, 14); R(VOID, -3, -11, 6, 11);
-        if (open) { R(C.L[1], -2, -3, 4, 3); D(C.L[3], -1, -2); D(C.L[4], 0, -2); } else R(COLD[0], -2, -3, 4, 3);
-        if (!open) { for (k = 0; k < 10; k++) { R(THORN[1], -5 + k, -14 + k, 2, 1); R(THORN[1], 4 - k, -14 + k, 2, 1); if (k % 3 === 0) { D(THORN[3], -5 + k, -15 + k); D(THORN[3], 5 - k, -13 + k); } } }
-      }
-    },
-    glow: function (o, open, nl, C) {
-      if (!open) return;
-      if (o === 'F') { A(0.25 + 0.15 * nl); R(C.L[3], -2, -12, 4, 5); A(1); spill(o, C.L[2], 0, 6, 3 + 2 * nl, 0.3); }
-      else if (o === 'E') { A(0.25 + 0.15 * nl); R(C.L[3], -9, -11, 3, 6); A(1); spill(o, C.L[2], -7, 6, 3 + 2 * nl, 0.3); }
-      else { A(0.25 + 0.15 * nl); R(C.L[3], -2, -4, 4, 4); A(1); spill(o, C.L[2], 0, 6, 2 + 2 * nl, 0.3); }
-    },
-    fireflies: 1, vines: 1
-  });
-
-  /* ── stairs ──────────────────────────────────────────────────────────
-     F: a flight going UP into the north wall, a lit landing at its top.
-     H: a stairwell going DOWN into the floor (v 'up': a flight rising).
-     E: a flight climbing away to the left. B: steps down to the south. */
-  style('stairs', 'a flight of stone steps with a lit landing at the end: up into a wall, down into the floor, or away to the side; a rope across them when shut',
-  {
-    draw: function (o, open, nl, C, v) {
-      var s = C.st, k;
-      if (o === 'H' && v !== 'up') {
-        /* a stairwell in the floor: the near tread is highest */
-        R(OUT, -8, -16, 16, 16);
-        R(s[3], -8, -16, 16, 1); R(s[2], -8, -16, 1, 16); R(s[2], 7, -16, 1, 16);
-        var ramp = open ? [C.L[2], C.L[1], C.L[0], s[1], s[2]] : [COLD[0], VOID, VOID, s[0], s[1]];
-        for (k = 0; k < 5; k++) {
-          var y = -3 - k * 3;
-          R(ramp[4 - k] || VOID, -6, y, 12, 3);
-          R(k === 0 ? s[4] : k === 1 ? s[3] : k === 2 ? s[2] : s[1], -6, y, 12, 1);
-        }
-        if (open) { R(C.L[3], -5, -15, 10, 1); D(C.L[4], -1, -15); D(C.L[4], 0, -15); }
-        /* a rail post */
-        R(OUT, 6, -22, 3, 8); R(IRON[2], 7, -21, 1, 7); R(GOLD[open ? 2 : 0], 6, -22, 3, 1);
-        R(OUT, -9, -22, 3, 8); R(IRON[2], -8, -21, 1, 7); R(GOLD[open ? 2 : 0], -9, -22, 3, 1);
-        if (!open) { R(OUT, -8, -19, 16, 3); R(VELV[2], -7, -18, 14, 1); D(VELV[3], -1, -18); padlock(-2, -21); }
-        return;
-      }
-      if (o === 'F' || o === 'H') {
-        var walled = o === 'F';
-        R(OUT, -9, -28, 18, 28);
-        /* the landing at the top */
-        if (open) { R(C.L[2], -6, -27, 12, 5); R(C.L[3], -5, -26, 10, 3); R(C.L[4], -3, -26, 6, 2); }
-        else { R(COLD[0], -6, -27, 12, 5); R(COLD[1], -5, -24, 10, 1); }
-        /* five treads, narrowing as they climb */
-        for (k = 0; k < 5; k++) {
-          var ty = -4 - k * 4, inset = k >> 1;
-          var sw = 14 - 2 * inset, sx0 = -7 + inset;
-          R(s[k < 3 ? 3 : 2], sx0, ty, sw, 2);                 /* the tread */
-          R(s[4], sx0, ty + 1, sw, 1);                         /* its nosing */
-          R(s[1], sx0, ty + 2, sw, 2);                         /* the riser */
-          R(s[0], sx0, ty + 3, sw, 1);
-          if (open && k >= 3) { A(0.35); R(C.L[3], sx0, ty, sw, 2); A(1); }
-        }
-        if (walled) {
-          R(s[1], -9, -28, 2, 28); R(s[1], 7, -28, 2, 28); R(s[3], -9, -28, 1, 28); R(s[0], 8, -28, 1, 28);
-          R(s[2], -9, -28, 18, 1);
-        } else {
-          /* rails, so a floor flight reads as stairs and not a ramp */
-          for (k = 0; k < 6; k++) { D(IRON[3], -8 + (k >> 2), -4 - k * 4); D(IRON[3], 7 - (k >> 2), -4 - k * 4); }
-          R(IRON[2], -8, -24, 1, 20); R(IRON[2], 7, -24, 1, 20);
-        }
-        if (!open) {
-          R(OUT, -9, -13, 18, 4); R(VELV[2], -8, -12, 16, 2); R(VELV[3], -8, -12, 16, 1);
-          R(OUT, -10, -16, 3, 16); R(GOLD[0], -9, -15, 1, 15); R(OUT, 7, -16, 3, 16); R(GOLD[0], 8, -15, 1, 15);
-          padlock(-2, -15);
-        }
-      } else if (o === 'E') {
-        R(OUT, -8, -26, 17, 26);
-        if (open) { R(C.L[2], -8, -26, 4, 10); R(C.L[3], -8, -25, 2, 8); } else R(COLD[0], -8, -26, 4, 10);
-        /* steps climbing to the left: each a tread and a riser */
-        for (k = 0; k < 4; k++) {
-          var sx = 3 - k * 3, sy = -4 - k * 3;
-          R(s[2], sx - 3, sy, 3, -sy); R(s[4 - (k > 1 ? 1 : 0)], sx - 3, sy, 3, 1); R(s[0], sx - 1, sy + 1, 1, -sy - 1);
-        }
-        R(s[1], -8, -2, 11, 2);
-        R(OUT, 3, -26, 6, 26); R(s[2], 4, -25, 4, 25); R(s[3], 4, -25, 1, 25); R(s[1], 4, -25, 4, 1);
-        R(C.cap, -8, -26, 11, 2); R(C.rim, -8, -26, 11, 1);
-        if (!open) { chain(-6, -20, 3, -6); padlock(-1, -16); }
-      } else {
-        /* B: down to the south; treads darken, then the light below */
-        R(OUT, -8, -16, 16, 16);
-        for (k = 0; k < 4; k++) {
-          var by = -15 + k * 3;
-          R(k === 0 ? s[3] : k === 1 ? s[2] : s[1], -6, by, 12, 3); R(k < 2 ? s[4] : s[2], -6, by, 12, 1);
-        }
-        if (open) { R(C.L[2], -6, -3, 12, 3); R(C.L[4], -4, -2, 8, 2); } else R(COLD[0], -6, -3, 12, 3);
-        R(s[2], -8, -16, 2, 16); R(s[3], -8, -16, 2, 1); R(s[2], 6, -16, 2, 16); R(s[3], 6, -16, 2, 1);
-        if (!open) { R(OUT, -8, -10, 16, 3); R(VELV[2], -7, -9, 14, 1); padlock(-2, -12); }
-      }
-    },
-    glow: function (o, open, nl, C, v) {
-      if (!open) return;
-      if (o === 'H' && v !== 'up') { A(0.35 + 0.1 * nl); R(C.L[3], -6, -15, 12, 7); A(1); return; }
-      if (o === 'F' || o === 'H') { A(0.3 + 0.1 * nl); R(C.L[4], -5, -27, 10, 5); R(C.L[3], -6, -22, 12, 8); A(1); spill('F', C.L[2], 0, 12, 3 + 2 * nl, 0.3); }
-      else if (o === 'E') { A(0.35); R(C.L[4], -8, -26, 4, 10); A(1); spill(o, C.L[2], -6, 8, 4 + 2 * nl, 0.35); }
-      else { A(0.35); R(C.L[4], -6, -4, 12, 4); A(1); spill(o, C.L[2], 0, 8, 3 + 2 * nl, 0.3); }
-    },
-    motes: 1
-  });
-
-  /* ── gate ─────────────────────────────────────────────────────────── */
-  function portcullis(x0, y0, w, h, raised) {
-    var k, bot = y0 + h - raised;
-    if (bot <= y0) return;
-    for (k = x0 + 1; k < x0 + w; k += 3) { R(IRON[0], k + 1, y0, 1, bot - y0); R(IRON[2], k, y0, 1, bot - y0); }
-    for (k = y0 + 3; k < bot - 1; k += 5) R(IRON[2], x0, k, w, 1);
-    for (k = x0 + 1; k < x0 + w; k += 3) { R(IRON[3], k, bot - 1, 1, 1); D(IRON[2], k, bot); }
-  }
-  style('gate', 'a castle portcullis in a square stone frame: it sits down, chained and padlocked, until you earn it, then lifts as you walk up',
-  {
+  style('door', 'a door in a frame of the zone\'s own make (oak, shop glass, painted panel, woven cloth, dressing-room star, steel): it stands ajar and swings open as you come near',
+    { draw: passage(function (K) { return K.leaf; }), motes: 1 });
+  style('arch', 'an open archway in the zone\'s own masonry: you see straight through it to where it goes; boarded over when shut',
+    { draw: passage(function () { return null; }), motes: 1 });
+  style('lift', 'a lift: brushed doors that slide apart, a floor dial over them, a call button', {
     draw: function (o, open, nl, C) {
-      var s = C.st, k, raise = open ? [12, 15, 18][nl] : 0;
-      if (o === 'F') {
-        R(OUT, -9, -26, 18, 26);
-        R(s[2], -8, -25, 16, 25); R(s[3], -8, -25, 16, 1); R(s[3], -8, -25, 1, 25); R(s[0], 7, -24, 1, 24);
-        /* crenels */
-        for (k = -8; k < 8; k += 4) { R(OUT, k, -28, 3, 3); R(s[3], k, -27, 3, 2); }
-        R(s[1], -8, -20, 2, 1); R(s[1], 6, -20, 2, 1); R(s[1], -8, -13, 2, 1); R(s[1], 6, -13, 2, 1); R(s[1], -8, -6, 2, 1); R(s[1], 6, -6, 2, 1);
-        R(OUT, -6, -21, 12, 21);
-        if (open) { R(C.L[1], -5, -20, 10, 20); R(C.L[2], -4, -17, 8, 17); R(C.L[3], -3, -13, 6, 13); R(C.L[4], -2, -8, 4, 8); R(C.L[3], -5, -2, 10, 2); }
-        else { R(COLD[0], -5, -20, 10, 20); R(VOID, -4, -16, 8, 14); }
-        portcullis(-5, -20, 10, 20, raise);
-        R(s[1], -6, -21, 12, 1);
-        /* the winch chain on the frame */
-        for (k = -22; k < -12 + (open ? -raise / 3 : 0); k += 2) D(k % 4 ? IRON[3] : IRON[2], 7, k);
-        if (!open) { R(OUT, -7, -9, 14, 3); R(IRON[2], -6, -8, 12, 1); padlock(-2, -12); }
-      } else if (o === 'E') {
-        R(OUT, -8, -26, 17, 26);
-        if (open) { R(C.L[1], -8, -20, 11, 18); R(C.L[2], -8, -12, 8, 10); R(C.L[3], -8, -10, 5, 7); R(C.L[4], -8, -8, 2, 4); }
-        else R(COLD[0], -8, -20, 11, 18);
-        R(s[1], -8, -25, 12, 5); R(s[3], -8, -25, 12, 1);
-        /* the portcullis, side-on: a ladder of crossbars down its slot */
-        var bot = open ? -20 + Math.max(0, 18 - raise) : -2;
-        R(IRON[0], -3, -20, 4, bot + 20);
-        for (k = -19; k < bot; k += 4) R(IRON[2], -3, k, 4, 1);
-        R(IRON[3], -2, -20, 1, bot + 20); D(IRON[3], -2, bot); D(IRON[3], 0, bot);
-        R(OUT, 3, -26, 6, 26); R(s[2], 4, -25, 4, 25); R(s[3], 4, -25, 1, 25);
-        R(s[1], 4, -18, 4, 1); R(s[1], 4, -10, 4, 1);
-        R(C.cap, -8, -2, 11, 2); R(C.rim, -8, -2, 11, 1);
-        if (!open) { chain(-7, -16, 3, -6); padlock(0, -13); }
-      } else {
-        R(OUT, -8, -16, 16, 16);
-        if (open) { R(C.L[1], -5, -14, 10, 14); R(C.L[2], -5, -10, 10, 10); R(C.L[3], -4, -6, 8, 6); R(C.L[4], -3, -3, 6, 3); }
-        else R(COLD[0], -5, -14, 10, 14);
-        R(s[2], -8, -16, 3, 16); R(s[3], -8, -16, 3, 1); R(s[2], 5, -16, 3, 16); R(s[3], 5, -16, 3, 1);
-        R(s[3], -5, -16, 10, 1);
-        /* the slot and the spikes along its edge */
-        R(VOID, -5, -11, 10, 2);
-        if (!open || nl === 0) { for (k = -5; k < 5; k += 2) { D(IRON[3], k, -10); D(IRON[2], k, -9); } }
-        if (!open) { R(IRON[1], -5, -11, 10, 1); padlock(-2, -8); }
-      }
-    },
-    glow: function (o, open, nl, C) {
-      if (!open) { A(0.5); if (o === 'F') R(COLD[2], -5, -1, 10, 1); A(1); return; }
-      if (o === 'F') { A(0.3 + 0.1 * nl); R(C.L[4], -4, -18, 8, 18); A(1); spill(o, C.L[3], 0, 10, 4 + 3 * nl, 0.45); }
-      else if (o === 'E') { A(0.3); R(C.L[4], -8, -11, 10, 9); A(1); spill(o, C.L[3], -6, 8, 4 + 3 * nl, 0.45); }
-      else { A(0.3); R(C.L[4], -5, -12, 10, 12); A(1); spill(o, C.L[3], 0, 8, 3 + 2 * nl, 0.4); }
-    },
-    motes: 1
-  });
+      var K = KIT[C.z], m = K.m, pr = PROF.flat, i, t = -pr.length;
+      if (o === 'E') { sideCut(C.z, C.to, open, nl, 'slide'); return; }
+      if (o !== 'F') { backCut(C.z, C.to, open, nl, 'slide'); return; }
+      R('#3E4A62', -7, t, 14, 28);
+      if (open) { R('#D8E4E8', -7, t, 14, 2); R('#8898B0', -7, t + 2, 14, 16); for (i = -7; i < 7; i += 4) R('#66789A', i, t + 2, 1, 16); R('#C4D0DC', -7, -13, 14, 1); R(FAR[C.to].fl[1], -7, -10, 14, 10); R(FAR[C.to].path[1], -4, -8, 8, 6); }
+      leaf('slide', pr, open ? AJAR[nl] : 14);
+      frame(pr, 5, m, 12); sill(m, 12);
+      R(OUT, -8, t - 11, 16, 8); R(m[3], -7, t - 10, 14, 6); R('#1A1420', -6, t - 9, 12, 4);
+      for (i = 0; i < 5; i++) R(open && i === 1 + nl ? '#FFB84A' : '#5A4A48', -5 + i * 2 + (i > 2 ? 1 : 0), t - 8, 1, 2);
+      R(OUT, 14, -17, 5, 7); R(m[3], 15, -16, 3, 5); R(open ? '#FFB84A' : '#FF5A5A', 16, -15, 1, 1); R(m[1], 16, -13, 1, 1);
+      if (open && P.lamps) P.lamps.push(0, t - 7);
+      if (!open) shutF(C.z, 28);
+    }, motes: 1 });
 
-  /* ── portal ───────────────────────────────────────────────────────── */
-  var OVAL = [3, 5, 6, 7, 7, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 7, 7, 6, 5, 3];      /* 24 rows */
-  function shrink(list, n) { var o = []; for (var i = n; i < list.length - n; i++) o.push(Math.max(0, list[i] - n)); return o; }
-  var OVAL1 = shrink(OVAL, 2), OVAL2 = shrink(OVAL, 4), OVAL3 = shrink(OVAL, 6);
-  function narrow(list, k) { var o = []; for (var i = 0; i < list.length; i++) o.push(Math.max(list[i] ? 1 : 0, Math.round(list[i] * k))); return o; }
-  var OVE = narrow(OVAL, 0.4), OVE1 = shrink(narrow(OVAL, 0.4), 2);
-  /* the portal lying in the floor: a gilt ring and a pool of colour */
-  var PRING = [3, 5, 6, 7, 7, 7, 7, 6, 5, 3], PIN = [0, 3, 4, 5, 5, 5, 5, 4, 3, 0], PCORE = [0, 0, 2, 3, 3, 3, 3, 2, 0, 0];
-  function pool(open, C) {
-    var gl = open ? GOLD : DULL, M = C.M;
-    sym(OUT, -14, [2, 4, 6, 7, 8, 8, 8, 8, 7, 6, 4, 2], 0);
-    sym(gl[1], -13, PRING, 0); R(gl[3], -3, -13, 6, 1); D(gl[2], -6, -11); D(gl[2], -7, -9);
-    sym(open ? M[1] : '#1A1C28', -13, PIN, 0);
-    if (open) { sym(M[3], -13, PCORE, 0); R(M[4], -1, -10, 2, 3); }
-    else { spans('#3A3E52', [-11, -2, 0, -10, 0, 1, -9, 1, 3, -8, -1, 1, -7, -3, -1]); chain(-6, -11, 6, -5); padlock(-2, -12); }
-  }
-  style('portal', 'a standing gilded oval full of swirling colour, on a little plinth — for dreams and tears in the world; a dead grey film when shut',
-  {
-    draw: function (o, open, nl, C) {
-      if (o === 'P') { pool(open, C); return; }
-      var M = C.M, edge = o === 'E', ov = edge ? OVE : OVAL, ov1 = edge ? OVE1 : OVAL1;
-      var cx = edge ? 1 : 0, gl = open ? GOLD : DULL;
-      /* plinth */
-      R(OUT, -7, -3, 14, 3); R(C.st[2], -6, -3, 12, 2); R(C.st[3], -6, -3, 12, 1);
-      sym(OUT, -28, [2].concat(ov.map(function (h) { return h + 1; })).concat([2]), cx);
-      sym(gl[1], -27, ov, cx);
-      sym(open ? M[1] : '#1A1C28', -25, ov1, cx);
-      if (open) {
-        if (!edge) { sym(M[2], -23, OVAL2, 0); sym(M[3], -21, OVAL3, 0); R(M[4], -1, -18, 2, 9); }
-        else { R(M[3], cx - 1, -22, 2, 14); R(M[4], cx - 1, -18, 1, 6); }
-      } else {
-        /* a grey film, cracked */
-        if (!edge) { sym('#232634', -21, OVAL3, 0); spans('#3A3E52', [-20, -2, -1, -19, -1, 0, -18, 0, 1, -17, 0, 1, -16, 1, 2, -15, -1, 1, -14, -2, -1, -12, 2, 3, -11, 3, 4]); }
-        else R('#2A2E3E', cx - 1, -20, 1, 10);
-      }
-      /* the ring's light: a highlight up its left side */
-      for (var i = 4; i < 18; i++) D(gl[2], cx - ov[i], -27 + i);
-      D(gl[3], cx - ov[6], -21);
-      if (!edge) {
-        /* gems at the top and the sides */
-        R(OUT, -2, -29, 4, 4); R(open ? M[3] : '#3A3E52', -1, -28, 2, 2); D(open ? M[4] : '#5A5E72', -1, -28);
-        R(OUT, -10, -16, 3, 3); D(open ? M[3] : '#3A3E52', -9, -15); R(OUT, 7, -16, 3, 3); D(open ? M[3] : '#3A3E52', 8, -15);
-      }
-      if (!open) { chain(-7, -20, 6, -8); padlock(-2, -16); }
-    },
-    glow: function (o, open, nl, C) {
-      if (!open) return;
-      if (o === 'P') { A(0.35 + 0.12 * nl); sym(C.M[3], -13, PIN, 0); A(1); spill('B', C.M[3], 0, 10, 3 + 2 * nl, 0.35); return; }
-      var edge = o === 'E';
-      A(0.35 + 0.12 * nl); sym(C.M[3], -23, edge ? OVE1 : OVAL2, edge ? 1 : 0); A(1);
-      if (o === 'E') spill(o, C.M[3], -12, 6, 4 + 3 * nl, 0.4);
-      else if (o === 'B') spill(o, C.M[3], 0, 10, 3 + 2 * nl, 0.35);
-      else spill('F', C.M[3], 0, 10, 3 + 3 * nl, 0.4);
-    },
-    sparkle: 1
-  });
-
-  /* ── frame: a picture you step into ─────────────────────────────────── */
-  style('frame', 'a big gilt picture frame with a painted elsewhere in it (sky, moon, hills); the painting glows when it will take you, a dust sheet hides it when not',
-  {
-    draw: function (o, open, nl, C) {
-      var gl = open ? GOLD : DULL, M = C.M, k;
-      if (o === 'P') {
-        /* lying flat in the floor, a window down into the painting */
-        R(OUT, -8, -15, 16, 14); R(gl[1], -7, -14, 14, 12); R(gl[3], -7, -14, 14, 1); R(gl[0], -7, -3, 14, 1);
-        R(gl[3], -7, -14, 2, 2); R(gl[3], 5, -14, 2, 2);
-        R(OUT, -5, -12, 10, 8);
-        if (open) {
-          R(M[1], -4, -11, 8, 6); R(M[2], -4, -9, 8, 2); R(C.fol[2], -4, -7, 5, 2); R(C.fol[1], 0, -6, 4, 1);
-          D(M[4], 2, -10); D(C.L[3], -2, -7);
-        } else { R('#5A5664', -6, -13, 12, 10); R('#77727E', -6, -13, 12, 1); for (k = -4; k < 6; k += 3) R('#46424E', k, -12, 1, 9); }
-        return;
-      }
-      if (o === 'E') {
-        /* side-on: a deep gilt edge with the painting's glow in it */
-        R(OUT, 0, -26, 6, 24); R(gl[1], 1, -25, 4, 22); R(gl[2], 1, -25, 1, 22); R(gl[3], 1, -25, 4, 1);
-        R(open ? M[3] : '#2A2E3E', 3, -22, 1, 16);
-        R(OUT, -1, -3, 8, 3); R(C.st[2], 0, -3, 6, 2);
-        if (!open) { R('#5A5664', -2, -26, 4, 22); R('#77727E', -2, -26, 1, 22); }
-        return;
-      }
-      var top = -27;
-      R(OUT, -10, top, 20, 25);
-      R(gl[1], -9, top + 1, 18, 23); R(gl[2], -9, top + 1, 18, 1); R(gl[2], -9, top + 1, 1, 23); R(gl[0], 8, top + 2, 1, 22); R(gl[0], -9, -4, 18, 1);
-      /* corner ornaments */
-      R(gl[3], -9, top + 1, 2, 2); R(gl[3], 7, top + 1, 2, 2); R(gl[3], -9, -6, 2, 2); R(gl[3], 7, -6, 2, 2);
-      R(OUT, -7, top + 3, 14, 19);
-      if (open) {
-        /* the painting: a night sky in bands, a moon, two hills */
-        R(M[1], -6, top + 4, 12, 17); R(M[2], -6, top + 9, 12, 6); R(mix(M[3], C.warm, 0.5), -6, top + 13, 12, 3);
-        R(M[4], 2, top + 6, 2, 2); D('#FFFFFF', 2, top + 6);
-        R(C.fol[2], -6, top + 15, 7, 6); R(C.fol[1], 0, top + 16, 6, 5); R(C.fol[3], -5, top + 15, 4, 1);
-        R(C.L[3], -2, top + 17, 1, 1); R(C.L[3], 3, top + 18, 1, 1);
-      } else {
-        R('#1A1C28', -6, top + 4, 12, 17);
-        /* a dust sheet over it, tied off */
-        R('#5A5664', -8, top + 2, 16, 20); R('#77727E', -8, top + 2, 16, 1);
-        for (k = -6; k < 8; k += 3) R('#46424E', k, top + 3, 1, 19);
-        R(OUT, -8, -10, 16, 1);
-      }
-      /* the floor it stands at: a little ledge */
-      R(OUT, -8, -3, 16, 3); R(C.st[2], -7, -3, 14, 2); R(C.st[3], -7, -3, 14, 1);
-    },
-    glow: function (o, open, nl, C) {
-      if (!open) return;
-      if (o === 'E') { A(0.4); R(C.M[3], 3, -22, 1, 16); A(1); spill(o, C.M[3], -12, 6, 3 + 2 * nl, 0.35); return; }
-      if (o === 'P') { A(0.3 + 0.15 * nl); R(C.M[3], -4, -11, 8, 6); A(1); spill('B', C.M[3], 0, 10, 3 + 2 * nl, 0.35); return; }
-      A(0.12 + 0.08 * nl); R(C.M[3], -6, -23, 12, 17); A(1);
-      spill(o === 'B' ? 'B' : 'F', C.M[3], 0, 12, 3 + 2 * nl, 0.35);
-    },
-    sparkle: 1
-  });
-
-  /* ── curtain ──────────────────────────────────────────────────────── */
-  function drape(x, y, w, h, v) {
-    R(v[1], x, y, w, h);
-    for (var k = 0; k < w; k += 3) { R(v[2], x + k, y, 1, h); R(v[3], x + k, y, 1, Math.max(1, h >> 2)); if (k + 2 < w) R(v[0], x + k + 2, y, 1, h); }
-  }
-  style('curtain', 'a little proscenium: gold frame, velvet valance and two drapes that part as you come up, a stage light behind; roped off when shut',
-  {
-    draw: function (o, open, nl, C) {
-      var gap = open ? [2, 6, 10][nl] : 0, half = (10 - gap) >> 1, k;
-      var gl = open ? GOLD : DULL, v = VELV;
-      if (o === 'F' || o === 'B') {
-        var top = o === 'F' ? -26 : -16, h = o === 'F' ? 26 : 16, inner = o === 'F' ? -22 : -14;
-        R(OUT, -9, top, 18, h);
-        R(gl[1], -8, top + 1, 16, 3); R(gl[2], -8, top + 1, 16, 1); R(gl[1], -8, top + 1, 2, h - 1); R(gl[1], 6, top + 1, 2, h - 1);
-        R(gl[2], -8, top + 1, 1, h - 1); R(gl[0], 7, top + 1, 1, h - 1);
-        /* the stage beyond */
-        if (open) { R(C.L[1], -6, inner, 12, -inner); R(C.L[2], -4, inner, 8, -inner); R(C.L[4], -2, inner, 4, -inner); R(C.L[3], -6, -2, 12, 2); }
-        else R(VOID, -6, inner, 12, -inner);
-        /* drapes, bunched to the sides by `gap` */
-        drape(-6, inner, half + 1, -inner, v); drape(5 - half, inner, half + 1, -inner, v);
-        if (gap >= 6) { R(gl[2], -6, inner + 9, half + 1, 1); R(gl[2], 5 - half, inner + 9, half + 1, 1); }
-        /* the valance: scallops */
-        R(v[2], -6, inner, 12, 3); for (k = -6; k < 6; k += 3) { D(v[1], k + 1, inner + 3); R(v[3], k, inner, 2, 1); }
-        D(gl[3], -8, top + 1); D(gl[3], 7, top + 1);
-        if (!open) {
-          /* a rope barrier on two brass posts */
-          R(OUT, -8, -8, 3, 8); R(DULL[2], -7, -7, 1, 7); R(OUT, 5, -8, 3, 8); R(DULL[2], 6, -7, 1, 7);
-          spans(v[3], [-7, -6, -4, -6, -4, -2, -5, -2, 2, -6, 2, 4, -7, 4, 6]);
-          padlock(-2, -11);
-        }
-      } else {
-        /* E: the rail above the passage, the drape hanging across it */
-        R(OUT, -8, -26, 17, 26);
-        if (open) { R(C.L[1], -8, -22, 11, 20); R(C.L[2], -8, -12, 8, 10); R(C.L[4], -8, -10, 3, 6); } else R(VOID, -8, -22, 11, 20);
-        R(gl[1], -8, -26, 16, 3); R(gl[2], -8, -26, 16, 1);
-        var cw = open ? [7, 4, 2][nl] : 9;
-        drape(3 - cw, -23, cw, 21, v); R(v[3], 3 - cw, -23, cw, 1);
-        if (open && nl) R(gl[2], 3 - cw, -14, cw, 1);
-        R(OUT, 3, -26, 6, 26); R(gl[1], 4, -25, 4, 25); R(gl[2], 4, -25, 1, 25); R(gl[0], 7, -25, 1, 25);
-        R(C.cap, -8, -2, 11, 2);
-        if (!open) { R(OUT, -8, -10, 11, 3); R(v[3], -7, -9, 10, 1); padlock(-3, -13); }
-      }
-    },
-    glow: function (o, open, nl, C) {
-      if (!open) return;
-      var gap = [2, 6, 10][nl];
-      if (o === 'F') { A(0.35); R(C.L[4], -(gap >> 1), -22, gap, 22); A(1); spill(o, C.L[3], 0, gap + 2, 4 + 3 * nl, 0.5); }
-      else if (o === 'B') { A(0.35); R(C.L[4], -(gap >> 1), -14, gap, 14); A(1); spill(o, C.L[3], 0, gap + 2, 3 + 2 * nl, 0.45); }
-      else { A(0.35); R(C.L[4], -8, -11, 8, 8); A(1); spill(o, C.L[3], -6, 6 + nl * 2, 4 + 3 * nl, 0.45); }
-    },
-    motes: 1
-  });
-
-  /* ── hatch / trapdoor ────────────────────────────────────────────── */
-  style('hatch', 'a trapdoor in the floor: shut, chained and padlocked; open, its lid stands up and a ladder goes down into warm light',
-  {
-    draw: function (o, open, nl, C) {
-      var w = WOOD, k;
-      /* the floor frame */
-      R(OUT, -8, -15, 16, 14); R(IRON[1], -7, -14, 14, 12); R(IRON[2], -7, -14, 14, 1);
-      if (!open) {
-        R(w[1], -6, -13, 12, 10); for (k = -6; k < 6; k += 3) R(w[0], k + 2, -13, 1, 10);
-        R(w[2], -6, -13, 12, 1); R(IRON[2], -6, -11, 12, 1); R(IRON[2], -6, -6, 12, 1);
-        R(OUT, -2, -9, 4, 3); R(IRON[3], -1, -9, 2, 1); D(IRON[3], -2, -8); D(IRON[3], 1, -8);
-        chain(-6, -12, 5, -4); chain(-6, -4, 5, -12); padlock(-2, -11);
-        return;
-      }
-      /* the hole, a ladder down it, light coming up from below */
-      R(C.L[0], -6, -13, 12, 10); R(C.L[1], -5, -11, 10, 8); R(C.L[2], -4, -8, 8, 5); R(C.L[3], -3, -6, 6, 2);
-      R(VOID, -6, -13, 12, 2);
-      R(w[2], -4, -13, 1, 10); R(w[2], 3, -13, 1, 10);
-      for (k = -12; k < -3; k += 3) R(w[3], -4, k, 8, 1);
-      /* the lid, standing up behind it: taller as you come close */
-      var lh = [5, 7, 9][nl];
-      R(OUT, -7, -15 - lh, 14, lh + 1); R(w[1], -6, -14 - lh, 12, lh); R(w[2], -6, -14 - lh, 12, 1);
-      for (k = -6; k < 6; k += 3) R(w[0], k + 2, -14 - lh, 1, lh);
-      R(IRON[2], -6, -13 - (lh >> 1), 12, 1);
-      R(OUT, -2, -17 - (lh >> 1), 4, 3); R(GOLD[1], -1, -16 - (lh >> 1), 2, 1);
-    },
-    glow: function (o, open, nl, C) {
-      if (!open) { A(0.5); R(COLD[2], -7, -2, 14, 1); A(1); return; }
-      A(0.3 + 0.15 * nl); R(C.L[4], -5, -11, 10, 8); A(1);
-      A(0.25); R(C.L[3], -7, -2, 14, 2); A(1);
-    },
-    floorOnly: 1, motes: 1
-  });
-
-  /* ── path ─────────────────────────────────────────────────────────
-     For open edges in the woods: a lit path running out through a gap
-     in the trees, a lantern on a post either side, and a sign. */
-  var LANTERN = ['.kkk.', 'kcCck', 'kgGgk', 'kgLgk', 'kgGgk', '.kkk.', '..p..', '..p..', '..p..', '..p..', '..p..', '.kpk.'];
-  function lantern(x, y, open) {
-    stamp(LANTERN, { k: OUT, c: IRON[2], C: IRON[3], g: open ? GOLD[1] : '#1E2238',
-                     G: open ? GOLD[2] : COLD[1], L: open ? '#FFF0C0' : COLD[2], p: '#2A2030' }, x, y);
-  }
-  style('path', 'a lit path running out through a gap in the trees, a lantern post either side and a sign pointing on; a fallen log and dead lanterns when shut',
-  {
-    draw: function (o, open, nl, C) {
-      var f = C.fol, k, pc = mix(C.floor, mix(C.path, C.warm, 0.25), open ? 0.38 : 0.2), pc2 = mix(C.floor, mix(C.path, C.warm, 0.35), open ? 0.6 : 0.3);
-      if (o === 'F' || o === 'B') {
-        var dir = o === 'F' ? -1 : 1;
-        /* the gap in the treeline, dark trunks at its sides */
-        R(f[0], -12, -16, 24, 16);
-        R(OUT, -5, -16, 10, 16);
-        R(pc, -4, -16, 8, 16);
-        /* brighter toward where it goes, in steps */
-        if (dir < 0) R(pc2, -3, -16, 6, 9); else R(pc2, -3, -9, 6, 9);
-        for (k = 0; k < 6; k++) D(mix(pc, '#000000', 0.3), -3 + ((k * 5) % 7), -15 + k * 3);
-        for (k = -16; k < 0; k += 3) { D(f[0], -4, k + (k & 1)); D(f[0], 3, k + 1); }
-        for (k = 0; k < 4; k++) D(mix(pc2, '#FFFFFF', 0.2), -2 + ((k * 3) % 5), -14 + k * 4);
-        if (open) {
-          if (dir < 0) { R(C.L[2], -3, -16, 6, 3); R(C.L[3], -2, -16, 4, 1); }
-          else { R(C.L[2], -3, -3, 6, 3); R(C.L[3], -2, -1, 4, 1); }
-        }
-        clump(f, -12, -18, 7, 5); clump(f, 5, -18, 7, 5); R(f[1], -12, -13, 6, 13); R(f[1], 6, -13, 6, 13);
-        R(OUT, -6, -13, 1, 13); R(OUT, 5, -13, 1, 13);
-        lantern(-10, -14, open); lantern(5, -14, open);
-        /* the sign, pointing on (in front of the trees, in a south wall,
-           so it never stands over you) */
-        var sy0 = dir < 0 ? -24 : -15, ac = open ? GOLD[2] : DULL[1];
-        R(OUT, 6, sy0, 8, 5); R(WOOD[2], 7, sy0 + 1, 6, 3); R(WOOD[3], 7, sy0 + 1, 6, 1);
-        if (dir < 0) { D(ac, 10, sy0 + 1); R(ac, 9, sy0 + 2, 3, 1); }
-        else { R(ac, 9, sy0 + 2, 3, 1); D(ac, 10, sy0 + 3); }
-        if (dir < 0) R(WOOD[1], 9, sy0 + 5, 1, 5);
-        if (!open) {
-          /* a log across the path */
-          R(OUT, -7, -10, 14, 5); R(WOOD[1], -6, -9, 12, 3); R(WOOD[2], -6, -9, 12, 1);
-          R(WOOD[3], -7, -9, 2, 3); D(WOOD[0], -6, -8); D(f[3], -2, -10); D(f[3], 3, -10);
-        }
-      } else {
-        /* E: running off to the left between two rows of trees */
-        R(f[0], -10, -18, 18, 19);
-        R(OUT, -10, -12, 18, 10); R(pc, -10, -11, 18, 8); R(pc2, -10, -10, 9, 6);
-        for (k = 0; k < 6; k++) D(mix(pc, '#000000', 0.3), -9 + k * 3, -10 + ((k * 3) % 5));
-        if (open) { R(C.L[2], -10, -10, 3, 6); R(C.L[3], -10, -9, 1, 4); }
-        clump(f, -10, -19, 8, 6); clump(f, -3, -20, 8, 6); R(f[1], -10, -14, 18, 2);
-        clump(f, -9, -2, 7, 4); clump(f, -2, -2, 6, 4);
-        lantern(4, -24, open); lantern(4, -9, open);
-        R(OUT, -7, -27, 8, 5); R(WOOD[2], -6, -26, 6, 3); R(WOOD[3], -6, -26, 6, 1);
-        R(open ? GOLD[2] : DULL[1], -5, -25, 3, 1); D(open ? GOLD[2] : DULL[1], -4, -26); D(open ? GOLD[2] : DULL[1], -4, -24);
-        R(WOOD[1], -3, -22, 1, 4);
-        if (!open) { R(OUT, -5, -13, 5, 12); R(WOOD[1], -4, -12, 3, 10); R(WOOD[2], -4, -12, 1, 10); R(WOOD[3], -4, -13, 3, 1); }
-      }
-    },
-    glow: function (o, open, nl, C) {
-      if (!open) return;
-      /* the lantern glass, and the path between them */
-      if (o === 'F' || o === 'B') {
-        A(0.6); R(C.L[4], -9, -13, 3, 3); R(C.L[4], 6, -13, 3, 3); A(1);
-        A(0.12 + 0.08 * nl); if (o === 'F') R(C.L[3], -3, -16, 6, 6); else R(C.L[3], -3, -6, 6, 6); A(1);
-        spill(o === 'F' ? 'F' : 'B', C.L[2], 0, 6, 2 + 2 * nl, 0.25);
-      } else {
-        A(0.6); R(C.L[4], 5, -23, 3, 3); R(C.L[4], 5, -8, 3, 3); A(1);
-        A(0.12 + 0.08 * nl); R(C.L[3], -10, -10, 6, 6); A(1);
-        spill(o, C.L[2], -7, 6, 2 + 2 * nl, 0.25);
-      }
-    },
-    fireflies: 1
-  });
-
-  /* ── alley ────────────────────────────────────────────────────────
-     For the city: a gap between two brick buildings, a lamp hung on a
-     wire across it, a neon arrow; a shutter down when shut. */
-  function bricks(x, y, w, h, b) {
-    R(b[1], x, y, w, h);
-    for (var r = 0; r < h; r += 3) {
-      R(b[0], x, y + r + 2, w, 1);
-      for (var c = ((r / 3) & 1) ? 2 : 0; c < w; c += 5) R(b[0], x + c, y + r, 1, 2);
-      R(b[2], x, y + r, w, 0);
+  /* ── out of doors: gaps, mouths, ridges ─────────────────────────── */
+  function trunk(x, y0, y1, w, lean) {
+    for (var y = y0; y < y1; y++) {
+      var u = (y - y0) / (y1 - y0), cx = x + Math.round(lean * (1 - u) * (1 - u)), ww = w + (u > 0.85 ? 2 : u < 0.2 ? -1 : 0);
+      R('#160F14', cx - 1, y, ww + 2, 1); R(OAK[1], cx, y, ww, 1); R(OAK[3], cx, y, 1, 1); R(OAK[2], cx + 1, y, Math.max(1, ww >> 1), 1);
+      if (hashf(y >> 1, x + 40) < 0.4) R(OAK[0], cx + 1 + (hashf(y >> 1, 7) * (ww - 2) | 0), y, 1, 1);
     }
-    R(b[2], x, y, w, 1);
   }
-  var BRICK = ['#1C1620', '#33242C', '#4A3640', '#634A54'];
-  var NEON = ['#FF6BD6', '#6BE0FF'];
-  style('alley', 'a narrow alley between two brick buildings, a lamp on a wire across it and a neon arrow on the wall; a rolled-down shutter when shut',
-  {
-    draw: function (o, open, nl, C) {
-      var k;
-      if (o === 'F' || o === 'B') {
-        var t0 = o === 'F' ? -28 : -16;
-        R(OUT, -13, t0, 26, -t0);
-        bricks(-12, t0 + 1, 7, -t0 - 1, BRICK); bricks(5, t0 + 1, 7, -t0 - 1, BRICK);
-        R(BRICK[3], -6, t0 + 1, 1, -t0 - 1); R(BRICK[0], 5, t0 + 1, 1, -t0 - 1);
-        /* the alley going away: black above, its floor narrowing to a
-           far, lit street */
-        R(VOID, -5, t0 + 1, 10, -t0 - 1);
-        var far = o === 'F', rows = far ? 14 : 15, r0, hw;
-        for (r0 = 0; r0 < rows; r0++) {
-          hw = far ? 1 + ((r0 * 4 / (rows - 1)) | 0) : 5 - ((r0 * 4 / (rows - 1)) | 0);
-          var fc = open ? (far ? (r0 < 3 ? C.L[3] : r0 < 8 ? C.L[1] : C.L[2]) : (r0 > rows - 4 ? C.L[3] : r0 < 5 ? C.L[2] : C.L[1])) : '#14161E';
-          R(fc, -hw, (far ? -rows : -16) + r0, hw * 2, 1);
-        }
-        /* the alley's own walls, a sliver each side */
-        R(BRICK[1], -5, t0 + 1, 1, -t0 - 1); R(BRICK[0], 4, t0 + 1, 1, -t0 - 1);
-        if (open) { if (far) R(C.L[4], -1, -15, 2, 2); else R(C.L[4], -1, -2, 2, 2); }
-        /* the lamp on its wire */
-        if (o === 'F') {
-          R('#2A2430', -5, -24, 10, 1); R(OUT, -2, -24, 4, 4); R(IRON[2], -2, -24, 4, 1);
-          R(open ? '#FFF0C0' : COLD[1], -1, -23, 2, 2);
-        }
-        /* neon arrow on the left wall */
-        var nc = open ? NEON[0] : '#3A2A3A';
-        R(OUT, -12, t0 + 6, 6, 7); R('#140A14', -11, t0 + 7, 4, 5);
-        R(nc, -11, t0 + 9, 4, 1); D(nc, -9, t0 + 8); D(nc, -9, t0 + 10); if (o === 'F') { D(nc, -10, t0 + 8); D(nc, -10, t0 + 10); }
-        if (!open) {
-          /* the shutter, down */
-          R(OUT, -6, t0 + 1, 12, -t0 - 1);
-          for (k = t0 + 2; k < -1; k += 2) { R(IRON[1], -5, k, 10, 1); R(IRON[2], -5, k + 1, 10, 1); }
-          R(IRON[3], -5, -2, 10, 1); padlock(-2, -9);
-        }
-      } else {
-        R(OUT, -8, -28, 17, 28);
-        bricks(-8, -27, 12, 9, BRICK);
-        if (open) { R(C.L[0], -8, -18, 12, 16); R(C.L[1], -8, -12, 10, 10); R(C.L[2], -8, -10, 6, 7); R(C.L[3], -8, -9, 2, 5); }
-        else R(VOID, -8, -18, 12, 16);
-        R(OUT, 3, -28, 6, 28); bricks(4, -27, 4, 27, BRICK); R(BRICK[3], 4, -27, 1, 27);
-        /* lamp hung from the corner on a bracket */
-        R(IRON[2], 0, -22, 4, 1); R(OUT, -1, -22, 3, 4); R(open ? '#FFF0C0' : COLD[1], 0, -21, 1, 2);
-        var ne = open ? NEON[1] : '#2A3A3A';
-        R(OUT, 4, -18, 4, 7); R('#0A1418', 5, -17, 2, 5); R(ne, 5, -15, 2, 1); D(ne, 5, -16); D(ne, 5, -14);
-        R(C.cap, -8, -2, 11, 2);
-        if (!open) { R(OUT, -3, -18, 4, 16); for (k = -17; k < -2; k += 2) { R(IRON[2], -2, k, 2, 1); } padlock(-3, -12); }
-      }
-    },
-    glow: function (o, open, nl, C) {
-      if (!open) return;
+  /* a rock: an off-centre peak and two shoulders, a lit face and a dark one that meet in a broken ridge, each split into facets */
+  function boulder(x, y, w, h, m) {
+    var s = x * 5 + y * 3, H = function (i) { return hashf(i, s); }, r, t, l, e, c, f;
+    var top = Math.min(h, Math.round(w * 1.1)), pk = w * (0.32 + 0.3 * H(1)), a = Math.round(top * (0.3 + 0.25 * H(2))), b = Math.round(top * (0.35 + 0.3 * H(3)));
+    var la = pk * (0.25 + 0.2 * H(4)), rb = pk + (w - pk) * (0.6 + 0.2 * H(5));
+    function at(r, x0, y1, x1, y2, x2) { return r < y1 ? x0 + (x1 - x0) * r / y1 : r < y2 ? x1 + (x2 - x1) * (r - y1) / (y2 - y1) : x2; }
+    for (r = 0; r < h; r++) {
+      l = Math.round(at(r, pk - 1, a, la, top, 0)); e = Math.round(at(r, pk + 2, b, rb, top, w));
+      if (r > top) { l += H(Math.floor(r / 5)) < 0.4 ? 1 : 0; e -= H(Math.floor(r / 6) + 20) < 0.4 ? 1 : 0; }
+      t = r / h; c = Math.round(at(r, pk + 1, h * 0.3, pk + w * 0.18, h * 0.62, pk - w * 0.04) + (t > 0.62 ? (t - 0.62) * w * 0.5 : 0)); c = Math.max(l + 1, Math.min(e - 1, c));
+      f = Math.round(l + (c - l) * Math.min(1, Math.max(0, 1.5 - t * 2.1)));                  /* the lit face: a bright plane narrowing downward */
+      R(m[0], x + l - 1, y + r, e - l + 2, 1); R(m[2], x + l, y + r, c - l, 1); R(m[3], x + l, y + r, f - l, 1); R(m[1], x + c, y + r, e - c, 1);
+      D(m[4], x + l, y + r); if (r < a) D(m[4], x + l + 1, y + r);
+      if (t > 0.5) R(m[2], x + c, y + r, Math.round((e - c) * Math.min(0.6, (t - 0.5) * 1.6)), 1);     /* light thrown back up from the ground */
+    }
+    r = Math.round(h * 0.55); c = Math.round(w * 0.3); R(m[0], x + c, y + r, 1, 3); D(m[0], x + c + 1, y + r + 3); D(m[0], x + c + 1, y + r + 4); D(m[0], x + c - 1, y + r - 1);
+    R(m[0], x - 1, y + h, w + 2, 1);
+  }
+  style('tunnel', 'two old trunks leaning together over the path, a lantern in their crown (or, as `cave`, a mouth in the rock); brambles across it when shut', {
+    draw: function (o, open, nl, C, v) {
+      var rock = v === 'rock' || C.z !== 'woods' && C.z !== 'home', m = KIT[C.z === 'woods' ? 'storm' : C.z].m, i, pr = PROF.round;
       if (o === 'F') {
-        A(0.6); R('#FFE0A0', -1, -23, 2, 2); A(0.25); R(C.L[3], -3, -21, 6, 3); A(1);
-        A(0.5); R(NEON[0], -11, -19, 4, 1); A(1);
-        spill(o, C.L[3], 0, 8, 4 + 3 * nl, 0.4);
-        /* a wet reflection: the lamp again, in the street */
-        A(0.35); R('#FFE0A0', -1, 3 + nl, 2, 1); R('#FFE0A0', -1, 5 + nl, 2, 1); A(1);
-      } else if (o === 'B') { A(0.3); R(C.L[3], -3, -10, 6, 10); A(1); spill(o, C.L[3], 0, 8, 3 + 2 * nl, 0.4); }
-      else { A(0.6); R('#FFE0A0', 0, -21, 1, 2); A(0.3); R(C.L[3], -8, -10, 6, 7); A(1); spill(o, C.L[3], -6, 8, 4 + 3 * nl, 0.4); }
-    },
-    motes: 0
-  });
-
-  /* ── rift ─────────────────────────────────────────────────────────── */
-  var TEAR = [[-24, 0, 1], [-23, 0, 1], [-22, -1, 2], [-21, -1, 2], [-20, -1, 3], [-19, 0, 3], [-18, 0, 3], [-17, -1, 3], [-16, -2, 3],
-              [-15, -2, 4], [-14, -2, 4], [-13, -1, 4], [-12, 0, 3], [-11, 0, 3], [-10, -1, 3], [-9, -1, 3], [-8, -2, 3], [-7, -1, 2],
-              [-6, -1, 2], [-5, 0, 1], [-4, 0, 1]];
-  style('rift', 'a jagged tear of storm-light hanging in the air, crackling gently; stitched shut when it will not have you',
-  {
-    draw: function (o, open, nl, C) {
-      var M = C.M, i, r;
-      var wide = open ? nl : 0;
-      if (o === 'P') {
-        /* a crack across the floor instead */
-        for (i = 0; i < TEAR.length; i++) {
-          r = TEAR[i];
-          var cx = r[0] + 14, cy = -9 + r[1] - (wide ? 1 : 0), ch = r[2] + (wide ? wide : 0);
-          R(OUT, cx, cy - 2, 1, ch + 4); R(open ? M[1] : '#14141E', cx, cy - 1, 1, ch + 2); R(open ? M[3] : '#22222E', cx, cy, 1, ch);
-          if (open && ch > 2) D(M[4], cx, cy + (ch >> 1));
-        }
-        if (!open) for (i = -8; i < 9; i += 4) { R('#77727E', i, -11, 1, 5); }
-        return;
-      }
-      for (i = 0; i < TEAR.length; i++) {
-        r = TEAR[i];
-        var x = r[1] - (wide > 1 ? 1 : 0), w = r[2] + (wide > 1 ? 1 : 0);
-        R(OUT, x - 2, r[0], w + 4, 1);
-        R(open ? M[1] : '#14141E', x - 1, r[0], w + 2, 1);
-        R(open ? M[3] : '#22222E', x, r[0], w, 1);
-        if (open && w > 2) D(M[4], x + (w >> 1), r[0]);
-      }
-      if (open) { D('#FFFFFF', 0, -15); D('#FFFFFF', 0, -14); if (wide) { D('#FFFFFF', -1, -13); D(M[4], 0, -16); } }
-      else {
-        /* stitches across the seam */
-        for (i = -22; i < -5; i += 4) { R('#77727E', -3, i, 6, 1); D('#A8A2B0', -3, i); D('#A8A2B0', 2, i); }
-      }
-      /* bits of the world it has pulled loose, floating */
-      R(OUT, -8, -18, 3, 3); D(C.st[3], -7, -17); R(OUT, 6, -10, 3, 3); D(C.st[3], 7, -9); D(C.st[2], -6, -7); D(C.st[2], 5, -21);
-      /* a scorch on the floor under it */
-      R(OUT, -5, -2, 10, 2); R(open ? M[1] : '#14141E', -4, -2, 8, 1);
-    },
-    glow: function (o, open, nl, C) {
-      if (!open) return;
-      A(0.4 + 0.15 * nl);
-      for (var i = 0; i < TEAR.length; i++) {
-        var r = TEAR[i];
-        if (o === 'P') R(C.M[3], r[0] + 14, -11 + r[1], 1, r[2] + 4); else R(C.M[3], r[1] - 2, r[0], r[2] + 4, 1);
-      }
-      A(1);
-      spill(o === 'E' ? 'E' : o === 'P' ? 'B' : 'F', C.M[3], o === 'E' ? -12 : 0, 6, 3 + 2 * nl, 0.35);
-    },
-    crackle: 1
-  });
-
-  /* ── double ────────────────────────────────────────────────────────
-     Bronze double doors: two slabs part from the centre seam as you
-     come near (nl 0/1/2 widens the lit gap), light spilling between
-     them. Built for the long hall south of the antechapel. */
-  style('double', 'GIANT twin bronze slabs (three tiles wide, three tall) in a studded stone frame on a stepped sill: they slide apart from the centre seam as you near, widening a lit crack',
-  {
-    draw: function (o, open, nl, C) {
-      var fr = doorFrame(C), w = C.ts === 'home' ? ['#3A3036', '#55464C', '#706066', '#8E7C80'] : WOOD;
-      var gap = open ? [0, 6, 12][nl] : 0;
-      var sl = Math.floor((38 - gap) / 2), sr = 38 - gap - sl;
-      var k, pi, bx, bw;
-      if (o === 'F') {
-        /* the giant leaf: 48 px wide and 45 tall — three grid positions
-           each way — in a studded stone frame over a stepped sill. The
-           bake box (60x68, anchor 30,46) holds it with room to spare. */
-        R(OUT, -26, 2, 52, 6); R(fr[1], -24, 0, 48, 3); R(fr[2], -24, 0, 48, 1);
-        R(OUT, -24, -37, 48, 40);
-        R(fr[1], -22, -35, 44, 38); R(fr[2], -22, -35, 44, 1); R(fr[2], -22, -35, 1, 38); R(fr[0], 21, -34, 1, 37);
-        R(fr[2], -22, -35, 44, 2); R(fr[0], -22, -33, 44, 2);
-        R(OUT, -4, -38, 8, 4); R(GOLD[1], -3, -37, 6, 3); R(GOLD[2], -3, -37, 6, 1);
-        for (k = -20; k <= 20; k += 5) D(GOLD[1], k, -32);
-        /* opening, and the lit hall behind it */
-        R(OUT, -19, -31, 38, 34);
-        if (open) {
-          R(C.L[1], -19, -31, 38, 34); R(C.L[2], -17, -29, 34, 32); R(C.L[3], -15, -27, 30, 30); R(C.L[4], -13, -25, 26, 28);
-          if (gap) R(C.L[4], -Math.floor(gap / 2), -31, gap, 34);
-        } else R(COLD[0], -19, -31, 38, 34);
-        /* two bronze slabs parting at the centre seam */
-        R(GOLD[1], -19, -31, sl, 34); R(GOLD[1], 19 - sr, -31, sr, 34);
-        for (k = 4; k < sl; k += 4) R(GOLD[0], -19 + k, -31, 1, 34);
-        for (k = 4; k < sr; k += 4) R(GOLD[0], 19 - sr + k, -31, 1, 34);
-        R(GOLD[2], -19, -31, sl, 1); R(GOLD[2], 19 - sr, -31, sr, 1);
-        R(GOLD[3], -20 + sl, -31, 1, 34); R(GOLD[3], 19 - sr, -31, 1, 34);
-        /* raised panel mouldings, two per slab */
-        var pxs = [-19, 19 - sr], pws = [sl, sr];
-        for (pi = 0; pi < 2; pi++) {
-          bx = pxs[pi]; bw = pws[pi];
-          if (bw < 10) continue;
-          R(GOLD[2], bx + 2, -28, bw - 4, 1); R(GOLD[0], bx + 2, -17, bw - 4, 1);
-          R(GOLD[2], bx + 2, -28, 1, 12); R(GOLD[0], bx + bw - 3, -28, 1, 12);
-          R(GOLD[3], bx + 3, -27, bw - 6, 1);
-          R(GOLD[2], bx + 2, -13, bw - 4, 1); R(GOLD[0], bx + 2, -2, bw - 4, 1);
-          R(GOLD[2], bx + 2, -13, 1, 12); R(GOLD[0], bx + bw - 3, -13, 1, 12);
-          R(GOLD[3], bx + 3, -12, bw - 6, 1);
-        }
-        /* iron straps with rivets */
-        R(IRON[1], -19, -24, sl, 2); R(IRON[1], 19 - sr, -24, sr, 2);
-        R(IRON[1], -19, -8, sl, 2); R(IRON[1], 19 - sr, -8, sr, 2);
-        R(IRON[2], -19, -24, sl, 1); R(IRON[2], 19 - sr, -24, sr, 1);
-        for (k = 2; k < sl; k += 4) { D(IRON[3], -19 + k, -24); D(IRON[3], -19 + k, -8); }
-        for (k = 2; k < sr; k += 4) { D(IRON[3], 19 - sr + k, -24); D(IRON[3], 19 - sr + k, -8); }
-        /* ring handles meeting at the seam */
-        R(OUT, -6, -16, 4, 7); R(GOLD[1], -5, -15, 2, 5); R(GOLD[2], -5, -15, 2, 1);
-        R(OUT, 2, -16, 4, 7); R(GOLD[1], 2, -15, 2, 5); R(GOLD[2], 2, -15, 2, 1);
-        D(OUT, -20, -30); D(OUT, 19, -30); D(OUT, -20, 2); D(OUT, 19, 2);
-        if (!open) {
-          R(OUT, -20, -15, 40, 4); R(IRON[1], -19, -14, 38, 2); R(IRON[2], -19, -14, 38, 1);
-          D(IRON[3], -18, -14); D(IRON[3], 17, -14);
-          padlock(-2, -21);
-        }
+        if (open) far(C.to, -9, -30, 18, 30, PROF.wide.concat([10, 10])); else { R('#0A1216', -9, -29, 18, 29); }
+        if (rock) { boulder(-13, -45, 17, 17, m); boulder(-1, -42, 15, 14, m); boulder(-20, -33, 12, 33, m); boulder(8, -30, 12, 30, m); boulder(-23, -10, 9, 10, m); boulder(15, -8, 8, 8, m); if (open) lantern(-12, -27, true); }
+        else { trunk(-14, -32, 0, 6, 5); trunk(9, -33, 0, 6, -4); foliage([[-15, -31, 7], [15, -32, 7], [-8, -37, 8], [7, -38, 8], [0, -34, 6], [-17, -2, 4], [17, -2, 4]]); lantern(1, -28, open); D('#E08AA8', -15, -4); D('#F6C8D8', 16, -5); D('#E08AA8', 18, -2); }
       } else if (o === 'E') {
-        /* edge-on, but just as tall: the leaf runs three tiles up the wall */
-        R(OUT, -8, -36, 16, 36);
-        if (open) {
-          R(C.L[0], -8, -33, 12, 10);
-          R(C.L[1], -8, -23, 12, 23); R(C.L[2], -8, -22, 9, 22); R(C.L[3], -8, -21, 5, 21); R(C.L[4], -8, -20, 2, 18);
-          if (gap) R(C.L[4], -4 - Math.floor(gap / 2), -23, gap, 23);
-        } else { R(COLD[0], -8, -33, 12, 33); R(VOID, -8, -23, 6, 23); }
-        R(fr[1], -8, -36, 12, 3); R(fr[2], -8, -36, 12, 1);
-        R(OUT, 3, -37, 5, 37); R(fr[1], 4, -36, 3, 36); R(fr[3], 4, -36, 1, 36); R(fr[2], 4, -36, 3, 1);
-        R(C.cap, -8, -2, 11, 2); R(C.rim, -8, -2, 11, 1);
-        R(GOLD[1], -2 - Math.floor(gap / 2), -33, 2, 31); R(GOLD[1], Math.floor(gap / 2), -33, 2, 31);
-        R(GOLD[2], -2 - Math.floor(gap / 2), -33, 2, 1); R(GOLD[2], Math.floor(gap / 2), -33, 2, 1);
-        if (!open) { chain(-7, -31, 2, -8); padlock(-2, -28); }
+        R(open ? FAR[C.to].fl[0] : '#0E1A1C', -10, -15, 19, 14);
+        if (open) { R(FAR[C.to].path[0], -10, -12, 19, 8); R(FAR[C.to].path[1], -10, -12, 19, 1); R(mix(FAR[C.to].path[1], FAR[C.to].lamp, 0.45), -10, -11, 4, 6); }
+        if (rock) { boulder(-12, -39, 14, 25, m); boulder(0, -35, 12, 22, m); } else { R('#0E1C1E', -10, -34, 15, 20); if (open) { R(FAR[C.to].sky[1], -10, -26, 5, 12); R(FAR[C.to].sky[2], -10, -20, 5, 6); R(FAR[C.to].lamp, -8, -20, 2, 3); } trunk(4, -38, -12, 6, -3); foliage([[-8, -34, 7], [1, -38, 8], [9, -34, 6]]); }
+        lantern(13, -29, open); if (!rock) foliage([[-7, 0, 4], [1, 1, 4], [8, 0, 3]]); else boulder(5, -7, 8, 7, m);
       } else {
-        /* B: jambs, lintel and velvet valance over the slabs parting
-           above the threshold — 48 wide, 37 tall, matching the F leaf. */
-        R(OUT, -24, -37, 48, 40);
-        if (open) {
-          R(C.L[1], -18, -31, 36, 33); R(C.L[2], -16, -29, 32, 31); R(C.L[3], -14, -27, 28, 29); R(C.L[4], -12, -25, 24, 27);
-          if (gap) R(C.L[4], -Math.floor(gap / 2), -31, gap, 33);
-        } else R(COLD[0], -18, -31, 36, 33);
-        R(fr[1], -24, -37, 6, 37); R(fr[1], 18, -37, 6, 37);
-        R(fr[2], -18, -37, 1, 37); R(fr[2], 17, -37, 1, 37);
-        R(fr[1], -24, -37, 48, 4); R(fr[2], -24, -37, 48, 1); R(fr[0], -24, -33, 48, 1);
-        R(OUT, -3, -39, 6, 3); R(GOLD[1], -2, -38, 4, 2); R(GOLD[2], -2, -38, 4, 1);
-        for (k = -20; k <= 20; k += 5) D(GOLD[1], k, -34);
-        sl = Math.floor((36 - gap) / 2); sr = 36 - gap - sl;
-        R(GOLD[1], -18, -27, sl, 25); R(GOLD[1], 18 - sr, -27, sr, 25);
-        for (k = 4; k < sl; k += 4) R(GOLD[0], -18 + k, -27, 1, 25);
-        for (k = 4; k < sr; k += 4) R(GOLD[0], 18 - sr + k, -27, 1, 25);
-        R(GOLD[2], -18, -27, sl, 1); R(GOLD[2], 18 - sr, -27, sr, 1);
-        R(GOLD[3], -19 + sl, -27, 1, 25); R(GOLD[3], 18 - sr, -27, 1, 25);
-        var bxp = [-18, 18 - sr], bwp = [sl, sr];
-        for (pi = 0; pi < 2; pi++) {
-          bx = bxp[pi]; bw = bwp[pi];
-          if (bw < 10) continue;
-          R(GOLD[2], bx + 2, -23, bw - 4, 1); R(GOLD[0], bx + 2, -8, bw - 4, 1);
-          R(GOLD[2], bx + 2, -23, 1, 16); R(GOLD[0], bx + bw - 3, -23, 1, 16);
-          R(GOLD[3], bx + 3, -22, bw - 6, 1);
-        }
-        R(IRON[1], -18, -19, sl, 2); R(IRON[1], 18 - sr, -19, sr, 2);
-        R(IRON[1], -18, -6, sl, 2); R(IRON[1], 18 - sr, -6, sr, 2);
-        R(IRON[2], -18, -19, sl, 1); R(IRON[2], 18 - sr, -19, sr, 1);
-        for (k = 2; k < sl; k += 4) { D(IRON[3], -18 + k, -19); D(IRON[3], -18 + k, -6); }
-        for (k = 2; k < sr; k += 4) { D(IRON[3], 18 - sr + k, -19); D(IRON[3], 18 - sr + k, -6); }
-        /* the red valance hanging from the lintel, tassels along its hem */
-        R(OUT, -18, -31, 36, 6); R(VELV[1], -17, -30, 34, 4); R(VELV[2], -16, -29, 32, 2);
-        for (k = -16; k < 18; k += 4) D(GOLD[2], k, -25);
-        R(fr[1], -24, 0, 48, 3); R(fr[2], -24, 0, 48, 1);
-        if (!open) {
-          R(OUT, -19, -14, 38, 4); R(IRON[1], -18, -13, 36, 2); R(IRON[2], -18, -13, 36, 1);
-          D(IRON[3], -17, -13); D(IRON[3], 16, -13);
-          padlock(-2, -20);
-        }
+        R(open ? FAR[C.to].fl[0] : '#0E1A1C', -9, -19, 18, 19);
+        if (open) { R(FAR[C.to].path[0], -6, -19, 12, 19); R(FAR[C.to].path[1], -6, -19, 1, 19); for (i = -15; i < 0; i += 6) R(FAR[C.to].fl[1], -5, i, 6, 1); R(mix(FAR[C.to].path[1], FAR[C.to].lamp, 0.45), -5, -4, 10, 4); }
+        if (rock) { boulder(-19, -22, 11, 22, m); boulder(8, -21, 11, 21, m); } else foliage([[-13, -16, 6], [-14, -7, 6], [13, -17, 6], [14, -7, 6], [-11, -1, 4], [12, -1, 4]]);
+        lantern(-12, -30, open); R(OAK[1], -12, -23, 1, 5);
       }
-    },
-    glow: function (o, open, nl, C) {
-      if (!open) {
-        A(0.6);
-        if (o === 'F') R(COLD[2], -19, 3, 38, 1); else if (o === 'B') R(COLD[2], -18, 1, 36, 1); else R(COLD[2], 3, -33, 1, 33);
-        A(1); return;
+      if (!open) for (i = 0; i < 2; i++) for (var k = -9; k < 9; k++) { var y = Math.round((o === 'F' ? -14 : -10) + (i ? k : -k) * 0.7 + Math.sin(k) * 1.2); R('#1A1018', k, y - 1, 1, 4); R(i ? '#5E3E52' : '#86627A', k, y, 1, 2); if (k % 4 === 0) D('#B890A8', k, y - 2); }
+    }, fireflies: 1 });
+  style('path', 'the path itself, running on through a gap: a lantern post and undergrowth either side; a fallen log when shut', {
+    draw: function (o, open, nl, C) {
+      var F = FAR[C.to], i, w;
+      if (o === 'E') {
+        R(F.fl[0], -10, -17, 19, 17); R(F.fl[1], -10, -16, 19, 1); R(F.path[0], -10, -13, 20, 10); R(F.path[1], -10, -13, 20, 1); for (i = -7; i < 8; i += 6) { R(F.path[1], i, -9, 2, 1); R(F.fl[1], i + 3, -6, 2, 1); }
+        if (open) R(mix(F.path[1], F.lamp, 0.4), -10, -12, 4, 8);
+        foliage([[-8, -19, 5], [1, -20, 4], [8, -18, 4], [-7, 0, 4], [2, 1, 3]]);
+        R(OUT, 11, -31, 4, 32); R(OAK[2], 12, -31, 2, 31); R(OAK[3], 12, -31, 1, 31); R(OAK[2], 8, -31, 6, 2); R(OAK[3], 8, -31, 6, 1); lantern(8, -27, open);
+      } else {
+        w = o === 'F' ? 27 : 19;
+        if (o === 'F' && open) far(C.to, -10, -w, 20, w); else { R(F.fl[0], -10, -w, 20, w); R(F.path[0], -6, -w, 12, w); R(F.path[1], -6, -w, 1, w); if (open) R(mix(F.path[1], F.lamp, 0.4), -5, o === 'F' ? -w : -4, 10, 4); }
+        foliage([[-13, -w + 4, 7], [13, -w + 3, 7], [-14, -8, 6], [14, -9, 6], [-12, -1, 4], [13, -1, 4]]);
+        R(OUT, -10, -w - 8, 4, w + 9); R(OAK[2], -9, -w - 8, 2, w + 8); R(OAK[3], -9, -w - 8, 1, w + 8); R(OAK[2], -9, -w - 8, 7, 2); R(OAK[3], -9, -w - 8, 7, 1); lantern(-3, -w - 4, open);
       }
-      var gap = [0, 6, 12][nl];
+      if (!open) { i = o === 'E' ? -12 : -9; if (o === 'E') { R('#160F14', -3, -18, 8, 19); R(OAK[1], -2, -17, 6, 17); R(OAK[3], -2, -17, 2, 17); R('#B08C64', -2, -2, 6, 3); } else { R('#160F14', -12, i - 1, 24, 9); R(OAK[1], -11, i, 22, 7); R(OAK[3], -11, i, 22, 2); R('#B08C64', 9, i, 3, 7); R(OAK[2], 10, i + 2, 1, 3); } }
+    }, fireflies: 1 });
+  style('ridge', 'a way between two shoulders of sun-warm rock, a cairn and a rag of cloth on a stick beside it; thornbush across it when shut', {
+    draw: function (o, open, nl, C) {
+      var m = KIT[C.z].m, F = FAR[C.to], i;
+      if (o === 'F') { if (open) far(C.to, -8, -28, 16, 28); else R(m[0], -8, -28, 16, 28); boulder(-20, -34, 13, 34, m); boulder(7, -30, 13, 30, m); boulder(-23, -13, 10, 13, m); }
+      else if (o === 'E') { R(F.fl[0], -10, -15, 19, 14); R(F.path[0], -10, -12, 19, 8); R(F.path[1], -10, -12, 19, 1); if (open) { R(F.sky[1], -10, -30, 6, 10); R(F.sky[2], -10, -22, 6, 8); R(F.lamp, -8, -20, 2, 3); R(mix(F.path[1], F.lamp, 0.4), -10, -11, 4, 6); } boulder(-5, -37, 15, 23, m); boulder(-10, -2, 9, 5, m); boulder(1, -3, 9, 6, m); }
+      else { R(F.fl[0], -8, -20, 16, 20); R(F.path[0], -6, -20, 12, 20); R(F.path[1], -6, -20, 1, 20); if (open) R(mix(F.path[1], F.lamp, 0.4), -6, -4, 12, 4); boulder(-19, -24, 12, 24, m); boulder(7, -22, 12, 22, m); }
+      i = o === 'E' ? 11 : 15;                                          /* the cairn, and the rag that says somebody goes this way */
+      R(m[0], i - 4, -4, 9, 5); R(m[3], i - 3, -3, 7, 3); R(m[4], i - 3, -3, 7, 1); R(m[0], i - 3, -8, 6, 5); R(m[2], i - 2, -7, 4, 3); R(m[4], i - 2, -7, 4, 1); R(OUT, i, -22, 2, 15); R(OAK[3], i, -22, 1, 15);
+      R(OUT, i + 1, -23, 8, 6); R(open ? '#D84A48' : '#6A4A56', i + 1, -22, 7, 4); R(open ? '#F0806A' : '#8A6A76', i + 1, -22, 7, 1); D(OUT, i + 7, -19);
+      if (!open) for (var k = -9; k < 9; k++) { R('#4A2A22', k, -12 + Math.round(Math.sin(k * 1.7) * 4), 2, 5); D('#C89A68', k, -13 + Math.round(Math.sin(k * 1.7) * 4)); }
+    }, motes: 1 });
+  style('alley', 'a slot between two brick houses: pipes, a lamp on a wire, a neon arrow; a rolled-down shutter when shut', {
+    draw: function (o, open, nl, C) {
+      var m = KIT.city.m, i, k = open ? '#FF5FAE' : '#5A3A50', c = open ? '#50E8FF' : '#2A4A58';
+      if (o === 'E') { sideCut('city', C.to, open, nl, null, 40); R(OUT, 5, -33, 4, 11); R(k, 6, -32, 2, 6); D(k, 5, -27); D(k, 8, -27); return; }
+      if (o === 'B') { backCut('city', C.to, open, nl, null); return; }
+      if (open) far(C.to, -7, -36, 14, 36); else { for (i = -36; i < 0; i += 3) { R('#6A7488', -7, i, 14, 1); R('#465064', -7, i + 1, 14, 1); R('#2C3448', -7, i + 2, 14, 1); } }
+      R(m[0], -19, -41, 12, 41); courses(m, -18, -40, 11, 40, 4); R(m[4], -18, -41, 11, 1); R(m[1], -9, -40, 2, 40);
+      R(m[0], 7, -38, 12, 38); courses(m, 7, -37, 11, 37, 4); R(m[4], 7, -38, 11, 1); R(m[4], 7, -37, 1, 37);
+      R(OUT, 14, -37, 4, 37); R('#5E8A86', 15, -37, 2, 37); R('#8ABAB0', 15, -37, 1, 37); R('#3A5A5C', 14, -20, 4, 2);     /* a drainpipe */
+      R(OUT, -17, -31, 8, 9); R(c, -16, -30, 6, 1); R(k, -15, -27, 3, 2); R(k, -13, -28, 1, 4); D(k, -12, -27); D(k, -12, -26); R(c, -16, -23, 6, 1);
+      for (i = -7; i < 7; i++) D(OUT, i, -37 + Math.round((1 - i * i / 49) * 3)); lantern(0, -33, open); sill(['#1C2234', '', '#6A7284', '', '#98A2B4'], 9);
+      if (!open) { chain(-7, -20, 6, -10); padlock(-2, -18); }
+    }, motes: 1 });
+
+  /* ── stairs, trapdoors, gates ───────────────────────────────────── */
+  style('stairs', 'a flight of steps cut in the zone\'s own stone: up into the wall, down into the floor or away to the side; a rope across them when shut', {
+    draw: function (o, open, nl, C, v) {
+      var K = KIT[C.z], m = K.m, F = FAR[C.to], pr = PROF.wide, i, w;
       if (o === 'F') {
-        if (nl === 0) { A(0.7); R(C.L[3], -19, 3, 38, 1); A(1); spill(o, C.L[3], 0, 20, 4, 0.35); return; }
-        A(0.45); R(C.L[4], -Math.floor(gap / 2), -31, gap, 34); A(1);
-        spill(o, C.L[3], 0, gap + 4, 8 + 4 * nl, 0.5);
+        for (i = 0; i < pr.length; i++) R(open ? (i < 6 ? F.sky[1] : F.sky[2]) : VOID, -pr[i], i - pr.length, pr[i] * 2, 1);
+        if (open) { R(F.sil, -10, -25, 4, 10); R(F.sil, 6, -25, 4, 10); R(F.lamp, -1, -24, 2, 3); D('#FFF4D0', -1, -24); }
+        for (i = 0; i < 5; i++) { w = 7 + Math.round(i * 0.8); R(m[i > 2 ? 2 : 1], -w, -18 + i * 4 - (i > 3 ? 1 : 0), w * 2, 4); R(open ? mix(m[4], F.lamp, 0.5 - i * 0.1) : m[3], -w, -18 + i * 4 - (i > 3 ? 1 : 0), w * 2, 1); R(m[0], -w, -15 + i * 4 - (i > 3 ? 1 : 0), w * 2, 1); }
+        frame(pr, 4, m, K.course); dress(C.z === 'woods' ? 'storm' : C.z, pr, open, false); sill(m, 14); lantern(-16, -26, open); lantern(16, -26, open);
       } else if (o === 'E') {
-        A(0.35); R(C.L[4], -8, -33, 10, 33); A(1);
-        spill(o, C.L[3], -6, nl === 0 ? 4 : 8, nl === 0 ? 3 : 6 + 4 * nl, 0.5);
-      } else {
-        if (nl === 0) { A(0.35); R(C.L[4], -18, -31, 36, 33); A(1); spill(o, C.L[3], 0, 10, 3, 0.45); return; }
-        A(0.4); R(C.L[4], -Math.floor(gap / 2), -31, gap, 33); A(1);
-        spill(o, C.L[3], 0, gap + 4, 5 + 4 * nl, 0.45);
+        sideCut(C.z, C.to, open, nl, null, 36); R(m[0], -9, -31, 15, 30);
+        for (i = 0; i < 5; i++) { R(m[2], -9 + (v === 'up' ? 0 : 0), -28 + i * 5, 3 + i * 3, 5); R(open ? mix(m[4], F.lamp, 0.4 - i * 0.08) : m[3], -9, -28 + i * 5, 3 + i * 3, 1); R(m[1], -7 + i * 3, -27 + i * 5, 1, 4); }
+        if (open) { R(F.sky[2], -9, -34, 6, 6); R(F.lamp, -8, -33, 2, 3); }
+      } else if (o === 'B') {
+        backCut(C.z, C.to, open, nl, null, 8);
+        for (i = 0; i < 5; i++) { R(open ? mix(m[2], F.path[0], i * 0.2) : m[1], -8 + (i >> 1), -17 + i * 4 - (i > 3 ? 1 : 0), 16 - (i >> 1) * 2, 4); R(open ? mix(m[4], F.lamp, i * 0.14) : m[2], -8 + (i >> 1), -17 + i * 4 - (i > 3 ? 1 : 0), 16 - (i >> 1) * 2, 1); }
+      } else {                                                          /* H: a stairwell in the floor */
+        R(m[0], -11, -17, 22, 20); R(m[3], -10, -16, 20, 18); R(m[4], -10, -16, 20, 1); R(m[1], -10, 1, 20, 1); R(OUT, -8, -14, 16, 14);
+        for (i = 0; i < 4; i++) { w = v === 'up' ? i : 3 - i; R(open ? mix(m[2], F.path[1], (3 - w) * 0.12) : m[1], -8, -14 + i * 3 + (i > 2 ? 1 : 0), 16, 3); R(open ? mix(m[4], F.lamp, v === 'up' ? 0.1 : i * 0.18) : m[2], -8, -14 + i * 3, 16, 1); }
+        if (open) { R(F.lamp, -2, v === 'up' ? -14 : -2, 4, 1); }
       }
-    },
-    motes: 1
-  });
+      if (!open) { for (i = -9; i < 10; i++) R(VELV[3], i, (o === 'F' ? -13 : -12) + Math.round(3 - i * i / 27), 1, 2); if (o === 'F' || o === 'E' || o === 'B' || o === 'H') { R(GOLD[2], -10, o === 'F' ? -16 : -15, 2, o === 'F' ? 16 : 12); R(GOLD[2], 9, o === 'F' ? -16 : -15, 2, o === 'F' ? 16 : 12); } padlock(-2, -11); }
+    }, motes: 1 });
+  style('gate', 'a portcullis in the arch: down, chained and padlocked until you earn it, then it lifts as you walk up', {
+    draw: function (o, open, nl, C) {
+      var K = KIT[C.z], pr = PROF[K.prof], up = open ? [12, 19, 23][nl] : 0, h = pr.length, x, y;
+      if (o === 'E') { sideCut(C.z, C.to, open, nl, null); if (nl < 2) for (y = -30; y < -3 - up; y++) { R(OUT, -1, y, 4, 1); R(y % 5 ? IRON[2] : IRON[3], 0, y, 2, 1); } if (!open) padlock(-1, -18); return; }
+      if (o === 'B') { backCut(C.z, C.to, open, nl, null); if (nl < 2) for (x = -7; x < 7; x += 3) { R(OUT, x, -14, 2, open ? 3 : 6); R(IRON[3], x, -14, 1, open ? 2 : 5); } if (!open) padlock(-2, -13); return; }
+      if (open) far(C.to, -8, -h, 16, h, pr); else for (y = -h; y < 0; y++) R(y < -8 ? VOID : COLD[0], -pr[y + h], y, pr[y + h] * 2, 1);
+      for (y = -h; y < -1 - up; y++) for (x = -7; x < 7; x++) {
+        if (!inside(pr, x, y)) continue; var bar = (x + 8) % 4 < 2, rail = (y + up + 60) % 7 < 2;
+        if (y > -4 - up && !((x + 8) % 4 === 0)) continue;
+        if (bar || rail) D(rail ? (y + up + 60) % 7 === 0 ? IRON[3] : IRON[1] : (x + 8) % 4 === 0 ? IRON[3] : IRON[1], x, y);
+      }
+      frame(pr, K.j, K.m, K.course); sill(K.m, K.j + 7); dress(C.z, pr, open, true); if (!open) shutF('castle', h);
+    }, motes: 1 });
+  style('hatch', 'a trapdoor in the floor: shut, chained and padlocked; open, its lid stands up and a ladder goes down into the light', {
+    draw: function (o, open, nl, C) {
+      var steel = C.z === 'exo', m = KIT[C.z].m, F = FAR[C.to], i, lid = open ? [9, 13, 15][nl] : 0;
+      R(m[0], -11, -17, 22, 20); R(m[2], -10, -16, 20, 18); R(m[4], -10, -16, 20, 1); R(m[3], -10, -15, 1, 16); R(m[1], -10, 1, 20, 1); R(OUT, -8, -14, 16, 14);
+      if (open) {
+        R(F.sky[1], -7, -13, 14, 12); R(F.sky[2], -7, -8, 14, 7); R(F.path[0], -5, -5, 10, 4); R(F.lamp, 3, -8, 2, 3); D('#FFF4D0', 3, -7);
+        for (i = -1; i <= 0; i++) R(steel ? '#8CA4B4' : OAK[3], i ? -5 : 0, -14, 1, 12); for (i = -12; i < -2; i += 3) { R(steel ? '#B4C8D0' : '#B08C64', -5, i, 6, 1); }
+      }
+      if (!open) for (i = 0; i < 14; i++) for (var r = 0; r < 12; r++) D(leafPx(steel ? 'slide' : 'oak', i, r + 3, 18), -7 + i, -13 + r);
+      else { R(OUT, -9, -15 - lid, 18, lid + 1); for (i = 0; i < 16; i++) for (r = 0; r < lid - 1; r++) D(steel ? (i % 5 ? '#465A70' : '#2A3C50') : i % 4 === 3 ? OAK[0] : r === 2 || r === lid - 4 ? IRON[2] : OAK[1], -8 + i, -14 - lid + r); R(steel ? '#90A8B8' : OAK[3], -8, -14 - lid, 16, 1); }
+      if (!open) { chain(-8, -12, 7, -3); padlock(-2, -12); }
+    }, floorOnly: 1, motes: 1 });
+
+  /* ── the grand ones ─────────────────────────────────────────────── */
+  style('curtain', 'a little proscenium: gilt frame, bulbs, velvet that parts as you come up; roped off when shut', {
+    draw: function (o, open, nl, C) {
+      var pr = PROF.wide, m = KIT.prize.m, i, x, y, cw = open ? [7, 4, 2][nl] : 10, V = ['#380A24', '#6A1638', '#9C2850', '#CC4870'];
+      if (o === 'E') { sideCut('prize', C.to, open, nl, null); for (i = 0; i < (open ? [4, 2, 1][nl] : 5); i++) R(V[[3, 2, 1, 2, 0][i]], 2 - i, -30, 1, 28); if (!open) padlock(-1, -18); return; }
+      if (o === 'B') { backCut('prize', C.to, open, nl, null, 9); for (x = 0; x < cw - 1; x++) { R(V[[3, 2, 1, 0][x % 4]], -9 + x, -15, 1, 7); R(V[[0, 1, 2, 3][x % 4]], 8 - x, -15, 1, 7); } if (!open) { chain(-8, -12, 7, -8); padlock(-2, -13); } return; }
+      if (open) far(C.to, -10, -28, 20, 28, pr); else R(VOID, -10, -28, 20, 28);
+      for (x = 0; x < cw; x++) for (y = -28; y < 0; y++) { var t = [2, 3, 1, 0][(x + (y > -10 && x > cw - 4 ? 1 : 0)) % 4]; if (y > -3 && x % 4 === 3) continue; D(V[t], -10 + x, y); D(V[t], 9 - x, y); }
+      for (x = -10; x < 10; x++) { y = 5 + [0, 1, 2, 2, 1][(x + 10) % 5]; R(V[(x + 10) % 5 === 1 ? 3 : 2], x, -28, 1, y); D(GOLD[(x & 1) + 1], x, -28 + y); }
+      R(GOLD[2], -10, -12, Math.min(cw, 5), 1); R(GOLD[2], 10 - Math.min(cw, 5), -12, Math.min(cw, 5), 1);
+      frame(pr, 4, m, 40);
+      for (i = -24; i < -2; i += 5) for (x = -1; x <= 1; x += 2) { R(open ? '#FFD24A' : '#5A4A5E', x < 0 ? -13 : 11, i, 2, 2); D('#FFF6D0', x < 0 ? -13 : 11, i); }
+      for (i = -9; i < 9; i += 5) { R(open ? '#FFD24A' : '#5A4A5E', i, -32, 2, 2); }
+      sill(m, 14); if (open && P.lamps) P.lamps.push(0, -31);
+      if (!open) { for (i = -10; i < 10; i++) R(GOLD[1], i, -14 + Math.round(4 - i * i / 25), 1, 2); padlock(-2, -13); }
+    }, motes: 1 });
+  function oval(cx, cy, rx, ry, fn) {
+    for (var y = -ry; y <= ry; y++) for (var x = -rx; x < rx; x++) { var d = Math.sqrt((x + 0.5) * (x + 0.5) / (rx * rx) + y * y / (ry * ry)); if (d <= 1) { var c = fn(x, y, d); if (c) D(c, cx + x, cy + y); } }
+  }
+  function swirl(M, open) {
+    return function (x, y, d) {
+      if (d > 0.82) return x + y < 0 ? (open ? GOLD[3] : DULL[3]) : x + y < 8 ? (open ? GOLD[2] : DULL[2]) : (open ? GOLD[1] : DULL[1]);
+      if (d > 0.72) return OUT;
+      if (!open) return (x * 3 + y * 5 + 90) % 17 === 0 || (x - y + 60) % 13 === 0 ? '#4A5068' : '#262A3A';
+      var a = Math.floor((Math.atan2(y, x * 1.6) / 6.283 * 3 + d * 2.6 + 9) * 3) % 3;
+      return d < 0.16 ? '#FFFFFF' : d < 0.28 ? M[4] : [M[1], M[2], M[3]][a];
+    };
+  }
+  style('portal', 'a tall gilded oval full of slow colour, on a stepped plinth, for dreams and tears in the world; a dead grey film when shut', {
+    draw: function (o, open, nl, C) {
+      var m = KIT[C.z].m, M = C.M;
+      if (o === 'P') { oval(0, -7, 14, 9, function () { return OUT; }); oval(0, -7, 13, 8, swirl(M, open)); if (!open) { chain(-8, -11, 7, -4); padlock(-2, -12); } return; }
+      R(m[0], -13, -4, 26, 5); R(m[3], -12, -4, 24, 1); R(m[2], -12, -3, 24, 3); R(m[0], -9, -7, 18, 3); R(m[4], -8, -7, 16, 1); R(m[2], -8, -6, 16, 2);
+      var e = o === 'E', rx = e ? 6 : 12; oval(0, -24, rx + 1, 19, function () { return OUT; }); oval(0, -24, rx, 18, swirl(M, open));
+      R(OUT, -3, -45, 6, 6); R(open ? M[3] : DULL[1], -2, -44, 4, 4); R(open ? '#FFFFFF' : DULL[3], -2, -44, 2, 1);
+      if (!e) for (var k = -1; k <= 1; k += 2) { R(OUT, k * 12 - 2, -26, 4, 5); R(open ? M[3] : DULL[1], k * 12 - 1, -25, 2, 3); }
+      if (!open) { chain(-9, -32, 8, -14); padlock(-2, -27); }
+    }, sparkle: 1 });
+  style('frame', 'a big gilt picture frame, and the place it leads to painted in it; a dust sheet hides it when it will not take you', {
+    draw: function (o, open, nl, C) {
+      var i, G2 = KIT.prize.m;
+      if (o === 'E') { R(OUT, -3, -36, 8, 36); R(G2[2], -2, -35, 6, 34); R(G2[4], -2, -35, 1, 34); R(G2[4], -2, -35, 6, 1); R(open ? FAR[C.to].sky[2] : '#7A7486', 1, -31, 2, 26); R(open ? FAR[C.to].lamp : '#9A94A4', 1, -20, 2, 4); if (!open) padlock(-1, -20); return; }
+      if (o === 'P') { R(OUT, -13, -17, 26, 19); R(G2[2], -12, -16, 24, 17); R(G2[4], -12, -16, 24, 1); R(G2[1], -9, -13, 18, 11); if (open) far(C.to, -8, -12, 16, 9); else { R('#8A8496', -9, -14, 18, 13); for (i = -8; i < 9; i += 4) R('#5E586E', i, -14, 1, 13); padlock(-2, -12); } return; }
+      R(OUT, -15, -39, 30, 37); R(G2[2], -14, -38, 28, 35); R(G2[4], -14, -38, 28, 1); R(G2[4], -14, -38, 1, 35); R(G2[1], 13, -37, 1, 34); R(G2[1], -14, -4, 28, 1); R(G2[3], -12, -36, 24, 31); R(G2[0], -11, -35, 22, 29);
+      for (i = -12; i < 12; i += 4) { D(G2[4], i, -37); D(G2[0], i + 1, -37); D(G2[4], i, -5); } for (i = -34; i < -6; i += 4) { D(G2[4], -13, i); D(G2[0], 12, i); }
+      for (i = 0; i < 4; i++) { var cx = i & 1 ? 10 : -15, cy = i & 2 ? -9 : -39; R(G2[0], cx, cy, 5, 6); R(G2[3], cx + 1, cy + 1, 3, 4); D(G2[4], cx + 1, cy + 1); }
+      if (open) far(C.to, -10, -34, 20, 27);
+      else { for (i = -12; i < 12; i++) { var L2 = 31 + [0, 1, 2, 1][(i + 12) % 4]; R(['#A8A2B2', '#8C8698', '#6E687C', '#8C8698'][(i + 12 >> 1) % 4], i, -38, 1, L2); } R('#C4BECC', -12, -38, 24, 2); padlock(-2, -26); }
+      R(OUT, -8, -3, 16, 4); R(GOLD[2], -7, -2, 14, 2); R(GOLD[3], -7, -2, 14, 1); R(GOLD[0], -4, -1, 8, 1);
+    }, sparkle: 1 });
+  /* the tear: rows of [y, x, width] */
+  var TEAR = (function () { var a = []; for (var y = -40; y < -1; y++) { var u = 1 - Math.abs(y + 19) / 21, w = Math.max(1, Math.round(u * 11 + (hashf(y >> 1, 21) - 0.5) * 5 * u)); a.push([y, Math.round(-w / 2 + Math.sin(y * 0.55) * 2.2 + (hashf(y >> 2, 22) - 0.5) * 3), w]); } return a; })();
+  style('rift', 'a jagged tear of storm-light standing in the air, the far place showing through it; stitched shut when it will not have you', {
+    draw: function (o, open, nl, C) {
+      var M = C.M, i, r, F = FAR[C.to], n = TEAR.length;
+      for (i = 0; i < n; i++) {
+        r = TEAR[i]; var y = r[0], x = r[1], w = open ? r[2] : 1, k;
+        if (o === 'E') { x = Math.round(x * 0.4); w = Math.max(1, w * 0.4 | 0); }
+        if (o === 'P') { x = i - (n >> 1); y = -8 + Math.round(r[1] * 0.5); w = Math.max(1, r[2] * 0.7 | 0); R(OUT, x, y - 2, 1, w + 4); R(open ? M[4] : COLD[1], x, y - 1, 1, w + 2); if (open) R(i % 5 ? F.sky[1] : F.sky[2], x, y, 1, w); continue; }
+        R(OUT, x - 2, y, w + 4, 1); R(open ? M[3] : COLD[1], x - 1, y, w + 2, 1); D(open ? '#FFFFFF' : COLD[2], x - 1, y);
+        if (!open) continue;
+        k = i / n; R(k < 0.35 ? F.sky[0] : k < 0.5 ? F.sky[1] : k < 0.6 ? F.sky[2] : F.fl[i >> 1 & 1], x, y, w, 1); if (k >= 0.6 && w > 5) R(F.path[1], -1, y, 3, 1);
+      }
+      if (open && o !== 'P') { R(F.lamp, -1, -21, 2, 3); D('#FFFFFF', -1, -20); for (i = 0; i < 6; i++) { r = TEAR[4 + i * 6]; k = i & 1 ? -1 : 1; x = k > 0 ? r[1] + r[2] + 2 : r[1] - 4; if (o === 'E') x = k * 5; R(M[3], x, r[0], 3, 1); D(M[4], x + (k > 0 ? 3 : -1), r[0] - 1); } }
+      if (!open) { for (i = -34; i < -6; i += 6) { if (o === 'P') { R('#C8C0D8', i + 20, -12, 1, 7); continue; } R(OUT, -5, i - 1, 10, 3); R('#C8C0D8', -4, i, 8, 1); } }
+    }, crackle: 1 });
+  style('double', 'GIANT twin bronze slabs, three tiles wide, in a studded stone frame on a stepped sill: they slide apart from the seam as you near', {
+    draw: function (o, open, nl, C) {
+      var m = KIT[C.z].m, B = ['#2C1A1A', '#5A3A26', '#8A6034', '#B88A48', '#E4BE74'], i, x, y, k, gap = open ? [4, 12, 20][nl] : 0, H = 38;
+      function slab(x0, dir, w, y0, h) {                               /* w px of a 20 px slab still showing, counted from its outer edge */
+        for (x = 0; x < w; x++) for (y = 0; y < h; y++) {
+          var u = 19 - x, c = 2, py = y % 18, bx = x > 3 && x < 17 && py > 2 && py < 16;
+          if (y === 0 || x === 0) c = 3; if (u === 0 || y === h - 1) c = 1;
+          if (bx) { c = x === 4 || py === 3 ? 0 : x === 16 || py === 15 ? 4 : 1; var dx = x - 10, dy = py - 9, d = dx * dx + dy * dy; if (y < 18 ? d < 21 && (dx + 2) * (dx + 2) + (dy + 1) * (dy + 1) > 13 : Math.abs(dx) + Math.abs(dy) < 5) c = dx + dy < 0 ? 4 : 3; }
+          else if (y % 18 === 1 && x % 4 === 2) c = 4;
+          D(B[c], x0 + dir * x, y0 + y);
+        }
+      }
+      if (o === 'E') { sideCut(C.z, C.to, open, nl, null, 44); i = open ? [22, 10, 4][nl] : 34; for (y = 0; y < i; y++) { R(B[y % 9 === 0 ? 4 : 2], 0, -38 + y, 3, 1); D(B[4], 0, -38 + y); D(OUT, -1, -38 + y); } if (!open) padlock(-1, -24); return; }
+      if (o === 'F') {
+        R(m[0], -30, -46, 60, 50); courses(m, -29, -45, 58, 7, 7); courses(m, -29, -38, 9, 40, 8); courses(m, 20, -38, 9, 40, 8); R(m[4], -29, -45, 58, 1); R(m[4], -29, -38, 1, 40); R(m[1], 28, -38, 1, 40);
+        if (open) far(C.to, -20, -H, 40, H + 2); else R(VOID, -20, -H, 40, H + 2);
+        slab(-20, 1, 20 - gap / 2, -H, H + 2); slab(19, -1, 20 - gap / 2, -H, H + 2);
+        R(OUT, -20, -H, 40, 1);
+        for (i = -26; i < 28; i += 8) { R(OUT, i, -42, 3, 3); R(B[4], i, -42, 2, 2); } R(OUT, -5, -46, 10, 8); R(B[2], -4, -45, 8, 6); R(B[4], -4, -45, 8, 1); R(open ? '#FFB84A' : COLD[1], -2, -43, 4, 3); if (open) { D('#FFF4D0', -1, -42); if (P.lamps) P.lamps.push(0, -42); }
+        lantern(-25, -26, open); lantern(24, -26, open); R(m[0], -30, 2, 60, 4); R(m[4], -29, 2, 58, 1); R(m[2], -29, 3, 58, 2);
+        if (!open) { chain(-16, -26, 15, -12); padlock(-2, -24); }
+      } else {
+        R(m[0], -30, -24, 60, 27); if (open) { R(FAR[C.to].fl[0], -20, -20, 40, 22); R(FAR[C.to].path[0], -12, -20, 24, 22); R(FAR[C.to].path[1], -12, -20, 1, 22); R(mix(FAR[C.to].path[1], FAR[C.to].lamp, 0.4), -12, -3, 24, 5); }
+        for (k = -1; k <= 1; k += 2) { i = k < 0 ? -29 : 20; R(m[2], i, -23, 9, 25); R(m[4], i, -23, 9, 1); R(m[3], i, -22, 1, 24); R(m[1], i + 8, -22, 1, 24); R(m[0], i, -12, 9, 1); lantern(i + 4, -32, open); }
+        i = 20 - gap / 2; R(OUT, -20, -17, i, 9); R(OUT, 20 - i, -17, i, 9); R(B[3], -20, -16, i, 3); R(B[1], -20, -13, i, 4); R(B[3], 20 - i, -16, i, 3); R(B[1], 20 - i, -13, i, 4); for (x = 2; x < i; x += 4) { D(B[4], -20 + x, -12); D(B[4], 19 - x, -12); }
+        R(m[0], -20, -24, 40, 4); R(m[4], -20, -23, 40, 1); R(m[3], -20, -22, 40, 1);
+        if (!open) { chain(-14, -15, 13, -8); padlock(-2, -16); }
+      }
+    }, motes: 1 });
   var ALIAS = { trapdoor: 'hatch', cave: 'tunnel', hedge: 'tunnel', doorway: 'arch', portcullis: 'gate', stage: 'curtain',
                 painting: 'frame', tear: 'rift', ladder: 'hatch', steps: 'stairs', stair: 'stairs' };
   var VARIANT = { cave: 'rock' };
@@ -1222,12 +789,14 @@
     /* a magic piece in a SOUTH wall would stand over you as you walk up
        to it (it sorts in front of you): it lies on the floor instead */
     if ((name === 'portal' || name === 'rift' || name === 'frame') && o === 'B') o = 'P';
-    var DVs = DIRV[side];
+    var DVs = DIRV[side], E = NEU.engine;
     return {
+      z: kitOf(ts), to: kitOf((E && E.zoneOf && E.zoneOf(e.to, e.spawn)) || ts),
       room: rid, name: name, st: st, o: o, fl: side === 'w', side: side, variant: variant,
       ts: ts, tint: e.tint || (pick && pick.tint) || null,
       /* world offset of the piece from the exit's own anchor */
       dx: lift ? -DVs[0] * T + shift : shift, dy: lift ? -DVs[1] * T : 0,
+      lx: onFloor || lift ? 0 : DVs[0] * 13, ly: onFloor || lift ? 0 : DVs[1] * 13,
       S: 0, slots: null, light: [null, null, null, null, null, null], label: e.label || null
     };
   }
@@ -1241,29 +810,20 @@
   var bakeCache = {};
   var bakes = 0;
   function bake(r, open, nl, S, nolock) {
-    var key = r.name + '|' + r.o + '|' + (r.fl ? 1 : 0) + '|' + (open ? 1 : 0) + '|' + (nolock ? 1 : 0) + '|' + nl + '|' + S + '|' + r.ts + '|' + (r.tint || '') + '|' + (r.variant || '') + '|' + (r.label || '');
+    var key = r.name + '|' + r.o + '|' + (r.fl ? 1 : 0) + '|' + (open ? 1 : 0) + '|' + (nolock ? 1 : 0) + '|' + nl + '|' + S + '|' + r.ts + '|' + (r.tint || '') + '|' + (r.variant || '') + '|' + (r.label || '') + '|' + r.to;
     if (bakeCache[key]) return bakeCache[key];
     var C = colours(r.ts, r.name === 'portal' || r.name === 'rift' || r.name === 'frame' ? null : r.tint,
                     r.name === 'portal' || r.name === 'rift' || r.name === 'frame' ? r.tint : null);
-    C.ts = r.ts; C.wood = WOOD.slice ? [WOOD[0], WOOD[1], WOOD[2], WOOD[3]] : WOOD;
-    var base = mkCanvas(BW * S, BH * S), glow = mkCanvas(BW * S, BH * S);
+    C.z = r.z; C.to = r.to;
+    var base = mkCanvas(BW * S, BH * S);
     var g = base.getContext && base.getContext('2d');
-    var out: any = { base: base, glow: null };
+    var out: any = { base: base, lamps: [], C: C };
     if (!g) { bakeCache[key] = out; return out; }
     P.g = g; P.S = S; P.fl = r.fl;
-    P.nolock = !!nolock;
+    P.nolock = !!nolock; P.lamps = out.lamps;
     r.st.draw(r.o, open, nl, C, r.variant);
-    P.nolock = false;
+    P.nolock = false; P.lamps = null;
     if (r.label) labelPlate(r.label, r.o, open);
-    g.globalAlpha = 1;
-    var gg = glow.getContext('2d');
-    if (gg && r.st.glow) {
-      P.g = gg;
-      r.st.glow(r.o, open, nl, C, r.variant);
-      gg.globalAlpha = 1;
-      out.glow = glow;
-    }
-    out.C = C;
     P.g = null;
     bakeCache[key] = out;
     bakes++;
@@ -1283,7 +843,7 @@
   };
   function labelPlate(text, o, open) {
     text = String(text).toUpperCase();
-    var n = text.length, w = n * 4 + 3, h = 9, top = o === 'F' ? -37 : -36, left = -((w + 1) >> 1);
+    var n = text.length, w = n * 4 + 3, h = 9, top = o === 'F' ? -44 : o === 'E' ? -48 : -34, left = -((w + 1) >> 1);
     var fl = P.fl; P.fl = false;
     R(OUT, left - 1, top - 1, w + 2, h + 2);
     R(open ? '#3A2A10' : '#14121C', left, top, w, h);
@@ -1310,9 +870,9 @@
   var CHEV_UP = [2, 0, 1, 1, 3, 1, 0, 2, 4, 2];       /* x,y pairs: '^' */
   function chevrons(side, near, t, col, still) {
     var g = Q.g, ph = still ? 0 : (t * 0.9) % 1, i, j, x, y;
-    for (i = 0; i < 3; i++) {
-      var dist = 4 + i * 5 + (1 - ph) * 5;            /* how far from the passage, in px */
-      var a = near * (1 - i / 3.2) * (i === 2 ? ph : 1) * 0.85;
+    for (i = 0; i < 2; i++) {
+      var dist = 5 + i * 5 + (1 - ph) * 5;            /* how far from the passage, in px */
+      var a = near * (i ? ph : 1) * 0.6;
       if (a <= 0.02) continue;
       g.globalAlpha = a;
       for (j = 0; j < CHEV_UP.length; j += 2) {
@@ -1328,15 +888,14 @@
 
   function hashf(i, s) { var h = Math.sin(i * 127.1 + s * 311.7) * 43758.5453; return h - Math.floor(h); }
 
-  function anim(r, open, near, t, C, still) {
-    var g = Q.g, st = r.st, o = r.o, i;
-    if (still) {
-      /* reduced motion: the vines still hang, nothing drifts */
-      if (st.vines && r.variant !== 'rock' && o === 'F') vines(C, 0);
-      return;
+  function anim(r, open, near, t, b, still) {
+    var g = Q.g, st = r.st, o = r.o, C = b.C, i;
+    if (!open || still) return;
+    for (i = 0; i < b.lamps.length; i += 2) {
+      /* the flame in each lantern leans and dips, in held steps */
+      var fl = Math.floor(t * 5 + i * 1.7) % 4;
+      q('#FFF4D0', b.lamps[i] + (fl === 1 ? 1 : fl === 3 ? -1 : 0), b.lamps[i + 1] - (fl === 2 ? 1 : 0), 1, 1);
     }
-    if (st.vines && r.variant !== 'rock' && o === 'F') vines(C, t);
-    if (!open) return;
     if (st.motes) {
       /* dust in the light, rising slowly */
       g.globalAlpha = 0.55 + 0.3 * near;
@@ -1367,15 +926,11 @@
       var edge = o === 'E', n = 5;
       for (i = 0; i < n; i++) {
         var an = t * 1.1 + i * 6.283 / n;
-        var sx = Math.round(Math.cos(an) * (edge ? 2 : 6)) + (edge ? 1 : 0), sy = Math.round(-15 + Math.sin(an) * 10);
-        if (o === 'P') { sx = Math.round(Math.cos(an) * 6); sy = Math.round(-8 + Math.sin(an) * 3); }
+        var pic = r.name === 'frame', sx = Math.round(Math.cos(an) * (edge ? 5 : pic ? 13 : 11)), sy = Math.round((pic ? -20 : -24) + Math.sin(an) * 17);
+        if (o === 'P') { sx = Math.round(Math.cos(an) * 12); sy = Math.round(-7 + Math.sin(an) * 7); }
         g.globalAlpha = 0.5 + 0.5 * near;
         q(i & 1 ? C.M[4] : '#FFFFFF', sx, sy, 1, 1);
       }
-      g.globalAlpha = 0.18 + 0.08 * Math.sin(t * 1.6) + 0.15 * near;
-      g.globalCompositeOperation = 'lighter';
-      if (r.name !== 'frame') { if (o === 'P') q(C.M[3], -3, -10, 6, 4); else if (!edge) q(C.M[3], -3, -19, 6, 10); else q(C.M[3], 0, -20, 2, 12); }
-      g.globalCompositeOperation = 'source-over';
       g.globalAlpha = 1;
     }
     if (st.crackle) {
@@ -1384,25 +939,14 @@
       for (i = 0; i < 3; i++) {
         var row = TEAR[(step * 7 + i * 5) % TEAR.length];
         g.globalAlpha = 0.6 + 0.4 * near;
-        if (o === 'P') { q(i & 1 ? '#FFFFFF' : C.M[4], row[0] + 14, -11 + row[1] - (i & 1), 1, 1); continue; }
-        q(i & 1 ? '#FFFFFF' : C.M[4], row[1] - 2 - (i & 1), row[0], 1, 1);
-        q(C.M[4], row[1] + row[2] + 1 + (i & 1), row[0], 1, 1);
+        if (o === 'P') { q(i & 1 ? '#FFFFFF' : C.M[4], row[0] + 20, -9 + Math.round(row[1] * 0.5) - (i & 1), 1, 1); continue; }
+        var k = o === 'E' ? 0.4 : 1;
+        q(i & 1 ? '#FFFFFF' : C.M[4], Math.round(row[1] * k) - 2 - (i & 1), row[0], 1, 1);
+        q(C.M[4], Math.round((row[1] + row[2]) * k) + 1 + (i & 1), row[0], 1, 1);
       }
       g.globalAlpha = 1;
     }
   }
-  /* the vines over a tunnel mouth, swaying a pixel */
-  var VINES = [[-5, -20, 5], [-2, -21, 7], [3, -21, 4], [5, -19, 6]];
-  function vines(C, t) {
-    for (var i = 0; i < VINES.length; i++) {
-      var v = VINES[i], len = v[2];
-      for (var k = 0; k < len; k++) {
-        var sway = t ? Math.round(Math.sin(t * 1.3 + i * 1.7) * (k / len) * 1.2) : 0;
-        q(k === len - 1 ? C.fol[4] : C.fol[2], v[0] + sway, v[1] + k, 1, 1);
-      }
-    }
-  }
-
   function nearStep(n) { return n >= 0.85 ? 2 : n >= 0.4 ? 1 : 0; }
 
   function state(e, d) {
@@ -1426,21 +970,12 @@
     var x0 = d.sx + r.dx * S + (d.jx || 0) * S, y0 = d.sy + r.dy * S;
     var still = reduced(), t = (d.now || 0) / 1000;
     g.drawImage(b.base, x0 - AX * S, y0 - AY * S);
-    if (b.glow) {
-      var flick = still ? 1 : 0.9 + 0.1 * Math.sin(t * 2.3 + e.x) * Math.sin(t * 1.27 + e.y);
-      var op = g.globalCompositeOperation;
-      g.globalCompositeOperation = 'lighter';
-      g.globalAlpha = (open ? 0.75 + 0.25 * near : 0.6 + 0.4 * near) * flick;
-      g.drawImage(b.glow, x0 - AX * S, y0 - AY * S);
-      g.globalAlpha = 1;
-      g.globalCompositeOperation = op;
-    }
     Q.g = g; Q.S = S; Q.x = x0; Q.y = y0; Q.fl = r.fl;
-    anim(r, open, near, t, b.C, still);
+    anim(r, open, near, t, b, still);
     if (open && near > 0.05) {
       /* from the piece's own anchor: when it is drawn in the wall behind
          a floor exit, that puts them on the cell you walk onto */
-      chevrons(r.side, near, t, '#FFD34E', still);
+      chevrons(r.side, near, t, '#F4EAD8', still);
     }
     Q.g = null;
     return true;
@@ -1452,7 +987,7 @@
     door:    { r: 30, glow: 0.22 }, arch:  { r: 32, glow: 0.2 },  tunnel: { r: 18, glow: 0.12 },
     stairs:  { r: 28, glow: 0.2 },  gate:  { r: 26, glow: 0.18 }, portal: { r: 36, glow: 0.3, flicker: true },
     frame:   { r: 28, glow: 0.24 }, curtain: { r: 30, glow: 0.24 }, hatch: { r: 22, glow: 0.2 },
-    double:  { r: 58, glow: 0.3 },
+    double:  { r: 58, glow: 0.3 }, lift: { r: 30, glow: 0.22 }, ridge: { r: 24, glow: 0.14 },
     path:    { r: 34, glow: 0.2, flicker: true }, alley: { r: 30, glow: 0.2 }, rift: { r: 34, glow: 0.3, flicker: true }
   };
   function light(e, d) {
@@ -1468,8 +1003,9 @@
     if (!open) rec = { r: 14, col: '#6E8CFF', glow: 0.08, a: 0.6 };
     else {
       var magic = r.name === 'portal' || r.name === 'rift' || r.name === 'frame';
-      rec = { r: base.r + 5 * nl, col: magic ? C.M[3] : C.warm, glow: base.glow + 0.06 * nl, flicker: !!base.flicker };
+      rec = { r: base.r + 5 * nl, col: magic ? C.M[3] : r.tint || FAR[r.to].lamp, glow: base.glow + 0.06 * nl, flicker: !!base.flicker };
     }
+    rec.dx = r.lx; rec.dy = r.ly;                                      /* out of the solid cell, or its own wall shadows it */
     r.light[si] = rec;
     return rec;
   }

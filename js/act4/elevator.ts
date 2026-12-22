@@ -10,6 +10,7 @@
   var phase, y, yFrom, t, door, light, lightT, gear, piston, mountain, sent;
   var sirenOn, dust, actx, sirenOsc, sirenGain;
   var mountainFrame, mountainOpened;
+  var clock, needle, keyLook;   /* drawing only: idle time, the dial hand, how the keys are lit */
 
   function motion() {
     reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -18,6 +19,7 @@
     phase = 'cabin'; y = 0; yFrom = 0; t = 0; door = 0; gear = 0; piston = 0;
     light = false; lightT = 0; mountain = false; sent = false; sirenOn = false;
     mountainFrame = null; mountainOpened = false;
+    clock = 0; needle = 2; keyLook = '';
     dust = [];
     stopSiren();
     if (screen) screen.textContent = '';
@@ -54,6 +56,7 @@
       pad.appendChild(b0);
       pad.appendChild(bm);
       pad.appendChild(bq);
+      screen.style.cssText = 'color:#fcf5e0;background:#1d132c;border-color:#efcf78 #8a5e2d #6b4524 #d8ac4d;box-shadow:0 0 0 4px #1d1220';
       overlay.appendChild(canvas);
       overlay.appendChild(screen);
       overlay.appendChild(pad);
@@ -193,9 +196,27 @@
     }
     if (NEU.cart && NEU.cart.close) NEU.cart.close();
   }
-  /* ── art: every static layer is baked once ───────────────────────── */
-  var art = null;
-  var STEEL = ['#3A4048', '#5c656e', '#8e98a2', '#B8C2CA', '#d5dde4'];
+  /* ── art: the cabin is painted once as material, tone and height, then lit per lamp state and baked ── */
+  var VX = 240, VY = 112, DX0 = 160, DX1 = 320, DY0 = 60, FY = 198;
+  var WAL = 1, EBO = 2, BRA = 3, NIC = 4, WIN = 5, VIO = 6, ENA = 7, PLU = 8, NAV = 9, GLA = 10;
+  var RAMP = [[],
+    ['#150d19', '#241522', '#38202a', '#502e33', '#6d4039', '#8d5640', '#b0744c', '#d29a62'],
+    ['#0d0912', '#17101d', '#231929', '#322437', '#443347', '#5a4558', '#745d6c', '#947d84'],
+    ['#1f1422', '#3c2423', '#613e26', '#8a5e2d', '#b58439', '#d8ac4d', '#efcf78', '#fdf1ba'],
+    ['#14110E', '#2b2a38', '#454859', '#626a78', '#8E98A2', '#b5c0c7', '#D5DDE4', '#f6faf7'],
+    ['#190b1b', '#2d1025', '#481831', '#68223d', '#8b3247', '#ad4853', '#ca6961', '#e29278'],
+    ['#140e25', '#20173a', '#302352', '#45336d', '#5d498b', '#7867a9', '#9888c4', '#bdb0de'],
+    ['#201a26', '#3f343d', '#645455', '#907b6e', '#b9a289', '#d9c5a5', '#eee0c2', '#fcf5e0'],
+    ['#110b1c', '#1d132c', '#2c1c3e', '#3f2952', '#553968', '#6f4e7e', '#8d6996', '#ad88ae'],
+    ['#0e0f20', '#171a36', '#232a50', '#333d6c', '#4a588a', '#6778a6', '#8b9cc0', '#b4c3d6'],
+    ['#0e1024', '#171c3a', '#232d55', '#354677', '#5270a2', '#81a6cc', '#bcdaea', '#f1faf4']];
+  /* half of a pair, mirrored on the seam: the two wings of the door moth, in px from the seam */
+  var FORE = [[4, 120], [18, 109], [42, 99], [64, 93], [71, 95], [71, 101], [66, 114], [57, 127], [41, 135], [18, 135], [4, 131]];
+  var HIND = [[4, 133], [19, 138], [38, 138], [48, 144], [47, 156], [38, 166], [32, 161], [25, 171], [17, 165], [11, 158], [4, 147]];
+  var TULIP = ['..p....p....p..', '..pp..pPp..pp..', '..pPp.pPp.pPp..', '..pPPppPppPPp..', '..pPWPpWpPWPp..', '..pPWWPWPWWPp..',
+    '..pPWWWWWWWPp..', '..pPWWWWWWWPp..', '...pPWWWWWPp...', '...ppPWWWPpp...', '....ppPPPpp....', '.....bBBBb.....', '......bBb......',
+    '...b..bBb..b...', '..bBb.bBb.bBb..', '...bBbbBbbBb...', '.....bbBbb.....', '......bBb......', '.....bBBBb.....', '....bbBBBbb....', '.....bbBbb.....', '.......b.......'];
+  var mat, tone, high, near, layer = 0, art = null, artKeys = 0;
   function mk(w, h) {
     var c = document.createElement('canvas');
     c.width = w; c.height = h;
@@ -207,268 +228,483 @@
     return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
   }
   function F(g, x, y, w, h, c) { g.fillStyle = c; g.fillRect(x, y, w, h); }
-  function bakeVista() {
-    var c = mk(W, H), g = c.getContext('2d'), B = ['#0E1B2A', '#13263A', '#1B3A4B', '#3D6E8C', '#87A8B8', '#B8CCD6'];
-    var i, x, y, h, k, top, a, b;
-    for (i = 0; i < 6; i++) F(g, 0, i * 36, W, 36, B[i]);
-    /* 2px ordered dither on every band seam */
-    for (i = 1; i < 6; i++) for (x = 0; x < W; x += 2) F(g, x, i * 36 + ((x >> 1) & 1) * 2, 2, 2, B[i - 1]);
-    g.globalAlpha = 0.3; F(g, 0, 176, W, 14, '#F8C890'); g.globalAlpha = 0.18; F(g, 0, 164, W, 12, '#F8C890'); g.globalAlpha = 1;
-    /* stars in the upper sky */
-    for (i = 0; i < 18; i++) F(g, (hs(i, 1, 2) * 478) | 0, (hs(i, 2, 2) * 60) | 0, 1, 1, '#B8CCD6');
-    /* far ridge with snow caps */
-    for (x = 0; x < W; x += 2) {
-      top = 176 - Math.round(34 * Math.abs(Math.sin(x / 61)) + 18 * Math.abs(Math.sin(x / 23 + 1)) + 8 * Math.sin(x / 9));
-      F(g, x, top, 2, 200 - top, '#2A4258');
-      if (top < 150) F(g, x, top, 2, Math.min(7, 150 - top), '#E6EEF2');
-      else if (top < 158) F(g, x, top, 2, 1, '#E6EEF2');
+  function P(x, y, m, t, z) {
+    if (x < 0 || y < 0 || x >= W || y >= H) return;
+    var i = y * W + x; mat[i] = m; tone[i] = t; high[i] = z; near[i] = layer;
+  }
+  function R(x, y, w, h, m, t, z) { for (var j = y; j < y + h; j++) for (var i = x; i < x + w; i++) P(i, j, m, t, z); }
+  function edge(poly, x, y) {   /* signed distance: negative inside */
+    var i, j, a, b, dx, dy, k, d = 1e9, inside = false;
+    for (i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      a = poly[i]; b = poly[j]; dx = b[0] - a[0]; dy = b[1] - a[1];
+      k = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy)));
+      d = Math.min(d, Math.hypot(x - a[0] - dx * k, y - a[1] - dy * k));
+      if ((a[1] > y) !== (b[1] > y) && x < dx * (y - a[1]) / dy + a[0]) inside = !inside;
     }
-    /* mid peak: lit face, body, snow */
-    for (y = 58; y < 232; y++) {
-      h = Math.round((y - 58) * 0.9);
-      a = 330 - h; b = 330 + h;
-      F(g, a, y, Math.round(h * 0.55), 1, '#314858');
-      F(g, a + Math.round(h * 0.55), y, b - a - Math.round(h * 0.55), 1, '#1A2832');
-      if (y < 98) {
-        F(g, a + ((y & 4) ? 2 : 0), y, Math.round(h * 0.55) + 4, 1, '#EEF3F6');
-        F(g, b - Math.round(h * 0.45), y, Math.round(h * 0.45) - ((y & 4) ? 3 : 0), 1, '#C9D8E0');
+    return inside ? -d : d;
+  }
+  /* which plane a screen px lies on, and where in the room: [plane, X, Y, Z] with the door wall at Z 300 */
+  function place(x, y) {
+    var side = Math.abs(x + 0.5 - VX) / 140, ver = y >= VY ? (y - VY) / 86 : (VY - y) / 78, s = Math.max(1, side, ver);
+    return { p: s === 1 ? 0 : s === side ? (x < VX ? 1 : 2) : (y >= VY ? 3 : 4), X: (x + 0.5 - VX) / s, Y: (y - VY) / s, z: 300 / s };
+  }
+  function panelling(x, y, u, v) {
+    var b = u % 42, q, z = 0, m = WAL, t = 2.4;
+    if (v < 10) { m = EBO; t = 1.6; z = v < 3 ? 5 : v < 5 ? 4 : v < 7 ? 2 : 1; if (v === 7) { m = BRA; t = 2; z = 3; } }
+    else if (v < 24) {
+      m = PLU; t = 2; q = Math.hypot((u % 28) - 13.5, (v - 25) * 1.15);
+      if (q < 13.5) { z = 1; if (q > 11.5 || q < 4) { m = BRA; t = q < 4 ? 2.6 : 2; z = 2; } else t = 3.2; }
+    } else if (v < 26) { m = BRA; t = 2; z = 3; }
+    else if (v < 118 || v >= 124 && v < 152) {
+      if (b < 11) { m = EBO; t = 1.8; z = b === 0 || b === 10 ? 1 : 2 + (b % 3 === 1 ? 1 : 0); }
+      else {
+        q = Math.min(b - 11, 41 - b, v < 118 ? Math.min(v - 26, 117 - v) : Math.min(v - 124, 151 - v));
+        if (q < 3) z = 3; else if (q === 3) { m = BRA; t = 1; z = 1; }
+        else { q = Math.abs(b - 26); t = 2.2 + ((((q * q * 0.05 + v * 0.55 + hs(u / 42 | 0, 3, 9) * 9) / 4) | 0) % 3) * 0.45; }
+        if (v >= 124) t -= 0.5;
+      }
+    } else if (v < 124) { m = BRA; t = 1.8; z = [5, 7, 8, 8, 6, 3][v - 118]; }
+    else { m = EBO; t = 1.5; z = 4; if (v === 152) { m = BRA; t = 2; z = 5; } }
+    P(x, y, m, t, z);
+  }
+  function paintRoom() {
+    var x, y, a, X, D, k, q, m, t, z;
+    for (y = 0; y < H; y++) for (x = 0; x < W; x++) {
+      a = place(x, y);
+      if (a.p === 0) panelling(x, y, a.X < 0 ? 139 - Math.floor(-a.X) : 139 - Math.floor(a.X), y - 34);
+      else if (a.p < 3) panelling(x, y, Math.floor(300 - a.z) + 3, Math.floor(a.Y + 78));
+      else if (a.p === 4) {
+        X = Math.floor(Math.abs(a.X)); D = Math.floor(300 - a.z); k = X % 35; q = D % 30;
+        m = PLU; t = 1.6; z = 0;
+        if (k < 5 || q < 5) { m = EBO; t = 1.8; z = 3; }
+        else if (k === 6 || k === 33 || q === 7 || q === 27) { m = BRA; t = 1.4; z = 1; }
+        P(x, y, m, t, z);
+      } else {
+        X = Math.floor(Math.abs(a.X)); D = Math.floor(300 - a.z); m = WAL; t = 2; z = 0;
+        if (X > 62) {   /* parquet, laid in blocks */
+          k = Math.floor((X - 63) / 13); q = Math.floor(D / 16); t = 1.7 + ((k + q) & 1) * 0.7;
+          if ((X - 63) % 13 === 0) t = 0.8;
+        } else {
+          z = 2; m = WIN; t = 2.4;
+          if (X > 60 || D < 5) t = 1.2;
+          else if (X > 56) { m = BRA; t = 2; }
+          else if (X > 47) { m = VIO; t = 2 + ((Math.floor(D / 11) + (X > 51 ? 1 : 0)) & 1) * 1.2; }
+          else if (X > 45) { m = BRA; t = 1.8; }
+          else {
+            k = Math.abs(X % 30 - 15) / 15 + Math.abs(D % 34 - 17) / 17;
+            if (k > 0.9 && k < 1.12) t = 3.5; else if (k < 0.42) t = 1.6;
+            /* the path everyone took to the door is worn to the weave */
+            if (X + Math.floor(hs(Math.floor(D / 4), x > VX ? 1 : 0, 5) * 5) < 13) t = 3.1;
+          }
+        }
+        P(x, y, m, t, z);
       }
     }
-    F(g, 18, 140, 1, 1, '#1A2832');
-    /* pine line */
-    F(g, 0, 226, W, 44, '#0E1820');
-    for (x = 0; x < W; x += 6) {
-      k = 12 + ((hs(x, 5, 1) * 14) | 0);
-      for (i = 0; i < k; i += 2) F(g, x + 3 - ((i / 3) | 0) - 1, 226 - k + i, 2 + (((i / 3) | 0) << 1), 2, '#0E1820');
-    }
-    F(g, 0, 262, W, 8, '#0A1018');
-    return c;
   }
-  /* ov: the big opening leaf is texture only; drawDoors lays the 3-step ramp and the rivets live */
-  function bakeLeaf(w, h, mirror, ov?) {
-    var c = mk(w, h), g = c.getContext('2d'), x, y, k, hz = 12, L = mirror ? 1 : 0;
-    if (ov) {
-      for (x = 0; x < w; x++) {
-        k = hs(x, 3, 4);
-        if (k < 0.2) F(g, x, 0, 1, h, STEEL[0]);
-        else if (k > 0.8) F(g, x, 0, 1, h, STEEL[3]);
+  function paintDoors() {
+    var x, y, dx, d, m, t, z, f, h, k, r, q;
+    for (y = 48; y < FY; y++) for (x = 148; x < 332; x++) {   /* stepped surround */
+      d = Math.max(DX0 - x, x - DX1 + 1, DY0 - y); if (d <= 0) continue;
+      if (d < 3) P(x, y, EBO, 1, 1); else if (d < 7) P(x, y, NIC, 2.4, 5); else if (d === 7) P(x, y, BRA, 2, 3);
+      else if (d < 12) P(x, y, PLU, 2.6, 3); else P(x, y, BRA, 2, 2);
+    }
+    for (y = DY0; y < FY; y++) for (x = DX0; x < DX1; x++) {
+      dx = x < VX ? VX - 1 - x : x - VX; m = PLU; t = 2.2; z = 2;
+      q = Math.min(79 - dx, y - DY0, FY - 1 - y);
+      f = edge(FORE, dx, y); h = edge(HIND, dx, y); d = Math.min(f, h);
+      /* rays from the crescent, engraved */
+      r = Math.hypot(dx + 0.5, y - 82); k = Math.atan2(dx + 0.5, y - 82) * 180 / Math.PI;
+      if (r > 22 && y < 176 && Math.abs((k + 5) % 15 - 7.5) * r / 57 < 0.55) { m = BRA; t = 1.2; z = 1; }
+      if (y >= 172 && y < 190) { k = (y - 172 + Math.floor(dx / 2)) % 12; m = PLU; t = 2.8; z = 2; if (k === 0) { m = BRA; t = 1.8; z = 3; } }
+      if (y === 171 || y === 190) { m = BRA; t = 1.8; z = 4; }
+      if (y > 190) { m = NIC; t = 2; z = 3; if (q === 3 && dx % 12 === 5) { t = 4; z = 5; } }
+      if (q < 2) { m = NIC; t = 2; z = 4; } else if (q === 2) { m = BRA; t = 1.8; z = 3; } else if (q === 3) { z = 0; t = 1; }
+      if (d < 3 && d >= 0) t = 1.2;   /* contact line round the relief */
+      if (d < 0) {
+        if (d > -2.2) { m = BRA; t = 2.6; z = 6; }
+        else {
+          k = f < 0 ? Math.atan2(y - 122, dx) : Math.atan2(y - 138, dx);
+          r = Math.hypot(dx, y - (f < 0 ? 122 : 138)); q = Math.floor((k * 57.3 + 188.5) / 17);
+          m = GLA; t = (r < 18 ? 2.6 : r < 36 ? 1.9 : 1.2) + (q & 1) * 0.6 + ((x + y) % 46 < 5 ? 1.5 : 0); z = 3;   /* leaded panes, deeper blue to the tip */
+          if (Math.abs(((k * 57.3 + 180) % 17) - 8.5) * Math.hypot(dx, y - (f < 0 ? 122 : 138)) / 57 < 0.6) { m = BRA; t = 2; z = 5; }
+          r = f < 0 ? Math.hypot(dx - 50, y - 111) : Math.hypot(dx - 32, y - 151);
+          if (r < 6.6) { m = BRA; t = 2.8; z = 6; } if (r < 4.6) { m = GLA; t = 9; z = 3; } if (r < 1.8) { m = EBO; t = 0; z = 3; }
+        }
       }
-    } else for (x = 0; x < w; x += 2) {
-      k = hs(x, 3, 4);
-      /* light falls from the upper left: streaks lighter toward the outer edge */
-      k = Math.min(4, Math.max(0, ((k * 3) | 0) + ((mirror ? (w - x) : x) > w * 0.6 ? 0 : 1)));
-      F(g, x, 0, 2, h, STEEL[k]);
+      /* crescent, horns up, cradling a star */
+      r = Math.hypot(dx + 0.5, y - 82); k = Math.hypot(dx + 0.5, y - 77);
+      if (r < 15 && k >= 12) { m = ENA; t = 3; z = 7; }
+      if (Math.abs(dx + 0.5) + Math.abs(y - 78) < 4) { m = BRA; t = 3.4; z = 6; }
+      /* body, ruff and feathered antennae */
+      if (y >= 112 && y < 152 && dx < (y < 116 ? 3 : y < 124 ? 5 : y < 130 ? 4 : 4 - (y - 130) / 7)) { m = y < 124 ? ENA : BRA; t = y >= 124 && y % 4 === 0 ? 1.4 : y < 124 ? 4 : 3.2; z = 9 - dx; }
+      k = 2 + (113 - y) * 0.9 + (y < 106 ? (106 - y) * 0.4 : 0);
+      if (y > 98 && y < 113 && Math.abs(dx - k) < 1.1 + (y % 2 ? 1 : 0)) { m = BRA; t = 3; z = 6; }
+      if (dx === 0) { m = EBO; t = 0; z = 0; }
+      P(x, y, m, t, z);
     }
-    F(g, 0, 0, w, 2, STEEL[4]);
-    F(g, 0, h - hz - 2, w, 2, STEEL[0]);
-    /* inset panel frames */
-    F(g, 10, 12, w - 24, 1, '#1c2128'); F(g, 10, h - hz - 14, w - 24, 1, '#1c2128');
-    F(g, 10, 12, 1, h - hz - 25, '#1c2128'); F(g, w - 15, 12, 1, h - hz - 25, '#1c2128');
-    F(g, 11, 13, w - 26, 1, STEEL[3]);
-    /* rivet rows */
-    if (!ov) for (y = 24; y < h - hz - 8; y += 24) for (x = 16; x < w - 12; x += 24) {
-      F(g, x, y, 2, 2, '#242c34'); F(g, x - 1, y - 1, 1, 1, '#E8EEF2');
-    }
-    /* hazard strip */
-    for (x = 0; x < w; x += 4) for (y = 0; y < hz; y += 4) F(g, x, h - hz + y, 4, 4, ((x + y) >> 2) & 1 ? '#E2B84A' : '#1A1614');
-    F(g, 0, h - hz, w, 1, '#1A1614');
-    /* seam side + outer jamb */
-    F(g, L ? 0 : w - 2, 0, 2, h, '#14110e');
-    F(g, L ? 2 : w - 3, 0, 1, h - hz, '#242c34');
-    F(g, L ? w - 1 : 0, 0, 1, h, '#242c34');
-    return c;
+    R(DX0 - 2, FY, 164, 3, BRA, 2, 4); R(DX0 - 2, FY + 1, 164, 1, BRA, 1, 1);
   }
-  function bakeGear(f) {
-    var c = mk(32, 32), g = c.getContext('2d'), x, y, dx, dy, d, i, a, tx, ty;
-    for (y = 0; y < 32; y++) for (x = 0; x < 32; x++) {
-      dx = x - 15.5; dy = y - 15.5; d = Math.sqrt(dx * dx + dy * dy);
-      if (d > 12) continue;
-      if (d <= 3) F(g, x, y, 1, 1, '#14110e');
-      else if (d <= 5.5) F(g, x, y, 1, 1, '#2A2E34');
-      else if (d > 10.2) F(g, x, y, 1, 1, dx + dy < 0 ? '#8e98a2' : '#3A4048');
-      else F(g, x, y, 1, 1, (Math.abs(dx) < 1.5 || Math.abs(dy) < 1.5) ? '#3A4048' : '#5c656e');
+  /* art px of a string map; the colour letters are looked up in pal: letter -> [material, tone, height] */
+  function stampMat(rows, x, y, pal) {
+    for (var j = 0; j < rows.length; j++) for (var i = 0; i < rows[j].length; i++) {
+      var c = pal[rows[j].charAt(i)]; if (c) P(x + i, y + j, c[0], c[1], c[2]);
     }
-    for (i = 0; i < 8; i++) {
-      a = i * Math.PI / 4 + f * Math.PI / 16;
-      tx = Math.round(15.5 + Math.cos(a) * 13.5 - 2); ty = Math.round(15.5 + Math.sin(a) * 13.5 - 2);
-      F(g, tx, ty, 4, 4, '#5c656e'); F(g, tx, ty, 4, 1, '#8e98a2'); F(g, tx, ty + 3, 4, 1, '#3A4048');
-    }
-    return c;
   }
-  /* 5x7 glyph rows for the engraved buttons */
-  var GLYPH = {
-    '0': ['01110', '10001', '10011', '10101', '11001', '10001', '01110'],
-    '?': ['01110', '10001', '00001', '00110', '00100', '00000', '00100']
+  function paintFittings() {
+    var x, y, r, i, d;
+    /* dial */
+    for (y = 32; y < 60; y++) for (x = 212; x < 268; x++) {
+      r = Math.hypot(x + 0.5 - VX, y + 0.5 - 58);
+      if (r < 26 && y < 60) {
+        if (r > 24) P(x, y, BRA, 2.4, 5); else if (r > 22.5) P(x, y, EBO, 1, 2); else P(x, y, ENA, r > 20.5 ? 3.4 : 4.2, 3);
+      }
+    }
+    for (i = 0; i <= 8; i++) {
+      d = Math.PI * i / 8;
+      for (r = i & 1 ? 18 : 15; r < 20; r++) P(Math.round(VX - 0.5 - Math.cos(d) * r), Math.round(57 - Math.sin(d) * r), i & 1 ? WIN : EBO, i & 1 ? 3 : 0.5, 3);
+    }
+    R(212, 58, 56, 3, BRA, 2.4, 6);
+    /* call lamps' brass collars beside it */
+    for (i = 0; i < 2; i++) { x = i ? 288 : 183; R(x, 50, 9, 2, BRA, 2.4, 6); R(x + 1, 40, 7, 10, EBO, 1, 4); }
+    /* arched mirror */
+    for (y = 88; y < 150; y++) for (x = 110; x < 150; x++) {
+      d = y < 106 ? Math.hypot(x + 0.5 - 130, y + 0.5 - 106) : Math.abs(x + 0.5 - 130);
+      if (d > 18 || y > 148) continue;
+      if (d > 15.5 || y > 146) P(x, y, BRA, 2.6, 6 - Math.abs(d - 17)); else if (d > 14.5 || y > 145) P(x, y, EBO, 0.6, 2);
+      else P(x, y, 0, 0, 0);
+    }
+    R(127, 86, 6, 3, BRA, 3, 7); R(128, 84, 4, 2, BRA, 3, 7); R(124, 149, 12, 2, BRA, 2.4, 5);
+    /* certificate of inspection, never renewed */
+    R(334, 92, 34, 28, NIC, 2.4, 5); R(336, 94, 30, 24, EBO, 1, 2); R(337, 95, 28, 22, ENA, 4, 2);
+    R(344, 97, 14, 2, EBO, 1.4, 2); R(340, 101, 22, 1, ENA, 2.4, 2); R(340, 104, 19, 1, ENA, 2.4, 2); R(340, 107, 21, 1, ENA, 2.4, 2); R(340, 112, 9, 1, NAV, 2, 2);
+    R(355, 109, 6, 6, WIN, 3.4, 3); R(356, 110, 4, 4, WIN, 4.6, 4);
+    /* the car telephone */
+    R(340, 125, 22, 24, EBO, 3, 4); R(341, 126, 20, 22, EBO, 3.6, 5); R(343, 147, 16, 1, BRA, 2, 5);
+    for (y = 131; y < 146; y++) for (x = 343; x < 359; x++) {
+      r = Math.hypot(x + 0.5 - 351, y + 0.5 - 138.5); if (r >= 7) continue;
+      P(x, y, r > 6 ? EBO : r < 2.2 ? ENA : BRA, r > 6 ? 0.4 : r < 2.2 ? 4 : 3, r > 6 ? 3 : 6);
+    }
+    for (i = 0; i < 8; i++) P(Math.round(350.5 + Math.cos(i * 0.7 - 2.2) * 4.2), Math.round(138 + Math.sin(i * 0.7 - 2.2) * 4.2), EBO, 0, 4);
+    R(339, 122, 24, 4, EBO, 4, 9); R(336, 121, 7, 8, EBO, 4, 10); R(359, 121, 7, 8, EBO, 4, 10); R(337, 129, 5, 1, BRA, 3, 6); R(360, 129, 5, 1, BRA, 3, 6);
+  }
+  function paintDesk() {
+    var x, y, r, i, d, c;
+    for (y = 226; y < H; y++) for (x = 0; x < W; x++) {
+      if (y < 233) P(x, y, WAL, 2.6 + (((x + y * 9) / 37 | 0) % 2) * 0.5, 2);
+      else if (y < 235) P(x, y, BRA, 2.2, y === 233 ? 6 : 4);
+      else {
+        i = (x + 16) % 64; d = Math.min(i, 63 - i, y - 235);
+        if (d < 4) P(x, y, EBO, 2, 3); else if (d === 4) P(x, y, BRA, 1.2, 1); else P(x, y, WAL, 1.9 + (hs(x / 23 | 0, y / 3 | 0, 7) > 0.66 ? 0.5 : 0), 1);
+      }
+    }
+    for (y = 236; y < 268; y++) for (x = 170; x < 310; x++) {   /* key plate, notched corners */
+      d = Math.min(x - 170, 309 - x) + Math.min(y - 236, 267 - y); if (d < 5) continue;
+      r = Math.min(x - 170, 309 - x, y - 236, 267 - y);
+      P(x, y, r < 1 || d < 7 ? NIC : BRA, r < 2 ? 2.6 : r === 4 ? 1 : 2, r < 2 ? 5 : r === 4 ? 1 : 3);
+    }
+    for (i = 0; i < 4; i++) { x = i & 1 ? 299 : 178; y = i > 1 ? 258 : 243; R(x, y, 3, 3, BRA, 3.4, 5); P(x + 1, y + 1, EBO, 0, 2); }
+    /* the attendant's cap: pillbox, brass band, a moth pin */
+    for (y = 203; y < 231; y++) for (x = 50; x < 92; x++) {
+      d = Math.abs(x + 0.5 - 71); c = Math.sqrt(Math.max(0, 1 - d * d / 324)) * 4.6;
+      if (d < 18 && y >= 208 - c && y < 208 + c) P(x, y, WIN, 3.4, 3);
+      else if (d < 18 && y >= 208 + c - 0.5 && y < 225 + c) {
+        r = y - c; P(x, y, r > 219.5 ? BRA : WIN, (r > 219.5 ? 2.4 : 2.2) + (r > 219.5 && r < 220.6 ? 1 : 0), 12 - d * d / 27);
+        if (r >= 208 && r < 209.4) P(x, y, BRA, 2.6, 12 - d * d / 27);
+      }
+    }
+    stampMat(['b.....b', 'bb.e.bb', 'bbbebbb', '.bbebb.', '..beb..'], 68, 218, { b: [ENA, 4.5, 14], e: [BRA, 3, 15] });
+    /* his gloves, one laid on the other */
+    stampMat(['.................www..........', '....wwwww......wwWWw..........', '..wwWWWWWwwwwwwWWWw...........', 'wwWWWWWWdddddwWWWw............', 'wWWWWWWWWWWWWWWWWWwwwwwwww....', 'WWWWWWWWWWWWWWWWWWWWWWWWWWw...',
+      'WWWWbWWWWWWWWWWddddddddddwwwww', 'WWWWbWWWWWWWWWWWWWWWWWWWWWWWWw', 'WWWWbWWWWWWWWWddddddddddddwww.', 'wWWWWWWWWWWWWWWWWWWWWWWWWw....', '.wwwwwwwwwwwwwwwwwwwwwwww.....'],
+      98, 220, { w: [ENA, 2.2, 3], W: [ENA, 3.4, 5], d: [ENA, 1.4, 3], b: [BRA, 2, 5] });
+    /* car switch: half-moon brass housing */
+    for (y = 205; y < 230; y++) for (x = 374; x < 424; x++) {
+      r = Math.hypot(x + 0.5 - 399, y + 0.5 - 230); if (r > 24) continue;
+      P(x, y, r > 21.5 ? NIC : r > 13 && r < 17 ? EBO : BRA, r > 13 && r < 17 ? 0.4 : r > 21.5 ? 2.6 : 2.4, r > 21.5 ? 6 : r > 13 && r < 17 ? 1 : 4);
+    }
+    for (i = 1; i < 6; i++) { d = Math.PI * i / 6; R(Math.round(398 - Math.cos(d) * 19), Math.round(229 - Math.sin(d) * 19), 2, 2, EBO, 0.6, 3); }
+    R(370, 228, 58, 3, BRA, 2.4, 6);
+  }
+  var LUX = {   /* X, Y, Z in the room, power, reach, hue (0 lamp, 1 alarm, 2 outside) */
+    left: [-110, -34, 268, 4.6, 104, 0], right: [110, -34, 268, 4.6, 104, 0],
+    alarm: [0, -62, 256, 5, 110, 1], faint: [110, -34, 268, 2, 90, 0]
   };
-  function glyph(g, ch, x, y, c) {
-    var r, q, row = GLYPH[ch];
-    for (r = 0; r < 7; r++) for (q = 0; q < 5; q++) if (row[r].charAt(q) === '1') F(g, x + q, y + r, 1, 1, c);
+  function lampsFor(name) {
+    var out = [], n = Number(name.charAt(1)) || 0;
+    if (name === 'warm') return [LUX.left, LUX.right];
+    if (name === 'half') return [LUX.right];
+    if (name === 'zero') return [LUX.faint, [0, 80, 292, 2.2, 46, 2]];
+    if (name.charAt(0) === 'r') out.push(LUX.alarm);
+    if (name.charAt(0) === 'o') out.push(LUX.left, LUX.right);
+    if (name.charAt(0) === 'o' && n) out.push([0, 30, 296, 1.6 + n * 1.1, 60 + n * 30, 2]);
+    else if (n) out.push([0, [0, -2, 20, 42][n], 292, 3.2, 90, 2]);
+    return out;
   }
-  function bakeCabin() {
-    var c = mk(W, H), g = c.getContext('2d'), x, y, r, i, rowH = [8, 8, 7, 7], tw = [12, 16, 22, 30], yy;
-    /* back wall panels */
-    for (x = 0; x < W; x += 24) {
-      F(g, x, 24, 24, 216, '#3A2C20');
-      F(g, x, 24, 24, 1, '#4A3828'); F(g, x, 24, 1, 216, '#4A3828');
-      F(g, x + 23, 24, 1, 216, '#2A1E14');
-      F(g, x + 1, 25, 22, 1, '#22180F');
-      F(g, x + 5, 60, 14, 1, '#2A1E14'); F(g, x + 5, 200, 14, 1, '#2A1E14');
-      F(g, x + 5, 61, 14, 1, '#4A3828');
-      for (i = 0; i < 4; i++) F(g, x + 3 + ((hs(x, i, 6) * 17) | 0), 70 + ((hs(x, i, 7) * 120) | 0), 1, 3 + i, '#33261A');
-    }
-    /* wainscot + baseboard */
-    F(g, 0, 214, W, 18, '#2A1E14'); F(g, 0, 214, W, 1, '#4A3828'); F(g, 0, 231, W, 1, '#22180F');
-    F(g, 0, 232, W, 8, '#22180F'); F(g, 0, 232, W, 1, '#4A3828');
-    /* ceiling band */
-    F(g, 0, 0, W, 24, '#2A2420'); F(g, 0, 0, W, 2, '#3A3430'); F(g, 0, 22, W, 2, '#14110e');
-    for (x = 0; x < W; x += 40) F(g, x, 2, 1, 20, '#1A1614');
-    /* floor tiles in perspective */
-    yy = 240;
-    for (r = 0; r < 4; r++) {
-      for (x = -((r * 7) % tw[r]); x < W; x += tw[r]) {
-        F(g, x, yy, tw[r], rowH[r], (((x / tw[r]) | 0) + r) & 1 ? '#2A2420' : '#3A3430');
-        F(g, x, yy, 1, rowH[r], '#1A1614');
+  var inks: any = {};
+  function ink(m, hue, l) {
+    var k = m * 100 + hue * 10 + l, n, r, g, b;
+    if (inks[k]) return inks[k];
+    n = parseInt(RAMP[m][l].slice(1), 16); r = n >> 16; g = n >> 8 & 255; b = n & 255;
+    if (hue === 1) { r = r * 1.02 + 14 + l * 3; g *= 0.52; b = b * 0.6 + 6; }
+    if (hue === 2) { r = r * 0.62 + l * 3; g = g * 0.8 + l * 5; b = b * 0.92 + 16 + l * 8; }
+    if (hue === 3) { r *= 0.72; g *= 0.7; b = b * 0.95 + 8; }
+    return (inks[k] = hue ? '#' + [r, g, b].map(function (v) { return ('0' + Math.min(255, Math.round(v)).toString(16)).slice(-2); }).join('') : RAMP[m][l]);
+  }
+  function shine(name) {
+    var c = mk(W, H), g = c.getContext('2d'), L = lampsFor(name), n = Number(name.charAt(1)) || 0, out = name.charAt(0) === 'o', red = name.charAt(0) === 'r';
+    var dark = !red && !out && name !== 'warm' && name !== 'half' && name !== 'zero';
+    var x, y, i, j, a, m, l, hue, best, nx, ny, nz, zx, zy, X, Y, Z, lx, ly, lz, d, v, sum, col, last, from, hole = out;
+    for (y = 0; y < H; y++) {
+      last = ''; from = 0;
+      for (x = 0; x <= W; x++) {
+        col = '';
+        i = y * W + x;
+        if (x < W && (m = mat[i]) && !(hole && x >= DX0 && x < DX1 && y >= DY0 && y < FY)) {
+          a = near[i] ? { p: 5, X: (x - VX) / 1.5, Y: (y - VY) / 1.5, z: 200 } : place(x, y);
+          zx = x > 0 && x < W - 1 ? Math.max(-3, Math.min(3, high[i - 1] - high[i + 1])) : 0;
+          zy = y > 0 && y < H - 1 ? Math.max(-3, Math.min(3, high[i - W] - high[i + W])) : 0;
+          nx = zx * 0.34; ny = zy * 0.34; nz = 1;
+          /* light is sampled per board, so its steps follow the joinery */
+          X = Math.round(a.X / 6) * 6; Y = Math.round(a.Y / 6) * 6; Z = a.p && a.p < 5 ? Math.round(a.z / 9) * 9 : a.z;
+          sum = tone[i] * 0.62 - ny * 0.7 - nx * 0.4; hue = 3; best = 0.42;
+          for (j = 0; j < L.length; j++) {
+            lx = L[j][0] - X; ly = L[j][1] - Y; lz = Z - L[j][2]; d = Math.sqrt(lx * lx + ly * ly + lz * lz) + 0.01;
+            if (a.p === 1) v = lx + ny * ly; else if (a.p === 2) v = -lx + ny * ly; else if (a.p === 3) v = -ly + nx * lx; else if (a.p === 4) v = ly + nx * lx;
+            else v = (a.p === 5 ? -lz * 0.55 + -ly * 0.5 : lz) + nx * lx + ny * ly;
+            v = Math.max(0, v / d) * L[j][3] * (a.p === 5 && L[j][5] === 2 ? 0.5 : 1) / (1 + d * d / (L[j][4] * L[j][4]));
+            if (a.p === 0 && L[j][5] === 2) v = 0;
+            sum += v * (0.55 + tone[i] * 0.2); if (v > best) { best = v; hue = L[j][5]; }
+          }
+          if (a.p === 3) {   /* what falls in through the doorway lands on the carpet as a shape */
+            X = Math.abs(a.X); d = 300 - a.z;
+            if (out && n && X < 80 * n / 3 + d * 0.3) { sum += 1.4; hue = 2; }
+            if (!out && n && y < 226 && edge(FORE, X, 136 - (d - [0, 34, 18, 2][n])) < 0) { sum += 2; hue = 2; }
+          }
+          if (dark && !n) sum -= 0.3;
+          l = Math.max(0, Math.min(7, Math.floor(sum + 0.2)));
+          if (tone[i] === 9) { m = BRA; l = red || dark ? 4 : 6; hue = 0; }
+          col = ink(m, hue, l);
+        }
+        if (col !== last) { if (last) F(g, from, y, x - from, 1, last); last = col; from = x; }
       }
-      F(g, 0, yy, W, 1, '#1A1614');
-      yy += rowH[r];
     }
-    /* brass handrail + brackets */
-    for (x = 48; x < W; x += 96) { F(g, x, 184, 4, 8, '#8A6A30'); F(g, x, 184, 1, 8, '#C8A050'); }
-    F(g, 0, 180, W, 4, '#8A6A30'); F(g, 0, 181, W, 2, '#C8A050'); F(g, 0, 180, W, 1, '#FFE8A0');
-    F(g, 0, 184, W, 1, '#22180F');
-    /* door frame + two leaves */
-    F(g, 114, 50, 252, 190, '#1A1614'); F(g, 114, 50, 252, 2, '#8A6A30'); F(g, 114, 52, 252, 1, '#C8A050');
-    F(g, 114, 50, 6, 190, '#22180F'); F(g, 360, 50, 6, 190, '#22180F');
-    g.drawImage(art.leafS[0], 120, 56); g.drawImage(art.leafS[1], 240, 56);
-    /* dial plate */
-    F(g, 212, 22, 56, 28, '#8A6A30'); F(g, 212, 22, 56, 1, '#C8A050'); F(g, 212, 49, 56, 1, '#22180F');
-    for (y = 0; y < 24; y++) {
-      r = Math.round(Math.sqrt(24 * 24 - (24 - y) * (24 - y)));
-      if (r > 0) F(g, 240 - r, 26 + y, r * 2, 1, y < 2 ? '#C8A050' : '#E8DCC8');
-    }
-    for (i = 0; i < 5; i++) {
-      x = Math.round(240 - Math.cos(i * Math.PI / 4) * 19); y = Math.round(48 - Math.sin(i * Math.PI / 4) * 19);
-      F(g, x - 1, y - 1, 2, 2, '#3A2414');
-    }
-    F(g, 238, 46, 5, 3, '#8A6A30');
-    /* side brass plate */
-    F(g, 388, 96, 44, 68, '#8A6A30'); F(g, 388, 96, 44, 2, '#C8A050'); F(g, 388, 96, 2, 68, '#C8A050');
-    F(g, 388, 162, 44, 2, '#5A4420'); F(g, 430, 96, 2, 68, '#5A4420');
-    for (i = 0; i < 4; i++) F(g, 391 + (i & 1) * 36, 99 + (i >> 1) * 59, 2, 2, '#FFE8A0');
-    /* porthole frame */
-    F(g, 60, 96, 40, 40, '#8A6A30'); F(g, 60, 96, 40, 2, '#C8A050'); F(g, 60, 134, 40, 2, '#5A4420');
-    /* side vignette */
-    g.globalAlpha = 0.2;
-    for (i = 0; i < 3; i++) { F(g, 0, 24, 16 * (3 - i), 216, '#000'); F(g, W - 16 * (3 - i), 24, 16 * (3 - i), 216, '#000'); }
-    g.globalAlpha = 1;
     return c;
   }
+  /* the view the doors open on: the foot of the mountain, in the level's own night blues */
+  function bakeVista() {
+    var c = mk(W, H), g = c.getContext('2d'), SKY = ['#0c1626', '#102036', '#152c44', '#1c3b52', '#285064', '#3a6a7a'], i, x, y, h, k, a, b, top;
+    var cut = [0, 62, 104, 136, 160, 178];
+    for (i = 0; i < 6; i++) for (x = 0; x < W; x += 24) F(g, x, i ? cut[i] + ((hs(x / 72 | 0, i, 3) * 3) | 0) * 2 : 0, 24, 100, SKY[i]);
+    for (i = 0; i < 34; i++) { x = (hs(i, 1, 2) * 476) | 0; y = (hs(i, 2, 2) * 96) | 0; k = hs(i, 3, 2); F(g, x, y, k > 0.8 ? 2 : 1, k > 0.8 ? 2 : 1, k > 0.5 ? '#cfe3ea' : '#7396aa'); }
+    function peak(px, py, w, base, body, shade, snow, snowD, line, rib) {
+      for (y = py; y < base; y++) {
+        h = (y - py) * w; a = Math.round(px - h - Math.sin(y * 0.31 + px) * 3 - Math.sin(y * 0.11) * 4); b = Math.round(px + h * 0.92 + Math.sin(y * 0.27 + px) * 3);
+        k = Math.round(px + Math.sin(y * 0.23) * 3 + (y - py) * 0.22 + ((y >> 2) % 3) * 2);   /* the ridge */
+        F(g, a, y, k - a, 1, body); F(g, k, y, b - k, 1, shade);
+        for (x = a; x < b; x += 2) {   /* snow lies in tongues down the gullies, rock ribs show between */
+          h = Math.abs(((x + py * 3 + (y >> 3)) % 26) - 13) / 13; i = line + (1 - h) * 30 + Math.abs(x - px) * 0.1 + ((hs(x >> 2, py, 4) * 6) | 0);
+          if (y < i) F(g, x, y, Math.min(2, b - x), 1, x < k ? snow : snowD);
+          else if (h > 0.86 && y < line + 74 && (y >> 2) % 5 !== 2) F(g, x, y, Math.min(2, b - x), 1, x < k ? rib : body);
+        }
+      }
+    }
+    peak(74, 128, 1.5, 226, '#2c4a62', '#223c54', '#a9c4d2', '#7f9fb4', 146, '#3a5c74');
+    peak(438, 118, 1.35, 226, '#2c4a62', '#223c54', '#a9c4d2', '#7f9fb4', 138, '#3a5c74');
+    peak(286, 56, 1.02, 230, '#2c4256', '#1b2c3e', '#f2f7f8', '#a8c2d4', 88, '#44607a');
+    /* cloud banks lying against the slopes, lit from above */
+    [[104, 158, 7], [352, 146, 6], [12, 178, 6], [214, 182, 9], [420, 180, 8]].forEach(function (s) {
+      for (k = 0; k < 3; k++) for (i = 0; i < s[2]; i++) {
+        h = Math.round((1 - Math.pow((i + 0.5) / s[2] * 2 - 1, 2)) * 8 + hs(i, s[0], 3) * 4 + 2) - k * 3; if (h < 1) continue;
+        for (y = -h; y < 3; y++) { a = Math.round(Math.sqrt(Math.max(0, h * h - (y < 0 ? y * y : 0))) * 1.5); F(g, Math.round(s[0] + (i - s[2] / 2) * 11 - a), s[1] + y + (k ? 0 : 2), a * 2, 1, ['#5c8196', '#9dbccb', '#dcebf0'][k]); }
+      }
+    });
+    /* two ranks of pines, snow on their windward arms */
+    function pines(base, n, tall, col, snow) {
+      for (i = 0; i < n; i++) {
+        x = Math.round((i + 0.5) * W / n + (hs(i, base, 6) - 0.5) * 14); h = tall + ((hs(i, base, 7) * tall * 0.7) | 0);
+        for (y = 0; y < h; y++) { k = 1 + Math.floor((y % 7) * 0.9 + y * 0.16); F(g, x - k, base - h + y, k * 2, 1, col); if (y % 7 === 6 || y < 2) F(g, x - k, base - h + y - 1, k, 1, snow); }
+      }
+      F(g, 0, base, W, H - base, col);
+    }
+    pines(214, 30, 14, '#1c3142', '#5d8296');
+    pines(232, 17, 26, '#101d2a', '#8fb1c0');
+    /* the landing */
+    for (x = 0; x < W; x += 4) { k = (Math.sin(x * 0.05) * 2 + hs(x / 12 | 0, 1, 8) * 2) | 0; F(g, x, 238 - k, 4, 5, '#f2f7f8'); F(g, x, 242 - k + ((hs(x / 8 | 0, 2, 8) * 3) | 0), 4, 4, '#a8c2d4'); }
+    F(g, 0, 246, W, 24, '#33465a');
+    for (y = 0; y < 3; y++) for (x = -(y * 17); x < W; x += 34) {
+      k = 26 + ((hs(x, y, 9) * 8) | 0); F(g, x, 247 + y * 8, k, 7, y ? '#2a3a4d' : '#3f556a'); F(g, x, 247 + y * 8, k, 1, y ? '#3f556a' : '#6d8ba0'); F(g, x + k, 247 + y * 8, 34 - k, 8, '#17222f');
+    }
+    /* a lantern somebody left burning */
+    F(g, 344, 204, 2, 36, '#1d1622'); F(g, 338, 202, 14, 2, '#1d1622'); F(g, 338, 201, 14, 1, '#f2f7f8'); F(g, 336, 238, 18, 3, '#1d1622');
+    F(g, 341, 206, 9, 2, '#8a5e2d'); F(g, 342, 208, 7, 10, '#5c3a22'); F(g, 343, 209, 5, 8, '#ffb347'); F(g, 344, 211, 3, 5, '#fff0b0'); F(g, 341, 218, 9, 2, '#8a5e2d'); F(g, 343, 204, 5, 2, '#d8ac4d');
+    F(g, 332, 240, 28, 2, '#ffdf9e'); F(g, 324, 242, 44, 2, '#d9b48c');
+    return c;
+  }
+  /* the hero as the rooms draw him, doubled with corner-aware scaling so the glass shows a person, not blocks */
+  function bakeMirror(kind) {
+    var c = mk(36, 62), g = c.getContext('2d'), s = mk(15, 23), k = s.getContext('2d'), L = NEU.engineLook, px, x, y, i, r, gg, b, d, v;
+    var tintBy = { warm: [0.74, 0.66, 0.82, 4], half: [0.56, 0.5, 0.68, 4], zero: [0.36, 0.42, 0.66, 8], red: [0.92, 0.34, 0.4, 14], dark: [0.24, 0.24, 0.42, 6] }[kind];
+    function tinted(r, gg, b) { return '#' + [r * tintBy[0] + tintBy[3], gg * tintBy[1] + tintBy[3], b * tintBy[2] + tintBy[3] * 1.6].map(function (v) { return ('0' + Math.min(255, Math.round(v)).toString(16)).slice(-2); }).join(''); }
+    function inside(x, y) { d = y < 16 ? Math.hypot(x + 0.5 - 18, y + 0.5 - 16) : Math.abs(x + 0.5 - 18); return d <= 14.6 && y < 57; }
+    for (y = 0; y < 62; y++) for (x = 0; x < 36; x++) if (inside(x, y)) {
+      i = y === 40 ? [0xd8, 0xac, 0x4d] : y > 40 ? [0x6a, 0x46, 0x4e] : (x + 40) % 12 < 2 ? [0x5c, 0x40, 0x5a] : [0x7c, 0x56, 0x62];
+      F(g, x, y, 1, 1, tinted(i[0], i[1], i[2]));
+    }
+    if (L && L.drawPlayer) {
+      L.drawPlayer(k, 7, 23, kind === 'zero' ? 'up' : 'down', 0, false, 1, kind === 'blink' ? 1 : 1000);
+      px = k.getImageData(0, 0, 15, 23).data;
+      v = function (x, y) { return x < 0 || y < 0 || x > 14 || y > 22 || px[(y * 15 + x) * 4 + 3] < 128 ? -1 : px[(y * 15 + x) * 4] << 16 | px[(y * 15 + x) * 4 + 1] << 8 | px[(y * 15 + x) * 4 + 2]; };
+      for (y = 0; y < 23; y++) for (x = 0; x < 15; x++) {
+        var e = v(x, y), n = v(x, y - 1), s1 = v(x, y + 1), w = v(x - 1, y), o = v(x + 1, y);
+        var q = [w === n && w !== s1 && n !== o ? n : e, n === o && n !== w && o !== s1 ? o : e, w === s1 && w !== n && s1 !== o ? w : e, s1 === o && w !== s1 && n !== o ? o : e];
+        for (i = 0; i < 4; i++) { r = 3 + x * 2 + (i & 1); gg = 13 + y * 2 + (i >> 1); b = q[i]; if (b >= 0 && inside(r, gg)) F(g, r, gg, 1, 1, tinted(b >> 16, b >> 8 & 255, b & 255)); }
+      }
+    }
+    for (y = 8; y < 24; y++) F(g, 13 - (y >> 1), y, 2, 1, tinted(0xc8, 0xb0, 0xc8));   /* one streak on the glass */
+    for (y = 40; y < 52; y++) F(g, 50 - (y >> 1), y, 1, 1, tinted(0xc8, 0xb0, 0xc8));
+    return c;
+  }
+  /* floors going by behind the wings: one strip of shaft, 3 landings long, a pane per 4 px of travel */
+  function bakePane(step) {
+    var c = mk(DX1 - DX0, FY - DY0), g = c.getContext('2d'), x, y, i, v, l, hue, LAND = [['#8a5a34', '#e0a052', '#ffd98a'], ['#4b3f86', '#8d78d8', '#d4c4ff'], ['#2a6470', '#58b0ae', '#c2f2e0']];
+    for (y = DY0; y < FY; y++) for (x = DX0; x < DX1; x++) {
+      i = y * W + x; if (mat[i] !== GLA || tone[i] === 9) continue;
+      v = (((y - step * 4) % 192) + 192) % 192; hue = LAND[(v / 64) | 0]; v %= 64;
+      l = v < 3 ? '#0a0b18' : v < 6 ? hue[1] : v < 16 ? hue[2] : v < 21 ? hue[1] : v < 26 ? hue[0] : v < 29 ? '#0a0b18' : ((v - 29) % 9 === 0 || (x + (((v - 29) / 9) | 0) * 7) % 16 === 0) ? '#10122a' : '#1c2145';
+      F(g, x - DX0, y - DY0, 1, 1, l);
+    }
+    return c;
+  }
+  function bakeTulip(on) {
+    var c = mk(15, 22), g = c.getContext('2d'), x, y, pal = { p: on ? '#e8934a' : '#4f3a4e', P: on ? '#ffcf7a' : '#7d6470', W: on ? '#fff3c4' : '#a08a88', b: on ? '#8a5e2d' : '#3c2423', B: on ? '#efcf78' : '#8a5e2d' };
+    for (y = 0; y < 22; y++) for (x = 0; x < 15; x++) if (pal[TULIP[y].charAt(x)]) F(g, x, y, 1, 1, pal[TULIP[y].charAt(x)]);
+    return c;
+  }
+  function bakeLeaf(right) {
+    var c = mk(80, FY - DY0);
+    c.getContext('2d').drawImage(art.warm, right ? VX : DX0, DY0, 80, FY - DY0, 0, 0, 80, FY - DY0);
+    return c;
+  }
+  /* walls of the last bake cut into the pieces that slide past as you walk out */
+  function bakePart(which) {
+    var src = lit('o3'), c, g, x;
+    if (which === 'top') {
+      c = mk(W, DY0); g = c.getContext('2d');
+      for (x = 0; x < W; x += 14) g.drawImage(src, 164, 0, 14, DY0, x, 0, 14, DY0);
+      g.drawImage(src, DX0 - 12, 0, 184, DY0, DX0 - 12, 0, 184, DY0);
+      return c;
+    }
+    if (which === 'low') { c = mk(W, H - FY); c.getContext('2d').drawImage(src, 0, FY, W, H - FY, 0, 0, W, H - FY); return c; }
+    c = mk(DX0, H); g = c.getContext('2d'); g.drawImage(src, which === 'right' ? DX1 : 0, 0, DX0, H, 0, 0, DX0, H);
+    F(g, 0, FY, DX0, H - FY, '#0d0912'); F(g, 0, FY, DX0, 3, '#8a5e2d');   /* the sill, once the floor has dropped away */
+    return c;
+  }
+  function lit(name) { return art[name] || (art[name] = shine(name)); }
+  function part(name) { return art[name] || (art[name] = bakePart(name)); }
+  function mirror(name) { return art['m-' + name] || (art['m-' + name] = bakeMirror(name)); }
+  function pane(step) { step = ((step % 48) + 48) % 48; return art['p' + step] || (art['p' + step] = bakePane(step)); }
   function ensureArt() {
-    var i;
     if (art) return;
-    art = { leafS: [bakeLeaf(120, 184, 0), bakeLeaf(120, 184, 1)], gears: [], big: [bakeLeaf(240, H, 0, 1), bakeLeaf(240, H, 1, 1)], vista: bakeVista() };
-    art.cabin = bakeCabin();
-    for (i = 0; i < 4; i++) art.gears.push(bakeGear(i));
+    mat = new Uint8Array(W * H); tone = new Float32Array(W * H); high = new Float32Array(W * H); near = new Uint8Array(W * H);
+    art = {};
+    layer = 0; paintRoom(); paintDoors(); paintFittings(); layer = 1; paintDesk();
+    art.vista = bakeVista();
+    art.on = bakeTulip(true); art.off = bakeTulip(false);
+    lit('warm');
+    art.leafL = bakeLeaf(false); art.leafR = bakeLeaf(true);
   }
-  function drawButtons() {
-    var lit0 = phase !== 'cabin', litQ = phase === 'drop' || phase === 'rise' || phase === 'doors' || phase === 'vista';
-    F(ctx, 396, 104, 12, 12, lit0 ? '#ffe080' : '#E8DCC8'); F(ctx, 396, 104, 12, 1, '#fff6c0'); F(ctx, 396, 115, 12, 1, '#8A6A30');
-    glyph(ctx, '0', 399, 106, '#3A2414');
-    F(ctx, 396, 146, 12, 12, litQ ? '#ffe080' : '#E8DCC8'); F(ctx, 396, 146, 12, 1, '#fff6c0'); F(ctx, 396, 157, 12, 1, '#8A6A30');
-    glyph(ctx, '?', 399, 148, '#3A2414');
-  }
-  function drawDial() {
-    var idx = { cabin: 2, floor: 0, drop: 3, rise: 4, doors: 4, vista: 4 }[phase] || 0, a = Math.PI * (1 - idx / 4), k, x, y;
-    for (k = 4; k <= 17; k += 1) {
-      x = Math.round(240 + Math.cos(a) * k); y = Math.round(48 - Math.sin(a) * k);
-      F(ctx, x, y, 1, 1, '#8A6A30');
+  /* bake what the ride will need while the player is still reading the buttons */
+  var AHEAD = ['half', 'r0', 'd0', 'r1', 'd1', 'r2', 'd2', 'r3', 'd3', 'zero', 'o0', 'o1', 'o2', 'o3'];
+  function bakeAhead() { for (var i = 0; i < AHEAD.length; i++) if (!art[AHEAD[i]]) { lit(AHEAD[i]); return; } }
+
+  function tulips(l, r, dy) { ctx.drawImage(l ? art.on : art.off, 123, 62 + dy); ctx.drawImage(r ? art.on : art.off, 343, 62 + dy); }
+  function bulbs(on, dy) {
+    for (var i = 0; i < 2; i++) {
+      var x = i ? 289 : 184;
+      F(ctx, x, 43 + dy, 7, 7, on ? '#ff4a3a' : '#6a1e2a'); F(ctx, x + 1, 41 + dy, 5, 2, on ? '#ff4a3a' : '#6a1e2a'); F(ctx, x + 5, 43 + dy, 2, 7, on ? '#c82a30' : '#451420');
+      F(ctx, x + 1, 43 + dy, 2, on ? 5 : 2, on ? '#ffe0b0' : '#b0606a'); F(ctx, x - 1, 50 + dy, 9, 1, '#efcf78');
     }
-    F(ctx, 238, 46, 5, 3, '#8A6A30'); F(ctx, 239, 47, 2, 1, '#FFE8A0');
   }
-  function drawShaft() {
-    var ox = 64, oy = 100, off = ((Math.round(y) % 12) + 12) % 12, k, row;
-    F(ctx, ox, oy, 32, 32, '#242c34');
-    for (k = -1; k < 4; k++) {
-      row = oy + k * 12 + off;
-      if (row < oy || row > oy + 31) continue;
-      F(ctx, ox, row, 32, 1, '#3A3430');
-      F(ctx, ox + ((k & 1) ? 8 : 18), row + 1, 1, 11 - (row + 12 > oy + 32 ? row + 12 - oy - 32 : 0), '#3A3430');
-      F(ctx, ox + ((k & 1) ? 24 : 4), row + 1, 1, 11 - (row + 12 > oy + 32 ? row + 12 - oy - 32 : 0), '#3A3430');
-    }
-    F(ctx, ox, oy, 32, 2, '#1c2128'); F(ctx, ox, oy, 2, 32, '#1c2128');
-    F(ctx, ox + 4, oy + 4, 6, 1, '#5c656e');
+  function drawNeedle(dy) {
+    var a = Math.PI * (1 - needle / 4), k, x, y;
+    for (k = 3; k <= 20; k++) { x = Math.round(239.5 + Math.cos(a) * k); y = Math.round(56 - Math.sin(a) * k); F(ctx, x, y + dy, k < 15 ? 2 : 1, 1, k < 15 ? '#231929' : '#ad4853'); }
+    F(ctx, 236, 54 + dy, 8, 4, '#8a5e2d'); F(ctx, 237, 53 + dy, 6, 4, '#efcf78'); F(ctx, 238, 54 + dy, 2, 1, '#fdf1ba');
   }
-  function halo(x, y, w, h, col, a) {
-    var i, prev = ctx.globalAlpha;
-    for (i = 3; i >= 1; i--) {
-      ctx.globalAlpha = a * (4 - i) / 3;
-      F(ctx, x - i * 8, y - i * 5, w + i * 16, h + i * 10, col);
-    }
-    ctx.globalAlpha = prev;
+  function drawSwitch(tilt, red) {   /* the car switch follows the ride by itself */
+    var a = Math.PI / 2 - tilt * 0.7, k, x = 0, y = 0;
+    for (k = 6; k <= 30; k++) { x = Math.round(398 + Math.cos(a) * k); y = Math.round(228 - Math.sin(a) * k); F(ctx, x, y, 3, 1, red ? '#7a5a34' : '#8a5e2d'); F(ctx, x, y, 1, 1, red ? '#c89048' : '#efcf78'); }
+    F(ctx, x - 2, y - 5, 7, 7, '#231929'); F(ctx, x - 1, y - 6, 5, 9, '#231929'); F(ctx, x - 1, y - 5, 5, 6, red ? '#8a3a44' : '#645455'); F(ctx, x - 1, y - 5, 3, 3, red ? '#e06a60' : '#d9c5a5');
   }
-  function drawLight() {
-    var alarm = phase === 'drop' || phase === 'rise' || phase === 'doors', on = light;
-    var col = alarm ? (on ? '#FF4A3A' : '#5A1E1A') : '#FFF6C0';
-    if (!alarm || on) halo(180, 8, 120, 8, alarm ? '#FF4A3A' : '#FFF6C0', alarm ? 0.12 : 0.09);
-    F(ctx, 180, 8, 120, 8, col);
-    F(ctx, 180, 8, 120, 1, alarm ? (on ? '#FF9A8A' : '#7A2A24') : '#FFFFFF');
-    F(ctx, 180, 15, 120, 1, alarm ? '#5A1E1A' : '#C9B98A');
-    F(ctx, 178, 6, 124, 2, '#14110e'); F(ctx, 178, 16, 124, 2, '#14110e');
+  function drawMoth() {   /* it only wants the good lamp */
+    var f = Math.floor(clock * 7.5), a = f * 0.42, x = Math.round(351 + Math.cos(a) * 15 + Math.sin(a * 0.37) * 4), y = Math.round(68 + Math.sin(a * 1.7) * 9);
+    if (reduced) { f = 0; x = 362; y = 86; }
+    F(ctx, x, y, 1, 3, '#eee0c2');
+    if (f & 1) { F(ctx, x - 1, y - 2, 1, 3, '#d9c5a5'); F(ctx, x + 1, y - 2, 1, 3, '#d9c5a5'); }
+    else { F(ctx, x - 3, y - 1, 3, 2, '#d9c5a5'); F(ctx, x + 1, y - 1, 3, 2, '#d9c5a5'); F(ctx, x - 2, y + 1, 2, 1, '#907b6e'); F(ctx, x + 1, y + 1, 2, 1, '#907b6e'); }
   }
-  function drawDustLayer(bob) {
+  function drawCord(red) {
+    var s = reduced ? 0 : [0, 0, 1, 1, 0, 0, -1, -1][Math.floor(clock * 2.5) & 7], i;
+    if (phase === 'drop' || phase === 'rise') s *= 2;
+    for (i = 0; i < 9; i++) F(ctx, 345 + (i & 1) + Math.round(s * i / 5), 148 + i * 2, 2, 2, red ? '#5a2030' : '#3f334c');
+  }
+  function drawDustLayer() {
     var i, p;
-    ctx.fillStyle = '#c8b49a';
     for (i = 0; i < dust.length; i++) {
       p = dust[i];
-      ctx.fillRect(p.x | 0, (p.y + bob) | 0, 1, 1 + (i & 1));
+      F(ctx, Math.round(p.x + Math.sin(clock * 0.7 + i) * 5), Math.round(p.y + Math.floor((clock * 5 + i * 7) % 26)), i % 3 ? 1 : 2, 1, i & 1 ? '#b9a289' : '#8d6996');
     }
   }
   function drawCabin() {
-    var bob = reduced ? 0 : ((phase === 'drop' || phase === 'rise') ? Math.round(Math.sin(t * 18) * 1) : 0);
-    ctx.drawImage(art.cabin, 0, bob);
-    drawShaft();
-    drawLight();
-    drawButtons();
-    drawDial();
-    if (!reduced) drawDustLayer(bob);
+    var ride = phase === 'drop' || phase === 'rise', far = Math.round(y * 0.62), bar, n = 0, name, k = clock % 6.4, dy = 0, on = phase === 'cabin', goodL = on;
+    if (on) {
+      if (!reduced && (k > 4.2 && k < 4.6 || k > 5 && k < 5.2)) goodL = false;
+      name = goodL ? 'warm' : 'half';
+    } else if (ride) {
+      bar = ((far * 4 + 10) % 64 + 64) % 64 + 64;   /* the landing's light, in door px */
+      n = reduced ? 0 : bar < 82 || bar > 150 ? bar < 74 ? 1 : 0 : bar < 98 ? 1 : bar < 124 ? 2 : 3;
+      name = (light ? 'r' : 'd') + n;
+      dy = reduced ? 0 : Math.floor(t * 15) & 1;
+    } else name = 'zero';
+    ctx.drawImage(lit(name), 0, 0);
+    if (ride && !reduced) ctx.drawImage(pane(far), DX0, DY0);
+    ctx.drawImage(mirror(on ? name : ride ? (light ? 'red' : 'dark') : 'zero'), 112, 88);
+    tulips(goodL, on, dy);
+    bulbs(ride && light, dy);
+    drawNeedle(0);
+    drawCord(ride);
+    drawSwitch(phase === 'drop' ? -1 : phase === 'rise' ? 1 : 0, ride);
+    if (on) drawMoth();
+    if (!reduced) drawDustLayer();
+    if (on) bakeAhead();
   }
-  /* one leaf: a 3-step steel ramp (light at the seam), a dark seam, the baked texture, live rivets */
-  function leaf(x0, w0, right, over) {
-    var st = (w0 / 3) | 0, i, x, y, rw, ox = right ? x0 + over : w0 - 240 - over;
-    for (i = 0; i < 3; i++) {
-      rw = i === 2 ? w0 - st * 2 : st;
-      x = right ? (i === 2 ? x0 : x0 + w0 - (i + 1) * st) : x0 + i * st;
-      F(ctx, x, 0, rw, H, STEEL[[1, 2, 4][i]]);
-    }
-    F(ctx, right ? x0 : x0 + w0 - 4, 0, 4, H, '#1c2128');
-    ctx.drawImage(art.big[right ? 1 : 0], ox, 0);
-    for (y = 24; y < H - 28; y += 24) for (x = 16; x < 228; x += 24) {
-      if (ox + x < 0 || ox + x > W - 2) continue;
-      F(ctx, ox + x, y, 2, 2, '#242c34'); F(ctx, ox + x - 1, y - 1, 1, 1, '#E8EEF2');
+  function drawSnow() {
+    var i, s, x, y;
+    for (i = 0; i < 34; i++) {
+      s = reduced ? 0 : Math.floor(clock * 12) / 12; x = (hs(i, 1, 40) * W + s * (14 + i % 5 * 6)) % W; y = (hs(i, 2, 40) * H + s * (22 + i % 4 * 9)) % H;
+      F(ctx, x | 0, y | 0, i % 4 ? 1 : 2, i % 4 ? 1 : 2, i % 3 ? '#cfe3ea' : '#f2f7f8');
     }
   }
+  function walkOut() { var k = phase === 'doors' || phase === 'vista' ? Math.max(0, Math.min(1, (door - 0.42) / 0.54)) : 0; return k * k * (2 - k); }
+  function walkDrop() { return Math.round(walkOut() * 76); }
+  /* the leaves part, then the cabin slides past on every side until only the mountain is left */
   function drawDoors() {
-    var e = 1 - Math.pow(1 - door, 3), span = Math.round((1 - e) * (W / 2)), ext = (piston * 48) | 0, gf = reduced ? 0 : (Math.floor(door * 8) & 3);
-    var over = (door > 0.96 && door < 1 && !reduced) ? 2 : 0;
-    var seamGlow = door > 0 && door < 1;
+    var gap = Math.min(1, door / 0.42), walk = walkOut(), out, k;
+    gap = Math.round((1 - Math.pow(1 - gap, 3)) * 80);
     ctx.drawImage(mountainFrame || art.vista, 0, 0);
-    if (!reduced) drawDustLayer(0);
-    if (span > 0 || over) {
-      leaf(0, span, 0, over);
-      leaf(W - span, span, 1, over);
-      if (seamGlow && span > 2) {
-        F(ctx, span - 3 - over, 0, 1, H, '#6a5038'); F(ctx, W - span + 2 + over, 0, 1, H, '#6a5038');
-      }
+    drawSnow();
+    if (walk >= 1) return;
+    if (!walk) {
+      if (gap < 80) { ctx.drawImage(art.leafL, DX0 - gap, DY0); ctx.drawImage(art.leafR, VX + gap, DY0); }
+      ctx.drawImage(lit('o' + Math.min(3, Math.ceil(gap / 27))), 0, 0);
+      ctx.drawImage(mirror('warm'), 112, 88);
+      tulips(true, true, 0); bulbs(light, 0); drawNeedle(0); drawCord(false); drawSwitch(0, false);
+      return;
     }
-    if (span > 36) {
-      ctx.drawImage(art.gears[gf], 28, 48);
-      ctx.drawImage(art.gears[3 - gf], W - 60, 48);
-    }
-    /* pistons */
-    F(ctx, 8, 150, 14, 28 + ext, '#5c656e'); F(ctx, 8, 150, 3, 28 + ext, '#8e98a2'); F(ctx, 19, 150, 3, 28 + ext, '#242c34');
-    F(ctx, W - 22, 150, 14, 28 + ext, '#5c656e'); F(ctx, W - 22, 150, 3, 28 + ext, '#8e98a2'); F(ctx, W - 11, 150, 3, 28 + ext, '#242c34');
-    F(ctx, 12, 154, 6, 16 + ext, '#d5dde4'); F(ctx, W - 18, 154, 6, 16 + ext, '#d5dde4');
-    F(ctx, 8, 150, 14, 2, '#3a2418'); F(ctx, W - 22, 150, 14, 2, '#3a2418');
+    out = Math.round(walk * 166);
+    k = Math.round(walk * 62); ctx.drawImage(part('top'), 0, -k); bulbs(light, -k); drawNeedle(-k);
+    ctx.drawImage(part('left'), -out, 0); ctx.drawImage(part('right'), DX1 + out, 0);
+    ctx.drawImage(mirror('warm'), 112 - out, 88); ctx.drawImage(art.on, 123 - out, 62); ctx.drawImage(art.on, 343 + out, 62);
+    ctx.drawImage(part('low'), 0, FY + walkDrop());
   }
   function drawPixi() {
     if (!live) return;
@@ -488,8 +724,7 @@
         root.addChild(shape);
       },
       drawImage: function (image, x, y) {
-        var key = image === art.cabin ? 'cabin' : image === art.vista ? 'vista' : image === mountainFrame ? 'mountain' :
-          image === art.big[0] ? 'left' : image === art.big[1] ? 'right' : 'gear' + art.gears.indexOf(image);
+        var key = image.artKey || (image.artKey = 'art' + (++artKeys));
         var texture = gfx.texture('elevator/' + key, function () { return image; });
         texture.source.scaleMode = 'nearest';
         var sprite = new pixi.Sprite(texture);
@@ -518,11 +753,27 @@
     } finally { ctx = old; }
     gfx.present('elevator', canvas);
   }
+  /* the keys sit in the cabin's light: ivory-brass by lamp, dim in the dark, and the called floor burns */
+  function dressKeys() {
+    var ride = phase === 'drop' || phase === 'rise', called = phase === 'cabin' ? '' : phase === 'floor' ? 'elv0' : 'elvQ', look = phase + (ride && light), i, b, on, k;
+    if (look === keyLook) return;
+    keyLook = look;
+    for (i = 0; i < 3; i++) {
+      b = document.getElementById(['elv0', 'elvM', 'elvQ'][i]); on = b.id === called;
+      k = on ? ['#3a1608', '#ffd98a', '#fff3c4', '#e8934a', '#c46a34', '#ffcf7a'] : ride && light ? ['#24060c', '#c4574a', '#f08a68', '#7a2a2a', '#4e1a22', '#d8705a'] :
+        ride ? ['#c9c4dc', '#4a4664', '#6f6a8c', '#2f2b46', '#201c34', '#5d5878'] : phase === 'floor' ? ['#1d1220', '#a98a5c', '#cbb07a', '#6a4a30', '#4a3026', '#b89a66'] :
+          ['#2a1a12', '#e2bf6a', '#fbeeb0', '#8a5e2d', '#6b4524', '#efcf78'];
+      b.style.cssText = 'color:' + k[0] + ';background:' + k[1] + ';border-color:' + (on ? k[4] + ' ' + k[5] + ' ' + k[2] + ' ' + k[3] : k[2] + ' ' + k[3] + ' ' + k[4] + ' ' + k[5]) + ';box-shadow:0 0 0 4px #1d1220';
+    }
+  }
   function draw() {
     if (!ctx) return;
     ensureArt();
     if (NEU.gfx) drawPixi();
     if (screen && phase === 'floor' && !screen.textContent) paintFloor();
+    if (screen) screen.style.visibility = screen.textContent ? '' : 'hidden';
+    dressKeys();
+    if (overlay) overlay.lastChild.style.transform = walkDrop() ? 'translateY(' + (walkDrop() / 2.7).toFixed(2) + 'vh)' : '';   /* the keys go down with the desk */
   }
   function paintFloor() {
     screen.textContent = 'YOU ARE ON FLOOR 0';
@@ -586,6 +837,9 @@
     } else if (dust.length < 8 && phase !== 'vista') {
       dust.push({ x: (dust.length * 37 + 24) % W, y: 60 + (dust.length * 19) % 140 });
     }
+    clock += dt;
+    raw = { cabin: 2, floor: 0, drop: 3.4, rise: 4, doors: 4, vista: 4 }[phase];
+    needle = reduced ? raw : needle + (raw - needle) * 0.06;
     draw();
     return getState();
   }

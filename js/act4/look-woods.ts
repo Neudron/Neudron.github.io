@@ -238,461 +238,556 @@
   };
 
   /* ══ THE WOODS ═══════════════════════════════════════════════════ */
-  /* Moonlit, blue-green, cold; the only warm colour is the lit path and
-     the lanterns somebody hung along it. */
-  var C = {
-    g0: '#141E26', g1: '#18242C', g2: '#1C2A30', gD: '#0F171D', blade: '#24383A', bladeHi: '#30484A',
-    leaf: '#4A2E36', leaf2: '#5A3A2E', peb: '#3A4048', flower: '#9FB8D8', flower2: '#C8A0D8',
-    p0: '#7A5E46', p1: '#8A6C50', p2: '#644C3A', pHi: '#A08060', pStone: '#B09A80', pEdge: '#3A2C24',
-    m0: '#26443C', m1: '#30564A', mHi: '#4A7A66',
-    u0: '#0A1317', u1: '#122226', u2: '#1A3032', u3: '#264440', uHi: '#3E625A', berry: '#9A4A8E',
-    f0: '#05080B', f1: '#0A1216', f2: '#101C20', fRim: '#1E3438', bark: '#1E1820', bark2: '#2C2228', barkHi: '#3E3036',
-    w0: '#0A1626', w1: '#10223A', w2: '#1C3A5A', wHi: '#5A86AA', wMoon: '#B892FF', bank: '#141210'
+  /* Ramps run dark to light. All of it is unlit material: js/render/light.ts makes the night. */
+  var GRASS = ['#22343A', '#2A4140', '#344F46', '#42604C', '#587656', '#7A9468'];
+  var DRY = ['#24353A', '#31443E', '#405443', '#526748', '#6C7C50', '#8C9462'];
+  var EARTH = ['#30272A', '#423431', '#56463B', '#6A5746', '#847056', '#A69072'];
+  var BARK = ['#17131C', '#2A2129', '#3F3135', '#574541', '#74604F', '#94806A'];
+  var DUSK = ['#110F18', '#1E1922', '#2E272D', '#443739', '#5C4C48'];
+  var STONE = ['#22222E', '#353845', '#4C515E', '#686F7A', '#8A929A', '#B0B8BA'];
+  var ASHLAR = ['#1B1923', '#292632', '#3A3643', '#4D4855', '#67616D', '#8D8690'];
+  var WATER = ['#16282F', '#1D363C', '#2A4C4F', '#426A68', '#A4BEBC'];
+  var LITTER = ['#5C3438', '#7E4A36', '#9A6A3E'];
+  var UNDER = '#0A1318';
+  var LEAF: any = {
+    teal: ['#0B171C', '#12262B', '#1B383A', '#294F4B', '#41705F', '#6C9A7C'],
+    moss: ['#10191A', '#1A2B26', '#294032', '#3E5B3F', '#5F7F50', '#8CA66C'],
+    pine: ['#0A141C', '#10222B', '#17323A', '#23484C', '#39675F', '#62907C'],
+    rust: ['#1B1217', '#352022', '#552E2A', '#7A4632', '#9A6642', '#AE8458'],
+    plum: ['#171120', '#2A1D36', '#432C4C', '#604464', '#80627E', '#A0869A']
   };
-  var WOOD_SOLID = '#~wT';
 
-  /* fern fronds: three variants, two tones + highlight */
-  var FROND = [
-    ['...h.....', '..hm.h...', '.mmhmm.h.', 'mmdmmhmm.', '.ddmdmmd.', '..d.dd...'],
-    ['.h...h...', '.mh.hm.h.', 'mmmhmmhm.', 'dmdmmmmdd', '.dd.dmd..', '...d.....'],
-    ['....h....', '..h.m.h..', '.hmmmmmh.', 'mmdmhmdmm', 'dd.dmd.dd', '....d....']
+  /* smooth value noise, 0..1. A bake asks for neighbour px, so each seed keeps its last cell's corners */
+  var cells = [];
+  function vn(x, y, s) {
+    var ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy;
+    fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
+    var q = cells[s] || (cells[s] = [NaN, 0, 0, 0, 0, 0]);
+    if (q[0] !== ix || q[1] !== iy) { q[0] = ix; q[1] = iy; q[2] = hash(ix, iy, s); q[3] = hash(ix + 1, iy, s); q[4] = hash(ix, iy + 1, s); q[5] = hash(ix + 1, iy + 1, s); }
+    return (q[2] + (q[3] - q[2]) * fx) * (1 - fy) + (q[4] + (q[5] - q[4]) * fx) * fy;
+  }
+
+  /* ── the plants ──────────────────────────────────────────────────── */
+  /* Foliage: clusters of 3x2 px leaves. The leaf is the unit of both the silhouette and the shading, so an
+     edge is leaves and a light side is leaves. cl = [x, y, r] from the back to the front. */
+  function foliage(R, cl, ramp, seed, lift) {
+    var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, i, c;
+    for (i = 0; i < cl.length; i++) { c = cl[i]; x0 = Math.min(x0, c[0] - c[2] - 4); x1 = Math.max(x1, c[0] + c[2] + 4); y0 = Math.min(y0, c[1] - c[2]); y1 = Math.max(y1, c[1] + c[2]); }
+    var mx = (x0 + x1) / 2, my = (y0 + y1) / 2, rx = (x1 - x0) / 2, ry = (y1 - y0) / 2;
+    function hit(px, py) {
+      for (var k = cl.length - 1; k >= 0; k--) {
+        var q = cl[k], dx = (px - q[0]) / q[2], dy = (py - q[1]) / (q[2] * 0.8), an = Math.atan2(dy, dx);
+        if (Math.sqrt(dx * dx + dy * dy) < 0.94 + 0.13 * Math.sin(an * 3 + seed + k * 2) + 0.1 * Math.sin(an * 7 + k * 5)) return k;
+      }
+      return -1;
+    }
+    for (var pass = 0; pass < 2; pass++) for (var ly = Math.floor(y0 / 2); ly * 2 < y1 + 3; ly++) for (var lx = Math.floor(x0 / 3) - 1; lx * 3 < x1 + 3; lx++) {
+      var X = lx * 3 + (ly & 1 ? 1 : 0) + (ly & 2 ? 1 : 0), Y = ly * 2, k = hit(X + 1.5, Y + 1);
+      if (k < 0) continue;
+      if (!pass) { R(X + 1, Y + 2, 3, 2, ramp[0]); continue; }
+      var q2 = cl[k], ax = (X + 1.5 - q2[0]) / q2[2], ay = (Y + 1 - q2[1]) / (q2[2] * 0.8), h = hash(X + 200, Y + 200, seed);
+      var v = 2.25 + lift - ((q2[0] - mx) / rx * 0.5 + (q2[1] - my) / ry * 0.75) * 0.95 - (ax * 0.6 + ay * 0.95) * 2 + (h - 0.5) * 0.7;
+      var t = Math.max(ay > 0.55 && k ? 0 : 1, Math.min(5, Math.floor(v)));
+      R(X, Y, 3, 2, ramp[t]);
+      if (h > 0.6 && t > 1) R(X + 1, Y + 1, 2, 1, ramp[t - 1]);
+      if (h < 0.2 && t < 5 && t > 1) R(X, Y, 2, 1, ramp[t + 1]);
+    }
+  }
+  /* clusters packed in a dome, highest first: every lower bough stands in front of the one above and shows its own lit top */
+  function dome(cx, cy, rx, ry, n, seed) {
+    var out = [];
+    for (var i = 0; i < n; i++) {
+      var a = i * 2.39996 + seed, k = Math.sqrt((i + 0.4) / n), r = rx * (0.32 + 0.18 * hash(i, seed, 31));
+      out.push([cx + Math.cos(a) * k * (rx - r * 0.7), cy + Math.sin(a) * k * (ry - r * 0.45), r]);
+    }
+    return out.sort(function (p, q) { return p[1] - q[1]; });
+  }
+  /* bark: lit left, plates broken by dark seams, roots gripping the ground */
+  function trunk(R, w, h, seed, ramp?) {
+    var p = ramp || BARK, y, x, l, r, f;
+    for (y = -h; y < 0; y++) {
+      f = y > -3 ? 3 : y > -5 ? 2 : y > -9 ? 1 : 0;
+      l = -(w >> 1) - f; r = l + w + f * 2;
+      for (x = l; x < r; x++) {
+        var u = (x - l) / (r - l), t = u < 0.16 ? 4 : u < 0.5 ? 3 : u < 0.8 ? 2 : 1;
+        if (hash(x + 50, Math.floor((y + 200 + x * 3) / 5), seed) < 0.24) t--;
+        R(x, y, 1, 1, p[Math.max(0, t)]);
+      }
+    }
+    var L0 = -(w >> 1) - 3;
+    R(L0 - 3, -2, 4, 2, p[2]); R(L0 - 3, -2, 3, 1, p[4]); R(L0 - 5, -1, 3, 1, p[2]);
+    R(L0 + w + 5, -2, 4, 2, p[1]); R(L0 + w + 5, -2, 3, 1, p[2]); R(L0 + w + 8, -1, 3, 1, p[1]);
+    R(L0 + 3, 0, 3, 1, p[2]); R(L0 + w, 0, 4, 1, p[1]);
+  }
+  /* a conifer: skirts of drooping boughs, each one in the shade of the one above */
+  function conifer(R, w, H, n, ramp, seed) {
+    var i, x, y, th = (H - 6) / (n * 0.62 + 0.38), step = th * 0.62;
+    for (i = n - 1; i >= 0; i--) {
+      var ty = -H + i * step, tw = Math.max(3, w * (0.34 + 0.66 * (i + 1) / n)), lean = ((hash(i, seed, 3) * 3) | 0) - 1;
+      for (x = -Math.round(tw); x <= tw; x++) {
+        var u = Math.abs(x) / tw, bough = Math.floor((x + 60 + i * 2) / 4), bp = (x + 60 + i * 2) % 4;
+        var top = Math.round(ty + u * u * th * 0.35 + u * th * 0.5), bot = Math.round(ty + th - 1 - u * 1.5 + (bp === 1 || bp === 2 ? 2 : 0) + hash(bough, i, seed) * 2);
+        for (y = top; y <= bot; y++) {
+          var d = (y - top) / Math.max(1, bot - top), v = 3.5 - d * 2.2 - (x / tw) * 1.25 - i / n * 0.35;
+          if (i && y < ty + step * 0.65 && u < 0.62) v -= 1.2;
+          if (hash(bough, Math.floor((y + 100 - Math.abs(x)) / 3), seed) < 0.34) v -= 0.9;
+          if (bp === 1 && y >= bot - 1 && x < tw * 0.3) v += 1.4;
+          R(x + lean, y, 1, 1, ramp[Math.max(0, Math.min(5, Math.floor(v)))]);
+        }
+      }
+    }
+    R(0, -H - 2, 1, 3, ramp[4]);
+  }
+
+  /* sizes: half width, crown half height, trunk under the crown, trunk width, clusters */
+  var BROAD = [[10, 8, 7, 4, 6], [14, 11, 10, 5, 9], [19, 14, 13, 7, 12], [25, 18, 15, 9, 16]];
+  /* half width, height, skirts */
+  var CONE = [[8, 27, 3], [11, 39, 4], [14, 52, 5], [17, 68, 6]];
+  function treeH(kind, z) { return kind === 'c' ? CONE[z][1] + 2 : BROAD[z][2] + BROAD[z][1] * 2; }
+  function tree(kind, z, hue, v) {
+    var b, W0, H0 = treeH(kind, z) + 10;
+    if (kind === 'c') {
+      b = CONE[z]; W0 = b[0] + 8;
+      return sprite('tree:c' + z + hue + v, W0 * 2, H0 + 4, W0, H0, function (R) { trunk(R, 3 + (z > 1 ? 2 : 0), 12, v, DUSK); conifer(R, b[0], b[1], b[2], LEAF[hue], v + z * 7); });
+    }
+    b = BROAD[z]; W0 = b[0] + 12;
+    return sprite('tree:b' + z + hue + v, W0 * 2, H0 + 4, W0, H0, function (R) {
+      trunk(R, b[3], b[2] + b[1], v, DUSK);
+      foliage(R, dome(0, -b[2] - b[1], b[0], b[1], b[4], v * 1.7 + z), LEAF[hue], v + z * 5, v * 0.3 - 0.6);
+    });
+  }
+  function bushSprite(z, hue, v) {
+    var rx = [7, 10, 13][z], ry = [5, 7, 8][z];
+    return sprite('bushy' + z + hue + v, rx * 2 + 14, ry * 2 + 12, rx + 7, ry * 2 + 8, function (R) {
+      foliage(R, dome(0, -ry, rx, ry, 5 + z * 2, v * 2.1 + z), LEAF[hue], v * 3 + z, 1.1);
+      if (v % 3 === 1) for (var i = 0; i < 4 + z; i++) { var bx = ((hash(i, v, 5) - 0.5) * rx * 1.3) | 0, by = -2 - ((hash(i, v, 6) * ry * 1.3) | 0); R(bx, by, 2, 2, '#7A3A52'); R(bx, by, 1, 1, '#A86A7E'); }
+    });
+  }
+  /* a fern: fronds arching out of one root, the middle ones behind, leaflets hanging from each rib */
+  function fern(R, x, y, n, len, p, seed) {
+    for (var o = 0; o < n; o++) {
+      var k = o & 1 ? (n >> 1) + ((o + 1) >> 1) : (n >> 1) - (o >> 1), s = (k / (n - 1) - 0.5) * 2, L0 = len * (0.85 + hash(k, seed, 7) * 0.3), up = L0 * (0.95 - Math.abs(s) * 0.35), dim = Math.abs(s) < 0.5 ? 1 : 0;
+      for (var i = 1; i <= L0; i++) {
+        var u = i / L0, fx = Math.round(x + s * i * 1.15), fy = Math.round(y - up * (2.1 * u - 1.25 * u * u)), w = Math.max(1, Math.round((1 - u) * 3.2 + 0.4) - (i & 1));
+        R(fx, fy + 1, 1, w, p[2 - dim]); if (w > 2) R(fx, fy + w, 1, 1, p[1 - dim]);
+        R(fx, fy, 1, 1, p[(u > 0.6 ? 4 : 3) - dim]);
+      }
+    }
+  }
+  function fernSprite(z, v) {
+    return sprite('fern' + z + v, 30, 22, 15, 19, function (R) {
+      fern(R, 0, 0, z ? 7 : 5, z ? 12 : 8, v & 1 ? GRASS : LEAF.moss, v);
+    });
+  }
+
+  /* one tile of split-rail fence: 0 whole, 1 the top rail fallen, 2 the last post */
+  function railSprite(k) {
+    return sprite('rail' + k, 24, 24, 4, 20, function (R) {
+      if (k < 2) {
+        R(1, -6, 16, 2, EARTH[3]); R(1, -6, 16, 1, EARTH[4]); R(1, -4, 16, 1, EARTH[0]);
+        for (var i = 0; i < 16; i++) { var y = k ? -11 + (i * 0.55 | 0) : -12; R(1 + i, y, 1, 2, EARTH[3]); R(1 + i, y, 1, 1, EARTH[4]); R(1 + i, y + 2, 1, 1, EARTH[0]); }
+      }
+      R(-2, -15, 4, 16, EARTH[2]); R(-2, -15, 1, 16, EARTH[4]); R(1, -15, 1, 16, EARTH[0]); R(-2, -16, 3, 1, EARTH[5]);
+      moss(R, -2, -15, 4);
+    });
+  }
+
+  /* small ground stamps */
+  var TUFT = [
+    ['...h.', 'h..m.', 'm.hmh', 'mhmmm', '.mdm.'],
+    ['.h..', '.m.h', 'hmmm', '.md.'],
+    ['h.h', 'mhm', '.d.'],
+    ['..h...', '..m..h', 'h.mh.m', 'mhmmhm', '.mdmm.'],
+    ['h....h.', 'mh..hm.', '.mhmm.h', '.mmdmm.', '..dd...']
   ];
+  var CLOVER = ['.ab..', 'abba.', '.ba.a', '...ab'];
+  var PEBBLE = [['.ll.', 'lmmd', 'dmdd', '.ss.'], ['lll..', 'lmmmd', 'mmmdd', '.dds.'], ['ll', 'md', 'ss']];
+  var REED = ['...h....', 'b..h..h.', 'b..m..m.', 'm.hm.bm.', 'm.mm.bm.', 'm.md.mm.', '.mmd.md.', '.mdmdmd.'];
 
-  function paintWoods(R, g, room, c, opts) {
+  /* ── the room ────────────────────────────────────────────────────── */
+  function paintWoods(R, g, room, c, opts?) {
     opts = opts || {};
-    var grid = room.grid, Wd = room.w, Ht = room.h, x, y, i;
+    var Wd = room.w, Ht = room.h, x, y, i, X, Y, h;
+    /* the painter's own copy of the grid: a one-tile hole in a trail is trail; a lone ',' is stepping stones ('o'), a lone 'm' grass */
+    var grid = room.grid.map(function (row, gy) {
+      return row.replace(/[.,m]/g, function (ch, gx) {
+        function q(a, b) { return ((room.grid[gy + b] || '').charAt(gx + a)); }
+        function trail(a, b) { return ',mL'.indexOf(q(a, b) || '#') >= 0; }
+        if (ch === '.') return (q(0, -1) === ',' && q(0, 1) === ',') || (q(-1, 0) === ',' && q(1, 0) === ',') ? ',' : ch;
+        if (trail(0, -1) || trail(0, 1) || trail(-1, 0) || trail(1, 0)) return ch;
+        return ch === 'm' ? '.' : q(0, -2) === ',' || q(0, 2) === ',' || q(-2, 0) === ',' || q(2, 0) === ',' ? ',' : 'o';
+      });
+    });
     function at(xx, yy) {
       if (xx < 0 || yy < 0 || yy >= Ht) return '#';
       var r = grid[yy];
       return xx >= r.length ? '#' : r.charAt(xx);
     }
-    function solid(xx, yy) { return WOOD_SOLID.indexOf(at(xx, yy)) >= 0; }
-    function open(xx, yy) { return !solid(xx, yy); }
-    var water = [];
-    /* 1. ground everywhere — under solids too, so an overhang has earth under it */
-    for (y = 0; y < Ht; y++) for (x = 0; x < Wd; x++) {
-      var X = x * T, Y = y * T;
-      var n = hash(x >> 1, y >> 1, 3) * 0.6 + hash(x, y, 4) * 0.4;
-      R(X, Y, T, T, n < 0.33 ? C.g0 : n < 0.7 ? C.g1 : C.g2);
-      /* low-frequency patches so the floor is not a checkerboard */
-      if (hash(x, y, 5) < 0.4) R(X + ((hash(x, y, 6) * 8) | 0), Y + ((hash(x, y, 7) * 8) | 0), 6, 4, n < 0.5 ? C.g2 : C.gD);
-      for (i = 0; i < 7; i++) {
-        var bx = (hash(x, y, 10 + i) * 15) | 0, by = (hash(x, y, 20 + i) * 13) | 0;
-        R(X + bx, Y + by, 1, i & 1 ? 2 : 3, i < 4 ? C.blade : C.bladeHi);
-      }
-      var r0 = hash(x, y, 30);
-      if (r0 < 0.18) R(X + ((hash(x, y, 31) * 13) | 0), Y + ((hash(x, y, 32) * 14) | 0), 2, 1, r0 < 0.09 ? C.leaf : C.leaf2);
-      if (r0 > 0.9) R(X + ((hash(x, y, 33) * 13) | 0), Y + ((hash(x, y, 34) * 14) | 0), 2, 1, C.peb);
-      if (r0 > 0.82 && r0 < 0.86) {
-        var fx = X + 3 + ((hash(x, y, 35) * 8) | 0), fy = Y + 3 + ((hash(x, y, 36) * 8) | 0);
-        R(fx, fy, 1, 1, C.flower); R(fx + 2, fy + 1, 1, 1, C.flower); R(fx + 1, fy + 3, 1, 1, C.flower2);
-      }
+    function wood(xx, yy) { return '#~T|'.indexOf(at(xx, yy)) >= 0; }
+    var skip = opts.skip || function () { return false; };
+    /* how much of a set of tiles is at a px: smooth between tile centres, so an edge is a curve and not a grid */
+    function field(set) {
+      return function (px, py) {
+        var qx = px / T - 0.5, qy = py / T - 0.5, ix = Math.floor(qx), iy = Math.floor(qy), fx = qx - ix, fy = qy - iy;
+        fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
+        var a = set.indexOf(at(ix, iy)) >= 0 ? 1 : 0, b = set.indexOf(at(ix + 1, iy)) >= 0 ? 1 : 0;
+        var e = set.indexOf(at(ix, iy + 1)) >= 0 ? 1 : 0, f = set.indexOf(at(ix + 1, iy + 1)) >= 0 ? 1 : 0;
+        return (a + (b - a) * fx) * (1 - fy) + (e + (f - e) * fx) * fy;
+      };
     }
-    /* 2. moss */
-    for (y = 0; y < Ht; y++) for (x = 0; x < Wd; x++) {
-      if (at(x, y) !== 'm') continue;
-      X = x * T; Y = y * T;
-      blob(R, X + 8, Y + 8, 9, 7, C.m0);
-      blob(R, X + 5 + ((hash(x, y, 40) * 6) | 0), Y + 6 + ((hash(x, y, 41) * 4) | 0), 4, 3, C.m1);
-      for (i = 0; i < 4; i++) R(X + ((hash(x, y, 42 + i) * 14) | 0), Y + ((hash(x, y, 46 + i) * 14) | 0), 1, 1, i ? C.mHi : C.flower);
-    }
-    /* 3. the lit path: packed earth with a ragged, worn edge */
-    for (y = 0; y < Ht; y++) for (x = 0; x < Wd; x++) {
-      if (at(x, y) !== ',') continue;
-      X = x * T; Y = y * T;
-      R(X - 1, Y - 1, T + 2, T + 2, C.pEdge);
-    }
-    for (y = 0; y < Ht; y++) for (x = 0; x < Wd; x++) {
-      if (at(x, y) !== ',') continue;
-      X = x * T; Y = y * T;
-      R(X, Y, T, T, C.p0);
-      var up = at(x, y - 1) === ',', dn = at(x, y + 1) === ',', lf = at(x - 1, y) === ',', rt = at(x + 1, y) === ',';
-      /* ragged edge: bites out of the side that meets the grass */
-      for (i = 0; i < 16; i += 2) {
-        var b1 = (hash(x * 16 + i, y, 50) * 3) | 0;
-        if (!up) R(X + i, Y, 2, b1, C.pEdge);
-        if (!dn) R(X + i, Y + T - b1, 2, b1, C.pEdge);
-        var b2 = (hash(x, y * 16 + i, 51) * 3) | 0;
-        if (!lf) R(X, Y + i, b2, 2, C.pEdge);
-        if (!rt) R(X + T - b2, Y + i, b2, 2, C.pEdge);
-      }
-      /* two worn ruts along the direction of travel */
-      var horiz = lf || rt || !(up || dn);
-      if (horiz) { R(X, Y + 5, T, 1, C.p2); R(X, Y + 11, T, 1, C.p2); R(X, Y + 7, T, 2, C.p1); }
-      else { R(X + 5, Y, 1, T, C.p2); R(X + 11, Y, 1, T, C.p2); R(X + 7, Y, 2, T, C.p1); }
-      for (i = 0; i < 5; i++) {
-        var sx = (hash(x, y, 60 + i) * 13) | 0, sy = (hash(x, y, 70 + i) * 13) | 0;
-        R(X + 1 + sx, Y + 1 + sy, 2, 1, i < 2 ? C.pStone : C.pHi);
-        if (i < 2) R(X + 1 + sx, Y + 2 + sy, 2, 1, C.p2);
+    /* fill one tile in runs of st px; col returns null to leave what is there */
+    function fill(tx, ty, st, col) {
+      for (var py = ty * T; py < ty * T + T; py += st) {
+        var from = tx * T, was = null;
+        for (var px = tx * T; px <= tx * T + T; px += st) {
+          var now = px < tx * T + T ? col(px, py) : null;
+          if (now !== was) { if (was) R(from, py, px - from, st, was); from = px; was = now; }
+        }
       }
     }
-    /* 4. water: a black stream with banks */
+    function near(tx, ty, set) { for (var b = -1; b < 2; b++) for (var a = -1; a < 2; a++) if (set.indexOf(at(tx + a, ty + b)) >= 0) return true; return false; }
+
+    /* 1. ground: broad drifts of grass whose edges are blades, leaf mould under the trees, black where the wood closes.
+       The wood's edge is a curve of its own, not the tile's. */
+    var shadeF = field('#~|'), deepF = field('#');
+    function drift(px, py) { return vn(px / 52, py / 34, 3) * 0.6 + vn(px / 17, py / 11, 4) * 0.4; }
     for (y = 0; y < Ht; y++) for (x = 0; x < Wd; x++) {
-      if (at(x, y) !== 'w') continue;
-      X = x * T; Y = y * T;
-      R(X, Y, T, T, C.w0);
-      R(X, Y + 5 + ((hash(x, y, 80) * 3) | 0), T, 2, C.w1);
-      R(X + ((hash(x, y, 81) * 8) | 0), Y + 10, 6, 1, C.w2);
-      if (at(x, y - 1) !== 'w') { R(X, Y, T, 3, C.bank); R(X, Y + 3, T, 1, C.w2); for (i = 0; i < 16; i += 3) R(X + i, Y - 1, 2, 1, C.bank); }
-      if (at(x, y + 1) !== 'w') { R(X, Y + T - 2, T, 2, C.bank); R(X, Y + T - 3, T, 1, C.w1); }
-      if (at(x - 1, y) !== 'w') R(X, Y, 2, T, C.bank);
-      if (at(x + 1, y) !== 'w') R(X + T - 2, Y, 2, T, C.bank);
-      /* reeds on the far bank */
-      if (hash(x, y, 82) < 0.35) { var rx = X + 2 + ((hash(x, y, 83) * 10) | 0); R(rx, Y - 5, 1, 6, C.u3); R(rx + 2, Y - 3, 1, 4, C.u2); R(rx, Y - 6, 1, 2, C.leaf2); }
-      water.push(x, y);
+      if (!near(x, y, '.,mowL~T')) { R(x * T, y * T, T, T, UNDER); continue; }
+      var edge = near(x, y, '#~|');   /* open turf needs no wood sums */
+      fill(x, y, 1, function (px, py) {
+        var col = px >> 1, by = py + ((hash(col, 7, 5) * 5) | 0), rag = edge ? (vn(px / 6, py / 5, 10) - 0.5) * 0.5 : 0, sf = edge ? shadeF(px, py) : 0;
+        if (edge && deepF(px, py) + rag * 1.1 > 0.74) return UNDER;
+        if (sf + rag > 0.62) return vn(px / 9, py / 3, 9) > 0.6 ? '#2B2C30' : vn(px / 9, py / 3, 9) < 0.25 ? '#1A2126' : '#22282C';
+        var n = drift(px, by) - sf * 0.3, t = n < 0.24 ? 0 : n < 0.47 ? 1 : n < 0.68 ? 2 : 3;
+        /* the grass lies flat and calm; only in swirls does the nap show, leaning with the wind */
+        var ramp = vn(px / 46, by / 30, 48) + vn(px / 12, by / 8, 49) * 0.25 > 0.78 ? DRY : GRASS;
+        if (vn(px / 21, py / 13, 47) < 0.56) return ramp[t];
+        var lean = px + (py >> 1), w = hash(lean >> 1, (py + ((hash(lean >> 1, 3, 6) * 3) | 0)) / 3 | 0, 11);
+        return ramp[w < 0.12 && t ? t - 1 : w > 0.88 ? t + 1 : t];
+      });
     }
-    c.water = water;
-    /* 4b. fallen logs: bark planks over the water (tile 'L', walkable).
-       E-W when water or log neighbours run that way, else N-S. */
+    /* 2. the paths: ',' is worn earth, 'm' the same track gone back to moss */
+    var pathF = field(',L'), mossF = field('m'), rows = [[pathF, ','], [mossF, 'm']];
+    rows.forEach(function (row: any) {
+      var F = row[0], moss = row[1] === 'm';
+      /* does the track go on both ways from here? where it does not it breaks up into the grass and has no ruts */
+      function run(px, py) { return (F(px - 14, py) > 0.3 && F(px + 14, py) > 0.3) || (F(px, py - 14) > 0.3 && F(px, py + 14) > 0.3); }
+      function on(px, py) { return (run(px, py) ? 0 : (vn(px / 5, py / 4, 15) - 0.6) * 0.8) + F(px, py) + (moss ? pathF(px, py) : mossF(px, py)) * 0.6 + (vn(px / 6, py / 5, 12) - 0.5) * 0.3 + (vn(px / 23, py / 19, 13) - 0.5) * 0.45 > 0.5; }
+      for (y = 0; y < Ht; y++) for (x = 0; x < Wd; x++) if (near(x, y, row[1]) && at(x, y) !== '#') fill(x, y, 1, function (px, py) {
+        if (!on(px, py)) return null;
+        if (!on(px, py - 2) || !on(px - 1, py)) return EARTH[moss ? 1 : 0];
+        if (!on(px, py + 1)) return EARTH[moss ? 2 : 3];
+        var v = F(px, py), n = vn(px / 9, py / 4, 14);
+        if (moss && vn(px / 8, py / 6, 16) > 0.34) return n > 0.66 ? '#5A7C4C' : n > 0.3 ? '#48683F' : '#385438';
+        if (v > 0.74 && v < 0.84 && run(px, py)) return EARTH[1];
+        if (v > 0.84 && v < 0.88 && run(px, py)) return EARTH[3];
+        return EARTH[n > 0.7 ? 3 : n < 0.2 ? 1 : 2];
+      });
+    });
+    /* 3. water: a cut bank to the north, a shallow lip, long slow streaks */
+    var waterF = field('wL');
+    function wet(px, py) { return waterF(px, py) + (vn(px / 9, py / 7, 20) - 0.5) * 0.24 > 0.5; }
+    c.water = [];
+    for (y = 0; y < Ht; y++) for (x = 0; x < Wd; x++) {
+      if (at(x, y) === 'w') c.water.push(x, y);
+      if (!near(x, y, 'w')) continue;
+      fill(x, y, 1, function (px, py) {
+        if (!wet(px, py)) return !wet(px, py + 3) && !wet(px, py - 3) && !wet(px + 3, py) && !wet(px - 3, py) ? null
+          : wet(px, py - 1) ? EARTH[3] : wet(px, py + 1) ? GRASS[4] : wet(px + 1, py) || wet(px - 1, py) ? EARTH[1] : EARTH[2];
+        if (!wet(px, py - 2)) return EARTH[1];
+        if (!wet(px, py - 4)) return EARTH[0];
+        if (!wet(px, py - 6)) return WATER[0];
+        if (!wet(px, py + 2) || !wet(px + 2, py) || !wet(px - 2, py)) return WATER[3];
+        if (!wet(px, py + 5) || !wet(px + 4, py) || !wet(px - 4, py)) return WATER[2];
+        var n = vn(px / 19, py / 2.4, 22);
+        return WATER[n > 0.74 ? 2 : n > 0.4 ? 1 : 0];
+      });
+    }
+    /* 4. fallen logs over the water (tile 'L', walkable): two trunks side by side */
     for (y = 0; y < Ht; y++) for (x = 0; x < Wd; x++) {
       if (at(x, y) !== 'L') continue;
-      X = x * T; Y = y * T;
-      var ew = at(x - 1, y) === 'w' || at(x + 1, y) === 'w' || at(x - 1, y) === 'L' || at(x + 1, y) === 'L';
-      R(X, Y, T, T, C.w0);
-      if (ew) {
-        R(X - 2, Y + 5, T + 4, 6, C.bark); R(X - 2, Y + 5, T + 4, 2, C.barkHi); R(X - 2, Y + 9, T + 4, 2, '#120E14');
-        if (at(x - 1, y) !== 'L') R(X, Y + 6, 3, 4, '#6A5444');
-        if (at(x + 1, y) !== 'L') R(X + T - 3, Y + 6, 3, 4, '#6A5444');
-      } else {
-        R(X + 5, Y - 2, 6, T + 4, C.bark); R(X + 5, Y - 2, 2, T + 4, C.barkHi); R(X + 9, Y - 2, 2, T + 4, '#120E14');
-        if (at(x, y - 1) !== 'L') R(X + 6, Y, 4, 3, '#6A5444');
-        if (at(x, y + 1) !== 'L') R(X + 6, Y + T - 3, 4, 3, '#6A5444');
-      }
-      if (hash(x, y, 190) < 0.4) R(X + 3 + ((hash(x, y, 191) * 8) | 0), Y + 4, 4, 2, C.m1);
+      var ew = 'wL'.indexOf(at(x, y - 1)) >= 0 && 'wL'.indexOf(at(x, y + 1)) >= 0 && at(x, y - 1) !== 'L' && at(x, y + 1) !== 'L';
+      if (at(x - 1, y) === 'L' || at(x + 1, y) === 'L') ew = true;
+      bridge(R, x, y, ew, ew ? at(x - 1, y) !== 'L' : at(x, y - 1) !== 'L', ew ? at(x + 1, y) !== 'L' : at(x, y + 1) !== 'L');
     }
-    /* 5. contact shadow under every solid that has open ground below */
-    g.globalAlpha = 0.55;
+    /* 5. what grows on the ground, in drifts, thicker at the trees */
+    for (y = 0; y < Ht * 2; y++) for (x = 0; x < Wd * 2; x++) {
+      X = x * 8 + ((hash(x, y, 40) * 6) | 0); Y = y * 8 + ((hash(x, y, 41) * 6) | 0);
+      var ch = at(x >> 1, y >> 1);
+      if (ch === '#' || ch === 'w' || ch === 'L' || ch === '|') continue;
+      h = hash(x, y, 42);
+      var pf = pathF(X + 2, Y + 3), sh = shadeF(X, Y), d = vn(X / 34, Y / 24, 43), n = drift(X, Y) > 0.56 ? 1 : 0;
+      if (pf > 0.6) { if (h < 0.2) stamp(R, PEBBLE[(h * 15) | 0], { l: EARTH[5], m: EARTH[4], d: EARTH[3], s: EARTH[0] }, X, Y, h < 0.1); continue; }
+      if (pf > 0.24 || mossF(X + 2, Y + 3) > 0.3) {
+        if (h < 0.62) stamp(R, TUFT[1 + ((h * 5) | 0) % 2], { h: GRASS[4], m: GRASS[3], d: GRASS[1] }, X, Y, x & 1);
+        else if (mossF(X, Y) > 0.4 && h < 0.86) R(X, Y, 3, 2, LITTER[(h * 60 | 0) % 3]);
+        continue;
+      }
+      if (d > 0.56 && h < 0.7) stamp(R, TUFT[(h * 40 | 0) % 5], { h: GRASS[h < 0.06 ? 5 : h < 0.3 ? 4 : 3], m: GRASS[h < 0.3 ? 3 : 2 + n], d: GRASS[n] }, X, Y, x & 1);
+      else if (d < 0.3 && vn(X / 16, Y / 12, 44) > 0.6) stamp(R, CLOVER, { a: '#4E7A52', b: '#689468' }, X, Y, x & 1);
+      else if (sh > 0.2 && h < 0.34) { R(X, Y, 3, 2, LITTER[(h * 90 | 0) % 3]); R(X + 1, Y + 1, 2, 1, LITTER[0]); }
+      else if (h > 0.985) { stamp(R, PEBBLE[1], { l: STONE[4], m: STONE[3], d: STONE[2], s: GRASS[0] }, X, Y, false); }
+      else if (h > 0.955 && d > 0.4) for (i = 0; i < 3; i++) { var fx = X + ((hash(x, i, 45) * 9) | 0), fy = Y + ((hash(y, i, 46) * 7) | 0); R(fx, fy + 1, 1, 3, GRASS[3]); R(fx - 1, fy, 3, 1, '#A9A4C4'); R(fx, fy - 1, 1, 3, '#C4C0DA'); R(fx, fy, 1, 1, '#A8905A'); }
+    }
+    for (i = 0; i < c.water.length; i += 2) {
+      x = c.water[i]; y = c.water[i + 1]; h = hash(x, y, 82);
+      if (at(x, y - 1) !== 'w' && at(x, y - 1) !== 'L' && h < 0.42) stamp(R, REED, { h: GRASS[4], m: GRASS[3], d: GRASS[1], b: EARTH[3] }, x * T + 1 + ((h * 16) | 0), y * T - 4, h < 0.2);
+      else if (h > 0.86) { X = x * T + 3; Y = y * T + 8; R(X + 1, Y, 6, 1, '#4E7A5A'); R(X, Y + 1, 5, 2, '#3E664E'); R(X + 6, Y + 1, 2, 2, '#3E664E'); R(X + 1, Y + 3, 6, 1, WATER[0]); if (h > 0.95) { R(X + 3, Y - 1, 3, 2, '#B8A8C8'); R(X + 4, Y - 2, 1, 1, '#D8CCE0'); } }
+    }
+    for (y = 0; y < Ht; y++) for (x = 0; x < Wd; x++) if (at(x, y) === 'o') for (i = 0; i < 3; i++)
+      blit1(R, sprite('step' + i, 20, 12, 10, 8, function (R2) { mass(R2, SUNK[i], -5, EARTH, i + 3); }), x * T + 8 + [-3, 4, -2][i], y * T + 3 + i * 6);
+    /* 6. what the room's areas add to the ground: masonry, the ring, roots */
+    if (opts.extra) opts.extra(R, g, at);
+
+    /* 7. everything that stands, back to front. `front` keeps the parts that lean over open ground behind them, so
+       woodsfx can put them over the player. */
+    var list = [], busy = {}, es = room.entities || [], fc = mkCanvas(cvW(), cvH()), fg = fc.getContext && fc.getContext('2d');
+    function cvW() { return Wd * T; }
+    function cvH() { return Ht * T; }
+    for (i = 0; i < es.length; i++) if (es[i].t !== 'woodsfloor' && es[i].t !== 'woodsfx' && es[i].t !== 'trigger') busy[es[i].x + ',' + es[i].y] = 1;
+    function put(s, px, py, cut, off?) { list.push({ s: s, x: Math.round(px), y: Math.round(py), cut: cut, h: s.h - (off || 0) }); }
+    function clearAbove(tx, ty, w2, n2) { for (var b = 1; b <= n2; b++) for (var a = -w2; a <= w2; a++) if (busy[(tx + a) + ',' + (ty - b)]) return false; return true; }
+    function clearRow(tx, ty) { for (var a = -3; a < 4; a++) if (busy[(tx + a) + ',' + ty] || busy[(tx + a) + ',' + (ty + 1)]) return false; return true; }
+    function hueAt(tx, ty, h2) { return h2 < 0.012 ? 'rust' : h2 < 0.02 ? 'plum' : vn(tx / 6, ty / 5, 60) + h2 * 0.3 > 0.62 ? 'moss' : 'teal'; }
     for (y = 0; y < Ht; y++) for (x = 0; x < Wd; x++) {
-      if (!solid(x, y) || at(x, y) === 'w' || !open(x, y + 1)) continue;
-      R(x * T, (y + 1) * T, T, 5, '#000000');
-    }
-    g.globalAlpha = 1;
-    /* 6. the forest wall: black canopy, trunks where it meets open ground */
-    for (y = 0; y < Ht; y++) for (x = 0; x < Wd; x++) wallCell(R, g, room, x, y);
-    /* 7. undergrowth: layered fronds, top-down so lower rows overhang */
-    for (y = 0; y < Ht; y++) for (x = 0; x < Wd; x++) {
-      if (at(x, y) !== '~') continue;
-      X = x * T; Y = y * T;
-      R(X, Y, T, T, C.u0);
-      var pal = { d: C.u1, m: C.u2, h: C.u3 };
-      for (i = 0; i < 4; i++) {
-        var v = FROND[(hash(x, y, 130 + i) * 3) | 0];
-        stamp(R, v, pal, X - 2 + ((hash(x, y, 140 + i) * 10) | 0), Y - 2 + ((hash(x, y, 150 + i) * 12) | 0), hash(x, y, 160 + i) < 0.5);
+      var t = at(x, y);
+      if ('#~T'.indexOf(t) < 0 || skip(x, y)) continue;
+      h = hash(x, y, 61); X = x * T + 8; Y = y * T + T - 1;
+      var h2 = hash(x, y, 62), h3 = hash(x, y, 63), v = (h3 * 3) | 0, up = 0, front = !wood(x, y + 1) || skip(x, y + 1);
+      while (up < 5 && (y - up - 1 < 0 || (wood(x, y - up - 1) && !skip(x, y - up - 1)))) up++;
+      if (t === '~') {
+        if (!wood(x, y - 1) && !wood(x, y + 1) && (at(x - 1, y) === '~' || at(x + 1, y) === '~') && clearRow(x, y)) {   /* a lone row is an old fence the hedge has eaten */
+          put(railSprite(at(x + 1, y) !== '~' ? 2 : v & 1), x * T, Y - 3, 20);
+          if (h < 0.55) put(bushSprite(h2 < 0.3 ? 1 : 0, h2 < 0.6 ? 'teal' : 'moss', v), X + h3 * 8 - 4, Y, 20);
+          else put(fernSprite(0, v), X - 3, Y, 20);
+          continue;
+        }
+        var lo = up ? 0 : 1;   /* nothing tall at the north rim: open floor is right behind it */
+        if (h < 0.5) put(bushSprite(lo ? 0 : 1, h2 < 0.05 ? 'rust' : h2 < 0.6 ? 'teal' : 'moss', v), X + h3 * 6 - 3, Y - 1, front ? 20 : 0);
+        else if (h < 0.86 || lo) { put(fernSprite(lo ? 0 : 1, v), X - 4, Y - 3, front ? 20 : 0); put(fernSprite(0, v + 1), X + 5, Y, front ? 20 : 0); }
+        else if (h < 0.92) put(tree('c', 0, 'pine', v), X, Y, front ? 20 : 0);
+        else if (h < 0.96) put(WPROP.stump(), X, Y - 1, 20);
+        else put(WPROP.rock({ seed: v }), X, Y - 1, 20);
+        if (h2 > 0.45) put(bushSprite(0, h3 < 0.5 ? 'moss' : 'teal', v), X + (h3 < 0.5 ? -6 : 6), Y + 1 - (front ? 0 : 5), front ? 20 : 0);
+        continue;
       }
-      if (open(x, y - 1)) {           /* moonlit top edge, fronds poking up */
-        for (i = 0; i < 16; i += 3) R(X + i, Y - 1 - ((hash(x * 16 + i, y, 170) * 3) | 0), 2, 2, C.u3);
-        R(X + ((hash(x, y, 171) * 10) | 0), Y, 5, 1, C.uHi);
+      var room2 = up * T + T + (up || t === 'T' ? 8 : 6), free = (t === 'T' || front) && up === 0 && !skip(x, y - 1);
+      if (up === 5 || y < 4) room2 = Math.min(room2, y * T + T + (y ? 6 : 14));
+      if (free) room2 = clearAbove(x, y, 1, 3) ? 56 : clearAbove(x, y, 1, 1) ? 30 : 20;
+      var kind = vn(x / 5, y / 4, 64) + h2 * 0.35 > 0.76 ? 'c' : 'b', z = h < 0.16 ? 0 : h < 0.5 ? 1 : h < 0.86 ? 2 : 3;
+      if (t === 'T' && at(x - 1, y) === 'T') z = Math.min(z, 1); else if (t === 'T') z = 3;
+      else if (!front && h3 < 0.14) continue;
+      if (!wood(x - 1, y) || !wood(x + 1, y)) z = Math.min(z, free ? 2 : 1);
+      while (z >= 0 && treeH(kind, z) > room2) z--;
+      var jx = (h2 * 11 | 0) - 5;
+      if (!wood(x - 1, y)) jx = Math.max(1, jx);
+      if (!wood(x + 1, y)) jx = Math.min(-1, jx);
+      if (z < 0) put(bushSprite(1, h2 < 0.55 ? 'teal' : 'moss', v), X + jx, Y, front ? 20 : 0);
+      else put(tree(kind, z, kind === 'c' ? (h2 < 0.75 ? 'pine' : 'teal') : hueAt(x, y, h2), v), X + jx, Y - (at(x, y + 1) !== '#' ? 0 : (h3 * 7) | 0), front ? 20 : 0, at(x, y + 1) !== '#' || skip(x, y + 1) ? 0 : kind === 'c' ? 9 : BROAD[z][2] + 4);
+      if (t === '#' && !front && (!wood(x - 1, y) || !wood(x + 1, y)) && h3 < 0.85) put(h3 < 0.5 ? bushSprite(0, h2 < 0.5 ? 'teal' : 'moss', v) : fernSprite(0, v), X + (wood(x - 1, y) ? 10 : -10) * (0.5 + h2 * 0.5), Y - 2, 0);
+      if (t === 'T') put(h3 < 0.5 ? bushSprite(0, 'moss', v) : fernSprite(1, v), X + (h2 < 0.5 ? -7 : 6), Y + 1, 20);
+      else if (front && h3 > 0.45) { if (h3 < 0.7) put(fernSprite(0, v), X - jx, Y + 1, 20); else if (h3 < 0.86) put(bushSprite(0, 'moss', v), X - jx, Y + 1, 20); }
+    }
+    list.sort(function (p, q) { return p.y - q.y; });
+    for (i = 0; i < list.length; i++) {
+      var o = list[i], s = o.s, ox = o.x - s.ax, oy = o.y - s.ay, keep = s.ay - o.cut;
+      g.drawImage(s.cv, 0, 0, s.w, o.h, ox, oy, s.w, o.h);
+      if (fg && fg.drawImage && keep > 0) fg.drawImage(s.cv, 0, 0, s.w, Math.min(s.h, keep), ox, oy, s.w, Math.min(s.h, keep));
+    }
+    c.front = fc;
+  }
+
+  /* one tile of log bridge */
+  function bridge(R, tx, ty, ew, start, end) {
+    var X = tx * T, Y = ty * T, k, i;
+    function r(a, b, w, h, c) { if (ew) R(X + a, Y + b, w, h, c); else R(X + b, Y + a, h, w, c); }
+    for (k = 0; k < 2; k++) {
+      var o = k * 8, a0 = start ? -3 - k : 0, a1 = T + (end ? 4 - k * 2 : 0);
+      r(a0, o, a1 - a0, 8, BARK[3]); r(a0, o, a1 - a0, 1, BARK[5]); r(a0, o + 1, a1 - a0, 2, BARK[4]);
+      r(a0, o + 5, a1 - a0, 2, BARK[2]); r(a0, o + 7, a1 - a0, 1, BARK[0]);
+      for (i = 0; i < 3; i++) r(((hash(tx + k, ty, 190 + i) * 11) | 0), o + 2 + i, 4, 1, BARK[i === 1 ? 2 : 3 - (i >> 1)]);
+      if (start) { r(a0, o + 1, 3, 6, EARTH[4]); r(a0, o + 2, 2, 4, EARTH[3]); r(a0, o + 3, 1, 2, EARTH[1]); }
+      if (end) { r(a1 - 3, o + 1, 3, 6, EARTH[4]); r(a1 - 2, o + 2, 2, 4, EARTH[3]); r(a1 - 1, o + 3, 1, 2, EARTH[1]); }
+    }
+    if (hash(tx, ty, 196) < 0.7) { i = (hash(tx, ty, 197) * 8) | 0; r(i, 1, 5, 2, '#4A6C44'); r(i + 1, 1, 3, 1, '#6A8E58'); r(i + 2, 3, 2, 1, '#3A5638'); }
+  }
+
+  /* ── what the areas add ──────────────────────────────────────────── */
+  /* coursed stone, every block with its own edge */
+  function masonry(R, x0, y0, w, h, bw, bh, ramp, seed) {
+    R(x0, y0, w, h, ramp[0]);
+    for (var y = y0, r = 0; y < y0 + h; y += bh, r++) for (var x = x0 - ((r & 1) * bw >> 1) - ((hash(r, seed, 1) * 3) | 0), k = 0; x < x0 + w; k++) {
+      var b = bw - 2 + ((hash(k, r, seed) * 5) | 0), a0 = Math.max(x, x0), a1 = Math.min(x + b - 1, x0 + w), hh = Math.min(bh - 1, y0 + h - y), t = hash(k, r, seed + 1);
+      if (a1 > a0 && hh > 1) {
+        var m = t < 0.2 ? 1 : t > 0.86 ? 3 : 2;
+        R(a0, y, a1 - a0, hh, ramp[m]); R(a0, y, a1 - a0, 1, ramp[m + 1]); R(a0, y, 1, hh, ramp[m + 1]);
+        R(a0 + 1, y + hh - 1, a1 - a0 - 1, 1, ramp[m - 1]);
+        if (t > 0.45 && t < 0.52) { R(a0 + 2, y + 1, 1, 2, ramp[0]); R(a0 + 3, y + 3, 1, 2, ramp[0]); }
       }
-      if (open(x, y + 1)) {           /* the front: hanging fronds over the floor */
-        R(X, Y + 11, T, 5, C.u1);
-        for (i = 0; i < 16; i += 2) R(X + i, Y + T, 1, 1 + ((hash(x * 16 + i, y, 180) * 4) | 0), C.u1);
-        R(X + 2, Y + 11, 3, 1, C.u3); R(X + 9, Y + 12, 4, 1, C.u3);
-      }
-      if (hash(x, y, 190) < 0.16) { var bx2 = X + 3 + ((hash(x, y, 191) * 9) | 0), by2 = Y + 4 + ((hash(x, y, 192) * 6) | 0); R(bx2, by2, 1, 1, C.berry); R(bx2 + 2, by2 + 1, 1, 1, C.berry); }
-      if (hash(x, y, 193) > 0.9) { var wx = X + 4 + ((hash(x, y, 194) * 8) | 0); R(wx, Y + 6, 1, 1, '#D8E0F0'); R(wx + 1, Y + 5, 1, 1, '#D8E0F0'); }
-    }
-    /* 8. the room's own extras (moon pools, the castle wall at the fork) */
-    if (opts.extra) opts.extra(R, g, room, c, at);
-  }
-  function wallCell(R, g, room, x, y) {
-    var rows = room.grid, Wd = room.w, Ht = room.h, X, Y, i;
-    function at(xx, yy) { return xx < 0 || yy < 0 || yy >= Ht || xx >= rows[yy].length ? '#' : rows[yy].charAt(xx); }
-    function solid(xx, yy) { return WOOD_SOLID.indexOf(at(xx, yy)) >= 0; }
-    function open(xx, yy) { return !solid(xx, yy); }
-    if (at(x, y) !== '#') return;
-    X = x * T; Y = y * T;
-    R(X, Y, T, T, C.f0);
-    var faceDown = !solid(x, y + 1) || at(x, y + 1) === '~';
-    if (faceDown && open(x, y + 1)) {
-      var tx = X + 2 + ((hash(x, y, 90) * 6) | 0), tw = 4 + ((hash(x, y, 91) * 3) | 0);
-      R(tx, Y + 4, tw, 12, C.bark); R(tx, Y + 4, 1, 12, C.barkHi); R(tx + tw - 1, Y + 4, 1, 12, C.f1);
-      R(tx - 2, Y + T - 1, 2, 2, C.bark); R(tx + tw, Y + T - 1, 3, 2, C.bark);
-      if (hash(x, y, 92) < 0.6) { var t2 = X + 11 + ((hash(x, y, 93) * 3) | 0); R(t2, Y + 7, 3, 9, C.bark2); R(t2, Y + T - 1, 4, 1, C.bark2); }
-      R(X, Y + T - 1, T, 1, C.f1);
-    }
-    for (i = 0; i < 3; i++) {
-      var cx = X + ((hash(x, y, 100 + i) * 16) | 0), cy = Y + ((hash(x, y, 110 + i) * (faceDown ? 6 : 14)) | 0);
-      blob(R, cx, cy, 5 + i, 3 + i, i === 2 ? C.f2 : C.f1);
-    }
-    if (open(x, y + 1) && hash(x, y, 120) < 0.7) R(X + ((hash(x, y, 121) * 8) | 0), Y + 1, 5, 1, C.fRim);
-  }
-  A.woodsCanopy = function (level) {
-    var cv = mkCanvas(64, 64), g = cv.getContext && cv.getContext('2d');
-    if (!g) return cv;
-    var rows = ['####', '####', '####', '####'], room = { grid: rows, w: 4, h: 4 };
-    var R: any = function (x, y, w, h, col) { g.fillStyle = NEU.engineLook.shade(col, level); g.fillRect(x, y, w, h); };
-    for (var y = 0; y < 4; y++) for (var x = 0; x < 4; x++) wallCell(R, g, room, x, y);
-    return cv;
-  };
-
-  /* moonlight pool on the ground: stepped, three bands */
-  function moonPool(R, g, cx, cy, rx, ry) {
-    var bands = [[1, 0.10], [0.72, 0.10], [0.44, 0.12]];
-    for (var i = 0; i < bands.length; i++) {
-      g.globalAlpha = bands[i][1];
-      blob(R, cx, cy, Math.round(rx * bands[i][0]), Math.round(ry * bands[i][0]), '#BFD3FF');
-    }
-    g.globalAlpha = 1;
-  }
-
-  /* The castle's front, across the top rows of the gate area: ashlar,
-     crenels, two drum towers on the gatehouse, arrow slits lit from
-     inside, ivy where the woods have started to climb it. h is in px. */
-  function castleWall(R, g, x0, x1, gateX, h) {
-    var X0 = x0 * T, X1 = (x1 + 1) * T, i, y, k;
-    R(X0, 0, X1 - X0, h, '#1A1626');
-    for (y = 6; y < h - 2; y += 6) {
-      R(X0, y, X1 - X0, 1, '#110E1A');
-      for (i = X0 + ((y / 6) & 1 ? 0 : 5); i < X1; i += 10) R(i, y - 5, 1, 5, '#110E1A');
-    }
-    R(X0, 0, X1 - X0, 2, '#2E2840');
-    for (i = X0; i < X1; i += 8) R(i, 2, 4, 3, '#2E2840');
-    R(X0, h - 2, X1 - X0, 2, '#0C0A12');
-    /* slits, one in three lit */
-    for (i = X0 + 12, k = 0; i < X1 - 8; i += 28, k++) {
-      R(i, 14, 2, 7, '#08060C');
-      if (k % 3 === 1) { R(i, 15, 2, 5, '#E4A050'); R(i, 15, 1, 1, '#FFE0A0'); }
-    }
-    for (i = X0 + 3; i < X1; i += 13) {
-      var len = 10 + ((hash(i, 1, 7) * (h - 12)) | 0);
-      for (y = 4; y < len; y += 2) R(i + ((hash(i, y, 8) * 3) | 0) - 1, y, 2, 2, y & 2 ? '#1E3432' : '#264440');
-    }
-    if (gateX === undefined) return;
-    var gx = gateX * T;
-    /* two drum towers either side of the gate, a shade lighter so they stand forward */
-    for (k = -1; k <= 1; k += 2) {
-      var tx = k < 0 ? gx - 30 : gx + T + 6, tw = 24;
-      R(tx, 0, tw, h, '#221C30'); R(tx, 0, 2, h, '#2E2840'); R(tx + tw - 2, 0, 2, h, '#120E18');
-      for (y = 7; y < h; y += 7) R(tx, y, tw, 1, '#161220');
-      for (i = 0; i < tw; i += 6) R(tx + i, 0, 4, 3, '#3E3654');
-      R(tx + 10, 16, 4, 9, '#08060C'); R(tx + 11, 18, 2, 6, '#FFB347'); R(tx + 11, 18, 1, 1, '#FFE7A0');
-    }
-    /* the gate: a deep arch, warm light inside, the portcullis raised */
-    R(gx - 6, 6, T + 12, h - 6, '#0A0810');
-    R(gx - 4, 10, T + 8, h - 10, '#2A160C'); R(gx - 1, 16, T + 2, h - 16, '#5A2E14'); R(gx + 3, 24, T - 6, h - 24, '#A0581E');
-    R(gx - 6, 6, T + 12, 2, '#3E3654'); R(gx - 7, 6, 2, h - 6, '#2E2840'); R(gx + T + 5, 6, 2, h - 6, '#2E2840');
-    for (i = gx - 3; i < gx + T + 4; i += 4) R(i, 8, 1, 5, '#141018');
-    R(gx - 4, 12, T + 8, 1, '#141018');
-  }
-
-  /* the whole castle from the forest (the ridge, and the fork's north
-     wall): curtain wall with lit windows, two towers, the gatehouse.
-     Painted over the north rows of the northmost forest rooms, so the
-     castle is viewable from the woods — you see where the lit path
-     goes before you walk it. */
-  function castleVista(R, g, x0, x1, gateX) {
-    var X0 = x0 * T, X1 = (x1 + 1) * T, W = X1 - X0, i, tx, tw;
-    /* curtain wall */
-    R(X0, 16, W, 38, '#1A1626');
-    for (i = 18; i < 54; i += 7) {
-      R(X0, i, W, 1, '#110E1A');
-      for (var vx = X0 + ((i / 7) & 1 ? 6 : 0); vx < X1; vx += 13) R(vx, i - 6, 1, 6, '#110E1A');
-    }
-    R(X0, 16, W, 2, '#2E2840');
-    for (i = X0 + 2; i < X1; i += 9) R(i, 12, 5, 4, '#2E2840');       /* crenels */
-    R(X0, 52, W, 2, '#0C0A12');
-    /* lit windows along the wall */
-    for (i = X0 + 12; i < X1 - 8; i += 23) {
-      if (hash(i, 3, 7) < 0.3) continue;
-      var wy = 26 + ((hash(i, 5, 7) * 14) | 0);
-      R(i, wy, 3, 5, hash(i, 6, 7) < 0.5 ? '#FFC873' : '#E8A83A');
-      R(i + 1, wy + 2, 1, 2, '#FFE8B0');
-    }
-    /* towers */
-    var towers = [X0 + Math.round(W * 0.08), X0 + Math.round(W * 0.8)];
-    for (var ti = 0; ti < 2; ti++) {
-      tx = towers[ti]; tw = 34;
-      R(tx, 8, tw, 46, '#1E1830');
-      R(tx, 8, 2, 46, '#2E2840'); R(tx + tw - 2, 8, 2, 46, '#0C0A12');
-      for (i = 10; i < 54; i += 9) R(tx, i, tw, 1, '#110E1A');
-      R(tx - 2, 2, tw + 4, 6, '#120E1E');                              /* cap */
-      R(tx + 4, 0, tw - 8, 2, '#120E1E');
-      for (i = tx + 3; i < tx + tw - 3; i += 8) R(i, 0, 4, 3, '#1E1830'); /* crown */
-      R(tx + 15, 14, 3, 6, '#FFC873'); R(tx + 16, 16, 1, 3, '#FFE8B0');  /* lit slit windows */
-      R(tx + 15, 30, 3, 6, hash(tx, 9, 7) < 0.5 ? '#E8A83A' : '#0A0810');
-      R(tx + 15, 44, 3, 5, '#0A0810');
-    }
-    /* gatehouse at the swept path */
-    if (gateX !== undefined) {
-      var gx = gateX * T;
-      R(gx - 8, 10, T + 16, 44, '#120E18');
-      R(gx - 8, 10, T + 16, 2, '#3E3654');
-      R(gx - 9, 10, 2, 44, '#2E2840'); R(gx + T + 7, 10, 2, 44, '#2E2840');
-      for (i = 0; i < 4; i++) R(gx - 6 + i * 8, 6, 5, 4, '#2E2840');
-      R(gx + 2, 26, T - 4, 28, '#07050C');                             /* the dark gate */
-      R(gx + 2, 26, T - 4, 2, '#3E3654');
-      R(gx - 3, 30, 2, 4, '#FFC873'); R(gx + T + 1, 30, 2, 4, '#FFC873'); /* gate lanterns */
-    }
-    /* ivy + a pale moon, top corner */
-    for (i = X0 + 5; i < X1; i += 17) {
-      var len = 20 + ((hash(i, 1, 11) * 22) | 0);
-      for (var y = 18; y < len; y += 2) R(i + ((hash(i, y, 12) * 3) | 0) - 1, y, 2, 2, y & 2 ? '#1E3432' : '#264440');
-    }
-    var mx = X1 - 22, my = 5;
-    R(mx - 2, my, 12, 1, '#D8E0F0'); R(mx - 4, my + 1, 16, 1, '#D8E0F0');
-    R(mx - 6, my + 2, 20, 4, '#C8D4EE'); R(mx - 4, my + 6, 16, 1, '#D8E0F0');
-    R(mx - 2, my + 7, 12, 1, '#B8C4DE');
-  }
-
-  /* the back door's wall (f_backwall): brick to the ground, a pillar
-     with a capital and a base left of the door, a lit lantern right
-     of it, blue shrooms at its foot — the wall from the doorway
-     photograph, so the back way in reads as a place before it is a
-     door. The exit itself is the engine's door at the same cell. */
-  function backDoorWall(R, g, x0, x1, doorTile) {
-    var X0 = x0 * T, X1 = (x1 + 1) * T, i, dx = doorTile * T;
-    R(X0, 0, X1 - X0, 54, '#171226');
-    for (var y = 8; y < 54; y += 8) {
-      R(X0, y, X1 - X0, 1, '#0B0912');
-      var off = ((y / 8) & 1) ? 7 : 0;
-      for (i = X0 + off; i < X1; i += 14) R(i, y - 7, 1, 7, '#0B0912');
-    }
-    for (i = X0; i < X1; i += 5) for (var yy = 2; yy < 54; yy += 11)
-      if (hash(i, yy, 21) < 0.25) R(i, yy, 3, 1, '#241E33');
-    R(X0, 0, X1 - X0, 2, '#2E2840'); R(X0, 52, X1 - X0, 2, '#0C0A12');
-    /* the pillar, left of the door */
-    var px = dx - 2 * T + 4, pw = 20;
-    R(px, 0, pw, 54, '#2A2238');
-    R(px, 0, 2, 54, '#3E3654'); R(px + pw - 2, 0, 2, 54, '#0C0A12');
-    R(px + 6, 0, 1, 54, '#1C1826'); R(px + 12, 0, 1, 54, '#1C1826');
-    R(px - 3, 12, pw + 6, 5, '#3E3654'); R(px - 3, 12, pw + 6, 1, '#241D2E'); /* capital */
-    R(px - 3, 44, pw + 6, 6, '#3E3654'); R(px - 3, 44, pw + 6, 1, '#241D2E'); /* base */
-    /* the door opening, warm light leaking at its right edge */
-    R(dx, 0, T, 38, '#07050C');
-    R(dx, 0, 2, 38, '#4A3255'); R(dx + T - 2, 0, 2, 38, '#4A3255'); R(dx, 0, T, 2, '#4A3255');
-    R(dx + T - 5, 6, 3, 26, '#E8A83A');
-    /* the lantern, right of the door */
-    var lx = dx + T + 8;
-    R(lx - 1, 8, 12, 15, '#2E2840');
-    R(lx + 1, 10, 8, 11, '#FFC873'); R(lx + 3, 12, 4, 7, '#FFE8B0');
-    R(lx - 2, 6, 14, 2, '#3E3654'); R(lx - 1, 23, 12, 2, '#3E3654');
-    g.globalAlpha = 0.16; blob(R, lx + 5, 15, 16, 12, '#E8A83A'); g.globalAlpha = 1;
-    /* blue shrooms at the foot of the wall */
-    var spots = [dx - 44, dx - 30, dx + T + 18];
-    for (var si = 0; si < spots.length; si++) {
-      var sx = spots[si];
-      R(sx, 48, 2, 4, '#A8C8D0');
-      R(sx - 3, 45, 8, 2, '#4ABED8'); R(sx - 2, 44, 6, 1, '#8AE8F8');
-      R(sx - 1, 47, 4, 1, '#2A8EB0');
+      x += b;
     }
   }
-
-  /* far off through a gap in the canopy: the castle on its hill under
-     the moon, small and dark, one window lit. Painted over the wall
-     band so the trees frame it. x0..x1, y0..y1 in tiles. */
-  function vista(R, g, x0, y0, x1, y1) {
-    var X0 = x0 * T, Y0 = y0 * T, Wd = (x1 - x0 + 1) * T, Ht = (y1 - y0 + 1) * T, i;
-    var cx = X0 + (Wd >> 1);
-    blob(R, cx, Y0 + (Ht >> 1) + 2, (Wd >> 1) - 2, (Ht >> 1) - 1, '#121E3C');
-    blob(R, cx, Y0 + (Ht >> 1) + 4, (Wd >> 1) - 8, (Ht >> 1) - 6, '#1C2C54');
-    R(cx + 14, Y0 + 8, 3, 3, '#D8E4F0'); R(cx + 15, Y0 + 7, 1, 1, '#D8E4F0');
-    for (i = 0; i < 5; i++) R(X0 + 8 + ((hash(i, 1, 501) * (Wd - 16)) | 0), Y0 + 4 + ((hash(i, 2, 502) * 10) | 0), 1, 1, '#8A9AC0');
-    /* the hill and the keep */
-    var by = Y0 + Ht - 10;
-    blob(R, cx, by + 6, 30, 9, '#0A0E18');
-    R(cx - 16, by - 8, 32, 10, '#1A1626'); R(cx - 4, by - 20, 8, 14, '#1A1626'); R(cx - 14, by - 14, 5, 8, '#1A1626'); R(cx + 9, by - 13, 5, 7, '#1A1626');
-    for (i = -16; i < 16; i += 4) R(cx + i, by - 10, 2, 2, '#1A1626');
-    R(cx - 3, by - 22, 2, 2, '#1A1626'); R(cx + 1, by - 22, 2, 2, '#1A1626');
-    R(cx - 1, by - 15, 2, 3, '#FFB347'); R(cx - 1, by - 15, 1, 1, '#FFE7A0');
-    R(cx - 16, by - 8, 32, 1, '#2E2840');
-    /* the canopy closes round the gap in ragged clumps, so it is a hole in the trees, not a picture */
-    var rx = (Wd >> 1) - 2, ry = (Ht >> 1) - 1, cy = Y0 + (Ht >> 1) + 2;
-    for (i = 0; i < 22; i++) {
-      var a = i / 22 * Math.PI * 2, r = 4 + ((hash(i, 3, 503) * 5) | 0);
-      blob(R, Math.round(cx + Math.cos(a) * rx), Math.round(cy + Math.sin(a) * ry), r + 2, r, i & 1 ? C.f1 : C.f0);
-      if (hash(i, 4, 504) < 0.4) R(Math.round(cx + Math.cos(a) * (rx - r)), Math.round(cy + Math.sin(a) * (ry - r)), 2, 1, C.fRim);
-    }
+  function crenels(R, x0, w, y, ramp) {
+    for (var i = x0; i < x0 + w; i += 11) { var cw = Math.min(7, x0 + w - i); R(i, y, cw, 6, ramp[3]); R(i, y, cw, 1, ramp[5]); R(i, y, 1, 6, ramp[4]); R(i + cw - 1, y + 1, 1, 5, ramp[1]); }
+    R(x0, y + 6, w, 2, ramp[4]); R(x0, y + 8, w, 1, ramp[0]);
   }
-
-  /* stepping stones on a lit cell that has water either side: the ford */
-  function ford(R, at, x, y) {
-    var X = x * T, Y = y * T;
-    R(X, Y, T, T, C.w0); R(X, Y + 6, T, 2, C.w1);
-    R(X + 2, Y + 2, 12, 10, C.bank); R(X + 3, Y + 2, 10, 8, C.pStone); R(X + 3, Y + 2, 6, 1, '#D0BCA0'); R(X + 3, Y + 9, 10, 1, C.p2);
+  /* a lancet window; lit ones shine by themselves */
+  function lancet(R, x, y, on, ramp) {
+    R(x - 1, y + 1, 7, 11, ramp[4]); R(x, y, 5, 1, ramp[4]); R(x, y + 1, 5, 10, ramp[0]); R(x - 2, y + 12, 9, 1, ramp[5]);
+    if (!on) { R(x + 2, y + 2, 1, 8, ramp[1]); return; }
+    R(x + 1, y + 2, 3, 8, '#F0A038'); R(x + 1, y + 5, 3, 3, '#FFC458'); R(x + 2, y + 1, 1, 10, '#6A3A1C'); R(x + 1, y + 5, 3, 1, '#6A3A1C');
   }
-
-  /* the painters, by room id; a_woods dresses each of its areas */
+  function ivy(R, x, y, h, seed) {
+    var cl = [];
+    for (var i = 0; i * 5 < h; i++) cl.unshift([x + (hash(i, seed, 2) - 0.5) * 6, y + i * 5, 5.5 - i * 5 / h * 2.5]);
+    foliage(R, cl, LEAF.moss, seed, 0.4);
+  }
+  /* the castle's north wall over the fork and the ridge: a plinth one tile high (the part the light engine calls a
+     wall face), the curtain, two towers and the gatehouse the engine's own door stands in */
+  function castleWall(R, x0, x1, gate, towers) {
+    var X0 = x0 * T, W0 = (x1 - x0 + 1) * T, i, k;
+    masonry(R, X0, 9, W0, 23, 13, 7, ASHLAR, 11 + x0);
+    crenels(R, X0, W0, 0, ASHLAR);
+    for (i = X0 + 14, k = 0; i < X0 + W0 - 8; i += 31, k++) lancet(R, i, 13, hash(k, x0, 9) < 0.55, ASHLAR);
+    masonry(R, X0, 32, W0, 16, 18, 8, ASHLAR, 31 + x0);
+    R(X0, 31, W0, 1, ASHLAR[5]); R(X0, 32, W0, 1, ASHLAR[4]); R(X0, 47, W0, 1, ASHLAR[0]);
+    towers.concat([gate * T - 30, gate * T + T + 6]).forEach(function (tx, n) {
+      masonry(R, tx, 8, 24, 40, 9, 8, ASHLAR, 51 + n);
+      R(tx - 1, 0, 26, 7, ASHLAR[3]); R(tx - 1, 0, 26, 1, ASHLAR[5]); R(tx - 1, 7, 26, 2, ASHLAR[0]);
+      R(tx, 9, 2, 39, ASHLAR[4]); R(tx + 2, 9, 1, 39, ASHLAR[3]); R(tx + 20, 9, 4, 39, ASHLAR[1]); R(tx + 23, 9, 1, 39, ASHLAR[0]);
+      R(tx - 2, 41, 28, 7, ASHLAR[2]); R(tx - 2, 41, 28, 1, ASHLAR[5]); R(tx + 19, 42, 7, 6, ASHLAR[1]);
+      lancet(R, tx + 9, 16, n !== 1, ASHLAR);
+    });
+    var gx = gate * T;
+    R(gx - 6, 2, T + 12, 46, ASHLAR[2]); R(gx - 6, 2, T + 12, 2, ASHLAR[5]);
+    for (i = 6; i < 46; i += 7) { R(gx - 6, i, 5, 6, ASHLAR[3 + ((i / 7) & 1)]); R(gx + T + 1, i, 5, 6, ASHLAR[2 + ((i / 7) & 1)]); }
+    R(gx - 1, 10, T + 2, 38, '#120D18');
+    for (i = X0 + 8, k = 0; i < X0 + W0; i += 27, k++) if (hash(k, x0, 71) < 0.62 && Math.abs(i - gx - 8) > 40) ivy(R, i, 6, 14 + hash(k, x0, 72) * 26, k + x0);
+  }
+  var SIGN = [['sss', 's..', 's.s', 's.s'], ['s.s', '.s.', '.s.', 'sss'], ['.s..', 's.s.', '.s.s', '..s.']];   /* cut in the ring stones, worn */
   var DRESS: any = {
-    a1_clearing: function (R, g, ax, ay) {
-      moonPool(R, g, (ax + 10) * T + 8, (ay + 7) * T + 4, 54, 36);
-      /* a ring of pale stones round the clearing's heart */
-      for (var i = 0; i < 14; i++) {
-        var a = i / 14 * Math.PI * 2, sx = Math.round((ax + 10) * T + 8 + Math.cos(a) * 46), sy = Math.round((ay + 7) * T + 6 + Math.sin(a) * 30);
-        if (Math.abs(Math.sin(a)) < 0.25 && Math.cos(a) > 0) continue;   /* the gap the path leaves by */
-        R(sx - 2, sy - 1, 4, 3, '#0E1216'); R(sx - 2, sy - 2, 4, 2, '#6A7280'); R(sx - 1, sy - 2, 2, 1, '#9AA2B0');
+    /* the clearing: a ring of kerb stones laid flush with the turf, some lost, toadstools in the gaps */
+    a1_clearing: function (R, g, ax, ay, room, at) {
+      var cx = (ax + 10) * T + 8, cy = (ay + 7) * T + 6, RX = 64, RY = 42, N = 26, i, a, x, y;
+      function grass(px, py) { return at(px >> 4, py >> 4) === '.' && at(px >> 4, (py + 5) >> 4) === '.' && at(px >> 4, (py - 5) >> 4) === '.'; }
+      function slab(px, py) {   /* which stone a px belongs to, -1 for turf */
+        var dx = (px + 0.5 - cx) / RX, dy = (py + 0.5 - cy) / RY, an = (Math.atan2(dy, dx) / Math.PI / 2 + 1) % 1 * N, n = an | 0, f = an - n, q = Math.sqrt(dx * dx + dy * dy);
+        if (hash(n, 1, 203) < 0.2 || f < 0.05 + hash(n, 2, 203) * 0.1 || f > 0.99 - hash(n, 3, 203) * 0.1) return -1;
+        var mid = 1 + (hash(n, 4, 203) - 0.5) * 0.05, half = 0.085 + hash(n, 5, 203) * 0.035 - (f < 0.16 || f > 0.86 ? 0.03 : 0);
+        return Math.abs(q - mid) < half ? n : -1;
       }
-      /* the glimpse: a gap in the canopy to the north-east, the castle in it */
-      vista(R, g, ax + 17, ay, ax + 22, ay + 2);
-    },
-    a2_path: function (R, g, ax, ay, room, at) {
-      /* the mushroom's patch of moonlight, seen across the water */
-      moonPool(R, g, (ax + 8) * T + 8, (ay + 8) * T + 8, 30, 14);
-      moonPool(R, g, (ax + 16) * T, (ay + 6) * T + 8, 40, 12);
-      for (var y = ay; y < ay + 13; y++) for (var x = ax; x < ax + 28; x++) {
-        if (at(x, y) === ',' && at(x - 1, y) === 'w' && at(x + 1, y) === 'w') ford(R, at, x, y);
+      for (y = cy - RY - 8; y < cy + RY + 9; y++) for (x = cx - RX - 9; x < cx + RX + 10; x++) {
+        if (!grass(x, y)) continue;
+        var n = slab(x, y);
+        if (n < 0) { if (slab(x, y - 1) >= 0 || slab(x - 1, y) >= 0 || slab(x, y - 2) >= 0) R(x, y, 1, 1, GRASS[0]); continue; }
+        var lit = slab(x, y - 1) !== n || slab(x - 1, y) !== n, dark = slab(x, y + 1) !== n || slab(x + 1, y) !== n, tone = 2 + (hash(n, 6, 203) * 2 | 0);
+        R(x, y, 1, 1, vn(x / 5, y / 4, 204) > 0.74 ? (lit ? '#6E9058' : '#48683F') : STONE[lit ? tone + 2 : dark ? tone - 1 : tone]);
+      }
+      for (i = 0; i < N; i++) {
+        a = (i + 0.5) / N * Math.PI * 2; x = Math.round(cx + Math.cos(a) * RX); y = Math.round(cy + Math.sin(a) * RY);
+        if (!grass(x, y)) continue;
+        if (hash(i, 1, 203) < 0.2) { stamp(R, TUFT[4], { h: '#6E9A64', m: '#3E6848', d: GRASS[0] }, x - 4, y - 3, i & 1); cap(R, x + 3, y + 1, true); cap(R, x - 3, y + 3, false); }
+        else if (i % 4 === 1) { stamp(R, SIGN[(i >> 2) % 3], { s: STONE[0] }, x - 2, y - 2, false); }
+        if (hash(i, 7, 203) < 0.6) stamp(R, TUFT[(hash(i, 8, 203) * 4) | 0], { h: GRASS[5], m: GRASS[3], d: GRASS[0] }, Math.round(cx + Math.cos(a + 0.12) * (RX + 5)) - 3, Math.round(cy + Math.sin(a + 0.12) * (RY + 5)) - 3, i & 1);
       }
     },
-    /* inside the tree: the walls are root, the light comes down the trunk */
+    /* inside the tree: heartwood walls, a floor of rot and roots */
     a1_hollow: function (R, g, ax, ay, room, at, ar) {
       var x, y, i;
       for (y = ar.y0; y <= ar.y1; y++) for (x = ar.x0; x <= ar.x1; x++) {
-        var ch = at(x, y);
-        if (ch !== '#' && ch !== '|') continue;
-        var X = x * T, Y = y * T;
-        R(X, Y, T, T, ch === '|' ? '#1A1214' : '#120C0E');
-        /* heartwood grain runs up the trunk */
-        for (i = 0; i < 3; i++) {
-          var rx = X + 1 + i * 5 + ((hash(x, y, 520 + i) * 2) | 0);
-          R(rx, Y, 2, T, i & 1 ? C.bark : C.bark2); R(rx, Y + ((hash(x, y, 530 + i) * 12) | 0), 1, 3, C.barkHi);
+        var ch = at(x, y), X = x * T, Y = y * T, below = at(x, y + 1), face = below !== '#' && below !== '|' && y < ar.y1;
+        if (ch === '.') {
+          R(X, Y, T, T, EARTH[1]);
+          for (i = 0; i < 4; i++) { var fx = X + ((hash(x, y, 540 + i) * 11) | 0), fy = Y + i * 4; R(fx, fy, 5, 2, EARTH[i & 1 ? 2 : 0]); if (i === 2) R(fx + 1, fy, 3, 1, EARTH[3]); }
+        } else if (ch === '#' || ch === '|') {
+          R(X, Y, T, T, face ? BARK[2] : BARK[1]);
+          for (i = 0; i < 4; i++) {
+            var gx = X + i * 4 + ((hash(x, y, 520 + i) * 2) | 0), cut = (hash(x, y, 530 + i) * 11) | 0;
+            R(gx, Y, 1, T, face ? BARK[4] : BARK[2]); R(gx + 1, Y, 1, T, face ? BARK[3] : BARK[2]); R(gx + 3, Y, 1, T, BARK[0]);
+            R(gx, Y + cut, 2, 3, face ? BARK[5] : BARK[3]);
+          }
+          if (face) { R(X, Y, T, 1, BARK[5]); R(X, Y + T - 3, T, 3, BARK[1]); for (i = 0; i < 3; i++) R(X + 1 + i * 5, Y + T - 3, 3, 4, BARK[3 - (i & 1)]); }
         }
-        if (y < ar.y1 && at(x, y + 1) !== '#' && at(x, y + 1) !== '|') R(X, Y + T - 2, T, 2, '#08060A');
       }
-      moonPool(R, g, (ax + 5) * T, (ay + 4) * T, 52, 34);
     },
-    wex_moonwell: function (R, g, ax, ay) { moonPool(R, g, (ax + 7) * T + 8, (ay + 4) * T + 8, 34, 20); },
     /* the castle's east shoulder; its gatehouse is the arch into the ash court */
-    f_ridge: function (R, g, ax, ay) {
-      castleVista(R, g, ax, ax + 18, ax + 9);
-      moonPool(R, g, (ax + 9) * T + 8, (ay + 5) * T + 8, 44, 26);
+    f_ridge: function (R, g, ax) { castleWall(R, ax, ax + 18, ax + 9, [ax * T + 20, (ax + 16) * T]); },
+    /* the foot of the castle's east face: the wall itself is off the top of the map */
+    f_backwall: function (R, g, ax) {
+      masonry(R, ax * T, 0, 17 * T, 9, 15, 9, ASHLAR, 91); masonry(R, ax * T, 9, 17 * T, 7, 22, 7, ASHLAR, 95);
+      R(ax * T, 9, 17 * T, 1, ASHLAR[5]); R(ax * T, 15, 17 * T, 1, ASHLAR[0]);
+      for (var i = 0; i < 6; i++) ivy(R, ax * T + 14 + i * 34, 0, 9 + hash(i, 2, 97) * 10, 300 + i);
     },
-    f_backwall: function (R, g, ax) { backDoorWall(R, g, ax, ax + 16, ax + 15); },
-    a3_fork: function (R, g, ax, ay, room, at) {
-      var x1 = ax + 25, gate = ax + 12, s, x, y, i;
-      castleWall(R, g, ax, x1, gate, 3 * T);
-      moonPool(R, g, gate * T + 8, (ay + 5) * T + 8, 44, 26);
-      /* swept steps up to the gate, each one a little narrower */
-      for (s = 0; s < 3; s++) {
-        var sy = (ay + 3) * T + s * 8, w = 3 * T + 8 - s * 4;
-        R((gate - 1) * T - 4 + s * 2, sy, w, 3, '#8E7660'); R((gate - 1) * T - 4 + s * 2, sy + 3, w, 1, '#3A2E2A');
-      }
-      /* the unswept way east: fallen leaves over the moss */
-      for (x = gate; x <= x1; x++) for (y = ay + 8; y <= ay + 10; y++) {
-        if (at(x, y) !== 'm') continue;
-        for (i = 0; i < 6; i++) R(x * T + ((hash(x, y, 300 + i) * 14) | 0), y * T + ((hash(x, y, 310 + i) * 14) | 0), 2, 1, i & 1 ? C.leaf : '#6A4A2A');
+    a3_fork: function (R, g, ax, ay) {
+      var gate = ax + 12, s;
+      castleWall(R, ax, ax + 25, gate, [ax * T + 30, (ax + 22) * T]);
+      /* swept steps down from the gate, each one wider */
+      for (s = 0; s < 4; s++) {
+        var w = 40 + s * 5, x0 = gate * T + 8 - (w >> 1), y0 = (ay + 3) * T + s * 7;
+        R(x0, y0, w, 7, ASHLAR[2]); R(x0, y0, w, 1, ASHLAR[4]); R(x0, y0 + 5, w, 2, ASHLAR[0]); R(x0, y0, 1, 5, ASHLAR[3]);
+        for (var k = 1; k < 4; k++) R(x0 + ((k * w / 4) | 0) + ((hash(s, k, 98) * 6) | 0) - 3, y0 + 1, 1, 4, ASHLAR[1]);
       }
     }
   };
+  /* the gap in the trees to the north-east of the clearing: the castle on its hill, far off */
+  function farCastle(R, x0, w) {
+    var i, S0 = '#1C1C34', S1 = '#282845', S2 = '#3A3A5C', cx = x0 + (w >> 1);
+    R(x0, 0, w, 40, '#1C2632'); R(x0, 9, w, 31, '#24323D'); R(x0, 17, w, 23, '#2F4149');
+    for (i = 0; i < 6; i++) R(x0 + 6 + ((hash(i, 1, 501) * (w - 16)) | 0), 1 + ((hash(i, 2, 501) * 9) | 0), 1, 1, '#8C98B4');
+    for (i = 0; i < 12; i++) R(cx - 16 - i * 4, 25 + i, 32 + i * 8, 1, '#17243A');
+    [[-17, 14, 6, 14], [-10, 9, 7, 20], [-3, 3, 8, 26], [6, 11, 6, 18], [13, 16, 5, 12]].forEach(function (t, n) {
+      R(cx + t[0], t[1], t[2], t[3], S0); R(cx + t[0], t[1], 1, t[3], S2); R(cx + t[0] + 1, t[1], 2, t[3], S1);
+      for (var k = 0; k < 3; k++) R(cx + t[0] + k, t[1] - 1 - k, t[2] - k * 2, 1, S1);
+      if (n !== 3) R(cx + t[0] + (t[2] >> 1), t[1] + 4, 1, 3, '#FFB040');
+    });
+    R(cx - 17, 21, 35, 7, S0); R(cx - 17, 21, 35, 1, S2);
+    for (i = 0; i * 5 < w; i++) for (var j = 0, th = 9 + ((hash(i, 3, 501) * 7) | 0); j < th; j++) R(x0 + i * 5 - (j * 0.4 | 0), 40 - th + j, 1 + (j * 0.4 | 0) * 2, 1, j & 2 ? '#122430' : '#172C38');
+  }
   var PAINT: any = {
     a_woods: function (R, g, room, c) {
-      paintWoods(R, g, room, c, { extra: function (R2, g2, rm, cc, at) {
-        var as = room.areas || [];
-        for (var i = 0; i < as.length; i++) if (DRESS[as[i].id]) DRESS[as[i].id](R2, g2, as[i].x0, as[i].y0, room, at, as[i]);
-      } });
+      var as = room.areas || [], by: any = {}, i;
+      for (i = 0; i < as.length; i++) by[as[i].id] = as[i];
+      function inside(id, x, y, y1?) { var a = by[id]; return a && x >= a.x0 && x <= a.x1 && y >= a.y0 && y <= (y1 === undefined ? a.y1 : a.y0 + y1); }
+      paintWoods(R, g, room, c, {
+        skip: function (x, y) {
+          return inside('a3_fork', x, y, 2) || inside('f_ridge', x, y, 2) || inside('f_backwall', x, y, 0) || inside('a1_hollow', x, y) || (y < 2 && x > 16 && x < 23);
+        },
+        extra: function (R2, g2, at) {
+          farCastle(R2, 16 * T, 8 * T);
+          for (var k = 0; k < as.length; k++) if (DRESS[as[k].id]) DRESS[as[k].id](R2, g2, as[k].x0, as[k].y0, room, at, as[k]);
+        }
+      });
     }
   };
 
-  /* water glints: a few pixels a frame, phase-walked along the stream */
+  /* the canopy that goes on past the room's edge, 64 px and seamless */
+  A.woodsCanopy = function (level) {
+    var cv = mkCanvas(64, 64), g = cv.getContext && cv.getContext('2d'), k, ox, oy;
+    if (!g) return cv;
+    g.fillStyle = UNDER; g.fillRect(0, 0, 64, 64);
+    var put = [[4, 6, 'b', 2], [38, 10, 'c', 2], [58, 14, 'b', 1], [20, 22, 'b', 2], [48, 28, 'b', 2], [2, 36, 'c', 1], [30, 40, 'b', 3], [60, 46, 'b', 2], [14, 54, 'b', 2], [44, 58, 'c', 1]];
+    for (oy = -64; oy <= 64; oy += 64) for (k = 0; k < put.length; k++) for (ox = -64; ox <= 64; ox += 64) {
+      var p: any = put[k], s = tree(p[2], p[3], p[2] === 'c' ? 'pine' : k % 4 === 3 ? 'moss' : 'teal', k % 3);
+      if (g.drawImage) g.drawImage(s.cv, p[0] + ox - s.ax, p[1] + oy + 32 - s.ay);
+    }
+    g.globalAlpha = 1 - level; g.fillStyle = '#04080C'; g.fillRect(0, 0, 64, 64); g.globalAlpha = 1;
+    return cv;
+  };
+
+  /* the moon on the water: a few broken glints, each held long enough to be seen as slow */
   function waterAnim(g, o, S, c, now) {
     var w = c.water;
-    if (!w || !w.length || still()) return;
-    var t = now / 1000;
+    if (!w || still()) return;
     for (var i = 0; i < w.length; i += 2) {
-      var x = w[i], y = w[i + 1], ph = (t * 0.5 + hash(x, y, 400)) % 1;
-      if (ph > 0.55) continue;
-      var gx = x * T + ((ph * 26) | 0) - 4, gy = y * T + 6 + ((hash(x, y, 401) * 5) | 0);
-      if (gx < x * T || gx > x * T + 12) continue;
-      W(g, o, S, gx, gy, 3, 1, ph < 0.3 ? C.wHi : C.w2);
-      if (hash(x, y, 402) < 0.3) W(g, o, S, gx + 6, gy + 3, 2, 1, C.wMoon);
+      var x = w[i], y = w[i + 1], h = hash(x, y, 400);
+      if (h > 0.4) continue;
+      var sx = o.x + x * T * S, sy = o.y + y * T * S;
+      if (sx < -32 * S || sy < -32 * S || sx > innerWidth || sy > innerHeight) continue;
+      var f = ((now / 260 + h * 90) | 0) % 14;
+      if (f > 7) continue;
+      var gx = x * T + 2 + ((h * 17) | 0) + (f >> 1), gy = y * T + 7 + ((h * 60 | 0) % 6);
+      W(g, o, S, gx, gy, f < 2 || f > 5 ? 2 : 5, 1, f < 2 || f > 5 ? WATER[3] : WATER[4]);
+      if (f > 1 && f < 6) W(g, o, S, gx + 2, gy + 2, 3, 1, WATER[3]);
     }
   }
 
@@ -702,220 +797,235 @@
     draw: function (g, e, d) {
       var room = roomOf(d);
       if (!room || !room.grid) return;
-      var p = PAINT[room.id] || paintWoods;
-      var c = roomPaint(room, p);
+      var c = roomPaint(room, PAINT[room.id] || paintWoods);
       var o = drawPaint(g, e, d, c);
       waterAnim(g, o, d.S, c, d.now);
     }
   });
 
   /* ── woods props ─────────────────────────────────────────────────── */
-  function shadowOval(R, g, cx, cy, rx, ry, a) {
-    g.globalAlpha = a || 0.45;
-    blob(R, cx, cy, rx, ry, '#000000');
-    g.globalAlpha = 1;
-  }
-  /* a canopy: overlapping blobs, dark underside, moonlit top-left */
-  function canopy(R, g, cx, cy, rx, ry, seed, pal) {
-    var i, n = 9;
-    blob(R, cx, cy + 2, rx, ry, pal[0]);
-    for (i = 0; i < n; i++) {
-      var a = i / n * Math.PI * 2 + hash(seed, i, 1);
-      var bx = Math.round(cx + Math.cos(a) * rx * 0.62), by = Math.round(cy + Math.sin(a) * ry * 0.6);
-      blob(R, bx, by, Math.round(rx * 0.42), Math.round(ry * 0.42), pal[1]);
-    }
-    for (i = 0; i < 6; i++) {
-      var a2 = Math.PI * 1.05 + i / 6 * Math.PI * 0.9;
-      blob(R, Math.round(cx + Math.cos(a2) * rx * 0.5), Math.round(cy + Math.sin(a2) * ry * 0.5), Math.round(rx * 0.3), Math.round(ry * 0.3), pal[2]);
-    }
-    for (i = 0; i < 14; i++) {
-      var a3 = Math.PI * 1.1 + hash(seed, i, 2) * Math.PI * 0.8, rr = 0.75 + hash(seed, i, 3) * 0.2;
-      R(Math.round(cx + Math.cos(a3) * rx * rr), Math.round(cy + Math.sin(a3) * ry * rr), 2, 1, pal[3]);
-    }
-    /* leaf texture specks */
-    for (i = 0; i < 22; i++) {
-      var sx = Math.round(cx + (hash(seed, i, 4) - 0.5) * rx * 1.6), sy = Math.round(cy + (hash(seed, i, 5) - 0.5) * ry * 1.5);
-      R(sx, sy, 2, 1, i & 1 ? pal[0] : pal[2]);
+  /* a baked sprite drawn into another bake */
+  function blit1(R, s, x, y) { if (R.g.drawImage) R.g.drawImage(s.cv, (R.ax || 0) + x - s.ax, (R.ay || 0) + y - s.ay); }
+  /* a solid thing given as [left, right] per row: lit top and left, dark right and foot */
+  function mass(R, spans, y0, p, seed) {
+    for (var i = 0; i < spans.length; i++) {
+      var l = spans[i][0], r = spans[i][1], up = spans[i - 1], w = r - l, y = y0 + i;
+      for (var x = l; x < r; x++) {
+        var u = (x - l) / w, t = u < 0.3 ? 3 : u < 0.72 ? 2 : 1;
+        if (x === l || !up || x < up[0] || x >= up[1]) t = u > 0.8 ? 2 : 4; else if (x === r - 1 || i === spans.length - 1) t = u < 0.3 ? 2 : 0;
+        else if (hash((x + 40) >> 2, (i + (x >> 1)) >> 1, seed + 77) < 0.16) t--;
+        R(x, y, 1, 1, p[Math.max(0, t)]);
+      }
     }
   }
-  var OAK = ['#0C1A1C', '#14282A', '#1E3A38', '#4A7470'];
-  var PINE = ['#08141A', '#0E2026', '#163236', '#3E6468'];
+  var SUNK = [
+    [[-4, 3], [-7, 6], [-8, 8], [-8, 8], [-7, 7], [-4, 5]],
+    [[-3, 4], [-5, 6], [-6, 6], [-6, 5], [-3, 3]],
+    [[-6, 2], [-8, 5], [-9, 7], [-8, 8], [-6, 8], [-2, 5]]
+  ];
+  /* one pale toadstool */
+  function cap(R, x, y, big) {
+    R(x, y - 2, 1, 3, '#8E8A92'); R(x + 1, y - 2, 1, 3, '#66626E');
+    if (big) { R(x - 2, y - 4, 6, 2, '#A89A98'); R(x - 1, y - 5, 4, 1, '#C6BAB2'); R(x - 1, y - 4, 2, 1, '#D4CABE'); R(x - 1, y - 2, 4, 1, '#5C4C58'); }
+    else { R(x - 1, y - 3, 4, 1, '#A89A98'); R(x, y - 4, 2, 1, '#C6BAB2'); }
+  }
+  function moss(R, x, y, w) { R(x, y, w, 2, '#48683F'); R(x + 1, y, w - 2, 1, '#6E9058'); R(x + 1, y + 2, 2, 1, '#48683F'); if (w > 6) R(x + w - 3, y + 2, 1, 2, '#385438'); }
+  function rings(R, x, y, rx, ry) { blob(R, x, y, rx, ry, EARTH[5]); blob(R, x, y, rx - 1, ry - 1, EARTH[3]); if (rx > 4) { blob(R, x, y, rx - 3, Math.max(0, ry - 2), EARTH[4]); R(x - 2, y, 4, 1, EARTH[2]); } R(x, y, 1, 1, EARTH[0]); }
 
-  var WPROP = {
+  var WPROP: any = {
     oak: function (e) {
-      var sd = e.seed || (e.x * 7 + e.y * 13), big = e.big ? 1.3 : 1;
-      var rx = Math.round((e.rx || 26) * big), ry = Math.round((e.ry || 20) * big), h = Math.round((e.h || 56) * big);
-      return sprite('oak' + sd + (e.big ? 'b' : '') + h + rx, rx * 2 + 12, h + ry + 8, rx + 6, h + ry + 4, function (R, g) {
-        shadowOval(R, g, 0, 0, 16 * big | 0, 4, 0.5);
-        /* roots */
-        R(-9, -3, 4, 3, C.bark); R(5, -3, 5, 3, C.bark); R(-12, -1, 4, 2, C.bark2); R(9, -1, 4, 2, C.bark2);
-        /* trunk */
-        R(-5, -h + 10, 10, h - 10, C.bark); R(-5, -h + 10, 2, h - 10, C.barkHi); R(3, -h + 10, 2, h - 10, '#120E14');
-        for (var k = 0; k < 6; k++) R(-3 + ((hash(sd, k, 9) * 6) | 0), -h + 14 + k * 7, 1, 4, '#120E14');
-        R(-2, -22, 4, 5, '#120E14'); R(-1, -21, 2, 3, '#060408');          /* a knot-hole */
-        R(-12, -h + 16, 8, 3, C.bark); R(5, -h + 20, 9, 3, C.bark);       /* limbs */
-        canopy(R, g, 0, -h, rx, ry, sd, OAK);
+      var sd = (e.seed || (e.x * 7 + e.y * 13)) % 4, z = e.big ? 1 : 0, small = e.h && e.h < 44;
+      if (small) return tree('b', 2, 'moss', sd % 3);
+      return sprite('oak' + sd + z, 80 + z * 24, 86 + z * 22, 40 + z * 12, 80 + z * 22, function (R) {
+        var rx = 26 + z * 8, ry = 19 + z * 6, h = 24 + z * 5, w = 9 + z * 3, i;
+        trunk(R, w, h + 10, sd);
+        /* two limbs forking into the crown, and a hollow */
+        for (i = 0; i < 12; i++) { R(-3 - i, -h + 2 - i, 4, 3, BARK[2]); R(-3 - i, -h + 2 - i, 2, 1, BARK[4]); R(1 + i, -h + 1 - i, 4, 3, BARK[1]); }
+        R(-1, -h + 9, 3, 5, BARK[0]); R(-2, -h + 8, 4, 1, BARK[4]); R(2, -h + 10, 1, 3, BARK[3]);
+        moss(R, -(w >> 1) - 2, -7, 6);
+        foliage(R, dome(0, -h - ry + 3, rx, ry, 18 + z * 6, sd * 1.9 + z), LEAF[sd === 1 ? 'moss' : 'teal'], sd + 11, 0.35);
       });
     },
     pine: function (e) {
-      var sd = e.seed || (e.x * 5 + e.y * 11), h = e.h || 64;
-      return sprite('pine' + sd + h, 44, h + 8, 22, h + 4, function (R, g) {
-        shadowOval(R, g, 0, 0, 12, 3, 0.5);
-        R(-2, -12, 4, 12, C.bark); R(-2, -12, 1, 12, C.barkHi);
-        var tiers = 5;
-        for (var i = 0; i < tiers; i++) {
-          var ty = -10 - i * (h - 14) / tiers, w = Math.round(18 - i * 3);
-          for (var r = 0; r < 12; r++) {
-            var ww = Math.round(w * (r + 2) / 13);
-            R(-ww, Math.round(ty - 12 + r), ww * 2, 1, r < 3 ? PINE[2] : r < 8 ? PINE[1] : PINE[0]);
-          }
-          R(-w + 2, Math.round(ty - 1), 3, 1, PINE[0]); R(w - 5, Math.round(ty - 1), 3, 1, PINE[0]);
-          for (var k = 0; k < 4; k++) R(-w + 3 + ((hash(sd, i * 4 + k, 3) * (w * 2 - 6)) | 0), Math.round(ty - 9 + k * 2), 2, 1, PINE[3]);
-        }
-        R(-1, -h + 2, 2, 4, PINE[2]);
+      var h = Math.max(46, Math.min(96, e.h || 64)), sd = (e.seed || (e.x * 5 + e.y * 11)) % 3, z = h > 80 ? 3 : h > 62 ? 2 : h > 52 ? 1 : 0;
+      return sprite('pine' + sd + z, 60, [50, 62, 76, 98][z], 30, [46, 58, 72, 94][z], function (R) {
+        trunk(R, 5, 16, sd);
+        conifer(R, [14, 16, 19, 22][z], [42, 54, 68, 90][z], [4, 5, 6, 7][z], LEAF[sd === 2 ? 'teal' : 'pine'], sd + z * 3 + 40);
       });
     },
     dead: function (e) {
-      var sd = e.seed || (e.x * 3 + e.y * 17);
-      return sprite('dead' + sd, 46, 66, 23, 62, function (R, g) {
-        shadowOval(R, g, 0, 0, 10, 3, 0.45);
-        var col = '#3A3440', hi = '#5A5262';
-        R(-3, -40, 6, 40, col); R(-3, -40, 1, 40, hi);
-        R(-4, -2, 2, 2, col); R(3, -2, 3, 2, col);
-        function br(x, y, dx, dy, n) {
-          for (var i = 0; i < n; i++) { R(Math.round(x), Math.round(y), 2, 2, col); x += dx; y += dy; }
+      var sd = (e.seed || (e.x * 3 + e.y * 17)) % 2;
+      return sprite('dead' + sd, 56, 66, 28, 62, function (R) {
+        var p = ['#1E1A26', '#322C3A', '#4A4250', '#645A64', '#847A7E', '#A49A98'], m = sd ? -1 : 1;
+        function limb(x, y, dx, dy, n, w) {
+          for (var i = 0; i < n; i++) {
+            var ww = Math.max(1, Math.round(w * (1 - i / n * 0.7))), px = Math.round(x), py = Math.round(y);
+            R(px, py, ww, 2, p[2]); R(px, py, 1, 2, p[4]); if (ww > 2) R(px + ww - 1, py, 1, 2, p[1]);
+            x += dx; y += dy; dx += (hash(i, n, sd) - 0.5) * 0.2;
+          }
           return [x, y];
         }
-        var a = br(-2, -36, -1, -1, 12), b = br(2, -34, 1, -1.1, 13), c2 = br(0, -40, 0.2, -1, 14);
-        br(a[0], a[1], -1, 0.3, 5); br(a[0] + 4, a[1] + 4, 0, -1, 5); br(b[0], b[1], 1, 0.2, 5); br(c2[0], c2[1], -0.8, -0.5, 5);
-        R(-1, -30, 2, 2, '#120E14');
+        trunk(R, 7, 30, sd + 5, p);
+        limb(-3, -29, -0.1 * m, -1.1, 26, 5);
+        var a = limb(-2, -28, -1.15, -0.75, 15, 4), b = limb(1, -32, 1.05, -0.85, 14, 4);
+        limb(a[0], a[1], -0.5, -1.2, 8, 2); limb(a[0] + 4, a[1] + 3, -1.1, 0.25, 9, 2); limb(b[0], b[1], 0.9, -0.3, 8, 2); limb(b[0] - 4, b[1] + 3, 0.1, -1.1, 9, 2); limb(-3, -44, 0.9, -0.8, 8, 2);
+        R(-1, -20, 3, 5, p[0]); R(-2, -21, 4, 1, p[4]); R(-6, -13, 3, 2, p[1]);
+        R(4, -11, 4, 2, '#7E5A48'); R(4, -11, 4, 1, '#A07E60'); R(4, -7, 3, 1, '#7E5A48');   /* bracket fungus */
       });
     },
-    stump: function (e) {
-      return sprite('stump', 22, 16, 11, 13, function (R, g) {
-        shadowOval(R, g, 0, 0, 9, 2, 0.45);
-        R(-7, -9, 14, 9, C.bark); R(-7, -9, 2, 9, C.barkHi);
-        blob(R, 0, -10, 7, 3, '#6A5444'); blob(R, 0, -10, 4, 1, '#4A3A30'); R(-1, -10, 2, 1, '#7E6650');
-        R(-9, -2, 3, 2, C.bark); R(6, -2, 4, 2, C.bark);
-        R(3, -5, 2, 2, '#C4705F'); R(3, -6, 3, 1, '#E89A88');                 /* a tiny toadstool */
+    stump: function () {
+      return sprite('stump', 28, 22, 14, 18, function (R) {
+        trunk(R, 13, 9, 3); rings(R, 0, -10, 8, 3);
+        R(-8, -9, 2, 2, BARK[4]); R(3, -13, 4, 2, BARK[3]); R(4, -14, 2, 1, EARTH[5]);   /* the splinter the axe left */
+        moss(R, -8, -5, 6); cap(R, 9, -1, true); cap(R, 6, 1, false);
       });
     },
     log: function (e) {
-      return sprite('log', 44, 18, 22, 15, function (R, g) {
-        shadowOval(R, g, 0, 0, 20, 3, 0.45);
-        R(-18, -10, 36, 9, C.bark); R(-18, -10, 36, 2, C.barkHi); R(-18, -3, 36, 2, '#120E14');
-        blob(R, 18, -6, 3, 4, '#6A5444'); blob(R, 18, -6, 1, 2, '#4A3A30');
-        for (var i = 0; i < 6; i++) R(-15 + i * 5, -8 + (i & 1), 3, 1, '#120E14');
-        R(-14, -11, 10, 2, C.m1); R(-12, -12, 5, 1, C.mHi); R(2, -11, 6, 1, C.m1);
-        R(-6, -14, 2, 3, '#D8C8B0'); R(-7, -15, 4, 1, '#C4705F');            /* toadstools */
-        R(-2, -13, 1, 2, '#D8C8B0'); R(-3, -14, 3, 1, '#C4705F');
+      return sprite('log', 56, 24, 28, 19, function (R) {
+        for (var y = -12; y < 0; y++) for (var x = -23; x < 21; x++) {
+          var t = y < -11 ? 5 : y < -8 ? 4 : y < -5 ? 3 : y < -2 ? 2 : 0;
+          if (hash((x + 60) >> 3, y + 20, 3) < 0.26 && t) t--;
+          if ((y < -10 || y > -2) && (x < -21 || x > 19)) continue;
+          R(x, y, 1, 1, BARK[t]);
+        }
+        rings(R, 21, -6, 4, 5); R(-26, -9, 3, 2, BARK[3]); R(-26, -6, 4, 3, BARK[2]);
+        R(-4, -16, 3, 4, BARK[3]); R(-4, -16, 1, 4, BARK[4]); R(-5, -17, 3, 1, EARTH[4]);
+        moss(R, -18, -13, 11); moss(R, 5, -13, 8);
+        cap(R, -10, -12, true); cap(R, -6, -11, false); cap(R, 12, -11, false);
+        fern(R, -21, 1, 3, 6, GRASS, 2);
       });
     },
     rock: function (e) {
-      var sd = e.seed || (e.x + e.y * 5);
-      return sprite('rock' + (sd % 3), 26, 20, 13, 17, function (R, g) {
-        shadowOval(R, g, 0, 0, 10, 3, 0.5);
-        blob(R, 0, -6, 10, 6, '#2E3440'); blob(R, -2, -8, 7, 4, '#3E4654'); blob(R, -3, -10, 4, 2, '#5A6474');
-        R(-8, -11, 6, 2, C.m1); R(-6, -12, 3, 1, C.mHi); R(3, -4, 4, 1, '#1E222A');
+      var sd = (e.seed || (e.x + e.y * 5)) % 3;
+      return sprite('rock' + sd, 32, 24, 16, 20, function (R) {
+        mass(R, [
+          [[-4, 3], [-7, 5], [-8, 7], [-9, 8], [-10, 9], [-10, 10], [-11, 10], [-11, 11], [-12, 11], [-12, 11], [-11, 12], [-10, 11], [-8, 9]],
+          [[1, 6], [-1, 8], [-6, 9], [-8, 9], [-9, 10], [-10, 10], [-10, 11], [-11, 11], [-11, 11], [-10, 11], [-8, 9]],
+          [[-6, 0], [-8, 3], [-9, 5], [-9, 9], [-10, 10], [-10, 11], [-11, 11], [-11, 12], [-11, 12], [-9, 11], [-6, 8]]
+        ][sd], sd ? -11 : -13, STONE, sd);
+        R(1, -8, 1, 3, STONE[0]); R(2, -5, 1, 2, STONE[0]); R(3, -3, 2, 1, STONE[1]);
+        moss(R, -8, -12 + sd, 9);
+        stamp(R, TUFT[0], { h: GRASS[4], m: GRASS[3], d: GRASS[1] }, 8, -3, false); stamp(R, TUFT[2], { h: GRASS[4], m: GRASS[3], d: GRASS[1] }, -13, -1, false);
       });
     },
     lantern: function (e) {
-      return sprite('lantern', 16, 40, 8, 37, function (R, g) {
-        shadowOval(R, g, 0, 0, 4, 1, 0.45);
-        R(-1, -30, 2, 30, '#2A2228'); R(-1, -30, 1, 30, '#3E3436');
-        R(-1, -31, 6, 2, '#2A2228'); R(3, -29, 1, 3, '#14100E');
-        R(1, -26, 6, 1, '#14100E'); R(1, -25, 1, 6, '#14100E'); R(6, -25, 1, 6, '#14100E'); R(1, -19, 6, 1, '#14100E');
-        R(2, -25, 4, 6, '#5A3A1A'); R(2, -27, 4, 1, '#3A2A1A');
+      return sprite('lantern', 24, 44, 9, 41, function (R) {
+        R(-2, -36, 3, 36, EARTH[2]); R(-2, -36, 1, 36, EARTH[4]); R(0, -36, 1, 36, EARTH[0]); R(-1, -28, 1, 5, EARTH[1]); R(-1, -14, 1, 6, EARTH[1]);
+        R(-3, -38, 5, 2, EARTH[4]); R(-3, -36, 5, 1, EARTH[0]);
+        R(1, -33, 7, 1, STONE[3]); R(1, -32, 7, 1, STONE[1]); R(1, -30, 2, 1, STONE[2]); R(3, -31, 2, 1, STONE[2]); R(8, -32, 1, 2, STONE[3]);   /* iron arm */
+        R(-3, -3, 5, 3, EARTH[1]); R(-4, -1, 7, 1, EARTH[0]);
+        stamp(R, TUFT[2], { h: GRASS[4], m: GRASS[3], d: GRASS[1] }, 1, -2, false); stamp(R, TUFT[1], { h: GRASS[4], m: GRASS[3], d: GRASS[1] }, -7, -3, false);
       });
     },
     campfire: function (e) {
-      return sprite('campfire', 30, 16, 15, 12, function (R, g) {
-        blob(R, 0, -3, 11, 4, '#141010');
-        blob(R, 0, -3, 7, 2, '#3A3436');                                       /* ash */
-        R(-6, -5, 12, 2, '#2A1E1A'); R(-4, -6, 3, 4, '#2A1E1A'); R(2, -7, 2, 5, '#1E1612');
-        for (var i = 0; i < 9; i++) {
-          var a = i / 9 * Math.PI * 2, sx = Math.round(Math.cos(a) * 10), sy = Math.round(Math.sin(a) * 4) - 3;
-          R(sx - 1, sy - 1, 3, 2, '#5A6070'); R(sx - 1, sy - 1, 2, 1, '#8A92A0');
+      return sprite('campfire', 36, 22, 18, 17, function (R) {
+        blob(R, 0, -4, 11, 5, '#2A2428'); blob(R, 1, -3, 7, 3, '#4A444C'); R(-4, -4, 4, 1, '#6A636C'); R(3, -2, 3, 1, '#6A636C');
+        for (var i = 0; i < 11; i++) {
+          var a = i / 11 * Math.PI * 2, sx = Math.round(Math.cos(a) * 12), sy = Math.round(Math.sin(a) * 6) - 4;
+          R(sx - 2, sy - 2, 5, 4, STONE[2]); R(sx - 2, sy - 2, 4, 1, STONE[4]); R(sx - 2, sy - 1, 1, 2, STONE[3]); R(sx - 1, sy + 1, 4, 1, STONE[0]);
         }
-        R(-1, -4, 1, 1, '#8A2A10'); R(2, -3, 1, 1, '#6A1A08');
+        for (i = 0; i < 9; i++) { R(-7 + i, -8 + (i >> 1), 2, 2, BARK[i > 5 ? 0 : 2]); R(6 - i, -8 + (i >> 1), 2, 2, BARK[i > 5 ? 0 : 3]); }
+        R(-7, -8, 2, 1, BARK[5]); R(6, -8, 2, 1, BARK[5]);
+        R(-1, -4, 2, 1, '#D8481C'); R(2, -3, 1, 1, '#D8481C'); R(-3, -3, 1, 1, '#8A2A18');
       });
     },
     shrooms: function (e) {
-      return sprite('shrooms' + (e.seed || 0), 20, 14, 10, 12, function (R, g) {
-        var pts = [[-6, 0, 3], [-2, -1, 4], [3, 0, 3], [6, -1, 2], [0, 1, 2]];
-        for (var i = 0; i < pts.length; i++) {
-          var p = pts[i], h = p[2] + 2;
-          R(p[0], p[1] - h, 1, h, '#A8C8D0');
-          R(p[0] - 1, p[1] - h - 1, 3, 1, '#4ABED8'); R(p[0] - 1, p[1] - h - 2, 3, 1, '#8AE8F8');
-          if (p[2] > 2) R(p[0] - 2, p[1] - h - 1, 5, 1, '#2A8EB0');
-        }
+      var sd = (e.seed || 0) % 4;
+      return sprite('shrooms' + sd, 28, 22, 14, 18, function (R) {
+        [[[-7, 0, 4, 2], [-1, -1, 9, 4], [6, 0, 6, 3], [3, 2, 2, 1], [-4, 2, 2, 1]], [[-5, -1, 8, 3], [2, 0, 5, 3], [7, 1, 3, 2], [-9, 1, 2, 1]],
+         [[-6, 0, 5, 3], [0, 1, 3, 2], [5, -1, 9, 4], [-2, -2, 7, 2]], [[-3, 0, 10, 4], [5, 1, 5, 2], [-8, 1, 4, 2], [2, 2, 2, 1]]][sd].forEach(function (p) {
+          var x = p[0], y = p[1], h = p[2], w = p[3];
+          R(x, y - h, 2, h, '#8FB4B8'); R(x + 1, y - h, 1, h, '#587C88');
+          R(x - w, y - h - 1, w * 2 + 2, 2, '#2AA6D8'); R(x - w + 1, y - h - 2, w * 2, 1, '#3CC4F0');
+          if (w > 1) R(x - w + 2, y - h - 3, w * 2 - 2, 1, '#70DCFF');
+          if (w > 2) { R(x - 1, y - h - 2, 2, 1, '#A8F0FF'); R(x + 2, y - h - 1, 1, 1, '#A8F0FF'); }
+          R(x - w + 1, y - h + 1, w * 2, 1, '#1C4C6A');
+        });
+        stamp(R, TUFT[2], { h: GRASS[4], m: GRASS[3], d: GRASS[1] }, -12, -1, false); stamp(R, TUFT[2], { h: GRASS[4], m: GRASS[3], d: GRASS[1] }, 9, 0, true);
       });
     },
     menhir: function (e) {
-      return sprite('menhir', 20, 36, 10, 33, function (R, g) {
-        shadowOval(R, g, 0, 0, 8, 2, 0.5);
-        R(-6, -28, 12, 28, '#2E3440'); R(-5, -30, 10, 2, '#2E3440'); R(-3, -31, 6, 1, '#3E4654');
-        R(-6, -28, 2, 28, '#4A5262'); R(4, -28, 2, 28, '#1E222A');
-        R(-6, -8, 12, 3, C.m1); R(-5, -9, 4, 1, C.mHi);
-        /* the rune, cut in, faintly lilac */
-        R(-1, -24, 2, 10, '#6A5A9A'); R(-3, -21, 6, 1, '#6A5A9A'); R(-3, -17, 2, 1, '#6A5A9A'); R(1, -15, 2, 1, '#6A5A9A');
+      return sprite('menhir', 28, 44, 14, 40, function (R) {
+        var sp = [[-2, 2], [-4, 4], [-5, 5]], i;
+        for (i = 3; i < 36; i++) sp.push([-6 - (i > 9 ? 1 : 0) - (i > 24 ? 1 : 0), 5 + (i > 6 ? 1 : 0) + (i > 17 ? 1 : 0) - (i > 11 && i < 15 ? 1 : 0)]);
+        mass(R, sp, -36, STONE, 5);
+        R(3, -30, 1, 4, STONE[0]); R(4, -26, 1, 5, STONE[0]); R(-4, -12, 1, 4, STONE[1]); R(-3, -8, 1, 3, STONE[1]);
+        for (i = 0; i < RUNE.length; i++) R(RUNE[i][0], RUNE[i][1], RUNE[i][2], RUNE[i][3], '#40385E');
+        moss(R, -8, -9, 7); moss(R, -5, -36, 7); moss(R, 1, -4, 6);
+        for (i = 0; i < 3; i++) stamp(R, TUFT[i], { h: GRASS[4], m: GRASS[3], d: GRASS[1] }, -11 + i * 7, -3, i & 1);
       });
     },
     toro: function (e) {
-      /* a stone lantern at the fork: somebody keeps it lit */
-      return sprite('toro', 22, 34, 11, 31, function (R, g) {
-        shadowOval(R, g, 0, 0, 8, 2, 0.5);
-        R(-6, -4, 12, 4, '#3A3E4A'); R(-2, -14, 4, 10, '#3A3E4A'); R(-2, -14, 1, 10, '#5A6070');
-        R(-6, -17, 12, 3, '#4A5060'); R(-5, -24, 10, 7, '#2A2E38'); R(-3, -22, 6, 4, '#5A3A1A');
-        R(-8, -27, 16, 3, '#4A5060'); R(-6, -28, 12, 1, '#6A7280'); R(-1, -30, 2, 2, '#4A5060');
-        R(-6, -4, 12, 1, C.m1);
+      /* a stone lantern: somebody keeps it lit */
+      return sprite('toro', 28, 42, 14, 38, function (R) {
+        mass(R, [[-7, 7], [-8, 8], [-8, 8], [-9, 9], [-9, 9]], -5, STONE, 1);
+        mass(R, [[-4, 4], [-3, 3], [-3, 3], [-3, 3], [-3, 3], [-3, 3], [-3, 3], [-3, 3], [-4, 4], [-5, 5]], -15, STONE, 2);
+        mass(R, [[-7, 7], [-7, 7], [-5, 5]], -18, STONE, 3);
+        R(-5, -26, 10, 8, STONE[1]); R(-5, -26, 1, 8, STONE[4]); R(4, -26, 1, 8, STONE[0]);
+        mass(R, [[-3, 3], [-5, 5], [-7, 7], [-9, 9], [-10, 10], [-11, 11]], -32, STONE, 4); R(-11, -27, 2, 1, STONE[4]); R(9, -27, 2, 1, STONE[2]);
+        R(-1, -36, 2, 4, STONE[3]); R(-1, -36, 1, 3, STONE[5]);
+        moss(R, -9, -30, 8); moss(R, 2, -5, 6);
       });
     },
-    bush: function (e) {
-      var sd = e.seed || (e.x * 3 + e.y);
-      return sprite('bush' + (sd % 4), 30, 22, 15, 19, function (R, g) {
-        shadowOval(R, g, 0, 0, 11, 2, 0.45);
-        canopy(R, g, 0, -8, 11, 7, sd, OAK);
-        if (sd & 1) { R(-4, -9, 1, 1, C.berry); R(3, -6, 1, 1, C.berry); R(5, -11, 1, 1, C.berry); }
-      });
-    },
+    bush: function (e) { var sd = e.seed || (e.x * 3 + e.y); return bushSprite(2, sd & 1 ? 'moss' : 'teal', sd % 3); },
     ferns: function (e) {
-      var sd = e.seed || (e.x * 9 + e.y);
-      return sprite('ferns' + (sd % 3), 22, 14, 11, 12, function (R) {
-        stamp(R, FROND[sd % 3], { d: C.u1, m: C.u2, h: C.u3 }, -9, -7, false);
-        stamp(R, FROND[(sd + 1) % 3], { d: C.u2, m: C.u3, h: C.uHi }, -2, -9, true);
-      });
+      var sd = (e.seed || (e.x * 9 + e.y)) % 3;
+      return sprite('ferns' + sd, 40, 24, 20, 20, function (R) { fern(R, -6, -1, 6, 11, GRASS, sd); fern(R, 6, 1, 7, 9, LEAF.moss, sd + 3); });
     }
   };
+  var RUNE = [[-1, -28, 2, 12], [-4, -25, 3, 1], [-4, -24, 1, 3], [1, -20, 3, 1], [3, -23, 1, 3], [-3, -16, 6, 1]];
+  /* the hanging cage, its own sprite because it sways */
+  function cage() {
+    return sprite('cage', 12, 16, 6, 2, function (R) {
+      R(-1, -1, 2, 2, STONE[3]); R(-2, 1, 4, 1, STONE[3]); R(-4, 2, 8, 2, STONE[2]); R(-4, 2, 7, 1, STONE[4]);
+      R(-3, 4, 6, 8, '#F09A30'); R(-2, 5, 4, 6, '#FFC04C'); R(-1, 7, 2, 4, '#FFE28A');
+      R(-4, 4, 1, 8, STONE[1]); R(3, 4, 1, 8, STONE[0]); R(-1, 4, 1, 2, STONE[0]); R(-3, 8, 1, 1, STONE[0]); R(2, 8, 1, 1, STONE[0]);
+      R(-4, 12, 8, 2, STONE[1]); R(-4, 12, 7, 1, STONE[3]);
+    });
+  }
   /* what glows, and what moves */
   function propLight(e) {
-    if (e.v === 'lantern') return { r: 46, col: '#FFC873', glow: 0.26, flicker: true };
-    if (e.v === 'toro') return { r: 40, col: '#FFC873', glow: 0.24, flicker: true };
-    if (e.v === 'shrooms') return { r: 22, col: '#6AD8F0', glow: 0.18 };
-    if (e.v === 'moon') return { r: e.r || 56, col: '#9FB8FF', glow: 0.1, a: 0.85 };
-    if (e.v === 'campfire') return { r: 12, col: '#E4602A', glow: 0.1 };
+    if (e.v === 'lantern') return { r: 50, col: '#FFC070', glow: 0.26, flicker: true };
+    if (e.v === 'toro') return { r: 44, col: '#FFB860', glow: 0.24, flicker: true };
+    if (e.v === 'shrooms') return { r: 24, col: '#58C8F0', glow: 0.18 };
+    if (e.v === 'moon') return { r: e.r || 56, col: '#9FB8FF', glow: 0.1, a: 0.5 };
+    if (e.v === 'menhir') return { r: 16, col: '#A878F0', glow: 0.1, a: 0.6 };
+    if (e.v === 'campfire') return { r: 14, col: '#E4602A', glow: 0.1 };
     return null;
   }
+  /* a moth's round, in px off the flame */
+  var MOTH = [[-9, -3], [-7, -6], [-3, -8], [2, -7], [6, -4], [9, 0], [7, 4], [2, 2], [-3, 5], [-8, 2]];
   function propLive(g, e, d) {
-    var S = d.S, x = d.sx, y = d.sy, now = d.now;
-    if (e.v === 'lantern') flame(g, x + 4 * S, y - 20 * S, S, 1, now, e.x);
-    else if (e.v === 'toro') flame(g, x, y - 19 * S, S, 1, now, e.x + 2);
-    else if (e.v === 'campfire' && !still()) {
+    var S = d.S, x = d.sx, y = d.sy, now = d.now, i, on = !still();
+    if (e.v === 'lantern') {
+      var sway = on ? [0, 0, 1, 1, 0, 0, -1, 0][((now / 520 + e.x * 3) | 0) & 7] : 0;
+      blit(g, cage(), d, 8 + sway, -30);
+      if (!on) return;
+      var m = MOTH[((now / 130 + e.x * 5) | 0) % 10], wing = (now / 130 | 0) & 1;
+      g.fillStyle = '#B8AEB4'; g.fillRect(x + (8 + m[0]) * S, y + (-22 + m[1]) * S, (wing ? 3 : 1) * S, S);
+      g.fillStyle = '#7A7078'; g.fillRect(x + (9 + m[0]) * S, y + (-21 + m[1]) * S, S, S);
+    } else if (e.v === 'toro') {
+      var f = on ? [0, 1, 0, 2][((now / 150 + e.x) | 0) & 3] : 0;
+      g.fillStyle = '#F09A30'; g.fillRect(x - 3 * S, y - 25 * S, 6 * S, 7 * S);
+      g.fillStyle = '#FFC04C'; g.fillRect(x - 2 * S, y - (23 + (f & 1)) * S, 4 * S, (5 + (f & 1)) * S);
+      g.fillStyle = '#FFE28A'; g.fillRect(x - S, y - (21 + (f >> 1)) * S, 2 * S, 3 * S);
+      g.fillStyle = STONE[0]; g.fillRect(x - S, y - 26 * S, S, 8 * S);
+    } else if (e.v === 'campfire' && on) {
       /* one thin wisp of smoke, still warm */
-      for (var i = 0; i < 5; i++) {
-        var k = ((now / 1400 + i / 5) % 1), wy = Math.round(-6 - k * 26), wx = Math.round(Math.sin(k * 6 + now / 900) * 3);
-        g.globalAlpha = 0.35 * (1 - k);
-        g.fillStyle = '#8A92A0'; g.fillRect(x + wx * S, y + wy * S, 2 * S, 2 * S);
+      for (i = 0; i < 4; i++) {
+        var k = ((now / 2400 + i / 4) % 1), wy = Math.round(-8 - k * 26), wx = Math.round(Math.sin(k * 5 + i) * 3);
+        g.globalAlpha = 0.4 * (1 - k);
+        g.fillStyle = '#7A7E8A'; g.fillRect(x + wx * S, y + wy * S, (k > 0.5 ? 3 : 2) * S, 2 * S);
       }
       g.globalAlpha = 1;
-    } else if (e.v === 'shrooms' && !still()) {
-      var p = 0.5 + 0.5 * Math.sin(now / 900 + e.x);
-      g.globalAlpha = 0.25 + 0.35 * p;
-      g.fillStyle = '#BFF6FF'; g.fillRect(x - 3 * S, y - 7 * S, S, S); g.fillRect(x + 3 * S, y - 6 * S, S, S);
-      g.globalAlpha = 1;
-    } else if (e.v === 'menhir' && !still()) {
-      g.globalAlpha = 0.3 + 0.3 * Math.sin(now / 1300 + e.y);
-      g.fillStyle = '#D9B8FF'; g.fillRect(x - S, y - 24 * S, 2 * S, 10 * S);
+    } else if (e.v === 'shrooms' && on) {
+      /* spores, one at a time */
+      var q = ((now / 180 + e.x * 7) | 0) % 24;
+      if (q < 12) { g.fillStyle = '#70DCFF'; g.fillRect(x + ((e.x * 5 + (now / 4320 | 0) * 7) % 13 - 6) * S, y - (10 + q) * S, S, S); }
+    } else if (e.v === 'menhir') {
+      g.globalAlpha = on ? [0.45, 0.6, 0.8, 0.95, 0.8, 0.6][((now / 420 + e.y) | 0) % 6] : 0.7;
+      g.fillStyle = '#A468FF';
+      for (i = 0; i < RUNE.length; i++) g.fillRect(x + RUNE[i][0] * S, y + RUNE[i][1] * S, RUNE[i][2] * S, RUNE[i][3] * S);
       g.globalAlpha = 1;
     }
   }
@@ -926,7 +1036,7 @@
       if (f) blit(g, f(e), d, e.dx || 0, e.dy || 0);
       propLive(g, e, d);
     },
-    width: function () { return 0; },          /* shadows are baked in */
+    width: function (e) { return { oak: 14, pine: 10, dead: 10, stump: 12, log: 20, rock: 14, campfire: 14, menhir: 10, toro: 11, bush: 13, lantern: 4 }[e.v] || 0; },
     light: function (e) { return propLight(e); }
   });
 
@@ -942,166 +1052,59 @@
     width: function () { return 0; },
     light: function (e) {
       var lit = NEU.save && e.flag && NEU.save.flagged && NEU.save.flagged(e.flag);
-      return lit ? { r: 34, col: '#6AD8F0', glow: 0.3 } : { r: 22, col: '#6AD8F0', glow: 0.18 };
+      return lit ? { r: 36, col: '#58C8F0', glow: 0.3 } : { r: 24, col: '#58C8F0', glow: 0.18 };
     }
   });
 
-  /* ── the fx layer: moonbeams + ground mist, above every sprite ───── */
-  var fxCache = {};
-  function fxFor(room) {
-    var c = fxCache[room.id];
-    if (c) return c;
-    var cv = mkCanvas(room.w * T, room.h * T), g = cv.getContext && cv.getContext('2d');
-    c = fxCache[room.id] = { cv: cv, mist: null, edges: [], box: null };
-    if (!g) return c;
-    /* the bounds of every rect painted into cv, for the blit box below */
-    var bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
-    var R: any = function (x, y, w, h, col) {
-      g.fillStyle = col; g.fillRect(x, y, w, h);
-      var lx = Math.min(x, x + w), ly = Math.min(y, y + h), hx = Math.max(x, x + w), hy = Math.max(y, y + h);
-      if (lx < bx0) bx0 = lx;
-      if (ly < by0) by0 = ly;
-      if (hx > bx1) bx1 = hx;
-      if (hy > by1) by1 = hy;
-    };
-    var beams = room.beams || [];
-    for (var i = 0; i < beams.length; i++) {
-      var b = beams[i], bx = b[0] * T + 8, by = b[1] * T + 8, len = b[2] || 80, w = b[3] || 18;
-      /* a slanted shaft from above the canopy down to its pool */
-      for (var s = 0; s < len; s += 2) {
-        var k = s / len, cx = Math.round(bx - (len - s) * 0.35);
-        g.globalAlpha = 0.05 + 0.05 * k;
-        R(cx - (w >> 1), by - (len - s), w, 2, '#CFE0FF');
-        g.globalAlpha = 0.05 * k;
-        R(cx - (w >> 2), by - (len - s), w >> 1, 2, '#FFFFFF');
-      }
-    }
-    g.globalAlpha = 1;
-    for (i = 0; i < 4; i++) {
-      canopy(R, g, (22 + i) * T + 8, 7 * T - 28, 18, 9, 410 + i, OAK);
-      canopy(R, g, (49 + i) * T + 8, 11 * T - 52, 18, 6, 450 + i, OAK);
-    }
-    /* PERF: the beams are a few thin shafts in a canvas that is otherwise
-       clear, so the frame blits this rect only. Padded a px so a cut edge
-       lands on clear pixels. Null when nothing was painted. */
-    if (bx1 > bx0 && by1 > by0) {
-      var x0 = Math.max(0, Math.floor(bx0) - 1), y0 = Math.max(0, Math.floor(by0) - 1);
-      var x1 = Math.min(cv.width, Math.ceil(bx1) + 1), y1 = Math.min(cv.height, Math.ceil(by1) + 1);
-      if (x1 > x0 && y1 > y0) c.box = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
-    }
-    /* a mist strip: see-through puffs in three flat bands (faint, mid, thick) with a Bayer-dithered
-       strip where two bands meet, 128px wider than the room so a slow drift can be a source-rect
-       offset. No bright core: it only veils what is behind it. */
-    var mw = room.w * T + 128, mc = mkCanvas(mw, 16), mg = mc.getContext && mc.getContext('2d');
-    var img = mg && mg.createImageData ? mg.createImageData(mw, 16) : null, q = img && img.data;
-    if (q && q.length >= mw * 64 && L().bandOf) {
-      var MA = [0, 0.05, 0.1, 0.16], MEDGE = [0.12, 0.36, 0.62];
-      for (var my = 0; my < 16; my++) {
-        var prof = 1 - Math.abs(my - 7.5) / 8;       /* thin to nothing at the strip's top and bottom */
-        for (var mx2 = 0; mx2 < mw; mx2++) {
-          var dens = 0, pi0 = Math.floor(mx2 / 22);
-          for (var pj = pi0 - 1; pj <= pi0 + 2; pj++) {
-            var ppx = pj * 22, rx = 14 + ((hash(ppx, 1, 9) * 16) | 0), ry = 3 + ((hash(ppx, 2, 9) * 3) | 0), pcy = 4 + ((hash(ppx, 3, 9) * 8) | 0);
-            var ex = (mx2 - ppx) / rx, ey = (my - pcy) / (ry + 2), pd = 1 - (ex * ex + ey * ey);
-            if (pd > 0) dens += pd;
-          }
-          /* one low-frequency envelope per ~112px, smoothed: banks taper to nothing at both ends */
-          var ec0 = mx2 / 96, ei = Math.floor(ec0), ef = ec0 - ei; ef = ef * ef * (3 - 2 * ef);
-          var env = hash(ei, 5, 9) * (1 - ef) + hash(ei + 1, 5, 9) * ef;
-          var lvl = L().bandOf(dens * prof * Math.max(0, Math.min(1, (env - 0.5) / 0.3)), MEDGE, mx2, my, 0.1);
-          if (!lvl) continue;
-          var mo = (my * mw + mx2) * 4;
-          q[mo] = 0xBF; q[mo + 1] = 0xD3; q[mo + 2] = 0xFF; q[mo + 3] = Math.round(MA[lvl] * 255);
-        }
-      }
-      mg.putImageData(img, 0, 0);
-      c.mist = mc;
-      var rows = room.mist || [];
-      for (var ri = 0; ri < rows.length; ri++) {
-        var row = typeof rows[ri] === 'number' ? { x0: 0, x1: room.w - 1 } : rows[ri];
-        var mx = row.x0 * T, bandW = (row.x1 - row.x0 + 1) * T, ec = mkCanvas(65 * 48, 32), eg = ec.getContext && ec.getContext('2d');
-        if (!eg) { c.edges[ri] = null; continue; }
-        /* 129 phases, 65 per row: one row was 6192px wide, over the 4096px canvas cap */
-        for (var phase = 0; phase <= 128; phase++) for (var j = 0; j < 3; j++) {
-          eg.globalAlpha = (j + 1) / 3;
-          eg.drawImage(mc, phase + mx + j * 8, 0, 8, 16, (phase % 65) * 48 + j * 8, ((phase / 65) | 0) * 16, 8, 16);
-          eg.globalAlpha = (3 - j) / 3;
-          eg.drawImage(mc, phase + mx + bandW - 24 + j * 8, 0, 8, 16, (phase % 65) * 48 + 24 + j * 8, ((phase / 65) | 0) * 16, 8, 16);
-        }
-        eg.globalAlpha = 1;
-        c.edges[ri] = ec;
-      }
-    }
-    return c;
-  }
+  /* ── the layer over every sprite: crowns the player walks behind ──── */
   KK.kind('woodsfx', {
     interactive: function () { return false; },
     draw: function (g, e, d) {
-      var room = roomOf(d);
-      if (!room || !room.grid) return;
-      var c = fxFor(room), S = d.S;
-      var ox = d.sx - (e.x + 0.5) * T * S, oy = d.sy - (e.y + 1) * T * S;
-      var sm = g.imageSmoothingEnabled;
-      g.imageSmoothingEnabled = false;
-      /* PERF: blit the beams' rect only. Every other pixel of cv is clear,
-         and a clear pixel draws nothing, so the frame is the same. */
-      if (c.box) g.drawImage(c.cv, c.box.x, c.box.y, c.box.w, c.box.h, ox + c.box.x * S, oy + c.box.y * S, c.box.w * S, c.box.h * S);
-      if (c.mist && room.mist) {
-        var rows = room.mist, rw = room.w * T;
-        for (var i = 0; i < rows.length; i++) {
-          var row = typeof rows[i] === 'number' ? { y: rows[i], x0: 0, x1: room.w - 1 } : rows[i];
-          var dir = row.y & 1 ? 1 : -1, drift = still() ? 0 : (d.now / 140 + row.y * 37) % 128;
-          var sx0 = Math.round(dir > 0 ? drift : 128 - drift);
-          var mx = row.x0 * T, mw = (row.x1 - row.x0 + 1) * T;
-          var dx = ox + mx * S, dy = oy + (row.y * T) * S, fade = 24, edge = c.edges[i];
-          if (edge) {
-            /* the atlas cell is [left fade 24 | right fade 24]: left at the band's start, right at its end */
-            g.drawImage(edge, (sx0 % 65) * 48, ((sx0 / 65) | 0) * 16, 24, 16, dx, dy, 24 * S, 16 * S);
-            g.drawImage(edge, (sx0 % 65) * 48 + 24, ((sx0 / 65) | 0) * 16, 24, 16, dx + (mw - 24) * S, dy, 24 * S, 16 * S);
-          }
-          else {
-            fade = 0;
-            g.drawImage(c.mist, sx0 + mx, 0, mw, 16, dx, dy, mw * S, 16 * S);
-            continue;
-          }
-          g.drawImage(c.mist, sx0 + mx + fade, 0, mw - fade * 2, 16, dx + fade * S, dy, (mw - fade * 2) * S, 16 * S);
-        }
-      }
-      g.imageSmoothingEnabled = sm;
+      var room = roomOf(d), c = room && paints[room.id], p = d.api && d.api.player;
+      if (!c || !c.front || !p) return;
+      var S = d.S, x0 = Math.max(0, Math.round(p.x) - 9), y0 = Math.max(0, Math.round(p.y) - 25);
+      var w = Math.min(18, c.front.width - x0), h = Math.min(25, c.front.height - y0);
+      if (w < 1 || h < 1) return;
+      g.globalAlpha = 0.8;
+      g.drawImage(c.front, x0, y0, w, h, d.sx - (e.x + 0.5) * T * S + x0 * S, d.sy - (e.y + 1) * T * S + y0 * S, w * S, h * S);
+      g.globalAlpha = 1;
     },
     width: function () { return 0; }
   });
 
   /* ── woods skins ─────────────────────────────────────────────────── */
-  /* the a1 signpost: one board, the writing run; the fork's: two arms,
-     the left freshly painted and pointing up the swept steps */
+  /* a signpost: one weathered board, the writing run */
   skins.sign1 = {
-    width: 0,
+    width: 6,
     draw: function (g, e, d) {
-      blit(g, sprite('sign1', 24, 30, 12, 27, function (R, gg) {
-        shadowOval(R, gg, 0, 0, 6, 2, 0.45);
-        R(-1, -20, 3, 20, '#4A3424'); R(-1, -20, 1, 20, '#6A4A30');
-        R(-10, -22, 20, 9, '#2B2014'); R(-9, -21, 18, 7, '#8A6A42'); R(-9, -21, 18, 1, '#A88A5A');
-        R(-7, -19, 6, 1, '#3A2A1A'); R(0, -19, 5, 1, '#3A2A1A'); R(-6, -17, 9, 1, '#3A2A1A');
-        R(-5, -16, 1, 3, '#3A2A1A'); R(2, -16, 1, 4, '#3A2A1A');            /* the run */
-        R(-2, -4, 6, 2, C.m1);
+      blit(g, sprite('sign1', 30, 34, 15, 30, function (R) {
+        R(-2, -24, 4, 24, EARTH[2]); R(-2, -24, 1, 24, EARTH[4]); R(1, -24, 1, 24, EARTH[0]);
+        mass(R, [[-11, 9], [-12, 11], [-12, 13], [-12, 14], [-12, 14], [-12, 13], [-12, 11], [-11, 9]], -23, EARTH, 6);
+        R(-12, -19, 24, 1, EARTH[1]); R(-9, -21, 5, 1, EARTH[0]); R(-2, -21, 7, 1, EARTH[0]); R(-8, -17, 8, 1, EARTH[0]); R(2, -17, 4, 1, EARTH[0]);
+        R(-6, -17, 1, 4, EARTH[0]); R(4, -17, 1, 3, EARTH[0]);   /* the run */
+        moss(R, -3, -5, 5); stamp(R, TUFT[0], { h: GRASS[4], m: GRASS[3], d: GRASS[1] }, 1, -4, false);
       }), d);
     }
   };
-  /* the barkless tree in a2 — pale on one side, the side there is no north on */
+  /* the barkless tree in a2: pale on one side, the side there is no north on */
   skins.barktree = {
-    width: 0,
+    width: 10,
     draw: function (g, e, d) {
-      blit(g, sprite('barktree', 40, 64, 20, 61, function (R, gg) {
-        shadowOval(R, gg, 0, 0, 10, 3, 0.5);
-        R(-4, -48, 8, 48, C.bark); R(-4, -48, 4, 48, '#B8B0A4'); R(-4, -48, 1, 48, '#D8D0C4');
-        for (var k = 0; k < 7; k++) R(-3, -44 + k * 6, 3, 1, '#8A8278');
-        R(-6, -2, 3, 2, C.bark); R(3, -2, 4, 2, C.bark);
-        R(-12, -40, 8, 2, '#B8B0A4'); R(4, -36, 10, 2, C.bark);
-        canopy(R, gg, 0, -50, 15, 10, 77, OAK);
+      blit(g, sprite('barktree', 60, 74, 30, 70, function (R) {
+        trunk(R, 9, 46, 8);
+        for (var y = -44; y < -3; y++) {
+          var w = 4 + ((hash(y >> 2, 1, 88) * 3) | 0);
+          R(-4, y, w, 1, '#A8A096'); R(-4, y, 1, 1, '#C8C0B2'); R(-4 + w - 1, y, 1, 1, '#7A7270');
+          if (hash(y, 2, 88) < 0.2) R(-3, y, 3, 1, '#6A6266');
+        }
+        R(-3, -26, 3, 5, BARK[0]); R(-4, -27, 5, 1, '#C8C0B2');   /* the hollow somebody knocks from */
+        foliage(R, dome(0, -54, 19, 13, 12, 7), LEAF.moss, 77, 0.3);
       }), d);
     }
   };
+  var LIT0 = L() && L().LIT;
+  if (LIT0 && LIT0.woods) Object.assign(LIT0.woods, { wallH: 0, len: 0, fogA: 0.16, shade: [0.01, 0.045, 0.07], shadeA: 0.4, amb: [0.27, 0.35, 0.50], key: [0.32, 0.40, 0.58] });
+
   /* Pixi callers own and clear the destination container between frames. */
   var pixiCanvasIds = new WeakMap<HTMLCanvasElement, number>(), nextPixiCanvasId = 0;
   function pixiContext(container: import('pixi.js').Container) {
