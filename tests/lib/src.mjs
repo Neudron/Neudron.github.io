@@ -14,7 +14,7 @@ import os from 'node:os';
 const STRIP_DIR = path.join(os.homedir(), '.cache', 'neu-gate', 'strip-' + process.version);
 function strip(src) {
   const out = path.join(STRIP_DIR, crypto.createHash('sha1').update(src).digest('hex') + '.js');
-  try { return fs.readFileSync(out, 'utf8'); } catch {}
+  try { const c = fs.readFileSync(out, 'utf8'); if (c.length === src.length) return c; } catch {} // stripping keeps the length; a power-off can leave the file empty
   const js = stripTypeScriptTypes(src);
   try {
     fs.mkdirSync(STRIP_DIR, { recursive: true });

@@ -1,6 +1,7 @@
 /* fixes149.mjs — the desk compartment, the photograph, the garage objective.
    Run: node tests/fixes149.mjs */
 import { readSrc, srcExists, srcStat, srcPath } from './lib/src.mjs';
+import { seedRandom } from './lib/seed.mjs';
 import { JSDOM } from 'jsdom';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -29,6 +30,7 @@ function boot(reduce, files) {
   const q = [];
   const rects = [];
   let clock = 0;
+  seedRandom(w, 149);   /* the crossed place is a 1-in-5 roll; the check below needs one that is not the default */
   w.document.querySelectorAll('noscript').forEach(n => n.remove());
   w.requestAnimationFrame = (cb) => { q.push(cb); return q.length; };
   w.cancelAnimationFrame = () => {};
