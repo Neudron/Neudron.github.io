@@ -1596,15 +1596,15 @@
     var Pm = Math.max(1, Math.round(1.143 * g.k)), tr = clampN(m.travel, 0, 1), e = tr * tr * (3 - 2 * tr);
     var ax = g.boxX + m.x * g.boxScale, ay = g.boxY + m.y * g.boxScale;
     var ox = m.x - 160, oy = m.y - 160, ol = Math.hypot(ox, oy) || 1;
-    var rx = ax + ox / ol * 22 * Pm, ry = ay + oy / ol * 22 * Pm;          /* body outside the rim, hand on it */
+    var rx = ax + ox / ol * 24 * Pm, ry = ay + oy / ol * 34 * Pm;          /* body outside the rim, hand on it */
     var sx0 = g.who[0], sy0 = g.baseline - 16 * g.P - 30 * Pm;
     return { x: sx0 + (rx - sx0) * e, y: sy0 + (ry - sy0) * e, Pm: Pm, travel: tr, hand: bv.anchors.hand };
   }
   /* where a spell lands: his current shoulder, on the rim or at the stall */
   function merchShoulder(g) {
     var r = rimMerchant(g);
-    if (r && r.travel > 0.02) return { x: r.x + 12 * r.Pm, y: r.y + 13 * r.Pm };
-    return { x: g.who[0], y: g.baseline - 30 * g.P };
+    if (r && r.travel > 0.02) return { x: r.x + 17 * r.Pm, y: r.y + 6 * r.Pm };
+    return { x: g.who[0] + 17 * g.P, y: g.baseline - 35 * g.P };
   }
   function drawRimMerchant(g, sp, t) {
     var MD = NEU.merchantDuel, r = rimMerchant(g);
@@ -1616,14 +1616,12 @@
       var bl = Math.hypot(b.x1 - b.x0, b.y1 - b.y0) || 1, kk = (still() ? 0.5 : 1 - ra / 0.12) * 3 * Pm;
       kx = (b.x1 - b.x0) / bl * kk; ky = (b.y1 - b.y0) / bl * kk;
     }
-    var cx = Math.round(r.x + kx), fy = Math.round(r.y + 30 * Pm + ky);
-    var shx = cx / Pm + 12, shy = fy / Pm - 17;
-    var hx = r.hand ? (g.boxX + r.hand.x * g.boxScale) / Pm : cx / Pm + mp.tx, hy = r.hand ? (g.boxY + r.hand.y * g.boxScale) / Pm : fy / Pm + mp.ty;
-    MD.duelArm(ctx, shx, shy, hx, hy, Pm, '#B8923E', '#E4C46A', MD.INKC);
-    MD.drawMerchant(ctx, cx, fy, Pm, {
-      breath: mst.breath, sing: mst.sing, flinch: mst.flinch, slump: false, glare: mst.glare,
-      laugh: mst.laugh || mst.pose === 'laugh', laughBob: mst.laughBob, pupilX: mp.px, pupilY: mp.py
-    });
+    /* frame px: the middle of his 82 px sits on the rim point, the live arm ends on the throw's origin */
+    var x0 = Math.round(r.x + kx) - MD.AX * Pm, y0 = Math.round(r.y + ky) - (MD.AY - 25) * Pm;
+    ctx.drawImage(MD.merchantFrame(mst, true), x0, y0, MD.MERCH_W * Pm, MD.MERCH_H * Pm);
+    var hx = r.hand ? g.boxX + r.hand.x * g.boxScale : x0 + (MD.AX + mp.tx) * Pm, hy = r.hand ? g.boxY + r.hand.y * g.boxScale : y0 + (MD.AY + mp.ty) * Pm;
+    var arm = MD.rimArm((hx - x0) / Pm - MD.AX, (hy - y0) / Pm - MD.AY);
+    ctx.drawImage(arm.img, Math.round(hx - arm.x * Pm), Math.round(hy - arm.y * Pm), arm.img.width * Pm, arm.img.height * Pm);
   }
   /* S.beam: the spell leaves the player and ends on his current shoulder. Reduced motion: one steady frame. */
   function drawBeam(g, t) {
@@ -1949,9 +1947,8 @@
     var colRight = who[1] + 2 * pitch;
     var mineX = colLeft;
     var strumY = Y(202) - ((N * P) >> 1);
-    var playerY = Y(438);
+    var playerY = Y(438);                       /* the line the receptor bank must stay above */
     var baseline = Y(450) + 16 * P;             /* Merchant's feet are Y(450); the counter ends 16P below them */
-    var head = playerY - 52 * P;
     var noteStartY = h;
 
     var dlgH = R(62), dlgY = Y(38), hudX = X(36), hudW = R(441);
@@ -1962,7 +1959,8 @@
     var scoreY = by + Math.round(statusH * 0.68);
 
     var popX = X(1140), popY = Y(146);
-    var chestX = who[1], chestY = playerY - 22 * P;
+    var heroY = Y(560);                         /* the hero's soles, downstage of the counter */
+    var chestX = who[1], chestY = heroY - 26 * P;
 
     geomCache = {
       gw: gw, gh: gh, gr: gr, gt: gt, ga: ga,
@@ -1972,8 +1970,8 @@
       baseline: baseline, stage: baseline, by: by, statusH: statusH, scoreY: scoreY,
       hudX: hudX, hudW: hudW, dlgY: dlgY, dlgH: dlgH, bar: bar, tp: tp, ctr: ctr, playerY: playerY,
       floor: h, battleTop: Y(0), battleBottom: baseline, usableH: baseline - Y(0),
-      tall: tall, who: who, cs: P, head: head, popX: popX, popY: popY,
-      chestX: chestX, chestY: chestY,
+      tall: tall, who: who, cs: P, popX: popX, popY: popY,
+      heroY: heroY, chestX: chestX, chestY: chestY,
       boxX: boxX, boxY: boxY, boxSize: boxSize, boxCx: boxCx, boxCy: boxCy, boxScale: boxScale,
       arenaSize: ARENA_SIZE,
       /* px per song-second: the spawn edge (the screen bottom, a mushroom's top) to the receptor in approachS seconds */
@@ -1985,202 +1983,42 @@
 
   var lastFontCtx: any = null, lastFont = '';
   function text(str, x, y, size, col, align?) {
-    var rx = Math.round(x), ry = Math.round(y), sz = Math.round(size);
+    var rx = Math.round(x), ry = Math.round(y), sz = Math.max(16, Math.round(size / 16) * 16);
     var f = sz + 'px "Pixelify Sans"';
     if (ctx !== lastFontCtx || f !== lastFont) { ctx.font = f; lastFontCtx = ctx; lastFont = f; }
     ctx.textAlign = align || 'center'; ctx.textBaseline = 'middle';
-    var o = sz >= 48 ? 4 : 2;
+    var o = sz >= 48 ? 6 : 2;
     ctx.fillStyle = INK;
+    if (o > 2) { ctx.fillText(str, rx - 4, ry - 4); ctx.fillText(str, rx + 4, ry - 4); ctx.fillText(str, rx - 4, ry + 4); ctx.fillText(str, rx + 4, ry + 4); }
     ctx.fillText(str, rx - o, ry); ctx.fillText(str, rx + o, ry);
     ctx.fillText(str, rx, ry - o); ctx.fillText(str, rx, ry + o);
     ctx.fillStyle = col; ctx.fillText(str, rx, ry);
   }
 
-  /* Cohesive beveled pixel battle panel with inner plum trim and brass corner clasps.
-     Strictly bounded inside [x..x+w, y..y+h] so zero pixels leak outside panel bounds. */
-  function battlePanel(x, y, w, h, opts?) {
-    var ix = x | 0, iy = y | 0, iw = w | 0, ih = h | 0;
-    var o = opts || {};
-    var u = o.u || 2;
-    var topCol = o.topCol || '#A88EC2';
-    var botCol = o.botCol || '#685082';
-    var bgCol = o.bgCol || '#0E0B12';
-    var innerCol = o.innerCol || '#251B34';
-
-    ctx.fillStyle = bgCol;
-    ctx.fillRect(ix, iy, iw, ih);
-
-    if (o.headerH && o.headerH > 0) {
-      ctx.fillStyle = o.headerCol || '#161120';
-      ctx.fillRect(ix + u + 1, iy + u + 1, Math.max(0, iw - 2 * u - 2), o.headerH);
-      ctx.fillStyle = innerCol;
-      ctx.fillRect(ix + u + 1, iy + u + 1 + o.headerH, Math.max(0, iw - 2 * u - 2), 1);
-    }
-
-    /* Directional pixel rim */
-    ctx.fillStyle = topCol;
-    ctx.fillRect(ix, iy, iw, u);
-    ctx.fillRect(ix, iy, u, ih);
-    ctx.fillStyle = botCol;
-    ctx.fillRect(ix, iy + ih - u, iw, u);
-    ctx.fillRect(ix + iw - u, iy, u, ih);
-
-    /* 1px ink moat + 1px inner trim */
-    if (iw > 2 * u + 4 && ih > 2 * u + 4) {
-      ctx.fillStyle = '#07050A';
-      ctx.fillRect(ix + u, iy + u, iw - 2 * u, 1);
-      ctx.fillRect(ix + u, iy + ih - u - 1, iw - 2 * u, 1);
-      ctx.fillRect(ix + u, iy + u, 1, ih - 2 * u);
-      ctx.fillRect(ix + iw - u - 1, iy + u, 1, ih - 2 * u);
-
-      ctx.fillStyle = innerCol;
-      ctx.fillRect(ix + u + 1, iy + u + 1, iw - 2 * u - 2, 1);
-      ctx.fillRect(ix + u + 1, iy + ih - u - 2, iw - 2 * u - 2, 1);
-      ctx.fillRect(ix + u + 1, iy + u + 1, 1, ih - 2 * u - 2);
-      ctx.fillRect(ix + iw - u - 2, iy + u + 1, 1, ih - 2 * u - 2);
-    }
-
-    /* Brass corner L-clasps + lit corner rivets */
-    if (o.brass !== false) {
-      var cl = 3 * u;
-      var cMain = o.brassCol || '#E4C46A';
-      var cLit = o.brassLit || '#FFE88A';
-      ctx.fillStyle = cMain;
-      ctx.fillRect(ix, iy, cl, u); ctx.fillRect(ix, iy, u, cl);
-      ctx.fillRect(ix + iw - cl, iy, cl, u); ctx.fillRect(ix + iw - u, iy, u, cl);
-      ctx.fillRect(ix, iy + ih - u, cl, u); ctx.fillRect(ix, iy + ih - cl, u, cl);
-      ctx.fillRect(ix + iw - cl, iy + ih - u, cl, u); ctx.fillRect(ix + iw - u, iy + ih - cl, u, cl);
-      ctx.fillStyle = cLit;
-      ctx.fillRect(ix, iy, u, u);
-      ctx.fillRect(ix + iw - u, iy, u, u);
-      ctx.fillRect(ix, iy + ih - u, u, u);
-      ctx.fillRect(ix + iw - u, iy + ih - u, u, u);
+  /* The HUD's one material: an ink plate in a brass frame, lit from above. u = the art px. */
+  var BRASS = ['#4E2C1E', '#855420', '#C08A34', '#ECC65E', '#FFF0AE'], PLATE = '#1A1026';
+  function plate(x, y, w, h, u, hot?) {
+    var b = hot ? ['#40101E', '#7E1A3C', '#A82C44', '#FF5A6E', '#FFC0A0'] : BRASS, F = function (col, a, c, d, e) { ctx.fillStyle = col; ctx.fillRect(x + a, y + c, d, e); }, i;
+    F(INK, -u, 0, w + 2 * u, h); F(INK, 0, -u, w, h + 2 * u);
+    F(b[2], 0, 0, w, h);
+    F(b[4], u, 0, w - 2 * u, u); F(b[3], 0, u, u, h - 2 * u);
+    F(b[1], u, h - u, w - 2 * u, u); F(b[1], w - u, u, u, h - 2 * u);
+    F(PLATE, u, u, w - 2 * u, h - 2 * u);
+    F('#0E0818', u, u, w - 2 * u, u); F('#0E0818', u, u, u, h - 2 * u);
+    for (i = 0; i < 4; i++) {                       /* corner studs */
+      var cx = i & 1 ? w - 2 * u : 0, cy = i & 2 ? h - 2 * u : 0;
+      F(b[3], cx, cy, 2 * u, 2 * u); F(b[4], cx, cy, u, u); F(b[1], cx + u, cy + u, u, u);
     }
   }
-
-  function panel(x, y, w, h, rimCol?) {
-    battlePanel(x, y, w, h, {
-      u: 2,
-      topCol: rimCol || '#A88EC2',
-      botCol: rimCol ? '#685082' : '#685082',
-      brass: true
-    });
-  }
-
-  function pxHudDivider(x, y0, y1, u) {
-    var ix = x | 0, top = y0 | 0, bot = y1 | 0, h = bot - top;
-    if (h <= 4) return;
-    ctx.fillStyle = '#07050A';
-    ctx.fillRect(ix - 1, top, u + 2, h);
-    ctx.fillStyle = '#36274C';
-    ctx.fillRect(ix, top, u, h);
-    ctx.fillStyle = '#8A729E';
-    ctx.fillRect(ix - u, top, 3 * u, u);
-    ctx.fillRect(ix - u, bot - u, 3 * u, u);
-  }
-
-  function pxDiamond(cx, cy, u, col) {
-    var x = cx | 0, y = cy | 0;
-    ctx.fillStyle = INK;
-    ctx.fillRect(x - u - 1, y - u - 1, 2 * u + 3, 2 * u + 3);
-    ctx.fillStyle = col;
-    ctx.fillRect(x - u, y - (u >> 1), 2 * u + 1, u);
-    ctx.fillRect(x - (u >> 1), y - u, u, 2 * u + 1);
-  }
-
-  function pxAsterisk(cx, cy, u, col) {
-    var x = cx | 0, y = cy | 0;
-    ctx.fillStyle = INK;
-    ctx.fillRect(x - 2 * u, y - 2 * u, 4 * u + 1, 4 * u + 1);
-    ctx.fillStyle = col;
-    ctx.fillRect(x - (u >> 1), y - 2 * u + 1, u, 4 * u - 1);
-    ctx.fillRect(x - 2 * u + 1, y - (u >> 1), 4 * u - 1, u);
-    ctx.fillRect(x - u, y - u, 2 * u + 1, 2 * u + 1);
-  }
-
-  var MINI_ARR_7 = [
-    '...#...',
-    '..##...',
-    '.######',
-    '#######',
-    '.######',
-    '..##...',
-    '...#...'
-  ];
-  function pxMiniArrow(dir, cx, cy, u, col) {
-    var s = Math.max(1, u | 0);
-    var x0 = Math.round(cx - (7 * s) / 2), y0 = Math.round(cy - (7 * s) / 2);
-    for (var pass = 0; pass < 2; pass++) {
-      ctx.fillStyle = pass === 0 ? INK : col;
-      var off = pass === 0 ? 1 : 0;
-      for (var r = 0; r < 7; r++) {
-        for (var c = 0; c < 7; c++) {
-          var sr = dir === 0 ? r : dir === 3 ? r : dir === 2 ? c : (6 - c);
-          var sc = dir === 0 ? c : dir === 3 ? (6 - c) : dir === 2 ? r : r;
-          if (MINI_ARR_7[sr].charAt(sc) === '#') {
-            ctx.fillRect(x0 + c * s + off, y0 + r * s + off, s, s);
-          }
-        }
-      }
-    }
-  }
-
-  function pxKeycap(x, y, w, h, u, label, active, accent, fsz) {
-    var ix = x | 0, iy = y | 0, iw = w | 0, ih = h | 0;
-    var acc = accent || '#FFE35A';
-    ctx.fillStyle = '#07050A';
-    ctx.fillRect(ix - 1, iy - 1, iw + 2, ih + 2);
-    ctx.fillStyle = active ? '#322348' : '#1D152B';
-    ctx.fillRect(ix, iy, iw, ih);
-    ctx.fillStyle = active ? acc : '#967CB2';
-    ctx.fillRect(ix, iy, iw, u);
-    ctx.fillRect(ix, iy, u, ih);
-    ctx.fillStyle = active ? '#5C4478' : '#493762';
-    ctx.fillRect(ix, iy + ih - u, iw, u);
-    ctx.fillRect(ix + iw - u, iy, u, ih);
-    if (label) {
-      text(label, ix + (iw >> 1), iy + (ih >> 1), fsz, active ? acc : '#EDE4F5');
-    }
-  }
-
-  function pxPill(x, y, w, h, bg, rim, label, col, fsz) {
-    var ix = x | 0, iy = y | 0, iw = w | 0, ih = h | 0;
-    ctx.fillStyle = '#07050A';
-    ctx.fillRect(ix - 1, iy - 1, iw + 2, ih + 2);
-    ctx.fillStyle = bg;
-    ctx.fillRect(ix, iy, iw, ih);
-    ctx.fillStyle = rim;
-    ctx.fillRect(ix, iy, iw, 2);
-    ctx.fillRect(ix, iy + ih - 2, iw, 2);
-    ctx.fillRect(ix, iy, 2, ih);
-    ctx.fillRect(ix + iw - 2, iy, 2, ih);
-    text(label, ix + (iw >> 1), iy + (ih >> 1), fsz, col);
-  }
-
-  function pxPortraitSlot(x, y, w, h, u, spr, scale, rimTop, rimBot, bg) {
-    var ix = x | 0, iy = y | 0, iw = w | 0, ih = h | 0;
-    ctx.fillStyle = '#07050A';
-    ctx.fillRect(ix - 1, iy - 1, iw + 2, ih + 2);
-    ctx.fillStyle = bg || '#171122';
-    ctx.fillRect(ix, iy, iw, ih);
-    ctx.fillStyle = rimTop || '#8A70A4';
-    ctx.fillRect(ix, iy, iw, u);
-    ctx.fillRect(ix, iy, u, ih);
-    ctx.fillStyle = rimBot || '#4E3B66';
-    ctx.fillRect(ix, iy + ih - u, iw, u);
-    ctx.fillRect(ix + iw - u, iy, u, ih);
-    if (spr) {
-      var sw = spr.width * scale, sh = spr.height * scale;
-      ctx.drawImage(spr, ix + ((iw - sw) >> 1), iy + ((ih - sh) >> 1), sw, sh);
+  /* two short chains up to the awning */
+  function chains(x0, x1, y, u) {
+    for (var i = 0; i < 2; i++) for (var yy = y - 2 * u, n = 0; yy > -2 * u; yy -= 2 * u, n++) {
+      ctx.fillStyle = INK; ctx.fillRect((i ? x1 : x0) - u, yy, 3 * u, 2 * u);
+      ctx.fillStyle = BRASS[n & 1 ? 1 : 3]; ctx.fillRect(i ? x1 : x0, yy, u, 2 * u);
     }
   }
 
   /* ── the art ──────────────────────────────────────────────────── */
-  function mkc(w, h) {
-    var c = document.createElement('canvas');
-    c.width = Math.max(1, w | 0); c.height = Math.max(1, h | 0);
-    return c;
-  }
   function beatNum(sp) {
     if (round > 0 || sp < 0) return sp / (60 / BPM[round]);
     var s = sectionOf(sp);
@@ -2195,123 +2033,52 @@
     return (b - bi) * bl < 0.14;
   }
 
-  /* Closed shop after hours: baked once per w|h|P|won.
-     Layer 1 (wallBake): coal #120F18, subtle <=1.15:1 right bricks,
-     76-logical slatted plum shutter + stepped oxblood valance, pendant lamp
-     with 3 static <=1.3:1 two-tone dither rings, and 24x40 wager axe on
-     two brass pegs (<=1.5:1 against coal, omitted after victory).
-     Layer 3 (counterBake): 60x18 shop counter drawn over Merchant's arm root. */
-  var GRID_CELL = 20;    /* logical px per grid cell */
-  /* deltarunesim vZ: 50px cells, two layers drifting (t*0.9)%50 and (t*0.5)%50 +25 at 30 fps; scaled 480->180 logical rows */
-  var GRID_DRIFT = [10, 5.6];  /* logical px/s per layer, same in rhythm and soul phases */
-  var stageCache: any = { key: '', wall: null, counter: null };
-  function ensureStageBake(g) {
-    var key = g.w + '|' + g.h + '|' + g.P + '|' + g.baseline + '|' + g.who[0] + '|' + (won ? 1 : 0);
-    if (stageCache.key === key && stageCache.wall && stageCache.counter) return stageCache;
-    var P = g.P, mx = g.who[0], base = g.baseline;
-    var wall = mkc(g.w, g.h), wg = wall.getContext('2d');
-    var counter = mkc(60 * P, 24 * P), cg = counter.getContext('2d');
-    if (wg) {
-      var R = function (lx, ly, lw, lh, col) {
-        wg.fillStyle = col;
-        wg.fillRect(mx + lx * P, base + ly * P, lw * P, lh * P);
-      };
-      /* Stepped violet horizon backdrop (zero smooth gradients, 1px Bayer seam strips) */
-      var BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-      var skyStops = [
-        { end: 0.30, col: '#090912' },
-        { end: 0.55, col: '#0E0A1D' },
-        { end: 0.78, col: '#150E2A' },
-        { end: 1.00, col: '#1E1338' }
-      ];
-      var bandTop = 0;
-      for (var si = 0; si < skyStops.length; si++) {
-        var bandEnd = si === skyStops.length - 1 ? base : Math.round(base * skyStops[si].end);
-        wg.fillStyle = skyStops[si].col;
-        wg.fillRect(0, bandTop, g.w, Math.max(0, bandEnd - bandTop));
-        if (si < skyStops.length - 1 && bandEnd > bandTop) {
-          wg.fillStyle = skyStops[si + 1].col;
-          for (var bx = 0; bx < g.w; bx += P) {
-            var gx = Math.floor(bx / P), gy = Math.floor((bandEnd - P) / P);
-            if (BAYER4[(gx & 3) + ((gy & 3) << 2)] < 8) wg.fillRect(bx, bandEnd - P, P, P);
-          }
-        }
-        bandTop = bandEnd;
-      }
-      /* Horizon accent line right above the dark plank floor */
-      wg.fillStyle = '#5A2A70';
-      wg.fillRect(0, Math.max(0, base - P), g.w, P);
-      /* Subtle stepped floor beneath baseline so the STYLE bar sits grounded */
-      wg.fillStyle = '#0D0916';
-      wg.fillRect(0, base, g.w, Math.max(0, g.h - base));
-      var floorMid = base + Math.round((g.h - base) * 0.45);
-      wg.fillStyle = '#07050D';
-      wg.fillRect(0, floorMid, g.w, Math.max(0, g.h - floorMid));
-      wg.fillStyle = '#181028';
-      wg.fillRect(0, floorMid, g.w, P);
-
-      /* Baseline 4P plank band in muted counter-top tones (<= 1.4:1 against coal) */
-      var pStart = Math.floor(-mx / (12 * P)) - 1, pEnd = Math.ceil((g.w - mx) / (12 * P)) + 1;
-      R(pStart * 12, 0, (pEnd - pStart + 1) * 12, 1, '#261B15');
-      for (var pi = pStart; pi <= pEnd; pi++) {
-        R(pi * 12, 1, 11, 3, (pi & 1) ? '#1E1511' : '#221813');
-        R(pi * 12 + 11, 1, 1, 3, '#140E0C');
-      }
-
-    }
-    if (cg) {
-      var CR = function (x, y, w, h, col) {
-        cg.fillStyle = col;
-        cg.fillRect(x * P, y * P, w * P, h * P);
-      };
-      /* 60x18 shop counter (y = 6..24 inside 60x24 canvas; till sits on top at y = 2..6) */
-      CR(0, 6, 60, 1, '#B07A4A');
-      CR(0, 7, 60, 1, '#8A5A32');
-      for (var vx2 = 0; vx2 < 60; vx2 += 8) {
-        CR(vx2, 8, 8, 2, '#8A2E40');
-        CR(vx2 + 6, 8, 2, 2, '#5E1E2C');
-        CR(vx2 + 2, 10, 4, 1, '#8A2E40');
-      }
-      for (var px2 = 0; px2 < 60; px2 += 10) {
-        CR(px2, 11, 9, 12, ((px2 / 10) & 1) ? '#5A3418' : '#4E2D14');
-        CR(px2 + 9, 11, 1, 12, '#2E1A0C');
-        CR(px2 + 1, 13, 1, 1, '#C8A04A');
-        CR(px2 + 7, 13, 1, 1, '#C8A04A');
-        CR(px2 + 3 + ((px2 / 10) % 2), 18, 2, 1, '#3E2410');
-      }
-      CR(0, 23, 60, 1, '#2E1A0C');
-      /* Till on right corner of counter */
-      CR(46, 2, 8, 4, '#5A3418');
-      CR(47, 2, 6, 2, '#E4C46A');
-      CR(49, 1, 2, 1, '#FFE080');
-    }
-    /* Magenta grid, one cell larger than the screen so a wrapped offset never shows an edge */
-    stageCache = { key: key, wall: wall, counter: counter };
-    return stageCache;
+  /* The night market (rhythm-art.ts paints it once per layout in art px); the third song and the encore get the ruined one. */
+  function stageFor(g) {
+    var P = g.P;
+    return NEU.rhythmArt.stageArt({
+      W: Math.ceil(g.w / P), H: Math.ceil(g.h / P), mx: Math.round(g.who[0] / P), px: Math.round(g.who[1] / P),
+      base: Math.round(g.baseline / P), lip: Math.round(g.heroY / P) + 10, solo: Math.round(g.heroY / P), hot: round >= 2
+    });
   }
-
-  var gridT = 0, gridLast = -1;
-  function stage(g, frozen?) {
-    var b = ensureStageBake(g);
-    if (b.wall) ctx.drawImage(b.wall, 0, 0, g.w, g.h);
-    /* the wall clock only advances while the grid is moving: the box freezes it, then it resumes where it stopped */
-    var wall = performance.now() / 1000;
-    if (gridLast >= 0 && !frozen) gridT += Math.min(0.25, wall - gridLast);
-    gridLast = wall;
-    /* Wall-clock drift: never touches song time, so the backdrop cannot change at phase handoffs.
-       Drawn as rects (no texture upload); two layers like deltarunesim's vZ, second one half a cell off. */
-    var T = (window as any).__NEU_GRID_T != null ? (window as any).__NEU_GRID_T : gridT;
-    var P = g.P, cell = GRID_CELL * P, i, k, o;
-    for (k = 1; k >= 0; k--) {
-      o = (Math.floor((T * GRID_DRIFT[k]) % GRID_CELL) + (k ? GRID_CELL / 2 : 0)) % GRID_CELL * P;
-      ctx.fillStyle = k ? '#261238' : '#4A1B5C';
-      for (i = -cell + o; i < g.w; i += cell) ctx.fillRect(i, 0, P, g.baseline);
-      for (i = -cell + o; i < g.baseline; i += cell) ctx.fillRect(0, i, g.w, P);
+  function put(im, x, y, P) { ctx.drawImage(im, x * P, y * P, im.width * P, im.height * P); }
+  /* ambience runs on the wall clock and stands still while the box is open */
+  var airT = 0, airLast = -1;
+  function stage(g, sp, frozen) {
+    var R = stageFor(g), P = g.P, wall = performance.now() / 1000, calm = still(), mx = Math.round(g.who[0] / P), px = Math.round(g.who[1] / P), i, u, x, y;
+    if (airLast >= 0 && !frozen) airT += Math.min(0.25, wall - airLast);
+    airLast = wall;
+    var T = (window as any).__NEU_GRID_T != null ? (window as any).__NEU_GRID_T : airT, beat = calm ? 0 : Math.floor(beatNum(sp));
+    put(R.back, 0, 0, P);
+    put(R.bulbs[beat & 1], 0, 0, P);
+    var sway = calm ? [1, 1] : [[0, 1, 2, 1][Math.floor(T / 0.55) & 3], [0, 1, 2, 1][Math.floor(T / 0.55 + 1.4) & 3]];
+    put(R.lamp[sway[0]], mx + 56, 21, P);
+    if (round < 2) put(R.lamp[sway[1]], px - 78, 21, P);
+    if (calm) return;
+    if (round < 2) {
+      for (i = 0; i < 2; i++) {                    /* a moth on each lantern */
+        var a = Math.floor(T * 7 + i * 5) * 0.8, up2 = Math.floor(T * 7) & 1;
+        x = (i ? px - 66 : mx + 68) + Math.round(Math.cos(a * 0.7 + i) * 11); y = 43 + Math.round(Math.sin(a) * 6);
+        ctx.fillStyle = '#FFF0C8'; ctx.fillRect(x * P, y * P, P, P); ctx.fillRect((x - 1) * P, (y - up2) * P, P, P); ctx.fillRect((x + 1) * P, (y - up2) * P, P, P);
+      }
+      if (sp >= 0) for (i = 0; i < 3; i++) {       /* the gramophone lets go of a note on every beat */
+        var bn = beatNum(sp) - i, bi = Math.floor(bn); u = Math.floor((bn - bi + i) * 5) / 15;
+        x = R.cx + 14 + Math.round(u * 22 + Math.sin(u * 9 + bi) * 3); y = R.horn - 8 - Math.round(u * 26);
+        if (u < 0.9) put(R.note[(bi + 400) & 1], x, y, P);
+      }
+    } else for (i = 0; i < 22; i++) {              /* embers */
+      u = (T * (0.09 + (i % 5) * 0.022) + i * 0.137) % 1;
+      x = Math.round((i * 67) % (g.w / P) + Math.sin(u * 8 + i) * 5 + u * 12); y = Math.round(g.heroY / P + 8 - u * (g.heroY / P - 20));
+      ctx.fillStyle = u < 0.35 ? '#FFC45A' : u < 0.7 ? '#FF7A30' : '#A82C44'; ctx.fillRect(x * P, y * P, (i % 3 ? 1 : 2) * P, P);
     }
   }
-  function counterFront(g) {
-    var b = ensureStageBake(g);
-    if (b.counter) ctx.drawImage(b.counter, g.who[0] - 30 * g.P, g.baseline - 24 * g.P, 60 * g.P, 24 * g.P);
+  /* the front rows: each half row bobs a little after the last, hands go up when the style is good */
+  function crowd(g, sp) {
+    var R = stageFor(g), P = g.P, calm = still(), happy = won ? 4 : S.fx.state === 'fail' ? 0 : Math.floor(stylePctNow() / 120);
+    for (var i = 0; i < 4; i++) {
+      var bn = calm ? 0.9 : beatNum(sp) - i * 0.16, bob = bn - Math.floor(bn) < 0.4 ? (i + Math.floor(bn)) & 1 ? 2 : 1 : 0;
+      put((i < happy ? R.cheer : R.crowd)[i], 0, Math.ceil(g.h / P) - 38 - bob, P);
+    }
   }
 
   /* Merchant on the left (behind counter), Player on the right (facing left). */
@@ -2345,65 +2112,46 @@
     };
   }
   function drawMerchantLayer(g, sp, t) {
-    var MD = NEU.merchantDuel;
-    if (!MD) return;
+    var MD = NEU.merchantDuel, P = g.P, R = stageFor(g), mx = Math.round(g.who[0] / P), top = Math.round(g.baseline / P) - 16;
     var rm = rimMerchant(g);
-    if (rm && rm.travel > 0.02 && !won) return;     /* he is out on the rim */
-    var P = g.P, mx = g.who[0], fy = g.baseline - 16 * P;
-    var mst = merchantState(sp, t);
-    var mp = MD.merchantPose(mst);
-    /* Arm & prop drawn BEFORE counterFront so the counter hides the arm root */
-    if (mp.secondArm) {
-      MD.duelArm(ctx, Math.round(mx / P) + mp.secondArm[0], Math.round(fy / P) + mp.secondArm[1],
-        Math.round(mx / P) + mp.secondArm[2], Math.round(fy / P) + mp.secondArm[3], P, '#B8923E', '#E4C46A', MD.INKC);
+    if (MD && (!rm || rm.travel <= 0.02 || won)) {        /* else he is out on the rim */
+      var mst: any = merchantState(sp, t);
+      if (mst.flinch) mst.pose = 'flinch';
+      mst.hot = round >= 2; mst.glare = mst.glare || mst.hot;
+      put(MD.merchantFrame(mst), mx - MD.AX, top - MD.AY, P);
     }
-    MD.duelArm(ctx, Math.round(mx / P) + mp.shX, Math.round(fy / P) + mp.shY,
-      Math.round(mx / P) + mp.tx, Math.round(fy / P) + mp.ty, P, '#B8923E', '#E4C46A', MD.INKC);
-    if (mp.prop) {
-      MD.drawMerchantProp(ctx, mp.prop, Math.round(mx / P) + mp.tx, Math.round(fy / P) + mp.ty, P);
-    }
-    MD.drawMerchant(ctx, mx, fy, P, {
-      breath: mst.breath, sing: mst.sing, flinch: mst.flinch,
-      slump: mst.slump, glare: mst.glare, laugh: mst.laugh || mst.pose === 'laugh', laughBob: mst.laughBob, pupilX: mp.px, pupilY: mp.py
-    });
+    put(R.counter, mx - 43, top - 44, P);
   }
-  function drawPlayerLayer(g, t) {
-    var A = art(), P = g.P, MD = NEU.merchantDuel;
-    var px = g.who[1], py = g.playerY;
-    var mercHitA = hitAge(t);
-    var frameName = won ? 'victory' : mercHitA < 0.3 ? 'hurt' : S.mode === 'break' ? 'guard' : 'idle';
-    var spr = A.player && A.player[frameName];
-    if (spr) {
-      ctx.drawImage(spr, px - 18 * P, py - 52 * P, 36 * P, 52 * P);
-    }
-    /* Player press arm pointing the active hit lane for 80 ms (or held) */
-    if (MD && !won && S.mode !== 'break') {
-      var activeLane = -1;
-      for (var l = 0; l < 4; l++) {
-        if ((t - confirmAt[1][l] >= 0 && t - confirmAt[1][l] < 0.08) || keys[LANES[l]]) { activeLane = l; break; }
-      }
-      if (activeLane >= 0) {
-        var gx0 = Math.round(px / P) - 3, gy0 = Math.round(py / P) - 24;
-        var tgt = activeLane === 0 ? [-14, -24] : activeLane === 1 ? [-10, -14] : activeLane === 2 ? [-10, -38] : [10, -24];
-        MD.duelArm(ctx, gx0, gy0, Math.round(px / P) + tgt[0], Math.round(py / P) + tgt[1], P, '#6F5FA6', '#8a7bc4', MD.INKC);
-      }
-    }
+  /* the count-in bakes one pose per frame, so no first note pays for its own sprite */
+  var warmAt = 0;
+  function warmPoses() {
+    var MD = NEU.merchantDuel, n = warmAt++ % 11, hot = round >= 2;
+    if (!MD) return;
+    if (n < 4) MD.merchantFrame({ pose: 'call' + n, sing: 1, hot: hot, glare: hot });
+    else MD.heroFrame(['sing0', 'sing1', 'sing2', 'sing3', 'bounce', 'blink', 'hurt'][n - 4], hot);
   }
+  function drawPlayerLayer(g, sp, t) {
+    if (sp < 0) warmPoses();
+    var P = g.P, MD = NEU.merchantDuel, miss = pops.length ? pops[pops.length - 1] : null, lane = -1, age = 0.22;
+    if (!MD) return;
+    for (var l = 0; l < 4; l++) {
+      var a = t - confirmAt[1][l];
+      if (keys[LANES[l]]) a = Math.min(a < 0 ? 9 : a, 0.2);
+      if (a >= 0 && a < age) { age = a; lane = l; }
+    }
+    var name = won ? 'victory' : hitAge(t) < 0.3 || (miss && miss.r === 4 && t - miss.t >= 0 && t - miss.t < 0.28) ? 'hurt'
+      : S.mode === 'break' ? 'guard' : lane >= 0 ? 'sing' + lane
+      : still() ? 'idle' : beatFrac(sp) < 0.3 ? 'bounce' : (performance.now() % 3700) < 130 ? 'blink' : 'idle';
+    put(MD.heroFrame(name, round >= 2), Math.round(g.who[1] / P) - (MD.HERO_W >> 1), Math.round(g.heroY / P) - 84, P);
+  }
+  /* every authored pose has to resolve to a frame on the same canvas, so no pose can move his feet */
   function poseAnchors() {
     var g = geom(), MD = NEU.merchantDuel;
     if (!MD) return { hasPoseAnchors: false };
-    var A = art();
-    var poses = ['idle', 'call0', 'call1', 'call2', 'call3', 'raise0', 'raise1', 'raise2', 'raise3', 'release', 'flinch', 'laugh', 'slump'];
-    var maxDisp = 0;
-    for (var i = 0; i < poses.length; i++) {
-      var mp = MD.merchantPose({ pose: poses[i], breath: 0, pattern: 0 });
-      if (!mp) maxDisp = 999;
-    }
-    var pFrames = ['idle', 'guard', 'hurt', 'victory'];
-    for (var j = 0; j < pFrames.length; j++) {
-      if (!A.player || !A.player[pFrames[j]] || A.player[pFrames[j]].height !== 52) maxDisp = 999;
-    }
-    return { hasPoseAnchors: true, maxDisp: maxDisp, merchantY: g.baseline, playerY: g.playerY };
+    var ok = ['idle', 'call0', 'call1', 'call2', 'call3', 'raise0', 'raise1', 'raise2', 'raise3', 'release', 'flinch', 'laugh', 'slump'].every(function (p) {
+      var f = MD.merchantFrame({ pose: p, breath: 0, pattern: 0 }); return f && f.width === MD.MERCH_W && f.height === MD.MERCH_H;
+    }) && ['idle', 'guard', 'hurt', 'victory'].every(function (n) { var f = MD.heroFrame(n); return MD.HERO[n] && f.height === MD.HERO_H; });
+    return { hasPoseAnchors: true, maxDisp: ok ? 0 : 999, merchantY: g.baseline, playerY: g.playerY };
   }
 
   /* hazards and chart items are authored as grids, outlined with INK, and
@@ -2591,12 +2339,6 @@
   }
 
   var SOUL_HINTS = [
-    'Read the overhead lanes — step into the open column.',
-    'Watch the dotted bottle arcs — clear the landing X marks.',
-    'Count the 8 axe spokes — weave between fast and slow blades.',
-    'Spot the green gap on the rim — cross through the coin wall.'
-  ];
-  var SOUL_HINTS_SHORT = [
     'Step clear of the overhead drop lanes.',
     'Dodge bottle arcs & landing X marks.',
     'Weave between the 8 axe spokes.',
@@ -2629,40 +2371,31 @@
   function flashOff() { return !!((NEU.juice && NEU.juice.noFlash) || (NEU.settings && (NEU.settings.flash || NEU.settings.photosensitive))); }
   function textScale() { var c = document.documentElement.classList; return c.contains('text-xl') ? 1.5 : c.contains('text-lg') ? 1.25 : 1; }
   function gilt() { return !!(NEU.merchantRewards && NEU.merchantRewards.trim && NEU.merchantRewards.trim() === 'gilt'); }
-  /* a row-sliced solid: left/right edge as a function of the row, for tapers and diamonds */
-  function slab(x, y, h, step, edges, col) {
-    ctx.fillStyle = col;
-    for (var yy = 0; yy < h; yy += step) {
-      var e = edges(yy + (step >> 1)), hh = Math.min(step, h - yy);
-      if (e[1] > e[0]) ctx.fillRect(Math.round(x + e[0]), y + yy, Math.round(e[1] - e[0]), hh);
-    }
-  }
-  function diamond(cx, cy, r, col) {
-    var st = Math.max(2, r >> 3);
-    slab(cx - r, cy - r, 2 * r, st, function (yy) { var d = Math.abs(yy - r); return [d, 2 * r - d]; }, col);
-  }
-
-  /* far-left TP strip: bible §8 bar border (2px #fff rule, 2px #000 gap), maroon track, orange fill growing up */
+  /* far-left TP: a brass-capped glass tube, the charge rising in it */
   function drawTP(g, t) {
-    var T = g.tp, k = g.k, tp = tpNow(), st = Math.max(2, Math.round(2 * k));
-    var rule = Math.max(2, Math.round(2 * k)), gap = Math.max(2, Math.round(2 * k)), pad = rule + gap;
-    var wAt = function (yy) { return T.w * (1 - 0.22 * Math.max(0, Math.min(T.h, yy)) / T.h); };
-    var fillH = Math.round(T.h * tp / 100), edgeY = T.h - fillH;
-    slab(T.x - pad, T.y - pad, T.h + 2 * pad, st, function (yy) { return [0, wAt(yy - pad) + 2 * pad]; }, '#FFFFFF');
-    slab(T.x - gap, T.y - gap, T.h + 2 * gap, st, function (yy) { return [0, wAt(yy - gap) + 2 * gap]; }, '#000000');
-    slab(T.x, T.y, T.h, st, function (yy) { return [0, wAt(yy)]; }, '#3A0C16');
+    var T = g.tp, k = g.k, tp = tpNow(), u = Math.max(2, g.P >> 1), full = tp >= 100, i;
+    var F = function (col, x, y, w, h) { ctx.fillStyle = col; ctx.fillRect(x, y, w, h); };
+    F(INK, T.x - 2 * u, T.y - 4 * u, T.w + 4 * u, T.h + 8 * u);
+    F(BRASS[2], T.x - u, T.y, T.w + 2 * u, T.h); F(BRASS[3], T.x - u, T.y, u, T.h); F(BRASS[1], T.x + T.w, T.y, u, T.h);
+    F('#3A0C16', T.x, T.y, T.w, T.h); F('#5A1622', T.x + u, T.y, u, T.h);
+    var fillH = Math.round(T.h * tp / 100), y = T.y + T.h - fillH;
     if (fillH > 0) {
-      slab(T.x, T.y + edgeY, fillH, st, function (yy) { return [0, wAt(edgeY + yy)]; }, '#F5A03C');
-      slab(T.x + Math.round(2 * k), T.y + edgeY, fillH, st, function (yy) { return [0, Math.max(2, Math.round(4 * k))]; }, '#FFC775');
-      slab(T.x, T.y + edgeY, Math.max(2, Math.round(2 * k)), 1, function (yy) { return [0, wAt(edgeY)]; }, '#FFE9C2');
+      F('#F5A03C', T.x, y, T.w, fillH); F('#FFC775', T.x + u, y, u, fillH); F('#C0622C', T.x + T.w - 2 * u, y, 2 * u, fillH);
+      F(full ? '#FFF6D8' : '#FFE9C2', T.x, y, T.w, u);
     }
-    var tx = T.x + T.w + Math.round(10 * k), amber = '#FFC775';
-    text('TP', tx, T.y + Math.round(14 * k), Math.round(20 * k), amber, 'left');
-    text(String(tp), tx, T.y + Math.round(48 * k), Math.round(34 * k), tp >= 100 ? '#FFE9C2' : '#F5E9E0', 'left');
-    text('%', tx, T.y + Math.round(80 * k), Math.round(22 * k), amber, 'left');
+    for (i = 1; i < 8; i++) F(i & 1 ? '#7A3A2C' : INK, T.x + T.w - (i & 1 ? 2 : 4) * u, T.y + Math.round(T.h * i / 8), (i & 1 ? 2 : 4) * u, u);
+    for (i = 0; i < 2; i++) {                       /* caps */
+      var cy = i ? T.y + T.h - u : T.y - 3 * u;
+      F(BRASS[2], T.x - 2 * u, cy, T.w + 4 * u, 4 * u); F(BRASS[4], T.x - 2 * u, cy, T.w + 4 * u, u); F(BRASS[1], T.x - 2 * u, cy + 3 * u, T.w + 4 * u, u);
+    }
+    var tx = T.x + T.w + 4 * u, amber = '#FFC775';
+    text('TP', tx, T.y + Math.round(10 * k), 16 * k, amber, 'left');
+    text(String(tp), tx, T.y + Math.round(38 * k), 32 * k, full ? '#FFE9C2' : '#F5E9E0', 'left');
+    text('%', tx, T.y + Math.round(66 * k), 16 * k, amber, 'left');
     if (S.castReady) {            /* readiness is a marker AND words, and only while a cast is possible */
-      diamond(T.x + (T.w >> 1), T.y - Math.round(18 * k), Math.max(4, Math.round(7 * k)), '#FFD34E');
-      text('[' + (S.castKey || 'C') + '] CAST', T.x, T.y + T.h + Math.round(24 * k), Math.round(15 * k), '#FFD34E', 'left');
+      var pw = Math.round(92 * k), ph = Math.round(32 * k), py = T.y + T.h + 6 * u;
+      plate(T.x, py, pw, ph, u);
+      text('[' + (S.castKey || 'C') + '] CAST', T.x + (pw >> 1), py + (ph >> 1), 16 * k, '#FFD34E');
     }
   }
 
@@ -2682,33 +2415,35 @@
     var blast = t - overAt < 0.5;
     var shown = blast ? 500 : pct, tier = Math.min(5, Math.floor(shown / 100));
     var frac = (blast || t < fullUntil || shown >= 500) ? 1 : (shown - tier * 100) / 100;
-    var grade = gradeOf(shown), col = GRADE_COL[grade], trim = gilt() ? '#E4C46A' : '#FFFFFF';
-    var x0 = B.x + sx, y0 = B.y, w = B.w, h = B.h;
-    var ob = Math.max(2, Math.round(2 * k)), og = Math.max(2, Math.round(2 * k)), op = ob + og;
-    /* Crisp rectangular plate matching the unified frame grammar (2px #fff rule, 2px #000 gap) */
-    ctx.fillStyle = trim; ctx.fillRect(x0, y0, w, h);
-    ctx.fillStyle = '#000000'; ctx.fillRect(x0 + ob, y0 + ob, w - 2 * ob, h - 2 * ob);
-    ctx.fillStyle = '#120D1A'; ctx.fillRect(x0 + op, y0 + op, w - 2 * op, h - 2 * op);
-    /* leading diamond: the live grade */
-    var dr = Math.round(22 * k), dcx = x0 + Math.round(34 * k), dcy = y0 + (h >> 1);
-    diamond(dcx, dcy, dr + 3, '#000000'); diamond(dcx, dcy, dr, trim); diamond(dcx, dcy, dr - 3, '#161022'); diamond(dcx, dcy, dr - 6, col);
-    if (gilt()) { var sd = Math.max(2, Math.round(3 * k)); ctx.fillStyle = '#FFF2C4'; ctx.fillRect(dcx - (sd >> 1), dcy - dr - sd, sd, sd); ctx.fillRect(dcx - (sd >> 1), dcy + dr, sd, sd); }
-    text(grade, dcx, dcy, Math.round((grade === 'S+' ? 18 : 24) * k), '#120F18');
-    /* label, absolute value */
-    var lx = x0 + Math.round(68 * k), rx = x0 + w - Math.round(20 * k);
-    text('STYLE', lx, y0 + Math.round(14 * k), Math.round(14 * k), '#C8B6D8', 'left');
-    text(Math.round(shown) + '%', rx, y0 + Math.round(14 * k), Math.round(18 * k), '#F5E9E0', 'right');
-    /* track: bible §8 rule (2px #fff rule, 2px #000 gap, then the fill) */
-    var tx = lx, ty = y0 + Math.round(26 * k), tw = rx - lx, th = Math.max(8, Math.round(16 * k));
-    var tr = Math.max(2, Math.round(2 * k)), tg = Math.max(2, Math.round(2 * k));
-    ctx.fillStyle = '#FFFFFF'; ctx.fillRect(tx - tr - tg, ty - tr - tg, tw + 2 * (tr + tg), th + 2 * (tr + tg));
-    ctx.fillStyle = '#000000'; ctx.fillRect(tx - tg, ty - tg, tw + 2 * tg, th + 2 * tg);
-    ctx.fillStyle = '#221830'; ctx.fillRect(tx, ty, tw, th);
-    var fw = Math.round(tw * frac);
-    if (fw > 0) {
-      ctx.fillStyle = col; ctx.fillRect(tx, ty, fw, th);
-      ctx.fillStyle = '#FFFFFF'; ctx.globalAlpha = 0.35; ctx.fillRect(tx, ty, fw, Math.max(2, th >> 2)); ctx.globalAlpha = 1;
+    var grade = gradeOf(shown), col = GRADE_COL[grade], rich = gilt(), u = Math.max(2, g.P >> 1);
+    var x0 = B.x + sx, y0 = B.y, w = B.w, h = B.h, F = function (c, x, y, ww, hh) { ctx.fillStyle = c; ctx.fillRect(x, y, ww, hh); };
+    plate(x0, y0, w, h, u);
+    if (rich) { F(BRASS[3], x0 + 3 * u, y0 + 3 * u, w - 6 * u, u); F(BRASS[3], x0 + 3 * u, y0 + h - 4 * u, w - 6 * u, u); }
+    /* label row: name, one stud per banked 100, the figure */
+    var lx = x0 + Math.round(84 * k), rx = x0 + w - Math.round(20 * k), ly = y0 + Math.round(17 * k);
+    text('STYLE', lx, ly, 16 * k, '#E6CDA0', 'left');
+    text(Math.round(shown) + '%', rx, ly, 16 * k, '#F5E9E0', 'right');
+    for (i = 0; i < 5; i++) {
+      var nx = lx + Math.round((72 + i * 22) * k), ny = ly - 3 * u, lit = shown >= (i + 1) * 100 && !(t < fullUntil && shown === (i + 1) * 100);
+      F(INK, nx - u, ny - u, 7 * u, 7 * u); F(lit ? '#FFD34E' : '#3A2A4A', nx, ny, 5 * u, 5 * u);
+      F(lit ? '#FFF6D8' : '#54406A', nx, ny, 4 * u, u); F(lit ? '#C08A34' : '#2A1D3A', nx + u, ny + 4 * u, 4 * u, u);
     }
+    /* track */
+    var tx = lx, ty = y0 + Math.round(32 * k), tw = rx - lx, th = Math.max(8, Math.round(18 * k)), fw = Math.round(tw * frac);
+    F(BRASS[1], tx - 2 * u, ty - 2 * u, tw + 4 * u, th + 4 * u); F(BRASS[3], tx - 2 * u, ty + th + u, tw + 4 * u, u);
+    F(INK, tx - u, ty - u, tw + 2 * u, th + 2 * u); F('#2A1D3A', tx, ty, tw, th);
+    if (fw > 0) {
+      F(col, tx, ty, fw, th);
+      ctx.globalAlpha = 0.45; F('#FFFFFF', tx, ty + u, fw, u); ctx.globalAlpha = 0.3; F(INK, tx, ty + th - 2 * u, fw, 2 * u); ctx.globalAlpha = 1;
+      F('#FFF6D8', tx + fw - u, ty, u, th);
+    }
+    for (i = 1; i < 10; i++) F(INK, tx + Math.round(tw * i / 10), ty, u, i === 5 ? th : 2 * u);
+    /* the grade: a struck coin, a little larger than the plate */
+    var cR = Math.round((h + 8 * u) / 2 / u), ccx = x0 + Math.round(38 * k), ccy = y0 + (h >> 1);
+    [[cR, INK, 0], [cR - 1, BRASS[1], 0], [cR - 2, BRASS[3], 0], [cR - 2, BRASS[2], 1], [cR - 4, INK, 0], [cR - 5, PLATE, 0]].forEach(function (c: any) {
+      for (var r = c[2] ? 1 : -c[0]; r < c[0]; r++) { var e = Math.round(Math.sqrt(c[0] * c[0] - (r + 0.5) * (r + 0.5))) * u; F(c[1], ccx - e, ccy + r * u, 2 * e, u); }
+    });
+    text(grade, ccx, ccy + u, 32 * k, col);
     /* what was just lost: white glint 35 ms, red 100 ms, then the pale ghost settles by 550 ms */
     if (lossFx) {
       var la = t - lossFx.at;
@@ -2720,15 +2455,8 @@
         if (la < 0.035) { ctx.fillStyle = '#FFFFFF'; ctx.fillRect(lxp, ty - 2, lwp, th + 4); }
         else if (la < 0.135) { ctx.fillStyle = '#FF3B4E'; ctx.fillRect(lxp, ty, lwp, th); }
         else { ctx.globalAlpha = 1 - (la - 0.135) / 0.415; ctx.fillStyle = '#FFF1D6'; ctx.fillRect(lxp, ty, lwp, th); ctx.globalAlpha = 1; }
-        if ((flashOff() || shakeScale() === 0) && lossFx.hit) text('-' + Math.round(lossFx.from - lossFx.to), rx - Math.round(76 * k), y0 + Math.round(14 * k), Math.round(18 * k), '#FF8CA3', 'right');
+        if ((flashOff() || shakeScale() === 0) && lossFx.hit) text('-' + Math.round(lossFx.from - lossFx.to), rx - Math.round(76 * k), ly, 16 * k, '#FF8CA3', 'right');
       }
-    }
-    /* five fixed notches: one lights per completed 100-point tier */
-    var ns = Math.max(4, Math.round(8 * k)), ny = y0 + Math.round(48 * k);
-    for (i = 0; i < 5; i++) {
-      var nx = tx + Math.round(tw * (i + 0.5) / 5) - (ns >> 1), lit = shown >= (i + 1) * 100 && !(t < fullUntil && shown === (i + 1) * 100);
-      ctx.fillStyle = '#07050A'; ctx.fillRect(nx - 1, ny - 1, ns + 2, ns + 2);
-      ctx.fillStyle = lit ? '#FFD34E' : '#2A1D3A'; ctx.fillRect(nx, ny, ns, ns);
     }
   }
 
@@ -2757,24 +2485,20 @@
     ctx.globalAlpha = 1;
   }
 
-  /* Helper: canonical .tbox double-border frame (bible §8: 4px #fff, 4px #000 gap, 2px #fff rule) */
-  function drawTboxFrame(x, y, w, h, k, innerCol, fillCol) {
-    var fw = Math.max(2, Math.round(4 * k)), fg = Math.max(2, Math.round(4 * k)), fr = Math.max(1, Math.round(2 * k));
-    ctx.fillStyle = '#FFFFFF'; ctx.fillRect(x, y, w, h);
-    ctx.fillStyle = '#000000'; ctx.fillRect(x + fw, y + fw, w - 2 * fw, h - 2 * fw);
-    ctx.fillStyle = innerCol || '#FFFFFF'; ctx.fillRect(x + fw + fg, y + fw + fg, w - 2 * (fw + fg), h - 2 * (fw + fg));
-    ctx.fillStyle = fillCol || '#120D1A';
-    ctx.fillRect(x + fw + fg + fr, y + fw + fg + fr, w - 2 * (fw + fg + fr), h - 2 * (fw + fg + fr));
-    return fw + fg + fr;
-  }
-
-  /* the Merchant's line, in a canonical .tbox frame at the upper left (DOM #fnfMsg mirrors the same text for screen readers) */
+  /* the Merchant's line on a hung sign at the upper left (DOM #fnfMsg mirrors the same text for screen readers) */
   function drawDialogue(g, sp, t) {
-    var x = g.hudX, y = g.dlgY, w = g.hudW, h = g.dlgH, k = g.k;
-    var inset = drawTboxFrame(x, y, w, h, k, S.glare ? '#FF4A6E' : '#FFFFFF', '#120D1A');
-    var str = S.mode === 'break' ? SOUL_HINTS_SHORT[Math.max(0, Math.min(3, S.brkI >= 0 ? S.brkI : 0))] : (S.taunt || (TAUNT[round] && TAUNT[round][0]) || '');
+    var x = g.hudX, y = g.dlgY, w = g.hudW, h = g.dlgH, u = Math.max(2, g.P >> 1), i;
+    chains(x + 12 * u, x + w - 13 * u, y, u);
+    plate(x, y, w, h, u, S.glare);
+    for (i = 0; i < 5; i++) {                       /* the tail, toward his hat */
+      var tx = g.who[0] - (5 - i) * u, tw = 2 * (5 - i) * u;
+      ctx.fillStyle = INK; ctx.fillRect(tx - 2 * u, y + h + i * u, tw + 4 * u, u);
+      ctx.fillStyle = S.glare ? '#A82C44' : BRASS[2]; ctx.fillRect(tx - u, y + h + (i - 1) * u, tw + 2 * u, u);
+      ctx.fillStyle = PLATE; ctx.fillRect(tx, y + h + (i - 1) * u, tw, u);
+    }
+    var str = S.mode === 'break' ? SOUL_HINTS[Math.max(0, Math.min(3, S.brkI >= 0 ? S.brkI : 0))] : (S.taunt || (TAUNT[round] && TAUNT[round][0]) || '');
     if (!str) return;
-    var fs = Math.round(17 * k * textScale()), innerW = w - 2 * inset - Math.round(16 * k), lines, lh;
+    var fs = Math.max(32, Math.round(2 * g.k * textScale()) * 16), innerW = w - 12 * u, lines, lh;
     for (;;) {
       var ff = fs + 'px "Pixelify Sans"';
       ctx.font = ff; lastFontCtx = ctx; lastFont = ff;
@@ -2785,21 +2509,21 @@
         if (cur && ctx.measureText(tryS).width > innerW) { lines.push(cur); cur = words[wi]; } else cur = tryS;
       }
       lines.push(cur);
-      lh = Math.round(fs * 1.15);
-      if (lines.length * lh <= h - 2 * inset - 2 || fs <= 11) break;
-      fs--;
+      lh = Math.round(fs * (fs > 16 ? 1 : 1.25));
+      if (lines.length * lh <= h - 5 * u || fs <= 16) break;
+      fs -= 16;
     }
     var ty0 = y + (h >> 1) - ((lines.length - 1) * lh) / 2;
-    for (var li = 0; li < lines.length; li++) text(lines[li], x + (w >> 1), ty0 + li * lh, fs, S.glare ? '#FF8CA3' : '#F5E9E0');
+    for (var li = 0; li < lines.length; li++) text(lines[li], x + (w >> 1), ty0 + li * lh, fs, S.glare ? '#FFB0B8' : '#F5E9E0');
   }
 
-  /* top-right: compact canonical .tbox song counter cleanly inside the right margin */
+  /* top right: the song's number on a hung tag */
   function drawCounter(g) {
-    var k = g.k, label = round >= 3 ? 'ENCORE' : 'SONG ' + (round + 1) + ' / 3';
-    var bw = Math.round(136 * k), bh = Math.round(44 * k);
-    var bx = g.w - g.hudX - bw, by = g.dlgY;
-    drawTboxFrame(bx, by, bw, bh, k, gilt() ? '#E4C46A' : '#FFFFFF', '#120D1A');
-    text(label, bx + (bw >> 1), by + (bh >> 1), Math.round(14 * k), gilt() ? '#E4C46A' : '#F7EBF9');
+    var k = g.k, label = round >= 3 ? 'ENCORE' : 'SONG ' + (round + 1) + ' / 3', u = Math.max(2, g.P >> 1);
+    var bw = Math.round(136 * k), bh = Math.round(44 * k), bx = g.w - g.hudX - bw, by = g.dlgY;
+    chains(bx + 8 * u, bx + bw - 9 * u, by, u);
+    plate(bx, by, bw, bh, u, round >= 2);
+    text(label, bx + (bw >> 1), by + (bh >> 1), 16 * k, gilt() ? '#FFD34E' : '#F7EBF9');
   }
 
   /* bare Week 6 glyphs: kind 0 static, 1 note, 2 press, 3 confirm; ph = seconds into a two-frame action */
@@ -2825,6 +2549,29 @@
     if (to >= ye && capY + th > from) ctx.drawImage(im, l * 18 + 9, 0, 9, 6, bx, capY, bw, th);
   }
 
+  /* a landed note: four held frames of shards flying off the receptor in the lane's colour */
+  var HUE = ['#E070FF', '#3CC8FF', '#7CEB00', '#FF8A4C'], SHARDS = [[1, 1], [0, 1.2], [-1, 1], [-1, -1], [0, -1.2], [1, -1]];
+  function splash(l, ax, ay, age, P) {
+    var f = Math.floor(age / 0.05), cx = ax + (N * P >> 1), cy = ay + (N * P >> 1), i;
+    if (f < 0 || f > 3 || still()) return;
+    for (i = 0; i < 6; i++) {
+      var d = 0.8 * [8, 11, 14, 16][f], n = [3, 3, 2, 1][f], len = [1, 2, 2, 1][f];
+      for (var j = 0; j < len; j++) {
+        var x = Math.round(cx / P + SHARDS[i][0] * (d + j * 1.5) - n / 2) * P, y = Math.round(cy / P + SHARDS[i][1] * (d + j * 1.5) - n / 2) * P;
+        if (f < 3) { ctx.fillStyle = INK; ctx.fillRect(x - P, y, (n + 2) * P, n * P); ctx.fillRect(x, y - P, n * P, (n + 2) * P); }
+        ctx.fillStyle = f === 0 || (j === 0 && f === 1) ? '#FFFBEA' : HUE[l]; ctx.fillRect(x, y, n * P, n * P);
+      }
+    }
+  }
+  /* what a flying note leaves behind it */
+  function trail(l, x, y, dn, P) {
+    for (var i = 0; i < 3; i++) {
+      var w = [9, 5, 3][i], d = 10 + i * 3;
+      ctx.fillStyle = i ? DARK[l] : HUE[l];
+      ctx.fillRect(x + ((N - w) >> 1) * P, y + (dn < 0 ? -d - 2 : d) * P, w * P, 2 * P);
+    }
+  }
+
   function drawReceptors(g, sp, t, held) {
     if (won || S.arrowA <= 0.001) return;
     var P = g.P, aw = N * P;
@@ -2841,6 +2588,7 @@
       if (hitRecent || isHeld) glyph(3, l, ax + poff, ay + poff, pgs, t - confirmAt[1][l]);
       else if (down || blocked) glyph(2, l, ax + poff, ay + poff, pgs, t - Math.max(0, pressAt[l]));
       else glyph(0, l, ax + poff, ay + poff, pgs);
+      splash(l, ax, ay, t - confirmAt[1][l], P);
       if (blocked) {            /* the axe lane's crimson lock cross, small and over the glyph only */
         var cx = ax + (aw >> 1), cy = ay + (aw >> 1);
         for (var d = -2; d <= 2; d++) {
@@ -3170,14 +2918,14 @@
     var bu = boxReveal();
     observeHit();
 
-    /* 1-4. Stall: the grid freezes while the box is open */
-    stage(g, bu > 0.001);
+    /* 1-4. Stage, singers, front rows */
+    stage(g, sp, bu > 0.001);
     drawMerchantLayer(g, sp, t);
-    counterFront(g);
-    drawPlayerLayer(g, t);
+    drawPlayerLayer(g, sp, t);
+    crowd(g, sp);
     if (bu > 0.001 && !won) {
-      ctx.globalAlpha = still() ? 0.68 * S.boxA : 0.68 * easeIO(bu);
-      ctx.fillStyle = '#000000'; ctx.fillRect(0, 0, g.w, g.h); ctx.globalAlpha = 1;
+      ctx.globalAlpha = still() ? 0.64 * S.boxA : 0.64 * easeIO(bu);
+      ctx.fillStyle = '#0A0516'; ctx.fillRect(0, 0, g.w, g.h); ctx.globalAlpha = 1;
     }
 
     /* 5. Tray: opens as a line, then up; closes the other way */
@@ -3279,7 +3027,7 @@
         if (!n.hit && !n.done) {
           ctx.globalAlpha = n.kind ? 1 : S.arrowA;
           if (n.kind) itemIcon(n.kind, n.lane, x, y - half, P);
-          else glyph(1, n.lane, x, y - half, P);
+          else { if (n.end <= n.t) trail(n.lane, x, y, dn, P); glyph(1, n.lane, x, y - half, P); }
           ctx.globalAlpha = 1;
         }
       }
@@ -3302,9 +3050,8 @@
       ctx.globalAlpha = still() ? 1 : Math.min(1, (performance.now() - winAt) / 300);
       var resultW = Math.min(560, g.w - 48), resultH = 44 * P;
       var rx0 = (g.w - resultW) >> 1, ry0 = g.boxCy - (resultH >> 1);
-      battlePanel(rx0, ry0, resultW, resultH, {
-        u: Fw.u, brass: true, topCol: '#FFE35A', botCol: '#9A7424', headerH: 14 * P, headerCol: '#191322'
-      });
+      plate(rx0, ry0, resultW, resultH, P);
+      ctx.fillStyle = BRASS[1]; ctx.fillRect(rx0 + 3 * P, ry0 + 13 * P, resultW - 6 * P, P);
       if (NEU.glyph && NEU.glyph.compact()) {
         ctx.fillStyle = '#FFD34E'; NEU.glyph.draw(ctx, 'check', (g.w >> 1) - 7, ry0 + 6 * P);
       } else {

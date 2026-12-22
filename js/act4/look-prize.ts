@@ -1,9 +1,9 @@
 /* look-prize.js — Tenna's prize backstage (g_hall) and the three storm
    rooms behind the T staircase (h1_storm, h2_machine, h3_trip).
    ───────────────────────────────────────────────────────────────────
-   One key light from the top left; hue-shifted 5-step ramps (cool
-   blue-violet shadows, warm highlights). No gradients, no shadowBlur,
-   no Math.random, no per-frame allocation.
+   The hall is unlit material (js/render/light.ts lights it): ramps of
+   7 steps, one hue per wing. No gradients, no Math.random, no
+   per-frame allocation.
      prizefloor  one per room at (0,0): baked once at 1 px per world
                  unit (PAINT[v]), blitted each frame + live floor
                  overlay (ANIM[v]) skipped under reduced motion.
@@ -91,19 +91,9 @@
   }
 
   /* ── palettes: hue-shifted 5-step ramps (dark → light) ──────────── */
-  var SB = ['#0A090F', '#12111A', '#1A1822', '#26232F', '#322E3C'];   /* stage boards */
-  var DK = ['#181113', '#2B1D1A', '#422C23', '#5A3F2F', '#73543C'];   /* oak stage deck */
-  var VL = ['#1E0A12', '#3B1120', '#5E1A2C', '#82283A', '#A8424D'];   /* red velvet */
-  var GD = ['#4A2E14', '#82551C', '#B88428', '#E2B64A', '#F6DF86'];   /* Tenna gold */
   var ST = ['#0D0F16', '#181C26', '#262C38', '#394252', '#525E70'];   /* truss steel */
-  var RF = ['#070708', '#0E0D14', '#161520', '#201E2C'];              /* studio dark */
   var MO = ['#080A10', '#11161E', '#1A222A', '#26313A', '#36444E'];   /* storm moor */
   var SN = ['#0D0F16', '#1B1F2A', '#2B313F', '#404858', '#5B6576'];   /* moor stone */
-  var WT = ['#05070D', '#0B1220', '#122036', '#1E3452', '#325072'];   /* black pool */
-  var TL = ['#0E1216', '#1A2226', '#263236', '#364648', '#4A5E5D'];   /* h2 ceramic tile */
-  var CN = ['#121418', '#20242A', '#2E333B', '#40464F', '#565E68'];   /* h2 concrete */
-  var MY = ['#0C0814', '#181026', '#28183A', '#3C2452', '#563670'];   /* h3 mycelium */
-  var TP = ['#221238', '#3B1D5A', '#5E2A82', '#8A3EA6', '#C864D8'];   /* h3 glow soil */
 
   /* ── vending punch + drop state (NEU.vendPunch / NEU.vendDrop) ──── */
   var VP = { slot: -1, n: 0, at: 0 };
@@ -147,14 +137,6 @@
     }
     g.globalAlpha = 1;
   }
-  function ringPaint(R, cx, cy, rx, ry, col, gap?) {
-    var n = Math.round(Math.PI * 2 * Math.max(rx, ry));
-    for (var i = 0; i < n; i++) {
-      if (gap && gap(i / n)) continue;
-      var a = (i / n) * Math.PI * 2;
-      R(Math.round(cx + Math.cos(a) * rx), Math.round(cy + Math.sin(a) * ry), 1, 1, col);
-    }
-  }
   var GL: any = {
     A: ['010', '101', '111', '101', '101'],
     B: ['110', '101', '110', '101', '110'],
@@ -164,6 +146,7 @@
     I: ['111', '010', '010', '010', '111'],
     K: ['101', '101', '110', '101', '101'],
     L: ['100', '100', '100', '100', '111'],
+    M: ['10001', '11011', '10101', '10001', '10001'],
     N: ['1001', '1101', '1011', '1001', '1001'],
     O: ['010', '101', '101', '101', '010'],
     P: ['110', '101', '110', '100', '100'],
@@ -201,1692 +184,604 @@
     }
   }
 
-  /* ── g_hall: Tenna's TV-World Backstage (Refs 01–08) ────────────── */
-  var PL = ['#130918', '#1F1027', '#2C1735', '#3D2148', '#543062'];   /* dark plum 90s carpet */
-  var CR = ['#330A14', '#571224', '#7B1A32', '#96233F', '#963B51'];   /* muted burgundy-plum runner */
-  var DP = ['#090B14', '#121524', '#1B1F34', '#262C46', '#353D5E'];   /* diagonal stage planks */
-  var SG = ['#171E1C', '#25302D', '#34433E', '#455751', '#5B6F67'];   /* abandoned sage tiles */
-  var VG = ['#162A1E', '#254732', '#3F744E', '#6CB278', '#A8DC9E'];   /* phosphor glitch void */
-  var CB = ['#090D22', '#162052', '#26368A', '#3A52D8', '#6280FF'];   /* giant cobalt CRT */
-  var CT = ['#140A1C', '#281434', '#402052', '#5D3270', '#7E4C92'];   /* plush plum curtains */
-  var DW = ['#201C16', '#383228', '#544C3C', '#726852', '#90846A'];   /* cracked ochre drywall */
-
-  /* Shared CRT monitor slots [tileX, channel] along corridor north wall (y=11..12) — 13 unique shows */
-  var HALL_TVS = [
-    [14, 0], [16, 1], [21, 5], [23, 2], [25, 3],
-    [30, 6], [32, 7], [34, 4], [39, 8], [41, 9],
-    [43, 10], [48, 11], [50, 12]
-  ];
-  var TV_BOUNCE_COLS = [
-    '#64DDE8', '#D8DCE8', '#58F070', '#C884E8', '#F6DF86',
-    '#F4789C', '#F2B878', '#FFE068', '#C4CCD6', '#E4E2D0',
-    '#74D8F0', '#F09664', '#6E94FF'
-  ];
-  var BAY_FLOOR: any[] = [
-    [16, 3, 22, 12, 'Z'],
-    [16, 20, 22, 28, 'C-'],
-    [25, 3, 31, 12, 'C'],
-    [25, 20, 31, 28, 'B-'],
-    [34, 3, 40, 12, 'B'],
-    [34, 20, 40, 28, 'A-'],
-    [43, 3, 49, 12, 'A'],
-    [43, 20, 49, 28, 'S']
-  ];
-  /* Hard-edged 2-tone gel pool rows [dxSkew, halfW] skewed toward top-left truss can light */
-  var SPOT_ROWS = [
-    [-8, 12], [-7, 19], [-6, 25], [-5, 30], [-4, 34], [-3, 37], [-2, 39], [-1, 40],
-    [0, 40], [1, 39], [2, 37], [3, 34], [4, 29], [5, 24], [6, 17], [7, 10]
-  ];
-  /* Stepped octagonal Green Room podium mat rows [dy, halfW] */
-  var MAT_ROWS = [
-    [-11, 11], [-10, 13], [-9, 15], [-8, 17], [-7, 19], [-6, 21],
-    [-5, 22], [-4, 22], [-3, 22], [-2, 22], [-1, 22], [0, 22],
-    [1, 22], [2, 22], [3, 22], [4, 22], [5, 22],
-    [6, 21], [7, 19], [8, 17], [9, 15], [10, 13], [11, 11]
-  ];
-  /* 14 varied Rank-T plank break lengths along void edge */
-  var VOID_PLANK_END = [2, 9, 5, 13, 4, 11, 7, 14, 3, 10, 6, 12, 8, 5];
-  var BULB_SWING = [-1, 0, 1, 0];
-  var ALCOVE_BROKEN = [
-    [3, 23], [5, 22], [9, 23], [4, 26], [6, 26], [8, 25], [10, 24], [3, 27], [7, 28]
-  ];
-  function bayFloorKind(x, y) {
-    for (var bi = 0; bi < BAY_FLOOR.length; bi++) {
-      var b = BAY_FLOOR[bi];
-      if (x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3]) return b[4];
-    }
-    return '';
-  }
-  function animGlyphWord(g, text, cx, y, ox, oy, S, col) {
-    var total = 0, k, gl;
-    for (k = 0; k < text.length; k++) { gl = GL[text.charAt(k)]; if (gl) total += gl[0].length + 1; }
-    if (total > 1) total -= 1;
-    var cur = Math.round(cx - total / 2);
-    g.fillStyle = col;
-    for (k = 0; k < text.length; k++) {
-      gl = GL[text.charAt(k)];
-      if (!gl) continue;
-      var gw = gl[0].length;
-      for (var r = 0; r < 5; r++) for (var cc = 0; cc < gw; cc++) {
-        if (gl[r].charAt(cc) === '1') g.fillRect(ox + (cur + cc) * S, oy + (y + r) * S, S, S);
-      }
-      cur += gw + 1;
-    }
-  }
-  var HALL_SPOTS: any[] = [
-    [7, 15, '#F8F4C8'], [10, 16, '#C8F8D0'],
-    [19, 6, '#E8C8FF'], [19, 25, '#E4C0FF'],
-    [28, 6, '#DFC4FF'], [28, 25, '#A4F0F8'],
-    [37, 6, '#D8F8C4'], [37, 25, '#F8C4D8']
-  ];
-  var COUCH_STARS = [-11, -2, 7];
   var H3_SPORE_COLS = ['#66E8E0', '#F06AD0', '#F6D078', '#A882F0', '#88F8B4'];
   var POT_STEAM_COLS = ['#F8B4EC', '#C8A8FF', '#96F4EC', '#F8B4EC'];
   var POT_MUSH_COLS = ['#FF6BD6', '#66E8E0', '#FFE078', '#B894FF', '#88F8A4'];
   var H2_MOTH_JIT = [
     [-7, -4], [-2, -6], [5, -3], [8, 2], [2, 5], [-5, 3]
   ];
-  var WHEEL_WEDGES = [
-    [11, 4, 4, 4], [12, 8, 4, 4], [8, 9, 4, 4], [6, 5, 4, 4]
-  ];
 
-  function drawCrtMonitor(R, X, Y, ch, tx?) {
-    /* Outer dark plum TV wall housing (32x32 over y=11..12) */
-    R(X, Y, 32, 32, '#1A0F22');
-    R(X, Y, 32, 2, '#341D40');
-    R(X, Y + 30, 32, 2, '#100816');
-    /* Chunky retro CRT bezel varied across all 13 broadcast channels */
-    var bzDark = (ch === 0 || ch === 4) ? '#1E646C' : (ch === 1 || ch === 8) ? '#545864' : ch === 2 ? '#2A2D3A' : ch === 5 ? '#5E1E32' : ch === 6 ? '#5A4030' : ch === 7 ? '#243464' : ch === 9 ? '#4A4638' : ch === 10 ? '#4E243C' : ch === 11 ? '#6A3824' : ch === 12 ? '#1E2C5E' : '#584452';
-    var bzMid  = (ch === 0 || ch === 4) ? '#38AEB8' : (ch === 1 || ch === 8) ? '#888E9C' : ch === 2 ? '#44485A' : ch === 5 ? '#9E3454' : ch === 6 ? '#926A4E' : ch === 7 ? '#3E5AA4' : ch === 9 ? '#827C66' : ch === 10 ? '#884268' : ch === 11 ? '#A85C3C' : ch === 12 ? '#344EA0' : '#8A6C7A';
-    var bzHi   = (ch === 0 || ch === 4) ? '#72E4EA' : (ch === 1 || ch === 8) ? '#C6CCD8' : ch === 2 ? '#686E84' : ch === 5 ? '#D86C88' : ch === 6 ? '#C89C7C' : ch === 7 ? '#7294E6' : ch === 9 ? '#BEB69C' : ch === 10 ? '#C478A2' : ch === 11 ? '#DE906E' : ch === 12 ? '#688CE8' : '#B898A6';
-    /* 1px bezel-coloured framing jamb on TVs flanking door gaps so each clump reads as one continuous bank */
-    if (tx === 21 || tx === 30 || tx === 39 || tx === 48) { R(X, Y + 2, 1, 28, bzHi); R(X + 1, Y + 2, 1, 28, bzDark); }
-    if (tx === 16 || tx === 25 || tx === 34 || tx === 43) { R(X + 31, Y + 2, 1, 28, bzMid); R(X + 30, Y + 2, 1, 28, bzDark); }
-    /* Hang ONE monitor (ch === 9 at tx === 41) 1px crooked! */
-    var tilt = (ch === 9) ? 1 : 0;
-    R(X + 2, Y + 3, 14, 25, '#0C0812'); R(X + 16, Y + 3 + tilt, 14, 25, '#0C0812');
-    R(X + 3, Y + 4, 13, 23, bzDark);    R(X + 16, Y + 4 + tilt, 13, 23, bzDark);
-    R(X + 3, Y + 4, 13, 2, bzHi);       R(X + 16, Y + 4 + tilt, 12, 2, bzHi);
-    R(X + 3, Y + 4, 2, 22, bzMid);
-    R(X + 27, Y + 5 + tilt, 2, 22, bzDark);
-    R(X + 4, Y + 25, 12, 2, bzDark);    R(X + 16, Y + 25 + tilt, 13, 2, bzDark);
-    /* Inner 22x19 glowing CRT screen (sx..sx+21, sy..sy+18) */
-    var sx = X + 5, sy = Y + 6 + tilt;
-    if (ch === 0) {
-      /* Weather Host channel (Ref #2: bright sky, radiant sun, crisp cloud-hair host & sunglasses) */
-      R(sx, sy, 22, 19, '#5ACCE2');
-      R(sx, sy, 22, 6, '#8CEAF8');
-      R(sx, sy + 14, 22, 5, '#3E9AB2');
-      /* Radiant golden sun + crisp cardinal & diagonal rays on left */
-      R(sx + 2, sy + 3, 6, 6, '#E89028');
-      R(sx + 3, sy + 4, 4, 4, '#FFE668');
-      R(sx + 4, sy + 5, 2, 2, '#FFFCE0');
-      R(sx + 4, sy + 1, 2, 2, '#FFE668'); R(sx + 4, sy + 9, 2, 2, '#F2B43E');
-      R(sx + 1, sy + 5, 1, 2, '#FFE668'); R(sx + 8, sy + 5, 2, 2, '#F2B43E');
-      R(sx + 1, sy + 2, 1, 1, '#FFF8C4'); R(sx + 8, sy + 2, 1, 1, '#FFF8C4');
-      /* Crisp puffy cloud-white hair + sunglasses + beaming grin + pointer wand */
-      R(sx + 13, sy + 1, 6, 2, '#FFFFFF');
-      R(sx + 11, sy + 2, 9, 4, '#ECF6FC');
-      R(sx + 11, sy + 4, 7, 5, '#F4C268');
-      R(sx + 11, sy + 5, 6, 2, '#101828'); /* cool shades */
-      R(sx + 12, sy + 5, 1, 1, '#8CEAF8'); R(sx + 15, sy + 5, 1, 1, '#8CEAF8');
-      R(sx + 11, sy + 8, 5, 1, '#FFFFFF'); /* beaming grin */
-      R(sx + 10, sy + 9, 10, 8, '#1E3C76');
-      R(sx + 13, sy + 9, 3, 5, '#EEF6FC');
-      R(sx + 14, sy + 10, 1, 4, '#D83A32'); /* red tie */
-      R(sx + 7, sy + 9, 4, 1, '#FFFFFF'); R(sx + 6, sy + 8, 2, 1, '#FFFCE0'); /* pointing wand */
-      /* Forecast bottom ribbon */
-      R(sx, sy + 17, 22, 2, '#14344C');
-      R(sx + 2, sy + 18, 6, 1, '#FFE678'); R(sx + 11, sy + 18, 9, 1, '#A4F4FC');
-    } else if (ch === 1) {
-      /* Live CRT Static Snow (Ref #2 silver-framed snow) */
-      R(sx, sy, 22, 19, '#8E929C');
-      for (var py = 0; py < 19; py++) for (var px = 0; px < 22; px += 2) {
-        var sh = hash(X + px, Y + py, 113);
-        R(sx + px, sy + py, 2, 1, sh < 0.28 ? '#60646E' : sh < 0.56 ? '#9EA2AC' : sh < 0.82 ? '#D0D4DC' : '#F2F5FA');
-      }
-      R(sx, sy + 7, 22, 1, '#686C78'); R(sx, sy + 13, 22, 1, '#B8BCC8');
-    } else if (ch === 2) {
-      /* Vibrant Acid-Lime Screen (#4EE848) with Razor-Sharp Dark Geometric Wing-Swoosh (Ref #2!) */
-      R(sx, sy, 22, 19, '#24B42E');
-      R(sx + 1, sy + 1, 20, 17, '#4EE848');
-      R(sx + 1, sy + 9, 20, 1, '#3AD038'); R(sx + 11, sy + 1, 1, 17, '#3AD038');
-      /* Razor-sharp angled geometric wing-swoosh silhouette */
-      R(sx + 2, sy + 4, 11, 2, '#122A12');
-      R(sx + 12, sy + 3, 7, 2, '#122A12');
-      R(sx + 5, sy + 6, 12, 2, '#122A12');
-      R(sx + 8, sy + 8, 8, 2, '#122A12');
-      R(sx + 4, sy + 10, 11, 2, '#122A12');
-      R(sx + 6, sy + 12, 7, 2, '#1A3A1A');
-      R(sx + 9, sy + 14, 4, 2, '#1A3A1A');
-      R(sx + 15, sy + 5, 3, 5, '#122A12');
-      R(sx + 2, sy + 2, 7, 1, '#C8FFC8');
-    } else if (ch === 3) {
-      /* Late-Night Jazz Sax Silhouette (Ref #2 fifth screen!) */
-      R(sx, sy, 22, 19, '#2D2442');
-      blob(R, sx + 11, sy + 8, 8, 7, '#8A66AE');
-      blob(R, sx + 12, sy + 7, 6, 5, '#C49EE2');
-      blob(R, sx + 12, sy + 14, 7, 2, '#F2E8BA');
-      R(sx + 11, sy + 3, 4, 2, '#08050E');
-      R(sx + 9, sy + 4, 8, 1, '#08050E');
-      R(sx + 11, sy + 5, 4, 7, '#08050E');
-      R(sx + 11, sy + 12, 2, 3, '#08050E');
-      R(sx + 14, sy + 12, 2, 3, '#08050E');
-      R(sx + 8, sy + 7, 3, 2, '#E0B45C');
-      R(sx + 7, sy + 9, 3, 3, '#C89844');
-      R(sx + 9, sy + 10, 2, 2, '#F8DC88');
-      R(sx, sy + 17, 22, 2, '#100C16');
-      R(sx + 1, sy + 17, 5, 2, '#E07A3C');
-      R(sx + 8, sy + 18, 12, 1, '#EAE2CC');
-    } else if (ch === 4) {
-      /* Retro Broadcast SMPTE Color Bars + PLUGE calibration strip */
-      var bars = ['#D8D8D8', '#D8C840', '#48C8D0', '#48C858', '#C848B8', '#C83840', '#3848C0'];
-      for (var bi = 0; bi < 7; bi++) R(sx + bi * 3, sy, 3, 13, bars[bi]);
-      R(sx + 21, sy, 1, 13, '#3848C0');
-      var sub = ['#3848C0', '#181A28', '#C848B8', '#181A28', '#48C8D0', '#181A28', '#D8D8D8'];
-      for (var sbi = 0; sbi < 7; sbi++) R(sx + sbi * 3, sy + 13, 3, 2, sub[sbi]);
-      R(sx, sy + 15, 22, 4, '#141622');
-      R(sx + 2, sy + 16, 5, 2, '#2E4078');
-      R(sx + 9, sy + 16, 5, 2, '#E8ECF4');
-      R(sx + 16, sy + 16, 4, 2, '#482A68');
-    } else if (ch === 5) {
-      /* Tenna's Maniacal Grinning TV-Host Face with Chevron Teeth & Starburst Pips */
-      R(sx, sy, 22, 19, '#2A0C22');
-      R(sx, sy, 22, 14, '#441436');
-      /* Corner gold broadcast starburst pips */
-      R(sx + 2, sy + 2, 1, 3, '#FFE478'); R(sx + 1, sy + 3, 3, 1, '#FFE478');
-      R(sx + 19, sy + 2, 1, 3, '#FFE478'); R(sx + 18, sy + 3, 3, 1, '#FFE478');
-      /* Retro cream TV-head silhouette + crooked rabbit-ear antennas */
-      R(sx + 7, sy + 1, 1, 4, '#C8D4E0'); R(sx + 6, sy + 1, 2, 1, '#FF4862');
-      R(sx + 14, sy + 1, 1, 4, '#C8D4E0'); R(sx + 14, sy + 1, 2, 1, '#FF4862');
-      R(sx + 4, sy + 4, 14, 11, '#E8E2D4');
-      R(sx + 5, sy + 5, 12, 9, '#FFF9EC');
-      /* Pointed nose shadow + huge maniacal white grin with black chevron teeth */
-      R(sx + 10, sy + 6, 3, 2, '#D84058');
-      R(sx + 5, sy + 9, 12, 5, '#120A16');
-      R(sx + 6, sy + 10, 10, 3, '#FFFFFF');
-      R(sx + 7, sy + 10, 1, 3, '#120A16'); R(sx + 9, sy + 10, 1, 3, '#120A16');
-      R(sx + 11, sy + 10, 1, 3, '#120A16'); R(sx + 13, sy + 10, 1, 3, '#120A16');
-      R(sx + 15, sy + 10, 1, 3, '#120A16');
-      /* Red suit collar & bowtie at bottom */
-      R(sx + 5, sy + 15, 12, 4, '#C8223C');
-      R(sx + 9, sy + 16, 4, 2, '#FFE068');
-    } else if (ch === 6) {
-      /* Retro Cooking-Show Stage: Steaming Silver Cloche + Chef Silhouette (Ref #5 nod!) */
-      R(sx, sy, 22, 19, '#7A4234');
-      R(sx, sy, 22, 11, '#A86246');
-      R(sx + 2, sy + 2, 18, 2, '#D89668'); /* warm kitchen studio valence */
-      /* Chef silhouette with puffy white chef toque behind counter */
-      R(sx + 3, sy + 3, 6, 4, '#FFFFFF'); R(sx + 4, sy + 2, 4, 2, '#F4ECE0');
-      R(sx + 4, sy + 7, 4, 3, '#E8B88A');
-      R(sx + 2, sy + 10, 8, 4, '#ECE6DA');
-      /* Chrome counter & gleaming silver cloche on right */
-      R(sx, sy + 13, 22, 6, '#3C545A');
-      R(sx, sy + 13, 22, 2, '#7EA4AA');
-      R(sx + 11, sy + 9, 9, 4, '#90ACB2');
-      R(sx + 12, sy + 7, 7, 5, '#C4D8DC');
-      R(sx + 13, sy + 8, 2, 3, '#FFFFFF');
-      R(sx + 14, sy + 6, 3, 1, '#E8F4F6'); /* cloche handle */
-      R(sx + 10, sy + 12, 11, 1, '#DCEAE8');
-    } else if (ch === 7) {
-      /* Game-Show Spinning Prize Wheel & Golden Scoreboard */
-      R(sx, sy, 22, 19, '#141C3C');
-      R(sx + 1, sy + 1, 20, 13, '#1E2C5E');
-      /* Colorful 4-quadrant prize wheel */
-      blob(R, sx + 11, sy + 8, 6, 5, '#0C1022');
-      R(sx + 11, sy + 3, 5, 5, '#E83C52'); /* NE crimson */
-      R(sx + 11, sy + 8, 5, 5, '#48C8D4'); /* SE cyan */
-      R(sx + 6, sy + 8, 5, 5, '#E8B838');  /* SW gold */
-      R(sx + 6, sy + 3, 5, 5, '#B854D8');  /* NW magenta */
-      R(sx + 10, sy + 7, 2, 2, '#FFFFFF'); /* wheel hub */
-      R(sx + 10, sy + 1, 2, 2, '#FFE878'); /* top flapper arrow */
-      /* Flashing golden scoreboard bar along bottom */
-      R(sx, sy + 15, 22, 4, '#0C1020');
-      R(sx + 2, sy + 16, 4, 2, '#FFE066'); R(sx + 9, sy + 16, 4, 2, '#FFE066'); R(sx + 16, sy + 16, 4, 2, '#FFE066');
-    } else if (ch === 8) {
-      /* ch === 8: Late-Night Monochrome Broadcast Test-Card with Blinking Center Eye */
-      R(sx, sy, 22, 19, '#343840');
-      R(sx + 2, sy + 2, 18, 15, '#545A64');
-      R(sx + 4, sy + 4, 14, 11, '#2A2E34');
-      /* Target crosshairs & corner calibration ticks */
-      R(sx, sy + 9, 22, 1, '#98A0AC'); R(sx + 11, sy, 1, 19, '#98A0AC');
-      R(sx + 1, sy + 1, 3, 1, '#DCE2EA'); R(sx + 18, sy + 1, 3, 1, '#DCE2EA');
-      R(sx + 1, sy + 17, 3, 1, '#DCE2EA'); R(sx + 18, sy + 17, 3, 1, '#DCE2EA');
-      /* Eerie concentric target ring + center watching eye */
-      blob(R, sx + 11, sy + 9, 5, 4, '#C8D0DA');
-      blob(R, sx + 11, sy + 9, 4, 3, '#22262E');
-      R(sx + 8, sy + 8, 6, 3, '#ECF2F8');
-      R(sx + 10, sy + 8, 2, 3, '#0E1016');
-      R(sx + 10, sy + 8, 1, 1, '#FFFFFF');
-    } else if (ch === 9) {
-      /* ch === 9: Studio Wall Clock Broadcast (crooked monitor!) */
-      R(sx, sy, 22, 19, '#24221E');
-      blob(R, sx + 11, sy + 9, 8, 7, '#100E0C');
-      blob(R, sx + 11, sy + 9, 7, 6, '#EAE2CE');
-      R(sx + 10, sy + 3, 2, 1, '#282420'); R(sx + 10, sy + 15, 2, 1, '#282420');
-      R(sx + 4, sy + 9, 2, 1, '#282420'); R(sx + 16, sy + 9, 2, 1, '#282420');
-      R(sx + 11, sy + 5, 1, 5, '#181412'); R(sx + 11, sy + 9, 4, 1, '#181412'); /* hands */
-      R(sx + 10, sy + 9, 2, 1, '#D83842');
-    } else if (ch === 10) {
-      /* ch === 10: Tall SMPTE colour bars with 1px tone line */
-      var bars10 = ['#E2E2E2', '#E2D03C', '#48D4DC', '#48D058', '#CE4EC0', '#D03C44', '#384ECC'];
-      for (var b10 = 0; b10 < 7; b10++) R(sx + b10 * 3, sy, 3, 14, bars10[b10]);
-      R(sx + 21, sy, 1, 14, '#384ECC');
-      R(sx, sy + 14, 22, 5, '#121420');
-      R(sx + 1, sy + 16, 20, 1, '#58F0A8'); /* 1px calibration tone line */
-    } else if (ch === 11) {
-      /* ch === 11: Simmering Cooking Pot broadcast (foreshadows h3!) */
-      R(sx, sy, 22, 19, '#3A1D28');
-      R(sx, sy + 14, 22, 5, '#201018');
-      R(sx + 6, sy + 14, 10, 2, '#E87032'); R(sx + 8, sy + 14, 6, 1, '#FFE070'); /* stove flame */
-      R(sx + 5, sy + 8, 12, 6, '#1A1824'); R(sx + 6, sy + 8, 10, 5, '#343044');
-      R(sx + 3, sy + 9, 2, 2, '#4A445E'); R(sx + 17, sy + 9, 2, 2, '#4A445E'); /* side handles */
-      R(sx + 6, sy + 7, 10, 2, '#F06AD0'); R(sx + 8, sy + 7, 6, 1, '#9CF8F0'); /* bubbling broth */
-      R(sx + 8, sy + 4, 2, 2, '#F8CCF0'); R(sx + 12, sy + 3, 2, 2, '#C8A8FF'); /* steam */
-    } else {
-      /* ch === 12: Big "04" broadcast channel slate drawn as bold shapes (foreshadows h2!) */
-      R(sx, sy, 22, 19, '#121C3C');
-      R(sx + 1, sy + 1, 20, 17, '#1C2C60');
-      R(sx + 2, sy + 2, 18, 1, '#4C74D8'); R(sx + 2, sy + 16, 18, 1, '#4C74D8');
-      /* Giant shape-drawn "0" on left */
-      R(sx + 3, sy + 4, 6, 11, '#E8F2FF'); R(sx + 5, sy + 6, 2, 7, '#1C2C60');
-      /* Giant shape-drawn "4" on right */
-      R(sx + 12, sy + 4, 2, 6, '#FFE078'); R(sx + 12, sy + 9, 7, 2, '#FFE078');
-      R(sx + 16, sy + 4, 2, 11, '#FFE078');
-    }
-    /* Give ONE monitor (ch === 8 at tx === 39) a jagged cracked glass screen! */
-    if (ch === 8) {
-      R(sx + 15, sy + 1, 2, 2, '#0A0C12'); R(sx + 14, sy + 3, 2, 2, '#DCE6F2');
-      R(sx + 12, sy + 5, 2, 2, '#0A0C12'); R(sx + 13, sy + 6, 3, 1, '#DCE6F2');
-      R(sx + 10, sy + 7, 2, 3, '#0A0C12'); R(sx + 15, sy + 7, 3, 1, '#0A0C12');
-      R(sx + 8, sy + 10, 2, 2, '#B0BCC8');
-    }
-    /* Curved CRT glass top-left reflection glint */
-    R(sx + 1, sy + 1, 4, 1, '#FFFFFF');
-    R(sx + 1, sy + 2, 1, 2, '#FFFFFF');
-    /* Small glowing power LED on bottom bezel */
-    R(X + 24, Y + 25 + tilt, 2, 1, ch === 1 || ch === 8 ? '#F25A5A' : '#58F088');
+  /* ══ g_hall: the backstage of a game show, after closing ═════════
+     Unlit material; js/render/light.ts lights it. Four wings, four hues: magenta, teal, butter, violet; the vault is cobalt and gold. */
+  var FACE = 26;   /* px of wall above the floor line */
+  if (Lk() && Lk().LIT && Lk().LIT.prize) Object.assign(Lk().LIT.prize, {
+    amb: [0.42, 0.37, 0.52], cap: 1.15, key: [0.10, 0.08, 0.17], dir: [-0.5, -0.86], wallH: FACE, relief: 1.05, expo: 2.0,
+    gainL: 1.35, reach: 2.1, shade: [0.07, 0.02, 0.11], shadeA: 0.5, fog: [0.46, 0.34, 0.56], fogA: 0.05, contrast: 0.34, sat: 1.02, wet: 0.12
+  });
+
+  /* ramps, 0 darkest to 6 lightest */
+  var MAG = ['#250C26', '#451840', '#6A2650', '#903A62', '#B25676', '#D28496', '#ECB6BA'];
+  var TEA = ['#0B1E2C', '#153846', '#22565E', '#357672', '#52968A', '#80B6A0', '#B8D6BC'];
+  var BUT = ['#2E1C1C', '#5E401E', '#9C7A2E', '#C09C40', '#CCB266', '#E6D69C', '#F4EAC2'];
+  var VIO = ['#181034', '#2C1E54', '#463274', '#644E98', '#866EB4', '#AC98CC', '#D4C8E4'];
+  var COB = ['#0C1130', '#161F4A', '#243468', '#38508C', '#5474AE', '#84A2C8', '#BCD0E0'];
+  var GLD = ['#2A1618', '#56301E', '#865828', '#B08238', '#C89C50', '#E4CC98', '#F8F0D0'];
+  var STE = ['#14121E', '#242234', '#3A3A50', '#56586E', '#7A7E92', '#A4A8B6', '#D0D2D8'];
+  var WOD = ['#1E1018', '#382024', '#58342E', '#7A4C3C', '#9C6A4E', '#BC8E6A', '#DCBC98'];
+  var CRM = ['#3A2A3C', '#604C60', '#8A7680', '#B0A09C', '#CEC0B4', '#E4DACA', '#F8F2E4'];
+  var BRK = ['#241420', '#3E222C', '#5C3238', '#7A4444', '#966054', '#B48270', '#D2AC98'];
+  var PLM = ['#170E20', '#281A36', '#3E2A50', '#584070', '#765A8A', '#9A80A4', '#C2B0C6'];
+  var WIN = ['#240A1C', '#420F2A', '#621838', '#822848', '#A04458', '#BC6C76', '#D8A09E'];
+  var SAG = ['#161C22', '#28323A', '#3E4A50', '#586668', '#76847E', '#98A498', '#BEC8B8'];
+  var WAL = ['#1A0E18', '#2E1A28', '#4A2E3C', '#664450', '#846068', '#A68688', '#CAB0AC'];   /* corridor boards */
+  var ICE = ['#121626', '#22293E', '#3A4460', '#586682', '#7E8CA4', '#AAB4C4', '#D2D8DE'];   /* vault slabs */
+  var CAP = ['#120C1E', '#1E1630', '#2C2144', '#3D3059', '#524272', '#6C5A90'];
+  var LAMP = ['#FFE08A', '#FFC24A'], REDL = '#FF4468', CYL = '#48E4F0', PNK = '#FF62B4';
+  var WING = [MAG, TEA, BUT, VIO];
+
+  /* ── tools ─────────────────────────────────────────────────────── */
+  /* a raised block: lit on top and left, dark under and right */
+  function bev(R, x, y, w, h, C, i) {
+    R(x, y, w, h, C[i]); R(x, y, w, 1, C[i + 1]); R(x, y, 1, h, C[i + 1]);
+    R(x, y + h - 1, w, 1, C[i - 1]); R(x + w - 1, y + 1, 1, h - 1, C[i - 1]);
   }
-
-  function drawPeelingDrywall(R, X, Y, x, y, f2) {
-    /* Cracked ochre-taupe abandoned drywall with water grime & cobwebs (Ref #7) */
-    R(X, Y, T, T, DW[2]);
-    R(X, Y, T, 8, hash(x, y, 201) < 0.5 ? DW[3] : DW[2]);
-    if (f2) {
-      R(X, Y, T, 2, '#141210');
-      R(X, Y + 2, T, 2, DW[4]);
-      /* Wall crack & water stain dripping from ceiling */
-      var dh = hash(x, y, 205);
-      if (dh > 0.52) {
-        R(X + 5, Y + 3, 1, 5, DW[0]);
-        R(X + 6, Y + 8, 2, 1, DW[0]);
-        R(X + 8, Y + 9, 1, 6, DW[0]);
-      } else if (dh < 0.28) {
-        R(X + 10, Y + 4, 3, 9, DW[1]); R(X + 11, Y + 5, 1, 10, '#2C261E'); /* damp leak drip */
-      }
-      /* Dusty corner cobweb wisps */
-      if ((x === 2 || x === 43) && (y === 20 || y === 1)) {
-        R(X + 1, Y + 3, 5, 1, '#8A867A'); R(X + 1, Y + 4, 3, 1, '#706C62'); R(X + 1, Y + 5, 2, 2, '#5E5A52');
-      }
-    } else {
-      /* Baseboard scuff, grime drips & fallen plaster line */
-      R(X, Y + 12, T, 3, DW[1]);
-      R(X, Y + 15, T, 1, '#0C0B0A');
-      var dh2 = hash(x, y, 209);
-      if (dh2 > 0.58) {
-        R(X + 9, Y + 1, 1, 6, DW[0]);
-        R(X + 10, Y + 7, 2, 1, DW[0]);
-      }
-      if (dh2 < 0.42) {
-        R(X + 2, Y + 9, 5, 3, '#2E2820'); R(X + 3, Y + 10, 3, 2, '#241F19'); /* baseboard damp stain */
+  /* a turned solid from the top down: [rows, half width, tone shift] */
+  function turn(R, cx, y, rows, C, b) {
+    for (var i = 0; i < rows.length; i++) {
+      var h = rows[i][0], hw = rows[i][1], s = b + (rows[i][2] || 0), w = hw * 2, a = Math.max(1, Math.round(w * 0.22));
+      R(cx - hw, y, w, h, C[s]);
+      if (hw > 1) { R(cx - hw + 1, y, a, h, C[Math.min(6, s + 1)]); R(cx + hw - a, y, a, h, C[Math.max(0, s - 1)]); }
+      if (hw > 3) { R(cx - hw + 2, y, Math.max(1, a >> 1), h, C[Math.min(6, s + 2)]); R(cx + hw - 1, y, 1, h, C[Math.max(0, s - 2)]); }
+      y += h;
+    }
+    return y;
+  }
+  /* fills a rect from a per-px colour function, one rect per run */
+  function area(R, x, y, w, h, fn) {
+    for (var j = 0; j < h; j++) {
+      var last: any = null, from = 0;
+      for (var i = 0; i <= w; i++) {
+        var c = i < w ? fn(i, j) : null;
+        if (c !== last) { if (last) R(x + from, y + j, i - from, 1, last); last = c; from = i; }
       }
     }
   }
+  function stamp(R, x, y, rows, map) {
+    area(R, x, y, rows[0].length, rows.length, function (i, j) { return map[rows[j].charAt(i)] || null; });
+  }
+  /* a five-point star cut in facets, r px to the tip */
+  function star(R, cx, cy, r, C, i) {
+    var al = Math.PI / 5, ri = r * 0.45;
+    area(R, cx - r, cy - r, r * 2 + 1, r * 2 + 1, function (u, v) {
+      var dx = u - r, dy = v - r, a = Math.atan2(dx, -dy), k = Math.round(a / (al * 2)), t = a - k * al * 2, m = Math.abs(t);
+      var rho = r * ri * Math.sin(al) / (r * Math.sin(m) + ri * Math.sin(al - m)), d = Math.sqrt(dx * dx + dy * dy);
+      return d > rho ? null : d > rho - 1.6 && r > 12 ? C[Math.min(6, i + 2)] : t < 0 ? C[i + 1] : C[i - 1];
+    });
+  }
+  var STAR7 = ['...a...', '...a...', 'aaaabbb', '.aabbb.', '..aab..', '.aa.bb.', '.a...b.'];
+  function star7(R, x, y, C, i) { stamp(R, x, y, STAR7, { a: C[i + 1], b: C[i] }); }
+  function word(R, text, x, y, col, s) {
+    for (var k = 0; k < text.length; k++) {
+      var gl = GL[text.charAt(k)];
+      if (!gl) { x += 2 * s; continue; }
+      for (var r = 0; r < gl.length; r++) for (var c = 0; c < gl[r].length; c++) if (gl[r].charAt(c) === '1') R(x + c * s, y + r * s, s, s, col);
+      x += (gl[0].length + 1) * s;
+    }
+    return x;
+  }
+  function wordW(text, s) { return word(function () {}, text, 0, 0, '', s) - s; }
 
-  function drawPeelingPoster(R, px, py, variant?) {
-    /* Genuinely skewed/tilted pixel-stepped peeling posters (Ref #7) with 3 distinct variants */
-    var v = variant || 0;
-    var tilt = v === 1 ? -1 : 1; /* v=0,2 tilt left->right; v=1 tilts right->left */
-    var bg = v === 1 ? '#C8C0AA' : v === 2 ? '#8A785A' : '#4E6B78';
-    var edge = v === 1 ? '#8C8472' : v === 2 ? '#5A4C38' : '#384E5A';
-    for (var row = 0; row < 20; row++) {
-      var sh = Math.round(((row - 9) * tilt) / 5);
-      var w = (v === 2 && row > 14) ? (14 - (row - 14) * 2) : 14;
-      if (w <= 0) continue;
-      R(px + sh + 2, py + row + 1, w, 1, '#161714'); /* skewed shadow */
-      R(px + sh + 1, py + row, w, 1, (row === 0 || row === 19) ? edge : bg);
-      R(px + sh + 1, py + row, 1, 1, edge);
-      if (w > 1) R(px + sh + w, py + row, 1, 1, edge);
+  /* ── floors ────────────────────────────────────────────────────── */
+  function boards(R, x, y, w, h, C, i, ph, seed) {
+    for (var j = 0, r = 0; j < h; j += ph, r++) {
+      var a = -Math.floor(hash(r, seed, 1) * 40), hh = Math.min(ph, h - j);
+      while (a < w) {
+        var l = 34 + Math.floor(hash(a, r, seed) * 40), n = hash(a, r, seed + 5), x0 = Math.max(0, a), x1 = Math.min(w, a + l);
+        if (x1 > x0) {
+          var t = n < 0.16 ? -1 : 0, X = x + x0, Y = y + j, W0 = x1 - x0;
+          R(X, Y, W0, hh, C[i + t]); R(X, Y, W0, 1, C[i + t + 1]); if (hh === ph) R(X, Y + ph - 1, W0, 1, C[i - 1 + (t < 0 ? 0 : t)]);
+          if (x1 < w) R(X + W0 - 1, Y, 1, hh, C[Math.max(0, i - 2)]);
+          if (W0 > 26 && ph > 5) {
+            if (n > 0.55) { R(X + 6, Y + 3, W0 >> 1, 1, C[i + t - 1]); R(X + 10, Y + 5, W0 >> 2, 1, C[i + t - 1]); }
+            if (n > 0.86) { R(X + (W0 >> 1), Y + 2, 4, 1, C[i + t - 1]); R(X + (W0 >> 1) - 1, Y + 3, 6, 2, C[i + t - 1]); R(X + (W0 >> 1) + 1, Y + 3, 2, 2, C[Math.max(0, i - 2)]); }
+          }
+        }
+        a += l;
+      }
     }
-    if (v === 0) {
-      /* Left-tilted faded blue-grey silhouette poster with big curled top-left corner */
-      R(px + 5, py + 6, 5, 4, '#344852');
-      R(px + 4, py + 10, 7, 6, '#2D3E48');
-      R(px + 3, py + 15, 9, 3, '#26363E');
-      /* Curled top-left corner flap + shadow */
-      R(px - 1, py, 6, 6, DW[2]);
-      R(px + 4, py + 1, 2, 5, '#202E34'); R(px + 1, py + 5, 5, 2, '#202E34');
-      R(px, py + 1, 5, 5, '#8FA8A4'); R(px + 1, py + 2, 3, 2, '#C8DCDA');
-    } else if (v === 1) {
-      /* Right-tilted torn ratings-chart poster with plummeting red zigzag */
-      for (var gy = 4; gy <= 14; gy += 3) R(px + 3, py + gy, 10, 1, '#A49E8C');
-      R(px + 4, py + 6, 3, 1, '#C82C38'); R(px + 6, py + 7, 2, 2, '#C82C38');
-      R(px + 8, py + 9, 2, 2, '#A81E2A'); R(px + 10, py + 11, 2, 3, '#D83844');
-      R(px + 11, py + 14, 2, 3, '#E84A54');
-      /* Torn lower-right notch & top-right tape tab */
-      R(px + 10, py + 16, 4, 4, DW[2]);
-      R(px + 9, py - 1, 4, 2, '#A89A78');
-    } else {
-      /* Water-stained half-ripped Tenna showbill with dangling shred */
-      R(px + 1, py + 2, 13, 4, '#6A583E'); /* water stain band */
-      R(px + 4, py + 7, 8, 5, '#E2D8C2');
-      R(px + 5, py + 9, 6, 2, '#1A161E'); R(px + 6, py + 9, 4, 1, '#FFFFFF'); /* tiny Tenna smile */
-      R(px + 4, py + 16, 3, 5, '#7E6C50'); R(px + 5, py + 19, 2, 3, '#A6967A'); /* hanging paper shred */
+  }
+  function tiles(R, x, y, w, h, s, pick) {
+    for (var j = 0; j < h; j += s) for (var i = 0; i < w; i += s) {
+      var p = pick(i / s, j / s), C = p[0], t = p[1], ww = Math.min(s, w - i), hh = Math.min(s, h - j);
+      R(x + i, y + j, ww, hh, C[t]); R(x + i, y + j, ww, 1, C[t + 1]); R(x + i, y + j, 1, hh, C[t + 1]);
+      R(x + i, y + j + hh - 1, ww, 1, C[t - 1]); R(x + i + ww - 1, y + j, 1, hh, C[t - 1]);
     }
-    R(px + 4, py + 21, 1, 3, '#26211A'); R(px + 10, py + 21, 1, 2, '#26211A');
+  }
+  function chips(R, x, y, w, h, s, seed, cols) {   /* terrazzo: a few stones set in some of the slabs */
+    for (var j = 0; j < h; j += s) for (var i = 0; i < w; i += s) {
+      if (hash(i, j, seed) > 0.42) continue;
+      for (var k = 0; k < 3; k++) {
+        var a = hash(i + k, j, seed + 1), b = hash(i, j + k, seed + 2);
+        R(x + i + 3 + Math.floor(a * (s - 7)), y + j + 3 + Math.floor(b * (s - 6)), a > 0.5 ? 3 : 2, 2, cols[(k + i + j) % cols.length]);
+      }
+    }
+  }
+  /* woven runner: gold cord, a key-pattern border, a field of lozenges. `v` = it runs north to south */
+  function runner(R, x, y, w, h, C, v, seed, ends) {
+    var L = v ? h : w, D = v ? w : h, mid = D / 2;
+    area(R, x, y, w, h, function (i, j) {
+      var a = v ? j : i, b = v ? i : j, e = Math.min(b, D - 1 - b);
+      if (ends) e = Math.min(e, ends & 1 ? a : 99, ends & 2 ? L - 1 - a : 99);
+      if (e === 0) return C[0];
+      if (e < 3) return (a + b) % 4 < 2 ? GLD[3] : GLD[2];
+      if (e === 3) return C[0];
+      if (e < 9) {
+        var m = a % 12, n = e - 4;
+        if (n === 0 || n === 4) return m < 10 ? C[1] : GLD[2];
+        return m === 1 || m === 9 || (n === 2 && m > 1 && m < 6) || (m === 5 && n > 1) ? GLD[2] : C[1];
+      }
+      if (e === 9) return GLD[2];
+      var wear = Math.abs(b - mid + 3 * Math.sin(a / 37 + seed)) < 4 + 3 * Math.sin(a / 23 + seed) ? 1 : 0;
+      var cell = 28, u = ((a + 9) % cell) - cell / 2, q0 = Math.abs(u) + Math.abs(b - mid + 0.5) * 1.1;
+      if (q0 < 3) return GLD[3 - wear];
+      if (q0 < 6) return C[1 + wear];
+      if (q0 < 8) return C[4];
+      if (q0 > 12 && q0 < 14) return C[3 + wear];
+      var u2 = ((a + 9 + cell / 2) % cell) - cell / 2, q1 = Math.abs(u2) + Math.abs(Math.abs(b - mid + 0.5) - (mid - 13));
+      if (q1 < 2.5) return GLD[2];
+      return C[(b + (a >> 1)) % 6 === 0 ? 2 + wear : wear ? 3 : 2 + ((b % 4) === 0 ? 1 : 0)];
+    });
+  }
+  function fringe(R, x, y, w, down) {
+    for (var i = 1; i < w - 1; i += 3) { R(x + i, y, 2, 3 + (i % 4 ? 1 : 0), GLD[4]); R(x + i + 1, y + (down ? 1 : 0), 1, 3, GLD[2]); }
+  }
+  function disc(R, cx, cy, rx, ry, fn) {
+    area(R, cx - rx, cy - ry, rx * 2, ry * 2, function (i, j) {
+      var a = (i - rx + 0.5) / rx, b = (j - ry + 0.5) / ry, d = Math.sqrt(a * a + b * b);
+      return d < 1 ? fn((1 - d) * Math.min(rx, ry), Math.atan2(b, a), i, j) : null;
+    });
   }
 
-  function drawCrookedFrame(R, fx, fy, floorY?) {
-    /* Crooked empty picture frame hanging askew on drywall + fallen frame/glass shards below (Ref #7) */
-    for (var fi = 0; fi < 12; fi++) {
-      var ox = fx + fi, oy = fy + ((fi / 3) | 0);
-      R(ox, oy, 2, 2, '#282218');
-      R(ox - 4, oy + 14, 2, 2, '#282218');
+  /* ── wall faces: x, y = top left of the 26 px band ─────────────── */
+  function rail(R, x, y, w, C) {      /* gilt crown on top, dark plinth at the floor */
+    R(x, y, w, 1, GLD[4]); R(x, y + 1, w, 1, GLD[2]); R(x, y + 2, w, 1, C[0]);
+    R(x, y + FACE - 5, w, 1, GLD[3]); R(x, y + FACE - 4, w, 4, C[1]); R(x, y + FACE - 4, w, 1, C[2]); R(x, y + FACE - 1, w, 1, C[0]);
+  }
+  function padded(R, x, y, w, C, i) {   /* buttoned velvet, a gold stud at each crossing */
+    area(R, x, y, w, FACE, function (a, b) {
+      var X = x + a, u = (X + b) % 14, v = (X - b + 1400) % 14;
+      if (u < 2 && v < 2) return GLD[u + v < 2 ? 5 : 3];
+      if (u === 0 || v === 0) return C[i - 2];
+      return u < 3 && v > 9 ? C[i - 1] : v < 5 && u > 3 ? C[i + 1] : u > 10 || v > 10 ? C[i - 1] : C[i];
+    });
+    rail(R, x, y, w, C);
+  }
+  function pilaster(R, x, y, C) {
+    R(x - 1, y - 2, 14, FACE + 2, C[0]);
+    R(x, y - 2, 12, 5, GLD[3]); R(x, y - 2, 12, 1, GLD[5]); R(x, y + 2, 12, 1, GLD[1]);
+    R(x + 1, y + 3, 10, 18, C[2]); R(x + 1, y + 3, 2, 18, C[4]); R(x + 4, y + 4, 1, 16, C[1]); R(x + 5, y + 4, 1, 16, C[3]); R(x + 7, y + 4, 1, 16, C[1]); R(x + 10, y + 3, 1, 18, C[1]);
+    R(x, y + 20, 12, 6, GLD[2]); R(x, y + 20, 12, 1, GLD[4]); R(x, y + 25, 12, 1, GLD[0]);
+  }
+  function drape(R, x, y, w, h, C, i, seed) {   /* gathered cloth */
+    var a = 0, k = 0;
+    while (a < w) {
+      var f = Math.min(w - a, 6 + Math.floor(hash(k, seed, 3) * 4)), X = x + a, d = hash(k, seed, 4) < 0.5 ? 0 : 1;
+      R(X, y, f, h - d, C[i]); R(X, y, 1, h - d, C[i - 1]); R(X + 1, y, 2, h - d, C[i + 1]); if (f > 6) R(X + 2, y + 2, 1, h - 6, C[i + 2]);
+      R(X + f - 2, y, 2, h - d, C[i - 1]); R(X + f - 1, y, 1, h, C[i - 2]);
+      a += f; k++;
     }
-    for (var fj = 0; fj < 14; fj++) {
-      var lx = fx - ((fj / 3) | 0), ly = fy + fj;
-      R(lx, ly, 2, 2, '#282218');
-      R(lx + 11, ly + 4, 2, 2, '#282218');
+  }
+  function pelmet(R, x, y, w, C) {
+    for (var a = 0; a < w; a += 16) {
+      var f = Math.min(16, w - a);
+      area(R, x + a, y, f, 10, function (i, j) {
+        var dip = 9 - Math.abs(i - 7.5) * 0.62;
+        return j > dip ? null : j > dip - 1.6 ? GLD[4] : j > dip - 2.6 ? GLD[2] : i < 5 ? C[4] : i > 11 ? C[2] : C[3];
+      });
     }
-    R(fx + 1, fy + 3, 9, 11, '#443E32');
-    R(fx + 2, fy + 5, 6, 7, '#3C362C');
-    /* Fallen broken frame wood, glass glints & plaster rubble directly on sage floor below */
-    if (floorY) {
-      R(fx - 2, floorY + 2, 4, 2, '#241E16'); R(fx + 5, floorY + 4, 3, 1, '#241E16');
-      R(fx + 1, floorY + 5, 2, 2, '#7C9896'); R(fx + 8, floorY + 2, 2, 1, '#B4CECA');
-      R(fx - 4, floorY + 6, 1, 1, '#9EB8B4'); R(fx + 10, floorY + 6, 2, 2, DW[2]);
-      R(fx + 3, floorY + 8, 1, 1, DW[4]); R(fx + 7, floorY + 7, 1, 1, '#A6C0BC');
+    R(x, y, w, 2, GLD[4]); R(x, y + 2, w, 1, GLD[1]);
+  }
+  function shot(R, x, y, w, h, k, C) {   /* a framed photograph of an episode nobody remembers */
+    R(x + 1, y + h, w, 1, C[0]); bev(R, x, y, w, h, GLD, 3); R(x + 2, y + 2, w - 4, h - 4, CRM[4]);
+    var X = x + 3, Y = y + 3, W0 = w - 6, H0 = h - 6, m = X + (W0 >> 1);
+    if (k === 0) {          /* the wheel */
+      R(X, Y, W0, H0, VIO[2]); R(m - 3, Y, 7, H0, BUT[4]); R(m - 1, Y, 2, H0, MAG[3]); R(m - 3, Y + 3, 7, 2, TEA[4]); R(m, Y + 3, 1, 1, CRM[6]);
+    } else if (k === 1) {   /* two contestants and a gap where the third was */
+      R(X, Y, W0, H0, TEA[2]); R(X + 1, Y + 2, 2, 2, CRM[4]); R(X, Y + 4, 4, H0 - 4, MAG[4]); R(X + W0 - 4, Y + 2, 2, 2, CRM[3]); R(X + W0 - 5, Y + 4, 4, H0 - 4, BUT[4]);
+    } else if (k === 2) {   /* the curtain, closed */
+      for (var i = 0; i < W0; i += 3) { R(X + i, Y, 3, H0, WIN[3]); R(X + i, Y, 1, H0, WIN[1]); } R(X, Y, W0, 1, GLD[4]);
+    } else {                /* applause: hands only */
+      R(X, Y, W0, H0, MAG[1]); R(X + 1, Y + 3, 2, H0 - 3, CRM[4]); R(X + 5, Y + 2, 2, H0 - 2, CRM[5]); R(X + W0 - 2, Y + 4, 2, H0 - 4, CRM[3]);
     }
+  }
+  function sconce(R, x, y) {
+    R(x - 1, y + 7, 4, 7, GLD[2]); R(x - 1, y + 7, 1, 7, GLD[4]); R(x, y + 14, 2, 2, GLD[1]);
+    R(x - 4, y + 5, 10, 2, GLD[3]); R(x - 4, y + 5, 10, 1, GLD[5]);
+    R(x - 4, y, 3, 5, LAMP[1]); R(x + 3, y, 3, 5, LAMP[1]); R(x - 3, y + 1, 1, 3, LAMP[0]); R(x + 4, y + 1, 1, 3, LAMP[0]);
+  }
+  function starDoor(R, x, y, C, k) {    /* a dressing-room door: 18 wide, a gold star, a name card */
+    R(x - 2, y + 1, 22, FACE - 1, C[0]); R(x - 1, y + 1, 20, FACE - 1, WOD[4]); R(x - 1, y + 1, 1, FACE - 1, WOD[5]); R(x + 18, y + 1, 1, FACE - 1, WOD[2]);
+    R(x + 1, y + 3, 16, FACE - 3, C[1]); R(x + 1, y + 3, 15, FACE - 3, C[3]); R(x + 1, y + 3, 1, FACE - 3, C[4]); R(x + 15, y + 3, 2, FACE - 3, C[2]);
+    star7(R, x + 5, y + 5, GLD, 4);
+    R(x + 4, y + 14, 9, 3, CRM[5]); R(x + 5, y + 15, 4 + (k % 3), 1, CRM[1]);
+    R(x + 13, y + 18, 2, 2, GLD[5]); R(x + 1, y + 24, 16, 2, GLD[2]); R(x + 1, y + 24, 16, 1, GLD[4]);
+    if (k & 1) { R(x + 1, y + 25, 16, 1, LAMP[1]); }    /* somebody is still in there */
+  }
+  function brick(R, x, y, w, h, C, i, seed) {
+    R(x, y, w, h, C[i - 2]);
+    for (var j = 0, r = 0; j < h; j += 5, r++) for (var a = (r & 1 ? -6 : 0); a < w; a += 12) {
+      var x0 = Math.max(0, a), x1 = Math.min(w, a + 11), t = hash(a, r, seed), c = i + (t < 0.2 ? -1 : t > 0.88 ? 1 : 0), hh = Math.min(4, h - j);
+      if (x1 <= x0) continue;
+      R(x + x0, y + j, x1 - x0, hh, C[c]); R(x + x0, y + j, x1 - x0, 1, C[c + 1]); if (hh > 3) R(x + x0, y + j + 3, x1 - x0, 1, C[c - 1]);
+    }
+  }
+  /* the back of a painted flat: canvas tacked on a timber frame, a brace, the numbers of the set */
+  function flatBack(R, x, y, w, h, k) {
+    R(x - 1, y - 1, w + 2, h + 1, PLM[0]); R(x, y, w, h, CRM[2]);
+    for (var i = 5; i < w - 4; i += 9) R(x + i, y + 3, 1, h - 6, CRM[1]);
+    R(x + 6, y + 4, 5, 2, CRM[3]); R(x + w - 14, y + h - 9, 7, 3, CRM[1]);
+    R(x, y, w, 3, WOD[4]); R(x, y, w, 1, WOD[5]); R(x, y + h - 3, w, 3, WOD[3]); R(x, y + h - 1, w, 1, WOD[1]);
+    R(x, y, 3, h, WOD[4]); R(x, y, 1, h, WOD[5]); R(x + w - 3, y, 3, h, WOD[3]); R(x + w - 1, y, 1, h, WOD[1]);
+    for (i = 0; i < h - 6; i++) { var a = Math.round(i * (w - 8) / (h - 6)); R(k & 1 ? x + w - 6 - a : x + 3 + a, y + 3 + i, 4, 1, WOD[3]); R(k & 1 ? x + w - 6 - a : x + 3 + a, y + 3 + i, 1, 1, WOD[5]); }
+    word(R, ['B', 'C', 'A', 'S'][k % 4], x + (k & 1 ? 6 : w - 12), y + 6, WIN[3], 2);
+  }
+  function flightCase(R, x, y, w, h, C) {    /* a road case: ply panels, steel corners, a butterfly latch */
+    R(x - 1, y - 1, w + 2, h + 2, STE[0]); bev(R, x, y, w, h, C, 2);
+    R(x, y + (h >> 1) - 1, w, 2, STE[4]); R(x, y + (h >> 1), w, 1, STE[2]);
+    [[0, 0], [w - 4, 0], [0, h - 4], [w - 4, h - 4]].forEach(function (p) { R(x + p[0], y + p[1], 4, 4, STE[4]); R(x + p[0], y + p[1], 4, 1, STE[6]); R(x + p[0] + 1, y + p[1] + 2, 2, 1, STE[2]); });
+    R(x + (w >> 1) - 2, y + (h >> 1) - 3, 5, 6, STE[5]); R(x + (w >> 1), y + (h >> 1) - 2, 1, 4, STE[1]);
+  }
+  function dummy(R, x, y, C, k) {      /* a dressmaker's figure on a pole, 26 tall */
+    R(x + 5, y + 18, 2, 7, WOD[3]); R(x + 1, y + 24, 10, 2, WOD[2]); R(x + 1, y + 24, 10, 1, WOD[4]);
+    if (k & 1) { R(x + 3, y - 5, 6, 6, CRM[4]); R(x + 3, y - 5, 2, 6, CRM[5]); R(x + 8, y - 5, 1, 6, CRM[2]); R(x + 5, y + 1, 2, 1, CRM[2]); }
+    else { R(x + 5, y - 1, 2, 2, WOD[4]); R(x + 4, y - 2, 4, 1, GLD[4]); }
+    turn(R, x + 6, y + 1, [[2, 4], [5, 5], [3, 4], [2, 3], [2, 4], [3, 5]], C, 3);
+    R(x + 6, y + 3, 1, 14, C[2]); R(x + 2, y + 10, 8, 1, C[1]);
+  }
+
+  /* ── screens: [x, y, channel] of a 14x10 picture ───────────────── */
+  var TVS = [[230, 174, 1], [230, 191, 0], [499, 174, 0], [499, 191, 2], [787, 174, 3], [787, 191, 5],
+    [263, 316, 4], [263, 333, 0], [172, 316, 2], [172, 333, 0], [462, 34, 3]];
+  function tvBox(R, x, y, C) {   /* x, y = its picture */
+    R(x - 4, y - 4, 22, 19, STE[0]); bev(R, x - 3, y - 3, 20, 17, C, 2); R(x - 1, y - 1, 16, 12, STE[0]);
+    R(x, y + 11, 9, 1, C[1]); R(x + 11, y + 11, 1, 2, GLD[4]); R(x + 13, y + 11, 1, 2, REDL);
+    R(x - 1, y + 14, 3, 3, STE[1]); R(x + 12, y + 14, 3, 3, STE[1]);
+  }
+  /* P draws one rect; t is a slow whole step. Under 3 Hz, always */
+  function channel(P, x, y, k, t) {
+    var i;
+    if (k === 0) {         /* snow */
+      P(x, y, 14, 10, '#6C7690');
+      for (i = 0; i < 9; i++) {
+        var a = Math.floor(hash(i, t % 7, x) * 11), b = Math.floor(hash(i, t % 7, y + 3) * 9);
+        P(x + a, y + b, 2 + i % 3, 1, i % 3 ? '#D6DCE4' : '#2C3044');
+      }
+    } else if (k === 1) {  /* bars, with a dark line rolling through */
+      var bar = ['#E8E2D0', '#F0D050', '#40D8E0', '#50D868', '#E860C8', '#F04858', '#4858E8'];
+      for (i = 0; i < 7; i++) P(x + i * 2, y, 2, 10, bar[i]);
+      P(x, y + t % 10, 14, 1, '#281C38');
+    } else if (k === 2) {  /* an eye. it follows the carpet */
+      var e = [0, 0, 1, 2, 2, 1, 0, -1, -2, -2, -1, 0][t % 12];
+      P(x, y, 14, 10, '#28104C'); P(x + 2, y + 3, 10, 4, '#F0E8E0'); P(x + 4, y + 2, 6, 6, '#F0E8E0');
+      if (t % 17 === 0) { P(x + 2, y + 2, 10, 6, '#28104C'); P(x + 2, y + 5, 10, 1, '#E860C8'); }
+      else { P(x + 5 + e, y + 3, 4, 4, '#E040A0'); P(x + 6 + e, y + 4, 2, 2, '#180830'); }
+    } else if (k === 3) {  /* a smile and nothing round it */
+      P(x, y, 14, 10, '#0C3444'); P(x + 1, y + 3, 12, 3, '#F0ECE0'); P(x + 2, y + 6, 10, 1, '#F0ECE0'); P(x + 4, y + 7, 6, 1, '#F0ECE0');
+      for (i = 3; i < 12; i += 2) P(x + i, y + 3, 1, 4, '#30B8C8'); P(x, y + 2, 1, 2, '#30B8C8'); P(x + 13, y + 2, 1, 2, '#30B8C8');
+      if (t % 13 === 5) P(x + 1, y + 4, 12, 3, '#0C3444');
+    } else if (k === 4) {  /* the wheel, still turning */
+      P(x, y, 14, 10, '#301050'); P(x + 3, y, 8, 10, '#F0C040'); P(x + 2, y + 2, 10, 6, '#F0C040');
+      if (t & 1) { P(x + 6, y, 2, 10, '#D83878'); P(x + 2, y + 4, 10, 2, '#D83878'); }
+      else { P(x + 3, y + 1, 2, 2, '#D83878'); P(x + 5, y + 3, 4, 4, '#D83878'); P(x + 9, y + 7, 2, 2, '#D83878'); P(x + 9, y + 1, 2, 2, '#D83878'); P(x + 3, y + 7, 2, 2, '#D83878'); }
+    } else {               /* leader: the count never reaches one */
+      P(x, y, 14, 10, '#D8B868'); P(x + 6, y, 1, 10, '#80582C'); P(x, y + 4, 14, 1, '#80582C'); P(x + 4, y + 1, 6, 8, '#F0DCA0');
+      var n = (t >> 1) % 3; P(x + 5, y + 2, 4, 1, '#50301C'); P(x + 8, y + 2, 1, 6, '#50301C'); P(x + 5, y + 7, 4, 1, '#50301C');
+      if (n < 2) P(x + 5, y + 4, 4, 1, '#50301C'); if (n === 1) { P(x + 5, y + 2, 1, 3, '#50301C'); P(x + 8, y + 3, 1, 1, '#F0DCA0'); }
+    }
+  }
+
+  /* ── what sits on the walls' backs: rigging, ducts, an audience ── */
+  function duct(R, x, y, l, v) {
+    if (v) {
+      R(x - 1, y, 14, l, CAP[0]); R(x, y, 12, l, STE[2]); R(x + 1, y, 3, l, STE[3]); R(x + 9, y, 3, l, STE[1]);
+      for (var i = 6; i < l; i += 22) { R(x - 1, y + i, 14, 3, STE[3]); R(x - 1, y + i, 14, 1, STE[4]); R(x - 1, y + i + 3, 14, 1, CAP[0]); }
+    } else {
+      R(x, y - 1, l, 14, CAP[0]); R(x, y, l, 12, STE[2]); R(x, y + 1, l, 2, STE[4]); R(x, y + 9, l, 3, STE[1]);
+      for (i = 6; i < l; i += 22) { R(x + i, y - 1, 3, 14, STE[3]); R(x + i, y - 1, 1, 14, STE[4]); R(x + i + 3, y - 1, 1, 14, CAP[0]); }
+    }
+  }
+  function catwalk(R, x, y, l) {
+    R(x, y, l, 20, CAP[0]); R(x, y + 3, l, 13, STE[1]);
+    for (var i = 0; i < l; i += 4) R(x + i, y + 4, 2, 11, STE[2]);
+    for (i = 0; i < l; i += 32) R(x + i, y + 3, 2, 13, STE[3]);
+    R(x, y, l, 2, STE[3]); R(x, y, l, 1, STE[4]); R(x, y + 16, l, 2, STE[3]); R(x, y + 16, l, 1, STE[4]);
+    for (i = 10; i < l; i += 32) { R(x + i, y - 1, 3, 5, STE[4]); R(x + i, y + 15, 3, 5, STE[4]); }
+  }
+  function truss(R, x, y, l) {
+    R(x, y - 1, l, 12, CAP[0]);
+    for (var i = 0; i < l; i++) { var t = i % 16, b = t < 8 ? t : 16 - t; R(x + i, y + 1 + b, 1, 2, STE[2]); }
+    R(x, y, l, 2, STE[4]); R(x, y, l, 1, STE[5]); R(x, y + 9, l, 2, STE[3]); R(x, y + 9, l, 1, STE[4]);
+  }
+  function parcan(R, x, y, lens) {
+    R(x + 3, y - 2, 2, 4, STE[4]); R(x - 1, y + 1, 10, 9, CAP[0]); R(x, y + 1, 8, 6, STE[3]); R(x, y + 1, 3, 6, STE[5]); R(x + 6, y + 1, 2, 6, STE[2]);
+    R(x - 1, y + 7, 10, 2, STE[4]); if (lens) R(x + 1, y + 8, 6, 2, lens);
+  }
+  /* an empty house. front = facing you; somebody has left figures in a few of the seats */
+  function seats(R, x, y, n, C, front, seed) {
+    for (var i = 0; i < n; i++) {
+      var X = x + i * 20, k = hash(i, seed, 11);
+      R(X - 1, y + 2, 20, 17, CAP[0]);
+      R(X + 1, y + 1, 16, 12, C[2]); R(X + 3, y, 12, 1, C[3]); R(X + 1, y + 1, 16, 1, C[3]); R(X + 1, y + 1, 2, 12, C[3]); R(X + 15, y + 2, 2, 11, C[1]);
+      if (front) {
+        R(X + 5, y + 4, 1, 7, C[1]); R(X + 9, y + 4, 1, 7, C[1]); R(X + 13, y + 4, 1, 7, C[1]);
+        if (k > 0.3) { R(X + 2, y + 11, 14, 4, C[3]); R(X + 2, y + 11, 14, 1, C[4]); R(X + 2, y + 15, 14, 2, C[1]); }
+        else { R(X + 2, y + 9, 14, 5, C[1]); R(X + 2, y + 9, 14, 1, C[3]); }
+        R(X - 1, y + 9, 3, 8, WOD[2]); R(X - 1, y + 9, 3, 1, WOD[4]);
+      } else { R(X + 1, y + 12, 16, 6, C[1]); R(X + 1, y + 12, 16, 1, GLD[1]); R(X + 8, y + 5, 2, 2, GLD[2]); }
+      if (k > 0.86) {        /* a television wearing a collar */
+        R(X + 3, y - 7, 13, 11, STE[0]); R(X + 4, y - 6, 11, 9, STE[3]); R(X + 4, y - 6, 11, 1, STE[4]);
+        if (front) { R(X + 5, y - 4, 8, 6, STE[0]); R(X + 6, y - 2, 2, 2, STE[5]); R(X + 10, y - 2, 2, 2, STE[5]); R(X + 4, y + 4, 11, 8, STE[1]); R(X + 8, y + 4, 3, 3, CRM[3]); }
+        else { R(X + 6, y - 3, 7, 1, STE[1]); R(X + 6, y - 1, 7, 1, STE[1]); }
+      } else if (k > 0.74) { /* a shop-window head */
+        R(X + 5, y - 5, 8, 8, STE[0]); R(X + 6, y - 5, 6, 7, CRM[2]); R(X + 6, y - 5, 2, 7, CRM[3]); if (front) { R(X + 3, y + 3, 12, 8, PLM[2]); R(X + 3, y + 3, 12, 1, PLM[3]); }
+      }
+    }
+  }
+  function cableRun(R, pts, col, hi) {   /* right-angled runs with a rounded corner */
+    for (var i = 1; i < pts.length; i++) {
+      var a = pts[i - 1], b = pts[i], x0 = Math.min(a[0], b[0]), y0 = Math.min(a[1], b[1]);
+      var w = Math.abs(a[0] - b[0]) + 2, h = Math.abs(a[1] - b[1]) + 2;
+      R(x0, y0, w, h, col); if (w > h) R(x0, y0, w, 1, hi); else R(x0, y0, 1, h, hi);
+    }
+  }
+
+  function medal(R, x, y, s, C) {   /* a wing's letter, woven where its runner meets the boards */
+    disc(R, x, y, 13, 13, function (d) { return d < 1 ? C[0] : d < 3 ? GLD[4] : C[1]; });
+    word(R, s, x - Math.floor(wordW(s, 2) / 2), y - 5, GLD[5], 2);
+  }
+  function hueAt(tx, ty) {
+    if (tx >= 53) return COB;
+    if (tx < 14) return ty > 19 ? SAG : WIN;
+    return WING[tx < 24 ? 0 : tx < 33 ? 1 : tx < 42 ? 2 : 3];
   }
 
   PAINT.g_hall = function (R, g, room, c) {
-    var Wd = room.w, Ht = room.h, x, y, X, Y, px, py;
+    var W0 = room.w, H0 = room.h, x, y, i;
+    function solid(tx, ty) { return at(room, tx, ty) === '#'; }
 
-    /* 1. Zone-specific Floor Planes */
-    for (y = 0; y < Ht; y++) for (x = 0; x < Wd; x++) {
-      var ch = at(room, x, y);
-      X = x * T; Y = y * T;
-      if (ch === '#') { R(X, Y, T, T, '#08060C'); continue; }
+    /* 1. the mass: framing timber, then what is stored and slung over it */
+    R(0, 0, W0 * T, H0 * T, CAP[1]);
+    for (x = 0; x < W0 * T; x += 24) { R(x, 0, 3, H0 * T, CAP[2]); R(x + 3, 0, 1, H0 * T, CAP[0]); }
+    for (y = 8; y < H0 * T; y += 40) { R(0, y, W0 * T, 4, CAP[2]); R(0, y, W0 * T, 1, CAP[3]); R(0, y + 4, W0 * T, 1, CAP[0]); }
+    /* the house over the lobby: five rows, an aisle, a gilt balcony */
+    for (i = 0; i < 5; i++) {
+      R(0, 6 + i * 27, 240, 26, i & 1 ? CAP[2] : CAP[1]); R(0, 6 + i * 27, 240, 1, CAP[3]);
+      seats(R, 5, 13 + i * 27, 5, WIN, true, i); seats(R, 137, 13 + i * 27, 5, WIN, true, i + 9);
+      R(108, 8 + i * 27, 24, 24, PLM[2]); R(108, 8 + i * 27, 24, 2, PLM[4]); R(108, 30 + i * 27, 24, 2, PLM[0]); R(108, 17 + i * 27, 24, 1, PLM[0]); R(108, 18 + i * 27, 24, 1, PLM[4]); R(112, 26 + i * 27, 16, 1, PLM[3]); R(111, 12 + i * 27, 3, 2, LAMP[1]);
+    }
+    R(0, 144, 240, 12, WIN[1]); R(0, 144, 240, 2, GLD[4]); R(0, 146, 240, 1, GLD[1]); R(0, 154, 240, 2, GLD[2]);
+    for (x = 6; x < 236; x += 20) { R(x, 148, 12, 5, WIN[2]); R(x, 148, 12, 1, WIN[3]); R(x + 5, 149, 2, 2, GLD[4]); }
+    duct(R, 9, 160, 306, true); cableRun(R, [[25, 160], [25, 330]], WIN[2], WIN[4]);
+    /* the grid over the stages */
+    truss(R, 240, 3, 624);
+    for (x = 252, i = 0; x < 850; x += 24, i++) parcan(R, x, 11, i % 5 === 3 ? null : [PNK, CYL, LAMP[1], '#9A78FF'][Math.max(0, Math.min(3, Math.floor((x - 232) / 145)))]);
+    [[376, 52, 118], [520, 52, 118], [664, 52, 118], [376, 356, 106], [520, 356, 106], [664, 356, 106]].forEach(function (d, n) {
+      if (n % 3 === 1) {       /* a ladder and hung sandbags instead of the duct */
+        for (var l = 0; l < d[2]; l += 8) { R(d[0] + 9, d[1] + l + 3, 8, 2, WOD[3]); R(d[0] + 9, d[1] + l + 5, 8, 1, CAP[0]); } R(d[0] + 7, d[1], 3, d[2], WOD[3]); R(d[0] + 7, d[1], 1, d[2], WOD[5]); R(d[0] + 16, d[1], 3, d[2], WOD[2]);
+        [18, 62, 88].forEach(function (b, m) { R(d[0] + 20, d[1], 1, b, STE[4]); turn(R, d[0] + 20 + (m & 1) * 3, d[1] + b, [[2, 1], [2, 3, 1], [8, 4], [2, 3, -1]], n > 2 ? WIN : SAG, 3); });
+      } else { duct(R, d[0] + 7, d[1], d[2], true); cableRun(R, [[d[0] + 21, d[1]], [d[0] + 21, d[1] + 30 + n * 9], [d[0] + 24, d[1] + 30 + n * 9], [d[0] + 24, d[1] + d[2]]], WIN[2], WIN[4]); }
+    });
+    duct(R, 806, 30, 140, true); catwalk(R, 806, 120, 58); duct(R, 836, 30, 86, true);
+    /* a marquee star waiting over the vault */
+    R(864, 0, 224, 118, CAP[1]); truss(R, 864, 3, 224); catwalk(R, 864, 88, 224);
+    disc(R, 960, 50, 34, 34, function (d) { return d < 2 ? STE[3] : d < 4 ? CAP[0] : CAP[2]; }); star(R, 960, 50, 30, GLD, 2);
+    for (i = 0; i < 10; i++) { var sa = i * Math.PI / 5 - Math.PI / 2, sr = i & 1 ? 13 : 27; R(Math.round(960 + Math.cos(sa) * sr) - 1, Math.round(50 + Math.sin(sa) * sr) - 1, 3, 3, i % 4 === 1 ? CRM[2] : LAMP[1]); }
+    seats(R, 868, 28, 2, COB, true, 30); seats(R, 868, 58, 2, COB, true, 36); seats(R, 1010, 28, 3, COB, true, 32); seats(R, 1010, 58, 3, COB, true, 33);
+    duct(R, 1060, 118, 270, true);
+    /* stores between the service alcove and the first stage */
+    duct(R, 236, 326, 140, true); flightCase(R, 198, 346, 30, 20, WIN); flightCase(R, 200, 372, 26, 18, TEA); flightCase(R, 198, 396, 30, 22, PLM); flightCase(R, 202, 424, 22, 16, BUT);
+    /* stores south of the vault */
+    catwalk(R, 800, 396, 288); duct(R, 806, 326, 66, true); duct(R, 832, 326, 66, true);
+    flightCase(R, 872, 424, 34, 22, COB); flightCase(R, 912, 428, 24, 18, WIN); flightCase(R, 944, 422, 40, 24, STE); flightCase(R, 992, 428, 26, 18, TEA); flightCase(R, 1026, 424, 30, 22, PLM);
+    /* the front rows, from behind: they watch you too */
+    R(0, 470, W0 * T, 42, CAP[1]); R(0, 490, W0 * T, 1, CAP[3]); seats(R, 4, 474, 54, WIN, false, 21); seats(R, -6, 494, 55, WIN, false, 22);
 
-      if (ch === '.') {
-        /* Calmer dark plum 90s retro carpet: ~40% less noise, muted mauve #7A4A6A loops, cyan in <= 1/4 motifs (item #27) */
-        R(X, Y, T, T, PL[2]);
-        for (py = 0; py < T; py += 4) for (px = 0; px < T; px += 4) {
-          var ph = hash(x * 4 + (px >> 2), y * 4 + (py >> 2), 11);
-          if (ph < 0.28) R(X + px, Y + py, 2, 2, PL[1]);
-          else if (ph > 0.84) R(X + px, Y + py, 2, 1, PL[3]);
+    /* 2. floors */
+    tiles(R, 32, 192, 192, 128, 16, function (i, j) { return (i + j) & 1 ? [CRM, hash(i, j, 2) < 0.2 ? 1 : 2] : [WIN, hash(i, j, 3) < 0.25 ? 2 : 3]; });
+    chips(R, 32, 192, 192, 128, 16, 5, [CRM[3], WIN[4], GLD[3], CRM[1]]);
+    area(R, 32, 192, 192, 128, function (a, b) {      /* brass strip and dark kerb round the lobby */
+      var e = Math.min(a, b, 191 - a, 127 - b); return e < 5 ? PLM[e < 1 ? 1 : 2] : e < 7 ? GLD[e === 5 ? 4 : 2] : null;
+    });
+    disc(R, 120, 250, 50, 50, function (d, a) {
+      return d < 1 ? PLM[0] : d < 3 ? GLD[4] : d < 4 ? GLD[1] : d < 11 ? (Math.floor((a + 7) * 24 / Math.PI) & 1 ? CRM[3] : PLM[2]) : d < 12 ? GLD[1] : d < 14 ? GLD[4] : (Math.floor(d) % 9 === 0 ? WIN[1] : WIN[2]);
+    });
+    star(R, 120, 250, 34, GLD, 3);
+    boards(R, 224, 208, 624, 112, WAL, 3, 8, 1);
+    for (x = 224; x < 848; x += 72) { R(x, 208, 1, 32, WAL[1]); R(x + 36, 288, 1, 32, WAL[1]); }
+    runner(R, 224, 240, 624, 48, WIN, false, 1, 0);
+    boards(R, 80, 320, 48, 32, SAG, 3, 8, 4);
+    R(224, 208, 4, 112, GLD[2]); R(224, 208, 1, 112, GLD[4]); R(227, 208, 1, 112, GLD[0]);
+
+    var bays = [256, 400, 544, 688];
+    bays.forEach(function (bx, k) {
+      var C = WING[k], n = 48, s = 352;
+      if (k === 0) {
+        boards(R, bx, n, 112, 128, MAG, 3, 8, 7); boards(R, bx, s, 112, 112, PLM, 2, 8, 9);
+        disc(R, bx + 56, 100, 40, 27, function (d, a) { return d < 1 ? MAG[0] : d < 3 ? GLD[4] : d < 9 ? (Math.floor((a + 7) * 12 / Math.PI) & 1 ? MAG[4] : MAG[1]) : d < 10 ? GLD[2] : MAG[2]; });
+        star(R, bx + 56, 100, 15, MAG, 4);
+        /* the plan of a set nobody built, in tape */
+        [[14, 24, 62, 2], [14, 24, 2, 58], [14, 80, 30, 2], [74, 24, 2, 26], [58, 80, 34, 2], [90, 60, 2, 22]].forEach(function (p) { R(bx + p[0], s + p[1], p[2], p[3], MAG[5]); R(bx + p[0], s + p[1] + p[3], p[2], 1, PLM[0]); });
+        cableRun(R, [[bx + 20, s + 2], [bx + 20, s + 14], [bx + 98, s + 14], [bx + 98, s + 100]], STE[1], STE[3]);
+      } else if (k === 1) {
+        tiles(R, bx, n, 112, 128, 16, function (i, j) { var z = (i + j + (j & 1)) & 3; return z === 0 ? [CRM, 2] : z === 2 ? [TEA, 2] : [TEA, 3]; });
+        disc(R, bx + 56, 98, 36, 24, function (d) { return d < 1 ? TEA[0] : d < 3 ? GLD[4] : d < 7 ? TEA[1] : d < 8 ? TEA[5] : TEA[2]; });
+        area(R, bx, s, 112, 112, function (a, b) {      /* painted scales, for the tank */
+          var r = Math.floor(b / 8), X = (a + (r & 1 ? 8 : 0)) % 16 - 7.5, Y = b % 8, d = Math.sqrt(X * X + (Y + 1) * (Y + 1)), d2 = d;
+          if (d > 8.4) { X = (a + (r & 1 ? 0 : 8)) % 16 - 7.5; Y += 8; d2 = Math.sqrt(X * X + (Y - 7) * (Y - 7)); return d2 < 2 ? TEA[1] : TEA[2]; }
+          return d > 7.2 ? TEA[1] : d > 5.4 ? TEA[4] : d > 3.8 ? TEA[2] : TEA[3];
+        });
+      } else if (k === 2) {
+        boards(R, bx, n, 112, 128, BUT, 3, 8, 13);
+        disc(R, bx + 56, 112, 42, 30, function (d, a) { var b = Math.floor(d / 4); return d < 1 ? BUT[0] : d % 4 < 1 ? BUT[1] : (Math.floor((a + 7) * 14 / Math.PI + b) & 1) ? [WIN[3], BUT[4], WIN[2], CRM[3]][b & 3] : [WIN[2], BUT[3], WIN[3], CRM[2]][b & 3]; });
+        for (var bj = 0; bj < 7; bj++) for (var bi = 0; bi < 7; bi++) for (var q0 = 0; q0 < 4; q0++) {    /* basket parquet */
+          var t = hash(bi, bj, 17) < 0.2 ? 2 : 3;
+          if ((bi + bj) & 1) { R(bx + bi * 16, s + bj * 16 + q0 * 4, 16, 4, BUT[t - (q0 & 1 ? 1 : 0)]); R(bx + bi * 16, s + bj * 16 + q0 * 4 + 3, 16, 1, BUT[1]); }
+          else { R(bx + bi * 16 + q0 * 4, s + bj * 16, 4, 16, BUT[t - (q0 & 1)]); R(bx + bi * 16 + q0 * 4 + 3, s + bj * 16, 1, 16, BUT[1]); }
         }
-        var mPick = (hash(x, y, 14) * 10) | 0;
-        var flip = hash(x, y, 15) > 0.5;
-        var fx0 = function (u) { return flip ? (X + 14 - u) : (X + u); };
-        if (mPick === 0) {
-          /* 1px outlined mauve loop 7px wide */
-          R(fx0(3), Y + 4, 7, 1, '#7A4A6A'); R(fx0(3), Y + 8, 7, 1, '#7A4A6A');
-          R(fx0(2), Y + 5, 1, 3, '#7A4A6A'); R(fx0(10), Y + 5, 1, 3, '#643A58');
-          R(fx0(11), Y + 12, 2, 1, '#925478');
-        } else if (mPick === 1) {
-          /* Outlined 6px mauve ribbon loop + soft rose speck */
-          R(fx0(4), Y + 5, 6, 1, '#7A4A6A'); R(fx0(4), Y + 10, 6, 1, '#643A58');
-          R(fx0(3), Y + 6, 1, 4, '#7A4A6A'); R(fx0(10), Y + 6, 1, 4, '#7A4A6A');
-          R(fx0(5), Y + 7, 4, 1, '#8E587C'); R(fx0(2), Y + 3, 1, 1, '#A4708E');
-        } else if (mPick === 2) {
-          /* Sole 1-in-4 soft cyan accent loop + muted violet ring */
-          R(fx0(4), Y + 4, 6, 1, '#7A4A6A'); R(fx0(4), Y + 8, 6, 1, '#643A58');
-          R(fx0(3), Y + 5, 1, 3, '#7A4A6A'); R(fx0(10), Y + 5, 1, 3, '#643A58');
-          R(fx0(9), Y + 11, 3, 1, '#4C9298'); R(fx0(11), Y + 10, 2, 1, '#62AEB2');
-        } else if (mPick === 3) {
-          /* Low-contrast mauve wave arc + cream fleck */
-          R(fx0(2), Y + 6, 4, 1, '#7A4A6A'); R(fx0(5), Y + 7, 4, 1, '#8A5274');
-          R(fx0(8), Y + 6, 4, 1, '#7A4A6A'); R(fx0(4), Y + 12, 2, 1, '#A88C84');
-        } else if (mPick === 4) {
-          /* Delicate 8px outlined oval loop */
-          R(fx0(3), Y + 5, 8, 1, '#7A4A6A'); R(fx0(3), Y + 9, 8, 1, '#643A58');
-          R(fx0(2), Y + 6, 1, 3, '#7A4A6A'); R(fx0(11), Y + 6, 1, 3, '#643A58');
-          R(fx0(12), Y + 12, 1, 1, '#A4708E');
-        } else if (mPick === 5) {
-          /* Quiet plum breather with two faint mauve flecks */
-          R(fx0(4), Y + 5, 2, 1, '#6E4678'); R(fx0(10), Y + 11, 2, 1, '#7A4A6A');
-        }
-        /* mPick 6..9: calm plain plum carpet tiles! */
-        /* Muted rose-burgundy scalloped sawtooth molding along corridor south edge (y=19, Ref #2!) */
-        if (y === 19 && at(room, x, y + 1) === '#') {
-          R(X, Y + 6, T, 1, '#A8425E');
-          R(X, Y + 7, T, 2, '#882744');
-          R(X, Y + 9, T, 1, '#521428');
-          R(X, Y + 10, T, 5, '#220914');
-          for (var sx = 0; sx < T; sx += 8) {
-            R(X + sx + 1, Y + 10, 6, 1, '#8E2844');
-            R(X + sx + 2, Y + 11, 4, 1, '#6E1C34');
-            R(X + sx + 3, Y + 12, 2, 2, '#4E1124');
-            R(X + sx + 3, Y + 10, 2, 1, '#B44C68');
-          }
-          R(X, Y + 15, T, 1, '#12050B');
-        }
-      } else if (ch === ',') {
-        /* Plush muted burgundy-plum broadcast carpet runner with damask weave (pulled ~22% toward dusk/violet) */
-        R(X, Y, T, T, '#7D1932');
-        /* Subtle darkened foot-traffic sheen down center row (y=16), interrupted by scuffs */
-        if (y === 16) R(X, Y + 3, T, 10, '#6F162C');
-        /* Intricate repeating star-and-scroll damask weave */
-        if ((x & 1) === 0) {
-          R(X + 6, Y + 6, 4, 2, '#8B1F3B'); R(X + 7, Y + 5, 2, 4, '#8B1F3B');
-          R(X + 2, Y + 3, 3, 1, '#6A1327'); R(X + 11, Y + 11, 3, 1, '#6A1327');
-          R(X + 3, Y + 11, 2, 2, '#6A1327'); R(X + 11, Y + 3, 2, 2, '#6A1327');
-        } else {
-          R(X + 3, Y + 4, 3, 1, '#8B1F3B'); R(X + 10, Y + 10, 3, 1, '#8B1F3B');
-          R(X + 6, Y + 7, 4, 1, '#6A1327'); R(X + 7, Y + 6, 2, 3, '#6A1327');
-          R(X + 2, Y + 11, 2, 1, '#8B1F3B'); R(X + 12, Y + 4, 2, 1, '#8B1F3B');
-        }
-        /* Plush top highlight border & deep velvet bottom edge */
-        if (at(room, x, y - 1) !== ',') {
-          R(X, Y, T, 2, CR[4]);
-          R(X, Y + 2, T, 1, '#922842');
-        }
-        if (at(room, x, y + 1) !== ',') {
-          R(X, Y + 12, T, 2, '#611325');
-          R(X, Y + 14, T, 2, CR[0]);
-        }
-        /* Muted antique-brass carpet fringe tassels at Rank T (x=52) end (x=14 meets the doorway sill below) */
-        if (x === 52) {
-          R(X + 13, Y, 3, T, '#52101F');
-          R(X + 12, Y, 1, T, '#C49A42');
-          for (var fy2 = 0; fy2 < T; fy2 += 3) {
-            R(X + 14, Y + fy2, 2, 2, '#C49A42');
-            R(X + 15, Y + fy2, 1, 1, '#DFC46C');
-          }
-        }
-      } else if (bayFloorKind(x, y)) {
-        /* Distinct per-stage floors keyed by BAY_FLOOR rect (item #22 — zero recycled floors!) */
-        var bk = bayFloorKind(x, y);
-        if (bk === 'Z') {
-          /* Stage Z: black boards with a gaffer grid */
-          R(X, Y, T, T, '#0F0F16');
-          R(X, Y + 7, T, 1, '#07070B'); R(X, Y + 15, T, 1, '#07070B');
-          R(X + ((y & 1) ? 7 : 12), Y, 1, 7, '#08080D');
-          R(X, Y + 1, T, 1, '#1A1A26'); R(X, Y + 8, T, 1, '#181822');
-          if (y === 4 || y === 8) R(X, Y + 14, T, 1, '#3C3626');
-          if (x === 18 || x === 20) R(X + 1, Y, 1, T, '#3C3626');
-          if ((y === 4 || y === 8) && (x === 18 || x === 20)) R(X, Y + 13, 3, 3, '#7C6C3A');
-        } else if (bk === 'C-') {
-          /* Stage C-: grey office carpet tiles, ONE tile noticeably rotated (19,24) */
-          var rotC = (x === 19 && y === 24);
-          var cTone = ((x + y) & 1) ? '#323540' : '#3C404C';
-          R(X, Y, T, T, cTone);
-          if (rotC) {
-            for (px = 2; px < 15; px += 3) R(X + px, Y + 1, 1, 14, '#2A2D38');
-            R(X + 1, Y + 1, 14, 1, '#4C5160');
-          } else {
-            for (py = 2; py < 15; py += 3) R(X + 1, Y + py, 14, 1, ((x + y) & 1) ? '#2A2D38' : '#343844');
-          }
-          R(X, Y, T, 1, '#20222A'); R(X, Y, 1, T, '#20222A');
-        } else if (bk === 'C') {
-          /* Stage C: speckled pale-beige/grey lunchroom vinyl tiles */
-          R(X, Y, T, T, ((x + y) & 1) ? '#5A5854' : '#64625C');
-          R(X, Y, T, 1, '#44423E'); R(X, Y, 1, T, '#44423E');
-          R(X + 1, Y + 1, 14, 1, '#72706A');
-          for (var spC = 0; spC < 6; spC++) {
-            var spx = 2 + ((hash(x, y, 71 + spC) * 12) | 0);
-            var spy = 2 + ((hash(x, y, 81 + spC) * 12) | 0);
-            R(X + spx, Y + spy, 1, 1, (spC % 3 === 0) ? '#32302E' : (spC % 3 === 1) ? '#8A867C' : '#967058');
-          }
-        } else if (bk === 'B-') {
-          /* Stage B-: peeling pale-blue painted "ocean" boards exposing raw timber beneath */
-          R(X, Y, T, T, '#2B5668');
-          R(X, Y + 5, T, 1, '#1A3442'); R(X, Y + 11, T, 1, '#1A3442');
-          R(X, Y + 1, T, 1, '#3D768C'); R(X, Y + 6, T, 1, '#386C80');
-          var phB = hash(x, y, 88);
-          if (phB > 0.48) {
-            R(X + 3, Y + 2, 7, 3, '#523C2C'); R(X + 4, Y + 2, 5, 1, '#6E523C'); /* peeled wood */
-            R(X + 9, Y + 2, 2, 2, '#7AC2D4'); /* curled blue paint chip */
-          }
-          if (phB < 0.35) { R(X + 6, Y + 8, 8, 3, '#4A3628'); R(X + 5, Y + 8, 2, 2, '#6AB0C4'); }
-        } else if (bk === 'B') {
-          /* Stage B: humble muted shabby linoleum (keep!) */
-          for (py = 0; py < T; py += 8) for (px = 0; px < T; px += 8) {
-            var oddB = (((X + px) >> 3) + ((Y + py) >> 3)) & 1;
-            R(X + px, Y + py, 8, 8, oddB ? '#625650' : '#7E7268');
-            R(X + px, Y + py, 8, 1, oddB ? '#70625C' : '#8C7E74');
-            R(X + px + 7, Y + py, 1, 8, '#483E3A'); R(X + px, Y + py + 7, 8, 1, '#483E3A');
-          }
-        } else if (bk === 'A-') {
-          /* Stage A-: warm herringbone recital parquet */
-          R(X, Y, T, T, '#5A3A26');
-          for (py = 0; py < T; py += 4) for (px = 0; px < T; px += 8) {
-            var hOdd = ((px >> 3) + (py >> 2)) & 1;
-            R(X + px, Y + py, 7, 3, hOdd ? '#6E4930' : '#4E3120');
-            R(X + px, Y + py, 7, 1, hOdd ? '#845A3C' : '#64422B');
-            R(X + px + 7, Y + py, 1, 4, '#2E1B12'); R(X + px, Y + py + 3, 8, 1, '#2E1B12');
-          }
-        } else if (bk === 'A') {
-          /* Stage A: dark green library baize with parallel book-trolley wheel tracks */
-          R(X, Y, T, T, '#234232');
-          for (var bf = 0; bf < 5; bf++) {
-            var bfx = (hash(x, y, 91 + bf) * 14) | 0, bfy = (hash(x, y, 96 + bf) * 14) | 0;
-            R(X + bfx, Y + bfy, 2, 1, (bf & 1) ? '#2C523E' : '#1B3427');
-          }
-          if (x === 45 || x === 47) {
-            /* Parallel flattened trolley tracks running up to THE BOOK shelf */
-            R(X + 6, Y, 2, T, '#193024'); R(X + 8, Y, 1, T, '#2F5A44');
-          }
-        } else {
-          /* Stage S: miniature 2px cream-and-plum dollhouse checkerboard (item #22 & #36!) */
-          for (py = 0; py < T; py += 2) for (px = 0; px < T; px += 2) {
-            var dOdd = (((X + px) >> 1) + ((Y + py) >> 1)) & 1;
-            R(X + px, Y + py, 2, 2, dOdd ? '#382B3A' : '#8A7E78');
-          }
-        }
-      } else if (ch === 'g') {
-        /* Green Room dusk-violet-muted tiles: warm dusk apricot & muted sage crossed by soft mint shafts */
-        for (py = 0; py < T; py += 8) for (px = 0; px < T; px += 8) {
-          var wx = X + px, wy = Y + py;
-          var odd = ((wx >> 3) + (wy >> 3)) & 1;
-          var diag = (wx + wy) % 136;
-          var inBeam = (diag >= 14 && diag < 54) || (diag >= 84 && diag < 114);
-          var coreBeam = (diag >= 20 && diag < 48) || (diag >= 90 && diag < 108);
-          var col;
-          if (inBeam) {
-            col = odd ? (coreBeam ? '#547058' : '#49624E') : (coreBeam ? '#6E806A' : '#617360');
-          } else {
-            col = odd ? '#68493E' : '#795A4E';
-          }
-          R(wx, wy, 8, 8, col);
-          R(wx, wy, 8, 1, inBeam ? (odd ? '#66846A' : '#80927C') : (odd ? '#7A584C' : '#8C6C5E'));
-          R(wx + 7, wy, 1, 8, inBeam ? '#33483A' : '#47322C');
-          R(wx, wy + 7, 8, 1, inBeam ? '#33483A' : '#47322C');
-        }
-      } else if (ch === 'p') {
-        /* Dark Diagonal-Planked Soundstage Floor (Rank T Sanctum & throats) */
-        var sanctum = x >= 53;
-        R(X, Y, T, T, sanctum ? '#14182C' : DP[2]);
-        for (py = 0; py < T; py++) {
-          for (px = 0; px < T; px++) {
-            var d1 = (X + px + Y + py) % 10;
-            var plankId = ((X + px + Y + py) / 10) | 0;
-            if (d1 === 0) {
-              R(X + px, Y + py, 1, 1, sanctum ? '#070914' : DP[0]);
-            } else if (d1 === 1) {
-              R(X + px, Y + py, 1, 1, sanctum ? '#242C50' : DP[3]);
-            } else if ((plankId & 1) === 0 && d1 > 5) {
-              R(X + px, Y + py, 1, 1, sanctum ? '#1A203A' : DP[1]);
-            }
-          }
-        }
-        if (hash(x, y, 37) > 0.72) {
-          R(X + 6, Y + 5, 2, 1, DP[0]);
-          R(X + 8, Y + 7, 1, 1, DP[4]);
-        }
-      } else if (ch === 's') {
-        /* Abandoned Secret Backstage Muted Sage 8x8 Ceramic Tiles + heavy grime & 9 missing/cracked tiles (item #35!) */
-        R(X, Y, T, T, SG[2]);
-        for (py = 0; py < T; py += 8) for (px = 0; px < T; px += 8) {
-          var sh2 = hash(x * 2 + (px >> 3), y * 2 + (py >> 3), 47);
-          R(X + px, Y + py, 7, 7, sh2 < 0.25 ? SG[1] : sh2 > 0.82 ? SG[3] : SG[2]);
-          R(X + px, Y + py, 7, 1, SG[3]);
-          R(X + px + 7, Y + py, 1, 8, SG[0]);
-          R(X + px, Y + py + 7, 8, 1, SG[0]);
-        }
-        /* Darken 2 rows of grime along every alcove wall edge */
-        if (at(room, x, y - 1) === '#') { R(X, Y, T, 2, '#0E1413'); R(X, Y + 2, T, 2, '#18201E'); }
-        if (at(room, x, y + 1) === '#') { R(X, Y + 14, T, 2, '#0E1413'); R(X, Y + 12, T, 2, '#18201E'); }
-        if (at(room, x - 1, y) === '#') { R(X, Y, 2, T, '#0E1413'); R(X + 2, Y, 2, T, '#18201E'); }
-        if (at(room, x + 1, y) === '#') { R(X + 14, Y, 2, T, '#0E1413'); R(X + 12, Y, 2, T, '#18201E'); }
-        /* 9 high-contrast cracked/missing sage tiles exposing #0A0D0C concrete subfloor */
-        for (var abi = 0; abi < ALCOVE_BROKEN.length; abi++) {
-          if (ALCOVE_BROKEN[abi][0] === x && ALCOVE_BROKEN[abi][1] === y) {
-            var qx = (abi & 1) ? 8 : 0, qy = (abi & 2) ? 8 : 0;
-            R(X + qx, Y + qy, 8, 8, '#0A0D0C');
-            R(X + qx + 1, Y + qy + 1, 6, 6, '#141918');
-            R(X + qx + 2, Y + qy + 2, 3, 2, '#0A0D0C');
-            R(X + qx + 1, Y + qy + 6, 3, 1, SG[4]); /* snapped ceramic lip */
-            if (abi % 3 === 0) {
-              R(X + ((qx + 8) & 8), Y + qy, 7, 7, '#0A0D0C');
-              R(X + ((qx + 8) & 8) + 2, Y + qy + 3, 4, 2, SG[1]);
-            }
-          }
-        }
-        /* Dark cast-iron manhole ring under HALL_AT.hatch (4,25) */
-        if (x === 4 && y === 25) {
-          blob(R, X + 8, Y + 9, 7, 5, '#121514');
-          blob(R, X + 8, Y + 8, 6, 4, '#242928');
-          R(X + 5, Y + 8, 6, 1, '#0E1110');
-        }
-      } else if (ch === 'v') {
-        /* Eerie Ref #8 Glitch-Tree Horizon Void — broken cobalt planks at 14 varied VOID_PLANK_END lengths + splinters (item #34!) */
-        var edgeL = at(room, x - 1, y) === 'p', edgeR = at(room, x + 1, y) === 'p';
-        var edgeT = at(room, x, y - 1) === 'p', edgeB = at(room, x, y + 1) === 'p';
-        var onEdge = edgeL || edgeR || edgeT || edgeB;
-        var horizonY = 16 * T + 4;
-        if (onEdge) {
-          R(X, Y, T, T, '#14182C');
-          for (py = 0; py < T; py++) for (px = 0; px < T; px++) {
-            var d2 = (X + px + Y + py) % 10;
-            if (d2 === 0) R(X + px, Y + py, 1, 1, '#070914');
-            else if (d2 === 1) R(X + px, Y + py, 1, 1, '#242C50');
-          }
-          for (var gb = 0; gb < T; gb += 2) {
-            var idxV = (y * 8 + (gb >> 1) + x * 3) % 14;
-            var pLenL = VOID_PLANK_END[idxV];
-            var pLenR = VOID_PLANK_END[(idxV + 5) % 14];
-            var pLenT = VOID_PLANK_END[(x * 4 + (gb >> 1)) % 14];
-            var pLenB = VOID_PLANK_END[(x * 4 + (gb >> 1) + 7) % 14];
-            var gx0 = edgeL ? pLenL : 0;
-            var gx1 = edgeR ? (T - pLenR) : T;
-            if (edgeT && gb < (pLenT & 12)) continue;
-            if (edgeB && gb > T - (pLenB & 12)) continue;
-            if (gx1 > gx0) {
-              var wyV = Y + gb;
-              var vcol = wyV < horizonY ? ((gb & 2) ? '#64A270' : '#78B884') : ((gb & 2) ? '#9CD4A4' : '#B4E4B4');
-              R(X + gx0, Y + gb, gx1 - gx0, 2, vcol);
-              /* Crisp cobalt plank splinters poking past break edge */
-              if (edgeL && gx0 > 1 && gx0 < T - 2) { R(X + gx0, Y + gb, 2, 1, '#242C50'); R(X + gx0 + 2, Y + gb, 1, 1, '#14182C'); }
-              if (edgeR && gx1 > 2 && gx1 < T - 1) { R(X + gx1 - 2, Y + gb, 2, 1, '#242C50'); R(X + gx1 - 3, Y + gb, 1, 1, '#14182C'); }
-            }
-          }
-        } else {
-          for (var vy = 0; vy < T; vy++) {
-            var wyV2 = Y + vy;
-            if (wyV2 < horizonY - 2) R(X, wyV2, T, 1, (wyV2 > horizonY - 12 && (wyV2 & 1)) ? '#88C894' : '#78B884');
-            else if (wyV2 < horizonY) R(X, wyV2, T, 1, '#4A805A');
-            else if (wyV2 === horizonY) R(X, wyV2, T, 1, '#2E563C');
-            else R(X, wyV2, T, 1, ((wyV2 & 3) === 0) ? '#A2DAA8' : '#B4E4B4');
-          }
-        }
-      }
-    }
-
-    /* 1b. Continuous Room-Space Floor Storytelling Features (Refs #3, #5, #6, #7, #8) */
-    /* (0) Stepped dusk-violet stone & antique-brass doorway threshold sill bridging x=13 (checker) and x=14 (carpet corridor) */
-    var thX = 14 * T - 6;
-    var thTop = 12 * T;
-    var thBot = 20 * T;
-    /* Soft transition wear/shadow on both sides so the room steps down into the corridor */
-    g.globalAlpha = 0.16; R(thX - 5, thTop, 5, thBot - thTop, '#090912');
-    g.globalAlpha = 0.34; R(thX - 2, thTop, 2, thBot - thTop, '#090912');
-    g.globalAlpha = 0.32; R(thX + 12, thTop, 2, thBot - thTop, '#090912');
-    g.globalAlpha = 0.14; R(thX + 14, thTop, 4, thBot - thTop, '#090912');
-    g.globalAlpha = 1;
-    /* Stone sill body, stepped bevel & mortar joints */
-    R(thX, thTop, 12, thBot - thTop, '#211834');
-    R(thX + 1, thTop, 10, thBot - thTop, '#2E243E');
-    R(thX + 1, thTop, 2, thBot - thTop, '#463858');
-    R(thX + 10, thTop, 1, thBot - thTop, '#161022');
-    R(thX, thTop, 1, thBot - thTop, '#0E0A16');
-    R(thX + 11, thTop, 1, thBot - thTop, '#0E0A16');
-    for (var jy = thTop + 16; jy < thBot; jy += 16) {
-      R(thX + 1, jy, 10, 1, '#161022');
-      R(thX + 1, jy + 1, 9, 1, '#3D3050');
-    }
-    /* Stepped end-cap piers anchoring north (y=12) and south (y=19) walls */
-    R(thX - 1, thTop, 14, 6, '#1A1424'); R(thX, thTop + 1, 12, 4, '#362A48'); R(thX + 1, thTop + 1, 10, 1, '#544468');
-    R(thX - 1, thBot - 10, 14, 10, '#1A1424'); R(thX, thBot - 9, 12, 8, '#322642'); R(thX + 1, thBot - 9, 10, 1, '#504062');
-    /* Inset tarnished antique-brass threshold strip + rivets */
-    R(thX + 4, thTop + 6, 4, thBot - thTop - 16, '#5A4222');
-    R(thX + 5, thTop + 6, 2, thBot - thTop - 16, '#9A7638');
-    R(thX + 5, thTop + 6, 1, thBot - thTop - 16, '#C8A458');
-    for (var rvy = thTop + 10; rvy < thBot - 12; rvy += 12) {
-      R(thX + 5, rvy, 1, 1, '#DFC46C');
-      R(thX + 6, rvy + 1, 1, 1, '#4E381B');
-    }
-    /* Carpet runner threshold border (y=15..17): stepped velvet & brass frame tying the runner to the sill */
-    var rtY = 15 * T, rtH = 3 * T;
-    R(thX + 9, rtY - 1, 10, rtH + 2, '#1A0C18');
-    R(thX + 9, rtY, 9, rtH, '#52101F');
-    R(thX + 10, rtY, 2, rtH, '#C49A42');
-    R(thX + 10, rtY, 1, rtH, '#DFC46C');
-    R(thX + 12, rtY + 1, 5, rtH - 2, '#7B1A32');
-    R(thX + 16, rtY, 1, rtH, '#9A7638');
-    R(thX + 17, rtY, 2, rtH, '#C49A42');
-    for (var rfr = rtY + 1; rfr < rtY + rtH - 1; rfr += 3) {
-      R(thX + 19, rfr, 2, 2, '#B08A38');
-      R(thX + 20, rfr, 1, 1, '#DFC46C');
-    }
-    R(thX + 10, rtY, 9, 2, '#963B51');
-    R(thX + 10, rtY + rtH - 2, 9, 2, '#330A14');
-
-    /* (i) Stepped Octagonal crimson-and-gold Tenna Star Broadcast Mat (MAT_ROWS) w/ gold fringe + 1 kicked tassel (item #32!) */
-    var pmx = 7 * T + 8, pmy = 14 * T + 11;
-    for (var mri = 0; mri < MAT_ROWS.length; mri++) {
-      var mdy = MAT_ROWS[mri][0], mhw = MAT_ROWS[mri][1];
-      R(pmx - mhw - 1, pmy + mdy, (mhw + 1) * 2, 1, '#420E1C');
-      R(pmx - mhw, pmy + mdy, mhw * 2, 1, (mri === 0 || mri === MAT_ROWS.length - 1) ? '#C49A42' : '#7B1A32');
-      if (mri > 0 && mri < MAT_ROWS.length - 1) {
-        R(pmx - mhw, pmy + mdy, 2, 1, '#C49A42');
-        R(pmx + mhw - 2, pmy + mdy, 2, 1, '#C49A42');
-      }
-      /* Gold fringe tassels every 3px along outer left/right edges */
-      if (mri > 1 && mri < MAT_ROWS.length - 2 && (mri % 3 === 0)) {
-        R(pmx - mhw - 3, pmy + mdy, 2, 1, '#C49A42');
-        if (mri === 15) {
-          /* One tassel kicked askew! */
-          R(pmx + mhw + 2, pmy + mdy + 1, 3, 1, '#DFC46C');
-          R(pmx + mhw + 4, pmy + mdy + 2, 2, 1, '#C49A42');
-        } else {
-          R(pmx + mhw + 1, pmy + mdy, 2, 1, '#C49A42');
-        }
-      }
-    }
-    for (var mfx = -9; mfx <= 9; mfx += 3) {
-      R(pmx + mfx, pmy - 13, 1, 2, '#C49A42');
-      R(pmx + mfx, pmy + 12, 1, 2, '#C49A42');
-    }
-    R(pmx - 7, pmy - 1, 15, 2, '#C49A42'); R(pmx - 1, pmy - 6, 3, 12, '#C49A42');
-    R(pmx - 4, pmy - 3, 9, 6, '#DFC46C'); R(pmx - 2, pmy - 4, 5, 8, '#DFC46C');
-    R(pmx - 1, pmy - 1, 3, 2, '#7B1A32');
-
-    /* (i-b) Corridor Red Runner Storytelling: Walk-of-Fame stars, dolly tracks, cue card, confetti & scuffs (item #28!) */
-    /* Walk-of-Fame 7px gold star plaques with rank letters at each bay doorway */
-    var wof: any[] = [
-      [19 * T + 8, 15 * T + 3, 'Z'], [28 * T + 8, 15 * T + 3, 'C'],
-      [37 * T + 8, 15 * T + 3, 'B'], [46 * T + 8, 15 * T + 3, 'A'],
-      [19 * T + 8, 17 * T + 7, 'C'], [28 * T + 8, 17 * T + 7, 'B'],
-      [37 * T + 8, 17 * T + 7, 'A'], [46 * T + 8, 17 * T + 7, 'S'],
-      [51 * T + 4, 16 * T + 5, 'T']
-    ];
-    for (var wi = 0; wi < wof.length; wi++) {
-      var wxW = wof[wi][0], wyW = wof[wi][1];
-      R(wxW - 4, wyW - 1, 9, 7, '#420E1C'); R(wxW - 3, wyW, 7, 5, '#C49A42');
-      R(wxW - 1, wyW - 2, 3, 9, '#C49A42'); R(wxW - 4, wyW + 2, 9, 1, '#DFC46C');
-      glyphWord(R, wof[wi][2], wxW, wyW, '#330A14', 1);
-    }
-    /* Two parallel darker 1px dolly tracks on y=15/17 starting from cameras (15,18) & (50,18) and fading out */
-    for (var dt1 = 0; dt1 < 180; dt1 += 2) {
-      if (dt1 > 110 && (dt1 & 2)) continue;
-      if (dt1 > 150 && (dt1 % 6)) continue;
-      R(15 * T + 8 + dt1, 15 * T + 12, 2, 1, '#531020');
-      R(15 * T + 8 + dt1, 17 * T + 3, 2, 1, '#531020');
-    }
-    for (var dt2 = 0; dt2 < 170; dt2 += 2) {
-      if (dt2 > 105 && (dt2 & 2)) continue;
-      if (dt2 > 140 && (dt2 % 6)) continue;
-      R(50 * T + 6 - dt2, 15 * T + 12, 2, 1, '#531020');
-      R(50 * T + 6 - dt2, 17 * T + 3, 2, 1, '#531020');
-    }
-    /* Scuffed footprint trail breaking center sheen along y=16 */
-    for (var rfp = 0; rfp < 24; rfp++) {
-      var rfpx = 16 * T + 4 + rfp * 22 + ((hash(rfp, 1, 28) * 6) | 0);
-      var rfpy = 16 * T + 5 + ((rfp & 1) ? 4 : 0);
-      R(rfpx, rfpy, 4, 2, '#561022'); R(rfpx + 1, rfpy, 2, 1, '#450B17');
-    }
-    /* Dropped cue card near x=30 + confetti & paper streamer spill near Rank T end */
-    R(30 * T + 5, 16 * T + 10, 7, 5, '#3A0A14'); R(30 * T + 4, 16 * T + 9, 7, 5, '#D8CEBA');
-    R(30 * T + 5, 16 * T + 10, 5, 1, '#C8283C'); R(30 * T + 5, 16 * T + 12, 4, 1, '#68606E');
-    var conf: any[] = [
-      [49 * T + 6, 15 * T + 8, '#F6DF86'], [50 * T + 3, 16 * T + 4, '#66E8F0'],
-      [50 * T + 11, 17 * T + 2, '#FF8CE0'], [51 * T + 2, 15 * T + 11, '#F6DF86'],
-      [51 * T + 10, 16 * T + 12, '#88F8A4'], [49 * T + 13, 17 * T + 6, '#FF8CE0']
-    ];
-    for (var cfi = 0; cfi < conf.length; cfi++) {
-      R(conf[cfi][0], conf[cfi][1], 2, 1, conf[cfi][2]);
-      if (cfi < 2) { R(conf[cfi][0] + 2, conf[cfi][1] + 1, 3, 1, conf[cfi][2]); R(conf[cfi][0] + 5, conf[cfi][1], 2, 1, conf[cfi][2]); }
-    }
-
-    /* (ii) Visible Ref #7 oval iron manhole, fallen face-down poster & coiled phone cord to wall jack in Alcove */
-    var mhx = 7 * T + 8, mhy = 26 * T + 8;
-    blob(R, mhx, mhy, 12, 8, '#192220');
-    blob(R, mhx, mhy, 9, 6, '#0E1211');
-    blob(R, mhx, mhy - 1, 8, 5, '#28302E');
-    R(mhx - 6, mhy - 2, 12, 1, '#3D4845');
-    R(mhx - 5, mhy - 1, 10, 1, '#121615'); R(mhx - 5, mhy + 1, 10, 1, '#121615');
-    R(mhx - 1, mhy - 4, 2, 7, '#181E1D'); R(mhx + 4, mhy - 1, 2, 1, '#0A0D0C'); /* lift slot */
-    /* Fallen face-down poster on alcove sage tiles at (5,24) */
-    R(5 * T + 3, 24 * T + 4, 13, 10, '#0C100F');
-    R(5 * T + 2, 24 * T + 3, 13, 9, '#B8AE98'); R(5 * T + 3, 24 * T + 4, 11, 7, '#CCC2AC');
-    R(5 * T + 4, 24 * T + 7, 8, 1, '#9E947E'); R(5 * T + 11, 24 * T + 3, 4, 3, '#7C8E88'); /* curled corner */
-    /* Coiled 1px zig-zag phone cord running from phone (10,26) east to wall jack on alcove east wall (x=12*T) */
-    for (var pcx = 10 * T + 12; pcx < 12 * T - 2; pcx += 2) {
-      var pcy = 26 * T + 7 + (((pcx >> 1) & 1) ? -1 : 1);
-      R(pcx, pcy + 1, 2, 1, '#080A0A');
-      R(pcx, pcy, 1, 2, '#1C1E24'); R(pcx + 1, pcy, 1, 1, '#3E424E');
-    }
-    R(12 * T - 3, 26 * T + 5, 3, 5, '#4A463C'); R(12 * T - 2, 26 * T + 6, 1, 3, '#101014'); /* wall jack */
-
-    /* (iii) Stage Z (16..22, 3..10): crumpled discarded certificates around bin (17,5) + chain from pen (21,5) to wall hole */
-    var zCrump: any[] = [[16 * T + 7, 5 * T + 11], [17 * T + 2, 6 * T + 4], [18 * T + 1, 5 * T + 12], [17 * T + 12, 4 * T + 10], [16 * T + 11, 4 * T + 6]];
-    for (var zci = 0; zci < zCrump.length; zci++) {
-      var zcx = zCrump[zci][0], zcy = zCrump[zci][1];
-      R(zcx, zcy, 4, 3, '#100C18'); R(zcx, zcy, 3, 2, '#EAE2CE'); R(zcx + 1, zcy, 1, 1, '#FFFFFF');
-      if ((zci & 1) === 0) R(zcx + 2, zcy + 1, 1, 1, '#C82C3E');
-    }
-    /* Beaded silver chain running across Stage Z planks from pen (21,5) to dark wall hole at east wall (23*T) */
-    for (var chx = 21 * T + 12; chx < 23 * T - 1; chx += 2) {
-      var chy = 5 * T + 10 - (((chx - 21 * T - 12) / 6) | 0);
-      R(chx, chy + 1, 2, 1, '#08060E');
-      R(chx, chy, 1, 1, ((chx >> 1) & 1) ? '#D8E2EE' : '#8C98A8');
-    }
-    R(23 * T - 2, 5 * T + 6, 2, 4, '#050408'); R(23 * T - 2, 5 * T + 6, 1, 1, '#3E4658');
-
-    /* (iv) Stage C- (16..22, 22..28): dusty Ref #6 footprints trailing up to prize1 (19,26) */
-    for (var fp1 = 0; fp1 < 5; fp1++) {
-      var fpy1 = 22 * T + 12 + fp1 * 10;
-      var fpx1 = 19 * T + 6 + ((fp1 & 1) ? 4 : -1);
-      R(fpx1, fpy1, 2, 3, '#585E70'); R(fpx1, fpy1 + 4, 2, 1, '#424858');
-    }
-
-    /* (v) Stage C (25..31, 3..10): contestant floor marks 1 2 3 + dusty footprints up to prize2 (28,5) */
-    var cMarks: any[] = [[27, '1', '#E0B83C'], [28, '2', '#4CC8D4'], [29, '3', '#E0B83C']];
-    for (var cmi = 0; cmi < 3; cmi++) {
-      var cmx = cMarks[cmi][0] * T + 3, cmy = 7 * T + 3, cmc = cMarks[cmi][2];
-      R(cmx, cmy, 10, 10, '#141728');
-      R(cmx, cmy, 10, 1, cmc); R(cmx, cmy + 9, 10, 1, cmc);
-      R(cmx, cmy, 1, 10, cmc); R(cmx + 9, cmy, 1, 10, cmc);
-      glyphWord(R, cMarks[cmi][1], cmx + 5, cmy + 2, cmc, 1);
-    }
-    for (var fp2 = 0; fp2 < 4; fp2++) {
-      var fpy2 = 9 * T - fp2 * 10;
-      var fpx2 = 28 * T + 6 + ((fp2 & 1) ? 4 : -1);
-      R(fpx2, fpy2, 2, 3, '#585E70'); R(fpx2, fpy2 - 2, 2, 1, '#424858');
-    }
-
-    /* (vi) Stage B- (25..31, 22..28): dry turquoise painted-cardboard "ocean wave" stage rug + cardboard kelp flat */
-    var rx0 = 26 * T + 4, ry0 = 24 * T + 6, rw0 = 4 * T + 8, rh0 = 3 * T + 2;
-    R(rx0 - 1, ry0 - 1, rw0 + 2, rh0 + 2, '#0B0D18');
-    R(rx0, ry0, rw0, rh0, '#2A8CA0');
-    R(rx0 + 2, ry0 + 2, rw0 - 4, rh0 - 4, '#38AAC0');
-    /* Painted wavy cartoon ocean arcs + taped cardboard corners */
-    for (var wvy = 0; wvy < 4; wvy++) {
-      for (var wvx = 4; wvx < rw0 - 8; wvx += 10) {
-        R(rx0 + wvx, ry0 + 6 + wvy * 11, 5, 1, '#1C5C70');
-        R(rx0 + wvx + 2, ry0 + 5 + wvy * 11, 3, 1, '#7CEAF4');
-        R(rx0 + wvx + 5, ry0 + 7 + wvy * 11, 4, 1, '#1C5C70');
-      }
-    }
-    R(rx0 - 1, ry0 + 1, 4, 2, '#D8C078'); R(rx0 + rw0 - 3, ry0 + 1, 4, 2, '#D8C078');
-    R(rx0 - 1, ry0 + rh0 - 3, 4, 2, '#D8C078'); R(rx0 + rw0 - 3, ry0 + rh0 - 3, 4, 2, '#D8C078');
-    /* Tiny painted cardboard kelp flat tucked behind the wave rug */
-    R(26 * T + 7, 23 * T + 10, 4, 12, '#1A4E36'); R(26 * T + 8, 23 * T + 9, 2, 11, '#3CA66A');
-    R(26 * T + 6, 23 * T + 13, 2, 4, '#2E8052'); R(26 * T + 10, 23 * T + 15, 2, 4, '#2E8052');
-    /* Stage B- non-solid beach decals replacing duplicate purple couch: striped beach chair (26,27), empty fish-food tin & seashell (item #24!) */
-    var bcx = 26 * T + 2, bcy = 27 * T + 2;
-    R(bcx + 1, bcy + 9, 12, 3, '#101820'); /* shadow */
-    R(bcx + 1, bcy + 1, 1, 10, '#8A6440'); R(bcx + 12, bcy + 1, 1, 10, '#8A6440'); /* wooden beach chair frame */
-    for (var bcs = 0; bcs < 5; bcs++) {
-      R(bcx + 2, bcy + 1 + bcs * 2, 10, 1, (bcs & 1) ? '#F2EAE0' : '#E05448');
-      R(bcx + 2, bcy + 2 + bcs * 2, 10, 1, (bcs & 1) ? '#D8CEC0' : '#B83C34');
-    }
-    /* Empty tipped fish-food tin + spilled tan flakes near (29,25) */
-    R(29 * T + 5, 25 * T + 8, 6, 4, '#18242C'); R(29 * T + 6, 25 * T + 8, 4, 3, '#D89E38');
-    R(29 * T + 10, 25 * T + 9, 2, 2, '#0C1218'); /* open lid cavity */
-    R(29 * T + 12, 25 * T + 10, 1, 1, '#C49A64'); R(29 * T + 14, 25 * T + 9, 1, 1, '#B48850'); R(29 * T + 13, 25 * T + 12, 1, 1, '#D4AC78');
-    /* Pale ridged seashell decal near (27,27) */
-    R(27 * T + 10, 27 * T + 8, 5, 4, '#C8B8A4'); R(27 * T + 11, 27 * T + 7, 3, 2, '#EFE4D4');
-    R(27 * T + 11, 27 * T + 9, 1, 2, '#9A8A78'); R(27 * T + 13, 27 * T + 9, 1, 2, '#9A8A78');
-
-    /* (vii) Stage B (34..40, 3..10): sad room decals — peeling tile, plastic garden chair (35,7), drip bucket (36,5), bare ceiling bulb (x=37) (item #23!) */
-    R(36 * T + 2, 8 * T + 2, 8, 8, '#2C2A30'); R(36 * T + 3, 8 * T + 3, 6, 6, '#3C3A42');
-    R(36 * T + 2, 8 * T + 2, 5, 3, '#988A7E'); R(36 * T + 2, 8 * T + 4, 4, 2, '#504642'); /* curled corner */
-    /* Cheap white molded plastic garden chair at (35,7) — completely distinct from h2's foldchair */
-    var gcx = 35 * T + 2, gcy = 7 * T + 1;
-    blob(R, gcx + 6, gcy + 12, 6, 2, '#342C28');
-    R(gcx + 2, gcy + 1, 9, 6, '#C8C6BE'); R(gcx + 3, gcy + 1, 7, 5, '#EAE8E0');
-    R(gcx + 4, gcy + 2, 1, 3, '#96948C'); R(gcx + 6, gcy + 2, 1, 3, '#96948C'); R(gcx + 8, gcy + 2, 1, 3, '#96948C'); /* molded vertical slats */
-    R(gcx + 1, gcy + 6, 11, 3, '#D8D6CE'); R(gcx + 2, gcy + 6, 9, 2, '#FFFFFF'); /* armrests + seat */
-    R(gcx + 2, gcy + 9, 1, 4, '#B8B6AE'); R(gcx + 10, gcy + 9, 1, 4, '#B8B6AE'); /* thin splayed plastic legs */
-    R(gcx + 4, gcy + 9, 1, 3, '#96948C'); R(gcx + 8, gcy + 9, 1, 3, '#96948C');
-    /* Grey utility bucket catching a dark wet drip stain at (36,5) */
-    blob(R, 36 * T + 8, 5 * T + 10, 7, 4, '#3E3632'); /* dark damp drip ring */
-    R(36 * T + 5, 5 * T + 4, 7, 7, '#2A2C30'); R(36 * T + 6, 5 * T + 5, 5, 5, '#6A7078');
-    R(36 * T + 6, 5 * T + 5, 2, 5, '#8E969E'); R(36 * T + 6, 5 * T + 4, 5, 2, '#3C5462'); /* dark water surface */
-    R(36 * T + 5, 5 * T + 3, 7, 1, '#A4ACB4'); /* thin wire rim */
-
-    /* (viii) Stage A- (34..40, 22..28): lush crimson recital carpet with gold trim + scattered middle-C sheet music */
-    var acx = 35 * T + 4, acy = 24 * T + 4, acw = 4 * T + 8, ach = 3 * T + 6;
-    R(acx - 1, acy - 1, acw + 2, ach + 2, '#2A0810');
-    R(acx, acy, acw, ach, '#9E1A30');
-    R(acx + 2, acy + 2, acw - 4, ach - 4, '#E2B64A');
-    R(acx + 3, acy + 3, acw - 6, ach - 6, '#B41F38');
-    R(acx + 5, acy + 5, 4, 4, '#E2B64A'); R(acx + acw - 9, acy + 5, 4, 4, '#E2B64A');
-    R(acx + 5, acy + ach - 9, 4, 4, '#E2B64A'); R(acx + acw - 9, acy + ach - 9, 4, 4, '#E2B64A');
-    var sheets: any[] = [[36 * T + 4, 24 * T + 2], [39 * T + 3, 25 * T + 6], [38 * T + 6, 27 * T + 4], [35 * T + 8, 25 * T + 12]];
-    for (var shi = 0; shi < sheets.length; shi++) {
-      var shx2 = sheets[shi][0], shy2 = sheets[shi][1];
-      R(shx2 + 1, shy2 + 1, 6, 5, '#180A12');
-      R(shx2, shy2, 6, 5, '#F2EAD6'); R(shx2 + 1, shy2 + 1, 4, 1, '#989080');
-      R(shx2 + 1, shy2 + 3, 4, 1, '#989080'); R(shx2 + 3, shy2 + 2, 1, 1, '#14101C'); /* stubborn middle C */
-    }
-
-    /* (ix) Stage A (43..49, 3..10): open copy of THE BOOK lying flat on tiny carpet square at (46,7) */
-    R(46 * T + 1, 7 * T + 2, 14, 12, '#6A1424'); R(46 * T + 2, 7 * T + 3, 12, 10, '#B01E34');
-    R(46 * T + 3, 7 * T + 4, 10, 8, '#381218');
-    R(46 * T + 4, 7 * T + 5, 4, 6, '#F2E8D2'); R(46 * T + 8, 7 * T + 5, 4, 6, '#E4D8C0');
-    R(46 * T + 7, 7 * T + 5, 1, 8, '#E2B64A'); /* gold ribbon bookmark */
-
-    /* (x) Stage S (43..49, 22..28): shortened 4px gold-edged runner ending 1 tile before prize7 + 3x5 bollards & sagging rope (item #36!) */
-    var srx = 46 * T + 6;
-    R(srx - 1, 22 * T + 2, 6, 2 * T + 12, '#1A0810');
-    R(srx, 22 * T + 2, 4, 2 * T + 12, '#E2B64A');
-    R(srx + 1, 22 * T + 2, 2, 2 * T + 12, '#B81F36');
-    for (var mfp = 0; mfp < 7; mfp++) {
-      R(srx + 1 + (mfp & 1), 22 * T + 5 + mfp * 6, 1, 1, '#EAE4D4');
-    }
-    /* Crisp 3x5 brass stanchion bollards at (45,25) & (47,25) with 1px sagging crimson velvet rope between them */
-    var bL = 45 * T + 12, bR = 47 * T + 1, bY = 25 * T + 9;
-    R(bL, bY + 5, 3, 1, '#08060C'); R(bL, bY, 3, 5, GD[1]); R(bL + 1, bY, 1, 5, GD[3]); R(bL, bY, 3, 1, GD[4]);
-    R(bR, bY + 5, 3, 1, '#08060C'); R(bR, bY, 3, 5, GD[1]); R(bR + 1, bY, 1, 5, GD[3]); R(bR, bY, 3, 1, GD[4]);
-    for (var rpxS = bL + 3; rpxS < bR; rpxS++) {
-      var distMid = Math.abs(rpxS - (46 * T + 8));
-      var sagS = distMid < 4 ? 2 : distMid < 8 ? 1 : 0;
-      R(rpxS, bY + 2 + sagS, 1, 1, '#D82C42');
-    }
-
-    /* (xi) Rank T Ref #8 Haunting Blocky Horizontally-Sheared Dark-Emerald Glitch TREE + 2 floating sheared planks (item #34!) */
-    /* Two loose cobalt soundstage planks floating inside the mint void, sheared horizontally (Ref #8) */
-    R(59 * T + 2, 14 * T + 5, 11, 2, '#14182C'); R(59 * T + 4, 14 * T + 7, 11, 2, '#242C50'); R(59 * T + 3, 14 * T + 5, 9, 1, '#3A467A');
-    R(62 * T + 1, 18 * T + 4, 10, 2, '#14182C'); R(61 * T + 14, 18 * T + 6, 10, 2, '#242C50'); R(62 * T + 2, 18 * T + 4, 8, 1, '#3A467A');
-    var tcx = 60 * T + 8, thy = 16 * T + 4;
-    /* Crooked truncated glitch trunk anchored at horizon */
-    R(tcx - 6, thy - 12, 11, 15, '#2C5E3E');
-    R(tcx - 4, thy - 16, 8, 18, '#2C5E3E');
-    R(tcx - 3, thy - 15, 3, 15, '#4A8C5E');
-    R(tcx - 8, thy + 1, 16, 3, '#1E442C');
-    R(tcx - 11, thy + 3, 7, 2, '#2C5E3E'); R(tcx + 5, thy + 2, 9, 2, '#2C5E3E');
-    /* Horizontally-sheared blocky dark-emerald canopy clusters (Ref #8 silhouette!) */
-    var tBlocks: any[] = [
-      [-24, -22, 46, 8, '#2C5E3E'], [-28, -30, 50, 9, '#2C5E3E'],
-      [-20, -39, 44, 10, '#2C5E3E'], [-14, -46, 30, 8, '#2C5E3E'],
-      [-22, -29, 22, 5, '#4A8C5E'], [-16, -38, 18, 6, '#4A8C5E'],
-      [-10, -45, 14, 4, '#5EA670'], [10, -25, 16, 3, '#1A3E2A'],
-      /* Horizontally sheared detached glitch pixel slivers (Ref #8!) */
-      [-34, -34, 9, 3, '#2C5E3E'], [25, -28, 10, 3, '#2C5E3E'],
-      [-30, -20, 7, 2, '#4A8C5E'], [22, -39, 8, 2, '#4A8C5E'],
-      [-22, -48, 6, 2, '#2C5E3E'], [16, -18, 8, 2, '#1E442C']
-    ];
-    for (var tbi2 = 0; tbi2 < tBlocks.length; tbi2++) {
-      var tb = tBlocks[tbi2];
-      R(tcx + tb[0], thy + tb[1], tb[2], tb[3], tb[4]);
-    }
-    /* Internal negative-space horizon cutouts inside canopy so it reads starkly glitched */
-    R(tcx - 14, thy - 27, 6, 2, '#78B884'); R(tcx + 8, thy - 34, 7, 2, '#78B884');
-    R(tcx - 6, thy - 41, 5, 2, '#78B884');
-
-    /* 2. Soft Contact Shadows along walls */
-    for (y = 0; y < Ht; y++) for (x = 0; x < Wd; x++) {
-      if (at(room, x, y) === '#') continue;
-      X = x * T; Y = y * T;
-      if (at(room, x, y - 1) === '#') {
-        g.globalAlpha = 0.46; R(X, Y, T, 3, '#000000');
-        g.globalAlpha = 0.18; R(X, Y + 3, T, 3, '#000000');
-        g.globalAlpha = 1;
-      }
-      if (at(room, x - 1, y) === '#') { g.globalAlpha = 0.28; R(X, Y, 3, T, '#000000'); g.globalAlpha = 1; }
-      if (at(room, x + 1, y) === '#') { g.globalAlpha = 0.28; R(X + T - 3, Y, 3, T, '#000000'); g.globalAlpha = 1; }
-    }
-
-    /* 3. Tall 2-Row (32px) TV-World Walls — Context-Styled by Zone! */
-    for (y = 0; y < Ht; y++) for (x = 0; x < Wd; x++) {
-      if (at(room, x, y) !== '#') continue;
-      X = x * T; Y = y * T;
-      var f1 = y + 1 < Ht && at(room, x, y + 1) !== '#';
-      var f2 = !f1 && y + 2 < Ht && at(room, x, y + 2) !== '#' && at(room, x, y + 1) === '#';
-      if (!(f1 || f2)) {
-        /* Dark backstage wall cap with crisp rim highlight facing rooms */
-        R(X, Y, T, T, '#08060C');
-        /* Backstage flat-backs, fly lines w/ sandbags, leaning ladder & stacked road cases between bays on solid # cells (item #31!) */
-        var inDividerX = (x === 23 || x === 24 || x === 32 || x === 33 || x === 41 || x === 42);
-        var inDividerY = (y >= 2 && y <= 10) || (y >= 21 && y <= 28);
-        if (inDividerX && inDividerY) {
-          var isLeftCol = (x === 23 || x === 32 || x === 41);
-          R(X, Y, T, T, '#100D16');
-          /* Plywood scenic flat back with wooden stile framing + diagonal 1x3 braces */
-          R(X + (isLeftCol ? 1 : 0), Y, 14, T, '#241B18');
-          R(X + (isLeftCol ? 2 : 1), Y + 1, 12, 14, '#322620');
-          R(X + (isLeftCol ? 2 : 1), Y + 1, 12, 1, '#44342A'); /* top batten */
-          for (var bd = 0; bd < 4; bd++) R(X + (isLeftCol ? 3 : 2) + bd * 2, Y + 3 + bd * 3, 1, 3, '#4A382E'); /* diagonal 1x3 brace */
-          if (x === 23 && (y === 4 || y === 23)) {
-            /* Fly lines with weighted canvas sandbags hanging on backstage rigging */
-            R(X + 6, Y, 1, T, '#6C6458'); R(X + 10, Y, 1, T, '#5A544A');
-            R(X + 4, Y + 8, 5, 6, '#5E5242'); R(X + 5, Y + 8, 3, 2, '#82745E'); R(X + 5, Y + 10, 3, 1, '#261E18');
-          } else if (x === 33 && (y >= 5 && y <= 8)) {
-            /* Tall wooden backstage A-ladder leaning in the service gap */
-            R(X + 4, Y, 2, T, '#6A4C32'); R(X + 10, Y, 2, T, '#563C26');
-            R(X + 5, Y + 3, 6, 1, '#846242'); R(X + 5, Y + 9, 6, 1, '#846242'); R(X + 5, Y + 14, 6, 1, '#78583A');
-          } else if ((x === 32 && y === 25) || (x === 41 && y === 7) || (x === 42 && y === 24)) {
-            /* Stacked black flight/road cases with steel corners & stripe stencils (shapes, no text!) */
-            R(X + 1, Y + 2, 14, 12, '#14161E'); R(X + 2, Y + 3, 12, 10, '#222634');
-            R(X + 1, Y + 2, 2, 2, '#8C96A8'); R(X + 13, Y + 2, 2, 2, '#8C96A8');
-            R(X + 1, Y + 12, 2, 2, '#8C96A8'); R(X + 13, Y + 12, 2, 2, '#8C96A8');
-            R(X + 3, Y + 6, 10, 2, (x === 41) ? '#D8A838' : '#C83448'); /* stencil stripe */
-            R(X + 3, Y + 9, 6, 1, '#6C7890');
-          }
-          continue;
-        }
-        if (y > 0 && at(room, x, y - 1) !== '#') R(X, Y, T, 2, '#281A32');
-        if (x > 0 && at(room, x - 1, y) !== '#') R(X, Y, 2, T, '#24182E');
-        if (x + 1 < Wd && at(room, x + 1, y) !== '#') R(X + T - 2, Y, 2, T, '#1C1224');
-        continue;
-      }
-
-      var below = f1 ? at(room, x, y + 1) : at(room, x, y + 2);
-
-      /* (A) Corridor North Wall (y=11..12, x=14..52): dark base before CRT monitors paint over */
-      if ((y === 11 || y === 12) && x >= 14 && x <= 52) {
-        R(X, Y, T, T, '#1A0F22');
-        if (f2) R(X, Y, T, 2, '#341D40');
-        else R(X, Y + 14, T, 2, '#100816');
-        /* Broadcast gateway pier at x=52 framing Rank T Sanctum entrance */
-        if (x === 52) {
-          R(X + 2, Y, 12, T, CB[1]); R(X + 3, Y, 3, T, CB[3]); R(X + 12, Y, 2, T, CB[0]);
-          if (f2) R(X + 5, Y + 6, 5, 3, '#72F094');
-        }
-        continue;
-      }
-
-      /* (B) Green Room (x<=13), Stage B (y<=2), & Stage A- Recital Bay (y>=20) */
-      if (below === 'g') {
-        if (x <= 13) {
-          /* Lush Green Room north wall: crimson velvet valance, vanity bulbs, gold star medallions & wainscoting */
-          if (f2) {
-            R(X, Y, T, 6, '#6A1022');
-            R(X, Y + 1, 6, 4, '#9E1E36'); R(X + 9, Y + 1, 5, 4, '#8A182E');
-            R(X, Y + 6, T, 2, '#C8304A');
-            R(X, Y + 8, T, 1, '#E2B64A'); /* gold valance fringe rail */
-            R(X, Y + 9, T, 7, '#7A6258');
-            if ((x & 1) === 0 && x < 4) {
-              /* Embossed golden star medallions (nudged clear of x=11..13 APPLAUSE lightbox!) */
-              R(X + 6, Y + 11, 4, 2, '#E2B64A'); R(X + 7, Y + 10, 2, 4, '#F6DF86');
-            }
-          } else {
-            /* Warm paneled studio wainscoting */
-            R(X, Y, T, 12, '#644E46');
-            R(X, Y, T, 2, '#9A8072'); /* chair rail */
-            R(X + 2, Y + 3, 12, 7, '#4E3A34');
-            R(X + 3, Y + 4, 10, 5, '#5C463E');
-            R(X, Y + 12, T, 3, '#382A28');
-            R(X, Y + 15, T, 1, '#1A1214');
-          }
-        } else if (y <= 2) {
-          /* Stage B ("a poster of a much better room"): humble shabby plaster wall */
-          R(X, Y, T, T, '#5A504A');
-          if (f2) {
-            R(X, Y, T, 2, '#342C28'); R(X, Y + 2, T, 2, '#70665E');
-            if (x === 36 || x === 39) { R(X + 6, Y + 6, 1, 7, '#2E2824'); R(X + 7, Y + 12, 2, 2, '#2E2824'); }
-          } else {
-            R(X, Y + 12, T, 3, '#3C3430'); R(X, Y + 15, T, 1, '#1C1816');
-          }
-        } else {
-          /* Stage A- ("a piano with three keys"): crimson recital velvet & paneled acoustic wainscoting */
-          if (f2) {
-            R(X, Y, T, 5, '#5C1020'); R(X, Y + 5, T, 2, '#9C1E36'); R(X, Y + 7, T, 1, '#E2B64A');
-            R(X, Y + 8, T, 8, '#3E1C28');
-            for (var rx3 = 2; rx3 < 15; rx3 += 4) R(X + rx3, Y + 8, 2, 8, '#542636');
-          } else {
-            R(X, Y, T, 12, '#4A2832'); R(X, Y, T, 2, '#B88428');
-            R(X + 2, Y + 3, 12, 8, '#2C141E'); R(X + 3, Y + 4, 10, 6, '#3C1E2A');
-            R(X, Y + 12, T, 3, '#221016'); R(X, Y + 15, T, 1, '#10060A');
-          }
-        }
-        continue;
-      }
-
-      /* (C) Abandoned Backstage Alcove & Stages A/S (below === 's', Ref #7) */
-      if (below === 's') {
-        drawPeelingDrywall(R, X, Y, x, y, f2);
-        continue;
-      }
-
-      /* (D) Stage 8 (T) Backstage Wall behind Giant Cobalt CRTs (x >= 53, Ref #4) */
-      if (x >= 53) {
-        R(X, Y, T, T, '#090D1E');
-        /* Shadowy heavy cable looms, recessed rack shelves & dark CRT rear-housing silhouettes (Ref #4!) */
-        if (f2) {
-          R(X, Y, T, 2, '#26368A');
-          if (x % 3 === 1) {
-            /* Dark CRT rear housing silhouette looming behind the monitors */
-            R(X + 1, Y + 3, 14, 13, '#11183E'); R(X + 2, Y + 4, 12, 11, '#1A2458');
-            R(X + 3, Y + 5, 10, 2, '#2A3C8C');
-            for (var rv = 8; rv <= 12; rv += 2) R(X + 4, Y + rv, 8, 1, '#0A0E24');
-          } else {
-            /* Recessed steel equipment rack shelf + hanging cable bundles */
-            R(X + 2, Y + 4, 12, 2, '#1A2450'); R(X + 2, Y + 11, 12, 2, '#1A2450');
-            R(X + 4, Y + 2, 2, 14, '#0D122C'); R(X + 10, Y + 2, 3, 14, '#141C44');
-          }
-        } else {
-          if (x % 3 === 1) {
-            R(X + 1, Y, 14, 13, '#11183E'); R(X + 3, Y + 2, 10, 8, '#162052');
-            R(X + 5, Y + 4, 6, 4, '#090D22');
-          } else {
-            /* Heavy tangled cable loom dropping to floor */
-            R(X + 3, Y, 3, 14, '#121A40'); R(X + 4, Y, 1, 14, '#26368A');
-            R(X + 9, Y, 2, 14, '#0E1432'); R(X + 12, Y + 2, 2, 12, '#1A265A');
-          }
-          R(X, Y + 14, T, 2, '#05070E');
-        }
-        continue;
-      }
-
-      /* (E) Stage 1 (C-) & Stage 2 (C): Wavy Dark CRT-Static Backdrop + Plum Backstage Wall (Ref #6!) */
-      if ((y <= 2 && x >= 25 && x <= 31) || (y >= 20 && y <= 21 && x >= 16 && x <= 22)) {
-        var inStatic = (x >= 27 && x <= 29) || (x === 16 || x === 17);
-        if (inStatic) {
-          R(X, Y, T, T, '#100E1E');
-          for (py = 0; py < T; py += 3) {
-            for (px = 0; px < T; px += 4) {
-              var wy2 = py + (((px >> 2) & 1) ? 1 : 0);
-              R(X + px, Y + wy2, 3, 1, '#2A284C');
-            }
-          }
-          if (f2) R(X, Y, T, 2, '#403C6C');
-          else {
-            R(X, Y + 10, 4, 1, '#C8783A'); R(X + 4, Y + 11, 2, 1, '#C8783A');
-            R(X + 6, Y + 12, 2, 1, '#9E5424'); R(X + 8, Y + 10, 3, 1, '#E09248');
-            R(X + 11, Y + 9, 2, 1, '#E09248'); R(X + 13, Y + 10, 3, 1, '#C8783A');
-          }
-        } else {
-          R(X, Y, T, T, CT[2]);
-          for (px = 0; px < T; px += 4) {
-            R(X + px, Y, 2, T, CT[3]);
-            R(X + px + 3, Y, 1, T, CT[1]);
-          }
-          if (f2) R(X, Y, T, 3, CT[4]);
-          else {
-            R(X, Y + 13, T, 3, CT[0]);
-            /* Ref #6 signature dark recessed arched skirting vents along baseboard */
-            R(X + 6, Y + 12, 4, 4, '#09060E'); R(X + 7, Y + 11, 2, 1, '#3A244A');
-          }
-        }
-        continue;
-      }
-
-      /* (F) Stage 0 (Z) & Stage 3 (B-): Asymmetrical Gathered Purple-Plum Theater Curtains + Tiebacks & Skirting Vents (Ref #1!) */
-      R(X, Y, T, T, CT[1]);
-      var foldSeed = hash(x, y >> 1, 211);
-      for (px = 0; px < T; px++) {
-        var gx = X + px;
-        var wave = Math.sin(gx * 0.13 + Math.sin(gx * 0.045) * 1.4);
-        var foldCol = wave > 0.42 ? CT[4] : wave > -0.12 ? CT[3] : wave > -0.62 ? CT[2] : CT[0];
-        R(X + px, Y, 1, T, foldCol);
-      }
-      if (f2) {
-        /* Asymmetrical gathered curtain swags of varied widths */
-        var swOff = ((foldSeed * 6) | 0);
-        for (px = 0; px < T; px++) {
-          var swag = Math.round(4 + Math.abs(Math.sin((X + px + swOff) * 0.078 + Math.cos((X + px) * 0.031) * 0.7)) * 8);
-          R(X + px, Y, 1, Math.min(T, swag), CT[3]);
-          R(X + px, Y, 1, Math.min(T, Math.max(2, swag - 4)), CT[4]);
-          if (swag < T) R(X + px, Y + swag, 1, 2, CT[0]);
-        }
-        R(X, Y, T, 2, CT[0]);
       } else {
-        /* Golden braided tieback cords framing stage openings (left/right edges) */
-        if (x === 16 || x === 22 || x === 25 || x === 31) {
-          var tbx = (x === 16 || x === 25) ? X + 2 : X + 8;
-          R(tbx, Y + 3, 6, 2, GD[2]); R(tbx + 1, Y + 3, 4, 1, GD[4]);
-          R(tbx + 2, Y + 5, 2, 4, GD[3]); R(tbx + 2, Y + 8, 2, 2, GD[4]); /* hanging tassel */
-        }
-        /* Deep scalloped curtain bottom + Ref #1 dark recessed arched skirting vents */
-        R(X, Y + 13, T, 3, CT[0]);
-        for (px = 0; px < T; px += 6) R(X + px + 1, Y + 12, 4, 1, CT[4]);
-        if ((x & 1) === 1) {
-          R(X + 6, Y + 12, 4, 4, '#09060E'); R(X + 7, Y + 11, 2, 1, '#3A244A');
-        }
+        boards(R, bx, n, 112, 128, VIO, 3, 8, 19);
+        area(R, bx + 12, 62, 88, 70, function (a, b) {
+          var e = Math.min(a, b, 87 - a, 69 - b), m = Math.abs(a - 43.5) * 0.62 + Math.abs(b - 34.5);
+          return e < 1 ? VIO[0] : e < 3 ? GLD[3] : e < 8 ? ((a + b) % 8 < 4 ? MAG[3] : VIO[1]) : e < 9 ? GLD[2] : m < 5 ? GLD[4] : m < 14 ? MAG[2] : m < 16 ? VIO[5] : m > 26 && m < 28 ? VIO[4] : (Math.abs(a - 43.5) + b) % 14 < 2 ? VIO[1] : VIO[2];
+        });
+        area(R, bx, s, 112, 112, function (a, b) {      /* the hotel carpet */
+          var r = Math.floor(b / 18), X = ((a + (r & 1 ? 12 : 0)) % 24) - 11.5, Y = b % 18 - 8.5, d = Math.max(Math.abs(X), Math.abs(X) * 0.5 + Math.abs(Y) * 0.95);
+          return d > 10.4 ? VIO[1] : d > 7.6 ? VIO[4] : d > 5.2 ? VIO[2] : d > 2.6 ? MAG[3] : VIO[1];
+        });
       }
+      /* the wing's own runner: from the red carpet, through the door, on to the stage */
+      runner(R, bx + 32, 168, 48, 72, C, true, k, 2);
+      fringe(R, bx + 32, 165, 48, false);
+      medal(R, bx + 56, 220, RANK_LABELS[k * 2], C);
+    });
+
+    /* the vault: cold slabs with gold run between them, a dial round the thing on show */
+    tiles(R, 864, 144, 192, 240, 32, function (i, j) { return [ICE, (i * 3 + j * 5) % 7 < 2 ? 3 : 2]; });
+    for (x = 864; x < 1056; x += 64) for (y = 144; y < 384; y += 64) { R(x + 31, y, 2, 64, GLD[2]); R(x, y + 31, 64, 2, GLD[2]); R(x + 28, y + 28, 8, 8, GLD[1]); R(x + 29, y + 29, 6, 6, GLD[4]); R(x + 30, y + 30, 4, 4, COB[1]); }
+    area(R, 864, 144, 192, 240, function (a, b) { var e = Math.min(a, b, 191 - a, 239 - b); return e < 6 ? COB[e < 1 ? 0 : 1] : e < 8 ? GLD[e === 6 ? 4 : 2] : null; });
+    runner(R, 848, 240, 208, 48, COB, false, 3, 3);
+    disc(R, 968, 264, 56, 56, function (d, a) {
+      var tk = Math.floor((a + 7) * 30 / Math.PI) % 5 === 0;
+      return d < 1 ? COB[0] : d < 4 ? GLD[d < 2.5 ? 4 : 3] : d < 5 ? GLD[0] : d < 15 ? (tk ? GLD[4] : COB[1]) : d < 16 ? GLD[1] : d < 18 ? GLD[4] : ICE[(Math.floor(d / 6) & 1) + 1];
+    });
+    star(R, 968, 264, 32, GLD, 3);
+    for (y = 240; y < 288; y += 12) { R(848, y, 16, 12, STE[2]); R(848, y, 16, 1, STE[4]); R(848, y + 11, 16, 1, STE[0]); R(851, y + 4, 3, 3, GLD[4]); R(859, y + 4, 3, 3, GLD[4]); }
+
+    /* the alcove: poured concrete, a painted safe line, cables to the wall */
+    tiles(R, 32, 352, 160, 112, 40, function (i, j) { return [SAG, (i * 2 + j) % 3 === 0 ? 3 : 4]; });
+    [[52, 372], [124, 404], [90, 438], [160, 366]].forEach(function (p, n) { R(p[0], p[1], 14 + n * 3, 5, SAG[3]); R(p[0] + 3, p[1] + 5, 8, 2, SAG[3]); });
+    cableRun(R, [[96, 322], [96, 392], [178, 392], [178, 356]], STE[1], STE[3]); cableRun(R, [[102, 322], [102, 382], [150, 382], [150, 352]], WIN[2], WIN[4]);
+    area(R, 46, 392, 52, 34, function (a, b) { var e = Math.min(a, b, 51 - a, 33 - b); return e < 4 ? ((a + b) % 10 < 5 ? BUT[4] : STE[1]) : null; });
+
+    /* 3. rims: every wall top meets the floor with a lit edge in the hue of its wing */
+    for (y = 0; y < H0; y++) for (x = 0; x < W0; x++) if (solid(x, y)) {
+      var X = x * T, Y = y * T, C = hueAt(x, y), up = !solid(x, y - 1), dn = !solid(x, y + 1), lf = !solid(x - 1, y), rt = !solid(x + 1, y);
+      if (up) { R(X, Y, T, 6, C[1]); R(X, Y, T, 1, C[4]); R(X, Y + 1, T, 1, C[3]); R(X, Y + 6, T, 1, CAP[0]); }
+      if (lf) { R(X, Y, 6, T, C[1]); R(X, Y, 1, T, C[4]); R(X + 6, Y, 1, T, CAP[0]); }
+      if (rt) { R(X + 10, Y, 6, T, C[1]); R(X + 15, Y, 1, T, C[3]); R(X + 9, Y, 1, T, CAP[0]); }
+      if (dn) { R(X, Y + T - FACE - 6, T, 6, C[1]); R(X, Y + T - FACE - 6, T, 1, C[3]); }
     }
 
-    /* 4. Paint All 13 Signature Glowing CRT TV Monitors along North Corridor Wall (Ref #2!) */
-    for (var ti = 0; ti < HALL_TVS.length; ti++) {
-      drawCrtMonitor(R, HALL_TVS[ti][0] * T, 11 * T, HALL_TVS[ti][1], HALL_TVS[ti][0]);
+    /* 4. faces. lobby */
+    padded(R, 32, 166, 192, WIN, 3); pilaster(R, 32, 166, WIN); pilaster(R, 212, 166, WIN);
+    shot(R, 47, 171, 18, 14, 0, WIN);
+    R(69, 164, 28, 28, WOD[0]); bev(R, 70, 165, 26, 26, WOD, 3); R(72, 167, 22, 21, TEA[1]);                        /* trophy case */
+    R(72, 177, 22, 2, WOD[4]); R(72, 187, 22, 1, WOD[4]);
+    [[74, 169, 0], [81, 168, 1], [89, 170, 0], [75, 180, 1], [84, 181, 0]].forEach(function (p) { R(p[0], p[1], 5, 4, GLD[4]); R(p[0], p[1], 2, 4, GLD[5]); R(p[0] + 1, p[1] + 4, 3, 1, GLD[2]); if (p[2]) R(p[0] - 1, p[1] + 1, 7, 1, GLD[3]); R(p[0], p[1] + 5, 5, 2, GLD[1]); });
+    R(89, 180, 5, 7, COB[3]); R(90, 181, 1, 6, COB[5]);
+    onAir(R, 1); applause(R, 1);
+    /* corridor */
+    [[224, 288], [336, 432], [480, 576], [624, 720], [768, 848]].forEach(function (s, n) {
+      var l = n ? WING[n - 1] : MAG, r = n < 4 ? WING[n] : VIO, m = n === 0 ? s[0] : n === 4 ? s[1] : (s[0] + s[1]) / 2;
+      if (m > s[0]) padded(R, s[0], 182, m - s[0], l, 3); if (s[1] > m) padded(R, m, 182, s[1] - m, r, 3);
+      if (n && n < 4) pilaster(R, m - 6, 182, PLM);
+      if (n) { pilaster(R, s[0], 182, l); }
+      if (n < 4) { pilaster(R, s[1] - 12, 182, r); }
+      if (n < 4) sconce(R, s[1] - 21, 187);
+      if (n && n < 4) { if (n !== 2) starDoor(R, m - 30, 182, l, n); shot(R, m + 8, 187, 16, 13, n % 3 + 1, r); }
+    });
+    starDoor(R, 809, 182, VIO, 2); shot(R, 831, 187, 15, 13, 2, VIO); shot(R, 249, 187, 13, 13, 0, MAG);
+    [[848, 208], [848, 288]].forEach(function (p) {       /* the vault's jambs: steel with gold bolts */
+      R(p[0], p[1], 16, 32, COB[1]); if (p[1] < 240) { bev(R, 848, 214, 16, 26, STE, 2); R(850, 217, 12, 2, GLD[4]); R(850, 235, 12, 2, GLD[2]); [221, 228].forEach(function (yy) { R(851, yy, 4, 4, GLD[3]); R(851, yy, 2, 2, GLD[5]); R(858, yy, 4, 4, GLD[3]); R(858, yy, 2, 2, GLD[5]); }); }
+      R(p[0], p[1], 1, 32, COB[4]); R(p[0], p[1], 16, 1, COB[4]); R(p[0] + 15, p[1], 1, 32, COB[3]);
+    });
+    /* Z: the good curtain */
+    drape(R, 256, 22, 112, 26, MAG, 3, 1); R(256, 45, 112, 1, GLD[3]); R(256, 47, 112, 1, MAG[0]); pelmet(R, 256, 20, 112, MAG);
+    /* C-: the backs of other people's scenery */
+    R(256, 326, 112, 26, PLM[1]); flatBack(R, 342, 325, 25, 26, 1);
+    /* C: the question board */
+    R(400, 22, 112, 26, TEA[1]); R(400, 22, 112, 2, GLD[4]); R(400, 46, 112, 2, GLD[2]);
+    for (i = 0; i < 10; i++) for (y = 0; y < 2; y++) {
+      if (i > 4 && i < 7) continue; var on = hash(i, y, 41) < 0.36;
+      bev(R, 403 + i * 11, 26 + y * 10, 10, 9, TEA, 3); R(405 + i * 11, 28 + y * 10, 6, 5, on ? CYL : TEA[1]); if (on) R(406 + i * 11, 29 + y * 10, 2, 2, '#C8F4F0');
     }
-
-    /* 5. Special Scenic Wall Art Details */
-    /* (a) Glowing "ON AIR" sign, twin vanity bulb strips & 35x9 APPLAUSE lightbox in Green Room (item #33!) */
-    R(6 * T + 4, 10 * T + 9, 40, 12, '#1A0A14');
-    R(6 * T + 5, 10 * T + 10, 38, 10, '#6E1424');
-    R(6 * T + 6, 10 * T + 11, 36, 8, '#D82A3E');
-    glyphWord(R, 'ON AIR', 7 * T + 8, 10 * T + 12, '#FFF2C8', 1);
-    var vStrips = [4 * T + 6, 9 * T + 2];
-    for (var vsi = 0; vsi < 2; vsi++) {
-      var vsx = vStrips[vsi];
-      R(vsx, 10 * T + 10, 22, 6, '#3A281E'); R(vsx + 1, 10 * T + 11, 20, 4, GD[2]);
-      for (var vb = 0; vb < 4; vb++) {
-        R(vsx + 2 + vb * 5, 10 * T + 11, 3, 3, '#FFE8A0');
-        R(vsx + 3 + vb * 5, 10 * T + 11, 1, 2, '#FFFFFF');
-      }
+    for (x = 402; x < 510; x += 6) R(x, 23, 2, 2, x % 4 ? CRM[4] : LAMP[1]);
+    /* B-: a cardboard sea */
+    R(400, 326, 112, 26, TEA[2]); R(400, 326, 112, 1, TEA[4]);
+    disc(R, 497, 338, 9, 9, function (d) { return d < 1 ? BUT[1] : d < 3 ? BUT[3] : BUT[4]; }); [[405, 331, 18]].forEach(function (p) { R(p[0], p[1], p[2], 3, CRM[4]); R(p[0] + 4, p[1] - 2, p[2] - 9, 2, CRM[5]); R(p[0], p[1] + 3, p[2], 1, TEA[1]); });
+    for (i = 0; i < 2; i++) area(R, 400, 337 + i * 6, 112, 15 - i * 6, (function (n) { return function (a, b) { var w = Math.abs(((a + n * 9) % 18) - 9) * 0.62, d = b - w; return d < 0 ? null : d < 1.2 ? CRM[5] : d < 2.4 ? TEA[5 - n] : TEA[3 - n + (a + b >> 3 & 1)]; }; })(i));
+    R(400, 350, 112, 2, WOD[2]);
+    /* B: a sitcom's front room */
+    for (x = 0; x < 112; x += 8) { R(544 + x, 22, 8, 26, BUT[4]); R(544 + x, 22, 3, 26, BUT[3]); R(544 + x + 5, 22, 1, 26, BUT[5]); }
+    R(544, 39, 112, 9, WOD[3]); R(544, 39, 112, 1, WOD[5]); for (x = 546; x < 654; x += 14) bev(R, x, 41, 12, 6, WOD, 3); R(544, 22, 112, 2, CRM[4]); R(544, 47, 112, 1, WOD[0]);
+    R(584, 23, 32, 17, WOD[1]); bev(R, 585, 23, 30, 16, CRM, 4); R(587, 25, 26, 12, MAG[4]); R(587, 31, 26, 3, BUT[4]); R(587, 34, 26, 3, VIO[2]); R(592, 32, 4, 5, VIO[1]); R(604, 30, 5, 7, VIO[1]); R(599, 25, 2, 12, CRM[4]); R(587, 30, 26, 1, CRM[4]);
+    drape(R, 578, 23, 8, 18, WIN, 3, 2); drape(R, 614, 23, 8, 18, WIN, 3, 3); R(576, 22, 48, 2, GLD[4]); shot(R, 554, 25, 14, 12, 0, BUT); shot(R, 633, 26, 14, 12, 3, BUT);
+    /* A-: soft walls for one note */
+    area(R, 544, 326, 112, 26, function (a, b) { var u = (a % 14) - 7, v = (b % 13) - 6, l = Math.abs(u) > Math.abs(v); return Math.max(Math.abs(u), Math.abs(v)) > 6 ? BUT[0] : l ? (u < 0 ? BUT[3] : BUT[1]) : v < 0 ? BUT[4] : BUT[1]; });
+    [546, 628].forEach(function (px, m) { R(px - 1, 326, 26, 26, WOD[1]); for (i = 0; i < 6; i++) { var ph = 12 + (m ? 5 - i : i) * 2; R(px + i * 4, 350 - ph, 3, ph, GLD[3]); R(px + i * 4, 350 - ph, 1, ph, GLD[5]); R(px + i * 4, 344, 3, 2, GLD[0]); } }); R(544, 351, 112, 1, BUT[0]);
+    /* A: a library, painted by somebody in a hurry */
+    R(688, 22, 112, 26, VIO[1]);
+    for (var bk = 0; bk < 4; bk++) {
+      var fx = 689 + bk * 28; bev(R, fx, 21, 26, 27, WOD, 2);
+      for (var sh = 0; sh < 2; sh++) { R(fx + 2, 24 + sh * 12, 22, 10, WOD[0]); for (i = 0; i < 7; i++) { var bh = 7 + Math.floor(hash(i, sh, bk) * 3), BC = bk === 2 && sh ? VIO : [WIN, VIO, TEA, BUT, VIO][Math.floor(hash(i, sh, bk + 9) * 5)]; R(fx + 2 + i * 3, 34 + sh * 12 - bh, 3, bh, BC[3]); R(fx + 2 + i * 3, 34 + sh * 12 - bh, 1, bh, BC[4]); R(fx + 4 + i * 3, 36 + sh * 12 - bh, 1, 2, GLD[4]); } R(fx + 1, 34 + sh * 12, 24, 2, WOD[4]); }
     }
-    /* Baked 35x9 dark APPLAUSE lightbox on Green Room north wall at x=11..13, y=10 (lights up 3x/9s in ANIM.g_hall!) */
-    R(11 * T, 10 * T + 11, 35, 9, '#140C10');
-    R(11 * T + 1, 10 * T + 12, 33, 7, '#2A1D18');
-    glyphWord(R, 'APPLAUSE', 11 * T + 17, 10 * T + 13, '#58442C', 1);
-    /* Stage B bare ceiling bulb on 1px cord at x=37 ceiling line (item #23 — swings 1px at now/700 in ANIM.g_hall!) */
-    R(37 * T + 8, 1 * T + 2, 1, 18, '#201C1A');
-    R(37 * T + 7, 2 * T + 4, 3, 2, '#4A443E');
-    R(37 * T + 7, 2 * T + 6, 3, 3, '#FFE89A'); R(37 * T + 8, 2 * T + 7, 1, 1, '#FFFFFF');
+    R(742, 26, 9, 16, CRM[3]); R(743, 27, 7, 14, CRM[2]);          /* one flat never got its paint */
+    /* S: doors, each a little further away */
+    area(R, 688, 326, 112, 26, function (a, b) { return b < 2 ? GLD[4 - b * 2] : b > 21 ? VIO[b === 22 ? 3 : 1] : (a % 12) < 1 ? VIO[1] : (a % 12) < 3 ? VIO[4] : (a % 12) > 9 ? VIO[2] : VIO[3]; });
+    [[691, 13, 22], [706, 9, 17], [774, 8, 13], [784, 6, 9], [792, 4, 6]].forEach(function (p, n) {
+      R(p[0] - 1, 351 - p[2] - 1, p[1] + 2, p[2] + 2, VIO[0]); R(p[0], 351 - p[2], p[1], p[2], WOD[4]); if (p[1] > 6) { R(p[0] + 1, 352 - p[2], p[1] - 2, p[2] - 1, n & 1 ? MAG[3] : WOD[3]); R(p[0] + 1, 352 - p[2], 1, p[2] - 1, n & 1 ? MAG[4] : WOD[5]); } if (p[1] > 4) R(p[0] + p[1] - 3, 351 - (p[2] >> 1), n < 2 ? 2 : 1, n < 2 ? 2 : 1, GLD[5]);
+    });
+    /* the south doorways: runner, fringe and gilt jambs cut through those walls */
+    bays.forEach(function (bx, k) {
+      var C = WING[k];
+      runner(R, bx + 32, 288, 48, 72, C, true, k + 4, 1); fringe(R, bx + 32, 360, 48, true); medal(R, bx + 56, 308, RANK_LABELS[k * 2 + 1], C);
+      [28, 80].forEach(function (j) { R(bx + j, 322, 4, 30, C[1]); R(bx + j, 322, 1, 30, GLD[4]); R(bx + j + 1, 322, 1, 30, GLD[2]); R(bx + j - 1, 347, 6, 5, GLD[2]); R(bx + j - 1, 347, 6, 1, GLD[5]); });
+    });
+    /* T: deposit boxes, floor to cornice */
+    R(864, 118, 192, 26, COB[0]);
+    for (x = 0; x < 13; x++) for (y = 0; y < 3; y++) { var ox = 866 + x * 15, oy = 121 + y * 7, op = hash(x, y, 51) < 0.08; if (ox > 942 && ox < 984) continue; if (op) { R(ox, oy, 13, 6, COB[0]); R(ox, oy + 4, 13, 2, GLD[4]); R(ox, oy + 4, 5, 1, GLD[6]); } else { bev(R, ox, oy, 13, 6, COB, 3); R(ox + 3, oy + 2, 4, 2, GLD[4]); R(ox + 10, oy + 2, 1, 2, COB[1]); } }
+    R(864, 118, 192, 2, GLD[4]); R(864, 119, 192, 1, GLD[2]); R(864, 142, 192, 2, GLD[1]);
+    pilaster(R, 866, 118, COB); pilaster(R, 1042, 118, COB);
+    disc(R, 960, 131, 22, 22, function (d, a, i, j) { return j < 9 || j > 34 ? null : d < 2 ? STE[1] : d < 5 ? STE[5 - (a > 0 ? 2 : 0)] : d < 6 ? STE[0] : d < 13 ? ((Math.floor((a + 7) * 5 / Math.PI) & 1) ? STE[3] : STE[4]) : d < 14 ? GLD[1] : d < 16 ? GLD[4] : STE[2]; }); star7(R, 957, 128, GLD, 4);
+    /* alcove */
+    brick(R, 32, 326, 48, 26, BRK, 3, 1); brick(R, 128, 326, 64, 26, BRK, 3, 2);
+    R(32, 326, 48, 3, STE[3]); R(32, 326, 48, 1, STE[4]); R(128, 326, 64, 3, STE[3]); R(128, 326, 64, 1, STE[4]);
+    flightCase(R, 35, 336, 28, 15, WIN); flightCase(R, 39, 323, 20, 12, TEA); bev(R, 66, 333, 10, 13, STE, 3); R(68, 335, 6, 3, STE[1]); R(69, 341, 2, 2, REDL);
+    dummy(R, 131, 325, MAG, 1); dummy(R, 146, 325, SAG, 0); flightCase(R, 170, 345, 18, 7, PLM);
 
-    /* (a2) Stage Z crooked faded "PARTICIPANT" valance banner (x=17..21, y=2) */
-    for (var bxi = 0; bxi < 54; bxi++) {
-      var bdy = (bxi / 26) | 0;
-      R(17 * T + 10 + bxi, 2 * T + 1 + bdy, 1, 8, '#681626');
-      R(17 * T + 10 + bxi, 2 * T + 2 + bdy, 1, 6, '#E8DEC6');
-      if ((bxi & 3) === 1 && bxi > 3 && bxi < 50) R(17 * T + 10 + bxi, 2 * T + 4 + bdy, 2, 2, '#5E3838');
+    /* 5. televisions, on a baked first picture */
+    TVS.forEach(function (t, n) { tvBox(R, t[0], t[1], n % 3 === 1 ? PLM : n % 3 === 2 ? WOD : STE); channel(R, t[0], t[1], t[2], 3); });
+
+    /* 6. contact: the floor is darkest where a wall stands on it */
+    for (y = 0; y < H0; y++) for (x = 0; x < W0; x++) if (!solid(x, y)) {
+      if (solid(x, y - 1)) { R(x * T, y * T, T, 1, CAP[0]); g.globalAlpha = 0.35; R(x * T, y * T + 1, T, 2, CAP[0]); g.globalAlpha = 1; }
+      if (solid(x - 1, y)) { g.globalAlpha = 0.35; R(x * T, y * T, 2, T, CAP[0]); g.globalAlpha = 1; }
     }
-
-    /* (a3) Stage C- ("a chair, facing a wall"): completely blank boring beige drywall patch + brass "THE WALL" placard on solid east wall (x=21..22, y=20..21) */
-    R(21 * T + 1, 20 * T + 3, 29, 26, '#38302A');
-    R(21 * T + 2, 20 * T + 4, 27, 24, '#C8BC9E');
-    R(21 * T + 2, 20 * T + 4, 27, 2, '#DCD2B8');
-    R(21 * T + 15, 20 * T + 4, 1, 24, '#B0A488'); /* subtle drywall seam */
-    /* Tiny brass museum placard ("THE WALL") mounted neatly on the blank drywall */
-    R(21 * T + 9, 21 * T + 5, 13, 6, '#3A2610');
-    R(21 * T + 10, 21 * T + 6, 11, 4, GD[3]);
-    R(21 * T + 11, 21 * T + 7, 9, 1, '#3A2610'); R(21 * T + 12, 21 * T + 9, 7, 1, '#583A18');
-
-    /* (b) Authentic Ref #7 tilted peeling posters (3 variants!) & crooked frames + broken floor rubble */
-    /* Abandoned Service Alcove (x=2..11, y=20..21 -> floor y=22) + plaster crumbs under every poster (item #35!) */
-    drawPeelingPoster(R, 2 * T + 6, 20 * T + 5, 0);
-    drawPeelingPoster(R, 4 * T + 6, 20 * T + 6, 1);
-    drawCrookedFrame(R, 8 * T + 6, 20 * T + 5, 22 * T);
-    drawPeelingPoster(R, 10 * T - 2, 20 * T + 6, 2);
-    var crumbX = [2 * T + 9, 4 * T + 10, 10 * T + 2];
-    for (var cri = 0; cri < crumbX.length; cri++) {
-      var crx = crumbX[cri];
-      R(crx, 22 * T + 2, 3, 2, DW[3]); R(crx + 4, 22 * T + 3, 2, 1, DW[4]);
-      R(crx + 2, 22 * T + 5, 2, 1, DW[2]); R(crx + 7, 22 * T + 2, 1, 1, DW[4]);
-    }
-    /* Stage 6 (A) north wall: dusty empty library-card wall pockets + single torn checkout slip instead of poster clones */
-    for (var lpi = 0; lpi < 5; lpi++) {
-      var lpx = 43 * T + 10 + lpi * 19, lpy = 1 * T + 8;
-      R(lpx, lpy, 14, 16, '#2A1D16'); R(lpx + 1, lpy + 1, 12, 14, '#543A2A');
-      R(lpx + 2, lpy + 2, 10, 5, '#1A120E'); /* empty card slot */
-      R(lpx + 3, lpy + 9, 8, 3, GD[2]); R(lpx + 4, lpy + 10, 6, 1, GD[4]); /* brass index label */
-      if (lpi === 2) { R(lpx + 4, lpy + 3, 6, 5, '#EFE6CE'); R(lpx + 5, lpy + 5, 4, 1, '#8C7A68'); } /* lone checkout slip */
-    }
-    /* Stage 7 (S) north wall */
-    drawPeelingPoster(R, 43 * T + 6, 20 * T + 6, 2);
-    drawCrookedFrame(R, 48 * T + 2, 20 * T + 6, 22 * T);
-
-    /* (c) Stage 8 East Cobalt Bulkhead Frame cleanly on north/east walls (clear of stair treads at 64,16!) (Ref #4!) */
-    /* Angled steel-blue bulkhead frame on east solid wall x=66..67, y=14..18 */
-    var bkx = 66 * T, bky = 14 * T + 2;
-    R(bkx, bky, 22, 62, CB[0]);
-    R(bkx + 1, bky + 2, 20, 58, CB[3]);
-    R(bkx + 2, bky + 4, 17, 54, CB[2]);
-    R(bkx + 4, bky + 24, 12, 30, '#091028');
-    R(bkx + 5, bky + 25, 10, 28, '#1B3666');
-    /* Recessed cyan square frame + blazing white pixel-flame icon on upper bulkhead */
-    R(bkx + 4, bky + 6, 13, 15, '#12384C');
-    R(bkx + 5, bky + 7, 11, 13, '#4CE0F0');
-    R(bkx + 6, bky + 8, 9, 11, '#081020');
-    R(bkx + 8, bky + 11, 5, 6, '#84F4A8');
-    R(bkx + 9, bky + 9, 3, 8, '#D8FFE0');
-    R(bkx + 10, bky + 8, 1, 8, '#FFFFFF');
-    /* Upper steel-blue angled lintel framing north flank above staircase (x=64..65, y=13..14) */
-    R(64 * T, 14 * T + 8, 32, 6, CB[0]);
-    R(64 * T + 2, 14 * T + 9, 30, 4, CB[3]);
-    R(64 * T + 4, 14 * T + 9, 28, 1, CB[4]);
-    /* Rank T staircase lit top step & one slack gold rope lying beside it (item #34!) */
-    R(64 * T + 1, 16 * T + 1, 3, 14, '#78D896'); R(64 * T + 1, 16 * T + 2, 2, 12, '#D8FFE4');
-    R(63 * T + 4, 17 * T + 4, 6, 2, GD[2]); R(63 * T + 9, 17 * T + 5, 5, 2, GD[3]);
-    R(63 * T + 13, 17 * T + 4, 5, 2, GD[2]); R(64 * T + 2, 17 * T + 5, 4, 1, GD[4]);
-    R(63 * T + 3, 17 * T + 4, 2, 2, GD[4]); /* brass end clasp */
-
-    /* (d) Varied gaffer-tape floor marks: X, T, arrow, crossed box (item #29!) */
-    /* Stage Z: gold X */
-    R(19 * T + 5, 7 * T + 5, 2, 2, '#E0B83C'); R(19 * T + 7, 7 * T + 7, 2, 2, '#E0B83C'); R(19 * T + 9, 7 * T + 9, 2, 2, '#E0B83C');
-    R(19 * T + 9, 7 * T + 5, 2, 2, '#E0B83C'); R(19 * T + 5, 7 * T + 9, 2, 2, '#E0B83C');
-    /* Stage C-: cyan T mark */
-    R(18 * T + 4, 25 * T + 5, 8, 2, '#4CC8D4'); R(18 * T + 7, 25 * T + 7, 2, 5, '#4CC8D4');
-    /* Stage B-: cyan directional arrow pointing north */
-    R(28 * T + 7, 24 * T + 4, 2, 7, '#4CC8D4'); R(28 * T + 5, 24 * T + 6, 6, 1, '#7CEAF4'); R(28 * T + 6, 24 * T + 5, 4, 1, '#7CEAF4');
-    /* Corridor varied tape marks: T (22,14), arrow (39,18), crossed box (47,14) */
-    R(22 * T + 4, 14 * T + 6, 8, 2, '#E0B83C'); R(22 * T + 7, 14 * T + 8, 2, 4, '#E0B83C');
-    R(39 * T + 4, 18 * T + 7, 7, 2, '#E0B83C'); R(39 * T + 9, 18 * T + 5, 2, 6, '#F6DF86');
-    R(47 * T + 4, 14 * T + 5, 8, 1, '#4CC8D4'); R(47 * T + 4, 14 * T + 11, 8, 1, '#4CC8D4');
-    R(47 * T + 4, 14 * T + 5, 1, 7, '#4CC8D4'); R(47 * T + 11, 14 * T + 5, 1, 7, '#4CC8D4');
-    R(47 * T + 6, 14 * T + 7, 4, 1, '#7CEAF4'); R(47 * T + 7, 14 * T + 6, 2, 3, '#7CEAF4');
-
-    /* 6. Hard-Edged 2-Tone Gel Spotlight Pools (SPOT_ROWS), Truss Can Lights & 0.07 Stepped Cones (item #30!) */
-    var spotStages: any[] = [
-      [19 * T + 8, 6 * T + 4, HALL_SPOTS[2][2], '#C896E8', 2 * T + 11],
-      [19 * T + 8, 25 * T + 8, HALL_SPOTS[3][2], '#C896E8', 21 * T + 4],
-      [28 * T + 8, 6 * T + 4, HALL_SPOTS[4][2], '#B88EE0', 2 * T + 4],
-      [28 * T + 8, 25 * T + 8, HALL_SPOTS[5][2], '#6CDCE8', 21 * T + 4]
-    ];
-    for (var sti = 0; sti < spotStages.length; sti++) {
-      var scx = spotStages[sti][0], scy = spotStages[sti][1], sgel = spotStages[sti][2], scol = spotStages[sti][3], trussY = spotStages[sti][4];
-      /* Overhead dark steel truss pipe + 3x4 directional can light along top wall */
-      R(scx - 36, trussY, 72, 2, ST[1]); R(scx - 36, trussY, 72, 1, ST[3]);
-      var canX = scx - 16, canY = trussY + 1;
-      R(canX, canY, 3, 4, ST[0]); R(canX + 1, canY, 2, 3, ST[3]); R(canX + 1, canY + 3, 2, 1, sgel);
-      /* Stepped 0.07 cone trapezoid descending from can fixture into gel pool */
-      g.globalAlpha = 0.07;
-      for (var cs = 0; cs < 7; cs++) {
-        var fracC = cs / 6;
-        var cxL = Math.round(canX + (scx - 32 - canX) * fracC);
-        var cxR = Math.round((canX + 4) + (scx + 32 - (canX + 4)) * fracC);
-        var cyS = canY + 4 + Math.round((scy - 16 - (canY + 4)) * fracC);
-        R(cxL, cyS, Math.max(4, cxR - cxL), 7, sgel);
-      }
-      /* Hard-edged 2-tone gel pool from SPOT_ROWS skewed toward top-left source (NO ringPaint oval!) */
-      for (var sri = 0; sri < SPOT_ROWS.length; sri++) {
-        var sd = SPOT_ROWS[sri][0], shw = SPOT_ROWS[sri][1];
-        var sry = scy - 16 + sri * 2;
-        g.globalAlpha = 0.12;
-        R(scx - shw + sd, sry, shw * 2, 2, scol);
-        if (sri >= 2 && sri <= 12) {
-          var ihw = Math.max(4, (shw * 6) >> 3);
-          g.globalAlpha = 0.14;
-          R(scx - ihw + sd - 3, sry, ihw * 2, 2, sgel);
-        }
-      }
-      g.globalAlpha = 1;
-    }
-    /* Host Podium warm spotlight in Green Room */
-    pool(R, g, 7 * T + 8, 15 * T, 52, 34, '#C8B698', 0.055);
-    /* Humble stark pool in Stage B + warm recital glow in Stage A- */
-    pool(R, g, 37 * T + 8, 6 * T + 4, 36, 26, '#E8E0C8', 0.065);
-    pool(R, g, 37 * T + 8, 26 * T, 42, 30, '#F6B8C8', 0.075);
-    /* Corridor CRT monitor bounce glow onto plum carpet (all 13 channels!) */
-    for (ti = 0; ti < HALL_TVS.length; ti++) {
-      pool(R, g, HALL_TVS[ti][0] * T + 16, 13 * T + 10, 26, 16, TV_BOUNCE_COLS[HALL_TVS[ti][1] % 13], 0.065);
-    }
-    /* Stage 8 (T) eerie phosphor-green sanctum aura & cobalt CRT glow */
-    pool(R, g, 60 * T + 8, 16 * T + 8, 56, 42, '#78DC8C', 0.075);
-    pool(R, g, 65 * T + 4, 16 * T + 8, 32, 28, '#B8F4C0', 0.09);
-
-    /* 7. Lamps for prizefx baked shade cut-outs */
-    c.lamps = [
-      /* West Green Room & Abandoned Service Alcove */
-      { x: 7 * T + 8,  y: 15 * T + 8, r: 98, col: '#9CB0A0', glow: 0.12 },
-      { x: 11 * T + 8, y: 15 * T + 8, r: 76, col: '#8AA496', glow: 0.09 },
-      { x: 6 * T + 8,  y: 25 * T + 8, r: 78, col: '#9AB8A8', glow: 0.14 },
-      /* Corridor CRT TV-Monitor Wall + Cherry-Red Runner */
-      { x: 16 * T + 8, y: 15 * T + 8, r: 84, col: '#78E0EA', glow: 0.18 },
-      { x: 24 * T + 8, y: 15 * T + 8, r: 88, col: '#72EA84', glow: 0.18 },
-      { x: 32 * T + 8, y: 15 * T + 8, r: 88, col: '#C898E8', glow: 0.18 },
-      { x: 40 * T + 8, y: 15 * T + 8, r: 88, col: '#78E0EA', glow: 0.18 },
-      { x: 49 * T + 8, y: 15 * T + 8, r: 84, col: '#E890C8', glow: 0.18 },
-      /* 8 Side Stages */
-      { x: 19 * T + 8, y: 6 * T + 8,  r: 72, col: '#D8A4F0', glow: 0.22 },
-      { x: 19 * T + 8, y: 25 * T + 8, r: 68, col: '#D09CE8', glow: 0.20 },
-      { x: 28 * T + 8, y: 6 * T + 8,  r: 72, col: '#C8A0F0', glow: 0.22 },
-      { x: 28 * T + 8, y: 25 * T + 8, r: 68, col: '#78E4F0', glow: 0.20 },
-      { x: 37 * T + 8, y: 6 * T + 8,  r: 74, col: '#C8F0B4', glow: 0.20 },
-      { x: 37 * T + 8, y: 25 * T + 8, r: 74, col: '#C8F0B4', glow: 0.20 },
-      { x: 46 * T + 8, y: 6 * T + 8,  r: 64, col: '#9CB4A8', glow: 0.14 },
-      { x: 46 * T + 8, y: 25 * T + 8, r: 64, col: '#9CB4A8', glow: 0.14 },
-      /* Stage 8 (T) Giant Cobalt CRT Sanctum & Phosphor Portal */
-      { x: 58 * T + 8, y: 14 * T + 8, r: 86, col: '#5C82E8', glow: 0.18 },
-      { x: 61 * T + 8, y: 16 * T + 8, r: 88, col: '#84E498', glow: 0.24 },
-      { x: 64 * T + 8, y: 16 * T + 8, r: 68, col: '#C4F8CC', glow: 0.26 }
-    ];
+    c.lamps = room.entities.filter(function (e) { return e.t === 'prizeprop' && PROP[e.v] && PROP[e.v].light; }).map(function (e) { return { x: e.x * T + 8, y: e.y * T, r: 52 }; });
   };
 
+  function bulbs(P, x, y, w, h, on) {     /* the running bulbs of a sign, every other one lit */
+    var n = 0, i;
+    for (i = 0; i <= w - 3; i += 6) { P(x + i, y, 2, 2, (n + on) & 1 ? LAMP[0] : GLD[3]); P(x + w - 2 - i, y + h - 2, 2, 2, (n + on) & 1 ? LAMP[0] : GLD[3]); n++; }
+    for (i = 6; i < h - 4; i += 6) { P(x, y + h - 2 - i, 2, 2, (n + on) & 1 ? LAMP[0] : GLD[3]); P(x + w - 2, y + i, 2, 2, (n + on) & 1 ? LAMP[0] : GLD[3]); n++; }
+  }
+  function onAir(P, on) {
+    P(99, 162, 58, 24, PLM[0]); P(100, 163, 56, 22, GLD[2]); P(100, 163, 56, 1, GLD[5]); P(103, 166, 50, 16, '#D81E58'); P(103, 166, 50, 1, '#7A1C44');
+    word(P, 'ON AIR', 105, 169, '#FFF0E4', 2); bulbs(P, 101, 164, 54, 20, on & 1);
+  }
+  function applause(P, on) {
+    P(161, 164, 49, 14, PLM[0]); P(162, 165, 47, 12, GLD[2]); P(162, 165, 47, 1, GLD[4]); P(164, 167, 43, 8, on ? '#F09A20' : '#5A3420');
+    word(P, 'APPLAUSE', 170, 169, on ? '#FFF8DC' : '#A87850', 1);
+  }
+
   ANIM.g_hall = function (g, room, d, o) {
-    var S = d.S, now = d.now, ox = o ? o.x : 0, oy = o ? o.y : 0;
-    /* 1. Alive Corridor CRT TV-Monitor Wall + Synced Floor Bounce Glow (<= 2.5 Hz) */
-    var tick = (now / 420) | 0;
-    var slow = (now / 840) | 0;
-    var sw7 = now % 7000;
-    for (var i = 0; i < HALL_TVS.length; i++) {
-      var ch = HALL_TVS[i][1];
-      var tx = HALL_TVS[i][0] * T + 5, ty = 11 * T + 6 + (ch === 9 ? 1 : 0);
-      var beat = (tick + i) & 3;
-      /* Every 7s west-to-east channel-surf wave flips each TV to static for 1 beat at 2.4 Hz (item #26!) */
-      if (sw7 < 13 * 420 && ((sw7 / 420) | 0) === i) {
-        g.fillStyle = '#9EA4AE';
-        g.fillRect(ox + tx * S, oy + ty * S, 22 * S, 19 * S);
-        for (var sk = 0; sk < 8; sk++) {
-          var ssx = ((hash(i * 11 + sk, tick, 309) * 18) | 0);
-          var ssy = ((hash(i * 11 + sk, tick, 310) * 16) | 0);
-          g.fillStyle = (sk & 1) ? '#F4F8FC' : '#3A3E48';
-          g.fillRect(ox + (tx + ssx) * S, oy + (ty + ssy) * S, 4 * S, 2 * S);
-        }
-        g.globalAlpha = 0.2; g.fillStyle = '#FFFFFF';
-        g.fillRect(ox + (tx + 1) * S, oy + (13 * T + 4) * S, 20 * S, 8 * S);
-        g.globalAlpha = 1;
-        continue;
-      }
-      if (ch === 0) {
-        /* Weather Host: gesturing pointer wand, pulsing sun flare & smiling talk frame */
-        var lift = (beat & 1);
-        g.fillStyle = '#56BCD2';
-        g.fillRect(ox + (tx + 6) * S, oy + (ty + 8) * S, 5 * S, 3 * S);
-        g.fillStyle = '#FFFFFF';
-        g.fillRect(ox + (tx + 6) * S, oy + (ty + 9 - lift) * S, 4 * S, S);
-        if (lift) {
-          g.fillStyle = '#FFFCE0';
-          g.fillRect(ox + (tx + 5) * S, oy + (ty + 7) * S, 2 * S, S);
-          g.fillRect(ox + (tx + 3) * S, oy + (ty + 3) * S, 4 * S, S); /* sun flare */
-        }
-        g.fillStyle = (beat === 2) ? '#D84438' : '#FFFFFF';
-        g.fillRect(ox + (tx + 12) * S, oy + (ty + 8) * S, 2 * S, S); /* talking smile */
-      } else if (ch === 1) {
-        /* Crackling static snow clusters + sweeping horizontal sync bar */
-        for (var k = 0; k < 7; k++) {
-          var sx = ((hash(i * 7 + k, tick, 301) * 18) | 0);
-          var sy = ((hash(i * 7 + k, tick, 302) * 16) | 0);
-          g.fillStyle = (k & 1) ? '#F4F8FC' : '#525664';
-          g.fillRect(ox + (tx + sx) * S, oy + (ty + sy) * S, 4 * S, 2 * S);
-        }
-        var sb = (tick * 2 + i * 5) % 17;
-        g.globalAlpha = 0.28; g.fillStyle = '#FFFFFF';
-        g.fillRect(ox + tx * S, oy + (ty + sb) * S, 22 * S, 2 * S);
-        g.globalAlpha = 1;
-      } else if (ch === 2) {
-        /* Scrolling phosphor-green oscilloscope waveform pulsing across screen */
-        g.fillStyle = '#C8FFD0';
-        for (var oxw = 0; oxw < 18; oxw += 2) {
-          var oyw = 9 + Math.round(Math.sin((oxw + tick * 2 + i) * 0.7) * 4);
-          g.fillRect(ox + (tx + 2 + oxw) * S, oy + (ty + oyw) * S, 2 * S, S);
-        }
-        g.fillStyle = '#FFFFFF';
-        g.fillRect(ox + (tx + 2 + ((tick * 3 + i * 4) % 18)) * S, oy + (ty + 9) * S, 2 * S, S);
-      } else if (ch === 3) {
-        /* Late-Night Jazz Sax: pulsing lavender spotlight, sax glint, floating note & scrolling ticker */
-        if (beat & 1) {
-          g.globalAlpha = 0.22; g.fillStyle = '#E8C8FF';
-          g.fillRect(ox + (tx + 6) * S, oy + (ty + 3) * S, 11 * S, 11 * S);
-          g.globalAlpha = 1;
-        }
-        g.fillStyle = '#FFF6B8';
-        g.fillRect(ox + (tx + 7) * S, oy + (ty + 9 + (beat & 1)) * S, 2 * S, S); /* sax bell flare */
-        /* Floating golden musical 8th-note pixel rising from the horn */
-        var ny = 6 - (beat % 3);
-        g.fillStyle = '#FFE488';
-        g.fillRect(ox + (tx + 5) * S, oy + (ty + ny) * S, 2 * S, S);
-        g.fillRect(ox + (tx + 6) * S, oy + (ty + ny - 1) * S, S, 2 * S);
-        /* Scrolling amber ticker pip */
-        g.fillStyle = '#FFE084';
-        g.fillRect(ox + (tx + 7 + ((tick * 2 + i * 3) % 13)) * S, oy + (ty + 18) * S, 3 * S, S);
-      } else if (ch === 4) {
-        /* Animated SMPTE test tone bar sweep & calibration pip */
-        var barIdx = (tick + i) % 7;
-        g.globalAlpha = 0.32; g.fillStyle = '#FFFFFF';
-        g.fillRect(ox + (tx + barIdx * 3) * S, oy + ty * S, 3 * S, 13 * S);
-        g.globalAlpha = 1;
-        g.fillStyle = (beat & 1) ? '#58F088' : '#FFE066';
-        g.fillRect(ox + (tx + 10) * S, oy + (ty + 16) * S, 3 * S, 2 * S);
-      } else if (ch === 5) {
-        /* Tenna maniacal grin beat + twinkling corner starburst pips */
-        g.fillStyle = (beat & 1) ? '#FFFCE8' : '#FFE068';
-        g.fillRect(ox + (tx + 6) * S, oy + (ty + 10 + (beat & 1)) * S, 10 * S, S);
-        g.fillStyle = '#FFFFFF';
-        var pipX = (beat & 1) ? 2 : 19;
-        g.fillRect(ox + (tx + pipX) * S, oy + (ty + 3) * S, S, S);
-      } else if (ch === 6) {
-        /* Cooking show: rising steam wisp + gleaming silver cloche glint */
-        var stU = (tick + i) % 3;
-        g.globalAlpha = 0.65; g.fillStyle = '#FFFFFF';
-        g.fillRect(ox + (tx + 14 + (stU & 1)) * S, oy + (ty + 5 - stU) * S, 2 * S, S);
-        if (stU === 0) g.fillRect(ox + (tx + 13) * S, oy + (ty + 8) * S, 2 * S, 2 * S);
-        g.globalAlpha = 1;
-      } else if (ch === 7) {
-        /* Spinning prize wheel wedge highlight + flashing golden scoreboard digits */
-        var wdg = WHEEL_WEDGES[(tick + i) & 3];
-        g.globalAlpha = 0.45; g.fillStyle = '#FFFFFF';
-        g.fillRect(ox + (tx + wdg[0]) * S, oy + (ty + wdg[1]) * S, wdg[2] * S, wdg[3] * S);
-        g.globalAlpha = 1;
-        g.fillStyle = (beat & 1) ? '#FFFFFF' : '#FFE066';
-        g.fillRect(ox + (tx + 2 + ((tick + i) % 3) * 7) * S, oy + (ty + 16) * S, 4 * S, 2 * S);
-      } else if (ch === 8) {
-        /* ch === 8: Monochrome broadcast test-card with eerie blinking center eye (~2.5s) */
-        var eyeBlink = ((tick + i) % 6) === 0;
-        if (eyeBlink) {
-          g.fillStyle = '#2A2E34';
-          g.fillRect(ox + (tx + 8) * S, oy + (ty + 8) * S, 6 * S, 3 * S);
-          g.fillStyle = '#98A0AC';
-          g.fillRect(ox + (tx + 8) * S, oy + (ty + 9) * S, 6 * S, S);
-        } else {
-          g.fillStyle = '#FFFFFF';
-          g.fillRect(ox + (tx + 10 + (beat === 1 ? 1 : 0)) * S, oy + (ty + 8) * S, S, S);
-        }
-      } else if (ch === 9) {
-        /* ch === 9: Ticking studio clock second-hand dot */
-        var cp = beat & 3;
-        g.fillStyle = '#D83842';
-        var cdx = cp === 0 ? 11 : cp === 1 ? 14 : cp === 2 ? 11 : 8;
-        var cdy = cp === 0 ? 6 : cp === 1 ? 9 : cp === 2 ? 12 : 9;
-        g.fillRect(ox + (tx + cdx) * S, oy + (ty + cdy) * S, S, S);
-      } else if (ch === 10) {
-        /* ch === 10: SMPTE bars + pulsing 1px horizontal test-tone oscilloscope spike */
-        var tx10 = 2 + ((tick * 3 + i * 2) % 16);
-        g.fillStyle = '#B8FFE0';
-        g.fillRect(ox + (tx + tx10) * S, oy + (ty + 15) * S, 3 * S, S);
-        g.fillRect(ox + (tx + tx10 + 1) * S, oy + (ty + 17) * S, 2 * S, S);
-      } else if (ch === 11) {
-        /* ch === 11: Simmering pot bubbles + rising iridescent steam pixel */
-        var b11 = (tick + i) % 3;
-        g.fillStyle = '#FFE4F8';
-        g.fillRect(ox + (tx + 8 + b11 * 2) * S, oy + (ty + 7) * S, 2 * S, S);
-        g.fillStyle = '#C8A8FF';
-        g.fillRect(ox + (tx + 9 + (b11 & 1)) * S, oy + (ty + 4 - b11) * S, 2 * S, S);
-      } else {
-        /* ch === 12: Big "04" broadcast slate with blinking tally bar */
-        g.fillStyle = (beat & 1) ? '#FFFFFF' : '#78A8FF';
-        g.fillRect(ox + (tx + 2) * S, oy + (ty + 2) * S, 18 * S, S);
-      }
-      /* Subtle CRT scanline sweep on every active monitor */
-      var sl = (tick * 2 + i * 5) % 17;
-      g.globalAlpha = 0.16; g.fillStyle = '#FFFFFF';
-      g.fillRect(ox + tx * S, oy + (ty + sl) * S, 22 * S, S);
-      /* Synchronized CRT floor bounce glow flickering subtly onto the plum carpet (% 13!) */
-      var bcol = TV_BOUNCE_COLS[ch % 13];
-      g.globalAlpha = (beat === 0) ? 0.13 : (beat === 2) ? 0.05 : 0.09;
-      g.fillStyle = bcol;
-      g.fillRect(ox + (tx + 1) * S, oy + (13 * T + 4) * S, 20 * S, 8 * S);
-      g.globalAlpha = (beat === 0) ? 0.08 : 0.04;
-      g.fillRect(ox + (tx - 2) * S, oy + (13 * T + 12) * S, 26 * S, 7 * S);
-      g.globalAlpha = 1;
+    var S = d.S, ox = o ? o.x : 0, oy = o ? o.y : 0, slow = Math.floor(d.now / 440), W0 = (g.canvas && g.canvas.width) || 9999;
+    function P(x, y, w, h, col) { g.fillStyle = col; g.fillRect(ox + x * S, oy + y * S, w * S, h * S); }
+    for (var i = 0; i < TVS.length; i++) {
+      var X = ox + TVS[i][0] * S;
+      if (X > -20 * S && X < W0) channel(P, TVS[i][0], TVS[i][1], TVS[i][2], slow + i * 5);
     }
-
-    /* 2. Green Room: Blinking "ON AIR" Tally Lamp, Pulsing Hollywood Vanity Bulbs & Broad Mint Beam Shimmer */
-    var onAir = ((now / 620) | 0) & 1;
-    if (onAir) {
-      g.globalAlpha = 0.24; g.fillStyle = '#FF4252';
-      g.fillRect(ox + (6 * T + 2) * S, oy + (10 * T + 7) * S, 44 * S, 16 * S);
-      g.globalAlpha = 0.35; g.fillStyle = '#FF7A84';
-      g.fillRect(ox + (6 * T + 5) * S, oy + (10 * T + 10) * S, 38 * S, 10 * S);
-      g.globalAlpha = 1;
-    }
-    /* Twin Hollywood vanity bulb strips pulsing subtly warm */
-    var vPulse = (slow & 1);
-    g.globalAlpha = vPulse ? 0.24 : 0.12; g.fillStyle = '#FFE89A';
-    g.fillRect(ox + (4 * T + 5) * S, oy + (10 * T + 9) * S, 24 * S, 8 * S);
-    g.fillRect(ox + (9 * T + 1) * S, oy + (10 * T + 9) * S, 24 * S, 8 * S);
-    g.globalAlpha = 1;
-    g.fillStyle = '#FFFFFF';
-    var litB = (tick & 3);
-    g.fillRect(ox + (4 * T + 9 + litB * 5) * S, oy + (10 * T + 11) * S, S, 2 * S);
-    g.fillRect(ox + (9 * T + 5 + ((3 - litB) * 5)) * S, oy + (10 * T + 11) * S, S, 2 * S);
-    /* APPLAUSE lightbox flashes 3 times every 9s (item #33!) */
-    var ap = now % 9000;
-    if (ap < 2700 && (((ap / 450) | 0) & 1)) {
-      g.globalAlpha = 0.25; g.fillStyle = '#FFC858';
-      g.fillRect(ox + (11 * T - 2) * S, oy + (10 * T + 9) * S, 39 * S, 13 * S);
-      g.globalAlpha = 1; g.fillStyle = '#D87C1E';
-      g.fillRect(ox + (11 * T + 1) * S, oy + (10 * T + 12) * S, 33 * S, 7 * S);
-      animGlyphWord(g, 'APPLAUSE', 11 * T + 17, 10 * T + 13, ox, oy, S, '#FFFCE0');
-    }
-    /* Stage B bare ceiling bulb swings 1px at now / 700 (item #23!) */
-    var bSw = BULB_SWING[((now / 700) | 0) & 3];
-    if (bSw !== 0) {
-      g.fillStyle = '#5A504A';
-      g.fillRect(ox + (37 * T + 6) * S, oy + (2 * T + 3) * S, 5 * S, 7 * S);
-      g.fillStyle = '#201C1A';
-      g.fillRect(ox + (37 * T + 8 + bSw) * S, oy + (2 * T + 2) * S, S, 3 * S);
-      g.fillStyle = '#FFE89A';
-      g.fillRect(ox + (37 * T + 7 + bSw) * S, oy + (2 * T + 6) * S, 3 * S, 3 * S);
-      g.fillStyle = '#FFFFFF';
-      g.fillRect(ox + (37 * T + 8 + bSw) * S, oy + (2 * T + 7) * S, S, S);
-    }
-    /* Stage C- gel spotlight ONLY wobbles 1px every 2.5s at now / 830 (item #30!) */
-    if ((((now / 830) | 0) % 3) === 0) {
-      g.globalAlpha = 0.08; g.fillStyle = '#E4C0FF';
-      for (var wri = 2; wri <= 12; wri++) {
-        var wd = SPOT_ROWS[wri][0] + 1, whw = (SPOT_ROWS[wri][1] * 6) >> 3;
-        g.fillRect(ox + (19 * T + 8 - whw + wd - 3) * S, oy + (25 * T + 8 - 16 + wri * 2) * S, whw * 2 * S, 2 * S);
-      }
-      g.globalAlpha = 1;
-    }
-    var beamStep = (slow & 1);
-    g.globalAlpha = beamStep ? 0.09 : 0.045;
-    g.fillStyle = '#D8FFD0';
-    for (var bs = 0; bs < 7; bs++) {
-      var by = 12 * T + bs * 18;
-      var bx = 9 * T - bs * 16;
-      if (bx >= 2 * T && bx <= 12 * T) g.fillRect(ox + bx * S, oy + by * S, 26 * S, 10 * S);
-    }
-    g.globalAlpha = 1;
-
-    /* 3. Pulsing Amber Zigzag Waveform on Wavy Static Backdrops (Stages C & C-) */
-    var zph = (tick & 3);
-    g.fillStyle = (zph & 1) ? '#FFC468' : '#E08A3C';
-    /* Stage C north wavy static wall (x=27..29, y=2) */
-    for (var zx = 0; zx < 6; zx++) {
-      var zpx = 27 * T + zx * 8 + ((zph & 1) ? 2 : 0);
-      var zpy = 2 * T + 10 + (((zx + zph) & 1) ? -1 : 1);
-      g.fillRect(ox + zpx * S, oy + zpy * S, 4 * S, S);
-    }
-    /* Stage C- north wavy static wall (x=16..17, y=21) */
-    for (var zx2 = 0; zx2 < 4; zx2++) {
-      var zpx2 = 16 * T + zx2 * 8 + ((zph & 1) ? 0 : 2);
-      var zpy2 = 21 * T + 10 + (((zx2 + zph) & 1) ? 1 : -1);
-      g.fillRect(ox + zpx2 * S, oy + zpy2 * S, 4 * S, S);
-    }
-
-    /* 4. Dusty Floating Motes specifically inside Circular Spotlights & Green Room */
-    var drift = (now / 580) | 0;
-    for (var sp = 0; sp < HALL_SPOTS.length; sp++) {
-      var spx = HALL_SPOTS[sp][0] * T, spy = HALL_SPOTS[sp][1] * T;
-      g.fillStyle = HALL_SPOTS[sp][2];
-      for (var m = 0; m < 3; m++) {
-        var mx = spx - 16 + ((drift + sp * 11 + m * 17) % 36);
-        var my = spy - 14 + (((drift * 2 + sp * 7 + m * 13) % 30));
-        g.globalAlpha = ((drift + m + sp) & 1) ? 0.52 : 0.28;
-        g.fillRect(ox + mx * S, oy + my * S, S, S);
-      }
-    }
-
-    /* 5. Rank T Sanctum: Drifting Glitch-Tree Leaf Fragments, Phosphor Pixels & East Bulkhead Flame */
-    for (var glf = 0; glf < 4; glf++) {
-      var glx = 59 * T + ((tick * 3 + glf * 19) % 68) - 10;
-      var gly = 13 * T + 10 + glf * 9 + (((tick + glf) & 1) ? 1 : 0);
-      g.globalAlpha = 0.72;
-      g.fillStyle = (glf & 1) ? '#2C5E3E' : '#4A8C5E';
-      g.fillRect(ox + glx * S, oy + gly * S, (2 + (glf & 1)) * S, 2 * S);
-    }
-    for (var gi = 0; gi < 6; gi++) {
-      var gx = 56 * T + ((hash(gi, tick, 401) * 132) | 0);
-      var gy = 11 * T + ((hash(gi, tick, 402) * 144) | 0);
-      g.globalAlpha = (gi % 3 === 0) ? 0.5 : 0.28;
-      g.fillStyle = (gi & 1) ? '#B8FFC4' : '#6CE088';
-      g.fillRect(ox + gx * S, oy + gy * S, (2 + (gi % 3) * 2) * S, S);
-    }
-    /* East Cobalt Bulkhead crisp blazing white pixel-flame pulse (clean on x=66 wall!) */
-    g.globalAlpha = 0.85;
-    g.fillStyle = (slow & 1) ? '#FFFFFF' : '#C8FFD8';
-    g.fillRect(ox + (66 * T + 9) * S, oy + (14 * T + 10 - (slow & 1)) * S, 3 * S, 6 * S);
-    g.fillStyle = '#FFFFFF';
-    g.fillRect(ox + (66 * T + 10) * S, oy + (14 * T + 8 - (slow & 1)) * S, S, 7 * S);
-    g.globalAlpha = 1;
+    if (ox > -224 * S) { bulbs(P, 101, 164, 54, 20, slow & 1); applause(P, slow % 14 < 9 ? 1 : 0); }
   };
 
   /* ── h1_storm: Monumental Storm Sanctuary ("Stone Ring, Rift & Pool") ── */
@@ -3509,694 +2404,232 @@
     }
   };
 
-  /* ── g_hall Tenna TV-World Backstage Props ─────────────────────── */
+  /* ── g_hall props. (0, 0) is the foot; up is negative ───────────── */
   var RANK_LABELS = ['Z', 'C-', 'C', 'B-', 'B', 'A-', 'A', 'S', 'T'];
+  function foot(w, h, light, fn, anim?) {
+    var ax = w >> 1, ay = h - 3;
+    return { w: w, h: h, ax: ax, ay: ay, light: light, anim: anim, paint: function (R, e?) { fn(function (x, y, ww, hh, c) { R(x + ax, y + ay, ww, hh, c); }, e || {}); } };
+  }
+  function live(g, sx, sy, S) { return function (x, y, w, h, col) { g.fillStyle = col; g.fillRect(sx + x * S, sy + y * S, w * S, h * S); }; }
+  function under(R, hw) { R(-hw, 0, hw * 2, 2, PLM[0]); R(-hw + 2, 2, hw * 2 - 4, 1, PLM[0]); }
 
-  PROP.podium = {
-    w: 28, h: 36, ax: 14, ay: 33,
-    light: { r: 66, col: '#F6DA84', glow: 0.24 },
-    paint: function (R) {
-      blob(R, 14, 32, 11, 3, '#08050C');
-      /* Stepped cherry-red & gold Tenna broadcast dais base */
-      R(3, 28, 22, 5, CR[0]); R(4, 28, 20, 3, CR[2]); R(4, 28, 20, 1, GD[3]);
-      /* Plum & gold retro TV-host lectern cabinet */
-      R(5, 12, 18, 17, '#160B1E');
-      R(6, 13, 16, 15, CT[2]);
-      R(6, 13, 3, 15, CT[3]);
-      R(19, 13, 3, 15, CT[1]);
-      /* Glowing retro CRT monitor embedded in front with Tenna's broadcast smile */
-      R(8, 15, 12, 10, '#121824');
-      R(9, 16, 10, 8, '#38C8D4');
-      R(9, 16, 10, 2, '#78F0F4');
-      /* Mischievous broadcast smile & chevron teeth */
-      R(10, 20, 8, 3, '#FFFFFF');
-      R(11, 21, 1, 2, '#1A1224'); R(13, 21, 1, 2, '#1A1224'); R(15, 21, 1, 2, '#1A1224');
-      /* Gold desk top lip + broadcast mic, quiz cards, coffee mug & rabbit-ear antennas */
-      R(3, 10, 22, 3, GD[1]); R(4, 10, 20, 2, GD[3]); R(4, 10, 14, 1, GD[4]);
-      /* Stack of blue studio quiz cue cards on left ledge */
-      R(4, 8, 5, 2, '#4A8EC0'); R(4, 7, 5, 1, '#98D8F8'); R(5, 7, 3, 1, '#DCEEFF');
-      /* Tiny white studio coffee mug on right ledge */
-      R(21, 7, 3, 3, '#D8D4CC'); R(21, 7, 2, 2, '#FFFFFF'); R(24, 8, 1, 2, '#B0ACA4'); R(22, 7, 1, 1, '#4C3020');
-      /* Twin retro TV antenna ears */
-      R(7, 4, 1, 6, '#C8D2DC'); R(6, 3, 2, 2, CR[4]);
-      R(20, 4, 1, 6, '#C8D2DC'); R(20, 3, 2, 2, CR[4]);
-      /* Brass gooseneck studio mic */
-      R(13, 6, 2, 4, ST[2]); R(12, 4, 4, 3, GD[2]); R(13, 4, 2, 1, GD[4]);
-    },
-    anim: function (g, fx, fy, S, now) {
-      if (still()) return;
-      var tick = (now / 520) | 0;
-      var phase = tick % 6;
-      /* Glowing CRT scanline highlight */
-      g.fillStyle = (tick & 1) ? '#A6FCFF' : '#5CE0EC';
-      g.fillRect(fx - 5 * S, fy - 17 * S, 10 * S, S);
-      /* Animated Tenna podium CRT face: smiling eyes, periodic blink & cheeky wink! */
-      if (phase === 4) {
-        /* Crisp 1-beat blink */
-        g.fillStyle = '#1A1224';
-        g.fillRect(fx - 3 * S, fy - 15 * S, 2 * S, S);
-        g.fillRect(fx + 2 * S, fy - 15 * S, 2 * S, S);
-      } else if (phase === 2) {
-        /* Happy chevron grin & wink */
-        g.fillStyle = '#1A1224';
-        g.fillRect(fx - 3 * S, fy - 15 * S, 2 * S, S);
-        g.fillRect(fx + 2 * S, fy - 15 * S, S, S);
-        g.fillStyle = '#FFFCE8';
-        g.fillRect(fx - 4 * S, fy - 13 * S, 8 * S, S);
-      } else {
-        /* Bright attentive studio eyes */
-        g.fillStyle = '#1A1224';
-        g.fillRect(fx - 3 * S, fy - 15 * S, S, 2 * S);
-        g.fillRect(fx + 2 * S, fy - 15 * S, S, 2 * S);
+  /* the prize that turns: a star cup, seen at four widths */
+  var CUP = [
+    [[0, 3], [2, 5], [4, 13], [6, 11], [8, 7], [10, 9], [12, 3]],
+    [[0, 3], [2, 3], [4, 9], [6, 7], [8, 5], [10, 7], [12, 3]],
+    [[0, 1], [2, 1], [4, 3], [6, 3], [8, 3], [10, 3], [12, 1]],
+    [[0, 3], [2, 3], [4, 9], [6, 7], [8, 5], [10, 7], [12, 3]]
+  ];
+  PROP.podium = foot(44, 62, { r: 54, col: '#FFD890', glow: 0.24 }, function (R) {
+    under(R, 19);
+    turn(R, 0, -6, [[1, 18, 2], [5, 18], [2, 18, -2]], GLD, 3);
+    turn(R, 0, -11, [[1, 15, 2], [4, 15]], COB, 3);
+    turn(R, 0, -27, [[1, 11, 1], [15, 11]], COB, 3);
+    [-7, -2, 3].forEach(function (x) { R(x, -25, 1, 13, COB[1]); R(x + 1, -25, 1, 13, COB[5]); });
+    turn(R, 0, -31, [[1, 14, 2], [3, 14], [1, 13, -2]], GLD, 3);
+    R(-9, -21, 18, 9, PLM[0]); R(-8, -20, 16, 7, GLD[4]); R(-7, -19, 14, 5, WIN[1]); star7(R, -4, -20, GLD, 4);
+    [-15, -9, -3, 3, 9, 14].forEach(function (x) { R(x, -4, 2, 2, LAMP[0]); });
+    turn(R, 0, -36, [[1, 6, 2], [4, 6]], GLD, 2);
+  }, function (g, sx, sy, S, now) {
+    var P = live(g, sx, sy, S), f = still() ? 0 : Math.floor(now / 240) % 4, C = CUP[f], i;
+    for (i = 0; i < C.length; i++) {
+      var w = C[i][1], hw = w >> 1;
+      P(-hw - 1, -53 + C[i][0], w + 2, 2, GLD[0]);
+    }
+    for (i = 0; i < C.length; i++) { w = C[i][1]; hw = w >> 1; P(-hw, -53 + C[i][0], w, 2, GLD[4]); P(f === 3 ? 0 : -hw, -53 + C[i][0], Math.max(1, hw), 2, GLD[5]); if (w > 4) P(f === 3 ? -hw : hw, -53 + C[i][0], 1, 2, GLD[2]); }
+    P(-1, -40, 3, 4, GLD[3]); P(-1, -40, 1, 4, GLD[5]);
+    if (f === 0) P(-3, -49, 2, 2, CRM[6]);
+  });
+
+  PROP.plaque = foot(32, 42, function (e) { return { r: 34, col: ['#FF9AC0', '#8CE8E0', '#FFE08A', '#B89CFF', '#8CB4FF'][Math.floor((e.k || 0) / 2)], glow: 0.16 }; }, function (R, e) {
+    var k = e.k || 0, C = k === 8 ? COB : WING[k >> 1], s = RANK_LABELS[k];
+    under(R, 7);
+    turn(R, 0, -2, [[1, 7, 1], [2, 7]], GLD, 3); R(-1, -14, 3, 12, GLD[3]); R(-1, -14, 1, 12, GLD[5]); R(1, -14, 1, 12, GLD[1]);
+    R(-13, -33, 26, 20, PLM[0]); bev(R, -12, -32, 24, 18, GLD, 3); R(-10, -30, 20, 14, C[1]); R(-10, -30, 20, 1, C[0]); R(-10, -17, 20, 1, C[2]);
+    word(R, s, -Math.floor(wordW(s, 2) / 2), -28, CRM[6], 2);
+    /* a picture light on a swan neck */
+    R(-1, -37, 2, 5, GLD[2]); R(-7, -39, 14, 3, GLD[3]); R(-7, -39, 14, 1, GLD[5]); R(-6, -36, 12, 1, LAMP[0]);
+  });
+
+  PROP.rope = foot(26, 30, null, function (R, e) {
+    var k = e.k || 0, v = k >= 3, n = v ? k - 3 : k, i;
+    function post(x, y) { R(x - 4, y - 1, 9, 3, PLM[0]); turn(R, x, y - 3, [[1, 4, 1], [3, 4]], GLD, 3); turn(R, x, y - 19, [[4, 3, 1], [1, 2, -1], [11, 2]], GLD, 3); R(x - 2, y - 14, 4, 2, GLD[1]); }
+    function cord(x, y, w, h) { R(x, y - 1, w, h + 2, WIN[0]); R(x, y, w, h, MAG[3]); R(x, y, w, 1, MAG[5]); R(x, y + h - 1, w, 1, WIN[2]); }
+    if (v) {
+      R(-3, -16, 6, 19, WIN[0]); R(-2, -16, 4, 19, MAG[3]); R(-2, -16, 1, 19, MAG[5]); R(1, -16, 1, 19, WIN[2]);
+      if (n !== 1) post(0, n ? 0 : -6);
+    } else {
+      var sag = [0, 1, 2, 3, 4, 5, 5, 6];
+      for (i = 0; i < 8; i++) { var x = n === 0 ? -4 + i * 2 : n === 2 ? 2 - i * 2 : -8 + i * 2; cord(x, -14 + (n === 1 ? 6 : sag[i]), 2, 4); }
+      if (n === 0) { cord(-8, -14, 4, 4); post(-7, 0); } else if (n === 2) { cord(4, -14, 4, 4); post(6, 0); }
+    }
+  });
+
+  PROP.bin = foot(26, 32, null, function (R) {
+    under(R, 9);
+    turn(R, 0, -17, [[2, 9, 2], [1, 8, -1], [12, 8], [2, 7, -1]], STE, 3); R(-7, -11, 14, 2, MAG[3]); R(-7, -11, 14, 1, MAG[5]);
+    R(-7, -22, 6, 7, CRM[5]); R(-7, -22, 6, 1, CRM[6]); R(-6, -20, 4, 1, CRM[1]); R(-2, -25, 7, 9, CRM[4]); R(-2, -25, 7, 1, CRM[6]); R(0, -23, 3, 1, CRM[1]); R(3, -21, 5, 5, CRM[3]); R(3, -21, 5, 1, CRM[5]); R(1, -19, 2, 2, WIN[4]);
+  });
+
+  PROP.pen = foot(20, 34, { r: 22, col: '#FFD890', glow: 0.12 }, function (R) {
+    under(R, 6); turn(R, 0, -2, [[1, 6, 1], [2, 6]], STE, 3); R(-1, -14, 2, 12, STE[4]); R(-1, -14, 1, 12, STE[5]);
+    R(-7, -18, 14, 5, WOD[1]); R(-7, -19, 14, 4, WOD[4]); R(-7, -19, 14, 1, WOD[6]);
+    for (var i = 0; i < 9; i++) R(1 + (i >> 1), -20 - i, 1, 1, CRM[5]);
+    R(-4, -23, 2, 4, GLD[4]); R(-3, -25, 3, 3, MAG[4]); R(-2, -27, 3, 3, MAG[5]); R(-4, -20, 1, 2, PLM[0]);
+  });
+
+  PROP.couch = foot(56, 40, null, function (R, e) {
+    var C = e.k ? MAG : COB, x;
+    under(R, 26);
+    R(-26, -5, 5, 5, GLD[1]); R(21, -5, 5, 5, GLD[1]); R(-26, -5, 2, 5, GLD[4]); R(21, -5, 2, 5, GLD[4]);
+    R(-24, -30, 48, 26, C[0]);
+    R(-23, -29, 46, 16, C[3]); R(-21, -31, 42, 3, C[4]); R(-21, -31, 42, 1, C[5]);
+    if (e.k) { R(-25, -33, 7, 5, C[4]); R(-26, -35, 4, 3, C[5]); R(18, -33, 7, 5, C[3]); R(22, -35, 4, 3, C[5]); }     /* it has horns */
+    for (x = -14; x <= 14; x += 14) { R(x, -28, 1, 14, C[1]); R(x + 1, -28, 1, 14, C[4]); }
+    for (x = -21; x < 20; x += 14) star7(R, x + 3 - (x === 21 ? 2 : 0), -25, e.k ? MAG : GLD, 4);
+    R(-19, -15, 38, 8, C[4]); R(-19, -15, 38, 1, C[5]); R(-19, -8, 38, 5, C[2]); R(-19, -4, 38, 1, C[1]); R(-1, -15, 1, 8, C[2]); R(0, -14, 1, 6, C[5]);
+    [-26, 19].forEach(function (a) { R(a - 1, -20, 9, 18, C[0]); turn(R, a + 3, -20, [[1, 3, 1], [3, 4, 1], [13, 4]], C, 3); R(a + 1, -17, 4, 3, C[2]); });
+    R(8, -20, 9, 6, BUT[1]); R(8, -21, 9, 6, BUT[4]); R(8, -21, 9, 1, BUT[6]); R(11, -19, 3, 2, BUT[2]);
+  });
+
+  PROP.cloche = foot(34, 36, null, function (R) {
+    under(R, 14);
+    R(-14, -13, 28, 13, STE[1]); bev(R, -14, -14, 28, 12, STE, 3); R(-11, -10, 9, 6, STE[2]); R(2, -10, 9, 6, STE[2]); R(-11, -10, 9, 1, STE[1]); R(2, -10, 9, 1, STE[1]);
+    R(-16, -17, 32, 4, CRM[3]); R(-16, -17, 32, 1, CRM[6]); R(-16, -14, 32, 1, CRM[1]);
+    turn(R, 0, -28, [[1, 3, 1], [1, 6, 1], [2, 8], [6, 10]], STE, 4); R(-11, -18, 22, 2, STE[5]); R(-11, -17, 22, 1, STE[2]);
+    R(-1, -31, 3, 3, GLD[4]); R(-1, -31, 1, 3, GLD[6]); R(-6, -25, 2, 5, STE[6]);
+  });
+
+  PROP.counter = foot(38, 40, { r: 30, col: '#FFD8A0', glow: 0.14 }, function (R, e) {
+    var f = e.k ? 1 : -1;
+    under(R, 16);
+    R(-16, -15, 32, 15, STE[1]); bev(R, -16, -16, 32, 15, STE, 3); R(-13, -12, 26, 8, STE[2]); R(-13, -12, 26, 1, STE[1]); R(-13, -5, 26, 1, STE[4]);
+    star7(R, -3, -12, STE, 4); R(-10, -9, 4, 1, STE[4]); R(7, -9, 4, 1, STE[4]);
+    R(-18, -19, 36, 4, MAG[2]); R(-18, -19, 36, 1, MAG[5]); R(-18, -16, 36, 1, MAG[1]);
+    R(-6 * f - 5, -21, 10, 3, STE[4]); R(-6 * f - 5, -21, 10, 1, STE[6]); R(-6 * f - 1, -27, 2, 6, STE[5]); R(-6 * f - 1, -28, 6, 2, STE[5]); R(-6 * f + 3, -26, 2, 2, STE[4]);
+    var x = 9 * f;                                          /* a small shaded lamp */
+    turn(R, x, -22, [[3, 3]], GLD, 3); R(x, -26, 1, 4, GLD[3]); R(x - 3, -34, 7, 2, MAG[5]); R(x - 5, -32, 11, 5, PNK); R(x - 4, -31, 3, 3, '#FFB8D8'); R(x - 5, -27, 11, 1, LAMP[0]);
+  });
+
+  PROP.buzzer = foot(22, 34, { r: 30, col: '#FF5A78', glow: 0.18 }, function (R) {
+    under(R, 7); turn(R, 0, -4, [[1, 7, 1], [4, 7]], STE, 2); turn(R, 0, -17, [[13, 4]], STE, 3); R(-4, -10, 8, 3, BUT[4]); R(-3, -10, 2, 3, STE[0]); R(1, -10, 2, 3, STE[0]);
+    turn(R, 0, -21, [[1, 8, 2], [3, 8]], GLD, 3); R(-6, -28, 12, 7, '#A01838'); R(-5, -29, 10, 7, REDL); R(-3, -29, 4, 2, '#FFC4CC'); R(-6, -23, 12, 2, '#C82448');
+  }, function (g, sx, sy, S, now) { if (!still() && Math.floor(now / 900) % 3 === 0) live(g, sx, sy, S)(-3, -29, 6, 2, '#FFE4E4'); });
+
+  PROP.phone = foot(26, 32, { r: 20, col: '#FFB0A0', glow: 0.08 }, function (R) {
+    under(R, 8); R(-7, -12, 2, 12, WOD[3]); R(5, -12, 2, 12, WOD[2]); R(-2, -11, 2, 9, WOD[1]); R(-6, -5, 12, 1, WOD[4]); R(-9, -14, 18, 3, WOD[2]); R(-9, -15, 18, 3, WOD[4]); R(-9, -15, 18, 1, WOD[6]);
+    R(-8, -25, 16, 10, WIN[0]); turn(R, 0, -24, [[2, 5], [3, 6], [4, 7]], WIN, 4); R(-3, -22, 7, 6, CRM[4]); R(-1, -20, 3, 2, WIN[2]); R(-2, -22, 1, 1, WIN[1]); R(2, -22, 1, 1, WIN[1]); R(3, -19, 1, 1, WIN[1]); R(-3, -19, 1, 1, WIN[1]);
+    R(-4, -26, 2, 2, GLD[4]); R(3, -26, 2, 2, GLD[4]);
+    R(8, -13, 1, 11, WIN[3]); R(7, -3, 5, 2, WIN[3]); R(6, -4, 3, 4, WIN[4]); R(10, -4, 3, 4, WIN[4]); R(6, -4, 3, 1, WIN[6]);
+  });
+
+  PROP.camera = foot(40, 46, function () { return { r: 20, col: '#FF6A7C', glow: 0.1, a: 0.45 }; }, function (R, e) {
+    var f = e.k ? -1 : 1;
+    function M(x, y, w, h, c) { R(f > 0 ? x : -x - w, y, w, h, c); }
+    under(R, 13);
+    M(-13, -3, 26, 3, STE[2]); M(-13, -3, 26, 1, STE[4]); [-13, -2, 9].forEach(function (x) { M(x, -2, 5, 4, STE[0]); M(x + 1, -1, 2, 2, STE[4]); });
+    M(-2, -18, 5, 15, STE[3]); M(-2, -18, 1, 15, STE[5]); M(2, -18, 1, 15, STE[1]); M(-3, -10, 7, 2, STE[4]);
+    [6, 5, 4, 3].forEach(function (n, i) { M(-4 - i * 2, -5 - n, 2, 2, STE[3]); M(3 + i * 2, -5 - n, 2, 2, STE[2]); });
+    M(-13, -34, 25, 17, STE[0]); M(-12, -33, 18, 14, COB[2]); M(-12, -33, 18, 2, COB[4]); M(-12, -21, 18, 2, COB[1]); M(-9, -29, 9, 5, COB[1]); M(-9, -29, 9, 1, COB[0]); M(-8, -27, 4, 2, GLD[4]);
+    M(6, -32, 4, 12, STE[3]); M(6, -32, 4, 1, STE[5]); M(10, -33, 5, 14, STE[1]); M(10, -33, 5, 2, STE[4]); M(14, -30, 2, 8, TEA[4]); M(14, -30, 2, 3, TEA[6]);
+    M(-12, -42, 10, 9, STE[0]); M(-11, -41, 8, 7, STE[3]); M(-11, -41, 8, 1, STE[5]); M(1, -41, 8, 8, STE[0]); M(2, -40, 6, 6, STE[2]); M(4, -38, 2, 2, STE[4]);
+    M(-17, -25, 5, 2, STE[4]); M(-18, -25, 2, 5, STE[2]); M(4, -36, 4, 3, REDL);
+  }, function (g, sx, sy, S, now, e) { if (!still() && Math.floor(now / 700) % 2) live(g, sx, sy, S)(e.k ? -8 : 4, -36, 4, 3, '#6A1C34'); });
+
+  /* a floor can on a drum of cable: what lights the red carpet */
+  PROP.cable = foot(40, 24, function () { return { r: 40, col: '#FFC880', glow: 0.1, a: 0.6 }; }, function (R, e) {
+    var f = e.k ? -1 : 1;
+    function M(x, y, w, h, c) { R(f > 0 ? x : -x - w, y, w, h, c); }
+    M(-18, -3, 14, 1, STE[4]); M(-18, -2, 14, 2, STE[1]); M(-19, -8, 2, 7, STE[1]); M(-19, -8, 1, 7, STE[4]); M(-15, -1, 3, 2, BUT[4]);
+    under(R, 6);
+    M(-7, -13, 14, 13, PLM[0]); M(-6, -12, 3, 11, WOD[3]); M(-6, -12, 1, 11, WOD[4]); M(4, -12, 3, 11, WOD[2]); M(6, -12, 1, 11, WOD[1]);
+    for (var i = 0; i < 4; i++) { M(-3, -10 + i * 2, 7, 2, STE[0]); M(-3, -10 + i * 2, 7, 1, STE[2]); }
+    M(-4, -19, 10, 7, STE[0]); M(-3, -18, 7, 5, STE[3]); M(-3, -18, 7, 1, STE[5]); M(4, -19, 3, 7, LAMP[1]); M(4, -18, 2, 4, LAMP[0]);
+  });
+
+  PROP.giant_tv = foot(60, 66, function (e) { return { r: 44, col: '#B4CCFF', glow: 0.16 }; }, function (R, e) {
+    var k = e.k || 0, i;
+    under(R, 26);
+    R(-26, -9, 52, 9, PLM[0]); bev(R, -25, -9, 50, 8, STE, 2); R(-21, -6, 22, 2, STE[0]); R(-20, -6, 20, 1, STE[4]); R(6, -6, 3, 3, GLD[4]); R(12, -6, 9, 3, STE[0]); R(13, -5, 3, 1, CYL); R(17, -5, 3, 1, CYL);
+    R(-29, -57, 58, 48, COB[0]); bev(R, -28, -56, 56, 46, COB, 3); R(-26, -54, 52, 2, COB[4]); R(-26, -13, 52, 2, COB[1]);
+    if (k !== 1) {       /* its back: the tube's hump, vents, a tangle of leads */
+      R(-24, -52, 48, 34, COB[2]); R(-24, -52, 48, 1, COB[1]);
+      R(-18, -51, 36, 31, COB[0]); turn(R, 0, -50, [[2, 11, 1], [3, 14], [19, 16], [4, 14, -1]], COB, 3); R(-8, -33, 16, 11, COB[1]); turn(R, 0, -32, [[2, 5, 1], [7, 6]], STE, 2); R(-1, -29, 3, 3, GLD[4]);
+      for (i = 0; i < 7; i++) if (i !== 3) { R(-11 + i * 3, -45, 2, 9, COB[0]); R(-11 + i * 3 + 2, -45, 1, 9, COB[4]); }
+      R(-22, -49, 3, 3, STE[4]); R(19, -49, 3, 3, STE[4]); R(-22, -24, 3, 3, STE[3]); R(19, -24, 3, 3, STE[3]);
+      R(-24, -18, 8, 4, STE[1]); R(-22, -17, 2, 2, GLD[4]); R(-19, -17, 2, 2, REDL); R(14, -19, 9, 5, CRM[4]); R(15, -17, 6, 1, WIN[3]); R(15, -15, 4, 1, CRM[1]);
+      R(-10, -18, 2, 9, STE[0]); R(-5, -18, 2, 7, WIN[2]); R(-5, -12, 8, 2, WIN[2]); R(1, -12, 2, 4, WIN[2]);
+    } else {             /* the one that faces you */
+      R(-23, -51, 37, 35, STE[0]); R(-21, -49, 33, 31, '#0C1024'); R(-19, -50, 29, 33, '#0C1024'); R(-17, -46, 11, 2, COB[3]); R(-17, -44, 2, 7, COB[3]); R(-13, -42, 4, 2, COB[2]);
+      R(17, -50, 7, 7, STE[1]); R(18, -49, 5, 5, STE[4]); R(20, -49, 1, 3, STE[0]); R(17, -40, 7, 7, STE[1]); R(18, -39, 5, 5, STE[4]); R(18, -37, 3, 1, STE[0]);
+      for (i = 0; i < 5; i++) { R(17, -30 + i * 3, 7, 1, COB[0]); R(17, -29 + i * 3, 7, 1, COB[4]); }
+    }
+    R(-28, -57, 56, 1, COB[5]); R(-12, -60, 24, 3, COB[1]); R(-11, -60, 22, 1, COB[4]);
+    if (k) { R(-3, -62, 7, 2, GLD[4]); }
+  }, function (g, sx, sy, S, now, e) {
+    var P = live(g, sx, sy, S), t = still() ? 0 : Math.floor(now / 460);
+    if (e.k === 1) {     /* pitch black, and yet: two eyes, sometimes */
+      if (t % 11 > 2) { P(-12, -36, 4, t % 11 === 6 ? 1 : 4, CYL); P(-2, -36, 4, t % 11 === 6 ? 1 : 4, CYL); }
+    } else P(-22, -17, 2, 2, t & 1 ? LAMP[0] : GLD[2]);
+  });
+
+  PROP.tennacutout = foot(24, 46, null, function (R) {
+    under(R, 8); R(4, -14, 2, 14, WOD[3]); R(6, -8, 2, 8, WOD[2]);
+    /* one flat blue silhouette with a white edge: a lapel, a big collar, two aerials */
+    var row = [[-40, 6, 1], [-38, 5, 1], [-36, 4, 1]];
+    row.forEach(function (r) { R(-r[1] - 1, r[0], 2, 2, COB[5]); R(r[1] - 1, r[0], 2, 2, COB[5]); });
+    R(-8, -35, 16, 13, CRM[5]); R(-7, -34, 14, 11, COB[2]); R(-7, -34, 14, 1, COB[3]); R(-4, -28, 9, 3, CRM[6]); R(-3, -27, 9, 1, COB[1]); R(-3, -25, 7, 1, CRM[4]);
+    R(-9, -22, 18, 20, CRM[5]); R(-8, -21, 16, 19, COB[2]); R(-8, -21, 2, 19, COB[3]); R(-3, -21, 6, 6, CRM[5]); R(-1, -21, 2, 9, WIN[4]); R(-5, -21, 2, 8, COB[1]); R(3, -21, 2, 8, COB[1]); R(-1, -2, 2, 2, CRM[5]); R(-1, -7, 2, 5, COB[0]);
+  });
+
+  PROP.baffle = foot(34, 44, null, function (R) {
+    under(R, 14); R(-13, -4, 4, 4, STE[2]); R(9, -4, 4, 4, STE[2]); R(-13, -4, 4, 1, STE[4]); R(9, -4, 4, 1, STE[4]);
+    R(-15, -39, 30, 36, WIN[0]); bev(R, -14, -38, 28, 34, WOD, 3);
+    area(R, -11, -35, 22, 28, function (a, b) { var u = a % 7, v = b % 7; return u === 6 || v === 6 ? WIN[1] : u + v < 4 ? WIN[5] : u + v > 8 ? WIN[2] : WIN[4]; });
+    R(-14, -38, 28, 1, WOD[5]);
+  });
+
+  PROP.pianobench = foot(30, 20, null, function (R) {
+    under(R, 11); R(-11, -8, 2, 8, WOD[2]); R(9, -8, 2, 8, WOD[2]); R(-11, -8, 1, 8, WOD[5]); R(-12, -10, 24, 3, WOD[1]);
+    R(-12, -14, 24, 5, WIN[3]); R(-12, -14, 24, 1, WIN[6]); R(-12, -10, 24, 1, WIN[1]); [-7, 0, 6].forEach(function (x) { R(x, -12, 2, 1, WIN[1]); });
+  });
+
+  PROP.bookstack = foot(24, 34, null, function (R, e) {
+    under(R, 9); var n = 5 + (e.k || 0), y = -1;
+    for (var i = 0; i < n; i++) { var o = [0, 1, -1, 2, 0, -2, 1][i], w = 15 - (i & 1); y -= 4; R(-8 + o, y, w + 1, 5, VIO[0]); R(-8 + o, y, w, 4, VIO[3]); R(-8 + o, y, w, 1, VIO[5]); R(-8 + o + 3, y + 1, 2, 2, GLD[4]); R(-8 + o + w - 5, y + 1, 5, 2, CRM[4]); }
+  });
+
+  PROP.micstand = foot(20, 44, null, function (R, e) {
+    under(R, 6); turn(R, 0, -2, [[1, 6, 2], [2, 6]], STE, 3); R(-1, -30, 2, 28, STE[4]); R(-1, -30, 1, 28, STE[6]); R(-2, -18, 4, 2, GLD[4]);
+    R(-4, -40, 8, 10, STE[0]); turn(R, 0, -39, [[1, 2, 1], [5, 3], [3, 2, -1]], STE, 4); R(-3, -36, 6, 1, STE[2]); R(-2, -31, 4, 2, GLD[3]);
+    if (e.k) { R(1, -24, 5, 8, WIN[4]); R(1, -24, 5, 1, WIN[6]); R(2, -16, 1, 5, WIN[3]); }       /* a scarf somebody left */
+  });
+
+  PROP.cuecard = foot(32, 40, null, function (R, e) {
+    under(R, 9); R(-9, -14, 2, 14, WOD[3]); R(7, -14, 2, 14, WOD[3]); R(-9, -14, 1, 14, WOD[5]); R(-1, -34, 2, 33, WOD[2]);
+    R(-13, -33, 26, 20, PLM[0]); R(-12, -32, 24, 17, CRM[5]); R(-12, -32, 24, 1, CRM[6]); R(11, -31, 1, 16, CRM[3]); R(-12, -16, 24, 1, CRM[3]); R(-13, -15, 26, 2, WOD[4]);
+    if (e.k) { word(R, 'SMILE', -9, -29, WIN[2], 1); R(-9, -22, 18, 1, MAG[4]); R(-8, -20, 17, 1, MAG[4]); R(-9, -18, 16, 1, MAG[4]); }
+    else { word(R, 'APPL', -7, -30, PLM[1], 1); word(R, 'AUSE', -7, -23, PLM[1], 1); }
+  });
+
+  PROP.fern = foot(44, 50, null, function (R) {
+    under(R, 9); turn(R, 0, -14, [[1, 9, 2], [3, 9], [6, 7], [4, 6, -1]], GLD, 3); R(-5, -9, 10, 1, GLD[1]); R(-7, -15, 14, 2, WOD[1]);
+    R(-1, -26, 3, 12, WOD[3]); R(-1, -26, 1, 12, WOD[5]); R(-1, -22, 3, 1, WOD[1]); R(-1, -18, 3, 1, WOD[1]);
+    /* seven fronds, each an arc that hangs: spine, then the leaflets under it */
+    [[-1, 17, 12], [1, 17, 12], [-1, 19, 3], [1, 18, 2], [-1, 11, 17], [1, 11, 18], [1, 3, 20]].forEach(function (f, n) {
+      var C = n < 2 ? 1 : n < 4 ? 2 : 3;
+      for (var i = 0; i <= f[1]; i++) {
+        var t = i / f[1], y = Math.round(-27 - f[2] * Math.sin(t * 2.2) + t * t * 11), x = f[0] * i, l = i < 2 ? 1 : Math.round(5 * Math.sin(Math.min(1, t * 1.1) * 2.6)) + 1;
+        R(x, y, 1, l, i % 3 === 2 ? TEA[0] : TEA[C]); R(x, y, 1, 1, TEA[C + 2]);
       }
-      /* Alternating red rabbit-ear antenna tip glints */
-      g.fillStyle = '#FFF2C4';
-      g.fillRect(fx + ((tick & 1) ? -8 : 6) * S, fy - 30 * S, S, S);
-    }
-  };
+    });
+  });
 
-  PROP.plaque = {
-    w: 22, h: 26, ax: 11, ay: 24,
-    light: { r: 28, col: '#6CE0EC', glow: 0.14 },
-    paint: function (R, e) {
-      var idx = (e && typeof e.k === 'number') ? e.k : 0;
-      var lbl = RANK_LABELS[idx] || 'Z';
-      blob(R, 11, 23, 6, 2, '#08050C');
-      /* Stanchion stand progresses from steel -> chrome -> brass -> cobalt */
-      var postC = idx === 8 ? CB[3] : idx >= 6 ? '#7E6028' : idx >= 3 ? '#7A96B0' : ST[2];
-      var postH = idx === 8 ? CB[4] : idx >= 6 ? '#B89448' : idx >= 3 ? '#B4D0E8' : ST[4];
-      R(8, 21, 6, 3, ST[1]); R(9, 21, 4, 1, postH);
-      R(10, 13, 2, 9, postC); R(10, 13, 1, 8, postH);
-      /* Rank-tier visual progression on the mini-CRT rank display head */
-      var fBody = idx === 8 ? CB[3] : idx >= 6 ? '#6E5222' : idx >= 3 ? '#5A7894' : '#323A48';
-      var fHi   = idx === 8 ? CB[4] : idx >= 6 ? '#A88642' : idx >= 3 ? '#A8CBE4' : '#6A768A';
-      R(1, 4, 20, 11, '#120C1A');
-      R(2, 5, 18, 9, fBody);
-      R(2, 5, 18, 1, fHi);
-      R(3, 6, 16, 7, idx === 8 ? '#0A1424' : '#0E1620');
-      if (idx >= 3 && idx <= 5) {
-        /* B-..A-: polished studio chrome + twin pastel star pips */
-        R(2, 4, 2, 2, '#9CF0D8'); R(18, 4, 2, 2, '#F8B4E0');
-      } else if (idx === 6 || idx === 7) {
-        /* A..S: tarnished antique brass with verdigris fleck & cracked upper-right corner */
-        R(18, 5, 2, 2, '#120C1A'); R(17, 6, 1, 1, '#3A2810');
-        R(3, 13, 3, 1, '#4C7A68');
-      } else if (idx === 8) {
-        /* T: glowing cobalt-and-phosphor VIP monitor topped with a 5x3 golden pixel crown! */
-        R(8, 1, 1, 3, GD[3]); R(10, 0, 2, 4, GD[4]); R(13, 1, 1, 3, GD[3]);
-        R(8, 2, 6, 2, GD[3]); R(9, 2, 4, 1, GD[4]); R(11, 1, 1, 1, '#FFFFFF');
-      }
-      glyphWord(R, lbl, 7, 7, idx === 8 ? '#88F89C' : idx >= 6 ? '#DFC27C' : idx >= 3 ? '#F4F8FF' : '#F2B852', 1);
-      /* 5x5 prize icon beside the rank letter at x=13..17, y=7..11 (item #29!) */
-      if (idx === 0) {
-        /* Z: certificate */
-        R(13, 7, 5, 4, '#EFE6CE'); R(14, 8, 3, 1, '#8C7A68'); R(16, 10, 1, 1, CR[3]);
-      } else if (idx === 1) {
-        /* C-: chair */
-        R(14, 7, 3, 3, CT[3]); R(14, 10, 1, 2, '#8A6448'); R(16, 10, 1, 2, '#8A6448');
-      } else if (idx === 2) {
-        /* C: one-button vending box */
-        R(13, 7, 5, 5, CR[2]); R(15, 9, 1, 1, '#FFE478');
-      } else if (idx === 3) {
-        /* B-: dry fish tank */
-        R(13, 7, 5, 4, '#4C8EA0'); R(14, 8, 3, 2, '#121822'); R(15, 8, 2, 1, '#F08832');
-      } else if (idx === 4) {
-        /* B: poster of a much better room */
-        R(13, 7, 5, 5, GD[3]); R(14, 8, 3, 3, '#285C6E'); R(15, 8, 1, 1, '#FFFCE0');
-      } else if (idx === 5) {
-        /* A-: 3 piano keys */
-        R(13, 8, 5, 3, '#1C1428'); R(13, 8, 1, 3, '#FFFFFF'); R(15, 8, 1, 3, '#FFFFFF'); R(17, 8, 1, 3, '#FFFFFF');
-      } else if (idx === 6) {
-        /* A: THE BOOK */
-        R(14, 7, 3, 5, CR[2]); R(14, 8, 3, 1, GD[4]); R(14, 10, 3, 1, GD[3]);
-      } else if (idx === 7) {
-        /* S: tiny door */
-        R(14, 7, 3, 5, '#8A5638'); R(16, 9, 1, 1, '#FFF29C');
-      } else {
-        /* T: blank empty frame */
-        R(13, 7, 5, 5, '#122218');
-      }
-      /* Tier indicator LED */
-      R(17, 13, 2, 1, idx === 8 ? '#6CF084' : idx >= 6 ? '#8C6C34' : idx >= 3 ? '#88E8FF' : '#E8A838');
-    }
-  };
-
-  PROP.rope = {
-    w: 16, h: 18, ax: 8, ay: 15,
-    paint: function (R, e) {
-      var k = (e && e.k) || 0;
-      var vert = k >= 3;
-      var vk = vert ? k - 3 : k;
-      if (vert) {
-        /* Vertical stanchion rope barrier across Stage 8 east gateway */
-        R(6, 0, 4, 18, '#08050C');
-        R(7, 0, 2, 18, CR[2]); R(7, 0, 1, 18, CR[4]);
-        if (vk === 0 || vk === 2) {
-          var py = vk === 0 ? 2 : 12;
-          blob(R, 8, py + 4, 4, 2, '#08050C');
-          R(6, py, 4, 5, GD[1]); R(7, py, 2, 4, GD[3]); R(7, py - 1, 2, 2, GD[4]);
-        }
-      } else {
-        /* Horizontal plush velvet stanchion barrier across N/S stage doorways */
-        R(0, 7, 16, 4, '#0A050C');
-        R(0, 8, 16, 2, CR[2]);
-        R(0, 8, 16, 1, CR[4]);
-        /* Gentle 1px central sag */
-        if (vk === 1) {
-          R(3, 9, 10, 2, CR[2]); R(5, 10, 6, 1, CR[1]);
-        }
-        /* Gold brass stanchion posts on outer ends (k=0 left, k=2 right) */
-        if (vk === 0) {
-          blob(R, 3, 15, 3, 1, '#08050C');
-          R(1, 13, 4, 2, GD[1]); R(2, 4, 2, 10, GD[2]); R(2, 4, 1, 9, GD[4]);
-          R(1, 2, 4, 3, GD[3]); R(2, 2, 2, 1, GD[4]);
-        } else if (vk === 2) {
-          blob(R, 13, 15, 3, 1, '#08050C');
-          R(11, 13, 4, 2, GD[1]); R(12, 4, 2, 10, GD[2]); R(12, 4, 1, 9, GD[4]);
-          R(11, 2, 4, 3, GD[3]); R(12, 2, 2, 1, GD[4]);
-        }
-      }
-    },
-    anim: function (g, fx, fy, S, now, e) {
-      if (still()) return;
-      var k = (e && e.k) || 0;
-      if (k >= 3) return;
-      var sway = (((now / 700) | 0) + k) & 1;
-      g.fillStyle = CR[4];
-      g.fillRect(fx - 3 * S, fy - (7 - sway) * S, 6 * S, S);
-    }
-  };
-
-  PROP.bin = {
-    w: 16, h: 20, ax: 8, ay: 18,
-    paint: function (R) {
-      blob(R, 8, 17, 6, 2, '#08050C');
-      /* Charcoal studio metal waste bin */
-      R(3, 7, 10, 11, ST[0]); R(4, 7, 8, 10, ST[2]); R(4, 7, 2, 10, ST[3]);
-      R(2, 6, 12, 2, ST[3]); R(3, 6, 10, 1, ST[4]);
-      /* Overflowing crumpled participation certificates */
-      R(4, 3, 4, 4, '#DDD4BE'); R(5, 2, 3, 2, '#F4EEDB');
-      R(8, 4, 4, 3, '#CFC4AC'); R(9, 3, 3, 2, '#EAE2CE');
-      R(6, 5, 2, 1, CR[3]);   /* tiny red seal */
-    }
-  };
-
-  PROP.pen = {
-    w: 14, h: 18, ax: 7, ay: 16,
-    light: { r: 24, col: '#F6DF86', glow: 0.14 },
-    paint: function (R) {
-      blob(R, 7, 15, 4, 1, '#08050C');
-      /* Tiny counter stand + gold-and-crimson pen on a string vanishing east */
-      R(4, 12, 6, 4, ST[1]); R(5, 12, 4, 2, ST[3]);
-      /* Taut beaded chain running right into the wall */
-      R(9, 11, 2, 1, '#B8C2D0'); R(11, 10, 2, 1, '#8C98A8'); R(13, 9, 1, 1, '#B8C2D0');
-      /* Upright angled pen */
-      R(6, 5, 2, 7, CR[2]); R(6, 5, 1, 6, CR[4]);
-      R(6, 3, 2, 2, GD[3]); R(7, 2, 1, 1, GD[4]);
-    }
-  };
-
-  PROP.couch = {
-    w: 40, h: 30, ax: 20, ay: 26,
-    paint: function (R, e) {
-      var k = (e && e.k) || 0;
-      if (k === 0) {
-        /* Ref #3 Iconic L-Shaped Plush Pastel-Mint Star Sectional + TV Remote on Left Armrest */
-        blob(R, 18, 23, 16, 3, '#08050C');
-        blob(R, 31, 27, 7, 3, '#08050C');
-        /* Main horizontal sofa backrest & seat */
-        R(2, 4, 34, 18, '#26504A');
-        R(3, 5, 32, 16, '#5EA08A');
-        R(4, 5, 30, 8, '#76B89A');
-        R(4, 5, 30, 2, '#ACE2BC');
-        /* Bold pale-mint/butter star-embroidered backrest cushions */
-        for (var sx = 7; sx <= 25; sx += 9) {
-          R(sx, 8, 5, 1, '#DFF6BA'); R(sx + 2, 6, 1, 5, '#DFF6BA');
-          R(sx + 1, 7, 3, 3, '#C2ECAA'); R(sx + 2, 8, 1, 1, '#FFFFFF');
-        }
-        /* Rolled teal piping & seat cushions */
-        R(5, 13, 28, 7, '#82C8A2');
-        R(5, 13, 28, 1, '#BAF0C8');
-        R(15, 13, 1, 7, '#427A6A'); R(25, 13, 1, 7, '#427A6A');
-        /* L-shaped forward-jutting plush corner chaise return on the right! */
-        R(25, 14, 13, 14, '#26504A');
-        R(26, 15, 11, 12, '#78BE9C');
-        R(26, 15, 10, 2, '#B6EBC6');
-        R(27, 19, 9, 6, '#88CEA8');
-        R(34, 14, 3, 13, '#447A6C'); R(35, 15, 1, 11, '#6CAE96');
-        /* Left rolled armrest with tiny abandoned TV remote */
-        R(1, 9, 5, 12, '#3C7062'); R(2, 9, 3, 10, '#6EB096');
-        R(2, 10, 3, 5, '#181A22'); R(3, 11, 1, 1, '#FF4858'); R(3, 13, 1, 1, '#66E89A'); /* tiny remote! */
-        /* Feet */
-        R(4, 21, 3, 2, '#1E3A38'); R(27, 27, 3, 2, '#1E3A38'); R(34, 27, 3, 2, '#1E3A38');
-      } else {
-        /* Plush Horned Purple-Plum Backstage Studio Couch (Ref #1!) */
-        blob(R, 20, 25, 15, 3, '#08050C');
-        R(7, 4, 3, 6, CT[3]); R(6, 5, 2, 3, CT[4]);
-        R(18, 5, 4, 5, CT[3]); R(19, 4, 2, 2, CT[4]);
-        R(30, 4, 3, 6, CT[3]); R(32, 5, 2, 3, CT[4]);
-        R(5, 9, 30, 16, CT[0]);
-        R(6, 10, 28, 14, CT[2]);
-        R(7, 10, 12, 7, CT[3]); R(21, 10, 12, 7, CT[3]);
-        R(8, 10, 10, 2, CT[4]); R(22, 10, 10, 2, CT[4]);
-        R(3, 17, 5, 6, CT[3]); R(4, 17, 3, 2, CT[4]);
-        R(32, 17, 5, 6, CT[2]); R(33, 17, 3, 2, CT[3]);
-        R(7, 18, 26, 5, CT[3]); R(19, 17, 2, 6, CT[1]);
-        for (var st = 9; st <= 29; st += 4) R(st, 21, 2, 1, CT[0]);
-        R(6, 24, 5, 2, CT[2]); R(29, 24, 5, 2, CT[2]);
-      }
-    },
-    anim: function (g, fx, fy, S, now, e) {
-      if (still() || (e && e.k)) return;
-      /* Tiny cozy sparkles twinkling on the Green Room star sectional cushions */
-      var sp = ((now / 640) | 0) % 3;
-      var sx = COUCH_STARS[sp];
-      g.fillStyle = '#F4FFE8';
-      g.fillRect(fx + sx * S, fy - 18 * S, 2 * S, S);
-      g.fillRect(fx + sx * S, fy - 19 * S, S, 3 * S);
-    }
-  };
-
-  PROP.cloche = {
-    w: 28, h: 26, ax: 14, ay: 23,
-    paint: function (R) {
-      blob(R, 14, 22, 12, 3, '#08050C');
-      /* Green Room chilled chrome serving counter (Ref #5!) */
-      R(2, 11, 24, 12, '#34484C');
-      R(3, 12, 22, 10, '#628286');
-      R(3, 12, 22, 2, '#92B2B4');
-      R(13, 17, 2, 4, '#A4C8C6'); R(12, 18, 4, 2, '#A4C8C6');
-      /* Gleaming silver serving platter & domed cloche (Ref #5!) */
-      R(5, 11, 18, 4, '#6A848A');
-      R(6, 11, 16, 2, '#B6CCD0');
-      R(7, 6, 14, 6, '#7E98A0');
-      R(8, 4, 12, 7, '#A8C0C4');
-      R(9, 4, 5, 5, '#D8E8EA');
-      R(10, 5, 2, 3, '#FFFFFF');
-      /* Top cloche loop handle */
-      R(12, 2, 4, 2, '#8CA4AA'); R(13, 2, 2, 1, '#E6F2F4');
-    },
-    anim: function (g, fx, fy, S, now) {
-      if (still()) return;
-      /* Delicate fragrant steam wisps curling up from beneath the silver cloche */
-      for (var si = 0; si < 3; si++) {
-        var u = ((now / 1500 + si / 3) % 1);
-        var sy = fy - (14 + Math.round(u * 12)) * S;
-        var sx = fx + (-4 + si * 4 + Math.round(Math.sin(u * 6 + si) * 2)) * S;
-        g.globalAlpha = 0.45 * (1 - u);
-        g.fillStyle = '#EEFAF6';
-        g.fillRect(sx, sy, (u > 0.5 ? 2 : 1) * S, 2 * S);
-      }
-      /* Traveling chrome highlight glint on the silver dome */
-      g.globalAlpha = 0.85;
-      if ((((now / 800) | 0) % 4) === 0) {
-        g.fillStyle = '#FFFFFF';
-        g.fillRect(fx - 2 * S, fy - 18 * S, 2 * S, 2 * S);
-      }
-      g.globalAlpha = 1;
-    }
-  };
-
-  PROP.counter = {
-    w: 26, h: 24, ax: 13, ay: 21,
-    paint: function (R) {
-      blob(R, 13, 20, 11, 3, '#08050C');
-      /* Green Room star-embossed chrome dressing sink counter (Ref #5!) */
-      R(2, 8, 22, 13, '#304448');
-      R(3, 9, 20, 11, '#5D7E84');
-      R(3, 9, 20, 2, '#94B4B8');
-      /* Recessed basin lip */
-      R(6, 11, 14, 3, '#446066'); R(7, 11, 12, 1, '#84A6AC');
-      /* Embossed silver star on cabinet front (Ref #5!) */
-      R(12, 15, 2, 4, '#B0D0CE'); R(11, 16, 4, 2, '#B0D0CE');
-      /* Curved retro twin faucets on top */
-      R(11, 5, 4, 4, '#7E9EA4'); R(12, 5, 2, 2, '#C8DCE0');
-      R(8, 4, 3, 2, '#96B6BC'); R(15, 4, 3, 2, '#96B6BC');
-      R(7, 5, 1, 2, '#C8DCE0'); R(18, 5, 1, 2, '#C8DCE0');
-    },
-    anim: function (g, fx, fy, S, now, e) {
-      if (still()) return;
-      /* "the tap only pours static": monochrome TV-snow sparks dripping out of faucets into basin (<= 2 Hz) */
-      var k = (e && e.k) || 0;
-      var st = ((now / 520) | 0) + k * 3;
-      var step = st % 5;
-      var side = (st % 10) < 5 ? -6 : 5;
-      if (step < 3) {
-        g.fillStyle = (step === 1) ? '#FFFFFF' : (step === 0) ? '#788494' : '#141820';
-        g.fillRect(fx + side * S, fy - (14 - step * 2) * S, S, 2 * S);
-      } else if (step === 3) {
-        /* tiny static snow pop in basin */
-        g.fillStyle = '#FFFFFF';
-        g.fillRect(fx + (side - 1) * S, fy - 9 * S, S, S);
-        g.fillStyle = '#141820';
-        g.fillRect(fx + (side + 1) * S, fy - 9 * S, S, S);
-      }
-    }
-  };
-
-  PROP.buzzer = {
-    w: 16, h: 20, ax: 8, ay: 18,
-    light: { r: 30, col: '#F04848', glow: 0.16 },
-    paint: function (R) {
-      blob(R, 8, 17, 5, 2, '#08050C');
-      /* Red studio wall buzzer/slot box on short stanchion (Ref #6!) */
-      R(6, 12, 4, 6, ST[1]); R(7, 12, 2, 5, ST[3]);
-      R(2, 2, 12, 11, '#220810');
-      R(3, 3, 10, 9, CR[2]);
-      R(3, 3, 10, 2, CR[4]);
-      /* Dark center buzzer slot + bright amber jewel above (Ref #6!) */
-      R(5, 6, 6, 4, '#14050C');
-      R(7, 4, 2, 2, '#FFE078');
-    },
-    anim: function (g, fx, fy, S, now, e) {
-      if (still()) return;
-      var on = (((now / 650) | 0) + ((e && e.x) || 0)) & 1;
-      g.fillStyle = on ? '#FFF8B8' : '#C86A28';
-      g.fillRect(fx - S, fy - 14 * S, 2 * S, 2 * S);
-    }
-  };
-
-  PROP.phone = {
-    w: 20, h: 26, ax: 10, ay: 23,
-    paint: function (R) {
-      blob(R, 10, 22, 7, 3, '#08050C');
-      /* Dark round wooden stool (Ref #7!) */
-      R(5, 13, 10, 3, '#1C1B1E'); R(6, 13, 8, 2, '#343238');
-      R(6, 16, 2, 6, '#141316'); R(12, 16, 2, 6, '#141316');
-      R(9, 16, 2, 5, '#26252B'); R(6, 19, 8, 1, '#26252B');
-      /* Vintage black rotary telephone on the stool */
-      R(6, 8, 8, 5, '#0C0C10'); R(7, 8, 6, 4, '#22222A');
-      /* Pale rotary dial ring */
-      R(8, 9, 4, 3, '#889098'); R(9, 10, 2, 1, '#141418');
-      /* Cradle prongs (empty — handset is on the floor!) */
-      R(7, 6, 1, 2, '#4A4C54'); R(12, 6, 1, 2, '#4A4C54');
-      /* Curly cord trailing down to the handset resting on the sage tiles (Ref #7!) */
-      R(14, 11, 1, 3, '#1C1E22'); R(15, 14, 1, 4, '#1C1E22'); R(14, 18, 2, 3, '#1C1E22');
-      R(13, 15, 1, 2, '#0A0B0D'); R(15, 19, 1, 2, '#0A0B0D'); /* coiled cord grime shadow */
-      R(11, 21, 7, 3, '#0E0E12'); R(12, 21, 5, 2, '#2A2C34');
-      R(13, 22, 3, 1, '#4A4E5A');
-    },
-    anim: function (g, fx, fy, S, now, e) {
-      if (still()) return;
-      /* Occasional eerie faint static hum tick from the off-hook earpiece */
-      var p = (((now / 900) | 0) + ((e && e.x) || 0)) % 5;
-      if (p === 0) {
-        g.globalAlpha = 0.5; g.fillStyle = '#98C4B4';
-        g.fillRect(fx + 2 * S, fy - 3 * S, 2 * S, S);
-        g.globalAlpha = 1;
-      }
-    }
-  };
-
-  PROP.camera = {
-    w: 22, h: 26, ax: 11, ay: 23,
-    paint: function (R, e) {
-      var flip = !!(e && e.k);
-      blob(R, 11, 22, 8, 2, '#08050C');
-      /* Studio wheeled tripod legs */
-      R(9, 13, 4, 5, ST[1]);
-      R(5, 18, 2, 4, ST[2]); R(10, 17, 2, 5, ST[2]); R(15, 18, 2, 4, ST[2]);
-      /* Camera housing + twin film reels */
-      R(5, 6, 12, 8, ST[0]); R(6, 7, 10, 6, ST[2]); R(6, 7, 10, 1, ST[4]);
-      R(6, 2, 4, 4, ST[1]); R(7, 3, 2, 2, ST[3]);
-      R(12, 2, 4, 4, ST[1]); R(13, 3, 2, 2, ST[3]);
-      /* Matte box lens pointing right (k=0) or left (k=1) */
-      if (flip) {
-        R(2, 7, 3, 6, ST[1]); R(1, 8, 2, 4, '#5CD4E4');
-      } else {
-        R(17, 7, 3, 6, ST[1]); R(19, 8, 2, 4, '#5CD4E4');
-      }
-      /* Red ON-AIR tally housing */
-      R(10, 5, 2, 2, CR[2]);
-    },
-    anim: function (g, fx, fy, S, now, e) {
-      if (still()) return;
-      var on = (((now / 500) | 0) + ((e && e.k) || 0)) & 1;
-      g.fillStyle = on ? '#FF4858' : '#4A1018';
-      g.fillRect(fx - S, fy - 18 * S, 2 * S, 2 * S);
-    }
-  };
-
-  PROP.cable = {
-    w: 26, h: 14, ax: 13, ay: 10,
-    paint: function (R, e) {
-      var k = (e && e.k) || 0;
-      /* Sinuous coiled multi-strand broadcast cable snakes crossing diagonally */
-      for (var ci = 0; ci < 22; ci++) {
-        var cy = 6 + Math.round(Math.sin((ci + k * 5) * 0.34) * 2.5);
-        R(2 + ci, cy + 1, 2, 2, '#0A0910');
-        R(2 + ci, cy, 2, 2, '#222636');
-        if ((ci & 3) === 0) R(2 + ci, cy, 1, 1, '#3D445E');
-      }
-      for (var cj = 2; cj < 20; cj++) {
-        var cy2 = 8 + Math.round(Math.cos((cj + k * 3) * 0.38) * 2);
-        R(2 + cj, cy2 + 1, 2, 1, '#08070E');
-        R(2 + cj, cy2, 2, 1, '#2D3248');
-      }
-      /* Bright crossed gaffer-tape X strips pinning cables to stage floor */
-      var tc = k ? '#44B8C4' : '#E0B83C';
-      var th = k ? '#90F2FA' : '#FFF098';
-      R(9, 4, 2, 2, tc); R(11, 6, 2, 2, th); R(13, 8, 2, 2, tc);
-      R(13, 4, 2, 2, tc); R(9, 8, 2, 2, tc);
-      R(18, 5, 2, 4, k ? '#E0B83C' : '#44B8C4');
-    }
-  };
-
-  PROP.giant_tv = {
-    w: 56, h: 62, ax: 26, ay: 58,
-    light: { r: 68, col: '#5474F4', glow: 0.2 },
-    paint: function (R, e, g?) {
-      var k = (e && e.k) || 0;
-      blob(R, 26, 58, 23, 4, '#04050C');
-      /* Chunky dark cobalt-blue VCR deck tucked underneath the CRT (Ref #4!) */
-      R(10, 48, 32, 11, CB[0]);
-      R(11, 49, 30, 9, CB[2]);
-      R(11, 49, 30, 2, CB[4]);
-      if (k === 2) {
-        /* k=2: missing VCR slot cover + gaping cavity + exposed reel + thick power cable snaking right into void */
-        R(13, 51, 18, 5, '#03040A');
-        R(16, 52, 3, 3, '#1C2444'); R(25, 52, 3, 3, '#1C2444');
-        R(14, 56, 7, 2, CB[3]); /* dangling broken flap */
-        R(41, 55, 8, 2, '#0A0D1C'); R(42, 55, 7, 1, '#26368A');
-        R(47, 56, 6, 2, '#0A0D1C'); R(48, 56, 5, 1, '#3A52D8');
-        R(51, 57, 5, 2, '#0A0D1C'); R(52, 57, 4, 1, '#26368A');
-      } else {
-        R(14, 52, 16, 3, '#070916');
-        R(15, 53, 14, 1, CB[3]);
-        R(33, 52, 5, 3, '#0A0D1C');
-        R(35, 53, 2, 1, k === 1 ? '#58F088' : '#E84858');
-        if (k === 0) {
-          /* k=0 intact VCR timecode micro-dots */
-          R(16, 50, 2, 1, '#7CE8A8'); R(19, 50, 2, 1, '#7CE8A8');
-        }
-      }
-      R(12, 57, 4, 2, CB[0]); R(36, 57, 4, 2, CB[0]);
-      /* Colossal monolithic royal-cobalt CRT television casing (Ref #4!) */
-      R(1, 2, 50, 47, CB[0]);
-      R(2, 3, 48, 45, CB[2]);
-      R(3, 3, 46, 2, CB[4]);
-      R(2, 4, 3, 43, CB[3]);
-      R(47, 4, 3, 43, CB[1]);
-      R(3, 46, 46, 2, CB[1]);
-      R(5, 5, 42, 35, CB[3]);
-      R(6, 6, 40, 33, CB[1]);
-      /* Colossal pitch-black recessed CRT glass tube + 0.12 reflection of the green void & tree (item #34!) */
-      R(7, 7, 38, 31, '#03040A');
-      if (g) {
-        g.globalAlpha = 0.12;
-        R(7, 7, 38, 16, '#1C3626');   /* dark upper void sky reflection */
-        R(7, 23, 38, 15, '#B4E4B4');  /* mint lower void ground reflection */
-        var rtx = k === 0 ? 14 : k === 1 ? 26 : 34; /* 6px tree at different x on each screen */
-        R(rtx + 2, 21, 2, 3, '#2C5E3E');
-        R(rtx, 17, 6, 4, '#2C5E3E'); R(rtx + 1, 16, 4, 2, '#4A8C5E');
-        g.globalAlpha = 1;
-      }
-      R(8, 8, 12, 1, '#243884');
-      R(8, 8, 1, 11, '#243884');
-      R(9, 9, 4, 1, '#3A52D8');
-      if (k === 1) {
-        /* k=1: cracked upper-right CRT glass fracture lines */
-        R(38, 7, 2, 2, '#6280FF'); R(36, 9, 2, 2, '#4C6AE0');
-        R(34, 11, 2, 3, '#3A52D8'); R(36, 12, 3, 1, '#6280FF');
-        R(32, 14, 2, 3, '#2E44B8'); R(39, 10, 4, 1, '#4C6AE0');
-        R(30, 17, 2, 2, '#243694');
-      }
-      /* Bottom control bezel */
-      for (var vx = 8; vx <= 18; vx += 2) R(vx, 42, 1, 3, CB[0]);
-      R(35, 42, 3, 2, CB[4]); R(39, 42, 3, 2, CB[4]); R(43, 42, 3, 2, CB[4]);
-      R(35, 44, 3, 1, CB[0]); R(39, 44, 3, 1, CB[0]); R(43, 44, 3, 1, CB[0]);
-      R(29, 43, 2, 1, k === 0 ? '#5CF094' : '#78B4FF');
-    },
-    anim: function (g, fx, fy, S, now, e) {
-      if (still()) return;
-      var k = (e && e.k) || 0;
-      var tick = (now / 480) | 0;
-      var blink = ((tick + k) & 1);
-      /* Eerie CRT scanline hum gliding slowly down the pitch-black giant tube glass */
-      var sl = (tick * 2 + k * 9) % 29;
-      g.globalAlpha = 0.16; g.fillStyle = '#6280FF';
-      g.fillRect(fx - 19 * S, fy - (51 - sl) * S, 38 * S, 2 * S);
-      g.globalAlpha = 0.08; g.fillStyle = '#98FFC0';
-      g.fillRect(fx - 19 * S, fy - (51 - ((sl + 13) % 29)) * S, 38 * S, S);
-      if (k === 1 && (((now / 425) | 0) % 8 === 0)) {
-        /* Rare ~3.4s 1-beat ghostly pale-blue Tenna-grin & static band flicker on cracked monolith! */
-        g.globalAlpha = 0.42; g.fillStyle = '#6C94FF';
-        g.fillRect(fx - 19 * S, fy - 37 * S, 38 * S, 3 * S);
-        g.globalAlpha = 0.65; g.fillStyle = '#C8DEFF';
-        g.fillRect(fx - 11 * S, fy - 33 * S, 22 * S, 5 * S);
-        g.fillStyle = '#0A1028';
-        for (var gx2 = -9; gx2 <= 9; gx2 += 4) g.fillRect(fx + gx2 * S, fy - 33 * S, S, 5 * S);
-      }
-      g.globalAlpha = 0.55;
-      for (var gi = 0; gi < 2; gi++) {
-        var gx = ((hash(k * 5 + gi, tick, 441) * 32) | 0);
-        var gy = ((hash(k * 5 + gi, tick, 442) * 26) | 0);
-        g.fillStyle = (gi === 0) ? '#8CF8A4' : '#78A4FF';
-        g.fillRect(fx - (18 - gx) * S, fy - (50 - gy) * S, (2 + (gi & 1) * 2) * S, S);
-      }
-      g.globalAlpha = 1;
-      g.fillStyle = blink ? '#98FFC0' : '#285840';
-      g.fillRect(fx + 3 * S, fy - 15 * S, 2 * S, S);
-      if (k !== 2) {
-        g.fillStyle = blink ? '#38202A' : '#FF5464';
-        g.fillRect(fx + 9 * S, fy - 5 * S, 2 * S, S);
-      }
-    }
-  };
-
-  PROP.tennacutout = {
-    w: 20, h: 32, ax: 10, ay: 29,
-    paint: function (R) {
-      blob(R, 10, 28, 7, 2, '#08050C');
-      /* Cardboard easel rear leg peeking right */
-      R(14, 20, 2, 9, '#6C5438'); R(13, 27, 4, 2, '#4A3824');
-      /* Flat dark-blue cardboard Tenna silhouette cutout (Stage C) */
-      R(5, 2, 1, 5, '#4A6298'); R(13, 2, 1, 5, '#4A6298'); /* rabbit ears */
-      R(3, 6, 13, 10, '#141C38'); R(4, 7, 11, 8, '#243464');
-      R(4, 7, 11, 1, '#5878C0');
-      /* Slightly off-register cyan-white grin printed on cardboard */
-      R(6, 11, 8, 3, '#DCEAFF'); R(7, 11, 1, 3, '#141C38'); R(10, 11, 1, 3, '#141C38'); R(12, 11, 1, 3, '#141C38');
-      R(5, 16, 9, 12, '#1A2446'); R(6, 16, 7, 11, '#263668');
-      R(8, 17, 3, 2, '#D84058'); /* printed bowtie */
-      R(6, 27, 3, 2, '#10162E'); R(10, 27, 3, 2, '#10162E');
-    }
-  };
-
-  PROP.baffle = {
-    w: 22, h: 30, ax: 11, ay: 27,
-    paint: function (R, e) {
-      var k = (e && e.k) || 0;
-      blob(R, 11, 26, 9, 2, '#08050C');
-      /* Studio acoustic sound-baffle panel in walnut/brass frame with crimson velvet wedges */
-      R(4, 23, 2, 5, DK[1]); R(16, 23, 2, 5, DK[0]);
-      R(2, 26, 5, 2, GD[2]); R(15, 26, 5, 2, GD[1]);
-      R(3, 3, 16, 21, '#241418');
-      R(4, 4, 14, 19, DK[2]); R(4, 4, 14, 1, GD[3]);
-      R(5, 5, 12, 17, '#581224');
-      for (var by = 6; by <= 19; by += 3) {
-        R(6, by, 10, 2, k ? '#8A1C34' : '#78182E');
-        R(6, by, 10, 1, k ? '#B4304C' : '#9E243E');
-      }
-      R(10, 2, 2, 2, GD[3]); /* brass finial */
-    }
-  };
-
-  PROP.pianobench = {
-    w: 24, h: 16, ax: 12, ay: 14,
-    paint: function (R) {
-      blob(R, 12, 13, 10, 2, '#08050C');
-      /* Tufted crimson-velvet & ebony recital bench */
-      R(4, 9, 2, 5, '#140E1C'); R(18, 9, 2, 5, '#0E0A14');
-      R(3, 5, 18, 5, '#140E1C');
-      R(4, 4, 16, 4, CR[2]); R(5, 4, 14, 2, CR[3]); R(6, 4, 12, 1, CR[4]);
-      R(7, 6, 1, 1, CR[0]); R(12, 6, 1, 1, CR[0]); R(16, 6, 1, 1, CR[0]);
-      R(4, 8, 16, 1, GD[3]); /* brass trim strip */
-    }
-  };
-
-  PROP.bookstack = {
-    w: 18, h: 20, ax: 9, ay: 18,
-    paint: function (R, e) {
-      var k = (e && e.k) || 0;
-      blob(R, 9, 17, 7, 2, '#08050C');
-      var cnt = k === 0 ? 5 : k === 1 ? 4 : 3;
-      for (var bi = 0; bi < cnt; bi++) {
-        var bx = 3 + ((bi === cnt - 1 && k !== 1) ? 1 : (bi & 1) ? -1 : 0);
-        var by = 14 - bi * 3;
-        R(bx, by, 12, 3, '#260810');
-        R(bx + 1, by, 10, 2, CR[2]); R(bx + 1, by, 10, 1, CR[3]);
-        R(bx + 3, by, 2, 2, GD[3]); R(bx + 8, by, 1, 2, GD[4]); /* identical gold bands of THE BOOK */
-        R(bx + 11, by + 1, 1, 2, '#E8DFC8'); /* page block */
-      }
-    }
-  };
-
-  PROP.micstand = {
-    w: 16, h: 28, ax: 8, ay: 25,
-    paint: function (R, e) {
-      var k = (e && e.k) || 0;
-      blob(R, 8, 24, 5, 2, '#08050C');
-      /* Heavy weighted circular cast-iron studio base & chrome pole */
-      R(4, 22, 8, 3, ST[0]); R(5, 22, 6, 2, ST[2]); R(5, 22, 3, 1, ST[4]);
-      R(7, 8, 2, 15, ST[2]); R(7, 8, 1, 14, ST[4]);
-      /* Vintage silver broadcast ribbon mic head angled gently */
-      var mx = k ? 5 : 7;
-      R(mx, 3, 5, 6, ST[1]); R(mx + 1, 3, 3, 5, '#B8C4D4'); R(mx + 1, 4, 3, 1, '#FFFFFF');
-      R(mx + 1, 6, 3, 1, ST[2]);
-      /* Small crimson studio flag on stem */
-      R(6, 10, 4, 2, CR[2]); R(7, 10, 2, 1, GD[4]);
-    }
-  };
-
-  PROP.cuecard = {
-    w: 22, h: 28, ax: 11, ay: 25,
-    paint: function (R, e) {
-      var k = (e && e.k) || 0;
-      blob(R, 11, 24, 8, 2, '#08050C');
-      /* Backstage wooden studio easel */
-      R(6, 16, 2, 9, DK[1]); R(14, 16, 2, 9, DK[0]); R(10, 17, 2, 7, DK[2]);
-      R(4, 16, 14, 2, DK[3]);
-      /* Oversized hand-lettered white cue card */
-      R(4, 3, 14, 13, '#1A161E'); R(5, 4, 12, 11, '#EFE8D4'); R(5, 4, 12, 2, '#FFFDF2');
-      /* Bold marker cue text lines (red exclamation or gold underline) */
-      R(7, 6, 8, 2, k ? CR[2] : '#1E1A28');
-      R(6, 9, 10, 1, '#3A3446');
-      R(7, 11, 7, 1, k ? CR[3] : GD[2]);
-      R(7, 13, 6, 1, k ? CR[2] : '#5A5266');
-    }
-  };
-
-  PROP.fern = {
-    w: 22, h: 28, ax: 11, ay: 25,
-    paint: function (R, e) {
-      var k = (e && e.k) || 0;
-      blob(R, 11, 24, 7, 2, '#08050C');
-      /* Retro studio planter pot with gold rim */
-      R(6, 17, 10, 8, '#3C2224'); R(7, 17, 8, 7, k ? '#5A3236' : '#3C5E58');
-      R(5, 16, 12, 2, GD[2]); R(6, 16, 10, 1, GD[4]);
-      /* Lush layered studio palm fronds (hue-shifted green-mint) */
-      blob(R, 11, 11, 7, 5, '#1D4238');
-      blob(R, 10, 10, 6, 4, '#2E6A52');
-      R(4, 8, 5, 2, '#3E8A64'); R(13, 7, 5, 2, '#2E6A52');
-      R(7, 5, 7, 3, '#52A876'); R(8, 4, 4, 2, '#86D49A');
-      R(5, 12, 3, 2, '#4A986E'); R(14, 11, 4, 2, '#3A7C5A');
-    }
-  };
-
-  PROP.monitor_wedge = {
-    w: 20, h: 14, ax: 10, ay: 11,
-    paint: function (R, e) {
-      var flip = !!(e && e.k);
-      blob(R, 10, 10, 8, 2, '#08050C');
-      /* Angled dark-steel stage floor monitor speaker */
-      R(3, 4, 14, 7, ST[0]); R(4, 4, 12, 6, ST[1]); R(4, 4, 12, 1, ST[3]);
-      /* Perforated speaker mesh grille */
-      R(5, 6, 10, 4, '#0B0D14');
-      for (var gx = 6; gx <= 13; gx += 2) { R(gx, 6, 1, 3, '#222836'); }
-      /* Tiny power indicator LED on corner */
-      R(flip ? 4 : 15, 5, 1, 1, flip ? '#66F0A8' : '#72B8FF');
-    }
-  };
+  PROP.monitor_wedge = foot(32, 24, function (e) { return { r: 34, col: e.x > 50 ? '#8CB4FF' : e.x > 33 ? '#FFDC90' : '#8CE8E0', glow: 0.1, a: 0.8 }; }, function (R, e) {
+    under(R, 13); R(-14, -15, 28, 15, STE[0]); R(-13, -14, 26, 13, STE[2]); R(-13, -14, 26, 2, STE[5]); R(-13, -12, 26, 1, STE[1]);
+    for (var y = -10; y < -2; y += 2) { R(-11, y, 22, 1, STE[1]); R(-11, y + 1, 22, 1, STE[3]); } R(-13, -2, 26, 1, STE[1]);
+    R(-3, -9, 6, 5, STE[0]); R(-2, -8, 4, 3, STE[4]); R(e.k ? 8 : -10, -4, 3, 1, e.k ? CYL : LAMP[1]);
+  });
 
   PROP.aframe = {
     w: 18, h: 20, ax: 9, ay: 18,
@@ -4590,301 +3023,83 @@
 
   /* ── the nine prize exhibits (NPCART.prize0 .. NPCART.prize8) ───── */
   /* 0: Z — a participation certificate, unsigned */
-  NPCART.prize0 = {
-    w: 24, h: 30, ax: 12, ay: 27,
-    light: { r: 44, col: '#F6E090', glow: 0.16 },
-    paint: function (R) {
-      blob(R, 12, 26, 9, 3, '#08050C');
-      /* Studio tripod display easel */
-      R(7, 17, 2, 10, '#3C2820'); R(15, 17, 2, 10, '#2C1C18'); R(11, 18, 2, 8, '#4E3428');
-      R(5, 17, 14, 2, '#5E4030');
-      /* Gold-framed unsigned participation certificate */
-      R(4, 3, 16, 15, GD[1]); R(5, 4, 14, 13, GD[3]);
-      R(6, 5, 12, 11, '#EFE6CE'); R(6, 5, 12, 2, '#FFF9E8');
-      /* Header lines + ONE scribbled first letter on the signature line */
-      R(8, 7, 8, 1, '#6C5E50'); R(9, 9, 6, 1, '#988878');
-      R(7, 12, 1, 2, '#1A1C28'); R(8, 13, 1, 1, '#1A1C28'); /* abandoned first letter */
-      R(10, 13, 6, 1, '#C8BCA4');
-      /* Crimson ribbon seal */
-      R(14, 12, 3, 3, CR[2]); R(15, 12, 1, 2, CR[4]); R(15, 15, 1, 2, CR[3]);
+  /* the nine prizes */
+  function easel(R, h) { R(-11, -h, 2, h, WOD[2]); R(9, -h, 2, h, WOD[2]); R(-11, -h, 1, h, WOD[5]); R(9, -h, 1, h, WOD[4]); R(-13, -12, 26, 3, WOD[1]); R(-13, -13, 26, 3, WOD[4]); R(-13, -13, 26, 1, WOD[6]); }
+  /* Z: a certificate that stops after one letter */
+  NPCART.prize0 = foot(38, 48, { r: 40, col: '#FFD8A8', glow: 0.18 }, function (R) {
+    under(R, 12); easel(R, 15); R(-17, -41, 34, 29, PLM[0]); bev(R, -16, -40, 32, 27, GLD, 3); R(-14, -38, 28, 23, GLD[1]); R(-13, -37, 26, 21, CRM[5]); R(-13, -37, 26, 1, CRM[3]);
+    R(-9, -34, 18, 2, WIN[3]); R(-6, -31, 12, 1, CRM[2]); R(-9, -24, 18, 1, CRM[2]); R(-8, -28, 1, 4, PLM[1]); R(-7, -29, 3, 1, PLM[1]); R(-7, -27, 2, 1, PLM[1]); R(-4, -26, 2, 1, PLM[2]);
+    R(5, -22, 5, 5, WIN[3]); R(6, -21, 2, 2, WIN[5]); R(5, -17, 2, 4, WIN[2]); R(8, -17, 2, 3, WIN[3]);
+  });
+  /* C-: a star's folding chair, back to you */
+  NPCART.prize1 = foot(38, 48, { r: 36, col: '#FFB0D0', glow: 0.16 }, function (R) {
+    under(R, 13);
+    for (var i = 0; i < 14; i++) { R(-12 + Math.round(i * 1.6), -15 + i, 4, 2, WOD[3]); R(-12 + Math.round(i * 1.6), -15 + i, 3, 1, WOD[5]); }
+    for (i = 0; i < 14; i++) { R(9 - Math.round(i * 1.6), -15 + i, 4, 2, WOD[4]); R(9 - Math.round(i * 1.6), -15 + i, 3, 1, WOD[6]); }
+    R(-13, -2, 26, 2, WOD[3]); R(-13, -2, 26, 1, WOD[5]); R(-1, -10, 2, 2, GLD[5]);
+    R(-13, -19, 26, 5, MAG[1]); R(-13, -19, 26, 2, MAG[3]); R(-15, -28, 4, 14, WOD[3]); R(11, -28, 4, 14, WOD[3]); R(-17, -29, 7, 3, WOD[4]); R(10, -29, 7, 3, WOD[4]); R(-17, -29, 7, 1, WOD[6]); R(10, -29, 7, 1, WOD[6]);
+    R(-13, -44, 3, 27, WOD[4]); R(10, -44, 3, 27, WOD[3]); R(-13, -44, 1, 27, WOD[6]); R(10, -44, 1, 27, WOD[5]);
+    R(-14, -42, 28, 15, MAG[0]); R(-14, -42, 28, 13, MAG[3]); R(-14, -42, 28, 1, MAG[5]); R(-14, -30, 28, 1, MAG[1]); R(-10, -40, 1, 10, MAG[2]); R(9, -40, 1, 10, MAG[2]); star7(R, -3, -39, GLD, 4);
+  });
+  /* C: one button, no slot */
+  NPCART.prize2 = foot(38, 56, { r: 44, col: '#8CF0EC', glow: 0.22 }, function (R) {
+    under(R, 15); R(-16, -51, 32, 51, TEA[0]); bev(R, -15, -50, 30, 47, TEA, 3); R(-13, -3, 5, 3, STE[1]); R(8, -3, 5, 3, STE[1]);
+    R(-13, -48, 26, 8, CYL); R(-13, -48, 26, 1, '#C8F8F4'); [-9, -1, 7].forEach(function (x) { R(x, -45, 3, 3, TEA[0]); });
+    R(-13, -38, 18, 27, TEA[0]); R(-12, -37, 16, 25, TEA[1]); for (var i = 0; i < 3; i++) { R(-12, -30 + i * 8, 16, 1, STE[4]); R(-12, -29 + i * 8, 16, 1, TEA[0]); } R(-10, -36, 2, 9, TEA[3]); R(-7, -36, 1, 6, TEA[3]);
+    R(6, -34, 8, 11, STE[1]); R(6, -34, 8, 1, STE[4]); R(7, -32, 6, 6, '#8A1838'); R(8, -32, 4, 5, REDL); R(8, -32, 2, 1, '#FFD0D4');
+    R(-11, -9, 22, 5, TEA[0]); R(-10, -8, 20, 1, STE[4]);
+  }, function (g, sx, sy, S, now) { if (!still() && Math.floor(now / 1100) % 4 === 3) live(g, sx, sy, S)(8, -32, 4, 5, '#A02040'); });
+  /* B-: the fish appear to be fine */
+  function koi(P, x, y, f, C) { P(x, y, 6, 3, C[4]); P(x + 1, y - 1, 3, 1, C[5]); P(f > 0 ? x - 2 : x + 6, y - 1, 2, 2, C[3]); P(f > 0 ? x - 2 : x + 6, y + 2, 2, 1, C[3]); P(f > 0 ? x + 4 : x + 1, y, 1, 1, PLM[0]); }
+  NPCART.prize3 = foot(46, 48, { r: 42, col: '#8CE4F0', glow: 0.2 }, function (R) {
+    under(R, 19); R(-19, -13, 38, 13, WOD[0]); bev(R, -18, -13, 36, 12, WOD, 3); R(-15, -10, 14, 7, WOD[2]); R(1, -10, 14, 7, WOD[2]); R(-3, -7, 2, 2, GLD[5]); R(2, -7, 2, 2, GLD[5]);
+    R(-20, -40, 40, 27, STE[1]); R(-19, -39, 38, 25, TEA[1]); R(-19, -39, 38, 3, STE[4]); R(-19, -39, 38, 1, STE[6]); R(-17, -36, 34, 1, '#A8F4F0');
+    R(-18, -18, 36, 4, BUT[3]); R(-18, -18, 36, 1, BUT[5]); R(-14, -19, 5, 1, BUT[4]); R(5, -19, 8, 1, BUT[4]);
+    R(7, -27, 8, 9, STE[3]); R(7, -29, 2, 2, STE[4]); R(10, -29, 2, 2, STE[4]); R(13, -29, 2, 2, STE[4]); R(7, -27, 1, 9, STE[5]); R(10, -22, 2, 4, STE[0]); R(-15, -26, 1, 8, TEA[4]); R(-13, -23, 1, 5, TEA[3]);
+    R(-17, -34, 2, 12, TEA[3]); R(-14, -34, 1, 7, TEA[3]); R(-20, -14, 40, 1, STE[4]);
+  }, function (g, sx, sy, S, now) {
+    var P = live(g, sx, sy, S), t = still() ? 0 : Math.floor(now / 380), a = t % 24, x = a < 12 ? a : 24 - a;
+    koi(P, -10 + x, -31 + (t % 6 < 3 ? 0 : 1), a < 12 ? 1 : -1, WIN); koi(P, 1 - (x >> 1), -24, a < 12 ? -1 : 1, BUT);
+  });
+  /* B: the better room */
+  NPCART.prize4 = foot(42, 54, { r: 42, col: '#FFDC98', glow: 0.2 }, function (R) {
+    under(R, 13); easel(R, 16); R(-18, -50, 36, 38, PLM[0]); bev(R, -17, -49, 34, 36, GLD, 3); R(-15, -47, 30, 32, GLD[1]); R(-14, -46, 28, 30, WIN[3]);
+    for (var x = -14; x < 14; x += 6) R(x, -46, 2, 20, WIN[4]); R(-14, -26, 28, 10, WOD[4]); R(-14, -26, 28, 1, WOD[6]); R(-14, -22, 28, 1, WOD[3]); R(-14, -19, 28, 1, WOD[3]);
+    R(0, -46, 1, 4, GLD[4]); R(-7, -42, 15, 2, GLD[5]); R(-5, -40, 11, 2, GLD[3]); [-7, -3, 2, 6].forEach(function (p) { R(p, -45, 2, 3, LAMP[0]); }); R(-2, -38, 5, 2, LAMP[1]);
+    R(-11, -28, 9, 6, TEA[4]); R(-11, -28, 9, 1, TEA[6]); R(-12, -26, 2, 5, TEA[3]); R(-2, -26, 2, 5, TEA[3]); R(6, -34, 6, 8, COB[4]); R(8, -34, 1, 8, CRM[5]); R(5, -22, 6, 3, CRM[4]);
+  });
+  /* A-: three keys, one opinion */
+  NPCART.prize5 = foot(50, 56, { r: 40, col: '#FFD08C', glow: 0.18 }, function (R) {
+    under(R, 21); R(-22, -43, 44, 43, WOD[0]); bev(R, -21, -42, 42, 40, WOD, 3); R(-23, -45, 46, 4, WOD[2]); R(-23, -45, 46, 1, WOD[6]);
+    R(-18, -38, 16, 12, WOD[1]); R(2, -38, 16, 12, WOD[1]); R(-17, -37, 14, 10, WIN[3]); R(3, -37, 14, 10, WIN[3]); R(-17, -37, 14, 1, WIN[1]); R(3, -37, 14, 1, WIN[1]); star7(R, -13, -36, GLD, 3); star7(R, 7, -36, GLD, 3);
+    R(-23, -24, 46, 9, WOD[0]); R(-22, -23, 44, 3, WOD[4]); R(-22, -23, 44, 1, WOD[6]); R(-22, -20, 44, 5, PLM[0]); [-8, -2, 4].forEach(function (x) { R(x, -20, 5, 5, CRM[5]); R(x, -20, 5, 1, CRM[6]); R(x, -16, 5, 1, CRM[3]); });
+    R(-22, -15, 4, 14, WOD[4]); R(18, -15, 4, 14, WOD[2]); R(-3, -3, 2, 3, GLD[4]); R(2, -3, 2, 3, GLD[4]);
+    R(-17, -48, 3, 3, GLD[3]); R(-17, -52, 3, 4, CRM[5]); R(-6, -30, 12, 6, CRM[5]); R(-4, -28, 8, 1, CRM[1]); R(-4, -26, 5, 1, CRM[1]);
+  });
+  /* A: THE BOOK, forty times */
+  NPCART.prize6 = foot(42, 56, { r: 40, col: '#C8A8FF', glow: 0.18 }, function (R) {
+    under(R, 18); R(-19, -52, 38, 52, WOD[0]); bev(R, -18, -51, 36, 49, WOD, 3); R(-20, -53, 40, 4, WOD[3]); R(-20, -53, 40, 1, WOD[6]);
+    for (var s = 0; s < 4; s++) {
+      var y = -47 + s * 11; R(-16, y, 32, 10, WOD[0]);
+      for (var i = 0; i < 8; i++) { if (s === 1 && i === 5) continue; R(-16 + i * 4, y + 1, 4, 9, VIO[1]); R(-16 + i * 4, y + 1, 3, 9, MAG[2]); R(-16 + i * 4, y + 1, 1, 9, MAG[4]); R(-16 + i * 4, y + 3, 3, 1, GLD[5]); R(-16 + i * 4, y + 7, 3, 1, GLD[3]); }
+      R(-17, y + 10, 34, 1, WOD[5]);
     }
-  };
-
-  /* 1: C– — a chair, facing a wall */
-  NPCART.prize1 = {
-    w: 22, h: 26, ax: 11, ay: 23,
-    light: { r: 38, col: '#D8A4F0', glow: 0.14 },
-    paint: function (R) {
-      blob(R, 11, 22, 8, 3, '#08050C');
-      /* Wooden legs visible from behind */
-      R(5, 17, 2, 6, '#36221C'); R(15, 17, 2, 6, '#261612');
-      /* Cozy plush armchair turned AWAY from the viewer, facing north wall */
-      R(3, 5, 16, 14, '#180B1E');
-      R(4, 6, 14, 12, CT[2]);
-      R(4, 6, 14, 3, CT[4]);
-      R(4, 9, 4, 9, CT[3]);
-      R(14, 9, 4, 9, CT[1]);
-      /* Tufted upholstery buttons on the chair's back */
-      R(8, 10, 1, 1, CT[0]); R(13, 10, 1, 1, CT[0]);
-      R(8, 14, 1, 1, CT[0]); R(13, 14, 1, 1, CT[0]);
-      R(3, 12, 2, 6, CT[3]); R(17, 12, 2, 6, CT[1]);
-    }
-  };
-
-  /* 2: C — a vending machine with one button and no slot */
-  NPCART.prize2 = {
-    w: 24, h: 34, ax: 12, ay: 31,
-    light: { r: 44, col: '#F26A68', glow: 0.16 },
-    paint: function (R) {
-      blob(R, 12, 30, 9, 3, '#08050C');
-      /* Chunky retro crimson & chrome studio vending cabinet */
-      R(3, 3, 18, 28, '#280810');
-      R(4, 4, 16, 26, CR[2]);
-      R(4, 4, 16, 2, CR[4]);
-      R(4, 6, 3, 24, CR[3]);
-      /* Chrome header marquee */
-      R(5, 6, 14, 4, ST[1]); R(6, 7, 12, 2, '#D8E4EE');
-      /* Completely smooth blank front panel — NO coin slot, NO chute */
-      R(6, 12, 12, 15, CR[1]); R(7, 13, 10, 13, CR[2]);
-      /* ONE giant decisive glowing amber button dead center */
-      R(9, 16, 6, 6, '#3A180A');
-      R(10, 17, 4, 4, '#E89C28');
-      R(10, 17, 3, 2, '#FFF098');
-      /* Stubby chrome feet */
-      R(5, 30, 3, 2, ST[2]); R(16, 30, 3, 2, ST[2]);
-    },
-    anim: function (g, fx, fy, S, now) {
-      if (still()) return;
-      var pulse = ((now / 720) | 0) & 1;
-      g.globalAlpha = pulse ? 0.34 : 0.14;
-      g.fillStyle = '#FFE478';
-      g.fillRect(fx - 3 * S, fy - 15 * S, 6 * S, 6 * S);
-      g.globalAlpha = 1;
-      if (pulse) {
-        g.fillStyle = '#FFFFFF';
-        g.fillRect(fx - 2 * S, fy - 14 * S, 2 * S, S);
-      }
-    }
-  };
-
-  /* 3: B– — a fish tank with no water */
-  NPCART.prize3 = {
-    w: 26, h: 28, ax: 13, ay: 25,
-    light: { r: 46, col: '#6CE0EC', glow: 0.18 },
-    paint: function (R) {
-      blob(R, 13, 24, 10, 3, '#08050C');
-      /* Dark studio aquarium stand */
-      R(4, 16, 18, 9, '#12101A'); R(5, 17, 16, 7, ST[1]); R(5, 17, 16, 1, ST[3]);
-      /* Dry empty glass tank frame (transparent dark air inside, NO water!) */
-      R(3, 4, 20, 13, '#263844');
-      R(4, 5, 18, 11, '#121620');
-      /* Crisp diagonal glass highlights proving it is completely dry */
-      R(5, 6, 2, 5, '#68A6B8'); R(7, 6, 1, 2, '#A8DCE8');
-      /* Dry gravel + tiny plastic castle */
-      R(4, 14, 18, 2, '#6A5A4A'); R(6, 14, 3, 1, '#988672'); R(14, 14, 4, 1, '#988672');
-      R(16, 11, 4, 3, '#546070'); R(16, 10, 1, 1, '#78889C'); R(19, 10, 1, 1, '#78889C');
-      /* Two orange-gold fish calmly floating in dry air */
-      R(7, 9, 4, 2, '#F08832'); R(6, 9, 1, 2, '#D06020'); R(10, 9, 1, 1, '#FFF0A8');
-      R(12, 11, 3, 2, '#F4A43C'); R(15, 11, 1, 2, '#D86C24');
-      /* Top aquarium light hood */
-      R(3, 3, 20, 2, ST[2]); R(6, 4, 14, 1, '#8CF0F8');
-    },
-    anim: function (g, fx, fy, S, now) {
-      if (still()) return;
-      /* Both orange fish gently drift 2-3px horizontally in dry air + puff a 1px white dry-air bubble! */
-      var st = (now / 520) | 0;
-      var ph = st % 4;
-      var d1 = ph === 0 ? -1 : ph === 1 ? 1 : ph === 2 ? 2 : 0;
-      var d2 = ph === 0 ? 1 : ph === 1 ? 0 : ph === 2 ? -2 : -1;
-      /* Clear interior dry-air fish lane cleanly (preserving dry gravel/castle & glass shine) */
-      g.fillStyle = '#121620';
-      g.fillRect(fx - 8 * S, fy - 17 * S, 11 * S, 6 * S);
-      g.fillStyle = '#68A6B8';
-      g.fillRect(fx - 8 * S, fy - 17 * S, 2 * S, 3 * S);
-      /* Top fish drifting right */
-      var f1x = -6 + d1, f1y = -16 - (ph & 1);
-      g.fillStyle = '#D06020'; g.fillRect(fx + (f1x - 1) * S, fy + f1y * S, S, 2 * S);
-      g.fillStyle = '#F08832'; g.fillRect(fx + f1x * S, fy + f1y * S, 4 * S, 2 * S);
-      g.fillStyle = '#FFF0A8'; g.fillRect(fx + (f1x + 3) * S, fy + f1y * S, S, S);
-      /* Bottom fish drifting opposite */
-      var f2x = -1 + d2, f2y = -14 + ((ph + 1) & 1);
-      g.fillStyle = '#F4A43C'; g.fillRect(fx + f2x * S, fy + f2y * S, 3 * S, 2 * S);
-      g.fillStyle = '#D86C24'; g.fillRect(fx + (f2x + 3) * S, fy + f2y * S, S, 2 * S);
-      /* Tiny 1px white dry-air bubble rising from top fish */
-      g.fillStyle = '#FFFFFF';
-      g.fillRect(fx + (f1x + 4) * S, fy + (f1y - 1 - (ph % 3)) * S, S, S);
-    }
-  };
-
-  /* 4: B — a poster of a much better room */
-  NPCART.prize4 = {
-    w: 26, h: 32, ax: 13, ay: 29,
-    light: { r: 48, col: '#F6DF98', glow: 0.18 },
-    paint: function (R) {
-      blob(R, 13, 28, 10, 3, '#08050C');
-      /* Ornate studio display frame on a pedestal */
-      R(8, 23, 10, 6, '#1E1420'); R(9, 23, 8, 4, GD[1]);
-      R(3, 2, 20, 22, GD[1]); R(4, 3, 18, 20, GD[3]); R(4, 3, 18, 1, GD[4]);
-      /* Inside the poster: a dazzling grand ballroom with a golden chandelier! */
-      R(5, 4, 16, 18, '#1B3A4C');
-      R(5, 4, 16, 10, '#285C6E');
-      R(5, 14, 16, 8, '#7A4236'); R(7, 16, 12, 6, '#B86248');
-      /* Tiny sparkling golden chandelier in the poster */
-      R(12, 4, 2, 3, GD[3]);
-      R(9, 7, 8, 2, GD[4]); R(8, 6, 2, 2, '#FFFCE0'); R(16, 6, 2, 2, '#FFFCE0');
-      R(11, 9, 4, 2, '#FFFCE0'); R(12, 11, 2, 1, GD[3]);
-      /* Arched turquoise ballroom windows */
-      R(6, 7, 2, 6, '#6CE4E8'); R(18, 7, 2, 6, '#6CE4E8');
-    },
-    anim: function (g, fx, fy, S, now) {
-      if (still()) return;
-      /* Luxurious twinkling chandelier sparkles inside the poster of a much better room (<= 2 Hz) */
-      var tw = ((now / 520) | 0) % 3;
-      g.globalAlpha = 0.28; g.fillStyle = '#FFFCE0';
-      g.fillRect(fx - 5 * S, fy - 24 * S, 10 * S, 7 * S);
-      g.globalAlpha = 1;
-      g.fillStyle = '#FFFFFF';
-      if (tw === 0) {
-        g.fillRect(fx - 5 * S, fy - 23 * S, 2 * S, S);
-        g.fillRect(fx + 3 * S, fy - 22 * S, 2 * S, S);
-      } else if (tw === 1) {
-        g.fillRect(fx - S, fy - 20 * S, 2 * S, 2 * S);
-        g.fillRect(fx - 7 * S, fy - 21 * S, S, 2 * S);
-      } else {
-        g.fillRect(fx - 4 * S, fy - 22 * S, S, S);
-        g.fillRect(fx + 4 * S, fy - 23 * S, S, 2 * S);
-        g.fillRect(fx + 5 * S, fy - 20 * S, S, 2 * S);
-      }
-    }
-  };
-
-  /* 5: A– — a piano with three keys */
-  NPCART.prize5 = {
-    w: 28, h: 30, ax: 14, ay: 27,
-    light: { r: 44, col: '#DCE8F8', glow: 0.16 },
-    paint: function (R) {
-      blob(R, 14, 26, 11, 3, '#08050C');
-      /* Glossy ebony & plum upright studio piano cabinet */
-      R(3, 4, 22, 23, '#0E0A14');
-      R(4, 5, 20, 21, '#20182C');
-      R(4, 5, 20, 2, '#4A3A62');
-      R(4, 7, 3, 19, '#322644');
-      /* Sheet music stand with a single middle-C note */
-      R(9, 7, 10, 6, '#EDE4CE'); R(10, 9, 8, 1, '#3A3240'); R(13, 10, 2, 2, '#14101C');
-      /* Keyboard shelf holding EXACTLY THREE oversized ivory keys (middle C x3!) */
-      R(3, 14, 22, 6, '#140E1C');
-      R(5, 15, 5, 4, '#F4F0E4'); R(11, 15, 6, 4, '#FFFFFF'); R(18, 15, 5, 4, '#F4F0E4');
-      R(5, 18, 5, 1, '#C4BCAE'); R(11, 18, 6, 1, '#D4CCBE'); R(18, 18, 5, 1, '#C4BCAE');
-      /* Single brass pedal */
-      R(13, 24, 2, 2, GD[3]);
-    },
-    anim: function (g, fx, fy, S, now) {
-      if (still()) return;
-      /* Single slow golden middle-C eighth-note floating above the three-key keyboard (<= 1.5 Hz) */
-      var st = ((now / 700) | 0) % 5;
-      var ny = 20 + st * 2;
-      var nx = (st & 1) ? 1 : 0;
-      g.globalAlpha = st === 4 ? 0.35 : 0.9;
-      g.fillStyle = '#FFE680';
-      g.fillRect(fx + (nx - 1) * S, fy - ny * S, 2 * S, 2 * S);       /* notehead */
-      g.fillRect(fx + (nx + 1) * S, fy - (ny + 3) * S, S, 4 * S);    /* stem */
-      g.fillStyle = '#FFF8C8';
-      g.fillRect(fx + (nx + 2) * S, fy - (ny + 3) * S, 2 * S, S);    /* eighth flag */
-      g.globalAlpha = 1;
-    }
-  };
-
-  /* 6: A — a shelf of books, all the same book */
-  NPCART.prize6 = {
-    w: 26, h: 34, ax: 13, ay: 31,
-    light: { r: 42, col: '#D8B884', glow: 0.14 },
-    paint: function (R) {
-      blob(R, 13, 30, 10, 3, '#08050C');
-      /* Tall dark-wood backstage bookcase */
-      R(3, 2, 20, 29, '#18100E');
-      R(4, 3, 18, 27, '#3C2820');
-      R(4, 3, 18, 2, '#624436');
-      /* Three shelves packed with IDENTICAL crimson-and-gold copies of THE BOOK */
-      for (var sy = 6; sy <= 20; sy += 7) {
-        R(5, sy, 16, 6, '#140C0A');
-        for (var bx = 5; bx < 21; bx += 4) {
-          R(bx, sy + 1, 3, 5, CR[2]);
-          R(bx, sy + 1, 1, 5, CR[3]);
-          R(bx, sy + 2, 3, 1, GD[3]); /* identical gold band on every spine */
-          R(bx, sy + 4, 3, 1, GD[2]);
-        }
-        R(4, sy + 6, 18, 1, '#5A3E30');
-      }
-    }
-  };
-
-  /* 7: S — a very small door you cannot fit through */
-  NPCART.prize7 = {
-    w: 22, h: 26, ax: 11, ay: 23,
-    light: { r: 44, col: '#F6E088', glow: 0.18 },
-    paint: function (R) {
-      blob(R, 11, 22, 8, 3, '#08050C');
-      /* Stark spotlighted grey-plum wall slab holding an absurdly tiny door */
-      R(4, 4, 14, 19, '#22242A');
-      R(5, 5, 12, 17, '#3C404A');
-      R(5, 5, 12, 2, '#585E6C');
-      /* Tiny ornate arched wooden door (only 8x12px!) at bottom center */
-      R(7, 11, 8, 12, '#1A100C');
-      R(8, 12, 6, 11, '#683E28');
-      R(8, 12, 2, 11, '#8A5638');
-      R(9, 11, 4, 2, '#8A5638');
-      /* Tiny bright golden keyhole glowing from the smaller door behind it */
-      R(12, 17, 1, 2, '#FFF29C');
-      R(12, 16, 1, 1, GD[4]);
-    },
-    anim: function (g, fx, fy, S, now) {
-      if (still()) return;
-      /* Mysterious warm golden breathing glimmer pulsing out of the tiny keyhole (<= 1.5 Hz) */
-      var ph = ((now / 740) | 0) % 3;
-      g.globalAlpha = ph === 0 ? 0.55 : ph === 1 ? 0.3 : 0.14;
-      g.fillStyle = '#FFE480';
-      g.fillRect(fx, fy - 7 * S, 3 * S, 4 * S);
-      g.globalAlpha = ph === 0 ? 0.25 : 0.12;
-      g.fillRect(fx - S, fy - 2 * S, 5 * S, 3 * S);
-      g.globalAlpha = 1;
-      if (ph === 0) {
-        g.fillStyle = '#FFFFFF';
-        g.fillRect(fx + S, fy - 6 * S, S, 2 * S);
-      }
-    }
-  };
-
-  /* 8: T — nothing at all, and a staircase down */
-  NPCART.prize8 = {
-    w: 26, h: 26, ax: 13, ay: 23,
-    light: { r: 60, col: '#8CF09E', glow: 0.24 },
-    paint: function (R) {
-      /* Empty stark spotlighted exhibition plinth with eerie phosphor-green glitch shimmer (Ref #8!) */
-      blob(R, 13, 22, 10, 3, '#0A1610');
-      R(5, 16, 16, 7, '#14261C');
-      R(6, 17, 14, 5, VG[2]);
-      R(6, 17, 14, 1, VG[4]);
-      /* Empty velvet display cushion holding... nothing at all */
-      R(8, 14, 10, 3, CR[1]);
-      R(9, 14, 8, 2, CR[3]);
-      R(10, 14, 4, 1, CR[4]);
-      /* Subtle floating phosphor-green glitch pixels above the empty cushion */
-      R(10, 8, 6, 1, VG[3]);
-      R(12, 5, 3, 2, VG[4]);
-      R(8, 10, 2, 1, '#C8FAD0');
-    },
-    anim: function (g, fx, fy, S, now) {
-      if (still()) return;
-      var tick = (now / 500) | 0;
-      var dy = tick & 1;
-      g.fillStyle = '#C8FAD0';
-      g.fillRect(fx - 2 * S, fy - (17 + dy) * S, 4 * S, S);
-      g.fillStyle = '#7CE090';
-      g.fillRect(fx + (dy ? 2 : -4) * S, fy - 14 * S, 2 * S, S);
-    }
-  };
-
-  /* ── h3 truly enormous boiling soup pot (38x38, reactive to NEU.mushrooms()) ── */
+  });
+  /* S: a very small door */
+  NPCART.prize7 = foot(42, 50, { r: 40, col: '#FFC890', glow: 0.18 }, function (R) {
+    under(R, 17); R(-18, -45, 36, 45, VIO[0]);
+    area(R, -17, -44, 34, 43, function (a) { return a % 8 < 1 ? VIO[0] : a % 8 < 3 ? VIO[3] : a % 8 > 6 ? VIO[1] : VIO[2]; });
+    R(-19, -47, 38, 4, CRM[3]); R(-19, -47, 38, 1, CRM[6]); R(-19, -44, 38, 1, CRM[1]); R(-17, -7, 34, 6, CRM[3]); R(-17, -7, 34, 1, CRM[5]);
+    R(-7, -20, 14, 20, WOD[0]); R(-6, -19, 12, 18, WOD[5]); R(-4, -17, 8, 16, WIN[4]); R(-4, -17, 1, 16, WIN[6]); R(-2, -15, 4, 5, WIN[2]); R(-2, -8, 4, 5, WIN[2]); R(2, -10, 1, 2, GLD[5]); R(2, -7, 1, 2, LAMP[0]);
+    bev(R, -12, -39, 11, 9, GLD, 3); R(-10, -37, 7, 5, PLM[1]); R(-8, -36, 3, 4, WOD[5]); bev(R, 4, -35, 8, 7, GLD, 3); R(6, -33, 4, 3, CRM[5]); R(-8, -1, 16, 2, MAG[3]);
+  });
+  /* T: nothing at all, very well presented */
+  NPCART.prize8 = foot(42, 56, { r: 56, col: '#C8DCFF', glow: 0.26 }, function (R) {
+    under(R, 16); turn(R, 0, -4, [[1, 15, 1], [3, 15], [1, 15, -2]], GLD, 3); turn(R, 0, -17, [[2, 12, 1], [11, 11]], COB, 3); R(-6, -13, 12, 6, GLD[4]); R(-5, -12, 10, 4, GLD[1]); R(-3, -11, 6, 1, GLD[5]);
+    turn(R, 0, -20, [[1, 14, 2], [2, 14]], GLD, 3); R(-8, -23, 16, 3, MAG[3]); R(-8, -23, 16, 1, MAG[5]); R(-5, -22, 8, 1, MAG[1]);
+    /* the glass: only its edges */
+    R(-13, -48, 1, 28, COB[5]); R(12, -48, 1, 28, COB[4]); R(-13, -49, 26, 1, COB[6]); R(-13, -46, 26, 1, COB[4]); R(-10, -44, 1, 14, COB[6]); R(-8, -44, 1, 8, COB[5]); R(9, -36, 1, 12, COB[5]); R(-2, -52, 4, 3, GLD[4]); R(-2, -52, 2, 1, GLD[6]);
+  });
   NPCART.pot = {
     w: 38, h: 38, ax: 19, ay: 33,
     light: function () {

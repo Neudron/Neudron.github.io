@@ -1,381 +1,384 @@
-/* merchant-duel.ts — pure sprite data & pose helpers for the Merchant duel.
-   Ports shop.ts merchant() to half scale (42x63 logical) with shifting
-   2x2 pupils inside 4x4 eyes, duelArm() at 2-logical limb + 3x3 hand,
-   Merchant props (coin, bottle, axe, coin sack), and 36x52 Player row frames
-   refined from a 4x nearest upscale of engine-look playerRows('left',0,false). */
+/* merchant-duel.ts — the two singers of the merchant duel, painted with the pen in rhythm-art.ts and
+   baked once per pose. The merchant is anchored at the counter line (his boots stand 16 art px lower),
+   the hero at his soles. Also the pose table: where the merchant's hands go and where he looks. */
 
 (function () {
   'use strict';
   var NEU: any = (window as any).NEU = (window as any).NEU || {};
 
   var INKC = '#120F18';
+  var pen, up, on, M: any = null;          /* the pen loads after this file, so the materials are mixed on first use */
+  function mats() {
+    if (M) return M;
+    var A = NEU.rhythmArt;
+    pen = A.pen; up = A.up; on = A.on;
+    return (M = {
+      ink: '#1B1426', brown: '#24141C',
+      hair: A.ramp(['#241A35', '#2F2542', '#3C2F57', '#4C3B69', '#7560A0', '#A896D2']),
+      hood: A.ramp(['#251C4A', '#332860', '#493A80', '#6C57AC', '#9680DA', '#C0AEF4']),
+      scarf: A.ramp(['#8872AE', '#B7A2D2', '#D9C9EA', '#F4ECF8']),
+      pale: A.ramp(['#A87F92', '#D2AFAC', '#F3E2D4', '#FFF6EA']),
+      trous: A.ramp(['#1F182F', '#2C2138', '#3F314D', '#56456A', '#78648C']),
+      coat: A.ramp(['#4A2A1E', '#7A4A24', '#A8742C', '#D09C3E', '#EBC667', '#FBE9AC']),
+      vest: A.ramp(['#33102A', '#561A36', '#812942', '#AC4052', '#D2695F']),
+      skin: A.ramp(['#6B3F47', '#A56A62', '#D39C80', '#EFC8A4', '#FCE6C8']),
+      hairB: A.ramp(['#2E1818', '#4C2B1E', '#724828', '#9C6E3C', '#C79B5C']),
+      boot: A.ramp(['#1D1220', '#33202C', '#50343A', '#7A5448']),
+      gold: A.ramp(['#7A4E1C', '#B8842E', '#EBC255', '#FFF0B0']),
+      steel: A.ramp(['#33324A', '#565A74', '#8A92A8', '#C4CCD8', '#F2F6F8']),
+      glass: A.ramp(['#1D4A40', '#2F7258', '#58A47A', '#A8DCB0'])
+    });
+  }
 
-  var MERCHANT_PAL: Record<string, string> = {
-    k: '#2A1E14',
-    o: INKC,
-    hat: '#E4C46A',
-    hatHi: '#F4DE92',
-    hatLo: '#A8842E',
-    band: '#8A2E40',
-    bandHi: '#B2455A',
-    buckle: '#E4C46A',
-    buckleHi: '#FFF2C4',
-    skin: '#E8DCC8',
-    skinLo: '#BFAF98',
-    eye: '#FFF2C4',
-    pupil: '#2A1E14',
-    stache: '#6B4F2F',
-    mouth: '#2A1020',
-    cloak: '#E4C46A',
-    cloakMid: '#C4A24A',
-    cloakLo: '#8E6E2A',
-    front: '#6B4F2F',
-    frontLo: '#4A3620'
+  /* ── hands ── s = skin, S = shade, g = ring, k = the line between fingers */
+  var HANDS: any = {
+    point: ['.......ss', '..sssssss', '.ssssssSS', 'ssgksS...', 'ssgksS...', 'sSskSS...', '.SSSS....'],
+    open: ['....s.s..', '.s.ss.ss.', '.ss.ssssk', '..ssgksss', '..sssgsS.', '.sssssSS.', '..sssSS..', '...SSS...'],
+    fist: ['..ssss..', '.sskskss', 'sgsksksS', 'ssssssSS', '.sSSSSS.', '..SSSS..'],
+    rest: ['..ssssss..', '.sssskskss', 'ssgssksksS', 'sSSSSSSSSS']
   };
+  function hand(G, kind, x, y, sk, ring, flip, turn?) {
+    var r = HANDS[kind], w = r[0].length, h = r.length, L = pen(14, 14), i, j, c, a, b;
+    for (j = 0; j < h; j++) for (i = 0; i < w; i++) {
+      c = { s: sk[2], S: sk[1], g: ring || sk[2], k: sk[1] }[r[j].charAt(i)];
+      a = (flip ? w - 1 - i : i) - (w >> 1); b = j - (h >> 1);
+      if (c) L.set(7 + (turn ? b * turn : a), 7 + (turn ? -a * turn : b), c);
+    }
+    L.ink(sk === M.pale ? '#5A3F5C' : '#4A2630');
+    G.stamp(L, Math.round(x) - 7, Math.round(y) - 7);
+  }
 
-  var PLAYER_PAL: Record<string, string> = {
-    k: INKC,
-    h: '#241d2e',
-    H: '#3a2f4a',
-    s: '#E8DCC8',
-    S: '#c9b9a2',
-    e: '#241d2e',
-    w: '#FFFFFF',
-    c: '#6F5FA6',
-    C: '#8a7bc4',
-    d: '#54468a',
-    r: '#E23B55',
-    b: '#191426'
+  /* ── the hero ── 68 x 88, soles at (34, 84): the walk hero drawn large, turned three quarters to the left */
+  var HERO_W = 68, HERO_H = 88;
+  /* lean: how far the chest goes; hx, hy: the head on top of that; squat: knees; far = the arm toward the merchant, mic = the other */
+  var HERO: any = {
+    idle: { lean: 0, hx: 0, hy: 0, squat: 0, far: [-15, -20, 0.25, 'fist'], mic: [-9, -34], eye: 'open', mouth: 'smile' },
+    bounce: { lean: 0, hx: 0, hy: 1, squat: 2, far: [-15, -18, 0.3, 'fist'], mic: [-9, -33], eye: 'open', mouth: 'smile' },
+    blink: { lean: 0, hx: 0, hy: 0, squat: 0, far: [-15, -20, 0.25, 'fist'], mic: [-9, -34], eye: 'shut', mouth: 'smile' },
+    sing0: { lean: -5, hx: -4, hy: 1, squat: 1, far: [-28, -33, 0.1, 'point'], mic: [-13, -34], eye: 'open', mouth: 'wide' },
+    sing1: { lean: -1, hx: -2, hy: 3, squat: 8, far: [-20, -9, -0.15, 'open'], mic: [-10, -34], eye: 'down', mouth: 'o' },
+    sing2: { lean: 1, hx: 1, hy: -2, squat: -2, far: [-19, -60, -0.2, 'pointUp'], mic: [-8, -38], eye: 'up', mouth: 'wide' },
+    sing3: { lean: 5, hx: 4, hy: 0, squat: 1, far: [27, -40, -0.2, 'pointR'], mic: [-4, -35], eye: 'shut', mouth: 'wide' },
+    hurt: { lean: 6, hx: 3, hy: 2, squat: 3, far: [-14, -44, -0.3, 'open'], mic: [16, -14], eye: 'pain', mouth: 'grit' },
+    guard: { lean: 0, hx: -1, hy: 3, squat: 6, far: [-7, -24, 0.4, 'fist'], mic: [15, -16], eye: 'shut', mouth: 'flat' },
+    victory: { lean: 0, hx: 0, hy: -1, squat: -1, far: [-15, -20, 0.3, 'fist'], mic: [24, -55], eye: 'happy', mouth: 'wide' }
   };
-
-  /* Helper to expand a 9x13 base grid (4x each cell) and apply clean 1-logical
-     refinements so every row in PLAYER_FRAMES is exact 36x52 row strings. */
-  function buildPlayerStrings(variant: string): string[] {
-    var base9x13 = [
-      '..hhhh...',
-      '.hHhhhh..',
-      '.hssssh..',
-      '.hssssh..',
-      '.hssssh..',
-      '..sssss..',
-      '..cCccc..',
-      '.dccccc..',
-      '..cdccc..',
-      '..cccc...',
-      '..c...c..',
-      '..b...b..',
-      '..b...b..'
-    ];
-    var grid: string[][] = [];
-    var r: number, c: number, dr: number, dc: number;
-    for (r = 0; r < 52; r++) {
-      grid.push([]);
-      for (c = 0; c < 36; c++) grid[r].push('.');
+  function heroLegs(G, x, y, sq) {
+    var T = M.trous, top = y - 20 + sq, k = sq > 3 ? 4 : 1, L = pen(HERO_W, HERO_H);
+    L.poly([x + 1, top - 2, x + 12, top - 2, x + 13 + k, top + 9, x + 11, y - 3, x + 4, y - 3, x + 3, top + 7], T[1]);     /* near leg */
+    L.poly([x + 2, top, x + 5, top, x + 6, y - 4, x + 4, y - 4], T[2]);
+    L.poly([x - 11, top - 2, x + 1, top - 2, x - 1, top + 8, x - 3, y - 3, x - 10, y - 3, x - 12 - k, top + 7], T[2]);
+    L.poly([x - 11, top - 1, x - 8, top - 1, x - 8, y - 4, x - 10, y - 4, x - 12 - k, top + 7], T[3]);
+    L.line([x - 6, top + 8, x - 3, top + 7], T[1]); L.line([x + 6, top + 9, x + 10, top + 8], T[0]);
+    /* sneakers: pale toe caps so the feet read on the boards */
+    [[-14, 0], [2, 1]].forEach(function (f) {
+      var fx = x + f[0];
+      L.poly([fx + 3, y - 6, fx + 11, y - 6, fx + 12, y - 1, fx, y - 1, fx, y - 4], M.hood[f[1] ? 1 : 2]);
+      L.rect(fx, y - 4, 4, 2, M.scarf[f[1] ? 1 : 2]); L.rect(fx + 5, y - 5, 3, 1, M.scarf[1]);
+      L.rect(fx, y - 2, 12, 1, M.scarf[f[1] ? 0 : 1]); L.rect(fx + 1, y - 1, 11, 1, M.trous[0]);
+    });
+    L.ink(M.ink); G.stamp(L, 0, 0);
+  }
+  function heroTorso(G, x, y, p) {
+    var H = M.hood, L = pen(HERO_W, HERO_H), t = y - 38 + p.squat, b = y - 18 + p.squat, l = p.lean, dark = p === HERO.guard || p === HERO.hurt;
+    /* the hoodie: narrow shoulders, a bell at the hem */
+    L.poly([x - 9 + l, t, x + 9 + l, t, x + 12 + l, t + 5, x + 13 + l * 0.4, b - 4, x + 12, b + 1, x - 12, b + 1, x - 13 + l * 0.4, b - 4, x - 12 + l, t + 5], H[3]);
+    L.poly([x - 9 + l, t, x - 4 + l, t, x - 7 + l * 0.5, b, x - 12, b, x - 13 + l * 0.4, b - 4, x - 12 + l, t + 5], H[4]);
+    L.poly([x + 5 + l, t, x + 10 + l, t, x + 13 + l * 0.4, b - 4, x + 12, b, x + 5, b], H[2]);
+    L.poly([x + 9 + l, t + 3, x + 12 + l, t + 5, x + 13 + l * 0.4, b - 4, x + 10, b, x + 9, b - 6], H[1]);
+    /* folds, pocket, ribbed hem */
+    L.line([x - 9 + l, t + 9, x - 5 + l, t + 11], H[3]); L.line([x + 3 + l, t + 8, x + 7 + l, t + 11], H[1]);
+    L.poly([x - 8, b - 7, x + 5, b - 7, x + 8, b - 1, x - 10, b - 1], on(up(-1)));
+    L.line([x - 7, b - 7, x + 5, b - 7], H[4]); L.line([x - 9, b - 3, x - 7, b - 7], H[4]);
+    for (var i = -12; i < 12; i += 2) L.rect(x + i, b, 1, 1, H[1]);
+    /* the small heart on the chest: the soul has left it while he dodges */
+    var e = dark ? ['#251C4A', '#251C4A'] : ['#E23B55', '#FF9AAC'];
+    L.rows(x - 5 + Math.round(l * 0.7), t + 7, ['a.a', 'baa', '.a.'], { a: e[0], b: e[1] });
+    /* hood behind the neck, scarf, its tail in the wind */
+    L.poly([x + 5 + l, t - 3, x + 13 + l, t - 1, x + 13 + l, t + 5, x + 6 + l, t + 4], H[2]);
+    L.poly([x + 9 + l, t, x + 13 + l, t, x + 13 + l, t + 5, x + 9 + l, t + 4], H[1]);
+    var S = M.scarf;
+    L.poly([x - 11 + l, t - 4, x + 9 + l, t - 4, x + 11 + l, t, x + 8 + l, t + 4, x - 7 + l, t + 5, x - 12 + l, t + 1], S[2]);
+    L.poly([x - 10 + l, t - 3, x + 1 + l, t - 3, x - 3 + l, t, x - 11 + l, t], S[3]);
+    L.poly([x - 6 + l, t + 3, x + 10 + l, t, x + 8 + l, t + 4, x - 6 + l, t + 5], S[1]);
+    L.line([x - 7 + l, t + 1, x + 1 + l, t + 1, x + 6 + l, t - 1], S[1]);
+    L.poly([x + 8 + l, t, x + 13 + l, t + 1, x + 18 + l * 0.6, t + 9, x + 17 + l * 0.6, t + 15, x + 13 + l * 0.6, t + 12, x + 11 + l, t + 6], S[2]);
+    L.poly([x + 12 + l, t + 3, x + 18 + l * 0.6, t + 9, x + 17 + l * 0.6, t + 15, x + 14 + l * 0.6, t + 11], S[1]);
+    L.ink(M.ink); G.stamp(L, 0, 0);
+  }
+  function heroHead(G, cx, cy, p) {
+    var H = M.hair, S = M.pale, L = pen(HERO_W, HERO_H), k = M.ink;
+    /* the round mass of hair, a cowlick, tufts at the nape */
+    L.ball(cx + 1, cy - 2, 18, 17, H.slice(0, 5), -0.4);
+    L.poly([cx + 1, cy - 17, cx + 3, cy - 22, cx + 8, cy - 23, cx + 6, cy - 20, cx + 8, cy - 16], H[2]);
+    L.poly([cx + 2, cy - 18, cx + 4, cy - 22, cx + 7, cy - 23, cx + 4, cy - 18], H[3]);
+    L.poly([cx + 12, cy + 4, cx + 20, cy + 2, cx + 21, cy + 10, cx + 17, cy + 9, cx + 16, cy + 15, cx + 12, cy + 12, cx + 9, cy + 16, cx + 7, cy + 11], H[1]);
+    L.line([cx + 12, cy + 12, cx + 14, cy + 6], H[0]); L.line([cx + 17, cy + 9, cx + 17, cy + 4], H[0]);
+    /* the face: round cheek, small chin, turned left */
+    L.poly([cx - 14, cy - 5, cx + 7, cy - 6, cx + 9, cy + 6, cx + 6, cy + 11, cx + 1, cy + 14, cx - 7, cy + 14, cx - 12, cy + 11, cx - 14, cy + 6], S[2]);
+    L.poly([cx + 3, cy - 4, cx + 9, cy - 4, cx + 9, cy + 6, cx + 6, cy + 11, cx + 1, cy + 14, cx - 3, cy + 14, cx + 3, cy + 10, cx + 5, cy + 4], S[1]);
+    L.rect(cx - 12, cy + 8, 4, 2, '#E59AA4'); L.rect(cx + 1, cy + 8, 4, 2, '#E59AA4');
+    /* bangs: five locks over the brow, the side lock in front of the ear */
+    L.poly([cx - 15, cy - 8, cx + 10, cy - 10, cx + 13, cy + 5, cx + 10, cy + 11, cx + 8, cy + 3, cx + 6, cy + 1, cx + 5, cy - 2, cx + 1, cy + 2, cx, cy - 3, cx - 4, cy + 3, cx - 6, cy - 3, cx - 10, cy + 1, cx - 11, cy - 3, cx - 15, cy + 4, cx - 17, cy - 1], H[2]);
+    L.line([cx - 15, cy + 2, cx - 15, cy - 4], H[3]); L.line([cx - 10, cy - 1, cx - 9, cy - 6, cx - 6, cy - 11], H[3]);
+    L.line([cx - 4, cy + 1, cx - 3, cy - 5, cx, cy - 11], H[3]); L.line([cx + 1, cy, cx + 3, cy - 6], H[1]);
+    L.line([cx + 9, cy + 8, cx + 9, cy - 1, cx + 7, cy - 7], H[1]); L.line([cx + 11, cy + 4, cx + 11, cy - 3], H[3]);
+    /* the sheen: a broken band along the crown */
+    L.poly([cx - 11, cy - 10, cx - 7, cy - 14, cx - 1, cy - 16, cx, cy - 14, cx - 5, cy - 12, cx - 9, cy - 8], H[4]);
+    L.rect(cx + 2, cy - 15, 3, 2, H[4]); L.line([cx - 9, cy - 11, cx - 6, cy - 13], H[5]);
+    L.line([cx + 14, cy - 9, cx + 17, cy - 3, cx + 17, cy + 1], H[3]);
+    L.ink(k);
+    /* features */
+    var ex = cx - 10, fx = cx + 1, ey = cy + 2;
+    function eye(x) {
+      if (p.eye === 'shut') { L.line([x, ey + 3, x + 1, ey + 4, x + 3, ey + 4], k); return; }
+      if (p.eye === 'happy') { L.line([x, ey + 3, x + 1, ey + 2, x + 2, ey + 2, x + 3, ey + 3], k); return; }
+      if (p.eye === 'pain') { L.line([x, ey + 1, x + 3, ey + 3, x, ey + 5], k); return; }
+      L.rect(x, ey, 4, 6, k); L.cut(x, ey, 0, 0); L.set(x, ey, S[2]); L.set(x + 3, ey + 5, S[2]);
+      L.rect(x + 1, ey + 3, 2, 2, '#7560A0');
+      L.rect(x + (p.eye === 'up' ? 1 : 0) + 1, ey + (p.eye === 'down' ? 3 : 1), 1, 2, '#FFFFFF');
     }
-    var yShift = variant === 'guard' ? 1 : 0;
-    var xShift = variant === 'hurt' ? 1 : 0;
-    for (r = 0; r < 13; r++) {
-      for (c = 0; c < 9; c++) {
-        var ch = base9x13[r].charAt(c);
-        if (ch === '.') continue;
-        for (dr = 0; dr < 4; dr++) {
-          for (dc = 0; dc < 4; dc++) {
-            var ty = r * 4 + dr + (r < 10 ? yShift : 0);
-            var tx = c * 4 + dc + (r < 10 ? xShift : 0);
-            if (ty >= 1 && ty < 51 && tx >= 1 && tx < 35) grid[ty][tx] = ch;
-          }
-        }
-      }
-    }
-    /* Refine head crown, jaw, hair & shoulder contours cleanly without breaking interior continuity */
-    var clear = function (x: number, y: number) { if (y >= 0 && y < 52 && x >= 0 && x < 36) grid[y][x] = '.'; };
-    var put = function (x: number, y: number, ch: string) { if (y >= 0 && y < 52 && x >= 0 && x < 36) grid[y][x] = ch; };
-
-    /* Hair crown top corner bevels */
-    clear(8 + xShift, 1 + yShift); clear(9 + xShift, 1 + yShift);
-    clear(22 + xShift, 1 + yShift); clear(23 + xShift, 1 + yShift);
-    clear(4 + xShift, 4 + yShift); clear(4 + xShift, 5 + yShift);
-    clear(26 + xShift, 4 + yShift); clear(27 + xShift, 4 + yShift);
-    put(8 + xShift, 4 + yShift, 'H'); put(9 + xShift, 4 + yShift, 'H');
-    put(10 + xShift, 5 + yShift, 'H'); put(11 + xShift, 5 + yShift, 'H');
-    /* Solid lower jaw & neck (connects face cleanly into jacket collar) */
-    for (c = 8; c < 24; c++) put(c + xShift, 18 + yShift, 'S');
-    for (c = 9; c < 23; c++) put(c + xShift, 19 + yShift, 'S');
-    for (c = 10; c < 22; c++) { put(c + xShift, 22 + yShift, 'S'); put(c + xShift, 23 + yShift, 'S'); }
-    /* Left-facing 2x2 eye with 1x1 glint (or wince in hurt) */
-    if (variant === 'hurt') {
-      put(6 + xShift, 13 + yShift, 'k'); put(7 + xShift, 13 + yShift, 'k');
-    } else {
-      put(6 + xShift, 12 + yShift, 'e'); put(7 + xShift, 12 + yShift, 'w');
-      put(6 + xShift, 13 + yShift, 'e'); put(7 + xShift, 13 + yShift, 'e');
-    }
-    /* Stepped jacket shoulders & hem without cutting leg connection */
-    clear(26 + xShift, 24 + yShift); clear(27 + xShift, 24 + yShift);
-    clear(8 + xShift, 39 + yShift); clear(23 + xShift, 39 + yShift);
-    for (c = 10; c < 25; c++) {
-      if (grid[25 + yShift] && grid[25 + yShift][c + xShift] === 'c') put(c + xShift, 25 + yShift, 'C');
-    }
-    for (r = 28; r < 39; r++) {
-      for (c = 21; c < 27; c++) {
-        if (grid[r + yShift] && grid[r + yShift][c + xShift] === 'c') put(c + xShift, r + yShift, 'd');
-      }
-    }
-    /* 3x3 heart-red chest mark in idle/victory; dark socket in guard/hurt */
-    var mark = (variant === 'guard' || variant === 'hurt') ? 'b' : 'r';
-    for (dr = 0; dr < 3; dr++) {
-      for (dc = 0; dc < 3; dc++) {
-        put(11 + dc + xShift, 29 + dr + yShift, mark);
-      }
-    }
-    if (variant === 'victory') {
-      put(12 + xShift, 28 + yShift, 'C');
-      put(12 + xShift, 32 + yShift, 'C');
-    }
-
-    /* 1-logical outline around all non-empty cells (staying inside 36x52) */
-    var out: string[][] = [];
-    for (r = 0; r < 52; r++) {
-      out.push([]);
-      for (c = 0; c < 36; c++) out[r].push(grid[r][c]);
-    }
-    for (r = 0; r < 52; r++) {
-      for (c = 0; c < 36; c++) {
-        if (grid[r][c] !== '.') continue;
-        var touches = false;
-        for (dr = -1; dr <= 1 && !touches; dr++) {
-          for (dc = -1; dc <= 1; dc++) {
-            var nr = r + dr, nc = c + dc;
-            if (nr >= 0 && nr < 52 && nc >= 0 && nc < 36 && grid[nr][nc] !== '.') {
-              touches = true; break;
-            }
-          }
-        }
-        if (touches) out[r][c] = 'k';
-      }
-    }
-    var rows: string[] = [];
-    for (r = 0; r < 52; r++) rows.push(out[r].join(''));
-    return rows;
+    eye(ex); eye(fx);
+    if (p.eye === 'pain') L.rows(cx + 16, cy - 12, ['.a.', '.a.', 'aba', 'aaa', '.a.'], { a: '#8AD2EA', b: '#FFFFFF' });
+    var mx = cx - 6, my = cy + 10;
+    if (p.mouth === 'wide') { L.rows(mx - 1, my - 1, ['kkkkkk', 'kwwwwk', 'kmmmmk', '.krrk.', '..kk..'], { k: k, m: '#5A1A34', r: '#E0647A', w: '#FFFFFF' }); }
+    else if (p.mouth === 'o') L.rows(mx, my - 1, ['.kk.', 'kmmk', 'kmrk', '.kk.'], { k: k, m: '#5A1A34', r: '#E0647A' });
+    else if (p.mouth === 'grit') L.rows(mx - 1, my, ['kkkkkk', 'kwkwkw', 'kkkkkk'], { k: k, w: '#FFFFFF' });
+    else if (p.mouth === 'flat') L.rect(mx, my + 1, 3, 1, k);
+    else L.line([mx - 1, my, mx, my + 1, mx + 2, my + 1, mx + 3, my], k);
+    G.stamp(L, 0, 0);
+  }
+  function heroArm(G, x0, y0, x1, y1, bend, kind, bias) {
+    var L = pen(HERO_W, HERO_H), k = kind === 'pointUp' || kind === 'pointR' ? 'point' : kind, d = Math.hypot(x1 - x0, y1 - y0) || 1, ux = (x1 - x0) / d, uy = (y1 - y0) / d;
+    L.limb(x0, y0, x1 - ux * 4, y1 - uy * 4, bend, 4.6, 4, M.hood, bias);
+    L.limb(x1 - ux * 5, y1 - uy * 5, x1 - ux * 4, y1 - uy * 4, 0, 4, 4, M.hood, bias - 1);
+    L.ink(M.ink);
+    hand(L, k, x1, y1, M.pale, null, kind === 'point' || kind === 'open' ? x1 < x0 : false, kind === 'pointUp' ? 1 : 0);
+    G.stamp(L, 0, 0);
+  }
+  function microphone(G, x, y, dx, dy) {
+    var L = pen(HERO_W, HERO_H), S = M.steel, i;
+    for (i = 0; i < 9; i++) L.rect(Math.round(x + dx * i) - 1, Math.round(y + dy * i) - 1, 3, 3, i < 6 ? '#3A3350' : S[1]);
+    var hx = x + dx * 11, hy = y + dy * 11;
+    L.ball(hx, hy, 4, 4, S.slice(1), 0.2);
+    L.rect(Math.round(hx) - 2, Math.round(hy), 1, 1, S[1]); L.rect(Math.round(hx), Math.round(hy) + 1, 1, 1, S[1]); L.rect(Math.round(hx), Math.round(hy) - 2, 1, 1, S[2]);
+    L.ink(M.ink); G.stamp(L, 0, 0);
+  }
+  function hero(name) {
+    var p = HERO[name] || HERO.idle, G = pen(HERO_W, HERO_H), x = 34, y = 84, s = p.squat, l = p.lean, top = y - 32 + s;
+    heroLegs(G, x, y, s);
+    var back = p === HERO.sing3 || p === HERO.victory;
+    if (p === HERO.victory) { heroArm(G, x + 9 + l, top - 1, x + p.mic[0], y + p.mic[1], -0.25, 'fist', 0); microphone(G, x + p.mic[0], y + p.mic[1] - 3, 0.1, -1); }
+    heroTorso(G, x, y, p);
+    if (p === HERO.sing2) heroArm(G, x - 9 + l, top - 1, x + p.far[0], y + p.far[1], p.far[2], p.far[3], 0.4);
+    if (p === HERO.sing3) heroArm(G, x + 9 + l, top, x + p.far[0], y + p.far[1], p.far[2], 'pointR', 0);
+    heroHead(G, x - 1 + l + p.hx, y - 53 + s + p.hy, p);
+    if (!back && p !== HERO.sing2) heroArm(G, x - 9 + l, top, x + p.far[0], y + p.far[1] + (s > 3 ? 0 : s), p.far[2], p.far[3], 0.4);
+    if (p === HERO.victory) heroArm(G, x - 9 + l, top, x + p.far[0], y + p.far[1], p.far[2], 'fist', 0.4);
+    else if (p === HERO.hurt || p === HERO.guard) { microphone(G, x + p.mic[0], y + p.mic[1], 0.5, 0.86); heroArm(G, x + 9 + l, top, x + p.mic[0], y + p.mic[1], -0.2, 'fist', -0.4); }
+    else { microphone(G, x + p.mic[0] + 6 + l, y + p.mic[1] + s + 5, -0.62, -0.5); heroArm(G, x + 9 + l, top + 1, x + p.mic[0] + 6 + l, y + p.mic[1] + s + 6, 0.55, 'fist', -0.2); }
+    return G;
+  }
+  var heroMemo: any = {};
+  function heroFrame(name, hot?) {
+    mats();
+    var key = name + (hot ? '!' : '');
+    if (!heroMemo[key]) { var G = hero(name); if (hot) NEU.rhythmArt.embers(G, -1, M.ink); heroMemo[key] = G.bake(); }
+    return heroMemo[key];
   }
 
-  var PLAYER_FRAMES: Record<string, string[]> = {
-    idle: buildPlayerStrings('idle'),
-    guard: buildPlayerStrings('guard'),
-    hurt: buildPlayerStrings('hurt'),
-    victory: buildPlayerStrings('victory')
-  };
-
-  /* 2-logical limb ending in a 3x3 hand, integer-snapped on pitch P.
-     Drawn before the counter so the counter hides its root. */
-  function duelArm(g: any, x0: number, y0: number, x1: number, y1: number, P: number, cloth?: string, light?: string, ink?: string) {
-    var dx = x1 - x0, dy = y1 - y0;
-    var n = Math.max(2, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / 2));
-    var i: number, lx: number, ly: number;
-    var inkC = ink || INKC;
-    var sleeve = cloth || '#B8923E';
-    var sleeveHi = light || '#E4C46A';
-    var hand = '#E8DCC8';
-    /* Ink pass */
-    g.fillStyle = inkC;
-    for (i = 0; i <= n; i++) {
-      lx = Math.round(x0 + dx * i / n);
-      ly = Math.round(y0 + dy * i / n);
-      if (i === n) g.fillRect((lx - 2) * P, (ly - 2) * P, 5 * P, 5 * P);
-      else g.fillRect((lx - 2) * P, (ly - 2) * P, 4 * P, 4 * P);
+  /* ── the merchant ── 104 x 96, the counter line at (52, 76); boots 16 lower */
+  var MERCH_W = 104, MERCH_H = 96, AX = 52, AY = 76;
+  function brocade(x, y, old) {            /* a woven diamond with a gold heart, every 6 x 6, half dropped */
+    var V = M.vest, i = ((x + (Math.floor(y / 6) & 1) * 3) % 6 + 6) % 6, j = (y % 6 + 6) % 6, d = Math.abs(i - 2) + Math.abs(j - 2);
+    return d === 0 ? M.gold[2] : d === 1 ? V[1] : d === 2 ? V[3] : V[2];
+  }
+  function merchBody(G, dy, lean) {
+    var C = M.coat, B = M.hairB, x = AX, y = AY, L = pen(MERCH_W, MERCH_H), t = y - 27 + dy, l = lean;
+    /* boots and breeches, hidden behind the counter while he is at the stall */
+    [[-15, 1], [3, 0]].forEach(function (f) {
+      L.poly([x + f[0] + 1, y + 4, x + f[0] + 11, y + 4, x + f[0] + 10, y + 11, x + f[0] + 2, y + 11], M.vest[f[1]]);
+      L.poly([x + f[0], y + 9, x + f[0] + 11, y + 9, x + f[0] + 13, y + 16, x + f[0] - 1, y + 16], M.boot[1 + f[1]]);
+      L.rect(x + f[0], y + 9, 11, 1, M.gold[1]); L.rect(x + f[0] + 1, y + 12, 3, 2, M.boot[3]);
+    });
+    /* the coat: heavy shoulders, a belly, skirts that split */
+    L.poly([x - 14 + l, t, x + 14 + l, t, x + 22 + l, t + 5, x + 25 + l * 0.5, t + 15, x + 23, y - 2, x + 25, y + 9, x + 7, y + 10, x + 5, y + 4, x - 5, y + 4, x - 7, y + 10, x - 25, y + 9, x - 23, y - 2, x - 25 + l * 0.5, t + 15, x - 22 + l, t + 5], C[3]);
+    L.poly([x - 14 + l, t, x - 7 + l, t, x - 13, y - 6, x - 17, y + 9, x - 25, y + 9, x - 23, y - 2, x - 25 + l * 0.5, t + 15, x - 22 + l, t + 5], C[4]);
+    L.poly([x + 12 + l, t, x + 22 + l, t + 5, x + 25 + l * 0.5, t + 15, x + 23, y - 2, x + 25, y + 9, x + 15, y + 9, x + 16, y - 6], C[2]);
+    L.poly([x + 20 + l, t + 5, x + 25 + l * 0.5, t + 15, x + 23, y - 2, x + 25, y + 9, x + 20, y + 9, x + 20, y - 4], C[1]);
+    L.line([x - 21, y + 7, x - 17, y - 8, x - 18 + l, t + 12], C[3]); L.line([x + 18, y + 8, x + 16, y - 5], C[1]);
+    L.line([x - 20 + l, t + 6, x - 15 + l, t + 3], C[5]);
+    L.line([x - 24, y + 7, x - 8, y + 8], M.gold[1]); L.line([x + 8, y + 8, x + 24, y + 7], M.gold[0]);
+    /* the waistcoat over the belly */
+    L.poly([x - 7 + l, t, x + 7 + l, t, x + 11, y - 12, x + 10, y, x + 5, y + 5, x - 5, y + 5, x - 10, y, x - 11, y - 12], brocade);
+    L.poly([x + 5 + l, t + 4, x + 8 + l, t + 2, x + 11, y - 12, x + 10, y, x + 5, y + 5, x + 6, y - 8], on(up(-1)));
+    L.poly([x - 9, y + 1, x + 9, y + 1, x + 5, y + 5, x - 5, y + 5], on(up(-1)));
+    L.line([x + Math.round(l / 2), t + 9, x, y + 4], M.vest[0]);
+    for (var i = 0; i < 4; i++) { L.rect(x - 2, t + 10 + i * 6, 2, 2, M.gold[2]); L.set(x - 2, t + 10 + i * 6, M.gold[3]); L.set(x - 1, t + 11 + i * 6, M.gold[1]); }
+    L.line([x + 1, y - 9, x + 4, y - 6, x + 8, y - 8], M.gold[2]); L.rect(x + 7, y - 8, 3, 3, M.gold[2]); L.set(x + 7, y - 8, M.gold[3]);
+    /* pocket flaps */
+    L.rect(x - 21, y - 3, 8, 3, C[3]); L.rect(x - 21, y - 3, 8, 1, C[5]); L.rect(x - 21, y, 8, 1, C[1]);
+    L.rect(x + 13, y - 3, 7, 3, C[1]); L.rect(x + 13, y - 3, 7, 1, C[3]);
+    /* a fur collar down to the first button */
+    L.poly([x - 15 + l, t - 3, x - 5 + l, t - 4, x - 3 + l, t + 2, x - 6 + l, t + 9, x - 9 + l, t + 14, x - 12 + l, t + 10, x - 15 + l, t + 9, x - 16 + l, t + 5, x - 19 + l, t + 3], B[2]);
+    L.poly([x + 5 + l, t - 4, x + 15 + l, t - 3, x + 19 + l, t + 3, x + 16 + l, t + 5, x + 15 + l, t + 9, x + 12 + l, t + 10, x + 9 + l, t + 14, x + 6 + l, t + 9, x + 3 + l, t + 2], B[1]);
+    [[-15, 0], [-11, 3], [-14, 5], [-9, 7], [-10, -1], [-7, 1]].forEach(function (q) { L.line([x + q[0] + l, t + q[1], x + q[0] + 2 + l, t + q[1] + 2], B[3]); });
+    [[-16, 1], [-12, -2], [-8, 4]].forEach(function (q) { L.rect(x + q[0] + l, t + q[1], 2, 1, B[4]); });
+    [[8, 0], [12, 3], [9, 6], [13, -1]].forEach(function (q) { L.line([x + q[0] + l, t + q[1] + 1, x + q[0] + 1 + l, t + q[1] + 3], B[2]); });
+    /* cravat and its pin */
+    L.poly([x - 5 + l, t - 4, x + 5 + l, t - 4, x + 4 + l, t + 3, x + 6 + l, t + 8, x + l, t + 11, x - 5 + l, t + 8, x - 4 + l, t + 3], M.scarf[2]);
+    L.poly([x + 1 + l, t - 4, x + 5 + l, t - 4, x + 4 + l, t + 3, x + 6 + l, t + 8, x + 1 + l, t + 10], M.scarf[1]);
+    L.line([x - 3 + l, t + 5, x - 2 + l, t + 8], M.scarf[1]);
+    L.rect(x - 2 + l, t + 2, 3, 3, '#4AC2A0'); L.set(x - 2 + l, t + 2, '#D8FFE8'); L.set(x + l, t + 4, '#1F6E5E');
+    L.ink(M.brown); G.stamp(L, 0, 0);
+  }
+  /* eyes: open | shut | wince | glare; mouth: hum | sing | laugh | grim */
+  function merchHead(G, hx, hy, f) {
+    var S = M.skin, B = M.hairB, H = M.coat, L = pen(MERCH_W, MERCH_H), x = AX + hx, y = AY - 27 + hy, k = M.brown, i;
+    /* sideburns, ears, the long face */
+    L.poly([x - 13, y - 21, x + 13, y - 21, x + 14, y - 10, x + 12, y - 4, x - 12, y - 4, x - 14, y - 10], B[1]);
+    L.line([x - 13, y - 17, x - 12, y - 7], B[3]); L.line([x - 11, y - 16, x - 11, y - 6], B[2]);
+    L.poly([x - 16, y - 15, x - 12, y - 15, x - 12, y - 8, x - 15, y - 9], S[2]); L.rect(x - 14, y - 13, 1, 3, S[1]);
+    L.poly([x + 12, y - 15, x + 16, y - 15, x + 15, y - 9, x + 12, y - 8], S[1]);
+    L.poly([x - 10, y - 21, x + 11, y - 21, x + 11, y - 6, x + 8, y + 1, x + 3, y + 4, x - 4, y + 4, x - 8, y + 1, x - 10, y - 6], S[3]);
+    L.poly([x + 7, y - 21, x + 11, y - 21, x + 11, y - 6, x + 8, y + 1, x + 3, y + 4, x - 1, y + 4, x + 5, y, x + 8, y - 6], S[2]);
+    L.rect(x - 10, y - 21, 21, 3, S[1]); L.rect(x - 9, y - 18, 17, 1, S[2]);                          /* the brim's shade */
+    L.rect(x - 9, y - 8, 4, 2, '#E08E7C'); L.rect(x + 7, y - 8, 3, 2, '#C9705F');
+    /* eyes under heavy lids, looking where the note goes */
+    [x - 8, x + 3].forEach(function (ex, n) {
+      if (f.eye === 'open' || f.eye === 'glare') {
+        L.rect(ex, y - 14, 6, 5, k); L.rect(ex + 1, y - 13, 4, 3, '#FFF2C4');
+        L.rect(ex + 2 + Math.max(-1, Math.min(1, f.px)), y - 13 + (f.py > 0 ? 1 : 0), 2, 2, k);
+        L.rect(ex, y - 14, 6, 1, f.py < 0 ? k : S[1]); L.rect(ex, y - 15, 6, 1, S[2]); L.rect(ex, y - 9, 6, 1, S[2]);
+      } else if (f.eye === 'wince') L.line(n ? [ex + 4, y - 13, ex, y - 11, ex + 4, y - 9] : [ex, y - 13, ex + 4, y - 11, ex, y - 9], k);
+      else L.line([ex, y - 11, ex + 1, y - 12, ex + 4, y - 12, ex + 5, y - 11], k);
+      /* brows like two brushes */
+      var g = f.eye === 'glare' ? 2 : 0, r = f.py < 0 || f.eye === 'shut' ? 1 : 0;
+      L.poly(n ? [ex - 1, y - 17 + g - r, ex + 6, y - 18 - r, ex + 8, y - 15 - r, ex - 1, y - 14 + g - r] : [ex - 2, y - 15 - r, ex, y - 18 - r, ex + 7, y - 17 + g - r, ex + 7, y - 14 + g - r], B[n ? 1 : 2]);
+      if (!n) L.rect(ex + 1, y - 17 - r, 3, 1, B[3]);
+    });
+    /* the mouth first, so the moustache hangs over it */
+    if (f.mouth === 'sing') { L.oval(x + 1, y + 1, 4, 4, '#4A1226'); L.rect(x - 1, y + 3, 4, 1, '#D2606A'); L.rect(x - 1, y - 1, 4, 1, '#FFF6EA'); }
+    else if (f.mouth === 'laugh') { L.poly([x - 7, y - 3, x + 9, y - 3, x + 6, y + 3, x + 1, y + 5, x - 4, y + 3], '#4A1226'); L.rect(x - 5, y - 1, 12, 1, '#FFF6EA'); L.rect(x - 2, y + 2, 6, 2, '#D2606A'); }
+    else if (f.mouth === 'grim') L.line([x - 3, y + 2, x + 1, y + 1, x + 5, y + 2], k);
+    else L.line([x - 2, y + 1, x + 4, y + 1], S[0]);
+    L.rect(x - 1, y + 5, 4, 2, B[2]); L.rect(x, y + 7, 2, 1, B[1]);                                       /* chin tuft */
+    /* the moustache: two swept wings, waxed tips */
+    var d = f.mouth === 'grim' ? 2 : f.mouth === 'laugh' ? -1 : 0, m = y - 3;
+    L.poly([x, m - 3, x - 5, m - 3, x - 10, m, x - 14, m - 1 + d, x - 17, m - 5 + d * 3, x - 15, m - 6 + d * 3, x - 18, m - 6 + d * 4, x - 19, m - 1 + d * 2, x - 14, m + 4 + d, x - 7, m + 4, x, m + 1], B[3]);
+    L.poly([x + 1, m - 3, x + 6, m - 3, x + 11, m, x + 15, m - 1 + d, x + 18, m - 5 + d * 3, x + 16, m - 6 + d * 3, x + 19, m - 6 + d * 4, x + 20, m - 1 + d * 2, x + 15, m + 4 + d, x + 8, m + 4, x + 1, m + 1], B[2]);
+    L.line([x - 16, m + d, x - 11, m + 3, x - 5, m + 3], B[1]); L.line([x + 17, m + d, x + 12, m + 3, x + 6, m + 3], B[1]);
+    L.line([x - 11, m + 1, x - 5, m - 2, x - 2, m - 2], B[4]); L.line([x + 5, m - 1, x + 10, m + 1], B[3]);
+    /* the nose */
+    L.poly([x - 1, y - 13, x + 3, y - 13, x + 5, y - 7, x + 5, y - 4, x + 2, y - 3, x - 3, y - 4, x - 3, y - 7], S[3]);
+    L.poly([x + 2, y - 13, x + 3, y - 13, x + 5, y - 7, x + 5, y - 4, x + 1, y - 3, x + 3, y - 6], S[2]);
+    L.rect(x - 2, y - 7, 2, 2, S[4]); L.line([x - 3, y - 4, x + 3, y - 3], S[1]);
+    /* the hat: a flared stovepipe, a wine band, a price tag nobody has paid */
+    L.poly([x - 11, y - 21, x - 13, y - 37, x + 14, y - 37, x + 12, y - 21], H[3]);
+    L.poly([x - 11, y - 21, x - 13, y - 37, x - 7, y - 37, x - 6, y - 21], H[4]); L.line([x - 10, y - 24, x - 11, y - 35], H[5]);
+    L.poly([x + 5, y - 21, x + 6, y - 37, x + 14, y - 37, x + 12, y - 21], H[2]); L.poly([x + 9, y - 21, x + 10, y - 37, x + 14, y - 37, x + 12, y - 21], H[1]);
+    L.oval(x + 0.5, y - 37, 13.5, 2.5, H[4]); L.oval(x + 1.5, y - 37, 10, 1.5, H[2]);
+    L.poly([x - 11, y - 26, x + 13, y - 26, x + 12, y - 21, x - 11, y - 21], M.vest[3]); L.line([x - 11, y - 26, x + 3, y - 26], M.vest[4]); L.rect(x + 6, y - 26, 7, 5, M.vest[1]);
+    L.rect(x - 3, y - 27, 7, 6, M.gold[2]); L.rect(x - 1, y - 25, 3, 3, M.vest[1]); L.rect(x - 3, y - 27, 7, 1, M.gold[3]); L.rect(x + 3, y - 26, 1, 5, M.gold[1]);
+    L.poly([x + 7, y - 25, x + 12, y - 33, x + 17, y - 30, x + 12, y - 22], M.scarf[2]); L.line([x + 10, y - 27, x + 13, y - 30], M.vest[2]); L.line([x + 11, y - 25, x + 14, y - 28], M.vest[2]);
+    L.poly([x - 20, y - 20, x - 17, y - 23, x - 9, y - 21, x + 10, y - 21, x + 18, y - 23, x + 21, y - 20, x + 16, y - 17, x - 15, y - 17], H[4]);
+    L.poly([x - 18, y - 19, x + 19, y - 19, x + 16, y - 17, x - 15, y - 17], H[1]); L.line([x - 18, y - 21, x - 9, y - 20, x + 8, y - 20], H[5]);
+    L.poly([x + 8, y - 21, x + 18, y - 23, x + 21, y - 20, x + 18, y - 19, x + 8, y - 19], H[2]);
+    L.ink(k); G.stamp(L, 0, 0);
+    if (f.eye === 'wince') { G.rows(x - 22, y - 26, ['.a.', 'aba', 'aaa'], { a: '#8AD2EA', b: '#FFFFFF' }); G.rows(x + 21, y - 30, ['.a.', 'aba', 'aaa'], { a: '#8AD2EA', b: '#FFFFFF' }); }
+  }
+  function merchArm(G, a, kind, flip, turn, bias) {
+    var L = pen(MERCH_W, MERCH_H), x0 = AX + a[0], y0 = AY + a[1], x1 = AX + a[2], y1 = AY + a[3], d = Math.hypot(x1 - x0, y1 - y0) || 1, ux = (x1 - x0) / d, uy = (y1 - y0) / d, C = M.coat;
+    L.limb(x0, y0, x1 - ux * 6, y1 - uy * 6, a[4] || 0, 6, 5.5, C, bias);
+    L.limb(x1 - ux * 7, y1 - uy * 7, x1 - ux * 5, y1 - uy * 5, 0, 6, 6, M.hairB, 0.4);                          /* fur cuff */
+    L.ink(M.brown);
+    hand(L, kind, x1, y1, M.skin, M.gold[2], flip, turn);
+    G.stamp(L, 0, 0);
+  }
+  /* the wares he winds up with, drawn at the hand */
+  function prop(G, kind, x, y) {
+    var L = pen(MERCH_W, MERCH_H), D = M.gold, T = M.steel, W = M.hairB, E = M.glass;
+    x += AX; y += AY;
+    if (kind === 'coin') { L.ball(x, y - 7, 5, 5, D, 0.2); L.oval(x, y - 7, 3, 3, D[1]); L.rect(x - 1, y - 9, 1, 4, D[3]); L.rect(x, y - 9, 1, 4, D[2]); }
+    else if (kind === 'bottle') {
+      L.poly([x - 2, y - 15, x + 2, y - 15, x + 2, y - 9, x + 5, y - 6, x + 5, y + 3, x - 5, y + 3, x - 5, y - 6, x - 2, y - 9], E[1]);
+      L.line([x - 4, y + 1, x - 4, y - 5, x - 1, y - 9], E[3]); L.rect(x - 2, y - 4, 6, 4, M.scarf[2]); L.rect(x - 1, y - 3, 4, 1, M.vest[2]); L.rect(x - 2, y - 17, 4, 3, W[3]);
+    } else if (kind === 'axe') axe(L, x, y - 4, 0);
+    else {
+      L.poly([x - 5, y - 9, x + 5, y - 9, x + 9, y - 2, x + 8, y + 4, x - 8, y + 4, x - 9, y - 2], W[3]); L.poly([x - 5, y - 9, x - 1, y - 9, x - 4, y + 3, x - 8, y + 3, x - 9, y - 2], W[4]);
+      L.poly([x - 6, y - 14, x + 6, y - 14, x + 3, y - 9, x - 3, y - 9], W[2]); L.rect(x - 4, y - 10, 9, 2, M.vest[3]); L.ball(x, y - 2, 3, 3, D, 0.2); L.rect(x - 3, y - 15, 3, 2, D[2]); L.rect(x + 1, y - 16, 3, 2, D[3]);
     }
-    /* Fill pass: 2x2 sleeve segments ending in 3x3 hand */
-    for (i = 0; i <= n; i++) {
-      lx = Math.round(x0 + dx * i / n);
-      ly = Math.round(y0 + dy * i / n);
-      if (i === n) {
-        g.fillStyle = hand;
-        g.fillRect((lx - 1) * P, (ly - 1) * P, 3 * P, 3 * P);
-      } else {
-        g.fillStyle = sleeve;
-        g.fillRect((lx - 1) * P, (ly - 1) * P, 2 * P, 2 * P);
-        g.fillStyle = sleeveHi;
-        g.fillRect((lx - 1) * P, (ly - 1) * P, 2 * P, P);
-      }
-    }
+    L.ink(M.brown); G.stamp(L, 0, 0);
+  }
+  /* the axe itself: a bearded blade on an ash haft, standing on (x, y) */
+  function axe(L, x, y, tip) {
+    var T = M.steel, W = M.hairB;
+    L.rect(x - 1, y - 14, 3, 22, W[3]); L.rect(x - 1, y - 14, 1, 22, W[4]); L.rect(x + 1, y - 14, 1, 22, W[1]);
+    L.rect(x - 1, y + 2, 3, 1, M.vest[3]); L.rect(x - 1, y + 4, 3, 1, M.vest[3]);
+    L.poly([x - 2, y - 13, x + 4, y - 14, x + 10, y - 17, x + 12, y - 11, x + 11, y - 4, x + 7, y - 2, x + 5, y - 7, x - 2, y - 7], T[2]);
+    L.poly([x + 8, y - 16, x + 10, y - 17, x + 12, y - 11, x + 11, y - 4, x + 7, y - 2, x + 9, y - 8], T[4]);
+    L.poly([x - 2, y - 13, x + 4, y - 14, x + 8, y - 16, x + 7, y - 12, x - 2, y - 11], T[3]); L.rect(x - 3, y - 13, 6, 6, T[1]); L.rect(x - 3, y - 13, 6, 1, T[3]); L.rect(x - 1, y - 11, 2, 2, M.gold[2]);
   }
 
-  /* Props held in the Merchant's raise poses (drawn at logical pitch P) */
-  function drawMerchantProp(g: any, kind: string, hx: number, hy: number, P: number) {
-    var R = function (ox: number, oy: number, w: number, h: number, col: string) {
-      g.fillStyle = col;
-      g.fillRect((hx + ox) * P, (hy + oy) * P, w * P, h * P);
-    };
-    if (kind === 'coin') {
-      /* 3x3 coin with 1-logical ink border */
-      R(-2, -2, 5, 5, INKC);
-      R(-1, -1, 3, 3, '#C89A1A');
-      R(-1, -1, 2, 2, '#FFE35A');
-      R(0, 0, 1, 1, '#FFF6C0');
-    } else if (kind === 'bottle') {
-      /* 3x6 bottle */
-      R(-2, -4, 5, 8, INKC);
-      R(-1, -3, 3, 1, '#8A6040');
-      R(-1, -2, 3, 5, '#4A8A5A');
-      R(-1, -2, 1, 5, '#8AC8A0');
-      R(-1, 0, 3, 2, '#E8DCC0');
-    } else if (kind === 'axe') {
-      /* 5x7 axe */
-      R(-3, -6, 7, 9, INKC);
-      R(0, -4, 1, 6, '#8A5A32');
-      R(-2, -5, 4, 3, '#5A6470');
-      R(-2, -5, 3, 1, '#9AA0A8');
-      R(-2, -4, 1, 2, '#E4E4EC');
-    } else if (kind === 'sack') {
-      /* 7x7 coin sack */
-      R(-4, -6, 9, 9, INKC);
-      R(-2, -5, 5, 1, '#8E6E2A');
-      R(-1, -4, 3, 1, '#FFE35A');
-      R(-3, -3, 7, 5, '#C89A1A');
-      R(-2, -3, 3, 2, '#E4C46A');
-      R(-1, -1, 2, 2, '#FFE35A');
-    }
-  }
-
-  /* Half-scale Merchant body (42x63 logical, centered at cx, fy = baseline - 16*P).
-     Odd offsets from shop.ts merchant() snap toward face center x=0.
-     Poses use breath (0|1), pupilX/pupilY (-1..1), sing, flinch, slump. */
-  function drawMerchant(g: any, cx: number, fy: number, P: number, st: any) {
-    st = st || {};
-    var breath = st.breath ? 1 : 0;
-    var slump = st.slump ? 3 : 0;
-    var headDy = breath + slump + (st.laugh ? (st.laughBob | 0) : 0);
-    var px = Math.max(-1, Math.min(1, st.pupilX || 0));
-    var py = Math.max(-1, Math.min(1, st.pupilY || 0));
-    var R = function (x: number, y: number, w: number, h: number, col: string) {
-      g.fillStyle = col;
-      g.fillRect(cx + x * P, fy + y * P, w * P, h * P);
-    };
-    /* Shoulders and cloak: hem anchored at fy+2 so foot anchor never moves */
-    R(-21, -26 + breath, 42, 28 - breath, MERCHANT_PAL.k);
-    R(-20, -25 + breath, 40, 27 - breath, MERCHANT_PAL.cloakMid);
-    R(-20, -25 + breath, 40, 3, MERCHANT_PAL.cloak);
-    R(-20, -25 + breath, 3, 27 - breath, MERCHANT_PAL.cloak);
-    R(15, -22 + breath, 5, 24 - breath, MERCHANT_PAL.cloakLo);
-    R(-7, -26 + breath, 14, 28 - breath, MERCHANT_PAL.k);
-    R(-6, -25 + breath, 12, 27 - breath, MERCHANT_PAL.front);
-    R(-6, -25 + breath, 12, 2, MERCHANT_PAL.frontLo);
-    R(-1, -25 + breath, 2, 27 - breath, MERCHANT_PAL.frontLo);
-    R(-11, -23 + breath, 4, 5, MERCHANT_PAL.cloakLo);
-    R(7, -23 + breath, 4, 5, MERCHANT_PAL.cloakLo);
-
-    /* Neck & head (snapped half-scale) */
-    R(-7, -28 + headDy, 14, 4, MERCHANT_PAL.k);
-    R(-6, -28 + headDy, 12, 3, MERCHANT_PAL.skinLo);
-    R(-10, -46 + headDy, 20, 19, MERCHANT_PAL.k);
-    R(-9, -45 + headDy, 18, 17, MERCHANT_PAL.skin);
-    R(-9, -32 + headDy, 18, 4, MERCHANT_PAL.skinLo);
-    R(-9, -45 + headDy, 18, 4, MERCHANT_PAL.skinLo);
-
-    /* 4x4 eyes with 2x2 shifting pupils (or wince on flinch/slump) */
-    R(-7, -40 + headDy, 5, 1, MERCHANT_PAL.k);
-    R(2, -40 + headDy, 5, 1, MERCHANT_PAL.k);
-    if (st.flinch || st.slump || st.laugh) {
-      R(-6, -38 + headDy, 4, 1, MERCHANT_PAL.k);
-      R(2, -38 + headDy, 4, 1, MERCHANT_PAL.k);
-    } else {
-      R(-6, -39 + headDy, 4, 4, MERCHANT_PAL.eye);
-      R(2, -39 + headDy, 4, 4, MERCHANT_PAL.eye);
-      R(-6 + 1 + px, -39 + 1 + py + headDy, 2, 2, MERCHANT_PAL.pupil);
-      R(2 + 1 + px, -39 + 1 + py + headDy, 2, 2, MERCHANT_PAL.pupil);
-    }
-    if (st.glare && !st.flinch && !st.laugh) {
-      R(-7, -41 + headDy, 3, 1, MERCHANT_PAL.k);
-      R(-4, -40 + headDy, 2, 1, MERCHANT_PAL.k);
-      R(2, -40 + headDy, 2, 1, MERCHANT_PAL.k);
-      R(4, -41 + headDy, 3, 1, MERCHANT_PAL.k);
-    }
-    R(-1, -36 + headDy, 2, 3, MERCHANT_PAL.skinLo);
-
-    /* Moustache & mouth */
-    R(-6, -32 + headDy, 12, 3, MERCHANT_PAL.stache);
-    R(-6, -32 + headDy, 12, 1, MERCHANT_PAL.k);
-    if (st.laugh) R(-4, -30 + headDy, 8, 2, MERCHANT_PAL.mouth);
-    else if (st.sing) R(-2, -30 + headDy, 4, 2, MERCHANT_PAL.mouth);
-    else R(-2, -29 + headDy, 4, 1, MERCHANT_PAL.k);
-
-    /* Broad brim, wine band with brass buckle, crown */
-    R(-17, -49 + headDy, 34, 5, MERCHANT_PAL.k);
-    R(-16, -48 + headDy, 32, 3, MERCHANT_PAL.hat);
-    R(-16, -48 + headDy, 32, 1, MERCHANT_PAL.hatHi);
-    R(-16, -46 + headDy, 32, 1, MERCHANT_PAL.hatLo);
-    R(-11, -61 + headDy, 22, 13, MERCHANT_PAL.k);
-    R(-10, -60 + headDy, 20, 11, MERCHANT_PAL.hat);
-    R(-10, -60 + headDy, 20, 2, MERCHANT_PAL.hatHi);
-    R(-10, -60 + headDy, 2, 11, MERCHANT_PAL.hatHi);
-    R(6, -59 + headDy, 4, 10, MERCHANT_PAL.hatLo);
-    R(-10, -52 + headDy, 20, 3, MERCHANT_PAL.band);
-    R(-10, -52 + headDy, 20, 1, MERCHANT_PAL.bandHi);
-    R(-2, -52 + headDy, 4, 3, MERCHANT_PAL.buckle);
-    R(-1, -52 + headDy, 2, 1, MERCHANT_PAL.buckleHi);
-  }
-
-  /* Resolve Merchant pose -> arm target(s), prop & gaze */
+  /* pose -> the hand he sings with (tx, ty from the shoulder shX, shY), the other hand, what he holds, where he looks */
   function merchantPose(st: any) {
     st = st || {};
-    var pose = st.pose || 'idle';
-    var breath = st.breath ? 1 : 0;
-    var shX = 12, shY = -17 + breath;
-    var tx = 16, ty = -19 + breath, prop: string | null = null;
-    var px = 1, py = 0, secondArm: number[] | null = null;
-    if (pose === 'call0') { tx = -24; ty = -26; px = -1; py = 0; }
-    else if (pose === 'call1') { tx = 24; ty = -20; px = 0; py = 1; }
-    else if (pose === 'call2') { tx = 18; ty = -48; px = 0; py = -1; }
-    else if (pose === 'call3') { tx = 30; ty = -28; px = 1; py = 0; }
-    else if (pose === 'raise0') { tx = 16; ty = -46; prop = 'coin'; px = 1; py = 0; }
-    else if (pose === 'raise1') { tx = 24; ty = -21; prop = 'bottle'; px = 1; py = 1; }
-    else if (pose === 'raise2') { tx = 12; ty = -57; prop = 'axe'; px = 1; py = -1; }
-    else if (pose === 'raise3') {
-      tx = 14; ty = -46; prop = 'sack'; px = 1; py = 0;
-      secondArm = [-12, -17 + breath, -14, -46];
-    } else if (pose === 'release') {
-      var pat = st.pattern | 0;
-      if (pat === 0) { tx = 32; ty = -28; px = 1; py = 0; }
-      else if (pat === 1) { tx = 22; ty = -46; px = 1; py = -1; }
-      else if (pat === 2) {
-        var ang = typeof st.aimAngle === 'number' ? st.aimAngle : 0;
-        tx = Math.round(shX + Math.cos(ang) * 18);
-        ty = Math.round(shY + Math.sin(ang) * 18);
-        px = Math.cos(ang) >= -0.2 ? 1 : -1;
-        py = Math.sin(ang) > 0.35 ? 1 : Math.sin(ang) < -0.35 ? -1 : 0;
-      } else {
-        tx = 18; ty = -20; px = 1; py = 1;
-        secondArm = [-12, -17 + breath, -18, -20];
-      }
-    } else if (pose === 'flinch') { tx = -14; ty = -26; px = -1; py = 0; }
-    else if (pose === 'laugh') {            /* both hands on the belly */
-      tx = -2; ty = -14 + breath; px = 0; py = 0;
-      secondArm = [-12, -17 + breath, -6, -14 + breath];
-    }
-    else if (pose === 'slump') { tx = 16; ty = -19; px = 0; py = 1; }
+    var pose = st.pose || 'idle', b = st.breath ? 1 : 0;
+    var r: any = { shX: 17, shY: -19 + b, tx: 21, ty: -5, prop: null, px: 1, py: 0, secondArm: [-17, -19 + b, -21, -5], hand: 'rest', hand2: 'rest', flip: false, turn: 0, bend: -0.25, dx: 0, dy: b };
+    function go(o) { for (var k in o) r[k] = o[k]; }
+    if (pose === 'call0') go({ secondArm: [-17, -20, -33, -27], hand2: 'point', px: -1, dx: -4, dy: 1 });
+    else if (pose === 'call1') go({ tx: 27, ty: -11, hand: 'open', px: 0, py: 1, dy: 5, bend: 0.1 });
+    else if (pose === 'call2') go({ tx: 27, ty: -50, hand: 'point', turn: -1, px: 0, py: -1, dy: -2, bend: 0.12 });
+    else if (pose === 'call3') go({ tx: 36, ty: -28, hand: 'point', px: 1, dx: 4, dy: 1, bend: 0.1 });
+    else if (pose === 'raise0') go({ tx: 27, ty: -44, prop: 'coin', hand: 'fist', dx: -2, bend: 0.2 });
+    else if (pose === 'raise1') go({ tx: 31, ty: -27, prop: 'bottle', hand: 'fist', py: 1, bend: 0.3 });
+    else if (pose === 'raise2') go({ tx: 26, ty: -50, prop: 'axe', hand: 'fist', py: -1, dx: -2, dy: -1, bend: 0.15 });
+    else if (pose === 'raise3') go({ tx: 24, ty: -50, prop: 'sack', hand: 'open', dy: 2, bend: 0.2, secondArm: [-17, -19, -24, -50], hand2: 'open' });
+    else if (pose === 'release') {
+      var pat = st.pattern | 0, ang = typeof st.aimAngle === 'number' ? st.aimAngle : 0;
+      if (pat === 0) go({ tx: 37, ty: -29, hand: 'open', dx: 3 });
+      else if (pat === 1) go({ tx: 30, ty: -46, hand: 'open', py: -1, bend: 0.1 });
+      else if (pat === 2) go({ tx: Math.round(17 + Math.cos(ang) * 20), ty: Math.round(-19 + Math.sin(ang) * 20), hand: 'open', bend: 0, px: Math.cos(ang) >= -0.2 ? 1 : -1, py: Math.sin(ang) > 0.35 ? 1 : Math.sin(ang) < -0.35 ? -1 : 0 });
+      else go({ tx: 34, ty: -22, hand: 'open', py: 1, secondArm: [-17, -19, -34, -22], hand2: 'open', dy: 2 });
+    } else if (pose === 'flinch') go({ tx: 30, ty: -38, hand: 'open', px: -1, dx: -5, dy: 2, bend: 0.3 });
+    else if (pose === 'laugh') go({ tx: 7, ty: -10 + b, hand: 'rest', bend: -0.7, secondArm: [-17, -19 + b, -7, -10 + b], hand2: 'rest', px: 0, dy: b });
+    else if (pose === 'slump') go({ tx: 15, ty: -5, px: 0, py: 1, dy: 6, secondArm: [-17, -15, -15, -5] });
     if (typeof st.aimX === 'number' || typeof st.aimY === 'number') {
-      px = (st.aimX || 0) > 0 ? 1 : (st.aimX || 0) < 0 ? -1 : px;
-      py = (st.aimY || 0) > 0 ? 1 : (st.aimY || 0) < 0 ? -1 : py;
+      r.px = (st.aimX || 0) > 0 ? 1 : (st.aimX || 0) < 0 ? -1 : r.px;
+      r.py = (st.aimY || 0) > 0 ? 1 : (st.aimY || 0) < 0 ? -1 : r.py;
     }
-    return { shX: shX, shY: shY, tx: tx, ty: ty, prop: prop, px: px, py: py, secondArm: secondArm };
+    return r;
+  }
+  /* the whole man in one baked frame. bare = no arms (on the rim his arm has to reach for the throw) */
+  var merchMemo: any = {};
+  function merchantFrame(st, bare?) {
+    var m = merchantPose(st), laugh = st.laugh || st.pose === 'laugh', bob = laugh ? st.laughBob | 0 : 0;
+    var eye = st.flinch ? 'wince' : st.slump || laugh ? 'shut' : st.glare ? 'glare' : 'open', mouth = laugh ? 'laugh' : st.sing ? 'sing' : st.slump || st.flinch || st.glare ? 'grim' : 'hum';
+    var key = [st.pose, m.tx, m.ty, m.dx, m.dy, m.px, m.py, eye, mouth, bob, bare ? 1 : 0, st.hot ? 1 : 0].join();
+    if (merchMemo[key]) return merchMemo[key];
+    mats();
+    var G = pen(MERCH_W, MERCH_H), s = m.secondArm, behind = m.ty < -36;
+    if (!bare && behind) merchArm(G, [m.shX + m.dx, m.shY + m.dy, m.tx, m.ty, m.bend], m.hand, false, m.turn, -0.3);
+    if (!bare && s[3] < -36) merchArm(G, [s[0] + m.dx, s[1] + m.dy, s[2], s[3], -0.2], m.hand2, true, 0, 0.3);
+    merchBody(G, m.dy, m.dx);
+    if (m.prop && !bare && behind) prop(G, m.prop, m.tx, m.ty);
+    merchHead(G, Math.round(m.dx * 1.6), Math.round(m.dy * 1.4) - bob, { eye: eye, mouth: mouth, px: m.px, py: m.py });
+    if (!bare && s[3] >= -36) merchArm(G, [s[0] + m.dx, s[1] + (m.dy > 1 ? m.dy : 0), s[2], s[3], m.hand2 === 'rest' && !laugh ? 0.25 : laugh ? 0.7 : 0], m.hand2, true, 0, 0.3);
+    if (!bare && !behind) { merchArm(G, [m.shX + m.dx, m.shY + (m.dy > 1 ? m.dy : 0), m.tx, m.ty, m.bend], m.hand, false, m.turn, -0.3); if (m.prop) prop(G, m.prop, m.tx, m.ty); }
+    if (st.hot) NEU.rhythmArt.embers(G, 1, M.brown);
+    return (merchMemo[key] = G.bake());
   }
 
-  function duelFrame(side: number, state: any) {
-    if (side === 1) {
-      var name = (state && PLAYER_FRAMES[state.frame]) ? state.frame : 'idle';
-      return PLAYER_FRAMES[name];
-    }
-    return merchantPose(state);
+  /* on the rim: the throwing arm alone, (tx, ty) from the counter line. x, y = its hand inside the image */
+  function rimArm(tx, ty) {
+    tx = Math.max(-46, Math.min(46, Math.round(tx / 3) * 3)); ty = Math.max(-70, Math.min(14, Math.round(ty / 3) * 3));
+    var key = 'rim' + tx + ',' + ty;
+    if (!merchMemo[key]) { mats(); var G = pen(MERCH_W, MERCH_H); merchArm(G, [17, -19, tx, ty, -0.1], 'open', tx < 17, 0, -0.3); merchMemo[key] = G.bake(); }
+    return { img: merchMemo[key], x: AX + tx, y: AY + ty };
   }
 
   NEU.merchantDuel = {
-    INKC: INKC,
-    MERCHANT_PAL: MERCHANT_PAL,
-    PLAYER_PAL: PLAYER_PAL,
-    PLAYER_FRAMES: PLAYER_FRAMES,
-    duelFrame: duelFrame,
-    duelArm: duelArm,
-    drawMerchant: drawMerchant,
-    drawMerchantProp: drawMerchantProp,
-    merchantPose: merchantPose
+    INKC: INKC, MERCHANT_PAL: { hat: '#EBC255' }, rimArm: rimArm, heroFrame: heroFrame, HERO_W: HERO_W, HERO_H: HERO_H, HERO: HERO,
+    merchantPose: merchantPose, merchantFrame: merchantFrame, MERCH_W: MERCH_W, MERCH_H: MERCH_H, AX: AX, AY: AY, axe: axe, mats: mats
   };
 })();
