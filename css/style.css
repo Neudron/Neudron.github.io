@@ -438,6 +438,7 @@ html { scrollbar-color: #3A3548 #14141C; scrollbar-width: thin; }
 }
 body.is-scrolled .glass { transition: none; }   /* tied to the scroll: easing it left a ghost behind */
 #glassCanvas {
+  image-rendering: pixelated;    /* scene.js draws it on the art grid and sizes it */
   display: block;                /* inline canvases sit on a baseline and
                                     leave a few px of descender gap */
   width: 100%; height: 100%;
@@ -514,7 +515,7 @@ main { position: relative; z-index: 2; pointer-events: none; }
 .cue__label {
   font: 400 16px/1 var(--font);
   letter-spacing: 2px;
-  color: var(--dim); text-shadow: var(--type-edge);
+  color: var(--text); text-shadow: var(--type-edge);
   transition: color .3s;
 }
 .cue:hover .cue__label { color: var(--text); }
@@ -580,16 +581,9 @@ body.is-scrolled .cue { opacity: 0; pointer-events: none; }
 .works__t    { font: 700 16px/1.5 var(--font-display); }
 .works__d    { display: block; color: var(--dim); font-size: 16px; margin-top: 4px; max-width: 52ch; }
 .works__meta { font: 400 16px/1.5 var(--font); color: var(--dim); white-space: nowrap; }
-/* cartridge preview: a 3s pixel-block loop in the row palette, on hover/focus only */
-.works__prev { display: block; height: 20px; margin-top: 10px; opacity: 0; transition: opacity .2s ease;
-  background-color: var(--ink);
-  background-image: repeating-linear-gradient(90deg, var(--accent) 0 8px, transparent 8px 16px), repeating-linear-gradient(90deg, var(--dim) 0 4px, transparent 4px 12px);
-  background-size: 32px 8px, 24px 8px; background-position: 0 2px, 0 14px; background-repeat: repeat-x;
-  animation: worksPrev 3s steps(4) infinite paused; }
-.works li:hover .works__prev, .works li:focus-within .works__prev { opacity: 1; animation-play-state: running; }
-@keyframes worksPrev { from { background-position: 0 2px, 0 14px; } to { background-position: 32px 2px, -24px 14px; } }
-html.rm .works__prev { animation: none; }
-@media (prefers-reduced-motion: reduce) { .works__prev { animation: none; } }
+/* the site's own night in small, one art px to one CSS px (main.js runs it) */
+.works__film { grid-column: 2 / -1; justify-self: start; display: block; max-width: 100%; max-height: 256px; object-fit: none; object-position: 72% 100%; image-rendering: pixelated; margin: 0 0 8px; box-shadow: 0 0 0 2px var(--rule); }
+.works a:is(:hover, :focus-visible) .works__film { box-shadow: 0 0 0 2px var(--accent); }
 .works a:hover .works__meta, .works a:focus-visible .works__meta { color: var(--accent); }
 
 .works__empty { color: var(--dim); }
@@ -621,6 +615,8 @@ html.is-lite .glass { display: none; }
    negative insets leave room for the name standing on the rim. */
 .win.rev { translate: none; clip-path: inset(50% -8px); transition: opacity .08s linear, clip-path .5s cubic-bezier(.16, 1, .3, 1); }
 .win.rev.is-shown { clip-path: inset(-32px -8px -8px); }
+/* the photos are dealt: the side cards slide out from behind the front one */
+.gal.rev:not(.is-shown) .gal__slide:not([data-pos="0"]) { transform: scale(var(--gal-side)); opacity: 0; }
 
 /* ── no-webgl fallback ──────────────────────────────────────────── */
 .nogl {
@@ -2247,6 +2243,8 @@ html.rm .errline { animation: none; }
   --gal-purple: #8b5cf6; --gal-side: .66667;   /* cards are 125 art px wide: whole px at both widths, front and side */
   --gal-w: max(125px, round(down, min(500px, 34vw, calc((100vw - 96px) / 2.8)), 125px)); }
 @media (min-width: 1496px) { .gallery { --gal-side: .75; } }
+/* its name stands on a plate of its own: the moon goes past behind it */
+.gallery .lay--h { width: fit-content; padding: 4px 16px; background: var(--page); border: var(--frame-w) solid var(--text); text-shadow: none; }
 .gal { position: relative; outline-offset: 12px; }
 .gal__track {
   position: relative;
