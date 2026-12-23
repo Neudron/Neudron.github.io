@@ -1,11 +1,12 @@
 /* fixes691.mjs — v4 J3: the dungeon (terraria) camera. Fixed-step sim, no real time.
    deadzone, eased look-ahead, lead at dash speed, hard cut on teleport/respawn, reduced = locked follow, render alpha, wipe-in. */
+import { addGyms } from './fixtures/mtn-gyms.mjs';
 import { boot } from './lib/page.mjs';
 let pass = 0, fail = 0;
 const ok = (n, c, why) => { c ? (pass++, console.log('  ok   ' + n)) : (fail++, console.log('  FAIL ' + n + (why ? ' (' + why + ')' : ''))); };
 const DT = 1 / 60;
 function world(opts) {
-  const t = boot(opts), N = t.NEU, P = N.plat;
+  const t = boot(opts), N = t.NEU, P = N.plat; addGyms(N);
   P.open('d0');
   P.hero().x = 700; P.snap();   /* mid-map: the camera is not pinned by the world edge */
   const run = (n, inp) => { for (let i = 0; i < n; i++) P.step(DT, inp); };

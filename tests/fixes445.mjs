@@ -12,7 +12,7 @@ assert.ok(graph.edges.some(e => e.from === 's_village' && e.to === 'x0_foyer' &&
 assert.ok(graph.edges.every(e => e.via), 'assigns a transition kind to every edge');
 /* The home is one merged room; its one conditional same-room alternate stays in the graph. */
 assert.equal(graph.roomIds.length, 114, 'merged rooms + the generated wex rooms (a_woods holds the whole forest; b_world joins the old b1-b7; g_hall joins g0_hall+g_0..g_8)');
-assert.equal(graph.edges.length, 324, 'merged-world edges + home alternate + wex socket and district edges (P2-6 hub+loops: 33 edges/district)');
+assert.equal(graph.edges.length, 331, 'merged-world edges + home alternate + wex socket and district edges (P2-6 hub+loops: 33 edges/district)');
 assert.ok(graph.edges.some(e => e.from === 'b_world' && e.to === 'a_woods' && e.originalTo === 'a_woods' && e.spawn === 'castle'), 'castle return matches merged forest door mapping');
 assert.ok(graph.edges.some(e => e.from === 'b_world' && e.to === 'a_woods' && e.originalTo === 'a_woods' && e.spawn === 'altar'), 'altar return matches merged forest door mapping');
 const issues = validate(graph);
@@ -20,10 +20,10 @@ assert.ok(!issues.some(x => x.startsWith('lock-setter-unproven:')), 'home and di
 assert.ok(!issues.some(x => x.endsWith(':solved:b2_blocks') || x.endsWith(':firedoor')), 'recognizes room-matched solved and entity-gives setters');
 assert.ok(!issues.some(x => x.endsWith(':rank:Z')), 'recognizes Z as a published finite rank with a quiz setter');
 assert.ok(!issues.some(x => /:rank:(?:Z|C–|C|B–|B|A–|A|S|T)$/.test(x)), 'accepts only published finite quiz ranks written by the quiz setter');
-/* D8's exo-hall merge leaves two intentional one-way source edges. Name them
+/* D8's exo-hall merge leaves one intentional one-way source edge. Name them
    exactly: a new one-way edge from another merge must still fail this suite. */
 assert.deepEqual(issues.filter(x => x.startsWith('one-way-edge:')).sort(),
-  ['one-way-edge:x2_arena>s12_termite', 'one-way-edge:x2_arena>x1_spiral'],
+  ['one-way-edge:x2_arena>s12_termite'],
   'only the known one-way edges: the exo merge x2');
 assert.ok(!issues.includes('one-way-edge:m0>m1'), 'allow-lists intended platform ascent');
 assert.ok(!issues.some(x => /^(missing-source|missing-target|missing-spawn|missing-plat-spawn|solid-or-missing-spawn|missing-or-invalid-via):/.test(x)), 'source graph edges and spawns resolve');

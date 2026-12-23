@@ -1468,7 +1468,7 @@
       if (!po) { look.drawPlayer(c, wx, wy, face > 0 ? 'right' : 'left', player.walked || 0, !!moving && !reduced, 2, 1000, { settle: player.squash > 0 && !reduced }); return; }
       c.save(); c.translate((wx + po.ox) | 0, wy | 0); c.scale(po.sx, po.sy);
       look.drawPlayer(c, 0, 0, face > 0 ? 'right' : 'left', player.walked || 0, !!moving && !reduced, 2, 1000, {});
-      if (po.flash) { f = flashCol(); c.globalAlpha = f.a; tint(c, -16, -40, 32, 44, function (g) { heroPaint(g, 16, 40, face, moving); }, f.c, 1); c.globalAlpha = 1; }
+      if (po.flash) { f = flashCol(); c.globalAlpha = f.a; tint(c, -16, -54, 32, 58, function (g) { heroPaint(g, 16, 54, face, moving); }, f.c, 1); c.globalAlpha = 1; }
       c.restore();
       return;
     }
@@ -1483,7 +1483,7 @@
   function heroDissolve(c, wx, wy, face, t) {
     var f = flashCol();
     c.save(); c.translate(wx | 0, wy | 0); c.scale(1 + 0.3 * t, Math.max(0.05, 1 - t));
-    tint(c, -16, -40, 32, 44, function (g) { heroPaint(g, 16, 40, face, false); }, f.c, f.a);
+    tint(c, -16, -54, 32, 58, function (g) { heroPaint(g, 16, 54, face, false); }, f.c, f.a);
     c.restore(); c.globalAlpha = 1;
   }
   function open(id, opts) {

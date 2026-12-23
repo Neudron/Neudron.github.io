@@ -1,4 +1,5 @@
 /* B3-08: interpolation remains render-only on both fixed-step paths. */
+import { addGyms } from './fixtures/mtn-gyms.mjs';
 import { readSrc, srcExists, srcStat, srcPath } from './lib/src.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -62,7 +63,7 @@ for (const hz of [120, 144]) {
   E.leave(); b.w.close();
 }
 function runPlat(hz) {
-  const b = boot(), P = b.NEU.plat;
+  const b = boot(), P = b.NEU.plat; addGyms(b.NEU);
   assert.equal(P.open('mtest_easy'), true);
   b.key('ArrowRight');
   for (let i = 0; i < hz; i++) P.tick(1000 / hz);
