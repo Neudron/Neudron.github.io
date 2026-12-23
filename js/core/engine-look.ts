@@ -2293,7 +2293,7 @@
   }
 
   NEU.engineLook = {
-    zone: zone, palette: palette, material: material, bakeRoom: bakeRoom,
+    zone: zone, zones: ZONES, palette: palette, material: material, bakeRoom: bakeRoom,
     bakeChunk: bakeChunk, chunkCanvas: chunkCanvas, paintChunkCols: paintChunkCols, CHUNK: CHUNK,
     ALLOC_CAP: ALLOC_CAP, allocStats: allocStats, mkCanvas: mkCanvas,
     drawAnimated: drawAnimated, drawAnimatedPixi: drawAnimatedPixi,

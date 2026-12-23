@@ -29,7 +29,7 @@
       var r = NEU.remakes[id];
       if (!r || !r.start) { fail('no NEU.remakes.' + id); return; }
       (bar.querySelector('b') as any).textContent = r.title || id;
-      try { r.start(); NEU.remakeOn = id; } catch (e) { fail(e && e.message); throw e; }
+      try { r.start(); NEU.remakeOn = id; if (NEU.studio) NEU.studio.reapply(); } catch (e) { fail(e && e.message); throw e; }
     };
     document.head.appendChild(s);
   }

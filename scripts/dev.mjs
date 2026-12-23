@@ -17,6 +17,7 @@
  */
 import http from 'node:http';
 import fs from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readSource, tsTwin } from './lib/source.mjs';
@@ -24,7 +25,8 @@ import { build } from 'esbuild';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.env.PORT || 3000);
-const IGNORE = new Set(['node_modules', '.git', 'dist', '.parity', 'memory']);
+const IGNORE = new Set(['node_modules', '.git', 'dist', '.parity', 'memory', 'plans']);
+const STUDIO = path.join(ROOT, 'plans', 'studio');   // what the developer menu (js/studio) saves
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -88,6 +90,34 @@ const SNIPPET = `<script>
 })();
 </script>`;
 
+/* GET /__studio/<name>.json reads a saved config, POST writes <name>.json or <name>.png. Only this page may write, only here. */
+function studio(req, res, name) {
+  const end = (code, body) => { res.writeHead(code, { 'content-type': MIME['.json'], 'cache-control': 'no-store' }); res.end(JSON.stringify(body)); };
+  if (!/^[a-z0-9-]{1,40}\.(json|png)$/.test(name)) return end(400, { error: 'bad name' });
+  const file = path.join(STUDIO, name);
+  if (req.method === 'GET') {
+    if (!fs.existsSync(file)) return end(200, null);
+    res.writeHead(200, { 'content-type': MIME[path.extname(name)], 'cache-control': 'no-store' });
+    res.end(fs.readFileSync(file)); return;
+  }
+  if (req.method !== 'POST' || !req.headers.origin || new URL(req.headers.origin).host !== req.headers.host) return end(403, { error: 'not from this page' });
+  const parts = []; let size = 0;
+  req.on('data', (d) => { size += d.length; if (size > 8e6) { end(413, { error: 'too big' }); req.destroy(); } else parts.push(d); });
+  req.on('end', () => {
+    let body = Buffer.concat(parts);
+    try {
+      if (name.endsWith('.json')) {
+        const cfg = JSON.parse(body.toString('utf8'));
+        cfg.base = execFileSync('git', ['rev-parse', '--short', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim();
+        body = JSON.stringify(cfg, null, 1);
+      }
+      fs.mkdirSync(STUDIO, { recursive: true });
+      fs.writeFileSync(file + '.tmp', body); fs.renameSync(file + '.tmp', file);   // a crash mid-write never eats the last good save
+      end(200, { ok: true, file: path.relative(ROOT, file) });
+    } catch (e) { end(400, { error: String(e.message || e) }); }
+  });
+}
+
 const server = http.createServer((req, res) => {
   const url = req.url.split('?')[0];
   if (url === '/__reload') {
@@ -99,6 +129,7 @@ const server = http.createServer((req, res) => {
     req.on('close', () => { clearInterval(hb); clients.delete(res); });
     return;
   }
+  if (url.startsWith('/__studio/')) { studio(req, res, url.slice(10)); return; }
   let p = decodeURIComponent(url.split('?')[0]);
   if (p === '/') p = '/index.html';
   if (p === '/remakes') p = '/js/remake/index.html';
@@ -128,7 +159,7 @@ const server = http.createServer((req, res) => {
   if (ext === '.html') {
     let src = fs.readFileSync(f, 'utf8');
     src = src.replace('</head>', (process.env.NEU_NO_RELOAD ? '' : SNIPPET) + (p === '/index.html' ? '<script>window.__NEU_PAGE_GFX_URL__="/__dev/page-gfx.js";</script>' : '') + '</head>');
-    if (p === '/index.html') src = src.replace('</body>', '<script src="/__dev/gfx.js" async></script><script src="/js/remake/lab.js"></script></body>');
+    if (p === '/index.html') src = src.replace('</body>', '<script src="/__dev/gfx.js" async></script><script src="/js/studio/studio.js"></script><script src="/js/remake/lab.js"></script></body>');
     res.end(src);
   } else {
     fs.createReadStream(f).pipe(res);

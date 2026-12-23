@@ -2726,6 +2726,9 @@
     tilesets: function () { return tilesets; },
     chunkInfo: chunkInfo,
     api: API,
+    /* dev: the studio edits a live room def (tiles, entities), then rebuilds the room around you */
+    def: function (id) { var t = resolve(id, null); return t ? rooms[t.id] : null; },
+    rebuild: function () { if (!room) return; register(room.id, room); ents = spawnEnts(room); buildPartIndex(); bake(); },
     /* dev */
     warp: function (id, spawn) { if (!resolve(id, spawn)) { engLog('lost_room', 'warp ' + id + ' spawn=' + spawn + ' unresolved'); return false; } return running ? land(id, spawn) : enter(id, spawn); },
     drawPlayer: drawPlayerCompat,

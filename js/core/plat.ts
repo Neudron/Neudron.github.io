@@ -1760,6 +1760,13 @@
     replaying: function () { return replaying; },
     snap: function () { if (current) placeCamera(-1); }, fallOf: fallOf, dropChunks: function () { chunks = {}; chunkOrder = []; if (!replaying && NEU.gfx) pixiRelease('plat/room/chunk'); }, ent: function (t, c, x, y, e, now) { if (ENT[t]) ENT[t](c, x, y, e, now || 0); },
     levelId: function () { return current ? current.id : ''; },
+    /* the studio edits levels[id] (rows, entities), then reopens it where you stand */
+    rebuild: function () {
+      if (!current || !live) return;
+      var id = current.id, at = { x: Math.floor(player.x / TILE), y: Math.floor(player.y / TILE) - 1 };
+      delete bakeCache[id]; chunks = {}; chunkOrder = []; if (NEU.gfx) pixiRelease('plat/room');
+      level(id, levels[id]); open(id, { spawn: at });
+    },
     get levels() { return levels; }, _kinds: kinds,
     cam: function () { return { x: camera.x, y: camera.y }; },
     /* P2-8 photo look: hard-clamped to the level rect, draws one frozen frame */

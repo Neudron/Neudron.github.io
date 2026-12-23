@@ -8,10 +8,13 @@ import { attachPolt } from './polt';
   const NEU: any = ((window as any).NEU = (window as any).NEU || {});
   function on(_name: string): boolean { return true; }
   /* a bullet has to be seen against its arena: these fights take the grade at part strength. The quiz and the photo desk are half page layers: css grades them whole (#ash) */
-  const FIGHT: Record<string, number> = { scal: 0.54, exo: 0.54, draedon: 0.54, bullet: 0.54, dark: 0.54, quiz: 0, photo: 0 };
+  const FIGHT: Record<string, number> = { scal: 1, exo: 1, draedon: 1, bullet: 1, dark: 1, quiz: 0, photo: 0 };   /* 1 = part strength (MOOD.fight), 0 = none */
   /* pixelation grid target (short-side virtual lines): walk/plat snap to ~270 lines (3px at 720p, 4px at 1080p); fights stay finer (~360 lines) so bullets stay sharp; HUD strips stay unpixelated */
-  const PIX_FINE: Record<string, number> = { scal: 360, exo: 360, draedon: 360, bullet: 360, dark: 360, polt: 360, rhythm: 360 };
+  const PIX_FINE = new Set(['scal', 'exo', 'draedon', 'bullet', 'dark', 'polt', 'rhythm']);
   const HUD_GUARD: Record<string, number> = { plat: -56, scal: 54, exo: 54, draedon: 54, bullet: 54, dark: 54, polt: 54, rhythm: 54 };
+
+  /* the grade's live knobs (js/studio edits them): colour kept, darkness, darkness in a fight, pixel lines, pixel lines in a fight */
+  const MOOD = { keep: 1, dark: 0.90, fight: 0.54, lines: 270, fightLines: 360 };
 
   /* No 2D fallback for players (ruling R4/C11): if WebGL cannot start, the
      recovery screen (DOM) replaces the game. ?renderer=2d is a capture
@@ -106,7 +109,7 @@ import { attachPolt } from './polt';
     const polt = attachPolt(app);
     const light = attachLight(app), grade = makeGrade();
     app.stage.filters = [grade];
-    const api = { pixi, renderer: app.renderer, root, top, texture, text, present, snapshot, release, polt, light, grade, mounted: null as string | null };
+    const api = { pixi, renderer: app.renderer, root, top, texture, text, present, snapshot, release, polt, light, grade, mood: MOOD, mounted: null as string | null };
 
     function root(name: string): Container {
       let child = roots.get(name);
@@ -250,9 +253,11 @@ import { attachPolt } from './polt';
       app.canvas.style.cssText = cv.style.cssText;
       const transform = cv.getContext('2d')?.getTransform();
       if (transform) root(name).setFromMatrix(new pixi.Matrix(transform.a, transform.b, transform.c, transform.d, transform.e, transform.f));
-      grade.resources.fu.uniforms.uMood[1] = FIGHT[name] ?? 0.90;
-      grade.resources.fu.uniforms.uMood[2] = Math.max(1, Math.round(Math.min(cv.width, cv.height) / (PIX_FINE[name] ?? 270)));
-      grade.resources.fu.uniforms.uMood[3] = HUD_GUARD[name] ?? 0;
+      const mood = grade.resources.fu.uniforms.uMood;
+      mood[0] = MOOD.keep;
+      mood[1] = name in FIGHT ? FIGHT[name] * MOOD.fight : MOOD.dark;
+      mood[2] = Math.max(1, Math.round(Math.min(cv.width, cv.height) / (PIX_FINE.has(name) ? MOOD.fightLines : MOOD.lines)));
+      mood[3] = HUD_GUARD[name] ?? 0;
       if (!lost()) app.render();
     }
     function release(name: string): void {
