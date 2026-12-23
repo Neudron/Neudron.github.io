@@ -17,7 +17,8 @@
   var SHORT: any = { scal: 'Calamitas', plat: 'Polterghast dungeon', polt: 'Polterghast soul', exo: 'Exo', draedon: 'Draedon', bullet: 'Soul room' };
   var SUBS = ['attacks', 'phases', 'stats', 'order', 'timing', 'difficulty'];
   /* recent: per fight, the attacks forced or seen, newest first */
-  var fight = 'scal', openAtk = '', again = '', recent: any = {}, filter = '', ui: any = null;
+  var fight = 'scal', openAtk = '', again = '', recent: any = {}, filter = '', atkMode = 'all', ui: any = null;
+  var fightStart = 0, runKey = '', aliveFight = '', lastHearts = 0, retriedAt = 0;
 
   /* ── the record: a key is a NEU.tune path ─────────────────────── */
   function copy(v) { return JSON.parse(JSON.stringify(v)); }
@@ -114,7 +115,7 @@
     if (any) NEU.save.flag(any, d.flags[any]);   /* writes the file */
   }
   function start(id) {
-    fight = id; again = ''; openAtk = '';
+    fight = id; again = ''; openAtk = ''; aliveFight = ''; fightStart = performance.now(); runKey = id;
     leave(); giveBack(); kept = copy(NEU.save.data);
     if (NEU.cheat) NEU.cheat.god = S.prefs.safe !== false;
     if (id === 'plat') { NEU.save.give('boss_key'); if (!NEU.dgnPolt.begin()) S.say('the dungeon fight did not start', true); }
@@ -184,7 +185,7 @@
       S.refresh();
     },
     /* out of a fight, the save given back */
-    quit: function () { if (running()) { again = ''; leave(); } giveBack(); }
+    quit: function () { aliveFight = ''; if (running()) { again = ''; leave(); } giveBack(); }
   };
 
   /* ── commands and watches: the same actions, from anywhere ─────── */
@@ -231,15 +232,32 @@
     if (!NEU.boss.dev.scal) return;
     var rn = running(), rnD = rn && dev(rn), rnN = rn && rnD.now();
     var d = dev(), n = d && d.now();
+    if (rn && rnN && rnN.on) {
+      if (runKey !== rn) { runKey = rn; fightStart = performance.now(); }
+      if (rnN.hearts > 0) { aliveFight = rn; lastHearts = rnN.hearts; }
+      else if (aliveFight === rn && S.prefs.autoRetry && Date.now() - retriedAt > 1200) {
+        var deadId = aliveFight; aliveFight = '';
+        if (S.moments && S.moments.retryFight && S.moments.retryFight(deadId)) { retriedAt = Date.now(); if (S.toast) S.toast('retried moment after death'); return; }
+      }
+    } else {
+      if (aliveFight && lastHearts <= 1 && S.prefs.autoRetry && Date.now() - retriedAt > 1200) {
+        var lostId = aliveFight; aliveFight = '';
+        if (S.moments && S.moments.retryFight && S.moments.retryFight(lostId)) { retriedAt = Date.now(); if (S.toast) S.toast('retried moment after death'); return; }
+      }
+      if (!rn) { runKey = ''; aliveFight = ''; }
+    }
     if (rnN && rnN.on && ((rn === fight && again) || rnN.attack)) note(rn, rn === fight && again ? again : rnN.attack);
     if (n && n.on && again && n.attack !== again) d.force(again);
     if (kept && !(NEU.plat && NEU.plat.running()) && !rn) giveBack();
     if (!ui || !ui.top.isConnected) return;
     var up = n && n.on, bul = fight === 'bullet';
+    var sc = up ? shots(fight) : null, elapsed = up && fightStart ? Math.max(0, (performance.now() - fightStart) / 1000).toFixed(1) + 's' : '';
+    var meta = up ? [elapsed, sc != null ? sc + ' shots' : ''].filter(Boolean).join(', ') : '';
     function txt(el, t) { if (el.textContent !== t) el.textContent = t; }
     function press(el, v) { el.setAttribute('aria-pressed', String(!!v)); }
-    txt(ui.line, !up ? 'not running' : (n.attack ? plain(n.attack) : d.tables.length ? 'between attacks' : 'running') + (d.phases[n.phase] ? ', phase: ' + d.phases[n.phase] : '') + (again ? ', repeating' : ''));
-    ui.line.title = ui.line.textContent;
+    txt(ui.lineTxt, !up ? 'not running' : (n.attack ? plain(n.attack) : d.tables.length ? 'between attacks' : 'running') + (d.phases[n.phase] ? ', phase: ' + d.phases[n.phase] : '') + (again ? ', repeating' : ''));
+    txt(ui.meta, meta);
+    ui.line.title = ui.lineTxt.textContent + (meta ? ' (' + meta + ')' : '');
     ui.boss.fill.style.width = up ? Math.max(0, Math.min(100, 100 * n.hp / n.max)) + '%' : '0';
     ui.you.fill.style.width = up && n.maxHearts ? Math.max(0, Math.min(100, 100 * n.hearts / n.maxHearts)) + '%' : '0';
     txt(ui.boss.num, up ? Math.ceil(n.hp) + (bul ? ' s left' : ' / ' + Math.round(n.max)) : '');
@@ -260,12 +278,14 @@
       if (r.repeat) press(r.repeat, again === r.id);
       if (r.back) r.back.disabled = !ed;
     });
+    if (ui.subBtns) ui.subBtns.forEach(function (sb) { var cnt = subCount(sb[1], d); txt(sb[0], sb[1] + (cnt ? ' ' + cnt : '')); });
+    if (ui.resetFight) { var fc = changed('boss.' + fight).length; ui.resetFight.hidden = !fc; txt(ui.resetFight, 'reset fight (' + fc + ')'); }
   }
   setInterval(status, 80);
 
   /* ── the tab ──────────────────────────────────────────────────── */
   document.head.appendChild(h('style', { text: '#studio .bs-top{position:sticky;top:-2px;z-index:2;background:#08080B;margin:-2px -10px 0 -12px;padding:8px 10px 6px 12px;border-bottom:1px solid #2a2a35}' +
-    '#studio .bs-top select{width:100%}#studio .bs-line{color:#EDE7DE;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+    '#studio .bs-top select{width:100%}#studio .bs-line{display:flex;gap:8px;align-items:baseline;color:#EDE7DE}#studio .bs-line>span:first-child{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#studio .bs-line>small{flex:none;font-size:13px;color:#A9A4B6;white-space:nowrap}' +
     '#studio .bs-bar{display:grid;grid-template-columns:36px 1fr 88px;gap:6px;align-items:center;font-size:14px;color:#A9A4B6}#studio .bs-bar i{display:block;height:6px;background:#22222E}#studio .bs-bar b{display:block;height:6px;width:0;background:#B892FF}#studio .bs-bar.you b{background:#EDE7DE}#studio .bs-bar span:last-child{text-align:right;white-space:nowrap}' +
     '#studio .bs-top .st-list{margin:5px 0 0;gap:3px}#studio .bs-top button{padding:1px 5px;min-height:26px}#studio .bs-top .bs-subs{gap:2px}#studio .bs-top .bs-subs button{padding:1px 4px;font-size:13px;min-height:24px}' +
     '#studio .bs-atk{gap:2px;padding:0;height:28px;font-size:14px}#studio .bs-atk>span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#studio .bs-atk .bs-tag{flex:none;font-style:normal;font-size:12px;color:#B892FF;padding:0 2px;white-space:nowrap}#studio .bs-atk button{min-height:22px;height:22px;padding:0 3px;font-size:13px}#studio .bs-atk .st-pinbtn{opacity:.45;padding:0 2px}#studio .bs-atk:is(:hover,:focus-within) .st-pinbtn,#studio .bs-atk .st-pinbtn[aria-pressed=true],#studio .bs-atk .st-pinbtn:focus-visible{opacity:1}#studio .bs-atk.bs-run>span{color:#B892FF}' +
@@ -281,11 +301,39 @@
     keys.forEach(function (k) { edit(el, d.extra[k], k, k); });
     keys.forEach(function (k) { if (changed(d.extra[k]).length) el.appendChild(S.button('back to shipped: ' + k, function () { restore(d.extra[k]); })); });
   }
+  function subCount(s, d) {
+    if (s === 'attacks') return d.tables.reduce(function (n, t) { return n + changed(t).length; }, 0);
+    if (s === 'stats') return changed('boss.stats.' + fight).length;
+    if (s === 'order') return Object.keys(d.order || {}).reduce(function (n, k) { return n + changed(d.order[k]).length; }, 0);
+    if (s === 'phases' || s === 'timing') return Object.keys(d.extra || {}).filter(function (k) { return /^phase/.test(k) === (s === 'phases'); }).reduce(function (n, k) { return n + changed(d.extra[k]).length; }, 0);
+    if (s === 'difficulty') return changed('boss.tiers').length;
+    return 0;
+  }
   var PANES: any = {
     attacks: function (el, d, all, rows) {
-      var search = h('input', { type: 'search', value: filter, placeholder: 'filter attacks', 'aria-label': 'filter attacks', style: 'margin-top:8px', oninput: function () { filter = search.value; sift(); } });
-      function sift() { var q = filter.toLowerCase(); rows.forEach(function (r) { var hide = plain(r.id).indexOf(q) < 0 && r.id.toLowerCase().indexOf(q) < 0 && !S.indexing; r.el.style.display = hide ? 'none' : ''; if (r.box) r.box.style.display = hide ? 'none' : ''; }); }
+      var search = h('input', { type: 'search', value: filter, placeholder: 'filter attacks', 'aria-label': 'filter attacks', style: 'margin-top:6px', oninput: function () { filter = search.value; sift(); } });
+      var fightEdited = changed('boss.' + fight).length;
+      var resetFight = S.button('reset fight (' + fightEdited + ')', function () { restore('boss.' + fight); });
+      resetFight.hidden = !fightEdited;
+      if (ui) ui.resetFight = resetFight;
+      var chips = h('div', { 'class': 'st-list', role: 'group', 'aria-label': 'show attacks', style: 'margin:4px 0' },
+        [['all', 'all'], ['recent', 'recent'], ['edited', 'edited']].map(function (m: any) {
+          return S.button(m[1], function () { atkMode = m[0]; Array.prototype.forEach.call(chips.querySelectorAll('button[data-m]'), function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-m') === atkMode)); }); sift(); }, atkMode === m[0]);
+        }).map(function (b, i) { b.setAttribute('data-m', ['all', 'recent', 'edited'][i]); return b; }).concat([resetFight]));
+      function sift() {
+        var q = filter.toLowerCase(), rec = recent[fight] || [];
+        rows.forEach(function (r) {
+          var hide = !S.indexing && (
+            (plain(r.id).indexOf(q) < 0 && r.id.toLowerCase().indexOf(q) < 0) ||
+            (atkMode === 'recent' && rec.indexOf(r.id) < 0) ||
+            (atkMode === 'edited' && !changed(r.path).length)
+          );
+          r.el.style.display = hide ? 'none' : '';
+          if (r.box) r.box.style.display = hide ? 'none' : '';
+        });
+      }
       el.appendChild(search);
+      el.appendChild(chips);
       all.forEach(function (a) {
         var can = d.force && (d.fixed || []).indexOf(a.id) < 0, r: any = { id: a.id, path: a.path }, cmd = 'boss.force:' + fight + ':' + a.id;
         r.name = h('span', { text: plain(a.id), title: plain(a.id) });
@@ -348,15 +396,17 @@
         return { el: h('div', { 'class': 'bs-bar' + (cls || '') }, [h('span', { text: label }), h('i', {}, [fill]), num]), fill: fill, num: num };
       }
       function btn(label, title, fn) { return h('button', { type: 'button', text: label, title: title, 'aria-label': title, onclick: function () { fn(); status(); } }); }
-      var u: any = { body: el, rows: rows, boss: bar('boss'), you: bar('you', ' you'), line: h('div', { 'class': 'bs-line', role: 'status', 'aria-live': 'off' }),
+      var lineTxt = h('span'), lineMeta = h('small');
+      var u: any = { body: el, rows: rows, boss: bar('boss'), you: bar('you', ' you'), lineTxt: lineTxt, meta: lineMeta, line: h('div', { 'class': 'bs-line', role: 'status', 'aria-live': 'off' }, [lineTxt, lineMeta]),
         start: btn('start', 'start or restart the fight', function () { start(fight); }),
         stop: btn('stop', 'stop or run', function () { S.clock.toggle(); }),
-        speeds: [[0.25, '1/4'], [0.5, '1/2'], [1, '1']].map(function (s: any) { return [btn(s[1], 'speed ' + s[1], function () { S.clock.set(s[0]); }), s[0]]; }),
+        speeds: [[0.1, '1/10'], [0.25, '1/4'], [0.5, '1/2'], [1, '1']].map(function (s: any) { return [btn(s[1], 'speed ' + s[1], function () { S.clock.set(s[0]); }), s[0]]; }),
         safe: btn('cannot be hurt', 'cannot be hurt', safe), boxes: btn('hit boxes', 'show hit boxes', boxes) };
+      u.subBtns = has.map(function (s) { var n = subCount(s, d); return [S.button(s + (n ? ' ' + n : ''), function () { S.prefs.bossSub = s; S.savePrefs(); u.body.scrollTop = 0; S.refresh(); }, s === sub), s]; });
       u.top = h('div', { 'class': 'bs-top' }, [pick, u.line, u.boss.el, u.you.el,
         h('div', { 'class': 'st-list', role: 'group', 'aria-label': 'run controls' }, [u.start, u.stop, btn('one frame', 'one frame', function () { S.clock.step(); })]
           .concat(u.speeds.map(function (s) { return s[0]; }), [u.safe, u.boxes])),
-        h('div', { 'class': 'st-list bs-subs', role: 'group', 'aria-label': 'parts of this tab' }, has.map(function (s) { return S.button(s, function () { S.prefs.bossSub = s; S.savePrefs(); u.body.scrollTop = 0; S.refresh(); }, s === sub); }))]);
+        h('div', { 'class': 'st-list bs-subs', role: 'group', 'aria-label': 'parts of this tab' }, u.subBtns.map(function (sb) { return sb[0]; }))]);
       el.appendChild(u.top);
       if (S.indexing) { has.forEach(function (s) { el.appendChild(S.title(s)); PANES[s](el, d, all, []); }); return; }
       ui = u;
