@@ -522,7 +522,8 @@
   function talk(lines, cue?) { if (NEU.talk && !P.replaying()) NEU.talk(lines, 'narr', cue); }
   function flag(k, v) { if (NEU.save && NEU.save.flag && !P.replaying()) NEU.save.flag(k, v); }
   function flagged(k) { return !!(NEU.save && NEU.save.flagged && NEU.save.flagged(k)); }
-  function heartCap() { return (NEU.boss && NEU.boss.withHeart ? NEU.boss.withHeart(6) : 6) + (flagged('dgn_heart_1') ? 1 : 0) + (flagged('dgn_heart_2') ? 1 : 0) + (flagged('dgn_heart_3') ? 1 : 0); }
+  var DGN_HP = 6;
+  function heartCap() { return (NEU.boss && NEU.boss.withHeart ? NEU.boss.withHeart(DGN_HP) : DGN_HP) + (flagged('dgn_heart_1') ? 1 : 0) + (flagged('dgn_heart_2') ? 1 : 0) + (flagged('dgn_heart_3') ? 1 : 0); }
 
   var def = P.level('dgn', {
     rows: build(), spawn: zones[0].spawn, entities: ents, tileset: 'dungeon', view: 'terraria', chunked: true, hp: 6, solid: '#g',
@@ -947,6 +948,28 @@
     bed: BED, bedPx: function () { return px(BED); },
     toSurface: toSurface
   };
+  var dgnFoeBase: any = null, dgnFoeSpd = 1, dgnFoeHp = 1, dgnFoeFire = 1;
+  function dgnBase() {
+    var F = NEU.dgnFoes, k;
+    if (dgnFoeBase || !F) return dgnFoeBase;
+    dgnFoeBase = { v: {}, hp: {}, moods: F.moods.map(function (m) { return m[1]; }), gun: {}, spell: {} };
+    for (k in F.kinds) { dgnFoeBase.v[k] = F.kinds[k].v || 0; dgnFoeBase.hp[k] = F.kinds[k].hp || 0; }
+    for (k in F.gun) dgnFoeBase.gun[k] = F.gun[k].every;
+    for (k in F.spell) dgnFoeBase.spell[k] = { next: F.spell[k].next, cycle: F.spell[k].cycle };
+    return dgnFoeBase;
+  }
+  if (NEU.tune) NEU.tune.table('dungeon', {
+    get playerHp() { return DGN_HP; },
+    set playerHp(v) { var n = Math.max(1, Math.round(v)), d = n - DGN_HP; DGN_HP = n; def.hp = n; if (P.running() && P.levelId() === 'dgn' && P.level0()) { P.level0().hp = heartCap(); P.hero().hp = Math.max(1, Math.min(P.level0().hp, P.hero().hp + d)); } },
+    get hurtInv() { return P.C.hurtInv; },
+    set hurtInv(v) { P.C.hurtInv = Math.max(0.05, v); },
+    get foeSpeed() { return dgnFoeSpd; },
+    set foeSpeed(v) { var b = dgnBase(), F = NEU.dgnFoes, k, i; dgnFoeSpd = Math.max(0.1, v); if (!b) return; for (k in b.v) if (b.v[k]) F.kinds[k].v = Math.round(b.v[k] * dgnFoeSpd); for (i = 0; i < F.moods.length; i++) F.moods[i][1] = Math.round(b.moods[i] * dgnFoeSpd); for (i = 0; i < F.foes.length; i++) if (F.foes[i].v) F.foes[i].v = Math.round((b.v[F.foes[i].k] || 60) * dgnFoeSpd); },
+    get foeHp() { return dgnFoeHp; },
+    set foeHp(v) { var b = dgnBase(), F = NEU.dgnFoes, k, i; dgnFoeHp = Math.max(0.25, v); if (!b) return; for (k in b.hp) if (b.hp[k]) F.kinds[k].hp = Math.max(1, Math.round(b.hp[k] * dgnFoeHp)); for (i = 0; i < F.foes.length; i++) if (F.foes[i].hp > 0 && b.hp[F.foes[i].k]) F.foes[i].hp = Math.max(1, Math.round(b.hp[F.foes[i].k] * dgnFoeHp)); },
+    get foeFire() { return dgnFoeFire; },
+    set foeFire(v) { var b = dgnBase(), F = NEU.dgnFoes, k; dgnFoeFire = Math.max(0.2, v); if (!b) return; for (k in b.gun) F.gun[k].every = +(b.gun[k] / dgnFoeFire).toFixed(3); for (k in b.spell) { F.spell[k].next = +(b.spell[k].next / dgnFoeFire).toFixed(3); F.spell[k].cycle = +(b.spell[k].cycle / dgnFoeFire).toFixed(3); } }
+  });
   if (window.addEventListener) window.addEventListener('keydown', function (e) {
     if (!P.running() || P.levelId() !== 'dgn' || P.replaying() || e.repeat) return;
     if (NEU.tboxOpen && NEU.tboxOpen()) return;

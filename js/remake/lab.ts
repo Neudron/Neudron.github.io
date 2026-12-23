@@ -22,16 +22,32 @@
     setTimeout(dim, 5000);
     bar.onmouseenter = function () { bar.style.opacity = '1'; };
     bar.onmouseleave = dim;
-    var s = document.createElement('script');
+    var before = places(), s = document.createElement('script');
     s.src = '/js/remake/' + id + '.js';
     s.onerror = function () { fail('js/remake/' + id + '.ts did not load'); };
     s.onload = function () {
       var r = NEU.remakes[id];
       if (!r || !r.start) { fail('no NEU.remakes.' + id); return; }
       (bar.querySelector('b') as any).textContent = r.title || id;
-      try { r.start(); NEU.remakeOn = id; if (NEU.studio) NEU.studio.reapply(); } catch (e) { fail(e && e.message); throw e; }
+      try { r.start(); NEU.remakeOn = id; own(before); if (NEU.studio) NEU.studio.reapply(); } catch (e) { fail(e && e.message); throw e; }
     };
     document.head.appendChild(s);
+  }
+  /* A remake may reuse a shipped room's id or carve the shipped level in place. NEU.remakeRooms names those, so the
+     studio saves an edit to one as '<remake>:<room>' and never puts it on the shipped room. */
+  function places() {
+    var out: any = {};
+    (NEU.engine.rooms || []).forEach(function (k) { var d = NEU.engine.def(k); if (d) out['engine/' + d.id] = [d, d.tiles]; });
+    Object.keys(NEU.plat.levels).forEach(function (k) { var d = NEU.plat.levels[k]; out['plat/' + k] = [d, d.grid.join('\n')]; });
+    return out;
+  }
+  function own(before) {
+    var now = places(), k, d;
+    NEU.remakeRooms = {};
+    for (k in now) if (!before[k] || before[k][0] !== now[k][0] || before[k][1] !== now[k][1]) {
+      NEU.remakeRooms[k] = 1; d = now[k][0];
+      if (k.indexOf('plat/') === 0 && d.rows) d.rows = d.grid.slice();   /* carved in the grid only: a rebuild reads the rows */
+    }
   }
   /* Pixi arrives as an async bundle: a scene opened before it is a black canvas */
   function ready() { if (NEU.gfx && NEU.engine && document.body) begin(); else setTimeout(ready, 50); }

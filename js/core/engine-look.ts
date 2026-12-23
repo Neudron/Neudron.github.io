@@ -163,7 +163,30 @@
   var NEUTRAL_RAMP = ['#0A0A0B', '#1E1E23', '#34313B', '#4C4554', '#675B6A', '#807180'];
   var ACCENT_RAMP = ['#6A6AD4', '#B892FF', '#F7EBF9'];
   var DEFAULT_ZONE = { floor: 'flag', ambient: 0.8, night: '#05050A', weather: null, warm: '#FFE2A0' };
+  var SHIPPED_ZONES: any = {};
+  (function () {
+    for (var zk in ZONES) {
+      var zz: any = ZONES[zk], zg = zz.grade || G0;
+      zz.grade = G(zg.tint, zg.amt, zg.desat, zg.gain, zg.lift);
+      SHIPPED_ZONES[zk] = {
+        floor: zz.floor, ambient: zz.ambient, night: zz.night, weather: zz.weather, warm: zz.warm,
+        moon: !!zz.moon, sky: !!zz.sky,
+        grade: G(zg.tint, zg.amt, zg.desat, zg.gain, zg.lift),
+        ramp: zz.ramp ? zz.ramp.slice() : null
+      };
+    }
+  })();
   function zone(name) { return ZONES[name] || DEFAULT_ZONE; }
+  function sameRamp(a, b) {
+    if (!a || !b || a.length !== b.length) return false;
+    for (var i = 0; i < a.length; i++) if (String(a[i]).toLowerCase() !== String(b[i]).toLowerCase()) return false;
+    return true;
+  }
+  function sameGrade(a, b) {
+    if (!a || !b) return a === b;
+    return String(a.tint).toLowerCase() === String(b.tint).toLowerCase() &&
+      a.amt === b.amt && a.desat === b.desat && a.gain === b.gain && a.lift === b.lift;
+  }
 
   /* One pooled filter per scene root. resetPixiPool nulls `filters` on every recycled node, so the filter lives in a
      WeakMap and a recycled or exited node can never carry a stale grade into the next scene. It is keyed by the
@@ -230,7 +253,7 @@
     gradeApply(node, ZONES[zoneName] && ZONES[zoneName].grade, zoneName);
   }
   function ramp(zoneName) {
-    var z = ZONES[zoneName === 'dad' ? 'home' : zoneName];
+    var z = (ZONES[zoneName] && ZONES[zoneName].ramp) ? ZONES[zoneName] : ZONES[zoneName === 'dad' ? 'home' : zoneName];
     return ((z && z.ramp) || NEUTRAL_RAMP).concat(NEUTRAL_RAMP, ACCENT_RAMP);
   }
 
@@ -503,6 +526,8 @@
     if (palCache[tsName]) return palCache[tsName];
     var c = (ts && ts.colours) || {};
     var base = c['.'] || '#141420', wall = c['#'] || '#16141e';
+    var zz: any = ZONES[tsName], s0 = SHIPPED_ZONES[tsName], r0 = s0 && (s0.ramp || (tsName === 'dad' && SHIPPED_ZONES.home.ramp));
+    if (zz && zz.ramp && r0 && !sameRamp(zz.ramp, r0)) { base = zz.ramp[2] || base; wall = zz.ramp[1] || wall; }
     var p = {
       cap: relight(wall, LADDER.cap, 1.0),
       capRim: relight(wall, LADDER.cap + 0.09, 1.1),
@@ -2220,10 +2245,56 @@
     for (var f in a) litMix[f] = typeof a[f] === 'number' ? b[f] + (a[f] - b[f]) * k : a[f].map(function (v, i) { return b[f][i] + (v - b[f][i]) * k; });
     return litMix;
   }
+  var litGradeFilters = typeof WeakMap === 'function' ? new WeakMap() : null;
+  function relGradeMatrix(g, g0, out) {
+    var M1 = gradeMatrix(g), M0 = gradeMatrix(g0);
+    var m00 = M0[0], m01 = M0[1], m02 = M0[2], b00 = M0[4];
+    var m10 = M0[5], m11 = M0[6], m12 = M0[7], b01 = M0[9];
+    var m20 = M0[10], m21 = M0[11], m22 = M0[12], b02 = M0[14];
+    var c00 = m11 * m22 - m12 * m21, c01 = m02 * m21 - m01 * m22, c02 = m01 * m12 - m02 * m11;
+    var c10 = m12 * m20 - m10 * m22, c11 = m00 * m22 - m02 * m20, c12 = m02 * m10 - m00 * m12;
+    var c20 = m10 * m21 - m11 * m20, c21 = m01 * m20 - m00 * m21, c22 = m00 * m11 - m01 * m10;
+    var det = m00 * c00 + m01 * c10 + m02 * c20;
+    if (Math.abs(det) < 1e-5) { for (var k = 0; k < 20; k++) out[k] = M1[k]; return out; }
+    var inv = [c00 / det, c01 / det, c02 / det, c10 / det, c11 / det, c12 / det, c20 / det, c21 / det, c22 / det];
+    var A1 = [M1[0], M1[1], M1[2], M1[5], M1[6], M1[7], M1[10], M1[11], M1[12]], B1 = [M1[4], M1[9], M1[14]];
+    for (var i = 0; i < 20; i++) out[i] = 0;
+    for (var r = 0; r < 3; r++) {
+      var r0 = A1[r * 3] * inv[0] + A1[r * 3 + 1] * inv[3] + A1[r * 3 + 2] * inv[6];
+      var r1 = A1[r * 3] * inv[1] + A1[r * 3 + 1] * inv[4] + A1[r * 3 + 2] * inv[7];
+      var r2 = A1[r * 3] * inv[2] + A1[r * 3 + 1] * inv[5] + A1[r * 3 + 2] * inv[8];
+      out[r * 5] = r0; out[r * 5 + 1] = r1; out[r * 5 + 2] = r2;
+      out[r * 5 + 4] = B1[r] - (r0 * b00 + r1 * b01 + r2 * b02);
+    }
+    out[18] = 1;
+    return out;
+  }
+  function rgb01(hex) { var c = hex2rgb(hex); return [c[0] / 255, c[1] / 255, c[2] / 255]; }
   /* art = the container that holds everything the light falls on; o = { zone, from, fade, room, solid, lights, figures, dark, w, h, S, ox, oy, now } */
   function drawLit(art, o) {
     /* a generated room is lit as the wider land painted round it: everything moves by its margin */
     var cfg = litCfg(o.zone, o.from, o.fade), room = o.room.wide || o.room, g = room.grid, P = (room.pad || 0) * 16, W = room.w || (g[0] || '').length, H = room.h || g.length, x, y, i;
+    var zz: any = ZONES[o.zone], s0 = SHIPPED_ZONES[o.zone], r0 = s0 && (s0.ramp || (o.zone === 'dad' && SHIPPED_ZONES.home.ramp));
+    var rampChanged = !!(zz && zz.ramp && r0 && !sameRamp(zz.ramp, r0));
+    var lightChanged = !!(zz && s0 && (zz.ambient !== s0.ambient || String(zz.night).toLowerCase() !== String(s0.night).toLowerCase() || !!zz.moon !== s0.moon || rampChanged));
+    if (lightChanged) {
+      var lc: any = {}; for (var lf in cfg) lc[lf] = cfg[lf];
+      if (zz.ambient !== s0.ambient) {
+        var ka = s0.ambient > 0 ? zz.ambient / s0.ambient : 1 + zz.ambient;
+        lc.amb = [lc.amb[0] * ka, lc.amb[1] * ka, lc.amb[2] * ka];
+      }
+      if (String(zz.night).toLowerCase() !== String(s0.night).toLowerCase()) {
+        var nc = hex2rgb(zz.night);
+        lc.shade = [nc[0] / 255 * 0.45, nc[1] / 255 * 0.45, nc[2] / 255 * 0.45];
+        lc.shadeA = Math.max(lc.shadeA, 0.72);
+      }
+      if (!!zz.moon !== s0.moon) {
+        if (zz.moon) { lc.key = [0.40, 0.48, 0.70]; lc.dir = [-0.55, -0.83]; lc.len = 24; lc.cloud = 0.65; }
+        else { lc.key = [0, 0, 0]; lc.len = 0; lc.cloud = 0; }
+      }
+      if (rampChanged) { lc.zRamp0 = r0.map(rgb01); lc.zRamp = zz.ramp.map(rgb01); }
+      cfg = lc;
+    }
     if (litOcc.room !== room || litOcc.grid !== g) {
       var data = new Uint8Array(W * H * 4), row, ch;
       for (y = 0; y < H; y++) for (row = g[y] || '', x = 0; x < W; x++) {
@@ -2243,13 +2314,52 @@
     }
     if (P) for (i = 0; i < o.figures.length; i++) { o.figures[i].x += P; o.figures[i].y += P; }
     if (list.length > NEU.gfx.light.LMAX) list.sort(function (a, b) { return a.d - b.d; });
-    if (o.dark) { cfg = litCfg(o.zone, null, 1); var dk: any = {}; for (var f in cfg) dk[f] = cfg[f]; dk.amb = [0.035, 0.035, 0.055]; dk.key = [0, 0, 0]; dk.fogA = 0; cfg = dk; }
+    if (o.dark) {
+      cfg = litCfg(o.zone, null, 1); var dk: any = {}; for (var f in cfg) dk[f] = cfg[f];
+      dk.amb = [0.035, 0.035, 0.055]; dk.key = [0, 0, 0]; dk.fogA = 0;
+      if (rampChanged) { dk.zRamp0 = r0.map(rgb01); dk.zRamp = zz.ramp.map(rgb01); }
+      cfg = dk;
+    }
     var fl = NEU.gfx.light.paint({ w: o.w, h: o.h, scale: o.S, ox: ox, oy: oy, time: reduced ? 0 : (o.now / 1000) % 3600, occ: litOcc, lights: list, figures: o.figures, cfg: cfg });
     if (!litArea) litArea = new NEU.gfx.pixi.Rectangle();
     litArea.x = -32; litArea.y = -32; litArea.width = o.lw + 64; litArea.height = o.lh + 64;
-    art.filterArea = litArea; art.filters = [fl];
+    art.filterArea = litArea;
+    if (zz && s0 && zz.grade && !sameGrade(zz.grade, s0.grade) && litGradeFilters && NEU.gfx.pixi && NEU.gfx.pixi.ColorMatrixFilter) {
+      var gk = pixiPoolRootOf(art), gf = litGradeFilters.get(gk);
+      if (!gf) { gf = new NEU.gfx.pixi.ColorMatrixFilter(); gf.resolution = 'inherit'; litGradeFilters.set(gk, gf); }
+      var gm = gf.__neuMat || (gf.__neuMat = new Array(20));
+      relGradeMatrix(zz.grade, s0.grade, gm);
+      gf.matrix = gm;
+      if (gf.resources && gf.resources.colorMatrixUniforms && gf.resources.colorMatrixUniforms.update) gf.resources.colorMatrixUniforms.update();
+      art.filters = [fl, gf];
+    } else art.filters = [fl];
   }
   var litArea: any = null;
+
+  function invalidate(zoneName?) {
+    if (zoneName) { delete palCache[zoneName]; delete gradeMats[zoneName]; delete skyStarKeys[zoneName]; }
+    else { palCache = {}; gradeMats = Object.create(null); skyStarKeys = Object.create(null); }
+    if (gradeFilters && typeof WeakMap === 'function') gradeFilters = new WeakMap();
+    if (litGradeFilters && typeof WeakMap === 'function') litGradeFilters = new WeakMap();
+    for (var sk in surroundTiles) if (!zoneName || sk.indexOf(zoneName + ':') === 0) delete surroundTiles[sk];
+    surroundPatterns = [];
+    lightKey = ''; discs = {}; discCount = 0; discPx = 0; glowSprites = {}; glowCount = 0; glowPool.length = 0;
+    if (pixiFrameTexCache) pixiFrameTexCache.clear();
+    if (NEU.roomArt && NEU.roomArt.forget) NEU.roomArt.forget();
+    if (NEU.gfx && NEU.gfx.release) {
+      NEU.gfx.release('engine/surround');
+      NEU.gfx.release(zoneName ? 'engine/sky/stars/' + zoneName : 'engine/sky/stars');
+      NEU.gfx.release('engine/glow');
+    }
+    var E = NEU.engine;
+    if (E && E.running) {
+      if (E.rebuild) E.rebuild();
+      var rm = E.api && E.api.room, ez = E.zone && E.zone();
+      if (rm && rm.weather === undefined && ez) weatherReset(zone(ez).weather, rm);
+    }
+    var P = NEU.plat;
+    if (P && P.running && P.running() && P.dropChunks) P.dropChunks();
+  }
 
   function drawPromptPixi(root, cx, cy, s, t) {
     var pixi = NEU.gfx.pixi;
@@ -2293,7 +2403,7 @@
   }
 
   NEU.engineLook = {
-    zone: zone, zones: ZONES, palette: palette, material: material, bakeRoom: bakeRoom,
+    zone: zone, zones: ZONES, shippedZones: SHIPPED_ZONES, invalidate: invalidate, palette: palette, material: material, bakeRoom: bakeRoom,
     bakeChunk: bakeChunk, chunkCanvas: chunkCanvas, paintChunkCols: paintChunkCols, CHUNK: CHUNK,
     ALLOC_CAP: ALLOC_CAP, allocStats: allocStats, mkCanvas: mkCanvas,
     drawAnimated: drawAnimated, drawAnimatedPixi: drawAnimatedPixi,

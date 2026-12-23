@@ -13,6 +13,7 @@
     duckX: 1.25, duckY: 0.5, slideMult: 1.2, pogo: -280, swing: 0.15, hurtInv: 0.67, kbX: 270, kbY: -210, dashI: 0.25,
     meleeCharge: 0.4, meleeFull: 1.0,
     flightSpeed: 300, flightAccel: 1800 };   /* free 8-way flight a boss level can switch on (P.setFlight): 5 px/frame, our constant */
+  if (NEU.tune) NEU.tune.table('plat', C);
   var levels = {}, kinds: any = {}, current = null, live = false, paused = false, replaying = false;
   var canvas: any = document.getElementById('platCanvas'), overlay = document.getElementById('plat');
   var ctx = canvas && canvas.getContext ? canvas.getContext('2d') : null;
@@ -1760,19 +1761,29 @@
     replaying: function () { return replaying; },
     snap: function () { if (current) placeCamera(-1); }, fallOf: fallOf, dropChunks: function () { chunks = {}; chunkOrder = []; if (!replaying && NEU.gfx) pixiRelease('plat/room/chunk'); }, ent: function (t, c, x, y, e, now) { if (ENT[t]) ENT[t](c, x, y, e, now || 0); },
     levelId: function () { return current ? current.id : ''; },
-    /* the studio edits levels[id] (rows, entities), then reopens it where you stand */
-    rebuild: function () {
-      if (!current || !live) return;
-      var id = current.id, at = { x: Math.floor(player.x / TILE), y: Math.floor(player.y / TILE) - 1 };
-      delete bakeCache[id]; chunks = {}; chunkOrder = []; if (NEU.gfx) pixiRelease('plat/room');
-      level(id, levels[id]); open(id, { spawn: at });
+    /* the studio edits levels[id] (rows, entities), then the run goes on where you stand: what you opened or took stays so */
+    rebuild: function (id?) {
+      var L = levels[id || (current && current.id)], old = {}, n, h;
+      if (!L) return;
+      level(L.id, L); delete bakeCache[L.id];
+      if (!current || !live || current.id !== L.id) return;
+      current.entities.forEach(function (e) { old[e.id] = e; });
+      n = cloneLevel(L);
+      n.entities.forEach(function (e) { var o = old[e.id]; if (o) { e.dead = o.dead; if (o.active) e.active = o.active; } });
+      current.grid = n.grid; current.w = n.w; current.h = n.h; current.entities = n.entities;
+      current.solids = current.entities.filter(function (e) { return e.solid; });
+      chunks = {}; chunkOrder = []; if (NEU.gfx) pixiRelease('plat/room');
+      if (current.chunked) baked = null; else bake();
+      if (cel) { h = { x: player.x / 2, y: player.y / 2, sx: player.vx / 2, sy: player.vy / 2 }; celBoot(); NEU.cel.put(h); celPull(); }
+      prevX = player.x; prevY = player.y; prevCamX = camera.x; prevCamY = camera.y; draw();
     },
     get levels() { return levels; }, _kinds: kinds,
     cam: function () { return { x: camera.x, y: camera.y }; },
     /* P2-8 photo look: hard-clamped to the level rect, draws one frozen frame */
-    panCam: function (dx, dy) {
+    panCam: function (dx, dy, pad?) {   /* pad: world px the studio panel covers on the right */
       if (!current || !live) return false;
-      var nx = clamp(camera.x + dx, 0, Math.max(0, current.w * TILE - view.w)), ny = clamp(camera.y + dy, 0, Math.max(0, current.h * TILE - view.h));
+      var top = Math.min(0, (current.h * TILE - view.h) / 2);   /* a level lower than the view stands in its middle */
+      var nx = clamp(camera.x + dx, 0, Math.max(0, current.w * TILE - view.w + (pad || 0))), ny = clamp(camera.y + dy, top, Math.max(top, current.h * TILE - view.h));
       if (nx === camera.x && ny === camera.y) return false;
       camera.x = nx; camera.y = ny; prevCamX = nx; prevCamY = ny; draw();
       return true;

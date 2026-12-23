@@ -57,6 +57,8 @@
   var SPEED = 96;             // world units/sec — top speed, unchanged from v1
   var ACCEL = 1100;           // u/s²: full speed in ~87 ms
   var FRICTION = 1400;        // u/s²: stop in ~69 ms, ~3 u of slide
+  var CAM_FOLLOW = 10, CAM_LEAD = 12;
+  if (NEU.tune) NEU.tune.table('walk', { get speed() { return SPEED; }, set speed(v) { SPEED = v; }, get accel() { return ACCEL; }, set accel(v) { ACCEL = v; }, get friction() { return FRICTION; }, set friction(v) { FRICTION = v; }, get camFollow() { return CAM_FOLLOW; }, set camFollow(v) { CAM_FOLLOW = v; }, get camLead() { return CAM_LEAD; }, set camLead(v) { CAM_LEAD = v; } });
   var CORNER = 8;             // u of overlap a corner forgives
   var PLAYER_W = 10, PLAYER_H = 8;   // the FEET box. smaller than the sprite.
   var REACH = 22;
@@ -1533,12 +1535,13 @@
     var fw = frameW || innerWidth, fh = frameH || innerHeight;
     return { w: fw / S, h: fh / S, uh: Math.max(1, fh) / S };
   }
+  var camPad = 0;   /* dev: CSS px the studio panel covers on the right; the camera may go that much further */
   function camClamp() {
     var v = view();
     /* room.camRect (tiles, or a function of the api) frames part of a room as if it were the whole
        of it: the bedroom on a first boot, before the house exists */
     var b = typeof room.camRect === 'function' ? room.camRect(API) : room.camRect, bx = b ? b.x * TILE : 0, by = b ? b.y * TILE : 0;
-    var bw = b ? b.w * TILE : room.w * TILE, bh = b ? b.h * TILE : room.h * TILE;
+    var bw = (b ? b.w * TILE : room.w * TILE) + camPad / S, bh = b ? b.h * TILE : room.h * TILE;
     camX = Math.min(Math.max(camX, bx), bx + Math.max(0, bw - v.w));
     camY = Math.min(Math.max(camY, by), by + Math.max(0, bh - v.uh));
     if (bw < v.w) camX = bx + (bw - v.w) / 2;
@@ -1565,16 +1568,16 @@
     if (camHold) return;
     /* Smooth focus, never a deadzone jump: a stepped target ahead of the
        player lets the camera outrun them and drags them backwards on screen. */
-    var fk = 1 - Math.exp(-12 * dt);
+    var fk = 1 - Math.exp(-CAM_FOLLOW * 1.2 * dt);
     camFocusX += (px - camFocusX) * fk;
     camFocusY += ((py - 6) - camFocusY) * fk;
     /* Speed-proportional lead goes straight into the target (plat-style):
        easing it on its own lag rate lets it creep after the focus lag has
        settled, which drags the player backwards on screen. The camera
        ease below is what smooths it. */
-    camLeadX = reduced ? 0 : Math.max(-12, Math.min(12, vx * 0.12));
-    camLeadY = reduced ? 0 : Math.max(-12, Math.min(12, vy * 0.12));
-    var t = camTarget(), k = 1 - Math.exp(-10 * dt);
+    camLeadX = reduced ? 0 : Math.max(-CAM_LEAD, Math.min(CAM_LEAD, vx * (CAM_LEAD / 100)));
+    camLeadY = reduced ? 0 : Math.max(-CAM_LEAD, Math.min(CAM_LEAD, vy * (CAM_LEAD / 100)));
+    var t = camTarget(), k = 1 - Math.exp(-CAM_FOLLOW * dt);
     camX += (t.x - camX) * k; camY += (t.y - camY) * k;
     camClamp();
   }
@@ -2728,7 +2731,19 @@
     api: API,
     /* dev: the studio edits a live room def (tiles, entities), then rebuilds the room around you */
     def: function (id) { var t = resolve(id, null); return t ? rooms[t.id] : null; },
-    rebuild: function () { if (!room) return; register(room.id, room); ents = spawnEnts(room); buildPartIndex(); bake(); },
+    rebuild: function (id?) {
+      var r = id ? rooms[id] : room, v = NEU.savannaLook;
+      if (!r) return;
+      /* the painters keep one picture per room id */
+      [r.id, r.id + '+'].forEach(function (k) { if (NEU.roomArt) NEU.roomArt.forget(k); if (v) { delete v.bakes[k]; delete v.paints[k]; } });
+      r.wide = null;
+      register(r.id, r);
+      if (r !== room) return;
+      dropRoomTex();
+      ents = spawnEnts(room); buildPartIndex(); pushHist = []; promptFor = null;
+      S = chooseScale(); bake(); camClamp();
+    },
+    camPad: function (n) { camPad = n; if (room) camClamp(); },
     /* dev */
     warp: function (id, spawn) { if (!resolve(id, spawn)) { engLog('lost_room', 'warp ' + id + ' spawn=' + spawn + ' unresolved'); return false; } return running ? land(id, spawn) : enter(id, spawn); },
     drawPlayer: drawPlayerCompat,

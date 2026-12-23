@@ -109,7 +109,7 @@ import { attachPolt } from './polt';
     const polt = attachPolt(app);
     const light = attachLight(app), grade = makeGrade();
     app.stage.filters = [grade];
-    const api = { pixi, renderer: app.renderer, root, top, texture, text, present, snapshot, release, polt, light, grade, mood: MOOD, mounted: null as string | null };
+    const api = { pixi, renderer: app.renderer, root, top, texture, text, present, repaint, snapshot, release, polt, light, grade, mood: MOOD, mounted: null as string | null };
 
     function root(name: string): Container {
       let child = roots.get(name);
@@ -258,7 +258,11 @@ import { attachPolt } from './polt';
       mood[1] = name in FIGHT ? FIGHT[name] * MOOD.fight : MOOD.dark;
       mood[2] = Math.max(1, Math.round(Math.min(cv.width, cv.height) / (PIX_FINE.has(name) ? MOOD.fightLines : MOOD.lines)));
       mood[3] = HUD_GUARD[name] ?? 0;
+      grade.resources.fu.update();
       if (!lost()) app.render();
+    }
+    function repaint(): void {
+      if (api.mounted && original) present(api.mounted, original);
     }
     function release(name: string): void {
       const matches = (key: string) => key === name || key.startsWith(name + '/');

@@ -141,8 +141,13 @@ uniform vec4 uOrg;     /* world px of texel 0,0; relief; exposure */
 uniform vec4 uFog;     /* mist rgb, amount */
 uniform vec4 uShade;   /* split tone: shadow rgb, amount */
 uniform vec4 uHi;      /* split tone: light rgb, saturation */
-uniform vec4 uFx;      /* bloom, haze, contrast, - */
+uniform vec4 uFx;      /* bloom, haze, contrast, zone ramp active */
+uniform vec4 uZRamp[12]; /* 0..5 shipped zone ramp, 6..11 live zone ramp */
 float luma(vec3 c){ return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+vec3 zRampAt(float y, int b){
+  float k = clamp(y / 0.65, 0.0, 1.0) * 5.0, i = min(4.0, floor(k));
+  return mix(uZRamp[b + int(i)].rgb, uZRamp[b + int(i) + 1].rgb, k - i);
+}
 vec3 at(vec2 uv){ vec4 c = texture(uTexture, clamp(uv, uInputClamp.xy, uInputClamp.zw)); return c.a > 0.0 ? c.rgb / c.a : vec3(0.0); }
 /* bright AND saturated = it shines by itself: flames, neon, lit panes */
 float emit(vec3 c){ float m = max(c.r, max(c.g, c.b)), n = min(c.r, min(c.g, c.b)); return smoothstep(0.70, 0.92, m) * smoothstep(0.30, 0.55, (m - n) / max(m, 0.001)); }
@@ -163,6 +168,10 @@ void main(){
                 luma(at(vTextureCoord + vec2(0, st.y))) - luma(at(vTextureCoord - vec2(0, st.y))));
   float rel = clamp(-dot(g, vec2(cos(ang), sin(ang))) * 7.0, -0.55, 0.9) * mag * uOrg.z;
   float e = emit(alb);
+  if (uFx.w > 0.0) {
+    float ay = luma(alb);
+    alb = mix(clamp(alb * (zRampAt(ay, 6) / max(zRampAt(ay, 0), vec3(0.03))), 0.0, 1.0), alb, e);
+  }
   vec3 c = alb * L * (1.0 + rel) * uOrg.w;
   c = max(c, alb * e * 1.15);
   c += L * uFx.y * (1.0 - e);
@@ -185,7 +194,8 @@ export interface LightFrame {
   lights: { x: number; y: number; r: number; p: number; c: number[]; s: number }[];
   figures: { x: number; y: number; w: number; h: number }[];
   cfg: { amb: number[]; cap: number; key: number[]; dir: number[]; len: number; cloud: number; wallH: number; wet: number; relief: number; expo: number;
-    fog: number[]; fogA: number; shade: number[]; shadeA: number; hi: number[]; sat: number; bloom: number; haze: number; contrast: number };
+    fog: number[]; fogA: number; shade: number[]; shadeA: number; hi: number[]; sat: number; bloom: number; haze: number; contrast: number;
+    zRamp0?: number[][]; zRamp?: number[][] };
 }
 
 /* the game is a deep night: air stays dark while warm lamps still cut through cleanly */
@@ -198,7 +208,7 @@ export function attachLight(app: Application) {
   let map: RenderTexture | null = null, occ: Texture | null = null, occKey: unknown = null;
   const v4 = (n = 1) => ({ value: new Float32Array(4 * n), type: 'vec4<f32>' as const, ...(n > 1 ? { size: n } : {}) });
   const mu = new UniformGroup({ uL: v4(LMAX), uC: v4(LMAX), uP: v4(CMAX), uBase: v4(), uRoom: v4(), uAmb: v4(), uKeyC: v4(), uKeyD: v4() });
-  const fu = new UniformGroup({ uView: v4(), uOrg: v4(), uFog: v4(), uShade: v4(), uHi: v4(), uFx: v4() });
+  const fu = new UniformGroup({ uView: v4(), uOrg: v4(), uFog: v4(), uShade: v4(), uHi: v4(), uFx: v4(), uZRamp: v4(12) });
   const shader = new Shader({ glProgram: GlProgram.from({ vertex: MAP_VERT, fragment: MAP_FRAG, name: 'neu-light-map' }), resources: { mu, uOcc: Texture.WHITE.source } });
   const quad = new Mesh({ geometry: new Geometry({ attributes: { aPosition: [-1, -1, 1, -1, 1, 1, -1, 1] }, indexBuffer: [0, 1, 2, 0, 2, 3] }), shader: shader as any });
   quad.blendMode = 'none';
@@ -223,7 +233,15 @@ export function attachLight(app: Application) {
     U.uBase.set([bx, by, n, m]); U.uRoom.set([f.occ.w, f.occ.h, c.wallH, c.wet]); U.uAmb.set([...c.amb, c.cap]);
     U.uKeyC.set([...c.key, c.cloud]); U.uKeyD.set([...c.dir, c.len, f.time]);
     F.uView.set([S, f.ox, f.oy, f.time]); F.uOrg.set([bx, by, c.relief, c.expo]); F.uFog.set([...c.fog, c.fogA]);
-    F.uShade.set([...c.shade, c.shadeA]); F.uHi.set([...c.hi, c.sat]); F.uFx.set([c.bloom, c.haze, c.contrast, 0]);
+    var zr = !!(c.zRamp && c.zRamp0 && c.zRamp.length === 6 && c.zRamp0.length === 6);
+    if (zr) {
+      for (let i = 0; i < 6; i++) {
+        const a0 = c.zRamp0![i], a1 = c.zRamp![i];
+        F.uZRamp.set([a0[0], a0[1], a0[2], 0], i * 4);
+        F.uZRamp.set([a1[0], a1[1], a1[2], 0], (i + 6) * 4);
+      }
+    }
+    F.uShade.set([...c.shade, c.shadeA]); F.uHi.set([...c.hi, c.sat]); F.uFx.set([c.bloom, c.haze, c.contrast, zr ? 1 : 0]);
     mu.update(); fu.update();
     app.renderer.render({ container: stage, target: map, clear: true, clearColor: [0, 0, 0, 0] });
     return filter;
