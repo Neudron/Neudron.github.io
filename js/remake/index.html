@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>neu: remakes</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;700&family=Cormorant+Garamond:ital,wght@1,300&family=VT323&family=Comic+Neue:wght@400;700&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="/css/style.css">
+<style>
+  html, body { background: #08080B; color: #C9C2D8; cursor: auto; overflow: auto; height: auto; }
+  main { max-width: 1120px; margin: 0 auto; padding: 48px 24px 96px; font: 16px/1.5 "Pixelify Sans", monospace; }
+  h1 { font-size: 32px; font-weight: 400; color: #EDE7DE; margin: 0 0 8px; }
+  main > p { margin: 0 0 40px; max-width: 64ch; }
+  article { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 24px; padding: 32px 0; border-top: 2px solid #1E1A2A; }
+  article header { grid-column: 1 / -1; }
+  h2 { font-size: 32px; line-height: 1.2; font-weight: 400; color: #EDE7DE; margin: 0; }
+  header p { margin: 4px 0 0; max-width: 72ch; }
+  figure { margin: 0; }
+  figure img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: #0E0C14; border: 2px solid #1E1A2A; image-rendering: pixelated; }
+  figure a { display: inline-block; margin-top: 12px; padding: 8px 16px; border: 2px solid #4A4260; color: #C9C2D8; text-decoration: none; }
+  figure + figure a { border-color: #B892FF; color: #EDE7DE; }
+  figure a:hover, figure a:focus-visible { background: #EDE7DE; color: #08080B; border-color: #EDE7DE; outline: 0; }
+  figcaption { margin-top: 8px; color: #8A8598; max-width: 52ch; }
+  @media (max-width: 720px) { article { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Ten remakes</h1>
+  <p>Each row has the part as it ships today and a remake you can play. Saves here are separate from your real save. A bar at the bottom left restarts a remake or brings you back.</p>
+  <div id="list"></div>
+</main>
+<script src="/js/remake/list.js"></script>
+</body>
+</html>

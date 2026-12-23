@@ -101,6 +101,7 @@ const server = http.createServer((req, res) => {
   }
   let p = decodeURIComponent(url.split('?')[0]);
   if (p === '/') p = '/index.html';
+  if (p === '/remakes') p = '/js/remake/index.html';
   /* The Pixi renderer (js/render/gfx.ts) is an ES-module bundle the build appends to the game chunk.
      Source pages never loaded it, so every Pixi-only scene (the walking engine) drew black on dev/LAN links. */
   /* the page renderer (js/render/page.ts) likewise: the background stars paint only through it */
@@ -126,8 +127,8 @@ const server = http.createServer((req, res) => {
   res.writeHead(200, { 'content-type': MIME[ext] || 'application/octet-stream', 'cache-control': 'no-store' });
   if (ext === '.html') {
     let src = fs.readFileSync(f, 'utf8');
-    src = src.replace('</head>', SNIPPET + (p === '/index.html' ? '<script>window.__NEU_PAGE_GFX_URL__="/__dev/page-gfx.js";</script>' : '') + '</head>');
-    if (p === '/index.html') src = src.replace('</body>', '<script src="/__dev/gfx.js" async></script></body>');
+    src = src.replace('</head>', (process.env.NEU_NO_RELOAD ? '' : SNIPPET) + (p === '/index.html' ? '<script>window.__NEU_PAGE_GFX_URL__="/__dev/page-gfx.js";</script>' : '') + '</head>');
+    if (p === '/index.html') src = src.replace('</body>', '<script src="/__dev/gfx.js" async></script><script src="/js/remake/lab.js"></script></body>');
     res.end(src);
   } else {
     fs.createReadStream(f).pipe(res);
