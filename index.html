@@ -426,9 +426,11 @@
   <div class="stage">
 
     <h1 class="lay lay--name"><span class="sr-only">neu</span></h1>
-    <p class="lay lay--tag">a small corner of the internet</p>
-    <p class="lay lay--pitch">boss fights, rhythm, puzzles — one small game</p>
-    <a class="lay lay--cta" href="?encounter=scal">step in</a>
+    <div class="hero__copy">
+      <p class="hero__tag">a small corner of the internet</p>
+      <p class="hero__pitch">boss fights, rhythm, puzzles — one small game</p>
+      <a class="cta" href="?encounter=scal">step in</a>
+    </div>
   </div>
   <a class="cue" href="#about" data-nav aria-label="Scroll to content">
     <span class="cue__label" aria-hidden="true">scroll</span>
@@ -438,25 +440,25 @@
 
 <!-- ═══ 02 · about ═════════════════════════════════════════════════ -->
 <section class="sec about" id="about">
-  <div class="stage">
+  <div class="stage"><div class="win">
 
-    <h2 class="lay lay--h">about</h2>
-    <div class="lay lay--bio">
+    <h2 class="win__h">about</h2>
+    <div class="bio">
       <p>I'm Neu. I build things for the web, mostly small, mostly for the pleasure of it.</p>
       <p>This page is one of them — no framework, one piece of glass.</p>
       <p class="bio__note">Drag the glass. It doesn't do anything. That's rather the point.</p>
     </div>
-  </div>
+  </div></div>
 </section>
 
 <!-- ═══ 03 · work ══════════════════════════════════════════════════ -->
 <section class="sec work" id="work">
-  <div class="stage">
+  <div class="stage"><div class="win win--wide">
 
-    <h2 class="lay lay--h">work</h2>
-    <ol class="works lay lay--works" id="works"></ol>
-    <p class="works__empty lay" id="worksEmpty" hidden>Nothing here yet.</p>
-  </div>
+    <h2 class="win__h">work</h2>
+    <ol class="works" id="works"></ol>
+    <p class="works__empty" id="worksEmpty" hidden>Nothing here yet.</p>
+  </div></div>
 </section>
 
 <!-- ═══ 04 · gallery ═══════════════════════════════════════════════ -->
@@ -518,26 +520,26 @@
     <img src="img/tv.svg" alt="" width="14" height="9" decoding="async" loading="lazy">
     <span class="tv__lbl" id="tvLbl">dock</span>
   </button>
-  <div class="stage">
+  <div class="stage"><div class="win win--wide">
 
-    <h2 class="lay lay--h">elsewhere</h2>
-    <ul class="links lay lay--links">
+    <h2 class="win__h">elsewhere</h2>
+    <ul class="links">
       <li><a href="mailto:neudron.troll@gmail.com">email</a></li>
       <li><a href="https://github.com/neudron" rel="me noopener">github</a></li>
       <li><button type="button" class="install" id="installBtn" hidden>install the app</button></li>
     </ul>
-    <p class="colophon lay lay--colophon">
+    <p class="colophon">
       Built with three.js. <span class="mono">r185</span>
     </p>
-    <p class="colophon lay lay--colophon">
+    <p class="colophon">
       Undertale &amp; Deltarune are Toby Fox's. Boss behaviour references the
       Calamity mod. Type: Pixelify Sans, Comic Neue, Cormorant Garamond and
       VT323, all SIL OFL. A personal fan page — nothing official or for sale.
     </p>
-    <p class="colophon lay lay--colophon">
+    <p class="colophon">
       no analytics, no cookies. your save stays in this browser.
     </p>
-  </div>
+  </div></div>
 </section>
 
 </main>

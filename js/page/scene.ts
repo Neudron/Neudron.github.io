@@ -561,13 +561,14 @@ function init() {
         if (Math.abs(leanTY - leanY) < 1e-3) leanY = leanTY;
       }
 
-      /* scroll turns it away and lets it sink, so leaving the hero
-         reads as the object receding rather than a layer fading.
+      /* scroll turns it away and carries it up at four fifths of the page's
+         own speed, so it leaves with the hero. It used to sink, and hung
+         as a ghost over the next heading and the cat.
          Rides 0.22 up so the bottom rim clears the scroll cue. */
       const gone = 1 - t;
       root.rotation.y = spinY + leanY + gone * 0.55;
       root.rotation.x = spinX + leanX - gone * 0.30;
-      root.position.y = 0.22 - gone * 0.9;
+      root.position.y = 0.22 + gone * 0.68 * 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * camera.position.z;
 
       if (squash > 0) {
         squash = Math.max(0, squash - dt * 5.2);

@@ -1932,10 +1932,10 @@ html.text-lg, html.text-xl { --console-w: min(300px, calc(40vw / var(--cz))); }
 /* the pause shrinks the room into the strip beside the panel: blank the page under it (just below .eng's 70) */
 body:has(> .menu.is-console:not([hidden]))::before { content: ''; position: fixed; inset: 0; z-index: 69; background: #050507; }
 /* settings: centred, fixed height so switching category does not resize it; the pane scrolls */
-.sett { z-index: 94; inset: 0; margin: auto; width: min(440px, calc((100vw - 32px) / var(--cz)));
-  height: min(500px, calc((100dvh - 48px) / var(--cz))); }
+.sett { z-index: 94; inset: 0; margin: auto; width: min(760px, calc((100vw - 32px) / var(--cz)));
+  height: min(640px, calc((100dvh - 48px) / var(--cz))); }
 /* over a boss overlay the editor takes the pause's place on the left, so the arena stays in view */
-body:has(> .menu.is-overlay.is-under) .sett { inset: 0 auto 0 calc(20px / var(--cz)); margin: auto 0; }
+body:has(> .menu.is-overlay.is-under) .sett { inset: 0 auto 0 calc(20px / var(--cz)); margin: auto 0; width: min(440px, calc((100vw - 32px) / var(--cz))); }
 #confirmExit.dr-ask { z-index: 95; }
 .menu.is-under { visibility: hidden; }
 .menu.is-console .menu__head, .menu.is-console .menu__desc, .menu.is-console .menu__keys,
@@ -1996,11 +1996,15 @@ body:has(> .menu.is-overlay.is-under) .sett { inset: 0 auto 0 calc(20px / var(--
   background: url(../img/act4/deltarune/tvtime/soul.png) 0 0 / 200% 100%; image-rendering: pixelated; animation: none;
 }
 .sett .sett__two-pane { flex: 1 1 auto; }
-.sett .console-panel { flex: 1 1 auto; }
+/* the editor covers the game instead of tinting it: solid, in the one frame */
+.sett .console-panel { flex: 1 1 auto; padding: 24px 28px; }
+.sett .console-panel::after { background: #000; border: var(--frame-w) solid #fff;
+  box-shadow: inset 0 0 0 var(--frame-gap) #000, inset 0 0 0 calc(var(--frame-gap) + var(--frame-rule)) #fff; }
+.sett .sett__lbl { flex: 1 1 240px; min-width: 0; }
 .sett .sett__panes { flex: 1 1 auto; max-height: none; min-height: 0; padding: 0; border-left: 0; }
 .sett .sett__row { flex-wrap: wrap; border-top-width: 1px; border-top-color: rgba(244, 233, 216, 0.16); }
-.sett__h { position: static; padding: 0 0 8px; background: none; font-size: 16px; letter-spacing: 3px; color: var(--console-ink); }
-.sett__x { position: absolute; top: 4px; right: 8px; }
+.sett__h { position: static; padding: 0 0 16px; background: none; font-size: 32px; letter-spacing: 2px; color: #fff; }
+.sett__x { position: absolute; top: 24px; right: 28px; height: 32px; }
 /* confirm: same plate, centred text */
 #confirmExit:focus { outline: none; }
 body:has(#confirmExit) .menu.is-console { visibility: hidden; }

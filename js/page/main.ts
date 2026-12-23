@@ -403,24 +403,10 @@
   })();
 
   /* ── scroll ─────────────────────────────────────────────────────
-     Two jobs: drift each element at its own rate, and report how
-     much of the hero is left so the glass can fade and pause.
-
-     Depth is a fraction of the viewport. Negative values move
-     against the scroll — that opposition is what reads as depth,
-     so keep some of each in every section.                        */
-  var DEPTH = {
-    'lay--tag': 0.05, 'lay--h': -0.045, 'lay--bio': 0.035,
-    'lay--works': 0.025, 'lay--links': -0.04, 'lay--colophon': 0.03
-  };
-
-  var movers = [].slice.call(document.querySelectorAll('.lay'));
-  movers.forEach(function (m) {
-    var d = 0;
-    for (var k in DEPTH) if (m.classList.contains(k)) d = DEPTH[k];
-    m.__d = d;
-  });
-
+     Reports how much of the hero is left so the glass can fade and
+     pause. The copy itself just scrolls: a script-driven drift on it ran
+     a frame behind the browser's own scrolling and parked pixel type on
+     fractions of a pixel. The depth is in the landscape (stars.ts). */
   var glass = document.getElementById('glassStage');
   var hero  = document.getElementById('top');
   var ticking = false;
@@ -458,25 +444,7 @@
       }
     }
 
-    if (reduce && glass && gOp !== null) glass.style.opacity = gOp;
-    if (reduce) return;
-
-    /* Read every box first, then write: interleaving forced a style
-       flush per mover on every scroll frame. */
-    var ps = [];
-    for (var i = 0; i < movers.length; i++) {
-      var m = movers[i];
-      if (!m.__d) { ps[i] = null; continue; }
-      var box = m.parentNode.getBoundingClientRect();
-      ps[i] = (box.bottom < -vh || box.top > vh * 2) ? null   // far off-screen
-            : (box.top + box.height / 2 - vh / 2) / vh;       // -1 … 1
-    }
     if (glass && gOp !== null) glass.style.opacity = gOp;
-    for (i = 0; i < movers.length; i++) {
-      if (ps[i] !== null) movers[i].style.setProperty('--ty', (ps[i] * movers[i].__d * vh).toFixed(1) + 'px');
-    }
-
-    showIfNear();
   }
 
   addEventListener('scroll', onScroll, { passive: true });
@@ -491,7 +459,7 @@
      failsafe entirely leaves content invisible if the observer
      never fires. This checks only what is actually on screen and
      stops itself once nothing is left hidden.                     */
-  var targets = [].slice.call(document.querySelectorAll('.lay, .works li'));
+  var targets = [].slice.call(document.querySelectorAll('.win, .gallery .lay'));
   var io = null;
 
   function show(el) {
@@ -516,7 +484,7 @@
       if (r.width === 0 && r.height === 0) continue;
 
       pending++;
-      if (r.top < vh && r.bottom > 0) show(el);
+      if (r.top < vh * 0.7 && r.bottom > 0) show(el);
     }
 
     if (!pending) { clearInterval(guard); guard = null; }
@@ -530,12 +498,12 @@
     targets.forEach(function (el) { el.classList.add('rev'); });
     io = new IntersectionObserver(function (entries) {
       entries.forEach(function (e) { if (e.isIntersecting) show(e.target); });
-    }, { threshold: 0, rootMargin: '0px 0px -6% 0px' });
+    }, { threshold: 0, rootMargin: '0px 0px -22% 0px' });   /* the box opens where you can see it open */
     targets.forEach(function (el) { io.observe(el); });
 
     /* Backstop for a misfiring observer, on a slow interval. It is NOT
        wired to scroll — that would run a full pass of layout reads on
-       every scroll event. The rAF loop in frame() already calls it. */
+       every scroll event. */
     guard = setInterval(showIfNear, 900);
   }
 
