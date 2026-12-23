@@ -42,7 +42,7 @@ function boot(store, url, modules) {
   const w = dom.window;
   w.document.querySelectorAll('noscript').forEach(n => n.remove());
   CLK = makeClock(w, { warp: 0.05, frameMs: 1 });   // rAF was warped too: 16 * 0.05 -> 1 ms
-  w.IntersectionObserver = class { constructor(cb) { this.cb = cb; } observe() {} disconnect() {} };
+  w.__io = []; w.IntersectionObserver = class { constructor(cb) { this.cb = cb; w.__io.push(this); } observe() {} disconnect() {} };
   w.matchMedia = () => ({ matches: false, addListener() {}, addEventListener() {} });
   w.AudioContext = class {
     constructor() { this.state = 'running'; this.currentTime = 0; this.sampleRate = 44100; this.destination = {}; }
@@ -1267,11 +1267,13 @@ console.log('\n6. P2-9 keyboard aim: sword aim+swing, key aim+throw');
 {
   const until = async (fn, ms = 8000) => { const t0 = CLK.now(); while (!fn()) { if (CLK.now() - t0 > ms) return false; await CLK.advance(10); } return true; };
   const key = (w, k) => new w.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true });
+  const toFoot = w => w.__io.forEach(o => o.cb([{ isIntersecting: true }]));   /* he only stands at the foot of the page */
   {
     const NEU = boot(null, 'https://www.neu.ac/', ['game/sans.js']);
     const w = NEU.__w, doc = w.document;
     let lastPos = null, pose = '', swung = false;
     NEU.sword = { setScreenPos(x, y) { lastPos = { x, y }; }, setPose(p) { pose = p; }, setBoost() {}, show() {}, hide() {}, materialise() {}, setHilt() {}, swing(hit, done) { swung = true; hit(); done(); }, breakApart() {} };
+    toFoot(w);
     doc.getElementById('sansBtn').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
     ok('P2-9 sword: spawn lands stuck', await until(() => pose === 'stuck'));
     const swordEl = doc.getElementById('sword');
@@ -1282,6 +1284,20 @@ console.log('\n6. P2-9 keyboard aim: sword aim+swing, key aim+throw');
     ok('P2-9 sword: arrows move the aim point onto sans', await until(() => lastPos && lastPos.x < 200 && lastPos.y < 200));
     swordEl.dispatchEvent(key(w, 'Enter'));
     ok('P2-9 sword: Enter swings at the aim (lands)', await until(() => swung));
+  }
+  {
+    const NEU = boot(null, 'https://www.neu.ac/', ['game/sans.js']), w = NEU.__w, doc = w.document, H = 5000;
+    for (const el of [doc.documentElement, doc.body]) Object.defineProperty(el, 'scrollHeight', { value: H, configurable: true });
+    for (const k of ['scrollY', 'pageYOffset']) Object.defineProperty(w, k, { value: H - w.innerHeight, configurable: true });
+    let pos = null, pose = '';
+    NEU.sword = { setScreenPos(x, y) { pos = { x, y }; }, setPose(p) { pose = p; }, setBoost() {}, show() {}, hide() {}, materialise() {}, setHilt() {}, swing() {}, breakApart() {} };
+    toFoot(w);
+    doc.getElementById('sansBtn').dispatchEvent(new w.MouseEvent('click', { bubbles: true }));
+    await until(() => pose === 'stuck');
+    const swordEl = doc.getElementById('sword');
+    swordEl.dispatchEvent(key(w, 'Enter')); await until(() => pose === 'held');
+    swordEl.dispatchEvent(key(w, 'Enter'));
+    ok('sword: a miss at the foot of the page lands on the page, not past its end', await until(() => pose === 'stuck') && pos.y > 0 && pos.y < w.innerHeight, JSON.stringify(pos));
   }
   {
     const NEU = boot(null, 'https://www.neu.ac/', ['game/sans.js']);

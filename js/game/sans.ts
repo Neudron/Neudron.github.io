@@ -1199,8 +1199,9 @@
   function setLedge() {
     if (ledgeDoc) return;
     /* One screenful below the one you missed in: a step down the page,
-       never a dead end, and the sword is always reachable by scrolling. */
-    ledgeDoc = { x: innerWidth * 0.78, y: scrollY + innerHeight * 1.4 };
+       never a dead end: he stands at the foot, so the page can end before
+       that step does, and then it lands half a screen above the last line. */
+    ledgeDoc = { x: innerWidth * 0.78, y: Math.min(scrollY + innerHeight * 1.4, docH() - innerHeight * 0.5) };
   }
 
   function homeDoc() {
