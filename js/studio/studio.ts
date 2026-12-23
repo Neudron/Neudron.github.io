@@ -10,7 +10,7 @@
   var FILES = ['room', 'look', 'ui'], CONFIG = '/__studio/config.json', LOCAL = 'neu:studio';
   var query = new URLSearchParams(location.search), want = query.get('studio');
   var cfg: any = blank(), sections: any = {}, tabs: any[] = [], undone: any[] = [], done: any[] = [];
-  var panel, body, status, tabBar, chip, cur: any = null, open = false, saveT: any = 0, ready = false;
+  var panel, body, status, tabBar, chip, sideBtn, left = false, cur: any = null, open = false, saveT: any = 0, ready = false;
 
   function blank() { return { v: 1, base: '', saved: 0, notes: '', changes: {}, pins: [], remakes: {} }; }
   function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
@@ -173,7 +173,7 @@
 
   /* ── the panel ────────────────────────────────────────────────── */
   var CSS = '#studio{position:fixed;right:0;top:0;bottom:0;width:400px;z-index:2147483646;background:#08080B;border-left:2px solid #EDE7DE;color:#EDE7DE;font:16px/1.35 "Pixelify Sans",monospace;display:flex;flex-direction:column;text-align:left}' +
-    '#studio[hidden],#studioChip[hidden]{display:none}#studio *{box-sizing:border-box;font:inherit;letter-spacing:0}' +
+    '#studio.st-left{right:auto;left:0;border-left:0;border-right:2px solid #EDE7DE}#studio[hidden],#studio button[hidden],#studioChip[hidden]{display:none}#studio *{box-sizing:border-box;font:inherit;letter-spacing:0}' +
     '#studio nav{display:flex;flex-wrap:wrap;gap:4px;padding:10px 12px;border-bottom:1px solid #2a2a35}' +
     '#studio button{background:#14141C;color:#EDE7DE;border:1px solid #5C5C70;padding:4px 10px;cursor:pointer;min-height:32px;border-radius:0}' +
     '#studio button{flex:none}#studio button:hover{border-color:#EDE7DE}#studio button[aria-pressed=true]{background:#EDE7DE;color:#08080B;border-color:#EDE7DE}#studio button:disabled{opacity:.4;cursor:default}' +
@@ -196,17 +196,18 @@
     body = h('div', { 'class': 'st-body' });
     status = h('span', { role: 'status' });
     panel = h('aside', { id: 'studio', 'aria-label': 'developer menu', hidden: 'hidden' }, [tabBar, body,
-      h('footer', {}, [status, button('undo', undo), button('redo', redo), button('play', function () { show(false); })])]);
+      h('footer', {}, [status, sideBtn = button('other side', function () { left = !left; side(); }), button('undo', undo), button('redo', redo), button('play', function () { show(false); })])]);
     chip = h('button', { id: 'studioChip', type: 'button', text: 'F2 studio', onclick: function () { show(true); } });
     document.body.appendChild(panel); document.body.appendChild(chip);
     /* the game listens on window too: while you type or edit, it hears nothing */
-    ['keydown', 'keyup', 'keypress'].forEach(function (t) { window.addEventListener(t, keys, true); });
+    (window as any).__studioKeys = keys;   /* the listener itself sits in the page head (scripts/dev.mjs), ahead of every game script */
     ['pointerdown', 'mousedown', 'click', 'wheel', 'touchstart'].forEach(function (t) { panel.addEventListener(t, function (e) { e.stopPropagation(); }); });
   }
   function keys(e) {
     if (e.key === 'F2') { e.preventDefault(); e.stopImmediatePropagation(); if (e.type === 'keydown' && !e.repeat) show(!open); return; }
     if (!open) return;
     e.stopImmediatePropagation();
+    if (e.type === 'keyup' && cur && cur.keyup) cur.keyup(e);
     if (e.type !== 'keydown') return;
     var typing = /^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || '') && e.target.type !== 'range';
     if (e.key === 'Escape') { if (cur && cur.cancel && cur.cancel()) return; show(false); return; }
@@ -222,8 +223,10 @@
     if (on) { go(cur ? cur.id : want && byId(want) ? want : tabs[0].id); say(total()); }
     else { if (cur && cur.leave) cur.leave(); if (document.activeElement && panel.contains(document.activeElement)) (document.activeElement as any).blur(); flush(); }
   }
+  /* the bag and the shop reach under the panel: in the ui tab it can stand on the left. The room and notes tabs draw on the left part, so there it stays right. */
+  function side() { sideBtn.hidden = cur.id !== 'ui'; panel.classList.toggle('st-left', left && cur.id === 'ui'); }
   function byId(id) { return tabs.filter(function (t) { return t.id === id; })[0]; }
-  function go(id) { if (cur && cur.leave) cur.leave(); cur = byId(id); draw(); if (cur.enter) cur.enter(); }
+  function go(id) { if (cur && cur.leave) cur.leave(); cur = byId(id); side(); draw(); if (cur.enter) cur.enter(); }
   function draw() {
     if (!open || !cur) return;
     var top = body.scrollTop;
@@ -235,7 +238,7 @@
   }
 
   var S: any = NEU.studio = {
-    /* tab({ id, label, draw(el), enter?(), leave?(), key?(event), cancel?() → true when it used Escape }) */
+    /* tab({ id, label, draw(el), enter?(), leave?(), key?(event), keyup?(event), cancel?() → true when it used Escape }) */
     tab: function (t) { tabs.push(t); },
     /* section(name, { apply(map), name?(key) → words for the change list }) */
     section: function (name, s) { sections[name] = s; },

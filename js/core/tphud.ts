@@ -19,7 +19,12 @@
 
   var NEU = window.NEU = window.NEU || {};
   var el = null, fill = null, num = null, deltaEl = null, tierEl = null, chips = {}, hpEl = null, hpnEl = null, hpRowEl = null, useEl = null, clear = false, hs = 1, dock = false, hpShown = -1, hpMax = 0, useSig = '', hurtT = 0;
-  var shown = 0, kit = null, chip = null;
+  var shown = 0, kit = null, chip = null, demo = false;
+  var DEMO_KIT = {
+    tp: 0.65,
+    drainTp: function () { return []; },
+    cooldowns: function () { return { melee: 0, ranged: 0.35, heal: 0 }; }
+  };
   var flashT = 0, last = 0, raf = 0;
 
   /* hold: the dock shows 'hold Z' for the soul shot; def is the key binding the label reads */
@@ -124,7 +129,9 @@
 
   function itemDef(slot) {
     if (slot === 'heal') return { id: 'mend', name: 'HEAL', kind: 'spell', fx: 'heal', stats: {} };
-    return NEU.items && NEU.items.get ? NEU.items.get(NEU.save && NEU.save.equipped ? NEU.save.equipped(slot) : '') : null;
+    var d = NEU.items && NEU.items.get ? NEU.items.get(NEU.save && NEU.save.equipped ? NEU.save.equipped(slot) : '') : null;
+    if (!d && demo) d = (NEU.items && NEU.items.get && NEU.items.get('axe')) || { id: slot, name: slot.toUpperCase(), kind: 'spell', stats: { tp: 25 } };
+    return d;
   }
 
   function paintChips(k) {
@@ -170,10 +177,10 @@
     var m = NEU.activeMinigame, cands = [], i;
     var draedon = document.getElementById('draedon');
     if (m === 'draedon' && draedon && !draedon.hidden && NEU.kitLive) return NEU.kitLive;
-    if (m === 'plat' || !m) return dungeonKit();
+    if (m === 'plat' || !m) return dungeonKit() || (demo ? DEMO_KIT : null);
     if (NEU.kitLive) cands.push(NEU.kitLive);
     for (i = 0; i < cands.length; i++) if (cands[i]._mini && cands[i]._mini === m) return cands[i];
-    return null;
+    return demo ? DEMO_KIT : null;
   }
 
   /* one signed percent for the gain/spend flash; text, so calm motion keeps it */
@@ -354,6 +361,14 @@
   NEU.tphud = {
     pick: pick, frame: frame, scale: scale, setUIHidden: setUIHidden, exportPNG: exportPNG,
     pan: photoPan, zoomStep: photoZoomStep,
+    /* the studio's "show the fight HUD": the strip with sample numbers while no fight owns it */
+    demo: function (on) {
+      if (on === undefined) return demo;
+      demo = !!on;
+      if (demo) { start(); paintChips(pick()); }
+      else if (el && !pick()) el.hidden = true;
+      return demo;
+    },
     get photoFrozen() { return photoFrozen; },
     get photoDirty() { return photoDirty; },
     set photoDirty(v) { photoDirty = !!v; },

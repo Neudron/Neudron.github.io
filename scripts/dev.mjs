@@ -158,7 +158,7 @@ const server = http.createServer((req, res) => {
   res.writeHead(200, { 'content-type': MIME[ext] || 'application/octet-stream', 'cache-control': 'no-store' });
   if (ext === '.html') {
     let src = fs.readFileSync(f, 'utf8');
-    src = src.replace('</head>', (process.env.NEU_NO_RELOAD ? '' : SNIPPET) + (p === '/index.html' ? '<script>window.__NEU_PAGE_GFX_URL__="/__dev/page-gfx.js";</script>' : '') + '</head>');
+    src = src.replace('</head>', (process.env.NEU_NO_RELOAD ? '' : SNIPPET) + (p === '/index.html' ? '<script>window.__NEU_PAGE_GFX_URL__="/__dev/page-gfx.js";["keydown","keyup","keypress"].forEach(function(t){addEventListener(t,function(e){if(window.__studioKeys)__studioKeys(e)},true)})</script>' : '') + '</head>');
     if (p === '/index.html') src = src.replace('</body>', '<script src="/__dev/gfx.js" async></script><script src="/js/studio/studio.js"></script><script src="/js/remake/lab.js"></script></body>');
     res.end(src);
   } else {

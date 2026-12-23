@@ -393,8 +393,6 @@
         .map(function (p) { return { key: m.id + '/' + p[0] + ',' + p[1], from: at(m, p[0], p[1]) || (m.kind === 'plat' ? '.' : '#'), to: d.ch }; }));
     }
   }
-  /* the studio's own key filter only passes key presses on; this is the one listener that stays, and it only forgets the space bar */
-  window.addEventListener('keyup', function (e) { if (e.key === ' ') space = false; }, true);
 
   function use(t) { tool = t; S.refresh(); }
   var TOOLS = [['select', 'select (V)', 'v'], ['paint', 'paint (B)', 'b'], ['rect', 'rectangle (R)', 'r'], ['add', 'add (A)', 'a']];
@@ -416,6 +414,7 @@
       NEU.engine.camPad(0); NEU.engine.api.cam.release();
     },
     cancel: function () { if (drag) { drag = null; return true; } if (sel) { sel = null; S.refresh(); return true; } return false; },
+    keyup: function (e) { if (e.key === ' ') space = false; },
     key: function (e) {
       var k = e.key.toLowerCase(), q = selected(), d = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] }[k];
       if (k === ' ') { space = true; e.preventDefault(); if (veil) veil.style.cursor = 'grab'; return; }
