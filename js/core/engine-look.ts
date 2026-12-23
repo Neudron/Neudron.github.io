@@ -2410,6 +2410,9 @@
     drawAnimated: drawAnimated, drawAnimatedPixi: drawAnimatedPixi,
     stamp: stamp, stampPixi: stampPixi, shadow: shadow, shadowPixi: shadowPixi,
     surround: surround, surroundPixi: surroundPixi, surroundTiles: surroundTiles,
+    /* the hero's pixels as one value; setting it redraws them everywhere drawPlayer is used (the developer menu's hero tab) */
+    get hero() { return { PAL: PAL, BODY: BODY, BLINK: BLINK, LEGS: LEGS, SIT: SIT, CROUCH: CROUCH }; },
+    set hero(v) { PAL = v.PAL; BODY = v.BODY; BLINK = v.BLINK; LEGS = v.LEGS; SIT = v.SIT; CROUCH = v.CROUCH; rowsMemo = {}; },
     drawPlayer: drawPlayer, drawPlayerPixi: drawPlayerPixi,
     drawCat: drawCat, drawCatPixi: drawCatPixi,
     playerRows: function (f, p, b) { return playerRows(f, p, b).slice(); }, walkPhase: walkPhase,

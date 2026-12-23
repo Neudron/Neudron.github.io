@@ -842,8 +842,16 @@
      optional fields: fuse (seconds), onEnd (runs when the bullet ends),
      prox (ends it when the soul is this close), acc (speed multiplier per
      second), vmax (speed cap), tag (for clearTag). The cap is dm.shot's. */
+  var kept = 0;   /* the share of an attack's shots that is fired (NEU.scalAtk.mod().keep), carried from shot to shot */
   function spawn(x, y, vx, vy, k, o) {
     var r = k === 2 ? HB.gigablast : k === 1 ? HB.fireblast : (k === 3 || k === 5) ? HB.hellblast : HB.dart;
+    var m = NEU.scalAtk.mod ? NEU.scalAtk.mod() : null;
+    if (m) {
+      kept += m.keep;
+      if (kept < 1) return null;
+      kept = m.keep < 1 ? kept - 1 : 0;
+      vx *= m.speed; vy *= m.speed; r *= m.size;
+    }
     var c = k === 2 ? COL.dark : COL.brim;
     var n = bullets.length;
     if (dm.shot) dm.shot(bullets, x, y, vx, vy, r, c, k, 900);
@@ -852,6 +860,7 @@
     var b = bullets[n];
     NEU.scalAtk.rim(b);
     for (var key in o) if (o.hasOwnProperty(key)) b[key] = o[key];
+    if (m && b.vmax) b.vmax *= m.speed;
     shotsFired++;
     return b;
   }
@@ -2751,7 +2760,7 @@
     if (NEU.save && NEU.save.flag) NEU.save.flag('meta_scal_attempts', recAttempts() + 1);   /* P1-2 */
     if (practice && NEU.save && NEU.save.flag) NEU.save.flag('boss_entered', 0);   /* practice writes no marker */
     showHitboxes = !!(B && B.showHitboxes);
-    MAXHP = B.withHeart(NEU.diff ? NEU.diff.fpick([16, 12, 8, 7, 6, 4, 1]) : 8);
+    MAXHP = (B.hearts && B.hearts()) || B.withHeart(NEU.diff ? NEU.diff.fpick([16, 12, 8, 7, 6, 4, 1]) : 8);
     /* a retry starts from a clean attack machine: the last attempt's beam,
        warnings and flares must not draw through the intro. startLead()
        builds the fresh one once the intro is over. */
@@ -2890,6 +2899,19 @@
     snapshot: function () { return NEU.gfx && NEU.gfx.mounted === 'scal' ? NEU.gfx.snapshot() : cv; }
   });
 
+  if (NEU.tune) NEU.tune.table('boss.scal.timing', TUNE);
+  if (B.dev) B.dev.scal = {
+    now: function () { return { on: active, attack: NEU.scalAtk.attack(), phase: NEU.scalAtk.level(), hp: bossHP, max: bossMax, hearts: hp, maxHearts: MAXHP }; },
+    force: function (n) { clearSpecials(); return NEU.scalAtk.force(n); },
+    phases: ['first', 'below 75%', 'below 45%', 'below 25%', 'last stand'],
+    phase: function (i) { clearSpecials(); dropBullets(); bossHP = bossMax * [1, 0.75, 0.45, 0.25, 0.02][i]; NEU.scalAtk.start(); NEU.scalAtk.setLevel(i); },
+    hp: function (f) { bossHP = Math.max(1, bossMax * f); NEU.scalAtk.gate(bossHP / bossMax); },
+    hearts: function (n) { hp = n; },
+    tables: ['boss.scal.attacks'], refill: NEU.scalAtk.refill,
+    order: { 'phase 1': 'boss.scal.order.0', 'phase 2': 'boss.scal.order.1', 'phases 3 and 4': 'boss.scal.order.2' },
+    extra: { 'phase starts at this share of health': 'boss.scal.gates', 'timing': 'boss.scal.timing' },
+    stats: ['bossHp', 'dmg', 'hearts', 'iframes', 'healCd', 'bulletSpeed', 'gap', 'tele']
+  };
   NEU.scal = { open: open, close: close, TUNE: TUNE,
     gridBeat: function () { return breakBeatSec(); },   /* P2-3 test hook */
     /* her sounds for other screens (the difficulty menu's cuts): the same

@@ -2559,7 +2559,14 @@
     if (fin) finish();
   }
 
+  /* per-attack knobs, all 1 as shipped: speed and size of its shots, the share of them that is fired, how fast the attack plays */
+  var MOD: any = {};
+  for (var mk in ATK) MOD[mk] = { speed: 1, size: 1, keep: 1, pace: 1 };
+  if (NEU.tune) { NEU.tune.table('boss.scal.attacks', MOD); NEU.tune.table('boss.scal.order', POOL); NEU.tune.table('boss.scal.gates', GATE); }
+
   NEU.scalAtk = {
+    mod: function () { return cur ? MOD[cur.name] : null; },
+    refill: function () { if (G) refill(); },
     /* boss-scal.js hands over its adapter once, at load */
     attach: function (adapter) { A = adapter; },
     warn: function (o) { return G ? warn(o) : o; },
@@ -2580,7 +2587,7 @@
     tick: function (dt) {
       if (!G) return;
       K = A.AW / 2000;
-      acc += dt;
+      acc += dt * (cur ? MOD[cur.name].pace : 1);
       var n = 0;
       while (acc >= TF && n < 4) { acc -= TF; n++; step(); }
       if (n === 4) acc = 0;

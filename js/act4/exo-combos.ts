@@ -135,7 +135,9 @@
     else A.tele(ctx, k, f - WARN, { warn: WARN }, null, src, aim);
   }
 
+  if (NEU.tune) { NEU.tune.table('boss.exo.combos', SPECS); NEU.tune.table('boss.exo.order.combos', CYCLES); }
   NEU.exoCombos = {
+    force: function (name) { if (!pair || !SPECS[name]) return false; begin(name); return true; },
     attach: function (adapter) { A = adapter; },
     pair: setPair,
     pairOf: function () { return pair; },

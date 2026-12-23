@@ -689,6 +689,26 @@
     snapshot: function () { return NEU.gfx && NEU.gfx.mounted === 'draedon' ? NEU.gfx.snapshot() : cv; },
     running: function () { return !wrap.hidden && (mode === 'fight' || mode === 'nuke' || mode === 'fall'); }
   });
+  if (NEU.tune) {
+    NEU.tune.table('boss.draedon.attacks', SPECS);
+    NEU.tune.table('boss.draedon.order', { get first() { return P1; }, set first(v) { P1 = v; }, get second() { return P2; }, set second(v) { P2 = v; } });
+  }
+  if ((B as any).dev) (B as any).dev.draedon = {
+    now: function () { return { on: !wrap.hidden, attack: cur ? cur.name : '', phase: mode === 'nuke' ? 3 : sig ? 2 : phase - 1, hp: hp, max: MAX, hearts: playerHp, maxHearts: playerMax }; },
+    force: function (n) { if (!SPECS[n]) return false; if (mode !== 'fight') resetFight(); sig = n === 'PissedLaser'; begin(n); return true; },
+    phases: ['first', 'below half', 'the laser', 'the countdown'],
+    phase: function (i) {
+      resetFight();
+      if (i === 1) { hp = MAX / 2; phase = 2; paintPhase(); startCycle(); }
+      if (i === 2) { hp = 1; phase = 2; beginSig(); }
+      if (i === 3) beginNuke();
+      publish();
+    },
+    hp: function (f) { if (mode === 'fight') { hp = Math.max(1, MAX * f); if (f <= 0.5 && phase < 2) { phase = 2; paintPhase(); if (!sig) startCycle(); } publish(); } },
+    hearts: function (n) { playerHp = n; if (kit) kit.hp = n; publish(); },
+    tables: ['boss.draedon.attacks'], order: { 'first half': 'boss.draedon.order.first', 'second half': 'boss.draedon.order.second' },
+    stats: ['bossHp', 'dmg', 'hearts', 'iframes', 'healCd', 'gap', 'tele']
+  };
   NEU.draedon = {
     open: open, close: close, step: step, damage: damage, hurt: hurtPlayer, state: state,
     get paused() { return paused; }, get practice() { return practice; }, get hitboxes() { return B.showHitboxes; }, get running() { return !wrap.hidden && (mode === 'fight' || mode === 'nuke' || mode === 'fall'); }

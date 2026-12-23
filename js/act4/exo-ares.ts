@@ -109,7 +109,13 @@
     return false;
   }
 
+  if (NEU.tune) {
+    NEU.tune.table('boss.exo.ares', SPECS);
+    NEU.tune.table('boss.exo.order.ares', { get normal() { return NORMAL; }, set normal(v) { NORMAL = v; }, get final() { return FINAL; }, set final(v) { FINAL = v; } });
+  }
   NEU.aresAtk = {
+    force: function (name) { if (!SPECS[name]) return false; begin(name); return true; },
+    setHp: function (n) { aresHp = n; },
     attach: function (adapter) { A = adapter; },
     start: start,
     step: tickFrame,

@@ -679,6 +679,51 @@
     snapshot: function () { return NEU.gfx && NEU.gfx.mounted === 'exo' ? NEU.gfx.snapshot() : cv; },
     running: function () { return !wrap.hidden && (mode === 'fight' || mode === 'won'); }
   });
+  /* developer menu: the named mech leads, its partners arrive as in the fight */
+  function devPick(id) { mode = 'select'; NEU.exo.pick(id); }
+  function devHp(id, f) {
+    mechs[id].hp = MAX * f;
+    if (id === 'ares' && NEU.aresAtk) NEU.aresAtk.setHp(MAX * f);
+    if (id === 'twins' && NEU.twinsAtk) NEU.twinsAtk.setHp(MAX * f);
+  }
+  var PAIR = { ThanatosAres: 'thanatos', AresTwins: 'ares', TwinsThanatos: 'twins' };   /* the lead whose first partner makes that pair */
+  if (B.dev) B.dev.exo = {
+    now: function () {
+      var m = initialId && mechs[initialId];
+      return { on: !wrap.hidden, attack: (NEU.exoCombos && NEU.exoCombos.current()) || state.attack || '', phase: phase >= 6 ? 5 : phase === 4 ? (finSummoned ? 4 : 3) : Math.max(0, phase - 1),
+        hp: m ? m.hp : 0, max: MAX, hearts: playerHp, maxHearts: playerMax };
+    },
+    force: function (n) {
+      var pre = PAIR[n.split('_')[0]], mods = { thanatos: NEU.thanatosAtk, ares: NEU.aresAtk, twins: NEU.twinsAtk }, id;
+      if (pre) {
+        if (initialId !== pre || !comboLive()) { devPick(pre); B.dev.exo.phase(3); stepCombo(); }
+        return NEU.exoCombos.force(n);
+      }
+      for (id in mods) if (NEU.tune.get('boss.exo.' + id + '.' + n)) {
+        if (initialId !== id || mode !== 'fight') devPick(id);
+        return mods[id].force(n);
+      }
+      return false;
+    },
+    phases: ['first', 'below 85%', 'below 62%', 'two mechs', 'three mechs', 'last one standing'],
+    phase: function (i) {
+      devPick(initialId || 'thanatos');
+      devHp(initialId, [1, 0.85, 0.625, 0.49, 0.49, 0.49][i]);
+      noteGates(); syncSummon();
+      if (i > 3) { devHp(compId, 0.49); syncSummon(); }
+      if (i > 4) mechs[compId].alive = mechs[finId].alive = false;
+      syncPhase(); publish();
+      if (i > 4) ['aresAtk', 'twinsAtk'].forEach(function (k) { if (NEU[k]) NEU[k].phase(6); });
+    },
+    hp: function (f) { if (initialId) { devHp(initialId, Math.max(0.001, f)); noteGates(); syncSummon(); syncPhase(); } },
+    hearts: function (n) { playerHp = n; if (kit) kit.hp = n; publish(); },
+    lead: { get: function () { return initialId; }, set: devPick, names: LABEL },
+    tables: ['boss.exo.thanatos', 'boss.exo.ares', 'boss.exo.twins', 'boss.exo.combos'],
+    order: { 'Thanatos': 'boss.exo.order.thanatos.normal', 'Thanatos, last one standing': 'boss.exo.order.thanatos.final', 'Ares': 'boss.exo.order.ares.normal', 'Ares, last one standing': 'boss.exo.order.ares.final',
+      'Artemis and Apollo': 'boss.exo.order.twins.normal', 'Artemis and Apollo, last ones standing': 'boss.exo.order.twins.final',
+      'Thanatos with Ares': 'boss.exo.order.combos.thanatos+ares', 'Ares with the twins': 'boss.exo.order.combos.ares+twins', 'Thanatos with the twins': 'boss.exo.order.combos.thanatos+twins' },
+    stats: ['dmg', 'hearts', 'healCd']
+  };
   NEU.exo = {
     open: open,
     close: close,

@@ -1097,6 +1097,23 @@
     },
     count: function (flagName) { var n = 0, i; for (i = 0; i < shots.length; i++) if (shots[i][flagName]) n++; return n; }
   };
+  if (NEU.tune) NEU.tune.table('boss.plat', DATA);
+  if (NEU.boss && NEU.boss.dev) NEU.boss.dev.plat = {
+    now: function () { var h = state === 'active' && hero(), L = h && P.level0(); return { on: state === 'active' && !!b, attack: b ? b.atk : '', phase: b ? b.phase : 0, hp: b ? b.hp : 0, max: b ? b.hpMax : 1, hearts: h ? h.hp : 0, maxHearts: L ? L.hp : 0 }; },
+    force: function (n) { if (!b || ATK.indexOf(n) < 0) return false; b.mode = 'infernum'; NEU.dgnPolt.set(n); return true; },
+    phases: ['first', 'second', 'third', 'last attack'],
+    phase: function (i) {
+      reset(); b.mode = 'infernum';
+      if (i) b.hp = b.hpMax * (i === 1 ? DATA.phase2LifeRatio : DATA.phase3LifeRatio) - 1;
+      if (i > 2) { b.hp = 1; b.despair = 1; NEU.dgnPolt.set('DesperationAttack'); } else selectNext();
+    },
+    hp: function (f) { if (b) b.hp = Math.max(1, b.hpMax * f); },
+    hearts: function (n) { hero().hp = n; if (kit) kit.hp = n; },
+    tables: ['boss.plat.attacks'], fixed: ['DeathAnimation'],
+    order: { 'phase 1': 'boss.plat.cycles.phase1', 'phase 2': 'boss.plat.cycles.phase2', 'phase 3': 'boss.plat.cycles.phase3' },
+    extra: { 'phase 2 starts at this share of health': 'boss.plat.phase2LifeRatio', 'phase 3 starts at this share of health': 'boss.plat.phase3LifeRatio' },
+    stats: ['bossHp', 'dmg', 'hearts', 'bulletSpeed']
+  };
   NEU.dgnPolt = {
     register: function (name, ai) { AIS[name] = ai; }, get mode() { return b ? b.mode : ''; },
     get fb() { return fb; }, get autoplay() { return D_.autoplay; }, set autoplay(v) { D_.autoplay = !!v; },

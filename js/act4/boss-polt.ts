@@ -2015,6 +2015,24 @@
     running: function () { return running || !!dying || release > 0; }
   });
 
+  if (NEU.tune) NEU.tune.table('boss.polt.gates', PHASE_GATES);
+  if (B.dev) B.dev.polt = {
+    now: function () { return { on: running, attack: NEU.poltAtk.current() || '', phase: phase - 1, hp: bossHP, max: bossMax, hearts: hp, maxHearts: MAXHP }; },
+    force: function (n) { seq = null; dim = 0; sig = 0; bossHidden = false; return NEU.poltAtk.force(n); },
+    phases: ['first', 'second', 'third', 'last attack'],
+    phase: function (i) {
+      seq = null; dim = 0; sig = 0; sigDone = false; bossHidden = false; bullets = []; clone = null; phaseWanted = 0;
+      bossHP = i > 2 ? 1 : bossMax * PHASE_GATES[i];
+      applyPhase(Math.min(3, i + 1), null); NEU.poltAtk.phase(Math.min(3, i + 1), true);
+      if (i > 2) startSig();
+    },
+    hp: function (f) { bossHP = Math.max(1, bossMax * f); },
+    hearts: function (n) { hp = n; if (kit) kit.hp = n; },
+    tables: ['boss.polt.attacks'],
+    order: { 'phase 1': 'boss.polt.order.1', 'phase 2': 'boss.polt.order.2', 'phase 3': 'boss.polt.order.3' },
+    extra: { 'phase starts at this share of health': 'boss.polt.gates' },
+    stats: ['bossHp', 'dmg', 'hearts', 'iframes', 'healCd', 'bulletSpeed']
+  };
   NEU.polt = { open: open, close: close, win: win, finish: finish,
                /* B4 review surface: boss scale, arena depth and the
                   reduced-motion gate are observable from tests. */

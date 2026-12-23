@@ -89,7 +89,12 @@
     return false;
   }
 
+  if (NEU.tune) {
+    NEU.tune.table('boss.exo.thanatos', SPECS);
+    NEU.tune.table('boss.exo.order.thanatos', { get normal() { return NORMAL; }, set normal(v) { NORMAL = v; }, get final() { return FINAL; }, set final(v) { FINAL = v; } });
+  }
   NEU.thanatosAtk = {
+    force: function (name) { if (!SPECS[name]) return false; begin(name); return true; },
     attach: function (adapter) { A = adapter; },
     start: start,
     step: tickFrame,

@@ -7,7 +7,7 @@
 (function () {
   'use strict';
   var NEU = window.NEU = window.NEU || {};
-  var FILES = ['room', 'look', 'ui'], CONFIG = '/__studio/config.json', LOCAL = 'neu:studio';
+  var FILES = ['room', 'look', 'ui', 'boss', 'hero'], CONFIG = '/__studio/config.json', LOCAL = 'neu:studio';
   var query = new URLSearchParams(location.search), want = query.get('studio');
   var cfg: any = blank(), sections: any = {}, tabs: any[] = [], undone: any[] = [], done: any[] = [];
   var panel, body, status, tabBar, chip, sideBtn, left = false, cur: any = null, open = false, saveT: any = 0, ready = false;
@@ -162,7 +162,7 @@
   function freeze(on) {
     var K = NEU.kernel;
     if (!K || on === held) return;
-    if (on && (scene() === 'engine' || scene() === 'page')) return;
+    if (on && (cur && cur.live || scene() === 'engine' || scene() === 'page')) return;
     if (!K.scenes.studio) K.register('studio', { tick: function () {}, running: function () { return held; } });
     held = on;
     if (on) K.push('studio');
@@ -202,10 +202,14 @@
     /* the game listens on window too: while you type or edit, it hears nothing */
     (window as any).__studioKeys = keys;   /* the listener itself sits in the page head (scripts/dev.mjs), ahead of every game script */
     ['pointerdown', 'mousedown', 'click', 'wheel', 'touchstart'].forEach(function (t) { panel.addEventListener(t, function (e) { e.stopPropagation(); }); });
+    /* on a live tab a clicked button lets go of the keyboard, so the next key plays the fight */
+    panel.addEventListener('click', function (e) { var a: any = document.activeElement; if (cur && cur.live && e.detail && a && a.tagName === 'BUTTON') a.blur(); });
   }
   function keys(e) {
     if (e.key === 'F2') { e.preventDefault(); e.stopImmediatePropagation(); if (e.type === 'keydown' && !e.repeat) show(!open); return; }
     if (!open) return;
+    /* a live tab: the game hears every key that no control in the menu is using */
+    if (cur && cur.live && e.key !== 'Escape' && (e.type === 'keyup' || !panel.contains(document.activeElement))) return;
     e.stopImmediatePropagation();
     if (e.type === 'keyup' && cur && cur.keyup) cur.keyup(e);
     if (e.type !== 'keydown') return;
@@ -219,14 +223,14 @@
     if (on === open || !ready) return;
     open = on; panel.hidden = !on; chip.hidden = on;
     if (NEU.engine && NEU.engine.clearKeys) NEU.engine.clearKeys();
-    freeze(on);
+    freeze(false);
     if (on) { go(cur ? cur.id : want && byId(want) ? want : tabs[0].id); say(total()); }
     else { if (cur && cur.leave) cur.leave(); if (document.activeElement && panel.contains(document.activeElement)) (document.activeElement as any).blur(); flush(); }
   }
   /* the bag and the shop reach under the panel: in the ui tab it can stand on the left. The room and notes tabs draw on the left part, so there it stays right. */
-  function side() { sideBtn.hidden = cur.id !== 'ui'; panel.classList.toggle('st-left', left && cur.id === 'ui'); }
+  function side() { var can = cur.id === 'ui'; sideBtn.hidden = !can; panel.classList.toggle('st-left', left && can); }
   function byId(id) { return tabs.filter(function (t) { return t.id === id; })[0]; }
-  function go(id) { if (cur && cur.leave) cur.leave(); cur = byId(id); side(); draw(); if (cur.enter) cur.enter(); }
+  function go(id) { if (cur && cur.leave) cur.leave(); cur = byId(id); freeze(false); freeze(true); side(); draw(); if (cur.enter) cur.enter(); }
   function draw() {
     if (!open || !cur) return;
     var top = body.scrollTop;
@@ -238,7 +242,7 @@
   }
 
   var S: any = NEU.studio = {
-    /* tab({ id, label, draw(el), enter?(), leave?(), key?(event), keyup?(event), cancel?() → true when it used Escape }) */
+    /* tab({ id, label, live? (a fight goes on behind the menu and hears the keys), draw(el), enter?(), leave?(), key?(event), keyup?(event), cancel?() → true when it used Escape }) */
     tab: function (t) { tabs.push(t); },
     /* section(name, { apply(map), name?(key) → words for the change list }) */
     section: function (name, s) { sections[name] = s; },
@@ -370,7 +374,7 @@
   function game() { return new Promise(function (ok) { (function wait() { if (NEU.gfx && NEU.engine && NEU.plat && document.body) (ok as any)(); else setTimeout(wait, 50); })(); }); }
   Promise.all([load(), game()].concat(FILES.map(script))).then(function () {
     /* the order people work in; tab files load in any order */
-    var order = ['go', 'room', 'look', 'feel', 'ui', 'notes', 'remakes', 'config'];
+    var order = ['go', 'boss', 'hero', 'room', 'look', 'feel', 'ui', 'notes', 'remakes', 'config'];
     tabs.sort(function (a, b) { return order.indexOf(a.id) - order.indexOf(b.id); });
     build(); ready = true; reapply();
     if (want !== null) show(true);

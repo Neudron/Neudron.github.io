@@ -1392,6 +1392,14 @@
     snapshot: function () { return NEU.gfx && NEU.gfx.mounted === 'bullet' ? NEU.gfx.snapshot() : cv; }
   });
 
+  if (NEU.tune) NEU.tune.table('boss.bullet.phases', PHASES);
+  if (NEU.boss && NEU.boss.dev) NEU.boss.dev.bullet = {
+    now: function () { return { on: running, attack: '', phase: phase - 1, hp: Math.max(0, SURVIVE - t), max: SURVIVE, hearts: hp, maxHearts: hp }; },
+    phases: PHASES.map(function (p) { return 'from ' + p.at + ' s'; }),
+    phase: function (i) { t = PHASES[i].at; enterPhase(i + 1); },
+    hearts: function (n) { hp = n; },
+    tables: [], extra: { 'phases': 'boss.bullet.phases' }, stats: []
+  };
   NEU.bullet = { open: open, close: close, get endless() { return endless; }, get running() { return running; }, get paused() { return paused; },
                  get won() { return won; }, get phase() { return phase; }, get soul() { return F; },
                  get inv() { return inv * iScale; }, hit: function () { return hitPlayer(0, 0); },

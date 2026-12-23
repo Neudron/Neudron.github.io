@@ -49,11 +49,11 @@
      per-volley ramp. look: 0-5 visual variant, bounded by CAP.looks. */
   var SPECS = {
     EctoplasmUppercutCharges: { kick: 'small', origin: 'body', counter: 'dash through the line, then slip behind', duration: 204, events: [54, 102, 150], shape: 'line', count: 6, speed: [23, 27, 31], tele: 24, look: 0 },
-    LegSwipes: { kick: 'small', origin: 'player', counter: 'fan aims at you, step out of the middle', duration: 224, events: [54, 112, 170], shape: 'fan', count: 5, spread: 1.22, speed: 18, tele: 24, look: 1 },
-    WispCircleCharges: { kick: 'small', origin: 'body', counter: 'ring spreads from the centre, stay between darts', duration: 252, events: [54, 108, 162, 216], shape: 'ring', count: 8, speed: 15, tele: 24, look: 2 },
+    LegSwipes: { kick: 'small', origin: 'player', counter: 'fan aims at you, step out of the middle', duration: 224, events: [54, 112, 170], shape: 'fan', count: 5, later: [7, 7], spread: 1.22, speed: 18, tele: 24, look: 1 },
+    WispCircleCharges: { kick: 'small', origin: 'body', counter: 'ring spreads from the centre, stay between darts', duration: 252, events: [54, 108, 162, 216], shape: 'ring', count: 8, later: [8, 10], speed: 15, tele: 24, look: 2 },
     SpiritPetal: { kick: 'small', origin: 'body', counter: 'each petal speeds up, move before the next', duration: 240, events: [54, 84, 114, 144, 174, 204], shape: 'fan', count: 6, spread: 0.9, speed: [7, 9, 11, 13, 15, 18], tele: 26, look: 3 },
     AsgoreRingSoulAttack: { kick: 'medium', origin: 'body', counter: 'step into the gap, the lane tracks you', duration: 480, events: [54, 121, 188, 255, 322, 389, 456], shape: 'ring', count: 24, gap: 4, gapR: 200, speed: [14, 16, 18, 20, 22, 24, 26], tele: 28, look: 4 },
-    ArcingSouls: { kick: 'small', origin: 'body', counter: 'fans sweep wide, drift to the edge of the fan', duration: 252, events: [54, 110, 166, 222], shape: 'fan', count: 5, spread: 1.1, speed: 19, tele: 24, look: 0 },
+    ArcingSouls: { kick: 'small', origin: 'body', counter: 'fans sweep wide, drift to the edge of the fan', duration: 252, events: [54, 110, 166, 222], shape: 'fan', count: 5, later: [5, 9], spread: 1.1, speed: 19, tele: 24, look: 0 },
     VortexCharge: { kick: 'medium', origin: 'body', counter: 'two dashes, leave the lane after the first', duration: 240, events: [54, 108, 162], shape: 'line', count: 7, speed: 27, tele: 24, look: 5 },
     HookCrossfire: { kick: 'small', origin: 'body', counter: 'hook shots cross the arena, hold the centre', duration: 260, events: [54, 84, 114, 144], shape: 'line', count: 4, speed: 20, tele: 24, look: 1 },
     CloneSplit: { kick: 'medium', origin: 'clone', counter: 'a clone fires too, keep both rings in view', duration: 264, events: [54, 114, 174, 234], shape: 'ring', count: 12, speed: 20, tele: 26, look: 4 },
@@ -126,10 +126,7 @@
     drive(name, f, p, st);
     for (i = 0; i < spec.events.length; i++) {
       if (f !== spec.events[i] - lead && f !== spec.events[i]) continue;
-      n = spec.count;
-      if (name === 'LegSwipes' && st.phase > 1) n = 7;
-      else if (name === 'WispCircleCharges' && st.phase === 3) n = 10;
-      else if (name === 'ArcingSouls' && st.phase === 3) n = 9;
+      n = spec.later && st.phase > 1 ? spec.later[st.phase - 2] : spec.count;   /* later: the count in phases 2 and 3 */
       /* a safe lane faces the bearing the warn was issued at */
       shape = p.shapes[i] || { kind: spec.shape, x: origin.x, y: origin.y,
         a: spec.gap ? aim - (((n / 2) | 0) + (spec.gap - 1) / 2) * TAU / n : aim,
@@ -253,7 +250,10 @@
     }
     return false;
   }
+  if (NEU.tune) { NEU.tune.table('boss.polt.attacks', SPECS); NEU.tune.table('boss.polt.order', CYCLES); }
   NEU.poltAtk = {
+    /* run one attack now; the cycle goes on after it */
+    force: function (name) { if (!SPECS[name]) return false; signature = false; current = { name: name, f: 0, p: {} }; return true; },
     attach: function (adapter) { A = adapter; },
     start: start,
     step: tickFrame,

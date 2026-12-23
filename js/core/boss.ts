@@ -7,7 +7,15 @@
   var NEU = window.NEU = window.NEU || {};
   var cur = null;
 
-  function mul(k) { return NEU.diff && NEU.diff.f ? NEU.diff.f(k) : 1; }
+  /* Per-fight knobs on top of the tier: multipliers, and an exact heart count (0 = the tier's). All neutral as shipped;
+     the developer menu (js/studio/boss.ts) edits them through NEU.tune. */
+  var STATS: any = {};
+  ['scal', 'polt', 'plat', 'exo', 'draedon'].forEach(function (id) {
+    STATS[id] = { bossHp: 1, dmg: 1, hearts: 0, iframes: 1, healCd: 1, bulletSpeed: 1, gap: 1, tele: 1 };
+  });
+  if (NEU.tune) { NEU.tune.table('boss.stats', STATS); if (NEU.diff && NEU.diff.table) NEU.tune.table('boss.tiers', NEU.diff.table()); }
+  function own(k, none) { var s = cur && STATS[cur]; return s && s[k] !== undefined ? s[k] : none; }
+  function mul(k) { return (NEU.diff && NEU.diff.f ? NEU.diff.f(k) : 1) * own(k, 1); }
   function pick(a, fallback) { return NEU.diff && NEU.diff.fpick ? NEU.diff.fpick(a) : fallback; }
 
   /* Debug funnel: boss-framing transitions only, never per frame. The
@@ -62,7 +70,10 @@
     hp: function (base) { return Math.max(1, Math.round(base * mul('bossHp'))); },
     /* Heart of Credit: +1 to a positive cap, after every tier/crystal lookup. */
     withHeart: function (base) { return base > 0 ? base + Number(!!(NEU.save && NEU.save.has && NEU.save.has('heart_of_credit'))) : 0; },
-    playerHp: function (base) { return B.withHeart(pick([12, 9, 6, 5, 4, 3, 1], base)); },
+    playerHp: function (base) { return own('hearts', 0) || B.withHeart(pick([12, 9, 6, 5, 4, 3, 1], base)); },
+    hearts: function () { return own('hearts', 0); },
+    /* what the developer menu drives, one entry per fight: { now, force, phases, phase, hp, tables, order, extra, stats } */
+    dev: {},
     /* timing and density */
     gap: function (f) { return f * mul('gap'); },
     tele: function (f) { return f * mul('tele'); },
