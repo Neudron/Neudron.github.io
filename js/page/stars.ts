@@ -1,23 +1,23 @@
 /* ═══════════════════════════════════════════════════════════════════
-   neu — black sky, stars all over, one plain moon, and what waits at the
-   foot of the page.
+   neu — black sky, stars all over, and what waits at the foot of the page.
 
    The sky is flat --page with square stars, five screen px each, that blink
    between two brightnesses: a hard step reads as 16-bit, a fade as modern.
-   Scrolling turns it round the pole. The stars draw a short arc while it
-   moves and are points again when it stops; the moon crosses from one side
-   to the other. Nothing else is up there.
+   It never moves with the scroll: a whole sky sliding or turning behind the
+   text is what makes people seasick. Stars only answer what is near them:
+   they light up round the pointer, step aside for the moon, and jump when it
+   lands. The moon and the cat are cat.js.
 
-   The footer (a strip of turf, two graves, a lamp, the cat) is not there
-   until the page has been read to the end. sans.js marks the body with
-   is-foot when it has; the ground comes up, the cat hops onto its stone and
-   the lamp catches. It goes down again the same way. That strip is on an art
-   grid of S x S screen px.
+   The footer (a strip of turf, two graves, a lamp) is not there until the
+   page has been read to the end. sans.js marks the body with is-foot when it
+   has; the ground comes up, then the lamp catches. It goes down again the
+   same way. That strip is on an art grid of S x S screen px.
 
    The canvas is FIXED and viewport-sized. A document-height layer once
    changed which element owned the page's scroll box and broke scrolling.
 
-   Published on NEU.stars so scene.js can use it as the glass's backdrop.
+   Published on NEU.stars: scene.js uses it as the glass's backdrop, cat.js
+   for the palette, the ground and the stars.
    ═══════════════════════════════════════════════════════════════════ */
 (function () {
   'use strict';
@@ -25,7 +25,7 @@
   var NEU = window.NEU = window.NEU || {};
   var reduce = (window.NEU && window.NEU.motion) ? window.NEU.motion.reduced() : matchMedia('(prefers-reduced-motion: reduce)').matches;
   /* NEU.motion (motion.js) is the one source; it can change live. */
-  if (window.NEU && window.NEU.motion) window.NEU.motion.on(function (r) { reduce = r; camTo = scrolled(); moved = true; if (reduce) paint(performance.now()); });
+  if (window.NEU && window.NEU.motion) window.NEU.motion.on(function (r) { reduce = r; moved = true; if (reduce) paint(performance.now()); });
 
   function dbgLog(kind, msg) {
     try { var d = (NEU as any).debugger || (NEU.settings && NEU.settings.debug); if (d && d.log) d.log(kind, msg); } catch (e) {}
@@ -42,7 +42,7 @@
     page: '#08080B', star: ['#EDE7DE', '#EDE7DE', '#EDE7DE', '#EDE7DE', '#EDE7DE', '#C9C3D6', '#C9C3D6', '#C9C3D6', '#B892FF', '#B892FF', '#FFF2CF', '#8C2F4A'],
     moon: ['#EDE7DE', '#C9C3D6', '#8A8598'],
     ground: ['#08080b', '#0c0c10', '#131318', '#1f1f27', '#34333f', '#55535f'], stone: ['#0d0d12', '#1c1c23', '#302f39', '#4b4955', '#7a7783'],
-    iron: ['#0a0a0e', '#45434f'], flower: '#c9c3d6', flame: ['#fff2cf', '#f8b04a', '#c25a2a'], lamp: ['#3a2a24', '#6e4632'], cat: ['#050507', '#1a1a21', '#3f3e4b', '#8f8b9c'], fly: '#ffe9a8', secret: '#FFF2CF'
+    iron: ['#0a0a0e', '#45434f'], flower: '#c9c3d6', flame: ['#fff2cf', '#f8b04a', '#c25a2a'], lamp: ['#3a2a24', '#6e4632'], cat: ['#0e0d13', '#24222c', '#57546a', '#c9c3d6'], fly: '#ffe9a8', secret: '#FFF2CF'
   };
   var DAY: any = {
     page: '#EFEBE4', star: ['#3A3550', '#3A3550', '#3A3550', '#3A3550', '#3A3550', '#4A4560', '#4A4560', '#4A4560', '#5E33BE', '#5E33BE', '#6B5A3A', '#8C2F4A'],
@@ -52,7 +52,7 @@
   };
 
   /* ── kit ────────────────────────────────────────────────────────── */
-  var STAR = 5;                                   // a star's side, and the moon's px, in screen px
+  var STAR = 5;                                   // a star's side in screen px
   var S = 3, w = 0, h = 0, W = 0, H = 0;          // the footer's art px, the viewport, the viewport in art px
   var lit = false, moved = true, art: any = {}, stars = [];
   var px = -999, py = -999, GLOW_R2 = 110 * 110;  // the pointer lights the stars round it
@@ -63,7 +63,6 @@
     f = f * f * (3 - 2 * f); g = g * g * (3 - 2 * g);
     return a + (b - a) * f + (c - a) * g + (a - b - c + d) * f * g;
   }
-  function fbm(x, y, s) { return noise(x, y, s) * 0.55 + noise(x * 2.1, y * 2.1, s + 1) * 0.3 + noise(x * 4.3, y * 4.3, s + 2) * 0.15; }
   function mk(cw, ch) { var c = document.createElement('canvas'); c.width = cw; c.height = ch; return c; }
   /* per-px painter: fn returns '#rrggbb' or '' */
   function bake(cw, ch, fn) {
@@ -80,18 +79,7 @@
   }
   function F(k, x, y, a, b, col) { if (a > 0 && b > 0) { k.fillStyle = col; k.fillRect(x, y, a, b); } }
 
-  /* a disc, its shade and five holes. That is the whole moon */
-  function bakeMoon(C) {
-    var r = 13, HOLES = [[-5, -4, 2.6], [4, -6, 1.6], [2, 3, 3.1], [-6, 5, 1.7], [7, 1, 1.4]];
-    return bake(r * 2, r * 2, function (x, y) {
-      var u = x + 0.5 - r, v = y + 0.5 - r, i;
-      if (Math.hypot(u, v) >= r) return '';
-      if (Math.hypot(u + 4, v + 3) >= r + 1.6) return C.moon[2];
-      for (i = 0; i < HOLES.length; i++) if (Math.hypot(u - HOLES[i][0], v - HOLES[i][1]) < HOLES[i][2]) return C.moon[1];
-      return C.moon[0];
-    });
-  }
-  /* the ledge the page stands on: turf, two graves, a bit of fence, a lamp and whoever sits on the stone */
+  /* the ledge the page stands on: turf, two graves, a bit of fence, a lamp */
   var GX = 0;   /* where the graves stand */
   function groundTop(x) { return 40 + Math.round((noise(x / 58, 1, 71) - 0.5) * 5 + (noise(x / 13, 2, 72) - 0.5) * 2) - Math.round(Math.max(0, 1 - Math.abs(x - GX - 16) / 44) * 4); }
   function bakeLedge(C) {
@@ -126,33 +114,20 @@
     return c;
   }
 
-  /* the cat, cut down from a public-domain silhouette (Wikimedia Commons,
-     "Sitting cat silhouette with eye"). k is a fold in the fur; the edges take
-     the moon on the right and a dim rim elsewhere, so black fur still reads
-     against the black wood at the foot of the page. */
-  var BODY = ['....######..', '...#######..', '..#########.', '.##########.', '.##########.', '####k######.', '###k######..', '###k####.##.', '####k###.##.', '.#######k###'],
-    HEAD = ['.#.....#.', '.##...##.', '.#######.', '#########', '#########', '#########', '.###k###.', '..#####..'],
-    FLICK = ['.........', '.#....##.'].concat(HEAD.slice(2));
-  function bakeCat(rows, C) {
-    function on(x, y) { return y >= 0 && y < rows.length && (rows[y][x] || '.') !== '.'; }
-    return bake(rows[0].length, rows.length, function (x, y) {
-      if (!on(x, y)) return '';
-      return C.cat[rows[y][x] === 'k' ? 1 : !on(x + 1, y) ? 3 : !on(x - 1, y) || !on(x, y - 1) ? 2 : 0];
-    });
-  }
-
   function theme() {
     var key = lit ? 'day' : 'night', C: any = lit ? DAY : NIGHT;
-    if (!art[key]) art[key] = { C: C, moon: bakeMoon(C), ledge: bakeLedge(C), unlit: bakeLedge(Object.assign({}, C, { lamp: [C.ground[4], C.ground[4]] })), body: bakeCat(BODY, C), head: bakeCat(HEAD, C), flick: bakeCat(FLICK, C) };
+    if (!art[key]) art[key] = { C: C, ledge: bakeLedge(C), unlit: bakeLedge(Object.assign({}, C, { lamp: [C.ground[4], C.ground[4]] })) };
     return art[key];
   }
-  /* ── stars: kept as angle and distance from the pole, so the whole sky turns ── */
-  var TURN = 1.4;   /* how far they wheel over the page, in radians */
+  /* ── stars ──────────────────────────────────────────────────────── */
+  var gifts = [], flights = [], rings = [];   /* stars out of the cat's fur: settled (as shares of the screen), and still rising; and landings of the moon */
   function scatter() {
-    var far = Math.hypot(w * 0.64, h * 0.8), n = Math.round(Math.PI * far * far * 0.00011), i;
+    var n = Math.round(w * h * 0.00011), i;
     stars = [];
-    for (i = 0; i < n; i++) stars.push({ a: hs(i, 1, 31) * 6.2832, d: Math.sqrt(hs(i, 2, 33)) * far, ci: Math.floor(hs(i, 3, 35) * 12), base: 0.4 + hs(i, 4, 36) * 0.6, tw: hs(i, 5, 37) < 0.7 ? 2000 + hs(i, 6, 38) * 2000 : 0, ph: hs(i, 7, 39) * 4000 });
+    for (i = 0; i < n; i++) stars.push({ x: Math.round(hs(i, 1, 31) * w), y: Math.round(hs(i, 2, 33) * h), ci: Math.floor(hs(i, 3, 35) * 12), base: 0.4 + hs(i, 4, 36) * 0.6, tw: hs(i, 5, 37) < 0.7 ? 2000 + hs(i, 6, 38) * 2000 : 0, ph: hs(i, 7, 39) * 4000 });
+    for (i = 0; i < gifts.length; i++) stars.push(settled(gifts[i]));
   }
+  function settled(g) { return { x: Math.round(g[0] * w), y: Math.round(g[1] * h), ci: 10, base: 1, tw: 2600, ph: g[0] * 4000 }; }
 
   /* ── the secret ─────────────────────────────────────────────────── */
   var secretDocX = 0, secretDocY = 0, secretReady = false;
@@ -160,10 +135,14 @@
   NEU.stars = {
     canvas: small,    // the same picture at one px per star px: the glass refracts it
     version: 0,       // bumped on every repaint; scene.js watches this
-    moving: false,    // the sky is still turning after the scroll
     fit: { u: 1, v: 1 },   // the share of the canvas that is on screen
     layoutSecret: layoutSecret,
     setLit: function (on) { lit = !!on; moved = true; paint(performance.now()); },
+    /* for cat.js */
+    bake: bake, skin: function () { return lit ? DAY : NIGHT; }, scale: function () { return S; }, stir: function () { moved = true; },
+    foot: function () { var g = groundTop(GX + 18) + footY(); return { x: (GX + 18) * S, stone: (g - 15) * S, ground: g * S, up: lift > 0.98 }; },
+    ring: function (x, y) { if (!reduce) rings.push([x, y, performance.now()]); },
+    gift: function (x, y) { flights.push([x, y, clamp(x / w + (hs(flights.length + gifts.length, 1, 91) - 0.5) * 0.3, 0.03, 0.97), clamp(y / h - 0.14 - hs(gifts.length, 2, 92) * 0.3, 0.04, 0.8), performance.now()]); },
     onSecret: null    // sans.js sets this: the reward for clicking the hidden star
   };
 
@@ -202,64 +181,34 @@
   }
 
   /* ── painting ───────────────────────────────────────────────────── */
-  var cam = -1, camTo = 0, camV = 0;
-  function scrolled() {
-    if (reduce) return 0;   /* no scroll-linked drift */
-    var d = document.documentElement, room = (d ? d.scrollHeight : 0) - h;
-    return room > 0 ? clamp((window.scrollY || window.pageYOffset || 0) / room, 0, 1) : 0;
-  }
-  function drawSky(A, p, now) {
-    var C = A.C, ox = w * 0.36, oy = h * 0.2, mx = w * (0.48 + 0.39 * Math.cos(Math.PI * p)), my = h * (0.35 - 0.2 * Math.sin(Math.PI * p)), r = A.moon.width * STAR / 2;
-    var arc = reduce ? 0 : clamp(camV * 0.13, -0.055, 0.055) * TURN, i, j, s, a, x, y, near, b, steps;
+  function drawSky(C, now) {
+    var M = NEU.moon, i, j, s, x, y, d, near, b, q;
     ctx.globalAlpha = 1; F(ctx, 0, 0, w, h, C.page);
     for (i = 0; i < stars.length; i++) {
-      s = stars[i]; a = s.a - TURN * p; x = Math.round(ox + Math.cos(a) * s.d); y = Math.round(oy + Math.sin(a) * s.d);
-      if (x < -STAR || x > w || y < -STAR || y > h || Math.hypot(x - mx, y - my) < r + 12) continue;
+      s = stars[i]; x = s.x; y = s.y;
+      if (M && !M.ground) { d = Math.hypot(x - M.x, y - M.y) || 1; if (d < M.r + 34) { q = (M.r + 34 - d) * Math.min(1, d / M.r + 0.4) / d; x += Math.round((x - M.x) * q); y += Math.round((y - M.y) * q); } }   /* it bowls them out of the way */
+      for (j = 0; j < rings.length; j++) if (Math.abs(Math.hypot(x - rings[j][0], y - rings[j][1]) - (now - rings[j][2]) * 0.75) < 30) y -= STAR;
       near = !reduce && (x - px) * (x - px) + (y - py) * (y - py) < GLOW_R2;
       b = near ? Math.min(1, s.base + 0.35) : !s.tw || reduce || Math.floor((now + s.ph) / s.tw) % 2 === 0 ? s.base : s.base * 0.3;
-      steps = Math.floor(Math.abs(arc) * s.d / STAR);   /* a long exposure: while the sky turns, each star leaves its arc behind */
-      for (j = steps; j > 0; j--) { ctx.globalAlpha = s.base * 0.3 * (1 - j / (steps + 1)); F(ctx, Math.round(ox + Math.cos(a + arc * j / steps) * s.d), Math.round(oy + Math.sin(a + arc * j / steps) * s.d), STAR, STAR, C.star[s.ci]); }
       if (near) { ctx.globalAlpha = 0.45 * b; F(ctx, x - STAR, y, STAR * 3, STAR, C.star[s.ci]); F(ctx, x, y - STAR, STAR, STAR * 3, C.star[s.ci]); }
       ctx.globalAlpha = b; F(ctx, x, y, STAR, STAR, C.star[s.ci]);
     }
     ctx.globalAlpha = 1;
-    ctx.drawImage(A.moon, Math.round(mx - r), Math.round(my - r), r * 2, r * 2);
-    return mx / S;
-  }
-  /* One small thing at a time, seconds apart: that is what makes a cat calm.
-     Scrolling comes first (it follows the page with its eyes), then the pointer; left alone, it watches the moon. */
-  function drawCat(A, x, y, now, moon, tail) {
-    var C = A.C, t = Math.floor(now / 90) * 90, beat = t % 13000, hx = 0, hy = 0, lid = 0, k, u, stir = Math.abs(camV) > 0.02;
-    if (reduce) t = beat = 0;
-    else if (stir) hy = camV > 0 ? 1 : -1;
-    else if (px >= 0 && Math.abs(px / S - x - 7) > 9 && Math.abs(px / S - x) < W * 0.3) hx = px / S > x + 7 ? 1 : -1;
-    else if (beat < 8200 || beat > 9900) hx = moon > x + W * 0.1 ? 1 : moon < x - W * 0.1 ? -1 : 0;
-    if (!stir) { u = beat % 4700; lid = u > 4320 ? u < 4410 || u >= 4590 ? 1 : 2 : 0; if (beat > 11600 && beat < 12700) lid = beat < 11780 || beat > 12500 ? 1 : 2; }
-    /* the tail hangs down the stone; each bone lags the one above it */
-    for (k = 0; k < tail; k++) {
-      u = x + 1 + Math.round([0, -1, -1, -2, -2, -2, -2, -1, -1, 0, 1][k] * 0.8 + Math.sin(t / (stir ? 240 : 620) - k * 0.38) * Math.pow(k / 10, 1.4) * (stir ? 3 : 2.2));
-      F(ctx, u, y + 7 + k, k > 8 ? 1 : 2, 1, C.cat[0]); F(ctx, u - 1, y + 7 + k, 1, 1, C.cat[2]);
-      if (k === 10) F(ctx, u, y + 7 + k, 1, 1, C.cat[3]);
-    }
-    ctx.drawImage(A.body, x, y);
-    ctx.drawImage(beat > 5900 && beat < 6350 && (beat / 90 & 1) && !stir ? A.flick : A.head, x + 3 + hx, y - 7 + hy);
-    for (k = 0; k < 2; k++) {
-      u = x + 5 + k * 3 + hx;
-      if (lid === 2) { F(ctx, u, y - 2 + hy, 2, 1, C.cat[2]); continue; }
-      F(ctx, u, y - (lid ? 2 : 3) + hy, 2, lid ? 1 : 2, C.flame[1]);
-      if (hx) F(ctx, u + (hx > 0 ? 1 : 0), y - (lid ? 2 : 3) + hy, 1, lid ? 1 : 2, C.cat[0]);
-      else if (hy && !lid) F(ctx, u, y - (hy > 0 ? 2 : 3) + hy, 2, 1, C.cat[0]);
+    for (i = flights.length - 1; i >= 0; i--) {   /* up, slowing, with a two-step tail; then it is a star like the others */
+      s = flights[i]; b = reduce ? 1 : (now - s[4]) / 1100;
+      if (b >= 1) { gifts.push([s[2], s[3]]); stars.push(settled([s[2], s[3]])); flights.splice(i, 1); if (gifts.length > 200) gifts.shift(); continue; }
+      for (j = 2; j >= 0; j--) { q = clamp(b - j * 0.035, 0, 1); q = 1 - Math.pow(1 - q, 3); ctx.globalAlpha = j ? 0.5 / j : 1; F(ctx, Math.round((s[0] + (s[2] * w - s[0]) * q + Math.sin(q * 9) * 10 * (1 - q)) / STAR) * STAR, Math.round((s[1] + (s[3] * h - s[1]) * q) / STAR) * STAR, STAR, STAR, C.star[10]); }
+      ctx.globalAlpha = 1;
     }
   }
-  /* The footer. lift runs 0 to 1: the ground is up at .55, the cat is on its stone at .85, then the lamp catches. */
+  /* The footer. lift runs 0 to 1: the ground is up at .55, then the lamp catches. */
   var lift = 0;
-  function drawFoot(A, now, moon) {
-    var C = A.C, t = reduce ? 0 : now, e = clamp(lift / 0.55, 0, 1), y = Math.round(H * 0.94) - 40 + Math.round(Math.pow(1 - e, 3) * H * 0.2), q = clamp((lift - 0.45) / 0.4, 0, 1), i, x, g, L = GX + 58, cy, on;
-    cy = groundTop(GX + 18) + y - 25 + Math.round(q < 0.7 ? 24 - 29 * Math.sin(q / 0.7 * 1.5708) : -5 * (1 - q) / 0.3);
-    if (q > 0 && q < 0.7) drawCat(A, GX + 12, cy, now, moon, 0);   /* it comes up behind the stone */
+  function footY() { return Math.round(H * 0.94) - 40 + Math.round(Math.pow(1 - clamp(lift / 0.55, 0, 1), 3) * H * 0.2); }
+  function drawFoot(A, now) {
+    var C = A.C, t = reduce ? 0 : now, e, y = footY(), i, x, g, L = GX + 58, on, M = NEU.moon;
+    if (M && M.ground) ctx.drawImage(M.art(), Math.round(M.x / S) - M.r / S - M.pad, Math.round((M.y - M.r) / S));   /* behind the graves */
     on = lift > 0.98 || lift > 0.88 && lift < 0.92;
     ctx.drawImage(on ? A.ledge : A.unlit, 0, y);
-    if (q >= 0.7) drawCat(A, GX + 12, cy, now, moon, q < 1 ? 4 : 11);
     for (i = 0; i < W / 14; i++) {   /* wind: one gust walks along the grass */
       x = Math.round((i + hs(i, 1, 81)) * 14); g = groundTop(x) + y; e = Math.round(Math.max(0, Math.sin(t / 1300 - x / 60)) * 2);
       F(ctx, x, g - 3, 1, 3, C.ground[4]); F(ctx, x + (e > 0 ? 1 : 0), g - 5, 1, 2, C.ground[4]); F(ctx, x + e, g - 6, 1, 1, C.ground[5]);
@@ -277,21 +226,21 @@
   function paint(now) {
     if (!W) return;
     moved = false;
-    if (cam < 0 || reduce) cam = scrolled();
-    var A = theme(), t = reduce ? 0 : now, moon;
+    while (rings.length && now - rings[0][2] > 420) rings.shift();
+    var A = theme();
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false;
-    moon = drawSky(A, cam, t);
+    drawSky(A.C, reduce ? 0 : now);
     if (secretReady) {
       ctx.globalAlpha = reduce || Math.floor(performance.now() / 2000) % 2 === 0 ? 1 : 0.35;
       F(ctx, secretDocX - (window.scrollX || window.pageXOffset || 0), secretDocY - (window.scrollY || window.pageYOffset || 0), STAR, STAR, A.C.secret);
       ctx.globalAlpha = 1;
     }
     if (sctx && !(NEU.heroT < 0.02)) { sctx.imageSmoothingEnabled = false; sctx.drawImage(canvas, 0, 0, small.width * STAR, small.height * STAR, 0, 0, small.width, small.height); }
-    if (lift > 0) { ctx.setTransform(S, 0, 0, S, 0, 0); drawFoot(A, now, moon); }
-    NEU.stars.version++; NEU.stars.moving = !!camV;
+    if (lift > 0) { ctx.setTransform(S, 0, 0, S, 0, 0); drawFoot(A, now); }
+    NEU.stars.version++;
   }
 
-  /* ── loop: ten frames a second is plenty for a night; scrolling repaints at once ── */
+  /* ── loop: ten frames a second is plenty for a night; anything that moves repaints at once ── */
   var FRAME_MS = 100, last = 0, visible = !document.hidden;
   addEventListener('pointermove', function (e) { px = e.clientX; py = e.clientY; }, { passive: true });
   document.documentElement.addEventListener('mouseleave', function () { px = py = -999; });
@@ -301,17 +250,12 @@
     requestAnimationFrame(tick);
     /* A full-screen game (engine, minigames) covers the sky: stop
        repainting it. scene.js pauses on the same class. */
-    var dt = Math.min(50, now - seen), d = camTo - cam;
+    var dt = Math.min(50, now - seen);
     seen = now;
     if (!visible || document.body.classList.contains('is-playing') || (NEU.kernel && NEU.kernel.current())) return;
     var up = document.body.classList.contains('is-foot') ? 1 : 0;
     if (lift !== up) { lift = reduce ? up : clamp(lift + (up ? dt / 1300 : -dt / 420), 0, 1); moved = true; }
-    if (!reduce && cam >= 0 && (d || camV)) {
-      cam = Math.abs(d) < 2e-4 ? camTo : cam + d * (1 - Math.exp(-dt / 90));
-      camV = d ? d * 1000 / 90 : 0;   /* shares of the page per second */
-      moved = true;
-    }
-    if (!moved && (reduce || now - last < FRAME_MS)) return;
+    if (!moved && !rings.length && !flights.length && (reduce || now - last < FRAME_MS)) return;
     last = now;
     paint(now);
   }
@@ -324,10 +268,10 @@
     w = nw; h = nh; S = Math.max(2, Math.round(h / 270)); W = Math.ceil(w / S); H = Math.ceil(h / S); GX = Math.round(W * 0.56);
     canvas.width = w; canvas.height = h; small.width = Math.ceil(w / STAR); small.height = Math.ceil(h / STAR);
     NEU.stars.fit = { u: w / (small.width * STAR), v: h / (small.height * STAR) };
-    art = {}; cam = -1; camTo = scrolled(); scatter(); layoutSecret(); paint(performance.now());
+    art = {}; scatter(); layoutSecret(); paint(performance.now());
   }
   addEventListener('resize', resize, { passive: true });
-  addEventListener('scroll', function () { layoutSecret(); camTo = scrolled(); moved = true; }, { passive: true });
+  addEventListener('scroll', function () { layoutSecret(); if (secretReady) moved = true; }, { passive: true });
   resize();
   dbgLog('landing', 'stars mount ' + W + 'x' + H);
   requestAnimationFrame(tick);

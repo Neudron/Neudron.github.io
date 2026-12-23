@@ -32,7 +32,7 @@ const HTML = readSrc(path.join(ROOT, 'index.html'), 'utf8');
    its rooms, polt-attacks before boss-polt, exo pieces around boss-exo,
    music and touch after every game/ and act4/ script, dev.js last. */
 const FIXTURE = [
-  'js/core/motion.js', 'js/data/data.js', 'js/data/items.js', 'js/page/main.js', 'js/page/stars.js', 'js/page/gallery.js',
+  'js/core/motion.js', 'js/data/data.js', 'js/data/items.js', 'js/page/main.js', 'js/page/stars.js', 'js/page/cat.js', 'js/page/gallery.js',
   'js/core/quest.js', 'js/core/save.js', 'js/core/keys.js', 'js/core/glyph.js', 'js/core/juice.js', 'js/core/rand.js',
   'js/core/kernel.js', 'js/core/tune.js', 'js/core/diff.js', 'js/core/boss.js', 'js/core/danmaku.js', 'js/core/anim.js', 'js/core/fightbox.js', 'js/core/kit.js',
   'js/data/sheets.js', 'js/core/engine-look.js', 'js/core/engine-doors.js',

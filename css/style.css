@@ -1102,6 +1102,10 @@ html.rm .bh__pop, html.rm .bh__pop--win, html.rm .bh__pop--win .bh__pop-t, html.
   pointer-events: none;
   opacity: 0;
 }
+/* the hand is the pointer while it is on the cat (cat.js) */
+.pethand.is-stroking { opacity: 1; transform: translate(-50%, -100%); }
+.pethand.is-swatted { animation: petSwat .42s steps(5, end); }
+@keyframes petSwat { 0%, 100% { transform: translate(-50%, -100%); } 30% { transform: translate(-100%, -190%) rotate(-24deg); } 60% { transform: translate(-10%, -150%) rotate(14deg); } }
 .pethand.is-pet { animation: petSwipe .52s ease-out; }
 @keyframes petSwipe {
   0%   { opacity: 0; transform: translate(-50%, -150%) rotate(-8deg); }
@@ -2121,6 +2125,12 @@ body.is-playing .chord-line, body.is-booting .chord-line, body.is-scrolled .chor
   position: absolute; width: 32px; height: 32px; padding: 0;
   background: none; border: 0; opacity: 0; cursor: pointer;
 }
+/* the moon rolls behind the page's text; the cat on it is a button, so it is in front (cat.js) */
+.moon { position: fixed; left: 0; top: 0; z-index: 1; pointer-events: none; image-rendering: pixelated; }
+.mooncat { position: fixed; left: 0; top: 0; z-index: 3; padding: 0; border: 0; background: none; line-height: 0; cursor: none; touch-action: pan-y; }
+.mooncat canvas { image-rendering: pixelated; pointer-events: none; }
+.mooncat:focus-visible { outline: 2px solid var(--text); outline-offset: -12px; }
+body.is-playing :is(.moon, .mooncat) { display: none; }
 .star-secret:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 .sett__note--top { margin: 0 48px 8px 0; color: var(--text); }
 /* Section heads: the panel grew past one screen of switches, and a
@@ -2199,7 +2209,7 @@ html.text-xl :is(#bhCanvas, #dkCanvas, #exoCanvas, #draedonCanvas, #poltCanvas) 
    so they are taken out of the page. The one line at the end is the
    only thing the page says on paper. */
 @media print {
-  .stars, .glass, .ctl, .bh, .dk, .eng, .quiz, .fnf, .craft, .polt,
+  .stars, .moon, .mooncat, .glass, .ctl, .bh, .dk, .eng, .quiz, .fnf, .craft, .polt,
   .shop, .deck, .tbox { display: none !important; }
   body::after {
     content: '...printed. the stars did not come with it.';

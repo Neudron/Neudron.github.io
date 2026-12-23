@@ -95,7 +95,7 @@
      the one element; caption(text) is the public door (crack, bosses). */
   var cueTimer: any = null;
   var CUES: any = { whoosh: '[whoosh]', snap: '[snap]', locked: '[door locked]', tick: '[tick]',
-    rise: '[rising tone]', stinger: '[phase change]', heart: '[heartbeat]', hit: '[hit]',
+    rise: '[rising tone]', stinger: '[phase change]', heart: '[heartbeat]', purr: '[purring]', hit: '[hit]',
     ui: '[ui tick]', hurt: '[hurt]' };
   function cuesOn() {
     if (NEU.settings && NEU.settings.soundCues) return true;
@@ -647,6 +647,21 @@
     } catch (e) {}
   }
 
+  /* One breath of a purr: a low buzz, softened. Strokes come faster than it lasts, so it runs on. */
+  var purrAt = 0;
+  function purr() {
+    if (hush('sfx') || performance.now() - purrAt < 300) return;
+    purrAt = performance.now(); sfxCue('purr');
+    try {
+      var a = ctx(), t = a.currentTime, o = a.createOscillator(), f = a.createBiquadFilter(), g = a.createGain();
+      o.type = 'sawtooth'; o.frequency.setValueAtTime(27, t); o.frequency.linearRampToValueAtTime(24, t + 0.5);
+      f.type = 'lowpass'; f.frequency.value = 420;
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.11, t + 0.09); g.gain.setValueAtTime(0.11, t + 0.28); g.gain.linearRampToValueAtTime(0.0001, t + 0.52);
+      o.connect(f); f.connect(g); g.connect(destFor(a, 'sfx'));
+      o.start(t); o.stop(t + 0.54);
+    } catch (e) {}
+  }
+
   /* The boss-hit one-shot: three layers struck together. A square click
      (the transient, 6 ms), a triangle that falls 180 -> 90 Hz (the body),
      and a sine at 55 Hz that rings out (the tail). Peaks scale with w and
@@ -693,7 +708,7 @@
   }
 
   NEU.sfx = { whoosh: whoosh, snap: snap, locked: locked, tick: tick,
-              rise: rise, stinger: stinger, heart: heart, hit: hit, ui: ui,
+              rise: rise, stinger: stinger, heart: heart, purr: purr, hit: hit, ui: ui,
               caption: caption,
               hurt: function () { sfxCue('hurt'); hit(1); } };   /* rhythm soul-hit (rhythm.js impact) */
 

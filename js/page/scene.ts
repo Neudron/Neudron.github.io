@@ -512,7 +512,7 @@ function init() {
        moving or dirty), else only every STAR_IDLE_MS: a settled
        cube must not force a full transmission render for twinkle alone. A
        skipped change stays pending (starVersion not advanced). */
-    const settled = !dragging && squash === 0 && NEU.heroT === lastHeroT && !(STARS && STARS.moving) &&
+    const settled = !dragging && squash === 0 && NEU.heroT === lastHeroT &&
       (reduce || (spinY === 0 && velY === 0 && spinX === 0 && velX === 0 && leanX === leanTX && leanY === leanTY));
     lastHeroT = NEU.heroT;
     if (backdropTex && STARS && STARS.version !== starVersion) {
