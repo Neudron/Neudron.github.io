@@ -58,6 +58,7 @@
     });
   }
   function count() { return Object.keys(cfg.changes).reduce(function (n, s) { return n + Object.keys(cfg.changes[s]).length; }, 0); }
+  function total() { var n = count() + cfg.pins.length + Object.keys(cfg.remakes).length; return n + (n === 1 ? ' thing' : ' things') + ' in your config'; }
   function original(section, key, live) { var c = cfg.changes[section]; return c && c[key] ? c[key].from : live; }
 
   /* ── saving ───────────────────────────────────────────────────── */
@@ -70,7 +71,7 @@
     cfg.saved = Date.now();
     var text = JSON.stringify(cfg);
     try { localStorage.setItem(LOCAL, text); } catch (e) {}
-    return post('config.json', text, 'application/json').then(function () { say(count() + ' changes saved'); },
+    return post('config.json', text, 'application/json').then(function () { say('saved: ' + total()); },
       function (e) { say('kept in this browser only: ' + e.message, true); });
   }
   function load() {
@@ -217,7 +218,7 @@
     open = on; panel.hidden = !on; chip.hidden = on;
     if (NEU.engine && NEU.engine.clearKeys) NEU.engine.clearKeys();
     freeze(on);
-    if (on) { go(cur ? cur.id : want && byId(want) ? want : tabs[0].id); say(count() + ' changes'); }
+    if (on) { go(cur ? cur.id : want && byId(want) ? want : tabs[0].id); say(total()); }
     else { if (cur && cur.leave) cur.leave(); if (document.activeElement && panel.contains(document.activeElement)) (document.activeElement as any).blur(); flush(); }
   }
   function byId(id) { return tabs.filter(function (t) { return t.id === id; })[0]; }
