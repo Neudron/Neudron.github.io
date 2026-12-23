@@ -1164,7 +1164,7 @@
       adapter: { targets: function () { return tgs; }, damage: function (t, n, kind) { strike(t, kind); }, hurtPlayer: function (n) { hurtPlayer(n); }, phase: function () { return stageNo(); } }
     });
     V.mask.clear(); V.mask.rect(box.AX, box.AY, box.AW, box.AH).fill(0xFFFFFF);
-    caption(id === 'thanatos' ? '* thanatos. it has a timetable. hit the cars that glow.' : id === 'ares' ? '* ares. it brought every hand.' : '* artemis and apollo. they watch how you move.', 170);
+    caption(id === 'thanatos' ? '* thanatos. hit the cars that glow.' : id === 'ares' ? '* ares. it brought every hand.' : '* artemis and apollo. they watch how you move.', 170);
     juice('medium'); sfx('stinger');
     musicAt = -1; music();
   }
