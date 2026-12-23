@@ -115,7 +115,7 @@ button { touch-action: manipulation; }
 html { scroll-behavior: smooth; }
 html { overflow-x: clip; }
 /* device reduced-motion must hold even when motion.js pref is unset ('full'):
-   smooth scrolling, the cue bounce, parallax drift and reveal slides off. */
+   smooth scrolling, the cue step and the reveals off. */
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .cue i { animation: none !important; }
