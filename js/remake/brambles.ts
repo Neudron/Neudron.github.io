@@ -426,7 +426,9 @@
     floor: true,
     drawPixi: function (root, e, d) {
       var list = d.api.ents(), now = performance.now(), i, t, l, j;
-      if (!S_) S_ = fresh(flag('bramble_stage') || 0); if (flag('bramble_well')) { S_.well = -1e9; S_.dead[6] = true; S_.lamps = []; };
+      if (!S_) S_ = fresh(flag('bramble_stage') || 0); 
+      /* only a loaded save: every frame would overwrite the well's own clock and skip the whole payoff */
+      if (!S_.well && flag('bramble_well')) { S_.well = -1e9; S_.dead[6] = true; S_.lamps = []; }
       if (live.ents !== list) {
         live.ents = list; populate(list);
         var bySpot: any = {};

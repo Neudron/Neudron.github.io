@@ -161,7 +161,7 @@
   function endSlide(hit) {
     var p = E.api.playerAt();
     st.mode = 'walk'; E.api.cine(false); held = {};
-    st.cell = cellOf(p); st.last = p; st.v = 0;
+    st.cell = cellOf(p); st.last = st.rest = p; st.v = 0;   /* rest = here, or the next lean is measured from before the slide */
     juice(hit ? 'small' : 'tick');
     sfx(hit ? 'snap' : 'tick');
     spray(p.x + st.dx * 6, p.y + st.dy * 4, st.dx * 40, st.dy * 30, hit ? 16 : 8);
@@ -202,7 +202,7 @@
     st.dx = a.dx; st.dy = a.dy;
     st.vista = Math.min(1, st.s / (TOTAL * 0.93));
     if (st.s >= TOTAL - 1 && (len < 5 || st.stuck > 6)) {
-      st.mode = 'walk'; E.api.cine(false); held = {}; st.cell = cellOf(p); st.last = p;
+      st.mode = 'walk'; E.api.cine(false); held = {}; st.cell = cellOf(p); st.last = st.rest = p;
       juice('medium'); sfx('locked'); spray(p.x + 6, p.y, 60, 0, 30); puff(p.x + 4, p.y - 2, 14);
       return;
     }
@@ -635,7 +635,7 @@
       if (i) for (x = 0; x < VW; x += 2) { R(x, y - 1, 1, 1, bands[i]); if (x % 4 === 0) R(x + 1, y - 3, 1, 1, bands[i]); }
     }
     for (i = 0; i < 90; i++) R((hs(i, 1) * VW) | 0, (hs(i, 2) * 56) | 0, 1, 1, hs(i, 3) < 0.2 ? '#efe6da' : '#7a6e86');
-    for (y = -11; y <= 11; y++) for (x = -11; x <= 11; x++) if (x * x + y * y <= 121 && (x - 6) * (x - 6) + (y + 3) * (y + 3) > 90) R(72 + x, 24 + y, 1, 1, x < -6 ? '#efe6da' : '#c9bcc4');
+    for (y = -11; y <= 11; y++) for (x = -11; x <= 11; x++) if (x * x + y * y <= 121 && (x - 6) * (x - 6) + (y + 3) * (y + 3) > 90) R(72 + x, 48 + y, 1, 1, x < -6 ? '#efe6da' : '#c9bcc4');
     var far = mk(VW, VH); g = far.getContext('2d');
     function hill(base, amp, per, c, seed) { for (var x = 0; x < VW; x++) { var h = base + Math.round(vn(x, 0, per, seed) * amp); R(x, VH - h, 1, h, c); } }
     hill(26, 16, 60, '#24152c', 61);
@@ -668,8 +668,15 @@
     var p = st.vista;
     if (p <= 0.02) return;
     var v = bakeVista(), k = Math.max(1, Math.ceil(w / VW)), ox = Math.round((w - VW * k) / 2), rise = still() ? 0 : 1 - p;
-    var top = Math.round(-VH * k * (1 - Math.min(1, p * 4)));
-    function put(cv, dy) { var cut = Math.round(dy / k); if (cut < VH) g.drawImage(cv, 0, 0, VW, VH - cut, ox, top + cut * k, VW * k, (VH - cut) * k); }
+    /* it ends above the rider's head: the top of the sky is what gets cropped */
+    var floorY = Math.min(VH * k, Math.round((E.api.playerScreen().y - 26 * E.SCALE) / k) * k);
+    var top = Math.round((floorY - VH * k - floorY * (1 - Math.min(1, p * 4))) / k) * k;
+    /* the ragged foot stays put while the body sinks, or a rising layer ends in a ruled line */
+    function put(cv, dy) {
+      var cut = Math.round(dy / k), body = VH - 12 - cut;
+      if (body > 0) g.drawImage(cv, 0, 0, VW, body, ox, top + cut * k, VW * k, body * k);
+      g.drawImage(cv, 0, VH - 12, VW, 12, ox, top + (VH - 12) * k, VW * k, 12 * k);
+    }
     put(v.sky, 0);
     var fy = Math.round(rise * 46) * k, ny = Math.round(rise * 80) * k;
     put(v.far, fy); put(v.near, ny);

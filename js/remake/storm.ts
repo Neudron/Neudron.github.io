@@ -3,6 +3,7 @@
      js/act4/look-mountain.ts floorH1 / floorH2 / ROW.h1 / ROW.h2 become dead with them.
    ENGINE CHANGES IF ACCEPTED:
      - 'block' kind gets a look hook (e.rod draws an iron rod). Wrapped here.
+     - the storm light rig (engineLook.LIT.storm) is retuned from the floor's draw; it moves into look-mountain.
      - h2_machine becomes the same room as h1_storm, entered at the top (registered twice here; an alias in the engine).
      - rooms need a per-frame step hook; the strike and the walk run on their own requestAnimationFrame here.
    One room, four terraces, bottom to top: courtyard (teach), gallery (bend), pool hall (pool + greedy lamp), top hall (machines).
@@ -418,14 +419,14 @@
   }
 
   /* ══ the strike ═════════════════════════════════════════════════════ */
-  var WIND = 500, HOP = 130, TAIL = 650;
+  var WIND = 500, HOP = 130, TAIL = 650, POOL_TAIL = 3600;
   function ring(n) {
-    if (ST.strike) return;
-    var p = predict(n), deep = 0;
+    if (ST.strike && !ST.strike.done) return;
+    var p = predict(n), deep = 0, chain = !ST.strike;
     p.res.hops.forEach(function (h) { deep = Math.max(deep, h[2] + 1); });
     ST.strike = { n: n, t: 0, last: now(), rods: p.rods.slice(), res: p.res, deep: deep, fired: -1, done: false, ring: now() };
     sfx('rise'); juice('tick');
-    requestAnimationFrame(tick);
+    if (chain) requestAnimationFrame(tick);
   }
   function tick(t) {
     var s = ST.strike;
@@ -439,8 +440,6 @@
       if (s.fired === 0) {
         var sp = node(s.n, BOARDS[s.n].L.S, s.rods);
         juice('medium'); sfx('hit'); burst(sp.x, sp.ty, 14, ARC, 110);
-        /* wet feet: the pool carries it to whoever is in it */
-        if (s.res.pool && cell(cellOf()[0], cellOf()[1]) === 'w') jolt();
       } else {
         s.res.hops.forEach(function (h) {
           if (h[2] !== s.fired - 1) return;
@@ -450,8 +449,10 @@
         juice('tick'); sfx('snap');
       }
     }
+    /* wet feet: a struck pool stays live long enough to walk into it from the bell */
+    if (s.res.pool && s.fired >= 0 && !s.jolted && cell(cellOf()[0], cellOf()[1]) === 'w') { s.jolted = true; jolt(); }
     if (!s.done && s.t > WIND + HOP * s.deep + 60) { s.done = true; land(s); }
-    if (s.t > WIND + HOP * s.deep + TAIL) { ST.strike = null; return; }
+    if (s.t > WIND + HOP * s.deep + (s.res.pool ? POOL_TAIL : TAIL)) { ST.strike = null; return; }
     requestAnimationFrame(tick);
   }
   var SPEAK = [
@@ -811,7 +812,7 @@
   function hud(show) {
     if (!hint) {
       hint = document.createElement('div');
-      hint.style.cssText = 'position:fixed;right:12px;bottom:8px;z-index:60;font:16px "Pixelify Sans",monospace;color:#8A8598;background:#08080B;border:1px solid #2a2a35;padding:4px 8px;pointer-events:none';
+      hint.style.cssText = 'position:fixed;right:12px;bottom:40px;z-index:72;font:16px "Pixelify Sans",monospace;color:#8A8598;background:#08080B;border:1px solid #2a2a35;padding:4px 8px;pointer-events:none';
       document.body.appendChild(hint);
     }
     var key = function (k) { return NEU.keys && NEU.keys.label ? NEU.keys.label(k) : k; };

@@ -11,7 +11,7 @@
   var NEU: any = (window as any).NEU;
   var P: any = NEU.plat, def: any = P && P.levels && P.levels.dgn;
   if (!def) return;
-  var T = 16, FONT = '16px "Pixelify Sans"', INK = '#0A0812', BONE = '#E8DCC8', VIO = '#B892FF', BLOOD = '#C4183C', EMBER = '#FFB05C';
+  var T = 16, INK = '#0A0812', BONE = '#E8DCC8', VIO = '#B892FF', BLOOD = '#C4183C', EMBER = '#FFB05C';
   var Z5 = def.zones[5], Z7 = def.zones[7], OX5 = Z5.x, OY5 = Z5.y, OX7 = Z7.x, OY7 = Z7.y;
   var LOCK = 0.45, AIM = 1.0, RELOAD = 1.3;   /* gunner: tracking, locked (drawn solid, 27 frames), reload */
 
@@ -589,28 +589,33 @@
     if (p && !p.dead) {
       if (p.wind > 0) { d = Math.sqrt((p.hx - p.x) * (p.hx - p.x) + (p.hy - p.y + 26) * (p.hy - p.y + 26)) || 1; for (n = 18; n < d; n += 9) { c.fillStyle = 'rgba(255,224,128,0.75)'; c.fillRect((p.x + (p.hx - p.x) * n / d) | 0, (p.y - 26 + (p.hy - p.y + 26) * n / d) | 0, 3, 3); } dashed(c, p.hx, p.hy, 14, 1); }
       for (n = 0; n < 4; n++) { c.fillStyle = INK; c.fillRect(p.x - 23 + n * 12, p.y - 56, 10, 6); c.fillStyle = n < p.hp ? BONE : '#3A3444'; c.fillRect(p.x - 22 + n * 12, p.y - 55, 8, 4); }
-      if (p.brace > 0 && p.stun <= 0) { c.fillStyle = '#8E86A0'; c.fillRect(p.x - 23, p.y - 61, 46 * p.brace / 1.35, 2); }
+      if (p.brace > 0 && p.stun <= 0) { c.fillStyle = '#8E86A0'; c.fillRect(p.x - 23, p.y - 61, 46 * p.brace / 2.2, 2); }
       if (p.stun > 0) for (n = 0; n < 3; n++) { var a = (still ? 0 : clock * 6) + n * 2.1; c.fillStyle = '#FFE8A0'; c.fillRect(p.x + Math.cos(a) * 12, p.y - 64 + Math.sin(a) * 3, 2, 2); }
     }
     heartArt(c);
-    c.font = FONT; c.textAlign = 'center'; c.textBaseline = 'bottom';
-    if (S.word) text(c, S.word.s, S.word.x, S.word.y, BONE);
+    say(0, c, S.word && S.word.s, S.word && S.word.x, S.word && S.word.y);
     if (S.lit > 0 && room === 'd5') for (n = 0; n < 16; n++) {   /* the lever: every lamp in the stacks answers */
       var mx = (OX5 + 3 + h01(n, 5) * 32) * T, my = (OY5 + 3 + h01(n, 6) * 16) * T - (still ? 0 : (clock * 8 + n * 37) % 24);
       c.globalAlpha = S.lit * 0.8; c.fillStyle = n & 1 ? VIO : EMBER; c.fillRect(mx | 0, my | 0, 2, 2); c.globalAlpha = 1;
     }
-    c.textAlign = 'left';
+    var card = S.card > 0 && (room === 'd5' || room === 'd7') ? S.name : '';
+    say(1, c, card, (room === 'd5' ? OX5 + 20 : OX7 + 20) * T, Math.max(cy + 40, (room === 'd5' ? OY5 - 0.3 : OY7 + 7.6) * T), Math.min(1, S.card));
     c.restore();
-    if (S.card > 0 && S.name && (room === 'd5' || room === 'd7')) {
-      var v = P.view(); c.font = FONT; c.textAlign = 'center'; c.textBaseline = 'bottom';
-      c.globalAlpha = Math.min(1, S.card);
-      var tx = (room === 'd5' ? OX5 + 20 : OX7 + 20) * T - cx, ty = Math.max(40, (room === 'd5' ? OY5 - 0.3 : OY7 + 7.6) * T - cy), tw = S.name.length * 9 + 24;
-      c.fillStyle = INK; c.fillRect((tx - tw / 2) | 0, (ty - 21) | 0, tw, 24); c.fillStyle = '#4A4456'; c.fillRect((tx - tw / 2) | 0, (ty + 3) | 0, tw, 1);
-      text(c, S.name, tx, ty, BONE);
-      c.globalAlpha = 1; c.textAlign = 'left';
-    }
   }
-  function text(c, s, x, y, col) { c.fillStyle = INK; c.fillText(s, (x + 1) | 0, (y + 1) | 0); c.fillStyle = col; c.fillText(s, x | 0, y | 0); }
+  /* words are DOM: the pixel pass chews canvas letters, and the font fuses "fi" into one glyph */
+  var caps: any[] = [], capK = 1;
+  function say(i, c, s, x?, y?, a?) {
+    var el = caps[i];
+    if (!s) { if (el) el.style.display = 'none'; return; }
+    if (!el) {
+      el = caps[i] = document.createElement('div');
+      el.style.cssText = 'position:fixed;z-index:77;pointer-events:none;white-space:nowrap;transform:translate(-50%,-100%);font:16px "Pixelify Sans",monospace;font-variant-ligatures:none;color:' + BONE + ';background:' + INK + ';padding:2px 8px';
+      document.body.appendChild(el);
+    }
+    var m = c.getTransform();   /* HUD units; capK turns them into CSS px on the full-window canvas */
+    el.textContent = s; el.style.display = ''; el.style.opacity = a == null ? '1' : String(a);
+    el.style.left = Math.round((m.a * x + m.e) * capK) + 'px'; el.style.top = Math.round((m.d * y + m.f) * capK) + 'px';
+  }
   function dashed(c, x, y, r, a) {
     var k; c.fillStyle = a < 1 ? 'rgba(255,122,46,0.5)' : '#FF7A2E';
     for (k = 0; k < 16; k += 1) c.fillRect((x + Math.cos(k * 0.3927) * r) | 0, (y + Math.sin(k * 0.3927) * r * 0.35) | 0, 4, 2);
@@ -633,7 +638,7 @@
   P.hud = function (c, L, view, now, a) {
     if (L && L.id === 'dgn' && S && S.cx != null) {
       var d = window.devicePixelRatio || 1, hs = Math.max(1, Math.round(d)) * Math.max(1, Math.round(Math.min(window.innerWidth, window.innerHeight) / 540));
-      c.save(); c.scale(view.scale / hs, view.scale / hs); marks(c, S.cx, S.cy); c.restore();
+      capK = hs / d; c.save(); c.scale(view.scale / hs, view.scale / hs); marks(c, S.cx, S.cy); c.restore();
     }
     if (prevPHud) prevPHud(c, L, view, now, a);
   };
@@ -654,7 +659,7 @@
     return prevDeath();
   };
   chain('onRespawn', function () { room = ''; reset(); });
-  chain('onClose', function () { if (bar) bar.style.display = 'none'; });
+  chain('onClose', function () { if (bar) bar.style.display = 'none'; caps.forEach(function (el) { el.style.display = 'none'; }); });
   var prevLive = P.live, prevFg = P.foreground;
   P.live = function (c, cx, cy, L, now, a) { if (prevLive) prevLive(c, cx, cy, L, now, a); if (L && L.id === 'dgn') behind(c, cx, cy); };
   P.foreground = function (c, cx, cy, L, now, a) { if (L && L.id === 'dgn') over(c, cx, cy); if (prevFg) prevFg(c, cx, cy, L, now, a); };

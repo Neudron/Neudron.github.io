@@ -622,8 +622,8 @@
       for (i = 0; i < bands.length; i++) { R(0, i * 22, w, 22, bands[i]); if (i) for (j = 0; j < w; j += 2) { R(j, i * 22, 1, 1, bands[i - 1]); R(j + 1, i * 22 + 2, 1, 1, bands[i - 1]); } }
       R(0, 176, w, h - 176, '#31234A');
       for (i = 0; i < 190; i++) R((hash(i, 1, 60) * w) | 0, (hash(i, 2, 60) * 130) | 0, 1, 1, hash(i, 3, 60) > 0.85 ? BONE : '#6A6494');
-      for (i = -22; i <= 22; i++) { var half = Math.floor(Math.sqrt(22 * 22 - i * i)); R(372 - half, 52 + i, half * 2, 1, '#D8D0C0'); R(372 - half, 52 + i, Math.max(1, half >> 2), 1, '#F4EFE4'); }
-      R(362, 42, 8, 6, '#B8AEB0'); R(378, 56, 10, 8, '#B8AEB0'); R(366, 66, 5, 4, '#B8AEB0');
+      for (i = -22; i <= 22; i++) { var half = Math.floor(Math.sqrt(22 * 22 - i * i)); R(422 - half, 52 + i, half * 2, 1, '#D8D0C0'); R(422 - half, 52 + i, Math.max(1, half >> 2), 1, '#F4EFE4'); }
+      R(412, 42, 8, 6, '#B8AEB0'); R(428, 56, 10, 8, '#B8AEB0'); R(416, 66, 5, 4, '#B8AEB0');
     });
     function skyline(base, lo, hi, body, edge, density, seed, extra?) {
       return canvas(w * 2, h, function (R) {
@@ -671,8 +671,8 @@
       g.drawImage(near, -((pan * 6) % w | 0), rise + (rise >> 1));
       g.drawImage(perch, 0, 0);
       g.font = '16px "Pixelify Sans",monospace'; g.textAlign = 'center';
-      if (t > 1.6) { g.fillStyle = BONE; g.fillText(words[0], 172, 32); }
-      if (t > 4) { g.fillStyle = '#A49CB0'; g.fillText(words[1], 172, 54); }
+      if (t > 1.6) { g.fillStyle = BONE; g.fillText(words[0], 200, 32); }
+      if (t > 4) { g.fillStyle = '#A49CB0'; g.fillText(words[1], 200, 54); }
       if (t > 2.5) { g.fillStyle = '#8A8598'; g.fillText(lab('z') + '  go on', 420, 262); }
       raf = requestAnimationFrame(paint);
     }
@@ -891,6 +891,8 @@
   def.weather = 'drizzle';
   /* the lamplight reads walls from `wide`: a drop is not a wall, so nothing up here blocks a lamp */
   def.wide = { pad: 0, grid: open, w: W, h: H };
+  /* two rows of sky above the map, or the camera clips the shrine and the top roofs' chimneys */
+  def.camRect = { x: 0, y: -2, w: W, h: H + 2 };
   applyGrid();
   def.onEnter = function (a) {
     api = a; S.leaving = false;
