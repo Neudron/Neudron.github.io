@@ -430,7 +430,7 @@
   function save() { return NEU.save; }
   function flagged(k) { return !!(save() && save().flagged && save().flagged(k)); }
   function setFlag(k, v) { if (save()) save().flag(k, v); }
-  function fresh() { return { sec: 0, carry: -1, planks: SECS.map(function (_s, i) { return freshPlanks(i); }), hist: [], cat: 0, ghost: null, busy: false, moved: 0 }; }
+  function fresh() { return { sec: 0, carry: -1, planks: SECS.map(function (_s, i) { return freshPlanks(i); }), hist: [], cat: 0, ghost: null, busy: false, moved: 0, seenRoof: {} as any, lit: 0 }; }
   S = fresh();
   function planks() { return S.planks[S.sec]; }
   function taken() {
@@ -556,7 +556,6 @@
       applyGrid();
       thud('small'); sfx('tick'); sfx('whoosh');
       burstAt(f.x, f.y - 14, 6, '#C8A674');
-      if (!S.told) { S.told = true; hint(true); }
     } else if (a.type === 'drop') {
       remember();
       planks()[S.carry].at = a.p; S.carry = -1; S.moved++;
@@ -686,6 +685,25 @@
   /* ── the cat sits where the next idea is ────────────────────────── */
   var CAT = [[15, 33], [21, 35], [28, 30], [34, 24], [35, 20], [41, 20], [47, 23], [43, 12], [32, 8], [24, 1], [24, 4], [17, 1], [13, 7]];
 
+  /* ── moonlight on the way on ─────────────────────────────────────── */
+  var BOX: any = {};
+  for (var bi = 0; bi < W * H; bi++) if (stands(bi)) {
+    var bx0 = bi % W, by0 = (bi / W) | 0, B = BOX[comp[bi]] || (BOX[comp[bi]] = { x0: bx0, x1: bx0, y0: by0, y1: by0 });
+    B.x0 = Math.min(B.x0, bx0); B.x1 = Math.max(B.x1, bx0); B.y1 = Math.max(B.y1, by0);
+  }
+  /* roofs not yet stood on: those a bridge already reaches, else those one plank away, else the next group's first */
+  function nextRoofs(p) {
+    var t = taken(), R = reach(p, t), found: any = {}, out: number[] = [];
+    function add(k) { var c = comp[k]; if (c >= 0 && !S.seenRoof[c] && !found[c]) { found[c] = 1; out.push(c); } }
+    R.list.forEach(function (k) { if (stands(k)) add(k); });
+    if (!out.length) R.list.forEach(function (k) {
+      if (stands(k)) for (var d = 0; d < 4; d++) SECS[S.sec].planks.forEach(function (pl) { var b: any = span(k, d, pl[0], t); if (b && b.ok) add(b.b); });
+    });
+    var goal = SECS[S.sec].goal;
+    if (!out.length && R.seen[id(goal[0], goal[1])] && SECS[S.sec + 1]) add(id(SECS[S.sec + 1].entry[0], SECS[S.sec + 1].entry[1]));
+    return out.slice(0, 2);
+  }
+
   /* ── once a frame (the floor is drawn first, so this runs before anything is sorted) ── */
   function tick(e, now) {
     var f = feet(), p = id(f.cx, f.cy), i;
@@ -693,6 +711,15 @@
       S.sec = SEC[p]; S.hist = []; S.cat = Math.max(S.cat, [0, 3, 7, 9][S.sec]);
       setFlag('roofs_sec', Math.max(S.sec, (save() && save().flag('roofs_sec')) || 0));
       sfx('rise'); thud('small');
+    }
+    if (p >= 0 && stands(p)) S.seenRoof[comp[p]] = 1;
+    if (p >= 0 && (stands(p) || taken()[p]) && !(S.lit++ % 12)) {
+      var next = nextRoofs(p);
+      api.ents().filter(function (q) { return q.t === 'roofmoon'; }).forEach(function (q, n) {
+        var b = BOX[next[n]];
+        q.r = 0;
+        if (b) { q.x = (b.x0 + b.x1) / 2; q.y = (b.y0 + b.y1) / 2; q.r = Math.max(34, Math.max(b.x1 - b.x0 + 1, b.y1 - b.y0 + 1) * T * 0.75); }
+      });
     }
     if (f.cx === HATCH[0] && f.cy === HATCH[1] && !S.leaving) { S.leaving = true; api.go('d_city', 'from_wex_city_01'); }
     /* both hands for the ladder */
@@ -843,6 +870,12 @@
     }
   });
 
+  KK.kind('roofmoon', {
+    interactive: function () { return false; }, width: function () { return 0; }, reach: function () { return 120; },
+    draw: function () {}, drawPixi: function () {},
+    light: function (e) { return e.r ? { r: e.r, col: '#BFD3FF', glow: 0.14, a: 0.8 } : null; }
+  });
+
   /* a skylight: look in, get one line */
   KK.kind('roofsky', {
     width: function () { return 0; },
@@ -875,6 +908,7 @@
     out.push({ t: 'roofprop', v: 'tanktouch', x: TANK.x + TANK.w - 1, y: TANK.y + 1, act: 1 });
     out.push({ t: 'cityprop', v: 'cat', x: CAT[0][0], y: CAT[0][1], cat: 1, awake: true });
     out.push({ t: 'roofcarry', x: 4, y: 33, roomSpan: true });
+    out.push({ t: 'roofmoon', x: 0, y: 0 }, { t: 'roofmoon', x: 0, y: 0 });
     return out;
   }
   ACT.tanktouch = ACT.tank;
@@ -899,6 +933,7 @@
     /* coming up the stairs again: every plank is back where it lives, so nobody lands on a cut-off roof */
     if (def.__spawn === 'from_city_street') { S.planks = fresh().planks; S.carry = -1; S.sec = 0; S.hist = []; S.drop = null; }
     applyGrid();
+    hint(true);
   };
 
   /* ── keys: planks first, the engine gets whatever is left ───────── */

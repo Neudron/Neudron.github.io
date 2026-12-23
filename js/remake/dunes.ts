@@ -119,7 +119,7 @@
   function basinOf(x) { return x < 18 ? 0 : x < 35 ? 1 : x < 52 ? 2 : x < 69 ? 3 : 4; }
 
   /* ── live state ─────────────────────────────────────────────────── */
-  var st = { mode: 'walk', dx: 0, dy: 0, tx: 0, ty: 0, v: 0, s: 0, off: 0, last: null as any, rest: null as any, cell: null as any, t: 0, stuck: 0, step: 0, vista: 0, clock: 0, lamps: 0, slides: 0 };
+  var st = { mode: 'walk', dx: 0, dy: 0, tx: 0, ty: 0, v: 0, s: 0, off: 0, last: null as any, rest: null as any, cell: null as any, t: 0, stuck: 0, step: 0, vista: 0, open: 1, clock: 0, lamps: 0, slides: 0, from: null as any, told: false };
   var stones: any[] = [], marks: any[] = [], grit: any[] = [], mi = 0, gi = 0, i0;
   for (i0 = 0; i0 < 260; i0++) marks.push({ x: 0, y: 0, k: 0, age: 1e9, dx: 0, dy: 0 });
   for (i0 = 0; i0 < 90; i0++) grit.push({ x: 0, y: 0, vx: 0, vy: 0, age: 1e9, z: 0, vz: 0 });
@@ -148,9 +148,22 @@
     if (NEU.juice && NEU.juice.burst && !still()) NEU.juice.burst(Math.round(s.x + (x - p.x) * E.SCALE), Math.round(s.y + (y - p.y) * E.SCALE), n, '#C9B6C4', 120);
   }
 
+  /* R is said once, the first time the sand hands you back or a stone will not go */
+  function tellR() {
+    if (st.told) return;
+    st.told = true;
+    var el = document.createElement('div');
+    el.id = 'duneNote';
+    el.textContent = 'R: take this basin again';
+    el.style.cssText = 'position:fixed;left:50%;bottom:40px;transform:translateX(-50%);z-index:77;pointer-events:none;white-space:nowrap;font:18px "Pixelify Sans",monospace;font-variant-ligatures:none;color:#efe6da;background:#0d0a12;border:2px solid #66506c;padding:4px 12px';
+    document.body.appendChild(el);
+    setTimeout(function () { el.remove(); }, 6000);
+  }
   function beginSlide(from, d) {
     var end = carry(from[0], from[1], d[0], d[1], stonePos(), barOpen());
     if (end[0] === from[0] && end[1] === from[1]) return false;
+    if (st.from && Math.abs(st.from[0] - end[0]) + Math.abs(st.from[1] - end[1]) <= 1) tellR();   /* handed back: the start, or the rock just behind it */
+    st.from = from;
     st.mode = 'slide'; st.dx = d[0]; st.dy = d[1]; st.tx = (end[0] + 0.5) * T; st.ty = end[1] * T + 12;
     st.v = 90; st.stuck = 0; st.slides++; st.last = null;
     E.api.cine(true);
@@ -170,7 +183,7 @@
   function beginRide() {
     var p = E.api.playerAt(), i, best = 0, bd = 1e9, d;
     for (i = 0; i < PATH.length; i++) { d = Math.hypot(PATH[i][0] - p.x, PATH[i][1] - p.y); if (d < bd) { bd = d; best = i; } }
-    st.mode = 'ride'; st.s = PLEN[best]; st.v = 60; st.off = 0; st.lamps = 0;
+    st.mode = 'ride'; st.s = PLEN[best]; st.v = 60; st.off = 0; st.lamps = 0; st.open = 0;
     E.api.cine(true);
     sfx('whoosh');
   }
@@ -223,6 +236,7 @@
   function step(dt) {
     var i, p, c, d, dx, dy;
     st.clock += dt;
+    if (st.mode !== 'ride') st.open = Math.min(1, st.open + dt / 1.6);
     for (i = 0; i < marks.length; i++) marks[i].age += dt;
     for (i = 0; i < grit.length; i++) {
       var q = grit[i];
@@ -273,7 +287,7 @@
     if (st.mode !== 'walk') return;
     var blockedBy = stonePos().concat([c]);
     var end = c[0] + d[0] === e.x && c[1] + d[1] === e.y && !solid(e.x + d[0], e.y + d[1], blockedBy, barOpen());
-    if (!end) { e.shake = st.clock; juice('small'); sfx('locked'); return; }
+    if (!end) { e.shake = st.clock; juice('small'); sfx('locked'); tellR(); return; }
     var to = carry(e.x + d[0], e.y + d[1], d[0], d[1], blockedBy, barOpen());
     e.x = to[0]; e.y = to[1];
     juice('small'); sfx('whoosh');
@@ -286,6 +300,7 @@
     if (st.mode !== 'walk') { st.mode = 'walk'; E.api.cine(false); }
     if (c[1] >= 19) b = 0;
     E.warp(ID, 'b' + (b + 1));
+    st.from = null;
     for (var i = 0; i < stones.length; i++) if (basinOf(STONES[i][0]) !== b) { stones[i].x = keep[i][0]; stones[i].y = keep[i][1]; stones[i].vx = keep[i][0] * T; stones[i].vy = keep[i][1] * T; }
     var p = E.api.playerAt();
     juice('small'); sfx('tick'); spray(p.x, p.y, 0, 0, 14); puff(p.x, p.y - 4, 8);
@@ -581,6 +596,9 @@
     },
     light: function () { return { r: 26, col: '#B892FF', glow: 0.14, a: 0.45 }; }
   });
+  /* moonlight over each basin, so the ripples and the landmarks read */
+  kind('dunemoon', { width: function () { return 0; }, draw: function () {}, reach: function () { return 160; },
+    light: function () { return { r: 140, col: '#B892FF', glow: 0.02, a: 0.15 }; } });
   kind('duneghost', { width: function () { return 0; }, draw: function () {} });
   kind('dunechapel', { width: function () { return 0; }, reach: function () { return 80; }, draw: function (g, e, d) { blit(g, art('chapel'), d, 46, 76); },
     light: function () { return { r: 62, col: '#FFB060', glow: 0.22, a: 0.7, flicker: true }; } });
@@ -669,7 +687,8 @@
     if (p <= 0.02) return;
     var v = bakeVista(), k = Math.max(1, Math.ceil(w / VW)), ox = Math.round((w - VW * k) / 2), rise = still() ? 0 : 1 - p;
     /* it ends above the rider's head: the top of the sky is what gets cropped */
-    var floorY = Math.min(VH * k, Math.round((E.api.playerScreen().y - 26 * E.SCALE) / k) * k);
+    /* while riding it keeps to the top quarter, so the chute stays readable; it opens out once you land */
+    var floorY = Math.min(VH * k, Math.round(Math.min(E.api.playerScreen().y - 26 * E.SCALE, h * (0.27 + 0.73 * st.open * st.open)) / k) * k);
     var top = Math.round((floorY - VH * k - floorY * (1 - Math.min(1, p * 4))) / k) * k;
     /* the ragged foot stays put while the body sinks, or a rising layer ends in a ruled line */
     function put(cv, dy) {
@@ -698,6 +717,7 @@
   PROPS.forEach(function (p) { ents.push(ent('duneprop', p[0], p[1], { v: p[2], solid: true })); });
   STONES.forEach(function (s, i) { ents.push(ent('dunestone', s[0], s[1], { solid: true, si: i })); });
   DECOR_SOLID.forEach(function (c) { ents.push(ent('duneghost', c[0], c[1], { solid: true })); });
+  BX.slice(0, 4).forEach(function (x) { ents.push(ent('dunemoon', x + 4, BY + 6), ent('dunemoon', x + 11, BY + 6)); });
   ents.push(
     ent('dunechapel', 58, 3), ent('dunebell', BELL[0], BELL[1], { solid: true }),
     ent('savannaprop', 63, 4, { v: 'deadtree' }), ent('savannaprop', 89, 12, { v: 'brokensign' }), ent('savannaprop', 92, 18, { v: 'deadtree' }),
@@ -828,6 +848,7 @@
   NEU.remakes.dunes = {
     title: 'the sand carries you',
     start: function () {
+      st.told = false; st.from = null;
       if (NEU.save) { NEU.save.flag('s0_seen', 0); NEU.save.flag('s0_bar', 0); NEU.save.flag('s0_bell', 0); }
       E.enter(ID, 'west');
     },

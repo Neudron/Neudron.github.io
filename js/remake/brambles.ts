@@ -21,9 +21,25 @@
      * thorn  % old thorn (2 lights)   & old gate (3 lights)   + black hedge (its heart)   H heart
      a b c lantern homes   N someone   S stump (drinks light)   G grave   O moon well */
   var C1 = [
-    '#######,##########', '#####..,..########', '###....,....######', '##.....,.....#####', '##...N.a......####', '##.....,......####',
-    '##*****,*******###', '#*****##,*****##*#', '#****####,,******#', '#*****##**,,,,,,,,', '#*********,****##*', '#**##*****,*****##',
-    '#**##***,,,******#', '##*****,,***##***#', '##****,,****##**##', '###**,,********###', '####*,*****#######', '#####,,***########', '######,###########'];
+    '#######,##########',
+    '#####..,..########',
+    '###....,....######',
+    '##.....,....#***##',
+    '##...N.a....r****b',
+    '##.....,....#***##',
+    '##*****,****#***##',
+    '#*****##,***#****#',
+    '#****####,,*#****#',
+    '#*****##**,,#*,,,,',
+    '#*********,*#**##*',
+    '#**##*****,*#*****',
+    '#**##***,,,*#**###',
+    '##*****,,***##***#',
+    '##****,,****##**##',
+    '###**,,*****#**###',
+    '####*,*****#######',
+    '#####,,***########',
+    '######,###########'];
   var C2 = [
     '##################', '##################', '##################', '##N..#############', '##...****H########', '##wwrwwwwwwwwwww##',
     '#......**....+...#', '#..**........+...#', '#..***..##...+..##', ',,,,,,,,,,,,,+,,,,', '#...**..##...+..##', '#..****......+...#',
@@ -41,9 +57,25 @@
     '#####..%%***c*.#,#', '#####.wwwwwwwwrw,#', '#####,,,,,,,,,,,,#', ',,,&&,,......N...#', '###&&.........*..#', '#####..**....**..#',
     '####...**..*.*.*##', '####......***b**##', '#####.....*****###', '######....#***####', '##################', '##################', '##################'];
   var C6 = [
-    '######,###########', '#####.,.##########', '####..,..#########', '###...,...########', '##....,.....######', '##....,......#####',
-    '#..**.,..**...####', '#..**.,..**....###', '#.....,,OO.......#', '#.....,,OO,,,,,,,,', '#..**.......**...#', '##.**.......**..##',
-    '##..............##', '###....N.......###', '####..........####', '#####........#####', '######......######', '##################', '##################'];
+    '######,###########',
+    '######,###########',
+    '#####.,%c#####H###',
+    '#####.,#######*###',
+    '#####.,#######r###',
+    '#####.,,,,,,,....#',
+    '#############..*.#',
+    '####........#....#',
+    '####....OO..#..*.#',
+    '####..N.OO..&,,,,,',
+    '####........#....#',
+    '####........#.**S#',
+    '#############....#',
+    '##############+###',
+    '##############b###',
+    '##################',
+    '##################',
+    '##################',
+    '##################'];
 
   var AT = [null, [0, 0], [19, 0], [38, 0], [38, 20], [19, 20], [0, 20]];   /* clearing origins */
   var GRID: string[][] = [];
@@ -100,7 +132,7 @@
   function passable(x, y, carrying, count, dead, stage) {
     var c = ch(x, y);
     if (c === '.' || c === ',') return true;
-    if (c === 'r') return !carrying;
+    if (c === 'r') return !carrying || zoneOf(x, y) <= stage;
     if (c === '=') return carrying || stage >= 5;
     if (NEED[c]) return count >= NEED[c] || zoneOf(x, y) <= stage;
     if (c === '+') { var k = hedgeKey(x, y); return !!dead[k] || k < stage; }
@@ -109,7 +141,7 @@
 
   /* ── live state ───────────────────────────────────────────────────── */
   var S_: any = null;
-  function fresh(stage) { return { k: 1, stage: stage || 0, lamps: [{ x: HOMES[1][0][0], y: HOMES[1][0][1], held: false }], dead: {}, secret: false, well: 0, seen: {}, boot: true }; }
+  function fresh(stage) { return { k: 1, stage: stage || 0, lamps: HOMES[1].slice(0, stage ? 1 : 9).map(function (h) { return { x: h[0], y: h[1], held: false }; }), dead: {}, secret: false, well: 0, seen: {}, boot: true }; }
   function flag(n, v?) { return NEU.save ? NEU.save.flag(n, v) : null; }
   function held() { for (var i = 0; i < S_.lamps.length; i++) if (S_.lamps[i].held) return S_.lamps[i]; return null; }
   function counts(x, y) {
@@ -163,7 +195,7 @@
     for (var y = -ry; y <= ry; y++) { var w = Math.round(rx * Math.sqrt(Math.max(0, 1 - y * y / ((ry + 0.5) * (ry + 0.5))))); R(cx - w, cy + y, w * 2 + 1, 1, c); }
   }
   var SKIN: any = {
-    '*': { dark: '#0b0710', back: '#241a2c', mid: '#3d2c48', lit: '#7a6692', tip: '#a89cbc', knot: '#a02030', n: 6, h: 17, w: 2 },
+    '*': { dark: '#0b0710', back: '#34263e', mid: '#554064', lit: '#9c86b4', tip: '#cfc2e4', knot: '#a02030', n: 6, h: 17, w: 2 },
     '%': { dark: '#0d0a11', back: '#37323f', mid: '#4a4456', lit: '#7e768c', tip: '#b0a89c', knot: '#8a63d8', n: 7, h: 25, w: 3 },
     '&': { dark: '#0d0a11', back: '#433d49', mid: '#564e60', lit: '#928a9e', tip: '#d8ccb4', knot: '#b892ff', n: 8, h: 28, w: 3 },
     '+': { dark: '#0a0305', back: '#250b11', mid: '#45141c', lit: '#7c2c36', tip: '#b8969e', knot: '#d8303c', n: 8, h: 22, w: 3 }
@@ -346,6 +378,7 @@
     var wx = AT[6][0] + 8, wy = AT[6][1] + 9;
     list.push({ t: 'bwell', x: wx, y: wy }, { t: 'bprop', v: 'well', x: wx + 0.5, y: wy });
     list.push({ t: 'bwell', x: wx + 1, y: wy });
+    for (i = 1; i <= 6; i++) list.push({ t: 'bmoon', x: AT[i][0] + 8, y: AT[i][1] + 9 });
     for (i = 0; i < H; i++) list.push({ t: 'brow', x: 0, y: i, roomSpan: true, row: THORNS.filter(function (t) { return t.y === i; }) });
     live.lamps = [];
     for (i = 0; i < 3; i++) { var lamp = { t: 'blamp', x: 0, y: 0, i: i, dead: true }; list.push(lamp); live.lamps.push(lamp); }
@@ -394,7 +427,7 @@
     for (i = 0; i < live.solids.length; i++) {
       e = live.solids[i];
       if (e.c === '=') e.solid = !h && S_.stage < 5;
-      else if (e.c === 'r') e.solid = !!h;
+      else if (e.c === 'r') e.solid = !!h && zoneOf(e.x, e.y) > S_.stage;
       else if (NEED[e.c] || e.c === '+') e.solid = true;
     }
     for (i = 0; i < THORNS.length; i++) { t = THORNS[i]; t.ent = t.ent && t.ent.list === live.ents ? t.ent : null; }
@@ -402,9 +435,25 @@
     /* a crawl or a threshold that just refused you says why, once per bump */
     var f = p.face === 'left' ? [-1, 0] : p.face === 'right' ? [1, 0] : p.face === 'up' ? [0, -1] : [0, 1];
     var ahead = ch(Math.floor((p.x + f[0] * 9) / T), Math.floor((p.y - 4 + f[1] * 9) / T));
-    var why = ahead === 'r' && h ? 'the lantern will not fit.' : ahead === '=' && !h && S_.stage < 5 ? 'not without the light.' : '';
+    var why = ahead === 'r' && h && z > S_.stage ? 'the lantern will not fit.' : ahead === '=' && !h && S_.stage < 5 ? 'not without the light.' : '';
     if (why && why !== live.why) { note(why); if (NEU.sfx && NEU.sfx.locked) NEU.sfx.locked(); }
     live.why = why;
+    if (z !== live.sinceK) { live.sinceK = z; live.since = now; }
+    stuck(z && z > S_.stage && !S_.well && now - live.since > 20000 ? keyName('r') + ' returns this clearing\'s lanterns' : '');
+  }
+  /* its own line, so refusals do not wipe it; it empties itself when the room stops ticking */
+  var rl: any = null, rlT: any = 0;
+  function stuck(text) {
+    if (!rl) {
+      if (!text) return;
+      rl = document.createElement('div');
+      rl.id = 'brambleR';
+      rl.style.cssText = 'position:fixed;right:16px;bottom:40px;z-index:99990;pointer-events:none;font:16px "Pixelify Sans",monospace;font-variant-ligatures:none;color:#EDE7DE;background:#08080B;border:1px solid #2a2a35;padding:3px 8px';
+      document.body.appendChild(rl);
+    }
+    rl.textContent = text; rl.hidden = !text;
+    clearTimeout(rlT);
+    rlT = setTimeout(function () { rl.hidden = true; }, 300);
   }
 
   /* the small line at the bottom: keys, and refusals */
@@ -471,6 +520,8 @@
     }
   });
   kind('bsolid', { hidden: true });
+  /* a high moon over each clearing, so the canes read against the ground */
+  kind('bmoon', { reach: function () { return 170; }, light: function () { return { r: 118, col: '#AEB8F0', glow: 0.03, a: 0.26 }; } });
   kind('brow', {
     drawPixi: function (root, e, d) {
       frame(d, e);
@@ -482,7 +533,7 @@
         var jit = still() || !t.near || t.open ? 0 : [0, 1, 0, -1, 0, 0][(Math.floor(now / 110) + t.x * 3 + t.y) % 6];
         put(root, thornTex(t.c, v, stage), t.x * T - 7 + jit + (v - 1), (t.y + 1) * T - 38 + (v % 2) * 2, 1 - t.s * 0.45);
         /* old wood shows how many flames it has, and how many it wants */
-        if ((t.c === '%' || t.c === '&') && !t.open && t.x % 2 === 1) {
+        if ((t.c === '%' || t.c === '&') && !t.open && (t.x % 2 === 1 || t.k === 6)) {
           var need = NEED[t.c], j;
           for (j = 0; j < need; j++) put(root, pipTex(j < t.n), t.x * T + 8 - need * 4 + j * 8, t.y * T - 20 + (still() ? 0 : Math.sin(now / 500 + j) > 0 ? 1 : 0));
         }
@@ -753,9 +804,9 @@
       if (!p) return { ok: false, note: 'clearing ' + k + ' has no solution' };
       steps.push(p.length); lens.push(p.reduce(function (n, a) { return n + a.path.length - 1; }, 0));
     }
-    for (k = 2; k <= 5; k++) if (solve(k, { noPlace: true })) return { ok: false, note: 'clearing ' + k + ' can be walked without ever setting a lantern down' };
-    if (solve(5, { homes: 1 })) return { ok: false, note: 'the old gate opens with two lanterns' };
-    return { ok: true, note: 'clearings 1-6 solvable from their R state; actions ' + steps.join('/') + ', steps ' + lens.join('/') + '; 2-5 need a set-down, gate needs all three' };
+    for (k = 1; k <= 6; k++) if (solve(k, { noPlace: true })) return { ok: false, note: 'clearing ' + k + ' can be walked without ever setting a lantern down' };
+    if (solve(5, { homes: 1 }) || solve(6, { homes: 1 }) || solve(1, { homes: 1 })) return { ok: false, note: 'an old gate opens with two lanterns, or clearing 1 with one' };
+    return { ok: true, note: 'clearings 1-6 solvable from their R state; actions ' + steps.join('/') + ', steps ' + lens.join('/') + '; every clearing needs a set-down, both old gates need all three' };
   }
 
   function start() {

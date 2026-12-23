@@ -5,6 +5,7 @@
      - 'block' kind gets a look hook (e.rod draws an iron rod). Wrapped here.
      - the storm light rig (engineLook.LIT.storm) is retuned from the floor's draw; it moves into look-mountain.
      - h2_machine becomes the same room as h1_storm, entered at the top (registered twice here; an alias in the engine).
+     - a prompt height per kind (engineLook.drawPromptPixi is wrapped here to lift the Z chip off the props).
      - rooms need a per-frame step hook; the strike and the walk run on their own requestAnimationFrame here.
    One room, four terraces, bottom to top: courtyard (teach), gallery (bend), pool hall (pool + greedy lamp), top hall (machines).
    The bolt rule is bolt() below; proof() searches every terrace with it. */
@@ -37,11 +38,11 @@
       '#########..#########',
       '#########..#########',
       '#..................#',
-      '#..S........C......#',
-      '#.......r..........#',
-      '#..........B.......#',
+      '#..S..r.....C......#',
+      '#..................#',
+      '#.M........B.......#',
       ',..................#',
-      '#....M.............#',
+      '#..................#',
       '#..................#',
       '####################'] },
     { id: 'b', top: 20, rows: [
@@ -553,6 +554,18 @@
       /* the threads: where it would jump, right now */
       if (here < 0) return;
       var p = predict(here);
+      /* first circuit only: each live iron shows how far it reaches, so "one short of the coil" is visible */
+      if (here === 0 && !powered(0) && !ST.strike) [BOARDS[0].L.S].concat(p.rods).forEach(function (i) {
+        if (!p.res.lit[i]) return;
+        var a = node(0, i, p.rods);
+        DIRS.forEach(function (v) {
+          for (var k = 16; k <= REACH * 16; k += 4) {
+            var X = a.x + v[0] * k, Y = a.fy + v[1] * k, c = cell(X / 16 | 0, (Y + 2) / 16 | 0);
+            if ('#PSBCLM'.indexOf(c) >= 0) break;
+            P(X, Y, 2, 2, '#8D6CCF');
+          }
+        });
+      });
       p.res.hops.forEach(function (h) {
         var a = node(here, h[0], p.rods), b = node(here, h[1], p.rods);
         var len = Math.abs(b.x - a.x) + Math.abs(b.fy - a.fy), k;
@@ -568,13 +581,22 @@
     drawPixi: function (root, e, d) { KK.all.stormfloor.draw(NEU.engineLook.pixiContext(root, { prefix: 'engine/room/' }), e, d); }
   });
 
+  function wade(P, x, y, t) {
+    var w = (t / 260 | 0) % 3;
+    P(x - 7, y - 2, 14, 4, '#0B1024'); P(x - 5, y + 2, 10, 2, '#0B1024');
+    P(x - 7, y - 3, 14, 1, '#8FB0F0'); P(x - 11 - w, y - 1, 3, 1, '#5C78C0'); P(x + 8 + w, y - 1, 3, 1, '#5C78C0');
+    P(x - 5, y, 6, 1, '#2E4478'); P(x + 1, y + 2, 4, 1, '#2E4478');
+  }
+
   /* what is in the air: sparks on live iron, the bolt itself, the jolt and the falling bag */
   KK.kind('stormsky', {
     interactive: function () { return false; },
     width: function () { return 0; },
     draw: function (g, e, d) {
       var S = d.S, ox = d.sx - (e.x + 0.5) * 16 * S, oy = d.sy - (e.y + 1) * 16 * S, P = pix(g, S, ox, oy), s = ST.strike, i;
-      var jt = now() - ST.jolt;
+      var jt = now() - ST.jolt, me = api().playerAt(), c0 = cellOf();
+      /* drawn over the hero: the water hides their shins and rings them */
+      if (cell(c0[0], c0[1]) === 'w') wade(P, me.x, me.y - 1, still(d));
       if (jt < 2600) {
         var p = api().playerAt();
         for (i = 0; i < 7; i++) { var hx = p.x - 7 + i * 2.3, len = 4 + (hash(i, calm() ? 0 : now() / 80 | 0, 90) * 4 | 0); zig(P, hx, p.y - 25, hx + (i - 3) * 1.2, p.y - 25 - len, i + (now() / 90 | 0), 3, 1, i & 1 ? ARC : ARC2); }
@@ -617,6 +639,7 @@
       var S = d.S, ox = e.drawX == null ? 0 : Math.round((e.drawX - e.x) * 16 * S), oy = e.drawY == null ? 0 : Math.round((e.drawY - e.y) * 16 * S);
       var x = d.sx + ox, y = d.sy + oy - S, s = things().rod, n = boardAt(e.y);
       put(g, s, x, y, S);
+      if (cell(e.x, e.y) === 'w') wade(pix(g, S, x, y), 0, -1, still(d));
       if (n >= 0 && (predict(n).res.lit[(e.y - BOARDS[n].top) * W + e.x] || (ST.strike && ST.strike.n === n))) {
         var on = predict(n).res.lit[(e.y - BOARDS[n].top) * W + e.x], f = calm() ? 0 : (d.now / 140 + e.x * 3 | 0) % 4;
         if (on) { var P = pix(g, S, x, y); P(-1, -38 - (f & 1), 2, 2, '#D8C4FF'); P([-5, 3, -4, 4][f], -36 - f, 1, 2, VIOLET); }
@@ -625,6 +648,14 @@
     BK.draw = function (g, e, d) { if (e.rod) rodDraw(g, e, d); else bDraw(g, e, d); };
     BK.drawPixi = function (root, e, d) { if (e.rod) rodDraw(NEU.engineLook.pixiContext(root, { prefix: 'engine/room/' }), e, d); else bPixi(root, e, d); };
     BK.__storm = true;
+  }
+
+  /* the Z chip rides above the bell, rod or coil instead of across it */
+  var LK = NEU.engineLook;
+  if (LK && LK.drawPromptPixi && !LK.__stormPrompt) {
+    LK.__stormPrompt = true;
+    var promptPixi = LK.drawPromptPixi;
+    LK.drawPromptPixi = function (root, x, y, S, clock) { return promptPixi.call(LK, root, x, inRoom() ? y - 30 * S : y, S, clock); };
   }
 
   solidKind('stormstub', {
@@ -648,6 +679,11 @@
       put(g, s.bell, d.sx, d.sy - S, S);
       var swing = ringing < 1100 && !calm() ? Math.round(Math.sin(ringing / 70) * 4 * (1 - ringing / 1100)) : 0;
       put(g, s.clapper, d.sx + swing * S, d.sy - 14 * S, S);
+      /* first circuit: the threads are home, so the bell asks to be rung */
+      if (e.board === 0 && !powered(0) && !ST.strike && goal(BOARDS[0], predict(0).res)) {
+        var Q = pix(g, S, d.sx, d.sy - 24 * S), rr = 12 + (calm() ? 4 : (d.now / 90 | 0) % 10);
+        for (var j = 0; j < 24; j++) Q(Math.cos(j / 24 * 6.283) * rr, Math.sin(j / 24 * 6.283) * rr * 0.7, 2, 2, COPPER[5]);
+      }
       if (ringing < 500) { var P = pix(g, S, d.sx, d.sy - 24 * S), r = 8 + ringing / 24; for (var i = 0; i < 20; i++) P(Math.cos(i / 20 * 6.283) * r, Math.sin(i / 20 * 6.283) * r * 0.6, 1, 1, COPPER[5]); }
     },
     light: function () { return { r: 30, col: '#FFC070', glow: 0.14 }; }

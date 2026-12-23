@@ -263,9 +263,10 @@
     }
   }
 
+  var SLAM = 0.6, SLAM_R = 46;
   /* ── the Paladin: only their fire hurts him, and only while he is off guard ── */
   function palStart() {
-    S.pal = { x: wx7(31), y: wy7(21), hp: 4, t: -1.1, face: -1, stun: 0, cd: 2.4, brace: 0, wind: 0, hx: 0, hy: 0, ham: null, flash: 0, walk: 0, guard: 0, dead: false, fade: 1 };
+    S.pal = { x: wx7(31), y: wy7(21), hp: 4, t: -1.1, face: -1, stun: 0, cd: 2.4, brace: 0, wind: 0, hx: 0, hy: 0, ham: null, flash: 0, walk: 0, guard: 0, dead: false, fade: 1, near: 0, slam: 0 };
     J('large', wx7(31), wy7(19), BONE, 16); sfx('stinger');
   }
   function threatened(p) {
@@ -277,7 +278,7 @@
   function palShot(x, y, dir) {
     var p = S.pal;
     if (p.guard > 0) { sfx('locked'); J('small', x, y, '#FFE8A0', 14); S.word = { x: p.x, y: p.y - 56, s: 'blocked', t: 0.8 }; return; }
-    p.hp--; p.flash = 0.2; p.stun = 0.7; p.wind = 0; p.x += dir * 6; J(p.hp <= 0 ? 'huge' : 'large', x, y, BONE, 22); sfx('hit', 1);
+    p.hp--; p.flash = 0.2; p.stun = 0.7; p.wind = 0; p.slam = 0; p.x += dir * 6; J(p.hp <= 0 ? 'huge' : 'large', x, y, BONE, 22); sfx('hit', 1);
     if (p.hp <= 0) {
       p.dead = true; S.shots.length = 0; S.bombs.length = 0; save('dgn_d7_stand', 1); bars('d7', true); sfx('rise');
       if (NEU.save && NEU.save.addCoins && !P.replaying()) NEU.save.addCoins(10);
@@ -299,7 +300,19 @@
       if (a.t > 1.1) p.ham = null;
     }
     if (p.t < 0) return;
-    if (p.stun > 0 || th) { if (th) p.face = th.bomb ? p.face : (th.x > p.x ? 1 : -1); }
+    /* stay at his side and the hammer comes down there: ring on the floor first, jump it or back off */
+    if (p.slam > 0) {
+      p.slam -= dt;
+      if (p.slam <= 0) {
+        p.slam = 0; J('medium', p.x, p.y - 4, '#FFD070', 18); sfx('hit', 1);
+        if (Math.abs(h.x - p.x) < SLAM_R && h.y > p.y - 14 && h.inv <= 0) hurt(h.x < p.x ? -1 : 1);
+      }
+    } else if (p.stun <= 0 && !p.ham && !(p.wind > 0)) {
+      p.near = Math.abs(dx) < SLAM_R && Math.abs(h.y - p.y) < 40 ? p.near + dt : 0;
+      if (p.near > 1.4) { p.near = 0; p.slam = SLAM; sfx('tick'); }
+    }
+    if (p.slam > 0) p.face = dx < 0 ? -1 : 1;
+    else if (p.stun > 0 || th) { if (th) p.face = th.bomb ? p.face : (th.x > p.x ? 1 : -1); }
     else if (p.wind > 0) { p.wind -= dt; if (p.wind <= 0) { p.ham = { t: 0, x: p.x, y: p.y - 26, tx: p.hx, ty: p.hy }; p.cd = p.hp <= 2 ? 2.4 : 3.4; sfx('whoosh'); } }
     else {
       p.face = dx < 0 ? -1 : 1;
@@ -316,7 +329,7 @@
     if (p && !p.dead && Math.abs(x - p.x) < 30 && h.y > p.y - 48 && h.y - 22 < p.y) {
       /* one stagger, then he plants his feet: mashing the axe does nothing, timing it to the lock does */
       if (p.brace <= 0) {
-        p.stun = 0.85; p.brace = 2.2; p.guard = 0; p.wind = 0; p.flash = 0.12; p.x = Math.max(wx7(24) + 14, Math.min(wx7(36) - 14, p.x + h.face * 12));
+        p.stun = 0.85; p.brace = 2.2; p.guard = 0; p.wind = 0; p.slam = 0; p.flash = 0.12; p.x = Math.max(wx7(24) + 14, Math.min(wx7(36) - 14, p.x + h.face * 12));
         S.word = { x: p.x, y: p.y - 56, s: 'staggered', t: 0.7 }; sfx('snap');
       } else { S.word = { x: p.x, y: p.y - 56, s: 'braced', t: 0.6 }; sfx('locked'); }
       hits++;
@@ -503,7 +516,7 @@
     }
     p = S.pal;
     if (p && p.fade > 0) {
-      var idx = p.stun > 0 ? 1 : p.wind > 0 || p.guard ? 0 : 2 + (((p.walk / 8) | 0) % 12);
+      var idx = p.stun > 0 ? 1 : p.wind > 0 || p.slam > 0 || p.guard ? 0 : 2 + (((p.walk / 8) | 0) % 12);
       c.globalAlpha = p.dead ? p.fade : p.t < 0 ? Math.min(1, 1 + p.t) : 1;
       c.fillStyle = 'rgba(0,0,0,0.45)'; c.fillRect(p.x - cx - 14, p.y - cy - 2, 28, 3);
       Lk.cut(c, 'dgPaladin', 0, idx * 48, 66, 48, p.x - cx - 33 + (p.stun > 0 && !P.reduced() ? ((clock * 30) | 0) % 2 * 2 - 1 : 0), p.y - cy - 46, p.face > 0);
@@ -587,6 +600,13 @@
     }
     p = S.pal;
     if (p && !p.dead) {
+      if (p.slam > 0) {   /* the floor he is about to hit: a ring, a filling bar and the hammer overhead */
+        k = 1 - p.slam / SLAM;
+        dashed(c, p.x, p.y - 3, SLAM_R, 1); dashed(c, p.x, p.y - 2, SLAM_R - 2, 1);
+        c.fillStyle = 'rgba(255,122,46,0.3)'; c.fillRect(p.x - SLAM_R, p.y - 4, SLAM_R * 2, 4);
+        c.fillStyle = 'rgba(255,122,46,0.55)'; c.fillRect(p.x - SLAM_R * k, p.y - 4, SLAM_R * 2 * k, 4);
+        c.fillStyle = '#FFE8A0'; c.fillRect(p.x - 2, p.y - 78, 4, 12); c.fillRect(p.x - 2, p.y - 63, 4, 4);
+      }
       if (p.wind > 0) { d = Math.sqrt((p.hx - p.x) * (p.hx - p.x) + (p.hy - p.y + 26) * (p.hy - p.y + 26)) || 1; for (n = 18; n < d; n += 9) { c.fillStyle = 'rgba(255,224,128,0.75)'; c.fillRect((p.x + (p.hx - p.x) * n / d) | 0, (p.y - 26 + (p.hy - p.y + 26) * n / d) | 0, 3, 3); } dashed(c, p.hx, p.hy, 14, 1); }
       for (n = 0; n < 4; n++) { c.fillStyle = INK; c.fillRect(p.x - 23 + n * 12, p.y - 56, 10, 6); c.fillStyle = n < p.hp ? BONE : '#3A3444'; c.fillRect(p.x - 22 + n * 12, p.y - 55, 8, 4); }
       if (p.brace > 0 && p.stun <= 0) { c.fillStyle = '#8E86A0'; c.fillRect(p.x - 23, p.y - 61, 46 * p.brace / 2.2, 2); }
@@ -753,12 +773,25 @@
     walk(OX7, 24.2, 'to the last stand');
     walk(OX7, 26, 'enter');
     until('', function () { return !!S.pal; }, 60, 'paladin');
+    if (SLAM * 60 < 24) fails.push('slam telegraph');
+    var close = function () { var p = S.pal; return !p || p.slam > 0 ? '' : p.x - h().x > 34 ? 'right' : p.x - h().x < 22 ? 'left' : ''; };
+    var hp0;
+    S.guns.forEach(function (q) { q.st = 'wait'; q.t = 9; });   /* quiet the cages while the slam is measured */
+    until(close, function () { return !!S.pal && S.pal.slam > 0; }, 240, 'he winds the slam');
+    hp0 = h().hp; until('', function () { return !!S.pal && !(S.pal.slam > 0); }, 60, 'slam lands');
+    if (h().hp >= hp0) fails.push('standing close is free');
+    h().hp = hp0; step('', 90);
+    until(close, function () { return !!S.pal && S.pal.slam > 0 && S.pal.slam < 0.22; }, 300, 'second slam');
+    hp0 = h().hp; step('jump', 18); step('', 30);
+    if (h().hp < hp0) fails.push('the slam cannot be jumped');
     var G = function () { return S.guns[2]; }, tries = 0;
     /* the bot: stay just left of him (he is between you and the east cage), axe him as the line locks */
     until(function () {
       var p = S.pal, g = G(), b = S.bombs[0];
       if (!p) return 'right';   /* died: back through the door */
       var gap = p.x - h().x;
+      if (p.slam > 0 && p.slam < 0.22 && h().onGround) return 'jump';
+      if (p.slam > 0 && !h().onGround) return 'jump';
       if (p.ham && Math.abs(p.ham.x - h().x) < 56 && h().onGround) return 'jump';
       if (b && Math.abs(h().x - b.x) < 44) return h().x < b.x && b.x - wx7(24) > 80 ? 'left' : 'right';
       if (gap < 0) return h().onGround ? 'left jump' : 'left';
@@ -773,7 +806,7 @@
     note.push('firing line ' + ((frames - f0) / 60).toFixed(1) + ' s');
     ['dgn_rm_lib', 'dgn_d7_stand', 'dgn_heart_4', 'dgn_cache_37,111'].forEach(function (k) { NEU.save.flag(k, 0); });
     go('d5');
-    return { ok: !fails.length, note: note.join(', ') + '; lowest hp ' + minHp + ', deaths ' + deaths + '; telegraph ' + Math.round(LOCK * 60) + ' frames' + (fails.length ? '; FAILED: ' + fails.join(' | ') : '') };
+    return { ok: !fails.length, note: note.join(', ') + '; slam ' + Math.round(SLAM * 60) + ' frames; lowest hp ' + minHp + ', deaths ' + deaths + '; telegraph ' + Math.round(LOCK * 60) + ' frames' + (fails.length ? '; FAILED: ' + fails.join(' | ') : '') };
   }
 
   NEU.remakes.dungeon = {
@@ -787,7 +820,7 @@
     state: function () {
       var h = P.hero(), z = zoneName(), Z = z === 'd7' ? Z7 : Z5;
       return { zone: z, x: +(h.x / T - Z.x).toFixed(1), y: +(h.y / T - Z.y).toFixed(1), hp: h.hp, lever: got('dgn_rm_lib'), heart: S && S.heart, cache: S && S.cache,
-        pal: S && S.pal && { hp: S.pal.hp, x: +(S.pal.x / T - OX7).toFixed(1) }, guns: S && S.guns.map(function (q) { return q.st; }) };
+        pal: S && S.pal && { hp: S.pal.hp, x: +(S.pal.x / T - OX7).toFixed(1), slam: +S.pal.slam.toFixed(2) }, guns: S && S.guns.map(function (q) { return q.st; }) };
     }
   };
 })();
