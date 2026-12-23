@@ -640,26 +640,22 @@
     c.fillText(text, Math.round(x), y);
   }
   function hud(c, cx, cy) {
-    var h = P.hero(), a = bakeArt(), i, lines, al, L = P.level0(), y, p;
+    var h = P.hero(), a = bakeArt(), i, lines, al, L = P.level0(), p;
     for (i = 0; i < L.hp; i++) { c.globalAlpha = i < h.hp ? 1 : 0.22; c.drawImage(a.heart, 12 + i * 15, 12); }
     c.globalAlpha = 1;
     for (i = 0; i < 4; i++) { fr(c, 618, 44 - i * 10, 10, 7, INK); fr(c, 619, 45 - i * 10, 8, 5, i < G.s || G.dark ? VIO : i === G.s ? BONE : ST[3]); }
     lines = G.cap === -1 ? ['* you walk past its face.', '* it lets you.'] : G.cap === -2 ? ['* click.'] : CAPTION[G.cap];
     al = G.capT < 4 ? 1 : Math.max(0, 1 - (G.capT - 4) * 2);
-    if (lines && al > 0) {
+    /* one line on the bottom edge: the pixel pass leaves that strip alone, anywhere else it chews 16px letters */
+    var V = P.view(), mx = Math.round(V.w / 2), by = V.h - 9, said = lines && al > 0 ? lines.join(' ').replace(/ \* /g, ' ') : '';
+    if (said) {
       c.globalAlpha = al;
-      var n = Math.floor(G.capT * 34);
-      y = h.y - cy < 120 ? 300 : 26;
-      for (i = 0; i < lines.length; i++) {
-        var s = lines[i].slice(0, Math.max(0, n)); n -= lines[i].length;
-        if (!s) break;
-        fr(c, 320 - lines[i].length * 4 - 8, y - 10 + i * 20, lines[i].length * 8 + 16, 20, INK);
-        c.fillStyle = BONE; c.font = '16' + FONT; c.textAlign = 'left'; c.textBaseline = 'middle';
-        c.fillText(s, 320 - lines[i].length * 4, y + i * 20);
-      }
+      c.font = '16' + FONT; c.textAlign = 'left'; c.textBaseline = 'middle';
+      var full = Math.ceil(c.measureText(said).width);
+      fr(c, mx - (full >> 1) - 8, by - 9, full + 16, 18, INK);
+      c.fillStyle = BONE; c.fillText(said.slice(0, Math.floor(G.capT * 34)), mx - (full >> 1), by);
       c.globalAlpha = 1;
-    }
-    if (G.s === 0 && G.hintT < 9) prompt(c, 320, 58, label('a') + '/' + label('d') + ' move   space jump   ' + label('shift') + ' climb');
+    } else if (G.s === 0 && G.hintT < 12) prompt(c, mx, by, label('a') + '/' + label('d') + ' move   space jump   ' + label('shift') + ' climb');
     if (h.dead > 0) return;
     /* a key over the thing in reach */
     var z = label('z');
