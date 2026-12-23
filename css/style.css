@@ -438,7 +438,6 @@ html { scrollbar-color: #3A3548 #14141C; scrollbar-width: thin; }
 }
 body.is-scrolled .glass { transition: none; }   /* tied to the scroll: easing it left a ghost behind */
 #glassCanvas {
-  image-rendering: pixelated;    /* scene.js draws it on the art grid and sizes it */
   display: block;                /* inline canvases sit on a baseline and
                                     leave a few px of descender gap */
   width: 100%; height: 100%;
@@ -515,7 +514,7 @@ main { position: relative; z-index: 2; pointer-events: none; }
 .cue__label {
   font: 400 16px/1 var(--font);
   letter-spacing: 2px;
-  color: var(--text); text-shadow: var(--type-edge);
+  color: var(--dim); text-shadow: var(--type-edge);
   transition: color .3s;
 }
 .cue:hover .cue__label { color: var(--text); }
@@ -581,9 +580,6 @@ body.is-scrolled .cue { opacity: 0; pointer-events: none; }
 .works__t    { font: 700 16px/1.5 var(--font-display); }
 .works__d    { display: block; color: var(--dim); font-size: 16px; margin-top: 4px; max-width: 52ch; }
 .works__meta { font: 400 16px/1.5 var(--font); color: var(--dim); white-space: nowrap; }
-/* the site's own night in small, one art px to one CSS px (main.js runs it) */
-.works__film { grid-column: 2 / -1; justify-self: start; display: block; max-width: 100%; max-height: 256px; object-fit: none; object-position: 72% 100%; image-rendering: pixelated; margin: 0 0 8px; box-shadow: 0 0 0 2px var(--rule); }
-.works a:is(:hover, :focus-visible) .works__film { box-shadow: 0 0 0 2px var(--accent); }
 .works a:hover .works__meta, .works a:focus-visible .works__meta { color: var(--accent); }
 
 .works__empty { color: var(--dim); }
@@ -647,19 +643,29 @@ html.is-lite .glass { display: none; }
   bottom: clamp(14px, 3vh, 34px);
   bottom: round(clamp(14px, 3vh, 34px), 1px);
   z-index: 40;
-  opacity: 0; transform: translateY(12px);
-  transition: opacity .5s ease, transform .5s var(--bounce);
 }
-.sans.is-in { opacity: 1; transform: none; }
+/* He comes up from under the edge of the screen just after the ground does, and ducks back the same way.
+   The button moves, not the box: the star behind his sleeve is placed from the box. */
 .sans__btn {
-  display: block; padding: 0; border: 0; background: none;
+  display: block; position: relative; padding: 0; border: 0; background: none;
   line-height: 0; cursor: pointer;
+  translate: 0 calc(100% + 40px); transition: translate .26s ease-in;
 }
-.sans__btn img {
-  filter: drop-shadow(0 5px 16px rgba(0,0,0,.55)) drop-shadow(0 0 calc(var(--dmg,0)*5px) rgba(194,64,95,var(--dmg,0)));
-  transition: transform .18s var(--bounce);
+/* only once he is hurt: a blur drawn for the first time costs a 150 ms frame, right as he walks on */
+.sans[style*="--dmg"] .sans__btn { filter: drop-shadow(0 0 calc(var(--dmg)*5px) rgba(194,64,95,var(--dmg))); }
+.sans.is-in .sans__btn { translate: 0 0; transition: translate .6s .3s var(--bounce); }
+.sans__btn img, .sans__btn::before, .sans__btn::after { transform: translateY(var(--hop, 0)); transition: transform .18s var(--bounce); }
+.sans__btn:hover { --hop: -4px; }
+/* idle: the picture keeps the legs (its last 7 rows of 30); from the waist up he is drawn again, so he
+   can breathe by one whole row, and over that once more with his eyes shut, for the blink */
+.sans__btn img { clip-path: inset(76.667% 0 0); }
+.sans__btn::before, .sans__btn::after {
+  content: ""; position: absolute; inset: 0; clip-path: inset(0 0 23.333%); image-rendering: pixelated;
+  background: url(../img/act123/sans-idle.png) 0 0 / 100% 100% no-repeat; animation: sansBreathe 2.6s steps(1) infinite;
 }
-.sans__btn:hover img { transform: translateY(-4px); }
+.sans__btn::after { background-image: url(../img/act123/sans-sleep.png); visibility: hidden; animation: sansBreathe 2.6s steps(1) infinite, sansBlink 5.2s steps(1) 1.4s infinite; }
+@keyframes sansBreathe { 50% { translate: 0 3.3333%; } }
+@keyframes sansBlink { 93%, 98% { visibility: visible; } 95%, 100% { visibility: hidden; } }
 .sans__btn:focus-visible { outline: 2px solid var(--edge); outline-offset: 5px; }
 /* the totem, popping over his head — same keyframes as the cat, just
    scaled by --pk. small, as asked. */

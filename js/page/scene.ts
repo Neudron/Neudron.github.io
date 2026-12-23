@@ -71,6 +71,7 @@ function init() {
     return;
   }
 
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.0;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -103,31 +104,15 @@ function init() {
      environmentIntensity dims the studio down to something funereal. */
   const pmrem = new THREE.PMREMGenerator(renderer);
   const room  = new RoomEnvironment();
-  const dayEnv = pmrem.fromScene(room, 0.04).texture;
+  scene.environment = pmrem.fromScene(room, 0.04).texture;
+  scene.environmentIntensity = 0.35;
   room.dispose();
-  /* At night the glass mirrors the page's own night, not a photo studio: dark overhead, the last
-     light along the horizon, and the moon where it hangs. */
-  const night = new THREE.Scene();
-  const dome = new THREE.SphereGeometry(10, 32, 48), at = dome.attributes.position, col = new Float32Array(at.count * 3), c = new THREE.Color();
-  const BAND = [[-1, 0x050409], [-0.2, 0x0a0810], [-0.06, 0x6b2f50], [0.0, 0xe08a86], [0.07, 0x934a5c], [0.2, 0x2c1736], [0.45, 0x171030], [0.7, 0x35295c], [1, 0x6a5a94]];
-  for (let i = 0; i < at.count; i++) {
-    const v = at.getY(i) / 10; let k = 0;
-    while (k < BAND.length - 2 && v > BAND[k + 1][0]) k++;
-    c.setHex(BAND[k][1]).lerp(new THREE.Color(BAND[k + 1][1]), Math.min(1, Math.max(0, (v - BAND[k][0]) / (BAND[k + 1][0] - BAND[k][0])))).toArray(col, i * 3);
-  }
-  dome.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  night.add(new THREE.Mesh(dome, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
-  const disc = new THREE.Mesh(new THREE.CircleGeometry(1.2, 32), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffd9bd).multiplyScalar(2.4) }));
-  disc.position.set(7, -0.4, -3.5); disc.lookAt(0, 0, 0); night.add(disc);
-  const nightEnv = pmrem.fromScene(night, 0).texture;
   pmrem.dispose();   // the generator's scratch targets are dead weight now
-  scene.environment = nightEnv;
-  scene.environmentIntensity = 1;
 
   /* cold rim light (pristine §2): the env alone left the black shell
      dissolving into the near-black hero; one dim blue key from back-left
      gives the silhouette an edge. Lighting claim unverified on real GPU. */
-  const rim = new THREE.DirectionalLight(0xb9a4ff, 1.4);
+  const rim = new THREE.DirectionalLight(0x9fc4ff, 1.4);
   rim.position.set(-4, 2.5, -3);
   scene.add(rim);
 
@@ -180,6 +165,8 @@ function init() {
     const dist = camera.position.z - BACKDROP_Z;
     const height = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * dist;
     backdrop.scale.set(height * camera.aspect, height, 1);
+    /* the art grid overhangs the viewport by a few px on the right and below */
+    backdropTex.repeat.set(STARS.fit.u, STARS.fit.v); backdropTex.offset.set(0, 1 - STARS.fit.v);
     backdropTex.dispose(); starVersion = -1;   /* its size changed: the old upload cannot be reused */
   }
 
@@ -192,7 +179,7 @@ function init() {
   const ex = ec.getContext('2d');
 
   function paintEtch() {
-    ex.fillStyle = '#000000';
+    ex.fillStyle = '#0d0d0d';
     ex.fillRect(0, 0, 1024, 1024);
     ex.fillStyle = '#ffffff';
     ex.font = '700 160px "Determination Sans", "Determination Mono", "Pixelify Sans", monospace';
@@ -223,8 +210,7 @@ function init() {
     roughness: 0.42,        // multiplied down by the etch map
     roughnessMap: etchTex,
     dispersion: 0.6,        // realistic range is [0,1]
-    color: new THREE.Color(0.5, 0.45, 0.62),
-    emissive: 0xf2ede4, emissiveMap: etchTex, emissiveIntensity: 0.6,   // the etched name catches the light: it is the page's title
+    color: new THREE.Color(0.06, 0.06, 0.075),
     metalness: 0,
     clearcoat: 1,
     clearcoatRoughness: 0.08,
@@ -347,9 +333,7 @@ function init() {
 
   /* ── lights toggle ────────────────────────────────────────────── */
   NEU.setLights = function (on) {
-    scene.environment = on ? dayEnv : nightEnv;
-    scene.environmentIntensity = on ? 1.15 : 1;
-    glass.color.setRGB(...(on ? [0.06, 0.06, 0.075] : [0.5, 0.45, 0.62]) as [number, number, number]);   // smoked by day, clear at night
+    scene.environmentIntensity = on ? 1.15 : 0.35;
     renderer.toneMappingExposure = on ? 1.15 : 1.0;
     glass.color.setRGB(on ? 0.16 : 0.06, on ? 0.16 : 0.06, on ? 0.19 : 0.075);
     markMat.color.setHex(on ? 0x1a1a24 : 0x0a0a10);
@@ -486,11 +470,10 @@ function init() {
 
   function resize() {
     const w2 = innerWidth, h2 = innerHeight;
-    /* Drawn on the night's own art grid, one px to one px, so the glass is made of the same squares as the sky. */
-    const grid = STARS && STARS.canvas.width > 1 ? STARS.canvas : { width: Math.ceil(w2 / 3), height: Math.ceil(h2 / 3) }, fit = STARS ? STARS.fit : { u: 1, v: 1 };
-    renderer.setSize(grid.width, grid.height, false);
-    canvas.style.width = w2 / fit.u + 'px'; canvas.style.height = h2 / fit.v + 'px';
-    camera.aspect = grid.width / grid.height;
+    /* zoom/monitor move fires resize with a new DPR: refresh ratio or backing stays at old resolution */
+    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
+    renderer.setSize(w2, h2, false);
+    camera.aspect = w2 / h2;
     camera.fov = w2 < 720 ? 44 : 32;
     fitCamera();
     fitBackdrop();

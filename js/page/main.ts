@@ -40,7 +40,6 @@
   /* ── work list ──────────────────────────────────────────────────
      Rendered as real DOM text, not painted into a canvas, so it is
      selectable, searchable and readable by a screen reader.        */
-  var filmStill = function () {};   // redraws the work list's little picture at rest
   (function renderWorks() {
     var list  = document.getElementById('works');
     var empty = document.getElementById('worksEmpty');
@@ -84,43 +83,11 @@
       meta.textContent = w.meta || '';
 
       inner.append(n, body, meta);
-      if (w.film) inner.appendChild(film(inner));
       li.appendChild(inner);
       frag.appendChild(li);
     });
 
     list.appendChild(frag);
-
-    /* This site's own picture: its night, dusk to first light, in small. It rests on dusk
-       and runs while the row is pointed at or focused. */
-    function film(row) {
-      var c = document.createElement('canvas'), k = c.getContext('2d'), on = false, from = 0, last = 0;
-      c.className = 'works__film'; c.setAttribute('aria-hidden', 'true');
-      function draw(p, now) {
-        var N = NEU.stars;
-        if (!k || !N || !N.film) return;
-        if (c.width !== N.canvas.width || c.height !== N.canvas.height) { c.width = N.canvas.width; c.height = N.canvas.height; }
-        N.film(k, p, now);
-      }
-      function step(now) {
-        if (!on) return;
-        requestAnimationFrame(step);
-        if (now - last < 66) return;
-        last = now;
-        draw(0.5 - 0.5 * Math.cos((now - from) / 9000 * Math.PI), now);
-      }
-      function play(e) {
-        var go = !/leave|blur/.test(e.type) && !reduce;
-        if (go === on) return;
-        on = go; from = performance.now();
-        if (on) requestAnimationFrame(step); else filmStill();
-      }
-      ['pointerenter', 'pointerleave', 'focus', 'blur'].forEach(function (t) { row.addEventListener(t, play); });
-      filmStill = function () { if (!on) draw(0, 0); };
-      NEU.onReady(filmStill);
-      addEventListener('resize', function () { requestAnimationFrame(filmStill); }, { passive: true });
-      return c;
-    }
   })();
 
   /* ── boot ───────────────────────────────────────────────────────
@@ -394,7 +361,6 @@
       var meta = document.querySelector('meta[name="theme-color"]');
       if (meta) meta.setAttribute('content', on ? '#EFEBE4' : '#08080B');
       if (NEU.setLights) NEU.setLights(on);
-      filmStill();
       try { localStorage.setItem('neu_lights', on ? '1' : '0'); } catch (e) {}
     }
 

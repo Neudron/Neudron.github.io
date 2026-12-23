@@ -1438,24 +1438,20 @@
     if (NEU.quest) NEU.quest.mark('sans');
   }
   function hideSans() {
-    /* P0-7: he stays up (fixed bottom-right, reachable from the first
-       viewport); leaving #contact now only arms the sleep swap. */
     onScreen = false;
     shutUp();
-    trySleep();
+    clearTimeout(hideT);
+    sans.classList.remove('is-in');
+    hideT = setTimeout(function () { sans.hidden = true; if (NEU.stars && NEU.stars.layoutSecret) NEU.stars.layoutSecret(); trySleep(); }, 300);
   }
 
-  /* P0-7: reachable from the first viewport — shown at boot, whatever the
-     scroll position. The observer still tracks #contact for the sleep
-     swap (onScreen), it just no longer hides him. */
-  showSans();
+  /* The foot of the page: the last third of a screen before the end. He and
+     the ground he stands on (stars.js reads is-foot) come and go together. */
+  function atFoot(on) { document.body.classList.toggle('is-foot', on); if (on) showSans(); else hideSans(); }
   var contact = document.getElementById('contact');
   if (contact && 'IntersectionObserver' in window) {
-    new IntersectionObserver(function (es) {
-      es.forEach(function (e) { e.isIntersecting ? showSans() : hideSans(); });
-    }, { threshold: 0.35 }).observe(contact);
-  }
-  onScreen = false;   /* until the observer's first callback says otherwise (music.pick keys silence off this) */
+    new IntersectionObserver(function (es) { atFoot(es[es.length - 1].isIntersecting); }, { rootMargin: '0px 0px -67% 0px' }).observe(contact);
+  } else atFoot(true);
 
   /* ── click sans ─────────────────────────────────────────────────*/
   /* stars.js places the hidden sky star by his sleeve and calls this on click. */
