@@ -13,6 +13,7 @@
   function wear() { L.hero = dressed(pick); if (NEU.gfx && NEU.gfx.repaint) NEU.gfx.repaint(); }
 
   S.section('hero', {
+    get: function (key) { var p = key.split('/'); return p[0] === 'look' ? pick : (pal[p[1]] || {})[p[2]] || source(p[1]).PAL[p[2]]; },
     apply: function (map) {
       Object.keys(map).forEach(function (key) {
         var p = key.split('/'), v = map[key];
@@ -50,7 +51,14 @@
     return cv;
   }
 
-  S.tab({ id: 'hero', label: 'hero',
+  S.provide('heroes', function () {
+    return list.map(function (v) {
+      return { id: 'hero:' + v.id, label: 'wear ' + v.name, words: 'hero character skin ' + v.note, on: function () { return pick === v.id; },
+        run: function () { S.commit('hero', [{ key: 'look', from: pick, to: v.id }]); } };
+    });
+  });
+
+  S.tab({ id: 'hero', label: 'hero', sections: ['hero'],
     enter: function () { timer = setInterval(function () { frame++; views.forEach(function (f) { f(); }); }, 180); },
     leave: function () { clearInterval(timer); hot = ''; },
     draw: function (el) {

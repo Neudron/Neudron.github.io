@@ -14,13 +14,17 @@
   var LIMITS: any = { keep: [0.1, 1, 0.05], pace: [0.25, 3, 0.05], size: [0.3, 4, 0.05], tele: [24, 30, 1] };   /* tele: the fight itself holds it to 24..30 frames */
   var HIDE = /^(_|kick$|look$|counter$|origin$)/;
   var SUB = 'display:block;margin:14px 0 4px;color:#B892FF;font-weight:400';
-  var fight = 'scal', openAtk = '', again = '', folds: any = {}, live: any = null, rate = 1, poll: any = 0;
+  var SHORT: any = { scal: 'Calamitas', plat: 'Polterghast dungeon', polt: 'Polterghast soul', exo: 'Exo', draedon: 'Draedon', bullet: 'Soul room' };
+  var SUBS = ['attacks', 'phases', 'stats', 'order', 'timing', 'difficulty'];
+  /* recent: per fight, the attacks forced or seen, newest first */
+  var fight = 'scal', openAtk = '', again = '', recent: any = {}, filter = '', ui: any = null;
 
   /* ── the record: a key is a NEU.tune path ─────────────────────── */
   function copy(v) { return JSON.parse(JSON.stringify(v)); }
   function split(path) { var i = path.lastIndexOf('.'); return [path.slice(0, i), path.slice(i + 1)]; }
   function get(path) { var p = split(path), o = T.get(p[0]); return o ? o[p[1]] : T.get(path); }
   S.section('boss', {
+    get: get,
     apply: function (map) {
       Object.keys(map).forEach(function (k) { var p = split(k), o = T.get(p[0]); if (o && map[k] !== null) o[p[1]] = copy(map[k]); });
       Object.keys(NEU.boss.dev).forEach(function (id) { if (NEU.boss.dev[id].refill) NEU.boss.dev[id].refill(); });
@@ -81,29 +85,13 @@
     el.appendChild(add);
     if (changed(path).length) el.appendChild(S.button('back to shipped', function () { restore(path); }));
   }
-  function fold(el, id, label, fill) {
-    var box = h('details', {}, [h('summary', { text: label, style: 'font-size:20px;color:#B892FF;margin:18px 0 6px;cursor:pointer' })]), full = false;
-    function open() { if (full) return; full = true; fill(box); }
-    box.ontoggle = function () { folds[id] = box.open; if (box.open) open(); };
-    if (folds[id]) { box.open = true; open(); }
-    el.appendChild(box);
-  }
-
-  /* ── the clock: slow motion and single frames, for every fight alike ── */
-  var realNow = performance.now.bind(performance), realRaf = window.requestAnimationFrame.bind(window), t0 = 0, v0 = 0, clocked = false;
-  function virtual(t) { return v0 + Math.max(0, t - t0) * rate; }
-  function clock(r, skip?) {
-    var t = realNow();
-    if (!clocked) { clocked = true; t0 = v0 = t; rate = 1; performance.now = function () { return virtual(realNow()); }; window.requestAnimationFrame = function (f) { return realRaf(function (ts) { f(virtual(ts)); }); }; }
-    v0 = virtual(t) + (skip || 0); t0 = t; rate = r;
-  }
-
   /* ── starting and stopping ────────────────────────────────────── */
   /* the fight lays itself out in the room beside the menu, not under it */
   var full: any = null;
   function room(on) {
     if (on === !!full) return;
-    if (on) { full = Object.getOwnPropertyDescriptor(window, 'innerWidth'); Object.defineProperty(window, 'innerWidth', { configurable: true, get: function () { return Math.max(480, document.documentElement.clientWidth - 400); } }); }
+    document.body.classList.toggle('bs-open', on);
+    if (on) { full = Object.getOwnPropertyDescriptor(window, 'innerWidth'); Object.defineProperty(window, 'innerWidth', { configurable: true, get: function () { return Math.max(480, document.documentElement.clientWidth - S.width); } }); }
     else { Object.defineProperty(window, 'innerWidth', full); full = null; }
     window.dispatchEvent(new Event('resize'));
   }
@@ -128,7 +116,7 @@
   function start(id) {
     fight = id; again = ''; openAtk = '';
     leave(); giveBack(); kept = copy(NEU.save.data);
-    if (NEU.cheat) NEU.cheat.god = true;
+    if (NEU.cheat) NEU.cheat.god = S.prefs.safe !== false;
     if (id === 'plat') { NEU.save.give('boss_key'); if (!NEU.dgnPolt.begin()) S.say('the dungeon fight did not start', true); }
     else if (id === 'bullet') NEU.bullet.open({ variant: false });
     else NEU[id].open({ practice: true });
@@ -136,77 +124,244 @@
     if (id === 'scal') dev().phase(0);   /* past the intro */
     S.refresh();
   }
-  function names(d) { return [].concat.apply([], d.tables.map(function (t) { return Object.keys(T.get(t)).filter(function (k) { return !HIDE.test(k); }).map(function (k) { return { id: k, path: t + '.' + k }; }); })); }
-  function force(n) { if (!on()) start(fight); if (dev().force && dev().force(n) === false) S.say('this one cannot be forced', true); }
-
-  function status() {
-    var d = dev(), n = d && d.now();
-    if (n && n.on && again && n.attack !== again) d.force(again);
-    if (kept && !(NEU.plat && NEU.plat.running()) && !Object.keys(FIGHTS).some(on)) giveBack();
-    if (!live || !live.isConnected) return;
-    live.textContent = !n || !n.on ? 'not running' : (n.attack ? plain(n.attack) + '. ' : d.tables.length ? 'between attacks. ' : '') + (d.phases[n.phase] ? 'phase: ' + d.phases[n.phase] + '. ' : '') +
-      Math.ceil(n.hp) + ' of ' + Math.round(n.max) + (fight === 'bullet' ? ' seconds left. ' : ' health. ') + 'you: ' + Math.ceil(n.hearts) + ' of ' + n.maxHearts;
+  window.addEventListener('pagehide', giveBack);   /* a reload mid-fight must not keep the fight's coins and keys */
+  function running() { return [fight].concat(Object.keys(FIGHTS)).filter(function (id) { return on(id); })[0] || ''; }
+  function use(id) {
+    if (!on(id)) start(id);
+    else if (fight !== id) { fight = id; again = ''; openAtk = ''; S.refresh(); }
   }
+  function names(d) { return [].concat.apply([], d.tables.map(function (t) { return Object.keys(T.get(t)).filter(function (k) { return !HIDE.test(k); }).map(function (k) { return { id: k, path: t + '.' + k }; }); })); }
+  function attacks(id) { var d = dev(id); return names(d).filter(function (a) { return d.force && (d.fixed || []).indexOf(a.id) < 0; }); }
+  function note(id, n) { var l = recent[id] || []; if (l[0] !== n) recent[id] = [n].concat(l.filter(function (x) { return x !== n; })).slice(0, 8); }
+  function force(id, n) {
+    use(id); note(id, n); if (again) again = n;
+    if (dev().force(n) === false) S.say('this one cannot be forced', true);
+  }
+  function repeat(id, n) {
+    if (fight === id && again === n) again = '';
+    else { force(id, n); again = n; }
+  }
+  function phase(id, i) { use(id); again = ''; dev().phase(i); S.refresh(); }
+  function restart() { start(running() || fight); }
+  function once() {
+    var id = running() || fight, n = (recent[id] || [])[0];
+    if (n && attacks(id).some(function (a) { return a.id === n; })) force(id, n);
+    else S.say('no attack to run again yet', true);
+  }
+  function kill() {
+    var id = running(), n = id && dev(id).now();
+    if (!id) return S.say('no fight is running', true);
+    if (dev(id).hp) dev(id).hp(1 / n.max); else NEU.bullet.t = n.max - 1;   /* the soul room is a timer: one second left */
+  }
+  function safe() { NEU.cheat.god = S.prefs.safe = !NEU.cheat.god; S.savePrefs(); }
+  function boxes() { NEU.boss.showHitboxes = !NEU.boss.showHitboxes; }
 
-  S.tab({ id: 'boss', label: 'boss', live: true,
-    leave: function () { room(false); },
-    enter: function () { room(true); if (!poll) poll = setInterval(status, 80); Object.keys(FIGHTS).forEach(function (id) { if (on(id)) fight = id; }); S.refresh(); },
-    draw: function (el) {
-      var d = dev(), n = d.now(), all = names(d);
-      function flag(label, val, fn) { return S.button(label, function () { fn(!val); S.refresh(); }, val); }
-      el.appendChild(h('div', { 'class': 'st-list', style: 'margin-top:10px' }, Object.keys(FIGHTS).map(function (id) { return S.button(FIGHTS[id], function () { start(id); }, id === fight); })));
-      el.appendChild(live = h('p', { role: 'status', 'aria-live': 'off', style: 'color:#EDE7DE;min-height:3em' })); status();
-      el.appendChild(h('div', { 'class': 'st-list' }, [
-        S.button(n.on ? 'restart' : 'start', function () { start(fight); }),
-        flag('cannot be hurt', !!NEU.cheat.god, function (v) { NEU.cheat.god = v; }),
-        flag('hit boxes', !!NEU.boss.showHitboxes, function (v) { NEU.boss.showHitboxes = v; })]));
-      el.appendChild(h('div', { 'class': 'st-list' }, [['stop', 0], ['quarter speed', 0.25], ['half speed', 0.5], ['full speed', 1]].map(function (r: any) { return S.button(r[0], function () { clock(r[1]); S.refresh(); }, rate === r[1]); })
-        .concat([S.button('one frame', function () { clock(0, 1000 / 60); S.refresh(); })])));
-      el.appendChild(S.note('The fight runs while this menu is open and hears your keys: click beside the menu, then play.'));
+  /* ── for moments.ts: what is going on in a fight, and back to it ─ */
+  S.boss = {
+    fight: function () { return running() || null; },
+    /* filled up with the rest, so a list is useful before anything ran */
+    recent: function () {
+      var id = running(), all = id ? attacks(id).map(function (a) { return a.id; }) : [];
+      return (recent[id] || []).filter(function (n) { return all.indexOf(n) >= 0; }).concat(all.filter(function (n) { return (recent[id] || []).indexOf(n) < 0; })).slice(0, 8);
+    },
+    capture: function () {
+      var id = running(), d = id && dev(id), n = id && d.now(), at = id && ((fight === id && again) || n.attack);
+      if (!id) return null;
+      return { kind: 'fight', fight: id, phase: n.phase, hp: n.max ? n.hp / n.max : 1, hearts: n.hearts, attack: at, repeat: fight === id && !!again, lead: d.lead ? d.lead.get() : '',
+        name: SHORT[id] + ', ' + (d.phases[n.phase] || 'fight') + (at ? ', ' + plain(at) : '') };
+    },
+    restore: function (m) {
+      var d, can;
+      if (on(m.fight) && kept) use(m.fight); else start(m.fight);
+      d = dev(); again = '';
+      if (m.lead && d.lead) d.lead.set(m.lead);
+      d.phase(m.phase);
+      /* exo: forcing a partner's own attack would change who leads and lose the phase */
+      can = m.attack && attacks(m.fight).some(function (a) { return a.id === m.attack && (m.fight !== 'exo' || /\.combos\./.test(a.path) || a.path.indexOf('.' + m.lead + '.') > 0); });
+      if (can) { d.force(m.attack); note(m.fight, m.attack); again = m.repeat ? m.attack : ''; }
+      if (d.hp) d.hp(m.hp); else NEU.bullet.t = d.now().max * (1 - m.hp);
+      d.hearts(Math.max(1, m.hearts));
+      S.refresh();
+    },
+    /* out of a fight, the save given back */
+    quit: function () { if (running()) { again = ''; leave(); } giveBack(); }
+  };
 
+  /* ── commands and watches: the same actions, from anywhere ─────── */
+  [{ id: 'boss.restart', label: 'restart the fight', words: 'start retry again reset', run: restart },
+    { id: 'boss.again', label: 'last attack once more', words: 'again retry force repeat', run: once },
+    { id: 'boss.repeat', label: 'repeat this attack over and over', words: 'loop practice', on: function () { return !!again; }, run: function () {
+      var id = running() || fight, n = again || (recent[id] || [])[0];
+      if (n) { repeat(id, n); S.refresh(); } else S.say('no attack to repeat yet', true);
+    } },
+    { id: 'boss.kill', label: 'boss to 1 health', words: 'kill win finish skip hp', run: kill },
+    { id: 'cheat.safe', label: 'cannot be hurt', words: 'god invincible immortal no damage hearts hp', keep: true, on: function () { return !!NEU.cheat.god; }, run: safe },
+    { id: 'cheat.boxes', label: 'show hit boxes', words: 'hitbox collision debug', keep: true, on: function () { return !!NEU.boss.showHitboxes; }, run: boxes }
+  ].forEach(S.command);
+  S.provide('boss', function () {
+    var out: any[] = [];
+    Object.keys(FIGHTS).forEach(function (id) {
+      var d = dev(id);
+      if (!d) return;
+      out.push({ id: 'boss.start:' + id, label: 'start: ' + FIGHTS[id], words: 'fight boss restart retry ' + SHORT[id], run: function () { start(id); } });
+      d.phases.forEach(function (p, i) { out.push({ id: 'boss.phase:' + id + ':' + i, label: 'phase: ' + p + ' (' + SHORT[id] + ')', words: 'skip jump boss hp health', run: function () { phase(id, i); } }); });
+      attacks(id).forEach(function (a) { out.push({ id: 'boss.force:' + id + ':' + a.id, label: 'force: ' + plain(a.id) + ' (' + SHORT[id] + ')', words: 'attack boss practice ' + a.id, run: function () { force(id, a.id); S.refresh(); } }); });
+      names(d).forEach(function (a) { out.push({ id: 'boss.edit:' + id + ':' + a.id, label: 'edit: ' + plain(a.id) + ' (' + SHORT[id] + ')', words: 'attack change tune speed ' + a.id, run: function () {
+        S.show(true); S.go('boss');
+        fight = id; openAtk = a.path; filter = ''; S.prefs.bossSub = 'attacks'; S.savePrefs(); S.refresh();
+        if (ui && ui.open) ui.open.scrollIntoView({ block: 'nearest' });
+      } }); });
+    });
+    return out;
+  });
+  function now() { var id = running(); if (!id) return null; var n = dev(id).now(); n.id = id; return n; }
+  function shots(id) {
+    var list = id === 'scal' ? NEU.scal.bullets : id === 'plat' ? NEU.dgnPolt.shots : id === 'polt' ? NEU.polt.bullets : id === 'bullet' ? NEU.bullet.bullets : null;
+    return list ? list.length : null;
+  }
+  [['boss.attack', 'attack now', function (n) { return n.attack ? plain(n.attack) : 'between attacks'; }],
+    ['boss.phase', 'phase', function (n) { return dev(n.id).phases[n.phase] || null; }],
+    ['boss.health', 'boss health', function (n) { return Math.ceil(n.hp) + ' of ' + Math.round(n.max) + (n.id === 'bullet' ? ' seconds left' : ''); }],
+    ['boss.hearts', 'your hearts', function (n) { return Math.ceil(n.hearts) + ' of ' + n.maxHearts; }],
+    ['boss.shots', 'shots on screen', function (n) { return shots(n.id); }]
+  ].forEach(function (w: any) { S.watch({ id: w[0], label: w[1], get: function () { var n = now(); return n ? w[2](n) : null; } }); });
+
+  /* ── every tick: repeat, give the save back, keep the menu honest ─ */
+  function status() {
+    if (!NEU.boss.dev.scal) return;
+    var rn = running(), rnD = rn && dev(rn), rnN = rn && rnD.now();
+    var d = dev(), n = d && d.now();
+    if (rnN && rnN.on && ((rn === fight && again) || rnN.attack)) note(rn, rn === fight && again ? again : rnN.attack);
+    if (n && n.on && again && n.attack !== again) d.force(again);
+    if (kept && !(NEU.plat && NEU.plat.running()) && !rn) giveBack();
+    if (!ui || !ui.top.isConnected) return;
+    var up = n && n.on, bul = fight === 'bullet';
+    function txt(el, t) { if (el.textContent !== t) el.textContent = t; }
+    function press(el, v) { el.setAttribute('aria-pressed', String(!!v)); }
+    txt(ui.line, !up ? 'not running' : (n.attack ? plain(n.attack) : d.tables.length ? 'between attacks' : 'running') + (d.phases[n.phase] ? ', phase: ' + d.phases[n.phase] : '') + (again ? ', repeating' : ''));
+    ui.line.title = ui.line.textContent;
+    ui.boss.fill.style.width = up ? Math.max(0, Math.min(100, 100 * n.hp / n.max)) + '%' : '0';
+    ui.you.fill.style.width = up && n.maxHearts ? Math.max(0, Math.min(100, 100 * n.hearts / n.maxHearts)) + '%' : '0';
+    txt(ui.boss.num, up ? Math.ceil(n.hp) + (bul ? ' s left' : ' / ' + Math.round(n.max)) : '');
+    txt(ui.you.num, up ? Math.ceil(n.hearts) + ' / ' + n.maxHearts : '');
+    txt(ui.start, up ? 'restart' : 'start');
+    txt(ui.stop, S.clock.rate ? 'stop' : 'run');
+    press(ui.stop, !S.clock.rate);
+    ui.speeds.forEach(function (s) { press(s[0], S.clock.rate === s[1]); });
+    press(ui.safe, NEU.cheat.god); press(ui.boxes, NEU.boss.showHitboxes);
+    ui.rows.forEach(function (r) {
+      var run = up && n.attack === r.id, ed = !!changed(r.path).length;
+      var tag = ed && run ? 'edited now' : ed ? 'edited' : run ? 'now' : '';
+      r.el.classList.toggle('bs-run', run);
+      txt(r.name, plain(r.id));
+      txt(r.tag, tag);
+      r.tag.hidden = !tag;
+      r.el.title = plain(r.id) + (tag ? ' (' + tag + ')' : '');
+      if (r.repeat) press(r.repeat, again === r.id);
+      if (r.back) r.back.disabled = !ed;
+    });
+  }
+  setInterval(status, 80);
+
+  /* ── the tab ──────────────────────────────────────────────────── */
+  document.head.appendChild(h('style', { text: '#studio .bs-top{position:sticky;top:-2px;z-index:2;background:#08080B;margin:-2px -10px 0 -12px;padding:8px 10px 6px 12px;border-bottom:1px solid #2a2a35}' +
+    '#studio .bs-top select{width:100%}#studio .bs-line{color:#EDE7DE;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+    '#studio .bs-bar{display:grid;grid-template-columns:36px 1fr 88px;gap:6px;align-items:center;font-size:14px;color:#A9A4B6}#studio .bs-bar i{display:block;height:6px;background:#22222E}#studio .bs-bar b{display:block;height:6px;width:0;background:#B892FF}#studio .bs-bar.you b{background:#EDE7DE}#studio .bs-bar span:last-child{text-align:right;white-space:nowrap}' +
+    '#studio .bs-top .st-list{margin:5px 0 0;gap:3px}#studio .bs-top button{padding:1px 5px;min-height:26px}#studio .bs-top .bs-subs{gap:2px}#studio .bs-top .bs-subs button{padding:1px 4px;font-size:13px;min-height:24px}' +
+    '#studio .bs-atk{gap:2px;padding:0;height:28px;font-size:14px}#studio .bs-atk>span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#studio .bs-atk .bs-tag{flex:none;font-style:normal;font-size:12px;color:#B892FF;padding:0 2px;white-space:nowrap}#studio .bs-atk button{min-height:22px;height:22px;padding:0 3px;font-size:13px}#studio .bs-atk .st-pinbtn{opacity:.45;padding:0 2px}#studio .bs-atk:is(:hover,:focus-within) .st-pinbtn,#studio .bs-atk .st-pinbtn[aria-pressed=true],#studio .bs-atk .st-pinbtn:focus-visible{opacity:1}#studio .bs-atk.bs-run>span{color:#B892FF}' +
+    '#studio .bs-edit{border-left:2px solid #B892FF;padding-left:10px;margin-bottom:8px}' +
+    'body.bs-open .tphud{left:calc((100vw - var(--st-w,400px))/2)}' }));
+
+  function subs(d, all) {
+    var extra = Object.keys(d.extra || {}), has: any = { attacks: all.length, phases: d.phases.length, stats: d.stats.length, order: d.order, timing: extra.some(function (k) { return !/^phase/.test(k); }), difficulty: 1 };
+    return SUBS.filter(function (s) { return has[s]; });
+  }
+  function extras(el, d, phases) {
+    var keys = Object.keys(d.extra || {}).filter(function (k) { return /^phase/.test(k) === phases; });
+    keys.forEach(function (k) { edit(el, d.extra[k], k, k); });
+    keys.forEach(function (k) { if (changed(d.extra[k]).length) el.appendChild(S.button('back to shipped: ' + k, function () { restore(d.extra[k]); })); });
+  }
+  var PANES: any = {
+    attacks: function (el, d, all, rows) {
+      var search = h('input', { type: 'search', value: filter, placeholder: 'filter attacks', 'aria-label': 'filter attacks', style: 'margin-top:8px', oninput: function () { filter = search.value; sift(); } });
+      function sift() { var q = filter.toLowerCase(); rows.forEach(function (r) { var hide = plain(r.id).indexOf(q) < 0 && r.id.toLowerCase().indexOf(q) < 0 && !S.indexing; r.el.style.display = hide ? 'none' : ''; if (r.box) r.box.style.display = hide ? 'none' : ''; }); }
+      el.appendChild(search);
+      all.forEach(function (a) {
+        var can = d.force && (d.fixed || []).indexOf(a.id) < 0, r: any = { id: a.id, path: a.path }, cmd = 'boss.force:' + fight + ':' + a.id;
+        r.name = h('span', { text: plain(a.id), title: plain(a.id) });
+        r.tag = h('em', { 'class': 'bs-tag', hidden: true });
+        if (can) r.repeat = S.button('repeat', function () { repeat(fight, a.id); status(); }, again === a.id);
+        el.appendChild(r.el = h('div', { 'class': 'st-item bs-atk' }, [r.name, r.tag,
+          can ? h('button', { type: 'button', text: 'force', onclick: function () { force(fight, a.id); status(); } }) : null, r.repeat,
+          S.button('edit', function () { openAtk = openAtk === a.path ? '' : a.path; S.refresh(); }, openAtk === a.path),
+          can ? S.pinBtn(cmd) : null]));
+        rows.push(r);
+        if (openAtk !== a.path) return;
+        el.appendChild(r.box = h('div', { 'class': 'bs-edit' }));
+        edit(r.box, a.path, a.id, '');
+        if (/^boss\.(polt|exo|draedon|plat)/.test(a.path)) r.box.appendChild(S.note('Times are in frames: 60 is one second.'));
+        r.box.appendChild(r.back = S.button('back to shipped', function () { restore(a.path); }));
+        if (ui) ui.open = r.box;
+      });
+      el.appendChild(S.note('Force runs it now, repeat over and over, also with the menu closed. To play, click beside the menu.'));
+      sift();
+    },
+    phases: function (el, d) {
       el.appendChild(S.title('jump to a phase'));
-      el.appendChild(h('div', { 'class': 'st-list' }, d.phases.map(function (p, i) { return S.button(p, function () { if (!on()) start(fight); again = ''; dev().phase(i); S.refresh(); }); })));
-      if (d.lead) el.appendChild(h('div', { 'class': 'st-list' }, Object.keys(d.lead.names).map(function (id) { return S.button(d.lead.names[id] + ' leads', function () { if (!on()) start(fight); again = ''; d.lead.set(id); S.refresh(); }, d.lead.get() === id); })));
+      el.appendChild(h('div', { 'class': 'st-list' }, d.phases.map(function (p, i) { return S.button(p, function () { phase(fight, i); }); })));
+      if (d.lead) el.appendChild(h('div', { 'class': 'st-list' }, Object.keys(d.lead.names).map(function (id) { return S.button(d.lead.names[id] + ' leads', function () { use(fight); again = ''; d.lead.set(id); S.refresh(); }, d.lead.get() === id); })));
       if (d.hp) el.appendChild(S.slider('boss health now, %', { get: function () { var m = d.now(); return Math.round(100 * m.hp / m.max) || 100; }, set: function (v) { if (on()) d.hp(v / 100); } }, 1, 100, 1));
       el.appendChild(S.slider('your hearts now', { get: function () { return Math.ceil(d.now().hearts) || 1; }, set: function (v) { if (on()) d.hearts(Math.max(1, v)); } }, 1, 30, 1));
+      extras(el, d, true);
+    },
+    stats: function (el, d) {
+      el.appendChild(S.note('For this fight, on every difficulty. 1 = as shipped, 2 = double. Health and hearts count from the next restart.'));
+      d.stats.forEach(function (k) {
+        var p = 'boss.stats.' + fight + '.' + k, b = S.bind('boss', p, function () { return get(p); });
+        el.appendChild(k === 'hearts' ? S.slider(STATS[k][0], b, 0, 30, 1, STATS[k][1]) : S.slider(STATS[k][0], b, 0.1, 5, 0.05));
+      });
+      if (changed('boss.stats.' + fight).length) el.appendChild(S.button('back to shipped', function () { restore('boss.stats.' + fight); }));
+    },
+    order: function (el, d, all) {
+      if (fight === 'scal') el.appendChild(S.note('Calamitas draws from the list at random and repeats nothing until it is empty.'));
+      Object.keys(d.order).forEach(function (k) { order(el, d.order[k], k, k.indexOf(' with ') > 0 ? Object.keys(T.get('boss.exo.combos')) : fight === 'exo' ? Object.keys(T.get(d.order[k].replace('.order.', '.').split('.').slice(0, 3).join('.'))) : all.map(function (a) { return a.id; })); });
+    },
+    timing: function (el, d) { extras(el, d, false); },
+    difficulty: function (el) {
+      var i = NEU.diff.index(), t = T.get('boss.tiers');
+      el.appendChild(S.note('What each difficulty does, in every fight. The chosen one counts from the next restart.'));
+      el.appendChild(h('div', { 'class': 'st-list' }, NEU.diff.list().map(function (id, j) { return S.button(NEU.diff.name(j), function () { NEU.diff.set(id); S.refresh(); }, j === i); })));
+      Object.keys(t).forEach(function (k) { var p = 'boss.tiers.' + k + '.' + i; el.appendChild(S.slider(STATS[k] ? STATS[k][0] : plain(k), S.bind('boss', p, function () { return get(p); }), 0, 5, 0.05, STATS[k] && k === 'heals' ? STATS[k][1] : null)); });
+      if (changed('boss.tiers').length) el.appendChild(S.button('back to shipped', function () { restore('boss.tiers'); }));
+    }
+  };
 
-      if (d.stats.length) fold(el, 'stats', 'stats', function (box) {
-        box.appendChild(S.note('For this fight, on every difficulty. 1 = as shipped, 2 = double. Health and hearts count from the next restart.'));
-        d.stats.forEach(function (k) {
-          var p = 'boss.stats.' + fight + '.' + k, b = S.bind('boss', p, function () { return get(p); });
-          box.appendChild(k === 'hearts' ? S.slider(STATS[k][0], b, 0, 30, 1, STATS[k][1]) : S.slider(STATS[k][0], b, 0.1, 5, 0.05));
-        });
-        if (changed('boss.stats.' + fight).length) box.appendChild(S.button('back to shipped', function () { restore('boss.stats.' + fight); }));
-      });
-      if (d.order) fold(el, 'order', 'which attacks, in which order', function (box) {
-        if (fight === 'scal') box.appendChild(S.note('Calamitas draws from the list at random and repeats nothing until it is empty.'));
-        Object.keys(d.order).forEach(function (k) { order(box, d.order[k], k, k.indexOf(' with ') > 0 ? Object.keys(T.get('boss.exo.combos')) : fight === 'exo' ? Object.keys(T.get(d.order[k].replace('.order.', '.').split('.').slice(0, 3).join('.'))) : all.map(function (a) { return a.id; })); });
-      });
-      if (d.extra) fold(el, 'extra', fight === 'bullet' ? 'phases and what they fire' : 'phases and timing', function (box) {
-        Object.keys(d.extra).forEach(function (k) { edit(box, d.extra[k], k, k); });
-        Object.keys(d.extra).forEach(function (k) { if (changed(d.extra[k]).length) box.appendChild(S.button('back to shipped: ' + k, function () { restore(d.extra[k]); })); });
-      });
-      fold(el, 'tier', 'difficulty', function (box) {
-        var i = NEU.diff.index(), t = T.get('boss.tiers');
-        box.appendChild(S.note('What each difficulty does, in every fight. The chosen one counts from the next restart.'));
-        box.appendChild(h('div', { 'class': 'st-list' }, NEU.diff.list().map(function (id, j) { return S.button(NEU.diff.name(j), function () { NEU.diff.set(id); S.refresh(); }, j === i); })));
-        Object.keys(t).forEach(function (k) { var p = 'boss.tiers.' + k + '.' + i; box.appendChild(S.slider(STATS[k] ? STATS[k][0] : plain(k), S.bind('boss', p, function () { return get(p); }), 0, 5, 0.05, STATS[k] && k === 'heals' ? STATS[k][1] : null)); });
-        if (changed('boss.tiers').length) box.appendChild(S.button('back to shipped', function () { restore('boss.tiers'); }));
-      });
-
-      if (all.length) el.appendChild(S.title(all.length + ' attacks'));
-      if (all.length) el.appendChild(S.note('Force runs it now. Repeat runs it over and over, also after you close the menu. Edit changes it while it runs.'));
-      all.forEach(function (a) {
-        var box, can = d.force && (d.fixed || []).indexOf(a.id) < 0;
-        el.appendChild(h('div', { 'class': 'st-item' }, [h('span', { style: 'flex:1', text: plain(a.id) + (changed(a.path).length ? ' (edited)' : '') }),
-          can ? S.button('force', function () { again = ''; force(a.id); }) : null,
-          can ? S.button('repeat', function () { again = again === a.id ? '' : a.id; if (again) force(again); S.refresh(); }, again === a.id) : null,
-          S.button('edit', function () { openAtk = openAtk === a.path ? '' : a.path; S.refresh(); }, openAtk === a.path)]));
-        if (openAtk !== a.path) return;
-        el.appendChild(box = h('div', { style: 'border-left:2px solid #B892FF;padding-left:10px' }));
-        edit(box, a.path, a.id, '');
-        if (/^boss\.(polt|exo|draedon|plat)/.test(a.path)) box.appendChild(S.note('Times are in frames: 60 is one second.'));
-        if (changed(a.path).length) box.appendChild(S.button('back to shipped', function () { restore(a.path); }));
-      });
+  S.tab({ id: 'boss', label: 'boss', live: true, sections: ['boss'],
+    leave: function () { room(false); if (ui) ui.body.style.scrollPaddingTop = ''; ui = null; },
+    enter: function () { room(true); fight = running() || fight; S.refresh(); },
+    draw: function (el) {
+      var d = dev(), all = names(d), has = subs(d, all), sub = has.indexOf(S.prefs.bossSub) >= 0 ? S.prefs.bossSub : has[0], rows: any[] = [];
+      var pick = h('select', { 'aria-label': 'fight', onchange: function () { start(pick.value); pick.blur(); } }, Object.keys(FIGHTS).map(function (id) { return h('option', { value: id, text: FIGHTS[id] }); }));
+      pick.value = fight;
+      function bar(label, cls?) {
+        var fill = h('b'), num = h('span');
+        return { el: h('div', { 'class': 'bs-bar' + (cls || '') }, [h('span', { text: label }), h('i', {}, [fill]), num]), fill: fill, num: num };
+      }
+      function btn(label, title, fn) { return h('button', { type: 'button', text: label, title: title, 'aria-label': title, onclick: function () { fn(); status(); } }); }
+      var u: any = { body: el, rows: rows, boss: bar('boss'), you: bar('you', ' you'), line: h('div', { 'class': 'bs-line', role: 'status', 'aria-live': 'off' }),
+        start: btn('start', 'start or restart the fight', function () { start(fight); }),
+        stop: btn('stop', 'stop or run', function () { S.clock.toggle(); }),
+        speeds: [[0.25, '1/4'], [0.5, '1/2'], [1, '1']].map(function (s: any) { return [btn(s[1], 'speed ' + s[1], function () { S.clock.set(s[0]); }), s[0]]; }),
+        safe: btn('cannot be hurt', 'cannot be hurt', safe), boxes: btn('hit boxes', 'show hit boxes', boxes) };
+      u.top = h('div', { 'class': 'bs-top' }, [pick, u.line, u.boss.el, u.you.el,
+        h('div', { 'class': 'st-list', role: 'group', 'aria-label': 'run controls' }, [u.start, u.stop, btn('one frame', 'one frame', function () { S.clock.step(); })]
+          .concat(u.speeds.map(function (s) { return s[0]; }), [u.safe, u.boxes])),
+        h('div', { 'class': 'st-list bs-subs', role: 'group', 'aria-label': 'parts of this tab' }, has.map(function (s) { return S.button(s, function () { S.prefs.bossSub = s; S.savePrefs(); u.body.scrollTop = 0; S.refresh(); }, s === sub); }))]);
+      el.appendChild(u.top);
+      if (S.indexing) { has.forEach(function (s) { el.appendChild(S.title(s)); PANES[s](el, d, all, []); }); return; }
+      ui = u;
+      PANES[sub](el, d, all, rows);
+      status();
+      el.style.scrollPaddingTop = u.top.offsetHeight + 'px';   /* focus and scrolling stop below the fixed part */
     } });
 })();

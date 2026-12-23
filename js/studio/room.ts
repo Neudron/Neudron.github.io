@@ -9,7 +9,7 @@
    apply() never patches the live room: it lays every record of that room over the shipped one, then rebuilds it. */
 (function () {
   'use strict';
-  var NEU = window.NEU, S = NEU.studio, h = S.h, T = 16, PANEL = 400;
+  var NEU = window.NEU, S = NEU.studio, h = S.h, T = 16;
 
   /* ── plain words ──────────────────────────────────────────────── */
   var TILES: any = {
@@ -290,7 +290,7 @@
   }
   function frame() {
     raf = requestAnimationFrame(frame);
-    var w = S.world(0, 0), id = w && w.room ? w.kind + '/' + w.room : '', dpr = window.devicePixelRatio || 1, W = innerWidth - PANEL, H = innerHeight, m, c, d;
+    var w = S.world(0, 0), id = w && w.room ? w.kind + '/' + w.room : '', dpr = window.devicePixelRatio || 1, W = innerWidth - S.width, H = innerHeight, m, c, d;
     if (id !== roomNow) { roomNow = id; sel = drag = pan = null; if (here()) lay(here()); S.refresh(); }
     if (pan && w && w.kind === 'plat') { c = NEU.plat.cam(); if (c.x !== pan.x || c.y !== pan.y) { look(pan.x - c.x, pan.y - c.y, w.scale); w = S.world(0, 0); } }   /* a held level runs two frames after a change and its camera drifts home */
     if (veil.width !== Math.round(W * dpr) || veil.height !== Math.round(H * dpr)) { veil.width = Math.round(W * dpr); veil.height = Math.round(H * dpr); }
@@ -338,7 +338,7 @@
   function look(dx, dy, scale) {
     var st = NEU.kernel.stack, i = st.indexOf('studio');
     if (i >= 0) st.splice(i, 1);
-    NEU.plat.panCam(dx, dy, PANEL / scale);
+    NEU.plat.panCam(dx, dy, S.width / scale);
     if (i >= 0) st.splice(i, 0, 'studio');
   }
   function shift(dx, dy) {   /* move the view by CSS px; the follow camera waits until the tab is left */
@@ -399,15 +399,15 @@
   var HINT = { select: 'Click a thing, drag it to move it. Arrows move it one tile, D doubles it, Delete removes it. Click a pile again for the next thing in it.',
     paint: 'Drag to paint. Right click takes the tile under the mouse.', rect: 'Drag a box, it fills with the tile. Right click takes the tile under the mouse.', add: 'Choose what, then click where it goes.' };
 
-  S.tab({ id: 'room', label: 'room',
+  S.tab({ id: 'room', label: 'room', sections: ['tile', 'ent', 'spawn', 'size'],
     enter: function () {
-      veil = h('canvas', { id: 'stRoom', 'aria-label': 'the room: point and drag here', style: 'position:fixed;left:0;top:0;width:calc(100% - ' + PANEL + 'px);height:100%;z-index:99995;cursor:crosshair;touch-action:none' });
+      veil = h('canvas', { id: 'stRoom', 'aria-label': 'the room: point and drag here', style: 'position:fixed;left:0;top:0;width:calc(100% - var(--st-w, 400px));height:100%;z-index:99995;cursor:crosshair;touch-action:none' });
       g = veil.getContext('2d'); document.body.appendChild(veil);
       veil.onpointerdown = down; veil.onpointermove = move; veil.onpointerup = up; veil.onpointercancel = function () { drag = null; }; veil.onpointerleave = function () { if (!drag) mouse = null; };
       ['mousedown', 'mouseup', 'click', 'auxclick', 'wheel', 'touchstart'].forEach(function (t) { veil.addEventListener(t, function (e) { e.stopPropagation(); if (t === 'mousedown' || t === 'wheel') e.preventDefault(); }, { passive: false }); });
       veil.oncontextmenu = function (e) { e.preventDefault(); e.stopPropagation(); };
       roomNow = hereId(); if (here()) { lay(here()); S.refresh(); } pan = roomNow.indexOf('plat/') === 0 ? NEU.plat.cam() : null;
-      NEU.engine.camPad(PANEL); frame();
+      NEU.engine.camPad(S.width); frame();
     },
     leave: function () {
       cancelAnimationFrame(raf); if (veil) veil.remove(); veil = null; drag = mouse = pan = null; space = false;

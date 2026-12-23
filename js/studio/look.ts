@@ -63,7 +63,13 @@
     keep: 'colour kept', dark: 'darkness', fight: 'darkness in fights',
     lines: 'pixel size (1080/lines)', fightLines: 'pixel size in fights (1080/fightLines)'
   };
+  S.conv.px = { out: function (lines) { return Math.round((1080 / Math.max(1, lines)) * 100) / 100; }, to: function (px) { return Math.max(45, Math.round(1080 / clamp(Number(px) || 1, 1, 24))); } };
+  S.conv.neg = { out: function (v) { return -Number(v); }, to: function (v) { return -Number(v); } };
   S.section('mood', {
+    get: function (k) {
+      if (k.indexOf('ramp.') === 0) return getMoodStop(parseInt(k.slice(5), 10));
+      return NEU.gfx && NEU.gfx.mood ? NEU.gfx.mood[k] : SHIPPED_MOOD[k];
+    },
     apply: function (map) {
       var G = NEU.gfx;
       if (!G || !G.mood) return;
@@ -116,6 +122,16 @@
     return z.grade;
   }
   S.section('zone', {
+    get: function (full) {
+      var dot = full.indexOf('.'), name = full.slice(0, dot), f = full.slice(dot + 1), L = NEU.engineLook, z = L && L.zones && L.zones[name];
+      if (!z) return null;
+      if (f === 'night' || f === 'warm') return normHex(z[f]);
+      if (f === 'moon' || f === 'sky') return !!z[f];
+      if (f === 'weather') return z.weather || null;
+      if (f.indexOf('ramp.') === 0) return normHex((z.ramp || zoneRampBase(name))[+f.slice(5)]);
+      if (f.indexOf('grade.') === 0) { var g = ensureZoneGrade(name, z); return f === 'grade.tint' ? normHex(g.tint) : g[f.slice(6)]; }
+      return z[f];
+    },
     apply: function (map) {
       var L = NEU.engineLook;
       if (!L || !L.zones) return;
@@ -230,6 +246,7 @@
     }
   }
   S.section('tune', {
+    get: function (k) { return NEU.tune && NEU.tune.get ? NEU.tune.get(k) : null; },
     apply: function (map) {
       if (!NEU.tune || !NEU.tune.get || !NEU.tune.set) return;
       Object.keys(map).forEach(function (k) {
@@ -245,22 +262,9 @@
   });
 
   /* ── helpers for controls ─────────────────────────────────────── */
-  /* Work around studio.ts CSS specificity (`input:not(...)` width:100% overriding input[type=number/color]) */
-  function mkSlider(label, b, min, max, step_, hint?) {
-    var r = S.slider(label, b, min, max, step_, hint);
-    var num = r.querySelector('input[type=number]');
-    if (num) num.style.cssText = 'width:76px;flex:none';
-    return r;
-  }
-  function mkColor(label, b, hint?) {
-    var r = S.color(label, b, hint);
-    var sw = r.querySelector('input[type=color]'), txt = r.querySelector('input[type=text]');
-    if (sw) sw.style.cssText = 'width:44px;height:32px;padding:2px;flex:none';
-    if (txt) txt.style.cssText = 'flex:1;min-width:0;width:auto';
-    return r;
-  }
   function pixelBinding(key) {
     return {
+      section: 'mood', key: key, conv: 'px',
       get: function () {
         var m = NEU.gfx && NEU.gfx.mood;
         var lines = m ? m[key] : SHIPPED_MOOD[key];
@@ -343,7 +347,7 @@
   /* ── tab: look ────────────────────────────────────────────────── */
   var lastZone: any = null, watchT: any = 0;
   S.tab({
-    id: 'look', label: 'look',
+    id: 'look', label: 'look', sections: ['mood', 'zone'],
     enter: function () {
       lastZone = currentZoneName();
       clearInterval(watchT);
@@ -366,15 +370,15 @@
           S.button('no darkness', function () { applyMoodPreset(noDark, SHIPPED_RAMP); }, isMoodPreset(noDark, null)),
           S.button('darker', function () { applyMoodPreset(darker, DARKER_RAMP); }, isMoodPreset(darker, DARKER_RAMP))
         ]));
-        el.appendChild(mkSlider('colour kept', S.bind('mood', 'keep', function () { return G.mood.keep; }), 0, 1.5, 0.02,
+        el.appendChild(S.slider('colour kept', S.bind('mood', 'keep', function () { return G.mood.keep; }), 0, 1.5, 0.02,
           shippedHint('mood', 'keep', G.mood.keep)));
-        el.appendChild(mkSlider('darkness', S.bind('mood', 'dark', function () { return G.mood.dark; }), 0, 1, 0.02,
+        el.appendChild(S.slider('darkness', S.bind('mood', 'dark', function () { return G.mood.dark; }), 0, 1, 0.02,
           shippedHint('mood', 'dark', G.mood.dark)));
-        el.appendChild(mkSlider('fight dark', S.bind('mood', 'fight', function () { return G.mood.fight; }), 0, 1, 0.02,
+        el.appendChild(S.slider('fight dark', S.bind('mood', 'fight', function () { return G.mood.fight; }), 0, 1, 0.02,
           shippedHint('mood', 'fight', G.mood.fight)));
-        el.appendChild(mkSlider('pixel size', pixelBinding('lines'), 1, 12, 0.5,
+        el.appendChild(S.slider('pixel size', pixelBinding('lines'), 1, 12, 0.5,
           shippedHint('mood', 'lines', G.mood.lines, function (ln) { return Math.round((1080 / ln) * 100) / 100; }) || 'bigger is chunkier'));
-        el.appendChild(mkSlider('fight pixels', pixelBinding('fightLines'), 1, 12, 0.5,
+        el.appendChild(S.slider('fight pixels', pixelBinding('fightLines'), 1, 12, 0.5,
           shippedHint('mood', 'fightLines', G.mood.fightLines, function (ln) { return Math.round((1080 / ln) * 100) / 100; })));
 
         var nightHexes: string[] = [];
@@ -387,7 +391,7 @@
             type: 'color', value: nightHexes[idx],
             title: 'night colour ' + (idx + 1) + ' of 8',
             'aria-label': 'night colour ' + (idx + 1),
-            style: 'flex:1;min-width:0;width:auto;height:32px;padding:2px',
+            style: 'flex:1;min-width:0;width:auto;height:28px;padding:2px',
             oninput: function () {
               nightHexes[idx] = sw.value;
               nightStrip.style.background = rampGradient(nightHexes);
@@ -414,11 +418,11 @@
           S.button('back to shipped (' + zName + ')', function () { resetSectionPrefix('zone', zp); })
         ]));
       }
-      el.appendChild(mkSlider('room light', S.bind('zone', zp + 'ambient', function () { return z.ambient; }), 0, 1.5, 0.02,
+      el.appendChild(S.slider('room light', S.bind('zone', zp + 'ambient', function () { return z.ambient; }), 0, 1.5, 0.02,
         shippedHint('zone', zp + 'ambient', z.ambient)));
-      el.appendChild(mkColor('shadow colour', S.bind('zone', zp + 'night', function () { return normHex(z.night); }),
+      el.appendChild(S.color('shadow colour', S.bind('zone', zp + 'night', function () { return normHex(z.night); }),
         shippedHint('zone', zp + 'night', normHex(z.night))));
-      el.appendChild(mkColor('lamp warmth', S.bind('zone', zp + 'warm', function () { return normHex(z.warm); }),
+      el.appendChild(S.color('lamp warmth', S.bind('zone', zp + 'warm', function () { return normHex(z.warm); }),
         shippedHint('zone', zp + 'warm', normHex(z.warm))));
       el.appendChild(S.select('weather', S.bind('zone', zp + 'weather', function () { return z.weather || null; }), WEATHERS,
         shippedHint('zone', zp + 'weather', z.weather || null)));
@@ -445,7 +449,7 @@
           type: 'color', value: zHexes[idx],
           title: 'place colour ' + (idx + 1) + ' of 6',
           'aria-label': 'place colour ' + (idx + 1),
-          style: 'flex:1;min-width:0;width:auto;height:32px;padding:2px',
+          style: 'flex:1;min-width:0;width:auto;height:28px;padding:2px',
           oninput: function () {
             var rp = ensureZoneRamp(zName, z), prev = normHex(rp[idx]);
             zHexes[idx] = sw.value;
@@ -462,15 +466,15 @@
 
       var gr = ensureZoneGrade(zName, z);
       el.appendChild(S.note('place colour tint'));
-      el.appendChild(mkColor('tint colour', S.bind('zone', zp + 'grade.tint', function () { return normHex(gr.tint); }),
+      el.appendChild(S.color('tint colour', S.bind('zone', zp + 'grade.tint', function () { return normHex(gr.tint); }),
         gr.amt ? shippedHint('zone', zp + 'grade.tint', normHex(gr.tint)) : 'shows once tint strength is above 0'));
-      el.appendChild(mkSlider('tint strength', S.bind('zone', zp + 'grade.amt', function () { return gr.amt; }), 0, 1, 0.02,
+      el.appendChild(S.slider('tint strength', S.bind('zone', zp + 'grade.amt', function () { return gr.amt; }), 0, 1, 0.02,
         shippedHint('zone', zp + 'grade.amt', gr.amt)));
-      el.appendChild(mkSlider('fade colour', S.bind('zone', zp + 'grade.desat', function () { return gr.desat; }), 0, 1, 0.02,
+      el.appendChild(S.slider('fade colour', S.bind('zone', zp + 'grade.desat', function () { return gr.desat; }), 0, 1, 0.02,
         shippedHint('zone', zp + 'grade.desat', gr.desat)));
-      el.appendChild(mkSlider('brightness', S.bind('zone', zp + 'grade.gain', function () { return gr.gain; }), 0.2, 2, 0.02,
+      el.appendChild(S.slider('brightness', S.bind('zone', zp + 'grade.gain', function () { return gr.gain; }), 0.2, 2, 0.02,
         shippedHint('zone', zp + 'grade.gain', gr.gain)));
-      el.appendChild(mkSlider('lift shadows', S.bind('zone', zp + 'grade.lift', function () { return gr.lift; }), -0.3, 0.3, 0.01,
+      el.appendChild(S.slider('lift shadows', S.bind('zone', zp + 'grade.lift', function () { return gr.lift; }), -0.3, 0.3, 0.01,
         shippedHint('zone', zp + 'grade.lift', gr.lift)));
     }
   });
@@ -489,12 +493,13 @@
       var h = P.hero();
       J.burst(h.x, h.y - 11, t.parts, '#B892FF');
     } else {
-      J.burst(Math.round((innerWidth - 400) / 2), Math.round(innerHeight / 2), t.parts, '#B892FF');
+      J.burst(Math.round((innerWidth - S.width) / 2), Math.round(innerHeight / 2), t.parts, '#B892FF');
     }
     if (NEU.gfx && NEU.gfx.repaint) NEU.gfx.repaint();
   }
   function tuneBinding(it) {
     return {
+      section: 'tune', key: it.key, conv: it.neg ? 'neg' : '',
       get: function () {
         var v = NEU.tune && NEU.tune.get ? NEU.tune.get(it.key) : 0;
         if (v == null) return 0;
@@ -511,7 +516,7 @@
   }
 
   S.tab({
-    id: 'feel', label: 'feel',
+    id: 'feel', label: 'feel', sections: ['tune'],
     draw: function (el) {
       var h = S.h;
       if (!NEU.tune || !NEU.tune.get) {
@@ -538,7 +543,7 @@
         avail.forEach(function (it) {
           var raw = NEU.tune.get(it.key);
           var sh = shippedHint('tune', it.key, raw, it.neg ? function (v) { return -Number(v); } : null);
-          el.appendChild(mkSlider(it.label, tuneBinding(it), it.min, it.max, it.step, sh || it.hint || null));
+          el.appendChild(S.slider(it.label, tuneBinding(it), it.min, it.max, it.step, sh || it.hint || null));
         });
       });
     }

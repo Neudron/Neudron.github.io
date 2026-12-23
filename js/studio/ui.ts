@@ -66,7 +66,10 @@
   }
   new MutationObserver(function () { if (S.config.changes.words) reword(); }).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
 
+  S.conv.pxs = { out: function (v) { var n = parseFloat(v); return isNaN(n) ? 72 : n; }, to: function (n) { return n + 'px'; } };
+  S.conv.font = { out: function (v) { return Object.keys(FONTS).find(function (name) { return (FONTS as any)[name] === v; }); }, to: function (name) { return (FONTS as any)[name]; } };
   S.section('cssvar', {
+    get: function (key) { var r = recs('cssvar')[key]; return r ? r.to : getComputedStyle(document.body).getPropertyValue(key.slice(key.indexOf('|') + 1)).trim(); },
     apply: paint,
     name: function (key) {
       var p = key.split('|'), label = p[1];
@@ -97,7 +100,7 @@
     var kind = ({ button: 'button', a: 'link', img: 'picture', p: 'text line', li: 'row', span: 'label' } as any)[tag] || (/^h\d$/.test(tag) ? 'heading' : 'box');
     return kind + (text ? ' "' + (text.length > 26 ? text.slice(0, 24) + '..' : text) + '"' : '');
   }
-  function inStudio(n) { return !!(n && n.closest && n.closest('#studio, #studioUiOv')); }
+  function inStudio(n) { return !!(n && n.closest && n.closest('#studio, #studioHud, #studioPal, #studioToast, #studioPie, #studioUiOv')); }
   function usable(n) {
     if (inStudio(n) || n === document.body || n === document.documentElement || /^(CANVAS|SCRIPT|STYLE)$/.test(n.tagName) || n.classList.contains('sr-only')) return false;
     var r = n.getBoundingClientRect();
@@ -105,7 +108,7 @@
   }
   /* the topmost part under the mouse, including ones that ignore the mouse; full-screen backdrops are walked to, not hovered */
   function pickAt(x, y) {
-    var probe = document.head.appendChild(S.h('style', { text: 'body *:not(#studio, #studio *, #studioUiOv, #studioUiOv *){pointer-events:auto !important}' }));
+    var probe = document.head.appendChild(S.h('style', { text: 'body *:not(#studio, #studio *, #studioHud, #studioHud *, #studioPal, #studioPal *, #studioToast, #studioPie, #studioPie *, #studioUiOv, #studioUiOv *){pointer-events:auto !important}' }));
     var stack = document.elementsFromPoint(x, y);
     probe.remove();
     return stack.find(function (n: any) {
@@ -277,11 +280,9 @@
         function get() { var r = recs('cssvar')[key]; return r ? r.to : getComputedStyle(document.body).getPropertyValue(v).trim(); }
         var b = S.bind('cssvar', key, get);
         /* the page margin ships as a clamp(): the slider starts in the middle of its range */
-        if (t[2]) row = S.slider(t[1], { get: function () { var n = Number(get().replace('px', '')); return isNaN(n) ? 72 : n; }, set: function (n) { b.set(n + 'px'); } }, 0, t[2], 1);
-        else if (group === 'fonts') row = S.select(t[1], {
-          get: function () { return Object.keys(FONTS).find(function (name) { return (FONTS as any)[name] === get(); }); },
-          set: function (name) { b.set((FONTS as any)[name]); }
-        }, Object.keys(FONTS));
+        function as(c) { return { section: 'cssvar', key: key, conv: c, get: function () { return S.conv[c].out(get()); }, set: function (v) { b.set(S.conv[c].to(v)); } }; }
+        if (t[2]) row = S.slider(t[1], as('pxs'), 0, t[2], 1);
+        else if (group === 'fonts') row = S.select(t[1], as('font'), Object.keys(FONTS));
         else row = S.color(t[1], b);
         el.appendChild(hinted(row, 'cssvar', key));
       });
@@ -322,6 +323,7 @@
   S.tab({
     id: 'ui',
     label: 'ui',
+    sections: ['cssvar', 'css', 'words'],
     enter: function () {
       var font = 'position:absolute;left:-2px;top:-24px;color:#08080B;font:16px/1.2 "Pixelify Sans",monospace;padding:2px 6px;white-space:nowrap;background:';
       selBox = S.h('div', { style: 'position:fixed;border:2px solid #B892FF' }, [S.h('span', { style: font + '#B892FF' })]);
