@@ -68,7 +68,7 @@
   var GAZE = [
     { mode: 'sweep', w: 1.05, half: 0.25, a0: 0.55 },
     { mode: 'sweep', w: -1.2, half: 0.27, a0: -0.9 },
-    { mode: 'stare', w: 2.2, half: 0.5, a0: 0 },
+    { mode: 'stare', w: 2.2, half: 0.38, a0: 0.3 },   /* down on the climb; the top ledge, where you wait for the weight, is above it */
     { mode: 'follow', w: 0.85, half: 0.19, a0: 0.6 }
   ];
   var CAPTION = [['* the chair turns as you climb.'], ['* the weights still run. nobody is using them.'],
@@ -110,6 +110,12 @@
     if (l.on == null) return { x: px(l.col), y: py(l.s, l.h) - 14 };
     return { x: G.wx[l.on] + l.dx, y: G.wy[l.on] - 9 };
   }
+  /* the hero's box at (x, y feet) touches no steel */
+  function free(x, y) {
+    var i, j;
+    for (i = -1; i <= 1; i++) for (j = 0; j <= 2; j++) if (tileSolid(Math.floor((x + i * (P.hw - 0.5)) / T), Math.floor((y - 0.5 - j * (P.hh - 1) / 2) / T))) return false;
+    return true;
+  }
   function moveWeights(carry) {
     var i, w, p, ox, oy, h = P.hero(), ww, hh, L = P.level0(), k, e;
     for (i = 0; i < WEIGHTS.length; i++) {
@@ -121,10 +127,12 @@
       ww = w.w * T; hh = w.h * T;
       if (h.vy >= 0 && Math.abs(h.y - oy) < 2.5 && h.x + P.hw > ox && h.x - P.hw < ox + ww) { h.x += p.x - ox; h.y = p.y; h.vy = 0; }
       else if (h.x + P.hw > p.x && h.x - P.hw < p.x + ww && h.y > p.y && h.y - P.hh < p.y + hh) {
-        /* it moved into you: out of the nearest side */
-        var l = h.x + P.hw - p.x, r = p.x + ww - (h.x - P.hw), u = h.y - p.y, d = p.y + hh - (h.y - P.hh), m = Math.min(l, r, u, d);
-        if (m === u) { h.y = p.y; h.vy = 0; } else if (m === d) { h.y = p.y + hh + P.hh; h.vy = Math.max(0, h.vy); }
-        else if (m === l) h.x = p.x - P.hw; else h.x = p.x + ww + P.hw;
+        /* it moved into you: out of the nearest side that is not steel (a lift coming down must not push you into the floor) */
+        var out = [[h.y - p.y, h.x, p.y], [p.y + hh - (h.y - P.hh), h.x, p.y + hh + P.hh], [h.x + P.hw - p.x, p.x - P.hw, h.y], [p.x + ww - (h.x - P.hw), p.x + ww + P.hw, h.y]]
+          .filter(function (o) { return free(o[1], o[2]); }).sort(function (a, b) { return a[0] - b[0]; })[0];
+        if (!out) continue;
+        if (out[2] < h.y) h.vy = 0; else if (out[2] > h.y) h.vy = Math.max(0, h.vy);
+        h.x = out[1]; h.y = out[2];
       }
     }
     if (!L) return;

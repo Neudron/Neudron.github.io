@@ -825,7 +825,7 @@
   var ui = null, S: any = null, open: string | null = null, fromFair = false, fairSel = 0;
   function el(tag, css, parent) { var e = document.createElement(tag); e.style.cssText = css; parent.appendChild(e); return e; }
   function mount(id) {
-    var box = el('div', 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:76;background:#08080B;display:flex;align-items:center;justify-content:center', document.body) as HTMLDivElement;
+    var box = el('div', 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:76;background:#08080B;display:flex;align-items:center;justify-content:center;font-variant-ligatures:none', document.body) as HTMLDivElement;
     box.id = 'fairStage'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'the village fair');
     var wrap = el('div', 'position:relative;line-height:0', box);
     var cv = mk(W, H);
@@ -880,7 +880,7 @@
     } else {
       if (S.done) {
         var best = flagged('s_wind_best') || S.count;
-        say = S.count >= 8 ? S.count + ' moths. best ' + best + '. the child is impressed.' : S.count + ' moths. eight makes a lantern.';
+        say = S.count >= 8 ? S.count + ' moths. best ' + best + '. the child is impressed.' : S.count + (S.count === 1 ? ' moth' : ' moths') + '. eight makes a lantern.';
         hint = label('z') + ' fly again  esc leave';
       } else {
         say = (S.say || '').replace('a d.', label('a') + ' ' + label('d') + '.').replace('w lets', label('w') + ' lets').replace('s reels', label('s') + ' reels');
@@ -898,7 +898,7 @@
     var chip = ['#08080B', '#EDE7DE', '#8A809C'];
     if (open === 'rm_fair') {
       tag(0, 160, 16, 'the village fair', ['#08080B', '#EDE7DE', '#B892FF']);
-      for (i = 0; i < 3; i++) tag(i + 1, STALL[i].x, 146, STALL[i].name, ['#08080B', i === S.sel ? '#EDE7DE' : '#8A809C', i === S.sel ? '#EDE7DE' : '#2A2438']);
+      for (i = 0; i < 3; i++) tag(i + 1, STALL[i].x, 146, STALL[i].name, ['#08080B', i === S.sel ? '#EDE7DE' : '#C9C2D8', i === S.sel ? '#EDE7DE' : '#6A6480']);
     } else if (open === 's_beads' && !S.done) {
       for (i = 0; i < 4; i++) tag(i, BOWL[i][0] + (i === 1 ? -22 : i === 3 ? 22 : i === 0 ? 20 : 22), BOWL[i][1] - 2, label('wasd'.charAt(i)), chip);
     } else if (open === 's_wind') {

@@ -1016,7 +1016,7 @@
     if (s.only < 0) for (i = 0; i < 4; i++) antenna(20 + i * 24, 6, i < s.lives);
     if (s.only < 0) {
       tx(s.i < 9 || s.phase === 'tally' ? 'curtain ' + Math.min(9, s.i + 1) + ' / 9' : 'encore ' + (s.i - 8), W - 10, 6, 16, BONE, 'r');
-      tx('score ' + s.score, W - 110, 6, 16, GLD[5], 'r');
+      tx('score ' + s.score, W - 124, 6, 16, GLD[5], 'r');
       if (s.g && s.g.s > 1) tx('speed ' + (1 + Math.round((s.g.s - 1) / 0.13)), 122, 6, 16, RED[5], 'l');
     } else tx('rank ' + RANKS[s.only].replace('–', '-'), W - 10, 6, 16, BONE, 'r');
 

@@ -92,7 +92,7 @@
   /* ── the rules: one 60 Hz frame. s.q = quiet (proof), no sound, no sparks ── */
   function fresh(side) {
     return { f: 0, lane: 1, jn: 0, dn: 0, buf: 0, flames: 3, ore: 0, lit: 0, hits: 0, inv: 0, side: side, phase: 'ride', t: 0,
-      got: {}, ram: {}, fly: false, bell: false, stretch: 0, cp: { ore: 0, lit: 0 }, q: false, why: '' };
+      got: {}, ram: {}, tk: 0, fly: false, bell: false, stretch: 0, cp: { ore: 0, lit: 0 }, q: false, why: '' };
   }
   function clone(s) {
     var o: any = {}, k;
@@ -137,7 +137,13 @@
     s.lane = n;
     fx.shift(s, d);
   }
+  /* the broken side runs a third faster: every third tick it rolls one frame more */
+  function fast(s) { return s.phase === 'ride' && fork(s, s.f) && (s.side ? s.lane >= 2 : s.lane <= 1); }
   function step(s, inp) {
+    roll(s, inp);
+    if (fast(s) && ++s.tk % 3 === 0) roll(s, { hold: inp.hold });
+  }
+  function roll(s, inp) {
     var i, e, d, st, L;
     if (s.phase === 'out') {
       if (++s.t >= 30) rewind(s, BEATS[s.stretch] * B, 1);
@@ -223,7 +229,7 @@
   function sfx(n, a?) { if (NEU.sfx && NEU.sfx[n]) NEU.sfx[n](a); }
   function burst(x, y, n, col, sp) { if (NEU.juice && NEU.juice.burst) NEU.juice.burst(x, y, n, col, sp); }
   function sx(lane) { return Math.round(VX + (lane - 1.5) * 130 / CART); }
-  var sparks: any[] = [], crashes: any[] = [], lineT = 0;
+  var sparks: any[] = [], crashes: any[] = [], lineT = 0, keysT = 0;
   function spark(x, y, n, col, vx?) { if (reduced) return; for (var q = 0; q < n && sparks.length < 90; q++) sparks.push({ x: x, y: y, vx: (vx || 0) + (Math.random() - 0.5) * 3, vy: -Math.random() * 3, life: 10 + Math.random() * 14, c: col }); }
   function say(t) { if (dom.line) { dom.line.textContent = t; dom.line.style.opacity = '1'; lineT = 170; } }
   var fx: any = {
@@ -238,7 +244,7 @@
     relight: function (s) { if (s.q) return; burst(sx(s.lane), 170, 12, '#ffe9a8', 120); J('small'); sfx('stinger', 2); },
     secret: function (s) { if (s.q) return; burst(sx(s.lane), 160, 22, '#ece2cc', 150); J('large'); sfx('stinger', 3); say('the bell is yours now.'); if (NEU.save) NEU.save.flag('cart_bell', 1); },
     hurt: function (s, why) { if (s.q) return; burst(sx(s.lane), why === 'beam' ? 160 : 196, 16, '#ff5a3c', 180); J(s.flames <= 0 ? 'large' : 'medium', { dx: 0, dy: why === 'beam' ? -1 : 1 }); sfx('hurt'); },
-    back: function (s) { if (s.q) return; sparks.length = 0; crashes.length = 0; },
+    back: function (s) { if (s.q) return; sparks.length = 0; crashes.length = 0; if (dom.keys) { dom.keys.style.opacity = '1'; keysT = 180; } },
     stretch: function (s, i) {
       if (s.q) return;
       if (i === 2) say('the line splits.');
@@ -706,7 +712,7 @@
       /* the count sits right of the ore icon at canvas 90,12 of a 480x270 frame shown with object-fit: cover */
       dom.ore = mk('left:calc(50vw - max(100vw, 177.78vh) * 0.3104);top:calc(50vh - max(100vh, 56.25vw) * 0.466);font-size:32px;line-height:32px;text-shadow:2px 2px 0 #000');
       dom.line = mk('left:0;right:0;top:12%;text-align:center;font-size:32px;text-shadow:2px 2px 0 #000;transition:opacity .2s;opacity:0');
-      dom.keys = mk('left:0;right:0;bottom:16px;text-align:center;white-space:pre;font-size:16px;color:#C9C2D8;text-shadow:2px 2px 0 #000;transition:opacity .4s');
+      dom.keys = mk('left:0;right:0;bottom:24px;text-align:center;white-space:pre;font-size:32px;color:#C9C2D8;text-shadow:2px 2px 0 #000;transition:opacity .4s');
       dom.card = mk('left:50%;top:50%;transform:translate(-50%,-50%);min-width:360px;padding:32px 48px;border:2px solid #EDE7DE;outline:4px solid #030205;background:#08060e;text-align:center;font-size:32px;line-height:1.6;display:none;white-space:pre-line');
       document.body.appendChild(overlay);
     } else {
@@ -782,6 +788,7 @@
     if (S0.f === 420 && dom.keys) dom.keys.style.opacity = '0';
     if (S0.f === BEATS[1] * B + 20 && dom.keys) { dom.keys.style.opacity = '1'; }
     if (S0.f === BEATS[1] * B + 240 && dom.keys) dom.keys.style.opacity = '0';
+    if (keysT > 0 && --keysT === 0 && dom.keys) dom.keys.style.opacity = '0';   /* back after a loss */
     if (S0.phase === 'card' && S0.t > 600) finish();
     dirty = true;
   }

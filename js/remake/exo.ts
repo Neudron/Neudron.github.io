@@ -594,8 +594,9 @@
     for (i = S.hz.length - 1; i >= 0; i--) {
       h = S.hz[i]; k = S.f - h.t0;
       if (k >= h.end) { S.hz.splice(i, 1); continue; }
-      if (k < 0 || S.iframes > 0 || F.dashI > 0) continue;
+      if (k < 0 || S.iframes > 0 || F.dashI > 0 || h.did) continue;
       if (hurtAt(h, k, F.x, F.y, moving)) {
+        if (h.k === 'train') h.did = 1;   /* one heart a pass: eight carriages must not take half the bar */
         why = h.col === 'o' ? 'keep moving' : h.col === 'g' ? 'hold still' : '';
         hurtPlayer(1, why);
         break;
@@ -808,11 +809,12 @@
     var list = [], n = 0;
     return {
       get: function (str, size, col, x, y, ax?) {
+        str = String(str).replace(/f(?=[fil])/g, 'f\u200C');   /* or Pixelify fuses "first" */
         var s = list[n], key = str + '|' + size + '|' + col, t;
         if (!s) { s = list[n] = new pixi.Sprite(); parent.addChild(s); }
         n++;
         if (s.key !== key) {
-          t = gfx.text(String(str), { fontFamily: 'Pixelify Sans', fontSize: size, fill: col, stroke: { color: '#05050A', width: 4 } });
+          t = gfx.text(str, { fontFamily: 'Pixelify Sans', fontSize: size, fill: col, stroke: { color: '#05050A', width: 4 } });
           s.texture = t.texture; s.scale.copyFrom(t.scale); s.key = key; t.destroy();
         }
         s.anchor.set(ax === undefined ? 0.5 : ax, 0.5); s.position.set(Math.round(x), Math.round(y)); s.visible = true; s.alpha = 1;
@@ -1025,6 +1027,7 @@
       V.txt.get(LINE[ORDER[i]], 32, '#8A8598', x, y + 96);
       V.txt.get(String(i + 1), 16, on ? '#B892FF' : '#5A5668', x - cw / 2 + 16, y - 112);
     }
+    G.rect(W / 2 - 210, y + 148, 420, 40).fill(0x08060E);   /* the arena's bone line runs under these words */
     V.txt.get('left / right, ' + keyName('z') + ' to open', 32, '#8A8598', W / 2, y + 168);
   }
   function glow2(x, y, r, col, a) { var s = V.uiS.get(tex('glow', glowCv), x, y); s.tint = col; s.alpha = a; s.scale.set(r / 32); s.blendMode = 'add'; }
@@ -1058,7 +1061,7 @@
       var p = pops[i];
       p.t++;
       if (p.t > 40) { pops.splice(i, 1); continue; }
-      V.txt.get(String(p.n), 16, '#FFC46A', p.x, p.y - p.t * 0.7).alpha = 1 - p.t / 40;
+      V.txt.get(String(p.n), 32, '#FFC46A', p.x, p.y - p.t * 0.7).alpha = 1 - p.t / 40;
     }
   }
   var lastDraw = 0, rt = 0;
@@ -1161,7 +1164,7 @@
       adapter: { targets: function () { return tgs; }, damage: function (t, n, kind) { strike(t, kind); }, hurtPlayer: function (n) { hurtPlayer(n); }, phase: function () { return stageNo(); } }
     });
     V.mask.clear(); V.mask.rect(box.AX, box.AY, box.AW, box.AH).fill(0xFFFFFF);
-    caption(id === 'thanatos' ? '* thanatos. it has a timetable.' : id === 'ares' ? '* ares. it brought every hand.' : '* artemis and apollo. they watch how you move.', 170);
+    caption(id === 'thanatos' ? '* thanatos. it has a timetable. hit the cars that glow.' : id === 'ares' ? '* ares. it brought every hand.' : '* artemis and apollo. they watch how you move.', 170);
     juice('medium'); sfx('stinger');
     musicAt = -1; music();
   }
