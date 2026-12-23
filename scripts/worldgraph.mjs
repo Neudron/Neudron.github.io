@@ -16,8 +16,15 @@ const ROOM_FILES = ['rooms-a.js', 'rooms-d.js', 'rooms-e.js', 'rooms-g.js', 'roo
   'gen-wex-woods.js', 'gen-wex-city.js', 'gen-wex-savanna.js', 'gen-wex-lab.js'];
 const PLAT_FILES = ['mountain.js', 'dungeon.js'];
 const MODE_EDGES = [
-  { from: 'p1_tavern', to: 'm0', spawn: null, via: 'mode', mode: 'platform' },
+  { from: 'h2_machine', to: 'm0', spawn: null, via: 'mode', mode: 'elevator' },   /* cart, then the lift's ? button */
   { from: 'm7', to: 'p1_tavern', spawn: null, via: 'mode', mode: 'platform' },
+  { from: 'p1_tavern', to: 'h0', spawn: null, via: 'mode', mode: 'platform' },   /* the painting picks the way down (rooms-p.js finish) */
+  { from: 'p1_tavern', to: 'v0', spawn: null, via: 'mode', mode: 'platform' },
+  { from: 'h3', to: 'p1_tavern', spawn: null, via: 'mode', mode: 'platform' },
+  { from: 'v3', to: 'p1_tavern', spawn: null, via: 'mode', mode: 'platform' },
+  { from: 'x1_spiral', to: 'x2_arena', spawn: 'stair', via: 'mode', mode: 'climb' },
+  { from: 'dgn', to: 't0', spawn: null, via: 'mode', mode: 'dungeon' },   /* the hut's tutorial door */
+  { from: 't0', to: 'dgn', spawn: null, via: 'mode', mode: 'dungeon' },
   { from: 'd_city', to: 'dgn', spawn: null, via: 'mode', mode: 'dungeon' },
   { from: 'dgn', to: 'd_city', spawn: null, via: 'mode', mode: 'dungeon' },
   { from: 'dgn', to: 'e_home', spawn: 'lift', via: 'mode', mode: 'elevator' }
@@ -29,7 +36,7 @@ const MODE_EDGES = [
 // Platform ascent and the tavern exits intentionally move forward or return to the woods.
 const ONE_WAY = new Set([
   'e_home>wex_savanna_01', 'dgn>e_home',
-  'p1_tavern>m0', 'm7>p1_tavern',
+  'h2_machine>m0', 'm7>p1_tavern', 'p1_tavern>h0', 'p1_tavern>v0', 'h3>p1_tavern', 'v3>p1_tavern',
   'p1_tavern>a_woods',
   'e_home>a1_clearing',
   'g_hall>a1_clearing', 'a_woods>h1_storm', 'x2_arena>x0_foyer',

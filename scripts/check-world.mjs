@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'acorn';
-import { buildGraph, validate } from './worldgraph.mjs';
+import { buildGraph, validate, reachability } from './worldgraph.mjs';
 import { listSources, readSource } from './lib/source.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -58,6 +58,10 @@ const hard = problems.filter(p => HARD.test(p));
 const advisory = problems.filter(p => !HARD.test(p));
 check('no hard graph problems (' + graph.roomIds.length + ' rooms, ' + graph.edges.length + ' edges)',
   hard.length === 0, hard);
+/* every room and level has a way in from a new game; one that only the dev console opens does not ship */
+const found = new Set(reachability(graph, [graph.roomAliases.a1_clearing.id]).reached);
+const lost = graph.roomIds.concat(graph.levelIds).filter(id => !found.has(id));
+check('every room and level is reachable from the start', lost.length === 0, lost);
 if (advisory.length) console.log('  note advisory: ' + advisory.join('; '));
 
 /* 4. the shipped module itself: pure, disabled, API-complete. */
