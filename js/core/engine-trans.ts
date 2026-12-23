@@ -40,9 +40,11 @@
     return active;
   }
   function disposePixi(a) {
-    if (!a) return;
-    if (a._texOld) { a._texOld.destroy(true); a._texOld = null; }
-    if (a._texNew) { a._texNew.destroy(true); a._texNew = null; }
+    var texs = a ? [a._texOld, a._texNew].filter(Boolean) : [];
+    if (!texs.length) return;
+    a._texOld = a._texNew = null;
+    /* next task, not now: a scene closing on this tick still renders its last frame from these sprites (gfx.release) */
+    setTimeout(function () { texs.forEach(function (x) { x.destroy(true); }); }, 0);
   }
   function step(dt) {
     if (!active) return false;
