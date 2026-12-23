@@ -59,17 +59,18 @@
   S.command({ id: 'moment.load', label: 'back to the last moment', words: 'load savestate retry checkpoint return', run: function () { load(); } });
   S.provide('moments', function () { return list().map(function (m, i) { return { id: 'moment.load:' + (i + 1), label: 'go back to: ' + m.name, words: 'moment load savestate', run: function () { load(m); } }; }); });
 
+  document.head.appendChild(h('style', { text: '#studio .mo-item .st-pinbtn{opacity:.45}#studio .mo-item:is(:hover,:focus-within) .st-pinbtn,#studio .mo-item .st-pinbtn[aria-pressed=true],#studio .mo-item .st-pinbtn:focus-visible{opacity:1}' }));
   S.tab({ id: 'moments', label: 'moments', live: true, draw: function (el) {
     el.appendChild(S.note('A moment is a place to come back to. Hold F2 for the quick menu.'));
     el.appendChild(S.button('save this moment', save));
     if (!list().length) el.appendChild(S.note('None yet. Save one in a fight, a room or a level.'));
     list().forEach(function (m, i) {
       var name = h('input', { value: m.name, 'aria-label': 'name of moment ' + (i + 1), onchange: function () { m.name = name.value.trim() || m.name; name.value = m.name; S.savePrefs(); } });
-      el.appendChild(h('div', { 'class': 'st-item', style: 'flex-wrap:wrap;gap:4px' }, [name,
+      el.appendChild(h('div', { 'class': 'st-item mo-item', style: 'flex-wrap:wrap;gap:4px' }, [name,
         h('small', { style: 'flex:1;color:#8A8598', text: new Date(m.time).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) }),
         S.button('go', function () { load(m); }),
-        S.pinBtn('moment.load:' + (i + 1)),
-        S.button('delete', function () { list().splice(list().indexOf(m), 1); S.savePrefs(); S.refresh(); })]));
+        S.button('delete', function () { list().splice(list().indexOf(m), 1); S.savePrefs(); S.refresh(); }),
+        S.pinBtn('moment.load:' + (i + 1))]));
     });
   } });
 })();

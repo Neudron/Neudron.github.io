@@ -270,7 +270,7 @@
     '#studio .bs-top .st-list{margin:5px 0 0;gap:3px}#studio .bs-top button{padding:1px 5px;min-height:26px}#studio .bs-top .bs-subs{gap:2px}#studio .bs-top .bs-subs button{padding:1px 4px;font-size:13px;min-height:24px}' +
     '#studio .bs-atk{gap:2px;padding:0;height:28px;font-size:14px}#studio .bs-atk>span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#studio .bs-atk .bs-tag{flex:none;font-style:normal;font-size:12px;color:#B892FF;padding:0 2px;white-space:nowrap}#studio .bs-atk button{min-height:22px;height:22px;padding:0 3px;font-size:13px}#studio .bs-atk .st-pinbtn{opacity:.45;padding:0 2px}#studio .bs-atk:is(:hover,:focus-within) .st-pinbtn,#studio .bs-atk .st-pinbtn[aria-pressed=true],#studio .bs-atk .st-pinbtn:focus-visible{opacity:1}#studio .bs-atk.bs-run>span{color:#B892FF}' +
     '#studio .bs-edit{border-left:2px solid #B892FF;padding-left:10px;margin-bottom:8px}' +
-    'body.bs-open .tphud{left:calc((100vw - var(--st-w,400px))/2)}' }));
+    'body.bs-open .tphud:not(.is-dock){left:calc((100vw - var(--st-w,400px))/2)}' }));
 
   function subs(d, all) {
     var extra = Object.keys(d.extra || {}), has: any = { attacks: all.length, phases: d.phases.length, stats: d.stats.length, order: d.order, timing: extra.some(function (k) { return !/^phase/.test(k); }), difficulty: 1 };
@@ -294,7 +294,7 @@
         el.appendChild(r.el = h('div', { 'class': 'st-item bs-atk' }, [r.name, r.tag,
           can ? h('button', { type: 'button', text: 'force', onclick: function () { force(fight, a.id); status(); } }) : null, r.repeat,
           S.button('edit', function () { openAtk = openAtk === a.path ? '' : a.path; S.refresh(); }, openAtk === a.path),
-          can ? S.pinBtn(cmd) : null]));
+          can ? S.pinBtn(cmd) : h('span', { style: 'flex:none;width:27px' })]));
         rows.push(r);
         if (openAtk !== a.path) return;
         el.appendChild(r.box = h('div', { 'class': 'bs-edit' }));
