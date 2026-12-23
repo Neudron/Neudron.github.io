@@ -3,10 +3,9 @@
 
    The sky is flat --page with square stars, five screen px each, that blink
    between two brightnesses: a hard step reads as 16-bit, a fade as modern.
-   It never moves with the scroll: a whole sky sliding or turning behind the
-   text is what makes people seasick. Stars only answer what is near them:
-   they light up round the pointer, step aside for the moon, and jump when it
-   lands. The moon and the cat are cat.js.
+   Neither they nor the moon move with the scroll: a whole sky sliding or
+   turning behind the text is what makes people seasick. Stars only light up
+   round the pointer. What does move is the cat (cat.js).
 
    The footer (a strip of turf, two graves, a lamp) is not there until the
    page has been read to the end. sans.js marks the body with is-foot when it
@@ -114,13 +113,27 @@
     return c;
   }
 
+  /* the moon: a flat disc, five holes, a shadow down one side. It hangs still, and the cat sleeps on it. */
+  var MR = 20, HOLES = [[-7.5, -6, 4], [6, -9, 2.5], [3, 4.5, 4.7], [-9, 7.5, 2.6], [11, 1.5, 2.2]];
+  function MX() { return Math.round(W * 0.87); }
+  function MY() { return Math.round(H * 0.35); }
+  function bakeMoon(C) {
+    return bake(MR * 2, MR * 2, function (x, y) {
+      var u = x + 0.5 - MR, v = y + 0.5 - MR, i;
+      if (Math.hypot(u, v) >= MR) return '';
+      if (Math.hypot(u + 6, v + 4.5) >= MR + 2.5) return C.moon[2];
+      for (i = 0; i < HOLES.length; i++) if (Math.hypot(u - HOLES[i][0], v - HOLES[i][1]) < HOLES[i][2]) return C.moon[1];
+      return C.moon[0];
+    });
+  }
+
   function theme() {
     var key = lit ? 'day' : 'night', C: any = lit ? DAY : NIGHT;
-    if (!art[key]) art[key] = { C: C, ledge: bakeLedge(C), unlit: bakeLedge(Object.assign({}, C, { lamp: [C.ground[4], C.ground[4]] })) };
+    if (!art[key]) art[key] = { C: C, moon: bakeMoon(C), ledge: bakeLedge(C), unlit: bakeLedge(Object.assign({}, C, { lamp: [C.ground[4], C.ground[4]] })) };
     return art[key];
   }
   /* ── stars ──────────────────────────────────────────────────────── */
-  var gifts = [], flights = [], rings = [];   /* stars out of the cat's fur: settled (as shares of the screen), and still rising; and landings of the moon */
+  var gifts = [], flights = [];   /* stars out of the cat's fur: settled (as shares of the screen), and still rising */
   function scatter() {
     var n = Math.round(w * h * 0.00011), i;
     stars = [];
@@ -139,9 +152,8 @@
     layoutSecret: layoutSecret,
     setLit: function (on) { lit = !!on; moved = true; paint(performance.now()); },
     /* for cat.js */
-    bake: bake, skin: function () { return lit ? DAY : NIGHT; }, scale: function () { return S; }, stir: function () { moved = true; },
+    bake: bake, skin: function () { return lit ? DAY : NIGHT; }, scale: function () { return S; }, moon: function () { return { x: MX() * S, y: MY() * S }; },
     foot: function () { var g = groundTop(GX + 18) + footY(); return { x: (GX + 18) * S, stone: (g - 15) * S, ground: g * S, up: lift > 0.98 }; },
-    ring: function (x, y) { if (!reduce) rings.push([x, y, performance.now()]); },
     gift: function (x, y) { flights.push([x, y, clamp(x / w + (hs(flights.length + gifts.length, 1, 91) - 0.5) * 0.3, 0.03, 0.97), clamp(y / h - 0.14 - hs(gifts.length, 2, 92) * 0.3, 0.04, 0.8), performance.now()]); },
     onSecret: null    // sans.js sets this: the reward for clicking the hidden star
   };
@@ -181,19 +193,18 @@
   }
 
   /* ── painting ───────────────────────────────────────────────────── */
-  function drawSky(C, now) {
-    var M = NEU.moon, i, j, s, x, y, d, near, b, q;
+  function drawSky(A, now) {
+    var C = A.C;
+    var i, j, s, x, y, near, b, q;
     ctx.globalAlpha = 1; F(ctx, 0, 0, w, h, C.page);
     for (i = 0; i < stars.length; i++) {
       s = stars[i]; x = s.x; y = s.y;
-      if (M && !M.ground) { d = Math.hypot(x - M.x, y - M.y) || 1; if (d < M.r + 34) { q = (M.r + 34 - d) * Math.min(1, d / M.r + 0.4) / d; x += Math.round((x - M.x) * q); y += Math.round((y - M.y) * q); } }   /* it bowls them out of the way */
-      for (j = 0; j < rings.length; j++) if (Math.abs(Math.hypot(x - rings[j][0], y - rings[j][1]) - (now - rings[j][2]) * 0.75) < 30) y -= STAR;
       near = !reduce && (x - px) * (x - px) + (y - py) * (y - py) < GLOW_R2;
       b = near ? Math.min(1, s.base + 0.35) : !s.tw || reduce || Math.floor((now + s.ph) / s.tw) % 2 === 0 ? s.base : s.base * 0.3;
       if (near) { ctx.globalAlpha = 0.45 * b; F(ctx, x - STAR, y, STAR * 3, STAR, C.star[s.ci]); F(ctx, x, y - STAR, STAR, STAR * 3, C.star[s.ci]); }
       ctx.globalAlpha = b; F(ctx, x, y, STAR, STAR, C.star[s.ci]);
     }
-    ctx.globalAlpha = 1;
+    ctx.globalAlpha = 1; ctx.drawImage(A.moon, (MX() - MR) * S, (MY() - MR) * S, MR * 2 * S, MR * 2 * S);
     for (i = flights.length - 1; i >= 0; i--) {   /* up, slowing, with a two-step tail; then it is a star like the others */
       s = flights[i]; b = reduce ? 1 : (now - s[4]) / 1100;
       if (b >= 1) { gifts.push([s[2], s[3]]); stars.push(settled([s[2], s[3]])); flights.splice(i, 1); if (gifts.length > 200) gifts.shift(); continue; }
@@ -205,8 +216,7 @@
   var lift = 0;
   function footY() { return Math.round(H * 0.94) - 40 + Math.round(Math.pow(1 - clamp(lift / 0.55, 0, 1), 3) * H * 0.2); }
   function drawFoot(A, now) {
-    var C = A.C, t = reduce ? 0 : now, e, y = footY(), i, x, g, L = GX + 58, on, M = NEU.moon;
-    if (M && M.ground) ctx.drawImage(M.art(), Math.round(M.x / S) - M.r / S - M.pad, Math.round((M.y - M.r) / S));   /* behind the graves */
+    var C = A.C, t = reduce ? 0 : now, e, y = footY(), i, x, g, L = GX + 58, on;
     on = lift > 0.98 || lift > 0.88 && lift < 0.92;
     ctx.drawImage(on ? A.ledge : A.unlit, 0, y);
     for (i = 0; i < W / 14; i++) {   /* wind: one gust walks along the grass */
@@ -226,10 +236,9 @@
   function paint(now) {
     if (!W) return;
     moved = false;
-    while (rings.length && now - rings[0][2] > 420) rings.shift();
     var A = theme();
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.imageSmoothingEnabled = false;
-    drawSky(A.C, reduce ? 0 : now);
+    drawSky(A, reduce ? 0 : now);
     if (secretReady) {
       ctx.globalAlpha = reduce || Math.floor(performance.now() / 2000) % 2 === 0 ? 1 : 0.35;
       F(ctx, secretDocX - (window.scrollX || window.pageXOffset || 0), secretDocY - (window.scrollY || window.pageYOffset || 0), STAR, STAR, A.C.secret);
@@ -255,7 +264,7 @@
     if (!visible || document.body.classList.contains('is-playing') || (NEU.kernel && NEU.kernel.current())) return;
     var up = document.body.classList.contains('is-foot') ? 1 : 0;
     if (lift !== up) { lift = reduce ? up : clamp(lift + (up ? dt / 1300 : -dt / 420), 0, 1); moved = true; }
-    if (!moved && !rings.length && !flights.length && (reduce || now - last < FRAME_MS)) return;
+    if (!moved && !flights.length && (reduce || now - last < FRAME_MS)) return;
     last = now;
     paint(now);
   }
