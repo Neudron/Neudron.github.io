@@ -6,7 +6,7 @@
   var NEU = window.NEU = window.NEU || {};
 
   var W = 480, H = 270;
-  var START = 60, REST = 197, FIRE = 225;   /* top of the hero, 46 px tall; the fire's rim */
+  var START = 54, REST = 191, FIRE = 225;   /* top of the hero, 52 px tall; the fire's rim */
   /* Owner decision A2: skin-dissolve burst and particles keep snail-acid green (matches snail.ts). */
   var ACID_LO = '#39FF6A', ACID_HI = '#9AFF8A';
   var GRANTS = ['phaseslayer', 'pulse_rifle', 'exoblade', 'magnomaly'];
@@ -109,7 +109,7 @@
   }
   /* ── art: 480 x 270. Static planes are baked once per light level; the frame is composed on one canvas ──── */
   var FLOOR = 243, HX = 213, FIRE_X = 284, FIRE_Y = 224, MOON_X = 132, MOON_Y = 48, MOON_R = 27;
-  var ORX = 100, ORY = 130, SLOPE = (START + 31 - ORY) / (HX - ORX);   /* the beam: a straight line from the palm through the chest */
+  var ORX = 100, ORY = 130, SLOPE = (START + 37 - ORY) / (HX - ORX);   /* the beam: a straight line from the palm through the chest */
   var art = null, shed = [], embers = [], power = 1, cv2 = null, c2 = null;
   function mk(w, h) {
     var c = document.createElement('canvas');
@@ -461,11 +461,15 @@
   }
 
   /* ── the hero: the walk sprite doubled along its own corners, and the skeleton that fits inside it ── */
-  var HALF = ['', '', '', '', '..........kkkkk', '.......kkkbbbbb', '.....kkbbbbbbbb', '....kbbbbbbbbbb', '...kbbbbbbbbbbb', '...kbbbbbbbbbbb', '..kbbbbbbbbbbbb', '..kbbbbbbbbbbbb', '..kbbbbbbbbbbbb', '..kbbbooobbbbbb', '..kbbooooobbbbb', '..kbbooooobbbbb', '..kbbooooobbbbb', '..kkbooooobbbbo', '...kbbooobbbboo', '...kkbbbbbbbboo', '....kkbbbbbbbbb', '.....kkbobobobo', '......kbobobobo', '......kbbbbbbbb',
-    '.....kwwwwwwwww', '....kwwwwwwwwww', '....kWWwwWWwwWW', '.....kkWWWWWWWW', '..kkkkkkkkkkkkb', '.kbbkbbbbbbbbbb', '.kbkkkkkkkkkkkb', '.kbk.kbbbbbbbbb', '.kbk.kbkkkkkkkb', '.kbk.kkbbbbbbbb', '.kbk..kbkkkkkkb', '.kbbk.kkbbbbbbb', 'kbkbk..kkkkkkkb', 'kbkbk.kbbbbbbbb', '.k.k..kbbkkkbbb', '.......kkbbkkkk', '.......kbbk....', '.......kbbk....', '.......kbbk....', '......kkbbk....', '.....kbbbbk....', '.....kkkkkk....'];
+  var HALF = ['', '', '', '', '', '', '..........kkkkk', '.......kkkbbbbb', '.....kkbbbbbbbb',
+    '....kbbbbbbbbbb', '...kbbbbbbbbbbb', '...kbbbbbbbbbbb', '..kbbbbbbbbbbbb', '..kbbbbbbbbbbbb', '..kbbbbbbbbbbbb', '..kbbbooobbbbbb', '..kbbooooobbbbb', '..kbbooooobbbbb',
+    '..kbbooooobbbbb', '..kkbooooobbbbo', '...kbbooobbbboo', '...kkbbbbbbbboo', '....kkbbbbbbbbb', '.....kkbobobobo', '......kbobobobo', '......kbbbbbbbb', '......kwwwwwwww',
+    '.....kwwwwwwwww', '.....kWwwWWwwWW', '......kkWWWWWWW', '....kkkkkkkkkkb', '...kbbkbbbbbbbb', '...kbkkkkkkkkkb', '...kbk.kbbbbbbb', '...kbk.kbkkkkkb', '...kbk.kbbbbbbb',
+    '...kbk.kbkkkkkb', '...kbk.kkbbbbbb', '...kbk..kkkkkkb', '...kbbk.kkkkkkb', '..kbkbk.kbbbbbb', '..kbkbk.kbbkkbb', '...k.k..kkbbkkk', '.........kbbk..', '.........kbbk..',
+    '.........kbbk..', '.........kbbk..', '.........kbbk..', '.........kbbk..', '........kkbbk..', '.......kbbbbk..', '.......kkkkkk..'];
   function boneAt(x, y) { var s = HALF[y] || ''; return s[x < 15 ? x : 29 - x] || '.'; }
   function bakeBone(ray) {
-    return bake(30, 46, function (x, y) {
+    return bake(30, 52, function (x, y) {
       var c = boneAt(x, y), lft, rgt;
       if (c === '.') return '';
       if (ray) return c === 'b' ? (boneAt(x - 1, y) !== 'b' || boneAt(x, y - 1) !== 'b' ? '#ffffff' : '#d4b8ff') : c === 'o' ? '#1c0a48' : '';
@@ -479,11 +483,11 @@
     });
   }
   function heroGrid(asleep) {
-    var L = NEU.engineLook, k = mk(15, 23).getContext('2d'), px = null, s = [], o = [], x, y, i, p, a, b, c, d;
-    if (L && L.drawPlayer) { L.drawPlayer(k, 7, 23, 'down', 0, false, 1, asleep ? 1 : 1000); px = k.getImageData(0, 0, 15, 23).data; }
-    for (i = 0; i < 345; i++) s.push(px ? px[i * 4 + 3] > 99 ? '#' + (16777216 + (px[i * 4] << 16) + (px[i * 4 + 1] << 8) + px[i * 4 + 2]).toString(16).slice(1) : '' : boneAt((i % 15) * 2, Math.floor(i / 15) * 2) === '.' ? '' : '#6c57ac');
-    var at = function (u, v) { return u < 0 || v < 0 || u > 14 || v > 22 ? '' : s[v * 15 + u]; };
-    for (y = 0; y < 46; y++) for (x = 0; x < 30; x++) {   /* scale2x: corners follow the drawing instead of doubling its steps */
+    var L = NEU.engineLook, k = mk(15, 26).getContext('2d'), px = null, s = [], o = [], x, y, i, p, a, b, c, d;
+    if (L && L.drawPlayer) { L.drawPlayer(k, 7, 26, 'down', 0, false, 1, asleep ? 1 : 1000); px = k.getImageData(0, 0, 15, 26).data; }
+    for (i = 0; i < 390; i++) s.push(px ? px[i * 4 + 3] > 99 ? '#' + (16777216 + (px[i * 4] << 16) + (px[i * 4 + 1] << 8) + px[i * 4 + 2]).toString(16).slice(1) : '' : boneAt((i % 15) * 2, Math.floor(i / 15) * 2) === '.' ? '' : '#6c57ac');
+    var at = function (u, v) { return u < 0 || v < 0 || u > 14 || v > 25 ? '' : s[v * 15 + u]; };
+    for (y = 0; y < 52; y++) for (x = 0; x < 30; x++) {   /* scale2x: corners follow the drawing instead of doubling its steps */
       i = x >> 1; p = y >> 1; a = at(i, p - 1); b = at(i + 1, p); c = at(i - 1, p); d = at(i, p + 1);
       o.push(!(y & 1) ? !(x & 1) ? (c === a && c !== d && a !== b ? a : at(i, p)) : (a === b && a !== c && b !== d ? b : at(i, p)) : !(x & 1) ? (d === c && d !== b && c !== a ? c : at(i, p)) : (b === d && b !== a && d !== c ? d : at(i, p)));
     }
@@ -491,8 +495,8 @@
   }
   /* rim colours per side (left, right, top, bottom) over a body colour pulled toward the light around it */
   function dress(s, rim, tint, k) {
-    var at = function (x, y) { return x < 0 || y < 0 || x > 29 || y > 45 ? '' : s[y * 30 + x]; };
-    return bake(30, 46, function (x, y) {
+    var at = function (x, y) { return x < 0 || y < 0 || x > 29 || y > 51 ? '' : s[y * 30 + x]; };
+    return bake(30, 52, function (x, y) {
       var c = at(x, y);
       if (!c) return '';
       if (rim[0] && !at(x - 1, y)) return rim[0];
@@ -506,10 +510,10 @@
   function mixFor(level) {
     var c = art.mix[level], k;
     if (c) return c;
-    c = art.mix[level] = mk(30, 46); k = c.getContext('2d');
+    c = art.mix[level] = mk(30, 52); k = c.getContext('2d');
     k.drawImage(art.bone, 0, 0);
     for (var y = 0; y < 46; y++) for (var x = 0; x < 30; x++) {
-      var v = y / 46 * 0.62 + noise(x / 5, y / 5, 61) * 0.38 - (1 - level / 14);
+      var v = y / 52 * 0.62 + noise(x / 5, y / 5, 61) * 0.38 - (1 - level / 14);
       if (v > 0) k.drawImage(art.floorSkin, x, y, 1, 1, x, y, 1, 1);
       if (v > 0 && v < 0.07 && art.solid[y * 30 + x]) F(k, x, y, 1, 1, v < 0.035 ? ACID_HI : ACID_LO);
     }
@@ -610,7 +614,7 @@
       airSkin: dress(asleep, ['#f0e0ff', '#a97cf0', '#7a4cc8', '#e2c8ff'], '#a070f0', 0.24), fallSkin: dress(asleep, ['#b892f8', '', '#e6d2ff', ''], '#5a3a9c', 0.16),
       floorSkin: dress(awake, ['#9a74e0', '#ffb45e', '#c9a8fa', ''], '#6a3a7c', 0.08), rayBone: bakeBone(true), rayBody: null
     };
-    art.rayBody = bake(30, 46, function (x, y) { var s = asleep, a = function (u, v) { return u < 0 || v < 0 || u > 29 || v > 45 ? '' : s[v * 30 + u]; }; return !a(x, y) ? '' : a(x - 1, y) && a(x + 1, y) && a(x, y - 1) && a(x, y + 1) ? '#35147c' : '#e6d0ff'; });
+    art.rayBody = bake(30, 52, function (x, y) { var s = asleep, a = function (u, v) { return u < 0 || v < 0 || u > 29 || v > 51 ? '' : s[v * 30 + u]; }; return !a(x, y) ? '' : a(x - 1, y) && a(x + 1, y) && a(x, y - 1) && a(x, y + 1) ? '#35147c' : '#e6d0ff'; });
     paintStage(); for (i = 0; i < 3; i++) art.stage.push(lit(0, 0, i / 2));
     for (f = 0; f < 6; f++) {
       paintFigure(f); art.fig.push([0, 1, 2].map(function (n) { return lit(0, 98, n * 0.6); }));
@@ -657,12 +661,12 @@
     if (by >= REST) F(c, HX - 13, FLOOR - 1, 27, 2, '#120a22'), F(c, HX - 9, FLOOR + 1, 19, 1, '#120a22');
     if (skin >= 1 && by < REST) {
       if (held) {
-        by += Math.floor(T * 7) & 1; drawWake(c, T, by); drawScarf(c, T, HX + 9, by + 25, false);
+        by += Math.floor(T * 7) & 1; drawWake(c, T, by); drawScarf(c, T, HX + 9, by + 27, false);
         if (!noFlash() && (age > 0.46 && age < 0.72 || age > 1.14 && age < 1.4)) { c.drawImage(art.rayBody, x, by); c.drawImage(art.rayBone, x, by); }
         else c.drawImage(art.airSkin, x, by);
       } else if (by > START) {
         for (i = 0; i < 6; i++) { p = 10 + hs(i, 4, 7) * 34; F(c, HX - 17 + i * 7, Math.round(by - 6 - p - (Math.floor(T * 14 + i) % 3) * 4), i % 2 ? 1 : 2, Math.round(p), i % 3 ? '#7a4cc8' : '#c9a6ff'); }
-        drawScarf(c, T, HX + 5, by + 24, true); c.drawImage(art.fallSkin, x, by);
+        drawScarf(c, T, HX + 5, by + 26, true); c.drawImage(art.fallSkin, x, by);
       } else c.drawImage(art.fallSkin, x, by + (Math.floor(T * 5) & 1));
     } else if (skin >= 1) c.drawImage(art.floorSkin, x, by);
     else if (skin > 0) {
@@ -670,7 +674,7 @@
       for (i = 0; i < 12; i++) { p = (T * (0.8 + hs(i, 1, 90)) + hs(i, 2, 90)) % 1; F(c, Math.round(HX - 14 + hs(i, 3, 90) * 28 + Math.sin(p * 6 + i) * 3), Math.round(by + (1 - skin) * 40 - p * 34), p < 0.5 ? 2 : 1, p < 0.5 ? 2 : 1, i & 1 ? ACID_LO : ACID_HI); }
     } else {
       i = rm ? 0 : Math.floor(T * 1.1) & 1;   /* it breathes out of habit */
-      c.drawImage(art.bone, 0, 28, 30, 18, x, by + 28, 30, 18); c.drawImage(art.bone, 0, 0, 30, 28, x, by + i, 30, 28);
+      c.drawImage(art.bone, 0, 30, 30, 22, x, by + 30, 30, 22); c.drawImage(art.bone, 0, 0, 30, 30, x, by + i, 30, 30);
     }
     for (i = 0; i < parts.length; i++) { p = parts[i]; F(c, Math.round(p.x) - 1, Math.round(p.y), 4, 2, p.c); F(c, Math.round(p.x), Math.round(p.y) - 1, 2, 4, p.c); }
     c.drawImage(art.near, 0, 0);
@@ -690,7 +694,7 @@
     if (shookNow) shook = true;
     g.drawImage(cv2, 0, 0);
     if (skin <= 0) {   /* pinpoints in the sockets: he is still looking at the fire */
-      i = reduced() ? 0 : Math.floor(age * 1.1) & 1; y = Math.round(bodyY) + 15 + i;
+      i = reduced() ? 0 : Math.floor(age * 1.1) & 1; y = Math.round(bodyY) + 17 + i;
       if (reduced() || Math.floor(age * 3) % 13 !== 6) { F(g, HX - 7, y, 2, 2, '#F4F0E6'); F(g, HX + 7, y, 2, 2, '#F4F0E6'); }
     }
     if (fxT >= 0 && fxT <= 0.9 && NEU.fxBurst && !noFlash()) NEU.fxBurst(g, 'fxGigBoomV', HX, REST + 20, fxT / 0.9, 1.5);

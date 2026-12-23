@@ -426,7 +426,7 @@
       '<path class="glow" d="M50 4 44 15 52 24 45 37 51 60"/>' +
       '<path class="core" d="M50 4 44 15 52 24 45 37 51 60"/>' +
       '<path class="rim" d="M50 4 44 15 52 24 45 37 51 60"/></svg>' +
-      '<canvas class="crack-sky__hero" width="40" height="48"></canvas>';
+      '<canvas class="crack-sky__hero" width="40" height="60"></canvas>';
     cap.className = 'crack-sky__cap'; cap.textContent = SKY_CAP;
     box.appendChild(cap); document.body.appendChild(box);
     function finish() { if (box.parentNode) box.parentNode.removeChild(box); }
@@ -439,7 +439,7 @@
     cv = box.querySelector('.crack-sky__hero');
     try { c = cv.getContext('2d'); } catch (e) { c = null; }
     if (c && NEU.engineLook && NEU.engineLook.drawPlayer)
-      NEU.engineLook.drawPlayer(c, 20, 44, 'right', 0, false, 2, 0, { settle: true });
+      NEU.engineLook.drawPlayer(c, 20, 56, 'right', 0, false, 2, 0, { settle: true });
     window.setTimeout(function () { cv.classList.add('is-landed'); }, SKY_LAND);
     window.setTimeout(function () { cap.className = 'crack-sky__cap is-on'; }, SKY_LAND + 120);
     window.setTimeout(done, SKY_DONE);

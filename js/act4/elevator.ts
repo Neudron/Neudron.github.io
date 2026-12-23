@@ -542,7 +542,7 @@
   }
   /* the hero as the rooms draw him, doubled with corner-aware scaling so the glass shows a person, not blocks */
   function bakeMirror(kind) {
-    var c = mk(36, 62), g = c.getContext('2d'), s = mk(15, 23), k = s.getContext('2d'), L = NEU.engineLook, px, x, y, i, r, gg, b, d, v;
+    var c = mk(36, 62), g = c.getContext('2d'), s = mk(15, 26), k = s.getContext('2d'), L = NEU.engineLook, px, x, y, i, r, gg, b, d, v;
     var tintBy = { warm: [0.74, 0.66, 0.82, 4], half: [0.56, 0.5, 0.68, 4], zero: [0.36, 0.42, 0.66, 8], red: [0.92, 0.34, 0.4, 14], dark: [0.24, 0.24, 0.42, 6] }[kind];
     function tinted(r, gg, b) { return '#' + [r * tintBy[0] + tintBy[3], gg * tintBy[1] + tintBy[3], b * tintBy[2] + tintBy[3] * 1.6].map(function (v) { return ('0' + Math.min(255, Math.round(v)).toString(16)).slice(-2); }).join(''); }
     function inside(x, y) { d = y < 16 ? Math.hypot(x + 0.5 - 18, y + 0.5 - 16) : Math.abs(x + 0.5 - 18); return d <= 14.6 && y < 57; }
@@ -551,13 +551,13 @@
       F(g, x, y, 1, 1, tinted(i[0], i[1], i[2]));
     }
     if (L && L.drawPlayer) {
-      L.drawPlayer(k, 7, 23, kind === 'zero' ? 'up' : 'down', 0, false, 1, kind === 'blink' ? 1 : 1000);
-      px = k.getImageData(0, 0, 15, 23).data;
-      v = function (x, y) { return x < 0 || y < 0 || x > 14 || y > 22 || px[(y * 15 + x) * 4 + 3] < 128 ? -1 : px[(y * 15 + x) * 4] << 16 | px[(y * 15 + x) * 4 + 1] << 8 | px[(y * 15 + x) * 4 + 2]; };
-      for (y = 0; y < 23; y++) for (x = 0; x < 15; x++) {
+      L.drawPlayer(k, 7, 26, kind === 'zero' ? 'up' : 'down', 0, false, 1, kind === 'blink' ? 1 : 1000);
+      px = k.getImageData(0, 0, 15, 26).data;
+      v = function (x, y) { return x < 0 || y < 0 || x > 14 || y > 25 || px[(y * 15 + x) * 4 + 3] < 128 ? -1 : px[(y * 15 + x) * 4] << 16 | px[(y * 15 + x) * 4 + 1] << 8 | px[(y * 15 + x) * 4 + 2]; };
+      for (y = 0; y < 26; y++) for (x = 0; x < 15; x++) {
         var e = v(x, y), n = v(x, y - 1), s1 = v(x, y + 1), w = v(x - 1, y), o = v(x + 1, y);
         var q = [w === n && w !== s1 && n !== o ? n : e, n === o && n !== w && o !== s1 ? o : e, w === s1 && w !== n && s1 !== o ? w : e, s1 === o && w !== s1 && n !== o ? o : e];
-        for (i = 0; i < 4; i++) { r = 3 + x * 2 + (i & 1); gg = 13 + y * 2 + (i >> 1); b = q[i]; if (b >= 0 && inside(r, gg)) F(g, r, gg, 1, 1, tinted(b >> 16, b >> 8 & 255, b & 255)); }
+        for (i = 0; i < 4; i++) { r = 3 + x * 2 + (i & 1); gg = 7 + y * 2 + (i >> 1); b = q[i]; if (b >= 0 && inside(r, gg)) F(g, r, gg, 1, 1, tinted(b >> 16, b >> 8 & 255, b & 255)); }
       }
     }
     for (y = 8; y < 24; y++) F(g, 13 - (y >> 1), y, 2, 1, tinted(0xc8, 0xb0, 0xc8));   /* one streak on the glass */

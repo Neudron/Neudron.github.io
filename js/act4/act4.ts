@@ -245,18 +245,18 @@
     var fx: any = document.getElementById('eng') || cv;
     function rowsAt() {
       var t = Date.now() - started;
-      return t < 1250 ? 18 : t < 1550 ? Math.ceil(18 * (1550 - t) / 300) : t < 2350 ? 0 : Math.min(18, Math.floor(18 * (t - 2350) / 300));
+      return t < 1250 ? 26 : t < 1550 ? Math.ceil(26 * (1550 - t) / 300) : t < 2350 ? 0 : Math.min(26, Math.floor(26 * (t - 2350) / 300));
     }
     if (drawPlayer && !reducedMotion()) look.drawPlayer = function (ctx, x, y, face, walked, moving, scale, now, extra) {
       var rows = rowsAt();
       if (!rows) return;
-      ctx.save(); ctx.beginPath(); ctx.rect(x - 12 * scale, y - 18 * scale, 24 * scale, rows * scale); ctx.clip();
+      ctx.save(); ctx.beginPath(); ctx.rect(x - 12 * scale, y - 26 * scale, 24 * scale, rows * scale); ctx.clip();
       drawPlayer(ctx, x, y, face, walked, moving, scale, now, extra); ctx.restore();
     };
     if (drawPlayerPixi && !reducedMotion()) look.drawPlayerPixi = function (root, x, y, face, walked, moving, scale, now, extra) {
       var rows = rowsAt();
       if (!rows) return;
-      var P = NEU.gfx.pixi, grp = new P.Container(), m = new P.Graphics().rect(x - 12 * scale, y - 18 * scale, 24 * scale, rows * scale).fill(0xffffff);
+      var P = NEU.gfx.pixi, grp = new P.Container(), m = new P.Graphics().rect(x - 12 * scale, y - 26 * scale, 24 * scale, rows * scale).fill(0xffffff);
       grp.addChild(m); grp.mask = m; root.addChild(grp);
       drawPlayerPixi(grp, x, y, face, walked, moving, scale, now, extra);
     };

@@ -1746,8 +1746,8 @@ html.rm .photo, html.rm .photo * { animation: none !important; transition: none 
 .crack-sky__crack .rim { stroke: #FFB0A0; stroke-width: 1.4; }
 @keyframes crackGrow { to { stroke-dashoffset: 0; } }
 .crack-sky__hero {
-  position: absolute; left: 0; top: 0; width: 80px; height: 96px;
-  image-rendering: pixelated; transform-origin: 50% 85%;
+  position: absolute; left: 0; top: -24px; width: 80px; height: 120px;
+  image-rendering: pixelated; transform-origin: 50% 88%;
   animation: skyTumble 1.9s cubic-bezier(.5, .05, .75, .4) forwards;
 }
 @keyframes skyTumble {
@@ -1773,7 +1773,7 @@ html.rm .photo, html.rm .photo * { animation: none !important; transition: none 
 .crack-sky__cap.is-on { opacity: 1; }
 html.rm .crack-sky__cap { transition: none; }
 
-/* D1 hand-off: --fx/--fy are the d0 spawn's screen point (hero feet), set by crack.js from NEU.plat.spawnScreen; feet sit at (40, 88) in the 80x96 hero box */
+/* D1 hand-off: --fx/--fy are the d0 spawn's screen point (hero feet), set by crack.js from NEU.plat.spawnScreen; feet sit at (40, 88): the 80x120 box starts 24 px up */
 .crack-sky { --fx: calc(50vw - 24px); --fy: 240px; }
 .crack-sky__ground { top: var(--fy); }
 .crack-sky__ridge { top: auto; bottom: calc(100% - var(--fy)); }

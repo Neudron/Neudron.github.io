@@ -886,42 +886,43 @@
   }
 
   /* ── the player ──────────────────────────────────────────────────────
-     15 wide, 23 tall: cowlick, pale scarf, violet coat. Head + coat + legs; a stride row set is one row shorter, so the
-     body dips a pixel on each stride and the feet stay on the floor. 'right' is 'left' flipped. */
-  var PAL = { k: '#1B1426', h: '#2F2542', H: '#4C3B69', j: '#7560A0', s: '#F3E2D4', S: '#D2AFAC', e: '#1B1426', p: '#E59AA4', c: '#6C57AC', C: '#9680DA', d: '#493A80', D: '#332860', w: '#EDE2F4', W: '#B7A2D2', b: '#2C2138', B: '#56456A' };
+     15 wide, 26 tall, built to the proportions of Kris in DELTARUNE (head 11, coat 9, legs 6): violet hair, a pale scarf
+     wrapped up to the eyes, a torn cloak open over the violet coat, patched boots. Body + legs; a stride row set is one row
+     shorter, so the body dips a pixel on each stride and the feet stay on the floor. 'right' is 'left' flipped. */
+  var PAL = { k: '#1B1426', h: '#2F2542', H: '#4C3B69', j: '#7560A0', s: '#F3E2D4', S: '#D2AFAC', a: '#463F58', r: '#75698C', q: '#332D43', w: '#EDE2F4', W: '#B7A2D2', x: '#8D7AAE', c: '#6C57AC', C: '#9680DA', d: '#493A80', o: '#5A4652', O: '#8E7378', b: '#3A3050' };
   var BODY = {
     down: [
-      '.......kk......', '....kkkkHkk....', '..kkhHHHHhhkk..', '.khHjjHHHhhhhk.', '.khHjHHHhhhhhk.',
-      'khHHHhhhhhhhhhk', 'khHhhshhhshhhhk', 'khhhssshsssshhk', 'khhsessssseshhk', '.khsessssseshk.',
-      '.khpsssssssphk.', '..kkSsssssSkk..', '..kwwwwwwwwwk..', '.kCcwwWWWwwcdk.', '.kCccccccccddk.',
-      'kCckcccccccdkdk', 'kCckcCccccddkdk', 'ksskccccccdksSk', '.kkkCcccddDkkk.'],
+      '........k......', '....kk.kHk.....', '...khkkHHhkk...', '..khHjjHHhhhkk.', '.kkHjHHHhhhhhk.',
+      'khhHHhhhhhhhhhk', '.khhhhhhhhhhhk.', 'kkhhshhhshhhhkk', '.khhsshssshhhk.', '.khhskssskshhk.',
+      'kkhhskssskshhkk', '.kkkwwwwwwwkkk.', '..kwwwwwwWWWk..', '.krkWWwwwwWkrk.', '.kraWWWWWWWark.',
+      'kraakcCcwWkaark', 'kraakcCcwWkaark', 'kraakcCcdwkaaqk', 'kraakccCcdkaaqk', 'kraaskccddksaqk'],
     up: [
-      '......kk.......', '....kkHkkkk....', '..kkhHHHHhhkk..', '.khHjjHHHhhhhk.', '.khHjHHHHhhhhk.',
-      'khHHHHHhhhhhhhk', 'khHHHhhhhhhhhhk', 'khHhhhhhHhhhhhk', 'khhhHhhhhhhhhhk', '.khhHhhhhhhhhk.',
-      '.khhhhhhhhHhhk.', '..kkhhkhhkhkk..', '..kwwwwwwwwwk..', '.kCcwWWwwwwcdk.', '.kCcccwWcccddk.',
-      'kCckccwWcccdkdk', 'kCckccwwWccdkdk', 'ksskcckwkcdksSk', '.kkkCcckcddkkk.'],
+      '......k........', '.....kHk.kk....', '...kkhHHkkhk...', '.kkhhhHHjjHhk..', '.khhhhhHHHjHkk.',
+      'khhhhhhhhhHHhhk', '.khhhhhhhhhhhk.', 'kkhhhhhHhhhhhkk', '.khhhHhhhhHhhk.', '.khhhhhhhhhhhk.',
+      'kkhhkhhhhhkhhkk', '.kkkwkhhhkwkkk.', '..kwwwwwwwwwk..', '.krkWWwwWWWkrk.', '.kraakWWwwaark.',
+      'kraaaaaWWkaaark', 'kraaaaakwWaaark', 'kraaaaakwWaaaqk', 'kraaaaaaxxaaaqk', 'kraaqaaaaxqaaqk'],
     left: [
-      '......kk.......', '....kkkHkkk....', '..kkhHHHHhhkk..', '.khHjjHHhhhhhk.', '.khHjHHhhhhhhk.',
-      '.khHHhhhhhhhhhk', '.kshhshhhhhhhhk', '.ksssshhhhhhhhk', '.kssessshhhhhhk', '.kssesssshhhhk.',
-      '.kspsssSshhhhk.', '..kkssssSkhkk..', '...kwwwwwwwk...', '..kwwWWWwwwwk..', '...kCcccccdkwk.',
-      '...kCckcccdkwWk', '...kCckcccdDkWk', '...kCcksskdDkk.', '...kCcckkcddDk.']
+      '.......k.......', '....kkkHk.kk...', '...khHHHhhkhk..', '..khHjjHHhhhkk.', '..khHjHHhhhhhk.',
+      '..khHhhhhhhhhhk', '..khhhhhhhhhhk.', '..kshhshhhhhhkk', '..ksshsshhhhhk.', '..ksksssshhhhk.',
+      '..ksksssshhhhkk', '..kwwwwwwwkhk..', '..kwWWWwwwWkkk.', '..kWWwwwwWkwwk.', '...kWWWWWkrkWWk',
+      '...kcCwkraakkxk', '...kcCwkraaak..', '...kcCWkraaark.', '...kccxkraaaark', '...kcsxkraqaaqk']
   };
   var BLINK = { down: BODY.down.slice(), left: BODY.left.slice() };
-  BLINK.down[8] = 'khhssssssssshhk'; BLINK.down[9] = '.khkksssskkhhk.';
-  BLINK.left[8] = '.ksssssshhhhhhk'; BLINK.left[9] = '.kkksssshhhhhk.';
+  BLINK.down[9] = '.khhssssssshhk.'; BLINK.down[10] = 'kkhhkkssskkhhkk';
+  BLINK.left[9] = '..kssssssshhhk.'; BLINK.left[10] = '..kkkssssshhhkk';
   /* stand, stride A, stride B */
   var LEGS = {
-    front: [['...kddDkDddk...', '...kbbbkbbbk...', '..kBbbbkBbbbk..', '..kkkkkkkkkkk..'],
-      ['...kddDkbbbk...', '..kBbbbkkkkk...', '..kkkkkk.......'],
-      ['...kbbbkDddk...', '...kkkkkBbbbk..', '.......kkkkkk..']],
-    side: [['....kddDDddk...', '....kbbbbbbk...', '...kBbbbbbbk...', '...kkkkkkkkk...'],
-      ['...kddDkkDddk..', '..kBbbk..kbbk..', '..kkkkk..kkkk..'],
-      ['....kDdddDk....', '...kBbbkbbbk...', '...kkkkkkkkk...']]
+    front: [['kraakbbkbbkaaqk', 'krakkbbkbbkkaqk', 'kak.koOkOok.kak', '.k..kookook..k.', '...kOookooOk...', '...kkkkkkkkk...'],
+      ['kraakbbkbbkaaqk', 'krakkbbkbbkkaqk', 'kak.koOkook.kak', '.k.kOookkkk..k.', '...kkkkk.......'],
+      ['kraakbbkbbkaaqk', 'krakkbbkbbkkaqk', 'kak.kookOok.kak', '.k..kkkkooOk.k.', '.......kkkkk...']],
+    side: [['...kkbbkraaaaqk', '....kbbkraakaqk', '....koOokak.kk.', '....kooookk....', '...kOooook.....', '...kkkkkkk.....'],
+      ['...kbbbbraaaaqk', '...kbbkkbbkakqk', '..koOk.kookk.k.', '..kOok.koOk....', '..kkkk.kkkk....'],
+      ['...kkbbkraaaaqk', '....kbbkraakaqk', '....kokoOak.kk.', '...kOokkook....', '...kkkkkkk.....']]
   };
   /* Seated (api.sit): the torso with the legs folded forward. Always faces the room. */
-  var SIT = BODY.down.slice(0, 16).concat(['ksskddDkDddksSk', '...kBbbkBbbk...', '...kkkkkkkkk...']);
+  var SIT = BODY.down.slice(0, 19).concat(['kraasbbkbbsaaqk', '.kkkOookooOkkk.', '...kkkkkkkkk...']);
   /* Crouch (api.sit's middle frame, act 'crouch'): bent knees. */
-  var CROUCH = BODY.down.slice(0, 14).concat(['kCckcccccccdkdk', 'ksskccccccdksSk', '..kddddDddddk..', '..kBbbbkBbbbk..', '..kkkkkkkkkkk..']);
+  var CROUCH = BODY.down.slice(0, 16).concat(['kraakccCcdkaaqk', 'kraaskccddksaqk', 'krakbbbkbbbkaqk', '.kkkOookooOkkk.', '...kkkkkkkkk...']);
 
   var rowsMemo = {};   /* one rows array per pose, so stamp() can cache the baked sprite on it */
   function playerRows(face, phase, blink) {

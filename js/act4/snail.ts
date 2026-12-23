@@ -264,10 +264,10 @@
       var blink = !rm && (clock * 1000 % 3600) < 130;
       var player = gfx.texture('snail/player-' + (blink ? 'blink' : 'open'), function () {
         var c = mk(32, 32);
-        NEU.engineLook.drawPlayer(c.getContext('2d'), 16, 24, 'right', 0, false, 1, blink ? 0 : 1000);
+        NEU.engineLook.drawPlayer(c.getContext('2d'), 16, 28, 'right', 0, false, 1, blink ? 0 : 1000);
         return c;
       });
-      var rider = new pixi.Sprite(player); rider.position.set(bx + 13, by + sy - 21); stage.addChild(rider);
+      var rider = new pixi.Sprite(player); rider.position.set(bx + 13, by + sy - 25); stage.addChild(rider);
     } else rect(bx + 25, by + sy - 12, 8, 14, '#f0d8a8');
     if (!rm && phase === 'ride') for (i = 0; i < lines.length; i++)
       rect(Math.round(lines[i].x), Math.round(lines[i].y), lines[i].w, 1, '#F0D48A', 0.5);
