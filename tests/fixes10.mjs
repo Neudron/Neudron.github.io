@@ -370,9 +370,9 @@ console.log('\n8. what is through it');
      /h\.free = to === 2/.test(P) && /hooks\.forEach/.test(P));
   ok('the clone mirrors him', /clone\.x = AX \+ AW - \(bx - AX\)/.test(P));
   ok('killing the clone is possible', /clone = null;\s*\n\s*say\("\* the copy comes apart/.test(P));
-  ok('volleys of 6 / 7 / 8-or-10 live in the one attack table',
-     !/spread\(|nextFire/.test(P) && /count: 6,/.test(A) && /count: 7,/.test(A) &&
-     /count: 8,/.test(A) && /n = 10/.test(A));
+  ok('volleys of 5 / 7, 8 / 10 and 5 / 9 live in the one attack table',
+     !/spread\(|nextFire/.test(P) && /count: 5, later: \[7, 7\]/.test(A) &&
+     /count: 8, later: \[8, 10\]/.test(A) && /count: 5, later: \[5, 9\]/.test(A));
   ok('>>> red means it is about to charge, and it says so <<<',
      /red means it is about to move/.test(P));
   ok('shots turn back once, like expert mode', /b\.k === 1 && b\.age > 0\.9 && !b\.turned/.test(P));
