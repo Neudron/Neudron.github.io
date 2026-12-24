@@ -479,6 +479,13 @@
     resumeCtx(actx);
     return actx;
   }
+  /* The cat's purr fires on pointermove, which grants no autoplay activation.
+     Prime the sfx context on the first real gesture (as music.ts does) so
+     petting after any click or key press is audible right away. */
+  function arm() { try { ctx(); } catch (e) {} }
+  addEventListener('pointerdown', arm, true);
+  addEventListener('keydown', arm, true);
+  addEventListener('touchstart', arm, { capture: true, passive: true });
 
   function whoosh() {
     sfxCue('whoosh');
@@ -648,8 +655,8 @@
     try {
       var a = ctx(), t = a.currentTime, o = a.createOscillator(), f = a.createBiquadFilter(), g = a.createGain();
       o.type = 'sawtooth'; o.frequency.setValueAtTime(27, t); o.frequency.linearRampToValueAtTime(24, t + 0.5);
-      f.type = 'lowpass'; f.frequency.value = 420;
-      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.11, t + 0.09); g.gain.setValueAtTime(0.11, t + 0.28); g.gain.linearRampToValueAtTime(0.0001, t + 0.52);
+      f.type = 'lowpass'; f.frequency.value = 900;
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.18, t + 0.09); g.gain.setValueAtTime(0.18, t + 0.28); g.gain.linearRampToValueAtTime(0.0001, t + 0.52);
       o.connect(f); f.connect(g); g.connect(destFor(a, 'sfx'));
       o.start(t); o.stop(t + 0.54);
     } catch (e) {}
