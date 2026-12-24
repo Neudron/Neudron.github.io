@@ -488,6 +488,9 @@ console.log('\n9. weight  ← the whole reason it is synthesised');
                     /* Merchant redesign: spoken count-in 3/2/1/GO plus the chuckle (WO-B) */
                     'act4/merchant/chuckle.ogg', 'act4/merchant/go.ogg', 'act4/merchant/one.ogg',
                     'act4/merchant/three.ogg', 'act4/merchant/two.ogg'];
+  /* Exo Mechs samples (js/exo/audio.ts): only files the fight's sound code names. */
+  const exoSrc = readSrc(path.join(ROOT, 'js/exo/audio.ts'), 'utf8');
+  expected.push(...files.filter(f => f.startsWith('act4/exo/') && exoSrc.includes(f.slice(9))));
   for (const f of files) ok('audio/: expected ' + f, expected.includes(f));
   ok('no audio file was added (' + files.length + ')', files.length === expected.length);
   const bytes = walk(dir).reduce((a, f) => a + srcStat(f).size, 0);

@@ -1494,41 +1494,42 @@ html.rm .shop *, html.rm .shop *::before, html.rm .shop *::after { animation: no
 html.rm .cards, html.rm .cards * { animation: none !important; transition: none !important; }
 
 
-/* Exo Mechs (js/act4/boss-exo.js). z 76, under .tbox. */
+/* Exo Mechs (js/act4/boss-exo.ts, js/exo/gfx/hud.ts, select.ts). z 76, under .tbox. */
 .exo {
   position: fixed; inset: 0; z-index: 76;
-  background: #101820; color: #fff;
+  background: #05060B; color: #EDE7DE;
   font: 400 16px/1.25 var(--font);
 }
 .exo[hidden] { display: none !important; }
 .exo canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+/* Hide the floating TP bar and DOM key-hint line while the Exo Mechs fight runs; restored automatically when #exo hides. */
+body:has(#exo:not([hidden])) #tphud, body:has(#draedon:not([hidden])) #tphud { display: none !important; }
+.exo__keys { display: none; }
+/* Screen-reader opponent buttons: visually hidden until focused, focusable and active. */
 .exo__pick {
-  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
-  min-width: 320px;
+  position: absolute; left: 16px; bottom: 16px; z-index: 2;
+  display: flex; gap: 8px;
+}
+.exo__pick[hidden] { display: none !important; }
+.exo__pick:not(:focus-within) {
+  width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap; border: 0;
 }
 .exo__pick button {
-  display: block; width: 100%; min-height: 48px; margin: 0 0 16px;
-  padding: 0 16px; text-align: left; color: #fff; background: #000;
-  border: 4px solid #fff; font: 400 16px/2 var(--font); cursor: pointer;
+  min-height: 36px; padding: 4px 12px;
+  color: #EDE7DE; background: #090A12;
+  border: 2px solid #5F7188; border-radius: 0;
+  font: 400 16px/1.25 var(--font); cursor: pointer;
 }
-.exo__pick button.is-sel { color: #ff0; border-color: #ff0; }
-/* Under 520px tall the three opponent cards go side by side instead of three rows (min-width and canvas size are inline, hence !important). */
-@media (max-height: 520px) {
-  .exo__pick { display: flex; gap: 8px; width: calc(100% - 16px); min-width: 0 !important; }
-  .exo__pick button { flex: 1 1 0; min-width: 0; margin: 0; flex-direction: column; justify-content: center; padding: 8px !important; text-align: center; }
-  .exo__pick canvas { width: 100% !important; height: auto !important; margin: 0 0 4px !important; aspect-ratio: 3 / 2; }
+.exo__pick button.is-sel,
+.exo__pick button:focus-visible {
+  color: #EDE7DE; background: #10111C;
+  border-color: #EDE7DE; outline: 2px solid #3BD0E2; outline-offset: 2px;
 }
-.exo__vuln {
-  position: absolute; top: 64px; left: 0; right: 0; margin: 0;
-  text-align: center; font: 400 32px/1 var(--font); pointer-events: none;
-}
-.exo__hud {
-  position: absolute; left: 16px; bottom: 16px; margin: 0;
-  font: 400 16px/1.25 var(--font);
-}
-.exo__keys {
-  position: absolute; right: 16px; bottom: 16px; margin: 0;
-  font: 400 16px/1.25 var(--font);
+.exo__vuln, .exo__hud, .draedon .draedon__vuln {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
+  pointer-events: none;
 }
 html.rm .exo, html.rm .exo * { animation: none !important; transition: none !important; }
 
@@ -1596,17 +1597,22 @@ html.rm .elv, html.rm .elv * { animation: none !important; transition: none !imp
   position: absolute; top: 64px; left: 0; right: 0; margin: 0;
   text-align: center; font: 400 32px/1 "Pixelify Sans", sans-serif; pointer-events: none;
 }
+/* the one instruction of the ending sits clear above the 56px HUD strip; the count beside the falling warhead, right-aligned so digits never jump */
 .draedon__bang {
-  position: absolute; left: 16px; top: 64px; margin: 0;
+  position: absolute; left: calc(50% - 252px); bottom: 82px; margin: 0;
   color: #ff0; font: 700 64px/1 var(--font); pointer-events: none;
+  filter: sepia(.28) saturate(.82); text-shadow: 3px 3px 0 #05060B;
 }
 .draedon__prompt {
-  position: absolute; left: 96px; top: 80px; margin: 0;
-  color: #ff0; font: 700 32px/1 var(--font); pointer-events: none;
+  position: absolute; left: 50%; transform: translateX(-50%); bottom: 86px; width: 540px; box-sizing: border-box; padding: 12px 24px 12px 62px; margin: 0;
+  background: rgba(5, 6, 11, .92); border: 2px solid #5FD06A;
+  text-align: center; color: #FFF1B0; font: 700 28px/1 var(--font); text-shadow: 2px 2px 0 #05060B; pointer-events: none;
 }
+.draedon__prompt[hidden] { display: none; }
+.draedon__bang { z-index: 1; }
 .draedon__count {
-  position: absolute; left: 0; right: 0; top: 160px; margin: 0;
-  text-align: center; color: #fff; font: 400 64px/1 "Pixelify Sans", sans-serif;
+  position: absolute; right: calc(50% + 96px); top: 26vh; margin: 0; text-align: right;
+  color: #FFF1B0; font: 400 max(96px, 16vh)/1 "Pixelify Sans", sans-serif; text-shadow: 4px 4px 0 #05060B;
   pointer-events: none;
 }
 .draedon__hud {

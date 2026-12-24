@@ -77,17 +77,15 @@ function walkable(tiles, x, y) {
    silhouettes), and validate() re-checks adjacency instead of trusting
    the tables. v values are verified against each district look kind:
    woodsprop (look-woods), cityprop (look-city), savannaprop
-   (look-savanna), exoprop (look-exo) — a wrong v draws magenta. */
-const DISTRICT_PROP_KIND = { woods: 'woodsprop', city: 'cityprop', savanna: 'savannaprop', lab: 'exoprop' };
+   (look-savanna) — a wrong v draws magenta. */
+const DISTRICT_PROP_KIND = { woods: 'woodsprop', city: 'cityprop', savanna: 'savannaprop' };
 const SIL_PROP = {
   woods: { canopy: 'oak', stump: 'stump', arch: 'menhir', spire: 'dead', thicket: 'bush',
            hollow_trunk: 'log', moonwell: 'rock', root_cause: 'lantern', watchtower: 'campfire', glass_clearing: 'toro' },
   city: { gable: 'shelter', arcade: 'stallback', chimney: 'planter', kiosk: 'lamp', viaduct: 'bin',
           flooded_clock_court: 'fountain', lantern_arcade: 'hydrant', tiled_fountain: 'crates', covered_market: 'busstop', high_bridge: 'dumpster' },
   savanna: { acacia: 'acacia', termite: 'dunecrest', ridge: 'paintedwall', grass: 'deadtree', baobab: 'gateposts',
-             split_baobab: 'waterhole', dry_well: 'kraal', termite_cathedral: 'waterhole', mirror_ridge: 'kraal', braid_fork: 'waterhole' },
-  lab: { gantry: 'rack', vessel: 'tank', console: 'eye', pipe: 'cable', lens: 'holo',
-         suspended_gantry: 'warn', humming_vessel: 'rack', cold_console: 'tank', pressure_court: 'eye', lens_array: 'cable' }
+             split_baobab: 'waterhole', dry_well: 'kraal', termite_cathedral: 'waterhole', mirror_ridge: 'kraal', braid_fork: 'waterhole' }
 };
 const SIL_LINE = {
   canopy: 'the canopy closes overhead', stump: 'an old stump holds the middle of the room',
@@ -106,7 +104,7 @@ const BEAT_LINE = {
   loop: 'The path loops back on itself.', descend: 'The path descends, politely.',
   skirt: 'You skirt the middle and keep going.'
 };
-const SIL_FALLBACK_PROP = { woods: 'ferns', city: 'bags', savanna: 'deadtree', lab: 'eye' };
+const SIL_FALLBACK_PROP = { woods: 'ferns', city: 'bags', savanna: 'deadtree' };
 
 export function buildDistricts(recipe) {
   const seen = new Set();
@@ -279,7 +277,7 @@ export function validate(districts, baselineIds) {
   });
   const dup = ids.filter((x, i) => ids.indexOf(x) !== i);
   if (dup.length) throw new Error('duplicate generated ids: ' + dup.join(','));
-  if (ids.length !== 100) throw new Error('expected 100 generated rooms, got ' + ids.length);
+  if (ids.length !== districts.length * 25) throw new Error('expected ' + districts.length * 25 + ' generated rooms, got ' + ids.length);
   return true;
 }
 
@@ -337,7 +335,7 @@ export function renderDistrict(d, slice) {
 
 export function renderManifest(districts) {
   const m = {
-    version: 1, total: 100, perDistrict: 25,
+    version: 1, total: districts.length * 25, perDistrict: 25,
     districts: districts.map(d => ({
       key: d.key, tileset: d.tileset, count: d.rooms.length,
       edges: d.edges.length, layout: d.layout,

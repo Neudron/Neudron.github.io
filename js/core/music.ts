@@ -177,7 +177,7 @@
 
   /* ── audio plumbing ─────────────────────────────────────────────*/
   var actx = null, bus = null, duckG = null, noise = null;
-  var comp: any = null, heardIds: string[] = [], heardLoaded = false;
+  var comp: any = null, lp: any = null, heardIds: string[] = [], heardLoaded = false;
   /* Debugger hook: guarded, never a dependency. NEU.debugger is the API
      being built in parallel; settings.debug is the one live today. */
   function dbg(kind, msg, stack?) {
@@ -254,7 +254,7 @@
           comp = actx.createDynamicsCompressor();
           comp.threshold.value = -18; comp.knee.value = 24; comp.ratio.value = 6;
           comp.attack.value = 0.004; comp.release.value = 0.18;
-          bus.connect(comp); comp.connect(actx.destination);
+          lp=actx.createBiquadFilter();lp.type='lowpass';lp.frequency.value=22e3;bus.connect(lp);lp.connect(comp);comp.connect(actx.destination);
         } catch (e) { comp = null; dbg('audio-comp', 'compressor failed: ' + (e && e.message), e && e.stack); }
       }
       if (!comp) { bus.connect(actx.destination); dbg('audio-comp', actx.createDynamicsCompressor ? 'fallback: bus -> destination' : 'no compressor: bus -> destination'); }
@@ -671,6 +671,6 @@
     _sync: sync,
     _tick: tick,
     _arm: arm,
-    _gate: GATE
+    _gate: GATE, _d:function(){return duckG;}, muffle:function(s){if(lp){var f=lp.frequency,t=actx.currentTime;f.cancelScheduledValues(t);f.setValueAtTime(420,t);f.exponentialRampToValueAtTime(22e3,t+(s||.2));}}
   };
 })();

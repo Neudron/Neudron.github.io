@@ -59,22 +59,6 @@
         { "id": "wex_mirror_ridge", "focal": "a laterite ridge that echoes your steps late" },
         { "id": "wex_braid_fork", "focal": "a fork of trails that braids and unbraids" }
       ]
-    },
-    {
-      "key": "lab",
-      "prefix": "wex_lab",
-      "tileset": "wex_lab",
-      "colours": { "#": "#0d131a", ".": "#131c26", ",": "#1b2633" },
-      "silhouettes": ["gantry", "vessel", "console", "pipe", "lens"],
-      "landmarkSilhouettes": ["suspended_gantry", "humming_vessel", "cold_console", "pressure_court", "lens_array"],
-      "styles": ["hatch", "frame", "gate", "lift"],
-      "landmarks": [
-        { "id": "wex_suspended_gantry", "focal": "a suspended gantry over a floor you cannot see" },
-        { "id": "wex_humming_vessel", "focal": "a vessel humming a note you recognise" },
-        { "id": "wex_cold_console", "focal": "a cold console still showing yesterday's result" },
-        { "id": "wex_pressure_court", "focal": "a court of plates that remember" },
-        { "id": "wex_lens_array", "focal": "an array of lenses pointing at nothing" }
-      ]
     }
   ]
 }

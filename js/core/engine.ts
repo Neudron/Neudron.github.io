@@ -920,7 +920,7 @@
   function fire(e) {
     if (!e) return;
     var now = Date.now();
-    if (e === lastInteractedEntity && now - lastInteractedTime < INTERACT_COOLDOWN) return;
+    if (e === lastInteractedEntity && now - lastInteractedTime < (e.cooldown || INTERACT_COOLDOWN)) return;   /* a thing you turn (a coupler) brings its own */
     lastInteractedEntity = e;
     lastInteractedTime = now;
     var K = kinds(), r: any;
@@ -1555,7 +1555,9 @@
     camHold = false; camPan = null; camZoomState = null; camLeadX = camLeadY = 0;
     cv.style.transform = ''; cv.style.transformOrigin = '';
   }
-  function camSnap() { camReset(); camFocusX = px; camFocusY = py - 6; var t = camTarget(); camX = t.x; camY = t.y; camClamp(); prevPX = px; prevPY = py; prevCamX = camX; prevCamY = camY; }
+  /* room.camLift(x, y): art px the camera looks above the player (a wall worth seeing) */
+  function camAimY() { return py - 6 - (room.camLift ? room.camLift(px, py) : 0); }
+  function camSnap() { camReset(); camFocusX = px; camFocusY = camAimY(); var t = camTarget(); camX = t.x; camY = t.y; camClamp(); prevPX = px; prevPY = py; prevCamX = camX; prevCamY = camY; }
   function camFollow(dt) {
     if (camPan) {
       camPan.t += dt;
@@ -1570,7 +1572,7 @@
        player lets the camera outrun them and drags them backwards on screen. */
     var fk = 1 - Math.exp(-CAM_FOLLOW * 1.2 * dt);
     camFocusX += (px - camFocusX) * fk;
-    camFocusY += ((py - 6) - camFocusY) * fk;
+    camFocusY += (camAimY() - camFocusY) * fk;
     /* Speed-proportional lead goes straight into the target (plat-style):
        easing it on its own lag rate lets it creep after the focus lag has
        settled, which drags the player backwards on screen. The camera
@@ -1751,6 +1753,7 @@
     modalWas = m;
     if (!busy) { if (!m || cine) move(dt); if (!m) walkExits(); }   /* cine: a scripted walk may run under its own lines */
     else if (!physical || !/^(inwalk|outwalk)$/.test(physical.stage)) { vx = 0; vy = 0; moving = false; }
+    if (!busy && !m && room.tick) room.tick(dt, API);   /* a room that runs: belts, presses (gen-wex-lab) */
     tweenEnts(dt);
     catUpdate(dt);
     checkArea();
@@ -2169,7 +2172,7 @@
           var fw = fe.k.width(fe.e, S);
           if (fw > 0) { var fp = entAt(fe.e); figs.push({ x: fp.x, y: fp.y, w: Math.min(12, fw * 0.6), h: 18 }); }
         }
-        L.drawLit(art, { zone: areaZone || room.tileset, from: zoneFrom, fade: zoneFade, room: room, solid: tilesets[room.tileset] ? tilesets[room.tileset].solid : '#',
+        L.drawLit(art, { zone: areaZone || room.tileset, from: zoneFrom, fade: zoneFade, room: room, solid: tilesets[room.tileset] ? tilesets[room.tileset].solid : '#', occlude: tilesets[room.tileset] && tilesets[room.tileset].occlude,
           lights: lt.list, figures: figs, dark: lt.dark, w: w * k1, h: h * k1, lw: w, lh: h, S: S * k1, ox: (ox - jx) * k1, oy: (oy - jy) * k1, now: now });
       } else {
         L.weatherDrawPixi(wd, camSX, camSY, S, w, h);
@@ -2600,6 +2603,8 @@
     go: go, leave: leave,
     busy: function (on) { busy = !!on; },
     playerAt: function () { return { x: px, y: py }; },
+    /* room.tick moves the player itself (a belt, a press): no sweep, the caller keeps him on open floor */
+    place: function (x, y) { px = x; py = y; },
     /* the player's feet in CSS px of the viewport (the canvas fills it): sans.ts keeps the textbox off them */
     playerScreen: function () { return { x: (px - camX) * S, y: (py - camY) * S }; },
     /* Hold a named pose on the player for secs (engine-look draws it).

@@ -73,6 +73,7 @@ claimed for any row below; none is APPROVED. See `plans/neu-v3/ASSET_MANIFEST.md
 | --- | --- | --- | --- |
 | Terraria HD texture pack and wiki item icons | `img/act4/terraria/` | Re-Logic; HD texture pack by Andras Suller. Dungeon tile pack crops re-encoded from the HD texture pack with alpha restored. | none claimed |
 | Calamity Mod (Supreme Calamitas, Polterghast, projectiles, 5 dungeon NPCs) | `img/act4/calamity/` | Calamity Team / Azafure, LLC. Proprietary, all rights reserved. | none claimed |
+| Calamity Mod exo mechs (Ares, Thanatos, Artemis, Apollo, Draedon, their weapons and shots) | `img/act4/exo/`, sounds in `audio/act4/exo/` | Calamity Team / Azafure, LLC. Proprietary, all rights reserved. Repacked and re-encoded by `scripts/exo/atlas.mjs` and `scripts/exo/audio.mjs`; repainted at run time. Added 2026-12-24. OWNER-APPROVED FAN USE (owner decision, 2026-12-24), NOT CLEARED. | none claimed |
 | Undertale sprites (Act I–III and props) | `img/act123/`, `img/act4/undertale/` | Toby Fox. | none claimed |
 | Deltarune atlases (TV Time, equipment icons, zone tiles) | `img/act4/deltarune/`, `img/act4/tiles/` | Toby Fox. | none claimed |
 | Deltarune UI panel-kit crops (dark-world dialog box 9-slice, C-menu icons, star) | `img/act4/deltarune/ui/dwbox.png`, `menu-icons.png`, `star.png` | Toby Fox. Cropped 2026-11-23 from the Spriters Resource sheets `fan/deltarune/hud.png` (asset 110733) and `battle-menu.png` (asset 110943), which themselves stay unshipped. Drawn by the deck, main menu, difficulty picker and settings (`css/game.css` DR panel kit). Ships under the owner's 2026-11-21 fan-use decision; NOT CLEARED. | none claimed |
@@ -83,3 +84,14 @@ claimed for any row below; none is APPROVED. See `plans/neu-v3/ASSET_MANIFEST.md
 AI-generated replacements under `img/act4/original/` and their generators were
 removed. itch.io gap filling is a later step; no itch.io pack was downloaded
 for these changes.
+
+## Exo mech fight: code and ideas
+
+Attack ideas, timings and the act structure of `js/exo/` follow these mods. The code there is our own, in another language and engine.
+
+| Source | Author | Used for | Licence |
+| --- | --- | --- | --- |
+| Infernum Mode | Javyz and the Infernum team | Ares, Thanatos, twins and combo attacks | MIT |
+| Wrath of the Machines | Lucille Karma | order of the acts, combo attacks, Ares' arms, Thanatos' segments | MIT |
+| Luminance | Lucille Karma | shader techniques (bloom, trails, screen effects) | MIT |
+| Wrath of the Gods | Lucille Karma | mood and staging only, no code and no files | none: nothing copied |

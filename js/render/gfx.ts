@@ -3,6 +3,8 @@ import { Application, CanvasSource, Color, ColorMatrixFilter, Container, Graphic
 import { makeGrade } from './grade';
 import { attachLight } from './light';
 import { attachPolt } from './polt';
+import { Host } from '../exo/host.ts';
+import { registerDev } from '../exo/dev.ts';
 
 (function () {
   const NEU: any = ((window as any).NEU = (window as any).NEU || {});
@@ -108,8 +110,14 @@ import { attachPolt } from './polt';
     let original: HTMLCanvasElement | null = null;
     const polt = attachPolt(app);
     const light = attachLight(app), grade = makeGrade();
+    /* js/exo paints its own art-pixel picture and its own dark: the page grade stays off it */
+    const OWN = new Set(['exo', 'draedon']);
+    let exoHost: Host | null = null;
+    const exo = { host: () => exoHost || (exoHost = new Host(app, NEU)) };
+    let drHost: Host | null = null;
+    const draedon = { host: () => drHost || (drHost = new Host(app, NEU)) };
     app.stage.filters = [grade];
-    const api = { pixi, renderer: app.renderer, root, top, texture, text, present, repaint, snapshot, release, polt, light, grade, mood: MOOD, mounted: null as string | null, zoom: 1 /* the fight camera's, while its world is drawn */,
+    const api = { pixi, renderer: app.renderer, root, top, texture, text, present, repaint, snapshot, release, polt, light, grade, exo, draedon, mood: MOOD, mounted: null as string | null, zoom: 1 /* the fight camera's, while its world is drawn */,
       /* boxes of small text the pixel grid must not touch, by name: [x, y, w, h] in the scene's px. It keeps one pixel of each block, which eats 16px letters. */
       sharp: {} as Record<string, number[]> };
 
@@ -216,11 +224,11 @@ import { attachPolt } from './polt';
     }
     /* a snapshot goes back through the stage in a transition, so it is taken before the grade; only a canvas that leaves the stage keeps it */
     function snapshot(graded = false): HTMLCanvasElement {
-      grade.enabled = graded;
+      grade.enabled = graded && !OWN.has(api.mounted || '');
       try {
         return app.renderer.extract.canvas({ target: app.stage,
           frame: new pixi.Rectangle(0, 0, app.canvas.width, app.canvas.height) }) as HTMLCanvasElement;
-      } finally { grade.enabled = true; }
+      } finally { grade.enabled = !OWN.has(api.mounted || ''); }
     }
     function swapOut(copy: boolean): void {
       if (!original) return;
@@ -264,6 +272,7 @@ import { attachPolt } from './polt';
       grade.resources.fu.uniforms.uSharp.fill(0);
       boxes.slice(0, 4).forEach(([x, y, w, h], i) => grade.resources.fu.uniforms.uSharp.set([x * T.a + T.e, y * T.d + T.f, (x + w) * T.a + T.e, (y + h) * T.d + T.f], i * 4));
       grade.resources.fu.update();
+      grade.enabled = !OWN.has(name);
       if (!lost()) app.render();
     }
     function repaint(): void {
@@ -312,5 +321,6 @@ import { attachPolt } from './polt';
       }, () => {});
     }
     NEU.gfx = api;
+    registerDev(NEU, exo.host, draedon.host);
   })().catch(() => { delete NEU.gfx; notice(); });
 })();

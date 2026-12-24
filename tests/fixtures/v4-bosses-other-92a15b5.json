@@ -25,32 +25,14 @@
       "frames": 900,
       "shotCount": 0,
       "attacks": [
-        "Hover",
-        "PrecisionBlast"
+        "draedon.calipers"
       ],
       "phases": [
         1
       ],
-      "telegraphs": 593,
-      "hazards": 300,
-      "sha256": "6ceb0127f0409bf8a914d0c603ecbaf967c3d61f65febaf1af38f42a9af8473b"
-    },
-    {
-      "id": "exo",
-      "frames": 900,
-      "shotCount": 0,
-      "attacks": [
-        "DirectionChangingSpinBursts",
-        "DownwardCrossSlices",
-        "EnergyBladeSlices",
-        "LaserSpinBursts"
-      ],
-      "phases": [
-        1
-      ],
-      "telegraphs": 297,
-      "hazards": 286,
-      "sha256": "85f93b57421027edc1a4cde63b4ea58a376218f8d6896045a17a7219a6615a7f"
+      "telegraphs": 578,
+      "hazards": 245,
+      "sha256": "8c77899776d4ac762d82b1d5c172998a6387997984ec96120becbc5701324b0d"
     }
   ]
 }
