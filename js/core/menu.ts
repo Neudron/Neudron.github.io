@@ -1679,18 +1679,23 @@
     }
   }, true);
 
-  /* Escape in a room opens the menu (pause), but only when no other
-     modal owns the key. The menu's own Escape handler above closes it. */
+  /* Escape opens the pause in a room and the settings on the landing, where
+     there is nothing to pause (a save alone does not make it a room), but only
+     when no other modal owns the key. Their own Escape handlers close them. */
   addEventListener('keydown', function (e) {
     if (active || e.key !== 'Escape' || e.repeat) return;
     if (NEU.activeMinigame || NEU.tboxOpen && NEU.tboxOpen()) return;
     if (NEU.settings && NEU.settings.open_) return;
     if (document.getElementById('confirmExit')) return;
-    var inRoom = !!(NEU.engine && NEU.engine.running) ||
-      !!(NEU.save && NEU.save.data && NEU.save.data.room);
-    if (!inRoom) return;
-    e.preventDefault();
-    NEU.menu.pause();
+    var on = document.body.classList;
+    if (NEU.engine && NEU.engine.running || on.contains('is-playing') && NEU.save && NEU.save.data && NEU.save.data.room) {
+      e.preventDefault();
+      NEU.menu.pause();
+    } else if (!e.defaultPrevented && !on.contains('is-playing') && !on.contains('is-booting') && !document.documentElement.classList.contains('ui-hidden') && NEU.settings) {
+      e.preventDefault();
+      e.stopImmediatePropagation();   /* or the panel closes on the key that opened it */
+      NEU.settings.open();
+    }
   });
 
   /* Built on first open (open() guards it), so the portfolio carries no menu node. */
