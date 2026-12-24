@@ -879,10 +879,10 @@
       g.globalCompositeOperation = prev;
     }());
     /* the box edge is always the brightest line (D8) */
-    px(g, ox - 2, oy - 2, w + 4, 2, '#EEF3F6');
-    px(g, ox - 2, oy + h, w + 4, 2, '#EEF3F6');
-    px(g, ox - 2, oy - 2, 2, h + 4, '#EEF3F6');
-    px(g, ox + w, oy - 2, 2, h + 4, '#EEF3F6');
+    px(g, ox - 3, oy - 3, w + 6, 3, '#EEF3F6');   /* 3 px: the pixel grid drops thinner lines */
+    px(g, ox - 3, oy + h, w + 6, 3, '#EEF3F6');
+    px(g, ox - 3, oy - 3, 3, h + 6, '#EEF3F6');
+    px(g, ox + w, oy - 3, 3, h + 6, '#EEF3F6');
   }
 
   /* ── Ares: hex torso, reactor, head, pauldrons, 4 two-segment arms ──── */

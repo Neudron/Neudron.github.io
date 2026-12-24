@@ -442,6 +442,7 @@
     if (!ini || !art()) return;
     if (barY > 50) barY = 50;
     art().bar(ctx, bx, barY, w, ini.hp / ini.max, [P4, P3, P2], initialId);
+    if (NEU.danmaku.sharp) NEU.danmaku.sharp('plate', bx, barY - 4, w, 44);
     if (capT > 0) {
       capT--;
       art().caption(ctx, capText, (box.AX + box.AW / 2) | 0, (view.AY + 16) | 0);

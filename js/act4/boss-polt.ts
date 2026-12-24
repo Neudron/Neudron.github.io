@@ -1399,7 +1399,8 @@
   /* the box edge in the phase's colour, on the inner lip of the painted iron frame */
   function paintFramePixi(rimGfx) {
     rimGfx.clear();
-    rimGfx.rect(AX - 2, AY - 2, AW + 4, 2).rect(AX - 2, AY + AH, AW + 4, 2).rect(AX - 2, AY, 2, AH).rect(AX + AW, AY, 2, AH)
+    /* 3 px: the pixel grid drops thinner lines */
+    rimGfx.rect(AX - 3, AY - 3, AW + 6, 3).rect(AX - 3, AY + AH, AW + 6, 3).rect(AX - 3, AY, 3, AH).rect(AX + AW, AY, 3, AH)
       .fill((PHASE_LOOK[phase] || PHASE_LOOK[1]).rim);
   }
 
@@ -1807,6 +1808,7 @@
     if (running && lt) {
       var lbw = dm.barW ? dm.barW(innerWidth) : 480, lbx = ((innerWidth - lbw) / 2) | 0;
       var lw = measureTextW('32px "Pixelify Sans"', lt) || 160;
+      dm.sharp('plate', lbx + lbw - lw - 8, 50, lw + 16, 40);
       hrg.rect((lbx + lbw - lw - 8) | 0, 50, (lw + 16) | 0, 40).fill({ color: '#000000', alpha: 0.85 });
       var pFill = lt === 'VULNERABLE' ? VULN_COL : COL.dim;
       dm.setText(st.plateText, lt, { fontFamily: '"Pixelify Sans"', fontSize: 32, fill: pFill }, lw > innerWidth ? innerWidth / lw : 1);
@@ -1856,6 +1858,7 @@
         var maxLn = lx === 20 ? innerWidth / 2 - 350 : Math.min(AW, innerWidth);
         var measured = measureTextW('16px "Pixelify Sans"', line) || 400;
         var lnw = Math.min(maxLn, measured);
+        dm.sharp('line', lx - 4, ty - 4, lnw + 8, 24);
         st.cardLineGfx.rect(lx - 4, ty - 4, (lnw + 8) | 0, 24).fill({ color: '#000000', alpha: 0.85 });
         dm.setText(st.lineText, line, { fontFamily: '"Pixelify Sans"', fontSize: 16, fill: COL.bone }, measured > maxLn ? maxLn / measured : 1);
         st.lineText.position.set(lx, ty);

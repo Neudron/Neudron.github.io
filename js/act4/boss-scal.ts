@@ -2273,6 +2273,7 @@
       ctx.font = FONT_UI;
       var bnw = (ctx.measureText(bannerTxt).width + 32) | 0, bnx = (AX + AW / 2) | 0;
       var bny = Math.max(60, view.AY - 36);
+      dm.sharp('plate', bnx - (bnw >> 1), bny, bnw, 24);
       stage.addChild(new pixi.Graphics().rect(bnx - (bnw >> 1), bny, bnw, 24).fill({ color: '#000000', alpha: 0.85 }));
       var bc = bannerTxt === 'VULNERABLE' ? '#FFC46A' : '#B8E6FF';
       if (NEU.glyph && NEU.glyph.compact() && NEU.glyph.drawPixi) {
@@ -2304,7 +2305,7 @@
         var dtTxt = scalTextPixi(stage, line, dialX, dialY, COL.bone, 0, 0);
         if (dtTxt.width > dialW) dtTxt.scale.x *= dialW / dtTxt.width;
         var dtW = Math.ceil(Math.min(dtTxt.width, dialW) / 2) * 2 + 20;
-        dtBg.rect(dialX - 10, dialY - 6, dtW, 32).fill(COL.void_); dm.rimRectPixi(dtBg, PHASE_LOOK[ph].hud, dialX - 10, dialY - 6, dtW, 32, 2);
+        dm.sharp('line', dialX - 10, dialY - 6, dtW, 32); dtBg.rect(dialX - 10, dialY - 6, dtW, 32).fill(COL.void_); dm.rimRectPixi(dtBg, PHASE_LOOK[ph].hud, dialX - 10, dialY - 6, dtW, 32, 2);
       }
     }
 
@@ -2487,6 +2488,7 @@
     bx += shake;
     if (selTo !== stripSel) { selFrom = stripGlide(now, reduce); selTo = stripSel; selAt = now; }
     g = Math.max(0, Math.min(STRIP.length - 1, stripGlide(now, reduce)));
+    dm.sharp('menu', bx - 8, by - 20, bw + 16, bh + 28, true);
     root.addChild(new pixi.Graphics().rect(AX, AY, AW, AH).fill({ color: '#040002', alpha: Number((0.62 * fa).toFixed(2)) }));
 
     var panel = new pixi.Container();

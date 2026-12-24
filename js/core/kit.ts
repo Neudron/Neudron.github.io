@@ -585,6 +585,7 @@
       if (selTo !== stripSel) { selFrom = glide(now, reduce); selTo = stripSel; selAt = now; }
       g = Math.max(0, Math.min(rows.length - 1, glide(now, reduce)));
       if (now - stripShake < 180 && !reduce) bx += Math.round(Math.sin((now - stripShake) * 0.12) * 4);
+      if (NEU.danmaku && NEU.danmaku.sharp) NEU.danmaku.sharp('menu', bx - 8, by - 20, bw + 16, bh + 28, true);
       ctx.fillStyle = 'rgba(4,0,2,' + (0.62 * fa).toFixed(2) + ')'; ctx.fillRect(box.AX, box.AY, box.AW, box.AH);
       ctx.save();
       ctx.globalAlpha = fa;
@@ -665,6 +666,7 @@
       if (selTo !== stripSel) { selFrom = glide(now, reduce); selTo = stripSel; selAt = now; }
       g = Math.max(0, Math.min(rows.length - 1, glide(now, reduce)));
       if (now - stripShake < 180 && !reduce) bx += Math.round(Math.sin((now - stripShake) * 0.12) * 4);
+      if (NEU.danmaku.sharp) NEU.danmaku.sharp('menu', bx - 8, by - 20, bw + 16, bh + 28, true);
       root.addChild(new pixi.Graphics().rect(box.AX, box.AY, box.AW, box.AH).fill({ color: '#040002', alpha: Number((0.62 * fa).toFixed(2)) }));
       var panel = new pixi.Container();
       panel.alpha = fa;

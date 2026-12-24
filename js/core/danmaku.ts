@@ -191,8 +191,15 @@
     }
     x = Math.round(x); y = Math.round(y);
     var l = Math.max(x, Math.min(x, CAM_SIDE) < CAM_SIDE && z > 1 ? CAM_SIDE : x), t = z > 1 ? Math.max(y, CAM_TOP) : y;
-    return { z: z, x: x - a.AX * z, y: y - a.AY * z, AX: l, AY: t,
+    if (NEU.gfx && NEU.gfx.sharp) NEU.gfx.sharp = {};   // this frame says what is on it
+    return seen = { z: z, x: x - a.AX * z, y: y - a.AY * z, AX: l, AY: t,
              AW: Math.min(x + W, z > 1 ? w - CAM_SIDE : x + W) - l, AH: Math.min(y + H, z > 1 ? h - bot : y + H) - t };
+  }
+  /* Small text at x, y, w, h stays out of the screen's pixel grid. inBox: the numbers are the box's own, seen through the camera. */
+  var seen: any = { z: 1, x: 0, y: 0 };
+  function sharp(name, x, y, w, h, inBox?) {
+    var g = NEU.gfx, c = inBox ? seen : { z: 1, x: 0, y: 0 };
+    if (g && g.sharp) g.sharp[name] = [c.x + x * c.z, c.y + y * c.z, w * c.z, h * c.z];
   }
   /* a container on `stage` that sees through it */
   function camLayer(stage, c) {
@@ -1142,6 +1149,7 @@
     var pw = Math.min(300, o.w - 64), ph = 48;
     var px = ((o.w - pw) / 2 + 12) | 0;
     var py = Math.min(o.AY + o.AH + 24, o.h - ph - 4) | 0;
+    sharp('panel', px - 24, py - 18, pw + 24, ph + 20);
     var tab = cols().soul;
     ctx.fillStyle = '#000000'; ctx.fillRect(px, py, pw, ph);
     ctx.fillStyle = tab;
@@ -1280,6 +1288,7 @@
     var pw = Math.min(300, o.w - 64), ph = 48;
     var px = ((o.w - pw) / 2 + 12) | 0;
     var py = Math.min(o.AY + o.AH + 24, o.h - ph - 4) | 0;
+    sharp('panel', px - 24, py - 18, pw + 24, ph + 20);
     var tab = cols().soul;
     var g = new pixi.Graphics();
     g.rect(px, py, pw, ph).fill('#000000');
@@ -1448,7 +1457,7 @@
     keyChip: keyChip,
     textScale: textScale, cols: cols, remapCol: remapCol, shapeOf: shapeOf, preset: presetName,
     arena: arena,
-    arenaFor: arenaFor, viewScale: viewScale, cam: cam, camLayer: camLayer, textNode: textNode, setText: setText, get zoom() { return zoomPct(); }, setZoom: setZoom,
+    arenaFor: arenaFor, viewScale: viewScale, cam: cam, camLayer: camLayer, sharp: sharp, textNode: textNode, setText: setText, get zoom() { return zoomPct(); }, setZoom: setZoom,
     arenaRimPixi: arenaRimPixi, rimRectPixi: rimRectPixi,
     assist: assist,
     fight: fight, closeFight: closeFight, move: move, dash: dash, key: key, keyName: keyName,

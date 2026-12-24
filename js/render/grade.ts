@@ -16,6 +16,7 @@ uniform sampler2D uTexture;
 uniform vec4 uInputSize;
 uniform vec4 uOutputFrame;
 uniform vec4 uMood;   /* colour kept, darkness, pixel block size (px), hud guard (+top/bot strip, -top-left/bot) */
+uniform vec4 uSharp[4];   /* boxes left out of the pixel grid, px: left, top, right, bottom */
 uniform vec3 uRamp[8];   /* what black to white becomes */
 float luma(vec3 c){ return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 /* deep night ramp: dark in the lows, gently lifted (~5%) so stone, foliage and sprites read clearly */
@@ -27,6 +28,7 @@ void main(){
   vec2 px = uv * uInputSize.xy;
   bool hud = uMood.w > 0.0 ? (px.y < uMood.w || px.y > uOutputFrame.w - uMood.w - 10.0)
            : uMood.w < 0.0 ? ((px.x < 220.0 && px.y < -uMood.w) || px.y > uOutputFrame.w + uMood.w) : false;
+  for (int n = 0; n < 4; n++) hud = hud || (px.x >= uSharp[n].x && px.y >= uSharp[n].y && px.x < uSharp[n].z && px.y < uSharp[n].w);
   if (uMood.z > 1.0 && !hud) {
     vec2 cell = vec2(uMood.z) * uInputSize.zw;
     vec2 hiUv = max(0.5 * uInputSize.zw, (uOutputFrame.zw - 0.5) * uInputSize.zw);
@@ -48,7 +50,7 @@ void main(){
 const RAMP = [0.0, 0.0, 0.004, 0.062, 0.053, 0.098, 0.128, 0.107, 0.194, 0.228, 0.196, 0.324, 0.374, 0.332, 0.486, 0.564, 0.518, 0.656, 0.800, 0.762, 0.832, 0.958, 0.935, 0.906];
 
 export function makeGrade() {
-  const fu = new UniformGroup({ uMood: { value: new Float32Array([1, 0.90, 3, 0]), type: 'vec4<f32>' as const }, uRamp: { value: new Float32Array(RAMP), type: 'vec3<f32>' as const, size: 8 } });
+  const fu = new UniformGroup({ uMood: { value: new Float32Array([1, 0.90, 3, 0]), type: 'vec4<f32>' as const }, uSharp: { value: new Float32Array(16), type: 'vec4<f32>' as const, size: 4 }, uRamp: { value: new Float32Array(RAMP), type: 'vec3<f32>' as const, size: 8 } });
   const filter = new Filter({ glProgram: GlProgram.from({ vertex: VERT, fragment: FRAG, name: 'neu-grade' }), resources: { fu } });
   filter.resolution = 'inherit';
   return filter;

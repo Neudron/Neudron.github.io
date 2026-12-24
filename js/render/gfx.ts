@@ -109,7 +109,9 @@ import { attachPolt } from './polt';
     const polt = attachPolt(app);
     const light = attachLight(app), grade = makeGrade();
     app.stage.filters = [grade];
-    const api = { pixi, renderer: app.renderer, root, top, texture, text, present, repaint, snapshot, release, polt, light, grade, mood: MOOD, mounted: null as string | null, zoom: 1 /* the fight camera's, while its world is drawn */ };
+    const api = { pixi, renderer: app.renderer, root, top, texture, text, present, repaint, snapshot, release, polt, light, grade, mood: MOOD, mounted: null as string | null, zoom: 1 /* the fight camera's, while its world is drawn */,
+      /* boxes of small text the pixel grid must not touch, by name: [x, y, w, h] in the scene's px. It keeps one pixel of each block, which eats 16px letters. */
+      sharp: {} as Record<string, number[]> };
 
     function root(name: string): Container {
       let child = roots.get(name);
@@ -232,7 +234,7 @@ import { attachPolt } from './polt';
         app.canvas.replaceWith(original);
         original = null;
         if (api.mounted) root(api.mounted).visible = false;
-        api.mounted = null;
+        api.mounted = null; api.sharp = {};
       }
     }
     function present(name: string, cv: HTMLCanvasElement): void {
@@ -258,6 +260,9 @@ import { attachPolt } from './polt';
       mood[1] = name in FIGHT ? FIGHT[name] * MOOD.fight : MOOD.dark;
       mood[2] = Math.max(1, Math.round(Math.min(cv.width, cv.height) / (PIX_FINE.has(name) ? MOOD.fightLines : MOOD.lines)));
       mood[3] = HUD_GUARD[name] ?? 0;
+      const boxes = Object.values(api.sharp), T = transform || { a: 1, d: 1, e: 0, f: 0 };
+      grade.resources.fu.uniforms.uSharp.fill(0);
+      boxes.slice(0, 4).forEach(([x, y, w, h], i) => grade.resources.fu.uniforms.uSharp.set([x * T.a + T.e, y * T.d + T.f, (x + w) * T.a + T.e, (y + h) * T.d + T.f], i * 4));
       grade.resources.fu.update();
       if (!lost()) app.render();
     }
