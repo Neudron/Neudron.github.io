@@ -9,6 +9,7 @@
     "lib": ["DOM", "ES2020"],
     "module": "ESNext",
     "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
     "skipLibCheck": true
   },
   "include": ["js/**/*.ts", "js/types/*.d.ts", "cel-tiers/*.ts"]

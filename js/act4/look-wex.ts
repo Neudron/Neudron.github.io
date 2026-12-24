@@ -15,7 +15,7 @@
   var KK = NEU.engineKinds, E = NEU.engine, A = NEU.roomArt;
   if (!KK || !KK.kind || !E || !E.register || !A) return;
   var T = 16, PAD = 12, hash = A.hash;
-  var FLOOR = { wex_woods: 'woodsfloor', wex_city: 'wexcity', wex_savanna: 'savannafloor', wex_lab: 'exofloor' };
+  var FLOOR = { wex_woods: 'woodsfloor', wex_city: 'wexcity', wex_savanna: 'savannafloor' };
   var FX = { wex_woods: 'woodsfx', wex_savanna: 'savannafx' };
   /* a passage you walk through goes on behind its frame; a house door does not */
   var ON = { arch: 1, tunnel: 1, path: 1, gate: 1, stairs: 1, alley: 1, ridge: 1 };
@@ -46,13 +46,6 @@
         var bw = 2 + ((hash(i, sd, 6) * 3) | 0), bh = 2 + ((hash(i, sd, 7) * 2) | 0), bx = (hash(i, sd, 8) * (W - bw)) | 0, by = (hash(i, sd, 9) * (H - bh)) | 0, ok = true;
         for (y = by - 1; y <= by + bh; y++) for (x = bx - 1; x <= bx + bw; x++) if (!g[y] || g[y][x] !== 'd') ok = false;
         if (ok) for (y = by; y < by + bh; y++) for (x = bx; x < bx + bw; x++) g[y][x] = '#';
-      }
-    }
-    else if (z === 'lab') {                                /* the hall goes on behind the partition: deck and rows of pods */
-      for (y = 1; y < H - 1; y++) for (x = 1; x < W - 1; x++) if (g[y][x] === '#' && !near(x, y, 1)) g[y][x] = '.';
-      for (y = 2; y < H - 4; y += 6) for (x = 1 + (y % 4); x < W - 3; x += 5) {
-        for (k = 0; k < 30 && g[y - 1 + (k / 6 | 0)][x - 2 + k % 6] === '.'; k++);
-        if (k === 30 && hash(x, y, sd) < 0.7 && !(x < 7 && y < 6)) for (k = 0; k < 6; k++) g[y + (k >> 1)][x + (k & 1)] = '#';
       }
     }
     for (i = 0; i < room.entities.length; i++) {           /* the way goes on past an open passage */

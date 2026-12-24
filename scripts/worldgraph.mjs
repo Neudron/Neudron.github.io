@@ -12,7 +12,7 @@ if (!fs.existsSync(path.join(ROOT, 'tests', 'reach.mjs'))) {
   process.exit(2);
 }
 const { loadRooms } = await import('../tests/reach.mjs');
-const ROOM_FILES = ['rooms-a.js', 'rooms-d.js', 'rooms-e.js', 'rooms-g.js', 'rooms-p.js', 'rooms-s.js',
+const ROOM_FILES = ['rooms-a.js', 'rooms-d.js', 'rooms-e.js', 'rooms-g.js', 'rooms-p.js', 'shaft.js', 'rooms-s.js', 'rooms-x.js', 'shaft.js',
   'gen-wex-woods.js', 'gen-wex-city.js', 'gen-wex-savanna.js', 'gen-wex-lab.js'];
 const PLAT_FILES = ['mountain.js', 'dungeon.js'];
 const MODE_EDGES = [
@@ -22,7 +22,7 @@ const MODE_EDGES = [
   { from: 'p1_tavern', to: 'v0', spawn: null, via: 'mode', mode: 'platform' },
   { from: 'h3', to: 'p1_tavern', spawn: null, via: 'mode', mode: 'platform' },
   { from: 'v3', to: 'p1_tavern', spawn: null, via: 'mode', mode: 'platform' },
-  { from: 'x1_spiral', to: 'x2_arena', spawn: 'stair', via: 'mode', mode: 'climb' },
+  { from: 'x1_spiral', to: 'x_hangar', spawn: 'gallery', via: 'mode', mode: 'climb' },
   { from: 'dgn', to: 't0', spawn: null, via: 'mode', mode: 'dungeon' },   /* the hut's tutorial door */
   { from: 't0', to: 'dgn', spawn: null, via: 'mode', mode: 'dungeon' },
   { from: 'd_city', to: 'dgn', spawn: null, via: 'mode', mode: 'dungeon' },
@@ -32,14 +32,13 @@ const MODE_EDGES = [
 // One-way routes are intentional: d3_square is the park-gate entry to the city end; home's front door (e_home) opens onto it and the square's own threshold takes you back in.
 // Your bedroom door opens on the woods only until you have come home (rooms-e.js: the exit spawns `unless` home_open); the workshop's back door is the savanna's way in.
 // The way down to the storm is the stairs in the T stage of g_hall, the rank T room; the trapdoor in the arch wall drops shut behind you (rooms-g.js: the g_hall exits). The a1 hatch (rooms-a.js) reaches the same landing directly: the prize corridor is a detour, not the road (P1-37).
-// The Exo arena is entered by the scripted fight sequence (rooms-s.js:776); its hatch exits to the foyer (rooms-s.js:871).
 // Platform ascent and the tavern exits intentionally move forward or return to the woods.
 const ONE_WAY = new Set([
   'e_home>wex_savanna_01', 'dgn>e_home',
   'h2_machine>m0', 'm7>p1_tavern', 'p1_tavern>h0', 'p1_tavern>v0', 'h3>p1_tavern', 'v3>p1_tavern',
   'p1_tavern>a_woods',
   'e_home>a1_clearing',
-  'g_hall>a1_clearing', 'a_woods>h1_storm', 'x2_arena>x0_foyer',
+  'g_hall>a1_clearing', 'a_woods>h1_storm',
   ...Array.from({ length: 7 }, (_, i) => `m${i}>m${i + 1}`),
   ...Array.from({ length: 3 }, (_, i) => `h${i}>h${i + 1}`),
   ...Array.from({ length: 3 }, (_, i) => `v${i}>v${i + 1}`)

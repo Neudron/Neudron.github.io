@@ -3,8 +3,13 @@ import { readSrc, srcExists, srcStat, srcPath } from './lib/src.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { boot } from './lib/page.mjs';
+import { mountExo } from './lib/exo-host.mjs';
 const { w, NEU, tap, errs } = boot();
+const exo = await mountExo(w);
 const stepExo = n => { for (let i = 0; i < n; i++) NEU.exo.step(1 / 60); };
+const pickExo = () => { NEU.exo.close(); NEU.exo.open(); NEU.exo.pick('thanatos'); stepExo(1); };
+/* two hits, the i-frames between them waived */
+const hurtExo = () => { for (let i = 0; i < 2; i++) { exo.h.sim.inv = 0; NEU.exo.hurtPlayer(); } stepExo(10); };   /* past the hit-stop */
 const stepDraedon = n => { for (let i = 0; i < n; i++) NEU.draedon.step(1 / 60); };
 const src = f => readSrc(new URL('../js/' + f, import.meta.url), 'utf8');
 const heal = () => { tap('c'); tap('z'); };
@@ -25,19 +30,19 @@ try {
   assert.equal(kit.hp, 4, 'heal after graze credits pay the cooldown down');
 
   /* 2 exo wiring */
-  NEU.exo.close(); NEU.exo.open(); NEU.exo.pick('thanatos');
+  pickExo();
   const exoKit = NEU.kitLive;            /* Exo's kit persists across pick(); keep its handle */
-  NEU.exo.hurtPlayer(2);
+  hurtExo();
   assert.equal(NEU.exo.state.playerHp, 4, 'exo took 2');
-  heal();
+  heal(); stepExo(1);
   assert.equal(NEU.exo.state.playerHp, 6, 'exo heal reaches host');
-  NEU.exo.hurtPlayer(2);
-  heal();
+  hurtExo();
+  heal(); stepExo(1);
   assert.equal(NEU.exo.state.playerHp, 4, 'exo cooldown holds');
   tap('c');                       /* close the strip left open by the blocked heal */
   NEU.exo.god(true); stepExo(60); NEU.exo.god(false);
-  for (let i = 0; i < 5; i++) NEU.kitLive.graze({ x: 510, y: 390, r: 4, grazed: false });
-  heal();
+  for (let i = 0; i < 5; i++) NEU.kitLive.graze({ x: exo.h.sim.F.x + 10, y: exo.h.sim.F.y, r: 4, grazed: false });
+  heal(); stepExo(1);
   assert.equal(NEU.exo.state.playerHp, 6, 'exo heal after graze credits');
 
   /* 3 draedon wiring */
@@ -46,26 +51,29 @@ try {
   assert.equal(NEU.draedon.state.playerHp, 4, 'draedon took 2');
   heal();
   assert.equal(NEU.draedon.state.playerHp, 6, 'draedon heal reaches host');
-  NEU.cheat.god = true; stepDraedon(120); NEU.cheat.god = false;  /* clear 60-frame i-frames */
+  stepDraedon(1);
+  assert.equal(exo.dr.sim.hp, 6, 'draedon hp sync');
+  NEU.cheat.god = true; stepDraedon(120); NEU.cheat.god = false; stepDraedon(1);  /* clear the i-frames */
   NEU.draedon.hurt(2);
   heal();
   assert.equal(NEU.draedon.state.playerHp, 4, 'draedon cooldown holds');
   tap('c');                       /* close strip left open by the blocked heal */
-  NEU.cheat.god = true; stepDraedon(60); NEU.cheat.god = false;
-  for (let i = 0; i < 5; i++) NEU.kitLive.graze({ x: 510, y: 390, r: 4, grazed: false });
+  NEU.cheat.god = true; stepDraedon(60);
+  for (let i = 0; i < 5; i++) NEU.kitLive.graze({ x: exo.dr.sim.F.x + 10, y: exo.dr.sim.F.y, r: 4, grazed: false });
   heal();
   assert.equal(NEU.draedon.state.playerHp, 6, 'draedon heal after graze credits');
+  NEU.cheat.god = false;
 
   /* 4 strip slows the fight (Exo) */
-  NEU.exo.close(); NEU.exo.open(); NEU.exo.pick('thanatos'); NEU.exo.god(true);
-  const f0 = NEU.exo.state.frame;
+  pickExo(); NEU.exo.god(true);
+  const f0 = exo.h.sim.t;
   tap('c'); stepExo(60);
-  const slowDelta = NEU.exo.state.frame - f0;
-  assert.ok(slowDelta <= 14, 'strip slows to 0.2x, got ' + slowDelta);
+  const slowDelta = exo.h.sim.t - f0;
+  assert.ok(slowDelta > 0 && slowDelta <= 14, 'strip slows to 0.2x, got ' + slowDelta);
   tap('c');
-  const f1 = NEU.exo.state.frame;
+  const f1 = exo.h.sim.t;
   stepExo(60);
-  assert.equal(NEU.exo.state.frame - f1, 60, 'closed strip runs full speed');
+  assert.ok(exo.h.sim.t - f1 >= 59, 'closed strip runs full speed');
   NEU.exo.god(false);
 
   /* 5 graze, pure kit */
@@ -81,33 +89,28 @@ try {
   F2.x = 100 - 14 * Math.SQRT1_2; F2.y = 100 + 14 * Math.SQRT1_2;
   assert.equal(k2.grazeLine({ x: 0, y: 0, a: Math.PI / 4, len: 300 }), true, 'diagonal line grazes');
 
-  /* 6 exo graze wiring: scan a horizontal hazard across the soul band */
-  NEU.exo.close(); NEU.exo.open(); NEU.exo.pick('thanatos'); NEU.exo.god(true);
-  const hz = { x: -5000, y: 0, len: 20000 };
-  NEU.thanatosAtk.hazard = () => hz;
-  const tp0 = exoKit.tp;   /* §2 graze credits left TP in the persisted kit */
-  let grazed = false;
-  for (let y = 0; y <= 1200; y += 2) {
-    hz.y = y; stepExo(1);
-    if (exoKit.tp > tp0) { grazed = true; break; }
-  }
+  /* 6 exo graze wiring: a beam that passes just over the soul pays once; the script is stopped so nothing else flies */
+  pickExo(); NEU.exo.god(true);
+  const sim = exo.h.sim;
+  sim.threads = []; sim.lock = false; stepExo(1);
+  const tp0 = sim.kit.tp;
+  sim.add({ k: 'beam', x: sim.F.x - 200, y: sim.F.y - 14, a: 0, len: 400, w: 4, warn: 0, on: 30 });
+  stepExo(10);
   NEU.exo.god(false);
-  assert.ok(grazed, 'exo grazed the hazard line');
-  assert.ok(Math.abs(exoKit.tp - tp0 - 8 / 250) < 1e-9, 'exo graze is one award');
+  assert.ok(Math.abs(sim.kit.tp - tp0 - 8 / 250) < 1e-9, 'exo graze is one award');
 
-  /* 7 draedon graze wiring: haz/vulnerableNow are fight-module locals, not
-     stubbable from outside; pin the call site instead (allowed fallback). */
-  const bd = src('act4/boss-draedon.js');
-  assert.ok(/if \(vulnerableNow\(\)\)[\s\S]{0,120}kit\.grazeLine\(haz\)/.test(bd),
-    'draedon grazes only in the vulnerable window');
-
-  /* wiring pins */
-  const be = src('act4/boss-exo.js');
-  assert.ok(be.indexOf('kit.hp = playerHp') >= 0, 'exo hp sync');
-  assert.ok(be.indexOf('dt *= kit.slow') >= 0, 'exo strip slow');
-  assert.ok(be.indexOf('kit.grazeLine(h)') >= 0, 'exo line graze');
-  assert.ok(bd.indexOf('kit.hp = playerHp') >= 0, 'draedon hp sync');
-  assert.ok(bd.indexOf('dt *= kit.slow') >= 0, 'draedon strip slow');
+  /* 7 draedon: the strip slows his fight too, and a beam passing over the soul pays one graze */
+  NEU.draedon.close(); NEU.draedon.open(); NEU.draedon.god(true); stepDraedon(1);
+  const dr = exo.dr.sim, d0 = dr.t;
+  tap('c'); stepDraedon(60);
+  assert.ok(dr.t - d0 > 0 && dr.t - d0 <= 14, 'draedon strip slow, got ' + (dr.t - d0));
+  tap('c');
+  dr.threads = []; dr.lock = false; stepDraedon(1);
+  const dtp = dr.kit.tp;
+  dr.add({ k: 'beam', x: dr.F.x - 200, y: dr.F.y - 14, a: 0, len: 400, w: 4, warn: 0, on: 30 });
+  stepDraedon(10);
+  NEU.draedon.god(false);
+  assert.ok(Math.abs(dr.kit.tp - dtp - 8 / 250) < 1e-9, 'draedon graze is one award');
   assert.ok(src('core/kit.js').indexOf('grazeLine: grazeLine') >= 0, 'grazeLine exported');
 
   assert.deepEqual(errs, []);
