@@ -1519,7 +1519,7 @@ html.rm .cards, html.rm .cards * { animation: none !important; transition: none 
   .exo__pick canvas { width: 100% !important; height: auto !important; margin: 0 0 4px !important; aspect-ratio: 3 / 2; }
 }
 .exo__vuln {
-  position: absolute; top: 16px; left: 0; right: 0; margin: 0;
+  position: absolute; top: 64px; left: 0; right: 0; margin: 0;
   text-align: center; font: 400 32px/1 var(--font); pointer-events: none;
 }
 .exo__hud {

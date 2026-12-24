@@ -407,18 +407,29 @@
     if (stage) stage.removeChildren().forEach(function (child) { child.destroy({ children: true, context: true }); });
     while (pixiDynTex.length) pixiDynTex.pop().destroy(true);
   }
+  /* the camera over the box (danmaku.cam). The world is drawn through it; what follows hud() is not. */
+  var view: any = { z: 1, x: 0, y: 0 };
+  function worldPaint(stage, back, fore) {
+    var pixi = NEU.gfx.pixi, w = window.innerWidth || 800, h = window.innerHeight || 600, world;
+    view = NEU.danmaku.cam(box, w, h, F ? F.x : w / 2, F ? F.y : h / 2, 0, kit && kit.stripOpen);
+    stage.addChild(new pixi.Graphics().rect(0, 0, w, h).fill('#06080C'));
+    world = NEU.danmaku.camLayer(stage, view); world.addChild(back, fore);
+    return art().pixiContext(fore, back, pixiDynTex);
+  }
+  function hudPaint(stage) {
+    var hud = new NEU.gfx.pixi.Container(), under = new NEU.gfx.pixi.Container();
+    stage.addChild(under, hud); NEU.gfx.zoom = 1;
+    return { on: hud, paint: art().pixiContext(hud, under, pixiDynTex) };
+  }
   function drawBackdropPixi() {
     var gfx = NEU.gfx, pixi = gfx.pixi, stage = gfx.root('exo');
     var w = window.innerWidth || 800, h = window.innerHeight || 600;
     clearPixi(stage);
     if (!art() || !art().pixiContext) return;
     var back = new pixi.Container(), fore = new pixi.Container();
-    stage.addChild(back, fore);
-    var paint = art().pixiContext(fore, back, pixiDynTex);
-    paint.fillStyle = '#06080C';
-    paint.fillRect(0, 0, w, h);
+    var paint = worldPaint(stage, back, fore);
     art().arena(paint, box, phase || 1, fightFrame, REDUCE);
-    if (mode === 'select') art().caption(paint, practice ? 'PRACTICE — PICK ANY MECH' : 'CHOOSE YOUR FIRST OPPONENT', (w / 2) | 0, 40);
+    if (mode === 'select') art().caption(hudPaint(stage).paint, practice ? 'PRACTICE — PICK ANY MECH' : 'CHOOSE YOUR FIRST OPPONENT', (w / 2) | 0, 40);
     gfx.present('exo', cv);
   }
   function drawBackdrop() {
@@ -426,14 +437,14 @@
     drawBackdropPixi();
   }
   function drawBar() {
-    var barY = Math.max(8, (box.AY | 0) - 76), w = Math.min(480, box.AW | 0), ini = initialId && mechs[initialId];
+    var barY = Math.max(8, (view.AY | 0) - 76), w = Math.min(480, box.AW | 0), ini = initialId && mechs[initialId];
     var bx = ((box.AX + box.AW / 2 - w / 2) | 0);
     if (!ini || !art()) return;
     if (barY > 50) barY = 50;
     art().bar(ctx, bx, barY, w, ini.hp / ini.max, [P4, P3, P2], initialId);
     if (capT > 0) {
       capT--;
-      art().caption(ctx, capText, (box.AX + box.AW / 2) | 0, (box.AY + 16) | 0);
+      art().caption(ctx, capText, (box.AX + box.AW / 2) | 0, (view.AY + 16) | 0);
     }
   }
   function drawPixi() {
@@ -442,15 +453,12 @@
     clearPixi(stage);
     if (!art() || !art().pixiContext) return;
     var back = new pixi.Container(), fore = new pixi.Container();
-    stage.addChild(back, fore);
-    var paint = art().pixiContext(fore, back, pixiDynTex);
+    var paint = worldPaint(stage, back, fore), hud;
     ctx = paint;
     try {
       var w = window.innerWidth || 800, h = window.innerHeight || 600;
-      paint.fillStyle = '#06080C';
-      paint.fillRect(0, 0, w, h);
       art().arena(paint, box, phase || 1, fightFrame, REDUCE);
-      if (mode === 'select') art().caption(paint, practice ? 'PRACTICE — PICK ANY MECH' : 'CHOOSE YOUR FIRST OPPONENT', (w / 2) | 0, 40);
+      if (mode === 'select') art().caption(hudPaint(stage).paint, practice ? 'PRACTICE — PICK ANY MECH' : 'CHOOSE YOUR FIRST OPPONENT', (w / 2) | 0, 40);
       clipArena(function () {
         drawAtk();
         if (NEU.exoCombos && NEU.exoCombos.drawPixi) NEU.exoCombos.drawPixi(paint.currentLayer());
@@ -469,14 +477,16 @@
       });
       paint.flushBatch();
       if (NEU.danmaku && NEU.danmaku.soul && NEU.danmaku.soul.drawPixi) NEU.danmaku.soul.drawPixi(fore, F.x, F.y, false);
-      drawBar();
       if (kit) kit.draw(paint);
       paint.flushBatch();
+      hud = hudPaint(stage); ctx = hud.paint;
+      drawBar();
+      ctx.flushBatch();
       var pm = initialId && mechs[initialId];
-      var hudOpts = { w: w, h: h, AY: box.AY, AH: box.AH, panelOnly: true,
+      var hudOpts = { w: w, h: h, AY: view.AY, AH: view.AH, panelOnly: true,
         hp: pm ? pm.hp : MAX, max: MAX, php: playerHp, pmax: playerMax, phase: phase || 1,
         name: initialId ? LABEL[initialId] : 'exo mech' };
-      if (NEU.danmaku && NEU.danmaku.hudPixi) NEU.danmaku.hudPixi(fore, F, hudOpts);
+      if (NEU.danmaku && NEU.danmaku.hudPixi) NEU.danmaku.hudPixi(hud.on, F, hudOpts);
     } finally { ctx = saved; }
     gfx.present('exo', cv);
   }

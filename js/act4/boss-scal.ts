@@ -758,7 +758,7 @@
   function lookPixi(root, layer, ak, w, h) {
     if (!dm.stageLookPixi) return;
     LOOK.fog.arena = TUNE.fogArena; LOOK.fog.arenaMax = TUNE.fogArenaMax;
-    dm.stageLookPixi(root, LOOK, { AX: AX, AY: AY, AW: AW, AH: AH },
+    dm.stageLookPixi(root, LOOK, layer === 'over' ? view : { AX: AX, AY: AY, AW: AW, AH: AH },
       { k: ak, w: w, h: h, label: layer === 'over' && NEU.scalAtk.label ? NEU.scalAtk.label() : null }, layer);
   }
   function drawAuraPixi(root, lv) {
@@ -783,6 +783,8 @@
      1x does not fit, VS stays 1 and dm.arena shrinks the arena as it
      always did. P1-22: the step is a whole DEVICE pixel (integer boss
      scale), and Locked display caps the frame at 16:9 like the engine. */
+  var view = { z: 1, x: 0, y: 0, AX: 0, AY: 0, AW: 0, AH: 0 };   /* the camera, and what it shows of the arena (danmaku.cam) */
+  function worldLayer(stage) { view = dm.cam({ AX: AX, AY: AY, AW: AW, AH: AH }, VW, VH, px, py, 80, stripOpen); return dm.camLayer(stage, view); }
   var VS = 1, VW = 800, VH = 600, NEED_W = 860, NEED_H = 660;
   function scaleFor(vw, vh, dpr) {
     var d = Math.min(dpr || 1, 2), raw = Math.min(vw / NEED_W, vh / NEED_H);
@@ -1750,7 +1752,7 @@
     }
     if (!spared && NEU.juice && NEU.juice.shatter) {
       var k = cv.width / VW;
-      NEU.juice.shatter({ canvas: cv, x: bx * k, y: by * k, skippable: seen, onDone: after });
+      NEU.juice.shatter({ canvas: cv, x: (view.x + bx * view.z) * k, y: (view.y + by * view.z) * k, skippable: seen, onDone: after });
     } else after();
   }
 
@@ -1776,8 +1778,9 @@
         var gfx = NEU.gfx, pixi = gfx.pixi, stage = gfx.root('scal');
         stage.removeChildren().forEach(function (ch) { ch.destroy({ children: true, context: true }); });
         stage.addChild(new pixi.Graphics().rect(0, 0, VW, VH).fill(COL.void_));
-        framePixi(stage);
-        if (dm.deathPixi) playing = dm.deathPixi(stage, px, py, ms, COL.soul) && playing;
+        var dw = worldLayer(stage);
+        framePixi(dw);
+        if (dm.deathPixi) playing = dm.deathPixi(dw, px, py, ms, COL.soul) && playing;
         gfx.present('scal', cv);
       }
       if (deathBufRetry && ms >= (deathFirst ? 400 : 0)) playing = false; /* buffered press skips, first beat gated at 0.4s */
@@ -1803,7 +1806,8 @@
         var gfx = NEU.gfx, pixi = gfx.pixi, stage = gfx.root('scal');
         stage.removeChildren().forEach(function (ch) { ch.destroy({ children: true, context: true }); });
         stage.addChild(new pixi.Graphics().rect(0, 0, VW, VH).fill(COL.void_));
-        framePixi(stage);
+        framePixi(worldLayer(stage));
+        NEU.gfx.zoom = 1;
         if (NEU.glyph && NEU.glyph.compact() && NEU.glyph.drawPixi) {
           NEU.glyph.drawPixi(stage, 'check', (AX + AW / 2 | 0) - 7, (AY + AH / 2 | 0) - 10, '#FF1E12');
         } else {
@@ -2054,8 +2058,8 @@
     stage.removeChildren().forEach(function (ch) { ch.destroy({ children: true, context: true }); });
     stage.addChild(new pixi.Graphics().rect(0, 0, w, h).fill(COL.void_));
 
-    var shakeRoot = new pixi.Container();
-    stage.addChild(shakeRoot);
+    var world = worldLayer(stage), shakeRoot = new pixi.Container();
+    world.addChild(shakeRoot);
     var sm = new DOMMatrix();
     var shakeShim = {
       save: function () {},
@@ -2227,15 +2231,17 @@
 
     var rift = NEU.scalAtk.rift ? NEU.scalAtk.rift() : null;
     var off = rift ? splitOffset(rift.t / 60, rm()) : 0;
-    if (off > 0) splitViewPixi(stage, rift, off);
+    if (off > 0) { splitViewPixi(stage, { ang: rift.ang, cx: view.x + rift.cx * view.z, cy: view.y + rift.cy * view.z }, off); world = dm.camLayer(stage, view); }
+    var over = dm.camLayer(stage, view);
+    NEU.gfx.zoom = 1;
     lookPixi(stage, 'over', ak, w, h);
     if (ak && mode === 'fight') {
-      stage.addChild(new pixi.Graphics().circle(Math.round(px), Math.round(py), 10).stroke({
+      over.addChild(new pixi.Graphics().circle(Math.round(px), Math.round(py), 10).stroke({
         color: NEU.scalSoul && NEU.scalSoul.mode && NEU.scalSoul.mode() === 'blue' ? '#B8E6FF' : '#FFB0B0',
         alpha: 0.85, width: 2
       }));
     }
-    if (NEU.scalAtk.drawOuterPixi) NEU.scalAtk.drawOuterPixi(stage);
+    if (NEU.scalAtk.drawOuterPixi) NEU.scalAtk.drawOuterPixi(over);
     if (NEU.juice) NEU.juice.overlay(ctx, w, h);
 
     var fa = flashAlpha();
@@ -2243,12 +2249,12 @@
 
     /* the bar is hidden for the whole desperation (attack level 4); the YOU panel, TP and rage stay */
     var despBar = (NEU.scalAtk && NEU.scalAtk.level ? NEU.scalAtk.level() : 0) >= 4;
-    if (breakT < 0 && dm.hudPixi) dm.hudPixi(stage, F, { w: w, h: h, AY: AY, AH: AH, panelOnly: despBar,
+    if (breakT < 0 && dm.hudPixi) dm.hudPixi(stage, F, { w: w, h: h, AY: view.AY, AH: view.AH, panelOnly: despBar,
       name: (w < 560 ? 'Calamitas' : 'Supreme Witch, Calamitas') + (invuln && w >= 560 ? ' — shielded' : ''),
       hp: bossHP, max: bossMax, invuln: invuln,
       glitch: ph >= 3, ticks: HUD_TICKS,
       php: hp, pmax: MAXHP, phase: phase,
-      tp: tpShown, rage: rageShown, rageOn: rageMode > 0, AX: AX });
+      tp: tpShown, rage: rageShown, rageOn: rageMode > 0, AX: view.AX });
     var hbw = dm.barW ? dm.barW(w) : Math.min(480, w - 200);
     if (breakT < 0 && !despBar) {
       var hbg = new pixi.Graphics();
@@ -2265,36 +2271,39 @@
     if (bannerTxt) {
       ctx.font = FONT_UI;
       var bnw = (ctx.measureText(bannerTxt).width + 32) | 0, bnx = (AX + AW / 2) | 0;
-      stage.addChild(new pixi.Graphics().rect(bnx - (bnw >> 1), AY - 36, bnw, 24).fill({ color: '#000000', alpha: 0.85 }));
+      var bny = Math.max(60, view.AY - 36);
+      stage.addChild(new pixi.Graphics().rect(bnx - (bnw >> 1), bny, bnw, 24).fill({ color: '#000000', alpha: 0.85 }));
       var bc = bannerTxt === 'VULNERABLE' ? '#FFC46A' : '#B8E6FF';
       if (NEU.glyph && NEU.glyph.compact() && NEU.glyph.drawPixi) {
-        NEU.glyph.drawPixi(stage, bannerTxt === 'VULNERABLE' ? 'target' : 'shield', bnx - 7, AY - 32, bc);
+        NEU.glyph.drawPixi(stage, bannerTxt === 'VULNERABLE' ? 'target' : 'shield', bnx - 7, bny + 4, bc);
       } else {
-        scalTextPixi(stage, bannerTxt, bnx, AY - 32, bc, 0.5, 0);
+        scalTextPixi(stage, bannerTxt, bnx, bny + 4, bc, 0.5, 0);
       }
     }
     drawBroBarsPixi(stage, w);
-    if (stripOpen || stripVis() > 0) drawStripPixi(stage);
+    if (stripOpen || stripVis() > 0) { drawStripPixi(dm.camLayer(stage, view)); NEU.gfx.zoom = 1; }
     if (healToast > 0) {
       var healCol = roleCol('heal', 'core', '#B8FFD0');
-      if (NEU.glyph && NEU.glyph.compact() && NEU.glyph.drawPixi) NEU.glyph.drawPixi(stage, 'heart', AX + AW / 2 - 7, AY - 56, healCol);
-      else scalTextPixi(stage, 'HEAL READY', AX + AW / 2, AY - 56, healCol, 0.5, 0);
+      if (NEU.glyph && NEU.glyph.compact() && NEU.glyph.drawPixi) NEU.glyph.drawPixi(stage, 'heart', AX + AW / 2 - 7, Math.max(88, view.AY - 56), healCol);
+      else scalTextPixi(stage, 'HEAL READY', AX + AW / 2, Math.max(88, view.AY - 56), healCol, 0.5, 0);
     }
 
-    var dialY = AY + AH + 80;
+    /* what she says: under the panel, or to its left when the box fills the screen */
+    var dialY = view.AY + view.AH + 80, dialX = view.AX, dialW = Math.min(AW, view.AW);
+    if (dialY > h - 36) { dialY = h - 48; dialX = 20; dialW = w / 2 - 206; }
     var talking = !!(line && now - lineT < 5200);
     var kh: any = keysHint || (keysHint = document.querySelector('#bh .bh__keys'));
     if (kh && kh.__v !== talking) { kh.__v = talking; kh.style.visibility = talking ? 'hidden' : ''; }
     if (talking) {
       if (NEU.glyph && NEU.glyph.compact() && NEU.glyph.drawPixi) {
-        NEU.glyph.drawPixi(stage, (/hearts/i.test(line) ? 'heart' : /eyes/i.test(line) ? 'eyes' : /rage|brothers/i.test(line) ? 'fire' : 'warning'), AX, dialY - 12, COL.bone);
+        NEU.glyph.drawPixi(stage, (/hearts/i.test(line) ? 'heart' : /eyes/i.test(line) ? 'eyes' : /rage|brothers/i.test(line) ? 'fire' : 'warning'), dialX, dialY - 12, COL.bone);
       } else {
         var dtBg = new pixi.Graphics();
         stage.addChild(dtBg);
-        var dtTxt = scalTextPixi(stage, line, AX, dialY, COL.bone, 0, 0);
-        if (dtTxt.width > AW) dtTxt.scale.x = AW / dtTxt.width;
-        var dtW = Math.ceil(Math.min(dtTxt.width, AW) / 2) * 2 + 20;
-        dtBg.rect(AX - 10, dialY - 6, dtW, 32).fill(COL.void_); dm.rimRectPixi(dtBg, PHASE_LOOK[ph].hud, AX - 10, dialY - 6, dtW, 32, 2);
+        var dtTxt = scalTextPixi(stage, line, dialX, dialY, COL.bone, 0, 0);
+        if (dtTxt.width > dialW) dtTxt.scale.x *= dialW / dtTxt.width;
+        var dtW = Math.ceil(Math.min(dtTxt.width, dialW) / 2) * 2 + 20;
+        dtBg.rect(dialX - 10, dialY - 6, dtW, 32).fill(COL.void_); dm.rimRectPixi(dtBg, PHASE_LOOK[ph].hud, dialX - 10, dialY - 6, dtW, 32, 2);
       }
     }
 
@@ -2312,7 +2321,7 @@
         dbg.circle(wh.x, wh.y, 30).stroke({ color: '#00FF00', width: 1 });
       }
       for (r = 0; r < bros.length; r++) dbg.circle(bros[r].x, bros[r].y, HB.broReach).stroke({ color: '#00FF00', width: 1 });
-      stage.addChild(dbg);
+      over.addChild(dbg);
     }
 
     gfx.present('scal', cv);

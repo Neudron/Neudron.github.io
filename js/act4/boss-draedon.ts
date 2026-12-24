@@ -174,8 +174,8 @@
       NEU.juice.shatter({
         onDone: function () { shatterBusy = 0; },
         canvas: cv,
-        x: ((box.AX + box.AW / 2) * (window.devicePixelRatio || 1)) | 0,
-        y: ((box.AY + box.AH / 2) * (window.devicePixelRatio || 1)) | 0
+        x: ((view.x + (box.AX + box.AW / 2) * view.z) * (window.devicePixelRatio || 1)) | 0,
+        y: ((view.y + (box.AY + box.AH / 2) * view.z) * (window.devicePixelRatio || 1)) | 0
       });
     }
     publish();
@@ -490,20 +490,22 @@
     if (stage) stage.removeChildren().forEach(function (child) { child.destroy({ children: true, context: true }); });
     while (pixiDynTex.length) pixiDynTex.pop().destroy(true);
   }
+  var view: any = { z: 1, x: 0, y: 0 };
   function drawPixi() {
     var gfx = NEU.gfx, pixi = gfx.pixi, stage = gfx.root('draedon');
     var w, h, nuke, wy, fx, fy, saved = ctx;
     clearPixi(stage);
     if (!art() || !art().pixiContext) return;
     var back = new pixi.Container(), fore = new pixi.Container();
-    stage.addChild(back, fore);
+    w = window.innerWidth || 800;
+    h = window.innerHeight || 600;
+    /* the world goes through the camera (danmaku.cam), the HUD and the flash do not */
+    view = NEU.danmaku.cam(box, w, h, F.x, F.y, 0, kit && kit.stripOpen);
+    stage.addChild(new pixi.Graphics().rect(0, 0, w, h).fill('#06080C'));
+    NEU.danmaku.camLayer(stage, view).addChild(back, fore);
     var paint = art().pixiContext(fore, back, pixiDynTex);
     ctx = paint;
     try {
-      w = window.innerWidth || 800;
-      h = window.innerHeight || 600;
-      paint.fillStyle = '#06080C';
-      paint.fillRect(0, 0, w, h);
       art().arena(paint, box, phase, frame, REDUCE);
       if (mode === 'nuke' && haze > 0) {
         paint.globalAlpha = Math.min(1, haze) * 0.32;
@@ -552,10 +554,12 @@
       if (shieldOn && mode === 'nuke') art().shield(paint, F.x, F.y, tsec());
       if (kit) kit.draw(paint);
       paint.flushBatch();
-      var hudOpts = { w: w, h: h, AY: box.AY, AH: box.AH,
+      var hudOpts = { w: w, h: h, AY: view.AY, AH: view.AH,
         hp: hp, max: MAX, php: playerHp, pmax: playerMax, phase: phase, name: 'draedon' };
-      if (NEU.danmaku && NEU.danmaku.hudPixi) NEU.danmaku.hudPixi(fore, F, hudOpts);
-      if (flash && !REDUCE && !(NEU.juice && NEU.juice.flashCalm)) band(0, 0, w, h, '#FFFFFF'); /* P1-21 */
+      var hud = new pixi.Container();
+      stage.addChild(hud); gfx.zoom = 1;
+      if (NEU.danmaku.hudPixi) NEU.danmaku.hudPixi(hud, F, hudOpts);
+      if (flash && !REDUCE && !(NEU.juice && NEU.juice.flashCalm)) hud.addChild(new pixi.Graphics().rect(0, 0, w, h).fill('#FFFFFF')); /* P1-21 */
     } finally { ctx = saved; }
     gfx.present('draedon', cv);
   }

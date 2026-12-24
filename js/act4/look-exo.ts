@@ -1579,10 +1579,8 @@
         var fontFamily = m && m[2] ? m[2].replace(/["']/g, '').split(',').map(function (s) { return s.trim(); }) : ['Pixelify Sans'];
         var ax = ctx.textAlign === 'center' ? 0.5 : (ctx.textAlign === 'right' || ctx.textAlign === 'end') ? 1 : 0;
         var ay = ctx.textBaseline === 'middle' ? 0.5 : (ctx.textBaseline === 'bottom' || ctx.textBaseline === 'alphabetic') ? 1 : 0;
-        var label = new pixi.Text({
-          text: String(text).replace(/f(?=[fil])/gi, 'f\u200C'),
-          style: { fontFamily: fontFamily, fontSize: fontSize, fontWeight: fontWeight as any, fill: resolveColor(ctx.fillStyle) }
-        });
+        var style = { fontFamily: fontFamily, fontSize: fontSize, fontWeight: fontWeight as any, fill: resolveColor(ctx.fillStyle) };
+        var label = NEU.gfx.text ? NEU.gfx.text(String(text), style) : new pixi.Text({ text: String(text), style: style });
         label.anchor.set(ax, ay);
         label.position.set(x, y);
         label.alpha = ctx.globalAlpha;

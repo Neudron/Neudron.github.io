@@ -109,7 +109,7 @@ import { attachPolt } from './polt';
     const polt = attachPolt(app);
     const light = attachLight(app), grade = makeGrade();
     app.stage.filters = [grade];
-    const api = { pixi, renderer: app.renderer, root, top, texture, text, present, repaint, snapshot, release, polt, light, grade, mood: MOOD, mounted: null as string | null };
+    const api = { pixi, renderer: app.renderer, root, top, texture, text, present, repaint, snapshot, release, polt, light, grade, mood: MOOD, mounted: null as string | null, zoom: 1 /* the fight camera's, while its world is drawn */ };
 
     function root(name: string): Container {
       let child = roots.get(name);
@@ -138,7 +138,7 @@ import { attachPolt } from './polt';
       /* Bake at the mounted root's device scale (fight scale x DPR) and draw the sprite at 1/k:
          a 16px label magnified 3x by nearest filtering was the pixelated fight text. */
       const mr = api.mounted ? roots.get(api.mounted) : null;
-      const k = mr ? Math.min(4, Math.max(1, Math.round((mr.scale.x || 1) * 4) / 4)) : 1;
+      const k = mr ? Math.min(4, Math.max(1, Math.round((mr.scale.x || 1) * api.zoom * 4) / 4)) : 1;
       const sz = (style.fontSize || 16) * k;
       const wt = style.fontWeight ? style.fontWeight + ' ' : '';
       const st = style.fontStyle ? style.fontStyle + ' ' : '';

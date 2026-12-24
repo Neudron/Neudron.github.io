@@ -163,6 +163,61 @@
     return Math.max(0.25, r < 1 ? r : Math.floor(r * 4 + 1e-6) / 4) / d;
   }
 
+  /* ── the camera of a boss fight ──────────────────────────────────
+     The box is laid out small, in the middle of the screen; this brings it
+     closer. On its own it takes the biggest quarter step at which the whole
+     box fits between the boss bar and the player's panel. The player's zoom
+     (opt_fightZoom, 50..200 %) multiplies that; past the fit, it follows the
+     soul. Only the world goes through it: x, y, z place a container, and AX,
+     AY, AW, AH are the part of the box that is on screen, for the HUD. */
+  var CAM_TOP = 52, CAM_BOT = 80, CAM_SIDE = 72, camZ = 0, camX = 0, camY = 0, camT = 0;
+  function zoomPct() {
+    var v = NEU.save && NEU.save.flag ? Number(NEU.save.flag('opt_fightZoom')) : 0;
+    return v >= 50 && v <= 200 ? v : 100;
+  }
+  function setZoom(v) { if (NEU.save && NEU.save.flag) NEU.save.flag('opt_fightZoom', Math.max(50, Math.min(200, Math.round(v / 25) * 25))); }
+  function cam(a, w, h, sx, sy, bot?, whole?) {   // whole: a menu is up in the box, so none of it may be cut off
+    if (!bot) { var strip = document.getElementById('tphud'); bot = strip && !strip.hidden ? 180 : CAM_BOT; }   // the player's panel sits above the TP strip
+    var sw = w - CAM_SIDE * 2, sh = h - CAM_TOP - bot, now = performance.now(), dt = (now - camT) / 1000;
+    var z = Math.max(1, Math.max(1, Math.floor(Math.min(sw / a.AW, sh / a.AH) * 4 + 0.001) / 4) * (whole ? Math.min(100, zoomPct()) : zoomPct()) / 100);
+    if (dt > 0.5 || !camZ || (NEU.motion && NEU.motion.reduced())) { camZ = z; camX = sx; camY = sy; }
+    else { camZ += (z - camZ) * (1 - Math.exp(-dt * 12)); camX += (sx - camX) * (1 - Math.exp(-dt * 8)); camY += (sy - camY) * (1 - Math.exp(-dt * 8)); }
+    if (Math.abs(z - camZ) < 0.004) camZ = z;
+    camT = now; z = camZ;
+    var W = a.AW * z, H = a.AH * z, x = a.AX, y = a.AY;
+    if (z > 1) {
+      x = W <= sw ? (w - W) / 2 : Math.max(w - CAM_SIDE - W, Math.min(CAM_SIDE, w / 2 - (camX - a.AX) * z));
+      y = H <= sh ? Math.max(CAM_TOP, Math.min(h - bot - H, (h - H) / 2 + 24)) : Math.max(h - bot - H, Math.min(CAM_TOP, CAM_TOP + sh / 2 - (camY - a.AY) * z));
+    }
+    x = Math.round(x); y = Math.round(y);
+    var l = Math.max(x, Math.min(x, CAM_SIDE) < CAM_SIDE && z > 1 ? CAM_SIDE : x), t = z > 1 ? Math.max(y, CAM_TOP) : y;
+    return { z: z, x: x - a.AX * z, y: y - a.AY * z, AX: l, AY: t,
+             AW: Math.min(x + W, z > 1 ? w - CAM_SIDE : x + W) - l, AH: Math.min(y + H, z > 1 ? h - bot : y + H) - t };
+  }
+  /* a container on `stage` that sees through it */
+  function camLayer(stage, c) {
+    var n = new NEU.gfx.pixi.Container();
+    n.position.set(c.x, c.y); n.scale.set(c.z); stage.addChild(n);
+    NEU.gfx.zoom = c.z;
+    return n;
+  }
+  /* The wheel, or + and -, in the middle of a fight. */
+  var wheelSum = 0;
+  function inFight(e) {
+    var k = NEU.kernel && NEU.kernel.current ? NEU.kernel.current() : '';
+    return !e.ctrlKey && !e.metaKey && (k === 'scal' || k === 'polt' || k === 'exo' || k === 'draedon') && !(e.target && e.target.closest && e.target.closest('.menu, .sett, .dev, .studio, input, textarea'));
+  }
+  addEventListener('wheel', function (e) {
+    if (!inFight(e)) return;
+    wheelSum = wheelSum * e.deltaY < 0 ? e.deltaY : wheelSum + e.deltaY;
+    if (Math.abs(wheelSum) < 50) return;       // a trackpad sends many small ones
+    setZoom(zoomPct() - 25 * Math.sign(wheelSum)); wheelSum = 0;
+  }, { passive: true });
+  addEventListener('keydown', function (e) {
+    var d = e.key === '+' || e.key === '=' ? 25 : e.key === '-' ? -25 : 0;
+    if (d && inFight(e)) setZoom(zoomPct() + d);
+  });
+
   /* Boss arena: 760x500 at <=800px tall, scaled up to 1.4x on taller
      viewports so the fight fills the screen (A14). One authority so polt,
      exo, draedon and the twins' sub-arenas all agree on the geometry. */
@@ -1138,6 +1193,14 @@
     return t;
   }
 
+  /* A label that is kept between frames, drawn from the shared text baker (pixi.Text drops rows of these small letters). */
+  function textNode() { var gfx = NEU.gfx; return gfx.text ? new gfx.pixi.Sprite() : new gfx.pixi.Text({ text: '' }); }
+  function setText(n, str, st, sx?) {
+    var t = NEU.gfx.text ? NEU.gfx.text(str, st) : null;
+    if (!t) { n.text = str; Object.assign(n.style, st); n.scale.set(sx || 1, 1); return; }
+    n.text = str; n.texture = t.texture; n.scale.set((sx || 1) * t.scale.x, t.scale.y); t.destroy();
+  }
+
   function barPixi(g, x, y, w, h, r, track, fill) {
     if (w > 0 && h > 0) g.rect(x, y, w, h).fill(track);
     var fw = Math.round(w * Math.max(0, Math.min(1, r)));
@@ -1368,7 +1431,7 @@
         var cst = { fontFamily: 'Pixelify Sans', fontSize: Math.round(32 * textScale()), fill: '#FFE0C0', stroke: { color: '#000000', width: 3 } };
         var card = gfx.text ? gfx.text(txt, cst) : new pixi.Text({ text: txt, style: cst });
         card.anchor.set(0.5, 1);
-        card.position.set(r.AX + r.AW / 2, r.AY - 44);
+        card.position.set(r.AX + r.AW / 2, Math.max(44, r.AY - 44));
         card.alpha = la;
         root.addChild(card);
       }
@@ -1385,7 +1448,7 @@
     keyChip: keyChip,
     textScale: textScale, cols: cols, remapCol: remapCol, shapeOf: shapeOf, preset: presetName,
     arena: arena,
-    arenaFor: arenaFor, viewScale: viewScale,
+    arenaFor: arenaFor, viewScale: viewScale, cam: cam, camLayer: camLayer, textNode: textNode, setText: setText, get zoom() { return zoomPct(); }, setZoom: setZoom,
     arenaRimPixi: arenaRimPixi, rimRectPixi: rimRectPixi,
     assist: assist,
     fight: fight, closeFight: closeFight, move: move, dash: dash, key: key, keyName: keyName,

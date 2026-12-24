@@ -124,9 +124,8 @@
     if (!entry || entry.shadow.destroyed || entry.main.destroyed || entry.pixi !== pixi) {
       entry = {
         pixi: pixi,
-        shadow: new pixi.Text({ text: '', style: { fontFamily: '"Pixelify Sans"', fontSize: 32, fill: WARN.ink } }),
-        main: new pixi.Text({ text: '', style: { fontFamily: '"Pixelify Sans"', fontSize: 32, fill: fill } }),
-        fill: fill
+        shadow: NEU.danmaku.textNode(),
+        main: NEU.danmaku.textNode()
       };
       entry.shadow.anchor.set(0.5, 0.5);
       entry.main.anchor.set(0.5, 0.5);
@@ -134,9 +133,8 @@
     }
     if (entry.shadow.parent !== container) container.addChild(entry.shadow);
     if (entry.main.parent !== container) container.addChild(entry.main);
-    entry.shadow.text = card.text;
-    entry.main.text = card.text;
-    if (entry.fill !== fill) { entry.main.style.fill = fill; entry.fill = fill; }
+    NEU.danmaku.setText(entry.shadow, card.text, { fontFamily: '"Pixelify Sans"', fontSize: 32, fill: WARN.ink });
+    NEU.danmaku.setText(entry.main, card.text, { fontFamily: '"Pixelify Sans"', fontSize: 32, fill: fill });
     entry.shadow.position.set(cx + 2, cy + 2);
     entry.main.position.set(cx, cy);
     entry.shadow.alpha = a;

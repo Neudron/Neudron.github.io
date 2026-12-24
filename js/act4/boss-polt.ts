@@ -739,7 +739,7 @@
     }
     if (NEU.juice && NEU.juice.shatter) {
       var dpr = cv.width / innerWidth;
-      NEU.juice.shatter({ canvas: cv, x: bx * dpr, y: by * dpr, skippable: seen, onDone: after });
+      NEU.juice.shatter({ canvas: cv, x: (view.x + bx * view.z) * dpr, y: (view.y + by * view.z) * dpr, skippable: seen, onDone: after });
     } else after();
   }
 
@@ -1159,21 +1159,14 @@
         curGfx = null;
         var txt = txtPool[txtIdx];
         if (!txt || txt.destroyed) {
-          txt = new pixi.Text({ text: '' });
+          txt = dm.textNode();
           txtPool[txtIdx] = txt;
         }
         txtIdx++;
         var pf = parseFont(shim.font);
-        var sk = pf.weight + '|' + pf.size + '|' + pf.family + '|' + shim.fillStyle;
-        if (txt._sk !== sk) {
-          txt.style.fontWeight = pf.weight;
-          txt.style.fontSize = pf.size;
-          txt.style.fontFamily = pf.family;
-          txt.style.fill = shim.fillStyle;
-          txt._sk = sk;
-        }
-        var str = String(s).replace(/f(?=[fil])/gi, 'f\u200C');
-        txt.text = str;
+        var str = String(s);
+        dm.setText(txt, str, { fontWeight: pf.weight, fontSize: pf.size, fontFamily: pf.family, fill: shim.fillStyle });
+        var ts = txt.scale.x;
         var ax = shim.textAlign === 'center' ? 0.5 : (shim.textAlign === 'right' || shim.textAlign === 'end') ? 1 : 0;
         var ay = shim.textBaseline === 'top' ? 0 : shim.textBaseline === 'middle' ? 0.5 : shim.textBaseline === 'bottom' ? 1 : 0.8;
         txt.anchor.set(ax, ay);
@@ -1182,6 +1175,7 @@
           var mw = measureTextW(shim.font, str);
           if (mw > maxW) m.scaleSelf(maxW / mw, 1);
         }
+        if (ts !== 1) m.scaleSelf(ts, ts);
         txt.setFromMatrix(toPixiMat(m));
         txt.alpha = shim.globalAlpha;
         txt.blendMode = blendName();
@@ -1255,7 +1249,7 @@
         var i;
         for (i = 0; i < gfxPool.length; i++) if (gfxPool[i] && !gfxPool[i].destroyed) gfxPool[i].destroy({ children: true, context: true });
         for (i = 0; i < sprPool.length; i++) if (sprPool[i] && !sprPool[i].destroyed) sprPool[i].destroy();
-        for (i = 0; i < txtPool.length; i++) if (txtPool[i] && !txtPool[i].destroyed) txtPool[i].destroy({ texture: true, textureSource: true });
+        for (i = 0; i < txtPool.length; i++) if (txtPool[i] && !txtPool[i].destroyed) txtPool[i].destroy();
         for (var k in subTextures) if (subTextures[k] && !subTextures[k].destroyed) subTextures[k].destroy(false);
         gfxPool.length = 0; sprPool.length = 0; txtPool.length = 0; subTextures = {};
       }
@@ -1280,6 +1274,7 @@
     if (pixiState.shadowGfx && !pixiState.shadowGfx.destroyed) pixiState.shadowGfx.destroy({ children: true, context: true });
     if (pixiState.worldShim) pixiState.worldShim.destroy();
     if (pixiState.hudShim) pixiState.hudShim.destroy();
+    if (pixiState.kitShim) pixiState.kitShim.destroy();
     if (pixiState.deathShim) pixiState.deathShim.destroy();
     pixiState = null;
     pixiGlowCache = {};
@@ -1313,26 +1308,20 @@
 
     var hudContainer = new pixi.Container();
     var closeRingGfx = new pixi.Graphics();
-    var hudShimLayer = new pixi.Container();
+    var hudShimLayer = new pixi.Container(), kitLayer = new pixi.Container();
     var hudRuleGfx = new pixi.Graphics();
-    var plateText = new pixi.Text({
-      text: '',
-      style: { fontFamily: '"Pixelify Sans"', fontSize: 32, fill: COL.dim }
-    });
+    var plateText = dm.textNode();
     plateText.anchor.set(1, 0);
     plateText.visible = false;
     var phaseFlashGfx = new pixi.Graphics();
     var cardLineGfx = new pixi.Graphics();
     var cardLayer = new pixi.Container();
     var lineLayer = new pixi.Container();
-    var lineText = new pixi.Text({
-      text: '',
-      style: { fontFamily: '"Pixelify Sans"', fontSize: 16, fill: COL.bone }
-    });
+    var lineText = dm.textNode();
     lineText.anchor.set(0, 0);
     lineText.visible = false;
     hudContainer.addChild(
-      closeRingGfx, hudShimLayer, hudRuleGfx, plateText,
+      closeRingGfx, kitLayer, hudShimLayer, hudRuleGfx, plateText,
       phaseFlashGfx, cardLineGfx, cardLayer, lineLayer, lineText
     );
 
@@ -1386,9 +1375,9 @@
       hudContainer: hudContainer,
       closeRingGfx: closeRingGfx,
       hudShim: createPixiShim(pixi, gfx, hudShimLayer),
+      kitLayer: kitLayer, kitShim: createPixiShim(pixi, gfx, kitLayer),
       hudRuleGfx: hudRuleGfx,
       plateText: plateText,
-      plateFill: COL.dim,
       phaseFlashGfx: phaseFlashGfx,
       cardLineGfx: cardLineGfx,
       cardLayer: cardLayer,
@@ -1414,6 +1403,15 @@
       .fill((PHASE_LOOK[phase] || PHASE_LOOK[1]).rim);
   }
 
+  /* the camera over the box (danmaku.cam): x, y, z for the world, and the part of the box on screen for the HUD */
+  var view: any = { z: 1, x: 0, y: 0 };
+  function look(st, sprite, layers) {
+    var sees = view = dm.cam({ AX: AX, AY: AY, AW: AW, AH: AH }, innerWidth, innerHeight, px, py, 0, kit && kit.stripOpen);
+    layers.forEach(function (l) { l.position.set(sees.x, sees.y); l.scale.set(sees.z); });
+    sprite.position.set(sees.x + sprite.x * sees.z, sees.y + sprite.y * sees.z); sprite.scale.set(2 * sees.z);
+    NEU.gfx.zoom = 1;
+  }
+
   function deathPixi(ms) {
     var gfx = NEU.gfx, st = ensurePixi(gfx);
     st.worldContainer.visible = false;
@@ -1422,6 +1420,7 @@
     st.bgGfx.clear();
     st.deathContainer.visible = true;
     paintStagePixi(gfx, st.deathBgGfx, st.deathStageSprite, innerWidth, innerHeight);
+    look(st, st.deathStageSprite, [st.deathRimGfx, st.deathShimLayer, st.deathBurstLayer]);
     paintFramePixi(st.deathRimGfx);
     st.deathShim.beginFrame();
     var playing = dm.death ? dm.death(st.deathShim, px, py, ms, COL.soul) : (ms <= 1700);
@@ -1448,7 +1447,9 @@
 
     st.resetShake();
     var shook = NEU.juice ? NEU.juice.begin(st.shakeCtx, innerWidth, innerHeight) : false;
-    st.worldContainer.setFromMatrix(st.getShakeMatrix());
+    look(st, st.stageSprite, [st.soulsGfx, st.closeRingGfx, st.kitLayer]);
+    var sm = st.getShakeMatrix(), vz = view.z;
+    st.worldContainer.setFromMatrix(new pixi.Matrix(vz * sm.a, vz * sm.b, vz * sm.c, vz * sm.d, view.x + vz * sm.tx, view.y + vz * sm.ty));
 
     paintFramePixi(st.arenaRimGfx);
 
@@ -1786,10 +1787,13 @@
           .fill({ color: crLook.mist, alpha: 0.9 });
       }
     }
-    if (dim > 0) cr.rect(0, 0, innerWidth, innerHeight).fill({ color: '#000000', alpha: dim });
+    if (dim > 0) cr.rect(-view.x / view.z, -view.y / view.z, innerWidth / view.z, innerHeight / view.z).fill({ color: '#000000', alpha: dim });
 
-    if (kit) kit.draw(st.hudShim);
-    if (mode !== 'won' && dm.hud) dm.hud(st.hudShim, F, { w: innerWidth, h: innerHeight, AY: AY, AH: AH, name: BOSS_NAMES[phase],
+    st.kitShim.beginFrame();
+    NEU.gfx.zoom = view.z;
+    if (kit) kit.draw(st.kitShim);
+    NEU.gfx.zoom = 1;
+    if (mode !== 'won' && dm.hud) dm.hud(st.hudShim, F, { w: innerWidth, h: innerHeight, AY: view.AY, AH: view.AH, name: BOSS_NAMES[phase],
       hp: bossHP, max: bossMax, ticks: PHASE_GATES.slice(1),
       php: hp, pmax: MAXHP, phase: phase });
 
@@ -1805,10 +1809,8 @@
       var lw = measureTextW('32px "Pixelify Sans"', lt) || 160;
       hrg.rect((lbx + lbw - lw - 8) | 0, 50, (lw + 16) | 0, 40).fill({ color: '#000000', alpha: 0.85 });
       var pFill = lt === 'VULNERABLE' ? VULN_COL : COL.dim;
-      st.plateText.text = lt;
-      if (st.plateFill !== pFill) { st.plateText.style.fill = pFill; st.plateFill = pFill; }
+      dm.setText(st.plateText, lt, { fontFamily: '"Pixelify Sans"', fontSize: 32, fill: pFill }, lw > innerWidth ? innerWidth / lw : 1);
       st.plateText.position.set(lbx + lbw, 57);
-      st.plateText.scale.set(lw > innerWidth ? innerWidth / lw : 1, 1);
       st.plateText.visible = true;
     } else {
       st.plateText.visible = false;
@@ -1842,21 +1844,21 @@
     st.lineLayer.removeChildren().forEach(function (c) { c.destroy({ children: true, context: true }); });
     st.lineText.visible = false;
     if (line && !cardUp && nowMs - lineT < 5000) {
-      var ty = (AY - 28) | 0;
-      var hudTop = Math.min(AY + AH + 24, innerHeight - 52) | 0;
+      var ty = (view.AY - 28) | 0, lx = view.AX;
+      var hudTop = Math.min(view.AY + view.AH + 24, innerHeight - 52) | 0;
       if (ty + 16 > hudTop) ty = (hudTop - 16) | 0;
-      if (ty < 32) ty = 32;
+      /* no room over the box: bottom left, beside the TP strip */
+      if (ty < 32) { if (view.z > 1) { ty = innerHeight - 40; lx = 20; } else ty = 32; }
       if (NEU.glyph && NEU.glyph.compact()) {
         var gName = /hooks/i.test(line) ? 'open' : /another|one more/i.test(line) ? 'eyes' : 'warning';
-        if (NEU.glyph.drawPixi) NEU.glyph.drawPixi(st.lineLayer, gName, AX, ty);
+        if (NEU.glyph.drawPixi) NEU.glyph.drawPixi(st.lineLayer, gName, lx, ty);
       } else {
-        var maxLn = Math.min(AW, innerWidth);
+        var maxLn = lx === 20 ? innerWidth / 2 - 350 : Math.min(AW, innerWidth);
         var measured = measureTextW('16px "Pixelify Sans"', line) || 400;
-        var lnw = Math.min(AW, innerWidth, measured);
-        st.cardLineGfx.rect(AX - 4, ty - 4, (lnw + 8) | 0, 24).fill({ color: '#000000', alpha: 0.85 });
-        st.lineText.text = line;
-        st.lineText.position.set(AX, ty);
-        st.lineText.scale.set(measured > maxLn ? maxLn / measured : 1, 1);
+        var lnw = Math.min(maxLn, measured);
+        st.cardLineGfx.rect(lx - 4, ty - 4, (lnw + 8) | 0, 24).fill({ color: '#000000', alpha: 0.85 });
+        dm.setText(st.lineText, line, { fontFamily: '"Pixelify Sans"', fontSize: 16, fill: COL.bone }, measured > maxLn ? maxLn / measured : 1);
+        st.lineText.position.set(lx, ty);
         st.lineText.visible = true;
       }
     }

@@ -36,6 +36,7 @@
   var NEU = window.NEU = window.NEU || {};
 
   var K_SHAKE = 'opt_noShake';      /* legacy switch: on = shake 0 %   */
+  var K_ZOOM = 'opt_fightZoom';     /* 50..200, default 100: danmaku.cam */
   var K_SHAKEPCT = 'opt_shakePct';  /* 0..100, default 100              */
   var K_FLASH = 'opt_noFlash';
   var K_TEXT  = 'opt_largeText';
@@ -750,7 +751,7 @@
   function defaults() {
     M.set('full', 'full');   /* MAX: full motion + full flashing by default */
     if (NEU.save) {
-      NEU.save.flag(K_SHAKEPCT, 100); NEU.save.flag(K_SHAKE, 0); NEU.save.flag(K_STOP, 0);
+      NEU.save.flag(K_SHAKEPCT, 100); NEU.save.flag(K_SHAKE, 0); NEU.save.flag(K_STOP, 0); NEU.save.flag(K_ZOOM, 100);
       NEU.save.flag(K_PART, 0); NEU.save.flag(K_TEXT, 0); NEU.save.flag(K_TEXTSIZE, 100); NEU.save.flag(K_TEXTSLOW, 0); NEU.save.flag(K_RELAX, 0);
       NEU.save.flag(K_HINTS, 1);
       NEU.save.flag(K_PHOTOSENS, 0); NEU.save.flag(K_PARTCAP, 500); NEU.save.flag(K_OVERLAY, 100);
@@ -1030,6 +1031,9 @@
         [['auto', 'match motion'], ['full', 'full'], ['reduced', 'calm']],
         function () { return M.flashPref; },
         function (v) { M.set(null, v); refresh(); }));
+    pConfig.appendChild(slider('settFightZoom', 'fight zoom',
+        '100% fills the screen with the whole box. above that it gets closer and follows you. the mouse wheel, or + and -, does the same mid-fight.',
+        function () { return NEU.danmaku.zoom; }, function (v) { NEU.danmaku.setZoom(v); }, null, { min: 50, max: 200, step: 25 }));
     pConfig.appendChild(slider('settShake', 'screen shake',
         'how hard hits rock the scene. zero is off. calm motion turns it off too.',
         shakePct,
@@ -1418,7 +1422,7 @@
     tabReset('config', function () {
       if (NEU.diff) NEU.diff.set('medium');
       M.set('full', 'full');
-      var o = {}; o[K_SHAKEPCT] = 100; o[K_SHAKE] = 0; o[K_STOP] = 0; o[K_PART] = 0;
+      var o = {}; o[K_ZOOM] = 100; o[K_SHAKEPCT] = 100; o[K_SHAKE] = 0; o[K_STOP] = 0; o[K_PART] = 0;
       o[K_PARTCAP] = 500; o[K_BOSSIND] = true; o[K_DEBUG] = 0; flags(o); debugOn(false);
     });
     /* the pause console has no Save row; the menu's own slot screen stays reachable from here */
