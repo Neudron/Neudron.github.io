@@ -331,6 +331,25 @@ function init() {
     };
   };
 
+  /* The top of the cube on screen, over its middle, however it is turned: what
+     the cat sits on (cat.ts). Null once it has faded. The core of the box is a
+     square 0.555 up, which yaw spins; its near or its far edge is the higher
+     one on screen, by tilt and perspective. */
+  NEU.cubeTop = function () {
+    if (NEU.heroT < 0.25) return null;
+    const s = root.scale.x, a = root.rotation.x, y = root.rotation.y;
+    const half = 0.555 / Math.max(Math.abs(Math.cos(y)), Math.abs(Math.sin(y)));
+    let top = -Infinity;
+    for (const edge of [-half, half]) {
+      _proj.set(root.position.x, root.position.y + s * (0.555 * Math.cos(a) - edge * Math.sin(a) + 0.52), root.position.z + s * (0.555 * Math.sin(a) + edge * Math.cos(a)));
+      _proj.project(camera);
+      top = Math.max(top, _proj.y);
+    }
+    const r = canvas.getBoundingClientRect();
+    return { x: r.left + (_proj.x * 0.5 + 0.5) * r.width, y: r.top + (-top * 0.5 + 0.5) * r.height };
+  };
+  NEU.squashCube = function () { squash = 1; };
+
   /* ── lights toggle ────────────────────────────────────────────── */
   NEU.setLights = function (on) {
     scene.environmentIntensity = on ? 1.15 : 0.35;

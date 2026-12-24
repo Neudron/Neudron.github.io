@@ -207,13 +207,13 @@
     var k = NEU.kernel && NEU.kernel.current ? NEU.kernel.current() : '';
     return !e.ctrlKey && !e.metaKey && (k === 'scal' || k === 'polt' || k === 'exo' || k === 'draedon') && !(e.target && e.target.closest && e.target.closest('.menu, .sett, .dev, .studio, input, textarea'));
   }
-  addEventListener('wheel', function (e) {
+  if (window.addEventListener) window.addEventListener('wheel', function (e) {
     if (!inFight(e)) return;
     wheelSum = wheelSum * e.deltaY < 0 ? e.deltaY : wheelSum + e.deltaY;
     if (Math.abs(wheelSum) < 50) return;       // a trackpad sends many small ones
     setZoom(zoomPct() - 25 * Math.sign(wheelSum)); wheelSum = 0;
   }, { passive: true });
-  addEventListener('keydown', function (e) {
+  if (window.addEventListener) window.addEventListener('keydown', function (e) {
     var d = e.key === '+' || e.key === '=' ? 25 : e.key === '-' ? -25 : 0;
     if (d && inFight(e)) setZoom(zoomPct() + d);
   });
@@ -1198,7 +1198,7 @@
   function setText(n, str, st, sx?) {
     var t = NEU.gfx.text ? NEU.gfx.text(str, st) : null;
     if (!t) { n.text = str; Object.assign(n.style, st); n.scale.set(sx || 1, 1); return; }
-    n.text = str; n.texture = t.texture; n.scale.set((sx || 1) * t.scale.x, t.scale.y); t.destroy();
+    n.text = str; n.style = st; n.texture = t.texture; n.scale.set((sx || 1) * t.scale.x, t.scale.y); t.destroy();
   }
 
   function barPixi(g, x, y, w, h, r, track, fill) {

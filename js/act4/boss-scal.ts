@@ -2232,9 +2232,10 @@
     var rift = NEU.scalAtk.rift ? NEU.scalAtk.rift() : null;
     var off = rift ? splitOffset(rift.t / 60, rm()) : 0;
     if (off > 0) { splitViewPixi(stage, { ang: rift.ang, cx: view.x + rift.cx * view.z, cy: view.y + rift.cy * view.z }, off); world = dm.camLayer(stage, view); }
-    var over = dm.camLayer(stage, view);
     NEU.gfx.zoom = 1;
     lookPixi(stage, 'over', ak, w, h);
+    var over = dm.camLayer(stage, view);   /* back in the box, above the fog */
+    NEU.gfx.zoom = 1;
     if (ak && mode === 'fight') {
       over.addChild(new pixi.Graphics().circle(Math.round(px), Math.round(py), 10).stroke({
         color: NEU.scalSoul && NEU.scalSoul.mode && NEU.scalSoul.mode() === 'blue' ? '#B8E6FF' : '#FFB0B0',

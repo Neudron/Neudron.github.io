@@ -166,23 +166,30 @@
   function mix(a, b, k) { return a + (b - a) * k; }
   function cl(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
   function rect(i) { var e = document.querySelector(SEATS[i].q), b = e && e.getBoundingClientRect(); return b && b.width ? { e: e, l: b.left, t: b.top, w: b.width, b: b.bottom } : null; }
-  function want() {   /* { on: moon | stone | top | hang, i, x: px from the window's left } */
+  /* With the sword in the moon there is no sitting on it: until sans' swordplay is over, the top of the cube is its place. */
+  function high() {
+    var s = NEU.sans && NEU.sans.state, on = at.on === 'cube' || !!air && air.to.on === 'cube', c;
+    if (s === 'stuck' || s === 'pull' || s === 'held' || s === 'swing' || on && (s === 'fly' || s === 'spawn')) c = NEU.cubeTop && NEU.cubeTop();
+    return { on: c && c.y > (on ? 6 : 16) * S ? 'cube' : 'moon', i: 0, x: 0 };
+  }
+  function want() {   /* { on: moon | cube | stone | top | hang, i, x: px from the window's left } */
     var i, b, s, p, max = document.documentElement.scrollHeight - vh, here = at.on === 'top' || at.on === 'hang' ? at.i : -1;
     if (max > 0 && document.body.classList.contains('is-foot') && sky.foot().up) {   /* the stone, once the last window has cleared it */
       b = rect(SEATS.length - 1); if (!b || b.b < sky.foot().stone - 24 * S || scrollY > max - 4) return { on: 'stone', i: 0, x: 0 };
     }
-    if (reduce) return { on: 'moon', i: 0, x: 0 };
+    if (reduce) return high();
     for (i = SEATS.length - 1; i >= 0; i--) {
       b = rect(i); s = SEATS[i]; p = i ? rect(i - 1) : null;
       if (!b || b.t > (p && p.b < 0.14 * vh ? 1 : HI + (here === i ? 0.04 : 0)) * vh) continue;   /* sooner, if the one above has all but gone */
       if (s.hang && b.t < (LO + (here === i && at.on === 'hang' ? 0.03 : 0)) * vh) return { on: 'hang', i: i, x: b.w * s.hang[0] + s.hang[1] };
       return { on: 'top', i: i, x: mix(b.w * s.a[0] + s.a[1], b.w * s.b[0] + s.b[1], cl((HI * vh - b.t) / ((HI - LO) * vh))) };
     }
-    return { on: 'moon', i: 0, x: 0 };
+    return high();
   }
   function place(q) {   /* on the screen, px: the ground under it */
     var b, m;
-    if (q.on === 'moon') { m = sky.moon(); return { x: m.x, y: m.y - R * S }; }
+    if (q.on === 'cube' && (m = NEU.cubeTop())) return m;
+    if (q.on === 'moon' || q.on === 'cube') { m = sky.moon(); return { x: m.x, y: m.y - R * S }; }
     if (q.on === 'stone') { m = sky.foot(); return { x: m.x, y: m.stone }; }
     b = rect(q.i); if (!b) return { x: vw / 2, y: -99 };
     return { x: b.l + q.x, y: q.on === 'hang' ? b.b + 27 * S : b.t };
@@ -215,6 +222,7 @@
     at = air.to; air = null; cx = B.x; cy = B.y; stir = sat = now; el0 = at.on === 'top' || at.on === 'hang' ? (rect(at.i) || el0 || {}).e : null;
     if (at.on === 'hang') { vswing = dir * 5; swing = -dir * 0.3; }
     else { crouch = vy > 0.9 * vh ? 190 : 120; puff(vy > 0.9 * vh ? 7 : 4, 0, now); if (at.on !== 'top') vx = 0; }
+    if (at.on === 'cube') NEU.squashCube();
     if (vy > 0.5 * vh) thud();
     if (el0 && el0.animate && !(NEU.juice && NEU.juice.noShake)) el0.animate([{ translate: '0 0' }, { translate: '0 ' + (vy > 0.9 * vh ? 4 : 2) + 'px' }, { translate: '0 0' }], { duration: 150, easing: 'steps(3, end)' });
   }
@@ -228,6 +236,7 @@
     if (g.on !== at.on || g.i !== at.i && b || b && b.e !== el0) {   /* somewhere else, or the photo under it was swapped */
       cy = b && b.e !== el0 ? cy : p.y; if (!b || b.e === el0) cx = p.x;
       if (held && cy > 0) return;
+      if (at.on === 'moon' && g.on === 'cube') { leap(g, now); scared = true; return; }   /* the sword comes in under it: no time to gather itself */
       if (at.on !== 'hang' && cy > 0 && cy < vh && wind < (rush > 500 ? 40 : 110)) { wind += dt; stir = now; vx = 0; return; }   /* it gathers itself first, if there is time */
       wind = 0; return leap(g, now);
     }
@@ -282,7 +291,7 @@
     for (k = 0; k < n - 1; k++) F(px[k][0] - (fat && k & 1 ? 1 : 0), px[k][1], 2 + (fat && k & 1 ? 2 : 0), 2, C.cat[0]);
   }
   function tail(rx, ry, d, how, now, dt) {   /* rx, ry: its root on the canvas */
-    var k, n, f = dt / 16.7, wx = cx / S + rx, wy = (air || at.on === 'moon' || at.on === 'stone' ? cy : cy + scrollY) / S + ry, ix = Math.max(-2.5, Math.min(2.5, wx - rootX)), iy = Math.max(-2.5, Math.min(2.5, wy - rootY)), a, x, y, L, fat = how === 'fright' ? 1 : 0, px = [];
+    var k, n, f = dt / 16.7, wx = cx / S + rx, wy = (air || at.on === 'moon' || at.on === 'cube' || at.on === 'stone' ? cy : cy + scrollY) / S + ry, ix = Math.max(-2.5, Math.min(2.5, wx - rootX)), iy = Math.max(-2.5, Math.min(2.5, wy - rootY)), a, x, y, L, fat = how === 'fright' ? 1 : 0, px = [];
     rootX = wx; rootY = wy; bones[0] = [0, 0];
     for (k = 1; k < 11; k++) {
       n = bones[k]; n[0] -= ix * 0.09 * k; n[1] -= iy * 0.09 * k;
@@ -465,7 +474,7 @@
     if (document.hidden || document.body.classList.contains('is-playing') || (NEU.kernel && NEU.kernel.current())) { seen = now; return; }
     var dt = Math.min(50, now - seen), slept = asleep, busy, out;
     seen = now; step(now, dt);
-    if (jolts !== sky.jolts) { jolts = sky.jolts; if (at.on === 'moon' && !air) { if (!slept && !reduce) shook = now; wake = stir = sat = now; asleep = false; } }   /* somebody hit the moon */
+    if (jolts !== sky.jolts) { jolts = sky.jolts; if ((at.on === 'moon' || at.on === 'cube') && !air) { if (!slept && !reduce) shook = now; wake = stir = sat = now; asleep = false; } }   /* somebody hit the moon */
     if (slept && at.on === 'moon' && scrollY > 24 && !reduce) { wake = stir = sat = now; asleep = false; }   /* the page moved: a stretch, then it watches */
     busy = air || wind || vx || at.on === 'hang' || crouch > 0 || skid > 0 || over || dust.length || now - petAt < 1200 || now - swat < 1300 || now - sweep < 470 || now - shook < 470 || now - sat < 700 || now - wake < 800;
     put(!air && (at.on === 'top' || at.on === 'hang'), cx + BOX[0] * S, cy + BOX[1] * S);

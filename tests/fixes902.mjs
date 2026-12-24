@@ -42,10 +42,10 @@ function contrast(a, b) {
 
 console.log('\n1. D-11 / D-03 — player HP panels');
 ok('Exo draws dm.hud with the player panel only',
-   /hudOpts = \{[\s\S]{0,200}panelOnly: true[\s\S]{0,200}php: playerHp, pmax: playerMax[\s\S]{0,200}NEU\.danmaku\.hudPixi\(fore, F, hudOpts\)/.test(exo));
+   /hudOpts = \{[\s\S]{0,200}panelOnly: true[\s\S]{0,200}php: playerHp, pmax: playerMax[\s\S]{0,200}NEU\.danmaku\.hudPixi\(hud\.on, F, hudOpts\)/.test(exo));
 ok('Exo keeps its custom boss bar', /drawBar\(\);/.test(exo));
 ok('Draedon draws dm.hud with the player panel',
-   /hudOpts = \{[\s\S]{0,200}php: playerHp, pmax: playerMax[\s\S]{0,200}NEU\.danmaku\.hudPixi\(fore, F, hudOpts\)/.test(draedon));
+   /hudOpts = \{[\s\S]{0,200}php: playerHp, pmax: playerMax[\s\S]{0,200}NEU\.danmaku\.hudPixi\(hud, F, hudOpts\)/.test(draedon));
 ok('Draedon hides the corner HP text', /if \(hudEl && !hudEl\.hidden\) hudEl\.hidden = true;/.test(draedon));
 ok('dm.hud guards the boss bar so panelOnly leaves it out', /if \(!o\.panelOnly\) \{/.test(dm));
 
@@ -97,7 +97,7 @@ console.log('\n4. D-08 / D-01 — layout');
 /* Task 8 moved the intro line to AY-28 (plate clears the frame by 8px);
    the old AY-24 pin was stale, not a regression. */
 ok('Polt intro keeps an 8px gap above the arena frame',
-   /var ty = \(AY - 28\) \| 0;/.test(polt));
+   /var ty = \(view\.AY - 28\) \| 0/.test(polt));
 ok('Polt intro line still clamps below the HUD',
    /if \(ty \+ 16 > hudTop\) ty = \(hudTop - 16\) \| 0;/.test(polt));
 ok('Bullet Kid result card is centred on the arena rect',

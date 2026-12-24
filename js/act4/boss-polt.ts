@@ -1387,7 +1387,7 @@
       deathBgGfx: deathBgGfx,
       deathStageSprite: deathStageSprite,
       deathRimGfx: deathRimGfx,
-      deathShim: createPixiShim(pixi, gfx, deathShimLayer),
+      deathShimLayer: deathShimLayer, deathShim: createPixiShim(pixi, gfx, deathShimLayer),
       deathBurstLayer: deathBurstLayer,
       shakeCtx: shakeCtx,
       resetShake: function () { shakeMat = new DOMMatrix(); shakeStack.length = 0; },

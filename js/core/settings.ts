@@ -1033,7 +1033,7 @@
         function (v) { M.set(null, v); refresh(); }));
     pConfig.appendChild(slider('settFightZoom', 'fight zoom',
         '100% fills the screen with the whole box. above that it gets closer and follows you. the mouse wheel, or + and -, does the same mid-fight.',
-        function () { return NEU.danmaku.zoom; }, function (v) { NEU.danmaku.setZoom(v); }, null, { min: 50, max: 200, step: 25 }));
+        function () { return num(K_ZOOM, 100); }, function (v) { if (NEU.save) NEU.save.flag(K_ZOOM, v); }, null, { min: 50, max: 200, step: 25 }));
     pConfig.appendChild(slider('settShake', 'screen shake',
         'how hard hits rock the scene. zero is off. calm motion turns it off too.',
         shakePct,
