@@ -118,9 +118,11 @@
      art px, [how far in, how far across], more of them each time it is hurt; the gash is where the blade was. */
   var MR = 20, HOLES = [[-7.5, -6, 4], [6, -9, 2.5], [3, 4.5, 4.7], [-9, 7.5, 2.6], [11, 1.5, 2.2]];
   var IN = [0.9, 0.436], cracked = 0, tugX = 0, tugY = 0, chips = [];
+  var moonDocY: number | null = null;
   var CRACKS = [[[0, 0, 5, 3], [5, 3, 9, 2], [0, 0, 4, -4], [4, -4, 5, -8]], [[9, 2, 14, 5], [5, -8, 10, -11], [4, -4, 9, -5]], [[5, 3, 7, 9], [7, 9, 12, 12], [14, 5, 18, 3], [9, -5, 13, -3]]];
   function MX() { return Math.round(W * 0.87); }
   function MY() { return Math.round(H * 0.35); }
+  function moonYpx() { return (moonDocY === null ? MY() * S : moonDocY - (window.scrollY || window.pageYOffset || 0)) + tugY; }
   function onCrack(a, b, n) {
     var i, j, q, dx, dy, t;
     if (n && a < 6 && Math.abs(b) < 2.4 - a * 0.35) return true;
@@ -184,7 +186,8 @@
     layoutSecret: layoutSecret,
     setLit: function (on) { lit = !!on; moved = true; paint(performance.now()); },
     /* for cat.js */
-    bake: bake, skin: function () { return lit ? DAY : NIGHT; }, scale: function () { return S; }, moon: function () { return { x: MX() * S + tugX, y: MY() * S + tugY, r: MR * S }; },
+    bake: bake, skin: function () { return lit ? DAY : NIGHT; }, scale: function () { return S; }, moon: function () { return { x: MX() * S + tugX, y: moonYpx(), r: MR * S }; },
+    setMoonDocY: function (docY: number | null) { moonDocY = docY; moved = true; },
     /* for sans.js: the sword in the moon. jolts counts the knocks, so the cat can wake up. */
     into: IN, jolts: 0,
     tug: function (x, y) { x = Math.round(x / S) * S; y = Math.round(y / S) * S; if (x !== tugX || y !== tugY) { tugX = x; tugY = y; moved = true; } },
@@ -244,7 +247,7 @@
       if (near) { ctx.globalAlpha = 0.45 * b; F(ctx, x - STAR, y, STAR * 3, STAR, C.star[s.ci]); F(ctx, x, y - STAR, STAR, STAR * 3, C.star[s.ci]); }
       ctx.globalAlpha = b; F(ctx, x, y, STAR, STAR, C.star[s.ci]);
     }
-    ctx.globalAlpha = 1; ctx.drawImage(A.moon[cracked], (MX() - MR) * S + tugX, (MY() - MR) * S + tugY, MR * 2 * S, MR * 2 * S);
+    ctx.globalAlpha = 1; ctx.drawImage(A.moon[cracked], (MX() - MR) * S + tugX, Math.round((moonYpx() - MR * S) / S) * S, MR * 2 * S, MR * 2 * S);
     for (i = chips.length - 1; i >= 0; i--) {
       s = chips[i]; q = (performance.now() - s.t) / 1000;
       if (q > 0.9) { chips.splice(i, 1); continue; }
@@ -325,7 +328,7 @@
     art = {}; scatter(); layoutSecret(); paint(performance.now());
   }
   addEventListener('resize', resize, { passive: true });
-  addEventListener('scroll', function () { layoutSecret(); if (secretReady) moved = true; }, { passive: true });
+  addEventListener('scroll', function () { layoutSecret(); if (secretReady || moonDocY !== null) moved = true; }, { passive: true });
   resize();
   dbgLog('landing', 'stars mount ' + W + 'x' + H);
   requestAnimationFrame(tick);

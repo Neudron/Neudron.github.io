@@ -1200,7 +1200,8 @@
   var hilt = false;                // the broken sword is back, for the TV only
   var px = 0, py = 0;              // where it is drawn, screen px
   var ox = 0, oy = 0, ovx = 0, ovy = 0;
-  var ft = 0, FLY_MS = 560, flyDur = FLY_MS, big = 0;   // the throw: start time, length (sword.ts turns it for as long), current flight length, extra size at its start
+  var ft = 0, FLY_MS = 560, big = 0;   // the throw: start time, length (sword.ts turns it for as long), extra size at its start
+  var moonTop = false, moonFly = null; // moon rocketing up to the top of the page with the sword still in it
   var strike = null;               // where a landed swing is made from
   var grabId = null, grabTap = false;
   var grip = null;                 // what it follows in your hand: the cursor or the keyboard aim. null = handX/handY
@@ -1273,6 +1274,7 @@
     NEU.stars.tug(wx, wy);
   }
   function grab(e) {
+    if (moonFly) return;
     state = 'pull';
     tug = { x: e.clientX, y: e.clientY, mx: e.clientX, my: e.clientY, f: 0, t: 0, wait: 0 };
   }
@@ -1286,11 +1288,17 @@
     knock(16, 420, 420);
     NEU.stars.crack(2 + pulls);
     pulls++; grabs = 0; slip = 0; swX = swY = 0;
-    NEU.sword.bury(0);
     if (NEU.sfx && NEU.sfx.whoosh) NEU.sfx.whoosh();
     if (NEU.juice) NEU.juice.hit('medium', { shake: 0.12 });
     out = 0;
-    launchToTop();
+    if (!moonTop && NEU.stars && NEU.stars.setMoonDocY) {
+      launchMoonToTop();
+      return;
+    }
+    NEU.sword.bury(0);
+    pickUp(at);
+    ovx = -NEU.stars.into[0] * 900; ovy = -NEU.stars.into[1] * 900;    // it comes out faster than you meant
+    grabTap = true; carrySword();
   }
 
   /* ── the launch ─────────────────────────────────────────────────
@@ -1320,6 +1328,13 @@
     keyFx(now);
     sway(dt);
 
+    if (moonFly && NEU.stars && NEU.stars.setMoonDocY) {
+      var mk = Math.min(1, (now - moonFly.t) / moonFly.dur);
+      var me = 0.5 - Math.cos(mk * Math.PI) / 2;
+      NEU.stars.setMoonDocY(moonFly.from + (moonFly.to - moonFly.from) * me);
+      if (mk >= 1) moonFly = null;
+    }
+
     if ((state === 'away' || state === 'broken') && !hilt && NEU.tvBreakable()) raiseHilt();
 
     if (state === 'away' || state === 'here' || state === 'broken') return;
@@ -1344,7 +1359,7 @@
       else if (state === 'stuck' && moon()) { out += (slip - out) * (1 - Math.exp(-dt * 22)); NEU.sword.bury(deep() - out); }
       var t = spot();
       if (state === 'fly') {
-        var k = Math.min(1, (now - ft) / flyDur), left = 0.5 + Math.cos(k * Math.PI) / 2;
+        var k = Math.min(1, (now - ft) / FLY_MS), left = 0.5 + Math.cos(k * Math.PI) / 2;
         px = t.x + ox * left; py = t.y + oy * left;
         if (big) { NEU.sword && NEU.sword.setBoost(1 + big * left); if (k >= 1) big = 0; }
         if (k >= 1) {
@@ -1416,26 +1431,32 @@
   }
   function beatsStop() { beatOn = false; }
 
-  function launchToTop() {
+  function launchMoonToTop() {
     beatsStop();
     uncarrySword();
     grabId = null; grabTap = false;
-    leftAt = { x: Math.max(0.2, Math.min(0.8, (px || innerWidth * 0.5) / innerWidth)), y: 120 };
-    out = 0;
-    state = 'fly'; ft = performance.now();
+    var m = moon();
+    var fromDocY = (m ? m.y : innerHeight * 0.35) + (window.scrollY || window.pageYOffset || 0);
+    var toDocY = Math.round(innerHeight * 0.30);
+    moonTop = true;
+    moonFly = { from: fromDocY, to: toDocY, t: performance.now(), dur: Math.max(FLY_MS, Math.min(1400, Math.round(Math.abs(fromDocY - toDocY) * 0.5))) };
+    NEU.stars && NEU.stars.setMoonDocY && NEU.stars.setMoonDocY(fromDocY);
+    state = 'stuck'; out = 0; slip = 0;
     follow();
-    flyDur = Math.max(FLY_MS, Math.min(1400, Math.round(Math.abs(oy) * 0.5)));
-    NEU.sword && NEU.sword.setPose('fly', 'stuck');
-    if (pulls === 1) say(["whoops. went straight to the top."]);
+    pose('moon');
+    NEU.sword && NEU.sword.bury(deep());
+    if (pulls === 1) say(["whoops. took the moon with it."]);
   }
 
   function flyHome() {
     beatsStop();
     uncarrySword();
     leftAt = null; slip = 0;
+    moonTop = false; moonFly = null;
+    NEU.stars && NEU.stars.setMoonDocY && NEU.stars.setMoonDocY(null);
     var m = moon();
     out = m ? tall() * 1.5 : 0;
-    state = 'fly'; ft = performance.now(); flyDur = FLY_MS;
+    state = 'fly'; ft = performance.now();
     follow();
     NEU.sword && NEU.sword.setPose('fly', m ? 'moon' : 'stuck');
   }
