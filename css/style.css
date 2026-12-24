@@ -486,22 +486,13 @@ main { position: relative; z-index: 2; pointer-events: none; }
 }
 .hero__tag { margin: 0; max-width: 260px;   /* two lines, clear of the cube */ font: 400 32px/1.25 var(--font-display); text-wrap: balance; }
 .hero__pitch { margin: 0; color: var(--dim); }
-/* the start menu's own bar, and the soul that sits on whatever is chosen */
-.cta {
-  box-sizing: border-box; height: 40px; min-width: 200px; margin: 16px 0 0 -4px; padding: 0 24px;
-  border: solid transparent; border-width: 0 20px;
-  border-image: var(--dr-bar-off) 0 10 fill / 0 20px stretch;
-  image-rendering: pixelated;
-  color: #FFFFFF; font: 400 16px/40px var(--font); text-align: center; text-decoration: none; text-shadow: none;
-  position: relative;
-}
-.cta:hover, .cta:focus-visible { border-image-source: var(--dr-bar-on); color: var(--dr-sel); outline: none; }
-.cta::before, .links a::before, .install::before, .works a::before {
+/* the soul sits on whatever is chosen */
+.links a::before, .install::before, .works a::before {
   content: ''; position: absolute; width: 16px; height: 16px; top: 50%; margin-top: -8px; left: 0;
   background: url(../img/act4/deltarune/tvtime/soul.png) 0 0 / 200% 100%; image-rendering: pixelated;
   visibility: hidden;
 }
-:is(.cta, .links a, .install, .works a):is(:hover, :focus-visible)::before { visibility: visible; }
+:is(.links a, .install, .works a):is(:hover, :focus-visible)::before { visibility: visible; }
 
 .cue {
   position: absolute; left: 50%; bottom: 36px;
@@ -2108,14 +2099,6 @@ html.rm .sword.is-burst::after { animation: none; display: none; }
 .fps[data-v="fail"] { background: #E86A6A; }
 .sett__note { margin: 16px 0 0; font: 400 16px/1.4 var(--font); color: var(--dim); }
 #settBacklog { white-space: pre-line; }
-/* landing chord line: the settings/mute/objectives chords where a
-   keyboard visitor can see them before needing them */
-.chord-line {
-  position: fixed; left: var(--gutter); bottom: 16px; z-index: 30;
-  margin: 0; font: 400 16px var(--font); color: var(--dim); text-shadow: var(--type-edge);
-  pointer-events: none;
-}
-body.is-playing .chord-line, body.is-booting .chord-line, body.is-scrolled .chord-line { display: none; }
 /* the secret star's keyboard twin: invisible until focused */
 .star-secret {
   position: absolute; width: 32px; height: 32px; padding: 0;

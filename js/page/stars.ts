@@ -133,14 +133,31 @@
     return art[key];
   }
   /* ── stars ──────────────────────────────────────────────────────── */
-  var gifts = [], flights = [];   /* stars out of the cat's fur: settled (as shares of the screen), and still rising */
-  function scatter() {
-    var n = Math.round(w * h * 0.00011), i;
-    stars = [];
-    for (i = 0; i < n; i++) stars.push({ x: Math.round(hs(i, 1, 31) * w), y: Math.round(hs(i, 2, 33) * h), ci: Math.floor(hs(i, 3, 35) * 12), base: 0.4 + hs(i, 4, 36) * 0.6, tw: hs(i, 5, 37) < 0.7 ? 2000 + hs(i, 6, 38) * 2000 : 0, ph: hs(i, 7, 39) * 4000 });
-    for (i = 0; i < gifts.length; i++) stars.push(settled(gifts[i]));
+  var DENSITY = 0.00006, GIFTS = 24;   /* stars per square px; how many of the cat's the sky keeps */
+  var own = 0, gifts = 0, flights = [];   /* the sky's own stars come first in the list, then the cat's; some of those are still on their way up */
+  /* Plain random spots clump. This takes the emptiest of twelve: far from every other star and off the moon.
+     Distances wrap round the edges, or the edges would fill up first. */
+  function star(i, gift) {
+    var c, j, x, y, a, b, d, q, best = -1e9, sx = 0, sy = 0;
+    for (c = 0; c < 12; c++) {
+      x = Math.floor(hs(i, c, 31) * w / STAR) * STAR; y = Math.floor(hs(i, c, 33) * h * (gift ? 0.8 : 1) / STAR) * STAR;
+      d = Math.hypot(x - MX() * S, y - MY() * S) - MR * S;
+      for (j = 0; j < stars.length; j++) { a = Math.abs(x - stars[j].x); b = Math.abs(y - stars[j].y); q = Math.hypot(Math.min(a, w - a), Math.min(b, h - b)); if (q < d) d = q; }
+      if (d > best) { best = d; sx = x; sy = y; }
+    }
+    return { x: sx, y: sy, ci: gift ? 10 : Math.floor(hs(i, 3, 35) * 12), base: gift ? 1 : 0.5 + hs(i, 4, 36) * 0.5, tw: hs(i, 5, 37) < 0.7 ? 2000 + hs(i, 6, 38) * 2000 : 0, ph: hs(i, 7, 39) * 4000 };
   }
-  function settled(g) { return { x: Math.round(g[0] * w), y: Math.round(g[1] * h), ci: 10, base: 1, tw: 2600, ph: g[0] * 4000 }; }
+  function scatter() {
+    var i;
+    stars = []; flights = []; own = Math.round(w * h * DENSITY);
+    for (i = 0; i < own + gifts; i++) stars.push(star(i, i >= own));
+  }
+  var given = 0;
+  function gift(x, y) {
+    if (gifts === GIFTS) stars.splice(own, 1); else gifts++;
+    var s = star(1000 + given++, true);
+    s.base = 0; stars.push(s); flights.push([x, y, s, performance.now()]);
+  }
 
   /* ── the secret ─────────────────────────────────────────────────── */
   var secretDocX = 0, secretDocY = 0, secretReady = false;
@@ -154,7 +171,7 @@
     /* for cat.js */
     bake: bake, skin: function () { return lit ? DAY : NIGHT; }, scale: function () { return S; }, moon: function () { return { x: MX() * S, y: MY() * S }; },
     foot: function () { var g = groundTop(GX + 18) + footY(); return { x: (GX + 18) * S, stone: (g - 15) * S, ground: g * S, up: lift > 0.98 }; },
-    gift: function (x, y) { flights.push([x, y, clamp(x / w + (hs(flights.length + gifts.length, 1, 91) - 0.5) * 0.3, 0.03, 0.97), clamp(y / h - 0.14 - hs(gifts.length, 2, 92) * 0.3, 0.04, 0.8), performance.now()]); },
+    gift: gift,
     onSecret: null    // sans.js sets this: the reward for clicking the hidden star
   };
 
@@ -198,7 +215,7 @@
     var i, j, s, x, y, near, b, q;
     ctx.globalAlpha = 1; F(ctx, 0, 0, w, h, C.page);
     for (i = 0; i < stars.length; i++) {
-      s = stars[i]; x = s.x; y = s.y;
+      s = stars[i]; x = s.x; y = s.y; if (!s.base) continue;   /* still on its way up */
       near = !reduce && (x - px) * (x - px) + (y - py) * (y - py) < GLOW_R2;
       b = near ? Math.min(1, s.base + 0.35) : !s.tw || reduce || Math.floor((now + s.ph) / s.tw) % 2 === 0 ? s.base : s.base * 0.3;
       if (near) { ctx.globalAlpha = 0.45 * b; F(ctx, x - STAR, y, STAR * 3, STAR, C.star[s.ci]); F(ctx, x, y - STAR, STAR, STAR * 3, C.star[s.ci]); }
@@ -206,9 +223,9 @@
     }
     ctx.globalAlpha = 1; ctx.drawImage(A.moon, (MX() - MR) * S, (MY() - MR) * S, MR * 2 * S, MR * 2 * S);
     for (i = flights.length - 1; i >= 0; i--) {   /* up, slowing, with a two-step tail; then it is a star like the others */
-      s = flights[i]; b = reduce ? 1 : (now - s[4]) / 1100;
-      if (b >= 1) { gifts.push([s[2], s[3]]); stars.push(settled([s[2], s[3]])); flights.splice(i, 1); if (gifts.length > 200) gifts.shift(); continue; }
-      for (j = 2; j >= 0; j--) { q = clamp(b - j * 0.035, 0, 1); q = 1 - Math.pow(1 - q, 3); ctx.globalAlpha = j ? 0.5 / j : 1; F(ctx, Math.round((s[0] + (s[2] * w - s[0]) * q + Math.sin(q * 9) * 10 * (1 - q)) / STAR) * STAR, Math.round((s[1] + (s[3] * h - s[1]) * q) / STAR) * STAR, STAR, STAR, C.star[10]); }
+      s = flights[i]; b = reduce ? 1 : (now - s[3]) / 1100; x = s[2].x; y = s[2].y;
+      if (b >= 1) { s[2].base = 1; flights.splice(i, 1); continue; }
+      for (j = 2; j >= 0; j--) { q = clamp(b - j * 0.035, 0, 1); q = 1 - Math.pow(1 - q, 3); ctx.globalAlpha = j ? 0.5 / j : 1; F(ctx, Math.round((s[0] + (x - s[0]) * q + Math.sin(q * 9) * 10 * (1 - q)) / STAR) * STAR, Math.round((s[1] + (y - s[1]) * q) / STAR) * STAR, STAR, STAR, C.star[10]); }
       ctx.globalAlpha = 1;
     }
   }
