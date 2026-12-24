@@ -32,7 +32,11 @@
     return {
       S: S, cx: (vw / 2 - ox) / S, w: vw / S,
       R: function (x, y, w, h, c) { g.fillStyle = c; g.fillRect(ox + Math.round(x) * S, oy + Math.round(y) * S, Math.round(w) * S, Math.round(h) * S); },
-      I: function (cv, x, y) { if (cv && cv.width) g.drawImage(cv, ox + Math.round(x) * S, oy + Math.round(y) * S, cv.width * S, cv.height * S); }
+      I: function (cv, x, y) { if (cv && cv.width) g.drawImage(cv, ox + Math.round(x) * S, oy + Math.round(y) * S, cv.width * S, cv.height * S); },
+      clip: function (x, y, w, h, fn) {
+        g.save(); g.beginPath(); g.rect(ox + Math.round(x) * S, oy + Math.round(y) * S, Math.round(w) * S, Math.round(h) * S); g.clip();
+        try { fn(); } finally { g.restore(); }
+      }
     };
   }
   /* a stepped line of square brush: crisp at any angle */
@@ -201,25 +205,27 @@
       w = WIN[i];
       if (w.x + w.w < v.cx - v.w / 2 || w.x > v.cx + v.w / 2) continue;
       dx = still ? 0 : v.cx - (w.x + w.w / 2);
-      if (!still && i === 3 && (t / 90 | 0) % 71 < 2) { v.R(w.x + 30, w.y, 2, 24, '#9A7CFF'); v.R(w.x + 32, w.y + 22, 2, 16, '#D9CCFF'); v.R(w.x + 28, w.y + 36, 2, 14, '#9A7CFF'); }
-      mech = i === 0 ? mechWorm() : i === 1 ? mechAres() : i === 2 ? mechTwins() : null;
-      if (mech) {
-        q = still ? 0 : Math.round(Math.sin(t / 1900 + i * 2) * 1.6);
-        mx = Math.round(w.x + (w.w - mech.width) / 2 + Math.max(-60, Math.min(60, dx * 0.18)));
-        my = w.y + (i === 1 ? -4 : i === 2 ? 2 : 6) + q;
-        v.I(mech, mx, my);
-        if (i === 2 && player) {   /* the orange eye has found you */
-          var ex = mx + EYE.x, ey = my + EYE.y;
-          var lx = Math.max(-5, Math.min(5, Math.round((player.x - ex) / 22))), ly = Math.max(-2, Math.min(3, Math.round((player.y - ey) / 60)));
-          disc(v.R, ex, ey, 9, 6, '#A84E18'); disc(v.R, ex, ey - 1, 8, 5, '#F28A2E'); disc(v.R, ex + lx, ey + ly, 3, 4, '#42200F');
-          v.R(ex + lx - 1, ey + ly - 3, 2, 2, '#FFF1B0');
+      v.clip(w.x, w.y, w.w, w.h, function () {
+        if (!still && i === 3 && (t / 90 | 0) % 71 < 2) { v.R(w.x + 30, w.y, 2, 24, '#9A7CFF'); v.R(w.x + 32, w.y + 22, 2, 16, '#D9CCFF'); v.R(w.x + 28, w.y + 36, 2, 14, '#9A7CFF'); }
+        mech = i === 0 ? mechWorm() : i === 1 ? mechAres() : i === 2 ? mechTwins() : null;
+        if (mech) {
+          q = still ? 0 : Math.round(Math.sin(t / 1900 + i * 2) * 1.6);
+          mx = Math.round(w.x + (w.w - mech.width) / 2 + Math.max(-60, Math.min(60, dx * 0.18)));
+          my = w.y + (i === 1 ? -4 : i === 2 ? 2 : 6) + q;
+          v.I(mech, mx, my);
+          if (i === 2 && player) {   /* the orange eye has found you */
+            var ex = mx + EYE.x, ey = my + EYE.y;
+            var lx = Math.max(-5, Math.min(5, Math.round((player.x - ex) / 22))), ly = Math.max(-2, Math.min(3, Math.round((player.y - ey) / 60)));
+            disc(v.R, ex, ey, 9, 6, '#A84E18'); disc(v.R, ex, ey - 1, 8, 5, '#F28A2E'); disc(v.R, ex + lx, ey + ly, 3, 4, '#42200F');
+            v.R(ex + lx - 1, ey + ly - 3, 2, 2, '#FFF1B0');
+          }
+          if (i === 1 && !still) {   /* someone is still welding the empty socket */
+            var f = t / 70 | 0;
+            if (f % 34 < 12) for (var s = 0; s < 7; s++) v.R(mx + 162 + (hash(f, s, 1) * 16 - 8), my + 42 + (f % 34) + hash(f, s, 2) * 8, 1, 1 + (s & 1), s % 3 ? '#FFC27A' : '#FFF1B0');
+          }
         }
-        if (i === 1 && !still) {   /* someone is still welding the empty socket */
-          var f = t / 70 | 0;
-          if (f % 34 < 12) for (var s = 0; s < 7; s++) v.R(mx + 162 + (hash(f, s, 1) * 16 - 8), my + 42 + (f % 34) + hash(f, s, 2) * 8, 1, 1 + (s & 1), s % 3 ? '#FFC27A' : '#FFF1B0');
-        }
-      }
-      if (i < 3) v.I(nearPlane(i, w.w + 40, w.h), w.x - 20 + (still ? 0 : Math.round(dx * 0.07)), w.y);
+        if (i < 3) v.I(nearPlane(i, w.w + 40, w.h), w.x - 20 + (still ? 0 : Math.round(dx * 0.07)), w.y);
+      });
     }
   }
 
@@ -698,35 +704,27 @@
   });
 
   /* ── the projector and the man in it ──────────────────────────── */
-  /* Draedon, seated, in profile: chair back, thigh out, shin down reads from across the room.
-     The chair is dim, the man has the bright edge; light only for the eye and the hand. */
+  /* Draedon's real half-size hologram sheet, luminance-mapped onto the 6-step cyan ramp with scanlines. */
+  var HOLO_RAMP = [[8, 32, 46], [13, 46, 64], [28, 122, 148], [59, 208, 226], [154, 239, 255], [216, 255, 255]];
   function holo(face) {
-    return once('holo' + face, 52, 64, null, function (g) {
-      var W = '#D8FFFF';
-      if (face < 0) { g.translate(52, 0); g.scale(-1, 1); }
-      function outlined(fill, edge, paint) {
-        var c = mk(52, 64), m = mk(52, 64), mg = ctx(m);
-        paint(rect(ctx(c)), fill);
-        mg.drawImage(c, 0, 0); mg.globalCompositeOperation = 'source-in'; mg.fillStyle = edge; mg.fillRect(0, 0, 52, 64);
-        [[-1, 0], [1, 0], [0, -1], [0, 1]].forEach(function (o) { g.drawImage(m, o[0], o[1]); });
-        g.drawImage(c, 0, 0);
-      }
-      outlined('#08202E', '#1C7A94', function (C, F) {   /* the chair: high back, seat, a stem, the hover foot */
-        C(6, 4, 7, 44, F); C(8, 2, 8, 3, F); C(6, 43, 28, 5, F); C(16, 48, 8, 10, F); C(8, 58, 26, 3, F);
-      });
-      outlined('#0D2E40', '#3BD0E2', function (C, F) {   /* head, back against the chair, thigh, shin, foot */
-        C(19, 7, 10, 2, F); C(17, 9, 14, 8, F); C(19, 17, 11, 3, F); C(21, 20, 5, 3, F);
-        C(15, 23, 13, 3, F); C(14, 26, 13, 14, F);
-        C(14, 37, 30, 7, F); C(38, 39, 7, 18, F); C(38, 55, 12, 4, F);
-      });
-      outlined('#08202E', '#1C7A94', function (C, F) { C(17, 35, 22, 2, F); C(33, 37, 3, 7, F); });   /* the arm rest */
-      outlined('#14465C', '#3BD0E2', function (C, F) { C(18, 25, 6, 9, F); C(19, 31, 18, 4, F); });    /* the arm along it */
-      var R = rect(g);
-      R(23, 11, 8, 4, '#05060B'); R(27, 12, 3, 2, W);
-      R(37, 31, 4, 4, W);
+    return once('holo' + face, 45, 52, ['draedon-holo'], function (g) {
+      g.save();
+      if (face < 0) { g.translate(45, 0); g.scale(-1, 1); }
+      stamp(g, 'draedon-holo', 45, 52, 0, 0);
+      g.restore();
+      try {
+        var id = g.getImageData(0, 0, 45, 52), d = id.data, i, l, q;
+        for (i = 0; i < d.length; i += 4) {
+          if (d[i + 3] < 16) continue;
+          l = (d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114) / 255;
+          q = HOLO_RAMP[Math.max(0, Math.min(5, Math.floor(l * 5.99)))];
+          d[i] = q[0]; d[i + 1] = q[1]; d[i + 2] = q[2]; d[i + 3] = Math.round(d[i + 3] * 0.92);
+        }
+        g.putImageData(id, 0, 0);
+      } catch (x) {}
       g.globalCompositeOperation = 'destination-out';
-      g.fillStyle = 'rgba(0,0,0,0.25)';
-      for (var y = 3; y < 64; y += 6) g.fillRect(0, y, 52, 1);
+      g.fillStyle = 'rgba(0,0,0,0.28)';
+      for (var y = 2; y < 52; y += 4) g.fillRect(0, y, 45, 1);
       g.globalCompositeOperation = 'source-over';
     });
   }
@@ -737,13 +735,13 @@
       var p = d.api && d.api.playerAt ? d.api.playerAt() : { x: 0 };
       var base = once('proj', 31, 19, ['draedon-projector'], function (cg) { stamp(cg, 'draedon-projector', 31, 19, 0, 0); });
       y -= 12 * S;   /* up on the back of the dais: whoever talks to him stands in front, not inside */
-      g.globalAlpha = 0.07;
+      g.globalAlpha = 0.08;
       for (i = 0; i < 6; i++) R(-7 - i, -18 - i * 5, 14 + i * 2, 5, '#3BD0E2');
       g.globalAlpha = 1;
       if (base) g.drawImage(base, x - 15 * S, y - 17 * S, 31 * S, 19 * S);
       var cv = holo(p.x > (e.x + 0.5) * T + 8 ? 1 : -1), jit = !still && (t / 90 | 0) % 53 === 0 ? 2 : 0;
       var bob = still ? 0 : Math.round(Math.sin(t / 900) * 2);
-      if (cv) g.drawImage(cv, x + (jit - 26) * S, y + (bob - 80) * S, 52 * S, 64 * S);
+      if (cv) g.drawImage(cv, x + (jit - 22) * S, y + (bob - 71) * S, 45 * S, 52 * S);
       R(-11, -17, 22, 2, '#D8FFFF');
     },
     light: function () { return { r: 64, col: '#3BD0E2', glow: 0.18, a: 0.9 }; },

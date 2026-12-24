@@ -2297,10 +2297,10 @@
       cfg = lc;
     }
     if (litOcc.room !== room || litOcc.grid !== g) {
-      var data = new Uint8Array(W * H * 4), row, ch;
+      var data = new Uint8Array(W * H * 4), occ = o.occlude || o.solid, row, ch;
       for (y = 0; y < H; y++) for (row = g[y] || '', x = 0; x < W; x++) {
         ch = x < row.length ? row[x] : '#'; i = (y * W + x) * 4;
-        data[i] = o.solid.indexOf(ch) >= 0 ? 255 : 0; data[i + 1] = ch === ',' ? 255 : 0; data[i + 3] = 255;
+        data[i] = occ.indexOf(ch) >= 0 ? 255 : 0; data[i + 1] = ch === ',' ? 255 : 0; data[i + 3] = 255;
       }
       litOcc = { room: room, grid: g, w: W, h: H, data: data, key: data };
     }

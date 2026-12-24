@@ -2172,7 +2172,7 @@
           var fw = fe.k.width(fe.e, S);
           if (fw > 0) { var fp = entAt(fe.e); figs.push({ x: fp.x, y: fp.y, w: Math.min(12, fw * 0.6), h: 18 }); }
         }
-        L.drawLit(art, { zone: areaZone || room.tileset, from: zoneFrom, fade: zoneFade, room: room, solid: tilesets[room.tileset] ? tilesets[room.tileset].solid : '#',
+        L.drawLit(art, { zone: areaZone || room.tileset, from: zoneFrom, fade: zoneFade, room: room, solid: tilesets[room.tileset] ? tilesets[room.tileset].solid : '#', occlude: tilesets[room.tileset] && tilesets[room.tileset].occlude,
           lights: lt.list, figures: figs, dark: lt.dark, w: w * k1, h: h * k1, lw: w, lh: h, S: S * k1, ox: (ox - jx) * k1, oy: (oy - jy) * k1, now: now });
       } else {
         L.weatherDrawPixi(wd, camSX, camSY, S, w, h);

@@ -270,13 +270,18 @@
     for (i = -pw - 6; i <= w + pw + 6; i += 7) fr(x + i, y - 7, 1, 1, i % 3 ? V3 : BONE);
     fr(x - pw - 8, y + h, w + 2 * pw + 16, 1, BONE); fr(x - pw - 8, y + h + 1, w + 2 * pw + 16, 2, S2);
     if (figure) {
-      var fh = Math.round(h * 0.5), fx = x + Math.round(w * 0.56), head = Math.max(1, Math.round(fh * 0.11)), sh = Math.max(2, Math.round(fh * 0.2)), top = y + h - fh;
+      var fh = Math.round(h * 0.52), fx = x + Math.round(w * 0.56), head = Math.max(2, Math.round(fh * 0.13)), sh = Math.max(3, Math.round(fh * 0.24)), top = y + h - fh;
+      /* cloaked Draedon watcher: helm seated directly into high collar and broad sloped shoulders, long coat hem to the floor */
       disc(fx, top + head, head, INK);
-      fr(fx, top + head * 2, 1, 2, INK);
-      k = top + head * 2 + 2;
-      fr(fx - sh + 1, k, sh * 2 - 1, 1, INK); fr(fx - sh, k + 1, sh * 2 + 1, Math.round(fh * 0.28), INK);
-      k += 1 + Math.round(fh * 0.28); fr(fx - sh + 2, k, sh * 2 - 3, Math.round(fh * 0.14), INK);
-      k += Math.round(fh * 0.14); fr(fx - sh + 2, k, 2, y + h - k, INK); fr(fx + sh - 3, k, 2, y + h - k, INK);
+      k = top + head * 2 - 1;
+      fr(fx - sh + 2, k, sh * 2 - 3, 2, INK);
+      fr(fx - sh, k + 2, sh * 2 + 1, Math.round(fh * 0.24), INK);
+      var torsoB = k + 2 + Math.round(fh * 0.24), hemH = Math.max(2, y + h - torsoB);
+      for (var hy = 0; hy < hemH; hy++) {
+        var spread = Math.round(hy / Math.max(1, hemH) * 2);
+        fr(fx - sh + 1 - spread, torsoB + hy, sh * 2 - 1 + spread * 2, 1, INK);
+      }
+      if (head >= 2) fr(fx - 1, top + head, 3, 1, ICE);
     }
   }
   /* the foot of the well opens on the machine hall far below: gantries, a resting hand, a slow fan */
@@ -586,7 +591,7 @@
     machines(t, view.still);
     wall();
     if (!lift && st.s >= 330) view.gone = true;
-    hallAbove(p, !view.gone && !lift);
+    if (!lift) hallAbove(p, !view.gone);
     glowBelow(t, p, view.still);
     hunting = st.hold > 0 || st.caught > 0;
     gx = cx + RV * Math.sin(Math.max(-1.5, Math.min(1.5, (st.g - cam) / RV)));
@@ -799,6 +804,12 @@
   function tickOnce(dt) {
     if (sayT > 0) { sayT -= dt; if (sayT <= 0 && ui) ui.say.hidden = true; }
     if (liftT >= 0) {
+      if (held.hit_s) {
+        held.hit_s = false; liftT = -1; view.lift = -1; view.fade = 0;
+        st = NEU.shaft.init(); st.secret = flag('x_shaft_secret'); view.ch = hOf(st.s);
+        say('the stair, then. the eye remembers.');
+        return;
+      }
       liftT += dt; st.t += dt;
       st.g = 1700 + Math.sin(st.t * 0.6) * 200;
       view.lift = Math.min(1, liftT / liftFor);
@@ -833,7 +844,7 @@
     }
     if (!on) return;
     sync();
-    var h = liftT >= 0 ? 'the lift. esc  leave' : hint();
+    var h = liftT >= 0 ? '[' + key('s') + '] stairs   [esc] leave' : hint();
     if (ui.hint.textContent !== h) ui.hint.textContent = h;
     show();
   }

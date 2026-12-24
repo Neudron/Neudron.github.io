@@ -310,34 +310,63 @@ function* ray(c: Ctx, track: number, w: number, sweep = 0): Script {
   });
   /* the lock: from here it does not look again */
   eye.dead = true; c.sfx('nuke/lock', 0.6);
+  const hard = c.s.hard > 0.7, lead = hard ? 18 : LEAD;
   const on = sweep ? 84 : 14;
-  c.hz({ k: 'beam', skin: 'deathray', x, y, a, len: 900, w, warn: LEAD, on, off: 12, va: sweep });
-  /* correcting harder: the lock has two echoes, a body's width out on each side */
-  if (c.s.hard > 0.7 && !sweep) for (const k of [-0.56, -0.26, 0.26, 0.56]) c.hz({ k: 'beam', skin: 'deathray', x, y, a: a + k, len: 900, w: w * 0.5, warn: LEAD, on, off: 10 });
-  if (c.s.hard > 0.7 && !sweep) for (const k of [-0.41, -0.13, 0.13, 0.41]) c.hz({ k: 'beam', skin: 'deathray', x, y, a: a + k, len: 900, w: w * 0.5, warn: LEAD + on + 14, on, off: 10 });
+  c.hz({ k: 'beam', skin: 'deathray', x, y, a, len: 900, w, warn: lead, on, off: 12, va: sweep });
+  /* correcting harder: the lock has two echo fans that close the standing lanes, plus a flanking cross-lock and impact sparks */
+  if (hard && !sweep) for (const k of [-0.52, -0.24, 0.24, 0.52]) c.hz({ k: 'beam', skin: 'deathray', x, y, a: a + k, len: 900, w: w * 0.65, warn: lead, on, off: 10 });
+  if (hard && !sweep) for (const k of [-0.38, -0.12, 0.12, 0.38]) c.hz({ k: 'beam', skin: 'deathray', x, y, a: a + k, len: 900, w: w * 0.65, warn: lead + on + 6, on, off: 10 });
+  if (hard && !sweep) {
+    const b = box(c), py = clamp(c.p.y, b.t + 36, b.b - 36);
+    c.hz({ k: 'beam', skin: 'light', tone: 'violet', x: b.l - 40, y: py, a: 0, len: b.w + 80, w: 22, warn: lead + 4, on: 12, off: 8 });
+  }
   /* a big one turns: the thin line shows where it will have got to */
-  if (sweep) c.hz({ k: 'beam', skin: 'light', x, y, a: a + sweep * on, len: 900, w: 6, warn: LEAD, on: 0 });
-  c.go((function* (): Script { yield LEAD; orb.dead = true; c.sfx('beam/start'); c.shake(0.3 + w / 200, a); c.flash(0.12, 'violet'); c.burst(x, y, 16, 'muzzle', a); d.vy = -3; yield* c.over(10, () => { d.vy *= 0.6; d.y = lerp(d.y, y - 40, 0.2); }); d.vy = 0; })());
-  yield LEAD + on + (c.s.hard > 0.7 && !sweep ? on + 14 : 0);
+  if (sweep) {
+    c.hz({ k: 'beam', skin: 'light', x, y, a: a + sweep * on, len: 900, w: 6, warn: lead, on: 0 });
+    if (hard) {
+      c.hz({ k: 'beam', skin: 'deathray', x, y, a: a - sweep * 14, len: 900, w: w * 0.55, warn: lead + 14, on: on - 14, off: 10, va: -sweep * 0.7 });
+      c.go((function* (): Script {
+        const b = box(c);
+        yield lead + 6;
+        for (let i = 0; i < 5; i++) {
+          const curA = a + sweep * (6 + i * 15);
+          const hx = clamp(x + Math.cos(curA) * 320, b.l + 24, b.r - 24), hy = clamp(y + Math.sin(curA) * 320, b.t + 24, b.b - 24);
+          for (let k = 0; k < 6; k++) { const t = curA + (k + 0.5) * TAU / 6; c.hz({ k: 'orb', skin: 'light', tone: 'violet', x: hx, y: hy, vx: Math.cos(t) * 5.0, vy: Math.sin(t) * 5.0, r: 8 }); }
+          const py = clamp(c.p.y, b.t + 32, b.b - 32);
+          c.hz({ k: 'beam', skin: 'light', tone: 'violet', x: b.l - 40, y: py, a: 0, len: b.w + 80, w: 24, warn: 20, on: 12, off: 8 });
+          yield 15;
+        }
+      })());
+    }
+  }
+  c.go((function* (): Script {
+    yield lead; orb.dead = true; c.sfx('beam/start'); c.shake(0.3 + w / 200, a); c.flash(0.12, 'violet'); c.burst(x, y, 16, 'muzzle', a);
+    if (hard && !sweep) {
+      const b = box(c), hx = clamp(x + Math.cos(a) * 340, b.l + 30, b.r - 30), hy = clamp(y + Math.sin(a) * 340, b.t + 30, b.b - 30);
+      for (let k = 0; k < 8; k++) { const t = a + (k + 0.5) * TAU / 8; c.hz({ k: 'orb', skin: 'light', tone: 'violet', x: hx, y: hy, vx: Math.cos(t) * 5.4, vy: Math.sin(t) * 5.4, r: 8 }); }
+    }
+    d.vy = -3; yield* c.over(10, () => { d.vy *= 0.6; d.y = lerp(d.y, y - 40, 0.2); }); d.vy = 0;
+  })());
+  yield lead + on + (hard && !sweep ? on + 6 : 0);
 }
 const laser: Attack = {
   id: 'draedon.laser', name: 'Precision Blast', who: ['draedon'], cue: 'still', tone: 'violet', rest: 110, sig: true,
   ref: 'infernum DraedonBehaviorOverride.cs:111-123, AresPrecisionBlast.cs:57',
   *run(c) {
     yield* work(c);
-    const d = chair(c), W = Math.round(c.d(34, 44));
+    const d = chair(c), W = Math.round(c.d(34, 46));
     c.pose(d, 'talk');
     /* three, each one quicker */
-    for (const t of [c.d(46, 40), c.d(34, 28), c.d(26, 20)]) { yield* ray(c, Math.round(t), W); yield Math.round(c.d(12, 6)); }
+    for (const t of [c.d(46, 36), c.d(34, 24), c.d(26, 18)]) { yield* ray(c, Math.round(t), W); yield Math.round(c.d(12, 4)); }
     yield 16; c.pose(d, 'type');
     /* full: the chair slides, so every line comes from somewhere new */
     for (const [sx, t] of [[420, 30], [860, 22]]) {
       yield* glide(c, sx, SEAT[1], 12);
-      yield* ray(c, Math.round(t * c.d(1.15, 0.85)), W);
+      yield* ray(c, Math.round(t * c.d(1.15, 0.8)), W);
     }
     /* twist: the wide one, and it follows through */
     c.pose(d, 'laugh'); c.warp(d.x, d.y + 40, 220, 40);
-    yield* ray(c, Math.round(c.d(50, 40)), W * 2, c.r.sign() * c.d(0.0036, 0.0105));
+    yield* ray(c, Math.round(c.d(50, 36)), W * 2, c.r.sign() * c.d(0.0036, 0.014));
     d.heat = 1; c.sfx('ares/overheat', 0.7);
     yield* concede(c);
     yield* c.over(40, (u) => { d.heat = 1 - u; });

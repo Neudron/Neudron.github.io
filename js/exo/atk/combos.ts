@@ -525,7 +525,7 @@ const portals = def({ id: 'duo.portals', name: 'Exoelectric Portal Dashes', who:
   const beat = Math.ceil(3150 / v) + (c.s.hard > 0.5 ? 10 : warn);
   c.frame({ w: 600, h: 370, y: 388 });
   /* high in the corners, clear of the plates: 170 px or more from every ring this attack opens */
-  const post: Record<Eye, P> = { artemis: [250, 90], apollo: [1080, 90] };
+  const post: Record<Eye, P> = { artemis: [330, 86], apollo: [1080, 90] };
   const head = w.drive(v, true, (q) => {
     m.tz = m.z = 0; m.jaw = 1; m.touch = true;
     c.sfx('portal/pass'); c.sfx('thanatos/dash', 0.8); c.shake(0.4, q.a); c.warp(q.x, q.y, 150, 16); c.burst(q.x, q.y, 16, 'spark', q.a);
@@ -542,8 +542,9 @@ const portals = def({ id: 'duo.portals', name: 'Exoelectric Portal Dashes', who:
   yield 12;
   /* the dive is on Apollo's own side, inboard of their post; the head comes out on the far one */
   const s = 1, ix = BOX.x + 300, ox = BOX.x - 436, ya = clamp(c.p.y, BOX.y - 100, BOX.y + 120);
-  portal(c, ix, 140, 30, 60); portal(c, ox, ya, 30, warn + 160, 'thanatos');
-  lane(c, ox, ya, s > 0 ? 0 : PI, 920, 70, warn + 24, 16);
+  portal(c, ix, 140, 30, 60); portal(c, ox, ya, 30, warn + 110, 'thanatos');
+  portal(c, ox + (s > 0 ? 872 : -872), ya, 30, warn + 110, 'thanatos');
+  lane(c, ox, ya, s > 0 ? 0 : PI, 872, 70, warn + 24, 16);
   eyes.done = true;
   c.go((function* () { for (;;) { fly(c, c.m('artemis'), ...post.artemis, 0.08); yield; } })());
   ring = [ix, 140];

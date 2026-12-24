@@ -108,7 +108,7 @@ export class Host {
   key(k: string, down: boolean, repeat = false): void {
     const s = this.sim, l = k.length === 1 ? k.toLowerCase() : k;
     if (this.mode === 'select') {
-      if (!down || repeat) return;
+      if (!down || repeat || this.clock < 0.2) return;
       if (l === '1' || l === '2' || l === '3') { this.sel = Number(l) - 1; this.start(ORDER[this.sel]); }
       else if (l === 'ArrowLeft' || l === 'a') this.sel = (this.sel + 2) % 3;
       else if (l === 'ArrowRight' || l === 'd') this.sel = (this.sel + 1) % 3;

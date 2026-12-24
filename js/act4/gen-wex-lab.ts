@@ -15,7 +15,7 @@
   if (!E || !E.register) return;
   var T = 16, W = 60, H = 38, ID = 'wex_lab_01';
 
-  E.tileset('wex_lab', { solid: '#CRBTS', colours: { '#': '#05060B', '.': '#191A2A', ',': '#090A12', '>': '#10111C', 'C': '#090A12', 'R': '#2A323E', 'B': '#10111C', 'T': '#10111C', 'S': '#10111C' } });
+  E.tileset('wex_lab', { solid: '#CRBTS', occlude: '#', colours: { '#': '#05060B', '.': '#191A2A', ',': '#090A12', '>': '#10111C', 'C': '#090A12', 'R': '#2A323E', 'B': '#10111C', 'T': '#10111C', 'S': '#10111C' } });
 
   var g = [], x, y;
   for (y = 0; y < H; y++) for (g[y] = [], x = 0; x < W; x++) g[y][x] = '#';

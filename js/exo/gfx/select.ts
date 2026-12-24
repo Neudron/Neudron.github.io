@@ -101,7 +101,7 @@ function getSheets(): Sheets {
       art: sheet('artemis', 10, 9), artG: sheet('artemis-glow', 10, 9),
       apo: sheet('apollo', 10, 9), apoG: sheet('apollo-glow', 10, 9),
       holo: sheet('draedon-holo', 1, 1),
-      proj: sheet('draedon-projector', 1, 2), projG: sheet('draedon-projector-glow', 1, 2)
+      proj: sheet('draedon-projector', 1, 4), projG: sheet('draedon-projector-glow', 1, 4)
     };
   }
   return cachedSheets;
@@ -513,17 +513,18 @@ function paintMechs(sel: SelectState, sh: Sheets, h: Host, reduced: boolean): vo
   /* ─── DRAEDON'S HOLOGRAM & PROJECTOR (front center dais) ─── */
   {
     const px = 640, py = 478;
+    const pf = reduced ? 0 : Math.floor(t * 10) % 4;
     if (sh.proj.ready) {
-      sel.projBase.visible = true; sel.projBase.texture = sh.proj.frames[0];
+      sel.projBase.visible = true; sel.projBase.texture = sh.proj.frames[pf];
       sel.projBase.position.set(px, py);
     } else sel.projBase.visible = false;
     if (sh.projG.ready) {
-      sel.projGlow.visible = true; sel.projGlow.texture = sh.projG.frames[0];
+      sel.projGlow.visible = true; sel.projGlow.texture = sh.projG.frames[pf];
       sel.projGlow.position.set(px, py); sel.projGlow.alpha = 0.85;
     } else sel.projGlow.visible = false;
 
     /* Stepped cyan projection cone (3 crisp polygons, no gradients) */
-    const coneY = py - 52;
+    const coneY = py - 26;
     bg.poly([px - 10, coneY, px + 10, coneY, px + 76, coneY - 122, px - 76, coneY - 122]).fill({ color: 0x3BD0E2, alpha: 0.10 });
     bg.poly([px - 6, coneY, px + 6, coneY, px + 46, coneY - 122, px - 46, coneY - 122]).fill({ color: 0x3BD0E2, alpha: 0.12 });
     bg.rect(px - 12, coneY - 2, 24, 4).fill({ color: 0xD8FFFF, alpha: 0.85 });

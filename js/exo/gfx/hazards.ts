@@ -1198,9 +1198,11 @@ export function hazardPainter(): HazardPainter {
         /* a long ray leaves the picture: past the box nobody can stand, so its drawn end is free */
         const len = h.len, poly = s.fb?.poly, x0 = h.x, y0 = h.y;
         if (h.k === 'beam' && len >= 400 && poly) {
-          if (!insidePoly(x0 + Math.cos(h.a) * len, y0 + Math.sin(h.a) * len, poly)) h.len = Math.max(len, 1700);
-          /* the near end too, unless a machine is standing there firing it */
-          if (!insidePoly(x0, y0, poly) && !Object.values(s.mechs).some((m) => m.on && (Math.hypot(m.x - x0, m.y - y0) < 110 || m.arms.some((r) => r.on && Math.hypot(r.x - x0, r.y - y0) < 110)))) { h.x -= Math.cos(h.a) * 900; h.y -= Math.sin(h.a) * 900; h.len += 900; }
+          const ex = x0 + Math.cos(h.a) * len, ey = y0 + Math.sin(h.a) * len;
+          const nearPortal = (px: number, py: number) => s.hz.some((p) => !p.dead && p.skin === 'portal' && Math.hypot(p.x - px, p.y - py) < 96);
+          if (!insidePoly(ex, ey, poly) && !nearPortal(ex, ey)) h.len = Math.max(len, 1700);
+          /* the near end too, unless a machine or portal is standing there firing it */
+          if (!insidePoly(x0, y0, poly) && !nearPortal(x0, y0) && !Object.values(s.mechs).some((m) => m.on && (Math.hypot(m.x - x0, m.y - y0) < 110 || m.arms.some((r) => r.on && Math.hypot(r.x - x0, r.y - y0) < 110)))) { h.x -= Math.cos(h.a) * 900; h.y -= Math.sin(h.a) * 900; h.len += 900; }
         }
         if (h.t < h.warn && !(h.k === 'orb' && h.warn > 1e5)) {      /* an orb that never arms is a thing, not a threat: rotors, the ball in his jaws */
           drawTelegraph(teleGfx, h, time);

@@ -1597,21 +1597,22 @@ html.rm .elv, html.rm .elv * { animation: none !important; transition: none !imp
   position: absolute; top: 64px; left: 0; right: 0; margin: 0;
   text-align: center; font: 400 32px/1 "Pixelify Sans", sans-serif; pointer-events: none;
 }
-/* the one instruction of the ending sits under the arena box, where the subtitles are; the count beside the falling warhead, never under it */
+/* the one instruction of the ending sits clear above the 56px HUD strip; the count beside the falling warhead, right-aligned so digits never jump */
 .draedon__bang {
-  position: absolute; left: calc(50% - 290px); top: calc(84vh - 34px); margin: 0;
+  position: absolute; left: calc(50% - 252px); bottom: 82px; margin: 0;
   color: #ff0; font: 700 64px/1 var(--font); pointer-events: none;
+  filter: sepia(.28) saturate(.82); text-shadow: 3px 3px 0 #05060B;
 }
 .draedon__prompt {
-  position: absolute; left: calc(50% - 300px); top: calc(84vh - 32px); width: 600px; box-sizing: border-box; padding: 14px 24px 14px 64px; margin: 0;
-  background: rgba(5, 6, 11, .9); border: solid #3A3B55; border-width: 2px 0;
-  text-align: center; color: #ff0; font: 700 32px/1 var(--font); pointer-events: none;
+  position: absolute; left: 50%; transform: translateX(-50%); bottom: 86px; width: 540px; box-sizing: border-box; padding: 12px 24px 12px 62px; margin: 0;
+  background: rgba(5, 6, 11, .92); border: 2px solid #5FD06A;
+  text-align: center; color: #FFF1B0; font: 700 28px/1 var(--font); text-shadow: 2px 2px 0 #05060B; pointer-events: none;
 }
 .draedon__prompt[hidden] { display: none; }
 .draedon__bang { z-index: 1; }
 .draedon__count {
-  position: absolute; left: calc(50% - 23vh); top: 34vh; margin: 0;
-  color: var(--bone); font: 400 max(96px, 16vh)/1 "Pixelify Sans", sans-serif; text-shadow: 4px 4px 0 #05060B;
+  position: absolute; right: calc(50% + 96px); top: 26vh; margin: 0; text-align: right;
+  color: #FFF1B0; font: 400 max(96px, 16vh)/1 "Pixelify Sans", sans-serif; text-shadow: 4px 4px 0 #05060B;
   pointer-events: none;
 }
 .draedon__hud {

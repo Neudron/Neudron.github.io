@@ -53,7 +53,7 @@
       if (txt !== lastPrompt) {
         lastPrompt = txt;
         promptEl.hidden = !nuke;
-        promptEl.style.color = '#ff0'; promptEl.style.fontSize = '32px'; promptEl.style.fontWeight = '700';
+        promptEl.style.color = '#FFF1B0'; promptEl.style.fontSize = '28px'; promptEl.style.fontWeight = '700';
         promptEl.textContent = txt;
       }
     }
@@ -101,7 +101,7 @@
     shattered = state.shattered = 1;
     dpr = Math.min(window.devicePixelRatio || 1, 2);
     at = h.stage && h.stage.css ? h.stage.css(640, 372) : { x: innerWidth / 2, y: innerHeight / 2 };
-    NEU.juice.shatter({ canvas: cv, x: (at.x * dpr) | 0, y: (at.y * dpr) | 0, onDone: function () {} });
+    NEU.juice.shatter({ canvas: cv, x: (at.x * dpr) | 0, y: (at.y * dpr) | 0, transparent: true, onDone: function () {} });
   }
   function wake() {
     var sleep = document.getElementById('sleep');

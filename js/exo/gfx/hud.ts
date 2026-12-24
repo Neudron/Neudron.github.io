@@ -967,7 +967,7 @@ function updatePlates(hud: HudState, h: Host, st: Stage, s: Sim, dt: number, w: 
     const onStage = TEAM[t].some((m) => s.mechs[m].on && !(m === 'draedon' && s.mechs[m].pose.startsWith('holo')));
     const isDead = s.teams[t].dead && t !== 'draedon';
     /* in Draedon's own fight the machines he shows are memories: only his plate */
-    const want = (onStage || isDead) && s.phase !== 'outro' && (t === 'draedon' || !s.mechs.draedon.alive);   /* a death or an exit has the whole screen */
+    const want = (onStage || isDead) && s.phase !== 'outro' && s.phase !== 'nuke' && (t === 'draedon' || !s.mechs.draedon.alive);   /* a death or an exit has the whole screen */
     active[t] = want;
     if (want) shown.push(t);
   }
@@ -1620,8 +1620,9 @@ function updateDeath(hud: HudState, h: Host, st: Stage, s: Sim, dt: number, w: n
   if (h.mode !== 'dead') {
     hud.deathT = 0;
     hud.deathLayer.visible = false;
-    hud.stripLayer.visible = true;
-    hud.platesLayer.visible = true;
+    const hideEnd = !!(h.end && (h.end.flash > 0.1 || h.end.mode === 'fall' || h.end.mode === 'wake'));
+    hud.stripLayer.visible = !hideEnd;
+    hud.platesLayer.visible = !hideEnd;
     return;
   }
 
