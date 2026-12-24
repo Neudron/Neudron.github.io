@@ -63,7 +63,7 @@ void main(){
   for (int i = 0; i < 8; i++) { vec4 w = uWarp[i]; if (w.w <= 0.0) continue;
     vec2 d = px - w.xy; float l = length(d), k = 1.0 - abs(l - w.z) / 16.0;
     if (k > 0.0 && l > 0.5) off -= d / l * k * k * w.w; }
-  for (int i = 0; i < 16; i++) { vec4 h = uHeat[i]; if (h.w <= 0.0) continue;
+  for (int i = 0; i < 16; i++) { vec4 h = uHeat[i]; if (h.w <= 0.0 || h.z <= 0.5) continue;
     float k = 1.0 - length((px - h.xy) * vec2(1.0, 0.8)) / h.z;
     if (k > 0.0) off += vec2(sin(px.y * 0.55 - uTime * 11.0 + h.x), 0.35 * sin(px.x * 0.4 + uTime * 7.0)) * min(1.0, k * 2.0) * h.w * 2.2; }
   off = floor(off + 0.5);
@@ -127,14 +127,16 @@ export class Post {
   }
   /** a ring of bent picture growing from x,y (art px) to radius r over `life` ticks, `s` art px of push */
   warp(x: number, y: number, r: number, life: number, s: number): void {
+    if (!Number.isFinite(x + y + r + life + s) || life <= 0) return;
     const w = this.warps[this.wi++ % WARPS]; w.x = x; w.y = y; w.r = r; w.life = life; w.t = 0; w.s = s;
   }
   /** hot air for this frame only; art px, p 0..1 */
   heat(x: number, y: number, r: number, p: number): void {
-    if (this.hi >= HEATS) return; const a = this.comp.u.uHeat, i = this.hi++ * 4; a[i] = x; a[i + 1] = y; a[i + 2] = r; a[i + 3] = p;
+    if (this.hi >= HEATS || !Number.isFinite(x + y + r + p) || r <= 0.5 || p <= 0) return;
+    const a = this.comp.u.uHeat, i = this.hi++ * 4; a[i] = x; a[i + 1] = y; a[i + 2] = r; a[i + 3] = p;
   }
-  flash(n: number, rgb: number): void { this.flashV = Math.max(this.flashV, Math.min(1, n)); const c = this.comp.u.uFlashCol; c[0] = (rgb >> 16 & 255) / 255; c[1] = (rgb >> 8 & 255) / 255; c[2] = (rgb & 255) / 255; }
-  impact(x: number, y: number): void { this.impactT = 2; this.comp.u.uOrigin[0] = x; this.comp.u.uOrigin[1] = y; }
+  flash(n: number, rgb: number): void { if (!Number.isFinite(n)) return; this.flashV = Math.max(this.flashV, Math.min(1, n)); const c = this.comp.u.uFlashCol; c[0] = (rgb >> 16 & 255) / 255; c[1] = (rgb >> 8 & 255) / 255; c[2] = (rgb & 255) / 255; }
+  impact(x: number, y: number): void { if (!Number.isFinite(x + y)) return; this.impactT = 2; this.comp.u.uOrigin[0] = x; this.comp.u.uOrigin[1] = y; }
   /** once a frame, before the frame's heat() calls */
   step(ticks: number, time: number): void {
     const u = this.comp.u, a = u.uWarp;

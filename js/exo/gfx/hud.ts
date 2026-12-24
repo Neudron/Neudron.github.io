@@ -1539,10 +1539,11 @@ function updateSay(
 ): void {
   if (hud.sayT <= 0 || !hud.sayText) {
     hud.sayLayer.visible = false;
+    hud.sayLbl.set(N, '', 16, BONE_HEX);
     return;
   }
   hud.sayT = Math.max(0, hud.sayT - dt);
-  if (hud.sayT <= 0) { hud.sayLayer.visible = false; return; }
+  if (hud.sayT <= 0) { hud.sayLayer.visible = false; hud.sayLbl.set(N, '', 16, BONE_HEX); return; }
 
   hud.sayLayer.visible = true;
   const age = hud.sayDur - hud.sayT;
@@ -1577,10 +1578,11 @@ function updateSay(
 function updateTitle(hud: HudState, N: any, dt: number, w: number, lay: { stripY: number; boxBot: number }, reduced: boolean): void {
   if (hud.titleT <= 0 || !hud.titleText) {
     hud.titleLayer.visible = false;
+    hud.titleLbl.set(N, '', 32, BONE_HEX);
     return;
   }
   hud.titleT = Math.max(0, hud.titleT - dt);
-  if (hud.titleT <= 0) { hud.titleLayer.visible = false; return; }
+  if (hud.titleT <= 0) { hud.titleLayer.visible = false; hud.titleLbl.set(N, '', 32, BONE_HEX); return; }
 
   hud.titleLayer.visible = true;
   const age = hud.titleDur - hud.titleT;

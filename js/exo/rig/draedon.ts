@@ -248,7 +248,7 @@ export function draedonRig(st: Stage): Rig {
       flash.visible = false;
       const C = derive(base, 'holo', holoPaint);
       const flicker = arrive < 1 ? noise(T >> 1, 5) > arrive * 1.6 - 1 : true, glitch = T % 97 < 6 || arrive < 1;
-      const src = strip(C, frame, frame), roll = Math.floor(T / 5);
+      const src = strip(C, frame, C === base ? frame + 100 : frame), roll = Math.floor(T / 5);
       slices.position.set(x, y); slices.scale.set(sx, k);
       for (let i = 0; i < SLICES; i++) {
         const o = cut[i];

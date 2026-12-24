@@ -325,7 +325,7 @@ void main() {
 
   if (mode < 0.5) {
     /* 04 HadesLaser: razor ridge + crack-noise offset + hard dark rim */
-    float ridge = pow(clamp(1.0 - d, 0.0, 1.0), 1.35) * (0.85 + 0.35 * streak);
+    float ridge = pow(max(clamp(1.0 - d, 0.0, 1.0), 1e-4), 1.35) * (0.85 + 0.35 * streak);
     inten = clamp(ridge * 1.15, 0.0, 1.0);
     col = mapWeaponRamp(inten);
   } else if (mode < 1.5) {
@@ -514,7 +514,7 @@ void main() {
     if (rd > 1.0) discard;
     float nA = texture(uNoise, vec2(r * 0.65, polar.y * 2.0) + vec2(-1.8 * time + seed, -r * 0.5)).g;
     float nB = texture(uNoise, vec2(r * 0.35, polar.y * 4.0) + vec2(-1.1 * time, 0.15 * time + r * 0.5)).g;
-    float elec = pow(max((nA + nB) * 0.62, 0.0), 3.4) * 2.6;
+    float elec = pow(max((nA + nB) * 0.62, 1e-4), 3.4) * 2.6;
     float rimGlow = 0.20 / max(abs(rd - 0.74), 0.08);
     float core = (1.0 - smoothstep(0.0, 0.34, rd)) * 1.35;
     float inten = clamp(core + elec * 0.6 + rimGlow * 0.22, 0.0, 1.0);
@@ -525,7 +525,7 @@ void main() {
     /* 02b HadesExoEnergyOrb: sharp concentric pulsing shock ripples + dendritic corona */
     float wave = sin(r * 18.0 - time * 18.0) * 0.5 + 0.5;
     float n = texture(uNoise, polar * vec2(1.6, 3.0) - vec2(time * 2.2 + seed, 0.0)).g;
-    float spikes = pow(n, 2.2) * 0.16;
+    float spikes = pow(max(n, 1e-4), 2.2) * 0.16;
     float rd = r - spikes;
     if (rd > 1.0) discard;
     float core = 1.0 - smoothstep(0.0, 0.42, rd);
@@ -721,7 +721,7 @@ void main() {
 
   float nDist = texture(uNoise, polar * 2.2 + vec2(2.4 * time + seed, 0.0)).g * 0.10 + 0.88;
   float polyDist = mix(hexEdge(ang), clamp(0.98 - (abs(c.x) * 0.42 + abs(c.y) * 0.18), 0.45, 0.98), shapeMode);
-  float edge = min(0.99, mix(polyDist, nDist, pow(openS, 3.0)) * openS);
+  float edge = min(0.99, mix(polyDist, nDist, openS * openS * openS) * openS);
 
   if (isAdd > 0.5) {
     float halo = smoothstep(edge * 0.42, edge * 0.86, r) * (1.0 - smoothstep(edge * 0.86, edge * 1.2, r));
@@ -732,7 +732,7 @@ void main() {
   if (r > edge) discard;
   /* a hole: black in the middle, arms of light winding down into it from a ragged white rim */
   float u = r / edge;
-  float arms = sin(ang * 3.0 + 9.0 * pow(1.0 - u, 0.7) - time * 7.0 + seed * 6.28);
+  float arms = sin(ang * 3.0 + 9.0 * pow(max(1.0 - u, 1e-4), 0.7) - time * 7.0 + seed * 6.28);
   float n = texture(uNoise, vec2(u * 0.9 + time * 0.9, polar.y * 2.0 + seed)).g;
   float lit = smoothstep(0.24, 0.95, u) * (0.5 + 0.5 * arms) + (n - 0.5) * 0.5 * u;
   vec3 col = lit > 0.78 ? uRamp[0].rgb : lit > 0.52 ? uRamp[1].rgb : lit > 0.3 ? uRamp[2].rgb : lit > 0.14 ? uRamp[3].rgb : vec3(0.02, 0.02, 0.043);
@@ -886,7 +886,7 @@ void main() {
   } else {
     /* Tesla / Pulse Grid */
     float bolt = texture(uNoise, artP / 36.0 + vec2(-time * 2.4 + seed, time * 1.2)).g;
-    float inten = clamp(0.22 + pow(bolt, 1.8) * 0.95 + (minEdge < 2.5 ? 0.4 : 0.0), 0.0, 1.0);
+    float inten = clamp(0.22 + pow(max(bolt, 1e-4), 1.8) * 0.95 + (minEdge < 2.5 ? 0.4 : 0.0), 0.0, 1.0);
     col = mapWeaponRamp(inten);
   }
 
@@ -938,7 +938,7 @@ void main() {
     if (cut > 0.85) col = uRamp[3].rgb;
   } else if (mode < 1.5) {
     /* Volumetric Light / Laser Projector Fan: crisp radiating beam striations */
-    float beams = pow(abs(sin((polar.y - 0.5) * 18.85)), 0.75);
+    float beams = pow(max(abs(sin((polar.y - 0.5) * 18.85)), 1e-4), 0.75);
     float ray = texture(uNoise, vec2(r * 1.4 - time * 2.6 + seed, polar.y * 3.5)).g;
     float centerLance = 1.0 - smoothstep(0.0, 0.16, angNorm);
     float inten = clamp(0.18 + beams * 0.48 * (1.0 - r * 0.45) + centerLance * 0.48 + ray * 0.22, 0.0, 1.0);

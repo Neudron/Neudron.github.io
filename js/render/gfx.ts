@@ -104,7 +104,29 @@ import { registerDev } from '../exo/dev.ts';
     const lost = (): boolean => contextLost || !!(app.renderer as any).gl?.isContextLost?.();
     const roots = new Map<string, Container>();
     const textures = new Map<string, { texture: Texture, bake: () => HTMLCanvasElement }>();
-    const textCache = new Map<string, { texture: Texture, bake: () => HTMLCanvasElement }>();
+    const textCache = new Map<string, { texture: Texture, bake: () => HTMLCanvasElement, frame: number }>();
+    let renderFrame = 0;
+    function collectTextures(node: any, out: Set<Texture>): void {
+      if (!node || node.destroyed) return;
+      if (node.texture) out.add(node.texture);
+      const ch = node.children;
+      if (ch) for (let i = 0; i < ch.length; i++) collectTextures(ch[i], out);
+    }
+    function pruneTextCache(target: number): void {
+      if (textCache.size <= target) return;
+      const inUse = new Set<Texture>();
+      collectTextures(app.stage, inUse);
+      for (const [k, e] of Array.from(textCache.entries())) {
+        if (textCache.size <= target) break;
+        if (e.frame === renderFrame || inUse.has(e.texture)) {
+          textCache.delete(k);
+          textCache.set(k, e);
+          continue;
+        }
+        if (!e.texture.destroyed) e.texture.destroy(true);
+        textCache.delete(k);
+      }
+    }
     const top = new pixi.Container();
     app.stage.addChild(top);
     let original: HTMLCanvasElement | null = null;
@@ -160,6 +182,7 @@ import { registerDev } from '../exo/dev.ts';
       const key = `${s}\x00${font}\x00${fill}\x00${skCol}\x00${skW}`;
       let entry = textCache.get(key);
       if (entry && !entry.texture.destroyed) {
+        entry.frame = renderFrame;
         textCache.delete(key);
         textCache.set(key, entry);
       } else {
@@ -205,15 +228,8 @@ import { registerDev } from '../exo/dev.ts';
           }
           return cv;
         };
-        if (textCache.size >= 256) {
-          const oldestKey = textCache.keys().next().value;
-          if (oldestKey !== undefined) {
-            const oldest = textCache.get(oldestKey);
-            if (oldest && !oldest.texture.destroyed) oldest.texture.destroy(true);
-            textCache.delete(oldestKey);
-          }
-        }
-        entry = { texture: new pixi.Texture({ source: new pixi.CanvasSource({ resource: bake(), scaleMode: 'nearest' }) }), bake };
+        if (textCache.size >= 512) pruneTextCache(384);
+        entry = { texture: new pixi.Texture({ source: new pixi.CanvasSource({ resource: bake(), scaleMode: 'nearest' }) }), bake, frame: renderFrame };
         textCache.set(key, entry);
       }
       const sp = new pixi.Sprite(entry.texture) as any;
@@ -273,6 +289,7 @@ import { registerDev } from '../exo/dev.ts';
       boxes.slice(0, 4).forEach(([x, y, w, h], i) => grade.resources.fu.uniforms.uSharp.set([x * T.a + T.e, y * T.d + T.f, (x + w) * T.a + T.e, (y + h) * T.d + T.f], i * 4));
       grade.resources.fu.update();
       grade.enabled = !OWN.has(name);
+      renderFrame++;
       if (!lost()) app.render();
     }
     function repaint(): void {
@@ -284,6 +301,7 @@ import { registerDev } from '../exo/dev.ts';
       for (const [key, child] of roots) if (matches(key)) { child.destroy({ children: true, context: true }); roots.delete(key); }
       for (const [key, entry] of textures) if (matches(key)) { entry.texture.destroy(true); textures.delete(key); }
       if (matches('polt')) polt.release();
+      pruneTextCache(256);
     }
     /* Pixi's GlContextSystem preventDefaults the loss; simulation and input keep running, present() just skips the render. */
     app.canvas.addEventListener('webglcontextlost', () => { contextLost = true; });
@@ -301,17 +319,6 @@ import { registerDev } from '../exo/dev.ts';
     /* Text baked before the webfont arrived keeps fallback glyphs/metrics
        forever: the cache key carries no loaded-state. Re-bake once fonts
        are in, same recovery as the context-restore path above. */
-    if (document.fonts && document.fonts.ready) {
-      document.fonts.ready.then(() => {
-        for (const entry of textCache.values()) {
-          if (entry.texture.destroyed) continue;
-          try { entry.texture.source.resource = entry.bake(); entry.texture.source.update(); } catch (_) { /* keep old pixels */ }
-        }
-      }, () => {});
-    }
-    /* Text baked before the webfont arrived keeps fallback glyphs and
-       fallback metrics (the cache key has no loaded-state); re-bake once
-       fonts land, the same pass the context-restore handler runs. */
     if (document.fonts && document.fonts.ready) {
       document.fonts.ready.then(() => {
         for (const entry of textCache.values()) {

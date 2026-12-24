@@ -57,7 +57,7 @@ void main(){
 const RIM = `uniform sampler2D uTex;
 uniform vec2 uSize, uOff; uniform vec4 uBolt[3], uLamp[3];
 float open(vec2 p){ return 1.0 - step(0.5, texture(uTex, p / uSize).a); }
-float rim(vec2 art, vec2 to){ vec2 d = normalize(to);
+float rim(vec2 art, vec2 to){ float len = length(to); if (len < 1e-4) return 0.05; vec2 d = to / len;
   return open(art + floor(d * 1.45 + 0.5)) > 0.5 ? 1.0 : open(art + floor(d * 2.9 + 0.5)) > 0.5 ? 0.4 : 0.05; }
 void main(){
   vec2 art = floor(vUV * uSize) + 0.5, at = art + uOff;
@@ -67,7 +67,7 @@ void main(){
   for (int i = 0; i < 3; i++) { vec4 b = uBolt[i]; if (b.z <= 0.0) continue;
     float k = clamp(1.3 - length((b.xy - at) * vec2(0.7, 1.0)) / (b.w * 1.9), 0.0, 1.0);
     if (k > 0.0) lit = max(lit, b.z * k * rim(art, b.xy - at)); }
-  for (int i = 0; i < 3; i++) { vec4 l = uLamp[i]; float k = 1.0 - length((l.xy - at) * vec2(1.0, 0.75)) / l.z;
+  for (int i = 0; i < 3; i++) { vec4 l = uLamp[i]; if (l.w <= 0.0 || l.z <= 0.5) continue; float k = 1.0 - length((l.xy - at) * vec2(1.0, 0.75)) / l.z;
     if (k > 0.0) warm = max(warm, l.w * k * (rim(art, l.xy - at) * 0.8 + 0.2)); }
   vec3 col = c.rgb + vec3(0.46, 0.43, 0.70) * floor(lit * 5.0 + b4) / 5.0 + vec3(0.42, 0.27, 0.10) * floor(warm * 4.0 + b4) / 4.0;
   frag = vec4(col, 1.0);
