@@ -39,13 +39,13 @@
      The two lists line up, so a star keeps its place in them when the light changes. */
   var NIGHT: any = {
     page: '#08080B', star: ['#EDE7DE', '#EDE7DE', '#EDE7DE', '#EDE7DE', '#EDE7DE', '#C9C3D6', '#C9C3D6', '#C9C3D6', '#B892FF', '#B892FF', '#FFF2CF', '#8C2F4A'],
-    moon: ['#EDE7DE', '#C9C3D6', '#8A8598'],
+    moon: ['#EDE7DE', '#C9C3D6', '#8A8598', '#4B4759'],
     ground: ['#08080b', '#0c0c10', '#131318', '#1f1f27', '#34333f', '#55535f'], stone: ['#0d0d12', '#1c1c23', '#302f39', '#4b4955', '#7a7783'],
     iron: ['#0a0a0e', '#45434f'], flower: '#c9c3d6', flame: ['#fff2cf', '#f8b04a', '#c25a2a'], lamp: ['#3a2a24', '#6e4632'], cat: ['#0e0d13', '#24222c', '#57546a', '#c9c3d6'], fly: '#ffe9a8', secret: '#FFF2CF'
   };
   var DAY: any = {
     page: '#EFEBE4', star: ['#3A3550', '#3A3550', '#3A3550', '#3A3550', '#3A3550', '#4A4560', '#4A4560', '#4A4560', '#5E33BE', '#5E33BE', '#6B5A3A', '#8C2F4A'],
-    moon: ['#D8D1C6', '#C9C1B5', '#B7AEA2'],
+    moon: ['#D8D1C6', '#C9C1B5', '#B7AEA2', '#7A7168'],
     ground: ['#e3ded4', '#dcd6ca', '#d0c9bc', '#bdb5a6', '#a39b8b', '#8a8272'], stone: ['#a9a3b0', '#bdb7c3', '#d0cbd5', '#e2dee5', '#f5f3f6'],
     iron: ['#6b6678', '#a9a3b4'], flower: '#ffffff', flame: ['#fff2cf', '#f8c46a', '#e09a4a'], lamp: ['#d8cfae', '#e6d9a8'], cat: ['#2a2634', '#3d374c', '#3d374c', '#7d758e'], fly: '#ffffff', secret: '#9A7424'
   };
@@ -113,14 +113,28 @@
     return c;
   }
 
-  /* the moon: a flat disc, five holes, a shadow down one side. It hangs still, and the cat sleeps on it. */
+  /* the moon: a flat disc, five holes, a shadow down one side. It hangs still, and the cat sleeps on it.
+     The sword goes in from the left (sans.js): IN points from its rim to its middle there. CRACKS are lines in
+     art px, [how far in, how far across], more of them each time it is hurt; the gash is where the blade was. */
   var MR = 20, HOLES = [[-7.5, -6, 4], [6, -9, 2.5], [3, 4.5, 4.7], [-9, 7.5, 2.6], [11, 1.5, 2.2]];
+  var IN = [0.9, 0.436], cracked = 0, tugX = 0, tugY = 0, chips = [];
+  var CRACKS = [[[0, 0, 5, 3], [5, 3, 9, 2], [0, 0, 4, -4], [4, -4, 5, -8]], [[9, 2, 14, 5], [5, -8, 10, -11], [4, -4, 9, -5]], [[5, 3, 7, 9], [7, 9, 12, 12], [14, 5, 18, 3], [9, -5, 13, -3]]];
   function MX() { return Math.round(W * 0.87); }
   function MY() { return Math.round(H * 0.35); }
-  function bakeMoon(C) {
+  function onCrack(a, b, n) {
+    var i, j, q, dx, dy, t;
+    if (n && a < 6 && Math.abs(b) < 2.4 - a * 0.35) return true;
+    for (i = 0; i < n; i++) for (j = 0; j < CRACKS[i].length; j++) {
+      q = CRACKS[i][j]; dx = q[2] - q[0]; dy = q[3] - q[1]; t = clamp(((a - q[0]) * dx + (b - q[1]) * dy) / (dx * dx + dy * dy), 0, 1);
+      if (Math.hypot(a - q[0] - dx * t, b - q[1] - dy * t) < 0.62) return true;
+    }
+    return false;
+  }
+  function bakeMoon(C, n) {
     return bake(MR * 2, MR * 2, function (x, y) {
       var u = x + 0.5 - MR, v = y + 0.5 - MR, i;
       if (Math.hypot(u, v) >= MR) return '';
+      if (n && onCrack(u * IN[0] + v * IN[1] + MR, v * IN[0] - u * IN[1], n)) return C.moon[3];
       if (Math.hypot(u + 6, v + 4.5) >= MR + 2.5) return C.moon[2];
       for (i = 0; i < HOLES.length; i++) if (Math.hypot(u - HOLES[i][0], v - HOLES[i][1]) < HOLES[i][2]) return C.moon[1];
       return C.moon[0];
@@ -129,7 +143,8 @@
 
   function theme() {
     var key = lit ? 'day' : 'night', C: any = lit ? DAY : NIGHT;
-    if (!art[key]) art[key] = { C: C, moon: bakeMoon(C), ledge: bakeLedge(C), unlit: bakeLedge(Object.assign({}, C, { lamp: [C.ground[4], C.ground[4]] })) };
+    if (!art[key]) art[key] = { C: C, moon: [], ledge: bakeLedge(C), unlit: bakeLedge(Object.assign({}, C, { lamp: [C.ground[4], C.ground[4]] })) };
+    if (!art[key].moon[cracked]) art[key].moon[cracked] = bakeMoon(C, cracked);
     return art[key];
   }
   /* ── stars ──────────────────────────────────────────────────────── */
@@ -169,7 +184,15 @@
     layoutSecret: layoutSecret,
     setLit: function (on) { lit = !!on; moved = true; paint(performance.now()); },
     /* for cat.js */
-    bake: bake, skin: function () { return lit ? DAY : NIGHT; }, scale: function () { return S; }, moon: function () { return { x: MX() * S, y: MY() * S }; },
+    bake: bake, skin: function () { return lit ? DAY : NIGHT; }, scale: function () { return S; }, moon: function () { return { x: MX() * S + tugX, y: MY() * S + tugY, r: MR * S }; },
+    /* for sans.js: the sword in the moon. jolts counts the knocks, so the cat can wake up. */
+    into: IN, jolts: 0,
+    tug: function (x, y) { x = Math.round(x / S) * S; y = Math.round(y / S) * S; if (x !== tugX || y !== tugY) { tugX = x; tugY = y; moved = true; } },
+    crack: function (n) { if (n > cracked) { cracked = Math.min(3, n); moved = true; } NEU.stars.jolts++; },
+    chip: function (x, y, n, power) {   /* n bits of moon thrown out of the hole at x, y */
+      var i, a;
+      for (i = 0; i < n && !reduce; i++) { a = (Math.random() - 0.5) * 2.2; chips.push({ x: x, y: y, vx: (-IN[0] + IN[1] * a) * power * (0.4 + Math.random()), vy: (-IN[1] - IN[0] * a) * power * (0.4 + Math.random()) - 60, s: S * (Math.random() < 0.3 ? 2 : 1), t: performance.now(), c: i % 3 }); }
+    },
     foot: function () { var g = groundTop(GX + 18) + footY(); return { x: (GX + 18) * S, stone: (g - 15) * S, ground: g * S, up: lift > 0.98 }; },
     gift: gift,
     onSecret: null    // sans.js sets this: the reward for clicking the hidden star
@@ -221,7 +244,12 @@
       if (near) { ctx.globalAlpha = 0.45 * b; F(ctx, x - STAR, y, STAR * 3, STAR, C.star[s.ci]); F(ctx, x, y - STAR, STAR, STAR * 3, C.star[s.ci]); }
       ctx.globalAlpha = b; F(ctx, x, y, STAR, STAR, C.star[s.ci]);
     }
-    ctx.globalAlpha = 1; ctx.drawImage(A.moon, (MX() - MR) * S, (MY() - MR) * S, MR * 2 * S, MR * 2 * S);
+    ctx.globalAlpha = 1; ctx.drawImage(A.moon[cracked], (MX() - MR) * S + tugX, (MY() - MR) * S + tugY, MR * 2 * S, MR * 2 * S);
+    for (i = chips.length - 1; i >= 0; i--) {
+      s = chips[i]; q = (performance.now() - s.t) / 1000;
+      if (q > 0.9) { chips.splice(i, 1); continue; }
+      F(ctx, Math.round((s.x + s.vx * q) / S) * S, Math.round((s.y + s.vy * q + 520 * q * q) / S) * S, s.s, s.s, C.moon[s.c]);
+    }
     for (i = flights.length - 1; i >= 0; i--) {   /* up, slowing, with a two-step tail; then it is a star like the others */
       s = flights[i]; b = reduce ? 1 : (now - s[3]) / 1100; x = s[2].x; y = s[2].y;
       if (b >= 1) { s[2].base = 1; flights.splice(i, 1); continue; }
@@ -281,7 +309,7 @@
     if (!visible || document.body.classList.contains('is-playing') || (NEU.kernel && NEU.kernel.current())) return;
     var up = document.body.classList.contains('is-foot') ? 1 : 0;
     if (lift !== up) { lift = reduce ? up : clamp(lift + (up ? dt / 1300 : -dt / 420), 0, 1); moved = true; }
-    if (!moved && !flights.length && (reduce || now - last < FRAME_MS)) return;
+    if (!moved && !flights.length && !chips.length && (reduce || now - last < FRAME_MS)) return;
     last = now;
     paint(now);
   }

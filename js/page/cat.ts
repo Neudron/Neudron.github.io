@@ -452,7 +452,7 @@
   btn.addEventListener('click', function () { var now = performance.now(); stroke(now, cx); if (!over && !reduce) { sweep = now; handX = -9; } });   /* from the keyboard: the hand passes over by itself */
 
   /* ── loop ───────────────────────────────────────────────────────── */
-  var asleep = false, seen = 0, drew = 0;
+  var asleep = false, seen = 0, drew = 0, jolts = 0;
   function size() {
     vw = innerWidth; vh = innerHeight; S = sky.scale();
     catEl.width = GW; catEl.height = GH; catEl.style.width = GW * S + 'px'; catEl.style.height = GH * S + 'px';
@@ -465,6 +465,7 @@
     if (document.hidden || document.body.classList.contains('is-playing') || (NEU.kernel && NEU.kernel.current())) { seen = now; return; }
     var dt = Math.min(50, now - seen), slept = asleep, busy, out;
     seen = now; step(now, dt);
+    if (jolts !== sky.jolts) { jolts = sky.jolts; if (at.on === 'moon' && !air) { if (!slept && !reduce) shook = now; wake = stir = sat = now; asleep = false; } }   /* somebody hit the moon */
     if (slept && at.on === 'moon' && scrollY > 24 && !reduce) { wake = stir = sat = now; asleep = false; }   /* the page moved: a stretch, then it watches */
     busy = air || wind || vx || at.on === 'hang' || crouch > 0 || skid > 0 || over || dust.length || now - petAt < 1200 || now - swat < 1300 || now - sweep < 470 || now - shook < 470 || now - sat < 700 || now - wake < 800;
     put(!air && (at.on === 'top' || at.on === 'hang'), cx + BOX[0] * S, cy + BOX[1] * S);

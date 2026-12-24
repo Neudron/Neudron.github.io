@@ -991,7 +991,7 @@ html.rm .crack-hint { animation: none; }
 /* hide-UI (P0-42): ambient chrome below .tbox (z96) goes; modals (.menu/.sett) stay so Esc can always restore. */
 html.ui-hidden .ctl, html.ui-hidden .quest__t, html.ui-hidden .quest,
 html.ui-hidden .sett__btn, html.ui-hidden .tphud, html.ui-hidden .sans,
-html.ui-hidden .cat, html.ui-hidden .swcue, html.ui-hidden .skip { display: none !important; }
+html.ui-hidden .cat, html.ui-hidden .skip { display: none !important; }
 #uiRestore {
   position: fixed; right: 16px; bottom: 16px; z-index: 95;
   padding: 8px 12px; color: var(--dr-rim, #EDE7DE); background: #000;

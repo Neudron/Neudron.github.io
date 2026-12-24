@@ -17,7 +17,7 @@
                   swing: function (a, b) { setTimeout(a || function () {}, 200);
                                            setTimeout(b || function () {}, 400); },
                   breakApart: function (cb) { setTimeout(cb, 400); },
-                  setBoost: function () {}, materialise: function () {},
+                  setBoost: function () {}, materialise: function () {}, bury: function () {},
                   setHilt: function () {}, show: function () {}, hide: function () {} };
     return;
   }
@@ -45,16 +45,17 @@
     spawn:  { rot: -22, bob: 0 },
     stuck:  { rot:  14, bob: 5 },
     held:   { rot: -24, bob: 1 },
-    fly:    { rot:  14, bob: 0 }
+    fly:    { rot:  14, bob: 0 },
+    moon:   { rot: 116, bob: 0 }              // from the left, point first (stars.ts: into)
   };
-  var FLY_MS = 620;
+  var FLY_MS = 560;                           // sans.ts flies it for as long
 
   var pose = POSE.hidden, rot = 0, turn = 0, bob = 0, boost = 1;
   var t0 = performance.now(), last = t0;
   var flyT = 0, flyA = 0, flyB = 0;           // the throw: start time, angle from, angle to
   var sx = 0, lx = null, vx = 0;              // screen x and its smoothed speed, for the lean
   var sw = 0, swA = 0, onImpact = null, onDone = null, struck = false, whooshed = false;
-  var spawnT = 0;
+  var spawnT = 0, twist = 0;
 
   function lerp(a, b, k) { return a + (b - a) * k; }
   function out3(k) { return 1 - Math.pow(1 - k, 3); }
@@ -105,7 +106,7 @@
       var k = Math.min(1, (now - flyT) / FLY_MS), e = 0.5 - Math.cos(k * Math.PI) / 2, was = rot;
       rot = lerp(flyA, flyB, e);
       turn = dt ? (rot - was) / dt : 0;
-      if (k >= 1) { flyT = 0; turn = 0; }
+      if (k >= 1) { flyT = 0; turn = 0; rot = pose.rot; }
       return;
     }
     var goal = pose.rot + (pose === POSE.held && !reduced ? Math.max(-30, Math.min(30, -vx * 0.022)) : 0);
@@ -135,7 +136,7 @@
 
     var ss = spawnScale(now);
     if (spawnT) put(art, 'opacity', '__op', Math.min(1, (now - spawnT) / 120).toFixed(2));
-    put(art, 'transform', '__tf', 'translateY(' + y.toFixed(2) + 'px) rotate(' + rot.toFixed(2) +
+    put(art, 'transform', '__tf', 'translateY(' + y.toFixed(2) + 'px) rotate(' + (rot + twist).toFixed(2) +
         'deg) scale(' + (s * ss * boost).toFixed(3) + ')');
 
     hist.unshift({ r: rot, y: y }); hist.length = Math.min(hist.length, HIST);
@@ -153,14 +154,21 @@
       sx = x;
       el.style.transform = 'translate3d(' + Math.round(x) + 'px,' + Math.round(y) + 'px,0) translate(-50%,-50%)';
     },
+    /* the point is `deep` px inside something, so that much is not drawn;
+       deg: how far a hand is bending it in there */
+    bury: function (deep, deg) {
+      twist = deg || 0;
+      put(art, 'clipPath', '__cp', deep > 0 ? 'inset(' + (100 * deep / (el.offsetHeight || 104)).toFixed(1) + '% -50% -50% -50%)' : '');
+    },
     /* extra scale, for showing it large before the throw */
     setBoost: function (s) { boost = s; },
-    setPose: function (name) {
+    setPose: function (name, to) {            // to: the pose a throw ends in; for a sword in the moon, how hard it rings
       pose = POSE[name] || POSE.hidden;
       rot = ((rot + 180) % 360 + 360) % 360 - 180;       // same picture, shortest way to the next pose
-      flyT = 0;
+      flyT = 0; if (name === 'moon' && to) turn = to;
       if (name === 'fly' && !reduced) {
         flyT = performance.now(); flyA = rot;
+        pose = POSE[to] || POSE.stuck;
         flyB = pose.rot + (pose.rot - rot < 180 ? 360 : 0);
       }
     },

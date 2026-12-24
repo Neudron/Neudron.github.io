@@ -1,24 +1,17 @@
 /* sans.js — the corner encounter.
    ───────────────────────────────────────────────────────────────────
-   He fades in only once you reach the last section, so the trip back
-   up for the sword is a real trip: while you are at the top he is
-   genuinely gone, not sitting in the corner watching.
-
-   The state machine, in order:
+   He stands at the foot of the page. The state machine, in order:
 
      away   nothing on screen. the default.
      here   sans is in the corner and clickable.
-     stuck  sword is planted at the top of the DOCUMENT. you have to
-            scroll up to it.
-     held   you have it. it tracks the cursor while you scroll back.
-     swing  released over sans. totem pops on him, he says his piece,
-            and the sword goes home.
-
-   Releasing anywhere that is not sans also sends it home. That was a
-   deliberate choice: it makes carrying the thing an actual task
-   instead of a formality. The FIRST trip up the page is the full one;
-   once you have missed, home moves to a ledge in the last screenful
-   you were looking at, so a miss costs a step, not a commute.
+     spawn  he shows you the sword and winds up.
+     fly    it is on its way into the moon, which hangs at the same place on
+            the screen wherever you are on the page.
+     stuck  it is in there (or lying where you put it down).
+     pull   you have hold of it and it does not want to come.
+     held   you have it, and it follows the cursor.
+     swing  let go over sans. totem pops on him, he says his piece, and the
+            sword goes back into the moon, a little looser each time.
 
    Coarse pointers get a different contract — see CARRY below. You
    cannot hold a finger down and scroll with the same finger, so on
@@ -213,7 +206,7 @@
      never gets "..." forever. */
   var GREET = [
     "heya. you're lookin' at me like i owe you money.",
-    "i don't. but if you feel strongly about it, there's a sword at the top of the page.",
+    "i don't. but if you feel strongly about it, there's a sword stuck in the moon.",
     "take your time. i'm not going anywhere."
   ];
   var LINES = [
@@ -1200,23 +1193,31 @@
   var hilt = false;                // the broken sword is back, for the TV only
   var px = 0, py = 0;              // where it is drawn, screen px
   var ox = 0, oy = 0, ovx = 0, ovy = 0;
-  var ft = 0, FLY_MS = 620;        // the throw home: start time and length (sword.ts turns it for as long)
+  var ft = 0, FLY_MS = 560, big = 0;   // the throw: start time, length (sword.ts turns it for as long), extra size at its start
   var strike = null;               // where a landed swing is made from
   var grabId = null, grabTap = false;
   var grip = null;                 // what it follows in your hand: the cursor or the keyboard aim. null = handX/handY
 
-  /* Where it was last left, in document px (x as a share of the width):
-     put down by hand, or the ledge after a miss, a screenful from where you
-     missed so the climb is not repeated in full. */
+  /* Where you put it down yourself, in document px (x as a share of the
+     width). Otherwise it is in the moon. */
   var leftAt = null;
-  function setLedge() {
-    leftAt = { x: 0.78, y: Math.min(scrollY + innerHeight * 1.4, docH() - innerHeight * 0.5) };
-  }
+  function moon() { return !hilt && !leftAt && NEU.stars && NEU.stars.moon ? NEU.stars.moon() : null; }
+
+  /* ── in the moon ─────────────────────────────────────────────────
+     out is how far it is from fully in, px along its own length; slip is
+     how much of that it has given for good. */
+  var out = 0, slip = 0, pulls = 0, grabs = 0, tug = null;
+  var GRIP = 0.28;                                       // the grip is this share of its height below the centre
+  function tall() { return sword.offsetHeight || 104; }
+  function deep() { return tall() * 0.42; }              // of the blade, when it is all the way in
   function homeScreen() {
     /* A hilt lies under the television while that is on screen. */
     if (hilt) { var tv = tvScreenPos(); if (tv) return { x: tv.x, y: tv.y + tv.r + 24 }; }
     if (leftAt) return { x: innerWidth * leftAt.x, y: leftAt.y - scrollY };
-    return { x: innerWidth * 0.78, y: innerHeight * 0.30 - scrollY };
+    var m = moon();
+    if (!m) return { x: innerWidth * 0.78, y: innerHeight * 0.30 };
+    var IN = NEU.stars.into, d = m.r - deep() + tall() * (0.5 + GRIP) + out;
+    return { x: m.x - IN[0] * d, y: m.y - IN[1] * d - tall() * GRIP };
   }
   function spot() {
     if (state === 'held') return grip || { x: handX(), y: handY() };
@@ -1229,17 +1230,72 @@
   }
   function pose(name) { NEU.sword && NEU.sword.setPose(name); }
 
+  /* The hand on it. Only a yank counts: tug.t is the outward travel of the
+     last moments, leaking away, so dragging slowly just makes it strain. When
+     it passes what the moon can hold, the blade gives one notch and you have to
+     yank again. It takes three the first time, then two, then one. */
+  function notches() { return Math.max(1, 3 - pulls); }
+  function pullStep(now, dt) {
+    var IN = NEU.stars.into, ax = tug.mx - tug.x, ay = tug.my - tug.y;
+    var f = Math.max(0, -ax * IN[0] - ay * IN[1]), need = tall() * Math.max(0.5, 1 - 0.06 * grabs);
+    if (now > tug.wait) tug.t = (tug.t + Math.max(0, f - tug.f)) * Math.exp(-2.2 * dt);
+    tug.f = f;
+    var strain = Math.min(1, tug.t / need), still = calm();
+    out = slip + 9 * (1 - Math.exp(-f / 70));
+    NEU.sword.bury(deep() - out, Math.max(-9, Math.min(9, (ax * IN[1] - ay * IN[0]) / 14)) + (still ? 0 : (Math.random() - 0.5) * 7 * strain));
+    if (!still) { swX = -IN[0] * Math.min(9, f / 24); swY = -IN[1] * Math.min(9, f / 24); }
+    if (tug.t < need) return;
+    slip += deep() / notches() + 0.01; tug.t = 0; tug.wait = now + 130;
+    if (slip >= deep()) { popOut({ x: tug.mx, y: tug.my }); return; }
+    knock(7, 260, 160);
+    NEU.stars.crack(1 + pulls + Math.round(slip / deep() * 2));
+  }
+  /* The moon takes a hit: chips, a wobble, a thud. */
+  var swX = 0, swY = 0, wx = 0, wy = 0, wvx = 0, wvy = 0;   // where the moon is pulled to, where it is, how fast it goes
+  function knock(n, power, kick) {
+    var m = NEU.stars.moon(), IN = NEU.stars.into;
+    NEU.stars.chip(m.x - IN[0] * m.r, m.y - IN[1] * m.r, n, power);
+    if (!calm()) { wvx += IN[0] * kick; wvy += IN[1] * kick; }
+    if (NEU.sfx && NEU.sfx.hit) NEU.sfx.hit();
+    if (NEU.juice) NEU.juice.hit('tick');
+  }
+  function sway(dt) {
+    if (!(NEU.stars && NEU.stars.tug) || !(swX || swY || wx || wy || wvx || wvy)) return;
+    wvx += ((swX - wx) * 420 - wvx * 11) * dt; wvy += ((swY - wy) * 420 - wvy * 11) * dt; wx += wvx * dt; wy += wvy * dt;
+    if (!swX && !swY && Math.abs(wx) + Math.abs(wy) < 0.4 && Math.abs(wvx) + Math.abs(wvy) < 6) wx = wy = wvx = wvy = 0;
+    NEU.stars.tug(wx, wy);
+  }
+  function grab(e) {
+    state = 'pull';
+    tug = { x: e.clientX, y: e.clientY, mx: e.clientX, my: e.clientY, f: 0, t: 0, wait: 0 };
+  }
+  var hinted = false;
+  function letGo() {
+    grabId = null; state = 'stuck'; swX = swY = 0; grabs++;
+    if (tug.f < 20 && !calm()) { wvx += 60; NEU.sword.setPose('moon', 220); }      // a click only makes it ring
+    if (!hinted) { hinted = true; say(["it's in there good. grab it and yank. like you mean it."]); }
+  }
+  function popOut(at) {
+    knock(16, 420, 420);
+    NEU.stars.crack(2 + pulls);
+    pulls++; grabs = 0; slip = 0; swX = swY = 0;
+    NEU.sword.bury(0);
+    pickUp(at);
+    ovx = -NEU.stars.into[0] * 900; ovy = -NEU.stars.into[1] * 900;    // it comes out faster than you meant
+    grabTap = true; carrySword();
+    if (NEU.sfx && NEU.sfx.whoosh) NEU.sfx.whoosh();
+    if (NEU.juice) NEU.juice.hit('medium', { shake: 0.12 });
+    out = 0;
+  }
+
   /* ── the launch ─────────────────────────────────────────────────
-     He is at the foot of a long page and the sword belongs at the top, so
-     the throw plays on screen (shown, wound up, gone off the top) and it is
-     placed up there once it is out of sight. */
-  var SP_HOLD = 600, SP_DIP = 800, SP_GO = 1100;
-  var spawnT0 = 0, launched = false;
+     Shown big, wound up, then thrown into the moon. */
+  var SP_HOLD = 600, SP_DIP = 800;
+  var spawnT0 = 0;
   var slast = performance.now();
-  var cue = document.getElementById('swordCue'), cueDone = false;
   /* A click or Z ends the presentation early: the throw jumps to its
-     exit. Never more than SP_GO of waiting, and it never blocks input. */
-  function skipThrow() { if (state === 'spawn') spawnT0 = performance.now() - SP_GO; }
+     exit. Never more than SP_DIP of waiting, and it never blocks input. */
+  function skipThrow() { if (state === 'spawn') spawnT0 = performance.now() - SP_DIP; }
   addEventListener('pointerdown', skipThrow);
   addEventListener('keydown', function (e) {
     if (e.key === 'z' || e.key === 'Z' || e.key === 'Enter') skipThrow();
@@ -1257,6 +1313,7 @@
        falling whether or not sans is on screen. */
     if (kstate !== 'off' && kel) keyStep(now);
     keyFx(now);
+    sway(dt);
 
     if ((state === 'away' || state === 'broken') && !hilt && NEU.tvBreakable()) raiseHilt();
 
@@ -1273,27 +1330,28 @@
         var kd = 1 - Math.pow(1 - (ms - SP_HOLD) / (SP_DIP - SP_HOLD), 3);
         px = cx; py = cy + 30 * kd;
         NEU.sword && NEU.sword.setBoost(1.55 - 0.15 * kd);
-      } else {                                  // and away, accelerating
-        if (!launched) {
-          launched = true;
-          pose('fly');
-          if (NEU.sfx && NEU.sfx.whoosh) NEU.sfx.whoosh();
-        }
-        var kg = Math.min(1, (ms - SP_DIP) / (SP_GO - SP_DIP));
-        px = cx;
-        py = cy + 30 - (cy + 30 + 220) * (kg * kg);
-        NEU.sword && NEU.sword.setBoost(1.40 - 0.40 * kg);
-        if (ms >= SP_GO) {
-          NEU.sword && NEU.sword.setBoost(1);
-          state = 'stuck'; pose('stuck'); follow();
-        }
+      } else {                                  // and away
+        big = 0.4; flyHome();
+        if (NEU.sfx && NEU.sfx.whoosh) NEU.sfx.whoosh();
       }
     } else {
+      if (state === 'pull') pullStep(now, dt);
+      else if (state === 'stuck' && moon()) { out += (slip - out) * (1 - Math.exp(-dt * 22)); NEU.sword.bury(deep() - out); }
       var t = spot();
       if (state === 'fly') {
         var k = Math.min(1, (now - ft) / FLY_MS), left = 0.5 + Math.cos(k * Math.PI) / 2;
         px = t.x + ox * left; py = t.y + oy * left;
-        if (k >= 1) { ox = oy = 0; state = 'stuck'; pose('stuck'); }
+        if (big) { NEU.sword && NEU.sword.setBoost(1 + big * left); if (k >= 1) big = 0; }
+        if (k >= 1) {
+          ox = oy = 0;
+          if (!moon()) { state = 'stuck'; pose('stuck'); }
+          else {                                // it stops short, point first, and goes in
+            var q = Math.max(0, Math.min(1, (now - ft - FLY_MS - 80) / 90));
+            out = tall() * 1.5 * (1 - q * q);
+            NEU.sword.bury(deep() - out);
+            if (q >= 1) { state = 'stuck'; pose('moon'); knock(10, 300, 330); NEU.stars.crack(1 + pulls); }
+          }
+        }
       } else {
         /* critically damped, solved exactly: no overshoot at any frame rate */
         var W = 18, f = Math.exp(-W * dt), cx1 = ovx + W * ox, cy1 = ovy + W * oy;
@@ -1304,13 +1362,6 @@
       }
     }
 
-    /* Once: a pointer to where it went, after the first throw. */
-    if (cue && !cueDone && state === 'stuck' && py < -24) {
-      cueDone = true;
-      cue.classList.add('is-on');
-      setTimeout(function () { cue.classList.remove('is-on'); }, 4200);
-    }
-
     NEU.sword && NEU.sword.setScreenPos(px, py);
   }
   requestAnimationFrame(loop);
@@ -1319,8 +1370,7 @@
   function uncarrySword() { if (sword) sword.classList.remove('is-carried'); }
 
   /* ── the carry, out loud ────────────────────────────────────────
-     The trip back is the act, and it used to be silent: nothing at all
-     between the pickup and the swing. Three beats, one every five
+     Three beats, one every five
      seconds, so the walk has a pulse and he is still in the room while
      you carry his sword around it. They are scene timers (later), so
      cancelLater() ends them with the room, and flyHome ends them with
@@ -1330,7 +1380,7 @@
      is the only one of the three that is not him talking. Rule for the
      whole file, not just here: one line per beat. */
   var BEATS = [
-    "you know it's not the sword, right? it's the walk.",
+    "you pulled that out of the moon. for me. i'm touched.",
     "",                                       // the jolt, see jolt()
     "still going. i'd offer to help, but i'm comfortable."
   ];
@@ -1364,9 +1414,12 @@
   function flyHome() {
     beatsStop();
     uncarrySword();
+    leftAt = null; slip = 0;
+    var m = moon();
+    out = m ? tall() * 1.5 : 0;
     state = 'fly'; ft = performance.now();
     follow();
-    pose('fly');
+    NEU.sword && NEU.sword.setPose('fly', m ? 'moon' : 'stuck');
   }
 
   /* Let go where he can't be hit: it stays where you put it. */
@@ -1466,13 +1519,12 @@
     if (state === 'here') {
       say(GREET, 'sans', ['talk', 'arrow', 'talk']);
       px = innerWidth / 2; py = innerHeight * 0.44;
-      launched = false;
       NEU.sword && NEU.sword.show();
       NEU.sword && NEU.sword.materialise();
       pose('spawn');
       state = 'spawn'; spawnT0 = performance.now();
     } else if (!hilt && (state === 'stuck' || state === 'fly')) {
-      say(["it's up at the top. i'm not going to get it for you."]);
+      say([leftAt ? "it's where you left it. i'm not going to get it for you." : "it's in the moon. i'm not going to pull it out for you."]);
     }
   });
 
@@ -1498,13 +1550,15 @@
     e.preventDefault();                       // a click must not focus it, or Z for the next line would also drop it
     if (state !== 'stuck') return;
     grabId = e.pointerId; grabTap = tapCarry(e);
-    if (!grabTap && sword.setPointerCapture) sword.setPointerCapture(e.pointerId);
+    if ((!grabTap || moon()) && sword.setPointerCapture) sword.setPointerCapture(e.pointerId);
+    if (moon()) { grab(e); return; }
     pickUp({ x: e.clientX, y: e.clientY });
   });
 
   /* A finger that is no longer on the sword is scrolling the page; a mouse
      always leads it. */
   addEventListener('pointermove', function (e) {
+    if (state === 'pull' && e.pointerId === grabId) { tug.mx = e.clientX; tug.my = e.clientY; return; }
     if (state !== 'held' || (grabId === null && tapCarry(e))) return;
     if (e.movementX === 0 && e.movementY === 0) return;      // the page moved, not the mouse
     grip = { x: e.clientX, y: e.clientY };
@@ -2079,7 +2133,7 @@
     if (NEU.quest) NEU.quest.mark('break');
 
     /* it falls from where the hilt was left hanging */
-    kx = px - 6; ky = py + sword.offsetHeight * GRIP + 11 + scrollY;
+    kx = px - 6; ky = py + tall() * GRIP + 11 + scrollY;
     kvx = -130; kvy = -190; krot = 0;
     kstate = 'fall'; klast = performance.now();
     if (kel) kel.hidden = false;
@@ -2121,7 +2175,6 @@
                  { duration: 420, easing: 'steps(3, end)' });
   }
 
-  var GRIP = 0.28;                 // the grip is this share of its height below the centre
   function attempt(x, y) {
     if (state !== 'held') return;
     beatsStop();
@@ -2133,12 +2186,12 @@
       return;
     }
     if (!sans.classList.contains('is-in')) { putDown(); return; }
-    if (!overSans(x, y)) { setLedge(); say(["swing and a miss. classic."], 'sans', ['sword']); missBeat(); flyHome(); return; }
+    if (!overSans(x, y)) { say(["swing and a miss. classic."], 'sans', ['sword']); missBeat(); flyHome(); return; }
 
     /* The blow is made from his left: the grip beside him, so the blade
        comes down across him wherever you clicked from. */
     var r = sans.getBoundingClientRect();
-    strike = { x: r.left - 12, y: r.top + r.height * 0.3 - sword.offsetHeight * GRIP };
+    strike = { x: r.left - 12, y: r.top + r.height * 0.3 - tall() * GRIP };
     state = 'swing';
     follow();
     var willBreak = swings >= HITS - 1;        // the third landed swing breaks it
@@ -2338,6 +2391,7 @@
 
   addEventListener('pointerup', function (e: any) {
     var moved = wasScroll(e);
+    if (state === 'pull' && e.pointerId === grabId) letGo();
     if (state !== 'held') return;
     if (e.pointerId === grabId && (grabTap || !moved)) { carryOn(e); return; }
     /* Carrying: only a tap swings or drops. A press that travelled was a
@@ -2356,7 +2410,7 @@
   sword.addEventListener('keydown', function (e) {
     if (!carryKeyPressed(e)) return;
     e.preventDefault();
-    if (state === 'stuck') { grabId = null; grabTap = true; pickUp(null); carrySword(); }
+    if (state === 'stuck') { grabId = null; grabTap = true; if (moon()) popOut(null); else { pickUp(null); carrySword(); } }
     else if (state === 'held' && grabTap && grabId === null) { var at = spot(); attempt(at.x, at.y); }
   });
   /* Arrows or WASD walk the point it follows; Enter then swings there. */
@@ -2371,6 +2425,7 @@
     delete downAt[e.pointerId];
     /* The browser cancels a touch the moment it turns into a scroll: that is
        the page moving, not the player letting go. */
+    if (state === 'pull' && e.pointerId === grabId) letGo();
     if (state !== 'held' || grabId !== e.pointerId) return;
     if (grabTap) carryOn(e); else flyHome();
   });

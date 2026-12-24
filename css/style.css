@@ -717,8 +717,10 @@ html.is-lite .glass { display: none; }
   width: clamp(74px, 9vw, 104px); height: clamp(74px, 9vw, 104px);
   cursor: grab; touch-action: none;
   will-change: transform;
+  pointer-events: none;        /* only the sprite is grabbed, as it is turned */
 }
 .sword img {
+  pointer-events: auto;
   display: block; width: 100%; height: 100%;
   object-fit: contain;
   image-rendering: pixelated;
@@ -858,30 +860,6 @@ html.is-jolt { animation: neuJolt .26s steps(2, end); }
 
 
 
-/* ── "it went up there" ───────────────────────────────────────────
-   The old spawn threw the sword off the top edge and left you with no
-   idea where it had gone — a spatial-continuity failure, and a worse
-   problem than any of the easing. This marker appears only while the
-   sword is genuinely above the fold, and goes away the moment you can
-   see the thing itself. */
-.swcue {
-  position: fixed;
-  left: 50%; top: 12px;
-  transform: translate(-50%, -16px);
-  z-index: 44;
-  display: flex; align-items: center; gap: 8px;
-  padding: 6px 12px;
-  background: var(--ink);
-  border: 2px solid var(--edge);
-  color: var(--dim);
-  font: 400 16px/1 var(--font);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity .35s ease, transform .35s var(--bounce);
-}
-.swcue.is-on { opacity: 1; transform: translate(-50%, 0); }
-.swcue img { display: block; image-rendering: pixelated; }
-
 /* ── the key, once it exists ──────────────────────────────────────
    Same contract as the sword: position:fixed, moved only by transform,
    so the physics never touches layout. touch-action:none because a
@@ -907,7 +885,7 @@ html.is-jolt { animation: neuJolt .26s steps(2, end); }
 /* ── a thing in your hand ─────────────────────────────────────────
    Carrying is a state, so it has to look different from lying there. The
    sword gets a hard gold edge, one art pixel wide; the key glows. */
-.sword.is-carried img:not(.sword__ghost) {
+.sword.is-carried img:not(.sword__ghost), .sword:hover img:not(.sword__ghost), .sword:focus-visible img:not(.sword__ghost) {
   filter: drop-shadow(3px 0 0 #C9A227) drop-shadow(-3px 0 0 #C9A227) drop-shadow(0 3px 0 #C9A227) drop-shadow(0 -3px 0 #C9A227);
 }
 .keyobj.is-carried::after {
@@ -1941,7 +1919,7 @@ html.rm .sw.is-broken .sw__lever, html.rm .sw.is-broken .sw__plate, html.rm .cat
 html.rm .sans { transition: none; }
 html.rm .sans.is-hit { animation: none; }
 html.rm .sword__half--blade.is-go, html.rm .sword__half--key.is-go { animation: none; }
-html.rm .chip, html.rm .panel, html.rm .swcue, html.rm .dog, html.rm .quest { transition: none; }
+html.rm .chip, html.rm .panel, html.rm .dog, html.rm .quest { transition: none; }
 html.rm .tbox__more { animation: none; }
 html.rm .cat.is-pop { opacity: 0; transition: opacity .3s ease; }
 html.rm .cat img { transform: none; }

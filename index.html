@@ -50,7 +50,7 @@
      the other, and the page degrades to a readable document. -->
 <noscript><style>
   .boot, .ctl, .glass, .stars, .cue, .cat,
-  .sans, .sword, .tbox, .chip, .panel, .keyobj, .swcue,
+  .sans, .sword, .tbox, .chip, .panel, .keyobj,
   .bh, .dog, .dev, .chips, .dk, .quest, .quest__t,
   .sleep, .tv, .pethand, .deck, .swfly, .eng, .sheetbox, .quiz, .fnf, .craft, .polt, .crack, .shop { display: none !important; }
   body.is-booting { overflow: auto !important; }
@@ -93,13 +93,6 @@
        cache-buster so the animation restarts from frame one. -->
   <div class="pop" id="sansPop" aria-hidden="true"><img id="sansPopImg" alt="" width="52" height="52"></div>
   <canvas class="parts" id="sansParts" width="180" height="180" aria-hidden="true"></canvas>
-</div>
-
-<!-- Spatial continuity: once the sword is above the fold you have no
-     idea where it went. This points at it. -->
-<div class="swcue" id="swordCue" role="img" aria-label="the sword is up there">
-  <img src="img/sword.svg" alt="" width="11" height="28">
-  <span class="glyph__copy" aria-hidden="true">up there</span><span data-glyph-slot="arrow"></span>
 </div>
 
 <!-- the sword. position is js, attitude is js, the art is a 12x30 svg. -->
