@@ -111,7 +111,7 @@
 .menu__ver { font: 400 16px/1 var(--font); color: var(--dr-hint); }
 .menu__cols { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
 .menu__win.is-wide .menu__cols { grid-template-columns: minmax(0, 320px) minmax(0, 1fr); }
-.menu__side { border-left: 2px solid var(--dr-line); padding: 0 8px 0 24px; }
+.menu__side { position: relative; border-left: 2px solid var(--dr-line); padding: 0 8px 0 24px; }
 .menu__side:empty { display: none; }
 .menu__screen { display: flex; flex-direction: column; gap: 8px; margin: 0 0 8px; }
 .menu__h {
@@ -307,13 +307,13 @@ html:not(.rm) .menu__tier-lock.is-denied .menu__tier-lockpad { animation: botRow
 
 /* ── typed rows: each stat line arrives in turn (statList's --n / --d) ── */
 .menu__stats li { position: relative; }
-html:not(.rm) .menu__stats li { animation: drType calc(var(--n) * 14ms) steps(var(--n)) var(--d) both; }
+html:not(.rm) .menu__stats li { animation: drType calc(var(--n) * var(--ch)) steps(var(--n)) var(--d) both; }
 
 /* ── Final Breath's lie, and her cuts through it ─────────────────────
    While lying the panel wears Easy's calm blue and shows Easy's numbers
-   with cheerful tags. Each cut drops the lie away, stamps the real value
-   and leaves a red scar through the row; the last cut breaks the banner
-   open. Calm motion never lies: it shows the real panel at once. */
+   with cheerful tags. Three strikes stamp the real values in, "healing: on"
+   stands alone for a beat, then the last cut halves the panel: the pieces
+   (.menu__half, copies of the lying panel) fall off the real one. Calm motion never lies: it shows the real panel at once. */
 .menu__slash {
   position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3;
   pointer-events: none; image-rendering: pixelated;
@@ -334,9 +334,22 @@ html:not(.rm) .menu__stats li { animation: drType calc(var(--n) * 14ms) steps(va
 .menu__stats li.is-cut::after {
   content: ''; position: absolute; left: -12px; right: -12px; top: 50%; height: 2px; margin-top: -1px;
   background: rgba(255, 32, 32, .55); transform: rotate(-1.2deg); pointer-events: none;
+  animation: drScar .5s steps(4) .2s forwards;   /* gone soon: it would read as the truth struck out */
 }
+.menu__side.is-hoping > *, .menu__side.is-hoping li { opacity: .3; }
+.menu__side.is-hoping .menu__stats, .menu__side.is-hoping li.is-faking { opacity: 1; }
+.menu__side.is-hoping li.is-faking { transform: scale(1.5); transform-origin: 0 100%; }
+.menu__side.menu__half {
+  position: absolute; inset: 0 0 0 -2px; z-index: 2; background: #000; pointer-events: none;
+  clip-path: polygon(-20px -20px, calc(100% + 20px) -20px, -20px calc(100% + 20px)); animation: drHalfA .6s steps(12) both;
+}
+.menu__side.menu__half--b { clip-path: polygon(calc(100% + 20px) -20px, calc(100% + 20px) calc(100% + 20px), -20px calc(100% + 20px)); animation-name: drHalfB; }
+.menu .menu__half * { animation: none !important; }
+@keyframes drScar { to { opacity: 0; } }
+@keyframes drHalfA { 0%, 25% { transform: translate(-6px, -4px); opacity: 1; } 100% { transform: translate(-48px, -72px) rotate(-7deg); opacity: 0; } }
+@keyframes drHalfB { 0%, 25% { transform: translate(6px, 4px); opacity: 1; } 100% { transform: translate(56px, 120px) rotate(9deg); opacity: 0; } }
 .menu__side.is-lying .menu__banner b { animation: drBob 2.4s steps(6) infinite; }
-.menu__side.is-broken[data-mood="finalbreath"] .menu__banner b { animation: drSlam .45s steps(4) both, drPulse 1.2s steps(6) .45s infinite; }
+.menu__side.is-broken[data-mood="finalbreath"] .menu__banner b { animation: drSlam .4s steps(5) .2s both, drPulse 1.2s steps(6) .6s infinite; }
 
 @keyframes drFall { 0% { transform: none; opacity: 1; } 100% { transform: translate(24px, 18px) rotate(14deg); opacity: 0; } }
 @keyframes drMark { 0% { transform: scale(2.2) rotate(-6deg); } 100% { transform: none; } }
@@ -370,35 +383,30 @@ html:not(.rm) .menu__stats li { animation: drType calc(var(--n) * 14ms) steps(va
 .menu__note:empty { display: none; }
 
 /* ── Final Breath gate: type the word, then the console boots ────────
-   The word is shown letter by letter; a controller presses Z on a
-   letter to add it, a keyboard types the box. Wrong entries shake and
-   clear, and the gate waits. Motion is steps() and never above 3 Hz. */
-.breath-letters { display: flex; flex-wrap: nowrap; gap: 6px; margin: 0 0 8px; }
+   The letters are the field: what is typed lights them, and the word
+   spreads as the breath goes in (--in, 0 to 1). A wrong letter shakes
+   and is refused. Motion is steps() and never above 3 Hz. */
+.breath-letters { display: flex; flex-wrap: nowrap; gap: calc(4px + var(--in, 0) * 16px); margin: 8px 0 16px; }
 .breath-letter {
-  width: 36px; height: 48px; padding: 0;
-  font: 400 32px/1 var(--font); color: var(--dr-rim);
+  width: 52px; height: 64px; padding: 0;
+  font: 400 48px/1 var(--font); color: var(--dr-hint);
   background: #000; border: 2px solid var(--dr-line);
 }
-.breath-letter:hover { color: #000; background: var(--mood, #FF2020); border-color: var(--mood, #FF2020); }
-.breath-letter:focus { outline: 3px solid var(--mood, #FF2020); outline-offset: 2px; }
+.breath-letter:hover { color: #fff; border-color: #fff; }
 .breath-letter.is-typed {
-  color: #000; background: var(--mood, #FF2020); border-color: var(--mood, #FF2020);
+  color: #000; background: var(--mood, #FF2020); border-color: var(--mood, #FF2020); translate: 0 -4px;
 }
-.breath-letter.is-next { outline: 3px solid var(--mood, #FF2020); outline-offset: 2px; }
-.breath-input {
-  display: block; width: 100%; max-width: 420px; box-sizing: border-box;
-  margin: 0 0 8px; padding: 8px 12px;
-  font: 400 32px/1 var(--font); letter-spacing: 4px; text-transform: uppercase;
-  color: var(--dr-rim); background: #000; border: 2px solid var(--dr-line);
-}
-.breath-input:focus { outline: 3px solid var(--mood, #FF2020); outline-offset: 2px; border-color: var(--mood, #FF2020); }
+html:not(.rm) .breath-letter.is-typed { animation: drMark .2s steps(3) both; }
+.breath-letter:focus, .breath-input:focus ~ .breath-letters .is-next { color: #fff; border-color: #fff; outline: 3px solid var(--mood, #FF2020); outline-offset: 2px; }
+html:not(.rm) .breath-input:focus ~ .breath-letters .is-next { animation: breathNext 1s steps(2) infinite; }
+@keyframes breathNext { 50% { outline-color: transparent; } }
+.breath-input { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; border: 0; opacity: 0; pointer-events: none; }
 .breath-msg { margin: 0 0 8px; min-height: 24px; font: 400 16px/1.5 var(--font); color: var(--dr-hint); }
 .breath-msg.is-bad { color: #FF5050; }
 /* centred gate column: the wide window otherwise leaves everything left */
 .menu__win[data-mood="finalbreath"].is-wide .menu__cols { grid-template-columns: minmax(0, 1fr); }
 .menu__win[data-mood="finalbreath"] .menu__side { display: none; }
 .menu__win[data-mood="finalbreath"] .breath-letters { justify-content: center; }
-.menu__win[data-mood="finalbreath"] .breath-input { margin-inline: auto; }
 .menu__win[data-mood="finalbreath"] .breath-msg { text-align: center; }
 .menu__win[data-mood="finalbreath"] .menu__act { width: min(420px, 100%); margin-inline: auto; }
 .menu__screen.is-wrong { animation: breathShake .3s steps(3) both; }
@@ -1912,8 +1920,8 @@ html.rm .tv.is-cracking::after { animation: none; }
 /* ═══ Console panel: pause, settings and leave-confirm, docked left ═══
    One shell (.console-panel) for NEU.menu's pause, the settings editor and
    engine.confirmExit. Pause and confirm dock left (menu.ts fits the scene
-   into the free strip); the settings editor is centred over the scene.
-   Nothing here is skewed or rotated. Calm mode: the plate is static (no entrance). Not for the title menu. */
+   into the free strip). The settings editor is the same plate as a leaning slab, and
+   the same everywhere it opens: see "settings" below. Calm mode: the plate is static (no entrance). Not for the title menu. */
 :root { --cz: 1; --console-w: clamp(240px, calc(28vw / var(--cz)), 300px); --console-ink: #f4e9d8;
   /* boss overlay: the gutter left of the centred arena, minus the 20px dock and a 16px gap. Bullet's box
      is at most min(100vh, 59.26vw) wide (dm.viewScale over 1080x640); Scal/Polt arenas are narrower. */
@@ -1931,11 +1939,10 @@ html.text-lg, html.text-xl { --console-w: min(300px, calc(40vw / var(--cz))); }
 .menu.is-console { z-index: 93; }
 /* the pause shrinks the room into the strip beside the panel: blank the page under it (just below .eng's 70) */
 body:has(> .menu.is-console:not([hidden]))::before { content: ''; position: fixed; inset: 0; z-index: 69; background: #050507; }
-/* settings: centred, fixed height so switching category does not resize it; the pane scrolls */
-.sett { z-index: 94; inset: 0; margin: auto; width: min(760px, calc((100vw - 32px) / var(--cz)));
-  height: min(640px, calc((100dvh - 48px) / var(--cz))); }
-/* over a boss overlay the editor takes the pause's place on the left, so the arena stays in view */
-body:has(> .menu.is-overlay.is-under) .sett { inset: 0 auto 0 calc(20px / var(--cz)); margin: auto 0; width: min(440px, calc((100vw - 32px) / var(--cz))); }
+/* settings: one place and one size on the index, in a room and over a boss. The height is fixed, so
+   switching category does not resize it; the pane scrolls. The left inset leaves room for the lean. */
+.sett { z-index: 94; inset: 0 auto 0 calc(40px / var(--cz)); margin: auto 0; width: min(500px, calc((100vw - 104px) / var(--cz)));
+  height: min(640px, calc((100dvh - 48px) / var(--cz))); max-height: none; }
 #confirmExit.dr-ask { z-index: 95; }
 .menu.is-under { visibility: hidden; }
 .menu.is-console .menu__head, .menu.is-console .menu__desc, .menu.is-console .menu__keys,
@@ -1986,21 +1993,40 @@ body:has(> .menu.is-overlay.is-under) .sett { inset: 0 auto 0 calc(20px / var(--
 }
 .menu__sum-r b { font-weight: 400; color: var(--console-ink); text-align: right; }
 .menu.is-console .menu__note { margin: 4px 0 0; font-size: 16px; color: var(--dr-hint); }
-/* settings editor: categories as a wrapping tab strip, one pane scrolling below */
+/* settings editor: categories as two lines of console rows, one pane scrolling below */
 .sett .sett__two-pane { flex-direction: column; gap: 8px; min-height: 0; }
-.sett .sett__cats { flex: none; flex-direction: row; flex-wrap: wrap; gap: 4px; padding: 0 0 8px; }
-.sett .sett__cat { width: auto; min-height: 40px; line-height: 40px; padding: 0 8px 0 32px; }
+.sett .sett__cats { flex: none; display: grid; grid-template-columns: repeat(6, 1fr); gap: 0; padding: 0 0 8px; }
+.sett .sett__cat { grid-column: span 2; min-height: 40px; line-height: 40px; padding: 0 4px 0 32px; text-transform: uppercase; }
+.sett .sett__cat:nth-child(n+4) { grid-column: span 3; }
 /* the console's soul on the focused tab (static: the row soul below is the animated one) */
 .sett .sett__cat:focus::before {
   content: ''; display: block; position: absolute; left: 10px; top: 50%; width: 16px; height: 16px; margin-top: -8px;
   background: url(../img/act4/deltarune/tvtime/soul.png) 0 0 / 200% 100%; image-rendering: pixelated; animation: none;
 }
 .sett .sett__two-pane { flex: 1 1 auto; }
-/* the editor covers the game instead of tinting it: solid, in the one frame */
-.sett .console-panel { flex: 1 1 auto; padding: 24px 28px; }
-.sett .console-panel::after { background: #000; border: var(--frame-w) solid #fff;
-  box-shadow: inset 0 0 0 var(--frame-gap) #000, inset 0 0 0 calc(var(--frame-gap) + var(--frame-rule)) #fff; }
+/* The console's plate as a slab leaning like a "/": the face (::after) blurs what is behind it, and its
+   right side (::before) runs back into the screen, shorter at the far edge. Only the two plates lean; the
+   type stays on the pixel grid, and each block steps over a little to stay inside the lean. */
+.sett .console-panel { --deep: 32px; --plate: skewX(-4deg); flex: 1 1 auto; max-height: none; overflow: visible; padding: 24px 40px; }
+.sett .console-panel::after { transform: var(--plate); border-color: #a894c4; }
+@supports (backdrop-filter: blur(1px)) {
+  .sett .console-panel::after { background: rgba(12, 9, 20, 0.6); backdrop-filter: blur(6px) brightness(.5) saturate(1.4); }
+}
+.sett .console-panel::before {
+  content: '' !important; position: absolute; inset: 0 calc(var(--deep) * -1) 0 0; z-index: -2; pointer-events: none;
+  transform: var(--plate); transform-origin: calc(50% - var(--deep) / 2) 50%;
+  background: linear-gradient(to left, #1d1729 0 8px, #2c2439 0 18px, #463959 0 29px, #a894c4 0);
+  clip-path: polygon(calc(100% - var(--deep)) 0, 100% 20px, 100% calc(100% - 20px), calc(100% - var(--deep)) 100%);
+}
+.sett .sett__h, .sett .sett__x { translate: 18px; }
+.sett .sett__cats { translate: 12px; }
+.sett .sett__box > .sett__note { translate: -18px; }
+html:not(.rm):not(.neu-console-still) .sett .console-panel { animation: sett-in .22s cubic-bezier(.16, 1, .3, 1); }   /* no fill: a held opacity would cut the face off from what it blurs */
+html:not(.rm):not(.neu-console-still) .sett .console-panel::before { animation: sett-deep .3s steps(7) .1s backwards; }
+@keyframes sett-in { from { opacity: 0; transform: translateX(-72px); } }
+@keyframes sett-deep { from { clip-path: polygon(calc(100% - var(--deep)) 0, calc(100% - var(--deep)) 0, calc(100% - var(--deep)) 100%, calc(100% - var(--deep)) 100%); } }
 .sett .sett__lbl { flex: 1 1 240px; min-width: 0; }
+.sett .sett__dots { display: none; }
 .sett .sett__panes { flex: 1 1 auto; max-height: none; min-height: 0; padding: 0; border-left: 0; }
 .sett .sett__row { flex-wrap: wrap; border-top-width: 1px; border-top-color: rgba(244, 233, 216, 0.16); }
 .sett__h { position: static; padding: 0 0 16px; background: none; font-size: 32px; letter-spacing: 2px; color: #fff; }

@@ -46,7 +46,7 @@ try {
   console.log('\n1. pause console: layout, actions, read-only summary');
   await page.evaluate(() => NEU.menu.pause(window.__host));
   const labels = await page.$$eval('.menu__screen .menu__act', ns => ns.map(n => n.textContent));
-  ok('actions are CONTINUE..., CONFIG, EXIT in order', JSON.stringify(labels) === '["CONTINUE...","CONFIG","EXIT"]', labels);
+  ok('actions are CONTINUE..., CONFIG, EXIT in order', JSON.stringify(labels) === '["CONTINUE...","CONFIG","HIDE UI","SAVE PNG","EXIT"]', labels);
   const win = await rect(page, '.menu__win');
   ok('panel docked at x=20, width 300', win && Math.abs(win.x - 20) < 1 && Math.abs(win.w - 300) < 1, win);
   ok('panel max height is viewport minus 48', win && win.h <= 720 - 48 + 0.5, win);
@@ -106,14 +106,13 @@ try {
   h = await page.evaluate(() => ({ r: __host.resumed, e: __host.exited, hid: document.querySelector('.menu').hidden, held: NEU.juice.held() }));
   ok('Yes closes the menu and calls host.exit once (no resume)', h.e === 1 && h.r === 2 && h.hid && !h.held, h);
 
-  console.log('\n4. CONFIG: editable settings docked left, summary refresh, focus back');
+  console.log('\n4. CONFIG: settings, summary refresh, focus back');
   await page.evaluate(() => NEU.menu.pause(window.__host));
   await page.click('.menu__act:has-text("CONFIG")');
+  await page.waitForFunction(() => !document.querySelector('.sett__box').getAnimations().length);
   const sb = await rect(page, '.sett__box');
   const sh = await rect(page, '.sett');
-  ok('settings centred in the viewport, untransformed', sb && sh && Math.abs(sb.x + sb.w / 2 - 640) <= 2 && Math.abs(sb.y + sb.h / 2 - 360) <= 2 &&
-    await page.evaluate(() => ['.sett', '.sett__box'].every(q => getComputedStyle(document.querySelector(q)).transform === 'none' &&
-      getComputedStyle(document.querySelector(q), '::after').transform === 'none')), { sb, sh });
+  ok('settings sit on the left, whole on screen, over a paused game', sb && sh && sb.x >= 0 && sb.x < 60 && sb.w < 640 && sb.y >= 0 && sb.b <= 720, { sb, sh });
   const sfit = await rect(page, '#fakeView');
   ok('scene keeps the pause strip fit, fully visible, while settings is open', sfit && sfit.x >= win.r - 0.5 && sfit.r <= 1280.5 && sfit.b <= 720.5, sfit);
   await page.evaluate(() => { NEU.save.flag('opt_shakePct', 40); });
@@ -143,11 +142,16 @@ try {
     addEventListener('neu:settings', e => __ev.push(e.detail.open));
     NEU.settings.open(); NEU.settings.close();
   });
+  await page.evaluate(() => NEU.settings.open());
+  await page.waitForFunction(() => !document.querySelector('.sett__box').getAnimations().length);
+  const alone = await rect(page, '.sett__box');
+  await page.evaluate(() => { NEU.settings.close(); __ev.splice(2); });
+  ok('settings open in the same place and size without a pause under them', ['x', 'y', 'w', 'h'].every(k => Math.abs(alone[k] - sb[k]) < 1), { alone, sb });
   ok('open/close events fire once each', JSON.stringify(await page.evaluate(() => __ev)) === '[true,false]');
 
   console.log('\n6. room pause (no host) keeps room behaviour; title menu unchanged');
   await page.evaluate(() => { NEU.menu.pause(); });
-  ok('room pause shows the console actions', JSON.stringify(await page.$$eval('.menu__screen .menu__act', ns => ns.map(n => n.textContent))) === '["CONTINUE...","CONFIG","EXIT"]');
+  ok('room pause shows the console actions', JSON.stringify(await page.$$eval('.menu__screen .menu__act', ns => ns.map(n => n.textContent))) === '["CONTINUE...","CONFIG","HIDE UI","SAVE PNG","EXIT"]');
   await page.keyboard.press('Escape');
   await page.evaluate(() => NEU.menu.title());
   const tl = await page.$$eval('.menu__screen .menu__act', ns => ns.map(n => n.textContent));

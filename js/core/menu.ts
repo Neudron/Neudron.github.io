@@ -297,24 +297,26 @@
 
   /* Rows type out one after another (a stepped clip per row, --n letters
      from --d), so each line can be read before the next arrives. A row may
-     carry a lie (rows[i][3]): it shows instead of the value until cut. */
+     carry a lie (rows[i][3]): it shows instead of the value until cut. The
+     lying list does not wait for its rows: it is only the set-up. */
   var CH_MS = 14, ROW_GAP = 90;
-  function statList(rows) {
-    var ul = el('ul', 'menu__stats'), d = 0;
+  function statList(rows, quick?) {
+    var ul = el('ul', 'menu__stats'), d = 0, ch = quick ? 5 : CH_MS;
     for (var i = 0; i < rows.length; i++) {
       var li = el('li', (rows[i][2] ? 'is-new' : '') + (rows[i][3] ? ' is-faking' : ''));
-      var shown = rows[i][3] || rows[i][1], n = rows[i][0].length + shown.length + 3, dur = n * CH_MS;
+      var shown = rows[i][3] || rows[i][1], n = rows[i][0].length + shown.length + 3, dur = n * ch;
       li.style.setProperty('--n', n);
       li.style.setProperty('--d', d + 'ms');
+      li.style.setProperty('--ch', ch + 'ms');
       li.appendChild(el('b', '', rows[i][0]));
       li.appendChild(el('span', '', rows[i][1]));
       if (rows[i][3]) li.appendChild(el('em', 'menu__fake', rows[i][3]));
       /* what this tier changes is shouted, once its row has arrived */
       if (rows[i][2]) { var tag = el('i', 'menu__new', 'new!'); tag.style.animationDelay = (d + dur) + 'ms'; li.appendChild(tag); }
       ul.appendChild(li);
-      d += dur + ROW_GAP;
+      ul._end = d + dur;
+      d += quick ? 40 : dur + ROW_GAP;
     }
-    ul._end = d;
     return ul;
   }
 
@@ -398,56 +400,75 @@
     }
     sl.raf = requestAnimationFrame(slashDraw);
   }
-  /* one cut across a row (or, big, across the whole panel through it);
-     hit() runs when the rift opens */
-  function cutAt(row, big, hit) {
+  /* one cut through some rows, falling or rising, or (big) through the
+     whole panel; hit() runs when the rift opens */
+  function cutAt(rows, up, big, hit) {
     var L = slashLayer();
     if (!L) { hit(); return; }
     /* canvas space: the window's padding box (inside its 24px rim), at half scale */
-    var wb = box._win.getBoundingClientRect(), r = row.getBoundingClientRect(), p = box._side.getBoundingClientRect();
+    var wb = box._win.getBoundingClientRect(), r = rows[0].getBoundingClientRect(), p = box._side.getBoundingClientRect();
     var ox = wb.left + box._win.clientLeft, oy = wb.top + box._win.clientTop;
-    var y = (r.top + r.height / 2 - oy) / 2, a;
+    var y1 = (r.top - 6 - oy) / 2, y2 = (rows[rows.length - 1].getBoundingClientRect().bottom + 6 - oy) / 2, a;
     if (big) a = { x1: (p.left - ox - 120) / 2, y1: (p.bottom - oy + 16) / 2, x2: (p.right - ox + 40) / 2, y2: (p.top - oy - 24) / 2 };
-    else a = { x1: (r.left - ox - 16) / 2, y1: y + 5, x2: (r.left - ox + p.width - 8) / 2, y2: y - 5 };
-    a.t0 = performance.now(); a.big = big; a.tele = big ? 420 : 140;
+    else a = { x1: (r.left - ox - 24) / 2, y1: up ? y2 : y1, x2: (r.left - ox + p.width) / 2, y2: up ? y1 : y2 };
+    a.t0 = performance.now(); a.big = big; a.tele = big ? 340 : 120;
     L.cuts.push(a);
     /* her approaching chime before the big one: ticks closing in */
-    if (big && NEU.sfx && NEU.sfx.tick) { NEU.sfx.tick(); seqLater(220, function () { NEU.sfx.tick(); }); }
+    if (big && NEU.sfx && NEU.sfx.tick) { NEU.sfx.tick(); seqLater(170, function () { NEU.sfx.tick(); }); }
     seqLater(a.tele, hit);
   }
   function scalSfx(n) { if (NEU.scal && NEU.scal.sfx) NEU.scal.sfx(n); }
-  /* the lie is told (rows typed), then torn row by row, faster each time,
-     and the healing row last: the big cut, the banner, the real line */
+  /* About two seconds in all, or nobody stays for the end: the lie is up
+     at once, three quick strikes tear the numbers open, only "healing: on"
+     is left standing, and the big cut goes through the panel itself. The
+     two halves drop away and the truth is what was behind them. */
   function tearLies(s, ul, n, cv) {
-    var lis = ul.querySelectorAll('li.is-faking'), t = ul._end + 500, step = 340, i;
-    for (i = 0; i < lis.length; i++) {
-      (function (li, last) {
-        seqLater(t, function () {
-          cutAt(li, last, function () {
-            li.classList.remove('is-faking');
-            li.classList.add('is-cut');
-            var lie = li.querySelector('.menu__fake');
-            if (lie) setTimeout(function () { lie.hidden = true; }, 480);
-            scalSfx('giga-hit');
-            if (NEU.juice && NEU.juice.shakeEl) NEU.juice.shakeEl(box, last ? 'large' : 'medium');
-            if (!last) return;
-            if (NEU.sfx && NEU.sfx.heart) NEU.sfx.heart();
-            s.classList.remove('is-lying');
-            s.classList.add('is-broken');
-            var bb = s.querySelector('.menu__banner b');
-            if (bb) bb.textContent = MOOD.finalbreath[0];
-            setMood(box._desc, 'finalbreath');
-            var m = s.querySelector('.glyph__meter');
-            if (m && NEU.glyph) m.parentNode.replaceChild(NEU.glyph.meter(n + 1), m);
-            if (cv) previewStart(cv, n);
-            if (NEU.glyph && NEU.glyph.type) NEU.glyph.type(box._desc, FX[NEU.diff.list()[n]] || FALLBACK_FX);
-          });
-        });
-        t += last ? 0 : step;
-        step = Math.max(170, step - 30);
-      })(lis[i], i === lis.length - 1);
-      if (i === lis.length - 2) t += 650;   /* a breath before the last one */
+    var lis = [].slice.call(ul.querySelectorAll('li.is-faking')), last = lis.pop(), t = ul._end + 260;
+    function tear(li) {
+      li.classList.remove('is-faking');
+      li.classList.add('is-cut');
+      var lie = li.querySelector('.menu__fake');
+      if (lie) setTimeout(function () { lie.hidden = true; }, 480);
     }
+    function strike(at, rows, up) {
+      seqLater(at, function () {
+        cutAt(rows, up, false, function () {
+          rows.forEach(tear);
+          scalSfx('giga-hit');
+          if (NEU.juice && NEU.juice.shakeEl) NEU.juice.shakeEl(box, 'medium');
+        });
+      });
+    }
+    strike(t, lis.slice(0, 2), false);
+    strike(t += 230, lis.slice(2, 4), true);
+    strike(t += 190, lis.slice(4), false);
+    seqLater(t += 300, function () { s.classList.add('is-hoping'); if (NEU.sfx && NEU.sfx.heart) NEU.sfx.heart(); });
+    seqLater(t + 420, function () {
+      cutAt([last], true, true, function () {
+        var halves = ['a', 'b'].map(function (k) {
+          var h: any = s.cloneNode(true), c = h.querySelector('canvas');
+          h.classList.add('menu__half', 'menu__half--' + k);
+          h.setAttribute('aria-hidden', 'true');
+          if (c && cv) c.getContext('2d').drawImage(cv, 0, 0);
+          return h;
+        });
+        tear(last);
+        scalSfx('giga-hit');
+        if (NEU.juice && NEU.juice.shakeEl) NEU.juice.shakeEl(box, 'large');
+        if (NEU.sfx && NEU.sfx.heart) NEU.sfx.heart();
+        s.classList.remove('is-lying', 'is-hoping');
+        s.classList.add('is-broken');
+        var bb = s.querySelector('.menu__banner b');
+        if (bb) bb.textContent = MOOD.finalbreath[0];
+        setMood(box._desc, 'finalbreath');
+        var m = s.querySelector('.glyph__meter');
+        if (m && NEU.glyph) m.parentNode.replaceChild(NEU.glyph.meter(n + 1), m);
+        if (cv) previewStart(cv, n);
+        if (NEU.glyph && NEU.glyph.type) NEU.glyph.type(box._desc, FX[NEU.diff.list()[n]] || FALLBACK_FX);
+        halves.forEach(function (h) { s.appendChild(h); });
+        seqLater(620, function () { halves.forEach(function (h) { h.remove(); }); });
+      });
+    });
   }
 
   /* ── corroded iron pixel-art sprites for the Bot lock ─────────────
@@ -798,7 +819,7 @@
     if (chainRaf && typeof cancelAnimationFrame === 'function') { cancelAnimationFrame(chainRaf); chainRaf = 0; }
     s.textContent = '';
     box._botlock = null;
-    s.classList.remove('is-lying', 'is-broken', 'is-botlocked');
+    s.classList.remove('is-lying', 'is-hoping', 'is-broken', 'is-botlocked');
     if (!T) return;
     var id = NEU.diff.list()[n], mood = MOOD[id];
     var lie = id === 'finalbreath' && cutsOk() ? 1 : -1;   /* Easy's numbers, told as good news */
@@ -828,7 +849,7 @@
         lie >= 0 && T[key][lie] !== T[key][n] ? fmtMul(T[key][lie], STATS[i][2], STATS[i][3]) + ' (' + LIE_TAG[key] + ')' : '']);
     }
     rows.push(['healing', T.heals[n] ? 'on' : 'off', T.heals[n] !== T.heals[ref], lie >= 0 ? 'on (always!)' : '']);
-    var ul = statList(rows);
+    var ul = statList(rows, lie >= 0);
     s.appendChild(ul);
     if (id === 'bot' && botLocked()) {
       s.classList.add('is-botlocked');
@@ -1197,28 +1218,29 @@
 
   /* ── Final Breath: type the word, then the console boots ──────────
      The last tier cannot be started by a press alone. The word is the
-     acceptance: a keyboard types it into the box, a controller walks
-     the letters and presses Z. Both fill one value, and the gate opens
-     only on an exact match. A wrong entry shakes and is refused with
-     nothing spent. The boot between the gate and the first room keeps
-     the menu open, so the engine stays frozen and no key slips in. */
+     acceptance: a keyboard just types it, a controller walks the letters
+     and presses Z. Both fill one value, and only the next right letter
+     goes in: a wrong one shakes and is refused with nothing lost. The
+     boot between the gate and the first room keeps the menu open, so the
+     engine stays frozen and no key slips in. */
   var BREATH_WORD = 'BREATHE';
   function breathScreen() {
     clear();
     setMood(box._win, 'finalbreath');
     heading('breathe in.');
     box._body.appendChild(el('p', 'menu__file', 'nothing heals on this tier. type the word to accept it.'));
-    var letters = el('div', 'breath-letters');
+    /* The field comes first, so opening the screen lands in it. It is not
+       drawn: the letters are, and they show what is in it. */
+    var input = el('input', 'breath-input'), letters = el('div', 'breath-letters');
     for (var i = 0; i < BREATH_WORD.length; i++) {
       (function (n) {
         var b = el('button', 'breath-letter', BREATH_WORD.charAt(n));
         b.type = 'button';
         b.setAttribute('aria-label', 'letter ' + BREATH_WORD.charAt(n));
-        b.addEventListener('click', function () { type(n); });
+        b.addEventListener('click', function () { put(typed + BREATH_WORD.charAt(n)); });
         letters.appendChild(b);
       })(i);
     }
-    var input = el('input', 'breath-input');
     input.type = 'text';
     input.maxLength = BREATH_WORD.length;
     input.autocomplete = 'off';
@@ -1226,46 +1248,39 @@
     input.setAttribute('aria-label', 'type the word to accept Final Breath');
     var msg = el('p', 'breath-msg');
     msg.setAttribute('aria-live', 'polite');
-    msg.textContent = 'keyboard: type the word. controller: a letter, then Z.';
-    box._body.appendChild(letters);
+    msg.textContent = 'just type it. on a controller: each letter, then Z.';
     box._body.appendChild(input);
+    box._body.appendChild(letters);
     box._body.appendChild(msg);
-    box._body.appendChild(button('clear', 'menu__mini', function () {
-      typed = ''; input.value = ''; paint(); input.focus();
-    }));
     box._body.appendChild(button('Back', 'menu__back', function () {
       setScreen('difficulty');
       focusAt(NEU.diff.list().indexOf('finalbreath'));
     }));
-    note('wrong entries shake and are refused. nothing is spent.');
+    note('');
 
     var typed = '';
     function paint() {
-      if (document.activeElement !== input) input.value = typed;
+      input.value = typed;
+      box._win.style.setProperty('--in', String(typed.length / BREATH_WORD.length));
       Array.prototype.forEach.call(letters.children, function (b, n) {
         b.classList.toggle('is-typed', n < typed.length);
         b.classList.toggle('is-next', n === typed.length);
       });
     }
-    function wrong() {
-      msg.textContent = 'that is not the word. type it again.';
-      msg.classList.add('is-bad');
-      box._body.classList.remove('is-wrong');
-      void box._body.offsetWidth;
-      box._body.classList.add('is-wrong');
-      typed = '';
-      input.value = '';
+    function put(v) {
+      var bad = BREATH_WORD.indexOf(v) !== 0;
+      msg.textContent = bad ? 'not that one. the next letter is ' + BREATH_WORD.charAt(typed.length) + '.' : 'just type it. on a controller: each letter, then Z.';
+      msg.classList.toggle('is-bad', bad);
+      if (bad) {
+        box._body.classList.remove('is-wrong');
+        void box._body.offsetWidth;
+        box._body.classList.add('is-wrong');
+      } else {
+        if (v.length > typed.length && NEU.sfx && NEU.sfx.tick) NEU.sfx.tick();
+        typed = v;
+      }
       paint();
-      input.focus();
-    }
-    function enter() {
-      if (typed.toUpperCase() === BREATH_WORD) accept(); else wrong();
-    }
-    function type(n) {
-      if (typed.length >= BREATH_WORD.length) return;
-      typed += BREATH_WORD.charAt(n);
-      paint();
-      if (typed.toUpperCase() === BREATH_WORD) accept();
+      if (typed === BREATH_WORD) accept();
     }
     var booting = false;
     function accept() {
@@ -1281,16 +1296,13 @@
         if (ov && ov.parentNode) ov.parentNode.removeChild(ov);
       });
     }
-    input.addEventListener('input', function () {
-      typed = input.value.toUpperCase().slice(0, BREATH_WORD.length);
-      paint();
-      if (typed.toUpperCase() === BREATH_WORD) accept();
-    });
+    input.addEventListener('input', function () { put(input.value.toUpperCase()); });
     input.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); enter(); }
+      if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); if (typed !== BREATH_WORD) put('?'); }
+      /* out of the field and onto the letters, where the next one is */
+      if (/^Arrow/.test(e.key)) { e.preventDefault(); focusAt(typed.length + 1); }
     });
     paint();
-    input.focus();
   }
 
   /* ── the console boot between the gate and the first room ─────────
@@ -1324,7 +1336,7 @@
     var start = null;
     function tick(t) {
       if (start === null) start = t;
-      var k = Math.min(1, (t - start) / 1400);
+      var k = Math.min(1, (t - start) / 900);
       frame(Math.min(segs.length, Math.ceil(k * segs.length)));
       if (k < 1) requestAnimationFrame(tick); else done();
     }
@@ -1593,7 +1605,7 @@
         if (c) { index = list.indexOf(c); c.focus(); }
       }
     }
-    /* the editor is centred over the scene and leaves the fit alone while open; text size may have changed in it
+    /* the editor lies over the scene and leaves the fit alone while open; text size may have changed in it
        (panel width and zoom), so a pause underneath refits the scene on close */
     if (!on) { if (!active) unfitView(); else if (fitted.length) fitView(fitViews); }
   });
@@ -1649,6 +1661,8 @@
       return;
     }
     if (typing) return;
+    /* the word can be typed whatever the cursor is on (the pointer moves it) */
+    if (screen === 'breath' && /^[a-y]$/i.test(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey) { box._body.querySelector('.breath-input').focus(); return; }
     if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
       e.preventDefault(); e.stopImmediatePropagation(); focusAt(index + 1); return;
     }
