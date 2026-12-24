@@ -717,7 +717,6 @@ html.is-lite .glass { display: none; }
   width: clamp(74px, 9vw, 104px); height: clamp(74px, 9vw, 104px);
   cursor: grab; touch-action: none;
   will-change: transform;
-  filter: drop-shadow(0 6px 18px rgba(0,0,0,.5));
 }
 .sword img {
   display: block; width: 100%; height: 100%;
@@ -727,7 +726,7 @@ html.is-lite .glass { display: none; }
                                   so a swing hinges from the hand */
   -webkit-user-drag: none; user-select: none;
 }
-.sword:active { cursor: grabbing; }
+.sword:active, .sword.is-carried { cursor: grabbing; }
 
 /* ── the textbox ──────────────────────────────────────────────────
    Black box, hard white border, square corners. The one place on this
@@ -777,34 +776,32 @@ html.is-lite .glass { display: none; }
 }
 
 /* ── the two halves ───────────────────────────────────────────────
-   Sized so they reconstruct the whole sword exactly: the source is
-   12x30, the blade 12x16 and the hilt 12x15, so at 53.3% and 50% of
-   a square box every piece lands at the same 40% width and the seam
-   lines up. One row of overlap is deliberate — that is the jag. */
+   Sized so they rebuild the whole sword: the source is 12x30, the blade
+   12x16 and the hilt 12x15, with one row of overlap for the jag. Both turn
+   about the sword's own grip and start from --a, the angle it struck at. */
 .sword img.sword__half {
   position: absolute; left: 50%;
   width: auto; margin-left: -20%;
   pointer-events: none;
 }
-.sword img.sword__half--blade { top: 0;    height: 53.3%; transform-origin: 50% 100%; }
-.sword img.sword__half--key   { bottom: 0; height: 50%;   transform-origin: 50% 0%; }
+.sword img.sword__half--blade { top: 0;    height: 53.3%; transform-origin: 50% 146.3%; rotate: var(--a, 0deg); }
+.sword img.sword__half--key   { bottom: 0; height: 50%;   transform-origin: 50% 56%; rotate: var(--a, 0deg); }
 
 .sword__half--blade.is-go { animation: bladeAway 1.5s cubic-bezier(.2,.7,.3,1) forwards; }
 .sword__half--key.is-go   { animation: keyStay   1.5s cubic-bezier(.2,.7,.3,1) forwards; }
 
+/* up over him in an arc, turning about its own middle */
 @keyframes bladeAway {
-  0%   { transform: translate(0,0)        rotate(0deg);    opacity: 1; }
-  10%  { transform: translate(7px,-7px)   rotate(-20deg);  opacity: 1; }
-  100% { transform: translate(130px,-160px) rotate(-520deg); opacity: 0; }
+  0%   { translate: 0 16px;        transform: translateY(-96.3%) rotate(0deg) translateY(96.3%); opacity: 1; animation-timing-function: cubic-bezier(.2,.7,.5,1); }
+  34%  { translate: 50px -190px;   transform: translateY(-96.3%) rotate(-400deg) translateY(96.3%); opacity: 1; animation-timing-function: cubic-bezier(.5,0,.8,.4); }
+  100% { translate: 90px 40px;     transform: translateY(-96.3%) rotate(-860deg) translateY(96.3%); opacity: 0; }
 }
-/* The hilt barely moves. It drops, wobbles, and stays — the contrast
-   with the blade leaving at speed is what makes it read as kept
-   rather than lost. */
+/* The hilt drops, wobbles upright and stays: it is the key now. */
 @keyframes keyStay {
-  0%   { transform: translate(0,0)     rotate(0deg); }
-  10%  { transform: translate(-4px,5px) rotate(10deg); }
-  45%  { transform: translate(-6px,15px) rotate(-5deg); }
-  100% { transform: translate(-6px,11px) rotate(0deg); }
+  0%   { translate: 0 16px;     rotate: var(--a, 0deg); }
+  30%  { translate: -4px 14px;  rotate: -22deg; }
+  60%  { translate: -6px 11px;  rotate: 9deg; }
+  100% { translate: -6px 11px;  rotate: 0deg; }
 }
 
 /* a hit that lands */
@@ -908,16 +905,12 @@ html.is-jolt { animation: neuJolt .26s steps(2, end); }
 @media (pointer: coarse) { .keyobj { width: 44px; height: 44px; } }
 
 /* ── a thing in your hand ─────────────────────────────────────────
-   On a phone, carrying is a STATE you tap into, not a finger you keep
-   down — so a carried object and a dropped one are otherwise pixel
-   identical. This is the difference. Filter, never transform: js
-   rewrites the transform on both of these every frame and would wipe
-   a keyframed one out entirely. */
-.sword.is-carried, .keyobj.is-carried { animation: carried 1.7s ease-in-out infinite; }
-/* the warm glow is its own layer, so the pulse animates opacity (compositor)
-   instead of re-rasterising the sprite's filter every frame */
-.sword.is-carried, .keyobj.is-carried { filter: drop-shadow(0 6px 18px rgba(0,0,0,.5)); }
-.sword.is-carried::after, .keyobj.is-carried::after {
+   Carrying is a state, so it has to look different from lying there. The
+   sword gets a hard gold edge, one art pixel wide; the key glows. */
+.sword.is-carried img:not(.sword__ghost) {
+  filter: drop-shadow(3px 0 0 #C9A227) drop-shadow(-3px 0 0 #C9A227) drop-shadow(0 3px 0 #C9A227) drop-shadow(0 -3px 0 #C9A227);
+}
+.keyobj.is-carried::after {
   content: ''; position: absolute; inset: -8px; z-index: -1; pointer-events: none;
   background: radial-gradient(ellipse at center, rgba(255,236,160,.55) 0%, rgba(255,236,160,0) 70%);
   animation: carried-glow 1.7s ease-in-out infinite;
@@ -940,8 +933,7 @@ html.rm .keyobj.is-idle::after{animation:none;opacity:.6}
 
 /* calm motion: html.rm is set by motion.js (device default OR the
    settings choice), so the player can override the device. */
-html.rm .sword.is-carried, html.rm .keyobj.is-carried { animation: none; }
-html.rm .sword.is-carried::after, html.rm .keyobj.is-carried::after { animation: none; opacity: 0; }
+html.rm .keyobj.is-carried::after { animation: none; opacity: 0; }
 
 
 
@@ -1981,7 +1973,7 @@ html.rm .is-shook { animation: none; }
    flash; it lasts 280 ms, once per swing (well under 3 Hz). */
 .sword.is-pop img:not(.sword__ghost) { filter: brightness(1.35) drop-shadow(0 0 0 #FFE066) drop-shadow(2px 2px 0 #FFE066) drop-shadow(2px 2px 0 #14141C); }
 .sword.is-burst::after {
-  content: ''; position: absolute; left: 50%; top: 22%;
+  content: ''; position: absolute; left: 95%; top: calc(95% + 16px);   /* on the blade, at the angle it hits */
   width: 4px; height: 4px; margin: -2px 0 0 -2px;
   background: #FFE066; pointer-events: none;
   animation: hitSparks .28s steps(4, end) both;

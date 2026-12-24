@@ -1190,67 +1190,49 @@
     popT = setTimeout(function () { pop.classList.remove('is-pop'); }, 1830);
   }
 
-  /* ── sword position ─────────────────────────────────────────────
-     The element is position:fixed and moved only by transform, so
-     nothing here triggers layout. Home is a DOCUMENT coordinate; the
-     loop converts it to a screen coordinate every frame, which is
-     what makes it sit still at the top of the page while you scroll
-     past it. */
+  /* ── where the sword is ─────────────────────────────────────────
+     Position is fixed and moved only by transform. Every state names a
+     point (spot) and the sword is that point plus (ox, oy), an offset that
+     springs to zero. So changing state never moves it by itself: follow()
+     turns the distance into offset and the sword glides over, while the
+     cursor or a scroll still carries it 1:1. */
   var state = 'away';
   var hilt = false;                // the broken sword is back, for the TV only
-  var px = 0, py = 0;              // current screen position
-  var fx = 0, fy = 0, ft = 0;      // flight: target + start time
-  var FLY_MS = 620;
+  var px = 0, py = 0;              // where it is drawn, screen px
+  var ox = 0, oy = 0, ovx = 0, ovy = 0;
+  var ft = 0, FLY_MS = 620;        // the throw home: start time and length (sword.ts turns it for as long)
+  var strike = null;               // where a landed swing is made from
   var grabId = null, grabTap = false;
-  var sAim = null;   /* keyboard aim (screen px) while tap-carrying the sword; null = rides the hand */
+  var grip = null;                 // what it follows in your hand: the cursor or the keyboard aim. null = handX/handY
 
-  /* The ledge. A miss used to send the sword all the way back to the
-     top of the document, and the second one of those is not a joke any
-     more, it is the same climb with the punchline already spent. Once
-     you have missed, home moves to a spot in the screenful you were
-     standing in when you missed — a DOCUMENT coordinate, so it stays
-     where it was put, but one that is a scroll away rather than a page. */
-  var ledgeDoc = null;
+  /* Where it was last left, in document px (x as a share of the width):
+     put down by hand, or the ledge after a miss, a screenful from where you
+     missed so the climb is not repeated in full. */
+  var leftAt = null;
   function setLedge() {
-    if (ledgeDoc) return;
-    /* One screenful below the one you missed in: a step down the page,
-       never a dead end: he stands at the foot, so the page can end before
-       that step does, and then it lands half a screen above the last line. */
-    ledgeDoc = { x: innerWidth * 0.78, y: Math.min(scrollY + innerHeight * 1.4, docH() - innerHeight * 0.5) };
-  }
-
-  function homeDoc() {
-    if (ledgeDoc) return ledgeDoc;
-    return { x: innerWidth * 0.78, y: innerHeight * 0.30 };
+    leftAt = { x: 0.78, y: Math.min(scrollY + innerHeight * 1.4, docH() - innerHeight * 0.5) };
   }
   function homeScreen() {
     /* A hilt lies under the television while that is on screen. */
     if (hilt) { var tv = tvScreenPos(); if (tv) return { x: tv.x, y: tv.y + tv.r + 24 }; }
-    var h = homeDoc();
-    return { x: h.x, y: h.y - scrollY };
+    if (leftAt) return { x: innerWidth * leftAt.x, y: leftAt.y - scrollY };
+    return { x: innerWidth * 0.78, y: innerHeight * 0.30 - scrollY };
   }
+  function spot() {
+    if (state === 'held') return grip || { x: handX(), y: handY() };
+    if (state === 'swing' && strike) return strike;
+    return homeScreen();
+  }
+  function follow() {
+    var t = spot();
+    ox = px - t.x; oy = py - t.y; ovx = ovy = 0;
+  }
+  function pose(name) { NEU.sword && NEU.sword.setPose(name); }
 
   /* ── the launch ─────────────────────────────────────────────────
-     The old spawn tweened the sword between two points on a cubic and
-     it never read as a throw. Three things were wrong and all three
-     are the same class of mistake:
-
-       · it appeared at full size out of nothing — no cause
-       · it travelled in a straight line — a thrown object moves on a
-         PARABOLA, and gravity is the entire vocabulary of "thrown"
-       · it left the screen with no trace, so you lost the object
-
-     So: materialise in his hand (260ms scale-in, ease-out because
-     entering is ease-out), dip back toward his shoulder and
-     decelerate — the same anticipation that fixed the swing — then
-     release with a real velocity and let gravity have it.
-
-     The velocity is SOLVED rather than guessed. To pass through the
-     target in time T under gravity g:
-         vx = (tx - x) / T
-         vy = (ty - y) / T - ½·g·T
-     which is why it arcs up, slows, and arrives instead of sliding
-     there in a straight line. */
+     He is at the foot of a long page and the sword belongs at the top, so
+     the throw plays on screen (shown, wound up, gone off the top) and it is
+     placed up there once it is out of sight. */
   var SP_HOLD = 600, SP_DIP = 800, SP_GO = 1100;
   var spawnT0 = 0, launched = false;
   var slast = performance.now();
@@ -1281,18 +1263,6 @@
     if (state === 'away' || state === 'here' || state === 'broken') return;
 
     if (state === 'spawn') {
-      /* Centre of the VIEWPORT, not sans' hand. This is the whole fix:
-         you click him at the bottom of a five-viewport page, so the
-         old version solved a parabola across ~4000px and the sword
-         crossed the screen in two frames — technically a beautiful arc,
-         visually a blink. Nothing about the easing could rescue that,
-         because the problem was the distance.
-
-         So the animation no longer travels the distance. It plays out
-         entirely on screen — appear, be looked at, wind up, leave —
-         and the 4000px journey is implied by the exit rather than
-         animated. The sword is simply placed at the top of the
-         document once it is out of sight. */
       var ms = now - spawnT0;
       var cx = innerWidth / 2, cy = innerHeight * 0.44;
 
@@ -1306,43 +1276,35 @@
       } else {                                  // and away, accelerating
         if (!launched) {
           launched = true;
-          NEU.sword && NEU.sword.setPose('fly');
+          pose('fly');
           if (NEU.sfx && NEU.sfx.whoosh) NEU.sfx.whoosh();
         }
         var kg = Math.min(1, (ms - SP_DIP) / (SP_GO - SP_DIP));
         px = cx;
-        /* ease-IN on the way out: leaving accelerates, entering
-           decelerates. The reverse is the single most common way to
-           make an exit feel wrong. */
         py = cy + 30 - (cy + 30 + 220) * (kg * kg);
         NEU.sword && NEU.sword.setBoost(1.40 - 0.40 * kg);
         if (ms >= SP_GO) {
           NEU.sword && NEU.sword.setBoost(1);
-          state = 'stuck';
-          NEU.sword && NEU.sword.setPose('stuck');
+          state = 'stuck'; pose('stuck'); follow();
         }
       }
-    } else if (state === 'fly') {
-      var k = Math.min(1, (now - ft) / FLY_MS);
-      var ee = 1 - Math.pow(1 - k, 3);
-      var h = homeScreen();
-      px = fx + (h.x - fx) * ee;
-      py = fy + (h.y - fy) * ee;
-      if (k >= 1) { state = 'stuck'; NEU.sword && NEU.sword.setPose('stuck'); }
-    } else if (state === 'stuck') {
-      var s = homeScreen(); px = s.x; py = s.y;
-    } else if (state === 'held') {
-      /* Tap-carry with no finger down: it rides in the hand. Re-derived
-         every frame, which is what makes it survive a scroll and a
-         rotation without a resize or scroll listener. */
-      if (grabTap && grabId === null && !sAim) { px = handX(); py = handY(); }
+    } else {
+      var t = spot();
+      if (state === 'fly') {
+        var k = Math.min(1, (now - ft) / FLY_MS), left = 0.5 + Math.cos(k * Math.PI) / 2;
+        px = t.x + ox * left; py = t.y + oy * left;
+        if (k >= 1) { ox = oy = 0; state = 'stuck'; pose('stuck'); }
+      } else {
+        /* critically damped, solved exactly: no overshoot at any frame rate */
+        var W = 18, f = Math.exp(-W * dt), cx1 = ovx + W * ox, cy1 = ovy + W * oy;
+        ox = (ox + cx1 * dt) * f; ovx = (ovx - W * cx1 * dt) * f;
+        oy = (oy + cy1 * dt) * f; ovy = (ovy - W * cy1 * dt) * f;
+        if (Math.abs(ox) + Math.abs(oy) < 0.5) ox = oy = ovx = ovy = 0;
+        px = t.x + ox; py = t.y + oy;
+      }
     }
 
-    /* Spatial continuity. Once it is above the fold you have no idea
-       where it went, which was the single worst thing about the old
-       spawn — worse than the easing. This points at it. */
-    /* Once. It is a one-time orientation aid, not a permanent badge —
-       after the first trip you know where the sword lives. */
+    /* Once: a pointer to where it went, after the first throw. */
     if (cue && !cueDone && state === 'stuck' && py < -24) {
       cueDone = true;
       cue.classList.add('is-on');
@@ -1353,9 +1315,6 @@
   }
   requestAnimationFrame(loop);
 
-  /* The sword's half of the carried tell. The key has this built into
-     carryKey/uncarryKey; the sword's carry is a state in loop(), so it
-     needs its own pair. */
   function carrySword()   { if (sword) sword.classList.add('is-carried'); }
   function uncarrySword() { if (sword) sword.classList.remove('is-carried'); }
 
@@ -1405,17 +1364,27 @@
   function flyHome() {
     beatsStop();
     uncarrySword();
-    fx = px; fy = py; ft = performance.now();
-    state = 'fly';
-    NEU.sword && NEU.sword.setPose('fly');
+    state = 'fly'; ft = performance.now();
+    follow();
+    pose('fly');
+  }
+
+  /* Let go where he can't be hit: it stays where you put it. */
+  function putDown() {
+    beatsStop();
+    uncarrySword();
+    leftAt = { x: px / innerWidth, y: Math.min(py + scrollY, docH() - 60) };
+    state = 'stuck';
+    follow();
+    pose('stuck');
   }
 
   /* The hilt, once he has told you to put it through the TV. It lands
      in the stuck state, so pickup, carry and fly-home are the sword's
      own. hideHilt puts it away again when the TV breaks. */
   function raiseHilt() {
-    hilt = true; state = 'stuck';
-    if (NEU.sword) { NEU.sword.setHilt(true); NEU.sword.setPose('stuck'); NEU.sword.show(); }
+    hilt = true; state = 'stuck'; ox = oy = 0;
+    if (NEU.sword) { NEU.sword.setHilt(true); pose('stuck'); NEU.sword.show(); }
   }
   function hideHilt() {
     if (!hilt) return;
@@ -1496,14 +1465,11 @@
     }
     if (state === 'here') {
       say(GREET, 'sans', ['talk', 'arrow', 'talk']);
-      /* Appears in his left hand, winds up, then gets thrown. See the
-         launch block below for why it is a solved parabola and not a
-         tween. */
       px = innerWidth / 2; py = innerHeight * 0.44;
       launched = false;
       NEU.sword && NEU.sword.show();
       NEU.sword && NEU.sword.materialise();
-      NEU.sword && NEU.sword.setPose('spawn');
+      pose('spawn');
       state = 'spawn'; spawnT0 = performance.now();
     } else if (!hilt && (state === 'stuck' || state === 'fly')) {
       say(["it's up at the top. i'm not going to get it for you."]);
@@ -1518,28 +1484,32 @@
     return x >= r.left - m && x <= r.right + m && y >= r.top - m && y <= r.bottom + m;
   }
 
-  sword.addEventListener('pointerdown', function (e) {
-    if (state !== 'stuck') return;
-    e.preventDefault();
-    state = 'held';
-    NEU.sword && NEU.sword.setPose('held');
-    px = e.clientX; py = e.clientY;
-    sAim = null;
-    grabId = e.pointerId; grabTap = tapCarry(e);
-    if (!grabTap) sword.setPointerCapture && sword.setPointerCapture(e.pointerId);
+  function pickUp(at) {
+    state = 'held'; grip = at;
+    follow();
+    pose('held');
     tellCarry('sword');
     if (sans && !hilt) sans.classList.add('is-armed');
     paintPips();
     beatsStart();
+  }
+
+  sword.addEventListener('pointerdown', function (e) {
+    e.preventDefault();                       // a click must not focus it, or Z for the next line would also drop it
+    if (state !== 'stuck') return;
+    grabId = e.pointerId; grabTap = tapCarry(e);
+    if (!grabTap && sword.setPointerCapture) sword.setPointerCapture(e.pointerId);
+    pickUp({ x: e.clientX, y: e.clientY });
   });
 
+  /* A finger that is no longer on the sword is scrolling the page; a mouse
+     always leads it. */
   addEventListener('pointermove', function (e) {
-    if (state !== 'held') return;
-    if (grabTap && grabId === null) return;
-    px = e.clientX; py = e.clientY;
+    if (state !== 'held' || (grabId === null && tapCarry(e))) return;
+    if (e.movementX === 0 && e.movementY === 0) return;      // the page moved, not the mouse
+    grip = { x: e.clientX, y: e.clientY };
   }, { passive: true });
 
-  /* A hit lands on him, not just near him. */
   /* A hit lands on him, not just near him. The class is the page's own
      shake, so it obeys the same switch as the canvas one — it used to
      run regardless of the setting, which made "reduce screen shake" a
@@ -1587,7 +1557,6 @@
      is ky - scrollY, applied only at draw time. */
   var kx = 0, ky = 0, kvx = 0, kvy = 0, krot = 0, kRest = 90, klast = 0;
   var kGrabId = null, kGrabTap = false, kGrabX = 0, kGrabY = 0, kFromCarry = false;
-  var kAim = null;   /* keyboard aim (screen px) while carrying the key; null = rides the hand */
   var kAim = null;   /* keyboard aim (screen px) while carrying the key; null = rides the hand */
   var TAP_SLOP = 10;                    // px of travel before a tap is a flick
   function docH() {
@@ -2097,7 +2066,7 @@
   function tellCarry(what) {
     if (!grabTapFor(what) || told[what]) return;
     told[what] = true;
-    if (what === 'sword') say(["tap me to swing it. tap anywhere else and it goes home. scrolling's fine, it stays with you."]);
+    if (what === 'sword') say(["tap me to swing it. tap anywhere else to put it down. scrolling's fine, it stays with you."]);
     else                  say(["tap it to pick it up. flick it to throw."]);
   }
   function grabTapFor(what) { return what === 'sword' ? grabTap : kGrabTap; }
@@ -2109,9 +2078,8 @@
     if (NEU.doorGlow) NEU.doorGlow(true);
     if (NEU.quest) NEU.quest.mark('break');
 
-    /* to his LEFT, tossed out of his hand, then gravity has it */
-    var r = sans.getBoundingClientRect();
-    kx = r.left - 34; ky = r.top + r.height * 0.35 + scrollY;
+    /* it falls from where the hilt was left hanging */
+    kx = px - 6; ky = py + sword.offsetHeight * GRIP + 11 + scrollY;
     kvx = -130; kvy = -190; krot = 0;
     kstate = 'fall'; klast = performance.now();
     if (kel) kel.hidden = false;
@@ -2153,9 +2121,9 @@
                  { duration: 420, easing: 'steps(3, end)' });
   }
 
+  var GRIP = 0.28;                 // the grip is this share of its height below the centre
   function attempt(x, y) {
     if (state !== 'held') return;
-    sAim = null;
     beatsStop();
     uncarrySword();
     if (hilt) {                                // the hilt has one target
@@ -2164,9 +2132,15 @@
       else flyHome();
       return;
     }
+    if (!sans.classList.contains('is-in')) { putDown(); return; }
     if (!overSans(x, y)) { setLedge(); say(["swing and a miss. classic."], 'sans', ['sword']); missBeat(); flyHome(); return; }
 
+    /* The blow is made from his left: the grip beside him, so the blade
+       comes down across him wherever you clicked from. */
+    var r = sans.getBoundingClientRect();
+    strike = { x: r.left - 12, y: r.top + r.height * 0.3 - sword.offsetHeight * GRIP };
     state = 'swing';
+    follow();
     var willBreak = swings >= HITS - 1;        // the third landed swing breaks it
 
     NEU.sword.swing(
@@ -2354,22 +2328,21 @@
     return !!d && Math.hypot(e.clientX - d.x, e.clientY - d.y) >= TAP_SLOP;
   }
 
+  /* The press that picked it up is over and it stays in hand: on the cursor,
+     or riding at the bottom of the screen for a finger. */
+  function carryOn(e) {
+    grabId = null; grabTap = true;
+    if (tapCarry(e)) { grip = null; follow(); }
+    carrySword();
+  }
+
   addEventListener('pointerup', function (e: any) {
-    var scrolled = wasScroll(e);
-    /* A mouse click that did not travel is a pickup, the same as a tap on
-       a finger. A drag still releases over sans as before. */
-    if (!grabTap && grabId !== null && e.pointerId === grabId && !scrolled) { grabTap = true; grabId = null; carrySword(); return; }
-    if (grabTap && grabId !== null && e.pointerId === grabId) { grabId = null; carrySword(); return; }
-    if (grabTap && state !== 'held') return;
-    /* Carrying on a finger: only a TAP drops or swings. A finger that
-       travelled was scrolling the page, and the sword stays in your hand. */
-    if (grabTap && grabId === null && scrolled) return;
-    /* The dialogue box is modal and sits over the page; tapping it means
-       "advance the text", never "drop what you are holding". Without this
-       the hint that explains tap-to-carry is itself what drops the sword,
-       on the player's very first pickup. Touch only: on a mouse, letting
-       go IS letting go, wherever the cursor happens to be. */
-    if (grabTap && tbox && !tbox.hidden && e.target && tbox.contains(e.target)) return;
+    var moved = wasScroll(e);
+    if (state !== 'held') return;
+    if (e.pointerId === grabId && (grabTap || !moved)) { carryOn(e); return; }
+    /* Carrying: only a tap swings or drops. A press that travelled was a
+       scroll, and a tap on the dialogue box means "next line". */
+    if (grabTap && (moved || (tbox && !tbox.hidden && e.target && tbox.contains(e.target)))) return;
     attempt(e.clientX, e.clientY);
   });
 
@@ -2383,36 +2356,23 @@
   sword.addEventListener('keydown', function (e) {
     if (!carryKeyPressed(e)) return;
     e.preventDefault();
-    if (state === 'stuck') {
-      state = 'held'; grabId = null; grabTap = true; sAim = null;
-      NEU.sword && NEU.sword.setPose('held');
-      carrySword(); tellCarry('sword'); beatsStart();
-    } else if (state === 'held' && grabTap && grabId === null) {
-      attempt(sAim ? px : handX(), sAim ? py : handY());
-    }
+    if (state === 'stuck') { grabId = null; grabTap = true; pickUp(null); carrySword(); }
+    else if (state === 'held' && grabTap && grabId === null) { var at = spot(); attempt(at.x, at.y); }
   });
-  /* Keyboard aim for the tap-carried sword: arrows/WASD walk the aim
-     point (px,py); Enter/Z on the sword then swings at the aim instead
-     of the fixed hand spot, which is nowhere near sans. */
+  /* Arrows or WASD walk the point it follows; Enter then swings there. */
   addEventListener('keydown', function (e) {
     if (state !== 'held' || !grabTap || grabId !== null || aimTyping(e)) return;
     var d = aimDirOf(e); if (!d) return;
     e.preventDefault();
-    if (!sAim) sAim = { x: px, y: py };
-    aimStepTo(sAim, d);
-    px = sAim.x; py = sAim.y;
+    var at = spot();
+    grip = aimStepTo({ x: at.x, y: at.y }, d);
   });
   addEventListener('pointercancel', function (e) {
     delete downAt[e.pointerId];
-    if (state !== 'held') return;
-    /* The browser cancels a touch the moment it turns into a scroll. That
-       is the page moving, not the player letting go: keep carrying. */
-    if (grabTap && grabId === null) return;
-    /* A cancelled PICKUP still leaves it in your hand — that is the
-       recoverable state, and a tap elsewhere still drops it. A cancelled
-       mouse drag goes home, as before. */
-    if (grabTap && grabId !== null && e.pointerId === grabId) { grabId = null; carrySword(); return; }
-    flyHome();
+    /* The browser cancels a touch the moment it turns into a scroll: that is
+       the page moving, not the player letting go. */
+    if (state !== 'held' || grabId !== e.pointerId) return;
+    if (grabTap) carryOn(e); else flyHome();
   });
 
   /* Clicking the box reveals this line before advancing to the next. */
