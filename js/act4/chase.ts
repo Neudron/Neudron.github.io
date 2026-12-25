@@ -5,9 +5,13 @@
 (function () {
   'use strict';
   var NEU = window.NEU = window.NEU || {};
-  var SPEED = 72;
+  /* walk is 96, sprint 154: it gains on a walk in the open and never catches a sprint */
+  var SPEED = 84, OPEN = 108;
   var PERIOD = 400;
-  var catching = false;
+  var catching = false, wakeOff: any = null;
+  /* where the elder waits, and the hunt ends */
+  var FIG = { s_village: { x: 41, y: 54 }, s11_elder: { x: 5, y: 6 } };
+  var NEAR = 16, LOST = 46, HOLD = 1.5;
 
   function calm() {
     if (NEU.motion && NEU.motion.reduced) return !!NEU.motion.reduced();
@@ -33,26 +37,86 @@
     solid = (ts && ts.solid) || '#';
     return solid.indexOf(row.charAt(x)) < 0;
   }
-  function farCell(room) {
-    var spawns = [], k, s, best, bestD, y, x, i, d, md;
-    for (k in room.spawns || {}) {
-      s = room.spawns[k];
-      if (s && typeof s.x === 'number') spawns.push(s);
-    }
-    best = { x: 1, y: 1 };
-    bestD = -1;
-    for (y = 0; y < room.h; y++) {
-      for (x = 0; x < room.w; x++) {
-        if (!openTile(room, x, y)) continue;
-        md = spawns.length ? 999 : 0;
-        for (i = 0; i < spawns.length; i++) {
-          d = Math.abs(x - spawns[i].x) + Math.abs(y - spawns[i].y);
-          if (d < md) md = d;
-        }
-        if (md > bestD) { bestD = md; best = { x: x, y: y }; }
+  /* BFS distance from one cell to every cell it can reach */
+  function field(room, sx, sy) {
+    var D = new Int32Array(room.w * room.h), q = [sx + sy * room.w], head = 0, i, x, y, d, nx, ny, k;
+    var dirs = [1, 0, -1, 0, 0, 1, 0, -1];
+    D.fill(-1); D[q[0]] = 0;
+    while (head < q.length) {
+      i = q[head++]; x = i % room.w; y = (i / room.w) | 0;
+      for (d = 0; d < 8; d += 2) {
+        nx = x + dirs[d]; ny = y + dirs[d + 1]; k = nx + ny * room.w;
+        if (!openTile(room, nx, ny) || D[k] >= 0) continue;
+        D[k] = D[i] + 1; q.push(k);
       }
     }
-    return best;
+    return { D: D, cells: q };
+  }
+  /* half the view in tiles: "off screen" is past this */
+  function halfView() {
+    var E = NEU.engine, f = E.frame, S = E.SCALE, T = E.TILE || 16;
+    return f && S ? { w: f.w / (2 * T * S) + 1, h: f.h / (2 * T * S) + 1 } : { w: 14, h: 9 };
+  }
+  /* Off screen but near, and behind you: farther from the elder than you are when there is such a cell. */
+  function place(ch, room) {
+    var goal = playerCell(), from = field(room, goal.x, goal.y), fig = FIG[room.id];
+    var elder = fig ? field(room, fig.x, fig.y).D : null, hv = halfView(), best = -1, bestS = 1e9, far = -1, i, k, x, y, d, s;
+    for (i = 0; i < from.cells.length; i++) {
+      k = from.cells[i]; x = k % room.w; y = (k / room.w) | 0; d = from.D[k];
+      far = k;
+      if (d < NEAR || (Math.abs(x - goal.x) <= hv.w && Math.abs(y - goal.y) <= hv.h)) continue;
+      s = d + (elder && elder[k] <= elder[goal.x + goal.y * room.w] ? 1000 : 0);
+      if (s < bestS) { bestS = s; best = k; }
+      if (s < 1000) break;
+    }
+    if (best < 0) best = far;
+    if (best < 0) return;
+    ch.x = best % room.w; ch.y = (best / room.w) | 0;
+    ch.drawX = ch.drawY = null; ch.acc = 0; ch.hold = HOLD; ch.unplaced = 0; ch.check = 0;
+  }
+  /* The way to the elder, said by the world: lit lamps along every route there and villagers pointing down the gate road. */
+  function guides(room) {
+    var fig = FIG[room.id], D, out = [], marks = [], k, s, x, y, n, i, gate, pts = 0;
+    if (!fig) return out;
+    D = field(room, fig.x, fig.y).D;
+    function at(cx, cy) { return cx < 0 || cy < 0 || cx >= room.w || cy >= room.h ? -1 : D[cx + cy * room.w]; }
+    function down(cx, cy) {
+      var d = at(cx, cy), dirs = [[0, 1], [1, 0], [-1, 0], [0, -1]], j;
+      for (j = 0; j < 4; j++) if (at(cx + dirs[j][0], cy + dirs[j][1]) === d - 1) return { x: cx + dirs[j][0], y: cy + dirs[j][1] };
+      return null;
+    }
+    function near(cx, cy, r) {
+      for (var j = 0; j < marks.length; j++) if (Math.abs(marks[j].x - cx) + Math.abs(marks[j].y - cy) < r) return true;
+      return false;
+    }
+    gate = room.spawns && (room.spawns.s1_gate_south || room.spawns.south);
+    if (gate && at(gate.x, gate.y) > 0) {
+      x = gate.x; y = gate.y; n = 0;
+      while (pts < 4 && (s = down(x, y))) {
+        x = s.x; y = s.y; n++;
+        if (n % 11 !== 5) continue;
+        var ahead = { x: x, y: y }, t;
+        for (i = 0; i < 4 && (t = down(ahead.x, ahead.y)); i++) ahead = t;
+        for (i = -1; i <= 1; i += 2) {
+          var px = x + (ahead.y !== y ? i : 0), py = y + (ahead.y !== y ? 0 : i);
+          if (!openTile(room, px, py)) continue;
+          out.push({ t: 'pointer', x: px, y: py, dx: Math.sign(ahead.x - px), dy: Math.sign(ahead.y - py), n: pts });
+          marks.push({ x: px, y: py }); pts++;
+          break;
+        }
+      }
+    }
+    for (k in room.spawns || {}) {
+      s = room.spawns[k];
+      if (!s || at(s.x, s.y) < 0) continue;
+      x = s.x; y = s.y;
+      while ((s = down(x, y))) {
+        x = s.x; y = s.y;
+        if (at(x, y) % 6 || near(x, y, 4)) continue;
+        out.push({ t: 'guide', x: x, y: y }); marks.push({ x: x, y: y });
+      }
+    }
+    return out;
   }
   function playerCell() {
     var p, T;
@@ -103,7 +167,7 @@
   function syncDom() {
     var id, on, el;
     id = NEU.engine && NEU.engine.room;
-    on = lockdown() && !NEU.chase.over && id && id.charAt(0) === 's';
+    on = lockdown() && !NEU.chase.over && !NEU.chase.waking && id && id.charAt(0) === 's';
     el = document.getElementById('sAlarm');
     if (!on) {
       if (el && el.parentNode) el.parentNode.removeChild(el);
@@ -127,22 +191,72 @@
     if (el && el.parentNode) el.parentNode.removeChild(el);
     if (NEU.juice && NEU.juice.hit) NEU.juice.hit('medium');
     if (NEU.finale && NEU.finale.open) NEU.finale.open();
-    if (NEU.talk) NEU.talk(['a hood. no face. the thing behind you stops.'], 'narr', 'eyes');
+  }
+  function overlay(cls, html?) {
+    var el = document.createElement('div');
+    el.className = cls;
+    el.setAttribute('aria-hidden', 'true');
+    el.innerHTML = html || '';
+    document.body.appendChild(el);
+    return el;
+  }
+  function cine(on) { var api = NEU.engine && NEU.engine.api; if (api && api.cine) api.cine(on); }
+  /* White, black, a breath, eyes open at the gate. The hunt (and its alarm) starts when the stick comes back.
+     enter() lands the room underneath, already held still. */
+  function wake(enter?) {
+    var still = calm(), flash = !still && !(NEU.juice && (NEU.juice.noFlash || NEU.juice.flashCalm)), el, timer: any = 0, line;
+    NEU.chase.over = figureMet();
+    if (NEU.save && !NEU.chase.over) { NEU.save.flag('s_lock_said', 1); NEU.save.flag('s1_seen', 1); }
+    NEU.chase.waking = true;
+    if (enter) enter();
+    if (NEU.talk && NEU.talk.close) NEU.talk.close();
+    cine(true);
+    el = overlay('wake' + (still ? ' wake--still' : ''), '<i></i><i></i>' + (flash ? '<b></b>' : ''));
+    el.id = 'wake';
+    function done() {
+      if (!wakeOff) return;
+      wakeOff();
+      cine(false);
+      NEU.chase.waking = false;
+      syncDom();
+      if (NEU.chase.over) return;
+      if (NEU.juice && NEU.juice.hit) NEU.juice.hit('small');
+      line = overlay('wake-line', 'the alarm is for you. run to the elder: follow the lit lamps.');
+      line.setAttribute('role', 'status'); line.removeAttribute('aria-hidden');
+      setTimeout(function () { if (line.parentNode) line.parentNode.removeChild(line); }, 7000);
+    }
+    function key(e) {
+      if (e.repeat || !/^(Escape|Enter|z|Z|x|X| )$/.test(e.key)) return;
+      e.preventDefault(); e.stopImmediatePropagation(); done();
+    }
+    wakeOff = function () {
+      wakeOff = null; clearTimeout(timer);
+      removeEventListener('keydown', key, true);
+      if (el.parentNode) el.parentNode.removeChild(el);
+    };
+    addEventListener('keydown', key, true);
+    timer = setTimeout(done, still ? 700 : 3800);
   }
   function caught() {
-    var w;
+    var w, el;
     if (catching) return;
     catching = true;
     NEU.chase.catches += 1;
     if (NEU.juice && NEU.juice.hit) NEU.juice.hit('small');
     w = NEU.engine.where();
     if (w) NEU.engine.warp(w.room, w.spawn);
+    el = overlay('wake wake--caught', '<i></i><i></i>');
+    setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 500);
     catching = false;
   }
+  function open8(room, x, y) {
+    for (var j = -1; j <= 1; j++) for (var i = -1; i <= 1; i++) if (!openTile(room, x + i, y + j)) return false;
+    return true;
+  }
   function step(dt) {
-    var sec, room, ents, ch, goal, fig, i, need, nxt;
+    var sec, room, ents, ch, goal, fig, i, need, nxt, k;
     syncDom();
-    if (!lockdown() || NEU.chase.over) return;
+    if (!lockdown() || NEU.chase.over || NEU.chase.waking) return;
     if (!NEU.engine || !NEU.engine.api || !NEU.engine.room || NEU.engine.room.charAt(0) !== 's') return;
     /* read-grace: the chaser holds still while a dialogue box is open */
     if (NEU.tboxOpen && NEU.tboxOpen()) return;
@@ -158,13 +272,23 @@
     ch = null;
     for (i = 0; i < ents.length; i++) if (ents[i].t === 'chaser' && !ents[i].dead) ch = ents[i];
     if (!ch) return;
+    if (ch.unplaced) { place(ch, room); return; }
     if (ch.x === goal.x && ch.y === goal.y) { caught(); return; }
+    if (ch.hold > 0) { ch.hold -= sec; return; }
+    /* shaken off: it comes round again, near and off screen */
+    ch.check = (ch.check || 0) + sec;
+    if (ch.check > 2) {
+      ch.check = 0;
+      k = field(room, goal.x, goal.y).D[ch.x + ch.y * room.w];
+      if (k > LOST) { place(ch, room); ch.hold = 0; return; }
+    }
     ch.acc = (ch.acc || 0) + sec;
-    need = (NEU.engine.TILE || 16) / SPEED;
+    need = (NEU.engine.TILE || 16) / (open8(room, ch.x, ch.y) ? OPEN : SPEED);
     if (ch.acc < need) return;
     ch.acc -= need;
     nxt = nextCell(room, ch.x, ch.y, goal.x, goal.y);
     if (!nxt) return;
+    ch.drawX = ch.x; ch.drawY = ch.y;
     ch.x = nxt.x;
     ch.y = nxt.y;
     if (ch.x === goal.x && ch.y === goal.y) caught();
@@ -315,6 +439,33 @@
     rect(g, x - 2 * S, y - 18 * S, 2 * S, 2 * S, '#E4E0D4');
     rect(g, x + 1 * S, y - 18 * S, 2 * S, 2 * S, '#E4E0D4');
   }
+  /* a post with one candle: the road to the elder */
+  function guide(g, e, d) {
+    var S = (d && d.S) || 1, x = d.sx, y = d.sy, f = calm() ? 0 : (((d.now || 0) / 180 + e.x) | 0) & 1;
+    rect(g, x - S, y - 14 * S, 2 * S, 14 * S, '#2A1A22'); rect(g, x - 3 * S, y - 2 * S, 6 * S, 2 * S, '#1B1426');
+    rect(g, x - 3 * S, y - 16 * S, 6 * S, 2 * S, '#4A3050');
+    rect(g, x - 2 * S, y - (20 + f) * S, 4 * S, (4 + f) * S, '#FF9A3C'); rect(g, x - S, y - 19 * S, 2 * S, 3 * S, '#FFF0B0');
+  }
+  /* a villager in a doorway, arm out: that way */
+  function pointer(g, e, d) {
+    var S = (d && d.S) || 1, x = d.sx, y = d.sy, robe = ['#8A5A28', '#6C57AC', '#9C3A2A', '#5C6A38'][e.n % 4], i;
+    rect(g, x - 5 * S, y - 2 * S, 10 * S, 2 * S, '#0A080E');
+    rect(g, x - 4 * S, y - 13 * S, 8 * S, 11 * S, robe); rect(g, x - 4 * S, y - 13 * S, 2 * S, 11 * S, '#1B1426');
+    rect(g, x - 3 * S, y - 20 * S, 6 * S, 7 * S, '#B07A50'); rect(g, x - 3 * S, y - 21 * S, 6 * S, 3 * S, '#1B1426');
+    rect(g, x + (e.dx - 2) * S, y - 17 * S, S, 2 * S, '#0A080E'); rect(g, x + (e.dx + 1) * S, y - 17 * S, S, 2 * S, '#0A080E');
+    /* the arm, held straight out, with a candle in the hand so it reads in the dark */
+    for (i = 3; i <= 12; i++) rect(g, x + e.dx * i * S - S, y + (-12 + e.dy * (i - 3)) * S, 3 * S, 3 * S, i > 7 ? '#E4C0A0' : robe);
+    rect(g, x + e.dx * 14 * S - S, y + (-14 + e.dy * 11) * S, 3 * S, 4 * S, '#FF9A3C');
+    rect(g, x + e.dx * 14 * S, y + (-13 + e.dy * 11) * S, S, 2 * S, '#FFF0B0');
+  }
+  function guidePixi(root, e, d) {
+    var S = (d && d.S) || 1, lk = NEU.engineLook;
+    guide(lk.pixiContext(root, { prefix: 'engine/room/' }), e, d);
+    if (lk.glowPixi) lk.glowPixi(root, d.sx, d.sy - 18 * S, 16 * S, '#FF9A3C', 0.3);
+  }
+  function pointerPixi(root, e, d) { pointer(NEU.engineLook.pixiContext(root, { prefix: 'engine/room/' }), e, d); }
+  function guideLight() { return { r: 30, col: '#FF9A3C', glow: 0.22, a: 0.85 }; }
+
   function lampLight(e, d) {
     if (calm()) return { r: 28, col: '#E04A3A', glow: 0.2, a: 0.7 };
     if (alarmOn(d)) return { r: 36, col: '#E04A3A', glow: 0.35, a: 1 };
@@ -374,6 +525,19 @@
       light: lampLight,
       width: function () { return 6; }
     });
+    NEU.engineKinds.kind('guide', {
+      interactive: function () { return false; },
+      draw: guide,
+      drawPixi: guidePixi,
+      light: guideLight,
+      width: function () { return 6; }
+    });
+    NEU.engineKinds.kind('pointer', {
+      interactive: function () { return false; },
+      draw: pointer,
+      drawPixi: pointerPixi,
+      width: function () { return 10; }
+    });
     NEU.engineKinds.kind('figure', {
       interactive: function () { return false; },
       draw: drawFigure,
@@ -384,22 +548,25 @@
 
   NEU.chase = {
     SPEED: SPEED,
+    OPEN: OPEN,
     PERIOD: PERIOD,
     catches: 0,
     over: figureMet(),
+    waking: false,
+    wake: wake,
+    hunting: function () { return lockdown() && !figureMet(); },
     step: step,
     nextCell: nextCell,
     arrive: arrive,
     bind: function (room) {
-      var base, prev, far;
+      var base, prev, way: any = null;
       if (!room || !room.entities || !room.entities.slice) return;
       base = room.entities.slice();
       prev = room.onEnter;
-      far = farCell(room);
       Object.defineProperty(room, 'entities', {
         configurable: true,
         get: function () {
-          var out, i, e;
+          var out, i, e, fig;
           if (!lockdown()) return base;
           out = [];
           for (i = 0; i < base.length; i++) {
@@ -408,19 +575,25 @@
             out.push(e);
           }
           if (!NEU.chase.over) {
-            out.push({ t: 'chaser', x: far.x, y: far.y, acc: 0 });
+            /* off the map until the first tick drops it near you */
+            out.push({ t: 'chaser', x: -20, y: -20, acc: 0, unplaced: 1 });
             out.push({ t: 'alarm', x: 1, y: 1 });
             out.push({ t: 'alarm', x: Math.max(1, room.w - 2), y: 1 });
           }
-          if (room.id === 's11_elder') {
-            out.push({ t: 'figure', x: 5, y: 6, figure: 1 });
-            out.push({ t: 'trigger', x: 5, y: 6, once: 1, run: function () { arrive(); } });
+          fig = FIG[room.id];
+          if (fig && !NEU.chase.over) {
+            if (!way) way = guides(room);
+            out.push.apply(out, way.map(function (w) { return Object.assign({}, w); }));
+            out.push({ t: 'figure', x: fig.x, y: fig.y, figure: 1 });
+            out.push({ t: 'trigger', x: fig.x, y: fig.y, once: 1, run: function () { arrive(); } });
           }
           return out;
         }
       });
       room.onEnter = function (c) {
         syncDom();
+        /* a reload in the middle of the ending: it plays again */
+        if (c.flagged('s_figure') && c.flagged('draedon_won') && !c.flagged('finale_seen') && NEU.finale) NEU.finale.open();
         if (lockdown()) {
           if (!NEU.chase.over && NEU.talk && !c.flagged('s_lock_said')) {
             c.flag('s_lock_said', 1);
@@ -437,7 +610,7 @@
     NEU.kernel.register('chase', {
       open: function () {},
       close: function () {},
-      running: function () { return lockdown() && !NEU.chase.over; },
+      running: function () { return lockdown() && !NEU.chase.over && !NEU.chase.waking; },
       tick: function (dt) { step(dt); }
     });
     if (NEU.kernel.scenes && NEU.kernel.scenes.engine && !NEU.kernel.scenes.engine.__chase) {

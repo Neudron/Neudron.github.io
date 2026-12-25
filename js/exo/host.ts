@@ -115,6 +115,11 @@ export class Host {
       else if (l === 'Enter' || l === 'z') this.start(ORDER[this.sel]);
       return;
     }
+    /* his countdown: C is the SOUL SHIELD itself, one press, and nothing opens the strip */
+    if (this.end && this.mode === 'fight' && s?.act === 3 && (l === 'c' || l === 'z')) {
+      if (l === 'c' && down && !repeat && this.end.mode === 'nuke') this.end.shield = true;
+      return;
+    }
     /* an open C strip owns every press, arrows and W S included */
     if (down && s && this.mode === 'fight' && s.kit.stripOpen) { s.kit.keydown(l); return; }
     const dir = l === 'ArrowLeft' || l === 'a' ? 'left' : l === 'ArrowRight' || l === 'd' ? 'right' : l === 'ArrowUp' || l === 'w' ? 'up' : l === 'ArrowDown' || l === 's' ? 'down' : l === 'Shift' ? 'focus' : '';

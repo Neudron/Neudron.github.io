@@ -1622,7 +1622,7 @@ function updateDeath(hud: HudState, h: Host, st: Stage, s: Sim, dt: number, w: n
   if (h.mode !== 'dead') {
     hud.deathT = 0;
     hud.deathLayer.visible = false;
-    const hideEnd = !!(h.end && (h.end.flash > 0.1 || h.end.mode === 'fall' || h.end.mode === 'wake'));
+    const hideEnd = !!(h.end && h.end.mode !== 'fight');   /* from the countdown on, the screen is his scene */
     hud.stripLayer.visible = !hideEnd;
     hud.platesLayer.visible = !hideEnd;
     return;

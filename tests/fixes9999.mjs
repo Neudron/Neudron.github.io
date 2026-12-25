@@ -7,7 +7,7 @@ const rows = (NEU) => { const out = []; for (const g of NEU.quest.view().groups 
 console.log('\n1. the steps');
 {
   const b = boot(), NEU = b.NEU, Q = NEU.quest;
-  ok('35 steps', NEU.act4.steps.length === 35, NEU.act4.steps.length);
+  ok('36 steps', NEU.act4.steps.length === 36, NEU.act4.steps.length);
   for (const f of ['painting_found', 'mtn_evil', 'dad_note', 'photo']) NEU.save.flag(f, 1);
   NEU.act4.install();
   for (const id of ['a4_paint', 'a4_down', 'a4_note', 'a4_photo']) ok(id + ' done from its flag', Q.has(id));
@@ -17,7 +17,7 @@ console.log('\n1. the steps');
   const done2 = ['a4_paint', 'a4_ride', 'a4_lift', 'a4_summit', 'a4_down', 'a4_parcel', 'a4_note', 'a4_photo', 'a4_well', 'a4_exo', 'a4_draedon'].filter(i => Q.has(i)).join();
   ok('sync twice changes nothing', done1 === done2, done1 + ' / ' + done2);
   const order = NEU.act4.steps.map(s => s.id), ia = order.indexOf('a4_end');
-  ok('the new steps follow a4_end in the plan order', order.slice(ia + 1).join() === 'a4_paint,a4_ride,a4_lift,a4_summit,a4_down,a4_parcel,a4_note,a4_photo,a4_well,a4_exo,a4_draedon', order.slice(ia + 1).join());
+  ok('the new steps follow a4_end in the plan order', order.slice(ia + 1).join() === 'a4_paint,a4_ride,a4_lift,a4_summit,a4_down,a4_parcel,a4_note,a4_photo,a4_well,a4_exo,a4_draedon,a4_finale', order.slice(ia + 1).join());
 }
 console.log('\n2. the garage row');
 {

@@ -442,7 +442,7 @@ console.log('\n9. the hotdog');
   ok('the ending exists', typeof NEU.act4.ending === 'function');
   ok('>>> and it has the hotdog <<<', /hotdog/.test(AC));
   /* f1e21d2 added 'bring the mushrooms to the pot' (a4_pot) */
-  ok('act IV has 35 objectives', NEU.act4.steps.length === 35);
+  ok('act IV has 36 objectives', NEU.act4.steps.length === 36);
 
   NEU.act4.ending();
   ok('finishing sets the flag', NEU.save.flagged('act4_done') === true);

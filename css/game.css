@@ -1597,22 +1597,26 @@ html.rm .elv, html.rm .elv * { animation: none !important; transition: none !imp
   position: absolute; top: 64px; left: 0; right: 0; margin: 0;
   text-align: center; font: 400 32px/1 "Pixelify Sans", sans-serif; pointer-events: none;
 }
-/* the one instruction of the ending sits clear above the 56px HUD strip; the count beside the falling warhead, right-aligned so digits never jump */
+/* the ending is a scene: letterbox, the count dead centre under the falling warhead, one instruction */
+.draedon.is-nuke::before, .draedon.is-nuke::after {
+  content: ''; position: absolute; left: 0; right: 0; height: 8vh; background: #05040B; z-index: 1; pointer-events: none;
+}
+.draedon.is-nuke::before { top: 0; }
+.draedon.is-nuke::after { bottom: 0; }
 .draedon__bang {
-  position: absolute; left: calc(50% - 252px); bottom: 82px; margin: 0;
+  position: absolute; left: calc(50% - 252px); bottom: calc(8vh + 16px); margin: 0; z-index: 2;
   color: #ff0; font: 700 64px/1 var(--font); pointer-events: none;
   filter: sepia(.28) saturate(.82); text-shadow: 3px 3px 0 #05060B;
 }
 .draedon__prompt {
-  position: absolute; left: 50%; transform: translateX(-50%); bottom: 86px; width: 540px; box-sizing: border-box; padding: 12px 24px 12px 62px; margin: 0;
-  background: rgba(5, 6, 11, .92); border: 2px solid #5FD06A;
+  position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(8vh + 20px); width: 540px; max-width: calc(100vw - 16px); box-sizing: border-box; padding: 12px 24px 12px 62px; margin: 0;
+  background: rgba(5, 6, 11, .92); border: 2px solid #A68BC0;
   text-align: center; color: #FFF1B0; font: 700 28px/1 var(--font); text-shadow: 2px 2px 0 #05060B; pointer-events: none;
 }
 .draedon__prompt[hidden] { display: none; }
-.draedon__bang { z-index: 1; }
 .draedon__count {
-  position: absolute; right: calc(50% + 96px); top: 26vh; margin: 0; text-align: right;
-  color: #FFF1B0; font: 400 max(96px, 16vh)/1 "Pixelify Sans", sans-serif; text-shadow: 4px 4px 0 #05060B;
+  position: absolute; left: 0; right: 0; top: 54vh; margin: 0; text-align: center; z-index: 2;
+  color: #FFF1B0; font: 400 max(96px, 18vh)/1 "Pixelify Sans", sans-serif; text-shadow: 4px 4px 0 #05060B, -4px 4px 0 #05060B, 0 -4px 0 #05060B;
   pointer-events: none;
 }
 .draedon__hud {
@@ -1669,6 +1673,23 @@ html.rm .note, html.rm .note * { animation: none !important; transition: none !i
 html.rm #sAlarm.s-alarm { animation: none; opacity: 0.85; }
 
 
+/* The waking and a catch (chase.js): two eyelids, stepped, never a soft fade. Under .tbox (96). */
+.wake { position: fixed; inset: 0; z-index: 90; overflow: hidden; }
+.wake i { position: absolute; left: 0; right: 0; height: 50%; background: #05040B; animation: wake-top 1600ms steps(10) 2200ms forwards; }
+.wake i:first-child { top: 0; }
+.wake i + i { bottom: 0; animation-name: wake-bottom; }
+.wake b { position: absolute; inset: 0; background: #E4E0D4; animation: wake-white 1400ms steps(7) 300ms forwards; }
+@keyframes wake-white { to { opacity: 0; } }
+@keyframes wake-top { 30% { transform: translateY(-24%); } 50% { transform: translateY(0); } 100% { transform: translateY(-100%); } }
+@keyframes wake-bottom { 30% { transform: translateY(24%); } 50% { transform: translateY(0); } 100% { transform: translateY(100%); } }
+.wake--caught i { animation-duration: 360ms; animation-delay: 120ms; }
+.wake--still i, html.rm .wake i { animation: none; }
+.wake-line {
+  position: fixed; left: 50%; top: 24px; transform: translateX(-50%); z-index: 90; margin: 0; padding: 8px 16px;
+  width: max-content; max-width: calc(100vw - 48px); text-align: center; pointer-events: none;
+  background: #05040B; border: 2px solid #A68BC0; color: #E4E0D4; font: 400 24px/1.25 "Pixelify Sans", sans-serif;
+}
+
 /* Supreme finale (js/act4/finale.js). Under .tbox (96). */
 .finale { position: fixed; inset: 0; z-index: 76; background: #07060c; }
 .finale[hidden] { display: none !important; }
@@ -1678,6 +1699,22 @@ html.rm #sAlarm.s-alarm { animation: none; opacity: 0.85; }
   text-align: center; color: #e8d4ff; pointer-events: none;
   font: 400 64px/1 "Pixelify Sans", sans-serif;
 }
+/* the box stays off the hero (under him while he hangs, above once he is by the fire), and the word steps aside for it */
+body:has(.finale:not(.is-still)) .tbox { top: auto; bottom: 24px; }
+body:has(.finale.is-still) .tbox { top: 24px; bottom: auto; }
+body:has(#tbox:not([hidden])) .finale__word { visibility: hidden; }
+.finale__roll {
+  position: absolute; left: 16px; right: 16px; top: 30vh; text-align: center; pointer-events: none;
+  color: #E4E0D4; font: 400 24px/1.3 "Pixelify Sans", sans-serif; text-shadow: 2px 2px 0 #05040B;
+}
+.finale__roll p { margin: 0 0 16px; }
+.finale__roll p:last-child:not(:only-child) { color: #B892FF; }
+.finale__skip {
+  position: absolute; right: 24px; bottom: 16px; margin: 0; padding-bottom: 4px; color: #9a90bc;
+  font: 400 16px/1.25 "Pixelify Sans", sans-serif;
+  background: linear-gradient(#A68BC0, #A68BC0) 0 100% / var(--hold, 0%) 2px no-repeat;
+}
+.finale__skip[hidden] { display: none; }
 html.rm .finale, html.rm .finale * { animation: none !important; transition: none !important; }
 
 

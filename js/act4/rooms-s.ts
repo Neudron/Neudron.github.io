@@ -31,7 +31,8 @@
     colours: { '#': '#2A2118', '.': '#3A2A1C', ',': '#5A4030', '=': '#1A1410' }
   });
 
-  function say(c, lines, cue?) { c.say(lines, 'narr', cue); }
+  /* nobody stops to read while being hunted: a box would hold both of you still */
+  function say(c, lines, cue?) { if (!(NEU.chase && NEU.chase.hunting && NEU.chase.hunting())) c.say(lines, 'narr', cue); }
   function keyName(def) { return NEU.keys ? NEU.keys.label(def) : def; }
 
   /* A clearing, not a yard. Interior is one ground material; the rim is
@@ -576,19 +577,6 @@
     }
     return done === V_PUZZLES.length;
   }
-  /* The elder area carries the chase figure because the merged room id is
-     s_village, not s11_elder; chase.js keeps its own bind and step. */
-  function elderEnter(c) {
-    var prev = VDEFS.s11_elder.onEnter, list, i, x = 41, y = 54;
-    if (prev) prev(c);
-    if (!NEU.save || (NEU.chase && NEU.chase.over)) return;
-    if (!NEU.save.flagged('s_lockdown') && !NEU.save.flagged('draedon_won')) return;
-    list = c.ents();
-    for (i = 0; i < list.length; i++) if (list[i].t === 'figure') return;
-    list.push({ t: 'figure', x: x, y: y, figure: 1 });
-    list.push({ t: 'trigger', x: x, y: y, once: 1,
-      run: function () { if (NEU.chase && NEU.chase.arrive) NEU.chase.arrive(); } });
-  }
   /* Hand-merged on purpose, not E.merge: fixed 84x88 'd' canvas, post-paint carves and banks, sites; E.merge fills '#' and sizes from bbox. Needs an engine API change. */
   function mergeVillage() {
     var rows = vGrid(), ids = Object.keys(V_ORIGIN), i, k, id, o, def, es, e, copy,
@@ -617,7 +605,7 @@
       rowsOf = def.tiles.split('\n').filter(function (r) { return r.length; });
       areas.push({ id: id, x0: o[0], y0: o[1], x1: o[0] + rowsOf[0].length - 1,
         y1: o[1] + rowsOf.length - 1, spawn: id + '_' + V_LAND[id],
-        onEnter: id === 's11_elder' ? elderEnter : def.onEnter });
+        onEnter: def.onEnter });
       st = V_STYLE[id];
       sites.push({ id: id, x0: o[0], y0: o[1], w: rowsOf[0].length, h: rowsOf.length,
         mat: st.mat, edge: st.edge, amb: st.amb,

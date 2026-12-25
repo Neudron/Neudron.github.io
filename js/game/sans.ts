@@ -1131,13 +1131,15 @@
   }, true);
   addEventListener('blur', cancelXHold);
   document.addEventListener('visibilitychange', function () { if (document.hidden) cancelXHold(); });
-  /* Dark door: engine.js skips dialogue only with no minigame up, and dark.js
-     eats Z (interact) while the box is open. Capture phase takes the key first. */
+  /* A kernel scene that lets the box talk over it (`talks`): engine.js only advances
+     dialogue with no minigame up, and the scene would eat the key. Capture phase takes it first. */
   addEventListener('keydown', function (e) {
-    if (NEU.activeMinigame !== 'dark' || !NEU.tboxOpen || !NEU.tboxOpen() || !/^(z|x|enter)$/i.test(e.key)) return;
+    var K = NEU.kernel, scene = K && K.scenes && K.scenes[K.current()];
+    if (!(scene && scene.talks) && NEU.activeMinigame !== 'dark') return;
+    if (!NEU.tboxOpen || !NEU.tboxOpen() || !/^(z|x|enter)$/i.test(e.key)) return;
     e.preventDefault();
     e.stopImmediatePropagation();
-    NEU.talk.ff();
+    if (!e.repeat) NEU.talk.ff();
   }, true);
   NEU.hush = function () { shutUp(); };
   /* Watchers get (index, total) as each line starts and (-1, -1) when

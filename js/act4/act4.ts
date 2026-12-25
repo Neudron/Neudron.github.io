@@ -86,7 +86,8 @@
     { id: 'a4_photo',   text: 'look closer',                      flag: 'photo' },
     { id: 'a4_well',    text: 'find water',                       flag: 'solved:s2_well' },
     { id: 'a4_exo',     text: 'outlast the machines',             flag: 'exo_won' },
-    { id: 'a4_draedon', text: 'meet whoever built them',          flag: 'draedon_won' }
+    { id: 'a4_draedon', text: 'meet whoever built them',          flag: 'draedon_won' },
+    { id: 'a4_finale',  text: 'run to the elder',                 flag: 'finale_seen' }
   ];
 
   function install() {

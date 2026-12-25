@@ -14,6 +14,9 @@
   var live = false, age = 0, beam = 0, skin = 1, bodyY = START, fade = 1;
   var still = false, granted = false, shook = false, hitOnce = false, burstOnce = false, fxT = -1;
   var parts = [], shedT = 0, shedN = 0;
+  /* after the gift: 'play' -> 'rest' (by the fire) -> 'credits' -> 'last' -> the village, at peace */
+  var phase = 'play', pt = 0, holdT = -1, rollEl = null, skipEl = null;
+  var REST_FOR = 4.5, LINE_EVERY = 0.7, AFTER_ROLL = 5, LAST_FOR = 3.5, HOLD_SKIP = 1;
   var root = null, wordEl = null, g = null, cv = null, off = null;
 
   function reduced() {
@@ -37,10 +40,10 @@
     for (i = 0; i < parts.length; i++) copy.push({ x: parts[i].x, y: parts[i].y });
     return {
       beam: beam, skin: skin, bodyY: bodyY, fireY: FIRE, fade: fade,
-      still: still, granted: granted, shook: shook, parts: copy
+      still: still, granted: granted, shook: shook, parts: copy, phase: phase
     };
   }
-  function grant() {
+  function grant(quiet?) {
     var i;
     if (granted) return;
     granted = true;
@@ -48,7 +51,68 @@
     if (NEU.settings && NEU.settings.debug) NEU.settings.debug.log('finale', 'grant ' + GRANTS.join(','));
     if (NEU.save) for (i = 0; i < GRANTS.length; i++) NEU.save.give(GRANTS[i]);
     if (NEU.juice && NEU.juice.hit) NEU.juice.hit('large');
-    if (NEU.talk) NEU.talk(['Supreme.', 'the snails are done.'], 'figure');
+    if (!quiet && NEU.talk) NEU.talk(['Supreme.', 'the snails are done.'], 'figure');
+  }
+  function credits() {
+    var t = Math.floor(NEU.save && NEU.save.playtime ? NEU.save.playtime() : 0), stats = [];
+    if (t >= 60) stats.push('time played ' + (t >= 3600 ? Math.floor(t / 3600) + 'h ' : '') + Math.floor(t % 3600 / 60) + 'm');
+    if (NEU.diff && NEU.diff.name) stats.push(String(NEU.diff.name()).toLowerCase());
+    if (NEU.chase && NEU.chase.catches) stats.push('caught ' + NEU.chase.catches + 'x');
+    return [
+      'design, code, art direction, music: neu',
+      'undertale + deltarune sprites: toby fox',
+      'terraria boss reference, exo art + audio: the calamity team',
+      'boss mechanics: infernum (javyz), wrath of the machines (lucille karma)',
+      'arrow art: the funkin\' crew',
+      'fonts: jayvee enaguas, determination mono',
+      'vfx bursts: un tied games. cc0 shots: opengameart',
+      'undertale webfont kit: carter sande',
+      stats.join('  ·  ')
+    ].filter(Boolean);
+  }
+  function setPhase(p) {
+    phase = p; pt = 0;
+    if (!root) return;
+    if (p === 'rest') { shed = []; power = 0; }
+    if (p === 'credits' || p === 'last') {
+      if (!rollEl) {
+        rollEl = document.createElement('div'); rollEl.className = 'finale__roll'; root.appendChild(rollEl);
+        skipEl = document.createElement('p'); skipEl.className = 'finale__skip'; root.appendChild(skipEl);
+      }
+      rollEl.textContent = '';
+      (p === 'last' ? ['the village sleeps easy. go on.'] : credits()).forEach(function (s) {
+        var line = document.createElement('p'); line.textContent = s; if (p === 'credits' && !reduced()) line.style.visibility = 'hidden'; rollEl.appendChild(line);
+      });
+      skipEl.hidden = p === 'last';
+      skipEl.textContent = 'hold ' + (NEU.keys && NEU.keys.label ? NEU.keys.label('z') : 'z') + ' to skip';
+    }
+  }
+  /* the story after the beam. A box on screen holds it. */
+  function after(t) {
+    var i, n;
+    if (phase === 'play') {
+      if (granted && !(NEU.tboxOpen && NEU.tboxOpen())) setPhase('rest');
+      return;
+    }
+    pt += t;
+    if (phase === 'rest') { if (pt > REST_FOR) setPhase('credits'); return; }
+    if (phase === 'last') { if (pt > LAST_FOR) close(); return; }
+    n = rollEl ? rollEl.children.length : 0;
+    for (i = 0; i < n; i++) if (pt > i * LINE_EVERY) rollEl.children[i].style.visibility = '';
+    if (holdT >= 0) {
+      holdT += t;
+      if (skipEl) skipEl.style.setProperty('--hold', Math.min(100, Math.round(holdT / HOLD_SKIP * 10) * 10) + '%');
+    } else if (skipEl) skipEl.style.setProperty('--hold', '0%');
+    if (holdT >= HOLD_SKIP || pt > n * LINE_EVERY + AFTER_ROLL) { holdT = -1; setPhase('last'); }
+  }
+  /* any way out of the ending is the ending: the village is at peace */
+  function settle() {
+    if (!NEU.save || !NEU.save.flagged || !NEU.save.flagged('draedon_won')) return;   /* a rewatch before the fight stamps nothing */
+    NEU.save.flag('s_figure', 1); NEU.save.flag('finale_seen', 1); NEU.save.flag('s_lockdown', 0);
+    if (NEU.chase) NEU.chase.over = true;
+    var E = NEU.engine;
+    if (E && E.running && E.room === 's_village' && E.warp) E.warp('s11_elder', 'north');
+    else if (NEU.save.capture) NEU.save.capture();
   }
   function spawnAcid() {
     if (parts.length) return;
@@ -108,7 +172,7 @@
     }
   }
   /* ── art: 480 x 270. Static planes are baked once per light level; the frame is composed on one canvas ──── */
-  var FLOOR = 243, HX = 213, FIRE_X = 284, FIRE_Y = 224, MOON_X = 132, MOON_Y = 48, MOON_R = 27;
+  var SIT = 22, FLOOR = 243, HX = 213, FIRE_X = 284, FIRE_Y = 224, MOON_X = 132, MOON_Y = 48, MOON_R = 27;
   var ORX = 100, ORY = 130, SLOPE = (START + 37 - ORY) / (HX - ORX);   /* the beam: a straight line from the palm through the chest */
   var art = null, shed = [], embers = [], power = 1, cv2 = null, c2 = null;
   function mk(w, h) {
@@ -631,6 +695,7 @@
     if (rm || !(Math.floor(T * 0.7) & 1)) c.drawImage(art.stars[2], 0, 0);
     [[0, 60, 96, 1.6], [1, 300, 128, 2.4], [2, 178, 150, 3.4]].forEach(function (s) { c.drawImage(art.clouds[s[0]], Math.round((s[1] + T * s[3]) % (W + 200)) - 100, s[2]); });
     c.drawImage(art.far, 0, 0);
+    if (phase === 'credits' || phase === 'last') { c.drawImage(art.stage[0], 0, 0); c.drawImage(art.near, 0, 0); return; }
     if (!rm && Math.floor(T * 1.3) % 5 === 2) F(c, 330, 168, 2, 3, '#a8583c');
     for (i = 0; i < 2; i++) { x = Math.floor(T * (3 + i * 3)) % W; c.drawImage(art.mist[i], -x, 200 + i * 12); if (x) c.drawImage(art.mist[i], W - x, 200 + i * 12); }
     /* stone: dark first, then lit as far as the beam has reached */
@@ -659,7 +724,12 @@
     held = on && tip > HX - 10 && by < START + 12;
     x = HX - 15;
     if (by >= REST) F(c, HX - 13, FLOOR - 1, 27, 2, '#120a22'), F(c, HX - 9, FLOOR + 1, 19, 1, '#120a22');
-    if (skin >= 1 && by < REST) {
+    if (phase === 'rest') {   /* he sits down by it */
+      x += SIT;
+      F(c, x + 1, FLOOR - 1, 46, 2, '#120a22');
+      c.drawImage(art.bone, 0, 0, 30, 45, x, FLOOR - 45 + (rm ? 0 : Math.floor(T * 1.1) & 1), 30, 45);
+      for (i = 0; i < 2; i++) { F(c, x + 12 + i * 4, FLOOR - 4 + i * 2, 22, 3, '#1B1426'); F(c, x + 12 + i * 4, FLOOR - 4 + i * 2, 21, 2, i ? '#E8DCC8' : '#C9B9A2'); F(c, x + 32 + i * 4, FLOOR - 7 + i * 2, 4, 5, '#E8DCC8'); }
+    } else if (skin >= 1 && by < REST) {
       if (held) {
         by += Math.floor(T * 7) & 1; drawWake(c, T, by); drawScarf(c, T, HX + 9, by + 27, false);
         if (!noFlash() && (age > 0.46 && age < 0.72 || age > 1.14 && age < 1.4)) { c.drawImage(art.rayBody, x, by); c.drawImage(art.rayBone, x, by); }
@@ -676,7 +746,7 @@
       i = rm ? 0 : Math.floor(T * 1.1) & 1;   /* it breathes out of habit */
       c.drawImage(art.bone, 0, 30, 30, 22, x, by + 30, 30, 22); c.drawImage(art.bone, 0, 0, 30, 30, x, by + i, 30, 30);
     }
-    for (i = 0; i < parts.length; i++) { p = parts[i]; F(c, Math.round(p.x) - 1, Math.round(p.y), 4, 2, p.c); F(c, Math.round(p.x), Math.round(p.y) - 1, 2, 4, p.c); }
+    if (phase === 'play') for (i = 0; i < parts.length; i++) { p = parts[i]; F(c, Math.round(p.x) - 1, Math.round(p.y), 4, 2, p.c); F(c, Math.round(p.x), Math.round(p.y) - 1, 2, 4, p.c); }
     c.drawImage(art.near, 0, 0);
   }
   function draw() {
@@ -688,14 +758,15 @@
       root.style.opacity = fade >= 1 ? '1' : String(Math.round(fade * 100) / 100);
       if (still) root.classList.add('is-still');
     }
-    if (wordEl) wordEl.hidden = beam < 0.85;
+    if (wordEl) wordEl.hidden = beam < 0.85 || phase === 'credits' || phase === 'last';
     compose();
     shookNow = NEU.juice && NEU.juice.begin && NEU.juice.begin(g, W, H);
     if (shookNow) shook = true;
     g.drawImage(cv2, 0, 0);
-    if (skin <= 0) {   /* pinpoints in the sockets: he is still looking at the fire */
-      i = reduced() ? 0 : Math.floor(age * 1.1) & 1; y = Math.round(bodyY) + 17 + i;
-      if (reduced() || Math.floor(age * 3) % 13 !== 6) { F(g, HX - 7, y, 2, 2, '#F4F0E6'); F(g, HX + 7, y, 2, 2, '#F4F0E6'); }
+    if (skin <= 0 && (phase === 'play' || phase === 'rest')) {   /* pinpoints in the sockets: he is still looking at the fire */
+      i = reduced() ? 0 : Math.floor(age * 1.1) & 1; y = phase === 'rest' ? FLOOR - 45 + 17 + i : Math.round(bodyY) + 17 + i;
+      var ex = HX + (phase === 'rest' ? SIT : 0);
+      if (reduced() || Math.floor(age * 3) % 13 !== 6) { F(g, ex - 7, y, 2, 2, '#F4F0E6'); F(g, ex + 7, y, 2, 2, '#F4F0E6'); }
     }
     if (fxT >= 0 && fxT <= 0.9 && NEU.fxBurst && !noFlash()) NEU.fxBurst(g, 'fxGigBoomV', HX, REST + 20, fxT / 0.9, 1.5);
     if (shookNow && NEU.juice.end) NEU.juice.end(g, shookNow);
@@ -760,13 +831,19 @@
     var t;
     if (!live) return null;
     t = Math.min(0.05, Math.max(0, dtMs) / 1000);
-    if (reduced()) calm(t);
-    else play(t);
+    /* his line comes before the beam, and the beam waits for it */
+    if (!(age === 0 && NEU.tboxOpen && NEU.tboxOpen())) {
+      if (reduced()) calm(t);
+      else play(t);
+      after(t);
+    }
+    if (!live) return null;
     paint();
     return snapshot();
   }
   function close() {
-    if (live) grant();
+    var was = live;
+    if (live) grant(true);
     live = false;
     if (NEU.activeMinigame === 'finale') NEU.activeMinigame = null;
     if (off) off();
@@ -774,18 +851,25 @@
     NEU.gfx && NEU.gfx.release('finale');
     if (root && root.parentNode) root.parentNode.removeChild(root);
     root = null;
-    wordEl = null;
+    wordEl = rollEl = skipEl = null;
     g = null;
     cv = null;
     if (NEU.kernel && NEU.kernel.current() === 'finale') NEU.kernel.pop();
+    if (was) { if (NEU.talk && NEU.talk.close) NEU.talk.close(); settle(); }
   }
   function onKey(e) {
     var k;
-    if (!live || e.type !== 'keydown') return;
+    if (!live) return;
     if (NEU.kernel && NEU.kernel.current() !== 'finale') return;
-    if (NEU.tboxOpen && NEU.tboxOpen()) return;
     k = routeKey(e);
-    if (k === 'x' || k === 'Escape' || ((k === 'z' || k === 'Enter' || k === ' ') && granted)) close();
+    if (k !== 'x' && k !== 'z' && k !== 'Enter' && k !== ' ' && k !== 'Escape') return;
+    e.preventDefault();
+    if (e.type === 'keyup') { holdT = -1; return; }
+    if (k === 'Escape') { close(); return; }
+    if (NEU.tboxOpen && NEU.tboxOpen()) return;
+    if (phase === 'play' && k === 'x') close();
+    else if (phase === 'last' && !e.repeat) close();
+    else if (phase === 'credits' && !e.repeat) holdT = 0;
   }
   function open() {
     if (live) return;
@@ -800,6 +884,7 @@
     shed = [];
     embers = [];
     still = false;
+    phase = 'play'; pt = 0; holdT = -1;
     if (reduced()) {
       beam = 1; skin = 0; bodyY = REST; fade = 0;
       parts = [{ x: HX, y: REST + 8, vx: 0, vy: 0, c: ACID_LO }];
@@ -824,9 +909,11 @@
     root.appendChild(wordEl);
     document.body.appendChild(root);
     g = cv.getContext('2d');
-    off = function () { removeEventListener('keydown', onKey); };
+    off = function () { removeEventListener('keydown', onKey); removeEventListener('keyup', onKey); };
     addEventListener('keydown', onKey);
+    addEventListener('keyup', onKey);
     if (NEU.kernel && NEU.kernel.current() !== 'finale') NEU.kernel.push('finale');
+    if (NEU.talk) NEU.talk(['a hood. no face. the thing behind you stops.'], 'narr', 'eyes');
     paint();
   }
 
@@ -835,7 +922,7 @@
     get state() { return live ? snapshot() : null; }
   };
   if (NEU.kernel) NEU.kernel.register('finale', {
-    tick: step, open: open, close: close,
+    tick: step, open: open, close: close, talks: true,
     running: function () { return live; },
     snapshot: function () { return NEU.gfx && NEU.gfx.mounted === 'finale' ? NEU.gfx.snapshot() : cv; }
   });

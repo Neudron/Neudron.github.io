@@ -1,6 +1,6 @@
 /* boss-draedon — the door between the classic page and Draedon's fight (js/exo/draedon.ts, drawn by the Exo stage).
    It holds what the rest of the game asks for: NEU.draedon, the 'draedon' kernel scene, practice, the pause panel,
-   the countdown's DOM, the box breaking, draedon_won and the wake in the village. */
+   the countdown's DOM, draedon_won and the wake in the village. */
 (function () {
   'use strict';
   var NEU: any = window.NEU = window.NEU || {} as any;
@@ -18,14 +18,14 @@
   var hudEl = document.getElementById('draedonHud');
   var LOOK = { 1: '#101820', 2: '#241808', 3: '#0c2814' };
   var h: any = null, practice = false, god = false, paused = false, leaving = false, waiting: any = 0;
-  var max = 100, shattered = 0, musicPhase = -1, run: any = null, atkId: any = null, atkAt = 0;
+  var max = 100, musicPhase = -1, run: any = null, atkId: any = null, atkAt = 0;
   var lastVuln: any = null, lastNuke: any = null, lastPrompt: any = null, lastCount: any = null;
   var state: any = {
     mode: 'fight', phase: 1, hp: max, max: max, attack: null, attackFrame: 0,
     vulnerable: false, telegraph: null, hazard: null, frame: 0,
-    parallax: 0, bg: LOOK[1], playerHp: 6, pmax: 6, tp: 0, strip: false,
+    parallax: 0, bg: LOOK[1], playerHp: 6, pmax: 6, tp: 0, strip: false, shield: false,
     haze: 0, fog: 0, count: 0, digitH: 80, flash: 0, flashes: 0,
-    shattered: 0, soulY: 0, bodyY: 0, room: null
+    soulY: 0, bodyY: 0, room: null
   };
 
   function host() {
@@ -45,11 +45,12 @@
     if (vulnEl && word !== lastVuln) { vulnEl.textContent = word; lastVuln = word; }
     if (bangEl && nuke !== lastNuke) {
       lastNuke = nuke;
+      wrap.classList.toggle('is-nuke', nuke);
       bangEl.hidden = !nuke;
       bangEl.style.color = '#ff0'; bangEl.style.fontSize = '64px'; bangEl.style.fontWeight = '700';
     }
     if (promptEl) {
-      txt = nuke ? 'press [' + keyName() + ']: SOUL SHIELD' : '';
+      txt = !nuke ? '' : state.shield ? 'SOUL SHIELD UP' : 'press [' + keyName() + ']: SOUL SHIELD';
       if (txt !== lastPrompt) {
         lastPrompt = txt;
         promptEl.hidden = !nuke;
@@ -66,7 +67,7 @@
   function publish() {
     var s = h && h.sim, e = h && h.end, T, d, i, z;
     if (!s || !e) return;
-    if (run !== e) { run = e; shattered = 0; atkId = null; }   /* a new run: a retry, a restart, a jump */
+    if (run !== e) { run = e; atkId = null; }   /* a new run: a retry, a restart, a jump */
     T = s.teams.draedon; d = s.mechs.draedon;
     state.mode = e.mode === 'lose' ? 'nuke' : e.mode;
     state.hp = state.mode === 'fight' ? Math.min(max, Math.ceil(T.hp / T.max * max - 1e-6)) : 0;
@@ -89,33 +90,22 @@
     state.playerHp = s.kit.hp; state.pmax = s.maxHp;   /* the kit's count: a HEAL shows the same frame */
     state.tp = s.kit.tp; state.strip = !!s.kit.stripOpen;
     state.haze = e.haze; state.fog = e.fog; state.count = e.count;
-    state.flash = e.flash; state.flashes = e.flashes;
-    state.shattered = shattered;
+    state.flash = e.flash; state.flashes = e.flashes; state.shield = e.shield;
     state.soulY = e.soulY; state.bodyY = e.bodyY || (s.rect.AY + s.rect.AH - 32);
     dom(state.mode === 'nuke');
   }
-  /* the countdown starts: the box breaks, once */
-  function shatter() {
-    var at, dpr;
-    if (shattered || !NEU.juice || !NEU.juice.shatter) return;
-    shattered = state.shattered = 1;
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
-    at = h.stage && h.stage.css ? h.stage.css(640, 372) : { x: innerWidth / 2, y: innerHeight / 2 };
-    NEU.juice.shatter({ canvas: cv, x: (at.x * dpr) | 0, y: (at.y * dpr) | 0, transparent: true, onDone: function () {} });
-  }
   function wake() {
-    var sleep = document.getElementById('sleep');
     if (practice) { if (NEU.rush && NEU.rush.noteWin) NEU.rush.noteWin('draedon'); close(); return; }   /* P1-8: practice wake stamps nothing and stays in this room */
     if (NEU.save) NEU.save.flag('draedon_won', 1);
     dbg('boss', 'draedon win (draedon_won set)');
     dbgT('draedon-win');
-    /* Wake in the village (s1_gate) so the lockdown chase can start:
-       chase.js only ticks in `s` rooms and its figure waits in s11_elder. */
+    /* The fight leaves the kernel stack first, then the village goes on it:
+       the other way round the scene stayed buried under the room. */
     state.room = 's1_gate';
-    if (sleep) sleep.hidden = false;
-    if (NEU.engine && NEU.engine.enter) NEU.engine.enter('s1_gate', 'south');
     close();
     if (NEU.exo && NEU.exo.close) NEU.exo.close();
+    var enter = function () { if (NEU.engine && NEU.engine.enter) NEU.engine.enter('s1_gate', 'south'); };
+    if (NEU.chase && NEU.chase.wake) NEU.chase.wake(enter); else enter();
   }
   /* the warhead landed with no shield */
   function lose() {
@@ -123,8 +113,8 @@
     dbg('boss', 'draedon lose (nuke, draedon_won cleared)');
     dbgT('draedon-lose');
     if (NEU.rush && NEU.rush.noteDeath && NEU.rush.noteDeath('draedon')) { close(); return; }
-    h.save = null; h.start('thanatos');   /* this fight, from the top */
-    musicPhase = -2; publish(); phaseMusic(1);
+    h.save = null; h.start('thanatos', { act: 3 });   /* a miss replays the countdown, never the fight */
+    musicPhase = -2; publish(); phaseMusic(state.phase);
   }
   /* out of hearts: the host retries from the act, unless the rush takes it back (close after its step returns) */
   function died() {
@@ -132,15 +122,12 @@
     if (NEU.rush && NEU.rush.noteDeath && NEU.rush.noteDeath('draedon')) leaving = true;
   }
   function step(dt) {
-    var mode;
     if (paused || wrap.hidden || !h || !dt || dt < 0) return;   /* P1-13: frozen under the pause panel, no dt debt */
     if (dt > 2) dt = dt / 1000;
     if (h.sim) h.sim.god = h.god || !!(NEU.cheat && NEU.cheat.god);   /* dev `god on` (dev.js) */
-    mode = state.mode;
     h.step(Math.min(0.1, dt));
     if (leaving) { leaving = false; close(); return; }
     publish();
-    if (state.mode === 'nuke' && mode !== 'nuke') shatter();
     phaseMusic(state.phase);
     if (h.end && h.end.mode === 'wake') wake();
     else if (h.end && h.end.mode === 'lose') lose();
@@ -151,9 +138,9 @@
     B.open('draedon'); if (practice && NEU.save && NEU.save.flag) NEU.save.flag('boss_entered', 0);
     dbg('boss', 'draedon enter');
     wrap.hidden = false;
-    max = B.hp(100); run = null; shattered = 0; musicPhase = -2;
+    max = B.hp(100); run = null; musicPhase = -2;
     Object.assign(state, { mode: 'fight', phase: 1, hp: max, max: max, attack: null, vulnerable: false, telegraph: null, hazard: null, frame: 0, bg: LOOK[1],
-      playerHp: B.playerHp(6), pmax: B.playerHp(6), strip: false, haze: 0, fog: 0, count: 0, flash: 0, flashes: 0, shattered: 0, soulY: 0, room: null });
+      playerHp: B.playerHp(6), pmax: B.playerHp(6), strip: false, haze: 0, fog: 0, count: 0, flash: 0, flashes: 0, shield: false, soulY: 0, room: null });
     document.body.classList.add('is-playing');
     NEU.activeMinigame = 'draedon';
     if (NEU.kernel) NEU.kernel.push('draedon');

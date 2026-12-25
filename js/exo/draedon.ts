@@ -20,7 +20,8 @@ export const key = (a: Attack): string => a.id.replace('.', '_');
 export const ORDERS = { first: ['draedon_calipers', 'draedon_recital'], second: ['draedon_proof', 'draedon_wreck', 'draedon_laser'] };
 /** health share at which act I ends, and at which he has seen enough */
 export const GATES = { half: 0.5, end: 0.08 };
-export const SHIELD = 0.32, COUNT = 180;
+/** the countdown, in frames */
+export const COUNT = 300;
 /** his health against a mech team's: 90 to 140 seconds of fight */
 const POOL = 0.8;
 
@@ -86,29 +87,26 @@ function* ending(c: Ctx, end: End): Script {
   c.pose(d, 'talk'); say(c, 'enough. I have the number. stand where you are.', 190);
   yield* glide(c, SEAT[0], SEAT[1], 44); yield 80;
 
+  if (s.kit.stripOpen) s.kit.keydown('x');   /* one press casts from here on (host.key): no strip */
   end.mode = 'nuke'; s.phase = 'nuke'; s.lock = true; s.tone = 'green'; s.mood = 1; c.pose(d, 'type');
   c.sfx('nuke/lock'); c.ring(d.x, d.y, 200, 'green');
   end.bodyY = s.rect.AY + s.rect.AH - 32;
   const top = s.rect.AY - 80, low = s.rect.AY + s.rect.AH * 0.42;
   const bomb = c.hz({ k: 'orb', skin: 'nuke', tone: 'green', x: BOX.x, y: top, vy: (low - top) / COUNT, r: 46, warn: 1e6, own: '', cull: 400 });
-  let dome: ReturnType<Ctx['hz']> | null = null, tp = s.kit.tp;
-  /* one frame of stillness: 3 on the clock, no haze yet */
-  end.count = 3; end.haze = end.still ? 1 : 0; end.fog = end.still ? 4 : 0;
+  let dome: ReturnType<Ctx['hz']> | null = null;
+  /* one frame of stillness: 5 on the clock, no haze yet */
+  end.count = 5; end.haze = end.still ? 1 : 0; end.fog = end.still ? 4 : 0;
   yield;
   for (let i = 1; i <= COUNT; i++) {
-    end.count = Math.max(0, 3 - Math.floor(i / 60));
+    end.count = Math.max(0, 5 - Math.floor(i / 60));
     end.haze = end.still ? 1 : Math.min(1, i / 45); end.fog = Math.max(1, Math.ceil(end.haze * 4));
-    /* TP spent here is the shield going up; a short bar fills itself */
-    if (s.kit.tp < tp - 0.01) end.shield = true;
-    if (s.kit.tp < SHIELD) s.kit.addTp(0.08);
-    tp = s.kit.tp;
     if (end.shield) {
       if (!dome) { dome = c.hz({ k: 'orb', skin: 'lens', tone: 'cyan', x: F.x, y: F.y, r: 26, warn: 1e6, own: '' }); c.ring(F.x, F.y, 90, 'cyan'); c.sfx('impact/shield', 0.7); }
       dome.x = F.x; dome.y = F.y;
     }
     if (i % 4 === 0) c.burst(c.r.range(s.rect.AX, s.rect.AX + s.rect.AW), s.rect.AY + s.rect.AH - 4, 1 + Math.round(end.haze * 2), 'ember', -Math.PI / 2, 'green');
     if (i % 14 === 0) c.burst(c.r.range(s.rect.AX, s.rect.AX + s.rect.AW), s.rect.AY + c.r.range(40, s.rect.AH), 2, 'smoke', -Math.PI / 2, 'green');
-    if (i % 60 === 1) { c.sfx('nuke/beep'); c.ring(bomb.x, bomb.y, 130, 'green'); c.shake(0.12 + i / 800); }
+    if (i % 60 === 1) { c.sfx('nuke/beep'); c.ring(bomb.x, bomb.y, 130, 'green'); c.shake(0.12 + i / 1400); }
     if (i < COUNT) yield;
   }
 
@@ -117,7 +115,7 @@ function* ending(c: Ctx, end: End): Script {
   if (!end.calm) c.flash(1, 'white');
   c.shake(1); c.ring(bomb.x, bomb.y, 720, 'white'); c.burst(bomb.x, bomb.y, 60, 'boom', 0, 'green'); c.sfx('nuke/boom', 1.2);
   s.emit('impact', { x: bomb.x, y: bomb.y, n: end.calm ? 1 : 2.6, s: 'boom', tone: 'white' });
-  if (!s.kit.hit(1) && !s.god) { end.mode = 'lose'; for (;;) yield; }
+  if (!end.shield && !s.god) { end.mode = 'lose'; for (;;) yield; }
 
   end.mode = 'fall'; end.soulY = F.y; s.mood = 0; s.tone = 'violet'; d.on = false;
   yield;
