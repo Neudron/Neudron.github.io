@@ -1,10 +1,5 @@
 /* roofs.ts — "the upstairs": one rooftop world above the city, crossed with planks.
 
-   REPLACES: js/act4/gen-wex-city.ts (all 25 wex_city rooms and their 25 wexfloor/wexfx art copies), the
-     from_city_street hook in js/act4/rooms-d.ts:33-38 (this file declares that spawn itself).
-   ENGINE CHANGES IF ACCEPTED: none in the engine. Delete gen-wex-city.ts from the load list and alias the 24
-     other old ids (wex_city_02.. wex_high_bridge) to wex_city_01 so an old save parked in one of them lands here.
-
    Rules (the game and proof() share them):
      a plank fits ONE width: the pale short one 2 tiles, the strapped long beam 3 tiles.
      z lays it straight ahead; z at the end of your own bridge hauls it back; you hold one at a time.
@@ -14,7 +9,7 @@
   var NEU: any = (window as any).NEU = (window as any).NEU || {};
   var E: any = NEU.engine, KK: any = NEU.engineKinds;
   if (!E || !E.register || !KK) return;
-  NEU.remakes = NEU.remakes || {};
+  if (E.tileset) E.tileset('wex_city', { solid: '#', colours: { '#': '#0b0e14', '.': '#0d1119', ',': '#1c2333' } });
 
   var ROOM = 'wex_city_01', T = 16, W = 56, H = 40;
   var VOID = 0, ROOF = 1, CHIM = 2, BLOCK = 3, LADDER = 4;
@@ -915,7 +910,9 @@
 
   var rows: string[] = [], open: string[] = [];
   for (var yy = 0; yy < H; yy++) { rows.push(new Array(W + 1).join('#')); open.push(new Array(W + 1).join('.')); }
-  def = E.register(ROOM, { tileset: 'wex_city', tiles: rows.join('\n'), spawns: {}, entities: [] });
+  def = { tileset: 'wex_city', tiles: rows.join('\n'), spawns: {}, entities: [] };
+  E.register(ROOM, def);   /* wrappers need not return the def */
+  def.grid = def.grid || rows.slice();
   /* other look files decorate every wex room as it registers: this one is ours from the ground up */
   def.entities = entities();
   def.spawns = {
@@ -928,6 +925,10 @@
   /* two rows of sky above the map, or the camera clips the shrine and the top roofs' chimneys */
   def.camRect = { x: 0, y: -2, w: W, h: H + 2 };
   applyGrid();
+  def.tiles = def.grid.join('\n');
+  /* every retired side room wakes an old save at the foot of the stairs */
+  ['02', '03', '04', '06', '07', '08', '09', '11', '12', '13', '14', '16', '17', '18', '19', '21', '22', '23', '24'].map(function (n) { return 'wex_city_' + n; })
+    .concat('wex_flooded_clock_court', 'wex_lantern_arcade', 'wex_tiled_fountain', 'wex_covered_market', 'wex_high_bridge').forEach(function (old) { if (E.alias) E.alias(old, ROOM); });
   def.onEnter = function (a) {
     api = a; S.leaving = false;
     /* coming up the stairs again: every plank is back where it lives, so nobody lands on a cut-off roof */
@@ -940,7 +941,7 @@
   function live() {
     return !!(api && E.running && E.room === ROOM && !NEU.activeMinigame && !(NEU.menu && NEU.menu.active) && !(NEU.settings && NEU.settings.open_) && !(NEU.inv && NEU.inv.isOpen && NEU.inv.isOpen()));
   }
-  window.addEventListener('keydown', function (ev: any) {
+  if (window.addEventListener) window.addEventListener('keydown', function (ev: any) {
     var r = NEU.keys && NEU.keys.route ? NEU.keys.route(ev.key, {}) : { to: ev.key, swallow: false };
     if (r.swallow) return;
     var k = String(r.to).toLowerCase(), ok = k === 'z' || k === 'e' || k === 'enter' || k === ' ';
@@ -961,17 +962,10 @@
     }
   }, true);
   /* the hint belongs to this room only */
-  setInterval(function () { if (hintEl && E.room !== ROOM) hint(false); if (hintEl) hintEl.hidden = !E.running; if (vista && !E.running) closeVista(); }, 500);
+  if (window.addEventListener) setInterval(function () { if (hintEl && E.room !== ROOM) hint(false); if (hintEl) hintEl.hidden = !E.running; if (vista && !E.running) closeVista(); }, 500);
 
-  function start() {
-    closeVista(); hint(false);
-    S = fresh();
-    if (save()) ['roofs_sec', 'roofs_ladder1', 'roofs_ladder2', 'roofs_secret', 'roofs_done'].forEach(function (k) { setFlag(k, 0); });
-    applyGrid();
-    E.enter(ROOM, 'from_city_street', {});
-  }
-  NEU.remakes.roofs = {
-    title: 'the upstairs', start: start, proof: proof,
+  NEU.roofs = {
+    proof: proof,
     jump: function (x, y) { place(x, y, 'up'); },
     state: function () {
       if (!api) return null;

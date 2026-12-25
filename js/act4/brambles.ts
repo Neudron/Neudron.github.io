@@ -2,16 +2,13 @@
    Thorns grow across every path and pull back from lantern light. Held, the flame is shaded and reaches
    a step; set down, it opens wide. You carry one lantern at a time.
 
-   REPLACES: js/act4/gen-wex-woods.ts (all 25 rooms; wex_woods_01 is re-registered here) and the wex_woods_01
-   entry hook in js/act4/rooms-a.ts:59-68.
-
-   ENGINE CHANGES IF ACCEPTED: none in the engine. In js/act4/rooms-a.ts drop the exits that lead into the old
-   side rooms (wex_hollow_trunk -> wex_woods_04, wex_moonwell -> wex_woods_09 / wex_root_cause). */
+*/
 (function () {
   'use strict';
   var NEU = window.NEU = window.NEU || {};
   var E = NEU.engine, KK = NEU.engineKinds;
-  if (!E || !KK) return;
+  if (!E || !E.register || !KK) return;
+  if (E.tileset) E.tileset('wex_woods', { solid: '#', colours: { '#': '#0b0e14', '.': '#0d1119', ',': '#1c2333' } });
 
   var T = 16, ROOM = 'wex_woods_01', W = 56, H = 40;
   var HELD = 1.5, STAND = 3.2, DRUNK = 1.5, THROWN = 5.5, STUMP = 3;
@@ -158,7 +155,7 @@
   }
 
   /* ── screen ───────────────────────────────────────────────────────── */
-  var view = { ox: 0, oy: 0, S: 3 }, lastT = 0, T0 = 0;
+  var view = { ox: 0, oy: 0, S: 3 }, lastT = 0;
   function still() { return NEU.motion && NEU.motion.reduced ? NEU.motion.reduced() : false; }
   function feel(tier, sfx?) { if (NEU.juice) NEU.juice.hit(tier); if (sfx && NEU.sfx && NEU.sfx[sfx]) NEU.sfx[sfx](); }
   function puff(wx, wy, n, col) { if (NEU.juice && NEU.juice.burst) NEU.juice.burst(view.ox + wx * view.S, view.oy + wy * view.S, n, col, 70); }
@@ -181,7 +178,7 @@
   function tex(key, w, h, fn) {
     var t = texes[key];
     if (t && !t.destroyed && t.source) return t;
-    t = texes[key] = NEU.gfx.texture('remake/brambles/' + key, function () {
+    t = texes[key] = NEU.gfx.texture('brambles/' + key, function () {
       var cv = document.createElement('canvas'); cv.width = w; cv.height = h;
       var g = cv.getContext('2d');
       fn(function (x, y, ww, hh, c) { g.fillStyle = c; g.fillRect(x | 0, y | 0, ww, hh); });
@@ -683,9 +680,7 @@
       setDown();
     }
   }
-  if (NEU.brambleKey) removeEventListener('keydown', NEU.brambleKey, true);
-  NEU.brambleKey = onKey;
-  addEventListener('keydown', onKey, true);
+  if (window.addEventListener) window.addEventListener('keydown', onKey, true);
 
   /* ── the room ─────────────────────────────────────────────────────── */
   var PAINT: any = { '#': '#', ',': ',', '.': '.', w: 'w', P: 'w', r: 'L', '=': ',' };
@@ -700,10 +695,9 @@
   [['dead', 3, 3], ['rock', 12, 3], ['stump', 3, 5], ['bush', 21, 7], ['rock', 34, 12], ['log', 42, 13], ['rock', 41, 5], ['dead', 53, 21], ['menhir', 44, 22],
     ['rock', 26, 28], ['menhir', 2, 28], ['menhir', 15, 31], ['bush', 4, 33], ['dead', 12, 35]].forEach(function (q) { def.entities.push({ t: 'woodsprop', v: q[0], x: q[1], y: q[2] }); });
   E.register(ROOM, def);
-  /* the shipped entry hook adds this same exit again while it is still loaded */
-  var seenExit = false;
-  def.entities = def.entities.filter(function (e) { if (e.t !== 'exit') return true; if (seenExit) return false; seenExit = true; return true; });
-  def.spawns.from_forest_trail = { x: 7, y: 1, face: 'down' };
+  /* every retired side room wakes an old save at the mouth of the wood */
+  ['02', '03', '04', '06', '07', '08', '09', '11', '12', '13', '14', '16', '17', '18', '19', '21', '22', '23', '24'].map(function (n) { return 'wex_woods_' + n; })
+    .concat('wex_root_cause', 'wex_watchtower', 'wex_glass_clearing').forEach(function (old) { if (E.alias) E.alias(old, ROOM); });
 
   /* ── proof: search over where the lanterns stand ──────────────────── */
   var GOAL: any = [null, [18, 9], [37, 9], [50, 19], [37, 24], [18, 29], null];
@@ -809,17 +803,7 @@
     return { ok: true, note: 'clearings 1-6 solvable from their R state; actions ' + steps.join('/') + ', steps ' + lens.join('/') + '; every clearing needs a set-down, both old gates need all three' };
   }
 
-  function start() {
-    if (NEU.save) { NEU.save.flag('bramble_stage', 0); NEU.save.flag('bramble_secret', 0); NEU.save.flag('bramble_well', 0); }
-    S_ = fresh(0); live.ents = null;
-    if (E.running) E.warp(ROOM, 'from_forest_trail'); else E.enter(ROOM, 'from_forest_trail');
-    note(keyName('z') + ' takes the lantern', 6000);
-  }
-
-  NEU.remakes = NEU.remakes || {};
-  NEU.remakes.brambles = {
-    title: 'carry the light',
-    start: start,
+  NEU.brambles = {
     proof: proof,
     plan: function (k) { return solve(k); },
     state: function () {
@@ -828,5 +812,4 @@
         lamps: S_ && S_.lamps.map(function (l) { return [l.x, l.y, l.held ? 1 : 0]; }), dead: S_ && S_.dead, well: !!(S_ && S_.well), secret: !!(S_ && S_.secret), sprites: used };
     }
   };
-  void T0;
 })();

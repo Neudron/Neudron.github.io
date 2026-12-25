@@ -819,7 +819,7 @@ console.log('\n6. BOSS-FEEL P0: dash buffer, retry intro, death beat + offer, pa
     ok('completion screen reached via Save > Progress', toSave && toProg);
     ok('per-category totals shown (items /38, doors /9, chambers /8, cel /11, tiers /7)',
       text.includes('items: 2/38') && text.includes('doors: 2/9') && text.includes('chambers: 1/8') && text.includes('cel maps: 4/11') && text.includes('tiers: 1/7'), text.slice(0, 400));
-    ok('hearts and veiled secrets are counts only', text.includes('hearts: 1/3') && text.includes('secrets: 1/5') && !text.includes('secret_h1'));
+    ok('hearts and veiled secrets are counts only', text.includes('hearts: 1/4') && text.includes('secrets: 1/5') && !text.includes('secret_h1'));
   }
   console.log('\n11. P2-5 cel rooms menu route: title menu -> cel-mode -> back to title menu');
   {

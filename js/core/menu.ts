@@ -1143,7 +1143,7 @@
       ['quests', qp.done, qp.total],
       ['items', itemN, allItems.length || 38],
       ['doors', rankN, 9],
-      ['hearts', flagN(['dgn_heart_1', 'dgn_heart_2', 'dgn_heart_3']), 3],
+      ['hearts', flagN(['dgn_heart_1', 'dgn_heart_2', 'dgn_heart_3', 'dgn_heart_4']), 4],
       ['chambers', flagN(['dgn_bell', 'dgn_book', 'dgn_drain', 'dgn_mimic', 'dgn_bridge', 'dgn_forge', 'dgn_cell', 'dgn_vault']), 8],
       ['cel maps', celRoute, 11],
       ['tiers', flagN(tierList), tierIds.length || 7],

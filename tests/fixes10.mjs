@@ -21,7 +21,7 @@ const ok = (n, c) => { c ? (pass++, console.log('  ok   ' + n))
 
 const FILES = ['core/quest.js','core/save.js','core/danmaku.js','data/sheets.js','core/engine-look.js', 'core/engine-kinds.js', 'core/engine.js','game/bullet.js','game/dark.js',
   'game/sans.js','act4/act4.js','act4/rooms-a.js','act4/rooms-d.js','act4/rooms-e.js','act4/rooms-s.js', 'act4/fair.js', 'act4/dunes.js','act4/rooms-g.js',
-  'act4/gen-wex-woods.js','act4/gen-wex-city.js','act4/gen-wex-savanna.js','act4/gen-wex-lab.js',
+  'act4/brambles.js','act4/roofs.js','act4/gen-wex-savanna.js','act4/gen-wex-lab.js',
   'core/rand.js', 'act4/scal-attacks.js','act4/boss-scal.js','act4/quiz.js','core/anim.js', 'act4/merchant-score.js', 'act4/rhythm-art.js', 'act4/rhythm.js','act4/craft.js',
   'act4/boss-polt.js','act4/crack.js','game/deck.js','core/dev.js'];
 
@@ -80,13 +80,13 @@ console.log('\n1. the complete map');
 {
   const { NEU } = boot();
   /* D6 folded the fourteen village areas into s_village and D8 merged the
-     exo foyer and arena into one hall. W4 adds 100 generated wex rooms with
-     four two-way sockets. The graph tool is the authority: 138 physical
+     exo foyer and arena into one hall. W4 added the generated wex rooms with
+     four two-way sockets; woods and city are one room each now. The graph tool is the authority:
      rooms, 418 edges, and aliases for the old ids. */
   const graph = buildGraph(ROOT);
   const physical = graph.rooms;
-  ok('89 physical rooms and 263 edges include the merged woods, city, village, castle, home and wex',
-     graph.roomIds.length === 89 && graph.edges.length === 263 &&
+  ok('43 physical rooms and 133 edges include the merged woods, city, village, castle, home and wex',
+     graph.roomIds.length === 43 && graph.edges.length === 133 &&
      !!physical.e_home &&
      !!physical.a_woods && !!physical.d_city && !!physical.s_village && !!physical.wex_woods_01);
   const villageAreas = ['s1_gate', 's2_well', 's3_market', 's4_shade', 's5_baobab',

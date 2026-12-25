@@ -649,15 +649,17 @@
     if (kit) for (i = 0; i < kit.shots.length; i++) list.push(kit.shots[i].x / T, kit.shots[i].y / T, 0.75);
     for (i = 0; i < shots.length; i++) if (shots[i].k !== 'beam') list.push(shots[i].x / T, shots[i].y / T, shots[i].k === 'fire' || shots[i].k === 'boom' ? 1 : 0.5);
     if (NEU.dgnPolt && NEU.dgnPolt.lights) NEU.dgnPolt.lights(list);
+    if (NEU.dgnHalls) NEU.dgnHalls.lights(list);
   }
   function chain(name, fn) { var prev = def[name]; def[name] = prev ? function (a, b, c2, d) { prev(a, b, c2, d); return fn(a, b, c2, d); } : fn; }
   chain('onOpen', open); chain('tick', tick);
-  def.draw = draw; def.hud = hud; def.key = key; def.lights = lights;
-  def.swing = function (h, down, charged) { return enc() ? NEU.dgnPolt.axe(h, down, charged) : axe(h, down, charged); };
+  def.draw = function (c, cx, cy) { draw(c, cx, cy); if (NEU.dgnHalls) NEU.dgnHalls.draw(c, cx, cy); }; def.hud = hud; def.key = key; def.lights = lights;
+  def.swing = function (h, down, charged) { return enc() ? NEU.dgnPolt.axe(h, down, charged) : axe(h, down, charged) + (NEU.dgnHalls ? NEU.dgnHalls.swing(h, down) : 0); };
   def.assist = function (keys) { return enc() && NEU.dgnPolt.assist ? NEU.dgnPolt.assist(keys) : null; };   /* the Bot tier dodges for the hero in the chamber fight */
   def.slow = function () { return kit ? kit.slow : 1; };
   def.tp = function () { return kit ? kit.tp : 0; };
   def.onClose = function () {
+    if (NEU.dgnHalls) NEU.dgnHalls.close();
     if (NEU.dgnPolt && NEU.dgnPolt.abort) NEU.dgnPolt.abort();   /* an engaged fight lets go of its holds, shots, music and timers with the level */
     foes.length = 0; shots.length = 0; pops.length = 0; fxs.length = 0; dying.length = 0; kit = null;
   };

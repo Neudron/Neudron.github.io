@@ -148,25 +148,25 @@
       '####....################################'],
     d5: ['####....################################',
       '##..................................####',
-      '##....c.....b...........b.....c.....####',
-      '##....c.......................c.....####',
-      '##...SL.......................L.....####',
-      '##..====............................####',
       '##..................................####',
       '##..................................####',
-      '##..................................####',
-      '##............=======...............####',
-      '##..................................####',
-      '##..................................####',
-      '##....=====...............=====.....####',
+      '##...S..............................####',
+      '##========...########...............####',
       '##..................................####',
       '##..................................####',
       '##..................................####',
       '##..................................####',
       '##..................................####',
+      '##..................................####',
+      '##..................===.............####',
+      '##.............===.............=====####',
+      '##..................................####',
+      '##..........................==......####',
+      '##..................................####',
+      '##.............................#########',
       '....................................####',
-      '....................................####',
-      '..n...w............p....w......M....####',
+      '...........................===......####',
+      '.......n........p...M...............####',
       '########################################',
       '########################################',
       '########################################'],
@@ -202,20 +202,20 @@
       '##....##################################',
       '##....##################################',
       '##....##################################',
-      '##....##################################',
-      '##....##################################',
-      '##....##################################',
-      '##..c.........b.........b.........c..###',
-      '##..L.............................L..###',
-      '##...................................###',
-      '##...........#...........#......$$.y$###',
-      '##..............................==k==###',
-      '##...................................###',
-      '##...................................###',
-      '##......................................',
-      '##........#......#......#...............',
-      '##.S..p...#..w...#..T...#...#......y....',
-      '########################################',
+      '##....#####.............################',
+      '##.....####.........................####',
+      '##.....#..q.........................####',
+      '##.....#..q.........................####',
+      '##.....####==.......................####',
+      '##...........q.....q................####',
+      '##...........q.....q................####',
+      '##....==#######^^#######............####',
+      '##......################............####',
+      '##===.....qq.....q..................####',
+      '##........qq.....q......................',
+      '##...===..qq.....q.........==..==.......',
+      '##.S..p...qq.....q......................',
+      '##############^^########################',
       '########################################',
       '########################################'],
     d8: ['########################################',
@@ -401,7 +401,7 @@
       z.wall = faction(z.x, z.y); zones.push(z);
       for (y = 0; y < ZH; y++) for (x = 0; x < ZW; x++) {
         ch = rows[y].charAt(x); wx = z.x + x; wy = z.y + y;
-        g[wy][wx] = (ch === ' ' || ch === '#' || ch === 'g' || ch === '=' || '^v<>'.indexOf(ch) >= 0) ? ch : rows[y].charAt(x - 1) === ' ' || rows[y].charAt(x + 1) === ' ' ? ' ' : '.';
+        g[wy][wx] = (ch === ' ' || ch === '#' || ch === 'g' || ch === '=' || ch === 'q' || '^v<>'.indexOf(ch) >= 0) ? ch : rows[y].charAt(x - 1) === ' ' || rows[y].charAt(x + 1) === ' ' ? ' ' : '.';
         if (ch === 'S') z.spawn = { x: wx, y: wy };
         else if (ch === 'k') {
           /* D6: one hidden five-coin cache per wall faction (B/G/P). */
@@ -523,10 +523,10 @@
   function flag(k, v) { if (NEU.save && NEU.save.flag && !P.replaying()) NEU.save.flag(k, v); }
   function flagged(k) { return !!(NEU.save && NEU.save.flagged && NEU.save.flagged(k)); }
   var DGN_HP = 6;
-  function heartCap() { return (NEU.boss && NEU.boss.withHeart ? NEU.boss.withHeart(DGN_HP) : DGN_HP) + (flagged('dgn_heart_1') ? 1 : 0) + (flagged('dgn_heart_2') ? 1 : 0) + (flagged('dgn_heart_3') ? 1 : 0); }
+  function heartCap() { return (NEU.boss && NEU.boss.withHeart ? NEU.boss.withHeart(DGN_HP) : DGN_HP) + (flagged('dgn_heart_1') ? 1 : 0) + (flagged('dgn_heart_2') ? 1 : 0) + (flagged('dgn_heart_3') ? 1 : 0) + (flagged('dgn_heart_4') ? 1 : 0); }
 
   var def = P.level('dgn', {
-    rows: build(), spawn: zones[0].spawn, entities: ents, tileset: 'dungeon', view: 'terraria', chunked: true, hp: 6, solid: '#g',
+    rows: build(), spawn: zones[0].spawn, entities: ents, tileset: 'dungeon', view: 'terraria', chunked: true, hp: 6, solid: '#gq',
     onOpen: function (opts) {
       live = P.level0(); here = ''; goal = opts.goal || '';
       /* saved max-hearts raise only the LIVE cap; the template stays at 6 so
@@ -536,16 +536,21 @@
       track();
       rematchOn(flagged('polt_dead'));
       if (flagged('polt_dead') && !P.replaying()) gateTo(true, true);   /* a cleared chamber stands open and quiet */
+      if (NEU.dgnHalls) NEU.dgnHalls.open();
     },
     /* a fight death retries at the chamber mouth (dgn-polt.js answers false here and plat respawns); everywhere else it is the surface bed */
-    onDeath: function () { if (NEU.dgnPolt && NEU.dgnPolt.on && NEU.dgnPolt.on()) return false; toSurface(); },
-    onRespawn: function () { if (NEU.dgnPolt && NEU.dgnPolt.retry) NEU.dgnPolt.retry(); },
+    onDeath: function () { if ((NEU.dgnPolt && NEU.dgnPolt.on && NEU.dgnPolt.on()) || (NEU.dgnHalls && NEU.dgnHalls.on())) return false; toSurface(); },
+    onRespawn: function () { if (NEU.dgnPolt && NEU.dgnPolt.retry) NEU.dgnPolt.retry(); if (NEU.dgnHalls) NEU.dgnHalls.respawn(); },
+    /* d5 and d7 (dgn-halls.js): painters under the actors, over them, and above the light */
+    behind: function (c, cx, cy) { if (NEU.dgnHalls) NEU.dgnHalls.behind(c, cx, cy); },
+    over: function (c, cx, cy) { if (NEU.dgnHalls) NEU.dgnHalls.over(c, cx, cy); },
+    marks: function (c, view, hs) { if (NEU.dgnHalls) NEU.dgnHalls.marks(c, view, hs); },
     celEnts: chamberCel(), chamber: CH,
     /* the chamber stays black while its gate is shut and no fight runs: the way in is a keyed door, and nothing past it is shown early */
     chamberHidden: function () { return gateState() === 'closed' && !(NEU.dgnPolt && NEU.dgnPolt.on && NEU.dgnPolt.on()); },
     /* the camera stops at the stitched dungeon's east edge except down in the lower vaults, where it follows the hero into the annex */
     camW: function (h) { return h.y < 85 * T ? W0 : W; },
-    tick: function () { track(); restCalm(); }
+    tick: function (dt) { track(); restCalm(); if (NEU.dgnHalls) NEU.dgnHalls.tick(dt); }
   });
   def.zones = zones; def.decor = decor; def.cracks = cracks; def.spawners = spawners; def.faction = faction; def.zoneAt = zoneAt;
   def.water = water; def.rest = rest; def.dress = dress;
@@ -772,9 +777,7 @@
     d2: [[4, 'dash d'], [4, 'dash s d'], [4, 'space d'], [8, 'd'], [4, 'space d'], [16, 'd'], [4, 'space d'], [8, 'd'], [16, 'a'], [4, 'd']],
     d3: [[4, 'dash d'], [4, 'dash w'], [12, 'space a'], [4, 'a'], [4, 'space shift a'], [4, 'space d'], [4, 'space a'], [4, 'a'], [4, 'space shift a'], [4, 'd'], [4, 'space shift a'], [4, 'space d'], [8, 'a'], [4, 'dash d'], [4, 'dash s a'], [4, 'space a'], [8, 'a'], [8, 'space a'], [8, 'a'], [4, 'space a'], [4, 'd']],
     d4: [[4, 'dash d'], [4, 'dash s a'], [8, 'space a'], [8, 'a'], [4, 'space a'], [4, 'dash d'], [4, 'dash s a'], [4, 'd'], [8, 'space a'], [12, 'd'], [32, 'shift s'], [4, 'd']],
-    d5: [[4, 'space a'], [4, 'dash d'], [4, 'dash s a'], [8, 'd'], [4, 'dash s a'], [4, 'dash s d'], [4, 'dash s a'], [4, 'dash s'], [4, 'a'], [4, 'dash s a'], [4, 'a'], [4, 'dash d'], [4, 'a']],
     d6: [[4, 'dash d'], [4, 'dash s a'], [12, 'space a'], [4, 'a'], [4, 'space a'], [4, 'a'], [4, 'space a'], [4, 'dash d'], [4, 'dash s a'], [8, 'space a'], [4, 'a'], [4, 'd'], [4, 'space a'], [4, 'dash d'], [4, 'dash s'], [4, 'd']],
-    d7: [[4, 'dash d'], [4, 'space d'], [4, 'd'], [4, 'space d'], [4, 'space shift d'], [12, 'd'], [4, 'dash d'], [4, 'dash s d'], [8, 'space d'], [4, 'd'], [4, 'space d'], [8, 'd'], [8, 'space d'], [4, 'd'], [8, 'space d']],
     d8: [[4, 'dash d'], [4, 'dash w'], [12, 'space d'], [8, 'd'], [4, 'dash d'], [4, 'dash s d'], [8, 'space d'], [4, 'd'], [4, 'space d'], [12, 'd'], [12, 'dash s d'], [4, 'a']],
     d9: [[4, 'space d'], [4, 'd'], [4, 'dash d'], [4, 'dash s d'], [8, 'd'], [12, 'dash s d'], [4, 'dash s a'], [4, 'd'], [4, 'dash s d'], [4, 'd'], [4, 'space d'], [4, 'dash d'], [4, 'd']],
     d10: [[4, 'dash d'], [4, 'dash s d'], [8, 'space d'], [8, 'd'], [4, 'space d'], [12, 'd'], [8, 'space d'], [4, 'd']]

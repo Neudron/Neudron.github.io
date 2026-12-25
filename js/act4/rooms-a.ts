@@ -56,17 +56,6 @@
 
   var E = NEU.engine;
 
-  /* W4: the woods district's entry socket. Generated output is verbatim;
-     this hook runs before gen-wex-woods.js is loaded (see index.html). */
-  var wexRegA = E.register;
-  E.register = function (id, def) {
-    if (id === 'wex_woods_01') {
-      def.spawns.from_forest_trail = { x: 7, y: 1, face: 'down' };
-      def.entities.push({ t: 'exit', x: 7, y: 0, to: 'a_woods', spawn: 'from_wex_woods_01', style: 'tunnel' });
-    }
-    return wexRegA(id, def);
-  };
-
   /* ── tilesets ─────────────────────────────────────────────────────
      Palette only for now. Every colour here is from the site's own
      token set so the forest reads as this website's forest and not as
@@ -539,7 +528,6 @@
       '#####ww.#######'
     ], { default: { x: 7, y: 5, face: 'right' }, from_wex_woods_04_east: { x: 1, y: 5, face: 'right' },
          from_wex_moonwell_north: { x: 7, y: 9, face: 'up' }, from_f_grove_west: { x: 13, y: 3, face: 'left' } }, [
-      X(0, 5, 'wex_woods_04', 'from_wex_hollow_trunk_west', 'arch'),
       { t: 'save', x: 2, y: 9 },
       { t: 'pickup', x: 13, y: 1, item: 'hollow_coin', colour: '#FFD98A',
         lines: ['in the far corner of the trunk, where the ring corridor stops: one old coin.',
@@ -554,17 +542,15 @@
       '#.##.ww....##.#',
       '#....ww.......#',
       '#....wwwwwwww.#',
-      ',,,,,LL,wwwwwLL',
+      '#,,,,LL,wwwwwLL',
       '#....ww........',
       '#....ww.......#',
       '#.##.ww....##.#',
       '#....ww.......#',
-      '#####ww.#######'
+      '#####ww########'
     ], { default: { x: 7, y: 5, face: 'right' }, from_wex_woods_09_east: { x: 1, y: 5, face: 'right' },
          from_wex_hollow_trunk_south: { x: 7, y: 1, face: 'down' }, from_wex_root_cause_north: { x: 7, y: 9, face: 'up' },
          from_f_wellgate_west: { x: 13, y: 5, face: 'left' } }, [
-      X(0, 5, 'wex_woods_09', 'from_wex_moonwell_west', 'tunnel'),
-      X(7, 10, 'wex_root_cause', 'from_wex_moonwell_south', 'arch'),
       P('moon', 7, 4, { r: 44 }),
       P('lantern', 4, 6, { solid: true }), P('lantern', 10, 6, { solid: true }),
       P('oak', 12, 2), P('dead', 2, 2), P('rock', 6, 8, { solid: true }),

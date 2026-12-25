@@ -13,7 +13,7 @@ if (!fs.existsSync(path.join(ROOT, 'tests', 'reach.mjs'))) {
 }
 const { loadRooms } = await import('../tests/reach.mjs');
 const ROOM_FILES = ['rooms-a.js', 'rooms-d.js', 'rooms-e.js', 'rooms-g.js', 'rooms-p.js', 'shaft.js', 'rooms-s.js', 'dunes.js', 'rooms-x.js', 'shaft.js',
-  'gen-wex-woods.js', 'gen-wex-city.js', 'gen-wex-savanna.js', 'gen-wex-lab.js'];
+  'brambles.js', 'roofs.js', 'gen-wex-savanna.js', 'gen-wex-lab.js'];
 const PLAT_FILES = ['mountain.js', 'dungeon.js'];
 const MODE_EDGES = [
   { from: 'h2_machine', to: 'm0', spawn: null, via: 'mode', mode: 'elevator' },   /* cart, then the lift's ? button */
@@ -25,6 +25,7 @@ const MODE_EDGES = [
   { from: 'x1_spiral', to: 'x_hangar', spawn: 'gallery', via: 'mode', mode: 'climb' },
   { from: 'dgn', to: 't0', spawn: null, via: 'mode', mode: 'dungeon' },   /* the hut's tutorial door */
   { from: 't0', to: 'dgn', spawn: null, via: 'mode', mode: 'dungeon' },
+  { from: 'wex_city_01', to: 'd_city', spawn: 'from_wex_city_01', via: 'mode', mode: 'rooftop' },   /* the hatch and the fire ladders */
   { from: 'd_city', to: 'dgn', spawn: null, via: 'mode', mode: 'dungeon' },
   { from: 'dgn', to: 'd_city', spawn: null, via: 'mode', mode: 'dungeon' },
   { from: 'dgn', to: 'e_home', spawn: 'lift', via: 'mode', mode: 'elevator' }

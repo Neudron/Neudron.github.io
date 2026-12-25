@@ -27,17 +27,6 @@
   if (!NEU.engine || !NEU.engine.register) return;
   var E = NEU.engine;
 
-  /* W4: the city district's entry socket. Generated output is verbatim;
-     this hook runs before gen-wex-city.js is loaded (see index.html). */
-  var wexRegD = E.register;
-  E.register = function (id, def) {
-    if (id === 'wex_city_01') {
-      def.spawns.from_city_street = { x: 7, y: 1, face: 'down' };
-      def.entities.push({ t: 'exit', x: 7, y: 0, to: 'd_city', spawn: 'from_wex_city_01', style: 'door' });
-    }
-    return wexRegD(id, def);
-  };
-
   E.tileset('home', {
     src: 'img/act4/tiles/home.png',
     rects: { '#': [0, 0], '|': [16, 0], '.': [32, 0], ',': [48, 0], '_': [64, 0], '+': [80, 0] },

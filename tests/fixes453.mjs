@@ -22,9 +22,9 @@ const areas = Object.fromEntries((room.areas || []).map(a => [a.id, a]));
 const FOREST = ['a1_clearing', 'a2_path', 'a3_fork', 'a1_hollow', 'wex_hollow_trunk', 'wex_moonwell', 'f_grove', 'f_cave',
   'f_wellgate', 'f_stream', 'f_pool', 'f_homepath', 'f_deep', 'f_pines', 'f_ridge', 'f_backwall'];
 ok('the whole forest is one physical room', !!room && FOREST.every(id => !loaded.rooms[id] && areas[id]));
-/* gen-wex-woods registers trunk and moonwell placeholders after rooms-a: the area must win */
-const withGen = loadRooms(ROOT, ['rooms-a.js', 'gen-wex-woods.js']);
-ok('legacy forest ids are aliases only, even after the generated placeholders load', FOREST.every(id =>
+/* brambles.js loads after rooms-a: the area must win */
+const withGen = loadRooms(ROOT, ['rooms-a.js', 'brambles.js']);
+ok('legacy forest ids are aliases only, even after the wood loads', FOREST.every(id =>
   !withGen.rooms[id] && withGen.aliases[id] && withGen.aliases[id].id === 'a_woods'));
 /* E.merge also writes `default` = the area's own spawn; resolve() lands there either way (fixes936) */
 ok('legacy named spawns retain their exact targets', Object.keys(aliasSpawns).every(id => {
@@ -41,10 +41,9 @@ ok('merged grid is 114 by 44 and fits one canvas', rows.length === 44 && rows.ev
 ok('seams keep their open path cells', rows[7].slice(21, 25) === ',,,,' && rows[9].slice(76, 80) === 'mm,.');
 /* the only doors left are the castle's and the exo woods sockets: nothing inside the forest is a transition */
 const doorKey = e => e.to + ':' + e.spawn + '@' + e.x + ',' + e.y;
-ok('the forest exits are the castle doors, the exo sockets and the storm hatch', JSON.stringify(exits.map(doorKey).sort()) === JSON.stringify([
+ok('the forest exits are the castle doors, the wood and the storm hatch', JSON.stringify(exits.map(doorKey).sort()) === JSON.stringify([
   'wex_woods_01:from_forest_trail@10,1', 'h1_storm:top@12,11', 'b_world:b1_throne_south@64,2', 'b_world:b7_altar_east@87,2',
-  'b_world:b3_braziers_back@112,0', 'wex_woods_04:from_wex_hollow_trunk_west@1,26',
-  'wex_woods_09:from_wex_moonwell_west@1,37', 'wex_root_cause:from_wex_moonwell_south@8,42'].sort()), exits.map(doorKey).join(' '));
+  'b_world:b3_braziers_back@112,0'].sort()), exits.map(doorKey).join(' '));
 ok('the castle altar arch lands under the ridge gatehouse, its own way back out',
   room.spawns.altar && room.spawns.altar.x === 87 && room.spawns.altar.y === 3 && rows[3][87] !== '#');
 ok('all legacy exits map to declared merged spawns', badSpawns(ROOT, FILES).length === 0, badSpawns(ROOT, FILES).join('; '));

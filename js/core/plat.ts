@@ -1148,6 +1148,7 @@
       var bsp = acquirePlat(worldCtx.__pixi, 'Sprite'); bsp.texture = btex; bsp.position.set(-cx, -cy);
     }
     if (api.live) api.live(worldCtx, cx, cy, L, now, area);
+    if (L.behind) L.behind(worldCtx, cx, cy);
     var ai, i, e, hs;
     if (!reduced) for (ai = 0; ai < afterimages.length; ai++) {
       worldCtx.globalAlpha = (afterimages[ai].t / 0.12) * 0.28;
@@ -1181,6 +1182,7 @@
       meleeArc(worldCtx, drawX - cx, drawY - cy, player.face, player.swingDown, player.swingPow === 2, 1 - player.swing / C.swing);
     if (player.dead <= 0 && player.charging) chargeArc(worldCtx, drawX - cx, drawY - cy, player.face, player.chargeK);
     if (J && J.drawParts) { worldCtx.save(); worldCtx.translate(-cx, -cy); J.drawParts(worldCtx, dtf || 0.016); worldCtx.restore(); }
+    if (L.over) L.over(worldCtx, cx, cy);
     if (api.foreground) api.foreground(worldCtx, cx, cy, L, now, area);
     if (J && J.end) J.end(worldCtx, shook);
     worldCtx.__flush();
@@ -1194,6 +1196,7 @@
       var hudLayer = acquirePlat(root, 'Container');
       hudLayer.setFromMatrix(new pixi.Matrix(hs, 0, 0, hs, 0, 0));
       var hudCtx = createPixiCtx(hudLayer);
+      if (L.marks) L.marks(hudCtx, view, hs);
       api.hud(hudCtx, L, view, now, { x0: 0, y0: 0, x1: Math.floor(w / hs), y1: Math.floor(h / hs) });
       hudCtx.__flush();
     }

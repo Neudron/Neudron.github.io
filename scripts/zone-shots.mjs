@@ -39,7 +39,7 @@ export const JOBS = {
   /* dungeon depths */
   dungeon: level('d0'), dungeon_d3: level('d3'), dungeon_d6: level('d6'), dungeon_d10: level('d10'),
   /* one extra area per merged region */
-  x_woods: room('wex_woods_08'), x_city: room('wex_lantern_arcade'), x_savanna: room('wex_split_baobab'),
+  x_woods: room('wex_woods_01'), x_city: room('wex_city_01'), x_savanna: room('wex_split_baobab'),
   x_lab: room('wex_humming_vessel'), x_hollow: room('wex_hollow_trunk'), x_forest: room('f_cave'),
   x_castle: room('b1_throne'), x_home: room('e_study'), x_town: room('d3_square'),
   x_exo: room('x1_spiral'), x_mountain: room('h2_machine'), x_market: room('s3_market'),

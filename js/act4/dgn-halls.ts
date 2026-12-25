@@ -1,67 +1,14 @@
-/* dungeon.ts — remake of two dungeon zones inside the same stitched map: d5 "the drowned library", d7 "the firing line".
-   REPLACES: js/act4/dungeon.ts ZONES d5 and d7 rows (the d5/d7 blocks of the ZONES table), their recorded routes REC.d5/REC.d7,
-   and d7's three spawner foes (y, T, y).
-   ENGINE CHANGES IF ACCEPTED:
-     - two plat kinds: rmLamp (a counterweight lamp that carries the hero) and rmBar (a grate); gunners and the d7 Paladin live in the level tick.
-     - solid chars '#gq': 'q' is cracked brick that only gunfire breaks (a dash does not).
-     - a death in d5/d7 retries at the room mouth instead of waking in the hut (def.onDeath returns false).
-     - one new max heart in the library (flag dgn_heart_4; heartCap() must count it), flags dgn_rm_lib, dgn_d7_stand. */
+/* dgn-halls.ts — two zones of the stitched dungeon: d5 "the drowned library", d7 "the firing line".
+   Their rows are in dungeon.js; this is what lives in them. dungeon.js and dgn-foes.js call NEU.dgnHalls. */
 (function () {
   'use strict';
   var NEU: any = (window as any).NEU;
   var P: any = NEU.plat, def: any = P && P.levels && P.levels.dgn;
   if (!def) return;
+  var Q7 = def.grid.slice();   /* the bricks as built, for a retry */
   var T = 16, INK = '#0A0812', BONE = '#E8DCC8', VIO = '#B892FF', BLOOD = '#C4183C', EMBER = '#FFB05C';
   var Z5 = def.zones[5], Z7 = def.zones[7], OX5 = Z5.x, OY5 = Z5.y, OX7 = Z7.x, OY7 = Z7.y;
   var LOCK = 0.45, AIM = 1.0, RELOAD = 1.3;   /* gunner: tracking, locked (drawn solid, 27 frames), reload */
-
-  /* ── layout ─────────────────────────────────────────────────────────── */
-  function blankZone() { var g = [], y; for (y = 0; y < 24; y++) g.push(new Array(41).join('#').split('')); return g; }
-  function box(g, x0, y0, x1, y1, ch) { var x, y; for (y = y0; y <= y1; y++) for (x = x0; x <= x1; x++) g[y][x] = ch; }
-  function write(g, ox, oy) {
-    var y, row;
-    for (y = 0; y < 24; y++) { row = def.grid[oy + y]; def.grid[oy + y] = row.substring(0, ox) + g[y].join('') + row.substring(ox + 40); }
-  }
-
-  var g5 = blankZone();
-  box(g5, 2, 1, 35, 20, '.');
-  box(g5, 4, 0, 7, 0, '.');          /* the shaft from d4 */
-  box(g5, 0, 18, 1, 20, '.');        /* the west door to d6 */
-  box(g5, 2, 5, 9, 5, '=');          /* entry balcony (spawn 5,4) */
-  box(g5, 13, 5, 20, 5, '#');        /* the upper gallery: the heart, the lever, the grate at col 13 */
-  box(g5, 15, 13, 17, 13, '=');      /* coins: jump off the chandelier mid-ride */
-  box(g5, 27, 19, 29, 19, '=');      /* the climb */
-  box(g5, 31, 17, 35, 17, '#');      /* a bookcase top; the nook under it is hollow */
-  box(g5, 28, 15, 29, 15, '=');
-  box(g5, 31, 13, 35, 13, '=');
-  box(g5, 20, 12, 22, 12, '=');
-  write(g5, OX5, OY5);
-
-  var g7 = blankZone();
-  box(g7, 2, 0, 5, 12, '.');         /* the shaft from d6 */
-  box(g7, 2, 9, 6, 20, '.');         /* entry hall */
-  box(g7, 7, 13, 7, 20, '.');
-  box(g7, 8, 17, 23, 20, '.');       /* lower way: patient */
-  box(g7, 8, 13, 23, 14, '.');       /* upper way: brave */
-  box(g7, 11, 8, 23, 12, '.');
-  box(g7, 8, 10, 9, 11, '.');        /* the sealed cache */
-  box(g7, 10, 10, 10, 11, 'q');
-  box(g7, 24, 9, 35, 20, '.');       /* the last stand */
-  box(g7, 36, 18, 39, 20, '.');      /* the east door to d8 */
-  box(g7, 5, 19, 7, 19, '=');
-  box(g7, 2, 17, 4, 17, '=');
-  box(g7, 6, 15, 7, 15, '=');
-  box(g7, 11, 12, 12, 12, '=');      /* the perch in front of the cache */
-  box(g7, 10, 17, 11, 20, 'q');      /* plug one */
-  box(g7, 17, 17, 17, 20, 'q');      /* plug two */
-  box(g7, 13, 13, 13, 14, 'q');      /* upper cover */
-  box(g7, 19, 13, 19, 14, 'q');
-  box(g7, 14, 21, 15, 21, '^');      /* lower pit */
-  box(g7, 15, 15, 16, 15, '^');      /* upper pit */
-  box(g7, 27, 19, 28, 19, '=');
-  box(g7, 31, 19, 32, 19, '=');
-  write(g7, OX7, OY7);
-  def.solid = '#gq';
 
   /* ── entities and decor ─────────────────────────────────────────────── */
   function inZone(e, z) { return e.x >= z.x && e.x < z.x + 40 && e.y >= z.y && e.y < z.y + 24; }
@@ -103,7 +50,7 @@
   for (j = 1; j <= 4; j++) ent('rmBar', OX5, OY5, 13, j, { g: 'lib', solid: true });
   for (j = 18; j <= 20; j++) ent('rmBar', OX7, OY7, 36, j, { g: 'd7', solid: true });
   [[15, 12], [16, 12], [17, 12]].forEach(function (p) { ent('coin', OX5, OY5, p[0], p[1]); });
-  [[9, 14], [17, 11], [21, 12]].forEach(function (p) { ent('coin', OX7, OY7, p[0], p[1]); });
+  [[9, 14], [18, 14], [21, 14]].forEach(function (p) { ent('coin', OX7, OY7, p[0], p[1]); });
 
   def.decor = def.decor.filter(function (d) { return !inZone(d, Z5) && !inZone(d, Z7); });
   function dec(k, ox, oy, x, y, f) { def.decor.push({ k: k, x: ox + x, y: oy + y, f: f }); }
@@ -114,10 +61,6 @@
   lantern(OX7, OY7, 6, 9, 11, 'G'); lantern(OX7, OY7, 12, 17, 17, 'G'); lantern(OX7, OY7, 18, 8, 8, 'G'); lantern(OX7, OY7, 28, 9, 11, 'G'); lantern(OX7, OY7, 33, 9, 10, 'G');
   [[2, 20], [8, 20], [8, 11], [23, 14], [24, 20], [35, 20]].forEach(function (p) { dec('w', OX7, OY7, p[0], p[1], 'G'); });
   dec('b', OX7, OY7, 26, 9, 'G'); dec('b', OX7, OY7, 31, 9, 'G');
-
-  /* the three shipped gunners in d7 give way to the caged ones below */
-  for (i = def.spawners.length - 1; i >= 0; i--) if (def.spawners[i].zone === 'd7' || def.spawners[i].zone === 'd5') def.spawners.splice(i, 1);
-  Z5.spawn = { x: OX5 + 5, y: OY5 + 4 }; Z7.spawn = { x: OX7 + 3, y: OY7 + 20 };
 
   /* ── state ──────────────────────────────────────────────────────────── */
   var S: any = null, clock = 0, room = '';
@@ -136,7 +79,7 @@
     var g = L.grid.slice(), row;
     for (y = 0; y < 24; y++) {
       row = g[OY7 + y];
-      for (x = 0; x < 40; x++) if (g7[y][x] === 'q' && row.charAt(OX7 + x) !== 'q') {
+      for (x = 0; x < 40; x++) if (Q7[OY7 + y].charAt(OX7 + x) === 'q' && row.charAt(OX7 + x) !== 'q') {
         row = row.substring(0, OX7 + x) + 'q' + row.substring(OX7 + x + 1);
         if (P.celOn()) NEU.cel.setCell(OX7 + x, OY7 + y, 'A');
       }
@@ -349,7 +292,7 @@
     if (!S) return;
     clock += dt;
     if (z === 'd5' || z === 'd7') calm(z === 'd5' ? Z5 : Z7);
-    if (z !== room) { room = z; if (z === 'd5' || z === 'd7') { S.card = 2.6; S.name = z === 'd5' ? 'the drowned library' : 'the firing line'; } ui(); }
+    if (z !== room) { room = z; if (z === 'd5' || z === 'd7') { S.card = 2.6; S.name = z === 'd5' ? 'the drowned library' : 'the firing line'; } }
     S.card = Math.max(0, S.card - dt); S.lit = got('dgn_rm_lib') ? Math.min(1, S.lit + dt * 0.7) : 0;
     if (S.word && (S.word.t -= dt) <= 0) S.word = null;
     if (z === 'd5') {
@@ -641,29 +584,17 @@
     for (k = 0; k < 16; k += 1) c.fillRect((x + Math.cos(k * 0.3927) * r) | 0, (y + Math.sin(k * 0.3927) * r * 0.35) | 0, 4, 2);
   }
 
-  /* ── hooks ──────────────────────────────────────────────────────────── */
-  function chain(name, fn) { var prev = def[name]; def[name] = function (a, b, c, d) { var r = prev ? prev(a, b, c, d) : undefined; return fn(a, b, c, d, r); }; }
-  chain('onOpen', function () {
-    var L = P.level0();
-    def.gate7 = L.entities.filter(function (e) { return e.t === 'rmBar' && e.g === 'd7'; });
+  /* ── what dungeon.js and dgn-foes.js call ───────────────────────────── */
+  function open() {
+    def.gate7 = P.level0().entities.filter(function (e) { return e.t === 'rmBar' && e.g === 'd7'; });
     room = ''; reset();
-    if (got('dgn_heart_4')) { L.hp += 1; P.hero().hp = L.hp; }
-    ui();
-  });
-  chain('tick', tick);
-  chain('draw', function (c, cx, cy) { if (S) front(c, cx, cy); });
-  chain('hud', function (c, cx, cy) { if (S) { S.cx = cx; S.cy = cy; } });
-  /* plat's level hud shares the lit layer; the screen hud does not, so telegraphs go there in world pixels */
-  var prevPHud = P.hud;
-  P.hud = function (c, L, view, now, a) {
-    if (L && L.id === 'dgn' && S && S.cx != null) {
-      var d = window.devicePixelRatio || 1, hs = Math.max(1, Math.round(d)) * Math.max(1, Math.round(Math.min(window.innerWidth, window.innerHeight) / 540));
-      capK = hs / d; c.save(); c.scale(view.scale / hs, view.scale / hs); marks(c, S.cx, S.cy); c.restore();
-    }
-    if (prevPHud) prevPHud(c, L, view, now, a);
-  };
-  chain('swing', function (h, down, charged, d, hits) { return (hits || 0) + (S ? swing(h, down) : 0); });
-  chain('lights', function (list) {
+  }
+  function draw(c, cx, cy) { if (S) { S.cx = cx; S.cy = cy; front(c, cx, cy); } }
+  function hud(c, view, hs) {
+    if (!S || S.cx == null) return;
+    capK = hs / (window.devicePixelRatio || 1); c.save(); c.scale(view.scale / hs, view.scale / hs); marks(c, S.cx, S.cy); c.restore();
+  }
+  function lights(list) {
     var i;
     if (!S) return;
     ['A', 'B', 'C'].forEach(function (g) { var es = lampTiles(g); if (es.length) list.push(es[0].x + 1.5, es[0].y - 0.3, 1.25); });
@@ -672,35 +603,8 @@
     if (room === 'd5') list.push(OX5 + 15.5, OY5 + 3.5, S.heart ? 0.6 : 1);
     if (room === 'd5' && S.lit > 0) [[6, 12], [13, 9], [24, 6], [33, 9], [28, 18], [12, 17]].forEach(function (p) { list.push(OX5 + p[0], OY5 + p[1], 1.6 * S.lit); });
     if (S.pal && !S.pal.dead) list.push(S.pal.x / T, S.pal.y / T - 1.5, 0.8);
-  });
-  var prevDeath = def.onDeath;
-  def.onDeath = function () {
-    if (room === 'd5' || room === 'd7') return false;   /* retry at the room mouth */
-    return prevDeath();
-  };
-  chain('onRespawn', function () { room = ''; reset(); });
-  chain('onClose', function () { if (bar) bar.style.display = 'none'; caps.forEach(function (el) { el.style.display = 'none'; }); });
-  var prevLive = P.live, prevFg = P.foreground;
-  P.live = function (c, cx, cy, L, now, a) { if (prevLive) prevLive(c, cx, cy, L, now, a); if (L && L.id === 'dgn') behind(c, cx, cy); };
-  P.foreground = function (c, cx, cy, L, now, a) { if (L && L.id === 'dgn') over(c, cx, cy); if (prevFg) prevFg(c, cx, cy, L, now, a); };
-
-  /* ── reviewer's jump bar ────────────────────────────────────────────── */
-  var bar: any = null;
-  function ui() {
-    if (P.replaying()) return;
-    if (!bar) {
-      bar = document.createElement('div');
-      bar.style.cssText = 'position:fixed;right:8px;bottom:8px;z-index:99998;font:16px "Pixelify Sans",monospace;color:#8A8598;background:#08080B;border:1px solid #2a2a35;padding:4px 8px';
-      document.body.appendChild(bar);
-    }
-    bar.style.display = '';
-    bar.innerHTML = '<span style="color:' + (room === 'd5' ? '#EDE7DE' : '#8A8598') + '">[1] library</span> &middot; <span style="color:' + (room === 'd7' ? '#EDE7DE' : '#8A8598') + '">[2] firing line</span> &middot; [R] retry';
   }
-  window.addEventListener('keydown', function (e) {
-    if (NEU.remakeOn !== 'dungeon' || !P.running() || e.repeat || (e.key !== '1' && e.key !== '2')) return;
-    if (NEU.kernel && NEU.kernel.current() !== 'plat') return;
-    go(e.key === '1' ? 'd5' : 'd7');
-  });
+  function close() { room = ''; caps.forEach(function (el) { el.style.display = 'none'; }); }
   function go(id) { if (P.running()) P.close(); P.open(id, { wipe: 0.25 }); }
 
   /* ── proof: a scripted hero plays both rooms on the real kernel, no drawing ── */
@@ -809,14 +713,11 @@
     return { ok: !fails.length, note: note.join(', ') + '; slam ' + Math.round(SLAM * 60) + ' frames; lowest hp ' + minHp + ', deaths ' + deaths + '; telegraph ' + Math.round(LOCK * 60) + ' frames' + (fails.length ? '; FAILED: ' + fails.join(' | ') : '') };
   }
 
-  NEU.remakes.dungeon = {
-    title: 'the dungeon: library + firing line',
-    go: go,
-    start: function () {
-      ['dgn_rm_lib', 'dgn_d7_stand', 'dgn_heart_4', 'dgn_cache_37,111'].forEach(function (k) { save(k, 0); });
-      go('d5');
-    },
-    proof: proof,
+  NEU.dgnHalls = {
+    on: function () { return room === 'd5' || room === 'd7'; },
+    open: open, respawn: function () { room = ''; reset(); }, tick: tick, draw: draw, marks: hud, lights: lights, close: close,
+    swing: function (h, down) { return S ? swing(h, down) : 0; },
+    behind: behind, over: over, proof: proof,
     state: function () {
       var h = P.hero(), z = zoneName(), Z = z === 'd7' ? Z7 : Z5;
       return { zone: z, x: +(h.x / T - Z.x).toFixed(1), y: +(h.y / T - Z.y).toFixed(1), hp: h.hp, lever: got('dgn_rm_lib'), heart: S && S.heart, cache: S && S.cache,
