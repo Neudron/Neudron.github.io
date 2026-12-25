@@ -34,10 +34,12 @@ export async function walk(NEU, room, ch, { seed = 1, hard = 0.33, max = 60 * 60
   if (ch.out && far[best[0] + ',' + best[1]] === undefined) return { room, id: ch.id, reach: false, hits: 0, secs: 0, why: 'no floor from the entry to out' };
   let x = (best[0] + 0.5) * T, y = (best[1] + 0.5) * T, peak = 0;
   const open = (u, v) => [[-9, 0], [9, 0], [-9, 14], [9, 14]].every(([i, j]) => { const X = Math.floor((u + i) / T), Y = Math.floor((v + j) / T); return !blocked(X, Y) && X >= a && X <= c && Y >= b && Y <= d; });
+  /* the carrot never goes round a corner: the whole body must have a straight way to it */
+  const clear = (u, v) => { const X = (u + 0.5) * T, Y = (v + 0.5) * T - CHEST; for (let i = 1; i <= 8; i++) if (!open(x + (X - x) * i / 8, y + (Y - y) * i / 8)) return false; return true; };
   while (!s.won && s.t < max) {
     if (ch.out) {   /* a carrot five tiles ahead on the shortest way */
       let tx = Math.floor(x / T), ty = Math.floor((y + CHEST) / T); if (far[tx + ',' + ty] === undefined) ty = Math.floor(y / T);
-      for (let i = 0; i < 5; i++) { let n = null; for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const f = far[(tx + ox) + ',' + (ty + oy)]; if (f !== undefined && f < (n ? n[2] : far[tx + ',' + ty] ?? 1e9)) n = [tx + ox, ty + oy, f]; } if (!n) break; tx = n[0]; ty = n[1]; }
+      for (let i = 0; i < 5; i++) { let n = null; for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const f = far[(tx + ox) + ',' + (ty + oy)]; if (f !== undefined && f < (n ? n[2] : far[tx + ',' + ty] ?? 1e9)) n = [tx + ox, ty + oy, f]; } if (!n || i && !clear(n[0], n[1])) break; tx = n[0]; ty = n[1]; }
       s.fb.cx = (tx + 0.5) * T; s.fb.cy = (ty + 0.5) * T - s.rect.AH * 0.12;
     }
     const o = bot(s), ix = (o.right ? 1 : 0) - (o.left ? 1 : 0), iy = (o.down ? 1 : 0) - (o.up ? 1 : 0), l = Math.hypot(ix, iy) || 1;

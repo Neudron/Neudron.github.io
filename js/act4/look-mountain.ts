@@ -1,4 +1,4 @@
-/* look-mountain.js — the storm rooms behind the T staircase (h1_storm, h2_machine, h3_trip) and the mountain climb.
+/* look-mountain.js — the storm rooms behind the T staircase (h3_trip, and the props of h1_storm) and the mountain climb.
    Everything still is painted once into pixel buffers and blitted; only water, cloth, rain and lamps are live. */
 (function () {
   'use strict';
@@ -448,31 +448,6 @@
     }
   }
   var FALLS = [100, 9, 58, 112, 31, 92, 147, 6, 50, 156, 40, 100, 201, 13, 70, 219, 17, 84];   /* x, width, length of each curtain over the lip */
-  function floorH1(g, room, d, o) {
-    var S = d.S, t = calm() ? 0 : d.now, i, k, y, step;
-    if (!H1) { bakeH1(room); H1.hit = function (x, y) { var c = (room.grid[y >> 4] || '').charAt(x >> 4); return c && c !== '#'; }; }
-    put(g, H1.far, o, S, -MX, -MY);
-    k = t % 11000; if (t && !dimmed() && k < 260) { g.globalAlpha = k < 130 ? 1 : 0.5; put(g, H1.bolt, o, S, 226, -MY); g.globalAlpha = 1; }
-    put(g, H1.rock, o, S, -MX, -MY);
-    put(g, H1.low, o, S, -MX - 128 + (Math.round(Math.sin(t / 26000) * 120)), 322);
-    /* the channel and the fall over the lip */
-    step = t / 90 | 0;
-    for (i = 0; i < 6; i++) { y = 208 + (i * 8 + step) % 46; g.fillStyle = i & 1 ? '#829EAA' : '#547488'; g.fillRect(o.x + (165 + i * 5 % 7) * S, o.y + y * S, S, Math.min(5, 254 - y) * S); }
-    for (i = 0; i < FALLS.length; i += 3) {
-      var X = FALLS[i], w = FALLS[i + 1], L = FALLS[i + 2], n;
-      g.fillStyle = '#38546C'; g.fillRect(o.x + X * S, o.y + 304 * S, w * S, L * S);
-      g.fillStyle = '#263C56'; g.fillRect(o.x + (X + w - 2) * S, o.y + 304 * S, 2 * S, (L - 6) * S);
-      for (n = 1; n < w - 2; n += 3) {
-        k = hash(n, i, 50); y = (step * 3 + (k * 90 | 0)) % (L + 16) - 16;
-        g.fillStyle = k < 0.5 ? '#829EAA' : '#547488'; g.fillRect(o.x + (X + n) * S, o.y + (304 + Math.max(0, y)) * S, (k < 0.3 ? 2 : 1) * S, Math.min(16, L - y, 16 + y) * S);
-      }
-      g.fillStyle = '#BECED2'; g.fillRect(o.x + X * S, o.y + 304 * S, w * S, S); g.fillStyle = '#829EAA'; g.fillRect(o.x + (X + 1) * S, o.y + 305 * S, (w - 3) * S, S);
-    }
-    k = t / 160 | 0;
-    put(g, H1.flags[0][k % 6], o, S, 40, 14); put(g, H1.flags[1][(k + 2) % 6], o, S, 224, 4);
-    if (t) splashes(g, o, S, t, 16, 32, 304, 272);
-  }
-
   /* ── things that stand in the rain; (0, 0) is the foot ──────────── */
   var PROP: any = {};
   function thing(w, h, ay, light, fn, anim?) {
@@ -501,7 +476,6 @@
     (k ? [[-3, -40, 6, 2], [-3, -40, 2, 9], [-3, -33, 6, 2], [2, -33, 2, 9], [-3, -26, 6, 2]] : [[-1, -42, 2, 18], [-5, -38, 4, 2], [-5, -38, 2, 6], [1, -34, 4, 2], [4, -34, 2, 6]]).forEach(function (r) { b.R(r[0], r[1], r[2], r[3], '#46C4E6'); b.R(r[0], r[1], r[2], 1, '#1E86B4'); });
     moss(b, -7 * f, -2, 7, k + 9); moss(b, 6 * f, -10, 4, k + 19, -1); moss(b, 0, -50, 3, k + 3);
   });
-
   PROP.stormlamp = thing(30, 58, 53, { r: 96, col: '#FF7418', glow: 0.28, flicker: true }, function (b, k) {
     shoe(b, 9);
     /* a stone foot, an iron stem with a collar, a hexagonal cage */
@@ -561,163 +535,11 @@
     crack(b, -5, -H + 18, 18, 0.2, 1, k + 3, tone(PALE, 1), tone(PALE, 10));
     moss(b, -10, -5, 5, k + 30); moss(b, 9, -1, 4, k + 31);
   });
-  /* ══ h2_machine: a public hall under the mountain, closed for years; three machines still sell ══ */
+  /* ══ the service panel by the machines ══ */
   var TIL = ramp(['#17222A', '#243640', '#365058', '#4E6C6E', '#6C8A86', '#94ACA0', '#C4D0BC']);
   var CON = ramp(['#1E1C26', '#302E38', '#46444C', '#605E62', '#7E7C7A', '#A09C92', '#C8C2B0']);
   var OXB = ramp(['#24121C', '#40202A', '#62323A', '#84484A', '#A8685E', '#C89480', '#E4C0A4']);
   var YEL = ramp(['#2C2020', '#54402A', '#7C6234', '#A08440', '#BEA254', '#D2BC78', '#E4D8A8']);
-  var GLYPH: any = { W: '10001100011010110101101011101110001', A: '01110100011000111111100011000110001', I: '11111001000010000100001000010011111', T: '11111001000010000100001000010000100',
-    0: '01110100011001110101110011000101110', 1: '00100011000010000100001000010001110', 2: '01110100010000100110010001000011111', 3: '11110000010000101110000010000111110', 4: '00010001100101010010111110001000010' };
-  /* stencil paint: worn through where noise says so, bridged like a real stencil */
-  function paint(b, text, x, y, z, r, i, wear) {
-    for (var n = 0; n < text.length; n++) for (var q = 0; q < 35; q++) if (GLYPH[text[n]].charAt(q) === '1') {
-      b.each(x + (n * 6 + q % 5) * z, y + (q / 5 | 0) * z, z, z, function (X, Y) { return vn(X, Y, 4, 31) > wear ? null : tone(r, i + (vn(X, Y, 6, 32) > 0.6 ? 1 : 0)); });
-    }
-  }
-  function tile(b, x, y, w, h, r, i, s) {
-    b.R(x, y, w, h, tone(r, i));
-    if (w > 10) for (var n = 0; n < 2; n++) if (hash(n, s, 41) < 0.4) { var pw = 3 + (hash(n, s, 42) * w * 0.4 | 0), px = x + 2 + (hash(n, s, 43) * (w - pw - 4) | 0), py = y + 3 + (hash(n, s, 44) * (h - 8) | 0); b.R(px, py, pw, 2, tone(r, i + (n ? 1 : -1))); b.R(px + 2, py + 2, pw - 2, 1, tone(r, i + (n ? 1 : -1))); }
-    b.R(x, y, w - 1, 1, tone(r, i + 2)); b.R(x, y, 1, h - 1, tone(r, i + 1)); b.R(x, y + h - 1, w, 1, tone(r, i - 3)); b.R(x + w - 1, y, 1, h, tone(r, i - 3));
-    if (hash(1, s, 45) < 0.18) { b.R(x + w - 4, y + h - 3, 4, 3, tone(CON, 2)); b.R(x + w - 3, y + h - 4, 3, 1, tone(CON, 2)); }
-    if (w > 10 && hash(2, s, 45) < 0.14) crack(b, x + 2 + hash(3, s, 45) * (w - 6), y, 8 + (hash(4, s, 45) * h | 0), 0.4, 0.8, s, tone(r, i - 4), tone(r, i + 2));
-  }
-  /* a queue post that fell over: base on its edge, pole on the floor */
-  function fallen(b, x, y, f) {
-    b.R(x - 2, y + 4, 34, 1, tone(CON, 1));
-    for (var i = -6; i <= 5; i++) { var q = Math.round(3 * Math.sqrt(1 - i * i / 40)); b.R(x - q, y + i, q * 2, 1, tone(IRON, i < -3 ? 8 : 4)); b.R(x - q, y + i, 1, 1, tone(IRON, 9)); }
-    b.R(f > 0 ? x : x - 27, y - 1, 27, 3, tone(IRON, 5)); b.R(f > 0 ? x : x - 27, y - 1, 27, 1, tone(IRON, 9)); b.R(f > 0 ? x : x - 27, y + 2, 27, 1, tone(IRON, 1));
-    b.R(x + 25 * f - 2, y - 3, 5, 6, tone(OXB, 5)); b.R(x + 25 * f - 2, y - 3, 5, 1, tone(OXB, 9)); b.R(x + 25 * f - 2, y + 3, 5, 1, tone(CON, 1));
-  }
-  function cable(b, p, c) {
-    for (var z = 0; z < 2; z++) for (var i = 2; i < p.length; i += 2) {
-      if (z) { line(b, p[i - 2], p[i - 1], p[i], p[i + 1], tone(IRON, c), 2); line(b, p[i - 2], p[i - 1], p[i], p[i + 1], tone(IRON, c + 3)); }
-      else line(b, p[i - 2], p[i - 1] + 2, p[i], p[i + 1] + 2, tone(CON, 1), 2);
-    }
-  }
-  /* a pipe along the wall with collars, y = its top */
-  function pipe(b, x0, x1, y, h, r, i, gap) {
-    b.R(x0, y, x1 - x0, h, tone(r, i)); b.R(x0, y, x1 - x0, 1, tone(r, i + 2)); b.R(x0, y + 1, x1 - x0, 1, tone(r, i + 3)); b.R(x0, y + h - 1, x1 - x0, 1, tone(r, i - 3)); b.R(x0, y + h, x1 - x0, 1, tone(CON, 2));
-    for (var x = x0 + 9; x < x1 - 6; x += gap + (hash(x, 1, 51) * 14 | 0)) { b.R(x, y - 1, 5, h + 2, tone(r, i + 1)); b.R(x, y - 1, 5, 1, tone(r, i + 4)); b.R(x, y - 1, 1, h + 2, tone(r, i + 3)); b.R(x + 4, y - 1, 1, h + 2, tone(r, i - 3)); b.R(x, y + h, 5, 1, tone(r, i - 4)); }
-  }
-  function drop(b, x, y0, y1, w, r, i) { b.R(x, y0, w, y1 - y0, tone(r, i)); b.R(x, y0, 1, y1 - y0, tone(r, i + 3)); b.R(x + w - 1, y0, 1, y1 - y0, tone(r, i - 3)); b.R(x + w, y0 + 2, 1, y1 - y0, tone(CON, 2)); b.R(x - 1, y0 + 3, w + 2, 2, tone(r, i + 2)); b.R(x - 1, y1 - 3, w + 2, 3, tone(r, i + 1)); b.R(x - 1, y1 - 1, w + 2, 1, tone(r, i - 3)); }
-
-  function hallWall(b) {
-    var x, y, i, k, c;
-    /* stained plaster over glazed tiles */
-    b.each(16, 8, 464, 20, function (x, y) { var n = vn(x, y * 0.4, 13, 61), m = vn(x * 1.7, y * 0.2, 9, 62); return tone(CON, 8 + (n > 0.62 ? 1 : n < 0.3 ? -1 : 0) - (m > 0.74 && y > 12 ? 2 : 0)); });
-    for (y = 28, i = 0; y < 44; y += 5, i++) for (x = 16 - (i & 1) * 5; x < 480; x += 10) {
-      k = vn(x, y, 26, 63); if (hash(x, y, 64) < (k > 0.68 ? 0.6 : 0.03)) { b.R(Math.max(16, x), y, Math.min(10, 480 - x), 5, tone(CON, 3)); b.R(Math.max(16, x) + 2, y + 2, 4, 1, tone(CON, 5)); continue; }
-      c = Math.max(16, x); k = 8 + (hash(x, y, 65) * 2 | 0); b.R(c, y, Math.min(10, 480 - c), 5, tone(TIL, k)); b.R(c, y, Math.min(9, 480 - c), 1, tone(TIL, k + 3)); b.R(Math.min(479, x + 9), y, 1, 5, tone(TIL, k - 3)); b.R(c, y + 4, Math.min(10, 480 - c), 1, tone(TIL, k - 3));
-    }
-    b.R(16, 25, 464, 3, tone(OXB, 6)); b.R(16, 25, 464, 1, tone(OXB, 9)); b.R(16, 28, 464, 1, tone(TIL, 1));
-    b.R(16, 43, 464, 5, tone(OXB, 4)); b.R(16, 43, 464, 1, tone(OXB, 8)); b.R(16, 47, 464, 1, tone(OXB, 1));
-    [93, 170, 325, 402].forEach(function (x, i) {
-      b.R(x - 7, 8, 14, 40, tone(CON, 7)); b.R(x - 7, 8, 2, 40, tone(CON, 10)); b.R(x + 5, 8, 2, 40, tone(CON, 4)); b.R(x + 7, 10, 2, 37, tone(CON, 3)); b.R(x - 9, 42, 18, 6, tone(CON, 6)); b.R(x - 9, 42, 18, 1, tone(CON, 10)); b.R(x - 9, 47, 18, 1, tone(CON, 2));
-      crack(b, x - 2, 12, 16, 0.1, 1, i + 5, tone(CON, 2), tone(CON, 9)); if (i & 1) { b.R(x + 1, 30, 6, 7, tone(OXB, 5)); b.R(x + 1, 30, 6, 1, tone(CON, 3)); b.R(x + 1, 34, 6, 1, tone(OXB, 3)); }
-    });
-    /* the shutter behind the machines: whatever was sold here before */
-    b.R(200, 9, 96, 39, tone(CON, 4)); b.R(200, 9, 96, 2, tone(CON, 9)); b.R(200, 9, 2, 39, tone(CON, 9)); b.R(294, 9, 2, 39, tone(CON, 2));
-    b.R(204, 13, 88, 6, tone(IRON, 5)); b.R(204, 13, 88, 1, tone(IRON, 8)); b.R(204, 18, 88, 1, tone(IRON, 1));
-    for (y = 19; y < 46; y += 4) for (x = 205; x < 291; x++) { k = Math.abs(x - 262) < 13 && y > 26 ? ((x - 262) >> 3) : 0; c = 4 + (hash(y, x / 23 | 0, 66) * 2 | 0) - (k > 0 ? 1 : k < -1 ? -1 : 0); b.R(x, y, 1, 4, tone(IRON, c)); b.R(x, y, 1, 1, tone(IRON, c + 3)); b.R(x, y + 3, 1, 1, tone(IRON, c - 3)); }
-    b.R(205, 45, 86, 3, tone(IRON, 6)); b.R(205, 45, 86, 1, tone(IRON, 9)); b.R(240, 43, 14, 4, tone(YEL, 6)); b.R(240, 43, 14, 1, tone(YEL, 9)); b.R(246, 45, 3, 3, tone(IRON, 1));
-    [[212, 9], [221, 14], [276, 12], [283, 7]].forEach(function (r) { b.R(r[0], 46 - r[1] * 2, 2, r[1], tone(RUST, 4)); b.R(r[0], 46 - r[1] * 2 + r[1], 1, 5, tone(RUST, 3)); });
-    /* 04: the machine that was taken away left its clean shape, bolts and a cut feed */
-    b.R(100, 11, 32, 36, tone(CON, 9)); b.R(100, 11, 32, 1, tone(CON, 4)); b.R(100, 11, 1, 36, tone(CON, 4)); b.R(131, 12, 1, 35, tone(CON, 11)); for (y = 30; y < 46; y += 5) b.R(101, y, 30, 1, tone(CON, 7));
-    paint(b, '04', 110, 21, 1, CON, 2, 0.9); [[103, 14], [127, 14], [103, 40], [127, 40]].forEach(function (p) { b.R(p[0], p[1], 2, 2, tone(IRON, 2)); b.R(p[0], p[1] + 2, 1, 4, tone(RUST, 5)); });
-    b.R(114, 33, 6, 6, tone(IRON, 3)); b.R(114, 33, 6, 1, tone(IRON, 7)); line(b, 117, 38, 121, 45, tone(IRON, 2), 2); b.R(121, 45, 2, 2, tone(RUST, 8));
-    /* pipes under the ceiling */
-    pipe(b, 16, 200, 12, 5, RUST, 5, 34); pipe(b, 296, 480, 14, 5, RUST, 5, 38); pipe(b, 16, 100, 20, 3, IRON, 6, 28); pipe(b, 340, 480, 22, 3, IRON, 6, 30);
-    drop(b, 146, 14, 47, 5, RUST, 5); drop(b, 184, 14, 47, 4, IRON, 6); drop(b, 312, 16, 47, 5, RUST, 5); drop(b, 470, 24, 47, 4, IRON, 6);
-    b.R(141, 30, 15, 3, tone(OXB, 6)); b.R(141, 30, 15, 1, tone(OXB, 10)); b.R(147, 25, 3, 13, tone(OXB, 7)); b.R(147, 25, 1, 13, tone(OXB, 10)); b.R(147, 30, 3, 3, tone(IRON, 9));
-    for (i = 0; i < 9; i++) { x = [60, 74, 158, 196, 336, 362, 390, 420, 452][i]; b.R(x, 18, 2, 5 + (hash(i, 1, 67) * 14 | 0), tone(RUST, 3)); b.R(x, 18, 1, 5, tone(RUST, 5)); }
-    /* the staff door, taped shut */
-    b.R(430, 11, 32, 37, tone(CON, 3)); b.R(430, 11, 32, 1, tone(CON, 9)); b.R(433, 14, 26, 34, tone(TIL, 4)); b.R(433, 14, 26, 1, tone(TIL, 8)); b.R(433, 14, 1, 34, tone(TIL, 7)); b.R(458, 14, 1, 34, tone(TIL, 1));
-    b.R(437, 18, 18, 9, tone(CON, 1)); b.R(438, 19, 16, 7, tone(WAT, 4)); line(b, 440, 25, 446, 19, tone(WAT, 7)); line(b, 443, 25, 449, 19, tone(WAT, 7)); b.R(454, 32, 3, 5, tone(IRON, 8)); b.R(436, 42, 20, 4, tone(IRON, 5)); b.R(436, 42, 20, 1, tone(IRON, 8));
-    line(b, 431, 24, 460, 40, tone(YEL, 8), 3); line(b, 431, 41, 460, 28, tone(YEL, 7), 3); for (i = 0; i < 6; i++) { b.R(433 + i * 5, 25 + i * 3, 2, 3, tone(CON, 1)); b.R(433 + i * 5, 40 - i * 2, 2, 3, tone(CON, 1)); }
-    /* cap edge */
-    b.R(14, 6, 468, 2, tone(CON, 6)); b.R(14, 6, 468, 1, tone(CON, 8)); b.R(16, 8, 464, 2, tone(CON, 2));
-    b.R(16, 48, 464, 2, tone(TIL, 0));
-  }
-  /* what was left standing at the foot of the wall */
-  function hallThings(b) {
-    var i, x;
-    /* bench: iron ends, three planks, one missing */
-    b.R(26, 51, 54, 2, tone(TIL, 0)); b.R(28, 28, 50, 4, tone(OXB, 6)); b.R(28, 28, 50, 1, tone(OXB, 9)); b.R(28, 31, 50, 1, tone(OXB, 2)); b.R(28, 34, 31, 4, tone(OXB, 5)); b.R(28, 34, 31, 1, tone(OXB, 8)); b.R(28, 37, 31, 1, tone(OXB, 2));
-    b.R(26, 40, 54, 3, tone(OXB, 8)); b.R(26, 40, 54, 1, tone(OXB, 11)); b.R(26, 43, 54, 3, tone(OXB, 5)); b.R(26, 45, 54, 1, tone(OXB, 1)); b.R(48, 40, 1, 5, tone(OXB, 2)); b.R(64, 41, 6, 1, tone(OXB, 5));
-    [28, 74].forEach(function (x) { b.R(x, 26, 3, 25, tone(IRON, 3)); b.R(x, 26, 1, 25, tone(IRON, 8)); b.R(x - 1, 50, 6, 2, tone(IRON, 5)); }); b.R(31, 46, 43, 4, tone(CON, 1));
-    b.R(38, 36, 9, 4, tone(PALE, 9)); b.R(38, 36, 9, 1, tone(PALE, 11)); b.R(40, 38, 5, 1, tone(PALE, 4));                 /* a newspaper nobody came back for */
-    /* two bins: one full, one lying open */
-    function bin(x, r) {
-      b.R(x - 1, 50, 18, 2, tone(TIL, 0)); drum(b, x + 8, 31, 19, 8, r, 6); for (i = 35; i < 48; i += 4) { b.R(x + 1, i, 14, 1, tone(r, 3)); b.R(x + 1, i + 1, 9, 1, tone(r, 8)); }
-      b.R(x - 1, 29, 18, 3, tone(r, 7)); b.R(x - 1, 29, 18, 1, tone(r, 10)); b.R(x, 32, 16, 1, tone(r, 1));
-    }
-    bin(156, TIL); bin(376, OXB); b.R(158, 26, 6, 3, tone(PALE, 8)); b.R(158, 26, 5, 1, tone(PALE, 11)); b.R(164, 24, 5, 5, tone(OXB, 7)); b.R(164, 24, 4, 1, tone(OXB, 10)); b.R(167, 27, 4, 2, tone(YEL, 8)); b.R(152, 47, 5, 4, tone(PALE, 8)); b.R(152, 47, 4, 1, tone(PALE, 11)); b.R(153, 50, 3, 1, tone(PALE, 4));
-    /* queue posts that were put away, belts still run between them */
-    for (i = 0; i < 3; i++) { x = 332 + i * 14; b.R(x - 5, 49, 11, 3, tone(IRON, 3)); b.R(x - 4, 48, 9, 1, tone(IRON, 8)); b.R(x - 5, 52, 11, 1, tone(TIL, 0)); b.R(x - 1, 27, 3, 21, tone(IRON, 5)); b.R(x - 1, 27, 1, 21, tone(IRON, 9)); b.R(x - 2, 25, 5, 4, tone(IRON, 7)); b.R(x - 2, 25, 5, 1, tone(IRON, 10)); if (i < 2) for (var q = 0; q < 11; q++) { var d = Math.round(q * (10 - q) * 0.14); b.R(x + 2 + q, 30 + d, 1, 4, tone(OXB, 7)); b.R(x + 2 + q, 30 + d, 1, 1, tone(OXB, 10)); } }
-    /* mop and bucket under the leak */
-    line(b, 421, 18, 414, 46, tone(OXB, 9), 2); b.R(410, 41, 13, 9, tone(YEL, 6)); b.R(410, 41, 2, 9, tone(YEL, 8)); b.R(421, 42, 2, 8, tone(YEL, 3)); b.R(409, 40, 15, 2, tone(YEL, 9)); b.R(411, 41, 11, 1, tone(WAT, 2)); b.R(411, 50, 12, 1, tone(TIL, 0)); b.R(411, 38, 6, 3, tone(PALE, 8)); b.R(412, 38, 2, 3, tone(PALE, 5));
-  }
-
-  var H2: any = null, DRIP = [[118, 190], [372, 176], [58, 246], [438, 250], [176, 250], [326, 262], [86, 92], [416, 100]];
-  function bakeH2(room) {
-    var w = room.w * 16 + MX * 2, h = room.h * 16 + MY * 2, b = buf(w, h, MX, MY), x, y, i, k, s, n;
-    /* rock round the hall, then the wall tops */
-    b.each(-MX, -MY, w, h, function (x, y) { return tone(ROCK, 2 + (rock(x, y + 90, 71) >> 2)); });
-    b.clip = function (x, y) { return x >= -6 && x < 502 && y >= -10 && y < 310; };
-    pave(-16, -12, 34, 28, 16, 12, 72, function () { return true; }, function (x, y, ww, hh, s) { slab(b, x, y, ww, hh, CON, 2, s); });
-    b.clip = function (x, y) { return x >= 16 && x < 480 && y >= 48 && y < 288; };
-    /* the field: big tiles, some laid as four small ones, screed where they came off */
-    b.each(16, 48, 464, 240, function (x, y) { var n = vn(x, y, 9, 73); return tone(CON, 4 + (n > 0.62 ? 1 : n < 0.3 ? -1 : 0)); });
-    for (y = 0; y < 10; y++) for (x = 0; x < 20; x++) {
-      s = x * 31 + y * 977; n = vn(x, y, 2.6, 74); k = 5 + (hash(x, y, 75) < 0.3 ? 1 : 0) + (vn(x, y, 4, 76) > 0.6 ? 1 : 0);
-      if (n > 0.71) { if (hash(x, y, 77) < 0.4) tile(b, 16 + x * 24, 48 + y * 24, 12, 12, TIL, k, s); if (hash(x, y, 78) < 0.3) tile(b, 28 + x * 24, 60 + y * 24, 12, 12, TIL, k, s + 1); continue; }
-      if (n < 0.33) for (i = 0; i < 4; i++) tile(b, 16 + x * 24 + (i & 1) * 12, 48 + y * 24 + (i >> 1) * 12, 12, 12, hash(i, s, 79) < 0.12 ? CON : TIL, k + (hash(i, s, 80) * 2 | 0), s + i);
-      else tile(b, 16 + x * 24, 48 + y * 24, 24, 24, TIL, k, s);
-    }
-    crack(b, 64, 128, 74, 0.9, 0.55, 81, tone(TIL, 0), tone(TIL, 9)); crack(b, 452, 120, 66, -0.7, 0.9, 82, tone(TIL, 0), tone(TIL, 9)); crack(b, 330, 60, 44, 1, 0.5, 83, tone(TIL, 0), tone(TIL, 9));
-    /* an oxblood course along the walls */
-    for (i = 0; i < 29; i++) { if (hash(i, 1, 84) > 0.1) tile(b, 16 + i * 16, 48, 16, 8, OXB, 5 + (hash(i, 2, 84) * 2 | 0), i); if (hash(i, 3, 84) > 0.12) tile(b, 16 + i * 16, 280, 16, 8, OXB, 5 + (hash(i, 4, 84) * 2 | 0), i + 50); }
-    for (i = 0; i < 14; i++) { if (hash(i, 5, 84) > 0.12) tile(b, 16, 56 + i * 16, 8, 16, OXB, 5 + (hash(i, 6, 84) * 2 | 0), i + 90); if (hash(i, 7, 84) > 0.12) tile(b, 472, 56 + i * 16, 8, 16, OXB, 5 + (hash(i, 8, 84) * 2 | 0), i + 130); }
-    /* the gutter with its grate */
-    b.R(24, 214, 448, 10, tone(CON, 6)); b.R(24, 214, 448, 1, tone(CON, 9)); b.R(24, 223, 448, 1, tone(CON, 2)); b.R(24, 216, 448, 6, tone(WAT, 1));
-    for (x = 24; x < 472; x += 4) { if (vn(x, 1, 15, 85) > 0.78) { b.R(x, 218, 4, 2, tone(WAT, 5)); continue; } b.R(x, 216, 2, 6, tone(IRON, 6)); b.R(x, 216, 2, 1, tone(IRON, 9)); b.R(x, 221, 2, 1, tone(IRON, 2)); }
-    /* the lane: pale worn tiles, painted edges, WAIT, and where to put your feet */
-    for (y = 0; y < 8; y++) for (x = 0; x < 5; x++) tile(b, 208 + x * 16, 160 + y * 16, 16, 16, CON, 7 + (Math.abs(x - 2) < 2 ? 1 : 0) + (hash(x, y, 86) < 0.3 ? 1 : 0), x * 7 + y * 91 + 5);
-    [210, 283].forEach(function (x, i) { b.each(x, 160, 3, 128, function (X, Y) { return vn(X * 0.4, Y, 5, 87 + i) > 0.7 ? null : tone(YEL, X === x ? 9 : 7); }); });
-    b.each(210, 162, 76, 3, function (X, Y) { return vn(X, Y, 5, 89) > 0.72 ? null : tone(YEL, Y === 162 ? 9 : 7); });
-    paint(b, 'WAIT', 225, 174, 2, YEL, 8, 0.74);
-    [[236, 200], [250, 226], [240, 254]].forEach(function (p, i) { [0, 8].forEach(function (dx) { var X = p[0] + dx, Y = p[1]; b.R(X, Y, 5, 6, tone(YEL, 6)); b.R(X + 1, Y - 1, 3, 1, tone(YEL, 6)); b.R(X, Y, 1, 5, tone(YEL, 8)); b.R(X + 1, Y + (i === 2 ? -4 : 7), 3, 2, tone(YEL, 6)); b.R(X + 2, Y + 1, 2, 3, tone(CON, 8)); }); });
-    /* the machines' own floor: small mosaic in an oxblood frame, their numbers */
-    for (y = 0; y < 6; y++) for (x = 0; x < 22; x++) {
-      n = x === 0 || y === 0 || x === 21 || y === 5; k = hash(x, y, 90); if (k < 0.045 || (vn(x, y, 4, 91) > 0.8 && k < 0.5)) { b.R(160 + x * 8, 112 + y * 8, 8, 8, tone(CON, 3)); b.R(162 + x * 8, 115 + y * 8, 3, 2, tone(CON, 6)); continue; }
-      i = (n ? 5 : (x + y) & 1 ? 8 : 6) + (k > 0.75 ? 1 : 0); s = n ? OXB : (x + y) & 1 ? PALE : TIL;
-      b.R(160 + x * 8, 112 + y * 8, 8, 8, tone(s, i)); b.R(160 + x * 8, 112 + y * 8, 7, 1, tone(s, i + 2)); b.R(167 + x * 8, 112 + y * 8, 1, 8, tone(s, i - 3)); b.R(160 + x * 8, 119 + y * 8, 8, 1, tone(s, i - 3));
-    }
-    ['01', '02', '03'].forEach(function (t, i) { b.R(186 + i * 48, 163, 28, 13, tone(CON, 5)); b.R(186 + i * 48, 163, 28, 1, tone(CON, 8)); b.R(186 + i * 48, 175, 28, 1, tone(CON, 2)); paint(b, t, 195 + i * 48, 166, 1, YEL, 10, 0.95); });
-    /* feeds from the two panels; a taped joint each */
-    cable(b, [120, 111, 126, 116, 138, 117, 146, 126, 160, 128, 172, 124, 188, 130, 200, 128], 3); cable(b, [120, 112, 116, 122, 124, 131, 142, 134, 156, 142, 176, 138, 190, 140], 1); cable(b, [376, 111, 370, 118, 356, 119, 348, 128, 332, 127, 318, 131, 304, 128], 3);
-    cable(b, [304, 134, 290, 136, 274, 132, 256, 134], 2); cable(b, [200, 134, 214, 137, 230, 133, 246, 135], 2); b.R(146, 124, 6, 5, tone(YEL, 6)); b.R(146, 124, 6, 1, tone(YEL, 9)); b.R(346, 125, 6, 5, tone(OXB, 7)); b.R(346, 125, 6, 1, tone(OXB, 10));
-    /* water, stains, what people dropped */
-    puddle(b, 186, 194, 34, 11, 92, 1); puddle(b, 312, 192, 30, 10, 93, 1); puddle(b, 118, 192, 26, 9, 94); puddle(b, 374, 178, 28, 10, 95); puddle(b, 58, 248, 24, 9, 96); puddle(b, 440, 252, 24, 9, 97); puddle(b, 86, 94, 16, 6, 98); puddle(b, 416, 64, 22, 8, 99); puddle(b, 250, 212, 20, 5, 100);
-    [[40, 74, 8], [28, 150, 7], [466, 180, 8], [462, 78, 6], [140, 276, 7], [350, 278, 8], [24, 274, 7]].forEach(function (m, i) { moss(b, m[0], m[1], m[2], i + 110, -2); });
-    fallen(b, 180, 236, 1); fallen(b, 312, 246, 1); for (i = 0; i < 46; i++) { x = 208 + i; y = 236 + Math.round(Math.sin(i / 6) * 4 + i * 0.1); if (x > 254) break; b.R(x, y, 1, 3, tone(OXB, 7)); b.R(x, y, 1, 1, tone(OXB, 10)); b.R(x, y + 3, 1, 1, tone(CON, 1)); }
-    [[146, 158, PALE], [270, 116, YEL], [352, 214, PALE], [98, 226, OXB], [430, 206, PALE], [226, 278, PALE], [54, 176, TIL], [398, 270, OXB]].forEach(function (p: any, i) { b.R(p[0], p[1] + 3, 6, 1, tone(CON, 1)); b.R(p[0], p[1], 5, 3, tone(p[2], 8)); b.R(p[0] + 1, p[1] - 1, 4, 1, tone(p[2], 11)); b.R(p[0] + 2, p[1] + 1, 2, 1, tone(p[2], 5)); if (i & 1) b.R(p[0] + 5, p[1] + 1, 2, 2, tone(p[2], 6)); });
-    b.clip = null;
-    b.R(15, 48, 1, 241, tone(CON, 7)); b.R(480, 48, 1, 241, tone(CON, 5)); b.R(15, 288, 466, 1, tone(CON, 8)); b.R(15, 289, 466, 1, tone(CON, 5)); b.R(16, 50, 2, 238, tone(TIL, 1));
-    hallWall(b); hallThings(b);
-    H2 = b.canvas(); return H2;
-  }
-  function floorH2(g, room, d, o) {
-    var S = d.S, t = calm() ? 0 : d.now, i, k, X, Y;
-    put(g, H2 || bakeH2(room), o, S, -MX, -MY);
-    if (!t) return;
-    for (i = 0; i < DRIP.length; i++) {
-      k = (t + i * 977) % (1900 + i * 230); X = DRIP[i][0]; Y = DRIP[i][1];
-      if (k < 240) { g.fillStyle = '#BECED2'; g.fillRect(o.x + X * S, o.y + (Y - 66 + (k / 40 | 0) * 11) * S, S, 5 * S); }
-      else if (k < 720) { k = (k - 240) / 120 | 0; g.fillStyle = k < 2 ? '#BECED2' : '#829EAA'; X -= 2 + k * 2; g.fillRect(o.x + X * S, o.y + Y * S, 2 * S, S); g.fillRect(o.x + (X + 3 + k * 4) * S, o.y + Y * S, 2 * S, S); g.fillRect(o.x + (X + 2) * S, o.y + (Y - 1 - (k >> 1)) * S, (1 + k * 4) * S, S); if (k > 1) g.fillRect(o.x + (X + 2) * S, o.y + (Y + 1 + (k >> 1)) * S, (1 + k * 4) * S, S); }
-    }
-  }
-
   PROP.hpanel = thing(24, 40, 36, { r: 40, col: '#5BDBE8', glow: 0.14 }, function (b, k, e) {
     shoe(b, 8); b.R(-6, -3, 12, 3, tone(IRON, 4)); b.R(-6, -3, 12, 1, tone(IRON, 8)); b.R(-2, -14, 4, 11, tone(IRON, 4)); b.R(-2, -14, 1, 11, tone(IRON, 8)); b.R(1, -14, 1, 11, tone(IRON, 1));
     b.R(-9, -33, 18, 19, tone(IRON, 2)); b.R(-8, -32, 16, 17, tone(TIL, 6)); b.R(-8, -32, 16, 1, tone(TIL, 10)); b.R(-8, -32, 1, 17, tone(TIL, 9)); b.R(7, -31, 1, 16, tone(TIL, 3)); b.R(-8, -16, 16, 1, tone(TIL, 2)); b.R(-10, -34, 20, 2, tone(IRON, 7)); b.R(-10, -34, 20, 1, tone(IRON, 10));
@@ -728,27 +550,6 @@
     if (((calm() ? 0 : now) + (e.secret ? 900 : 0)) % 1800 < 900) return;
     g.fillStyle = '#101C24'; g.fillRect(sx - 5 * S, sy - 26 * S, 10 * S, S);
   });
-  PROP.aframe = thing(30, 34, 30, null, function (b) {
-    b.R(-10, 0, 22, 2, tone(TIL, 0)); poly(b, [2, -26, 6, -26, 12, 1, 9, 1], tone(YEL, 3));
-    poly(b, [-7, -27, 5, -27, 9, 0, -11, 0], function (x, y) { return tone(YEL, x < -8 - y * -0.16 + 1 ? 10 : 8); });
-    b.R(-7, -28, 12, 2, tone(YEL, 11)); b.R(-3, -28, 4, 1, tone(CON, 2)); b.R(-6, -24, 11, 8, tone(PALE, 10)); [[-5, -23, 3], [-1, -23, 5], [-4, -21, 7], [-5, -19, 4], [0, -19, 3]].forEach(function (r) { b.R(r[0], r[1], r[2], 1, tone(CON, 1)); });
-    for (var i = 0; i < 5; i++) poly(b, [-9 + i * 4, -7, -7 + i * 4, -7, -9 + i * 4, -3, -11 + i * 4, -3], tone(CON, 1)); b.R(-11, -1, 3, 2, tone(CON, 1)); b.R(6, -1, 3, 2, tone(CON, 1)); b.R(-7, -14, 11, 1, tone(YEL, 5));
-  });
-  PROP.coin = thing(24, 18, 9, null, function (b) {
-    /* painted flat, its painted shadow on the wrong side */
-    function disc(cx, cy, c) { for (var y = -5; y <= 5; y++) { var k = Math.round(Math.sqrt(33 - y * y) * 1.25); b.R(cx - k, cy + y, k * 2, 1, typeof c === 'string' ? c : tone(YEL, y < -3 ? 11 : y > 3 ? 5 : 8)); } }
-    disc(-3, -2, tone(CON, 3)); disc(0, 0, 0); b.R(-4, -3, 8, 1, tone(YEL, 5)); b.R(-5, -2, 1, 4, tone(YEL, 5)); b.R(-3, 3, 7, 1, tone(YEL, 11)); b.R(-1, -2, 3, 1, tone(YEL, 11)); b.R(-1, -1, 1, 3, tone(YEL, 11)); b.R(-1, 1, 3, 1, tone(YEL, 4)); [[4, -6], [6, -5], [8, -4]].forEach(function (p) { line(b, p[0], p[1], p[0] - 2, p[1] + 4, tone(CON, 9)); });
-  });
-  PROP.foldchair = thing(30, 38, 34, null, function (b) {
-    b.R(-10, 0, 21, 2, tone(TIL, 0)); line(b, -8, -13, 8, 0, tone(IRON, 3), 2); line(b, 7, -13, -9, 0, tone(IRON, 7), 2); line(b, -8, -30, -6, -13, tone(IRON, 8), 2); line(b, 5, -32, 8, -13, tone(IRON, 5), 2);
-    poly(b, [-8, -31, 6, -33, 7, -23, -7, -21], function (x, y) { return tone(OXB, x < -5 ? 9 : 7); }); line(b, -8, -31, 5, -33, tone(OXB, 11)); line(b, -7, -22, 6, -24, tone(OXB, 3)); b.R(0, -29, 4, 2, tone(OXB, 5));
-    poly(b, [-10, -14, 6, -16, 11, -11, -6, -9], tone(OXB, 8)); line(b, -10, -14, 5, -16, tone(OXB, 11)); line(b, -6, -9, 10, -11, tone(OXB, 3), 2); b.R(-10, -1, 3, 2, tone(IRON, 1)); b.R(8, -1, 3, 2, tone(IRON, 1));
-  });
-  PROP.trashbit = thing(26, 16, 11, null, function (b) {
-    b.R(-9, 1, 9, 1, tone(TIL, 0)); b.R(-9, -4, 9, 5, tone(IRON, 8)); b.R(-9, -4, 8, 1, '#D4DCDC'); b.R(-6, -3, 1, 4, tone(IRON, 4)); b.R(-3, -2, 1, 3, tone(IRON, 5)); b.R(-10, -3, 1, 3, tone(IRON, 5)); b.R(0, -3, 1, 3, tone(IRON, 9)); b.R(-9, 0, 9, 1, tone(IRON, 3));
-    b.R(3, 3, 9, 1, tone(TIL, 0)); poly(b, [3, 0, 7, -3, 11, -1, 12, 2, 8, 3, 4, 3], tone(YEL, 8)); b.R(5, -1, 4, 1, tone(YEL, 11)); b.R(7, 1, 4, 1, tone(YEL, 5)); b.R(4, 1, 2, 1, tone(YEL, 11));
-  });
-
   /* ══ h3_trip: a ring of giants round one pot ══ */
   var VIO = ramp(['#1A1030', '#2A1A4C', '#40306E', '#5A488E', '#7864AC', '#A08CCC', '#CEBCE8']);
   var TEA = ramp(['#0E2234', '#163A4C', '#205A66', '#30807C', '#54A492', '#8CC8AC', '#C8E8CC']);
@@ -882,22 +683,25 @@
 
   /* the three rooms share one zone row: the room on screen decides it */
   var ROW: any = {
-    h1: { warm: '#FF9440', amb: [0.30, 0.32, 0.42], key: [0.24, 0.27, 0.36], len: 0, cloud: 0.35, wet: 0.6, wallH: 18, cap: 1, expo: 1.5, gainL: 1.25, reach: 1.45, fog: [0.44, 0.50, 0.66], fogA: 0.10, sat: 1.1, bloom: 1, shade: [0.02, 0.03, 0.10] },
-    h2: { warm: '#FFC070', amb: [0.33, 0.40, 0.45], key: [0.05, 0.07, 0.09], len: 0, cloud: 0, wet: 1, wallH: 40, cap: 0.5, expo: 1.9, gainL: 0.95, reach: 2.3, fog: [0.36, 0.44, 0.50], fogA: 0.06, sat: 1.08, bloom: 1, shade: [0.02, 0.04, 0.09] },
+    h1: { warm: '#FF9440', amb: [0.64, 0.62, 0.82], key: [0.26, 0.29, 0.44], len: 0, cloud: 0.3, wet: 0.5, wallH: 18, cap: 1, expo: 1.6, gainL: 1.2, reach: 1.45, fog: [0.40, 0.42, 0.62], fogA: 0.07, sat: 1.08, bloom: 1, shade: [0.03, 0.02, 0.11] },
     h3: { warm: '#FFB060', amb: [0.32, 0.27, 0.48], key: [0.08, 0.07, 0.15], len: 0, cloud: 0, wet: 0, wallH: 34, cap: 0.7, expo: 1.7, gainL: 0.95, reach: 1.7, fog: [0.60, 0.34, 0.66], fogA: 0.12, sat: 1.12, bloom: 1.1, shade: [0.07, 0.01, 0.12] }
   }, lit = '';
-  var FLOOR: any = { h1: floorH1, h2: floorH2, h3: floorH3 };
+  var FLOOR: any = { h3: floorH3 };
+  function light(v) {
+    var L = NEU.engineLook && NEU.engineLook.LIT;
+    if (lit !== v && L && L.storm) { lit = v; Object.assign(L.storm, ROW[v]); NEU.engineLook.zone('storm').warm = ROW[v].warm; }
+  }
   NEU.stormLook = {
-    PROP: PROP, pot: POT,
+    PROP: PROP, pot: POT, light: light,
     floor: function (g, e, d, room) {
-      var S = d.S, L = NEU.engineLook && NEU.engineLook.LIT;
+      var S = d.S;
       /* the lamps see open ground outdoors and no lighter path tiles, so no light ends in a straight line */
       if (!room.wide) {
-        var p = e.v === 'h2' ? 0 : 10, all = p ? [] : room.grid.map(function (r) { return r.replace(/,/g, 't'); }), row = '.'.repeat(room.w + 20);
-        while (p && all.length < room.h + 20) all.push(row);
+        var p = 10, all = [], row = '.'.repeat(room.w + 20);
+        while (all.length < room.h + 20) all.push(row);
         room.wide = { pad: p, grid: all };
       }
-      if (lit !== e.v && L && L.storm) { lit = e.v; Object.assign(L.storm, ROW[lit]); NEU.engineLook.zone('storm').warm = ROW[lit].warm; }
+      light(e.v);
       FLOOR[e.v](g, room, d, { x: d.sx - (e.x + 0.5) * T * S, y: d.sy - (e.y + 1) * T * S });
     }
   };

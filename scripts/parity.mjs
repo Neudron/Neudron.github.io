@@ -124,6 +124,7 @@ const VM_FILES = [
   'js/act4/rooms-a.js',
   'js/act4/rooms-d.js',
   'js/act4/rooms-g.js',
+  'js/act4/storm.js',
   'js/act4/scal-attacks.js',
 ];
 

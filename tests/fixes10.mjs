@@ -20,8 +20,8 @@ const ok = (n, c) => { c ? (pass++, console.log('  ok   ' + n))
                          : (fail++, console.log('  FAIL ' + n)); };
 
 const FILES = ['core/quest.js','core/save.js','core/danmaku.js','data/sheets.js','core/engine-look.js', 'core/engine-kinds.js', 'core/engine.js','game/bullet.js','game/dark.js',
-  'game/sans.js','act4/act4.js','act4/rooms-a.js','act4/rooms-d.js','act4/rooms-e.js','act4/rooms-s.js', 'act4/fair.js', 'act4/dunes.js','act4/rooms-g.js',
-  'act4/brambles.js','act4/roofs.js','act4/gen-wex-savanna.js','act4/gen-wex-lab.js',
+  'game/sans.js','act4/act4.js','act4/rooms-a.js','act4/rooms-d.js','act4/rooms-e.js','act4/rooms-s.js', 'act4/fair.js', 'act4/dunes.js','act4/rooms-g.js', 'act4/storm.js',
+  'act4/brambles.js','act4/roofs.js','act4/gen-wex-savanna.js','act4/gen-wex-lab.js','act4/gauntlet.js','act4/wing-castle.js',
   'core/rand.js', 'act4/scal-attacks.js','act4/boss-scal.js','act4/quiz.js','core/anim.js', 'act4/merchant-score.js', 'act4/rhythm-art.js', 'act4/rhythm.js','act4/craft.js',
   'act4/boss-polt.js','act4/crack.js','game/deck.js','core/dev.js'];
 
@@ -73,7 +73,7 @@ function boot() {
 }
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const read = (...fs) => fs.map(f => readSrc(path.join(ROOT, 'js', f), 'utf8')).join('\n');
-const G = read('act4/rooms-g.js'), A = read('act4/rooms-a.js'), D = read('act4/rooms-d.js');
+const G = read('act4/rooms-g.js'), S = read('act4/storm.js'), A = read('act4/rooms-a.js'), D = read('act4/rooms-d.js');
 
 /* ═══ 1. the whole map ════════════════════════════════════════════*/
 console.log('\n1. the complete map');
@@ -85,8 +85,8 @@ console.log('\n1. the complete map');
      rooms, 418 edges, and aliases for the old ids. */
   const graph = buildGraph(ROOT);
   const physical = graph.rooms;
-  ok('43 physical rooms and 133 edges include the merged woods, city, village, castle, home and wex',
-     graph.roomIds.length === 43 && graph.edges.length === 133 &&
+  ok('44 physical rooms and 138 edges include the merged woods, city, village, castle, home and wex',
+     graph.roomIds.length === 44 && graph.edges.length === 138 &&
      !!physical.e_home &&
      !!physical.a_woods && !!physical.d_city && !!physical.s_village && !!physical.wex_woods_01);
   const villageAreas = ['s1_gate', 's2_well', 's3_market', 's4_shade', 's5_baobab',
@@ -119,11 +119,11 @@ console.log('\n1. the complete map');
 
   /* Enterable is not the same as leavable. See reach.mjs: a2_path passed
      every check above with its exit walled off from where you spawn. */
-  const ZONES = ['rooms-a.js', 'rooms-d.js', 'rooms-g.js'];
+  const ZONES = ['rooms-a.js', 'rooms-d.js', 'rooms-g.js', 'storm.js'];
   const lost = stranded(ROOT, ZONES);
   ok('>>> and you can walk from every spawn to every exit <<<', lost.length === 0);
   if (lost.length) console.log('       ' + lost.join('\n       '));
-  ok('the proof covered all 9 physical rooms', roomCount(ROOT, ZONES) === 9);
+  ok('the proof covered all 8 physical rooms', roomCount(ROOT, ZONES) === 8);
   const wrongDoor = badSpawns(ROOT, ZONES);
   ok('>>> no exit in the game asks for a spawn that is not there <<<', wrongDoor.length === 0);
   if (wrongDoor.length) console.log('       ' + wrongDoor.join('\n       '));
@@ -163,24 +163,18 @@ console.log('\n2. nine doors');
 console.log('\n3. no money, one verb');
 {
   const { NEU } = boot();
-  ok('three slots, one decision after six punches',
-     /flagged\('vend_pick'\)/.test(G) && /if \(p < 6\) return;/.test(G));
-  ok('>>> the machines refuse a second decision <<<',
-     /made their one decision/.test(G));
-  ok('the game never offers to sell them', !/buy|purchase|price/i.test(
-     G.split('h2_machine')[1].split('h3_trip')[0]));
-
-  NEU.engine.enter('h2_machine', 'door');
-  const api = NEU.engine.api;
-  /* three machines, one decision: the first slot used sets vend_pick
-     and tripping; the others refuse; the trip still happens. */
-  const vends = api.ents().filter(x => x.look === 'vending' && x.run);
+  ok('the game never offers to sell them', !/\bbuy\b|purchase|price/i.test(S));
+  ['storm_a', 'storm_b', 'storm_c'].forEach(f => NEU.save.flag(f, 1));
+  NEU.engine.enter('h1_storm', 'hall');
+  const api = NEU.engine.api, kind = NEU.engineKinds.all.stormvend;
+  const vends = api.ents().filter(x => x.t === 'stormvend');
   ok('three machines', vends.length === 3);
-  for (let i = 0; i < 6; i++) vends[1].run(api);
+  /* three hits, one decision; the machines ignore a second hit inside half a second */
+  for (let i = 0; i < 3; i++) { kind.fire(vends[1], { api }); await new Promise(r => setTimeout(r, 520)); }
   ok('>>> the first slot sets the decision and the trip <<<',
      NEU.save.flag('vend_pick') === 2 && NEU.save.flagged('tripping'));
-  vends[0].run(api);
-  vends[2].run(api);
+  kind.fire(vends[0], { api });
+  kind.fire(vends[2], { api });
   ok('>>> the other two slots refuse <<<', NEU.save.flag('vend_pick') === 2);
   ok('and no bag is left to strand', NEU.save.has('nutz') === false);
   NEU.engine.leave();

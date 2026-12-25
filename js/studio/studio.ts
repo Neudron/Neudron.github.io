@@ -915,22 +915,6 @@
       el.appendChild(all);
     } });
 
-  /* ── remakes: play, then keep or drop ─────────────────────────── */
-  var REMAKES = { cart: 'The mine ride', shaft: 'The exo shaft', exo: 'The Exo Mechs', fair: 'The village games', dunes: 'The walk to the village', storm: 'The storm and the machines',
-    backstage: 'The prize rooms', roofs: 'The city side rooms', brambles: 'The forest side rooms', dungeon: 'Two dungeon rooms' };
-  S.tab({ id: 'remakes', label: 'remakes', draw: function (el) {
-    el.appendChild(h('p', {}, ['Play one, then say whether it replaces the current part. ', h('a', { href: '/remakes', text: 'Compare them side by side' }), '.']));
-    Object.keys(REMAKES).forEach(function (id) {
-      var r = cfg.remakes[id] || { pick: '', note: '' };
-      function set(k, v) { r[k] = v; cfg.remakes[id] = r; if (!r.pick && !r.note) delete cfg.remakes[id]; save(); }
-      el.appendChild(title(REMAKES[id]));
-      el.appendChild(h('div', { 'class': 'st-list' }, [button('play', function () { flush().then(function () { location.href = '/?remake=' + id; }); })].concat(
-        ['keep', 'change', 'drop'].map(function (p) { return button(p, function () { set('pick', r.pick === p ? '' : p); draw(); }, r.pick === p); }))));
-      var t = h('input', { value: r.note, placeholder: 'what to change', 'aria-label': 'note on ' + REMAKES[id], oninput: function () { set('note', t.value); } });
-      el.appendChild(t);
-    });
-  } });
-
   /* ── config: what you changed, and handing it over ────────────── */
   function words(v) { var s = v === null ? 'none' : typeof v === 'string' ? v : JSON.stringify(v); return s.length > 60 ? s.slice(0, 57) + '...' : s; }
   /* swap all changes for a saved set, after putting the present ones aside */
@@ -1039,7 +1023,7 @@
   function game() { return new Promise(function (ok) { (function wait() { if (NEU.gfx && NEU.engine && NEU.plat && document.body) (ok as any)(); else setTimeout(wait, 50); })(); }); }
   Promise.all([load(), game()].concat(FILES.map(script))).then(function () {
     /* the order people work in; tab files load in any order */
-    var order = ['go', 'boss', 'hero', 'room', 'look', 'feel', 'ui', 'moments', 'notes', 'remakes', 'config'];
+    var order = ['go', 'boss', 'hero', 'room', 'look', 'feel', 'ui', 'moments', 'notes', 'config'];
     tabs.sort(function (a, b) { return order.indexOf(a.id) - order.indexOf(b.id); });
     build(); ready = true; reapply(); renderHud(); setInterval(syncHud, 200);
     if (want !== null) show(true);

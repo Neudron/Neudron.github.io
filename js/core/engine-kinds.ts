@@ -303,6 +303,7 @@
        shut" can be read at a glance. */
     drawn: function (e) { return true; },
     draw: function (g, e, d) {
+      if (e.bare) return;   /* the room paints this way out itself */
       var DR = NEU.engineDoors;
       if (DR && DR.draw && DR.draw(g, e, d)) return;
       if (e.sheet) { drawSheet(g, e, d); if (!unlocked(e)) sheetShut(g, e, d); return; }
@@ -320,6 +321,7 @@
       g.fillStyle = '#120F18'; g.fillRect(x, y + S, S, S);
     },
     drawPixi: function (root, e, d) {
+      if (e.bare) return;
       var DR = NEU.engineDoors;
       if (DR && DR.drawPixi && DR.drawPixi(root, e, d)) return;
       if (e.sheet) { drawSheetPixi(root, e, d); if (!unlocked(e)) sheetShutPixi(root, e, d); return; }
@@ -327,6 +329,7 @@
     },
     width: function (e, S) { return e.sheet ? sheetWidth(e, S) : 0; },
     light: function (e, d) {
+      if (e.bare) return null;
       var DR = NEU.engineDoors;
       if (DR && DR.light && d) { var r = DR.light(e, d); if (r !== undefined) return r; }
       if (e.sheet === 'firedoor') return unlocked(e)
@@ -567,6 +570,7 @@
     interactive: function () { return false; },
     promptable: function (e) { return !!e.push; },
     draw: function (g, e, d) {
+      if (e.rod && (K as any).block.rod) { (K as any).block.rod(g, e, d); return; }   /* a room's own block look (storm.ts) */
       /* drawX/drawY is a grid-space tween (engine tweenEnts): shift the sprite only */
       var ox = e.drawX == null ? 0 : Math.round((e.drawX - e.x) * TILE * d.S);
       var oy = e.drawY == null ? 0 : Math.round((e.drawY - e.y) * TILE * d.S);
@@ -587,6 +591,7 @@
       }
     },
     drawPixi: function (root, e, d) {
+      if (e.rod && (K as any).block.rod) { (K as any).block.rod(L().pixiContext(root, { prefix: 'engine/room/' }), e, d); return; }
       var ox = e.drawX == null ? 0 : Math.round((e.drawX - e.x) * TILE * d.S);
       var oy = e.drawY == null ? 0 : Math.round((e.drawY - e.y) * TILE * d.S);
       var gph = e.glint ? (L().reduced ? '-g' : '-g' + (((d.now || 0) / 450) | 0) % 2) : '';

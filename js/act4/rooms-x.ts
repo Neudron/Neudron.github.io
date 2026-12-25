@@ -21,7 +21,10 @@
   function carve(x0, y0, x1, y1, ch?) {
     for (var j = y0; j <= y1; j++) for (var i = x0; i <= x1; i++) cells[j][i] = ch || '.';
   }
-  carve(1, 8, 8, 11);      /* airlock */
+  carve(1, 2, 8, 14);      /* the reception hall, once the airlock */
+  carve(4, 5, 6, 7, '#');  /* the stair's tower, standing in the middle of it */
+  carve(3, 2, 6, 2, '#');  /* the desk */
+  [[2, 4], [7, 4], [2, 12], [7, 12]].forEach(function (c) { carve(c[0], c[1], c[0], c[1], '#'); });   /* columns */
   carve(9, 9, 9, 10);      /* its inner bulkhead */
   carve(10, 8, 47, 11);    /* the gallery */
   carve(15, 12, 16, 12); carve(29, 12, 30, 12); carve(39, 12, 40, 12);   /* chamber doors */
@@ -302,7 +305,7 @@
 
   var west: any[] = [
     { t: 'labfloor', x: 0, y: 0, roomSpan: true },
-    { t: 'exit', x: 0, y: 10, to: 's12_termite', spawn: 'east', style: 'arch' },
+    { t: 'exit', x: 0, y: 10, to: 'x_yard', spawn: 'door', style: 'arch' },
     { t: 'exit', x: 5, y: 7, to: 'x1_spiral', spawn: 'south', style: 'stairs' },
     { t: 'labgate', x: 48, y: 8 },
     hidden('labdoor', 48, 9, { solid: true, run: press }),
@@ -326,6 +329,8 @@
     /* logs */
     term(2, 8, ['* AIRLOCK: visitors are counted on the way in.',
       '* the way out has never needed a counter.']),
+    term(5, 2, ['* RECEPTION: please take a seat. someone will be with you.',
+      '* (the queue number on the desk reads 000001.)']),
     term(33, 8, ['* HANGAR: the orange frame is eighty percent built.',
       '* it started watching at sixty.']),
     term(21, 13, ['* TEST 01: the segment overheats on schedule.',
@@ -334,8 +339,11 @@
       '* nobody has taught it about receiving.']),
     term(36, 17, ['* TEST 03: two lenses, one mind.',
       '* they have disagreed since calibration.']),
+    lamp(1.5, 2, 52, '#FFB050', 0.6), lamp(7.5, 2, 52, '#FFB050', 0.6),
+    lamp(4.5, 4, 44, '#9A7CFF', 0.7),
     lamp(3, 8, 44, '#FF6A4A', 0.5),
     lamp(7, 11, 40, '#3BD0E2', 0.4),
+    lamp(4.5, 11, 56, '#9A7CFF', 0.55),
     lamp(15, 8, 62, '#6A8CFF', 0.55),
     lamp(19, 10, 40, '#3BD0E2', 0.35),
     lamp(27, 8, 62, '#9A7CFF', 0.6),

@@ -188,11 +188,10 @@ NEU.plat.open('d0');
 platTo(NEU.plat, 'painting');
 NEU.plat.step(dt, 'melee');
 ok('the painting opens the cart', NEU.save.flagged('painting_found') === true && NEU.cart.running === true && NEU.kernel.current() === 'cart');
-const ride1 = NEU.cart.replay(NEU.cart.CLEAR);
-const ride2 = NEU.cart.replay(NEU.cart.CLEAR);
-ok('the shipped cart clear replays twice with no deaths',
-   ride1.cleared === true && ride2.cleared === true &&
-   ride1.deaths === 0 && ride2.deaths === 0 && ride1.frames === ride2.frames);
+const rideProof = NEU.cart.proof();
+ok('the shipped ride is completable: both fork sides, the bell, a quick restart', rideProof.ok, rideProof.note);
+NEU.cart.skip(158);
+for (let i = 0; i < 100 && NEU.cart.running; i++) b.pump(10, 50);   /* the kernel drives it: juice freezes need the clock to move */
 ok('the cart win opens the elevator', NEU.save.flagged('cart_done') === true && NEU.elevator.running === true);
 let guard = 0;
 NEU.elevator.step(0.05, '?');
@@ -265,7 +264,7 @@ console.log('\n5. post-tenna leave + reload stays playable');
     'act4/look-dungeon.js', 'act4/dungeon.js', 'game/sword.js', 'game/sans.js',
     'game/bullet.js', 'game/dark.js', 'act4/act4.js', 'act4/rooms-a.js', 'act4/rooms-d.js', 'act4/rooms-e.js',
     'act4/shop.js', 'act4/scal-attacks.js', 'act4/boss-scal.js', 'act4/scal-worm.js',
-    'act4/scal-seekers.js', 'act4/rooms-g.js', 'act4/quiz.js', 'core/anim.js', 'act4/merchant-score.js', 'act4/rhythm-art.js', 'act4/rhythm.js', 'act4/craft.js',
+    'act4/scal-seekers.js', 'act4/rooms-g.js', 'act4/storm.js', 'act4/quiz.js', 'core/anim.js', 'act4/merchant-score.js', 'act4/rhythm-art.js', 'act4/rhythm.js', 'act4/craft.js',
     'act4/boss-polt.js', 'act4/crack.js', 'act4/inventory.js', 'game/deck.js', 'core/music.js',
     'core/perf.js', 'core/settings.js', 'core/dev.js'
   ];

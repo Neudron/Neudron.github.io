@@ -104,51 +104,83 @@
     }
   })();
   function reach(p, taken) {
-    var seen: any = {}, q = [p], out = [p]; seen[p] = 1;
-    while (q.length) {
-      var c = q.pop() as number;
+    var seen: any = {}, from: any = {}, q = [p], head = 0; seen[p] = 1; from[p] = -1;
+    while (head < q.length) {
+      var c = q[head++];
       for (var d = 0; d < 4; d++) {
         var v = DIRS[DN[d]], k = id(c % W + v[0], ((c / W) | 0) + v[1]);
-        if (k >= 0 && !seen[k] && (stands(k) || taken[k])) { seen[k] = 1; q.push(k); out.push(k); }
+        if (k >= 0 && !seen[k] && (stands(k) || taken[k])) { seen[k] = 1; from[k] = c; q.push(k); }
       }
     }
-    return { seen: seen, list: out };
+    return { seen: seen, from: from, list: q };
+  }
+  function pathFrom(from, target) {
+    var out: number[][] = [], at = target;
+    while (at >= 0) { out.unshift([at % W, (at / W) | 0]); at = from[at]; }
+    return out;
+  }
+  function dropFace(p, taken) {
+    for (var d = 0; d < 4; d++) {
+      var v = DIRS[DN[d]], k = id(p % W + v[0], ((p / W) | 0) + v[1]);
+      if (k >= 0 && (stands(k) || taken[k])) return DN[d];
+    }
+    return 'down';
   }
   function solve(s, goal) {
     var start = id(SECS[s].entry[0], SECS[s].entry[1]);
-    var queue: any[] = [{ p: start, carry: -1, pl: freshPlanks(s), n: 0 }], seen: any = {}, head = 0, states = 0;
+    var queue: any[] = [{ p: start, carry: -1, pl: freshPlanks(s), n: 0, prev: null, act: null }], seen: any = {}, head = 0, states = 0;
     while (head < queue.length && states < 40000) {
       var st = queue[head++], taken = takenBy(st.pl), R = reach(st.p, taken);
       var low = 1e9; R.list.forEach(function (k) { if (stands(k) && k < low) low = k; });
       var key = low + '|' + st.carry + '|' + st.pl.map(function (q) { return q.br ? 'b' + q.br.cells[0] + ',' + (q.br.d & 1) : q.at < 0 ? 'h' : 'l' + comp[q.at]; }).join(';');
       if (seen[key]) continue;
       seen[key] = 1; states++;
-      if (R.seen[goal]) return { moves: st.n, states: states };
-      var push = function (p, carry, i, change) {
+      if (R.seen[goal]) {
+        var acts: any[] = [{ do: 'go', at: [goal % W, (goal / W) | 0], path: pathFrom(R.from, goal) }];
+        for (var cur = st; cur && cur.act; cur = cur.prev) acts.unshift(cur.act);
+        return { moves: st.n, states: states, route: acts };
+      }
+      var push = function (p, carry, i, change, act) {
         var pl = st.pl.map(function (q) { return { len: q.len, at: q.at, br: q.br }; });
         for (var f in change) pl[i][f] = change[f];
-        queue.push({ p: p, carry: carry, pl: pl, n: st.n + 1 });
+        queue.push({ p: p, carry: carry, pl: pl, n: st.n + 1, prev: st, act: act });
       };
       if (st.carry >= 0) {
         var dropped: any = {};
         R.list.forEach(function (p) {
           if (!stands(p)) return;
-          for (var d = 0; d < 4; d++) { var b = span(p, d, st.pl[st.carry].len, taken); if (b && b.ok) push(p, -1, st.carry, { br: b }); }
-          if (KIND[p] === ROOF && !dropped[comp[p]]) { dropped[comp[p]] = 1; push(p, -1, st.carry, { at: p }); }
+          for (var d = 0; d < 4; d++) {
+            var b: any = span(p, d, st.pl[st.carry].len, taken);
+            if (b && b.ok) push(p, -1, st.carry, { br: b }, { do: 'lay', at: [p % W, (p / W) | 0], face: DN[d], len: st.pl[st.carry].len, path: pathFrom(R.from, p) });
+          }
+          if (KIND[p] === ROOF && !dropped[comp[p]]) {
+            dropped[comp[p]] = 1;
+            push(p, -1, st.carry, { at: p }, { do: 'drop', at: [p % W, (p / W) | 0], face: dropFace(p, taken), len: st.pl[st.carry].len, path: pathFrom(R.from, p) });
+          }
         });
       } else st.pl.forEach(function (q, i) {
-        if (q.br) [q.br.a, q.br.b].forEach(function (end) { if (R.seen[end]) push(end, i, i, { br: null, at: -1 }); });
-        else if (q.at >= 0 && R.seen[q.at]) push(q.at, i, i, { at: -1 });
+        if (q.br) {
+          if (R.seen[q.br.a]) push(q.br.a, i, i, { br: null, at: -1 }, { do: 'lift', at: [q.br.a % W, (q.br.a / W) | 0], face: DN[q.br.d], len: q.len, path: pathFrom(R.from, q.br.a) });
+          if (R.seen[q.br.b]) push(q.br.b, i, i, { br: null, at: -1 }, { do: 'lift', at: [q.br.b % W, (q.br.b / W) | 0], face: DN[(q.br.d + 2) & 3], len: q.len, path: pathFrom(R.from, q.br.b) });
+        } else if (q.at >= 0 && R.seen[q.at]) push(q.at, i, i, { at: -1 }, { do: 'take', at: [q.at % W, (q.at / W) | 0], len: q.len, path: pathFrom(R.from, q.at) });
       });
     }
-    return { moves: -1, states: states };
+    return { moves: -1, states: states, route: [] };
   }
   function proof() {
-    var out: string[] = [], ok = true, moves = 0;
+    var out: string[] = [], ok = true, moves = 0, groups: any[] = [], route: any[] = [];
     SECS.forEach(function (s, i) {
       var r = solve(i, id(s.goal[0], s.goal[1]));
       if (r.moves < 0) ok = false; else moves += r.moves;
       out.push('roof group ' + (i + 1) + ': ' + r.moves + ' plank moves, ' + r.states + ' states');
+      groups.push(r.route);
+      route.push.apply(route, r.route.map(function (a) { return Object.assign({ sec: i }, a); }));
+      if (LADDERS[i]) {
+        var l = LADDERS[i], lp: number[][] = [[s.goal[0], s.goal[1]]];
+        for (var ly = l.y1; ly >= l.y0 - 1; ly--) lp.push([l.x, ly]);
+        if (SECS[i + 1]) lp.push([SECS[i + 1].entry[0], SECS[i + 1].entry[1]]);
+        route.push({ sec: i, do: 'ladder', at: [l.x, l.y0 - 1], path: lp });
+      }
     });
     var secret = solve(2, id(SHRINE[0] - 1, SHRINE[1]));
     if (secret.moves < 0) ok = false;
@@ -160,7 +192,8 @@
       });
     });
     if (leak) ok = false;
-    return { ok: ok, note: out.join('; ') + '; secret ' + secret.moves + ' moves; ' + moves + ' moves to the tower; ' + leak + ' cross-group bridges; r restores the solved start state' };
+    return { ok: ok, note: out.join('; ') + '; secret ' + secret.moves + ' moves; ' + moves + ' moves to the tower; ' + leak + ' cross-group bridges; r restores the solved start state',
+      route: route, groups: groups, secret: secret.route };
   }
 
   /* ── pixel tools ────────────────────────────────────────────────── */
@@ -459,6 +492,14 @@
       return f.cy >= e.y - 1 && f.cy <= e.y + 1 && f.cx >= e.x - 1 && f.cx <= e.x + w;
     });
   }
+  function facingProp(f) {
+    var v = DIRS[f.face] || DIRS.down, ax = f.cx + v[0], ay = f.cy + v[1];
+    return api.ents().some(function (e) {
+      if (!(e.t === 'roofsky' || (e.t === 'roofprop' && e.act && shown(e)))) return false;
+      var w = e.wide || 1;
+      return (ay === e.y && ax >= e.x && ax < e.x + w) || (f.cy === e.y && f.cx >= e.x && f.cx < e.x + w);
+    });
+  }
   /* what z would do right now; drives both the key and the preview */
   function action() {
     if (!api || S.busy) return null;
@@ -486,6 +527,7 @@
         var b: any = span(p, DN.indexOf(f.face), q.len, t);
         if (b) return { type: 'lay', span: b, len: q.len, p: p, d: DN.indexOf(f.face) };
       }
+      if (facingProp(f)) return null;
       i = looseNear(f);
       if (i >= 0) return { type: 'swap', i: i, p: p };
       if (talkable(f)) return null;
@@ -495,6 +537,7 @@
       var br = planks()[i].br;
       if (br && (br.a === p && br.cells[0] === ahead || br.b === p && br.cells[br.cells.length - 1] === ahead)) return { type: 'lift', i: i, br: br, p: p };
     }
+    if (facingProp(f)) return null;
     i = looseNear(f);
     return i >= 0 ? { type: 'take', i: i, p: p } : null;
   }
@@ -846,6 +889,7 @@
     tank: function () { setFlag('roofs_done', 1); openVista(); }
   };
   function climb(x, y, face) {
+    if (S.carry >= 0) S.planks[S.sec] = freshPlanks(S.sec);
     S.carry = -1; S.hist = []; S.cat = Math.max(S.cat, x === 29 ? 2 : 8);
     applyGrid(); sfx('whoosh'); place(x, y, face);
   }

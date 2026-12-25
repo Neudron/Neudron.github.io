@@ -118,16 +118,16 @@ console.log('\n2. the review upgrades, read off a recording context');
   let r;
   /* EyeLockBeams: the lock line has the 14 px hurt band and a 3 px core */
   to('EyeLockBeams', 2, 28); r = rec(NEU, A);
-  ok('eye lock: a 14 px hurt-band stroke and a >= 3 px core, both drawn before the beam fires',
-     A.lasers().some(l => A.frame() < l.at) && r.log.strokes.some(s => s.w === 14) && r.log.strokes.some(s => s.w === 3));
+  ok('eye lock: the hurt band is outlined (dark edge under 2 px) before the beam fires',
+     A.lasers().some(l => A.frame() < l.at) && r.log.strokes.some(s => s.w === 4) && r.log.strokes.some(s => s.w === 2));
   /* CalamitousRend: 24 px band, a core of 3..6 px */
   to('CalamitousRend', 2, 16); r = rec(NEU, A);
-  ok('rend: telegraph draws the 24 px hurt band and a core of at least 3 px',
-     A.rend().some(x => x.phase === 'tele') && r.log.strokes.some(s => s.w === 24) && r.log.strokes.some(s => s.w >= 3 && s.w <= 6));
+  ok('rend: telegraph outlines its hurt band (dark edge under 2 px)',
+     A.rend().some(x => x.phase === 'tele') && r.log.strokes.some(s => s.w === 4) && r.log.strokes.some(s => s.w === 2));
   /* BrimstoneLightning: bolt telegraph lines are 3 px, not hairlines */
   to('BrimstoneLightning', 2, 20); r = rec(NEU, A);
-  ok('lightning: its telegraph rays are 3 px on a dark edge (' + A.bolts().length + ' bolts)',
-     A.bolts().some(b => A.frame() < b.at) && r.log.strokes.some(s => s.w === 3) && r.log.strokes.some(s => s.w === 5));
+  ok('lightning: its telegraph rays are 2 px on a dark edge (' + A.bolts().length + ' bolts)',
+     A.bolts().some(b => A.frame() < b.at) && r.log.strokes.some(s => s.w === 2) && r.log.strokes.some(s => s.w === 4));
   /* ConvergingSkulls: arm spokes and the first cyan gap at f 0 */
   to('ConvergingSkulls', 2, 3);
   let w = A.debug.warns;
@@ -153,8 +153,8 @@ console.log('\n2. the review upgrades, read off a recording context');
   ok('shadow demon: the arrival ring is 96 px and filled', w.some(x => x.r === 96 && x.rFill));
   /* FlamePillars: the strip fill is at least .22 alpha at its start */
   to('FlamePillars', 4, 10); r = rec(NEU, A);
-  ok('pillars: the strip telegraph fill is readable (alpha >= .22) and its edges are 2 px',
-     A.bones().some(b => A.frame() < b.at) && r.log.fills.some(f => f.alpha >= 0.22 && f.w > 20) && r.log.fills.some(f => f.w === 2));
+  ok('pillars: the strip telegraph is outlined (dark edge under 2 px)',
+     A.bones().some(b => A.frame() < b.at) && r.log.strokes.some(s => s.w === 4) && r.log.strokes.some(s => s.w === 2));
 }
 
 console.log('\n3. her sheets start loading when the fight opens');

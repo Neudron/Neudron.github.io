@@ -294,7 +294,7 @@
   });
   addBox('s12_termite', sp('west', 'east'), [
     gate('west', 's7_pool', 'east'),
-    gate('east', 'x0_foyer', 'west'),
+    gate('east', 'x_yard', 'west'),
     prop('mound', 6, 4)
   ], null, 13, 8, 9, 'r');
   addBox('s13_wind', sp('south'), [

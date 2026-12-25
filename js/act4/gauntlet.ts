@@ -15,7 +15,8 @@
   function host() { return NEU.gfx && NEU.gfx.walk; }
   function chain(a, b) { return a ? function (c) { a(c); b(c); } : b; }
 
-  function room(id, def, spec) {
+  /* a room that already exists gets chambers too: its own hooks keep running */
+  function hang(id, def, spec) {
     var ents = def.entities = (def.entities || []).slice(), tick = def.tick, seen: any = null;
     spec.room = id; specs[id] = spec;
     (spec.doors || []).forEach(function (d) {
@@ -30,10 +31,11 @@
       if (seen !== h || h.spec !== spec) { seen = h; h.enter(spec, c); }   /* the renderer loads after the page */
       h.tick(dt);
     };
-    def.over = function (node, o) { var h = host(); if (h && h.spec === spec) h.over(node, o); };
-    def.glow = function (out) { var h = host(); if (h && h.spec === spec) h.glow(out); };
-    E.register(id, def);
+    var over = def.over, glow = def.glow;
+    def.over = function (node, o) { var h = host(); if (over) over(node, o); if (h && h.spec === spec) h.over(node, o); };
+    def.glow = function (out) { var h = host(); if (glow) glow(out); if (h && h.spec === spec) h.glow(out); };
   }
+  function room(id, def, spec) { hang(id, def, spec); E.register(id, def); }
 
   if (KK) KK.kind('gdoor', {
     interactive: function () { return false; },
@@ -69,7 +71,7 @@
       disc(R, 9, '#05060B'); disc(R, 8, '#191A2A'); R(-6, -6, 9, 1, '#5F7188'); for (var i = 0; i < 6; i++) { var b = i / 6 * 6.283 + f * 0.5; R(Math.cos(b) * 6 - 1, Math.sin(b) * 6 - 1, 2, 2, i % 2 ? tone : '#414D5E'); } disc(R, 2, '#EDE7DE');
     } }
   };
-  NEU.gauntlet = { room: room, specs: specs, art: art, flag: flag, line: line, disc: disc,
+  NEU.gauntlet = { room: room, hang: hang, specs: specs, art: art, flag: flag, line: line, disc: disc,
     /** forget (or finish) every chamber of a room: the console's `rooms` */
     set: function (id, on) { (specs[id] ? specs[id].chambers : []).forEach(function (c) { NEU.save.flag(flag(id, c.id), on ? 1 : 0); }); } };
 })();

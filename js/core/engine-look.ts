@@ -142,6 +142,8 @@
               ramp: ['#14060D', '#321018', '#521A18', '#713921', '#8E632C', '#AA9738'] },
     exo:    { floor: 'metal',   ambient: 0.72, night: '#05060C', weather: 'steam',   warm: '#BFD3FF', grade: G0,
               ramp: ['#09090C', '#1A1B23', '#2A313B', '#3B4A52', '#4E6667', '#617B76'] },
+    yard:   { floor: 'sand',    ambient: 0.68, night: '#06050E', weather: 'dust',    warm: '#FFC890', grade: G0,
+              ramp: ['#09080E', '#1A1620', '#2E2830', '#4A3E3A', '#6E5A44', '#928064'] },
     dungeon:{ floor: STAGE.floor, ambient: STAGE.ambient, night: STAGE.night, weather: null, warm: '#FF9E4A', grade: G('#553C67', 0, 0, 1.04, 0),
               ramp: ['#0A0A0E', '#1B1B2B', '#342B49', '#553C67', '#7A5180', '#97698E'] },
     cart:   { floor: STAGE.floor, ambient: STAGE.ambient, night: STAGE.night, weather: null, warm: '#FFE2A0', grade: G('#683928', 0, 0, 1.10, 0.01),
@@ -2255,6 +2257,7 @@
     savanna: lit({ amb: [0.44, 0.32, 0.46], key: [1.05, 0.62, 0.34], dir: [-0.92, -0.38], len: 40, cloud: 0.35, wallH: 0, cap: 1, shade: [0.10, 0.03, 0.12], hi: [1.04, 0.96, 0.84], fog: [0.95, 0.62, 0.42], fogA: 0.12 }),
     exo:    lit({ amb: [0.30, 0.38, 0.46], key: [0.10, 0.14, 0.18], shade: [0.01, 0.05, 0.08], fog: [0.40, 0.55, 0.62], fogA: 0.12 })
   };
+  LIT.yard = lit({ amb: [0.90, 0.82, 1.12], key: [0.20, 0.22, 0.38], dir: [-0.55, -0.83], len: 0, cloud: 0.4, wallH: 0, cap: 1, shade: [0.04, 0.02, 0.09], fog: [0.42, 0.38, 0.60], fogA: 0.10 });
   LIT.wex_woods = LIT.woods; LIT.wex_city = LIT.city; LIT.wex_savanna = LIT.savanna; LIT.wex_lab = LIT.exo;
   function litOn() { return !!(NEU.gfx && NEU.gfx.light && !NEU.lowEnd); }
   var litOcc: any = { room: null, grid: null }, litMix: any = {};

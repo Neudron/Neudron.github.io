@@ -81,7 +81,7 @@ console.log('\n1. eighteen rooms, no dangling exits');
   /* d2's portal leads into rooms-g (h3_trip), which this boot does not
      load: a target counts if ANY shipped rooms file registers it. */
   /* megaplan W6/W7: e_study and s0_sand are registered world areas */
-  const all = Object.keys(loadRooms(ROOT, ['rooms-a.js', 'rooms-d.js', 'rooms-g.js', 'rooms-e.js', 'rooms-s.js', 'dunes.js',
+  const all = Object.keys(loadRooms(ROOT, ['rooms-a.js', 'rooms-d.js', 'rooms-g.js', 'storm.js', 'rooms-e.js', 'rooms-s.js', 'dunes.js',
     'brambles.js', 'roofs.js', 'gen-wex-savanna.js', 'gen-wex-lab.js']).rooms);
   const bad = [...new Set(targets.filter(t => !NEU.engine.rooms.includes(t) && !all.includes(t)))];
   ok('>>> every exit in both zones lands somewhere <<<', bad.length === 0);
@@ -322,7 +322,7 @@ console.log('\n8. playing it');
    Two act4 npcs were placed on '#' tiles, making them unreachable. */
 {
   const G = readSrc(path.join(ROOT,'js','act4','rooms-g.js'),'utf8');
-  ok('>>> h3_trip pot npc moved off the wall <<<', /x:\s*10,\s*y:\s*3/.test(G));
+  ok('>>> h3_trip pot npc moved off the wall <<<', /v:\s*'pot',\s*x:\s*9,\s*y:\s*5/.test(G));
 
   const D = readSrc(path.join(ROOT,'js','act4','rooms-d.js'),'utf8');
   /* The d2 remake moved the mushroom again; pin the rule (not on a

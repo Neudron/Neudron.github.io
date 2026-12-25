@@ -23,7 +23,8 @@
     return !!(NEU.motion && NEU.motion.reduced && NEU.motion.reduced());
   }
   function noFlash() {
-    return !!(NEU.juice && NEU.juice.noFlash);
+    return !!(NEU.juice && (NEU.juice.noFlash || NEU.juice.flashCalm)) ||
+      !!(NEU.motion && NEU.motion.calmFlash && NEU.motion.calmFlash());
   }
   function routeKey(e) {
     var key = e.key || '';

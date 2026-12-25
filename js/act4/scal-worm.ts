@@ -456,10 +456,10 @@
         b = beads[i];
         var a = Math.sin(now * 0.006 - i * 0.45);
         if (a <= 0) continue;
-        pg.circle(b.x, b.y, 16).fill({ color: '#FF2222', alpha: a * 0.35 });
+        pg.circle(b.x, b.y, 16).stroke({ color: '#DA2A1C', width: 2, alpha: a });
         hasPulse = true;
       }
-      if (hasPulse) { pg.blendMode = 'add'; root.addChild(pg); }
+      if (hasPulse) root.addChild(pg);
 
       tdx = dashTo.x - dashFrom.x;
       tdy = dashTo.y - dashFrom.y;
@@ -482,6 +482,7 @@
 
     for (i = 0; i < darts.length; i++) {
       d = darts[i];
+      if (gfx.brim && d.kind !== 'orb') { gfx.brim.dart(d.x, d.y, d.vx, d.vy, 0, ((now / 70) | 0) + i); continue; }
       if (d.kind === 'orb') {
         if (!spritePixi(root, 'sepulOrb', d.x, d.y, 1, 0,
                         (((now * 0.008) | 0) % 5 + 5) % 5, now))
@@ -490,6 +491,7 @@
         rectPixi(root, d.x, d.y, d.r, '#E4C46A');
     }
 
+    if (gfx.brim) gfx.brim.light(head.x, AY + AH - 2, 90, 0.8 * clamp(1 - (AY + AH - head.y) / AH, 0, 1));
     var hrot = Math.atan2(head.vy, head.vx) + HALF_PI;
     if (!spritePixi(root, 'sepulcher', head.x, head.y, 1, hrot, 0, now))
       rectPixi(root, head.x, head.y, 14, '#3A2140');

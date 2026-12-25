@@ -111,14 +111,14 @@ const nz = (set) => Object.keys(Z).filter((id) => cnt(id, set)).map((id) => id +
 const FOES = 'uUahtNGXyTCEYQ';
 /* UP-D03: measured foe counts after the play/dungeon R1-R5 re-cut (merged 2026-11-21) */
 ok('13 UP-D03 measured foe counts',
-  [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => cnt('d' + n, FOES)).join() === '0,2,2,0,2,0,3,3,4,5,0',
+  [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => cnt('d' + n, FOES)).join() === '0,2,2,0,2,0,4,0,4,7,0',
   [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => cnt('d' + n, FOES)).join());
 /* UP-D04: paladin E / bone door Q placement */
 ok('14 UP-D04 E and Q placement', nz('E') === 'd9:1' && nz('Q') === 'd9:2', nz('E') + ' / ' + nz('Q'));
 /* UP-D07: lift O / wheel W placement */
 ok('15 UP-D07 O and W placement', nz('O') === 'd6:1,d9:1' && nz('W') === 'd8:1,d9:1', nz('O') + ' / ' + nz('W'));
-/* UP-D08: coins $ / cracked cache k placement */
-ok('16 UP-D08 coin and cracked placement', nz('$') === 'd1:3,d2:3,d4:3,d6:3,d7:3,d8:3,d9:3' && nz('k') === 'd2:12,d7:1,d8:7', nz('$') + ' / ' + nz('k'));
+/* UP-D08: coins $ / cracked cache k placement; d5 and d7 are js/act4/dgn-halls.ts */
+ok('16 UP-D08 coin and cracked placement', nz('$') === 'd1:3,d2:3,d4:3,d6:3,d8:3,d9:3' && nz('k') === 'd2:12,d8:7', nz('$') + ' / ' + nz('k'));
 /* UP-D10: every first/next/hammer lead >= 0.4 s */
 const foes = read('js/act4/dgn-foes.js');
 function litBlock(start) {

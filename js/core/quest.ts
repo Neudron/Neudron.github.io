@@ -187,8 +187,16 @@
     if (toastTimer) clearTimeout(toastTimer);
     toastTimer = setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 3000);
   }
+  function stepText(id) {
+    var i, extra;
+    for (i = 0; i < STEPS.length; i++) if (STEPS[i].id === id) return STEPS[i].text;
+    if (NEU.quest && NEU.quest.garage && NEU.quest.garage.id === id) return NEU.quest.garage.text;
+    extra = NEU.act4 && NEU.act4.steps;
+    if (extra) for (i = 0; i < extra.length; i++) if (extra[i].id === id) return extra[i].text;
+    return null;
+  }
   function toastIfClosed(text, id) {
-    if (panel && !panel.classList.contains('is-open')) toastDone(text, id);
+    if (text && panel && !panel.classList.contains('is-open')) toastDone(text, id);
   }
 
   function flash() {
@@ -211,7 +219,7 @@
       dbg('mark ' + id + ' ' + kindOf(st));
       if (st && st.count) counts[id] = st.count;
       render();
-      if (panel && panel.classList.contains('is-open')) flash(); else toastIfClosed(st ? st.text : id, id);
+      if (panel && panel.classList.contains('is-open')) flash(); else toastIfClosed(st ? st.text : stepText(id), id);
       if (NEU.save && NEU.save.capture) NEU.save.capture();
     },
     bump: function (id, to) {

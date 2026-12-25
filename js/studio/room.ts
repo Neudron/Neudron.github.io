@@ -45,10 +45,8 @@
   var models: any = {};
   function copy(v) { return v === undefined ? undefined : JSON.parse(JSON.stringify(v)); }
   function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
-  function own(place) { return NEU.remakeRooms && NEU.remakeRooms[place] ? NEU.remakeOn + ':' : ''; }
-  function model(id) {   /* id = 'engine/a_woods', or 'engine/roofs:wex_city_01' for the room a remake put there */
-    var kind = id.split('/')[0], name = id.slice(kind.length + 1).replace(/^.*:/, '');
-    if (id !== kind + '/' + own(kind + '/' + name) + name) return null;
+  function model(id) {   /* id = 'engine/a_woods' */
+    var kind = id.split('/')[0], name = id.slice(kind.length + 1);
     var def = kind === 'plat' ? NEU.plat.levels[name] : NEU.engine.def(name), m = models[id];
     if (!def || def.id !== name) return null;
     if (m && m.def === def) return m;
@@ -207,7 +205,7 @@
 
   /* ── state of the tab ─────────────────────────────────────────── */
   var tool = 'select', ch = '#', addKind = '', find = '', grid = true, sel: any = null, veil, g, raf = 0, mouse: any = null, drag: any = null, space = false, pan: any = null, roomNow = '', warnEl;
-  function hereId() { var w = S.world(0, 0); return w && w.room ? w.kind + '/' + own(w.kind + '/' + w.room) + w.room : ''; }
+  function hereId() { var w = S.world(0, 0); return w && w.room ? w.kind + '/' + w.room : ''; }
   function here() { var id = hereId(); return id ? model(id) : null; }
   function selected() {
     var m = here();

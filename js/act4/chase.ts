@@ -5,17 +5,27 @@
 (function () {
   'use strict';
   var NEU = window.NEU = window.NEU || {};
-  /* walk is 96, sprint 154: it gains on a walk in the open and never catches a sprint */
-  var SPEED = 84, OPEN = 108;
+  /* walk is 96, sprint 154: scales by difficulty tier (bot..finalbreath); always slower than sprint */
+  var TIER_SPEED = [68, 78, 92, 108, 116, 124, 130];
+  var TIER_OPEN  = [88, 106, 128, 142, 146, 149, 151];
   var PERIOD = 400;
-  var catching = false, wakeOff: any = null;
+  var catching = false, wakeOff: any = null, wakeLineTimer: any = 0;
   /* where the elder waits, and the hunt ends */
   var FIG = { s_village: { x: 41, y: 54 }, s11_elder: { x: 5, y: 6 } };
-  var NEAR = 16, LOST = 46, HOLD = 1.5;
+  var NEAR = 8, LOST = 24, HOLD = 1.3;
 
+  function tierIndex() {
+    return NEU.diff && NEU.diff.index ? NEU.diff.index() : 2;
+  }
+  function speedNow() { return TIER_SPEED[tierIndex()] || TIER_SPEED[2]; }
+  function openNow() { return TIER_OPEN[tierIndex()] || TIER_OPEN[2]; }
   function calm() {
     if (NEU.motion && NEU.motion.reduced) return !!NEU.motion.reduced();
     try { return !!matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; }
+  }
+  function noFlash() {
+    return calm() || !!(NEU.motion && NEU.motion.calmFlash && NEU.motion.calmFlash()) ||
+      !!(NEU.juice && (NEU.juice.noFlash || NEU.juice.flashCalm));
   }
   function figureMet() {
     return !!(NEU.save && NEU.save.flagged && NEU.save.flagged('s_figure'));
@@ -64,7 +74,7 @@
     for (i = 0; i < from.cells.length; i++) {
       k = from.cells[i]; x = k % room.w; y = (k / room.w) | 0; d = from.D[k];
       far = k;
-      if (d < NEAR || (Math.abs(x - goal.x) <= hv.w && Math.abs(y - goal.y) <= hv.h)) continue;
+      if (d < NEAR || Math.abs(x - goal.x) + Math.abs(y - goal.y) < NEAR || (Math.abs(x - goal.x) <= hv.w && Math.abs(y - goal.y) <= hv.h)) continue;
       s = d + (elder && elder[k] <= elder[goal.x + goal.y * room.w] ? 1000 : 0);
       if (s < bestS) { bestS = s; best = k; }
       if (s < 1000) break;
@@ -164,6 +174,11 @@
     }
     return null;
   }
+  function clearWakeLine() {
+    var el = document.getElementById('wakeLine');
+    if (wakeLineTimer) { clearTimeout(wakeLineTimer); wakeLineTimer = 0; }
+    if (el && el.parentNode) el.parentNode.removeChild(el);
+  }
   function syncDom() {
     var id, on, el;
     id = NEU.engine && NEU.engine.room;
@@ -171,6 +186,7 @@
     el = document.getElementById('sAlarm');
     if (!on) {
       if (el && el.parentNode) el.parentNode.removeChild(el);
+      clearWakeLine();
       return;
     }
     if (el) return;
@@ -189,6 +205,7 @@
     for (i = 0; i < ents.length; i++) if (ents[i].t === 'chaser') ents[i].dead = true;
     el = document.getElementById('sAlarm');
     if (el && el.parentNode) el.parentNode.removeChild(el);
+    clearWakeLine();
     if (NEU.juice && NEU.juice.hit) NEU.juice.hit('medium');
     if (NEU.finale && NEU.finale.open) NEU.finale.open();
   }
@@ -204,7 +221,7 @@
   /* White, black, a breath, eyes open at the gate. The hunt (and its alarm) starts when the stick comes back.
      enter() lands the room underneath, already held still. */
   function wake(enter?) {
-    var still = calm(), flash = !still && !(NEU.juice && (NEU.juice.noFlash || NEU.juice.flashCalm)), el, timer: any = 0, line;
+    var still = calm(), flash = !noFlash(), el, timer: any = 0, line;
     NEU.chase.over = figureMet();
     if (NEU.save && !NEU.chase.over) { NEU.save.flag('s_lock_said', 1); NEU.save.flag('s1_seen', 1); }
     NEU.chase.waking = true;
@@ -221,9 +238,11 @@
       syncDom();
       if (NEU.chase.over) return;
       if (NEU.juice && NEU.juice.hit) NEU.juice.hit('small');
-      line = overlay('wake-line', 'the alarm is for you. run to the elder: follow the lit lamps.');
+      clearWakeLine();
+      line = overlay('wake-line', 'the alarm is for you. hold shift to run — follow the lit lamps to the elder.');
+      line.id = 'wakeLine';
       line.setAttribute('role', 'status'); line.removeAttribute('aria-hidden');
-      setTimeout(function () { if (line.parentNode) line.parentNode.removeChild(line); }, 7000);
+      wakeLineTimer = setTimeout(clearWakeLine, 7000);
     }
     function key(e) {
       if (e.repeat || !/^(Escape|Enter|z|Z|x|X| )$/.test(e.key)) return;
@@ -249,9 +268,8 @@
     setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 500);
     catching = false;
   }
-  function open8(room, x, y) {
-    for (var j = -1; j <= 1; j++) for (var i = -1; i <= 1; i++) if (!openTile(room, x + i, y + j)) return false;
-    return true;
+  function open4(room, x, y) {
+    return openTile(room, x + 1, y) && openTile(room, x - 1, y) && openTile(room, x, y + 1) && openTile(room, x, y - 1);
   }
   function step(dt) {
     var sec, room, ents, ch, goal, fig, i, need, nxt, k;
@@ -283,7 +301,7 @@
       if (k > LOST) { place(ch, room); ch.hold = 0; return; }
     }
     ch.acc = (ch.acc || 0) + sec;
-    need = (NEU.engine.TILE || 16) / (open8(room, ch.x, ch.y) ? OPEN : SPEED);
+    need = (NEU.engine.TILE || 16) / (open4(room, ch.x, ch.y) ? openNow() : speedNow());
     if (ch.acc < need) return;
     ch.acc -= need;
     nxt = nextCell(room, ch.x, ch.y, goal.x, goal.y);
@@ -409,7 +427,7 @@
     return lampSp;
   }
   function alarmOn(d) {
-    return calm() || (Math.floor(((d && d.now) || 0) / PERIOD) % 2) === 0;
+    return noFlash() || (Math.floor(((d && d.now) || 0) / PERIOD) % 2) === 0;
   }
   function drawAlarm(g, e, d) {
     var S, x, y, on, sp, lk;
@@ -467,7 +485,7 @@
   function guideLight() { return { r: 30, col: '#FF9A3C', glow: 0.22, a: 0.85 }; }
 
   function lampLight(e, d) {
-    if (calm()) return { r: 28, col: '#E04A3A', glow: 0.2, a: 0.7 };
+    if (noFlash()) return { r: 28, col: '#E04A3A', glow: 0.2, a: 0.7 };
     if (alarmOn(d)) return { r: 36, col: '#E04A3A', glow: 0.35, a: 1 };
     return null;                       /* off half of the 400 ms flash: dark, the engine skips a null light */
   }
@@ -547,8 +565,8 @@
   }
 
   NEU.chase = {
-    SPEED: SPEED,
-    OPEN: OPEN,
+    get SPEED() { return speedNow(); },
+    get OPEN() { return openNow(); },
     PERIOD: PERIOD,
     catches: 0,
     over: figureMet(),

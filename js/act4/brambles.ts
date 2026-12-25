@@ -139,7 +139,7 @@
   /* ── live state ───────────────────────────────────────────────────── */
   var S_: any = null;
   function fresh(stage) { return { k: 1, stage: stage || 0, lamps: HOMES[1].slice(0, stage ? 1 : 9).map(function (h) { return { x: h[0], y: h[1], held: false }; }), dead: {}, secret: false, well: 0, seen: {}, boot: true }; }
-  function flag(n, v?) { return NEU.save ? NEU.save.flag(n, v) : null; }
+  function flag(n, v?) { return !NEU.save ? null : arguments.length === 1 ? NEU.save.flag(n) : NEU.save.flag(n, v); }
   function held() { for (var i = 0; i < S_.lamps.length; i++) if (S_.lamps[i].held) return S_.lamps[i]; return null; }
   function counts(x, y) {
     var n = 0, i, l;
@@ -152,6 +152,7 @@
     S_.k = k;
     S_.lamps = h ? [h] : [];
     if (k > S_.stage) for (i = 0; i < HOMES[k].length; i++) S_.lamps.push({ x: HOMES[k][i][0], y: HOMES[k][i][1], held: false });
+    else if (!h && !S_.well && HOMES[k] && HOMES[k].length) S_.lamps.push({ x: HOMES[k][0][0], y: HOMES[k][0][1], held: false });
   }
 
   /* ── screen ───────────────────────────────────────────────────────── */
@@ -656,7 +657,10 @@
   }
   function restart() {
     var k = S_.k, carried = k > 1, i;
-    if (k <= S_.stage) { E.warp(ROOM, 'c' + k); return; }
+    if (k <= S_.stage) {
+      if (!held() && !S_.well && HOMES[k] && HOMES[k].length) S_.lamps = [{ x: HOMES[k][0][0], y: HOMES[k][0][1], held: false }];
+      E.warp(ROOM, 'c' + k); return;
+    }
     delete S_.dead[k];
     S_.lamps = [];
     if (carried) S_.lamps.push({ x: ENTRY[k][0], y: ENTRY[k][1], held: true });
@@ -675,7 +679,7 @@
       if (ev.repeat || !held() || (NEU.tboxOpen && NEU.tboxOpen()) || document.getElementById('confirmExit')) return;
       if (NEU.juice && NEU.juice.paused) return;
       var near = E.nearest();
-      if (near && near.t !== 'exit') return;   /* people, the heart, the well come first */
+      if (near) return;   /* people, the heart, the well, and the door come first */
       ev.preventDefault(); ev.stopImmediatePropagation();
       setDown();
     }
@@ -690,7 +694,17 @@
     tileset: 'wex_woods',
     tiles: GRID.map(function (row) { return row.map(function (c) { return PAINT[c] || '.'; }).join(''); }).join('\n'),
     spawns: spawns,
-    entities: [{ t: 'bdirector', x: 0, y: 0 }, { t: 'exit', x: 7, y: 0, to: 'a_woods', spawn: 'from_wex_woods_01', style: 'tunnel' }]
+    entities: [{ t: 'bdirector', x: 0, y: 0 }, { t: 'exit', x: 7, y: 0, to: 'a_woods', spawn: 'from_wex_woods_01', style: 'tunnel' }],
+    onEnter: function () {
+      var st = flag('bramble_stage') || 0;
+      if (!S_ || def.__spawn === 'from_forest_trail' || def.__spawn === 'default') {
+        S_ = fresh(st);
+        if (flag('bramble_well')) { S_.well = -1e9; S_.dead[6] = true; S_.lamps = []; }
+        if (flag('bramble_secret')) S_.secret = true;
+        live.ents = null;
+      }
+      if (!S_.well && !S_.seen.take) note(keyName('z') + ' takes the lantern', 5000);
+    }
   };
   [['dead', 3, 3], ['rock', 12, 3], ['stump', 3, 5], ['bush', 21, 7], ['rock', 34, 12], ['log', 42, 13], ['rock', 41, 5], ['dead', 53, 21], ['menhir', 44, 22],
     ['rock', 26, 28], ['menhir', 2, 28], ['menhir', 15, 31], ['bush', 4, 33], ['dead', 12, 35]].forEach(function (q) { def.entities.push({ t: 'woodsprop', v: q[0], x: q[1], y: q[2] }); });
@@ -792,15 +806,16 @@
     }
   }
   function proof() {
-    var steps = [], lens = [], k;
+    var steps = [], lens = [], routes = [], k;
     for (k = 1; k <= 6; k++) {
       var p = solve(k);
-      if (!p) return { ok: false, note: 'clearing ' + k + ' has no solution' };
+      if (!p) return { ok: false, note: 'clearing ' + k + ' has no solution', routes: [] };
       steps.push(p.length); lens.push(p.reduce(function (n, a) { return n + a.path.length - 1; }, 0));
+      routes.push(p);
     }
-    for (k = 1; k <= 6; k++) if (solve(k, { noPlace: true })) return { ok: false, note: 'clearing ' + k + ' can be walked without ever setting a lantern down' };
-    if (solve(5, { homes: 1 }) || solve(6, { homes: 1 }) || solve(1, { homes: 1 })) return { ok: false, note: 'an old gate opens with two lanterns, or clearing 1 with one' };
-    return { ok: true, note: 'clearings 1-6 solvable from their R state; actions ' + steps.join('/') + ', steps ' + lens.join('/') + '; every clearing needs a set-down, both old gates need all three' };
+    for (k = 1; k <= 6; k++) if (solve(k, { noPlace: true })) return { ok: false, note: 'clearing ' + k + ' can be walked without ever setting a lantern down', routes: routes };
+    if (solve(5, { homes: 1 }) || solve(6, { homes: 1 }) || solve(1, { homes: 1 })) return { ok: false, note: 'an old gate opens with two lanterns, or clearing 1 with one', routes: routes };
+    return { ok: true, note: 'clearings 1-6 solvable from their R state; actions ' + steps.join('/') + ', steps ' + lens.join('/') + '; every clearing needs a set-down, both old gates need all three', routes: routes };
   }
 
   NEU.brambles = {

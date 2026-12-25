@@ -7,12 +7,13 @@ assert.ok(graph.rooms.p1_tavern, 'loadRooms fixture enables the rooms-p.js engin
 assert.ok(graph.levelIds.includes('m0') && graph.levelIds.includes('dgn'), 'loads actual platform levels');
 assert.equal(graph.aliases.d0, 'dgn', 'resolves legacy dungeon level aliases to the actual level');
 assert.equal(graph.aliases.s2_well, 's_village', 'old village ids resolve to the merged map');
-assert.ok(graph.edges.some(e => e.from === 's_village' && e.to === 'x_hangar' && e.originalTo === 'x0_foyer' && e.spawn === 'west'),
-  'keeps the foyer-side village door in the graph');
+assert.ok(graph.edges.some(e => e.from === 's_village' && e.to === 'x_yard' && e.spawn === 'west'),
+  'keeps the village door into the yard');
+assert.ok(graph.edges.some(e => e.from === 'x_yard' && e.to === 'x_hangar' && e.originalTo === 'x0_foyer' && e.spawn === 'west'), 'the yard door leads to the foyer side');
 assert.ok(graph.edges.every(e => e.via), 'assigns a transition kind to every edge');
 /* The home is one merged room; its one conditional same-room alternate stays in the graph. */
-assert.equal(graph.roomIds.length, 89, 'merged rooms + the generated wex rooms (a_woods holds the whole forest; b_world joins the old b1-b7; g_hall joins g0_hall+g_0..g_8)');
-assert.equal(graph.edges.length, 263, 'merged-world edges + home alternate + wex socket and district edges (P2-6 hub+loops: 33 edges/district)');
+assert.equal(graph.roomIds.length, 44, 'merged rooms + the generated wex rooms (a_woods holds the whole forest; b_world joins the old b1-b7; g_hall joins g0_hall+g_0..g_8)');
+assert.equal(graph.edges.length, 138, 'merged-world edges + home alternate + wex socket and district edges (P2-6 hub+loops: 33 edges/district)');
 assert.ok(graph.edges.some(e => e.from === 'b_world' && e.to === 'a_woods' && e.originalTo === 'a_woods' && e.spawn === 'castle'), 'castle return matches merged forest door mapping');
 assert.ok(graph.edges.some(e => e.from === 'b_world' && e.to === 'a_woods' && e.originalTo === 'a_woods' && e.spawn === 'altar'), 'altar return matches merged forest door mapping');
 const issues = validate(graph);

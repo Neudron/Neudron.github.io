@@ -39,6 +39,7 @@
       }
     };
   }
+  NEU.labArt = { view: view, mk: mk, ctx: ctx, rect: rect, hash: hash, limb: limb, disc: disc, reduced: reduced };   /* look-yard paints with the same brush */
   /* a stepped line of square brush: crisp at any angle */
   function limb(R, x0, y0, x1, y1, w, c) {
     var n = Math.max(1, Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) / 2)), i;
@@ -335,14 +336,40 @@
     pipe(788, 288, 188, 6); pipe(788, 344, 188, 3);
     for (x = 410; x < 552; x += 6) for (y = 344; y < 350; y += 3) R(x, y, 3, 1, K);
   }
+  /* the reception hall (x 16..144, y 32..240): lancet windows, banners, a desk, four columns, a seal in the floor */
+  function hall(R) {
+    var i, k, x;
+    for (i = 0; i < 3; i++) {
+      x = 30 + i * 41;
+      R(x - 2, 4, 20, 27, '#05060B'); R(x + 3, 1, 10, 3, '#05060B');
+      R(x, 6, 16, 24, '#1C1450'); R(x + 3, 3, 10, 3, '#1C1450'); R(x + 2, 12, 12, 18, '#2C2378'); R(x + 5, 20, 6, 10, '#4A34A0');
+      R(x + 7, 3, 2, 27, '#05060B'); R(x, 16, 16, 1, '#05060B'); R(x - 2, 30, 20, 2, '#8C9FB4');
+    }
+    for (i = 0; i < 2; i++) { x = i ? 98 : 51; R(x, 2, 11, 24, '#4A1F5A'); R(x, 2, 11, 2, '#C9C1AE'); R(x, 26, 4, 3, '#4A1F5A'); R(x + 7, 26, 4, 3, '#4A1F5A'); disc(R, x + 5, 13, 3, 3, '#C9C1AE'); R(x + 4, 12, 3, 3, '#4A1F5A'); }
+    /* the desk */
+    R(46, 32, 68, 17, '#05060B'); R(48, 33, 64, 5, '#8C9FB4'); R(48, 33, 64, 1, '#EDE7DE'); R(48, 38, 64, 10, '#2A323E');
+    for (x = 52; x < 108; x += 14) { R(x, 40, 10, 6, '#1B2028'); R(x + 3, 42, 4, 1, '#3BD0E2'); }
+    R(99, 29, 7, 5, '#05060B'); R(101, 30, 3, 2, '#E6C15A');
+    /* columns */
+    [[32, 64], [112, 64], [32, 192], [112, 192]].forEach(function (c) {
+      var cx = c[0], cy = c[1];
+      R(cx - 1, cy - 14, 18, 32, '#05060B'); R(cx + 2, cy - 12, 12, 26, '#2A323E'); R(cx + 2, cy - 12, 3, 26, '#8C9FB4'); R(cx + 11, cy - 12, 3, 26, '#1B2028');
+      R(cx, cy - 14, 16, 4, '#414D5E'); R(cx, cy - 14, 16, 1, '#C3D0DB'); R(cx, cy + 12, 16, 4, '#414D5E'); R(cx + 7, cy - 4, 2, 6, '#9A7CFF');
+    });
+    /* the stair's tower: a crown, two pilasters, a strip of old gold over the door */
+    R(64, 80, 48, 3, '#C3D0DB'); R(64, 83, 48, 5, '#414D5E'); R(66, 88, 7, 40, '#2A323E'); R(66, 88, 1, 40, '#8C9FB4'); R(103, 88, 7, 40, '#1B2028'); R(103, 88, 1, 40, '#5F7188');
+    R(76, 92, 24, 3, '#96702A'); R(84, 89, 8, 3, '#E6C15A');
+    /* the seal, and the runner from the west door to the bulkhead */
+    disc(R, 80, 184, 40, 24, '#2A323E'); disc(R, 80, 184, 37, 22, '#171826'); disc(R, 80, 184, 26, 15, '#3A2A68'); disc(R, 80, 184, 23, 13, '#171826'); disc(R, 80, 184, 8, 5, '#6A4AB0'); disc(R, 80, 183, 3, 2, '#EDE7DE');
+    for (k = 0; k < 6; k++) { var a = k / 6 * Math.PI * 2; R(80 + Math.round(Math.cos(a) * 31) - 1, 184 + Math.round(Math.sin(a) * 18) - 1, 3, 2, '#C9C1AE'); }
+    for (x = 18; x < 142; x += 10) { R(x, 147, 6, 1, '#3A2A68'); R(x, 176 - 14, 6, 1, '#3A2A68'); }
+  }
   /* everything that is set dressing: baked, flat on the floor or on a wall you cannot reach */
   function dress(g, R) {
     var i, x, y;
-    /* airlock: a porthole, a suit rack, chevrons at the bulkhead */
-    disc(R, 40, 108, 11, 11, '#414D5E'); disc(R, 40, 108, 9, 9, '#05060B'); disc(R, 40, 108, 7, 7, '#0D2E40'); R(35, 104, 4, 1, '#D8FFFF'); R(36, 111, 2, 2, '#1C7A94');
-    for (i = 0; i < 3; i++) { x = 100 + i * 12; R(x, 100, 9, 22, '#05060B'); R(x + 1, 102, 7, 9, i === 1 ? '#414D5E' : '#2A323E'); R(x + 2, 104, 5, 3, '#0D2E40'); R(x + 2, 111, 2, 10, '#26273C'); R(x + 5, 111, 2, 10, '#26273C'); }
+    hall(R);
     for (i = 0; i < 4; i++) { R(146 + i * 4, 144 + i * 8, 2, 4, '#E6C15A'); R(146 + i * 4, 172 - i * 8, 2, 4, '#96702A'); }
-    cable(R, [[18, 180], [52, 174], [70, 186], [128, 184], [150, 190]]);
+    cable(R, [[18, 222], [52, 216], [70, 232], [128, 228], [144, 220]]);
     /* gallery: cables crawling under the glass, floor reflections of each window */
     cable(R, [[176, 134], [230, 138], [262, 132], [330, 136], [350, 150], [352, 190]], '#2C2358');
     cable(R, [[560, 188], [616, 182], [650, 190], [700, 186], [752, 172]]);
@@ -407,7 +434,7 @@
   function live(v, t) {
     var still = reduced(), k, i;
     /* the standby eye over the airlock: it blinks, rarely */
-    v.R(54, 92, 12, 8, '#05060B'); if (still || (t / 110 | 0) % 37 > 1) { v.R(57, 94, 6, 4, '#8E1F22'); v.R(58, 95, 3, 2, '#FF6A4A'); } else v.R(57, 96, 6, 1, '#8E1F22');
+    v.R(74, 12, 12, 8, '#05060B'); if (still || (t / 110 | 0) % 37 > 1) { v.R(77, 14, 6, 4, '#8E1F22'); v.R(78, 15, 3, 2, '#FF6A4A'); } else v.R(77, 16, 6, 1, '#8E1F22');
     /* the one amber lamp of the gallery */
     v.R(546, 96, 12, 16, '#05060B'); v.R(548, 99, 8, 9, '#96702A'); v.R(549, 100, 6, 6, '#E6C15A'); v.R(550, 101, 2, 3, '#FFF1B0'); v.R(547, 98, 10, 1, '#8C9FB4'); v.R(547, 108, 10, 1, '#2A323E');
     /* drips from the roof, with their rings */

@@ -184,11 +184,13 @@
     if (b) fx().mine.push(b);
     return b;
   }
-  function ringRamp(x, y, n, sp, a0, gapAt?, gapN?) {
+  /* spin curls the arms (rad/s); petals shapes the speeds into a rose curve, never faster than sp */
+  function ringRamp(x, y, n, sp, a0, gapAt?, gapN?, spin?, petals?) {
     A.boom(x, y);
     for (var i = 0; i < n; i++) {
       if (gapN && ((i - gapAt) % n + n) % n < gapN) continue;
-      shotRamp(x, y, a0 + i * TAU / n, sp, 0, { tag: 'burst', fuse: 6 });
+      var v = petals ? sp * (0.7 + 0.3 * Math.abs(Math.cos(i * TAU / n * petals / 2))) : sp;
+      shotRamp(x, y, a0 + i * TAU / n, v, 0, { tag: 'burst', fuse: 6, spin: spin || 0 });
     }
   }
   /* a shake with a budget: one kick per 8 f, none while a louder beat owns the screen */
@@ -290,8 +292,36 @@
     g.stroke({ color: '#4A7BFF', width: 2, cap: 'butt', join: 'miter' });
     root.addChild(g);
   }
+  /* a lane telegraph: its two edges (the hit width) hairline on black, a dash marching down the middle */
+  function telePixi(g, x0, y0, x1, y1, half, col, a) {
+    var len = Math.hypot(x1 - x0, y1 - y0);
+    if (len < 1 || a <= 0) return;
+    var ux = (x1 - x0) / len, uy = (y1 - y0) / len, nx = -uy * half, ny = ux * half, d, i;
+    /* Pixi v8 consumes the path on stroke(): each pass lays it down again */
+    for (var pass = 0; half > 2 && pass < 2; pass++) {
+      for (i = -1; i < 2; i += 2) g.moveTo(x0 + nx * i, y0 + ny * i).lineTo(x1 + nx * i, y1 + ny * i);
+      g.stroke(pass ? { color: col, width: 2, alpha: a } : { color: '#12020A', width: 4, alpha: 0.7 * a });
+    }
+    for (var top = 0; top < 2; top++) {
+      if (!top && half > 2) continue;   /* between two edges the dash needs no dark bed */
+      for (d = (G.fr * 2) % 20; d < len; d += 20) g.moveTo(x0 + ux * d, y0 + uy * d).lineTo(x0 + ux * Math.min(len, d + 8), y0 + uy * Math.min(len, d + 8));
+      g.stroke(top ? { color: col, width: 2, alpha: a * (half > 2 ? 0.7 : 1) } : { color: '#12020A', width: 4, alpha: 0.7 * a });
+    }
+  }
+  /* a ring telegraph: the exact circle, four ticks closing onto it as its time runs out */
+  function teleRingPixi(g, x, y, r, t, col, a) {
+    g.circle(x, y, r).stroke({ color: '#12020A', width: 4, alpha: 0.7 * a });
+    g.circle(x, y, r).stroke({ color: col, width: 2, alpha: a });
+    for (var i = 0; i < 4; i++) {
+      var q = i * TAU / 4 + TAU / 8, c = Math.cos(q), sn = Math.sin(q), o = r * (1 + 0.7 * (1 - t));
+      g.moveTo(x + c * o, y + sn * o).lineTo(x + c * (o + 10), y + sn * (o + 10));
+    }
+    g.stroke({ color: col, width: 2, alpha: a });
+  }
+  /* blood → ember → bone in the last fifth, so the moment reads */
+  function teleCol(t) { return t > 0.8 ? '#FFF4E8' : t > 0.45 ? '#FF8050' : '#DA2A1C'; }
   function drawFxPixi(root) {
-    var gfx = NEU.gfx, F = G.fx, i, w, t, fade, L = beamLen(), c, s, m, sp, rot, n, wk, wn;
+    var gfx = NEU.gfx, F = G.fx, i, w, t, fade, L = beamLen(), c, m, wk, wn;
     if (!gfx || !root || !F) return;
     var pixi = gfx.pixi;
     F.dark += (F.darkTo - F.dark) * 0.08;
@@ -300,119 +330,56 @@
     }
     for (wk = 0, wn = 0; wk < F.warn.length; wk++) if (G.fr - F.warn[wk].at < F.warn[wk].life) F.warn[wn++] = F.warn[wk];
     F.warn.length = wn;
+    var wg = new pixi.Graphics();
     for (i = 0, wn = indOn() ? F.warn.length : 0; i < wn; i++) {
       w = F.warn[i];
       t = clamp((G.fr - w.at) / Math.max(1, w.life), 0, 1);
       fade = clamp((1 - t) / 0.22, 0, 1) * clamp(t / 0.14, 0, 1);
-      c = rampRGB(0.45 + 0.55 * t);
+      if (fade <= 0) continue;
+      c = w.safe ? '#B49AFF' : teleCol(t);
       if (w.kind === 'rect') {
-        if (fade <= 0) continue;
-        var rg = new pixi.Graphics();
         if (w.safe) {
-          dashedRectPixi(rg, w.x, w.y, w.w, w.h, 8, 6);
-          rg.stroke({ color: '#5FF2FF', width: 2, alpha: fade });
+          dashedRectPixi(wg, w.x, w.y, w.w, w.h, 8, 6);
+          wg.stroke({ color: c, width: 2, alpha: fade });
         } else {
-          rg.rect(w.x, w.y, w.w, w.h)
-            .fill({ color: 'rgb(' + c + ')', alpha: (w.fillA || 0.2) * fade })
-            .stroke({ color: 'rgb(' + c + ')', alpha: 0.85 * fade, width: w.lw || 2 });
+          wg.rect(w.x, w.y, w.w, w.h).stroke({ color: c, width: 2, alpha: fade });
         }
-        rg.blendMode = 'add';
-        root.addChild(rg);
-        continue;
-      }
-      if (w.kind === 'fan') {
-        if (fade <= 0) continue;
-        var fg = new pixi.Graphics();
-        if (!w.safe) {
-          fg.moveTo(w.x, w.y).arc(w.x, w.y, w.r, w.a0, w.a1).closePath()
-            .fill({ color: 'rgb(' + c + ')', alpha: 0.16 * fade });
-        }
+      } else if (w.kind === 'fan') {
         var x1 = w.x + Math.cos(w.a0) * w.r, y1 = w.y + Math.sin(w.a0) * w.r;
         var x2 = w.x + Math.cos(w.a1) * w.r, y2 = w.y + Math.sin(w.a1) * w.r;
         if (w.safe) {
-          dashedLinePixi(fg, w.x, w.y, x1, y1, 8, 6);
-          dashedLinePixi(fg, w.x, w.y, x2, y2, 8, 6);
-          fg.stroke({ color: '#5FF2FF', width: 2, alpha: fade });
+          dashedLinePixi(wg, w.x, w.y, x1, y1, 8, 6);
+          dashedLinePixi(wg, w.x, w.y, x2, y2, 8, 6);
         } else {
-          fg.moveTo(w.x, w.y).lineTo(x1, y1).moveTo(w.x, w.y).lineTo(x2, y2)
-            .stroke({ color: 'rgb(' + c + ')', width: 2, alpha: 0.85 * fade });
+          wg.moveTo(x1, y1).lineTo(w.x, w.y).lineTo(x2, y2);
         }
-        fg.blendMode = 'add';
-        root.addChild(fg);
-        continue;
-      }
-      if (w.r !== undefined) {
-        if (fade <= 0) continue;
-        var cg = new pixi.Graphics();
-        if (w.rFill) cg.circle(w.x, w.y, w.r).fill({ color: 'rgb(' + c + ')', alpha: 0.15 * fade });
-        cg.circle(w.x, w.y, w.r * (1.6 - 0.6 * t))
-          .stroke({ color: 'rgb(' + c + ')', alpha: Math.max(0.5, 0.25 + 0.75 * t) * fade, width: Math.max(2, (w.w || 2) * t * 2) });
-        cg.blendMode = 'add';
-        root.addChild(cg);
-        continue;
-      }
-      var lenW = w.len || L;
-      var dy = w.vy ? w.vy * (G.fr - w.t0) : 0;
-      var ex = w.x + Math.cos(w.a) * lenW, ey = w.y + Math.sin(w.a) * lenW;
-      var tq = Math.round(t * 16) / 16, fq = Math.round(fade * 16) / 16;
-      var core = Math.max(3, (w.w || 2) * (1.2 + 1.8 * t));
-      if (w.bw && fade > 0) {
-        var bwg = new pixi.Graphics();
-        bwg.rect(0, -w.bw, lenW, 2 * w.bw).fill({ color: 'rgb(' + c + ')', alpha: Number((0.18 * fade).toFixed(3)) });
-        bwg.position.set(w.x, w.y + dy);
-        bwg.rotation = w.a;
-        bwg.blendMode = 'add';
-        root.addChild(bwg);
-      }
-      if (fade > 0) {
-        var ug = new pixi.Graphics();
-        ug.moveTo(w.x, w.y + dy).lineTo(ex, ey + dy)
-          .stroke({ color: '#000000', alpha: 0.55 * fade, width: core + 4, cap: 'round' });
-        root.addChild(ug);
-      }
-      if (fq > 0) {
-        var warnTex = gfx.texture('scal/warn-grad/' + tq, function () {
-          var cv2 = document.createElement('canvas'); cv2.width = 128; cv2.height = 1;
-          var x2d = cv2.getContext('2d'), gr2 = x2d.createLinearGradient(0, 0, 128, 0);
-          var rgb = rampRGB(0.45 + 0.55 * tq);
-          gr2.addColorStop(0, 'rgba(' + rgb + ',' + (0.3 + 0.7 * tq).toFixed(2) + ')');
-          gr2.addColorStop(1, 'rgba(' + rgb + ',0.85)');
-          x2d.fillStyle = gr2; x2d.fillRect(0, 0, 128, 1);
-          return cv2;
-        });
-        var wsp = new pixi.Sprite(warnTex);
-        wsp.anchor.set(0, 0.5);
-        wsp.position.set(w.x, w.y + dy);
-        wsp.rotation = w.a;
-        wsp.width = lenW;
-        wsp.height = core;
-        wsp.alpha = fq;
-        wsp.blendMode = 'add';
-        root.addChild(wsp);
+        wg.stroke({ color: c, width: 2, alpha: fade });
+      } else if (w.kind === 'curve') {
+        /* the exact path a curling shot takes, dashed: same speed and spin, stepped */
+        var qx = w.x, qy = w.y, qa = w.a, ds = w.len / 24, q;
+        for (q = 0; q < 24; q++) {
+          var nx = qx + Math.cos(qa) * ds, ny = qy + Math.sin(qa) * ds;
+          if (q % 2 === 0) wg.moveTo(qx, qy).lineTo(nx, ny);
+          qx = nx; qy = ny; qa += w.spin * 0.9 / 24;
+        }
+        wg.stroke({ color: c, width: 2, alpha: fade });
+      } else if (w.r !== undefined) {
+        teleRingPixi(wg, w.x, w.y, w.r, t, c, fade);
+      } else {
+        var lenW = w.len || L, dy = w.vy ? w.vy * (G.fr - w.t0) : 0;
+        telePixi(wg, w.x, w.y + dy, w.x + Math.cos(w.a) * lenW, w.y + Math.sin(w.a) * lenW + dy, w.bw || 0, c, fade);
       }
     }
+    root.addChild(wg);
     for (wk = 0, wn = 0; wk < F.mine.length; wk++) {
       m = F.mine[wk];
       if (m.fuse > 0 && m.x > A.AX - 40 && m.x < A.AX + A.AW + 40 && m.y > A.AY - 40 && m.y < A.AY + A.AH + 40) F.mine[wn++] = m;
     }
     F.mine.length = wn;
     if (F.mine.length > 240) F.mine.splice(0, F.mine.length - 240);
-    n = F.mine.length > 80 ? 0 : (rm() ? 2 : 3);
     for (i = 0; i < F.mine.length; i++) {
       m = F.mine[i];
-      sp = Math.hypot(m.vx, m.vy);
-      rot = Math.atan2(m.vy, m.vx);
-      s = m.k === 2 || m.k === 3 || m.k === 5 ? 22 : 12;
-      if (m.k === 5) {
-        var mg = new pixi.Graphics();
-        mg.circle(m.x, m.y, 14).stroke({ color: '#FFB070', width: 2 });
-        mg.blendMode = 'add';
-        root.addChild(mg);
-      }
-      for (var j = n; j >= 1; j--) {
-        twinFlarePixi(root, m.x - m.vx * j * 0.56 / 60 * 2, m.y - m.vy * j * 0.56 / 60 * 2, s * (1 - j / (n + 2)), rot, 0.4 * (1 - j / (n + 1)));
-      }
-      twinFlarePixi(root, m.x, m.y, s * (1 + Math.min(1, sp / 400) * 0.3), rot + G.fr * 0.05, 0.9);
+      if (m.k === 5) root.addChild(new pixi.Graphics().circle(m.x, m.y, 14).stroke({ color: '#FF8050', width: 2 }));
     }
   }
   function rm() { return !!(NEU.juice && NEU.juice.reduced); }
@@ -474,7 +441,7 @@
      soul, a hitstop and embers (the peak beat) */
   function finale(n, sp) {
     var a = aim();
-    ringRamp(A.bx, A.by, n, sp, a, n - 1, 3);
+    ringRamp(A.bx, A.by, n, sp, a, n - 1, 3, 0, 5);
     kick('medium'); cue('giga-hit');
     sparks(A.bx, A.by, 24, 0, TAU, 220);
   }
@@ -536,9 +503,16 @@
       var a = a0 + lerp(-0.67, 0.67, (st.n++ % 3) / 2) + rnd(-0.25, 0.25);
       shotRamp(A.bx, A.by, a, V(8.5), 0, { tag: 'soul', fuse: 6 });
     }
+    if (f === 455) {
+      st.p.gap = aim();
+      warn({ x: A.bx, y: A.by, r: 40, w: 2, life: 24 });
+      warn({ x: A.bx, y: A.by, kind: 'fan', safe: true, a0: st.p.gap - 0.45, a1: st.p.gap + 0.45, r: 220, life: 30 });
+    }
     if (f === 479) {
-      ringRamp(A.bx, A.by, 20, V(6), aim());
-      kick('medium'); cue('fireblast'); sparks(A.bx, A.by, 20, 0, TAU, 200);
+      var gx = A.bx, gy = A.by, ga = st.p.gap;
+      ringRamp(gx, gy, 14, V(6), ga, 13, 3, 0.4);
+      later(30, function () { ringRamp(gx, gy, 14, V(6), ga, 13, 3, -0.4); });
+      kick('medium'); cue('fireblast'); sparks(gx, gy, 20, 0, TAU, 200);
     }
     return f >= 480;
   };
@@ -1911,10 +1885,13 @@
     A.anim('hellblast');
     if (f >= 20 && f < 320 && (f - 20) % iv === 0) {
       var y = hy(A.py + (RNG() - 0.5) * 24), side = st.side, x = side > 0 ? A.AX + 2 : A.AX + A.AW - 2, n = st.n++;
-      var ys = n % 4 === 3 ? [y - 36, y + 36] : [y];
-      for (var j = 0; j < ys.length; j++) warn({ kind: 'rect', x: A.AX, y: ys[j] - 8, w: A.AW, h: 16, life: 24 });
-      later(24, function () {
-        for (var q = 0; q < ys.length; q++) A.shot(x, ys[q], side * sp, 0, 3, { tag: 'hell', fuse: 5 });
+      warn({ kind: 'rect', x: A.AX, y: y - 8, w: A.AW, h: 16, life: 24 });
+      later(24, function () { A.shot(x, y, side * sp, 0, 3, { tag: 'hell', fuse: 5 }); });
+      /* every third call is answered from the far wall, framing the lane it took: step out, step back */
+      if (n % 3 === 2) later(10, function () {
+        var ax = side > 0 ? A.AX + A.AW - 2 : A.AX + 2;
+        for (var k = -1; k < 2; k += 2) warn({ kind: 'rect', x: A.AX, y: y + k * 48 - 8, w: A.AW, h: 16, life: 24 });
+        later(24, function () { for (var k = -1; k < 2; k += 2) A.shot(ax, y + k * 48, -side * sp, 0, 3, { tag: 'hell', fuse: 5 }); });
       });
       if (st.n % 6 === 0) { st.side = -st.side; A.boom(A.bx, A.by); }
     }
@@ -2043,8 +2020,10 @@
       if (f === (k === 0 ? 24 : 20 + k * 70)) skullRow(st, k % 2 === 0, 5);
       if (f === 20 + k * 70 + 36) {
         var a = aim(), x = A.bx, y = A.by;
-        warn({ x: x, y: y, a: a, w: 2, life: 24 });
-        later(24, function () { for (var j = -2; j <= 2; j++) shotRamp(x, y, a + j * 0.2, 220, 0, { tag: 'brim', fuse: 5 }); });
+        for (var h = -1; h < 2; h += 2) warn({ kind: 'curve', x: x, y: y, a: a + h * 0.6, spin: -h * 1.6, len: 220 * 0.9, life: 24 });
+        for (var j = 0; j < 5; j++) later(24 + j * 7, function () {
+          for (var h = -1; h < 2; h += 2) A.shot(x, y, Math.cos(a + h * 0.6) * 220, Math.sin(a + h * 0.6) * 220, 0, { tag: 'brim', fuse: 5, spin: -h * 1.6 });
+        });
       }
     }
     skulls(st);
@@ -2728,26 +2707,17 @@
       clip.mask = mask;
       root.addChild(clip);
       drawFxPixi(clip);
+      var br = gfx.brim, tg = new pixi.Graphics();
       for (i = 0; i < (indOn() ? G.tele.length : 0); i++) {
         t = G.tele[i];
-        var k = Math.sin(Math.PI * (G.fr - t.at) / t.life), c = Math.cos(t.a), sn = Math.sin(t.a);
-        var tw = Math.max(3, t.bw ? t.bw * 2 * 0.35 : 3), tg = Math.round(lerp(0x6A, 0xE0, k)), tb = Math.round(lerp(0x50, 0xC0, k));
-        if (t.bw) {
-          var bwg = new pixi.Graphics();
-          bwg.rect(0, -t.bw, t.len || L, 2 * t.bw).fill({ color: '#FF3C28', alpha: Number((0.18 * k).toFixed(3)) });
-          bwg.position.set(t.x, t.y);
-          bwg.rotation = t.a;
-          clip.addChild(bwg);
-        }
-        var lg = new pixi.Graphics();
-        lg.moveTo(t.x - c * L, t.y - sn * L).lineTo(t.x + c * L, t.y + sn * L)
-          .stroke({ color: '#000000', alpha: 0.6, width: tw + 4 });
-        lg.moveTo(t.x - c * L, t.y - sn * L).lineTo(t.x + c * L, t.y + sn * L)
-          .stroke({ color: 'rgb(255,' + tg + ',' + tb + ')', width: tw });
-        clip.addChild(lg);
+        var u = (G.fr - t.at) / t.life, c = Math.cos(t.a), sn = Math.sin(t.a);
+        telePixi(tg, t.x - c * L, t.y - sn * L, t.x + c * L, t.y + sn * L, t.bw || 0, teleCol(u), Math.sin(Math.PI * clamp(u, 0.04, 0.96)));
       }
+      clip.addChild(tg);
+      if (br) br.begin(clip);
       if (G.beam) beamPixi(clip, G.beam);
       drawNewPixi(clip);
+      if (br) br.top(clip);
       drawEyesPixi(clip);
       drawSparksPixi(clip);
     },
@@ -2772,30 +2742,19 @@
   function glowAtPixi(root, x, y, r, col, a) {
     if (NEU.danmaku && NEU.danmaku.glowPixi) NEU.danmaku.glowPixi(root, x, y, r, col, a);
   }
-  function glowLinePixi(g, x0, y0, x1, y1, k, core) {
-    var cols = ['#961018', '#FF4624', '#FFBE8C', '#FFFFFF'];
-    var alphas = [0.35 * k, 0.5 * k, 0.85 * k, 0.9 * k];
-    var ws = [core * 5, core * 2.6, core * 1.2, Math.max(1, core * 0.45)];
-    for (var l = 0; l < 4; l++) {
-      g.moveTo(x0, y0).lineTo(x1, y1).stroke({ color: cols[l], alpha: alphas[l], width: ws[l], cap: 'round' });
-    }
-  }
-  function glowSegsPixi(g, segs, k, core) {
-    var cols = ['#961018', '#FF4624', '#FFBE8C', '#FFFFFF'];
-    var alphas = [0.35 * k, 0.5 * k, 0.85 * k, 0.9 * k];
-    var ws = [core * 5, core * 2.6, core * 1.2, Math.max(1, core * 0.45)];
-    for (var l = 0; l < 4; l++) {
-      for (var j = 0; j < segs.length; j++) {
-        var sg = segs[j];
-        g.moveTo(sg.x0, sg.y0).lineTo(sg.x1, sg.y1);
-      }
-      g.stroke({ color: cols[l], alpha: alphas[l], width: ws[l], cap: 'round' });
+  /* where a ray ends on the wall: a light under it and embers thrown back along it */
+  function impactPixi(x, y, ang, clk) {
+    var br = NEU.gfx.brim, i;
+    br.light(x, A.AY + A.AH - 2, 56, 0.6 * clamp(1 - (A.AY + A.AH - y) / A.AH, 0, 1));
+    for (i = 0; i < 10; i++) {
+      var u = (clk * 2.3 + i * 0.37) % 1, q = ang + Math.PI + (i * 0.618 % 1 - 0.5) * 2.2;
+      br.ember(x + Math.cos(q) * u * 30, y + Math.sin(q) * u * 30 + u * u * 8, i % 3 ? 2 : 4, u < 0.3 ? 2 : u < 0.6 ? 1 : 0, 1 - u);
     }
   }
   function drawNewPixi(root) {
     var gfx = NEU.gfx;
     if (!gfx || !root) return;
-    var pixi = gfx.pixi, i, j, h, bo, l, r, u, sg, k, half, ca, sa;
+    var pixi = gfx.pixi, br = gfx.brim, clk = G.fr / 60, i, j, h, bo, l, r, u, sg, k, half, ca, sa;
     var desp = !!G.desp;
     if (G.box) {
       var bb = G.box, bg = new pixi.Graphics();
@@ -2806,37 +2765,32 @@
         .fill({ color: '#280006', alpha: 0.72 });
       root.addChild(bg);
       var wa = 0.3 + 0.1 * Math.sin(G.fr * 0.21);
-      var fg = new pixi.Graphics();
-      fg.moveTo(bb.x, bb.y).lineTo(bb.x + bb.w, bb.y)
-        .moveTo(bb.x, bb.y + bb.h).lineTo(bb.x + bb.w, bb.y + bb.h)
-        .moveTo(bb.x, bb.y).lineTo(bb.x, bb.y + bb.h)
-        .moveTo(bb.x + bb.w, bb.y).lineTo(bb.x + bb.w, bb.y + bb.h)
-        .stroke({ color: '#FF3C1E', alpha: wa, width: 12, cap: 'round' });
-      fg.blendMode = 'add';
-      root.addChild(fg);
+      if (br) {
+        br.ray(bb.x, bb.y, bb.x + bb.w, bb.y, 3, clk);
+        br.ray(bb.x + bb.w, bb.y, bb.x + bb.w, bb.y + bb.h, 3, clk);
+        br.ray(bb.x + bb.w, bb.y + bb.h, bb.x, bb.y + bb.h, 3, clk);
+        br.ray(bb.x, bb.y + bb.h, bb.x, bb.y, 3, clk);
+      }
       root.addChild(new pixi.Graphics().rect(bb.x | 0, bb.y | 0, bb.w | 0, bb.h | 0)
-        .stroke({ color: '#FFB070', width: 2 }));
+        .stroke({ color: '#FF8050', alpha: 0.5 + wa, width: 2 }));
     }
     drawBluePixi(root);
     for (i = 0; i < G.hexes.length; i++) {
       h = G.hexes[i];
       u = Math.min(1, (G.fr - h.at) / h.life);
-      var hr = Math.max(2, 80 * (1 - u));
-      root.addChild(new pixi.Graphics().circle(h.x, h.y, hr).fill({ color: '#FF281E', alpha: 0.06 + 0.18 * u }));
-      var hg = new pixi.Graphics().circle(h.x, h.y, hr).stroke({ color: '#FF5A28', alpha: 0.5, width: 6 });
-      hg.blendMode = 'add';
+      var hr = Math.max(2, 80 * (1 - u)), hg = new pixi.Graphics();
+      teleRingPixi(hg, h.x, h.y, hr, u, u > 0.8 ? '#FFF4E8' : '#B49AFF', 1);
       root.addChild(hg);
-      root.addChild(new pixi.Graphics().circle(h.x, h.y, hr).stroke({ color: '#FFD0A0', width: 2 }));
-      if (u > 0.8) glowAtPixi(root, h.x, h.y, 28, '#FF6A3A', (u - 0.8) * 4);
+      for (j = 0; br && j < 6; j++) {
+        var hq = j * TAU / 6 + clk * 2.4;
+        br.ember(h.x + Math.cos(hq) * hr, h.y + Math.sin(hq) * hr, 4, j % 2 ? 1 : 2, 1);
+      }
+      if (u > 0.8) glowAtPixi(root, h.x, h.y, 28, '#DA2A1C', (u - 0.8) * 4);
     }
     if (G.lanes) {
-      var lw = A.AW / 10, ln = G.lanes;
-      var lng = new pixi.Graphics();
-      lng.rect(A.AX + ln.s * lw, A.AY, lw * (ln.n || 2), A.AH)
-         .fill({ color: '#78FFA0', alpha: G.fr - ln.at < 40 ? 0.22 : 0.08 });
-      lng.rect((A.AX + ln.s * lw) | 0, A.AY, 2, A.AH)
-         .rect((A.AX + (ln.s + (ln.n || 2)) * lw - 2) | 0, A.AY, 2, A.AH)
-         .fill({ color: '#A0FFBE', alpha: 0.7 });
+      var lw = A.AW / 10, ln = G.lanes, lng = new pixi.Graphics();
+      dashedRectPixi(lng, A.AX + ln.s * lw, A.AY + 2, lw * (ln.n || 2), A.AH - 4, 8, 6);
+      lng.stroke({ color: '#B49AFF', width: 2, alpha: G.fr - ln.at < 40 ? 1 : 0.5 });
       root.addChild(lng);
     }
     for (i = 0; i < G.bolts.length; i++) {
@@ -2846,20 +2800,19 @@
         var btg = new pixi.Graphics();
         for (j = 0; j < bo.segs.length; j++) {
           sg = bo.segs[j];
-          btg.moveTo(sg.x0, sg.y0).lineTo(sg.x1, sg.y1).stroke({ color: '#000000', alpha: 0.45, width: 5, cap: 'round' });
-          btg.moveTo(sg.x0, sg.y0).lineTo(sg.x1, sg.y1).stroke({ color: '#FF2828', alpha: 0.25 + 0.5 * k, width: 3, cap: 'round' });
+          telePixi(btg, sg.x0, sg.y0, sg.x1, sg.y1, 0, teleCol(Math.min(k, 0.79)), 0.35 + 0.55 * k);
         }
         root.addChild(btg);
         continue;
       }
-      k = Math.max(0, 1 - (G.fr - bo.at) / 15);
-      var bgg = new pixi.Graphics();
-      glowSegsPixi(bgg, bo.segs, 0.4 + 0.6 * k, 3);
-      bgg.blendMode = 'add';
-      root.addChild(bgg);
+      k = Math.max(0.7, 1 - (G.fr - bo.at) / 15);
+      for (j = 0; br && j < bo.segs.length; j++) {
+        sg = bo.segs[j];
+        br.ray(sg.x0, sg.y0, sg.x1, sg.y1, 7, clk, k);
+      }
       sg = bo.segs[bo.segs.length - 1];
-      if (sg && k > 0.5) glowAtPixi(root, sg.x1, sg.y1, 26, '#FFD0A0', k);
-      if (i === 0) glowAtPixi(root, bo.x, bo.y, 64, desp ? '#FFFFFF' : '#FF6A3A', 0.6 * k);
+      if (br && sg) impactPixi(sg.x1, sg.y1, Math.atan2(sg.y1 - sg.y0, sg.x1 - sg.x0), clk);
+      if (i === 0) glowAtPixi(root, bo.x, bo.y, 64, desp ? '#FFFFFF' : '#DA2A1C', 0.6 * k);
     }
     for (i = 0; i < G.lasers.length; i++) {
       l = G.lasers[i];
@@ -2868,16 +2821,11 @@
       if (G.fr < l.at) {
         k = clamp(1 - (l.at - G.fr) / 30, 0, 1);
         var lwg = new pixi.Graphics();
-        lwg.moveTo(sg.x0, sg.y0).lineTo(sg.x1, sg.y1).stroke({ color: '#FF3C28', alpha: 0.2 + 0.16 * k, width: 14, cap: 'round' });
-        lwg.moveTo(sg.x0, sg.y0).lineTo(sg.x1, sg.y1).stroke({ color: '#000000', alpha: 0.5, width: 7, cap: 'round' });
-        lwg.moveTo(sg.x0, sg.y0).lineTo(sg.x1, sg.y1)
-           .stroke({ color: 'rgb(255,' + (90 + (150 * k | 0)) + ',70)', alpha: 0.8 + 0.2 * Math.sin(G.fr * 0.3), width: 3, cap: 'round' });
+        telePixi(lwg, sg.x0, sg.y0, sg.x1, sg.y1, 7, teleCol(k), 0.5 + 0.5 * k);
         root.addChild(lwg);
-      } else {
-        var lgg = new pixi.Graphics();
-        glowLinePixi(lgg, sg.x0, sg.y0, sg.x1, sg.y1, 1, 4);
-        lgg.blendMode = 'add';
-        root.addChild(lgg);
+      } else if (br) {
+        br.ray(sg.x0, sg.y0, sg.x1, sg.y1, 7, clk);
+        impactPixi(sg.x1, sg.y1, Math.atan2(sg.y1 - sg.y0, sg.x1 - sg.x0), clk + i);
       }
     }
     for (i = SCARS.length - 1; i >= 0; i--) {
@@ -2896,13 +2844,8 @@
       if (r.phase === 'tele') {
         var g = Math.min(1, r.t / 54);
         half = Math.hypot(A.AW, A.AH) * g;
-        k = 0.55 + 0.35 * Math.sin(r.t * 0.21);
-        var rx0 = r.cx - ca * half, ry0 = r.cy - sa * half, rx1 = r.cx + ca * half, ry1 = r.cy + sa * half;
         var rtg = new pixi.Graphics();
-        rtg.moveTo(rx0, ry0).lineTo(rx1, ry1).stroke({ color: '#FF3040', alpha: 0.10 + 0.12 * g, width: 24, cap: 'round' });
-        rtg.moveTo(rx0, ry0).lineTo(rx1, ry1).stroke({ color: '#000000', alpha: 0.5, width: 7 + Math.round(3 * g), cap: 'round' });
-        rtg.moveTo(rx0, ry0).lineTo(rx1, ry1).stroke({ color: '#FF3040', alpha: k, width: 3 + Math.round(3 * g), cap: 'round' });
-        rtg.moveTo(rx0, ry0).lineTo(rx1, ry1).stroke({ color: '#FFE6E6', alpha: 0.6 * g, width: 2, cap: 'round' });
+        telePixi(rtg, r.cx - ca * half, r.cy - sa * half, r.cx + ca * half, r.cy + sa * half, 12, teleCol(g), 1);
         root.addChild(rtg);
         continue;
       }
@@ -2911,18 +2854,14 @@
         SCARS.push({ x1: r.x1, y1: r.y1, x2: r.x2, y2: r.y2, at: G.fr + 30 });
       }
       k = Math.max(0.35, 1 - r.t / 30);
+      if (br) br.ray(r.x1, r.y1, r.x2, r.y2, 12, clk);
       var rrg = new pixi.Graphics();
-      rrg.moveTo(r.x1, r.y1).lineTo(r.x2, r.y2).stroke({ color: '#A01018', alpha: 0.45 * k, width: 40, cap: 'round' });
-      rrg.moveTo(r.x1, r.y1).lineTo(r.x2, r.y2).stroke({ color: '#FF461E', alpha: 0.6 * k, width: 22, cap: 'round' });
-      rrg.moveTo(r.x1, r.y1).lineTo(r.x2, r.y2).stroke({ color: '#FFC896', alpha: 0.9 * k, width: 12, cap: 'round' });
-      rrg.moveTo(r.x1, r.y1).lineTo(r.x2, r.y2).stroke({ color: '#FFFFFF', width: 5, cap: 'round' });
       for (j = 0; j < 28; j++) {
         var s = ((j * 0.618) % 1 - 0.5) * Math.hypot(A.AW, A.AH);
-        var d = (4 + r.t * (1.2 + (j % 5) * 0.5)) * (j % 2 ? 1 : -1);
-        rrg.rect((r.cx + ca * s - sa * d) | 0, (r.cy + sa * s + ca * d - r.t * 0.4) | 0, 2 + (j % 2), 2 + (j % 2))
-           .fill({ color: '#FFAA50', alpha: k });
+        var d = (14 + r.t * (1.2 + (j % 5) * 0.5)) * (j % 2 ? 1 : -1);
+        rrg.rect((r.cx + ca * s - sa * d) | 0, (r.cy + sa * s + ca * d - r.t * 0.4) | 0, 2 + (j % 2) * 2, 2 + (j % 2) * 2);
       }
-      rrg.blendMode = 'add';
+      rrg.fill({ color: '#FF8050', alpha: k });
       root.addChild(rrg);
     }
     for (i = 0; i < G.after.length; i++) {
@@ -2946,12 +2885,8 @@
   }
   function boneRectPixi(root, x, y0, y1, w, rgb, a, knobs) {
     var pixi = NEU.gfx.pixi, h = Math.max(1, y1 - y0) | 0, xi = Math.round(x), col = 'rgb(' + rgb + ')';
-    var ag = new pixi.Graphics();
-    ag.rect(xi - w - 6, y0 | 0, 2 * w + 12, h).fill({ color: col, alpha: Number((0.16 * a).toFixed(2)) });
-    ag.rect(xi - w - 2, y0 | 0, 2 * w + 4, h).fill({ color: col, alpha: Number((0.35 * a).toFixed(2)) });
-    ag.blendMode = 'add';
-    root.addChild(ag);
     var g = new pixi.Graphics();
+    g.rect(xi - w - 2, (y0 | 0) - 2, 2 * w + 4, h + 4).fill({ color: '#12020A', alpha: Number(a.toFixed(2)) });
     g.rect(xi - w, y0 | 0, 2 * w, h).fill({ color: col, alpha: Number(a.toFixed(2)) });
     g.rect(xi - 1, y0 | 0, 2, h).fill({ color: '#FFFAF0', alpha: Number((0.9 * a).toFixed(2)) });
     if (knobs & 1) {
@@ -2968,6 +2903,7 @@
     var gfx = NEU.gfx;
     if (!gfx || !root) return;
     var pixi = gfx.pixi, i, b, t, rgb, u, bot = A.AY + A.AH, pl = NEU.scalSoul && NEU.scalSoul.platforms;
+    var br = gfx.brim, clk = G.fr / 60;
     var blue = NEU.scalSoul && NEU.scalSoul.mode && NEU.scalSoul.mode() === 'blue';
     if (blue) {
       var flg = new pixi.Graphics();
@@ -2997,11 +2933,10 @@
         if (G.fr % 4 === 0) sparks(b.x0 + Math.random() * (b.x1 - b.x0), bot - 4, 1, -Math.PI / 2, 0.6, 90);
         continue;
       }
-      var lvg = new pixi.Graphics();
-      lvg.rect(b.x0 | 0, bot - 30, (b.x1 - b.x0) | 0, 30).fill({ color: '#FF3A1A', alpha: 0.22 });
-      lvg.rect(b.x0 | 0, bot - 18, (b.x1 - b.x0) | 0, 18).fill({ color: '#FF3A1A', alpha: 0.30 });
-      lvg.blendMode = 'add';
-      root.addChild(lvg);
+      if (br) {
+        br.jet(b.x0, bot - 8, b.x1 + 16, bot - 8, 9, clk);
+        br.light((b.x0 + b.x1) / 2, bot - 8, b.x1 - b.x0, 0.8);
+      }
       var lvb = new pixi.Graphics();
       lvb.rect(b.x0 | 0, bot - 12, (b.x1 - b.x0) | 0, 12).fill('#5A0000');
       lvb.rect(b.x0 | 0, bot - 12, (b.x1 - b.x0) | 0, 7).fill('#C0140A');
@@ -3044,12 +2979,12 @@
         t = 1 - (b.at - G.fr) / (col ? 60 : 24);
         if (col) {
           var bg2 = new pixi.Graphics();
-          bg2.rect((b.x - b.w) | 0, b.y0 | 0, (2 * b.w) | 0, (b.y1 - b.y0) | 0)
-             .fill({ color: 'rgb(' + rampRGB(t * 0.8) + ')', alpha: Number((0.22 + 0.4 * t).toFixed(2)) });
-          bg2.rect((b.x - b.w) | 0, b.y0 | 0, 2, (b.y1 - b.y0) | 0)
-             .rect((b.x + b.w - 2) | 0, b.y0 | 0, 2, (b.y1 - b.y0) | 0)
-             .fill({ color: 'rgb(' + rampRGB(t) + ')', alpha: Number((0.55 + 0.4 * t).toFixed(2)) });
+          telePixi(bg2, b.x, b.y1, b.x, b.y0, b.w, teleCol(t), 0.4 + 0.6 * t);
           root.addChild(bg2);
+          for (var em = 0; br && em < 5; em++) {
+            var eu = (clk * 1.6 + em * 0.23) % 1;
+            br.ember(b.x + (em * 0.618 % 1 - 0.5) * b.w * 1.6, b.y1 - 4 - eu * 46 * t, 2 + (em % 2) * 2, eu < 0.3 ? 2 : 1, (1 - eu) * t);
+          }
           continue;
         }
         rgb = hi ? iceRGB(t) : rampRGB(t);
@@ -3067,16 +3002,14 @@
       if (col) {
         u = Math.min(1, (G.fr - b.at) / 6) * Math.min(1, (b.end - G.fr) / 8);
         var top = b.y1 - (b.y1 - b.y0) * Math.min(1, (G.fr - b.at) / 5);
-        boneRectPixi(root, b.x + ((G.fr % 4) < 2 ? 0 : 1), top, b.y1, b.w - 2 + ((G.fr >> 1) % 2), b.kind === 'pillar' ? '255,58,26' : '255,154,74', 0.85 * u, 0);
-        var sc = rm() ? 0 : (G.fr * 3) % 16, ty, fg2 = new pixi.Graphics(), hasT = false;
-        for (ty = (b.y1 | 0) - 32 + sc; ty > top; ty -= 16) {
-          fg2.rect((b.x - b.w + 2) | 0, ty, 3, 8).rect((b.x + b.w - 5) | 0, ty + 8, 3, 8)
-             .fill({ color: '#460602', alpha: Number((0.45 * u).toFixed(2)) });
-          fg2.rect((b.x - 5) | 0, ty + 3, 3, 9).rect((b.x + 3) | 0, ty + 11, 3, 7)
-             .fill({ color: '#FFD678', alpha: Number((0.7 * u).toFixed(2)) });
-          hasT = true;
+        /* the dark body is the exact hurt column; the flame licks over it */
+        root.addChild(new pixi.Graphics().rect((b.x - b.w) | 0, top | 0, (2 * b.w) | 0, (b.y1 - top) | 0)
+          .fill({ color: '#4A0610', alpha: Number((0.9 * u).toFixed(2)) })
+          .stroke({ color: '#DA2A1C', width: 2, alpha: u }));
+        if (br) {
+          br.jet(b.x, b.y1 + 6, b.x, b.y1 - (b.y1 - top) * 1.14, b.w * 0.65, clk + b.x * 0.01, u);
+          br.light(b.x, b.y1 - 2, b.w * 5, 0.8 * u);
         }
-        if (hasT) root.addChild(fg2);
         continue;
       }
       boneRectPixi(root, b.x, b.y0, b.y1, b.w, hi ? '143,216,255' : '255,154,74', 1, hi ? 2 : 1);
@@ -3251,6 +3184,25 @@
     var fr = G ? G.fr : 0, tp = free ? { x: x0 + Math.cos(ang) * len, y: y0 + Math.sin(ang) * len } : rayTip(x0, y0, ang), i, s, k = 1, D = len, im;
     len = len | 0;
     if (p.fx) D = Math.min(len, Math.hypot(tp.x - x0, tp.y - y0));
+    var br = gfx.brim;
+    if (br && !p.fx) {
+      /* drawn at the width that hurts (hurtCheck: 6*w either side), wherever it reaches */
+      var reach = Math.min(len, Math.hypot(tp.x - x0, tp.y - y0)), ex1 = x0 + Math.cos(ang) * reach, ey1 = y0 + Math.sin(ang) * reach, clkB = fr / 60;
+      if (phase === 'charge') {
+        if (!indOn()) return;
+        var tg = new pixi.Graphics();
+        telePixi(tg, x0, y0, ex1, ey1, 6 * w, teleCol(t), Math.min(1, t * 6));
+        root.addChild(tg);
+      } else {
+        var fk = phase === 'fade' ? 1 - clamp(t, 0, 1) : 1;
+        br.ray(x0, y0, ex1, ey1, 6 * w + 1, clkB, fk);
+        impactPixi(ex1, ey1, ang, clkB);
+      }
+      var orb = new pixi.Sprite(br.shot(3, 0, (fr / 4) | 0));
+      orb.anchor.set((br.shot(3, 0, 0) as any).ax, 0.5); orb.position.set(x0, y0); orb.scale.set(phase === 'charge' && t < 0.5 ? 1 : 2);
+      root.addChild(orb);
+      return;
+    }
     var bc = new pixi.Container();
     bc.position.set(x0, y0);
     bc.rotation = ang;

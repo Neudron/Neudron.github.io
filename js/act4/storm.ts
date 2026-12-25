@@ -1,18 +1,10 @@
-/* storm — "borrow the lightning" (remake of h1_storm + h2_machine).
-   REPLACES: js/act4/rooms-g.ts h1_storm and h2_machine (register calls, vend/PUNCH, the trip walk and water());
-     js/act4/look-mountain.ts floorH1 / floorH2 / ROW.h1 / ROW.h2 become dead with them.
-   ENGINE CHANGES IF ACCEPTED:
-     - 'block' kind gets a look hook (e.rod draws an iron rod). Wrapped here.
-     - the storm light rig (engineLook.LIT.storm) is retuned from the floor's draw; it moves into look-mountain.
-     - h2_machine becomes the same room as h1_storm, entered at the top (registered twice here; an alias in the engine).
-     - a prompt height per kind (engineLook.drawPromptPixi is wrapped here to lift the Z chip off the props).
-     - rooms need a per-frame step hook; the strike and the walk run on their own requestAnimationFrame here.
-   One room, four terraces, bottom to top: courtyard (teach), gallery (bend), pool hall (pool + greedy lamp), top hall (machines).
+/* storm.ts — h1_storm, "borrow the lightning". One room, four terraces, bottom
+   to top: courtyard (teach), gallery (bend), pool hall (pool + greedy lamp),
+   top hall (three machines, one decision, then the walk down into the water).
    The bolt rule is bolt() below; proof() searches every terrace with it. */
 (function () {
   'use strict';
   var NEU = window.NEU = window.NEU || {};
-  NEU.remakes = NEU.remakes || {};
   var E = NEU.engine, KK = NEU.engineKinds;
   if (!E || !KK) return;
 
@@ -398,7 +390,7 @@
     var d = E.debug;
     if (NEU.juice && NEU.juice.burst && d) NEU.juice.burst(Math.round((wx - d.cam.x) * E.SCALE), Math.round((wy - d.cam.y) * E.SCALE), n, col, spd);
   }
-  function inRoom() { return E.room === 'h1_storm' || E.room === 'h2_machine'; }
+  function inRoom() { return E.room === 'h1_storm'; }
   function api() { return E.api; }
   function cellOf() { var p = api().playerAt(); return [Math.floor(p.x / 16), Math.floor((p.y - 1) / 16)]; }
   function boardAt(y) { for (var n = 0; n < 3; n++) if (y >= BOARDS[n].top && y < BOARDS[n].top + TH) return n; return -1; }
@@ -531,10 +523,7 @@
     floor: true,
     width: function () { return 0; },
     draw: function (g, e, d) {
-      var L0 = NEU.engineLook && NEU.engineLook.LIT;
-      if (L0 && L0.storm) {
-        Object.assign(L0.storm, { amb: [0.64, 0.62, 0.82], key: [0.26, 0.29, 0.44], len: 0, cloud: 0.3, wet: 0.5, wallH: 18, cap: 1, expo: 1.6, gainL: 1.2, reach: 1.45, fog: [0.40, 0.42, 0.62], fogA: 0.07, sat: 1.08, bloom: 1, shade: [0.03, 0.02, 0.11] });
-      }
+      if (NEU.stormLook) NEU.stormLook.light('h1');
       if (!floorArt) floorArt = paintFloor();
       var S = d.S, ox = d.sx - (e.x + 0.5) * 16 * S, oy = d.sy - (e.y + 1) * 16 * S, t = still(d), P = pix(g, S, ox, oy), x, y, i;
       g.drawImage(floorArt, ox - MX * S, oy - MY * S, floorArt.width * S, floorArt.height * S);
@@ -631,32 +620,17 @@
     drawPixi: function (root, e, d) { KK.all.stormsky.draw(NEU.engineLook.pixiContext(root, { prefix: 'engine/room/' }), e, d); }
   });
 
-  /* rods are the engine's push blocks with their own look */
-  var BK = KK.all.block;
-  if (!BK.__storm) {
-    var bDraw = BK.draw, bPixi = BK.drawPixi;
-    var rodDraw = function (g, e, d) {
-      var S = d.S, ox = e.drawX == null ? 0 : Math.round((e.drawX - e.x) * 16 * S), oy = e.drawY == null ? 0 : Math.round((e.drawY - e.y) * 16 * S);
-      var x = d.sx + ox, y = d.sy + oy - S, s = things().rod, n = boardAt(e.y);
-      put(g, s, x, y, S);
-      if (cell(e.x, e.y) === 'w') wade(pix(g, S, x, y), 0, -1, still(d));
-      if (n >= 0 && (predict(n).res.lit[(e.y - BOARDS[n].top) * W + e.x] || (ST.strike && ST.strike.n === n))) {
-        var on = predict(n).res.lit[(e.y - BOARDS[n].top) * W + e.x], f = calm() ? 0 : (d.now / 140 + e.x * 3 | 0) % 4;
-        if (on) { var P = pix(g, S, x, y); P(-1, -38 - (f & 1), 2, 2, '#D8C4FF'); P([-5, 3, -4, 4][f], -36 - f, 1, 2, VIOLET); }
-      }
-    };
-    BK.draw = function (g, e, d) { if (e.rod) rodDraw(g, e, d); else bDraw(g, e, d); };
-    BK.drawPixi = function (root, e, d) { if (e.rod) rodDraw(NEU.engineLook.pixiContext(root, { prefix: 'engine/room/' }), e, d); else bPixi(root, e, d); };
-    BK.__storm = true;
-  }
-
-  /* the Z chip rides above the bell, rod or coil instead of across it */
-  var LK = NEU.engineLook;
-  if (LK && LK.drawPromptPixi && !LK.__stormPrompt) {
-    LK.__stormPrompt = true;
-    var promptPixi = LK.drawPromptPixi;
-    LK.drawPromptPixi = function (root, x, y, S, clock) { return promptPixi.call(LK, root, x, inRoom() ? y - 30 * S : y, S, clock); };
-  }
+  /* rods are the engine's push blocks with their own look (the block kind's e.rod hook) */
+  if (KK.all && KK.all.block) KK.all.block.rod = function (g, e, d) {
+    var S = d.S, ox = e.drawX == null ? 0 : Math.round((e.drawX - e.x) * 16 * S), oy = e.drawY == null ? 0 : Math.round((e.drawY - e.y) * 16 * S);
+    var x = d.sx + ox, y = d.sy + oy - S, s = things().rod, n = boardAt(e.y);
+    put(g, s, x, y, S);
+    if (cell(e.x, e.y) === 'w') wade(pix(g, S, x, y), 0, -1, still(d));
+    if (n >= 0 && (predict(n).res.lit[(e.y - BOARDS[n].top) * W + e.x] || (ST.strike && ST.strike.n === n))) {
+      var on = predict(n).res.lit[(e.y - BOARDS[n].top) * W + e.x], f = calm() ? 0 : (d.now / 140 + e.x * 3 | 0) % 4;
+      if (on) { var P = pix(g, S, x, y); P(-1, -38 - (f & 1), 2, 2, '#D8C4FF'); P([-5, 3, -4, 4][f], -36 - f, 1, 2, VIOLET); }
+    }
+  };
 
   solidKind('stormstub', {
     interactive: function () { return false; },
@@ -919,30 +893,27 @@
     hall: { x: 10, y: 7, face: 'up' }, door: { x: 10, y: 7, face: 'up' },
     t0: { x: 10, y: 7, face: 'up' }, t1: { x: 9, y: 18, face: 'up' }, t2: { x: 9, y: 28, face: 'up' }, t3: { x: 1, y: 36, face: 'right' }
   };
-  function register(id, fallback) {
-    var spawns: any = Object.assign({}, SPAWNS);
-    if (fallback) spawns.default = spawns[fallback];
-    E.register(id, {
-      tileset: 'storm',
-      tiles: TILES,
-      spawns: spawns,
-      entities: entities(),
-      camRect: camRect,
-      onEnter: function (c) {
-        ST.strike = null; ST.hits = 0; ST.bagAt = 0; ST.pick = -1; ST.cam = -1; preview.key = '';
-        watch();
-        /* a save from before the trip was committed on the decision holds nutz and no flag */
-        if (NEU.save && NEU.save.has('nutz')) { NEU.save.take('nutz'); setFlag('tripping', 1); }
-        if (flagged('tripping') && flagged('vend_pick') && !flagged('water_portal')) { setTimeout(trip, 600); return; }
-        if (flagged('h1_seen')) return;
-        setFlag('h1_seen', 1);
-      }
-    });
-  }
-  register('h1_storm', null);
-  register('h2_machine', 'hall');
+  E.register('h1_storm', {
+    tileset: 'storm',
+    tiles: TILES,
+    promptLift: 30,       /* the Z chip rides above the bell, rod or coil instead of across it */
+    spawns: SPAWNS,
+    entities: entities(),
+    camRect: camRect,
+    onEnter: function (c) {
+      ST.strike = null; ST.hits = 0; ST.bagAt = 0; ST.pick = -1; ST.cam = -1; preview.key = '';
+      watch();
+      /* a save from before the trip was committed on the decision holds nutz and no flag */
+      if (NEU.save && NEU.save.has('nutz')) { NEU.save.take('nutz'); setFlag('tripping', 1); }
+      if (flagged('tripping') && flagged('vend_pick') && !flagged('water_portal')) { setTimeout(trip, 600); return; }
+      if (flagged('h1_seen')) return;
+      setFlag('h1_seen', 1);
+    }
+  });
+  /* the machines had a room of their own; an old save there starts the climb at the bottom */
+  E.alias('h2_machine', 'h1_storm', { default: 'top', door: 'top' });
 
-  /* ══ remake hooks ═══════════════════════════════════════════════════ */
+  /* ══ proof and playtest ══════════════════════════════════════════════════ */
   function proof() {
     var notes = [], ok = true;
     /* from = the cell a player arrives in */
@@ -1010,19 +981,12 @@
     }).then(function () { return sleep(2000); }).then(function () { return n + ': ' + r.pushes + ' pushes, powered=' + powered(n) + ' rods=' + rodsOf(n).join(); });
   }
 
-  NEU.remakes.storm = {
-    title: 'borrow the lightning',
+  NEU.storm = {
     /* playtest only: power the terraces below n and stand at its foot */
     skip: function (n) {
       for (var i = 0; i < n; i++) setFlag(MARK + BOARDS[i].id, 1);
       E.enter('h1_storm', n > 2 ? 'hall' : 't' + (3 - n));
       return n;
-    },
-    start: function () {
-      ['vend_pick', 'punches', 'tripping', 'water_portal', 'storm_a', 'storm_b', 'storm_c', 'secret_storm_rune', 'h1_seen'].forEach(function (k) { setFlag(k, 0); });
-      if (NEU.save && NEU.save.has('nutz')) NEU.save.take('nutz');
-      things();
-      E.enter('h1_storm', 'start');
     },
     proof: proof,
     auto: auto,

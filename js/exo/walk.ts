@@ -293,7 +293,7 @@ export class Walk extends Ctx {
     const { x = this.q.cx, y = this.q.cy, n = 8, r = 110, amp = 50, rate = 0.03, va = this.d(0.018, 0.028), dur = 420, on = null, open = 2 } = o;
     const L = Array.from({ length: n }, () => this.shot(x, y, 0, 0, { driven: true, warn: 40, r: 7, cull: 0, ...o.shot })); let a = 0;
     yield* this.over(dur, (_, i) => { a += va; const R0 = Math.min(1, i / 40) * (r + Math.sin(i * rate) * amp), X = on ? on.x : x, Y = on ? on.y : y; L.forEach((h, k) => { const b = a + k / (n + open) * TAU; h.x = X + Math.cos(b) * R0; h.y = Y + Math.sin(b) * R0; }); });
-    for (const h of L) { h.on = h.t - h.warn; h.off = 12; }
+    for (const h of L) { h.driven = false; h.on = h.t - h.warn; h.off = 12; }   /* driven hazards never age out */
   }
   /** a body of `n` links that runs along points in logical px: pipes, trains, the worm's little brothers */
   *snake(path: [number, number][], o: any = {}): Script {

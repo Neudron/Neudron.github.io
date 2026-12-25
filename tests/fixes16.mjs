@@ -101,7 +101,7 @@ const MODULES = [
   'core/quest.js', 'core/save.js', 'core/juice.js', 'core/danmaku.js',
   'data/sheets.js', 'core/engine-look.js', 'core/engine-kinds.js', 'core/engine.js', 'game/sword.js', 'game/sans.js',
   'game/bullet.js', 'game/dark.js', 'act4/act4.js', 'act4/rooms-a.js',
-  'act4/rooms-d.js', 'core/rand.js', 'act4/scal-attacks.js', 'act4/boss-scal.js', 'act4/rooms-g.js', 'act4/quiz.js',
+  'act4/rooms-d.js', 'core/rand.js', 'act4/scal-attacks.js', 'act4/boss-scal.js', 'act4/rooms-g.js', 'act4/storm.js', 'act4/quiz.js',
   'core/anim.js', 'act4/merchant-score.js', 'act4/rhythm-art.js', 'act4/rhythm.js', 'act4/craft.js', 'act4/boss-polt.js', 'act4/crack.js',
   'game/deck.js', 'core/music.js', 'core/settings.js'
 ];
@@ -159,9 +159,11 @@ console.log('\n1. the module');
   /* Named, then counted. A bare count says "8" after someone deletes
      one track and adds another. (PLAN §1.8 trap 11) */
   const ids = Object.keys(NEU.music.tracks);
-  for (const want of ['woods', 'castle', 'city', 'home', 'prize', 'storm', 'scal', 'polt', 'page', 'dark', 'console', 'bullet', 'exo', 'draedon'])
+  for (const want of ['woods', 'castle', 'city', 'home', 'prize', 'storm', 'scal', 'polt', 'page', 'dark', 'console', 'bullet', 'exo', 'draedon',
+                      'savanna', 'savanna_alarm', 'station', 'tavern', 'x_yard', 'x_hangar', 'x_steel', 'x_hands', 'x_eyes', 'x_core_hall',
+                      'b_ramparts', 'credits', 'wex_woods', 'wex_city', 'wex_savanna', 'wex_lab'])
     ok('track: ' + want, ids.includes(want));
-  ok('no unexpected tracks (' + ids.length + ')', ids.length === 14);
+  ok('no unexpected tracks (' + ids.length + ')', ids.length === 30);
 
   for (const id of ids) {
     const t = NEU.music.tracks[id];

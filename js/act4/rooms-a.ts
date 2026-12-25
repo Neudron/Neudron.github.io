@@ -1073,7 +1073,7 @@
                 b7_altar_hall: { x: 21, y: 2, face: 'down' }, b7_altar_fire: { x: 38, y: 12, face: 'up' } },
       spawnMap: { west: 'b7_altar_west', east: 'b7_altar_east', hall: 'b7_altar_hall', north: 'b7_altar_hall', fire: 'b7_altar_fire', default: 'b7_altar_west' },
       entities: [
-        { t: 'exit', x: 21, y: 1, to: 'b8_hall', spawn: 'south', style: 'double',
+        { t: 'exit', x: 21, y: 1, to: 'b_ramparts', spawn: 'south', style: 'double',
           lines: ['bronze double doors. warm to the touch.'] } as any,
         { t: 'exit', x: 43, y: 7, to: 'a_woods', spawn: 'altar', style: 'arch', via: 'slide' } as any,
         /* the fire door: drawn burning so it cannot be read as any other way out */
@@ -1272,6 +1272,7 @@
              [61, 52, 10, 0.2, '#CFE0FF', 30], [4, 60, 12, 0.25, '#CFE0FF', 14], [17, 60, 12, -0.25, '#CFE0FF', 14]],
     shade: function (c) { return NEU.settings && NEU.settings.brighterDark ? 0.2 : 0.45; }
   } });
+  NEU.castleDef = CASTLE;   /* wing-castle.ts hangs a little danger on the gallery */
   if (CASTLE) CASTLE.entities = castleLook(CASTLE.tiles.split('\n').length).concat(CASTLE.entities);
 
   /* ══ the long hall ════════════════════════════════════════════════
@@ -1288,6 +1289,8 @@
      strip cuts the south wall band, so the exit stays reachable). */
   E.register('b8_hall', {
     tileset: 'castle',
+    /* whoever stands here is past the ramparts (old saves never walked them): they stay open */
+    onEnter: function () { var G = NEU.gauntlet; if (G) { G.set('b_ramparts', true); G.set('b_world', true); } },
     tiles: grid(13, 41, function (x, y) {
       if (y <= 2) return '#';
       if (y >= 38) return x >= 5 && x <= 7 && y < 40 ? '_' : '#';   /* exit cell itself stays wall: a floor exit would lift the B door off-grid */
@@ -1306,7 +1309,7 @@
     entities: castleLook(41).concat([
       { t: 'exit', x: 6, y: 2, to: 'b8_arena', spawn: 'south', style: 'double',
         lines: ['bronze double doors. beyond them, a heartbeat.'] } as any,
-      { t: 'exit', x: 6, y: 40, to: 'b_world', spawn: 'b7_altar_hall', style: 'double' } as any,
+      { t: 'exit', x: 6, y: 40, to: 'b_ramparts', spawn: 'hall', style: 'double' } as any,
       Q('candelabra', 2, 7, { solid: true }), Q('candelabra', 10, 7, { solid: true }),
       Q('candelabra', 2, 15, { solid: true }), Q('candelabra', 10, 15, { solid: true }),
       Q('candelabra', 2, 23, { solid: true }), Q('candelabra', 10, 23, { solid: true }),

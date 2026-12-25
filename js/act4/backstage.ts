@@ -1,21 +1,10 @@
-/* backstage.ts — "nine curtains, five seconds".
-   Behind every curtain of the prize hall Tenna runs a five-second game with a
-   one-word order. Arrows and Z. Four antennas are your lives.
-
-   REPLACES: js/act4/rooms-g.ts PRIZES one-line gags as the content of the nine
-   stages (lines 48-70 stay only as the after-line), and the prizenpc `lines`
-   read for prize0..prize8. Plaques, ropes, rank gating, the room Z pen
-   (rankCheat) and the staircase to h1_storm are untouched.
-   ENGINE CHANGES IF ACCEPTED: NEU.engineKinds.all.prizenpc.fire is wrapped so
-   an open exhibit launches NEU.backstage.open({ only: n }) (in the real port:
-   give each prize npc a `run` in rooms-g.ts).
-
-   The sim is pure (no drawing, seeded), so proof() and the live show run the
-   same code. */
+/* backstage.ts — "nine curtains, five seconds". Behind every open exhibit of
+   the prize hall Tenna runs a five-second game with a one-word order (rooms-g
+   launches it with { only: n }). Arrows and Z. Four antennas are your lives.
+   The sim is pure (no drawing, seeded): proof() and the live show share it. */
 (function () {
   'use strict';
   var NEU: any = (window as any).NEU = (window as any).NEU || {};
-  NEU.remakes = NEU.remakes || {};
 
   var W = 480, H = 270, SX = 112, SY = 34, SW = 360, SH = 196;
   var KEYS = ['l', 'r', 'u', 'd', 'z'];
@@ -1167,24 +1156,11 @@
     if (NEU.kernel && NEU.kernel.current() === 'backstage') NEU.kernel.pop();
   }
 
-  NEU.backstage = { open: open, close: close, get running() { return live; } };
   if (NEU.kernel) NEU.kernel.register('backstage', {
     fixed: true, step: fixedStep, render: render, open: open, close: close,
     snapshot: function () { return NEU.gfx && NEU.gfx.mounted === 'backstage' ? NEU.gfx.snapshot() : cv; },
     running: function () { return live; }
   });
-
-  /* the shipped hall: an open exhibit is now its curtain */
-  var npc = NEU.engineKinds && NEU.engineKinds.all && NEU.engineKinds.all.prizenpc;
-  if (npc && !npc.__backstage) {
-    var was = npc.fire;
-    npc.__backstage = 1;
-    npc.fire = function (e, sys) {
-      var m = /^prize([0-8])$/.exec(e.v || '');
-      if (m) { open({ only: +m[1] }); return; }
-      was.call(npc, e, sys);
-    };
-  }
 
   /* ══ proof ══════════════════════════════════════════════════════ */
   function run(n, v, s, seed, bot, greedy?) {
@@ -1226,9 +1202,8 @@
     };
   }
 
-  NEU.remakes.backstage = {
-    title: 'backstage: nine curtains, five seconds',
-    start: function () { open(); },
+  NEU.backstage = {
+    open: open, close: close, get running() { return live; },
     proof: proof,
     /* test hooks: the bot's next move, and self-play for screenshots */
     state: function () {

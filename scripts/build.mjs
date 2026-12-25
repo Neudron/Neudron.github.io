@@ -33,17 +33,17 @@ const GAME = [
   'js/act4/look-city.js', 'js/act4/look-home.js', 'js/act4/rooms-d.js', 'js/act4/rooms-e.js',
   'js/act4/note.js', 'js/act4/photo.js', 'js/act4/look-savanna.js',
   'js/act4/snail.js', 'js/act4/finale.js', 'js/act4/chair.js',
-  'js/act4/look-exo.js', 'js/act4/look-lab.js', 'js/act4/shaft.js', 'js/act4/chase.js', 'js/act4/rooms-s.js', 'js/act4/fair.js', 'js/act4/dunes.js', 'js/act4/rooms-x.js', 'js/act4/wing-steel.js',
+  'js/act4/look-exo.js', 'js/act4/look-lab.js', 'js/act4/shaft.js', 'js/act4/chase.js', 'js/act4/rooms-s.js', 'js/act4/fair.js', 'js/act4/dunes.js', 'js/act4/rooms-x.js', 'js/act4/look-yard.js', 'js/act4/rooms-yard.js', 'js/act4/wing-steel.js', 'js/act4/look-core.js', 'js/act4/wing-core.js', 'js/act4/wing-castle.js',
   'js/act4/shop.js', 'js/act4/mage.js', 'js/act4/cards.js',
   'js/act4/scal-attacks.js', 'js/act4/look-scal.js', 'js/act4/boss-scal.js', 'js/act4/scal-worm.js',
-  'js/act4/scal-seekers.js', 'js/act4/look-prize.js', 'js/act4/rooms-g.js',
+  'js/act4/scal-seekers.js', 'js/act4/look-prize.js', 'js/act4/rooms-g.js', 'js/act4/storm.js',
   'js/act4/quiz.js', 'js/act4/merchant-duel.js', 'js/act4/merchant-score.js', 'js/act4/rhythm-art.js', 'js/act4/rhythm.js', 'js/act4/craft.js',
   'js/act4/polt-fx.js', 'js/act4/polt-attacks.js', 'js/act4/look-polt.js', 'js/act4/boss-polt.js', 'js/act4/dgn-polt.js', 'js/act4/dgn-polt-death.js', 'js/act4/dgn-halls.js', 'js/act4/boss-exo.js', 'js/act4/boss-draedon.js', 'js/act4/boss-rush.js', 'js/act4/crack.js',
-  'js/act4/look-cart.js', 'js/act4/cart.js', 'js/act4/elevator.js', 'js/core/cel.js', 'js/core/cel-view.js', 'js/act4/cel-mode.js', 'js/act4/inventory.js',
+  'js/act4/look-cart.js', 'js/act4/cart.js', 'js/act4/backstage.js', 'js/act4/elevator.js', 'js/core/cel.js', 'js/core/cel-view.js', 'js/act4/cel-mode.js', 'js/act4/inventory.js',
   'js/act4/shopkit.js', 'js/act4/dummy.js',
   'js/core/tphud.js', 'js/game/deck.js',
   'js/act4/look-wex.js', 'js/act4/brambles.js', 'js/act4/roofs.js',
-  'js/act4/gen-wex-savanna.js', 'js/act4/look-oldwing.js', 'js/act4/gen-wex-lab.js'
+  'js/act4/gen-wex-savanna.js', 'js/act4/look-oldwing.js', 'js/act4/look-ramparts.js', 'js/act4/gen-wex-lab.js'
 ];
 const FILES = [
   '404.html', 'CNAME', '.nojekyll', 'og.png', 'robots.txt', 'sitemap.xml',
@@ -201,7 +201,7 @@ async function main() {
   if (!sharedFiles.length) throw new Error('no shared Pixi chunks in esbuild output');
   for (const [label, entry] of [['gfx', gfxEntry], ['page', pageEntry]]) {
     const inputs = Object.keys(pixiBuild.metafile.outputs[entry].inputs);
-    const allowed = label === 'gfx' ? ['js/render/gfx.ts', 'js/render/grade.ts', 'js/render/light.ts', 'js/render/polt.ts'] : ['js/render/page.ts'];
+    const allowed = label === 'gfx' ? ['js/render/gfx.ts', 'js/render/grade.ts', 'js/render/light.ts', 'js/render/polt.ts', 'js/render/brim.ts'] : ['js/render/page.ts'];
     const own = (f) => allowed.includes(f) || (label === 'gfx' && f.startsWith('js/exo/'));
     if (!inputs.some(own) || inputs.some((f) => !own(f) && !f.startsWith('node_modules/')))
       throw new Error(label + ' entry contains unexpected inputs: ' + inputs.join(', '));

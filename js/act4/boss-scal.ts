@@ -573,21 +573,6 @@
     if (any) root.addChild(g);
   }
 
-  /* the smoke's four fills, built once rather than per circle per frame */
-  var SMOKE = [];
-  for (var si = 1; si <= 4; si++) SMOKE[si] = 'rgba(30,6,8,' + (0.32 - si * 0.06).toFixed(2) + ')';
-  function smokePixi(g, b) {
-    if (b.k !== 2 && b.k !== 3 && b.k !== 5) return false;
-    var sp = Math.hypot(b.vx, b.vy);
-    if (sp < 1) return false;
-    var ux = b.vx / sp, uy = b.vy / sp;
-    for (var i = 1; i <= 4; i++) {
-      g.circle(b.x - ux * i * b.r * 0.9, b.y - uy * i * b.r * 0.9, b.r * (0.8 + i * 0.15))
-       .fill({ color: '#1E0608', alpha: Number((0.32 - i * 0.06).toFixed(2)) });
-    }
-    return true;
-  }
-
   /* Calamitous Rend's view split: the frame is cut along the rift and
      the halves slide apart 8 px for its first 0.15 s, closing by 0.25 s.
      Off under reduced motion (the rift's glow still fades in and out). */
@@ -761,19 +746,43 @@
     dm.stageLookPixi(root, LOOK, layer === 'over' ? view : { AX: AX, AY: AY, AW: AW, AH: AH },
       { k: ak, w: w, h: h, label: layer === 'over' && NEU.scalAtk.label ? NEU.scalAtk.label() : null }, layer);
   }
-  function drawAuraPixi(root, lv) {
-    if (!dm.glowPixi) return;
-    var p = rm() ? 0 : Math.sin(t * 5.1) * 0.5 + 0.5;
-    dm.glowPixi(root, bx, by, 70 + lv * 12, '#FF3A1A', 0.45 + 0.1 * lv);
-    dm.glowPixi(root, bx, by - 20, 44 + 8 * p, '#FFB040', 0.3 + 0.08 * lv);
-    var g = new NEU.gfx.pixi.Graphics();
-    for (var i = 0; i < 6; i++) {
-      var a = i * Math.PI / 3 + (rm() ? 0 : t * 0.8);
-      var fx = bx + Math.cos(a) * 46, fy = by + Math.sin(a) * 52 - (((rm() ? 0 : t * 60) + i * 13) % 26);
-      g.poly([fx - 5, fy + 8, fx, fy - 12 - lv * 2, fx + 5, fy + 8]);
+  /* her flame stands behind her and grows with the aura; under reduced motion it holds one frame */
+  function drawAuraPixi(root, lv, x, y) {
+    var br = NEU.gfx.brim;
+    if (!br) return;
+    var fl = new NEU.gfx.pixi.Sprite(br.flame(rm() ? 0 : (t * 11) | 0));
+    fl.anchor.set(0.5, 0.8); fl.position.set(x, y + 34); fl.scale.set(lv >= 3 ? 3 : 2); fl.alpha = lv ? 1 : 0.85;
+    root.addChild(fl);
+    if (dm.glowPixi && lv) dm.glowPixi(root, x, y, 50 + lv * 8, '#8E0E18', 0.3 + 0.05 * lv);
+  }
+  /* anticipation (a telegraph leaves her hands), release (her shot leaves) and recoil: drawing only, her hit circle stays put */
+  var castAt = -9, phaseAt = -9, pose = { x: 0, y: 0 };
+  function poseStep() {
+    var away = bx < px ? -1 : 1, ws = NEU.scalAtk.debug.warns, wind = 0;
+    for (var i = 0; i < ws.length; i++) if (Math.abs(ws[i].x - bx) < 24 && Math.abs(ws[i].y - by) < 24) { wind = 1; break; }
+    var k = Math.max(0, 1 - (t - castAt) / 0.18), still = rm();
+    pose.x = Math.round((bx + away * (k * 8 + wind * 4)) / 2) * 2 + (wind && !still && ((t * 30) | 0) % 2 ? 2 : 0);
+    pose.y = Math.round((by + (still ? 0 : Math.sin(t * 2.2) * 3) - wind * 6 + k * 2) / 2) * 2;
+  }
+  /* embers off the floor, more each phase, and a burst when the phase turns */
+  function drawEmbersPixi(root) {
+    var br = NEU.gfx.brim, i, u, a, r;
+    if (!br) return;
+    var n = rm() ? 0 : 14 + ph * 16;
+    for (i = 0; i < n; i++) {
+      u = (t * (0.11 + (i % 7) * 0.016) + i * 0.618) % 1;
+      br.ember(AX + ((i * 0.3819 + 0.05) % 1) * AW + Math.sin(u * 9 + i) * 10, AY + AH - 10 - u * (60 + ph * 45), i % 5 ? 2 : 4, u < 0.25 ? 1 : 0, (1 - u) * 0.6);
     }
-    g.fill({ color: '#FF7828', alpha: Number((0.35 + 0.08 * lv).toFixed(2)) });
+    u = (t - phaseAt) / 1.1;
+    if (u < 0 || u >= 1) return;
+    r = 24 + (1 - Math.pow(1 - u, 3)) * AW * 0.8;
+    var g = new NEU.gfx.pixi.Graphics();
+    g.circle(bx, by, r).stroke({ color: '#DA2A1C', width: 4, alpha: 1 - u }).circle(bx, by, r * 0.7).stroke({ color: '#B49AFF', width: 2, alpha: (1 - u) * 0.7 });
     root.addChild(g);
+    for (i = 0; i < 64; i++) {
+      a = i * 0.0982;
+      br.ember(bx + Math.cos(a) * r * (0.75 + (i % 5) * 0.11), by + Math.sin(a) * r * (0.75 + (i % 5) * 0.11), i % 3 ? 2 : 4, i % 4 ? 1 : 2, 1 - u);
+    }
   }
 
   /* The view scale (V). The fight is laid out in logical px (VW x VH)
@@ -863,6 +872,7 @@
     NEU.scalAtk.rim(b);
     for (var key in o) if (o.hasOwnProperty(key)) b[key] = o[key];
     if (m && b.vmax) b.vmax *= m.speed;
+    if (Math.abs(x - bx) < 60 && Math.abs(y - by) < 60) castAt = t;
     shotsFired++;
     return b;
   }
@@ -1278,6 +1288,7 @@
   ];
   var ph = 0, phEnded = true, phMusic = -2;
   function setPh(n) {
+    if (n !== ph) phaseAt = t;
     var raw = n | 0;
     n = Math.max(0, Math.min(3, raw));
     /* W14: the music hears the REAL phase — 4 is the enrage, a track of
@@ -1346,6 +1357,10 @@
         if (b.fuse <= 0 || near) { b.fuse = 0; if (b.onEnd) fire.push(b); continue; }
       }
       if (b.acc !== undefined) { var am = Math.pow(b.acc, dt); b.vx *= am; b.vy *= am; }
+      if (b.spin) {   /* the path curls: rings that turn, strands that braid */
+        var sc_ = Math.cos(b.spin * dt), ss_ = Math.sin(b.spin * dt), svx = b.vx;
+        b.vx = svx * sc_ - b.vy * ss_; b.vy = svx * ss_ + b.vy * sc_;
+      }
       if (b.vmax !== undefined) {
         var vs = Math.hypot(b.vx, b.vy);
         if (vs > b.vmax) { b.vx *= b.vmax / vs; b.vy *= b.vmax / vs; }
@@ -1776,7 +1791,8 @@
       var playing = ms <= limit;
       if (NEU.gfx) {
         var gfx = NEU.gfx, pixi = gfx.pixi, stage = gfx.root('scal');
-        stage.removeChildren().forEach(function (ch) { ch.destroy({ children: true, context: true }); });
+        if (NEU.gfx.brim) NEU.gfx.brim.detach();
+    stage.removeChildren().forEach(function (ch) { ch.destroy({ children: true, context: true }); });
         stage.addChild(new pixi.Graphics().rect(0, 0, VW, VH).fill(COL.void_));
         var dw = worldLayer(stage);
         framePixi(dw);
@@ -1804,7 +1820,8 @@
     if (!NEU.perf || NEU.perf.paced(now)) {
       if (NEU.gfx) {
         var gfx = NEU.gfx, pixi = gfx.pixi, stage = gfx.root('scal');
-        stage.removeChildren().forEach(function (ch) { ch.destroy({ children: true, context: true }); });
+        if (NEU.gfx.brim) NEU.gfx.brim.detach();
+    stage.removeChildren().forEach(function (ch) { ch.destroy({ children: true, context: true }); });
         stage.addChild(new pixi.Graphics().rect(0, 0, VW, VH).fill(COL.void_));
         framePixi(worldLayer(stage));
         NEU.gfx.zoom = 1;
@@ -1854,6 +1871,8 @@
       g.rect(ex & ~1, ey & ~1, m.s > 1 ? 4 : 2, 2).fill({ color: m.s === 3 ? PL.hi : PL.rim, alpha: 0.35 + 0.4 * (1 - m.y) });
     }
     var br = rm() ? 0.5 : 0.5 + 0.5 * Math.sin(t * 1.9);
+    var bm = NEU.gfx.brim;
+    if (bm) bm.edge(root, AX, AY, AW, AH, rm() ? 0 : t, ph);
     dm.rimRectPixi(g, PL.rim, AX, AY, AW, AH, 2); dm.rimRectPixi(g, PL.hi, AX, AY, AW, AH, 2, 0.35 * br);
     var ob = NEU.scal && NEU.scal.box;
     if (ob) {
@@ -1885,6 +1904,7 @@
        instead of following the simulation's own dt. */
     scalAnimTimer += lastDt;
     var st = scalAnimState;
+    if (st === 'idle' && t - castAt < 0.3) st = 'casting';
     if (st === 'gigablast' && phase === 2) st = 'gigablast_p2';
     if (st === 'hellblast' && phase === 2) st = 'hellblast_p2';
     if (!BANDS[st]) st = 'idle';
@@ -1951,8 +1971,22 @@
      frame key changes; slots stay in place (drawPixi re-adds from
      the first transient on, to keep the interleaved z-order). */
   var bulletPool: any[] = [];
-  var bulletClipPool: any = null, bulletMaskPool: any = null, smokePool: any = null;
+  var bulletClipPool: any = null, bulletMaskPool: any = null;
   var poolMaxBullets = 0, poolMaxGlows = 0, bulletMadeSlot = false;
+  var SHOT_R = [2, 3, 4, 6];   /* the atlas's head half-heights (render/brim.ts SHOTS) */
+  function slotAt(root, index) {
+    var slot = bulletPool[index];
+    if (!slot) {
+      bulletMadeSlot = true;
+      var cont = new NEU.gfx.pixi.Container();
+      cont.__pooled = true;
+      var spr = new NEU.gfx.pixi.Sprite();
+      cont.addChild(spr);
+      slot = bulletPool[index] = { cont: cont, spr: spr, texKey: '', tail: null };
+      root.addChild(cont);
+    }
+    return slot;
+  }
   function pad3p(n) { n = n | 0; return (n < 10 ? '00' : n < 100 ? '0' : '') + n; }
   function bulletPixi(root, key, x, y, scale, rot, index) {
     var sh = NEU.sheets[key]; if (!sh) return false;
@@ -1966,17 +2000,9 @@
     var sx = sh.seq ? 0 : bcol * sh.fw, sy = sh.seq ? 0 : fr * sh.fh;
     var flip = scale < 0, asc = Math.abs(scale);
     var dw = sh.fw * asc, dh = sh.fh * asc, dx = (-dw / 2) | 0, dy = (-dh / 2) | 0;
-    var slot = bulletPool[index];
-    if (!slot) {
-      bulletMadeSlot = true;
-      var cont = new gfx.pixi.Container();
-      cont.__pooled = true;
-      var spr = new gfx.pixi.Sprite();
-      cont.addChild(spr);
-      slot = { cont: cont, spr: spr, texKey: '' };
-      bulletPool[index] = slot;
-      root.addChild(cont);
-    }
+    var slot = slotAt(root, index);
+    if (slot.tail) slot.tail.visible = false;
+    slot.spr.anchor.set(0, 0);
     var imageKey = sh.seq ? sh.seq.replace('%03d', pad3p(fr)) : sh.src;
     var texKey = imageKey + '/' + sx + '/' + sy + '/' + sh.fw + '/' + sh.fh;
     if (slot.texKey !== texKey) {
@@ -2042,7 +2068,7 @@
        (smoke, arrow/bomb lines, fallbacks) are destroyed here. A clip
        destroyed by a death/win wipe or a release resets the pools. */
     if (bulletClipPool && bulletClipPool.destroyed) {
-      bulletClipPool = null; bulletMaskPool = null; smokePool = null; bulletPool = [];
+      bulletClipPool = null; bulletMaskPool = null; bulletPool = [];
       poolMaxBullets = 0; poolMaxGlows = 0;
     }
     if (bulletClipPool) {
@@ -2055,6 +2081,7 @@
         }
       }
     }
+    if (NEU.gfx.brim) NEU.gfx.brim.detach();
     stage.removeChildren().forEach(function (ch) { ch.destroy({ children: true, context: true }); });
     stage.addChild(new pixi.Graphics().rect(0, 0, w, h).fill(COL.void_));
 
@@ -2070,7 +2097,8 @@
     var shook = NEU.juice ? NEU.juice.begin(shakeShim, w, h) : false;
     if (shook) shakeRoot.setFromMatrix(new pixi.Matrix(sm.a, sm.b, sm.c, sm.d, sm.e, sm.f));
 
-    var ak = auraK();
+    var ak = auraK(), br = gfx.brim;
+    poseStep();
     if (ak) drawStormPixi(shakeRoot, w, h, Math.min(7, ak));
     framePixi(shakeRoot);
     lookPixi(shakeRoot, 'under', ak, w, h);
@@ -2078,8 +2106,8 @@
     if (mode !== 'won') {
       var bodyKey = mode === 'intro' ? 'scalHood' : 'scal';
       var anim = (mode === 'intro') ? { frame: 0, col: 0 } : getScalAnim();
-      if (ak) drawAuraPixi(shakeRoot, ak);
-      if (!spritePixi(shakeRoot, bodyKey, bx, by, 2, 0, phase === 2, anim.col, anim.frame)) {
+      if (mode !== 'intro') drawAuraPixi(shakeRoot, ak, pose.x, pose.y);
+      if (!spritePixi(shakeRoot, bodyKey, pose.x, pose.y, 2, 0, phase === 2, anim.col, anim.frame)) {
         shakeRoot.addChild(new pixi.Graphics().rect((bx - 20) | 0, (by - 26) | 0, 40, 52).fill('#FF00A0'));
       }
     } else {
@@ -2097,6 +2125,7 @@
     }
 
     if (NEU.scalAtk.drawPixi) NEU.scalAtk.drawPixi(shakeRoot);
+    drawEmbersPixi(shakeRoot);
 
     var bulletClip = bulletClipPool;
     if (!bulletClip) {
@@ -2107,57 +2136,63 @@
     }
     bulletClip.mask = bulletMaskPool;
     shakeRoot.addChild(bulletClip);
-    if (dm.glowPixi && (bullets.length || booms.length)) {
-      for (var gi = 0; gi < bullets.length; gi++)
-        dm.glowPixi(bulletClip, bullets[gi].x, bullets[gi].y, Math.max(10, bullets[gi].r * 3) | 0, glowCol(bullets[gi]), 0.55, gi);
-      for (var gb = 0; gb < booms.length; gb++)
-        dm.glowPixi(bulletClip, booms[gb].x, booms[gb].y, 56, '#FF5A2A', 1 - booms[gb].t / 0.8, bullets.length + gb);
-    }
-    if (dm.hideGlowPool) dm.hideGlowPool(bulletClip, bullets.length + booms.length);
-    var smokeG = smokePool;
-    if (!smokeG) { smokeG = smokePool = new pixi.Graphics(); smokeG.__pooled = true; bulletClip.addChild(smokeG); }
-    else smokeG.clear();
+    if (dm.glowPixi) for (var gb = 0; gb < booms.length; gb++)
+      dm.glowPixi(bulletClip, booms[gb].x, booms[gb].y, 56, '#8E0E18', 1 - booms[gb].t / 0.8, gb);
+    if (dm.hideGlowPool) dm.hideGlowPool(bulletClip, booms.length);
     /* Fixed pooled slots keep their child order; a transient
        (arrow/bomb/fallback) or a newly grown pool appends at the
        end, so from that point on each slot is re-added to restore
        the interleaved order. No transient: no re-adds. */
-    var tailMoved = bullets.length > poolMaxBullets || bullets.length + booms.length > poolMaxGlows;
+    var tailMoved = bullets.length > poolMaxBullets || booms.length > poolMaxGlows;
     if (bullets.length > poolMaxBullets) poolMaxBullets = bullets.length;
-    if (bullets.length + booms.length > poolMaxGlows) poolMaxGlows = bullets.length + booms.length;
+    if (booms.length > poolMaxGlows) poolMaxGlows = booms.length;
     /* Biggest first, so the smallest bullet draws on top (P1-9). The
        pool slot follows draw order (di), not spawn order (i). */
     var bOrder = dm.drawOrder ? dm.drawOrder(bullets) : null;
     for (var di = 0; di < bullets.length; di++) {
       var i = bOrder ? bOrder[di] : di;
       var b = bullets[i], sz = (b.r * 2) | 0;
-      var key = b.k === 1 ? 'fireblast' : b.k === 2 ? 'gigablast'
-              : (b.k === 3 || b.k === 5) ? 'hellblast' : 'dart';
-      var sc = b.k === 1 ? 0.65 : b.k === 2 ? 0.75
-            : (b.k === 3 || b.k === 5) ? 0.5 : 0.55;
-      var brot = b.rot || 0;
-      var lk = LOOK[b.look || b.tag];
+      var kind = b.k === 1 ? 2 : b.k === 2 ? 3 : (b.k === 3 || b.k === 5) ? 1 : 0;
+      var lk = LOOK[b.look || b.tag], brot = b.rot || 0, sp2 = b.vx * b.vx + b.vy * b.vy;
+      var va = sp2 > 4 ? Math.atan2(b.vy, b.vx) : brot;
       if (lk) {
-        key = lk.key; sc = lk.sc;
-        var va = Math.atan2(b.vy, b.vx);
         if (lk.spin === null) brot = 0;
         else if (b.vx || b.vy) brot = lk.key === 'scalDemon'
           ? Math.atan(b.vy / (b.vx || 1e-6)) : va + lk.spin;
       }
       if (b.look === 'arrow' && b.age < 1 / 3) {
-        var ak2 = Math.sin(Math.PI * b.age * 3), aa = Math.atan2(b.vy, b.vx);
         bulletClip.addChild(new pixi.Graphics()
-          .moveTo(b.x, b.y).lineTo(b.x + Math.cos(aa) * 1200, b.y + Math.sin(aa) * 1200)
-          .stroke({ color: '#FF0000', alpha: 0.8, width: Math.max(1, Math.round(0.3 + 2.7 * ak2)) }));
+          .moveTo(b.x, b.y).lineTo(b.x + Math.cos(va) * 1200, b.y + Math.sin(va) * 1200)
+          .stroke({ color: '#DA2A1C', alpha: 0.8 * Math.sin(Math.PI * b.age * 3), width: 2 }));
         tailMoved = true;
       }
       if (b.tag === 'bomb' && b.fuse !== undefined && b.fuse < 1.6) {
         var bk = Math.min(1, (1.6 - b.fuse) / 0.4), hot = b.fuse < 0.6;
         bulletClip.addChild(new pixi.Graphics().circle(b.x | 0, b.y | 0, 56)
-          .stroke({ color: hot && Math.sin(t * 6.3) > 0 ? '#FF2828' : '#A028C8', alpha: bk, width: 2 }));
+          .stroke({ color: hot && Math.sin(t * 6.3) > 0 ? '#DA2A1C' : '#8A4CD0', alpha: bk, width: 2 }));
         tailMoved = true;
       }
-      smokePixi(smokeG, b);
-      if (!spritePixi(bulletClip, key, b.x, b.y, sc, brot, undefined, undefined, undefined, undefined, undefined, di)) {
+      /* big shots light the floor under them */
+      if (br && kind) br.light(b.x, AY + AH - 2, 24 + b.r * 7, 0.7 * Math.max(0, 1 - (AY + AH - b.y) / (AH * 0.8)));
+      var frm = (((b.age || 0) * 14) | 0) + di, drawn = false;
+      if (br && !lk) {
+        var tex = br.shot(kind, sp2 < 400 ? 0 : sp2 < 62500 ? 1 : 2, frm), slot = slotAt(bulletClip, di);
+        slot.spr.texture = tex; slot.texKey = '';
+        slot.spr.anchor.set(tex.ax, 0.5); slot.spr.position.set(0, 0);
+        slot.spr.scale.set(Math.max(1, Math.round(b.r / SHOT_R[kind])));
+        slot.cont.position.set(b.x, b.y); slot.cont.rotation = va; slot.cont.scale.x = 1; slot.cont.visible = true;
+        if (slot.tail) slot.tail.visible = false;
+        drawn = true;
+      } else {
+        var sheetKey = lk ? lk.key : ['dart', 'hellblast', 'fireblast', 'gigablast'][kind];
+        drawn = spritePixi(bulletClip, sheetKey, b.x, b.y, lk ? lk.sc : [0.55, 0.5, 0.65, 0.75][kind], brot, undefined, undefined, undefined, undefined, undefined, di);
+        if (drawn && br) {
+          var sl = bulletPool[di], tl = sl.tail;
+          if (!tl) { tl = sl.tail = new pixi.Sprite(); tl.anchor.set(1, 0.5); tl.scale.set(2); sl.cont.addChildAt(tl, 0); }
+          tl.texture = br.tail(frm); tl.rotation = va - brot; tl.visible = sp2 > 400;
+        }
+      }
+      if (!drawn) {
         var bg2 = new pixi.Graphics();
         bg2.rect((b.x - b.r) | 0, (b.y - b.r) | 0, sz, sz).fill(b.c);
         if (b.k === 2) bg2.rect((b.x - 3) | 0, (b.y - 3) | 0, 6, 6).fill(COL.brimHi);

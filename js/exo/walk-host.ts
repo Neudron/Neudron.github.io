@@ -42,7 +42,7 @@ export class WalkHost {
   leave(): void {
     if (this.sim) { this.sim.stop(); this.api?.stride(0); closeAudio(); }
     this.sim = null; this.spec = null; this.die = this.wake = this.freeze = this.acc = 0; this.ghosts.length = 0; this.lights.length = 0;
-    this.root.removeFromParent(); this.hzp?.release(); this.hzp = null; this.parts = null;
+    this.root.removeFromParent(); this.hud.removeFromParent(); this.hzp?.release(); this.hzp = null; this.parts = null;
     for (const n of ['tele', 'haz', 'add', 'front', 'foes', 'soul']) for (const c of this.L[n].removeChildren()) c.destroy({ children: true });
     this.sprites.length = 0; this.soul = null; this.NEU.gfx?.release?.('walk');
   }

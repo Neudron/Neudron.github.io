@@ -167,6 +167,7 @@
     var pixi = gfx.pixi, i, d, s;
     for (i = 0; i < darts.length; i++) {
       d = darts[i];
+      if (gfx.brim) { gfx.brim.dart(d.x, d.y, d.vx, d.vy, 0, ((now / 70) | 0) + i); continue; }
       if (!spritePixi(root, 'dart', d.x, d.y, 0.5, Math.atan2(d.vy, d.vx) + Math.PI / 2, now)) {
         var dg = new pixi.Graphics();
         dg.rect((d.x - d.r) | 0, (d.y - d.r) | 0, d.r * 2, d.r * 2).fill('#FF4A2A').stroke({ color: '#FFE0C0', width: 1 });
@@ -175,6 +176,10 @@
     }
     for (i = 0; i < seekers.length; i++) {
       s = seekers[i];
+      for (var e = 0; gfx.brim && e < 3; e++) {
+        var q = now / 260 + i + e * 2.09;
+        gfx.brim.ember(s.x + Math.cos(q) * 20, s.y + Math.sin(q) * 20, 2, e ? 1 : 2, 0.9);
+      }
       var rot = Math.atan2(s.y - (AY + AH / 2), s.x - (AX + AW / 2));
       if (!spritePixi(root, 'soulSeeker', s.x, s.y, 0.7, rot, now, ['soulSeekerGlow'])) {
         var sg = new pixi.Graphics();

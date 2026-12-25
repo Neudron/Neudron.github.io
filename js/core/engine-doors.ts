@@ -715,7 +715,6 @@
     'h3_trip>d1_street': { style: 'portal', tint: '#FF6BD6' },
     'g_hall>h1_storm': { style: 'stairs' },              /* "a staircase down" from the one backstage */
     'h1_storm>g_hall': { style: 'stairs', dir: 'up' },
-    'h2_machine>h1_storm': { style: 'rift' },
     'e_home>a1_clearing': { style: 'door', fp: true },   /* first person: your door, out into the woods (before the house opens; after, alt keeps the walk seamless) */
     'e_home>d3_square': { style: 'door', fp: true }   /* first person: the front door, out into the square */
   };

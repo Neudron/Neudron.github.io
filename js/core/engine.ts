@@ -1985,7 +1985,7 @@
   /* Floors that paint every pixel of the room opaque (the look modules'
      room paints). They are drawn right after the baked layer and the
      animated tiles and hide both, so neither is drawn under them. */
-  var OPAQUE_FLOOR = { woodsfloor: 1, castlefloor: 1, scalfloor: 1, cityfloor: 1, prizefloor: 1, homefloor: 1, wexfloor: 1 };
+  var OPAQUE_FLOOR = { woodsfloor: 1, castlefloor: 1, scalfloor: 1, cityfloor: 1, prizefloor: 1, homefloor: 1, wexfloor: 1, yardfloor: 1 };
   function floorHidesLayer(K) {
     if (!K) return false;
     for (var i = 0; i < ents.length; i++) {
@@ -2203,7 +2203,7 @@
       var pn = entAt(n);
       var a = reduced ? 1 : Math.min(1, promptT / 0.12);
       var pg = NEU.engineLook.acquirePixi(wd, 'Container'); pg.alpha = a;
-      L.drawPromptPixi(pg, sx(pn.x), sy(pn.y - (sitting ? 30 : 18)), S, clock);   /* seated: clear of the head */
+      L.drawPromptPixi(pg, sx(pn.x), sy(pn.y - (sitting ? 30 : 18) - (room.promptLift || 0)), S, clock);   /* seated: clear of the head */
     }
 
     /* jp still carries the shake matrix, so particles shake with the world; the flash does not.

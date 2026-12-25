@@ -10,8 +10,7 @@
      prizeprop   foot-anchored props sorted with the player. `v` picks
                  PROP[v]. Carries secret-flag + one-shot juice hook.
      prizenpc    the nine prize exhibits (NPCART.prize0..8), the three
-                 h2 vending machines (NPCART.vending + vendPunch /
-                 vendDrop), and the h3 soup pot.
+                 the storm's vending machines (NPCART.vending, baked by storm.ts), and the h3 soup pot.
      prizefx     one per room (roomSpan): baked room shade with lamp
                  cut-outs + subtle atmosphere (motes / spores).
      NEU.questIcon  16x16 pixel icons for quest/key inventory items. */
@@ -89,35 +88,6 @@
     var r = room.grid[y];
     return r && x >= 0 && x < r.length ? r.charAt(x) : '#';
   }
-
-  /* ── vending punch + drop state (NEU.vendPunch / NEU.vendDrop) ──── */
-  var VP = { slot: -1, n: 0, at: 0 };
-  var vendPunch: any = function (slot, count) {
-    VP.slot = slot;
-    VP.n = count;
-    VP.at = typeof performance !== 'undefined' ? performance.now() : Date.now();
-  };
-  vendPunch.state = function () { return { slot: VP.slot, n: VP.n, at: VP.at }; };
-  NEU.vendPunch = vendPunch;
-
-  var VD: any = { n: -1, at: 0, cb: null, timer: null };
-  var vendDrop: any = function (slot, done) {
-    if (VD.timer) { clearTimeout(VD.timer); VD.timer = null; }
-    VD.n = slot;
-    VD.at = typeof performance !== 'undefined' ? performance.now() : Date.now();
-    VD.cb = typeof done === 'function' ? done : null;
-    var dur = still() ? 260 : 1050;
-    VD.timer = setTimeout(function () { vendDrop.finish(); }, dur);
-  };
-  vendDrop.state = function () { return { n: VD.n, at: VD.at }; };
-  vendDrop.finish = function () {
-    if (VD.timer) { clearTimeout(VD.timer); VD.timer = null; }
-    var cb = VD.cb;
-    VD.n = -1;
-    VD.cb = null;
-    if (cb) cb();
-  };
-  NEU.vendDrop = vendDrop;
 
   /* ══ FLOOR PAINTERS & OVERLAYS (PAINT / ANIM) ════════════════════ */
   var PAINT: any = {};
@@ -1188,13 +1158,6 @@
     var suffix = v === 'vending' ? (':' + (e.v || 'base') + (punches() >= 6 ? ':off' : ':on')) : '';
     return sprite('pz:n:' + v + suffix, art.w, art.h, art.ax, art.ay, function (R) { art.paint(R, e); });
   }
-  function vendSlot(e) {
-    if (e.v === 'vend_a') return 0;
-    if (e.v === 'vend_b') return 1;
-    if (e.v === 'vend_c') return 2;
-    return -1;
-  }
-
   /* ══ REGISTER ENGINE KINDS ═══════════════════════════════════════ */
   KK.kind('prizefloor', {
     interactive: function () { return false; },
@@ -1281,27 +1244,8 @@
         g.fillRect(d.sx - 6 * d.S, d.sy - 12 * d.S, 12 * d.S, 12 * d.S);
         return;
       }
-      var kick = 0, slot = isVend ? vendSlot(e) : -1;
-      if (isVend && slot >= 0 && VP.slot === slot && !still()) {
-        var age = (typeof performance !== 'undefined' ? performance.now() : Date.now()) - VP.at;
-        if (age >= 0 && age < 140) kick = (age < 70) ? -2 : 1;
-      }
-      blit(g, npcSprite(e), d, (e.dx || 0) + kick, e.dy || 0);
-      if (isVend && slot >= 0) {
-        /* 1 px bag slide per punch inside glass + drop animation */
-        var slide = VP.slot === slot ? Math.min(5, VP.n) : 0;
-        if (slide > 0 && punches() < 6) {
-          q(g, d, -9 + kick, -34 + slide, 4, 4, '#D8A24A');
-          q(g, d, -8 + kick, -33 + slide, 2, 1, '#FFF0B0');
-        }
-        if (VD.n === slot) {
-          var dage = (typeof performance !== 'undefined' ? performance.now() : Date.now()) - VD.at;
-          var dropY = Math.min(18, (dage / 25) | 0);
-          q(g, d, -6, -26 + dropY, 5, 5, '#E4B452');
-          q(g, d, -5, -25 + dropY, 3, 2, '#FFF2C0');
-        }
-      }
-      if (art.anim) art.anim(g, d.sx + kick * d.S, d.sy, d.S, d.now, e);
+      blit(g, npcSprite(e), d, e.dx || 0, e.dy || 0);
+      if (art.anim) art.anim(g, d.sx, d.sy, d.S, d.now, e);
     },
     drawPixi: function (root, e, d) {
       KK.all.prizenpc.draw(Lk().pixiContext(root, { prefix: 'engine/room/' }), e, d);

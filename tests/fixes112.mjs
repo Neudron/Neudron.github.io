@@ -20,7 +20,7 @@ const MODULES = [
   'data/sheets.js', 'core/engine-look.js', 'core/engine-kinds.js', 'core/engine.js',
   'game/sword.js', 'game/sans.js', 'game/bullet.js', 'game/dark.js',
   'act4/act4.js', 'act4/rooms-a.js', 'act4/rooms-d.js', 'core/rand.js', 'act4/scal-attacks.js',
-  'act4/boss-scal.js', 'act4/scal-worm.js', 'act4/scal-seekers.js', 'act4/rooms-g.js',
+  'act4/boss-scal.js', 'act4/scal-worm.js', 'act4/scal-seekers.js', 'act4/rooms-g.js', 'act4/storm.js',
   'act4/quiz.js', 'core/anim.js', 'act4/merchant-score.js', 'act4/rhythm-art.js', 'act4/rhythm.js', 'act4/craft.js', 'act4/boss-polt.js',
   'act4/crack.js', 'game/deck.js', 'core/music.js', 'core/perf.js',
   'core/settings.js', 'core/dev.js'
@@ -101,9 +101,8 @@ ok('active laser does not damage during dash i-frames', laserCase(0.4) === 3);
 const boss = readSrc(path.join(ROOT, 'js/act4/boss-scal.js'), 'utf8');
 const attacks = readSrc(path.join(ROOT, 'js/act4/scal-attacks.js'), 'utf8');
 ok('attack adapter exposes current dash i-frames', /dashI: function \(\) \{ return F\.dashI; \}/.test(boss));
-/* final-finish batch 1 (2026-11-08): the bar is a readable telegraph, so the warning is the 14 px hurt band under a 3 px core,
-   not the old 2 px line; fixes185 checks the strokes on a recording canvas */
-ok('laser warning uses the brighter, thicker style', /color: '#FF3C28', alpha: 0\.2 \+ 0\.16 \* k, width: 14/.test(attacks) && /Math\.sin\(G\.fr \* 0\.3\), width: 3/.test(attacks));
+/* hollow telegraph: its edges stand at the 7 px the laser hurts either side */
+ok('the laser warning outlines the hurt band', /telePixi\(lwg, sg\.x0, sg\.y0, sg\.x1, sg\.y1, 7,/.test(attacks));
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

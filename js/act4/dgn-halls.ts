@@ -292,7 +292,19 @@
     if (!S) return;
     clock += dt;
     if (z === 'd5' || z === 'd7') calm(z === 'd5' ? Z5 : Z7);
-    if (z !== room) { room = z; if (z === 'd5' || z === 'd7') { S.card = 2.6; S.name = z === 'd5' ? 'the drowned library' : 'the firing line'; } }
+    if (z !== room) {
+      var left = room === 'd5' || room === 'd7';
+      room = z;
+      if (z === 'd5' || z === 'd7') {
+        S.card = 2.6; S.name = z === 'd5' ? 'the drowned library' : 'the firing line';
+        if (NEU.tboxOpen && NEU.tboxOpen() && NEU.talk && NEU.talk.close) NEU.talk.close();
+      }
+      else if (left) {
+        var curZ = def.zoneAt(h.x, h.y - 11);
+        L.spawn = (curZ && curZ.spawn) || def.spawn;
+        S.shots.length = 0; S.bombs.length = 0; S.word = null; S.card = 0;
+      }
+    }
     S.card = Math.max(0, S.card - dt); S.lit = got('dgn_rm_lib') ? Math.min(1, S.lit + dt * 0.7) : 0;
     if (S.word && (S.word.t -= dt) <= 0) S.word = null;
     if (z === 'd5') {
@@ -309,7 +321,7 @@
       if (!S.pal && lx > 24.6 && h.onGround && !got('dgn_d7_stand')) palStart();
       for (i = 0; i < S.guns.length; i++) gunTick(S.guns[i], dt);
       shotTick(dt); palTick(dt);
-      if (!S.cache && h.x < wx7(10) && h.y < wy7(12.5) && h.y > wy7(10)) {
+      if (!S.cache && h.x > wx7(7.5) && h.x < wx7(10) && h.y < wy7(12.5) && h.y > wy7(10)) {
         S.cache = true; save('dgn_cache_37,111', 1); if (NEU.save && NEU.save.addCoins && !P.replaying()) NEU.save.addCoins(5);
         J('large', h.x, h.y - 16, '#FFD36A', 24); sfx('heart'); S.word = { x: h.x + 24, y: h.y - 34, s: '* five coins. he dug them up for you.', t: 2.4 };
       }

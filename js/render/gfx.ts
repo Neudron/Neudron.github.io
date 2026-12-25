@@ -3,6 +3,7 @@ import { Application, CanvasSource, Color, ColorMatrixFilter, Container, Graphic
 import { makeGrade } from './grade';
 import { attachLight } from './light';
 import { attachPolt } from './polt';
+import { attachBrim } from './brim';
 import { Host } from '../exo/host.ts';
 import { registerDev } from '../exo/dev.ts';
 import { WalkHost } from '../exo/walk-host.ts';
@@ -140,7 +141,7 @@ import { WalkHost } from '../exo/walk-host.ts';
     let drHost: Host | null = null;
     const draedon = { host: () => drHost || (drHost = new Host(app, NEU)) };
     app.stage.filters = [grade];
-    const api = { pixi, renderer: app.renderer, root, top, texture, text, present, repaint, snapshot, release, polt, light, grade, exo, draedon, walk: new WalkHost(NEU), mood: MOOD, mounted: null as string | null, zoom: 1 /* the fight camera's, while its world is drawn */,
+    const api = { pixi, renderer: app.renderer, root, top, texture, text, present, repaint, snapshot, release, polt, brim: attachBrim(), light, grade, exo, draedon, walk: new WalkHost(NEU), mood: MOOD, mounted: null as string | null, zoom: 1 /* the fight camera's, while its world is drawn */,
       /* boxes of small text the pixel grid must not touch, by name: [x, y, w, h] in the scene's px. It keeps one pixel of each block, which eats 16px letters. */
       sharp: {} as Record<string, number[]> };
 
