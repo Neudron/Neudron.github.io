@@ -71,7 +71,12 @@
       disc(R, 9, '#05060B'); disc(R, 8, '#191A2A'); R(-6, -6, 9, 1, '#5F7188'); for (var i = 0; i < 6; i++) { var b = i / 6 * 6.283 + f * 0.5; R(Math.cos(b) * 6 - 1, Math.sin(b) * 6 - 1, 2, 2, i % 2 ? tone : '#414D5E'); } disc(R, 2, '#EDE7DE');
     } }
   };
-  NEU.gauntlet = { room: room, hang: hang, specs: specs, art: art, flag: flag, line: line, disc: disc,
+  /** a baked room, brighter by `a`: added to itself, so floors rise and the black stays black */
+  function lift(c, a) {
+    var g = c.getContext('2d'); g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = a; g.drawImage(c, 0, 0); g.restore();
+    return c;
+  }
+  NEU.gauntlet = { room: room, lift: lift, hang: hang, specs: specs, art: art, flag: flag, line: line, disc: disc,
     /** forget (or finish) every chamber of a room: the console's `rooms` */
     set: function (id, on) { (specs[id] ? specs[id].chambers : []).forEach(function (c) { NEU.save.flag(flag(id, c.id), on ? 1 : 0); }); } };
 })();

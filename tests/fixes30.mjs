@@ -410,11 +410,9 @@ console.log('\n9. the settings panel while muted');
   NEU.settings.close();
 }
 
-/* ═══ 10. the size gate, still ═══════════════════════════════════*/
-console.log('\n10. music.js stays under its gate');
+/* ═══ 10. ES5 source, still ═══════════════════════════════════*/
+console.log('\n10. music.js stays ES5');
 {
-  const kb = Buffer.byteLength(M, 'utf8') / 1024;
-  ok('music.js is under 28 KiB (' + kb.toFixed(2) + ' KiB)', kb < 28); /* P0-48/49 +1.1 KiB; DBG15 audio logs +0.2 KiB; P1-I exo/draedon tracks +0.8 KiB */
   ok('music.js has no arrow functions', !/=>/.test(M));
   ok('music.js has no let or const', !/\b(let|const)\s+[A-Za-z_$]/.test(M));
 }

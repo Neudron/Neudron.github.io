@@ -1985,7 +1985,7 @@
   /* Floors that paint every pixel of the room opaque (the look modules'
      room paints). They are drawn right after the baked layer and the
      animated tiles and hide both, so neither is drawn under them. */
-  var OPAQUE_FLOOR = { woodsfloor: 1, castlefloor: 1, scalfloor: 1, cityfloor: 1, prizefloor: 1, homefloor: 1, wexfloor: 1, yardfloor: 1 };
+  var OPAQUE_FLOOR = { woodsfloor: 1, castlefloor: 1, scalfloor: 1, cityfloor: 1, prizefloor: 1, homefloor: 1, wexfloor: 1, yardfloor: 1, stfloor: 1 };
   function floorHidesLayer(K) {
     if (!K) return false;
     for (var i = 0; i < ents.length; i++) {

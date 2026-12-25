@@ -82,7 +82,7 @@ console.log('\n1. eighteen rooms, no dangling exits');
      load: a target counts if ANY shipped rooms file registers it. */
   /* megaplan W6/W7: e_study and s0_sand are registered world areas */
   const all = Object.keys(loadRooms(ROOT, ['rooms-a.js', 'rooms-d.js', 'rooms-g.js', 'storm.js', 'rooms-e.js', 'rooms-s.js', 'dunes.js',
-    'brambles.js', 'roofs.js', 'gen-wex-savanna.js', 'gen-wex-lab.js']).rooms);
+    'brambles.js', 'roofs.js', 'gen-wex-savanna.js', 'gen-wex-lab.js', 'gauntlet.js', 'wing-castle.js']).rooms);
   const bad = [...new Set(targets.filter(t => !NEU.engine.rooms.includes(t) && !all.includes(t)))];
   ok('>>> every exit in both zones lands somewhere <<<', bad.length === 0);
   if (bad.length) console.log('       dangling: ' + bad.join(', '));

@@ -34,17 +34,22 @@ export async function walk(NEU, room, ch, { seed = 1, hard = 0.33, max = 60 * 60
   if (ch.out && far[best[0] + ',' + best[1]] === undefined) return { room, id: ch.id, reach: false, hits: 0, secs: 0, why: 'no floor from the entry to out' };
   let x = (best[0] + 0.5) * T, y = (best[1] + 0.5) * T, peak = 0;
   const open = (u, v) => [[-9, 0], [9, 0], [-9, 14], [9, 14]].every(([i, j]) => { const X = Math.floor((u + i) / T), Y = Math.floor((v + j) / T); return !blocked(X, Y) && X >= a && X <= c && Y >= b && Y <= d; });
-  /* the carrot never goes round a corner: the whole body must have a straight way to it */
-  const clear = (u, v) => { const X = (u + 0.5) * T, Y = (v + 0.5) * T - CHEST; for (let i = 1; i <= 8; i++) if (!open(x + (X - x) * i / 8, y + (Y - y) * i / 8)) return false; return true; };
+  /* the carrot never goes round a corner: the bot steers straight at it */
+  const clear = (u, v) => [1, 2, 3, 4, 5, 6, 7, 8].every((k) => open(x + (u - x) * k / 8, y + (v - CHEST - y) * k / 8));
   while (!s.won && s.t < max) {
     if (ch.out) {   /* a carrot five tiles ahead on the shortest way */
       let tx = Math.floor(x / T), ty = Math.floor((y + CHEST) / T); if (far[tx + ',' + ty] === undefined) ty = Math.floor(y / T);
-      for (let i = 0; i < 5; i++) { let n = null; for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const f = far[(tx + ox) + ',' + (ty + oy)]; if (f !== undefined && f < (n ? n[2] : far[tx + ',' + ty] ?? 1e9)) n = [tx + ox, ty + oy, f]; } if (!n || i && !clear(n[0], n[1])) break; tx = n[0]; ty = n[1]; }
-      s.fb.cx = (tx + 0.5) * T; s.fb.cy = (ty + 0.5) * T - s.rect.AH * 0.12;
+      for (let i = 0; i < 5; i++) { let n = null; for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const f = far[(tx + ox) + ',' + (ty + oy)]; if (f !== undefined && f < (n ? n[2] : far[tx + ',' + ty] ?? 1e9)) n = [tx + ox, ty + oy, f]; } if (!n || i && !clear((n[0] + 0.5) * T, (n[1] + 0.5) * T)) break; tx = n[0]; ty = n[1]; }
+      /* the bot weighs where it would be in 0.7 s, so a near carrot is pushed out along the same line */
+      const gx = (tx + 0.5) * T - x, gy = (ty + 0.5) * T - y, k = ch.out && inside(Math.floor(x / T), Math.floor(y / T)) ? Math.max(1, 150 / (Math.hypot(gx, gy) || 1)) : 1;
+      s.fb.cx = x + gx * k; s.fb.cy = y + gy * k - s.rect.AH * 0.12;
     }
     const o = bot(s), ix = (o.right ? 1 : 0) - (o.left ? 1 : 0), iy = (o.down ? 1 : 0) - (o.up ? 1 : 0), l = Math.hypot(ix, iy) || 1;
     if (o.dash) s.dash(ix, iy);
     const vx = s.F.dashT > 0 ? s.F.dvx : ix / l * (o.focus ? FOCUS : RUN), vy = s.F.dashT > 0 ? s.F.dvy : iy / l * (o.focus ? FOCUS : RUN);
+    /* a player slips round a corner he clips; the bot gets the same */
+    if (vx && !vy && !open(x + vx, y)) { const u = [-1, 1].find((w) => [4, 8, 12].some((n) => open(x + vx, y + w * n))); if (u && open(x, y + u * 3)) y += u * 3; }
+    if (vy && !vx && !open(x, y + vy)) { const u = [-1, 1].find((w) => [4, 8, 12].some((n) => open(x + w * n, y + vy))); if (u && open(x + u * 3, y)) x += u * 3; }
     if (open(x + vx, y)) x += vx; if (open(x, y + vy)) y += vy;
     s.tick(x, y); s.ev.length = 0; peak = Math.max(peak, s.hz.length);
   }

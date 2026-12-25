@@ -21,7 +21,7 @@ const ok = (n, c) => { c ? (pass++, console.log('  ok   ' + n))
 
 const FILES = ['core/quest.js','core/save.js','core/danmaku.js','data/sheets.js','core/engine-look.js', 'core/engine-kinds.js', 'core/engine.js','game/bullet.js','game/dark.js',
   'game/sans.js','act4/act4.js','act4/rooms-a.js','act4/rooms-d.js','act4/rooms-e.js','act4/rooms-s.js', 'act4/fair.js', 'act4/dunes.js','act4/rooms-g.js', 'act4/storm.js',
-  'act4/brambles.js','act4/roofs.js','act4/gen-wex-savanna.js','act4/gen-wex-lab.js','act4/gauntlet.js','act4/wing-castle.js',
+  'act4/brambles.js','act4/roofs.js','act4/gen-wex-savanna.js','act4/gen-wex-lab.js','act4/gauntlet.js','act4/wing-steel.js','act4/wing-hands.js','act4/wing-eyes.js','act4/wing-core.js','act4/wing-castle.js',
   'core/rand.js', 'act4/scal-attacks.js','act4/boss-scal.js','act4/quiz.js','core/anim.js', 'act4/merchant-score.js', 'act4/rhythm-art.js', 'act4/rhythm.js','act4/craft.js',
   'act4/boss-polt.js','act4/crack.js','game/deck.js','core/dev.js'];
 
@@ -85,8 +85,8 @@ console.log('\n1. the complete map');
      rooms, 418 edges, and aliases for the old ids. */
   const graph = buildGraph(ROOT);
   const physical = graph.rooms;
-  ok('44 physical rooms and 138 edges include the merged woods, city, village, castle, home and wex',
-     graph.roomIds.length === 44 && graph.edges.length === 138 &&
+  ok('48 physical rooms and 148 edges include the merged woods, city, village, castle, home and wex',
+     graph.roomIds.length === 48 && graph.edges.length === 148 &&
      !!physical.e_home &&
      !!physical.a_woods && !!physical.d_city && !!physical.s_village && !!physical.wex_woods_01);
   const villageAreas = ['s1_gate', 's2_well', 's3_market', 's4_shade', 's5_baobab',

@@ -87,7 +87,7 @@ export class WalkSim {
   quiet(): void {
     this.threads.length = 0; this.taken.clear();
     for (const h of this.hz) { if (h.t < h.warn) h.dead = true; else { h.on = Math.min(h.on, h.t - h.warn); h.off = 14; } }
-    for (const f of this.foes) { f.st = 'idle'; f.stT = 0; f.glow = 0; f.vx = f.vy = 0; }
+    for (const f of this.foes) { f.st = 'idle'; f.stT = 0; f.glow = 0; f.vx = f.vy = 0; if (f.o.temp) f.hide = true; }   /* temp: a prop made of hazards goes with them */
   }
   stop(): void { this.threads.length = 0; this.taken.clear(); this.hz.length = 0; this.foes.length = 0; this.byId.clear(); this.reach.clear(); this.born.clear(); this.ch = null; }
 

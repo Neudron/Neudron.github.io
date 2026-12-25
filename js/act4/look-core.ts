@@ -379,6 +379,7 @@
 
       /* 10. Draedon's Empty Chair high on the north cathedral wall (65, 5) */
       drawEmptyChair(R, H.CHAIR.x * T + 8, H.CHAIR.y * T + 28);
+      NEU.gauntlet.lift(g.canvas, 0.7);
     });
   }
 

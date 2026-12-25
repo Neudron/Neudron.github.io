@@ -1191,7 +1191,7 @@ export function hazardPainter(): HazardPainter {
       for (let i = 0; i < s.hz.length; i++) {
         const h = s.hz[i];
         if (h.dead) continue;
-        if (h.k === 'body' && h.skin === 'worm') {
+        if (h.skin === 'worm' && (h.k === 'body' || h.k === 'orb')) {   /* drawn by a rig, or by the machine's own sprite */
           if (plainMode) plainHz(plainGfx, h);
           continue;
         }

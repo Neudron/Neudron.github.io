@@ -19,6 +19,7 @@
   }
   function lab() { return NEU.lab; }
   function lit(k) { return !!(NEU.lab && NEU.lab.lit(k)); }
+  function core(k) { return !!(NEU.lab && NEU.lab.core(k)); }
   function mk(w, h) { var c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
   function ctx(c) { var g = c.getContext('2d'); if (g) g.imageSmoothingEnabled = false; return g; }
   function rect(g) { return function (x, y, w, h, c) { g.fillStyle = c; g.fillRect(x | 0, y | 0, w | 0, h | 0); }; }
@@ -459,7 +460,7 @@
     /* chamber lamps and the three on the dais door; pressed, the door blinks each red one and sends it home */
     var ping = lab() && lab().state ? lab().state.ping : -1;
     CHAMBERS.forEach(function (n, j) {
-      var on = lit(n), cx = DOORS[j], x = 755 + j * 10, since = ping - j * 0.35, far = 23 + 760 - cx, d = since * 330;
+      var on = core(n), cx = DOORS[j], x = 755 + j * 10, since = ping - j * 0.35, far = 23 + 760 - cx, d = since * 330;
       var beat = !on && ping >= 0 && since >= 0 && since < 0.3, home = !on && ping >= 0 && d >= far && d < far + 420;
       v.R(cx + 5, 184, 8, 5, on ? '#E6C15A' : home && (ping * 10 | 0) & 1 ? '#FFFFFF' : PING[j]); v.R(cx + 6, 184, 3, 1, on ? '#FFF1B0' : '#EDE7DE');
       v.R(x, 111, 7, 8, '#05060B'); v.R(x + 1, 112, 5, 6, on ? '#E6C15A' : beat ? '#FF6A4A' : '#3E1018');
@@ -511,7 +512,7 @@
   KK.kind('labgate', {
     interactive: function () { return false; },
     draw: function (g, e, d) {
-      var v = view(g, e, d), open = !!(lab() && lab().allLit()), t = d.now || 0, i, y;
+      var v = view(g, e, d), open = !!(lab() && lab().gateOpen()), t = d.now || 0, i, y;
       v.R(766, 142, 20, 6, '#05060B'); v.R(767, 142, 18, 4, '#414D5E'); v.R(767, 142, 18, 1, '#C3D0DB');
       v.R(766, 174, 20, 7, '#05060B'); v.R(767, 175, 18, 4, '#2A323E'); v.R(767, 175, 18, 1, '#8C9FB4');
       if (open) return;
@@ -522,10 +523,10 @@
       }
       v.R(774, 146, 4, 29, '#1B2028'); v.R(774, 146, 1, 29, '#8C9FB4');
     },
-    light: function () { return lab() && lab().allLit() ? { r: 30, col: '#E6C15A', glow: 0.1, a: 0.6 } : { r: 30, col: '#FF6A4A', glow: 0.1, a: 0.55 }; }
+    light: function () { return lab() && lab().gateOpen() ? { r: 30, col: '#E6C15A', glow: 0.1, a: 0.6 } : { r: 30, col: '#FF6A4A', glow: 0.1, a: 0.55 }; }
   });
   KK.kind('labdoor', {
-    interactive: function () { return !!(lab() && !lab().allLit()); },
+    interactive: function () { return !!(lab() && !lab().gateOpen()); },
     fire: function (e) { if (e.run) e.run(); },
     hidden: true, draw: function () {}
   });
@@ -540,7 +541,7 @@
   });
   KK.kind('labdoorlamp', {
     interactive: function () { return false; }, hidden: true, draw: function () {},
-    light: function (e) { return { r: 28, col: lit(e.k) ? '#E6C15A' : e.col, glow: 0.16, a: 0.85 }; }
+    light: function (e) { return { r: 28, col: core(e.k) ? '#E6C15A' : e.col, glow: 0.16, a: 0.85 }; }
   });
   KK.kind('labblock', { interactive: function () { return false; }, hidden: true, draw: function () {} });
   KK.kind('lablamp', {
@@ -559,8 +560,7 @@
   });
 
   KK.kind('labhatch', {
-    /* the way round is offered only to someone the door has turned away */
-    interactive: function () { return !!(NEU.save && NEU.save.flagged('x_gate')); },
+    interactive: function () { return !!(lab() && lab().mercy()); },
     fire: function (e, sys) { if (e.act) e.act(sys.api); },
     width: function () { return 0; },
     draw: function (g, e, d) {

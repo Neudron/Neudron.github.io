@@ -64,8 +64,14 @@
   var S = fresh();
 
   function api() { return E.api; }
-  function lit(k) { return !!(NEU.save && NEU.save.flagged('x_lamp_' + k)); }
-  function allLit() { return KINDS.every(lit); }
+  /* a passed test opens the wing behind it; the wing's warden keeps the core the dais gate counts */
+  var CORE = { vent: 'steel', hand: 'hands', eye: 'eyes' }, CORE_DONE = 'x_core_done|exo_won', MERCY = 12;
+  function has(f) { return !!(NEU.save && NEU.save.flagged(f)); }
+  function lit(k) { return has('x_lamp_' + k); }
+  function core(k) { return CORE_DONE.split('|').some(has) || has('x_core_' + CORE[k]); }
+  function gateOpen() { return KINDS.every(core); }
+  /* the way round: for someone the gate has turned away and the wings have beaten */
+  function mercy() { return has('x_gate') && (Number(NEU.save.flag('gauntlet_deaths')) || 0) >= MERCY; }
   function sfx(n) { if (NEU.sfx && NEU.sfx[n]) NEU.sfx[n](); }
   function juice(tier, o?) { if (NEU.juice && NEU.juice.hit) NEU.juice.hit(tier, o); }
   function ent(t) { var es = api().ents(), i; for (i = 0; i < es.length; i++) if (es[i].t === t) return es[i]; return null; }
@@ -90,13 +96,12 @@
     api().flag('x_lamp_' + k, 1);
     sfx('stinger');
     juice('large', { colour: '#E6C15A' });
-    api().say(SAID[k], 'draedon');
-    if (allLit()) kill('labdoor');
+    api().say(SAID[k].concat('* the door behind it is open. bring me what is at the end.'), 'draedon');
   }
 
   /* Z on the shut dais door: it shows what it is waiting for */
   function press() {
-    if (allLit() || S.ping >= 0) return;
+    if (gateOpen() || S.ping >= 0) return;
     S.ping = 0; sfx('locked');
     api().flag('x_gate', 1);
   }
@@ -258,7 +263,8 @@
     S = fresh();
     var p = c.player;
     S.px = p.x; S.py = p.y;
-    if (allLit()) kill('labdoor');
+    /* an exit reaches one tile out, through a shut gate too */
+    if (gateOpen()) kill('labdoor'); else c.ents().forEach(function (e) { if (e.to === 'x_core_hall') e.dead = true; });
     if (NEU.save && NEU.save.flagged('x_hatch')) kill('labhatch');
     var b = ent('labball'); if (b) { b.x = -9; b.y = -9; }
     if (bulkDue(p)) {
@@ -278,7 +284,7 @@
   }
 
   NEU.lab = {
-    step: step, strike: strike, bat: bat, lit: lit, allLit: allLit, aim: aim, press: press,
+    step: step, strike: strike, bat: bat, lit: lit, core: core, gateOpen: gateOpen, mercy: mercy, aim: aim, press: press,
     get state() { return S; },
     VENTS: VENTS, LANES: LANES, ZONE: ZONE, EYE_SEQ: EYE_SEQ, MUZZLE: MUZZLE
   };
@@ -288,6 +294,9 @@
     var e = { t: 'labterm', x: x, y: y, lines: lines }, k;
     for (k in extra || {}) e[k] = extra[k];
     return e;
+  }
+  function wing(x, y, to, k, what) {
+    return { t: 'exit', x: x, y: y, to: to, spawn: 'west', style: 'arch', locked: 'x_lamp_' + k, lines: ['* a wing of the lab is behind this door.', '* it opens for whoever passes ' + what + '.'] };
   }
   function lamp(x, y, r, col, a) { return { t: 'lablamp', x: x, y: y, r: r, col: col, a: a }; }
   function hidden(t, x, y, extra?) {
@@ -307,6 +316,10 @@
     { t: 'labfloor', x: 0, y: 0, roomSpan: true },
     { t: 'exit', x: 0, y: 10, to: 'x_yard', spawn: 'door', style: 'arch' },
     { t: 'exit', x: 5, y: 7, to: 'x1_spiral', spawn: 'south', style: 'stairs' },
+    wing(10, 16, 'x_steel', 'vent', 'the vents'), wing(24, 15, 'x_hands', 'hand', 'the arm'), wing(46, 16, 'x_eyes', 'eye', 'the lenses'),
+    /* behind the gate, until the heart has been through its exam: then the gate is the dais door */
+    { t: 'exit', x: 48, y: 9, to: 'x_core_hall', spawn: 'south', style: 'path', bare: true, unless: CORE_DONE },
+    { t: 'exit', x: 48, y: 10, to: 'x_core_hall', spawn: 'south', style: 'path', bare: true, unless: CORE_DONE },
     { t: 'labgate', x: 48, y: 8 },
     hidden('labdoor', 48, 9, { solid: true, run: press }),
     hidden('labdoor', 48, 10, { solid: true, run: press }),
@@ -390,9 +403,10 @@
   function cut(x0, x1) { return rows.map(function (r) { return r.slice(x0, x1); }).join('\n'); }
   E.merge('x_hangar', [
     { id: 'x0_foyer', x: 0, y: 0, tiles: cut(0, SPLIT), spawn: 'west', onEnter: arrive,
-      spawnMap: { west: 'west', north: 'north', gallery: 'gallery' },
+      spawnMap: { west: 'west', north: 'north', gallery: 'gallery', steel: 'steel', hands: 'hands', eyes: 'eyes', core: 'core' },
       spawns: { west: { x: 1, y: 10, face: 'right' }, north: { x: 5, y: 8, face: 'down' },
-        gallery: { x: 11, y: 9, face: 'right' } },   /* where the shaft comes out */
+        gallery: { x: 11, y: 9, face: 'right' },
+        steel: { x: 12, y: 16, face: 'right' }, hands: { x: 26, y: 15, face: 'right' }, eyes: { x: 44, y: 16, face: 'left' }, core: { x: 46, y: 10, face: 'left' } },   /* where the shaft comes out */
       entities: west },
     { id: 'x2_arena', x: SPLIT, y: 0, tiles: cut(SPLIT, W), spawn: 'stair', onEnter: arrive,
       spawnMap: { stair: 'stair', south: 'south', east: 'east' },

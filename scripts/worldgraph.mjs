@@ -14,7 +14,7 @@ if (!fs.existsSync(path.join(ROOT, 'tests', 'reach.mjs'))) {
 const { loadRooms } = await import('../tests/reach.mjs');
 const ROOM_FILES = ['rooms-a.js', 'rooms-d.js', 'rooms-e.js', 'rooms-g.js', 'storm.js', 'rooms-p.js', 'shaft.js', 'rooms-s.js', 'dunes.js', 'rooms-x.js', 'rooms-yard.js', 'shaft.js',
   'brambles.js', 'roofs.js', 'gen-wex-savanna.js', 'gen-wex-lab.js',
-  'gauntlet.js', 'wing-castle.js'];
+  'gauntlet.js', 'wing-steel.js', 'wing-hands.js', 'wing-eyes.js', 'wing-core.js', 'wing-castle.js'];
 const PLAT_FILES = ['mountain.js', 'dungeon.js'];
 const MODE_EDGES = [
   { from: 'h1_storm', to: 'm0', spawn: null, via: 'mode', mode: 'elevator' },   /* cart, then the lift's ? button */
@@ -203,6 +203,7 @@ function setterEvidence(sources) {
 function hasSetter(lock, setters, rooms) {
   if (setters.literal.has(lock)) return true;
   if (lock.startsWith('rank:') && setters.prefixes.has('rank:') && setters.ranks.has(lock.slice(5))) return true;
+  if (/^x_lamp_(vent|hand|eye)$/.test(lock) && setters.prefixes.has('x_lamp_')) return true;
   if (lock.startsWith('solved:')) {
     const id = lock.slice(7), room = rooms[id];
     if (setters.solved.has(id)) return true;
