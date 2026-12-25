@@ -35,7 +35,7 @@ export function rayPainter(T: RayTools): { warn(h: Hz, s: WalkSim, st: Stage, ti
   }
   /** the ground a turning beam is about to cover, pillars' shadows and all */
   function sweep(h: Hz, s: WalkSim, u: number, time: number, col: number, hot: number): void {
-    const turn = Math.max(-FAN, Math.min(FAN, h.va * h.on)), dir = Math.sign(turn);
+    const cap = h.on <= 240 ? Math.PI : FAN, turn = Math.max(-cap, Math.min(cap, h.va * h.on)), dir = Math.sign(turn);
     let p = fans.get(h.id);
     if (!p) {
       if (fans.size > 40) fans.clear();

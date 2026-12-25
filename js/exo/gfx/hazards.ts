@@ -1201,6 +1201,7 @@ export function hazardPainter(): HazardPainter {
       for (let i = 0; i < s.hz.length; i++) {
         const h = s.hz[i];
         if (h.dead) continue;
+        if (rooms && h.k === 'arc' && h.t < h.warn) { ray.warn({ ...h, a: Math.atan2(h.y2 - h.y, h.x2 - h.x), len: Math.hypot(h.x2 - h.x, h.y2 - h.y), va: 0 }, rooms, st, time); if (plainMode) plainHz(plainGfx, h); continue; }   /* lightning is announced like light */
         if (rooms && h.k === 'beam') { if (h.t < h.warn) ray.warn(h, rooms, st, time); else ray.live(h, rooms, st, time); if (plainMode) plainHz(plainGfx, h); continue; }
         if (h.skin === 'worm' && (h.k === 'body' || h.k === 'orb')) {   /* drawn by a rig, or by the machine's own sprite */
           if (plainMode) plainHz(plainGfx, h);

@@ -84,6 +84,32 @@
     R(-5 + ex * 1.5, -2 + ey * 1.5, 2, 2, eye); R(3 + ex * 1.5, -2 + ey * 1.5, 2, 2, eye); R(-1 + ex, 2 + ey, 2, 2, VOID);
     if (st === 'stun') for (i = 0; i < 3; i++) R(Math.cos(i * 2.1 + f) * 9, -15 + Math.sin(i * 2.1 + f) * 3, 2, 2, GOLD);
   } };
+  /* the castle's own rooms: what stands there is already painted, a coat only shows what wakes in it */
+  art.hearth = { size: 120, turn: false, n: 4, beat: 5, draw: function (R, a, st, f, tone) {
+    if (st === 'idle') return;
+    var big = st === 'fire', i, x, y, h;
+    for (x = -30; x < 30; x += 2) {
+      h = (big ? 34 : 18) * (1 - Math.pow(Math.abs(x) / 32, 2)) * (0.62 + 0.38 * hash(x, f, 7));
+      for (y = 0; y < h; y += 2) { i = y / h; R(x, 12 - y, 2, 2, i < 0.35 ? '#FFF1D0' : i < 0.62 ? '#FFC27A' : i < 0.85 ? '#F28A2E' : '#A84E18'); }
+    }
+    for (i = 0; i < (big ? 14 : 6); i++) R(hash(i, f, 1) * 60 - 30, 8 - hash(i, f, 2) * 44, 2, 2, i % 3 ? '#F28A2E' : '#FFC27A');
+    if (big) for (i = 0; i < 9; i++) R(-24 + i * 6, 14 + hash(i, f, 3) * 8, 3, 3 + hash(i, f, 4) * 6, i % 2 ? '#F28A2E' : '#FFC27A');
+  } };
+  art.well = { size: 96, turn: false, n: 4, beat: 6, draw: function (R, a, st, f, tone) {
+    if (st === 'idle') return;
+    var big = st === 'fire', r = big ? 34 : 24, i, k, b;
+    for (i = 0; i < 6; i++) { b = i / 6 * Math.PI * 2 + (big ? f * 0.13 : 0); for (k = 10; k < r; k += 2) R(Math.cos(b) * k, Math.sin(b) * k, 2, 2, k > r - 8 ? '#D8FFFF' : '#3BD0E2'); for (k = -1; k < 2; k += 2) line(function (x, y, w, h, c) { R(x + Math.cos(b) * r * 0.66, y + Math.sin(b) * r * 0.66, w, h, c); }, b + k * 0.9, 1, 7, 2, '#8FE8F2'); }
+    disc(R, big ? 9 : 6, '#1C7A94'); disc(R, big ? 7 : 4, '#8FE8F2'); disc(R, big ? 4 : 2, '#F4FFFF');
+  } };
+  art.grave = { size: 40, n: 2, beat: 10, draw: function (R, a, st, f, tone) {
+    if (st === 'idle') return;
+    var hot = st === 'fire', open = hot ? 5 : 3 + f, s, y, w, ex = Math.round(Math.cos(a) * 2), ey = Math.round(Math.sin(a) * 1.5);
+    for (s = -1; s <= 1; s += 2) {
+      for (y = -open; y <= open; y++) { w = Math.round(Math.sqrt(Math.max(0, 1 - y * y / ((open + 0.5) * (open + 0.5)))) * 6); R(s * 7 - w - 1, y - 3, w * 2 + 2, 1, VOID); R(s * 7 - w, y - 3, w * 2, 1, hot ? '#FFD8D0' : BLOOD); }
+      R(s * 7 - 2 + ex, -5 + ey, 4, 5, hot ? BLOOD : '#FF6A4A'); R(s * 7 - 1 + ex, -4 + ey, 2, 3, hot ? BONE : VOID);
+    }
+    if (hot) { R(-1, 5, 2, 6, BLOOD); R(-8, 4, 1, 5, BLOOD); R(7, 4, 1, 7, BLOOD); }
+  } };
   art.candelabrum = { size: 40, n: 2, beat: 7, draw: function (R, a, st, f, tone) {
     var c = TONE[tone] || tone, big = st === 'aim' || st === 'fire', x;
     disc(R, 7, VOID, 0, 12); R(-7, 11, 14, 3, BONE3); R(-2, -4, 4, 16, VOID); R(-1, -4, 2, 16, BONE2); R(-11, 0, 22, 2, BONE2); R(-11, 2, 22, 1, VOID);

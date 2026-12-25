@@ -1189,7 +1189,8 @@
         /* the back door: the hearth's outer (east) wall, out to the
            forest's brick wall (f_backwall). Never on the gallery's
            carpet: that cell is the walk from b2 up into the hearth. */
-        { t: 'exit', x: 21, y: 7, to: 'f_backwall', spawn: 'from_b3_back', style: 'door' } as any,
+        { t: 'exit', x: 21, y: 7, to: 'f_backwall', spawn: 'from_b3_back', style: 'door', locked: 'castle_hearth',
+          lines: ['the door is too hot to touch.', 'the fire in the hall is not a fire that warms a room.'] } as any,
         Q('glow', 10, 3, { r: 84, col: '#FFB347', g: 0.1 }), Q('glow', 11, 3, { r: 84, col: '#FFB347', g: 0.1 }),
         Q('urn', 1, 2, { solid: true }), Q('urn', 20, 2, { solid: true }), Q('urn', 1, 11, { solid: true }),
         Q('candles', 7, 9), Q('candles', 12, 10, { seed: 1 }),
