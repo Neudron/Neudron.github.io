@@ -13,6 +13,9 @@ export async function specs() {
   if (!NEU.gauntlet) {
     NEU.engine = Object.assign(NEU.engine || {}, { register: (id, d) => { defs[id] = d; }, tileset: (n, d) => { sets[n] = d; }, alias() {}, decor() {} });
     NEU.gauntletDefs = { defs, sets };
+    /* the castle's gallery hangs on a merged room; the local-only room loader knows how to build one */
+    const reach = path.join(ROOT, 'tests/reach.mjs');
+    if (fs.existsSync(reach)) { const r = (await import(pathToFileURL(reach).href)).loadRooms(ROOT, ['rooms-a.js']); NEU.castleDef = defs.b_world = r.rooms.b_world; Object.assign(sets, r.tilesets); }
     await import(pathToFileURL(path.join(ROOT, 'js/act4/gauntlet.ts')).href);
     for (const f of fs.readdirSync(path.join(ROOT, 'js/act4')).filter((n) => /^wing-.*\.ts$/.test(n))) await import(pathToFileURL(path.join(ROOT, 'js/act4', f)).href);
   }

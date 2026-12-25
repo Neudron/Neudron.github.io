@@ -2289,6 +2289,48 @@
     return st.f + 1 >= P.dashes[L] * cyc;
   };
 
+  /* RayCage. Four rays shut a box round where the soul stood, she throws fans into it, then the rays fly apart.
+     30 f of lines, 3 fans (4 from phase 3) 34 f apart: an even fan has its gap ON the soul (hold still), an odd one has
+     a dart there (step into the gap beside it), and they take turns. Shots are 54 px apart where the soul is. As the
+     box opens each corner bursts, its ring shown 24 f ahead; the corners are as far from the middle as it gets. */
+  ATK.RayCage = function (st) {
+    var f = st.f, L = G.lvl, TL = TIMING.RayCage.tele, n = L >= 2 ? 4 : 3, open = TL + 30 + n * 34, FLY = 40, c = st.p, k, i, q, d;
+    if (f === 0) {
+      c.w = L >= 2 ? 86 : 98; c.h = L >= 2 ? 76 : 86;
+      c.x = clamp(A.px, A.AX + c.w + 12, A.AX + A.AW - c.w - 12); c.y = clamp(A.py, A.AY + c.h + 12, A.AY + A.AH - c.h - 12);
+      c.up = c.y - A.AY > A.AH * 0.45 ? -1 : 1;     /* she stands on the side with room */
+      cage(G.fr + TL, G.fr + open, 0); cue('chime');
+    }
+    move(c.x, c.y + c.up * (c.h + 74), 0.12);
+    if (f === TL) { kick('small'); A.sfx('giga'); }
+    k = (f - TL - 6) / 34;
+    if (k >= 0 && k < n && k === (k | 0)) {         /* the aim line, 24 f before its fan */
+      c.a = aim(); c.d = Math.max(90, Math.hypot(A.px - A.bx, A.py - A.by));
+      warn({ x: A.bx, y: A.by, kind: 'fan', a0: c.a - 135 / c.d, a1: c.a + 135 / c.d, r: c.d, life: 24 });
+    }
+    k = (f - TL - 30) / 34;
+    if (k >= 0 && k < n && k === (k | 0)) {
+      q = k % 2 ? 5 : 6; d = 54 / c.d;
+      for (i = 0; i < q; i++) shotRamp(A.bx, A.by, c.a + (i - (q - 1) / 2) * d, 200 + 20 * L, 0, { tag: 'brim', fuse: 4 });
+      A.anim('charging'); kick('small');
+    }
+    if (f === open - 24) for (i = 0; i < 4; i++) warn({ x: c.x + (i & 1 ? 1 : -1) * c.w, y: c.y + (i & 2 ? 1 : -1) * c.h, r: 22, w: 2, rFill: true, life: 24 });
+    if (f === open) {
+      cage(G.fr, G.fr + FLY, D(420));
+      for (i = 0; i < 4; i++) ringRamp(c.x + (i & 1 ? 1 : -1) * c.w, c.y + (i & 2 ? 1 : -1) * c.h, L >= 2 ? 8 : 6, 130 + 10 * L, Math.PI / 8);
+      kick('medium'); cue('giga');
+    }
+    return f >= open + FLY + 40;
+    /* the four walls, corner to corner; `out` px of flight away from the box over their life */
+    function cage(at, end, out) {
+      var v = out / FLY, s;
+      for (s = -1; s <= 1; s += 2) {
+        G.lasers.push({ x: c.x + s * c.w, y: c.y - c.h, a: Math.PI / 2, len: c.h * 2, at: at, end: end, sw: out ? [c.x + s * c.w, c.x + s * (c.w + out)] : null });
+        G.lasers.push({ x: c.x - c.w, y: c.y + s * c.h, a: 0, len: c.w * 2, at: at, end: end, vy: s * v, t0: at });
+      }
+    }
+  };
+
   /* ── the cycles (SupremeCalamitas.cs:188-241, in source order) ──────── */
   /* The pools, one per phase (phase 3 and 4 share the third). Each attack is
      one entry, and each pool holds BrimstoneLightning, so every phase has it
@@ -2306,12 +2348,12 @@
     ['CondemnationFanBurst', 'ShadowDemon_ReleaseExplodingShadowBlasts', 'HellblastBarrage', 'BrimstoneJewelBeam',
      'ExplosiveCharges', 'HorizontalDarkSoulRelease', 'SummonSuicideBomberDemons', 'BrimstoneLightning',
      'ConvergingSkulls', 'EyeLockBeams', 'ArcingEyeStarbursts', 'ComboEyeHex', 'BrimstoneRain', 'PredictiveCharge', 'GravityOfRuin',
-     'FireblastVolley', 'SkullWave', 'DartWallRain', 'FlamePillars', 'GravityBoneRush', 'BrimstoneWalls', 'JudgementCut', 'PortalLaserbeams'],
+     'FireblastVolley', 'SkullWave', 'DartWallRain', 'FlamePillars', 'GravityBoneRush', 'BrimstoneWalls', 'JudgementCut', 'PortalLaserbeams', 'RayCage'],
     ['ShadowDemon_ShadowGigablastsAndCharges', 'FireLaserSpin', 'DarkMagicBombWalls', 'CondemnationFanBurst',
      'BrimstoneJewelBeam', 'ExplosiveCharges', 'BecomeBerserk', 'BrimstoneLightning', 'GigablastCross',
      'PredictiveCharge', 'CalamitousRend', 'DarknessLightSlashes', 'ComboSkullRain', 'ComboEyeHex', 'ComboLaserHell',
      'FireLaserSpinClassic', 'BombBulletHell', 'RapidTeleports', 'HellblastBarrage', 'ShadowDemon_ReleaseExplodingShadowBlasts',
-     'GravityOfRuin', 'GravityBoneRush', 'FireblastVolley', 'SkullWave', 'BrimstoneWalls', 'TwinCharge', 'JudgementCut', 'PortalLaserbeams']
+     'GravityOfRuin', 'GravityBoneRush', 'FireblastVolley', 'SkullWave', 'BrimstoneWalls', 'TwinCharge', 'JudgementCut', 'PortalLaserbeams', 'RayCage']
   ];
   /* SelectNextAttack after BecomeBerserk: one of these three, uniformly */
   var BERSERK_PICK = ['CondemnationFanBurst', 'ExplosiveCharges', 'HellblastBarrage'];
@@ -2342,7 +2384,7 @@
     FlamePillars: { tele: 30 }, GravityBoneRush: { tele: 30 }, ShadowDemon_ShadowGigablastsAndCharges: { tele: 30 },
     FireLaserSpin: { tele: 30 }, DarkMagicBombWalls: { tele: 30 }, GigablastCross: { tele: 24 },
     CalamitousRend: { tele: 30, big: 1 }, DarknessLightSlashes: { tele: 30 }, ComboLaserHell: { tele: 30, big: 1 },
-    JudgementCut: { tele: 30, big: 1 }, PortalLaserbeams: { tele: 30 },
+    JudgementCut: { tele: 30, big: 1 }, PortalLaserbeams: { tele: 30 }, RayCage: { tele: 30 },
     FireLaserSpinClassic: { tele: 30 }, BombBulletHell: { tele: 30, big: 1 }, RapidTeleports: { tele: 24 }, ComboTopTier: { tele: 30, big: 1 },
     BecomeBerserk: { tele: 30 }, SummonShadowDemon: { tele: 30 }, SummonBrothers: { tele: 30 },
     SummonSeekers: { tele: 30 }, SummonSepulcher: { tele: 30 }, PhaseTransition: { tele: 30 }, DesperationPhase: { tele: 30 }
