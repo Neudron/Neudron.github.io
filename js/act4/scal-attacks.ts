@@ -2320,7 +2320,7 @@
       for (i = 0; i < 4; i++) ringRamp(c.x + (i & 1 ? 1 : -1) * c.w, c.y + (i & 2 ? 1 : -1) * c.h, L >= 2 ? 8 : 6, 130 + 10 * L, Math.PI / 8);
       kick('medium'); cue('giga');
     }
-    return f >= open + FLY + 40;
+    return f >= open + 30;
     /* the four walls, corner to corner; `out` px of flight away from the box over their life */
     function cage(at, end, out) {
       var v = out / FLY, s;

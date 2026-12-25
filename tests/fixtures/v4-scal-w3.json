@@ -13,25 +13,25 @@
       "level": 1,
       "start": 0.6,
       "shotCount": 113,
-      "sha256": "ee1459d940ade6adf93603c3cb24b95f3b65a371b8a6056837fbe586dfe2694a"
+      "sha256": "5a027f2c7912976ef8394c685752ca11542431db9b5fa8d73c0afe3a3e1a1039"
     },
     {
       "level": 2,
       "start": 0.35,
-      "shotCount": 307,
-      "sha256": "b78087f06726508d8f3959f0b4eb36fb8e02f1a0dc8e9becddafb616ec8b9854"
+      "shotCount": 247,
+      "sha256": "ffecd234f5784340fe4dccab70fabab5169bf9e7b6feaf90a383869b3679f37d"
     },
     {
       "level": 3,
       "start": 0.2,
-      "shotCount": 307,
-      "sha256": "fe465d75817d9c41b17069102cdf80aa19c48b98032bfc7c1c5bc1c246c73e2f"
+      "shotCount": 247,
+      "sha256": "f16abf595b6d1b81df3f344961135f9951490a203708c4c85f27be7a89faa5fe"
     },
     {
       "level": 4,
       "start": 0.02,
-      "shotCount": 20,
-      "sha256": "e98d73a97867228323b8a20af60c5cdf1d01f689c67fe2920a2c79768ed7393a"
+      "shotCount": 16,
+      "sha256": "5ed2c4cfc2d74e7f86a68717e2c91128c64b6b082501ae535dec91a731fa4fef"
     }
   ],
   "crossings": [
@@ -40,21 +40,21 @@
       "hitFrame": 300,
       "levelBefore": 0,
       "levelAfter": 1,
-      "sha256": "8108b5df015449abf68f6a6ebbd34d9f5dfb4a2665206b8e270546babf337fac"
+      "sha256": "a5704fff3f55216e66a3c48f2f1c3030d9eb3ca0efad1b0554902a0db8d3881c"
     },
     {
       "start": 0.48,
       "hitFrame": 300,
       "levelBefore": 1,
       "levelAfter": 2,
-      "sha256": "114b18caa478af9b8ea65f5b4b6ccde574dd5851712f7a18d4c37fb4bebaaa08"
+      "sha256": "49078adbe64fa2c7c6c8df0487f4a215d79d7ad6b278f905ec224aa44d82b4f9"
     },
     {
       "start": 0.28,
       "hitFrame": 300,
       "levelBefore": 2,
       "levelAfter": 3,
-      "sha256": "985921f321a4b971d0511a1a2c2f68f436f1b48cc90746a2cfbda1d423e5dfab"
+      "sha256": "63dc6e03e010e6ca3bc99b1069e93eae74ec5e906d3e79bf8c54253fa2ff67e0"
     }
   ]
 }
