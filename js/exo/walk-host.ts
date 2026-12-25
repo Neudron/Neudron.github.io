@@ -32,7 +32,7 @@ export class WalkHost {
     const room = api.room, ts = N.engine.tilesets()[room.tileset], wall = (ts && ts.solid) || '#';
     this.sim = new WalkSim({ seed: Date.now() & 0xffff, 
       solid: (x, y) => x < 0 || y < 0 || x >= room.w || y >= room.h || wall.includes(room.grid[y].charAt(x)) });
-    this.sim.nodeLook = /^b_/.test(spec.room) ? 'monolith' : 'node';
+    this.sim.nodeLook = /^b_/.test(spec.room) ? 'vent' : 'node';
     openAudio(N);
   }
   /** the difficulty counts from the next try */
@@ -61,7 +61,7 @@ export class WalkHost {
     if (this.die > 0) { this.die -= dt; if (this.die <= 0) this.revive(); return; }
     if (this.freeze > 0) { this.freeze--; return; }
     const p = a.player, tx = Math.floor(p.x / 16), ty = Math.floor((p.y - 1) / 16), inside = (c: Chamber) => tx >= c.rect[0] && tx <= c.rect[2] && ty >= c.rect[1] && ty <= c.rect[3];
-    if (!s.ch) { const c = spec.chambers.find((q) => inside(q) && !this.done(q.id)); if (c) { this.tier(s); s.start(c); this.away = 0; } }
+    if (!s.ch) { const c = spec.chambers.find((q) => inside(q) && !this.done(q.id) && !(q.out && tx >= q.out[0] && tx <= q.out[2] && ty >= q.out[1] && ty <= q.out[3]));   /* from the far side, its way out is no win */ if (c) { this.tier(s); s.start(c); this.away = 0; } }
     const ch = s.ch;
     a.stride(ch && !s.won ? (this.shift ? FOCUS : RUN) * 30 : 0);
     if (ch) {

@@ -10,17 +10,11 @@
   var TONE: any = { red: '#C23440', violet: '#8C6CF0', gold: '#D8AE52', white: BONE };
 
   /* ── coats ── */
-  art.window = { size: 48, turn: false, draw: function (R, a, st, f, tone) {
-    var c = TONE[tone] || tone, lit = st !== 'idle', y, w;
-    for (y = -24; y <= 9; y++) {
-      w = y < -14 ? Math.round(Math.sqrt(Math.max(0, (y + 25) * 14))) : 11;
-      R(-w - 2, y, w * 2 + 4, 1, '#3A3346'); R(-w, y, w * 2, 1, INKD);
-      if (y > -21 && y < 7) { R(-w + 2, y, Math.max(0, w - 3), 1, lit ? c : (y & 7) < 4 ? '#241626' : '#1C1024'); R(1, y, Math.max(0, w - 3), 1, lit ? c : (y & 7) < 4 ? '#1C1024' : '#2A1420'); }
-    }
-    for (y = -12; y < 7; y += 7) R(-10, y, 20, 1, INKD);
-    disc(R, 4, INKD, 0, -14); disc(R, 2, lit ? BONE : '#4A2430', 0, -14);
-    R(-13, 9, 26, 2, BONE3);
-    if (st === 'fire') { R(-2, -6, 4, 14, BONE); R(-6, 6, 12, 3, BONE); }
+  /* a lancet of the castle's own, wider; the ray lights the glass from behind */
+  var LIT: any = { red: ['#5A141C', '#7A1A22', '#E0402E', '#FF6A4A', '#C23440', '#FFB08A'], violet: ['#2C2358', '#43347E', '#8C6CF0', '#B79CFF', '#6A50C8', '#E4DAFF'], gold: ['#5A3C14', '#7A561E', '#E6C15A', '#FFE08A', '#C89A3C', '#FFF6D0'] };
+  art.window = { size: 64, turn: false, draw: function (R, a, st, f, tone) {
+    var K = NEU.castleKit, name = ({ '#e0402e': 'red', '#9a7cff': 'violet', '#e6c15a': 'gold' } as any)[tone] || tone, lit = st !== 'idle'; if (!K) return;
+    K.lancet(R, 0, 8, 18, 21, K.STONE, lit ? LIT[name] || LIT.violet : name === 'red' ? K.glass.blood : name === 'gold' ? K.glass.amber : K.glass.witch);
   } };
   /* the clock: a brass hub that turns a tooth at every stroke, and twelve plates in the floor */
   art.clock = { size: 72, turn: false, n: 4, beat: 12, draw: function (R, a, st, f, tone) {
@@ -51,16 +45,27 @@
       }
     } };
   });
-  art.singer = { size: 48, turn: false, n: 2, beat: 14, draw: function (R, a, st, f, tone) {
-    var c = TONE[tone] || tone, y, w, up = st === 'aim' || st === 'fire';
-    for (y = -12; y <= 18; y++) { w = y < -4 ? 5 + ((y + 12) >> 2) : 7 + ((y + 4) >> 3); R(-w - 1, y, w * 2 + 2, 1, VOID); R(-w, y, w * 2, 1, '#1C1226'); R(-w, y, 2, 1, '#3A2850'); }
-    disc(R, 7, VOID, 0, -14); disc(R, 6, '#2A1A38', 0, -14); disc(R, 4, VOID, 0, -12);
-    R(-3, -14, 2, 2, c); R(1, -14, 2, 2, c);
-    if (st === 'fire') R(-1, -11, 2, 3, BONE);
-    R(-1, -4, 2, 22, c); R(-4, 0, 8, 2, c);
-    if (up) { R(-13, -8 - f, 5, 3, '#2A1A38'); R(8, -8 - f, 5, 3, '#2A1A38'); R(-14, -11 - f, 3, 3, BONE2); R(11, -11 - f, 3, 3, BONE2); disc(R, 2, c, 0, -23 - f); R(0, -26 - f, 1, 2, BONE); }
-    else { R(-9, 2, 4, 3, BONE3); R(5, 2, 4, 3, BONE3); }
-    for (w = -9; w <= 7; w += 4) R(w, 19, 3, 2 + ((w + f) & 1), '#1C1226');
+  /* a chorister: plum robe in folds, a stole in the colour of its voice, a bone mask under the hood */
+  art.singer = { size: 60, turn: false, n: 2, beat: 14, draw: function (R, a, st, f, tone) {
+    var c = TONE[tone] || tone, K = NEU.castleKit, up = st === 'aim' || st === 'fire', y, x, w, i, s; if (!K) return;
+    var P = K.PLUM, G = K.GOLD, lift = up ? 1 + f : 0;
+    R(-11, 20, 22, 3, '#0A0612');
+    for (y = -8; y <= 20; y++) {
+      w = y < 0 ? 6 + ((y + 8) >> 2) : 8 + (y >> 2); if (y > 18) w -= 1;
+      R(-w - 1, y, w * 2 + 2, 1, P[0]);
+      for (x = -w; x < w; x++) { i = (x + 40 + (y > 6 ? (y >> 3) : 0)) % 5; R(x, y, 1, 1, x < -w + 2 ? P[5] : x > w - 3 ? P[1] : i === 0 ? P[2] : i === 1 ? P[4] : P[3]); }
+    }
+    R(-11, 19, 22, 1, G[4]); R(-10, 18, 20, 1, P[2]);
+    /* stole */
+    for (s = -1; s < 2; s += 2) { R(s < 0 ? -5 : 2, -6, 3, 23, P[1]); R(s < 0 ? -5 : 2, -6, 3, 22, c); R(s < 0 ? -5 : 4, -6, 1, 22, s < 0 ? BONE2 : P[2]); R(s < 0 ? -5 : 2, 13, 3, 1, BONE); R(s < 0 ? -4 : 3, 11, 1, 5, BONE); }
+    /* sleeves: folded, or raised with the note between them */
+    if (up) for (s = -1; s < 2; s += 2) { for (i = 0; i < 9; i++) { x = s * (7 + i * 0.7); R(x - 3, -4 - i - lift, 6, 5, i ? P[s < 0 ? 4 : 2] : P[1]); } R(s * 13 - 3, -15 - lift, 6, 3, G[4]); R(s * 13 - 2, -19 - lift, 4, 4, BONE2); R(s * 13 - 2, -19 - lift, 4, 1, BONE); }
+    else { R(-9, 0, 18, 6, P[1]); R(-8, 0, 16, 5, P[4]); R(-8, 0, 16, 1, P[6]); R(-3, 1, 6, 4, BONE2); R(-3, 1, 6, 1, BONE); }
+    /* hood */
+    for (y = -24; y <= -7; y++) { w = Math.round(Math.sqrt(Math.max(0, 1 - Math.pow((y + 14) / 10.5, 2))) * 8.5); R(-w - 1, y, w * 2 + 2, 1, P[0]); R(-w, y, w * 2, 1, P[3]); R(-w, y, 2, 1, P[5]); R(w - 2, y, 2, 1, P[1]); }
+    disc(R, 5, P[0], 0, -13); R(-3, -17, 7, 8, BONE2); R(-3, -17, 6, 1, BONE); R(-2, -9, 5, 1, BONE3); R(-3, -17, 1, 8, BONE); R(3, -16, 1, 7, BONE3);
+    R(-2, -14, 2, 2, up ? c : VOID); R(2, -14, 2, 2, up ? c : VOID); R(0, -10, 1, st === 'fire' ? 2 : 1, VOID); if (st === 'fire') R(-1, -11, 3, 3, VOID);
+    if (up) { disc(R, 3, c, 0, -26 - f); disc(R, 1, BONE, 0, -26 - f); R(-7, -25 + f, 1, 1, c); R(6, -28 - f, 1, 1, c); }
   } };
   art.grimoire = { size: 40, turn: false, n: 4, beat: 6, draw: function (R, a, st, f, tone) {
     var c = TONE[tone] || tone, w = [0, 2, 4, 2][f % 4], i;
@@ -111,31 +116,30 @@
     if (hot) { R(-1, 5, 2, 6, BLOOD); R(-8, 4, 1, 5, BLOOD); R(7, 4, 1, 7, BLOOD); }
   } };
   /* ── what fires a beam in the castle always stands or flies there ── */
-  /* the gallery's stone knight, awake: its eyes and the runes on its sword light up */
-  art.knight = { size: 76, turn: false, n: 3, beat: 7, draw: function (R, a, st, f, tone) {
-    var c = TONE[tone] || tone, kit = NEU.castleKit, hot = st === 'fire', on = st !== 'idle', i, dy = 14; if (!kit) return;
-    var p = kit.STONE;
-    R(-13, dy - 2, 26, 7, VOID); R(-12, dy - 2, 24, 6, p[3]); R(-12, dy - 2, 24, 1, p[5]); R(-10, dy - 9, 20, 8, VOID); R(-9, dy - 9, 18, 7, p[4]); R(-9, dy - 9, 18, 1, p[6]); R(7, dy - 8, 2, 6, p[2]);
-    for (i = -7; i < 8; i += 5) R(i, dy - 6, 3, 3, on ? c : p[2]);
-    kit.knight(R, null, p, dy - 45);
-    if (!on) { R(-4, dy - 36, 3, 1, VOID); R(1, dy - 36, 3, 1, VOID); return; }
-    R(-5, dy - 37, 4, 2, c); R(1, dy - 37, 4, 2, c); R(-4, dy - 37, 2, 1, BONE); R(2, dy - 37, 2, 1, BONE);
-    for (i = 0; i < (hot ? 5 : 1 + f); i++) R(-1, dy - 15 - i * 3, 2, 2, hot ? BONE : c);
-    if (hot) { R(-3, dy - 30, 6, 3, c); R(-2, dy - 30, 4, 2, BONE); for (i = 0; i < 3; i++) R(-12 + ((i * 9 + f * 5) % 24), dy - 14 - ((i * 11 + f * 7) % 26), 1, 2, c); }
+  /* a carved head in the wall (look-castle's gatework): only what lights up in it */
+  art.mask = { size: 40, turn: false, n: 4, beat: 4, draw: function (R, a, st, f, tone) {
+    if (st === 'idle') return;
+    var c = TONE[tone] || tone, hot = st === 'fire', i, w = hot ? 4 : 2 + (f >> 1);
+    R(-4, -2, 2, 2, c); R(2, -2, 2, 2, c); if (hot || f > 1) { R(-4, -2, 1, 1, BONE); R(2, -2, 1, 1, BONE); }
+    R(-w, 3, w * 2, hot ? 3 : 2, c); if (hot) { R(-2, 3, 4, 3, BONE); for (i = 0; i < 3; i++) R(-6 + ((i * 5 + f * 3) % 12), 7 + ((i * 4 + f * 2) % 8), 1, 2, c); }
   } };
-  /* a standing stone cut with runes; the ones that were not there a moment ago come up through the floor */
-  art.monolith = { size: 84, turn: false, n: 4, beat: 4, draw: function (R, a, st, f, tone) {
-    var c = TONE[tone] || tone, up = st === 'rise' ? [8, 20, 31, 38][f] : st === 'sink' ? [30, 20, 10, 3][f] : 40, hot = st === 'fire', on = st === 'aim' || hot, y, w, i, base = 14;
-    R(-13, base - 1, 26, 5, VOID); R(-12, base - 1, 24, 3, '#3E3850'); R(-12, base - 1, 24, 1, '#706880');
-    if (up < 40) for (i = 0; i < 6; i++) R(-14 + i * 5 + (f & 1), base - 3 - ((i * 5 + f * 3) % 6), 3, 2, '#565069');   /* it breaks the flags */
-    for (y = 0; y < up; y++) {
-      var k = up - 1 - y; w = k < 5 ? 2 + k : 6 + Math.round((k - 5) / 12);   /* k: rows from the tip */
-      R(-w - 1, base - 1 - y, w * 2 + 2, 1, VOID); R(-w, base - 1 - y, w * 2, 1, '#2A2538'); R(-w, base - 1 - y, Math.max(1, w - 1), 1, '#3E3850'); R(-w, base - 1 - y, 1, 1, '#938AA0'); R(w - 2, base - 1 - y, 2, 1, '#17131F');
-    }
-    R(-1, base - up, 2, 1, '#B9B0BC');
-    var runes = [[0, 2, 2, 5, 0, 0, 5, 1], [-3, 0, 2, 5, -1, 2, 3, 1], [-2, 0, 5, 1, 0, 0, 1, 5], [-3, 3, 6, 1, 1, 0, 1, 5]];
-    for (i = 0; i < 4; i++) { y = base - up + 10 + i * 8; if (y > base - 6) break; var q = runes[i], lit = on && (hot || i >= 3 - f); [0, 4].forEach(function (o) { R(q[o], y + q[o + 1], q[o + 2], q[o + 3], lit ? (hot ? BONE : c) : '#17131F'); }); }
-    if (hot) { R(-3, base - up - 3, 6, 2, c); R(-1, base - up - 5 - (f & 1), 2, 4, BONE); }
+  /* the drain it runs into */
+  art.drain = { size: 40, turn: false, n: 4, beat: 4, draw: function (R, a, st, f, tone) {
+    if (st === 'idle') return;
+    var c = TONE[tone] || tone, i, hot = st === 'fire';
+    for (i = -6; i < 6; i += 3) { R(i + (i < -5 ? 0 : 1), hot ? -3 : 0, 2, hot ? 6 : 3, c); if (hot) R(i + 1, -1 - ((i + f) & 1), 1, 3, BONE); }
+  } };
+  art.stud = { size: 40, turn: false, n: 4, beat: 4, draw: function (R, a, st, f, tone) {
+    if (st === 'idle') return; var c = TONE[tone] || tone; R(-1, -2, 3, 4, c); if (st === 'fire') R(0, -1, 1, 2, BONE); else if (f & 1) R(0, 0, 1, 1, BONE);
+  } };
+  /* where the castle has no head to breathe through, a flag slides back and the fire comes up between the stones */
+  art.vent = { size: 48, turn: false, n: 4, beat: 4, draw: function (R, a, st, f, tone) {
+    var c = TONE[tone] || tone, open = st === 'rise' ? [2, 5, 8, 10][f] : st === 'sink' ? [8, 5, 2, 0][f] : 11, hot = st === 'fire', i;
+    if (!open) return;
+    R(-12, -8, 24, 17, '#17131F'); R(-11, -7, 22, 15, '#3E3850'); R(-11, -7, 22, 1, '#706880'); R(-10, -6, 20, 13, '#0A0710');
+    R(-10 + open * 2 - 2, -6, Math.max(0, 22 - open * 2), 13, '#565069'); R(-10 + open * 2 - 2, -6, Math.max(0, 22 - open * 2), 1, '#938AA0');   /* the flag, going under */
+    for (i = 0; i < open; i += 2) R(-10 + i * 2, 3 - ((i + f) % 3) - (hot ? 4 : 0), 3, hot ? 7 : 3, i % 4 ? c : '#5A141C');
+    if (hot) { R(-7, -4, 14, 7, c); R(-4, -3 - (f & 1), 8, 5, BONE); }
   } };
   /* the pen that writes in fire: a long feather over an open page */
   art.quill = { size: 48, n: 4, beat: 3, draw: function (R, a, st, f, tone) {
@@ -148,20 +152,25 @@
   /* what the pen leaves: a page on the floor, and the line that burns out of it */
   art.page = { size: 40, n: 4, beat: 4, turn: false, draw: function (R, a, st, f, tone) {
     var c = TONE[tone] || tone, hot = st === 'fire', k = st === 'rise' ? 4 + f * 2 : st === 'sink' ? 9 - f * 3 : 10, i;
-    if (k < 1) return; R(-k - 1, -7, k * 2 + 2, 15, VOID); R(-k, -6, k * 2, 13, hot ? '#6E3A2A' : BONE2); R(-k, -6, k * 2, 1, BONE);
+    if (k < 1) return; R(-k - 1, -7, k * 2 + 2, 15, VOID); R(-k, -6, k * 2, 13, hot ? '#7A4A2E' : '#D2BE96'); R(-k, -6, k * 2, 1, '#EFE6D0'); R(k - 3, 3, 3, 4, '#A08E60');
     for (i = 0; i < 4; i++) R(-k + 2, -4 + i * 3, Math.max(1, k * 2 - 5 - (i * 3 % 5)), 1, i <= f || hot ? c : BONE3);
     if (st !== 'rise') for (i = 0; i < 6; i++) { var x = -k + ((i * 7 + f * 3) % (k * 2)), h = (hot ? 7 : 3) + ((i + f) % 3) * 2; R(x, -5 - h, 2, h, i & 1 ? '#F28A2E' : c); if (hot) R(x, -4 - (h >> 1), 1, h >> 1, '#FFC27A'); }
   } };
   /* a pair of these carries the wire: an iron lamp on bat's wings */
   art.lantern = { size: 56, turn: false, n: 4, beat: 5, draw: function (R, a, st, f, tone) {
-    var c = TONE[tone] || tone, flap = [-7, -2, 5, 0][f], hot = st === 'fire', i, s, y;
-    for (s = -1; s <= 1; s += 2) for (i = 0; i < 17; i++) {
-      y = -7 + Math.round(flap * Math.sin(i / 17 * 2.2)) - (i < 6 ? i >> 1 : 3 - ((i - 6) >> 2)); var deep = 8 - Math.abs(i - 6) * 0.45 - (i % 6 === 5 ? 3 : 0);
-      R(s * (5 + i) - (s < 0 ? 1 : 0), y - 1, 1, Math.max(2, deep) + 2, VOID); R(s * (5 + i) - (s < 0 ? 1 : 0), y, 1, Math.max(1, deep), i % 6 === 0 ? '#5A3448' : '#2E1A2C'); R(s * (5 + i) - (s < 0 ? 1 : 0), y, 1, 1, '#8A5A6A');
+    var c = TONE[tone] || tone, K = NEU.castleKit, up = [-5, -1, 4, 1][f], hot = st === 'fire', wake = st !== 'idle' || hot, s, i, y, h; if (!K) return;
+    var I = K.IRON, P = K.PLUM;
+    /* wings: three fingers and the skin between them, lit along the top */
+    for (s = -1; s <= 1; s += 2) for (i = 0; i < 13; i++) {
+      y = -8 - Math.round(Math.sin(i / 12 * 2.4) * 3) - Math.round(up * i / 12); h = Math.round([5, 6, 7, 8, 6, 7, 8, 7, 5, 6, 6, 4, 2][i]);
+      var x = s > 0 ? 5 + i : -6 - i; R(x, y - 1, 1, h + 2, P[0]); R(x, y, 1, h, i % 4 === 3 ? P[4] : s < 0 ? P[3] : P[2]); R(x, y, 1, 1, s < 0 ? P[6] : P[5]);
     }
-    R(-2, -15, 4, 3, VOID); R(-1, -14, 2, 2, '#9A9CAC'); R(-6, -12, 12, 4, VOID); R(-5, -12, 10, 3, '#4C4A5E'); R(-5, -12, 10, 1, '#9A9CAC');
-    R(-7, -8, 14, 16, VOID); R(-6, -8, 12, 15, hot ? c : '#241626'); R(-4, -5, 8, 10, c); R(-2, -3 + (f & 1), 4, 6, BONE); if (!hot) R(-4, -5, 8, 2, '#5B2A3A');
-    R(-6, -8, 1, 15, '#9A9CAC'); R(5, -8, 1, 15, '#322F42'); R(-1, -8, 1, 15, '#4C4A5E'); R(-7, 7, 14, 4, VOID); R(-6, 7, 12, 2, '#6E6E84'); R(-6, 7, 12, 1, '#C8CCD6'); R(-1, 11, 2, 3, '#6E6E84');
+    /* the lamp off the castle's own walls: ring, cap, four posts, a flame that never quite goes out */
+    R(-2, -16, 4, 4, I[1]); R(-1, -15, 2, 2, I[5]); R(-5, -12, 10, 3, I[1]); R(-4, -12, 8, 2, I[4]); R(-4, -12, 8, 1, I[6]);
+    R(-6, -9, 12, 14, I[0]); R(-5, -9, 10, 13, hot ? c : K.WINE[1]);
+    if (wake) R(-4, -8, 8, 11, c); else R(-3, -5, 6, 8, K.WINE[4]);
+    R(-2, -3 - (f & 1), 4, 5 + (f & 1), wake ? BONE : '#F0A860'); R(-1, -5 - (f & 1), 2, 3, wake ? BONE : '#FFD8A0');
+    R(-6, -9, 1, 14, I[5]); R(-5, -9, 1, 13, I[3]); R(5, -9, 1, 14, I[2]); R(-6, 4, 12, 3, I[1]); R(-6, 4, 12, 1, I[6]); R(-5, 5, 10, 1, I[4]); R(-1, 7, 2, 2, I[4]);
   } };
   art.candelabrum = { size: 40, n: 2, beat: 7, draw: function (R, a, st, f, tone) {
     var c = TONE[tone] || tone, big = st === 'aim' || st === 'fire', x;

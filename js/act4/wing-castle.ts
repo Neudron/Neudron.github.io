@@ -26,15 +26,15 @@
 
   put('|', [[4, 45], [9, 45], [4, 50], [9, 50]]);
   /* nave: two rows of columns, two screens: the aisle winds */
-  put('|', [[22, 44], [34, 44], [46, 44], [22, 51], [34, 51], [46, 51]]); stone(28, 41, 1, 6); stone(40, 49, 1, 6);
-  put('_', [[5, 47, 23, 2], [29, 47, 11, 2], [41, 47, 18, 2], [28, 47, 1, 2], [40, 47, 1, 2]]);
+  put('|', [[22, 44], [34, 44], [46, 44], [22, 51], [34, 51], [46, 51]]); stone(28, 41, 1, 6); stone(42, 49, 1, 6);
+  put('_', [[5, 47, 54, 2]]);
   put('|', [[54, 42], [58, 42], [54, 51], [58, 51], [90, 43], [93, 43], [90, 52], [93, 52]]);
   for (var k = 0; k < 4; k++) { stone(60, 37 + k, 4 - k, 1); stone(84 + k, 37 + k, 4 - k, 1); stone(60, 56 - k, 4 - k, 1); stone(84 + k, 56 - k, 4 - k, 1); }
   put('+', [[72, 45, 4, 4]]);
   /* library: presses in rows, two walls of stacks, a reading room at the far end */
   stone(111, 37, 1, 13); stone(121, 43, 1, 13);
   put('+', [[98, 40, 5], [105, 40, 5], [98, 43, 5], [105, 43, 5], [98, 52, 5], [105, 52, 5], [113, 41, 4], [115, 44, 5], [113, 47, 4], [115, 50, 5], [113, 53, 4], [124, 43, 3], [130, 43, 4], [124, 52, 4], [130, 52, 4]]);
-  put('|', [[125, 29], [132, 29], [125, 33], [132, 33]]);
+  put('|', [[125, 33], [132, 33]]);
   /* ossuary: a ring of columns, and the sleepers in pairs along the walls */
   put('|', [[121, 12], [133, 12], [121, 20], [133, 20]]); put('A', [[114, 9, 2, 2], [118, 9, 2, 2], [135, 9, 2, 2], [139, 12, 2, 2], [114, 21, 2, 2], [118, 21, 2, 2], [135, 21, 2, 2], [139, 19, 2, 2]]);
   put('+', [[126, 15, 3, 3], [105, 11, 1, 2], [110, 11, 1, 2], [105, 18, 1, 2], [110, 18, 1, 2]]);
@@ -49,8 +49,13 @@
   var PI = Math.PI;
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function of(c, look) { return c.w.foes.filter(function (f) { return f.look === look; }); }
-  /* stone knights keep the ways: pairs of them, and the fire between their swords */
-  function keep(x, y, tone, look = 'knight') { return { k: 'prop', x: x, y: y, look: look, tone: tone, post: 1, reach: 40 } as any; }
+  /* a gate of fire is built into its room: a carved head in the wall or on a column, a channel cut in the floor, a drain
+     where it ends. look-castle paints them with the room (NEU.castleGates); the machines here only light them up */
+  var BUILT: any = NEU.castleGates = { b_world: [], b_ramparts: [] };
+  function gate(room, style, tone, x0, y0, x1, y1, a = 'mask', b = 'drain') {
+    BUILT[room].push({ style: style, x0: x0, y0: y0, x1: x1, y1: y1, a: a, b: b });
+    return [[x0, y0, a], [x1, y1, b]].map(function (p) { return { k: 'prop', x: p[0], y: p[1], look: p[2], tone: tone, post: 1, reach: 40 } as any; });
+  }
   /* a prop swells for n ticks, then speaks */
   function* swell(c, f, n) { c.set(f, 'aim'); yield* c.over(n, function (u) { f.glow = u; }); c.set(f, 'fire'); f.kick = 1; }
   function* hush(c, f, n) { yield n; if (f.st === 'fire') { c.set(f, 'idle'); f.glow = 0; } }
@@ -326,9 +331,9 @@
         .map(function (p) { return { t: 'castleprop', v: 'glow', x: p[0], y: p[1], r: p[2], col: p[3], g: 0.07 } as any; }),
       columns(),
       [['sconce', [6, 43], [14, 45], [56, 41], [91, 41], [99, 36], [108, 36], [125, 36], [134, 36], [126, 27], [131, 27], [115, 6], [139, 6], [107, 10], [56, 9], [22, 5], [28, 5], [39, 5], [45, 5], [15, 13], [6, 9], [10, 9]],
-        ['candelabra', [21, 55], [47, 55], [97, 38], [134, 38], [127, 48], [130, 48], [113, 24], [141, 24], [55, 11], [57, 11], [30, 12], [38, 12], [18, 23], [49, 23], [3, 49], [10, 49]],
-        ['statue', [33, 56], [34, 56], [57, 44], [91, 51], [126, 30], [107, 12], [60, 20], [52, 20], [19, 8], [48, 8], [5, 13], [10, 13]],
-        ['armour', [55, 44], [92, 45], [131, 30], [108, 12], [12, 46], [16, 46], [13, 14], [16, 14]],
+        ['candelabra', [21, 55], [47, 55], [97, 38], [134, 38], [124, 47], [133, 47], [113, 24], [141, 24], [30, 12], [38, 12], [18, 23], [49, 23], [3, 49], [10, 49]],
+        ['statue', [56, 43], [126, 28], [131, 28], [54, 10], [58, 10], [19, 7], [48, 7], [5, 10], [10, 10]],
+        ['armour', [12, 46], [16, 46], [13, 14], [16, 14]],
         ['urn', [17, 41], [17, 54], [52, 45], [96, 50], [135, 55], [52, 10], [60, 10], [18, 6], [49, 6]],
         ['books', [97, 46], [110, 46], [112, 38], [120, 55], [123, 54]], ['bones', [123, 8], [130, 24], [113, 14], [141, 16], [109, 18]], ['rubble', [23, 56], [45, 56], [94, 53], [116, 14], [138, 24]], ['candles', [20, 56], [48, 56], [124, 32], [133, 32], [54, 20], [58, 20], [106, 18]]]
         .reduce(function (L: any[], q: any) { q.slice(1).forEach(function (p) { L.push({ t: 'castleprop', v: q[0], x: p[0], y: p[1], solid: SOLID.indexOf(q[0]) >= 0, part: part(p[0], p[1]) }); }); return L; }, []))
@@ -340,12 +345,12 @@
     chambers: [
       { id: 'nave', rect: [17, 41, 52, 56], goal: 'cross', snare: 'light', out: [50, 46, 52, 49], back: { x: 14, y: 47, face: 'right' }, tone: 'gold',
         foes: [20, 25, 30, 35, 40, 45, 50].map(function (tx, i) { return { k: 'prop', x: tx, y: 40, look: 'window', tone: ['red', 'violet', 'gold'][i % 3] }; })
-          .concat([{ k: 'turret', x: 52, y: 42, look: 'candelabrum', tone: 'red', every: 1.3, fan: 3 } as any, { k: 'turret', x: 52, y: 53, look: 'candelabrum', tone: 'red', every: 1.3, fan: 3 } as any, keep(28, 46.6, 'violet'), keep(28, 54.6, 'violet'), keep(40, 40.6, 'gold'), keep(40, 48.6, 'gold')]),
+          .concat([{ k: 'turret', x: 52, y: 42, look: 'candelabrum', tone: 'red', every: 1.3, fan: 3 } as any, { k: 'turret', x: 52, y: 53, look: 'candelabrum', tone: 'red', every: 1.3, fan: 3 } as any], gate('b_ramparts', 'glass', 'violet', 28, 45.6, 28, 54), gate('b_ramparts', 'glass', 'gold', 42, 39.6, 42, 48.2)),
         run: nave },
       { id: 'clock', rect: [60, 37, 87, 56], goal: 'hold', back: { x: 56, y: 47, face: 'right' }, tone: 'gold',
         foes: [{ k: 'prop', x: CX, y: CY, look: 'clock', tone: 'gold' }].concat(FACE), run: clock },
       { id: 'books', rect: [96, 37, 135, 55], goal: 'cross', snare: 'light', out: [126, 37, 131, 39], back: { x: 92, y: 47, face: 'right' }, tone: 'violet',
-        foes: [{ k: 'hunter', x: 110, y: 39, look: 'grimoire', every: 1.2 }, { k: 'hunter', x: 121, y: 53, look: 'grimoire', every: 1.3, tone: 'red' }, { k: 'hunter', x: 133, y: 46, look: 'grimoire', every: 1.4 }, keep(111, 49.6, 'violet'), keep(111, 55.6, 'violet'), keep(121, 36.6, 'red'), keep(121, 42.6, 'red')] as any[],
+        foes: [{ k: 'hunter', x: 110, y: 39, look: 'grimoire', every: 1.2 }, { k: 'hunter', x: 121, y: 53, look: 'grimoire', every: 1.3, tone: 'red' }, { k: 'hunter', x: 133, y: 46, look: 'grimoire', every: 1.4 } as any].concat(gate('b_ramparts', 'brass', 'violet', 111, 48.6, 111, 55), gate('b_ramparts', 'brass', 'red', 121, 35.6, 121, 42.2)),
         run: library },
       { id: 'bones', rect: [112, 7, 142, 25], goal: 'hold', back: { x: 129, y: 29, face: 'up' }, tone: 'red',
         foes: [{ k: 'lancer', x: 140, y: 9, look: 'skull', every: 1.1 }],
@@ -368,7 +373,7 @@
     h.dead = true; c.sfx('mine/boom', 0.35); if (then) then(tx, ty);
   }
 
-  function gates(c, o: any = {}) { c.gates(c.w.foes.filter(function (f) { return f.o.post; }), o); }
+  function gates(c, o: any = {}) { c.gates(c.w.foes.filter(function (f) { return f.o.post; }), Object.assign({ on: Math.round(c.d(104, 110)), rest: Math.round(c.d(46, 38)) }, o)); }
 
   /* great hall: the hearth. Tongues where you are, coals over the table, and one long breath the table shields you from */
   function* hearth(c) {
@@ -427,7 +432,7 @@
   /* the library: two books that read you. They hang ahead and tie a thread across your way; between threads they turn a page at you */
   function* pair(c) {
     var F = c.w.F, i, j, air = { cull: 0, on: 200, off: 12 };   /* they fly: so does what they throw, over the shelves */
-    gates(c, { skin: 'light', rest: Math.round(c.d(58, 34)) });
+    gates(c, { skin: 'light' });
     for (i = 0; ; i++) {
       yield Math.round(c.d(96, 54));
       var two = of(c, 'grimoire'), f = two[i % 2]; if (!f || f.st !== 'idle' || Math.hypot(F.x - f.x, F.y - f.y) < 90) continue;   /* a book with a thread in its hands does not read */
@@ -467,6 +472,7 @@
   var CD = NEU.castleDef, before = CD && CD.onEnter;
   if (CD) {
     CD.onEnter = function (c) { rearm(); if (before) before(c); };
+    CD.entities.forEach(function (e) { if (e.v === 'column' && [34, 46, 58].indexOf(e.x) >= 0 && e.y > 30) e.mask = true; });
     var shade0 = CD.shade, DUCK: any = { hearth: 0.2, well: 0.25, pair: 0.12, crypt: 0.3, gallery: 0.12 };
     CD.shade = function (c) { return ducking(shade0 ? shade0(c) : 0.45, DUCK); };
   }
@@ -475,15 +481,15 @@
     /* the rooms before the crypt let you run, if you can; the crypt is the first that shuts on you, on both sides */
     doors: [{ x: 10, y: 12, n: 2, dir: 'h', ch: 'crypt', way: 'in' }, { x: 21, y: 7, n: 2, ch: 'crypt', way: 'in' }],
     chambers: [
-      { id: 'gallery', rect: [28, 32, 59, 37], goal: 'cross', out: [57, 32, 59, 37], back: { x: 24, y: 35, face: 'right' }, tone: 'gold',
-        foes: [33, 36, 42, 45, 51, 54].reduce(function (L: any[], x, i) { return L.concat([keep(x, 31.6, i % 2 ? 'violet' : 'gold'), keep(x, 37.4, i % 2 ? 'violet' : 'gold')]); }, []),
+      { id: 'gallery', rect: [28, 32, 61, 37], goal: 'cross', out: [60, 32, 61, 37], back: { x: 24, y: 35, face: 'right' }, tone: 'gold',
+        foes: gate('b_world', 'glass', 'gold', 34, 31, 34, 36, 'mask', 'mask').concat(gate('b_world', 'glass', 'violet', 46, 31, 46, 36, 'mask', 'mask'), gate('b_world', 'glass', 'gold', 58, 31, 58, 36, 'mask', 'mask')),
         run: function* (c) { gates(c, { skin: 'light' }); yield 1e9; } },
-      { id: 'hearth', rect: [45, 16, 64, 25], goal: 'cross', out: [45, 19, 46, 22], back: { x: 62, y: 29, face: 'up' }, tone: 'orange',
-        foes: [{ k: 'prop', x: 54.5, y: 16, look: 'hearth', tone: 'orange' } as any, keep(60, 15.6, 'orange'), keep(60, 25.4, 'orange'), keep(57, 15.6, 'red'), keep(57, 25.4, 'red'), keep(51, 15.6, 'orange'), keep(51, 25.4, 'orange'), keep(48, 15.6, 'red'), keep(48, 25.4, 'red')], run: hearth },
-      { id: 'well', rect: [23, 16, 42, 25], goal: 'cross', out: [23, 19, 24, 22], back: { x: 44, y: 20, face: 'left' }, tone: 'cyan',
-        foes: [{ k: 'prop', x: 32.5, y: 20.5, look: 'well', tone: 'cyan' } as any, keep(38, 15.6, 'cyan', 'monolith'), keep(38, 25.4, 'cyan', 'monolith'), keep(35, 15.6, 'cyan', 'monolith'), keep(35, 25.4, 'cyan', 'monolith'), keep(30, 15.6, 'cyan', 'monolith'), keep(30, 25.4, 'cyan', 'monolith'), keep(27, 15.6, 'cyan', 'monolith'), keep(27, 25.4, 'cyan', 'monolith')], run: well },
-      { id: 'pair', rect: [1, 16, 20, 26], goal: 'cross', snare: 'light', pair: 'grimoire', out: [9, 16, 12, 16], back: { x: 22, y: 20, face: 'left' }, tone: 'violet',
-        foes: [keep(18, 15.6, 'violet'), keep(18, 26.4, 'violet'), keep(15, 15.6, 'red'), keep(15, 26.4, 'red'), keep(7.4, 20, 'violet'), keep(13.6, 20, 'violet'), keep(7.4, 17.4, 'red'), keep(13.6, 17.4, 'red')], run: pair },
+      { id: 'hearth', rect: [43, 16, 64, 25], goal: 'cross', out: [43, 20, 43, 21], back: { x: 62, y: 29, face: 'up' }, tone: 'orange',
+        foes: [{ k: 'prop', x: 54.5, y: 16, look: 'hearth', tone: 'orange' } as any].concat(gate('b_world', 'embers', 'orange', 61, 14.6, 61, 25), gate('b_world', 'embers', 'red', 51, 14.6, 51, 22.1), gate('b_world', 'embers', 'orange', 47, 14.6, 47, 25), gate('b_world', 'embers', 'red', 44, 19.2, 44, 21.8, 'stud', 'stud')), run: hearth },
+      { id: 'well', rect: [21, 16, 42, 26], goal: 'cross', out: [21, 20, 21, 21], back: { x: 45, y: 20, face: 'left' }, tone: 'cyan',
+        foes: [{ k: 'prop', x: 32.5, y: 20.5, look: 'well', tone: 'cyan' } as any].concat(gate('b_world', 'ice', 'cyan', 38.5, 14.6, 38.5, 26), gate('b_world', 'ice', 'cyan', 26.5, 14.6, 26.5, 26), gate('b_world', 'ice', 'cyan', 22, 19.2, 22, 21.8, 'stud', 'stud')), run: well },
+      { id: 'pair', rect: [1, 14, 20, 26], goal: 'cross', snare: 'light', pair: 'grimoire', out: [10, 14, 11, 14], back: { x: 23, y: 20, face: 'left' }, tone: 'violet',
+        foes: gate('b_world', 'brass', 'violet', 13.5, 14.6, 13.5, 26).concat(gate('b_world', 'brass', 'red', 9.3, 15.4, 11.7, 15.4, 'stud', 'stud')), run: pair },
       { id: 'crypt', rect: [1, 2, 20, 11], goal: 'hold', back: { x: 10, y: 14, face: 'up' }, tone: 'red', foes: GRAVES.map(function (p) { return { k: 'prop', x: p[0], y: p[1], look: 'grave', tone: 'red' } as any; }), run: crypt,
         onClear: function (api) { if (!api.flagged('castle_crypt')) { api.flag('castle_crypt', 1); if (NEU.save && NEU.save.addCoins) NEU.save.addCoins(80); api.say(['the graves shut their eyes.', 'eighty coins were holding them open.'], 'narr'); } } } as any]
   });

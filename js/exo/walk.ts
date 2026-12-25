@@ -244,7 +244,7 @@ export class Walk extends Ctx {
   /** two machines that keep ahead of you. Run straight and they part, stretch a wire across your way and walk it into you:
       stop, go round an end, or dash; a dash through it only meets the next one sooner */
   *snare(skin: Skin | 'none' = 'laser', lag = 0): Script {
-    const w = this.w, F = w.F, q = this.q, out = w.ch!.out!, look = w.ch!.pair || (w.nodeLook === 'monolith' ? 'lantern' : 'drone');
+    const w = this.w, F = w.F, q = this.q, out = w.ch!.out!, look = w.ch!.pair || (w.nodeLook === 'vent' ? 'lantern' : 'drone');
     const gx = (out[0] + out[2] + 1) * TILE / 2, gy = (out[1] + out[3] + 1) * TILE / 2, tone: Tone = skin === 'light' ? 'violet' : 'red';
     const L = [-1, 1].map((s) => this.foe({ k: 'prop', x: (F.x + (gx - F.x) * 0.45) / TILE - 0.5, y: (F.y + (gy - F.y) * 0.45) / TILE - 0.5 + s * 2, look, tone, reach: 40 }));
     const inside = (x: number, y: number): boolean => x > q.x0 + 10 && x < q.x1 - 10 && y > q.y0 + 10 && y < q.y1 - 10 && !w.solid(x, y);
@@ -282,7 +282,7 @@ export class Walk extends Ctx {
   }
   /** two gates a few steps apart, never open together: through one, wait between them, through the other */
   gates(P: Foe[], o: any = {}): void {
-    const on = Math.round(this.d(64, 84));
+    const on = o.on ?? Math.round(this.d(64, 84));
     for (let i = 0; i + 1 < P.length; i += 2) this.go(this.gate(P[i], P[i + 1], { on, delay: i % 4 ? Math.round(on * 0.75) : 1, ...o }));
   }
   /** a hollow ring closing on a point: something comes out of here */

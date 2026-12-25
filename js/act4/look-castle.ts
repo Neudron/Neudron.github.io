@@ -524,6 +524,55 @@
     R(X, Y + h - 3, w, 1, OAK[2]);
   }
 
+  /* ── gates of fire, as the masons left them: a head, a channel, a drain ── */
+  var HEAD = ['...ooo', '..osSS', '.osSSS', 'osxxsS', 'osooxS', 'oxsoxS', '.oxsss', '.oxxss', '..oooo', '..oXXX', '..oXXX', '...oxs', '....oo'];
+  function mask(R, cx, cy, p) {
+    R(cx - 7, cy - 7, 14, 15, p[1]);
+    halves(R, HEAD, { o: p[0], x: p[2], s: p[4], S: p[6], X: '#0A0710' }, { o: p[0], x: p[1], s: p[3], S: p[5], X: '#0A0710' }, cx, cy - 6);
+  }
+  function drain(R, g, cx, cy, p) {
+    R(cx - 8, cy - 5, 16, 11, p[0]); R(cx - 7, cy - 5, 14, 9, p[4]); R(cx - 7, cy - 5, 14, 1, p[6]); R(cx - 6, cy - 3, 12, 6, '#0A0710');
+    for (var i = -5; i < 6; i += 3) R(cx + i, cy - 3, 1, 6, IRON[4]);
+    R(cx - 7, cy + 4, 14, 1, p[2]);
+  }
+  function stud(R, cx, cy, p, left, lying?) {
+    /* a corbel on the door's jamb, one eye to the way through */
+    if (lying) { R(cx - 9, cy - 4, 18, 9, p[0]); R(cx - 8, cy - 3, 16, 7, p[3]); R(cx - 8, cy - 3, 16, 1, p[6]); R(cx - 8, cy + 3, 16, 1, p[2]); R(cx - 8, cy - 3, 1, 6, p[5]); R(cx - 3, cy - 2, 6, 5, p[1]); R(cx - 2, cy - 1, 4, 3, '#0A0710'); return; }
+    R(cx - 4, cy - 9, 9, 18, p[0]); R(cx - 3, cy - 8, 7, 16, p[3]); R(cx - 3, cy - 8, 7, 1, p[6]); R(cx - 3, cy - 8, 1, 16, left ? p[5] : p[4]); R(cx - 3, cy + 6, 7, 2, p[2]); R(cx - 2, cy - 3, 5, 6, p[1]); R(cx - 1, cy - 2, 3, 4, '#0A0710');
+  }
+  function channel(R, g, style, x, y0, y1, flat) {
+    /* x is its middle; `flat` = it lies across a doorway */
+    function P(a, b, w, h, c) { if (flat) R(b, x + a, h, w, c); else R(x + a, b, w, h, c); }
+    var n = y1 - y0, i, k;
+    if (n <= 0) return;
+    if (style === 'embers') {
+      P(-5, y0, 10, n, SOOT[1]); P(-5, y0, 2, n, SOOT[5]); P(-5, y0, 1, n, SOOT[6]); P(3, y0, 2, n, SOOT[3]); P(-3, y0, 6, n, '#1A0E12');
+      for (i = 0; i < n - 2; i += 2) { k = hash(x, i, 230); P(-3 + ((k * 23) | 0) % 5, y0 + i, 2, 2, k < 0.3 ? '#E8501C' : k < 0.55 ? '#8A2A18' : '#3A2226'); }
+      for (i = 5; i < n - 3; i += 9) { P(-4, y0 + i, 8, 2, IRON[2]); P(-4, y0 + i, 8, 1, IRON[4]); }
+    } else if (style === 'ice') {
+      P(-4, y0, 8, n, COLD[1]); P(-4, y0, 1, n, COLD[6]); P(3, y0, 1, n, COLD[3]); P(-3, y0, 6, n, ICE[2]);
+      for (i = 0; i < n; i++) { k = vn(x, y0 + i, 7, 231); if (k > 0.6) P(-3, y0 + i, 2 + ((k * 9) | 0) % 4, 1, ICE[4]); else if (k < 0.32) P(-1, y0 + i, 3, 1, ICE[1]); }
+      for (i = 6; i < n - 4; i += 13) { P(-2, y0 + i, 3, 1, ICE[5]); P(0, y0 + i + 1, 2, 1, ICE[5]); }
+    } else if (style === 'brass') {
+      P(-3, y0, 6, n, GOLD[0]); P(-2, y0, 4, n, GOLD[2]); P(-2, y0, 1, n, GOLD[4]);
+      for (i = 3; i < n - 4; i += 8) { P(-1, y0 + i, 2, 4, GOLD[1]); P(-1, y0 + i + 1, 1, 2, GOLD[5]); }
+    } else {   /* leaded glass, lit from below by nothing yet */
+      P(-4, y0, 8, n, GOLD[1]); P(-4, y0, 1, n, GOLD[3]); P(-3, y0, 6, n, '#140E1E');
+      for (i = 0; i < n - 1; i += 6) { k = hash(x, i, 232) * 4 | 0; P(-3, y0 + i + 1, 6, 5, ['#2C2458', '#3A2450', '#26385E', '#4A1624'][k]); P(-3, y0 + i + 1, 3, 1, ['#5A46B8', '#8A4488', '#3E5C92', '#8A2630'][k]); }
+    }
+  }
+  function gatework(R, g, room, areaOf) {
+    ((NEU.castleGates || {})[room.id] || []).forEach(function (q) {
+      var x0 = Math.round((q.x0 + 0.5) * T), y0 = Math.round((q.y0 + 0.5) * T), x1 = Math.round((q.x1 + 0.5) * T), y1 = Math.round((q.y1 + 0.5) * T);
+      var p = AREA_WALL[areaOf(Math.floor(q.x0 + 0.5), Math.min(room.h - 1, Math.floor(q.y0 + 2)))] || STONE;
+      if (q.a === 'stud' && x0 === x1) { channel(R, g, q.style, x0, y0 + 4, y1 - 3, false); stud(R, x0, y0, p, true, true); stud(R, x1, y1, p, true, true); return; }
+      if (q.a === 'stud') { channel(R, g, q.style, y0, x0 + 4, x1 - 3, true); stud(R, x0, y0, p, true); stud(R, x1, y1, p, false); return; }
+      var col = q.b === 'mask', top = col ? (q.y0 + 2) * T : Math.round((q.y0 + 0.5) * T + 14);   /* from the floor line under the wall, or from the column's foot */
+      channel(R, g, q.style, x0, top, y1 - (col ? 0 : 4), false);
+      if (!col) { mask(R, x0, y0, p); drain(R, g, x1, y1, p); }
+    });
+  }
+
   /* ── the areas of b_world ────────────────────────────────────────── */
   var GLASS = {
     witch: ['#2C2458', '#3A2450', '#5A46B8', '#8A4488', '#3E5AA8', '#6A3A9C', '#A880C8'],
@@ -609,16 +658,16 @@
       R(X0 + 8, B - 4, 48, 5, '#3A2420'); R(X0 + 8, B - 4, 48, 1, '#5E3A2A'); R(X0 + 8, B - 4, 3, 5, '#8A6A48'); R(X0 + 6, B - 8, 2, 10, IRON[3]); R(X0 + 56, B - 8, 2, 10, IRON[3]); R(X0 + 5, B - 9, 4, 2, IRON[5]); R(X0 + 55, B - 9, 4, 2, IRON[5]);
       /* west of it the larder shelf, east the pans on their rail */
       for (s = 0; s < 2; s++) {
-        var sy = B - 19 + s * 10; R(X(2) + 2, sy, 58, 1, OAK[6]); R(X(2) + 2, sy + 1, 58, 2, OAK[3]); R(X(2) + 2, sy + 3, 58, 1, SOOT[0]);
-        for (i = 0; i < 7; i++) {
-          x = X(2) + 5 + i * 8; k = 4 + ((hash(i, s, 77) * 3) | 0); var c = [['#7A4A3C', '#A06A54'], ['#4A5E72', '#6E8498'], ['#7A6A44', '#A08E60'], ['#5A6A4C', '#7E8E68']][(hash(i, s, 78) * 4) | 0];
+        var sy = B - 19 + s * 10; R(X(4) - 2, sy, 40, 1, OAK[6]); R(X(4) - 2, sy + 1, 40, 2, OAK[3]); R(X(4) - 2, sy + 3, 40, 1, SOOT[0]);
+        for (i = 0; i < 5; i++) {
+          x = X(4) + i * 8; k = 4 + ((hash(i, s, 77) * 3) | 0); var c = [['#7A4A3C', '#A06A54'], ['#4A5E72', '#6E8498'], ['#7A6A44', '#A08E60'], ['#5A6A4C', '#7E8E68']][(hash(i, s, 78) * 4) | 0];
           if (hash(i, s, 79) < 0.14) continue;
           R(x, sy - k, 6, k, c[0]); R(x, sy - k, 2, k, c[1]); R(x + 1, sy - k - 1, 4, 1, c[1]); R(x + 1, sy - k + 2, 4, 1, '#C8BCA0');
         }
       }
-      R(X(16) + 8, B - 23, 64, 1, IRON[5]); R(X(16) + 8, B - 22, 64, 1, IRON[1]);
-      for (i = 0; i < 6; i++) {
-        x = X(16) + 15 + i * 11; var r = [4, 3, 4, 2, 3, 3][i];
+      R(X(18) + 4, B - 23, 36, 1, IRON[5]); R(X(18) + 4, B - 22, 36, 1, IRON[1]);
+      for (i = 0; i < 3; i++) {
+        x = X(18) + 10 + i * 11; var r = [4, 3, 4, 2, 3, 3][i];
         R(x, B - 22, 1, 5, IRON[3]);
         if (i % 3 === 2) { R(x - 2, B - 18, 5, 8, '#5E7048'); R(x - 1, B - 18, 1, 9, '#7E9060'); R(x - 3, B - 15, 7, 3, '#5E7048'); R(x, B - 9, 1, 2, '#48583A'); }   /* a bunch of herbs */
         else { R(x - r, B - 17 + 1, r * 2 + 1, r * 2 - 1, '#8A5438'); R(x - r + 1, B - 17, r * 2 - 1, r * 2 + 1, '#8A5438'); R(x - r + 1, B - 16, 2, r, '#B87C54'); R(x + r - 1, B - 15, 1, r, '#5A3428'); }
@@ -884,6 +933,7 @@
     }
     var as = room.areas && room.areas.length ? room.areas : [{ id: room.id, x0: 0, y0: 0 }];
     for (i = 0; i < as.length; i++) if (DRESS[as[i].id]) DRESS[as[i].id](R, g, as[i].x0, as[i].y0, room, at);
+    gatework(R, g, room, areaOf);
   }
   function faceAt(at, x, y) { var b = at(x, y + 1); return isWall(at(x, y)) && !isWall(b); }
   function archway(R, X0, X1, base, p) {
@@ -1102,7 +1152,7 @@
   var CPROP: any = {
     column: function (e) {
       var part = PART_RAMP[e.part] ? e.part : '', p = PART_RAMP[part] || STONE, cold = part === 'b4_ice';
-      return sprite('column' + part, 28, 62, 14, 57, function (R, g) {
+      return sprite('column' + part + (e.mask ? 'm' : ''), 28, 62, 14, 57, function (R, g) {
         contact(g, -11, 0, 24);
         /* square block, torus and hollow, up to the tile line */
         R(-10, -9, 20, 10, p[0]); R(-9, -9, 18, 9, p[4]); R(-9, -9, 18, 1, p[6]); R(-9, -8, 2, 8, p[5]); R(6, -8, 3, 8, p[2]); R(-9, -2, 18, 2, p[3]); R(-9, -3, 18, 1, p[2]); R(6, -2, 3, 2, p[1]);
@@ -1120,6 +1170,7 @@
         for (var i = -8; i < 8; i += 4) { R(i, -52, 2, 5, p[5]); R(i + 2, -52, 1, 4, p[1]); R(i - (i < 0 ? 1 : 0), -53, 2, 1, p[6]); }
         R(-11, -56, 22, 3, p[4]); R(-11, -56, 22, 1, p[6]); R(-11, -54, 22, 1, p[2]); R(8, -55, 3, 1, p[3]);
         if (cold) { R(-11, -57, 22, 2, SNOW[4]); R(-8, -57, 9, 1, '#E4ECF2'); R(-10, -55, 4, 1, SNOW[3]); R(-11, -54, 1, 4, ICE[5]); R(9, -54, 1, 3, ICE[5]); R(-7, -54, 1, 2, ICE[4]); R(-9, -10, 7, 1, SNOW[4]); R(-9, -11, 4, 1, SNOW[3]); }
+        if (e.mask) mask(R, 0, -24, p);
         if (part === 'b6_dark') { R(-9, -5, 4, 2, '#40543E'); R(-7, -16, 3, 3, '#40543E'); R(-7, -14, 2, 5, '#4E6448'); }
         if (part === 'b7_altar') { ink(g, -7, -40, 14, 9, '#120A10', 0.3); ink(g, -5, -44, 8, 4, '#120A10', 0.22); }
       });

@@ -30,6 +30,7 @@ export function rayPainter(T: RayTools): { warn(h: Hz, s: WalkSim, st: Stage, ti
   }
   /** does it end on something, or in the air? */
   function lands(h: Hz, s: WalkSim): boolean {
+    if (h.strung) return true;
     const x = h.x + Math.cos(h.a) * (h.len + 6), y = h.y + Math.sin(h.a) * (h.len + 6), q = s.rect;
     return s.solid(x, y) || x <= q.AX || x >= q.AX + q.AW || y <= q.AY || y >= q.AY + q.AH;
   }
