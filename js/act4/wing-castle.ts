@@ -1,5 +1,5 @@
 /* wing-castle.ts — the ramparts of Supreme Calamitas: six dodge chambers between the ash court and the long hall
-   (js/exo/walk.ts is the contract). Nave, bell tower, library, ossuary, rose garden, choir; and one slow hall in the gallery. */
+   (js/exo/walk.ts is the contract). Nave, clock tower, library, ossuary, rose garden, choir; and one slow hall in the gallery. */
 (function () {
   'use strict';
   var NEU = window.NEU = window.NEU || {};
@@ -13,7 +13,7 @@
   /* floor: the way runs east along the bottom, up, and west along the top */
   carve(3, 44, 10, 51); carve(11, 46, 16, 49);                                    /* the foot of the stair */
   carve(17, 41, 52, 54); carve(53, 46, 59, 49);                                   /* nave */
-  carve(60, 37, 87, 56); carve(88, 46, 95, 49);                                   /* bell tower */
+  carve(60, 37, 87, 56); carve(88, 46, 95, 49);                                   /* clock tower */
   carve(96, 37, 135, 55); carve(127, 26, 130, 36);                                /* library */
   carve(112, 7, 142, 25); carve(104, 14, 111, 17);                                /* ossuary */
   carve(64, 5, 103, 25); carve(58, 14, 63, 17); carve(52, 11, 57, 20); carve(50, 14, 51, 17);   /* rose garden, the little chapel */
@@ -70,25 +70,55 @@
     }
   }
 
-  /* ── bell tower: a toll is a ring with doors ── */
-  function* toll(c, f, o) {
-    c.sfx('beam/charge', 0.3); yield* swell(c, f, o.pre || 34);
-    c.sfx('thanatos/slam', 0.55); c.shake(f.o.big ? 0.25 : 0.1); c.wave(f.x, f.y, o); c.go(hush(c, f, 24));
-  }
-  function* tower(c) {
-    var bells = of(c, 'bell'), big = bells[0], small = bells.slice(1), i;
-    yield* toll(c, big, { gaps: 4, v: 1.5, gw: 0.55, pre: 60 }); yield 120;
-    for (i = 0; i < 4; i++) { yield* toll(c, big, { gaps: 3, v: c.d(2, 3.4), gw: c.d(0.42, 0.2) }); yield Math.round(c.d(84, 58)); }
-    yield 90;
-    var round = c.r.shuffle(small);
-    for (i = 0; i < 7; i++) { yield* toll(c, round[i % 4], { gaps: 4, v: c.d(2, 3.4), gw: c.d(0.4, 0.2) }); if (c.w.hard > 0.55) c.go(toll(c, big, { gaps: 2, v: 2.6, gw: 0.22, va: 0.009 })); yield Math.round(c.d(68, 50)); }
-    yield 90;
-    /* the canon: two voices, the doors turning against each other */
-    for (i = 0; i < 4; i++) {
-      yield* toll(c, big, { gaps: 3, va: (i % 2 ? -1 : 1) * c.d(0.004, 0.012), v: c.d(1.7, 3.2), gw: c.d(0.42, 0.22) }); yield Math.round(c.d(52, 40));
-      yield* toll(c, round[i], { gaps: 4, va: (i % 2 ? 1 : -1) * c.d(0.004, 0.012), gw: c.d(0.38, 0.22) }); yield Math.round(c.d(80, 60));
+  /* ── clock tower: the hand ticks from hour to hour. The next hour is lit for a whole beat before the hand is there ── */
+  var CX = 73.5, CY = 46.5, FACE: any[] = [];
+  for (var hr = 0; hr < 12; hr++) { var ha = hr / 12 * PI * 2 - PI / 2; FACE.push({ k: 'prop', x: CX + Math.cos(ha) * 12.5, y: CY + Math.sin(ha) * 8.5, look: 'hour' + (hr || 12), tone: 'gold', hour: hr }); }
+  function* clock(c) {
+    var F = c.w.F, m = c.at(CX, CY), hub = of(c, 'clock')[0], N = c.w.foes.filter(function (f) { return f.o.hour !== undefined; }), i, n, h = c.r.int(0, 11), dir = 1, late = 6;
+    /* a numeral the hand is coming to wakes, and speaks as it is struck; never into your face */
+    function* hour(f, beat, fan) {
+      yield* swell(c, f, beat);
+      if (fan && Math.hypot(F.x - f.x, F.y - f.y) > 110) { var a = c.lead(f.x, f.y, 3, n % 2 ? 0.8 : 0), gap = c.d(64, 40) / Math.hypot(F.x - f.x, F.y - f.y); for (var j = 0; j < fan; j++) c.shot(f.x, f.y, a + (j - (fan - 1) / 2) * gap, c.d(2, 3.6), { tone: 'gold' }); c.sfx('ares/burst', 0.2); }
+      yield 14; if (f.st === 'fire') { c.set(f, 'idle'); f.glow = 0; }
     }
-    yield 100;
+    /* one arm of a hand: shown for a beat, there for a beat */
+    function arm(to, beat, o: any = {}) {
+      var f = N[(to % 12 + 12) % 12], a = Math.atan2(f.y - m.y, f.x - m.x);
+      c.hz(Object.assign({ k: 'beam', skin: 'light', tone: 'gold', x: m.x, y: m.y, a: a, len: 1400, w: c.d(20, 28), warn: beat, on: beat - 4, off: 10 }, o));
+      return f;
+    }
+    function* ticks(count, beat, arms, fan, turnAt = -1, short = false) {
+      for (n = 0; n < count; n++) {
+        if (n === turnAt) dir = -dir;
+        h += dir;
+        for (var k = 0; k < arms; k++) c.go(hour(arm(h + k * 12 / arms, beat), beat, fan));
+        /* the hour hand: short, violet, the other way round; go past its tip */
+        if (short && n % 2 === 0) { late -= dir; arm(late, beat, { tone: 'violet', len: c.d(170, 215), w: 18, on: beat * 2 - 4 }); }
+        c.sfx('ares/lock', 0.2); yield beat;
+        hub.kick = 1; c.sfx('thanatos/slam', 0.22); c.shake(0.08);
+      }
+    }
+    c.set(hub, 'aim');
+    var hot = c.w.hard > 0.55, B = Math.round(c.d(48, 30)), fan = hot ? 5 : c.w.hard > 0.2 ? 3 : 1;
+    yield* ticks(7, B + 10, 1, 0);
+    yield* ticks(12, B, hot ? 3 : 2, fan, 6);
+    yield* ticks(10, B, hot ? 3 : 2, fan, 5, true);
+    yield B + 20;
+    /* midnight: twelve strokes, then the hours reach across to each other in threes */
+    for (i = 0; i < 12; i++) { c.set(N[i], 'aim'); N[i].glow = 1; c.sfx('beam/charge', 0.12); yield 5; }
+    c.set(hub, 'fire'); c.sfx('thanatos/slam', 0.7); c.shake(0.3);
+    var warn = Math.round(c.d(56, 40)), first = c.r.int(0, 3), step = c.r.sign();
+    for (i = 0; i < 8; i++) {
+      for (n = 0; n < 3; n++) { var p = N[((first + i * step) % 4 + 4) % 4 + n * 4], q = N[(p.o.hour + 4) % 12]; c.hz({ k: 'beam', skin: 'light', tone: ['gold', 'violet', 'red'][i % 3], x: p.x, y: p.y, a: Math.atan2(q.y - p.y, q.x - p.x), len: 1400, w: c.d(18, 24), warn: warn, on: 18, off: 12 }); }
+      c.go(late0(warn, N[(first * 3 + i * 5) % 12])); yield Math.round(c.d(58, 30));
+    }
+    function* late0(w, f) { yield w; c.sfx('beam/start', 0.4); c.shake(0.12); if (hot && Math.hypot(F.x - f.x, F.y - f.y) > 110) for (var j = -2; j <= 2; j++) c.shot(f.x, f.y, c.aim(f.x, f.y) + j * 0.24, 3.2, { tone: 'gold' }); }
+    yield warn;
+    N.forEach(function (f) { c.set(f, 'idle'); f.glow = 0; });
+    /* and the hand runs free: go round with it */
+    var a0 = Math.atan2(F.y - m.y, F.x - m.x) + PI / 2;
+    [0, PI].forEach(function (b) { c.hz({ k: 'beam', skin: 'light', tone: 'red', x: m.x, y: m.y, a: a0 + b, len: 1400, w: 20, warn: 64, on: 200, off: 14, va: step * c.d(0.0085, 0.014) }); });
+    c.sfx('beam/charge', 0.5); yield 64; c.sfx('beam/start', 0.5); yield 215;
   }
 
   /* ── library: the grimoires flank, and the page is written across you ── */
@@ -267,7 +297,7 @@
         .map(function (p) { return { t: 'castleprop', v: 'candelabra', x: p[0], y: p[1] } as any; }))
   }, {
     look: 'iron',
-    doors: [{ x: 53, y: 46, n: 4, ch: 'nave' }, { x: 59, y: 46, n: 4, ch: 'bells', way: 'in' }, { x: 88, y: 46, n: 4, ch: 'bells' },
+    doors: [{ x: 53, y: 46, n: 4, ch: 'nave' }, { x: 59, y: 46, n: 4, ch: 'clock', way: 'in' }, { x: 88, y: 46, n: 4, ch: 'clock' },
       { x: 127, y: 36, n: 4, dir: 'h', ch: 'books' }, { x: 127, y: 26, n: 4, dir: 'h', ch: 'bones', way: 'in' }, { x: 111, y: 14, n: 4, ch: 'bones' },
       { x: 63, y: 14, n: 4, ch: 'roses' }, { x: 50, y: 14, n: 4, ch: 'choir', way: 'in' }, { x: 17, y: 14, n: 4, ch: 'choir' }],
     chambers: [
@@ -275,9 +305,8 @@
         foes: [20, 25, 30, 35, 40, 45, 50].map(function (tx, i) { return { k: 'prop', x: tx, y: 40, look: 'window', tone: ['red', 'violet', 'gold'][i % 3] }; })
           .concat([{ k: 'turret', x: 52, y: 42, look: 'candelabrum', tone: 'red', every: 1.3, fan: 3 } as any, { k: 'turret', x: 52, y: 53, look: 'candelabrum', tone: 'red', every: 1.3, fan: 3 } as any]),
         run: nave },
-      { id: 'bells', rect: [60, 37, 87, 56], goal: 'hold', back: { x: 56, y: 47, face: 'right' }, tone: 'gold',
-        foes: [{ k: 'prop', x: 73.5, y: 46.5, look: 'bell', tone: 'gold', big: true }].concat([[64, 41], [83, 41], [83, 52], [64, 52]].map(function (p) { return { k: 'prop', x: p[0], y: p[1], look: 'bell', tone: 'violet' } as any; })),
-        run: tower },
+      { id: 'clock', rect: [60, 37, 87, 56], goal: 'hold', back: { x: 56, y: 47, face: 'right' }, tone: 'gold',
+        foes: [{ k: 'prop', x: CX, y: CY, look: 'clock', tone: 'gold' }].concat(FACE), run: clock },
       { id: 'books', rect: [96, 37, 135, 55], goal: 'cross', snare: 'light', out: [126, 37, 131, 39], back: { x: 92, y: 47, face: 'right' }, tone: 'violet',
         foes: [{ k: 'hunter', x: 110, y: 39, look: 'grimoire', every: 1.2 }, { k: 'hunter', x: 121, y: 53, look: 'grimoire', every: 1.3, tone: 'red' }, { k: 'hunter', x: 133, y: 46, look: 'grimoire', every: 1.4 }],
         run: library },

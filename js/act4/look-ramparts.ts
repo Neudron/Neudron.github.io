@@ -1,5 +1,5 @@
 /* look-ramparts.ts — what the ramparts (wing-castle.ts) look like: black gothic stone, bone edges, blood and a little violet.
-   The room is baked once; windows, bells and singers are machine coats so the live ones sit on their painted selves. */
+   The room is baked once; windows, the clock and singers are machine coats so the live ones sit on their painted selves. */
 (function () {
   'use strict';
   var NEU = window.NEU = window.NEU || {};
@@ -22,17 +22,35 @@
     R(-13, 9, 26, 2, BONE3);
     if (st === 'fire') { R(-2, -6, 4, 14, BONE); R(-6, 6, 12, 3, BONE); }
   } };
-  art.bell = { size: 56, turn: false, n: 4, beat: 5, draw: function (R, a, st, f, tone) {
-    var s = st === 'idle' ? 0 : [-3, 0, 3, 0][f % 4], hot = st !== 'idle', y, w;
-    R(-18, -24, 36, 4, '#2A2030'); R(-18, -24, 36, 1, BONE3); R(-16, -20, 3, 9, '#1A1420'); R(13, -20, 3, 9, '#1A1420');
-    R(-1, -20, 2, 6, BONE3);
-    for (y = 0; y < 26; y++) {
-      w = y < 5 ? 5 + y : y < 18 ? 10 + ((y - 5) >> 2) : 14 + (y - 18);
-      var x = Math.round(s * y / 26) - w;
-      R(x - 1, y - 14, w * 2 + 2, 1, VOID); R(x, y - 14, w * 2, 1, '#3A2C22'); R(x + 1, y - 14, 3, 1, hot ? GOLD : '#7A5E34'); R(x + w * 2 - 5, y - 14, 5, 1, '#1E1612');
-    }
-    R(s - 18, 3, 36, 1, hot ? TONE[tone] : '#7A5E34'); R(s - 2, 12, 4, 5, VOID); R(s - 1, 13, 3, 3, BONE2);
+  /* the clock: a brass hub that turns a tooth at every stroke, and twelve plates in the floor */
+  art.clock = { size: 72, turn: false, n: 4, beat: 12, draw: function (R, a, st, f, tone) {
+    var hot = st !== 'idle', i, b;
+    disc(R, 29, VOID, 0, 1); disc(R, 26, '#3A2C22');
+    for (i = 0; i < 16; i++) { b = (i + (hot ? f / 4 : 0)) / 16 * Math.PI * 2; R(Math.cos(b) * 28 - 2, Math.sin(b) * 28 - 2, 5, 5, i % 2 ? '#7A5E34' : '#5A442A'); }
+    disc(R, 25, '#1E1612'); disc(R, 23, '#4A3826'); disc(R, 20, INKD); disc(R, 18, '#17121F');
+    for (i = 0; i < 12; i++) { b = i / 12 * Math.PI * 2; R(Math.cos(b) * 15 - 1, Math.sin(b) * 15 - 1, 2, 2, i % 3 ? BONE3 : BONE); }
+    disc(R, 8, '#5A442A'); disc(R, 6, hot ? TONE[tone] : '#7A5E34'); disc(R, 3, hot ? BONE : '#3A2C22');
+    if (st === 'fire') for (i = 0; i < 4; i++) { b = i / 4 * Math.PI * 2 + f * 0.4; line(R, b, 9, 17, 2, BONE); }
   } };
+  var ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'], GW: any = { I: 3, V: 9, X: 9 };
+  ROMAN.forEach(function (word, n) {
+    art['hour' + (n + 1)] = { size: 60, turn: false, draw: function (R, a, st, f, tone) {
+      var lit = st !== 'idle', c = lit ? (st === 'fire' ? BONE : TONE[tone]) : '#5E5366', w = 0, i, k, x;
+      for (i = 0; i < word.length; i++) w += GW[word[i]] + 2; w -= 2;
+      var half = (w >> 1) + 6;
+      R(-half - 1, -11, half * 2 + 2, 23, VOID); R(-half, -10, half * 2, 21, lit ? '#2A2016' : '#1B1722'); R(-half, -10, half * 2, 1, lit ? TONE[tone] : '#4A4254'); R(-half, 10, half * 2, 1, lit ? '#7A5E34' : '#2A2433');
+      x = -(w >> 1);
+      for (i = 0; i < word.length; i++) {
+        var g = word[i];
+        if (g === 'I') R(x, -6, 3, 13, c);
+        else for (k = 0; k < 13; k++) {
+          if (g === 'V') { R(x + (k >> 2), -6 + k, 3, 1, c); R(x + 6 - (k >> 2), -6 + k, 2, 1, c); }
+          else { R(x + (k >> 1), -6 + k, 3, 1, c); R(x + 6 - (k >> 1), -6 + k, 2, 1, c); }
+        }
+        x += GW[g] + 2;
+      }
+    } };
+  });
   art.singer = { size: 48, turn: false, n: 2, beat: 14, draw: function (R, a, st, f, tone) {
     var c = TONE[tone] || tone, y, w, up = st === 'aim' || st === 'fire';
     for (y = -12; y <= 18; y++) { w = y < -4 ? 5 + ((y + 12) >> 2) : 7 + ((y + 4) >> 3); R(-w - 1, y, w * 2 + 2, 1, VOID); R(-w, y, w * 2, 1, '#1C1226'); R(-w, y, 2, 1, '#3A2850'); }
@@ -172,8 +190,11 @@
     /* nave: a runner and what each window lets in */
     R(11 * T, 46 * T + 6, 42 * T, 4 * T - 12, '#190A11'); for (i = 46 * T + 6; i < 50 * T - 5; i += 4 * T - 13) R(11 * T, i, 42 * T, 1, '#3A2226');
     for (i = 0; i < 7; i++) { X = (20 + i * 5) * T + 8; var c = ['#2A1119', '#1C1434', '#2A2014'][i % 3]; for (k = 0; k < 64; k += 3) R(X - 7 - k / 6, 41 * T + 2 + k, 14 + k / 3, 1, c); }
-    /* tower: the pit under the great bell */
-    for (i = 3; i <= 9; i += 3) ringDots(R, 74 * T, 47 * T, i * T, '#3C334C', i * 22);
+    /* tower: the clock's face, let into the floor */
+    var oval = function (k, n, c, w) { for (var q = 0; q < n; q++) { var b = q / n * Math.PI * 2; R(74 * T + Math.cos(b) * 200 * k, 47 * T + Math.sin(b) * 136 * k, w, w, c); } };
+    oval(1.13, 620, '#2A2338', 2); oval(0.86, 480, '#2A2338', 2); oval(0.82, 160, '#3C334C', 1); oval(0.42, 200, '#241E30', 1);
+    for (i = 0; i < 60; i++) for (k = 0; k < (i % 5 ? 4 : 0); k++) { var tb = i / 60 * Math.PI * 2, tk = 0.97 + k * 0.012; R(74 * T + Math.cos(tb) * 200 * tk, 47 * T + Math.sin(tb) * 136 * tk, 2, 2, '#3C334C'); }
+    for (i = 0; i < 12; i++) for (k = 0; k < 26; k += 2) { var sb = i / 12 * Math.PI * 2, sk = 0.46 + k * 0.0135; R(74 * T + Math.cos(sb) * 200 * sk, 47 * T + Math.sin(sb) * 136 * sk, 1, 1, '#2A2338'); }
     /* rose garden: a path, fallen petals, the red moon over the north wall and in the old pool */
     for (i = 0; i < 260; i++) R(64 * T + hash(i, 7, 1) * 40 * T, 14 * T + hash(i, 8, 2) * 4 * T, 3, 2, '#1E1820');
     for (i = 0; i < 220; i++) R(64 * T + hash(i, 3, 3) * 40 * T, 5 * T + hash(i, 4, 4) * 21 * T, 2, 1, i % 3 ? BLOOD2 : '#2E0A12');
@@ -208,7 +229,7 @@
     for (y = 0; y < H; y++) for (x = 0; x < W; x++) if (!wall(x, y)) { if (solidWall(x, y - 1)) { R(x * T, y * T, T, 3, 'rgba(0,0,0,0.75)'); R(x * T, y * T + 3, T, 3, 'rgba(0,0,0,0.4)'); } if (solidWall(x - 1, y)) R(x * T, y * T, 3, T, 'rgba(0,0,0,0.6)'); }
     for (y = 0; y < H; y++) for (x = 0; x < W; x++) if (wall(x, y) && chamber(x, y) >= 0 && !(x >= 72 && x <= 75 && y >= 45 && y <= 48)) thing(R, zone(x, y), x, y, wall);
     for (y = 45; y <= 48; y++) for (x = 72; x <= 75; x++) thing(R, 'tower', x, y, wall);
-    /* the windows, bells and choir as they sleep: the live ones are painted over these */
+    /* the windows, clock and choir as they sleep: the live ones are painted over these */
     var spec = G.specs.b_ramparts;
     (spec ? spec.chambers : []).forEach(function (ch) {
       (ch.foes || []).forEach(function (f) {
