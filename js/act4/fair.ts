@@ -1,19 +1,12 @@
-/* fair.ts — "the village fair": three real toys on the villagers' mats.
+/* fair.ts — the three games on the villagers' mats (s9_beads, s10_shells, s13_wind).
    beads  the loom song. she hums, you string it back on W A S D; the third phrase has a hole.
    shells the honest cheat. follow the pea; the third time it is up his sleeve.
    kite   the ribbon in a night wind. steer, pay out, reel in, catch moths.
-
-   REPLACES: js/act4/rooms-s.ts ~250-560 (mount, mat/bead/cowrie/pea/grass painters and the
-   s_beads, s_shells, s_wind kernel scenes). Same scene names, same flags, same NEU.savanna.open.
-
-   ENGINE CHANGES IF ACCEPTED:
-   - none required: this file only re-registers s_beads / s_shells / s_wind (+ rm_fair, the remake chooser).
-   - the signs in s9_beads, s10_shells and s13_wind (rooms-s.ts) describe the old games; drop or rewrite them.
-   - new save flag s_wind_best (number). */
+   Kernel scenes s_beads / s_shells / s_wind; NEU.savanna.open(name) is the villagers' way in.
+   Flags: s_beads, s_shells, s_wind, s_wind_best. */
 (function () {
   'use strict';
   var NEU = window.NEU = window.NEU || {};
-  NEU.remakes = NEU.remakes || {};
 
   var W = 320, H = 180, INK = '#12081E', DT = 1 / 60;
 
@@ -788,41 +781,8 @@
     for (i = 0; i < spare; i += 3) rc(g, 211 + i, 18, 2, 3, '#E2D8C2');
   }
 
-  /* ── the chooser: three stalls under the moon ──────────────────── */
-  var STALL = [
-    { id: 's_beads', name: 'beads', sub: 'the loom song', x: 62, flag: 's_beads' },
-    { id: 's_shells', name: 'shells', sub: 'the honest cheat', x: 160, flag: 's_shells' },
-    { id: 's_wind', name: 'kite', sub: 'the night wind', x: 258, flag: 's_wind' }
-  ];
-  function fairDraw(g, s) {
-    var i, x, k;
-    g.drawImage(sky('fair', 282, 24, 96), 0, 0);
-    /* a string of little lamps */
-    for (i = 0; i <= 80; i++) { x = i * 4; var y = 44 + Math.round(9 * Math.sin((x % 160) / 160 * Math.PI)); rc(g, x, y, 4, 1, '#120E1C'); if (i % 5 === 2) { rc(g, x, y + 1, 3, 4, ['#983B38', '#AE8544', '#4B8D84', '#6674A6'][((i / 5) | 0) & 3]); rc(g, x + 1, y + 2, 1, 2, '#FFE6A0'); } }
-    for (i = 0; i < 3; i++) {
-      var st = STALL[i], on = i === s.sel, cx = st.x;
-      if (on) { oval(g, cx, 138, 48, 16, 'rgba(255,190,110,0.10)'); oval(g, cx, 138, 36, 12, 'rgba(255,190,110,0.12)'); }
-      /* posts and striped awning */
-      rc(g, cx - 34, 68, 3, 72, '#45302F'); rc(g, cx - 34, 68, 1, 72, '#825F44'); rc(g, cx + 31, 68, 3, 72, '#45302F'); rc(g, cx + 31, 68, 1, 72, '#825F44');
-      rc(g, cx - 40, 62, 80, 10, INK);
-      for (k = 0; k < 13; k++) { rc(g, cx - 39 + k * 6, 63, 6, 8, k & 1 ? '#C9BCA4' : ['#73282F', '#2F6664', '#474E86'][i]); rc(g, cx - 38 + k * 6, 71, 4, 3, k & 1 ? '#A08D7C' : ['#4A1C2A', '#1E3E44', '#30325E'][i]); }
-      person(g, cx - (i === 2 ? 14 : 0), 122, s.t + i * 0.4, on ? '#A87038' : '#8A5A28', i);
-      /* counter cloth: the mat, small */
-      rc(g, cx - 36, 122, 72, 16, INK); rc(g, cx - 35, 123, 70, 14, '#5C3A18');
-      for (k = 0; k < 17; k++) { rc(g, cx - 34 + k * 4, 123, 2, 2, k & 1 ? '#C4323A' : '#E8DCC0'); rc(g, cx - 34 + k * 4, 135, 2, 2, k & 1 ? '#E8DCC0' : '#C4323A'); }
-      if (i === 0) for (k = 0; k < 4; k++) g.drawImage(bead(k, 5), cx - 30 + k * 16, 122 - (on && !calm() && ((s.t * 4 | 0) % 4) === k ? 3 : 0));
-      else if (i === 1) for (k = 0; k < 3; k++) { var ly = 125 - (on && !calm() && ((s.t * 2 | 0) % 3) === k ? 3 : 0), lx = cx - 22 + k * 22; oval(g, lx, ly, 9, 5, INK); oval(g, lx, ly, 8, 4, '#C8B898'); oval(g, lx - 2, ly - 1, 4, 2, '#E8DCC0'); rc(g, lx - 5, ly + 1, 11, 1, '#3A2410'); }
-      else { var kx = cx + 12, ky = 92 + (calm() ? 0 : Math.round(Math.sin(s.t * 1.7) * 3)); line(g, cx - 10, 116, kx, ky + 8, '#8A7A78', 1); g.drawImage(kiteSprite(), kx - 10, ky - 12); for (k = 0; k < 12; k++) rc(g, kx + k, ky + 14 + Math.round(Math.sin(s.t * 3 + k * 0.6) * 2 + k * 0.5), 2, 2, k & 2 ? '#E85A5A' : '#C4323A'); for (k = 0; k < 3; k++) g.drawImage(moth(calm() ? 0 : ((s.t * 8 + k) | 0) & 1, 0), cx - 34 + k * 17, 122 + Math.round(Math.sin(s.t * 2 + k * 2) * 2)); }
-      if (flagged(st.flag)) { rc(g, cx + 24, 74, 1, 5, '#A08D7C'); rc(g, cx + 20, 79, 9, 11, INK); rc(g, cx + 21, 80, 7, 9, '#AE8544'); rc(g, cx + 23, 81, 3, 7, '#FFE6A0'); oval(g, cx + 24, 84, 9, 9, 'rgba(255,200,110,0.14)'); }
-      if (on) { var bob = calm() ? 0 : ((s.t * 3) | 0) & 1; for (k = 0; k < 4; k++) rc(g, cx - 4 + k - 1 - (i === 2 ? 14 : 0), 86 - bob + k - 1, 11 - k * 2, 3, INK); for (k = 0; k < 4; k++) rc(g, cx - 3 + k - (i === 2 ? 14 : 0), 86 - bob + k, 7 - k * 2, 1, '#EDE7DE'); }
-    }
-    grass(g, s.t, null, 148);
-    flame(g, 111, 150, s.t, 4); flame(g, 209, 150, s.t, 5);
-    rc(g, 108, 151, 7, 5, '#45302F'); rc(g, 206, 151, 7, 5, '#45302F');
-  }
-
   /* ══ one stage: a canvas, a speech box, the keys ═══════════════ */
-  var ui = null, S: any = null, open: string | null = null, fromFair = false, fairSel = 0;
+  var ui = null, S: any = null, open: string | null = null;
   function el(tag, css, parent) { var e = document.createElement(tag); e.style.cssText = css; parent.appendChild(e); return e; }
   function mount(id) {
     var box = el('div', 'position:fixed;left:0;top:0;right:0;bottom:0;z-index:76;background:#08080B;display:flex;align-items:center;justify-content:center;font-variant-ligatures:none', document.body) as HTMLDivElement;
@@ -864,11 +824,7 @@
   /* DOM words, written only when they change */
   function words() {
     var say = '', hint = '', key = '', i;
-    if (open === 'rm_fair') {
-      say = S.sel === 0 ? 'the weaver hums. can you?' : S.sel === 1 ? 'the shell man swears he is honest.' : 'the child has a ribbon and a windy night.';
-      hint = label('a') + ' ' + label('d') + ' choose  ' + label('z') + ' sit down  esc leave';
-      key = 'f' + S.sel;
-    } else if (open === 's_beads') {
+    if (open === 's_beads') {
       say = S.done ? 'come back. i have more songs than beads.' : S.say;
       say = say.replace('w a s d', label('w') + ' ' + label('a') + ' ' + label('s') + ' ' + label('d'));
       hint = label('z') + ' hum it again  esc leave';
@@ -896,10 +852,7 @@
     ui.hint.textContent = hint;
     for (i = 0; i < ui.tags.length; i++) tag(i, 0, 0, '');
     var chip = ['#08080B', '#EDE7DE', '#8A809C'];
-    if (open === 'rm_fair') {
-      tag(0, 160, 16, 'the village fair', ['#08080B', '#EDE7DE', '#B892FF']);
-      for (i = 0; i < 3; i++) tag(i + 1, STALL[i].x, 146, STALL[i].name, ['#08080B', i === S.sel ? '#EDE7DE' : '#C9C2D8', i === S.sel ? '#EDE7DE' : '#6A6480']);
-    } else if (open === 's_beads' && !S.done) {
+    if (open === 's_beads' && !S.done) {
       for (i = 0; i < 4; i++) tag(i, BOWL[i][0] + (i === 1 ? -22 : i === 3 ? 22 : i === 0 ? 20 : 22), BOWL[i][1] - 2, label('wasd'.charAt(i)), chip);
     } else if (open === 's_wind') {
       tag(0, 26, 10, String(S.count), chip);
@@ -911,8 +864,7 @@
     if (!ui || !S) return;
     var g = ui.g, og = ui.og, now = performance.now(), dt = Math.min(0.05, (now - (last || now)) / 1000);
     last = now;
-    if (open === 'rm_fair') fairDraw(og, S);
-    else if (open === 's_beads') beadsDraw(og, S);
+    if (open === 's_beads') beadsDraw(og, S);
     else if (open === 's_shells') shellsDraw(og, S);
     else kiteDraw(og, S);
     g.drawImage(ui.off, 0, 0);
@@ -931,7 +883,6 @@
   function step(dt) {
     if (!open || !S) return;
     if (NEU.juice && NEU.juice.frozen && NEU.juice.frozen()) return;
-    if (open === 'rm_fair') { S.t += dt; return; }
     if (open === 's_beads') beadsStep(S, dt);
     else if (open === 's_shells') shellsStep(S, dt);
     else kiteStep(S, dt);
@@ -959,25 +910,17 @@
     e.preventDefault();
     if (open === 's_wind' && !S.done) { S.held[key] = down; return; }
     if (!down || e.repeat) return;
-    if (open === 'rm_fair') {
-      if (key === 'a' && S.sel > 0) { S.sel--; click(); }
-      if (key === 'd' && S.sel < 2) { S.sel++; click(); }
-      if (key === 'z') { fairSel = S.sel; var to = STALL[S.sel].id; juice('small'); close('rm_fair'); fromFair = true; show(to); }
-    } else if (open === 's_beads') beadsPress(S, key);
+    if (open === 's_beads') beadsPress(S, key);
     else if (open === 's_shells') shellsPress(S, key);
     else if (key === 'z' && S.end > 0.8) { S = kiteNew(true); ui.shown = null; }
   }
   function blur() { if (S && S.held) S.held = {}; }
-  function show(id) {
-    var sc = NEU.kernel && NEU.kernel.scenes[id];
-    if (sc) sc.open();
-  }
   function openScene(id) {
     if (open === id) return;
-    if (open) close(open, true);
+    if (open) close(open);
     open = id; last = 0;
     var seed = (Date.now() & 0xffffff) || 1;
-    S = id === 'rm_fair' ? { t: 0, sel: fairSel, kind: 'fair' } : id === 's_beads' ? beadsNew(true) : id === 's_shells' ? shellsNew(true, seed) : kiteNew(true);
+    S = id === 's_beads' ? beadsNew(true) : id === 's_shells' ? shellsNew(true, seed) : kiteNew(true);
     NEU.activeMinigame = id;
     mount(id);
     addEventListener('keydown', onKey, true);
@@ -985,10 +928,9 @@
     addEventListener('blur', blur);
     if (NEU.kernel.current() !== id) NEU.kernel.push(id);
   }
-  function close(id, quiet?) {
+  function close(id) {
     if (open !== id) return;
-    var back = fromFair && id !== 'rm_fair' && !quiet;
-    open = null; S = null; fromFair = false;
+    open = null; S = null;
     removeEventListener('keydown', onKey, true);
     removeEventListener('keyup', onKey, true);
     removeEventListener('blur', blur);
@@ -998,7 +940,6 @@
     if (ui && ui.box.parentNode) ui.box.parentNode.removeChild(ui.box);
     ui = null;
     if (NEU.kernel && NEU.kernel.current() === id) NEU.kernel.pop();
-    if (back) show('rm_fair');
   }
   function register(id) {
     NEU.kernel.register(id, {
@@ -1011,7 +952,12 @@
       snapshot: function () { return NEU.gfx && NEU.gfx.mounted === id ? NEU.gfx.snapshot() : (ui ? ui.cv : null); }
     });
   }
-  if (NEU.kernel) ['rm_fair', 's_beads', 's_shells', 's_wind'].forEach(register);
+  if (NEU.kernel) ['s_beads', 's_shells', 's_wind'].forEach(register);
+  NEU.savanna = NEU.savanna || {};
+  NEU.savanna.open = function (name) {
+    var sc = NEU.kernel && NEU.kernel.scenes[name.indexOf('s_') === 0 ? name : 's_' + name];
+    if (sc && sc.open) sc.open();
+  };
 
   /* ══ proof: the same step functions, played by a script ═══════════ */
   function proveBeads() {
@@ -1078,14 +1024,7 @@
     return { ok: !why, note: note };
   }
 
-  NEU.remakes.fair = {
-    title: 'the village fair',
-    start: function () {
-      if (NEU.save) { NEU.save.flag('s_beads', 0); NEU.save.flag('s_shells', 0); NEU.save.flag('s_wind', 0); }
-      if (open) close(open, true);
-      fairSel = 0;
-      show('rm_fair');
-    },
+  NEU.fair = {
     proof: proof,
     state: function () {
       if (!S) return { game: null };

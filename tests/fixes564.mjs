@@ -16,8 +16,6 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 let pass = 0, fail = 0;
 const ok = (n, c) => { c ? (pass++, console.log('  ok   ' + n))
                          : (fail++, console.log('  FAIL ' + n)); };
-const MARKS = [60, 120, 180, 240, 300];
-const V = ['deadtree', 'brokensign', 'rustcar', 'dunecrest', 'roofs'];
 
 console.log('\n1. photograph opens, replays, and is capturable');
 {
@@ -79,36 +77,11 @@ console.log('\n3. reduced motion holds the photograph still');
   t.w.close();
 }
 
-console.log('\n4. sand path landmarks and growing horizon');
+console.log('\n4. the sand');
 {
-  const { rooms, tilesets } = loadRooms(ROOT, ['rooms-s.js']);
-  const sand = rooms.s0_sand;
-  ok('the sand room loads', !!sand && sand.tiles.split('\n')[0].length === 362);
-  const props = (sand.entities || []).filter(e => e.t === 'savannaprop' && V.indexOf(e.v) >= 0);
-  const at = v => props.filter(e => e.v === v).map(e => e.x);
-  ok('five landmarks sit at the planned columns',
-     V.every((v, i) => at(v).indexOf(MARKS[i]) >= 0));
-  const solid = tilesets.savanna.solid;
-  const grid = sand.tiles.split('\n').filter(r => r.length);
-  ok('landmarks stand on walkable sand', props.every(e => e.y > 0 && e.y < grid.length &&
-     solid.indexOf(grid[e.y].charAt(e.x)) < 0));
-  ok('the sand path is still walkable end to end',
-     stranded(ROOT, ['rooms-s.js']).filter(s => s.startsWith('s0_sand:')).length === 0);
-  ok('the whole-room dusk layer is still declared',
-     (sand.entities || []).some(e => e.t === 'savannafx' && e.roomSpan));
-
   const t = boot();
-  const N = t.NEU;
-  ok('all five landmark sprites are known', V.every(v => !!N.savannaLook.props[v]));
-  N.engine.enter('s0_sand', 'west'); t.pump(2);
-  const room = N.engine.api.room;
-  const h = x => N.savannaLook.horizonHeight(room, x);
-  const hs = MARKS.map(x => h(x));
-  ok('horizon grows at each landmark',
-     h(0) === 0 && MARKS[0] > 0 &&
-     hs.every((v, i) => i === 0 || v > hs[i - 1]));
-  ok('horizon is time-free under reduced motion',
-     N.savannaLook.horizonHeight(room, 300) === N.savannaLook.horizonHeight(room, 300));
+  const p = t.NEU.dunes.proof();
+  ok('dunes: every basin is reachable and nothing traps', p.ok, p.note);
   t.w.close();
 }
 

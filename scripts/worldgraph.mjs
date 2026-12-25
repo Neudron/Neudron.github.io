@@ -12,7 +12,7 @@ if (!fs.existsSync(path.join(ROOT, 'tests', 'reach.mjs'))) {
   process.exit(2);
 }
 const { loadRooms } = await import('../tests/reach.mjs');
-const ROOM_FILES = ['rooms-a.js', 'rooms-d.js', 'rooms-e.js', 'rooms-g.js', 'rooms-p.js', 'shaft.js', 'rooms-s.js', 'rooms-x.js', 'shaft.js',
+const ROOM_FILES = ['rooms-a.js', 'rooms-d.js', 'rooms-e.js', 'rooms-g.js', 'rooms-p.js', 'shaft.js', 'rooms-s.js', 'dunes.js', 'rooms-x.js', 'shaft.js',
   'gen-wex-woods.js', 'gen-wex-city.js', 'gen-wex-savanna.js', 'gen-wex-lab.js'];
 const PLAT_FILES = ['mountain.js', 'dungeon.js'];
 const MODE_EDGES = [

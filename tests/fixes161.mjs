@@ -16,7 +16,7 @@ const MODULES = [
   'act4/act4.js', 'act4/look-dungeon.js', 'act4/dungeon.js', 'act4/dgn-foes.js', 'act4/polt-fx.js', 'act4/dgn-polt.js', 'act4/boss-polt.js',
   'act4/look-mountain.js', 'act4/mountain.js', 'act4/rooms-a.js', 'act4/rooms-p.js',
   'act4/cart.js', 'act4/elevator.js', 'act4/note.js', 'act4/photo.js',
-  'act4/rooms-d.js', 'act4/rooms-s.js'
+  'act4/rooms-d.js', 'act4/rooms-s.js', 'act4/fair.js', 'act4/dunes.js'
 ];
 
 function boot() {

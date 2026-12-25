@@ -1,21 +1,13 @@
 /* dunes.ts — "the sand carries you". s0_sand as five basins of smooth sand that slides you until
    something stops you: one slide, a route of three, a stone that becomes your stop, a choice with a
    half-buried secret, and one long ride down into the village lights. R takes a basin again.
-
-   REPLACES: js/act4/rooms-s.ts "s0 the sand" (sandTiles, trees, LANDMARKS, room('s0_sand'), ~lines 55-68 and 572-615).
-   Same room id, same three exits and spawn names, same flag s0_seen, same savanna painter underneath.
-   New flags: s0_bar (thorn bar lifted), s0_bell (the secret, +40 coins).
-
-   ENGINE CHANGES IF ACCEPTED (all wrapped from here, all inert outside s0_sand):
-   - engineLook.weatherStep: used as the room's per-step hook (a room `update(dt)` hook would replace it)
-   - engineLook.drawPlayerPixi: lean while sliding (a `room.pose` hook)
-   - juice.overlay: the village horizon during the ride (a `room.overlay` hook)
-   - R is taken in the capture phase so it resets one basin without the reset speech (a `room.onKey('r')` hook) */
+   Flags: s0_seen, s0_bar (thorn bar lifted), s0_bell (the secret, +40 coins).
+   Room hooks used: tick (the slide), pose (the lean), overlay (the village), reset (R). */
 (function () {
   'use strict';
   var NEU = window.NEU = window.NEU || {};
   var E = NEU.engine, KK = NEU.engineKinds, LK = NEU.engineLook;
-  if (!E || !KK || !LK) return;
+  if (!E) return;
 
   var T = 16, ID = 's0_sand', MX = 6, MY = 4;
   var SLIDE = 215, RIDE = 205;
@@ -309,14 +301,13 @@
     var k = NEU.keys && NEU.keys.route ? NEU.keys.route(e.key, {}).to : e.key;
     return k && k.length === 1 ? k.toLowerCase() : k;
   }
-  window.addEventListener('keydown', function (e) {
+  if (window.addEventListener) window.addEventListener('keydown', function (e) {
     if (!here()) return;
     var k = keyName(e);
     if (k === 'ArrowUp' || k === 'w') held.up = true;
     if (k === 'ArrowDown' || k === 's') held.down = true;
-    if (k === 'r' && !e.repeat && !modal() && !e.ctrlKey && !e.metaKey) { e.stopImmediatePropagation(); e.preventDefault(); retake(); }
   }, true);
-  window.addEventListener('keyup', function (e) {
+  if (window.addEventListener) window.addEventListener('keyup', function (e) {
     var k = keyName(e);
     if (k === 'ArrowUp' || k === 'w') held.up = false;
     if (k === 'ArrowDown' || k === 's') held.down = false;
@@ -446,7 +437,9 @@
     if (s) return s;
     var cv = mk(w, h), g = cv.getContext('2d');
     paint(function (x, y, ww, hh, c) { g.fillStyle = c; g.fillRect(x, y, ww, hh); });
-    var src = g.getImageData(0, 0, w, h), a = src.data, out = g.createImageData(w, h), o = out.data, x, y, i;
+    var src = g.getImageData(0, 0, w, h), out = g.createImageData(w, h);
+    if (!out || !out.data) return (sprites[key] = cv);   /* a stub canvas: no pixels to rim */
+    var a = src.data, o = out.data, x, y, i;
     for (y = 0; y < h; y++) for (x = 0; x < w; x++) {
       i = (y * w + x) * 4;
       if (a[i + 3]) { o[i] = a[i]; o[i + 1] = a[i + 1]; o[i + 2] = a[i + 2]; o[i + 3] = 255; }
@@ -546,7 +539,7 @@
   function kind(t, def) {
     def.drawPixi = function (root, e, d) { def.draw(LK.pixiContext(root, { prefix: 'engine/room/' }), e, d); };
     if (!def.interactive) def.interactive = function () { return false; };
-    KK.kind(t, def);
+    if (KK) KK.kind(t, def);
   }
 
   /* the ground, and everything that lies on it */
@@ -730,7 +723,7 @@
     ent('exit', 93, 15, { to: 's1_gate', spawn: 'west', style: 'arch' }),
     ent('exit', 58, 0, { to: 'wex_savanna_01', spawn: 'from_sand_path', style: 'arch' })
   );
-  E.register(ID, {
+  var room = E.register(ID, {
     tileset: 'savanna',
     tiles: MAP.map(function (r) { return r.replace(/[TQGBSo]/g, ':'); }).join('\n'),
     spawns: {
@@ -739,6 +732,10 @@
       b4: { x: 52, y: 14, face: 'right' }, b5: { x: 69, y: 13, face: 'right' }
     },
     entities: ents,
+    tick: step,
+    pose: pose,
+    reset: retake,
+    overlay: function (g, w, h) { drawVista(g, w, h); },
     onEnter: function (c) {
       var es = c.ents(), i;
       if (st.mode !== 'walk') { c.cine(false); st.mode = 'walk'; }
@@ -754,29 +751,18 @@
     }
   } as any);
 
-  /* ── the three hooks ────────────────────────────────────────────── */
-  var weather = LK.weatherStep;
-  LK.weatherStep = function (dt, room) {
-    weather.apply(LK, arguments);
-    if (room && room.id === ID) { if (!(NEU.juice && NEU.juice.frozen && NEU.juice.frozen()) || st.mode !== 'walk') step(dt); }
-    else if (st.mode !== 'walk') { st.mode = 'walk'; E.api.cine(false); }
-  };
-  var player = LK.drawPlayerPixi;
-  LK.drawPlayerPixi = function (root, sx, sy, face, walked, moving, s, now, extra) {
-    if (!here() || st.mode === 'walk' || still()) return player.apply(LK, arguments);
+  if (NEU.chase && NEU.chase.bind) NEU.chase.bind(room);
+
+  /* the lean: true when it drew the body itself */
+  function pose(root, sx, sy, face, s, now, extra) {
+    if (st.mode === 'walk' || still()) return false;
     var c = LK.acquirePixi ? LK.acquirePixi(root, 'Container') : new NEU.gfx.pixi.Container();
     if (!c.parent) root.addChild(c);
     c.position.set(sx, sy);
     c.skew.set(st.dx * 0.26, 0);
     c.scale.set(1, st.dy && !st.dx ? (st.dy > 0 ? 0.9 : 1.08) : 0.95);
-    player.call(LK, c, 0, 0, face, 0, false, s, now, extra);
-  };
-  if (NEU.juice && NEU.juice.overlay) {
-    var over = NEU.juice.overlay;
-    NEU.juice.overlay = function (g, w, h) {
-      if (here()) drawVista(g, w, h);
-      return over.apply(NEU.juice, arguments);
-    };
+    LK.drawPlayerPixi(c, 0, 0, face, 0, false, s, now, extra);
+    return true;
   }
 
   /* ── proof: the whole map, by the play rules ───────────────────── */
@@ -793,15 +779,15 @@
           var others = s.s.filter(function (_, k) { return k !== si; }).concat([s.c]);
           if (!solid(nx + d[0], ny + d[1], others, s.bar)) {
             st2 = s.s.slice(); st2[si] = carry(nx + d[0], ny + d[1], d[0], d[1], others, s.bar);
-            out.push({ c: s.c, s: st2, bar: s.bar, cost: 1 });
+            out.push({ c: s.c, s: st2, bar: s.bar, cost: 1, dir: i });
           }
           continue;
         }
-        if (!s.bar && ny === 19 && (nx === 90 || nx === 91) && s.c[1] < 19) out.push({ c: s.c, s: s.s, bar: 1, cost: 0 });
+        if (!s.bar && ny === 19 && (nx === 90 || nx === 91) && s.c[1] < 19) out.push({ c: s.c, s: s.s, bar: 1, cost: 0, dir: i });
         if (solid(nx, ny, s.s, s.bar)) continue;
-        if (!sand(nx, ny)) out.push({ c: [nx, ny], s: s.s, bar: s.bar, cost: 0 });
-        else if (inChute(nx, ny)) out.push({ c: [89, 15], s: s.s, bar: s.bar, cost: 1 });
-        else { end = carry(nx, ny, d[0], d[1], s.s, s.bar); out.push({ c: end, s: s.s, bar: s.bar, cost: 1 }); }
+        if (!sand(nx, ny)) out.push({ c: [nx, ny], s: s.s, bar: s.bar, cost: 0, dir: i });
+        else if (inChute(nx, ny)) out.push({ c: [89, 15], s: s.s, bar: s.bar, cost: 1, dir: i });
+        else { end = carry(nx, ny, d[0], d[1], s.s, s.bar); out.push({ c: end, s: s.s, bar: s.bar, cost: 1, dir: i }); }
       }
       return out;
     }
@@ -815,9 +801,12 @@
     add({ c: exits.west, s: STONES, bar: 0 }, 0);
     while (q.length) {
       var n = q.shift();
-      if (!n.to.length) next(n.st).forEach(function (m) { var k = add(m, n.d + m.cost); n.to.push([k, m.cost]); k.from.push(n); });
+      if (!n.to.length) next(n.st).forEach(function (m) { var k = add(m, n.d + m.cost); if (!k.prev && k !== list[0]) k.prev = [n, m.dir]; n.to.push([k, m.cost]); k.from.push(n); });
       else n.to.forEach(function (t) { if (n.d + t[1] < t[0].d) { t[0].d = n.d + t[1]; q.push(t[0]); } });
     }
+    /* one way home as arrow presses (0 up 1 down 2 left 3 right), for a driven playthrough */
+    var route: number[] = [], w: any = list.filter(function (m) { return m.st.c[0] === 92 && m.st.c[1] === 15; })[0];
+    for (; w && w.prev; w = w.prev[0]) route.unshift(w.prev[1]);
     var toEast = best(exits.east), toNorth = best(exits.north), toBell = best([61, 5]);
     add({ c: exits.east, s: STONES, bar: 0 }, 0); add({ c: exits.north, s: STONES, bar: 0 }, 0);
     while (q.length) { n = q.shift(); if (!n.to.length) next(n.st).forEach(function (m) { var k = add(m, n.d + m.cost); n.to.push([k, m.cost]); k.from.push(n); }); }
@@ -842,16 +831,10 @@
     for (s = 0; s < TOTAL - 24; s += 4) { var a = pathAt(s); if (!sand(Math.floor(a.x / T), Math.floor((a.y - 1) / T)) && a.x > 71 * T && a.x < 89 * T) off++; }
     var end = pathAt(TOTAL);
     var ok = trapped === 0 && rBad.length === 0 && off === 0 && !sand(Math.floor(end.x / T), Math.floor((end.y - 1) / T)) && toEast < 1e9 && toNorth < 1e9;
-    return { ok: ok, note: list.length + ' states; trapped ' + trapped + '; need-R ' + needR + '; R-fails ' + rBad.length + '; slides west->east ' + toEast + ', west->secret ' + toBell + ', west->north ' + toNorth + '; ride ' + Math.round(TOTAL / T) + ' tiles, off-sand ' + off };
+    return { ok: ok, route: route, note: list.length + ' states; trapped ' + trapped + '; need-R ' + needR + '; R-fails ' + rBad.length + '; slides west->east ' + toEast + ', west->secret ' + toBell + ', west->north ' + toNorth + '; ride ' + Math.round(TOTAL / T) + ' tiles, off-sand ' + off };
   }
 
-  NEU.remakes.dunes = {
-    title: 'the sand carries you',
-    start: function () {
-      st.told = false; st.from = null;
-      if (NEU.save) { NEU.save.flag('s0_seen', 0); NEU.save.flag('s0_bar', 0); NEU.save.flag('s0_bell', 0); }
-      E.enter(ID, 'west');
-    },
+  NEU.dunes = {
     proof: proof,
     state: function () {
       var p = E.api.playerAt();

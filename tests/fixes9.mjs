@@ -81,7 +81,7 @@ console.log('\n1. eighteen rooms, no dangling exits');
   /* d2's portal leads into rooms-g (h3_trip), which this boot does not
      load: a target counts if ANY shipped rooms file registers it. */
   /* megaplan W6/W7: e_study and s0_sand are registered world areas */
-  const all = Object.keys(loadRooms(ROOT, ['rooms-a.js', 'rooms-d.js', 'rooms-g.js', 'rooms-e.js', 'rooms-s.js',
+  const all = Object.keys(loadRooms(ROOT, ['rooms-a.js', 'rooms-d.js', 'rooms-g.js', 'rooms-e.js', 'rooms-s.js', 'dunes.js',
     'gen-wex-woods.js', 'gen-wex-city.js', 'gen-wex-savanna.js', 'gen-wex-lab.js']).rooms);
   const bad = [...new Set(targets.filter(t => !NEU.engine.rooms.includes(t) && !all.includes(t)))];
   ok('>>> every exit in both zones lands somewhere <<<', bad.length === 0);

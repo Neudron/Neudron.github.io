@@ -2149,7 +2149,9 @@
       if (!dr.e) {
         if (L && !hideTransitionPlayer && dr.player) {
           var pextra = { settle: settle > 0, act: playerAct && playerAct.name, actP: playerAct ? 1 - playerAct.t / playerAct.max : 0, sit: sitting };
-          L.drawPlayerPixi(art, sx(drawPX), sy(drawPY) - (sitting ? 11 * S : 0), face, walked, moving, S, now, pextra);
+          /* room.pose: a room may draw the body its own way (dunes: the lean into a slide) */
+          if (!(room.pose && room.pose(art, sx(drawPX), sy(drawPY), face, S, now, pextra)))
+            L.drawPlayerPixi(art, sx(drawPX), sy(drawPY) - (sitting ? 11 * S : 0), face, walked, moving, S, now, pextra);
         } else if (L && !hideTransitionPlayer && dr.cat && cat && L.drawCatPixi) {
           L.drawCatPixi(art, sx(drawCX), sy(drawCY), cat.face, cat.walked, cat.moving, S, now);
         }
@@ -2211,6 +2213,7 @@
       NEU.juice.end(jp, shook);
       var op = PC(), tf = ctx.getTransform();
       if (pixiMounted()) op.scale(tf.a, tf.d);
+      if (room.overlay) room.overlay(op, w, h);   /* a room's own screen-space picture, under the flash */
       NEU.juice.overlay(op, w, h);
     }
     if (fade > 0) {
@@ -2333,7 +2336,8 @@
         else resetQueued = true;
         return;
       }
-      resetPuzzle();
+      if (room.reset && !modal()) room.reset();   /* a room with its own, smaller R */
+      else resetPuzzle();
       return;
     }   /* R still works over a line */
     if (e.key === 'u' || e.key === 'U') { e.preventDefault(); if (!e.repeat && !busy && !frozenNow() && !(NEU.inv && NEU.inv.isOpen && NEU.inv.isOpen())) undoPush(); return; }

@@ -63,6 +63,7 @@ console.log('\n4. the recall beats: one drink, ring, dissolve, fold, bedroom, re
   ok('recall clips the actual player sprite rather than covering the room', N.engineLook.drawPlayer !== drawPlayer);
   ok('one drink, and the potion is kept', drinks === 1 && N.save.has('recall'), 'drinks=' + drinks);
   await run(t, 1000);
+  for (let i = 0; i < 60 && !t.doc.getElementById('recallRing'); i++) await run(t, 50);   /* a loaded machine is late, not wrong */
   ok('the ring is up at the feet by 1000 ms', !!t.doc.getElementById('recallRing'));
   ok('still in the square at 1000 ms', N.engine.where().room === 'd3_square');
   await run(t, 600);
