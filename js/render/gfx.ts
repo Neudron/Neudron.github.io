@@ -11,12 +11,12 @@ import { registerDev } from '../exo/dev.ts';
   function on(_name: string): boolean { return true; }
   /* a bullet has to be seen against its arena: these fights take the grade at part strength. The quiz and the photo desk are half page layers: css grades them whole (#ash) */
   const FIGHT: Record<string, number> = { scal: 1, exo: 1, draedon: 1, bullet: 1, dark: 1, quiz: 0, photo: 0 };   /* 1 = part strength (MOOD.fight), 0 = none */
-  /* pixelation grid target (short-side virtual lines): walk/plat snap to ~270 lines (3px at 720p, 4px at 1080p); fights stay finer (~360 lines) so bullets stay sharp; HUD strips stay unpixelated */
+  /* pixelation grid target (short-side virtual lines): 1080 lines = one device pixel up to 1080p, Neu's F2 choice; HUD strips stay unpixelated */
   const PIX_FINE = new Set(['scal', 'exo', 'draedon', 'bullet', 'dark', 'polt', 'rhythm']);
   const HUD_GUARD: Record<string, number> = { plat: -56, scal: 54, exo: 54, draedon: 54, bullet: 54, dark: 54, polt: 54, rhythm: 54 };
 
   /* the grade's live knobs (js/studio edits them): colour kept, darkness, darkness in a fight, pixel lines, pixel lines in a fight */
-  const MOOD = { keep: 1, dark: 0.90, fight: 0.54, lines: 270, fightLines: 360 };
+  const MOOD = { keep: 1, dark: 0.90, fight: 0.54, lines: 1080, fightLines: 1080 };
 
   /* No 2D fallback for players (ruling R4/C11): if WebGL cannot start, the
      recovery screen (DOM) replaces the game. ?renderer=2d is a capture

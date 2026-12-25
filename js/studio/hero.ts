@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var NEU: any = (window as any).NEU, S: any = NEU.studio, L: any = NEU.engineLook;
-  var SHIPPED = 'grave-wrap', list: any[] = [], pick = SHIPPED, pal: any = {}, timer: any = 0, frame = 0, views: any[] = [], hot = '';
+  var SHIPPED = 'hidden-gaze', list: any[] = [], pick = SHIPPED, pal: any = {}, timer: any = 0, frame = 0, views: any[] = [], hot = '';
   var original = clone(L.hero);
 
   function clone(v) { return JSON.parse(JSON.stringify(v)); }
@@ -64,7 +64,7 @@
     draw: function (el) {
       var h = S.h, now = source(pick), used: any = {};
       views = [];
-      el.appendChild(S.title((byId(pick) || { name: 'Grave Wrap' }).name));
+      el.appendChild(S.title((byId(pick) || { name: 'Hidden Gaze' }).name));
       el.appendChild(view(pick, ['front', 'side', 'back', 'sit', 'crouch'], 4));
       ['front', 'side', 'back'].forEach(function (p) { rows(now, p).forEach(function (line) { for (var i = 0; i < line.length; i++) used[line[i]] = (used[line[i]] || 0) + 1; }); });
       el.appendChild(S.note('Colours, most used first. Point at one to see where it sits.'));
@@ -83,7 +83,7 @@
         el.appendChild(h('div', { 'class': 'st-item' }, [view(v.id, ['front', 'side', 'back'], 2), h('span', { style: 'flex:1', text: v.name + ': ' + v.note }),
           S.button(v.id === pick ? 'wearing' : 'wear', function () { S.commit('hero', [{ key: 'look', from: pick, to: v.id }]); S.refresh(); }, v.id === pick)]));
       });
-      el.appendChild(S.note('The ending, the quiz podium and the rhythm duel have their own larger drawings of the hero, still Grave Wrap. They follow when you hand your config over.'));
+      el.appendChild(S.note('The quiz podium and the rhythm duel have their own larger drawings of the hero: they stay as shipped whichever look you wear.'));
     } });
 
   fetch('/js/studio/heroes.json').then(function (r) { return r.json(); }).then(function (l) { list = l; wear(); if (S.open && S.tabName === 'hero') S.refresh(); },

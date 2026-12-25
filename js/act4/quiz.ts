@@ -338,14 +338,39 @@
   }
 
   /* YOU, behind the podium. The walk hero, closer up. */
-  var HPAL = { k: '#1B1426', h: '#2F2542', H: '#4C3B69', j: '#7560A0', J: '#9A84C4', s: '#F3E2D4', S: '#D2AFAC', e: '#1B1426', o: '#FFFFFF', p: '#E59AA4', m: '#A65468', c: '#6C57AC', C: '#9680DA', d: '#493A80', D: '#332860', w: '#EDE2F4', W: '#B7A2D2', a: '#463F58', r: '#75698C', q: '#332D43', y: '#FFD34E' };
-  var HAIR = ['.............kk.............', '...........kkHjk............', '........kkkkhHHkkkk.........', '......kkhhhHHHHhhhhkk.......', '....kkhhHHHHHHHHhhhhhkk.....', '...khhHHjjjHHHHHHhhhhhhk....', '..khhHjjJJjjHHHHhhhhhhhhk...', '..khHHjJJjjHHHHhhhhHhhhhk...', '.khhHjjjjHHHHhhhhhhHHhhhhk..', '.khHHjjHHHHhhhhhhhhhHHhhhk..', '.khHHjHHHhhhhhhhhhhhhHhhhk..', 'khhHHHHHhhhhhhhhhhhhhhhhhhk.', 'khHHHHhhhsshhhhhhsshhhhhhhk.', 'khHHhhhhssshhhhhsssshhhhhhk.', 'khhHhhhsssSshhhSsssssShhhhk.', 'khhhhhSssssSSSSsssssssshhhk.'];
-  var FACE = ['khhhhSseeessssssseeesShhhhk.', 'khhhhsseoessssssseoesshhhhk.', 'khhhhsseeessssssseeesshhhhk.', '.khhhsseeessssssseeesshhhk..', '.khhhpppssssssssssspppHhhk..', '..khhsppssssmmmssssppshhk...', '...kkSssssssssssssssSkk.....'];
-  var BODY = ['.....kkSSsssssssssSkk.......', '....kwwwwwwwwwwwwwwwwk......', '...kwwwwwwWWwWWWwwwwwwk.....', '..krwwWWwwwwwwwwwWWwwaqk....', '.kraawwWWWWWWWWWWWwaaqqdk...', '.kraaaccwwwwwwwwwcaaaqqqk...', 'kraaacCCcccccccccccaaaqqqk..', 'kraaakCccccyyccccccdaaaqqk..', 'kraaakCccccyyccccccdaaaqqk..', 'kraaakCcccccccccccddaaaqqk..', 'kraaqkCcccccccccccddkaaqqk..', 'kssssSkcccccccccccdkSssssk..'];
+  var HPAL = { k: '#1B1426', x: '#261D38', h: '#37294F', H: '#54407C', j: '#846CB4', J: '#A896D2', s: '#F3E2D4', S: '#CFABAB', z: '#553D60', m: '#3A2434', c: '#6C57AC', C: '#9680DA', d: '#493A80', D: '#332860', w: '#EDE2F4', W: '#B7A2D2', q: '#332D43', y: '#FFD34E' };
+  var HAIR = [
+    '.................kkk.........',
+    '.....kk.........kjHk.........',
+    '.....khkk.....kkjHhk.........',
+    '......khhkkkkkHHHhkk.kk......',
+    '....kkkhhHHHHHHHhhhkkhk......',
+    '...khhHHHHHHHHHHHhhhhhhkk....',
+    '.kkkhHHjjjHHHHHHhhhhhhk......',
+    '..khHHjJJjjHHHHHhhhhhhhkkkk..',
+    '...kHjJJjjHHHHHhhhhHhhhhhk...',
+    '..khHjjjjHHHHhhhhhhHHhhhxk...',
+    'kkhHHjjHHHHhhhhhhhhhHHhhxxk..',
+    '.khHHjHHHhhhhhhhhhhhhHhhxxkkk',
+    '..khHHHHHhhhxhhhhhhhhhhxxxk..',
+    '.khHHHHhhhxhhhhxhhhhxhhhxxk..',
+    'khHHhhhhxhhhhxhhhxhhhhxhhxxk.',
+    'khhHhhhxzhhxhzhhxzhhxhzxhxxk.',
+    'khhhhxhzzzxzzzzxzzzzxzzhhxxk.'];
+  var FACE = ['khhhxzzzzzzzzzzzzzzzzzhxhxxk.', 'khhxhzzzzzzzzzzzzzzzzzxhhxxk.', 'khhhxzzzzzzzzzzzzzzzzzhhxxxk.', '.khhxsszzsssssssssszzshhxxk..', 'kkhhxssssssssssssssssshxxxk..', 'khhxhsssssssmmmmssssssxhxxkk.', 'khhhxkSssssssssssssSSkhhxxk..'];
+  /* the ragged ends over the shoulders, in front of the coat */
+  var LOCKS = [
+    'khhhxk...............khhxxk..',
+    'khHhxk...............khxhxk..',
+    '.khhxxk.............khhxxkk..',
+    'kkhxhk...............kxhxk...',
+    '.khhk.k..............kkhxxk..',
+    '.kxk..................k.kxk..',
+    '..k......................k...'];
+  var BODY = ['.....kkSSsssssssssSkk.......', '....kwwwwwwwwwwwwwwwwk......', '...kcwwwwwwWWwWWwwwwck.....', '..kCccwwwwwwwwwwwwcccdk....', '.kCccccwwWWWWWWwwccccdDk...', '.kCcccccWwwwwwwWcccccdDk...', 'kCcccdcccWwwwwWcccdccdDDk..', 'kCcccdkccWwwwwWcckdccdDDk..', 'kCcccdkcccWwwWccckdccdDDk..', 'kCcccdkcccWwwWccckdccdDDk..', 'kCccddkccccWWcccckddcdDDk..', 'kssssSkcccccccccccdkSssssk..'];
   var MOOD = {
-    blink: { 0: 'khhhhSssssssssssssssssShhhk.', 1: 'khhhhsssssssssssssssssshhhk.', 2: 'khhhhsseeessssssseeesshhhhk.', 3: '.khhhssssssssssssssssshhhk..' },
-    glad: { 0: 'khhhhSssessssssssseessShhhk.', 1: 'khhhhssesessssssseseshhhhhk.', 2: 'khhhhsesssesssssesssehhhhhk.', 3: '.khhhssssssssssssssssshhhk..', 5: '..khhsppsssmmmmmsssppshhk...', 6: '...kkSssssssmmmssssssSkk....' },
-    sad: { 0: 'khhhhSsssseessssseesssShhhk.', 1: 'khhhhsseesssssssssseeshhhhk.', 2: 'khhhhsseeessssssseeesshhhhk.', 5: '..khhssssssmmmmmsssssshhk...' }
+    glad: { 3: '.khhxsssssssssssssssssshhxk..', 4: 'kkhhxssssmmmmmmmmsssssxxxxk..', 5: 'khhxhssssssmmmmmmsssssxhxxkk.' },
+    sad: { 5: 'khhxhsssssssmmmmssssssxhxxkk.', 6: 'khhhxkSssssmssssmssSSkhhxxk..' }
   };
   function blit(g, a, x, y, pal) {
     for (var j = 0; j < a.length; j++) for (var i = 0, n; i < a[j].length; i += n) {
@@ -360,10 +385,10 @@
   var OPEN = BODY.map(function (r, q) { return q < 6 ? r : '.....k' + (q > 9 ? BODY[9] : r).slice(6, 20) + 'k'; });
   function you(g, n) {
     var glad = look.pose === 'cheer' && (state === 'reveal' || ended), sad = state === 'reveal' && look.pose === 'shrug';
-    var m = glad ? MOOD.glad : sad ? MOOD.sad : !reduced && n % 38 < 1 ? MOOD.blink : null;
+    var m = glad ? MOOD.glad : sad ? MOOD.sad : null;
     var y = 74 + (sad ? 3 : 0) + (reduced ? 0 : glad ? -((n >> 1) & 1) * 2 : (n >> 3) & 1), f = FACE.map(function (r, q) { return (m && m[q]) || r; });
     if (glad) { blit(g, SLEEVE, 72, y + 12, HPAL); blit(g, LEFT.map(function (r) { return (r + '............').slice(0, 12).split('').reverse().join(''); }), 101, y + 12, HPAL); }
-    blit(g, glad ? OPEN : BODY, 79, y + 23, HPAL); blit(g, HAIR, 79, y, HPAL); blit(g, f, 79, y + 16, HPAL);
+    blit(g, glad ? OPEN : BODY, 79, y + 23, HPAL); blit(g, LOCKS, 79, y + 24, HPAL); blit(g, HAIR, 79, y - 1, HPAL); blit(g, f, 79, y + 16, HPAL);
   }
 
   var GLYPH = { A: ['.#.', '#.#', '###', '#.#', '#.#'], P: ['##.', '#.#', '##.', '#..', '#..'], L: ['#..', '#..', '#..', '#..', '###'], U: ['#.#', '#.#', '#.#', '#.#', '###'], S: ['.##', '#..', '.#.', '..#', '##.'], E: ['###', '#..', '##.', '#..', '###'] };

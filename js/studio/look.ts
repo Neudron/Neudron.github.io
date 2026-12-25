@@ -6,9 +6,9 @@
   var S: any = NEU.studio;
   if (!S) return;
 
-  var SHIPPED_MOOD: any = { keep: 1, dark: 0.90, fight: 0.54, lines: 270, fightLines: 360 };
+  var SHIPPED_MOOD: any = { keep: 1, dark: 0.90, fight: 0.54, lines: 1080, fightLines: 1080 };
   var SHIPPED_RAMP = [
-    [0, 0, 0.004], [0.062, 0.053, 0.098], [0.128, 0.107, 0.194], [0.228, 0.196, 0.324],
+    [0, 0, 0.004], [0.063, 0.055, 0.098], [0.128, 0.107, 0.194], [0.228, 0.196, 0.324],
     [0.374, 0.332, 0.486], [0.564, 0.518, 0.656], [0.800, 0.762, 0.832], [0.958, 0.935, 0.906]
   ];
   var DARKER_RAMP = [

@@ -47,7 +47,7 @@ void main(){
   finalColor = vec4(clamp(mix(c, g, uMood.y), 0.0, 1.0) * src.a, src.a);
 }`;
 
-const RAMP = [0.0, 0.0, 0.004, 0.062, 0.053, 0.098, 0.128, 0.107, 0.194, 0.228, 0.196, 0.324, 0.374, 0.332, 0.486, 0.564, 0.518, 0.656, 0.800, 0.762, 0.832, 0.958, 0.935, 0.906];
+const RAMP = [0.0, 0.0, 0.004, 0.063, 0.055, 0.098, 0.128, 0.107, 0.194, 0.228, 0.196, 0.324, 0.374, 0.332, 0.486, 0.564, 0.518, 0.656, 0.800, 0.762, 0.832, 0.958, 0.935, 0.906];
 
 export function makeGrade() {
   const fu = new UniformGroup({ uMood: { value: new Float32Array([1, 0.90, 3, 0]), type: 'vec4<f32>' as const }, uSharp: { value: new Float32Array(16), type: 'vec4<f32>' as const, size: 4 }, uRamp: { value: new Float32Array(RAMP), type: 'vec3<f32>' as const, size: 8 } });

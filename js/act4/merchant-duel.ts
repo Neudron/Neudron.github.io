@@ -14,11 +14,10 @@
     pen = A.pen; up = A.up; on = A.on;
     return (M = {
       ink: '#1B1426', brown: '#24141C',
-      hair: A.ramp(['#241A35', '#2F2542', '#3C2F57', '#4C3B69', '#7560A0', '#A896D2']),
+      hair: A.ramp(['#261D38', '#2F2443', '#37294F', '#54407C', '#846CB4', '#A896D2']),
       hood: A.ramp(['#251C4A', '#332860', '#493A80', '#6C57AC', '#9680DA', '#C0AEF4']),
       scarf: A.ramp(['#8872AE', '#B7A2D2', '#D9C9EA', '#F4ECF8']),
-      cloak: A.ramp(['#28223A', '#332D43', '#463F58', '#5C5272', '#75698C', '#978BAC']),
-      patch: A.ramp(['#2B1F28', '#453540', '#5A4652', '#8E7378', '#B09A98']),
+      boots: A.ramp(['#2E2342', '#372B4C', '#43345A', '#8A74A6', '#A892C2']),
       pale: A.ramp(['#A87F92', '#D2AFAC', '#F3E2D4', '#FFF6EA']),
       trous: A.ramp(['#1F182F', '#2C2138', '#3F314D', '#56456A', '#78648C']),
       coat: A.ramp(['#4A2A1E', '#7A4A24', '#A8742C', '#D09C3E', '#EBC667', '#FBE9AC']),
@@ -72,91 +71,62 @@
     L.poly([x - 11, top - 2, x + 1, top - 2, x - 1, top + 8, x - 3, y - 3, x - 10, y - 3, x - 12 - k, top + 7], T[2]);
     L.poly([x - 11, top - 1, x - 8, top - 1, x - 8, y - 4, x - 10, y - 4, x - 12 - k, top + 7], T[3]);
     L.line([x - 6, top + 8, x - 3, top + 7], T[1]); L.line([x + 6, top + 9, x + 10, top + 8], T[0]);
-    /* patched boots: a worn toe so the feet read on the boards */
+    /* boots: a lit toe so the feet read on the boards */
     [[-14, 0], [2, 1]].forEach(function (f) {
       var fx = x + f[0];
-      L.poly([fx + 3, y - 6, fx + 11, y - 6, fx + 12, y - 1, fx, y - 1, fx, y - 4], M.patch[f[1] ? 1 : 2]);
-      L.rect(fx, y - 4, 4, 2, M.patch[f[1] ? 3 : 4]); L.rect(fx + 5, y - 5, 3, 2, M.patch[3]);
-      L.rect(fx, y - 2, 12, 1, M.patch[f[1] ? 0 : 1]); L.rect(fx + 1, y - 1, 11, 1, M.trous[0]);
+      L.poly([fx + 3, y - 6, fx + 11, y - 6, fx + 12, y - 1, fx, y - 1, fx, y - 4], M.boots[f[1] ? 1 : 2]);
+      L.rect(fx, y - 4, 4, 2, M.boots[f[1] ? 3 : 4]); L.rect(fx + 5, y - 5, 3, 2, M.boots[3]);
+      L.rect(fx, y - 2, 12, 1, M.boots[f[1] ? 0 : 1]); L.rect(fx + 1, y - 1, 11, 1, M.trous[0]);
     });
     L.ink(M.ink); G.stamp(L, 0, 0);
   }
   function heroTorso(G, x, y, p) {
-    var H = M.hood, L = pen(HERO_W, HERO_H), t = y - 38 + p.squat, b = y - 18 + p.squat, l = p.lean, dark = p === HERO.guard || p === HERO.hurt;
-    /* the hoodie: narrow shoulders, a bell at the hem */
-    L.poly([x - 9 + l, t, x + 9 + l, t, x + 12 + l, t + 5, x + 13 + l * 0.4, b - 4, x + 12, b + 1, x - 12, b + 1, x - 13 + l * 0.4, b - 4, x - 12 + l, t + 5], H[3]);
-    L.poly([x - 9 + l, t, x - 4 + l, t, x - 7 + l * 0.5, b, x - 12, b, x - 13 + l * 0.4, b - 4, x - 12 + l, t + 5], H[4]);
-    L.poly([x + 5 + l, t, x + 10 + l, t, x + 13 + l * 0.4, b - 4, x + 12, b, x + 5, b], H[2]);
-    L.poly([x + 9 + l, t + 3, x + 12 + l, t + 5, x + 13 + l * 0.4, b - 4, x + 10, b, x + 9, b - 6], H[1]);
-    /* folds, pocket, ribbed hem */
-    L.line([x - 9 + l, t + 9, x - 5 + l, t + 11], H[3]); L.line([x + 3 + l, t + 8, x + 7 + l, t + 11], H[1]);
-    L.poly([x - 8, b - 7, x + 5, b - 7, x + 8, b - 1, x - 10, b - 1], on(up(-1)));
-    L.line([x - 7, b - 7, x + 5, b - 7], H[4]); L.line([x - 9, b - 3, x - 7, b - 7], H[4]);
-    for (var i = -12; i < 12; i += 2) L.rect(x + i, b, 1, 1, H[1]);
-    /* the small heart on the chest: the soul has left it while he dodges */
-    var e = dark ? ['#251C4A', '#251C4A'] : ['#E23B55', '#FF9AAC'];
-    L.rows(x - 5 + Math.round(l * 0.7), t + 7, ['a.a', 'baa', '.a.'], { a: e[0], b: e[1] });
-    /* hood behind the neck, scarf, its tail in the wind */
-    L.poly([x + 5 + l, t - 3, x + 13 + l, t - 1, x + 13 + l, t + 5, x + 6 + l, t + 4], H[2]);
-    L.poly([x + 9 + l, t, x + 13 + l, t, x + 13 + l, t + 5, x + 9 + l, t + 4], H[1]);
-    var S = M.scarf;
-    L.poly([x - 12 + l, t - 8, x + 11 + l, t - 8, x + 14 + l, t - 2, x + 12 + l, t + 3, x + 7 + l, t + 6, x - 7 + l, t + 7, x - 13 + l, t + 3, x - 14 + l, t - 3], S[2]);
-    L.poly([x - 12 + l, t - 7, x + 2 + l, t - 7, x - 2 + l, t - 3, x - 13 + l, t - 2], S[3]);
-    L.poly([x - 12 + l, t + 1, x + 1 + l, t + 2, x + 13 + l, t - 2, x + 12 + l, t + 3, x + 7 + l, t + 6, x - 7 + l, t + 7], S[1]);
-    L.line([x - 12 + l, t + 1, x + 1 + l, t + 2, x + 12 + l, t - 2], S[0]); L.line([x - 8 + l, t + 4, x + 2 + l, t + 5], S[2]);
-    L.poly([x + 8 + l, t, x + 13 + l, t + 1, x + 18 + l * 0.6, t + 9, x + 17 + l * 0.6, t + 15, x + 13 + l * 0.6, t + 12, x + 11 + l, t + 6], S[2]);
-    L.poly([x + 12 + l, t + 3, x + 18 + l * 0.6, t + 9, x + 17 + l * 0.6, t + 15, x + 14 + l * 0.6, t + 11], S[1]);
-    L.ink(M.ink); G.stamp(L, 0, 0);
-  }
-  /* the torn cloak: hangs open behind him from the shoulders to the shins, the hem in rags */
-  function heroCloak(G, x, y, p) {
-    var C = M.cloak, L = pen(HERO_W, HERO_H), t = y - 39 + p.squat, l = p.lean, h = y - 9;
-    L.poly([x - 9 + l, t, x + 10 + l, t, x + 17 + l, t + 7, x + 20 + l * 0.4, h - 4, x + 21, h + 2, x + 17, h - 3, x + 15, h + 4, x + 11, h - 2, x + 8, h + 1, x - 7, h + 1, x - 10, h - 3, x - 13, h + 4, x - 16, h - 2, x - 20, h + 2, x - 19 + l * 0.4, h - 5, x - 16 + l, t + 7], C[2]);
-    L.poly([x - 9 + l, t, x - 12 + l, t + 7, x - 15 + l * 0.4, h - 3, x - 20, h + 2, x - 19 + l * 0.4, h - 5, x - 16 + l, t + 7], C[4]);
-    L.poly([x + 10 + l, t, x + 17 + l, t + 7, x + 20 + l * 0.4, h - 4, x + 21, h + 2, x + 17, h - 3, x + 13 + l * 0.4, t + 14], C[1]);
-    L.line([x + 16 + l, t + 8, x + 18, h - 4], C[3]); L.line([x - 14 + l, t + 9, x - 17, h - 5], C[5]);
+    var H = M.hood, W = M.scarf, L = pen(HERO_W, HERO_H), t = y - 38 + p.squat, b = y - 18 + p.squat, l = p.lean, h = y - 13 + p.squat;
+    /* the violet coat: narrow shoulders, long skirts parted over the legs */
+    L.poly([x - 9 + l, t, x + 9 + l, t, x + 12 + l, t + 5, x + 13 + l * 0.4, b - 4, x + 14, h, x + 4, h, x + 1, b - 6, x - 2, h, x - 14, h, x - 13 + l * 0.4, b - 4, x - 12 + l, t + 5], H[3]);
+    L.poly([x - 9 + l, t, x - 4 + l, t, x - 7 + l * 0.5, b, x - 10, h, x - 14, h, x - 13 + l * 0.4, b - 4, x - 12 + l, t + 5], H[4]);
+    L.poly([x + 5 + l, t, x + 10 + l, t, x + 13 + l * 0.4, b - 4, x + 14, h, x + 6, h, x + 5, b], H[2]);
+    L.poly([x + 9 + l, t + 3, x + 12 + l, t + 5, x + 13 + l * 0.4, b - 4, x + 14, h, x + 10, h, x + 9, b - 6], H[1]);
+    /* the pale shirt and its collar, the dark belt */
+    L.poly([x - 5 + l, t, x + 4 + l, t, x + l * 0.4, b - 3, x - 3 + l * 0.4, b - 3], W[2]);
+    L.poly([x - 5 + l, t, x - 1 + l, t, x - 2 + l * 0.4, b - 3, x - 3 + l * 0.4, b - 3], W[3]);
+    L.poly([x - 9 + l, t - 3, x + 8 + l, t - 3, x + 10 + l, t + 1, x + l, t + 4, x - 10 + l, t + 1], W[2]);
+    L.line([x - 10 + l, t + 1, x + l, t + 4, x + 10 + l, t + 1], W[0]);
+    L.line([x - 12 + l * 0.4, b - 3, x + 12 + l * 0.4, b - 3], H[0]); L.line([x - 12 + l * 0.4, b - 2, x + 12 + l * 0.4, b - 2], H[1]);
+    L.rect(x - 3 + Math.round(l * 0.4), b - 3, 3, 2, W[1]);
+    L.line([x - 9 + l, t + 9, x - 7 + l, t + 13], H[2]); L.line([x + 7 + l, t + 9, x + 9 + l, t + 13], H[0]);
     L.ink(M.ink); G.stamp(L, 0, 0);
   }
   function heroHead(G, cx, cy, p) {
-    var H = M.hair, S = M.pale, L = pen(HERO_W, HERO_H), k = M.ink;
-    /* the round mass of hair, a cowlick, tufts at the nape */
-    L.ball(cx + 1, cy - 2, 18, 17, H.slice(0, 5), -0.4);
+    var H = M.hair, S = M.pale, L = pen(HERO_W, HERO_H), k = M.ink, Z = '#553D60';
+    /* wild ragged hair to the shoulders: the crown, a cowlick, the ends in rags */
+    L.ball(cx - 1, cy - 2, 18, 17, H.slice(0, 5), -0.4);
     L.poly([cx + 1, cy - 17, cx + 3, cy - 22, cx + 8, cy - 23, cx + 6, cy - 20, cx + 8, cy - 16], H[2]);
-    L.poly([cx + 2, cy - 18, cx + 4, cy - 22, cx + 7, cy - 23, cx + 4, cy - 18], H[3]);
-    L.poly([cx + 12, cy + 4, cx + 20, cy + 2, cx + 21, cy + 10, cx + 17, cy + 9, cx + 16, cy + 15, cx + 12, cy + 12, cx + 9, cy + 16, cx + 7, cy + 11], H[1]);
-    L.line([cx + 12, cy + 12, cx + 14, cy + 6], H[0]); L.line([cx + 17, cy + 9, cx + 17, cy + 4], H[0]);
-    /* the face: round cheek, small chin, turned left */
+    L.poly([cx - 11, cy - 14, cx - 17, cy - 19, cx - 9, cy - 18, cx - 6, cy - 16], H[2]);
+    L.poly([cx - 18, cy - 6, cx - 12, cy - 6, cx - 13, cy + 12, cx - 12, cy + 21, cx - 16, cy + 16, cx - 18, cy + 22, cx - 19, cy + 13, cx - 23, cy + 15, cx - 20, cy + 6, cx - 22, cy + 3], H[2]);
+    L.poly([cx + 6, cy - 6, cx + 16, cy - 8, cx + 19, cy + 3, cx + 22, cy + 5, cx + 19, cy + 9, cx + 22, cy + 18, cx + 17, cy + 15, cx + 16, cy + 23, cx + 12, cy + 17, cx + 8, cy + 21, cx + 9, cy + 9], H[1]);
+    /* the face: round cheek, small chin, turned left; its upper half in the hair's shadow */
     L.poly([cx - 14, cy - 5, cx + 7, cy - 6, cx + 9, cy + 6, cx + 6, cy + 11, cx + 1, cy + 14, cx - 7, cy + 14, cx - 12, cy + 11, cx - 14, cy + 6], S[2]);
-    L.poly([cx + 3, cy - 4, cx + 9, cy - 4, cx + 9, cy + 6, cx + 6, cy + 11, cx + 1, cy + 14, cx - 3, cy + 14, cx + 3, cy + 10, cx + 5, cy + 4], S[1]);
-    L.rect(cx - 12, cy + 8, 4, 2, '#E59AA4'); L.rect(cx + 1, cy + 8, 4, 2, '#E59AA4');
-    /* bangs: five locks over the brow, the side lock in front of the ear */
-    L.poly([cx - 15, cy - 8, cx + 10, cy - 10, cx + 13, cy + 5, cx + 10, cy + 11, cx + 8, cy + 3, cx + 6, cy + 1, cx + 5, cy - 2, cx + 1, cy + 2, cx, cy - 3, cx - 4, cy + 3, cx - 6, cy - 3, cx - 10, cy + 1, cx - 11, cy - 3, cx - 15, cy + 4, cx - 17, cy - 1], H[2]);
-    L.line([cx - 15, cy + 2, cx - 15, cy - 4], H[3]); L.line([cx - 10, cy - 1, cx - 9, cy - 6, cx - 6, cy - 11], H[3]);
-    L.line([cx - 4, cy + 1, cx - 3, cy - 5, cx, cy - 11], H[3]); L.line([cx + 1, cy, cx + 3, cy - 6], H[1]);
-    L.line([cx + 9, cy + 8, cx + 9, cy - 1, cx + 7, cy - 7], H[1]); L.line([cx + 11, cy + 4, cx + 11, cy - 3], H[3]);
+    L.poly([cx + 3, cy + 6, cx + 9, cy + 5, cx + 6, cy + 11, cx + 1, cy + 14, cx - 3, cy + 14, cx + 3, cy + 10], S[1]);
+    L.poly([cx - 14, cy - 5, cx + 8, cy - 6, cx + 9, cy + 6, cx + 4, cy + 7, cx - 8, cy + 7, cx - 14, cy + 6], Z);
+    /* bangs: long ragged locks falling into the shadow */
+    L.poly([cx - 16, cy - 9, cx + 11, cy - 10, cx + 12, cy + 12, cx + 9, cy + 6, cx + 7, cy - 1, cx + 5, cy + 4, cx + 3, cy - 3, cx, cy + 6, cx - 2, cy - 2, cx - 6, cy + 3, cx - 7, cy - 3, cx - 11, cy + 5, cx - 12, cy - 2, cx - 15, cy + 9, cx - 18, cy + 1], H[2]);
+    L.line([cx - 15, cy + 3, cx - 15, cy - 4], H[3]); L.line([cx - 11, cy + 1, cx - 10, cy - 6, cx - 7, cy - 11], H[3]);
+    L.line([cx - 1, cy + 2, cx - 2, cy - 5, cx + 1, cy - 11], H[3]); L.line([cx + 4, cy + 1, cx + 5, cy - 6], H[1]);
+    L.line([cx + 10, cy + 8, cx + 9, cy - 1, cx + 7, cy - 7], H[1]); L.line([cx + 14, cy + 14, cx + 13, cy - 3], H[3]);
+    L.line([cx - 18, cy + 14, cx - 16, cy + 4], H[3]); L.line([cx + 18, cy + 12, cx + 16, cy + 3], H[0]);
     /* the sheen: a broken band along the crown */
     L.poly([cx - 11, cy - 10, cx - 7, cy - 14, cx - 1, cy - 16, cx, cy - 14, cx - 5, cy - 12, cx - 9, cy - 8], H[4]);
     L.rect(cx + 2, cy - 15, 3, 2, H[4]); L.line([cx - 9, cy - 11, cx - 6, cy - 13], H[5]);
     L.line([cx + 14, cy - 9, cx + 17, cy - 3, cx + 17, cy + 1], H[3]);
     L.ink(k);
-    /* features */
-    var ex = cx - 10, fx = cx + 1, ey = cy + 2;
-    function eye(x) {
-      if (p.eye === 'shut') { L.line([x, ey + 3, x + 1, ey + 4, x + 3, ey + 4], k); return; }
-      if (p.eye === 'happy') { L.line([x, ey + 3, x + 1, ey + 2, x + 2, ey + 2, x + 3, ey + 3], k); return; }
-      if (p.eye === 'pain') { L.line([x, ey + 1, x + 3, ey + 3, x, ey + 5], k); return; }
-      L.rect(x, ey, 4, 6, k); L.cut(x, ey, 0, 0); L.set(x, ey, S[2]); L.set(x + 3, ey + 5, S[2]);
-      L.rect(x + 1, ey + 3, 2, 2, '#7560A0');
-      L.rect(x + (p.eye === 'up' ? 1 : 0) + 1, ey + (p.eye === 'down' ? 3 : 1), 1, 2, '#FFFFFF');
-    }
-    eye(ex); eye(fx);
-    if (p.eye === 'pain') L.rows(cx + 16, cy - 12, ['.a.', '.a.', 'aba', 'aaa', '.a.'], { a: '#8AD2EA', b: '#FFFFFF' });
+    if (p.eye === 'pain') L.rows(cx + 18, cy - 14, ['.a.', '.a.', 'aba', 'aaa', '.a.'], { a: '#8AD2EA', b: '#FFFFFF' });
     var mx = cx - 6, my = cy + 10;
     if (p.mouth === 'wide') { L.rows(mx - 1, my - 1, ['kkkkkk', 'kwwwwk', 'kmmmmk', '.krrk.', '..kk..'], { k: k, m: '#5A1A34', r: '#E0647A', w: '#FFFFFF' }); }
     else if (p.mouth === 'o') L.rows(mx, my - 1, ['.kk.', 'kmmk', 'kmrk', '.kk.'], { k: k, m: '#5A1A34', r: '#E0647A' });
     else if (p.mouth === 'grit') L.rows(mx - 1, my, ['kkkkkk', 'kwkwkw', 'kkkkkk'], { k: k, w: '#FFFFFF' });
-    else if (p.mouth === 'flat') L.rect(mx, my + 1, 3, 1, k);
-    else L.line([mx - 1, my, mx, my + 1, mx + 2, my + 1, mx + 3, my], k);
+    else if (p.mouth === 'flat') L.rect(mx, my + 1, 3, 1, '#3A2434');
+    else L.line([mx - 1, my, mx, my + 1, mx + 2, my + 1, mx + 3, my], '#3A2434');
     G.stamp(L, 0, 0);
   }
   function heroArm(G, x0, y0, x1, y1, bend, kind, bias) {
@@ -177,7 +147,6 @@
   }
   function hero(name) {
     var p = HERO[name] || HERO.idle, G = pen(HERO_W, HERO_H), x = 34, y = 84, s = p.squat, l = p.lean, top = y - 32 + s;
-    heroCloak(G, x, y, p);
     heroLegs(G, x, y, s);
     var back = p === HERO.sing3 || p === HERO.victory;
     if (p === HERO.victory) { heroArm(G, x + 9 + l, top - 1, x + p.mic[0], y + p.mic[1], -0.25, 'fist', 0); microphone(G, x + p.mic[0], y + p.mic[1] - 3, 0.1, -1); }
