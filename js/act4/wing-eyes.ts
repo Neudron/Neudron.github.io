@@ -89,8 +89,8 @@
         f.a = a; f.st = 'fire'; c.sfx('ares/lock', 0.5);
         c.hz({ k: 'beam', skin: 'laser', x: f.x, y: f.y, a: a, w: c.d(16, 24), warn: warn, on: 16, off: 10 });
         if (c.w.hard > 0.6) { c.hz({ k: 'beam', skin: 'laser', x: f.x, y: f.y, a: a - 0.24, w: 16, warn: warn, on: 16, off: 10 }); c.hz({ k: 'beam', skin: 'laser', x: f.x, y: f.y, a: a + 0.24, w: 16, warn: warn, on: 16, off: 10 }); }
-        for (var j = 0; j < Math.round(c.d(0, 12)); j++) { if (c.w.sees(f.x, f.y)) c.shot(f.x, f.y, c.lead(f.x, f.y, 6.5, j % 2) + c.r.range(-0.16, 0.16), c.d(5, 6.8), { tone: 'gold', skin: 'laser' }); f.kick = 1; yield 3; }
-        yield Math.max(1, warn - Math.round(c.d(0, 12)) * 3); c.sfx('beam/start', 0.4); f.kick = 1; c.shake(0.15);
+        for (var j = 0; j < Math.round(c.d(0, 7)); j++) { if (c.w.sees(f.x, f.y)) c.shot(f.x, f.y, c.lead(f.x, f.y, 6.5, j % 2) + c.r.range(-0.16, 0.16), c.d(5, 6), { tone: 'gold', skin: 'laser' }); f.kick = 1; yield 3; }
+        yield Math.max(1, warn - Math.round(c.d(0, 7)) * 3); c.sfx('beam/start', 0.4); f.kick = 1; c.shake(0.15);
         if (c.w.hard > 0.2) for (var i = -4; i <= 4; i++) c.shot(f.x, f.y, a + i * 0.17 + 0.08, c.d(2.2, 4.4), { tone: 'gold' });
         yield Math.round(c.d(60, 14)); seen = 0; f.glow = 0; f.st = 'idle';
       }

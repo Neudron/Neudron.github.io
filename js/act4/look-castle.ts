@@ -688,17 +688,7 @@
       ink(g, X(6), B + 1, 62, 2, '#0A0612', 0.5); ink(g, X(12) + 2, B + 1, 62, 2, '#0A0612', 0.5);
       ladder(R, g, X(7) + 9, B - 32, B + 5); ladder(R, g, X(14), B - 32, B + 5);
       rug(R, g, X(8) + 2, (ay + 6) * T + 7, 92, 48, PLUM, ['#190F22', '#2C1A3A', '#4C3660', '#6A4E78', '#8C7088', '#B4A08C']);
-      /* the free-standing presses: dusty tops, two shelves of spines, a brass label */
-      for (y = ay; y <= ay + 13; y++) for (x = ax; x <= ax + 21; x++) {
-        if (at(x, y) !== '+' || at(x - 1, y) === '+') continue;
-        var n = 0; while (at(x + n, y) === '+') n++;
-        var PX = x * T - 1, PY = y * T, pw = n * T + 2;
-        R(PX, PY - 9, pw, 9, EBON[4]); R(PX, PY - 9, pw, 1, EBON[6]); R(PX, PY - 8, 1, 7, EBON[5]); R(PX + pw - 1, PY - 8, 1, 7, EBON[2]);
-        for (i = 1; i < n; i++) if (i % 2 === 0) { R(PX + i * T, PY - 8, 1, 7, EBON[2]); R(PX + i * T + 1, PY - 8, 1, 7, EBON[5]); }
-        for (i = 0; i < 3; i++) { var bx = PX + 5 + ((hash(x, y, 90 + i) * (pw - 18)) | 0), c = BOOKS[(hash(x, y, 95 + i) * 8) | 0]; R(bx + 1, PY - 2, 8, 1, EBON[2]); R(bx, PY - 7, 8, 4, c[0]); R(bx, PY - 7, 8, 1, c[1]); R(bx + 1, PY - 3, 7, 1, '#CDBF9C'); }
-        shelfFace(R, PX, PY - 1, pw, 17, 2);
-        ink(g, PX + 1, PY + 16, pw, 2, '#0A0612', 0.5);
-      }
+      presses(R, g, ax, ay, ax + 21, ay + 13, at);
       crate(R, g, X(1), (ay + 6) * T, 14, 12);
       R(X(1) + 2, (ay + 6) * T - 4, 9, 3, '#5E2E34'); R(X(1) + 2, (ay + 6) * T - 4, 9, 1, '#8A4A48'); R(X(1) + 3, (ay + 6) * T - 1, 9, 2, '#2E4264');
       cobweb(R, g, X(21), B, true);
@@ -741,6 +731,20 @@
       cobweb(R, g, T, B, false); cobweb(R, g, 12 * T, B, true);
     }
   };
+  function presses(R, g, ax, ay, x1, y1, at) {
+    var x, y, i;
+    /* the free-standing presses: dusty tops, two shelves of spines, a brass label */
+    for (y = ay; y <= y1; y++) for (x = ax; x <= x1; x++) {
+      if (at(x, y) !== '+' || at(x - 1, y) === '+') continue;
+      var n = 0; while (at(x + n, y) === '+') n++;
+      var PX = x * T - 1, PY = y * T, pw = n * T + 2;
+      R(PX, PY - 9, pw, 9, EBON[4]); R(PX, PY - 9, pw, 1, EBON[6]); R(PX, PY - 8, 1, 7, EBON[5]); R(PX + pw - 1, PY - 8, 1, 7, EBON[2]);
+      for (i = 1; i < n; i++) if (i % 2 === 0) { R(PX + i * T, PY - 8, 1, 7, EBON[2]); R(PX + i * T + 1, PY - 8, 1, 7, EBON[5]); }
+      for (i = 0; i < 3; i++) { var bx = PX + 5 + ((hash(x, y, 90 + i) * (pw - 18)) | 0), c = BOOKS[(hash(x, y, 95 + i) * 8) | 0]; R(bx + 1, PY - 2, 8, 1, EBON[2]); R(bx, PY - 7, 8, 4, c[0]); R(bx, PY - 7, 8, 1, c[1]); R(bx + 1, PY - 3, 7, 1, '#CDBF9C'); }
+      shelfFace(R, PX, PY - 1, pw, 17, 2);
+      ink(g, PX + 1, PY + 16, pw, 2, '#0A0612', 0.5);
+    }
+  }
   function wainscot(R, X0, X1, B) {
     R(X0, B - 13, X1 - X0, 13, OAK[2]); R(X0, B - 14, X1 - X0, 1, OAK[6]); R(X0, B - 13, X1 - X0, 1, OAK[4]); R(X0, B - 12, X1 - X0, 1, OAK[1]);
     for (var x = X0; x < X1; x += 12) { R(x, B - 11, 11, 9, OAK[4]); R(x, B - 11, 11, 1, OAK[5]); R(x, B - 11, 1, 9, OAK[5]); R(x + 2, B - 9, 7, 5, OAK[3]); R(x + 2, B - 9, 7, 1, OAK[1]); R(x + 2, B - 4, 7, 1, OAK[5]); }
@@ -1092,6 +1096,9 @@
     if (e.y + 2 < g.length && ch(e.y + 2) !== '#') { e.drop = T; return e.mount = 'wall'; }
     return e.mount = 'none';
   }
+  /* what the dodge rooms and the ramparts borrow: the same stone, the same knights */
+  NEU.castleKit = { knight: knight, armour: function (R, y) { var a = manPal(IRON, 0), b = manPal(IRON, 1); halves(R, KNIGHT, a, b, 0, y); halves(R, GREAVES, a, b, 0, y + KNIGHT.length); }, paint: paintCastle, floors: AREA_FLOOR, walls: AREA_WALL, routes: ROUTE, dress: DRESS, glass: GLASS, field: field, ink: ink, crack: crack, cobweb: cobweb, lancet: lancet, pilaster: pilaster, moonPatch: moonPatch, cloth: cloth, niche: niche, coffin: coffin, ledger: ledger, rug: rug, shelfFace: shelfFace, plinth: plinth, arrowSlit: arrowSlit, portrait: portrait, ladder: ladder, presses: presses, vn: vn, turned: turned,
+    STONE: STONE, COLD: COLD, SOOT: SOOT, CRYPT: CRYPT, ASH: ASH, OAK: OAK, EBON: EBON, IRON: IRON, GOLD: GOLD, WINE: WINE, PLUM: PLUM, BOOKS: BOOKS };
   var CPROP: any = {
     column: function (e) {
       var part = PART_RAMP[e.part] ? e.part : '', p = PART_RAMP[part] || STONE, cold = part === 'b4_ice';

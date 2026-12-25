@@ -8,7 +8,7 @@ import { hazardPainter, type HazardPainter } from './gfx/hazards.ts';
 import { Parts } from './gfx/parts.ts';
 import { INK } from './gfx/stage.ts';
 
-const HARD = [0, 0.16, 0.33, 0.5, 0.67, 0.84, 1], HEART = ['.##.##.', '#######', '#######', '#######', '.#####.', '..###..', '...#...'];
+const HARD = [0, 0.2, 0.46, 0.62, 0.75, 0.88, 1], HEART = ['.##.##.', '#######', '#######', '#######', '.#####.', '..###..', '...#...'];
 const FALL = 0.55, WAKE = 0.3;   /* seconds: black falls, black lifts */
 interface Info { S: number; x: number; y: number; w: number; h: number; px: number; py: number; }
 
@@ -32,6 +32,7 @@ export class WalkHost {
     const room = api.room, ts = N.engine.tilesets()[room.tileset], wall = (ts && ts.solid) || '#';
     this.sim = new WalkSim({ seed: Date.now() & 0xffff, 
       solid: (x, y) => x < 0 || y < 0 || x >= room.w || y >= room.h || wall.includes(room.grid[y].charAt(x)) });
+    this.sim.nodeLook = /^b_/.test(spec.room) ? 'monolith' : 'node';
     openAudio(N);
   }
   /** the difficulty counts from the next try */
@@ -41,7 +42,7 @@ export class WalkHost {
   }
   leave(): void {
     if (this.sim) { this.sim.stop(); this.api?.stride(0); closeAudio(); }
-    this.sim = null; this.spec = null; this.die = this.wake = this.freeze = this.acc = 0; this.ghosts.length = 0; this.lights.length = 0;
+    this.sim = null; this.spec = null; this.die = this.wake = this.freeze = this.acc = 0; this.ghosts.length = 0; this.lights.length = 0; this.posts.length = 0;
     this.root.removeFromParent(); this.hud.removeFromParent(); this.hzp?.release(); this.hzp = null; this.parts = null;
     for (const n of ['tele', 'haz', 'add', 'front', 'foes', 'soul']) for (const c of this.L[n].removeChildren()) c.destroy({ children: true });
     this.sprites.length = 0; this.soul = null; this.NEU.gfx?.release?.('walk');
@@ -66,6 +67,7 @@ export class WalkHost {
     if (ch) {
       if (this.wantDash > 0) { this.wantDash--; if (!s.won && s.F.dashCd <= 0) { const d = a.lunge(320, 7 / 60); s.dash(d[0], d[1]); this.wantDash = 0; } }
       s.tick(p.x * 2, (p.y - CHEST) * 2);
+      if (s.push.x || s.push.y) a.nudge(s.push.x / 2, s.push.y / 2);
       if (s.F.dashT > 0) this.ghosts.push({ x: s.F.x, y: s.F.y, t: 12 });
       if (s.won && !this.done(ch.id)) this.clear(ch);
       if (s.dead) { this.die = FALL; this.NEU.juice?.hit?.('large'); a.stride(0); a.cine(true); this.parts?.add('shard', s.F.x, s.F.y, { n: 14, tone: 'red' }); this.NEU.save?.flag('gauntlet_deaths', (Number(this.NEU.save.flag('gauntlet_deaths')) || 0) + 1); }
@@ -137,9 +139,15 @@ export class WalkHost {
     if (black > 0) this.hud.rect(X(0), Y(0), o.w / (S / 2), o.h / (S / 2)).fill({ color: 0x05060B, alpha: Math.min(1, Math.ceil(black * 6) / 5) });
     st.front.addChild(this.hud);
   }
+  /** the statues of the rooms that are not fighting: they stand there all the same */
+  private posts: { id: string; f: Foe }[] = [];
+  private standing(s: WalkSim): Foe[] {
+    if (!this.posts.length) for (const c of this.spec!.chambers) for (const f of c.foes || []) if (f.post) this.posts.push({ id: c.id, f: { ...f, x: (f.x + 0.5) * 32, y: (f.y + 0.5) * 32, a: 0, st: 'idle', stT: 0, glow: 0, kick: 0, hide: false, seed: 0, o: f } as any });
+    return s.foes.concat(this.posts.filter((p) => !s.ch || p.id !== s.ch.id).map((p) => p.f));
+  }
   private foes(s: WalkSim, stage: any): void {
-    const art = this.NEU.gauntlet.art; this.shade.clear();
-    s.foes.forEach((f, i) => {
+    const art = this.NEU.gauntlet.art, all = this.standing(s); this.shade.clear();
+    all.forEach((f, i) => {
       let sp = this.sprites[i]; if (!sp) { sp = this.sprites[i] = new Sprite(); sp.anchor.set(0.5); sp.scale.set(2); this.L.foes.addChild(sp); }
       const a = art[f.look] || art[f.k]; sp.visible = !!a && !f.hide; if (!sp.visible) return;
       const n = a.n || 1, dir = a.turn === false ? 0 : ((Math.round(f.a / (Math.PI / 8)) % 16) + 16) % 16, fr = Math.floor(f.stT / (a.beat || 8)) % n;
@@ -150,7 +158,7 @@ export class WalkHost {
       if (f.k !== 'turret' && f.k !== 'prop') this.shade.ellipse(f.x, f.y + 26, 18, 6).fill({ color: 0, alpha: 0.4 });
       if (f.glow > 0.05) stage.light(f.x + Math.cos(f.a) * 14, f.y + Math.sin(f.a) * 14, 60 + 70 * f.glow, f.tone, f.glow);
     });
-    for (let i = s.foes.length; i < this.sprites.length; i++) this.sprites[i].visible = false;
+    for (let i = all.length; i < this.sprites.length; i++) this.sprites[i].visible = false;
   }
   private bake(a: any, f: Foe, ang: number, fr: number): HTMLCanvasElement {
     const z = a.size || 40, cv = document.createElement('canvas'); cv.width = cv.height = z; const g = cv.getContext('2d')!;

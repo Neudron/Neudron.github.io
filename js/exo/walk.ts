@@ -4,7 +4,7 @@
    Units: logical px, 60 ticks a second, as in the fights. One room px = 2 logical px, one tile = 32. The soul is the hero's chest. */
 import type { Ev, Hz, Script, Tone, Skin } from './types.ts';
 import { TAU } from './types.ts';
-import { hurts, makeHz, stepHz, turnTo, wrap } from './hz.ts';
+import { armed, hurts, makeHz, stepHz, turnTo, wrap } from './hz.ts';
 import { Ctx, rng, type Sim, type Thread } from './sim.ts';
 
 export const TILE = 32, CHEST = 7, R = 3.2;
@@ -28,8 +28,10 @@ export interface Chamber {
   rect: [number, number, number, number];
   /** 'cross': the patterns run until you stand in `out`. 'hold': the doors shut until `run` returns */
   goal: 'cross' | 'hold';
-  /** a crossing: the skin of the bars that lead a runner */
-  snare?: Skin;
+  /** a crossing: the skin of the wire its pair of machines stretches across a runner's way; 'none' = no pair */
+  snare?: Skin | 'none';
+  /** what those two look like, if not the room's usual */
+  pair?: string;
   out?: [number, number, number, number];
   /** where you wake after dying here: a safe tile outside rect */
   back: { x: number; y: number; face?: string };
@@ -44,6 +46,8 @@ export class WalkSim {
   /** the box the shared painter, bot and Ctx look for */
   rect = { AX: 0, AY: 0, AW: 0, AH: 0 }; fb: any; box: any = {}; mechs: any = { thanatos: { on: false }, ares: { on: false } }; dm = { soul: { R }, SPEED: RUN * 60, FOCUS: FOCUS * 60 };
   ev: Ev[] = []; threads: Thread[] = []; foes: Foe[] = []; ch: Chamber | null = null;
+  /** how far the bars set the hero back this tick (logical px): whoever walks him applies it */
+  push = { x: 0, y: 0 };
   inv = 0; iframes: number; hp: number; maxHp: number; god: boolean; dead = false; won = false; moving = false;
   stats = { hits: 0, by: {} as Record<string, number> };
   /** attack tokens: how many machines may commit at once; the rest take better positions */
@@ -85,8 +89,8 @@ export class WalkSim {
     const w = new Walk(this);
     for (const f of ch.foes || []) w.foe(f);
     const self = this;
-    this.spawn((function* () { yield 30; yield* ch.run(w); if (ch.goal === 'hold') self.win(); })(), 'run');
-    if (ch.goal === 'cross') this.spawn(w.snare(ch.snare), 'snare');
+    this.spawn((function* () { yield ch.goal === 'hold' ? 30 : 2; yield* ch.run(w); if (ch.goal === 'hold') self.win(); })(), 'run');
+    if (ch.goal === 'cross' && ch.snare !== 'none') for (let i = 0; i < (this.hard > 0.55 && !(ch.foes || []).some((f) => f.post) ? 2 : 1); i++) this.spawn(w.snare(ch.snare, i), 'snare');
   }
   win(): void { if (this.won || this.dead) return; this.won = true; this.quiet(); this.emit('sfx', { s: 'holo/in' }); }
   /** stop scripts, let what flies fade */
@@ -95,15 +99,37 @@ export class WalkSim {
     for (const h of this.hz) { if (h.t < h.warn) h.dead = true; else { h.on = Math.min(h.on, h.t - h.warn); h.off = 14; } }
     for (const f of this.foes) { f.st = 'idle'; f.stT = 0; f.glow = 0; f.vx = f.vy = 0; if (f.o.temp) f.hide = true; }   /* temp: a prop made of hazards goes with them */
   }
-  stop(): void { this.threads.length = 0; this.taken.clear(); this.hz.length = 0; this.foes.length = 0; this.byId.clear(); this.reach.clear(); this.born.clear(); this.ch = null; }
+  stop(): void { this.threads.length = 0; this.taken.clear(); this.hz.length = 0; this.foes.length = 0; this.nodes.length = 0; this.byId.clear(); this.reach.clear(); this.born.clear(); this.ch = null; }
 
   emit(k: Ev['k'], o: Partial<Ev> = {}): void { this.ev.push({ k, x: this.F.x, y: this.F.y, a: 0, n: 1, s: '', tone: this.tone, t: 0, ...o }); if (this.ev.length > 200) this.ev.splice(0, 100); }
   add(o: Partial<Hz>): Hz {
     const h = makeHz({ seed: this.r(), ...o, id: this.ids++ }); this.hz.push(h); this.byId.set(h.id, h);
-    if (h.k === 'beam') { this.reach.set(h.id, h.len || 2400); h.len = this.ray(h.x, h.y, h.a, h.len || 2400); }
+    if (h.k === 'beam') { this.reach.set(h.id, h.len || 2400); h.len = h.strung ? h.max : this.ray(h.x, h.y, h.a, h.len || 2400); }
+    if (h.on > 0 && (h.k === 'beam' || h.k === 'arc')) { this.source(h, 0); if (h.k === 'arc') this.source(h, 1); }
     return h;
   }
   find = (id: number): Hz | undefined => this.byId.get(id);
+  /** nothing burns out of thin air: a beam with no machine at its mouth raises one, which sinks again when it is done */
+  private nodes: { f: Foe; h: Hz; end: 0 | 1 }[] = [];
+  nodeLook = 'node';
+  private source(h: Hz, end: 0 | 1): void {
+    const x = end ? h.x2 : h.x, y = end ? h.y2 : h.y;
+    const kin = this.nodes.find((n) => Math.hypot(n.f.x - x, n.f.y - y) < 14);
+    if (kin) { if (h.warn + h.on - h.t > kin.h.warn + kin.h.on - kin.h.t) { kin.h = h; kin.end = end; } return; }   /* one post serves two wires, as long as the longer */
+    if (!h.node && this.foes.some((f) => !f.hide && Math.hypot(f.x - x, f.y - y) < (f.o.reach ?? (f.k === 'prop' || f.k === 'turret' ? 64 : 34)))) return;
+    const f: Foe = { k: 'prop', x, y, vx: 0, vy: 0, a: h.a, r: 14, st: 'rise', stT: 0, glow: 0, kick: 0, tone: h.tone, look: h.node || this.nodeLook, hide: false, o: { temp: true, reach: 14 }, gx: x, gy: y, plan: 0, seed: h.seed };
+    this.foes.push(f); this.nodes.push({ f, h, end });
+  }
+  private stepNodes(): void {
+    /* a machine that flies on leaves a post where its beam still burns */
+    for (const h of this.hz) if ((h.k === 'beam' || h.k === 'arc') && h.on > 0 && !h.dead && h.t < h.warn + h.on) this.source(h, 0);
+    for (const n of this.nodes) {
+      const { f, h } = n, set = (st: string) => { if (f.st !== st) { f.st = st; f.stT = 0; } };
+      if (!h.dead) { f.x = n.end ? h.x2 : h.x; f.y = n.end ? h.y2 : h.y; f.a = h.a; }
+      if (h.dead || h.t >= h.warn + h.on) { set('sink'); f.glow *= 0.8; if (f.stT > 15) f.hide = true; } else if (h.t >= h.warn) { set('fire'); f.glow = 1; } else if (f.st !== 'rise' || f.stT > 15) { set('aim'); f.glow = h.t / h.warn; }
+    }
+    if (this.nodes.some((n) => n.f.hide)) { this.nodes = this.nodes.filter((n) => !n.f.hide); this.foes = this.foes.filter((f) => !(f.hide && f.o.temp)); }
+  }
   spawn(g: Script, tag = 'atk'): Thread { const th = { g, wait: 0, tag, done: false }; this.threads.push(th); return th; }
   targets(): never[] { return []; }
 
@@ -131,7 +157,7 @@ export class WalkSim {
 
   /** one tick with the soul at x,y (logical px): the engine walks the hero, this judges him */
   tick(x: number, y: number): void {
-    const F = this.F;
+    const F = this.F, ox = F.x, oy = F.y; this.push.x = this.push.y = 0;
     F.vx = x - F.x; F.vy = F.vyy = y - F.y; F.x = x; F.y = y;
     if (Math.hypot(F.vx, F.vy) > 60) F.vx = F.vy = F.vyy = 0;   /* put somewhere, not walked */
     this.moving = Math.hypot(F.vx, F.vy) > 0.4;
@@ -145,19 +171,24 @@ export class WalkSim {
     }
     this.threads = this.threads.filter((q) => !q.done);
     for (const f of this.foes) this.stepFoe(f);
+    this.stepNodes();
     const q = this.rect, live = this.ch && x >= q.AX && x <= q.AX + q.AW && y >= q.AY - 14 && y <= q.AY + q.AH;
     for (const h of this.hz) {
       if (h.driven) { h.vx = h.x - h.px; h.vy = h.y - h.py; h.va = wrap(h.a - h.pa); }
       h.px = h.x; h.py = h.y; h.pa = h.a;
       stepHz(h, F.x, F.y, this.find);
-      if (h.k === 'beam') h.len = this.ray(h.x, h.y, h.a, this.reach.get(h.id) || 2400);
+      if (h.k === 'beam') h.len = h.strung ? h.max : this.ray(h.x, h.y, h.a, this.reach.get(h.id) || 2400);
       else if (h.k === 'orb' && h.cull !== 0) {   /* cull 0 = it passes through walls */
         const wall = this.solid(h.x, h.y), out = h.x < q.AX - 8 || h.x > q.AX + q.AW + 8 || h.y < q.AY - 8 || h.y > q.AY + q.AH + 8;
         if (!wall && !out) this.born.add(h.id);
         else if (this.born.has(h.id) || h.t > 90) { h.dead = true; if (wall && !h.driven) this.emit('burst', { x: h.x, y: h.y, n: 2, s: 'spark', a: Math.atan2(-h.vy, -h.vx), tone: h.tone }); }
       }
       if (h.dead || !live) continue;
-      if (hurts(h, F.x, F.y, R, this.moving)) this.hurt(h);
+      const hit = hurts(h, F.x, F.y, R, this.moving); if (hit) this.hurt(h);
+      if (h.bar && armed(h)) {   /* back to the side he came from; a dash bounces off too, only unhurt */
+        const nx = -Math.sin(h.a), ny = Math.cos(h.a), was = (ox - h.x) * nx + (oy - h.y) * ny, now = (F.x - h.x) * nx + (F.y - h.y) * ny, al = (F.x - h.x) * Math.cos(h.a) + (F.y - h.y) * Math.sin(h.a), need = h.w / 2 + R + 2, side = was < 0 ? -1 : 1;
+        if (al > -8 && al < h.len + 8 && now * side < need) { const d = side * need - now; this.push.x += nx * d; this.push.y += ny * d; }
+      }
     }
     if (this.hz.some((h) => h.dead)) this.hz = this.hz.filter((h) => { if (h.dead) { this.byId.delete(h.id); this.reach.delete(h.id); this.born.delete(h.id); } return !h.dead; });
     if (this.ch?.goal === 'cross' && this.ch.out && !this.won && !this.dead) {
@@ -210,20 +241,51 @@ export class Walk extends Ctx {
     const F = this.w.F, n = Math.hypot(F.x - x, F.y - y) / v * k; return Math.atan2(F.y + F.vy * n - y, F.x + F.vx * n - x);
   }
   shot(x: number, y: number, a: number, v: number, o: Partial<Hz> = {}): Hz { return this.hz({ k: 'orb', skin: 'pulse', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 6, ...o }); }
-  /** a hollow ring closing on a point: something comes out of here */
-  /** leads whoever just runs: a bar across the way, shut where they will be unless they stop, turn or dash */
-  *snare(skin: Skin = 'laser'): Script {
-    const F = this.w.F; let run = 0, a0 = 9;
+  /** two machines that keep ahead of you. Run straight and they part, stretch a wire across your way and walk it into you:
+      stop, go round an end, or dash; a dash through it only meets the next one sooner */
+  *snare(skin: Skin | 'none' = 'laser', lag = 0): Script {
+    const w = this.w, F = w.F, q = this.q, out = w.ch!.out!, look = w.ch!.pair || (w.nodeLook === 'monolith' ? 'lantern' : 'drone');
+    const gx = (out[0] + out[2] + 1) * TILE / 2, gy = (out[1] + out[3] + 1) * TILE / 2, tone: Tone = skin === 'light' ? 'violet' : 'red';
+    const L = [-1, 1].map((s) => this.foe({ k: 'prop', x: (F.x + (gx - F.x) * 0.45) / TILE - 0.5, y: (F.y + (gy - F.y) * 0.45) / TILE - 0.5 + s * 2, look, tone, reach: 40 }));
+    const inside = (x: number, y: number): boolean => x > q.x0 + 10 && x < q.x1 - 10 && y > q.y0 + 10 && y < q.y1 - 10 && !w.solid(x, y);
+    const fly = (f: Foe, x: number, y: number, top: number): void => { const dx = x - f.x, dy = y - f.y, d = Math.hypot(dx, dy) || 1, v = Math.min(top, d * 0.14); f.x += dx / d * v; f.y += dy / d * v; };
+    let run = 0, a0 = 9, a = Math.atan2(gy - F.y, gx - F.x), rest = lag * 40;
     for (;;) {
-      yield 4;
-      const a = Math.atan2(F.vy, F.vx); run = this.w.moving && F.dashT <= 0 && Math.cos(a - a0) > 0.6 ? run + 4 : 0; a0 = a;
-      if (run < this.d(28, 22) || this.w.hz.some((h) => h.k === 'ring' && Math.abs(Math.hypot(F.x - h.x, F.y - h.y) - h.r) < 130)) continue;   /* never on top of a ring: one thing to read at a time */
-      const warn = Math.round(this.d(44, 34)), half = this.d(76, 100), x = F.x + F.vx * (warn + 5), y = F.y + F.vy * (warn + 5), q = this.q;
-      if (x < q.x0 || x > q.x1 || y < q.y0 || y > q.y1 || this.w.solid(x, y)) continue;
-      for (const s of [-1, 1]) this.hz({ k: 'beam', skin, x, y, a: a + s * Math.PI / 2, len: half, w: 14, warn, on: Math.round(this.d(20, 24)), off: 10 });
-      this.sfx('beam/charge', 0.3); yield warn; this.sfx('beam/start', 0.35); this.shake(0.12); run = 0; yield Math.round(this.d(40, 34));
+      yield 1; if (rest > 0) rest--;
+      const go = w.moving ? Math.atan2(F.vy, F.vx) : Math.atan2(gy - F.y, gx - F.x);
+      run = w.moving && Math.cos(go - a0) > 0.6 ? run + 1 : 0; a0 = go; a += wrap(go - a) * 0.08;
+      L.forEach((f, i) => { const s = i ? 1 : -1, d = 170 + lag * 90; f.a = Math.atan2(F.y - f.y, F.x - f.x); fly(f, Math.max(q.x0 + 16, Math.min(q.x1 - 16, F.x + Math.cos(a) * d - Math.sin(a) * s * 70)), Math.max(q.y0 + 16, Math.min(q.y1 - 16, F.y + Math.sin(a) * d + Math.cos(a) * s * 70 + Math.sin(w.t / 14 + i) * 4)), 6); });
+      if (rest > 0 || run < this.d(20, 14) || w.hz.some((h) => h.k === 'ring' && Math.abs(Math.hypot(F.x - h.x, F.y - h.y) - h.r) < 130)) continue;   /* never on top of a ring: one thing to read at a time */
+      const warn = Math.round(this.d(44, 32)), px = F.x + Math.cos(go) * RUN * (warn + 6), py = F.y + Math.sin(go) * RUN * (warn + 6);
+      if (!inside(px, py)) continue;
+      const end = L.map((_, i) => { const s = i ? 1 : -1; let d = 14; while (d < this.d(92, 118) && inside(px - Math.sin(go) * s * (d + 8), py + Math.cos(go) * s * (d + 8))) d += 8; return { x: px - Math.sin(go) * s * d, y: py + Math.cos(go) * s * d }; });
+      const on = Math.round(this.d(44, 60)), h = this.hz({ k: 'beam', skin: skin as Skin, tone, x: L[0].x, y: L[0].y, len: 2400, max: 10, strung: true, w: 13, warn, on, off: 10, driven: true });
+      const tie = (): void => { h.x = L[0].x; h.y = L[0].y; h.a = Math.atan2(L[1].y - L[0].y, L[1].x - L[0].x); h.max = Math.max(8, Math.hypot(L[1].x - L[0].x, L[1].y - L[0].y)); };
+      L.forEach((f) => { this.set(f, 'aim'); f.glow = 0.5; }); this.sfx('beam/charge', 0.3); const from = L.map((f) => ({ x: f.x, y: f.y })), part = Math.round(warn * 0.5);
+      yield* this.over(part, (u) => { const e = u * u * (3 - 2 * u); L.forEach((f, i) => { f.x = from[i].x + (end[i].x - from[i].x) * e; f.y = from[i].y + (end[i].y - from[i].y) * e; }); tie(); });
+      yield warn - part; L.forEach((f) => { this.set(f, 'fire'); f.kick = 1; f.glow = 1; }); this.sfx('beam/start', 0.35); this.shake(0.12);
+      const vx = -Math.cos(go) * this.d(0.8, 1.6), vy = -Math.sin(go) * this.d(0.8, 1.6); let through = false; const side = (): number => (F.x - h.x) * Math.cos(go) + (F.y - h.y) * Math.sin(go);
+      yield* this.over(on, () => { if (!through && side() > 8) through = F.dashI > 0; if (L.every((f) => inside(f.x + vx, f.y + vy))) L.forEach((f) => { f.x += vx; f.y += vy; }); tie(); });
+      L.forEach((f) => { this.set(f, 'idle'); f.glow = 0; }); run = 0; rest = Math.round(through ? this.d(10, 4) : this.d(34, 20));
     }
   }
+  /** two posts and the fire between them, there and gone: warn, on, rest. Set side by side out of step, they cannot all be dashed */
+  *gate(a: Foe, b: Foe, o: any = {}): Script {
+    const { skin = 'fire', tone = a.tone, w = 16, delay = 0, warn = Math.round(this.d(38, 28)), on = Math.round(this.d(64, 84)), rest = Math.round(this.d(54, 40)) } = o, ang = Math.atan2(b.y - a.y, b.x - a.x), max = Math.hypot(b.x - a.x, b.y - a.y), P = [a, b];
+    yield Math.max(1, delay); let live = delay > 1 ? 0 : 3;   /* the first of a pair burns when you walk in */
+    for (;;) {
+      this.hz({ k: 'beam', skin, tone, x: a.x, y: a.y, a: ang, len: 2400, max, w, warn: live || warn, on, off: 8, bar: true, strung: true });
+      P.forEach((f) => this.set(f, 'aim')); yield* this.over(live || warn, (u) => { P.forEach((f) => { f.glow = u; }); });
+      P.forEach((f) => { this.set(f, 'fire'); f.kick = 1; }); this.sfx('beam/start', 0.16); yield on;
+      P.forEach((f) => { this.set(f, 'idle'); f.glow = 0; }); live = 0; yield rest;
+    }
+  }
+  /** two gates a few steps apart, never open together: through one, wait between them, through the other */
+  gates(P: Foe[], o: any = {}): void {
+    const on = Math.round(this.d(64, 84));
+    for (let i = 0; i + 1 < P.length; i += 2) this.go(this.gate(P[i], P[i + 1], { on, delay: i % 4 ? Math.round(on * 0.75) : 1, ...o }));
+  }
+  /** a hollow ring closing on a point: something comes out of here */
   *tell(x: number, y: number, r = 26, n = 30): Script { this.hz({ k: 'blast', skin: 'light', x, y, r, warn: n, on: 0, off: 0 }); this.sfx('beam/charge', 0.35); yield n; }
 
   /** a ring of bullets with holes; one hole always near the hero */

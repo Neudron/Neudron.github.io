@@ -999,40 +999,66 @@ void main() {
 }`;
 
 /* The dodge rooms' beam (ray.ts). uB.w = ticks since it fired, uC.z = its far end is in the air, uA.y = 1 .. 0 as it cools */
+/* the beams of the dodge rooms: one value field (cross section + moving noise + twisting strands), cut into five flat bands
+   that shift hue as they darken; a strip of dither only where two bands meet */
 const FRAG_BEAM_RAY = COMMON_FRAG + `
+float strand(float x, float y, float r, float a) {
+  float w = 0.7 + r * 0.05; return (1.0 - smoothstep(w * 0.6, w + 0.7, abs(y - sin(a) * r))) * (0.3 + 0.7 * smoothstep(-0.6, 0.8, cos(a)));
+}
+vec3 bands(float v, vec2 p) {
+  float s = clamp(v, 0.0, 0.999) * 5.0, i = floor(s), b = bayer4(p);
+  i += step(b, clamp((fract(s) - 0.82) / 0.18, 0.0, 1.0) * 0.999);
+  vec3 low = mix(uRamp[3].rgb, vec3(0.24, 0.05, 0.36), 0.45), shade = mix(uRamp[2].rgb, vec3(0.36, 0.08, 0.44), 0.22);
+  return i < 1.0 ? low : i < 2.0 ? shade : i < 3.0 ? uRamp[1].rgb : i < 4.0 ? mix(uRamp[0].rgb, vec3(1.0, 0.86, 0.6), 0.4) : BONE_CORE;
+}
 void main() {
   vec2 uv = snapUv(vUv, uB.xy);
   float time = uA.x, f = uA.y, seed = uA.w, kind = uB.z, age = uB.w;
+  bool fire = kind > 1.5, light = kind > 0.5 && !fire, open = uC.z > 0.5;
   float len = uB.x * 0.5, H = uB.y * 0.25, x = uv.x * len, y = (uv.y - 0.5) * uB.y * 0.5, d = abs(y) / H;
-  float side = y < 0.0 ? 0.13 : 0.61;
-  float slow = texture(uNoise, vec2(x / 150.0 - time * 1.7 + seed, side)).g;
-  float fast = texture(uNoise, vec2(x / 52.0 - time * 4.6 + seed, side + 0.2)).a;
-  /* packets of light run from the mouth to the wall: sharp in front, a long tail */
-  float p = fract(x / 92.0 - time * 3.1 + seed), packet = p * p * p * (1.0 - smoothstep(0.93, 1.0, p));
+  vec2 cell = vec2(x, y + 512.0);
+  float slow = texture(uNoise, vec2(x / 170.0 - time * 1.3 + seed, y / 60.0 + seed)).g;
+  float fast = texture(uNoise, vec2(x / 64.0 - time * 3.6 + seed, y / 34.0 + 0.3)).a;
+  /* pulses run from the mouth to the wall: sharp in front, a long tail */
+  float p = fract(x / 120.0 - time * 2.6 + seed), pulse = p * p * p * (1.0 - smoothstep(0.92, 1.0, p));
 
   if (uC.w > 0.5) {
-    float g = max(0.0, 1.0 - d), in0 = smoothstep(0.0, H, x), out0 = 1.0 - smoothstep(len - H * 0.6, len, x) * uC.z;
-    float v = g * (0.35 + 0.65 * g) * (0.72 + 0.35 * slow + 0.5 * packet) * in0 * out0 * (1.0 + 0.5 * max(0.0, 1.0 - age / 8.0));
-    float q = floor(clamp(v, 0.0, 1.0) * 5.0 + bayer4(vec2(x, y + 512.0))) / 5.0, a = q * 0.7 * f;
-    fragColor = vec4(mix(uRamp[2].rgb, uRamp[1].rgb, min(1.0, q * 1.6)) * a, a);
+    /* the air round it: long licks that lean back along the beam, flat steps, no haze */
+    float side = y < 0.0 ? 0.17 : 0.67, sx = x + abs(y) * 2.6, lick = texture(uNoise, vec2(sx / 230.0 - time * 1.1 + seed, side + d * 0.05)).g * 0.75 + texture(uNoise, vec2(sx / 96.0 - time * 1.9, side + 0.2)).a * 0.25;
+    float in0 = smoothstep(0.0, H * 0.6, x), out0 = 1.0 - smoothstep(len - H * 0.7, len, x) * uC.z, v = ((1.0 - d) * 1.35 + (lick - 0.5) * (light ? 0.35 : 1.0) + pulse * 0.25) * in0 * out0 + 0.4 * max(0.0, 1.0 - age / 7.0) * (1.0 - d);
+    float q = v > 0.98 ? 1.0 : v > 0.7 ? 0.62 : v > 0.44 ? 0.3 : 0.0, a = q * (light ? 0.26 : 0.36) * f;
+    if (a <= 0.0) discard;
+    fragColor = vec4(mix(uRamp[2].rgb, uRamp[1].rgb, q) * a, a);
     return;
   }
-  /* round where it leaves the mouth, and where it stops in the air */
-  float m = H - x, e = uC.z > 0.5 ? x - (len - H) : -1.0;
+  /* round at the mouth, and where it stops in the air */
+  float m = H - x, e = open ? x - (len - H) : -1.0;
   if ((m > 0.0 && m * m + y * y > H * H) || (e > 0.0 && e * e + y * y > H * H)) discard;
-  float edge = kind > 1.5 ? 1.0 - 0.5 * smoothstep(0.3, 0.72, fast) : 1.0 - (kind > 0.5 ? 0.07 : 0.16) * smoothstep(0.35, 0.7, fast);
-  if (kind > 1.5) edge *= 1.0 - 0.8 * uC.z * smoothstep(len - 3.0 * H, len, x);   /* a tongue ends in a point */
+  float edge = 1.0 - (fire ? 0.42 : light ? 0.05 : 0.14) * smoothstep(0.36, 0.72, fast);
+  if (fire && open) edge *= 1.0 - 0.8 * smoothstep(len - 3.0 * H, len, x);   /* a tongue ends in a point */
   if (d > edge) discard;
-  /* cooling: it is eaten from the outside in, in shreds, and nothing is dithered */
+  /* cooling: eaten from the outside in, in shreds */
   float eat = smoothstep(0.25, 0.75, texture(uNoise, vec2(x / 210.0 + seed, y / 34.0 + seed)).g);
   if (f < 1.0 && eat * 0.6 + d * 0.6 > f * 1.2) discard;
 
-  float core = (kind > 1.5 ? 0.14 : kind > 0.5 ? 0.16 : 0.2) + (slow - 0.5) * 0.2 + packet * 0.34;
-  if (age < 3.0) core = 0.7;
-  int band = d < core ? 0 : d < core + (kind > 0.5 && kind < 1.5 ? 0.11 : 0.16) ? 1 : d < edge - 0.2 ? (fast + packet * 0.4 > 0.94 ? 1 : 2) : 3;
-  if (f < 1.0) band = min(3, band + (f < 0.6 ? 2 : 1));
-  if (kind > 0.5 && kind < 1.5 && band == 2 && fract(sin(floor(x * 0.5 - time * 60.0) * 12.9 + floor(y) * 78.2 + seed) * 43758.5) > 0.9) band = 0;   /* motes in window light */
-  fragColor = vec4(band == 0 ? BONE_CORE : band == 1 ? uRamp[0].rgb : band == 2 ? uRamp[1].rgb : uRamp[2].rgb, 1.0);
+  float u = 1.0 - d / edge, v;
+  if (fire) v = 0.1 + u * 0.78 + (fast - 0.5) * 0.6 + (slow - 0.5) * 0.35 + pulse * 0.25;
+  else if (light) {
+    /* a shaft through glass: long still streaks, a slow shimmer, dust */
+    float streak = texture(uNoise, vec2(seed + x / 5200.0, y / 40.0 + seed)).g, shim = texture(uNoise, vec2(x / 420.0 - time * 0.7, seed)).g;
+    v = 0.3 + u * 0.44 + (streak - 0.5) * 0.55 + (shim - 0.5) * 0.22 + pulse * 0.18;
+    if (fract(sin(floor(x - time * 46.0) * 12.9 + floor(y) * 78.2 + seed) * 43758.5) > 0.988) v += 0.4;
+  } else {
+    /* a thin white wire, and two strands wound round it */
+    float a = x * 0.085 - time * 10.0 + seed * 6.28, wire = 1.0 - smoothstep(0.6, 1.3, abs(y) - H * 0.03 - pulse * H * 0.16);
+    v = 0.2 + u * 0.32 + (slow - 0.5) * 0.12;
+    v = max(v, 0.74 * max(strand(x, y, H * 0.7, a), strand(x, y, H * 0.7, a + 3.14)));
+    v = max(v, wire * 0.99); if (d < 0.36 + pulse * 0.2) v = max(v, 0.68);
+  }
+  if (H > 3.0 && !light && abs(y) > H * edge - 1.0) v = min(v, 0.3);   /* a dark rim, so it stands off any floor */
+  if (age < 3.0) v = max(v, 0.62 + u * 0.4);
+  if (f < 1.0) v *= 0.35 + 0.65 * f;
+  fragColor = vec4(bands(v, cell), 1.0);
 }`;
 
 export type ShaderKind =

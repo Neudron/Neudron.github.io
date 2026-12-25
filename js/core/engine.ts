@@ -2684,6 +2684,8 @@
       l = Math.sqrt(x * x + y * y) || 1; lungeX = x / l * v; lungeY = y / l * v; lungeT = t;
       return [x, y];
     },
+    /** shoved, not walked: walls still stop him */
+    nudge: function (dx, dy) { var p = sweep(px, py, dx, dy, Math.sign(dx), Math.sign(dy)); px = p.x; py = p.y; },
     /** stand somewhere else in this room, at once (waking at a door) */
     put: function (x, y, f) { px = x; py = y; vx = vy = lungeT = 0; if (f) face = f; camSnap(); },
     /* a stumble: the same squash a stop gives, held a little longer */

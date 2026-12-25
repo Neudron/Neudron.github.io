@@ -52,7 +52,7 @@ export interface Hz {
   /** melee sends it back (gauss nuke) */
   bat: boolean; batted: boolean;
   /** the script moves it by hand every tick: the bot extrapolates from the last step */
-  driven: boolean; px: number; py: number; pa: number;
+  driven: boolean; /** a beam nobody gets through while it burns: it sets you back, dash or not */ bar?: boolean; /** a beam strung between two posts: nothing on the way stops it, max is its length */ strung?: boolean; /** raise this picture at its mouth, whoever stands there */ node?: string; px: number; py: number; pa: number;
   /** leave the stage by more than this and it is dropped */
   cull: number;
   /** painter's own: a stable random 0..1 */

@@ -1,6 +1,7 @@
 /* Play the dodge rooms without a browser: the bot walks every chamber. Reach = it can be crossed; hits = how hard it is.
    node scripts/exo/walk.mjs                          every chamber, 8 seeds, medium
-   node scripts/exo/walk.mjs x_steel/a 12 0.84        one room or chamber: seeds, difficulty 0..1 (medium 0.33, hardest 1) */
+   node scripts/exo/walk.mjs x_steel/a 12 0.84        one room or chamber: seeds, difficulty 0..1 (medium 0.46, hardest 1)
+   node scripts/exo/walk.mjs all 4 0.46 0             fourth number: 1 dodges, 0 runs blind, -1 runs blind and dashes */
 import path from 'node:path';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -22,7 +23,7 @@ export async function specs() {
   return NEU;
 }
 /** hearts lost and seconds taken by one walk through one chamber */
-export async function walk(NEU, room, ch, { seed = 1, hard = 0.33, max = 90 * 60, skill = 1 } = {}) {
+export async function walk(NEU, room, ch, { seed = 1, hard = 0.46, max = 90 * 60, skill = 1 } = {}) {
   const { WalkSim, RUN, FOCUS, CHEST } = await import('../../js/exo/walk.ts'), { makeBot } = await import('../../js/exo/bot.ts');
   const def = NEU.gauntletDefs.defs[room], wall = NEU.gauntletDefs.sets[def.tileset]?.solid || '#', rows = def.tiles.split('\n').filter((r) => r.length);
   const props = new Set((def.entities || []).filter((e) => e.solid && e.t !== 'gdoor').map((e) => e.x + ',' + e.y));
@@ -35,7 +36,7 @@ export async function walk(NEU, room, ch, { seed = 1, hard = 0.33, max = 90 * 60
   for (let i = 0; i < q.length; i++) for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = q[i][0] + ox, y = q[i][1] + oy, k = x + ',' + y; if (inside(x, y) && far[k] === undefined) { far[k] = far[q[i].join()] + 1; q.push([x, y]); } }
   let best = null; for (let y = b; y <= d; y++) for (let x = a; x <= c; x++) if (inside(x, y)) { const g = Math.hypot(x - ch.back.x, y - ch.back.y); if (!best || g < best[2]) best = [x, y, g]; }
   if (ch.out && far[best[0] + ',' + best[1]] === undefined) return { room, id: ch.id, reach: false, hits: 0, secs: 0, why: 'no floor from the entry to out' };
-  let x = (best[0] + 0.5) * T, y = (best[1] + 0.5) * T, peak = 0;
+  const orphans = new Set(); let x = (best[0] + 0.5) * T, y = (best[1] + 0.5) * T, peak = 0;
   const open = (u, v) => [[-9, 0], [9, 0], [-9, 14], [9, 14]].every(([i, j]) => { const X = Math.floor((u + i) / T), Y = Math.floor((v + j) / T); return !blocked(X, Y) && X >= a && X <= c && Y >= b && Y <= d; });
   /* the carrot never goes round a corner: the bot steers straight at it */
   const clear = (u, v) => [1, 2, 3, 4, 5, 6, 7, 8].every((k) => open(x + (u - x) * k / 8, y + (v - CHEST - y) * k / 8));
@@ -47,20 +48,24 @@ export async function walk(NEU, room, ch, { seed = 1, hard = 0.33, max = 90 * 60
       const gx = (tx + 0.5) * T - x, gy = (ty + 0.5) * T - y, k = ch.out && inside(Math.floor(x / T), Math.floor(y / T)) ? Math.max(1, 150 / (Math.hypot(gx, gy) || 1)) : 1;
       s.fb.cx = x + gx * k; s.fb.cy = y + gy * k - s.rect.AH * 0.12;
     }
-    /* skill 0 never looks: it runs for the way out, or stands still. A chamber it crosses unhurt is no threat to anyone */
-    const o = skill ? bot(s) : ch.out ? { left: s.fb.cx < x - 6, right: s.fb.cx > x + 6, up: s.fb.cy + s.rect.AH * 0.12 < y - 6, down: s.fb.cy + s.rect.AH * 0.12 > y + 6 } : {}, ix = (o.right ? 1 : 0) - (o.left ? 1 : 0), iy = (o.down ? 1 : 0) - (o.up ? 1 : 0), l = Math.hypot(ix, iy) || 1;
-    if (o.dash) s.dash(ix, iy);
+    /* skill -1 is skill 0 that dashes whenever it can.
+       skill 0 never looks: it runs for the way out, or stands still. A chamber it crosses unhurt is no threat to anyone */
+    const o = skill > 0 ? bot(s) : ch.out ? { left: s.fb.cx < x - 6, right: s.fb.cx > x + 6, up: s.fb.cy + s.rect.AH * 0.12 < y - 6, down: s.fb.cy + s.rect.AH * 0.12 > y + 6 } : {}, ix = (o.right ? 1 : 0) - (o.left ? 1 : 0), iy = (o.down ? 1 : 0) - (o.up ? 1 : 0), l = Math.hypot(ix, iy) || 1;
+    if (o.dash || skill < 0 && s.F.dashCd <= 0 && (ix || iy)) s.dash(ix, iy);
     const vx = s.F.dashT > 0 ? s.F.dvx : ix / l * (o.focus ? FOCUS : RUN), vy = s.F.dashT > 0 ? s.F.dvy : iy / l * (o.focus ? FOCUS : RUN);
     /* a player slips round a corner he clips; the bot gets the same */
     if (vx && !vy && !open(x + vx, y)) { const u = [-1, 1].find((w) => [4, 8, 12].some((n) => open(x + vx, y + w * n))); if (u && open(x, y + u * 3)) y += u * 3; }
     if (vy && !vx && !open(x, y + vy)) { const u = [-1, 1].find((w) => [4, 8, 12].some((n) => open(x + w * n, y + vy))); if (u && open(x + u * 3, y)) x += u * 3; }
     if (open(x + vx, y)) x += vx; if (open(x, y + vy)) y += vy;
-    s.tick(x, y); s.ev.length = 0; peak = Math.max(peak, s.hz.length);
+    s.tick(x, y); if (open(x + s.push.x, y + s.push.y)) { x += s.push.x; y += s.push.y; } s.ev.length = 0;
+    /* a beam with nothing standing at its mouth */
+    for (const h of s.hz) if ((h.k === 'beam' || h.k === 'arc') && h.on > 0 && !h.dead && h.t < h.warn + h.on && !s.foes.some((f) => !f.hide && Math.hypot(f.x - h.x, f.y - h.y) < 80)) orphans.add(h.id);
+    peak = Math.max(peak, s.hz.length);
   }
-  return { room, id: ch.id, reach: s.won, hits: s.stats.hits, by: s.stats.by, secs: s.t / 60, peak };
+  return { room, id: ch.id, reach: s.won, hits: s.stats.hits, by: s.stats.by, secs: s.t / 60, peak, orphans: orphans.size };
 }
 if (process.argv[1] === import.meta.filename) {
-  const NEU = await specs(), [id = 'all', n = '8', hard = '0.33', skill = '1'] = process.argv.slice(2); let bad = 0;
+  const NEU = await specs(), [id = 'all', n = '8', hard = '0.46', skill = '1'] = process.argv.slice(2); let bad = 0;
   const list = Object.values(NEU.gauntlet.specs).flatMap((p) => p.chambers.map((c) => p.room + '/' + c.id)).filter((k) => id === 'all' || k === id || k.startsWith(id + '/'));
   if (list.length > 1) {   /* one process a chamber, half the cores */
     const run = async () => { for (let k; (k = list.shift());) await new Promise((done) => execFile(process.execPath, [import.meta.filename, k, n, hard, skill], (e, out) => { if (e) bad++; process.stdout.write(out); done(); })); };
@@ -71,7 +76,7 @@ if (process.argv[1] === import.meta.filename) {
     const R = []; for (let i = 1; i <= +n; i++) R.push(await walk(NEU, room, ch, { seed: i, hard: +hard, skill: +skill }));
     const lost = R.filter((r) => !r.reach).length, by = {}; for (const r of R) for (const k in r.by) by[k] = (by[k] || 0) + r.by[k];
     if (lost) bad++;
-    console.log((room + '/' + ch.id).padEnd(18), ch.goal.padEnd(6), 'hits', (R.reduce((q, r) => q + r.hits, 0) / R.length).toFixed(1), '| secs', (R.reduce((q, r) => q + r.secs, 0) / R.length).toFixed(0), '| peak', Math.max(...R.map((r) => r.peak || 0)), lost ? '| NOT REACHED x' + lost + ' ' + (R.find((r) => r.why)?.why || '') : '', JSON.stringify(by));
+    console.log((room + '/' + ch.id).padEnd(18), ch.goal.padEnd(6), 'hits', (R.reduce((q, r) => q + r.hits, 0) / R.length).toFixed(1), '| secs', (R.reduce((q, r) => q + r.secs, 0) / R.length).toFixed(0), '| peak', Math.max(...R.map((r) => r.peak || 0)), lost ? '| NOT REACHED x' + lost + ' ' + (R.find((r) => r.why)?.why || '') : '', R.some((r) => r.orphans) ? '| BEAMS FROM NOWHERE ' + R.reduce((q, r) => q + (r.orphans || 0), 0) : '', JSON.stringify(by));
   }
   process.exit(bad ? 1 : 0);
 }

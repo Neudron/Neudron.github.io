@@ -85,20 +85,20 @@ export function rayPainter(T: RayTools): { warn(h: Hz, s: WalkSim, st: Stage, ti
     }
     if (cooling && seen < 2) { lit.set(h.id, 2); along(1, 26, { v: 1.3, life: 34, g: -0.03 }); }
 
-    /* the mouth: a hot bead in a turning cross */
-    const flick = 0.85 + 0.3 * rnd(h.id * 7 + (h.t >> 1)), m = Math.max(5, w * (kind === 2 ? 0.4 : 0.62)) * flick * f, bx = even(h.x), by = even(h.y);
-    if (!cooling) {
-      for (let i = 0; i < 4; i++) { const a = time * 3 + i * Math.PI / 2, r = m * (i % 2 ? 1.5 : 2.1); T.front.poly([bx + Math.cos(a) * r, by + Math.sin(a) * r, bx - Math.sin(a) * m * 0.34, by + Math.cos(a) * m * 0.34, bx + Math.sin(a) * m * 0.34, by - Math.cos(a) * m * 0.34]).fill({ color: ramp[0], alpha: 1 }); }
-      T.front.circle(bx, by, m * 0.92).fill(ramp[1]).circle(bx, by, m * 0.62).fill(PAL.core);
+    /* the mouth: collars of light leave the thing that fires it, one after the other */
+    const flick = 0.85 + 0.3 * rnd(h.id * 7 + (h.t >> 1)), m = Math.max(5, w * 0.62) * f;
+    if (!cooling && kind !== 1) for (let i = 0; i < 3; i++) {
+      const p = (time * 3.2 + i / 3) % 1, at = 4 + p * (18 + h.w), r = m * (1.2 - 0.6 * p), k = 3 - 2 * p, x = h.x + c * at, y = h.y + n * at;
+      T.front.poly([x - n * r, y + c * r, x + c * (k + 2), y + n * (k + 2), x + n * r, y - c * r, x + c * k * -1, y - n * k]).fill({ color: p < 0.35 ? PAL.core : ramp[0], alpha: 1 - p });
     }
     /* where it lands: a splash that never holds still */
     if (hit) {
       const roll = h.t >> 1, r = Math.max(6, w * 0.6), back = h.a + Math.PI, x = even(ex - c * 2), y = even(ey - n * 2);
       for (let i = 0; i < 9; i++) {
-        const a = back + (i - 4) * 0.36 + (rnd(h.id + i * 5 + roll) - 0.5) * 0.3, l = r * (1.1 + 1.7 * rnd(h.id * 3 + i * 11 + roll)) * f, k = r * 0.24;
+        const a = back + (i - 4) * 0.36 + (rnd(h.id + i * 5 + roll) - 0.5) * 0.3, l = r * (0.9 + 1.3 * rnd(h.id * 3 + i * 11 + roll)) * f, k = r * 0.2;
         T.front.poly([x + Math.cos(a) * l, y + Math.sin(a) * l, x - Math.sin(a) * k, y + Math.cos(a) * k, x + Math.sin(a) * k, y - Math.cos(a) * k]).fill({ color: i % 3 ? ramp[1] : ramp[0], alpha: f });
       }
-      T.front.circle(x, y, r * 0.95 * flick * f).fill({ color: ramp[0], alpha: f }).circle(x, y, r * 0.6 * flick * f).fill({ color: PAL.core, alpha: f });
+      T.front.circle(x, y, r * 0.8 * flick * f).fill({ color: ramp[0], alpha: f }).circle(x, y, r * 0.42 * flick * f).fill({ color: PAL.core, alpha: f });
       if (!cooling && h.t % 2 === 0) st.parts.add('spark', x, y, { a: back, spread: 2.4, v: 5.5, life: 16, tone: h.tone, n: 1 });
       if (!cooling && h.t % 7 === 0) st.parts.add('ember', x, y, { a: back, spread: 2, v: 1.6, life: 30, tone: h.tone, n: 1 });
       st.light(x, y, Math.max(90, h.w * 3), h.tone, 0.95 * f);
