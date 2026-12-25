@@ -19,7 +19,7 @@ export async function specs() {
   return NEU;
 }
 /** hearts lost and seconds taken by one walk through one chamber */
-export async function walk(NEU, room, ch, { seed = 1, hard = 0.33, max = 60 * 60, skill = 1 } = {}) {
+export async function walk(NEU, room, ch, { seed = 1, hard = 0.33, max = 90 * 60, skill = 1 } = {}) {
   const { WalkSim, RUN, FOCUS, CHEST } = await import('../../js/exo/walk.ts'), { makeBot } = await import('../../js/exo/bot.ts');
   const def = NEU.gauntletDefs.defs[room], wall = NEU.gauntletDefs.sets[def.tileset]?.solid || '#', rows = def.tiles.split('\n').filter((r) => r.length);
   const props = new Set((def.entities || []).filter((e) => e.solid && e.t !== 'gdoor').map((e) => e.x + ',' + e.y));
@@ -44,7 +44,8 @@ export async function walk(NEU, room, ch, { seed = 1, hard = 0.33, max = 60 * 60
       const gx = (tx + 0.5) * T - x, gy = (ty + 0.5) * T - y, k = ch.out && inside(Math.floor(x / T), Math.floor(y / T)) ? Math.max(1, 150 / (Math.hypot(gx, gy) || 1)) : 1;
       s.fb.cx = x + gx * k; s.fb.cy = y + gy * k - s.rect.AH * 0.12;
     }
-    const o = bot(s), ix = (o.right ? 1 : 0) - (o.left ? 1 : 0), iy = (o.down ? 1 : 0) - (o.up ? 1 : 0), l = Math.hypot(ix, iy) || 1;
+    /* skill 0 never looks: it runs for the way out, or stands still. A chamber it crosses unhurt is no threat to anyone */
+    const o = skill ? bot(s) : ch.out ? { left: s.fb.cx < x - 6, right: s.fb.cx > x + 6, up: s.fb.cy + s.rect.AH * 0.12 < y - 6, down: s.fb.cy + s.rect.AH * 0.12 > y + 6 } : {}, ix = (o.right ? 1 : 0) - (o.left ? 1 : 0), iy = (o.down ? 1 : 0) - (o.up ? 1 : 0), l = Math.hypot(ix, iy) || 1;
     if (o.dash) s.dash(ix, iy);
     const vx = s.F.dashT > 0 ? s.F.dvx : ix / l * (o.focus ? FOCUS : RUN), vy = s.F.dashT > 0 ? s.F.dvy : iy / l * (o.focus ? FOCUS : RUN);
     /* a player slips round a corner he clips; the bot gets the same */
@@ -56,15 +57,15 @@ export async function walk(NEU, room, ch, { seed = 1, hard = 0.33, max = 60 * 60
   return { room, id: ch.id, reach: s.won, hits: s.stats.hits, by: s.stats.by, secs: s.t / 60, peak };
 }
 if (process.argv[1] === import.meta.filename) {
-  const NEU = await specs(), [id = 'all', n = '8', hard = '0.33'] = process.argv.slice(2); let bad = 0;
+  const NEU = await specs(), [id = 'all', n = '8', hard = '0.33', skill = '1'] = process.argv.slice(2); let bad = 0;
   const list = Object.values(NEU.gauntlet.specs).flatMap((p) => p.chambers.map((c) => p.room + '/' + c.id)).filter((k) => id === 'all' || k === id || k.startsWith(id + '/'));
   if (list.length > 1) {   /* one process a chamber, half the cores */
-    const run = async () => { for (let k; (k = list.shift());) await new Promise((done) => execFile(process.execPath, [import.meta.filename, k, n, hard], (e, out) => { if (e) bad++; process.stdout.write(out); done(); })); };
+    const run = async () => { for (let k; (k = list.shift());) await new Promise((done) => execFile(process.execPath, [import.meta.filename, k, n, hard, skill], (e, out) => { if (e) bad++; process.stdout.write(out); done(); })); };
     await Promise.all(Array.from({ length: Math.max(1, os.cpus().length >> 1) }, run)); process.exit(bad ? 1 : 0);
   }
   for (const room in NEU.gauntlet.specs) for (const ch of NEU.gauntlet.specs[room].chambers) {
     if (room + '/' + ch.id !== list[0]) continue;
-    const R = []; for (let i = 1; i <= +n; i++) R.push(await walk(NEU, room, ch, { seed: i, hard: +hard }));
+    const R = []; for (let i = 1; i <= +n; i++) R.push(await walk(NEU, room, ch, { seed: i, hard: +hard, skill: +skill }));
     const lost = R.filter((r) => !r.reach).length, by = {}; for (const r of R) for (const k in r.by) by[k] = (by[k] || 0) + r.by[k];
     if (lost) bad++;
     console.log((room + '/' + ch.id).padEnd(18), ch.goal.padEnd(6), 'hits', (R.reduce((q, r) => q + r.hits, 0) / R.length).toFixed(1), '| secs', (R.reduce((q, r) => q + r.secs, 0) / R.length).toFixed(0), '| peak', Math.max(...R.map((r) => r.peak || 0)), lost ? '| NOT REACHED x' + lost + ' ' + (R.find((r) => r.why)?.why || '') : '', JSON.stringify(by));

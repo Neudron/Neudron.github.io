@@ -2,7 +2,7 @@
    patterns and a few machines that think. This file is the simulation only: no DOM, no Pixi, seeded dice, so scripts/exo/walk.mjs
    plays every chamber without a browser.
    Units: logical px, 60 ticks a second, as in the fights. One room px = 2 logical px, one tile = 32. The soul is the hero's chest. */
-import type { Ev, Hz, Script, Tone } from './types.ts';
+import type { Ev, Hz, Script, Tone, Skin } from './types.ts';
 import { TAU } from './types.ts';
 import { hurts, makeHz, stepHz, turnTo, wrap } from './hz.ts';
 import { Ctx, rng, type Sim, type Thread } from './sim.ts';
@@ -28,6 +28,8 @@ export interface Chamber {
   rect: [number, number, number, number];
   /** 'cross': the patterns run until you stand in `out`. 'hold': the doors shut until `run` returns */
   goal: 'cross' | 'hold';
+  /** a crossing: the skin of the bars that lead a runner */
+  snare?: Skin;
   out?: [number, number, number, number];
   /** where you wake after dying here: a safe tile outside rect */
   back: { x: number; y: number; face?: string };
@@ -81,6 +83,7 @@ export class WalkSim {
     for (const f of ch.foes || []) w.foe(f);
     const self = this;
     this.spawn((function* () { yield 30; yield* ch.run(w); if (ch.goal === 'hold') self.win(); })(), 'run');
+    if (ch.goal === 'cross') this.spawn(w.snare(ch.snare), 'snare');
   }
   win(): void { if (this.won || this.dead) return; this.won = true; this.quiet(); this.emit('sfx', { s: 'holo/in' }); }
   /** stop scripts, let what flies fade */
@@ -205,6 +208,19 @@ export class Walk extends Ctx {
   }
   shot(x: number, y: number, a: number, v: number, o: Partial<Hz> = {}): Hz { return this.hz({ k: 'orb', skin: 'pulse', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: 6, ...o }); }
   /** a hollow ring closing on a point: something comes out of here */
+  /** leads whoever just runs: a bar across the way, shut where they will be unless they stop, turn or dash */
+  *snare(skin: Skin = 'laser'): Script {
+    const F = this.w.F; let run = 0, a0 = 9;
+    for (;;) {
+      yield 4;
+      const a = Math.atan2(F.vy, F.vx); run = this.w.moving && F.dashT <= 0 && Math.cos(a - a0) > 0.6 ? run + 4 : 0; a0 = a;
+      if (run < this.d(28, 22) || this.w.hz.some((h) => h.k === 'ring' && Math.abs(Math.hypot(F.x - h.x, F.y - h.y) - h.r) < 130)) continue;   /* never on top of a ring: one thing to read at a time */
+      const warn = Math.round(this.d(44, 34)), half = this.d(76, 100), x = F.x + F.vx * (warn + 5), y = F.y + F.vy * (warn + 5), q = this.q;
+      if (x < q.x0 || x > q.x1 || y < q.y0 || y > q.y1 || this.w.solid(x, y)) continue;
+      for (const s of [-1, 1]) this.hz({ k: 'beam', skin, x, y, a: a + s * Math.PI / 2, len: half, w: 14, warn, on: Math.round(this.d(20, 24)), off: 10 });
+      this.sfx('beam/charge', 0.3); yield warn; this.sfx('beam/start', 0.35); this.shake(0.12); run = 0; yield Math.round(this.d(40, 34));
+    }
+  }
   *tell(x: number, y: number, r = 26, n = 30): Script { this.hz({ k: 'blast', skin: 'light', x, y, r, warn: n, on: 0, off: 0 }); this.sfx('beam/charge', 0.35); yield n; }
 
   /** a ring of bullets with holes; one hole always near the hero */

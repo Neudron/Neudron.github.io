@@ -225,7 +225,7 @@ function drawTelegraph(g: Graphics, h: Hz, time: number): void {
   const ramp = RAMPS[effectiveTone(h)].hex;
   const col = u > 0.85 && (h.t & 2) ? PAL.bone : ramp[1];
   const dim = ramp[2];
-  const alpha = 0.28 + 0.44 * u;
+  const alpha = 0.44 + 0.38 * u;
   const cx = snap(h.x), cy = snap(h.y);
 
   switch (h.k) {

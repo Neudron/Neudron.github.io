@@ -268,20 +268,20 @@
       { x: 127, y: 36, n: 4, dir: 'h', ch: 'books' }, { x: 127, y: 26, n: 4, dir: 'h', ch: 'bones', way: 'in' }, { x: 111, y: 14, n: 4, ch: 'bones' },
       { x: 63, y: 14, n: 4, ch: 'roses' }, { x: 50, y: 14, n: 4, ch: 'choir', way: 'in' }, { x: 17, y: 14, n: 4, ch: 'choir' }],
     chambers: [
-      { id: 'nave', rect: [17, 41, 52, 54], goal: 'cross', out: [50, 46, 52, 49], back: { x: 14, y: 47, face: 'right' }, tone: 'gold',
+      { id: 'nave', rect: [17, 41, 52, 54], goal: 'cross', snare: 'light', out: [50, 46, 52, 49], back: { x: 14, y: 47, face: 'right' }, tone: 'gold',
         foes: [20, 25, 30, 35, 40, 45, 50].map(function (tx, i) { return { k: 'prop', x: tx, y: 40, look: 'window', tone: ['red', 'violet', 'gold'][i % 3] }; })
           .concat([{ k: 'turret', x: 52, y: 42, look: 'candelabrum', tone: 'red', every: 1.3, fan: 3 } as any, { k: 'turret', x: 52, y: 53, look: 'candelabrum', tone: 'red', every: 1.3, fan: 3 } as any]),
         run: nave },
       { id: 'bells', rect: [60, 37, 87, 56], goal: 'hold', back: { x: 56, y: 47, face: 'right' }, tone: 'gold',
         foes: [{ k: 'prop', x: 73.5, y: 46.5, look: 'bell', tone: 'gold', big: true }].concat([[64, 41], [83, 41], [83, 52], [64, 52]].map(function (p) { return { k: 'prop', x: p[0], y: p[1], look: 'bell', tone: 'violet' } as any; })),
         run: tower },
-      { id: 'books', rect: [96, 37, 135, 55], goal: 'cross', out: [126, 37, 131, 39], back: { x: 92, y: 47, face: 'right' }, tone: 'violet',
+      { id: 'books', rect: [96, 37, 135, 55], goal: 'cross', snare: 'light', out: [126, 37, 131, 39], back: { x: 92, y: 47, face: 'right' }, tone: 'violet',
         foes: [{ k: 'hunter', x: 110, y: 39, look: 'grimoire', every: 1.2 }, { k: 'hunter', x: 121, y: 53, look: 'grimoire', every: 1.3, tone: 'red' }, { k: 'hunter', x: 133, y: 46, look: 'grimoire', every: 1.4 }],
         run: library },
       { id: 'bones', rect: [112, 7, 142, 25], goal: 'hold', back: { x: 129, y: 29, face: 'up' }, tone: 'red',
         foes: [{ k: 'lancer', x: 140, y: 9, look: 'skull', every: 1.1 }],
         run: ossuary },
-      { id: 'roses', rect: [64, 5, 103, 25], goal: 'cross', out: [64, 13, 66, 18], back: { x: 107, y: 15, face: 'left' }, tone: 'red',
+      { id: 'roses', rect: [64, 5, 103, 25], goal: 'cross', snare: 'light', out: [64, 13, 66, 18], back: { x: 107, y: 15, face: 'left' }, tone: 'red',
         run: garden },
       { id: 'choir', rect: [18, 6, 49, 24], goal: 'hold', back: { x: 54, y: 15, face: 'left' }, tone: 'violet',
         foes: [{ k: 'prop', x: 24, y: 9, look: 'singer', tone: 'red' }, { k: 'prop', x: 33, y: 8, look: 'singer', tone: 'violet' }, { k: 'prop', x: 42, y: 9, look: 'singer', tone: 'gold' }],
@@ -292,7 +292,7 @@
   /* the gallery's east walk: a slow light through the windows, once. It teaches the nave. */
   if (NEU.castleDef) G.hang('b_world', NEU.castleDef, {
     look: 'iron',
-    chambers: [{ id: 'gallery', rect: [28, 32, 58, 37], goal: 'cross', out: [55, 32, 58, 37], back: { x: 24, y: 35, face: 'right' }, tone: 'gold',
+    chambers: [{ id: 'gallery', rect: [28, 32, 58, 37], goal: 'cross', snare: 'light', out: [55, 32, 58, 37], back: { x: 24, y: 35, face: 'right' }, tone: 'gold',
       run: function* (c) {
         for (var i = 0; ; i++) {
           var x = clamp(c.w.F.x + 90 + (i % 3) * 60, c.q.x0 + 20, c.q.x1 - 20);

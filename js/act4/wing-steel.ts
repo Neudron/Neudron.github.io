@@ -146,9 +146,9 @@
     yield* from(0, { gaps: 4, v: 1.6, warn: 60 });
     for (i = 0; ; i++) {
       var far = Math.abs(P[0].x - c.p.x) < Math.abs(P[1].x - c.p.x) ? 1 : 0;
-      c.go(from(i % 2 ? far : 1 - far, { va: i > 4 ? (i % 2 ? 0.005 : -0.005) : 0, v: c.d(2, 3.3) }));
+      c.go(from(i % 2 ? far : 1 - far, { va: i > 4 ? (i % 2 ? 0.005 : -0.005) : 0, v: c.d(2, 2.8) }));
       if (i % 4 === 3) c.go(from(i % 2 ? 1 - far : far));                                /* both at once: find where the doors agree */
-      yield Math.round(c.d(84, 32));
+      yield Math.round(c.d(84, 54));
     }
   }
 
