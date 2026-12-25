@@ -293,6 +293,68 @@
       lead:  { wave: 'triangle', gain: 0.046, oct: 12,  env: 'bell', dur: 2.8, pat: pat('0...2...4...7...'), pat8: pat('9...7...4...2...') },
       lead2: { wave: 'sine',     gain: 0.024, oct: 24,  env: 'bell', dur: 2.2, pat: pat('......4.......2.'), pat8: pat('......7.......0.') },
       perc:  null
+    },
+
+    /* the old dungeon: Polterghast's own notes at half his speed, so you
+       hear him long before the bone door. */
+    dungeon: {
+      bpm: 79, root: 48, scale: PHDM, chords: [0, 1, 0, 4], base: 0.8,
+      drone: { wave: 'sawtooth', gain: 0.018, oct: -24, deg: 0, lp: 240 },
+      pad:   { wave: 'triangle', gain: 0.020, oct: -12, lp: 760 },
+      bass:  { wave: 'sine',     gain: 0.070, oct: -12, pat: pat('0.......4...2...') },
+      lead:  { wave: 'sine',     gain: 0.042, oct: 12,  env: 'bell', dur: 2.6, pat: pat('0...4...7...4...'), pat8: pat('b...7...4...2...') },
+      perc:  { gain: 0.050, pat: pat0('k.......t...k...') }
+    },
+
+    /* the mage: his shop and the card duel. A music box that is thinking. */
+    mage: {
+      bpm: 88, root: 50, scale: DORI, chords: [0, 3, 0, 4], base: 0.8,
+      pad:   { wave: 'triangle', gain: 0.022, oct: 0, lp: 900 },
+      bass:  { wave: 'triangle', gain: 0.060, oct: -12, env: 'pluck', pat: pat('0...4...0...2...') },
+      lead:  { wave: 'triangle', gain: 0.046, oct: 12,  env: 'pluck', dur: 1.9, pat: pat('..4.2.7...4.0...'), pat8: pat('..7.9.4...2.4...') },
+      lead2: { wave: 'sine',     gain: 0.022, oct: 24,  env: 'bell',  dur: 2.0, pat: pat('........4.......') },
+      perc:  { gain: 0.040, pat: pat0('t.....h...t.h...') }
+    },
+
+    /* the ride. 120 bpm is cart.ts's own beat (30 frames): the hazards land on it. */
+    cart: {
+      bpm: 120, root: 40, scale: AEOL, chords: [0, 0, 5, 6], base: 0.9,
+      pad:  { wave: 'sawtooth', gain: 0.014, oct: 0, lp: 900 },
+      bass: { wave: 'square',   gain: 0.066, oct: 0,   lp: 520, pat: pat('0.00.00.0.00.42.') },
+      lead: { wave: 'square',   gain: 0.034, oct: 24,  pat: pat('4...7.4.2...0.2.'), pat8: pat('7...9.7.4...2.4.') },
+      perc: { gain: 0.085, pat: pat0('k.hhs.hhk.hhs.hh'), pat8: pat0('k.hhs.hhkkhhs.sh') }
+    },
+
+    /* the lower shaft: small bright steps in a deep place. */
+    cel: {
+      bpm: 100, root: 52, scale: DORI, chords: [0, 5, 3, 4], base: 0.85,
+      pad:  { wave: 'triangle', gain: 0.024, oct: 0, lp: 1200 },
+      bass: { wave: 'sine',     gain: 0.070, oct: -12, pat: pat('0.....0...4.....') },
+      lead: { wave: 'triangle', gain: 0.040, oct: 12,  env: 'pluck', dur: 1.6, pat: pat('0.4.7.4.2.4.9.4.'), pat8: pat('0.4.b.9.7.4.2.4.') },
+      perc: { gain: 0.050, pat: pat0('k...h.s.k.k.h.s.') }
+    },
+
+    /* the mountain, one score a chapter (mountain.ts names the one to play). */
+    mtn_pine: {
+      bpm: 88, root: 50, scale: AEOL, chords: [0, 5, 3, 4], base: 0.8,
+      pad:  { wave: 'triangle', gain: 0.026, oct: 0, lp: 1100 },
+      bass: { wave: 'sine',     gain: 0.070, oct: -12, pat: pat('0.......4.......') },
+      lead: { wave: 'sine',     gain: 0.046, oct: 12,  env: 'bell', dur: 2.4, pat: pat('..4...2.....7...'), pat8: pat('..7...9.....4...') },
+      perc: { gain: 0.040, pat: pat0('h.......h...h...') }
+    },
+    mtn_sun: {
+      bpm: 102, root: 57, scale: MAJR, chords: [0, 3, 5, 4], base: 0.8,
+      pad:  { wave: 'triangle', gain: 0.024, oct: -12, lp: 1000 },
+      bass: { wave: 'triangle', gain: 0.062, oct: -24, env: 'pluck', pat: pat('0...4...2...4...') },
+      lead: { wave: 'triangle', gain: 0.044, oct: 0,   env: 'pluck', dur: 2.0, pat: pat('0.2.4...7...4.2.') },
+      perc: { gain: 0.045, pat: pat0('t...h...t...h.h.') }
+    },
+    mtn_ember: {
+      bpm: 138, root: 45, scale: PHDM, chords: [0, 1, 0, 4], base: 0.9,
+      pad:  { wave: 'sawtooth', gain: 0.015, oct: 0, lp: 700 },
+      bass: { wave: 'square',   gain: 0.062, oct: -12, lp: 520, pat: pat('0.0.4.0.0.0.2.1.') },
+      lead: { wave: 'square',   gain: 0.030, oct: 12,  pat: pat('7...4...2.1.0...'), pat8: pat('b...7...4.2.1...') },
+      perc: { gain: 0.080, pat: pat0('k..hs..hk.khs.hh') }
     }
   };
 
@@ -792,7 +854,8 @@
   function intensity(v) {
     var tr = v.tr;
     if (!tr.boss) return tr.base;
-    var b = NEU[tr.boss];
+    /* Polterghast has two fights: the soul fight's module sits idle while he is up in the dungeon */
+    var b = tr.boss === 'polt' && dungeonFight() ? { phase: NEU.dgnPolt.phase + 1, hp: NEU.dgnPolt.boss.hp } : NEU[tr.boss];
     if (!b) return tr.base;
     var ph = typeof b.phase === 'number' ? b.phase : 1;
     var hp = typeof b.hp === 'number' ? b.hp : null;
@@ -953,19 +1016,32 @@
     return false;
   }
 
+  function dungeonFight() { return !!(NEU.dgnPolt && NEU.dgnPolt.on && NEU.dgnPolt.on()); }
+  /* the scenes that cover the room under them: minigames, then platform levels */
+  function sceneTrack() {
+    function on(m) { return !!m && (typeof m.running === 'function' ? m.running() : m.running); }
+    if (on(NEU.cards) || on(NEU.mage)) return 'mage';
+    if (on(NEU.celMode)) return 'cel';
+    if (on(NEU.cart) && NEU.cart.state && NEU.cart.state.phase !== 'done') return 'cart';   /* a finished ride waits under the lift */
+    if (!on(NEU.plat)) return null;
+    return /^[mhv]\d/.test(NEU.plat.levelId()) && NEU.mountain ? NEU.mountain.musicSection : 'dungeon';
+  }
+
   /* ── director: most specific first. Rhythm game returns silence (its own tempo fights). */
   function pick() {
     if (NEU.rhythm && NEU.rhythm.running) return null;
     var bs = ['scal', 'polt', 'exo', 'draedon'], bi, bb;
     for (bi = 0; bi < bs.length; bi++) {
       bb = bs[bi];
-      if (!(NEU[bb] && NEU[bb].running)) { bossSec[bb] = null; continue; }
+      if (!(NEU[bb] && NEU[bb].running) && !(bb === 'polt' && dungeonFight())) { bossSec[bb] = null; continue; }
       return bossSec[bb] === 'end' ? null : bossSec[bb] || bb;
     }
     if (NEU.finale && NEU.finale.state &&
         (NEU.finale.state.phase === 'credits' || NEU.finale.state.phase === 'last')) return 'credits';
     if (NEU.quiz && NEU.quiz.running) return 'prize';
     if (NEU.craft && NEU.craft.running) return 'home';
+    var sc = sceneTrack();
+    if (sc) return sc;
     if (NEU.engine && NEU.engine.running) {
       var wh = NEU.engine.where ? NEU.engine.where() : null;
       if (wh && typeof wh.room === 'string' && ROOM_TRACK[wh.room]) return ROOM_TRACK[wh.room];
@@ -1015,7 +1091,7 @@
      come in from the boss's own phase and HP (intensity). -1 ends it. */
   function bossPhase(b, n) {
     if (!TRACKS[b] || !TRACKS[b].boss) return;
-    if (n < 0) { bossSec[b] = 'end'; return; }
+    if (n < 0) { bossSec[b] = 'end'; hpMax[b] = null; return; }   /* his two fights have different health: the next one measures its own */
     var id = b + '.' + n, src = TRACKS[b], tr: any = {}, k;
     if (!TRACKS[id]) {
       for (k in src) tr[k] = src[k];

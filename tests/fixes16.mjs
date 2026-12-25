@@ -161,9 +161,10 @@ console.log('\n1. the module');
   const ids = Object.keys(NEU.music.tracks);
   for (const want of ['woods', 'castle', 'city', 'home', 'prize', 'storm', 'scal', 'polt', 'page', 'dark', 'console', 'bullet', 'exo', 'draedon',
                       'savanna', 'savanna_alarm', 'station', 'tavern', 'x_yard', 'x_hangar', 'x_steel', 'x_hands', 'x_eyes', 'x_core_hall',
-                      'b_ramparts', 'credits', 'wex_woods', 'wex_city', 'wex_savanna', 'wex_lab'])
+                      'b_ramparts', 'credits', 'wex_woods', 'wex_city', 'wex_savanna', 'wex_lab',
+                      'dungeon', 'mage', 'cart', 'cel', 'mtn_pine', 'mtn_sun', 'mtn_ember'])
     ok('track: ' + want, ids.includes(want));
-  ok('no unexpected tracks (' + ids.length + ')', ids.length === 30);
+  ok('no unexpected tracks (' + ids.length + ')', ids.length === 37);
 
   for (const id of ids) {
     const t = NEU.music.tracks[id];
@@ -298,6 +299,28 @@ console.log('\n3. the director');
 
   NEU.polt = { running: true };
   ok('polterghast overrides the room', NEU.music._pick() === 'polt');
+
+  /* platform levels and full-screen minigames cover the room under them; they were silent once */
+  {
+    const keep = {}; for (const k of ['polt', 'plat', 'mountain', 'dgnPolt', 'cart', 'celMode', 'cards', 'mage']) keep[k] = NEU[k];
+    let id = 'dgn', fight = false;
+    NEU.polt = { running: false, phase: 1, hp: 0 };
+    NEU.plat = { running: () => true, levelId: () => id };
+    NEU.mountain = { musicSection: 'mtn_sun' };
+    NEU.dgnPolt = { on: () => fight, phase: 0, boss: { hp: 300 } };
+    ok('the dungeon has its own bed', NEU.music._pick() === 'dungeon');
+    id = 'h2'; ok('a mountain level plays its chapter score', NEU.music._pick() === 'mtn_sun');
+    id = 'dgn'; fight = true; ok('Polterghast in the dungeon takes the music over', NEU.music._pick() === 'polt');
+    NEU.music.bossPhase('polt', 2); ok('and his phases move it', NEU.music._pick() === 'polt.2');
+    NEU.music.bossPhase('polt', -1); ok('his death is quiet', NEU.music._pick() === null);
+    fight = false; ok('then the dungeon comes back', NEU.music._pick() === 'dungeon');
+    NEU.cards = { running: () => true }; ok('the card duel covers the dungeon', NEU.music._pick() === 'mage');
+    NEU.cards = { running: () => false }; NEU.mage = {}; NEU.plat = { running: () => false };
+    NEU.cart = { running: true, state: { phase: 'ride' } }; ok('the ride', NEU.music._pick() === 'cart');
+    NEU.cart.state.phase = 'done'; ok('a finished ride under the lift is over', NEU.music._pick() !== 'cart');
+    NEU.celMode = { running: true }; ok('the lower shaft', NEU.music._pick() === 'cel');
+    for (const k in keep) NEU[k] = keep[k];
+  }
 
   NEU.scal = { running: true };
   ok('calamitas outranks polterghast', NEU.music._pick() === 'scal');

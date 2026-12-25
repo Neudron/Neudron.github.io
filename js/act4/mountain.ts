@@ -317,21 +317,11 @@
   /* Chapter scores are data on NEU.music.tracks; the director in music.js
      owns playback, so no second audio authority is created here. */
   var SECTIONS = {
-    pine: { id: 'mtn_pine', name: 'PINE STEPS', bpm: 88, root: 50, sky: '#B8CCD6', ink: '#E6EEF2' },
-    sun: { id: 'mtn_sun', name: 'MOONLIT SHELF', bpm: 102, root: 57, sky: '#17131F', ink: '#E8DCC8' },
-    ember: { id: 'mtn_ember', name: 'EMBER PASS', bpm: 138, root: 45, sky: '#160912', ink: '#D8A8AC' }
+    pine: { id: 'mtn_pine', name: 'PINE STEPS', sky: '#B8CCD6', ink: '#E6EEF2' },
+    sun: { id: 'mtn_sun', name: 'MOONLIT SHELF', sky: '#17131F', ink: '#E8DCC8' },
+    ember: { id: 'mtn_ember', name: 'EMBER PASS', sky: '#160912', ink: '#D8A8AC' }
   };
   function score(id) { return SECTIONS[id] || SECTIONS.pine; }
-  function registerScores() {
-    if (!NEU.music || !NEU.music.tracks) return;
-    var k, s, t;
-    for (k in SECTIONS) {
-      s = SECTIONS[k]; t = NEU.music.tracks[s.id];
-      if (!t) t = NEU.music.tracks[s.id] = { bpm: s.bpm, root: s.root, scale: NEU.music.tracks.storm.scale, chords: [0, 5, 3, 4], base: 0.6,
-        pad: { wave: 'triangle', gain: 0.018, oct: 0 }, bass: { wave: 'sine', gain: 0.06, oct: -12, pat: [0, null, null, null, 4, null, null, null] },
-        lead: { wave: 'triangle', gain: 0.032, oct: 12, pat: [null, null, 4, null, 2, null, null, 7] } };
-    }
-  }
   function chapterOf(id) {
     if (/^m(\d|test_)/.test(id)) return 'pine';
     return id && id.charAt(0) === 'h' ? 'sun' : 'ember';
@@ -378,7 +368,6 @@
     var drop = !!P.levels[id] && /^[hv][0-3]$/.test(id);
     var ok;
     NEU.mountain.mood = drop ? (id.charAt(0) === 'v' ? 'evil' : 'heaven') : '';
-    registerScores();
     ok = origOpen(id, opts);
     NEU.mountain.active = !!(ok && ascent);
     if (ascent || drop) {
