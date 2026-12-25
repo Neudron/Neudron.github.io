@@ -49,7 +49,7 @@
   function* nave(c) {
     var win = of(c, 'window'), i;
     of(c, 'candelabrum').forEach(function (f) { Object.assign(f.o, { every: c.d(1.7, 0.45), v: c.d(2.6, 4.8), fan: c.w.hard > 0.55 ? 5 : 3 }); });
-    for (i = 0; i < 3; i++) { windowRay(c, nearest(win, c.w.F.x + (i - 1) * 190), PI / 2, 56, 0); yield 22; }
+    for (i = 0; i < 3; i++) { windowRay(c, nearest(win, c.w.F.x + (i - 1) * 190), PI / 2, 64, 14); yield 22; }
     yield 40;
     for (var bar = 0; ; bar++) {
       for (i = 0; i < HYMN.length; i++) {
@@ -92,12 +92,12 @@
   }
 
   /* ── library: the grimoires flank, and the page is written across you ── */
-  function* write(c, y, dir, harmless = false) {
+  function* write(c, y, dir) {
     var q = c.q, x = dir > 0 ? q.x0 + c.r.range(0, 60) : q.x1 - c.r.range(0, 60), warn = Math.round(c.d(62, 32));
     c.sfx('ares/lock', 0.3);
     while (dir > 0 ? x < q.x1 : x > q.x0) {
       var len = c.r.range(64, 150), from = x;
-      if (!c.w.solid(from, y)) c.hz({ k: 'beam', skin: 'fire', tone: 'red', x: from, y: y, a: dir > 0 ? 0 : PI, len: Math.min(len, dir > 0 ? q.x1 - from : from - q.x0), w: 22, warn: warn, on: harmless ? 0 : 30, off: 14 });
+      if (!c.w.solid(from, y)) c.hz({ k: 'beam', skin: 'fire', tone: 'red', x: from, y: y, a: dir > 0 ? 0 : PI, len: Math.min(len, dir > 0 ? q.x1 - from : from - q.x0), w: 22, warn: warn, on: 30, off: 14 });
       x += dir * (len + c.r.range(c.d(70, 46), c.d(100, 66)));
       yield 6;
     }
@@ -105,7 +105,7 @@
   function row(c, y) { return clamp(Math.floor(y / 32) * 32 + 16, c.q.y0 + 16, c.q.y1 - 16); }
   function* library(c) {
     of(c, 'grimoire').forEach(function (f) { Object.assign(f.o, { every: c.d(1.7, 0.6), v: c.d(2.5, 4.6) }); });
-    yield* write(c, row(c, c.w.F.y - 64), 1, true); yield 40;
+    yield* write(c, row(c, c.w.F.y - 64), 1); yield 40;
     if (c.w.hard > 0.55) { c.foe({ k: 'hunter', x: 116, y: 50, look: 'grimoire', every: 0.6, tone: 'red', v: 4.4, range: 130 }); c.foe({ k: 'hunter', x: 130, y: 53, look: 'grimoire', every: 0.6, v: 4.4 }); }
     for (var i = 0; ; i++) {
       var dir = i % 2 ? -1 : 1, y = row(c, c.w.F.y);
@@ -242,13 +242,16 @@
     yield 150; c.sfx('holo/break', 0.8);
   }
 
+  /* once per save: rooms that were ticked off for having met her, unplayed, are live again */
+  function rearm() { var s = NEU.save; if (s && !s.flagged('castle_live')) { s.flag('castle_live', 1); G.set('b_ramparts', false); G.set('b_world', false); } }
   G.room('b_ramparts', {
     tileset: 'castle', tiles: g.map(function (r) { return r.join(''); }).join('\n'),
     spawns: { south: { x: 6, y: 50, face: 'up' }, hall: { x: 7, y: 11, face: 'down' }, default: { x: 6, y: 50, face: 'up' } },
     shade: function () { return NEU.settings && NEU.settings.brighterDark ? 0.08 : 0.18; },
-    onEnter: function () {
-      /* a save that has already met her is past all this */
-      var s = NEU.save; if (s && (s.flagged('scal_dead') || s.flagged('scal_spared') || s.flagged('scal_summon_seen'))) { G.set('b_ramparts', true); G.set('b_world', true); }
+    onEnter: function (c) {
+      rearm();
+      /* from her hall (a save from before the ramparts, or a door skipped): never shut in between two locked ends */
+      if (c.player.y < 12 * 16 && c.player.x < 12 * 16) G.set('b_ramparts', true);
     },
     entities: [{ t: 'rampfloor', x: 0, y: 0 },
       { t: 'exit', x: 6, y: 52, to: 'b_world', spawn: 'b7_altar_hall', style: 'double' },
@@ -290,7 +293,9 @@
   });
 
   /* the gallery's east walk: a slow light through the windows, once. It teaches the nave. */
-  if (NEU.castleDef) G.hang('b_world', NEU.castleDef, {
+  var CD = NEU.castleDef, before = CD && CD.onEnter;
+  if (CD) CD.onEnter = function (c) { rearm(); if (before) before(c); };
+  if (CD) G.hang('b_world', CD, {
     look: 'iron',
     chambers: [{ id: 'gallery', rect: [28, 32, 58, 37], goal: 'cross', snare: 'light', out: [55, 32, 58, 37], back: { x: 24, y: 35, face: 'right' }, tone: 'gold',
       run: function* (c) {

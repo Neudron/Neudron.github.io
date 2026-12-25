@@ -9,8 +9,10 @@ import type { Hz, Rule, Tone } from '../types.ts';
 import { TAU } from '../types.ts';
 import { beamW, blastR, fadeU, warnU, wrap } from '../hz.ts';
 import type { Sim } from '../sim.ts';
+import type { WalkSim } from '../walk.ts';
 import type { Stage } from './stage.ts';
 import { INK } from './stage.ts';
+import { rayPainter } from './ray.ts';
 import { sheet, snap, snapA, type Sheet } from '../rig/atlas.ts';
 import {
   PAL, RAMPS, beamQuad, centerQuad, makeArcGeometry, makeShaderSlot, writeRamp,
@@ -20,7 +22,7 @@ import {
 export interface HazardPainter { /** one speck of every program, so they compile behind the select screen and not at the first shot */ warm(st: Stage): void; draw(s: Sim, st: Stage, dt: number): void; release(): void; }
 
 const SHADER_KINDS: readonly ShaderKind[] = [
-  'beam_laser', 'beam_overdrive', 'beam_deathray', 'arc_tesla', 'orb_energy',
+  'beam_laser', 'beam_overdrive', 'beam_deathray', 'beam_ray', 'arc_tesla', 'orb_energy',
   'blast_nuke', 'slash_katana', 'portal_rift', 'ring_wave', 'zone_field', 'cone_sweep', 'holo_ghost'
 ];
 
@@ -547,6 +549,13 @@ export function hazardPainter(): HazardPainter {
     writeRamp(u.uRamp, tone, batted);
     slot.group.update();
   }
+
+  /* the dodge rooms' beams */
+  const ray = rayPainter({ tele: teleGfx, front: accentGfx, body(x, y, a, len, w, glow, time, fade, seed, kind, age, open, tone) {
+    const q = acquireQuad('beam_ray', glow, true);
+    q.mesh.position.set(snap(x), snap(y)); q.mesh.rotation = a; q.mesh.scale.set(len, Math.max(4, w));
+    fillUniforms(q.slot, time, fade, fade, seed, len, Math.max(4, w), kind, age, 'any', false, open, glow, tone);
+  } });
 
   function drawBattedTrail(h: Hz, st: Stage, fade: number): void {
     let tb = trails.get(h.id);
@@ -1176,6 +1185,7 @@ export function hazardPainter(): HazardPainter {
       frameId++;
       clock += Math.min(0.05, Math.max(0, dt || 1 / 60));
       const time = s.t / 60;
+      const rooms = 'ch' in s ? s as unknown as WalkSim : null;
 
       teleGfx.clear();
       accentGfx.clear();
@@ -1191,6 +1201,7 @@ export function hazardPainter(): HazardPainter {
       for (let i = 0; i < s.hz.length; i++) {
         const h = s.hz[i];
         if (h.dead) continue;
+        if (rooms && h.k === 'beam') { if (h.t < h.warn) ray.warn(h, rooms, st, time); else ray.live(h, rooms, st, time); if (plainMode) plainHz(plainGfx, h); continue; }
         if (h.skin === 'worm' && (h.k === 'body' || h.k === 'orb')) {   /* drawn by a rig, or by the machine's own sprite */
           if (plainMode) plainHz(plainGfx, h);
           continue;

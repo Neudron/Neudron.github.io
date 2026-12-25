@@ -1289,8 +1289,6 @@
      strip cuts the south wall band, so the exit stays reachable). */
   E.register('b8_hall', {
     tileset: 'castle',
-    /* whoever stands here is past the ramparts (old saves never walked them): they stay open */
-    onEnter: function () { var G = NEU.gauntlet; if (G) { G.set('b_ramparts', true); G.set('b_world', true); } },
     tiles: grid(13, 41, function (x, y) {
       if (y <= 2) return '#';
       if (y >= 38) return x >= 5 && x <= 7 && y < 40 ? '_' : '#';   /* exit cell itself stays wall: a floor exit would lift the B door off-grid */

@@ -68,7 +68,10 @@ export class WalkSim {
     const dx = Math.cos(a) * 8, dy = Math.sin(a) * 8, q = this.rect; let open = false;
     for (let d = 0; d < max; d += 8, x += dx, y += dy) {
       const inside = x >= q.AX - 1 && x <= q.AX + q.AW + 1 && y >= q.AY - 1 && y <= q.AY + q.AH + 1;
-      if (this.solid(x, y) || !inside) { if (open || d > 160) return d; } else open = true;
+      if (this.solid(x, y) || !inside) {
+        if (d > 160 && !open) return d;
+        if (open) { let e = d; for (let bx = x - dx / 8, by = y - dy / 8; e > d - 8 && (this.solid(bx, by) || bx < q.AX - 1 || bx > q.AX + q.AW + 1 || by < q.AY - 1 || by > q.AY + q.AH + 1); bx -= dx / 8, by -= dy / 8) e--; return e; }   /* back to the wall's own face */
+      } else open = true;
     }
     return max;
   }

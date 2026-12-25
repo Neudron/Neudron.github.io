@@ -998,10 +998,48 @@ void main() {
   fragColor = vec4(col, 1.0);
 }`;
 
+/* The dodge rooms' beam (ray.ts). uB.w = ticks since it fired, uC.z = its far end is in the air, uA.y = 1 .. 0 as it cools */
+const FRAG_BEAM_RAY = COMMON_FRAG + `
+void main() {
+  vec2 uv = snapUv(vUv, uB.xy);
+  float time = uA.x, f = uA.y, seed = uA.w, kind = uB.z, age = uB.w;
+  float len = uB.x * 0.5, H = uB.y * 0.25, x = uv.x * len, y = (uv.y - 0.5) * uB.y * 0.5, d = abs(y) / H;
+  float side = y < 0.0 ? 0.13 : 0.61;
+  float slow = texture(uNoise, vec2(x / 150.0 - time * 1.7 + seed, side)).g;
+  float fast = texture(uNoise, vec2(x / 52.0 - time * 4.6 + seed, side + 0.2)).a;
+  /* packets of light run from the mouth to the wall: sharp in front, a long tail */
+  float p = fract(x / 92.0 - time * 3.1 + seed), packet = p * p * p * (1.0 - smoothstep(0.93, 1.0, p));
+
+  if (uC.w > 0.5) {
+    float g = max(0.0, 1.0 - d), in0 = smoothstep(0.0, H, x), out0 = 1.0 - smoothstep(len - H * 0.6, len, x) * uC.z;
+    float v = g * (0.35 + 0.65 * g) * (0.72 + 0.35 * slow + 0.5 * packet) * in0 * out0 * (1.0 + 0.5 * max(0.0, 1.0 - age / 8.0));
+    float q = floor(clamp(v, 0.0, 1.0) * 5.0 + bayer4(vec2(x, y + 512.0))) / 5.0, a = q * 0.7 * f;
+    fragColor = vec4(mix(uRamp[2].rgb, uRamp[1].rgb, min(1.0, q * 1.6)) * a, a);
+    return;
+  }
+  /* round where it leaves the mouth, and where it stops in the air */
+  float m = H - x, e = uC.z > 0.5 ? x - (len - H) : -1.0;
+  if ((m > 0.0 && m * m + y * y > H * H) || (e > 0.0 && e * e + y * y > H * H)) discard;
+  float edge = kind > 1.5 ? 1.0 - 0.5 * smoothstep(0.3, 0.72, fast) : 1.0 - (kind > 0.5 ? 0.07 : 0.16) * smoothstep(0.35, 0.7, fast);
+  if (kind > 1.5) edge *= 1.0 - 0.8 * uC.z * smoothstep(len - 3.0 * H, len, x);   /* a tongue ends in a point */
+  if (d > edge) discard;
+  /* cooling: it is eaten from the outside in, in shreds, and nothing is dithered */
+  float eat = smoothstep(0.25, 0.75, texture(uNoise, vec2(x / 210.0 + seed, y / 34.0 + seed)).g);
+  if (f < 1.0 && eat * 0.6 + d * 0.6 > f * 1.2) discard;
+
+  float core = (kind > 1.5 ? 0.14 : kind > 0.5 ? 0.16 : 0.2) + (slow - 0.5) * 0.2 + packet * 0.34;
+  if (age < 3.0) core = 0.7;
+  int band = d < core ? 0 : d < core + (kind > 0.5 && kind < 1.5 ? 0.11 : 0.16) ? 1 : d < edge - 0.2 ? (fast + packet * 0.4 > 0.94 ? 1 : 2) : 3;
+  if (f < 1.0) band = min(3, band + (f < 0.6 ? 2 : 1));
+  if (kind > 0.5 && kind < 1.5 && band == 2 && fract(sin(floor(x * 0.5 - time * 60.0) * 12.9 + floor(y) * 78.2 + seed) * 43758.5) > 0.9) band = 0;   /* motes in window light */
+  fragColor = vec4(band == 0 ? BONE_CORE : band == 1 ? uRamp[0].rgb : band == 2 ? uRamp[1].rgb : uRamp[2].rgb, 1.0);
+}`;
+
 export type ShaderKind =
   | 'beam_laser'
   | 'beam_overdrive'
   | 'beam_deathray'
+  | 'beam_ray'
   | 'arc_tesla'
   | 'orb_energy'
   | 'blast_nuke'
@@ -1016,6 +1054,7 @@ const FRAGS: Record<ShaderKind, string> = {
   beam_laser: FRAG_BEAM_LASER,
   beam_overdrive: FRAG_BEAM_OVERDRIVE,
   beam_deathray: FRAG_BEAM_DEATHRAY,
+  beam_ray: FRAG_BEAM_RAY,
   arc_tesla: FRAG_ARC_TESLA,
   orb_energy: FRAG_ORB_ENERGY,
   blast_nuke: FRAG_BLAST_NUKE,
