@@ -80,6 +80,7 @@ export class WalkHost {
   }
   private clear(ch: Chamber): void {
     this.NEU.save?.flag(this.NEU.gauntlet.flag(this.spec!.room, ch.id), 1); this.NEU.juice?.hit?.('medium');
+    this.api.rest?.(); this.NEU.save?.capture?.();   /* leave now and you come back here, not to the front door */
     const f = (ch as any).onClear; if (f) f(this.api);
   }
   private revive(): void {

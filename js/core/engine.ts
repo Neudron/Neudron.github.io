@@ -344,6 +344,10 @@
     return { id: id, spawn: spawn, area: area };
   }
 
+  /* a save point keeps the tile you rested on, as a spawn that needs no declaring: 'rest@x,y' */
+  function restSpawn(spawn) { var m = /^rest@(\d+),(\d+)$/.exec(spawn || ''); return m ? { x: +m[1], y: +m[2], face: 'down' } : null; }
+  function rest() { if (room) room.__spawn = 'rest@' + Math.floor(px / TILE) + ',' + Math.floor((py - 1) / TILE); }
+
   function areaAt() {
     var x = Math.floor(px / TILE), y = Math.floor((py - 1) / TILE), areas = room && room.areas || [];
     for (var i = 0; i < areas.length; i++) {
@@ -897,7 +901,7 @@
   var lastInteractedEntity = null, lastInteractedTime = 0;
 
   var SYS: any = {
-    say: function (l, w) { say(l, w); },
+    say: function (l, w) { say(l, w); }, rest: rest,
     go: function (id, sp, via, exit) {
       var alt = activeAlt(exit);
       if (alt) { id = alt.to; sp = alt.spawn || sp; }
@@ -1239,7 +1243,8 @@
     buildPartIndex();
     pushHist = [];
     roomSince = performance.now(); roomResets = 0; roomPushes = 0; room.__assistOffered = false;
-    var s = (room.spawns && room.spawns[target.spawn]) || (room.spawns && room.spawns.default);
+    var kept: any = restSpawn(target.spawn); if (kept && solidAt(kept.x, kept.y)) kept = null;   /* the room was rebuilt over it */
+    var s = kept || (room.spawns && room.spawns[target.spawn]) || (room.spawns && room.spawns.default);
     if (!s) {
       /* An exit naming a spawn the target room does not declare is a
          bug in the room, and it must not be able to pass for level
@@ -1270,7 +1275,7 @@
     if (!selected) selected = areaAt();
     currentArea = selected ? selected.id : null;
     areaZone = (selected && selected.zone) || null; resetZoneFade(areaZone || room.tileset);
-    if (selected) room.__spawn = selected.spawn;
+    if (selected && !kept) room.__spawn = selected.spawn;
     engLog('room.spawn', target.id + ' spawn=' + (target.spawn || 'default') + ' -> ' + s.x + ',' + s.y + ' face=' + face + ' area=' + (currentArea || '-'));
     S = chooseScale(); engScaleLog();
     if (!sameRoom) bake();
@@ -2613,7 +2618,7 @@
       release: function () { camHold = false; camPan = null; },
       zoom: camZoom
     },
-    say: say, flag: flag,
+    say: say, rest: rest, flag: flag,
     flagged: function (k) { return NEU.save ? NEU.save.flagged(k) : false; },
     give: function (i) { if (NEU.save) NEU.save.give(i); },
     has: function (i) { return NEU.save ? NEU.save.has(i) : false; },
@@ -2744,7 +2749,7 @@
     },
     clearKeys: function () { keys = {}; if (physical) physical.heldKeys = {}; },
     partInfo: partInfo,
-    where: function () { return room ? { room: currentArea || room.id, spawn: room.__spawn } : null; },
+    where: function () { return room ? { room: restSpawn(room.__spawn) ? room.id : currentArea || room.id, spawn: room.__spawn } : null; },
     get running() { return running; },
     get room() { return room ? room.id : null; },
     /* Which zone the player is standing in, by tileset name. music.js
@@ -2794,7 +2799,7 @@
                cine: cine, pace: { sprint: sprintHeld, slow: slowWalkOn(), mul: paceMul() }, seat: sitting ? { x: sitting.x, y: sitting.y } : null,
                cat: cat ? { x: cat.x, y: cat.y, face: cat.face, moving: cat.moving, walked: cat.walked, trail: catTrail.length } : null,
                view: view(), timers: timers.length, sys: SYS,
-               spawnOk: function (id: any, spawn: any) { var t = resolve(id, spawn); return !!(t && rooms[t.id] && rooms[t.id].spawns && rooms[t.id].spawns[t.spawn]); } };
+               spawnOk: function (id: any, spawn: any) { var t = resolve(id, spawn); return !!(t && rooms[t.id] && (restSpawn(t.spawn) || rooms[t.id].spawns && rooms[t.id].spawns[t.spawn])); } };
     },
     /* place the follower at a world point (the kitchen cat, recruited) */
     catSummon: function (x, y) { if (catActive()) catPlace(x, y); },

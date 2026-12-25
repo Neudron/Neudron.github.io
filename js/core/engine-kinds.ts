@@ -394,6 +394,7 @@
   kind('save', {
     interactive: function () { return true; },
     fire: function (e, sys) {
+      if (sys.rest) sys.rest();
       if (NEU.save) { NEU.save.capture(); NEU.save.flush(); }
       /* P1-25: a bench, not a clipboard — resting here mends plat HP
          (a no-op outside a plat level, which caps it anyway). */
