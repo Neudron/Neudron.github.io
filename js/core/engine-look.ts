@@ -1630,7 +1630,7 @@
       for (var i = 0; i < ch.length; i++) {
         var c = ch[i];
         if (c.__neuPoolKind) pooled.push({ n: c, p: node });
-        else if (c.__glowPooled) glow.push({ n: c, p: node });
+        else if (c.__glowPooled) { glow.push({ n: c, p: node }); continue; }   /* its children are its own */
         else { rest.push({ n: c, p: node }); if (restSet) restSet.add(c); }
         walk(c);
       }

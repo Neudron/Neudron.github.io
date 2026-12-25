@@ -191,6 +191,8 @@
       log('── state ──');
       log('where            current room and spawn');
       log('cheat            show god / damage / start fraction');
+      log('diff <tier>      ' + (NEU.diff ? NEU.diff.list().join(' ') : '') + ' · bare diff shows it · + and - step');
+      log('rooms <on|off>   finish or forget the dodge chambers of this room');
       log('scal             phase, hp, mode, hearts, booms (in the fight)');
       log('mark <id>        mark one quest step done');
       log('bump <id> <n>    raise a counted step to n');
@@ -280,6 +282,20 @@
       if (!(m > 0)) { log('usage: dmg <mult|inf|off>'); return; }
       NEU.cheat.dmgMul = m;
       log(m >= 1e9 ? 'damage infinite.' : 'damage x' + m + '.');
+    },
+    diff: function (arg) {
+      var D = NEU.diff, a = String(arg || '').trim().toLowerCase().replace(/[\s_-]+(?=.)/g, ''), list = D ? D.list() : [], i, id;
+      if (!D) { log('diff.js not loaded'); return; }
+      i = a === '+' ? Math.min(list.length - 1, D.index() + 1) : a === '-' ? Math.max(0, D.index() - 1) : /^\d+$/.test(a) ? Number(a) : -1;
+      id = i >= 0 ? list[i] : { normal: 'medium', veryhard: 'vhard', breath: 'finalbreath', final: 'finalbreath' }[a] || a;
+      if (a && !D.set(id)) { log('no difficulty "' + a + '".'); a = ''; }
+      log((a ? 'difficulty: ' : 'now ') + D.name() + (a ? ' · a fight or chamber already running takes it from the next try.' : ' · ' + list.map(function (n, k) { return k + ' ' + n; }).join('  ')));
+    },
+    rooms: function (arg) {
+      var id = NEU.engine && NEU.engine.room, on = String(arg || '').trim().toLowerCase();
+      if (!NEU.gauntlet || !NEU.gauntlet.specs[id]) { log('no dodge chambers in this room.'); return; }
+      if (on !== 'on' && on !== 'off') { log('usage: rooms <on|off>'); return; }
+      NEU.gauntlet.set(id, on === 'on'); log(on === 'on' ? 'every door here is open.' : 'they have forgotten you.');
     },
     hp: function (arg) {
       if (!NEU.scal || !NEU.scal.active) { log('the soul is not on screen. go into the fight first.'); return; }

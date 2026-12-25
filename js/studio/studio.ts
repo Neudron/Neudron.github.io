@@ -848,7 +848,13 @@
       return out.concat(g[1].map(function (id) { return { id: 'go:' + id, label: 'go to ' + id, words: kind + ' place teleport', group: kind, run: function () { visit(g[0], id); } }; }));
     }, []);
   };
+  function tier(id) { NEU.diff.set(id); S.say('difficulty: ' + NEU.diff.name() + '. a running fight takes it from the next try'); S.refresh(); }
+  providers.difficulty = function () {
+    return NEU.diff.list().map(function (id, i) { return { id: 'diff:' + id, label: 'difficulty: ' + NEU.diff.name(i), words: 'difficulty tier hard easy ' + id, group: 'difficulty', run: function () { tier(id); } }; });
+  };
   S.tab({ id: 'go', label: 'go', noIndex: true, draw: function (el) {
+    el.appendChild(title('difficulty'));
+    el.appendChild(h('div', { 'class': 'st-list' }, NEU.diff.list().map(function (id, i) { return button(NEU.diff.name(i), function () { tier(id); }, i === NEU.diff.index()); })));
     var list = h('div'), box = h('input', { type: 'search', value: find, placeholder: 'room, level or scene', 'aria-label': 'find a place', oninput: function () { find = box.value; fill(); } });
     function fill() {
       list.textContent = '';

@@ -139,6 +139,7 @@
   var playerAct = null;                // { name, t, max } — a held player pose (the recall drink)
   var sitting = null;                  // { ent, x, y } — seated on a seat entity until a move key
   var cine = false;                    // a scripted walk owns the stick (api.drive)
+  var strideV = 0, lungeX = 0, lungeY = 0, lungeT = 0;   // api.stride: the pace of a dodge room (0 = the usual); api.lunge: its dash
   var paceV = 0, paceA = 0;            // api.pace: the scripted walk's top speed and acceleration (0 = the usual)
   var sprintHeld = false;              // walk pace verbs: Shift held = sprint 1.6x, opt_slowWalk = slow walk 0.5x
   function slowWalkOn() { return !!(NEU.save && NEU.save.flagged && NEU.save.flagged('opt_slowWalk')); }
@@ -1806,20 +1807,29 @@
       return;
     }
 
+    if (lungeT > 0) {
+      lungeT -= dt;
+      var lx = px, ly = py, lp = sweep(px, py, lungeX * dt, lungeY * dt, Math.sign(lungeX), Math.sign(lungeY));
+      px = lp.x; py = lp.y; moving = true;
+      walked += Math.sqrt((px - lx) * (px - lx) + (py - ly) * (py - ly));
+      checkTriggers();
+      return;
+    }
+    var stop = strideV ? 3200 : FRICTION;   /* a dodge room answers like the fights: full speed at once, a dead stop */
     if (ix || iy) {
       var len = Math.sqrt(ix * ix + iy * iy);
-      var top = cine && paceV ? paceV : SPEED * paceMul(), acc = cine && paceA ? paceA : ACCEL * paceMul();   /* scripted pace wins; else sprint/slow-walk verbs */
+      var top = cine && paceV ? paceV : strideV || SPEED * paceMul(), acc = cine && paceA ? paceA : strideV ? 2600 : ACCEL * paceMul();   /* scripted pace wins; else sprint/slow-walk verbs */
       /* accelerate along the input vector: a diagonal ramps at the same rate as a straight */
       var a = len > 1 ? acc * dt / len : acc * dt;
       vx = approach(vx, ix / len * top, a);
       vy = approach(vy, iy / len * top, a);
       face = Math.abs(ix) > Math.abs(iy) ? (ix > 0 ? 'right' : 'left') : (iy > 0 ? 'down' : 'up');
-      if (!ix) vx = approach(vx, 0, FRICTION * dt);
-      if (!iy) vy = approach(vy, 0, FRICTION * dt);
+      if (!ix) vx = approach(vx, 0, stop * dt);
+      if (!iy) vy = approach(vy, 0, stop * dt);
     } else {
       /* a cinematic's released stick is a hard stop, no coast */
       if (cine) { vx = 0; vy = 0; }
-      else { vx = approach(vx, 0, FRICTION * dt); vy = approach(vy, 0, FRICTION * dt); }
+      else { vx = approach(vx, 0, stop * dt); vy = approach(vy, 0, stop * dt); }
     }
     moving = !!(ix || iy);
     if (moving) movedFor += dt;
@@ -1944,6 +1954,7 @@
       if (li.flicker && !reduced) r *= 1 + Math.sin(now / 70 + e.x * 3) * 0.05;
       out.push({ x: p.x + (li.dx || 0), y: p.y - 8 + (li.dy || 0), r: r, col: L.lampHue ? L.lampHue(li.col, warm) : li.col, glow: li.glow, a: li.a });
     }
+    if (room.glow) room.glow(out);
     /* moonlight (ART-BIBLE §2): a lilac pool per 28x28 tiles, only where the 5x5 tiles round its centre are open ground, so pools
        stay apart (pitch > 2 x 96 px) and never sit on trees or walls. #B892FF is outside lampHue's 20..60, so it keeps its colour */
     var lit = !!(L.litOn && L.litOn());   /* js/render/light.ts brings its own moon and lights the path tiles itself */
@@ -2179,6 +2190,8 @@
         L.drawLightPixi(wd, w, h, lt.ambient, lt.night, lt.list, camSX, camSY, S);
       }
     }
+
+    if (room.over) room.over(wd, { S: S, x: sx(0), y: sy(0), w: w, h: h, px: drawPX, py: drawPY });   /* a dodge room's bullets: their own light */
 
     /* the interact prompt, above the light so it is always readable */
     var n = (!busy && !(NEU.tboxOpen && NEU.tboxOpen())) ? nearest(promptable) : null;
@@ -2659,6 +2672,16 @@
     /* Scripted input for cinematics: real keys die, drive() walks. */
     cine: function (on) { cine = !!on; keys = {}; if (!on) paceV = paceA = 0; },
     pace: function (v, a) { paceV = Number(v) || 0; paceA = Number(a) || 0; },
+    stride: function (v) { strideV = Number(v) || 0; },
+    /** a dash of t seconds at v u/s along the held keys (or the way you face); returns its direction */
+    lunge: function (v, t) {
+      var x = (keys.right ? 1 : 0) - (keys.left ? 1 : 0), y = (keys.down ? 1 : 0) - (keys.up ? 1 : 0), l;
+      if (!x && !y) { x = DIRV[face][0]; y = DIRV[face][1]; }
+      l = Math.sqrt(x * x + y * y) || 1; lungeX = x / l * v; lungeY = y / l * v; lungeT = t;
+      return [x, y];
+    },
+    /** stand somewhere else in this room, at once (waking at a door) */
+    put: function (x, y, f) { px = x; py = y; vx = vy = lungeT = 0; if (f) face = f; camSnap(); },
     /* a stumble: the same squash a stop gives, held a little longer */
     stumble: function () { settle = 0.12; },
     drive: function (ix, iy) {
