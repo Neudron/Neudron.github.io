@@ -126,6 +126,7 @@
         target = 100; paint(100);
         setTimeout(function () {
           done = true;
+          if (NEU.alphaWarn && NEU.alphaWarn._boot) NEU.alphaWarn._boot();
           if (el) el.classList.add('is-done');
           document.body.classList.remove('is-booting');
           document.body.classList.add('is-ready');
@@ -513,6 +514,665 @@
       t.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
     });
   });
+
+  /* ── alpha build / save warning ─────────────────────────────────
+     Shown on the second (and later) visit, or whenever a save already
+     existed in localStorage when the page opened. Built directly on
+     Supreme Calamitas's death menu (boss-scal.ts + scal/gfx/witch.ts):
+     crimson brimstone arena, ritual seal, burning 5x7 pixel letters,
+     and skewed crimson selection rows with the pixel soul heart. */
+  (function alphaWarning() {
+    var VISIT_KEY = 'neu.visited';
+    var WIPED_KEY = 'neu.alpha.wiped';
+    var RAMP = ['#050002', '#16020A', '#33050F', '#5E0A16', '#9A1420', '#D92A26', '#FF6A48', '#FFE9D6'];
+    var RAMP_RGB = [
+      [5, 0, 2], [22, 2, 10], [51, 5, 15], [94, 10, 22],
+      [154, 20, 32], [217, 42, 38], [255, 106, 72], [255, 233, 214]
+    ];
+    var BAYER = [
+      0, 8, 2, 10,
+      12, 4, 14, 6,
+      3, 11, 1, 9,
+      15, 7, 13, 5
+    ];
+    var GLYPH: any = {
+      A: ['.###.', '#...#', '#...#', '#####', '#...#', '#...#', '#...#'],
+      B: ['####.', '#...#', '#...#', '####.', '#...#', '#...#', '####.'],
+      D: ['####.', '#...#', '#...#', '#...#', '#...#', '#...#', '####.'],
+      H: ['#...#', '#...#', '#...#', '#####', '#...#', '#...#', '#...#'],
+      I: ['#####', '..#..', '..#..', '..#..', '..#..', '..#..', '#####'],
+      L: ['#....', '#....', '#....', '#....', '#....', '#....', '#####'],
+      P: ['####.', '#...#', '#...#', '####.', '#....', '#....', '#....'],
+      U: ['#...#', '#...#', '#...#', '#...#', '#...#', '#...#', '.###.'],
+      ' ': ['.....', '.....', '.....', '.....', '.....', '.....', '.....']
+    };
+    var RUNES = [
+      ['.....#####......', '....##...##.....', '...##.....##....', '...#.......#....', '...#.......#....', '....#.....#.....', '.....#...#......', '...###...###....'],
+      ['.......#........', '.....#####......', '.......#........', '....#######.....', '.......#........', '...###.#.###....', '..#...###...#...', '...###...###....'],
+      ['.......#........', '......###.......', '......#.#.......', '.....##.##......', '.....#...#......', '....##...##.....', '....#.....#.....', '...#########....']
+    ];
+
+    function getStore() {
+      try { return window.localStorage; } catch (e) { return null; }
+    }
+    function hasAnySave(st) {
+      if (!st) return false;
+      try {
+        for (var i = 0; i < st.length; i++) {
+          var k = st.key(i);
+          if (k && k.indexOf('neu.save.') === 0) return true;
+        }
+      } catch (e) {}
+      return false;
+    }
+
+    function clearAllSaveKeys(st) {
+      if (!st) return;
+      try {
+        for (var k = st.length - 1; k >= 0; k--) {
+          var key = st.key(k);
+          if (key && (key.indexOf('neu.save.') === 0 || key === VISIT_KEY)) st.removeItem(key);
+        }
+      } catch (e) {}
+    }
+
+    /* Snapshot before save.js or anything else runs. If the user just clicked
+       "wipe and reset", finish cleaning any unload-race writes and treat this
+       reload as a fresh first visit. */
+    var st0 = getStore();
+    var justWiped = false;
+    try {
+      if (window.sessionStorage && window.sessionStorage.getItem(WIPED_KEY) === '1') {
+        justWiped = true;
+        window.sessionStorage.removeItem(WIPED_KEY);
+        clearAllSaveKeys(st0);
+      }
+    } catch (e) {}
+    var hadSaveAtBoot = justWiped ? false : hasAnySave(st0);
+    var hadVisitAtBoot = false;
+    if (!justWiped) {
+      try { hadVisitAtBoot = !!(st0 && st0.getItem(VISIT_KEY) === '1'); } catch (e) {}
+    }
+    try { if (st0) st0.setItem(VISIT_KEY, '1'); } catch (e) {}
+
+    var search = String(location.search || '');
+    var directScene = /[?&](?:room|encounter)=|[?&](?:deck|console)=1(?:&|$)/.test(search);
+    var forceMatch = /[?&]alpha=([a-z0-9]+)/i.exec(search);
+    var forceParam = forceMatch ? forceMatch[1].toLowerCase() : '';
+
+    var wrap = document.getElementById('alphaWarn');
+    var cv = document.getElementById('alphaCanvas') as HTMLCanvasElement;
+    var card = document.getElementById('alphaCard');
+    var msgEl = document.getElementById('alphaMsg');
+    var metaEl = document.getElementById('alphaMeta');
+    var rowsEl = document.getElementById('alphaRows');
+    var footEl = document.getElementById('alphaFoot');
+    var hintEl = document.getElementById('alphaHint');
+
+    var active = false;
+    var sel = 1;                /* default to "continue anyway" so a stray Z/Enter never wipes a save */
+    var openAt = 0;
+    var reason = '';            /* 'save' | 'visit' | 'preview' | '' */
+    var savePresent = false;
+    var rafId = 0;
+    var lastFrame = 0;
+    var returnFocus: any = null;
+
+    /* Canvas rendering state */
+    var S = 2, W = 0, H = 0;
+    var ax = 0, ay = 0, aw = 0, ah = 0;
+    var sealX = 0, sealY = 0, sealR = 24;
+    var textX = 0, textY = 0, textW = 0, textH = 0;
+    var maskData: Uint8Array | null = null;
+    var bgCanvas: HTMLCanvasElement | null = null;
+    var textCanvas: HTMLCanvasElement | null = null;
+    var embers: any[] = [];
+
+    function h21(x, y) {
+      var n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453;
+      return n - Math.floor(n);
+    }
+    function vnoise(x, y) {
+      var ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy;
+      fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
+      var a = h21(ix, iy), b = h21(ix + 1, iy), c = h21(ix, iy + 1), d = h21(ix + 1, iy + 1);
+      return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
+    }
+
+    function fmtTime(sec) {
+      var s = Math.max(0, Math.floor(Number(sec) || 0));
+      var m = Math.floor(s / 60), r = s % 60;
+      return m + ':' + (r < 10 ? '0' : '') + r;
+    }
+    function keyLabel(k) {
+      if (NEU.keys && NEU.keys.label) return String(NEU.keys.label(k)).toLowerCase();
+      return String(k).toLowerCase();
+    }
+    function chip(k) {
+      return '<span class="alpha__chip">[' + keyLabel(k) + ']</span>';
+    }
+
+    function buildMask(lines, sc, gap) {
+      var wide = function (s) { return s.length * (5 * sc + gap) - gap; };
+      var mw = 0, i, r, c, dx, dy;
+      for (i = 0; i < lines.length; i++) mw = Math.max(mw, wide(lines[i]));
+      var lineGap = Math.max(4, sc);
+      var mh = lines.length * (7 * sc) + (lines.length - 1) * lineGap;
+      var mask = new Uint8Array(mw * mh);
+      var oy = 0;
+      for (i = 0; i < lines.length; i++) {
+        var str = lines[i];
+        var ox = Math.floor((mw - wide(str)) / 2);
+        for (var ci = 0; ci < str.length; ci++) {
+          var gl = GLYPH[str.charAt(ci)] || GLYPH[' '];
+          for (r = 0; r < 7; r++) {
+            for (c = 0; c < 5; c++) {
+              if (gl[r].charAt(c) !== '#') continue;
+              for (dy = 0; dy < sc; dy++) {
+                var py = oy + r * sc + dy;
+                for (dx = 0; dx < sc; dx++) {
+                  var px = ox + c * sc + dx;
+                  if (px >= 0 && px < mw && py >= 0 && py < mh) mask[py * mw + px] = 1;
+                }
+              }
+            }
+          }
+          ox += 5 * sc + gap;
+        }
+        oy += 7 * sc + lineGap;
+      }
+      textW = mw; textH = mh; maskData = mask;
+      textCanvas = document.createElement('canvas');
+      textCanvas.width = mw; textCanvas.height = mh;
+    }
+
+    function bakeBackdrop() {
+      var bc = document.createElement('canvas');
+      bc.width = W; bc.height = H;
+      var g = bc.getContext('2d');
+      if (!g || !g.createImageData) { bgCanvas = bc; return; }
+      var im = g.createImageData(W, H), d = im.data;
+      var x, y, i = 0;
+      var moat = 4, wall = 6;
+      var outL = ax - wall, outR = ax + aw + wall, outT = ay - wall, outB = ay + ah + wall;
+      var mL = outL - moat, mR = outR + moat, mT = outT - moat, mB = outB + moat;
+
+      for (y = 0; y < H; y++) {
+        for (x = 0; x < W; x++, i += 4) {
+          var b = BAYER[(y & 3) * 4 + (x & 3)] / 16;
+          var idx = 0;
+          if (x >= ax && x < ax + aw && y >= ay && y < ay + ah) {
+            /* Dark interior with ragged crimson smoke licking inward from the walls */
+            var edge = Math.min(x - ax, ax + aw - 1 - x, y - ay, ay + ah - 1 - y);
+            if (edge < 14) {
+              var sn = vnoise(x * 0.085, y * 0.085) * 0.65 + vnoise(x * 0.21 + 7, y * 0.21 - 3) * 0.35;
+              var k = (1 - edge / 14) * sn;
+              if (k > 0.56 + b * 0.14) idx = 2;
+              else if (k > 0.30 + b * 0.16) idx = 1;
+            }
+          } else if (x >= outL && x < outR && y >= outT && y < outB) {
+            /* 6 px studded brimstone wall with mortar joints and top-left lit bevels */
+            var inX = Math.min(x - outL, outR - 1 - x);
+            var inY = Math.min(y - outT, outB - 1 - y);
+            var wd = Math.min(inX, inY);
+            if (wd === 0 || (x >= ax - 1 && x <= ax + aw && y >= ay - 1 && y <= ay + ah)) {
+              idx = 0;
+            } else {
+              var along = (y < ay || y >= ay + ah) ? x : y;
+              var mortar = (along & 7) === 0;
+              if (mortar) idx = 1;
+              else if (wd === 1 && (y < ay || x < ax)) idx = 4;
+              else if (wd === 2 || wd === 3) idx = ((along & 7) === 3 || (along & 7) === 4) ? 4 : 3;
+              else idx = 2;
+            }
+          } else if (x >= mL && x < mR && y >= mT && y < mB) {
+            /* 4 px dark moat separating wall from outer fire smoke */
+            idx = 0;
+          } else {
+            /* Outer brimstone fire rivers (two-scale warped smoke + subtle alchemical runes) */
+            var wx = x * 0.022 + Math.sin(y * 0.032) * 0.85;
+            var wy = y * 0.022 + Math.cos(x * 0.026) * 0.85;
+            var n1 = vnoise(wx, wy);
+            var n2 = vnoise(wx * 2.3 + n1 * 1.6, wy * 2.3 - n1 * 1.4);
+            var v = n1 * 0.52 + n2 * 0.48;
+            if (v > 0.78 + b * 0.08) idx = 4;
+            else if (v > 0.62 + b * 0.10) idx = 3;
+            else if (v > 0.44 + b * 0.12) idx = 2;
+            else if (v > 0.28 + b * 0.12) idx = 1;
+            else idx = 0;
+          }
+          var rgb = RAMP_RGB[idx];
+          d[i] = rgb[0]; d[i + 1] = rgb[1]; d[i + 2] = rgb[2]; d[i + 3] = 255;
+        }
+      }
+      g.putImageData(im, 0, 0);
+
+      /* Faint pixel runes etched into the outer brimstone dark */
+      g.fillStyle = RAMP[2];
+      var cell = 38;
+      for (var ry = 10; ry < H - 18; ry += cell) {
+        for (var rx = 10; rx < W - 18; rx += cell) {
+          if (rx + 16 > mL - 4 && rx < mR + 4 && ry + 16 > mT - 4 && ry < mB + 4) continue;
+          if (h21(rx, ry) < 0.48) continue;
+          var rune = RUNES[Math.floor(h21(rx + 3, ry + 9) * RUNES.length) % RUNES.length];
+          var ox = rx + Math.floor(h21(rx, ry + 5) * 10);
+          var oy = ry + Math.floor(h21(rx + 7, ry) * 10);
+          for (var rr = 0; rr < rune.length; rr++) {
+            for (var rc = 0; rc < rune[rr].length; rc++) {
+              if (rune[rr].charAt(rc) === '#') g.fillRect(ox + rc, oy + rr, 1, 1);
+            }
+          }
+        }
+      }
+      bgCanvas = bc;
+    }
+
+    function initEmbers() {
+      embers = [];
+      for (var i = 0; i < 24; i++) {
+        embers.push({
+          x: ax + 8 + Math.random() * Math.max(10, aw - 16),
+          y: ay + 8 + Math.random() * Math.max(10, ah - 16),
+          vx: (Math.random() - 0.5) * 6,
+          vy: -(8 + Math.random() * 14),
+          life: Math.random(),
+          sz: Math.random() < 0.35 ? 2 : 1
+        });
+      }
+    }
+
+    function layout() {
+      if (!cv || !card) return;
+      var vw = window.innerWidth || 1280, vh = window.innerHeight || 800;
+      S = Math.max(2, Math.min(3, Math.floor(Math.min(vw / 420, vh / 260)) || 2));
+      W = Math.max(160, Math.ceil(vw / S));
+      H = Math.max(160, Math.ceil(vh / S));
+      cv.width = W; cv.height = H;
+
+      var padX = vw < 520 ? 14 : Math.max(24, Math.round(vw * 0.12));
+      var padY = vh < 560 ? 14 : Math.max(22, Math.round(vh * 0.08));
+      var boxW = Math.min(820, Math.max(280, vw - padX * 2));
+      var boxH = Math.min(640, Math.max(400, vh - padY * 2));
+      if (boxW > vw - 20) boxW = Math.max(240, vw - 20);
+      if (boxH > vh - 20) boxH = Math.max(320, vh - 20);
+
+      aw = Math.floor(boxW / S);
+      ah = Math.floor(boxH / S);
+      ax = Math.floor((W - aw) / 2);
+      ay = Math.floor((H - ah) / 2);
+
+      /* Pick burning-letter scale & line split so ALPHA BUILD always fits cleanly inside the arena */
+      var narrow = aw < 245;
+      var sc = narrow ? (aw < 170 ? 4 : 5) : (aw >= 330 ? 5 : 4);
+      var gap = sc;
+      buildMask(narrow ? ['ALPHA', 'BUILD'] : ['ALPHA BUILD'], sc, gap);
+
+      sealR = ah < 210 ? 15 : 22;
+      sealX = Math.floor(ax + aw / 2);
+      var topPad = ah < 210 ? 10 : Math.min(34, Math.max(18, Math.floor((ah - 210) * 0.25) + 18));
+      sealY = Math.floor(ay + sealR + topPad);
+      textX = Math.floor(ax + (aw - textW) / 2);
+      textY = Math.floor(sealY + sealR + (ah < 210 ? 8 : 14));
+
+      var cardTop = Math.round((textY + textH) * S + (vh < 600 ? 12 : 20));
+      card.style.top = cardTop + 'px';
+      card.style.maxWidth = Math.max(240, Math.min(460, aw * S - 36)) + 'px';
+
+      bakeBackdrop();
+      initEmbers();
+    }
+
+    function drawSeal(g, t, still) {
+      var cx = sealX, cy = sealY, r = sealR;
+      var rot = still ? 0 : t * 0.35;
+      var steps = Math.max(36, r * 4);
+      var k, a, x, y;
+      /* Outer and inner crisp crimson rings */
+      g.fillStyle = RAMP[4];
+      for (k = 0; k < steps; k++) {
+        a = (k / steps) * Math.PI * 2;
+        g.fillRect(Math.round(cx + Math.cos(a) * r), Math.round(cy + Math.sin(a) * r), 1, 1);
+      }
+      g.fillStyle = RAMP[3];
+      for (k = 0; k < steps; k++) {
+        a = (k / steps) * Math.PI * 2;
+        g.fillRect(Math.round(cx + Math.cos(a) * (r - 4)), Math.round(cy + Math.sin(a) * (r - 4)), 1, 1);
+      }
+      /* Rotating 8-point cardinal rune ticks */
+      for (k = 0; k < 8; k++) {
+        a = rot + (k * Math.PI) / 4;
+        var ca = Math.cos(a), sa = Math.sin(a);
+        g.fillStyle = (k & 1) ? RAMP[4] : RAMP[5];
+        for (var d = r - 4; d <= r + 1; d++) {
+          g.fillRect(Math.round(cx + ca * d), Math.round(cy + sa * d), 1, 1);
+        }
+        /* Inner diamond vertices */
+        var ir = r - 8;
+        x = Math.round(cx + ca * ir); y = Math.round(cy + sa * ir);
+        g.fillStyle = (k & 1) ? RAMP[5] : RAMP[6];
+        g.fillRect(x, y, 1, 1);
+      }
+      /* Inner glowing warning sigil (!) in crisp pixel art */
+      var pulse = still ? 0.6 : 0.5 + 0.5 * Math.sin(t * 3.8);
+      var core = pulse > 0.65 ? RAMP[7] : RAMP[6];
+      var rim = RAMP[5];
+      var barH = Math.max(6, Math.floor(r * 0.48));
+      var topY = cy - Math.floor(barH / 2) - 2;
+      g.fillStyle = rim;
+      g.fillRect(cx - 2, topY, 5, barH);
+      g.fillRect(cx - 2, topY + barH + 2, 5, 3);
+      g.fillStyle = core;
+      g.fillRect(cx - 1, topY + 1, 3, Math.max(2, barH - 2));
+      g.fillRect(cx - 1, topY + barH + 3, 3, 1);
+    }
+
+    function drawBurningLetters(g, t, up, still) {
+      if (!maskData || !textCanvas) return;
+      var tg = textCanvas.getContext('2d');
+      if (!tg || !tg.createImageData) return;
+      var mw = textW, mh = textH;
+      var im = tg.createImageData(mw, mh), d = im.data;
+      var ignite = still ? 1 : Math.min(1, up / 0.65);
+      var front = ignite * 1.18;
+      var tm = still ? 0.9 : t;
+      var x, y, p = 0, o = 0;
+
+      for (y = 0; y < mh; y++) {
+        var v = y / mh;
+        var taper = v > 0.8 ? (1 - v) / 0.2 : 1;
+        var vyWave = Math.sin(tm * -13.0 - v * 7.1 + 1.57) * 0.3;
+        for (x = 0; x < mw; x++, p++, o += 4) {
+          if (!maskData[p]) continue;
+          var u = x / mw;
+          if (u > front) continue;
+          var ignEdge = Math.min(1, Math.max(0, (front - u) / 0.12));
+          var n = vnoise(u * 10 - tm * 1.4, v * 6 + tm * 2.2);
+          var wave = (Math.sin(tm * 9.0 + u * 18.0 + 1.57) * 0.5 + 0.5) * 0.45 + vyWave;
+          var bright = wave * 0.55 + n * 0.55 + (1 - ignEdge) * 0.65;
+          if (bright < 0) bright = 0; else if (bright > 1) bright = 1;
+          bright *= (0.45 + 0.55 * taper);
+
+          var idx;
+          if (ignEdge < 0.35 || bright > 0.78) idx = 7;
+          else if (bright > 0.58) idx = 6;
+          else if (bright > 0.38) idx = 5;
+          else if (bright > 0.20) idx = 4;
+          else idx = 3;
+
+          var rgb = RAMP_RGB[idx];
+          d[o] = rgb[0]; d[o + 1] = rgb[1]; d[o + 2] = rgb[2]; d[o + 3] = 255;
+        }
+      }
+      tg.putImageData(im, 0, 0);
+      g.drawImage(textCanvas, textX, textY);
+    }
+
+    function drawEmbers(g, dt, still) {
+      if (still) return;
+      for (var i = 0; i < embers.length; i++) {
+        var e = embers[i];
+        e.x += e.vx * dt;
+        e.y += e.vy * dt;
+        e.life -= dt * 0.32;
+        if (e.life <= 0 || e.y < ay + 4 || e.x < ax + 4 || e.x > ax + aw - 4) {
+          /* Half spawn off the burning letters, half rise from the arena floor */
+          if (i & 1) {
+            e.x = textX + Math.random() * Math.max(10, textW);
+            e.y = textY + Math.random() * Math.max(8, textH);
+          } else {
+            e.x = ax + 10 + Math.random() * Math.max(10, aw - 20);
+            e.y = ay + ah - 8 - Math.random() * 16;
+          }
+          e.vx = (Math.random() - 0.5) * 7;
+          e.vy = -(10 + Math.random() * 14);
+          e.life = 0.6 + Math.random() * 0.4;
+        }
+        var col = e.life > 0.72 ? RAMP[7] : e.life > 0.42 ? RAMP[6] : RAMP[5];
+        g.fillStyle = col;
+        g.fillRect(Math.round(e.x), Math.round(e.y), e.sz, e.sz);
+      }
+    }
+
+    function draw(now) {
+      if (!cv) return;
+      var g = cv.getContext('2d');
+      if (!g) return;
+      var still = !!reduce;
+      var up = Math.max(0, (now - openAt) / 1000);
+      var dt = lastFrame ? Math.min(0.05, (now - lastFrame) / 1000) : 0.016;
+      lastFrame = now;
+
+      if (bgCanvas) g.drawImage(bgCanvas, 0, 0);
+      else { g.fillStyle = RAMP[0]; g.fillRect(0, 0, W, H); }
+
+      drawEmbers(g, dt, still);
+      drawSeal(g, up, still);
+      drawBurningLetters(g, up, up, still);
+    }
+
+    function tick(now) {
+      if (!active) { rafId = 0; return; }
+      if (!NEU.perf || NEU.perf.paced(now)) draw(now);
+      if (!reduce) rafId = requestAnimationFrame(tick);
+      else rafId = 0;
+    }
+
+    function saveSummary() {
+      var st = getStore();
+      var liveSave = NEU.save && NEU.save.load ? NEU.save.load() : null;
+      var hasRaw = hasAnySave(st);
+      var pct = 0;
+      if (liveSave && NEU.quest && NEU.quest.progress) {
+        var prog = NEU.quest.progress();
+        if (prog && typeof prog.pct === 'number') pct = Math.max(0, Math.min(100, Math.round(prog.pct)));
+      }
+      var tier = NEU.diff && NEU.diff.name ? NEU.diff.name() : '';
+      var play = NEU.save && NEU.save.playtime ? NEU.save.playtime() : 0;
+      if (liveSave) {
+        var parts = ['existing save'];
+        if (pct > 0) parts.push(pct + '%');
+        if (tier) parts.push(tier);
+        if (play > 0) parts.push(fmtTime(play));
+        return { bar: Math.max(pct, 8), label: parts.join(' \u00b7 ') };
+      }
+      if (hasRaw) {
+        return { bar: 12, label: 'existing browser save data found' };
+      }
+      if (savePresent) {
+        return { bar: 18, label: 'existing save \u00b7 alpha build' };
+      }
+      return { bar: 0, label: 'returning visit \u00b7 no save file yet' };
+    }
+
+    function paintRows() {
+      if (!rowsEl) return;
+      var rows = rowsEl.querySelectorAll('.dead__row');
+      for (var i = 0; i < rows.length; i++) {
+        var isSel = Number(rows[i].getAttribute('data-row')) === sel;
+        rows[i].classList.toggle('is-sel', isSel);
+      }
+      if (footEl) {
+        footEl.textContent = sel === 0
+          ? 'erases your browser save and starts fresh'
+          : 'keeps your current save as-is';
+      }
+      if (hintEl) {
+        hintEl.innerHTML = sel === 0
+          ? 'press ' + chip('z') + ' to wipe and reset'
+          : 'press ' + chip('z') + ' to continue anyway';
+      }
+    }
+
+    function selectRow(i, focusIt?) {
+      i = i === 0 ? 0 : 1;
+      var changed = sel !== i;
+      sel = i;
+      if (changed && NEU.sfx && NEU.sfx.tick) NEU.sfx.tick();
+      paintRows();
+      if (focusIt && rowsEl) {
+        var btn = rowsEl.querySelector('[data-row="' + sel + '"]') as HTMLElement;
+        if (btn && btn.focus) btn.focus();
+      }
+    }
+
+    function wipeAndReset(noReload?) {
+      NEU.dbgLog('landing', 'alpha-warn wipe-and-reset');
+      try { if (NEU.save && NEU.save.wipe) NEU.save.wipe(); } catch (e) {}
+      clearAllSaveKeys(getStore());
+      if (!noReload) {
+        try { if (window.sessionStorage) window.sessionStorage.setItem(WIPED_KEY, '1'); } catch (e) {}
+      }
+      close();
+      if (noReload) return;
+      try {
+        if (forceParam) location.replace(location.pathname + location.hash);
+        else location.reload();
+      } catch (e) {}
+    }
+
+    function activate() {
+      if (!active) return;
+      if (sel === 0) wipeAndReset(false);
+      else close();
+    }
+
+    function open(opts?) {
+      if (!wrap || !card) return;
+      opts = opts || {};
+      savePresent = opts.hasSave !== undefined ? !!opts.hasSave : (hadSaveAtBoot || hasAnySave(getStore()));
+      reason = opts.reason || (savePresent ? 'save' : 'visit');
+      active = true;
+      sel = 1;
+      openAt = performance.now();
+      lastFrame = 0;
+      returnFocus = document.activeElement;
+
+      if (msgEl) {
+        msgEl.innerHTML = savePresent
+          ? 'this game is still in alpha.<br>we ship updates regularly, and older saves may be broken.'
+          : 'this game is still in alpha.<br>we ship updates regularly, so saves may break between builds.';
+      }
+      if (metaEl) {
+        var sum = saveSummary();
+        var ticks = [0.2, 0.4, 0.6, 0.8].map(function (g) { return '<i style="left:' + (g * 100) + '%"></i>'; }).join('');
+        metaEl.innerHTML = '<span class="dead__bar"><span style="width:' + sum.bar + '%"></span>' + ticks + '</span>' +
+          '<span>' + sum.label + '</span>';
+      }
+
+      wrap.hidden = false;
+      document.body.classList.add('is-alpha-warn');
+      layout();
+      paintRows();
+      draw(openAt);
+      if (!reduce) rafId = requestAnimationFrame(tick);
+
+      var defBtn = rowsEl && rowsEl.querySelector('[data-row="1"]') as HTMLElement;
+      if (defBtn && defBtn.focus) defBtn.focus();
+      NEU.dbgLog('landing', 'alpha-warn open reason=' + reason);
+    }
+
+    function close() {
+      if (!active) return;
+      active = false;
+      if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+      if (wrap) wrap.hidden = true;
+      document.body.classList.remove('is-alpha-warn');
+      if (returnFocus && typeof returnFocus.focus === 'function') {
+        try { returnFocus.focus(); } catch (e) {}
+      }
+      returnFocus = null;
+      NEU.dbgLog('landing', 'alpha-warn close');
+    }
+
+    if (rowsEl) {
+      var rowOf = function (e: any) {
+        var r = e.target && e.target.closest ? e.target.closest('.dead__row') : null;
+        return r ? Number(r.getAttribute('data-row')) : -1;
+      };
+      rowsEl.addEventListener('pointermove', function (e) {
+        if (!active) return;
+        var r = rowOf(e);
+        if (r >= 0) selectRow(r, false);
+      });
+      rowsEl.addEventListener('focusin', function (e) {
+        if (!active) return;
+        var r = rowOf(e);
+        if (r >= 0) selectRow(r, false);
+      });
+      rowsEl.addEventListener('click', function (e) {
+        if (!active) return;
+        var r = rowOf(e);
+        if (r < 0) return;
+        selectRow(r, false);
+        if (performance.now() - openAt < 200) return;
+        activate();
+      });
+    }
+
+    addEventListener('keydown', function (e) {
+      if (!active) return;
+      var k = e.key;
+      if (k === 'ArrowUp' || k === 'ArrowDown' || k === 'w' || k === 'W' || k === 's' || k === 'S') {
+        e.preventDefault(); e.stopImmediatePropagation();
+        selectRow(sel === 0 ? 1 : 0, true);
+        return;
+      }
+      if (k === 'Tab') {
+        e.preventDefault(); e.stopImmediatePropagation();
+        selectRow(sel === 0 ? 1 : 0, true);
+        return;
+      }
+      if (k === 'Escape') {
+        e.preventDefault(); e.stopImmediatePropagation();
+        close();
+        return;
+      }
+      if (k === 'z' || k === 'Z' || k === 'Enter' || k === ' ') {
+        e.preventDefault(); e.stopImmediatePropagation();
+        if (e.repeat || performance.now() - openAt < 250) return;
+        activate();
+      }
+    }, true);
+
+    addEventListener('resize', function () {
+      if (!active) return;
+      layout();
+      draw(performance.now());
+    });
+
+    if (window.NEU && window.NEU.motion) {
+      window.NEU.motion.on(function () {
+        if (!active) return;
+        draw(performance.now());
+        if (!reduce && !rafId) rafId = requestAnimationFrame(tick);
+      });
+    }
+
+    function maybeShowOnBoot() {
+      if (active) return;
+      if (forceParam) {
+        open({ hasSave: forceParam === 'save' ? true : (hadSaveAtBoot || hasAnySave(getStore())), reason: forceParam === 'save' ? 'save' : 'preview' });
+        return;
+      }
+      if (directScene) return;
+      if (document.body.classList.contains('is-playing')) return;
+      if (hadSaveAtBoot || hadVisitAtBoot) {
+        open({ hasSave: hadSaveAtBoot, reason: hadSaveAtBoot ? 'save' : 'visit' });
+      }
+    }
+
+    NEU.alphaWarn = {
+      open: open,
+      close: close,
+      wipe: wipeAndReset,
+      _boot: maybeShowOnBoot,
+      get active() { return active; },
+      get reason() { return reason; },
+      get selected() { return sel; },
+      get hadSave() { return hadSaveAtBoot; },
+      get hadVisit() { return hadVisitAtBoot; }
+    };
+  })();
 
   /* ── the one-line error (J5) ────────────────────────────────────
      A script that throws used to leave a page that simply stopped, with

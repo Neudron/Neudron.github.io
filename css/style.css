@@ -976,6 +976,101 @@ body.is-playing { overflow: hidden; }
 .dead__foot { margin: 16px 0 0; }
 .is-dead .bh__cont { position: relative; z-index: 0; margin: 16px 0 8px; padding: 0 1.5em; height: 1.75em; color: #fff; }   /* the win card's one row */
 .is-dead > span:not(.bh__cont) { color: #8E6A68; }
+
+/* ── alpha save warning (main.ts) ────────────────────────────────
+   Built directly on Scal's death menu (.dead__*): full-screen dark
+   crimson arena on canvas, burning pixel letters above, no white box,
+   skewed crimson selection bar with pixel soul heart below. */
+body.is-alpha-warn { overflow: hidden; }
+.alpha {
+  position: fixed; inset: 0; z-index: 99999;
+  background: #050002;
+  color: #E0A89C;
+  font: 400 16px/1.5 var(--font);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  animation: alpha-in .32s ease both;
+}
+.alpha__bg {
+  position: fixed; inset: 0; width: 100%; height: 100%;
+  display: block; pointer-events: none;
+  image-rendering: pixelated;
+}
+.alpha__card {
+  position: absolute; left: 50%; top: 50%;
+  transform: translateX(-50%);
+  width: min(460px, calc(100vw - 56px));
+  padding: 0 0 24px;
+  text-align: center;
+  white-space: normal;
+  z-index: 1;
+}
+.alpha__line {
+  margin: 0;
+  font-size: 16px; line-height: 1.5;
+  color: #E0A89C;
+}
+.alpha__line + .alpha__line { margin-top: 4px; }
+.alpha__hp {
+  margin: 14px auto 20px;
+  max-width: 352px;
+  font-size: 16px; line-height: 1.4;
+  color: #8E6A68;
+}
+.alpha__rows {
+  margin: 0 auto;
+  max-width: 352px;
+  font-size: 16px;
+}
+.alpha__rows .dead__row {
+  height: 32px;
+  font-size: 16px;
+}
+.alpha__rows .dead__row:focus,
+.alpha__rows .dead__row:focus-visible {
+  outline: none;
+}
+@media (forced-colors: active) {
+  .alpha__rows .dead__row:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+}
+.alpha__foot {
+  margin: 16px 0 4px;
+  font-size: 16px; line-height: 1.4;
+  color: #8E6A68;
+}
+.alpha__hint {
+  display: block;
+  font-size: 16px; line-height: 1.4;
+  color: #8E6A68;
+}
+.alpha__chip {
+  display: inline-block;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  padding: 0 4px;
+  line-height: 1.25;
+}
+html.neu-contrast .alpha__line { color: #FFF0EB; }
+html.neu-contrast .alpha__hp,
+html.neu-contrast .alpha__foot,
+html.neu-contrast .alpha__hint,
+html.neu-contrast .alpha__rows .dead__row { color: #E6C8C4; }
+html.neu-contrast .alpha__rows .dead__row.is-sel { color: #FFFFFF; }
+html.rm .alpha { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .alpha { animation: none; }
+}
+@keyframes alpha-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+@media (max-width: 480px) {
+  .alpha__card { width: calc(100vw - 44px); }
+  .alpha__hp, .alpha__rows { max-width: 100%; }
+}
 .bh__msg.is-low { top: 74%; }                 /* the result popup owns the middle */
 
 /* The result popup (bullet.js): inside .bh, so it sits on the room's own

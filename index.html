@@ -52,7 +52,7 @@
   .boot, .ctl, .glass, .stars, .cue, .cat,
   .sans, .sword, .tbox, .chip, .panel, .keyobj,
   .bh, .dog, .dev, .chips, .dk, .quest, .quest__t,
-  .sleep, .tv, .pethand, .deck, .swfly, .eng, .sheetbox, .quiz, .fnf, .craft, .polt, .crack, .shop { display: none !important; }
+  .sleep, .tv, .pethand, .deck, .swfly, .eng, .sheetbox, .quiz, .fnf, .craft, .polt, .crack, .shop, .alpha { display: none !important; }
   body.is-booting { overflow: auto !important; }
   .lay, .el { opacity: 1 !important; transform: none !important; }
 </style></noscript>
@@ -64,6 +64,22 @@
   <div class="boot__mark" aria-hidden="true">neu</div>
   <div class="boot__bar"><span id="bootFill"></span></div>
   <div class="boot__pct" id="bootPct">000</div>
+</div>
+
+<!-- ═══ alpha save warning ═════════════════════════════════════════ -->
+<div class="alpha" id="alphaWarn" hidden role="dialog" aria-modal="true" aria-labelledby="alphaTitle" aria-describedby="alphaMsg">
+  <canvas class="alpha__bg" id="alphaCanvas" aria-hidden="true"></canvas>
+  <div class="alpha__card" id="alphaCard">
+    <h2 class="sr-only" id="alphaTitle">Alpha build warning</h2>
+    <p class="alpha__line" id="alphaMsg"></p>
+    <div class="alpha__hp" id="alphaMeta"></div>
+    <div class="alpha__rows" id="alphaRows">
+      <button type="button" class="dead__row" data-row="0"><span>wipe and reset</span></button>
+      <button type="button" class="dead__row" data-row="1"><span>continue anyway</span></button>
+    </div>
+    <p class="alpha__foot" id="alphaFoot"></p>
+    <small class="alpha__hint" id="alphaHint"></small>
+  </div>
 </div>
 
 <!-- ═══ chrome ═════════════════════════════════════════════════════ -->

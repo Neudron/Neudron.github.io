@@ -942,8 +942,9 @@
   }
   window.addEventListener('keydown', onKey);
   document.addEventListener('visibilitychange', function () {
+    if (!live) return;
     stableCross(); /* tab switches never re-roll the cross */
-    if (live) draw();
+    draw();
   });
   window.addEventListener('resize', function () { if (live) fitScale(); });
   hookNote();
