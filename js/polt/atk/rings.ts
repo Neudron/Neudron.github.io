@@ -17,7 +17,7 @@ export function* slip(c: Ctx, n = 96): Script {
 export const RINGS: Attack[] = [{
   id: 'rings', name: 'Breathing rings', idea: 'stand in the gap of the ring or dash through it, in and out', tone: 'cyan', ref: 'PolterghastBehaviorOverride.cs AsgoreRingSoulAttack :703', rest: 60,
   *run(c: Ctx): Script {
-    const s = c.s, b = c.b, two = s.hard > 0.9;
+    const s = c.s, b = c.b, two = s.hard > 1;
     s.pose('wind'); yield* c.fly(X, Y, 24);
     let side = c.p.x < X ? -1 : 1;
     /* a breath is one way: in, out, in, out. Eight would run past twenty seconds */

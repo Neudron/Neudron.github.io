@@ -4,12 +4,13 @@ import { R } from './types.ts';
 import { TUNE, type Ctx } from './sim.ts';
 import { byId } from './atk/index.ts';
 import { climb } from './climb.ts';
+import { harry } from './atk/slam.ts';
 
 /** fixed, fast then precise, so it can be learned; the studio edits it */
 export const ORDER: Record<string, string[]> = {
   phase1: ['slam', 'geyser', 'souls', 'slam'],
   phase2: ['bull', 'carousel', 'slam', 'flower', 'geyser'],
-  phase3: ['choir', 'rings', 'geyser', 'bull', 'souls', 'flower']
+  phase3: ['choir', 'rings', 'bull', 'souls', 'carousel', 'geyser', 'flower']
 };
 
 /** cut loose: he drops, lies open, then climbs back up. On the flood he floats, where a swimmer can reach him */
@@ -23,7 +24,7 @@ export function* fall(c: Ctx): Script {
   c.shake(0.8); c.ring(b.x, b.y + 30, 160); c.burst(b.x, b.y + 30, 18, s.water > 0 ? 'water' : 'shard', -Math.PI / 2); c.sfx('fall');
   b.open = TUNE.fall;
   while (b.open > 0 && b.hp > s.floor) yield;
-  b.open = 0; s.cuts = 0; s.emit('cue', { s: 'heart', n: 1 });
+  b.open = 0; s.cuts = 0; if (s.tier < 0.46) s.emit('cue', { s: 'heart', n: 1 });   /* below medium only: ten falls were ten hearts */
   if (b.hp > s.floor) yield* rise(c);
 }
 function* rise(c: Ctx, n = 50): Script {
@@ -44,7 +45,7 @@ export function* breathe(c: Ctx, n: number): Script {
 /** one attack from its first warning to the end of its breath */
 export function* turn(c: Ctx, a: Attack): Script {
   const s = c.s, b = c.b; s.cur = a; s.act = a.id; s.tone = a.tone; b.soft = 1; s.emit('cue', { s: a.id });
-  const th = c.go(a.run(c));
+  const th = c.go(a.run(c)); if (s.phase === 2 && (a.id === 'flower' || a.id === 'souls' || a.id === 'rings' && s.hard <= 1)) c.go(harry(c));   /* not with two rings: that left no way out */
   while (!th.done && !s.broken && b.hp > s.floor) yield;
   s.kill('atk'); s.clear(); b.vx = b.vy = 0; b.alpha = 1; b.a = 0;
   for (const k of s.hooks) if (k.st === 'free') k.st = 'hold';
@@ -90,7 +91,7 @@ export function* enter(c: Ctx, ph: number): Script {
     s.water = s.waterTo = ph === 1 || ph === 2 ? TUNE.water : 0; s.red = ph === 2 ? 1 : 0; s.ledges = [ph < 2, ph < 2, true];
     yield 40; return;
   }
-  b.soft = 0; s.emit('cue', { s: 'heart', n: 2 }); c.shake(0.7); c.sfx('roar');
+  b.soft = 0; s.emit('cue', { s: 'heart', n: s.tier > 0.46 ? 1 : 2 }); c.shake(0.7); c.sfx('roar');
   yield* rise(c, 36);
   if (ph === 1) yield* flood(c); else if (ph === 2) yield* tear(c);
   b.soft = 1;

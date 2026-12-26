@@ -8,15 +8,16 @@ import { R, type Attack, type Boss, type Draft, type Ghost, type Hero, type Hook
 /** every number a hand may want to turn; the studio edits it (boss.plat) */
 export const TUNE = {
   hp: 360, body: 0.3, tired: 5, cut: 10, fallen: 6, charged: 2,          /* damage: his body (times `tired` while he gets his breath back), a claw, his body on the floor; a full-held swing multiplies */
-  take: [0.48, 0.68, 0.48],                                   /* how much of a blow each phase takes: the length dial */
+  take: [0.48, 0.68, 0.42],                                   /* how much of a blow each phase takes: the length dial */
   need: [3, 4, 4], fall: 180, gates: [0.65, 0.35, 0],        /* claws to cut per phase, ticks on the floor, where a phase ends */
+  heat: [0.12, 0.22, 0.48, 0.2],                              /* added to the tier's difficulty in each phase and in the climb: he gets angrier. .24 of it is what one tier is worth */
   rest: 100, stuck: 80, hurtInv: 78, water: 48,              /* the breath, how long a claw stays in the stone, mercy ticks, the flood's depth */
   heart: 16                                                   /* hero hurt circle, px across */
 };
 export const HARD = [0, 0.2, 0.46, 0.62, 0.75, 0.88, 1];      /* the seven tiers as 0..1; medium = .46 */
 
 export class Sim {
-  t = 0; hard: number; r: ReturnType<typeof rng>;
+  t = 0; /** the tier as 0..1 */ tier: number; r: ReturnType<typeof rng>;
   p: Hero = { x: 90, y: R.y1 - 10, vx: 0, vy: 0, ground: true, inv: 0 };
   b: Boss; hooks: Hook[]; ghosts: Ghost[] = []; drafts: Draft[] = [];
   hz: PHz[] = []; ev: Ev[] = []; threads: Thread[] = [];
@@ -34,8 +35,10 @@ export class Sim {
   stats = { hits: 0, dealt: 0, cuts: 0, falls: 0, by: {} as Record<string, number> };
   private ids = 1;
 
+  /** how hard it is right now: the tier, plus how angry he is */
+  get hard(): number { return Math.min(1.3, this.tier + (TUNE.heat[this.phase] ?? 0)); }
   constructor(o: { seed?: number; hard?: number; hp?: number } = {}) {
-    this.hard = o.hard ?? 0.46; this.r = rng(o.seed ?? 1);
+    this.tier = o.hard ?? 0.46; this.r = rng(o.seed ?? 1);
     const hp = o.hp ?? TUNE.hp;
     this.b = { x: R.cx, y: 96, vx: 0, vy: 0, a: 0, alpha: 1, pose: 'hang', poseT: 0, soft: 1, open: 0, hp, max: hp, hurt: 0, mirror: true };
     this.floor = hp * TUNE.gates[0];   /* a hit before the first tick must not skip a phase */
@@ -123,10 +126,10 @@ export class Ctx {
   get b(): Boss { return this.s.b; }
   get r() { return this.s.r; }
   get ph(): number { return this.s.phase; }
-  /** a number by difficulty, easiest .. hardest tier */
+  /** a number by difficulty, 0 = easiest tier, 1 = hardest; the last phases go past 1 */
   d(lo: number, hi: number): number { return lo + (hi - lo) * this.s.hard; }
-  /** ticks of warning: say what medium gets (45 the first time, 30 for a repeat); easy +a third, the hardest a third less, the last phase a seventh less again, never under 22 */
-  warn(n: number): number { const h = this.s.hard; return Math.max(22, Math.round(n * (this.s.phase === 2 ? 0.86 : 1) * (h < 0.46 ? 1 + (0.46 - h) / 0.46 * 0.33 : 1 - (h - 0.46) / 0.54 * 0.33))); }
+  /** ticks of warning: say what medium gets (45 the first time, 30 for a repeat); easy +a third, the hardest a third less, never under 22 */
+  warn(n: number): number { const h = this.s.hard; return Math.max(22, Math.round(n * (h < 0.46 ? 1 + (0.46 - h) / 0.46 * 0.33 : 1 - (h - 0.46) / 0.54 * 0.33))); }
   hz(o: Partial<PHz>): PHz { return this.s.add(o); }
   /** run a script beside this one; it dies with the attack */
   go(g: Script): Thread { return this.s.spawn(g); }
