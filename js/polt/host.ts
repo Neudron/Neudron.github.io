@@ -113,7 +113,7 @@ export function mountPolt(NEU: any): void {
   function axe(h: any, down: boolean, charged: boolean): number { return s && !s.over ? s.axe(...local(reach(h.x, h.y, h.face, down, charged)), charged, down) : 0; }
   /** kit spells and soul shots. In the choir they find nobody: a homing shot would name the true one */
   function targets(): any[] { const q = s; if (!q || q.over || q.b.soft <= 0 || q.b.alpha < 0.5 || q.ghosts.length) return []; return [{ x: q.b.x + OX, y: q.b.y + OY, w: 44, h: 64, r: 26, hp: q.b.hp, d: { hp: 1 }, boss: 1 }]; }
-  function damage(_t: any, _n: number, kind: string): void { if (s && kind !== 'melee' && s.b.soft > 0) s.hurtBoss(TUNE.body); }
+  function damage(_t: any, _n: number, kind: string): void { if (s && kind !== 'melee' && s.b.soft > 0) s.hurtBoss(TUNE.body * s.b.soft); }
   /** the Bot tier plays for the hero until a real key is held */
   function assist(keys: any): any {
     if (!s || !botOn() || P.replaying() || hero().dead > 0 || s.over || !P.celOn()) return null;

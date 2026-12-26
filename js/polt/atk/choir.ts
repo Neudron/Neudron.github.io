@@ -63,8 +63,9 @@ export const CHOIR: Attack[] = [{
       /* no chain may point at him while he is five */
       for (const k of s.hooks) k.st = 'cut';
       s.ghosts.push(...ghosts); s.pose('hang'); c.sfx('choir/split'); c.burst(b.x, b.y, 24, 'soul');
-      c.go(c.over(30, (u) => { s.dim = u; })); c.go(listen(c, ghosts));
-      yield* seat(c, who, at, 44);
+      c.go(c.over(30, (u) => { s.dim = u; }));
+      /* nobody is found before the five have sat down: a blow at him as he splits was the end of it once */
+      b.soft = 0; yield* seat(c, who, at, 44); b.soft = 1; c.go(listen(c, ghosts));
       for (let round = 0; round < 2; round++) {
         if (round) {
           let next = mix(c, [0, 1, 2, 3, 4]); if (next[0] === at[0]) next = next.map((n) => (n + 2) % 5);
@@ -77,7 +78,7 @@ export const CHOIR: Attack[] = [{
       const from = ghosts.map((g) => [g.x, g.y]);
       yield* c.over(30, (u) => ghosts.forEach((g, i) => { g.x = from[i][0] + (b.x - from[i][0]) * u; g.y = from[i][1] + (b.y - from[i][1]) * u; if (!g.popped) g.alpha = 1 - u; }));
     } finally {
-      s.ghosts.length = 0; s.dim = 0; s.hooks.forEach((k, i) => { k.st = was[i]; });
+      b.soft = 1; s.ghosts.length = 0; s.dim = 0; s.hooks.forEach((k, i) => { k.st = was[i]; });
     }
   }
 }];

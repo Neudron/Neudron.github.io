@@ -7,8 +7,8 @@ import { R, type Attack, type Boss, type Draft, type Ghost, type Hero, type Hook
 
 /** every number a hand may want to turn; the studio edits it (boss.plat) */
 export const TUNE = {
-  hp: 360, body: 0.3, cut: 10, fallen: 6, charged: 2,          /* damage: his body, a claw, his body on the floor; a full-held swing multiplies */
-  take: [0.48, 1.6, 0.9],                                    /* how much of a blow each phase takes: the length dial */
+  hp: 360, body: 0.3, tired: 5, cut: 10, fallen: 6, charged: 2,          /* damage: his body (times `tired` while he gets his breath back), a claw, his body on the floor; a full-held swing multiplies */
+  take: [0.48, 0.68, 0.48],                                   /* how much of a blow each phase takes: the length dial */
   need: [3, 4, 4], fall: 180, gates: [0.65, 0.35, 0],        /* claws to cut per phase, ticks on the floor, where a phase ends */
   rest: 100, stuck: 80, hurtInv: 78, water: 48,              /* the breath, how long a claw stays in the stone, mercy ticks, the flood's depth */
   heart: 16                                                   /* hero hurt circle, px across */
@@ -125,8 +125,8 @@ export class Ctx {
   get ph(): number { return this.s.phase; }
   /** a number by difficulty, easiest .. hardest tier */
   d(lo: number, hi: number): number { return lo + (hi - lo) * this.s.hard; }
-  /** ticks of warning: say what medium gets (45 the first time, 30 for a repeat); easy +a third, the hardest a third less, never under 22 */
-  warn(n: number): number { const h = this.s.hard; return Math.max(22, Math.round(n * (h < 0.46 ? 1 + (0.46 - h) / 0.46 * 0.33 : 1 - (h - 0.46) / 0.54 * 0.33))); }
+  /** ticks of warning: say what medium gets (45 the first time, 30 for a repeat); easy +a third, the hardest a third less, the last phase a seventh less again, never under 22 */
+  warn(n: number): number { const h = this.s.hard; return Math.max(22, Math.round(n * (this.s.phase === 2 ? 0.86 : 1) * (h < 0.46 ? 1 + (0.46 - h) / 0.46 * 0.33 : 1 - (h - 0.46) / 0.54 * 0.33))); }
   hz(o: Partial<PHz>): PHz { return this.s.add(o); }
   /** run a script beside this one; it dies with the attack */
   go(g: Script): Thread { return this.s.spawn(g); }

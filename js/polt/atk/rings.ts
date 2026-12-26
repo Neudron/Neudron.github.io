@@ -7,11 +7,11 @@ import type { Ctx } from '../sim.ts';
 const X = R.cx, Y = 150, FAR = 318, NEAR = 40, HALF = 28 * Math.PI / 180, PACE = [1.8, 2, 2.2, 2.4];
 
 /** the claw he leans on slips off its ring and sticks by the bridge, on the hero's side */
-function* slip(c: Ctx): Script {
+export function* slip(c: Ctx, n = 96): Script {
   const i = c.claw(c.p.x); if (i < 0) return;
   const k = c.s.hooks[i], x0 = k.x, y0 = k.y, x1 = c.p.x < X ? 236 : 404; k.st = 'free';
   yield* c.over(14, (u) => { k.x = x0 + (x1 - x0) * u; k.y = y0 + (188 - y0) * u * u; });
-  c.stick(i, 96);
+  c.stick(i, n);
 }
 
 export const RINGS: Attack[] = [{

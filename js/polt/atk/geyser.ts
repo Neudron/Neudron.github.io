@@ -26,14 +26,14 @@ function* lurk(c: Ctx, x: number, y: number, n: number, dx: number, dy: number):
   yield* c.over(n - 1, (_, i) => { b.alpha = wet ? 0.45 : 0; if (i % 6 === 1) c.burst(dx, dy, 5, 'shard', -Math.PI / 2); });
 }
 /** a claw stuck beside him, then he hangs there, open */
-function* cling(c: Ctx, kx: number, ky: number): Script {
+function* cling(c: Ctx, kx: number, ky: number, spouts = 0): Script {
   const b = c.b; b.alpha = 1; b.soft = 1; c.s.pose('cling'); c.shake(0.4);
   const i = c.claw(kx);
   if (i >= 0) { const k = c.s.hooks[i]; k.st = 'free'; k.x = kx; k.y = ky; c.stick(i); }
-  /* the hard tiers' extra layer: while you strike, the floor spouts again under you */
-  if (c.s.hard > 0.7) c.go((function* () {
-    for (let j = 0; j < 5; j++) {
-      yield j ? 18 : 6;
+  /* the hard tiers' extra layer, from the second geyser on: while you strike, the floor spouts again under you */
+  if (spouts && c.s.hard > 0.7) c.go((function* () {
+    for (let j = 0; j < spouts; j++) {
+      yield j ? 24 : 10;
       const x = clamp(c.p.x, R.x0 + W / 2, R.x1 - W / 2), warn = c.warn(36);
       column(c, x, warn, 8); c.sfx('geyser/lock');
       c.go((function* () { yield warn; c.burst(x, R.y1 - c.s.water, 14, 'shard', -Math.PI / 2); })());
@@ -65,7 +65,7 @@ function* up(c: Ctx, first: boolean): Script {
   shed(c, drops);
   yield n + 1;
   s.drafts.push({ x, w: W, y0: TOP, y1: R.y1, t: 0, life: 90 }); c.sfx('geyser/wake');
-  yield* cling(c, clamp(x + (c.p.x < x ? -42 : 42), R.x0 + 20, R.x1 - 20), c.b.y - 6);
+  yield* cling(c, clamp(x + (c.p.x < x ? -42 : 42), R.x0 + 20, R.x1 - 20), c.b.y - 6, first ? 0 : 3);
 }
 const column = (c: Ctx, x: number, warn: number, on = 0): void => { c.hz({ k: 'zone', look: 'column', x, y: (R.y0 + R.y1) / 2, w: W, h: R.y1 - R.y0, warn, on, hold: true }); };
 
@@ -88,7 +88,7 @@ function* across(c: Ctx): Script {
     if (Math.abs(c.p.y - y) < W / 2 && c.p.vx * dir < 6) s.push.x = dir * 60;
     if (i % 5 === 1) c.burst(R.cx - dir * (260 - (i * 9) % 520), y + c.r.range(-18, 18), 3, 'spark', dir > 0 ? 0 : Math.PI);
   }));
-  yield* cling(c, c.b.x - dir * 42, c.b.y - 6);
+  yield* cling(c, c.b.x - dir * 42, c.b.y - 6, 3);
 }
 
 export const GEYSER: Attack[] = [{

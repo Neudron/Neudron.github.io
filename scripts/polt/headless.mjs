@@ -43,7 +43,7 @@ export async function run(id, { seed = 1, hard = 0.46, phase, skill = 'good', he
   const ph = phase ?? Math.max(0, ['phase1', 'phase2', 'phase3'].findIndex((k) => ORDER[k].includes(id)));
   function* one(c) { const a = byId(id); if (!a) throw new Error('no attack ' + id); yield* enter(c, ph); s.b.max = 1e6; s.b.hp = 1e6; s.stats.hits = 0; s.t0 = s.t; yield* turn(c, a); s.over = true; }
   start(whole ? 0 : ph);
-  const bot = makeBot(cel, skill, seed, skill === 'good' ? +(process.env.PARTS || 1) : 1); let inv = 0, face = 0, reachT = 0, peak = 0, cool = 0, minutes = 0;
+  const bot = makeBot(cel, skill, seed, skill === 'good' ? +(process.env.PARTS || 1) : 1); const legs = [[0, 0], [0, 0], [0, 0], [0, 0]]; let inv = 0, face = 0, reachT = 0, peak = 0, cool = 0, minutes = 0, seen = 0;
   if (whole) max = 60 * 60 * (up ? 1.5 : 15);
   for (; !s.over && s.t < max; minutes++) {
     roomTo(cel, s); if (s.act === 'climb') unstick(cel); for (const e of cel.ents) if (e.plug) e.coll = s.plug; const m = bot.move(s), q = cel.player, st0 = q.st, d0 = q.dashes; cel.step(s.lock ? {} : m.keys);
@@ -54,10 +54,11 @@ export async function run(id, { seed = 1, hard = 0.46, phase, skill = 'good', he
     for (const e of s.ev) if (e.k === 'cue' && e.s === 'heart') hp = Math.min(hearts, hp + e.n);
     if (s.warp) { cel.put({ x: s.warp.x / 2, y: s.warp.y / 2, sx: 0, sy: 0 }); s.warp = null; }
     if (s.hit) { s.hit = 0; inv = TUNE.hurtInv; hp--; if (whole && hearts && hp <= 0) { deaths++; tEnd += s.t; const was = Math.min(3, s.phase), at = s.stretch, st = s.stats; if (deaths >= 1 && !process.env.RETRY) break; s = new Sim({ seed: seed + deaths * 97, hard }); s.stats = st; hp = hearts; inv = 0; start(was); s.stretch = at; } }
+    const leg = legs[Math.min(3, s.phase)]; leg[0]++; leg[1] += Math.max(0, s.stats.hits - seen); seen = s.stats.hits;
     peak = Math.max(peak, s.hz.length); s.ev.length = 0;
   }
   const n = s.t - (s.t0 || 0);
-  return { hits: s.stats.hits, by: s.stats.by, dealt: s.stats.dealt, cuts: s.stats.cuts, falls: s.stats.falls, doomed: bot.doom.asked ? bot.doom.doomed / bot.doom.asked : 0, reach: reachT / minutes, secs: (n + tEnd) / 60, peak, deaths, won: s.over, phase: s.phase, stuck: s.t >= max };
+  return { hits: s.stats.hits, by: s.stats.by, dealt: s.stats.dealt, cuts: s.stats.cuts, falls: s.stats.falls, doomed: bot.doom.asked ? bot.doom.doomed / bot.doom.asked : 0, reach: reachT / minutes, secs: (n + tEnd) / 60, peak, deaths, legs, won: s.over, phase: s.phase, stuck: s.t >= max };
 }
 /* the climb's route with nothing to hurt: from a stand on each ledge, can the next one be stood on */
 async function jumps() {
@@ -85,8 +86,8 @@ if (process.argv[1] === import.meta.filename) {
   if (id === 'jumps') { await jumps(); process.exit(); }
   if (process.env.JOB) { const { skill, seeds } = JSON.parse(process.env.JOB), out = []; for (const seed of seeds) out.push(await run(id, { seed, hard: +hard, phase: phase === undefined ? undefined : +phase, skill, hearts: +(process.env.HEARTS || (id === 'fight' || id === 'climb' ? 6 : 0)) })); console.log(JSON.stringify(out)); process.exit(0); }
   await load(); const { ATTACKS } = await imp('js/polt/atk/index.ts'), ids = id === 'all' ? ATTACKS.map((a) => a.id) : [id], jobs = [], seeds = Array.from({ length: +n }, (_, i) => i + 1), res = {};
-  for (const a of ids) for (const skill of ['good', 'human', 'still']) { if (a === 'fight' && skill === 'still') continue; res[a + '/' + skill] = []; for (let i = 0; i < seeds.length; i += 2) jobs.push({ a, skill, seeds: seeds.slice(i, i + 2) }); }
+  for (const a of ids) for (const skill of ['good', 'human', 'still']) { if (a === 'fight' && skill === 'still') continue; res[a + '/' + skill] = []; const k = a === 'fight' ? 1 : 2; for (let i = 0; i < seeds.length; i += k) jobs.push({ a, skill, seeds: seeds.slice(i, i + k) }); }
   const go = async () => { for (let j = jobs.shift(); j; j = jobs.shift()) await new Promise((ok) => execFile(process.execPath, ['--no-warnings', import.meta.filename, j.a, '1', hard, ...(phase === undefined ? [] : [phase])], { env: { ...process.env, JOB: JSON.stringify(j) }, maxBuffer: 1e8 }, (e, out, err) => { if (e) { console.error(j.a, j.skill, String(err).slice(0, 600)); process.exitCode = 1; } else res[j.a + '/' + j.skill].push(...JSON.parse(out.trim().split('\n').pop())); ok(); })); };
   await Promise.all(Array.from({ length: +(process.env.PAR || Math.max(2, os.availableParallelism() - 2)) }, go));
-  for (const [k, R0] of Object.entries(res)) if (R0.length) console.log(k.padEnd(18), 'hits', AV(R0, 'hits').toFixed(2), '(' + R0.map((r) => r.hits).join(' ') + ')', '| doomed', (100 * AV(R0, 'doomed')).toFixed(1) + '%', '| reach', (100 * AV(R0, 'reach')).toFixed(0) + '%', '| dealt', AV(R0, 'dealt').toFixed(0), '| cuts', AV(R0, 'cuts').toFixed(1), '| falls', AV(R0, 'falls').toFixed(1), '| secs', AV(R0, 'secs').toFixed(1), '| peak', Math.max(...R0.map((r) => r.peak)), /^(fight|climb)/.test(k) ? '| won ' + R0.filter((r) => r.won).length + '/' + R0.length + ' lost in phase ' + R0.filter((r) => !r.won).map((r) => r.phase + 1).join(' ') : '', R0.some((r) => r.stuck) ? 'NEVER ENDS' : '');
+  for (const [k, R0] of Object.entries(res)) if (R0.length) console.log(k.padEnd(18), 'hits', AV(R0, 'hits').toFixed(2), '(' + R0.map((r) => r.hits).join(' ') + ')', '| doomed', (100 * AV(R0, 'doomed')).toFixed(1) + '%', '| reach', (100 * AV(R0, 'reach')).toFixed(0) + '%', '| dealt', AV(R0, 'dealt').toFixed(0), '| cuts', AV(R0, 'cuts').toFixed(1), '| falls', AV(R0, 'falls').toFixed(1), '| secs', AV(R0, 'secs').toFixed(1), '| peak', Math.max(...R0.map((r) => r.peak)), /^(fight|climb)/.test(k) ? '| won ' + R0.filter((r) => r.won).length + '/' + R0.length + ' lost in phase ' + R0.filter((r) => !r.won).map((r) => r.phase + 1).join(' ') + ' | secs/hits by phase ' + [0, 1, 2, 3].map((i) => { const W = R0.filter((r) => r.phase >= i); return W.length ? (W.reduce((x, r) => x + r.legs[i][0], 0) / W.length / 60).toFixed(0) + '/' + (W.reduce((x, r) => x + r.legs[i][1], 0) / W.length).toFixed(1) : '-'; }).join('  ') + ' | by ' + Object.entries(R0.reduce((o, r) => { for (const q in r.by) o[q] = (o[q] || 0) + r.by[q]; return o; }, {})).sort((x, y) => y[1] - x[1]).map((x) => x[0] + ' ' + x[1]).join(', ') : '', R0.some((r) => r.stuck) ? 'NEVER ENDS' : '');
 }

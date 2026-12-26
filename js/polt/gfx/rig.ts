@@ -44,9 +44,9 @@ export function drawBoss(c: any, v: View): void {
   const alpha = b.pose === 'dying' ? Math.sqrt(b.alpha) : b.alpha;
   const choir = s.ghosts.some((g) => g.alpha > 0.02);   /* he hides among them: same paint, same strength */
   c.globalAlpha = choir ? alpha * 0.92 : alpha; cell(c, ph, choir ? PALE : PLAIN, row, col, step, x, y);
-  if (b.open > 0) {
-    /* the gold on him is the time left: it dims, then blinks */
-    c.globalAlpha = alpha * (b.open < 45 && (b.open >> 2) & 1 ? 0.15 : 0.6 + 0.4 * Math.min(1, b.open / 180));
+  if (b.open > 0 || b.soft > 1) {
+    /* the gold on him is the time left on the floor: it dims, then blinks. Steady while he gets his breath back */
+    c.globalAlpha = alpha * (!b.open ? 0.85 : b.open < 45 && (b.open >> 2) & 1 ? 0.15 : 0.6 + 0.4 * Math.min(1, b.open / 180));
     cell(c, ph, RIM, row, col, step, x, y);
   }
   if (b.hurt > 0.3) { c.globalAlpha = alpha * b.hurt * (v.reduced ? 0.3 : 0.75); cell(c, ph, FLASH, row, col, step, x, y); }

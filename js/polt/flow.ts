@@ -9,7 +9,7 @@ import { climb } from './climb.ts';
 export const ORDER: Record<string, string[]> = {
   phase1: ['slam', 'geyser', 'souls', 'slam'],
   phase2: ['bull', 'carousel', 'slam', 'flower', 'geyser'],
-  phase3: ['choir', 'rings', 'bull', 'flower', 'slam']
+  phase3: ['choir', 'rings', 'geyser', 'bull', 'souls', 'flower']
 };
 
 /** cut loose: he drops, lies open, then climbs back up. On the flood he floats, where a swimmer can reach him */
@@ -30,16 +30,16 @@ function* rise(c: Ctx, n = 50): Script {
   c.s.pose('hang'); for (const k of c.s.hooks) { k.st = 'hold'; k.x = c.b.x; k.y = c.b.y; }
   c.sfx('rise'); yield* c.fly(R.cx, 110, n);
 }
-/** the breath after an attack: he sags where an axe reaches him from the floor, a ledge or the water, and does nothing */
+/** the breath after an attack: he sags where an axe reaches him from the floor, a ledge or the water, does nothing, and feels every blow. The last claw cut now brings him down now */
 export function* breathe(c: Ctx, n: number): Script {
-  const s = c.s, b = c.b; s.pose('spent'); b.soft = 1; b.alpha = 1;
-  const x = Math.max(90, Math.min(550, c.p.x + (c.p.x < R.cx ? 110 : -110)));
-  yield* c.fly(x, R.y1 - 68, 30); const y = b.y, lean = x < c.p.x ? 1 : -1;
-  yield* c.over(Math.max(20, Math.round(n * c.d(1.25, 0.72)) - 30), (_, i) => {
-    const e = Math.min(1, i / 24); b.y = y + 6 * e + Math.sin(i / 20) * 3; b.a = lean * e * (0.3 + Math.sin(i / 20) * 0.05);
-    if (i % 22 === 0) c.burst(b.x + lean * 8, b.y + 26, 2, 'soul', Math.PI / 2);
-  });
-  b.a = 0; s.pose('hang');
+  const s = c.s, b = c.b, x0 = b.x, y0 = b.y; s.pose('spent'); b.soft = TUNE.tired; b.alpha = 1; b.vx = b.vy = 0;
+  const x = Math.max(90, Math.min(550, c.p.x + (c.p.x < R.cx ? 110 : -110))), y = R.y1 - 68, lean = x < c.p.x ? 1 : -1, end = Math.max(50, Math.round(n * c.d(1.25, 0.72)));
+  for (let i = 1; i <= end && !s.broken && b.hp > s.floor; i++) {
+    if (i <= 30) { const u = i / 30, e = u * u * (3 - 2 * u); b.x = x0 + (x - x0) * e; b.y = y0 + (y - y0) * e; b.a *= 0.9; }
+    else { const t = i - 31, e = Math.min(1, t / 24); b.y = y + 6 * e + Math.sin(t / 20) * 3; b.a = lean * e * (0.3 + Math.sin(t / 20) * 0.05); if (t % 22 === 0) c.burst(b.x + lean * 8, b.y + 26, 2, 'soul', Math.PI / 2); }
+    yield;
+  }
+  b.soft = 1; b.a = 0; s.pose('hang');
 }
 /** one attack from its first warning to the end of its breath */
 export function* turn(c: Ctx, a: Attack): Script {
@@ -48,7 +48,8 @@ export function* turn(c: Ctx, a: Attack): Script {
   while (!th.done && !s.broken && b.hp > s.floor) yield;
   s.kill('atk'); s.clear(); b.vx = b.vy = 0; b.alpha = 1; b.a = 0;
   for (const k of s.hooks) if (k.st === 'free') k.st = 'hold';
-  if (s.broken) yield* fall(c); else if (b.hp > s.floor) yield* breathe(c, a.rest ?? TUNE.rest);
+  if (!s.broken && b.hp > s.floor) yield* breathe(c, a.rest ?? TUNE.rest);
+  if (s.broken) yield* fall(c);
   s.cur = null;
 }
 /** where the sluice is in the right wall: the hall paints the grate there */

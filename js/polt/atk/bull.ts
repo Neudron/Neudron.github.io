@@ -37,7 +37,7 @@ function* charge(c: Ctx, dir: number, y: number, warn: number): Script {
   c.hz({ k: 'orb', look: 'body', boss: true, x: x0 - dir * 18, y, r: half(c, y), warn, on: n, hold: true, vx: (x1 - x0 + dir * 18) / n });
   yield* c.over(warn, (u) => { b.x = x0 - dir * 18 * u * u; b.y = y; b.a = dir * 1.2 * u; });
   c.s.pose('lunge'); c.sfx('claw/sweep'); c.shake(0.3);
-  const drop = [0.22, 0.5, 0.78].map((u) => R.x0 + (R.x1 - R.x0) * (dir > 0 ? u : 1 - u));
+  const drop = [0.22, 0.5].map((u) => R.x0 + (R.x1 - R.x0) * (dir > 0 ? u : 1 - u));
   for (let i = 0; i < n; i++) {
     yield;
     while (drop.length && (b.x - drop[0]) * dir >= 0) c.go(vortex(c, drop.shift()!, y));
@@ -69,7 +69,7 @@ export const BULL: Attack[] = [{
       const b = c.b;
       c.s.pose('stuck'); c.shake(0.9); c.sfx('fall'); c.burst(b.x + dir * 24, b.y, 16, 'shard', dir > 0 ? Math.PI : 0); c.ring(b.x + dir * 24, b.y, 80);
       const k = c.claw(b.x);
-      if (k >= 0) { const h = c.s.hooks[k]; h.x = b.x - dir * 52; h.y = Math.min(b.y, R.y1 - 24); c.stick(k); }
+      if (k >= 0) { const h = c.s.hooks[k]; h.x = b.x - dir * 52; h.y = Math.min(b.y, R.y1 - 24); c.stick(k, c.s.hard > 0.7 ? 104 : 130); }   /* long enough to come from the middle; no vortex on that side */
       if (c.s.hard > 0.7) { yield 30; rubble(c); yield 60; } else yield 90;
       c.s.pose('hang'); b.a = 0; dir = -dir;
       yield 20;

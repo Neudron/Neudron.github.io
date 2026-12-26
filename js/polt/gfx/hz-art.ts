@@ -84,8 +84,8 @@ export function wisp(r: number, f: number): Cv {
   const m = (x: number, y: number): boolean => { const d = Math.hypot(x, y); return d <= lick(Math.atan2(y, x)) + 0.3 && d >= r - 4; };
   return bake(3e6 + r * 100 + f, r + 2, (x, y) => {
     const k = depth(m, x, y); if (k === 0) return 0; if (k < 0) return INK;
-    const d = Math.hypot(x, y), top = y < -r * 0.5;
-    if (top && k === 1) return p.bone;                            /* the crown: where the boot goes */
+    const d = Math.hypot(x, y), top = y < -r * 0.35;
+    if (top && k <= 2) return k === 1 ? p.bone : p.shade;                            /* the crown: where the boot goes */
     if (y > -1) return d < r - 2.9 ? p.deep : p.edge;             /* the lower half burns red */
     return d < r - 2.9 ? p.body : k === 1 ? p.hi : p.lit;
   });
