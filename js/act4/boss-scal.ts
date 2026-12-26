@@ -1780,12 +1780,13 @@
         if (NEU.glyph && NEU.glyph.compact() && NEU.glyph.drawPixi) {
           NEU.glyph.drawPixi(stage, 'check', (AX + AW / 2 | 0) - 7, (AY + AH / 2 | 0) - 10, '#FF1E12');
         } else {
-          scalTextPixi(stage, 'THE CALAMITY ENDS', (AX + AW / 2) | 0, (AY + AH / 2 - 10) | 0, '#FF1E12', 0.5, 0.5, 32);
+          var endY = AY + AH / 2 - 10; if (Math.abs(endY - by) < 72) endY = by - 72;   /* her last stand ends in the middle: over her ashes, not on them */
+          scalTextPixi(stage, 'THE CALAMITY ENDS', (AX + AW / 2) | 0, endY | 0, '#FF1E12', 0.5, 0.5, 32);
         }
         gfx.present('scal', cv);
       }
     }
-    if (winStage === 3) placeCard(0.56);
+    if (winStage === 3) placeCard(0.59);
     if (winStage === 1) {
       if (!talkStarted) {
         if (!NEU.talk) { winStage = 2; winT0 = now; }
