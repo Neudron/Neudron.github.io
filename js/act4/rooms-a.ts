@@ -1288,8 +1288,8 @@
      dimming. Every pair of lamps you pass gutters out behind you and
      stays out, the air goes with it, and where it is dark the ones in
      the pews have turned round to look. When the last pair dies the
-     rose window over the north doors opens its eye. After her nothing
-     goes out. look-castle's `nave` keeps the state; onEnter resets it.
+     rose window over the north doors opens its eye. look-castle's
+     `nave` keeps the state; onEnter resets it.
      '+' is a pew (solid, but it does not cut the lamplight). */
   var NAVE_LAMPS = [37, 31, 25, 19, 13], NAVE_PIERS = [39, 33, 27, 21, 15, 9], NAVE_PEWS = [38, 35, 32, 29, 26, 23, 20, 17, 14, 11];
   E.register('b8_hall', {

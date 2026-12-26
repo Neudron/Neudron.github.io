@@ -1468,30 +1468,28 @@
   }
   /* ── the long hall's state ───────────────────────────────────────
      A pair of lamps gutters out once you are past it and stays out until
-     you come in again; walking in from her side finds them dead already.
-     After her (dead or let go) nothing goes out any more. */
+     you come in again; walking in from her side finds them dead already. */
   var nave: any = { old: 1e9, deep: 1e9, at: {}, rows: null, air: 0.8, rose: 0, now: 0, beat: 0 };
-  function hallCalm() { return flagged('scal_dead') || flagged('scal_spared'); }
   function hallEnter(c) { var y = c.player.y; nave = { old: y, deep: y, at: {}, rows: null, air: 0, rose: 0, now: 0, beat: 0 }; }
   function naveStep(d) {
     var room = roomOf(d), pl = d.api && d.api.player, now = d.now, dt = nave.now ? Math.min(0.1, (now - nave.now) / 1000) : 9, out = 0, i, q;
     if (!room || !pl) return;
     if (!nave.rows) nave.rows = room.entities.filter(function (e) { return e.v === 'candelabra' && e.x < 14; }).map(function (e) { return e.y; });
     nave.now = now; nave.deep = Math.min(nave.deep, pl.y);
-    for (i = 0; i < nave.rows.length && !hallCalm(); i++) {
+    for (i = 0; i < nave.rows.length; i++) {
       q = nave.rows[i];
       if (nave.at[q] === undefined && nave.deep < q * T + 6) { nave.at[q] = q * T + 6 > nave.old ? -1e9 : now; if (nave.at[q] > 0 && NEU.sfx && NEU.sfx.whoosh) NEU.sfx.whoosh(); }
       if (nave.at[q] !== undefined) out++;
     }
     var all = out === nave.rows.length && now - nave.at[nave.rows[nave.rows.length - 1]] > 250, k = still() ? 1 : 1 - Math.exp(-dt * 1.7), low = NEU.settings && NEU.settings.brighterDark ? 0.55 : 0.2;
-    nave.air += ((hallCalm() ? 0.9 : Math.max(low, 0.8 - 0.62 * out / nave.rows.length)) - nave.air) * k;
+    nave.air += (Math.max(low, 0.8 - 0.62 * out / nave.rows.length) - nave.air) * k;
     nave.rose = all ? still() ? 1 : Math.min(1, nave.rose + (dt > 8 ? 1 : dt / 0.8)) : 0;
-    if (nave.rose > 0.4 && now - nave.beat > 1700) { nave.beat = now; if (NEU.sfx && NEU.sfx.heart) NEU.sfx.heart(); }
+    if (nave.rose > 0.4 && now - nave.beat > 1700 && !flagged('scal_dead')) { nave.beat = now; if (NEU.sfx && NEU.sfx.heart) NEU.sfx.heart(); }
   }
   /* ms since this row's lamps went out, or -1 while they burn */
   function lampOut(row) { return nave.at[row] === undefined ? -1 : nave.now - nave.at[row]; }
   function hallFire(e) {
-    if (e.cold) return hallCalm() ? 1 : 0;
+    if (e.cold) return 0;
     var k = e.v === 'candelabra' ? lampOut(e.y) : -1;
     return k < 0 ? 1 : still() || k > 560 ? 0 : [0.5, 1, 0.35, 0.8, 0.25, 0.55, 0.3, 0.12][(k / 70) | 0];
   }
@@ -1587,7 +1585,7 @@
     /* the long hall: ash coming down, thicker the further in you are */
     b8_hall: function (g, e, d) {
       if (still()) return;
-      var S = d.S, O = { x: d.sx - (e.x + 0.5) * T * S, y: d.sy - (e.y + 1) * T * S }, n = hallCalm() ? 14 : 46;
+      var S = d.S, O = { x: d.sx - (e.x + 0.5) * T * S, y: d.sy - (e.y + 1) * T * S }, n = 46;
       for (var i = 0; i < n; i++) {
         var y = (d.now / (46 + (i % 4) * 14) + hash(i, 2, 320) * 640) % 640 + 5 * T, k = 1 - (y - 5 * T) / 640;
         if (hash(i, 5, 320) > 0.3 + k) continue;
