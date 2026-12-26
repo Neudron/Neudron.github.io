@@ -1013,7 +1013,7 @@
       if (savePresent) {
         return { bar: 18, label: 'existing save \u00b7 alpha build' };
       }
-      return { bar: 0, label: 'returning visit \u00b7 no save file yet' };
+      return { bar: 0, label: hadVisitAtBoot ? 'returning visit \u00b7 no save file yet' : 'no save file yet' };
     }
 
     function paintRows() {
@@ -1068,11 +1068,23 @@
       else close();
     }
 
+    var bodyObs: any = null;
+    function watchPlaying() {
+      if (bodyObs || typeof MutationObserver === 'undefined' || !document.body) return;
+      bodyObs = new MutationObserver(function () {
+        if (active && document.body.classList.contains('is-playing')) close();
+      });
+      bodyObs.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    }
+    function unwatchPlaying() {
+      if (bodyObs) { bodyObs.disconnect(); bodyObs = null; }
+    }
+
     function open(opts?) {
       if (!wrap || !card) return;
       opts = opts || {};
       savePresent = opts.hasSave !== undefined ? !!opts.hasSave : (hadSaveAtBoot || hasAnySave(getStore()));
-      reason = opts.reason || (savePresent ? 'save' : 'visit');
+      reason = opts.reason || (savePresent ? 'save' : (hadVisitAtBoot ? 'visit' : 'enter'));
       active = true;
       sel = 0;
       openAt = performance.now();
@@ -1093,6 +1105,7 @@
 
       wrap.hidden = false;
       document.body.classList.add('is-alpha-warn');
+      watchPlaying();
       layout();
       paintRows();
       draw(openAt);
@@ -1106,6 +1119,7 @@
     function close() {
       if (!active) return;
       active = false;
+      unwatchPlaying();
       if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
       if (wrap) wrap.hidden = true;
       document.body.classList.remove('is-alpha-warn');
@@ -1187,10 +1201,9 @@
         return;
       }
       if (directScene) return;
+      if (justWiped) return;
       if (document.body.classList.contains('is-playing')) return;
-      if (hadSaveAtBoot || hadVisitAtBoot) {
-        open({ hasSave: hadSaveAtBoot, reason: hadSaveAtBoot ? 'save' : 'visit' });
-      }
+      open({ hasSave: hadSaveAtBoot, reason: hadSaveAtBoot ? 'save' : (hadVisitAtBoot ? 'visit' : 'enter') });
     }
 
     NEU.alphaWarn = {
