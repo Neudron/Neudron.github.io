@@ -53,7 +53,7 @@ export const FILES: Record<Ev, readonly string[]> = {
   pillarRise: ['pillar-rise.ogg'],
   rendWarn: ['rend-warn.ogg'],
   rendCut: ['rend-cut.ogg'],
-  slash: ['slash.ogg'],
+  slash: ['player-slash.ogg'],
   // Movement, hexes, box, shield
   teleOut: ['tele-out.ogg'],
   teleIn: ['tele-in.ogg'],
@@ -98,7 +98,7 @@ const LOAD_ORDER: readonly string[] = [
   'shield-hit-2.ogg', 'shield-hit-1.ogg', 'shield-hit-3.ogg', 'graze.ogg', 'hit-1.ogg', 'hit-2.ogg',
   'break-beat.ogg', 'soul-fire.ogg', 'shoot-1.ogg', 'shoot-2.ogg', 'shoot-3.ogg', 'arrow.ogg',
   'seek-shoot-1.ogg', 'seek-shoot-2.ogg', 'bro-hit-1.ogg', 'hex-close.ogg', 'fireblast.ogg', 'bro-hit-2.ogg',
-  'slash.ogg', 'hurt.ogg', 'tele-in.ogg', 'bone-warn.ogg', 'crit.ogg', 'bone-go.ogg', 'dash-wind.ogg',
+  'player-slash.ogg', 'hurt.ogg', 'tele-in.ogg', 'bone-warn.ogg', 'crit.ogg', 'bone-go.ogg', 'dash-wind.ogg',
   'hellblast.ogg', 'tele-out.ogg', 'lava-warn.ogg', 'bro-slash.ogg', 'seek-die.ogg', 'ray-warn.ogg',
   'eye-open.ogg', 'bolt-warn.ogg', 'shield-up.ogg', 'rend-warn.ogg', 'pillar-warn.ogg', 'heart-die.ogg',
   'gravity.ogg', 'bro-punch.ogg', 'bomb-arm.ogg', 'pillar-rise.ogg', 'hex-set.ogg', 'dash-go-2.ogg',

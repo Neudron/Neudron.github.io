@@ -86,7 +86,7 @@ export const ASSETS = [
   { out: 'pillar-rise.ogg',  ev: 'pillarRise',  tier: 'burst', src: 'infernum/Assets/Sounds/Custom/Ravager/RavagerFlamePillarErupt.ogg', dur: 1.4, fadeOut: 0.22 },
   { out: 'rend-warn.ogg',    ev: 'rendWarn',    tier: 'cast',  src: 'calamity/Sounds/Custom/DevourerRiftBuilding.ogg', dur: 0.85, fadeOut: 0.12 },
   { out: 'rend-cut.ogg',     ev: 'rendCut',     tier: 'burst', src: 'calamity/Sounds/Custom/DevourerRiftOpen.ogg', layer: 'calamity/Sounds/Custom/ScissorGuillotineSnap.ogg', dur: 1.2, fadeOut: 0.2 },
-  { out: 'slash.ogg',        ev: 'slash',       tier: 'cast',  src: 'infernum/Assets/Sounds/Custom/Signus/SignusSlash.ogg', dur: 0.55, fadeOut: 0.1 },
+  { out: 'player-slash.ogg',        ev: 'slash',       tier: 'cast',  src: 'infernum/Assets/Sounds/Custom/Signus/SignusSlash.ogg', dur: 0.55, fadeOut: 0.1 },
 
   // Movement, hexes, box, shield
   { out: 'tele-out.ogg',     ev: 'teleOut',     tier: 'small', src: 'infernum/Assets/Sounds/Custom/CalShadow/CalamitasShadowTeleport.ogg', dur: 0.7, fadeOut: 0.15 },

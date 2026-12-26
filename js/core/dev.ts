@@ -324,6 +324,11 @@
         if (id === 'elevator' && NEU.engine) NEU.engine.enter('h1_storm', undefined);
         m[mode](); log('opened ' + id + '.'); return;
       }
+      if (id === 'scal' && NEU.scal) {   /* tp scal [phase 0..4]: straight into the fight, as practice; 4 = her last stand */
+        hide(); NEU.scal.open({ practice: true });
+        if (Number(p[1]) > 0 && NEU.boss && NEU.boss.dev && NEU.boss.dev.scal) { NEU.boss.dev.scal.phase(Math.min(4, Number(p[1]) | 0)); NEU.scal.force(['', 'GigablastCross', 'BombBulletHell', 'SkullWave', 'DesperationPhase'][Math.min(4, Number(p[1]) | 0)]); }
+        log('opened scal.'); return;
+      }
       if (NEU.engine && NEU.engine.rooms && NEU.engine.rooms.indexOf(id) >= 0) {
         hide(); log(NEU.engine.enter(id, p[1]) ? 'warped to ' + id + '.' : 'could not enter ' + id + '.'); return;
       }

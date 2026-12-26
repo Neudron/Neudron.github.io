@@ -37,7 +37,7 @@ export function attachScal(app: Application, NEU: any) {
     b.post.step(f); for (const p of b.list) p.begin(f, b.L);
     marks.lane(x, Y, X, Y, 7, 0.9); marks.ring(X, Y, 40, 0.5); marks.scar(x, y, X, Y, 0.1); marks.eye(X, Y, 1, 1); marks.bone(X, y, Y, 6, true, 1, 1);
     for (const k of ['cast', 'hex', 'portal', 'ritual'] as const) marks.seal(X, Y, 50, 0.5, k);
-    beams.ray(x, Y, X, Y, 6, { mouth: true, splash: true }); beams.ray(x, y, X, y, 3, { wall: true }); beams.giant(x, Y, 0, w, 20, 1, 1);
+    beams.ray(x, Y, X, Y, 6, { mouth: true, splash: true }); beams.ray(x, y, X, y, 3, { wall: true });
     beams.pillar(X, y, y + h, 16, 1, 1); beams.bolt([{ x0: x, y0: Y, x1: X, y1: Y }], 7, 1); beams.cut(x, y, X, Y, 12, 0.3);
     beams.lava(x, x + w, y + h - 20, y + h, 1, true); beams.ceiling(y + 20, 1, true); beams.veil({ x: x + 20, y: y + 20, w: w - 40, h: h - 40 });
     for (let i = 0; i < 48; i++) shots.burst(X, Y, 56, i / 48);

@@ -1,4 +1,4 @@
-/* Streams of fire: rays, the giant beam, pillars, lightning, the rend, the burning floor, ceiling and veil.
+/* Streams of fire: rays, pillars, lightning, the rend, the burning floor, ceiling and veil.
    One pooled quad per thing, turned by writing its four corners (no overdraw, nothing allocated per frame); shapes are in beams-glsl.ts. */
 import { Container } from 'pixi.js';
 import { pix, quad, type Quad } from '../../exo/gfx/post.ts';
@@ -56,7 +56,7 @@ export const makeBeams = (): Beams => {
     pools.push(p); return p;
   }
   const veil = pool('scalVeil', G.VEIL), crust = pool('scalCrust', G.CRUST), pillar = pool('scalPillar', G.PILLAR), ray = pool('scalRay', G.RAY),
-    giant = pool('scalGiant', G.GIANT), bolt = pool('scalBolt', G.BOLT), splash = pool('scalSplash', G.SPLASH), mouth = pool('scalMouth', G.MOUTH), cut = pool('scalCut', G.CUT);
+    bolt = pool('scalBolt', G.BOLT), splash = pool('scalSplash', G.SPLASH), mouth = pool('scalMouth', G.MOUTH), cut = pool('scalCut', G.CUT);
 
   const C = new Float32Array(8);
   const box = (x0: number, y0: number, x1: number, y1: number): Float32Array => { C[0] = x0; C[1] = y0; C[2] = x1; C[3] = y0; C[4] = x1; C[5] = y1; C[6] = x0; C[7] = y1; return C; };
@@ -102,11 +102,6 @@ export const makeBeams = (): Beams => {
         mouth.put(ramp, true, box(x - S, y - S, x + S, y + S), x, y, (x1 - x0) / l, (y1 - y0) / l, len, r, 0);
       }
       if (o.splash && g > 0.5) burst(x0, y0, x1, y1, half * fade, ramp);
-    },
-    giant(x0, y0, a, len, half, grow, fade, ramp = 'blood') {
-      const w = half * Math.min(1, grow) * fade; if (!(w > 0.6)) return;
-      const x1 = x0 + Math.cos(a) * len, y1 = y0 + Math.sin(a) * len, c = strip(x0, y0, x1, y1, w + 52);
-      if (c) giant.put(ramp, true, c, x0, y0, x1, y1, half, w, 0);
     },
     pillar(x, y0, y1, half, k, fade) {
       if (k <= 0 || fade <= 0) return;

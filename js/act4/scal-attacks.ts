@@ -2772,15 +2772,11 @@
       if (G.beam) {
         var b = G.beam, half = (b.w || 1) * 6;
         var grow = b.on === undefined ? 1 : clamp((G.fr - b.on) / 16, 0, 1);
-        if (half >= 14) {
-          sc.beams.giant(b.x, b.y, b.a, b.len, half, grow, 1);
-        } else {
-          /* it leaves an orb at the rim of her shield, not her body */
-          var tp = rayTip(b.x, b.y, b.a), reach = Math.min(b.len, Math.hypot(tp.x - b.x, tp.y - b.y)), from = Math.min(34, reach);
-          var bc = Math.cos(b.a), bs = Math.sin(b.a);
-          sc.beams.ray(b.x + bc * from, b.y + bs * from, b.x + bc * reach, b.y + bs * reach, half, { grow: grow, fade: 1, splash: true });
-          if (sc.shots) sc.shots.orb(b.x + bc * from, b.y + bs * from, 11, 0.05 + 0.2 * grow);
-        }
+        /* it leaves an orb at the rim of her shield, not her body */
+        var tp = rayTip(b.x, b.y, b.a), reach = Math.min(b.len, Math.hypot(tp.x - b.x, tp.y - b.y)), from = Math.min(34, reach);
+        var bc = Math.cos(b.a), bs = Math.sin(b.a);
+        sc.beams.ray(b.x + bc * from, b.y + bs * from, b.x + bc * reach, b.y + bs * reach, half, { grow: grow, fade: 1, splash: true });
+        if (sc.shots) sc.shots.orb(b.x + bc * from, b.y + bs * from, 11, 0.05 + 0.2 * grow);
       }
       drawNewPixi(sc);
       drawEyesPixi(sc);

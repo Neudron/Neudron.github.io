@@ -91,8 +91,6 @@ export interface Marks extends Part {
 export interface Beams extends Part {
   /** a brimstone ray, hurt half width `half`; grow 0..1 opens it, fade 1..0 closes it. mouth: a flare at x0,y0. splash: it hits a wall at x1,y1 */
   ray(x0: number, y0: number, x1: number, y1: number, half: number, o?: { grow?: number; fade?: number; ramp?: RampId; mouth?: boolean; splash?: boolean; wall?: boolean }): void;
-  /** the giant beam: white plasma with a torn burning rim */
-  giant(x0: number, y0: number, a: number, len: number, half: number, grow: number, fade: number, ramp?: RampId): void;
   /** a column of dark flame with lightning in it, from y1 up to y0; k 0..1 rising, fade 1..0 */
   pillar(x: number, y0: number, y1: number, half: number, k: number, fade: number): void;
   /** brimstone lightning: x0,y0,x1,y1 per piece */

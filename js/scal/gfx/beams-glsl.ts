@@ -80,32 +80,6 @@ export const SPLASH = HEAD + `void main(){
   discard;
 }`;
 
-/* uB.x = hurt half, uB.y = drawn half */
-export const GIANT = HEAD + `void main(){
-  ${SEG}
-  float w = uB.y, side = step(0.0, c);
-  if (s < 0.0 || s > L) discard;
-  if (s < w) a = length(vec2(c, w - s));
-  if (uC.x > 0.5) { if (a < w - rim) put(a < w * 0.5 ? 2.0 : 3.0); else discard; return; }
-  float n = texture(uN, vec2((s - a * 1.7) / 280.0 - t * 1.5, a / 170.0 + side * 0.37)).b;
-  float n2 = texture(uN, vec2((s - a * 2.2) / 210.0 - t * 2.4, a / 120.0 + side * 0.61)).b;
-  if (a > w) {
-    float tg = (n * n * 20.0 + n2 * n2 * 14.0) * clamp(w / 30.0, 0.35, 1.0) + 2.0, q = (a - w) / tg;
-    if (q < 1.0) { put(q < 0.4 ? 3.0 : q < 0.75 ? 2.0 : 1.0); return; }
-    if (1.0 - (a - w - tg) / 14.0 <= b) discard;
-    put(1.0); return;
-  }
-  float rim = clamp(w * 0.34, 3.0, 15.0), depth = w - a;
-  if (depth < 2.0) { put(5.0); return; }
-  float torn = depth + (n - 0.5) * rim * 1.3 + (n2 - 0.5) * rim * 0.7;
-  if (torn < rim * 0.45) { put(5.0); return; }
-  if (torn < rim * 0.95) { put(6.0); return; }
-  /* plasma: faint clouds rushing along it */
-  float cl = texture(uN, vec2(s / 620.0 - t * 1.25, c / 190.0)).b + texture(uN, vec2(s / 300.0 - t * 2.1, c / 90.0 + 0.3)).r * 0.35;
-  float m = torn < rim * 1.3 ? 0.4 : cl < 0.34 ? 0.34 : cl < 0.55 ? 0.17 : 0.0;
-  frag = vec4(mix(R(7.0), R(6.0), m), 1.0);
-}`;
-
 /* uA = (x, top, x, floor), uB = (half, rise k, time, seed), uC.y = fade */
 export const PILLAR = HEAD + `
 float zig(float y, float key, float amp){

@@ -10,6 +10,7 @@ const at = o.at ? o.at.split(',').map(Number) : Array.from({ length: +(o.n || 6)
 const b = await chromium.launch({ executablePath: process.env.HOME + '/.cache/ms-playwright/chromium-1148/chrome-linux/chrome', args: ['--no-sandbox', '--enable-gpu', '--use-angle=gl-egl', '--ignore-gpu-blocklist'] });
 const p = await b.newPage({ viewport: { width: W, height: H }, reducedMotion: o.calm ? 'reduce' : 'no-preference' }); let bad = 0;
 await p.addInitScript(() => { window.EventSource = class { addEventListener() {} close() {} }; const n = performance.now.bind(performance), raf = window.requestAnimationFrame.bind(window); performance.now = () => window.__hold ?? n(); window.requestAnimationFrame = (f) => raf((t) => f(window.__hold ?? t)); });
+p.on('console', (m) => { if (m.type() === 'error' && /ERROR:|shader/i.test(m.text()) && bad++ < 5) console.log('SHADER', m.text().slice(0, 300)); });
 p.on('pageerror', (e) => { if (bad++ < 5) console.log('PAGE ERROR', String(e.stack || e).slice(0, 400)); });
 await p.goto(`http://127.0.0.1:${port}/`, { waitUntil: 'load', timeout: 30000 });
 await p.waitForFunction(() => document.body.classList.contains('is-ready') && window.NEU && NEU.scal, undefined, { timeout: 30000 });
