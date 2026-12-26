@@ -1,9 +1,9 @@
 /* Run the Polterghast fight without a browser, on the real Celeste movement.
    node scripts/polt/headless.mjs                         every attack in its phase: good, human and still bots, 10 seeds, medium
    node scripts/polt/headless.mjs slam 20 0.46 0          one attack: seeds, difficulty 0..1 (0 .2 .46 .62 .75 .88 1), phase 0..2 (default: where it is in ORDER)
-   node scripts/polt/headless.mjs climb 10 0.46           the end alone with 6 hearts: cutscene, three stretches, the last blow
+   node scripts/polt/headless.mjs climb 10 0.46           the end alone with the tier's hearts: cutscene, three stretches, the last blow
    node scripts/polt/headless.mjs jumps                  every ledge of the climb can be reached from the one before
-   node scripts/polt/headless.mjs fight 10 0.46           the whole fight with 6 hearts; HEARTS=n changes them; death goes back to the phase, as in the game
+   node scripts/polt/headless.mjs fight 10 0.46           the whole fight with the hearts and boss health the game gives that tier, up to the first death; HEARTS=n changes them, RETRY=1 goes on after a death
    Columns: hits a run takes, doomed = share of decisions where every choice of keys gets hit, reach = share of time something can be struck, dealt = damage done.
    Runs are spread over the machine's cores (PAR=n). PARTS=4 plays the good bot as the live game does, a decision spread over 4 ticks. */
 import { createRequire } from 'node:module';
@@ -32,12 +32,14 @@ function map(CH, UP) {
   for (const [x, y] of [...CH.crystals, ...UP.crystals]) ents.push({ t: 'refill', x: x * 8 + 4, y: y * 8 + 4 });
   return { id: 'polt', rooms: [{ name: 'polt', x: 0, y: -up * 8, w: CH.w * 8, h: (CH.h + up) * 8, fg: rows, bg: [], dark: false, down: false, spawns: [[44, 168]], ents, trig: [] }] };
 }
+/* what the game gives each tier (boss.ts pick, diff.ts bossHp): hearts and his health */
+const TIERS = [[0, 12, 1], [0.2, 9, 1], [0.46, 6, 1], [0.62, 5, 1], [0.75, 4, 1.25], [0.88, 3, 1.5], [1, 1, 1.5]], rules = (hard) => TIERS.reduce((a, b) => Math.abs(b[0] - hard) < Math.abs(a[0] - hard) ? b : a);
 export async function run(id, { seed = 1, hard = 0.46, phase, skill = 'good', hearts = 0, max = 60 * 60 } = {}) {
   const NEU = await load(), CH = chamber(), { Sim, Ctx, TUNE } = await imp('js/polt/sim.ts'), { fight, turn, enter, ORDER } = await imp('js/polt/flow.ts'), { byId } = await imp('js/polt/atk/index.ts');
   const { makeBot, reach } = await imp('js/polt/bot.ts'), { roomTo, pushHero } = await imp('js/polt/hero.ts'), { climb, unstick, ROUTE } = await imp('js/polt/climb.ts');
   const UP = chamber('CLIMB'); if (JSON.stringify(UP) !== JSON.stringify(ROUTE)) throw new Error('CLIMB in dungeon.ts and ROUTE in climb.ts differ');
-  let s = new Sim({ seed, hard }), hp = hearts, deaths = 0, tEnd = 0; const cel = NEU.cel, up = id === 'climb', whole = id === 'fight' || up, c0 = map(CH, UP);
-  if (up) hp = hearts = hearts || 6;
+  const life = Math.round(TUNE.hp * rules(hard)[2]); let s = new Sim({ seed, hard, hp: life }), hp = hearts, deaths = 0, tEnd = 0; const cel = NEU.cel, up = id === 'climb', whole = id === 'fight' || up, c0 = map(CH, UP);
+  if (up) hp = hearts = hearts || rules(hard)[1];
   const start = (ph) => { cel.start(c0, { intro: false, spawn: [seed % 2 ? 60 : 230, 168] }); cel.put({ dashes: 1 }); s.spawn(up ? top(new Ctx(s)) : whole ? fight(new Ctx(s), ph) : one(new Ctx(s)), 'flow'); };
   function* top(c) { if (process.env.STRETCH) s.stretch = +process.env.STRETCH; else yield 3; s.act = 'climb'; s.phase = 3; s.b.hp = 0; yield* climb(c); s.over = true; }   /* from the last blow of phase 3, cutscene and all. STRETCH=0..2: as a death comes back, at that checkpoint */
   const ph = phase ?? Math.max(0, ['phase1', 'phase2', 'phase3'].findIndex((k) => ORDER[k].includes(id)));
@@ -53,7 +55,7 @@ export async function run(id, { seed = 1, hard = 0.46, phase, skill = 'good', he
     pushHero(cel, s); if (s.b.soft > 0 && (s.b.open || Math.hypot(s.b.x - px, s.b.y - py + 10) < 90) || s.hooks.some((k) => k.st === 'stuck')) reachT++;
     for (const e of s.ev) if (e.k === 'cue' && e.s === 'heart') hp = Math.min(hearts, hp + e.n);
     if (s.warp) { cel.put({ x: s.warp.x / 2, y: s.warp.y / 2, sx: 0, sy: 0 }); s.warp = null; }
-    if (s.hit) { s.hit = 0; inv = TUNE.hurtInv; hp--; if (whole && hearts && hp <= 0) { deaths++; tEnd += s.t; const was = Math.min(3, s.phase), at = s.stretch, st = s.stats; if (deaths >= 1 && !process.env.RETRY) break; s = new Sim({ seed: seed + deaths * 97, hard }); s.stats = st; hp = hearts; inv = 0; start(was); s.stretch = at; } }
+    if (s.hit) { s.hit = 0; inv = TUNE.hurtInv; hp--; if (whole && hearts && hp <= 0) { deaths++; tEnd += s.t; const was = Math.min(3, s.phase), at = s.stretch, st = s.stats; if (deaths >= 1 && !process.env.RETRY) break; s = new Sim({ seed: seed + deaths * 97, hard, hp: life }); s.stats = st; hp = hearts; inv = 0; start(was); s.stretch = at; } }
     const leg = legs[Math.min(3, s.phase)]; leg[0]++; leg[1] += Math.max(0, s.stats.hits - seen); seen = s.stats.hits;
     peak = Math.max(peak, s.hz.length); s.ev.length = 0;
   }
@@ -84,7 +86,7 @@ const AV = (R, k) => R.reduce((x, y) => x + +y[k], 0) / R.length;
 if (process.argv[1] === import.meta.filename) {
   const [id = 'all', n = '10', hard = '0.46', phase] = process.argv.slice(2);
   if (id === 'jumps') { await jumps(); process.exit(); }
-  if (process.env.JOB) { const { skill, seeds } = JSON.parse(process.env.JOB), out = []; for (const seed of seeds) out.push(await run(id, { seed, hard: +hard, phase: phase === undefined ? undefined : +phase, skill, hearts: +(process.env.HEARTS || (id === 'fight' || id === 'climb' ? 6 : 0)) })); console.log(JSON.stringify(out)); process.exit(0); }
+  if (process.env.JOB) { const { skill, seeds } = JSON.parse(process.env.JOB), out = []; for (const seed of seeds) out.push(await run(id, { seed, hard: +hard, phase: phase === undefined ? undefined : +phase, skill, hearts: +(process.env.HEARTS || (id === 'fight' || id === 'climb' ? rules(+hard)[1] : 0)) })); console.log(JSON.stringify(out)); process.exit(0); }
   await load(); const { ATTACKS } = await imp('js/polt/atk/index.ts'), ids = id === 'all' ? ATTACKS.map((a) => a.id) : [id], jobs = [], seeds = Array.from({ length: +n }, (_, i) => i + 1), res = {};
   for (const a of ids) for (const skill of ['good', 'human', 'still']) { if (a === 'fight' && skill === 'still') continue; res[a + '/' + skill] = []; const k = a === 'fight' ? 1 : 2; for (let i = 0; i < seeds.length; i += k) jobs.push({ a, skill, seeds: seeds.slice(i, i + k) }); }
   const go = async () => { for (let j = jobs.shift(); j; j = jobs.shift()) await new Promise((ok) => execFile(process.execPath, ['--no-warnings', import.meta.filename, j.a, '1', hard, ...(phase === undefined ? [] : [phase])], { env: { ...process.env, JOB: JSON.stringify(j) }, maxBuffer: 1e8 }, (e, out, err) => { if (e) { console.error(j.a, j.skill, String(err).slice(0, 600)); process.exitCode = 1; } else res[j.a + '/' + j.skill].push(...JSON.parse(out.trim().split('\n').pop())); ok(); })); };
