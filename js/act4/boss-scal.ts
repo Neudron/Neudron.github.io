@@ -1661,8 +1661,8 @@
 
   function deathStep(now) {
     var ms = now - dying;
-    if (!active || running) return;   /* left, or reopened, mid-beat */
     if (!NEU.perf || NEU.perf.paced(now)) {
+      if (!active || running) return;   /* left, or reopened, mid-beat */
       var playing = drawDead(ms) && ms <= (deathFirst ? 800 : 500); /* C5: first beat <=0.8s, repeats <=0.5s to control */
       if (deathBufRetry && ms >= (deathFirst ? 400 : 0)) playing = false; /* buffered press skips, first beat gated at 0.4s */
       if (!playing) {
