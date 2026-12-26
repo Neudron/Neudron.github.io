@@ -292,13 +292,12 @@
       '########################################']
   };
   var FOE = 'uUathNGXyTCEYQOW', DECOR = 'cLwbB';
-  /* DGN-04: the Polterghast chamber is an annex of d10 behind the bone door, not a level of its own. 96x56 tiles at (x,y): its floor row is d10's floor row 141,
+  /* The Polterghast room is an annex of d10 behind the bone door, not a level of its own: one Celeste screen, 40x23 tiles at (x,y), its floor row is d10's floor row 141,
      its mouth is the corridor behind the door. spawn is the retry anchor (chamber-local tile). inner is the world tile column that seals the gate once the hero is past it.
-     shelves [x, y, len], movers [cx, cy, halfX, halfY, speed, phase], crystals [x, y] are chamber-local plat tiles; dgn-polt.js binds the fight to this rectangle. */
-  var CH = { x: 120, y: 87, w: 96, h: 56, spawn: { x: 5, y: 53 }, inner: 123, door: { x: 114, y: 138, w: 2, h: 3 },
-    shelves: [[10, 47, 9], [77, 47, 9], [34, 40, 28], [10, 33, 9], [77, 33, 9], [28, 26, 12], [56, 26, 12], [40, 19, 16], [10, 19, 9], [77, 19, 9], [38, 12, 20]],
-    movers: [[22, 43, 14, 0, 0.9, 0], [70, 43, -14, 0, 0.9, 0], [46, 31, 0, 6, 0.7, 0], [24, 23, 10, 0, 1.1, 1.5], [70, 23, -10, 0, 1.1, 1.5]],
-    crystals: [[14, 44], [81, 44], [30, 36], [65, 36], [47, 22], [20, 16], [75, 16], [47, 8], [47, 46]] };
+     shelves [x, y, len] (left ledge, right ledge, bridge), crystals [x, y] are chamber-local tiles; js/polt binds the fight to this rectangle.
+     The rock above it (rows 87 to 119) is kept for the climb at the end. */
+  var CH = { x: 120, y: 120, w: 40, h: 23, spawn: { x: 5, y: 20 }, inner: 123, door: { x: 114, y: 138, w: 2, h: 3 },
+    shelves: [[2, 17, 7], [31, 17, 7], [14, 12, 12]], movers: [], crystals: [[11, 9], [28, 9]] };
   function inCh(tx, ty) { return tx >= CH.x && tx < CH.x + CH.w && ty >= CH.y && ty < CH.y + CH.h; }
   /* the chamber's cel entities, native cel px (one plat tile is 8): a mover swings between two ends at its old sine's mean speed */
   function chamberCel() {
@@ -308,6 +307,7 @@
       out.push({ t: 'movingPlatform', x: (CH.x + v[0] - Math.abs(v[2])) * 8, y: (CH.y + v[1] - Math.abs(v[3])) * 8, nx: (CH.x + v[0] + Math.abs(v[2])) * 8, ny: (CH.y + v[1] + Math.abs(v[3])) * 8,
         w: 24, h: 8, spd: Math.round(16 * Math.max(Math.abs(v[2]), Math.abs(v[3])) * v[4] / Math.PI), at0: (1 + Math.sin(v[5])) / 2 * 0.98 + 0.01 });
     }
+    out.push({ t: 'water', polt: 1, x: (CH.x + 2) * 8, y: (CH.y + CH.h - 2) * 8, w: (CH.w - 4) * 8, h: 0 });   /* the flood: js/polt/host.ts raises it */
     for (i = 0; i < CH.crystals.length; i++) out.push({ t: 'refill', x: (CH.x + CH.crystals[i][0]) * 8 + 4, y: (CH.y + CH.crystals[i][1]) * 8 + 4 });
     return out;
   }
@@ -495,6 +495,7 @@
     decor.push({ k: 'L', x: CH.x - 3, y: 137, f: 'P' });
     for (y = 0; y < CH.door.h; y++) for (x = 0; x < CH.door.w; x++) ents.push({ t: 'bossbar', x: CH.door.x + x, y: CH.door.y + y, solid: true });
     ents.push({ t: 'rematch', x: CH.x + 9, y: 140 });
+    for (y = 137; y <= 140; y++) ents.push({ t: 'poltbar', x: CH.x + 1, y: y, solid: true });   /* the grille across the mouth: down while the fight runs */
     /* W10 surface hut: packed-earth hut on the open grass, west of the castle. */
     for (x = HUT.x0 - 1; x <= HUT.x1 + 1; x++) g[HUT.roof][x] = 'g';
     for (y = HUT.wall0; y <= HUT.wall1; y++) {
@@ -548,6 +549,8 @@
     celEnts: chamberCel(), chamber: CH,
     /* the chamber stays black while its gate is shut and no fight runs: the way in is a keyed door, and nothing past it is shown early */
     chamberHidden: function () { return gateState() === 'closed' && !(NEU.dgnPolt && NEU.dgnPolt.on && NEU.dgnPolt.on()); },
+    /* the fight frames its own room: whole-number zoom, no follow */
+    frame: function () { return NEU.dgnPolt && NEU.dgnPolt.frame ? NEU.dgnPolt.frame() : null; },
     /* the camera stops at the stitched dungeon's east edge except down in the lower vaults, where it follows the hero into the annex */
     camW: function (h) { return h.y < 85 * T ? W0 : W; },
     tick: function (dt) { track(); restCalm(); if (NEU.dgnHalls) NEU.dgnHalls.tick(dt); }
@@ -719,13 +722,13 @@
       if (u >= 1) { e.rise = 0; e.gate = 'closed'; }
     }
   }
-  function rematchOn(on) { var i, es = P.level0() && P.level0().entities; if (es) for (i = 0; i < es.length; i++) if (es[i].t === 'rematch') es[i].dead = !on; }
+  function rematchOn(on) { var i, es = P.level0() && P.level0().entities; if (es) for (i = 0; i < es.length; i++) if (es[i].t === 'rematch') es[i].dead = !on; else if (es[i].t === 'poltbar') es[i].dead = true; }   /* the mouth's grille starts raised */
   kd('bossdoor', { touch: function (e, input, melee) {
     if (!melee || P.replaying() || (e.gate && e.gate !== 'closed')) return;
     if (NEU.dgnPolt && NEU.dgnPolt.engage && NEU.save && NEU.save.has && NEU.save.has('boss_key')) { gateTo(true); return; }
     NEU.dungeon.bossOpen = false; NEU.dungeon.bossLine = '* a bone lock. it wants a key.'; talk([NEU.dungeon.bossLine]);
   }, tick: gateTick });
-  kd('bossbar', {});
+  kd('bossbar', {}); kd('poltbar', {});
   kd('rematch', { touch: function (e, input, melee) {
     if (!melee || e.dead || P.replaying()) return;
     e.dead = true;

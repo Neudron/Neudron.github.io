@@ -7,6 +7,7 @@ import { attachBrim } from './brim';
 import { Host } from '../exo/host.ts';
 import { registerDev } from '../exo/dev.ts';
 import { WalkHost } from '../exo/walk-host.ts';
+import { mountPolt } from '../polt/host.ts';
 
 (function () {
   const NEU: any = ((window as any).NEU = (window as any).NEU || {});
@@ -330,6 +331,6 @@ import { WalkHost } from '../exo/walk-host.ts';
       }, () => {});
     }
     NEU.gfx = api;
-    registerDev(NEU, exo.host, draedon.host);
+    registerDev(NEU, exo.host, draedon.host); mountPolt(NEU);
   })().catch(() => { delete NEU.gfx; notice(); });
 })();

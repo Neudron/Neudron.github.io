@@ -38,7 +38,7 @@ const GAME = [
   'js/act4/scal-attacks.js', 'js/act4/look-scal.js', 'js/act4/boss-scal.js', 'js/act4/scal-worm.js',
   'js/act4/scal-seekers.js', 'js/act4/look-prize.js', 'js/act4/rooms-g.js', 'js/act4/storm.js',
   'js/act4/quiz.js', 'js/act4/merchant-duel.js', 'js/act4/merchant-score.js', 'js/act4/rhythm-art.js', 'js/act4/rhythm.js', 'js/act4/craft.js',
-  'js/act4/polt-fx.js', 'js/act4/polt-attacks.js', 'js/act4/look-polt.js', 'js/act4/boss-polt.js', 'js/act4/dgn-polt.js', 'js/act4/dgn-polt-death.js', 'js/act4/dgn-halls.js', 'js/act4/boss-exo.js', 'js/act4/boss-draedon.js', 'js/act4/boss-rush.js', 'js/act4/crack.js',
+  'js/act4/polt-fx.js', 'js/act4/polt-attacks.js', 'js/act4/look-polt.js', 'js/act4/boss-polt.js', 'js/act4/dgn-halls.js', 'js/act4/boss-exo.js', 'js/act4/boss-draedon.js', 'js/act4/boss-rush.js', 'js/act4/crack.js',
   'js/act4/look-cart.js', 'js/act4/cart.js', 'js/act4/backstage.js', 'js/act4/elevator.js', 'js/core/cel.js', 'js/core/cel-view.js', 'js/act4/cel-mode.js', 'js/act4/inventory.js',
   'js/act4/shopkit.js', 'js/act4/dummy.js',
   'js/core/tphud.js', 'js/game/deck.js',
@@ -202,7 +202,7 @@ async function main() {
   for (const [label, entry] of [['gfx', gfxEntry], ['page', pageEntry]]) {
     const inputs = Object.keys(pixiBuild.metafile.outputs[entry].inputs);
     const allowed = label === 'gfx' ? ['js/render/gfx.ts', 'js/render/grade.ts', 'js/render/light.ts', 'js/render/polt.ts', 'js/render/brim.ts'] : ['js/render/page.ts'];
-    const own = (f) => allowed.includes(f) || (label === 'gfx' && f.startsWith('js/exo/'));
+    const own = (f) => allowed.includes(f) || (label === 'gfx' && (f.startsWith('js/exo/') || f.startsWith('js/polt/')));
     if (!inputs.some(own) || inputs.some((f) => !own(f) && !f.startsWith('node_modules/')))
       throw new Error(label + ' entry contains unexpected inputs: ' + inputs.join(', '));
   }

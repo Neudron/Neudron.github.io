@@ -509,7 +509,7 @@
     cel.sync = { x: player.x, y: player.y, vx: player.vx, vy: player.vy, dashes: player.dashes, face: player.face };
   }
   function celMove(dt, input) {
-    var C_ = NEU.cel, s = cel.sync, i, pu, o: any = {}, any = false;
+    var C_ = NEU.cel, s = cel.sync, i, pu, o: any = {}, any = false, st0 = player.st, d0 = player.dashes;
     if (player.x !== s.x) { o.x = player.x / 2; any = true; }
     if (player.y !== s.y) { o.y = player.y / 2; any = true; }
     if (player.vx !== s.vx) { o.sx = player.vx / 2; o.free = true; any = true; }
@@ -520,6 +520,7 @@
     for (i = 0; i < cel.puppets.length; i++) { pu = cel.puppets[i]; if (pu.e.dead) pu.c.coll = false; else C_.puppetTo(pu.c, pu.e.x * 8, pu.e.y * 8); }
     C_.step({ L: input.left, R: input.right, U: input.up, D: input.down, J: input.jump, X: input.dash, G: input.grab });
     celPull();
+    if (player.st === 2 && (st0 !== 2 || player.dashes < d0)) player.inv = Math.max(player.inv, C.dashI);   /* the dash protects here as it does in startDash */
     if (C_.player.dead && !player.dead) die();
   }
   function getState() { return { x: player.x, y: player.y, vx: player.vx, vy: player.vy, face: player.face, st: player.st,
@@ -653,6 +654,8 @@
     camera.x += (tx - camera.x) * kx; camera.y += (ty - camera.y) * ky;
   }
   function placeCamera(dt) {
+    var fr = current.frame && current.frame();
+    if (fr) { camera.x = Math.round(fr.x + (fr.w - view.w) / 2); camera.y = Math.round(fr.y + (fr.h - view.h) / 2); return; }
     var worldH = current.h * TILE, worldW = (current.camW ? current.camW(player) : current.w) * TILE, tx, ty, k, cfg;   /* camW: a level may stop the camera short of its far edge */
     if (current.cameraMode === 'static') {
       /* Challenge screens (C16): no follow, no look-ahead, no easing. The
@@ -755,6 +758,11 @@
   }
   function mk(w, h) { var c = document.createElement('canvas'); c.width = Math.max(1, w | 0); c.height = Math.max(1, h | 0); return c; }
   function sizeView(w, h) {
+    var fr = current.frame && current.frame();
+    if (fr) {   /* a framed room: the biggest whole-number zoom that shows all of it */
+      view.scale = Math.max(1, Math.floor(Math.min(w / fr.w, h / fr.h))); view.w = Math.ceil(w / view.scale); view.h = Math.ceil(h / view.scale);
+      return;
+    }
     if (current.view === 'terraria') {
       /* integer scale only: a bigger window sees more world, never a fractional shimmer */
       view.scale = Math.max(1, Math.round(h / 540)); view.w = Math.ceil(w / view.scale); view.h = Math.ceil(h / view.scale);
