@@ -978,14 +978,15 @@ body.is-playing { overflow: hidden; }
 .is-dead > span:not(.bh__cont) { color: #8E6A68; }
 
 /* ── alpha save warning (main.ts) ────────────────────────────────
-   Built directly on Scal's death menu (.dead__*): full-screen dark
-   crimson arena on canvas, burning pixel letters above, no white box,
-   skewed crimson selection bar with pixel soul heart below. */
+   Structure borrowed from Scal's death menu (.dead__*), themed to the
+   landing page's own palette (--void/--ink/--crypt/--bone/--lilac/--blood,
+   plus light mode): full-screen pixel chamber, shimmering lilac/bone
+   letters above, no white box, skewed selection bar with pixel soul heart. */
 body.is-alpha-warn { overflow: hidden; }
 .alpha {
   position: fixed; inset: 0; z-index: 99999;
-  background: #050002;
-  color: #E0A89C;
+  background: var(--page);
+  color: var(--text);
   font: 400 16px/1.5 var(--font);
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -1008,14 +1009,24 @@ body.is-alpha-warn { overflow: hidden; }
 .alpha__line {
   margin: 0;
   font-size: 16px; line-height: 1.5;
-  color: #E0A89C;
+  color: var(--text);
 }
 .alpha__line + .alpha__line { margin-top: 4px; }
 .alpha__hp {
   margin: 14px auto 20px;
   max-width: 352px;
   font-size: 16px; line-height: 1.4;
-  color: #8E6A68;
+  color: var(--dim);
+}
+.alpha__hp .dead__bar {
+  background: var(--ink);
+  outline: 2px solid var(--edge);
+}
+.alpha__hp .dead__bar > span {
+  background: linear-gradient(#EDE7DE 0 4px, #B892FF 0 8px, #6648AD 0);
+}
+.alpha__hp .dead__bar > i {
+  background: var(--page);
 }
 .alpha__rows {
   margin: 0 auto;
@@ -1025,6 +1036,18 @@ body.is-alpha-warn { overflow: hidden; }
 .alpha__rows .dead__row {
   height: 32px;
   font-size: 16px;
+  color: var(--dim);
+}
+.alpha__rows .dead__row.is-sel {
+  color: #FFFFFF;
+}
+.alpha__rows .dead__row.is-sel::before {
+  background: #221444;
+  box-shadow: 4px 0 #7E56D8, 8px 2px #4A308C, 12px 4px #2B1C54, 16px 6px #160E2E;
+}
+.alpha__rows .alpha__row--wipe.is-sel::before {
+  background: #2C0E1B;
+  box-shadow: 4px 0 #8C2F4A, 8px 2px #5E1D33, 12px 4px #3D1221, 16px 6px #200912;
 }
 .alpha__rows .dead__row:focus,
 .alpha__rows .dead__row:focus-visible {
@@ -1039,12 +1062,12 @@ body.is-alpha-warn { overflow: hidden; }
 .alpha__foot {
   margin: 16px 0 4px;
   font-size: 16px; line-height: 1.4;
-  color: #8E6A68;
+  color: var(--dim);
 }
 .alpha__hint {
   display: block;
   font-size: 16px; line-height: 1.4;
-  color: #8E6A68;
+  color: var(--dim);
 }
 .alpha__chip {
   display: inline-block;
@@ -1053,11 +1076,22 @@ body.is-alpha-warn { overflow: hidden; }
   padding: 0 4px;
   line-height: 1.25;
 }
-html.neu-contrast .alpha__line { color: #FFF0EB; }
+body.is-lit-mode .alpha__hp .dead__bar > span {
+  background: linear-gradient(#9A74EB 0 4px, #5E33BE 0 8px, #3A1E85 0);
+}
+body.is-lit-mode .alpha__rows .dead__row.is-sel::before {
+  background: #5E33BE;
+  box-shadow: 4px 0 #8B64E0, 8px 2px #B892FF, 12px 4px #D6D0C6, 16px 6px #E3DDD3;
+}
+body.is-lit-mode .alpha__rows .alpha__row--wipe.is-sel::before {
+  background: #8C2F4A;
+  box-shadow: 4px 0 #B34D6B, 8px 2px #D1849B, 12px 4px #D6D0C6, 16px 6px #E3DDD3;
+}
+html.neu-contrast .alpha__line { color: var(--text); }
 html.neu-contrast .alpha__hp,
 html.neu-contrast .alpha__foot,
 html.neu-contrast .alpha__hint,
-html.neu-contrast .alpha__rows .dead__row { color: #E6C8C4; }
+html.neu-contrast .alpha__rows .dead__row { color: var(--dim); }
 html.neu-contrast .alpha__rows .dead__row.is-sel { color: #FFFFFF; }
 html.rm .alpha { animation: none; }
 @media (prefers-reduced-motion: reduce) {

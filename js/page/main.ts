@@ -517,18 +517,34 @@
 
   /* ── alpha build / save warning ─────────────────────────────────
      Shown on the second (and later) visit, or whenever a save already
-     existed in localStorage when the page opened. Built directly on
-     Supreme Calamitas's death menu (boss-scal.ts + scal/gfx/witch.ts):
-     crimson brimstone arena, ritual seal, burning 5x7 pixel letters,
-     and skewed crimson selection rows with the pixel soul heart. */
+     existed in localStorage when the page opened. Uses Scal's death-menu
+     structure (boss-scal.ts + scal/gfx/witch.ts) dressed in the landing
+     page's own palette (--void/--ink/--crypt/--bone/--lilac/--blood,
+     plus light mode): studded obsidian/lilac chamber, ritual seal,
+     shimmering 5x7 pixel letters, and skewed selection rows with the
+     pixel soul heart. Continue anyway is top & default; wipe is bottom. */
   (function alphaWarning() {
     var VISIT_KEY = 'neu.visited';
     var WIPED_KEY = 'neu.alpha.wiped';
-    var RAMP = ['#050002', '#16020A', '#33050F', '#5E0A16', '#9A1420', '#D92A26', '#FF6A48', '#FFE9D6'];
-    var RAMP_RGB = [
-      [5, 0, 2], [22, 2, 10], [51, 5, 15], [94, 10, 22],
-      [154, 20, 32], [217, 42, 38], [255, 106, 72], [255, 233, 214]
+    /* Index-theme ramps: night (--void/#08080B -> --lilac/#B892FF -> --bone/#EDE7DE)
+       and day (--page/#EFEBE4 -> --accent/#5E33BE -> --text/#14141C). */
+    var NIGHT_HEX = ['#08080B', '#14141C', '#22222E', '#3A2B60', '#6648AD', '#9A74EB', '#B892FF', '#EDE7DE'];
+    var NIGHT_RGB = [
+      [8, 8, 11], [20, 20, 28], [34, 34, 46], [58, 43, 96],
+      [102, 72, 173], [154, 116, 235], [184, 146, 255], [237, 231, 222]
     ];
+    var DAY_HEX = ['#EFEBE4', '#E3DDD3', '#D4CCC0', '#8E7AB8', '#6E4AC8', '#5E33BE', '#3A1E85', '#14141C'];
+    var DAY_RGB = [
+      [239, 235, 228], [227, 221, 211], [212, 204, 192], [142, 122, 184],
+      [110, 74, 200], [94, 51, 190], [58, 30, 133], [20, 20, 28]
+    ];
+    var RAMP = NIGHT_HEX;
+    var RAMP_RGB = NIGHT_RGB;
+    function syncPalette() {
+      var lit = !!(document.body && document.body.classList.contains('is-lit-mode'));
+      RAMP = lit ? DAY_HEX : NIGHT_HEX;
+      RAMP_RGB = lit ? DAY_RGB : NIGHT_RGB;
+    }
     var BAYER = [
       0, 8, 2, 10,
       12, 4, 14, 6,
@@ -610,7 +626,7 @@
     var hintEl = document.getElementById('alphaHint');
 
     var active = false;
-    var sel = 1;                /* default to "continue anyway" so a stray Z/Enter never wipes a save */
+    var sel = 0;                /* top row (0) is "continue anyway", default selected */
     var openAt = 0;
     var reason = '';            /* 'save' | 'visit' | 'preview' | '' */
     var savePresent = false;
@@ -747,7 +763,22 @@
       }
       g.putImageData(im, 0, 0);
 
-      /* Faint pixel runes etched into the outer brimstone dark */
+      /* Subtle pixel stars in the outer sky, matching stars.ts's index palette */
+      var starCols = (document.body && document.body.classList.contains('is-lit-mode'))
+        ? ['#5E33BE', '#59546A', '#8C2F4A']
+        : ['#EDE7DE', '#B892FF', '#8A8598', '#8C2F4A'];
+      for (var sy = 6; sy < H - 6; sy += 14) {
+        for (var sx = 6; sx < W - 6; sx += 14) {
+          if (sx > mL - 4 && sx < mR + 4 && sy > mT - 4 && sy < mB + 4) continue;
+          if (h21(sx + 11, sy + 29) < 0.86) continue;
+          var px = sx + Math.floor(h21(sx, sy + 13) * 10);
+          var py = sy + Math.floor(h21(sx + 17, sy) * 10);
+          g.fillStyle = starCols[Math.floor(h21(sx + 3, sy + 19) * starCols.length) % starCols.length];
+          g.fillRect(px, py, 2, 2);
+        }
+      }
+
+      /* Faint pixel runes etched into the outer mist */
       g.fillStyle = RAMP[2];
       var cell = 38;
       for (var ry = 10; ry < H - 18; ry += cell) {
@@ -783,6 +814,7 @@
 
     function layout() {
       if (!cv || !card) return;
+      syncPalette();
       var vw = window.innerWidth || 1280, vh = window.innerHeight || 800;
       S = Math.max(2, Math.min(3, Math.floor(Math.min(vw / 420, vh / 260)) || 2));
       W = Math.max(160, Math.ceil(vw / S));
@@ -993,18 +1025,18 @@
       }
       if (footEl) {
         footEl.textContent = sel === 0
-          ? 'erases your browser save and starts fresh'
-          : 'keeps your current save as-is';
+          ? 'keeps your current save as-is'
+          : 'erases your browser save and starts fresh';
       }
       if (hintEl) {
         hintEl.innerHTML = sel === 0
-          ? 'press ' + chip('z') + ' to wipe and reset'
-          : 'press ' + chip('z') + ' to continue anyway';
+          ? 'press ' + chip('z') + ' to continue anyway'
+          : 'press ' + chip('z') + ' to wipe and reset';
       }
     }
 
     function selectRow(i, focusIt?) {
-      i = i === 0 ? 0 : 1;
+      i = i === 1 ? 1 : 0;
       var changed = sel !== i;
       sel = i;
       if (changed && NEU.sfx && NEU.sfx.tick) NEU.sfx.tick();
@@ -1032,7 +1064,7 @@
 
     function activate() {
       if (!active) return;
-      if (sel === 0) wipeAndReset(false);
+      if (sel === 1) wipeAndReset(false);
       else close();
     }
 
@@ -1042,7 +1074,7 @@
       savePresent = opts.hasSave !== undefined ? !!opts.hasSave : (hadSaveAtBoot || hasAnySave(getStore()));
       reason = opts.reason || (savePresent ? 'save' : 'visit');
       active = true;
-      sel = 1;
+      sel = 0;
       openAt = performance.now();
       lastFrame = 0;
       returnFocus = document.activeElement;
@@ -1066,7 +1098,7 @@
       draw(openAt);
       if (!reduce) rafId = requestAnimationFrame(tick);
 
-      var defBtn = rowsEl && rowsEl.querySelector('[data-row="1"]') as HTMLElement;
+      var defBtn = rowsEl && rowsEl.querySelector('[data-row="0"]') as HTMLElement;
       if (defBtn && defBtn.focus) defBtn.focus();
       NEU.dbgLog('landing', 'alpha-warn open reason=' + reason);
     }
