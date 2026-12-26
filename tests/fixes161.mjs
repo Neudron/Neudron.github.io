@@ -5,6 +5,7 @@ import { JSDOM } from 'jsdom';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { mountPolt } from '../js/polt/host.ts';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 let pass = 0, fail = 0;
@@ -13,7 +14,7 @@ const dt = 1 / 60;
 const MODULES = [
   'core/save.js', 'core/keys.js', 'core/juice.js', 'core/kernel.js', 'core/danmaku.js',
   'core/engine-look.js', 'core/engine-kinds.js', 'core/engine.js', 'core/kit.js', 'core/cel.js', 'core/cel-view.js', 'core/plat.js',
-  'act4/act4.js', 'act4/look-dungeon.js', 'act4/dungeon.js', 'act4/dgn-foes.js', 'act4/polt-fx.js', 'act4/dgn-polt.js', 'act4/boss-polt.js',
+  'act4/act4.js', 'act4/look-dungeon.js', 'act4/dungeon.js', 'act4/dgn-foes.js', 'act4/polt-fx.js', 'act4/boss-polt.js',
   'act4/look-mountain.js', 'act4/mountain.js', 'act4/rooms-a.js', 'act4/rooms-p.js',
   'act4/cart.js', 'act4/elevator.js', 'act4/note.js', 'act4/photo.js',
   'act4/rooms-d.js', 'act4/rooms-s.js', 'act4/fair.js', 'act4/dunes.js'
@@ -45,6 +46,7 @@ function boot() {
     createRadialGradient() { return { addColorStop() {} }; }
   }, { get(t, k) { return k in t ? t[k] : (typeof k === 'string' ? noop : undefined); }, set(t, k, v) { t[k] = v; return true; } });
   for (const f of MODULES) w.eval(readSrc(path.join(ROOT, 'js', f), 'utf8'));
+  mountPolt(w.NEU);   /* the page gets it with the renderer bundle */
   w.document.dispatchEvent(new w.Event('DOMContentLoaded'));
   if (w.NEU.kernel && !w.NEU.kernel.rafId) w.NEU.kernel.start();
   function pump(n) {

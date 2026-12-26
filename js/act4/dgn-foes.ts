@@ -423,7 +423,7 @@
     F.x = h.x; F.y = h.y - P.hh / 2; F.fx = h.face; F.fy = 0;
     if (kit) { if (P.level0().hp) kit.maxHp = P.level0().hp; kit.hp = h.hp; kit.tick(dt); }
     if (P.replaying()) return;
-    /* the chamber fight (dgn-polt.js) owns the tick once it has engaged: the foes sleep and no hostile shot from outside is left to reach it */
+    /* the chamber fight (js/polt/host.ts) owns the tick once it has engaged: the foes sleep and no hostile shot from outside is left to reach it */
     if (NEU.dgnPolt && NEU.dgnPolt.step && NEU.dgnPolt.step(dt)) { shots.length = 0; fade(dt); return; }
     for (i = 0; i < foes.length; i++) { foes[i].ox = foes[i].x; foes[i].oy = foes[i].y; }
     for (i = 0; i < shots.length; i++) { shots[i].ox = shots[i].x; shots[i].oy = shots[i].y; }
@@ -566,7 +566,7 @@
       if (f.warn && f.d.ai === 'spirit') ring(c, f.dx, f.dy, f.r + 6, '#7FE3C4');
     }
     /* P1-19: off-screen threat carets at the view edge (world coords here). */
-    for (i = 0; i < foes.length; i++) {
+    for (i = 0; i < foes.length && !enc(); i++) {
       f = foes[i]; if (f.dead) continue;
       var cp = caret(f.dx, f.dy, cx, cy, v.w, v.h);
       if (!cp) continue;
@@ -628,7 +628,6 @@
       c.fillText('ITEMS', box.AX + (box.AW + Math.min(box.AW - 24, 464)) / 2 + 12 | 0, box.AY + box.AH / 2 | 0);
     }
     c.restore();
-    if (NEU.dgnPolt && NEU.dgnPolt.hudScreen) NEU.dgnPolt.hudScreen(c, cx, cy);   /* its name card and boss bar sit on screen pixels */
   }
   /* R7: e.key is routed by plat.js before it reaches us; a rebound key arrives here as its
      definition token already. Re-route explicitly so direct callers and rebound keys agree. */

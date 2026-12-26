@@ -12,29 +12,34 @@ export const ORDER: Record<string, string[]> = {
   phase3: ['choir', 'rings', 'bull', 'flower', 'slam']
 };
 
-/** cut loose: he drops, lies open, then climbs back up */
+/** cut loose: he drops, lies open, then climbs back up. On the flood he floats, where a swimmer can reach him */
 export function* fall(c: Ctx): Script {
   const s = c.s, b = c.b; s.stats.falls++; s.act = 'fall'; s.pose('fallen'); b.soft = 1; b.alpha = 1;
   for (const k of s.hooks) { k.st = 'cut'; k.t = 0; }
   s.emit('impact', { s: 'fall', n: 2, tone: 'gold' });
-  for (let v = 0; b.y < R.y1 - 30;) { v = Math.min(11, v + 0.55); b.y = Math.min(R.y1 - 30, b.y + v); yield; }
-  c.shake(0.8); c.ring(b.x, R.y1, 160); c.burst(b.x, R.y1, 18, 'shard', -Math.PI / 2); c.sfx('fall');
+  const rest = (): number => R.y1 - 30 - Math.max(0, s.water - 22);
+  for (let v = 0; b.y < rest();) { v = Math.min(11, v + 0.55); b.y = Math.min(rest(), b.y + v); yield; }
+  b.y = rest();
+  c.shake(0.8); c.ring(b.x, b.y + 30, 160); c.burst(b.x, b.y + 30, 18, s.water > 0 ? 'water' : 'shard', -Math.PI / 2); c.sfx('fall');
   b.open = TUNE.fall;
   while (b.open > 0 && b.hp > s.floor) yield;
   b.open = 0; s.cuts = 0; s.emit('cue', { s: 'heart', n: 1 });
   if (b.hp > s.floor) yield* rise(c);
 }
-function* rise(c: Ctx): Script {
+function* rise(c: Ctx, n = 50): Script {
   c.s.pose('hang'); for (const k of c.s.hooks) { k.st = 'hold'; k.x = c.b.x; k.y = c.b.y; }
-  c.sfx('rise'); yield* c.fly(R.cx, 110, 50);
+  c.sfx('rise'); yield* c.fly(R.cx, 110, n);
 }
-/** the breath after an attack: he hangs where the axe reaches him, and does nothing */
+/** the breath after an attack: he sags where an axe reaches him from the floor, a ledge or the water, and does nothing */
 export function* breathe(c: Ctx, n: number): Script {
   const s = c.s, b = c.b; s.pose('spent'); b.soft = 1; b.alpha = 1;
   const x = Math.max(90, Math.min(550, c.p.x + (c.p.x < R.cx ? 110 : -110)));
-  yield* c.fly(x, R.y1 - 74, 30); const y = b.y;
-  yield* c.over(Math.max(20, Math.round(n * c.d(1.25, 0.72)) - 30), (_, i) => { b.y = y + Math.sin(i / 14) * 4; });
-  s.pose('hang');
+  yield* c.fly(x, R.y1 - 68, 30); const y = b.y, lean = x < c.p.x ? 1 : -1;
+  yield* c.over(Math.max(20, Math.round(n * c.d(1.25, 0.72)) - 30), (_, i) => {
+    const e = Math.min(1, i / 24); b.y = y + 6 * e + Math.sin(i / 20) * 3; b.a = lean * e * (0.3 + Math.sin(i / 20) * 0.05);
+    if (i % 22 === 0) c.burst(b.x + lean * 8, b.y + 26, 2, 'soul', Math.PI / 2);
+  });
+  b.a = 0; s.pose('hang');
 }
 /** one attack from its first warning to the end of its breath */
 export function* turn(c: Ctx, a: Attack): Script {
@@ -46,14 +51,48 @@ export function* turn(c: Ctx, a: Attack): Script {
   if (s.broken) yield* fall(c); else if (b.hp > s.floor) yield* breathe(c, a.rest ?? TUNE.rest);
   s.cur = null;
 }
-/** what a new phase does to the room, before its first attack */
+/** where the sluice is in the right wall: the hall paints the grate there */
+export const SLUICE = { x: R.x1, y: 236 };
+/** he tears the sluice open and the crypt floods */
+function* flood(c: Ctx): Script {
+  const s = c.s, b = c.b, k = s.hooks[1];
+  s.pose('wind'); yield* c.fly(SLUICE.x - 82, SLUICE.y - 44, 26);
+  k.st = 'free'; const x0 = k.x, y0 = k.y;
+  yield* c.over(10, (u) => { k.x = x0 + (SLUICE.x - 4 - x0) * u; k.y = y0 + (SLUICE.y - y0) * u; });
+  c.sfx('stick'); s.emit('cue', { s: 'sluice', x: SLUICE.x, y: SLUICE.y });
+  yield* c.over(20, (u, i) => { b.x = SLUICE.x - 82 - u * u * 22; b.a = -0.3 * u; if (i % 5 === 0) { c.shake(0.3); c.burst(SLUICE.x - 2, SLUICE.y, 3, 'water', Math.PI); } });
+  s.waterTo = TUNE.water; c.shake(1); c.flash(0.4, 'cyan'); c.sfx('flood'); c.burst(SLUICE.x - 2, SLUICE.y, 20, 'shard', Math.PI);
+  const bx = b.x;
+  yield* c.over(44, (u, i) => { const e = Math.min(1, u * 3); b.x = bx - 40 * e; k.x = SLUICE.x - 4 - 90 * e; k.y = SLUICE.y + 40 * e; if (i % 3 === 0) c.burst(SLUICE.x - 2, SLUICE.y, 4, 'water', Math.PI); });
+  k.st = 'hold'; b.a = 0; s.pose('hang'); yield* c.fly(R.cx, 110, 26);
+}
+/** two claws rip the side ledges down and the light turns red */
+function* tear(c: Ctx): Script {
+  const s = c.s, two = [s.hooks[2], s.hooks[3]], at = [[104, 278], [536, 278]], from = two.map((k) => [k.x, k.y]);
+  const put = (x: (i: number) => number, y: (i: number) => number): void => two.forEach((k, i) => { k.x = x(i); k.y = y(i); });
+  s.pose('wind'); for (const k of two) k.st = 'free';
+  yield* c.over(20, (u) => put((i) => from[i][0] + (at[i][0] - from[i][0]) * u * u, (i) => from[i][1] + (at[i][1] - from[i][1]) * u));
+  c.sfx('stick'); c.shake(0.4);
+  yield* c.over(24, (u, i) => { put((j) => at[j][0] + (i % 4 < 2 ? 2 : -2), (j) => at[j][1] - 6 * u); if (i % 6 === 0) for (const p of at) c.burst(p[0], p[1], 4, 'shard', -Math.PI / 2); });
+  s.ledges = [false, false, true]; c.shake(1); c.flash(0.6, 'red'); c.sfx('crumble'); for (const p of at) { c.burst(p[0], p[1], 24, 'shard', Math.PI / 2); c.ring(p[0], p[1], 90); }
+  yield* c.over(36, (u) => { s.red = u; const e = Math.min(1, u * 3); put((i) => at[i][0], (i) => at[i][1] + 48 * e); });
+  const low = two.map((k) => [k.x, k.y]);                     /* home before the next attack starts, not left lying on the floor */
+  yield* c.over(18, (u) => put((i) => low[i][0] + (two[i].hx - low[i][0]) * u, (i) => low[i][1] + (two[i].hy - low[i][1]) * u));
+  for (const k of two) k.st = 'hold'; s.pose('hang');
+}
+/** what a new phase does to the room before its first attack: a set piece of 3 s at most in which nothing hurts */
 export function* enter(c: Ctx, ph: number): Script {
-  const s = c.s, b = c.b; s.phase = ph; s.act = 'phase' + ph; s.cuts = 0; s.floor = b.max * (TUNE.gates[ph] ?? 0);
-  s.waterTo = ph === 1 || ph === 2 ? TUNE.water : 0; if (s.t < 2) s.water = s.waterTo;
-  s.red = ph === 2 ? 1 : 0; s.ledges = [ph < 2, ph < 2, true];
+  const s = c.s, b = c.b, show = s.t > 2; s.clear();
+  s.phase = ph; s.act = 'phase' + ph; s.cuts = 0; s.floor = b.max * (TUNE.gates[ph] ?? 0);
   s.emit('music', { n: ph }); s.emit('title', { n: ph });
-  if (s.t > 2) { b.soft = 0; s.emit('cue', { s: 'heart', n: 2 }); c.flash(0.6, ph === 2 ? 'red' : 'cyan'); c.shake(1); c.sfx('roar'); yield* rise(c); yield 30; b.soft = 1; }
-  else yield 40;
+  if (!show) {                                                 /* the start, or a death: the room is already that way */
+    s.water = s.waterTo = ph === 1 || ph === 2 ? TUNE.water : 0; s.red = ph === 2 ? 1 : 0; s.ledges = [ph < 2, ph < 2, true];
+    yield 40; return;
+  }
+  b.soft = 0; s.emit('cue', { s: 'heart', n: 2 }); c.shake(0.7); c.sfx('roar');
+  yield* rise(c, 36);
+  if (ph === 1) yield* flood(c); else if (ph === 2) yield* tear(c);
+  b.soft = 1;
 }
 /** the whole fight from a phase on (a death comes back to the phase it was in) */
 export function* fight(c: Ctx, from = 0): Script {

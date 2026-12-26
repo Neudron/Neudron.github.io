@@ -1067,6 +1067,32 @@ declare function spinnerMotion(e: any): void; // no definition in the repo: pre-
     ['jump', 'dash', 'crouch', 'grab'].forEach(function (n) { In[n].counter = s.In[n][0]; In[n].down = s.In[n][1]; In[n].hit = s.In[n][2]; });
     var a = s.In.ax; In.mx.value = a[0]; In.mx.turned = a[1]; In.my.value = a[2]; In.my.turned = a[3]; In.ax.value = a[4]; In.ax.turned = a[5]; In.ay.value = a[6]; In.ay.turned = a[7];
   }
+  /* a look ahead while the game runs (a bot): only the hero and the listed entities move, and restore puts them back in place. snapshot() copies and rebuilds
+     every entity of the level, which costs milliseconds in the dungeon. begin(list), then save, restore as often as needed, end */
+  function plain(v) { return v && typeof v === 'object' ? clone(v) : v; }
+  function copyOf(o, skip) { var c: any = {}, k; for (k in o) c[k] = skip[k] ? o[k] : plain(o[k]); return c; }
+  var PREF = { hb: 1, hurt: 1, tunnelSolid: 1 }, LREF = { log: 1 }, lists: any = null;
+  var ahead = {
+    begin: function (list) {
+      var set = new Set(list), only = function (a) { return a.filter(function (e) { return set.has(e); }); };
+      lists = [ents, solids, jts, sjts, waters, pcs, trigs, bfs];
+      ents = list; solids = only(solids); jts = only(jts); sjts = only(sjts); waters = only(waters); pcs = only(pcs); trigs = only(trigs); bfs = only(bfs);
+    },
+    save: function () {
+      return { p: copyOf(p, PREF), L: copyOf(L, LREF), DTN: copyOf(DTN, {}), In: ['jump', 'dash', 'crouch', 'grab', 'mx', 'my', 'ax', 'ay'].map(function (n) { return copyOf(In[n], {}); }),
+        ents: ents.map(function (e) { var c: any = {}; EKEYS.forEach(function (k) { if (k in e) c[k] = plain(e[k]); }); return c; }) };
+    },
+    restore: function (s) {
+      var k, i;
+      for (k in p) if (!(k in s.p)) delete p[k];
+      for (k in s.p) p[k] = PREF[k] ? s.p[k] : plain(s.p[k]);
+      for (k in s.L) L[k] = LREF[k] ? s.L[k] : plain(s.L[k]);
+      for (k in s.DTN) DTN[k] = plain(s.DTN[k]);
+      ['jump', 'dash', 'crouch', 'grab', 'mx', 'my', 'ax', 'ay'].forEach(function (n, j) { for (k in s.In[j]) if (typeof s.In[j][k] !== 'function') In[n][k] = s.In[j][k]; });
+      for (i = 0; i < ents.length; i++) for (k in s.ents[i]) ents[i][k] = plain(s.ents[i][k]);
+    },
+    end: function () { if (lists) { ents = lists[0]; solids = lists[1]; jts = lists[2]; sjts = lists[3]; waters = lists[4]; pcs = lists[5]; trigs = lists[6]; bfs = lists[7]; lists = null; } }
+  };
   /* host hooks (plat.js runs the dungeon on this kernel): edit a tile, push outside changes into the hero, drive a puppet solid */
   function setCell(tx, ty, ch) { var x = tx - G.ox / 8, y = ty - G.oy / 8; if (x >= 0 && y >= 0 && x < G.w && y < G.h) G.cells[y * G.w + x] = ch ? ch.charCodeAt(0) : 0; }
   function put(o) {
@@ -1083,7 +1109,7 @@ declare function spinnerMotion(e: any): void; // no definition in the repo: pre-
   function puppetTo(e, x, y) { if (!e.coll) e.coll = true; solidMoveTo(e, x, y); }
   var api = NEU.cel = {
     setCell: setCell, put: put, puppetTo: puppetTo,
-    start: start, step: step, respawn: respawn, DT: DT, snapshot: snapshot, restore: restore, setDuck: function (v) { setDuck(!!v); },
+    start: start, step: step, respawn: respawn, DT: DT, snapshot: snapshot, restore: restore, ahead: ahead, setDuck: function (v) { setDuck(!!v); },
     get player() { return p; }, get room() { return room; }, get level() { return L; }, get ents() { return ents; }, get map() { return M; },
     get grid() { return G; }, cellAt: cellAt, STATES: { NORMAL: NORMAL, CLIMB: CLIMB, DASH: DASH, SWIM: SWIM, DREAMDASH: DREAMDASH, INTROWALK: INTROWALK, TUNNEL: TUNNEL, CASSETTEFLY: CASSETTEFLY, BOOST: BOOST }
   };

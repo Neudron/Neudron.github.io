@@ -226,9 +226,10 @@ var degrade = 0;   /* 0..2, set by perf.js when frame time collapses; never touc
 
   function amount() { return trauma * trauma; }   // quadratic, see rule 1
 
-  function begin(ctx, w, h) {
+  /* the push of this frame, or null when nothing shakes. A scene that shows a whole room moves its camera by it: no tilt, whole pixels */
+  function offset() {
     step(performance.now());
-    if (trauma <= 0 || reduced || photosensitive || customNoShake) return false;
+    if (trauma <= 0 || reduced || photosensitive || customNoShake) return null;
     var s = amount();
     /* A directed hit leans the x and y offsets toward its impact. The
        mix is a weighted average, not an addition: the waves keep
@@ -241,11 +242,15 @@ var degrade = 0;   /* 0..2, set by perf.js when frame time collapses; never touc
     /* Three incommensurate frequencies. Sampled, never random. */
     var ox = MAXX * s * ((1 - lean) * Math.sin(phase * 1.00) + lean * bias.x);
     var oy = MAXY * s * ((1 - lean) * Math.sin(phase * 1.37 + 1.1) + lean * bias.y);
-    var rot = MAXROLL * s * Math.sin(phase * 0.71 + 2.3);
+    return { x: ox, y: oy };
+  }
+  function begin(ctx, w, h) {
+    var o = offset();
+    if (!o) return false;
     ctx.save();
     ctx.translate(w / 2, h / 2);
-    ctx.rotate(rot);
-    ctx.translate(-w / 2 + ox, -h / 2 + oy);
+    ctx.rotate(MAXROLL * amount() * Math.sin(phase * 0.71 + 2.3));
+    ctx.translate(-w / 2 + o.x, -h / 2 + o.y);
     return true;
   }
   function end(ctx, shook) { if (shook) ctx.restore(); }
@@ -618,7 +623,7 @@ var degrade = 0;   /* 0..2, set by perf.js when frame time collapses; never touc
 
   NEU.juice = {
     hit: hit, held: held, frozen: frozen, pause: pause, popEl: popEl, shatter: shatter,
-    begin: begin, end: end, overlay: overlay,
+    begin: begin, end: end, offset: offset, overlay: overlay,
     burst: burst, boom: boom, drawParts: drawParts,
     pop: pop, backOut: backOut, outCubic: outCubic, outElastic: outElastic,
     shakeEl: shakeEl,

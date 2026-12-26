@@ -1,7 +1,7 @@
 /* dungeon.js — the dungeon (B3): ONE connected map under the woods, Terraria-shaped (a surface castle,
    then a winding descent of eleven 40x24 zones stitched on a 3x6 grid, brick between them). The only save
    is at the door; any death wakes you there, so d3/d6/d9 open chain lifts back up (flag dgn_lift_<n>).
-   Kept contracts: NEU.plat.open('d0'..'d10'), the d5 mage gate, the d10 bone door (boss_key -> a portcullis in the wall; the Polterghast chamber is its annex, dgn-polt.js),
+   Kept contracts: NEU.plat.open('d0'..'d10'), the d5 mage gate, the d10 bone door (boss_key -> a portcullis in the wall; the Polterghast chamber is its annex, js/polt/host.ts),
    the painting (cart + painting_found), flag dgn_depth, NEU.dungeon.{here,spawnPx,bossOpen,bossLine,mageSign,toSurface}. */
 (function () {
   'use strict';
@@ -295,9 +295,13 @@
   /* The Polterghast room is an annex of d10 behind the bone door, not a level of its own: one Celeste screen, 40x23 tiles at (x,y), its floor row is d10's floor row 141,
      its mouth is the corridor behind the door. spawn is the retry anchor (chamber-local tile). inner is the world tile column that seals the gate once the hero is past it.
      shelves [x, y, len] (left ledge, right ledge, bridge), crystals [x, y] are chamber-local tiles; js/polt binds the fight to this rectangle.
-     The rock above it (rows 87 to 119) is kept for the climb at the end. */
+     The rock above it (rows 87 to 119) holds CLIMB, the shaft of the fight's end. */
   var CH = { x: 120, y: 120, w: 40, h: 23, spawn: { x: 5, y: 20 }, inner: 123, door: { x: 114, y: 138, w: 2, h: 3 },
     shelves: [[2, 17, 7], [31, 17, 7], [14, 12, 12]], movers: [], crystals: [[11, 9], [28, 9]] };
+  /* chamber-local tiles, y negative = above the room: a shaft x..x+w up to row top, ledges and crumbling steps [x, y, len]. The same route is in js/polt/climb.ts */
+  var CLIMB = { x: 11, w: 18, top: -32,
+    ledges: [[11, -1, 6], [21, -3, 5], [13, -5, 5], [23, -7, 6], [15, -9, 5], [11, -11, 6], [24, -15, 5], [11, -16, 5], [23, -20, 6], [14, -28, 12]],
+    crumbles: [[18, -21, 3], [12, -22, 3], [18, -24, 3], [26, -26, 3]], crystals: [[19.5, -17]] };
   function inCh(tx, ty) { return tx >= CH.x && tx < CH.x + CH.w && ty >= CH.y && ty < CH.y + CH.h; }
   /* the chamber's cel entities, native cel px (one plat tile is 8): a mover swings between two ends at its old sine's mean speed */
   function chamberCel() {
@@ -308,7 +312,8 @@
         w: 24, h: 8, spd: Math.round(16 * Math.max(Math.abs(v[2]), Math.abs(v[3])) * v[4] / Math.PI), at0: (1 + Math.sin(v[5])) / 2 * 0.98 + 0.01 });
     }
     out.push({ t: 'water', polt: 1, x: (CH.x + 2) * 8, y: (CH.y + CH.h - 2) * 8, w: (CH.w - 4) * 8, h: 0 });   /* the flood: js/polt/host.ts raises it */
-    for (i = 0; i < CH.crystals.length; i++) out.push({ t: 'refill', x: (CH.x + CH.crystals[i][0]) * 8 + 4, y: (CH.y + CH.crystals[i][1]) * 8 + 4 });
+    for (v = CH.crystals.concat(CLIMB.crystals), i = 0; i < v.length; i++) out.push({ t: 'refill', x: (CH.x + v[i][0]) * 8 + 4, y: (CH.y + v[i][1]) * 8 + 4 });
+    for (i = 0; i < CLIMB.crumbles.length; i++) { v = CLIMB.crumbles[i]; out.push({ t: 'crumble', x: (CH.x + v[0]) * 8, y: (CH.y + v[1]) * 8, w: v[2] * 8, h: 8 }); }
     return out;
   }
   var zones = [], spawners = [], decor = [], ents = [], cracks = {}, save = null, lifts = {}, here = '', goal = '', live = null;
@@ -488,6 +493,9 @@
        through d10's old east wall to the chamber mouth (floor row 141 is shared). The gap's collision is six 'bossbar' tiles, see the bone door below. */
     for (y = 2; y < CH.h - 2; y++) for (x = 2; x < CH.w - 2; x++) g[CH.y + y][CH.x + x] = ' ';
     for (n = 0; n < CH.shelves.length; n++) for (x = 0; x < CH.shelves[n][2]; x++) g[CH.y + CH.shelves[n][1]][CH.x + CH.shelves[n][0] + x] = '=';
+    /* the climb's shaft: up through the free rock and the room's two rows of ceiling; poltplug holds the ceiling shut until the fight breaks it */
+    for (y = CLIMB.top; y < 2; y++) for (x = CLIMB.x; x < CLIMB.x + CLIMB.w; x++) { g[CH.y + y][CH.x + x] = '.'; if (y >= 0) ents.push({ t: 'poltplug', x: CH.x + x, y: CH.y + y, solid: true }); }
+    for (n = 0; n < CLIMB.ledges.length; n++) for (x = 0; x < CLIMB.ledges[n][2]; x++) g[CH.y + CLIMB.ledges[n][1]][CH.x + CLIMB.ledges[n][0] + x] = '=';
     for (y = 131; y <= 137; y++) for (x = CH.door.x; x < CH.door.x + CH.door.w; x++) g[y][x] = '#';
     for (y = 131; y <= 136; y++) for (x = CH.door.x + CH.door.w; x < CH.x; x++) g[y][x] = '#';
     for (y = 137; y <= 140; y++) for (x = CH.x; x < CH.x + 2; x++) g[y][x] = '.';
@@ -539,12 +547,13 @@
       if (flagged('polt_dead') && !P.replaying()) gateTo(true, true);   /* a cleared chamber stands open and quiet */
       if (NEU.dgnHalls) NEU.dgnHalls.open();
     },
-    /* a fight death retries at the chamber mouth (dgn-polt.js answers false here and plat respawns); everywhere else it is the surface bed */
+    /* a fight death retries at the chamber mouth (js/polt/host.ts answers false here and plat respawns); everywhere else it is the surface bed */
     onDeath: function () { if ((NEU.dgnPolt && NEU.dgnPolt.on && NEU.dgnPolt.on()) || (NEU.dgnHalls && NEU.dgnHalls.on())) return false; toSurface(); },
     onRespawn: function () { if (NEU.dgnPolt && NEU.dgnPolt.retry) NEU.dgnPolt.retry(); if (NEU.dgnHalls) NEU.dgnHalls.respawn(); },
     /* d5 and d7 (dgn-halls.js): painters under the actors, over them, and above the light */
     behind: function (c, cx, cy) { if (NEU.dgnHalls) NEU.dgnHalls.behind(c, cx, cy); },
     over: function (c, cx, cy) { if (NEU.dgnHalls) NEU.dgnHalls.over(c, cx, cy); },
+    unlit: function (c, cx, cy) { if (NEU.dgnPolt && NEU.dgnPolt.hudFront) NEU.dgnPolt.hudFront(c, cx, cy); },
     marks: function (c, view, hs) { if (NEU.dgnHalls) NEU.dgnHalls.marks(c, view, hs); },
     celEnts: chamberCel(), chamber: CH,
     /* the chamber stays black while its gate is shut and no fight runs: the way in is a keyed door, and nothing past it is shown early */
@@ -728,7 +737,8 @@
     if (NEU.dgnPolt && NEU.dgnPolt.engage && NEU.save && NEU.save.has && NEU.save.has('boss_key')) { gateTo(true); return; }
     NEU.dungeon.bossOpen = false; NEU.dungeon.bossLine = '* a bone lock. it wants a key.'; talk([NEU.dungeon.bossLine]);
   }, tick: gateTick });
-  kd('bossbar', {}); kd('poltbar', {});
+  kd('bossbar', {}); kd('poltbar', { draw: function () {} });   /* the hall paints it */
+  kd('poltplug', { draw: function (c, x, y, e) { var half = (e.x + e.y) % 2 ? 4 : 12; c.fillStyle = '#2A2440'; c.fillRect(x, y, T, T); c.fillStyle = '#171324'; c.fillRect(x, y + 7, T, 1); c.fillRect(x, y + 15, T, 1); c.fillRect(x + half, y, 1, 7); c.fillRect(x + 16 - half, y + 8, 1, 7); c.fillStyle = '#4A4266'; c.fillRect(x, y, T, 1); } });
   kd('rematch', { touch: function (e, input, melee) {
     if (!melee || e.dead || P.replaying()) return;
     e.dead = true;

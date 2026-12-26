@@ -18,8 +18,8 @@ await p.evaluate(async ([id, ph, seed, ev]) => {
   await document.fonts.ready; const N = NEU; N.save.give('boss_key'); N.cheat = { god: true }; N.talk = () => {}; N.dgnPolt.seed(seed); for (const k of ['polter', 'polterG1', 'polterG2', 'hook', 'chain']) N.sheetReady(N.sheets[k]);
   if (!N.dgnPolt.begin(ph)) { const h = N.plat.hero(); throw new Error('the fight did not start: hero ' + (h.x / 16).toFixed(1) + ',' + (h.y / 16).toFixed(1) + ' gate ' + N.dungeon.gate.state() + ' dead ' + h.dead + ' cel ' + N.plat.celOn() + ' lvl ' + N.plat.levelId()); } document.querySelectorAll('.sett__btn,.sans,#neuStudio').forEach((e) => { e.style.visibility = 'hidden'; });
   window.__hold = performance.now(); const L = N.plat.level0();
-  window.__go = (n, play) => { for (let i = 0; i < n; i++) { let k = {}; if (play) { N.dgnPolt.autoplay = true; k = L.assist({}) || {}; N.dgnPolt.autoplay = false; } N.plat.step(1 / 60, k); } const s = N.dgnPolt.sim; return s ? { t: s.t, a: s.act, hp: s.b.hp, hz: s.hz.length, hits: s.stats.hits } : {}; };
-  for (let i = 0; i < 400 && !/^(slam|geyser|souls|bull|carousel|flower|choir|rings)$/.test(N.dgnPolt.sim.act); i++) window.__go(1, false);
+  window.__go = (n, play) => { for (let i = 0; i < n; i++) { let k = {}; if (play) { N.dgnPolt.autoplay = true; k = L.assist({}) || {}; N.dgnPolt.autoplay = false; } N.plat.step(1 / 60, k); window.__hold += 1000 / 60; } const s = N.dgnPolt.sim; return s ? { t: s.t, a: s.act, hp: s.b.hp, hz: s.hz.length, hits: s.stats.hits } : {}; };
+  if (+ph < 3) for (let i = 0; i < 400 && !/^(slam|geyser|souls|bull|carousel|flower|choir|rings)$/.test(N.dgnPolt.sim.act); i++) window.__go(1, false);
   if (id !== 'fight') { N.dgnPolt.set(id); for (let i = 0; i < 1500 && N.dgnPolt.sim.act !== id || N.dgnPolt.sim.next; i++) window.__go(1, false); }
   if (ev) (0, eval)(ev);
 }, [id, +(o.phase || 0), +(o.seed || 7), o.eval || '']);

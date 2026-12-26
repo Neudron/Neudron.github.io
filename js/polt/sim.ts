@@ -7,8 +7,9 @@ import { R, type Attack, type Boss, type Draft, type Ghost, type Hero, type Hook
 
 /** every number a hand may want to turn; the studio edits it (boss.plat) */
 export const TUNE = {
-  hp: 300, body: 2, cut: 8, fallen: 6, charged: 2,          /* damage: his body, a claw, his body on the floor; a full-held swing multiplies */
-  need: [2, 3, 3], fall: 180, gates: [0.65, 0.35, 0],        /* claws to cut per phase, ticks on the floor, where a phase ends */
+  hp: 360, body: 0.3, cut: 10, fallen: 6, charged: 2,          /* damage: his body, a claw, his body on the floor; a full-held swing multiplies */
+  take: [0.48, 1.6, 0.9],                                    /* how much of a blow each phase takes: the length dial */
+  need: [3, 4, 4], fall: 180, gates: [0.65, 0.35, 0],        /* claws to cut per phase, ticks on the floor, where a phase ends */
   rest: 100, stuck: 80, hurtInv: 78, water: 48,              /* the breath, how long a claw stays in the stone, mercy ticks, the flood's depth */
   heart: 16                                                   /* hero hurt circle, px across */
 };
@@ -23,7 +24,10 @@ export class Sim {
   /** the flood, px above the floor: now and where it is heading */ water = 0; waterTo = 0;
   /** side ledges and bridge that still stand */ ledges = [true, true, true];
   /** 0 = ghost light, 1 = the red of the last phase */ red = 0;
+  /** 0..1 the light drops (the choir) */ dim = 0; /** tick the axe last met his body */ struckAt = -1;
   /** where the camera looks, room px (the climb moves it) */ camY = 8;
+  /** the climb: the ceiling is still whole; a checkpoint to put the hero on; the stretch a death restarts; where the bots should go */
+  plug = true; warp: { x: number; y: number } | null = null; stretch = 0; aim: { x: number; y: number; r: number } | null = null;
   cur: Attack | null = null; next: Attack | null = null; act = 'intro'; over = false; tone: Tone = 'cyan';
   /** what the hero must be told after a tick: struck, thrown up, dash back, pushed (px/s) */
   hit = 0; hitDir = 1; lift = 0; dash = false; push = { x: 0, y: 0 }; /** the hero stands still (cutscene) */ lock = false;
@@ -34,6 +38,7 @@ export class Sim {
     this.hard = o.hard ?? 0.46; this.r = rng(o.seed ?? 1);
     const hp = o.hp ?? TUNE.hp;
     this.b = { x: R.cx, y: 96, vx: 0, vy: 0, a: 0, alpha: 1, pose: 'hang', poseT: 0, soft: 1, open: 0, hp, max: hp, hurt: 0, mirror: true };
+    this.floor = hp * TUNE.gates[0];   /* a hit before the first tick must not skip a phase */
     this.hooks = [[88, 40], [552, 40], [38, 150], [602, 150]].map(([x, y], i) => ({ i, hx: x, hy: y, x, y, st: 'hold', t: 0, left: 0 }));
   }
 
@@ -49,7 +54,7 @@ export class Sim {
 
   /* ── the hero hits ── */
   hurtBoss(n: number, x = this.b.x, y = this.b.y): void {
-    const b = this.b, got = Math.min(n, Math.max(0, b.hp - this.floor)); b.hp -= got; b.hurt = 1; this.stats.dealt += got;
+    const b = this.b, got = Math.min(n * (TUNE.take[this.phase] ?? 1), Math.max(0, b.hp - this.floor)); b.hp -= got; b.hurt = 1; this.stats.dealt += got;
     this.emit('impact', { x, y, n: Math.min(1, 0.3 + n / 20), s: 'hit', tone: 'white' });
   }
   cutHook(k: Hook): void {
@@ -66,7 +71,8 @@ export class Sim {
       if (h.bat) { h.batted = true; h.curl = h.or = 0; h.t = h.warn; h.on = 90; h.off = 0; const a = Math.atan2(b.y - h.y, b.x - h.x); h.vx = Math.cos(a) * 12; h.vy = Math.sin(a) * 12; h.ax = h.ay = 0; h.drag = 1; h.max = 0; n++; this.emit('impact', { x: h.x, y: h.y, n: 1.2, s: 'bat', tone: 'gold' }); }
       else if (h.pop && down) { h.dead = true; n++; this.emit('impact', { x: h.x, y: h.y, n: 0.6, s: 'pop', tone: h.tone }); }
     }
-    if (b.soft > 0 && b.alpha > 0.5 && b.x + 22 > x0 && b.x - 22 < x1 && b.y + 32 > y0 && b.y - 32 < y1) { this.hurtBoss((b.open > 0 ? TUNE.fallen : TUNE.body) * mul * b.soft, Math.max(x0, Math.min(x1, b.x)), Math.max(y0, Math.min(y1, b.y))); n++; }
+    for (const g of this.ghosts) if (!g.popped && g.alpha > 0.5 && g.x + 22 > x0 && g.x - 22 < x1 && g.y + 32 > y0 && g.y - 32 < y1) { g.popped = true; g.alpha = 0; n++; }
+    if (b.soft > 0 && b.alpha > 0.5 && b.x + 22 > x0 && b.x - 22 < x1 && b.y + 32 > y0 && b.y - 32 < y1) { this.struckAt = this.t; this.hurtBoss((b.open > 0 ? TUNE.fallen : TUNE.body) * mul * b.soft, Math.max(x0, Math.min(x1, b.x)), Math.max(y0, Math.min(y1, b.y))); n++; }
     if (n) { this.dash = true; if (down) this.lift = 280; }
     return n;
   }
@@ -91,6 +97,8 @@ export class Sim {
     for (const k of this.hooks) {
       k.t++;
       if (k.st === 'stuck' && --k.left <= 0) { k.st = 'hold'; k.t = 0; }
+      /* cut in mid-air: it drops; one that bit a wall stays there */
+      if (k.st === 'cut' && k.y < R.y1 - 8 && Math.min(k.x - R.x0, R.x1 - k.x, k.y - R.y0) > 14) k.y = Math.min(R.y1 - 8, k.y + Math.min(7, k.t * 0.35));
       if (k.st === 'hold') { k.x += (k.hx - k.x) * 0.14; k.y += (k.hy - k.y) * 0.14; }
     }
     for (const h of this.hz) {

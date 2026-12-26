@@ -1131,6 +1131,34 @@
       }
     }
   }
+  var heroX = 0, heroY = 0;
+  function paintHero(c, x, y, now, front) {
+    if (player.dead <= 0) {
+      if (player.onGround) {
+        c.globalAlpha = 0.4; c.fillStyle = '#000000';
+        c.fillRect((x - 10) | 0, (y) | 0, 20, 1);
+        c.fillRect((x - 7) | 0, (y + 1) | 0, 14, 1);
+        c.globalAlpha = 1;
+      }
+      if (player.inv > (front ? C.dashI : 0)) c.globalAlpha = reduced ? 0.6 : ((((now / 170) | 0) & 1) ? (front ? 0.55 : 0.35) : 1);
+      /* a light rim, so he is found at once among souls and chains */
+      if (front) {
+        var po = heroPose(); x = x | 0; y = y | 0;
+        c.save(); c.translate((x + (po ? po.ox : 0)) | 0, y); if (po) c.scale(po.sx, po.sy);
+        tint(c, -18, -56, 36, 62, function (g) { for (var k = 0; k < 4; k++) heroPaint(g, 18 + (k === 0 ? -1 : k === 1 ? 1 : 0), 56 + (k === 2 ? -1 : k === 3 ? 1 : 0), player.face, player.onGround); }, '#D8CCF4', 1);
+        c.restore();
+      }
+      drawHero(c, x, y, player.face, player.onGround);
+      c.globalAlpha = 1;
+    } else {
+      var hs = 1 - player.dead / (current.quickRespawn ? 0.18 : DEATH);
+      if (current.view === 'terraria' && !reduced && hs < 0.3) heroDissolve(c, x, y, player.face, hs / 0.3);
+      deathRing(c, x, y - HH / 2, hs);
+    }
+    if (player.dead <= 0 && player.swing > 0)
+      meleeArc(c, x, y, player.face, player.swingDown, player.swingPow === 2, 1 - player.swing / C.swing);
+    if (player.dead <= 0 && player.charging) chargeArc(c, x, y, player.face, player.chargeK);
+  }
   function drawPixi(dpr, w, h, now, dtf, ox, oy, cx, cy, drawX, drawY) {
     var gfx = NEU.gfx, pixi = gfx.pixi, root = gfx.root('plat'), J = NEU.juice, L = current;
     if (pixiLastGfx !== gfx) { pixiFrameCache.clear(); pixiTintPool.length = 0; pixiLastGfx = gfx; }
@@ -1145,7 +1173,7 @@
     var viewLayer = acquirePlat(root, 'Container');
     viewLayer.setFromMatrix(vm);
     var worldCtx = createPixiCtx(viewLayer);
-    var shook = !!(J && J.begin && !reduced && J.trauma > 0 && J.begin(worldCtx, view.w, view.h));
+    var shook = !!(J && J.begin && !reduced && J.trauma > 0 && !(L.frame && L.frame()) && J.begin(worldCtx, view.w, view.h));
     if (backCtx) { api.backdrop(backCtx, cx, cy, L, now, area); backCtx.__flush(); }
     if (current.arena && current.cameraMode === 'arena') drawArenaBounds(worldCtx, cx, cy);
     if (L.chunked) drawChunksPixi(worldCtx.__pixi, cx, cy);
@@ -1171,24 +1199,8 @@
     }
     if (cel && NEU.celView) NEU.celView.drawEnts(worldCtx, cx, cy, 2);
     if (L.draw) L.draw(worldCtx, cx, cy, now);
-    if (player.dead <= 0) {
-      if (player.onGround) {
-        worldCtx.globalAlpha = 0.4; worldCtx.fillStyle = '#000000';
-        worldCtx.fillRect((drawX - cx - 10) | 0, (drawY - cy) | 0, 20, 1);
-        worldCtx.fillRect((drawX - cx - 7) | 0, (drawY - cy + 1) | 0, 14, 1);
-        worldCtx.globalAlpha = 1;
-      }
-      if (player.inv > 0) worldCtx.globalAlpha = reduced ? 0.6 : ((((now / 170) | 0) & 1) ? 0.35 : 1);
-      drawHero(worldCtx, drawX - cx, drawY - cy, player.face, player.onGround);
-      worldCtx.globalAlpha = 1;
-    } else {
-      hs = 1 - player.dead / (current.quickRespawn ? 0.18 : DEATH);
-      if (current.view === 'terraria' && !reduced && hs < 0.3) heroDissolve(worldCtx, drawX - cx, drawY - cy, player.face, hs / 0.3);
-      deathRing(worldCtx, drawX - cx, drawY - cy - HH / 2, hs);
-    }
-    if (player.dead <= 0 && player.swing > 0)
-      meleeArc(worldCtx, drawX - cx, drawY - cy, player.face, player.swingDown, player.swingPow === 2, 1 - player.swing / C.swing);
-    if (player.dead <= 0 && player.charging) chargeArc(worldCtx, drawX - cx, drawY - cy, player.face, player.chargeK);
+    heroX = drawX; heroY = drawY;
+    if (!(L.frame && L.frame())) paintHero(worldCtx, drawX - cx, drawY - cy, now, false);   /* a framed fight paints him itself, over the boss (heroFront) */
     if (J && J.drawParts) { worldCtx.save(); worldCtx.translate(-cx, -cy); J.drawParts(worldCtx, dtf || 0.016); worldCtx.restore(); }
     if (L.over) L.over(worldCtx, cx, cy);
     if (api.foreground) api.foreground(worldCtx, cx, cy, L, now, area);
@@ -1198,6 +1210,10 @@
       var lhudCtx = createPixiCtx(viewLayer);
       L.hud(lhudCtx, cx, cy, now);
       lhudCtx.__flush();
+    }
+    if (L.unlit) {   /* over the light: what must read the same in every corner */
+      var over = acquirePlat(root, 'Container'); over.setFromMatrix(vm);
+      var overCtx = createPixiCtx(over); L.unlit(overCtx, cx, cy, now); overCtx.__flush();
     }
     if (api.hud) {
       hs = Math.max(1, Math.round(dpr)) * Math.max(1, Math.round(Math.min(w, h) / dpr / 540));
@@ -1234,6 +1250,7 @@
     area.x0 = Math.floor(-ox / view.scale) - 1; area.y0 = Math.floor(-oy / view.scale) - 1;
     area.x1 = Math.ceil((w - ox) / view.scale) + 1; area.y1 = Math.ceil((h - oy) / view.scale) + 1;
     cx = Math.round(prevCamX + (camera.x - prevCamX) * (reduced ? 1 : Math.min(1, accumulator / STEP))); cy = Math.round(prevCamY + (camera.y - prevCamY) * (reduced ? 1 : Math.min(1, accumulator / STEP)));
+    if (L.frame && !reduced && J && J.trauma > 0 && L.frame()) { var sh = J.offset(); if (sh) { cx -= Math.round(sh.x / 2); cy -= Math.round(sh.y / 2); } }   /* a framed room shakes by its camera, so everything in it moves as one */
     var drawX = reduced ? player.x : prevX + (player.x - prevX) * Math.min(1, accumulator / STEP);
     var drawY = reduced ? player.y : prevY + (player.y - prevY) * Math.min(1, accumulator / STEP);
     if (NEU.gfx && !replaying) drawPixi(dpr, w, h, now, dtf, ox, oy, cx, cy, drawX, drawY);
@@ -1790,6 +1807,8 @@
     },
     get levels() { return levels; }, _kinds: kinds,
     cam: function () { return { x: camera.x, y: camera.y }; },
+    /* the hero at the frame's own place, in world px: a framed fight calls it after its boss */
+    heroFront: function (c) { if (live && !replaying) paintHero(c, heroX, heroY, reduced ? 0 : performance.now(), true); },
     /* P2-8 photo look: hard-clamped to the level rect, draws one frozen frame */
     panCam: function (dx, dy, pad?) {   /* pad: world px the studio panel covers on the right */
       if (!current || !live) return false;

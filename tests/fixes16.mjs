@@ -516,6 +516,8 @@ console.log('\n9. weight  ← the whole reason it is synthesised');
   /* Exo Mechs samples (js/exo/audio.ts): only files the fight's sound code names. */
   const exoSrc = readSrc(path.join(ROOT, 'js/exo/audio.ts'), 'utf8');
   expected.push(...files.filter(f => f.startsWith('act4/exo/') && exoSrc.includes(f.slice(9))));
+  /* the Polterghast's own cues: exactly the ones js/polt/audio.ts asks for */
+  { const { CUES, cueFile } = await import('../js/polt/audio.ts'); expected.push(...CUES.map(c => 'act4/polt/' + cueFile(c))); }
   for (const f of files) ok('audio/: expected ' + f, expected.includes(f));
   ok('no audio file was added (' + files.length + ')', files.length === expected.length);
   const bytes = walk(dir).reduce((a, f) => a + srcStat(f).size, 0);

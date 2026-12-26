@@ -19,12 +19,14 @@ const PLANS: Plan[] = [
   [{ L: true, U: true, G: true }, 99, { L: true, U: true, G: true }], [{ R: true, U: true, G: true }, 99, { R: true, U: true, G: true }]
 ];
 
-export function makeBot(cel: any, skill: Skill, seed = 1) {
-  let plan: Plan = [{}, 1, {}], at = 0, wait = 0, cd = 0, fear = 0; const doom = { asked: 0, doomed: 0 };
+/** parts: a decision is spread over this many ticks (the live game: 4, so that no frame pays for all of it) */
+export function makeBot(cel: any, skill: Skill, seed = 1, parts = 1) {
+  let plan: Plan = [{}, 1, {}], at = 0, wait = 0, turn = 0, cd = 0, fear = 0; const doom = { asked: 0, doomed: 0 };
   let a = seed * 7919 + 13; const dice = (): number => { a = (a * 16807) % 2147483647; return a / 2147483647; };
   const blind = new Set<number>(), met = new Set<number>(), EVERY = skill === 'human' ? 7 : 4;
 
   function goal(s: Sim): { x: number; y: number; r: number } | null {
+    if (s.aim) return s.aim;
     let g: { x: number; y: number; r: number } | null = null, bd = 1e9;
     const at2 = (x: number, y: number, r: number, bias: number): void => { const d = Math.hypot(x - s.p.x, y - s.p.y) * bias; if (d < bd) { bd = d; g = { x, y, r }; } };
     for (const k of s.hooks) if (k.st === 'stuck' && k.left > 12) at2(k.x, k.y, 18, 0.5);
@@ -32,12 +34,14 @@ export function makeBot(cel: any, skill: Skill, seed = 1) {
     if (s.b.soft > 0 && s.b.alpha > 0.5) at2(s.b.x, s.b.y + (s.b.y < s.p.y ? 24 : 0), 22, s.b.open ? 0.4 : 1);
     return g;
   }
-  function think(s: Sim): Plan {
+  let best = plan, bs = 1e18, alive = false;
+  function think(s: Sim, part: number): Plan {
     const see = s.hz.filter((h) => { if (skill !== 'human') return true; if (!met.has(h.id)) { met.add(h.id); if (dice() < 0.1) blind.add(h.id); } return h.t >= 14 && !blind.has(h.id); });
     const run = see.map(cloneP), frames: PHz[][] = [], G = goal(s), snap = cel.snapshot();
     for (let i = 0; i < LOOK; i++) { for (const h of run) { if (!h.dead) stepP(h, s.p.x, s.p.y); } frames.push(run.filter((h) => !h.dead && !h.batted && h.t >= h.warn && h.t < h.warn + h.on).map(cloneP)); }
-    let best = plan, bs = 1e18, alive = false;
-    for (const pl of PLANS) {
+    if (!part) { best = plan; bs = 1e18; alive = false; }
+    for (let n = part; n < PLANS.length; n += parts) {
+      const pl = PLANS[n];
       if ((pl[0].X || pl[2].X) && cel.player.dashes < 1) continue;
       cel.restore(snap); let inv = s.p.inv, cost = pl[0].X ? 10 : pl[2].X ? 14 : 0, hit = -1, near = 1e9, was = cel.player.st;
       for (let i = 0; i < LOOK; i++) {
@@ -51,13 +55,15 @@ export function makeBot(cel: any, skill: Skill, seed = 1) {
       cost += G ? near : Math.abs(cel.player.x * 2 - R.cx) * 0.1; cost += dice() * (skill === 'human' ? 30 : 2);
       if (cost < bs) { bs = cost; best = pl; }
     }
-    cel.restore(snap); doom.asked++; if (!alive && s.p.inv <= 0) doom.doomed++; fear = alive ? 0 : 1;
+    cel.restore(snap); cel.done?.(); if (part < parts - 1) return plan;
+    doom.asked++; if (!alive && s.p.inv <= 0) doom.doomed++; fear = alive ? 0 : 1;
     return best;
   }
   /** call once a tick, before the kernel steps */
   function move(s: Sim): Move {
     if (skill === 'still') return { keys: {}, swing: false, down: false };
-    if (wait-- <= 0) { const n = think(s); if (n !== plan) { plan = n; at = 0; } wait = EVERY - 1; }
+    if (parts > 1) { const n = think(s, turn); turn = (turn + 1) % parts; if (!turn && n !== plan) { plan = n; at = 0; } }
+    else if (wait-- <= 0) { const n = think(s, 0); if (n !== plan) { plan = n; at = 0; } wait = EVERY - 1; }
     const k = at < plan[1] ? plan[0] : plan[2]; at++; if (at > 60) at = plan[1] < 60 && (plan[0].J || plan[0].X) ? 0 : at;
     let swing = false, down = false; if (cd > 0) cd--;
     const face = cel.player.facing, x = s.p.x, f = s.p.y + 10, box = reach(x, f, face, false), low = reach(x, f, face, true), G = goal(s);

@@ -699,7 +699,7 @@
     draw(nowMs);
   }
 
-  /* the one place a kill is recorded: the soul fight and the dungeon fight (dgn-polt.js) both end here, so
+  /* the one place a kill is recorded: the soul fight and the dungeon fight (js/polt/host.ts) both end here, so
      polt_dead and tv_restored keep a single author. Idempotent: every effect is a flag or a one-shot. */
   function finish() {
     dbgLog('polt.win', 'flags=polt_dead,tv_restored');

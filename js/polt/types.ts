@@ -31,7 +31,7 @@ export interface Boss {
 /** hold: at its ring in the wall. free: a script moves it. stuck: in the stone, one swing cuts it. cut: gone until he is back up */
 export interface Hook { i: number; hx: number; hy: number; x: number; y: number; st: 'hold' | 'free' | 'stuck' | 'cut'; t: number; left: number; }
 /** a ghost of him: no body, it only looks and lunges */
-export interface Ghost { x: number; y: number; a: number; alpha: number; real: boolean; }
+export interface Ghost { x: number; y: number; a: number; alpha: number; real: boolean; /** the axe met it */ popped?: boolean; }
 /** a column of air that throws the hero up and gives the dash back */
 export interface Draft { x: number; w: number; y0: number; y1: number; t: number; life: number; }
 

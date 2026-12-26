@@ -5,8 +5,9 @@ import { fight, ORDER } from './flow.ts';
 import { ATTACKS, byId } from './atk/index.ts';
 import { makeBot, reach } from './bot.ts';
 import { pushHero, roomTo } from './hero.ts';
+import { climbHost } from './climb.ts';
 import { R } from './types.ts';
-import { drawWorld, drawScreen, lamps, onEvent, release, type View } from './gfx/draw.ts';
+import { drawWorld, drawFront, drawScreen, lamps, onEvent, release, type View } from './gfx/draw.ts';
 
 const T = 16, NAMES = ['POLTERGHAST', 'NECROGHAST', 'NECROPLASM', 'NECROPLASM'];
 
@@ -14,8 +15,10 @@ export function mountPolt(NEU: any): void {
   if (!NEU.plat || !NEU.dungeon || !NEU.dungeon.chamber || NEU.dgnPolt) return;
   const P = NEU.plat, CH = NEU.dungeon.chamber, OX = CH.x * T, OY = CH.y * T;
   let s: Sim | null = null, kit: any = null, state: 'idle' | 'active' = 'idle', rem = false, cap0 = 6, spawn0: any = null, from = 0, exitIn = 0, exitTimer: any = 0, freeze = 0, seed = 0, bot: ReturnType<typeof makeBot> | null = null, auto = false, lastDir = 1;
-  /* the bot thinks in room px: a kernel whose origin is the room */
-  const cel = NEU.cel, lent: any = Object.create(null, { snapshot: { value: () => cel.snapshot() }, restore: { value: (o: any) => cel.restore(o) }, step: { value: (k: any) => cel.step(k) }, put: { value: (o: any) => cel.put(o) },
+  /* the bot thinks in room px, on a kernel whose origin is the room and which holds only what stands in it and in the shaft above */
+  const cel = NEU.cel, near = (e: any): boolean => { const x = e.box ? e.box.x : e.x, y = e.box ? e.box.y : e.y; return x > CH.x * 8 - 40 && x < (CH.x + CH.w) * 8 + 40 && y > CH.y * 8 - 300 && y < (CH.y + CH.h) * 8 + 40; };
+  const lent: any = Object.create(null, { snapshot: { value: () => { cel.ahead.begin(cel.ents.filter(near)); return cel.ahead.save(); } }, restore: { value: (o: any) => cel.ahead.restore(o) }, done: { value: () => cel.ahead.end() },
+    step: { value: (k: any) => cel.step(k) }, put: { value: (o: any) => cel.put(o) },
     player: { get: () => { const p = cel.player; return { x: p.x - CH.x * 8, y: p.y - CH.y * 8, st: p.st, dashes: p.dashes, facing: p.facing }; } } });
   const bar = { clock: 0, hudAt: 0, chip: 1, hitAt: -9 }, GZ = { x: 0, y: 0, r: 0, grazed: false };
 
@@ -27,7 +30,7 @@ export function mountPolt(NEU: any): void {
   function build(ph: number): void {
     const hp = NEU.boss?.hp ? NEU.boss.hp(TUNE.hp) : TUNE.hp;
     s = new Sim({ seed: seed || (Date.now() & 0xffff) + 1, hard: HARD[tier()] ?? 0.46, hp }); from = ph; freeze = 0; exitIn = 0;
-    s.spawn(fight(new Ctx(s), ph), 'flow'); bot = makeBot(lent, 'good', 1);
+    s.spawn(fight(new Ctx(s), ph), 'flow'); bot = makeBot(lent, 'good', 1, 4);
     if (kit) kit.hp = hero().hp;
   }
   /** the hero is past the threshold with the gate open: shut it, take the tier, wake him. Once */
@@ -50,7 +53,7 @@ export function mountPolt(NEU: any): void {
   /** a death: plat has put the hero back with full hearts. Medium and below keep the phase; above, he starts over */
   function retry(): void {
     if (state !== 'active' || !s || s.over) return;
-    const ph = tier() <= 2 ? Math.min(2, s.phase) : 0, L = P.level0(); build(ph); bars(true);
+    const st = s.stretch, ph = s.phase === 3 ? 3 : tier() <= 2 ? s.phase : 0, L = P.level0(); build(ph); s!.stretch = ph === 3 ? st : 0; bars(true);   /* the climb is never lost: he comes back to its last checkpoint */
     if (kit) { kit.maxHp = L.hp; kit.hp = hero().hp; }
   }
   /** leave it: shots, music, the delayed exit and the borrowed spawn and hearts all go back */
@@ -58,7 +61,7 @@ export function mountPolt(NEU: any): void {
     const L = P.level0(), h = hero();
     if (exitTimer) { clearTimeout(exitTimer); exitTimer = 0; }
     if (state === 'active') {
-      log('dgnPolt.close', ''); NEU.music?.bossPhase?.('polt', -1); bars(false);
+      log('dgnPolt.close', ''); NEU.music?.bossPhase?.('polt', -1); bars(false); if (s?.lock) P.setHold?.(false);   /* left in the middle of one of his scenes */
       if (L && L.id === 'dgn') { L.hp = cap0; L.spawn = spawn0 || L.spawn; delete L.kit; if (h && h.hp > L.hp) h.hp = L.hp; }
     }
     s = null; kit = null; state = 'idle'; exitIn = 0; release(NEU);
@@ -99,6 +102,7 @@ export function mountPolt(NEU: any): void {
       if (P.celOn()) { roomTo(cel, q, CH.x * 8, CH.y * 8); const l = q.lift; if (q.push.x || q.push.y) { h.vx += q.push.x; h.vy += q.push.y; } if (l) h.vy = -l; if (q.dash && h.dashes < 1) h.dashes = 1; q.lift = 0; q.dash = false; }
       if (kit) for (const z of q.hz) if (z.k === 'orb' && z.t >= z.warn && z.t < z.warn + z.on) { GZ.x = z.x + OX; GZ.y = z.y + OY; GZ.r = z.r; GZ.grazed = !!(z as any).grazed; kit.graze(GZ); (z as any).grazed = GZ.grazed; }
     }
+    climbHost(q, P.level0(), h, OX, OY, () => P.snap(), cel);
     if (P.setHold && P.holding() !== q.lock) P.setHold(q.lock);
     events(q);
     if (q.over && !exitIn && !exitTimer) won();
@@ -107,8 +111,8 @@ export function mountPolt(NEU: any): void {
   const local = (b: number[]): [number, number, number, number] => [b[0] - OX, b[1] - OY, b[2] - OX, b[3] - OY];
   /** the hero's swing, world px. He fell short of a real box before: reach() is the one the bots use too */
   function axe(h: any, down: boolean, charged: boolean): number { return s && !s.over ? s.axe(...local(reach(h.x, h.y, h.face, down, charged)), charged, down) : 0; }
-  /** kit spells and soul shots */
-  function targets(): any[] { const q = s; if (!q || q.over || q.b.soft <= 0 || q.b.alpha < 0.5) return []; return [{ x: q.b.x + OX, y: q.b.y + OY, w: 44, h: 64, r: 26, hp: q.b.hp, d: { hp: 1 }, boss: 1 }]; }
+  /** kit spells and soul shots. In the choir they find nobody: a homing shot would name the true one */
+  function targets(): any[] { const q = s; if (!q || q.over || q.b.soft <= 0 || q.b.alpha < 0.5 || q.ghosts.length) return []; return [{ x: q.b.x + OX, y: q.b.y + OY, w: 44, h: 64, r: 26, hp: q.b.hp, d: { hp: 1 }, boss: 1 }]; }
   function damage(_t: any, _n: number, kind: string): void { if (s && kind !== 'melee' && s.b.soft > 0) s.hurtBoss(TUNE.body); }
   /** the Bot tier plays for the hero until a real key is held */
   function assist(keys: any): any {
@@ -123,13 +127,14 @@ export function mountPolt(NEU: any): void {
     rematch: () => state === 'idle' && flagged('polt_dead') ? engage(true) : false,
     frame: () => state === 'active' && s ? { x: OX, y: OY + s.camY, w: R.w, h: 360 } : null,
     lastDir: () => lastDir, reset: () => build(0), seed: (n: number) => { seed = n > 1 ? n : 0; },
-    hudWorld: (c: any, cx: number, cy: number) => { if (s) drawWorld(c, cx, cy, view()); }, hudScreen: (c: any) => { if (s) drawScreen(c, view()); },
+    hudWorld: (c: any, cx: number, cy: number) => { if (s) drawWorld(c, cx, cy, view()); }, /* attacks, hero, effects, then the name card and the boss bar, all over the light */ hudFront: (c: any, cx: number, cy: number) => { if (s) { c.save(); c.translate(-cx, -cy); drawFront(c, view()); c.restore(); drawScreen(c, view()); } },
     lights: (list: number[]) => { if (s) lamps(list, view()); },
     /** test and capture hook: the real keyed entry (stand at the bone door, strike it, walk in) through the plat step */
     begin(ph = 0): boolean {
       if (state === 'active') abort(); if (!P.running() || P.levelId() !== 'dgn') P.open('d10');
       const d = P.level0().entities.find((e: any) => e.t === 'bossdoor'), G = NEU.dungeon.gate; if (!d || !G) return false;
       const h = hero(); h.x = (d.x - 0.4) * T; h.y = (d.y + 1) * T; h.vx = h.vy = 0; P.snap();
+      for (let n = 0; n < 60 && G.state() !== 'closed' && G.state() !== 'open'; n++) P.step(1 / 60, {});   /* the panel may still be falling from the last time */
       if (G.state() === 'closed') P.step(1 / 60, { melee: true });
       for (let n = 0; state !== 'active' && n < 600; n++) P.step(1 / 60, G.state() === 'open' ? { right: true } : {});
       if (state === 'active' && ph) build(ph); return state === 'active';
@@ -142,7 +147,7 @@ export function mountPolt(NEU: any): void {
   if (NEU.boss?.dev) NEU.boss.dev.plat = {
     now: () => { const on = state === 'active' && !!s, h = on && hero(), L = on && P.level0(); return { on, attack: on && s!.cur ? s!.cur.id : '', phase: on ? s!.phase : 0, hp: on ? s!.b.hp : 0, max: on ? s!.b.max : 1, hearts: h ? h.hp : 0, maxHearts: L ? L.hp : 0 }; },
     force: (id: string) => NEU.dgnPolt.set(id), phases: ['first', 'flooded', 'red', 'the climb'],
-    phase: (i: number) => { if (i < 3) build(i); else { build(2); s!.b.hp = 1; } }, hp: (f: number) => { if (s) s.b.hp = Math.max(1, s.b.max * f); }, hearts: (n: number) => { hero().hp = n; if (kit) kit.hp = n; },
+    phase: (i: number) => build(Math.min(3, i)), hp: (f: number) => { if (s) s.b.hp = Math.max(1, s.b.max * f); }, hearts: (n: number) => { hero().hp = n; if (kit) kit.hp = n; },
     tables: ['boss.plat.attacks'], order: { 'phase 1': 'boss.plat.cycles.phase1', 'phase 2': 'boss.plat.cycles.phase2', 'phase 3': 'boss.plat.cycles.phase3' }, extra: { 'his health': 'boss.plat.hp', 'ticks he lies open': 'boss.plat.fall' }, stats: ['bossHp', 'hearts', 'iframes']
   };
 }

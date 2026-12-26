@@ -456,7 +456,7 @@
        the upper dungeon stays clean. reducedNow() freezes them like the
        flames; sheetDraw no-ops until the png lands. */
     var s = P.state, z = s && L.zoneAt ? L.zoneAt(s.x, s.y - 11) : null;
-    if (z && z.n >= 7 && !reducedNow() && NEU.sheetReady && NEU.sheetReady(NEU.sheets.fxGigSmoke)) {
+    if (z && z.n >= 7 && !(L.frame && L.frame()) && !reducedNow() && NEU.sheetReady && NEU.sheetReady(NEU.sheets.fxGigSmoke)) {
       var i2, px, py;
       for (i2 = 0; i2 < 3; i2++) {
         px = a.x0 + P.mod(P.hash(i2, 7, z.n) * (a.x1 - a.x0) + t * 0.006 * (i2 + 1), a.x1 - a.x0);
@@ -689,7 +689,7 @@
   /* ── HUD: the depth line top-left. Hearts, TP and the slots are the docked bar (tphud.js), one display each ─ */
   function hud(c, L, view, now, a) {
     var s = P.state, y = a.y0 + 12, z, depth;
-    if (!s) return;
+    if (!s || (L.frame && L.frame())) return;   /* a boss fight has its own bar up here */
     z = L.zoneAt(s.x, s.y - 11); depth = Math.round((s.y / T - 15) * 2);
     c.font = FONT; c.textBaseline = 'top'; c.textAlign = 'left';
     var label = L.id === 't0' ? 'training room' : depth > 0 ? depth + "' underground" : 'surface';
