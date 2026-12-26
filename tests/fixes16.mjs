@@ -508,8 +508,7 @@ console.log('\n9. weight  ← the whole reason it is synthesised');
     .flatMap(e => e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]);
   const files = walk(dir).map(f => path.relative(dir, f).replace(/\\/g, '/'));
   const expected = ['README.txt', 'totem.ogg', 'txtsans.wav', 'txtsans2.wav',
-                    'act4/fireblast-hit.ogg', 'act4/fireblast.ogg', 'act4/giga-hit.ogg',
-                    'act4/giga.ogg', 'act4/hellblast.ogg', 'act4/maelstrom.ogg',
+                    'act4/giga-hit.ogg',
                     /* Merchant redesign: spoken count-in 3/2/1/GO plus the chuckle (WO-B) */
                     'act4/merchant/chuckle.ogg', 'act4/merchant/go.ogg', 'act4/merchant/one.ogg',
                     'act4/merchant/three.ogg', 'act4/merchant/two.ogg'];
@@ -518,6 +517,8 @@ console.log('\n9. weight  ← the whole reason it is synthesised');
   expected.push(...files.filter(f => f.startsWith('act4/exo/') && exoSrc.includes(f.slice(9))));
   /* the Polterghast's own cues: exactly the ones js/polt/audio.ts asks for */
   { const { CUES, cueFile } = await import('../js/polt/audio.ts'); expected.push(...CUES.map(c => 'act4/polt/' + cueFile(c))); }
+  /* Supreme Calamitas: exactly the files js/scal/audio.ts names */
+  { const { FILES, BEAM_LOOP_FILE } = await import('../js/scal/audio.ts'); expected.push(...new Set([...Object.values(FILES).flat(), BEAM_LOOP_FILE].map(f => 'act4/scal/' + f))); }
   for (const f of files) ok('audio/: expected ' + f, expected.includes(f));
   ok('no audio file was added (' + files.length + ')', files.length === expected.length);
   const bytes = walk(dir).reduce((a, f) => a + srcStat(f).size, 0);

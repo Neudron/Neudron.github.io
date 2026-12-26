@@ -70,7 +70,7 @@
 
   /* ── state ─────────────────────────────────────────────────────── */
   var AX = 0, AY = 0, AW = 640, AH = 480;
-  var targetFn = null;
+  var targetFn = null, evFn = null;
   var plX = 0, plY = 0;
 
   var spawned = false;
@@ -128,6 +128,8 @@
       dashFired = false;
       dashElapsed = 0;
       dartCd = 0;
+    } else if (actName === 'dash') {
+      if (evFn) evFn('wormDash', head.x, head.y, 1);
     } else if (actName === 'coil') {
       var p = tgt();
       coilAng = Math.atan2(head.y - p.y, head.x - p.x);
@@ -408,93 +410,23 @@
       rectPixi(root, a3x, a3y, 5, '#4A2C50');
   }
 
-  function drawPixi(root, now) {
-    var gfx = NEU.gfx;
-    if (!gfx || !root || !spawned) return;
-    var pixi = gfx.pixi, i, b, key, frame, d, s, side, tdx, tdy, tl, tux, tuy, tpx, tpy, prog;
-    /* clip every worm child (trail, telegraph line to dashTo, darts) to the
-       fight arena rect; the mask itself is never added to the tree. */
-    if (pixi.Container && pixi.Graphics) {
-      var clip = new pixi.Container();
-      var mask = new pixi.Graphics();
-      mask.rect(AX, AY, AW, AH).fill(0xFFFFFF);
-      clip.mask = mask;
-      root.addChild(clip);
-      root = clip;
-    }
-
+  function drawPixi(sc, now) {
+    if (!sc || !sc.cast || !spawned) return;
     if (actName === 'telegraph' || actName === 'dash') {
-      var lg = new pixi.Graphics();
-      lg.moveTo(dashFrom.x, dashFrom.y).lineTo(dashTo.x, dashTo.y)
-        .stroke({ color: '#FF2222', alpha: 0.38, width: 2 });
-      root.addChild(lg);
+      var prog = actName === 'telegraph' ? clamp(1 - stepT / (SCRIPT[stepIdx].t || 1), 0, 1) : 0.5;
+      sc.marks.lane(dashFrom.x, dashFrom.y, dashTo.x, dashTo.y, 12, prog);
     }
-
-    for (i = beads.length - 1; i >= 0; i--) {
-      b = beads[i];
-      if (i === beads.length - 1) {
-        if (!spritePixi(root, 'sepulTail', b.x, b.y, 1, b.rot, 0, now))
-          rectPixi(root, b.x, b.y, 10, '#2A1830');
-        continue;
-      }
-      if (i % 4 === 3) {
-        key = 'sepulBodyAlt';
-        frame = 0;
-      } else {
-        key = (i % 2) ? 'sepulHeart' : 'sepulBody';
-        frame = (((now * 0.008) | 0) % 5 + 5) % 5;
-      }
-      if (!spritePixi(root, key, b.x, b.y, 1, b.rot, frame, now))
-        rectPixi(root, b.x, b.y, 12, '#3A2140');
-      if (i % 4 === 3) armsPixi(root, b, (i - 3) / 4, now);
-    }
-
-    if (actName === 'telegraph') {
-      var pg = new pixi.Graphics();
-      var hasPulse = false;
-      for (i = 0; i < beads.length; i++) {
-        b = beads[i];
-        var a = Math.sin(now * 0.006 - i * 0.45);
-        if (a <= 0) continue;
-        pg.circle(b.x, b.y, 16).stroke({ color: '#DA2A1C', width: 2, alpha: a });
-        hasPulse = true;
-      }
-      if (hasPulse) root.addChild(pg);
-
-      tdx = dashTo.x - dashFrom.x;
-      tdy = dashTo.y - dashFrom.y;
-      tl = Math.sqrt(tdx * tdx + tdy * tdy) || 1;
-      tux = tdx / tl; tuy = tdy / tl;
-      tpx = -tuy; tpy = tux;
-      prog = clamp(1 - stepT / (SCRIPT[stepIdx].t || 1), 0, 1);
-      var tg = new pixi.Graphics();
-      tg.alpha = 0.2 + 0.7 * prog;
-      for (s = 0, i = 0; s <= tl; s += SEG_SPACING * 4, i++) {
-        side = (i % 2 ? -1 : 1) * dartSide;
-        var tx = dashFrom.x + tux * s, ty = dashFrom.y + tuy * s;
-        tg.moveTo(tx, ty).lineTo(tx + tpx * 10 * side, ty + tpy * 10 * side)
-          .stroke({ color: '#000000', width: 4 });
-        tg.moveTo(tx, ty).lineTo(tx + tpx * 10 * side, ty + tpy * 10 * side)
-          .stroke({ color: '#FF6A50', width: 2 });
-      }
-      root.addChild(tg);
-    }
-
-    for (i = 0; i < darts.length; i++) {
-      d = darts[i];
-      if (gfx.brim && d.kind !== 'orb') { gfx.brim.dart(d.x, d.y, d.vx, d.vy, 0, ((now / 70) | 0) + i); continue; }
-      if (d.kind === 'orb') {
-        if (!spritePixi(root, 'sepulOrb', d.x, d.y, 1, 0,
-                        (((now * 0.008) | 0) % 5 + 5) % 5, now))
-          rectPixi(root, d.x, d.y, d.r, '#C2405F');
-      } else if (!spritePixi(root, 'dart', d.x, d.y, 0.5, Math.atan2(d.vy, d.vx), 0, now))
-        rectPixi(root, d.x, d.y, d.r, '#E4C46A');
-    }
-
-    if (gfx.brim) gfx.brim.light(head.x, AY + AH - 2, 90, 0.8 * clamp(1 - (AY + AH - head.y) / AH, 0, 1));
     var hrot = Math.atan2(head.vy, head.vx) + HALF_PI;
-    if (!spritePixi(root, 'sepulcher', head.x, head.y, 1, hrot, 0, now))
-      rectPixi(root, head.x, head.y, 14, '#3A2140');
+    sc.cast.worm(
+      { x: head.x, y: head.y, rot: hrot },
+      beads,
+      { wind: actName === 'telegraph' ? clamp(1 - stepT / (SCRIPT[stepIdx].t || 1), 0, 1) : 0, dash: actName === 'dash', age: now / 1000 }
+    );
+    for (var i = 0; i < darts.length; i++) {
+      var d = darts[i];
+      if (d.kind === 'orb') sc.shots.orb(d.x, d.y, d.r, 0.5);
+      else sc.shots.shot(d, i);
+    }
   }
 
   /* ── lifecycle ─────────────────────────────────────────────────── */
@@ -513,7 +445,7 @@
     orbCd = 0;
     enterStep(0);
     rebuildBeads();
-    spawned = true; dbgLog('worm spawn act=' + actName); dbgTrans('scal-worm');
+    spawned = true; if (evFn) evFn('wormSpawn', x, y, 1); dbgLog('worm spawn act=' + actName); dbgTrans('scal-worm');
   }
 
   function setArena(ax, ay, aw, ah) {
@@ -530,6 +462,7 @@
       opts = opts || {};
       setArena(opts.AX, opts.AY, opts.AW, opts.AH);
       targetFn = typeof opts.target === 'function' ? opts.target : null;
+      evFn = typeof opts.ev === 'function' ? opts.ev : null;
       plX = AX + AW / 2;
       plY = AY + AH / 2;
       spawned = false; dbgLog('worm init');

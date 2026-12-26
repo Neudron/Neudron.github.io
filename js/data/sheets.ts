@@ -130,9 +130,6 @@
     scalSoul:  { src: IMG + 'calamity/RedirectingDarkSoul.png',
                  from: 'Infernum RedirectingDarkSoul.cs:16',
                  w: 80,  h: 232,  frames: 4,  fw: 80,  fh: 58, fps: 12 },
-    scalBoom:  { src: IMG + 'calamity/SuicideBomberDemonExplosion.png',
-                 from: 'Infernum SuicideBomberDemonExplosion.cs:13',
-                 w: 54,  h: 448,  frames: 8,  fw: 54,  fh: 56, fps: 10 },
     scalRay:   { src: IMG + 'calamity/BrimstoneRayMid.png',
                  from: 'ExtraTextures/Lasers/BrimstoneRayMid.png',
                  w: 26,  h: 30,   frames: 1,  fw: 26,  fh: 30, fps: 0 },
@@ -182,18 +179,11 @@
                  from: 'Projectiles/Boss/SupremeCataclysmFist.cs',
                  w: 126, h: 224,  frames: 4,  fw: 126, fh: 56, fps: 16,
                  hitTerraria: { w: 126, h: 54 } },
-    cataclysmFistAlt: { src: IMG + 'calamity/SupremeCataclysmFistAlt.png',
-                 from: 'Projectiles/Boss/SupremeCataclysmFistAlt.png',
-                 w: 126, h: 224,  frames: 4,  fw: 126, fh: 56, fps: 16 },
     catastropheSlash:    { src: IMG + 'calamity/SupremeCatastropheSlash.png',
                  from: 'Projectiles/Boss/SupremeCatastropheSlash.cs',
                  w: 168, h: 240,  frames: 4,  fw: 168, fh: 60, fps: 16,
                  hitTerraria: { w: 100, h: 60 },
                  note: 'seen 2026-08-17: bar along the bottom, hooking up — the lower jaw' },
-    catastropheSlashAlt: { src: IMG + 'calamity/SupremeCatastropheSlashAlt.png',
-                 from: 'Projectiles/Boss/SupremeCatastropheSlashAlt.png',
-                 w: 192, h: 232,  frames: 4,  fw: 192, fh: 58, fps: 16,
-                 note: 'seen 2026-08-17: bar along the top, curving down — the upper jaw' },
 
     /* the spawn gate — the heart on the worm's body.
        NPCs/SupremeCalamitas/BrimstoneHeart.cs:22 — frameCount 6.
@@ -222,9 +212,6 @@
                  w: 12, h: 65, frames: 5, fw: 12, fh: 13, fps: 8 },
     /* the same orb art at the 0.8x the released orbs were drawn at, baked
        to an integer-scale sheet (SepulcherBodyEnergyBall at 18x19/frame). */
-    sepulOrb: { src: IMG + 'calamity/SepulcherOrb.png',
-                 from: 'NPCs/SupremeCalamitas/SepulcherBodyEnergyBall.cs',
-                 w: 18, h: 95, frames: 5, fw: 18, fh: 19, fps: 8 },
 
     /* the Sepulcher — the worm she hides behind.
        NPCs/SupremeCalamitas/SepulcherHead.cs:45-48 — NPC.damage = 0,

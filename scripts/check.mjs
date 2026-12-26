@@ -77,7 +77,7 @@ for (const { file, missing } of rels) {
   try { src = readSource(path.join(ROOT, file)); } // .ts → type-stripped JS
   catch (e) { errors.push(`${file}: ${e.message}`); continue; }
   checked++;
-  try { parseES2020(src, /^js\/(render|exo|polt)\//.test(file)); }
+  try { parseES2020(src, /^js\/(render|exo|polt|scal)\//.test(file)); }
   catch (e) {
     /* "Redefinition of property": acorn's EC5 enforces 2009 strict dup-key
        rules that engines stopped enforcing (ES2015 Annex B; verified on

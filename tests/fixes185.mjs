@@ -93,22 +93,23 @@ function fresh(store) {
 }
 /* a recording 2d context: every stroke() and fillRect() with the width / colour in force */
 function rec(NEU, A) {
-  const gfx = NEU.gfx, proto = gfx.pixi.Graphics.prototype;
-  const rect = proto.rect, fill = proto.fill;
-  const fills = [];
-  proto.rect = function (x, y, w, h) {
-    (this.__rects ||= []).push({ x, y, w, h });
-    return rect.call(this, x, y, w, h);
+  const lanes = [], rays = [], bolts = [], cuts = [], pillars = [];
+  const sc = {
+    marks: {
+      lane(x0, y0, x1, y1, half, k, safe) { lanes.push({ x0, y0, x1, y1, half, k, safe }); },
+      ring() {}, rect() {}, fan() {}, curve() {}, scar() {}, seal() {}, eye() {}, bone() {}, ledge() {}, blue() {}
+    },
+    beams: {
+      ray(x0, y0, x1, y1, half, o) { rays.push({ x0, y0, x1, y1, half, o }); },
+      giant() {},
+      pillar(x, y0, y1, half, k, fade) { pillars.push({ x, y0, y1, half, k, fade }); },
+      bolt(segs, half, fade) { bolts.push({ segs, half, fade }); },
+      cut(x0, y0, x1, y1, half, k) { cuts.push({ x0, y0, x1, y1, half, k }); },
+      lava() {}, ceiling() {}, veil() {}
+    }
   };
-  proto.fill = function (style) {
-    for (const r of this.__rects || []) fills.push({ ...r, alpha: style?.alpha ?? 1 });
-    this.__rects = [];
-    return fill.call(this, style);
-  };
-  gfx._trace.draws.length = 0;
-  try { A.drawPixi(new gfx.pixi.Container()); }
-  finally { proto.rect = rect; proto.fill = fill; }
-  return { log: { fills, strokes: gfx._trace.draws.filter(d => d[0] === 'stroke').map(d => ({ w: d[1].width })) } };
+  A.drawPixi(sc);
+  return { lanes, rays, bolts, cuts, pillars };
 }
 
 console.log('\n2. the review upgrades, read off a recording context');
@@ -116,18 +117,18 @@ console.log('\n2. the review upgrades, read off a recording context');
   const NEU = fresh(), S = NEU.scal, A = NEU.scalAtk;
   const to = (name, L, frames) => { S.open(); S.simulate(3.0); S.force(name); A.setLevel(L); S.force(name); S.simulate(frames / 60); };
   let r;
-  /* EyeLockBeams: the lock line has the 14 px hurt band and a 3 px core */
+  /* EyeLockBeams: the lock line has half-width 7 matching laserHit (< 7) */
   to('EyeLockBeams', 2, 28); r = rec(NEU, A);
-  ok('eye lock: the hurt band is outlined (dark edge under 2 px) before the beam fires',
-     A.lasers().some(l => A.frame() < l.at) && r.log.strokes.some(s => s.w === 4) && r.log.strokes.some(s => s.w === 2));
-  /* CalamitousRend: 24 px band, a core of 3..6 px */
+  ok('eye lock: the hurt band is outlined (half === 7) before the beam fires',
+     A.lasers().some(l => A.frame() < l.at) && r.lanes.some(l => l.half === 7) && r.rays.length === 0);
+  /* CalamitousRend: half-width 12 matching hurtCheck (< 12) */
   to('CalamitousRend', 2, 16); r = rec(NEU, A);
-  ok('rend: telegraph outlines its hurt band (dark edge under 2 px)',
-     A.rend().some(x => x.phase === 'tele') && r.log.strokes.some(s => s.w === 4) && r.log.strokes.some(s => s.w === 2));
-  /* BrimstoneLightning: bolt telegraph lines are 3 px, not hairlines */
+  ok('rend: telegraph outlines its hurt band (half === 12)',
+     A.rend().some(x => x.phase === 'tele') && r.lanes.some(l => l.half === 12) && r.cuts.length === 0);
+  /* BrimstoneLightning: hurtCheck uses segDist < 7; assert telegraph matches half === 7 */
   to('BrimstoneLightning', 2, 20); r = rec(NEU, A);
-  ok('lightning: its telegraph rays are 2 px on a dark edge (' + A.bolts().length + ' bolts)',
-     A.bolts().some(b => A.frame() < b.at) && r.log.strokes.some(s => s.w === 2) && r.log.strokes.some(s => s.w === 4));
+  ok('lightning: its telegraph rays match hurt half-width 7 (' + A.bolts().length + ' bolts, got half=' + (r.lanes[0] ? r.lanes[0].half : 'none') + ')',
+     A.bolts().some(b => A.frame() < b.at) && r.lanes.some(l => l.half === 7) && r.bolts.length === 0);
   /* ConvergingSkulls: arm spokes and the first cyan gap at f 0 */
   to('ConvergingSkulls', 2, 3);
   let w = A.debug.warns;
@@ -151,10 +152,11 @@ console.log('\n2. the review upgrades, read off a recording context');
   /* SummonShadowDemon: the arrival ring */
   to('SummonShadowDemon', 1, 150); w = A.debug.warns;
   ok('shadow demon: the arrival ring is 96 px and filled', w.some(x => x.r === 96 && x.rFill));
-  /* FlamePillars: the strip fill is at least .22 alpha at its start */
+  /* FlamePillars: the strip telegraph uses b.w matching boneHit */
   to('FlamePillars', 4, 10); r = rec(NEU, A);
-  ok('pillars: the strip telegraph is outlined (dark edge under 2 px)',
-     A.bones().some(b => A.frame() < b.at) && r.log.strokes.some(s => s.w === 4) && r.log.strokes.some(s => s.w === 2));
+  const pendingBone = A.bones().find(b => A.frame() < b.at);
+  ok('pillars: the strip telegraph matches b.w before rising',
+     !!pendingBone && r.lanes.some(l => l.half === pendingBone.w) && r.pillars.length === 0);
 }
 
 console.log('\n3. her sheets start loading when the fight opens');
@@ -390,7 +392,8 @@ console.log('\n4h. original checklist: 360 lightning keeps a gap, the snake circ
   S.force('BrimstoneLightning'); A.setLevel(2); S.force('BrimstoneLightning');
   S.simulate(2 / 60);
   let g = gapOf(16);
-  ok('wave 1: the ring has an open gap of at least 1.5 slots (' + g.n + ' bolts, gap ' + g.gap.toFixed(2) + ' rad)', g.n >= 15 && g.gap >= 1.5 * g.slot);
+  /* 16 less the two of the gap; the fork on the soul is left out when the soul already stands in the gap */
+  ok('wave 1: the ring has an open gap of at least 1.5 slots (' + g.n + ' bolts, gap ' + g.gap.toFixed(2) + ' rad)', g.n >= 14 && g.gap >= 1.5 * g.slot);
   S.simulate(1.6);
   g = gapOf(22);
   ok('wave 2: still a gap (' + g.n + ' bolts, gap ' + g.gap.toFixed(2) + ' rad)', g.n >= 20 && g.gap >= 1.5 * g.slot);

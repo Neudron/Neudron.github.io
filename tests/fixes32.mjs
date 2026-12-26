@@ -248,17 +248,11 @@ console.log('\n5. Calamitas — each voice clip is played at a scattered pitch')
 try {
   const { NEU, rec } = boot({ fastClock: true });
   const voice = () => rec.plays.filter(p => /audio\/act4\//.test(p.src));
-  /* Each open() runs the intro, and the intro's end is the wall-start
-     voice clip (sfxPlay('maelstrom')). A fight that dies early is closed
-     and opened again, so this is ten sfxPlay calls, not one fight. */
-  for (let k = 0; k < 40 && voice().length < 10; k++) {
-    const n0 = voice().length;
-    NEU.scal.close();
-    NEU.scal.open();
-    await until(() => voice().length > n0, 3000);
-  }
+  /* The fight's own audio now runs through js/scal/audio.ts; NEU.scal.sfx
+     remains for js/core/menu.ts (giga-hit) with the same pitch scatter. */
+  for (let k = 0; k < 10; k++) NEU.scal.sfx('giga-hit');
   const plays = voice().slice(0, 10);
-  ok('the fight played her voice ten times (' + plays.length + ' seen)', plays.length === 10);
+  ok('NEU.scal.sfx played ten times (' + plays.length + ' seen)', plays.length === 10);
   const rates = plays.map(p => p.rate);
   ok('>>> every clip is played between 0.95x and 1.05x <<<',
      rates.length === 10 && rates.every(r => r >= 0.95 && r <= 1.05));

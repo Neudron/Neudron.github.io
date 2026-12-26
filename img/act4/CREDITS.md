@@ -74,6 +74,8 @@ claimed for any row below; none is APPROVED. See `plans/neu-v3/ASSET_MANIFEST.md
 | Terraria HD texture pack and wiki item icons | `img/act4/terraria/` | Re-Logic; HD texture pack by Andras Suller. Dungeon tile pack crops re-encoded from the HD texture pack with alpha restored. | none claimed |
 | Calamity Mod (Supreme Calamitas, Polterghast, projectiles, 5 dungeon NPCs) | `img/act4/calamity/` | Calamity Team / Azafure, LLC. Proprietary, all rights reserved. | none claimed |
 | Calamity Mod exo mechs (Ares, Thanatos, Artemis, Apollo, Draedon, their weapons and shots) | `img/act4/exo/`, sounds in `audio/act4/exo/` | Calamity Team / Azafure, LLC. Proprietary, all rights reserved. Repacked and re-encoded by `scripts/exo/atlas.mjs` and `scripts/exo/audio.mjs`; repainted at run time. Added 2026-12-24. OWNER-APPROVED FAN USE (owner decision, 2026-12-24), NOT CLEARED. | none claimed |
+| Supreme Calamitas fight, renderer sheets | `img/act4/scal/`, each file listed in `img/act4/scal/SOURCES.md` | Sepulcher sheets and `BrimstoneHellblast.png`: Calamity Team / Azafure, LLC. Proprietary, all rights reserved. `ShadowFlameBlast.png`, `LostSoulProj.png`, `fire-noise.png`, `beam-noise.png`: Infernum Mode, MIT. Added 2026-12-26. | none claimed / MIT |
+| Supreme Calamitas fight, sounds | `audio/act4/scal/` | Trimmed and levelled by `scripts/scal/audio.mjs`, which names the source of every file. Calamity Mod sounds: Calamity Team / Azafure, LLC. Proprietary, all rights reserved. Infernum Mode sounds: MIT. Added 2026-12-26. | none claimed / MIT |
 | Polterghast rig: body, claws, chain | `img/act4/polt/` | Cut, posed and shrunk from the Calamity Mod sprites above by `scripts/polt/rig.mjs`. Calamity Team / Azafure, LLC. Proprietary, all rights reserved. Added 2026-12-26. | none claimed |
 | Undertale sprites (Act I–III and props) | `img/act123/`, `img/act4/undertale/` | Toby Fox. | none claimed |
 | Deltarune atlases (TV Time, equipment icons, zone tiles) | `img/act4/deltarune/`, `img/act4/tiles/` | Toby Fox. | none claimed |
@@ -96,6 +98,11 @@ Attack ideas, timings and the act structure of `js/exo/` follow these mods. The 
 | Wrath of the Machines | Lucille Karma | order of the acts, combo attacks, Ares' arms, Thanatos' segments | MIT |
 | Luminance | Lucille Karma | shader techniques (bloom, trails, screen effects) | MIT |
 | Wrath of the Gods | Lucille Karma | mood and staging only, no code and no files | none: nothing copied |
+
+## Supreme Calamitas fight: look and sound
+
+`js/scal/` is our own code. Its look follows Supreme Calamitas of Infernum Mode (MIT, notice below): the black arena in a studded brimstone frame, the rivers of fire and
+runes outside it, dark flame pillars, plasma orbs, thin crossing warning lines. Wrath of the Gods has no licence: it gave ideas about staging only. No Calamity Mod code or shader is used.
 
 ## Polterghast fight: code and ideas
 

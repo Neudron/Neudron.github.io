@@ -319,7 +319,7 @@
     }
     var rr = hitR(b) + SOUL_R, gz = rr + GRAZE_R;
     var d2 = dx * dx + dy * dy;
-    if (d2 >= gz * gz) return 0;
+    if (!(d2 < gz * gz)) return 0;   /* also a bullet with no position */
     if (d2 < rr * rr) return 0;   /* inside the hitbox is a hit, not a graze */
     if (b.grazed) return 2;
     b.grazed = true;

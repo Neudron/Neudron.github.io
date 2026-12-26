@@ -6,32 +6,32 @@
     {
       "level": 0,
       "start": 0.9,
-      "shotCount": 502,
-      "sha256": "c1bcfbdfeecad46c1210ad429f3b36424422689831af4fce0a2570df40783eaf"
+      "shotCount": 137,
+      "sha256": "e4467bbfd97faa726fe49d52ca6030501385f6dcedabe7cd61b5b3b31fa17939"
     },
     {
       "level": 1,
       "start": 0.6,
-      "shotCount": 113,
-      "sha256": "5a027f2c7912976ef8394c685752ca11542431db9b5fa8d73c0afe3a3e1a1039"
+      "shotCount": 136,
+      "sha256": "0a111df426534940ae9495957983ec6d611db898cb51e4754c8982bf9a2f8d3b"
     },
     {
       "level": 2,
       "start": 0.35,
-      "shotCount": 247,
-      "sha256": "ffecd234f5784340fe4dccab70fabab5169bf9e7b6feaf90a383869b3679f37d"
+      "shotCount": 138,
+      "sha256": "86a01e93e83440281aaf19f500ab9af7c3db63a87b9d0eb3d550900c1fc753fb"
     },
     {
       "level": 3,
       "start": 0.2,
-      "shotCount": 247,
-      "sha256": "f16abf595b6d1b81df3f344961135f9951490a203708c4c85f27be7a89faa5fe"
+      "shotCount": 189,
+      "sha256": "d3286d4773339f717bf9417fab535b18799ca464ff7f61e5c5b3cb2352d84a78"
     },
     {
       "level": 4,
       "start": 0.02,
       "shotCount": 16,
-      "sha256": "5ed2c4cfc2d74e7f86a68717e2c91128c64b6b082501ae535dec91a731fa4fef"
+      "sha256": "21263a28e8e43e752c7113bbce35e6e5956ce206d88bfddfbdc985399c55e1b5"
     }
   ],
   "crossings": [
@@ -40,21 +40,21 @@
       "hitFrame": 300,
       "levelBefore": 0,
       "levelAfter": 1,
-      "sha256": "a5704fff3f55216e66a3c48f2f1c3030d9eb3ca0efad1b0554902a0db8d3881c"
+      "sha256": "649b616306284fe9022d5565b6fc8a083f2196eb549cf4d60efe87fd0ff9619f"
     },
     {
       "start": 0.48,
       "hitFrame": 300,
       "levelBefore": 1,
       "levelAfter": 2,
-      "sha256": "49078adbe64fa2c7c6c8df0487f4a215d79d7ad6b278f905ec224aa44d82b4f9"
+      "sha256": "1088f7340165a4d1436b54eed7021b42852a6cd21e342cbc9d9f694aa6916b38"
     },
     {
       "start": 0.28,
       "hitFrame": 300,
       "levelBefore": 2,
       "levelAfter": 3,
-      "sha256": "63dc6e03e010e6ca3bc99b1069e93eae74ec5e906d3e79bf8c54253fa2ff67e0"
+      "sha256": "e4eb9fb4005d6db8c72bdf9196441cbc8b415649375ec1ee45ce5f49c3842b37"
     }
   ]
 }

@@ -51,43 +51,32 @@ for (let i = 0; i < 60 * 60 && W.act() !== 'telegraph'; i++) W.tick(1 / 60);
 ok('worm reaches the telegraph act', W.act() === 'telegraph');
 for (let i = 0; i < 6; i++) W.tick(1 / 60);   // let planSweep set the crossing line
 
-strokes.length = 0;
-const root = new w.NEU.gfx.pixi.Container();
-W.drawPixi(root, 1000);
-const visit = node => {
-  if (node._ops) {
-    let pts = [];
-    for (const op of node._ops) {
-      if (op[0] === 'moveTo') pts = [[op[1], op[2]]];
-      if (op[0] === 'lineTo') pts.push([op[1], op[2]]);
-      if (op[0] === 'stroke') strokes.push({ pts: pts.slice(), style: op[1].color, alpha: node.alpha * (op[1].alpha ?? 1) });
-    }
-  }
-  for (const child of node.children || []) visit(child);
+/* Recording scal stub: captures marks.lane calls across the telegraph. */
+const lanes = [];
+const sc = {
+  marks: {
+    lane(x0, y0, x1, y1, half, k, safe) { lanes.push({ x0, y0, x1, y1, half, k, safe }); }
+  },
+  cast: { worm() {} },
+  shots: { orb() {}, shot() {} }
 };
-visit(root);
 
-/* The crossing line is the long stroke; its direction is the dash angle. */
-const line = strokes.find(s => s.pts.length === 2 && Math.hypot(
-  s.pts[1][0] - s.pts[0][0], s.pts[1][1] - s.pts[0][1]) > 40);
-ok('crossing line drawn', !!line);
-const dashAng = line ? Math.atan2(line.pts[1][1] - line.pts[0][1],
-                                  line.pts[1][0] - line.pts[0][0]) : 0;
+W.drawPixi(sc, 1000);
+const line = lanes.find(l => Math.hypot(l.x1 - l.x0, l.y1 - l.y0) > 40);
+ok('crossing line drawn through marks.lane', !!line);
+const k0 = line ? line.k : -1;
 
-/* Ticks: two-point strokes about 10px long, perpendicular to the dash. */
-const ticks = strokes.filter(s => {
-  if (s.pts.length !== 2 || s === line) return false;
-  const dx = s.pts[1][0] - s.pts[0][0], dy = s.pts[1][1] - s.pts[0][1];
-  const len = Math.hypot(dx, dy);
-  if (len < 8 || len > 12) return false;
-  let d = Math.abs(Math.atan2(dy, dx) - dashAng) % Math.PI;
-  d = Math.min(d, Math.PI - d);
-  return Math.abs(d - Math.PI / 2) < 0.05;
-});
-const hot = ticks.filter(s => s.style === '#FF6A50');
-ok('at least three perpendicular 10px #FF6A50 ticks on the dash path', hot.length >= 3);
-ok('ticks fade with telegraph progress', hot.length > 0 && hot.every(s =>
-  s.alpha > 0 && s.alpha <= 1));
+/* Advance through the telegraph act and verify progress rises from 0 to 1. */
+const ks = [];
+for (let i = 0; i < 60 * 10 && W.act() === 'telegraph'; i++) {
+  lanes.length = 0;
+  W.drawPixi(sc, 1000 + i * 16);
+  const l = lanes.find(x => Math.hypot(x.x1 - x.x0, x.y1 - x.y0) > 40);
+  if (l) ks.push(l.k);
+  W.tick(1 / 60);
+}
+ok('telegraph lane progress stays in [0, 1]', ks.length > 0 && ks.every(k => k >= 0 && k <= 1));
+ok('telegraph lane progress rises before the dash', ks.length >= 2 && k0 >= 0 && ks[ks.length - 1] > k0 && ks[ks.length - 1] > 0.8);
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 if (fail) process.exit(1);

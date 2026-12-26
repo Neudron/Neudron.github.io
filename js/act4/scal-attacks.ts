@@ -76,6 +76,7 @@
   /* n darts in a fan from her toward the soul, spread +-spread rad */
   function fan(n, spread, sp) {
     var base = aim();
+    ev('shoot', A.bx, A.by);
     for (var j = 0; j < n; j++) {
       var da = base + lerp(-spread, spread, n > 1 ? j / (n - 1) : 0.5);
       A.shot(A.bx, A.by, Math.cos(da) * sp, Math.sin(da) * sp, 0, { tag: 'brim', fuse: 6 });
@@ -104,7 +105,10 @@
     return { x0: s.x0 + dx * t0, y0: s.y0 + dy * t0, x1: s.x0 + dx * t1, y1: s.y0 + dy * t1 };
   }
   /* the soul state the Gravity section asks for; the soul module owns the physics */
-  function soulMode(m) { if (NEU.scalSoul && NEU.scalSoul.setMode) NEU.scalSoul.setMode(m); }
+  function soulMode(m) {
+    if (m === 'blue') ev('gravity', A.px, A.py);
+    if (NEU.scalSoul && NEU.scalSoul.setMode) NEU.scalSoul.setMode(m);
+  }
   /* ease her toward (x, y); k is the share of the gap closed this frame */
   function move(x, y, k) {
     A.setBoss(A.bx + (hx(x) - A.bx) * k, A.by + (hy(y) - A.by) * k);
@@ -115,6 +119,7 @@
   /* n darts on a full ring from (x, y) at sp arena px/s, first one at a0 */
   function ring(x, y, n, sp, a0, tag) {
     A.boom(x, y);                 /* every ring is a DemonicExplosion */
+    ev('shoot', x, y);
     for (var i = 0; i < n; i++) {
       var a = a0 + i * TAU / n;
       A.shot(x, y, Math.cos(a) * sp, Math.sin(a) * sp, 0, { tag: tag || 'burst' });
@@ -124,8 +129,9 @@
      fuses fuseF frames (DemonicBomb timeLeft), then bursts into n darts at
      sp (DemonicExplosion). */
   function bomb(x, y, vx, vy, fuseF, n, sp) {
+    ev('bombArm', x, y);
     return A.shot(x, y, vx, vy, 2, { fuse: fuseF / 60, acc: Math.pow(0.99, 60), tag: 'bomb',
-      onEnd: function (b) { ring(b.x, b.y, n, sp, 0, 'burst'); } });
+      onEnd: function (b) { ev('bombBurst', b.x, b.y); ring(b.x, b.y, n, sp, 0, 'burst'); } });
   }
 
   /* ── the WotG kit (summons, shadow demon, berserk, transition, the
@@ -187,6 +193,7 @@
   /* spin curls the arms (rad/s); petals shapes the speeds into a rose curve, never faster than sp */
   function ringRamp(x, y, n, sp, a0, gapAt?, gapN?, spin?, petals?) {
     A.boom(x, y);
+    ev('shoot', x, y);
     for (var i = 0; i < n; i++) {
       if (gapN && ((i - gapAt) % n + n) % n < gapN) continue;
       var v = petals ? sp * (0.7 + 0.3 * Math.abs(Math.cos(i * TAU / n * petals / 2))) : sp;
@@ -202,13 +209,21 @@
     A.shake(tier);
   }
   /* a sound with a 50 ms floor per name (TelegraphedScreenSlice MaxInstances=1) */
+  function ev(name, x?, y?, k?) {
+    if (A && A.ev) A.ev(name, x === undefined ? A.bx : x, y === undefined ? A.by : y, k === undefined ? 1 : k);
+  }
   function cue(name) {
     var F = fx(), now = Date.now();
     if (F.loud && name !== 'maelstrom') return;
     if (now - (F.cue[name] || 0) < 50) return;
     F.cue[name] = now;
-    if (name === 'chime') { if (NEU.sfx && NEU.sfx.tick) NEU.sfx.tick(); }
-    else A.sfx(name);
+    if (name === 'giga') ev('gigablast', A.bx, A.by);
+    else if (name === 'giga-hit') ev('gigaBurst', A.bx, A.by);
+    else if (name === 'fireblast') ev('fireblast', A.bx, A.by);
+    else if (name === 'fireblast-hit') ev('fireBurst', A.bx, A.by);
+    else if (name === 'hellblast') ev('hellblast', A.bx, A.by);
+    else if (name === 'maelstrom') ev('cast', A.bx, A.by);
+    else if (name === 'chime') ev('rayWarn', A.bx, A.by);
   }
   /* one flare, cached at first use: BRIM[5] core through BRIM[3] to nothing */
   /* one cached flare canvas per palette (p.fl); brim's stops are the old ones */
@@ -320,57 +335,34 @@
   }
   /* blood → ember → bone in the last fifth, so the moment reads */
   function teleCol(t) { return t > 0.8 ? '#FFF4E8' : t > 0.45 ? '#FF8050' : '#DA2A1C'; }
-  function drawFxPixi(root) {
-    var gfx = NEU.gfx, F = G.fx, i, w, t, fade, L = beamLen(), c, m, wk, wn;
-    if (!gfx || !root || !F) return;
-    var pixi = gfx.pixi;
+  function drawFxPixi(sc) {
+    var F = G.fx, i, w, t, L = beamLen(), m, wk, wn;
+    if (!sc || !sc.marks || !F) return;
     F.dark += (F.darkTo - F.dark) * 0.08;
-    if (F.dark > 0.01) {
-      root.addChild(new pixi.Graphics().rect(A.AX, A.AY, A.AW, A.AH).fill({ color: '#000000', alpha: Number(F.dark.toFixed(2)) }));
-    }
     for (wk = 0, wn = 0; wk < F.warn.length; wk++) if (G.fr - F.warn[wk].at < F.warn[wk].life) F.warn[wn++] = F.warn[wk];
     F.warn.length = wn;
-    var wg = new pixi.Graphics();
     for (i = 0, wn = indOn() ? F.warn.length : 0; i < wn; i++) {
       w = F.warn[i];
       t = clamp((G.fr - w.at) / Math.max(1, w.life), 0, 1);
-      fade = clamp((1 - t) / 0.22, 0, 1) * clamp(t / 0.14, 0, 1);
-      if (fade <= 0) continue;
-      c = w.safe ? '#B49AFF' : teleCol(t);
       if (w.kind === 'rect') {
-        if (w.safe) {
-          dashedRectPixi(wg, w.x, w.y, w.w, w.h, 8, 6);
-          wg.stroke({ color: c, width: 2, alpha: fade });
-        } else {
-          wg.rect(w.x, w.y, w.w, w.h).stroke({ color: c, width: 2, alpha: fade });
-        }
+        sc.marks.rect(w.x, w.y, w.w, w.h, t, !!w.safe);
       } else if (w.kind === 'fan') {
-        var x1 = w.x + Math.cos(w.a0) * w.r, y1 = w.y + Math.sin(w.a0) * w.r;
-        var x2 = w.x + Math.cos(w.a1) * w.r, y2 = w.y + Math.sin(w.a1) * w.r;
-        if (w.safe) {
-          dashedLinePixi(wg, w.x, w.y, x1, y1, 8, 6);
-          dashedLinePixi(wg, w.x, w.y, x2, y2, 8, 6);
-        } else {
-          wg.moveTo(x1, y1).lineTo(w.x, w.y).lineTo(x2, y2);
-        }
-        wg.stroke({ color: c, width: 2, alpha: fade });
+        sc.marks.fan(w.x, w.y, w.r, w.a0, w.a1, t, !!w.safe);
       } else if (w.kind === 'curve') {
-        /* the exact path a curling shot takes, dashed: same speed and spin, stepped */
-        var qx = w.x, qy = w.y, qa = w.a, ds = w.len / 24, q;
+        var qx = w.x, qy = w.y, qa = w.a, ds = w.len / 24, q, pts = [qx, qy];
         for (q = 0; q < 24; q++) {
-          var nx = qx + Math.cos(qa) * ds, ny = qy + Math.sin(qa) * ds;
-          if (q % 2 === 0) wg.moveTo(qx, qy).lineTo(nx, ny);
-          qx = nx; qy = ny; qa += w.spin * 0.9 / 24;
+          qx += Math.cos(qa) * ds; qy += Math.sin(qa) * ds;
+          pts.push(qx, qy);
+          qa += w.spin * 0.9 / 24;
         }
-        wg.stroke({ color: c, width: 2, alpha: fade });
+        sc.marks.curve(pts, t, !!w.safe);
       } else if (w.r !== undefined) {
-        teleRingPixi(wg, w.x, w.y, w.r, t, c, fade);
+        sc.marks.ring(w.x, w.y, w.r, t, !!w.safe);
       } else {
         var lenW = w.len || L, dy = w.vy ? w.vy * (G.fr - w.t0) : 0;
-        telePixi(wg, w.x, w.y + dy, w.x + Math.cos(w.a) * lenW, w.y + Math.sin(w.a) * lenW + dy, w.bw || 0, c, fade);
+        sc.marks.lane(w.x, w.y + dy, w.x + Math.cos(w.a) * lenW, w.y + Math.sin(w.a) * lenW + dy, w.bw || 2, t, !!w.safe);
       }
     }
-    root.addChild(wg);
     for (wk = 0, wn = 0; wk < F.mine.length; wk++) {
       m = F.mine[wk];
       if (m.fuse > 0 && m.x > A.AX - 40 && m.x < A.AX + A.AW + 40 && m.y > A.AY - 40 && m.y < A.AY + A.AH + 40) F.mine[wn++] = m;
@@ -379,7 +371,7 @@
     if (F.mine.length > 240) F.mine.splice(0, F.mine.length - 240);
     for (i = 0; i < F.mine.length; i++) {
       m = F.mine[i];
-      if (m.k === 5) root.addChild(new pixi.Graphics().circle(m.x, m.y, 14).stroke({ color: '#FF8050', width: 2 }));
+      if (m.k === 5) sc.marks.ring(m.x, m.y, 14, 0.5);
     }
   }
   function rm() { return !!(NEU.juice && NEU.juice.reduced); }
@@ -458,7 +450,11 @@
     for (var i = 0; i < m.length; i++) if (m[i].fuse > 1 / 3) m[i].fuse = 1 / 3;
   }
   /* a big beat: owns the screen (lesser cues and kicks go quiet), dims it */
-  function loud(on, dark?) { var F = fx(); F.loud = on; F.darkTo = on ? (dark || 0.5) : 0; }
+  function loud(on, dark?) {
+    var F = fx();
+    if (on && !F.loud) ev('darken', A.bx, A.by, dark || 0.5);
+    F.loud = on; F.darkTo = on ? (dark || 0.5) : 0;
+  }
 
   /* ── the attacks ──────────────────────────────────────────────────
      Each takes its state `st` (st.f is the frame into this attack, st.n a
@@ -478,13 +474,14 @@
   function pinTo(ws) { for (var i = 0; ws && i < ws.length; i++) { ws[i].x = A.bx; ws[i].y = A.by; } }
   /* a DemonicBomb whose burst ramps, throws embers and kicks */
   function bombR(x, y, vx, vy, fuseF, n, sp) {
+    ev('bombArm', x, y);
     return tracked(A.shot(x, y, vx, vy, 2, { fuse: fuseF / 60, acc: Math.pow(0.99, 60), tag: 'bomb',
-      onEnd: function (b) { ringRamp(b.x, b.y, n, sp, RNG() * TAU); sparks(b.x, b.y, 8, 0, TAU, 160); kick('small'); } }));
+      onEnd: function (b) { ev('bombBurst', b.x, b.y); ringRamp(b.x, b.y, n, sp, RNG() * TAU); sparks(b.x, b.y, 8, 0, TAU, 160); kick('small'); } }));
   }
   function tracked(b) { if (b) fx().mine.push(b); return b; }
   ATK.HorizontalDarkSoulRelease = function (st) {
     var f = st.f, k, T, a0, v2;
-    if (f === 0) { st.side = A.bx < A.px ? -1 : 1; st.ox = A.bx; st.oy = A.by; }
+    if (f === 0) { st.side = A.bx < A.px ? -1 : 1; st.ox = A.bx; st.oy = A.by; ev('soulsLoose', A.bx, A.by); }
     move(A.px + st.side * D(820), A.AY + A.AH * 0.2, 0.08);
     var on = (f >= 60 && f < 240) ? 60 : (f >= 300 && f < 480) ? 300 : -1;
     var rate = G.berserk ? 4 : (G.lvl >= 1 ? 5 : 7);
@@ -594,7 +591,7 @@
     if (f === 0) { st.side = A.bx < A.px ? -1 : 1; p.c = 0; p.t0 = delay; p.end = 1e9; }
     if (f >= p.end) return true;
     if (f < delay) {
-      A.anim('charge_telegraph'); A.willCharge(true);
+      A.anim('charge_telegraph'); A.willCharge(true); ev('dashWind', A.bx, A.by);
       move(A.px + st.side * D(500), A.py - D(270), 0.06);
     }
     if (p.c < n && f === p.t0 - Tw) {
@@ -607,7 +604,7 @@
     }
     if (p.w && f < p.t0) { p.w.x = A.bx; p.w.y = A.by; if (p.t0 - f > 6) p.w.a = aim(); }
     if (f === p.t0 && p.c < n) {
-      A.willCharge(false); A.anim('charging');
+      A.willCharge(false); A.anim('charging'); ev('dashGo', A.bx, A.by);
       var a = p.w ? p.w.a : aim(), c = p.c++;
       p.w = null;
       st.dx = Math.cos(a); st.dy = Math.sin(a);
@@ -638,7 +635,7 @@
      ceiling: the endOfAttackShootBlock (90 f) and its explosion are not drawn. */
   ATK.HellblastBarrage = function (st) {
     var f = st.f, L = G.lvl, B = G.berserk;
-    if (f === 0) { st.side = A.px < A.AX + A.AW / 2 ? 1 : -1; A.sfx('hellblast'); }
+    if (f === 0) { st.side = A.px < A.AX + A.AW / 2 ? 1 : -1; ev('hellblast', A.bx, A.by); }
     /* the stream's lane shows teleT(60) f before the first hellblast fires */
     if (f === 105 - teleT(60)) {
       /* the lane is locked at the warn frame: the stream fires that way even if the soul crosses */
@@ -743,7 +740,7 @@
       om = 0.024 * (L >= 3 ? 1.15 : 1);
       st.om = Math.min(om, st.om + om / 40);
       if (f > 245) st.ang += st.dir * st.om;
-      if (f === 245) { st.on = G.fr; kick('small'); cue('giga'); }
+      if (f === 245) { st.on = G.fr; ev('beamFire', A.bx, A.by); kick('small'); cue('giga'); }
       G.beam = { x: A.bx, y: A.by, a: st.ang, len: beamLen(), on: st.on, w: anyActive('combo') ? 0.6 : 1 };
       if (f % 3 === 0) { var tp = rayTip(A.bx, A.by, st.ang); sparks(tp.x, tp.y, 2, st.ang + Math.PI, 1.6, 160); }
     }
@@ -754,8 +751,9 @@
       warn({ x: A.bx, y: A.by, a: st.p.ga, life: tg, w: 3, len: 260 });
     }
     if (st.p.next && f === st.p.next && f < 565) {
-      shotRamp(A.bx, A.by, st.p.ga, V(L >= 3 ? 11.75 : 10.5), 2, { tag: 'gig', fuse: 2.4 });
-      cue('giga'); st.n++; st.p.next = f + gc;
+      /* a short warning (the hard levels) starts too late to aim the first one: it is not fired */
+      if (st.p.ga !== undefined) { shotRamp(A.bx, A.by, st.p.ga, V(L >= 3 ? 11.75 : 10.5), 2, { tag: 'gig', fuse: 2.4 }); cue('giga'); }
+      st.n++; st.p.next = f + gc;
     }
     if (f === 541) warn({ x: A.bx, y: A.by, r: 40, life: 24, w: 3 });
     if (f === 565) { G.beam = null; finale(14, V(7)); }
@@ -795,7 +793,7 @@
       return false;
     }
     var lf = f - 142;
-    if (lf === 0) { st.on = G.fr; A.sfx('giga'); kick('medium'); }
+    if (lf === 0) { st.on = G.fr; ev('gigablast', A.bx, A.by); kick('medium'); }
     A.anim('casting');
     om = spin / 330;
     st.om = Math.min(om, st.om + om / 60);
@@ -921,10 +919,10 @@
     if (f === 95) {
       G.berserk = true;
       A.setBoss(w.x, w.y);
+      ev('phase', w.x, w.y);
       A.anim('idle');
       ringRamp(A.bx, A.by, 12, V(10), 0);
       kick(rm() ? 'medium' : 'large', true);
-      A.sfx('maelstrom');
       later(14, function () { ringRamp(A.bx, A.by, 12, V(13), TAU / 24); });
       later(40, function () { loud(false); });
     }
@@ -946,8 +944,8 @@
     if (st.f === 0) { A.anim('idle'); loud(true, 0.55); }
     if (st.f === 140) { warn({ x: A.bx, y: A.by, r: 96, w: 4, rFill: true, life: 30 }); cue('chime'); }
     if (st.f === 170) {
+      ev('demonSpawn', A.bx, A.by);
       ringRamp(A.bx, A.by, 8, V(8), 0);
-      A.sfx('fireblast');
       kick('medium', true);
       later(20, function () { ringRamp(A.bx, A.by, 12, V(9), TAU / 24); });
       later(30, function () {
@@ -1008,14 +1006,14 @@
       if (!i) cue('chime');
       later(T, function () {
         shotRamp(x, y, a, sp, 2, { tag: 'gig', fuse: 1.6 });
-        A.sfx('giga'); kick('small');
+        ev('gigablast', x, y); kick('small');
       });
     })(i);
     if (f === 84) {
       var b = aim(); st.dx = Math.cos(b); st.dy = Math.sin(b);
       warn({ x: A.bx, y: A.by, a: b, w: 8, bw: 24, len: V(30) * 0.5 + 20, life: 30 });
     }
-    if (f === 114) { kick('medium'); A.sfx('fireblast'); }
+    if (f === 114) { ev('demonCharge', A.bx, A.by); kick('medium'); }
     if (f >= 114 && f < 144) {
       A.setBoss(hx(A.bx + st.dx * V(30) * TF), hy(A.by + st.dy * V(30) * TF));
       if (f % 4 === 0) G.after.push({ x: A.bx, y: A.by, at: G.fr });
@@ -1045,7 +1043,7 @@
       loud(true, 0.6);
       warn({ x: A.bx, y: A.by, r: 48, w: 3, life: 36 });
       kick('medium', true);
-      A.sfx('maelstrom');
+      ev('cast', A.bx, A.by);
     }
     if (st.f === 36) {
       ringRamp(A.bx, A.by, 16, V(12), 0, Math.round(aim() / (TAU / 16) - 1), 3);
@@ -1065,6 +1063,7 @@
   ATK.ArenaShrinkFlameWalls = function (st) {
     var f = st.f, D_ = 1500, s = Math.min(1, f / D_) * 0.15, i, e, t, gp, cad, x, y, vx, vy, b, n = 10, fs = 95;
     var wx = A.AW * s, wy = A.AH * s;
+    if (f === 0) { ev('boxClose', A.AX + A.AW / 2, A.AY + A.AH / 2); }
     G.box = { x: A.AX + wx, y: A.AY + wy, w: A.AW - 2 * wx, h: A.AH - 2 * wy };
     b = G.box;
     move(A.AX + A.AW / 2, A.AY + A.AH / 2, 0.04);
@@ -1081,6 +1080,7 @@
         A.shot(x, y, vx, vy, 0, { tag: 'brim', fuse: 7 });
       }
     }
+    if (f >= D_) ev('boxOpen', A.AX + A.AW / 2, A.AY + A.AH / 2);
     return f >= D_;
   };
 
@@ -1103,6 +1103,7 @@
   }
   ATK.DesperationPhase = function (st) {
     if (st.f === 0) {
+      ev('desperation', A.bx, A.by);
       A.invuln(true); G.sub = 0; G.desp = G.desp || { stage: '' }; G.desp.stage = DESP_STAGE[0];
       st.p.s = newSt();
       G.hist.push({ name: DESP[0], lvl: G.lvl, f: G.fr });
@@ -1200,13 +1201,14 @@
     if (f === 0) st.p.a0 = RNG() * TAU;
     if (f < nw * 90 && f % 90 === 0) {
       w = f / 90; n = 16 + 6 * w; g = Math.floor(w * n / 3) % n;
-      A.anim('casting'); A.sfx('hellblast');
+      A.anim('casting'); ev('hellblast', A.bx, A.by);
       for (i = 0; i < n; i++) {
         if ((i - g + n) % n < 2) continue;
         a = st.p.a0 + i * TAU / n + (w % 2 ? Math.PI / n : 0);
+        if (i === 0) ev('boltWarn', A.bx, A.by);
         G.bolts.push({ x: A.bx, y: A.by, a: a, end: G.fr + 51, at: G.fr + TIMING.BrimstoneLightning.tele,
                        segs: boltSegs(A.bx, A.by, a, Math.hypot(A.AW, A.AH) * 0.8) });
-        warn({ x: A.bx, y: A.by, a: a, len: beamLen(), w: 2, bw: 6, life: teleT(TIMING.BrimstoneLightning.tele) });
+        warn({ x: A.bx, y: A.by, a: a, len: beamLen(), w: 2, bw: 7, life: teleT(TIMING.BrimstoneLightning.tele) });
       }
       /* and one fork on the soul, unless it already stands in the gap */
       as = aim();
@@ -1233,6 +1235,7 @@
                     : { x: hx(A.AX + A.AW * (0.12 + 0.76 * RNG())), y: hy(A.AY + A.AH * (0.12 + 0.76 * RNG())) };
         h.at = G.fr; h.life = 150;
         G.hexes.push(h);
+        ev('hexSet', h.x, h.y);
         later(150, (function (c) {
           return function () {
             var a0 = RNG() * TAU;
@@ -1255,14 +1258,14 @@
     var f = st.f - (st.p.f0 || 0), k, dx, dy, L, s, pa, p, T = st.p.f0 ? 26 : 30;
     if (f === 0) { st.p.tl = { x: A.bx, y: A.by, a: 0, at: G.fr, life: T, bw: 24 }; G.tele.push(st.p.tl); }
     if (f < T) {
-      A.anim('charge_telegraph'); A.willCharge(true);
+      A.anim('charge_telegraph'); A.willCharge(true); ev('dashWind', A.bx, A.by);
       p = predict(A.bx, A.by, 900);
       st.p.tl.x = A.bx; st.p.tl.y = A.by; st.p.tl.a = Math.atan2(p.y - A.by, p.x - A.bx);
       st.p.tl.len = Math.hypot(p.x - A.bx, p.y - A.by) + 40;
       st.p.tx = p.x; st.p.ty = p.y;
       return false;
     }
-    if (f === T) { A.willCharge(false); A.anim('charging'); }
+    if (f === T) { A.willCharge(false); A.anim('charging'); ev('dashGo', A.bx, A.by); }
     k = f - T;
     dx = st.p.tx - A.bx; dy = st.p.ty - A.by; L = Math.hypot(dx, dy); pa = Math.atan2(dy, dx);
     if (L <= 15 || k >= 60) {
@@ -1381,7 +1384,7 @@
         a = crossAng(f) + k * TAU / arms;
         A.shot(A.bx, A.by, Math.cos(a) * 165, Math.sin(a) * 165, 2, { tag: 'gig', fuse: 2.5 });
       }
-      if (f % 48 === 0) A.sfx('giga');
+      if (f % 48 === 0) ev('gigablast', A.bx, A.by);
     }
     if (!G.thin && f % 48 === 20 && f < 400) {
       var ga = aim(), x = A.bx, y = A.by;
@@ -1411,9 +1414,11 @@
         e.lock = lk;
         e.l = { x: e.x, y: e.y, a: 0, len: beamLen(), at: G.fr + 50, end: G.fr + 90, tele: true };
         G.lasers.push(e.l);
+        ev('eyeOpen', e.x, e.y);
       }
       if (f >= lk && f < lk + 50) e.l.a = Math.atan2(A.py - e.y, A.px - e.x);
       if (f === lk + 50 && !G.thin) {
+        ev('eyeFire', e.x, e.y);
         var a = Math.atan2(A.py - e.y, A.px - e.x);
         for (var j = -1; j <= 1; j++) shotRamp(e.x, e.y, a + j * 0.22, 210, 0, { tag: 'brim', fuse: 4 });
         kick('small');
@@ -1444,7 +1449,7 @@
         for (i = 0; i < 4; i++) warn({ x: e.x, y: e.y, a: (i * 7 * tap / N) + (k - 1) * 0.9, life: teleT(T), w: 2, len: D(420) });
       }
       if (f === e.at) {
-        A.sfx('fireblast'); kick('small');
+        ev('fireblast', A.bx, A.by); kick('small');
         for (i = 0; i < N; i++) {
           (function (index, k0, ex, ey) {
             later(Math.round(index * T / N), function () {
@@ -1532,6 +1537,7 @@
       G.rend.push({ x1: cx - Math.cos(ang) * L, y1: cy - Math.sin(ang) * L,
                     x2: cx + Math.cos(ang) * L, y2: cy + Math.sin(ang) * L,
                     cx: cx, cy: cy, ang: ang, t: 0, phase: 'tele' });
+      ev('rendWarn', cx, cy);
     }
     return f >= (n - 1) * 72 + 84;
   };
@@ -1576,7 +1582,7 @@
   function jcHit() {
     if (G.fr - (G.jcHit || -99) < 20) return;
     G.jcHit = G.fr;
-    A.sfx('giga-hit'); A.shake('medium');
+    ev('gigaBurst', A.bx, A.by); A.shake('medium');
   }
 
   /* the cuts' clock, once per step: telegraph, then rift, then gone */
@@ -1590,7 +1596,8 @@
         if ((r.t === 16 || r.t === 24) && NEU.sfx && NEU.sfx.tick) NEU.sfx.tick();
         if (r.t >= 30) {
           r.phase = 'rift'; r.t = 0;
-          if (r.jc) jcHit(); else { A.sfx('giga-hit'); A.shake('medium'); }
+          ev('rendCut', r.cx, r.cy);
+          if (r.jc) jcHit(); else { A.shake('medium'); }
         }
         continue;
       }
@@ -1648,6 +1655,7 @@
     if (kind === 'high') { b.y0 = A.AY; b.y1 = bot - (H || 26); b.w = 7; }
     else b.y0 = bot - (H || 30);
     G.bones.push(b);
+    ev('boneWarn', b.x0, (b.y0 + b.y1) / 2);
     return b;
   }
   /* a fixed column of fire (a geyser at a landing spot, a pillar) */
@@ -1655,6 +1663,7 @@
     var b = { kind: kind || 'geyser', x0: x, x: x, vx: 0, at: at, end: at + life, w: half,
               y0: top, y1: A.AY + A.AH, side: 0 };
     G.bones.push(b);
+    ev('pillarWarn', b.x, b.y1);
     return b;
   }
   /* one wave from one side: items [kind, frames after the last]; returns
@@ -1691,7 +1700,7 @@
   }
   function blueOn() {
     soulMode('blue');
-    A.sfx('maelstrom'); kick('medium');
+    ev('cast', A.bx, A.by); kick('medium');
   }
   /* three ledges, 45 px up (two) and 90 px (one): only while the floor
      burns, never with bones about, so a jump under one never lands you
@@ -1710,6 +1719,7 @@
      then 70 f live. Ledges stand over it. */
   function lava(x0, x1, life) {
     G.lava.push({ x0: x0, x1: x1, at: G.fr + 40, end: G.fr + 40 + (life || 70), t0: G.fr });
+    ev('lavaWarn', (x0 + x1) / 2, A.AY + A.AH);
   }
 
   /* Gravity of Ruin (the blue section). The soul turns blue. 1: a bone
@@ -1852,7 +1862,7 @@
     var b = A.shot(A.bx, A.by, Math.cos(a) * 60, Math.sin(a) * 60, giga ? 2 : 1, { tag: giga ? 'gig' : 'flame', fuse: 3,
       onEnd: function (q) { ringRamp(q.x, q.y, giga ? 16 : 12, giga ? 150 : 170, RNG() * TAU); sparks(q.x, q.y, 10, 0, TAU, 160); kick('small'); } });
     if (b) { tracked(b); (st.p.home = st.p.home || []).push({ b: b, sp: sp, in: giga ? 40 : 30 }); }
-    A.sfx(giga ? 'giga' : 'fireblast'); A.anim(giga ? 'casting' : 'charging');
+    ev(giga ? 'gigablast' : 'fireblast', A.bx, A.by); A.anim(giga ? 'casting' : 'charging');
   }
   ATK.FireblastVolley = function (st) {
     var f = st.f, L = G.lvl, n = L >= 1 ? 4 : 3, g = L >= 2 ? 2 : 0, i;
@@ -1880,7 +1890,7 @@
      step is not enough. 320 f. */
   ATK.SideHellbarrage = function (st) {
     var f = st.f, L = G.lvl, iv = L >= 2 ? 16 : 20, sp = 220 + 25 * Math.min(L, 3);
-    if (f === 0) { st.side = A.px < A.AX + A.AW / 2 ? 1 : -1; A.sfx('hellblast'); st.n = 0; }
+    if (f === 0) { st.side = A.px < A.AX + A.AW / 2 ? 1 : -1; ev('hellblast', A.bx, A.by); st.n = 0; }
     move(st.side > 0 ? A.AX + 40 : A.AX + A.AW - 40, A.py, 0.08);
     A.anim('hellblast');
     if (f >= 20 && f < 320 && (f - 20) % iv === 0) {
@@ -1904,7 +1914,7 @@
      dash ends in a 10-ring with a two-dart gap toward the soul. */
   ATK.TwinCharge = function (st) {
     var f = st.f, p = st.p, n = G.lvl >= 2 ? 3 : 2;
-    if (f === 0) { p.c = 0; p.t = 30; p.w = warn({ x: A.bx, y: A.by, a: aim(), w: 6, bw: 24, len: 420 * 33 / 60 + 40, life: 30 }); A.willCharge(true); cue('chime'); }
+    if (f === 0) { p.c = 0; p.t = 30; p.w = warn({ x: A.bx, y: A.by, a: aim(), w: 6, bw: 24, len: 420 * 33 / 60 + 40, life: 30 }); A.willCharge(true); ev('dashWind', A.bx, A.by); cue('chime'); }
     if (p.c >= n) return f >= p.t;
     if (f < p.t) {
       A.anim('charge_telegraph');
@@ -1912,7 +1922,7 @@
       return false;
     }
     /* p.ang, not p.a: st.p.a / st.p.b are a combo's sub-states (combo(), drawEyes), and a number there crashed every drawn frame */
-    if (f === p.t) { p.ang = p.w ? p.w.a : aim(); A.willCharge(false); A.anim('charging'); kick('small'); A.sfx('fireblast'); }
+    if (f === p.t) { p.ang = p.w ? p.w.a : aim(); A.willCharge(false); A.anim('charging'); ev('dashGo', A.bx, A.by); kick('small'); }
     var k = f - p.t;
     if (k < 33) {
       A.setBoss(hx(A.bx + Math.cos(p.ang) * 7), hy(A.by + Math.sin(p.ang) * 7));
@@ -1974,7 +1984,7 @@
   ATK.BrimstoneWalls = function (st) {
     var f = st.f, v = WALL_BEATS[Math.min(G.lvl + 1, 4)], b, i;
     move(A.AX + A.AW / 2, A.AY + A.AH * 0.12, 0.05);
-    if (f === 0) { A.sfx('maelstrom'); kick('small'); }
+    if (f === 0) { ev('cast', A.bx, A.by); kick('small'); }
     for (b = 0; b < 3; b++) {
       if (f !== 20 + b * 81) continue;
       var dirs = v[b], hy0 = A.AY + 70 + RNG() * (A.AH - 140);
@@ -2001,7 +2011,7 @@
                  { tag: 'demon', fuse: 6 });
       if (b) { l.push({ b: b, ph: i * 0.6, t: 0 }); fx().mine.push(b); }
     }
-    A.sfx('hellblast');
+    ev('hellblast', A.bx, A.by);
   }
   function skulls(st) {
     var l = st.p.sk || [], i, m;
@@ -2101,7 +2111,7 @@
      forward and seven reverse, spread +-0.79 rad at 8.4. */
   ATK.BombBulletHell = function (st) {
     var s = st.f, p = st.p, len = 480;
-    if (s === 0) { A.boom(A.bx, A.by); A.setBoss(A.AX + A.AW / 2, A.AY + A.AH / 2); p.cd = 90; p.bc = 0; A.sfx('maelstrom'); }
+    if (s === 0) { A.boom(A.bx, A.by); ev('teleOut', A.bx, A.by); A.setBoss(A.AX + A.AW / 2, A.AY + A.AH / 2); ev('teleIn', A.bx, A.by); p.cd = 90; p.bc = 0; }
     p.cd--;
     if (p.cd === 24) warn({ x: A.bx, y: A.by, r: 36, w: 2, life: 24 });
     if (p.cd <= 0 && s < len - 60) {
@@ -2202,7 +2212,7 @@
     var f = st.f, L = G.lvl;
     move(A.AX + A.AW / 2, A.AY + A.AH * (f < 200 ? 0.4 : 0.1), 0.04);
     if (f === 165) A.anim('casting');
-    if (f === 209) { st.a1 = aim(); st.p.w = warn({ x: A.bx, y: A.by, a: st.a1, w: 6, life: 36 }); cue('chime'); }
+    if (f === 209) { st.a1 = aim(); st.p.w = warn({ x: A.bx, y: A.by, a: st.a1, w: 6, life: 36 }); ev('beamCharge', A.bx, A.by); cue('chime'); }
     if (st.p.w && f < 245) { st.p.w.x = A.bx; st.p.w.y = A.by; }
     if (f === 245) { st.on = G.fr; kick('small'); cue('giga'); }
     if (f >= 245 && f < 565) {
@@ -2215,7 +2225,7 @@
       warn({ x: A.bx, y: A.by, a: ga, w: 3, len: 260, life: 24 });
       later(24, function () { shotRamp(A.bx, A.by, ga, sp, 2, { tag: 'gig', fuse: 2.4 }); cue('giga'); });
     }
-    if (f === 565) { G.beam = null; finale(12, V(7)); }
+    if (f === 565) { G.beam = null; ev('beamEnd', A.bx, A.by); finale(12, V(7)); }
     return f >= 620;
   };
 
@@ -2302,7 +2312,7 @@
       cage(G.fr + TL, G.fr + open, 0); cue('chime');
     }
     move(c.x, c.y + c.up * (c.h + 74), 0.12);
-    if (f === TL) { kick('small'); A.sfx('giga'); }
+    if (f === TL) { kick('small'); ev('gigablast', A.bx, A.by); }
     k = (f - TL - 6) / 34;
     if (k >= 0 && k < n && k === (k | 0)) {         /* the aim line, 24 f before its fan */
       c.a = aim(); c.d = Math.max(90, Math.hypot(A.px - A.bx, A.py - A.by));
@@ -2552,6 +2562,17 @@
     var due = [], keep = [], i, fr = G.fr;
     for (i = 0; i < G.ev.length; i++) (G.ev[i].f <= fr ? due : keep).push(G.ev[i]);
     G.ev = keep;
+    for (i = 0; i < G.bolts.length; i++) if (G.bolts[i].at === fr) ev('boltStrike', G.bolts[i].x, G.bolts[i].y);
+    for (i = 0; i < G.lasers.length; i++) if (G.lasers[i].at === fr) ev('rayFire', G.lasers[i].x, G.lasers[i].y);
+    for (i = 0; i < G.bones.length; i++) {
+      if (G.bones[i].at === fr) {
+        var gb = G.bones[i];
+        if (gb.kind === 'geyser' || gb.kind === 'pillar') ev('pillarRise', gb.x, gb.y1);
+        else ev('boneGo', gb.x, (gb.y0 + gb.y1) / 2);
+      }
+    }
+    for (i = 0; i < G.lava.length; i++) if (G.lava[i].at === fr) ev('lavaRise', (G.lava[i].x0 + G.lava[i].x1) / 2, A.AY + A.AH);
+    for (i = 0; i < G.hexes.length; i++) if (fr - G.hexes[i].at === G.hexes[i].life - 1) ev('hexClose', G.hexes[i].x, G.hexes[i].y);
     keepLive(G.tele, fr);
     keepLive(G.hexes, fr);
     keepYoung(G.after, fr, 24);
@@ -2593,7 +2614,7 @@
     warn: function (o) { return G ? warn(o) : o; },
     /* the fight begins: the lead-in, which is the Sepulcher's 270 f delay */
     start: function () {
-      G = fresh(); acc = 0; K = A.AW / 2000;
+      G = fresh(); acc = 0; K = A.AW / 2000; SCARS.length = 0;
       var sm = /[?&]seed=(-?\d+)/.exec((typeof location !== 'undefined' && location.search) || '');
       RNG = NEU.rand.seeded(sm ? (+sm[1] >>> 0) : ((Math.random() * 4294967296) >>> 0));
       begin('SummonSepulcher'); dbgLog('attack machine start attack=SummonSepulcher'); dbgTrans('scal');
@@ -2737,31 +2758,32 @@
       loud: function (on, d) { if (G) loud(on, d); },
       settle: function () { if (G) settle(); }
     },
-    /* drawn over the field, under the bullets: the telegraphs, the
-       beams, the new hazards */
-    drawPixi: function (root) {
-      var gfx = NEU.gfx;
-      if (!gfx || !root || !G) return;
-      var pixi = gfx.pixi, i, t, L = beamLen();
-      var clip = new pixi.Container();
-      var mask = new pixi.Graphics().rect(A.AX, A.AY, A.AW, A.AH).fill(0xffffff);
-      clip.addChild(mask);
-      clip.mask = mask;
-      root.addChild(clip);
-      drawFxPixi(clip);
-      var br = gfx.brim, tg = new pixi.Graphics();
+    /* drawn through NEU.gfx.scal parts (marks & beams) */
+    dark: function () { return G && G.fx ? G.fx.dark : 0; },
+    drawPixi: function (sc) {
+      if (!sc || !sc.marks || !sc.beams || !G) return;
+      var i, t, L = beamLen();
+      drawFxPixi(sc);
       for (i = 0; i < (indOn() ? G.tele.length : 0); i++) {
         t = G.tele[i];
-        var u = (G.fr - t.at) / t.life, c = Math.cos(t.a), sn = Math.sin(t.a);
-        telePixi(tg, t.x - c * L, t.y - sn * L, t.x + c * L, t.y + sn * L, t.bw || 0, teleCol(u), Math.sin(Math.PI * clamp(u, 0.04, 0.96)));
+        var u = clamp((G.fr - t.at) / Math.max(1, t.life), 0, 1), c = Math.cos(t.a), sn = Math.sin(t.a);
+        sc.marks.lane(t.x - c * L, t.y - sn * L, t.x + c * L, t.y + sn * L, t.bw || 2, u);
       }
-      clip.addChild(tg);
-      if (br) br.begin(clip);
-      if (G.beam) beamPixi(clip, G.beam);
-      drawNewPixi(clip);
-      if (br) br.top(clip);
-      drawEyesPixi(clip);
-      drawSparksPixi(clip);
+      if (G.beam) {
+        var b = G.beam, half = (b.w || 1) * 6;
+        var grow = b.on === undefined ? 1 : clamp((G.fr - b.on) / 16, 0, 1);
+        if (half >= 14) {
+          sc.beams.giant(b.x, b.y, b.a, b.len, half, grow, 1);
+        } else {
+          /* it leaves an orb at the rim of her shield, not her body */
+          var tp = rayTip(b.x, b.y, b.a), reach = Math.min(b.len, Math.hypot(tp.x - b.x, tp.y - b.y)), from = Math.min(34, reach);
+          var bc = Math.cos(b.a), bs = Math.sin(b.a);
+          sc.beams.ray(b.x + bc * from, b.y + bs * from, b.x + bc * reach, b.y + bs * reach, half, { grow: grow, fade: 1, splash: true });
+          if (sc.shots) sc.shots.orb(b.x + bc * from, b.y + bs * from, 11, 0.05 + 0.2 * grow);
+        }
+      }
+      drawNewPixi(sc);
+      drawEyesPixi(sc);
     },
     /* what lives OUTSIDE the arena (the stage card, the ceiling's chevrons):
        boss-scal calls this after its vignette, which would paint over them */
@@ -2781,80 +2803,40 @@
      one, a white core, the Calamity way of faking bloom. Telegraphs stay
      plain red hairlines on purpose, so the dodge reads before the glow. */
   var SCARS = [];
-  function glowAtPixi(root, x, y, r, col, a) {
-    if (NEU.danmaku && NEU.danmaku.glowPixi) NEU.danmaku.glowPixi(root, x, y, r, col, a);
-  }
-  /* where a ray ends on the wall: a light under it and embers thrown back along it */
-  function impactPixi(x, y, ang, clk) {
-    var br = NEU.gfx.brim, i;
-    br.light(x, A.AY + A.AH - 2, 56, 0.6 * clamp(1 - (A.AY + A.AH - y) / A.AH, 0, 1));
-    for (i = 0; i < 10; i++) {
-      var u = (clk * 2.3 + i * 0.37) % 1, q = ang + Math.PI + (i * 0.618 % 1 - 0.5) * 2.2;
-      br.ember(x + Math.cos(q) * u * 30, y + Math.sin(q) * u * 30 + u * u * 8, i % 3 ? 2 : 4, u < 0.3 ? 2 : u < 0.6 ? 1 : 0, 1 - u);
-    }
-  }
-  function drawNewPixi(root) {
-    var gfx = NEU.gfx;
-    if (!gfx || !root) return;
-    var pixi = gfx.pixi, br = gfx.brim, clk = G.fr / 60, i, j, h, bo, l, r, u, sg, k, half, ca, sa;
-    var desp = !!G.desp;
+  function drawNewPixi(sc) {
+    if (!sc || !sc.marks || !sc.beams) return;
+    var i, j, h, bo, l, r, u, sg, k, half, ca, sa;
     if (G.box) {
-      var bb = G.box, bg = new pixi.Graphics();
-      bg.rect(A.AX, A.AY, A.AW, bb.y - A.AY)
-        .rect(A.AX, bb.y + bb.h, A.AW, A.AY + A.AH - bb.y - bb.h)
-        .rect(A.AX, bb.y, bb.x - A.AX, bb.h)
-        .rect(bb.x + bb.w, bb.y, A.AX + A.AW - bb.x - bb.w, bb.h)
-        .fill({ color: '#280006', alpha: 0.72 });
-      root.addChild(bg);
-      var wa = 0.3 + 0.1 * Math.sin(G.fr * 0.21);
-      if (br) {
-        br.ray(bb.x, bb.y, bb.x + bb.w, bb.y, 3, clk);
-        br.ray(bb.x + bb.w, bb.y, bb.x + bb.w, bb.y + bb.h, 3, clk);
-        br.ray(bb.x + bb.w, bb.y + bb.h, bb.x, bb.y + bb.h, 3, clk);
-        br.ray(bb.x, bb.y + bb.h, bb.x, bb.y, 3, clk);
-      }
-      root.addChild(new pixi.Graphics().rect(bb.x | 0, bb.y | 0, bb.w | 0, bb.h | 0)
-        .stroke({ color: '#FF8050', alpha: 0.5 + wa, width: 2 }));
+      var bb = G.box;
+      sc.beams.veil(bb);
+      sc.beams.ray(bb.x, bb.y, bb.x + bb.w, bb.y, 3, { wall: true });
+      sc.beams.ray(bb.x + bb.w, bb.y, bb.x + bb.w, bb.y + bb.h, 3, { wall: true });
+      sc.beams.ray(bb.x + bb.w, bb.y + bb.h, bb.x, bb.y + bb.h, 3, { wall: true });
+      sc.beams.ray(bb.x, bb.y + bb.h, bb.x, bb.y, 3, { wall: true });
     }
-    drawBluePixi(root);
+    drawBluePixi(sc);
     for (i = 0; i < G.hexes.length; i++) {
       h = G.hexes[i];
       u = Math.min(1, (G.fr - h.at) / h.life);
-      var hr = Math.max(2, 80 * (1 - u)), hg = new pixi.Graphics();
-      teleRingPixi(hg, h.x, h.y, hr, u, u > 0.8 ? '#FFF4E8' : '#B49AFF', 1);
-      root.addChild(hg);
-      for (j = 0; br && j < 6; j++) {
-        var hq = j * TAU / 6 + clk * 2.4;
-        br.ember(h.x + Math.cos(hq) * hr, h.y + Math.sin(hq) * hr, 4, j % 2 ? 1 : 2, 1);
-      }
-      if (u > 0.8) glowAtPixi(root, h.x, h.y, 28, '#DA2A1C', (u - 0.8) * 4);
+      var hr = Math.max(2, 80 * (1 - u));
+      sc.marks.seal(h.x, h.y, hr, u, 'hex');
     }
     if (G.lanes) {
-      var lw = A.AW / 10, ln = G.lanes, lng = new pixi.Graphics();
-      dashedRectPixi(lng, A.AX + ln.s * lw, A.AY + 2, lw * (ln.n || 2), A.AH - 4, 8, 6);
-      lng.stroke({ color: '#B49AFF', width: 2, alpha: G.fr - ln.at < 40 ? 1 : 0.5 });
-      root.addChild(lng);
+      var lw = A.AW / 10, ln = G.lanes;
+      sc.marks.rect(A.AX + ln.s * lw, A.AY + 2, lw * (ln.n || 2), A.AH - 4, G.fr - ln.at < 40 ? 0.8 : 0.4, true);
     }
     for (i = 0; i < G.bolts.length; i++) {
       bo = G.bolts[i];
       if (G.fr < bo.at) {
-        k = 1 - (bo.at - G.fr) / 36;
-        var btg = new pixi.Graphics();
+        k = clamp(1 - (bo.at - G.fr) / 36, 0, 1);
         for (j = 0; j < bo.segs.length; j++) {
           sg = bo.segs[j];
-          telePixi(btg, sg.x0, sg.y0, sg.x1, sg.y1, 0, teleCol(Math.min(k, 0.79)), 0.35 + 0.55 * k);
+          sc.marks.lane(sg.x0, sg.y0, sg.x1, sg.y1, 2, k);
         }
-        root.addChild(btg);
         continue;
       }
       k = Math.max(0.7, 1 - (G.fr - bo.at) / 15);
-      for (j = 0; br && j < bo.segs.length; j++) {
-        sg = bo.segs[j];
-        br.ray(sg.x0, sg.y0, sg.x1, sg.y1, 7, clk, k);
-      }
-      sg = bo.segs[bo.segs.length - 1];
-      if (br && sg) impactPixi(sg.x1, sg.y1, Math.atan2(sg.y1 - sg.y0, sg.x1 - sg.x0), clk);
-      if (i === 0) glowAtPixi(root, bo.x, bo.y, 64, desp ? '#FFFFFF' : '#DA2A1C', 0.6 * k);
+      sc.beams.bolt(bo.segs, 7, k);
     }
     for (i = 0; i < G.lasers.length; i++) {
       l = G.lasers[i];
@@ -2862,12 +2844,9 @@
       if (!sg) continue;
       if (G.fr < l.at) {
         k = clamp(1 - (l.at - G.fr) / 30, 0, 1);
-        var lwg = new pixi.Graphics();
-        telePixi(lwg, sg.x0, sg.y0, sg.x1, sg.y1, 7, teleCol(k), 0.5 + 0.5 * k);
-        root.addChild(lwg);
-      } else if (br) {
-        br.ray(sg.x0, sg.y0, sg.x1, sg.y1, 7, clk);
-        impactPixi(sg.x1, sg.y1, Math.atan2(sg.y1 - sg.y0, sg.x1 - sg.x0), clk + i);
+        sc.marks.lane(sg.x0, sg.y0, sg.x1, sg.y1, 7, k);
+      } else {
+        sc.beams.ray(sg.x0, sg.y0, sg.x1, sg.y1, 7, { mouth: true, splash: true });
       }
     }
     for (i = SCARS.length - 1; i >= 0; i--) {
@@ -2875,10 +2854,7 @@
       u = (G.fr - r.at) / 120;
       if (u >= 1 || G.fr < r.at - 40) { SCARS.splice(i, 1); continue; }
       if (u < 0) continue;
-      var scg = new pixi.Graphics();
-      scg.moveTo(r.x1, r.y1).lineTo(r.x2, r.y2).stroke({ color: '#5A0A10', alpha: 0.55 * (1 - u), width: 3, cap: 'round' });
-      scg.moveTo(r.x1, r.y1).lineTo(r.x2, r.y2).stroke({ color: '#FF783C', alpha: 0.25 * (1 - u), width: 1, cap: 'round' });
-      root.addChild(scg);
+      sc.marks.scar(r.x1, r.y1, r.x2, r.y2, u);
     }
     for (i = 0; i < G.rend.length; i++) {
       r = G.rend[i];
@@ -2886,131 +2862,42 @@
       if (r.phase === 'tele') {
         var g = Math.min(1, r.t / 54);
         half = Math.hypot(A.AW, A.AH) * g;
-        var rtg = new pixi.Graphics();
-        telePixi(rtg, r.cx - ca * half, r.cy - sa * half, r.cx + ca * half, r.cy + sa * half, 12, teleCol(g), 1);
-        root.addChild(rtg);
+        sc.marks.lane(r.cx - ca * half, r.cy - sa * half, r.cx + ca * half, r.cy + sa * half, 12, g);
         continue;
       }
       if (!r.scar) {
         r.scar = true;
         SCARS.push({ x1: r.x1, y1: r.y1, x2: r.x2, y2: r.y2, at: G.fr + 30 });
       }
-      k = Math.max(0.35, 1 - r.t / 30);
-      if (br) br.ray(r.x1, r.y1, r.x2, r.y2, 12, clk);
-      var rrg = new pixi.Graphics();
-      for (j = 0; j < 28; j++) {
-        var s = ((j * 0.618) % 1 - 0.5) * Math.hypot(A.AW, A.AH);
-        var d = (14 + r.t * (1.2 + (j % 5) * 0.5)) * (j % 2 ? 1 : -1);
-        rrg.rect((r.cx + ca * s - sa * d) | 0, (r.cy + sa * s + ca * d - r.t * 0.4) | 0, 2 + (j % 2) * 2, 2 + (j % 2) * 2);
-      }
-      rrg.fill({ color: '#FF8050', alpha: k });
-      root.addChild(rrg);
-    }
-    for (i = 0; i < G.after.length; i++) {
-      var af = G.after[i];
-      k = 1 - (G.fr - af.at) / 24;
-      if (k > 0) glowAtPixi(root, af.x, af.y, 30, '#FF3A2A', 0.45 * k);
+      k = clamp(r.t / 30, 0, 1);
+      sc.beams.cut(r.x1, r.y1, r.x2, r.y2, 12, k);
     }
   }
-  /* The blue section and the fire columns. Ledges: a dark slab with a
-     pale-blue top edge. Lava: the floor glows and blinks through its 40 f
-     warning, then burns (a hot band, a white crust line, bubbles). The
-     ceiling: a dim band whose edge firms up, then a brimstone slab with a
-     white-hot underside. Bones: Undertale's, in her palette — brimstone
-     for the ones you jump, pale blue for the ones you stay under. Each one
-     waits on its edge for 24 f with chevrons pointing in, then crosses.
-     Columns (geysers, pillars) rise as a glowing shaft. */
-  var ICE = [[40, 70, 120], [90, 160, 230], [143, 216, 255], [235, 248, 255]];
-  function iceRGB(t) {
-    var u = 3 * clamp(t, 0, 1), i = Math.min(2, u | 0), k = u - i, a = ICE[i], b = ICE[i + 1];
-    return ((a[0] + (b[0] - a[0]) * k) | 0) + ',' + ((a[1] + (b[1] - a[1]) * k) | 0) + ',' + ((a[2] + (b[2] - a[2]) * k) | 0);
-  }
-  function boneRectPixi(root, x, y0, y1, w, rgb, a, knobs) {
-    var pixi = NEU.gfx.pixi, h = Math.max(1, y1 - y0) | 0, xi = Math.round(x), col = 'rgb(' + rgb + ')';
-    var g = new pixi.Graphics();
-    g.rect(xi - w - 2, (y0 | 0) - 2, 2 * w + 4, h + 4).fill({ color: '#12020A', alpha: Number(a.toFixed(2)) });
-    g.rect(xi - w, y0 | 0, 2 * w, h).fill({ color: col, alpha: Number(a.toFixed(2)) });
-    g.rect(xi - 1, y0 | 0, 2, h).fill({ color: '#FFFAF0', alpha: Number((0.9 * a).toFixed(2)) });
-    if (knobs & 1) {
-      g.rect(xi - w - 3, y0 | 0, 2 * w + 6, 5).fill({ color: col, alpha: Number(a.toFixed(2)) });
-      g.rect(xi - w - 1, (y0 | 0) + 1, 2 * w + 2, 2).fill({ color: '#FFFAF0', alpha: Number((0.8 * a).toFixed(2)) });
-    }
-    if (knobs & 2) {
-      g.rect(xi - w - 3, (y1 | 0) - 5, 2 * w + 6, 5).fill({ color: col, alpha: Number(a.toFixed(2)) });
-      g.rect(xi - w - 1, (y1 | 0) - 4, 2 * w + 2, 2).fill({ color: '#FFFAF0', alpha: Number((0.8 * a).toFixed(2)) });
-    }
-    root.addChild(g);
-  }
-  function drawBluePixi(root) {
-    var gfx = NEU.gfx;
-    if (!gfx || !root) return;
-    var pixi = gfx.pixi, i, b, t, rgb, u, bot = A.AY + A.AH, pl = NEU.scalSoul && NEU.scalSoul.platforms;
-    var br = gfx.brim, clk = G.fr / 60;
-    var blue = NEU.scalSoul && NEU.scalSoul.mode && NEU.scalSoul.mode() === 'blue';
-    if (blue) {
-      var flg = new pixi.Graphics();
-      flg.rect(A.AX, bot - 24, A.AW, 24).fill({ color: '#3C6BFF', alpha: 0.10 });
-      flg.rect(A.AX, bot - 48, A.AW, 24).fill({ color: '#3C6BFF', alpha: 0.06 });
-      flg.rect(A.AX, bot - 2, A.AW, 2).fill({ color: '#8FD8FF', alpha: 0.55 });
-      root.addChild(flg);
-    }
+  function drawBluePixi(sc) {
+    if (!sc || !sc.marks || !sc.beams) return;
+    var i, b, t, u, bot = A.AY + A.AH, pl = NEU.scalSoul && NEU.scalSoul.platforms;
+    var blue = !!(NEU.scalSoul && NEU.scalSoul.mode && NEU.scalSoul.mode() === 'blue');
+    sc.marks.blue(blue);
     for (i = 0; pl && i < pl.length; i++) {
       b = pl[i];
-      var pg = new pixi.Graphics();
-      pg.rect(b.x | 0, b.y | 0, b.w | 0, 8).fill({ color: '#0A0E1E', alpha: 0.92 });
-      pg.rect(b.x | 0, b.y | 0, b.w | 0, 2).fill('#8FD8FF');
-      pg.rect(b.x | 0, (b.y | 0) + 8, 2, 6).rect((b.x + b.w - 2) | 0, (b.y | 0) + 8, 2, 6).fill({ color: '#8FD8FF', alpha: 0.35 });
-      root.addChild(pg);
-      var pgg = new pixi.Graphics().rect((b.x | 0) - 2, (b.y | 0) - 4, (b.w | 0) + 4, 4).fill({ color: '#5AA0E6', alpha: 0.18 });
-      pgg.blendMode = 'add';
-      root.addChild(pgg);
+      sc.marks.ledge(b.x, b.y, b.w);
     }
     for (i = 0; i < G.lava.length; i++) {
       b = G.lava[i];
       if (G.fr < b.at) {
-        t = 1 - (b.at - G.fr) / 40;
-        u = (G.fr >> 3) % 2 ? 1 : 0.6;
-        root.addChild(new pixi.Graphics().rect(b.x0 | 0, bot - 6, (b.x1 - b.x0) | 0, 6)
-          .fill({ color: 'rgb(' + rampRGB(t * 0.7) + ')', alpha: Number(((0.25 + 0.5 * t) * u).toFixed(2)) }));
-        if (G.fr % 4 === 0) sparks(b.x0 + Math.random() * (b.x1 - b.x0), bot - 4, 1, -Math.PI / 2, 0.6, 90);
-        continue;
+        t = clamp(1 - (b.at - G.fr) / 40, 0, 1);
+        sc.beams.lava(b.x0, b.x1, bot - 12, bot, t, false);
+      } else {
+        sc.beams.lava(b.x0, b.x1, bot - 12, bot, 1, true);
       }
-      if (br) {
-        br.jet(b.x0, bot - 8, b.x1 + 16, bot - 8, 9, clk);
-        br.light((b.x0 + b.x1) / 2, bot - 8, b.x1 - b.x0, 0.8);
-      }
-      var lvb = new pixi.Graphics();
-      lvb.rect(b.x0 | 0, bot - 12, (b.x1 - b.x0) | 0, 12).fill('#5A0000');
-      lvb.rect(b.x0 | 0, bot - 12, (b.x1 - b.x0) | 0, 7).fill('#C0140A');
-      lvb.rect(b.x0 | 0, bot - 12, (b.x1 - b.x0) | 0, 2).fill('#FF9A4A');
-      for (var q = b.x0 + ((G.fr * 3) % 24); q < b.x1; q += 24) {
-        lvb.rect(q | 0, bot - 11 - ((Math.sin(q * 0.3 + G.fr * 0.2) * 2) | 0), 2, 2);
-      }
-      lvb.fill('#FFF0D0');
-      root.addChild(lvb);
     }
     if (G.ceil) {
       var c = G.ceil, y = bot - c.C;
       if (G.fr < c.at) {
-        t = 1 - (c.at - G.fr) / 36;
-        var cg = new pixi.Graphics();
-        cg.rect(A.AX, A.AY, A.AW, y - A.AY).fill({ color: '#5A0000', alpha: Number((0.25 * t).toFixed(2)) });
-        var cc = 'rgb(' + rampRGB(t) + ')', ca = Number((0.4 + 0.6 * t).toFixed(2));
-        for (var dx = A.AX; dx < A.AX + A.AW; dx += 16) cg.rect(dx | 0, (y - 2) | 0, 10, 2);
-        cg.fill({ color: cc, alpha: ca });
-        root.addChild(cg);
+        t = clamp(1 - (c.at - G.fr) / 36, 0, 1);
+        sc.beams.ceiling(y, t, false);
       } else {
-        root.addChild(new pixi.Graphics().rect(A.AX, A.AY, A.AW, y - A.AY).fill({ color: '#280006', alpha: tune().ceilVeil }));
-        var cag = new pixi.Graphics();
-        cag.rect(A.AX, (y - 10) | 0, A.AW, 10).fill({ color: '#FF3A1A', alpha: 0.30 });
-        cag.rect(A.AX, (y - 4) | 0, A.AW, 4).fill({ color: '#FF9A4A', alpha: 0.35 });
-        cag.blendMode = 'add';
-        root.addChild(cag);
-        var cb = new pixi.Graphics();
-        cb.rect(A.AX, (y - 2) | 0, A.AW, 2).fill('#4A7BFF');
-        for (var dq = A.AX + ((G.fr * 2) % 40); dq < A.AX + A.AW; dq += 40) cb.rect(dq | 0, (y + (G.fr + dq) % 12) | 0, 2, 3);
-        cb.fill('#FF9A4A');
-        root.addChild(cb);
+        sc.beams.ceiling(y, 1, true);
       }
     }
     for (i = 0; i < G.bones.length; i++) {
@@ -3018,70 +2905,45 @@
       var hi = b.kind === 'high', col = b.kind === 'geyser' || b.kind === 'pillar';
       if (G.fr < b.at) {
         if (b.at - G.fr > (col ? 60 : 24)) continue;
-        t = 1 - (b.at - G.fr) / (col ? 60 : 24);
+        t = clamp(1 - (b.at - G.fr) / (col ? 60 : 24), 0, 1);
         if (col) {
-          var bg2 = new pixi.Graphics();
-          telePixi(bg2, b.x, b.y1, b.x, b.y0, b.w, teleCol(t), 0.4 + 0.6 * t);
-          root.addChild(bg2);
-          for (var em = 0; br && em < 5; em++) {
-            var eu = (clk * 1.6 + em * 0.23) % 1;
-            br.ember(b.x + (em * 0.618 % 1 - 0.5) * b.w * 1.6, b.y1 - 4 - eu * 46 * t, 2 + (em % 2) * 2, eu < 0.3 ? 2 : 1, (1 - eu) * t);
-          }
+          sc.marks.lane(b.x, b.y1, b.x, b.y0, b.w, t);
           continue;
         }
-        rgb = hi ? iceRGB(t) : rampRGB(t);
-        var ex = b.side > 0 ? A.AX + 8 : A.AX + A.AW - 8, cy = hi ? b.y1 + 12 : b.y0 - 14, k;
-        boneRectPixi(root, ex, b.y0, b.y1, b.w, rgb, 0.25 + 0.35 * t, hi ? 2 : 1);
-        var chg = new pixi.Graphics();
-        for (k = 0; k < 3; k++) {
-          var cx = ex + b.side * (18 + k * 12);
-          for (var cj = -2; cj <= 2; cj++) chg.rect((cx - b.side * 3 * Math.abs(cj)) | 0, (cy + cj * 3) | 0, 3, 3);
-        }
-        chg.fill({ color: 'rgb(' + rgb + ')', alpha: Number((((G.fr >> 2) % 2 ? 1 : 0.5) * (0.4 + 0.6 * t)).toFixed(2)) });
-        root.addChild(chg);
+        var ex = b.side > 0 ? A.AX + 8 : A.AX + A.AW - 8;
+        sc.marks.bone(ex, b.y0, b.y1, b.w, hi, 0.25 + 0.35 * t, b.side);
         continue;
       }
       if (col) {
         u = Math.min(1, (G.fr - b.at) / 6) * Math.min(1, (b.end - G.fr) / 8);
-        var top = b.y1 - (b.y1 - b.y0) * Math.min(1, (G.fr - b.at) / 5);
-        /* the dark body is the exact hurt column; the flame licks over it */
-        root.addChild(new pixi.Graphics().rect((b.x - b.w) | 0, top | 0, (2 * b.w) | 0, (b.y1 - top) | 0)
-          .fill({ color: '#4A0610', alpha: Number((0.9 * u).toFixed(2)) })
-          .stroke({ color: '#DA2A1C', width: 2, alpha: u }));
-        if (br) {
-          br.jet(b.x, b.y1 + 6, b.x, b.y1 - (b.y1 - top) * 1.14, b.w * 0.65, clk + b.x * 0.01, u);
-          br.light(b.x, b.y1 - 2, b.w * 5, 0.8 * u);
-        }
+        var rise = Math.min(1, (G.fr - b.at) / 5);
+        var top = b.y1 - (b.y1 - b.y0) * rise;
+        sc.beams.pillar(b.x, top, b.y1, b.w, rise, u);
         continue;
       }
-      boneRectPixi(root, b.x, b.y0, b.y1, b.w, hi ? '143,216,255' : '255,154,74', 1, hi ? 2 : 1);
+      sc.marks.bone(b.x, b.y0, b.y1, b.w, hi, 1, b.side || 0);
     }
   }
-  function drawEyesPixi(root) {
-    var gfx = NEU.gfx;
-    if (!gfx || !root || !cur) return;
+  function drawEyesPixi(sc) {
+    if (!sc || !sc.marks || !cur) return;
     var s = cur.st, sets = [], i, k, e, t;
     if (s.p.eyes) sets.push(s.p.eyes);
     if (s.p.a && s.p.a.p && s.p.a.p.eyes) sets.push(s.p.a.p.eyes);
     if (s.p.b && s.p.b.p && s.p.b.p.eyes) sets.push(s.p.b.p.eyes);
     if (!sets.length) return;
-    var g = new gfx.pixi.Graphics();
     for (i = 0; i < sets.length; i++) for (k = 0; k < sets[i].length; k++) {
       e = sets[i][k];
       if (G.thin && k === 1) continue;
-      if (e.l) t = G.fr < e.lock ? 0 : (G.fr < e.l.at ? (G.fr - e.lock) / 60 : (G.fr < e.l.end ? 1 : 0));
-      else t = e.at ? clamp(1 - (e.at - G.fr) / 60, 0, 1) : 0;
-      if (t <= 0) {
-        g.circle(e.x, e.y, 8).fill({ color: '#1A0000', alpha: 0.85 });
-        g.moveTo(e.x - 5, e.y).lineTo(e.x + 5, e.y).stroke({ color: '#5A0000', alpha: 0.6, width: 2 });
-        continue;
+      var hot = 0;
+      if (e.l) {
+        t = G.fr < e.lock ? 0 : (G.fr < e.l.at ? clamp((G.fr - e.lock) / 60, 0, 1) : (G.fr < e.l.end ? 1 : 0));
+        hot = G.fr >= e.l.at && G.fr < e.l.end ? 1 : t;
+      } else {
+        t = e.at ? clamp(1 - (e.at - G.fr) / 60, 0, 1) : 0;
+        hot = t;
       }
-      g.circle(e.x, e.y, 8).fill({ color: '#5A0000', alpha: 0.95 });
-      var r = 3 + 3.5 * clamp(t, 0, 1);
-      g.circle(e.x, e.y, r).fill({ color: '#FF3A1A', alpha: Number((0.35 + 0.6 * t).toFixed(2)) });
-      g.circle(e.x, e.y, r * 0.5).fill({ color: '#FFF0D0', alpha: Number((0.45 + 0.5 * t).toFixed(2)) });
+      sc.marks.eye(e.x, e.y, t, hot);
     }
-    root.addChild(g);
   }
   function liveRift() {
     for (var i = G ? G.rend.length - 1 : -1; i >= 0; i--)
@@ -3226,25 +3088,6 @@
     var fr = G ? G.fr : 0, tp = free ? { x: x0 + Math.cos(ang) * len, y: y0 + Math.sin(ang) * len } : rayTip(x0, y0, ang), i, s, k = 1, D = len, im;
     len = len | 0;
     if (p.fx) D = Math.min(len, Math.hypot(tp.x - x0, tp.y - y0));
-    var br = gfx.brim;
-    if (br && !p.fx) {
-      /* drawn at the width that hurts (hurtCheck: 6*w either side), wherever it reaches */
-      var reach = Math.min(len, Math.hypot(tp.x - x0, tp.y - y0)), ex1 = x0 + Math.cos(ang) * reach, ey1 = y0 + Math.sin(ang) * reach, clkB = fr / 60;
-      if (phase === 'charge') {
-        if (!indOn()) return;
-        var tg = new pixi.Graphics();
-        telePixi(tg, x0, y0, ex1, ey1, 6 * w, teleCol(t), Math.min(1, t * 6));
-        root.addChild(tg);
-      } else {
-        var fk = phase === 'fade' ? 1 - clamp(t, 0, 1) : 1;
-        br.ray(x0, y0, ex1, ey1, 6 * w + 1, clkB, fk);
-        impactPixi(ex1, ey1, ang, clkB);
-      }
-      var orb = new pixi.Sprite(br.shot(3, 0, (fr / 4) | 0));
-      orb.anchor.set((br.shot(3, 0, 0) as any).ax, 0.5); orb.position.set(x0, y0); orb.scale.set(phase === 'charge' && t < 0.5 ? 1 : 2);
-      root.addChild(orb);
-      return;
-    }
     var bc = new pixi.Container();
     bc.position.set(x0, y0);
     bc.rotation = ang;

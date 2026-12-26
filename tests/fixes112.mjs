@@ -101,8 +101,33 @@ ok('active laser does not damage during dash i-frames', laserCase(0.4) === 3);
 const boss = readSrc(path.join(ROOT, 'js/act4/boss-scal.js'), 'utf8');
 const attacks = readSrc(path.join(ROOT, 'js/act4/scal-attacks.js'), 'utf8');
 ok('attack adapter exposes current dash i-frames', /dashI: function \(\) \{ return F\.dashI; \}/.test(boss));
-/* hollow telegraph: its edges stand at the 7 px the laser hurts either side */
-ok('the laser warning outlines the hurt band', /telePixi\(lwg, sg\.x0, sg\.y0, sg\.x1, sg\.y1, 7,/.test(attacks));
+/* hollow telegraph: marks.lane is called before the laser fires with half-width 7 (matching laserHit) */
+{
+  const { NEU, dom } = boot();
+  NEU.scal.invincible(true);
+  NEU.scal.open();
+  NEU.scal.simulate(3);
+  NEU.scal.arm(350, 300, 100, 100);
+  NEU.scalAtk.lasers().length = 0;
+  const frame = NEU.scalAtk.frame();
+  NEU.scalAtk.lasers().push({ x: 300, y: 300, a: 0, len: 100, at: frame + 15, end: frame + 60 });
+  const lanes = [], rays = [];
+  const sc = {
+    marks: {
+      lane(x0, y0, x1, y1, half, k, safe) { lanes.push({ x0, y0, x1, y1, half, k, safe }); },
+      ring() {}, rect() {}, fan() {}, curve() {}, scar() {}, seal() {}, eye() {}, bone() {}, ledge() {}, blue() {}
+    },
+    beams: {
+      ray(x0, y0, x1, y1, half, o) { rays.push({ x0, y0, x1, y1, half, o }); },
+      giant() {}, pillar() {}, bolt() {}, cut() {}, lava() {}, ceiling() {}, veil() {}
+    }
+  };
+  NEU.scalAtk.drawPixi(sc);
+  ok('the laser warning outlines the hurt band (half === 7) before firing',
+     lanes.some(l => l.half === 7) && rays.length === 0);
+  NEU.scal.close();
+  dom.window.close();
+}
 
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

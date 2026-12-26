@@ -44,7 +44,7 @@ const FIXTURE = [
   'js/act4/note.js', 'js/act4/photo.js', 'js/act4/look-savanna.js', 'js/act4/snail.js',
   'js/act4/finale.js', 'js/act4/chair.js', 'js/act4/look-exo.js', 'js/act4/look-lab.js', 'js/act4/shaft.js', 'js/act4/chase.js', 'js/act4/rooms-s.js', 'js/act4/fair.js', 'js/act4/dunes.js', 'js/act4/rooms-x.js', 'js/act4/look-yard.js', 'js/act4/rooms-yard.js', 'js/act4/look-steel.js', 'js/act4/wing-steel.js', 'js/act4/wing-hands.js', 'js/act4/look-hands.js', 'js/act4/look-eyes.js', 'js/act4/wing-eyes.js', 'js/act4/look-core.js', 'js/act4/wing-core.js', 'js/act4/wing-castle.js',
   'js/act4/shop.js', 'js/act4/mage.js', 'js/act4/cards.js',
-  'js/act4/scal-attacks.js', 'js/act4/look-scal.js', 'js/act4/boss-scal.js', 'js/act4/scal-worm.js', 'js/act4/scal-seekers.js',
+  'js/act4/scal-attacks.js', 'js/act4/boss-scal.js', 'js/act4/scal-worm.js', 'js/act4/scal-seekers.js',
   'js/act4/look-prize.js', 'js/act4/rooms-g.js', 'js/act4/storm.js', 'js/act4/quiz.js', 'js/act4/merchant-duel.js', 'js/act4/merchant-score.js', 'js/act4/rhythm-art.js', 'js/act4/rhythm.js',
   'js/act4/craft.js', 'js/act4/polt-fx.js', 'js/act4/polt-attacks.js', 'js/act4/look-polt.js', 'js/act4/boss-polt.js', 'js/act4/dgn-halls.js',
   'js/act4/boss-exo.js', 'js/act4/boss-draedon.js', 'js/act4/boss-rush.js',

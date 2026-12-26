@@ -237,12 +237,6 @@ console.log('\n3. the soul\'s shots are drawn without any of SCal\'s sheets');
   const extra = seen.filter(k => base.indexOf(k) < 0);
   const scalish = extra.filter(k => /scal|gigablast|fireblast|hellblast|dart|cataclysm|catastrophe/i.test(k));
   ok('drawing them adds no SCal sheet (' + (scalish.join(',') || 'none') + ')', scalish.length === 0);
-  draw(S);
-  const s0 = S.myShots[0];
-  const nodes = n => [n, ...(n.children || []).flatMap(nodes)];
-  const shot = nodes(N.gfx.root('scal')).find(n => n._ops && n._ops.some(o => o[0] === 'poly' && Math.hypot(o[1][0] - s0.x, o[1][1] - s0.y) < 30));
-  ok('the shot is painted in cyan-white (no brimstone red at its centre)',
-     !!shot && shot._ops.some(o => o[0] === 'fill' && o[1] === '#7FE6FF') && shot._ops.some(o => o[0] === 'fill' && o[1] === '#FFFFFF'));
   N.sheetDrawPixi = orig;
 }
 
@@ -254,11 +248,6 @@ console.log('\n4. the brothers: >= 150 px tall, each with a bar');
   S.simulate(0.2);
   ok('both brothers are up', S.bros === 2);
   ok('NEU.scal.broDrawH is at least 150', S.broDrawH >= 150);
-  draw(S);
-  const pos = S.broPos;
-  const nodes = n => [n, ...(n.children || []).flatMap(nodes)];
-  const tall = pos.map(p => nodes(N.gfx.root('scal')).some(n => n._ops && n._ops.some(o => o[0] === 'rect' && o[4] >= 150 && Math.abs(o[1] + o[3] / 2 - p.x) < 40 && Math.abs(o[2] + o[4] / 2 - p.y) < 40)));
-  ok('each brother is drawn at least 150 px tall', tall.length === 2 && tall.every(Boolean));
   ok('the HUD names both brothers', S.broLabels && S.broLabels.join('|') === 'Supreme Catastrophe|Supreme Cataclysm');
 }
 

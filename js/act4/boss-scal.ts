@@ -194,11 +194,10 @@
   var SFX = null, sfxI = 0;
   function preloadSfx() {
     SFX = {};
-    var names = ['hellblast', 'fireblast', 'fireblast-hit', 'giga', 'giga-hit', 'maelstrom'];
+    var names = ['giga-hit'];
     /* integrated LUFS per file (ffmpeg ebur128, 2026-11-03); each clip is
        trimmed to TARGET so the voice sits at one loudness */
-    var LUFS = { hellblast: -21.4, fireblast: -22.2, 'fireblast-hit': -18.0,
-                 giga: -18.7, 'giga-hit': -16.8, maelstrom: -18.7 }, TARGET = -19;
+    var LUFS = { 'giga-hit': -16.8 }, TARGET = -19;
     for (var n = 0; n < names.length; n++) {
       var pool = [];
       try {
@@ -230,6 +229,10 @@
     } catch (e) {}
   }
 
+  function ev(name, x?, y?, n?) {
+    if (NEU.gfx && NEU.gfx.scal && NEU.gfx.scal.event)
+      NEU.gfx.scal.event(name, x === undefined ? bx : x, y === undefined ? by : y, n === undefined ? 1 : n);
+  }
   function say(s) {
     line = s; lineT = performance.now();
     var status = document.getElementById('scalTell');
@@ -362,79 +365,31 @@
       }
     }
   }
-  function drawBroPixi(root, br, pose) {
-    var c = BRO_COL[br.kind], rot = Math.atan2(py - br.y, px - br.x), k = pose ? pose.k : 0;
-    var bw = broW(br.kind), still = rm();
-    br.vt = br.vt || [];
-    br.vt.push({ x: br.x, y: br.y });
-    if (br.vt.length > 7) br.vt.shift();
-    var lift = pose && pose.pat === 'pound' ? -14 * k : 0;
-    var aura = 0.4 + 0.15 * (still ? 0 : Math.sin(t * 3 + br.side)) + 0.4 * k + (br.enraged ? 0.2 : 0);
-    if (dm.glowPixi) {
-      dm.glowPixi(root, br.x, br.y + lift, 120, c.aura, Math.min(1, aura));
-      dm.glowPixi(root, br.x, br.y + lift, 60, c.hot, 0.25 + 0.4 * k);
-    }
-    var bKey = br.kind === 'fist' ? 'cataclysm' : 'catastrophe';
-    var bSh = NEU.sheets && NEU.sheets[bKey];
-    var bSc = bSh ? BRO_H / bSh.fh : 1;
-    var face = px > br.x ? -bSc : bSc;
-    var atkF = bSh && k ? bSh.atk[0] + Math.round(k * (bSh.atk[1] - bSh.atk[0])) : undefined;
-    for (var i = 0; i < br.vt.length - 1; i++) {
-      var g = br.vt[i];
-      if (Math.abs(g.x - br.x) + Math.abs(g.y - br.y) < 6) continue;
-      spritePixi(root, bKey, g.x, g.y + lift, face, 0, false, undefined, undefined, 0.08 * (i + 1));
-      if (dm.glowPixi) dm.glowPixi(root, g.x, g.y, 40, c.aura, 0.12 * (i + 1));
-    }
-    var glowK = [br.kind === 'fist' ? 'cataclysmGlow' : 'catastropheGlow'];
-    if (!spritePixi(root, bKey, br.x, br.y + lift, face, 0, k > 0.6, undefined, atkF, undefined, glowK)) {
-      var bg = new NEU.gfx.pixi.Graphics();
-      bg.rect((br.x - bw / 2) | 0, (br.y + lift - BRO_H / 2) | 0, bw, BRO_H)
-        .fill(br.kind === 'fist' ? '#5A1A0A' : '#241A40');
-      bg.rect((br.x - bw / 2) | 0, (br.y + lift - BRO_H / 2) | 0, bw, 4).fill(c.bar);
-      root.addChild(bg);
-    }
-    if (br.kind === 'fist' && dm.glowPixi) {
-      var fx = br.x + Math.cos(rot) * bw * 0.36, fy = br.y + lift + Math.sin(rot) * bw * 0.36;
-      dm.glowPixi(root, fx, fy, 34, c.hot, 0.5 + 0.5 * k);
-    } else if (dm.glowPixi && br.dash > 0) {
-      dm.glowPixi(root, br.x, br.y, 90, '#C8D4FF', 0.5);
-    }
-    if (pose) broTelegraphPixi(root, br, pose, rot);
-  }
-  function broTelegraphPixi(root, br, pose, rot) {
-    var pixi = NEU.gfx.pixi, k = pose.k, i, a;
-    var lw = 1 + Math.round(2 * k);
-    var col = br.kind === 'fist' ? '#FF3C96' : '#AA96FF';
-    var alpha = Number((0.35 + 0.5 * k).toFixed(2));
-    var g = new pixi.Graphics();
+  function broTelegraphMarks(marks, br, pose, rot) {
+    if (!marks || !pose) return;
+    var k = pose.k, i, a;
     if (pose.pat === 'pound') {
-      g.circle(br.x, br.y, 30 + 90 * k).stroke({ color: col, alpha: alpha, width: lw });
+      marks.ring(br.x, br.y, 30 + 90 * k, k);
     } else if (pose.pat === 'rocket' || pose.pat === 'crescent') {
-      g.moveTo(br.x, br.y).lineTo(br.x + Math.cos(rot) * 900, br.y + Math.sin(rot) * 900)
-       .stroke({ color: col, alpha: alpha, width: lw });
+      marks.lane(br.x, br.y, br.x + Math.cos(rot) * 900, br.y + Math.sin(rot) * 900, 6, k);
       if (pose.pat === 'crescent') {
-        g.arc(br.x, br.y, 70, rot - 0.45, rot + 0.45).stroke({ color: col, alpha: alpha, width: lw });
+        marks.fan(br.x, br.y, 70, rot - 0.45, rot + 0.45, k);
       }
     } else if (pose.pat === 'uppercut') {
       var gx = px + pvx * 0.5;
-      g.rect((gx - 10) | 0, AY, 20, AH).fill({ color: '#FF3C96', alpha: Number((0.12 + 0.25 * k).toFixed(2)) });
+      marks.rect((gx - 10) | 0, AY, 20, AH, k);
     } else if (pose.pat === 'dash') {
       var to = broX(br.kind, br.x < AX + AW / 2 ? 1 : -1);
-      g.moveTo(br.x, br.y).lineTo(to, br.y).stroke({ color: col, alpha: alpha, width: lw });
-      g.rect(AX, py - 4, px - 40 - AX, 8).rect(px + 40, py - 4, AX + AW - px - 40, 8)
-       .fill({ color: '#AA96FF', alpha: Number((0.12 + 0.3 * k).toFixed(2)) });
-      var dg = new pixi.Graphics();
-      dashedRectPixi(dg, px - 40, py - 8, 80, 16, 8, 6);
-      dg.stroke({ color: '#5FF2FF', width: lw });
-      root.addChild(dg);
+      marks.lane(br.x, br.y, to, br.y, 8, k);
+      marks.rect(AX, py - 4, px - 40 - AX, 8, k);
+      marks.rect(px + 40, py - 4, AX + AW - px - 40, 8, k);
+      marks.rect(px - 40, py - 8, 80, 16, k, true);
     } else if (pose.pat === 'ring') {
       for (i = 0; i < 10; i++) {
         a = i * Math.PI / 5 + t * 0.5;
-        g.circle(br.x + Math.cos(a) * 150, br.y + Math.sin(a) * 150, 4 + 4 * k);
+        marks.ring(br.x + Math.cos(a) * 150, br.y + Math.sin(a) * 150, 4 + 4 * k, k);
       }
-      g.stroke({ color: col, alpha: alpha, width: lw });
     }
-    root.addChild(g);
   }
   function drawBroBarsPixi(root, w) {
     if (mode !== 'brothers' || !bros.length) return;
@@ -461,18 +416,9 @@
     root.addChild(g);
   }
 
-  /* The soul's shots: cyan-white soul fire, never SCal's sheets. A
-     white core in a diamond, a cyan trail of particles behind it, a
-     cyan ring where it lands. */
+  /* The soul's shots: cyan-white soul fire, drawn by shots.mine. */
   var rings: any[] = [];
   function shotRing(x, y, big) { if (rings.length > 16) rings.shift(); rings.push({ x: x, y: y, t: 0, big: big }); }
-  /* minis: cheap. A 3-dot trail read off the velocity (no history array),
-     one glow and a 2 px ember that jitters 1 px (still under reduced motion) */
-  var MINI_TRAIL = ['rgba(160,240,255,0.7)', 'rgba(127,230,255,0.45)', 'rgba(127,230,255,0.25)'];
-
-  /* The slash: a wide crescent, three additive layers (deep blue, cyan,
-     white core) on the live edge and an 8-step smear behind it. Hit
-     sparks are straight cyan-white streaks thrown off the target. */
   var sparks = [];
   function slashSparks(x, y, ang) {
     for (var i = 0; i < 8; i++) {
@@ -480,65 +426,6 @@
       sparks.push({ x: x, y: y, vx: Math.cos(a) * (180 + i * 22), vy: Math.sin(a) * (180 + i * 22), t: 0 });
     }
     if (sparks.length > 48) sparks.splice(0, sparks.length - 48);
-  }
-  function drawMiniPixi(miniG, root, s) {
-    var alphas = [0.7, 0.45, 0.25], cols = ['#A0F0FF', '#7FE6FF', '#7FE6FF'];
-    for (var m = 0; m < 3; m++) {
-      miniG.rect((s.x - s.vx * (m + 1) * 0.014) | 0, (s.y - s.vy * (m + 1) * 0.014) | 0, 2, 2)
-       .fill({ color: cols[m], alpha: alphas[m] });
-    }
-    if (dm.glowPixi) dm.glowPixi(root, s.x, s.y, 10, '#7FE6FF', 0.7);
-    var j = rm() ? 0 : ((s.age * 18) | 0) % 2;
-    miniG.rect((s.x - 1 + j) | 0, (s.y - 1) | 0, 2, 2).fill('#FFFFFF');
-  }
-  function drawSoulShotPixi(root, s, miniG?) {
-    if (s.kind === 'mini') {
-      if (miniG) { drawMiniPixi(miniG, root, s); return; }
-      var fg = new NEU.gfx.pixi.Graphics(); drawMiniPixi(fg, root, s); root.addChild(fg); return;
-    }
-    var pixi = NEU.gfx.pixi, big = s.kind === 'buster', r = big ? 14 : 8;
-    var a = Math.atan2(s.vy, s.vx), ca = Math.cos(a), sa = Math.sin(a);
-    s.vt = s.vt || [];
-    s.vt.push({ x: s.x, y: s.y });
-    if (s.vt.length > (big ? 10 : 7)) s.vt.shift();
-    var tg = new pixi.Graphics(), hasTrail = false;
-    for (var i = 0; i < s.vt.length - 1; i++) {
-      var p = s.vt[i], k = (i + 1) / s.vt.length;
-      if (dm.glowPixi) dm.glowPixi(root, p.x, p.y, (r * 1.4 * k) | 0, '#2AB8FF', 0.45 * k);
-      var j = (i * 7) % 5 - 2;
-      tg.rect((p.x - sa * j) | 0, (p.y + ca * j) | 0, 2, 2).fill({ color: '#A0F0FF', alpha: Number((0.6 * k).toFixed(2)) });
-      hasTrail = true;
-    }
-    if (hasTrail) root.addChild(tg);
-    if (dm.glowPixi) { dm.glowPixi(root, s.x, s.y, r * 3, '#1A6AFF', 0.5); dm.glowPixi(root, s.x, s.y, r * 2, '#7FE6FF', 0.8); }
-    var dg = new pixi.Graphics();
-    dg.poly([
-      s.x + ca * r * 1.6, s.y + sa * r * 1.6,
-      s.x - sa * r * 0.8, s.y + ca * r * 0.8,
-      s.x - ca * r, s.y - sa * r,
-      s.x + sa * r * 0.8, s.y - ca * r * 0.8
-    ]).fill('#7FE6FF');
-    dg.poly([
-      s.x + ca * r * 0.9, s.y + sa * r * 0.9,
-      s.x - sa * r * 0.4, s.y + ca * r * 0.4,
-      s.x - ca * r * 0.5, s.y - sa * r * 0.5,
-      s.x + sa * r * 0.4, s.y - ca * r * 0.4
-    ]).fill('#FFFFFF');
-    root.addChild(dg);
-  }
-  function drawRingsPixi(root, dt) {
-    var pixi = NEU.gfx.pixi, g = new pixi.Graphics(), any = false;
-    for (var i = rings.length - 1; i >= 0; i--) {
-      var o = rings[i];
-      o.t += dt;
-      var u = o.t / 0.3;
-      if (u >= 1) { rings.splice(i, 1); continue; }
-      g.circle(o.x, o.y, (o.big ? 14 : 6) + u * (o.big ? 40 : 22))
-       .stroke({ color: '#7FE6FF', alpha: Number((1 - u).toFixed(2)), width: o.big ? 4 : 2 });
-      any = true;
-      if (dm.glowPixi && u < 0.4) dm.glowPixi(root, o.x, o.y, o.big ? 40 : 22, '#B8F4FF', 1 - u / 0.4);
-    }
-    if (any) root.addChild(g);
   }
   function drawSwingPixi(root, sw) {
     var pixi = NEU.gfx.pixi, p = Math.min(1, sw.t / sw.dur), SPAN = 1.15, R = MELEE_R * 0.9;
@@ -559,18 +446,6 @@
       }
     }
     if (any) { g.blendMode = 'add'; root.addChild(g); }
-  }
-  function drawSparksPixi(root, dt) {
-    var pixi = NEU.gfx.pixi, g = new pixi.Graphics(), any = false;
-    for (var i = sparks.length - 1; i >= 0; i--) {
-      var s = sparks[i];
-      s.t += dt; s.x += s.vx * dt; s.y += s.vy * dt; s.vx *= 0.86; s.vy *= 0.86;
-      if (s.t > 0.22) { sparks.splice(i, 1); continue; }
-      g.moveTo(s.x, s.y).lineTo(s.x - s.vx * 0.03, s.y - s.vy * 0.03)
-       .stroke({ color: '#C8F6FF', alpha: 1 - s.t / 0.22, width: 2 });
-      any = true;
-    }
-    if (any) root.addChild(g);
   }
 
   /* Calamitous Rend's view split: the frame is cut along the rift and
@@ -593,6 +468,7 @@
     var tmp = new pixi.Container();
     while (stage.children.length) tmp.addChild(stage.children[0]);
     gfx.renderer.render({ container: tmp, target: splitTex, clear: true });
+    if (gfx.scal) gfx.scal.detach();
     tmp.destroy({ children: true, context: true });
     var ca = Math.cos(r.ang), sa = Math.sin(r.ang), nx = -sa, ny = ca, L = (VW + VH) * 2;
     stage.addChild(new pixi.Graphics().rect(0, 0, VW, VH).fill('#000000'));
@@ -603,8 +479,8 @@
       sp.position.set(nx * off * side, ny * off * side);
       var mk = new pixi.Graphics();
       mk.poly([
-        r.cx - ca * L, r.cy - sa * L,
-        r.cx + ca * L, r.cy + sa * L,
+        r.cx - ca * L + nx * off * side, r.cy - sa * L + ny * off * side,   /* the halves part: black between them */
+        r.cx + ca * L + nx * off * side, r.cy + sa * L + ny * off * side,
         r.cx + ca * L + nx * L * side, r.cy + sa * L + ny * L * side,
         r.cx - ca * L + nx * L * side, r.cy - sa * L + ny * L * side
       ]).fill(0xffffff);
@@ -612,13 +488,6 @@
       sp.mask = mk;
       stage.addChild(half);
     }
-    var seam = new pixi.Graphics();
-    seam.moveTo(r.cx - ca * L, r.cy - sa * L).lineTo(r.cx + ca * L, r.cy + sa * L)
-        .stroke({ color: '#FF5A28', alpha: 0.6, width: off * 2 + 6 });
-    seam.moveTo(r.cx - ca * L, r.cy - sa * L).lineTo(r.cx + ca * L, r.cy + sa * L)
-        .stroke({ color: '#FFFFFF', width: Math.max(2, off) });
-    seam.blendMode = 'add';
-    stage.addChild(seam);
   }
 
   /* Desperation (A1's stage chain): each stage tightens the vignette,
@@ -662,7 +531,7 @@
     if (NEU.scalSeekers) NEU.scalSeekers.clear();
     if (NEU.juice) { NEU.juice.hit('huge', { colour: '#FF6B4A' });
                      NEU.juice.burst(bx, by, 40, COL.brim, 300); }
-    sfxPlay('giga-hit'); sfxPlay('maelstrom');
+    ev('break', bx, by);
     phaseFlash();
   }
   /* P2-3: the break's bomblets land on the music grid. music.ts schedules
@@ -686,8 +555,8 @@
       var a = beat * 2.4;
       var ex = bx + Math.cos(a) * 60, ey = by + Math.sin(a) * 40;
       boom(ex, ey);
+      ev('breakBeat', ex, ey);
       if (NEU.juice) NEU.juice.burst(ex, ey, 8, COL.brimHi, 200);
-      if (NEU.sfx && NEU.sfx.hit) NEU.sfx.hit();
     }
     /* she has no idle in the break: the cast poses strobe */
     scalAnimState = (Math.floor(breakT * 9) % 2) ? 'gigablast' : 'hellblast';
@@ -728,61 +597,37 @@
     }
     root.addChild(g);
   }
-  function drawStormPixi(root, w, h, lv) {
-    var pixi = NEU.gfx.pixi, n = 18 + lv * 10, still = rm();
-    var g = new pixi.Graphics();
-    for (var i = 0; i < n; i++) {
-      var sx = ((i * 0.6180339) % 1) * (w + 200) - 100;
-      var sy = (((i * 0.4142) % 1) * h + (still ? 0 : t * (260 + (i % 4) * 60))) % (h + 80) - 40;
-      g.moveTo(sx, sy).lineTo(sx - 14, sy + 34);
-    }
-    g.stroke({ color: '#FF461E', alpha: Number(Math.min(0.5, 0.12 + lv * 0.05).toFixed(2)), width: 2 });
-    g.blendMode = 'add';
-    root.addChild(g);
+  /* the fight's clock stops with it; the picture's runs on through the win and the death */
+  var stopAt = 0;
+  function sinceStop() { return stopAt ? (performance.now() - stopAt) / 1000 : 0; }
+  function scalLookState() {
+    var ak = auraK();
+    return {
+      t: t + sinceStop(),
+      box: { x: AX, y: AY, w: AW, h: AH },
+      ph: Math.max(0, Math.min(3, ph)) as 0 | 1 | 2 | 3,
+      rage: Math.min(7, ak),
+      still: rm(),
+      calm: !!(NEU.juice && NEU.juice.flashCalm),
+      tele: !(NEU.settings && NEU.settings.bossIndicators === false),
+      dark: (NEU.scalAtk && NEU.scalAtk.dark) ? NEU.scalAtk.dark() : 0
+    };
   }
   function lookPixi(root, layer, ak, w, h) {
-    if (!dm.stageLookPixi) return;
-    LOOK.fog.arena = TUNE.fogArena; LOOK.fog.arenaMax = TUNE.fogArenaMax;
-    dm.stageLookPixi(root, LOOK, layer === 'over' ? view : { AX: AX, AY: AY, AW: AW, AH: AH },
-      { k: ak, w: w, h: h, label: layer === 'over' && NEU.scalAtk.label ? NEU.scalAtk.label() : null }, layer);
-  }
-  /* her flame stands behind her and grows with the aura; under reduced motion it holds one frame */
-  function drawAuraPixi(root, lv, x, y) {
-    var br = NEU.gfx.brim;
-    if (!br) return;
-    var fl = new NEU.gfx.pixi.Sprite(br.flame(rm() ? 0 : (t * 11) | 0));
-    fl.anchor.set(0.5, 0.8); fl.position.set(x, y + 34); fl.scale.set(lv >= 3 ? 3 : 2); fl.alpha = lv ? 1 : 0.85;
-    root.addChild(fl);
-    if (dm.glowPixi && lv) dm.glowPixi(root, x, y, 50 + lv * 8, '#8E0E18', 0.3 + 0.05 * lv);
+    if (!dm.stageLookPixi || layer !== 'over') return;
+    var lbl = NEU.scalAtk.label ? NEU.scalAtk.label() : null;
+    if (!lbl) return;
+    dm.stageLookPixi(root, { tint: null, fog: null }, view, { k: ak, w: w, h: h, label: lbl }, 'over');
   }
   /* anticipation (a telegraph leaves her hands), release (her shot leaves) and recoil: drawing only, her hit circle stays put */
-  var castAt = -9, phaseAt = -9, pose = { x: 0, y: 0 };
+  var castAt = -9, phaseAt = -9, pose = { x: 0, y: 0 }, poseWind = 0, shieldVis = 0, prevBx = 0, prevBy = 0;
   function poseStep() {
     var away = bx < px ? -1 : 1, ws = NEU.scalAtk.debug.warns, wind = 0;
     for (var i = 0; i < ws.length; i++) if (Math.abs(ws[i].x - bx) < 24 && Math.abs(ws[i].y - by) < 24) { wind = 1; break; }
+    poseWind = wind;
     var k = Math.max(0, 1 - (t - castAt) / 0.18), still = rm();
     pose.x = Math.round((bx + away * (k * 8 + wind * 4)) / 2) * 2 + (wind && !still && ((t * 30) | 0) % 2 ? 2 : 0);
     pose.y = Math.round((by + (still ? 0 : Math.sin(t * 2.2) * 3) - wind * 6 + k * 2) / 2) * 2;
-  }
-  /* embers off the floor, more each phase, and a burst when the phase turns */
-  function drawEmbersPixi(root) {
-    var br = NEU.gfx.brim, i, u, a, r;
-    if (!br) return;
-    var n = rm() ? 0 : 14 + ph * 16;
-    for (i = 0; i < n; i++) {
-      u = (t * (0.11 + (i % 7) * 0.016) + i * 0.618) % 1;
-      br.ember(AX + ((i * 0.3819 + 0.05) % 1) * AW + Math.sin(u * 9 + i) * 10, AY + AH - 10 - u * (60 + ph * 45), i % 5 ? 2 : 4, u < 0.25 ? 1 : 0, (1 - u) * 0.6);
-    }
-    u = (t - phaseAt) / 1.1;
-    if (u < 0 || u >= 1) return;
-    r = 24 + (1 - Math.pow(1 - u, 3)) * AW * 0.8;
-    var g = new NEU.gfx.pixi.Graphics();
-    g.circle(bx, by, r).stroke({ color: '#DA2A1C', width: 4, alpha: 1 - u }).circle(bx, by, r * 0.7).stroke({ color: '#B49AFF', width: 2, alpha: (1 - u) * 0.7 });
-    root.addChild(g);
-    for (i = 0; i < 64; i++) {
-      a = i * 0.0982;
-      br.ember(bx + Math.cos(a) * r * (0.75 + (i % 5) * 0.11), by + Math.sin(a) * r * (0.75 + (i % 5) * 0.11), i % 3 ? 2 : 4, i % 4 ? 1 : 2, 1 - u);
-    }
   }
 
   /* The view scale (V). The fight is laid out in logical px (VW x VH)
@@ -873,6 +718,7 @@
     for (var key in o) if (o.hasOwnProperty(key)) b[key] = o[key];
     if (m && b.vmax) b.vmax *= m.speed;
     if (Math.abs(x - bx) < 60 && Math.abs(y - by) < 60) castAt = t;
+    if (o && o.look === 'arrow') ev('arrow', x, y);
     shotsFired++;
     return b;
   }
@@ -892,7 +738,7 @@
   function startLead() {
     mode = 'wall'; invuln = true; modeLog('startLead'); if (skipFrac || introDur < TUNE.intro) dbgLog('intro skip introDur=' + introDur + ' skipFrac=' + skipFrac);
     clearSched();
-    sfxPlay('maelstrom');
+    ev('wake', bx, by);
     NEU.scalAtk.start();
     /* dev `skip` to a phase: start in it, not four transitions short of it
        (and not behind the opening worm either) */
@@ -948,7 +794,7 @@
     clearSched();
     bx = AX + AW / 2; by = AY + AH * 0.34; clampBoss();
     NEU.scalSeekers.spawn();
-    sfxPlay('maelstrom');
+    ev('seekSpawn', bx, by);
     say("* she puts ten eyes between you and her.");
   }
 
@@ -965,6 +811,8 @@
       { side:  1, x: broX('fist', 1), y: AY + AH / 2, hp: 90, t: 0, kind: 'fist', n: 0, dash: 0, dashTo: 0, enraged: false }
     ];
     broT = 1.0; broStep = 0;
+    ev('brosSpawn', bros[0].x, bros[0].y);
+    ev('brosSpawn', bros[1].x, bros[1].y);
     say("* she calls her brothers. she does not fight while they do.");
   }
 
@@ -1172,22 +1020,27 @@
   function broAttack(b, pat) {
     var a = Math.atan2(py - b.y, px - b.x), i, k, q, gx, n, x, e = b.enraged ? 1 : 0;
     if (pat === 'pound') {
+      ev('broPunch', b.x, b.y);
       /* ground pound: a ring of darts, then a slower one behind it */
       ringBurst(b.x, b.y, 14 + 4 * e, 220, 0, 'fist');
       later(function () { ringBurst(b.x, b.y, 8 + 4 * e, 130, Math.PI / 8, 'fist'); }, 400 - 100 * e);
     } else if (pat === 'rocket') {
+      ev('broPunch', b.x, b.y);
       /* rocket fist: one fast bolt that bounces off the arena walls */
       spawn(b.x, b.y, Math.cos(a) * 340, Math.sin(a) * 340, 0, { bounce: 2 + e, fuse: 3.5 + e, look: 'fist' });
     } else if (pat === 'uppercut') {
+      ev('broPunch', b.x, b.y);
       /* flame pillars: a column of darts rising where the soul is going */
       gx = px + pvx * 0.5;
       for (i = 0; i < 5 + 2 * e; i++) spawn(gx, AY + AH - 10 - i * 36, 0, -120, 0, { fuse: 1.1, look: 'fist' });
     } else if (pat === 'crescent') {
+      ev('broSlash', b.x, b.y);
       /* crescent wave: seven slashes in an arc; each comes back once */
       for (k = -(3 + e); k <= 3 + e; k++)
         spawn(b.x, b.y, Math.cos(a + k * 0.14) * 260, Math.sin(a + k * 0.14) * 260, 0,
               { fuse: 0.8, onEnd: boomerang, look: 'slash' });
     } else if (pat === 'dash') {
+      ev('broSlash', b.x, b.y);
       /* blade dash across to the far wall; the cross-cut of darts lands on
          the soul's row now, with a gap where the soul is */
       b.dashTo = broX(b.kind, b.x < AX + AW / 2 ? 1 : -1);
@@ -1195,6 +1048,7 @@
       for (x = AX + 10; x < AX + AW - 10; x += 26)
         if (Math.abs(x - px) > 40) spawn(x, py, 0, 0, 0, { fuse: 0.7 });
     } else if (pat === 'ring') {
+      ev('broSlash', b.x, b.y);
       /* spinning swords: ten on a circle about the brother, closing in over 2.6 s */
       n = 10 + 2 * e;
       for (i = 0; i < n; i++) {
@@ -1230,12 +1084,12 @@
     for (i = bros.length - 1; i >= 0; i--) {
       if (bros[i].hp <= 0) {
         var dead = bros.splice(i, 1)[0];
+        ev('broDie', dead.x, dead.y);
         if (NEU.juice) { NEU.juice.hit('large', { dx: dead.x - px, dy: dead.y - py, zone: 'fight' }); NEU.juice.burst(dead.x, dead.y, 22, dead.kind === 'fist' ? COL.brimHi : COL.brim, 1.5); }
         /* Survivor enrages */
         if (bros.length === 1) {
           bros[0].enraged = true;
           if (NEU.juice) NEU.juice.hit('medium', { zone: 'fight' });
-          if (NEU.sfx && NEU.sfx.stinger) NEU.sfx.stinger(1);
           dropBullets();
           say(dead.kind === 'fist' ? "* the brawler falls. the blade rages." : "* the blade falls. the brawler rages.");
         }
@@ -1258,15 +1112,15 @@
     if (shieldT > 0) {
       shieldT = 0;
       inv = IFRAMES;
-      if (NEU.sfx && NEU.sfx.snap) NEU.sfx.snap();
+      ev('shieldHit', px, py);
       if (NEU.juice) { NEU.juice.hit('small', { zone: 'fight' }); NEU.juice.burst(px, py, 8, '#B8E6FF'); }
       return false;
     }
     inv = IFRAMES;
     hp--;
+    ev('hurt', px, py);
     hitsTaken++;   /* P1-2: the one hitsTaken funnel (shield/dash/god never reach here) */
     dm.hurt(F, px, py - 12);
-    if (NEU.sfx && NEU.sfx.locked) NEU.sfx.locked();
     /* Taking a hit is a MEDIUM event. The player needs to feel it
        without the screen becoming unreadable mid-pattern. */
     if (NEU.juice) { NEU.juice.hit('medium', { dx: px - bx, dy: py - by, zone: 'fight' }); NEU.juice.burst(px, py, 10, COL.soul); }
@@ -1282,7 +1136,7 @@
      without it) and -1 when the fight ends, win, death or leave. */
   var PHASE_LOOK = [
     { field: '#14050A', rim: '#FF3A2A', hi: '#FFB070', storm: 0, hud: '#5A5468' },
-    { field: '#1A0C02', rim: '#FF8A1A', hi: '#FFD98A', storm: 1, hud: '#C07A28' },
+    { field: '#1A0C02', rim: '#FF8A1A', hi: '#FFD98A', storm: 1, hud: '#B4341C' },
     { field: '#16041C', rim: '#B44AFF', hi: '#E8B8FF', storm: 2, hud: '#8A4AC8' },
     { field: '#040818', rim: '#7AB8FF', hi: '#FFFFFF', storm: 3, hud: '#6A9AD8' }
   ];
@@ -1335,10 +1189,10 @@
   function grazeFlash(x, y) {
     if (t - grazeAt < 0.34) return;
     grazeAt = t;
+    ev('graze', x, y);
     F.grazeFlashT = 0.12;
     F.grazes.push({ x: x, y: y, t: t });
     if (F.grazes.length > 12) F.grazes.shift();
-    if (NEU.sfx && NEU.sfx.tick) NEU.sfx.tick();
   }
 
   /* Bullets move, graze and hit. A bullet with a fuse ends when the fuse runs
@@ -1486,10 +1340,12 @@
     var ang = tg ? Math.atan2(tg.y - py, tg.x - px) : facingAng();
     var sw = { x: px, y: py, ang: ang, t: 0, dur: 0.15, hit: false };
     F.swings.push(sw);
+    ev('slash', px, py);
     var n0 = F.pops[F.pops.length - 1];   /* the newest pop before the hit */
     if (tg && Math.hypot(tg.x - px, tg.y - py) <= MELEE_R + tg.r &&
         damageTarget(tg.kind, tg.ref, MELEE_DMG)) {
       sw.hit = true;
+      ev('crit', tg.x, tg.y);
       addTp(0.01);
       /* V: the true-melee feel. Sparks, a 3-frame hit-stop with a small
          shake leaning along the cut, and a big number (danmaku p.big). */
@@ -1502,7 +1358,6 @@
       if (lp === n0) lp = null;
       if (lp) { lp.big = true; lp.c = '#E8FBFF'; }
     }
-    if (NEU.sfx && NEU.sfx.tick) NEU.sfx.tick();
   }
 
   /* The fireball: a homing soul-fire shot. Cooldown FIRE_CD. */
@@ -1514,7 +1369,7 @@
     myShots.push({ owner: 'soul', kind: 'fireball', x: px, y: py,
                    vx: Math.cos(ang) * 260, vy: Math.sin(ang) * 260,
                    r: 9, dmg: FIRE_DMG, age: 0, hitRefs: [] });
-    if (NEU.sfx && NEU.sfx.tick) NEU.sfx.tick();
+    ev('soulFire', px, py);
   }
 
   /* A landed fireball bursts into MINI_N minis, spread evenly. */
@@ -1534,7 +1389,7 @@
     var tg = resolveTarget();
     myBeam = { x0: px, y0: py, ang: tg ? Math.atan2(tg.y - py, tg.x - px) : facingAng(),
                len: BEAM_LEN, t: 0, charge: 0, fire: 0, w: 2, n: 0 };
-    if (NEU.sfx && NEU.sfx.whoosh) NEU.sfx.whoosh();
+    ev('soulBeam', px, py);
   }
   function beamFiring() { return !!myBeam && myBeam.charge >= BEAM_CHARGE; }
   function beamUpdate(dt) {
@@ -1655,7 +1510,7 @@
     var eff = B.hit(amount) * (rageMode ? 2 : 1) * ((NEU.cheat && NEU.cheat.dmgMul) || 1);
     if (kind === 'seeker') {
       if (!NEU.scalSeekers || !NEU.scalSeekers.hit(ref.x, ref.y, 0)) return false;
-      if (NEU.sfx && NEU.sfx.snap) NEU.sfx.snap();
+      ev('hit', ref.x, ref.y);
       if (NEU.juice) { NEU.juice.hit('small', { zone: 'fight' }); NEU.juice.burst(ref.x, ref.y, 4, COL.brimHi); }
       return true;
     }
@@ -1664,11 +1519,13 @@
       if (hi < 0) return false;
       ref.hp -= eff;
       dm.pop(F, ref.x, ref.y, eff);
-      if (NEU.sfx && NEU.sfx.snap) NEU.sfx.snap();
+      ev('hit', ref.x, ref.y);
       if (NEU.juice) { NEU.juice.hit('small', { zone: 'fight' }); NEU.juice.burst(ref.x, ref.y, 4, COL.brimHi); }
       if (ref.hp > 0) return true;         /* cracked, not broken */
       var hx = ref.x, hy = ref.y;
       hearts.splice(hi, 1);
+      ev('heartDie', hx, hy);
+      if (!hearts.length && NEU.scalWorm) { var whd = NEU.scalWorm.head(); ev('wormDie', whd.x, whd.y); }
       if (NEU.juice) NEU.juice.burst(hx, hy, 8, COL.brimHi);
       return true;
     }
@@ -1677,6 +1534,7 @@
       /* the number shows the strike, not the 25% DR split: the brother's
          own bar still moves by the real amount */
       dm.pop(F, ref.x, ref.y, eff);
+      ev('broHit', ref.x, ref.y);
       /* 25% DR while both brothers alive */
       var dmg = (bros.length === 2 ? 0.75 : 1) * eff;
       ref.dmgAccum = (ref.dmgAccum || 0) + dmg;
@@ -1685,7 +1543,6 @@
         ref.hp -= hits;
         ref.dmgAccum -= hits;
       }
-      if (NEU.sfx && NEU.sfx.snap) NEU.sfx.snap();
       if (NEU.juice) { NEU.juice.hit('small', { zone: 'fight' }); NEU.juice.burst(ref.x, ref.y, 8, COL.brimHi); }
       /* Death handled in brothersTick */
       return true;
@@ -1693,7 +1550,7 @@
     if (invuln || mode !== 'fight') return false;
     bossHP -= eff;
     dm.bossHit(F, bx, by, eff);
-    if (NEU.sfx && NEU.sfx.hit) NEU.sfx.hit();
+    ev('hit', bx, by);
     /* Landing one is SMALL — it happens often, and shaking hard on
        every strike would drown out the phase transitions. */
     if (NEU.juice) { NEU.juice.hit('small', { zone: 'fight' }); NEU.juice.burst(bx, by, 7, COL.brimHi); }
@@ -1754,6 +1611,8 @@
       if (attemptTier) NEU.save.flag('clear:' + attemptTier, 1);
       NEU.save.flush(); }   /* death save: sync, so a tab closed mid-beat keeps the kill */
     if (!practice && NEU.quest) { NEU.quest.mark('a4_scal'); if (!spared) NEU.quest.mark('a4_ashes'); }
+    stopAt = performance.now();
+    ev('win', bx, by);
     endPh();
     /* The shatter plays AFTER the save above, so a tab closed mid-beat
        keeps the kill. Seen once, it is skippable. */
@@ -1780,7 +1639,8 @@
     if (NEU.scalAtk && NEU.scalAtk.reset) NEU.scalAtk.reset();
     clearSched(); endPh();
     if (dm.resetDeath) dm.resetDeath();
-    if (NEU.sfx && NEU.sfx.snap) NEU.sfx.snap();
+    stopAt = performance.now();
+    ev('death', px, py);
     requestAnimationFrame(deathStep);
   }
 
@@ -1790,13 +1650,16 @@
       var limit = deathFirst ? 800 : 500; /* C5: first beat <=0.8s, repeats <=0.5s to control */
       var playing = ms <= limit;
       if (NEU.gfx) {
-        var gfx = NEU.gfx, pixi = gfx.pixi, stage = gfx.root('scal');
-        if (NEU.gfx.brim) NEU.gfx.brim.detach();
-    stage.removeChildren().forEach(function (ch) { ch.destroy({ children: true, context: true }); });
+        var gfx = NEU.gfx, pixi = gfx.pixi, stage = gfx.root('scal'), sc = gfx.scal;
+        if (sc) sc.detach();
+        stage.removeChildren().forEach(function (ch) { ch.destroy({ children: true, context: true }); });
         stage.addChild(new pixi.Graphics().rect(0, 0, VW, VH).fill(COL.void_));
-        var dw = worldLayer(stage);
-        framePixi(dw);
-        if (dm.deathPixi) playing = dm.deathPixi(dw, px, py, ms, COL.soul) && playing;
+        view = dm.cam({ AX: AX, AY: AY, AW: AW, AH: AH }, VW, VH, px, py, 80, stripOpen);
+        if (sc) {
+          var dw = sc.begin(scalLookState(), view, VW, VH);
+          if (dm.deathPixi) playing = dm.deathPixi(dw, px, py, ms, COL.soul) && playing;
+          sc.end(stage);
+        }
         gfx.present('scal', cv);
       }
       if (deathBufRetry && ms >= (deathFirst ? 400 : 0)) playing = false; /* buffered press skips, first beat gated at 0.4s */
@@ -1819,11 +1682,16 @@
     if (!active) return;
     if (!NEU.perf || NEU.perf.paced(now)) {
       if (NEU.gfx) {
-        var gfx = NEU.gfx, pixi = gfx.pixi, stage = gfx.root('scal');
-        if (NEU.gfx.brim) NEU.gfx.brim.detach();
-    stage.removeChildren().forEach(function (ch) { ch.destroy({ children: true, context: true }); });
+        var gfx = NEU.gfx, pixi = gfx.pixi, stage = gfx.root('scal'), sc = gfx.scal;
+        if (sc) sc.detach();
+        stage.removeChildren().forEach(function (ch) { ch.destroy({ children: true, context: true }); });
         stage.addChild(new pixi.Graphics().rect(0, 0, VW, VH).fill(COL.void_));
-        framePixi(worldLayer(stage));
+        view = dm.cam({ AX: AX, AY: AY, AW: AW, AH: AH }, VW, VH, px, py, 80, stripOpen);
+        if (sc) {
+          sc.begin(scalLookState(), view, VW, VH);
+          sc.witch.witch({ x: bx, y: by, vx: 0, vy: 0, frame: 0, col: 0, mode: spared ? 'fight' : 'won', age: sinceStop(), shield: 0, cast: 0, wind: 0, hurt: 0, dash: false });
+          sc.end(stage);
+        }
         NEU.gfx.zoom = 1;
         if (NEU.glyph && NEU.glyph.compact() && NEU.glyph.drawPixi) {
           NEU.glyph.drawPixi(stage, 'check', (AX + AW / 2 | 0) - 7, (AY + AH / 2 | 0) - 10, '#FF1E12');
@@ -1854,31 +1722,8 @@
           '<span class="bh__cont"><span class="bh__soul" aria-hidden="true"></span>CONTINUE</span><br>' +
           '<small>press ' + chip('z') + ' to continue &middot; esc to leave</small>';
       }
-      /* 'static smash': stinger, no new audio file. */
-      if (NEU.sfx && NEU.sfx.stinger) NEU.sfx.stinger(3);
     }
     requestAnimationFrame(winStep);
-  }
-
-  function framePixi(root) {
-    var pixi = NEU.gfx.pixi, w = VW, h: any = VH;
-    var g = new pixi.Graphics();
-    var PL = PHASE_LOOK[ph];
-    if (!NEU.scalLook) g.rect(AX, AY, AW, AH).fill(PL.field);
-    else NEU.scalLook.draw(root, { x: AX, y: AY, aw: AW, ah: AH, w: w, h: h, ph: ph, t: t, still: rm() });
-    for (var e = 0; e < embers.length; e++) {
-      var m = embers[e], ex = (m.x * w + Math.sin(m.ph) * 6) | 0, ey = (m.y * h) | 0;
-      g.rect(ex & ~1, ey & ~1, m.s > 1 ? 4 : 2, 2).fill({ color: m.s === 3 ? PL.hi : PL.rim, alpha: 0.35 + 0.4 * (1 - m.y) });
-    }
-    var br = rm() ? 0.5 : 0.5 + 0.5 * Math.sin(t * 1.9);
-    var bm = NEU.gfx.brim;
-    if (bm) bm.edge(root, AX, AY, AW, AH, rm() ? 0 : t, ph);
-    dm.rimRectPixi(g, PL.rim, AX, AY, AW, AH, 2); dm.rimRectPixi(g, PL.hi, AX, AY, AW, AH, 2, 0.35 * br);
-    var ob = NEU.scal && NEU.scal.box;
-    if (ob) {
-      g.rect(ob.x, ob.y, ob.w, ob.h).stroke({ color: '#FF1E12', alpha: 0.45 + 0.4 * Math.sin(t * 9), width: 3 });
-    }
-    root.addChild(g);
   }
 
   /* Frame mapping from the mod source (SupremeCalamitas.cs): the
@@ -1954,73 +1799,6 @@
   /* One blitter for the whole site, in data/sheets.js — see the note
      there. The local copy this replaces pinned source x at 0, which is
      why her two-column sheet drew as two overlapping women. */
-  /* one options object for every sprite: sheetDraw reads it before it
-     returns and keeps nothing, so the same object serves each call */
-  var SPR = { scale: 1, rot: 0, glow: false, col: 0, frame: 0, alpha: undefined, glowKeys: undefined, now: 0 };
-  function spritePixi(root, key, x, y, scale, rot, glow?, col?, frame?, alpha?, glowKeys?, index?) {
-    if (index !== undefined) return bulletPixi(root, key, x, y, scale, rot, index);
-    if (!NEU.sheetDrawPixi || !root) return false;
-    SPR.scale = scale; SPR.rot = rot; SPR.glow = glow; SPR.col = col; SPR.frame = frame;
-    SPR.alpha = alpha; SPR.glowKeys = glowKeys; SPR.now = performance.now();
-    return NEU.sheetDrawPixi(root, key, x, y, SPR);
-  }
-  /* Pooled bullet sprites: sheetDrawPixi maths for the no-glow bullet
-     call, but the Container+Sprite are slots reused across frames
-     (the stage wipe below would otherwise alloc+destroy one pair per
-     bullet per frame). Slot texture is re-fetched only when the
-     frame key changes; slots stay in place (drawPixi re-adds from
-     the first transient on, to keep the interleaved z-order). */
-  var bulletPool: any[] = [];
-  var bulletClipPool: any = null, bulletMaskPool: any = null;
-  var poolMaxBullets = 0, poolMaxGlows = 0, bulletMadeSlot = false;
-  var SHOT_R = [2, 3, 4, 6];   /* the atlas's head half-heights (render/brim.ts SHOTS) */
-  function slotAt(root, index) {
-    var slot = bulletPool[index];
-    if (!slot) {
-      bulletMadeSlot = true;
-      var cont = new NEU.gfx.pixi.Container();
-      cont.__pooled = true;
-      var spr = new NEU.gfx.pixi.Sprite();
-      cont.addChild(spr);
-      slot = bulletPool[index] = { cont: cont, spr: spr, texKey: '', tail: null };
-      root.addChild(cont);
-    }
-    return slot;
-  }
-  function pad3p(n) { n = n | 0; return (n < 10 ? '00' : n < 100 ? '0' : '') + n; }
-  function bulletPixi(root, key, x, y, scale, rot, index) {
-    var sh = NEU.sheets[key]; if (!sh) return false;
-    var gfx = NEU.gfx; if (!gfx || !root) return false;
-    var n = sh.seq ? (sh.seqFrames || 1) : (sh.frames || 1), cols = sh.cols || 1;
-    var clock = sh.fps ? ((performance.now() / (1000 / sh.fps)) | 0) : 0;
-    var bcol = 0, fr, L;
-    if (sh.lin) { L = clock % sh.idle; bcol = ((L / n) | 0) % cols; fr = L % n; }
-    else fr = clock % n;
-    var im = sh.seq ? NEU.seqReady(sh, fr) : NEU.sheetReady(sh); if (!im) return false;
-    var sx = sh.seq ? 0 : bcol * sh.fw, sy = sh.seq ? 0 : fr * sh.fh;
-    var flip = scale < 0, asc = Math.abs(scale);
-    var dw = sh.fw * asc, dh = sh.fh * asc, dx = (-dw / 2) | 0, dy = (-dh / 2) | 0;
-    var slot = slotAt(root, index);
-    if (slot.tail) slot.tail.visible = false;
-    slot.spr.anchor.set(0, 0);
-    var imageKey = sh.seq ? sh.seq.replace('%03d', pad3p(fr)) : sh.src;
-    var texKey = imageKey + '/' + sx + '/' + sy + '/' + sh.fw + '/' + sh.fh;
-    if (slot.texKey !== texKey) {
-      slot.spr.texture = gfx.texture('shared/sheets/' + texKey, function () {
-        var canvas = document.createElement('canvas'); canvas.width = sh.fw; canvas.height = sh.fh;
-        var bc = canvas.getContext('2d');
-        if (bc) { bc.imageSmoothingEnabled = false; bc.drawImage(im, sx, sy, sh.fw, sh.fh, 0, 0, sh.fw, sh.fh); }
-        return canvas;
-      });
-      if (slot.spr.texture && slot.spr.texture.source) slot.spr.texture.source.scaleMode = 'nearest';
-      slot.texKey = texKey;
-    }
-    slot.cont.position.set(x, y); slot.cont.rotation = rot || 0; slot.cont.scale.x = flip ? -1 : 1;
-    slot.cont.visible = true;
-    slot.spr.position.set(dx, dy); slot.spr.rotation = 0;
-    slot.spr.scale.set((dw | 0) / sh.fw, (dh | 0) / sh.fh); slot.spr.alpha = 1;
-    return true;
-  }
   function stampPixi(root, rows, cx, cy, s, col) {
     if (dm.soul && dm.soul.stampPixi) {
       dm.soul.stampPixi(root, rows, cx, cy, s, col);
@@ -2061,32 +1839,15 @@
     if (any) root.addChild(g);
   }
   function drawPixi(now) {
-    var gfx = NEU.gfx, pixi = gfx.pixi, stage = gfx.root('scal');
-    var w = VW, h: any = VH;
-    /* Salvage the pooled bullet clip before the wipe: detaching it
-       keeps its pooled glow/bullet slots alive; transient children
-       (smoke, arrow/bomb lines, fallbacks) are destroyed here. A clip
-       destroyed by a death/win wipe or a release resets the pools. */
-    if (bulletClipPool && bulletClipPool.destroyed) {
-      bulletClipPool = null; bulletMaskPool = null; bulletPool = [];
-      poolMaxBullets = 0; poolMaxGlows = 0;
-    }
-    if (bulletClipPool) {
-      if (bulletClipPool.parent) bulletClipPool.parent.removeChild(bulletClipPool);
-      var staleKids = bulletClipPool.children.slice();
-      for (var sk = 0; sk < staleKids.length; sk++) {
-        if (!staleKids[sk].__pooled) {
-          bulletClipPool.removeChild(staleKids[sk]);
-          staleKids[sk].destroy({ children: true, context: true });
-        }
-      }
-    }
-    if (NEU.gfx.brim) NEU.gfx.brim.detach();
+    var gfx = NEU.gfx, pixi = gfx.pixi, stage = gfx.root('scal'), sc = gfx.scal;
+    var w = VW, h: any = VH, dt = lastDt || 1 / 60;
+    if (sc) sc.detach();
     stage.removeChildren().forEach(function (ch) { ch.destroy({ children: true, context: true }); });
     stage.addChild(new pixi.Graphics().rect(0, 0, w, h).fill(COL.void_));
 
-    var world = worldLayer(stage), shakeRoot = new pixi.Container();
-    world.addChild(shakeRoot);
+    view = dm.cam({ AX: AX, AY: AY, AW: AW, AH: AH }, w, h, px, py, 80, stripOpen);
+    var shakeRoot = new pixi.Container();
+    stage.addChild(shakeRoot);
     var sm = new DOMMatrix();
     var shakeShim = {
       save: function () {},
@@ -2095,161 +1856,101 @@
       restore: function () {}
     };
     var shook = NEU.juice ? NEU.juice.begin(shakeShim, w, h) : false;
-    if (shook) shakeRoot.setFromMatrix(new pixi.Matrix(sm.a, sm.b, sm.c, sm.d, sm.e, sm.f));
+    if (shook) {
+      var z = view.z || 1;
+      shakeRoot.setFromMatrix(new pixi.Matrix(sm.a, sm.b, sm.c, sm.d, Math.round(sm.e / z) * z, Math.round(sm.f / z) * z));
+    }
 
-    var ak = auraK(), br = gfx.brim;
+    var ak = auraK();
     poseStep();
-    if (ak) drawStormPixi(shakeRoot, w, h, Math.min(7, ak));
-    framePixi(shakeRoot);
-    lookPixi(shakeRoot, 'under', ak, w, h);
+    var shTarget = (invuln || willCharge) && mode !== 'intro' ? 1 : 0;
+    var shStep = dt * 60 / 12;
+    if (shTarget === 0 && shieldVis > 0 && shieldVis - shStep <= 0) ev('shieldDown', bx, by);
+    shieldVis = shieldVis < shTarget ? Math.min(shTarget, shieldVis + shStep) : Math.max(shTarget, shieldVis - shStep);
+    var bvx = (bx - prevBx) / dt, bvy = (by - prevBy) / dt;
+    prevBx = bx; prevBy = by;
 
-    if (mode !== 'won') {
-      var bodyKey = mode === 'intro' ? 'scalHood' : 'scal';
+    var loose = sc ? sc.begin(scalLookState(), view, w, h) : shakeRoot;
+    if (sc) {
       var anim = (mode === 'intro') ? { frame: 0, col: 0 } : getScalAnim();
-      if (mode !== 'intro') drawAuraPixi(shakeRoot, ak, pose.x, pose.y);
-      if (!spritePixi(shakeRoot, bodyKey, pose.x, pose.y, 2, 0, phase === 2, anim.col, anim.frame)) {
-        shakeRoot.addChild(new pixi.Graphics().rect((bx - 20) | 0, (by - 26) | 0, 40, 52).fill('#FF00A0'));
-      }
-    } else {
-      if (!spritePixi(shakeRoot, 'ashes', bx, by + 34, 1, 0)) {
-        shakeRoot.addChild(new pixi.Graphics().rect((bx - 10) | 0, (by + 20) | 0, 20, 20).fill(COL.brim));
-      }
-    }
+      var wMode = mode === 'intro' ? 'intro' : mode === 'won' ? 'won' : breakT >= 0 ? 'break' : 'fight';
+      sc.witch.witch({
+        x: mode === 'won' ? bx : pose.x,
+        y: mode === 'won' ? by : pose.y,
+        vx: bvx, vy: bvy,
+        frame: anim.frame, col: anim.col,
+        mode: wMode,
+        age: breakT >= 0 ? breakT : t,
+        shield: shieldVis,
+        cast: Math.max(0, 1 - (t - castAt) / 0.3),
+        wind: poseWind,
+        hurt: 0,
+        dash: scalAnimState === 'charging' || !!(NEU.scalAtk && NEU.scalAtk.afterimages && NEU.scalAtk.afterimages().length)
+      });
 
-    if ((invuln || willCharge) && mode !== 'intro') {
-      var shk = Math.sin(now / 160) * 3;
-      /* Snapped to clean half-step/integer pixel scales (72x72 @1.5=108, 76x86 @1=76x86, 50x42 @1=50x42); non-hitbox overlays. */
-      spritePixi(shakeRoot, 'scalShield', bx, by, 1.5, 0, false, 0, 0, 0.55);
-      spritePixi(shakeRoot, 'scalShieldTop', bx, by - 6 + shk, 1, 0);
-      spritePixi(shakeRoot, 'scalShieldBot', bx, by + 30 - shk, 1, 0);
-    }
+      if (NEU.scalAtk.drawPixi) NEU.scalAtk.drawPixi(sc);
 
-    if (NEU.scalAtk.drawPixi) NEU.scalAtk.drawPixi(shakeRoot);
-    drawEmbersPixi(shakeRoot);
-
-    var bulletClip = bulletClipPool;
-    if (!bulletClip) {
-      bulletClip = bulletClipPool = new pixi.Container();
-      bulletMaskPool = new pixi.Graphics().rect(AX, AY, AW, AH).fill(0xffffff);
-      bulletMaskPool.__pooled = true;
-      bulletClip.addChild(bulletMaskPool);
-    }
-    bulletClip.mask = bulletMaskPool;
-    shakeRoot.addChild(bulletClip);
-    if (dm.glowPixi) for (var gb = 0; gb < booms.length; gb++)
-      dm.glowPixi(bulletClip, booms[gb].x, booms[gb].y, 56, '#8E0E18', 1 - booms[gb].t / 0.8, gb);
-    if (dm.hideGlowPool) dm.hideGlowPool(bulletClip, booms.length);
-    /* Fixed pooled slots keep their child order; a transient
-       (arrow/bomb/fallback) or a newly grown pool appends at the
-       end, so from that point on each slot is re-added to restore
-       the interleaved order. No transient: no re-adds. */
-    var tailMoved = bullets.length > poolMaxBullets || booms.length > poolMaxGlows;
-    if (bullets.length > poolMaxBullets) poolMaxBullets = bullets.length;
-    if (booms.length > poolMaxGlows) poolMaxGlows = booms.length;
-    /* Biggest first, so the smallest bullet draws on top (P1-9). The
-       pool slot follows draw order (di), not spawn order (i). */
-    var bOrder = dm.drawOrder ? dm.drawOrder(bullets) : null;
-    for (var di = 0; di < bullets.length; di++) {
-      var i = bOrder ? bOrder[di] : di;
-      var b = bullets[i], sz = (b.r * 2) | 0;
-      var kind = b.k === 1 ? 2 : b.k === 2 ? 3 : (b.k === 3 || b.k === 5) ? 1 : 0;
-      var lk = LOOK[b.look || b.tag], brot = b.rot || 0, sp2 = b.vx * b.vx + b.vy * b.vy;
-      var va = sp2 > 4 ? Math.atan2(b.vy, b.vx) : brot;
-      if (lk) {
-        if (lk.spin === null) brot = 0;
-        else if (b.vx || b.vy) brot = lk.key === 'scalDemon'
-          ? Math.atan(b.vy / (b.vx || 1e-6)) : va + lk.spin;
+      var bOrder = dm.drawOrder ? dm.drawOrder(bullets) : null;
+      for (var di = 0; di < bullets.length; di++) {
+        var i = bOrder ? bOrder[di] : di;
+        sc.shots.shot(bullets[i], di);
       }
-      if (b.look === 'arrow' && b.age < 1 / 3) {
-        bulletClip.addChild(new pixi.Graphics()
-          .moveTo(b.x, b.y).lineTo(b.x + Math.cos(va) * 1200, b.y + Math.sin(va) * 1200)
-          .stroke({ color: '#DA2A1C', alpha: 0.8 * Math.sin(Math.PI * b.age * 3), width: 2 }));
-        tailMoved = true;
+      for (var bm = 0; bm < booms.length; bm++) {
+        var o = booms[bm];
+        sc.shots.burst(o.x, o.y, 56, Math.min(1, o.t / 0.8));
       }
-      if (b.tag === 'bomb' && b.fuse !== undefined && b.fuse < 1.6) {
-        var bk = Math.min(1, (1.6 - b.fuse) / 0.4), hot = b.fuse < 0.6;
-        bulletClip.addChild(new pixi.Graphics().circle(b.x | 0, b.y | 0, 56)
-          .stroke({ color: hot && Math.sin(t * 6.3) > 0 ? '#DA2A1C' : '#8A4CD0', alpha: bk, width: 2 }));
-        tailMoved = true;
+      for (var ms = 0; ms < myShots.length; ms++) {
+        var msh = myShots[ms];
+        sc.shots.mine(msh.x, msh.y, msh.vx, msh.vy, msh.kind === 'buster', msh.age || 0);
       }
-      /* big shots light the floor under them */
-      if (br && kind) br.light(b.x, AY + AH - 2, 24 + b.r * 7, 0.7 * Math.max(0, 1 - (AY + AH - b.y) / (AH * 0.8)));
-      var frm = (((b.age || 0) * 14) | 0) + di, drawn = false;
-      if (br && !lk) {
-        var tex = br.shot(kind, sp2 < 400 ? 0 : sp2 < 62500 ? 1 : 2, frm), slot = slotAt(bulletClip, di);
-        slot.spr.texture = tex; slot.texKey = '';
-        slot.spr.anchor.set(tex.ax, 0.5); slot.spr.position.set(0, 0);
-        slot.spr.scale.set(Math.max(1, Math.round(b.r / SHOT_R[kind])));
-        slot.cont.position.set(b.x, b.y); slot.cont.rotation = va; slot.cont.scale.x = 1; slot.cont.visible = true;
-        if (slot.tail) slot.tail.visible = false;
-        drawn = true;
-      } else {
-        var sheetKey = lk ? lk.key : ['dart', 'hellblast', 'fireblast', 'gigablast'][kind];
-        drawn = spritePixi(bulletClip, sheetKey, b.x, b.y, lk ? lk.sc : [0.55, 0.5, 0.65, 0.75][kind], brot, undefined, undefined, undefined, undefined, undefined, di);
-        if (drawn && br) {
-          var sl = bulletPool[di], tl = sl.tail;
-          if (!tl) { tl = sl.tail = new pixi.Sprite(); tl.anchor.set(1, 0.5); tl.scale.set(2); sl.cont.addChildAt(tl, 0); }
-          tl.texture = br.tail(frm); tl.rotation = va - brot; tl.visible = sp2 > 400;
+      if (myBeam) {
+        var mb = myBeam, bph = mb.charge < BEAM_CHARGE ? 'charge' : (mb.fire > BEAM_FIRE - 0.15 ? 'fade' : 'fire');
+        if (bph === 'charge') {
+          sc.marks.lane(mb.x0, mb.y0, mb.x0 + Math.cos(mb.ang) * mb.len, mb.y0 + Math.sin(mb.ang) * mb.len, 2, Math.min(1, mb.charge / BEAM_CHARGE));
+        } else {
+          sc.beams.ray(mb.x0, mb.y0, mb.x0 + Math.cos(mb.ang) * mb.len, mb.y0 + Math.sin(mb.ang) * mb.len, 7, {
+            grow: bph === 'fire' ? Math.min(1, mb.fire * 60 / 16) : 1,
+            fade: bph === 'fade' ? Math.max(0, (BEAM_FIRE - mb.fire) / 0.15) : 1,
+            ramp: 'soul', mouth: true, splash: true
+          });
+          if (mb.shook !== mb.n && NEU.juice && NEU.juice.hit) {
+            mb.shook = mb.n;
+            NEU.juice.hit('small', { dx: Math.cos(mb.ang), dy: Math.sin(mb.ang), shake: 0.06, zone: 'fight' });
+          }
         }
       }
-      if (!drawn) {
-        var bg2 = new pixi.Graphics();
-        bg2.rect((b.x - b.r) | 0, (b.y - b.r) | 0, sz, sz).fill(b.c);
-        if (b.k === 2) bg2.rect((b.x - 3) | 0, (b.y - 3) | 0, 6, 6).fill(COL.brimHi);
-        bulletClip.addChild(bg2);
-        tailMoved = true;
-      } else {
-        if (bulletMadeSlot) { tailMoved = true; bulletMadeSlot = false; }
-        if (tailMoved) bulletClip.addChild(bulletPool[di].cont);
+      if (sep && NEU.scalWorm && NEU.scalWorm.drawPixi) NEU.scalWorm.drawPixi(sc, now);
+      if (ringOn && NEU.scalSeekers && NEU.scalSeekers.drawPixi) NEU.scalSeekers.drawPixi(sc, now);
+      for (var q = 0; q < hearts.length; q++) {
+        sc.cast.heart(hearts[q].x, hearts[q].y, 0, q);
+      }
+      var poses = broNext() || [];
+      for (var r = 0; r < bros.length; r++) {
+        var br = bros[r], pz = null;
+        for (var pq = 0; pq < poses.length; pq++) if (poses[pq].b === br) pz = poses[pq];
+        var rot = Math.atan2(py - br.y, px - br.x);
+        var bSh = NEU.sheets && NEU.sheets[br.kind === 'fist' ? 'cataclysm' : 'catastrophe'];
+        var k = pz ? pz.k : 0;
+        var atkF = bSh && k ? bSh.atk[0] + Math.round(k * (bSh.atk[1] - bSh.atk[0])) : 0;
+        sc.cast.bro({
+          kind: br.kind === 'fist' ? 'fist' : 'blade',
+          x: br.x, y: br.y, vx: 0, vy: 0,
+          face: px > br.x ? -1 : 1,
+          frame: atkF, wind: k, dash: br.dash > 0, mad: !!br.enraged, hurt: 0, id: r
+        });
+        if (pz) broTelegraphMarks(sc.marks, br, pz, rot);
       }
     }
-    for (var bh2 = bullets.length; bh2 < bulletPool.length; bh2++) bulletPool[bh2].cont.visible = false;
-    for (var bm = 0; bm < booms.length; bm++) {
-      var o = booms[bm];
-      /* 54x56 @1.0 = exact 1:1 native pixel scale (non-hitbox explosion VFX). */
-      spritePixi(shakeRoot, 'scalBoom', o.x, o.y, 1, 0, false, 0, Math.min(7, (o.t / 0.1) | 0));
-    }
-    var miniG = myShots.length ? new pixi.Graphics() : null;
-    for (var ms = 0; ms < myShots.length; ms++) {
-      drawSoulShotPixi(shakeRoot, myShots[ms], miniG);
-    }
-    if (miniG) shakeRoot.addChild(miniG);
-    if (myBeam && NEU.scalBeam && NEU.scalBeam.drawPixi) {
-      var mb = myBeam, bph = mb.charge < BEAM_CHARGE ? 'charge' : (mb.fire > BEAM_FIRE - 0.15 ? 'fade' : 'fire');
-      NEU.scalBeam.drawPixi(shakeRoot, mb.x0, mb.y0, mb.ang, mb.len, 0.6,
-        bph === 'charge' ? mb.charge / BEAM_CHARGE : bph === 'fade' ? (mb.fire - BEAM_FIRE + 0.15) / 0.15 : Math.min(1, mb.fire * 60 / 16),
-        bph, 'soul');
-      if (bph !== 'charge' && mb.shook !== mb.n && NEU.juice && NEU.juice.hit) {
-        mb.shook = mb.n;
-        NEU.juice.hit('small', { dx: Math.cos(mb.ang), dy: Math.sin(mb.ang), shake: 0.06, zone: 'fight' });
-      }
-    }
-    drawRingsPixi(shakeRoot, lastDt);
-    if (sep && NEU.scalWorm && NEU.scalWorm.drawPixi) NEU.scalWorm.drawPixi(shakeRoot, now);
-    if (ringOn && NEU.scalSeekers && NEU.scalSeekers.drawPixi) NEU.scalSeekers.drawPixi(shakeRoot, now);
-    for (var q = 0; q < hearts.length; q++) {
-      var hx = hearts[q].x, hy = hearts[q].y;
-      /* 44x61 @0.5 = exact 2:1 nearest downscale (22x30), still inside the r=18 (36x36) hitbox. */
-      if (!spritePixi(shakeRoot, 'heart', hx, hy, 0.5, 0)) {
-        shakeRoot.addChild(new pixi.Graphics().rect((hx - 7) | 0, (hy - 7) | 0, 14, 14).fill('#C2405F'));
-      }
-    }
-    var poses = broNext() || [];
-    for (var r = 0; r < bros.length; r++) {
-      var pz = null;
-      for (var pq = 0; pq < poses.length; pq++) if (poses[pq].b === bros[r]) pz = poses[pq];
-      drawBroPixi(shakeRoot, bros[r], pz);
-    }
-    if (dm.drawFlashPixi) dm.drawFlashPixi(shakeRoot, F, bx, by, 64);
-    if (mode !== 'won' && dm.drawFXPixi) dm.drawFXPixi(shakeRoot, F, inv);
-    for (var sw = 0; sw < F.swings.length; sw++) drawSwingPixi(shakeRoot, F.swings[sw]);
-    drawSparksPixi(shakeRoot, lastDt);
+
+    if (dm.drawFlashPixi) dm.drawFlashPixi(loose, F, bx, by, 64);
+    if (mode !== 'won' && dm.drawFXPixi) dm.drawFXPixi(loose, F, inv);
+    for (var sw = 0; sw < F.swings.length; sw++) drawSwingPixi(loose, F.swings[sw]);
     if (rageMode > 0) {
-      shakeRoot.addChild(new pixi.Graphics().circle(Math.round(px), Math.round(py), 14 + Math.sin(now / 80) * 2)
+      loose.addChild(new pixi.Graphics().circle(Math.round(px), Math.round(py), 14 + Math.sin(now / 80) * 2)
         .fill({ color: '#E4C46A', alpha: 0.35 }));
     }
     if (shieldT > 0) {
-      shakeRoot.addChild(new pixi.Graphics().circle(Math.round(px), Math.round(py), 16 + Math.sin(now / 90) * 1.5)
+      loose.addChild(new pixi.Graphics().circle(Math.round(px), Math.round(py), 16 + Math.sin(now / 90) * 1.5)
         .stroke({ color: '#B8E6FF', alpha: 0.8, width: 3 }));
     }
     if (charging && chargeF > 0.05) {
@@ -2257,19 +1958,36 @@
       var cg = new pixi.Graphics();
       cg.moveTo(Math.round(px), Math.round(py) - 12).arc(Math.round(px), Math.round(py), 12, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * fr)
         .stroke({ color: fr >= 1 ? '#E8FBFF' : '#7FE6FF', width: 2 });
-      shakeRoot.addChild(cg);
+      loose.addChild(cg);
     }
     if (NEU.juice) {
-      drawJuicePartsPixi(shakeRoot, 1 / 60);
-      NEU.juice.end(shakeShim, shook);
+      drawJuicePartsPixi(loose, 1 / 60);
     }
+    if (showHitboxes) {
+      var dbg = new pixi.Graphics();
+      dbg.circle(px, py, PLAYER_R).stroke({ color: '#00FF00', width: 1 });
+      if (mode === 'fight' && !invuln) {
+        dbg.circle(bx, by, 34).stroke({ color: '#FF4444', width: 1 });
+        dbg.circle(bx, by, 40).stroke({ color: '#00FF00', width: 1 });
+      }
+      for (i = 0; i < bullets.length; i++) dbg.circle(bullets[i].x, bullets[i].y, bullets[i].r).stroke({ color: '#00FF00', width: 1 });
+      for (q = 0; q < hearts.length; q++) dbg.circle(hearts[q].x, hearts[q].y, 18).stroke({ color: '#00FF00', width: 1 });
+      if (sep && NEU.scalWorm) {
+        var wh = NEU.scalWorm.head();
+        dbg.circle(wh.x, wh.y, 30).stroke({ color: '#00FF00', width: 1 });
+      }
+      for (r = 0; r < bros.length; r++) dbg.circle(bros[r].x, bros[r].y, HB.broReach).stroke({ color: '#00FF00', width: 1 });
+      loose.addChild(dbg);
+    }
+    if (sc) sc.end(shakeRoot);
+    if (NEU.juice) NEU.juice.end(shakeShim, shook);
 
     var rift = NEU.scalAtk.rift ? NEU.scalAtk.rift() : null;
     var off = rift ? splitOffset(rift.t / 60, rm()) : 0;
-    if (off > 0) { splitViewPixi(stage, { ang: rift.ang, cx: view.x + rift.cx * view.z, cy: view.y + rift.cy * view.z }, off); world = dm.camLayer(stage, view); }
+    if (off > 0) { splitViewPixi(stage, { ang: rift.ang, cx: view.x + rift.cx * view.z, cy: view.y + rift.cy * view.z }, off); }
     NEU.gfx.zoom = 1;
     lookPixi(stage, 'over', ak, w, h);
-    var over = dm.camLayer(stage, view);   /* back in the box, above the fog */
+    var over = dm.camLayer(stage, view);   /* back in the box, above the picture */
     NEU.gfx.zoom = 1;
     if (ak && mode === 'fight') {
       over.addChild(new pixi.Graphics().circle(Math.round(px), Math.round(py), 10).stroke({
@@ -2345,20 +2063,7 @@
     }
 
     if (showHitboxes) {
-      var dbg = new pixi.Graphics();
-      dbg.circle(px, py, PLAYER_R).stroke({ color: '#00FF00', width: 1 });
-      if (mode === 'fight' && !invuln) {
-        dbg.circle(bx, by, 34).stroke({ color: '#FF4444', width: 1 });
-        dbg.circle(bx, by, 40).stroke({ color: '#00FF00', width: 1 });
-      }
-      for (i = 0; i < bullets.length; i++) dbg.circle(bullets[i].x, bullets[i].y, bullets[i].r).stroke({ color: '#00FF00', width: 1 });
-      for (q = 0; q < hearts.length; q++) dbg.circle(hearts[q].x, hearts[q].y, 18).stroke({ color: '#00FF00', width: 1 });
-      if (sep && NEU.scalWorm) {
-        var wh = NEU.scalWorm.head();
-        dbg.circle(wh.x, wh.y, 30).stroke({ color: '#00FF00', width: 1 });
-      }
-      for (r = 0; r < bros.length; r++) dbg.circle(bros[r].x, bros[r].y, HB.broReach).stroke({ color: '#00FF00', width: 1 });
-      over.addChild(dbg);
+      /* drawn in loose above */
     }
 
     gfx.present('scal', cv);
@@ -2444,6 +2149,7 @@
       say('* brimstone, from your own soul.');
     } else if (o.fx === 'shield') {
       tp = Math.max(0, tp - o.cost); shieldT = 30;
+      ev('shieldUp', px, py);
       say('* the barrier blooms. it will take one hit.');
     } else if (o.fx === 'nova') {
       tp = Math.max(0, tp - o.cost);
@@ -2458,7 +2164,7 @@
       return;
     } else {
       rage = 0; rageMode = 1; rageModeT = 8;
-      sfxPlay('giga-hit');
+      ev('gigaBurst', px, py);
       if (NEU.juice) NEU.juice.burst(px, py, 14, '#E4C46A', 1.2);
       say('* rage. everything strikes twice.');
     }
@@ -2768,7 +2474,7 @@
       else if (s === 'large') NEU.juice.hit('large', { dx: px - bx, dy: py - by });
       else NEU.juice.hit('small');
     },
-    sfx: function (n) { sfxPlay(n); },
+    ev: ev,
     hit: function () { if (inv <= 0 && mode !== 'won') hitPlayer(); },
     dashI: function () { return F.dashI; },
     over: function () { return !running; },
@@ -2864,7 +2570,7 @@
        close() clears the flag so a reopened fight re-inits fresh. The
        target closure reads bx/by live — she is what the worm charges. */
     if (NEU.scalWorm && !scalWormReady) {
-      NEU.scalWorm.init({ ctx: ctx, AX: AX, AY: AY, AW: AW, AH: AH,
+      NEU.scalWorm.init({ ctx: ctx, AX: AX, AY: AY, AW: AW, AH: AH, ev: ev,
                           target: function () { return { x: bx, y: by }; } });
       scalWormReady = true;
     }
@@ -2873,7 +2579,7 @@
        reads bx/by live — startSeekers parks her at arena centre and
        the ring spins around THAT. */
     if (NEU.scalSeekers && !seekersReady) {
-      NEU.scalSeekers.init({ ctx: ctx, AX: AX, AY: AY, AW: AW, AH: AH,
+      NEU.scalSeekers.init({ ctx: ctx, AX: AX, AY: AY, AW: AW, AH: AH, ev: ev,
                              target: function () { return { x: bx, y: by }; } });
       seekersReady = true;
     }
@@ -2885,9 +2591,10 @@
     introDur = enteredOnce ? 0.3 : TUNE.intro; enteredOnce = true; deathBufRetry = false;
     px = AX + AW / 2; py = AY + AH - 60;
     F = dm.fight(px, py, { dashCd: dm.BOSS_DASH_CD });
-    bx = AX + AW / 2; by = AY - 24; clampBoss();
+    bx = AX + AW / 2; by = AY - 24; clampBoss(); prevBx = bx; prevBy = by; shieldVis = 0;
     say('* the small one was not small.');
-    running = true; last = performance.now(); acc = 0; prevSnap = null;
+    ev('intro', bx, by);
+    running = true; stopAt = 0; last = performance.now(); acc = 0; prevSnap = null;
     if (!NEU.kernel) requestAnimationFrame(stepFn);
     if (NEU.kernel) NEU.kernel.push('scal');
     dbgLog('open tier=' + tierName() + ' hp=' + hpPct() + '% introDur=' + introDur + ' skipFrac=' + skipFrac + ' mode=' + mode); if (introDur < TUNE.intro) dbgLog('intro skip (shortened) introDur=' + introDur); dbgTrans('scal-open');
@@ -2900,6 +2607,7 @@
     cineOff();
     if (NEU.talk && NEU.talk.close) NEU.talk.close();
     freeSplitTex();
+    if (NEU.gfx && NEU.gfx.scal) NEU.gfx.scal.close();
     if (NEU.gfx) NEU.gfx.release('scal');
     if (NEU.kernel && NEU.kernel.current() === 'scal') NEU.kernel.pop();
     F.pops = []; endPh();

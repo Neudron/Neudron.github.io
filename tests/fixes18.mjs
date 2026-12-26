@@ -127,9 +127,10 @@ console.log('\n1. sepulcher sheets + worm body');
      /var SEG_SPACING\s*=\s*34;/.test(WORM));
   ok('beads recomputed every tick',
      /function tick\(dt\)/.test(WORM) && /recordTrail\(\);\s+rebuildBeads\(\);/.test(WORM));
-  ok('draw renders alternating body sprites',
-     /if \(i % 4 === 3\)\s*\{[^}]*key = 'sepulBodyAlt';[\s\S]{0,120}?key = \(i % 2\) \? 'sepulHeart' : 'sepulBody';/.test(WORM));
-  ok('tail drawn at the trail end', /spritePixi\(root, 'sepulTail'/.test(WORM));
+  ok('draw routes the worm body through gfx.scal.cast.worm',
+     /sc\.cast\.worm\(/.test(WORM) && /beads/.test(WORM));
+  ok('draw uses the head rotation and dash/wind state',
+     /var hrot = Math\.atan2\(head\.vy, head\.vx\) \+ HALF_PI;/.test(WORM));
 }
 
 /* ═══ 2. hearts on the body, not the head ═════════════════════════*/

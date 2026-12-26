@@ -37,7 +37,7 @@
 
   /* ── state ─────────────────────────────────────────────────────── */
   var AX = 0, AY = 0, AW = 640, AH = 480;
-  var targetFn = null;
+  var targetFn = null, evFn = null;
   var seekers = [], darts = [];
   var ringAng = 0, spawned = false;
 
@@ -101,6 +101,7 @@
       if (s.cd > 0) continue;
       s.cd += VOLLEY_EVERY;
       var p = predict(s.x, s.y), a = Math.atan2(p.y - s.y, p.x - s.x);
+      if (evFn) evFn('seekShoot', s.x, s.y, 1);
       darts.push({ x: s.x, y: s.y,
                    vx: Math.cos(a) * DART_SPEED,
                    vy: Math.sin(a) * DART_SPEED,
@@ -150,6 +151,7 @@
       if (dist(s.x, s.y, x, y) < SEEKER_R + r) {
         s.hp--;
         if (s.hp <= 0) {
+          if (evFn) evFn('seekDie', s.x, s.y, 1);
           if (NEU.juice) NEU.juice.burst(s.x, s.y, 10, '#FF4A2A', 1.2);
           seekers.splice(i, 1); dbgLog('seeker down alive=' + seekers.length);
         }
@@ -161,31 +163,17 @@
   function alive() { return seekers.length; }
 
 
-  function drawPixi(root, now) {
-    var gfx = NEU.gfx;
-    if (!gfx || !root || !spawned) return;
-    var pixi = gfx.pixi, i, d, s;
+  function drawPixi(sc, now) {
+    if (!sc || !sc.cast || !spawned) return;
+    var i, d, s;
     for (i = 0; i < darts.length; i++) {
       d = darts[i];
-      if (gfx.brim) { gfx.brim.dart(d.x, d.y, d.vx, d.vy, 0, ((now / 70) | 0) + i); continue; }
-      if (!spritePixi(root, 'dart', d.x, d.y, 0.5, Math.atan2(d.vy, d.vx) + Math.PI / 2, now)) {
-        var dg = new pixi.Graphics();
-        dg.rect((d.x - d.r) | 0, (d.y - d.r) | 0, d.r * 2, d.r * 2).fill('#FF4A2A').stroke({ color: '#FFE0C0', width: 1 });
-        root.addChild(dg);
-      }
+      sc.shots.shot(d, i);
     }
     for (i = 0; i < seekers.length; i++) {
       s = seekers[i];
-      for (var e = 0; gfx.brim && e < 3; e++) {
-        var q = now / 260 + i + e * 2.09;
-        gfx.brim.ember(s.x + Math.cos(q) * 20, s.y + Math.sin(q) * 20, 2, e ? 1 : 2, 0.9);
-      }
       var rot = Math.atan2(s.y - (AY + AH / 2), s.x - (AX + AW / 2));
-      if (!spritePixi(root, 'soulSeeker', s.x, s.y, 0.7, rot, now, ['soulSeekerGlow'])) {
-        var sg = new pixi.Graphics();
-        sg.rect((s.x - 12) | 0, (s.y - 12) | 0, 24, 24).fill('#E0405A');
-        root.addChild(sg);
-      }
+      sc.cast.seeker(s.x, s.y, rot, 0, 0, i);
     }
   }
 
@@ -202,6 +190,7 @@
       opts = opts || {};
       setArena(opts.AX, opts.AY, opts.AW, opts.AH);
       targetFn = typeof opts.target === 'function' ? opts.target : null;
+      evFn = typeof opts.ev === 'function' ? opts.ev : null;
       seekers = [];
       darts = [];
       ringAng = 0;
