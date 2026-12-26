@@ -328,7 +328,9 @@
         hide(); log(NEU.engine.enter(id, p[1]) ? 'warped to ' + id + '.' : 'could not enter ' + id + '.'); return;
       }
       if (NEU.plat && NEU.plat.levels && NEU.plat.levels[id]) {
-        hide(); log(NEU.plat.open(id) ? 'warped to ' + id + '.' : 'could not open ' + id + '.'); return;
+        hide(); log(NEU.plat.open(id) ? 'warped to ' + id + '.' : 'could not open ' + id + '.');
+        if (id === 'd10' && p[1] === 'polt' && NEU.dgnPolt) { NEU.save.give('boss_key'); NEU.dgnPolt.begin(Number(p[2]) || 0); }   /* tp d10 polt [phase 0..3]: straight into the fight, 3 = the climb */
+        return;
       }
       log('no area "' + id + '". try: tp');
     },
