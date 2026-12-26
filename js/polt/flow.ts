@@ -5,6 +5,7 @@ import { TUNE, type Ctx } from './sim.ts';
 import { byId } from './atk/index.ts';
 import { climb } from './climb.ts';
 import { harry } from './atk/slam.ts';
+import { despair } from './atk/last.ts';
 
 /** fixed, fast then precise, so it can be learned; the studio edits it */
 export const ORDER: Record<string, string[]> = {
@@ -91,7 +92,7 @@ export function* enter(c: Ctx, ph: number): Script {
     s.water = s.waterTo = ph === 1 || ph === 2 ? TUNE.water : 0; s.red = ph === 2 ? 1 : 0; s.ledges = [ph < 2, ph < 2, true];
     yield 40; return;
   }
-  b.soft = 0; s.emit('cue', { s: 'heart', n: s.tier > 0.46 ? 1 : 2 }); c.shake(0.7); c.sfx('roar');
+  b.soft = 0; s.emit('cue', { s: 'heart', n: s.tier > 0.46 ? 1 : 2 }); c.shake(0.7); c.sfx('phase/' + (ph + 1)); c.wave();
   yield* rise(c, 36);
   if (ph === 1) yield* flood(c); else if (ph === 2) yield* tear(c);
   b.soft = 1;
@@ -107,7 +108,8 @@ export function* fight(c: Ctx, from = 0): Script {
       yield* turn(c, a);
     }
   }
-  s.phase = 3; s.act = 'climb'; s.emit('music', { n: 3 });
-  yield* climb(c);
+  s.phase = 3; s.emit('music', { n: 3 });
+  if (!s.past) { s.act = 'despair'; yield* despair(c); s.past = true; }
+  s.act = 'climb'; yield* climb(c);
   s.act = 'won'; s.over = true; s.emit('music', { s: 'won', n: -1 });
 }

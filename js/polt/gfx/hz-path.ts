@@ -1,9 +1,8 @@
-/* The way a held hazard will fly, as dots, computed once from its own data with the sim's stepper. Lane G3. */
+/* The way a held hazard will fly, as a thin pale dashed line, computed once from its own data with the sim's stepper. Lane G3. */
 import { cloneP, stepP } from '../hz.ts';
 import { R, type PHz } from '../types.ts';
-import { PALS } from './hz-art.ts';
 
-const GAP = 11, SOON = 60;
+const GAP = 9, SOON = 60;
 const cache = new WeakMap<PHz, number[]>();
 
 /** [x, y, dx, dy, ...]: where it will be, and which way it is heading there */
@@ -20,15 +19,15 @@ function path(h: PHz): number[] {
   }
   return p;
 }
-/** a dashed line, so a path reads as a path and not as dust. It shows for the last second before the flight; the far end is dimmer */
-export function dots(c: any, h: PHz, pal: number): void {
+/** it shows for the last second before the flight; the far end is dimmer. Gold: it can be batted */
+export function dots(c: any, h: PHz, gold: boolean, hot: boolean): void {
   if (h.warn - h.t > SOON) return;
   const p = path(h); if (!p.length) return;
-  const col = PALS[pal], a = c.globalAlpha, half = p.length >> 1;
+  const a = c.globalAlpha, half = p.length >> 1;
+  c.fillStyle = gold ? '#FFD36A' : hot ? '#FF6A98' : '#A8DCE8';
   for (let i = 0; i < p.length; i += 4) {
-    if (i === 0 || (i >= half && i - 4 < half)) { c.globalAlpha = a * (i ? 0.65 : 1); c.fillStyle = col.edge; }
-    const x = p[i] - 1, y = p[i + 1] - 1;
-    c.fillRect(Math.round(x), Math.round(y), 2, 2); c.fillRect(Math.round(x + p[i + 2] * 2), Math.round(y + p[i + 3] * 2), 2, 2); c.fillRect(Math.round(x + p[i + 2] * 4), Math.round(y + p[i + 3] * 4), 2, 2);
+    c.globalAlpha = a * (gold ? 0.9 : 0.6) * (i >= half ? 0.6 : 1);
+    for (let k = 0; k < 5; k++) c.fillRect(Math.round(p[i] + p[i + 2] * k - 0.5), Math.round(p[i + 1] + p[i + 3] * k - 0.5), gold ? 2 : 1, gold ? 2 : 1);
   }
   c.globalAlpha = a;
 }

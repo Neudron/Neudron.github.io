@@ -75,6 +75,9 @@ claimed for any row below; none is APPROVED. See `plans/neu-v3/ASSET_MANIFEST.md
 | Calamity Mod (Supreme Calamitas, Polterghast, projectiles, 5 dungeon NPCs) | `img/act4/calamity/` | Calamity Team / Azafure, LLC. Proprietary, all rights reserved. | none claimed |
 | Calamity Mod exo mechs (Ares, Thanatos, Artemis, Apollo, Draedon, their weapons and shots) | `img/act4/exo/`, sounds in `audio/act4/exo/` | Calamity Team / Azafure, LLC. Proprietary, all rights reserved. Repacked and re-encoded by `scripts/exo/atlas.mjs` and `scripts/exo/audio.mjs`; repainted at run time. Added 2026-12-24. OWNER-APPROVED FAN USE (owner decision, 2026-12-24), NOT CLEARED. | none claimed |
 | Polterghast rig: body, claws, chain | `img/act4/polt/` | Cut, posed and shrunk from the Calamity Mod sprites above by `scripts/polt/rig.mjs`. Calamity Team / Azafure, LLC. Proprietary, all rights reserved. Added 2026-12-26. | none claimed |
+| Infernum Mode Polterghast sounds (dash roars, soul and vortex shots, death) | `audio/act4/polt/` (`carousel-lunge`, `geyser-burst`, `choir-lunge`, `bull-lunge`, `rings-*`, `carousel-burst`, `soul*`, `flower-bloom`, `flower-breath`, `claw-sweep`, `claw-swing`, `vortex-shoot`, `death`) | InfernumTeam/InfernumMode, Copyright (c) 2025 Javyz. Cut, pitched and re-encoded by `scripts/polt/sfx.mjs`. Added 2026-12-26. | MIT |
+| Calamity Mod Polterghast sounds (spawn, phase changes, phantom, hit, laser and rocket shots) | `audio/act4/polt/` (`roar`, `phase-2`, `phase-3`, `choir-split`, `desp-close`, `desp-beam`, `desp-burst`, `hit`) | Calamity Team / Azafure, LLC. Proprietary, all rights reserved. From CalamityModPublic; cut, pitched and re-encoded by `scripts/polt/sfx.mjs`. Added 2026-12-26, on the precedent of the owner's 2026-12-24 decision for the Exo sounds; NOT CLEARED. | none claimed |
+| Infernum Mode Polterghast art (soul masks, vortex, light column), Copyright (c) 2025 Javyz | `img/act4/polt/infernum/` | InfernumMode `Content/BehaviorOverrides/BossAIs/Polterghast/` (`SoulMedium`, `SoulLarge`, both `Cyan`, `GhostlyVortex`, `Light`), halved to room pixels; `js/polt/gfx/` tints and turns them in the browser. Added 2026-12-26. | MIT |
 | Undertale sprites (Act I–III and props) | `img/act123/`, `img/act4/undertale/` | Toby Fox. | none claimed |
 | Deltarune atlases (TV Time, equipment icons, zone tiles) | `img/act4/deltarune/`, `img/act4/tiles/` | Toby Fox. | none claimed |
 | Deltarune UI panel-kit crops (dark-world dialog box 9-slice, C-menu icons, star) | `img/act4/deltarune/ui/dwbox.png`, `menu-icons.png`, `star.png` | Toby Fox. Cropped 2026-11-23 from the Spriters Resource sheets `fan/deltarune/hud.png` (asset 110733) and `battle-menu.png` (asset 110943), which themselves stay unshipped. Drawn by the deck, main menu, difficulty picker and settings (`css/game.css` DR panel kit). Ships under the owner's 2026-11-21 fan-use decision; NOT CLEARED. | none claimed |
@@ -101,7 +104,7 @@ Attack ideas, timings and the act structure of `js/exo/` follow these mods. The 
 
 `js/polt/` is our own code. Its attacks follow the Polterghast of Infernum Mode, `PolterghastBehaviorOverride.cs` at
 InfernumTeam/InfernumMode d8a013a8065e6bf4b65a7fc0ac3dbb688b60f937; each attack names the part it follows (`ref`). Its sounds, `audio/act4/polt/`,
-are synthesised by `scripts/polt/sfx.mjs`, nothing in them is sampled. Wrath of the Gods has no licence: it gave ideas about staging only, no code, numbers, art or sound.
+are built by `scripts/polt/sfx.mjs`: the Infernum and Calamity samples in the rows above, everything else synthesised. Wrath of the Gods has no licence: it gave ideas about staging only, no code, numbers, art or sound.
 
 Infernum Mode is MIT licensed, Copyright (c) 2025 Javyz:
 

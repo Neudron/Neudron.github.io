@@ -6,7 +6,7 @@ export const POSES = { hang: 8, wind: 4, lunge: 2, cling: 4, stuck: 6, fallen: 4
 export const GEAR = { cell: 32, turns: 32, iron: 0, gold: 1, dead: 2, shut: 3, open: 4, hot: 5, cut: 6, loose: 7 } as const;
 /** lean comes in steps, never a smooth turn of a small sprite */
 export const STEPS = 24;
-export const PLAIN = 0, FLASH = 1, PALE = 2, RIM = 3;
+export const PLAIN = 0, FLASH = 1, PALE = 2, RIM = 3, CYAN = 4, RED = 5;
 
 const pics: any[] = [], pixels: (Uint32Array | null)[] = [null, null, null], made = new Map<number, any>();
 /** the file, once it has arrived; null until then */
@@ -52,6 +52,8 @@ function tone(p: Uint32Array, kind: number): Uint32Array {
     if (kind === FLASH) o[i] = v ? BONE : 0;
     /* one step paler: toward the colour of old breath, the same for every ghost */
     else if (kind === PALE) o[i] = v ? abgr((v & 255) * 0.66 + 62, ((v >> 8) & 255) * 0.66 + 70, ((v >> 16) & 255) * 0.66 + 80) : 0;
+    /* his ectoplasm and his fury: the same drawing in one light, to be laid on additively */
+    else if (kind === CYAN || kind === RED) { const l = (v & 255) * 0.3 + ((v >> 8) & 255) * 0.5 + ((v >> 16) & 255) * 0.2; o[i] = !v ? 0 : kind === CYAN ? abgr(l * 0.12, 50 + l * 0.8, 70 + l * 0.72) : abgr(170 + l * 0.34, l * 0.1, 24 + l * 0.14); }
     else {
       const edge = p[i - 1] === 0 || p[i + 1] === 0 || p[i - CELL] === 0 || p[i + CELL] === 0;
       o[i] = v ? (edge ? AMBER : 0) : p[i - 1] || p[i + 1] || p[i - CELL] || p[i + CELL] ? GOLD : 0;
@@ -65,7 +67,7 @@ export function cell(c: any, ph: number, kind: number, row: number, col: number,
   const im = pic('body' + ph); if (!im) return;
   const X = x - CELL / 2, Y = y - CELL / 2;
   if (!kind && !step) { c.drawImage(im, col * CELL, row * CELL, CELL, CELL, X, Y, CELL, CELL); return; }
-  const key = (((ph * 4 + kind) * 16 + row) * 8 + col) * STEPS + step;
+  const key = (((ph * 8 + kind) * 16 + row) * 8 + col) * STEPS + step;
   let cv = made.get(key);
   if (!cv) {
     const all = read(ph); if (!all) return;

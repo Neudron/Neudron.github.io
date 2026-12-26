@@ -17,7 +17,7 @@ export interface PHz extends Hz {
   /** a down-swing bounces off it and it pops */ pop: boolean;
   /** painter's pick */ look: Look;
 }
-export type Look = 'lane' | 'claw' | 'body' | 'soul' | 'bright' | 'wisp' | 'ring' | 'vortex' | 'column' | 'drop';
+export type Look = 'lane' | 'claw' | 'body' | 'soul' | 'bright' | 'wisp' | 'ring' | 'vortex' | 'column' | 'drop' | 'dark' /* felt, not drawn: the shroud is its picture */;
 
 export type Pose = 'hang' | 'wind' | 'lunge' | 'cling' | 'stuck' | 'fallen' | 'bud' | 'gone' | 'spent' | 'dying';
 export interface Boss {

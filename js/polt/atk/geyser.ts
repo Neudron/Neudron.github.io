@@ -1,4 +1,4 @@
-/* Geyser, after Infernum's EctoplasmUppercutCharges: he sinks, a column locks under you, he bursts up it and his wake carries you to him. */
+/* Geyser, after Infernum's EctoplasmUppercutCharges: he sinks, a column locks on you, he bursts up it and his wake carries you to him; then down it, then across. */
 import type { Attack, Script } from '../types.ts';
 import { R } from '../types.ts';
 import type { Ctx } from '../sim.ts';
@@ -42,29 +42,31 @@ function* cling(c: Ctx, kx: number, ky: number, spouts = 0): Script {
   yield CLING;
 }
 
-function* up(c: Ctx, first: boolean): Script {
+/** his whole height of the room in one rush: from below, or from above */
+function* rush(c: Ctx, first: boolean, down: boolean): Script {
   const s = c.s, warn = c.warn(first ? 45 : 36), lo = R.x0 + W / 2, hi = R.x1 - W / 2;
-  yield* sink(c, c.b.x, R.y1 + 30);
+  yield* sink(c, c.b.x, down ? R.y0 - 40 : R.y1 + 30);
   let x = 0;
   for (let i = 0; i < FOLLOW; i++) { x = clamp(c.p.x, lo, hi); column(c, x, 2); yield; }
   /* last phase: a second column that stays empty; the dice say which of the two is him */
   let fake = -1;
   if (c.ph === 2) { fake = clamp(x + (x < R.cx ? 128 : -128), lo, hi); if (c.r() < 0.5) [x, fake] = [fake, x]; column(c, fake, warn); }
   column(c, x, warn); c.sfx('geyser/lock');
-  const n = Math.ceil((FLOOR - TOP) / V), count = s.hard > 0.7 ? 10 : 6;
-  c.hz({ k: 'orb', look: 'body', boss: true, hold: true, warn, on: n + 1, x, y: FLOOR, vy: -V, r: 22 });
+  const y0 = down ? R.y0 - 14 : FLOOR, V1 = down ? V : -V, n = Math.ceil(Math.abs((down ? R.y1 - 46 : TOP) - y0) / V), count = s.hard > 0.7 ? 10 : 6;
+  c.hz({ k: 'orb', look: 'body', boss: true, hold: true, warn, on: n + 1, x, y: y0, vy: V1, r: 22 });
   /* the drops he will shed: each falls along an arc to a spot */
   const drops = Array.from({ length: count }, (_, j) => {
     const at = 3 + Math.round(j * (n - 6) / (count - 1));
-    return arc(x, FLOOR - V * at, clamp(x + (j % 2 ? -1 : 1) * (40 + Math.floor(j / 2) * 40), R.x0 + 10, R.x1 - 10), at);
+    return arc(x, y0 + V1 * at, clamp(x + (j % 2 ? -1 : 1) * (40 + Math.floor(j / 2) * 40), R.x0 + 10, R.x1 - 10), at);
   });
   if (fake < 0) mark(c, drops, warn);   /* with two columns the spots would give him away: they come with the burst */
-  yield* lurk(c, x, R.y1 - 14, warn, x, R.y1 - s.water);
-  c.b.alpha = 1; c.s.pose('lunge'); c.sfx('geyser/burst'); c.shake(0.7); c.burst(x, R.y1 - s.water, 18, 'shard', -Math.PI / 2);
+  if (down) yield* lurk(c, x, R.y0 - 40, warn, x, R.y0 + 6); else yield* lurk(c, x, R.y1 - 14, warn, x, R.y1 - s.water);
+  c.b.alpha = 1; c.s.pose('lunge'); c.sfx('geyser/burst'); c.shake(0.7); c.burst(x, down ? R.y0 + 6 : R.y1 - s.water, 18, 'shard', down ? Math.PI / 2 : -Math.PI / 2);
   if (fake >= 0) mark(c, drops, 0);
   shed(c, drops);
   yield n + 1;
-  s.drafts.push({ x, w: W, y0: TOP, y1: R.y1, t: 0, life: 90 }); c.sfx('geyser/wake');
+  if (down) { c.shake(0.9); c.sfx('fall'); c.ring(x, R.y1 - 4, 130); c.burst(x, R.y1 - 6, 20, 'shard', -Math.PI / 2); }   /* he hits the floor beside you: no wake to ride, he is already down here */
+  else { s.drafts.push({ x, w: W, y0: TOP, y1: R.y1, t: 0, life: 90 }); c.sfx('geyser/wake'); }
   yield* cling(c, clamp(x + (c.p.x < x ? -42 : 42), R.x0 + 20, R.x1 - 20), c.b.y - 6, first ? 0 : 3);
 }
 const column = (c: Ctx, x: number, warn: number, on = 0): void => { c.hz({ k: 'zone', look: 'column', x, y: (R.y0 + R.y1) / 2, w: W, h: R.y1 - R.y0, warn, on, hold: true }); };
@@ -92,6 +94,6 @@ function* across(c: Ctx): Script {
 }
 
 export const GEYSER: Attack[] = [{
-  id: 'geyser', name: 'Geyser', idea: 'step off the light, ride his wake up to him', tone: 'red', ref: 'PolterghastBehaviorOverride.cs EctoplasmUppercutCharges :815',
-  *run(c) { yield* up(c, true); yield* up(c, false); yield* across(c); }
+  id: 'geyser', name: 'Ectoplasm uppercuts', idea: 'step off the light, ride his wake up to him; the next one comes from above', tone: 'red', ref: 'PolterghastBehaviorOverride.cs EctoplasmUppercutCharges :815',
+  *run(c) { yield* rush(c, true, false); yield* rush(c, false, true); yield* across(c); }
 }];

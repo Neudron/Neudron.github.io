@@ -1,34 +1,32 @@
-/* Flower, after Infernum's SpiritPetal: a bud grows five curved arms of souls that turn, stop, turn back and drop. */
+/* Spirit petals, after Infernum's SpiritPetal: he fades into a bud and lets his souls go in six streams that open and close like petals. */
 import type { Attack, Script } from '../types.ts';
 import { R } from '../types.ts';
 import type { Ctx } from '../sim.ts';
 import { slip } from './rings.ts';
 
-const X = R.cx, Y = 150, DEG = Math.PI / 180;
+const X = R.cx, Y = 150, TAU = Math.PI * 2, PETAL = 128;
 
 export const FLOWER: Attack[] = [{
-  id: 'flower', name: 'Flower', idea: 'keep pace with a gap between the petals, then turn back with them', tone: 'cyan', ref: 'PolterghastBehaviorOverride.cs SpiritPetal :994', rest: 60,
+  id: 'flower', name: 'Spirit petals', idea: 'stand inside the petal while it opens, step through it as it folds', tone: 'cyan', ref: 'PolterghastBehaviorOverride.cs SpiritPetal :994', rest: 60,
   *run(c: Ctx): Script {
     const s = c.s, b = c.b;
     s.pose('wind'); yield* c.fly(X, Y, 30); s.pose('bud'); b.soft = 0;
-    const dir = c.p.x < X ? -1 : 1, w = dir * 0.35 * DEG * c.d(0.86, 1.16), a0 = Math.atan2(c.p.y - Y, c.p.x - X) + 36 * DEG;
-    /* [souls, first radius, spacing, way]. Wider than 30 px apart so the arm reaches the corners; the inner layer keeps a 46 px clear band so the two never close on anyone */
-    const layers = c.ph === 2 || s.hard > 0.7 ? [[6, 130, 36, 1], [2, 40, 28, -1]] : [[8, 42, 38, 1]];
-    const souls: { r: number; a: number; way: number }[] = [];
-    for (const [n, r0, step, way] of layers) for (let arm = 0; arm < 5; arm++) for (let k = 0; k < n; k++) souls.push({ r: r0 + step * k, a: a0 + arm * 72 * DEG + dir * way * 0.3 * Math.sin(Math.PI * k / n), way });
-    const petals = (speed: number, warn: number, on: number): void => { for (const q of souls) c.hz({ k: 'orb', look: 'soul', ox: X, oy: Y, or: q.r, oa: q.a, ow: speed * q.way, r: 8, warn, on, hold: true }); };
-    const turned = (speed: number, n: number): void => { for (const q of souls) q.a += speed * q.way * n; };
-
-    const warn = c.warn(50); petals(w, warn, 200); c.sfx('flower/bloom');
-    yield warn + 200; turned(w, 199);
-    /* the breath in: they stand still, harmless and brightening, with the way back already in the data */
-    const hold = c.warn(30), back = -w * 1.2;
-    petals(back, hold, 150); c.sfx('flower/breath'); c.ring(X, Y, 110); c.flash(0.2, 'cyan');
-    c.go(slip(c, 110));   /* holding all that still costs him a grip: something to cut among the petals */
-    yield hold; c.sfx('flower/turn'); c.shake(0.2);
-    yield 150; turned(back, 149);
-    for (const q of souls) { const cos = Math.cos(q.a), sin = Math.sin(q.a); c.hz({ k: 'orb', look: 'soul', x: X + cos * q.r, y: Y + sin * q.r, vx: cos * 1.4, vy: sin * 1.4, ay: 0.08, r: 8, on: 0, off: 36 }); }
-    b.soft = 1; c.sfx('flower/open'); c.burst(X, Y, 14, 'soul');
+    const lead = c.warn(40), every = Math.round(c.d(13, 11)), speed = c.d(2.3, 2.9), base = Math.atan2(c.p.y - Y, c.p.x - X), way = c.p.x < X ? 1 : -1, long = PETAL * (s.hard > 0.7 ? 2.25 : 1.75);
+    c.sfx('flower/bloom'); c.go(c.over(30, (u) => { b.alpha = 1 - 0.65 * u; }));
+    c.go((function* () { yield lead + PETAL; yield* slip(c, 110); })());   /* holding all that costs him a grip: something to cut among the petals */
+    let n = 0;
+    for (let t = 0; t < long; t += every, n++) {
+      const open = Math.sin(TAU * t / PETAL) * Math.PI / 3 * way;
+      /* three pairs, the first one at you. A pair folds together at the middle of its swing, so each soul leaves a little beside its twin */
+      for (let i = 0; i < 3; i++) for (const m of [-1, 1]) {
+        const a = base + i * TAU / 3 + m * (open + 0.05), dx = Math.cos(a), dy = Math.sin(a);
+        c.hz({ k: 'orb', look: 'soul', x: X + dx * 34, y: Y + dy * 34, r: 8, warn: lead, on: 260, hold: true, vx: dx * speed, vy: dy * speed });
+      }
+      if (n % 2 === 0) c.sfx('soul/loose');
+      yield every;
+    }
+    yield lead + 80;
+    b.soft = 1; b.alpha = 1; c.sfx('flower/open'); c.burst(X, Y, 14, 'soul');
     yield* slip(c, 136);
     yield 136; s.pose('hang');
   }
