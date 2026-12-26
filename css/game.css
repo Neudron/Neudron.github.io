@@ -2102,3 +2102,21 @@ html:not(.rm):not(.neu-console-still) .menu.is-console:not(.is-calm) .console-pa
 
 /* page layers take the same grade as the stage (js/render/grade.ts) */
 .quiz, .photo, .mage__dock { filter: url(#ash); }
+
+/* narrow mobile phones: keep Settings panel unclipped and tabs readable */
+@media (max-width: 520px) {
+  .sett {
+    left: calc(8px + env(safe-area-inset-left, 0px));
+    width: calc((100vw - 16px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)) / var(--cz));
+    height: min(640px, calc((100dvh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)) / var(--cz)));
+  }
+  .sett .console-panel { --deep: 0px; --plate: none; padding: 16px 14px; }
+  .sett .console-panel::before { display: none; }
+  .sett .sett__h, .sett .sett__x, .sett .sett__cats, .sett .sett__box > .sett__note { translate: none; }
+  .sett__x { top: 14px; right: 14px; }
+  .sett .sett__cats { gap: 4px; }
+  .sett .sett__cat { padding: 0 6px; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sett .sett__cat:focus::before { display: none; }
+  .sett .sett__seg { max-width: 100%; flex-wrap: wrap; }
+  .sett .sett__opt { padding: 0 10px; }
+}

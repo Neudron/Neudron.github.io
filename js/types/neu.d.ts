@@ -19,6 +19,20 @@ interface Window {
       stage(id: string): import('pixi.js').Container;
       render(id: string): void;
     };
+    touch?: {
+      refresh(): void;
+      releaseAll(): void;
+      setMode(mode: 'auto' | 'on' | 'off'): void;
+      setLayout(layout: 'stick' | 'dpad'): void;
+      setSize(size: 's' | 'm' | 'l'): void;
+      setOpacity(opacity: 'low' | 'mid' | 'high'): void;
+      toggleExpand(open?: boolean): void;
+      toggleShiftLock(on?: boolean): void;
+      context(): string;
+      isEnabled(): boolean;
+      isVisible(): boolean;
+      held(): string[];
+    };
     [key: string]: any;
   };
 }
