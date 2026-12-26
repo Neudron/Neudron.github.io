@@ -305,11 +305,6 @@
     var list: any = [
       { t: 'save', x: 6, y: 5 },
       { t: 'exit', x: 10, y: 1, to: 'wex_woods_01', spawn: 'from_forest_trail', style: 'tunnel' } as any,
-      /* P1-37: the storm hatch — the back door of the prize corridor
-         opens both ways in the world graph sense: down to h1_storm
-         without the quiz, so the corridor is a detour, not the road. */
-      { t: 'exit', x: 12, y: 11, to: 'h1_storm', spawn: 'top', style: 'hatch',
-        lines: ['a trapdoor in the wet grass. cold air comes up it, smelling of thunderstorms.'] } as any,
       /* knock on it: a secret the fork's signpost remembers */
       { t: 'npc', x: 3, y: 8, colour: '#4A4560', skin: 'barktree', look: 'tree', secret: 'woods_hollow', solid: true,
         run: function (c) {

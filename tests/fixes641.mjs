@@ -9,7 +9,7 @@ console.log('\n1. static graph');
 {
   const g = buildGraph();
   const into = g.edges.filter(e => e.to === 'h1_storm' && e.kind === 'room' && e.from !== 'h2_machine').map(e => e.from);
-  ok('only g_hall and the a_woods hatch lead into h1_storm (h2_machine is the way back from beyond it)', into.slice().sort().join(',') === 'a_woods,g_hall', into.join(','));
+  ok('only g_hall leads into h1_storm (h2_machine is the way back from beyond it)', into.slice().sort().join(',') === 'g_hall', into.join(','));
   ok('h1_storm leads back to g_hall', g.edges.some(e => e.from === 'h1_storm' && e.to === 'g_hall'));
   ok('the g_hall stairs down spawn at stage8', g.edges.some(e => e.from === 'g_hall' && e.to === 'h1_storm' && e.spawn === 'top'));
 }

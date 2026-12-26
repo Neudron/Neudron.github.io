@@ -41,8 +41,8 @@ ok('merged grid is 114 by 44 and fits one canvas', rows.length === 44 && rows.ev
 ok('seams keep their open path cells', rows[7].slice(21, 25) === ',,,,' && rows[9].slice(76, 80) === 'mm,.');
 /* the only doors left are the castle's and the exo woods sockets: nothing inside the forest is a transition */
 const doorKey = e => e.to + ':' + e.spawn + '@' + e.x + ',' + e.y;
-ok('the forest exits are the castle doors, the wood and the storm hatch', JSON.stringify(exits.map(doorKey).sort()) === JSON.stringify([
-  'wex_woods_01:from_forest_trail@10,1', 'h1_storm:top@12,11', 'b_world:b1_throne_south@64,2', 'b_world:b7_altar_east@87,2',
+ok('the forest exits are the castle doors and the wood', JSON.stringify(exits.map(doorKey).sort()) === JSON.stringify([
+  'wex_woods_01:from_forest_trail@10,1', 'b_world:b1_throne_south@64,2', 'b_world:b7_altar_east@87,2',
   'b_world:b3_braziers_back@112,0'].sort()), exits.map(doorKey).join(' '));
 ok('the castle altar arch lands under the ridge gatehouse, its own way back out',
   room.spawns.altar && room.spawns.altar.x === 87 && room.spawns.altar.y === 3 && rows[3][87] !== '#');

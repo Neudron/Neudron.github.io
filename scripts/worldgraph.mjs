@@ -29,18 +29,19 @@ const MODE_EDGES = [
   { from: 'wex_city_01', to: 'd_city', spawn: 'from_wex_city_01', via: 'mode', mode: 'rooftop' },   /* the hatch and the fire ladders */
   { from: 'd_city', to: 'dgn', spawn: null, via: 'mode', mode: 'dungeon' },
   { from: 'dgn', to: 'd_city', spawn: null, via: 'mode', mode: 'dungeon' },
-  { from: 'dgn', to: 'e_home', spawn: 'lift', via: 'mode', mode: 'elevator' }
+  { from: 'dgn', to: 'e_home', spawn: 'lift', via: 'mode', mode: 'elevator' },
+  { from: 'e_home', to: 'g_hall', spawn: null, via: 'mode', mode: 'quiz' }
 ];
 // One-way routes are intentional: d3_square is the park-gate entry to the city end; home's front door (e_home) opens onto it and the square's own threshold takes you back in.
 // Your bedroom door opens on the woods only until you have come home (rooms-e.js: the exit spawns `unless` home_open); the workshop's back door is the savanna's way in.
-// The way down to the storm is the stairs in the T stage of g_hall, the rank T room; the trapdoor in the arch wall drops shut behind you (rooms-g.js: the g_hall exits). The a1 hatch (rooms-a.js) reaches the same landing directly: the prize corridor is a detour, not the road (P1-37).
+// The way down to the storm is the stairs in the T stage of g_hall, the rank T room; the trapdoor in the arch wall drops shut behind you (rooms-g.js: the g_hall exits). Breaking the television opens the quiz into g_hall.
 // Platform ascent and the tavern exits intentionally move forward or return to the woods.
 const ONE_WAY = new Set([
-  'e_home>wex_savanna_01', 'dgn>e_home',
+  'e_home>wex_savanna_01', 'dgn>e_home', 'e_home>g_hall',
   'h1_storm>m0', 'm7>p1_tavern', 'p1_tavern>h0', 'p1_tavern>v0', 'h3>p1_tavern', 'v3>p1_tavern',
   'p1_tavern>a_woods',
   'e_home>a1_clearing',
-  'g_hall>a1_clearing', 'a_woods>h1_storm',
+  'g_hall>a1_clearing',
   ...Array.from({ length: 7 }, (_, i) => `m${i}>m${i + 1}`),
   ...Array.from({ length: 3 }, (_, i) => `h${i}>h${i + 1}`),
   ...Array.from({ length: 3 }, (_, i) => `v${i}>v${i + 1}`)
