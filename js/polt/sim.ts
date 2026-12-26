@@ -25,13 +25,16 @@ export class Sim {
   /** the flood, px above the floor: now and where it is heading */ water = 0; waterTo = 0;
   /** side ledges and bridge that still stand */ ledges = [true, true, true];
   /** 0 = ghost light, 1 = the red of the last phase */ red = 0;
-  /** 0..1 the light drops (the choir) */ dim = 0; /** tick the axe last met his body */ struckAt = -1;
+  /** 0..1 the light drops (the choir) */ dim = 0;
+  /** the desperation: outside this circle there is only his dark, and it hurts. a = how much of it is there, 0..1 */ shroud: { x: number; y: number; r: number; a: number } | null = null;
+  /** tick the axe last met his body */ struckAt = -1;
   /** where the camera looks, room px (the climb moves it) */ camY = 8;
   /** the climb: the ceiling is still whole; a checkpoint to put the hero on; the stretch a death restarts; where the bots should go */
   plug = true; warp: { x: number; y: number } | null = null; stretch = 0; aim: { x: number; y: number; r: number } | null = null;
   cur: Attack | null = null; next: Attack | null = null; act = 'intro'; over = false; tone: Tone = 'cyan';
   /** what the hero must be told after a tick: struck, thrown up, dash back, pushed (px/s) */
   hit = 0; hitDir = 1; lift = 0; dash = false; push = { x: 0, y: 0 }; /** the hero stands still (cutscene) */ lock = false;
+  /** the desperation is behind him: a death in the climb comes back to the climb */ past = false;
   stats = { hits: 0, dealt: 0, cuts: 0, falls: 0, by: {} as Record<string, number> };
   private ids = 1;
 
@@ -130,6 +133,8 @@ export class Ctx {
   d(lo: number, hi: number): number { return lo + (hi - lo) * this.s.hard; }
   /** ticks of warning: say what medium gets (45 the first time, 30 for a repeat); easy +a third, the hardest a third less, never under 22 */
   warn(n: number): number { const h = this.s.hard; return Math.max(22, Math.round(n * (h < 0.46 ? 1 + (0.46 - h) / 0.46 * 0.33 : 1 - (h - 0.46) / 0.54 * 0.33))); }
+  /** the shock wave of a phase or a death: cyan, then pink, over the whole room in 80 ticks, and the screen shakes with it */
+  wave(x = this.b.x, y = this.b.y): void { this.s.emit('ring', { s: 'wave', x, y }); }
   hz(o: Partial<PHz>): PHz { return this.s.add(o); }
   /** run a script beside this one; it dies with the attack */
   go(g: Script): Thread { return this.s.spawn(g); }

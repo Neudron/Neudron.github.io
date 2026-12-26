@@ -4,6 +4,7 @@ import { R, type PHz } from '../types.ts';
 import { armed, fadeU } from '../hz.ts';
 import { drawHall, drawWater, lamps, releaseHall } from './hall.ts';
 import { drawBoss, drawHooks, releaseRig } from './rig.ts';
+import { drawLegs, drawShroud } from './rig-hooks.ts';
 import { drawHazard } from './hazards.ts';
 import { drawFx, onEvent, releaseFx } from './fx.ts';
 export { lamps, onEvent };
@@ -12,16 +13,16 @@ export interface View { NEU: any; s: Sim; ox: number; oy: number; bar: any; name
 
 /** what has left the room is behind the wall, not over the frame and the health bar. The climb has no walls */
 const seen = (h: PHz, s: Sim): boolean => h.k !== 'orb' || s.phase > 2 || (h.x > R.x0 - 2 && h.x < R.x1 + 2 && h.y > R.y0 + 3 && h.y < R.y1 + 4);
-/** souls that turn together hang on one thread: a petal reads as a petal, a wheel as a wheel, and a gap as a gap */
+/** souls that turn together hang on one thin thread: a petal reads as a petal, a wheel as a wheel, and a gap as a gap */
 function links(c: any, s: Sim): void {
-  c.fillStyle = '#4E9A92';
+  c.fillStyle = '#A8C8F0'; c.globalCompositeOperation = 'lighter';
   for (let i = 1; i < s.hz.length; i++) {
     const a = s.hz[i - 1], b = s.hz[i]; if (!a.or || !b.or || a.ow !== b.ow || a.dead || b.dead || a.t !== b.t || !seen(a, s) || !seen(b, s)) continue;
     const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy); if (d > 76 || d < 16) continue;
-    c.globalAlpha = a.t < a.warn ? 0.4 : 0.75;
-    for (let k = 12; k < d - 9; k += 6) c.fillRect(Math.round(a.x + dx * k / d) - 1, Math.round(a.y + dy * k / d) - 1, 2, 2);
+    c.globalAlpha = a.t < a.warn ? 0.2 : 0.4;
+    for (let k = 11; k < d - 9; k += 4) c.fillRect(Math.round(a.x + dx * k / d), Math.round(a.y + dy * k / d), 1, 1);
   }
-  c.globalAlpha = 1;
+  c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
 }
 export function drawWorld(c: any, _cx: number, _cy: number, v: View): void {
   const s = v.s;
@@ -35,6 +36,7 @@ export function drawWorld(c: any, _cx: number, _cy: number, v: View): void {
 export function drawFront(c: any, v: View): void {
   const s = v.s;
   c.save(); c.translate(v.ox, v.oy);
+  drawLegs(c, v); drawShroud(c, v);
   links(c, s);
   for (const h of s.hz) if (h.t < h.warn && seen(h, s)) drawHazard(c, h, v);   /* a warning is never under a chain */
   for (const h of s.hz) if (h.t >= h.warn && seen(h, s) && (armed(h) || h.batted || fadeU(h) > 0)) drawHazard(c, h, v);

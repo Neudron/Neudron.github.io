@@ -120,7 +120,8 @@
       bass: { wave: 'square',   gain: 0.085, oct: -12, pat: pat('0.0.0.0.4.4.2.2.') },
       lead: { wave: 'square',   gain: 0.038, oct: 12,  pat: pat('0.4.7.4.b.7.4.2.') },
       perc: { gain: 0.095, pat: pat0('khhkshhkkhhkshhh') },
-      boss: 'polt'
+      boss: 'polt',
+      vol: 5.6            /* this fight plays over its own loud cues */
     },
 
     /* Exo Mechs (P1-26). Eight bars: the second four answer the first
@@ -961,7 +962,7 @@
     var nv = makeVoice(id);
     voices.push(nv);
     applyLayers(nv);
-    ramp(nv.g && nv.g.gain, 1, FADE);
+    ramp(nv.g && nv.g.gain, nv.tr.vol || 1, FADE);
     startTimer();
     return true;
   }

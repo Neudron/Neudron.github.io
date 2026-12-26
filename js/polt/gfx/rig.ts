@@ -1,8 +1,8 @@
 /* Him: body, claws, chains, ghosts. Lane G2. His own sprite, rigged and baked by scripts/polt/rig.mjs. */
 import type { View } from './draw.ts';
 import type { Pose } from '../types.ts';
-import { FLASH, PALE, PLAIN, POSES, RIM, STEPS, cell, preload } from './rig-atlas.ts';
-import { drawChains } from './rig-hooks.ts';
+import { CYAN, FLASH, PALE, PLAIN, POSES, RED, RIM, STEPS, cell, preload } from './rig-atlas.ts';
+import { drawClaws, releaseLegs } from './rig-hooks.ts';
 
 const ROW = Object.keys(POSES), TURN = Math.PI * 2;
 let row = 0, col = 0, jx = 0, fit = false;
@@ -27,7 +27,45 @@ function frame(v: View, pose: Pose): boolean {
 }
 const lean = (a: number): number => fit ? ((Math.round(a / TURN * STEPS) % STEPS) + STEPS) % STEPS : 0;
 
-export function drawHooks(c: any, v: View): void { preload(); drawChains(c, v); }
+export function drawHooks(c: any, v: View): void { preload(); drawClaws(c, v); }
+
+/* where he was the last ticks: a lunge leaves ghosts of him behind */
+const TRAIL = 12, past = new Float32Array(TRAIL * 2);
+let head = 0, seen = -1, kept = 0;
+function remember(v: View): void {
+  const t = v.s.t, b = v.s.b;
+  if (t === seen) return;
+  if (t < seen || t - seen > 4) kept = 0;
+  seen = t; head = (head + 1) % TRAIL; past[head * 2] = b.x; past[head * 2 + 1] = b.y; kept = Math.min(TRAIL, kept + 1);
+}
+/** the light that comes off him, behind his drawing: it beats with his heart, and in the last phase it splits red and white */
+function aura(c: any, v: View, ph: number, step: number, x: number, y: number, alpha: number): void {
+  const s = v.s, b = s.b, still = v.reduced;
+  c.save(); c.globalCompositeOperation = 'lighter';
+  /* lunging: where he just was */
+  if (!still) for (let j = 4; j >= 1; j--) {
+    const back = j * 2; if (back >= kept) continue;
+    const i = ((head - back + TRAIL) % TRAIL) * 2, far = Math.hypot(past[i] - b.x, past[i + 1] - b.y);
+    if (far < back * 3.2 || far > back * 30) continue;
+    c.globalAlpha = alpha * [0, 0.55, 0.38, 0.24, 0.14][j]; cell(c, ph, CYAN, row, col, step, Math.round(past[i]), Math.round(past[i + 1]));
+  }
+  /* a double beat, quicker the further the fight is gone */
+  const u = still ? 0.5 : (s.t % (64 - ph * 14)) / (64 - ph * 14), beat = still ? 0.4 : Math.max(0, 1 - u * 7) + Math.max(0, 1 - Math.abs(u - 0.26) * 9) * 0.6;
+  if (ph >= 2) {
+    const r = 5 + beat * 2, turn = still ? 0 : s.t / 32, flick = still ? 0 : (s.t >> 2) & 1;
+    for (let i = 0; i < 8; i++) {
+      const a = turn + i / 8 * TURN, red = ((i + flick) & 1) === 0;
+      /* red is painted, white is light: added to his pale drawing, red would only wash out */
+      c.globalCompositeOperation = red ? 'source-over' : 'lighter';
+      c.globalAlpha = alpha * (red ? 0.6 : 0.07); cell(c, ph, red ? RED : CYAN, row, col, step, Math.round(x + Math.cos(a) * r), Math.round(y + Math.sin(a) * r));
+    }
+  } else {
+    const r = 2 + beat * 2;
+    c.globalAlpha = alpha * (0.22 + beat * 0.24);
+    for (let i = 0; i < 6; i++) cell(c, ph, CYAN, row, col, step, Math.round(x + Math.cos(i / 6 * TURN) * r), Math.round(y + Math.sin(i / 6 * TURN) * r));
+  }
+  c.restore();
+}
 
 export function drawBoss(c: any, v: View): void {
   const s = v.s, b = s.b, ph = Math.max(0, Math.min(2, s.phase));
@@ -38,11 +76,14 @@ export function drawBoss(c: any, v: View): void {
       c.globalAlpha = g.alpha * 0.92; cell(c, ph, PALE, row, col, lean(g.a), Math.round(g.x), Math.round(g.y)); c.globalAlpha = 1;
     }
   }
+  remember(v);
   if (b.alpha <= 0.02 || !frame(v, b.pose)) return;
   const x = Math.round(b.x) + jx, y = Math.round(b.y), step = lean(b.a);
   /* dying he thins by coming apart, not only by fading */
   const alpha = b.pose === 'dying' ? Math.sqrt(b.alpha) : b.alpha;
   const choir = s.ghosts.some((g) => g.alpha > 0.02);   /* he hides among them: same paint, same strength */
+  /* down or catching breath, the gold must be all there is; among his ghosts he shows nothing they do not */
+  if (!choir && !b.open && b.soft <= 1 && b.pose !== 'dying') aura(c, v, ph, step, x, y, alpha);
   c.globalAlpha = choir ? alpha * 0.92 : alpha; cell(c, ph, choir ? PALE : PLAIN, row, col, step, x, y);
   if (b.open > 0 || b.soft > 1) {
     /* the gold on him is the time left on the floor: it dims, then blinks. Steady while he gets his breath back */
@@ -52,5 +93,5 @@ export function drawBoss(c: any, v: View): void {
   if (b.hurt > 0.3) { c.globalAlpha = alpha * b.hurt * (v.reduced ? 0.3 : 0.75); cell(c, ph, FLASH, row, col, step, x, y); }
   c.globalAlpha = 1;
 }
-/** nothing to drop: its pictures are plain canvases the plat layer frees with the room */
-export function releaseRig(_NEU: any): void {}
+/** its pictures are plain canvases the plat layer frees with the room; the legs' shader pass is ours to drop */
+export function releaseRig(_NEU: any): void { releaseLegs(); }

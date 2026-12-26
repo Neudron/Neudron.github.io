@@ -2,22 +2,14 @@
 import type { Attack, Script } from '../types.ts';
 import { R } from '../types.ts';
 import { TUNE, type Ctx } from '../sim.ts';
+import { whirl } from './whirl.ts';
 
-const BEDGE = 40, HIT = 22, SPEED = 13, PULL = 110;
+const BEDGE = 40, HIT = 22, SPEED = 13;
 /** floor, ledge, bridge. The flood is opaque, so there the low row rides the surface, wider, to stay seen and still reach the floor */
 const rows = (c: Ctx): number[] => c.s.water > 20 ? [R.y1 - TUNE.water, 178] : [R.y1 - 20, 256, 178];
 const half = (c: Ctx, y: number): number => c.s.water > 20 && y === R.y1 - TUNE.water ? HIT + 10 : HIT;
 const nearest = (ys: number[], y: number): number => ys.reduce((a, b) => Math.abs(b - y) < Math.abs(a - y) ? b : a);
 
-/** a slow drift toward it, never faster than 60 px a second and never the last steps into it */
-function* vortex(c: Ctx, x: number, y: number): Script {
-  c.hz({ k: 'orb', look: 'vortex', x, y, r: 12, warn: 30, on: 60, off: 10, hold: true });
-  yield 30;
-  yield* c.over(60, () => {
-    const p = c.p, dx = x - p.x, d = Math.hypot(dx, y - p.y);
-    if (d > 46 && d < PULL) c.s.push.x += Math.max(0, Math.min(40, 60 - p.vx * 60 * Math.sign(dx))) * Math.sign(dx);
-  });
-}
 function lane(c: Ctx, y: number, warn: number): void {
   c.hz({ k: 'zone', look: 'lane', x: R.cx, y, w: R.x1 - R.x0, h: half(c, y) * 2, warn, on: 0, hold: true });
   c.sfx('claw/wind');
@@ -37,16 +29,18 @@ function* charge(c: Ctx, dir: number, y: number, warn: number): Script {
   c.hz({ k: 'orb', look: 'body', boss: true, x: x0 - dir * 18, y, r: half(c, y), warn, on: n, hold: true, vx: (x1 - x0 + dir * 18) / n });
   yield* c.over(warn, (u) => { b.x = x0 - dir * 18 * u * u; b.y = y; b.a = dir * 1.2 * u; });
   c.s.pose('lunge'); c.sfx('claw/sweep'); c.shake(0.3);
-  const drop = [0.22, 0.5].map((u) => R.x0 + (R.x1 - R.x0) * (dir > 0 ? u : 1 - u));
-  for (let i = 0; i < n; i++) {
+  /* he sheds vortices in pairs, off to both sides of his line, and none near the wall he hits: that is where his claw comes loose */
+  const every = Math.round(c.d(9, 6));
+  for (let i = 1; i <= n; i++) {
     yield;
-    while (drop.length && (b.x - drop[0]) * dir >= 0) c.go(vortex(c, drop.shift()!, y));
+    if (i % every === 2 && Math.abs(x1 - b.x) > 120) for (const v of [-1, 1]) { const w = y + v * (half(c, y) + 8); if (w > R.y0 + 10 && w < R.y1 - 10) whirl(c, b.x - dir * 10, w, v * Math.PI / 2, 16, 1.15, c.d(3, 5)); }
+    if (i % every === 2) c.sfx('vortex/shoot');
   }
   b.x = x1; b.vx = b.vy = 0; b.a = dir * 1.5;
 }
 
 export const BULL: Attack[] = [{
-  id: 'bull', name: 'The bull', idea: 'get off his line, then cut what the crash shakes loose', tone: 'red', ref: 'PolterghastBehaviorOverride.cs VortexCharge :1069', rest: 90,
+  id: 'bull', name: 'Vortex charge', idea: 'get off his line, stand between the vortices he sheds, then cut what the crash shakes loose', tone: 'red', ref: 'PolterghastBehaviorOverride.cs VortexCharge :1069', rest: 90,
   *run(c) {
     const runs = c.ph > 0 ? 2 : 1, double = c.ph > 1 || c.s.hard > 0.7;
     let dir = c.p.x < R.cx ? -1 : 1;                      /* he starts on the far side: the lane crosses you */
@@ -69,7 +63,7 @@ export const BULL: Attack[] = [{
       const b = c.b;
       c.s.pose('stuck'); c.shake(0.9); c.sfx('fall'); c.burst(b.x + dir * 24, b.y, 16, 'shard', dir > 0 ? Math.PI : 0); c.ring(b.x + dir * 24, b.y, 80);
       const k = c.claw(b.x);
-      if (k >= 0) { const h = c.s.hooks[k]; h.x = b.x - dir * 52; h.y = Math.min(b.y, R.y1 - 24); c.stick(k, c.s.hard > 0.7 ? 104 : 130); }   /* long enough to come from the middle; no vortex on that side */
+      if (k >= 0) { const h = c.s.hooks[k]; h.x = b.x - dir * 52; h.y = Math.min(b.y, R.y1 - 24); c.stick(k, c.s.hard > 0.7 ? 104 : 130); }   /* long enough to come from the middle */
       if (c.s.hard > 0.7) { yield 30; rubble(c); yield 60; } else yield 90;
       c.s.pose('hang'); b.a = 0; dir = -dir;
       yield 20;

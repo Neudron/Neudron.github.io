@@ -1,5 +1,6 @@
-// The Polterghast's sounds, all synthesised here (nothing sampled): stone, chain, breath, choir; no bells.
-//   node scripts/polt/sfx.mjs [name ...]     writes audio/act4/polt/<name>.ogg and prints each peak (at most -9 dBFS)
+// The Polterghast's sounds: Infernum's and Calamity's own where they have one, the rest synthesised here (stone, chain, breath,
+// choir; no bells).   node scripts/polt/sfx.mjs [name ...]     writes audio/act4/polt/<name>.ogg and prints each peak
+// Samples come from ~/.cache/neu-infernum-ref/sounds and the CalamityModPublic clone in ~/.cache/exo-ref/calamity.
 import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 
@@ -48,46 +49,52 @@ const rubble = (m, s, len, gain) => { for (let i = 0; i < 14; i++) { const t = s
 /** name: [seconds, peak dBFS, paint]. Warnings sit 3 dB under strikes. */
 const SOUNDS = {
   'claw-wind': [0.42, -13, (m) => { rush(m, { len: 0.42, gain: 0.5, att: 0.3, f: [260, 900], q: 2.5, type: 1 }); chain(m, { at: 0.02, n: 6, span: 0.3, gain: 0.5, base: 600 }); }],
-  'claw-sweep': [0.34, -10, (m) => { rush(m, { len: 0.3, gain: 1, att: 0.06, f: [2600, 320], q: 1.6, type: 1 }); tone(m, { at: 0.03, len: 0.24, gain: 0.4, f: [190, 70], shape: 'saw' }); chain(m, { n: 3, span: 0.08, gain: 0.25 }); }],
   'stick': [0.36, -11, (m) => { thud(m, { f: 150 }); chain(m, { at: 0.015, n: 4, span: 0.12, gain: 0.55, base: 750 }); rubble(m, 0.04, 0.25, 0.35); }],
-  'soul-loose': [0.5, -13, (m) => { rush(m, { len: 0.5, gain: 0.55, att: 0.16, f: [700, 2100], q: 3, type: 1 }); choir(m, { len: 0.46, gain: 0.5, f: [300, 250], vowel: [430, 800] }); }],
-  'soul': [0.22, -15, (m) => { rush(m, { len: 0.22, gain: 0.8, att: 0.05, f: [900, 1700], q: 3, type: 1 }); }],
   'carousel-wheel': [0.9, -13, (m) => { choir(m, { len: 0.9, gain: 0.8, att: 0.4, f: [147, 156], vowel: [380, 720] }); rush(m, { len: 0.9, gain: 0.3, att: 0.45, f: [300, 800], q: 3, type: 1 }); }],
   'carousel-aim': [0.3, -13, (m) => { rush(m, { len: 0.3, gain: 0.7, att: 0.22, f: [500, 1300], q: 4, type: 1 }); tone(m, { len: 0.28, gain: 0.35, att: 0.18, f: [98, 131], shape: 'tri' }); }],
-  'carousel-lunge': [0.38, -10, (m) => { rush(m, { len: 0.36, gain: 1, att: 0.09, f: [3000, 260], q: 1.3, type: 1 }); choir(m, { len: 0.34, gain: 0.45, att: 0.03, f: [220, 150], vowel: [650, 1050] }); }],
   'carousel-breathe': [0.55, -13, (m) => { rush(m, { len: 0.55, gain: 1, att: 0.42, f: [1400, 340], q: 2, type: 1 }); }],
-  'carousel-burst': [0.5, -11, (m) => { rush(m, { len: 0.45, gain: 1, att: 0.02, f: [420, 2200], q: 1.2, type: 1 }); thud(m, { f: 95, gain: 0.6 }); }],
   'geyser-sink': [0.45, -13, (m) => { rush(m, { len: 0.45, gain: 1, att: 0.04, f: [1100, 110], q: 1.4 }); tone(m, { len: 0.4, gain: 0.45, f: [150, 45] }); }],
   'geyser-lock': [0.42, -12, (m) => { rush(m, { len: 0.42, gain: 0.8, att: 0.32, f: [120, 620], q: 1.2, grain: 0.4 }); tone(m, { len: 0.42, gain: 0.5, att: 0.3, f: [55, 82] }); rubble(m, 0.05, 0.34, 0.3); }],
-  'geyser-burst': [0.55, -9.5, (m) => { thud(m, { f: 125, len: 0.4 }); rush(m, { len: 0.5, gain: 0.9, att: 0.01, f: [3200, 240], q: 0.9 }); rubble(m, 0.03, 0.42, 0.55); }],
   'geyser-wake': [0.7, -15, (m) => { rush(m, { len: 0.7, gain: 0.8, att: 0.2, f: [500, 1900], q: 2.4, type: 1, grain: 0.3 }); }],
-  'choir-split': [0.9, -12, (m) => { for (const [f, s] of [[196, 0], [233, 0.07], [294, 0.14], [311, 0.21]]) choir(m, { at: s, len: 0.66, gain: 0.55, att: 0.1, f }); rush(m, { len: 0.5, gain: 0.25, att: 0.1, f: [2000, 600], q: 2, type: 1 }); }],
   'choir-wind': [0.45, -13, (m) => { choir(m, { len: 0.45, gain: 1, att: 0.34, f: [208, 247], vowel: [400, 760] }); }],
-  'choir-lunge': [0.34, -11, (m) => { choir(m, { len: 0.3, gain: 0.8, att: 0.02, f: [370, 180], vowel: [730, 1150] }); rush(m, { len: 0.32, gain: 0.7, att: 0.07, f: [2400, 400], q: 1.5, type: 1 }); }],
   'choir-found': [1.0, -9.5, (m) => { for (const f of [147, 220, 294]) choir(m, { len: 0.95, gain: 0.55, att: 0.03, f: [f, f * 0.98], vowel: [700, 1100] }); thud(m, { f: 100 }); chain(m, { at: 0.04, n: 5, span: 0.2, gain: 0.3 }); }],
   'choir-pop': [0.4, -12, (m) => { choir(m, { len: 0.38, gain: 0.8, att: 0.01, f: [330, 150], vowel: [350, 700] }); rush(m, { len: 0.2, gain: 0.8, f: [1800, 300], q: 1 }); }],
   'choir-shift': [0.6, -15, (m) => { rush(m, { len: 0.6, gain: 0.8, att: 0.3, f: [600, 1500], q: 3, type: 1 }); choir(m, { len: 0.6, gain: 0.4, att: 0.25, f: [165, 175] }); }],
-  'flower-bloom': [0.9, -13, (m) => { choir(m, { len: 0.9, gain: 0.8, att: 0.5, f: [175, 262], vowel: [500, 880] }); rush(m, { len: 0.9, gain: 0.4, att: 0.6, f: [300, 1400], q: 3, type: 1 }); }],
   'flower-turn': [0.4, -13, (m) => { rush(m, { len: 0.4, gain: 1, att: 0.14, f: [1600, 500], q: 2.6, type: 1 }); chain(m, { n: 4, span: 0.2, gain: 0.2, base: 500 }); }],
-  'flower-breath': [0.55, -13, (m) => { rush(m, { len: 0.55, gain: 1, att: 0.45, f: [1700, 420], q: 2.2, type: 1 }); choir(m, { len: 0.55, gain: 0.35, att: 0.4, f: [262, 247], vowel: [320, 640] }); }],
   'flower-open': [0.8, -13, (m) => { rush(m, { len: 0.8, gain: 0.9, att: 0.1, f: [900, 260], q: 2, type: 1 }); choir(m, { len: 0.7, gain: 0.45, f: [196, 131], vowel: [450, 800] }); }],
-  'rings-in': [0.6, -13, (m) => { rush(m, { len: 0.6, gain: 1, att: 0.45, f: [380, 1500], q: 2.4, type: 1 }); choir(m, { len: 0.55, gain: 0.35, att: 0.4, f: [175, 208], vowel: [360, 700] }); }],
-  'rings-out': [0.6, -13, (m) => { rush(m, { len: 0.6, gain: 1, att: 0.08, f: [1500, 340], q: 2.4, type: 1 }); choir(m, { len: 0.55, gain: 0.35, att: 0.06, f: [208, 165], vowel: [480, 850] }); }],
-  'rings-spent': [0.8, -13, (m) => { rush(m, { len: 0.34, gain: 1, att: 0.08, f: [1100, 420], q: 1.8, type: 1 }); rush(m, { at: 0.4, len: 0.4, gain: 0.75, att: 0.1, f: [900, 320], q: 1.8, type: 1 }); tone(m, { len: 0.5, gain: 0.2, att: 0.1, f: [90, 62] }); }],
   'fall': [0.95, -9.5, (m) => { thud(m, { f: 92, len: 0.7 }); thud(m, { at: 0.09, f: 70, gain: 0.5 }); rush(m, { len: 0.8, gain: 0.55, att: 0.02, f: [700, 90], q: 0.7 }); rubble(m, 0.05, 0.6, 0.6); chain(m, { at: 0.08, n: 8, span: 0.4, gain: 0.4, base: 520 }); }],
   'drop': [0.7, -11, (m) => { chain(m, { n: 9, span: 0.26, gain: 0.7, base: 820 }); tone(m, { at: 0.05, len: 0.62, gain: 0.55, att: 0.04, f: [260, 70], shape: 'saw', vib: 0.02 }); rush(m, { at: 0.05, len: 0.6, gain: 0.45, att: 0.3, f: [1800, 300], q: 1.4, type: 1 }); }],
   'rise': [0.7, -13, (m) => { rush(m, { len: 0.7, gain: 0.9, att: 0.45, f: [240, 1500], q: 2.4, type: 1 }); chain(m, { at: 0.2, n: 6, span: 0.35, gain: 0.3, base: 600 }); }],
-  'roar': [1.1, -9.5, (m) => { for (const f of [62, 93.5]) tone(m, { len: 1.05, gain: 0.45, att: 0.12, f: [f * 1.25, f * 0.8], shape: 'saw', vib: 0.05 }); choir(m, { len: 1.05, gain: 0.9, att: 0.14, f: [124, 88], vowel: [600, 980] }); rush(m, { len: 1.1, gain: 0.55, att: 0.12, f: [1200, 280], q: 1, grain: 0.5 }); }],
   'flood': [1.6, -10, (m) => { rush(m, { len: 1.6, gain: 1, att: 0.3, f: [350, 1100], q: 0.7 }); rush(m, { at: 0.1, len: 1.4, gain: 0.45, att: 0.4, f: [1800, 900], q: 2, type: 1, grain: 0.45 }); thud(m, { f: 80, len: 0.5, gain: 0.7 }); }],
   'crumble': [0.9, -10, (m) => { thud(m, { f: 100, gain: 0.8 }); rush(m, { len: 0.8, gain: 0.5, att: 0.03, f: [900, 140], q: 0.8, grain: 0.5 }); rubble(m, 0, 0.75, 0.85); }],
-  'hit': [0.14, -13, (m) => { rush(m, { len: 0.09, gain: 1, f: [2800, 700], q: 1.4, type: 1 }); tone(m, { len: 0.12, gain: 0.5, f: [170, 80] }); }],
   'cut': [0.6, -9.5, (m) => { chain(m, { n: 4, span: 0.03, gain: 0.9, base: 1000 }); thud(m, { f: 130, gain: 0.7 }); chain(m, { at: 0.1, n: 7, span: 0.36, gain: 0.45, base: 780 }); choir(m, { at: 0.02, len: 0.5, gain: 0.35, att: 0.02, f: [440, 415], vowel: [700, 1150] }); }],
   'bat': [0.34, -10, (m) => { rush(m, { len: 0.1, gain: 1, f: 1900, q: 2.5, type: 1 }); thud(m, { f: 175, len: 0.22, gain: 0.7 }); choir(m, { at: 0.02, len: 0.3, gain: 0.5, att: 0.01, f: [392, 523], vowel: [650, 1100] }); }],
   'pop': [0.18, -12, (m) => { tone(m, { len: 0.14, gain: 0.8, f: [520, 130] }); rush(m, { len: 0.12, gain: 0.7, f: [2400, 800], q: 1.2, type: 1 }); }],
   'hurt': [0.4, -9.5, (m) => { thud(m, { f: 140, len: 0.34 }); tone(m, { len: 0.3, gain: 0.45, f: [233, 98], shape: 'saw' }); rush(m, { len: 0.1, gain: 0.8, f: [3000, 900], q: 1 }); }],
-  'boom': [0.8, -9.5, (m) => { thud(m, { f: 105, len: 0.6 }); rush(m, { len: 0.7, gain: 0.8, att: 0.008, f: [2000, 130], q: 0.7 }); choir(m, { at: 0.03, len: 0.6, gain: 0.4, att: 0.03, f: [220, 165] }); rubble(m, 0.06, 0.45, 0.4); }],
-  'last': [1.8, -9.5, (m) => { thud(m, { f: 82, len: 1.1 }); chain(m, { n: 6, span: 0.05, gain: 0.7, base: 900 }); for (const f of [98, 147, 196, 233]) choir(m, { at: 0.06, len: 1.7, gain: 0.45, att: 0.05, f: [f, f * 0.97], vowel: [480, 860] }); rush(m, { len: 1.2, gain: 0.5, att: 0.01, f: [2400, 90], q: 0.7 }); }]
+  'boom': [0.8, -9.5, (m) => { thud(m, { f: 105, len: 0.6 }); rush(m, { len: 0.7, gain: 0.8, att: 0.008, f: [2000, 130], q: 0.7 }); choir(m, { at: 0.03, len: 0.6, gain: 0.4, att: 0.03, f: [220, 165] }); rubble(m, 0.06, 0.45, 0.4); }]
 };
+
+const REF = path.join(os.homedir(), '.cache');
+const inf = (n) => fs.readFileSync(path.join(REF, 'neu-infernum-ref/sounds', n + '.ogg'));
+const cal = (n) => execFileSync('git', ['-C', path.join(REF, 'exo-ref/calamity'), 'show', 'HEAD:Sounds/' + n + '.ogg'], { maxBuffer: 1 << 24 });
+/** name: [source, peak dBFS, pitch, seconds]. Silence at the start goes, the end fades. */
+const SAMPLES = {
+  'carousel-lunge': [inf('PolterDash'), -2, 1, 1.9], 'geyser-burst': [inf('PolterDash'), -1.5, 0.95, 1.9], 'choir-lunge': [inf('PolterDash'), -3, 1.1, 1.3], 'bull-lunge': [inf('PolterDash'), -1.5, 0.9, 2],
+  'rings-in': [inf('PolterDashShort'), -5, 0.9, 1.1], 'rings-out': [inf('PolterDashShort'), -5, 1.06, 1], 'rings-spent': [inf('PolterDashShort'), -6, 0.75, 1.3], 'carousel-burst': [inf('PolterDashShort'), -3, 1, 1],
+  'soul-loose': [inf('PolterSoulShoot'), -4, 1, 1], 'soul': [inf('PolterSoulShoot'), -11, 1.25, 0.45], 'flower-bloom': [inf('PolterSoulShoot'), -4, 0.82, 1.2], 'flower-breath': [inf('PolterSoulShoot'), -5, 0.7, 1.4],
+  'claw-sweep': [inf('PolterSoulVortexShoot'), -4, 1, 1.1], 'claw-swing': [inf('PolterSoulVortexShoot'), -4, 1.12, 1], 'vortex-shoot': [inf('PolterSoulVortexShoot'), -3, 0.88, 1.3],
+  'death': [inf('PolterghastDeath'), -1.5, 1, 15.1],
+  'roar': [cal('Custom/Polterghast/PolterghastSpawn'), -1.5, 1, 3.7], 'phase-2': [cal('Custom/Polterghast/PolterghastP2Transition'), -1.5, 1, 1.6], 'phase-3': [cal('Custom/Polterghast/PolterghastP3Transition'), -1.5, 1, 2.6],
+  'choir-split': [cal('Custom/Polterghast/PolterghastPhantomSpawn'), -3, 1, 1.4], 'desp-close': [cal('Custom/Polterghast/PolterghastPhantomSpawn'), -2, 0.7, 2], 'desp-beam': [cal('Item/LaserCannon'), -3, 0.75, 2], 'desp-burst': [cal('Item/ScorchedEarthShot1'), -1.5, 0.83, 2.3],
+  'hit': [cal('NPCHit/PolterghastHit'), -7, 1, 0.4]
+};
+function sample(src, pitch, sec) {
+  const raw = execFileSync('ffmpeg', ['-loglevel', 'error', '-i', 'pipe:0', '-af', `aresample=${SR},asetrate=${Math.round(SR * pitch)},aresample=${SR},silenceremove=start_periods=1:start_threshold=-45dB`, '-ac', '1', '-f', 'f32le', 'pipe:1'], { input: src, maxBuffer: 1 << 26 });
+  const m = new Float32Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + Math.min(raw.byteLength, Math.round(sec * SR) * 4)));
+  const fade = Math.min(m.length, SR * 0.15 | 0);
+  for (let i = 0; i < fade; i++) m[m.length - 1 - i] *= i / fade;
+  return m;
+}
 
 function wav(data) {
   const b = Buffer.alloc(44 + data.length * 2);
@@ -99,10 +106,13 @@ function wav(data) {
 fs.mkdirSync(OUT, { recursive: true });
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'polt-sfx-')), want = process.argv.slice(2);
 let total = 0, loud = 0;
-for (const [name, [sec, db, paint]] of Object.entries(SOUNDS)) {
+/* synthesised cues sit 6 dB up from where they were painted, to stand beside the samples */
+const all = { ...Object.fromEntries(Object.entries(SOUNDS).map(([n, [sec, db, paint]]) => [n, [Math.min(-3, db + 6), () => { const m = buf(sec); paint(m); return m; }]])),
+  ...Object.fromEntries(Object.entries(SAMPLES).map(([n, [src, db, pitch, sec]]) => [n, [db, () => sample(src, pitch, sec)]])) };
+for (const [name, [db, make]] of Object.entries(all)) {
   if (want.length && !want.includes(name)) continue;
   seed = [...name].reduce((s, c) => (s * 31 + c.charCodeAt(0)) % 2147483646, 7) + 1;
-  const m = buf(sec); paint(m);
+  const m = make(), sec = m.length / SR;
   let dc = 0, px = 0, peak = 0;
   for (let i = 0; i < m.length; i++) { dc = m[i] - px + 0.996 * dc; px = m[i]; m[i] = dc; }                  /* no offset */
   for (let i = 0; i < 220; i++) m[m.length - 1 - i] *= i / 220;                                                /* no click at the cut */
@@ -112,8 +122,8 @@ for (const [name, [sec, db, paint]] of Object.entries(SOUNDS)) {
   fs.writeFileSync(src, wav(m.map((v) => v * g)));
   execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', src, '-c:a', 'libvorbis', '-q:a', '3', '-map_metadata', '-1', '-fflags', '+bitexact', '-flags:a', '+bitexact', dst]);
   const got = +/max_volume: (-?[\d.]+) dB/.exec(spawnSync('ffmpeg', ['-hide_banner', '-i', dst, '-af', 'volumedetect', '-f', 'null', '-'], { encoding: 'utf8' }).stderr)[1];
-  total += fs.statSync(dst).size; if (got > -9) loud++;
-  console.log(name.padEnd(18), sec.toFixed(2) + ' s', got.toFixed(1) + ' dB', got > -9 ? 'TOO LOUD' : '');
+  total += fs.statSync(dst).size; if (got > -0.3) loud++;
+  console.log(name.padEnd(18), sec.toFixed(2) + ' s', got.toFixed(1) + ' dB', got > -0.3 ? 'TOO LOUD' : '');
 }
 fs.rmSync(dir, { recursive: true, force: true });
 console.log((total / 1024).toFixed(0) + ' KB' + (loud ? ', ' + loud + ' too loud' : ''));

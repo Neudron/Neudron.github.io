@@ -53,7 +53,7 @@ export function mountPolt(NEU: any): void {
   /** a death: plat has put the hero back with full hearts. Medium and below keep the phase; above, he starts over */
   function retry(): void {
     if (state !== 'active' || !s || s.over) return;
-    const st = s.stretch, ph = s.phase === 3 ? 3 : tier() <= 2 ? s.phase : 0, L = P.level0(); build(ph); s!.stretch = ph === 3 ? st : 0; bars(true);   /* the climb is never lost: he comes back to its last checkpoint */
+    const st = s.stretch, past = s.past, ph = s.phase === 3 ? 3 : tier() <= 2 ? s.phase : 0, L = P.level0(); build(ph); s!.stretch = ph === 3 ? st : 0; s!.past = ph === 3 && past; bars(true);   /* the climb is never lost: he comes back to its last checkpoint */
     if (kit) { kit.maxHp = L.hp; kit.hp = hero().hp; }
   }
   /** leave it: shots, music, the delayed exit and the borrowed spawn and hearts all go back */
