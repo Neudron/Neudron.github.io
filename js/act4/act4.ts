@@ -53,7 +53,7 @@
   var STEPS = [
     { id: 'a4_in',    text: 'find the sixth tile' },
     { id: 'a4_scal',  text: 'meet what was really back there' },
-    { id: 'a4_ashes', text: 'put the ashes where they go' },
+    { id: 'a4_ashes', text: 'put the ashes where they go', flag: ['altar_ashes', 'firedoor'] },
     { id: 'a4_recall',text: 'find the one item that is lit' },
     { id: 'a4_home',  text: 'go home' },
     { id: 'a4_ketch_ask', text: 'talk to him some more', flag: ['ketchup_asked', 'tv_breakable'] },

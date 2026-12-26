@@ -63,7 +63,7 @@ void main(){
   float wall = side ? rock(px) : solidT(t), face = 0.0, h = 0.0;
   vec2 q = px;
   if (!side && wall > 0.5) {
-    for (float k = 1.0; k <= 2.0; k++) if (solidT(t + vec2(0, k)) < 0.5) {
+    for (float k = 1.0; k <= 6.0; k++) if (solidT(t + vec2(0, k)) < 0.5) {
       float bot = (t.y + k) * 16.0; h = bot - px.y;
       if (h <= uRoom.z) { face = 1.0; q = vec2(px.x, bot + 2.0); }
       break;

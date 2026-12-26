@@ -482,7 +482,7 @@ console.log('\n3b. P2-1 MERCY: MAX TP + vulnerable spares her (scal_spared only)
   const K = fresh(), KS = K.scal;
   KS.win();
   ok('kill still stamps scal_dead + ashes, no scal_spared', K.save.flagged('scal_dead') === true && K.save.has('ashes') && !K.save.flagged('scal_spared'));
-  ok('kill marks a4_ashes', K.quest.has('a4_ashes'));
+  ok('the kill leaves a4_ashes open: the bowl closes it', !K.quest.has('a4_ashes'));
 }
 
 console.log('\n4i. corrupt, future and pre-v4 saves: migrate without crashing, quarantine without stripping');

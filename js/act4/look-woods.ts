@@ -153,7 +153,7 @@
   function installSkins() {
     if (KK.__roomSkins) return;
     KK.__roomSkins = true;
-    ['npc', 'brazier', 'plate', 'altar', 'sign', 'save', 'pickup'].forEach(function (t) {
+    ['npc', 'brazier', 'plate', 'altar', 'sign', 'save', 'pickup', 'exit'].forEach(function (t) {
       var k = KK.all[t];
       if (!k) return;
       var draw = k.draw, light = k.light, width = k.width;

@@ -47,8 +47,8 @@
 
   var TILE = 16, ROOM = 'b8_arena';
   /* the circle's centre in world px: the middle of the altar block */
-  var CX = 14.5 * TILE, CY = 6.25 * TILE;
-  var RX = 60, RY = 45;                      /* outer ring; the floor is seen at 3/4 */
+  var CX = 14.5 * TILE, CY = 7.75 * TILE;
+  var RX = 76, RY = 48;                      /* outer ring; the floor is seen at 3/4 */
   var BASE_DARK = 150, SUMMON_DARK = 34;
 
   /* timeline, ms from the press */
@@ -122,11 +122,11 @@
      (and every step's tint is cached, so after the first beat: never). */
   function ramp(a, b, n) { var r = []; for (var i = 0; i <= n; i++) r.push(mix(a, b, i / n)); return r; }
   function rampAt(rp, k) { return rp[Math.round(clamp(k) * (rp.length - 1))]; }
-  var R_DIM = ramp('#3A0E14', '#8A1A20', 8), R_CRACK = ramp('#6A0A10', '#FF3020', 8);
+  var R_DIM = ramp('#6E1A20', '#C42A22', 8), R_CRACK = ramp('#4A0A10', '#C8281C', 8);
   var R_RUNE = ramp('#5A0A10', '#FF4A2A', 8), R_VENT = ramp('#2A0608', '#7A1010', 6);
   var R_LAVA = ramp('#4A060A', '#FF4A1A', 8), R_CORE = ramp('#B0240E', '#FFE0A0', 8);
   var R_SIGIL = ramp('#3A0008', '#FF3A1A', 8);
-  var R_BRZ = ramp('#FF7A3A', '#FF1A10', 8), R_ALT = ramp('#FF5A2A', '#FF1A10', 8);
+  var R_BRZ = ramp('#FF8A4A', '#FF3A20', 8), R_ALT = ramp('#FF7A4A', '#FF3420', 8);
   /* a slow pulse, ~1 Hz at full dread: a heartbeat, never a strobe */
   function pulse(now, rate) { return still() ? 0.5 : 0.5 + 0.5 * Math.sin(now / 1000 * Math.PI * 2 * (rate || 0.6)); }
   /* deterministic per-thing noise, so nothing shimmers between frames */
@@ -295,9 +295,8 @@
   }
 
   /* The circle's box in world px: the outer ring is RX/RY wide, the
-     scorch RX+6/RY+4, and the cracked state's break runs from CX-64
-     to CX+64 and sags 25px below CY-10. */
-  var CBX = CX - 72, CBY = CY - 56, CBW = 144, CBH = 112;
+     scorch RX+6/RY+4, and the cracked state's break runs right across. */
+  var CBX = CX - RX - 12, CBY = CY - RY - 11, CBW = 2 * RX + 24, CBH = 2 * RY + 22;
   var GAP_CRACKED = function (t) { return hash(Math.floor(t * 23)) < 0.28; };
   var RY2 = RY - 7, RX2 = RX - 9;
   var P_SCORCH = function (g, ox, oy, S) {
@@ -339,10 +338,10 @@
           line(g, ox, oy, S, p0[0], p0[1], p1[0], p1[1], c, gap);
         }
       },
-      inner: function (g, ox, oy, S, c) { ellipse(g, ox, oy, S, CX, CY, 24, 17, c, gap); },
+      inner: function (g, ox, oy, S, c) { ellipse(g, ox, oy, S, CX, CY, 30, 19, c, gap); },
       crack: function (g, ox, oy, S, c) {
         var x = CX - RX - 4, y = CY - 10;
-        for (var i = 0; i < 16; i++) {
+        for (var i = 0; i < 20; i++) {
           var nx = x + 8, ny = y + Math.round((hash(i + 3) - 0.5) * 8) + 1;
           line(g, ox, oy, S, x, y, nx, ny, '#060306');
           x = nx; y = ny;
@@ -494,29 +493,21 @@
     if (sm) g.imageSmoothingEnabled = sm;
   }
 
-  /* ── the hall: floor, runner, walls, the sigil, the gutters ───────
+  /* ── the hall ────────────────────────────────────────────────────
      ONE floor entity (scalfloor v:'hall' at 0,0, FIRST in the room's
-     list so it is under every other decal) paints the whole room from
-     its grid into a 1x canvas, once per state (burning / after): the
-     bloodstone flags, the crimson runner the circle burnt the end off,
-     the gold-studded processional ring, the tall north wall with its
-     banners, brass plaques and the gilded niche of her sigil, and the
-     stone lips of six brimstone gutters that run from the circle's
-     vents to the braziers. Live on top: three baked masks (the molten
-     brimstone, its hot core, the sigil's eye) tinted from stepped ramps
-     (each step tinted once, cached), and ten sparks riding the gutters.
-     A frame of the hall is 4 drawImages and 10 fillRects. */
-  var HW = 29 * TILE, HH = 17 * TILE;
-  var HC = { s: ['#1E1826', '#231C2C', '#1A1522', '#271F30'], mort: '#0F0B14', hi: '#33293E',
-             vein: '#3E1018', veinHi: '#5E161C',
-             cap: '#09060C', capT: '#140F18', rim: '#33283A', rim2: '#1E1624',
-             b: ['#2A1E2E', '#241A28', '#1F1724'], bM: '#120C16', bHi: '#3A2C40', blood: '#3A1622',
-             skirt: '#0E0910', skirtHi: '#1E1622',
-             gold: '#B8903A', goldHi: '#E4C46A', goldLo: '#6E5020',
-             red: '#7A1A26', redHi: '#A8283A', redLo: '#4A0E18', emb: '#E0301A',
-             k0: '#4A0E18', k1: '#621622', kHi: '#8A2430',
-             out: '#0B070D', lipHi: '#4E3A4E', lipLo: '#22161E', bed: '#2A0608',
-             crust: '#1C1216', crustHi: '#3A1A18', niche: '#06030A' };
+     list so it is under every other decal) paints the whole room into a
+     1x canvas, once per state (burning / after). Everything in it points
+     at the altar: the flags are laid in rings round the circle, blood
+     channels run in along the joints, the round step carries the runner
+     up to the brimstone groove, and behind it stand four rows of wall
+     with her eye carved in the middle. The stone is the castle's
+     (NEU.castleKit). Live on top: the molten groove and its hot core
+     (tinted from stepped ramps), the eye's iris, ten sparks and the
+     candles. */
+  var HW = 29 * TILE, HH = 17 * TILE, WALL = 4 * TILE;
+  var OBS = { mort: '#0E0A13', hi: '#5E5068', lo: '#221B29', t: ['#3A3142', '#41374A', '#342C3C', '#473C50'], burnt: ['#30263A', '#372B40', '#292032'],
+              gold: '#B8903A', goldHi: '#E4C46A', goldLo: '#6E5020', out: '#08060B', lip: '#6A5870', bed: '#2A0608', crust: '#1C1216', crustHi: '#3A1A18', blood: '#54141C', bloodLo: '#2C0A12' };
+  function kit() { return NEU.castleKit; }
   /* integer hash for the paint: same cell, same slab, every bake */
   function ih(x, y, s) {
     var h = (x * 374761393 + y * 668265263 + (s || 0) * 2147483647) | 0;
@@ -524,12 +515,11 @@
     return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
   }
   /* The brimstone groove: a channel inlaid round the circle, outside its
-     outer ring (outline / stone bed / molten band, as ellipse radii), a
-     stone bridge where the runner crosses it, and the sigil's drip down
-     the wall. ringRows() walks an elliptic annulus row by row. */
-  var GRV = { out: [RX + 13, RY + 11, RX + 7, RY + 5], bed: [RX + 12, RY + 10, RX + 8, RY + 6],
-              hot: [RX + 11, RY + 9, RX + 9, RY + 7] };
-  var BR_X0 = 94, BR_X1 = 116, BR_Y0 = 113, BR_Y1 = 128;      /* the bridge, world px */
+     outer ring (outline / stone bed / molten band, as ellipse radii).
+     ringRows() walks an elliptic annulus row by row. */
+  var GRV = { out: [RX + 13, RY + 10, RX + 6, RY + 4], bed: [RX + 12, RY + 9, RX + 7, RY + 5],
+              hot: [RX + 11, RY + 8, RX + 8, RY + 6] };
+  var STEPS = [[RX + 50, RY + 33], [RX + 32, RY + 21]];
   function ringRows(r, fn) {
     var rxo = r[0], ryo = r[1], rxi = r[2], ryi = r[3];
     for (var y = -ryo; y <= ryo; y++) {
@@ -541,244 +531,198 @@
       if (wo > wi) { fn(CY + y, CX - wo, wo - wi); fn(CY + y, CX + wi, wo - wi); }
     }
   }
-  function onBridge(x, y) { return x < CX && y >= BR_Y0 && y < BR_Y1; }
   /* the groove's centre line, sampled once: the sparks ride it */
   var SPK = (function () {
-    var out = [], n = 320, lx = null, ly = null;
+    var out = [], n = 420, lx = null, ly = null;
     for (var i = 0; i < n; i++) {
-      var a = i / n * Math.PI * 2, x = Math.round(CX + Math.cos(a) * (RX + 10)), y = Math.round(CY + Math.sin(a) * (RY + 8));
-      if ((x === lx && y === ly) || onBridge(x, y)) continue;
+      var a = i / n * Math.PI * 2, x = Math.round(CX + Math.cos(a) * (RX + 9)), y = Math.round(CY + Math.sin(a) * (RY + 7));
+      if (x === lx && y === ly) continue;
       lx = x; ly = y; out.push(x, y);
     }
     return out;
   })();
-  var SIG_X = 168, SIG_Y = 14;
-  function sigilHW(r) { return Math.round(9 * Math.sqrt(Math.max(0, 1 - (r * r) / 16))); }
-
-  function paintHall(g, ox, oy, S, grid, cold) {
-    function R(x, y, w, h, c) { if (w > 0 && h > 0) { g.fillStyle = c; g.fillRect(ox + x * S, oy + y * S, w * S, h * S); } }
-    var Ht = grid.length, Wd = grid[0].length, x, y, X, Y, i;
-    function at(xx, yy) { if (xx < 0 || yy < 0 || yy >= Ht) return '#'; var r = grid[yy]; return xx >= r.length ? '#' : r.charAt(xx); }
-    function wall(xx, yy) { return at(xx, yy) === '#'; }
-    /* 1. bloodstone flags under everything that is not wall: one slab a
-       cell, some split in two, bevelled light at the top-left */
-    for (y = 0; y < Ht; y++) for (x = 0; x < Wd; x++) {
-      if (wall(x, y)) continue;
-      X = x * TILE; Y = y * TILE;
-      var t = HC.s, h1 = ih(x, y, 1), c0 = t[(ih(x, y, 2) * 4) | 0], c1 = t[(ih(x, y, 3) * 4) | 0];
-      R(X, Y, 16, 16, c0);
-      R(X + 1, Y + 1, 14, 1, HC.hi); R(X + 1, Y + 2, 1, 13, HC.hi);
-      R(X + 1, Y + 15, 15, 1, '#14101A'); R(X + 15, Y + 1, 1, 15, '#14101A');
-      if (h1 < 0.3) { R(X + 8, Y + 1, 7, 14, c1); R(X + 8, Y + 1, 1, 15, HC.mort); R(X + 9, Y + 1, 6, 1, HC.hi); }
-      else if (h1 < 0.55) { R(X + 1, Y + 9, 14, 6, c1); R(X + 1, Y + 8, 15, 1, HC.mort); R(X + 2, Y + 9, 13, 1, HC.hi); }
-      R(X, Y, 16, 1, HC.mort); R(X, Y, 1, 16, HC.mort);
-      var r = ih(x, y, 12);
-      if (r < 0.2) { R(X + 3, Y + 4, 3, 1, HC.vein); R(X + 6, Y + 5, 2, 1, HC.veinHi); R(X + 8, Y + 6, 1, 2, HC.vein); R(X + 9, Y + 8, 2, 1, HC.vein); }
-      else if (r > 0.88) { R(X + 10, Y + 11, 2, 1, '#3A3044'); R(X + 4, Y + 12, 1, 1, '#120E16'); }
-    }
-    /* 2. the brimstone groove round the circle (its molten band is the
-       live mask), gold studs on its rim, the bridge for the runner */
-    ringRows(GRV.out, function (yy, x0, w) { R(x0, yy, w, 1, HC.out); });
-    ringRows(GRV.bed, function (yy, x0, w) { R(x0, yy, w, 1, cold ? HC.crust : HC.bed); });
-    if (cold) ringRows(GRV.hot, function (yy, x0, w) { if (ih(x0, yy, 41) < 0.4) R(x0 + ((ih(x0, yy, 42) * w) | 0), yy, 1, 1, HC.crustHi); });
-    ellipse(g, ox, oy, S, CX, CY, RX + 7, RY + 5, HC.lipHi, function (k) { return k < 0.5; });
+  /* candles stuck to the floor and the foot of the wall: [x, foot y, height] */
+  var CANDLES = (function () {
+    var out = [], i;
     for (i = 0; i < 12; i++) {
       var a = (i + 0.5) / 12 * Math.PI * 2;
-      var sx0 = Math.round(CX + Math.cos(a) * (RX + 15)), sy0 = Math.round(CY + Math.sin(a) * (RY + 13));
-      R(sx0 - 1, sy0 - 1, 3, 3, HC.out); R(sx0, sy0, 1, 1, cold ? '#8A7A4A' : HC.goldHi); R(sx0 - 1, sy0 - 1, 1, 1, HC.goldLo);
+      if (Math.sin(a) < -0.75) continue;                                   /* behind the altar there is wall */
+      out.push([Math.round(CX + Math.cos(a) * (RX + 21)), Math.round(CY + Math.sin(a) * (RY + 14)), 4 + (i * 5) % 4]);
     }
-    R(BR_X0, BR_Y0, BR_X1 - BR_X0, BR_Y1 - BR_Y0, HC.out);
-    R(BR_X0 + 1, BR_Y0 + 1, BR_X1 - BR_X0 - 2, BR_Y1 - BR_Y0 - 2, '#3A2E3C');
-    R(BR_X0 + 1, BR_Y0 + 1, BR_X1 - BR_X0 - 2, 1, HC.gold); R(BR_X0 + 1, BR_Y1 - 2, BR_X1 - BR_X0 - 2, 1, HC.goldLo);
-    R(BR_X0 + 7, BR_Y0 + 2, 1, BR_Y1 - BR_Y0 - 4, HC.mort); R(BR_X0 + 14, BR_Y0 + 2, 1, BR_Y1 - BR_Y0 - 4, HC.mort);
-    /* 3. the runner: crimson and gold from the door to the circle's rim,
-       where the circle has burnt it off; worn flags beyond */
-    var burn = CX - RX - 2;
-    for (y = 0; y < Ht; y++) for (x = 0; x < Wd; x++) {
-      if (at(x, y) !== ',') continue;
-      X = x * TILE; Y = y * TILE;
-      if (X >= burn) {
-        R(X, Y + 3, 16, 10, '#2C2230'); R(X, Y + 3, 16, 1, '#3A2E3C');
-        R(X + 4, Y + 8, 1, 5, HC.mort); R(X + 11, Y + 3, 1, 5, HC.mort); R(X, Y + 8, 16, 1, HC.mort);
-        continue;
-      }
-      var w = Math.min(16, burn - X);
-      R(X, Y + 2, w, 12, HC.k0);
-      R(X, Y + 2, w, 1, HC.goldLo); R(X, Y + 3, w, 1, HC.gold); R(X, Y + 12, w, 1, HC.gold); R(X, Y + 13, w, 1, HC.goldLo);
-      R(X, Y + 4, w, 1, HC.redLo); R(X, Y + 11, w, 1, HC.redLo);
-      for (i = 0; i < 2; i++) {
-        var dx = X + 4 + i * 8;
-        if (dx + 3 > X + w) break;
-        R(dx, Y + 5, 1, 1, HC.gold); R(dx - 1, Y + 6, 3, 1, HC.k1); R(dx - 2, Y + 7, 5, 2, HC.kHi);
-        R(dx, Y + 7, 1, 2, HC.goldHi); R(dx - 1, Y + 9, 3, 1, HC.k1); R(dx, Y + 10, 1, 1, HC.gold);
-      }
-      if (X + 16 >= burn) {
-        for (i = 0; i < 12; i++) {
-          var ln = 1 + ((ih(x, i, 30) * 5) | 0);
-          R(X + w - ln, Y + 2 + i, ln, 1, HC.out);
-          if (ih(x, i, 31) < 0.35) R(X + w - ln - 1, Y + 2 + i, 1, 1, cold ? '#2A1A1A' : '#8A2010');
+    for (i = -1; i < 2; i += 2) out.push([CX + i * 30, WALL + 2, 9], [CX + i * 34, WALL + 3, 6], [CX + i * 39, WALL + 2, 7], [CX + i * 43, WALL + 4, 4]);
+    return out;
+  })();
+  var EYE_X = CX, EYE_Y = 27, EYE_HW = 21, EYE_HH = 8;
+  function eyeRow(r) { return Math.round(EYE_HW * Math.sqrt(Math.max(0, 1 - Math.pow(Math.abs(r) / (EYE_HH + 0.5), 1.5)))); }
+
+  /* a bent, tapering solid: pts are [x, y, radius], lit from the top left, ribbed every few px */
+  function tube(R, pts, p, rib) {
+    var buf = {}, near2 = {}, n = 0, i, k, x, y;
+    for (i = 0; i < pts.length - 1; i++) {
+      var a = pts[i], b = pts[i + 1], len = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) * 2);
+      for (k = 0; k < len; k++, n++) {
+        var t = k / len, cx = a[0] + (b[0] - a[0]) * t, cy = a[1] + (b[1] - a[1]) * t, r = a[2] + (b[2] - a[2]) * t;
+        for (y = Math.floor(cy - r - 1); y <= cy + r + 1; y++) for (x = Math.floor(cx - r - 1); x <= cx + r + 1; x++) {
+          var dx = (x + 0.5 - cx) / r, dy = (y + 0.5 - cy) / r, q = dx * dx + dy * dy, key = x + ',' + y;
+          if (q > 1) { if (q < Math.pow(1 + 1 / r, 2) && buf[key] === undefined) buf[key] = 0; continue; }
+          if (near2[key] !== undefined && near2[key] <= q) continue;       /* the slice whose axis is nearest shades the pixel */
+          near2[key] = q;
+          var l = -dx * 0.6 - dy * 0.55 + Math.sqrt(1 - q) * 0.45;
+          buf[key] = Math.max(1, Math.min(6, Math.round(2.4 + l * 3.6) - (rib && n % rib < 2 ? 1 : 0)));
         }
       }
     }
-    /* 5. contact shadows under the north wall and beside the side walls */
-    for (y = 0; y < Ht; y++) for (x = 0; x < Wd; x++) {
-      if (wall(x, y)) continue;
-      X = x * TILE; Y = y * TILE;
-      if (wall(x, y - 1)) { g.globalAlpha = 0.55; R(X, Y, 16, 3, '#000000'); g.globalAlpha = 0.28; R(X, Y + 3, 16, 4, '#000000'); }
-      if (wall(x - 1, y)) { g.globalAlpha = 0.32; R(X, Y, 3, 16, '#000000'); }
-      if (wall(x + 1, y)) { g.globalAlpha = 0.32; R(X + 13, Y, 3, 16, '#000000'); }
-      g.globalAlpha = 1;
+    for (var c in buf) { var xy = c.split(','); R(+xy[0], +xy[1], 1, 1, p[buf[c]]); }
+  }
+  function mirror(pts) { return pts.map(function (q) { return [-q[0], q[1], q[2]]; }); }
+
+  /* the floor: rings of flags round the circle, foreshortened like it */
+  function paintFlags(R) {
+    var K = kit(), w = HW, h = HH - WALL, J = new Uint8Array(w * h), C = new Uint8Array(w * h), x, y, sq = RY / RX;
+    for (y = 0; y < h; y++) for (x = 0; x < w; x++) {
+      var dx = x - CX + 0.5, dy = (y + WALL - CY + 0.5) / sq, r = Math.hypot(dx, dy) + 0.01, ring = Math.floor((r + 6) / 21), at = (r + 6) - ring * 21;
+      var n = Math.max(6, Math.round(2 * Math.PI * ring * 21 / 36)), a = (Math.atan2(dy, dx) / (2 * Math.PI) + 1) * n + (ring & 1) * 0.5 + ih(ring, 3, 90) * 0.4, f = a - Math.floor(a), wd = Math.floor(a) % n;
+      var px = 1.05 / (Math.abs(dx / r) + Math.abs(dy / r) * sq), side = 1.05 / (Math.abs(dy / r) + Math.abs(dx / r) * sq);
+      J[y * w + x] = at < px || f * (2 * Math.PI * r / n) < side ? 1 : 0;
+      C[y * w + x] = r < RX + 6 ? 8 + (ih(ring, wd, 91) * 3 | 0) : ih(ring, wd, 92) < 0.1 ? 4 : ih(ring, wd, 91) * 4 | 0;
     }
-    /* 6. wall tops, rimmed where they meet the floor */
-    for (y = 0; y < Ht; y++) for (x = 0; x < Wd; x++) {
-      if (!wall(x, y)) continue;
-      X = x * TILE; Y = y * TILE;
-      R(X, Y, 16, 16, HC.cap);
-      if (ih(x, y, 50) < 0.5) R(X + ((ih(x, y, 51) * 12) | 0), Y + ((ih(x, y, 52) * 12) | 0), 3, 1, HC.capT);
-      if (!wall(x + 1, y)) { R(X + 13, Y, 2, 16, HC.rim2); R(X + 15, Y, 1, 16, HC.rim); }
-      if (!wall(x - 1, y)) { R(X + 1, Y, 2, 16, HC.rim2); R(X, Y, 1, 16, HC.rim); }
-      if (!wall(x, y - 1)) { R(X, Y, 16, 1, HC.rim); R(X, Y + 1, 16, 2, HC.rim2); }
-    }
-    /* 7. the north wall's face: two rows tall wherever row 2 is floor */
-    var xa = -1, xb = -1;
-    for (x = 0; x < Wd; x++) if (wall(x, 1) && !wall(x, 2)) { if (xa < 0) xa = x; xb = x + 1; }
-    if (xa >= 0) paintNorth(R, g, xa * TILE, xb * TILE, cold);
-    /* 8. after: rubble off the broken circle, and two small pale flowers
-       where the runner burnt — the room is allowed to be quiet now */
-    if (cold) {
-      var RB = [[-48, -6], [-30, 3], [-12, -9], [14, 6], [36, -4], [52, 2], [24, 18], [-40, 16]];
-      for (i = 0; i < RB.length; i++) {
-        R(CX + RB[i][0], CY + RB[i][1], 3, 2, HC.out); R(CX + RB[i][0], CY + RB[i][1], 2, 1, '#4A4048');
+    function j(xx, yy) { return xx < 0 || yy < 0 || xx >= w || yy >= h ? 1 : J[yy * w + xx]; }
+    K.field(R, 0, WALL, w, h, function (px2, py) {
+      var yy = py - WALL, i = yy * w + px2, c = C[i], burnt = c >= 8;
+      if (J[i]) return OBS.mort;
+      if (c === 4) return j(px2, yy - 1) ? OBS.mort : OBS.lo;                  /* a flag that has sunk */
+      if (j(px2, yy - 1) || j(px2 - 1, yy)) return burnt ? '#4E3F58' : OBS.hi;
+      if (j(px2, yy + 1) || j(px2 + 1, yy)) return burnt ? '#1C1524' : OBS.lo;
+      var worn = K.vn(px2, py, 11, 330);
+      if (burnt) return OBS.burnt[c - 8];
+      return worn > 0.8 ? '#4E4258' : worn < 0.12 ? '#2A2231' : OBS.t[c];
+    });
+  }
+
+  function paintHall(g, ox, oy, S, grid, cold) {
+    var K = kit();
+    function R(x, y, w, h, c) { if (w > 0 && h > 0) { g.fillStyle = c; g.fillRect(ox + x * S, oy + y * S, w * S, h * S); } }
+    R(0, 0, HW, HH, '#120D17');
+    if (!K) return;
+    var i, k, x, y, W0 = TILE, W1 = HW - TILE;
+    paintFlags(R);
+    /* blood channels run in along eight joints */
+    for (i = 0; i < 8; i++) {
+      var a = (i + 0.5) / 8 * Math.PI * 2;
+      if (Math.sin(a) < -0.5) continue;
+      for (k = RX + 16; k < 250; k++) {
+        x = Math.round(CX + Math.cos(a) * k + (ih(k >> 3, i, 93) - 0.5) * 1.6); y = Math.round(CY + Math.sin(a) * k * RY / RX);
+        if (x < W0 + 2 || x > W1 - 3 || y > HH - TILE - 3) break;
+        R(x, y, 2, 2, OBS.bloodLo); R(x, y, 1, 1, cold ? '#241018' : OBS.blood); R(x, y + 2, 2, 1, OBS.hi);
       }
-      flower(R, burn - 4, 124); flower(R, 242, 104); flower(R, 52, 170);
     }
+    /* the runner: wine and old gold, burnt off where the groove begins */
+    for (y = CY + RY + 8; y < HH; y++) {
+      var d0 = y - (CY + RY + 8), burn = d0 < 16 ? Math.round((16 - d0) * ih(3, y >> 1, 94) * 0.9) : 0;
+      for (i = -17; i < 17; i++) {
+        var e = Math.min(i + 17, 16 - i), hot = d0 < 20 && ih((i + 40) >> 1, y >> 1, 95) * 20 > d0;
+        if (e < burn || hot) { if (ih(i + 40, y, 96) < 0.05 && d0 < 16 && !cold) R(CX + i, y, 1, 1, '#A82A18'); continue; }
+        var m = (y % 28) - 14, z = Math.abs(i + 0.5), v = Math.abs(m), eye = v / 4.6 + (z / 9.4) * (z / 9.4);
+        R(CX + i, y, 1, 1, e === 0 ? K.GOLD[(y >> 1) & 1 ? 4 : 3] : e === 1 ? K.WINE[1] : e < 5 ? ((i + y) & 3) === 0 ? K.GOLD[3] : K.WINE[2] : e === 5 ? K.GOLD[2] : e === 6 ? K.WINE[1] :
+          eye < 1 ? eye > 0.76 ? K.GOLD[4] : Math.hypot(z, v) > 3.1 ? K.WINE[1] : z < 1 ? K.WINE[0] : K.GOLD[5] : (z / 5 + v / 7) > 2.75 && z < 4 ? K.WINE[4] : K.WINE[3]);
+      }
+    }
+    /* two round steps up to the circle; you only ever see the near faces */
+    STEPS.forEach(function (st, n) {
+      for (x = -st[0]; x <= st[0]; x++) {
+        var ye = Math.round(CY + st[1] * Math.sqrt(1 - (x * x) / (st[0] * st[0] + 1))), rug = Math.abs(x + 0.5) < 17, X = CX + x;
+        if (ye < CY + 6) continue;
+        K.ink(g, X, ye + 6, 1, 4, '#050307', 0.45);
+        if (rug) { K.ink(g, X, ye - 1, 1, 1, '#F0B0B8', 0.35); K.ink(g, X, ye, 1, 6, '#050307', 0.5); continue; }
+        R(X, ye - 1, 1, 1, '#A08CAA'); R(X, ye, 1, 1, '#6E5C78'); R(X, ye + 1, 1, 4, '#2A2132'); R(X, ye + 5, 1, 1, OBS.out);
+        var u = (x + 400) % 14;
+        if (n && (u === 5 || u === 7)) R(X, ye + 2, 1, 2, cold ? '#3A2A34' : '#8A1E1E'); else if (u === 0) R(X, ye + 1, 1, 4, '#120D17');
+      }
+    });
+    /* the groove (its molten band is the live mask) and the gold set round it */
+    ringRows(GRV.out, function (yy, x0, w) { R(x0, yy, w, 1, OBS.out); });
+    ringRows(GRV.bed, function (yy, x0, w) { R(x0, yy, w, 1, cold ? OBS.crust : OBS.bed); });
+    if (cold) ringRows(GRV.hot, function (yy, x0, w) { if (ih(x0, yy, 41) < 0.4) R(x0 + ((ih(x0, yy, 42) * w) | 0), yy, 1, 1, OBS.crustHi); });
+    ellipse(g, ox, oy, S, CX, CY, RX + 14, RY + 11, OBS.lip); ellipse(g, ox, oy, S, CX, CY, RX + 15, RY + 12, K.GOLD[3], function (t) { return ((t * 96) | 0) % 4 === 3; });
+    /* wall tops at the sides, and shade under everything that stands up */
+    for (y = 0; y < HH; y += 8) for (i = 0; i < 2; i++) {
+      x = i ? W1 : 0; R(x, y, TILE, 8, '#120E19'); R(x, y, TILE, 1, '#1E1828'); R(x + ((y * 5) % 13), y, 1, 8, '#0A0810');
+      R(i ? W1 : W0 - 5, y, 5, 8, '#2C2438'); R(i ? W1 : W0 - 1, y, 1, 8, '#5A4C66'); R(i ? W1 : W0 - 5, y, 5, 1, '#3E344C');
+    }
+    for (x = 0; x < HW; x += 12) if (Math.abs(x - CX + 6) > 24) { R(x, HH - TILE, 12, TILE, '#120E19'); R(x, HH - TILE, 12, 5, '#2C2438'); R(x, HH - TILE, 12, 1, '#5A4C66'); R(x, HH - TILE, 1, 5, '#0A0810'); }
+    K.ink(g, W0, WALL, 4, HH - WALL - TILE, '#050307', 0.45); K.ink(g, W1 - 4, WALL, 4, HH - WALL - TILE, '#050307', 0.45);
+    paintNorth(R, g, W0, W1, cold);
+    if (cold) {
+      /* after: rubble off the broken circle, and three small pale flowers; the room is allowed to be quiet now */
+      [[-58, -8], [-34, 5], [-52, 22], [48, 12], [60, -4], [38, 28], [-20, 34], [16, 38]].forEach(function (q) { R(CX + q[0], CY + q[1], 4, 3, OBS.out); R(CX + q[0], CY + q[1], 3, 2, '#4A4048'); R(CX + q[0], CY + q[1], 2, 1, '#6E6070'); });
+      flower(R, CX - 12, CY + RY + 14); flower(R, CX + 70, CY + 30); flower(R, 60, 236);
+    } else CANDLES.forEach(function (q) { K.ink(g, q[0] - 3, q[1] - 1, 7, 3, '#050307', 0.5); R(q[0] - 3, q[1] - 1, 7, 2, '#9C8068'); R(q[0] - 2, q[1] - 1, 4, 1, '#CDB694'); K.candle(R, q[0] - 1, q[1], q[2], 3); });
   }
   function flower(R, x, y) {
     R(x, y + 1, 1, 3, '#3A5A3A'); R(x + 1, y + 3, 1, 1, '#4A6E4A');
     R(x - 1, y, 3, 1, '#C8B8E8'); R(x, y - 1, 1, 3, '#C8B8E8'); R(x, y, 1, 1, '#FFF2C4');
   }
   function paintNorth(R, g, x0, x1, cold) {
-    var c, bx, i;
-    R(x0, 0, x1 - x0, 3, HC.cap); R(x0, 3, x1 - x0, 1, HC.rim);
-    /* courses of bloodstone brick, one in ten a red vein-stone */
-    for (c = 0; c < 4; c++) {
-      var cy = 4 + c * 6, chh = c < 3 ? 6 : 4, off = (c & 1) * 6;
-      for (bx = x0 - off; bx < x1; bx += 12) {
-        var l = Math.max(bx, x0), r = Math.min(bx + 12, x1);
-        var hv = ih(bx, c, 60), col = hv < 0.1 ? HC.blood : HC.b[(ih(bx, c, 61) * 3) | 0];
-        R(l, cy, r - l, chh, col);
-        R(l, cy, r - l, 1, HC.bM);
-        if (bx >= x0) R(bx, cy, 1, chh, HC.bM);
-        R(l + 1, cy + 1, r - l - 2, 1, hv < 0.1 ? '#4E2030' : HC.bHi);
-        if (hv < 0.1) { R(l + 3, cy + 3, 3, 1, HC.veinHi); R(l + 6, cy + 2, 2, 1, HC.vein); }
-      }
+    var K = kit(), p = K.GRAVE, i, s;
+    K.masonry(R, g, x0, x1, WALL, p, 8);
+    R(x0, 0, x1 - x0, 5, '#120E19');
+    for (s = -1; s < 2; s += 2) {
+      [102, 138, 174].forEach(function (q, n) { K.lancet(R, CX + s * q, WALL, 18, 42 - n * 2, p, cold ? ['#1A1420', '#221A2A', '#2C2436', '#362C40'] : K.glass.ember); });
+      [54, 84, 120, 156].forEach(function (q) { K.buttress(R, g, CX + s * q, WALL, 60); });
+      var torn = cold && s > 0;
+      K.cloth(R, g, CX + s * 84 - 7, 10, 14, torn ? 17 : 44, K.WINE, K.GOLD, !torn);
+      if (torn) { R(CX + 76, WALL + 9, 20, 6, OBS.out); R(CX + 77, WALL + 9, 17, 4, K.WINE[3]); R(CX + 79, WALL + 10, 6, 1, K.WINE[5]); R(CX + 86, WALL + 12, 7, 1, K.GOLD[4]); }
+      K.cobweb(R, g, s < 0 ? x0 : x1, 10, s > 0);
+      paintPlaque(R, CX + s * 64, s > 0);
     }
-    /* soot over the two sconces */
-    g.globalAlpha = 0.22; R(30, 4, 20, 18, '#000000'); R(286, 4, 20, 18, '#000000');
-    g.globalAlpha = 0.3; R(34, 4, 12, 10, '#000000'); R(290, 4, 12, 10, '#000000');
-    g.globalAlpha = 1;
-    /* the dado: a gold band over a black skirt */
-    R(x0, 26, x1 - x0, 1, HC.goldLo); R(x0, 27, x1 - x0, 1, HC.gold); R(x0, 28, x1 - x0, 4, HC.skirt); R(x0, 28, x1 - x0, 1, HC.skirtHi);
-    for (i = x0 + 8; i < x1; i += 24) R(i, 27, 2, 1, HC.goldHi);
-    paintSigil(R, cold);
-    paintBanner(R, 72, false);
-    paintBanner(R, 264, cold);
-    paintPlaque(R, 120, false);
-    paintPlaque(R, 216, true);
+    K.ink(g, x0, 5, x1 - x0, 8, '#050307', 0.55); K.ink(g, x0, 13, x1 - x0, 8, '#050307', 0.3);
+    paintEye(R, g, cold);
   }
-  /* her sigil: a gilded niche, a crown of gold flame, and an eye whose
-     iris is the live mask (SIGIL) — it wakes as you come close and goes
-     wide open when hers does */
-  function paintSigil(R, cold) {
-    var x = SIG_X, r;
-    /* gold pilasters with capitals */
-    R(x - 22, 4, 5, 24, HC.out); R(x - 21, 5, 3, 22, HC.gold); R(x - 21, 5, 1, 22, HC.goldHi); R(x - 19, 5, 1, 22, HC.goldLo);
-    R(x + 17, 4, 5, 24, HC.out); R(x + 18, 5, 3, 22, HC.gold); R(x + 18, 5, 1, 22, HC.goldHi); R(x + 20, 5, 1, 22, HC.goldLo);
-    R(x - 23, 3, 7, 2, HC.goldHi); R(x + 16, 3, 7, 2, HC.goldHi); R(x - 23, 26, 7, 2, HC.gold); R(x + 16, 26, 7, 2, HC.gold);
-    /* the niche: an arch of black */
-    R(x - 17, 7, 34, 19, HC.niche);
-    R(x - 15, 5, 30, 2, HC.niche); R(x - 12, 4, 24, 1, HC.niche); R(x - 7, 3, 14, 1, HC.niche);
-    R(x - 17, 6, 2, 1, HC.gold); R(x - 15, 4, 3, 1, HC.gold); R(x - 12, 3, 5, 1, HC.gold); R(x - 7, 2, 14, 1, HC.goldHi);
-    R(x + 15, 6, 2, 1, HC.gold); R(x + 12, 4, 3, 1, HC.gold); R(x + 7, 3, 5, 1, HC.gold);
-    R(x - 2, 0, 5, 3, HC.out); R(x - 1, 1, 3, 2, HC.goldHi);                       /* keystone */
-    /* a crown of gold flame over the eye */
-    R(x, 4, 1, 1, HC.goldHi); R(x - 1, 5, 3, 2, HC.gold); R(x - 2, 7, 5, 1, HC.goldLo);
-    R(x - 7, 6, 1, 1, HC.gold); R(x - 8, 7, 2, 2, HC.goldLo); R(x + 6, 6, 1, 1, HC.gold); R(x + 6, 7, 2, 2, HC.goldLo);
-    /* the eye: gold lids, a dark bed, a slit pupil */
-    for (r = -4; r <= 4; r++) {
-      var hw = sigilHW(r) + 1;
-      if (Math.abs(r) === 4) { R(x - hw - 2, SIG_Y + r, hw * 2 + 4, 1, HC.goldLo); continue; }
-      R(x - hw, SIG_Y + r, 1, 1, HC.gold); R(x + hw - 1, SIG_Y + r, 1, 1, HC.gold);
-      R(x - hw + 1, SIG_Y + r, hw * 2 - 2, 1, cold ? '#1A1014' : '#2A0006');
+  /* her eye: forty blades of black stone round a gilt lid, horns over it. The iris is the live mask;
+     it wakes as you come close and goes wide open when hers does. It weeps into the groove. */
+  function paintEye(R, g, cold) {
+    var K = kit(), p = K.GRAVE, r, horn = [[22, 40, 6], [40, 34, 5.5], [48, 20, 4], [44, 8, 2.6], [36, 1, 1]].map(function (q) { return [q[0], q[1], q[2]]; });
+    K.ink(g, EYE_X - 46, 0, 92, WALL, '#050307', 0.4);
+    K.field(R, EYE_X - 44, 0, 88, WALL, function (px, py) {
+      var dx = px - EYE_X + 0.5, dy = (py - EYE_Y + 0.5) * 1.25, q = Math.hypot(dx * 0.86, dy), a = (Math.atan2(dy, dx) / Math.PI + 1) * 20, n = Math.floor(a), f = a - n;
+      var reach = n % 4 === 0 ? 42 : n & 1 ? 30 : 36, taper = (q - 14) / (reach - 14);
+      if (q > reach || Math.abs(f - 0.5) > 0.5 - taper * 0.42) return null;
+      return f < 0.5 - taper * 0.3 ? p[dy < 0 ? 6 : 5] : f < 0.56 ? p[4] : p[dy < 0 ? 2 : 1];
+    });
+    [horn, mirror(horn)].forEach(function (h) { tube(R, h.map(function (q) { return [EYE_X + q[0], q[1], q[2]]; }), ['#08060B', '#1C1622', '#2E2536', '#463A50', '#665672', '#8E7C98', '#B8A8BE'], 7); });
+    for (r = -EYE_HH - 2; r <= EYE_HH + 2; r++) {
+      var hw = eyeRow(r * EYE_HH / (EYE_HH + 2)) + 4;
+      R(EYE_X - hw, EYE_Y + r, hw * 2, 1, OBS.out);
+      R(EYE_X - hw + 1, EYE_Y + r, hw * 2 - 2, 1, r < 0 ? K.GOLD[5] : K.GOLD[3]); R(EYE_X - hw + 1, EYE_Y + r, 1, 1, K.GOLD[6]);
     }
-    R(x - 1, SIG_Y - 3, 2, 7, '#000000');
-    /* the basin it weeps into, over the gutter */
-    R(x - 7, 20, 14, 1, HC.goldLo); R(x - 6, 21, 12, 2, HC.out); R(x - 5, 21, 10, 1, cold ? HC.crust : HC.bed);
-    R(x - 2, 23, 5, 5, HC.out); R(x - 1, 23, 3, 5, cold ? HC.crust : HC.bed);
-    R(x - 3, 28, 7, 2, HC.goldLo); R(x - 2, 28, 5, 1, cold ? HC.crust : HC.bed);
-    if (cold) {           /* split through, and shut */
-      R(x + 3, 3, 1, 4, '#000000'); R(x + 2, 7, 1, 5, '#000000'); R(x + 3, 12, 1, 5, '#000000'); R(x + 2, 17, 1, 4, '#000000');
-      R(x - 8, SIG_Y, 7, 1, '#3A2A30'); R(x + 1, SIG_Y, 7, 1, '#3A2A30');
-    }
-  }
-  var EMBLEM = { rows: ['...g...', '..gRg..', '.gRRRg.', 'gRRkRRg', '.gRRRg.', '..ggg..'],
-                 pal: { g: '#B8903A', R: '#E0301A', k: '#0B070D' } };
-  function paintBanner(R, cx, torn) {
-    var y, i, j;
-    R(cx - 9, 4, 18, 2, HC.out); R(cx - 8, 4, 16, 1, HC.goldHi); R(cx - 8, 5, 16, 1, HC.goldLo);   /* the rod */
-    R(cx - 10, 3, 2, 4, HC.gold); R(cx + 8, 3, 2, 4, HC.gold);
-    var bot = torn ? 17 : 33;
-    for (y = 6; y <= bot; y++) {
-      var l = cx - 6, w = 12;
-      if (torn && y > 11) { var cut = (ih(cx, y, 70) * 4) | 0; l += cut; w -= cut + ((ih(cx, y, 71) * 4) | 0); }
-      R(l - 1, y, w + 2, 1, HC.out);
-      R(l, y, w, 1, HC.red); R(l, y, 1, 1, HC.redHi); R(l + w - 1, y, 1, 1, HC.redLo);
-      if (!torn || y < 12) { R(l + 1, y, 1, 1, HC.gold); R(l + w - 2, y, 1, 1, HC.gold); }
-    }
-    if (torn) {
-      /* the rest of it, in a heap on the floor below */
-      R(cx - 9, 38, 18, 6, HC.out); R(cx - 8, 38, 15, 4, HC.red); R(cx - 6, 39, 5, 1, HC.redHi);
-      R(cx + 1, 40, 6, 1, HC.redLo); R(cx - 8, 42, 16, 1, HC.redLo); R(cx - 7, 38, 4, 1, HC.gold); R(cx + 3, 41, 3, 1, HC.gold);
-      return;
-    }
-    /* a swallowtail */
-    R(cx - 7, 34, 6, 2, HC.out); R(cx + 1, 34, 6, 2, HC.out); R(cx - 7, 36, 3, 1, HC.out); R(cx + 4, 36, 3, 1, HC.out);
-    R(cx - 6, 34, 4, 1, HC.red); R(cx + 2, 34, 4, 1, HC.red); R(cx - 6, 35, 2, 1, HC.red); R(cx + 4, 35, 2, 1, HC.redLo);
-    /* gold bands and her eye */
-    R(cx - 5, 8, 10, 1, HC.gold); R(cx - 5, 30, 10, 1, HC.gold); R(cx - 5, 31, 10, 1, HC.goldLo);
-    for (i = 0; i < EMBLEM.rows.length; i++) for (j = 0; j < 7; j++) {
-      var ch = EMBLEM.rows[i].charAt(j);
-      if (ch !== '.') R(cx - 3 + j, 15 + i, 1, 1, EMBLEM.pal[ch]);
-    }
-    R(cx, 11, 1, 1, HC.gold); R(cx - 1, 12, 3, 1, HC.goldLo); R(cx, 23, 1, 3, HC.goldLo);
+    for (r = -EYE_HH; r <= EYE_HH; r++) { hw = eyeRow(r); if (hw) { R(EYE_X - hw - 1, EYE_Y + r, hw * 2 + 2, 1, OBS.out); R(EYE_X - hw, EYE_Y + r, hw * 2, 1, cold ? '#1A1218' : '#24060C'); } }
+    if (cold) { R(EYE_X - 20, EYE_Y, 40, 1, '#4A3E4C'); R(EYE_X - 16, EYE_Y + 1, 32, 1, OBS.out); K.crack(R, EYE_X + 6, 2, 46, 5, OBS.out, p[5]); }
+    /* what it weeps: a basin, a spout, a runnel down to the groove */
+    R(EYE_X - 9, 41, 18, 5, OBS.out); R(EYE_X - 8, 41, 16, 1, K.GOLD[5]); R(EYE_X - 8, 42, 16, 3, K.GOLD[2]); R(EYE_X - 6, 42, 12, 1, cold ? OBS.crust : OBS.bed);
+    R(EYE_X - 3, 45, 6, CY - RY - 8 - 45, OBS.out); R(EYE_X - 2, 45, 4, CY - RY - 7 - 45, cold ? OBS.crust : OBS.bed);
   }
   function paintPlaque(R, cx, scratched) {
-    R(cx - 8, 8, 16, 13, HC.out); R(cx - 7, 9, 14, 11, '#8A6A2A'); R(cx - 7, 9, 14, 1, '#C8A04A'); R(cx - 7, 19, 14, 1, '#5A4418');
-    R(cx - 6, 10, 1, 1, '#3A2A10'); R(cx + 5, 10, 1, 1, '#3A2A10'); R(cx - 6, 18, 1, 1, '#3A2A10'); R(cx + 5, 18, 1, 1, '#3A2A10');
-    for (var i = 0; i < 3; i++) R(cx - 4, 12 + i * 2, i === 2 ? 5 : 8, 1, '#3A2A10');
-    if (scratched) { R(cx - 6, 22, 3, 1, '#6A5E68'); R(cx - 2, 23, 4, 1, '#6A5E68'); R(cx + 3, 22, 3, 1, '#6A5E68'); }
+    R(cx - 8, 34, 16, 13, OBS.out); R(cx - 7, 35, 14, 11, '#5A4626'); R(cx - 7, 35, 14, 1, '#96783E'); R(cx - 7, 45, 14, 1, '#382A14');
+    R(cx - 6, 36, 1, 1, '#20160A'); R(cx + 5, 36, 1, 1, '#20160A'); R(cx - 6, 44, 1, 1, '#20160A'); R(cx + 5, 44, 1, 1, '#20160A');
+    for (var i = 0; i < 3; i++) R(cx - 4, 38 + i * 2, i === 2 ? 5 : 8, 1, '#20160A');
+    if (scratched) { R(cx - 6, 49, 3, 1, '#8A7A90'); R(cx - 2, 50, 4, 1, '#8A7A90'); R(cx + 3, 49, 3, 1, '#8A7A90'); }
   }
   /* the live masks: painted in their 5th argument (see tintC). The
      molten band and its dashed hot core share one box and are composed
      into ONE canvas per ramp step (9 at most, built on first use). */
-  var LV_X = CX - RX - 14, LV_Y = 18, LV_W = 2 * RX + 28, LV_H = CY + RY + 13 - 18;
+  var LV_X = CX - RX - 14, LV_Y = 40, LV_W = 2 * RX + 28, LV_H = CY + RY + 12 - 40;
   function lavaMask() {
     return bake('hall:lava', LV_X, LV_Y, LV_W, LV_H, function (g, ox, oy, S, c) {
       g.fillStyle = c;
-      ringRows(GRV.hot, function (yy, x0, w) {
-        if (x0 < CX && yy >= BR_Y0 && yy < BR_Y1) return;
-        g.fillRect(ox + x0 * S, oy + yy * S, w * S, S);
-      });
-      g.fillRect(ox + (SIG_X - 5) * S, oy + 21 * S, 10 * S, S);              /* the eye's basin */
-      g.fillRect(ox + (SIG_X - 1) * S, oy + 23 * S, 3 * S, 5 * S);           /* its drip */
-      g.fillRect(ox + (SIG_X - 2) * S, oy + 28 * S, 5 * S, S);               /* and its spout */
+      ringRows(GRV.hot, function (yy, x0, w) { g.fillRect(ox + x0 * S, oy + yy * S, w * S, S); });
+      g.fillRect(ox + (EYE_X - 6) * S, oy + 42 * S, 12 * S, S);                                   /* the eye's basin */
+      g.fillRect(ox + (EYE_X - 1) * S, oy + 45 * S, 2 * S, (CY - RY - 7 - 45) * S);                /* and what runs out of it */
     });
   }
   function coreMask() {
     return bake('hall:core', LV_X, LV_Y, LV_W, LV_H, function (g, ox, oy, S, c) {
       g.fillStyle = c;
-      for (var i = 0; i < SPK.length; i += 2) if (((i >> 1) % 9) < 6) g.fillRect(ox + SPK[i] * S, oy + SPK[i + 1] * S, S, S);
-      g.fillRect(ox + SIG_X * S, oy + 23 * S, S, 5 * S);
+      for (var i = 0; i < SPK.length; i += 2) if (((i >> 1) % 9) < 5) g.fillRect(ox + SPK[i] * S, oy + SPK[i + 1] * S, S, S);
     });
   }
   var LAVA_C = [];
@@ -794,14 +738,14 @@
     lm.tc = null; lm.tcn = 0; cm.tc = null; cm.tcn = 0;
     return (LAVA_C[li] = c);
   }
-  function sigilMask() {
-    return bake('hall:sigil', SIG_X - 12, SIG_Y - 5, 24, 10, function (g, ox, oy, S, c) {
+  /* the iris: how far the lids are open is baked (0..8 rows either side), the colour is a ramp step */
+  function irisMask(open) {
+    return bake('hall:iris:' + open, EYE_X - 24, EYE_Y - 10, 48, 20, function (g, ox, oy, S, c) {
       g.fillStyle = c;
-      for (var r = -3; r <= 3; r++) {
-        var hw = sigilHW(r);
-        if (hw < 2) continue;
-        g.fillRect(ox + (SIG_X - hw) * S, oy + (SIG_Y + r) * S, (hw - 1) * S, S);
-        g.fillRect(ox + (SIG_X + 1) * S, oy + (SIG_Y + r) * S, (hw - 1) * S, S);
+      for (var r = -open; r <= open; r++) {
+        var hw = Math.min(eyeRow(r), Math.round(9.5 * Math.sqrt(Math.max(0, 1 - r * r / 90)))), slit = Math.abs(r) < 7 ? 1 : 0;
+        if (hw > slit) { g.fillRect(ox + (EYE_X - hw) * S, oy + (EYE_Y + r) * S, (hw - slit) * S, S); g.fillRect(ox + (EYE_X + slit) * S, oy + (EYE_Y + r) * S, (hw - slit) * S, S); }
+        if (Math.abs(r) === open) g.fillRect(ox + (EYE_X - eyeRow(r)) * S, oy + (EYE_Y + r) * S, eyeRow(r) * 2 * S, S);
       }
     });
   }
@@ -818,7 +762,8 @@
     if (lc) g.drawImage(lc, o.x + LV_X * S, o.y + LV_Y * S, LV_W * S, LV_H * S);
     else { blitT(g, lavaMask(), o.x, o.y, S, R_LAVA[li]); blitT(g, coreMask(), o.x, o.y, S, R_CORE[Math.round(li * 0.85)]); }
     var sg = run ? (dbg.eye > 0 ? 1 : 0.55 + 0.1 * dbg.rings) : 0.3 + 0.55 * near * pulse(now, 0.4 + near);
-    blitT(g, sigilMask(), o.x, o.y, S, rampAt(R_SIGIL, sg));
+    blitT(g, irisMask(run ? 8 : 2 + Math.round(near * 5)), o.x, o.y, S, rampAt(R_SIGIL, sg));
+    if (kit()) for (i = 0; i < CANDLES.length; i++) kit().wick(g, o.x + CANDLES[i][0] * S, o.y + (CANDLES[i][1] - CANDLES[i][2]) * S, S, now, i * 3);
     if (still()) return;
     /* sparks running round the groove */
     var n = SPK.length >> 1, step = (now / 40) | 0;
@@ -830,43 +775,48 @@
   }
 
   /* ── the altar ─────────────────────────────────────────────────── */
-  /* three stepped tiers of bloodstone with gold on every lip, skulls set
-     in the corners, bone horns, a gilded bowl: static, baked once, in
-     altar-relative px. Its runes are a mask tinted from a ramp; the
-     fire and the heart are live. */
-  var HORN = ['.kk.....', 'kgk.....', 'kbk.....', 'kbk.....', 'kbbk....', 'kbbk....', '.kbbk...', '.kbBbk..',
-              '..kbBbkk', '...kkBBk', '.....kkk'], HORN_P = { k: '#0B070D', b: '#A89E90', B: '#C8BEB0', g: '#E4C46A' };
-  var ASKULL = ['.kkk.', 'kwwwk', 'kdwdk', '.kwk.'], ASKULL_P = { k: '#0B070D', w: '#A89E90', d: '#3A0A10' };
+  /* black rock waisted like an anvil on two slabs, bent horns, a tongue
+     of gold wound across it and one red stone that looks back: static,
+     baked once, in altar-relative px. Its runes are a mask tinted from a
+     ramp; the fire and the heart are live. */
+  var BRIM = ['#9A1016', '#E22C1A', '#FF7426', '#FFB040'];
+  var HORN_P = ['#08060B', '#241C2C', '#3C3246', '#5A4C66', '#80708C', '#A896B2', '#D2C6D6'];
   function paintAltarStone(g, x, y, S) {
+    var K = kit(), i, s;
     function R(px, py, w, h, c) { g.fillStyle = c; g.fillRect(x + px * S, y + py * S, w * S, h * S); }
-    var i, j, ch;
-    R(-27, -12, 54, 12, '#0B070D');
-    R(-26, -11, 52, 3, '#4A3044'); R(-26, -8, 52, 1, '#8A6A2A'); R(-26, -7, 52, 6, '#2A1A28'); R(-26, -2, 52, 1, '#170E15');
-    R(-21, -21, 42, 10, '#0B070D');
-    R(-20, -20, 40, 3, '#563650'); R(-20, -17, 40, 1, '#A8803A'); R(-20, -16, 40, 5, '#30202E');
-    R(-15, -29, 30, 9, '#0B070D');
-    R(-14, -28, 28, 2, '#6A4460'); R(-14, -26, 28, 1, '#C8A04A'); R(-14, -25, 28, 5, '#3A2636');
-    R(-25, -11, 50, 1, '#5E3E56'); R(-19, -20, 38, 1, '#6E4A66'); R(-13, -28, 26, 1, '#7E5A74');
-    for (i = 0; i < 4; i++) for (j = 0; j < 5; j++) {
-      ch = ASKULL[i].charAt(j);
-      if (ch === '.') continue;
-      R(-25 + j, -7 + i, 1, 1, ASKULL_P[ch]); R(20 + j, -7 + i, 1, 1, ASKULL_P[ch]);
+    if (!K) { R(-26, -30, 52, 30, '#2A1A28'); return; }
+    var p = HORN_P;
+    [[-31, -9, 62, 9], [-25, -17, 50, 9]].forEach(function (q) {
+      R(q[0] - 1, q[1] - 1, q[2] + 2, q[3] + 2, OBS.out); R(q[0], q[1], q[2], 3, p[4]); R(q[0], q[1], q[2], 1, p[6]); R(q[0], q[1] + 3, q[2], 1, K.GOLD[4]); R(q[0], q[1] + 4, q[2], q[3] - 4, p[2]); R(q[0], q[1] + 4, 1, q[3] - 4, p[4]); R(q[0], q[1] + q[3] - 1, q[2], 1, p[1]);
+      for (i = q[0] + 7; i < q[0] + q[2] - 4; i += 8) R(i, q[1] + 4, 1, q[3] - 5, p[1]);
+    });
+    /* the anvil: broken facets, brighter up its left flank */
+    K.field(R, -24, -40, 48, 23, function (px, py) {
+      var v = (py + 40) / 22, hw = v < 0.14 ? 21 : 21 - 10 * Math.sin(Math.min(1, (v - 0.14) / 0.86) * Math.PI) * (v < 0.6 ? 1 : 0.92), u = (px + 0.5) / hw;
+      if (Math.abs(u) > 1) return Math.abs(px + 0.5) < hw + 1 ? OBS.out : null;
+      if (py === -40) return p[6]; if (v < 0.14) return p[u < -0.4 ? 5 : u < 0.5 ? 4 : 3];
+      if (v < 0.19) return OBS.out;
+      var facet = Math.floor((px + py * 0.7 + 60) / 6) + Math.floor((py - px * 0.4 + 80) / 7), t = 2.6 - u * 1.7 + (ih(facet, 7, 98) - 0.5) * 1.7;
+      return p[Math.max(1, Math.min(5, Math.round(t)))];
+    });
+    for (s = -1; s < 2; s += 2) {
+      var m = function (pts) { return s < 0 ? mirror(pts) : pts; };
+      tube(R, m([[14, -34, 6], [25, -37, 5.6], [33, -46, 4.6], [34, -57, 3.2], [28, -66, 1.8], [23, -70, 0.8]]), p, 6);
+      tube(R, m([[10, -39, 2.6], [13, -45, 1.8], [12, -51, 0.8]]), p, 0);
     }
-    /* horns curling up and out off the top tier: bone, tipped in gold */
-    for (i = 0; i < HORN.length; i++) for (j = 0; j < 8; j++) {
-      ch = HORN[i].charAt(j);
-      if (ch === '.') continue;
-      R(-21 + j, -40 + i, 1, 1, HORN_P[ch]); R(20 - j, -40 + i, 1, 1, HORN_P[ch]);
-    }
-    /* the bowl */
-    R(-10, -32, 20, 4, '#0B070D'); R(-9, -32, 18, 1, '#E4C46A'); R(-9, -31, 18, 1, '#8A6A2A'); R(-8, -30, 16, 1, '#3A2010');
+    /* the gold: one long tongue across the front, curling up the right horn */
+    tube(R, [[-20, -27, 1], [-11, -25, 2.4], [-2, -27, 3], [8, -32, 2.6], [18, -31, 2.2], [26, -37, 1.8], [30, -45, 0.8]], K.GOLD, 0);
+    tube(R, [[4, -25, 1.8], [12, -23, 1.6], [19, -26, 0.8]], K.GOLD, 0);
+    /* the stone */
+    R(-4, -32, 8, 10, OBS.out); R(-3, -31, 6, 8, K.GOLD[2]); R(-2, -31, 4, 8, '#7A0E14'); R(-3, -29, 6, 4, '#7A0E14'); R(-2, -30, 4, 6, '#D8261A'); R(-1, -29, 2, 3, '#FF7A4A'); R(-1, -29, 1, 1, '#FFF0E0');
+    /* skulls let into the lower slab */
+    [-22, 0, 22].forEach(function (q) { R(q - 4, -6, 8, 6, OBS.out); R(q - 3, -5, 6, 3, '#A89E90'); R(q - 3, -5, 6, 1, '#CDC2B0'); R(q - 2, -4, 1, 1, OBS.out); R(q + 1, -4, 1, 1, OBS.out); R(q - 1, -2, 2, 1, '#A89E90'); });
   }
   function paintAltarRunes(g, x, y, S, c) {
     g.fillStyle = c;
     function R(px, py, w, h) { g.fillRect(x + px * S, y + py * S, w * S, h * S); }
-    for (var i = 0; i < 7; i++) R(-18 + i * 6, -6 + (i & 1), 2, 3);
-    R(-10, -15, 2, 2); R(-1, -16, 2, 3); R(8, -15, 2, 2); R(-16, -14, 1, 2); R(15, -14, 1, 2);
-    R(-7, -24, 2, 2); R(5, -24, 2, 2); R(-1, -24, 2, 3);
+    for (var i = 0; i < 6; i++) { R(-21 + i * 8, -12, 1, 3); R(-20 + i * 8, i & 1 ? -12 : -10, 2, 1); }
+    R(-16, -5, 2, 1); R(-15, -4, 1, 2); R(-10, -5, 1, 3); R(9, -5, 2, 1); R(9, -4, 1, 2); R(14, -5, 1, 3);
   }
   /* a thin wisp of smoke off something that has gone out (3 rects) */
   function wisp(g, x, y, S, now, seed) {
@@ -881,80 +831,58 @@
   }
   function drawAltar(g, e, d) {
     var S = d.S, x = d.sx, y = d.sy, now = d.now, cold = dead();
-    function R(px, py, w, h, c) { g.fillStyle = c; g.fillRect(x + px * S, y + py * S, w * S, h * S); }
-    blit(g, bake('altar:stone', -28, -40, 56, 41, function (g2, ox, oy, S2) { paintAltarStone(g2, ox, oy, S2); }), x, y, S);
+    blit(g, bake('altar:stone', -42, -74, 84, 78, function (g2, ox, oy, S2) { paintAltarStone(g2, ox, oy, S2); }), x, y, S);
     var rc = cold ? '#2A2028' : rampAt(R_RUNE, 0.3 + 0.7 * Math.max(near * pulse(now, 0.5 + near), run ? 1 : 0));
-    blitT(g, bake('altar:runes', -28, -40, 56, 41, paintAltarRunes), x, y, S, rc);
+    blitT(g, bake('altar:runes', -42, -74, 84, 78, paintAltarRunes), x, y, S, rc);
     if (cold) {
-      R(-7, -34, 14, 2, '#4A4048'); R(-4, -35, 8, 1, '#5A5058');
-      wisp(g, x, y - 36 * S, S, now, 1);
+      g.fillStyle = '#5A5058'; g.fillRect(x - 9 * S, y - 42 * S, 18 * S, 2 * S); g.fillStyle = '#7A6E78'; g.fillRect(x - 5 * S, y - 43 * S, 9 * S, S);
+      g.fillStyle = '#4A3E4C'; g.fillRect(x - 3 * S, y - 31 * S, 6 * S, 8 * S); g.fillStyle = '#2C2434'; g.fillRect(x - S, y - 29 * S, 2 * S, 4 * S);   /* the stone has shut */
+      wisp(g, x, y - 43 * S, S, now, 1);
       return;
     }
-    /* brimstone fire in the bowl: dark root, red, orange, a white tip */
-    var w = still() ? 1 : ((now / 90) | 0) % 3, big = run ? 7 : Math.round(near * 4);
-    R(-7, -37 - w - big, 14, 5 + w + big, '#8A0A14');
-    R(-6, -40 - w - big, 12, 8 + w + big, '#D0141A');
-    R(-4, -43 - w - big, 8, 8 + w + big, '#FF4A1A');
-    R(-2, -46 - w - big, 4, 7 + w, '#FF9A4A');
-    R(-1, -47 - w - big, 2, 3, '#FFE6B0');
-    R(-3, -35, 6, 3, '#2A0006');
+    /* brimstone fire between the horns */
+    var big = run ? 9 : Math.round(near * 5);
+    if (kit()) kit().blaze(g, x, y - 39 * S, S, 22, 22 + big, now, 3, BRIM);
     /* her heart, floating over the flame */
     var sh = NEU.sheets && NEU.sheets.heart;
     if (sh && NEU.sheetDraw) {
       var bob = still() ? 0 : Math.round(Math.sin(now / 420) * 2);
-      NEU.sheetDraw(g, 'heart', x, y - (54 + bob + big) * S, { scale: Math.max(1, Math.round(S / 3)), anchor: 'feet', now: now, glow: !!run });
+      NEU.sheetDraw(g, 'heart', x, y - (66 + bob + big) * S, { scale: Math.max(1, Math.round(S / 3)), anchor: 'feet', now: now, glow: !!run });
     }
   }
 
-  /* ── broken columns ────────────────────────────────────────────── */
-  function paintPillar(g, x, y, S, e) {
-    var h = e.h || 28;
-    function R(px, py, w, hh, c) { g.fillStyle = c; g.fillRect(x + px * S, y + py * S, w * S, hh * S); }
-    R(-8, -6, 16, 6, '#0B070D'); R(-7, -5, 14, 4, '#3A3044'); R(-7, -5, 14, 1, '#8A6A2A');   /* plinth, gold lip */
-    R(-6, -6 - h, 12, h, '#0B070D');
-    R(-5, -6 - h, 3, h, '#5A4E68'); R(-2, -6 - h, 5, h, '#3A3048'); R(3, -6 - h, 2, h, '#221A2C');
-    for (var f = 0; f < h; f += 7) R(-5, -6 - h + f, 10, 1, '#1A1422');   /* courses */
-    /* a bloodstone vein down the shaft */
-    R(0, -h + 2, 1, 4, '#5E161C'); R(1, -h + 6, 1, 3, '#5E161C'); R(0, -h + 9, 1, 2, '#3E1018');
-    /* the break: a jagged top, a chunk fallen at its foot */
-    for (var i = 0; i < 6; i++) {
-      var jag = Math.round(hash(e.x * 13 + i) * 5);
-      R(-6 + i * 2, -7 - h, 2, jag + 1, '#0B070D');
-    }
-    R(-1, -4 - h + 6, 1, 8, '#120C18'); R(0, -4 - h + 13, 2, 1, '#120C18');
-    R(7, -3, 5, 3, '#0B070D'); R(8, -3, 3, 2, '#4A3E58');
-    R(-12, -2, 3, 2, '#0B070D'); R(-11, -2, 2, 1, '#4A3E58');
-  }
-  /* static: the whole column is one baked bitmap per (x, height) */
+  /* ── the piers: the long hall's, two whole and two broken ──────── */
   function drawPillar(g, e, d) {
-    var h = e.h || 28;
-    blit(g, bake('pillar:' + e.x + ':' + h, -14, -(h + 14), 28, h + 16, function (g2, ox, oy, S2) {
-      paintPillar(g2, ox, oy, S2, e);
+    var K = kit(), s = K && K.props.pier(), h = e.h || 28;
+    if (!s || !s.cv) return;
+    blit(g, bake('pillar:' + e.x + ':' + e.y, -s.ax - 8, -s.ay, s.w + 16, s.h, function (g2, ox, oy, S2) {
+      function Q(px, py, w, hh, c) { g2.fillStyle = c; g2.fillRect(ox + px * S2, oy + py * S2, w * S2, hh * S2); }
+      if (!e.broken) { g2.drawImage(s.cv, ox - s.ax * S2, oy - s.ay * S2, s.w * S2, s.h * S2); return; }
+      for (var x = 0; x < s.w; x++) {                                       /* snapped off: every column ends where the stone let go */
+        var cut = h + Math.round((hash(e.x * 7 + (x >> 2)) - 0.5) * 9 + (x - s.w / 2) * 0.25), top = s.ay - cut;
+        g2.drawImage(s.cv, x, top, 1, s.h - top, ox + (x - s.ax) * S2, oy - cut * S2, S2, (s.h - top) * S2);
+        if (Math.abs(x - s.ax) < 11) Q(x - s.ax, -cut, 1, 2, '#9D90A2');
+      }
+      [[-22, -3, 8, 6], [-16, 0, 5, 3], [14, -4, 9, 7], [21, 0, 5, 3]].forEach(function (q) { Q(q[0], q[1] - 1, q[2], q[3], OBS.out); Q(q[0], q[1] - 1, q[2] - 1, q[3] - 1, '#50445C'); Q(q[0], q[1] - 1, q[2] - 1, 1, '#9D90A2'); });
     }), d.sx, d.sy, d.S);
   }
 
-  /* ── brimstone braziers ────────────────────────────────────────── */
+  /* ── brimstone braziers: a gilt dish held up by three horns ────── */
   function drawBrazier(g, e, d) {
-    var S = d.S, x = d.sx, y = d.sy, now = d.now;
-    function R(px, py, w, h, c) { g.fillStyle = c; g.fillRect(x + px * S, y + py * S, w * S, h * S); }
-    /* a gilded bowl on a black tripod, two horned prongs: baked */
-    blit(g, bake('brazier:stand', -10, -19, 20, 20, function (g2, ox, oy, S2) {
+    var S = d.S, x = d.sx, y = d.sy, now = d.now, K = kit();
+    blit(g, bake('brazier:stand', -16, -30, 32, 34, function (g2, ox, oy, S2) {
       function Q(px, py, w, h, c) { g2.fillStyle = c; g2.fillRect(ox + px * S2, oy + py * S2, w * S2, h * S2); }
-      Q(-6, -1, 3, 1, '#0B070D'); Q(3, -1, 3, 1, '#0B070D');
-      Q(-5, -9, 2, 8, '#2A1E2A'); Q(-5, -9, 1, 8, '#4A3A4A'); Q(3, -9, 2, 8, '#2A1E2A'); Q(-1, -10, 2, 10, '#3A2C3A');
-      Q(-4, -5, 8, 1, '#6E5020');
-      Q(-8, -14, 16, 5, '#0B070D'); Q(-7, -14, 14, 1, '#E4C46A'); Q(-7, -13, 14, 1, '#8A6A2A'); Q(-7, -12, 14, 2, '#3A2636');
-      Q(-6, -10, 12, 1, '#0B070D');
-      Q(-10, -18, 3, 5, '#0B070D'); Q(-9, -17, 1, 4, '#B8903A'); Q(7, -18, 3, 5, '#0B070D'); Q(8, -17, 1, 4, '#B8903A');
+      if (!K) return;
+      K.ink(g2, ox - 11, oy - 1, 22, 4, '#050307', 0.5);
+      K.turned(Q, 0, -14, [[1, 5, 1], [2, 3], [1, 5, 1], [2, 4], [4, 3], [1, 4], [1, 6, 1], [2, 8], [2, 10]], HORN_P);
+      [1, -1].forEach(function (s) {
+        tube(Q, [[s * 9, -17, 2.2], [s * 13, -21, 1.8], [s * 12, -28, 0.8]], HORN_P, 0);
+      });
+      Q(-12, -19, 24, 6, OBS.out); Q(-11, -19, 22, 1, K.GOLD[6]); Q(-11, -18, 22, 1, K.GOLD[4]); Q(-10, -17, 20, 2, K.GOLD[2]); Q(-7, -15, 14, 2, OBS.out); Q(-6, -15, 12, 1, K.GOLD[1]); Q(-10, -17, 4, 1, K.GOLD[5]);
+      Q(-3, -17, 6, 4, OBS.out); Q(-2, -17, 4, 2, '#A89E90'); Q(-2, -16, 1, 1, OBS.out); Q(1, -16, 1, 1, OBS.out); Q(-1, -15, 2, 1, '#A89E90');
     }), x, y, S);
-    if (dead()) { R(-6, -15, 12, 1, '#4A4048'); R(-4, -16, 8, 1, '#5A5058'); wisp(g, x, y - 17 * S, S, now, e.x); return; }
-    var f = still() ? 1 : ((now / 80 + e.x) | 0) % 4, up = Math.round(near * 3) + (run ? 3 : 0);
-    var wv = [0, 1, 2, 1][f];
-    R(-5, -18 - up, 10, 5 + up, '#8A0A14');
-    R(-4, -22 - wv - up, 8, 9 + wv + up, '#E0201A');
-    R(-3 + (f & 1), -25 - wv - up, 5, 8, '#FF6A2A');
-    R(-1, -27 - wv - up, 2, 5, '#FFC27A');
-    R(-2, -15, 4, 2, '#2A0006');                                        /* the dark core */
+    if (dead()) { g.fillStyle = '#5A5058'; g.fillRect(x - 8 * S, y - 20 * S, 16 * S, S); wisp(g, x, y - 21 * S, S, now, e.x); return; }
+    if (K) K.blaze(g, x, y - 18 * S, S, 18, 19 + Math.round(near * 5) + (run ? 5 : 0), now, e.x, BRIM);
   }
 
   /* ── wall sconces ──────────────────────────────────────────────── */
@@ -1069,9 +997,19 @@
   function drawVent(g, e, d) {
     var S = d.S, x = d.sx, y = d.sy, now = d.now, n = e.n || 0;
     function R(px, py, w, h, c) { g.fillStyle = c; g.fillRect(x + px * S, y + py * S, w * S, h * S); }
-    R(-5, -6, 10, 4, '#0B070D');
     var on = erupted() > n;
-    R(-4, -5, 8, 2, dead() ? '#1A1418' : on ? '#FF6A2A' : rampAt(R_VENT, near));
+    blit(g, bake('vent:rim', -11, -11, 22, 13, function (g2, ox, oy, S2) {
+      for (var j = -5; j <= 5; j++) {
+        var hw = Math.round(10 * Math.sqrt(1 - j * j / 30.5)), in2 = Math.round(7.5 * Math.sqrt(Math.max(0, 1 - j * j / 12.5)));
+        g2.fillStyle = OBS.out; g2.fillRect(ox - hw * S2, oy + (j - 5) * S2, hw * 2 * S2, S2);
+        g2.fillStyle = j < 0 ? '#50445C' : '#80708C'; g2.fillRect(ox - (hw - 1) * S2, oy + (j - 5) * S2, (hw - 1) * 2 * S2, S2);
+        if (Math.abs(j) < 4) { g2.fillStyle = OBS.out; g2.fillRect(ox - in2 * S2, oy + (j - 5) * S2, in2 * 2 * S2, S2); }
+      }
+    }), x, y, S);
+    blitT(g, bake('vent:glow', -11, -11, 22, 13, function (g2, ox, oy, S2, c) {
+      g2.fillStyle = c;
+      for (var j = -2; j <= 2; j++) for (var i = -6; i < 6; i++) if ((i + 6) % 3 !== 2 && Math.hypot((i + 0.5) / 7, j / 3) < 1) g2.fillRect(ox + i * S2, oy + (j - 5) * S2, S2, S2);
+    }), x, y, S, dead() ? '#1A1418' : on ? '#FF6A2A' : rampAt(R_VENT, near));
     if (!on) return;
     var since = T() - (ERUPT_T + n * ERUPT_STEP), hgt = Math.round(78 * clamp(since / 240)) & ~1;
     blit(g, bake('erupt:splash', -13, -8, 26, 8, paintSplash), x, y, S);
@@ -1095,8 +1033,8 @@
   function lightAt(e, p) {
     if (dead()) return null;
     var boost = run ? 1 : 0;
-    if (e.v === 'brazier') return { r: 54 + 30 * p + 20 * boost, col: rampAt(R_BRZ, p), glow: 0.28 + 0.16 * p, flicker: true };
-    if (e.v === 'altar') return { r: 34 + 44 * p + 30 * boost, col: rampAt(R_ALT, p), glow: 0.3 + 0.2 * p + 0.2 * boost, flicker: true };
+    if (e.v === 'brazier') return { r: 66 + 24 * p + 20 * boost, col: rampAt(R_BRZ, p), glow: 0.28 + 0.16 * p, flicker: true };
+    if (e.v === 'altar') return { r: 84 + 26 * p + 20 * boost, col: rampAt(R_ALT, p), glow: 0.24 + 0.2 * p + 0.2 * boost, a: 1.1, dy: -16, flicker: true };
     if (e.v === 'sconce') return { r: 30 + 12 * p, col: '#FF4A2A', glow: 0.22, flicker: true };
     if (e.v === 'vent') return erupted() > (e.n || 0) ? { r: 70, col: '#FF3A1A', glow: 0.42, flicker: true }
                                                      : (p > 0.3 ? { r: 10 + 10 * p, col: '#8A1010', glow: 0.12 } : null);
@@ -1109,7 +1047,8 @@
     floor: true,
     draw: function (g, e, d) { var f = FLOOR[e.v] || drawCracks; f(g, e, d); },
     light: function (e) {
-      if (e.v !== 'circle' || dead()) return null;
+      if (e.v !== 'circle') return null;
+      if (dead()) return { r: 78, col: '#C8C0F0', glow: 0.08, a: 0.8 };   /* the shaft of day */
       var lit = ringsLit();
       if (lit) return { r: 50 + 18 * lit, col: '#FF2A14', glow: 0.14 + 0.05 * lit };
       return near > 0.2 ? { r: 30 * near, col: '#A0101A', glow: 0.1 * near } : null;
@@ -1124,7 +1063,7 @@
     interactive: function (e) { return typeof e.run === 'function'; },
     fire: function (e, sys) { if (typeof e.run === 'function') e.run(sys.api); },
     draw: function (g, e, d) { var f = DRAW[e.v]; if (f) f(g, e, d); },
-    width: function (e) { return e.v === 'altar' ? 30 : e.v === 'pillar' ? 12 : e.v === 'brazier' ? 10 : 0; },
+    width: function (e) { return e.v === 'altar' ? 40 : e.v === 'pillar' ? 12 : e.v === 'brazier' ? 10 : 0; },
     light: function (e) { return lightAt(e, near); }
   });
 
@@ -1142,7 +1081,7 @@
     g = cv.getContext('2d');
     embers = []; ash = [];
     for (var i = 0; i < 46; i++) embers.push(newEmber(true));
-    for (i = 0; i < 26; i++) ash.push({ x: Math.random() * 29 * TILE, y: Math.random() * 17 * TILE,
+    for (i = 0; i < 26; i++) ash.push({ x: Math.random() * 29 * TILE, y: Math.random() * HH,
                                         s: Math.random() < 0.3 ? 2 : 1, v: 4 + Math.random() * 6, ph: Math.random() * 6 });
     lastNow = 0;
     raf = requestAnimationFrame(frame);
@@ -1154,12 +1093,10 @@
     cv = null; g = null;
     pdrop();
   }
-  /* embers come off the fires: braziers, the altar, the cracks */
-  /* (gutters too: 6.5,3.8 / 14.5,3.8 / 6,10 / 15,10 are where they run) */
-  var SOURCES = [[6.5, 2], [14.5, 2], [5.5, 11], [15.5, 11], [10.5, 4.4], [10.5, 4.4], [6.5, 10.5], [15.5, 6.5],
-                 [6.5, 3.8], [14.5, 3.8], [6, 10], [15, 10], [10.5, 1.8]];
+  /* embers come off the fires: braziers, the altar, the groove (tile units) */
+  var SOURCES = [[7.5, 4.6], [21.5, 4.6], [9.5, 12.6], [19.5, 12.6], [14.5, 5.4], [14.5, 5.4], [14.5, 5.4], [9.2, 8], [19.8, 8], [11, 10.6], [18, 10.6], [14.5, 11.3]];
   /* the six vents' feet: once they erupt, most embers come off the columns */
-  var VENTS = [[10.5, 3], [14.5, 5], [14.5, 9], [10.5, 11], [6.5, 9], [6.5, 5]];
+  var VENTS = [[14.5, 5], [20.5, 7], [20.5, 11], [14.5, 13], [8.5, 11], [8.5, 7]];
   /* an ember cools as it dies: white-gold, orange, red, ember-brown */
   var EMBER_COL = ['#7A0A0E', '#FF2A14', '#FF7A2A', '#FFE0A0'];
   /* re-seeds `m` in place (no allocation per respawn) */
@@ -1263,9 +1200,9 @@
 
   /* the after: a hole in the vault and one pale shaft down onto the
      cold altar. Three stepped bands, alpha baked in, world px. */
-  var SHAFT_L = 148, SHAFT_DL = 0.12, SHAFT_R = 186, SHAFT_DR = 0.22, SHAFT_H = 122, SHAFT_MOTES = 9;
+  var SHAFT_L = CX - 34, SHAFT_DL = 0.08, SHAFT_R = CX + 14, SHAFT_DR = 0.2, SHAFT_H = CY + 6, SHAFT_MOTES = 9;
   function shaftLayer() {
-    return bake('shaft', 130, 0, 110, 140, function (g2, ox, oy, S2) {
+    return bake('shaft', SHAFT_L - 12, 0, 110, SHAFT_H + 16, function (g2, ox, oy, S2) {
       var inset = [0, 5, 11], al = [0.06, 0.06, 0.08], b, y;
       g2.fillStyle = '#E8E0FF';
       for (b = 0; b < 3; b++) {
@@ -1414,7 +1351,7 @@
               oy + Math.round(f.y) * S, S, S, 0xE8E0FF, 1);
         continue;
       }
-      if (moving) { f.y += f.v * dt; f.x += Math.sin(now / 900 + f.ph) * 4 * dt; if (f.y > 17 * TILE) { f.y = 0; f.x = Math.random() * 29 * TILE; } }
+      if (moving) { f.y += f.v * dt; f.x += Math.sin(now / 900 + f.ph) * 4 * dt; if (f.y > HH) { f.y = 0; f.x = Math.random() * 29 * TILE; } }
       prect(ox + Math.round(f.x) * S, oy + Math.round(f.y) * S, f.s * S, f.s * S, cold ? 0x8A8290 : 0x5A5260, 1);
     }
     if (!cold) for (i = 0; i < embers.length; i++) {
@@ -1603,7 +1540,13 @@
     /* room.dark / room.light for b8_arena */
     dark: function () {
       if (dead()) return 0;
-      return run ? BASE_DARK + (SUMMON_DARK - BASE_DARK) * dbg.dark : BASE_DARK;
+      return run && dbg.dark > 0.5 ? BASE_DARK + (SUMMON_DARK - BASE_DARK) * dbg.dark : 0;   /* the lamps go under the overlay's own black */
+    },
+    /* room.air: how much of the castle's own dim light is left in here */
+    air: function () {
+      if (dead()) return 1.5;
+      var low = save() && NEU.settings && NEU.settings.brighterDark ? 0.75 : 0;
+      return Math.max(low, 0.85 - 0.3 * near) * (run ? 1 - 0.85 * dbg.dark : 1);
     },
     light: function () {
       if ((run && dbg.dark > 0) || near > 0.2) return { x: CX, y: CY + 8 };

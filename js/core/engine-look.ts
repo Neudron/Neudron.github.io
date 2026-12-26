@@ -2319,7 +2319,7 @@
       cfg = lc;
     }
     if (litOcc.room !== room || litOcc.grid !== g) {
-      var data = new Uint8Array(W * H * 4), occ = o.occlude || o.solid, row, ch;
+      var data = new Uint8Array(W * H * 4), occ = room.occlude || o.occlude || o.solid, row, ch;
       for (y = 0; y < H; y++) for (row = g[y] || '', x = 0; x < W; x++) {
         ch = x < row.length ? row[x] : '#'; i = (y * W + x) * 4;
         data[i] = occ.indexOf(ch) >= 0 ? 255 : 0; data[i + 1] = ch === ',' ? 255 : 0; data[i + 3] = 255;
@@ -2342,6 +2342,14 @@
       dk.amb = [0.035, 0.035, 0.055]; dk.key = [0, 0, 0]; dk.fogA = 0;
       if (rampChanged) { dk.zRamp0 = r0.map(rgb01); dk.zRamp = zz.ramp.map(rgb01); }
       cfg = dk;
+    }
+    /* a room's `air()` thins everything that is not a lamp: the long hall as its lamps go out, the summoning hall */
+    var air = room.air ? room.air() : 1;
+    if (air !== 1 || room.wallH) {
+      var ac: any = {}; for (var af in cfg) ac[af] = cfg[af];
+      ac.amb = cfg.amb.map(function (v) { return v * air; }); ac.key = cfg.key.map(function (v) { return v * air; }); ac.fogA = cfg.fogA * air;
+      if (room.wallH) ac.wallH = room.wallH;   /* a tall front: the light climbs all of it */
+      cfg = ac;
     }
     var fl = NEU.gfx.light.paint({ w: o.w, h: o.h, scale: o.S, ox: ox, oy: oy, time: reduced ? 0 : (o.now / 1000) % 3600, occ: litOcc, lights: list, figures: o.figures, cfg: cfg });
     if (!litArea) litArea = new NEU.gfx.pixi.Rectangle();

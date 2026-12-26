@@ -45,6 +45,8 @@
   var SOOT = ['#1A1216', '#30232A', '#48363A', '#64504E', '#826A60', '#A48A74', '#C8AE90'];
   var CRYPT = ['#0F1118', '#1B1F2A', '#2B313C', '#3D4550', '#535D66', '#717C82', '#949E9E'];
   var ASH = ['#171216', '#2A2228', '#40363C', '#5A4C50', '#766466', '#96827E', '#B8A69C'];
+  var GRAVE = ['#0D0A13', '#191421', '#282031', '#3A3045', '#50445C', '#71637C', '#9D90A2'];   /* the long hall and the summoning hall: stone nobody has lit in years */
+  var HUSK = ['#120E16', '#241E29', '#3A323E', '#544A55', '#746873', '#9A8E94'];
   var OAK = ['#1A0F10', '#2F1C1A', '#482C24', '#64402E', '#84583C', '#A67A54', '#C8A078'];
   var EBON = ['#140D18', '#261A2A', '#3C2A3C', '#573F4E', '#765862', '#9C7A7A', '#C4A49A'];   /* the bookcases: darker and cooler than the boards they stand on */
   var IRON = ['#0F0D16', '#1E1B2A', '#322F42', '#4C4A5E', '#6E6E84', '#9A9CAC', '#C8CCD6'];
@@ -355,6 +357,15 @@
     R(X - 7, base - 7, 14, 1, p[6]); R(X - 7, base - 6, 14, 3, p[4]); R(X + 5, base - 6, 2, 3, p[2]); R(X - 8, base - 3, 16, 1, p[5]); R(X - 8, base - 2, 16, 3, p[3]); R(X + 6, base - 2, 2, 3, p[2]); R(X - 8, base + 1, 16, 1, p[0]);
     ink(g, X - 7, base + 2, 16, 2, '#0A0612', 0.35);
   }
+  /* a tall engaged pier with set-offs, h px up the wall */
+  function buttress(R, g, X, base, h) {
+    var p = GRAVE, y;
+    ink(g, X + 6, base - h + 6, 4, h - 6, '#07050B', 0.45);
+    R(X - 6, base - h, 12, h, p[1]); R(X - 5, base - h, 10, h, p[3]); R(X - 5, base - h, 2, h, p[5]); R(X - 3, base - h, 1, h, p[4]); R(X + 3, base - h, 2, h, p[2]);
+    for (y = base - 12; y > base - h; y -= 9) { R(X - 5, y, 10, 1, p[1]); R(X - 5, y + 1, 8, 1, p[4]); }
+    [[0, 9], [38, 8]].forEach(function (q) { var b = base - q[0]; R(X - q[1], b - 8, q[1] * 2, 8, p[1]); R(X - q[1] + 1, b - 8, q[1] * 2 - 2, 7, p[3]); R(X - q[1] + 1, b - 8, q[1] * 2 - 2, 1, p[6]); R(X - q[1] + 1, b - 7, 2, 6, p[5]); R(X + q[1] - 3, b - 7, 2, 6, p[2]); });
+    ink(g, X - 8, base, 18, 2, '#07050B', 0.5);
+  }
   function arrowSlit(R, X, base, p) {
     var y = base - 21;
     R(X - 4, y - 2, 8, 16, p[4]); R(X - 4, y - 2, 8, 1, p[5]); R(X + 3, y - 1, 1, 15, p[2]); R(X - 3, y - 1, 6, 14, p[2]);
@@ -578,7 +589,8 @@
     witch: ['#2C2458', '#3A2450', '#5A46B8', '#8A4488', '#3E5AA8', '#6A3A9C', '#A880C8'],
     moon: ['#1E2A4C', '#26385E', '#3E5C92', '#4C6CA8', '#30487A', '#86A4D0'],
     amber: ['#2C2440', '#3A2C48', '#8A5A3C', '#5A6A4C', '#4A5A8A', '#A87C48', '#6A4060'],
-    blood: ['#34121E', '#4A1624', '#8A2630', '#A83E2E', '#5C1A2C', '#B8683C']
+    blood: ['#34121E', '#4A1624', '#8A2630', '#A83E2E', '#5C1A2C', '#B8683C'],
+    ember: ['#1C0810', '#2C0A14', '#4E1018', '#741820', '#3A0C16', '#962420']
   };
   /* where feet have gone for three hundred years, in the area's own tiles */
   var ROUTE = {
@@ -589,14 +601,14 @@
     b5_two: [[11, -1, 11, 14], [11, 7.6, 23, 7.6]],
     b6_dark: [[11, 15, 11, 7.6], [11, 7.6, 23, 7.6]],
     b7_altar: [[-1, 7.8, 17, 7.8], [17, 7.8, 19, 10.8], [19, 10.8, 25, 10.8], [25, 10.8, 27, 7.8], [27, 7.8, 44, 7.8], [38.5, 13, 38.5, 8], [17, 7.8, 19, 5.6], [27, 7.8, 25, 5.6]],
-    b8_hall: [[6.5, 1, 6.5, 41]]
+    b8_hall: [[14.5, 1, 14.5, 45]]
   };
   function segDist(px, py, s) {
     var ax = s[0] * T, ay = s[1] * T, bx = s[2] * T - ax, by = s[3] * T - ay, k = Math.max(0, Math.min(1, ((px - ax) * bx + (py - ay) * by) / (bx * bx + by * by || 1)));
     return Math.hypot(px - ax - bx * k, py - ay - by * k);
   }
   var AREA_FLOOR = { b1_throne: 'court', b2_blocks: 'gallery', b3_braziers: 'brick', b4_ice: 'cloister', b5_two: 'wood', b6_dark: 'crypt', b7_altar: 'ash', b8_hall: 'court' };
-  var AREA_WALL = { b1_throne: STONE, b2_blocks: COLD, b3_braziers: SOOT, b4_ice: COLD, b5_two: STONE, b6_dark: CRYPT, b7_altar: ASH, b8_hall: STONE };
+  var AREA_WALL = { b1_throne: STONE, b2_blocks: COLD, b3_braziers: SOOT, b4_ice: COLD, b5_two: STONE, b6_dark: CRYPT, b7_altar: ASH, b8_hall: GRAVE };
   function areaHit(room, x, y) {
     var as = room.areas || [];
     for (var i = 0; i < as.length; i++) { var a = as[i]; if (x >= a.x0 && x <= a.x1 && y >= a.y0 && y <= a.y1) return a; }
@@ -773,11 +785,43 @@
       plinth(R, g, X(20), (ay + 7) * T);
       cobweb(R, g, X(1), B, false); cobweb(R, g, X(43), B, true);
     },
-    b8_hall: function (R, g) {
-      var B = 3 * T;
-      pilaster(R, g, 24, B, STONE); pilaster(R, g, 13 * T - 24, B, STONE);
-      crack(R, 30, 200, 34, 51, STONE[1], STONE[4]); crack(R, 150, 330, 34, 52, STONE[1], STONE[4]); crack(R, 40, 470, 34, 54, STONE[1], STONE[4]);
-      cobweb(R, g, T, B, false); cobweb(R, g, 12 * T, B, true);
+    b8_hall: function (R, g, ax, ay, room, at) {
+      var B = 6 * T, W0 = T, W1 = 28 * T, CX = 14.5 * T, H = room.h * T, i, y;
+      /* graves let into the side aisles, and cold window light lying across the pews */
+      for (y = 40; y > 9; y -= 5) { ledger(R, W0 + 1, (y - 2) * T, y); ledger(R, W1 - 17, (y - 4) * T, y + 1); }
+      for (y = 37; y > 8; y -= 6) {
+        moonPatch(g, 3 * T, (y - 2) * T, 26, 78, 0.55, ['#6C5CB0', '#5A6CB8', '#7A5CA8'], 0.2);
+        moonPatch(g, 26 * T, (y - 2) * T, 26, 78, -0.55, ['#6C5CB0', '#5A6CB8', '#7A5CA8'], 0.2);
+      }
+      /* the further north, the more of it has burnt: soot in held steps, then ash, then the carpet itself */
+      for (y = B; y < 26 * T; y += 4) ink(g, W0, y, W1 - W0, 4, '#07050B', Math.ceil((1 - (y - B) / (20 * T)) * 9) / 9 * 0.62);
+      field(R, W0, B, W1 - W0, 17 * T, function (px, py) {
+        var k = 1 - (py - B) / (17 * T), n = vn(px, py * 1.5, 19, 301) * 0.7 + vn(px, py * 1.5, 6, 302) * 0.3, rug = Math.abs(px - CX) < 24;
+        if (rug) { var h = n + k * 0.36; return h > 0.93 ? '#120C14' : h > 0.9 ? '#0A070C' : h > 0.885 ? (hash(px >> 1, py >> 1, 304) < 0.14 ? '#7A2018' : '#3A1218') : h > 0.86 ? '#260C14' : null; }
+        return n + k * 0.2 > 0.92 ? '#332C3A' : null;
+      });
+      crack(R, 9 * T, 25 * T, 40, 51, GRAVE[0], GRAVE[4]); crack(R, 19 * T, 34 * T, 34, 52, GRAVE[0], GRAVE[4]); crack(R, 10 * T, 13 * T, 52, 54, GRAVE[0], '#4A1818'); crack(R, 18 * T, 9 * T, 44, 57, GRAVE[0], '#4A1818');
+      /* the north front: six rows of wall, blind lancets between buttresses, all of it running up out of the light */
+      masonry(R, g, W0, W1, B, GRAVE, B - 80);
+      for (i = -1; i < 2; i += 2) {
+        [58, 98, 138, 178].forEach(function (d, k) {
+          lancet(R, CX + i * d, B, 20, k ? 52 - k * 4 : 46, GRAVE, GLASS.ember);
+          buttress(R, g, CX + i * (d + 20), B, 74);
+        });
+        cloth(R, g, CX + i * 78 - 8, B - 84, 16, 58, WINE, GOLD, true);
+        cobweb(R, g, CX + i * 215, B - 60, i > 0);
+      }
+      buttress(R, g, CX - 37, B, 88); buttress(R, g, CX + 37, B, 88);
+      /* the gable over the doors, and the stone of the rose (the glass is the `rose` prop) */
+      field(R, CX - 32, 0, 64, B - 44, function (px, py) {
+        var dx = px - CX + 0.5, dy = py - 25.5, q = Math.hypot(dx, dy), t = Math.abs(dx) * 0.9 - py + 2;
+        if (q < 21) return '#08060C';
+        if (q < 25) { var joint = ((Math.atan2(dy, dx) / Math.PI + 1) * 10) % 1 < 0.14; return joint ? GRAVE[1] : q > 24 ? GRAVE[1] : dy - dx < -4 ? GRAVE[6] : dy - dx < 12 ? GRAVE[5] : GRAVE[3]; }
+        return t > 0 && t < 26 ? null : q < 26.5 ? GRAVE[0] : ((px + (py >> 3 & 1) * 6) % 13 === 0 || py % 8 === 0) ? GRAVE[1] : GRAVE[3];
+      });
+      ink(g, W0, 0, W1 - W0, 14, '#07050B', 0.6); ink(g, W0, 14, W1 - W0, 14, '#07050B', 0.4); ink(g, W0, 28, W1 - W0, 14, '#07050B', 0.2);
+      /* a hundred years of wax down both jambs */
+      for (i = -1; i < 2; i += 2) for (y = 0; y < 5; y++) candle(R, CX + i * (47 + y * 4) - 1, B - 1 + (y & 1), 3 + ((hash(y, i, 303) * 5) | 0), 2);
     }
   };
   function presses(R, g, ax, ay, x1, y1, at) {
@@ -954,8 +998,8 @@
     g.fillStyle = '#FFF0C8'; g.fillRect(x, y - 3 * S, S, 2 * S);
   }
   /* a bed of flames w x h art px, two px a tongue */
-  function blaze(g, x, y, S, w, h, now, seed) {
-    var t = still() ? 3 : (now / 95) | 0, cols = ['#C83A18', '#F47A1C', '#FFC044', '#FFEFC0'], cut = [1, 0.74, 0.46, 0.2];
+  function blaze(g, x, y, S, w, h, now, seed, pal?) {
+    var t = still() ? 3 : (now / 95) | 0, cols = pal || ['#C83A18', '#F47A1C', '#FFC044', '#FFEFC0'], cut = [1, 0.74, 0.46, 0.2];
     for (var c = 0; c < 4; c++) {
       g.fillStyle = cols[c];
       for (var i = 0; i < w; i += 2) {
@@ -968,6 +1012,14 @@
 
   /* ── live floor overlays ─────────────────────────────────────────── */
   var ANIM = {
+    b8_hall: function (g, o, S, d) {
+      naveStep(d);
+      if (nave.rose <= 0.03) return;
+      /* what the rose lays on the carpet once it is awake */
+      var m = sprite('rosecast', 92, 58, 46, 29, function (R) { field(R, -46, -29, 92, 58, function (x, y) { return roseAt(x / 2.2, y / 1.4, ['', '#5A0E16', '#7A141A', '#A01E1C', '#C2301E']); }); });
+      g.globalAlpha = nave.rose * 0.42; g.imageSmoothingEnabled = false;
+      g.drawImage(m.cv, o.x + (14.5 * T - 46) * S, o.y + (9.5 * T - 29) * S, m.w * S, m.h * S); g.globalAlpha = 1;
+    },
     b_world: function (g, o, S, d) {
       var room = roomOf(d), as = room && room.areas || [], now = d.now, i, a, k;
       for (i = 0; i < as.length; i++) {
@@ -1147,7 +1199,8 @@
     return e.mount = 'none';
   }
   /* what the dodge rooms and the ramparts borrow: the same stone, the same knights */
-  NEU.castleKit = { knight: knight, armour: function (R, y) { var a = manPal(IRON, 0), b = manPal(IRON, 1); halves(R, KNIGHT, a, b, 0, y); halves(R, GREAVES, a, b, 0, y + KNIGHT.length); }, paint: paintCastle, floors: AREA_FLOOR, walls: AREA_WALL, routes: ROUTE, dress: DRESS, glass: GLASS, field: field, ink: ink, crack: crack, cobweb: cobweb, lancet: lancet, pilaster: pilaster, moonPatch: moonPatch, cloth: cloth, niche: niche, coffin: coffin, ledger: ledger, rug: rug, shelfFace: shelfFace, plinth: plinth, arrowSlit: arrowSlit, portrait: portrait, ladder: ladder, presses: presses, vn: vn, turned: turned,
+  NEU.castleKit = { hallEnter: hallEnter, hallAir: function () { return nave.air; }, hallState: function () { return nave; }, wick: wick, blaze: blaze, candle: candle, masonry: masonry, buttress: buttress, GRAVE: GRAVE,
+    knight: knight, armour: function (R, y) { var a = manPal(IRON, 0), b = manPal(IRON, 1); halves(R, KNIGHT, a, b, 0, y); halves(R, GREAVES, a, b, 0, y + KNIGHT.length); }, paint: paintCastle, floors: AREA_FLOOR, walls: AREA_WALL, routes: ROUTE, dress: DRESS, glass: GLASS, field: field, ink: ink, crack: crack, cobweb: cobweb, lancet: lancet, pilaster: pilaster, moonPatch: moonPatch, cloth: cloth, niche: niche, coffin: coffin, ledger: ledger, rug: rug, shelfFace: shelfFace, plinth: plinth, arrowSlit: arrowSlit, portrait: portrait, ladder: ladder, presses: presses, vn: vn, turned: turned,
     STONE: STONE, COLD: COLD, SOOT: SOOT, CRYPT: CRYPT, ASH: ASH, OAK: OAK, EBON: EBON, IRON: IRON, GOLD: GOLD, WINE: WINE, PLUM: PLUM, BOOKS: BOOKS };
   var CPROP: any = {
     column: function (e) {
@@ -1309,8 +1362,67 @@
         R(-8, y - 3, 8, 3, '#E0D4B8'); R(0, y - 3, 7, 3, '#CDBF9C'); R(-7, y - 4, 6, 1, '#EFE6D0'); R(1, y - 4, 5, 1, '#E0D4B8'); R(-6, y - 2, 4, 1, '#8A7E74'); R(2, y - 2, 3, 1, '#8A7E74'); R(-1, y - 3, 1, 3, '#8A7258');
       });
     },
-    glow: function () { return null; }
+    glow: function () { return null; },
+    /* the glass of the rose, five steps from dead to awake */
+    rose: function () {
+      var k = Math.round(nave.rose * 5), hot = [['#160A10', '#1E0D14', '#26101A', '#301420'], ['#2A0A12', '#3C0E16', '#50121A', '#6A181E'], ['#4A0C14', '#6A1218', '#8A181C', '#A8221E'], ['#6E1018', '#96181C', '#BE221E', '#DC3A20'], ['#A8181C', '#CC221E', '#E8381E', '#FF8A44'], ['#C41E1E', '#E0301E', '#FA4A22', '#FFB868']][k];
+      return sprite('rose' + k, 42, 42, 21, 91, function (R) { field(R, -21, -91, 42, 42, function (x, y) { return roseAt(x + 0.5, y + 70.5, ['#08060C'].concat(hot)); }); });
+    },
+    pier: function () {
+      return sprite('pier', 44, 104, 22, 97, function (R, g) {
+        var p = GRAVE, i, y;
+        contact(g, -14, 0, 30);
+        R(-14, -10, 28, 11, p[0]); R(-13, -10, 26, 10, p[4]); R(-13, -10, 26, 1, p[6]); R(-13, -9, 2, 9, p[5]); R(9, -9, 4, 9, p[2]); R(-13, -3, 26, 1, p[2]); R(-13, -2, 26, 2, p[3]);
+        turned(R, 0, -18, [[2, 10], [3, 12], [2, 11, -1], [1, 13]], p);
+        /* five rolls, bound twice, going up out of sight */
+        R(-11, -80, 22, 62, p[0]);
+        [[-11, 4, 5, 6], [-7, 4, 4, 5], [-3, 6, 4, 5], [3, 4, 3, 4], [7, 4, 2, 3]].forEach(function (q) { R(q[0], -80, q[1], 62, p[q[2] - 1]); R(q[0], -80, 1, 62, p[q[2]]); R(q[0] + 1, -80, 1, 62, p[q[3]]); R(q[0] + q[1] - 1, -80, 1, 62, p[1]); });
+        turned(R, 0, -50, [[1, 12, 1], [3, 12], [1, 11, -2]], p);
+        for (i = 0; i < 4; i++) { y = -28 - i * 13; R(-9 + (i * 5) % 14, y, 3, 1, p[1]); R(-8 + (i * 5) % 14, y + 1, 1, 2, p[1]); }
+        /* two rows of leaves under a broad abacus, and the first stones of the vault it carries */
+        turned(R, 0, -84, [[1, 12, 1], [2, 11, -1]], p);
+        for (y = 0; y < 2; y++) for (i = 0; i < 5 + y; i++) { var lx = -10 - y * 2 + i * 5, ly = -83 - y * 5; R(lx, ly, 4, 5, p[2]); R(lx, ly, 3, 4, p[i < 2 ? 5 : i < 4 ? 4 : 3]); R(lx - 1, ly - 1, 3, 1, p[i < 3 ? 6 : 4]); R(lx + 1, ly + 1, 1, 3, p[1]); }
+        R(-16, -93, 32, 5, p[0]); R(-15, -93, 30, 4, p[4]); R(-15, -93, 30, 1, p[6]); R(-15, -92, 2, 3, p[5]); R(10, -92, 5, 3, p[2]); R(-15, -90, 30, 1, p[2]);
+        R(-14, -96, 28, 3, p[2]); R(-14, -96, 28, 1, p[3]);
+      });
+    },
+    /* a pew from behind, and who is still in it: hoods bowed in the light, turned round to you in the dark */
+    pew: function (e) {
+      var dark = pewDark(e) > 300, seats = pewSeats(e);
+      return sprite('pew' + seats.join('') + (dark ? 'd' : ''), 96, 52, 48, 44, function (R, g) {
+        var p = EBON, i, x;
+        contact(g, -41, 0, 82);
+        seats.forEach(function (w, k) {
+          if (!w) return;
+          var cx = -31 + k * 15 + (k > 2 ? 2 : 0), up = w === 2 ? -30 : -33;
+          if (w === 3) { for (i = 0; i < 6; i++) { R(cx - 2 - i, -21 + i, 5 + i * 2, 1, HUSK[i < 2 ? 4 : 3]); R(cx + 1 + (i >> 1), -21 + i, 2 + (i >> 1), 1, HUSK[2]); } return; }   /* this one fell in */
+          halves(R, (dark ? HOOD_F : HOOD_B).concat(ROBE), { o: HUSK[0], S: HUSK[5], s: HUSK[3], x: HUSK[1], k: '#050307' }, { o: HUSK[0], S: HUSK[4], s: HUSK[2], x: HUSK[1], k: '#050307' }, cx, up);
+        });
+        R(-40, -17, 80, 18, p[0]); R(-40, -17, 80, 3, p[5]); R(-40, -17, 80, 1, p[6]); R(-40, -14, 80, 1, p[1]); R(-40, -13, 80, 12, p[3]);
+        for (x = -39; x < 38; x += 13) { R(x, -12, 11, 10, p[2]); R(x + 1, -9, 9, 7, p[1]); R(x + 2, -10, 7, 1, p[1]); R(x + 4, -11, 3, 1, p[1]); R(x, -12, 1, 10, p[4]); R(x + 5, -9, 1, 7, p[3]); }
+        R(-40, -2, 80, 1, p[4]); R(-40, -1, 80, 2, p[1]);
+        for (i = -1; i < 2; i += 2) { x = i < 0 ? -43 : 39; R(x, -21, 5, 22, p[0]); R(x + 1, -21, 3, 21, p[4]); R(x + 1, -21, 1, 21, p[6]); R(x, -25, 5, 4, p[4]); R(x + 1, -27, 3, 2, p[5]); R(x + 1, -25, 1, 3, p[6]); }
+      });
+    }
   };
+  NEU.castleKit.props = CPROP;
+  /* half a hood from behind, half a hood from the front with nothing in it, half a robe */
+  var HOOD_B = ['......o', '.....oS', '....oSS', '....oSs', '...oSss', '...oSss', '...osss', '...ossx', '...ossx', '..oosxx'];
+  var HOOD_F = ['......o', '.....oS', '....oSs', '...oSsx', '...osxk', '...osxk', '...oxkk', '...oxkk', '...osxk', '..oosxx'];
+  var ROBE = ['.oSSsox', 'oSSssxs', 'oSsssxs', 'oSssxss', 'osssxss', 'osssxss', 'ossxsss'];
+  function pewSeats(e) {
+    return e.seats || (e.seats = [0, 1, 2, 3, 4].map(function (k) { var h = hash(e.x + k, e.y, 310); return h < 0.24 ? 0 : h < 0.62 ? 1 : h < 0.88 ? 2 : 3; }));
+  }
+  /* her eye, in glass: a slit pupil, a ring, twelve petals, twelve lights */
+  function roseAt(x, y, c) {
+    var q = Math.hypot(x, y), a = (Math.atan2(y, x) / Math.PI + 1) * 6, f = a % 1, n = a | 0;
+    if (q >= 21) return null;
+    if (q < 6) return Math.abs(x) < 1.3 - Math.abs(y) * 0.12 ? c[0] || null : q < 3.4 ? c[4] : c[3];
+    if (q < 7 || q > 20 || (q > 13 && q < 14)) return c[0] || null;
+    if (q < 13) return f < 0.12 || f > 0.9 ? c[0] || null : n & 1 ? c[2] : c[3];
+    var o = (a + 0.5) % 1;
+    return o < 0.1 || o > 0.92 ? c[0] || null : Math.hypot(o - 0.5, (q - 17) / 9) < 0.27 ? c[3] : n & 1 ? c[2] : c[1];
+  }
   function bracket(R, g) {
     /* a leaf-shaped iron backplate, a scrolled arm, a drip pan */
     var p = IRON;
@@ -1348,21 +1460,57 @@
     var b = e.v === 'column' && litOn() ? bounce(e, d) : null;
     if (b) return { r: b.r, col: b.col, glow: 0, flicker: true, a: b.a };
     if (e.v === 'sconce' && mountOf(e, d) === 'none') return null;
+    if (e.v === 'rose') return nave.rose > 0.03 ? { r: 40 + 90 * nave.rose, col: '#FF3A22', glow: 0.2 * nave.rose, a: 1.3 * nave.rose } : null;
     if (e.v === 'glow') return { r: e.r || 56, col: e.col || '#9FB8FF', glow: e.g || 0.1, a: 0.4 };
     if (e.v === 'sconce' && e.mount === 'pillar') return { r: 14, col: LAMP.sconce.col, glow: 0.26, flicker: true, a: 1.5 };   /* its own pillar cuts a wider pool into stripes */
     var l = LAMP[e.v];
     return l ? { r: l.r, col: l.col, glow: l.glow, flicker: true, a: l.a } : null;
   }
-  /* the long hall: a fire you have passed settles and dies behind you,
-     over the four tiles behind your feet; turn round and the fires ahead
-     of you are lit again. Face picks the way you are advancing. */
-  function hallFire(e, pl) {
-    if (!pl || pl.y === undefined) return 1;
-    var pc = pl.y / T;
-    var behind = pl.face === 'down' ? pc - e.y : e.y - pc;
-    if (behind <= 0) return 1;
-    var s = 1 - behind / 4;
-    return s > 0 ? s : 0;
+  /* ── the long hall's state ───────────────────────────────────────
+     A pair of lamps gutters out once you are past it and stays out until
+     you come in again; walking in from her side finds them dead already.
+     After her (dead or let go) nothing goes out any more. */
+  var nave: any = { old: 1e9, deep: 1e9, at: {}, rows: null, air: 0.8, rose: 0, now: 0, beat: 0 };
+  function hallCalm() { return flagged('scal_dead') || flagged('scal_spared'); }
+  function hallEnter(c) { var y = c.player.y; nave = { old: y, deep: y, at: {}, rows: null, air: 0, rose: 0, now: 0, beat: 0 }; }
+  function naveStep(d) {
+    var room = roomOf(d), pl = d.api && d.api.player, now = d.now, dt = nave.now ? Math.min(0.1, (now - nave.now) / 1000) : 9, out = 0, i, q;
+    if (!room || !pl) return;
+    if (!nave.rows) nave.rows = room.entities.filter(function (e) { return e.v === 'candelabra' && e.x < 14; }).map(function (e) { return e.y; });
+    nave.now = now; nave.deep = Math.min(nave.deep, pl.y);
+    for (i = 0; i < nave.rows.length && !hallCalm(); i++) {
+      q = nave.rows[i];
+      if (nave.at[q] === undefined && nave.deep < q * T + 6) { nave.at[q] = q * T + 6 > nave.old ? -1e9 : now; if (nave.at[q] > 0 && NEU.sfx && NEU.sfx.whoosh) NEU.sfx.whoosh(); }
+      if (nave.at[q] !== undefined) out++;
+    }
+    var all = out === nave.rows.length && now - nave.at[nave.rows[nave.rows.length - 1]] > 250, k = still() ? 1 : 1 - Math.exp(-dt * 1.7), low = NEU.settings && NEU.settings.brighterDark ? 0.55 : 0.2;
+    nave.air += ((hallCalm() ? 0.9 : Math.max(low, 0.8 - 0.62 * out / nave.rows.length)) - nave.air) * k;
+    nave.rose = all ? still() ? 1 : Math.min(1, nave.rose + (dt > 8 ? 1 : dt / 0.8)) : 0;
+    if (nave.rose > 0.4 && now - nave.beat > 1700) { nave.beat = now; if (NEU.sfx && NEU.sfx.heart) NEU.sfx.heart(); }
+  }
+  /* ms since this row's lamps went out, or -1 while they burn */
+  function lampOut(row) { return nave.at[row] === undefined ? -1 : nave.now - nave.at[row]; }
+  function hallFire(e) {
+    if (e.cold) return hallCalm() ? 1 : 0;
+    var k = e.v === 'candelabra' ? lampOut(e.y) : -1;
+    return k < 0 ? 1 : still() || k > 560 ? 0 : [0.5, 1, 0.35, 0.8, 0.25, 0.55, 0.3, 0.12][(k / 70) | 0];
+  }
+  function pewDark(e) {
+    var r = nave.rows, best = 0;
+    if (!r) return -1;
+    for (var i = 1; i < r.length; i++) if (Math.abs(r[i] - e.y) < Math.abs(r[best] - e.y)) best = i;
+    return lampOut(r[best]);
+  }
+  function pewEyes(g, e, d) {
+    var k = pewDark(e), S = d.S, pl = d.api && d.api.player, side = pl && pl.x < (e.x + 0.5) * T ? -1 : 1;
+    if (k < 300) return;
+    g.fillStyle = '#FF4A22';
+    pewSeats(e).forEach(function (w, i) {
+      if (!w || w === 3 || hash(e.x + i, e.y, 311) < 0.3 || k < 700 + hash(e.x + i, e.y, 312) * 1800) return;
+      if (!still() && (d.now / 3400 + hash(e.x + i, e.y, 313)) % 1 < 0.045) return;   /* they blink */
+      var x = d.sx + (-31 + i * 15 + (i > 2 ? 2 : 0) + side) * S, y = d.sy + (w === 2 ? -24 : -27) * S;
+      g.fillRect(x - 2 * S, y, S, S); g.fillRect(x + S, y, S, S);
+    });
   }
   function inHall(d) { var r = roomOf(d); return !!(r && r.id === 'b8_hall'); }
   /* wick feet per prop, art px from the anchor */
@@ -1371,14 +1519,24 @@
     readingtable: [[7, -23]], candledish: [[-1, -15]], candles0: [[-6, -12], [-2, -17], [2, -14], [6, -11]], candles1: [[6, -14], [2, -17], [-2, -14], [-6, -11]]
   };
   function propLive(g, e, d) {
-    var S = d.S, set = e.v;
+    var S = d.S, set = e.v, i;
+    if (set === 'pew') { pewEyes(g, e, d); return; }
     if (set === 'sconce') set = mountOf(e, d);
     else if (set === 'candles') set = e.part === 'b5_two' ? 'readingtable' : e.part === 'b3_braziers' ? 'candledish' : 'candles' + ((e.seed || 0) % 2);
     else if (set === 'column') { if (e.bolt === undefined) e.bolt = sconceOn(e, d); if (!e.bolt) return; set = 'pillar'; }
-    var ws = WICKS[set], hs = inHall(d) ? hallFire(e, d.api && d.api.player) : 1;
+    var ws = WICKS[set], hs = inHall(d) ? hallFire(e) : 1;
+    var out = ws && inHall(d) && !still() ? lampOut(e.y) : -1;
+    if (out > 300 && out < 3000 && set === 'candelabra') {   /* five threads of smoke, thinning as they climb */
+      g.fillStyle = '#8A8094';
+      for (i = 0; i < 15; i++) {
+        var u = (out - 300) / 2700, rise = u * 34 - (i / 5 | 0) * 5; if (rise < 0) continue;
+        g.globalAlpha = 0.55 * (1 - u); g.fillRect(d.sx + Math.round(ws[i % 5][0] + Math.sin(rise / 5 + i) * (1 + u * 3)) * S, d.sy + Math.round(ws[i % 5][1] - 2 - rise) * S, S, 2 * S);
+      }
+      g.globalAlpha = 1;
+    }
     if (!ws || (e.v === 'sconce' && set === 'pillar') || hs <= 0.03) return;
     if (hs < 1) g.globalAlpha = hs;
-    for (var i = 0; i < ws.length; i++) wick(g, d.sx + ws[i][0] * S, d.sy + (ws[i][1] + (e.drop || 0)) * S, S, d.now, e.x + i * 3 + e.y);
+    for (i = 0; i < ws.length; i++) wick(g, d.sx + ws[i][0] * S, d.sy + (ws[i][1] + (e.drop || 0)) * S, S, d.now, e.x + i * 3 + e.y);
     if (hs < 1) g.globalAlpha = 1;
   }
   KK.kind('castleprop', {
@@ -1402,9 +1560,9 @@
       if (e.lightIf && !flagged(e.lightIf)) return null;
       var li = propLight(e, d);
       if (li && inHall(d)) {
-        var hs = hallFire(e, d.api && d.api.player);
+        var hs = hallFire(e);
         if (hs <= 0.03) return null;
-        li.r = Math.round(li.r * (0.3 + 0.7 * hs));
+        li.r = Math.round(li.r * (e.v === 'candelabra' ? 1.35 : 1) * (0.3 + 0.7 * hs));
         li.glow *= hs;
       }
       return li;
@@ -1413,11 +1571,11 @@
 
   /* ── the fx layer: what hangs in the air, above the sprites ──────── */
   /* low end only: lamps cut from the baked shade */
-  function lampsOf(room, pl) {
+  function lampsOf(room) {
     var out = [], es = room.entities || [];
     for (var i = 0; i < es.length; i++) {
       var e = es[i], r = 0;
-      if (room.id === 'b8_hall' && e.t !== 'exit' && pl && hallFire(e, pl) <= 0.03) continue;
+      if (room.id === 'b8_hall' && e.t !== 'exit' && hallFire(e) <= 0.03) continue;
       if (e.t === 'exit' && e.style === 'double') r = 78;
       else if (e.t === 'castleprop') r = e.v === 'glow' ? e.r || 56 : LAMP[e.v] ? LAMP[e.v].r : 0;
       else if (e.t === 'save') r = 46;
@@ -1426,6 +1584,17 @@
     return out;
   }
   var FX = {
+    /* the long hall: ash coming down, thicker the further in you are */
+    b8_hall: function (g, e, d) {
+      if (still()) return;
+      var S = d.S, O = { x: d.sx - (e.x + 0.5) * T * S, y: d.sy - (e.y + 1) * T * S }, n = hallCalm() ? 14 : 46;
+      for (var i = 0; i < n; i++) {
+        var y = (d.now / (46 + (i % 4) * 14) + hash(i, 2, 320) * 640) % 640 + 5 * T, k = 1 - (y - 5 * T) / 640;
+        if (hash(i, 5, 320) > 0.3 + k) continue;
+        g.globalAlpha = 0.7; W(g, O, S, Math.round(T + hash(i, 1, 320) * 27 * T + Math.sin(d.now / 1500 + i) * 5), Math.round(y), i % 5 ? 1 : 2, 1, i % 3 ? '#8A8094' : '#5E5668');
+      }
+      g.globalAlpha = 1;
+    },
     /* b_world: dust in the moonlight, snow into the open cloister, embers off
        the hearth and the ring, a moth at the reading candle */
     b_world: function (g, e, d) {
@@ -1469,7 +1638,7 @@
       if (!room || !room.grid) return;
       if (!litOn()) {
         var sa = typeof room.shade === 'function' ? room.shade(d.api) : room.shade;
-        if (sa > 0) A.drawShade(g, e, d, A.shadeFor(room, sa, function () { return lampsOf(room, d.api && d.api.player); }));
+        if (sa > 0) A.drawShade(g, e, d, A.shadeFor(room, sa, function () { return lampsOf(room); }));
       }
       if (FX[room.id]) FX[room.id](g, e, d);
     },
@@ -1557,6 +1726,41 @@
         R(2, -31, 3, 1, WINE[4]); R(5, -25, 3, 2, WAX[3]); R(5, -26, 2, 1, WAX[4]); R(-7, -28, 1, 1, WINE[4]);
       }), d);
     }
+  };
+  /* the fire door: iron in an ash-stone arch, a bowl for a lock; fed, it is all furnace */
+  skins.firedoor = {
+    width: 0,
+    draw: function (g, e, d) {
+      var open = !!d.open;
+      blit(g, sprite('firedoor' + (open ? 1 : 0), 56, 44, 28, 36, function (R, gg) {
+        var p = ASH, i, x;
+        function hole(px, py, m) { var w = 15 + m, t = 27 + m; return Math.abs(px + 0.5) < w && py < 1 && (py > -15 || Math.hypot((px + 0.5) / w, (py + 15) / (t - 15)) < 1); }
+        field(R, -26, -36, 52, 38, function (px, py) {
+          if (hole(px, py, 0)) return open ? '#1A0608' : IRON[2];
+          if (hole(px, py, 1)) return p[0];
+          if (!hole(px, py, 8)) return hole(px, py, 9) ? p[0] : null;
+          var a = py > -15 ? py / 7 + 40 : Math.atan2(py + 15, px + 0.5) * 3.6 + 40, f = a - Math.floor(a);
+          return f < 0.13 ? p[1] : f < 0.26 ? p[6] : px < 0 ? p[4] : p[3];
+        });
+        /* the keystone: a skull with the arch on its head */
+        R(-4, -35, 9, 9, p[0]); R(-3, -34, 7, 5, '#A89C94'); R(-3, -34, 7, 1, '#CDC2B6'); R(-2, -29, 5, 2, '#A89C94'); R(-2, -32, 2, 2, open ? '#FF6A24' : '#120C12'); R(1, -32, 2, 2, open ? '#FF6A24' : '#120C12'); R(-1, -28, 1, 1, '#120C12'); R(1, -28, 1, 1, '#120C12');
+        R(-25, 0, 50, 3, p[1]); R(-24, 0, 48, 1, p[6]); R(-24, 1, 48, 1, p[3]);
+        if (open) { for (i = -1; i < 2; i += 2) { x = i < 0 ? -15 : 11; R(x, -17, 4, 17, IRON[1]); R(x + (i < 0 ? 3 : 0), -17, 1, 17, '#C8501C'); R(x, -11, 4, 1, IRON[4]); R(x, -4, 4, 1, IRON[4]); } return; }
+        field(R, -15, -28, 30, 29, function (px, py) {   /* two leaves of plate, straps, rivets */
+          if (!hole(px, py, 0)) return null;
+          var u = px < 0 ? px + 15 : px;
+          if (px === -1 || px === 0) return '#07060C';
+          if (py === -20 || py === -5) return IRON[5]; if (py === -19 || py === -4) return u % 4 === 1 ? IRON[6] : IRON[4]; if (py === -18 || py === -3) return IRON[1];
+          return u % 5 === 0 ? IRON[1] : u % 5 === 1 ? IRON[4] : IRON[3];
+        });
+        /* the lock: her bowl again, empty, on a bar across both leaves */
+        R(-13, -13, 26, 5, IRON[0]); R(-13, -13, 26, 3, IRON[4]); R(-13, -13, 26, 1, IRON[6]);
+        R(-6, -16, 12, 10, GOLD[0]); R(-5, -15, 10, 3, GOLD[5]); R(-5, -15, 10, 1, GOLD[6]); R(-4, -14, 8, 2, '#0A0710'); R(-4, -12, 8, 2, GOLD[3]); R(-2, -10, 4, 2, GOLD[2]); R(-3, -8, 6, 1, GOLD[4]);
+        ink(gg, -15, -28, 30, 7, '#07050B', 0.3);
+      }), d);
+      if (open) { blaze(g, d.sx, d.sy, d.S, 22, 27, d.now, 9); blaze(g, d.sx, d.sy, d.S, 22, 12, d.now + 400, 4, ['#F47A1C', '#FFC044', '#FFEFC0', '#FFFFFF']); }
+    },
+    light: function (e, d) { return d.open ? { r: 96, col: '#FF7A30', glow: 0.26, flicker: true, dy: 12 } : { r: 22, col: '#8C9AC8', glow: 0.05, a: 0.7, dy: 12 }; }
   };
   skins.altar = {
     width: 0,

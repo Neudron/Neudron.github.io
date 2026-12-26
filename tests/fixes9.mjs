@@ -157,17 +157,21 @@ console.log('\n2. no room is a trap');
 console.log('\n3. ashes → fire door → city');
 {
   const { NEU } = boot();
-  /* the castle is a walk now: the altar grants nothing and the fire
-     door to the city stands open, still wearing the firedoor sprite */
-  ok('the altar hands out no firedoor flag', !/gives: 'firedoor'/.test(A));
-  ok('>>> and the exit to the city is not locked behind it <<<',
-     /to: 'd1_street', spawn: 'fire', sheet: 'firedoor'/.test(A) && !/to: 'd1_street', spawn: 'fire', sheet: 'firedoor', style: 'portal', via: 'portal:fire', locked/.test(A));
-  ok('the door uses the real undertale sprite', /sheet: 'firedoor'/.test(A));
-
-  NEU.engine.enter('b7_altar', 'east');
-  ok('no firedoor flag is needed or set', NEU.save.flagged('firedoor') === false);
-  const fx = NEU.engine.api.ents().find(e => e.t === 'exit' && e.to === 'd1_street');
-  ok('the fire exit is unlocked', !!fx && !fx.locked);
+  const gone = [], K = NEU.engineKinds, sys = { say() {}, go(to) { gone.push(to); }, flag() {}, api: NEU.engine.api };
+  const door = () => { NEU.engine.enter('b7_altar', 'east'); return NEU.engine.api.ents().find(e => e.t === 'exit' && e.to === 'd1_street'); };
+  const tries = () => { gone.length = 0; K.fire(door(), sys); return gone.length; };
+  const only = f => { ['altar_ashes', 'scal_dead', 'scal_spared', 'firedoor'].forEach(k => NEU.save.flag(k, k === f ? 1 : 0)); return tries(); };
+  ok('>>> the fire door is shut before the bowl is fed <<<', only('') === 0);
+  ok('killing her is not enough: the ashes are still in the bag', only('scal_dead') === 0);
+  ok('it stands there shut, not hidden', door().hiddenLocked !== true && !door().sheet);
+  only(''); NEU.save.give('ashes');
+  const choice = NEU.engine.choice; NEU.engine.choice = (o, cb) => cb(0);
+  door(); K.fire(NEU.engine.api.ents().find(e => e.t === 'altar'), { ...sys, api: NEU.engine.api });
+  NEU.engine.choice = choice;
+  ok('the bowl takes the ashes', !NEU.save.has('ashes') && NEU.save.flagged('altar_ashes'));
+  ok('>>> and the fire door opens to the city <<<', tries() === 1 && gone[0] === 'd1_street');
+  ok('she was let go: no ashes to give, so the door is open', only('scal_spared') === 1);
+  ok('a save that fed the bowl before it kept its own flag is not locked out', only('firedoor') === 1);
   NEU.engine.leave();
 }
 

@@ -332,9 +332,6 @@
       if (e.bare) return null;
       var DR = NEU.engineDoors;
       if (DR && DR.light && d) { var r = DR.light(e, d); if (r !== undefined) return r; }
-      if (e.sheet === 'firedoor') return unlocked(e)
-        ? { r: 70, col: '#FF8A3A', glow: 0.22, flicker: true }
-        : { r: 20, col: '#6E8CFF', glow: 0.08, a: 0.55 };
       /* A door that carries `glowOpen` glows in that colour once its lock
          is satisfied: the prize corridor's doors you earned, in the gold
          the show lit them with on its board a moment before. */

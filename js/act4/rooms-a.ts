@@ -996,10 +996,12 @@
       if (i !== 0) return;
       if (NEU.save) NEU.save.take('ashes');
       c.flag('altar_ashes', 1);
-      if (NEU.sfx && NEU.sfx.tick) NEU.sfx.tick();
+      if (NEU.quest) NEU.quest.mark('a4_ashes');
+      if (NEU.sfx && NEU.sfx.rise) NEU.sfx.rise(900);
       if (NEU.juice && NEU.juice.hit) NEU.juice.hit('large', { colour: '#FF8A3A' });
       c.say(['you put the ashes in the bowl.',
-             'the ashes settle into the stone.'], 'narr');
+             'the ashes settle into the stone.',
+             'down the wall to the east, something iron lets go and starts to burn.'], 'narr');
     });
   }
   function throne2(c) {
@@ -1052,7 +1054,7 @@
       ] },
     /* b7 — the ash court (N). The altar in a ring of old ash, the
        carpet north up the dais to the bronze doors, a save before them.
-       Arch east to the woods; the fire door in the south wall. */
+       Arch east to the woods; the fire door in the north wall. */
     { id: 'b7_altar', x: 22, y: 0, spawn: 'b7_altar_west',
       tiles: [
         '############################################',
@@ -1070,14 +1072,17 @@
         '#..........................................#',
         '############################################'].join('\n'),
       spawns: { b7_altar_west: { x: 1, y: 7, face: 'right' }, b7_altar_east: { x: 42, y: 7, face: 'left' },
-                b7_altar_hall: { x: 21, y: 2, face: 'down' }, b7_altar_fire: { x: 38, y: 12, face: 'up' } },
+                b7_altar_hall: { x: 21, y: 2, face: 'down' }, b7_altar_fire: { x: 36, y: 2, face: 'down' } },
       spawnMap: { west: 'b7_altar_west', east: 'b7_altar_east', hall: 'b7_altar_hall', north: 'b7_altar_hall', fire: 'b7_altar_fire', default: 'b7_altar_west' },
       entities: [
         { t: 'exit', x: 21, y: 1, to: 'b_ramparts', spawn: 'south', style: 'double',
           lines: ['bronze double doors. warm to the touch.'] } as any,
         { t: 'exit', x: 43, y: 7, to: 'a_woods', spawn: 'altar', style: 'arch', via: 'slide' } as any,
-        /* the fire door: drawn burning so it cannot be read as any other way out */
-        { t: 'exit', x: 38, y: 13, to: 'd1_street', spawn: 'fire', sheet: 'firedoor', style: 'portal', via: 'portal:fire' } as any,
+        /* the fire door: iron, shut and cold until the bowl is fed. She may have been let go (no ashes to
+           give), and a save from before the bowl kept them carries the old `firedoor` flag. */
+        { t: 'exit', x: 36, y: 1, to: 'd1_street', spawn: 'fire', skin: 'firedoor', style: 'portal', via: 'portal:fire',
+          lockedAny: ['altar_ashes', 'scal_spared', 'firedoor'],
+          lines: ['iron, and cold all the way through.', 'a bowl is cut into the lock, the twin of the one on the altar. it is empty.'] } as any,
         { t: 'save', x: 15, y: 3 },
         { t: 'altar', x: 21, y: 8, skin: 'altar', solid: true, needs: 'ashes', gives: 'altar_ashes',
           run: altarAshes,
@@ -1088,7 +1093,7 @@
           run: function (c) { NEU.chop && NEU.chop(c, 'mush2'); } } as any,
         Q('candelabra', 18, 5, { solid: true }), Q('candelabra', 24, 5, { solid: true }),
         Q('candelabra', 16, 2, { solid: true }), Q('candelabra', 26, 2, { solid: true }),
-        Q('sconce', 19, 1), Q('sconce', 23, 1), Q('sconce', 7, 1), Q('sconce', 35, 1),
+        Q('sconce', 19, 1), Q('sconce', 23, 1), Q('sconce', 7, 1),
         Q('glow', 21, 3, { r: 56, col: '#FF8A3A', g: 0.08 }), Q('glow', 21, 10, { r: 64, col: '#FF6A2A', g: 0.07 }),
         Q('candles', 17, 9, { solid: true }), Q('candles', 25, 9, { solid: true, seed: 1 }),
         Q('bones', 6, 11), Q('bones', 33, 4), Q('rubble', 2, 12), Q('rubble', 28, 12),
@@ -1276,114 +1281,114 @@
   if (CASTLE) CASTLE.entities = castleLook(CASTLE.tiles.split('\n').length).concat(CASTLE.entities);
 
   /* ══ the long hall ════════════════════════════════════════════════
-     Forty-one rows south of the antechapel: a carpeted processional
-     hall, candelabra in pairs, and at the north end the bronze double
-     doors, three tiles wide and three tall in a three-row wall band
-     (the exit sits in the band's bottom row so the giant leaf fits the
-     wall). They part as you near (engine-doors 'double'). Nothing here
-     is solved; the room is the walk. The walk itself is the dimming:
-     shade deepens step by step as you advance north, and the fires
-     behind you settle and die (look-castle hallFire) instead of
-     burning at your back all the way. The carpet runs wall to
-     wall, door to door, with no stone gap at either end (the carpet
-     strip cuts the south wall band, so the exit stays reachable). */
+     A nave, 29 wide like the hall it leads to. The carpet runs from the
+     bronze doors in the south to the bronze doors in the north between
+     tall lamps, clustered piers and pews, and the pews are full: her
+     congregation, still kneeling, burnt to ash. The walk is the
+     dimming. Every pair of lamps you pass gutters out behind you and
+     stays out, the air goes with it, and where it is dark the ones in
+     the pews have turned round to look. When the last pair dies the
+     rose window over the north doors opens its eye. After her nothing
+     goes out. look-castle's `nave` keeps the state; onEnter resets it.
+     '+' is a pew (solid, but it does not cut the lamplight). */
+  var NAVE_LAMPS = [37, 31, 25, 19, 13], NAVE_PIERS = [39, 33, 27, 21, 15, 9], NAVE_PEWS = [38, 35, 32, 29, 26, 23, 20, 17, 14, 11];
   E.register('b8_hall', {
-    tileset: 'castle',
-    tiles: grid(13, 41, function (x, y) {
-      if (y <= 2) return '#';
-      if (y >= 38) return x >= 5 && x <= 7 && y < 40 ? '_' : '#';   /* exit cell itself stays wall: a floor exit would lift the B door off-grid */
-      if (x >= 5 && x <= 7 && y >= 3 && y <= 37) return '_';
-      if ((x === 2 || x === 10) && (y === 5 || y === 10 || y === 15 || y === 20 || y === 25 || y === 30 || y === 35)) return '|';
+    tileset: 'castle', occlude: '#|', wallH: 96,
+    tiles: grid(29, 45, function (x, y) {
+      if (y <= 5) return '#';
+      if (y >= 42) return x >= 13 && x <= 15 && y < 44 ? '_' : '#';   /* exit cell itself stays wall: a floor exit would lift the B door off-grid */
+      if (x >= 13 && x <= 15) return '_';
+      if ((x === 8 || x === 20) && NAVE_PIERS.indexOf(y) >= 0) return '|';
+      if (((x >= 2 && x <= 6) || (x >= 22 && x <= 26)) && NAVE_PEWS.indexOf(y) >= 0) return '+';
       return null;
     }),
-    /* quantized to 0.05 steps: shadeFor caches one canvas per alpha */
-    shade: function (c) {
-      var pl = c && c.player, prog = pl ? 1 - pl.y / (41 * 16) : 0;
-      if (prog < 0) prog = 0; else if (prog > 1) prog = 1;
-      var base = Math.round((0.58 + 0.32 * prog) * 20) / 20;
-      return NEU.settings && NEU.settings.brighterDark ? Math.max(0.25, Math.round(base * 0.55 * 20) / 20) : base;
+    shade: function (c) {   /* low end only; 0.05 steps: shadeFor caches one canvas per alpha */
+      var a = Math.round((0.75 - 0.4 * (NEU.castleKit ? NEU.castleKit.hallAir() : 1)) * 20) / 20;
+      return NEU.settings && NEU.settings.brighterDark ? Math.max(0.25, Math.round(a * 0.55 * 20) / 20) : a;
     },
-    spawns: { south: { x: 6, y: 37, face: 'up' }, north: { x: 6, y: 3, face: 'down' } },
-    entities: castleLook(41).concat([
-      { t: 'exit', x: 6, y: 2, to: 'b8_arena', spawn: 'south', style: 'double',
+    air: function () { return NEU.castleKit ? NEU.castleKit.hallAir() : 1; },
+    camLift: function (x, y) { return Math.max(0, Math.min(1, (256 - y) / 96)) * 84; },   /* the rose, before you stand under it */
+    onEnter: function (c) { if (NEU.castleKit) NEU.castleKit.hallEnter(c); },
+    spawns: { south: { x: 14, y: 41, face: 'up' }, north: { x: 14, y: 6, face: 'down' } },
+    entities: castleLook(45).concat([
+      { t: 'exit', x: 14, y: 5, to: 'b8_arena', spawn: 'south', style: 'double',
         lines: ['bronze double doors. beyond them, a heartbeat.'] } as any,
-      { t: 'exit', x: 6, y: 40, to: 'b_ramparts', spawn: 'hall', style: 'double' } as any,
-      Q('candelabra', 2, 7, { solid: true }), Q('candelabra', 10, 7, { solid: true }),
-      Q('candelabra', 2, 15, { solid: true }), Q('candelabra', 10, 15, { solid: true }),
-      Q('candelabra', 2, 23, { solid: true }), Q('candelabra', 10, 23, { solid: true }),
-      Q('candelabra', 2, 31, { solid: true }), Q('candelabra', 10, 31, { solid: true }),
-      Q('sconce', 2, 1), Q('sconce', 10, 1), Q('sconce', 2, 12), Q('sconce', 10, 12),
-      Q('sconce', 2, 20), Q('sconce', 10, 20), Q('sconce', 2, 28), Q('sconce', 10, 28),
-      Q('sconce', 2, 39), Q('sconce', 10, 39),
-      Q('glow', 6, 12, { r: 60, col: '#FFC873', g: 0.07 }),
-      Q('glow', 6, 24, { r: 60, col: '#FFC873', g: 0.07 }),
-      Q('glow', 6, 32, { r: 60, col: '#FFC873', g: 0.07 }),
-      inspect('statue', 3, 20, ['a processional statue, hands raised to nothing.',
-                                'something was carried down this hall once. it is not being carried up.'])
-    ]).concat(columns([2, 5, 10, 5, 2, 10, 10, 10, 2, 15, 10, 15, 2, 20, 10, 20,
-                       2, 25, 10, 25, 2, 30, 10, 30, 2, 35, 10, 35]))
+      { t: 'exit', x: 14, y: 44, to: 'b_ramparts', spawn: 'hall', style: 'double' } as any,
+      Q('rose', 14, 5),
+      inspect('statue', 10, 7, ['a processional statue, hands raised to nothing.',
+                                'something was carried down this hall once. it is not being carried up.']),
+      Q('statue', 18, 7, { solid: true }),
+      Q('candles', 11, 6, { solid: true, cold: true }), Q('candles', 17, 6, { solid: true, seed: 1, cold: true }),
+      Q('bones', 9, 14), Q('bones', 21, 19), Q('rubble', 10, 10), Q('rubble', 19, 13),
+      Q('urn', 1, 41, { solid: true }), Q('urn', 27, 41, { solid: true })
+    ]).concat(NAVE_LAMPS.reduce(function (L, y) { L.push(Q('candelabra', 11, y, { solid: true }), Q('candelabra', 17, y, { solid: true })); return L; }, []),
+      NAVE_PEWS.reduce(function (L, y) { L.push(Q('pew', 4, y), Q('pew', 24, y, { seed: 1 })); return L; }, []),
+      NAVE_PIERS.reduce(function (L, y) { L.push(Q('pier', 8, y), Q('pier', 20, y)); return L; }, []))
   });
 
   /* ══ B8 — the summoning hall ════════════════════════════════════
-     Bigger than before (29x17) and entered from the south through the
-     long hall: the lit path runs from the south door to the cell in
-     front of the altar. The altar stands on the solid '+' block at
-     the hall's north end; the circle, vents and chains ride the same
-     centre (summon.ts CX/CY updated to match). 'west' and 'drop'
-     spawns stay, at the south door cell, so every old arrival works. */
+     Entered from the south through the long hall: the runner goes from
+     the south door up the round step to the altar. The altar stands on
+     the solid '+' block; the circle, vents and chains ride the same
+     centre (summon.ts CX/CY). Four rows of wall stand behind it, her
+     eye carved in the middle. 'west' and 'drop' spawns stay, at the
+     south door cell, so every old arrival works. */
   E.register('b8_arena', {
-    tileset: 'castle',
+    tileset: 'castle', occlude: '#|', wallH: 64,
     tiles: grid(29, 17, function (x, y) {
-      if (x >= 13 && x <= 15 && y >= 5 && y <= 6) return '+';
-      if (x === 14 && y >= 7 && y <= 15) return ',';
-      if ((x === 4 || x === 24) && (y === 3 || y === 13)) return '|';
+      if (y <= 3) return '#';
+      if (x >= 13 && x <= 15 && y >= 6 && y <= 7) return '+';
+      if (x === 14 && y >= 8 && y <= 15) return ',';
+      if ((x === 4 || x === 24) && (y === 7 || y === 13)) return '|';
       return null;
     }),
+    /* up at the altar the camera lifts to take in the eye on the wall */
+    camLift: function (x, y) { return Math.max(0, Math.min(1, (230 - y) / 80)) * 34; },
     spawns: { south: { x: 14, y: 15, face: 'up' },
               west: { x: 14, y: 15, face: 'up' },
               drop: { x: 14, y: 15, face: 'up' } },
     entities: [
       { t: 'scalfloor', v: 'hall', x: 0, y: 0 },
       { t: 'save', x: 2, y: 15 },
-      { t: 'scalfloor', v: 'circle', x: 14, y: 6 },
-      { t: 'scalfloor', v: 'cracks', x: 9, y: 14 },
-      { t: 'scalfloor', v: 'cracks', x: 20, y: 6 },
-      { t: 'scalfloor', v: 'cracks', x: 18, y: 13 },
-      { t: 'scalfloor', v: 'cracks', x: 7, y: 7 },
-      { t: 'scalprop', v: 'altar', summon: true, x: 14, y: 6, colour: '#C2405F',
+      { t: 'scalfloor', v: 'circle', x: 14, y: 7 },
+      { t: 'scalfloor', v: 'cracks', x: 6, y: 14 },
+      { t: 'scalfloor', v: 'cracks', x: 22, y: 10 },
+      { t: 'scalfloor', v: 'cracks', x: 21, y: 14 },
+      { t: 'scalfloor', v: 'cracks', x: 5, y: 10 },
+      { t: 'scalprop', v: 'altar', summon: true, x: 14, y: 7, colour: '#C2405F',
         run: function (c) { if (c.flagged('scal_spared')) { enterArena(c); return; } if (NEU.summon) NEU.summon.start(c); else enterArena(c); } },
-      { t: 'scalprop', v: 'vent', n: 0, x: 14, y: 3 },
-      { t: 'scalprop', v: 'vent', n: 1, x: 19, y: 5 },
-      { t: 'scalprop', v: 'vent', n: 2, x: 19, y: 9 },
-      { t: 'scalprop', v: 'vent', n: 3, x: 14, y: 11 },
-      { t: 'scalprop', v: 'vent', n: 4, x: 9, y: 9 },
-      { t: 'scalprop', v: 'vent', n: 5, x: 9, y: 5 },
-      { t: 'scalprop', v: 'pillar', x: 4, y: 3, h: 34 },
-      { t: 'scalprop', v: 'pillar', x: 24, y: 3, h: 22 },
-      { t: 'scalprop', v: 'pillar', x: 4, y: 13, h: 18 },
-      { t: 'scalprop', v: 'pillar', x: 24, y: 13, h: 30 },
-      { t: 'scalprop', v: 'brazier', x: 8, y: 3, solid: true },
-      { t: 'scalprop', v: 'brazier', x: 20, y: 3, solid: true },
-      { t: 'scalprop', v: 'brazier', x: 8, y: 15, solid: true },
-      { t: 'scalprop', v: 'brazier', x: 20, y: 15, solid: true },
-      { t: 'scalprop', v: 'sconce', x: 3, y: 1 },
-      { t: 'scalprop', v: 'sconce', x: 25, y: 1 },
-      { t: 'scalprop', v: 'chain', x: 11, y: 3, len: 44 },
-      { t: 'scalprop', v: 'chain', x: 17, y: 4, len: 38, cage: true },
-      { t: 'scalprop', v: 'chain', x: 2, y: 1, len: 24 },
-      { t: 'scalprop', v: 'chain', x: 26, y: 1, len: 28 },
-      { t: 'scalprop', v: 'skulls', x: 2, y: 15 },
+      { t: 'scalprop', v: 'vent', n: 0, x: 14, y: 4 },
+      { t: 'scalprop', v: 'vent', n: 1, x: 20, y: 6 },
+      { t: 'scalprop', v: 'vent', n: 2, x: 20, y: 10 },
+      { t: 'scalprop', v: 'vent', n: 3, x: 14, y: 12 },
+      { t: 'scalprop', v: 'vent', n: 4, x: 8, y: 10 },
+      { t: 'scalprop', v: 'vent', n: 5, x: 8, y: 6 },
+      { t: 'scalprop', v: 'pillar', x: 4, y: 7, h: 66 },
+      { t: 'scalprop', v: 'pillar', x: 24, y: 7, h: 66 },
+      { t: 'scalprop', v: 'pillar', x: 4, y: 13, h: 26, broken: true },
+      { t: 'scalprop', v: 'pillar', x: 24, y: 13, h: 44, broken: true },
+      { t: 'scalprop', v: 'brazier', x: 7, y: 5, solid: true },
+      { t: 'scalprop', v: 'brazier', x: 21, y: 5, solid: true },
+      { t: 'scalprop', v: 'brazier', x: 9, y: 13, solid: true },
+      { t: 'scalprop', v: 'brazier', x: 19, y: 13, solid: true },
+      { t: 'scalprop', v: 'sconce', x: 2, y: 3 },
+      { t: 'scalprop', v: 'sconce', x: 26, y: 3 },
+      { t: 'scalprop', v: 'chain', x: 7, y: 8, len: 58 },
+      { t: 'scalprop', v: 'chain', x: 22, y: 8, len: 66, cage: true },
+      { t: 'scalprop', v: 'chain', x: 2, y: 9, len: 66, cage: true },
+      { t: 'scalprop', v: 'chain', x: 26, y: 6, len: 48 },
+      { t: 'scalprop', v: 'skulls', x: 1, y: 12 },
       { t: 'scalprop', v: 'skulls', x: 26, y: 15, candle: true },
-      { t: 'scalprop', v: 'skulls', x: 26, y: 7 },
-      { t: 'scalprop', v: 'skulls', x: 13, y: 15, candle: true },
-      { t: 'scalprop', v: 'skulls', x: 3, y: 5 },
-      { t: 'scalprop', v: 'plaque', x: 10, y: 1,
+      { t: 'scalprop', v: 'skulls', x: 27, y: 9 },
+      { t: 'scalprop', v: 'skulls', x: 10, y: 15, candle: true },
+      { t: 'scalprop', v: 'skulls', x: 1, y: 5, candle: true },
+      { t: 'scalprop', v: 'plaque', x: 10, y: 3,
         run: function (c) {
           say(c, ['a brass plaque, warm to the touch.',
                   '"here the witch was bound, and here she was not."',
                   '"do not light the circle. she does not need the help."']);
         } },
-      { t: 'scalprop', v: 'plaque', x: 18, y: 1,
+      { t: 'scalprop', v: 'plaque', x: 18, y: 3,
         run: function (c) {
           say(c, ['someone has scratched under the plaque with a knife.',
                   '"everyone who came down here was the strongest person they knew."',
@@ -1392,6 +1397,7 @@
       { t: 'exit', x: 14, y: 16, to: 'b8_hall', spawn: 'north', style: 'double' }
     ],
     dark: function () { return NEU.summon ? NEU.summon.dark() : 0; },
+    air: function () { return NEU.summon && NEU.summon.air ? NEU.summon.air() : 1; },
     light: function () { return NEU.summon ? NEU.summon.light() : null; },
     onEnter: function (c) {
       if (NEU.summon) NEU.summon.enter(c);

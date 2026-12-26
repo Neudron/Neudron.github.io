@@ -384,7 +384,6 @@
     tvStatic:    { src: TV + 'face-static.png', w: 189, h: 24,  frames: 1, cols: 7, fw: 27,  fh: 24,  fps: 12 },
     tvMini:      { src: TV + 'mini.png',        w: 400, h: 136, frames: 1, fw: 400, fh: 136, fps: 0 },
     tvShootBg:   { src: TV + 'shoot-bg.png',    w: 320, h: 160, frames: 1, fw: 320, fh: 160, fps: 0 },
-    firedoor:  { src: IMG + 'undertale/firedoor.png',    w: 55, h: 70,  frames: 1, fw: 55, fh: 70,  fps: 0 },
     armchair:  { src: IMG + 'undertale/armchair.png',    w: 45, h: 83,  frames: 1, fw: 45, fh: 83,  fps: 0 },
     corridor:  { src: IMG + 'undertale/newhome-corridor.png', w: 743, h: 76, frames: 1, fw: 743, fh: 76, fps: 0 },
     /* room dressing (t: 'decor'): spr_plant_dark, spr_npc_bench */
