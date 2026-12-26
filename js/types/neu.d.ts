@@ -26,6 +26,10 @@ interface Window {
       setLayout(layout: 'stick' | 'dpad'): void;
       setSize(size: 's' | 'm' | 'l'): void;
       setOpacity(opacity: 'low' | 'mid' | 'high'): void;
+      setHaptics(on: boolean): void;
+      setSwap(on: boolean): void;
+      setEditMode(on: boolean): void;
+      resetPositions(): void;
       toggleExpand(open?: boolean): void;
       toggleShiftLock(on?: boolean): void;
       context(): string;

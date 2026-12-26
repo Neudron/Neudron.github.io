@@ -1420,6 +1420,62 @@ console.log('\n7. Mobile virtual touch controller (NEU.touch)');
   ok('touch: layout/size/opacity/mode persist and reflect on DOM',
      root.getAttribute('data-layout') === 'dpad' && root.getAttribute('data-size') === 'l' && root.getAttribute('data-op') === 'low' &&
      NEU.save.flag('opt_touchLayout') === 'dpad' && NEU.save.flag('opt_touch') === 'on');
+
+  /* QoL: haptics toggle, L/R swap, double-tap Shift lock, swipe drawer, draggable positions */
+  let vibCount = 0;
+  w.navigator.vibrate = () => { vibCount++; return true; };
+  NEU.touch.setHaptics(false);
+  aBtn.dispatchEvent(pe('pointerdown', { pointerId: 31 }));
+  aBtn.dispatchEvent(pe('pointerup', { pointerId: 31 }));
+  ok('touch QoL: haptics off suppresses vibrate', vibCount === 0 && NEU.save.flag('opt_touchHaptics') === 'off');
+  NEU.touch.setHaptics(true);
+  aBtn.dispatchEvent(pe('pointerdown', { pointerId: 32 }));
+  aBtn.dispatchEvent(pe('pointerup', { pointerId: 32 }));
+  ok('touch QoL: haptics on vibrates on press', vibCount > 0 && NEU.save.flag('opt_touchHaptics') === 'on');
+
+  NEU.touch.setSwap(true);
+  ok('touch QoL: side swap sets data-swap=1 and persists', root.getAttribute('data-swap') === '1' && NEU.save.flag('opt_touchSwap') === 'swap');
+  NEU.touch.setSwap(false);
+
+  /* Double-tap Shift button toggles Shift lock hands-free */
+  NEU.kernel.replace('boss' in NEU ? 'scal' : 'plat'); NEU.touch.refresh();
+  const shiftBtn = root.querySelector('.nt__btn--x');
+  shiftBtn.dispatchEvent(pe('pointerdown', { pointerId: 41 }));
+  shiftBtn.dispatchEvent(pe('pointerup', { pointerId: 41 }));
+  shiftBtn.dispatchEvent(pe('pointerdown', { pointerId: 42 }));
+  shiftBtn.dispatchEvent(pe('pointerup', { pointerId: 42 }));
+  ok('touch QoL: double-tap Shift button locks Shift', NEU.touch.held().includes('Shift'));
+  NEU.touch.toggleShiftLock(false);
+
+  /* Swipe down on top bar opens drawer; swipe up on drawer closes it */
+  const topBar = root.querySelector('.nt__top');
+  const drawer = root.querySelector('.nt__drawer');
+  topBar.dispatchEvent(pe('pointerdown', { pointerId: 51, clientX: 180, clientY: 16 }));
+  topBar.dispatchEvent(pe('pointermove', { pointerId: 51, clientX: 180, clientY: 60 }));
+  topBar.dispatchEvent(pe('pointerup', { pointerId: 51 }));
+  ok('touch QoL: swipe down on top bar opens More drawer', !drawer.hidden);
+  drawer.dispatchEvent(pe('pointerdown', { pointerId: 52, clientX: 180, clientY: 100 }));
+  drawer.dispatchEvent(pe('pointermove', { pointerId: 52, clientX: 180, clientY: 50 }));
+  drawer.dispatchEvent(pe('pointerup', { pointerId: 52 }));
+  ok('touch QoL: swipe up on drawer closes it', drawer.hidden);
+
+  /* Draggable edit mode saves cluster offset and blocks game keys while editing */
+  const leftZone = root.querySelector('.nt__left');
+  NEU.touch.setEditMode(true);
+  seen.length = 0;
+  aBtn.dispatchEvent(pe('pointerdown', { pointerId: 61 }));
+  ok('touch QoL: edit mode suppresses game key emissions', seen.length === 0 && root.getAttribute('data-edit') === '1');
+  leftZone.dispatchEvent(pe('pointerdown', { pointerId: 62, clientX: 100, clientY: 100 }));
+  leftZone.dispatchEvent(pe('pointermove', { pointerId: 62, clientX: 130, clientY: 85 }));
+  leftZone.dispatchEvent(pe('pointerup', { pointerId: 62 }));
+  const savedPos = NEU.save.flag('opt_touchPos');
+  const okKey = w.innerWidth > w.innerHeight ? 'l' : 'p';
+  ok('touch QoL: dragging left pad persists offset for current orientation', !!(savedPos && savedPos[okKey] && (savedPos[okKey].lx !== 0 || savedPos[okKey].ly !== 0)), JSON.stringify(savedPos));
+  NEU.touch.resetPositions();
+  const rstPos = NEU.save.flag('opt_touchPos');
+  ok('touch QoL: resetPositions zeroes saved offsets', !!(rstPos && rstPos[okKey] && rstPos[okKey].lx === 0 && rstPos[okKey].ly === 0));
+  NEU.touch.setEditMode(false);
+
   NEU.touch.setMode('off');
   ok('touch: off mode hides pad even on touch devices', !NEU.touch.isEnabled() && !NEU.touch.isVisible());
   w.removeEventListener('keydown', onDown);

@@ -21,6 +21,9 @@
   var K_LAYOUT  = 'opt_touchLayout';  /* 'stick' | 'dpad' */
   var K_SIZE    = 'opt_touchSize';    /* 's' | 'm' | 'l' */
   var K_OPACITY = 'opt_touchOpacity'; /* 'low' | 'mid' | 'high' */
+  var K_HAPTICS = 'opt_touchHaptics'; /* 'on' | 'off' */
+  var K_SWAP    = 'opt_touchSwap';    /* 'normal' | 'swap' */
+  var K_POS     = 'opt_touchPos';     /* { p?: {lx,ly,rx,ry}, l?: {lx,ly,rx,ry} } */
 
   var BOSS_SCENES = { bullet: 1, polt: 1, scal: 1, exo: 1, draedon: 1, craft: 1 };
   var PLAT_SCENES = { plat: 1, cel: 1, bolt: 1 };
@@ -122,6 +125,38 @@
     var v = flag(K_OPACITY, 'mid');
     return v === 'low' || v === 'high' ? v : 'mid';
   }
+  function prefHaptics() {
+    return flag(K_HAPTICS, 'on') !== 'off';
+  }
+  function prefSwap() {
+    return flag(K_SWAP, 'normal') === 'swap';
+  }
+  function orientKey() {
+    return (typeof window !== 'undefined' && window.innerWidth > window.innerHeight) ? 'l' : 'p';
+  }
+  function readPosAll() {
+    var raw = flag(K_POS, null);
+    if (!raw || typeof raw !== 'object') return {};
+    var out: any = {};
+    if (raw.p && typeof raw.p === 'object') out.p = { lx: +raw.p.lx || 0, ly: +raw.p.ly || 0, rx: +raw.p.rx || 0, ry: +raw.p.ry || 0 };
+    if (raw.l && typeof raw.l === 'object') out.l = { lx: +raw.l.lx || 0, ly: +raw.l.ly || 0, rx: +raw.l.rx || 0, ry: +raw.l.ry || 0 };
+    return out;
+  }
+  function readPos() {
+    var all = readPosAll();
+    var p = all[orientKey()];
+    return p ? { lx: p.lx, ly: p.ly, rx: p.rx, ry: p.ry } : { lx: 0, ly: 0, rx: 0, ry: 0 };
+  }
+  function writePos(pos) {
+    var all = readPosAll();
+    all[orientKey()] = {
+      lx: Math.round(+pos.lx || 0),
+      ly: Math.round(+pos.ly || 0),
+      rx: Math.round(+pos.rx || 0),
+      ry: Math.round(+pos.ry || 0)
+    };
+    saveFlag(K_POS, all);
+  }
 
   /* ── touch-device detection ───────────────────────────────────── */
   var touchSeen = false;
@@ -171,9 +206,35 @@
 
   function haptic(ms?) {
     try {
+      if (!prefHaptics()) return;
       if (NEU.motion && NEU.motion.reduced && NEU.motion.reduced()) return;
       if (navigator && navigator.vibrate) navigator.vibrate(ms || 6);
     } catch (e) {}
+  }
+
+  /* ── screen wake lock while a game scene runs on mobile ───────── */
+  var wakeSentinel: any = null;
+  var wakePending = false;
+  function syncWakeLock(want) {
+    try {
+      var wl = navigator && (navigator as any).wakeLock;
+      if (!wl || !wl.request) return;
+      if (want && !document.hidden) {
+        if (wakeSentinel || wakePending) return;
+        wakePending = true;
+        wl.request('screen').then(function (s) {
+          wakePending = false;
+          wakeSentinel = s;
+          if (s && s.addEventListener) {
+            s.addEventListener('release', function () { if (wakeSentinel === s) wakeSentinel = null; });
+          }
+        }, function () { wakePending = false; });
+      } else if (wakeSentinel) {
+        var s = wakeSentinel;
+        wakeSentinel = null;
+        s.release().catch(function () {});
+      }
+    } catch (e) { wakePending = false; }
   }
 
   function incKey(k) {
@@ -298,7 +359,10 @@
   var topCtx2: any = null;
   var lockBtn: any = null;
   var moreBtn: any = null;
+  var editBarEl: any = null;
   var drawerEl: any = null;
+  var leftZoneEl: any = null;
+  var rightZoneEl: any = null;
   var stickEl: any = null;
   var nubEl: any = null;
   var dpadEl: any = null;
@@ -307,6 +371,9 @@
   var optLayoutBtn: any = null;
   var optSizeBtn: any = null;
   var optOpBtn: any = null;
+  var optHapticBtn: any = null;
+  var optSwapBtn: any = null;
+  var optEditBtn: any = null;
   var optFsBtn: any = null;
 
   var currentCtx = 'landing';
@@ -314,6 +381,8 @@
   var userExpanded = false;   /* user opened pad on landing */
   var userCollapsed = false;  /* user minimized pad during a scene */
   var drawerOpen = false;
+  var editMode = false;
+  var lastShiftTap = 0;
   var movePid: number | null = null;
   var lanePtrs: any = {};     /* pointerId -> { key, el } */
   var btnPtrs: any = {};      /* pointerId -> { key, el } */
@@ -412,6 +481,7 @@
 
   function bindMoveSurface(el) {
     el.addEventListener('pointerdown', function (e) {
+      if (editMode) return;
       e.preventDefault();
       e.stopPropagation();
       if (movePid !== null && movePid !== e.pointerId) return;
@@ -421,7 +491,7 @@
       handleMovePoint(el, e);
     });
     el.addEventListener('pointermove', function (e) {
-      if (e.pointerId !== movePid) return;
+      if (editMode || e.pointerId !== movePid) return;
       e.preventDefault();
       handleMovePoint(el, e);
     });
@@ -440,10 +510,20 @@
   function bindKeyButton(btn, getKey) {
     btn.tabIndex = -1;
     btn.addEventListener('pointerdown', function (e) {
+      if (editMode) return;
       e.preventDefault();
       e.stopPropagation();
       var k = typeof getKey === 'function' ? getKey() : getKey;
       if (!k) return;
+      if (k === 'Shift' && SHIFT_CTXS[currentCtx]) {
+        var now = Date.now();
+        if (now - lastShiftTap < 320) {
+          lastShiftTap = 0;
+          toggleShiftLock();
+          return;
+        }
+        lastShiftTap = now;
+      }
       try { btn.setPointerCapture(e.pointerId); } catch (err) {}
       btn.classList.add('is-down');
       btnPtrs[e.pointerId] = { key: k, el: btn };
@@ -462,6 +542,140 @@
     btn.addEventListener('pointerup', endBtn);
     btn.addEventListener('pointercancel', endBtn);
     btn.addEventListener('lostpointercapture', endBtn);
+  }
+
+  /* ── draggable cluster positioning (portrait & landscape saved) ── */
+  function clampOffset(el, ox, oy) {
+    if (!el || typeof window === 'undefined') return { x: ox, y: oy };
+    var vw = window.innerWidth || 0;
+    var vh = window.innerHeight || 0;
+    if (!vw || !vh) return { x: ox, y: oy };
+    var r = el.getBoundingClientRect();
+    if (!r.width || !r.height) return { x: ox, y: oy };
+    var curX = +(el.getAttribute('data-ox') || 0);
+    var curY = +(el.getAttribute('data-oy') || 0);
+    var baseLeft = r.left - curX;
+    var baseTop = r.top - curY;
+    var minX = 8 - baseLeft;
+    var maxX = vw - 8 - r.width - baseLeft;
+    var minY = 52 - baseTop;
+    var maxY = vh - 8 - r.height - baseTop;
+    return {
+      x: Math.max(Math.min(minX, maxX), Math.min(Math.max(minX, maxX), ox)),
+      y: Math.max(Math.min(minY, maxY), Math.min(Math.max(minY, maxY), oy))
+    };
+  }
+
+  function applyPositions() {
+    if (!root) return;
+    var p = readPos();
+    if (leftZoneEl) {
+      var lc = clampOffset(leftZoneEl, p.lx, p.ly);
+      leftZoneEl.setAttribute('data-ox', String(Math.round(lc.x)));
+      leftZoneEl.setAttribute('data-oy', String(Math.round(lc.y)));
+      leftZoneEl.style.setProperty('--nt-ox', Math.round(lc.x) + 'px');
+      leftZoneEl.style.setProperty('--nt-oy', Math.round(lc.y) + 'px');
+    }
+    if (rightZoneEl) {
+      var rc = clampOffset(rightZoneEl, p.rx, p.ry);
+      rightZoneEl.setAttribute('data-ox', String(Math.round(rc.x)));
+      rightZoneEl.setAttribute('data-oy', String(Math.round(rc.y)));
+      rightZoneEl.style.setProperty('--nt-ox', Math.round(rc.x) + 'px');
+      rightZoneEl.style.setProperty('--nt-oy', Math.round(rc.y) + 'px');
+    }
+  }
+
+  function bindClusterDrag(zoneEl, which) {
+    var dragPid: number | null = null;
+    var startX = 0, startY = 0, origX = 0, origY = 0;
+    zoneEl.addEventListener('pointerdown', function (e) {
+      if (!editMode) return;
+      e.preventDefault();
+      e.stopPropagation();
+      dragPid = e.pointerId;
+      startX = e.clientX;
+      startY = e.clientY;
+      var cur = readPos();
+      origX = which === 'l' ? cur.lx : cur.rx;
+      origY = which === 'l' ? cur.ly : cur.ry;
+      try { zoneEl.setPointerCapture(e.pointerId); } catch (err) {}
+      zoneEl.classList.add('is-dragging');
+    }, true);
+    zoneEl.addEventListener('pointermove', function (e) {
+      if (!editMode || e.pointerId !== dragPid) return;
+      e.preventDefault();
+      var c = clampOffset(zoneEl, origX + (e.clientX - startX), origY + (e.clientY - startY));
+      zoneEl.setAttribute('data-ox', String(Math.round(c.x)));
+      zoneEl.setAttribute('data-oy', String(Math.round(c.y)));
+      zoneEl.style.setProperty('--nt-ox', Math.round(c.x) + 'px');
+      zoneEl.style.setProperty('--nt-oy', Math.round(c.y) + 'px');
+    }, true);
+    function endDrag(e) {
+      if (e.pointerId !== dragPid) return;
+      dragPid = null;
+      zoneEl.classList.remove('is-dragging');
+      var p = readPos();
+      var nx = +(zoneEl.getAttribute('data-ox') || 0);
+      var ny = +(zoneEl.getAttribute('data-oy') || 0);
+      if (which === 'l') { p.lx = nx; p.ly = ny; }
+      else { p.rx = nx; p.ry = ny; }
+      writePos(p);
+      haptic(6);
+    }
+    zoneEl.addEventListener('pointerup', endDrag, true);
+    zoneEl.addEventListener('pointercancel', endDrag, true);
+    zoneEl.addEventListener('lostpointercapture', endDrag, true);
+  }
+
+  function setEditMode(on) {
+    var next = !!on;
+    if (next === editMode) return;
+    editMode = next;
+    if (editMode) {
+      setDrawer(false);
+      releaseAll();
+    }
+    if (root) root.setAttribute('data-edit', editMode ? '1' : '0');
+    if (editBarEl) editBarEl.hidden = !editMode;
+    paintDrawerOpts();
+  }
+
+  function resetPositions() {
+    writePos({ lx: 0, ly: 0, rx: 0, ry: 0 });
+    applyPositions();
+    haptic(8);
+  }
+
+  /* ── swipe down on top bar to open drawer, swipe up on drawer to close ── */
+  function bindSwipeDrawer(topBar, drawer) {
+    var swPid: number | null = null, swY = 0;
+    topBar.addEventListener('pointerdown', function (e) {
+      if (editMode) return;
+      swPid = e.pointerId; swY = e.clientY;
+    }, true);
+    topBar.addEventListener('pointermove', function (e) {
+      if (e.pointerId !== swPid) return;
+      if (e.clientY - swY > 28) {
+        swPid = null;
+        if (!drawerOpen) { setDrawer(true); haptic(6); }
+      }
+    }, true);
+    topBar.addEventListener('pointerup', function (e) { if (e.pointerId === swPid) swPid = null; }, true);
+    topBar.addEventListener('pointercancel', function (e) { if (e.pointerId === swPid) swPid = null; }, true);
+
+    var dwPid: number | null = null, dwY = 0;
+    drawer.addEventListener('pointerdown', function (e) {
+      if (drawer.scrollTop <= 0) { dwPid = e.pointerId; dwY = e.clientY; }
+    }, true);
+    drawer.addEventListener('pointermove', function (e) {
+      if (e.pointerId !== dwPid) return;
+      if (e.clientY - dwY < -28) {
+        dwPid = null;
+        if (drawerOpen) { setDrawer(false); haptic(4); }
+      }
+    }, true);
+    drawer.addEventListener('pointerup', function (e) { if (e.pointerId === dwPid) dwPid = null; }, true);
+    drawer.addEventListener('pointercancel', function (e) { if (e.pointerId === dwPid) dwPid = null; }, true);
   }
 
   function bindRhythmBar(bar) {
@@ -549,6 +763,9 @@
     if (optLayoutBtn) optLayoutBtn.textContent = prefLayout() === 'dpad' ? 'MOVE: D-PAD' : 'MOVE: STICK';
     if (optSizeBtn)   optSizeBtn.textContent   = 'SIZE: ' + prefSize().toUpperCase();
     if (optOpBtn)     optOpBtn.textContent     = 'ALPHA: ' + prefOpacity().toUpperCase();
+    if (optHapticBtn) optHapticBtn.textContent = prefHaptics() ? 'HAPTICS: ON' : 'HAPTICS: OFF';
+    if (optSwapBtn)   optSwapBtn.textContent   = prefSwap() ? 'SIDES: R/L' : 'SIDES: L/R';
+    if (optEditBtn)   optEditBtn.textContent   = editMode ? 'DONE MOVING' : 'MOVE UI';
     if (optFsBtn) {
       optFsBtn.hidden = !fsSupported();
       optFsBtn.textContent = fsActive() ? 'EXIT FULL' : 'FULLSCREEN';
@@ -632,6 +849,27 @@
     topBar.appendChild(moreBtn);
     playEl.appendChild(topBar);
 
+    /* Edit-position floating bar (shown only while dragging layout) */
+    editBarEl = mk('div', 'nt__editbar');
+    editBarEl.hidden = true;
+    editBarEl.appendChild(mk('span', 'nt__edit-lbl', 'DRAG PAD / BUTTONS'));
+    var rstPosBtn = mk('button', 'nt__chip', 'RESET POS');
+    rstPosBtn.type = 'button'; rstPosBtn.tabIndex = -1;
+    rstPosBtn.addEventListener('pointerdown', function (e) {
+      e.preventDefault(); e.stopPropagation();
+      resetPositions();
+    });
+    var donePosBtn = mk('button', 'nt__chip nt__edit-done', 'DONE');
+    donePosBtn.type = 'button'; donePosBtn.tabIndex = -1;
+    donePosBtn.addEventListener('pointerdown', function (e) {
+      e.preventDefault(); e.stopPropagation();
+      setEditMode(false);
+      haptic(6);
+    });
+    editBarEl.appendChild(rstPosBtn);
+    editBarEl.appendChild(donePosBtn);
+    playEl.appendChild(editBarEl);
+
     /* Expandable More drawer */
     drawerEl = mk('div', 'nt__drawer');
     drawerEl.hidden = true;
@@ -675,6 +913,33 @@
       haptic(6);
     });
 
+    optHapticBtn = mk('button', 'nt__obtn', 'HAPTICS: ON');
+    optHapticBtn.type = 'button';
+    optHapticBtn.tabIndex = -1;
+    optHapticBtn.addEventListener('pointerdown', function (e) {
+      e.preventDefault(); e.stopPropagation();
+      setHaptics(!prefHaptics());
+      haptic(6);
+    });
+
+    optSwapBtn = mk('button', 'nt__obtn', 'SIDES: L/R');
+    optSwapBtn.type = 'button';
+    optSwapBtn.tabIndex = -1;
+    optSwapBtn.addEventListener('pointerdown', function (e) {
+      e.preventDefault(); e.stopPropagation();
+      setSwap(!prefSwap());
+      haptic(6);
+    });
+
+    optEditBtn = mk('button', 'nt__obtn', 'MOVE UI');
+    optEditBtn.type = 'button';
+    optEditBtn.tabIndex = -1;
+    optEditBtn.addEventListener('pointerdown', function (e) {
+      e.preventDefault(); e.stopPropagation();
+      setEditMode(!editMode);
+      haptic(8);
+    });
+
     optFsBtn = mk('button', 'nt__obtn', 'FULLSCREEN');
     optFsBtn.type = 'button';
     optFsBtn.tabIndex = -1;
@@ -690,6 +955,7 @@
     hideBtn.addEventListener('pointerdown', function (e) {
       e.preventDefault(); e.stopPropagation();
       setDrawer(false);
+      setEditMode(false);
       toggleExpand(false);
       haptic(6);
     });
@@ -697,14 +963,18 @@
     optRow.appendChild(optLayoutBtn);
     optRow.appendChild(optSizeBtn);
     optRow.appendChild(optOpBtn);
+    optRow.appendChild(optHapticBtn);
+    optRow.appendChild(optSwapBtn);
+    optRow.appendChild(optEditBtn);
     optRow.appendChild(optFsBtn);
     optRow.appendChild(hideBtn);
     drawerEl.appendChild(keyGrid);
     drawerEl.appendChild(optRow);
     playEl.appendChild(drawerEl);
+    bindSwipeDrawer(topBar, drawerEl);
 
     /* Left movement zone */
-    var leftZone = mk('div', 'nt__left');
+    leftZoneEl = mk('div', 'nt__left');
 
     stickEl = mk('div', 'nt__stick');
     stickEl.setAttribute('aria-label', 'Move stick');
@@ -725,12 +995,13 @@
     dpadEl.appendChild(mk('span', 'nt__dp-mid'));
     bindMoveSurface(dpadEl);
 
-    leftZone.appendChild(stickEl);
-    leftZone.appendChild(dpadEl);
-    playEl.appendChild(leftZone);
+    leftZoneEl.appendChild(stickEl);
+    leftZoneEl.appendChild(dpadEl);
+    bindClusterDrag(leftZoneEl, 'l');
+    playEl.appendChild(leftZoneEl);
 
     /* Right 4-button action cluster */
-    var rightZone = mk('div', 'nt__right');
+    rightZoneEl = mk('div', 'nt__right');
     ['x', 'y', 'b', 'a'].forEach(function (slot) {
       var b: any = mk('button', 'nt__btn nt__btn--' + slot);
       b.type = 'button';
@@ -743,9 +1014,10 @@
       b._key = null;
       bindKeyButton(b, function () { return b._key; });
       slotBtns[slot] = b;
-      rightZone.appendChild(b);
+      rightZoneEl.appendChild(b);
     });
-    playEl.appendChild(rightZone);
+    bindClusterDrag(rightZoneEl, 'r');
+    playEl.appendChild(rightZoneEl);
 
     /* Rhythm 4-lane multi-touch bar */
     lanesEl = mk('div', 'nt__lanes');
@@ -827,7 +1099,9 @@
     if (!document.body) return;
     var enabled = isEnabled();
     if (!enabled) {
+      syncWakeLock(false);
       if (root && !root.hidden) {
+        setEditMode(false);
         releaseAll();
         root.hidden = true;
       }
@@ -838,7 +1112,9 @@
     if (!root) return;
 
     if (isSuppressed()) {
+      syncWakeLock(false);
       if (!root.hidden) {
+        setEditMode(false);
         releaseAll();
         setDrawer(false);
         root.hidden = true;
@@ -857,6 +1133,7 @@
     if (ctx !== currentCtx) {
       releasePointers();
       if (!SHIFT_CTXS[ctx] && shiftLocked) toggleShiftLock(false);
+      if (ctx === 'rhythm-lanes' && editMode) setEditMode(false);
       currentCtx = ctx;
       applySlots(ctx);
     }
@@ -869,15 +1146,20 @@
     root.setAttribute('data-layout', prefLayout());
     root.setAttribute('data-size', prefSize());
     root.setAttribute('data-op', prefOpacity());
+    root.setAttribute('data-swap', prefSwap() ? '1' : '0');
+    root.setAttribute('data-edit', editMode ? '1' : '0');
     root.setAttribute('data-state', showFull ? 'full' : 'dock');
     root.setAttribute('data-talk', talkOpen ? '1' : '0');
 
     if (dockEl) dockEl.hidden = showFull;
     if (playEl) playEl.hidden = !showFull;
     if (!showFull && drawerOpen) setDrawer(false);
+    if (!showFull && editMode) setEditMode(false);
 
+    applyPositions();
     paintLockState();
     paintDrawerOpts();
+    syncWakeLock(ctx !== 'landing');
   }
 
   /* ── public setters (used by Settings UI + quick drawer) ──────── */
@@ -900,6 +1182,14 @@
   function setOpacity(o) {
     if (o !== 'low' && o !== 'mid' && o !== 'high') return;
     saveFlag(K_OPACITY, o);
+    refresh();
+  }
+  function setHaptics(on) {
+    saveFlag(K_HAPTICS, on ? 'on' : 'off');
+    refresh();
+  }
+  function setSwap(on) {
+    saveFlag(K_SWAP, on ? 'swap' : 'normal');
     refresh();
   }
   function toggleExpand(open?) {
@@ -926,10 +1216,12 @@
   }
   addEventListener('pointerdown', onFirstTouch, true);
   addEventListener('touchstart', onFirstTouch, { capture: true, passive: true });
-  addEventListener('blur', releaseAll);
-  addEventListener('pagehide', releaseAll);
+  addEventListener('blur', function () { setEditMode(false); releaseAll(); });
+  addEventListener('pagehide', function () { syncWakeLock(false); releaseAll(); });
+  addEventListener('resize', applyPositions);
   document.addEventListener('visibilitychange', function () {
-    if (document.hidden) releaseAll();
+    if (document.hidden) { syncWakeLock(false); releaseAll(); }
+    else refresh();
   });
   document.addEventListener('fullscreenchange', paintDrawerOpts);
   document.addEventListener('webkitfullscreenchange', paintDrawerOpts);
@@ -950,6 +1242,10 @@
     setLayout: setLayout,
     setSize: setSize,
     setOpacity: setOpacity,
+    setHaptics: setHaptics,
+    setSwap: setSwap,
+    setEditMode: setEditMode,
+    resetPositions: resetPositions,
     toggleExpand: toggleExpand,
     toggleShiftLock: toggleShiftLock,
     context: function () { return currentCtx; },

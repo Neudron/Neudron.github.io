@@ -78,6 +78,9 @@
   var K_TOUCH_LAYOUT = 'opt_touchLayout';   /* stick|dpad */
   var K_TOUCH_SIZE = 'opt_touchSize';       /* s|m|l */
   var K_TOUCH_OPACITY = 'opt_touchOpacity'; /* low|mid|high */
+  var K_TOUCH_HAPTICS = 'opt_touchHaptics'; /* on|off */
+  var K_TOUCH_SWAP = 'opt_touchSwap';       /* normal|swap */
+  var K_TOUCH_POS = 'opt_touchPos';         /* custom drag offsets */
 
   var M = NEU.motion || {
     reduced: function () { return false; }, calmFlash: function () { return false; },
@@ -194,6 +197,14 @@
   function touchOpacity() {
     var v = NEU.save && NEU.save.data && NEU.save.data.flags ? NEU.save.data.flags[K_TOUCH_OPACITY] : null;
     return v === 'low' || v === 'high' ? v : 'mid';
+  }
+  function touchHaptics() {
+    var v = NEU.save && NEU.save.data && NEU.save.data.flags ? NEU.save.data.flags[K_TOUCH_HAPTICS] : null;
+    return v === 'off' ? 'off' : 'on';
+  }
+  function touchSwap() {
+    var v = NEU.save && NEU.save.data && NEU.save.data.flags ? NEU.save.data.flags[K_TOUCH_SWAP] : null;
+    return v === 'swap' ? 'swap' : 'normal';
   }
 
   function apply() {
@@ -784,6 +795,8 @@
       NEU.save.flag(K_CONTRAST, 0); NEU.save.flag(K_CUES, 0); NEU.save.flag(K_COLOUR, 'standard');
       NEU.save.flag(K_TOUCH, 'auto'); NEU.save.flag(K_TOUCH_LAYOUT, 'stick');
       NEU.save.flag(K_TOUCH_SIZE, 'm'); NEU.save.flag(K_TOUCH_OPACITY, 'mid');
+      NEU.save.flag(K_TOUCH_HAPTICS, 'on'); NEU.save.flag(K_TOUCH_SWAP, 'normal');
+      NEU.save.flag(K_TOUCH_POS, null);
     }
     if (NEU.diff) NEU.diff.set('medium');   /* the global reset reaches every tab; Config's lives in its own tab reset too */
     apply(); refresh();
@@ -1217,6 +1230,16 @@
       [['low', 'low'], ['mid', 'mid'], ['high', 'high']],
       touchOpacity,
       function (v) { if (NEU.save) NEU.save.flag(K_TOUCH_OPACITY, v); apply(); }));
+    pKeys.appendChild(seg('settTouchHaptics', 'touch haptics',
+      'subtle vibration pulse on button presses (off under reduced motion).',
+      [['on', 'on'], ['off', 'off']],
+      touchHaptics,
+      function (v) { if (NEU.save) NEU.save.flag(K_TOUCH_HAPTICS, v); apply(); }));
+    pKeys.appendChild(seg('settTouchSwap', 'touch sides',
+      'swap movement pad and action buttons for left-handed play.',
+      [['normal', 'normal'], ['swap', 'swapped']],
+      touchSwap,
+      function (v) { if (NEU.save) NEU.save.flag(K_TOUCH_SWAP, v); apply(); }));
 
     var bl = document.createElement('p');
     bl.className = 'sett__note';
@@ -1609,7 +1632,7 @@
     if (jk && jk._render) jk._render();
     var dv = document.getElementById('settDevice');
     if (dv) dv.textContent = deviceLine();
-    ['settMotion', 'settFlashing', 'settPartBudget', 'settTextSize', 'settTextSpeed', 'settFpsCap', 'settColour', 'settDisplay', 'settEffects', 'settRender', 'settTouch', 'settTouchLayout', 'settTouchSize', 'settTouchOpacity'].forEach(function (id) {
+    ['settMotion', 'settFlashing', 'settPartBudget', 'settTextSize', 'settTextSpeed', 'settFpsCap', 'settColour', 'settDisplay', 'settEffects', 'settRender', 'settTouch', 'settTouchLayout', 'settTouchSize', 'settTouchOpacity', 'settTouchHaptics', 'settTouchSwap'].forEach(function (id) {
       var g = document.getElementById(id);
       if (g && g._paint) g._paint();
     });

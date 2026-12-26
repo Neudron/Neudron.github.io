@@ -2676,6 +2676,7 @@ html.rm .holo, html.rm .holo.is-hot .holo__face img { transform: none; }
   width: var(--nt-stick);
   height: var(--nt-stick);
   opacity: var(--nt-op);
+  transform: translate3d(var(--nt-ox, 0px), var(--nt-oy, 0px), 0);
   transition: bottom 0.16s ease;
 }
 .nt[data-ctx="rhythm-lanes"] .nt__left,
@@ -2773,6 +2774,7 @@ html.rm .holo, html.rm .holo.is-hot .holo__face img { transform: none; }
   align-items: center;
   justify-items: center;
   opacity: var(--nt-op);
+  transform: translate3d(var(--nt-ox, 0px), var(--nt-oy, 0px), 0);
   transition: bottom 0.16s ease;
 }
 .nt[data-ctx="rhythm-lanes"] .nt__right { display: none !important; }
@@ -2885,6 +2887,52 @@ html.rm .holo, html.rm .holo.is-hot .holo__face img { transform: none; }
 .nt[data-ctx="talk"] .nt__btn--b.is-down { transform: scale(0.92); }
 .nt[data-ctx="talk"] .nt__btn-sub { margin-top: 0; }
 
+/* ── L/R side swap (left-handed layout) & drag-to-reposition mode ── */
+.nt[data-swap="1"] .nt__left {
+  left: auto;
+  right: calc(16px + env(safe-area-inset-right, 0px));
+}
+.nt[data-swap="1"] .nt__right {
+  right: auto;
+  left: calc(16px + env(safe-area-inset-left, 0px));
+}
+.nt__editbar {
+  position: fixed;
+  top: calc(8px + env(safe-area-inset-top, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 2px solid var(--lilac);
+  background: rgba(14, 14, 22, 0.94);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+  pointer-events: auto;
+  max-width: calc(100vw - 16px);
+}
+.nt__editbar[hidden] { display: none !important; }
+.nt__edit-lbl { color: var(--lilac); white-space: nowrap; padding: 0 4px; }
+.nt__edit-done { border-color: var(--lilac); background: rgba(184, 146, 255, 0.32); }
+.nt[data-edit="1"] .nt__top { display: none; }
+.nt[data-edit="1"] .nt__left,
+.nt[data-edit="1"] .nt__right {
+  opacity: 1;
+  pointer-events: auto;
+  touch-action: none;
+  outline: 2px dashed var(--lilac);
+  outline-offset: 8px;
+  border-radius: 20px;
+  cursor: grab;
+}
+.nt[data-edit="1"] .nt__left.is-dragging,
+.nt[data-edit="1"] .nt__right.is-dragging {
+  outline-style: solid;
+  box-shadow: 0 0 24px rgba(184, 146, 255, 0.45);
+  cursor: grabbing;
+}
+
 /* ── landscape phone compaction (wide open center arena) ───────── */
 @media (max-height: 460px) {
   .nt { --nt-stick: 108px; --nt-btn: 52px; --nt-gap: 8px; }
@@ -2892,6 +2940,8 @@ html.rm .holo, html.rm .holo.is-hot .holo__face img { transform: none; }
   .nt[data-size="l"] { --nt-stick: 124px; --nt-btn: 58px; --nt-gap: 10px; }
   .nt__left  { left: calc(12px + env(safe-area-inset-left, 0px)); bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
   .nt__right { right: calc(12px + env(safe-area-inset-right, 0px)); bottom: calc(10px + env(safe-area-inset-bottom, 0px)); }
+  .nt[data-swap="1"] .nt__left  { left: auto; right: calc(12px + env(safe-area-inset-right, 0px)); }
+  .nt[data-swap="1"] .nt__right { right: auto; left: calc(12px + env(safe-area-inset-left, 0px)); }
   .nt__lanes { height: 68px; }
   .nt[data-talk="1"] .nt__left,
   .nt[data-talk="1"] .nt__right { bottom: calc(132px + env(safe-area-inset-bottom, 0px)); }
