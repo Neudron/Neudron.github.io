@@ -122,7 +122,9 @@ export interface WitchState {
   /** 0..1 */ shield: number; cast: number; wind: number; hurt: number;
   /** she charges: afterimages */ dash: boolean;
 }
-export interface Witch extends Part { witch(w: WitchState): void; }
+export interface Witch extends Part { witch(w: WitchState): void;
+  /** SHE WAITS in burning letters, over the death menu. age in ticks */
+  waits(age: number): void; }
 export interface Bead { x: number; y: number; rot: number; }
 export interface Cast extends Part {
   bro(b: { kind: 'fist' | 'blade'; x: number; y: number; vx: number; vy: number; face: 1 | -1; frame: number; wind: number; dash: boolean; mad: boolean; hurt: number; id: number }): void;

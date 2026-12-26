@@ -954,6 +954,26 @@ body.is-playing { overflow: hidden; }
 .bh__msg small { color: var(--dim); }
 .bh__cont { display: inline-flex; align-items: center; gap: 8px; margin-top: 8px; }
 .bh__soul { flex: none; width: 16px; height: 16px; background: url(../img/act4/deltarune/tvtime/soul.png) 0 0 / 200% 100% no-repeat; image-rendering: pixelated; }
+/* her death menu (boss-scal.ts): no box, the words lie in the arena under her burning letters. 1em = one row of type, sized with the arena */
+.bh__msg.is-dead { translate: none; transform: translateX(-50%); padding: 0; border: 0; background: none; width: 22em; line-height: 1.5; }
+.dead__line { margin: 0; color: #E0A89C; }
+.dead__hp, .dead__foot, .is-dead > small { display: block; font-size: max(16px, .75em); color: #8E6A68; }
+.dead__hp { margin: 12px 0 20px; }
+.dead__bar { display: block; position: relative; height: 12px; margin-bottom: 6px; background: #16020A; outline: 2px solid #5E0A16; }
+.dead__bar > * { position: absolute; top: 0; bottom: 0; }
+.dead__bar > span { left: 0; background: linear-gradient(#D92A26 0 4px, #9A1420 0 8px, #5E0A16 0); }
+.dead__bar > i { width: 2px; background: #050002; }
+.dead__bar > b { width: 4px; top: -6px; bottom: -6px; margin-left: -2px; background: var(--bone); }   /* the lowest you ever got her */
+.dead__row { position: relative; z-index: 0; display: flex; align-items: center; gap: .5em; width: 100%; height: 1.75em; padding: 0 1em 0 2em; border: 0; background: none; color: #8E6A68; font: inherit; line-height: 1; text-align: left; cursor: pointer; }
+.dead__row:focus { outline: none; }
+.dead__row > span { flex: 1; }
+.dead__row em { font-style: normal; }
+.dead__row button { padding: 0 .25em; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.dead__row button:disabled { opacity: .25; cursor: default; }
+.dead__row.is-sel { color: #fff; }
+.dead__row.is-sel::before { content: ''; position: absolute; inset: 0; z-index: -1; transform: skewX(-12deg); background: #33050F; box-shadow: 4px 0 #9A1420, 8px 2px #5E0A16, 12px 4px #40070E, 16px 6px #240309; }
+.dead__row.is-sel::after { content: ''; position: absolute; left: 1em; top: 50%; width: max(16px, .5em); aspect-ratio: 1; translate: -50% -50%; background: url(../img/act4/deltarune/tvtime/soul.png) 0 0 / 200% 100% no-repeat; image-rendering: pixelated; }
+.dead__foot { margin: 16px 0 0; }
 .bh__msg.is-low { top: 74%; }                 /* the result popup owns the middle */
 
 /* The result popup (bullet.js): inside .bh, so it sits on the room's own

@@ -25,24 +25,23 @@ const GLYPH: Record<string, string[]> = {
   ' ': ['.....', '.....', '.....', '.....', '.....', '.....', '.....']
 };
 
-function bakeTitleMask(): Texture {
-  const s1 = 'SUPREME WITCH', s2 = 'CALAMITAS';
-  const sc1 = 2, gap1 = 2, sc2 = 5, gap2 = 5;
-  const w1 = s1.length * (5 * sc1 + gap1) - gap1;
-  const w2 = s2.length * (5 * sc2 + gap2) - gap2;
-  const W = Math.max(w1, w2) + 8, H = 7 * sc1 + 6 + 7 * sc2 + 8;
+/** lines of [words, px per dot, gap], centred */
+function bakeWords(...lines: [string, number, number][]): Texture {
+  const wide = ([s, sc, gap]: [string, number, number]) => s.length * (5 * sc + gap) - gap;
+  const W = Math.max(...lines.map(wide)) + 8, H = lines.reduce((h, l) => h + 7 * l[1] + 6, 2);
   return pix(W, H, (g) => {
     g.fillStyle = '#fff';
-    const put = (s: string, y0: number, sc: number, gap: number, tw: number) => {
-      let x = Math.floor((W - tw) / 2);
-      for (let i = 0; i < s.length; i++) {
-        const gl = GLYPH[s[i]] || GLYPH[' '];
-        for (let r = 0; r < 7; r++) for (let c = 0; c < 5; c++) if (gl[r][c] === '#') g.fillRect(x + c * sc, y0 + r * sc, sc, sc);
+    let y = 4;
+    for (const l of lines) {
+      const [s, sc, gap] = l;
+      let x = Math.floor((W - wide(l)) / 2);
+      for (const ch of s) {
+        const gl = GLYPH[ch] || GLYPH[' '];
+        for (let r = 0; r < 7; r++) for (let c = 0; c < 5; c++) if (gl[r][c] === '#') g.fillRect(x + c * sc, y + r * sc, sc, sc);
         x += 5 * sc + gap;
       }
-    };
-    put(s1, 4, sc1, gap1, w1);
-    put(s2, 4 + 7 * sc1 + 6, sc2, gap2, w2);
+      y += 7 * sc + 6;
+    }
   });
 }
 
@@ -71,7 +70,7 @@ export const makeWitch = (): Witch => {
   const noise = loadTex('img/act4/scal/beam-noise.png', 256, 256);
   const sealCanvas = bakeSeals();
   const sealTex = pix(sealCanvas.width, sealCanvas.height, (g) => { g.drawImage(sealCanvas, 0, 0); });
-  const titleTex = bakeTitleMask();
+  const titleTex = bakeWords(['SUPREME WITCH', 2, 2], ['CALAMITAS', 5, 5]), waitsTex = bakeWords(['SHE WAITS', 7, 7]);
   const v4 = () => ({ value: new Float32Array(4), type: 'vec4<f32>' });
   const ur = () => ({ value: new Float32Array(BLOOD), type: 'vec3<f32>', size: 8 });
 
@@ -89,6 +88,8 @@ export const makeWitch = (): Witch => {
   const fieldL = makeQ('witchFieldL', G.FIELD, { uN: noise.tex.source });
   const titleM = makeQ('witchTitle', G.TITLE, { uT: titleTex.source, uN: noise.tex.source });
   const titleL = makeQ('witchTitleL', G.TITLE, { uT: titleTex.source, uN: noise.tex.source });
+  const waitsM = makeQ('witchTitle', G.TITLE, { uT: waitsTex.source, uN: noise.tex.source });
+  const waitsL = makeQ('witchTitleL', G.TITLE, { uT: waitsTex.source, uN: noise.tex.source });
 
   const bodyQ = makeQ('witchBody', G.BODY, { uTex: scal.tex.source, uN: noise.tex.source }, { uD: v4() });
   const hoodQ = makeQ('witchHood', G.BODY, { uTex: hood.tex.source, uN: noise.tex.source }, { uD: v4() });
@@ -103,9 +104,9 @@ export const makeWitch = (): Witch => {
   const allViews = [wakeM.view, sealM.view, fieldM.view, mantleM.view, ...ghosts.map((q) => q.view), skTop, skBot, bodyQ.view, hoodQ.view, ashSp];
   for (const v of allViews) bodyRoot.addChild(v);
   /* Every leaf in L.light sets blendMode='add' on itself; seal & mantle never enter L.light */
-  for (const q of [wakeL, fieldL, titleL]) { q.mesh.blendMode = 'add'; lightRoot.addChild(q.view); }
+  for (const q of [wakeL, fieldL, titleL, waitsL]) { q.mesh.blendMode = 'add'; lightRoot.addChild(q.view); }
   lightG.blendMode = 'add'; lightRoot.addChild(lightG);
-  frontRoot.addChild(fxG, titleM.view);
+  frontRoot.addChild(fxG, titleM.view, waitsM.view);
 
   /* Event / animation state */
   const hist: Hist[] = Array.from({ length: 24 }, () => ({ x: 0, y: 0, frame: 0, col: 0 }));
@@ -138,27 +139,26 @@ export const makeWitch = (): Witch => {
     for (const v of [wakeL.view, fieldL.view]) v.visible = false;
   }
 
-  function drawTitle(): void {
-    const on = wakeT >= 0 && wakeT <= 110;
-    titleM.view.visible = titleL.view.visible = on;
-    if (!on) return;
-    const tw = titleTex.width, th = titleTex.height;
-    const rx = Math.round(f.box.x + (f.box.w - tw) * 0.5);
-    /* Keep strictly in the upper half so the soul's lower third of the box is never covered */
-    const ry = Math.round(f.box.y + f.box.h * 0.36);   /* under her, above the soul */
-    const ignite = Math.min(1, wakeT / 38);
-    const blow = wakeT > 70 ? Math.min(1, (wakeT - 70) / 40) : 0;
-    const t = f.still ? 0 : f.t;
-    for (const q of [titleM, titleL]) {
-      q.rect(rx, ry, tw, th);
-      q.u.uA.set([rx, ry, tw, th]);
-      q.u.uB.set([t, wakeT, ignite, blow]);
-      q.u.uC[0] = q === titleL ? 1 : 0;
+  /** burning letters across the box, their top at ry: lit left to right, then (blow) carried off as embers */
+  function drawWords(q: Quad, light: Quad, tex: Texture, ry: number, age: number, blow: number): void {
+    const tw = tex.width, th = tex.height, rx = Math.round(f.box.x + (f.box.w - tw) * 0.5);
+    for (const k of [q, light]) {
+      k.view.visible = true;
+      k.rect(rx, ry, tw, th);
+      k.u.uA.set([rx, ry, tw, th]);
+      k.u.uB.set([f.still ? 0 : f.t, age, f.still ? 1 : Math.min(1, age / 38), blow]);
+      k.u.uC[0] = k === light ? 1 : 0;
     }
     if (blow > 0 && f.ticks > 0 && !f.still) {
       const ex = rx + Math.random() * tw, ey = ry + Math.random() * th;
       if (Math.random() < 0.75) spawn(ex, ey, 1.8 + Math.random() * 1.4, -0.5 + (Math.random() - 0.5) * 0.9, 20, Math.random() < 0.4 ? RAMP.blood[7] : RAMP.blood[5], 2);
     }
+  }
+  function drawTitle(): void {
+    for (const q of [titleM, titleL, waitsM, waitsL]) q.view.visible = false;
+    if (wakeT < 0) return;
+    /* under her, above the soul: the soul's lower third of the box is never covered */
+    drawWords(titleM, titleL, titleTex, Math.round(f.box.y + f.box.h * 0.36), wakeT, wakeT > 70 ? Math.min(1, (wakeT - 70) / 40) : 0);
   }
 
   function drawPts(dt: number): void {
@@ -200,10 +200,10 @@ export const makeWitch = (): Witch => {
       if (bodyRoot.parent !== L.body) { L.body.addChild(bodyRoot); L.light.addChild(lightRoot); L.front.addChild(frontRoot); }
       fxG.clear(); lightG.clear(); hideAll();
       const dt = fr.still ? 0 : fr.ticks;
-      if (wakeT >= 0) { wakeT += dt; if (wakeT > 110) wakeT = -1; }
-      if (phaseT >= 0) { phaseT += dt; if (phaseT > 42) phaseT = -1; }
-      if (teleOutT >= 0) { teleOutT += dt; if (teleOutT > 6) teleOutT = -1; }
-      if (teleInT >= 0) { teleInT += dt; if (teleInT > 6) teleInT = -1; }
+      if (wakeT >= 0) { wakeT += fr.ticks; if (wakeT > (fr.still ? 70 : 110)) wakeT = -1; }
+      if (phaseT >= 0) { phaseT += fr.ticks; if (phaseT > 42) phaseT = -1; }
+      if (teleOutT >= 0) { teleOutT += fr.ticks; if (teleOutT > 6) teleOutT = -1; }
+      if (teleInT >= 0) { teleInT += fr.ticks; if (teleInT > 6) teleInT = -1; }
       drawTitle();
       drawPts(dt);
     },
@@ -227,6 +227,7 @@ export const makeWitch = (): Witch => {
       } else if (name === 'teleOut') { teleOutT = 0; teleX = x || lastX; teleY = y || lastY; }
       else if (name === 'teleIn') { teleInT = 0; teleX = x || lastX; teleY = y || lastY; }
     },
+    waits(age: number) { drawWords(waitsM, waitsL, waitsTex, Math.round(f.box.y + f.box.h * 0.3), age, 0); },
     witch(w: WitchState) {
       drew = true;
       const t = f.still ? 0 : f.t;
@@ -382,8 +383,8 @@ export const makeWitch = (): Witch => {
       fxG.clear(); lightG.clear(); hideAll();
     },
     release() {
-      for (const q of [mantleM, sealM, wakeM, wakeL, fieldM, fieldL, titleM, titleL, bodyQ, hoodQ, ...ghosts]) q.destroy();
-      for (const t of [scal.tex, hood.tex, ashes.tex, shieldTop.tex, shieldBot.tex, noise.tex, sealTex, titleTex]) t.destroy(true);
+      for (const q of [mantleM, sealM, wakeM, wakeL, fieldM, fieldL, titleM, titleL, waitsM, waitsL, bodyQ, hoodQ, ...ghosts]) q.destroy();
+      for (const t of [scal.tex, hood.tex, ashes.tex, shieldTop.tex, shieldBot.tex, noise.tex, sealTex, titleTex, waitsTex]) t.destroy(true);
       bodyRoot.destroy({ children: true }); lightRoot.destroy({ children: true }); frontRoot.destroy({ children: true });
     }
   };

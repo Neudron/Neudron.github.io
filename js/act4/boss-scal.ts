@@ -151,18 +151,7 @@
   var hitsTaken = 0, attemptTier = '';
   function recFlag(k: any) { return NEU.save && NEU.save.flag ? NEU.save.flag(k) : undefined; }
   function recAttempts() { return Number(recFlag('meta_scal_attempts')) || 0; }
-  function recLine(bestHits: any, bestTime: any) {
-    var s = 'hits ' + hitsTaken + ' \u00b7 time ' + t.toFixed(1) + 's \u00b7 attempt ' + recAttempts();
-    if (bestHits !== undefined && bestHits !== null) s += ' \u00b7 best ' + bestHits + ' hits';
-    if (bestTime !== undefined && bestTime !== null) s += ' \u00b7 best ' + Number(bestTime).toFixed(1) + 's';
-    return s;
-  }
   function chip(k) { var lab = kn(k).toLowerCase(); return dm.keyChip ? dm.keyChip(lab) : '[' + lab + ']'; }
-  function failOffer() {
-    var tier = '';
-    try { tier = NEU.boss && NEU.boss.tier ? NEU.boss.tier : (NEU.diff && NEU.diff.fid ? NEU.diff.fid() : ''); } catch (e) {}
-    return (deathFirst && tier !== 'bot') ? '<br>slower? ' + chip('z') + ' Bot &middot; Easy' : '';
-  }
   var showHitboxes = false;  // F3 toggle (shared state lives in NEU.boss, P1-8)
   var practice = false;      /* P1-8 hub rematch: a practice win stamps nothing */
   /* Attack timers outlive the attack that scheduled them — a gigablast
@@ -690,7 +679,7 @@
     if (NEU.scalWorm && scalWormReady) NEU.scalWorm.setArena(AX, AY, AW, AH);
     if (NEU.scalSeekers && seekersReady) NEU.scalSeekers.setArena(AX, AY, AW, AH);
   }
-  addEventListener('resize', function () { if (running) layout(); });
+  addEventListener('resize', function () { if (running) layout(); else if (card) { layout(); bx = AX + AW / 2; by = AY + 84; drawDead(1e4); } });
   watchDpr();
 
 
@@ -1636,6 +1625,7 @@
     deathFirst = !deathSeen; deathSeen = true; deathBufRetry = false; dbgLog('death beat ' + (deathFirst ? 'first' : 'repeat') + ' deathFirst=' + deathFirst + ' tier=' + tierName()); dbgTrans('scal-death');
     /* No state survives the death beat: bullets and hazards gone. */
     dropBullets();
+    fellAt = NEU.scalAtk && NEU.scalAtk.level ? NEU.scalAtk.level() : 0;
     if (NEU.scalAtk && NEU.scalAtk.reset) NEU.scalAtk.reset();
     clearSched(); endPh();
     if (dm.resetDeath) dm.resetDeath();
@@ -1644,35 +1634,129 @@
     requestAnimationFrame(deathStep);
   }
 
+  /* The place burns on, the shards of the soul fall, and once the card is up she stands over it. */
+  function drawDead(ms) {
+    if (!NEU.gfx) return true;
+    var gfx = NEU.gfx, pixi = gfx.pixi, stage = gfx.root('scal'), sc = gfx.scal, more = true;
+    if (sc) sc.detach();
+    stage.removeChildren().forEach(function (ch) { ch.destroy({ children: true, context: true }); });
+    stage.addChild(new pixi.Graphics().rect(0, 0, VW, VH).fill(COL.void_));
+    view = dm.cam({ AX: AX, AY: AY, AW: AW, AH: AH }, VW, VH, px, py, 80, stripOpen);
+    if (sc) {
+      var look = scalLookState(), up = card ? (performance.now() - card.at) / 1000 : 0;
+      look.dark = card ? (look.still ? 0.5 : Math.min(0.5, up)) : 0;
+      var dw = sc.begin(look, view, VW, VH);
+      if (dm.deathPixi) more = dm.deathPixi(dw, px, py, ms, COL.soul);
+      if (card) {
+        sc.marks.seal(bx, by, 62, look.still ? 0.6 : Math.min(0.6, up * 0.8), 'ritual');
+        sc.witch.witch({ x: bx, y: by, vx: 0, vy: 0, frame: look.still ? 0 : Math.floor(up * TUNE.anim.idle) % 6, col: 0, mode: 'fight', age: up, shield: 0, cast: 0, wind: 0.4, hurt: 0, dash: false });
+        sc.witch.waits(up * 60);
+        placeCard();   /* the camera eases to a new window size */
+      }
+      sc.end(stage);
+    }
+    gfx.present('scal', cv);
+    return more;
+  }
+
   function deathStep(now) {
     var ms = now - dying;
+    if (!active || running) return;   /* left, or reopened, mid-beat */
     if (!NEU.perf || NEU.perf.paced(now)) {
-      var limit = deathFirst ? 800 : 500; /* C5: first beat <=0.8s, repeats <=0.5s to control */
-      var playing = ms <= limit;
-      if (NEU.gfx) {
-        var gfx = NEU.gfx, pixi = gfx.pixi, stage = gfx.root('scal'), sc = gfx.scal;
-        if (sc) sc.detach();
-        stage.removeChildren().forEach(function (ch) { ch.destroy({ children: true, context: true }); });
-        stage.addChild(new pixi.Graphics().rect(0, 0, VW, VH).fill(COL.void_));
-        view = dm.cam({ AX: AX, AY: AY, AW: AW, AH: AH }, VW, VH, px, py, 80, stripOpen);
-        if (sc) {
-          var dw = sc.begin(scalLookState(), view, VW, VH);
-          if (dm.deathPixi) playing = dm.deathPixi(dw, px, py, ms, COL.soul) && playing;
-          sc.end(stage);
-        }
-        gfx.present('scal', cv);
-      }
+      var playing = drawDead(ms) && ms <= (deathFirst ? 800 : 500); /* C5: first beat <=0.8s, repeats <=0.5s to control */
       if (deathBufRetry && ms >= (deathFirst ? 400 : 0)) playing = false; /* buffered press skips, first beat gated at 0.4s */
       if (!playing) {
-        dying = 0;
+        var diedAt = dying; dying = 0;
         if (deathBufRetry) { deathBufRetry = false; dbgLog('retry after death (buffered) deathFirst=' + deathFirst); open(); return; }
-        if (msg) { msg.hidden = false;
-          var sz = deathFirst ? ' style="font-size:2em"' : '';
-          dbgLog('lose card tier=' + tierName() + ' deathFirst=' + deathFirst); msg.innerHTML = '<b' + sz + '>she waits.</b><br><span' + sz + '>press ' + chip('z') + ' to try again &middot; esc to leave</span><br><span' + sz + '>' + recLine(recFlag('meta_scal_best_hits'), recFlag('meta_scal_best_time')) + '</span>' + failOffer(); }
+        showCard(diedAt);
         return;
       }
     }
     requestAnimationFrame(deathStep);
+  }
+
+  /* ── the death menu ─────────────────────────────────────────────
+     Her letters and her body are painted into the arena; the words, her health and the three rows are DOM over it.
+     Z on the first two rows is the retry it always was. */
+  var FELL = ['she barely looked at you.', 'she has stopped smiling.', 'she had to try.', 'she was bleeding.', 'one more breath would have done it.'];
+  var card: any = null, fellAt = 0;
+  function showCard(diedAt) {
+    if (!msg) return;
+    var ids = NEU.diff && NEU.diff.list ? NEU.diff.list() : [], now = NEU.diff && NEU.diff.id ? NEU.diff.id() : '';
+    var left = Math.max(1, Math.ceil(bossHP / bossMax * 100 - 1e-6)), best = Number(recFlag('meta_scal_best_left')) || 0;
+    if (!practice && NEU.save && NEU.save.flag && (!best || left < best)) NEU.save.flag('meta_scal_best_left', left);
+    /* Final Breath asks for its word in the menu, so it is only offered to who already plays it */
+    card = { sel: 0, at: performance.now(), tiers: ids.filter(function (id) { return id !== 'finalbreath' || id === now; }) };
+    bx = AX + AW / 2; by = AY + 84; ev('teleIn', bx, by);
+    var secs = Math.floor(t), ticks = HUD_TICKS.map(function (g) { return '<i style="left:' + g * 100 + '%"></i>'; }).join('');
+    dbgLog('lose card tier=' + tierName() + ' deathFirst=' + deathFirst + ' left=' + left);
+    msg.innerHTML = '<b class="sr-only">she waits.</b>' +
+      '<p class="dead__line">' + FELL[Math.min(4, fellAt)] + '</p>' +
+      '<div class="dead__hp"><span class="dead__bar"><span style="width:' + left + '%"></span>' + ticks +
+        (best && best < left ? '<b style="left:' + best + '%"></b>' : '') + '</span>' +
+        '<span>her health ' + left + '%' + (best ? (best <= left ? ' &middot; best ' + best + '%' : ' &middot; new best') : '') + '</span></div>' +
+      '<button type="button" class="dead__row" data-row="0"><span>try again</span></button>' +
+      (card.tiers.length ? '<div class="dead__row" data-row="1" role="spinbutton" tabindex="0" aria-label="difficulty"><span>difficulty</span>' +
+        '<button type="button" tabindex="-1" data-step="-1" aria-label="easier">&lt;</button><em></em><button type="button" tabindex="-1" data-step="1" aria-label="harder">&gt;</button></div>' : '') +
+      '<button type="button" class="dead__row" data-row="2"><span>leave</span></button>' +
+      '<p class="dead__foot">attempt ' + recAttempts() + ' &middot; hits ' + hitsTaken + ' &middot; ' + Math.floor(secs / 60) + ':' + ('0' + secs % 60).slice(-2) + '</p>' +
+      '<small></small>';
+    msg.classList.add('is-dead'); msg.hidden = false;
+    placeCard(); paintCard();
+    var tell = document.getElementById('scalTell');
+    if (tell) tell.textContent = 'you died. she waits. her health ' + left + ' percent. ' + kn('z') + ' to try again.';
+    if (NEU.gfx) requestAnimationFrame(function burn(now) {
+      if (!card || !active) return;
+      if (!NEU.perf || NEU.perf.paced(now)) drawDead(now - diedAt);
+      requestAnimationFrame(burn);
+    });
+  }
+  function hideCard() {
+    if (!card) return;
+    card = null; msg.hidden = true; msg.classList.remove('is-dead'); msg.style.top = msg.style.fontSize = ''; msg.innerHTML = '';
+  }
+  /* the rows hang under her letters, one world px of the arena to one px of the type */
+  function placeCard() {
+    if (!view) return;
+    var top = Math.round(cv.offsetTop + (view.y + (AY + AH * 0.45) * view.z) * VS);
+    if (card.top === top) return;
+    card.top = top; msg.style.top = top + 'px';
+    msg.style.fontSize = 16 * Math.max(1, Math.round(view.z * VS)) + 'px';
+  }
+  function paintCard() {
+    var rows: any = msg.querySelectorAll('.dead__row');
+    for (var i = 0; i < rows.length; i++) rows[i].classList.toggle('is-sel', Number(rows[i].dataset.row) === card.sel);
+    var d = msg.querySelector('[data-row="1"]');
+    if (d) { d.querySelector('em').textContent = NEU.diff.name(); d.setAttribute('aria-valuetext', NEU.diff.name());
+      var at = card.tiers.indexOf(NEU.diff.id()), b = d.querySelectorAll('button'); b[0].disabled = at <= 0; b[1].disabled = at >= card.tiers.length - 1; }
+    msg.querySelector('small').innerHTML = card.sel === 2 ? 'press ' + chip('z') + ' to leave' : 'press ' + chip('z') + ' to try again';
+  }
+  function cardSel(i) { if (card && card.sel !== i) { card.sel = i; if (NEU.sfx && NEU.sfx.tick) NEU.sfx.tick(); paintCard(); } }
+  function cardTier(step) {
+    var id = card.tiers[card.tiers.indexOf(NEU.diff.id()) + step];
+    if (!id) return;
+    NEU.diff.set(id); if (NEU.sfx && NEU.sfx.tick) NEU.sfx.tick(); paintCard();
+  }
+  function cardGo() {
+    if (card.sel === 2) { close(); return; }
+    dbgLog('retry after death (card) deathFirst=' + deathFirst); open();
+  }
+  function cardKey(d) {
+    if (performance.now() - card.at < 250) return;   /* the arrow she killed you on is not a choice */
+    var n = card.tiers.length ? [0, 1, 2] : [0, 2], i = n.indexOf(card.sel);
+    if (d === 'up' || d === 'down') cardSel(n[(i + (d === 'up' ? n.length - 1 : 1)) % n.length]);
+    else if (card.sel === 1 && (d === 'left' || d === 'right')) cardTier(d === 'left' ? -1 : 1);
+  }
+  if (msg) {
+    var rowOf = function (e: any) { var r = card && e.target.closest ? e.target.closest('.dead__row') : null; return r ? Number(r.dataset.row) : -1; };
+    msg.addEventListener('pointermove', function (e) { var r = rowOf(e); if (r >= 0) cardSel(r); });
+    msg.addEventListener('focusin', function (e) { var r = rowOf(e); if (r >= 0) cardSel(r); });
+    msg.addEventListener('click', function (e: any) {
+      var r = rowOf(e), step = e.target.closest ? e.target.closest('[data-step]') : null;
+      if (r < 0) return;
+      cardSel(r);
+      if (step) cardTier(Number(step.dataset.step)); else if (r !== 1) cardGo();
+    });
   }
 
   /* The verdict, staged: the shattered frame holds, a beat, then her
@@ -2365,7 +2449,7 @@
       /* stop the event: close() clears activeMinigame mid-key, and the menu's own
          Escape listener (loaded after this file) would take the same press as a
          room pause — freezing the world on the arrival iris. */
-      if (mode === 'won' || dying) { e.preventDefault(); e.stopImmediatePropagation(); close(); return; }
+      if (mode === 'won' || dying || card) { e.preventDefault(); e.stopImmediatePropagation(); close(); return; }
       if (running && NEU.menu && NEU.menu.pause) { e.preventDefault(); pauseOpen(); return; }
       if (NEU.engine && NEU.engine.confirmExit) {
         NEU.engine.confirmExit('Supreme Calamitas', close);
@@ -2398,8 +2482,10 @@
       /* The document-level retry of the bullet minigame used to hear
          this too and restarted its own timer over the death screen. */
       e.preventDefault(); e.stopPropagation();
-      dbgLog('retry after death (card) deathFirst=' + deathFirst); open(); return;
+      if (card) cardGo(); else open();
+      return;
     }
+    if (card) { var way = arrowName(e); if (way && way !== 'focus') { e.preventDefault(); if (!e.repeat) cardKey(way); } return; }
     if (!running || mode === 'intro') return;
     /* The C strip owns the keys while it is open. */
     if (stripOpen) { e.preventDefault(); stripKey(e); return; }
@@ -2523,6 +2609,7 @@
     wrap.hidden = false;
     document.body.classList.add('is-playing');
     if (NEU.quest) NEU.quest.lock(true);
+    hideCard();
     if (msg) msg.hidden = true;
     /* This wrapper's hint belongs to the bullet minigame ("survive 20s")
        and she shares the wrapper with it — say what this fight does. */
@@ -2603,6 +2690,7 @@
     var status = document.getElementById('scalTell');
     if (status) status.textContent = '';
     if (active) { dbgLog('close tier=' + tierName() + ' hp=' + hpPct() + '% mode=' + mode); dbgTrans('scal-close'); } B.close('scal');
+    hideCard();
     active = false; running = false; dying = 0; stripOpen = false; breakT = -1; paused = false;
     cineOff();
     if (NEU.talk && NEU.talk.close) NEU.talk.close();

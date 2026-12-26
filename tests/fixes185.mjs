@@ -584,7 +584,8 @@ console.log('\n6. BOSS-FEEL P0: dash buffer, retry intro, death beat + offer, pa
   ok('dash buffer: press during CD fires at CD 0 (no early dash)', firedEarly === false && fired);
   ok('keyChip is lowercase bordered [z]', D.keyChip('Z').indexOf('[z]') >= 0);
 
-  const NEU = fresh(), S = NEU.scal, w = NEU.__w, doc = w.document;
+  const NEU = boot(null, null, ['core/diff.js', 'core/boss.js', ...MODULES]), S = NEU.scal, w = NEU.__w, doc = w.document;
+  S.invincible(true); S.open(); S.simulate(3.0);
   S.open();
   ok('retry intro: second entry introDur is 0.3s (first was TUNE.intro)', S.introDur === 0.3);
   S.simulate(2.0);
@@ -602,14 +603,27 @@ console.log('\n6. BOSS-FEEL P0: dash buffer, retry intro, death beat + offer, pa
   S.close(); S.open(); S.simulate(2.0); S.setHp(1);
   S.hurtSoul();
   const firstShown = await poll(() => S.dying === false && !msgEl.hidden, 3000);
-  ok('first death: prompt shows <=0.8s beat with [z] chip + Bot/Easy offer',
-     firstShown && S.deathFirst === true && msgEl.innerHTML.indexOf('[z]') >= 0 && msgEl.innerHTML.indexOf('Bot') >= 0 && msgEl.innerHTML.indexOf('font-size:2em') >= 0);
-  /* repeat death: fast path, no offer */
-  S.open(); S.simulate(2.0); S.setHp(1); S.hurtSoul();
+  const small = () => msgEl.querySelector('small').textContent, sel = () => msgEl.querySelector('.is-sel').dataset.row;
+  ok('first death: the menu is up after the <=0.8s beat, on TRY AGAIN, with the [z] chip',
+     firstShown && S.deathFirst === true && sel() === '0' && /press \[z\] to try again/.test(small()));
+  /* the menu does what it says: the tier changes here and the retry plays it; Final Breath needs its word, so it is not on offer */
+  await CLK.advance(300);
+  const was = NEU.diff.id(), ids = NEU.diff.list();
+  press(w, 'ArrowDown'); press(w, 'ArrowLeft');
+  ok('death menu: left on DIFFICULTY saves the next easier tier', sel() === '1' && NEU.diff.id() === ids[ids.indexOf(was) - 1], NEU.diff.id());
+  for (let i = 0; i < 9; i++) press(w, 'ArrowRight');
+  ok('death menu: Final Breath cannot be reached from here', NEU.diff.id() === 'ultrakill', NEU.diff.id());
+  NEU.diff.set('easy'); press(w, 'z');
+  ok('death menu: Z on DIFFICULTY retries on the tier it shows', S.running === true && NEU.diff.fid() === 'easy' && msgEl.hidden === true);
+  NEU.diff.set(was);
+  /* repeat death: fast path; how far she got is kept, a click on LEAVE closes */
+  S.open(); S.simulate(2.0); NEU.boss.dev.scal.hp(0.4); S.setHp(1); S.hurtSoul();
   const tR = CLK.now();
   const repShown = await poll(() => S.dying === false && !msgEl.hidden, 3000);
-  ok('repeat death: prompt within ~0.5s beat, no offer, deathFirst false',
-     repShown && S.deathFirst === false && msgEl.innerHTML.indexOf('Bot') < 0 && (CLK.now() - tR) < 2000);
+  ok('repeat death: menu within ~0.5s beat, deathFirst false', repShown && S.deathFirst === false && (CLK.now() - tR) < 2000);
+  ok('death menu: shows and keeps the lowest health she was brought to', /40%/.test(msgEl.textContent) && NEU.save.flag('meta_scal_best_left') === 40);
+  msgEl.querySelector('[data-row="2"]').click();
+  ok('death menu: LEAVE closes the fight', S.active === false && msgEl.hidden === true);
   /* buffered retry press during the beat reopens */
   S.open(); S.simulate(2.0); S.setHp(1); S.hurtSoul();
   press(w, 'z');

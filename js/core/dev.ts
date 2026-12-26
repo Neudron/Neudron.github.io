@@ -324,8 +324,12 @@
         if (id === 'elevator' && NEU.engine) NEU.engine.enter('h1_storm', undefined);
         m[mode](); log('opened ' + id + '.'); return;
       }
-      if (id === 'scal' && NEU.scal) {   /* tp scal [phase 0..4]: straight into the fight, as practice; 4 = her last stand */
+      if (id === 'scal' && NEU.scal) {   /* tp scal [phase 0..4 | dead]: straight into the fight, as practice; 4 = her last stand, dead = the death menu */
         hide(); NEU.scal.open({ practice: true });
+        if (p[1] === 'dead') { var fall = setInterval(function () {
+          if (!NEU.scal.running) { clearInterval(fall); return; }
+          if (NEU.gfx && NEU.scal.mode !== 'intro') { NEU.boss.dev.scal.phase(2); NEU.scal.setHp(1); NEU.scal.hurtSoul(); }
+        }, 100); }
         if (Number(p[1]) > 0 && NEU.boss && NEU.boss.dev && NEU.boss.dev.scal) { NEU.boss.dev.scal.phase(Math.min(4, Number(p[1]) | 0)); NEU.scal.force(['', 'GigablastCross', 'BombBulletHell', 'SkullWave', 'DesperationPhase'][Math.min(4, Number(p[1]) | 0)]); }
         log('opened scal.'); return;
       }
