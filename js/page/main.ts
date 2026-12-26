@@ -982,8 +982,17 @@
       drawBurningLetters(g, up, up, still);
     }
 
+    function sceneActive() {
+      return !!(
+        (document.body && document.body.classList.contains('is-playing')) ||
+        NEU.activeMinigame ||
+        (NEU.kernel && NEU.kernel.current && NEU.kernel.current())
+      );
+    }
+
     function tick(now) {
       if (!active) { rafId = 0; return; }
+      if (sceneActive()) { close(); return; }
       if (!NEU.perf || NEU.perf.paced(now)) draw(now);
       if (!reduce) rafId = requestAnimationFrame(tick);
       else rafId = 0;
@@ -1157,6 +1166,7 @@
 
     addEventListener('keydown', function (e) {
       if (!active) return;
+      if (sceneActive()) { close(); return; }
       var k = e.key;
       if (k === 'ArrowUp' || k === 'ArrowDown' || k === 'w' || k === 'W' || k === 's' || k === 'S') {
         e.preventDefault(); e.stopImmediatePropagation();
@@ -1202,7 +1212,7 @@
       }
       if (directScene) return;
       if (justWiped) return;
-      if (document.body.classList.contains('is-playing')) return;
+      if (sceneActive()) return;
       open({ hasSave: hadSaveAtBoot, reason: hadSaveAtBoot ? 'save' : (hadVisitAtBoot ? 'visit' : 'enter') });
     }
 
