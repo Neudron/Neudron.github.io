@@ -1651,7 +1651,7 @@
         sc.marks.seal(bx, by, 62, look.still ? 0.6 : Math.min(0.6, up * 0.8), 'ritual');
         sc.witch.witch({ x: bx, y: by, vx: 0, vy: 0, frame: look.still ? 0 : Math.floor(up * TUNE.anim.idle) % 6, col: 0, mode: 'fight', age: up, shield: 0, cast: 0, wind: 0.4, hurt: 0, dash: false });
         sc.witch.waits(up * 60);
-        placeCard();   /* the camera eases to a new window size */
+        placeCard(0.45);   /* the camera eases to a new window size */
       }
       sc.end(stage);
     }
@@ -1679,7 +1679,7 @@
      Her letters and her body are painted into the arena; the words, her health and the three rows are DOM over it.
      Z on the first two rows is the retry it always was. */
   var FELL = ['she barely looked at you.', 'she has stopped smiling.', 'she had to try.', 'she was bleeding.', 'one more breath would have done it.'];
-  var card: any = null, fellAt = 0;
+  var card: any = null, cardTop = 0, fellAt = 0;
   function showCard(diedAt) {
     if (!msg) return;
     var ids = NEU.diff && NEU.diff.list ? NEU.diff.list() : [], now = NEU.diff && NEU.diff.id ? NEU.diff.id() : '';
@@ -1702,7 +1702,7 @@
       '<p class="dead__foot">attempt ' + recAttempts() + ' &middot; hits ' + hitsTaken + ' &middot; ' + Math.floor(secs / 60) + ':' + ('0' + secs % 60).slice(-2) + '</p>' +
       '<small></small>';
     msg.classList.add('is-dead'); msg.hidden = false;
-    placeCard(); paintCard();
+    placeCard(0.45); paintCard();
     var tell = document.getElementById('scalTell');
     if (tell) tell.textContent = 'you died. she waits. her health ' + left + ' percent. ' + kn('z') + ' to try again.';
     if (NEU.gfx) requestAnimationFrame(function burn(now) {
@@ -1712,15 +1712,15 @@
     });
   }
   function hideCard() {
-    if (!card) return;
-    card = null; msg.hidden = true; msg.classList.remove('is-dead'); msg.style.top = msg.style.fontSize = ''; msg.innerHTML = '';
+    card = null; cardTop = 0;
+    if (msg) { msg.hidden = true; msg.classList.remove('is-dead'); msg.style.top = msg.style.fontSize = ''; }
   }
-  /* the rows hang under her letters, one world px of the arena to one px of the type */
-  function placeCard() {
-    if (!view) return;
-    var top = Math.round(cv.offsetTop + (view.y + (AY + AH * 0.45) * view.z) * VS);
-    if (card.top === top) return;
-    card.top = top; msg.style.top = top + 'px';
+  /* the words hang under the painted letters, k of the way down the arena, sized with it */
+  function placeCard(k) {
+    if (!view || !msg) return;
+    var top = Math.round(cv.offsetTop + (view.y + (AY + AH * k) * view.z) * VS);
+    if (cardTop === top) return;
+    cardTop = top; msg.style.top = top + 'px';
     msg.style.fontSize = 16 * Math.max(1, Math.round(view.z * VS)) + 'px';
   }
   function paintCard() {
@@ -1785,6 +1785,7 @@
         gfx.present('scal', cv);
       }
     }
+    if (winStage === 3) placeCard(0.56);
     if (winStage === 1) {
       if (!talkStarted) {
         if (!NEU.talk) { winStage = 2; winT0 = now; }
@@ -1798,7 +1799,7 @@
     } else if (winStage === 2 && now - winT0 >= 600) {
       winStage = 3; dbgLog('win card shown tier=' + tierName());
       if (msg) {
-        msg.hidden = false;
+        msg.hidden = false; msg.classList.add('is-dead');
         msg.innerHTML = (spared
           ? '<b>she lets her hands fall.</b><br>"you could have. you did not."<br>she pours two cups of tea instead.<br>'
           : '<b>she sits back down.</b><br>"the small one was me. obviously."<br>she leaves you a handful of ash.<br>') +
@@ -2610,7 +2611,6 @@
     document.body.classList.add('is-playing');
     if (NEU.quest) NEU.quest.lock(true);
     hideCard();
-    if (msg) msg.hidden = true;
     /* This wrapper's hint belongs to the bullet minigame ("survive 20s")
        and she shares the wrapper with it — say what this fight does. */
     var keysEl = document.querySelector('#bh .bh__keys');
@@ -2679,6 +2679,7 @@
     px = AX + AW / 2; py = AY + AH - 60;
     F = dm.fight(px, py, { dashCd: dm.BOSS_DASH_CD });
     bx = AX + AW / 2; by = AY - 24; clampBoss(); prevBx = bx; prevBy = by; shieldVis = 0;
+    castAt = phaseAt = -9;   /* times of the last try: her recoil threw her out of the arena until the new clock passed them */
     say('* the small one was not small.');
     ev('intro', bx, by);
     running = true; stopAt = 0; last = performance.now(); acc = 0; prevSnap = null;
