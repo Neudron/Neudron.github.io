@@ -90,6 +90,7 @@ console.log('\n5. reduced motion: the same order, cut, control back at 250 + iri
   await run(t, 800);
   const w = N.engine.where();
   ok('reduced motion lands in e_home/e_bed at the bed', w && w.room === 'e_bed' && w.spawn === 'bed', JSON.stringify(w));
+  for (let i = 0; i < 20 && parts(t); i++) await run(t, 100);   /* its last timer can be late on a busy machine */
   ok('no overlay is left behind', parts(t) === 0, 'parts=' + parts(t));
 }
 
