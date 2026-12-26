@@ -2,14 +2,14 @@
    node scripts/polt/shot.mjs slam                              contact sheet: 12 frames, 15 ticks apart
    node scripts/polt/shot.mjs slam --at 40,60,80 --phase 2 --zoom 3@320,250 --out /tmp/x.png     zoom = factor @ room px
    node scripts/polt/shot.mjs fight --phase 1 --every 60 --n 20  the fight itself      --one = separate files   --still = nobody plays   --size 1280x720
-   --gif = an animated webp   --eval "js" runs in the page after the fight has started */
+   --gif = an animated webp   --calm = reduced motion   --eval "js" runs in the page after the fight has started */
 import { createRequire } from 'node:module';
 import path from 'node:path'; import fs from 'node:fs'; import { execFileSync } from 'node:child_process';
 const ROOT = path.resolve(import.meta.dirname, '../..'), { chromium } = createRequire(ROOT + '/tests/package.json')('playwright-core');
 const A = process.argv.slice(2), id = A[0], o = {}; for (let i = 1; i < A.length; i++) if (A[i].startsWith('--')) o[A[i].slice(2)] = A[i + 1] && !A[i + 1].startsWith('--') ? A[++i] : '1';
 const [W, H] = (o.size || '1920x1080').split('x').map(Number), port = o.port || process.env.PORT || 4511, at = o.at ? o.at.split(',').map(Number) : Array.from({ length: +(o.n || 12) }, (_, i) => +(o.from || 15) + i * +(o.every || 15)), out = o.out || '/tmp/polt-' + id + '.png';
 const b = await chromium.launch({ executablePath: process.env.HOME + '/.cache/ms-playwright/chromium-1148/chrome-linux/chrome', args: ['--no-sandbox', '--enable-gpu', '--use-angle=gl-egl', '--ignore-gpu-blocklist'] });
-const p = await b.newPage({ viewport: { width: W, height: H } }); let bad = 0;
+const p = await b.newPage({ viewport: { width: W, height: H }, reducedMotion: o.calm ? 'reduce' : 'no-preference' }); let bad = 0;
 await p.addInitScript(() => { window.EventSource = class { addEventListener() {} close() {} }; const n = performance.now.bind(performance), raf = window.requestAnimationFrame.bind(window); performance.now = () => window.__hold ?? n(); window.requestAnimationFrame = (f) => raf((t) => f(window.__hold ?? t)); });
 p.on('pageerror', (e) => { if (bad++ < 5) console.log('PAGE ERROR', String(e.stack || e).slice(0, 500)); }); p.on('console', (m) => { if (m.type() === 'error' && bad++ < 5) console.log('CONSOLE', m.text().slice(0, 300)); });
 await p.goto(`http://127.0.0.1:${port}/?dev=${encodeURIComponent('tp d10')}`, { waitUntil: 'load' });
