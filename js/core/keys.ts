@@ -153,16 +153,40 @@
     dbg('input', 'capture start');
   }
 
-  /* ── synthetic events (gamepad, latch release) ────────────────────
+  /* ── synthetic events (gamepad, touch, latch release) ──────────────
      Dispatch is synchronous, so a counter marks events born here:
      they skip the trust gate but still take the normal route rewrite. */
   var synth = 0;
+  var rewriting = false;
+  function keyCode(k) {
+    if (k === ' ') return 'Space';
+    if (k === 'Shift') return 'ShiftLeft';
+    if (k === 'Escape' || k === 'Enter' || k === 'Tab' || k.indexOf('Arrow') === 0 || /^F([1-9]|1[0-2])$/.test(k)) return k;
+    if (k === '+' || k === '=') return 'Equal';
+    if (k === '-' || k === '_') return 'Minus';
+    if (k.length === 1) {
+      var u = k.toUpperCase();
+      if (u >= 'A' && u <= 'Z') return 'Key' + u;
+      if (u >= '0' && u <= '9') return 'Digit' + u;
+    }
+    return '';
+  }
   function emit(key, type) {
     var t = document.body || document;
-    var ev = new KeyboardEvent(type, { key: key, bubbles: true, cancelable: true });
+    var ev = new KeyboardEvent(type, {
+      key: key,
+      code: keyCode(key),
+      shiftKey: key === 'Shift',
+      bubbles: true,
+      cancelable: true
+    });
     synth++;
     t.dispatchEvent(ev);
     synth--;
+  }
+  function emitDef(def, type) {
+    var k = DEFS.indexOf(def) >= 0 ? get(def) : def;
+    emit(k, type);
   }
 
   /* ── hold/toggle latch, per verb ──────────────────────────────────
@@ -224,6 +248,7 @@
   }
 
   function onKey(e) {
+    if (rewriting) return;
     var fromSynth = synth > 0;
     if (e.type === 'keydown') {
       var m = NEU.activeMinigame;
@@ -280,7 +305,10 @@
     var ev = new KeyboardEvent(e.type, { key: r.to, bubbles: true, cancelable: true,
       repeat: e.repeat, shiftKey: e.shiftKey || r.to === 'Shift', location: e.location });
     var host = fromSynth ? (document.body || document) : e.target;
-    if (!host.dispatchEvent(ev)) e.preventDefault();
+    rewriting = true;
+    var ok = host.dispatchEvent(ev);
+    rewriting = false;
+    if (!ok) e.preventDefault();
   }
 
   addEventListener('keydown', onKey, true);
@@ -304,6 +332,7 @@
   NEU.keys = {
     route: route, set: set, reset: reset, get: get, label: label,
     rows: rows, refresh: refresh, capture: capture,
+    emit: emit, emitDef: emitDef,
     latchMode: latchMode, setLatchMode: setLatchMode, isLatched: isLatched,
     latchable: LATCHABLE.slice(), preset: preset,
     device: function () { return device; }, padPoll: padPoll

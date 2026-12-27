@@ -18,7 +18,7 @@ const exists = async (p) => { try { await fs.access(p); return true; } catch { r
 
 const SHELL = [
   'js/core/motion.js', 'js/data/data.js', 'js/page/main.js', 'js/page/stars.js', 'js/page/cat.js', 'js/page/gallery.js',
-  'js/core/quest.js', 'js/core/save.js', 'js/core/keys.js', 'js/core/glyph.js', 'js/core/juice.js', 'js/core/rand.js','js/core/kernel.js', 'js/core/tune.js', 'js/core/diff.js', 'js/core/boss.js',
+  'js/core/quest.js', 'js/core/save.js', 'js/core/keys.js', 'js/core/touch.js', 'js/core/glyph.js', 'js/core/juice.js', 'js/core/rand.js','js/core/kernel.js', 'js/core/tune.js', 'js/core/diff.js', 'js/core/boss.js',
   'js/game/sword.js', 'js/game/sans.js', 'js/core/music.js', 'js/core/perf.js',
   'js/core/i18n.js', 'js/core/settings.js', 'js/core/menu.js', 'js/core/dev.js'
 ];

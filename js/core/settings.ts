@@ -74,6 +74,13 @@
   var K_DISPLAY = 'opt_displayMode'; /* locked|wider; unset = locked (C15) */
   var K_FX = 'opt_effects';          /* full|reduced effects row (P1-23) */
   var K_RENDER = 'opt_renderScale';  /* 100|75|50 render scale % (P1-23) */
+  var K_TOUCH = 'opt_touch';         /* auto|on|off virtual touch pad */
+  var K_TOUCH_LAYOUT = 'opt_touchLayout';   /* stick|dpad */
+  var K_TOUCH_SIZE = 'opt_touchSize';       /* s|m|l */
+  var K_TOUCH_OPACITY = 'opt_touchOpacity'; /* low|mid|high */
+  var K_TOUCH_HAPTICS = 'opt_touchHaptics'; /* on|off */
+  var K_TOUCH_SWAP = 'opt_touchSwap';       /* normal|swap */
+  var K_TOUCH_POS = 'opt_touchPos';         /* custom drag offsets */
 
   var M = NEU.motion || {
     reduced: function () { return false; }, calmFlash: function () { return false; },
@@ -175,6 +182,30 @@
     var v = NEU.save && NEU.save.data && NEU.save.data.flags ? NEU.save.data.flags[K_COLOUR] : null;
     return v === 'deuteranopia' || v === 'tritanopia' || v === 'mono' ? v : 'standard';
   }
+  function touchMode() {
+    var v = NEU.save && NEU.save.data && NEU.save.data.flags ? NEU.save.data.flags[K_TOUCH] : null;
+    return v === 'on' || v === 'off' ? v : 'auto';
+  }
+  function touchLayout() {
+    var v = NEU.save && NEU.save.data && NEU.save.data.flags ? NEU.save.data.flags[K_TOUCH_LAYOUT] : null;
+    return v === 'dpad' ? 'dpad' : 'stick';
+  }
+  function touchSize() {
+    var v = NEU.save && NEU.save.data && NEU.save.data.flags ? NEU.save.data.flags[K_TOUCH_SIZE] : null;
+    return v === 's' || v === 'l' ? v : 'm';
+  }
+  function touchOpacity() {
+    var v = NEU.save && NEU.save.data && NEU.save.data.flags ? NEU.save.data.flags[K_TOUCH_OPACITY] : null;
+    return v === 'low' || v === 'high' ? v : 'mid';
+  }
+  function touchHaptics() {
+    var v = NEU.save && NEU.save.data && NEU.save.data.flags ? NEU.save.data.flags[K_TOUCH_HAPTICS] : null;
+    return v === 'off' ? 'off' : 'on';
+  }
+  function touchSwap() {
+    var v = NEU.save && NEU.save.data && NEU.save.data.flags ? NEU.save.data.flags[K_TOUCH_SWAP] : null;
+    return v === 'swap' ? 'swap' : 'normal';
+  }
 
   function apply() {
     if (NEU.juice) {
@@ -208,6 +239,7 @@
        own schedule: music only moves when told, keys only on set/reset. */
     if (NEU.music && NEU.music.refresh) NEU.music.refresh();
     if (NEU.keys && NEU.keys.refresh) NEU.keys.refresh();
+    if (NEU.touch && NEU.touch.refresh) NEU.touch.refresh();
     applyFpsCap();   /* a loaded slot/import changes the cap under the bus too */
     /* reduced only: a Full refresh must not clear the low-end fx floor (P1-23); the row itself clears it on choice */
     if (effectsMode() === 'reduced' && NEU.perf && NEU.perf.setEffects) NEU.perf.setEffects(1);
@@ -761,6 +793,10 @@
       NEU.save.flag(K_CONSOLE, 1); NEU.save.flag(K_TEXTSPEED, 'standard'); NEU.save.flag(K_WAIT, 0); NEU.save.flag(K_FPSCAP, 'auto');
       NEU.save.flag(K_BOSSIND, true); NEU.save.flag(K_DEBUG, 0);
       NEU.save.flag(K_CONTRAST, 0); NEU.save.flag(K_CUES, 0); NEU.save.flag(K_COLOUR, 'standard');
+      NEU.save.flag(K_TOUCH, 'auto'); NEU.save.flag(K_TOUCH_LAYOUT, 'stick');
+      NEU.save.flag(K_TOUCH_SIZE, 'm'); NEU.save.flag(K_TOUCH_OPACITY, 'mid');
+      NEU.save.flag(K_TOUCH_HAPTICS, 'on'); NEU.save.flag(K_TOUCH_SWAP, 'normal');
+      NEU.save.flag(K_TOUCH_POS, null);
     }
     if (NEU.diff) NEU.diff.set('medium');   /* the global reset reaches every tab; Config's lives in its own tab reset too */
     apply(); refresh();
@@ -1174,6 +1210,37 @@
     pKeys.appendChild(latchRow);
     drawLatches();
 
+    pKeys.appendChild(seg('settTouch', 'touch controls',
+      'on-screen mobile pad that adapts to each scene (stick, rhythm lanes, bosses).',
+      [['auto', 'auto'], ['on', 'on'], ['off', 'off']],
+      touchMode,
+      function (v) { if (NEU.save) NEU.save.flag(K_TOUCH, v); apply(); }));
+    pKeys.appendChild(seg('settTouchLayout', 'touch move',
+      '8-way thumbstick or slideable d-pad on the left side.',
+      [['stick', 'stick'], ['dpad', 'd-pad']],
+      touchLayout,
+      function (v) { if (NEU.save) NEU.save.flag(K_TOUCH_LAYOUT, v); apply(); }));
+    pKeys.appendChild(seg('settTouchSize', 'touch size',
+      'scale of the virtual buttons and stick.',
+      [['s', 's'], ['m', 'm'], ['l', 'l']],
+      touchSize,
+      function (v) { if (NEU.save) NEU.save.flag(K_TOUCH_SIZE, v); apply(); }));
+    pKeys.appendChild(seg('settTouchOpacity', 'touch opacity',
+      'how faint the touch controls sit over the game.',
+      [['low', 'low'], ['mid', 'mid'], ['high', 'high']],
+      touchOpacity,
+      function (v) { if (NEU.save) NEU.save.flag(K_TOUCH_OPACITY, v); apply(); }));
+    pKeys.appendChild(seg('settTouchHaptics', 'touch haptics',
+      'subtle vibration pulse on button presses (off under reduced motion).',
+      [['on', 'on'], ['off', 'off']],
+      touchHaptics,
+      function (v) { if (NEU.save) NEU.save.flag(K_TOUCH_HAPTICS, v); apply(); }));
+    pKeys.appendChild(seg('settTouchSwap', 'touch sides',
+      'swap movement pad and action buttons for left-handed play.',
+      [['normal', 'normal'], ['swap', 'swapped']],
+      touchSwap,
+      function (v) { if (NEU.save) NEU.save.flag(K_TOUCH_SWAP, v); apply(); }));
+
     var bl = document.createElement('p');
     bl.className = 'sett__note';
     bl.id = 'settBacklog';
@@ -1565,7 +1632,7 @@
     if (jk && jk._render) jk._render();
     var dv = document.getElementById('settDevice');
     if (dv) dv.textContent = deviceLine();
-    ['settMotion', 'settFlashing', 'settPartBudget', 'settTextSize', 'settTextSpeed', 'settFpsCap', 'settColour', 'settDisplay', 'settEffects', 'settRender'].forEach(function (id) {
+    ['settMotion', 'settFlashing', 'settPartBudget', 'settTextSize', 'settTextSpeed', 'settFpsCap', 'settColour', 'settDisplay', 'settEffects', 'settRender', 'settTouch', 'settTouchLayout', 'settTouchSize', 'settTouchOpacity', 'settTouchHaptics', 'settTouchSwap'].forEach(function (id) {
       var g = document.getElementById(id);
       if (g && g._paint) g._paint();
     });

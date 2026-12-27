@@ -1333,6 +1333,154 @@ console.log('\n6. P2-9 keyboard aim: sword aim+swing, key aim+throw');
     ok('P2-9 key: Enter throws the aimed key into the door (panel opens)', await until(() => !doc.getElementById('panel').hidden));
   }
 }
+
+console.log('\n7. Mobile virtual touch controller (NEU.touch)');
+{
+  const NEU = boot(null, 'https://www.neu.ac/', ['core/quest.js', 'core/save.js', 'core/keys.js', 'core/kernel.js', 'core/touch.js', 'core/settings.js']);
+  const w = NEU.__w, doc = w.document;
+  const pe = (type, init) => {
+    const ev = new w.Event(type, { bubbles: true, cancelable: true });
+    Object.assign(ev, init || {});
+    return ev;
+  };
+  ok('touch: hidden on non-touch desktop in auto mode', !NEU.touch.isEnabled() && !NEU.touch.isVisible());
+
+  /* First real touch event activates auto mode cleanly */
+  w.dispatchEvent(pe('pointerdown', { pointerType: 'touch' }));
+  const root = doc.getElementById('neuTouch');
+  ok('touch: auto-enables on first touch and starts collapsed on landing', !!root && NEU.touch.isEnabled() && NEU.touch.isVisible() && root.getAttribute('data-state') === 'dock' && NEU.touch.context() === 'landing');
+
+  /* Scene context adaptation (plat, boss, rhythm lanes -> break dodge -> cast menu, quiz, photo) */
+  NEU.kernel.push('plat'); NEU.touch.refresh();
+  const aBtn = root.querySelector('.nt__btn--a');
+  const bBtn = root.querySelector('.nt__btn--b');
+  const xBtn = root.querySelector('.nt__btn--x');
+  ok('touch: plat expands pad with JUMP/DASH/GRAB slots', root.getAttribute('data-state') === 'full' && NEU.touch.context() === 'plat' && aBtn.querySelector('.nt__btn-lbl').textContent === 'JUMP' && bBtn.querySelector('.nt__btn-lbl').textContent === 'DASH' && xBtn.querySelector('.nt__btn-lbl').textContent === 'GRAB');
+
+  NEU.kernel.replace('scal'); NEU.touch.refresh();
+  ok('touch: boss scene switches to FIRE/DASH/FOCUS/MENU', NEU.touch.context() === 'boss' && aBtn.querySelector('.nt__btn-lbl').textContent === 'FIRE');
+
+  /* Synthetic dispatch works even with custom keybinds (rebind z -> k) */
+  const seen = [];
+  const onDown = e => seen.push('+' + e.key);
+  const onUp = e => seen.push('-' + e.key);
+  w.addEventListener('keydown', onDown);
+  w.addEventListener('keyup', onUp);
+  NEU.keys.set('z', 'k');
+  aBtn.dispatchEvent(pe('pointerdown', { pointerId: 11, clientX: 120, clientY: 120 }));
+  aBtn.dispatchEvent(pe('pointerup', { pointerId: 11 }));
+  ok('touch: FIRE button routes through NEU.keys rebinds to emit z down+up', seen.includes('+z') && seen.includes('-z'), JSON.stringify(seen));
+  NEU.keys.reset();
+
+  /* Shift lock holds Shift until toggled off or released by non-shift scene / blur */
+  seen.length = 0;
+  NEU.touch.toggleShiftLock(true);
+  ok('touch: Shift lock presses and holds Shift', seen.includes('+Shift') && NEU.touch.held().includes('Shift'));
+  NEU.kernel.replace('deck'); NEU.touch.refresh();
+  ok('touch: switching to menu scene auto-releases Shift lock', seen.includes('-Shift') && !NEU.touch.held().includes('Shift') && NEU.touch.context() === 'menu');
+
+  /* Rhythm 4-lane simultaneous multi-touch chord + automatic break-dodge switch */
+  NEU.rhythm = { state: { mode: 'play', brk: '' }, cast: { isOpen: false } };
+  NEU.kernel.replace('rhythm'); NEU.touch.refresh();
+  ok('touch: rhythm defaults to 4-lane multi-touch mode', NEU.touch.context() === 'rhythm-lanes');
+  const bar = root.querySelector('.nt__lanes');
+  const laneL = root.querySelector('.nt__lane--0');
+  const laneR = root.querySelector('.nt__lane--3');
+  const origEfp = doc.elementFromPoint;
+  doc.elementFromPoint = x => (x < 200 ? laneL : laneR);
+  seen.length = 0;
+  bar.dispatchEvent(pe('pointerdown', { pointerId: 21, clientX: 50, clientY: 10 }));
+  bar.dispatchEvent(pe('pointerdown', { pointerId: 22, clientX: 300, clientY: 10 }));
+  ok('touch: rhythm 4-lane supports simultaneous multi-touch chords (Left + Right)', NEU.touch.held().includes('ArrowLeft') && NEU.touch.held().includes('ArrowRight'));
+  bar.dispatchEvent(pe('pointerup', { pointerId: 21 }));
+  ok('touch: releasing one chord finger keeps the other lane held', !NEU.touch.held().includes('ArrowLeft') && NEU.touch.held().includes('ArrowRight'));
+  NEU.rhythm.state = { mode: 'break', brk: 'dodge' };
+  NEU.touch.refresh();
+  ok('touch: rhythm break-dodge releases lane holds and morphs to dodge stick', NEU.touch.context() === 'rhythm-dodge' && NEU.touch.held().length === 0);
+  NEU.rhythm.cast.isOpen = true;
+  NEU.touch.refresh();
+  ok('touch: rhythm cast menu morphs to menu pad', NEU.touch.context() === 'menu');
+  doc.elementFromPoint = origEfp;
+
+  /* Quiz + photoMode contexts (auto-detected by poll timer without manual refresh) */
+  NEU.kernel.replace('quiz');
+  await CLK.advance(160);
+  ok('touch: poll auto-switches to quiz A/B/C/D buttons', NEU.touch.context() === 'quiz' && aBtn.querySelector('.nt__btn-lbl').textContent === 'A');
+  NEU.kernel.replace('photoMode'); NEU.touch.refresh();
+  ok('touch: photoMode maps pan/zoom/save controls', NEU.touch.context() === 'photo' && aBtn.querySelector('.nt__btn-lbl').textContent === 'SAVE');
+
+  /* Modal suppression + blur safety + Settings prefs */
+  NEU.kernel.replace('engine'); NEU.touch.refresh();
+  NEU.touch.toggleShiftLock(true);
+  NEU.settings.open(); NEU.touch.refresh();
+  ok('touch: opening Settings hides touch pad and releases held keys', !NEU.touch.isVisible() && NEU.touch.held().length === 0);
+  NEU.settings.close(); NEU.touch.refresh();
+  ok('touch: closing Settings restores touch pad', NEU.touch.isVisible());
+  NEU.touch.setLayout('dpad'); NEU.touch.setSize('l'); NEU.touch.setOpacity('low'); NEU.touch.setMode('on');
+  ok('touch: layout/size/opacity/mode persist and reflect on DOM',
+     root.getAttribute('data-layout') === 'dpad' && root.getAttribute('data-size') === 'l' && root.getAttribute('data-op') === 'low' &&
+     NEU.save.flag('opt_touchLayout') === 'dpad' && NEU.save.flag('opt_touch') === 'on');
+
+  /* QoL: haptics toggle, L/R swap, double-tap Shift lock, swipe drawer, draggable positions */
+  let vibCount = 0;
+  w.navigator.vibrate = () => { vibCount++; return true; };
+  NEU.touch.setHaptics(false);
+  aBtn.dispatchEvent(pe('pointerdown', { pointerId: 31 }));
+  aBtn.dispatchEvent(pe('pointerup', { pointerId: 31 }));
+  ok('touch QoL: haptics off suppresses vibrate', vibCount === 0 && NEU.save.flag('opt_touchHaptics') === 'off');
+  NEU.touch.setHaptics(true);
+  aBtn.dispatchEvent(pe('pointerdown', { pointerId: 32 }));
+  aBtn.dispatchEvent(pe('pointerup', { pointerId: 32 }));
+  ok('touch QoL: haptics on vibrates on press', vibCount > 0 && NEU.save.flag('opt_touchHaptics') === 'on');
+
+  NEU.touch.setSwap(true);
+  ok('touch QoL: side swap sets data-swap=1 and persists', root.getAttribute('data-swap') === '1' && NEU.save.flag('opt_touchSwap') === 'swap');
+  NEU.touch.setSwap(false);
+
+  /* Double-tap Shift button toggles Shift lock hands-free */
+  NEU.kernel.replace('boss' in NEU ? 'scal' : 'plat'); NEU.touch.refresh();
+  const shiftBtn = root.querySelector('.nt__btn--x');
+  shiftBtn.dispatchEvent(pe('pointerdown', { pointerId: 41 }));
+  shiftBtn.dispatchEvent(pe('pointerup', { pointerId: 41 }));
+  shiftBtn.dispatchEvent(pe('pointerdown', { pointerId: 42 }));
+  shiftBtn.dispatchEvent(pe('pointerup', { pointerId: 42 }));
+  ok('touch QoL: double-tap Shift button locks Shift', NEU.touch.held().includes('Shift'));
+  NEU.touch.toggleShiftLock(false);
+
+  /* Swipe down on top bar opens drawer; swipe up on drawer closes it */
+  const topBar = root.querySelector('.nt__top');
+  const drawer = root.querySelector('.nt__drawer');
+  topBar.dispatchEvent(pe('pointerdown', { pointerId: 51, clientX: 180, clientY: 16 }));
+  topBar.dispatchEvent(pe('pointermove', { pointerId: 51, clientX: 180, clientY: 60 }));
+  topBar.dispatchEvent(pe('pointerup', { pointerId: 51 }));
+  ok('touch QoL: swipe down on top bar opens More drawer', !drawer.hidden);
+  drawer.dispatchEvent(pe('pointerdown', { pointerId: 52, clientX: 180, clientY: 100 }));
+  drawer.dispatchEvent(pe('pointermove', { pointerId: 52, clientX: 180, clientY: 50 }));
+  drawer.dispatchEvent(pe('pointerup', { pointerId: 52 }));
+  ok('touch QoL: swipe up on drawer closes it', drawer.hidden);
+
+  /* Draggable edit mode saves cluster offset and blocks game keys while editing */
+  const leftZone = root.querySelector('.nt__left');
+  NEU.touch.setEditMode(true);
+  seen.length = 0;
+  aBtn.dispatchEvent(pe('pointerdown', { pointerId: 61 }));
+  ok('touch QoL: edit mode suppresses game key emissions', seen.length === 0 && root.getAttribute('data-edit') === '1');
+  leftZone.dispatchEvent(pe('pointerdown', { pointerId: 62, clientX: 100, clientY: 100 }));
+  leftZone.dispatchEvent(pe('pointermove', { pointerId: 62, clientX: 130, clientY: 85 }));
+  leftZone.dispatchEvent(pe('pointerup', { pointerId: 62 }));
+  const savedPos = NEU.save.flag('opt_touchPos');
+  const okKey = w.innerWidth > w.innerHeight ? 'l' : 'p';
+  ok('touch QoL: dragging left pad persists offset for current orientation', !!(savedPos && savedPos[okKey] && (savedPos[okKey].lx !== 0 || savedPos[okKey].ly !== 0)), JSON.stringify(savedPos));
+  NEU.touch.resetPositions();
+  const rstPos = NEU.save.flag('opt_touchPos');
+  ok('touch QoL: resetPositions zeroes saved offsets', !!(rstPos && rstPos[okKey] && rstPos[okKey].lx === 0 && rstPos[okKey].ly === 0));
+  NEU.touch.setEditMode(false);
+
+  NEU.touch.setMode('off');
+  ok('touch: off mode hides pad even on touch devices', !NEU.touch.isEnabled() && !NEU.touch.isVisible());
+  w.removeEventListener('keydown', onDown);
+  w.removeEventListener('keyup', onUp);
+}
 ok('the virtual clock really ran', CLK.moved());
 console.log(fail ? 'SOME FAIL' : 'ALL PASS');
 process.exit(fail ? 1 : 0);
