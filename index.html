@@ -278,28 +278,11 @@
 </div>
 
 <!-- ═══ the mage ═════════════════════════════════════════════════════ -->
-<div class="mage" id="mage" hidden aria-label="mage">
-  <div class="mage__warn" id="mageWarn" role="alert" hidden>
-    <p class="mage__warnBig">THE CARDS</p>
-    <p class="mage__warnSub">a spell cast at the mage is answered in cards</p>
-  </div>
-  <div class="mage__head">
-    <span class="mage__name"><span class="glyph__copy">THE MAGE</span><span data-glyph-slot="player"></span></span>
-    <span class="mage__sub" id="magePersona">a stone shop, and the cards</span>
-  </div>
-  <div class="mage__art">
-    <canvas id="mageCanvas" width="320" height="192"></canvas>
-  </div>
-  <div class="mage__dock">
-    <div class="mage__menu" id="mageMenu" role="listbox" aria-label="shop menu"></div>
-    <div class="mage__box">
-      <p class="mage__say" id="mageSay"></p>
-      <p class="mage__keys"><span class="glyph__copy">arrows move</span><kbd class="glyph__shape glyph__key" aria-hidden="true">↔↕</kbd> &middot; <kbd class="glyph__key" data-k="z">z</kbd><span class="glyph__copy"> choose</span> &middot; <kbd class="glyph__key" data-k="x">x</kbd><span class="glyph__copy"> back</span> &middot; <kbd class="glyph__key" data-k="c">c</kbd><span class="glyph__copy"> cast brimstone</span></p>
-    </div>
-  </div>
+<div class="mage" id="mage" hidden role="group" aria-label="the mage">
+  <canvas id="mageCanvas" width="640" height="360" aria-hidden="true"></canvas>
+  <p class="sr-only" id="mageSay" aria-live="polite"></p>
+  <div class="sr-only" id="mageThings"></div>
 </div>
-
-<div class="cards" id="cards" hidden aria-label="cards"><canvas id="cardsCanvas" width="640" height="480"></canvas></div>
 
 <!-- ═══ the stall ═════════════════════════════════════════════════════ -->
 <div class="shop" id="shop" hidden aria-label="shop">
@@ -600,6 +583,7 @@
 <script src="js/core/engine-trans.js"></script>
 <script src="js/core/engine.js"></script>
 <script src="js/core/plat.js"></script>
+<script src="js/dungeon/map-data.js"></script>
 <script src="js/act4/look-dungeon.js"></script>
 <script src="js/act4/dungeon.js"></script>
 <script src="js/act4/dgn-foes.js"></script>
@@ -649,8 +633,6 @@
 <script src="js/act4/wing-core.js"></script>
 <script src="js/act4/wing-castle.js"></script>
 <script src="js/act4/shop.js"></script>
-<script src="js/act4/mage.js"></script>
-<script src="js/act4/cards.js"></script>
 <script src="js/act4/scal-attacks.js"></script>
 <script src="js/act4/boss-scal.js"></script>
 <script src="js/act4/scal-worm.js"></script>
@@ -668,7 +650,6 @@
 <script src="js/act4/polt-attacks.js"></script>
 <script src="js/act4/look-polt.js"></script>
 <script src="js/act4/boss-polt.js"></script>
-<script src="js/act4/dgn-halls.js"></script>
 <script src="js/act4/boss-exo.js"></script>
 <script src="js/act4/boss-draedon.js"></script>
 <script src="js/act4/boss-rush.js"></script>

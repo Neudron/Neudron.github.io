@@ -1,0 +1,46 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>church sounds</title>
+<!-- served by the dev server: /scripts/dungeon/sounds.html -->
+<style>
+  body { background: #0d0918; color: #cfc6dd; font: 14px monospace; margin: 24px; }
+  h2 { font-size: 14px; margin: 18px 0 6px; }
+  button { background: #1d1630; color: inherit; border: 1px solid #5a4a80; font: inherit; padding: 4px 10px; margin: 0 4px 4px 0; cursor: pointer; }
+  button:hover, button[aria-pressed=true] { border-color: #e0a060; }
+  label { margin-right: 16px; }
+</style>
+<p>
+  <label>sfx <input id="sfx" type="range" min="0" max="100" value="100"></label>
+  <label>music <input id="vol" type="range" min="0" max="100" value="100"></label>
+  <button id="stop">stop all</button>
+</p>
+<div id="music"></div>
+<div id="all"></div>
+<script src="../../js/core/music.js"></script>
+<script type="module">
+  import { DUNGEON, dungeonSound, dungeonBed, closeDungeonAudio } from '../../js/dungeon/audio.ts';
+  import { MAGE, mageSound, mageSpeak } from '../../js/mage/audio.ts';
+
+  const NEU = window.NEU;
+  NEU.settings = { gain: (k) => (k === 'music' ? vol.value : sfx.value) / 100 };
+  /* music.js drops any track its director did not pick: this page is not a scene, so ask for silence politely */
+  const button = (box, text, fn) => { const b = document.createElement('button'); b.textContent = text; b.onclick = () => fn(b); box.append(b); return b; };
+  const group = (title) => { const h = document.createElement('h2'), d = document.createElement('div'); h.textContent = title; all.append(h, d); return d; };
+
+  vol.oninput = () => NEU.music.setVolume(+vol.value);
+  for (const id of ['dungeon', 'mage']) button(music, 'music: ' + id, () => { NEU.cards = id === 'mage' ? { running: true } : null; NEU.plat = id === 'dungeon' ? { running: true, levelId: () => 'd0' } : null; NEU.music._sync(); });
+  button(music, 'music off', () => { NEU.cards = NEU.plat = null; NEU.music._sync(); });
+
+  const boxes = {};
+  for (const name of Object.keys(DUNGEON.defs)) {
+    const fam = name.split('/')[0], box = (boxes[fam] ??= group(fam));
+    if (fam === 'bed') button(box, name, () => dungeonBed(NEU, name));
+    else button(box, name, () => dungeonSound(NEU, name));
+  }
+  button(boxes.bed, 'no bed', () => dungeonBed(NEU, null));
+  const table = group('mage');
+  for (const name of Object.keys(MAGE.defs)) button(table, name, () => mageSound(NEU, name));
+  button(table, '5 candles snuffed', () => { for (let i = 0; i < 5; i++) mageSound(NEU, 'candle/snuff', { at: i * 0.15 || 0.001, semi: -i }); });
+  button(table, 'speak', () => mageSpeak(NEU, '* you came down the hole. most people use the stairs.'));
+  stop.onclick = () => { closeDungeonAudio(); NEU.cards = NEU.plat = null; NEU.music._sync(); };
+</script>

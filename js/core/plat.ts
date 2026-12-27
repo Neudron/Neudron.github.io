@@ -17,7 +17,7 @@
   var levels = {}, kinds: any = {}, current = null, live = false, paused = false, replaying = false;
   var canvas: any = document.getElementById('platCanvas'), overlay = document.getElementById('plat');
   var ctx = canvas && canvas.getContext ? canvas.getContext('2d') : null;
-  var keys: any = {}, accumulator = 0, simClock = 0, camera = { x: 0, y: 0 }, prevX = 0, prevY = 0, prevCamX = 0, prevCamY = 0, baked = null, afterimages = [], bakeCache = {};
+  var keys: any = {}, accumulator = 0, simClock = 0, camera = { x: 0, y: 0 }, follow = { x: 0, y: 0 }, prevX = 0, prevY = 0, prevCamX = 0, prevCamY = 0, baked = null, afterimages = [], bakeCache = {};
   var reduced = redNow(), view = { w: 640, h: 360, scale: 1 }, area = { x0: 0, y0: 0, x1: 640, y1: 360 };
   var painters = [], padB = {}, sprCache = {}, lastDraw = 0, chunks = {}, chunkOrder = [], CHUNK = 32, LRU = 12;
   var ticked = true;   /* did the last step run the level tick? a frozen step (hit-stop, death, inventory) leaves foes where they were */
@@ -78,7 +78,7 @@
   function solidPoint(px, py) {
     var tx = Math.floor(px / TILE), ty = Math.floor(py / TILE), i, e;
     if (solidCell(cell(tx, ty))) return true;
-    for (i = 0; i < current.solids.length; i++) { e = current.solids[i]; if (!e.dead && px >= e.x * TILE && px < e.x * TILE + TILE && py >= e.y * TILE && py < e.y * TILE + TILE) return true; }
+    for (i = 0; i < current.solids.length; i++) { e = current.solids[i]; if (!e.dead && px >= e.x * TILE && px < (e.x + (e.w || 1)) * TILE && py >= e.y * TILE && py < (e.y + (e.h || 1)) * TILE) return true; }
     return false;
   }
   /* the hero box is HW*2 x HH (Celeste 8x11 x2), feet at y; '=' is a jumpthru, solid only to a body that was above it */
@@ -90,7 +90,7 @@
     }
     for (i = 0; i < current.solids.length; i++) {
       e = current.solids[i];
-      if (!e.dead && x + HW > e.x * TILE && x - HW < e.x * TILE + TILE && y > e.y * TILE && y - HH < e.y * TILE + TILE) return true;
+      if (!e.dead && x + HW > e.x * TILE && x - HW < (e.x + (e.w || 1)) * TILE && y > e.y * TILE && y - HH < (e.y + (e.h || 1)) * TILE) return true;
     }
     return false;
   }
@@ -480,7 +480,7 @@
     for (i = 0; i < current.entities.length; i++) {
       e = current.entities[i];
       if (CELKIND[e.t] && !e.dead) { e.celOwn = true; e.solid = false; ents.push(CELKIND[e.t](e)); continue; }
-      if (e.solid && !e.celOwn) { pu.push({ e: e }); ents.push({ t: 'puppet', x: e.x * 8, y: e.y * 8, w: 8, h: 8, pid: pu.length - 1 }); } }
+      if (e.solid && !e.celOwn) { pu.push({ e: e }); ents.push({ t: 'puppet', x: e.x * 8, y: e.y * 8, w: (e.w || 1) * 8, h: (e.h || 1) * 8, pid: pu.length - 1 }); } }
     for (i = 0; i < (current.celEnts || []).length; i++) { e = {}; for (k in current.celEnts[i]) e[k] = current.celEnts[i][k]; ents.push(e); }
     return { map: { id: 'plat:' + current.id, rooms: [{ name: 'plat', x: 0, y: 0, w: current.w * 8, h: current.h * 8, fg: rows, bg: [], dark: false, down: false,
       spawns: [[(current.spawn.x + 0.5) * 8, (current.spawn.y + 1) * 8]], ents: ents, trig: [] }] }, puppets: pu };
@@ -517,7 +517,7 @@
     if (player.dashes !== s.dashes) { o.dashes = player.dashes; any = true; }
     if (player.face !== s.face) { o.facing = player.face; any = true; }
     if (any) C_.put(o);
-    for (i = 0; i < cel.puppets.length; i++) { pu = cel.puppets[i]; if (pu.e.dead) pu.c.coll = false; else C_.puppetTo(pu.c, pu.e.x * 8, pu.e.y * 8); }
+    for (i = 0; i < cel.puppets.length; i++) { pu = cel.puppets[i]; if (pu.e.dead) pu.c.coll = false; else { pu.c.w = (pu.e.w || 1) * 8; pu.c.h = (pu.e.h || 1) * 8; C_.puppetTo(pu.c, pu.e.x * 8, pu.e.y * 8); } }
     C_.step({ L: input.left, R: input.right, U: input.up, D: input.down, J: input.jump, X: input.dash, G: input.grab });
     celPull();
     if (player.st === 2 && (st0 !== 2 || player.dashes < d0)) player.inv = Math.max(player.inv, C.dashI);   /* the dash protects here as it does in startDash */
@@ -640,6 +640,34 @@
      Vertical: a deadzone while airborne (a jump or hop never moves the view), a slow recentre once grounded, a small lead when falling fast.
      Fixed-step only: foe AI gates on the camera, so it must not depend on the frame rate. */
   var CAM_K = 9.75, CAM_LOOK = 24, CAM_LEAD = 56;
+  /* camBox(hero): a level may keep the view inside the room he is in: { x0, y0, x1, y1 } in world px (a room smaller than the view stands in its middle), free: true = follow
+     without a box, CAM_LEAD ahead of a fall. The same object = the same room; a new one eases in over 24 steps while he keeps playing */
+  var boxNow = null, boxAge = 0, boxDX = 0, boxDY = 0, BOX_T = 24 / 60;
+  function boxed(v, a, b, size) { return b - a <= size ? (a + b - size) / 2 : clamp(v, a, b - size); }
+  function placeBoxed(dt, worldW, worldH) {
+    var b = current.camBox(player), cut = dt < 0 || !boxNow, moved = b !== boxNow, kx, ky, tx, ty, e, dz = view.h * 0.08, fall = player.vy > 60, k, wasX = camera.x, wasY = camera.y;
+    if (cut) boxAge = 1;
+    if (dt === -1 || !boxNow) look = player.face * CAM_LOOK;
+    else if (!cut) look += (player.face * CAM_LOOK - look) * (1 - Math.exp(-5 * dt));
+    tx = player.x + look + (cut ? 0 : clamp(player.vx / CAM_K, -CAM_LEAD, CAM_LEAD)) - view.w / 2;
+    ty = player.y - HH - view.h / 2 + (cut || !fall ? 0 : b.free ? CAM_LEAD * Math.min(1, player.vy / 320) + player.vy / CAM_K : clamp((player.vy - 300) * 0.2, 0, 40));
+    if (!b.free) {
+      tx = boxed(tx, b.x0, b.x1, view.w); ty = boxed(ty, b.y0, b.y1, view.h);
+      /* never lose him: a passage between two rooms, or a window narrower than the room was made for */
+      tx = clamp(tx, player.x + 24 - view.w, player.x - 24); ty = clamp(ty, player.y + 16 - view.h, player.y - 64);
+    }
+    tx = worldW <= view.w ? (worldW - view.w) / 2 : clamp(tx, 0, worldW - view.w); ty = clamp(ty, 0, Math.max(0, worldH - view.h));
+    if (cut || moved) { boxNow = b; follow.x = tx; follow.y = ty; }
+    else {
+      if (!player.onGround && !(b.free && fall)) { e = ty - follow.y; ty = Math.abs(e) <= dz ? follow.y : ty - (e > 0 ? dz : -dz); }
+      kx = 1 - Math.exp(-CAM_K * dt); ky = 1 - Math.exp(-(player.onGround ? 3 : CAM_K) * dt);
+      follow.x += (tx - follow.x) * kx; follow.y += (ty - follow.y) * ky;
+    }
+    if (moved && !cut) { boxAge = 0; boxDX = wasX - follow.x; boxDY = wasY - follow.y; }   /* what is left of the old view fades out */
+    if (boxAge < 1) boxAge = Math.min(1, boxAge + dt / BOX_T);
+    k = 1 - boxAge * boxAge * (3 - 2 * boxAge);
+    camera.x = follow.x + boxDX * k; camera.y = follow.y + boxDY * k;
+  }
   function placeTerraria(dt, worldW, worldH) {
     var tx, ty, dz, e, kx, ky;
     if (dt === -1) look = player.face * CAM_LOOK;
@@ -655,7 +683,7 @@
   }
   function placeCamera(dt) {
     var fr = current.frame && current.frame();
-    if (fr) { camera.x = Math.round(fr.x + (fr.w - view.w) / 2); camera.y = Math.round(fr.y + (fr.h - view.h) / 2); return; }
+    if (fr) { boxNow = null; camera.x = Math.round(fr.x + (fr.w - view.w) / 2); camera.y = Math.round(fr.y + (fr.h - view.h) / 2); return; }
     var worldH = current.h * TILE, worldW = (current.camW ? current.camW(player) : current.w) * TILE, tx, ty, k, cfg;   /* camW: a level may stop the camera short of its far edge */
     if (current.cameraMode === 'static') {
       /* Challenge screens (C16): no follow, no look-ahead, no easing. The
@@ -700,6 +728,7 @@
       camera.x += (tx - camera.x) * k; camera.y += (ty - camera.y) * k;
       return;
     }
+    if (current.camBox) { placeBoxed(dt, worldW, worldH); return; }
     if (current.view === 'terraria') { placeTerraria(dt, worldW, worldH); return; }
     camera.x = clamp(player.x - view.w / 2, 0, Math.max(0, worldW - view.w));
     if (worldH < view.h) camera.y = (worldH - view.h) / 2;
@@ -757,6 +786,8 @@
     }
   }
   function mk(w, h) { var c = document.createElement('canvas'); c.width = Math.max(1, w | 0); c.height = Math.max(1, h | 0); return c; }
+  /* a level's own rows of world px (viewH: the biggest whole zoom that still shows that many), else 540 */
+  function zoomOf(L, h) { return Math.max(1, L.viewH ? Math.floor(h / L.viewH) : Math.round(h / 540)); }
   function sizeView(w, h) {
     var fr = current.frame && current.frame();
     if (fr) {   /* a framed room: the biggest whole-number zoom that shows all of it */
@@ -765,7 +796,7 @@
     }
     if (current.view === 'terraria') {
       /* integer scale only: a bigger window sees more world, never a fractional shimmer */
-      view.scale = Math.max(1, Math.round(h / 540)); view.w = Math.ceil(w / view.scale); view.h = Math.ceil(h / view.scale);
+      view.scale = zoomOf(current, h); view.w = Math.ceil(w / view.scale); view.h = Math.ceil(h / view.scale);
       return;
     }
     /* same rule in device px: integer scale nearest the old 360-high framing, view grows/shrinks to fill */
@@ -850,6 +881,7 @@
     node.rotation = 0;
     if (node.skew && node.skew.set) node.skew.set(0, 0);
     if ((kind === 'Sprite' || kind === 'TilingSprite' || kind === 'Text') && node.anchor && node.anchor.set) node.anchor.set(0, 0);
+    if (kind === 'Container') node.tint = 0xffffff;
     if (kind === 'Sprite' || kind === 'TilingSprite') { node.tint = 0xffffff; node._width = undefined; node._height = undefined; }
     if (kind === 'TilingSprite') {
       if (node.tileScale && node.tileScale.set) node.tileScale.set(1, 1);
@@ -886,6 +918,7 @@
       var ch = node.children ? node.children.slice() : [];
       for (var i = 0; i < ch.length; i++) {
         var c = ch[i];
+        if (c.__neuKeep) { platPoolDetach(c, node); continue; }   /* somebody's own picture, taken out whole */
         if (c.__neuPlatPoolKind) pooled.push({ n: c, p: node });
         else { rest.push({ n: c, p: node }); if (restSet) restSet.add(c); }
         walk(c);
@@ -936,6 +969,7 @@
       textBaseline: 'alphabetic', globalCompositeOperation: 'source-over', imageSmoothingEnabled: false,
       get __pixi() { flush(); return parent; },
       __flush: flush,
+      __tint: function (rgb) { flush(); var sub = acquirePlat(parent, 'Container'); sub.tint = rgb; parent = sub; },   /* until the matching restore() */
       __pixiTint: function (x, y, w, h, paint, col, a) {
         flush();
         var sub = acquirePlat(parent, 'Container');
@@ -1131,7 +1165,14 @@
       }
     }
   }
-  var heroX = 0, heroY = 0;
+  var heroX = 0, heroY = 0, sceneCam = { x: 0, y: 0 };
+  /* a level with a scene lights its actors: what is painted until the matching restore() takes the scene's tint at (x, y). floor: no channel under this part of full */
+  function litOn(c, x, y, floor?) {
+    var S = current && current.scene, v = S && S.tint ? S.tint(x, y) : 0xffffff, m = Math.round(255 * (floor || 0));
+    c.save();
+    if (floor) v = Math.max(m, v >> 16) << 16 | Math.max(m, v >> 8 & 255) << 8 | Math.max(m, v & 255);
+    if (v !== 0xffffff && c.__tint) c.__tint(v);
+  }
   function paintHero(c, x, y, now, front) {
     if (player.dead <= 0) {
       if (player.onGround) {
@@ -1176,7 +1217,8 @@
     var shook = !!(J && J.begin && !reduced && J.trauma > 0 && !(L.frame && L.frame()) && J.begin(worldCtx, view.w, view.h));
     if (backCtx) { api.backdrop(backCtx, cx, cy, L, now, area); backCtx.__flush(); }
     if (current.arena && current.cameraMode === 'arena') drawArenaBounds(worldCtx, cx, cy);
-    if (L.chunked) drawChunksPixi(worldCtx.__pixi, cx, cy);
+    if (L.scene) { sceneCam.x = cx; sceneCam.y = cy; L.scene.draw(worldCtx.__pixi, sceneCam, view, now); }
+    else if (L.chunked) drawChunksPixi(worldCtx.__pixi, cx, cy);
     else if (baked) {
       bakePlatImg = baked;
       var btex = gfx.texture('plat/room/baked/' + L.id, bakePlatImgTex);
@@ -1194,13 +1236,17 @@
     for (i = 0; i < L.entities.length; i++) {
       e = L.entities[i];
       if ((e.dead && e.t !== 'crumble') || e.celOwn) continue;
-      if (e.x * TILE - cx < area.x0 - 48 || e.x * TILE - cx > area.x1 + 16 || e.y * TILE - cy < area.y0 - 64 || e.y * TILE - cy > area.y1 + 16) continue;
+      if ((e.x + (e.w || 1) - 1) * TILE - cx < area.x0 - 48 || e.x * TILE - cx > area.x1 + 16 || (e.y + (e.h || 1) - 1) * TILE - cy < area.y0 - 64 || e.y * TILE - cy > area.y1 + 16) continue;
+      if (L.scene) litOn(worldCtx, (e.x + (e.w || 1) / 2) * TILE, (e.y + (e.h || 1) / 2) * TILE);
       drawEntity(e, worldCtx, cx, cy, now);
+      if (L.scene) worldCtx.restore();
     }
     if (cel && NEU.celView) NEU.celView.drawEnts(worldCtx, cx, cy, 2);
     if (L.draw) L.draw(worldCtx, cx, cy, now);
     heroX = drawX; heroY = drawY;
+    if (L.scene) litOn(worldCtx, drawX, drawY - HH / 2, 0.8);
     if (!(L.frame && L.frame())) paintHero(worldCtx, drawX - cx, drawY - cy, now, false);   /* a framed fight paints him itself, over the boss (heroFront) */
+    if (L.scene) worldCtx.restore();
     if (J && J.drawParts) { worldCtx.save(); worldCtx.translate(-cx, -cy); J.drawParts(worldCtx, dtf || 0.016); worldCtx.restore(); }
     if (L.over) L.over(worldCtx, cx, cy);
     if (api.foreground) api.foreground(worldCtx, cx, cy, L, now, area);
@@ -1767,12 +1813,16 @@
     },
     /* PLAN 9.1: CSS px where a terraria level's spawn stands once opened at this window size (same camera and rounding as placeCamera and draw) */
     spawnScreen: function (id) {
-      var L = levels[id], dpr = window.devicePixelRatio || 1, w = Math.round(window.innerWidth * dpr), h = Math.round(window.innerHeight * dpr), s, vw, vh, px, py, cx, cy;
+      var L = levels[id], dpr = window.devicePixelRatio || 1, w = Math.round(window.innerWidth * dpr), h = Math.round(window.innerHeight * dpr), s, vw, vh, px, py, cx, cy, s0;
       if (!L || L.view !== 'terraria') return null;
-      s = Math.max(1, Math.round(h / 540)); vw = Math.ceil(w / s); vh = Math.ceil(h / s);
+      s = zoomOf(L, h); vw = Math.ceil(w / s); vh = Math.ceil(h / s);
       px = (L.spawn.x + 0.5) * TILE; py = (L.spawn.y + 1) * TILE;
       cx = Math.round(clamp(px + 24 - vw / 2, 0, Math.max(0, L.w * TILE - vw)));
       cy = Math.round(clamp(py - HH - vh / 2, 0, Math.max(0, L.h * TILE - vh)));
+      if (L.camBox) {
+        s0 = L.camBox({ x: px, y: py, vy: 0, onGround: true });
+        if (!s0.free) { cx = Math.round(clamp(boxed(px + 24 - vw / 2, s0.x0, s0.x1, vw), 0, Math.max(0, L.w * TILE - vw))); cy = Math.round(clamp(boxed(py - HH - vh / 2, s0.y0, s0.y1, vh), 0, Math.max(0, L.h * TILE - vh))); }
+      }
       return { x: (Math.round((w - vw * s) / 2) + (px - cx) * s) / dpr, y: (Math.round((h - vh * s) / 2) + (py - cy) * s) / dpr };
     },
     view: function () { return { w: view.w, h: view.h, scale: view.scale }; },
@@ -1820,7 +1870,7 @@
     },
     /* the render alpha camera, hero and (dgn-foes) bodies share: prev step to this step */
     forgive: forgive,
-    pose: heroPose, tint: tint, flashCol: flashCol, alpha: function () { return reduced || !ticked ? 1 : Math.min(1, accumulator / STEP); } };
+    litOn: litOn, pose: heroPose, tint: tint, flashCol: flashCol, alpha: function () { return reduced || !ticked ? 1 : Math.min(1, accumulator / STEP); } };
   NEU.plat = api;
   if (NEU.kernel) NEU.kernel.register('plat', {
     canvas: canvas, tick: tick, open: open, close: close,

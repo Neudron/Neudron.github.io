@@ -1,85 +1,283 @@
-/* dgn-foes.js — the dungeon's foes (B4) and the hero's soul kit.
-   Terraria hardmode dungeon + Calamity dungeon foes, by AI family (terraria.wiki.gg / calamitymod.wiki.gg numbers,
-   speeds are Terraria px/tick x 60; a Terraria px is a world px here). HP counts hits, not Terraria numbers.
-   The hero swings the axe (Z, plat.js) and runs a NEU.kit: hold Z for the equipped soul shot, C for the TP strip.
-   Every attack shows its own shape first (aim line, beam path, mark, sparkle), then fires along it. */
+/* dgn-foes.ts — the church's foes and the hero's soul kit (lane A3, SPEC-FOES).
+   Roster: 5 living/shadow foes + 1 trap:
+     u  Skull  (NPC_34)   — drifts, stops, opens jaw, bites through; down-swing gives dash back.
+     a  Bones  (NPC_273)  — walks/runs, hops 1 tile, winds up arm, strikes in front.
+     G  Cantor (NPC_281)  — stands, sings 3 slow souls (95 px/s); swing returns a soul at 2x (2 dmg, dash refill); hit stops his song.
+     N  Necro  (NPC_283)  — one beam with 1 bounce, dotted first; blinks after 3 casts to a glowing spot (24 f).
+     s  Shade  (19x44)    — procedural black + violet rim + bone eyes; stops/leans/circles at candle light; dies in light; never shares a tile.
+     O  Censer (NPC_70)   — pendulum trap on a chain, 7 tiles, period 168 f.
+   Sexton (E) lives in js/dungeon/sexton.ts (lane A4).
+   State fields exposed on every live foe (for skins/debug):
+     st (0 idle/drift, 1 warn, 2 strike, 3 rest, 4 blink-out), t (s left in state), face (-1|1),
+     atEdge (boolean, shade stopped at candle light), flash (s remaining), aim ({x,y}|null), path (number[]|null), tp ({x,y,t}|null).
+   Single table FOE holds every number and registers on NEU.tune('dungeon.foes').
+   Sprites get frame.mjs's tone pass + 1 px rim baked once per sheet, then scene.tint(x, y) per actor. */
 (function () {
   'use strict';
   var NEU = window.NEU = window.NEU || {};
   var P = NEU.plat, def = P && P.levels && P.levels.dgn;
   if (!def) return;
-  var T = 16, GRAV = 1080, MAXF = 600, HOP = -330, PIT = 1 / 60;
-  var KIND = {
-    u: { s: 'dgSkull', ai: 'skull', hp: 2, v: 60 },
-    U: { s: 'dgSkullG', ai: 'skull', hp: 6, v: 50, flame: 1, big: 1 },
-    a: { s: 'dgBonesB', ai: 'fighter', hp: 3, v: 90, big: 1 },
-    t: { s: 'dgBonesR', ai: 'fighter', hp: 3, v: 80, big: 1 },
-    h: { s: 'dgBonesH', ai: 'fighter', hp: 3, v: 100, big: 1 },
-    j: { s: 'dgBoneLee', ai: 'fighter', hp: 6, v: 220, leap: 1, big: 1 },
-    /* D3: axe-only TTK (fixes600.mjs, 1 dmg per ~0.227 s swing) measured 14.63 s at hp 62. */
-    E: { s: 'dgPaladin', ai: 'fighter', hp: 62, v: 50, hammer: 1, big: 1, stiff: 1 },
-    y: { s: 'dgSniper', ai: 'ranged', hp: 3, v: 59, gun: 'sniper', big: 1 },
-    T: { s: 'dgTactic', ai: 'ranged', hp: 3, v: 70, gun: 'shotgun', big: 1 },
-    C: { s: 'dgCommando', ai: 'ranged', hp: 3, v: 70, gun: 'rocket', big: 1 },
-    N: { s: 'dgNecro', ai: 'caster', hp: 4, spell: 'beam', big: 1 },
-    G: { s: 'dgRagged', ai: 'caster', hp: 4, spell: 'souls', big: 1 },
-    X: { s: 'dgDiabol', ai: 'caster', hp: 4, spell: 'inferno', big: 1 },
-    Y: { s: 'dgWarlock', ai: 'warlock', hp: 4, v: 120, big: 1 },
-    Q: { s: 'dgPhantom', ai: 'spirit', hp: 2, v: 1020, phantom: 1 },
-    s: { s: 'dgSpirit', ai: 'spirit', hp: 2, v: 600 },
-    O: { s: 'dgBall', ai: 'ball', hp: 0 },
-    W: { s: 'dgWheel', ai: 'wheel', hp: 0, v: 90 }
-  };
-  /* Calamity's four Phantom Spirits: normal, sad, angry, happy (the only one that shoots), equal odds */
-  var MOODS = [['dgPhantom', 1020, 0], ['dgPhantomS', 900, 0], ['dgPhantomM', 810, 0], ['dgPhantomL', 720, 1]];
-  /* D8: seconds each attack shows its shape before its hit can land. Single source of truth for
-     the windups below and for fixes601.mjs, which asserts every lead >= 0.4 s. */
-  var TELEGRAPH = { hammer: 0.6, ranged: 1.67, beam: 0.5, souls: 0.5, inferno: 1.67, lunge: 0.4, flame: 0.4, ghost: 0.4 };
-  /* all three guns: first shot 1.67 s after they see you (the ranged lead), then every
-     3.33/3/4 s; a hit sets it back to 2.17/2/2.5 s */
-  var GUN = { sniper: { first: TELEGRAPH.ranged, every: 3.33, hit: 2.17, range: 700, v: 1600 }, shotgun: { first: TELEGRAPH.ranged, every: 3, hit: 2, range: 420, v: 700 },
-    rocket: { first: TELEGRAPH.ranged, every: 4, hit: 2.5, range: 520, v: 300 } };
-  /* casters: first windup 1.67 s; necromancer beams every 0.83 s after, five per cycle; ragged 3 volleys of 3 souls
-     0.33 s apart, 1 s between volleys; diabolist 3 bolts, 1.67 s each, then it teleports */
-  var SPELL = { beam: { first: 1.67, next: 0.83, per: 5, cycle: 7.5, hitTp: 0.5 }, souls: { first: 1.67, next: 1, per: 3, cycle: 9, hitTp: 0 },
-    inferno: { first: TELEGRAPH.inferno, next: 1.67, per: 3, cycle: 6.67, hitTp: 1 } };
-  var PHANTOM = ['* Wails echo through the dilapidated dungeon halls...', '* Long-dead prisoners seek their zealous revenge...'];
-  var foes = [], shots = [], pops = [], fxs = [], dying = [], kit = null, F = { x: 0, y: 0, fx: 1, fy: 0 }, box = { AX: 0, AY: 0, AW: 640, AH: 360 }, lastDir = 0;
+  var T = 16, GRAV = 1080, MAXF = 600, FPS = 60;
 
-  function sheet(k) { return NEU.dgSheets && NEU.dgSheets[k]; }
-  function enc() { return !!(NEU.dgnPolt && NEU.dgnPolt.on && NEU.dgnPolt.on()); }   /* the chamber fight is engaged: it answers for the kit's targets, damage and hits */
+  /* ── single source of truth ────────────────────────────────────────── */
+  var FOE: any = {
+    rules: {
+      hurtInv: 60,       /* f safety after a hit (was 40) */
+      minWarn: 18,       /* higher tiers never cut a warning under 18 f */
+      maxAwake: 3,       /* at most 3 non-trap foes awake at once */
+      dashCancel: 9,     /* f after which dash cancels stagger */
+      hitFreeze: 3,      /* f */
+      hitShake: 0.38,    /* ~2 px (MAXX=14 * trauma^2) */
+      killFreeze: 5,     /* f */
+      killShake: 0.46,   /* ~3 px */
+      returnFreeze: 4,   /* f */
+      returnShake: 0.38, /* ~2 px */
+      hurtFreeze: 6,     /* f */
+      hurtShake: 0.60,   /* ~5 px */
+      wine: 8,           /* f wine frame edge on hurt */
+      flash: 2,          /* f bone hit flash on foe */
+      wakePad: 112       /* px outside view considered active */
+    },
+    u: {
+      name: 'skull', s: 'dgSkull', ai: 'skull', hp: 2, v: 60, lungeV: 150,
+      warn: 24, hit: 18, rest: 24, cd: 90, range: 180,
+      tone: [0.9, 0.86, 1], rim: [40, 32, 60]
+    },
+    a: {
+      name: 'bones', s: 'dgBonesB', ai: 'fighter', hp: 3, v: 60, runV: 90, hop: -210,
+      warn: 22, hit: 6, rest: 26, reach: 28, runRange: 96,
+      tone: [0.72, 0.68, 0.86], rim: [36, 28, 54]
+    },
+    G: {
+      name: 'cantor', s: 'dgRagged', ai: 'cantor', hp: 3, v: 0,
+      soulV: 95, soulCount: 3, soulSpread: 0.24, returnMult: 2, returnDmg: 2,
+      warn: 32, hit: 6, rest: 40, range: 320,
+      tone: [0.8, 0.74, 0.9], rim: [36, 28, 54]
+    },
+    N: {
+      name: 'necro', s: 'dgNecro', ai: 'necro', hp: 3, v: 0,
+      bounces: 1, beamLen: 640, casts: 3, tpGlow: 24,
+      warn: 36, hit: 12, rest: 46, range: 360,
+      tone: [0.8, 0.74, 0.9], rim: [36, 28, 54]
+    },
+    s: {
+      name: 'shade', s: null, ai: 'shade', hp: 1, v: 70, lungeV: 135,
+      w: 19, h: 44, warn: 28, hit: 20, rest: 32, sepDist: 16, range: 260,
+      body: [9, 7, 15], rim: [74, 66, 104], eye: [226, 220, 234]
+    },
+    O: {
+      name: 'censer', s: 'dgBall', ai: 'censer', hp: 0, v: 0,
+      len: 7, period: 168, maxAngle: 0.62,
+      tone: [0.7, 0.62, 0.7], rim: [30, 22, 40]
+    }
+  };
+  if (NEU.tune && NEU.tune.table) NEU.tune.table('dungeon.foes', FOE);
+
+  /* Compatibility views derived from FOE (one source of truth for studio, dungeon.ts, tests) */
+  var KIND: any = { u: FOE.u, a: FOE.a, G: FOE.G, N: FOE.N, s: FOE.s, O: FOE.O };
+  var SPELL: any = {
+    souls: { get first() { return FOE.G.warn / FPS; }, get next() { return FOE.G.rest / FPS; }, per: FOE.G.soulCount, get cycle() { return (FOE.G.warn + FOE.G.hit + FOE.G.rest) / FPS; }, hitTp: 0 },
+    beam: { get first() { return FOE.N.warn / FPS; }, get next() { return FOE.N.rest / FPS; }, per: FOE.N.casts, get cycle() { return (FOE.N.warn + FOE.N.hit + FOE.N.rest) * FOE.N.casts / FPS; }, hitTp: 0 }
+  };
+  var TELEGRAPH: any = {
+    get skull() { return FOE.u.warn / FPS; },
+    get bones() { return FOE.a.warn / FPS; },
+    get cantor() { return FOE.G.warn / FPS; },
+    get necro() { return FOE.N.warn / FPS; },
+    get shade() { return FOE.s.warn / FPS; },
+    get souls() { return FOE.G.warn / FPS; },
+    get beam() { return FOE.N.warn / FPS; }
+  };
+
+  var foes: any[] = [], shots: any[] = [], pops: any[] = [], fxs: any[] = [], dying: any[] = [];
+  var kit: any = null, F = { x: 0, y: 0, fx: 1, fy: 0 }, box = { AX: 0, AY: 0, AW: 640, AH: 360 };
+  var lastDir = 0, wineT = 0, hurtStagger = 0, foeFreeze = 0;
+
+  /* ── helpers ───────────────────────────────────────────────────────── */
+  function sheet(k) { return k && NEU.dgSheets && NEU.dgSheets[k]; }
+  function enc() { return !!(NEU.dgnPolt && NEU.dgnPolt.on && NEU.dgnPolt.on()); }
   function sgn(v) { return v > 0 ? 1 : v < 0 ? -1 : 0; }
   function rnd() { return Math.random(); }
   function hero() { return P.hero(); }
   function hx() { return hero().x; }
   function hy() { return hero().y - P.hh / 2; }
   function solidAt(px, py) { return P.solid(Math.floor(px / T), Math.floor(py / T)); }
+  function hasFloor(px, py) { var tx = Math.floor(px / T), ty = Math.floor(py / T); return P.solid(tx, ty) || P.cell(tx, ty) === '='; }
+  function nearEdge(x, y, dir) {
+    if (!dir) return false;
+    var standing = hasFloor(x, y + 4) || hasFloor(x - P.hw, y + 4) || hasFloor(x + P.hw, y + 4);
+    if (!standing) return false;
+    return !hasFloor(x + dir * T, y + 4);
+  }
+  function litAt(x, y) { return !!(NEU.dungeon && NEU.dungeon.lit && NEU.dungeon.lit(x, y)); }
+  function warnSec(frames) { return Math.max(FOE.rules.minWarn, frames) / FPS; }
+  function sound(name, e) {
+    if (P.replaying()) return;
+    if (NEU.dungeon && NEU.dungeon.sound) NEU.dungeon.sound(name, e ? { x: e.x / T } : undefined);
+  }
+  function freeze(frames) {
+    if (P.reduced() || P.replaying() || (NEU.settings && NEU.settings.hitstop)) return;
+    foeFreeze = Math.max(foeFreeze, frames / FPS);
+  }
   function seeLine(x0, y0, x1, y1) {
-    var d = Math.sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0)), n = Math.ceil(d / 8), i;
+    var d = Math.hypot(x1 - x0, y1 - y0), n = Math.ceil(d / 8), i;
     for (i = 1; i < n; i++) if (solidAt(x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n)) return false;
     return true;
   }
-  /* a ground foe's feet belong on the first standable tile under its spawn char — a char that floats
-     (d3's 'a' sits two tiles over the floor) must not materialize with its head inside the ceiling */
-  function floorBelow(x, y) { var fy = y + 1; while (fy < y + 200 && !P.solid(x, fy) && P.cell(x, fy) !== '=') fy++; return fy; }
-  function spawn(k, x, y, sp?) {
-    var d = KIND[k], sh, m, f;
-    if (!d) return null;
-    f = { k: k, d: d, s: d.s, v: d.v, x: (x + 0.5) * T, y: 0, vx: 0, vy: 0, hp: d.hp, face: -1, t: 0, a: 0, n: 0, st: 0, sp: sp || null, walked: 0, flash: 0, cd: 0, shoots: 0, born: 0 };
-    /* R6: summoned foes have no spawner, so remember the zone they were created in. */
-    if (!sp && def.zoneAt) { var oz = def.zoneAt(f.x, (y + 0.5) * T); if (oz) f.zoneId = oz.id; }
-    if (d.phantom) { m = MOODS[(rnd() * 4) | 0]; f.s = m[0]; f.v = m[1]; f.shoots = m[2]; }
-    sh = sheet(f.s); f.w = sh && sh.hit ? sh.hit.w : 16; f.h = sh && sh.hit ? sh.hit.h : 16; f.r = Math.min(f.w, f.h) / 2;
-    f.y = d.ai === 'fighter' || d.ai === 'ranged' || d.ai === 'caster' || d.ai === 'warlock' ? floorBelow(x, y) * T - f.h / 2 : (y + 0.5) * T;
-    if (d.ai === 'ball') { f.px = f.x; f.py = (y + 0.5) * T; f.len = 9 * T; }
-    if (d.ai === 'wheel') { f.dx = 1; f.dy = 0; f.cx = x; f.cy = y; f.pr = 0; }
-    if (d.ai === 'ranged') f.t = -1;
-    if (d.ai === 'caster') { f.t = SPELL[d.spell].first; f.cyc = SPELL[d.spell].cycle; }
-    foes.push(f); return f;
+  function floorBelow(x, y) {
+    var fy = y + 1;
+    while (fy < y + 200 && !P.solid(x, fy) && P.cell(x, fy) !== '=') fy++;
+    return fy;
   }
-  /* ── bodies that walk: Terraria NPC gravity (0.3 px/tick^2) and tile collision, jumpthru shelves from above ── */
+  function onScreen(x, y, m) {
+    var v = P.view(), c = P.cam();
+    return x > c.x - m && x < c.x + v.w + m && y > c.y - m && y < c.y + v.h + m;
+  }
+  function active(f) {
+    var v = P.view(), pad = FOE.rules.wakePad;
+    return onScreen(f.x, f.y, pad) || (Math.abs(f.x - hx()) < v.w * 0.8 && Math.abs(f.y - hy()) < v.h * 0.8);
+  }
+
+  /* ── baked tone pass + 1 px rim (frame.mjs spr(), once per sheet) ──── */
+  var toned: Record<string, { src: any; cv: HTMLCanvasElement; fw: number; fh: number; frames: number } | null> = {};
+  var shadeCache: HTMLCanvasElement[] | null = null;
+
+  function bakeTone(k, d) {
+    if (!d || !d.s || !d.rim) return null;
+    var sh = sheet(d.s), L = NEU.dungeonLook, im = sh && L && L.sheet ? L.sheet(d.s) : null;
+    if (!im) return null;
+    var cached = toned[d.s];
+    if (cached && cached.src === im) return cached;
+    if (typeof document === 'undefined') return null;
+    var iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height;
+    var fw = sh.fw || iw, fh = sh.fh || ih, frames = Math.max(1, Math.min(sh.frames || 1, Math.floor(ih / fh)));
+    if (!iw || !ih || fw > iw || fh > ih) return null;
+    var cv = document.createElement('canvas');
+    cv.width = fw + 2; cv.height = (fh + 2) * frames;
+    var g = cv.getContext && cv.getContext('2d');
+    if (!g || !g.drawImage || !g.getImageData || !g.putImageData) return null;
+    var srcCv = document.createElement('canvas'); srcCv.width = fw; srcCv.height = fh;
+    var sg = srcCv.getContext && srcCv.getContext('2d');
+    if (!sg || !sg.getImageData) return null;
+    var tone = d.tone || [1, 1, 1], rim = d.rim, desat = tone[0] < 1;
+    var dst = g.createImageData(cv.width, cv.height), dd = dst.data;
+    try {
+      for (var fr = 0; fr < frames; fr++) {
+        sg.clearRect(0, 0, fw, fh);
+        sg.drawImage(im, 0, fr * fh, fw, fh, 0, 0, fw, fh);
+        var sd = sg.getImageData(0, 0, fw, fh).data;
+        var oy = fr * (fh + 2);
+        var ok = function (x, y) { return x >= 0 && y >= 0 && x < fw && y < fh && sd[(y * fw + x) * 4 + 3] > 100; };
+        for (var y = -1; y <= fh; y++) for (var x = -1; x <= fw; x++) {
+          var di = ((oy + y + 1) * (fw + 2) + (x + 1)) * 4;
+          if (ok(x, y)) {
+            var si = (y * fw + x) * 4;
+            var r = sd[si], gr = sd[si + 1], b = sd[si + 2];
+            if (desat) {
+              var l = r * 0.3 + gr * 0.55 + b * 0.15;
+              r = l * 1.12 + (r - l) * 0.35 + 8;
+              gr = l * 1.02 + (gr - l) * 0.30 + 4;
+              b = l * 1.10 + (b - l) * 0.30 + 12;
+            }
+            dd[di] = Math.max(0, Math.min(255, Math.round(r * tone[0])));
+            dd[di + 1] = Math.max(0, Math.min(255, Math.round(gr * tone[1])));
+            dd[di + 2] = Math.max(0, Math.min(255, Math.round(b * tone[2])));
+            dd[di + 3] = 255;
+          } else if (ok(x - 1, y) || ok(x + 1, y) || ok(x, y - 1) || ok(x, y + 1)) {
+            dd[di] = rim[0]; dd[di + 1] = rim[1]; dd[di + 2] = rim[2]; dd[di + 3] = 230;
+          }
+        }
+      }
+      g.putImageData(dst, 0, 0);
+      (cv as any).__neuStatic = true;
+      var entry = { src: im, cv: cv, fw: fw, fh: fh, frames: frames };
+      toned[d.s] = entry;
+      return entry;
+    } catch (e) {
+      toned[d.s] = null;
+      return null;
+    }
+  }
+
+  /* Procedural shade poses baked once: 0 rest, 1 lean/warn (thinned & leaning +x), 2 lunge (+x). Origin bottom-center (12, 46). */
+  function bakeShades() {
+    if (shadeCache) return shadeCache;
+    if (typeof document === 'undefined') return null;
+    var W = 28, H = 48, cx = 12, body = FOE.s.body, rim = FOE.s.rim, eye = FOE.s.eye;
+    var poses: HTMLCanvasElement[] = [];
+    for (var p = 0; p < 3; p++) {
+      var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+      var g = cv.getContext && cv.getContext('2d');
+      if (!g) return null;
+      var thin = p === 1 ? 0.80 : p === 2 ? 0.72 : 1.0;
+      var leanK = p === 1 ? 0.14 : p === 2 ? 0.24 : 0;
+      var poseRim = p === 0 ? rim : [104, 92, 144];
+      for (var j = 0; j < 40; j++) {
+        var shift = Math.round((34 - j) * leanK);
+        for (var i = -9; i <= 9; i++) {
+          var hw = (j < 12 ? Math.sqrt(144 - (12 - j) * (12 - j)) * 0.62 : 8 - (j - 12) * 0.12 + Math.sin(j / 3 + i) * 1.4) * thin;
+          if (Math.abs(i) <= hw && !(j > 28 && (i + j + p) % 5 === 0)) {
+            var isRim = Math.abs(i) > hw - 1.6 || j === 0;
+            var col = isRim ? poseRim : body;
+            g.fillStyle = 'rgba(' + col[0] + ',' + col[1] + ',' + col[2] + ',0.94)';
+            g.fillRect(cx + i + shift, 2 + j, 1, 1);
+          }
+        }
+      }
+      var eyeShift = Math.round(25 * leanK) + (p === 2 ? 1 : 0);
+      var eyeH = p === 1 ? 2 : 3;
+      g.fillStyle = 'rgb(' + eye[0] + ',' + eye[1] + ',' + eye[2] + ')';
+      g.fillRect(cx - 4 + eyeShift, 11 + (p === 1 ? 1 : 0), 2, eyeH);
+      g.fillRect(cx + 3 + eyeShift, 11 + (p === 1 ? 1 : 0), 2, eyeH);
+      (cv as any).__neuStatic = true;
+      poses.push(cv);
+    }
+    shadeCache = poses;
+    return poses;
+  }
+
+  /* ── spawning ──────────────────────────────────────────────────────── */
+  function shadeOnTile(tx, ty) {
+    for (var i = 0; i < foes.length; i++) {
+      var f = foes[i];
+      if (!f.dead && f.k === 's' && Math.floor(f.x / T) === tx && Math.floor(f.y / T) === ty) return true;
+    }
+    return false;
+  }
+  function spawn(k, x, y, sp?) {
+    var d = KIND[k], sh, f, fx = (x + 0.5) * T, fy;
+    if (!d) return null;
+    if ((k === 's' || k === 'u') && NEU.save && NEU.save.flagged && NEU.save.flagged('polt_dead')) return null;
+    if (k === 's') {
+      fy = (y + 0.5) * T;
+      /* Shades never spawn in light and never share a tile */
+      if (litAt(fx, fy) || shadeOnTile(Math.floor(fx / T), Math.floor(fy / T))) return null;
+    }
+    sh = sheet(d.s);
+    var w = d.w || (sh && sh.hit ? sh.hit.w : 16);
+    var h = d.h || (sh && sh.hit ? sh.hit.h : 16);
+    f = {
+      k: k, d: d, s: d.s, v: d.v, x: fx, y: 0, vx: 0, vy: 0, hp: d.hp,
+      face: -1, t: 0, st: 0, n: 0, sp: sp || null, walked: 0, flash: 0, cd: 0,
+      born: 0, awake: false, atEdge: false, aim: null, path: null, tp: null,
+      w: w, h: h, r: Math.min(w, h) / 2
+    };
+    if (!sp && def.zoneAt) { var oz = def.zoneAt(f.x, (y + 0.5) * T); if (oz) f.zoneId = oz.id; }
+    var grounded = d.ai === 'fighter' || d.ai === 'cantor' || d.ai === 'necro';
+    f.y = grounded ? floorBelow(x, y) * T - f.h / 2 : (y + 0.5) * T;
+    if (d.ai === 'censer') { f.px = f.x; f.py = (y + 0.5) * T; f.len = ((sp && sp.len) || d.len || 7) * T; f.period = d.period; }
+    if (d.ai === 'skull') f.cd = 0.6;
+    if (d.ai === 'cantor') { f.st = 3; f.t = d.rest / FPS * 0.5; }
+    if (d.ai === 'necro') { f.st = 3; f.t = d.rest / FPS * 0.5; }
+    if (d.ai === 'shade') { f.cd = 0.3; }
+    foes.push(f);
+    return f;
+  }
+
+  /* ── bodies & collisions ───────────────────────────────────────────── */
   function boxHits(f, x, y, dy, oldB) {
-    var x0 = Math.floor((x - f.w / 2) / T), x1 = Math.floor((x + f.w / 2 - 0.01) / T), y0 = Math.floor((y - f.h / 2) / T), y1 = Math.floor((y + f.h / 2 - 0.01) / T), tx, ty;
+    var x0 = Math.floor((x - f.w / 2) / T), x1 = Math.floor((x + f.w / 2 - 0.01) / T);
+    var y0 = Math.floor((y - f.h / 2) / T), y1 = Math.floor((y + f.h / 2 - 0.01) / T), tx, ty;
     for (ty = y0; ty <= y1; ty++) for (tx = x0; tx <= x1; tx++)
       if (P.solid(tx, ty) || (dy > 0 && P.cell(tx, ty) === '=' && oldB <= ty * T + 0.01)) return true;
     return false;
@@ -87,11 +285,13 @@
   function body(f, dt) {
     var n, i, sx, sy, ob, hitX = false;
     f.vy = Math.min(MAXF, f.vy + GRAV * dt); f.ground = false;
-    n = Math.max(1, Math.ceil(Math.max(Math.abs(f.vx), Math.abs(f.vy)) * dt / 4)); sx = f.vx * dt / n; sy = f.vy * dt / n;
+    n = Math.max(1, Math.ceil(Math.max(Math.abs(f.vx), Math.abs(f.vy)) * dt / 4));
+    sx = f.vx * dt / n; sy = f.vy * dt / n;
     for (i = 0; i < n; i++) {
       if (!boxHits(f, f.x + sx, f.y, 0, 0)) f.x += sx; else hitX = true;
       ob = f.y + f.h / 2;
-      if (!boxHits(f, f.x, f.y + sy, sy, ob)) f.y += sy; else { if (sy > 0) f.ground = true; f.vy = 0; sy = 0; }
+      if (!boxHits(f, f.x, f.y + sy, sy, ob)) f.y += sy;
+      else { if (sy > 0) f.ground = true; f.vy = 0; sy = 0; }
     }
     if (f.ground) f.walked += Math.abs(f.vx) * dt;
     return hitX;
@@ -101,254 +301,363 @@
     return h.x + P.hw > f.x - f.w / 2 && h.x - P.hw < f.x + f.w / 2 && h.y > f.y - f.h / 2 && h.y - P.hh < f.y + f.h / 2;
   }
   function hurtHero(n, dir) {
-    var h = hero();
+    var h = hero(), before = h.hp, shielded;
     if (h.dead > 0 || h.inv > 0 || P.replaying()) return;
     lastDir = dir || sgn(h.x - F.x) || 1;
-    if (kit && kit.hit(n)) { h.inv = P.C.hurtInv; fxs.push({ x: h.x, y: h.y - 6, t: 0.4, d: 0.4, k: 'fxGigHitV' }); }
-  }
-  function shoot(o) { o.age = 0; o.r = o.r || 4; shots.push(o); return o; }
-  function aimAt(f, sp, spread?) { var a = Math.atan2(hy() - f.y, hx() - f.x) + (spread || 0); return { vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, a: a }; }
-
-  /* foe shot sprites (img/act4/vfx, CC0/AI sources — see .opencode/plans/vfx-assets.md).
-     A missing file just falls back to the old glow+rect, same as before. */
-  var FXS = { bullet: 'dgFxBullet', pellet: 'dgFxPellet', soul: 'dgFxSoul', flame: 'dgFxFlame', ghost: 'dgFxGhost', bolt: 'dgFxBolt' };
-  function fxIm(k) {
-    var sh = k && NEU.dgSheets && NEU.dgSheets[k];
-    if (!sh) return null;
-    /* Draw the alpha-cleaned dungeon sprites for projectiles too. */
-    return NEU.dungeonLook && NEU.dungeonLook.sheet ? NEU.dungeonLook.sheet(k) : NEU.sheetReady(sh);
-  }
-  /* ART-BIBLE §7 colour roles + dungeon ramp helpers (fallbacks match core/juice.ts ROLE). */
-  function roleCol(k, prop, fb) { var r = NEU.juice && NEU.juice.role && NEU.juice.role[k]; return (r && r[prop]) || fb; }
-  function dgnStep(i, fb) { var r = NEU.engineLook && NEU.engineLook.ramp && NEU.engineLook.ramp('dungeon'); return (r && r[i]) || fb; }
-  /* Crisp pixel-art role-coded enemy projectile (1px dark rim + core + small glint, integer px)
-     so bullet/pellet/rocket/bolt never clash with pickup gold (#FFD25E) or hazard orange (#FF7A2E). */
-  function drawRoleShot(c, s, core, rim) {
-    var x = s.dx | 0, y = s.dy | 0;
-    if (s.k === 'pellet') {
-      P.fr(c, x - 3, y - 3, 6, 6, rim);
-      P.fr(c, x - 2, y - 2, 4, 4, core);
-      P.fr(c, x - 1, y - 1, 2, 1, '#FFB0C4');
+    /* kit.hit(n) returns true when the shield absorbed it, false after calling hurtPlayer -> P.hurt() */
+    shielded = kit ? kit.hit(n) : (P.hurt(n, lastDir), false);
+    var baseInv = P.C.hurtInv !== 0.67 ? P.C.hurtInv : FOE.rules.hurtInv / FPS;
+    if (shielded) {
+      var mul = NEU.boss && NEU.boss.iframes ? NEU.boss.iframes(1) : 1;
+      h.inv = Math.max(h.inv, baseInv * mul);
+      fxs.push({ x: h.x, y: h.y - 6, t: 0.4, d: 0.4, k: 'fxGigHitV' });
       return;
     }
-    if (s.k === 'bolt') {
-      /* Diamond enemy bolt: distinct shape + crimson role hue */
-      P.fr(c, x - 1, y - 5, 2, 10, rim);
-      P.fr(c, x - 3, y - 3, 6, 6, rim);
-      P.fr(c, x - 5, y - 1, 10, 2, rim);
-      P.fr(c, x - 1, y - 4, 2, 8, core);
-      P.fr(c, x - 2, y - 2, 4, 4, core);
-      P.fr(c, x - 4, y - 1, 8, 2, core);
-      P.fr(c, x - 1, y - 1, 2, 2, '#FFD0DC');
-      return;
-    }
-    if (s.k === 'rocket') {
-      var horiz = Math.abs(s.vx || 0) >= Math.abs(s.vy || 0);
-      var sx = s.vx >= 0 ? 1 : -1, sy = s.vy >= 0 ? 1 : -1;
-      if (horiz) {
-        P.fr(c, x - 6, y - 3, 12, 6, rim);
-        P.fr(c, x - 5, y - 2, 10, 4, core);
-        P.fr(c, x + sx * 4, y - 1, 2, 2, '#FFD0DC');
-        P.fr(c, x - sx * 7, y - 1, 2, 2, roleCol('hazard', 'core', '#FF7A2E'));
-      } else {
-        P.fr(c, x - 3, y - 6, 6, 12, rim);
-        P.fr(c, x - 2, y - 5, 4, 10, core);
-        P.fr(c, x - 1, y + sy * 4, 2, 2, '#FFD0DC');
-        P.fr(c, x - 1, y - sy * 7, 2, 2, roleCol('hazard', 'core', '#FF7A2E'));
+    if (h.hp < before) {
+      if (P.C.hurtInv > 0 && baseInv > P.C.hurtInv) h.inv *= baseInv / P.C.hurtInv;
+      if (nearEdge(h.x, h.y, lastDir)) h.vx = 0;
+      fxs.push({ x: h.x, y: h.y - 6, t: 0.4, d: 0.4, k: 'fxGigHitV' });
+      hurtStagger = FOE.rules.dashCancel / FPS;
+      if (!P.reduced()) {
+        wineT = FOE.rules.wine / FPS;
+        freeze(FOE.rules.hurtFreeze);
+        if (NEU.juice && NEU.juice.hit) NEU.juice.hit('medium', { zone: 'dungeon', shake: FOE.rules.hurtShake, colour: '#8C2F4A' });
       }
-      return;
-    }
-    /* 'bullet': crisp elongated round/streak with dark rim */
-    var bh = Math.abs(s.vx || 0) >= Math.abs(s.vy || 0);
-    if (bh) {
-      P.fr(c, x - 5, y - 3, 10, 6, rim);
-      P.fr(c, x - 4, y - 2, 8, 4, core);
-      P.fr(c, x - 2, y - 1, 4, 1, '#FFB0C4');
-    } else {
-      P.fr(c, x - 3, y - 5, 6, 10, rim);
-      P.fr(c, x - 2, y - 4, 4, 8, core);
-      P.fr(c, x - 1, y - 2, 1, 4, '#FFB0C4');
     }
   }
-  function fxShot(c, s, k) {
-    var im = fxIm(k), sh = im && NEU.dgSheets[k], w, h;
-    if (!im) return false;
-    w = sh.fw || sh.w; h = sh.fh || sh.h;
-    c.save(); c.translate(s.dx | 0, s.dy | 0); c.rotate(Math.atan2(s.vy || 0, s.vx || 1));
-    c.drawImage(im, 0, 0, w, h, (-w / 2) | 0, (-h / 2) | 0, w, h); c.restore();
-    return true;
+  function shoot(o) { o.age = 0; o.r = o.r || 6; shots.push(o); return o; }
+
+  /* ── room leash ────────────────────────────────────────────────────── */
+  function zoneOf(f) {
+    var zs = def.zones, i, id = f.sp ? f.sp.zone : f.zoneId;
+    if (f.sp && f.sp.box) return f.sp.box;
+    if (!id || !zs) return null;
+    for (i = 0; i < zs.length; i++) if (zs[i].id === id) return zs[i];
+    return null;
+  }
+  function zoneClamp(f, p) {
+    var z = zoneOf(f);
+    if (!z || !p) return p;
+    p.x = Math.max((z.x + 0.5) * T, Math.min((z.x + z.w - 0.5) * T, p.x));
+    p.y = Math.max((z.y + 0.5) * T, Math.min((z.y + z.h - 0.5) * T, p.y));
+    return p;
+  }
+  function leash(f) { zoneClamp(f, f); }
+  function inRoom(f) {
+    var z = zoneOf(f), h = hero();
+    return !z || (h.x >= z.x * T && h.x < (z.x + z.w) * T && h.y > z.y * T && h.y <= (z.y + z.h) * T);
   }
 
-    /* ── AI families ───────────────────────────────────────────────────── */
-  function fighter(f, dt) {
-    var d = f.d, dx = hx() - f.x, stuck, v;
-    if (f.st === 1) { f.t -= dt; f.vx *= 0.8; if (f.t <= 0) { throwHammer(f); f.st = 0; f.cd = 3; } body(f, dt); return; }
-    if (f.turn > 0) f.turn -= dt; else f.face = sgn(dx) || f.face;
-    v = f.face * f.v;
-    f.vx += Math.max(-f.v * 4 * dt, Math.min(f.v * 4 * dt, v - f.vx));
-    stuck = body(f, dt);
-    if (stuck && f.ground) f.vy = HOP;
-    if (Math.abs(f.vx) < 8) f.stall = (f.stall || 0) + dt; else f.stall = 0;
-    if (f.stall > 2) { f.turn = 2; f.face = -f.face; f.stall = 0; }
-    if (d.leap && f.ground && (f.cd -= dt) <= 0 && Math.abs(dx) < 96 && Math.abs(hy() - f.y) < 40) { f.vx = sgn(dx) * 360; f.vy = -300; f.cd = 2; }
-    if (d.hammer && (f.cd -= dt) <= 0 && Math.abs(dx) < 25 * T && onScreen(f.x, f.y, 2 * T) && seeLine(f.x, f.y, hx(), hy())) { f.st = 1; f.t = TELEGRAPH.hammer; f.aim = { x: hx(), y: hy() }; }
-  }
-  function throwHammer(f) { var a = Math.atan2(f.aim.y - f.y, f.aim.x - f.x); shoot({ k: 'hammer', x: f.x, y: f.y - 8, vx: Math.cos(a) * 360, vy: Math.sin(a) * 360, r: 12, life: 2.2, back: 0.9, home: f, ghost: 1 }); }
-  function ranged(f, dt) {
-    var g = GUN[f.d.gun], dx = hx() - f.x, d = Math.sqrt(dx * dx + (hy() - f.y) * (hy() - f.y)), see = d < g.range && onScreen(f.x, f.y, 2 * T) && seeLine(f.x, f.y - 6, hx(), hy());
-    if (see && f.ground) {
-      f.vx *= 0.7; f.face = sgn(dx) || f.face; body(f, dt);
-      if (f.t < 0) f.t = g.first;
-      f.t -= dt;
-      if (f.t > 0.25) f.aim = { x: hx(), y: hy() };
-      f.warn = f.t < 1;
-      if (f.t <= 0) { fire(f, g); f.t = g.every; f.warn = false; }
-      return;
+  /* ── ray for Necro beam (1 bounce max) ─────────────────────────────── */
+  function beamPath(x, y, a, maxB?) {
+    var lim = maxB !== undefined ? maxB : FOE.N.bounces;
+    var pts = [x, y], vx = Math.cos(a) * 4, vy = Math.sin(a) * 4, n, len = FOE.N.beamLen, b = 0;
+    for (n = 0; n < len / 4; n++) {
+      var hxWall = solidAt(x + vx, y), hyWall = solidAt(x, y + vy);
+      if (hxWall || hyWall) {
+        if (b >= lim) break;
+        if (hxWall) vx = -vx;
+        if (hyWall) vy = -vy;
+        pts.push(x, y); b++;
+      }
+      x += vx; y += vy;
     }
-    f.warn = false; if (f.t >= 0 && !see) f.t = Math.max(f.t, 0.5);
-    f.face = sgn(dx) || f.face; f.vx += Math.max(-f.v * 4 * dt, Math.min(f.v * 4 * dt, f.face * f.v - f.vx));
-    if (body(f, dt) && f.ground) f.vy = HOP;
+    pts.push(x, y);
+    return pts;
   }
-  function fire(f, g) {
-    var a = Math.atan2(f.aim.y - (f.y - 6), f.aim.x - f.x), k;
-    if (f.d.gun === 'shotgun') { for (k = -1; k <= 1; k++) shoot({ k: 'pellet', x: f.x, y: f.y - 6, vx: Math.cos(a + k * 0.15) * g.v, vy: Math.sin(a + k * 0.15) * g.v, life: 1 }); }
-    else shoot({ k: f.d.gun === 'rocket' ? 'rocket' : 'bullet', x: f.x + f.face * 10, y: f.y - 6, vx: Math.cos(a) * g.v, vy: Math.sin(a) * g.v, life: 2, boom: f.d.gun === 'rocket' ? 32 : 0 });
+  function onBeam(p) {
+    if (!p) return false;
+    var i, ax, ay, bx, by, t, qx, qy, L;
+    for (i = 0; i + 3 < p.length; i += 2) {
+      ax = p[i]; ay = p[i + 1]; bx = p[i + 2]; by = p[i + 3];
+      L = (bx - ax) * (bx - ax) + (by - ay) * (by - ay) || 1;
+      t = Math.max(0, Math.min(1, ((hx() - ax) * (bx - ax) + (hy() - ay) * (by - ay)) / L));
+      qx = ax + (bx - ax) * t; qy = ay + (by - ay) * t;
+      if (Math.abs(hx() - qx) < P.hw + 2 && Math.abs(hy() - qy) < P.hh / 2 + 2) return true;
+    }
+    return false;
   }
-  /* Terraria Caster AI: a floor tile with 3x4 clear air above and a dungeon wall behind, inside 41x41 tiles round you
-     (where you will be in 0.33 s) and more than 5 tiles away; prefer one on screen */
+
+  /* ── teleport spot for Necro ───────────────────────────────────────── */
   function spot(f) {
-    var h = hero(), cx = Math.floor((h.x + h.vx * 0.33) / T), cy = Math.floor((h.y + h.vy * 0.33) / T), i, x, y, a, b, ok, v = P.view(), c = P.cam();
+    var h = hero(), cx = Math.floor(h.x / T), cy = Math.floor(h.y / T), i, x, y, a, b, ok, v = P.view(), c = P.cam();
     for (i = 0; i < 80; i++) {
-      x = cx - 20 + ((rnd() * 41) | 0); y = cy - 20 + ((rnd() * 41) | 0);
+      x = cx - 16 + ((rnd() * 33) | 0); y = cy - 12 + ((rnd() * 25) | 0);
       if (Math.abs(x - cx) <= 5 && Math.abs(y - cy) <= 5) continue;
       if (!P.solid(x, y) || P.solid(x, y - 1)) continue;
       ok = P.cell(x, y - 1) !== ' ';
       for (a = -1; a <= 1 && ok; a++) for (b = 1; b <= 4 && ok; b++) if (P.solid(x + a, y - b)) ok = false;
-      if (ok && i < 60 && ((x * T < c.x || x * T > c.x + v.w || y * T < c.y || y * T > c.y + v.h))) continue;
-      if (ok) return zoneClamp(f, { x: (x + 0.5) * T, y: y * T - f.h / 2, t: 0.5 });
+      if (ok && i < 60 && (x * T < c.x || x * T > c.x + v.w || y * T < c.y || y * T > c.y + v.h)) continue;
+      if (ok) return zoneClamp(f, { x: (x + 0.5) * T, y: y * T - f.h / 2, t: FOE.N.tpGlow / FPS });
     }
     return null;
   }
-  function caster(f, dt) {
-    var sp = SPELL[f.d.spell];
-    body(f, dt); f.vx = 0; f.face = sgn(hx() - f.x) || f.face;
-    if (f.tp) { f.tp.t -= dt; if (f.tp.t <= 0) { f.x = f.tp.x; f.y = f.tp.y; f.tp = null; f.n = 0; f.t = sp.first; f.mute = false; f.cyc = sp.cycle; } return; }
-    f.cyc -= dt;
-    if (f.cyc <= 0 || f.n >= sp.per * (f.d.spell === 'souls' ? 3 : 1)) { f.tp = spot(f); if (!f.tp) { f.n = 0; f.cyc = sp.cycle; } return; }
-    if (f.mute || !onScreen(f.x, f.y, 2 * T)) return;
-    f.t -= dt;
-    if (f.d.spell === 'beam') {
-      if (f.t < TELEGRAPH.beam && !f.path) f.path = beamPath(f.x, f.y - 8, Math.atan2(hy() - f.y + 8, hx() - f.x) + (rnd() - 0.5) * 0.1);
-      if (f.t <= 0) { shoot({ k: 'beam', x: f.x, y: f.y, vx: 0, vy: 0, life: 0.15, path: f.path, hit: 1 }); f.path = null; f.n++; f.t = sp.next; }
-    } else if (f.d.spell === 'souls') {
-      if (f.t <= 0) { var o = aimAt(f, 120); shoot({ k: 'soul', x: f.x, y: f.y - 10, vx: o.vx, vy: o.vy, life: 2.5, home: 1, ghost: 1 }); f.n++; f.t = f.n % 3 ? 0.33 : sp.next; }
-    } else {
-      if (!f.mark) f.mark = { x: hx(), y: hy(), t: f.t };
-      if (f.t <= 0) { shoot({ k: 'bolt', x: f.x, y: f.y - 10, tx: f.mark.x, ty: f.mark.y, vx: 0, vy: 0, life: 3, ghost: 1 }); f.mark = null; f.n++; f.t = sp.next; }
-    }
-  }
-  /* Necromancer shadow beam: an instant ray that bounces off walls, 112.5 tiles long */
-  function beamPath(x, y, a) {
-    var pts = [x, y], vx = Math.cos(a) * 4, vy = Math.sin(a) * 4, n, len = 1800, b = 0;
-    for (n = 0; n < len / 4 && b < 4; n++) {
-      if (solidAt(x + vx, y)) { vx = -vx; pts.push(x, y); b++; }
-      if (solidAt(x, y + vy)) { vy = -vy; pts.push(x, y); b++; }
-      x += vx; y += vy;
-    }
-    pts.push(x, y); return pts;
-  }
-  /* Cursed Skull: drifts at you through walls on a wobble; every 4 s it stops, glows, and lunges */
+
+  /* ── AI families (every warning >= 18 f, drawn where it will hurt) ── */
   function skull(f, dt) {
-    var a = Math.atan2(hy() - f.y, hx() - f.x), w;
-    f.t += dt; f.face = sgn(hx() - f.x) || f.face;
+    var d = f.d, dx = hx() - f.x, dy = hy() - f.y, dist = Math.hypot(dx, dy) || 1, a = Math.atan2(dy, dx);
+    f.bornWob = (f.bornWob || 0) + dt;
     if (f.st === 0) {
-      w = Math.sin(f.t * 4) * 30;
-      f.vx = Math.cos(a) * f.v - Math.sin(a) * w; f.vy = Math.sin(a) * f.v + Math.cos(a) * w;
-      if (f.t > 4 && onScreen(f.x, f.y, 2 * T)) { f.st = 1; f.t = 0; }
-      if (f.d.flame && (f.cd -= dt) <= 0) { f.cd = 2; if ((!solidAt(f.x, f.y) || f.angry) && onScreen(f.x, f.y, 2 * T)) f.glow = TELEGRAPH.flame; }
-    } else if (f.st === 1) { f.vx *= 0.9; f.vy *= 0.9; if (f.t > TELEGRAPH.lunge) { f.st = 2; f.t = 0; f.lx = Math.cos(a) * 240; f.ly = Math.sin(a) * 240; } }
-    else { f.vx = f.lx; f.vy = f.ly; if (f.t > 0.6) { f.st = 0; f.t = 0; } }
-    if (f.glow > 0 && (f.glow -= dt) <= 0) { var o = aimAt(f, 360); shoot({ k: 'flame', x: f.x, y: f.y, vx: o.vx, vy: o.vy, life: 3, ghost: 1 }); }
+      f.face = sgn(dx) || f.face;
+      var w = Math.sin(f.bornWob * 4) * 24;
+      f.vx = Math.cos(a) * f.v - Math.sin(a) * w;
+      f.vy = Math.sin(a) * f.v + Math.cos(a) * w;
+      f.cd = Math.max(0, f.cd - dt);
+      if (f.cd <= 0 && dist < d.range && onScreen(f.x, f.y, 16)) {
+        f.st = 1; f.t = warnSec(d.warn); f.lx = Math.cos(a); f.ly = Math.sin(a);
+        f.aim = { x: f.x + f.lx * d.lungeV * (d.hit / FPS), y: f.y + f.ly * d.lungeV * (d.hit / FPS) };
+        f.vx *= 0.25; f.vy *= 0.25;
+        sound('warn/skull', f);
+      }
+    } else if (f.st === 1) {
+      f.vx *= 0.82; f.vy *= 0.82;
+      f.t -= dt;
+      if (f.t <= 0) { f.st = 2; f.t = d.hit / FPS; f.vx = f.lx * d.lungeV; f.vy = f.ly * d.lungeV; }
+    } else if (f.st === 2) {
+      f.t -= dt;
+      if (f.t <= 0) { f.st = 3; f.t = d.rest / FPS; f.aim = null; }
+    } else {
+      f.vx *= 0.82; f.vy *= 0.82;
+      f.t -= dt;
+      if (f.t <= 0) { f.st = 0; f.cd = d.cd / FPS; }
+    }
     f.x += f.vx * dt; f.y += f.vy * dt;
   }
-  /* DungeonSpiritAI (CalamityRegularEnemyAI.cs): velocity = (velocity*100 + toward*speed) / 101 per tick */
-  function spirit(f, dt) {
-    var dx = hx() - f.x, dy = hy() - f.y, d = Math.sqrt(dx * dx + dy * dy) || 1, k = 1 - Math.pow(100 / 101, dt * 60);
-    f.vx += (dx / d * f.v - f.vx) * k; f.vy += (dy / d * f.v - f.vy) * k; f.x += f.vx * dt; f.y += f.vy * dt; f.face = sgn(f.vx) || f.face;
-    if (f.shoots) {
-      /* REVIEW: a windup may only build while the ring is on screen, so the 0.4 s tell is always seen. */
-      if (!onScreen(f.x, f.y, 2 * T)) { f.warn = false; return; }
-      f.t += dt;
-      f.warn = f.t >= 2.5 - TELEGRAPH.ghost;
-      if (f.t >= 2.5) { f.t = 0; f.warn = false; var o = aimAt(f, 600); shoot({ k: 'ghost', x: f.x, y: f.y, vx: o.vx, vy: o.vy, life: 2, ghost: 1 }); }
-    }
-  }
-  /* Renegade Warlock: a fighter (Chaos Elemental AIType) that blinks next to you when it cannot reach you */
-  function warlock(f, dt) {
-    var h = hero(), c, i, x, y;
-    if (f.tp) { f.tp.t -= dt; if (f.tp.t <= 0) { f.x = f.tp.x; f.y = f.tp.y; f.tp = null; f.lost = 0; } return; }
-    fighter(f, dt);
-    f.lost = (Math.abs(hy() - f.y) > 4 * T || f.stall > 1.2) ? (f.lost || 0) + dt : 0;
-    if (f.lost > 1.5) {
-      c = Math.floor(h.x / T); y = Math.floor(h.y / T);
-      for (i = 0; i < 20 && !f.tp; i++) { x = c + (rnd() < 0.5 ? -1 : 1) * (3 + ((rnd() * 4) | 0)); if (P.solid(x, y) && !P.solid(x, y - 1) && !P.solid(x, y - 2) && !P.solid(x, y - 3)) f.tp = zoneClamp(f, { x: (x + 0.5) * T, y: y * T - f.h / 2, t: 0.5 }); else if (!P.solid(x, y) && P.solid(x, y + 1) && !P.solid(x, y - 1) && !P.solid(x, y - 2)) f.tp = zoneClamp(f, { x: (x + 0.5) * T, y: (y + 1) * T - f.h / 2, t: 0.5 }); }
-      f.lost = 0;
-    }
-  }
-  function ball(f, dt) { f.t += dt; var a = Math.sin(f.t * Math.PI * 2 / 2.4) * 0.6; f.x = f.px + Math.sin(a) * f.len; f.y = f.py + Math.cos(a) * f.len; }
-  /* Blazing Wheel: crawls round block edges, keeping the wall on its right */
-  function wheel(f, dt) {
-    var tries, nx, ny, r, d = null;
-    f.pr += f.v * dt / T;
-    while (f.pr >= 1) {
-      f.pr -= 1; f.cx += f.dx; f.cy += f.dy;
-      for (tries = 0; tries < 4; tries++) {
-        r = tries === 0 ? [-f.dy, f.dx] : tries === 1 ? [f.dx, f.dy] : tries === 2 ? [f.dy, -f.dx] : [-f.dx, -f.dy];
-        nx = f.cx + r[0]; ny = f.cy + r[1];
-        if (!P.solid(nx, ny)) { d = r; break; }
-      }
-      if (d) { f.dx = d[0]; f.dy = d[1]; }
-    }
-    f.x = (f.cx + 0.5 + f.dx * f.pr) * T; f.y = (f.cy + 0.5 + f.dy * f.pr) * T;
-  }
-  var AI = { fighter: fighter, ranged: ranged, caster: caster, skull: skull, spirit: spirit, warlock: warlock, ball: ball, wheel: wheel };
 
-  /* ── hits ──────────────────────────────────────────────────────────── */
+  function bonesBox(f) {
+    var reach = f.d.reach || 28;
+    return [f.face > 0 ? f.x + 2 : f.x - reach, f.y - 16, f.face > 0 ? f.x + reach : f.x - 2, f.y + 18];
+  }
+  function fighter(f, dt) {
+    var d = f.d, dx = hx() - f.x, dy = hy() - f.y;
+    if (f.st === 1) {
+      f.vx *= 0.76; f.t -= dt; body(f, dt);
+      if (f.t <= 0) { f.st = 2; f.t = d.hit / FPS; f.vx = f.face * 50; }
+      return;
+    }
+    if (f.st === 2) {
+      var b = bonesBox(f), h = hero();
+      if (h.x + P.hw > b[0] && h.x - P.hw < b[2] && h.y > b[1] && h.y - P.hh < b[3]) hurtHero(1, f.face);
+      f.vx *= 0.82; f.t -= dt; body(f, dt);
+      if (f.t <= 0) { f.st = 3; f.t = d.rest / FPS; }
+      return;
+    }
+    if (f.st === 3) {
+      f.vx *= 0.8; f.t -= dt; body(f, dt);
+      if (f.t <= 0) f.st = 0;
+      return;
+    }
+    f.face = sgn(dx) || f.face;
+    if (Math.abs(dx) < (d.reach + 6) && Math.abs(dy) < 32 && f.ground) {
+      f.st = 1; f.t = warnSec(d.warn); f.vx *= 0.4;
+      sound('warn/bones', f);
+      body(f, dt); return;
+    }
+    var spd = Math.abs(dx) < d.runRange && Math.abs(dy) < 64 ? d.runV : f.v;
+    var target = f.face * spd;
+    f.vx += Math.max(-spd * 5 * dt, Math.min(spd * 5 * dt, target - f.vx));
+    var stuck = body(f, dt);
+    if (stuck && f.ground) f.vy = d.hop;
+  }
+
+  function cantor(f, dt) {
+    var d = f.d, dx = hx() - f.x, dy = hy() - f.y, dist = Math.hypot(dx, dy);
+    body(f, dt); f.vx *= 0.8; f.face = sgn(dx) || f.face;
+    if (f.st === 1) {
+      f.t -= dt;
+      if (f.t <= 0) {
+        f.st = 2; f.t = d.hit / FPS;
+        var base = Math.atan2(hy() - (f.y - 10), hx() - f.x);
+        var half = Math.floor(d.soulCount / 2);
+        for (var i = -half; i <= half; i++) {
+          var a = base + i * d.soulSpread;
+          shoot({ k: 'soul', x: f.x + f.face * 6, y: f.y - 10, vx: Math.cos(a) * d.soulV, vy: Math.sin(a) * d.soulV, life: 5, r: 7, ghost: 1, returned: false, owner: f, spd: d.soulV });
+        }
+      }
+    } else if (f.st === 2) {
+      f.t -= dt;
+      if (f.t <= 0) { f.st = 3; f.t = d.rest / FPS; }
+    } else {
+      f.t -= dt;
+      if (f.t <= 0 && dist < d.range && onScreen(f.x, f.y, 24) && seeLine(f.x, f.y - 8, hx(), hy())) {
+        f.st = 1; f.t = warnSec(d.warn);
+        sound('warn/cantor', f);
+      }
+    }
+  }
+
+  function necro(f, dt) {
+    var d = f.d, dx = hx() - f.x, dy = hy() - f.y, dist = Math.hypot(dx, dy);
+    body(f, dt); f.vx *= 0.8; f.face = sgn(dx) || f.face;
+    if (f.st === 4 && f.tp) {
+      f.tp.t -= dt;
+      if (f.tp.t <= 0) { f.x = f.tp.x; f.y = f.tp.y; f.tp = null; f.n = 0; f.st = 3; f.t = d.rest / FPS * 0.7; }
+      return;
+    }
+    if (f.st === 1) {
+      f.t -= dt;
+      if (f.t <= 0) { f.st = 2; f.t = d.hit / FPS; }
+    } else if (f.st === 2) {
+      if (onBeam(f.path)) hurtHero(1, 0);
+      f.t -= dt;
+      if (f.t <= 0) {
+        f.path = null; f.n++;
+        if (f.n >= d.casts) {
+          var p = spot(f);
+          if (p) { f.tp = p; f.st = 4; return; }
+          f.n = 0;
+        }
+        f.st = 3; f.t = d.rest / FPS;
+      }
+    } else {
+      f.t -= dt;
+      if (f.t <= 0 && dist < d.range && onScreen(f.x, f.y, 24) && seeLine(f.x, f.y - 8, hx(), hy())) {
+        f.st = 1; f.t = warnSec(d.warn);
+        f.path = beamPath(f.x, f.y - 8, Math.atan2(hy() - (f.y - 8), hx() - f.x), d.bounces);
+        sound('warn/necro', f);
+      }
+    }
+  }
+
+  function shadeMove(f, dx, dy, spd, dt) {
+    var d = Math.hypot(dx, dy) || 1, mx = dx / d * spd, my = dy / d * spd;
+    /* Keep shades separated: two may not share a tile */
+    var sx = 0, sy = 0;
+    for (var i = 0; i < foes.length; i++) {
+      var o = foes[i];
+      if (o === f || o.dead || o.k !== 's') continue;
+      var ox = f.x - o.x, oy = f.y - o.y, od = Math.hypot(ox, oy);
+      if (od > 0 && od < f.d.sepDist) { var push = (f.d.sepDist - od) * 6; sx += ox / od * push; sy += oy / od * push; }
+      else if (od === 0) { sx += 24; }
+    }
+    var nx = f.x + (mx + sx) * dt, ny = f.y + (my + sy) * dt;
+    var probeX = f.x + (mx + sx) * dt * 4, probeY = f.y + (my + sy) * dt * 4;
+    /* At the edge of candle light: stop, lean, circle tangentially */
+    if (litAt(nx, ny) || litAt(probeX, probeY)) {
+      f.atEdge = true;
+      var tx = -my * 0.55, ty = mx * 0.55;
+      if (!litAt(f.x + tx * dt * 4, f.y + ty * dt * 4) && !litAt(f.x + tx * dt, f.y + ty * dt)) {
+        f.x += tx * dt; f.y += ty * dt;
+      } else if (!litAt(f.x - tx * dt * 4, f.y - ty * dt * 4) && !litAt(f.x - tx * dt, f.y - ty * dt)) {
+        f.x -= tx * dt; f.y -= ty * dt;
+      }
+      f.vx = 0; f.vy = 0;
+      return false;
+    }
+    f.atEdge = false;
+    f.x = nx; f.y = ny; f.vx = mx; f.vy = my;
+    return true;
+  }
+  function shade(f, dt) {
+    var d = f.d, dx = hx() - f.x, dy = hy() - f.y, dist = Math.hypot(dx, dy) || 1;
+    f.face = sgn(dx) || f.face;
+    /* A stand lit within 5 tiles of it ends it */
+    if (litAt(f.x, f.y)) { die(f); return; }
+    if (f.st === 1) {
+      f.t -= dt;
+      /* Check if hero stepped into light; shade holds at the edge */
+      f.atEdge = litAt(f.x + f.lx * 14, f.y + f.ly * 14);
+      if (f.t <= 0) { f.st = 2; f.t = d.hit / FPS; }
+    } else if (f.st === 2) {
+      var moved = shadeMove(f, f.lx, f.ly, d.lungeV, dt);
+      f.t -= dt;
+      if (f.t <= 0 || !moved) { f.st = 3; f.t = d.rest / FPS; f.aim = null; }
+    } else if (f.st === 3) {
+      f.vx *= 0.8; f.vy *= 0.8;
+      f.t -= dt;
+      if (f.t <= 0) f.st = 0;
+    } else {
+      shadeMove(f, dx, dy, f.v, dt);
+      if (!f.atEdge && dist < 80 && onScreen(f.x, f.y, 16)) {
+        f.st = 1; f.t = warnSec(d.warn); f.lx = dx / dist; f.ly = dy / dist;
+        f.aim = { x: f.x + f.lx * d.lungeV * (d.hit / FPS), y: f.y + f.ly * d.lungeV * (d.hit / FPS) };
+        sound('warn/shade', f);
+      }
+    }
+  }
+
+  /* Censer trap: swings 7 tiles, period 168 f */
+  function censer(f, dt) {
+    f.t += dt;
+    var period = (f.d.period || 168) / FPS;
+    var a = Math.sin(f.t * Math.PI * 2 / period) * (f.d.maxAngle || 0.62);
+    f.x = f.px + Math.sin(a) * f.len;
+    f.y = f.py + Math.cos(a) * f.len;
+  }
+
+  var AI: any = { skull: skull, fighter: fighter, cantor: cantor, necro: necro, shade: shade, censer: censer };
+
+  /* ── hits & death ──────────────────────────────────────────────────── */
   function pop(x, y, text) { pops.push({ x: x, y: y, t: 0.8, s: text }); }
   function hitFoe(f, n, dir) {
-    var sp;
     if (!f || f.dead) return;
     if (!f.d.hp) { if (!f.said || f.said < 0) pop(f.x, f.y - 20, 'INVULNERABLE'); f.said = 0.6; return; }
-    f.hp -= n; f.flash = 0.12;
-    if (!f.d.stiff && f.d.ai !== 'spirit' && f.d.ai !== 'skull') { f.vx = dir * 180; f.vy = -120; }
-    if (f.d.ai === 'ranged') f.t = GUN[f.d.gun].hit;
-    if (f.d.ai === 'caster') { sp = SPELL[f.d.spell]; if (rnd() < sp.hitTp) f.tp = spot(f); else if (f.d.spell === 'souls') { f.mute = true; f.cyc = Math.min(f.cyc, 2.33); } }
-    if (f.d.flame) f.angry = true;
-    if (NEU.juice && NEU.juice.hit) NEU.juice.hit('small', { zone: 'dungeon' });
+    f.hp -= n; f.flash = FOE.rules.flash / FPS;
+    /* Knockback on ground foes never pushes them over an edge */
+    if (f.d.ai === 'fighter' || f.d.ai === 'cantor' || f.d.ai === 'necro') {
+      if (!nearEdge(f.x, f.y + f.h / 2, dir)) { f.vx = dir * 160; f.vy = -100; }
+      else f.vx = 0;
+    }
+    /* A hit stops the Cantor's song and cancels Necro's beam windup */
+    if (f.k === 'G' && (f.st === 1 || f.st === 2)) { f.st = 3; f.t = f.d.rest / FPS; }
+    if (f.k === 'N' && (f.st === 1 || f.st === 2)) { f.path = null; f.st = 3; f.t = f.d.rest / FPS; }
     if (f.hp <= 0) die(f);
-  }
-  function die(f) {
-    var n;
-    var sh0 = sheet(f.s);
-    f.dead = true; if (f.sp) f.sp.cd = 20;
-    if (sh0 && !P.replaying()) dying.push({ s: f.s, fr: frameOf(f, sh0), x: f.x, y: f.y, face: f.face, h: f.h, ay: f.d.ai === 'skull' || f.d.ai === 'spirit' || f.d.ai === 'ball' || f.d.ai === 'wheel' ? (sh0.fh - f.h) / 2 : 2, t: 0.3, d: 0.3, sh: sh0 });
-    if (NEU.juice && NEU.juice.burst) NEU.juice.burst(f.x, f.y, 10, dgnStep(5, '#E8DCC8'), 120);
-    fxs.push({ x: f.x, y: f.y, t: 0.45, d: 0.45, k: f.d.hammer ? 'fxHolySmite' : 'fxGigHitY' });
-    if (NEU.save && NEU.save.addCoins && !P.replaying()) NEU.save.addCoins(1 + ((rnd() * 2) | 0));
-    if (f.d.big && rnd() < 1 / 6) spawn('s', f.x / T - 0.5, f.y / T - 0.5);
-    if (f.d.phantom && NEU.save && NEU.save.flag) {
-      n = (NEU.save.flag('dgn_phantoms') | 0) + 1; NEU.save.flag('dgn_phantoms', n);
-      if ((n === 10 || n === 20) && NEU.talk) NEU.talk([PHANTOM[n / 10 - 1]], 'narr');
+    else if (!P.reduced()) {
+      freeze(FOE.rules.hitFreeze);
+      if (NEU.juice && NEU.juice.hit) NEU.juice.hit('small', { zone: 'dungeon', shake: FOE.rules.hitShake, colour: '#E8DCC8' });
     }
   }
-  /* the axe: a front arc 28 px out, or under the feet on a down-swing; it breaks pots and hits foes */
+  function die(f) {
+    if (f.dead) return;
+    var sh0 = sheet(f.s);
+    f.dead = true;
+    /* No mid-run respawn: dead foes stay gone until you leave through the surface */
+    if (sh0 && !P.replaying()) dying.push({ s: f.s, k: f.k, d: f.d, fr: frameOf(f, sh0), x: f.x, y: f.y, face: f.face, h: f.h, ay: f.d.ai === 'skull' || f.d.ai === 'censer' ? (sh0.fh - f.h) / 2 : 2, t: 0.3, dur: 0.3, sh: sh0 });
+    if (NEU.juice && NEU.juice.burst) NEU.juice.burst(f.x, f.y, f.k === 's' ? 12 : 10, f.k === 's' ? '#4A4268' : '#E8DCC8', 120);
+    fxs.push({ x: f.x, y: f.y, t: 0.45, d: 0.45, k: 'fxGigHitY' });
+    if (NEU.save && NEU.save.addCoins && !P.replaying()) NEU.save.addCoins(1 + ((rnd() * 2) | 0));
+    if (!P.reduced()) {
+      freeze(FOE.rules.killFreeze);
+      if (NEU.juice && NEU.juice.hit) NEU.juice.hit('medium', { zone: 'dungeon', shake: FOE.rules.killShake, colour: '#E8DCC8' });
+    }
+  }
+
+  /* The axe: checks cantor souls (return at 2x, 2 dmg, dash refill), foes (down-swing skull = dash refill + pogo), pots. */
   function axe(h, down, charged) {
     var x0 = down ? h.x - (charged ? 26 : 14) : h.face > 0 ? h.x - (charged ? 2 : 0) : h.x - (charged ? 48 : 30);
     var x1 = down ? h.x + (charged ? 26 : 14) : h.face > 0 ? h.x + (charged ? 48 : 30) : h.x + (charged ? 2 : 0);
-    var y0 = down ? h.y - (charged ? 8 : 4) : h.y - (charged ? 44 : 30), y1 = down ? h.y + (charged ? 26 : 18) : h.y + (charged ? 8 : 2), i, f, e, hits = 0, L = P.level0();
+    var y0 = down ? h.y - (charged ? 8 : 4) : h.y - (charged ? 44 : 30), y1 = down ? h.y + (charged ? 26 : 18) : h.y + (charged ? 8 : 2);
+    var i, f, s, e, hits = 0, L = P.level0(), dmg = charged ? 2 : 1;
+    /* Return cantor souls inside the axe box */
+    for (i = 0; i < shots.length; i++) {
+      s = shots[i];
+      if (s.k !== 'soul' || s.returned) continue;
+      if (s.x + s.r > x0 && s.x - s.r < x1 && s.y + s.r > y0 && s.y - s.r < y1) {
+        s.returned = true; s.age = 0; s.life = 4;
+        var sp = (s.spd || FOE.G.soulV) * FOE.G.returnMult;
+        if (s.owner && !s.owner.dead) {
+          var rx = s.owner.x - s.x, ry = s.owner.y - s.y, rd = Math.hypot(rx, ry) || 1;
+          s.vx = rx / rd * sp; s.vy = ry / rd * sp;
+        } else {
+          var ov = Math.hypot(s.vx, s.vy) || 1;
+          s.vx = -s.vx / ov * sp; s.vy = -s.vy / ov * sp;
+        }
+        h.dashes = 1;
+        hits++;
+        if (NEU.juice && NEU.juice.burst) NEU.juice.burst(s.x, s.y, 8, '#7FE3C4', 110);
+        if (!P.reduced()) {
+          freeze(FOE.rules.returnFreeze);
+          if (NEU.juice && NEU.juice.hit) NEU.juice.hit('small', { zone: 'dungeon', shake: FOE.rules.returnShake, colour: '#7FE3C4' });
+        }
+      }
+    }
     for (i = 0; i < foes.length; i++) {
       f = foes[i];
-      if (!f.dead && f.x + f.w / 2 > x0 && f.x - f.w / 2 < x1 && f.y + f.h / 2 > y0 && f.y - f.h / 2 < y1) { hitFoe(f, charged ? 2 : 1, h.face); hits++; }
+      if (!f.dead && f.x + f.w / 2 > x0 && f.x - f.w / 2 < x1 && f.y + f.h / 2 > y0 && f.y - f.h / 2 < y1) {
+        hitFoe(f, dmg, h.face); hits++;
+        /* Down-swing on a skull gives the dash back and bounces the hero like a stepping stone */
+        if (down && f.k === 'u') { h.vy = P.C.pogo; h.varJump = 0; h.pogo = true; h.st = 0; h.dashes = 1; }
+      }
     }
     for (i = 0; i < L.entities.length; i++) {
       e = L.entities[i];
@@ -361,11 +670,7 @@
     return hits;
   }
 
-  /* ── the level hooks ──────────────────────────────────────────────── */
-  function active(f) { var v = P.view(); return Math.abs(f.x - hx()) < v.w * 1.5 && Math.abs(f.y - hy()) < v.h * 1.5; }
-  function onScreen(x, y, m) { var v = P.view(), c = P.cam(); return x > c.x - m && x < c.x + v.w + m && y > c.y - m && y < c.y + v.h + m; }
-  /* P1-19: clamped edge point for an off-view threat, or null when visible.
-     Pure (world coords in, world coords out) so HUD and tests share it. */
+  /* ── caret for off-screen room threats ─────────────────────────────── */
   function caret(x, y, cx, cy, w, h) {
     var m = 14;
     if (x >= cx && x <= cx + w && y >= cy && y <= cy + h) return null;
@@ -374,253 +679,374 @@
     if ((side === 'l' || side === 'r') && (y < cy || y > cy + h)) side = Math.abs(x - px) >= Math.abs(y - py) ? side : (y < cy ? 't' : 'b');
     return { x: px, y: py, side: side };
   }
-  /* D7: a foe belongs to the zone it spawned in; it never wanders into its neighbour. */
-  function zoneOf(f) {
-    var zs = def.zones, i, id = f.sp ? f.sp.zone : f.zoneId;
-    if (!id || !zs) return null;
-    for (i = 0; i < zs.length; i++) if (zs[i].id === id) return zs[i];
-    return null;
-  }
-  function zoneClamp(f, p) {
-    var z = zoneOf(f);
-    if (!z || !p) return p;
-    p.x = Math.max((z.x + 0.5) * T, Math.min((z.x + 39.5) * T, p.x));
-    p.y = Math.max((z.y + 0.5) * T, Math.min((z.y + 23.5) * T, p.y));
-    return p;
-  }
-  function leash(f) {
-    var z = zoneOf(f);
-    if (!z) return;
-    f.x = Math.max((z.x + 0.5) * T, Math.min((z.x + 39.5) * T, f.x));
-    f.y = Math.max((z.y + 0.5) * T, Math.min((z.y + 23.5) * T, f.y));
-  }
-  /* D7: a chasing foe stuck on geometry for 2 s drops its target and picks a fresh one. */
-  function chaseRetarget(f, dt) {
-    var a = f.d.ai;
-    if (a !== 'fighter' && a !== 'ranged' && a !== 'warlock' && a !== 'skull' && a !== 'spirit') return;
-    if (f.rx === undefined) { f.rx = f.x; f.ry = f.y; f.rt = 0; f.retarget = 0; }
-    f.rt += dt;
-    if (f.rt < 2) return;
-    if (Math.abs(f.x - f.rx) + Math.abs(f.y - f.ry) < 4) {
-      f.retarget++;
-      if (a === 'ranged' || a === 'fighter' || a === 'warlock') { f.turn = 1; f.face = -f.face; f.vx = f.face * f.v; f.vy = HOP; }
-      else { f.vx += (rnd() - 0.5) * 120; f.vy += (rnd() - 0.5) * 120; }
-    }
-    f.rt = 0; f.rx = f.x; f.ry = f.y;
-  }
+
   function fade(dt) {
     var i;
     for (i = dying.length - 1; i >= 0; i--) if ((dying[i].t -= dt) <= 0) dying.splice(i, 1);
     for (i = pops.length - 1; i >= 0; i--) if ((pops[i].t -= dt) <= 0) pops.splice(i, 1);
     for (i = fxs.length - 1; i >= 0; i--) if ((fxs[i].t -= dt) <= 0) fxs.splice(i, 1);
   }
-  function gateBusy(sp) {
-    var G = NEU.dungeon && NEU.dungeon.gate, D = NEU.dungeon && NEU.dungeon.chamber;
-    return !!(G && D && G.state() !== 'closed' && Math.abs(sp.x - D.door.x) < 24 && Math.abs(sp.y - D.door.y) < 12);
-  }
+
+  /* ── tick ──────────────────────────────────────────────────────────── */
   function tick(dt) {
-    var i, f, s, sp, sps = def.spawners, h = hero(), dx, dy, d;
+    var i, f, s, h = hero(), awakeCount = 0;
     F.x = h.x; F.y = h.y - P.hh / 2; F.fx = h.face; F.fy = 0;
     if (kit) { if (P.level0().hp) kit.maxHp = P.level0().hp; kit.hp = h.hp; kit.tick(dt); }
     if (P.replaying()) return;
-    /* the chamber fight (js/polt/host.ts) owns the tick once it has engaged: the foes sleep and no hostile shot from outside is left to reach it */
+    if (wineT > 0) wineT = Math.max(0, wineT - dt);
+    if (hurtStagger > 0) { hurtStagger = Math.max(0, hurtStagger - dt); if (h.st === 2) hurtStagger = 0; }
+    if (foeFreeze > 0) { foeFreeze = Math.max(0, foeFreeze - dt); fade(dt); return; }
+    /* the chamber fight (js/polt/host.ts) owns the tick once it has engaged */
     if (NEU.dgnPolt && NEU.dgnPolt.step && NEU.dgnPolt.step(dt)) { shots.length = 0; fade(dt); return; }
+
     for (i = 0; i < foes.length; i++) { foes[i].ox = foes[i].x; foes[i].oy = foes[i].y; }
     for (i = 0; i < shots.length; i++) { shots[i].ox = shots[i].x; shots[i].oy = shots[i].y; }
+
+    /* Cap awake non-trap foes at FOE.rules.maxAwake (3), picking the nearest to the hero */
+    var nearList: any[] = [];
+    for (i = 0; i < foes.length; i++) {
+      f = foes[i]; f.awake = false;
+      if (f.dead || f.d.ai === 'censer') continue;
+      if (active(f)) nearList.push(f);
+    }
+    nearList.sort(function (a, b) {
+      return Math.hypot(a.x - hx(), a.y - hy()) - Math.hypot(b.x - hx(), b.y - hy());
+    });
+    for (i = 0; i < nearList.length && awakeCount < FOE.rules.maxAwake; i++) { nearList[i].awake = true; awakeCount++; }
+
     for (i = 0; i < foes.length; i++) {
       f = foes[i]; if (f.dead) continue;
-      if (!active(f)) { leash(f); continue; }
-      if (f.flash > 0) f.flash -= dt; if (f.said > 0) f.said -= dt; f.born += dt;
-      AI[f.d.ai](f, dt);
-      leash(f); chaseRetarget(f, dt);
+      if (f.flash > 0) f.flash -= dt;
+      if (f.said > 0) f.said -= dt;
+      f.born += dt;
+      if (f.d.ai === 'censer') {
+        if (active(f)) censer(f, dt);
+      } else if (f.awake) {
+        AI[f.d.ai](f, dt);
+        leash(f);
+      } else {
+        /* Sleeping/capped foes settle under gravity so they never float */
+        if (f.d.ai === 'fighter' || f.d.ai === 'cantor' || f.d.ai === 'necro') { f.vx = 0; body(f, dt); }
+        leash(f);
+      }
       if (!f.dead && touchHero(f)) hurtHero(1, sgn(h.x - f.x));
     }
+
     for (i = shots.length - 1; i >= 0; i--) {
       s = shots[i]; s.age += dt;
-      if (s.k === 'hammer' && s.age > s.back) { dx = s.home.x - s.x; dy = s.home.y - s.y; d = Math.sqrt(dx * dx + dy * dy) || 1; s.vx = dx / d * 360; s.vy = dy / d * 360; if (d < 12 || s.home.dead) s.age = s.life; }
-      if (s.k === 'soul' && Math.abs(hx() - s.x) + Math.abs(hy() - s.y) < 200) { dx = hx() - s.x; dy = hy() - s.y; d = Math.sqrt(dx * dx + dy * dy) || 1; s.vx += (dx / d * Math.min(160, d * 2) - s.vx) * 0.05; s.vy += (dy / d * Math.min(160, d * 2) - s.vy) * 0.05; }
-      if (s.k === 'bolt') { dx = s.tx - s.x; dy = s.ty - s.y; d = Math.sqrt(dx * dx + dy * dy); if (d < 12) { s.k = 'fire'; s.age = 0; s.life = 2; s.r = 28; s.vx = s.vy = 0; } else { s.vx = dx / d * 700; s.vy = dy / d * 700; } }
+      if (s.k === 'soul' && s.returned && s.owner && !s.owner.dead) {
+        /* Returned soul locks smoothly onto its Cantor at double speed */
+        var rx = s.owner.x - s.x, ry = s.owner.y - s.y, rd = Math.hypot(rx, ry) || 1;
+        var rsp = (s.spd || FOE.G.soulV) * FOE.G.returnMult;
+        s.vx = rx / rd * rsp; s.vy = ry / rd * rsp;
+      }
       s.x += s.vx * dt; s.y += s.vy * dt;
       if (s.age >= s.life) { shots.splice(i, 1); continue; }
-      if (!s.ghost && s.k !== 'beam' && s.k !== 'fire' && s.k !== 'boom' && solidAt(s.x, s.y)) { if (s.boom) explode(s); else shots.splice(i, 1); continue; }
-      if (s.k === 'beam') { if (s.hit && onBeam(s.path)) hurtHero(1, 0); s.hit = 0; continue; }
+      if (!s.ghost && solidAt(s.x, s.y)) { shots.splice(i, 1); continue; }
+      if (s.returned) {
+        var hit = false;
+        for (var j = 0; j < foes.length; j++) {
+          var tf = foes[j];
+          if (tf.dead || !tf.d.hp) continue;
+          if (Math.abs(tf.x - s.x) < tf.w / 2 + s.r && Math.abs(tf.y - s.y) < tf.h / 2 + s.r) {
+            hitFoe(tf, FOE.G.returnDmg, sgn(s.vx));
+            if (NEU.juice && NEU.juice.burst) NEU.juice.burst(s.x, s.y, 10, '#FFE8B8', 130);
+            hit = true; break;
+          }
+        }
+        if (hit) { shots.splice(i, 1); continue; }
+        continue;
+      }
       if (kit) kit.graze(s);
       if (Math.abs(hx() - s.x) < P.hw + s.r && Math.abs(hy() - s.y) < P.hh / 2 + s.r) {
-        if (s.boom) explode(s); else hurtHero(1, sgn(s.vx));
-        if (s.k === 'hammer' && !s.smit) { s.smit = 1; fxs.push({ x: s.x, y: s.y, t: 0.4, d: 0.4, k: 'fxHolySmite' }); }
-        if (s.k !== 'fire' && s.k !== 'boom' && s.k !== 'hammer') shots.splice(i, 1);
+        hurtHero(1, sgn(s.vx));
+        shots.splice(i, 1);
       }
     }
     fade(dt);
-    /* Terraria-style respawn: a spawner refills off screen and far away after 20 s; a fighter is Bone Lee 1 in 30 */
-    for (i = 0; i < sps.length; i++) {
-      sp = sps[i]; if (sp.foe && !sp.foe.dead) continue;
-      if (sp.cd > 0) { sp.cd -= dt; continue; }
-      if (onScreen((sp.x + 0.5) * T, (sp.y + 0.5) * T, 48) || Math.abs((sp.x + 0.5) * T - h.x) < 24 * T) continue;
-      if (gateBusy(sp)) continue;   /* nothing new walks out near the bone door once it is open */
-      sp.foe = spawn('ath'.indexOf(sp.k) >= 0 && rnd() < 1 / 30 ? 'j' : sp.k, sp.x, sp.y, sp);
-    }
     for (i = foes.length - 1; i >= 0; i--) if (foes[i].dead) foes.splice(i, 1);
   }
-  function explode(s) { if (s.k === 'boom') return; s.k = 'boom'; s.age = 0; s.life = 0.3; s.r = s.boom; s.vx = s.vy = 0; if (Math.abs(hx() - s.x) < s.boom + P.hw && Math.abs(hy() - s.y) < s.boom + P.hh / 2) hurtHero(1, sgn(hx() - s.x)); }
-  function onBeam(p) {
-    var i, ax, ay, bx, by, t, qx, qy, L;
-    for (i = 0; i + 3 < p.length; i += 2) {
-      ax = p[i]; ay = p[i + 1]; bx = p[i + 2]; by = p[i + 3]; L = (bx - ax) * (bx - ax) + (by - ay) * (by - ay) || 1;
-      t = Math.max(0, Math.min(1, ((hx() - ax) * (bx - ax) + (hy() - ay) * (by - ay)) / L)); qx = ax + (bx - ax) * t; qy = ay + (by - ay) * t;
-      if (Math.abs(hx() - qx) < P.hw + 2 && Math.abs(hy() - qy) < P.hh / 2 + 2) return true;
-    }
-    return false;
-  }
+
   function open() {
     var i, sps = def.spawners;
     foes.length = 0; shots.length = 0; pops.length = 0; fxs.length = 0; dying.length = 0;
+    wineT = 0; hurtStagger = 0; foeFreeze = 0;
     kit = NEU.kit ? NEU.kit.create({ F: F, box: box, noMelee: true, maxHp: P.level0().hp || 6, adapter: {
-      targets: function () { var out = [], i; if (enc()) return NEU.dgnPolt.targets(); for (i = 0; i < foes.length; i++) if (!foes[i].dead && foes[i].d.hp && onScreen(foes[i].x, foes[i].y, 0)) out.push(foes[i]); return out; },
-      damage: function (t, n, kind) { if (enc()) NEU.dgnPolt.damage(t, n, kind); else if (kind !== 'melee') hitFoe(t, 1, sgn(t.x - F.x)); },
+      targets: function () {
+        var out: any[] = [], j;
+        if (enc()) return NEU.dgnPolt.targets();
+        for (j = 0; j < foes.length; j++) if (!foes[j].dead && foes[j].d.hp && onScreen(foes[j].x, foes[j].y, 0)) out.push(foes[j]);
+        return NEU.dungeon.targets ? out.concat(NEU.dungeon.targets()) : out;
+      },
+      damage: function (t, n, kind) {
+        if (enc()) NEU.dgnPolt.damage(t, n, kind);
+        else if (t.thing) NEU.dungeon.struck(t);
+        else if (kind !== 'melee') hitFoe(t, 1, sgn(t.x - F.x));
+      },
       hurtPlayer: function (n) { P.hurt(n, enc() ? NEU.dgnPolt.lastDir() : lastDir); }
     } }) : null;
     if (P.replaying()) return;
-    for (i = 0; i < sps.length; i++) { sps[i].cd = 0; sps[i].foe = spawn(sps[i].k, sps[i].x, sps[i].y, sps[i]); }
+    /* Respawn happens ONLY when entering the dungeon fresh (from surface / open) */
+    for (i = 0; i < sps.length; i++) {
+      sps[i].cd = 0;
+      sps[i].foe = spawn(sps[i].k, sps[i].x, sps[i].y, sps[i]);
+    }
   }
 
-  /* ── drawing: bodies under the light map, telegraphs and shots above it ──
-     Bodies and shots are drawn between their last two fixed steps with the render alpha the camera and the hero use
-     (P.alpha), so nothing judders against the interpolated camera. A jump over 32 px (a blink, a lunge) is not blended. */
+  /* ── drawing: bodies under light, warnings & shots above ───────────── */
   function ip(o, c, a) { return o == null || Math.abs(c - o) > 32 ? c : o + (c - o) * a; }
   function lerp() {
     var a = P.alpha ? P.alpha() : 1, i, f, s;
     for (i = 0; i < foes.length; i++) { f = foes[i]; f.dx = ip(f.ox, f.x, a); f.dy = ip(f.oy, f.y, a); }
     for (i = 0; i < shots.length; i++) { s = shots[i]; s.dx = ip(s.ox, s.x, a); s.dy = ip(s.oy, s.y, a); }
   }
-  /* Every pick stays inside the sheet (short sheets never index past their last frame); `now` (ms) overrides the sim clock for tests. */
   function frameOf(f, sh, now?) {
-    var n = Math.max(1, sh.frames | 0), d = f.d, a, idx,
-      t = now !== undefined ? (now / 160) | 0 : P.reduced() ? 0 : (P.time() * 1000 / 160) | 0,   /* the sim clock: it stops with hit-stop and pause */
-      walk = ((f.walked || 0) / 8) | 0, moving = Math.abs(f.vx || 0) > 8;
-    if (d.ai === 'fighter' || d.ai === 'warlock') idx = !f.ground ? 1 : moving ? 2 + walk % Math.max(1, n - 2) : 0;
-    else if (d.ai === 'ranged') {
-      if (f.warn || f.t >= 0 && !moving) { a = Math.atan2((f.aim ? f.aim.y : f.y) - f.y, Math.abs((f.aim ? f.aim.x : f.x) - f.x) || 1); idx = Math.round(2 + a / 0.6); }
-      else idx = moving ? 5 + walk % Math.max(1, n - 5) : 0;
-    }
-    else if (d.ai === 'caster') idx = f.t < 0.5 ? (f.t < 0.15 ? 2 : 1) : 0;
-    else if (d.ai === 'skull') idx = n > 3 ? (f.glow > 0 ? 3 + t % 3 : t % 3) : f.st ? 2 : 0;
+    var n = Math.max(1, sh.frames | 0), d = f.d;
+    var t = now !== undefined ? (now / 160) | 0 : P.reduced() ? 0 : (P.time() * 1000 / 160) | 0;
+    var walk = ((f.walked || 0) / 8) | 0, moving = Math.abs(f.vx || 0) > 8;
+    var idx = 0;
+    if (d.ai === 'fighter') idx = f.st === 1 ? 1 : f.st === 2 ? 3 : !f.ground ? 1 : moving ? 2 + walk % Math.max(1, n - 2) : 0;
+    else if (d.ai === 'cantor' || d.ai === 'necro') idx = f.st === 1 ? 1 : f.st === 2 ? 2 : 0;
+    else if (d.ai === 'skull') idx = f.st === 1 || f.st === 2 ? Math.min(n - 1, 2) : t % Math.max(1, n - 1);
     else idx = t % n;
     return Math.max(0, Math.min(n - 1, idx));
   }
+  function drawActorFrame(c, f, sh, fr, x, y, flip) {
+    var baked = bakeTone(f.k, f.d);
+    if (baked) {
+      var bx = Math.round(x) - 1, by = Math.round(y) - 1, bw = baked.fw + 2, bh = baked.fh + 2;
+      c.save(); c.imageSmoothingEnabled = false;
+      if (flip) { c.translate(bx + bw, by); c.scale(-1, 1); c.drawImage(baked.cv, 0, fr * bh, bw, bh, 0, 0, bw, bh); }
+      else c.drawImage(baked.cv, 0, fr * bh, bw, bh, bx, by, bw, bh);
+      c.restore();
+      return;
+    }
+    NEU.dungeonLook.cut(c, f.s, 0, fr * sh.fh, sh.fw, sh.fh, x, y, flip);
+  }
+  function drawShade(c, f, x, y) {
+    var poses = bakeShades();
+    var poseIdx = f.st === 1 || f.atEdge ? 1 : f.st === 2 ? 2 : 0;
+    if (poses) {
+      var cv = poses[poseIdx], dx = Math.round(x), dy = Math.round(y);
+      c.save(); c.imageSmoothingEnabled = false;
+      if (f.face < 0) { c.translate(dx, dy); c.scale(-1, 1); c.drawImage(cv, -12, -46); }
+      else c.drawImage(cv, dx - 12, dy - 46);
+      c.restore();
+      return;
+    }
+    /* Minimal headless fallback */
+    c.fillStyle = '#09070F'; c.fillRect(Math.round(x - 9), Math.round(y - 44), 19, 44);
+    c.fillStyle = '#E2DCEA'; c.fillRect(Math.round(x - 4), Math.round(y - 35), 2, 3); c.fillRect(Math.round(x + 3), Math.round(y - 35), 2, 3);
+  }
+  function drawChain(c, x0, y0, x1, y1) {
+    var d = Math.hypot(x1 - x0, y1 - y0), n = Math.max(1, Math.floor(d));
+    for (var k = 0; k <= n; k++) {
+      var px = Math.round(x0 + (x1 - x0) * k / n), py = Math.round(y0 + (y1 - y0) * k / n);
+      c.fillStyle = (k & 2) ? '#706C8C' : '#585474'; c.fillRect(px, py, 1, 1);
+      c.fillStyle = '#2E2A42'; c.fillRect(px + 1, py, 1, 1);
+    }
+  }
   function draw(c, cx, cy) {
-    var i, f, sh, k, L = NEU.dungeonLook, x, y, fl, still = P.reduced(), d, g;
+    var i, f, sh, x, y, fl, still = P.reduced(), d, g;
     lerp();
     if (!NEU.gfx) return;
     for (i = 0; i < foes.length; i++) {
-      f = foes[i]; if (f.dead || enc() || !onScreen(f.dx, f.dy, 64)) continue;   /* the fight hides the sleeping foes of the vault behind it */
+      f = foes[i]; if (f.dead || enc() || !onScreen(f.dx, f.dy, 64)) continue;
+      if (f.k === 's') {
+        var sx = f.dx - cx, sy = f.dy + f.h / 2 - cy;
+        if (!still && f.born < 0.3) c.globalAlpha = Math.ceil(f.born / 0.3 * 4) / 4 || 0.25;
+        drawShade(c, f, sx, sy);
+        if (f.flash > 0) {
+          fl = P.flashCol();
+          P.tint(c, sx - 12, sy - 46, 28, 48, function (gg) { drawShade(gg, f, 12, 46); }, '#E8DCC8', fl.a * Math.min(1, f.flash / 0.033));
+        }
+        c.globalAlpha = 1;
+        continue;
+      }
       sh = sheet(f.s); if (!sh) continue;
-      if (f.d.ai === 'ball') for (k = 0; k < f.len; k += 12) L.cut(c, 'dgLink', 0, 0, 12, 12, f.px + (f.dx - f.px) * k / f.len - 6 - cx, f.py + (f.dy - f.py) * k / f.len - 6 - cy);
-      x = f.dx - sh.fw / 2 - cx; y = f.dy + f.h / 2 - sh.fh - cy + (f.d.ai === 'skull' || f.d.ai === 'spirit' || f.d.ai === 'ball' || f.d.ai === 'wheel' ? (sh.fh - f.h) / 2 : 2);
-      /* a blink while it blinks to a new spot; a stepped fade-in for the first 0.3 s of a spawn (a dead brute's spirit rises where it fell) */
+      if (f.d.ai === 'censer') drawChain(c, f.px - cx, f.py - cy, f.dx - cx, f.dy - cy);
+      x = f.dx - sh.fw / 2 - cx;
+      y = f.dy + f.h / 2 - sh.fh - cy + (f.d.ai === 'skull' || f.d.ai === 'censer' ? (sh.fh - f.h) / 2 : 2);
       if (f.tp && (still || ((P.time() * 1000 / 150) | 0) & 1)) c.globalAlpha = 0.5;
       else if (!still && f.born < 0.3) c.globalAlpha = Math.ceil(f.born / 0.3 * 4) / 4 || 0.25;
-      L.cut(c, f.s, 0, frameOf(f, sh) * sh.fh, sh.fw, sh.fh, x, y, f.face > 0);
+      if (P.level0().scene) { g = c.globalAlpha; P.litOn(c, f.dx, f.dy); c.globalAlpha = g; }
+      drawActorFrame(c, f, sh, frameOf(f, sh), x, y, f.face > 0);
+      if (P.level0().scene) c.restore();
       c.globalAlpha = 1;
-      /* the hurt frame: the sprite's own silhouette floods white for the 0.12 s hit window (dim under the calm-flash setting) */
       if (f.flash > 0) {
         fl = P.flashCol();
-        P.tint(c, x, y, sh.fw, sh.fh, function (gg) { L.cut(gg, f.s, 0, frameOf(f, sh) * sh.fh, sh.fw, sh.fh, 0, 0, f.face > 0); }, fl.c, fl.a * Math.min(1, f.flash / 0.08));
+        var fr = frameOf(f, sh);
+        P.tint(c, x, y, sh.fw, sh.fh, function (gg) { NEU.dungeonLook.cut(gg, f.s, 0, fr * sh.fh, sh.fw, sh.fh, 0, 0, f.face > 0); }, '#E8DCC8', fl.a * Math.min(1, f.flash / 0.033));
         c.globalAlpha = 1;
       }
     }
-    /* death: the body whitens and folds into the floor over 0.3 s while the burst plays (reduced motion: the burst alone) */
     if (!still) for (i = 0; i < dying.length; i++) {
-      d = dying[i]; k = 1 - d.t / d.d; sh = d.sh; if (!onScreen(d.x, d.y, 64)) continue;
+      d = dying[i]; var k = 1 - d.t / d.dur; sh = d.sh; if (!onScreen(d.x, d.y, 64)) continue;
       fl = P.flashCol();
       c.save(); c.translate((d.x - cx) | 0, (d.y + d.h / 2 + d.ay - cy) | 0); c.scale(1 + 0.3 * k, Math.max(0.05, 1 - k));
-      P.tint(c, -sh.fw / 2, -sh.fh, sh.fw, sh.fh, function (gg) { L.cut(gg, d.s, 0, d.fr * sh.fh, sh.fw, sh.fh, 0, 0, d.face > 0); }, fl.c, fl.a * (1 - k * 0.6));
+      P.tint(c, -sh.fw / 2, -sh.fh, sh.fw, sh.fh, function (gg) { NEU.dungeonLook.cut(gg, d.s, 0, d.fr * sh.fh, sh.fw, sh.fh, 0, 0, d.face > 0); }, '#E8DCC8', fl.a * (1 - k * 0.6));
       c.restore(); c.globalAlpha = 1;
     }
   }
-  function line(c, x0, y0, x1, y1, col, step) {
-    var d = Math.sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0)), n = Math.max(1, Math.floor(d / (step || 4))), i;
-    c.fillStyle = col;
-    for (i = 0; i <= n; i++) c.fillRect((x0 + (x1 - x0) * i / n) | 0, (y0 + (y1 - y0) * i / n) | 0, 2, 2);
+
+  /* ── crisp high-contrast dotted shapes (readable in grey) ──────────── */
+  function dotLine(c, x0, y0, x1, y1, col, step, shadow?) {
+    var d = Math.hypot(x1 - x0, y1 - y0), n = Math.max(1, Math.floor(d / (step || 5))), i;
+    for (i = 0; i <= n; i++) {
+      var px = (x0 + (x1 - x0) * i / n) | 0, py = (y0 + (y1 - y0) * i / n) | 0;
+      if (shadow) { c.fillStyle = '#07050C'; c.fillRect(px - 1, py - 1, 4, 4); }
+      c.fillStyle = col; c.fillRect(px, py, 2, 2);
+    }
   }
-  function ring(c, x, y, r, col) { var k; c.fillStyle = col; for (k = 0; k < 16; k++) c.fillRect((x + Math.cos(k * 0.3927) * r) | 0, (y + Math.sin(k * 0.3927) * r) | 0, 2, 2); }
+  function dotRing(c, x, y, r, col, n?) {
+    var cnt = n || 16;
+    c.fillStyle = col;
+    for (var k = 0; k < cnt; k++) {
+      var a = k * Math.PI * 2 / cnt;
+      c.fillRect((x + Math.cos(a) * r) | 0, (y + Math.sin(a) * r) | 0, 2, 2);
+    }
+  }
+  function dotBox(c, x0, y0, x1, y1, col) {
+    dotLine(c, x0, y0, x1, y0, col, 4, true);
+    dotLine(c, x1, y0, x1, y1, col, 4, true);
+    dotLine(c, x1, y1, x0, y1, col, 4, true);
+    dotLine(c, x0, y1, x0, y0, col, 4, true);
+  }
+  function solidLine(c, x0, y0, x1, y1, outer, inner) {
+    var d = Math.hypot(x1 - x0, y1 - y0), n = Math.max(1, Math.floor(d / 2));
+    c.fillStyle = outer;
+    for (var i = 0; i <= n; i++) c.fillRect(((x0 + (x1 - x0) * i / n) - 2) | 0, ((y0 + (y1 - y0) * i / n) - 2) | 0, 5, 5);
+    c.fillStyle = inner;
+    for (var j = 0; j <= n; j++) c.fillRect(((x0 + (x1 - x0) * j / n) - 1) | 0, ((y0 + (y1 - y0) * j / n) - 1) | 0, 2, 2);
+  }
+
   function hud(c, cx, cy) {
-    var i, f: any, s, v = P.view(), k, p, still = P.reduced();
+    var i, f: any, s, v = P.view(), p, still = P.reduced();
     lerp();
     box.AX = cx; box.AY = cy; box.AW = v.w; box.AH = v.h;
     if (!NEU.gfx) return;
     c.save(); c.translate(-cx, -cy);
-    var bulCore = roleCol('bullet', 'core', '#FF4A6E'), bulRim = roleCol('bullet', 'rim', '#5A0A22');
-    var bulAlt = roleCol('bullet', 'alt', '#4AE0FF'), bulAltRim = roleCol('bullet', 'altRim', '#0A3A4A');
-    var hazCore = roleCol('hazard', 'core', '#FF7A2E');
-    var blink2Hz = still || (((P.time() * 4) | 0) & 1) === 0;
+
     for (i = 0; i < foes.length; i++) {
-      f = foes[i]; if (f.dead) continue;
-      if (f.d.ai === 'ranged' && f.aim && f.t >= 0 && f.t < TELEGRAPH.ranged) line(c, f.dx + f.face * 10, f.dy - 6, f.aim.x, f.aim.y, f.t < 0.25 ? hazCore : (blink2Hz ? 'rgba(255,122,46,0.55)' : 'rgba(255,122,46,0.28)'), f.t < 0.25 ? 3 : 6);
-      if (f.st === 1 && f.aim && f.d.hammer) line(c, f.dx, f.dy - 8, f.aim.x, f.aim.y, 'rgba(255,224,128,0.6)', 8);
-      if (f.path) for (p = 0; p + 3 < f.path.length; p += 2) line(c, f.path[p], f.path[p + 1], f.path[p + 2], f.path[p + 3], 'rgba(176,96,255,0.5)', 6);
-      if (f.mark) ring(c, f.mark.x, f.mark.y, 28, f.t < 0.5 ? hazCore : (blink2Hz ? 'rgba(255,122,46,0.55)' : 'rgba(255,122,46,0.28)'));
-      if (f.tp) { ring(c, f.tp.x, f.tp.y, 6 + (still ? 0 : (f.tp.t * 20) | 0), '#E8D8FF'); P.fr(c, f.tp.x - 1, f.tp.y - 1, 2, 2, '#FFFFFF'); }
-      if (f.glow > 0 || f.st === 1 && f.d.ai === 'skull') ring(c, f.dx, f.dy, f.r + 4, hazCore);
-      if (f.d.ai === 'caster' && f.d.spell === 'souls' && f.t < TELEGRAPH.souls && !f.tp && !f.mute) P.fr(c, (f.dx + f.face * 10 - 2) | 0, (f.dy - 12) | 0, 4, 4, bulAlt);
-      if (f.warn && f.d.ai === 'spirit') ring(c, f.dx, f.dy, f.r + 6, '#7FE3C4');
+      f = foes[i]; if (f.dead || enc()) continue;
+      if (f.d.ai === 'censer' && onScreen(f.px, f.py, f.len + 20)) {
+        /* Subtle pendulum arc at bottom of swing so timing the dash reads cleanly */
+        var ma = f.d.maxAngle || 0.62;
+        for (var k = -4; k <= 4; k++) {
+          var ang = ma * k / 4;
+          c.fillStyle = 'rgba(200,192,224,0.28)';
+          c.fillRect((f.px + Math.sin(ang) * f.len) | 0, (f.py + Math.cos(ang) * f.len) | 0, 2, 2);
+        }
+      }
+      if (f.k === 'u' && f.st === 1 && f.aim) {
+        dotLine(c, f.dx, f.dy, f.aim.x, f.aim.y, '#F0E6D2', 5, true);
+        dotRing(c, f.aim.x, f.aim.y, 7, '#FFE0A0', 8);
+        dotRing(c, f.dx, f.dy, f.r + 3, '#FFE0A0', 12);
+      }
+      if (f.k === 'a' && f.st === 1) {
+        var b = bonesBox(f);
+        dotBox(c, b[0], b[1], b[2], b[3], '#F0E6D2');
+        /* Eye glint */
+        var gx = (f.dx + f.face * 5) | 0, gy = (f.dy - 14) | 0;
+        P.fr(c, gx - 2, gy - 1, 5, 3, '#FFFFFF');
+        P.fr(c, gx, gy - 3, 1, 7, '#FFFFFF');
+      }
+      if (f.k === 'a' && f.st === 2) {
+        /* Crisp bone slash arc inside the exact bonesBox strike zone */
+        var sb = bonesBox(f), scx = (sb[0] + sb[2]) / 2, scy = (sb[1] + sb[3]) / 2;
+        for (var sa = -5; sa <= 5; sa++) {
+          var t = sa / 5, arcX = Math.round(scx + f.face * (8 - t * t * 14)), arcY = Math.round(scy + t * 15);
+          P.fr(c, arcX - 1, arcY - 1, 4, 3, '#07050C');
+          P.fr(c, arcX, arcY, 2 + (Math.abs(sa) < 3 ? 1 : 0), 2, '#F0E6D2');
+        }
+      }
+      if (f.k === 'G' && f.st === 1) {
+        var prog = Math.max(0, Math.min(1, 1 - f.t / (f.d.warn / FPS)));
+        var cr = Math.max(5, 24 - 19 * prog);
+        dotRing(c, f.dx + f.face * 6, f.dy - 10, cr, '#7FE3C4', 12);
+        var base = Math.atan2(hy() - (f.dy - 10), hx() - f.dx);
+        for (var r = -1; r <= 1; r++) {
+          var ra = base + r * f.d.soulSpread;
+          dotLine(c, f.dx + f.face * 6, f.dy - 10, f.dx + f.face * 6 + Math.cos(ra) * 34, f.dy - 10 + Math.sin(ra) * 34, '#E8FFF8', 6, true);
+        }
+      }
+      if (f.k === 'N' && f.st === 1 && f.path) {
+        var hot = f.t < 0.2;
+        for (p = 0; p + 3 < f.path.length; p += 2)
+          dotLine(c, f.path[p], f.path[p + 1], f.path[p + 2], f.path[p + 3], hot ? '#FFFFFF' : '#D8C0FF', hot ? 4 : 6, true);
+      }
+      if (f.k === 'N' && f.st === 2 && f.path) {
+        for (p = 0; p + 3 < f.path.length; p += 2)
+          solidLine(c, f.path[p], f.path[p + 1], f.path[p + 2], f.path[p + 3], '#9050E0', '#FFFFFF');
+      }
+      if (f.tp) {
+        dotRing(c, f.tp.x, f.tp.y, 6 + (still ? 0 : (f.tp.t * 24) | 0), '#E8D8FF', 12);
+        dotLine(c, f.tp.x, f.tp.y + 18, f.tp.x, f.tp.y - 26, '#E8D8FF', 6, true);
+        P.fr(c, (f.tp.x - 2) | 0, (f.tp.y - 2) | 0, 4, 4, '#FFFFFF');
+      }
+      if (f.k === 's' && f.st === 1 && f.aim) {
+        dotLine(c, f.dx, f.dy, f.aim.x, f.aim.y, '#D8CCF4', 5, true);
+        dotRing(c, f.aim.x, f.aim.y, 6, '#E2DCEA', 8);
+      }
     }
-    /* P1-19: off-screen threat carets at the view edge (world coords here). */
+
+    /* Off-screen threat carets inside the current room */
     for (i = 0; i < foes.length && !enc(); i++) {
-      f = foes[i]; if (f.dead) continue;
+      f = foes[i]; if (f.dead || f.d.ai === 'censer' || !inRoom(f)) continue;
       var cp = caret(f.dx, f.dy, cx, cy, v.w, v.h);
       if (!cp) continue;
-      var cc = f.d.ai === 'caster' ? bulAlt : bulCore;
-      c.fillStyle = cc; c.beginPath();
+      c.fillStyle = f.k === 'G' || f.k === 'N' ? '#7FE3C4' : '#E8DCC8';
+      c.beginPath();
       if (cp.side === 'l') { c.moveTo(cp.x - 6, cp.y); c.lineTo(cp.x + 4, cp.y - 6); c.lineTo(cp.x + 4, cp.y + 6); }
       else if (cp.side === 'r') { c.moveTo(cp.x + 6, cp.y); c.lineTo(cp.x - 4, cp.y - 6); c.lineTo(cp.x - 4, cp.y + 6); }
       else if (cp.side === 't') { c.moveTo(cp.x, cp.y - 6); c.lineTo(cp.x - 6, cp.y + 4); c.lineTo(cp.x + 6, cp.y + 4); }
       else { c.moveTo(cp.x, cp.y + 6); c.lineTo(cp.x - 6, cp.y - 4); c.lineTo(cp.x + 6, cp.y - 4); }
       c.closePath(); c.fill();
     }
+
+    /* Cantor souls (pixel diamond/orb + trailing wisp; returned souls turn warm bone/gold) */
     for (i = 0; i < shots.length; i++) {
       s = shots[i];
-      if (s.k === 'beam') { for (p = 0; p + 3 < s.path.length; p += 2) line(c, s.path[p], s.path[p + 1], s.path[p + 2], s.path[p + 3], '#D8A0FF', 2); continue; }
-      if (s.k === 'fire' || s.k === 'boom') {
-        P.glow(c, s.dx, s.dy, s.r * 1.5, hazCore, 0.3); ring(c, s.dx, s.dy, s.r, hazCore); ring(c, s.dx, s.dy, s.r * 0.6, '#FFE0A0');
-        var bim = fxIm(s.k === 'fire' ? 'dgFxFire' : 'dgFxBoom');
-        if (bim) {
-          if (s.k === 'fire') { var f: any = (s.age * 6) | 0, fs = 32; c.drawImage(bim, (f % 4) * fs, 0, fs, fs, (s.dx - fs / 2) | 0, (s.dy - fs / 2) | 0, fs, fs); }
-          else { var bs = Math.max(48, Math.min(160, (s.r * 1.4) | 0)); c.drawImage(bim, 0, 0, 48, 48, (s.dx - bs / 2) | 0, (s.dy - bs / 2) | 0, bs, bs); }
-        }
-        continue;
+      if (s.k === 'soul') {
+        var core = s.returned ? '#FFE8B8' : '#7FE3C4', mid = s.returned ? '#FFFFFF' : '#E8FFF8', tailCol = s.returned ? '#C88E40' : '#409A88';
+        var sx = s.dx | 0, sy = s.dy | 0, sv = Math.hypot(s.vx || 0, s.vy || 0) || 1, ux = -(s.vx || 0) / sv, uy = -(s.vy || 0) / sv;
+        P.glow(c, s.dx, s.dy, 14, core, 0.32);
+        /* Trailing wisps opposite velocity */
+        P.fr(c, (sx + ux * 9 - 2) | 0, (sy + uy * 9 - 2) | 0, 4, 4, '#07050C');
+        P.fr(c, (sx + ux * 9 - 1) | 0, (sy + uy * 9 - 1) | 0, 2, 2, tailCol);
+        P.fr(c, (sx + ux * 5 - 3) | 0, (sy + uy * 5 - 3) | 0, 6, 6, '#07050C');
+        P.fr(c, (sx + ux * 5 - 2) | 0, (sy + uy * 5 - 2) | 0, 4, 4, core);
+        /* Rounded pixel orb core */
+        P.fr(c, sx - 2, sy - 6, 4, 12, '#07050C');
+        P.fr(c, sx - 4, sy - 4, 8, 8, '#07050C');
+        P.fr(c, sx - 6, sy - 2, 12, 4, '#07050C');
+        P.fr(c, sx - 2, sy - 5, 4, 10, core);
+        P.fr(c, sx - 4, sy - 3, 8, 6, core);
+        P.fr(c, sx - 5, sy - 2, 10, 4, core);
+        P.fr(c, sx - 2, sy - 2, 4, 4, mid);
+        if (s.returned && s.owner && !s.owner.dead) dotLine(c, s.dx, s.dy, s.owner.x, s.owner.y, '#FFE8B8', 8, true);
       }
-      if (s.k === 'hammer') {
-        /* the mace turns with its flight — same rule fxShot applies to
-           the other projectiles */
-        var him = fxIm('dgHammer');
-        if (him) {
-          c.save(); c.translate(s.dx | 0, s.dy | 0);
-          c.rotate(Math.atan2(s.vy || 0, s.vx || 1));
-          c.drawImage(him, -19, -19, 38, 38);
-          c.restore();
-        } else NEU.dungeonLook.cut(c, 'dgHammer', 0, 0, 38, 38, s.dx - 19, s.dy - 19);
-        continue;
-      }
-      if (s.k === 'bullet' || s.k === 'pellet' || s.k === 'rocket' || s.k === 'bolt') {
-        P.glow(c, s.dx, s.dy, 12, bulCore, 0.25);
-        drawRoleShot(c, s, bulCore, bulRim);
-        continue;
-      }
-      k = { soul: bulAlt, flame: '#E8E8FF', ghost: '#7FE3C4' }[s.k] || bulCore;
-      var sRim = s.k === 'soul' || s.k === 'ghost' ? bulAltRim : dgnStep(0, '#0A0A0E');
-      P.glow(c, s.dx, s.dy, 12, k, 0.25);
-      /* Subtle 1px dark contrast halo behind sprite shots so they read cleanly on purple dungeon stone. */
-      P.fr(c, (s.dx - s.r / 2 - 1) | 0, (s.dy - s.r / 2 - 1) | 0, Math.max(4, (s.r + 2) | 0), Math.max(4, (s.r + 2) | 0), sRim);
-      if (!fxShot(c, s, FXS[s.k])) P.fr(c, (s.dx - s.r / 2) | 0, (s.dy - s.r / 2) | 0, Math.max(2, s.r), Math.max(2, s.r), k);
     }
+
     for (i = 0; i < fxs.length; i++) {
       if (c.__pixi && NEU.gfx && NEU.fxBurstPixi) NEU.fxBurstPixi(c.__pixi, fxs[i].k, fxs[i].x, fxs[i].y, 1 - fxs[i].t / fxs[i].d, 1.4);
     }
     c.font = '16px "Pixelify Sans"'; c.textAlign = 'center'; c.textBaseline = 'bottom';
     for (i = 0; i < pops.length; i++) { c.fillStyle = '#12081E'; c.fillText(pops[i].s, (pops[i].x + 1) | 0, (pops[i].y + 1) | 0); c.fillStyle = '#FFE8A0'; c.fillText(pops[i].s, pops[i].x | 0, pops[i].y | 0); }
     c.textAlign = 'left';
-    if (NEU.dgnPolt && NEU.dgnPolt.hudWorld) NEU.dgnPolt.hudWorld(c, cx, cy);   /* the chamber fight: boss, shots and soul box under the kit strip */
+
+    /* Wine frame edge flash for 8 f when hurt (skipped under reduced motion / calm flash) */
+    if (wineT > 0 && !still && !(NEU.juice && NEU.juice.calmFlash)) {
+      var wa = Math.min(0.65, wineT / (FOE.rules.wine / FPS) * 0.65);
+      c.fillStyle = 'rgba(140,47,74,' + wa.toFixed(2) + ')';
+      var bw = 10;
+      c.fillRect(cx, cy, v.w, bw);
+      c.fillRect(cx, cy + v.h - bw, v.w, bw);
+      c.fillRect(cx, cy + bw, bw, v.h - bw * 2);
+      c.fillRect(cx + v.w - bw, cy + bw, bw, v.h - bw * 2);
+    }
+
+    if (NEU.dgnPolt && NEU.dgnPolt.hudWorld) NEU.dgnPolt.hudWorld(c, cx, cy);
     if (kit && c.__pixi && NEU.gfx && kit.drawPixi) kit.drawPixi(c.__pixi);
     if (kit && kit.stripOpen) {
       c.font = '16px "Pixelify Sans"'; c.textAlign = 'left'; c.textBaseline = 'top'; c.fillStyle = '#FF9E30';
@@ -629,13 +1055,11 @@
     }
     c.restore();
   }
-  /* R7: e.key is routed by plat.js before it reaches us; a rebound key arrives here as its
-     definition token already. Re-route explicitly so direct callers and rebound keys agree. */
+
   function key(k, down) {
     var lk = String(k).toLowerCase(), h = hero(), routed;
     if (!kit) return false;
     if (NEU.keys && NEU.keys.route) { routed = NEU.keys.route(k, {}); if (routed && !routed.swallow && routed.to) lk = String(routed.to).toLowerCase(); }
-    /* the strip owns C (C again closes it); Left / Right hands over to the full C menu: items, equip, the recall potion */
     if (down && kit.stripOpen && (lk === 'arrowleft' || lk === 'arrowright') && NEU.inv) { kit.keydown('x'); NEU.inv.open(); return true; }
     if (down && kit.stripOpen) { kit.hp = h.hp; kit.keydown(lk); h.hp = Math.max(h.hp, kit.hp); return true; }
     if (down && lk === 'c') { kit.keydown('c'); return true; }
@@ -646,22 +1070,28 @@
     var h = hero(), i;
     list.push(h.x / T, (h.y - 11) / T, 0.8);
     if (kit) for (i = 0; i < kit.shots.length; i++) list.push(kit.shots[i].x / T, kit.shots[i].y / T, 0.75);
-    for (i = 0; i < shots.length; i++) if (shots[i].k !== 'beam') list.push(shots[i].x / T, shots[i].y / T, shots[i].k === 'fire' || shots[i].k === 'boom' ? 1 : 0.5);
+    for (i = 0; i < shots.length; i++) list.push(shots[i].x / T, shots[i].y / T, 0.6);
     if (NEU.dgnPolt && NEU.dgnPolt.lights) NEU.dgnPolt.lights(list);
-    if (NEU.dgnHalls) NEU.dgnHalls.lights(list);
   }
   function chain(name, fn) { var prev = def[name]; def[name] = prev ? function (a, b, c2, d) { prev(a, b, c2, d); return fn(a, b, c2, d); } : fn; }
   chain('onOpen', open); chain('tick', tick);
-  def.draw = function (c, cx, cy) { draw(c, cx, cy); if (NEU.dgnHalls) NEU.dgnHalls.draw(c, cx, cy); }; def.hud = hud; def.key = key; def.lights = lights;
-  def.swing = function (h, down, charged) { return enc() ? NEU.dgnPolt.axe(h, down, charged) : axe(h, down, charged) + (NEU.dgnHalls ? NEU.dgnHalls.swing(h, down) : 0); };
-  def.assist = function (keys) { return enc() && NEU.dgnPolt.assist ? NEU.dgnPolt.assist(keys) : null; };   /* the Bot tier dodges for the hero in the chamber fight */
+  def.draw = function (c, cx, cy) { draw(c, cx, cy); }; def.hud = hud; def.key = key; def.lights = lights;
+  def.swing = function (h, down, charged) {
+    if (enc()) return NEU.dgnPolt.axe(h, down, charged);
+    var n = axe(h, down, charged);
+    if (NEU.dungeon.strike) NEU.dungeon.strike(h, down, charged);
+    return n;   /* only flesh stops the axe: a bell or a valve answers with its own sound, no freeze */
+  };
+  def.assist = function (keys) { return enc() && NEU.dgnPolt.assist ? NEU.dgnPolt.assist(keys) : null; };
   def.slow = function () { return kit ? kit.slow : 1; };
   def.tp = function () { return kit ? kit.tp : 0; };
   def.onClose = function () {
-    if (NEU.dgnHalls) NEU.dgnHalls.close();
-    if (NEU.dgnPolt && NEU.dgnPolt.abort) NEU.dgnPolt.abort();   /* an engaged fight lets go of its holds, shots, music and timers with the level */
+    if (NEU.dgnPolt && NEU.dgnPolt.abort) NEU.dgnPolt.abort();
     foes.length = 0; shots.length = 0; pops.length = 0; fxs.length = 0; dying.length = 0; kit = null;
   };
-  NEU.dgnFoes = { F: F, kinds: KIND, foes: foes, shots: shots, pops: pops, dying: dying, frameOf: frameOf, spawn: spawn, hit: hitFoe, axe: axe, kit: function () { return kit; },
-    gun: GUN, spell: SPELL, moods: MOODS, beamPath: beamPath, spot: spot, telegraph: TELEGRAPH, caret: caret };
+  NEU.dgnFoes = {
+    F: F, FOE: FOE, kinds: KIND, foes: foes, shots: shots, pops: pops, dying: dying,
+    frameOf: frameOf, spawn: spawn, hit: hitFoe, axe: axe, kit: function () { return kit; },
+    gun: {}, spell: SPELL, moods: [], beamPath: beamPath, spot: spot, telegraph: TELEGRAPH, caret: caret
+  };
 })();

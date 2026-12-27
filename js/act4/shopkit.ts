@@ -1,6 +1,6 @@
 /* shopkit.js — the one shop component every merchant uses.
    ───────────────────────────────────────────────────────────────────
-   The stall (shop.js) and the stone shop (mage.js) each used to build
+   The stall (shop.js) and the stone shop each used to build
    their own rows, buy their own items and sell their own gear. The
    rules were the same in both files and drifted. This is the shared
    layer: catalogue, buy/sell, the 16px item icon (reusing NEU.itemIcon

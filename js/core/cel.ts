@@ -1088,7 +1088,7 @@ declare function spinnerMotion(e: any): void; // no definition in the repo: pre-
       for (k in s.p) p[k] = PREF[k] ? s.p[k] : plain(s.p[k]);
       for (k in s.L) L[k] = LREF[k] ? s.L[k] : plain(s.L[k]);
       for (k in s.DTN) DTN[k] = plain(s.DTN[k]);
-      ['jump', 'dash', 'crouch', 'grab', 'mx', 'my', 'ax', 'ay'].forEach(function (n, j) { for (k in s.In[j]) if (typeof s.In[j][k] !== 'function') In[n][k] = s.In[j][k]; });
+      ['jump', 'dash', 'crouch', 'grab', 'mx', 'my', 'ax', 'ay'].forEach(function (n, j) { for (k in s.In[j]) if (typeof s.In[j][k] !== 'function') In[n][k] = plain(s.In[j][k]); });
       for (i = 0; i < ents.length; i++) for (k in s.ents[i]) ents[i][k] = plain(s.ents[i][k]);
     },
     end: function () { if (lists) { ents = lists[0]; solids = lists[1]; jts = lists[2]; sjts = lists[3]; waters = lists[4]; pcs = lists[5]; trigs = lists[6]; bfs = lists[7]; lists = null; } }

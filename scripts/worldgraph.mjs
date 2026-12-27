@@ -51,6 +51,7 @@ export function buildGraph(root = ROOT) {
   const levels = {};
   const plat = { levels, painters: [], _kinds: {}, level(id, def) { return levels[id] = { id, ...def }; }, kind() {} };
   const fake = { NEU: { plat }, engine: null };
+  new Function('window', readSource(path.join(root, 'js/dungeon/map-data.js')))(fake);
   for (const f of PLAT_FILES) new Function('window', readSource(path.join(root, 'js/act4', f)))(fake);
   for (let i = 0; i <= 10; i++) if (levels[`d${i}`]) levels[`d${i}`] = levels.dgn;
   const aliases = Object.fromEntries(Object.entries(levels).filter(([id, level]) => /^d(?:[0-9]|10)$/.test(id) && level === levels.dgn).map(([id]) => [id, 'dgn']));

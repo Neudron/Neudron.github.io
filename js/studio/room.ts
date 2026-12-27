@@ -22,14 +22,16 @@
     exo: { ',': 'light channel', '=': 'hazard stripe' },
     prize: { ',': 'red carpet', 'g': 'green floor', 'p': 'blue floor', 's': 'grey floor', 'v': 'dark green floor' },
     storm: { 't': 'rock floor', 'm': 'dark floor', 'g': 'violet floor' },
-    plat: { '#': 'wall', 'x': 'cracked block', '=': 'ledge', '^': 'spikes up', 'v': 'spikes down', '<': 'spikes left', '>': 'spikes right', '.': 'air', ' ': 'open sky', 'g': 'grass block', 'l': 'lantern', 'f': 'flag pole', '`': 'tea sprig' }
+    plat: { '#': 'wall', 'x': 'cracked block', '=': 'ledge', '^': 'spikes up', 'v': 'spikes down', '<': 'spikes left', '>': 'spikes right', '.': 'air', ' ': 'open sky', 'g': 'turf', 'b': 'bookcase', 'o': 'bronze', 'l': 'lantern', 'f': 'flag pole', '`': 'tea sprig' }
   };
-  var PLAT_COL: any = { '#': '#51455c', 'x': '#9a4263', '=': '#B892FF', '.': '#181725', ' ': '#26304a', 'g': '#3f6b45', 'l': '#FFB648', 'f': '#C85A5A', '`': '#7a9a6a', '^': '#FF5577', 'v': '#FF5577', '<': '#FF5577', '>': '#FF5577' };
+  var PLAT_COL: any = { '#': '#51455c', 'x': '#9a4263', '=': '#B892FF', '.': '#181725', ' ': '#26304a', 'g': '#3f6b45', 'b': '#584040', 'o': '#7C6E52', 'l': '#FFB648', 'f': '#C85A5A', '`': '#7a9a6a', '^': '#FF5577', 'v': '#FF5577', '<': '#FF5577', '>': '#FF5577' };
   var KINDS: any = { npc: 'person', prizenpc: 'person', exit: 'way out', leave: 'way out', tleave: 'way out', sign: 'sign', save: 'save point', dsave: 'save point', pickup: 'item to take', block: 'push block', plate: 'floor plate',
     brazier: 'fire bowl', trigger: 'hidden trigger', altar: 'altar', shroom: 'mushroom', decor: 'decoration', consolepc: 'console', woodsprop: 'forest piece', castleprop: 'castle piece', cityprop: 'city piece', homeprop: 'house piece',
     savannaprop: 'savanna piece', exoprop: 'lab piece', prizeprop: 'show piece', scalprop: 'ritual piece', exoterm: 'terminal', stationlamp: 'station lamp', refill: 'dash crystal', spring: 'spring', zip: 'zip block', chainplat: 'swinging plate',
-    dgncrumb: 'crumbling brick', crumble: 'crumbling block', pogo: 'bounce target', checkpoint: 'checkpoint', coin: 'coin', door: 'door', barrier: 'barrier', keeper: 'keeper', pot: 'pot', dgnheart: 'heart piece', dgnlever: 'lever', bench: 'bench',
-    dgnplaque: 'plaque', dgnsecret: 'secret', painting: 'painting', magegate: 'gate', bossdoor: 'boss door', bossbar: 'boss gate bar', rematch: 'rematch stone', lift: 'lift', bed: 'bed', tdoor: 'training door', tcrate: 'crate', tarm: 'training arm',
+    dgncrumb: 'crumbling brick', crumble: 'crumbling block', crumb: 'crumbling books', pogo: 'bounce target', checkpoint: 'checkpoint', coin: 'coin', door: 'door', barrier: 'barrier', keeper: 'keeper', pot: 'pot', dgnheart: 'heart piece', heart: 'heart piece', dgnlever: 'lever', bench: 'bench',
+    dgnplaque: 'plaque', dgnsecret: 'secret', secret: 'secret', mimic: 'mimic chest', prisoner: 'prisoner', painting: 'painting', magegate: 'gate', bossdoor: 'boss door', bossbar: 'boss gate bar', rematch: 'rematch stone', lift: 'lift', bed: 'bed',
+    bell: 'bell', greatbell: 'great bell', gate: 'iron gate', stand: 'candle stand', pipe: 'organ pipe', chandelier: 'chandelier', cage: 'cage lift', raft: 'raft', water: 'water basin', valve: 'drain valve', plug: 'hole floor plug', rope: 'rope lift', dashwall: 'dash wall', sexton: 'the sexton', mage: 'the mage',
+    tdoor: 'training door', tcrate: 'crate', tarm: 'training arm',
     tbridge: 'training bridge', tbar: 'training bar', tgate: 'training gate', tchest: 'chest', ttgt: 'target', tcry: 'crystal', tcp: 'checkpoint' };
   var FIELDS: any = { x: 'across', y: 'down', v: 'which one', look: 'picture', sheet: 'picture sheet', skin: 'its look', to: 'leads to', spawn: 'arrives at', via: 'goes through', lines: 'what it says', empty: 'says when empty', solid: 'blocks the way',
     when: 'only there when', unless: 'not there when', style: 'door style', dir: 'faces', item: 'item', colour: 'colour', col: 'colour', who: 'who speaks', hint: 'speech mark', secret: 'secret', w: 'width', h: 'height', big: 'size', seed: 'variation',

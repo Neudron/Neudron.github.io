@@ -14,7 +14,7 @@ const dt = 1 / 60;
 const MODULES = [
   'core/save.js', 'core/keys.js', 'core/juice.js', 'core/kernel.js', 'core/danmaku.js',
   'core/engine-look.js', 'core/engine-kinds.js', 'core/engine.js', 'core/kit.js', 'core/cel.js', 'core/cel-view.js', 'core/plat.js',
-  'act4/act4.js', 'act4/look-dungeon.js', 'act4/dungeon.js', 'act4/dgn-foes.js', 'act4/polt-fx.js', 'act4/boss-polt.js',
+  'act4/act4.js', 'dungeon/map-data.js', 'act4/look-dungeon.js', 'act4/dungeon.js', 'act4/dgn-foes.js', 'act4/polt-fx.js', 'act4/boss-polt.js',
   'act4/look-mountain.js', 'act4/mountain.js', 'act4/rooms-a.js', 'act4/rooms-p.js',
   'act4/cart.js', 'act4/elevator.js', 'act4/note.js', 'act4/photo.js',
   'act4/rooms-d.js', 'act4/rooms-s.js', 'act4/fair.js', 'act4/dunes.js'
@@ -263,7 +263,7 @@ console.log('\n5. post-tenna leave + reload stays playable');
     'core/motion.js', 'data/data.js', 'data/items.js', 'core/quest.js', 'core/save.js', 'core/keys.js',
     'core/juice.js', 'core/rand.js', 'core/kernel.js', 'core/danmaku.js', 'core/kit.js', 'data/sheets.js',
     'core/engine-look.js', 'core/engine-kinds.js', 'core/engine.js', 'core/plat.js',
-    'act4/look-dungeon.js', 'act4/dungeon.js', 'game/sword.js', 'game/sans.js',
+    'dungeon/map-data.js', 'act4/look-dungeon.js', 'act4/dungeon.js', 'game/sword.js', 'game/sans.js',
     'game/bullet.js', 'game/dark.js', 'act4/act4.js', 'act4/rooms-a.js', 'act4/rooms-d.js', 'act4/rooms-e.js',
     'act4/shop.js', 'act4/scal-attacks.js', 'act4/boss-scal.js', 'act4/scal-worm.js',
     'act4/scal-seekers.js', 'act4/rooms-g.js', 'act4/storm.js', 'act4/quiz.js', 'core/anim.js', 'act4/merchant-score.js', 'act4/rhythm-art.js', 'act4/rhythm.js', 'act4/craft.js',

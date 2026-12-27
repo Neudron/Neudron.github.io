@@ -3,6 +3,7 @@
    jsdom, whole page (tests/lib/page.mjs). rhythm.open is stubbed: Work order A owns it. */
 import { boot as bootPage } from './lib/page.mjs';
 import { boot as bootDgn, arena } from './lib/dgnpolt.mjs';
+import { mountMage } from '../js/mage/index.ts';
 
 let pass = 0, fail = 0;
 const ok = (n, c, why) => { c ? (pass++, console.log('  ok   ' + n)) : (fail++, console.log('  FAIL ' + n + (why !== undefined ? ' -> ' + JSON.stringify(why) : ''))); };
@@ -65,16 +66,17 @@ for (const withHeart of [false, true]) for (let i = 0; i < 7; i++) {
   }
 }
 {
-  const N = fresh().NEU; N.cards.open();
-  ok('cards baseline: 15 / 15 / disp 15', N.cards.state().you.hp === 15 && N.cards.state().mage.hp === 15 && N.cards.state().disp.you === 15);
-  const M = fresh().NEU; heart(M, true); M.cards.open();
+  const t0 = fresh(), N = t0.NEU;
+  Object.assign(globalThis, { document: t0.w.document, addEventListener: t0.w.addEventListener.bind(t0.w) });
+  mountMage(N);
+  N.cards.open({ tier: 2 });
+  ok('cards baseline: 15 / 18', N.cards.state().vigil.you === 15 && N.cards.state().vigil.him === 18);
+  const t1 = fresh(), M = t1.NEU; heart(M, true);
+  Object.assign(globalThis, { document: t1.w.document, addEventListener: t1.w.addEventListener.bind(t1.w) });
+  mountMage(M);
+  M.cards.open({ tier: 2 });
   const s = M.cards.state();
-  ok('cards with heart: you 16, disp.you 16, Mage still 15', s.you.hp === 16 && s.disp.you === 16 && s.mage.hp === 15, [s.you.hp, s.disp.you, s.mage.hp]);
-  s.you.hp = 14; s.mage.hp = 14; s.you.hand = ['HEAL', 'HEAL']; s.mage.hand = ['DEFEND']; M.cards.play(0);
-  ok('cards: heal caps the player at exactly 16, not 15', M.cards.state().you.hp === 16, M.cards.state().you.hp);
-  const H = fresh().NEU; H.cards.open(); const hs = H.cards.state();
-  hs.you.hp = 14; hs.you.hand = ['HEAL', 'HEAL']; hs.mage.hand = ['DEFEND']; H.cards.play(0);
-  ok('cards baseline: heal still caps at 15', H.cards.state().you.hp === 15, H.cards.state().you.hp);
+  ok('cards with heart: you 16, Mage still 18', s.vigil.you === 16 && s.vigil.him === 18, [s.vigil.you, s.vigil.him]);
 }
 
 console.log('\n4. Neu\'s Final Breath: 1 becomes 2');

@@ -1,7 +1,8 @@
 /* fixes691.mjs — v4 J3: the dungeon (terraria) camera. Fixed-step sim, no real time.
-   deadzone, eased look-ahead, lead at dash speed, hard cut on teleport/respawn, reduced = locked follow, render alpha, wipe-in. */
+   deadzone, eased look-ahead, lead at dash speed, hard cut on teleport/respawn, one box per room, reduced = locked follow, render alpha, wipe-in. */
 import { addGyms } from './fixtures/mtn-gyms.mjs';
 import { boot } from './lib/page.mjs';
+import { mountDungeon } from '../js/dungeon/kinds/index.ts';
 let pass = 0, fail = 0;
 const ok = (n, c, why) => { c ? (pass++, console.log('  ok   ' + n)) : (fail++, console.log('  FAIL ' + n + (why ? ' (' + why + ')' : ''))); };
 const DT = 1 / 60;
@@ -47,18 +48,27 @@ function world(opts) {
   const off2 = W2.h().x - W2.cam().x - W2.v().w / 2;
   ok('dash: the view is within 30 px of the run offset (lag compensated, the lead clamp is 56 px)', Math.abs(off2 + 24) < 30, 'off ' + off2.toFixed(1));
 }
-/* 5. hard cut on teleport (the chain lift) and respawn */
+/* 5. hard cut on teleport (the rope up) and respawn: a snap right after moves nothing */
 {
-  const W = world(); W.run(30, '');
-  W.N.save.flag('dgn_lift_3', 1);
-  const l = W.N.dungeon.lifts['3top'], h = W.h(); h.x = (l.x + 0.5) * 16; h.y = (l.y + 1) * 16; W.P.snap(); W.run(5, '');
-  W.run(1, 'melee'); W.run(1, '');
-  const x1 = W.h().x, v = W.v(), tx = Math.max(0, Math.min(W.P.level0().camW(W.h()) * 16 - v.w, x1 + 24 - v.w / 2));   /* camW: the camera stops at the old east edge outside the lower vaults */
-  ok('the lift teleports the hero far away', Math.abs(x1 - (l.x + 0.5) * 16) > 100, String(x1));
-  ok('...and the camera is cut onto the new place the same step (no sweep across the map)', Math.abs(W.cam().x - tx) < 0.5, W.cam().x + ' vs ' + tx);
+  const W = world(); mountDungeon(W.N); W.N.save.flag('dgn_lift_3', 1);
+  const cut = () => { const c = W.cam(); W.P.snap(); return Math.max(Math.abs(W.cam().x - c.x), Math.abs(W.cam().y - c.y)); };
+  const r = W.P.level0().entities.find(e => e.t === 'rope' && e.up === 3), h = W.h(); h.x = (r.x + 0.5) * 16; h.y = (r.y + 1) * 16; W.P.snap(); W.run(5, ''); const x0 = W.h().x, y0 = W.h().y;
+  W.run(1, 'up');
+  ok('the rope takes the hero up into the spire', y0 - W.h().y > 800, x0 + ',' + y0 + ' -> ' + W.h().x + ',' + W.h().y);
+  ok('...and the camera is cut onto the new place the same step (no sweep across the map)', cut() < 0.5);
   W.P.die(); let n = 0; while (W.P.state.dead && n++ < 80) W.run(1, ''); W.run(3, '');
-  const v2 = W.v(), tx2 = Math.max(0, Math.min(W.P.level0().w * 16 - v2.w, W.h().x + 24 - v2.w / 2));
-  ok('after death the respawn is a cut: the camera is on the hero at the bed', Math.abs(W.h().x - 360) < 30 && Math.abs(W.cam().x - tx2) < 3, W.h().x + ' ' + W.cam().x + ' ' + tx2);
+  ok('after death the respawn is a cut: the camera is on the hero at the bed', Math.abs(W.h().x - 360) < 30 && cut() < 3, W.h().x + ' ' + W.cam().x);
+}
+/* 5b. rooms: the view stays in the room he is in, eases over 24 steps into the next, and is free in the hole */
+{
+  const W = world(), at = (x, y) => { const h = W.h(); h.x = (x + 0.5) * 16; h.y = (y + 1) * 16; h.vx = h.vy = 0; };
+  W.t.w.innerWidth = 1280; W.t.w.innerHeight = 720; W.P.open('d1'); W.run(30, ''); const c0 = W.cam(); W.run(40, 'left'); const c1 = W.cam();
+  ok('a room no wider than the view stands still while he runs', c0.x === c1.x && c0.y === c1.y && W.h().x < 57 * 16, JSON.stringify([c0, c1]));
+  W.P.level0().entities.filter(e => e.t === 'gate').forEach(e => { e.dead = true; }); at(80, 43); W.P.snap(); let big = 0, moved = 0, last = W.cam().x;
+  for (let i = 0; i < 70; i++) { W.run(1, 'right'); const d = Math.abs(W.cam().x - last); if (d > 0.01) moved++; big = Math.max(big, d); last = W.cam().x; }
+  ok('into the next room: it eases over, no jump, and rests there', Math.abs(last - 84 * 16) < 2 && moved >= 20 && moved <= 55 && big < 60, 'at ' + last / 16 + ' moved ' + moved + ' biggest ' + big.toFixed(1));
+  W.P.level0().entities.filter(e => e.t === 'plug').forEach(e => { e.dead = true; }); at(64, 45); W.P.snap(); W.run(45, 'down');
+  ok('falling down the hole it looks ahead of him', W.cam().y + W.v().h / 2 - W.h().y > 10 && W.h().y / 16 > 55, (W.cam().y + W.v().h / 2 - W.h().y).toFixed(0) + ' px at row ' + (W.h().y / 16).toFixed(0));
 }
 /* 6. reduced motion: the view locks to the hero, the look-ahead does not flip */
 {
@@ -97,7 +107,7 @@ function world(opts) {
 /* 11. frozen steps do not make bodies saw-tooth: during hit-stop (and the death timer) foes and shots draw at one place */
 {
   const W = world(); const F = W.N.dgnFoes; W.run(5, '');
-  const f = F.spawn('s', 44, 10, null); f.x = W.h().x + 120; f.y = W.h().y - 60; f.born = 1; W.run(6, ''); ok('control: the spirit is moving', Math.abs(f.x - f.ox) > 0.1, f.ox + ' -> ' + f.x);
+  const f = F.spawn('u', 44, 10, null); f.x = W.h().x + 120; f.y = W.h().y - 60; f.born = 1; W.run(6, ''); ok('control: the skull is moving', Math.abs(f.x - f.ox) > 0.1, f.ox + ' -> ' + f.x);
   const dxs = []; W.h().hitStop = 0.3; W.P.tick(20);   /* one frozen step lands first */
   for (let i = 0; i < 12; i++) { W.P.tick(5); dxs.push(f.dx); }
   ok('hit-stop: a foe is drawn at a single place across render frames', Math.max(...dxs) - Math.min(...dxs) < 0.001, dxs.map(v => v.toFixed(2)).join(','));

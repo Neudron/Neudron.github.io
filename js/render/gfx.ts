@@ -8,6 +8,11 @@ import { Host } from '../exo/host.ts';
 import { registerDev } from '../exo/dev.ts';
 import { WalkHost } from '../exo/walk-host.ts';
 import { mountPolt } from '../polt/host.ts';
+import { mountMage } from '../mage/index.ts';
+import { createArt } from '../mage/art/index.ts';
+import { createRoomMage } from '../mage/art/room.ts';
+import { mountDungeon } from '../dungeon/kinds/index.ts';
+import { mountScene } from '../dungeon/gfx/layer.ts';
 
 (function () {
   const NEU: any = ((window as any).NEU = (window as any).NEU || {});
@@ -136,7 +141,7 @@ import { mountPolt } from '../polt/host.ts';
     const polt = attachPolt(app);
     const light = attachLight(app), grade = makeGrade();
     /* js/exo paints its own art-pixel picture and its own dark: the page grade stays off it */
-    const OWN = new Set(['exo', 'draedon', 'scal']);
+    const OWN = new Set(['exo', 'draedon', 'scal', 'mage', 'cards']);
     const scal = attachScal(app, NEU);
     let exoHost: Host | null = null;
     const exo = { host: () => exoHost || (exoHost = new Host(app, NEU)) };
@@ -285,7 +290,7 @@ import { mountPolt } from '../polt/host.ts';
       if (transform) root(name).setFromMatrix(new pixi.Matrix(transform.a, transform.b, transform.c, transform.d, transform.e, transform.f));
       const mood = grade.resources.fu.uniforms.uMood;
       mood[0] = MOOD.keep;
-      mood[1] = name in FIGHT ? FIGHT[name] * MOOD.fight : MOOD.dark;
+      mood[1] = name in FIGHT ? FIGHT[name] * MOOD.fight : MOOD.dark * (name === 'plat' ? NEU.plat?.level0?.()?.scene?.mood ?? 1 : 1);   /* a level with a scene brings its own dark (js/dungeon/gfx/layer.ts) */
       mood[2] = Math.max(1, Math.round(Math.min(cv.width, cv.height) / (PIX_FINE.has(name) ? MOOD.fightLines : MOOD.lines)));
       mood[3] = HUD_GUARD[name] ?? 0;
       const boxes = Object.values(api.sharp), T = transform || { a: 1, d: 1, e: 0, f: 0 };
@@ -333,6 +338,6 @@ import { mountPolt } from '../polt/host.ts';
       }, () => {});
     }
     NEU.gfx = api;
-    registerDev(NEU, exo.host, draedon.host); mountPolt(NEU);
+    registerDev(NEU, exo.host, draedon.host); mountPolt(NEU); mountMage(NEU, createArt); mountScene(NEU); mountDungeon(NEU, createRoomMage);
   })().catch(() => { delete NEU.gfx; notice(); });
 })();
