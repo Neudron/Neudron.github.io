@@ -71,12 +71,17 @@ uniform sampler2D uWorld; uniform sampler2D uMask;
 uniform vec4 uCam; uniform vec4 uPool; /* x0, line, x1, floor, world px */ uniform vec4 uBeat;
 bool solidAt(ivec2 w){ ivec2 t = w >> 4, s = textureSize(uMask, 0); return t.x < 0 || t.y < 0 || t.x >= s.x || t.y >= s.y || texelFetch(uMask, t, 0).r > 0.5; }
 void main(){
-  ivec2 p = ivec2(floor(vTex)), w = p + ivec2(uCam.xy); vec4 s = texelFetch(uWorld, p, 0); vec3 c = s.rgb * 255.0; float under = float(w.y) - uPool.y;
+  ivec2 sz = textureSize(uWorld, 0), cam = ivec2(uCam.xy);
+  ivec2 w0 = ivec2(floor(vTex)) + cam, w = w0 & ~1;
+  ivec2 p = clamp(w - cam, ivec2(0), sz - 1);
+  vec4 s = texelFetch(uWorld, p, 0); vec3 c = s.rgb * 255.0; float under = float(w.y) - uPool.y;
   if (under >= 0.0 && float(w.x) >= uPool.x && float(w.x) < uPool.z && float(w.y) < uPool.w && !solidAt(w)) {
     if (under < 2.0) c = vec3(116.0, 152.0, 166.0);
     else {
-      ivec2 q = ivec2(p.x + int(floor(sin(floor(float(w.y) / 5.0) * 2.1 + uBeat.x) * 3.0 + 0.5)), max(0, int(uPool.y - uCam.y) - 2 - int(floor(under * 1.4 + 0.5))));
-      c = c * 0.5 * vec3(0.7, 0.95, 1.1) + vec3(5.0, 11.0, 19.0) + texelFetch(uWorld, clamp(q, ivec2(0), textureSize(uWorld, 0) - 1), 0).rgb * 255.0 * max(0.12, 0.62 - under / 120.0) * vec3(0.48, 0.68, 0.8);
+      int rip = int(floor(sin(floor(float(w.y) / 6.0) * 2.1 + uBeat.x) * 1.5 + 0.5)) * 2;
+      ivec2 wq = ivec2(w.x + rip, int(uPool.y) - 2 - int(floor(under * 1.4 + 0.5))) & ~1;
+      ivec2 q = clamp(wq - cam, ivec2(0), sz - 1);
+      c = c * 0.5 * vec3(0.7, 0.95, 1.1) + vec3(5.0, 11.0, 19.0) + texelFetch(uWorld, q, 0).rgb * 255.0 * max(0.12, 0.62 - under / 120.0) * vec3(0.48, 0.68, 0.8);
     }
   }
   finalColor = vec4(floor(c / 4.0 + 0.5) * 4.0 / 255.0, s.a);

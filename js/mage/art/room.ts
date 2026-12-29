@@ -26,9 +26,9 @@ export function createRoomMage(opts: { base?: string; reduced?: () => boolean } 
     if (dead) return;
     data = all.room;
     for (let i = 0; i < data.frames; i++) frames.push(cut(tex, i * data.w, 0, data.w, data.h));
-    for (let i = 0; i < data.flames.length; i++) { const g = px(FLAME_RIM, 5, 5); g.alpha = 0.09; glows.push(g); }
-    for (let i = 0; i < data.flames.length; i++) { wicks.push(px(FLAME_RIM, 1, 2)); tips.push(px(FLAME_TINT, 1, 1)); }
-    eye = px(FLAME_TINT, 1, 2); far = px(FLAME_RIM, 1, 2); drop = px(0xcec4ac, 1, 2);
+    for (let i = 0; i < data.flames.length; i++) { const g = px(FLAME_RIM, 6, 6); g.alpha = 0.09; glows.push(g); }
+    for (let i = 0; i < data.flames.length; i++) { wicks.push(px(FLAME_RIM, 2, 2)); tips.push(px(FLAME_TINT, 2, 2)); }
+    eye = px(FLAME_TINT, 2, 2); far = px(FLAME_RIM, 2, 2); drop = px(0xcec4ac, 2, 2);
   });
 
   return {
@@ -37,25 +37,26 @@ export function createRoomMage(opts: { base?: string; reduced?: () => boolean } 
       if (!data) return;
       const f = now * 0.06, dt = Math.min(6, Math.max(0, f - last)), still = !!opts.reduced?.();
       last = f;
-      view.position.set(Math.round(x) - data.anchor.x, Math.round(y) - data.anchor.y);
+      view.position.set((Math.round(x) - data.anchor.x) & ~1, (Math.round(y) - data.anchor.y) & ~1);
       /* breath 96 f; a cut of the deck once every 7 s, five poses at 6 f */
       const up = !still && (f / 48 & 1) ? 1 : 0, c = f % 420, cutting = !still && c < 30;
       body.texture = frames[cutting ? 2 + (c / 6 | 0) : up];
       for (let i = 0; i < data.flames.length; i++) {
-        const p = data.flames[i], dy = up && !cutting && p.up ? -1 : 0, pose = still ? 0 : ((f + (hash(i, 5) * 24 | 0)) / 8 | 0) % 3;
-        glows[i].position.set(p.x - 2, p.y - 2 + dy);
-        wicks[i].position.set(p.x, p.y + dy);
-        tips[i].position.set(p.x + (pose === 2 ? 1 : 0), p.y - (pose === 1 ? 0 : 1) + dy);
+        const p = data.flames[i], dy = up && !cutting && p.up ? -2 : 0, pose = still ? 0 : ((f + (hash(i, 5) * 24 | 0)) / 8 | 0) % 3;
+        const fx = p.x & ~1, fy = p.y & ~1;
+        glows[i].position.set(fx - 2, fy - 2 + dy);
+        wicks[i].position.set(fx, fy + dy);
+        tips[i].position.set(fx + (pose === 2 ? 2 : 0), fy - (pose === 1 ? 0 : 2) + dy);
       }
       /* come close and both eyes are on you, over 12 f. he says nothing */
       turn = Math.max(0, Math.min(12, turn + (near ? dt : -dt)));
-      const dx = turn >= 6 ? -1 : 0, ey = data.eye.y - (up && !cutting ? 1 : 0);
-      eye.position.set(data.eye.x + dx, ey);
-      far.visible = turn >= 12; far.position.set(data.eye.x + 2, ey);
+      const dx = turn >= 6 ? -2 : 0, ex = data.eye.x & ~1, ey = (data.eye.y & ~1) - (up && !cutting ? 2 : 0);
+      eye.position.set(ex + dx, ey);
+      far.visible = turn >= 12; far.position.set(ex + 2, ey);
       /* one drop off the beard every 5 to 9 s: the k-th starts at k * 7 s, give or take 2 */
       const k = f / 420 | 0, start = k * 420 + hash(k, 11) * 120, t = (f - start) / 30;
       drop.visible = t >= 0 && t < 1;
-      drop.position.set(data.drip.x, data.drip.y + Math.round(t * t * 16));
+      drop.position.set(data.drip.x & ~1, (data.drip.y + Math.round(t * t * 16)) & ~1);
     },
     destroy() { dead = true; view.destroy({ children: true }); }
   };

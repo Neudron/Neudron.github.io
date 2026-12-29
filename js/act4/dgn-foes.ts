@@ -805,11 +805,12 @@
     return { side: 0, col: 0x8070A8, a: 0.45 };
   }
   function drawShadow(c, x, footY, halfW) {
-    var sx = Math.round(x), sy = Math.round(footY), hw = Math.max(5, Math.round(halfW));
+    /* Unified s=2 pixel grid: every block snapped to 2x2 world pixels */
+    var sx = Math.round(x / 2) * 2, sy = Math.round(footY / 2) * 2, hw = Math.max(6, Math.round(halfW / 2) * 2);
     c.fillStyle = 'rgba(7,5,12,0.55)';
-    c.fillRect(sx - hw, sy - 1, hw * 2, 1);
+    c.fillRect(sx - hw, sy - 2, hw * 2, 2);
     c.fillStyle = 'rgba(7,5,12,0.35)';
-    c.fillRect(sx - Math.max(3, hw - 2), sy, Math.max(6, (hw - 2) * 2), 1);
+    c.fillRect(sx - Math.max(4, hw - 2), sy, Math.max(8, (hw - 2) * 2), 2);
   }
   /* one frame of a church sheet. (x, y) its top left on the screen, (wx, wy) where he is in the world, for the light.
      o.flash 0..1; o.sink: px of him already under the floor */
@@ -827,57 +828,54 @@
     c.globalAlpha = a; col(3, c, x, y);
     if (flash > 0) { P.tint(c, x, y, w, h, function (g) { col(0, g, 0, 0); }, '#E8DCC8', P.flashCol().a * Math.min(1, flash)); c.globalAlpha = a; }
   }
-  /* Chunky pixel-snapped iron chain links anchored to a real ceiling ring */
+  /* Chunky s=2 pixel-snapped iron chain links anchored to a real ceiling ring */
   function drawChain(c, x0, y0, x1, y1, wx, wy) {
-    var ax = Math.round(x0), ay = Math.round(y0);
-    var bx = Math.round(x1), by = Math.round(y1);
+    var ax = Math.round(x0 / 2) * 2, ay = Math.round(y0 / 2) * 2;
+    var bx = Math.round(x1 / 2) * 2, by = Math.round(y1 / 2) * 2;
     /* Scan upward from physics pivot (world px) to seat the ceiling plate flush onto stone */
     if (wx !== undefined && wy !== undefined) {
       for (var up = 0; up < 48; up++) {
-        if (solidAt(wx, wy - up)) { ay = Math.round(y0 - up) + 1; break; }
+        if (solidAt(wx, wy - up)) { ay = Math.round((y0 - up + 2) / 2) * 2; break; }
       }
     }
-    /* Ceiling mounting plate + iron ring */
-    c.fillStyle = '#07050C'; c.fillRect(ax - 5, ay - 2, 10, 4);
-    c.fillStyle = '#585474'; c.fillRect(ax - 4, ay - 1, 8, 2);
-    c.fillStyle = '#706C8C'; c.fillRect(ax - 3, ay - 1, 6, 1);
-    c.fillStyle = '#07050C'; c.fillRect(ax - 4, ay + 1, 8, 6);
-    c.fillStyle = '#585474'; c.fillRect(ax - 3, ay + 2, 6, 4);
-    c.fillStyle = '#8882A4'; c.fillRect(ax - 2, ay + 2, 4, 1);
-    c.fillStyle = '#2E2A42'; c.fillRect(ax - 2, ay + 5, 4, 1);
-    c.fillStyle = '#07050C'; c.fillRect(ax - 1, ay + 3, 2, 2);
-    /* Alternating chunky oval/edge-on iron links snapped to whole pixels */
-    var sy = ay + 5, dx = bx - ax, dy = by - sy;
-    var dist = Math.hypot(dx, dy), step = 6;
+    /* Ceiling mounting plate + iron ring (every block exact 2x2) */
+    c.fillStyle = '#07050C'; c.fillRect(ax - 6, ay - 2, 12, 6);
+    c.fillStyle = '#585474'; c.fillRect(ax - 4, ay, 8, 2);
+    c.fillStyle = '#8882A4'; c.fillRect(ax - 2, ay, 4, 2);
+    c.fillStyle = '#07050C'; c.fillRect(ax - 4, ay + 2, 8, 8);
+    c.fillStyle = '#585474'; c.fillRect(ax - 2, ay + 4, 4, 4);
+    c.fillStyle = '#8882A4'; c.fillRect(ax - 2, ay + 4, 2, 2);
+    c.fillStyle = '#07050C'; c.fillRect(ax, ay + 6, 2, 2);
+    /* Alternating chunky s=2 oval/edge-on iron links snapped to 2px grid */
+    var sy = ay + 6, dx = bx - ax, dy = by - sy;
+    var dist = Math.hypot(dx, dy), step = 8;
     var links = Math.max(1, Math.floor(dist / step));
     for (var k = 0; k < links; k++) {
       var t = (k + 0.5) / links;
-      var lx = Math.round(ax + dx * t), ly = Math.round(sy + dy * t);
+      var lx = Math.round((ax + dx * t) / 2) * 2, ly = Math.round((sy + dy * t) / 2) * 2;
       if ((k & 1) === 0) {
-        /* Front-facing hollow iron link (6x6 outline, 4x4 body, 2x2 inner hole) */
-        c.fillStyle = '#07050C'; c.fillRect(lx - 3, ly - 3, 6, 6);
+        /* Front-facing hollow iron link (8x8 outline, 2x2 inner hole) */
+        c.fillStyle = '#07050C'; c.fillRect(lx - 4, ly - 4, 8, 8);
         c.fillStyle = '#585474'; c.fillRect(lx - 2, ly - 2, 4, 4);
-        c.fillStyle = '#8882A4'; c.fillRect(lx - 2, ly - 2, 3, 1);
-        c.fillStyle = '#706C8C'; c.fillRect(lx - 2, ly - 1, 1, 2);
-        c.fillStyle = '#2E2A42'; c.fillRect(lx + 1, ly - 1, 1, 3);
-        c.fillStyle = '#2E2A42'; c.fillRect(lx - 1, ly + 1, 2, 1);
-        c.fillStyle = '#07050C'; c.fillRect(lx - 1, ly - 1, 2, 2);
+        c.fillStyle = '#8882A4'; c.fillRect(lx - 2, ly - 2, 2, 2);
+        c.fillStyle = '#2E2A42'; c.fillRect(lx, ly, 2, 2);
+        c.fillStyle = '#07050C'; c.fillRect(lx, ly, 2, 2);
       } else {
-        /* Edge-on connecting link (4x6 outline, 2x4 bar) */
-        c.fillStyle = '#07050C'; c.fillRect(lx - 2, ly - 3, 4, 6);
-        c.fillStyle = '#585474'; c.fillRect(lx - 1, ly - 2, 2, 4);
-        c.fillStyle = '#8882A4'; c.fillRect(lx - 1, ly - 2, 1, 3);
-        c.fillStyle = '#2E2A42'; c.fillRect(lx, ly - 1, 1, 3);
+        /* Edge-on connecting link (6x8 outline, 2x4 bar) */
+        c.fillStyle = '#07050C'; c.fillRect(lx - 2, ly - 4, 6, 8);
+        c.fillStyle = '#8882A4'; c.fillRect(lx, ly - 2, 2, 2);
+        c.fillStyle = '#585474'; c.fillRect(lx, ly, 2, 2);
       }
     }
   }
-  /* coals and smoke along the arc it has just swung through: older = higher, smaller, colder */
+  /* coals and smoke along the arc it has just swung through: snapped to exact 2x2 blocks */
   function drawIncense(c, f, cx, cy) {
     for (var k = 1; k < 13; k++) {
       var a = Math.sin((f.t - k * 0.055) * Math.PI * 2 * FPS / f.period) * f.d.maxAngle, j = ((k * 7 + Math.floor(f.t * 12)) % 5) - 2;
-      var x = Math.round(f.px + Math.sin(a) * f.len + j * (0.6 + k * 0.25) - cx), y = Math.round(f.py + Math.cos(a) * f.len - 6 - k * 1.6 - cy), z = k < 6 ? 2 : 1;
+      var x = Math.round((f.px + Math.sin(a) * f.len + j * (0.6 + k * 0.25) - cx) / 2) * 2;
+      var y = Math.round((f.py + Math.cos(a) * f.len - 6 - k * 1.6 - cy) / 2) * 2;
       c.fillStyle = k < 3 ? '#F8B660' : k < 5 ? '#DC7238' : k < 7 ? '#A03A28' : k < 10 ? '#6B586A' : '#493A4B';
-      c.fillRect(x, y, z, z);
+      c.fillRect(x, y, 2, 2);
     }
   }
   function draw(c, cx, cy) {
@@ -912,14 +910,15 @@
     }
   }
 
-  /* ── crisp 1x-pixel stepped shapes (SPEC-LOOK: wine red + bone, no AA) ── */
-  function bres(x0, y0, x1, y1, fn) {
-    var ix = Math.round(x0), iy = Math.round(y0), ex = Math.round(x1), ey = Math.round(y1);
+  /* ── unified s=2 stepped VFX (every pixel an exact 2x2 world-pixel block) ── */
+  function snap2(v) { return Math.round(v / 2) * 2; }
+  function bres2(x0, y0, x1, y1, fn) {
+    var ix = Math.round(x0 / 2), iy = Math.round(y0 / 2), ex = Math.round(x1 / 2), ey = Math.round(y1 / 2);
     var dx = Math.abs(ex - ix), dy = -Math.abs(ey - iy);
     var sx = ix < ex ? 1 : -1, sy = iy < ey ? 1 : -1;
     var err = dx + dy, step = 0;
-    for (var guard = 0; guard < 1200; guard++) {
-      fn(ix, iy, step++);
+    for (var guard = 0; guard < 600; guard++) {
+      fn(ix * 2, iy * 2, step++);
       if (ix === ex && iy === ey) break;
       var e2 = err * 2;
       if (e2 >= dy) { err += dy; ix += sx; }
@@ -927,69 +926,69 @@
     }
   }
   function dotLine(c, x0, y0, x1, y1, col, step, shadow?) {
-    var sp = Math.max(2, step || 5);
-    bres(x0, y0, x1, y1, function (px, py, i) {
+    var sp = Math.max(2, Math.round((step || 6) / 2));
+    bres2(x0, y0, x1, y1, function (px, py, i) {
       if (i % sp !== 0) return;
-      if (shadow) { c.fillStyle = '#07050C'; c.fillRect(px - 1, py - 1, 3, 3); }
-      c.fillStyle = col; c.fillRect(px, py, 1, 1);
+      if (shadow) { c.fillStyle = '#07050C'; c.fillRect(px - 2, py - 2, 6, 6); }
+      c.fillStyle = col; c.fillRect(px, py, 2, 2);
     });
   }
   function dotRing(c, x, y, r, col, n?) {
-    var cnt = n || 12, ix = Math.round(x), iy = Math.round(y);
+    var cnt = n || 10, ix = snap2(x), iy = snap2(y);
     c.fillStyle = col;
     for (var k = 0; k < cnt; k++) {
       var a = k * Math.PI * 2 / cnt;
-      c.fillRect(Math.round(ix + Math.cos(a) * r), Math.round(iy + Math.sin(a) * r), 1, 1);
+      c.fillRect(snap2(ix + Math.cos(a) * r), snap2(iy + Math.sin(a) * r), 2, 2);
     }
   }
-  /* Crisp 1x-pixel stepped energy beam (ink border + wine-red stroke + bone core) */
+  /* Crisp s=2 stepped energy beam (ink border + wine-red stroke + bone core, all 2x2 blocks) */
   function steppedBeam(c, x0, y0, x1, y1, tick) {
     var horiz = Math.abs(x1 - x0) >= Math.abs(y1 - y0);
     /* Pass 1: hard dark ink edge */
     c.fillStyle = '#07050C';
-    bres(x0, y0, x1, y1, function (px, py) {
-      if (horiz) { c.fillRect(px, py - 2, 1, 5); }
-      else { c.fillRect(px - 2, py, 5, 1); }
+    bres2(x0, y0, x1, y1, function (px, py) {
+      if (horiz) { c.fillRect(px, py - 4, 2, 10); }
+      else { c.fillRect(px - 4, py, 10, 2); }
     });
     /* Pass 2: wine-red outer energy stroke */
-    bres(x0, y0, x1, y1, function (px, py, i) {
+    bres2(x0, y0, x1, y1, function (px, py, i) {
       c.fillStyle = ((i + tick) & 3) === 0 ? '#B83E58' : '#8C2F4A';
-      if (horiz) { c.fillRect(px, py - 1, 1, 3); }
-      else { c.fillRect(px - 1, py, 3, 1); }
+      if (horiz) { c.fillRect(px, py - 2, 2, 6); }
+      else { c.fillRect(px - 2, py, 6, 2); }
     });
-    /* Pass 3: crisp 1 px bone core with subtle ritual pulse gaps */
-    bres(x0, y0, x1, y1, function (px, py, i) {
-      c.fillStyle = ((i + tick * 2) % 7 === 0) ? '#C86478' : '#E8DCC8';
-      c.fillRect(px, py, 1, 1);
+    /* Pass 3: crisp 2x2 bone core with subtle ritual pulse gaps */
+    bres2(x0, y0, x1, y1, function (px, py, i) {
+      c.fillStyle = ((i + tick * 2) % 6 === 0) ? '#C86478' : '#E8DCC8';
+      c.fillRect(px, py, 2, 2);
     });
   }
   function drawPixelSparks(c, fx) {
     var p = Math.max(0, Math.min(1, 1 - fx.t / fx.d));
     var seed = fx.seed || 1;
-    var cnt = fx.k === 'kill' ? 12 : 8;
+    var cnt = fx.k === 'kill' ? 10 : 7;
     var pal = fx.k === 'return' ? ['#F6E0B8', '#E8DCC8', '#C66842']
             : fx.k === 'kill'   ? ['#E8DCC8', '#B0A490', '#8C2F4A']
             :                     ['#C84C68', '#8C2F4A', '#E8DCC8'];
     for (var i = 0; i < cnt; i++) {
       var hs = ((seed + i * 19349663) >>> 0);
       var ang = (i / cnt) * Math.PI * 2 + ((hs & 7) - 3) * 0.08;
-      var spd = 12 + (hs % 18);
-      var dist = Math.round(spd * p + 2);
-      var px = Math.round(fx.x + Math.cos(ang) * dist);
-      var py = Math.round(fx.y + Math.sin(ang) * dist);
-      var sz = p < 0.45 && (i & 1) === 0 ? 2 : 1;
+      var spd = 14 + (hs % 18);
+      var dist = Math.round(spd * p + 4);
+      var px = snap2(fx.x + Math.cos(ang) * dist);
+      var py = snap2(fx.y + Math.sin(ang) * dist);
+      var sz = p < 0.4 && (i & 1) === 0 ? 4 : 2;
       c.fillStyle = '#07050C';
-      c.fillRect(px - 1, py - 1, sz + 2, sz + 2);
+      c.fillRect(px - 2, py - 2, sz + 4, sz + 4);
       c.fillStyle = pal[i % pal.length];
       c.fillRect(px, py, sz, sz);
     }
   }
-  /* where a blade will pass, dotted */
+  /* where a blade will pass, dotted on exact s=2 grid (bone arc) */
   function dotArc(c, cx, cy, face, radius, col) {
-    for (var k = -14; k <= 14; k += 2) {
-      var a = (k / 14) * 1.18, px = Math.round(cx + face * Math.cos(a) * radius), py = Math.round(cy + Math.sin(a) * radius * 0.92);
-      c.fillStyle = '#07050C'; c.fillRect(px - 1, py - 1, 3, 3);
-      c.fillStyle = col; c.fillRect(px, py, 1, 1);
+    for (var k = -12; k <= 12; k += 3) {
+      var a = (k / 12) * 1.18, px = snap2(cx + face * Math.cos(a) * radius), py = snap2(cy + Math.sin(a) * radius * 0.92);
+      c.fillStyle = '#07050C'; c.fillRect(px - 2, py - 2, 6, 6);
+      c.fillStyle = col; c.fillRect(px, py, 2, 2);
     }
   }
 
@@ -1004,12 +1003,12 @@
     for (i = 0; i < foes.length; i++) {
       f = foes[i]; if (f.dead || enc()) continue;
       if (f.d.ai === 'censer' && onScreen(f.px, f.py, f.len + 20)) {
-        /* Subtle 1 px pendulum arc at bottom of swing so timing the dash reads cleanly */
+        /* Subtle s=2 pendulum arc at bottom of swing so timing the dash reads cleanly */
         var ma = f.d.maxAngle || 0.62;
         for (var k = -5; k <= 5; k++) {
           var ang = ma * k / 5;
           c.fillStyle = 'rgba(176,164,144,0.28)';
-          c.fillRect(Math.round(f.px + Math.sin(ang) * f.len), Math.round(f.py + Math.cos(ang) * f.len), 1, 1);
+          c.fillRect(snap2(f.px + Math.sin(ang) * f.len), snap2(f.py + Math.cos(ang) * f.len), 2, 2);
         }
       }
       if (f.k === 'u' && f.st === 1 && f.aim) {
@@ -1036,21 +1035,21 @@
       if (f.k === 'N' && f.st === 2 && f.path) {
         for (p = 0; p + 3 < f.path.length; p += 2) {
           steppedBeam(c, f.path[p], f.path[p + 1], f.path[p + 2], f.path[p + 3], pulse);
-          /* Hard-edged 1x/2x pixel sparks at muzzle and bounce vertex */
-          var vx = Math.round(f.path[p + 2]), vy = Math.round(f.path[p + 3]);
-          P.fr(c, vx - 2, vy - 2, 4, 4, '#07050C');
-          P.fr(c, vx - 1, vy - 1, 2, 2, '#E8DCC8');
-          P.fr(c, vx - 3, vy, 1, 1, '#B83E58'); P.fr(c, vx + 2, vy, 1, 1, '#B83E58');
-          P.fr(c, vx, vy - 3, 1, 1, '#B83E58'); P.fr(c, vx, vy + 2, 1, 1, '#B83E58');
+          /* Hard-edged s=2 pixel sparks at muzzle and bounce vertex */
+          var vx = snap2(f.path[p + 2]), vy = snap2(f.path[p + 3]);
+          P.fr(c, vx - 4, vy - 4, 8, 8, '#07050C');
+          P.fr(c, vx - 2, vy - 2, 4, 4, '#E8DCC8');
+          P.fr(c, vx - 6, vy, 2, 2, '#B83E58'); P.fr(c, vx + 4, vy, 2, 2, '#B83E58');
+          P.fr(c, vx, vy - 6, 2, 2, '#B83E58'); P.fr(c, vx, vy + 4, 2, 2, '#B83E58');
         }
-        var mx0 = Math.round(f.path[0]), my0 = Math.round(f.path[1]);
-        P.fr(c, mx0 - 2, my0 - 2, 4, 4, '#8C2F4A');
-        P.fr(c, mx0 - 1, my0 - 1, 2, 2, '#E8DCC8');
+        var mx0 = snap2(f.path[0]), my0 = snap2(f.path[1]);
+        P.fr(c, mx0 - 4, my0 - 4, 8, 8, '#8C2F4A');
+        P.fr(c, mx0 - 2, my0 - 2, 4, 4, '#E8DCC8');
       }
       if (f.tp) {
         dotRing(c, f.tp.x, f.tp.y, 6 + (still ? 0 : (f.tp.t * 20) | 0), '#B0A490', 10);
-        dotLine(c, f.tp.x, f.tp.y + 18, f.tp.x, f.tp.y - 24, '#8C2F4A', 4, true);
-        P.fr(c, Math.round(f.tp.x - 1), Math.round(f.tp.y - 1), 3, 3, '#E8DCC8');
+        dotLine(c, f.tp.x, f.tp.y + 18, f.tp.x, f.tp.y - 24, '#8C2F4A', 6, true);
+        P.fr(c, snap2(f.tp.x - 2), snap2(f.tp.y - 2), 4, 4, '#E8DCC8');
       }
       if (f.k === 's' && f.st === 1 && f.aim) {
         dotLine(c, f.dx, f.dy, f.aim.x, f.aim.y, '#B84A68', 5, true);
@@ -1077,21 +1076,20 @@
       s = shots[i];
       if (s.k === 'soul') {
         var core = s.returned ? '#F6E0B8' : '#B84A68', mid = s.returned ? '#FFFFFF' : '#E8DCC8', tailCol = s.returned ? '#C66842' : '#8C2F4A';
-        var sx = Math.round(s.dx), sy = Math.round(s.dy), sv = Math.hypot(s.vx || 0, s.vy || 0) || 1, ux = -(s.vx || 0) / sv, uy = -(s.vy || 0) / sv;
-        /* Trailing hard-edged pixel wisps opposite velocity */
-        P.fr(c, Math.round(sx + ux * 8 - 1), Math.round(sy + uy * 8 - 1), 3, 3, '#07050C');
-        P.fr(c, Math.round(sx + ux * 8), Math.round(sy + uy * 8), 1, 1, tailCol);
-        P.fr(c, Math.round(sx + ux * 5 - 2), Math.round(sy + uy * 5 - 2), 4, 4, '#07050C');
-        P.fr(c, Math.round(sx + ux * 5 - 1), Math.round(sy + uy * 5 - 1), 2, 2, core);
-        /* Crisp pixel diamond orb core (no radial gradient) */
-        P.fr(c, sx - 1, sy - 5, 3, 11, '#07050C');
-        P.fr(c, sx - 3, sy - 3, 7, 7, '#07050C');
-        P.fr(c, sx - 5, sy - 1, 11, 3, '#07050C');
-        P.fr(c, sx - 1, sy - 4, 3, 9, tailCol);
-        P.fr(c, sx - 3, sy - 2, 7, 5, core);
-        P.fr(c, sx - 4, sy - 1, 9, 3, core);
-        P.fr(c, sx - 1, sy - 1, 3, 3, mid);
-        if (s.returned && s.owner && !s.owner.dead) dotLine(c, s.dx, s.dy, s.owner.x, s.owner.y, '#F6E0B8', 7, true);
+        var sx = snap2(s.dx), sy = snap2(s.dy), sv = Math.hypot(s.vx || 0, s.vy || 0) || 1, ux = -(s.vx || 0) / sv, uy = -(s.vy || 0) / sv;
+        /* Trailing hard-edged s=2 pixel wisps opposite velocity */
+        P.fr(c, snap2(sx + ux * 10) - 2, snap2(sy + uy * 10) - 2, 6, 6, '#07050C');
+        P.fr(c, snap2(sx + ux * 10), snap2(sy + uy * 10), 2, 2, tailCol);
+        P.fr(c, snap2(sx + ux * 6) - 2, snap2(sy + uy * 6) - 2, 6, 6, '#07050C');
+        P.fr(c, snap2(sx + ux * 6), snap2(sy + uy * 6), 2, 2, core);
+        /* Crisp s=2 pixel diamond orb core (no 1px strokes, no radial gradient) */
+        P.fr(c, sx - 2, sy - 6, 4, 12, '#07050C');
+        P.fr(c, sx - 4, sy - 4, 8, 8, '#07050C');
+        P.fr(c, sx - 6, sy - 2, 12, 4, '#07050C');
+        P.fr(c, sx - 2, sy - 4, 4, 8, tailCol);
+        P.fr(c, sx - 4, sy - 2, 8, 4, core);
+        P.fr(c, sx - 2, sy - 2, 4, 4, mid);
+        if (s.returned && s.owner && !s.owner.dead) dotLine(c, s.dx, s.dy, s.owner.x, s.owner.y, '#F6E0B8', 8, true);
       }
     }
 

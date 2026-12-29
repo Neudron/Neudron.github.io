@@ -716,25 +716,31 @@ function frameOfSexton(s: SextonSim, sh: any, still: boolean): number {
   return cl.guard[0] + (Math.floor(tick / 12) % cl.guard[1]);
 }
 
-function dotLine(c: any, x0: number, y0: number, x1: number, y1: number, col: string, gap = 6): void {
+/** Snap world/screen coords to the unified s = 2 pixel grid. */
+const snap2 = (v: number): number => Math.round(v / 2) * 2;
+
+function dotLine(c: any, x0: number, y0: number, x1: number, y1: number, col: string, gap = 8): void {
   const dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy);
-  if (len < 1) return;
+  if (len < 2) return;
   c.fillStyle = col;
-  const n = Math.floor(len / gap);
+  const n = Math.floor(len / Math.max(2, gap));
   for (let i = 0; i <= n; i++) {
     const u = i / Math.max(1, n);
-    c.fillRect(Math.round(x0 + dx * u) - 1, Math.round(y0 + dy * u) - 1, 2, 2);
+    c.fillRect(snap2(x0 + dx * u), snap2(y0 + dy * u), 2, 2);
   }
 }
 
+/** Midpoint circle snapped to exact 2x2 world-pixel blocks (unified s = 2 density). */
 function circleRing(c: any, x: number, y: number, r: number, col: string): void {
   c.fillStyle = col;
-  const R = Math.round(r);
+  const cx = snap2(x), cy = snap2(y);
+  const R = Math.max(1, Math.round(r / 2));
   for (let i = 0, j = R, q = 1 - R; i <= j; i++) {
-    c.fillRect(x + i, y - j, 1, 1); c.fillRect(x - i, y - j, 1, 1);
-    c.fillRect(x + i, y + j, 1, 1); c.fillRect(x - i, y + j, 1, 1);
-    c.fillRect(x + j, y - i, 1, 1); c.fillRect(x - j, y - i, 1, 1);
-    c.fillRect(x + j, y + i, 1, 1); c.fillRect(x - j, y + i, 1, 1);
+    const px = i * 2, py = j * 2;
+    c.fillRect(cx + px, cy - py, 2, 2); c.fillRect(cx - px, cy - py, 2, 2);
+    c.fillRect(cx + px, cy + py, 2, 2); c.fillRect(cx - px, cy + py, 2, 2);
+    c.fillRect(cx + py, cy - px, 2, 2); c.fillRect(cx - py, cy - px, 2, 2);
+    c.fillRect(cx + py, cy + px, 2, 2); c.fillRect(cx - py, cy + px, 2, 2);
     if (q < 0) q += 2 * i + 3; else { q += 2 * (i - j) + 5; j--; }
   }
 }
@@ -745,20 +751,20 @@ function drawGreatBellRings(c: any, d: Dgn, camX: number, camY: number): void {
   if (!gb || d.reduced()) return;
   const rt = gb.ringT ?? 999, rm = gb.ringMax ?? 48;
   if (rt >= rm) return;
-  const bx = (gb.x + (gb.w || 14) / 2) * T - camX;
-  const by = (gb.y + (gb.h || 9) / 2) * T - camY;
+  const bx = snap2((gb.x + (gb.w || 14) / 2) * T - camX);
+  const by = snap2((gb.y + (gb.h || 9) / 2) * T - camY);
   const hits = gb.hits || 1;
   const u = rt / rm;
   const col = hits >= 3 ? (u < 0.4 ? '#F6E0B8' : '#B0A490') : hits === 2 ? '#C8B894' : '#968662';
   const r1 = 18 + u * (hits >= 3 ? 340 : hits === 2 ? 170 : 120);
-  circleRing(c, Math.round(bx), Math.round(by), r1, col);
-  if (hits >= 3 && rt > 10) circleRing(c, Math.round(bx), Math.round(by), 12 + (u - 0.04) * 260, '#B0A490');
-  if (hits >= 3 && rt > 24) circleRing(c, Math.round(bx), Math.round(by), 8 + (u - 0.1) * 180, '#766C64');
+  circleRing(c, bx, by, r1, col);
+  if (hits >= 3 && rt > 10) circleRing(c, bx, by, 12 + (u - 0.04) * 260, '#B0A490');
+  if (hits >= 3 && rt > 24) circleRing(c, bx, by, 8 + (u - 0.1) * 180, '#766C64');
   if (hits >= 2 && rt < 28) {
     c.fillStyle = hits >= 3 ? '#B0A490' : '#7C6E52';
-    const fx = Math.round(bx - 160 * u), fx2 = Math.round(bx + 160 * u), fy = ARENA.yFloor - 2 - camY;
-    c.fillRect(fx - 4, fy, 8, 1);
-    c.fillRect(fx2 - 4, fy, 8, 1);
+    const fx = snap2(bx - 160 * u), fx2 = snap2(bx + 160 * u), fy = snap2(ARENA.yFloor - 2 - camY);
+    c.fillRect(fx - 4, fy, 8, 2);
+    c.fillRect(fx2 - 4, fy, 8, 2);
   }
 }
 
@@ -769,15 +775,15 @@ function drawArmorPiece(c: any, p: ArmorPiece, NEU: any, camX: number, camY: num
     const clip = sh.clips[ARMOUR_CLIPS[p.shape ?? 4] || 'gauntlet'];
     if (clip) {
       const fr = clip[0] + (clip[1] === 1 || still ? 0 : eighth(p.rot, clip[1]));
-      paint(c, 'chArmour', fr, p.x - sh.fw / 2 - camX, p.y - sh.fh / 2 - camY, false, p.x, p.y);
+      paint(c, 'chArmour', fr, snap2(p.x - sh.fw / 2 - camX), snap2(p.y - sh.fh / 2 - camY), false, p.x, p.y);
       return;
     }
   }
-  const w = p.w, h = p.h, hw = Math.floor(w / 2), hh = Math.floor(h / 2);
+  const w = snap2(p.w), h = snap2(p.h), hw = snap2(w / 2), hh = snap2(h / 2);
   c.save();
-  c.translate(Math.round(p.x - camX), Math.round(p.y - camY));
+  c.translate(snap2(p.x - camX), snap2(p.y - camY));
   c.rotate(still ? 0 : p.rot);
-  c.fillStyle = '#07050C'; c.fillRect(-hw - 1, -hh - 1, w + 2, h + 2);
+  c.fillStyle = '#07050C'; c.fillRect(-hw - 2, -hh - 2, w + 4, h + 4);
   c.fillStyle = p.c; c.fillRect(-hw, -hh, w, h);
   c.fillStyle = p.edge; c.fillRect(-hw, -hh, w, 2);
   c.restore();
@@ -803,101 +809,104 @@ function drawSim(c: any, s: SextonSim, d: Dgn, camX: number, camY: number): void
     if (h.dead) continue;
     const u = warnU(h);
     if (h.look === 'lane') {
-      const lx = Math.round(h.x - h.w / 2 - camX), ly = Math.round(h.y - h.h / 2 - camY);
+      const lx = snap2(h.x - h.w / 2 - camX), ly = snap2(h.y - h.h / 2 - camY);
+      const lw = snap2(h.w), lh = snap2(h.h);
       if (h.t < h.warn) {
-        /* lane of dust on the floor during shoulder telegraph */
+        /* lane of dust on the floor during shoulder telegraph (snapped to s=2) */
         c.fillStyle = u > 0.72 ? 'rgba(226,184,140,0.45)' : 'rgba(176,164,144,0.22)';
-        c.fillRect(lx, ly + h.h - 10, h.w, 10);
+        c.fillRect(lx, ly + lh - 10, lw, 10);
         c.fillStyle = u > 0.72 ? '#F6E0B8' : '#B0A490';
-        for (let i = 0; i < h.w; i += 10) {
-          const hop = still ? 0 : ((s.t + i) % 12 < 6 ? 1 : 0);
-          c.fillRect(lx + i, ly + h.h - 4 - hop, 5, 2);
+        for (let i = 0; i < lw; i += 10) {
+          const hop = still ? 0 : ((s.t + i) % 12 < 6 ? 2 : 0);
+          c.fillRect(lx + i, ly + lh - 4 - hop, 6, 2);
         }
-        dotLine(c, lx, ly + 2, lx + h.w, ly + 2, u > 0.72 ? '#FFD36A' : '#B0A490', 8);
+        dotLine(c, lx, ly + 2, lx + lw, ly + 2, u > 0.72 ? '#FFD36A' : '#B0A490', 8);
       } else if (armed(h) && !h.body) {
         c.fillStyle = 'rgba(226,120,100,0.35)';
-        c.fillRect(lx, ly, h.w, h.h);
+        c.fillRect(lx, ly, lw, lh);
       }
     } else if (h.look === 'toll_warn') {
-      const wx = Math.round(h.x - camX), fy = ARENA.yFloor - camY;
+      const wx = snap2(h.x - camX), fy = snap2(ARENA.yFloor - camY);
       const hot = u > 0.7;
       const bronze = hot ? '#FFE8A0' : '#C8B078';
       const dim = hot ? '#C8B078' : '#7C6E52';
-      /* rising resonance ring over the raised hammer */
-      circleRing(c, wx, Math.round(s.y - 54 - camY), Math.round(10 + 18 * (1 - u)), hot ? '#FFE8A0' : '#B0A490');
-      /* cracked floor fracture + bronze crescent shockwave silhouette + dust plumes */
+      /* rising resonance ring over the raised hammer (exact 2x2 ring) */
+      circleRing(c, wx, snap2(s.y - 54 - camY), snap2(10 + 18 * (1 - u)), hot ? '#FFE8A0' : '#B0A490');
+      /* cracked floor fracture + bronze crescent shockwave silhouette + dust plumes (all exact 2x2 blocks) */
       for (const dir of [-1, 1]) {
-        /* stepped fracture along the floor line */
-        const crackLen = Math.round(28 + u * 44);
+        const crackLen = snap2(28 + u * 44);
         for (let dx = 10; dx < crackLen; dx += 6) {
-          const jag = ((dx / 6) | 0) % 2 === 0 ? 0 : 1;
+          const jag = ((dx / 6) | 0) % 2 === 0 ? 0 : 2;
           c.fillStyle = '#07050C';
-          c.fillRect(wx + dir * dx, fy - 1 + jag, 5, 2);
+          c.fillRect(wx + dir * dx, fy - 2 + jag, 6, 2);
           if (dx < crackLen - 8) {
             c.fillStyle = hot && dx < 36 ? '#FFE8A0' : dim;
-            c.fillRect(wx + dir * dx, fy - 2 + jag, 3, 1);
+            c.fillRect(wx + dir * dx, fy - 4 + jag, 4, 2);
           }
         }
-        /* curved bronze shockwave preview silhouette (matches 24 px wave height) */
-        const cx = wx + dir * Math.round(18 + u * 12);
-        const hh = TUNE.tollWaveH >> 1;
+        const cx = snap2(wx + dir * (18 + u * 12));
+        const hh = snap2(TUNE.tollWaveH >> 1);
         const wy = fy - hh;
-        const hw = Math.round(TUNE.tollWaveW / 2);
+        const hw = snap2(TUNE.tollWaveW / 2);
+        c.fillStyle = '#07050C';
         for (let row = -hh; row < hh; row += 2) {
           const k = row / hh;
-          const curve = Math.round((1 - k * k) * (hw - 2));
-          const ox = cx + dir * (curve - 1);
-          c.fillStyle = '#07050C';
-          c.fillRect(ox - 1, wy + row, 4, 2);
-          if (Math.abs(k) < 0.85 || hot) {
-            c.fillStyle = Math.abs(k) < 0.55 ? bronze : dim;
-            c.fillRect(ox, wy + row, 2, 2);
-          }
+          const curve = snap2((1 - k * k) * Math.max(2, hw - 2));
+          c.fillRect(cx + dir * (curve - 2) - 2, wy + row, 6, 2);
         }
-        /* rising hard-edged dust plumes kicking off the cracked floor */
-        const base = wx + dir * Math.round(16 + u * 8);
+        for (let row = -hh; row < hh; row += 2) {
+          const k = row / hh;
+          if (Math.abs(k) >= 0.85 && !hot) continue;
+          const curve = snap2((1 - k * k) * Math.max(2, hw - 2));
+          c.fillStyle = Math.abs(k) < 0.55 ? bronze : dim;
+          c.fillRect(cx + dir * (curve - 2), wy + row, 2, 2);
+        }
+        const base = snap2(wx + dir * (16 + u * 8));
         for (let p = 0; p < 3; p++) {
-          const lift = still ? 4 + p * 4 : Math.round(((u * 18 + p * 6) % 16) + 2);
-          const px = base + dir * (p * 5 + (p === 2 ? 2 : 0));
+          const lift = still ? 4 + p * 4 : snap2(((u * 18 + p * 6) % 16) + 2);
+          const px = base + dir * (p * 6 + (p === 2 ? 2 : 0));
           const py = fy - lift;
-          const sz = p === 1 ? 3 : 2;
+          const sz = p === 1 ? 4 : 2;
           c.fillStyle = '#07050C';
-          c.fillRect(px - 1, py - 1, sz + 2, sz + 2);
+          c.fillRect(px - 2, py - 2, sz + 4, sz + 4);
           c.fillStyle = p === 0 && hot ? '#E8DCC8' : p === 2 ? '#766C64' : '#B0A490';
           c.fillRect(px, py, sz, sz);
         }
         dotLine(c, wx + dir * 24, fy - 12, wx + dir * 78, fy - 12, hot ? '#FFE8A0' : '#968662', 10);
       }
     } else if (h.look === 'wave' && armed(h)) {
-      const wx = Math.round(h.x - camX), wy = Math.round(h.y - camY), hw = Math.round(h.w / 2), hh = Math.round(h.h / 2);
+      const wx = snap2(h.x - camX), wy = snap2(h.y - camY), hw = snap2(h.w / 2), hh = snap2(h.h / 2);
       const dir = Math.sign(h.vx) || 1;
-      /* crisp curved crescent ring of bronze-bone sound, exact hitbox height 1.5 tiles (24 px) */
+      /* crisp curved crescent ring of bronze-bone sound, exact 2x2 blocks (outline pass first so fill never gets erased!) */
+      c.fillStyle = '#07050C';
       for (let row = -hh; row < hh; row += 2) {
         const k = row / hh;
-        const curve = Math.round((1 - k * k) * (hw - 2));
-        const lx = wx + dir * (curve - 1);
-        const tx = wx - dir * (hw - Math.round((1 - k * k) * 3));
-        c.fillStyle = '#07050C'; c.fillRect(lx - 1, wy + row - 1, 5, 4);
-        c.fillStyle = Math.abs(k) < 0.65 ? '#F6E0B8' : '#C8B078'; c.fillRect(lx, wy + row, 3, 2);
-        c.fillStyle = '#FFFFFF'; c.fillRect(lx + (dir > 0 ? 2 : 0), wy + row, 1, 2);
+        const curve = snap2((1 - k * k) * Math.max(2, hw - 2));
+        c.fillRect(wx + dir * (curve - 2) - 2, wy + row - 2, 8, 6);
+      }
+      for (let row = -hh; row < hh; row += 2) {
+        const k = row / hh;
+        const curve = snap2((1 - k * k) * Math.max(2, hw - 2));
+        const lx = wx + dir * (curve - 2);
+        const tx = wx - dir * (hw - snap2((1 - k * k) * 4));
+        c.fillStyle = Math.abs(k) < 0.65 ? '#F6E0B8' : '#C8B078'; c.fillRect(lx, wy + row, 4, 2);
+        c.fillStyle = '#FFFFFF'; c.fillRect(lx + (dir > 0 ? 2 : 0), wy + row, 2, 2);
         if (Math.abs(k) < 0.85) { c.fillStyle = '#968662'; c.fillRect(tx, wy + row, 2, 2); }
       }
-      /* tiny floor dust tick underneath the wave */
-      if (!still) { c.fillStyle = '#B0A490'; c.fillRect(wx - dir * (hw + 2), wy + hh - 2, 3, 2); }
+      if (!still) { c.fillStyle = '#B0A490'; c.fillRect(wx - dir * (hw + 2), wy + hh - 2, 4, 2); }
     } else if (h.look === 'hammer') {
-      const sx = h.sx - camX, sy = h.sy - camY, tx = h.tx - camX, ty = h.ty - camY;
+      const sx = snap2(h.sx - camX), sy = snap2(h.sy - camY), tx = snap2(h.tx - camX), ty = snap2(h.ty - camY);
       if (h.t < h.warn) {
-        /* dotted path both ways during telegraph */
-        dotLine(c, sx, sy - 3, tx, ty - 3, '#E8DCC8', 7);
-        dotLine(c, tx, ty + 3, sx, sy + 3, '#FFE8A0', 7);
-        circleRing(c, Math.round(tx), Math.round(ty), 6, u > 0.7 ? '#FFE8A0' : '#968662');
+        dotLine(c, sx, sy - 4, tx, ty - 4, '#E8DCC8', 8);
+        dotLine(c, tx, ty + 4, sx, sy + 4, '#FFE8A0', 8);
+        circleRing(c, tx, ty, 6, u > 0.7 ? '#FFE8A0' : '#968662');
       }
-      const hx = Math.round(h.x - camX), hy = Math.round(h.y - camY);
+      const hx = snap2(h.x - camX), hy = snap2(h.y - camY);
       const hm = d.NEU?.dgSheets?.chMaul;
-      if (h.ret) circleRing(c, hx, hy, h.r + 5, '#FFE8A0');
+      if (h.ret) circleRing(c, hx, hy, h.r + 6, '#FFE8A0');
       if (hm && paint) {
         const fr = hm.clips.spin[0] + (still ? 0 : eighth(h.a, hm.clips.spin[1]));
-        paint(c, 'chMaul', fr, h.x - hm.fw / 2 - camX, h.y - hm.fh / 2 - camY, false, h.x, h.y, { flash: h.ret ? 0.35 : 0 });
+        paint(c, 'chMaul', fr, hx - hm.fw / 2, hy - hm.fh / 2, false, h.x, h.y, { flash: h.ret ? 0.35 : 0 });
       } else {
         c.fillStyle = '#07050C'; c.fillRect(hx - 10, hy - 10, 20, 20);
         c.fillStyle = h.ret ? '#FFE8A0' : '#968662'; c.fillRect(hx - 8, hy - 8, 16, 16);
@@ -905,8 +914,8 @@ function drawSim(c: any, s: SextonSim, d: Dgn, camX: number, camY: number): void
     }
   }
 
-  /* ── draw Sexton body ── */
-  const sx = Math.round(s.x - camX), sy = Math.round(s.y - camY);
+  /* ── draw Sexton body (snapped to s = 2 pixel grid) ── */
+  const sx = snap2(s.x - camX), sy = snap2(s.y - camY);
   const sh = d.NEU?.dgSheets?.chSexton;
   const shakeX = !still && s.hurtFlash > 0 ? ((s.t & 1) ? 2 : -2) : 0;
 
@@ -919,29 +928,29 @@ function drawSim(c: any, s: SextonSim, d: Dgn, camX: number, camY: number): void
       const fr = frameOfSexton(s, sh, still);
       paint(c, 'chSexton', fr, sx + shakeX - sh.fw / 2, sy - sh.fh + 2, s.face < 0, s.cx, s.cy, { flash: s.hurtFlash > 0 ? Math.min(1, s.hurtFlash / 4) : 0 });
     } else {
-      c.fillStyle = '#07050C'; c.fillRect(sx - 17 + shakeX, sy - 46, 34, 46);
+      c.fillStyle = '#07050C'; c.fillRect(sx - 18 + shakeX, sy - 46, 36, 46);
       c.fillStyle = s.hurtFlash > 0 ? '#E8DCC8' : '#706884'; c.fillRect(sx - 16 + shakeX, sy - 44, 32, 44);
     }
     c.restore();
   }
 
-  /* small stagger stars/ring */
+  /* small stagger stars/ring (exact 2x2) */
   if (s.state === 'stagger') {
-    circleRing(c, sx, sy - 50, 9, '#FFE8A0');
+    circleRing(c, sx, sy - 50, 10, '#FFE8A0');
     c.fillStyle = '#FFE8A0';
     for (let i = 0; i < 3; i++) {
       const a = (still ? 0 : s.t * 0.14) + i * 2.09;
-      c.fillRect(Math.round(sx + Math.cos(a) * 10) - 1, Math.round(sy - 50 + Math.sin(a) * 3) - 1, 2, 2);
+      c.fillRect(snap2(sx + Math.cos(a) * 10), snap2(sy - 50 + Math.sin(a) * 4), 2, 2);
     }
   }
 
-  /* crisp boss bar at top center while actively engaged */
+  /* crisp boss bar at top center while actively engaged (snapped to s=2) */
   if (s.engaged && d.P?.view) {
     const v = d.P.view();
-    const bw = 200, bh = 8, bx = Math.round(v.w / 2 - bw / 2), by = 18;
-    const fillW = Math.max(0, Math.round(bw * s.hp / s.maxHp));
-    c.fillStyle = '#07050C'; c.fillRect(bx - 2, by - 2, bw + 4, bh + 4);
-    c.fillStyle = '#5A5468'; c.fillRect(bx - 1, by - 1, bw + 2, bh + 2);
+    const bw = 200, bh = 8, bx = snap2(v.w / 2 - bw / 2), by = 18;
+    const fillW = Math.max(0, snap2(bw * s.hp / s.maxHp));
+    c.fillStyle = '#07050C'; c.fillRect(bx - 4, by - 4, bw + 8, bh + 8);
+    c.fillStyle = '#5A5468'; c.fillRect(bx - 2, by - 2, bw + 4, bh + 4);
     c.fillStyle = '#0E0A16'; c.fillRect(bx, by, bw, bh);
     if (fillW > 0) {
       c.fillStyle = s.hp <= 9 ? '#C84260' : '#9C3A52';
@@ -950,10 +959,10 @@ function drawSim(c: any, s: SextonSim, d: Dgn, camX: number, camY: number): void
       c.fillRect(bx, by, fillW, 2);
     }
     /* half-health notch marking the -6 f rest threshold */
-    c.fillStyle = '#07050C'; c.fillRect(bx + (bw >> 1), by, 1, bh);
+    c.fillStyle = '#07050C'; c.fillRect(bx + (bw >> 1), by, 2, bh);
     c.font = '16px "Pixelify Sans"'; c.textAlign = 'center'; c.textBaseline = 'top';
-    c.fillStyle = '#07050C'; c.fillText('the sexton', Math.round(v.w / 2) + 1, by + 11);
-    c.fillStyle = '#E8DCC8'; c.fillText('the sexton', Math.round(v.w / 2), by + 10);
+    c.fillStyle = '#07050C'; c.fillText('the sexton', snap2(v.w / 2) + 2, by + 12);
+    c.fillStyle = '#E8DCC8'; c.fillText('the sexton', snap2(v.w / 2), by + 10);
     c.textAlign = 'left'; c.textBaseline = 'alphabetic';
   }
 }

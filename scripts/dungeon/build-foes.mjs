@@ -14,23 +14,31 @@ const TERR = ROOT + '/img/act4/terraria/';
 const OUT = ROOT + '/img/act4/church/';
 const { PI, sin, cos, abs, min, max, round, floor } = Math;
 
-/* ── unified dungeon palette (cool violet-black ink, cohesive ramps) ──── */
+/* ── unified dungeon palette (cool violet-black ink, cohesive church ramps) ─ */
 const INK = 0x07050c;
 const ramp = (s) => s.split(' ').map((h) => parseInt(h, 16));
 const BONE = ramp('2c2138 564859 87766f b6a58d dccdae f6ecd0');
-const BLUE = ramp('141a32 233158 354e82 4f73ad 7aa2d8 b4d4f6');
-const WINE = ramp('2a0e22 4c1832 7a2444 ac3858 d85c70 f4949c');
-const VIOLET = ramp('1d1438 342264 523694 7852c2 a078e4 ccb0f8');
-const MAGENTA = ramp('381236 661e60 9c3290 cc54b8 ec82dc fcb8f0');
-const GOLD = ramp('2c2012 584220 8c6830 c09446 e8c268 fce69c');
-const IRON = ramp('1a182a 322e48 524c6c 7a7496 aaa4c0 d8d4e6');
-const SHADE = ramp('0b0814 141022 221b38 352a54 4e3e76 725ea0');
+const ASH = ramp('15101c 2b2132 493a4b 6b586a 917c88 bba8ac');
+const NIGHT = ramp('0b0814 141022 1f1932 2e2546 43375e 5f5080');
+const WINE = ramp('17081a 2d0e24 4a1730 6d2540 933c50 bd6a68');
+const BRONZE = ramp('1b1722 363029 5a4f3c 847350 b39c68 dec88e');
+const VERD = ramp('16201f 24362f 38544a 54786a 7a9f8b a5c4ab');
+const IRON = ramp('12101e 272338 423d56 666180 9691ac c9c5d4');
+const SLATE = ramp('14192a 222c44 334566 4b648b 728cb4 a6bcd9'); /* church oxidized slate-blue steel for Blue Armored Bones */
+const WAX = ramp('43333c 77645a a8957a cdbc9a e9dcbe fbf4de');
+const WOOD = ramp('150f1a 2a1d28 463038 64474a 86645c a88874');
 const EMBER = ramp('5c1c22 a03a28 dc7238 f8b660 fff0c4');
-const EYE = 0xff3b52;
-const EYE_HI = 0xffb8c2;
-const SOUL = 0x7ef2ff;
-const SOUL_HI = 0xe8ffff;
-const PURPLE_GLOW = 0xd674ff;
+/* kept for buildSexton/buildMaul/buildArmour compatibility */
+const BLUE = SLATE;
+const VIOLET = NIGHT;
+const MAGENTA = WINE;
+const GOLD = BRONZE;
+const SHADE = NIGHT;
+const EYE = EMBER[2];
+const EYE_HI = EMBER[4];
+const SOUL = WAX[4];
+const SOUL_HI = WAX[5];
+const PURPLE_GLOW = WINE[5];
 
 /* ── half-res art buffer helpers ──────────────────────────────────────── */
 class Art {
@@ -148,14 +156,30 @@ function loadTerr(file, fw, fh, frameIdx, { flip = false, remap = null } = {}) {
   const art = new Art(aw, ah);
   const yOff = frameIdx * fh;
   for (let y = 0; y < ah; y++) for (let x = 0; x < aw; x++) {
-    /* Terraria sprites are 2x2 baked; sample the 2x2 cell cleanly (prefer opaque pixel) */
+    /* Terraria sprites have occasional 1px offsets/details (eyes, teeth, horns):
+       sample all 4 sub-pixels in the 2x2 cell and pick the feature pixel cleanly
+       (glowing red eye > majority opaque body > highest-contrast pixel). */
     const px = x * 2, py = yOff + y * 2;
-    let col = buf.get(px, py);
-    if ((col >>> 24) < 128) col = buf.get(px + 1, py);
-    if ((col >>> 24) < 128) col = buf.get(px, py + 1);
-    if ((col >>> 24) < 128) col = buf.get(px + 1, py + 1);
-    if ((col >>> 24) < 128) continue;
-    const r = col & 255, g = (col >>> 8) & 255, b = (col >>> 16) & 255;
+    const samples = [];
+    for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++) {
+      const col = buf.get(px + dx, py + dy);
+      if ((col >>> 24) >= 128) samples.push([col & 255, (col >>> 8) & 255, (col >>> 16) & 255]);
+    }
+    if (samples.length < 2) {
+      /* keep thin 1px feature if it's a red eye or bright bone tip */
+      const eyeHit = samples.find(([r, g, b]) => isRedEye(r, g, b));
+      if (!eyeHit) continue;
+    }
+    let chosen = samples.find(([r, g, b]) => isRedEye(r, g, b));
+    if (!chosen) {
+      /* average opaque sub-pixels when mostly solid, avoiding black-outline washout */
+      const nonDark = samples.filter(([r, g, b]) => (0.299 * r + 0.587 * g + 0.114 * b) > 32);
+      const pool = nonDark.length >= 2 ? nonDark : samples;
+      let sr = 0, sg = 0, sb = 0;
+      for (const [r, g, b] of pool) { sr += r; sg += g; sb += b; }
+      chosen = [round(sr / pool.length), round(sg / pool.length), round(sb / pool.length)];
+    }
+    const [r, g, b] = chosen;
     const dx = flip ? aw - 1 - x : x;
     const res = remap ? remap(r, g, b, dx, y) : ((r << 16) | (g << 8) | b);
     if (res === null || res === undefined) continue;
@@ -172,7 +196,71 @@ function pickStep(r, g, b, pal, bias = 0) {
   const i = max(0, min(pal.length - 1, floor(((lum - 0.14) / 0.86) * pal.length * 0.999) + bias));
   return pal[i];
 }
-const isRedEye = (r, g, b) => r > 150 && r > g * 1.8 && r > b * 1.8;
+const isRedEye = (r, g, b) => r > 140 && r > g * 1.65 && r > b * 1.65;
+
+/* codixel post-process at half resolution: cleanup -> optional smoothEdge -> rimLight -> outline
+   while strictly preserving intentional glow pixels and exact (aw x ah) frame bounds. */
+const rgb2rgba = (c) => P.rgb((c >>> 16) & 255, (c >>> 8) & 255, c & 255);
+const rgba2rgb = (v) => ((v & 255) << 16) | (v & 0xff00) | ((v >>> 16) & 255);
+function finishArt(art, { rimRamp = null, smooth = false, skipOutline = false } = {}) {
+  const aw = art.w, ah = art.h;
+  const iw = aw - 2, ih = ah - 2;
+  const inner = new P.Buf(iw, ih);
+  const glowMask = new Uint8Array(iw * ih);
+  const inkMask = new Uint8Array(iw * ih);
+  for (let y = 1; y < ah - 1; y++) for (let x = 1; x < aw - 1; x++) {
+    const c = art.at(x, y);
+    if (c < 0) continue;
+    const j = (y - 1) * iw + (x - 1);
+    if (c === INK) { inkMask[j] = 1; continue; }
+    inner.px[j] = rgb2rgba(c);
+    glowMask[j] = art.g[y * aw + x];
+  }
+  let b = P.cleanup(inner, { tol: 20, keepLone: true });
+  if (smooth) b = P.smoothEdge(b, { fill: true });
+  if (rimRamp && rimRamp.length) {
+    const palRgba = rimRamp.map(rgb2rgba);
+    const allowed = new Set(palRgba);
+    const lit = P.rimLight(b, palRgba, { dir: [1, -1], steps: 1 });
+    for (let i = 0; i < lit.px.length; i++) {
+      if (glowMask[i] && inner.px[i] >>> 24) lit.px[i] = inner.px[i];
+      else if ((lit.px[i] >>> 24) && !allowed.has(lit.px[i])) lit.px[i] = b.px[i];
+    }
+    b = lit;
+  }
+  /* restore internal ink features (eye sockets, teeth gaps) and glow pixels */
+  for (let i = 0; i < inner.px.length; i++) {
+    if (inkMask[i]) b.px[i] = rgb2rgba(INK);
+    else if (glowMask[i] && inner.px[i] >>> 24) b.px[i] = inner.px[i];
+  }
+  const done = skipOutline ? (() => {
+    const o = new P.Buf(aw, ah);
+    for (let y = 0; y < ih; y++) for (let x = 0; x < iw; x++) o.px[(y + 1) * aw + (x + 1)] = b.px[y * iw + x];
+    return o;
+  })() : P.outline(b, rgb2rgba(INK));
+  const out = new Art(aw, ah);
+  for (let y = 0; y < ah; y++) for (let x = 0; x < aw; x++) {
+    const v = done.px[y * aw + x];
+    if (!(v >>> 24)) continue;
+    const isGlow = x > 0 && x < aw - 1 && y > 0 && y < ah - 1 ? glowMask[(y - 1) * iw + (x - 1)] : 0;
+    out.put(x, y, rgba2rgb(v), isGlow);
+  }
+  return out;
+}
+
+/* integer pixel line helper */
+function drawLine(art, x0, y0, x1, y1, col, glow = 0) {
+  let ix = round(x0), iy = round(y0), ex = round(x1), ey = round(y1);
+  const dx = abs(ex - ix), dy = -abs(ey - iy), sx = ix < ex ? 1 : -1, sy = iy < ey ? 1 : -1;
+  let err = dx + dy;
+  for (let g = 0; g < 120; g++) {
+    art.put(ix, iy, col, glow);
+    if (ix === ex && iy === ey) break;
+    const e2 = err * 2;
+    if (e2 >= dy) { err += dy; ix += sx; }
+    if (e2 <= dx) { err += dx; iy += sy; }
+  }
+}
 
 /* draw a small hand-pixelled ASCII stamp onto an Art buffer */
 function stampArt(art, ox, oy, rows, pal, glowChars = '') {
@@ -193,12 +281,12 @@ function buildSkull() {
   const aw = 32, ah = 28;
   const remapSkull = (r, g, b) => {
     const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-    if (lum < 0.16) return INK;
+    if (lum < 0.15) return INK;
     return pickStep(r, g, b, BONE);
   };
   const base = loadTerr('NPC_34.png', 28, 30, 0, { flip: false, remap: remapSkull });
   const frames = [];
-  const place = (dy, dx, jawDrop, eyeGlow, flame, rot = 0) => {
+  const place = (dy, dx, jawDrop, eyeGlow, flame, rot = 0, crack = false) => {
     const f = new Art(aw, ah);
     const ox = 9 + dx, oy = 6 + dy;
     /* draw cranium (rows 0..10) and optionally dropped jaw (rows 11..14) */
@@ -210,51 +298,64 @@ function buildSkull() {
       sk.put(x, ty, c, 0);
     }
     if (jawDrop > 0) {
-      /* dark mouth interior + teeth */
+      /* dark mouth interior + bone teeth */
       for (let y = 10; y < 11 + jawDrop; y++) for (let x = 5; x <= 11; x++) if (sk.at(x, y) < 0) sk.put(x, y, INK);
-      sk.put(7, 11, BONE[4]); sk.put(9, 11, BONE[4]); sk.put(11, 11, BONE[3]);
+      sk.put(6, 10, BONE[5]); sk.put(8, 10, BONE[4]); sk.put(10, 10, BONE[5]);
+      sk.put(7, 11 + jawDrop - 1, BONE[4]); sk.put(9, 11 + jawDrop - 1, BONE[5]);
     }
-    /* glowing cursed eyes in socket (x=9..10, y=7..8 on right-facing NPC_34) */
-    sk.put(9, 7, eyeGlow ? EYE_HI : EYE, 1);
-    sk.put(10, 7, EYE, 1);
-    if (eyeGlow) { sk.put(9, 8, EYE, 1); sk.put(8, 7, EMBER[3], 1); }
+    /* keep socket dark around glowing ember iris */
+    sk.put(8, 6, INK); sk.put(9, 6, INK); sk.put(10, 6, INK);
+    sk.put(8, 7, INK); sk.put(9, 7, eyeGlow ? EMBER[4] : EMBER[3], 1); sk.put(10, 7, eyeGlow ? EMBER[3] : EMBER[2], 1);
+    if (eyeGlow) { sk.put(9, 8, EMBER[2], 1); sk.put(8, 7, EMBER[3], 1); }
+    if (crack) { sk.put(5, 2, INK); sk.put(6, 3, INK); sk.put(5, 4, INK); sk.put(6, 5, INK); }
+    /* trailing cursed bone-and-violet aura wisps behind skull */
+    if (flame >= 0) {
+      const wCol = flame >= 2 ? WINE[4] : NIGHT[5];
+      const wDim = flame >= 2 ? WINE[3] : NIGHT[4];
+      const j = flame & 1;
+      f.put(ox - 1, oy + 4 + j, wCol); f.put(ox - 2, oy + 5 + j, wDim);
+      f.put(ox - 3, oy + 6 - j, flame >= 2 ? EMBER[2] : wCol, flame >= 2 ? 1 : 0);
+      f.put(ox - 1, oy + 8 - j, wCol); f.put(ox - 2, oy + 9, wDim);
+      f.put(ox - 1, oy + 11 + j, wDim);
+    }
     f.blit(sk, ox, oy, { rot });
-    /* trailing cursed wisps behind skull */
-    if (flame) {
-      const wisp = flame === 2 ? EMBER[3] : VIOLET[4];
-      const wispHi = flame === 2 ? EMBER[4] : PURPLE_GLOW;
-      f.put(ox - 2, oy + 5 + (flame & 1), wisp, 1);
-      f.put(ox - 3, oy + 6, wispHi, 1);
-      f.put(ox - 1, oy + 8 - (flame & 1), wisp, 1);
-    }
-    return f.clean().outline();
+    return finishArt(f, { rimRamp: BONE });
   };
   /* idle (4) */
-  for (let i = 0; i < 4; i++) frames.push(place([0, -1, 0, 1][i], 0, 0, false, i & 1));
-  /* warn (3): pulls back, jaw opens, eyes flare */
+  for (let i = 0; i < 4; i++) frames.push(place([0, -1, 0, 1][i], 0, i & 1, false, i & 1));
+  /* warn (3): pulls back, jaw opens snapping, ember eyes flare */
   frames.push(place(-1, -1, 1, true, 1));
   frames.push(place(-1, -2, 2, true, 2));
   frames.push(place(-2, -2, 2, true, 2));
-  /* hit (3): lunges forward biting */
-  frames.push(place(0, 3, 2, true, 2, 0.1));
-  frames.push(place(0, 4, 1, true, 2, 0.05));
-  frames.push(place(0, 2, 0, true, 1));
+  /* hit (3): lunges forward biting with hard-edged wine/bone wake */
+  for (let i = 0; i < 3; i++) {
+    const f = new Art(aw, ah);
+    /* stepped speed wake */
+    for (let y = 10; y <= 16; y += 3) {
+      drawLine(f, 4 + i, y, 10, y, y === 13 ? WINE[4] : WINE[3]);
+    }
+    const baseF = place(0, [3, 4, 2][i], [2, 1, 0][i], true, 2, [0.1, 0.05, 0][i]);
+    f.blit(baseF, 0, 0);
+    frames.push(finishArt(f, { skipOutline: true }));
+  }
   /* hurt (1) */
-  frames.push(place(-1, -2, 1, false, 0, -0.2));
-  /* die (5): cracks and collapses to bone shards */
+  frames.push(place(-1, -2, 1, false, -1, -0.2, true));
+  /* die (5): splits into cranium shards + jaw + fading embers */
   for (let i = 0; i < 5; i++) {
     const f = new Art(aw, ah);
     if (i < 2) {
-      f.blit(base, 9 - i, 7 + i * 2, { rot: -0.25 * (i + 1) });
-      f.put(14, 11 + i, INK); f.put(15, 12 + i, INK);
+      f.blit(base, 9 - i * 2, 6 + i, { rot: -0.22 * (i + 1) });
+      f.put(15, 10 + i, INK); f.put(16, 12 + i, INK); f.put(14, 14 + i, INK);
+      f.put(18 + i * 2, 9 - i, EMBER[3], 1);
     } else {
       const y0 = 18 + min(4, (i - 2) * 2);
       stampArt(f, 10, y0, [
         '..2343..', '.134542.', '..1232..'
       ], { '1': BONE[1], '2': BONE[2], '3': BONE[3], '4': BONE[4], '5': BONE[5] });
       f.put(19 + i, y0 + 2, BONE[3]); f.put(8 - (i - 2), y0 + 1, BONE[2]);
+      f.put(14, y0 - 3 - i, EMBER[max(0, 4 - i)], 1);
     }
-    frames.push(f.clean().outline());
+    frames.push(finishArt(f, { rimRamp: BONE }));
   }
   return { name: 'skull', aw, ah, frames, floor: false };
 }
@@ -263,113 +364,192 @@ function buildSkull() {
 function buildBones() {
   const aw = 48, ah = 40;
   const remapBones = (r, g, b) => {
-    if (isRedEye(r, g, b)) return { c: EYE, g: 1 };
+    if (isRedEye(r, g, b)) return { c: EMBER[3], g: 1 };
     const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
     if (lum < 0.14) return INK;
-    /* warm bone skull/jaw vs cool blue steel armor */
-    if (b > r + 12) return pickStep(r, g, b, BLUE);
+    /* warm bone skull/jaw/ribs vs church oxidized slate-blue steel armor */
+    if (b > r + 10) return pickStep(r, g, b, SLATE);
     return pickStep(r, g, b, BONE);
   };
   const src = [];
   for (let i = 0; i < 15; i++) src.push(loadTerr('NPC_273.png', 40, 56, i, { flip: true, remap: remapBones }));
 
-  const AXE_REST = [
-    '....kk..', '...k45k.', '..k345k.', '..k234k.', '...kkwk.', '.....kwk', '.....kwk', '.....kwk', '.....kwk'
-  ];
-  const AXE_UP = [
-    '..kkkk..', '.k4554k.', 'k34543k.', 'k23432k.', '.kkwwkk.', '...kwk..', '...kwk..', '...kwk..'
-  ];
-  const AXE_SWING = [
-    '......kkk..', '.....k454k.', 'kkkkkk345k.', 'kwwwwk234k.', 'kkkkkk23k..', '......kk...'
-  ];
-  const ARC = [
-    '....eee..', '..eeEE...', '.eEE.....', 'eE.......', 'E........'
-  ];
-  const APAL = { k: INK, '2': IRON[2], '3': IRON[3], '4': IRON[4], '5': IRON[5], w: GOLD[2], e: SOUL, E: SOUL_HI };
-
-  const compose = (fIdx, dx, dy, axeMode, eyeHot = false) => {
-    const f = new Art(aw, ah);
-    const ox = 14 + dx, oy = ah - 2 - 28 + dy;
-    if (axeMode === 'rest') stampArt(f, ox + 14, oy + 8, AXE_REST, APAL);
-    if (axeMode === 'up') stampArt(f, ox + 6, oy - 7, AXE_UP, APAL);
-    f.blit(src[fIdx], ox, oy, {
-      map: eyeHot ? (c, x, y, g) => (g ? { c: EYE_HI, g: 1 } : c) : null
-    });
-    if (axeMode === 'swing1') {
-      stampArt(f, ox + 16, oy + 10, AXE_SWING, APAL);
-      stampArt(f, ox + 20, oy + 4, ARC, APAL, 'eE');
-    } else if (axeMode === 'swing2') {
-      stampArt(f, ox + 17, oy + 14, AXE_SWING, APAL);
-      stampArt(f, ox + 22, oy + 10, ARC, APAL, 'eE');
-    } else if (axeMode === 'swing3') {
-      stampArt(f, ox + 15, oy + 16, AXE_REST, APAL);
+  /* Crisp halberd / broad blade held FIRMLY in the knight's outstretched hand (never floating!) */
+  const drawHalberd = (f, hx, hy, mode) => {
+    if (mode === 'rest' || mode === 'idle') {
+      /* upright halberd shaft firmly passing through hand (hx, hy) */
+      drawLine(f, hx, hy - 13, hx, hy + 10, WOOD[3]);
+      drawLine(f, hx, hy + 10, hx, hy + 11, BRONZE[4]);
+      /* spear tip */
+      f.put(hx, hy - 16, IRON[5]); f.put(hx, hy - 15, IRON[4]); f.put(hx, hy - 14, IRON[3]);
+      /* bronze collar + heavy crescent blade */
+      f.put(hx, hy - 12, BRONZE[4]); f.put(hx, hy - 7, BRONZE[3]);
+      stampArt(f, hx + 1, hy - 12, [
+        '345.',
+        '3455',
+        '3455',
+        '2345',
+        '234.',
+        '.23.'
+      ], { '2': IRON[2], '3': IRON[3], '4': IRON[4], '5': IRON[5] });
+    } else if (mode === 'walk') {
+      /* angled halberd resting through shoulder/hand */
+      drawLine(f, hx - 9, hy - 11, hx + 3, hy + 7, WOOD[3]);
+      f.put(hx - 10, hy - 12, IRON[5]); f.put(hx - 11, hy - 13, IRON[5]);
+      stampArt(f, hx - 12, hy - 11, ['345', '234', '.23'], { '2': IRON[2], '3': IRON[3], '4': IRON[4], '5': IRON[5] });
+    } else if (mode === 'warn0' || mode === 'warn1') {
+      /* raised overhead directly from the hand (no gap!) */
+      const lean = mode === 'warn1' ? 2 : 0;
+      drawLine(f, hx, hy + 1, hx - 6 - lean, hy - 12, WOOD[3]);
+      drawLine(f, hx - 6 - lean, hy - 12, hx - 9 - lean, hy - 15, IRON[4]);
+      stampArt(f, hx - 11 - lean, hy - 15, ['455', '345', '234'], { '2': IRON[2], '3': IRON[3], '4': IRON[4], '5': IRON[5] });
+    } else if (mode === 'swing1') {
+      /* cleaving forward with bold crescent axe blade + WINE/BONE slash arc */
+      drawLine(f, hx - 2, hy, hx + 12, hy - 5, WOOD[3]);
+      stampArt(f, hx + 9, hy - 9, [
+        '.345.',
+        '34555',
+        '34555',
+        '2345.',
+        '.23..'
+      ], { '2': IRON[2], '3': IRON[3], '4': IRON[4], '5': IRON[5] });
+      stampArt(f, hx + 11, hy - 13, [
+        'wwBB..',
+        '.wwwB.',
+        '..wwBB',
+        '..wwBB',
+        '..wwB.',
+        '.wwB..'
+      ], { w: WINE[4], B: BONE[5] });
+    } else if (mode === 'swing2') {
+      drawLine(f, hx - 2, hy, hx + 12, hy + 1, WOOD[3]);
+      stampArt(f, hx + 9, hy - 3, [
+        '.234.',
+        '34555',
+        '45555',
+        '3455.',
+        '.23..'
+      ], { '2': IRON[2], '3': IRON[3], '4': IRON[4], '5': IRON[5] });
+      stampArt(f, hx + 12, hy - 8, [
+        '.wBB..',
+        '.wwwB.',
+        '..wwBB',
+        '..wwBB',
+        '..wwB.',
+        '.wwB..',
+        'wwB...'
+      ], { w: WINE[4], B: BONE[5] });
+    } else if (mode === 'swing3') {
+      drawLine(f, hx - 1, hy, hx + 9, hy + 8, WOOD[3]);
+      stampArt(f, hx + 8, hy + 5, ['345', '234', '.23'], { '2': IRON[2], '3': IRON[3], '4': IRON[4], '5': IRON[5] });
+    } else if (mode === 'low') {
+      drawLine(f, hx - 1, hy, hx + 5, hy + 9, WOOD[3]);
+      stampArt(f, hx + 4, hy + 6, ['345', '234'], { '2': IRON[2], '3': IRON[3], '4': IRON[4], '5': IRON[5] });
+    } else if (mode === 'hurt') {
+      drawLine(f, hx - 5, hy - 9, hx + 2, hy + 7, WOOD[3]);
+      stampArt(f, hx - 7, hy - 11, ['45', '34', '23'], { '2': IRON[2], '3': IRON[3], '4': IRON[4], '5': IRON[5] });
     }
-    return f.clean().outline();
+  };
+
+  const compose = (fIdx, dx, dy, axeMode, eyeHot = false, behind = false) => {
+    const f = new Art(aw, ah);
+    const ox = 13 + dx, oy = ah - 2 - 28 + dy;
+    /* front hand anchor on flipped NPC_273 is around (ox + 15, oy + 14) */
+    const hx = ox + (axeMode.startsWith('warn') ? 10 : axeMode === 'walk' ? 12 : 16);
+    const hy = oy + (axeMode.startsWith('warn') ? 11 : axeMode === 'low' ? 17 : 15);
+    if (behind) drawHalberd(f, hx, hy, axeMode);
+    f.blit(src[fIdx], ox, oy, {
+      map: eyeHot ? (c, x, y, g) => (g ? { c: EMBER[4], g: 1 } : c) : null
+    });
+    /* connect gloved gauntlet wrist squarely onto the weapon shaft */
+    if (axeMode.startsWith('warn')) {
+      drawLine(f, ox + 12, oy + 13, hx, hy, SLATE[4]);
+      f.put(hx, hy, BONE[4]);
+    } else if (axeMode !== 'walk') {
+      drawLine(f, ox + 13, oy + 15, hx, hy, SLATE[4]);
+      f.put(hx, hy, BONE[4]);
+    }
+    if (!behind) drawHalberd(f, hx, hy, axeMode);
+    return finishArt(f, { rimRamp: SLATE });
   };
 
   const frames = [];
   /* idle (3) */
-  frames.push(compose(1, 0, 0, 'rest'));
-  frames.push(compose(1, 0, 1, 'rest'));
-  frames.push(compose(2, 0, 0, 'rest'));
-  /* walk (6) from real walk cycle frames */
-  for (const fi of [2, 4, 6, 9, 11, 13]) frames.push(compose(fi, 0, 0, 'rest'));
-  /* warn (3): raises axe overhead */
-  frames.push(compose(1, -1, 0, 'up', true));
-  frames.push(compose(0, -2, -1, 'up', true));
-  frames.push(compose(0, -2, 0, 'up', true));
-  /* hit (3): cleaves forward */
-  frames.push(compose(4, 3, 0, 'swing1', true));
-  frames.push(compose(5, 4, 0, 'swing2', true));
+  frames.push(compose(1, 0, 0, 'idle'));
+  frames.push(compose(1, 0, 1, 'idle'));
+  frames.push(compose(2, 0, 0, 'idle'));
+  /* walk (6) from real Blue Armored Bones walk cycle */
+  for (const fi of [2, 4, 6, 9, 11, 13]) frames.push(compose(fi, 0, 0, 'walk', false, true));
+  /* warn (3): raises halberd overhead behind helm so horned silhouette stays crisp */
+  frames.push(compose(1, -1, 0, 'warn0', true, true));
+  frames.push(compose(0, -2, -1, 'warn1', true, true));
+  frames.push(compose(0, -2, 0, 'warn1', true, true));
+  /* hit (3): cleaves forward with crescent arc */
+  frames.push(compose(4, 2, 0, 'swing1', true));
+  frames.push(compose(5, 3, 0, 'swing2', true));
   frames.push(compose(2, 2, 0, 'swing3', false));
   /* rest (2) */
-  frames.push(compose(1, 1, 1, 'rest'));
-  frames.push(compose(1, 0, 0, 'rest'));
+  frames.push(compose(1, 1, 1, 'low'));
+  frames.push(compose(1, 0, 0, 'low'));
   /* hurt (1) */
-  frames.push(compose(0, -3, -1, 'rest', false));
-  /* die (5): collapses into blue-armored bone heap */
+  frames.push(compose(0, -2, -1, 'hurt', false));
+  /* die (5): collapses into slate-iron armored bone heap + fallen halberd */
   for (let i = 0; i < 5; i++) {
     const f = new Art(aw, ah);
     if (i < 2) {
-      f.blit(src[0], 14 - i * 2, ah - 30 + i * 4, { rot: -0.35 * (i + 1) });
+      f.blit(src[0], 13 - i * 2, ah - 30 + i * 4, { rot: -0.32 * (i + 1) });
     } else {
       const y0 = ah - 9 + min(2, i - 2);
-      stampArt(f, 15, y0, [
-        '....kkk....', '..kk345kk..', '.k2342143k.', 'k12b454b21k', 'kkkkkkkkkkk'
-      ], { k: INK, '1': BLUE[1], '2': BLUE[2], '3': BLUE[3], '4': BLUE[4], '5': BLUE[5], b: BONE[4] });
+      drawLine(f, 12, ah - 3, 30, ah - 3, WOOD[3]);
+      stampArt(f, 28, ah - 6, ['345', '234'], { '2': IRON[2], '3': IRON[3], '4': IRON[4], '5': IRON[5] });
+      stampArt(f, 16, y0, [
+        '..k..k..', '.234432.', '234b5b32', '12344321'
+      ], { k: INK, '1': SLATE[1], '2': SLATE[2], '3': SLATE[3], '4': SLATE[4], b: BONE[4], '5': BONE[5] });
     }
-    frames.push(f.clean().outline());
+    frames.push(finishArt(f, { rimRamp: SLATE }));
   }
   return { name: 'bones', aw, ah, frames, floor: true };
 }
 
-/* ── 3. CANTOR (G) — Ragged Caster (NPC_281, 20x28 art -> 44x40 art -> 88x80 world) ── */
+/* ── 3. CANTOR (G) — Ragged Caster (NPC_283, 20x28 art -> 44x40 art -> 88x80 world) ── */
 function buildCantor() {
   const aw = 44, ah = 40;
-  const remapRagged = (r, g, b) => {
-    if (isRedEye(r, g, b)) return { c: EYE, g: 1 };
+  /* Faithful Terraria Ragged Caster NPC_283 silhouette: hunched skull, collar scarf, tattered hooded robe! */
+  const remapCaster = (r, g, b, x, y) => {
+    if (y <= 12 && isRedEye(r, g, b)) return { c: EMBER[3], g: 1 };
     const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
     if (lum < 0.14) return INK;
-    if (r > b + 20 && r > g + 15) return pickStep(r, g, b, WINE);
-    return pickStep(r, g, b, BONE);
+    /* purple collar/trim -> church WAX/WINE scarf (lifted +1 so it reads against dark stone); blue robe -> ASH (+1) */
+    if (r > g + 22 && b > g + 12) return pickStep(r, g, b, WAX, 1);
+    if (b > r + 12) return pickStep(r, g, b, ASH, 2);
+    return pickStep(r, g, b, BONE, 0);
   };
-  const src = [0, 1, 2].map((i) => loadTerr('NPC_281.png', 40, 56, i, { flip: true, remap: remapRagged }));
+  const src = [0, 1, 2].map((i) => loadTerr('NPC_283.png', 40, 56, i, { flip: true, remap: remapCaster }));
   const compose = (fIdx, dx, dy, orb) => {
     const f = new Art(aw, ah);
     const ox = 12 + dx, oy = ah - 2 - 28 + dy;
-    f.blit(src[fIdx], ox, oy, { map: orb ? (c, x, y, g) => (g ? { c: EYE_HI, g: 1 } : c) : null });
+    /* subtle tattered wine hem ribbon behind cloak */
+    f.put(ox + 2, oy + 19, WINE[3]); f.put(ox + 1, oy + 20, WINE[2]);
+    f.blit(src[fIdx], ox, oy, { map: orb ? (c, x, y, g) => (g ? { c: EMBER[4], g: 1 } : c) : null });
+    /* bone/wine casting glow between raised hands on NPC_283 frames 1..2 */
     if (orb) {
+      const ocx = ox + 17, ocy = oy + 5;
       const r = orb === 2 ? 3 : 2;
       for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) {
-        if (x * x + y * y <= r * r) f.put(ox + 21 + x, oy + 6 + y, x * x + y * y <= 1 ? SOUL_HI : SOUL, 1);
+        const d = x * x + y * y;
+        if (d <= r * r) f.put(ocx + x, ocy + y, d <= 1 ? WAX[5] : d <= 3 ? WINE[4] : WINE[3], 1);
+      }
+      if (orb === 2) {
+        f.put(ocx - 4, ocy, EMBER[3], 1); f.put(ocx + 4, ocy, EMBER[3], 1);
+        f.put(ocx, ocy - 4, WAX[4], 1); f.put(ocx, ocy + 4, WAX[4], 1);
       }
     }
-    return f.clean().outline();
+    return finishArt(f, { rimRamp: ASH });
   };
   const frames = [];
   /* idle (4) */
   for (let i = 0; i < 4; i++) frames.push(compose(0, 0, [0, 0, 1, 0][i], 0));
-  /* warn (3): raises arms, soul orb gathers */
+  /* warn (3): raises BOTH bony hands overhead (exact NPC_283 f1/f2!) */
   frames.push(compose(1, 0, 0, 1));
   frames.push(compose(2, 0, -1, 1));
   frames.push(compose(2, 0, -1, 2));
@@ -381,61 +561,77 @@ function buildCantor() {
   frames.push(compose(0, 0, 0, 0));
   /* hurt (1) */
   frames.push(compose(0, -2, -1, 0));
-  /* die (5): collapses into crimson rags & skull */
+  /* die (5): collapses into tattered ash cloak & skull */
   for (let i = 0; i < 5; i++) {
     const f = new Art(aw, ah);
     if (i < 2) f.blit(src[0], 12 - i * 2, ah - 30 + i * 4, { rot: -0.3 * (i + 1) });
-    else stampArt(f, 13, ah - 8, [
-      '...kbbk....', '.kk2343kk..', 'k12343212k.', 'kkkkkkkkkk.'
-    ], { k: INK, '1': WINE[1], '2': WINE[2], '3': WINE[3], '4': WINE[4], b: BONE[4] });
-    frames.push(f.clean().outline());
+    else stampArt(f, 13, ah - 7, [
+      '...bbB.....', '.12wWW321..', '0123wW3210.'
+    ], { '0': ASH[0], '1': ASH[1], '2': ASH[2], '3': ASH[3], w: WAX[3], W: WAX[4], b: BONE[3], B: BONE[5] });
+    frames.push(finishArt(f, { rimRamp: ASH }));
   }
   return { name: 'cantor', aw, ah, frames, floor: true };
 }
 
-/* ── 4. NECRO (N) — Necromancer (NPC_283, 20x28 art -> 52x48 art -> 104x96 world) ── */
+/* ── 4. NECRO (N) — Necromancer (NPC_281, 20x28 art -> 52x48 art -> 104x96 world) ── */
 function buildNecro() {
   const aw = 52, ah = 48;
-  const remapNecro = (r, g, b) => {
-    if (isRedEye(r, g, b)) return { c: EYE, g: 1 };
+  /* Faithful Terraria Necromancer NPC_281 silhouette: tall skull mage, crimson/wine robe, wide arms flung UP casting! */
+  const remapNecro = (r, g, b, x, y) => {
+    /* ONLY the eye sockets inside the skull (y <= 11) are glowing eyes — NEVER the red robe! */
+    if (y <= 11 && isRedEye(r, g, b)) return { c: EMBER[3], g: 1 };
     const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
     if (lum < 0.14) return INK;
-    if (r > g + 25 && b > g + 15) return pickStep(r, g, b, MAGENTA);
-    if (b > r + 15) return pickStep(r, g, b, VIOLET);
-    return pickStep(r, g, b, BONE);
+    /* red robe -> cohesive church WINE (+1 so folds read cleanly in the dark); chest clasp (center jewel only!) -> glowing ember; skull -> BONE */
+    if (y === 15 && x >= 8 && x <= 10 && r > g + 40 && r > b + 30) return { c: EMBER[3], g: 1 };
+    if (r > b + 16 && r > g + 12) return pickStep(r, g, b, WINE, 1);
+    return pickStep(r, g, b, BONE, 0);
   };
-  const src = [0, 1, 2].map((i) => loadTerr('NPC_283.png', 40, 56, i, { flip: true, remap: remapNecro }));
-  const compose = (fIdx, dx, dy, glowAmt, fade = 0) => {
+  const src = [0, 1, 2].map((i) => loadTerr('NPC_281.png', 40, 56, i, { flip: true, remap: remapNecro }));
+  const drawStaff = (f, sx, sy, raise = 0) => {
+    const ty = sy - 11 - raise;
+    drawLine(f, sx, ty + 2, sx, sy + 14, WOOD[3]);
+    /* crooked bronze finial crook + ember gem */
+    f.put(sx, ty + 1, BRONZE[3]); f.put(sx + 1, ty, BRONZE[4]);
+    f.put(sx + 2, ty, BRONZE[4]); f.put(sx + 3, ty + 1, BRONZE[3]);
+    f.put(sx + 2, ty + 2, BRONZE[3]);
+    f.put(sx + 2, ty + 1, raise ? EMBER[4] : EMBER[2], 1);
+  };
+  const compose = (fIdx, dx, dy, glowAmt, fade = 0, raiseStaff = 0) => {
     const f = new Art(aw, ah);
     const ox = 16 + dx, oy = ah - 2 - 28 + dy;
+    /* crooked dungeon staff anchored behind/beside right hand */
+    if (!fade) drawStaff(f, ox + 17, oy + 11, raiseStaff);
     f.blit(src[fIdx], ox, oy, {
       map: (c, x, y, g) => {
         if (fade && ((x + y + fade) % (fade + 1) === 0)) return null;
-        if (fade >= 2) return { c: PURPLE_GLOW, g: 1 };
-        if (glowAmt && g) return { c: EYE_HI, g: 1 };
+        if (fade >= 2) return { c: WINE[5], g: 1 };
+        if (glowAmt && g) return { c: EMBER[4], g: 1 };
         return c;
       }
     });
     if (glowAmt) {
       const r = glowAmt;
+      const ocx = ox + 18, ocy = oy + 8;
       for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) {
-        if (x * x + y * y <= r * r) f.put(ox + 22 + x, oy + 7 + y, x * x + y * y <= 1 ? SOUL_HI : PURPLE_GLOW, 1);
+        const d = x * x + y * y;
+        if (d <= r * r) f.put(ocx + x, ocy + y, d <= 1 ? BONE[5] : d <= 3 ? EMBER[3] : WINE[4], 1);
       }
     }
-    return f.clean().outline();
+    return finishArt(f, { rimRamp: WINE });
   };
   const frames = [];
   /* idle (4) */
   for (let i = 0; i < 4; i++) frames.push(compose(0, 0, [0, 0, 1, 0][i], 0));
-  /* warn (3) */
-  frames.push(compose(1, 0, 0, 1));
-  frames.push(compose(2, 0, -1, 2));
-  frames.push(compose(2, 0, -1, 3));
+  /* warn (3): wide sleeves flung UP & OUT (exact NPC_281 f1/f2!) */
+  frames.push(compose(1, 0, 0, 1, 0, 1));
+  frames.push(compose(2, 0, -1, 2, 0, 2));
+  frames.push(compose(2, 0, -1, 3, 0, 3));
   /* hit (3): fires bouncing beam */
-  frames.push(compose(2, 2, 0, 3));
-  frames.push(compose(2, 1, 0, 2));
-  frames.push(compose(1, 1, 0, 1));
-  /* blink (4): phases into violet shadow wisps */
+  frames.push(compose(2, 2, 0, 3, 0, 2));
+  frames.push(compose(2, 1, 0, 2, 0, 1));
+  frames.push(compose(1, 1, 0, 1, 0, 1));
+  /* blink (4): dissolves into wine/ember flakes */
   frames.push(compose(1, 0, -1, 1, 1));
   frames.push(compose(1, 0, -2, 2, 2));
   frames.push(compose(0, 0, -2, 1, 3));
@@ -445,91 +641,142 @@ function buildNecro() {
   frames.push(compose(0, 0, 0, 0));
   /* hurt (1) */
   frames.push(compose(0, -2, -1, 0));
-  /* die (5) */
+  /* die (5): collapses into wine robe, bronze staff & skull */
   for (let i = 0; i < 5; i++) {
     const f = new Art(aw, ah);
     if (i < 2) f.blit(src[0], 16 - i * 2, ah - 30 + i * 4, { rot: -0.3 * (i + 1) });
-    else stampArt(f, 17, ah - 8, [
-      '...kbbk....', '.kk23m3kk..', 'k12343212k.', 'kkkkkkkkkk.'
-    ], { k: INK, '1': VIOLET[1], '2': VIOLET[2], '3': VIOLET[3], '4': VIOLET[4], m: MAGENTA[3], b: BONE[4] });
-    frames.push(f.clean().outline());
+    else {
+      drawLine(f, 15, ah - 3, 35, ah - 3, WOOD[3]);
+      f.put(35, ah - 4, BRONZE[4]); f.put(36, ah - 4, EMBER[2], 1);
+      stampArt(f, 18, ah - 7, [
+        '...bbB.....', '.12wWW321..', '112343211..'
+      ], { '1': NIGHT[1], '2': WINE[2], '3': WINE[3], '4': WINE[4], w: BRONZE[3], W: BRONZE[4], b: BONE[3], B: BONE[5] });
+    }
+    frames.push(finishArt(f, { rimRamp: WINE }));
   }
   return { name: 'necro', aw, ah, frames, floor: true };
 }
 
-/* ── 5. SHADE (s) — Dark Dungeon Wraith (10x22 art -> 36x32 art -> 72x64 world) ── */
+/* ── 5. SHADE (s) — Weeping Candle Shade (half 36x32 -> 72x64 world) ── */
 function buildShade() {
   const aw = 36, ah = 32;
-  const SPAL = { k: INK, '1': SHADE[1], '2': SHADE[2], '3': SHADE[3], '4': SHADE[4], '5': SHADE[5], e: SOUL, E: SOUL_HI, r: EYE };
-  const BODY_IDLE = [
-    '...kkkk...', '..k3443k..', '.k233322k.', '.k2111eEk.', '.k211112k.',
-    '..k2332k..', '.k234432k.', 'k2343322k.', 'k2333221k.', 'k2332211k.',
-    '.k232211k.', '.k222111k.', '.k221112k.', '.k211112k.', '..k11k12k.', '..k1k.k1k.'
-  ];
-  const BODY_LUNGE = [
-    '....kkkk..', '...k3443k.', '..k233322k', '..k2111eEk', '..k211112k',
-    '.k234432kk', 'k23433234k', 'k2332222kk', '.k22211k..', '.k2111k...',
-    '.k11k1k...', 'k1k..kk...'
-  ];
-  const BODY_COWER = [
-    '..........', '..........', '...kkkk...', '..k2332k..', '.k211112k.',
-    '.k211e12k.', '.k223322k.', 'k1233221k.', 'k1222111k.', '.k12111k..',
-    '.k11111k..', '..k1k1k...'
-  ];
-  const frames = [];
-  const make = (rows, dx, dy, glow = 'eE') => {
-    const f = new Art(aw, ah);
-    stampArt(f, 13 + dx, 11 + dy, rows, SPAL, glow);
-    return f.clean().outline();
+  const SPAL = {
+    '1': NIGHT[1], '2': NIGHT[2], '3': NIGHT[3], '4': NIGHT[4], '5': NIGHT[5],
+    k: INK, w: WAX[3], W: WAX[4], b: BONE[3], B: BONE[4], C: BONE[5]
   };
+  const make = (dx, dy, pose = 'idle', tear = 0) => {
+    const f = new Art(aw, ah);
+    const ox = 11 + dx, oy = 7 + dy;
+    /* tattered hooded shadow cowl + taller trailing cloak with bright NIGHT[5] rim */
+    stampArt(f, ox, oy - 2, [
+      '....3454....',
+      '...234432...',
+      '..234kk321..',
+      '..23kkkk21..',
+      '..23kkkk21..',
+      '...23kk32...',
+      '..2344321...',
+      '.12343211...',
+      '.12332111...',
+      '122321111...',
+      '12221111....',
+      '1222111.....',
+      '122111......',
+      '12.21.1.....',
+      '1..1..1.....',
+      '1.....1.....'
+    ], SPAL);
+    /* bright weeping bone eyes + dripping wax tears */
+    f.put(ox + 5, oy + 1, BONE[5], 1);
+    f.put(ox + 7, oy + 1, BONE[5], 1);
+    for (let t = 0; t < 4 + (tear & 1); t++) f.put(ox + 5, oy + 2 + t, t & 1 ? WAX[4] : WAX[3]);
+    for (let t = 0; t < 3 + ((tear + 1) & 1); t++) f.put(ox + 7, oy + 2 + t, WAX[3]);
+    /* reaching bony claws */
+    if (pose === 'idle' || pose === 'rest') {
+      const cy = pose === 'rest' ? 9 : 6;
+      drawLine(f, ox + 7, oy + cy, ox + 12, oy + cy + 1, NIGHT[4]);
+      f.put(ox + 13, oy + cy, BONE[4]); f.put(ox + 13, oy + cy + 2, BONE[3]);
+    } else if (pose === 'cower') {
+      drawLine(f, ox + 7, oy + 6, ox + 10, oy + 2, NIGHT[4]);
+      f.put(ox + 10, oy + 1, BONE[4]);
+    } else if (pose === 'warn') {
+      drawLine(f, ox + 2, oy + 6, ox - 1, oy + 1, NIGHT[5]); f.put(ox - 1, oy, BONE[5]);
+      drawLine(f, ox + 8, oy + 6, ox + 12, oy + 1, NIGHT[5]); f.put(ox + 12, oy, BONE[5]);
+    } else if (pose === 'hit') {
+      drawLine(f, ox + 7, oy + 6, ox + 14, oy + 5, NIGHT[5]);
+      f.put(ox + 15, oy + 4, BONE[5]); f.put(ox + 15, oy + 6, BONE[4]);
+      stampArt(f, ox + 13, oy, ['wwB..', '..wBB', '...wB', '...wB', '..wB.'], { w: WINE[4], B: BONE[5] });
+    }
+    return finishArt(f, { rimRamp: NIGHT });
+  };
+  const frames = [];
   /* idle (4) */
-  for (let i = 0; i < 4; i++) frames.push(make(BODY_IDLE, 0, [0, -1, 0, 1][i]));
+  for (let i = 0; i < 4; i++) frames.push(make(0, [0, -1, 0, 1][i], 'idle', i));
   /* cower (2) */
-  frames.push(make(BODY_COWER, -1, 3));
-  frames.push(make(BODY_COWER, -2, 4));
+  frames.push(make(-2, 3, 'cower', 1));
+  frames.push(make(-3, 4, 'cower', 2));
   /* warn (2) */
-  frames.push(make(BODY_IDLE, -2, -1, 'eEr'));
-  frames.push(make(BODY_LUNGE, -1, -1, 'eEr'));
+  frames.push(make(-1, -1, 'warn', 1));
+  frames.push(make(-2, -1, 'warn', 2));
   /* hit (2) */
-  frames.push(make(BODY_LUNGE, 4, 0, 'eE'));
-  frames.push(make(BODY_LUNGE, 3, 1, 'eE'));
+  frames.push(make(3, 0, 'hit', 2));
+  frames.push(make(2, 1, 'hit', 1));
   /* rest (2) */
-  frames.push(make(BODY_IDLE, 1, 1));
-  frames.push(make(BODY_IDLE, 0, 0));
-  /* die (4): dissolves into shadow wisps */
+  frames.push(make(1, 2, 'rest', 0));
+  frames.push(make(1, 3, 'rest', 1));
+  /* die (4): dissolves into wax & shadow wisps */
   for (let i = 0; i < 4; i++) {
     const f = new Art(aw, ah);
-    if (i === 0) stampArt(f, 13, 12, BODY_COWER, SPAL, 'eE');
-    else {
-      for (let k = 0; k < 5 - i; k++) {
-        f.put(15 + (k - 2) * 2, 16 + (k & 1) * 2 - i * 2, SHADE[3 + (k & 1)]);
-        f.put(16 + (k - 2) * 2, 17 - i * 2, SOUL, 1);
-      }
+    if (i === 0) {
+      f.blit(make(0, 1, 'cower', 1), 0, 0);
+      frames.push(f);
+      continue;
     }
-    frames.push(f.clean().outline());
+    for (let k = 0; k < 6 - i; k++) {
+      const px = 14 + (k - 2) * 2 + (i & 1), py = 18 - i * 2 + (k & 1) * 2;
+      f.put(px, py, k & 1 ? NIGHT[4] : ASH[3]);
+      if (k % 2 === 0) f.put(px + 1, py - 1, WAX[max(2, 5 - i)], 1);
+    }
+    frames.push(finishArt(f, { rimRamp: NIGHT }));
   }
   return { name: 'shade', aw, ah, frames, floor: false };
 }
 
-/* ── 6. CENSER (O) — Spiked Dungeon Ball (NPC_70, 17x17 art -> 28x28 art -> 56x56 world) ── */
+/* ── 6. CENSER (O) — Spiked Dungeon Ball Censer (NPC_70, 17x17 art -> 28x28 art -> 56x56 world) ── */
 function buildCenser() {
   const aw = 28, ah = 28;
-  const remapBall = (r, g, b) => {
+  /* Classic Terraria NPC_70 8-spike silhouette remapped into oxidized BRONZE + VERD patina + IRON spikes */
+  const remapBall = (r, g, b, x, y) => {
     const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
     if (lum < 0.15) return INK;
-    return pickStep(r, g, b, IRON);
+    const d = Math.hypot(x - 8, y - 8);
+    if (d > 6.2) return pickStep(r, g, b, IRON);
+    return pickStep(r, g, b, ((x * 7 + y * 13) & 3) === 0 ? VERD : BRONZE);
   };
   const base = loadTerr('NPC_70.png', 34, 34, 0, { remap: remapBall });
   const frames = [];
   /* 7 angle steps x 3 ember pulse frames = 21 frames */
   for (let a = 0; a < 7; a++) {
-    const ang = ((a - 3) / 3) * 0.62;
+    const ang = -((a - 3) / 3) * 0.62;
+    const co = cos(ang), si = sin(ang);
     for (let e = 0; e < 3; e++) {
       const f = new Art(aw, ah);
-      f.blit(base, 5, 5, { rot: ang });
-      /* subtle glowing core rivet */
-      f.put(14, 14, EMBER[2 + e], 1);
-      frames.push(f.clean().outline());
+      /* top iron chain ring at (0, -10) half-res (~20 world px above center) */
+      const rx = round(14 + 0 * co - (-10) * si);
+      const ry = round(15 + 0 * si + (-10) * co);
+      f.put(rx - 1, ry, IRON[4]); f.put(rx, ry - 1, IRON[5]); f.put(rx + 1, ry, IRON[3]);
+      f.put(rx - 1, ry + 1, IRON[3]); f.put(rx + 1, ry + 1, IRON[2]);
+      f.blit(base, 5, 6, { rot: ang });
+      /* flickering ember furnace grate vents */
+      const hot = [[2, 3, 4], [3, 4, 2], [2, 4, 3]][e];
+      for (let i = -1; i <= 1; i++) {
+        const vx = round(14 + (i * 3) * co - (-1) * si);
+        const vy = round(15 + (i * 3) * si + (-1) * co);
+        f.put(vx, vy, EMBER[hot[i + 1]], 1);
+      }
+      const bx = round(14 + 0 * co - 3 * si), by = round(15 + 0 * si + 3 * co);
+      f.put(bx, by, EMBER[hot[(e + 1) % 3]], 1);
+      frames.push(finishArt(f, { rimRamp: BRONZE }));
     }
   }
   return { name: 'censer', aw, ah, frames, floor: false };
