@@ -3,11 +3,13 @@
 import { BONE_D, HOLE, IRON, MORTAR, WAX, WOOD, box, cellAt, hash, mix, mod, put, round, skull, solid, type RGB, type Tone } from './paint.ts';
 import type { Lamp, LampKind, Prop } from '../types.ts';
 
+const GLASS: readonly RGB[] = [[44, 68, 76], [70, 102, 114], [108, 138, 146]];
 /** where a candle burns: x, y of the flame's foot, world px. layer.ts collects them once and draws the flame while its lamp is lit */
 export const wicks: number[] = [];
-export function candle(x: number, y: number, n = 7, wide = 3): void {
+export function candle(x: number, y: number, n = 7, wide = 3, lit = true): void {
   for (let j = 0; j < n; j++) for (let i = 0; i < wide; i++) put(x + i, y - 1 - j, WAX[i === 0 ? 2 : i === wide - 1 ? 0 : 1], (i - 1) * 0.6, j === n - 1 ? -0.6 : 0);
-  wicks.push(x + (wide >> 1), y - n - 1);
+  if (lit) wicks.push(x + (wide >> 1), y - n - 1);
+  else put(x + (wide >> 1), y - n - 1, HOLE, 0, -0.5, 0.7, 1);
 }
 export function chain(x: number, y0: number, y1: number, pl = 1): void {
   for (let y = y0, n = 0; y < y1; y += 6, n++) if (n & 1) box(x, y - 1, 2, 8, IRON, 0.8, pl);
@@ -89,7 +91,13 @@ export const LAMPS: Partial<Record<LampKind, (l: Lamp, x: number, y: number) => 
   candle(_l, x, y) { box(x - 6, y + 8, 13, 3, WOOD[3]); candle(x - 4, y + 8, 5); candle(x, y + 8, 9); candle(x + 4, y + 8, 4); },
   lantern(l, x, y) {
     let c = l.y; while (!solid(l.x, c) && c > l.y - 12) c--;
-    chain(x, c * 16 + 16, y - 10); box(x - 6, y - 10, 13, 3, IRON); box(x - 6, y + 8, 13, 3, IRON); box(x - 6, y - 8, 2, 17, IRON); box(x + 5, y - 8, 2, 17, IRON);
+    chain(x, c * 16 + 16, y - 10);
+    /* dim muted glass dome enclosing the flame inside the iron cage */
+    for (let j = -7; j <= 7; j++) for (let i = -4; i <= 4; i++) {
+      const pane = i === -3 && j > -6 && j < 6 ? GLASS[2] : i === -2 || i === 3 ? GLASS[1] : GLASS[0];
+      put(x + i, y + j, pane, i / 5, j / 10, i < 0 ? 0.85 : 0.7, 1);
+    }
+    box(x - 6, y - 10, 13, 3, IRON); box(x - 6, y + 8, 13, 3, IRON); box(x - 6, y - 8, 2, 17, IRON); box(x + 5, y - 8, 2, 17, IRON);
     candle(x, y + 8, 6);
   },
   wax(_l, x, y) { for (let i = 0; i < 9; i++) { const far = Math.abs(i - 4) >= 3; candle(x - 58 + i * 14 + ((hash(i, 3) * 5) | 0), y + (far ? 62 : 29), (5 + hash(i, 9) * 9) | 0, 4); } }

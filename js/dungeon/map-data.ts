@@ -95,7 +95,7 @@
 
   /* ── d8 THE OUBLIETTE: every cage has a twin. one goes down, one goes up ── */
   air(6, 99, 59, 116); rock(48, 99, 49, 112); rock(35, 104, 36, 116); rock(22, 99, 23, 112); spikes(26, 32, 116); rock(33, 113, 34, 116); rock(24, 116, 25, 116);
-  E('cage', 43, 111, { w: 3, hi: 105, lo: 113, pair: 'a' }); E('cage', 38, 105, { w: 3, hi: 105, lo: 113, pair: 'a', up: true });
+  E('cage', 43, 105, { w: 3, hi: 105, lo: 113, pair: 'a', up: true }); E('cage', 38, 113, { w: 3, hi: 105, lo: 113, pair: 'a' });
   E('cage', 31, 105, { w: 3, hi: 105, lo: 111, pair: 'b', up: true }); E('cage', 27, 111, { w: 3, hi: 105, lo: 111, pair: 'b' });
   E('dashwall', 22, 113, { w: 2, h: 4, tile: '#' }); beam(50, 106, 4); beam(56, 102, 4); P('cell', 53, 105); P('cell', 12, 105); beam(10, 106, 6); E('prisoner', 57, 101, { flag: 'dgn_cell' });
   L(55, 114, 'stand', 8, { c: 18 }); L(41, 101, 'lantern', 7); L(29, 101, 'lantern', 7); L(15, 114, 'stand', 8, { c: 19 }); F('necro', 40, 116); F('bones', 50, 116); F('censer', 29, 100, { len: 7 });

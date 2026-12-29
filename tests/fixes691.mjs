@@ -54,6 +54,7 @@ function world(opts) {
   const cut = () => { const c = W.cam(); W.P.snap(); return Math.max(Math.abs(W.cam().x - c.x), Math.abs(W.cam().y - c.y)); };
   const r = W.P.level0().entities.find(e => e.t === 'rope' && e.up === 3), h = W.h(); h.x = (r.x + 0.5) * 16; h.y = (r.y + 1) * 16; W.P.snap(); W.run(5, ''); const x0 = W.h().x, y0 = W.h().y;
   W.run(1, 'up');
+  for (let i = 0; i < 120 && y0 - W.h().y <= 800; i++) W.run(1, '');   /* a 90-step pull, then the cut */
   ok('the rope takes the hero up into the spire', y0 - W.h().y > 800, x0 + ',' + y0 + ' -> ' + W.h().x + ',' + W.h().y);
   ok('...and the camera is cut onto the new place the same step (no sweep across the map)', cut() < 0.5);
   W.P.die(); let n = 0; while (W.P.state.dead && n++ < 80) W.run(1, ''); W.run(3, '');

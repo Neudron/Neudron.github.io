@@ -519,6 +519,7 @@ console.log('\n9. weight  ← the whole reason it is synthesised');
   { const { CUES, cueFile } = await import('../js/polt/audio.ts'); expected.push(...CUES.map(c => 'act4/polt/' + cueFile(c))); }
   /* Supreme Calamitas: exactly the files js/scal/audio.ts names */
   { const { FILES, BEAM_LOOP_FILE } = await import('../js/scal/audio.ts'); expected.push(...new Set([...Object.values(FILES).flat(), BEAM_LOOP_FILE].map(f => 'act4/scal/' + f))); }
+  if (!files.includes('README.txt')) expected.splice(expected.indexOf('README.txt'), 1);   /* gitignored: a snapshot has none */
   for (const f of files) ok('audio/: expected ' + f, expected.includes(f));
   ok('no audio file was added (' + files.length + ')', files.length === expected.length);
   const bytes = walk(dir).reduce((a, f) => a + srcStat(f).size, 0);

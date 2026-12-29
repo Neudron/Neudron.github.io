@@ -109,12 +109,14 @@
   function hud(c, L, view, now, a) {
     var s = P.state, y = a.y0 + 12, z, depth;
     if (!s || (L.frame && L.frame())) return;   /* a boss fight has its own bar up here */
-    z = L.zoneAt(s.x, s.y - 11); depth = Math.round((s.y / T - 15) * 2);
+    z = L.zoneAt(s.x, s.y - 11);
+    depth = Math.round((s.y / T - 15) * 2);
+    if (depth > 0 && z && z.n > 0) depth += z.n * 2;
     c.font = FONT; c.textBaseline = 'top'; c.textAlign = 'left';
     var label = L.id === 't0' ? 'training room' : depth > 0 ? depth + "' underground" : 'surface';
-    c.fillStyle = INK; c.fillText(label, a.x0 + 14, y + 2);
-    c.fillStyle = '#E8DCC8'; c.fillText(label, a.x0 + 12, y);
-    if (z) { c.fillStyle = '#8A7A9A'; c.fillText(z.id, a.x0 + 12, y + 18); }
+    c.fillStyle = INK; c.fillText(label, Math.round(a.x0 + 13), Math.round(y + 1));
+    c.fillStyle = '#E8DCC8'; c.fillText(label, Math.round(a.x0 + 12), Math.round(y));
+    if (z) { c.fillStyle = '#8A7A9A'; c.fillText(z.id, Math.round(a.x0 + 12), Math.round(y + 18)); }
     if (L.id === 'dgn' && NEU.dungeon && NEU.dungeon.mapOpen) minimap(c, L, a);
   }
   /* MAP REVEAL (WO-DGN): a key-toggled panel (no corner button). Cells light up

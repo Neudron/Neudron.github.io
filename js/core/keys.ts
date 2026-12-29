@@ -304,6 +304,7 @@
     e.stopImmediatePropagation();
     var ev = new KeyboardEvent(e.type, { key: r.to, bubbles: true, cancelable: true,
       repeat: e.repeat, shiftKey: e.shiftKey || r.to === 'Shift', location: e.location });
+    (ev as any).__neuRouted = true;
     var host = fromSynth ? (document.body || document) : e.target;
     rewriting = true;
     var ok = host.dispatchEvent(ev);

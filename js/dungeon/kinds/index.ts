@@ -89,7 +89,9 @@ export function mountDungeon(NEU: any, roomMage?: Parameters<typeof mageLooks>[0
     from = null; index(); d.scene.water(null);
     /* a save from before the church: going into the old d6 opened its lift, with or without the drain. Now the open floor and the dry cistern are one thing */
     if (flagged('dgn_lift_6') && !flagged('dgn_drain')) d.setFlag('dgn_drain');
-    for (const p of M.plugs) if (flagged(p.flag)) d.scene.open(p.x0, p.y0, p.x1, p.y1);
+    /* a legacy cleared save (polt_dead without the church flags): the sexton is gone, the great bell has rung, and P3/P4/g9 stand open */
+    if (flagged('polt_dead')) for (const k of ['dgn_sexton', 'dgn_lift_9', 'dgn_g9']) if (!flagged(k)) d.setFlag(k);
+    for (const p of M.plugs) if (flagged(p.flag) || (p.flag === 'dgn_lift_9' && flagged('polt_dead'))) d.scene.open(p.x0, p.y0, p.x1, p.y1);
     for (const e of list) KINDS[e.t].init?.(e, d);
   };
   /* what a soul shot looks for: the kit wants a middle and a radius. One object per thing, kept on it */

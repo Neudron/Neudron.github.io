@@ -8,6 +8,7 @@ const wide = (e: Live): boolean => (e.w || 1) > (e.h || 1);
 export const rise = (f: number): number => { const n = Math.min(TEETH, Math.floor(f / STEP)); return n >= TEETH ? 1 : (n + Math.min(1, (f - n * STEP) / 4)) / TEETH; };
 function put(e: Live, k: number): void { if (wide(e)) e.x = e.hx + (e.w || 1) * k; else e.y = e.hy - (e.h || 1) * k; }
 function opened(e: Live, d: Dgn): boolean {
+  if (e.id === 'g9' && d.flag('polt_dead')) return true;
   if (d.flag('dgn_' + e.id) || (typeof e.opens === 'string' && d.flag(e.opens))) return true;
   return !!d.level.entities.some((o: Live) => o.t !== 'gate' && o.flag && (o.opens === e.id || (Array.isArray(o.opens) && o.opens.includes(e.id!))) && d.flag(o.flag));
 }

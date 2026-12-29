@@ -323,7 +323,8 @@ export function createArt(renderer: Renderer, opts: ArtOptions = {}): MageArt {
       const e = d.eyes[i], y = e.y + up + droop;
       place(eyes[i], EYE[Math.sign(lean) + 1], e.x + lean, y);
       eyes[i].visible = !blink && !out;
-      place(halos[i], 'halo', e.x + lean, y); halos[i].visible = eyes[i].visible;
+      /* keep eye halo strictly clamped to game-shop's tight radius so the two flames never touch or read as goggles */
+      place(halos[i], 'halo', e.x + lean, y); halos[i].scale.set(1); halos[i].alpha = 0.82; halos[i].visible = eyes[i].visible;
       pass.eyes[i * 2] = eyes[i].visible ? e.x + lean : -999; pass.eyes[i * 2 + 1] = y;
     }
 

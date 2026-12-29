@@ -51,7 +51,7 @@ const STAGES = {
   async 'ossuary to oubliette'() { const g = await game(); g.open('d7'); return all(g.to(76, 116), g.to(55, 116), must(g.NEU.dungeon.here() === 'd8', 'not in d8')); },
   async 'oubliette, dash wall, the bell room'() { const g = await game(); g.open('d8'); return all(g.to(10, 140), must(g.flag('dgn_w_22') && g.by('dashwall', 'dashwall:22,113').dead, 'the wall still stands'), must(g.NEU.dungeon.here() === 'd9', 'not in d9')); },
   async 'great bell, three blows, last floors, gate, bone door'() {
-    const g = await game(); g.open('d9'); const shut = !g.by('gate', 'g9').go, a = g.to(56, 140); g.hit(60, 30); g.hit(60, 30); const two = g.flag('dgn_lift_9'); g.hit(60, 60);
+    const g = await game(['dgn_sexton']); g.open('d9'); const shut = !g.by('gate', 'g9').go, a = g.to(56, 140); g.hit(60, 30); g.hit(60, 30); const two = g.flag('dgn_lift_9'); g.hit(60, 60);
     return all(a, must(shut, 'g9 was open'), must(!two, 'two blows were enough'), must(g.flag('dgn_lift_9') && g.flag('dgn_bell'), 'the third blow did nothing'), must(g.by('gate', 'g9').go, 'g9 is shut'), g.to(86, 140), g.to(112, 140), must(g.NEU.dungeon.here() === 'd10', 'not in d10'));
   },
   async 'the shut hole holds, the gates hold'() { const g = await game(); g.open([64, 43]); return all(must(/no way/.test(g.to(64, 60)), 'he fell through floor 1'), must(/no way/.test(g.to(87, 43)), 'he passed g1')); },

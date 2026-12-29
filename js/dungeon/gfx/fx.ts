@@ -8,7 +8,18 @@ import type { Skin, Stage } from './skins.ts';
 import type { Live } from '../types.ts';
 export { glow as standFlare } from '../kinds/stand.ts';   /* "stand lit": the radius over 18 f with its 8% overshoot; the flame grows with it (layer.ts burn) */
 
+const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+const bayer4 = (x: number, y: number): number => (BAYER4[((y & 3) << 2) | (x & 3)] + 0.5) / 16;
+const FIRE_C: readonly [number, number, number] = [198, 104, 66];
 const mk = (w: number, h: number, ox: number, oy: number, paint: () => void): Skin => ({ w, h, ox, oy, paint });
+/** Hard 9x9 px Bayer-dithered flame disc (SPEC-LOOK: glow = the 9 px disc, never bigger, no smooth radial blur). */
+export const FLAME_DISC: Skin = mk(9, 9, 4, 7, () => {
+  for (let j = -7; j <= 1; j++) for (let i = -4; i <= 4; i++) {
+    const d = Math.hypot(i, j + 3);
+    if (d <= 2.3) veil(i, j, FIRE_C, 0.28);
+    else if (d <= 4.3 && bayer4(i + 4, j + 7) < (4.3 - d) / 2.2) veil(i, j, FIRE_C, 0.18);
+  }
+});
 const DUST = [mk(1, 1, 0, 0, () => put(0, 0, BONE_D, 0, -0.5, 1, 1, 0.2)), mk(2, 2, 1, 1, () => box(-1, -1, 2, 2, BONE_D))];
 const MOTE = mk(1, 1, 0, 0, () => put(0, 0, [196, 204, 236], 0, -0.3, 1, 1, 0.12));
 const DROP = mk(1, 4, 0, 3, () => { for (let j = 0; j < 4; j++) veil(0, j - 3, [150, 184, 200], 0.35 + j * 0.2); });
@@ -73,9 +84,23 @@ export function shaftMotes(s: Stage, x: number, y: number): void {
 /* what breaks without a kind saying so: skins.ts hands every standing piece in here, and the frame it is gone it breaks */
 const watched: (Live | null)[] = [];
 export function watchBreak(e: Live): void { if (e.watched) return; e.watched = true; const i = watched.indexOf(null); if (i < 0) watched.push(e); else watched[i] = e; }
-let waterAt = 1e9, waterSeen = -1;
-/** the cistern's line, world px (the rafts tell it) */
-export function waterLine(y: number): void { waterAt = y; waterSeen = now; }
+let waterAt = 1e9, waterSeen = -1, waterTick = -1, waterX0 = 49 * 16, waterX1 = 122 * 16;
+/** the cistern's line, world px (water / rafts tell it); optional x bounds scope submersion checks to the cistern pool */
+export function waterLine(y: number, x0?: number, x1?: number, tick?: number): void {
+  waterAt = y;
+  waterSeen = now;
+  if (tick !== undefined) waterTick = tick;
+  if (x0 !== undefined) waterX0 = x0;
+  if (x1 !== undefined) waterX1 = x1;
+}
+/** clears the active cistern waterline when drained */
+export function waterClear(): void { waterAt = 1e9; waterSeen = -1; waterTick = -1; }
+/** true when a world wick at (x, y) sits below the currently active cistern waterline */
+export function submergedAt(x: number, y: number, tick?: number): boolean {
+  if (waterAt >= 1e8 || x < waterX0 || x >= waterX1 || y < waterAt) return false;
+  if (tick !== undefined && waterTick >= 0) return tick === waterTick || Math.abs(tick - waterTick) <= 2;
+  return waterSeen >= 0 && Math.abs(now - waterSeen) <= 2;
+}
 
 const DRIPS = MAP.props.filter((p) => p.t === 'drips'), MOONS = MAP.lamps.filter((l) => l.kind === 'moon' && l.y > 15);
 /** once a frame */

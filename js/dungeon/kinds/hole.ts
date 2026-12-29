@@ -109,7 +109,6 @@ export const HOLE: Record<string, Kind> = {
   },
   /* the kernel breaks it (cel.ts dashBlock); this keeps it broken */
   dashwall: {
-    cue: 'x',
     init(e, d) {
       const b = d.cel(e);
       e.dead = d.flag('dgn_w_' + e.x);

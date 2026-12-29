@@ -4,8 +4,8 @@ import { chips, gouge } from './bell.ts';
 import { skeleton } from './ossuary.ts';
 
 const RUST: RGB = [96, 56, 46], STRAW: RGB = [104, 86, 58], DRY: RGB = [70, 30, 38];
-/* by bay from 0: bars, forced bars, the hanged one, walled up, the iron door, tallies, the wheel, bars, the shaft, bars bare, forced */
-const KIND = [0, 1, 2, 3, 4, 5, 6, 2, 0, 3, 1];
+/* by bay from 0: bars, forced bars, the hanged one, walled up, bars (a pillar stands before it), tallies, the wheel, forced, the shaft, the iron door, forced */
+const KIND = [0, 1, 2, 3, 0, 5, 6, 1, 0, 4, 1];
 const kindOf = (i: number): number => i >= 0 && i <= 10 ? KIND[i] : (hash(i, 31) * 6) | 0;
 
 function iron(nx: number, ny: number, x: number, y: number, ao = 0.9): void { lay(IRON, nx, ny, ao); if (hash(x >> 1, y >> 2, 32) > 0.62) toward(RUST, 0.65); }
@@ -62,7 +62,7 @@ export const wall: Wall = {
       }
       if (r >= 39 && r < 45 && mod(Math.atan2(v, u) * 8 / 6.2832 + 0.5, 1) < 0.12) { iron(u / 46, -v / 46, x, y, 0.96); return; }
       if (a < 5 && v < 0) { lay(WOOD[u < 0 ? 3 : 2], u / 6, 0, 0.92); return; }
-      if (chain(u - 15 - Math.round(Math.sin(up / 17) * 2), y, k.fl - 62, k.fl - 8)) return;
+      if (chain(u - 15, y, k.fl - 62, k.fl - 8)) return;
       back(x, y, k); if (up < 26 && hash(x >> 2, y >> 1, 37) > 0.6 && a < 30) toward(DRY, 0.55); return;
     }
     if (bars(x, y, u, k, kind === 1)) return;

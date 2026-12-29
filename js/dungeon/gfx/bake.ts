@@ -50,17 +50,62 @@ export function patch(s: Site, x0: number, y0: number, x1: number, y1: number): 
 
 /** one chunk on its way. step() until it says true */
 export class Bake {
-  private s!: Site; private p: Plate = { x: 0, y: 0, w: SIZE, h: SIZE, alb: null!, dat: null! }; private row = 0; private tx = 0; private ty = 0;
+  private s!: Site; private p: Plate = { x: 0, y: 0, w: SIZE, h: SIZE, alb: null!, dat: null! };
+  private row = 0; private col = 0; private phase = 0; private overRow = 0; private propIdx = 0; private lampIdx = 0;
+  private tx = 0; private ty = 0;
   start(s: Site, cx: number, cy: number, alb: Uint8Array, dat: Uint8Array): void {
-    this.s = s; this.tx = cx * TILES; this.ty = cy * TILES; this.row = 0; const p = this.p; p.x = cx * SIZE; p.y = cy * SIZE; p.alb = alb; p.dat = dat;
+    this.s = s; this.tx = cx * TILES; this.ty = cy * TILES;
+    this.row = 0; this.col = 0; this.phase = 0; this.overRow = 0; this.propIdx = 0; this.lampIdx = 0;
+    const p = this.p; p.x = cx * SIZE; p.y = cy * SIZE; p.alb = alb; p.dat = dat;
     alb.fill(0); dat.fill(0);
   }
-  /** paints until `until` (performance.now ms) has passed */
+  /** paints until `until` (performance.now ms) has passed: checks budget every 8 tiles and budgets over() separately */
   step(until: number): boolean {
     const s = this.s, { tx, ty } = this; within(s); onto(this.p);
-    if (this.row > TILES) return true;
-    while (this.row < TILES) { for (let i = 0; i < TILES; i++) tile(s, tx + i, ty + this.row); this.row++; if (performance.now() >= until) return false; }
-    over(s, tx, ty, TILES, TILES); this.row++; return true;
+    if (this.phase === 0) {
+      while (this.row < TILES) {
+        const end = Math.min(TILES, this.col + 8);
+        for (; this.col < end; this.col++) tile(s, tx + this.col, ty + this.row);
+        if (this.col >= TILES) { this.col = 0; this.row++; }
+        if (performance.now() >= until) return false;
+      }
+      this.phase = 1;
+    }
+    if (this.phase === 1) {
+      const rows = TILES + 2;
+      while (this.overRow < rows) {
+        const y = ty - 1 + this.overRow++;
+        for (let x = tx - 1; x <= tx + TILES; x++) { const c = cellAt(x, y); if (c === 4 && x >= 0 && y >= 0) beam(x, y); else if (c === 6) spikes(x, y); }
+        if (performance.now() >= until) return false;
+      }
+      this.phase = 2;
+    }
+    const n = wicks.length;
+    if (this.phase === 2) {
+      const props = s.props;
+      while (this.propIdx < props.length) {
+        const q = props[this.propIdx++];
+        if (THINGS[q.t] && near(q, tx, ty, TILES, TILES)) {
+          THINGS[q.t](q, q.x * 16 + 8, q.y * 16 + 16, TONES[Math.max(0, q.z)]);
+          wicks.length = n;   /* the scene knows them already */
+          if (performance.now() >= until) return false;
+        }
+      }
+      this.phase = 3;
+    }
+    if (this.phase === 3) {
+      const lamps = s.lamps;
+      while (this.lampIdx < lamps.length) {
+        const l = lamps[this.lampIdx++];
+        if (LAMPS[l.kind] && near(l, tx, ty, TILES, TILES)) {
+          LAMPS[l.kind]!(l, l.x * 16 + 8, l.y * 16 + 8);
+          wicks.length = n;
+          if (performance.now() >= until) return false;
+        }
+      }
+      this.phase = 4;
+    }
+    return true;
   }
 }
 /* the widest thing (the hut) reaches 9 tiles to a side, the tallest 20 up or 10 down */

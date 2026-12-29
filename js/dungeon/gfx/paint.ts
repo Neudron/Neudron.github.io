@@ -167,7 +167,13 @@ export function rock(x: number, y: number, c: number, t: Tone, d: number): boole
   const up = d < 6 && !isS(x, y - Math.ceil(d));
   if (c === 5) {
     const sh = mod(y, 16);
-    if (d < 2.2) { lay(WOOD[3], isS(x - 2, y) ? (isS(x + 2, y) ? 0 : 0.7) : -0.7, up ? -0.8 : 0); return false; }
+    if (d < 2.2) {
+      const side = !isS(x - 2, y) || !isS(x + 2, y);
+      const nx = isS(x - 2, y) ? (isS(x + 2, y) ? 0 : 0.7) : -0.7;
+      if (d <= 1 && (up || side)) lay(t.lip, nx, up ? -0.85 : 0, 1, up ? 0.3 : 0.24);
+      else lay(WOOD[3], nx, up ? -0.8 : 0);
+      return false;
+    }
     if (sh < 3) { lay(WOOD[1], 0, sh === 0 ? -0.7 : 0.4, 0.95); return false; }
     const kk = hash(Math.floor(x / 4), y >> 4, 17);
     if (sh < 4 + kk * 5 || kk > 0.93 || mod(x, 4) === 0) { lay(HOLE, 0, 0, 0.7); return false; }

@@ -78,7 +78,7 @@ function farRoof(x: number, y: number): boolean {
   /* far gable ridge dips slightly lower at center where the ridge broke */
   const gap = Math.max(0, 1 - ax / 76);
   const top = Math.round(78 + ax * 0.08 + gap * 16 - hash(x >> 3, 121) * 5);
-  const eave = Math.round(126 + Math.sin(x / 65) * 2);
+  const eave = 126 + (hash(x >> 4, 127) > 0.72 ? 1 : 0);
   if (y < top || y > eave) return false;
 
   /* broken central notch where sky peeks straight through behind the bellframe */
@@ -162,11 +162,14 @@ function leftBay(x: number, y: number, u: number, d: number, k: Bay): void {
     return;
   }
   deep(x, y, k);
-  /* crack from roof break down toward candle */
-  const cr = 6 + Math.round((y - 108) * 0.22) + ((hash(y >> 3, 130) * 5) | 0);
-  if (y > 108 && y < k.fl - 22 && Math.abs(u - cr) < 1.5) {
-    lay(MORTAR, 0, 0, 0.55);
-    return;
+  /* stepped masonry crack from roof break following 26x12 brick mortar joints */
+  if (y > 108 && y < k.fl - 22) {
+    const row = Math.floor(y / 12), ry = mod(y, 12);
+    const cr = 6 + (row - 9) * 3 + ((hash(row, 130) * 3) | 0) * 2;
+    const crPrev = 6 + (row - 10) * 3 + ((hash(row - 1, 130) * 3) | 0) * 2;
+    const onVert = u >= cr && u < cr + 2;
+    const onHoriz = ry === 0 && u >= Math.min(cr, crPrev) && u <= Math.max(cr, crPrev) + 1;
+    if (onVert || onHoriz) { lay(MORTAR, 0, 0, 0.54); return; }
   }
   if (d < 4) px.ao *= 0.72;
   weather(x, y, k);
@@ -290,12 +293,17 @@ export const wall: Wall = {
   outside(x, y, u, d, k) {
     if (farRoof(x, y)) return;
     if (fallenGround(x, y, k)) return;
-    /* stress cracks fanning downward from the two torn roof corners (x ~ 912 and 1168) */
+    /* stepped masonry stress cracks fanning downward from torn roof corners along 26x12 mortar joints */
     if (y > 96 && y < 180 && d < -8) {
-      const cL = 918 - Math.round((y - 96) * 0.25) + ((hash(y >> 3, 140) * 4) | 0);
-      const cR = 1162 + Math.round((y - 96) * 0.2) + ((hash(y >> 3, 141) * 4) | 0);
-      if (Math.abs(x - cL) < 1.2 || Math.abs(x - cR) < 1.2) {
-        lay(MORTAR, 0, 0, 0.56);
+      const row = Math.floor(y / 12), ry = mod(y, 12);
+      const cL = 918 - (row - 8) * 3 + ((hash(row, 140) * 3) | 0) * 2;
+      const cLp = 918 - (row - 9) * 3 + ((hash(row - 1, 140) * 3) | 0) * 2;
+      const cR = 1162 + (row - 8) * 3 + ((hash(row, 141) * 3) | 0) * 2;
+      const cRp = 1162 + (row - 9) * 3 + ((hash(row - 1, 141) * 3) | 0) * 2;
+      const onL = (x >= cL && x < cL + 2) || (ry === 0 && x >= Math.min(cL, cLp) && x <= Math.max(cL, cLp) + 1);
+      const onR = (x >= cR && x < cR + 2) || (ry === 0 && x >= Math.min(cR, cRp) && x <= Math.max(cR, cRp) + 1);
+      if (onL || onR) {
+        lay(MORTAR, 0, 0, 0.55);
         return;
       }
     }

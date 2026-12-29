@@ -8,7 +8,7 @@
 import type { Beat, Look, Stage, Vigil } from './types.ts';
 import { beats as compare, botPick } from './rules.ts';
 import { line } from './voice.ts';
-import { paint } from './cardart.ts';
+import { CW, paint } from './cardart.ts';
 
 export type Cue = 'candle/thud' | 'card/slide' | 'card/flip' | 'wax/drop' | 'candle/snuff' | 'match' | 'large' | 'say';
 export type Key = 'left' | 'right' | 'ok' | 'call';
@@ -47,7 +47,8 @@ function copy(to: Table, a: Table): Table {
   burnt.you = by; burnt.him = bh; to.hand = hand; to.burnt = burnt; to.say = say; to.candleAt = at;
   return to;
 }
-const handX = (n: number, i: number): number => Math.round(320 - (n * 46 - 4) / 2) + i * 46;
+const HAND_PITCH = CW + 4;
+const handX = (n: number, i: number): number => Math.round(320 - (n * HAND_PITCH - 4) / 2) + i * HAND_PITCH;
 
 /** one beat's lasting effect on the table */
 function apply(T: Table, b: Beat): void {
@@ -99,7 +100,7 @@ function nudgeAt(list: readonly Beat[]): number {
 
 export interface Card { on: boolean; n: number; x: number; y: number; up: boolean; small: boolean; squash: number; shade: number; rim: 0 | 1 | 2 }
 export interface View {
-  stage: Stage; cards: Card[]; dish: number; say: string[]; black: number; eyes: boolean; key: number;
+  stage: Stage; cards: Card[]; dish: number; say: string[]; black: number; loseFade: number; eyes: boolean; key: number;
   splash: number; ask: boolean; hover: Key | ''; keys: { ok: string; call: string }; words: { go: string; call: string }; table: Table;
 }
 export function newView(keys = { ok: 'z', call: 'c' }): View {
@@ -107,14 +108,14 @@ export function newView(keys = { ok: 'z', call: 'c' }): View {
     stage: { him: 18, you: 15, look: 0, mood: 'still', hand: 'rest', wax: 0, hat: 0 },
     cards: Array.from({ length: 29 }, () => ({ on: false, n: 0, x: 0, y: 0, up: false, small: false, squash: 1, shade: 0, rim: 0 as const })),
     dish: 0,
-    say: [], black: 0, eyes: false, key: -1, splash: -1, ask: false, hover: '', keys, words: { go: line('goOn'), call: line('playedThat') }, table: newTable(18, 15),
+    say: [], black: 0, loseFade: -1, eyes: false, key: -1, splash: -1, ask: false, hover: '', keys, words: { go: line('goOn'), call: line('playedThat') }, table: newTable(18, 15),
   };
 }
 
 export interface Now { t: number; clock: number; idle: number; sel: number; ask: boolean; choose: boolean; reduced: boolean; nudge: number; lastSnuff: number }
 const out = (k: number): number => 1 - (1 - k) * (1 - k);
 const prog = (t: number, at: number, len: number): number => Math.max(0, Math.min(1, (t - at) / len));
-const HIS_X = 249, YOUR_X = 349, SLOT_Y = 234, BURNT_Y = 238, sorted: number[] = [];
+const HIS_X = 252, YOUR_X = 350, SLOT_Y = 220, BURNT_Y = 238, sorted: number[] = [];
 const rising = (a: number, b: number): number => a - b;
 
 /** the burnt row of one side: half size, in order, five and four; his on the left, yours on the right */
@@ -181,7 +182,7 @@ export function sample(base: Table, list: readonly Beat[], now: Now, v: View): V
   v.splash = T.splash && t >= T.dripAt + 18 ? prog(t, T.dripAt + 18, 8) : -1;
   refill(v.say, T.say);
   /* the two endings */
-  v.black = 0; v.eyes = false; v.key = -1;
+  v.black = 0; v.loseFade = -1; v.eyes = false; v.key = -1;
   if (T.over === 'win') {
     const k = t - T.overAt;
     v.black = k < 150 ? prog(k, 0, 20) : 1 - prog(k, 160, 24);
@@ -191,7 +192,8 @@ export function sample(base: Table, list: readonly Beat[], now: Now, v: View): V
     S.mood = k < 160 ? 'dark' : 'still'; S.look = 0; S.hand = v.key >= 0 ? 'open' : 'rest';
     if (k >= 180) S.him = 1;
   } else if (T.over === 'lose') {
-    v.black = prog(t - T.overAt, 0, 40); S.mood = 'dark';
+    const k = t - T.overAt;
+    v.black = prog(k, 0, 40); v.loseFade = prog(k, 0, 230); S.mood = 'dark';
   }
   v.ask = now.ask;
   return v;
@@ -345,7 +347,7 @@ export class Duel {
     if (this.waiting === 'pick') {
       for (let i = this.base.hand.length - 1; i >= 0; i--) {
         const cx = handX(this.base.hand.length, i);
-        if (x >= cx && x < cx + 42 && y >= 286) { this.now.sel = i; if (click) this.pick(this.base.hand[i]); break; }
+        if (x >= cx && x < cx + CW && y >= 286) { this.now.sel = i; if (click) this.pick(this.base.hand[i]); break; }
       }
     } else if (this.waiting === 'call') {
       const k: Key | '' = y < 318 || y >= 344 ? '' : x >= 170 && x < 278 ? 'ok' : x >= 290 && x < 470 ? 'call' : '';

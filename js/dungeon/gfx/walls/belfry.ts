@@ -4,22 +4,23 @@
    i=8 paired fine-pitched oak louvres with iron wind-rod. Unlit colours only: never paint a night glow between slats. */
 import { HOLE, IRON, MORTAR, WOOD, deep, hash, lay, mod, px, tornEdge, toward, type Bay, type RGB, type Wall } from '../paint.ts';
 
-const SLAT_DARK: RGB = [18, 20, 34];
+const SLAT_DARK: RGB = [24, 24, 38];
 const SOOT: RGB = [18, 15, 24];
 const DAMP: RGB = [32, 24, 34];
 const SHAFT_DARK: RGB = [26, 22, 34];
 const SHAFT_SLATE: RGB = [38, 32, 44];
-const TIMBER: readonly RGB[] = [[64, 46, 46], [78, 56, 52], [52, 38, 42], [92, 66, 58]];
-const CHALK: RGB = [126, 118, 108];
+const TIMBER: readonly RGB[] = [[80, 62, 64], [98, 76, 74], [64, 50, 56], [116, 90, 84]];
+const CHALK: RGB = [132, 124, 118];
 
-/** cool dark bedded interior shaft rock seen inside the torn bell shaft (y < 27*16) */
+/** straight coursed dark interior shaft masonry seen inside the torn bell shaft (y < 27*16), darkened by depth */
 function shaftStrata(x: number, y: number, k: Bay): void {
-  const yy = y + Math.round(Math.sin(x / 29) * 4 + Math.sin(x / 11 + 2) * 2);
-  const b = Math.floor(yy / 15), n = yy - b * 15;
-  const m = mod(x + ((hash(b, 81) * 60) | 0), 34 + ((hash(b, 82) * 20) | 0));
-  lay(hash(b, 84) > 0.45 ? SHAFT_SLATE : SHAFT_DARK, m < 4 ? -0.5 : m > 30 ? 0.4 : 0, n < 3 ? -0.7 : n > 11 ? 0.5 : 0, n > 12 ? 0.52 : 0.72);
-  toward(k.tone.deep[(hash(b, 83) * 4) | 0], 0.28);
-  if (m < 2 && n > 1) lay(MORTAR, 0, 0, 0.52);
+  const b = Math.floor(y / 12), n = y - b * 12;
+  const step = 26, sx = x + ((b & 1) * 13) + ((hash(b, 81) * 7) | 0), col = Math.floor(sx / step), m = sx - col * step;
+  const q = hash(col, b, 83);
+  if (n === 0 || m === 0) { lay(MORTAR, 0, 0, 0.48); return; }
+  lay(q > 0.45 ? SHAFT_SLATE : SHAFT_DARK, m === 1 ? -0.45 : m === step - 1 ? 0.45 : 0, n === 1 ? -0.65 : n === 11 ? 0.5 : 0, n > 10 ? 0.52 : 0.72);
+  toward(k.tone.deep[(q * 4) | 0], 0.28);
+  if (hash(x >> 2, 84) > 0.86) px.ao *= 0.8;
   else if (hash(x >> 1, y >> 1, 85) > 0.97) px.ao *= 0.56;
 }
 
@@ -39,7 +40,7 @@ function holeTear(x: number, y: number, k: Bay, lipOnly = false): boolean {
   }
   if (e >= 0) {
     shaftStrata(x, y, k);
-    px.ao *= e < 7 ? 0.46 : e < 18 ? 0.68 : 0.78;
+    px.ao *= e < 7 ? 0.42 : Math.max(0.46, 0.78 - Math.min(48, e) * 0.0055);
     return true;
   }
   if (hash(x >> 2, y >> 2, 86) > 0.72 - e * 0.02) {
@@ -70,7 +71,7 @@ function soot(x: number, y: number): void {
 function louvreSlat(x: number, y: number, pitch: number, openGap: number, seed: number): void {
   const m = mod(y, pitch), row = Math.floor(y / pitch);
   if (m < pitch - openGap) {
-    lay(TIMBER[(hash(row, seed) * 4) | 0], 0, m === 0 ? -0.75 : m === pitch - openGap - 1 ? 0.65 : -0.25, m === pitch - openGap - 1 ? 0.72 : 0.94);
+    lay(TIMBER[(hash(row, seed) * 4) | 0], 0, m === 0 ? -0.75 : m === pitch - openGap - 1 ? 0.65 : -0.25, m === pitch - openGap - 1 ? 0.72 : 0.94, m === 0 ? 0.07 : 0);
     /* subtle horizontal bevel & bolt edge */
     if (hash(x >> 3, row, seed + 1) > 0.92 && m === 2) toward(IRON, 0.55);
   } else {
@@ -136,9 +137,9 @@ function bayBroken(x: number, y: number, u: number, k: Bay): void {
     lay(HOLE, 0, 0, 0.58);
     return;
   }
-  /* slats sag down near the tear */
-  const sag = u > -22 ? Math.round((u + 22) * 0.14) : 0;
-  louvreSlat(x, y - sag, 12, 4, k.i + 2);
+  /* slats stay horizontal per snapped course (discrete break steps instead of diagonal warp stripes) */
+  const drop = u > 0 ? 3 : 0;
+  louvreSlat(x, y - drop, 12, 4, k.i + 2);
 }
 
 /** bay i=7 (LANDMARK): the giant timber bell-frame headstock, crossed A-truss, notched bearing blocks & curved wheel housing */
@@ -168,10 +169,10 @@ function bayLandmark(x: number, y: number, u: number, k: Bay): void {
   if (y >= 510 && y <= 532) {
     const by = y - 510;
     if ((Math.abs(u) < 7 && by > 2 && by < 19) || (Math.abs(Math.abs(u) - 24) < 3 && (by === 5 || by === 6 || by === 15 || by === 16))) {
-      lay(IRON, u < 0 ? -0.4 : 0.4, by < 8 ? -0.5 : 0.3, 0.94);
+      lay(IRON, u < 0 ? -0.4 : 0.4, by < 8 ? -0.5 : 0.3, 0.94, 0.06);
       return;
     }
-    lay(WOOD[by === 0 ? 3 : by > 19 ? 2 : (by & 3) === 0 ? 0 : 1], 0, by === 0 ? -0.8 : by === 22 ? 0.65 : 0, 0.94);
+    lay(WOOD[by === 0 ? 3 : by > 19 ? 2 : (by & 3) === 0 ? 0 : 1], 0, by === 0 ? -0.8 : by === 22 ? 0.65 : 0, 0.94, by <= 1 ? 0.12 : 0.05);
     return;
   }
 
@@ -180,18 +181,18 @@ function bayLandmark(x: number, y: number, u: number, k: Bay): void {
   const diagR = Math.abs((y - 532) - (u - 6) * 2.2);
   if (y > 532 && (diagL < 14 || diagR < 14)) {
     const edge = Math.min(diagL, diagR);
-    lay(WOOD[edge < 3 ? 3 : edge > 11 ? 2 : 1], diagL < diagR ? -0.5 : 0.5, -0.25, edge > 11 ? 0.78 : 0.92);
+    lay(WOOD[edge < 3 ? 3 : edge > 11 ? 2 : 1], diagL < diagR ? -0.5 : 0.5, -0.25, edge > 11 ? 0.78 : 0.94, edge < 3 ? 0.11 : 0.04);
     return;
   }
 
   /* curved wooden brake-wheel arc in the upper arch behind the headstock */
   const wr = Math.hypot(u, y - 506);
   if (y < 510 && wr > 24 && wr < 32) {
-    lay(WOOD[wr < 27 ? 2 : 3], u / 32, (y - 506) / 32, 0.9);
+    lay(WOOD[wr < 27 ? 2 : 3], u / 32, (y - 506) / 32, 0.92, wr > 29 ? 0.10 : 0.04);
     return;
   }
   if (y < 510 && wr < 25 && (Math.abs(u) < 3 || Math.abs(y - 506 + u) < 3 || Math.abs(y - 506 - u) < 3)) {
-    lay(WOOD[0], 0, -0.2, 0.85);
+    lay(WOOD[0], 0, -0.2, 0.88, 0.05);
     return;
   }
 
@@ -224,7 +225,7 @@ function bayPaired(x: number, y: number, u: number, k: Bay): void {
 }
 
 export const wall: Wall = {
-  tint: [118, 82, 70], k: 0.62, brick: [30, 10], bay: 9, half: 3.2, floor: 44, ceil: 27,
+  tint: [126, 94, 84], k: 0.56, brick: [30, 10], bay: 9, half: 3.2, floor: 44, ceil: 27,
   inside(x, y, u, _d, k) {
     if (y < k.ce) { if (!holeTear(x, y, k)) { deep(x, y, k); chip(x, y); } return; }
     if (k.i === 5) bayIntact(x, y, u, k);
@@ -241,11 +242,17 @@ export const wall: Wall = {
       return;
     }
     if (holeTear(x, y, k, true)) return;
-    /* hairline stress cracks fanning out from the bell-hole tear */
+    /* stepped masonry cracks fanning out from the bell-hole tear along 30x10 brick mortar joints */
     if (y < 520 && d < -7) {
-      const cL = 948 - Math.round((y - 432) * 0.35) + ((hash(y >> 3, 219) * 5) | 0);
-      const cR = 1134 + Math.round((y - 432) * 0.3) + ((hash(y >> 3, 220) * 5) | 0);
-      if (Math.abs(x - cL) < 1.2 || Math.abs(x - cR) < 1.2) { lay(MORTAR, 0, 0, 0.58); return; }
+      const row = Math.floor(y / 10), ry = mod(y, 10);
+      const r0 = 43;
+      const cL = 948 - (row - r0) * 4 + ((hash(row, 219) * 3) | 0) * 3;
+      const cLp = 948 - (row - 1 - r0) * 4 + ((hash(row - 1, 219) * 3) | 0) * 3;
+      const cR = 1134 + (row - r0) * 4 + ((hash(row, 220) * 3) | 0) * 3;
+      const cRp = 1134 + (row - 1 - r0) * 4 + ((hash(row - 1, 220) * 3) | 0) * 3;
+      const onL = (x >= cL && x < cL + 2) || (ry === 0 && x >= Math.min(cL, cLp) && x <= Math.max(cL, cLp) + 1);
+      const onR = (x >= cR && x < cR + 2) || (ry === 0 && x >= Math.min(cR, cRp) && x <= Math.max(cR, cRp) + 1);
+      if (onL || onR) { lay(MORTAR, 0, 0, 0.56); return; }
     }
     if (d < -7 && hash(x >> 2, 221) > 0.75 && y > k.ce + hash(x >> 2, 222) * 60 && y < k.ce + 130) px.ao *= 0.78;
     chip(x, y);

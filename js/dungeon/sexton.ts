@@ -8,7 +8,8 @@ import { hash } from './gfx/paint.ts';
 
 export const T = 16;
 export const ARENA = {
-  x0: 24 * T,       /* 384 px: crossing x 24 going right starts the fight */
+  x0: 24 * T,       /* 384 px: physical west edge of the arena */
+  engageX: 34 * T,  /* 544 px: crossing x 34 going right wakes Sexton (on-screen from homeX 52*T) */
   x1: 58 * T,       /* 928 px: left face of the great bell */
   chargeMinX: 24 * T + 16, /* 400 px: left wall stop for shoulder charge */
   chargeMaxX: 58 * T - 18, /* 910 px: right stop against the bell bronze */
@@ -136,7 +137,7 @@ export function stepSextonHz(h: SextonHz, px: number, py: number): void {
   if (h.look === 'wave') {
     h.px = h.x; h.py = h.y;
     stepHz(h, px, py);
-    if (h.x < ARENA.x0 - 120 || h.x > ARENA.x1 + 32) h.dead = true;
+    if (h.x + h.w / 2 < ARENA.x0 || h.x - h.w / 2 > ARENA.x1) h.dead = true;
     return;
   }
   h.px = h.x; h.py = h.y;
@@ -228,9 +229,9 @@ export class SextonSim {
   /** Should the fight begin from this hero position? */
   private checkStart(h: SextonHero): boolean {
     const inBandY = h.y >= ARENA.yTop && h.y <= ARENA.yFloor + 8;
-    const inArenaX = h.x >= ARENA.x0 && h.x <= ARENA.x1;
-    const crossedRight = this.wasHeroX < ARENA.x0 && h.x >= ARENA.x0 && inBandY && h.vx >= -0.01;
-    const walkingRightIn = inArenaX && inBandY && h.x >= ARENA.x0 && h.x <= ARENA.x1 && h.vx > 0 && this.state === 'idle';
+    const inArenaX = h.x >= ARENA.engageX && h.x <= ARENA.x1;
+    const crossedRight = this.wasHeroX < ARENA.engageX && h.x >= ARENA.engageX && inBandY && h.vx >= -0.01;
+    const walkingRightIn = inArenaX && inBandY && h.vx > 0 && this.state === 'idle';
     const landedFromAbove = inArenaX && inBandY && this.wasHeroY < ARENA.yTop + 24 && h.y >= ARENA.yTop + 24;
     const alreadyDropped = inArenaX && this.wasHeroY < h.y && !h.ground && h.y < ARENA.yFloor - 48;
     return crossedRight || landedFromAbove || walkingRightIn || alreadyDropped;
@@ -421,12 +422,12 @@ export class SextonSim {
     this.emit('shake', { x: this.x, y: this.cy, n: 0.35 });
     this.emit('bell', { x: ARENA.x1, y: ARENA.yFloor - 48, n: 2 });
     /* Two sound rings rushing along the floor at 140 px/s, 1.5 tiles (24 px) high */
-    this.addHz({
+    const waveL = this.addHz({
       k: 'zone', look: 'wave', tone: 'gold', rule: 'any',
       x: this.x - 18, y: waveY, w: TUNE.tollWaveW, h: TUNE.tollWaveH,
       vx: -waveSpeed, warn: 0, on: 420, off: 0,
     });
-    this.addHz({
+    const waveR = this.addHz({
       k: 'zone', look: 'wave', tone: 'gold', rule: 'any',
       x: this.x + 18, y: waveY, w: TUNE.tollWaveW, h: TUNE.tollWaveH,
       vx: waveSpeed, warn: 0, on: 420, off: 0,
@@ -436,12 +437,16 @@ export class SextonSim {
       yield;
     }
 
+    /* Hold rest until both toll waves exit ARENA.x0..x1 ("Never two at once"). */
     this.movePhase = 'rest';
     this.phaseT = 0;
     const r = this.rest(TUNE.tollRest);
-    for (let i = 0; i < r; i++) {
+    let i = 0;
+    while (i < r || !waveL.dead || !waveR.dead) {
       this.phaseT = i;
       this.paceTowardHero(TUNE.stepTowardV * 0.5);
+      i++;
+      if (i > 440) break;
       yield;
     }
     this.vx = 0;
@@ -650,11 +655,8 @@ export class SextonSim {
     }
     if (this.hz.some((hz) => hz.dead)) this.hz = this.hz.filter((hz) => !hz.dead);
 
-    /* contact damage only when actively attacking (never surprise hits during idle/returning/stagger/rest) */
-    if (this.state === 'fight' && this.movePhase === 'active' && h.inv <= 0) {
-      const dx = Math.abs(h.x - this.cx), dy = Math.abs(h.y - this.cy);
-      if (dx < TUNE.w / 2 + 2 && dy < TUNE.h / 2 + 4) this.hurtHero(this.cx, this.move || 'body');
-    }
+    /* Body-contact damage is handled solely by explicit hazards (shoulder spawns a `body` zone),
+       never invisible stationary contact during hammer or toll. */
 
     this.wasHeroX = h.x;
     this.wasHeroY = h.y;
@@ -794,18 +796,28 @@ function drawArmorPiece(c: any, p: ArmorPiece, camX: number, camY: number): void
 }
 
 let flashCv: HTMLCanvasElement | null = null;
-function drawPaladinFlashed(c: any, pal: NonNullable<Baked>, fr: number, fw: number, fh: number): void {
-  if (typeof document === 'undefined') return;
+/** Draw a crisp 1 px glint/flash outline around the sprite, then paint the shaded armor sprite intact on top. */
+function drawPaladinOutlined(c: any, pal: NonNullable<Baked>, fr: number, fw: number, fh: number, col: string): void {
+  if (typeof document === 'undefined') {
+    c.drawImage(pal.cv, 0, fr * fh, fw, fh, -fw / 2, 0, fw, fh);
+    return;
+  }
   if (!flashCv) { flashCv = document.createElement('canvas'); (flashCv as any).__neuStatic = true; }
   if (flashCv.width !== fw || flashCv.height !== fh) { flashCv.width = fw; flashCv.height = fh; }
-  const g = flashCv.getContext?.('2d'); if (!g) return;
-  g.clearRect(0, 0, fw, fh);
-  g.globalCompositeOperation = 'source-over';
-  g.drawImage(pal.cv, 0, fr * fh, fw, fh, 0, 0, fw, fh);
-  g.globalCompositeOperation = 'source-atop';
-  g.fillStyle = '#F0E6D2';
-  g.fillRect(0, 0, fw, fh);
-  c.drawImage(flashCv, -fw / 2, 0, fw, fh);
+  const g = flashCv.getContext?.('2d');
+  if (g) {
+    g.clearRect(0, 0, fw, fh);
+    g.globalCompositeOperation = 'source-over';
+    g.drawImage(pal.cv, 0, fr * fh, fw, fh, 0, 0, fw, fh);
+    g.globalCompositeOperation = 'source-atop';
+    g.fillStyle = col;
+    g.fillRect(0, 0, fw, fh);
+    c.drawImage(flashCv, -fw / 2 - 1, 0, fw, fh);
+    c.drawImage(flashCv, -fw / 2 + 1, 0, fw, fh);
+    c.drawImage(flashCv, -fw / 2, -1, fw, fh);
+    c.drawImage(flashCv, -fw / 2, 1, fw, fh);
+  }
+  c.drawImage(pal.cv, 0, fr * fh, fw, fh, -fw / 2, 0, fw, fh);
 }
 
 function drawSim(c: any, s: SextonSim, d: Dgn, camX: number, camY: number): void {
@@ -844,17 +856,54 @@ function drawSim(c: any, s: SextonSim, d: Dgn, camX: number, camY: number): void
       }
     } else if (h.look === 'toll_warn') {
       const wx = Math.round(h.x - camX), fy = ARENA.yFloor - camY;
-      /* rising pulse over the hammer + floor wave arrows both ways */
-      const pulse = still ? 1 : 0.65 + 0.35 * Math.sin(u * Math.PI * 3);
-      circleRing(c, wx, Math.round(s.y - 54 - camY), Math.round(10 + 18 * (1 - u)), u > 0.7 ? '#FFE8A0' : '#B0A490');
-      c.fillStyle = u > 0.7 ? '#FFE8A0' : '#C8B894';
-      c.globalAlpha = pulse;
+      const hot = u > 0.7;
+      const bronze = hot ? '#FFE8A0' : '#C8B078';
+      const dim = hot ? '#C8B078' : '#7C6E52';
+      /* rising resonance ring over the raised hammer */
+      circleRing(c, wx, Math.round(s.y - 54 - camY), Math.round(10 + 18 * (1 - u)), hot ? '#FFE8A0' : '#B0A490');
+      /* cracked floor fracture + bronze crescent shockwave silhouette + dust plumes */
       for (const dir of [-1, 1]) {
-        const ax = wx + dir * Math.round(18 + u * 20);
-        c.fillRect(ax - 3, fy - 24, 6, 24);
-        dotLine(c, wx + dir * 16, fy - 12, wx + dir * 78, fy - 12, u > 0.7 ? '#FFE8A0' : '#B0A490', 8);
+        /* stepped fracture along the floor line */
+        const crackLen = Math.round(28 + u * 44);
+        for (let dx = 10; dx < crackLen; dx += 6) {
+          const jag = ((dx / 6) | 0) % 2 === 0 ? 0 : 1;
+          c.fillStyle = '#07050C';
+          c.fillRect(wx + dir * dx, fy - 1 + jag, 5, 2);
+          if (dx < crackLen - 8) {
+            c.fillStyle = hot && dx < 36 ? '#FFE8A0' : dim;
+            c.fillRect(wx + dir * dx, fy - 2 + jag, 3, 1);
+          }
+        }
+        /* curved bronze shockwave preview silhouette (matches 24 px wave height) */
+        const cx = wx + dir * Math.round(18 + u * 12);
+        const hh = TUNE.tollWaveH >> 1;
+        const wy = fy - hh;
+        const hw = Math.round(TUNE.tollWaveW / 2);
+        for (let row = -hh; row < hh; row += 2) {
+          const k = row / hh;
+          const curve = Math.round((1 - k * k) * (hw - 2));
+          const ox = cx + dir * (curve - 1);
+          c.fillStyle = '#07050C';
+          c.fillRect(ox - 1, wy + row, 4, 2);
+          if (Math.abs(k) < 0.85 || hot) {
+            c.fillStyle = Math.abs(k) < 0.55 ? bronze : dim;
+            c.fillRect(ox, wy + row, 2, 2);
+          }
+        }
+        /* rising hard-edged dust plumes kicking off the cracked floor */
+        const base = wx + dir * Math.round(16 + u * 8);
+        for (let p = 0; p < 3; p++) {
+          const lift = still ? 4 + p * 4 : Math.round(((u * 18 + p * 6) % 16) + 2);
+          const px = base + dir * (p * 5 + (p === 2 ? 2 : 0));
+          const py = fy - lift;
+          const sz = p === 1 ? 3 : 2;
+          c.fillStyle = '#07050C';
+          c.fillRect(px - 1, py - 1, sz + 2, sz + 2);
+          c.fillStyle = p === 0 && hot ? '#E8DCC8' : p === 2 ? '#766C64' : '#B0A490';
+          c.fillRect(px, py, sz, sz);
+        }
+        dotLine(c, wx + dir * 24, fy - 12, wx + dir * 78, fy - 12, hot ? '#FFE8A0' : '#968662', 10);
       }
-      c.globalAlpha = 1;
     } else if (h.look === 'wave' && armed(h)) {
       const wx = Math.round(h.x - camX), wy = Math.round(h.y - camY), hw = Math.round(h.w / 2), hh = Math.round(h.h / 2);
       const dir = Math.sign(h.vx) || 1;
@@ -906,6 +955,7 @@ function drawSim(c: any, s: SextonSim, d: Dgn, camX: number, camY: number): void
   else if (s.state === 'fight' && s.move === 'shoulder' && s.movePhase === 'active') frame = 2 + ((s.t >> 2) % 4);
   else if (s.state === 'returning' || Math.abs(s.vx) > 0.2) frame = 1 + ((s.t >> 3) % 8);
   else frame = 0;
+  frame = Math.min(11, Math.max(0, frame));
 
   /* During death, kneeling sprite fades out quickly as armor pieces scatter */
   const bodyAlpha = s.state === 'dying' ? Math.max(0, 1 - s.deathT / 14) : 1;
@@ -913,12 +963,14 @@ function drawSim(c: any, s: SextonSim, d: Dgn, camX: number, camY: number): void
     c.save();
     c.globalAlpha = bodyAlpha;
     if (pal) {
-      const fr = Math.min(pal.frames - 1, Math.max(0, frame));
+      const fr = Math.min(11, pal.frames - 1, Math.max(0, frame));
       const fh = pal.fh + 2, fw = pal.fw + 2;
       c.translate(sx + shakeX, sy - fh + 2);
       if (s.face > 0) c.scale(-1, 1); /* Terraria NPC_290 faces left naturally */
       c.imageSmoothingEnabled = false;
-      if (s.hurtFlash > 0) drawPaladinFlashed(c, pal, fr, fw, fh);
+      const hammerWarn = s.state === 'fight' && s.move === 'hammer' && s.movePhase === 'warn';
+      if (s.hurtFlash > 0) drawPaladinOutlined(c, pal, fr, fw, fh, '#F0E6D2');
+      else if (hammerWarn) drawPaladinOutlined(c, pal, fr, fw, fh, '#FFE8A0');
       else c.drawImage(pal.cv, 0, fr * fh, fw, fh, -fw / 2, 0, fw, fh);
     } else {
       c.fillStyle = '#07050C'; c.fillRect(sx - 17 + shakeX, sy - 46, 34, 46);
@@ -989,7 +1041,7 @@ function syncBox(e: Live, s: SextonSim): void {
 export const sexton: Kind = {
   reach: 0,
   init(e, d) {
-    const killed = d.flag(e.flag || 'dgn_sexton');
+    const killed = d.flag(e.flag || 'dgn_sexton') || d.flag('polt_dead') || d.flag('dgn_lift_9');
     const s = new SextonSim({ seed: 901, hard: (d.NEU.diff?.index ? [0, 0.2, 0.46, 0.62, 0.75, 0.88, 1][d.NEU.diff.index()] : 0.46) ?? 0.46, killed });
     e.sim = s;
     e.dead = false; /* keep alive as non-targetable prop so empty armor & great bell rings stay visible */

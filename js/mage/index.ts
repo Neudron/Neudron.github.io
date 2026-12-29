@@ -141,7 +141,7 @@ export function mountMage(NEU: any, createArt?: (renderer: any, opts: ArtOptions
     shop.open();
     speak(line(flagged('mage_beaten') ? 'after' : flagged('mage_met') ? 'again' : 'first'));
     NEU.save?.flag?.('mage_met', true);
-    buttons(true); show();
+    buttons(true); show(); focusShop();
   }
 
   /** esc and x: the first time he says what a spell does, then you may go */
@@ -185,7 +185,18 @@ export function mountMage(NEU: any, createArt?: (renderer: any, opts: ArtOptions
     add(line(s.row === 'mine' ? 'uiHisThings' : 'uiMyThings'), () => { if (mine()) shop.up(); else { shop.down(); if (!mine()) shop.down(); } buttons(); });
     add(line('uiPlay'), provoke);
     add(line('uiLeave'), exit);
-    if (at >= 0) (things.children[Math.min(at, things.children.length - 1)] as HTMLElement).focus?.();
+    if (at >= 0) {
+      const target = shop.state.sel >= 0 && shop.state.sel < things.children.length ? shop.state.sel : Math.min(at, things.children.length - 1);
+      (things.children[target] as HTMLElement)?.focus?.({ preventScroll: true });
+    }
+  }
+  function focusShop(): void {
+    const idx = shop.state.sel >= 0 && shop.state.sel < things.children.length ? shop.state.sel : 0;
+    (things.children[idx] as HTMLElement | undefined)?.focus?.({ preventScroll: true });
+  }
+  function syncShopFocus(): void {
+    if ((document.activeElement as HTMLElement | null)?.parentElement !== things) return;
+    if (shop.state.sel >= 0 && shop.state.sel < things.children.length) (things.children[shop.state.sel] as HTMLElement).focus?.({ preventScroll: true });
   }
 
   /* the same object every frame; the eyes follow the cursor in art */
@@ -271,6 +282,7 @@ export function mountMage(NEU: any, createArt?: (renderer: any, opts: ArtOptions
     pay();
     duel = null; trans = null; cast = -1; zHeld = false;
     hushSounds();
+    if (wrap!.contains(document.activeElement)) (document.activeElement as HTMLElement).blur?.();
     setMode('off');
     if (result === 'win') NEU.dungeon?.calm?.(1.5, 1);
     /* a lost duel is a dungeon death: once, however the table was left */
@@ -328,7 +340,8 @@ export function mountMage(NEU: any, createArt?: (renderer: any, opts: ArtOptions
 
   /* ── keys and mouse ─────────────────────────────────────────── */
   const ours = (): boolean => mode !== 'off' && !wrap.hidden && !(NEU.settings?.open_ || NEU.menu?.active || NEU.dummy?.active) && (!NEU.kernel || NEU.kernel.current() === (mode === 'shop' ? 'mage' : 'cards'));
-  const route = (key: string): string | null => { const r = NEU.keys?.route ? NEU.keys.route(key, {}) : { to: key, swallow: false }; return r.swallow ? null : r.to.length === 1 ? r.to.toLowerCase() : r.to; };
+  /* keys.ts already translates trusted remapped keys in capture phase and swallows old keys; reading e.key directly avoids double-routing */
+  const normKey = (key: string): string => (key.length === 1 ? key.toLowerCase() : key);
 
   addEventListener('keydown', (e: KeyboardEvent) => {
     if (!ours()) return;
@@ -336,10 +349,20 @@ export function mountMage(NEU: any, createArt?: (renderer: any, opts: ArtOptions
     const el = e.target as HTMLElement | null;
     if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
     dirty = true;
-    /* tab walks the hidden buttons in the shop; at the table it would only open the quest panel over the cards */
-    if (e.key === 'Tab') { if (mode === 'duel') { e.preventDefault(); e.stopImmediatePropagation(); } return; }
-    const k = route(e.key);
-    if (k === null) return;
+    /* tab stays trapped inside #mageThings in the shop; at the table it is swallowed so the quest panel cannot open over the cards */
+    if (e.key === 'Tab') {
+      e.preventDefault(); e.stopImmediatePropagation();
+      if (mode === 'shop') {
+        const btns = Array.from(things.querySelectorAll('button')) as HTMLButtonElement[];
+        if (btns.length) {
+          const cur = btns.indexOf(document.activeElement as HTMLButtonElement);
+          const next = cur < 0 ? (e.shiftKey ? btns.length - 1 : 0) : (cur + (e.shiftKey ? -1 : 1) + btns.length) % btns.length;
+          btns[next].focus({ preventScroll: true });
+        }
+      }
+      return;
+    }
+    const k = normKey(e.key);
     const onButton = (e.key === 'Enter' || e.key === ' ') && (e.target as HTMLElement | null)?.parentElement === things;
     if (onButton) { if (e.repeat) e.preventDefault(); return; }   /* the button's own click acts, once */
     const ok = k === 'z' || k === 'Enter';
@@ -365,9 +388,9 @@ export function mountMage(NEU: any, createArt?: (renderer: any, opts: ArtOptions
     else if (k === 't') shop.test();
     else if (k === 'c') provoke();
     else exit();
-    if (mode === 'shop') { buttons(); draw(); }
+    if (mode === 'shop') { buttons(); syncShopFocus(); draw(); }
   }, true);
-  addEventListener('keyup', (e: KeyboardEvent) => { const k = route(e.key); if (k === 'z' || k === 'Enter') zHeld = false; });
+  addEventListener('keyup', (e: KeyboardEvent) => { const k = normKey(e.key); if (k === 'z' || k === 'Enter') zHeld = false; });
   addEventListener('blur', () => { zHeld = false; });
 
   /** mouse, in the stage's own 640x360, through object-fit: contain */

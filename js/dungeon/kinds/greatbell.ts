@@ -25,7 +25,8 @@ function flareStand(st: Live, d: Dgn, instant: boolean): void {
 function ringBell(e: Live, d: Dgn): boolean {
   if ((e.f ?? 99) < COOLDOWN) return false;
   /* Needs the Sexton gone before the bell counts hits */
-  if (!d.flag('dgn_sexton')) {
+  /* dgn_lift_9 without dgn_sexton: an older save that opened the floors before he existed */
+  if (!d.flag('dgn_sexton') && !d.flag('polt_dead') && !d.flag('dgn_lift_9')) {
     e.f = 0;
     e.ringT = 0;
     e.ringMax = 36;
@@ -79,7 +80,7 @@ export const GREAT: Record<string, Kind> = {
       e.x = 58; e.y = 132; e.w = 14; e.h = 9;
       e.f = 99; e.hits = 0; e.seq = -1;
       e.ringT = 999; e.ringMax = 48;
-      e.open = d.flag(e.flag!);
+      e.open = d.flag(e.flag!) || d.flag('polt_dead');
       e.on = d.flag('dgn_bell');
       e.wasGround = true; e.prevVy = 0; e.dropTop = 9999;
     },
@@ -125,7 +126,7 @@ export const GREAT: Record<string, Kind> = {
         }
       }
     },
-    target: (e, d) => !e.on && d.flag('dgn_sexton'),
+    target: (e, d) => !e.on && (d.flag('dgn_sexton') || d.flag('polt_dead') || d.flag('dgn_lift_9')),
     shot(e, d) {
       return ringBell(e, d);
     },

@@ -10,14 +10,14 @@
     dash: 480, endDash: 320, endUp: 0.75, dashTime: 0.15, dashCd: 0.2, refillCd: 0.1, dashCorner: 8, dashAttack: 0.3, jtNudge: 12,
     stamina: 110, climbUp: 45.45, climbStill: 10, climbJump: 27.5, climbUpV: -90, climbDownV: 160, climbSlip: 60, climbAccel: 1800,
     grabY: 0.2, hopY: -240, hopX: 200, hopForce: 0.2, boostTime: 0.2, climbNoMove: 0.1, buffer: 0.08, spring: -370, springVar: 0.2,
-    duckX: 1.25, duckY: 0.5, slideMult: 1.2, pogo: -280, swing: 0.15, hurtInv: 0.67, kbX: 270, kbY: -210, dashI: 0.25,
+    duckX: 1.25, duckY: 0.5, slideMult: 1.2, pogo: -280, swing: 0.15, hurtInv: 1.0, kbX: 270, kbY: -210, dashI: 0.25,
     meleeCharge: 0.4, meleeFull: 1.0,
     flightSpeed: 300, flightAccel: 1800 };   /* free 8-way flight a boss level can switch on (P.setFlight): 5 px/frame, our constant */
   if (NEU.tune) NEU.tune.table('plat', C);
   var levels = {}, kinds: any = {}, current = null, live = false, paused = false, replaying = false;
   var canvas: any = document.getElementById('platCanvas'), overlay = document.getElementById('plat');
   var ctx = canvas && canvas.getContext ? canvas.getContext('2d') : null;
-  var keys: any = {}, accumulator = 0, simClock = 0, camera = { x: 0, y: 0 }, follow = { x: 0, y: 0 }, prevX = 0, prevY = 0, prevCamX = 0, prevCamY = 0, baked = null, afterimages = [], bakeCache = {};
+  var keys: any = {}, keyLatch = { jump: false, dash: false, melee: false }, accumulator = 0, simClock = 0, camera = { x: 0, y: 0 }, follow = { x: 0, y: 0 }, prevX = 0, prevY = 0, prevCamX = 0, prevCamY = 0, baked = null, afterimages = [], bakeCache = {};
   var reduced = redNow(), view = { w: 640, h: 360, scale: 1 }, area = { x0: 0, y0: 0, x1: 640, y1: 360 };
   var painters = [], padB = {}, sprCache = {}, lastDraw = 0, chunks = {}, chunkOrder = [], CHUNK = 32, LRU = 12;
   var ticked = true;   /* did the last step run the level tick? a frozen step (hit-stop, death, inventory) leaves foes where they were */
@@ -137,8 +137,19 @@
     return false;
   }
   function refill() { player.dashes = 1; }
+  function clearLatch() { keyLatch.jump = false; keyLatch.dash = false; keyLatch.melee = false; }
+  function latchedInput() {
+    if (!keyLatch.jump && !keyLatch.dash && !keyLatch.melee) return keys;
+    var o: any = {}, k;
+    for (k in keys) if (Object.prototype.hasOwnProperty.call(keys, k)) o[k] = keys[k];
+    if (keyLatch.jump) o.jump = true;
+    if (keyLatch.dash) o.dash = true;
+    if (keyLatch.melee) o.melee = true;
+    return o;
+  }
   function die() {
     if (player.dead > 0) return;
+    clearLatch();
     player.dead = current && current.quickRespawn ? 0.18 : DEATH; player.vx = 0; player.vy = 0; player.st = 0;
     dbg('death ' + (current && current.quickRespawn ? 'quick' : 'wipe') + ' hp=' + player.hp + (replaying ? ' replay' : ''));
     if (NEU.juice && NEU.juice.hit && !replaying) NEU.juice.hit('medium');
@@ -149,7 +160,7 @@
     if (player.dead > 0 || player.inv > 0) return false;
     if (NEU.cheat && NEU.cheat.god) return false;
     if (!current || !current.hp) { die(); return true; }
-    var frameMul = forgive() * (NEU.boss ? NEU.boss.iframes(1) : 1);
+    var frameMul = NEU.boss ? NEU.boss.iframes(1) : forgive();
     player.hp = Math.max(0, player.hp - (n || 1)); player.inv = C.hurtInv * frameMul; player.hurtFlash = 0.14;
     if (frameMul !== 1 && !tierLogged) { tierLogged = true; dbg('tier forgiveness iframes x' + Math.round(frameMul * 100) / 100); }
     player.vx = (dir || -player.face) * C.kbX; player.vy = C.kbY; player.st = 0; player.varJump = 0;
@@ -387,9 +398,9 @@
        screen change, not a physics step with the new room already live. */
     if (levelSlide) {
       if (!NEU.engineTrans || !NEU.engineTrans.active) levelSlide = null;
-      else { player.vx = 0; player.vy = 0; keys = {}; return getState(); }
+      else { player.vx = 0; player.vy = 0; keys = {}; clearLatch(); return getState(); }
     }
-    if (NEU.inv && NEU.inv.isOpen()) { keys = {}; player.prev = {}; return getState(); }
+    if (NEU.inv && NEU.inv.isOpen()) { keys = {}; clearLatch(); player.prev = {}; return getState(); }
     dt = clamp(Number(dt) || STEP, 0, 0.1);
     prevX = player.x; prevY = player.y; prevCamX = camera.x; prevCamY = camera.y;
     /* melee hit-stop: a short sim freeze in game time (unlike juice's real-clock freeze,
@@ -1579,7 +1590,7 @@
       player.vx = carry.vx; player.vy = carry.vy;
       player.dashes = carry.dashes; if (!opts.face) player.face = carry.face;
     }
-    accumulator = 0; afterimages = []; live = true; paused = false; reduced = redNow(); if (overlay) overlay.hidden = false;
+    accumulator = 0; afterimages = []; clearLatch(); live = true; paused = false; reduced = redNow(); if (overlay) overlay.hidden = false;
     if (current.chunked) { baked = null; for (i in chunks) if (i.indexOf(id + ':') !== 0) delete chunks[i]; chunkOrder = chunkOrder.filter(function (k) { return !!chunks[k]; }); }
     /* ponytail: per-room bake cache, dropped when a crumble breaks; a room bakes on its first open only */
     else if (bakeCache[id]) baked = bakeCache[id]; else { bake(); bakeCache[id] = baked; }
@@ -1640,7 +1651,7 @@
     if (dashFires) dbg('dash fires ' + dashFires);
     dashFires = 0; dashLogAt = -1e9; tierLogged = false;
     dbgT('plat');
-    live = false; cel = null;
+    live = false; cel = null; clearLatch();
     /* release first: it draws one last frame, which still uses the tint filters (closing during a hurt flash threw here) */
     if (!keepGfx && !replaying) { if (NEU.gfx) NEU.gfx.release('plat'); clearPixiCaches(true); }
     if (overlay) overlay.hidden = true;
@@ -1657,9 +1668,12 @@
     var n = 0;
     var as;
     while (accumulator >= STEP && n++ < MAX_STEPS && live) {
-      as = current.assist ? current.assist(keys) : null;   /* a level's assist (the Bot tier) may speak for the hero when no real key is held */
+      var inp = latchedInput();
+      as = current.assist ? current.assist(inp) : null;   /* a level's assist (the Bot tier) may speak for the hero when no real key is held */
       if (as && !assistLogged) { assistLogged = true; dbg('tier assist on'); }
-      step(STEP, as || keys); accumulator -= STEP;
+      step(STEP, as || inp);
+      if (ticked) clearLatch();
+      accumulator -= STEP;
     }
     if (levelSlide && NEU.engineTrans && NEU.engineTrans.active) NEU.engineTrans.step(dt / 1000);
     draw();
@@ -1692,6 +1706,8 @@
   }
   function getStateSafe() { return live ? getState() : null; }
   function routed(e) {
+    /* keys.ts already rewrites trusted remapped keys into synthetic events in capture phase */
+    if (e.__neuRouted) return e.key;
     var r = (NEU.keys && NEU.keys.route) ? NEU.keys.route(e.key, {}) : { to: e.key, swallow: false };
     if (r.swallow) return null;
     return r.to;
@@ -1713,10 +1729,10 @@
     if (k === 'ArrowRight' || k === 'd' || k === 'D') keys.right = down;
     if (k === 'ArrowUp' || k === 'w' || k === 'W') keys.up = down;
     if (k === 'ArrowDown' || k === 's' || k === 'S') keys.down = down;
-    if (k === ' ' || k === 'Space' || k === 'Spacebar') keys.jump = down;
-    if (k === 'x' || k === 'X') keys.dash = down;
+    if (k === ' ' || k === 'Space' || k === 'Spacebar') { keys.jump = down; if (down && !e.repeat) keyLatch.jump = true; }
+    if (k === 'x' || k === 'X') { keys.dash = down; if (down && !e.repeat) keyLatch.dash = true; }
     if (k === 'Shift') keys.grab = down;
-    if (k === 'z' || k === 'Z') keys.melee = down;
+    if (k === 'z' || k === 'Z') { keys.melee = down; if (down && !e.repeat) keyLatch.melee = true; }
     if (down && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' ', 'x', 'X'].indexOf(k) >= 0) e.preventDefault();
   }
   window.addEventListener('keydown', onKey);

@@ -2,20 +2,43 @@
    the plain one behind the great bell, the ringing wheel. raw(), gouge() and chips() are the tear the other low floors share. */
 import { HOLE, IRON, MORTAR, WOOD, BRONZE, hash, lay, mod, px, toward, tornEdge, type Bay, type RGB, type Wall } from '../paint.ts';
 
-const EARTH: RGB = [52, 44, 50], OCHRE: RGB = [84, 70, 64], ROPE: RGB = [112, 94, 76], SOOT: RGB = [16, 13, 22];
+const SEAM: RGB = [24, 17, 24], EARTH: RGB = [58, 44, 46], OCHRE: RGB = [94, 74, 62], ROPE: RGB = [112, 94, 76], SOOT: RGB = [16, 13, 22];
 
-/** the living rock behind the masonry: bedded strata, each with a lit top and fissures of its own */
+/** the living rock behind the masonry: fitted boulders in earth, each lit from its own middle, none the size of the next */
 export function raw(x: number, y: number, k: Bay): void {
-  const yy = y + Math.round(Math.sin(x / 31) * 5 + Math.sin(x / 11 + 2) * 2), b = Math.floor(yy / 14), n = yy - b * 14, m = mod(x + ((hash(b, 81) * 60) | 0), 28 + ((hash(b, 82) * 18) | 0));
-  lay(k.tone.deep[(hash(b, 83) * 4) | 0], m < 4 ? -0.5 : m > 24 ? 0.4 : 0, n < 3 ? -0.78 : n > 10 ? 0.55 : 0, n > 11 ? 0.58 : 0.88);
-  toward(hash(b, 84) > 0.5 ? OCHRE : EARTH, 0.45);
-  if (m < 2 && n > 1) { lay(MORTAR, 0, 0, 0.68); return; }
-  if (hash(x >> 1, y >> 1, 85) > 0.975) px.ao *= 0.6;
+  const gx = Math.floor((x - 10) / 21), gy = Math.floor((y - 7) / 15);
+  let best = 1e9, next = 1e9, bx = 0, by = 0, id = 0;
+  for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) {
+    const cx = gx + i, cy = gy + j, dx = x - (cx * 21 + 4 + hash(cx, cy, 81) * 13), dy = (y - (cy * 15 + 2 + hash(cx, cy, 82) * 10)) * 1.35, q = Math.abs(dx) * 0.35 + Math.sqrt(dx * dx + dy * dy) * 0.75 - hash(cx, cy, 80) * 5;
+    if (q < best) { next = best; best = q; bx = dx; by = dy; id = hash(cx, cy, 83); } else if (q < next) next = q;
+  }
+  const bed = y + Math.round(hash((x + 11) >> 4, 79) * 6), band = hash(Math.floor(bed / 23), 78);
+  if (id < 0.5) {   /* most of it is packed earth and rubble, bedded; the boulders sit in it */
+    const p = hash(x >> 2, y >> 1, 77);
+    lay(k.tone.deep[(band * 4) | 0], 0, p > 0.86 ? -0.55 : p < 0.1 ? 0.4 : 0, bed % 23 < 2 ? 0.55 : p < 0.1 ? 0.66 : 0.78); toward(EARTH, 0.5); return;
+  }
+  if (next - best < 1.6) { lay(SEAM, 0, 0, 0.75); return; }
+  lay(k.tone.deep[(id * 4) | 0], bx / 13, by / 11, 0.9); toward(id > 0.5 ? OCHRE : EARTH, 0.35 + id * 0.3);
+  if (hash(x >> 1, y >> 1, 85) > 0.97) px.ao *= 0.6;
+}
+const SHAFT_DARK: RGB = [26, 22, 34], SHAFT_SLATE: RGB = [38, 32, 44];
+/** inside the shaft: the same coursed dark masonry belfry.ts and script.ts paint, so it is one tear from top to bottom */
+function shaft(x: number, y: number, k: Bay): void {
+  const b = Math.floor(y / 12), n = y - b * 12, sx = x + ((b & 1) * 13) + ((hash(b, 81) * 7) | 0), col = Math.floor(sx / 26), m = sx - col * 26, q = hash(col, b, 83);
+  if (n === 0 || m === 0) { lay(MORTAR, 0, 0, 0.48); return; }
+  lay(q > 0.45 ? SHAFT_SLATE : SHAFT_DARK, m === 1 ? -0.45 : m === 25 ? 0.45 : 0, n === 1 ? -0.65 : n === 11 ? 0.5 : 0, n > 10 ? 0.52 : 0.72);
+  toward(k.tone.deep[(q * 4) | 0], 0.28);
+  if (hash(x >> 2, 84) > 0.86) px.ao *= 0.8; else if (hash(x >> 1, y >> 1, 85) > 0.97) px.ao *= 0.56;
 }
 /** the edge the falling bell tore, for any wall beside the hole. True: this px is the shaft or its broken lip */
 export function gouge(x: number, y: number, k: Bay): boolean {
   const e = tornEdge(x, y); if (e < -11) return false;
-  if (e >= 0) { raw(x, y, k); if (e < 6) px.ao *= 0.52; else px.ao *= 0.84; return true; }
+  if (e >= 0) {
+    shaft(x, y, k);
+    /* deeper inside the shaft = progressively darker */
+    px.ao *= e < 6 ? 0.42 : Math.max(0.46, 0.78 - Math.min(48, e) * 0.0055);
+    return true;
+  }
   if (hash(x >> 2, y >> 2, 86) > 0.72 + e * -0.02) { lay(MORTAR, 0, 0, 0.72); return true; }
   if (e > -4) { px.nx = x < 1040 ? 0.85 : -0.85; px.ny = e > -2 ? -0.35 : 0; px.ao *= 0.94; } else px.ao *= 0.84;
   return false;
@@ -54,11 +77,12 @@ function soot(x: number, y: number, cx: number, cy: number): void { const h = cy
 /** an old bell, its crown at (u, v) = (0, 0), h px high */
 function bell(u: number, v: number, h: number, crack: boolean): boolean {
   if (v < 0 || v > h) return false;
-  const t = v / h, hw = h * (0.22 + 0.2 * (t < 0.75 ? t * t * 0.9 : 0.5 + (t - 0.75) * 2)) | 0;
+  const t = v / h, hw = h * (t < 0.14 ? 0.16 + Math.sqrt(t / 0.14) * 0.1 : t < 0.68 ? 0.26 + (t - 0.14) * 0.14 : 0.336 + (t - 0.68) * (t - 0.68) * 2.1) | 0;
   if (Math.abs(u) > hw) return false;
-  if (crack && Math.abs(u - 3 - Math.sin(v / 5) * 3) < 0.5 + t * 2) { lay(HOLE, 0, 0, 0.6); return true; }
-  const band = v >= h - 3 || (v > h * 0.3 && v < h * 0.3 + 3);
-  lay(BRONZE[band ? 1 : u < -hw * 0.3 ? 2 : 0], u / (hw + 1), band ? -0.5 : v < 2 ? -0.7 : 0, 0.95); return true;
+  const cOff = ((hash(v >> 3, 88) * 5) | 0) - 2 + Math.round(t * 2);
+  if (crack && Math.abs(u - 2 - cOff) < 0.5 + t * 1.6) { lay(HOLE, 0, 0, 0.56); return true; }
+  const lip = v >= h - 4, band = (t > 0.2 && v < h * 0.2 + 3) || (t > 0.66 && v < h * 0.66 + 3);
+  lay(BRONZE[lip || band ? 3 : u < -hw * 0.2 && u > -hw * 0.6 ? 1 : u > hw * 0.4 ? 2 : 0], u / (hw + 1), v === h - 4 || v < 2 ? -0.75 : v > h - 2 ? 0.6 : 0, 0.98); return true;
 }
 /* bay 1: an oak frame with what is left of the old peal */
 function peal(u: number, up: number): boolean {
@@ -117,11 +141,15 @@ export const wall: Wall = {
       raw(x, y, k); px.ao *= k.ao0;
       if (!gone(x, y - 6, u - cu, up - cv + 6, rx, ry)) px.ao *= 0.46;
       else if (!gone(x - 4, y, u - cu + 4, up - cv, rx, ry) || !gone(x + 4, y, u - cu - 4, up - cv, rx, ry)) px.ao *= 0.68;
-      if (wide && Math.abs(u - cu - Math.sin(up / 13) * 7 - 14) < 1.5 && up > 70) lay(ROPE, 0, 0, 0.6);   /* a root through the rock */
+      if (wide && up > 70) {
+        const seg = Math.floor(up / 16), rxOff = ((hash(seg, 96) * 9) | 0) - 4;
+        if (Math.abs(u - cu - 14 - rxOff) < 1.5 || (up > 110 && up < 134 && Math.abs(u - cu - 22 - (134 - up) * 0.35) < 1.2)) lay(ROPE, 0, 0, 0.6);   /* a gnarled root through the breach */
+      }
       return;
     }
     ashlar(x, y, k, true); chips(x, y);
     if (d < 4) px.ao *= 0.8;
+    if (x >= 1326) px.ao *= 0.68 + Math.max(0, 1344 - x) / 56;
   },
   outside(x, y, u, d, k) {
     if (gouge(x, y, k)) return;
@@ -134,8 +162,19 @@ export const wall: Wall = {
       else if (q < 8) { lay(k.tone.v, side / 9, 0, mod(y, 34) === 0 ? 0.55 : 0.92); toward(EARTH, 0.25); }
       else px.ao *= 0.72;
     }
-    if (k.i === 2) { const c = 92 - Math.round((k.spring - y) * 0.45) + ((hash(y >> 3, 93) * 8) | 0); if (y < k.spring + 40 && u - c >= 0 && u - c < 2) lay(MORTAR, 0, 0, 0.6); else if (u - c === 2) px.nx = -0.7; if (y > k.spring && u - c > -9 && u - c < 7 && hash(x >> 1, 94) > 0.5) px.ao *= 0.74; }
+    if (k.i === 2 && y < k.spring + 40) {
+      /* jagged fracture stepping cleanly along ashlar 17px courses */
+      const row = Math.floor(y / 17), ry = mod(y, 17);
+      const stepX = 92 - Math.round((Math.floor(k.spring / 17) - row) * 7) + ((hash(row, 93) * 3) | 0) * 5;
+      const prevX = 92 - Math.round((Math.floor(k.spring / 17) - (row - 1)) * 7) + ((hash(row - 1, 93) * 3) | 0) * 5;
+      const onVert = u >= stepX && u < stepX + 2;
+      const onHoriz = ry === 0 && u >= Math.min(stepX, prevX) && u <= Math.max(stepX, prevX) + 1;
+      if (onVert || onHoriz) lay(MORTAR, 0, 0, 0.58);
+      else if (u === stepX + 2) px.nx = -0.7;
+      if (y > k.spring && Math.abs(u - stepX) < 8 && hash(x >> 1, 94) > 0.5) px.ao *= 0.74;
+    }
     soot(x, y, 232, k.fl - 60); soot(x, y, 1224, k.fl - 60); soot(x, y, 488, k.fl - 170); soot(x, y, 792, k.fl - 170);
     if (y > k.fl - 40 && hash(x >> 3, y >> 2, 95) > 0.8) toward(EARTH, 0.4);
+    if (x >= 1326) px.ao *= 0.68 + Math.max(0, 1344 - x) / 56;
   }
 };

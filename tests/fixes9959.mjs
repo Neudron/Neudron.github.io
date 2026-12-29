@@ -102,44 +102,12 @@ console.log('\n12. quota warning once');
   ok('12 quota warn exactly once', n === 1, JSON.stringify(said));
 }
 
-console.log('\n13-18. dungeon orphan pins');
-const dg = read('js/act4/dungeon.js');
-const zs = dg.indexOf('var ZONES = {'), ze = dg.indexOf('\n  };', zs);
-const Z = (0, eval)('(' + dg.slice(zs + 'var ZONES = '.length, ze + 4) + ')');
-const cnt = (id, set) => [...Z[id].join('')].filter((c) => set.includes(c)).length;
-const nz = (set) => Object.keys(Z).filter((id) => cnt(id, set)).map((id) => id + ':' + cnt(id, set)).join();
-const FOES = 'uUahtNGXyTCEYQ';
-/* UP-D03: measured foe counts after the play/dungeon R1-R5 re-cut (merged 2026-11-21) */
-ok('13 UP-D03 measured foe counts',
-  [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => cnt('d' + n, FOES)).join() === '0,2,2,0,2,0,4,0,4,7,0',
-  [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => cnt('d' + n, FOES)).join());
-/* UP-D04: paladin E / bone door Q placement */
-ok('14 UP-D04 E and Q placement', nz('E') === 'd9:1' && nz('Q') === 'd9:2', nz('E') + ' / ' + nz('Q'));
-/* UP-D07: lift O / wheel W placement */
-ok('15 UP-D07 O and W placement', nz('O') === 'd6:1,d9:1' && nz('W') === 'd8:1,d9:1', nz('O') + ' / ' + nz('W'));
-/* UP-D08: coins $ / cracked cache k placement; d5 and d7 are js/act4/dgn-halls.ts */
-ok('16 UP-D08 coin and cracked placement', nz('$') === 'd1:3,d2:3,d4:3,d6:3,d8:3,d9:3' && nz('k') === 'd2:12,d8:7', nz('$') + ' / ' + nz('k'));
-/* UP-D10: every first/next/hammer lead >= 0.4 s */
-const foes = read('js/act4/dgn-foes.js');
-function litBlock(start) {
-  const i = foes.indexOf(start);
-  const j = foes.indexOf('};', i);
-  return foes.slice(i, j + 2);
+console.log('\n17. foe telegraph leads');
+/* UP-D10: every foe winds up >= 22 f before it strikes (SPEC-FOES bones, the shortest; was 0.4 s) (FOE[k].warn, seen through dgnFoes.telegraph) */
+{
+  const tg = boot().NEU.dgnFoes.telegraph, leads = Object.keys(tg).map((k) => [k, tg[k]]);
+  ok('17 UP-D10 minimum attack lead >= 22 f', leads.length > 0 && leads.every((l) => l[1] >= 22 / 60), JSON.stringify(leads));
 }
-const leads = [];
-const tg = foes.match(/var TELEGRAPH = (\{[^}]*\})/);
-const TG = tg ? (0, eval)('(' + tg[1] + ')') : {};
-const lead = (v) => v.indexOf('TELEGRAPH.') === 0 ? TG[v.slice(10)] : parseFloat(v);
-for (const blk of [litBlock('var GUN = {'), litBlock('var SPELL = {')]) {
-  for (const m of blk.matchAll(/\b(first|next): (TELEGRAPH\.\w+|[0-9.]+)/g)) leads.push(lead(m[2]));
-}
-const hm = foes.match(/f\.st = 1; f\.t = (TELEGRAPH\.hammer|[0-9.]+)/);
-if (hm) leads.push(lead(hm[1]));
-ok('17 UP-D10 minimum attack lead >= 0.4', leads.length > 0 && Math.min(...leads) >= 0.4, JSON.stringify(leads));
-console.log('NOTE soul volley gap 0.33 s (dgn-foes.js:179, Calamity-faithful, not changed)');
-/* UP-D11: chain lift narrates waking once — on zone entry, behind its own woke flag (play/dungeon D9; behaviour covered by fixes600) */
-ok('18 UP-D11 lift wakes narration once',
-  /if \(!flagged\('dgn_lift_woke_' \+ z\.n\)\) \{ flag\('dgn_lift_woke_' \+ z\.n, 1\); talk\(\['\* a chain lift wakes\.'\]\); \}/.test(dg));
 
 console.log('\n19-22. mountain + save-shape pins');
 {

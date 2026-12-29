@@ -5,7 +5,8 @@
 import { BONE, BONE_D, BRONZE, HOLE, INK, IRON, WAX, WOOD, box, brick, drop, hash, mix, put, px, round, skull, veil, type RGB } from './paint.ts';
 import { candle, chain, rope } from './things.ts';
 import { TONES } from './bake.ts';
-import { bellDust, drawFx, landDust, watchBreak, waterLine } from './fx.ts';
+import { bellDust, drawFx, FLAME_DISC, landDust, submergedAt, watchBreak, waterClear, waterLine } from './fx.ts';
+export { FLAME_DISC as HALO };
 import { circle, sway } from '../kinds/bell.ts';
 import type { Kind, Live } from '../types.ts';
 
@@ -101,12 +102,45 @@ const RAFT = each((w) => skin(w * 16, 16, 0, 0, () => {
 }));
 const SPINE: readonly RGB[] = [[104, 56, 62], [118, 100, 80], [82, 72, 108]];
 const CRUMB = each((w) => skin(w * 16, 9, 0, 0, () => { for (let i = 0; i < w * 16; i++) for (let j = 0; j < 8; j++) { const n = (i / 11) | 0; put(i, j + (n & 1), i % 11 ? SPINE[n % 3] : HOLE, 0, j === 0 ? -0.8 : 0, 1, 2, j === 0 ? 0.3 : 0); } }));
-const RED: RGB = [140, 60, 58];
-/* n = 0..6 steps of 15 degrees; the bone grip shows the quarter turn */
+const VALVE_D: RGB = [76, 48, 46], VALVE_M: RGB = [112, 56, 52], VALVE_L: RGB = [146, 108, 86];
+/* n = 0..6 steps of 15 degrees; recessed oxidized bronze-red rim, tapered spokes, collared hub and turned bone grip */
 const VALVE = each((n) => skin(32, 48, 16, 16, () => {
-  box(-2, 0, 4, 30, IRON); box(-5, 28, 10, 3, IRON); const turn = n * 15;
-  for (let a = 0; a < 360; a += 3) { const c = Math.cos((a + turn) / 57.3), s = Math.sin((a + turn) / 57.3); for (let r = 10; r < 13; r++) put(c * r, s * r, RED, c * 0.6, s * 0.6); if (a % 90 === 45) for (let r = 0; r < 11; r++) put(c * r, s * r, IRON); }
-  const c = Math.cos((turn - 90) / 57.3), s = Math.sin((turn - 90) / 57.3); box(Math.round(c * 13) - 2, Math.round(s * 13) - 2, 4, 4, BONE); box(-2, -2, 4, 4, IRON);
+  /* pedestal post with recessed shadow side, bronze collar under hub, and riveted base flange */
+  box(-2, 2, 4, 27, IRON);
+  for (let j = 2; j < 28; j++) put(1, j, mix(IRON, HOLE, 0.38), 0.7, 0, 0.85);
+  box(-3, 4, 6, 3, BRONZE[0]); box(-3, 4, 6, 1, BRONZE[3]);
+  box(-6, 28, 12, 3, IRON); box(-5, 27, 10, 1, BRONZE[0]);
+  put(-4, 29, BONE_D, 0, -0.5); put(3, 29, BONE_D, 0, -0.5);
+  const turn = n * 15;
+  /* tapered iron/bronze spokes under the rim */
+  for (let a = 45; a < 360; a += 90) {
+    const c = Math.cos((a + turn) / 57.3), s = Math.sin((a + turn) / 57.3);
+    for (let r = 3; r <= 10; r++) {
+      const sx = c * r, sy = s * r;
+      put(sx, sy, r < 6 ? BRONZE[0] : IRON, -s * 0.4, c * 0.4, 0.9);
+      put(sx + (-s * 0.6), sy + (c * 0.6), mix(IRON, HOLE, 0.3), s * 0.4, -c * 0.4, 0.72);
+    }
+  }
+  /* recessed wheel rim: dark inner bevel, muted crimson-bronze body, subtle upper-left catchlight */
+  for (let a = 0; a < 360; a += 3) {
+    const c = Math.cos((a + turn) / 57.3), s = Math.sin((a + turn) / 57.3), topLeft = c + s < -0.2;
+    put(c * 9.5, s * 9.5, VALVE_D, -c * 0.8, -s * 0.8, 0.68);
+    put(c * 11, s * 11, topLeft ? mix(VALVE_M, VALVE_L, 0.25) : VALVE_M, c * 0.3, s * 0.3, 0.95);
+    put(c * 12.4, s * 12.4, topLeft ? VALVE_L : VALVE_D, c * 0.8, s * 0.8, topLeft ? 1 : 0.76);
+  }
+  /* recessed center hub: outer bronze collar, dark dish, bone-bronze nut */
+  for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) {
+    const d = Math.hypot(i, j);
+    if (d <= 3.5) put(i, j, d > 2.4 ? BRONZE[i + j < 0 ? 3 : 0] : d > 1.2 ? mix(IRON, HOLE, 0.42) : BONE_D, i / 3.5, j / 3.5, d > 2.4 ? 0.95 : 0.72);
+  }
+  /* turned chamfered bone grip with bronze stem collar */
+  const gc = Math.cos((turn - 90) / 57.3), gs = Math.sin((turn - 90) / 57.3);
+  put(Math.round(gc * 12), Math.round(gs * 12), BRONZE[1], gc * 0.6, gs * 0.6);
+  const hx = Math.round(gc * 13.5), hy = Math.round(gs * 13.5);
+  for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
+    if (Math.abs(i) === 1 && Math.abs(j) === 1) continue;
+    put(hx + i, hy + j, j < 0 || i < 0 ? BONE : j > 0 ? BRONZE[0] : BONE_D, i * 0.7, j * 0.7, j > 0 ? 0.75 : 1);
+  }
 }));
 /* cracked stone or a cracked bookcase, by its tile */
 const dashwalls = new Map<string, Skin>();
@@ -116,7 +150,12 @@ function dashwall(e: Live): Skin {
   dashwalls.set(id, s = skin(w, h, 0, 0, () => {
     for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
       brick(X + i, Y + j, books ? WOOD : t.stone, 16, 10);
-      if (Math.abs(i - w / 2 - Math.sin(j / 5) * 6) < 1.5 || (Math.abs((i + j) % 23) < 1 && hash(i >> 2, j >> 2) > 0.4)) { px.r = BONE[0]; px.g = BONE[1]; px.b = BONE[2]; }
+      const course = Math.floor((Y + j) / 10);
+      const cx = Math.floor(w / 2) + (((course * 5 + (e.x & 7)) % 5) - 2) * 3;
+      const onMortar = (Y + j) % 10 === 0 && Math.abs(i - cx) <= 4;
+      const onStep = Math.abs(i - cx) < 1 && (Y + j) % 10 < 9;
+      const spur = Math.abs((i + j) % 23) < 1 && hash(i >> 2, j >> 2) > 0.55;
+      if (onStep || onMortar || spur) { px.r = BONE[0]; px.g = BONE[1]; px.b = BONE[2]; }
       if (j === 0) { px.ny = -0.85; px.glow = 0.3; }
       drop(i, j, 2);
     }
@@ -170,12 +209,38 @@ const GREAT = skin(232, 172, 116, 26, () => {
       put(i, j, c, u * 0.93, ny, ao, 2, glow);
     }
   }
-  /* the crack: a hair from the crown, then wide enough for an arm at the lip */
+  /* the crack: bevelled dark bronze inner walls, shadowed bronze core (no pure #000 cutout), worn lip highlight */
+  const CRACK_CORE = mix(BRONZE[0], INK, 0.72), CRACK_WALL = mix(BRONZE[0], HOLE, 0.45), CRACK_RIM = mix(BRONZE[1], EDGE, 0.35);
   for (let j = 6; j < BH; j++) {
     const k = (j - 6) / (BH - 6), mid = 36 - k * 22 + Math.sin(j / 8.5) * 5 + (hash(j >> 2, 5, 33) - 0.5) * 7, wide = k < 0.25 ? 1 : Math.round(1 + ((k - 0.25) / 0.75) ** 1.4 * 14 + hash(j >> 1, 6, 33) * 2);
-    for (let i = 0; i < wide; i++) put(mid - wide / 2 + i, j, i < 2 && wide > 5 ? BRONZE[2] : INK, i < 2 ? 0.8 : 0, 0, i < 2 ? 0.55 : 0.15, 2);
-    if (k > 0.25) { put(mid - wide / 2 - 1, j, EDGE, -0.8, -0.2, 1, 2); put(mid + wide / 2, j, BRONZE[3], 0.8, 0, 1, 2); }
-    if (j > 60 && j < 86) put(mid - wide / 2 - (j - 60) * 0.9, j - (hash(j >> 1, 9) > 0.5 ? 1 : 0), INK, 0, 0, 0.3, 2);
+    const xL = Math.round(mid - wide / 2);
+    if (k <= 0.25) {
+      put(xL, j, CRACK_WALL, 0.5, 0, 0.45, 2);
+      put(xL - 1, j, BRONZE[0], -0.6, 0, 0.78, 2);
+      put(xL + 1, j, mix(BRONZE[1], BRONZE[0], 0.5), 0.6, 0, 0.85, 2);
+    } else {
+      for (let i = 0; i < wide; i++) {
+        const edgeL = i === 0 || (wide > 5 && i === 1), edgeR = i === wide - 1 || (wide > 7 && i === wide - 2);
+        const wall = edgeL || edgeR;
+        const innerC: RGB = edgeL ? (i === 0 ? CRACK_WALL : BRONZE[2]) : edgeR ? (i === wide - 1 ? mix(BRONZE[0], CRACK_WALL, 0.55) : CRACK_WALL) : CRACK_CORE;
+        put(xL + i, j, innerC, edgeL ? 0.75 : edgeR ? -0.75 : 0, wall ? 0.15 : 0, i === 0 ? 0.62 : i === 1 ? 0.48 : edgeR ? 0.52 : 0.28, 2);
+      }
+      /* subtle stepped outer bronze lip bevels instead of stark 1 px contrast */
+      put(xL - 1, j, CRACK_RIM, -0.82, -0.25, 0.96, 2);
+      put(xL - 2, j, BRONZE[1], -0.4, -0.1, 0.9, 2);
+      put(xL + wide, j, BRONZE[3], 0.82, -0.15, 0.94, 2);
+      put(xL + wide + 1, j, BRONZE[0], 0.45, 0, 0.86, 2);
+    }
+  }
+  /* continuous connected hairline fracture branching left from the main crack (no stray floating dots) */
+  let bx = Math.round(36 - ((64 - 6) / (BH - 6)) * 22 + Math.sin(64 / 8.5) * 5 + (hash(64 >> 2, 5, 33) - 0.5) * 7) - 3;
+  for (let by = 64; by < 86; by++) {
+    const step = by % 3 === 0 ? 2 : 1;
+    for (let s = 0; s < step; s++) {
+      put(bx - s, by, CRACK_WALL, 0.3, 0.2, 0.48, 2);
+      put(bx - s, by - 1, BRONZE[0], -0.4, -0.5, 0.78, 2);
+    }
+    bx -= step;
   }
   /* the joists it took with it, lying from shoulder to the box's edge */
   for (let s = -1; s < 2; s += 2) {
@@ -192,12 +257,51 @@ const LINTEL = skin(32, 6, 0, 6, () => box(0, -6, 32, 6, TONES[10].v)), DOOR = s
   skull(12, 18, 2, 1);
 });
 
-/* ── what you find ── */
-const HEART: RGB = [176, 58, 90], HEART_L: RGB = [226, 120, 140], HEART_ROWS = ['.aaa...aaa.', 'allaa.aaaaa', 'alaaaaaaaaa', 'aaaaaaaaaaa', 'aaaaaaaaaaa', '.aaaaaaaaa.', '..aaaaaaa..', '...aaaaa...', '....aaa....', '.....a.....'];
-const CRYSTAL = skin(11, 10, 5, 5, () => HEART_ROWS.forEach((r, j) => { for (let i = 0; i < 11; i++) if (r[i] !== '.') put(i - 5, j - 5, r[i] === 'l' ? HEART_L : HEART, (i - 5) / 7, (j - 4) / 8, 1, 2, 0.55); }));
-/* the organ's little case: two doors, three marks for three notes */
-const SHUT = skin(24, 26, 12, 13, () => { box(-12, -13, 24, 26, WOOD[1]); box(-11, -11, 10, 22, WOOD[3]); box(1, -11, 10, 22, WOOD[3]); box(-13, -15, 26, 3, BRONZE[1]); for (let i = -1; i < 2; i++) box(i * 6 - 1, -3 - i * 3, 3, 3, BRONZE[3]); });
-const OPENED = skin(30, 26, 15, 13, () => { box(-11, -13, 22, 26, HOLE, 0.5); box(-13, -15, 26, 3, BRONZE[1]); box(-15, -11, 4, 22, WOOD[3]); box(11, -11, 4, 22, WOOD[1]); box(-12, 11, 24, 2, WOOD[2]); });
+/* ── what you find: faceted wine-garnet reliquary heart in a recessed bronze-trimmed case ── */
+const HEART_D: RGB = [72, 26, 38], HEART_M: RGB = [128, 42, 54], HEART_L: RGB = [178, 124, 116];
+const HEART_ROWS = ['.bb.....bb.', '.lmma.mmma.', 'lmmmaammmdd', 'lmmmmmmmmdd', '.mmmmmmmdd.', '..mmmmmdd..', '...mmmdd...', '....mmd....', '.....b.....'];
+const HEART_PAL: Record<string, RGB> = { b: BRONZE[1], d: HEART_D, m: HEART_M, a: mix(HEART_M, HEART_D, 0.5), l: HEART_L };
+const CRYSTAL = skin(11, 10, 5, 5, () => HEART_ROWS.forEach((r, j) => {
+  for (let i = 0; i < 11; i++) {
+    const ch = r[i]; if (ch === '.') continue;
+    const gl = ch === 'l' ? 0.38 : ch === 'b' ? 0.26 : ch === 'd' ? 0.1 : 0.22;
+    const nx = ch === 'l' ? -0.65 : ch === 'd' ? 0.65 : (i - 5) / 8;
+    put(i - 5, j - 4, HEART_PAL[ch], nx, (j - 4) / 7, ch === 'd' ? 0.68 : ch === 'a' ? 0.82 : 1, 2, gl);
+  }
+}));
+/* the organ's little reliquary case: molded bronze frame, recessed cavity with stepped shadow & cradle, hinged doors with straps */
+const SHUT = skin(24, 26, 12, 13, () => {
+  box(-12, -13, 24, 26, WOOD[2]);
+  /* recessed door panels */
+  box(-11, -11, 10, 22, WOOD[1]); box(-10, -10, 8, 20, WOOD[3]); box(-9, -9, 6, 18, WOOD[0], 0.85);
+  box(1, -11, 10, 22, WOOD[1]); box(2, -10, 8, 20, WOOD[3]); box(3, -9, 6, 18, WOOD[0], 0.85);
+  /* center bronze lockplate + seam + corner hinges */
+  box(-1, -11, 2, 22, BRONZE[0], 0.72);
+  box(-2, -2, 4, 5, BRONZE[1]); put(0, 0, HOLE, 0, 0, 0.5);
+  for (const hy of [-8, 6]) { box(-12, hy, 3, 2, IRON); box(9, hy, 3, 2, IRON); }
+  /* stepped bronze cornice */
+  box(-13, -15, 26, 2, BRONZE[3]); box(-12, -13, 24, 2, BRONZE[0], 0.82);
+  for (let i = -1; i < 2; i++) box(i * 6 - 1, -3 - i * 3, 3, 3, BRONZE[3]);
+});
+const OPENED = skin(30, 26, 15, 13, () => {
+  /* deep recessed cavity with inner wall bevel and dark backplate */
+  box(-11, -13, 22, 26, mix(BRONZE[0], HOLE, 0.78), 0.42);
+  box(-10, -11, 20, 22, mix(WOOD[2], HOLE, 0.65), 0.5);
+  /* inner left/right wall thickness and top shadow overhang */
+  box(-11, -12, 2, 24, mix(BRONZE[0], HOLE, 0.45), 0.58);
+  box(9, -12, 2, 24, mix(WOOD[0], HOLE, 0.55), 0.52);
+  box(-9, -12, 18, 2, INK, 0.35);
+  /* recessed back molding frame + subtle bronze cradle below crystal */
+  box(-8, -9, 16, 1, BRONZE[0], 0.48); box(-8, -9, 1, 18, BRONZE[0], 0.48); box(7, -9, 1, 18, BRONZE[0], 0.44);
+  box(-5, 9, 10, 2, BRONZE[0], 0.78); box(-4, 8, 8, 1, BRONZE[3], 0.9);
+  /* stepped bronze cornice + lower sill */
+  box(-13, -15, 26, 2, BRONZE[3]); box(-12, -13, 24, 2, BRONZE[0], 0.82);
+  box(-12, 11, 24, 2, WOOD[2], 0.88); box(-11, 10, 22, 1, BRONZE[0], 0.78);
+  /* hinged doors with bronze straps and bone rivets */
+  box(-15, -11, 4, 22, WOOD[3]); box(-15, -11, 1, 22, BRONZE[0], 0.85);
+  box(11, -11, 4, 22, WOOD[1]); box(14, -11, 1, 22, BRONZE[0], 0.8);
+  for (const hy of [-8, 6]) { box(-15, hy, 4, 2, IRON); box(11, hy, 4, 2, IRON); put(-13, hy, BONE_D, 0, -0.5); put(12, hy, BONE_D, 0, -0.5); }
+});
 const chest = (open: boolean): Skin => skin(30, 26, 15, 22, () => {
   box(-12, -10, 24, 10, WOOD[1], 1, 1); box(-12, -10, 24, 1, BRONZE[1]); box(-9, -10, 2, 10, IRON); box(7, -10, 2, 10, IRON);
   if (open) { box(-12, -20, 24, 8, WOOD[0], 0.8); box(-12, -21, 24, 2, WOOD[3]); box(-11, -13, 22, 3, HOLE, 0.5); for (let i = -9; i < 10; i += 3) put(i, -11 - (hash(i, 4) > 0.5 ? 1 : 0), [214, 170, 90], 0, -0.6, 1, 2, 0.4); }
@@ -234,7 +338,13 @@ export const FLAMES: readonly Skin[] = [
   flame(['..c..', '..c..', '..cc.', '.cwc.', '.cwwc', 'cwwwc', '.cwc.', '..c..']),
   flame(['...c.', '..c..', '..cc.', '.cwc.', '.cwwc', 'cwwwc', '.cwc.', '..c..']),
   flame(['.....', '..c..', '.cc..', '.cwc.', 'cwwc.', 'cwwwc', '.cwc.', '..c..'])];
-export const HALO = skin(19, 19, 9, 12, () => { for (let j = -12; j <= 6; j++) for (let i = -9; i <= 9; i++) { const d = Math.hypot(i, j + 5); if (d < 9) veil(i, j, FIRE, d < 5 ? 0.195 : 0.13); } });
+/** snuffed wick & dim cold glass glint drawn instead of open fire when submerged below the cistern waterline */
+const SUBMERGED_WICK = skin(5, 5, 2, 4, () => {
+  put(0, -1, HOLE, 0, -0.5, 0.6, 1);
+  put(0, 0, mix(IRON, HOLE, 0.4), 0, 0, 0.7, 1);
+  put(-1, -2, [68, 104, 116], -0.4, -0.4, 0.5, 1);
+  put(1, -3, [48, 76, 86], 0.4, -0.4, 0.4, 1);
+});
 
 export const SHOW: Record<string, Show> = {
   bell(e, x, y, s) {
@@ -260,7 +370,7 @@ export const SHOW: Record<string, Show> = {
     s.light('chandelier', cx, y - 10, 96); s.put(CHANDELIER, cx, y); for (let i = 0; i < 4; i++) s.flame(cx + ARMS[i] + 1, y - 6);
   },
   cage(e, x, y, s) { const c = s.ceiling(e.x + 1 | 0, Math.max(0, e.y - 3 | 0)); strand(s, CHAIN, x + 24, c, y - 34); s.put(CAGE, x, y); },
-  raft(e, x, y, s) { waterLine((e.y + 1 - (e.bob || 0)) * 16); s.put(RAFT(e.w || 1), x, y); },
+  raft(e, x, y, s) { waterLine((e.y + 1 - (e.bob || 0)) * 16, undefined, undefined, s.t); s.put(RAFT(e.w || 1), x, y); },
   crumb(e, x, y, s) { const b = s.body(e); if (!(e.gone || b?.coll === false)) s.put(CRUMB(e.w || 1), x + ((e.shake || b?.cs === 1) && s.t ? ((s.t >> 1) & 1) * 2 - 1 : 0), y); },
   valve(e, x, y, s) { s.put(VALVE(e.on ? Math.round((e.turn ?? 1) * 6) : 0), x + 8, y - 14); },
   /* asleep until its floor is open (e.awake: SKINS below) */
@@ -271,7 +381,10 @@ export const SHOW: Record<string, Show> = {
   dashwall(e, x, y, s) { watchBreak(e); s.put(e.skin ||= dashwall(e), x, y); },
   plug(e) { watchBreak(e); },   /* standing it is stone, the scene paints it */
   stand() {},
-  water(e) { if (!e.dry && e.line != null) waterLine(e.line); },
+  water(e, _x, _y, s) {
+    if (e.dry || e.line == null) waterClear();
+    else waterLine(e.line, (e.x0 ?? 49) * 16, ((e.x1 ?? 121) + 1) * 16, s.t);
+  },
   bench(_e, x, y, s) { s.put(BENCH, x + 8, y + 4); },
   greatbell(e, _x, _y, s) { s.put(GREAT, 1040, 2112 + ((e.f ?? 99) < 12 && s.t ? (s.t >> 1) & 1 : 0)); },
   bossdoor(e, x, y, s) { const up = Math.min(42, e.rise || 0); s.put(DOOR, x, y - 32 - up, up, 48); s.put(LINTEL, x, y - 32); },
@@ -285,9 +398,24 @@ export const SHOW: Record<string, Show> = {
   secret(e, x, y, s) { if (e.flag === 'dgn_book') s.put(e.found ? NOBOOK : BOOK, x + 8, y + 16); else s.put(e.found ? CASKET_OPEN : CASKET, x + 8, y + 16); }
 };
 
-/* the effects, once a frame, with the first thing shown. (A call of drawFx in layer.ts things1() would say it better.) */
+/* the effects, once a frame, with the first thing shown; also suppress open flames submerged below the active cistern waterline. */
 let ran = -1;
-for (const k in SHOW) { const show = SHOW[k]; SHOW[k] = (e, x, y, s) => { if (s.t !== ran) { ran = s.t; drawFx(s); } show(e, x, y, s); }; }
+const flameGuarded = new WeakSet<Stage>();
+for (const k in SHOW) {
+  const show = SHOW[k];
+  SHOW[k] = (e, x, y, s) => {
+    if (!flameGuarded.has(s)) {
+      flameGuarded.add(s);
+      const origFlame = s.flame.bind(s);
+      s.flame = (fx, fy, size) => {
+        if (submergedAt(fx, fy, s.t)) { s.put(SUBMERGED_WICK, fx, fy); return; }
+        origFlame(fx, fy, size);
+      };
+    }
+    if (s.t !== ran) { ran = s.t; drawFx(s); }
+    show(e, x, y, s);
+  };
+}
 
 /** what still goes over the light, through plat's 2D context: only what is not a thing. Kinds whose picture is in SHOW draw nothing else there.
     It is also where a flag a SHOW needs is copied onto its thing */

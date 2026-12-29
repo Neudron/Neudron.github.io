@@ -3,7 +3,7 @@
 import { BONE, BONE_D, HOLE, INK, MORTAR, SKULL, WOOD, hash, lay, mod, px, toward, type Bay, type RGB, type Wall } from '../paint.ts';
 import { chips } from './bell.ts';
 
-const OLD: RGB = [76, 66, 62], PALE: RGB = [118, 108, 100];
+const OLD: RGB = [88, 78, 74], PALE: RGB = [146, 136, 130];
 /* by bay from 17: shelves, bone ends, laying men, charnel rose (clear above pillar), collapsed shelf, nearly bare (behind right pillar), standing skeleton (open beside lit stand), crossed bones */
 const KIND = [0, 1, 2, 3, 4, 6, 5, 7];
 const kindOf = (i: number): number => i >= 17 && i <= 24 ? KIND[i - 17] : (hash(i, 11) * 8) | 0;
@@ -14,7 +14,7 @@ function bone(q: number, nx: number, ny: number, ao = 0.9): void { lay(q > 0.66 
 export function cranium(u: number, v: number, q: number, s = 1): boolean {
   if (u < 0 || v < 0 || u >= 9 * s || v >= 8 * s) return false;
   const c = SKULL[(v / s) | 0][(u / s) | 0]; if (c === '.') return false;
-  if (c === 'b') bone(q, (u / s - 4) / 7, (v / s - 4) / 6, 0.9); else lay(HOLE, 0, 0, 0.7);
+  if (c === 'b') bone(q, (u / s - 4) / 7, (v / s - 4) / 6, 0.92); else lay(HOLE, 0, 0, 0.68);
   return true;
 }
 /** a whole one, standing or hung: u from the spine, v from the crown; 58 px */
@@ -29,42 +29,44 @@ export function skeleton(u: number, v: number, q: number): boolean {
   if (v >= 11 && v < 33 && Math.abs(a - (v < 22 ? 9 + (v - 11) * 0.15 : 10.6 - (v - 22) * 0.55)) < 1.2) { bone(q, u > 0 ? 0.5 : -0.5, 0, v === 22 ? 0.55 : 0.9); return true; }
   return false;
 }
-/** long bones laid end out: one knuckle every 8 x 7, kept darker so recessed bone walls don't buzz like bubble wrap */
+/** long bones laid end out, no two knuckles the same size; here and there a skull among them */
 function ends(x: number, y: number): void {
-  const row = Math.floor(y / 7), xx = x + (row & 1) * 4, col = Math.floor(xx / 8), du = xx - col * 8 - 3.5, dv = y - row * 7 - 3, r = du * du + dv * dv, q = hash(col, row, 12);
-  if (r > 11.5 || q > 0.94) { lay(HOLE, 0, 0, 0.72); return; }
-  if (r < 1.3 && q > 0.45) { lay(MORTAR, 0, 0, 0.65); return; }
-  bone(0.35 + q * 0.65, du / 5.2, dv / 5.2, 0.68);
+  const row = Math.floor(y / 9), xx = x + (row & 1) * 5 + ((hash(row, 24) * 4) | 0), col = Math.floor(xx / 10), q = hash(col, row, 12);
+  if (hash(col >> 1, row, 25) > 0.9) { if (!cranium(mod(xx, 20) - 5, y - row * 9, q)) lay(HOLE, 0, 0, 0.65); return; }
+  const du = xx - col * 10 - 4.5 - (hash(col, row, 26) - 0.5) * 2, dv = y - row * 9 - 4, rr = 2.6 + hash(col, row, 27) * 2, r = Math.sqrt(du * du + dv * dv);
+  if (r > rr || q > 0.93) { lay(HOLE, 0, 0, 0.7); return; }
+  if (r < 1.2 && q > 0.4) { lay(MORTAR, 0, 0, 0.65); return; }
+  bone(0.35 + q * 0.65, du / (rr + 1), dv / (rr + 1), dv > du * 0.4 + 1 ? 0.52 : 0.7);
 }
 /** shelves of skulls; `keep` = how many of the places are still taken */
 function shelves(x: number, y: number, k: Bay, step: number, keep: number): void {
   const v = y - k.ce, s = mod(v, step), row = Math.floor(v / step);
-  if (s < 4) { lay(k.tone.v, 0, s === 0 ? -0.75 : 0.4, 0.9); return; }
+  if (s < 4) { lay(k.tone.v, 0, s === 0 ? -0.75 : 0.4, 0.92); return; }
   const gap = mod(x + row * 5, 12), q = hash(Math.floor((x + row * 5) / 12), row, 9);
   if (q < keep && cranium(gap - 1, s - (step - 9), q / keep)) return;
-  if (s >= step - 1) { lay(BONE_D, 0, -0.4, 0.55); return; }
-  lay(HOLE, 0, 0, 0.8);
+  if (s >= step - 1) { lay(BONE_D, 0, -0.4, 0.58); return; }
+  lay(HOLE, 0, 0, 0.78);
 }
 /* the landmark: positioned high at fl - 196 so the whole charnel rose sits cleanly above the middle rock pillar (fl - 144) */
 function rose(x: number, y: number, u: number, k: Bay): void {
   const v = y - (k.fl - 196), r = Math.sqrt(u * u + v * v), a = Math.atan2(v, u);
-  if (cranium(u + 9, v + 8, 0.05, 2)) return;
-  if (r < 12) { lay(INK, 0, 0, 0.58); return; }
+  if (cranium(u + 9, v + 8, 0.02, 2)) return;
+  if (r < 12) { lay(INK, 0, 0, 0.54); return; }
   if (r < 25) {
     const n = Math.round(a / 0.7854), ca = n * 0.7854;
-    if (cranium(Math.round(u - Math.cos(ca) * 19 + 4), Math.round(v - Math.sin(ca) * 19 + 4), 0.25)) return;
-    lay(INK, 0, 0, 0.68); return;
+    if (cranium(Math.round(u - Math.cos(ca) * 19 + 4), Math.round(v - Math.sin(ca) * 19 + 4), 0.12)) return;
+    lay(INK, 0, 0, 0.62); return;
   }
   if (r < 39) {
     const s = Math.abs(mod(a, 0.5236) - 0.2618) * r;
-    if (s < 2.2 || (r > 35 && s < 4.2)) { bone(0.18, Math.sin(a) * (mod(a, 0.5236) > 0.2618 ? -0.5 : 0.5), 0, 0.94); return; }
-    lay(HOLE, 0, 0, 0.6); return;
+    if (s < 2.2 || (r > 35 && s < 4.2)) { bone(0.10, Math.sin(a) * (mod(a, 0.5236) > 0.2618 ? -0.5 : 0.5), 0, 0.98); return; }
+    lay(HOLE, 0, 0, 0.56); return;
   }
-  if (r < 42) { bone(0.42, u / 48, v / 48, 0.82); return; }
+  if (r < 42) { bone(0.28, u / 48, v / 48, 0.92); return; }
   ends(x, y);
 }
 export const wall: Wall = {
-  tint: [102, 90, 82], k: 0.54, brick: [16, 10], bay: 5, half: 1.7, floor: 117, ceil: 99,
+  tint: [114, 104, 100], k: 0.50, brick: [16, 10], bay: 5, half: 1.7, floor: 117, ceil: 99,
   inside(x, y, u, _d, k) {
     const up = k.fl - y, a = Math.abs(u);
     switch (kindOf(k.i)) {
@@ -80,19 +82,20 @@ export const wall: Wall = {
       }
       case 3: rose(x, y, u, k); return;
       case 4: {   /* a shelf gave way at one end and everything on it came down */
-        const heap = 30 - a * 0.7 + hash(x >> 2, 15) * 8, tilt = up - (86 - (u + 27) * 0.9);
+        const heap = 30 - a * 0.7 + hash(x >> 2, 15) * 8, tilt = up - (158 - (u + 27) * 0.9), on = up - 84;
+        if (on >= -4 && on < 0) { lay(k.tone.v, 0, on === -1 ? -0.75 : 0.4, 0.9); return; }
         if (tilt >= 0 && tilt < 4) { lay(WOOD[3], 0, tilt > 1 ? -0.7 : 0.4, 0.9); return; }
-        if (up < heap) { const s = up >> 3, m = mod(u + s * 7, 10), q = hash((u + s * 7 + 60) / 10 | 0, s, 16); if (!cranium(m, 8 - (up & 7), q)) { if (q > 0.5) bone(q, 0, -0.4, 0.6); else lay(HOLE, 0, 0, 0.7); } return; }
+        if (on >= 0 && on < heap) { const s = on >> 3, m = mod(u + s * 7, 10), q = hash((u + s * 7 + 60) / 10 | 0, s, 16); if (!cranium(m, 8 - (on & 7), q)) { if (q > 0.5) bone(q, 0, -0.4, 0.6); else lay(HOLE, 0, 0, 0.7); } return; }
         if (tilt < 0 && tilt > -34) { lay(HOLE, 0, 0, 0.8); return; }
         shelves(x, y, k, 30, 0.55); return;
       }
-      case 5:   /* one stands, arms at its sides, in a niche with a hood of stone */
+      case 5:   /* one still stands, his own height, in a niche with a hood of stone */
         if (up < 24) { if (up > 17) lay(k.tone.v, 0, up === 23 ? -0.7 : 0.4, 0.9); else ends(x, y); return; }
-        if (up < 130 && a < 17 && (up < 104 || u * u + (up - 104) * (up - 104) < 289)) {
-          if (skeleton(u >> 1, (140 - up) >> 1, 0.25)) return;
+        if (up < 100 && a < 17 || up >= 76 && u * u + (up - 84) * (up - 84) < 289) {
+          if (skeleton(u, 82 - up, 0.2)) return;
           lay(INK, 0, 0, 0.7); return;
         }
-        if (up < 136 && a < 21 && (up < 104 || u * u + (up - 104) * (up - 104) < 441)) { lay(k.tone.v, u / 24, up > 104 ? -0.5 : 0, 0.9); return; }
+        if (up < 106 && a < 21 || up >= 76 && u * u + (up - 84) * (up - 84) < 441) { lay(k.tone.v, u / 24, up > 84 ? -0.5 : 0, 0.9); return; }
         ends(x, y); return;
       case 6:   /* nearly bare: the names were taken too */
         if (up < 30) { shelves(x, y, k, 15, 0.9); return; }
