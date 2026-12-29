@@ -1,5 +1,5 @@
 /* Calamitas cast renderer: brothers, Sepulcher, hearts, seekers, portals, worm crack, deaths and particles.
-   Uses exact 1/2 art-pixel sheets and 32-direction baked sprites; zero Graphics per frame, pooled sprites & quads. */
+   Uses exact 1/2 art-pixel sheets and 64-direction baked sprites; zero Graphics per frame, pooled sprites & quads. */
 import { Container, Sprite, type Texture } from 'pixi.js';
 import { quad, type Quad } from '../../exo/gfx/post.ts';
 import { createCastTex, dirIdx, type CastTex, type SheetFrames } from './cast-tex.ts';
@@ -134,6 +134,11 @@ interface TrailPt { x: number; y: number; frame: number; face: number; }
 interface PortalSlot { x: number; y: number; t: number; max: number; kind: 'portal' | 'crack'; colIdx: number; bornT: number; }
 interface BroDeath { x: number; y: number; kind: 'fist' | 'blade'; frame: number; face: number; t: number; max: number; bornT: number; }
 interface WormDeath { t: number; max: number; next: number; beads: Bead[]; bornT: number; }
+
+/* SepulcherArm.cs: the arm reels back fast, reaches out slowly. Ticks into the stroke -> its angle */
+const REEL = 1.32 / 0.066, STROKE = REEL + 1.32 / 0.029;
+const stroke = (t: number): number => { const k = ((t % STROKE) + STROKE) % STROKE; return k < REEL ? 0.77 - k * 0.066 : -0.55 + (k - REEL) * 0.029; };
+const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 interface LostSoul { x: number; y: number; vx: number; vy: number; t: number; max: number; phase: number; bornT: number; }
 
 const MAX_PTS = 240;
@@ -152,8 +157,9 @@ export function makeCast(): Cast {
 
   const broTrails = new Map<number, TrailPt[]>();
   const broLast = new Map<number, { kind: 'fist' | 'blade'; x: number; y: number; frame: number; face: number }>();
-  const wormTrail: { head: Bead; beads: Bead[] }[] = [];
-  let lastWorm: { head: Bead; beads: Bead[] } | null = null;
+  /* the worm as it is drawn, head first: the fight's beads with the corners rounded off, a slither and turns that take time */
+  const wormTrail: Bead[][] = [];
+  let lastWorm: Bead[] | null = null;
   const seekerBuf: { x: number; y: number; rot: number }[] = [];
   let lastSeeker: { x: number; y: number }[] = [];
 
@@ -279,6 +285,57 @@ export function makeCast(): Cast {
     pool.get(tex.px, x0, y0, col, alpha, len * 0.5, thick * 0.5, 0, 0.5, Math.atan2(dy, dx));
   }
 
+  /** it comes out of the wall: gone 40 px past the box */
+  function seen(x: number, y: number): number {
+    const b = f!.box, d = Math.max(b.x - x, x - b.x - b.w, b.y - y, y - b.y - b.h, 0);
+    return Math.max(0, 1 - d / 40);
+  }
+  function wormPiece(ch: Bead[], j: number, tint = 0xffffff, alpha = 1): void {
+    const rf = j === 0 ? tex.sepHead : j === ch.length - 1 ? tex.sepTail : j % 4 === 0 ? tex.sepBodyAlt : tex.sepBody;
+    alpha *= seen(ch[j].x, ch[j].y);
+    if (rf && alpha > 0) pBody.get(rf.dirs[0][dirIdx(ch[j].rot)], ch[j].x, ch[j].y, tint, alpha);
+  }
+
+  function chainOf(head: Bead, beads: readonly Bead[]): Bead[] {
+    const ch: Bead[] = [head, ...beads].map((b) => ({ x: b.x, y: b.y, rot: b.rot })), n = ch.length, still = f!.still;
+    for (let pass = 0; pass < 2; pass++) {
+      let px = ch[0].x, py = ch[0].y;
+      for (let i = 1; i < n - 1; i++) {
+        const b = ch[i], x = b.x, y = b.y;
+        b.x = (px + 2 * x + ch[i + 1].x) / 4; b.y = (py + 2 * y + ch[i + 1].y) / 4; px = x; py = y;
+      }
+    }
+    if (!still) {
+      const src = ch.map((b) => [b.x, b.y]);
+      for (let i = 1; i < n; i++) {
+        const a = src[i - 1], c = src[Math.min(n - 1, i + 1)], dx = a[0] - c[0], dy = a[1] - c[1], d = Math.hypot(dx, dy) || 1, k = Math.sin(i * 0.85 - f!.t * 6) * 4 * Math.min(1, i / 3);
+        ch[i].x -= dy / d * k; ch[i].y += dx / d * k;
+      }
+    }
+    const old = lastWorm && lastWorm.length === n ? lastWorm : null, ease = 1 - Math.pow(0.78, f!.ticks);
+    for (let i = 0; i < n; i++) {
+      const a = ch[Math.max(0, i - 1)], c = ch[Math.min(n - 1, i + 1)], to = Math.atan2(a.y - c.y, a.x - c.x) + HALF_PI;
+      ch[i].rot = old ? old[i].rot + wrap(to - old[i].rot) * ease : to;
+    }
+    return ch;
+  }
+
+  /** two bones and a hand, reaching ahead. side 1 = her right */
+  function wormArm(b: Bead, side: 1 | -1, r: number): void {
+    const a = seen(b.x, b.y);
+    if (!a || !tex.sepArm || !tex.sepFore || !tex.sepHand) return;
+    const ax = Math.cos(b.rot - HALF_PI), ay = Math.sin(b.rot - HALF_PI), ox = Math.cos(b.rot) * side, oy = Math.sin(b.rot) * side;
+    const a0 = -0.059 + 1.7 * r, c0 = Math.cos(a0), s0 = Math.sin(a0), ux = ox * c0 - ax * s0, uy = oy * c0 - ay * s0;
+    const k = Math.max(0, Math.min(1, (r + 0.51) / 0.45)), out = (200 - 182 * k) * 1.35, far = (284 + 396 * k) * 1.35, cr = Math.cos(r), sr = Math.sin(r);
+    let vx = (ax * cr + ox * sr) * far + (ox * cr - ax * sr) * out - ux * 92, vy = (ay * cr + oy * sr) * far + (oy * cr - ay * sr) * out - uy * 92;
+    const d = Math.hypot(vx, vy) || 1; vx /= d; vy /= d;
+    const sx = b.x + ox * 11, sy = b.y + oy * 11, ex = sx + ux * 26, ey = sy + uy * 26, hx = ex + vx * 27, hy = ey + vy * 27, low = Math.atan2(vy, vx) - HALF_PI;
+    /* the upper bone's sheet has its far end up; the lower bone, bracelet at the wrist, and the hand have it down */
+    pBody.get(tex.sepFore.dirs[0][dirIdx(Math.atan2(uy, ux) + HALF_PI)], (sx + ex) / 2, (sy + ey) / 2, 0xffffff, a);
+    pBody.get(tex.sepHand.dirs[0][dirIdx(low * side)], hx + vx * 9, hy + vy * 9, 0xffffff, a, side);
+    pBody.get(tex.sepArm.dirs[0][dirIdx(low)], (ex + hx) / 2, (ey + hy) / 2, 0xffffff, a);
+  }
+
   function drawOneShots(): void {
     const fr = f!;
     let pq = 0, cq = 0;
@@ -325,9 +382,7 @@ export function makeCast(): Cast {
     for (let i = 0; i < wormDeaths.length; i++) {
       const w = wormDeaths[i];
       for (let j = 0; j <= w.next; j++) {
-        const b = w.beads[j];
-        const rf = j === 0 ? tex.sepHead : j % 4 === 3 ? tex.sepBodyAlt : tex.sepBody;
-        if (rf) pBody.get(rf.dirs[0][dirIdx(b.rot + HALF_PI)], b.x, b.y, RAMP.blood[5], 0.9);
+        wormPiece(w.beads, j, RAMP.blood[5], 0.9);
       }
     }
 
@@ -485,23 +540,15 @@ export function makeCast(): Cast {
 
     worm(head, beads, o) {
       if (!f || !tex.ready) return;
-      lastWorm = { head: { ...head }, beads: beads.map((b) => ({ ...b })) };
+      const ch = lastWorm = chainOf(head, beads), n = ch.length;
 
       if (o.dash) {
         const lastW = wormTrail[wormTrail.length - 1];
-        if (!lastW || Math.hypot(head.x - lastW.head.x, head.y - lastW.head.y) >= 4) {
-          wormTrail.push({ head: { ...head }, beads: beads.map((b) => ({ ...b })) });
+        if (!lastW || Math.hypot(head.x - lastW[0].x, head.y - lastW[0].y) >= 4) {
+          wormTrail.push(ch);
           if (wormTrail.length > 4) wormTrail.shift();
         }
-        for (let k = 0; k < wormTrail.length - 1; k++) {
-          const snap = wormTrail[k];
-          const alpha = 0.14 + k * 0.08;
-          if (tex.sepHead) pBody.get(tex.sepHead.dirs[0][dirIdx(snap.head.rot + HALF_PI)], snap.head.x, snap.head.y, RAMP.blood[5], alpha);
-          for (let i = 0; i < snap.beads.length; i += 2) {
-            const sb = snap.beads[i];
-            if (tex.sepBody) pBody.get(tex.sepBody.dirs[0][dirIdx(sb.rot + HALF_PI)], sb.x, sb.y, RAMP.blood[4], alpha * 0.8);
-          }
-        }
+        for (let k = 0; k < wormTrail.length - 1; k++) for (let j = 0; j < n; j += 2) wormPiece(wormTrail[k], j, RAMP.blood[j ? 4 : 5], (0.14 + k * 0.08) * (j ? 0.8 : 1));
         if (!f.still) {
           spawnPt(head.x + (rnd() - 0.5) * 18, head.y + (rnd() - 0.5) * 18, (rnd() - 0.5) * 0.8, -0.6 - rnd() * 0.8, 18, 2, RAMP.ember[5], true, -0.02);
         }
@@ -510,72 +557,40 @@ export function makeCast(): Cast {
       }
 
       /* Dim spine of fire between consecutive pieces so it never reads as loose beads */
-      let px = head.x, py = head.y;
-      for (let i = 0; i < beads.length; i++) {
-        const b = beads[i];
-        drawBar(pBody, px, py, b.x, b.y, 4, RAMP.blood[3], 0.9);
-        drawBar(pLight, px, py, b.x, b.y, 2, RAMP.blood[5], 0.45);
-        px = b.x; py = b.y;
+      for (let j = 1; j < n; j++) {
+        const a = seen(ch[j].x, ch[j].y);
+        if (!a) continue;
+        drawBar(pBody, ch[j - 1].x, ch[j - 1].y, ch[j].x, ch[j].y, 4, RAMP.blood[3], 0.9 * a);
+        drawBar(pLight, ch[j - 1].x, ch[j - 1].y, ch[j].x, ch[j].y, 2, RAMP.blood[5], 0.45 * a);
       }
 
       /* Windup pulse traveling from tail to head */
-      const pulsePos = o.wind > 0 ? (1 - ((f.t * 2.2) % 1)) * beads.length : -99;
+      const pulsePos = o.wind > 0 ? (1 - ((f.t * 2.2) % 1)) * n : -99;
 
-      /* Body beads drawn tail-to-head */
-      for (let i = beads.length - 1; i >= 0; i--) {
-        const b = beads[i];
-        const aIdx = dirIdx(b.rot + HALF_PI);
-        const nearPulse = o.wind > 0 ? Math.max(0, 1 - Math.abs(i - pulsePos) / 1.6) : 0;
-
-        if (i === beads.length - 1) {
-          if (tex.sepTail) pBody.get(tex.sepTail.dirs[0][aIdx], b.x, b.y, 0xffffff, 1);
-        } else if (i % 4 === 3) {
-          if (tex.sepBodyAlt) pBody.get(tex.sepBodyAlt.dirs[0][aIdx], b.x, b.y, 0xffffff, 1);
-          /* Articulated arms: upper, fore, hand driven by bead turn and row index, no two in step */
-          if (tex.sepArm && tex.sepFore && tex.sepHand) {
-            const side = ((i >> 2) % 2) ? -1 : 1;
-            const phase = f.still ? i * 1.1 : f.t * 3.4 + i * 1.37;
-            const baseA = b.rot + side * HALF_PI;
-            const swing1 = Math.sin(phase) * 0.42 * side;
-            const swing2 = Math.sin(phase - 0.9) * 0.55 * side;
-            const a1 = baseA + swing1;
-            const a2 = a1 + swing2;
-            const a3 = a2 + Math.cos(phase * 1.3) * 0.25;
-            const sx = b.x + Math.cos(baseA) * 10, sy = b.y + Math.sin(baseA) * 10;
-            const ex = sx + Math.cos(a1) * 18, ey = sy + Math.sin(a1) * 18;
-            const hx = ex + Math.cos(a2) * 17, hy = ey + Math.sin(a2) * 17;
-            pBody.get(tex.sepArm.dirs[0][dirIdx(a1 + HALF_PI)], (sx + ex) * 0.5, (sy + ey) * 0.5, 0xffffff, 1);
-            pBody.get(tex.sepFore.dirs[0][dirIdx(a2 + HALF_PI)], (ex + hx) * 0.5, (ey + hy) * 0.5, 0xffffff, 1);
-            pBody.get(tex.sepHand.dirs[0][dirIdx(a3 + HALF_PI)], hx + Math.cos(a3) * 6, hy + Math.sin(a3) * 6, 0xffffff, 1);
-          }
-        } else if (i % 2 === 1) {
-          if (tex.sepOrb) {
-            const ofr = Math.floor(f.t * 8 + i) % 5;
-            pBody.get(tex.sepOrb.frames[ofr], b.x, b.y, 0xffffff, 1);
-            if (!f.calm) pLight.get(tex.px, b.x, b.y, RAMP.blood[6], 0.55, 2.5, 2.5);
-          }
-        } else {
-          if (tex.sepBody) pBody.get(tex.sepBody.dirs[0][aIdx], b.x, b.y, 0xffffff, 1);
+      /* tail to head; the arms lie under the ribs they hang from, a burning ball sits in every other joint */
+      for (let j = n - 1; j >= 0; j--) {
+        const b = ch[j];
+        if (j % 4 === 0 && j && j < n - 1) for (const side of [1, -1] as const) wormArm(b, side, stroke((f.still ? 0 : f.t * 60) + j * 4 + (side > 0 ? 0 : STROKE / 2)));
+        wormPiece(ch, j);
+        if (j % 2 === 1 && j < n - 1 && tex.sepOrb) {
+          const x = (b.x + ch[j + 1].x) / 2, y = (b.y + ch[j + 1].y) / 2, a = seen(x, y);
+          if (a) pBody.get(tex.sepOrb.frames[f.still ? 2 : Math.floor(f.t * 12 + j) % 5], x, y, 0xffffff, a);
+          if (a && !f.calm) pLight.get(tex.px, x, y, RAMP.blood[6], 0.55 * a, 2.5, 2.5);
         }
-
+        const nearPulse = o.wind > 0 ? Math.max(0, 1 - Math.abs(j - pulsePos) / 1.6) : 0;
         if (nearPulse > 0.05 && !f.calm) {
           pLight.get(tex.ring, b.x, b.y, RAMP.ember[6], nearPulse * 0.8, 0.9, 0.9);
           pLight.get(tex.star, b.x, b.y, RAMP.blood[7], nearPulse * 0.65, 1, 1);
         }
       }
 
-      /* Head */
-      if (tex.sepHead) {
-        const hIdx = dirIdx(head.rot + HALF_PI);
-        pBody.get(tex.sepHead.dirs[0][hIdx], head.x, head.y, 0xffffff, 1);
-        /* Eyes & jaw fire */
-        const fx = Math.cos(head.rot), fy = Math.sin(head.rot);
-        if (!f.calm) pLight.get(tex.px, head.x + fx * 6, head.y + fy * 6, RAMP.blood[6], 0.6, 2, 2);
-        if (o.wind > 0) {
-          const w = Math.min(1, o.wind);
-          pLight.get(tex.star, head.x + fx * 10, head.y + fy * 10, RAMP.ember[7], w * 0.9, 1 + w * 0.4, 1 + w * 0.4);
-          pLight.get(tex.px, head.x + fx * 10, head.y + fy * 10, RAMP.blood[7], w * 0.85, 2, 2);
-        }
+      /* its three eyes: two a little behind the middle of the skull, one lower */
+      const rot = ch[0].rot, c = Math.cos(rot), s = Math.sin(rot), at = (x: number, y: number): [number, number] => [ch[0].x + c * x - s * y, ch[0].y + s * x + c * y];
+      if (!f.calm) for (const e of [at(-5, 2), at(5, 2), at(0, 5)]) pLight.get(tex.px, e[0], e[1], RAMP.blood[6], 0.6, 1, 1);
+      if (o.wind > 0) {
+        const w = Math.min(1, o.wind), [x, y] = at(0, 5);
+        pLight.get(tex.star, x, y, RAMP.ember[7], w * 0.9, 1 + w * 0.4, 1 + w * 0.4);
+        pLight.get(tex.px, x, y, RAMP.blood[7], w * 0.85, 2, 2);
       }
     },
 
@@ -616,19 +631,17 @@ export function makeCast(): Cast {
     seeker(x, y, rot, wind, hurt, i) {
       if (!f || !tex.ready || !tex.seeker) return;
       seekerBuf.push({ x, y, rot });
-      /* Eye turned to arena's middle */
-      const midX = f.box.x + f.box.w * 0.5, midY = f.box.y + f.box.h * 0.5;
-      const aim = Math.atan2(midY - y, midX - x);
-      const aIdx = dirIdx(aim);
+      /* it never turns, it only looks to the arena's middle (SoulSeekerSupreme.cs) */
+      const face = x > f.box.x + f.box.w * 0.5 ? -1 : 1;
       const fr = f.still ? i % 6 : Math.floor(f.t * 10 + i) % 6;
 
       /* 1 px rim at step 4 so seekers stay readable against black */
-      if (tex.seekerRim) pBody.get(tex.seekerRim.dirs[fr][aIdx], x, y, 0xffffff, 0.95);
-      pBody.get(tex.seeker.dirs[fr][aIdx], x, y, 0xffffff, 1);
-      if (tex.seekerGlow && !f.calm) pLight.get(tex.seekerGlow.dirs[fr][aIdx], x, y, 0xffffff, 0.6);
+      if (tex.seekerRim) pBody.get(tex.seekerRim.frames[fr], x, y, 0xffffff, 0.95, face);
+      pBody.get(tex.seeker.frames[fr], x, y, 0xffffff, 1, face);
+      if (tex.seekerGlow && !f.calm) pLight.get(tex.seekerGlow.frames[fr], x, y, 0xffffff, 0.6, face);
 
-      /* Eye always lit (step 6/7 core aimed inward) */
-      const ex = x + Math.cos(aim) * 9, ey = y + Math.sin(aim) * 9;
+      /* its eye is always lit */
+      const ex = x + face * 19, ey = y + 4;
       pLight.get(tex.px, ex, ey, RAMP.blood[6], 0.85, 1.5, 1.5);
       if (wind > 0) {
         const w = Math.min(1, wind);
@@ -640,7 +653,7 @@ export function makeCast(): Cast {
       }
 
       if (hurt > 0 && tex.seekerWhite) {
-        pBody.get(tex.seekerWhite.dirs[fr][aIdx], x, y, RAMP.blood[7], Math.min(1, hurt * 0.85));
+        pBody.get(tex.seekerWhite.frames[fr], x, y, RAMP.blood[7], Math.min(1, hurt * 0.85), face);
       }
     },
 
@@ -670,7 +683,7 @@ export function makeCast(): Cast {
         if (portals.length >= MAX_PORTALS) portals.shift();
         portals.push({ x, y, t: 0, max: 46, kind: 'crack', colIdx: 0, bornT: nowT });
       } else if (name === 'wormDie') {
-        const beads = lastWorm ? [lastWorm.head, ...lastWorm.beads] : [{ x, y, rot: 0 }];
+        const beads = lastWorm || [{ x, y, rot: 0 }];
         wormDeaths.push({ t: 0, max: beads.length * 4.5 + 16, next: beads.length - 1, beads, bornT: nowT });
         lastWorm = null;
       } else if (name === 'seekDie') {

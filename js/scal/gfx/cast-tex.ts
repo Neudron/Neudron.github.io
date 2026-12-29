@@ -1,9 +1,9 @@
-/* Texture loader and 32-direction nearest-neighbor baker for the Calamitas cast (brothers, Sepulcher, hearts, seekers).
+/* Texture loader and 64-direction nearest-neighbor baker for the Calamitas cast (brothers, Sepulcher, hearts, seekers).
    Every sprite is sampled at exact 1/2 (lossless 2x2 Terraria art pixel -> 1 world px) so rotated draws never shimmer or blur. */
 import { CanvasSource, Rectangle, Texture } from 'pixi.js';
 import { RAMP } from './types.ts';
 
-export const DIRS = 32;
+export const DIRS = 64;
 const TAU = Math.PI * 2;
 
 export function dirIdx(rot: number): number {
@@ -49,10 +49,10 @@ export interface CastTex {
   heart: SheetFrames | null;
   heartWhite: SheetFrames | null;
   heartCrack: SheetFrames | null;
-  seeker: RotFrames | null;
-  seekerRim: RotFrames | null;
-  seekerGlow: RotFrames | null;
-  seekerWhite: RotFrames | null;
+  seeker: SheetFrames | null;
+  seekerRim: SheetFrames | null;
+  seekerGlow: SheetFrames | null;
+  seekerWhite: SheetFrames | null;
   px: Texture;
   ring: Texture;
   soul: Texture;
@@ -437,13 +437,13 @@ export function createCastTex(): CastTex {
     }
     if (imSk) {
       const s = sampleHalf(imSk, 1, 6, 96, 130);
-      out.seeker = bakeRot(s.canvas, 6, s.fw, s.fh, 2);
-      out.seekerRim = bakeRot(bakeRim(s.canvas, 1, 6, s.fw, s.fh, RAMP.blood[4]), 6, s.fw, s.fh, 2);
-      out.seekerWhite = bakeRot(s.canvas, 6, s.fw, s.fh, 2, RAMP.blood[7]);
+      out.seeker = sliceSheet(s.canvas, 1, 6, s.fw, s.fh);
+      out.seekerRim = sliceSheet(bakeRim(s.canvas, 1, 6, s.fw, s.fh, RAMP.blood[4]), 1, 6, s.fw, s.fh);
+      out.seekerWhite = sliceSheet(bakeSolid(s.canvas, RAMP.blood[7]), 1, 6, s.fw, s.fh);
     }
     if (imSkG) {
       const s = sampleHalf(imSkG, 1, 6, 96, 130);
-      out.seekerGlow = bakeRot(s.canvas, 6, s.fw, s.fh, 2);
+      out.seekerGlow = sliceSheet(s.canvas, 1, 6, s.fw, s.fh);
     }
     out.ready = true;
   });

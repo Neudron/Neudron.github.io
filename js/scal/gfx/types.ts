@@ -125,6 +125,7 @@ export interface WitchState {
 export interface Witch extends Part { witch(w: WitchState): void;
   /** SHE WAITS in burning letters, over the death menu. age in ticks */
   waits(age: number): void; }
+/** rot = how far the sheet is turned: its art looks up, so rot is the heading + a quarter turn, as in Terraria */
 export interface Bead { x: number; y: number; rot: number; }
 export interface Cast extends Part {
   bro(b: { kind: 'fist' | 'blade'; x: number; y: number; vx: number; vy: number; face: 1 | -1; frame: number; wind: number; dash: boolean; mad: boolean; hurt: number; id: number }): void;
