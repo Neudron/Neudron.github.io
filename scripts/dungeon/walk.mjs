@@ -37,19 +37,19 @@ const STAGES = {
     const g = await game(); g.open([22, 14]); const a = g.to(57, 43); const shut = !!g.by('gate', 'g1') && !g.by('gate', 'g1').go, b = g.to(77, 43); g.hit(79, 40);
     return all(a, b, must(shut, 'g1 was open before the bell'), must(g.by('gate', 'g1').go && g.flag('dgn_g1'), 'the bell did not open g1'), g.to(87, 43), must(g.P.levelId() === 'dgn' && g.NEU.dungeon.here() === 'd2', 'not in d2 but ' + g.NEU.dungeon.here()));
   },
-  async 'organ loft to nave'() { const g = await game(); g.open('d2'); return all(g.to(118, 53), must(g.NEU.dungeon.here() === 'd3', 'not in d3')); },
+  async 'organ loft to nave'() { const g = await game(); g.open('d2'); return all(g.to(118, 55), must(g.NEU.dungeon.here() === 'd3', 'not in d3')); },
   async 'nave, its bell, floor 1, crossing'() {
-    const g = await game(); g.open('d3'); const a = g.to(90, 68); g.hit(88, 40);
+    const g = await game(); g.open('d3'); const a = g.to(90, 68) && g.to(90, 68); g.hit(88, 40);   /* the way is found with the chandeliers standing still: when one carried him off, look again */
     return all(a, must(g.flag('dgn_lift_3') && g.P.level0().entities.filter((e) => e.id === 'P1').every((e) => e.dead), 'floor 1 still stands'), g.to(80, 68), g.to(57, 68), must(g.NEU.dungeon.here() === 'd4', 'not in d4'));
   },
-  async 'scriptorium to vestry'() { const g = await game(); g.open('d4'); return all(g.to(10, 91), must(g.NEU.dungeon.here() === 'd5', 'not in d5')); },
+  async 'scriptorium to vestry'() { const g = await game(); g.open('d4'); return all(g.to(10, 92), must(g.NEU.dungeon.here() === 'd5', 'not in d5')); },
   async 'vestry to cistern, both valves, floor 2, lid'() {
     const g = await game(); g.open('d5'); const a = g.to(52, 80), b = g.to(74, 80, 0); const at1 = g.tile(); g.hit(75, 150);
     const c = must(Math.abs(g.by('water').line - 86 * T) < 1, 'valve 1: line at ' + g.by('water').line / T + ', he at ' + at1), d = g.to(96, 84, 0); g.hit(97, 200);
     return all(a, b, c, d, must(g.flag('dgn_drain') && g.flag('dgn_lift_6'), 'valve 2 did not pull the plug'), must(g.by('gate', 'g6').go, 'the lid is shut'), g.to(119, 116), must(g.NEU.dungeon.here() === 'd7', 'not in d7'));
   },
   async 'ossuary to oubliette'() { const g = await game(); g.open('d7'); return all(g.to(76, 116), g.to(55, 116), must(g.NEU.dungeon.here() === 'd8', 'not in d8')); },
-  async 'oubliette, dash wall, the bell room'() { const g = await game(); g.open('d8'); return all(g.to(10, 140), must(g.flag('dgn_w_22') && g.by('dashwall', 'dashwall:22,113').dead, 'the wall still stands'), must(g.NEU.dungeon.here() === 'd9', 'not in d9')); },
+  async 'oubliette, dash wall, the bell room'() { const g = await game(); g.open('d8'); return all(g.to(21, 140), must(g.flag('dgn_w_22') && g.by('dashwall', 'dashwall:22,113').dead, 'the wall still stands'), must(g.NEU.dungeon.here() === 'd9', 'not in d9')); },
   async 'great bell, three blows, last floors, gate, bone door'() {
     const g = await game(['dgn_sexton']); g.open('d9'); const shut = !g.by('gate', 'g9').go, a = g.to(56, 140); g.hit(60, 30); g.hit(60, 30); const two = g.flag('dgn_lift_9'); g.hit(60, 60);
     return all(a, must(shut, 'g9 was open'), must(!two, 'two blows were enough'), must(g.flag('dgn_lift_9') && g.flag('dgn_bell'), 'the third blow did nothing'), must(g.by('gate', 'g9').go, 'g9 is shut'), g.to(86, 140), g.to(112, 140), must(g.NEU.dungeon.here() === 'd10', 'not in d10'));
@@ -63,8 +63,8 @@ const STAGES = {
       g.to(56, 140), (g.hit(60, 30), g.hit(60, 30), g.hit(60, 60), must(g.flag('dgn_bell'), 'the great bell cannot be rung')), (g.open([30, 68]), g.hit(29), must(g.flag('dgn_heart_2'), 'the book keeps its heart')));
   },
   async 'death, stands, map, tutorial'() {
-    const g = await game(); g.open('d1'); const a = g.to(50, 43, 0), lit = g.lit().includes(1) && g.flag('dgn_lit_1'); g.P.die(); g.step(60); const bed = g.tile();
-    g.open('d1'); const again = g.lit().includes(1), near = g.NEU.dungeon.lit(52 * T, 42 * T), far = g.NEU.dungeon.lit(60 * T, 42 * T);
+    const g = await game(); g.open('d1'); const a = g.to(48, 41, 0), lit = g.lit().includes(1) && g.flag('dgn_lit_1'); g.P.die(); g.step(60); const bed = g.tile();
+    g.open('d1'); const again = g.lit().includes(1), near = g.NEU.dungeon.lit(50 * T, 41 * T), far = g.NEU.dungeon.lit(60 * T, 41 * T);
     g.open([31, 14]); g.hit(31, 4); const t0 = g.P.levelId();
     return all(a, must(lit, 'the stand is dark'), must(Math.abs(bed[0] - 22) < 2 && bed[1] === 14, 'woke at ' + bed), must(again, 'dark after a death'), must(near && !far, 'lit(): ' + near + far), must(t0 === 't0', 'the hut door leads to ' + t0));
   },

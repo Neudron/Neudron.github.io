@@ -63,7 +63,7 @@ function ashlar(x: number, y: number, k: Bay, inside: boolean): void {
 /** the smallest detail: stones with a corner or a pock out of them */
 export function chips(x: number, y: number): void {
   const h = hash(x >> 1, y >> 1, 60);
-  if (h > 0.988) { toward(MORTAR, 0.75); px.ny = 0.5; } else if (hash(x >> 1, (y >> 1) - 1, 60) > 0.988) px.ny = -0.65;
+  if (h > 0.9985) { toward(MORTAR, 0.75); px.ny = 0.5; } else if (hash(x >> 1, (y >> 1) - 1, 60) > 0.9985) px.ny = -0.65;
 }
 /** masonry gone, stone by stone with chipped 3px fracture notches so the breach isn't stair-stepped rectangles */
 function gone(x: number, y: number, u: number, v: number, rx: number, ry: number): boolean {
@@ -173,7 +173,7 @@ export const wall: Wall = {
       else if (u === stepX + 2) px.nx = -0.7;
       if (y > k.spring && Math.abs(u - stepX) < 8 && hash(x >> 1, 94) > 0.5) px.ao *= 0.74;
     }
-    soot(x, y, 232, k.fl - 60); soot(x, y, 1224, k.fl - 60); soot(x, y, 488, k.fl - 170); soot(x, y, 792, k.fl - 170);
+    soot(x, y, 280, k.fl - 90); soot(x, y, 1256, k.fl - 60); soot(x, y, 392, k.fl - 214); soot(x, y, 696, k.fl - 246);
     if (y > k.fl - 40 && hash(x >> 3, y >> 2, 95) > 0.8) toward(EARTH, 0.4);
     if (x >= 1326) px.ao *= 0.68 + Math.max(0, 1344 - x) / 56;
   }

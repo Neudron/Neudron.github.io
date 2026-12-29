@@ -47,6 +47,8 @@ export function drop(wx: number, wy: number, plane: number): void {
   const x = wx - X0, y = wy - Y0; if (x < 0 || y < 0 || x >= W || y >= H) return;
   store((y * W + x) * 4, px.r, px.g, px.b, px.nx, px.ny, px.ao, plane, px.glow, 255);
 }
+/** does this box of world px touch the plate at all */
+export const touches = (x0: number, y0: number, x1: number, y1: number): boolean => x1 > X0 && y1 > Y0 && x0 < X0 + W && y0 < Y0 + H;
 /** no picture here: a hole in a skin, the night sky in a chunk */
 export function wipe(wx: number, wy: number): void { const x = wx - X0, y = wy - Y0; if (x < 0 || y < 0 || x >= W || y >= H) return; const i = (y * W + x) * 4; A[i] = A[i + 1] = A[i + 2] = A[i + 3] = 0; }
 /** a see-through px of plain colour (a flame's halo): plane 3 */
@@ -101,7 +103,9 @@ export interface Wall {
   inside(x: number, y: number, u: number, d: number, k: Bay): void;
   /** after the common stone round the arch is in `px`: damp, soot, wear. d < 0 there */ outside?(x: number, y: number, u: number, d: number, k: Bay): void;
 }
-export function deep(x: number, y: number, k: Bay): void { brick(x, y, k.tone.deep, k.brick[0] - 4, k.brick[1] - 2); px.ao *= k.inn * k.ao0; }
+/** brick for the wall behind: the same courses with their joints half closed, so the wall is one quiet value and what stands before it reads */
+function calm(x: number, y: number, tones: readonly RGB[], bw: number, bh: number): void { if (brick(x, y, tones, bw, bh)) toward(tones[0], 0.55); px.nx *= 0.6; px.ny *= 0.6; }
+export function deep(x: number, y: number, k: Bay): void { calm(x, y, k.tone.deep, k.brick[0] - 4, k.brick[1] - 2); px.ao *= k.inn * k.ao0; }
 export function bayOf(w: Wall, t: Tone, b: Bay, i: number): void {
   const bw = w.bay * 16; b.i = i; b.cx = i * bw + bw / 2; b.fl = w.floor * 16; b.ce = w.ceil * 16; b.tall = b.fl - b.ce; b.spring = b.ce + b.tall * (w.spring ?? 0.42); b.half = w.half * 16; b.tone = t; b.brick = w.brick;
 }
@@ -113,7 +117,7 @@ export function wallAt(x: number, y: number, w: Wall, b: Bay, near: number): voi
   if (d < 0 && d > -8) {   /* the ring: its inner edge turns in, its outer edge out */
     const seg = y >= b.spring ? y / 14 : Math.atan2(y - b.spring, Math.abs(u) + (r - half)) * r / 14, joint = seg - Math.floor(seg) < 0.09, q = -d, sx = u < 0 ? 1 : -1;
     lay(joint ? MORTAR : t.v, q < 2.5 ? sx * 0.6 : q > 6 ? -sx * 0.5 : 0, q < 2.5 ? 0.4 : q > 6 ? -0.5 : 0, ao0 * (joint ? 0.65 : 1));
-  } else if (d <= -8) { brick(x, y, t.stone, w.brick[0], w.brick[1]); px.ao *= ao0 * (d > -11 ? 0.62 : 0.94); }
+  } else if (d <= -8) { calm(x, y, t.stone, w.brick[0], w.brick[1]); px.ao *= ao0 * (d > -11 ? 0.62 : 0.94); }
   else { b.inn = d < 3 ? 0.4 : d < 9 && y < b.spring + 8 ? 0.6 : 0.85; w.inside(x, y, u, d, b); return; }
   if (w.outside) w.outside(x, y, u, d, b);
 }
@@ -154,7 +158,7 @@ export function away(ox: number, oy: number): number {
 }
 const isS = (x: number, y: number): boolean => mass(x >> 4, y >> 4);
 
-/* ── stone you can touch: a pale worn lip, two courses of brick, then ink. It never fills a wall with pattern ── */
+/* ── stone you can touch: a bright worn edge and its trim, one dark course, then ink. The edge draws the room's outline, the dark is its frame: brick as light as the wall behind would hide both ── */
 const SPINES: readonly RGB[] = [[104, 56, 62], [82, 72, 108], [118, 100, 80], [66, 80, 92], [146, 132, 110]], TURF: readonly RGB[] = [[54, 62, 66], [42, 48, 56], [40, 32, 46], [28, 22, 36]];
 /** the bare ink deep in the rock, with the ghost of a joint. True there: it takes no light */
 export function ink(x: number, y: number): boolean {
@@ -164,17 +168,17 @@ export function ink(x: number, y: number): boolean {
 }
 /** d = px to the nearest air. True when the px is ink */
 export function rock(x: number, y: number, c: number, t: Tone, d: number): boolean {
-  const up = d < 6 && !isS(x, y - Math.ceil(d));
+  const up = d < 8 && !isS(x, y - Math.ceil(d));
   if (c === 5) {
     const sh = mod(y, 16);
     if (d < 2.2) {
       const side = !isS(x - 2, y) || !isS(x + 2, y);
       const nx = isS(x - 2, y) ? (isS(x + 2, y) ? 0 : 0.7) : -0.7;
-      if (d <= 1 && (up || side)) lay(t.lip, nx, up ? -0.85 : 0, 1, up ? 0.3 : 0.24);
+      if (d <= 2 && up) lay(t.lip, nx, -0.85, 1, d <= 1 ? 0.55 : 0.3); else if (d <= 1 && side) lay(t.lip, nx, 0, 1, 0.2);
       else lay(WOOD[3], nx, up ? -0.8 : 0);
       return false;
     }
-    if (sh < 3) { lay(WOOD[1], 0, sh === 0 ? -0.7 : 0.4, 0.95); return false; }
+    if (sh < 3 || mod(x, 80) < 3) { lay(WOOD[1], sh < 3 ? 0 : mod(x, 80) - 1, sh === 0 ? -0.7 : 0.4, 0.95); return false; }
     const kk = hash(Math.floor(x / 4), y >> 4, 17);
     if (sh < 4 + kk * 5 || kk > 0.93 || mod(x, 4) === 0) { lay(HOLE, 0, 0, 0.7); return false; }
     lay(SPINES[((kk * 71) % 5) | 0], x % 4 === 1 ? -0.4 : 0.2, 0, 0.9); return false;
@@ -183,12 +187,12 @@ export function rock(x: number, y: number, c: number, t: Tone, d: number): boole
   if (up) {
     const s = x + hash(y >> 4, 2) * 20, m = mod(s | 0, 26);
     if (m === 0 && d > 1) { lay(MORTAR, 0, 0, 0.9); return false; }
-    if (d <= 1) lay(t.lip); else if (d < 5) { lay(t.v); toward(BONE_D, 0.25 + hash(Math.floor(s / 26), 7) * 0.25); } else lay(MORTAR);
-    px.nx = m === 1 ? -0.4 : 0; px.ny = d <= 2 ? -0.85 : -0.2; px.ao = d < 5 ? 1 : 0.6; px.glow = d <= 1 ? 0.3 : 0; return false;
+    if (d <= 2) lay(t.lip); else if (d < 7) { lay(t.v); toward(BONE_D, 0.25 + hash(Math.floor(s / 26), 7) * 0.25); } else lay(MORTAR);
+    px.nx = m === 1 ? -0.4 : 0; px.ny = d <= 2 ? -0.85 : -0.2; px.ao = d < 7 ? 1 : 0.6; px.glow = d <= 1 ? 0.55 : d <= 2 ? 0.3 : d < 7 ? 0.08 : 0; return false;
   }
-  if (d < 2) { lay(t.v, isS(x - 2, y) ? (isS(x + 2, y) ? 0 : 0.75) : -0.75, d < 5 && !isS(x, y + Math.ceil(d)) ? 0.7 : 0, 0.95); return false; }
-  const k = d < 12 ? 1 : d < 30 ? 1 - (d - 12) / 20 : 0;
-  if (k <= 0.08) return ink(x, y);
+  if (d < 4) { lay(t.v, isS(x - 3, y) ? (isS(x + 3, y) ? 0 : 0.75) : -0.75, !isS(x, y + Math.ceil(d)) ? 0.7 : 0, d < 2 ? 1 : 0.7, d < 2 ? 0.12 : 0); return false; }
+  const k = d < 10 ? 0.5 : d < 22 ? 0.5 * (1 - (d - 10) / 12) : 0;
+  if (k <= 0.05) return ink(x, y);
   brick(x, y, t.stone, 32, 16); toward(INK, 1 - k); px.nx *= k; px.ny *= k; return false;
 }
 /* ── what hangs on the grid itself ── */
@@ -196,7 +200,7 @@ const BEAM_LIP = mix(BONE, WOOD[3], 0.35), SPIKE: readonly RGB[] = [[214, 204, 1
 /** a one-way beam, 7 px of wood over a bracket at each end */
 export function beam(tx: number, ty: number): void {
   const x = tx * 16, y = ty * 16, l = cellAt(tx - 1, ty) !== 4, r = cellAt(tx + 1, ty) !== 4;
-  for (let j = 0; j < 7; j++) for (let i = 0; i < 16; i++) put(x + i, y + j, j === 0 ? BEAM_LIP : j < 3 ? WOOD[3] : j === 3 ? MORTAR : WOOD[(hash(tx, ty) * 3) | 0], l && i < 2 ? -0.6 : r && i > 13 ? 0.6 : 0, j < 2 ? -0.85 : j > 5 ? 0.6 : 0, j > 3 ? 0.75 : 1, 2, j === 0 ? 0.32 : 0);
+  for (let j = 0; j < 7; j++) for (let i = 0; i < 16; i++) put(x + i, y + j, j < 2 ? BEAM_LIP : j < 3 ? WOOD[3] : j === 3 ? MORTAR : WOOD[(hash(tx, ty) * 3) | 0], l && i < 2 ? -0.6 : r && i > 13 ? 0.6 : 0, j < 2 ? -0.85 : j > 5 ? 0.6 : 0, j > 3 ? 0.75 : 1, 2, j === 0 ? 0.6 : j === 1 ? 0.3 : 0);
   if (l || r) for (let j = 0; j < 9; j++) for (let i = 0; i < 9 - j; i++) put(l ? x + 2 + i : x + 13 - i, y + 7 + j, IRON, 0, 0.2, 0.7, 2);
 }
 export function spikes(tx: number, ty: number): void {

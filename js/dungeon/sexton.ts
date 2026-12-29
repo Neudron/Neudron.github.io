@@ -509,17 +509,19 @@ export class SextonSim {
   }
 
   private buildPieces(settled: boolean): void {
-    /* shape: 0 helm, 1 pauldron, 2 cuirass, 3 shield, 4 gauntlet/greave */
+    /* shape order matches chArmour.clips in js/data/sheets.ts and PIECES in scripts/dungeon/build-foes.mjs:
+       0 helm, 1 pauldron, 2 cuirass, 3 maul, 4 gauntlet, 5 greave, 6 tabard */
     const specs: [number, number, number, number, string, string, number][] = [
-      [0, -40, 12, 12, '#6E6684', '#B4ACC0', 0],   /* helm */
-      [-11, -28, 11, 9, '#5E5674', '#9E96AE', 1],  /* left pauldron */
-      [5, -28, 11, 9, '#5E5674', '#9E96AE', 1],    /* right pauldron */
-      [-6, -21, 14, 15, '#524A68', '#8C849E', 2],  /* cuirass */
-      [-14, -12, 7, 7, '#645C7A', '#A098B0', 4],   /* left gauntlet */
-      [11, -12, 7, 7, '#645C7A', '#A098B0', 4],    /* right gauntlet */
-      [-8, -6, 7, 8, '#4A425E', '#827A94', 4],     /* left greave */
-      [3, -6, 7, 8, '#4A425E', '#827A94', 4],      /* right greave */
-      [15, -22, 12, 20, '#5A5270', '#9E96AE', 3],  /* tower shield */
+      [0, -40, 14, 14, '#6E6684', '#B4ACC0', 0],   /* helm */
+      [-11, -28, 14, 12, '#5E5674', '#9E96AE', 1], /* left pauldron */
+      [5, -28, 14, 12, '#5E5674', '#9E96AE', 1],   /* right pauldron */
+      [-6, -21, 18, 22, '#524A68', '#8C849E', 2],  /* cuirass */
+      [15, -22, 20, 16, '#5A5270', '#9E96AE', 3],  /* maul */
+      [-14, -12, 10, 8, '#645C7A', '#A098B0', 4],  /* left gauntlet */
+      [11, -12, 10, 8, '#645C7A', '#A098B0', 4],   /* right gauntlet */
+      [-8, -6, 12, 18, '#4A425E', '#827A94', 5],   /* left greave */
+      [3, -6, 12, 18, '#4A425E', '#827A94', 5],    /* right greave */
+      [0, -14, 18, 8, '#6D2540', '#933C50', 6],    /* tabard */
     ];
     this.pieces = specs.map(([ox, oy, w, h, c, edge, shape], i) => {
       const s = hash(i, this.seed, 41) - 0.5;
@@ -530,7 +532,7 @@ export class SextonSim {
           x: this.x + ox * 1.5 + s * 8,
           y: ARENA.yFloor - h / 2,
           vx: 0, vy: 0,
-          rot: shape === 3 ? -0.35 : shape === 0 ? 0.25 : (hash(i, this.seed, 43) - 0.5) * 1.8, vr: 0,
+          rot: shape === 6 ? 0 : shape === 3 ? 0 : shape === 0 ? 0.25 : (hash(i, this.seed, 43) - 0.5) * 1.8, vr: 0,
           w, h, c, edge, ground: true, shape,
         } as ArmorPiece;
       }
@@ -663,54 +665,55 @@ export class SextonSim {
   }
 }
 
-/* ── rendering: baked tone pass matching proto/frame.mjs + hazards from data ─────────────────────────── */
-type Baked = { src: any; cv: HTMLCanvasElement; fw: number; fh: number; frames: number } | null;
-let paladinBaked: Baked = null, hammerBaked: Baked = null;
+/* ── rendering: church sprite sheets (img/act4/church/) via shared dgnFoes.paint + hazards from data ── */
+const ARMOUR_CLIPS = ['helm', 'pauldron', 'cuirass', 'maul', 'gauntlet', 'greave', 'tabard'] as const;
 
-function bakeSheet(NEU: any, key: string, tone: readonly [number, number, number], rim: readonly [number, number, number]): Baked {
-  const sh = NEU?.dgSheets?.[key], im = sh && NEU?.dungeonLook?.sheet ? NEU.dungeonLook.sheet(key) : null;
-  if (!im || typeof document === 'undefined') return null;
-  const cached = key === 'dgPaladin' ? paladinBaked : hammerBaked;
-  if (cached && cached.src === im) return cached;
-  const iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height;
-  const fw = sh.fw || iw, fh = sh.fh || ih, frames = Math.max(1, Math.min(sh.frames || 1, Math.floor(ih / fh)));
-  if (!iw || !ih || fw > iw || fh > ih) return null;
-  const cv = document.createElement('canvas'); cv.width = fw + 2; cv.height = (fh + 2) * frames;
-  const g = cv.getContext?.('2d'); if (!g) return null;
-  const srcCv = document.createElement('canvas'); srcCv.width = fw; srcCv.height = fh;
-  const sg = srcCv.getContext?.('2d'); if (!sg) return null;
-  const dst = g.createImageData(cv.width, cv.height), dd = dst.data;
-  try {
-    for (let fr = 0; fr < frames; fr++) {
-      sg.clearRect(0, 0, fw, fh); sg.drawImage(im, 0, fr * fh, fw, fh, 0, 0, fw, fh);
-      const sd = sg.getImageData(0, 0, fw, fh).data, oy = fr * (fh + 2);
-      const ok = (x: number, y: number) => x >= 0 && y >= 0 && x < fw && y < fh && sd[(y * fw + x) * 4 + 3] > 100;
-      for (let y = -1; y <= fh; y++) for (let x = -1; x <= fw; x++) {
-        const di = ((oy + y + 1) * (fw + 2) + (x + 1)) * 4;
-        if (ok(x, y)) {
-          const si = (y * fw + x) * 4;
-          let r = sd[si], gr = sd[si + 1], b = sd[si + 2];
-          const l = r * 0.3 + gr * 0.55 + b * 0.15;
-          r = l * 1.12 + (r - l) * 0.35 + 8;
-          gr = l * 1.02 + (gr - l) * 0.30 + 4;
-          b = l * 1.10 + (b - l) * 0.30 + 12;
-          dd[di] = Math.max(0, Math.min(255, Math.round(r * tone[0])));
-          dd[di + 1] = Math.max(0, Math.min(255, Math.round(gr * tone[1])));
-          dd[di + 2] = Math.max(0, Math.min(255, Math.round(b * tone[2])));
-          dd[di + 3] = 255;
-        } else if (ok(x - 1, y) || ok(x + 1, y) || ok(x, y - 1) || ok(x, y + 1)) {
-          dd[di] = rim[0]; dd[di + 1] = rim[1]; dd[di + 2] = rim[2]; dd[di + 3] = 230;
-        }
-      }
-    }
-    g.putImageData(dst, 0, 0);
-    (cv as any).__neuStatic = true;
-    const entry = { src: im, cv, fw, fh, frames };
-    if (key === 'dgPaladin') paladinBaked = entry; else hammerBaked = entry;
-    return entry;
-  } catch {
-    return null;
+function eighth(a: number, n = 8): number {
+  return ((Math.round(a / (Math.PI / 4)) % n) + n) % n;
+}
+
+/** Exact frame row on chSexton for every Sexton state (matches scripts/dungeon/build-foes.mjs). */
+function frameOfSexton(s: SextonSim, sh: any, still: boolean): number {
+  const cl = sh && sh.clips;
+  if (!cl) return 0;
+  const tick = still ? 0 : s.t;
+  if (s.state === 'idle' || s.state === 'dying') return cl.idle[0] + (Math.floor(tick / 14) % cl.idle[1]);
+  if (s.state === 'stagger') {
+    const el = TUNE.stagger - s.staggerT;
+    return cl.stagger[0] + (el < 6 ? 0 : el < 14 ? 1 : 2);
   }
+  if (s.hurtFlash > 0 && s.movePhase !== 'warn' && s.movePhase !== 'active') return cl.hurt[0];
+  if (s.state === 'fight' && s.move === 'hammer') {
+    if (s.movePhase === 'warn') {
+      const w = warnFrames(TUNE.hammerWarn, s.hard);
+      return cl.hammer[0] + (s.phaseT / Math.max(1, w) < 0.55 ? 0 : 1);
+    }
+    if (s.movePhase === 'active') {
+      const hm = s.hz.find((hz) => !hz.dead && hz.look === 'hammer');
+      return cl.hammer[0] + (hm?.leg === 'back' ? 4 : hm?.leg === 'hang' ? 3 : 2);
+    }
+  }
+  if (s.state === 'fight' && s.move === 'shoulder') {
+    if (s.movePhase === 'warn') {
+      const w = warnFrames(TUNE.shoulderWarn, s.hard);
+      return cl.charge[0] + (s.phaseT / Math.max(1, w) < 0.5 ? 0 : 1);
+    }
+    if (s.movePhase === 'active') {
+      return cl.charge[0] + 2 + (Math.floor((still ? 0 : s.phaseT) / 4) % 4);
+    }
+  }
+  if (s.state === 'fight' && s.move === 'toll') {
+    if (s.movePhase === 'warn') {
+      const w = warnFrames(TUNE.tollWarn, s.hard);
+      return cl.toll[0] + (s.phaseT / Math.max(1, w) < 0.5 ? 0 : 1);
+    }
+    if (s.movePhase === 'active') {
+      return cl.toll[0] + (s.phaseT < 3 ? 2 : s.phaseT < 6 ? 3 : 4);
+    }
+    if (s.movePhase === 'rest' && s.phaseT < 10) return cl.toll[0] + 4;
+  }
+  if (s.state === 'returning' || Math.abs(s.vx) > 0.2) return cl.walk[0] + (Math.floor(tick / 7) % cl.walk[1]);
+  return cl.guard[0] + (Math.floor(tick / 12) % cl.guard[1]);
 }
 
 function dotLine(c: any, x0: number, y0: number, x1: number, y1: number, col: string, gap = 6): void {
@@ -759,69 +762,30 @@ function drawGreatBellRings(c: any, d: Dgn, camX: number, camY: number): void {
   }
 }
 
-function drawArmorPiece(c: any, p: ArmorPiece, camX: number, camY: number): void {
-  const w = p.w, h = p.h, hw = Math.floor(w / 2), hh = Math.floor(h / 2), sh = p.shape ?? 4;
+function drawArmorPiece(c: any, p: ArmorPiece, NEU: any, camX: number, camY: number, still: boolean): void {
+  const sh = NEU?.dgSheets?.chArmour;
+  const paint = NEU?.dgnFoes?.paint;
+  if (sh && paint) {
+    const clip = sh.clips[ARMOUR_CLIPS[p.shape ?? 4] || 'gauntlet'];
+    if (clip) {
+      const fr = clip[0] + (clip[1] === 1 || still ? 0 : eighth(p.rot, clip[1]));
+      paint(c, 'chArmour', fr, p.x - sh.fw / 2 - camX, p.y - sh.fh / 2 - camY, false, p.x, p.y);
+      return;
+    }
+  }
+  const w = p.w, h = p.h, hw = Math.floor(w / 2), hh = Math.floor(h / 2);
   c.save();
   c.translate(Math.round(p.x - camX), Math.round(p.y - camY));
-  c.rotate(p.rot);
-  if (sh === 0) {
-    /* domed helm with visor slit */
-    c.fillStyle = '#07050C'; c.fillRect(-hw, -hh - 1, w, h + 1); c.fillRect(-hw - 1, -hh + 2, w + 2, h - 2);
-    c.fillStyle = p.c; c.fillRect(-hw + 1, -hh, w - 2, h - 1); c.fillRect(-hw, -hh + 2, w, h - 3);
-    c.fillStyle = p.edge; c.fillRect(-hw + 2, -hh, w - 4, 2);
-    c.fillStyle = '#07050C'; c.fillRect(-hw + 2, 0, w - 4, 2); /* visor slit */
-    c.fillStyle = p.edge; c.fillRect(-1, -hh - 1, 2, h - 2); /* nose ridge */
-  } else if (sh === 1) {
-    /* arched pauldron */
-    c.fillStyle = '#07050C'; c.fillRect(-hw - 1, -hh + 1, w + 2, h - 1); c.fillRect(-hw + 1, -hh - 1, w - 2, h);
-    c.fillStyle = p.c; c.fillRect(-hw, -hh + 1, w, h - 2); c.fillRect(-hw + 2, -hh, w - 4, h - 1);
-    c.fillStyle = p.edge; c.fillRect(-hw + 2, -hh, w - 4, 2);
-  } else if (sh === 2) {
-    /* tapered cuirass */
-    c.fillStyle = '#07050C'; c.fillRect(-hw - 1, -hh - 1, w + 2, Math.ceil(h * 0.65)); c.fillRect(-hw + 1, -hh + 2, w - 2, h - 1);
-    c.fillStyle = p.c; c.fillRect(-hw, -hh, w, Math.ceil(h * 0.55)); c.fillRect(-hw + 2, -hh + 2, w - 4, h - 3);
-    c.fillStyle = p.edge; c.fillRect(-hw + 1, -hh, w - 2, 2); c.fillRect(-1, -hh + 2, 2, h - 5);
-  } else if (sh === 3) {
-    /* pointed tower shield */
-    c.fillStyle = '#07050C'; c.fillRect(-hw - 1, -hh - 1, w + 2, h - 4); c.fillRect(-hw + 1, hh - 6, w - 2, 5); c.fillRect(-2, hh - 2, 4, 3);
-    c.fillStyle = p.c; c.fillRect(-hw, -hh, w, h - 5); c.fillRect(-hw + 2, hh - 6, w - 4, 4); c.fillRect(-1, hh - 2, 2, 2);
-    c.fillStyle = p.edge; c.fillRect(-hw, -hh, w, 2); c.fillRect(-1, -hh + 2, 2, h - 6); c.fillRect(-hw + 1, -3, w - 2, 2);
-  } else {
-    /* gauntlet / greave */
-    c.fillStyle = '#07050C'; c.fillRect(-hw - 1, -hh - 1, w + 2, h + 2);
-    c.fillStyle = p.c; c.fillRect(-hw, -hh, w, h);
-    c.fillStyle = p.edge; c.fillRect(-hw, -hh, w, 2);
-  }
+  c.rotate(still ? 0 : p.rot);
+  c.fillStyle = '#07050C'; c.fillRect(-hw - 1, -hh - 1, w + 2, h + 2);
+  c.fillStyle = p.c; c.fillRect(-hw, -hh, w, h);
+  c.fillStyle = p.edge; c.fillRect(-hw, -hh, w, 2);
   c.restore();
-}
-
-let flashCv: HTMLCanvasElement | null = null;
-/** Draw a crisp 1 px glint/flash outline around the sprite, then paint the shaded armor sprite intact on top. */
-function drawPaladinOutlined(c: any, pal: NonNullable<Baked>, fr: number, fw: number, fh: number, col: string): void {
-  if (typeof document === 'undefined') {
-    c.drawImage(pal.cv, 0, fr * fh, fw, fh, -fw / 2, 0, fw, fh);
-    return;
-  }
-  if (!flashCv) { flashCv = document.createElement('canvas'); (flashCv as any).__neuStatic = true; }
-  if (flashCv.width !== fw || flashCv.height !== fh) { flashCv.width = fw; flashCv.height = fh; }
-  const g = flashCv.getContext?.('2d');
-  if (g) {
-    g.clearRect(0, 0, fw, fh);
-    g.globalCompositeOperation = 'source-over';
-    g.drawImage(pal.cv, 0, fr * fh, fw, fh, 0, 0, fw, fh);
-    g.globalCompositeOperation = 'source-atop';
-    g.fillStyle = col;
-    g.fillRect(0, 0, fw, fh);
-    c.drawImage(flashCv, -fw / 2 - 1, 0, fw, fh);
-    c.drawImage(flashCv, -fw / 2 + 1, 0, fw, fh);
-    c.drawImage(flashCv, -fw / 2, -1, fw, fh);
-    c.drawImage(flashCv, -fw / 2, 1, fw, fh);
-  }
-  c.drawImage(pal.cv, 0, fr * fh, fw, fh, -fw / 2, 0, fw, fh);
 }
 
 function drawSim(c: any, s: SextonSim, d: Dgn, camX: number, camY: number): void {
   const still = d.reduced();
+  const paint = d.NEU?.dgnFoes?.paint;
   /* draw great bell's sound rings whenever in d9 */
   drawGreatBellRings(c, d, camX, camY);
 
@@ -829,7 +793,7 @@ function drawSim(c: any, s: SextonSim, d: Dgn, camX: number, camY: number): void
   if (s.state === 'dying' || s.state === 'gone') {
     for (let i = 0; i < s.pieces.length; i++) {
       if (s.state === 'dying' && s.deathT < i * 3) continue;
-      drawArmorPiece(c, s.pieces[i], camX, camY);
+      drawArmorPiece(c, s.pieces[i], d.NEU, camX, camY, still);
     }
     if (s.state === 'gone') return;
   }
@@ -929,15 +893,11 @@ function drawSim(c: any, s: SextonSim, d: Dgn, camX: number, camY: number): void
         circleRing(c, Math.round(tx), Math.round(ty), 6, u > 0.7 ? '#FFE8A0' : '#968662');
       }
       const hx = Math.round(h.x - camX), hy = Math.round(h.y - camY);
-      const hm = bakeSheet(d.NEU, 'dgHammer', h.ret ? [1.2, 1.05, 0.7] : [0.95, 0.9, 1.0], h.ret ? [246, 224, 184] : [40, 32, 60]);
+      const hm = d.NEU?.dgSheets?.chMaul;
       if (h.ret) circleRing(c, hx, hy, h.r + 5, '#FFE8A0');
-      if (hm) {
-        c.save();
-        c.translate(hx, hy);
-        c.rotate(still ? 0 : h.a);
-        c.imageSmoothingEnabled = false;
-        c.drawImage(hm.cv, 0, 0, hm.fw + 2, hm.fh + 2, -(hm.fw + 2) / 2, -(hm.fh + 2) / 2, hm.fw + 2, hm.fh + 2);
-        c.restore();
+      if (hm && paint) {
+        const fr = hm.clips.spin[0] + (still ? 0 : eighth(h.a, hm.clips.spin[1]));
+        paint(c, 'chMaul', fr, h.x - hm.fw / 2 - camX, h.y - hm.fh / 2 - camY, false, h.x, h.y, { flash: h.ret ? 0.35 : 0 });
       } else {
         c.fillStyle = '#07050C'; c.fillRect(hx - 10, hy - 10, 20, 20);
         c.fillStyle = h.ret ? '#FFE8A0' : '#968662'; c.fillRect(hx - 8, hy - 8, 16, 16);
@@ -947,52 +907,22 @@ function drawSim(c: any, s: SextonSim, d: Dgn, camX: number, camY: number): void
 
   /* ── draw Sexton body ── */
   const sx = Math.round(s.x - camX), sy = Math.round(s.y - camY);
-  const pal = bakeSheet(d.NEU, 'dgPaladin', [0.62, 0.56, 0.76], [40, 32, 60]);
+  const sh = d.NEU?.dgSheets?.chSexton;
   const shakeX = !still && s.hurtFlash > 0 ? ((s.t & 1) ? 2 : -2) : 0;
-  let frame = 0;
-  if (s.state === 'idle' || s.state === 'stagger' || s.state === 'dying') frame = 4; /* kneeling */
-  else if (s.state === 'fight' && s.move === 'toll' && s.movePhase === 'warn') frame = 0; /* upright, hammer raised above */
-  else if (s.state === 'fight' && s.move === 'shoulder' && s.movePhase === 'active') frame = 2 + ((s.t >> 2) % 4);
-  else if (s.state === 'returning' || Math.abs(s.vx) > 0.2) frame = 1 + ((s.t >> 3) % 8);
-  else frame = 0;
-  frame = Math.min(11, Math.max(0, frame));
 
   /* During death, kneeling sprite fades out quickly as armor pieces scatter */
   const bodyAlpha = s.state === 'dying' ? Math.max(0, 1 - s.deathT / 14) : 1;
   if (bodyAlpha > 0.02) {
     c.save();
     c.globalAlpha = bodyAlpha;
-    if (pal) {
-      const fr = Math.min(11, pal.frames - 1, Math.max(0, frame));
-      const fh = pal.fh + 2, fw = pal.fw + 2;
-      c.translate(sx + shakeX, sy - fh + 2);
-      if (s.face > 0) c.scale(-1, 1); /* Terraria NPC_290 faces left naturally */
-      c.imageSmoothingEnabled = false;
-      const hammerWarn = s.state === 'fight' && s.move === 'hammer' && s.movePhase === 'warn';
-      if (s.hurtFlash > 0) drawPaladinOutlined(c, pal, fr, fw, fh, '#F0E6D2');
-      else if (hammerWarn) drawPaladinOutlined(c, pal, fr, fw, fh, '#FFE8A0');
-      else c.drawImage(pal.cv, 0, fr * fh, fw, fh, -fw / 2, 0, fw, fh);
+    if (sh && paint) {
+      const fr = frameOfSexton(s, sh, still);
+      paint(c, 'chSexton', fr, sx + shakeX - sh.fw / 2, sy - sh.fh + 2, s.face < 0, s.cx, s.cy, { flash: s.hurtFlash > 0 ? Math.min(1, s.hurtFlash / 4) : 0 });
     } else {
       c.fillStyle = '#07050C'; c.fillRect(sx - 17 + shakeX, sy - 46, 34, 46);
       c.fillStyle = s.hurtFlash > 0 ? '#E8DCC8' : '#706884'; c.fillRect(sx - 16 + shakeX, sy - 44, 32, 44);
     }
     c.restore();
-  }
-
-  /* raised hammer overhead during toll warn */
-  if (s.state === 'fight' && s.move === 'toll' && s.movePhase === 'warn') {
-    const hm = bakeSheet(d.NEU, 'dgHammer', [1.1, 1.0, 0.8], [246, 224, 184]);
-    const hy = sy - 58;
-    if (hm) {
-      c.save();
-      c.translate(sx + s.face * 4, hy);
-      c.rotate(s.face * -0.4);
-      c.imageSmoothingEnabled = false;
-      c.drawImage(hm.cv, 0, 0, hm.fw + 2, hm.fh + 2, -(hm.fw + 2) / 2, -(hm.fh + 2) / 2, hm.fw + 2, hm.fh + 2);
-      c.restore();
-    } else {
-      c.fillStyle = '#FFE8A0'; c.fillRect(sx - 8, hy - 8, 16, 16);
-    }
   }
 
   /* small stagger stars/ring */

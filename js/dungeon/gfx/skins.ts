@@ -30,7 +30,7 @@ type Show = (e: Live, x: number, y: number, s: Stage) => void;
 /* a picture that depends on a number or a place, made once for each */
 function each(make: (n: number) => Skin): (n: number) => Skin { const m = new Map<number, Skin>(); return (n) => { let s = m.get(n); if (!s) m.set(n, s = make(n)); return s; }; }
 /** the edge a foot stands on */
-const lip = (x: number, y: number, w: number, c: RGB = BONE): void => { for (let i = 0; i < w; i++) put(x + i, y, c, 0, -0.85, 1, 2, 0.3); };
+const lip = (x: number, y: number, w: number, c: RGB = BONE): void => { for (let i = 0; i < w; i++) { put(x + i, y, c, 0, -0.85, 1, 2, 0.55); put(x + i, y + 1, c, 0, -0.6, 1, 2, 0.25); } };
 /** the one draught every hanging thing shares, px: a·sin(2πt/280 + x/90) */
 export const draught = (x: number, t: number, a = 2): number => t ? Math.round(a * Math.sin(2 * Math.PI * t / 280 + x / 90)) : 0;
 

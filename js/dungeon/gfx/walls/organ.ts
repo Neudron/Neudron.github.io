@@ -13,19 +13,19 @@ const DAMP: RGB = [28, 24, 34];
 
 function chip(x: number, y: number): void {
   const h = hash(x >> 1, y >> 1, 301);
-  if (h > 0.988) { toward(MORTAR, 0.72); px.ny = 0.45; px.ao *= 0.8; }
-  else if (hash(x >> 1, (y >> 1) - 1, 301) > 0.988) px.ny = -0.6;
+  if (h > 0.9985) { toward(MORTAR, 0.72); px.ny = 0.45; px.ao *= 0.8; }
+  else if (hash(x >> 1, (y >> 1) - 1, 301) > 0.9985) px.ny = -0.6;
 }
 
 function soot(x: number, y: number): void {
-  /* stands at (1400, 680) & (1864, 680); candles at (1512, 472), (1656, 504), (1800, 472) */
+  /* stands at (1400, 680) & (1864, 680); candles at (1608, 440), (1720, 440), (1464, 504) */
   if (y < 680 && 680 - y < 90) {
     const h = 680 - y, s = Math.min(Math.abs(x - 1400), Math.abs(x - 1864));
     if (s < 8 + h * 0.13 + hash(x >> 2, y >> 3, 302) * 5) { toward(SOOT, 0.35 * (1 - h / 100)); return; }
   }
-  const c1 = Math.abs(x - 1512), hc1 = 468 - y;
-  const c2 = Math.abs(x - 1656), hc2 = 500 - y;
-  const c3 = Math.abs(x - 1800), hc3 = 468 - y;
+  const c1 = Math.abs(x - 1608), hc1 = 436 - y;
+  const c2 = Math.abs(x - 1720), hc2 = 436 - y;
+  const c3 = Math.abs(x - 1464), hc3 = 500 - y;
   if (hc1 > 0 && hc1 < 64 && c1 < 6 + hc1 * 0.12) toward(SOOT, 0.32 * (1 - hc1 / 72));
   else if (hc2 > 0 && hc2 < 68 && c2 < 6 + hc2 * 0.12) toward(SOOT, 0.32 * (1 - hc2 / 78));
   else if (hc3 > 0 && hc3 < 64 && c3 < 6 + hc3 * 0.12) toward(SOOT, 0.32 * (1 - hc3 / 72));

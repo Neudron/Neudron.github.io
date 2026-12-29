@@ -177,7 +177,44 @@
   }
   function kd(name) { return kinds[name] || (kinds[name] = {}); }
   function inDungeon() { var L = P.level0(); return !!L && L.tileset === 'dungeon'; }
-  kd('sign').draw = function (c, x, y) { cut(c, 'dgSign', 0, 0, 32, 32, x - 8, y - 16); };
+  /* Sleek carved gothic wall-plaque for t0 tutorial stations (replaces the outdoor wooden signpost). */
+  function tPlaqueSpr(key) {
+    return P.spr('tplq_' + key, 14, 14, function (R) {
+      /* dark obsidian bevelled stone tablet */
+      R(1, 0, 12, 14, INK); R(0, 1, 14, 12, INK);
+      R(1, 1, 12, 12, '#28223A'); R(1, 1, 12, 1, '#4C4268'); R(1, 1, 1, 12, '#3C3454');
+      R(1, 12, 12, 1, '#161124'); R(12, 1, 1, 12, '#161124');
+      R(2, 2, 10, 10, '#1B152A');
+      /* corner studs */
+      R(2, 2, 1, 1, '#685E88'); R(11, 2, 1, 1, '#685E88'); R(2, 11, 1, 1, '#685E88'); R(11, 11, 1, 1, '#685E88');
+      /* crisp verb glyph in glowing cyan/gold */
+      var g = '#8CE8FF', hi = '#E8FFFF', au = '#FFD36A';
+      if (key === 'jump') {
+        R(6, 3, 2, 8, g); R(5, 4, 4, 2, g); R(4, 5, 6, 1, g); R(6, 3, 2, 2, hi);
+      } else if (key === 'dash') {
+        R(3, 6, 8, 2, g); R(8, 4, 2, 6, g); R(10, 5, 1, 4, hi); R(3, 6, 3, 1, hi);
+      } else if (key === 'crate') {
+        R(4, 9, 2, 2, g); R(5, 8, 2, 2, g); R(6, 7, 2, 2, g); R(7, 6, 2, 2, g); R(8, 4, 2, 3, hi); R(9, 4, 1, 1, hi);
+      } else if (key === 'armour') {
+        R(6, 3, 2, 8, au); R(3, 6, 8, 2, au); R(5, 5, 4, 4, '#FFF4B8'); R(6, 6, 2, 2, '#FFFFFF');
+      } else if (key === 'shot') {
+        R(4, 5, 6, 4, g); R(5, 4, 4, 6, g); R(6, 5, 3, 3, hi); R(3, 7, 2, 1, '#3AA8CC');
+      } else if (key === 'spell') {
+        R(6, 3, 2, 8, '#FF7AC4'); R(4, 5, 6, 4, '#FF7AC4'); R(5, 5, 4, 3, '#FFC8E8'); R(6, 6, 2, 2, '#FFFFFF');
+      } else {
+        /* chest / equip */
+        R(4, 5, 6, 5, au); R(4, 5, 6, 1, '#FFF4B8'); R(4, 7, 6, 1, '#6A4C10'); R(6, 7, 2, 2, '#FFFFFF');
+      }
+    });
+  }
+  kd('sign').draw = function (c, x, y, e) {
+    if (e && e.key) {
+      var s = tPlaqueSpr(e.key), py = e.key === 'dash' ? y - 15 : y - 24;
+      c.drawImage(s.cv, 0, 0, 14, 14, x + 1, py, 14, 14);
+      return;
+    }
+    cut(c, 'dgSign', 0, 0, 32, 32, x - 8, y - 16);
+  };
   kd('keeper').draw = function (c, x, y) { cut(c, 'dgKeeper', 0, 0, 40, 56, x - 12, y + 16 - 56); };
   /* the painting hangs IN the wall: a dark niche recess, a dust sheet over it
      until painting_found, then the gilt frame. The Z prompt floats above in
@@ -345,12 +382,16 @@
       R(6, 4, 2, 5, '#D8FFFF'); R(7, 3, 1, 2, '#FFFFFF'); R(9, 8, 1, 4, '#146878');
     });
   }
-  function tcpSpr() {
-    return P.spr('tcp', 16, 16, function (R) {
-      /* grounded plinth + pole + finial */
-      R(3, 13, 10, 3, INK); R(4, 14, 8, 2, '#4A465C'); R(4, 14, 8, 1, '#8A86A0');
-      R(6, 3, 4, 11, INK); R(7, 3, 2, 11, '#8A7A58'); R(7, 3, 1, 11, '#D8C89E');
-      R(6, 1, 4, 3, INK); R(7, 2, 2, 1, '#FFF4B8');
+  function tcpSpr(lit) {
+    return P.spr('tcp' + (lit ? '1' : '0'), 14, 10, function (R) {
+      /* low gothic stone floor brazier flush at y = 10 */
+      R(1, 7, 12, 3, INK); R(2, 8, 10, 2, '#3C3650'); R(2, 8, 10, 1, '#686084');
+      R(3, 4, 8, 4, INK); R(4, 5, 6, 3, '#28223A'); R(4, 5, 6, 1, '#585072');
+      if (lit) {
+        R(5, 2, 4, 3, '#FF9E30'); R(6, 1, 2, 3, '#FFD36A'); R(6, 2, 2, 1, '#FFF6C0');
+      } else {
+        R(5, 4, 4, 1, '#4A4264');
+      }
     });
   }
   kd('tdoor').draw = function (c, x, y) { var s = tdoorSpr(); c.drawImage(s.cv, 0, 0, 24, 32, x - 4, y - 16, 24, 32); };
@@ -377,15 +418,11 @@
     P.glow(c, x + 8, y + 8 + dy, 15, '#9AF0FF', 0.45);
     c.drawImage(s.cv, 0, 0, 16, 16, x, y + dy, 16, 16);
   };
-  kd('tcp').draw = function (c, x, y, e, now) {
-    var s = tcpSpr(), f = reducedNow() ? 0 : (((now / 180) | 0) % 3), i, off;
-    c.drawImage(s.cv, 0, 0, 16, 16, x, y, 16, 16);
-    for (i = 0; i < 6; i++) {
-      off = (((i + f) % 3) === 0) ? 1 : 0;
-      P.fr(c, x + 9 + i, y + 3 + off, 1, 4 - (i >> 2), '#B8861A');
-      P.fr(c, x + 9 + i, y + 3 + off, 1, 2 - (i >> 3), '#FFD36A');
-      P.fr(c, x + 9 + i, y + 3 + off, 1, 1, '#FFF4B8');
-    }
+  kd('tcp').draw = function (c, x, y, e) {
+    var L = P.level0(), lit = !!(L && L.spawn && L.spawn.x === e.x && L.spawn.y === e.y);
+    var s = tcpSpr(lit);
+    if (lit) P.glow(c, x + 8, y + 8, 14, '#FFD36A', 0.35);
+    c.drawImage(s.cv, 0, 0, 14, 10, x + 1, y + 6, 14, 10);
   };
   kd('tleave').draw = function () {};
 

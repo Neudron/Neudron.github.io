@@ -5,15 +5,15 @@
    Prints seconds of perfect play; exit 1 when a leg fails, or when he gets out of the belfry with floor 1 and its gate shut. scripts/dungeon/walk.mjs is the same on the running game. */
 import { execFile } from 'node:child_process';
 import os from 'node:os';
-import { H, W, ents, g, plugs, solid } from '../../js/dungeon/map.ts';
+import { H, SPAWN, W, ents, foes, g, lamps, plugs, solid } from '../../js/dungeon/map.ts';
 import { load } from '../polt/headless.mjs';
 
 /* name, from, to (tiles, the feet on the bottom of it), water row, pipe set that stands up */
 const LEGS = [
-  ['bed to the hole', [18, 14], [64, 43]], ['belfry to organ', [64, 43], [87, 43]], ['organ to nave', [87, 43], [118, 53], 0, 'A'], ['nave to crossing', [118, 53], [80, 68]],
-  ['crossing to scriptorium', [80, 68], [57, 68]], ['scriptorium to vestry', [57, 68], [10, 91]], ['vestry to cistern', [10, 91], [52, 80]], ['cistern, high, to valve 1', [52, 80], [75, 80], 82],
+  ['bed to the hole', [18, 14], [64, 43]], ['belfry to organ', [64, 43], [87, 43]], ['organ to nave', [87, 43], [118, 55], 0, 'A'], ['nave to crossing', [118, 55], [80, 68]],
+  ['crossing to scriptorium', [80, 68], [57, 68]], ['scriptorium to vestry', [57, 68], [10, 92]], ['vestry to cistern', [10, 92], [52, 80]], ['cistern, high, to valve 1', [52, 80], [75, 80], 82],
   ['valve 1 to valve 2', [75, 80], [97, 84], 86], ['valve 2 to ossuary', [97, 84], [119, 116], 91], ['ossuary to crossing', [119, 116], [76, 116]], ['crossing to oubliette', [76, 116], [57, 116]],
-  ['oubliette to bell', [57, 116], [10, 140]], ['bell to narthex', [10, 140], [86, 140]], ['narthex to bone door', [86, 140], [113, 140]],
+  ['oubliette to bell', [57, 116], [21, 140]], ['bell to narthex', [21, 140], [86, 140]], ['narthex to bone door', [86, 140], [113, 140]],
 ];
 const SHUT = LEGS.length, DROP = SHUT + 1;   /* two more: the shut hole must hold, and the open one is the way back after a death */
 const MOVES = ['d', 'a', 'space d', 'space a', 'space', 'dash d', 'dash a', 'dash w', 'dash w d', 'dash w a', 'dash s d', 'dash s a', 'shift w', 'shift d', 'shift a', 'space shift d', 'space shift a', 's', '']
@@ -49,6 +49,16 @@ export function world(from, to, water, set, open, lock) {
   const map = { id: 'route', rooms: [{ name: 'route', x: 0, y: 0, w: W * 8, h: H * 8, fg: G.map((r) => r.map((c) => (solid(c) ? 'A' : '0')).join('')), bg: [], dark: false, down: false, spawns: [[from[0] * 8 + 4, from[1] * 8 + 8]], ents: E, trig: [] }] };
   return { map, far: distances(to, (x, y) => solid(G[y][x]) || G[y][x] === '^'), spike: (x, y) => G[y]?.[x] === '^' };
 }
+/** what is there to find: every stand, bell, valve, heart, rope and hidden thing, from the spawn of its zone: [name, from, to, water row, pipe set] */
+export const FINDS = [...lamps.filter((l) => l.kind === 'stand').map((l) => ({ ...l, t: 'stand ' + l.c })), ...ents.filter((e) => ['bell', 'valve', 'heart', 'secret', 'mimic', 'prisoner', 'rope', 'bench', 'greatbell'].includes(e.t))]
+  .map((e) => [e.t + ' ' + e.x + ',' + e.y, SPAWN['d' + e.z], [e.x, e.y], e.z !== 6 ? 0 : e.t === 'heart' || e.t === 'rope' ? 91 : 82, 'A']);
+/** where he can come into a room, tiles: the spawns, and both ends of every passage */
+export const WAYS = [...Object.values(SPAWN), [64, 43], [82, 43], [86, 43], [118, 50], [86, 68], [81, 68], [64, 68], [59, 68], [10, 69], [45, 90], [48, 80], [118, 99], [86, 116], [81, 116], [64, 116], [59, 116], [22, 116], [10, 124], [81, 140], [84, 140]];
+/** foes that wait closer than 6 tiles to a way in, in stone, or with nothing to stand on */
+export const badFoes = () => foes.filter((f) => {
+  let y = f.y + 1; while (y < H && !solid(g[y][f.x]) && g[y][f.x] !== '=') y++;
+  return g[f.y][f.x] !== '.' || (['bones', 'cantor', 'necro'].includes(f.k) && y !== f.y + 1) || WAYS.some(([x, w]) => Math.hypot(f.x - x, f.y - w) < 6);
+}).map((f) => f.k + ' ' + f.x + ',' + f.y);
 /** beam search on the kernel as it stands, over the bodies in `list`: ticks of the way found, 0 = none; best = the nearest he came, in tiles; keys = [ticks, keys] to press. The kernel is put back */
 export function search(C, w, list = C.ents) {
   const left = () => { const p = C.player, x = p.x >> 3, y = (p.y - 5) >> 3; return x < 0 || y < 0 || x >= W || y >= H ? 1e6 : w.far[y * W + x]; };
@@ -84,12 +94,12 @@ export async function leg(i, open) {
   const C = (await load()).cel, go = (...a) => { const w = world(...a); C.start(w.map, { intro: false }); const { ticks, best } = search(C, w); return { ticks, best }; };
   if (i === SHUT) { const r = go([64, 43], [64, 60], 0, '', false, true); return { ...r, ok: !r.ticks, name: 'is the shut hole shut?' }; }
   if (i === DROP) { const r = drop(C); return { ...r, ok: !!r.ticks, name: 'after a death: spire to bell' }; }
-  const [name, from, to, water, set] = LEGS[i], r = go(from, to, water, set, open); return { ...r, ok: !!r.ticks, name };
+  const [name, from, to, water, set] = i > DROP ? FINDS[i - DROP - 1] : LEGS[i], r = go(from, to, water, set, open); return { ...r, ok: !!r.ticks, name };
 }
 /** every leg asked for, spread over the cores: [{ i, open, ok, ticks, best, name }] */
 export async function prove(only = [], states = [false, true]) {
   const jobs = [];
-  for (const open of states) for (let i = 0; i <= DROP; i++) if ((!only.length || only.includes(i)) && (i < SHUT || (i === SHUT) === !open)) jobs.push({ i, open });
+  for (const open of states) for (let i = 0; i <= DROP + FINDS.length; i++) if ((!only.length || only.includes(i)) && (i < SHUT || (i === SHUT || i > DROP) === !open)) jobs.push({ i, open });
   const out = [], next = async () => {
     for (let j = jobs.shift(); j; j = jobs.shift()) out.push(await new Promise((ok, no) => execFile(process.execPath, ['--no-warnings', import.meta.filename], { env: { ...process.env, LEG: JSON.stringify(j) } }, (e, so, se) => e ? no(new Error('leg ' + j.i + ': ' + se.slice(0, 400))) : ok({ ...j, ...JSON.parse(so) }))));
   };
@@ -101,5 +111,6 @@ if (process.argv[1] === import.meta.filename) {
   const a = process.argv.slice(2), R = await prove(a.filter((x) => /^\d+$/.test(x)).map(Number), a.includes('--open') ? [true] : a.includes('--shut') ? [false] : [false, true]);
   for (const r of R) console.log(r.ok ? 'ok  ' : 'FAIL', r.open ? 'open' : 'shut', String(r.i).padStart(2), r.name.padEnd(30), r.ticks ? (r.ticks / 60).toFixed(1) + ' s' : r.best >= 1e6 ? 'walled in' : 'closest ' + r.best + ' tiles');
   for (const open of [false, true]) { const L = R.filter((r) => r.open === open && r.i < SHUT); if (L.length === SHUT) console.log('whole descent, floors ' + (open ? 'open' : 'shut') + ', perfect play:', (L.reduce((n, r) => n + r.ticks, 0) / 60).toFixed(0), 's'); }
-  process.exitCode = R.every((r) => r.ok) ? 0 : 1;
+  const bad = badFoes(); if (bad.length) console.log('FAIL foes too close to a way in, or in no place to stand:', bad.join('; '));
+  process.exitCode = R.every((r) => r.ok) && !bad.length ? 0 : 1;
 }

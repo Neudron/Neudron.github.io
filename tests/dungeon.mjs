@@ -1,7 +1,7 @@
 /* dungeon.mjs — the church that sank: zones, routes, hole plugs, flags/saves, old saves, death rules, stands, movers, shade & light, great bell.
    Run: node tests/dungeon.mjs */
 import { boot, arena, step, result } from './lib/dgnpolt.mjs';
-import { prove } from '../scripts/dungeon/route.mjs';
+import { prove, FINDS, WAYS, badFoes } from '../scripts/dungeon/route.mjs';
 import { at as moverAt } from '../js/dungeon/kinds/movers.ts';
 
 let pass = 0, fail = 0;
@@ -25,11 +25,15 @@ console.log('\n1. d0 to d10 open and spawn on a floor');
   ok('one map, 216x148, 11 zones, no signs/plaques left in dgn', P.levels.dgn.w === 216 && P.levels.dgn.h === 148 && D.zones.length === 11 && !P.level0().entities.some((e) => e.t === 'dgnplaque' || e.t === 'sign'));
 }
 
-console.log('\n2. every leg reached on the real kernel (scripts/dungeon/route.mjs)');
+console.log('\n2. every leg, find, and foe rule on the real kernel (scripts/dungeon/route.mjs)');
 {
   const R = await prove([], [false, true]);
   const failed = R.filter((r) => !r.ok);
+  const missingFinds = FINDS.filter(([name]) => !R.some((r) => !r.open && r.name === name && r.ok)).map(([name]) => name);
+  const bad = badFoes();
   ok('all legs pass shut & open, shut hole holds, open drop reaches bell (' + R.length + ' legs)', failed.length === 0, failed.map((r) => (r.open ? 'open:' : 'shut:') + r.name + ':' + r.best).join(', '));
+  ok('all ' + FINDS.length + ' stands, bells, hearts, secrets, valves, ropes, mimic, prisoner, bench and greatbell are reachable', missingFinds.length === 0, missingFinds.join(', '));
+  ok('every foe is in air, grounded if walker, and >= 6 tiles from all ' + WAYS.length + ' ways in', bad.length === 0, bad.join('; '));
 }
 
 console.log('\n3. hole shut on a fresh save');

@@ -16,13 +16,13 @@ const DAMP: RGB = [32, 24, 30];
 
 function chip(x: number, y: number): void {
   const h = hash(x >> 1, y >> 1, 501);
-  if (h > 0.988) { toward(MORTAR, 0.7); px.ny = 0.45; px.ao *= 0.82; }
-  else if (hash(x >> 1, (y >> 1) - 1, 501) > 0.988) px.ny = -0.6;
+  if (h > 0.9985) { toward(MORTAR, 0.7); px.ny = 0.45; px.ao *= 0.82; }
+  else if (hash(x >> 1, (y >> 1) - 1, 501) > 0.9985) px.ny = -0.6;
 }
 
 function soot(x: number, y: number): void {
-  /* candle at (200, 1336), warm cluster behind the mage at (488, 1416), (552, 1400), (616, 1416) */
-  const hL = 1332 - y, sL = Math.abs(x - 200);
+  /* candle at (200, 1352), warm cluster behind the mage at (488, 1416), (552, 1400), (616, 1416) */
+  const hL = 1348 - y, sL = Math.abs(x - 200);
   if (hL > 0 && hL < 58 && sL < 6 + hL * 0.12) { toward(SOOT, 0.3 * (1 - hL / 68)); return; }
   if (x > 460 && x < 646 && y < 1404) {
     const h = 1404 - y;

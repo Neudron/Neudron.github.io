@@ -1,17 +1,17 @@
 /* dgn-foes.ts — the church's foes and the hero's soul kit (lane A3, SPEC-FOES).
    Roster: 5 living/shadow foes + 1 trap:
-     u  Skull  (NPC_34)   — drifts, stops, opens jaw, bites through; down-swing gives dash back.
-     a  Bones  (NPC_273)  — walks/runs, hops 1 tile, winds up arm, strikes in front.
-     G  Cantor (NPC_281)  — stands, sings 3 slow souls (95 px/s); swing returns a soul at 2x (2 dmg, dash refill); hit stops his song.
-     N  Necro  (NPC_283)  — one beam with 1 bounce, dotted first; blinks after 3 casts to a glowing spot (24 f).
-     s  Shade  (19x44)    — procedural black + violet rim + bone eyes; stops/leans/circles at candle light; dies in light; never shares a tile.
-     O  Censer (NPC_70)   — pendulum trap on a chain, 7 tiles, period 168 f.
+     u  Skull   drifts, stops, opens jaw, bites through; down-swing gives dash back.
+     a  Bones   walks/runs dragging its axe, hops 1 tile, lifts it overhead, strikes in front.
+     G  Cantor  stands, sings 3 slow souls (95 px/s); swing returns a soul at 2x (2 dmg, dash refill); hit stops his song.
+     N  Necro   one beam with 1 bounce, dotted first; blinks after 3 casts to a glowing spot (24 f).
+     s  Shade   19x44; stops/leans/circles at candle light; dies in light; never shares a tile.
+     O  Censer  pendulum trap on a chain, 7 tiles, period 168 f.
    Sexton (E) lives in js/dungeon/sexton.ts (lane A4).
    State fields exposed on every live foe (for skins/debug):
      st (0 idle/drift, 1 warn, 2 strike, 3 rest, 4 blink-out), t (s left in state), face (-1|1),
      atEdge (boolean, shade stopped at candle light), flash (s remaining), aim ({x,y}|null), path (number[]|null), tp ({x,y,t}|null).
    Single table FOE holds every number and registers on NEU.tune('dungeon.foes').
-   Sprites get frame.mjs's tone pass + 1 px rim baked once per sheet, then scene.tint(x, y) per actor. */
+   Sprites: img/act4/church, painted by scripts/dungeon/build-foes.mjs; paint() lays one frame: body in the room's light, the nearest lamp's rim, what glows. */
 (function () {
   'use strict';
   var NEU = window.NEU = window.NEU || {};
@@ -39,36 +39,30 @@
       wakePad: 112       /* px outside view considered active */
     },
     u: {
-      name: 'skull', s: 'dgSkull', ai: 'skull', hp: 2, v: 60, lungeV: 150,
-      warn: 24, hit: 18, rest: 24, cd: 90, range: 180,
-      tone: [0.9, 0.86, 1], rim: [40, 32, 60]
+      name: 'skull', s: 'chSkull', ai: 'skull', hp: 2, v: 60, lungeV: 150,
+      warn: 24, hit: 18, rest: 24, cd: 90, range: 180
     },
     a: {
-      name: 'bones', s: 'dgBonesB', ai: 'fighter', hp: 3, v: 60, runV: 90, hop: -210,
-      warn: 22, hit: 6, rest: 26, reach: 28, runRange: 96,
-      tone: [0.72, 0.68, 0.86], rim: [36, 28, 54]
+      name: 'bones', s: 'chBones', ai: 'fighter', hp: 3, v: 60, runV: 90, hop: -210,
+      warn: 22, hit: 6, rest: 26, reach: 28, runRange: 96
     },
     G: {
-      name: 'cantor', s: 'dgRagged', ai: 'cantor', hp: 3, v: 0,
+      name: 'cantor', s: 'chCantor', ai: 'cantor', hp: 3, v: 0,
       soulV: 95, soulCount: 3, soulSpread: 0.24, returnMult: 2, returnDmg: 2,
-      warn: 32, hit: 6, rest: 40, range: 320,
-      tone: [0.8, 0.74, 0.9], rim: [36, 28, 54]
+      warn: 32, hit: 6, rest: 40, range: 320
     },
     N: {
-      name: 'necro', s: 'dgNecro', ai: 'necro', hp: 3, v: 0,
+      name: 'necro', s: 'chNecro', ai: 'necro', hp: 3, v: 0,
       bounces: 1, beamLen: 640, casts: 3, tpGlow: 24,
-      warn: 36, hit: 12, rest: 46, range: 360,
-      tone: [0.8, 0.74, 0.9], rim: [36, 28, 54]
+      warn: 36, hit: 12, rest: 46, range: 360
     },
     s: {
-      name: 'shade', s: null, ai: 'shade', hp: 1, v: 70, lungeV: 135,
-      w: 19, h: 44, warn: 28, hit: 20, rest: 32, sepDist: 16, range: 260,
-      body: [9, 7, 15], rim: [102, 92, 138], eye: [234, 226, 240]
+      name: 'shade', s: 'chShade', ai: 'shade', hp: 1, v: 70, lungeV: 135,
+      w: 19, h: 44, warn: 28, hit: 20, rest: 32, sepDist: 16, range: 260
     },
     O: {
-      name: 'censer', s: 'dgBall', ai: 'censer', hp: 0, v: 0,
-      len: 7, period: 168, maxAngle: 0.62,
-      tone: [0.7, 0.62, 0.7], rim: [30, 22, 40]
+      name: 'censer', s: 'chCenser', ai: 'censer', hp: 0, v: 0,
+      len: 7, period: 168, maxAngle: 0.62
     },
     /* High-tier extra spawns (vhard=4, ultrakill=5, finalbreath=6); every spot >= 5.8 tiles from any room entrance */
     extra: [
@@ -105,7 +99,7 @@
     get beam() { return FOE.N.warn / FPS; }
   };
 
-  var foes: any[] = [], shots: any[] = [], pops: any[] = [], fxs: any[] = [], dying: any[] = [];
+  var foes: any[] = [], shots: any[] = [], pops: any[] = [], fxs: any[] = [], dying: any[] = [], heaps: any[] = [];
   var kit: any = null, F = { x: 0, y: 0, fx: 1, fy: 0 }, box = { AX: 0, AY: 0, AW: 640, AH: 360 };
   var lastDir = 0, wineT = 0, hurtStagger = 0, foeFreeze = 0;
 
@@ -154,108 +148,6 @@
     return onScreen(f.x, f.y, pad) || (Math.abs(f.x - hx()) < v.w * 0.8 && Math.abs(f.y - hy()) < v.h * 0.8);
   }
 
-  /* ── baked tone pass + 1 px rim (frame.mjs spr(), once per sheet) ──── */
-  var toned: Record<string, { src: any; cv: HTMLCanvasElement; fw: number; fh: number; frames: number } | null> = {};
-  var shadeCache: HTMLCanvasElement[] | null = null;
-
-  function bakeTone(k, d) {
-    if (!d || !d.s || !d.rim) return null;
-    var sh = sheet(d.s), L = NEU.dungeonLook, im = sh && L && L.sheet ? L.sheet(d.s) : null;
-    if (!im) return null;
-    var cached = toned[d.s];
-    if (cached && cached.src === im) return cached;
-    if (typeof document === 'undefined') return null;
-    var iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height;
-    var fw = sh.fw || iw, fh = sh.fh || ih, frames = Math.max(1, Math.min(sh.frames || 1, Math.floor(ih / fh)));
-    if (!iw || !ih || fw > iw || fh > ih) return null;
-    var cv = document.createElement('canvas');
-    cv.width = fw + 2; cv.height = (fh + 2) * frames;
-    var g = cv.getContext && cv.getContext('2d');
-    if (!g || !g.drawImage || !g.getImageData || !g.putImageData) return null;
-    var srcCv = document.createElement('canvas'); srcCv.width = fw; srcCv.height = fh;
-    var sg = srcCv.getContext && srcCv.getContext('2d');
-    if (!sg || !sg.getImageData) return null;
-    var tone = d.tone || [1, 1, 1], rim = d.rim, desat = tone[0] < 1;
-    var dst = g.createImageData(cv.width, cv.height), dd = dst.data;
-    try {
-      for (var fr = 0; fr < frames; fr++) {
-        sg.clearRect(0, 0, fw, fh);
-        sg.drawImage(im, 0, fr * fh, fw, fh, 0, 0, fw, fh);
-        var sd = sg.getImageData(0, 0, fw, fh).data;
-        var oy = fr * (fh + 2);
-        var ok = function (x, y) { return x >= 0 && y >= 0 && x < fw && y < fh && sd[(y * fw + x) * 4 + 3] > 100; };
-        for (var y = -1; y <= fh; y++) for (var x = -1; x <= fw; x++) {
-          var di = ((oy + y + 1) * (fw + 2) + (x + 1)) * 4;
-          if (ok(x, y)) {
-            var si = (y * fw + x) * 4;
-            var r = sd[si], gr = sd[si + 1], b = sd[si + 2];
-            if (desat) {
-              var l = r * 0.3 + gr * 0.55 + b * 0.15;
-              r = l * 1.12 + (r - l) * 0.35 + 8;
-              gr = l * 1.02 + (gr - l) * 0.30 + 4;
-              b = l * 1.10 + (b - l) * 0.30 + 12;
-            }
-            dd[di] = Math.max(0, Math.min(255, Math.round(r * tone[0])));
-            dd[di + 1] = Math.max(0, Math.min(255, Math.round(gr * tone[1])));
-            dd[di + 2] = Math.max(0, Math.min(255, Math.round(b * tone[2])));
-            dd[di + 3] = 255;
-          } else if (ok(x - 1, y) || ok(x + 1, y) || ok(x, y - 1) || ok(x, y + 1)) {
-            dd[di] = rim[0]; dd[di + 1] = rim[1]; dd[di + 2] = rim[2]; dd[di + 3] = 230;
-          }
-        }
-      }
-      g.putImageData(dst, 0, 0);
-      (cv as any).__neuStatic = true;
-      var entry = { src: im, cv: cv, fw: fw, fh: fh, frames: frames };
-      toned[d.s] = entry;
-      return entry;
-    } catch (e) {
-      toned[d.s] = null;
-      return null;
-    }
-  }
-
-  /* Procedural shade poses baked once: 0 rest, 1 lean/warn (thinned & leaning +x), 2 lunge (+x). Origin bottom-center (12, 46). */
-  function bakeShades() {
-    if (shadeCache) return shadeCache;
-    if (typeof document === 'undefined') return null;
-    var W = 28, H = 48, cx = 12, body = FOE.s.body, rim = FOE.s.rim, eye = FOE.s.eye;
-    var poses: HTMLCanvasElement[] = [];
-    for (var p = 0; p < 3; p++) {
-      var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-      var g = cv.getContext && cv.getContext('2d');
-      if (!g) return null;
-      var thin = p === 1 ? 0.80 : p === 2 ? 0.72 : 1.0;
-      var leanK = p === 1 ? 0.14 : p === 2 ? 0.24 : 0;
-      var poseRim = p === 0 ? rim : [142, 126, 184];
-      for (var j = 0; j < 40; j++) {
-        var shift = Math.round((34 - j) * leanK);
-        for (var i = -9; i <= 9; i++) {
-          var hw = (j < 12 ? Math.sqrt(144 - (12 - j) * (12 - j)) * 0.62 : 8 - (j - 12) * 0.12 + Math.sin(j / 3 + i) * 1.4) * thin;
-          if (Math.abs(i) <= hw && !(j > 28 && (i + j + p) % 5 === 0)) {
-            var isRim = Math.abs(i) > hw - 1.6 || j === 0;
-            var col = isRim ? poseRim : body;
-            g.fillStyle = 'rgba(' + col[0] + ',' + col[1] + ',' + col[2] + ',0.95)';
-            g.fillRect(cx + i + shift, 2 + j, 1, 1);
-          }
-        }
-      }
-      var eyeShift = Math.round(25 * leanK) + (p === 2 ? 1 : 0);
-      var eyeH = p === 1 ? 2 : 3;
-      /* Subtle socket glint so shade eyes stay faintly readable in dark rooms */
-      g.fillStyle = 'rgb(122,106,148)';
-      g.fillRect(cx - 5 + eyeShift, 10 + (p === 1 ? 1 : 0), 4, eyeH + 2);
-      g.fillRect(cx + 2 + eyeShift, 10 + (p === 1 ? 1 : 0), 4, eyeH + 2);
-      g.fillStyle = 'rgb(' + eye[0] + ',' + eye[1] + ',' + eye[2] + ')';
-      g.fillRect(cx - 4 + eyeShift, 11 + (p === 1 ? 1 : 0), 2, eyeH);
-      g.fillRect(cx + 3 + eyeShift, 11 + (p === 1 ? 1 : 0), 2, eyeH);
-      (cv as any).__neuStatic = true;
-      poses.push(cv);
-    }
-    shadeCache = poses;
-    return poses;
-  }
-
   /* ── spawning ──────────────────────────────────────────────────────── */
   function shadeOnTile(tx, ty) {
     for (var i = 0; i < foes.length; i++) {
@@ -279,7 +171,7 @@
     f = {
       k: k, d: d, s: d.s, v: d.v, x: fx, y: 0, vx: 0, vy: 0, hp: d.hp,
       face: -1, t: 0, st: 0, n: 0, sp: sp || null, walked: 0, flash: 0, cd: 0,
-      born: 0, awake: false, atEdge: false, aim: null, path: null, tp: null,
+      x0: fx / T, born: 0, awake: false, atEdge: false, aim: null, path: null, tp: null,
       w: w, h: h, r: Math.min(w, h) / 2
     };
     if (!sp && def.zoneAt) { var oz = def.zoneAt(f.x, (y + 0.5) * T); if (oz) f.zoneId = oz.id; }
@@ -511,7 +403,7 @@
     body(f, dt); f.vx *= 0.8; f.face = sgn(dx) || f.face;
     if (f.st === 4 && f.tp) {
       f.tp.t -= dt;
-      if (f.tp.t <= 0) { f.x = f.tp.x; f.y = f.tp.y; f.tp = null; f.n = 0; f.st = 3; f.t = d.rest / FPS * 0.7; }
+      if (f.tp.t <= 0) { f.x = f.tp.x; f.y = f.tp.y; f.tp = null; f.n = 0; f.st = 3; f.t = d.rest / FPS * 0.7; f.back = REFORM; }
       return;
     }
     if (f.st === 1) {
@@ -608,11 +500,12 @@
   var AI: any = { skull: skull, fighter: fighter, cantor: cantor, necro: necro, shade: shade, censer: censer };
 
   /* ── hits & death ──────────────────────────────────────────────────── */
+  var OUCH = 0.16, REFORM = 0.16, HEAP = 1.4;   /* s, only what is drawn: the struck pose, the necro putting himself together, bones left on the floor */
   function pop(x, y, text) { pops.push({ x: x, y: y, t: 0.8, s: text }); }
   function hitFoe(f, n, dir) {
     if (!f || f.dead) return;
     if (!f.d.hp) { if (!f.said || f.said < 0) pop(f.x, f.y - 20, 'INVULNERABLE'); f.said = 0.6; return; }
-    f.hp -= n; f.flash = FOE.rules.flash / FPS;
+    f.hp -= n; f.flash = FOE.rules.flash / FPS; f.ouch = OUCH;
     /* Knockback on ground foes never pushes them over an edge */
     if (f.d.ai === 'fighter' || f.d.ai === 'cantor' || f.d.ai === 'necro') {
       if (!nearEdge(f.x, f.y + f.h / 2, dir)) { f.vx = dir * 160; f.vy = -100; }
@@ -629,7 +522,7 @@
   }
   var sparkSeq = 1;
   function pushSpark(x, y, kind) {
-    var dur = kind === 'shade' ? 14 / FPS : kind === 'kill' ? 0.32 : 0.24;
+    var dur = kind === 'kill' ? 0.32 : 0.24;
     fxs.push({ x: Math.round(x), y: Math.round(y), t: dur, d: dur, k: kind, seed: (sparkSeq++ * 2654435761) >>> 0 });
   }
   function die(f) {
@@ -637,9 +530,9 @@
     var sh0 = sheet(f.s);
     f.dead = true;
     /* No mid-run respawn: dead foes stay gone until you leave through the surface */
-    if (sh0 && !P.replaying()) dying.push({ s: f.s, k: f.k, d: f.d, fr: frameOf(f, sh0), x: f.x, y: f.y, face: f.face, h: f.h, ay: f.d.ai === 'skull' || f.d.ai === 'censer' ? (sh0.fh - f.h) / 2 : 2, t: 0.3, dur: 0.3, sh: sh0 });
+    if (sh0 && !P.replaying()) dying.push({ s: f.s, k: f.k, d: f.d, x: f.x, y: f.y, face: f.face, h: f.h, t: 0.3, dur: 0.3, sh: sh0 });
     if (NEU.juice && NEU.juice.burst) NEU.juice.burst(f.x, f.y, f.k === 's' ? 12 : 10, f.k === 's' ? '#4A4268' : '#E8DCC8', 120);
-    pushSpark(f.x, f.y, f.k === 's' ? 'shade' : 'kill');
+    if (f.k !== 's') pushSpark(f.x, f.y, 'kill');
     if (NEU.save && NEU.save.addCoins && !P.replaying()) NEU.save.addCoins(1 + ((rnd() * 2) | 0));
     if (!P.reduced()) {
       freeze(FOE.rules.killFreeze);
@@ -708,7 +601,8 @@
 
   function fade(dt) {
     var i;
-    for (i = dying.length - 1; i >= 0; i--) if ((dying[i].t -= dt) <= 0) dying.splice(i, 1);
+    for (i = heaps.length - 1; i >= 0; i--) if ((heaps[i].t -= dt) <= 0) heaps.splice(i, 1);
+    for (i = dying.length - 1; i >= 0; i--) if ((dying[i].t -= dt) <= 0) { if (grounded(dying[i])) { dying[i].t = HEAP; heaps.push(dying[i]); } dying.splice(i, 1); }
     for (i = pops.length - 1; i >= 0; i--) if ((pops[i].t -= dt) <= 0) pops.splice(i, 1);
     for (i = fxs.length - 1; i >= 0; i--) if ((fxs[i].t -= dt) <= 0) fxs.splice(i, 1);
   }
@@ -743,6 +637,8 @@
     for (i = 0; i < foes.length; i++) {
       f = foes[i]; if (f.dead) continue;
       if (f.flash > 0) f.flash -= dt;
+      if (f.ouch > 0) f.ouch -= dt;
+      if (f.back > 0) f.back -= dt;
       if (f.said > 0) f.said -= dt;
       f.born += dt;
       if (f.d.ai === 'censer') {
@@ -814,7 +710,7 @@
   }
   function open() {
     var i, sps = def.spawners;
-    foes.length = 0; shots.length = 0; pops.length = 0; fxs.length = 0; dying.length = 0;
+    foes.length = 0; shots.length = 0; pops.length = 0; fxs.length = 0; dying.length = 0; heaps.length = 0;
     wineT = 0; hurtStagger = 0; foeFreeze = 0;
     kit = NEU.kit ? NEU.kit.create({ F: F, box: box, noMelee: true, maxHp: P.level0().hp || 6, adapter: {
       targets: function () {
@@ -856,25 +752,32 @@
     for (i = 0; i < foes.length; i++) { f = foes[i]; f.dx = ip(f.ox, f.x, a); f.dy = ip(f.oy, f.y, a); }
     for (i = 0; i < shots.length; i++) { s = shots[i]; s.dx = ip(s.ox, s.x, a); s.dy = ip(s.oy, s.y, a); }
   }
+  function grounded(f) { return f.d.ai === 'fighter' || f.d.ai === 'cantor' || f.d.ai === 'necro'; }
+  /* the row of his sheet: the clip of his state, run once over that state's own time, or round and round */
   function frameOf(f, sh, now?) {
-    var n = Math.max(1, sh.frames | 0), d = f.d;
-    var t = now !== undefined ? (now / 160) | 0 : P.reduced() ? 0 : (P.time() * 1000 / 160) | 0;
-    var walk = ((f.walked || 0) / 8) | 0, moving = Math.abs(f.vx || 0) > 8;
-    var idx = 0;
-    if (d.ai === 'fighter') idx = f.st === 1 ? 1 : f.st === 2 ? 3 : !f.ground ? 1 : moving ? 2 + walk % Math.max(1, n - 2) : 0;
-    else if (d.ai === 'cantor' || d.ai === 'necro') idx = f.st === 1 ? 1 : f.st === 2 ? 2 : 0;
-    else if (d.ai === 'skull') idx = f.st === 1 || f.st === 2 ? Math.min(n - 1, 2) : t % Math.max(1, n - 1);
-    else idx = t % n;
-    return Math.max(0, Math.min(n - 1, idx));
+    var cl = sh.clips, d = f.d, t = now !== undefined ? now / 1000 : P.reduced() ? 0 : P.time();
+    if (!cl) return Math.floor(t * 1000 / 160) % Math.max(1, sh.frames | 0);
+    function over(name, k) { var q = cl[name]; return q[0] + Math.max(0, Math.min(q[1] - 1, Math.floor(k * q[1]))); }
+    function round(name, fps) { var q = cl[name], n = q[1] === 3 ? 4 : q[1], i = Math.floor(t * fps + f.x0 % 7) % n; return q[0] + (i < q[1] ? i : 1); }   /* three frames go there and back */
+    if (d.ai === 'censer') { var a = Math.atan2(f.x - f.px, f.y - f.py) / d.maxAngle; return cl.swing[0] + Math.max(0, Math.min(6, Math.round(a * 3) + 3)) * 3 + Math.floor(t * 8) % 3; }
+    if (f.st === 4 && f.tp) return over('blink', 1 - f.tp.t / (d.tpGlow / FPS));
+    if (f.back > 0) return over('blink', f.back / REFORM);
+    if (cl.hurt && (f.flash > 0 || (f.ouch > 0 && f.st !== 1 && f.st !== 2))) return cl.hurt[0];   /* a blow never hides a warning */
+    if (f.st === 1) return over('warn', 1 - f.t / warnSec(d.warn));
+    if (f.st === 2) return over('hit', 1 - f.t / (d.hit / FPS));
+    if (d.ai === 'fighter' && !f.ground) return cl.walk[0] + 1;
+    if (d.ai === 'fighter' && f.st === 0 && Math.abs(f.vx) > 8) return cl.walk[0] + Math.floor(f.walked / 8) % cl.walk[1];
+    if (d.ai === 'shade' && f.atEdge) return round('cower', 5);
+    if (f.st === 3 && cl.rest && f.awake) return round('rest', 3);
+    return round('idle', d.ai === 'fighter' ? 4 : 6);
   }
   /* ── lamp-tinted 1 px directional rim + grounded contact shadow ────── */
   var lampBuf: any[] = [];
   function lampColor(kind) {
-    if (kind === 'moon') return '#6E84B8';
-    if (kind === 'glass') return '#5C8A98';
-    if (kind === 'hero') return '#9684C4';
-    if (kind === 'wax' || kind === 'mage') return '#F6C88A';
-    return '#E6A266';
+    if (kind === 'moon') return 0x8EA4D8;
+    if (kind === 'glass') return 0x7CB2C0;
+    if (kind === 'wax' || kind === 'mage') return 0xF6D8A2;
+    return 0xF0AE72;
   }
   function refreshLamps() {
     lampBuf.length = 0;
@@ -888,30 +791,18 @@
       }
     }
   }
+  /* who lights him, from which side (0: no side), how strongly */
   function nearestRim(px, py) {
     var bestD = 1e9, best: any = null;
     for (var i = 0; i < lampBuf.length; i++) {
       var l = lampBuf[i], lx = (l.x + 0.5) * T, ly = l.y * T + 2, r = (l.r || 8) * T;
       var d = Math.hypot(lx - px, ly - py);
-      if (d < r * 1.35 && d < bestD) { bestD = d; best = { lx: lx, ly: ly, r: r, kind: l.kind, d: d }; }
+      if (d < r * 1.35 && d < bestD) { bestD = d; best = { lx: lx, r: r, kind: l.kind, d: d }; }
     }
-    if (best) {
-      var dx = best.lx - px, dy = best.ly - py;
-      var adx = Math.abs(dx), ady = Math.abs(dy);
-      var k = Math.max(0.28, Math.min(0.60, (1 - best.d / (best.r * 1.45)) * 0.65));
-      return {
-        rx: adx >= ady * 0.6 ? sgn(dx) : 0,
-        ry: ady > adx * 1.1 ? sgn(dy) : 0,
-        col: lampColor(best.kind),
-        a: k
-      };
-    }
-    var h = hero(), hdx = h.x - px, hdy = (h.y - 24) - py;
-    var hd = Math.hypot(hdx, hdy);
-    if (hd < 110) {
-      return { rx: Math.abs(hdx) >= Math.abs(hdy) * 0.6 ? sgn(hdx) : 0, ry: Math.abs(hdy) > Math.abs(hdx) * 1.1 ? sgn(hdy) : 0, col: '#9684C4', a: 0.36 };
-    }
-    return { rx: 0, ry: -1, col: '#8070A8', a: 0.28 };
+    if (best) return { side: sgn(best.lx - px), col: lampColor(best.kind), a: Math.max(0.4, Math.min(0.9, 1.1 * (1 - best.d / (best.r * 1.45)))) };
+    var h = hero();
+    if (Math.hypot(h.x - px, h.y - 24 - py) < 110) return { side: sgn(h.x - px), col: 0xA898DC, a: 0.6 };
+    return { side: 0, col: 0x8070A8, a: 0.45 };
   }
   function drawShadow(c, x, footY, halfW) {
     var sx = Math.round(x), sy = Math.round(footY), hw = Math.max(5, Math.round(halfW));
@@ -920,53 +811,21 @@
     c.fillStyle = 'rgba(7,5,12,0.35)';
     c.fillRect(sx - Math.max(3, hw - 2), sy, Math.max(6, (hw - 2) * 2), 1);
   }
-  function drawActorFrame(c, f, sh, fr, x, y, flip, rim) {
-    var baked = bakeTone(f.k, f.d);
-    if (baked) {
-      var bx = Math.round(x) - 1, by = Math.round(y) - 1, bw = baked.fw + 2, bh = baked.fh + 2;
-      var prevA = c.globalAlpha;
-      if (rim && (rim.rx || rim.ry) && P.tint) {
-        P.tint(c, bx + rim.rx, by + rim.ry, bw, bh, function (gg) {
-          gg.save(); gg.imageSmoothingEnabled = false;
-          if (flip) { gg.translate(bw, 0); gg.scale(-1, 1); gg.drawImage(baked.cv, 0, fr * bh, bw, bh, 0, 0, bw, bh); }
-          else gg.drawImage(baked.cv, 0, fr * bh, bw, bh, 0, 0, bw, bh);
-          gg.restore();
-        }, rim.col, rim.a);
-        c.globalAlpha = prevA;
-      }
-      c.save(); c.imageSmoothingEnabled = false;
-      if (flip) { c.translate(bx + bw, by); c.scale(-1, 1); c.drawImage(baked.cv, 0, fr * bh, bw, bh, 0, 0, bw, bh); }
-      else c.drawImage(baked.cv, 0, fr * bh, bw, bh, bx, by, bw, bh);
-      c.restore();
-      return;
-    }
-    NEU.dungeonLook.cut(c, f.s, 0, fr * sh.fh, sh.fw, sh.fh, Math.round(x), Math.round(y), flip);
-  }
-  function drawShade(c, f, x, y, rim) {
-    var poses = bakeShades();
-    var poseIdx = f.st === 1 || f.atEdge ? 1 : f.st === 2 ? 2 : 0;
-    if (poses) {
-      var cv = poses[poseIdx], dx = Math.round(x), dy = Math.round(y);
-      var prevA = c.globalAlpha;
-      if (rim && (rim.rx || rim.ry) && P.tint) {
-        var rCol = f.st === 1 ? '#B85A74' : rim.col, rA = Math.max(0.32, Math.min(0.58, rim.a));
-        P.tint(c, dx - 12 + rim.rx, dy - 46 + rim.ry, 28, 48, function (gg) {
-          gg.save(); gg.imageSmoothingEnabled = false;
-          if (f.face < 0) { gg.translate(24, 0); gg.scale(-1, 1); gg.drawImage(cv, 0, 0); }
-          else gg.drawImage(cv, 0, 0);
-          gg.restore();
-        }, rCol, rA);
-        c.globalAlpha = prevA;
-      }
-      c.save(); c.imageSmoothingEnabled = false;
-      if (f.face < 0) { c.translate(dx, dy); c.scale(-1, 1); c.drawImage(cv, -12, -46); }
-      else c.drawImage(cv, dx - 12, dy - 46);
-      c.restore();
-      return;
-    }
-    /* Minimal headless fallback */
-    c.fillStyle = '#09070F'; c.fillRect(Math.round(x - 9), Math.round(y - 44), 19, 44);
-    c.fillStyle = '#EAE2F0'; c.fillRect(Math.round(x - 4), Math.round(y - 35), 2, 3); c.fillRect(Math.round(x + 3), Math.round(y - 35), 2, 3);
+  /* one frame of a church sheet. (x, y) its top left on the screen, (wx, wy) where he is in the world, for the light.
+     o.flash 0..1; o.sink: px of him already under the floor */
+  function paint(c, key, fr, x, y, flip, wx, wy, o?) {
+    var sh = sheet(key), cutTo = NEU.dungeonLook.cut, a = c.globalAlpha, sink = (o && o.sink) || 0, flash = (o && o.flash) || 0, rim = nearestRim(wx, wy);
+    if (!sh) return;
+    var w = sh.fw, h = sh.fh - sink; x = Math.round(x); y = Math.round(y) + sink;
+    function col(n, g, px, py) { cutTo(g, key, n * w, fr * sh.fh, w, h, px, py, flip); }
+    P.litOn(c, wx, wy, 0.72); c.globalAlpha = a; col(0, c, x, y); c.restore();
+    c.save(); if (c.__tint) c.__tint(rim.col);
+    c.globalAlpha = a * rim.a * (rim.side ? 1 : 0.6);
+    if (rim.side >= 0) col(flip ? 2 : 1, c, x, y);
+    if (rim.side <= 0) col(flip ? 1 : 2, c, x, y);
+    c.restore();
+    c.globalAlpha = a; col(3, c, x, y);
+    if (flash > 0) { P.tint(c, x, y, w, h, function (g) { col(0, g, 0, 0); }, '#E8DCC8', P.flashCol().a * Math.min(1, flash)); c.globalAlpha = a; }
   }
   /* Chunky pixel-snapped iron chain links anchored to a real ceiling ring */
   function drawChain(c, x0, y0, x1, y1, wx, wy) {
@@ -1011,60 +870,45 @@
         c.fillStyle = '#2E2A42'; c.fillRect(lx, ly - 1, 1, 3);
       }
     }
-    /* Iron collar joining final link to censer ball */
-    c.fillStyle = '#07050C'; c.fillRect(bx - 2, by - 9, 5, 4);
-    c.fillStyle = '#706C8C'; c.fillRect(bx - 1, by - 8, 3, 1);
-    c.fillStyle = '#48445E'; c.fillRect(bx - 1, by - 7, 3, 1);
+  }
+  /* coals and smoke along the arc it has just swung through: older = higher, smaller, colder */
+  function drawIncense(c, f, cx, cy) {
+    for (var k = 1; k < 13; k++) {
+      var a = Math.sin((f.t - k * 0.055) * Math.PI * 2 * FPS / f.period) * f.d.maxAngle, j = ((k * 7 + Math.floor(f.t * 12)) % 5) - 2;
+      var x = Math.round(f.px + Math.sin(a) * f.len + j * (0.6 + k * 0.25) - cx), y = Math.round(f.py + Math.cos(a) * f.len - 6 - k * 1.6 - cy), z = k < 6 ? 2 : 1;
+      c.fillStyle = k < 3 ? '#F8B660' : k < 5 ? '#DC7238' : k < 7 ? '#A03A28' : k < 10 ? '#6B586A' : '#493A4B';
+      c.fillRect(x, y, z, z);
+    }
   }
   function draw(c, cx, cy) {
-    var i, f, sh, x, y, fl, still = P.reduced(), d, g, rim;
+    var i, f, sh, x, y, d, h, still = P.reduced();
     lerp();
     if (!NEU.gfx) return;
     refreshLamps();
+    if (enc()) return;
+    if (NEU.sexton && NEU.sexton.draw) NEU.sexton.draw(c, cx, cy);
+    for (i = 0; i < heaps.length; i++) {
+      h = heaps[i]; if (!onScreen(h.x, h.y, 64)) continue;
+      paint(c, h.s, h.sh.clips.die[0] + h.sh.clips.die[1] - 1, h.x - h.sh.fw / 2 - cx, h.y + h.h / 2 - h.sh.fh + 2 - cy, h.face < 0, h.x, h.y, { sink: Math.round(Math.max(0, 1 - h.t / 0.5) * 18) });
+    }
     for (i = 0; i < foes.length; i++) {
-      f = foes[i]; if (f.dead || enc() || !onScreen(f.dx, f.dy, 64)) continue;
-      rim = nearestRim(f.dx, f.dy);
-      if (f.k === 's') {
-        var sx = Math.round(f.dx - cx), sy = Math.round(f.dy + f.h / 2 - cy);
-        if (hasFloor(f.dx, f.dy + f.h / 2 + 4)) drawShadow(c, sx, sy, 8);
-        if (!still && f.born < 0.3) c.globalAlpha = Math.ceil(f.born / 0.3 * 4) / 4 || 0.25;
-        drawShade(c, f, sx, sy, rim);
-        if (f.flash > 0) {
-          fl = P.flashCol();
-          P.tint(c, sx - 12, sy - 46, 28, 48, function (gg) { drawShade(gg, f, 12, 46, null); }, '#E8DCC8', fl.a * Math.min(1, f.flash / 0.033));
-        }
-        c.globalAlpha = 1;
-        continue;
+      f = foes[i]; sh = sheet(f.s); if (f.dead || !sh || !onScreen(f.dx, f.dy, 64)) continue;
+      x = f.dx - sh.fw / 2 - cx;
+      y = grounded(f) || f.k === 's' ? f.dy + f.h / 2 - sh.fh + 2 - cy : f.dy - sh.fh / 2 - cy;
+      if ((grounded(f) || f.k === 's') && hasFloor(f.dx, f.dy + f.h / 2 + 4)) drawShadow(c, f.dx - cx, f.dy + f.h / 2 - cy, 10);
+      if (f.k === 'O') {   /* the chain ends in the ring on the censer's crown, 21 px up its own axis */
+        var up = Math.atan2(f.dx - f.px, f.dy - f.py);
+        if (!still) drawIncense(c, f, cx, cy);
+        drawChain(c, f.px - cx, f.py - cy, f.dx - Math.sin(up) * 22 - cx, f.dy - Math.cos(up) * 22 - cy, f.px, f.py);
       }
-      sh = sheet(f.s); if (!sh) continue;
-      if (f.d.ai === 'censer') drawChain(c, f.px - cx, f.py - cy, f.dx - cx, f.dy - cy, f.px, f.py);
-      /* Bones poised anticipation shift during warn (st === 1) */
-      var windX = f.k === 'a' && f.st === 1 ? -f.face * 2 : (f.k === 'a' && f.st === 2 ? f.face * 2 : 0);
-      var windY = f.k === 'a' && f.st === 1 ? -1 : 0;
-      x = Math.round(f.dx - sh.fw / 2 - cx) + windX;
-      y = Math.round(f.dy + f.h / 2 - sh.fh - cy + (f.d.ai === 'skull' || f.d.ai === 'censer' ? (sh.fh - f.h) / 2 : 2)) + windY;
-      if ((f.d.ai === 'fighter' || f.d.ai === 'cantor' || f.d.ai === 'necro') && hasFloor(f.dx, f.dy + f.h / 2 + 4)) {
-        drawShadow(c, f.dx - cx + windX, f.dy + f.h / 2 - cy, f.w * 0.55);
-      }
-      if (f.tp && (still || ((P.time() * 1000 / 150) | 0) & 1)) c.globalAlpha = 0.5;
-      else if (!still && f.born < 0.3) c.globalAlpha = Math.ceil(f.born / 0.3 * 4) / 4 || 0.25;
-      if (P.level0().scene) { g = c.globalAlpha; P.litOn(c, f.dx, f.dy, f.k === 'u' ? 0.25 : 0); c.globalAlpha = g; }
-      drawActorFrame(c, f, sh, frameOf(f, sh), x, y, f.face > 0, rim);
-      if (P.level0().scene) c.restore();
+      if (!still && f.born < 0.3) c.globalAlpha = Math.ceil(f.born / 0.3 * 4) / 4 || 0.25;
+      paint(c, f.s, frameOf(f, sh), x, y, f.k !== 'O' && f.face < 0, f.dx, f.dy, { flash: f.flash / 0.033 });
       c.globalAlpha = 1;
-      if (f.flash > 0) {
-        fl = P.flashCol();
-        var fr = frameOf(f, sh);
-        P.tint(c, x, y, sh.fw, sh.fh, function (gg) { NEU.dungeonLook.cut(gg, f.s, 0, fr * sh.fh, sh.fw, sh.fh, 0, 0, f.face > 0); }, '#E8DCC8', fl.a * Math.min(1, f.flash / 0.033));
-        c.globalAlpha = 1;
-      }
     }
     if (!still) for (i = 0; i < dying.length; i++) {
-      d = dying[i]; var k = 1 - d.t / d.dur; sh = d.sh; if (!onScreen(d.x, d.y, 64)) continue;
-      fl = P.flashCol();
-      c.save(); c.translate((d.x - cx) | 0, (d.y + d.h / 2 + d.ay - cy) | 0); c.scale(1 + 0.3 * k, Math.max(0.05, 1 - k));
-      P.tint(c, -sh.fw / 2, -sh.fh, sh.fw, sh.fh, function (gg) { NEU.dungeonLook.cut(gg, d.s, 0, d.fr * sh.fh, sh.fw, sh.fh, 0, 0, d.face > 0); }, '#E8DCC8', fl.a * (1 - k * 0.6));
-      c.restore(); c.globalAlpha = 1;
+      d = dying[i]; sh = d.sh; if (!onScreen(d.x, d.y, 64)) continue;
+      var k = 1 - d.t / d.dur, q = sh.clips.die;
+      paint(c, d.s, q[0] + Math.min(q[1] - 1, Math.floor(k * q[1])), d.x - sh.fw / 2 - cx, (grounded(d) || d.k === 's' ? d.y + d.h / 2 - sh.fh + 2 : d.y - sh.fh / 2) - cy, d.face < 0, d.x, d.y, { flash: k < 0.15 ? 0.8 : 0 });
     }
   }
 
@@ -1122,23 +966,6 @@
   function drawPixelSparks(c, fx) {
     var p = Math.max(0, Math.min(1, 1 - fx.t / fx.d));
     var seed = fx.seed || 1;
-    if (fx.k === 'shade') {
-      /* SPEC-LOOK: Shade thins upward in 14 f, bone eyes last */
-      var rise = Math.round(p * 18);
-      for (var si = 0; si < 10; si++) {
-        var h = ((seed + si * 73856093) >>> 0);
-        var ox = ((h & 15) - 8), oy = -((h >> 4) & 31) - rise;
-        if ((h >> 9) % 10 > (1 - p) * 10) continue;
-        c.fillStyle = (si & 1) ? '#4A4268' : '#7A6CA4';
-        c.fillRect(fx.x + ox, fx.y + 14 + oy, 1, (si % 3 === 0) ? 2 : 1);
-      }
-      if (p < 0.85) {
-        c.fillStyle = '#EAE2F0';
-        c.fillRect(fx.x - 4, fx.y - 10 - Math.round(p * 8), 2, p > 0.55 ? 1 : 2);
-        c.fillRect(fx.x + 3, fx.y - 10 - Math.round(p * 8), 2, p > 0.55 ? 1 : 2);
-      }
-      return;
-    }
     var cnt = fx.k === 'kill' ? 12 : 8;
     var pal = fx.k === 'return' ? ['#F6E0B8', '#E8DCC8', '#C66842']
             : fx.k === 'kill'   ? ['#E8DCC8', '#B0A490', '#8C2F4A']
@@ -1157,14 +984,12 @@
       c.fillRect(px, py, sz, sz);
     }
   }
-  function drawBoneArc(c, cx, cy, face, radius, col, thick?) {
-    var steps = 14;
-    for (var k = -steps; k <= steps; k++) {
-      var a = (k / steps) * 1.18;
-      var px = Math.round(cx + face * Math.cos(a) * radius);
-      var py = Math.round(cy + Math.sin(a) * radius * 0.92);
-      c.fillStyle = col;
-      c.fillRect(px, py, thick ? 2 : 1, 1);
+  /* where a blade will pass, dotted */
+  function dotArc(c, cx, cy, face, radius, col) {
+    for (var k = -14; k <= 14; k += 2) {
+      var a = (k / 14) * 1.18, px = Math.round(cx + face * Math.cos(a) * radius), py = Math.round(cy + Math.sin(a) * radius * 0.92);
+      c.fillStyle = '#07050C'; c.fillRect(px - 1, py - 1, 3, 3);
+      c.fillStyle = col; c.fillRect(px, py, 1, 1);
     }
   }
 
@@ -1192,23 +1017,7 @@
         dotRing(c, f.aim.x, f.aim.y, 6, '#E8DCC8', 8);
         dotRing(c, f.dx, f.dy, f.r + 3, '#C85A70', 10);
       }
-      if (f.k === 'a' && f.st === 1) {
-        /* Poised anticipation: faint wine-red sweeping arc + bone eye glint (no dotted marquee box) */
-        var bHot = f.t < 0.10;
-        var bCol = bHot ? '#C84C68' : '#8C2F4A';
-        drawBoneArc(c, f.dx + f.face * 2, f.dy + 1, f.face, 20, bCol, bHot);
-        if (bHot) drawBoneArc(c, f.dx + f.face * 2, f.dy + 1, f.face, 22, '#E8DCC8', false);
-        /* Crisp 1 px eye glint */
-        var gx = Math.round(f.dx + f.face * 3), gy = Math.round(f.dy - 14);
-        P.fr(c, gx - 2, gy, 5, 1, '#E8DCC8');
-        P.fr(c, gx, gy - 2, 1, 5, '#E8DCC8');
-      }
-      if (f.k === 'a' && f.st === 2) {
-        /* Crisp stepped wine-red trailing arc + bone leading edge */
-        drawBoneArc(c, f.dx + f.face * 3, f.dy + 1, f.face, 19, '#07050C', true);
-        drawBoneArc(c, f.dx + f.face * 3, f.dy + 1, f.face, 20, '#8C2F4A', true);
-        drawBoneArc(c, f.dx + f.face * 3, f.dy + 1, f.face, 22, '#E8DCC8', false);
-      }
+      if (f.k === 'a' && f.st === 1) dotArc(c, f.dx + f.face * 2, f.dy + 1, f.face, 26, f.t < 0.10 ? '#E8DCC8' : '#C85A70');
       if (f.k === 'G' && f.st === 1) {
         var prog = Math.max(0, Math.min(1, 1 - f.t / (f.d.warn / FPS)));
         var cr = Math.max(5, 22 - 17 * prog);
@@ -1246,10 +1055,6 @@
       if (f.k === 's' && f.st === 1 && f.aim) {
         dotLine(c, f.dx, f.dy, f.aim.x, f.aim.y, '#B84A68', 5, true);
         dotRing(c, f.aim.x, f.aim.y, 5, '#E8DCC8', 8);
-      }
-      if (f.k === 's' && f.st === 2) {
-        drawBoneArc(c, f.dx + (f.lx || f.face) * 6, f.dy - 2, (f.lx || f.face) >= 0 ? 1 : -1, 14, '#8C2F4A', true);
-        drawBoneArc(c, f.dx + (f.lx || f.face) * 7, f.dy - 2, (f.lx || f.face) >= 0 ? 1 : -1, 15, '#E8DCC8', false);
       }
     }
 
@@ -1347,11 +1152,11 @@
   def.tp = function () { return kit ? kit.tp : 0; };
   def.onClose = function () {
     if (NEU.dgnPolt && NEU.dgnPolt.abort) NEU.dgnPolt.abort();
-    foes.length = 0; shots.length = 0; pops.length = 0; fxs.length = 0; dying.length = 0; kit = null;
+    foes.length = 0; shots.length = 0; pops.length = 0; fxs.length = 0; dying.length = 0; heaps.length = 0; kit = null;
   };
   NEU.dgnFoes = {
     F: F, FOE: FOE, kinds: KIND, foes: foes, shots: shots, pops: pops, dying: dying,
-    frameOf: frameOf, spawn: spawn, hit: hitFoe, axe: axe, kit: function () { return kit; },
+    frameOf: frameOf, paint: paint, spawn: spawn, hit: hitFoe, axe: axe, kit: function () { return kit; },
     gun: {}, spell: SPELL, moods: [], beamPath: beamPath, spot: spot, telegraph: TELEGRAPH, caret: caret
   };
 })();

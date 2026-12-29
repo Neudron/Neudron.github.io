@@ -15,8 +15,8 @@ const CHIP_S = 60;
 /** smallest scale: weathered stone corner chips and shallow pockmarks */
 function chip(x: number, y: number): void {
   const h = hash(x >> 1, y >> 1, CHIP_S);
-  if (h > 0.986) { toward(MORTAR, 0.72); px.ny = 0.45; px.ao *= 0.8; }
-  else if (hash(x >> 1, (y >> 1) - 1, CHIP_S) > 0.986) px.ny = -0.6;
+  if (h > 0.9985) { toward(MORTAR, 0.72); px.ny = 0.45; px.ao *= 0.8; }
+  else if (hash(x >> 1, (y >> 1) - 1, CHIP_S) > 0.9985) px.ny = -0.6;
 }
 
 /** rain streaks falling from the open top and damp/moss climbing off the floor */

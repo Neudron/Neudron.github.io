@@ -108,7 +108,7 @@ export class Bake {
     return true;
   }
 }
-/* the widest thing (the hut) reaches 9 tiles to a side, the tallest 20 up or 10 down */
-const near = (q: { x: number; y: number }, tx: number, ty: number, tw: number, th: number): boolean => q.x > tx - 10 && q.x < tx + tw + 10 && q.y > ty - 13 && q.y < ty + th + 21;
+/* the widest thing (the hut) reaches 9 tiles to a side, a vault its half width and the stone beside it, the tallest 20 up or 10 down */
+const near = (q: { t?: string; n?: number; x: number; y: number }, tx: number, ty: number, tw: number, th: number, r = q.t === 'vault' ? q.n! + 3 : 10): boolean => q.x > tx - r && q.x < tx + tw + r && q.y > ty - 13 && q.y < ty + th + 21;
 /** the spire's roof is gone between x 57 and 72: night down to a ragged line */
 export const spireTorn = (tx: number, x: number, y: number): boolean => tx > 56 && tx < 73 && y < 80 + hash(x >> 3, 1) * 22;

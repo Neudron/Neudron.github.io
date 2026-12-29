@@ -54,15 +54,15 @@ function holeTear(x: number, y: number, k: Bay, lipOnly = false): boolean {
 
 function chip(x: number, y: number): void {
   const h = hash(x >> 1, y >> 1, 201);
-  if (h > 0.988) { toward(MORTAR, 0.72); px.ny = 0.45; px.ao *= 0.8; }
-  else if (hash(x >> 1, (y >> 1) - 1, 201) > 0.988) px.ny = -0.6;
+  if (h > 0.9985) { toward(MORTAR, 0.72); px.ny = 0.45; px.ao *= 0.8; }
+  else if (hash(x >> 1, (y >> 1) - 1, 201) > 0.9985) px.ny = -0.6;
 }
 
 function soot(x: number, y: number): void {
-  /* stands at (808, 664) and (1192, 664), candle at (1288, 504) */
-  const s1 = Math.abs(x - 808), h1 = 660 - y;
-  const s2 = Math.abs(x - 1192), h2 = 660 - y;
-  const s3 = Math.abs(x - 1288), h3 = 500 - y;
+  /* stands at (776, 648) and (1144, 664), candle at (1288, 568) */
+  const s1 = Math.abs(x - 776), h1 = 644 - y;
+  const s2 = Math.abs(x - 1144), h2 = 660 - y;
+  const s3 = Math.abs(x - 1288), h3 = 564 - y;
   if (h1 > 0 && h1 < 98 && s1 < 8 + h1 * 0.13 + hash(x >> 2, y >> 3, 202) * 5) toward(SOOT, 0.36 * (1 - h1 / 110));
   else if (h2 > 0 && h2 < 98 && s2 < 8 + h2 * 0.13 + hash(x >> 2, y >> 3, 203) * 5) toward(SOOT, 0.36 * (1 - h2 / 110));
   else if (h3 > 0 && h3 < 72 && s3 < 6 + h3 * 0.11 + hash(x >> 2, y >> 3, 204) * 4) toward(SOOT, 0.32 * (1 - h3 / 82));

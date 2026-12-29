@@ -274,10 +274,25 @@
      a six-tile dash corridor has a 32px clearance, so jump-only fails without changing player physics. */
   function tpit(x) { var i; for (i = 0; i < TPIT.length; i++) if (x >= TPIT[i][0] && x <= TPIT[i][1]) return true; return false; }
   function tRows() {
-    var g = [], x, y, s;
+    var g = [], x, y, s, ch;
     for (y = 0; y < TH; y++) {
       s = '';
-      for (x = 0; x < TW; x++) s += (y === 0 || x === TW - 1 || (x === 0 && y !== 15) || (y <= 13 && x >= 13 && x <= 27)) ? '#' : y === 15 && x === 9 ? '^' : y < 16 ? '.' : tpit(x) ? ' ' : '#';
+      for (x = 0; x < TW; x++) {
+        ch = '.';
+        if (y === 0 || x === TW - 1 || (x === 0 && y !== 15)) ch = '#';
+        /* vaulted ceiling ribs along top of hall */
+        else if (y === 1 && (x < 4 || x > 55 || (x % 12 === 0 || x % 12 === 1))) ch = '#';
+        /* low dash corridor lintel (2 tiles thick so y = 11 above is an open upper parkour gallery!) */
+        else if ((y === 12 || y === 13) && x >= 13 && x <= 27) ch = '#';
+        /* upper parkour ledges (one-way platforms) for fun vertical exploration */
+        else if (y === 12 && x >= 2 && x <= 5) ch = '=';
+        else if (y === 8 && x >= 7 && x <= 10) ch = '=';
+        else if (y === 9 && x >= 17 && x <= 23) ch = '=';
+        else if (y === 10 && x >= 50 && x <= 56) ch = '=';
+        else if (y === 15 && x === 9) ch = '^';
+        else if (y >= 16) ch = tpit(x) ? ' ' : '#';
+        s += ch;
+      }
       g.push(s);
     }
     return g;
@@ -308,7 +323,16 @@
     { t: 'tcp', x: 49, y: 15 }, { t: 'sign', x: 49, y: 15, key: 'spell' }, { t: 'ttgt', x: 50, y: 13 },
     { t: 'tcry', x: 51, y: 15 }, { t: 'tbar', x: 53, y: 14, solid: true }, { t: 'tbar', x: 53, y: 15, solid: true },
     { t: 'sign', x: 54, y: 15, key: 'chest' }, { t: 'tchest', x: 55, y: 15 },
-    { t: 'tgate', x: 57, y: 14, solid: true }, { t: 'tgate', x: 57, y: 15, solid: true }
+    { t: 'tgate', x: 57, y: 14, solid: true }, { t: 'tgate', x: 57, y: 15, solid: true },
+    /* upper parkour playground: springs, crumble bridges, pogo orbs, refills, coins & hanging chandeliers */
+    { t: 'spring', x: 4, y: 11 }, { t: 'coin', x: 8, y: 6 }, { t: 'coin', x: 9, y: 6 },
+    { t: 'refill', x: 15, y: 9 }, { t: 'coin', x: 19, y: 7 }, { t: 'coin', x: 20, y: 7 }, { t: 'coin', x: 21, y: 7 },
+    { t: 'spring', x: 26, y: 11 },
+    { t: 'crumble', x: 30, y: 9, solid: true }, { t: 'crumble', x: 31, y: 9, solid: true },
+    { t: 'crumble', x: 34, y: 9, solid: true }, { t: 'crumble', x: 35, y: 9, solid: true },
+    { t: 'pogo', x: 40, y: 10 }, { t: 'refill', x: 43, y: 8 }, { t: 'pogo', x: 46, y: 10 },
+    { t: 'coin', x: 43, y: 6 }, { t: 'coin', x: 52, y: 8 }, { t: 'coin', x: 54, y: 8 },
+    { t: 'chandelier', x: 10, y: 4, w: 3, h: 1, solid: true }, { t: 'chandelier', x: 32, y: 4, w: 3, h: 1, solid: true }, { t: 'chandelier', x: 52, y: 4, w: 3, h: 1, solid: true }
   ];
   function tk() { var L = P.level0(); return L ? L.kit : null; }
   function tTargets() {

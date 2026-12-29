@@ -11,7 +11,7 @@ import { Bake, patch, SIZE, TILES, TONES, spireTorn, type Site } from './bake.ts
 import { AMBIENT, LIGHT_GLSL, Lights, MAX } from './light.ts';
 import { CODE, onto, within } from './paint.ts';
 import { FLAMES, HALO, SHOW, type Skin, type Stage } from './skins.ts';
-import { LAMPS, THINGS, wicks } from './things.ts';
+import { LAMPS, THINGS, ceiling, wicks } from './things.ts';
 
 const PAD = 8 /* art px round the view: a shaking screen shows them */, SHEET = 1024, QUADS = 512, SLOTS = 20, SLICE = 3 /* ms a frame for stone that is not on the screen yet */;
 
@@ -55,9 +55,9 @@ void main(){
   vec2 xy = clamp((d.rg - 128.0) / 120.0, -0.95, 0.95); vec3 n = vec3(xy, sqrt(max(0.06, 1.0 - dot(xy, xy))));
   /* a floor is 24 tiles: lighter under its vault than at its feet. By the world, never by the screen, or the stone would crawl as he climbs */
   float up = float(w.y - (w.y / 384) * 384); up = up < 344.0 ? 1.10 - 0.24 * up / 360.0 : mix(0.871, 1.10, (up - 344.0) / 40.0);
-  vec3 L = uAmb.rgb * up + lamps(w, n, plane);
+  vec3 L = uAmb.rgb * up * (plane < 0.5 ? 1.35 : 1.0) + lamps(w, n, plane);
   vec3 c = a.rgb * 255.0 * (L * ao + d.a / 255.0);
-  c = mix(c, vec3(13.0, 9.0, 24.0), plane < 0.5 ? 0.20 : 0.04);
+  c = mix(c, vec3(20.0, 15.0, 36.0), plane < 0.5 ? 0.30 : 0.0);   /* air between him and the wall: it lifts the wall's darks off the ink of the stone he stands on */
   float y = dot(c, vec3(0.21, 0.72, 0.07)), cap = plane < 0.5 ? 74.0 : plane < 1.5 ? 128.0 : 168.0;
   if (y > cap) c *= cap / y;
   if (plane > 1.5) c *= uAmb.w;
@@ -73,10 +73,10 @@ bool solidAt(ivec2 w){ ivec2 t = w >> 4, s = textureSize(uMask, 0); return t.x <
 void main(){
   ivec2 p = ivec2(floor(vTex)), w = p + ivec2(uCam.xy); vec4 s = texelFetch(uWorld, p, 0); vec3 c = s.rgb * 255.0; float under = float(w.y) - uPool.y;
   if (under >= 0.0 && float(w.x) >= uPool.x && float(w.x) < uPool.z && float(w.y) < uPool.w && !solidAt(w)) {
-    if (under < 2.0) c = vec3(96.0, 128.0, 142.0);
+    if (under < 2.0) c = vec3(116.0, 152.0, 166.0);
     else {
       ivec2 q = ivec2(p.x + int(floor(sin(floor(float(w.y) / 5.0) * 2.1 + uBeat.x) * 3.0 + 0.5)), max(0, int(uPool.y - uCam.y) - 2 - int(floor(under * 1.4 + 0.5))));
-      c = c * 0.22 + vec3(5.0, 9.0, 17.0) + texelFetch(uWorld, clamp(q, ivec2(0), textureSize(uWorld, 0) - 1), 0).rgb * 255.0 * max(0.12, 0.62 - under / 120.0) * vec3(0.48, 0.68, 0.8);
+      c = c * 0.5 * vec3(0.7, 0.95, 1.1) + vec3(5.0, 11.0, 19.0) + texelFetch(uWorld, clamp(q, ivec2(0), textureSize(uWorld, 0) - 1), 0).rgb * 255.0 * max(0.12, 0.62 - under / 120.0) * vec3(0.48, 0.68, 0.8);
     }
   }
   finalColor = vec4(floor(c / 4.0 + 0.5) * 4.0 / 255.0, s.a);
@@ -244,7 +244,7 @@ export class Layer implements Scene, Stage {
   light(kind: string, x: number, y: number, r: number): void { this.lights.add(kind, x, y, r); }
   flame(x: number, y: number, size = 1): void { this.put(FLAMES[(Math.floor(this.t / 8) + x * 7 + y) % 3], x, y, size >= 1 ? -7 : -Math.max(2, Math.round(size * 7)), 1); if (size > 0.4) this.put(HALO, x, y); }
   body(e: Live): any { for (const b of this.NEU.cel?.ents || []) if (b.tid === e.id) return b; return null; }
-  ceiling(tx: number, ty: number): number { const { cell, w } = this.site; let y = ty; for (; y >= 0; y--) { const c = cell[y * w + tx]; if (c === 2 || c === 3 || c === 5) break; } return y * 16 + 16; }
+  ceiling(tx: number, ty: number): number { within(this.site); return ceiling(tx, ty); }
   lean(s: Skin, x: number, y: number, dx: number): void {
     if (!dx) { this.put(s, x, y); return; }
     for (let a = 0, b = 1; a < s.h; a = b++) { const k = Math.round(dx * a / s.h); while (b < s.h && Math.round(dx * b / s.h) === k) b++; this.put(s, x + k, y, a - s.oy, b - s.oy); }
