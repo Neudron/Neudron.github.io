@@ -459,7 +459,24 @@
     for (r = -half; r <= half; r++) { wv = half - Math.abs(r); rc(c, X - wv, Y + r, wv + 1, 1, col); rc(c, X + 1, Y + r, wv, 1, dk); if (r <= 0) rc(c, X - wv, Y + r, 2, 1, '#E8FFE8'); }
     if (two) { rc(c, X - 1, Y - half - 4, 2, 3, col); rc(c, X - 1, Y + half + 2, 2, 3, col); }
   }
-  var SKIN = { crumble: skinCrumble, refill: skinRefill };
+  function skinSpring(c, e, X, Y, k) {
+    var W = Math.max(16, Math.round((e.w || 16) * k)), H = Math.max(10, Math.round((e.h || 6) * k));
+    var bx = Math.round(X), by = Math.round(Y) - 6, top = by + (e.flash > 0 && !reducedNow() ? 2 : 0), gap = Math.max(2, ((H - 5) / 2) | 0);
+    /* base plate flush at bottom */
+    rc(c, bx, by + H - 3, W, 3, INK); rc(c, bx + 1, by + H - 2, W - 2, 2, '#6A4C10'); rc(c, bx + 1, by + H - 3, W - 2, 1, '#B8861A');
+    rc(c, bx + 2, by + H - 2, 1, 1, '#FFE380'); rc(c, bx + W - 3, by + H - 2, 1, 1, '#FFE380');
+    /* coiled metallic ribs */
+    for (var i = 0; i < 2; i++) {
+      var yy = top + 4 + i * gap;
+      if (yy < by + H - 3) {
+        rc(c, bx + 4, yy, W - 8, 2, INK); rc(c, bx + 5, yy, W - 10, 1, '#FFCF4A'); rc(c, bx + 5, yy, 3, 1, '#FFF4B8');
+      }
+    }
+    /* top pad */
+    rc(c, bx, top, W, 4, INK); rc(c, bx + 1, top + 1, W - 2, 2, '#E8A824'); rc(c, bx + 1, top + 1, W - 2, 1, '#FFF0A0');
+    rc(c, bx + 2, top + 2, 1, 1, '#8A6410'); rc(c, bx + W - 3, top + 2, 1, 1, '#8A6410');
+  }
+  var SKIN = { crumble: skinCrumble, refill: skinRefill, spring: skinSpring };
   /* the kernel draws every entity of the level each frame, and the whole dungeon holds a hundred: one wholly off screen is skipped as handled (a mover's path and chain count) */
   function offscreen(e) {
     var cam = P.cam(), v = P.view(), b = e.box || e, w = b.w || 18, h = b.h || 18, xs = [b.x, e.x0, e.nx], ys = [b.y, e.y0, e.ny], x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, i;

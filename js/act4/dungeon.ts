@@ -325,9 +325,9 @@
     { t: 'sign', x: 54, y: 15, key: 'chest' }, { t: 'tchest', x: 55, y: 15 },
     { t: 'tgate', x: 57, y: 14, solid: true }, { t: 'tgate', x: 57, y: 15, solid: true },
     /* upper parkour playground: springs, crumble bridges, pogo orbs, refills, coins & hanging chandeliers */
-    { t: 'spring', x: 4, y: 11 }, { t: 'coin', x: 8, y: 6 }, { t: 'coin', x: 9, y: 6 },
+    { t: 'spring', x: 3, y: 11 }, { t: 'coin', x: 8, y: 6 }, { t: 'coin', x: 9, y: 6 },
     { t: 'refill', x: 15, y: 9 }, { t: 'coin', x: 19, y: 7 }, { t: 'coin', x: 20, y: 7 }, { t: 'coin', x: 21, y: 7 },
-    { t: 'spring', x: 26, y: 11 },
+    { t: 'spring', x: 25, y: 11 },
     { t: 'crumble', x: 30, y: 9, solid: true }, { t: 'crumble', x: 31, y: 9, solid: true },
     { t: 'crumble', x: 34, y: 9, solid: true }, { t: 'crumble', x: 35, y: 9, solid: true },
     { t: 'pogo', x: 40, y: 10 }, { t: 'refill', x: 43, y: 8 }, { t: 'pogo', x: 46, y: 10 },
