@@ -631,7 +631,7 @@ export function makeCast(): Cast {
     seeker(x, y, rot, wind, hurt, i) {
       if (!f || !tex.ready || !tex.seeker) return;
       seekerBuf.push({ x, y, rot });
-      /* it never turns, it only looks to the arena's middle (SoulSeekerSupreme.cs) */
+      /* it never turns, only mirrors, as in SoulSeekerSupreme.cs; there it faces the player, here the ring's middle */
       const face = x > f.box.x + f.box.w * 0.5 ? -1 : 1;
       const fr = f.still ? i % 6 : Math.floor(f.t * 10 + i) % 6;
 
