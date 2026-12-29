@@ -1195,9 +1195,9 @@
       if (player.inv > (front ? C.dashI : 0)) c.globalAlpha = reduced ? 0.6 : ((((now / 170) | 0) & 1) ? (front ? 0.55 : 0.35) : 1);
       /* a light rim, so he is found at once among souls and chains */
       if (front) {
-        var po = heroPose(); x = x | 0; y = y | 0;
-        c.save(); c.translate((x + (po ? po.ox : 0)) | 0, y); if (po) c.scale(po.sx, po.sy);
-        tint(c, -18, -56, 36, 62, function (g) { for (var k = 0; k < 4; k++) heroPaint(g, 18 + (k === 0 ? -1 : k === 1 ? 1 : 0), 56 + (k === 2 ? -1 : k === 3 ? 1 : 0), player.face, player.onGround); }, '#D8CCF4', 1);
+        x = x | 0; y = y | 0;
+        c.save(); c.translate(x, y);
+        tint(c, -36, -68, 72, 74, function (g) { for (var k = 0; k < 4; k++) heroPaint(g, 36 + (k === 0 ? -1 : k === 1 ? 1 : 0), 68 + (k === 2 ? -1 : k === 3 ? 1 : 0), player.face, player.onGround); }, '#D8CCF4', 1);
         c.restore();
       }
       drawHero(c, x, y, player.face, player.onGround);
@@ -1207,9 +1207,6 @@
       if (current.view === 'terraria' && !reduced && hs < 0.3) heroDissolve(c, x, y, player.face, hs / 0.3);
       deathRing(c, x, y - HH / 2, hs);
     }
-    if (player.dead <= 0 && player.swing > 0)
-      meleeArc(c, x, y, player.face, player.swingDown, player.swingPow === 2, 1 - player.swing / C.swing);
-    if (player.dead <= 0 && player.charging) chargeArc(c, x, y, player.face, player.chargeK);
   }
   function drawPixi(dpr, w, h, now, dtf, ox, oy, cx, cy, drawX, drawY) {
     var gfx = NEU.gfx, pixi = gfx.pixi, root = gfx.root('plat'), J = NEU.juice, L = current;
@@ -1381,9 +1378,13 @@
   }
   function checkpointSpr() {
     return spr('checkpoint', 12, 24, function (R) {
-      R(1, 21, 10, 3, INK); R(2, 21, 8, 2, '#5C4030'); R(2, 21, 8, 1, '#8A6040');
-      R(4, 4, 4, 17, INK); R(5, 4, 2, 17, '#3A2A20'); R(5, 4, 1, 17, '#5C4030');
-      R(4, 1, 4, 4, INK); R(5, 2, 2, 2, '#FFD36A');
+      /* grounded stone-and-timber plinth flush at y = 24 */
+      R(0, 21, 12, 3, INK); R(1, 21, 10, 2, '#4A465C'); R(1, 21, 10, 1, '#787490');
+      R(2, 20, 8, 2, INK); R(3, 20, 6, 1, '#9E9AB8');
+      /* pole with highlight & shadow */
+      R(4, 4, 4, 16, INK); R(5, 4, 2, 16, '#3A2A20'); R(5, 4, 1, 16, '#6E4C36');
+      /* gold finial */
+      R(4, 0, 4, 4, INK); R(5, 1, 2, 2, '#FFD36A'); R(5, 1, 1, 1, '#FFF4B8');
     });
   }
   function skullSpr() {
@@ -1424,15 +1425,15 @@
       fr(c, px + 3 + j, py + 2 + f, 4, 1, s.light);
     },
     checkpoint: function (c, px, py, e, now) {
-      var f = reduced ? 0 : ((now / 160) | 0) % 3, i, top = py - 22 + 3, off, up = e.active ? 0 : 6;
-      put(c, checkpointSpr(), px + 2, py - 22);
+      var f = reduced ? 0 : ((now / 160) | 0) % 3, i, top = py - 5, off, up = e.active ? 0 : 6;
+      put(c, checkpointSpr(), px + 2, py - 8);
       for (i = 0; i < 8; i++) {
         off = (((i + f) % 3) === 0) ? 1 : 0;
         fr(c, px + 8 + i, top + up + off, 1, 6 - (i >> 2), '#802048');
         fr(c, px + 8 + i, top + up + off + 1, 1, 3 - (i >> 2), '#C83A7A');
         fr(c, px + 8 + i, top + up + off, 1, 1, '#FF8AC8');
       }
-      if (e.active) glow(c, px + 8, py - 12, 18, '#FF8AC8', 0.14);
+      if (e.active) glow(c, px + 8, py + 2, 18, '#FF8AC8', 0.14);
     },
     skull: function (c, px, py) {
       put(c, skullSpr(), px, py + 1);
@@ -1449,38 +1450,44 @@
       /* Spring.cs wiggle: the plate squashes, then rings at 1 + 0.2 x a decaying sine */
       var w = e.flash > 0 && !reduced ? Math.round(Math.sin((0.25 - e.flash) * 50) * e.flash * 4 * 4) : 0;
       var cmp = clamp(w, -4, 4), t = py + 4 + cmp, k, yy, gap = ((9 - cmp) / 3) | 0;
-      fr(c, px + 1, py + 13, 14, 3, INK); fr(c, px + 2, py + 14, 12, 2, '#8A6410'); fr(c, px + 2, py + 13, 12, 1, '#B8861A');
+      fr(c, px + 1, py + 13, 14, 3, INK); fr(c, px + 2, py + 14, 12, 2, '#6A4C10'); fr(c, px + 2, py + 13, 12, 1, '#B8861A');
+      fr(c, px + 3, py + 14, 1, 1, '#FFE380'); fr(c, px + 12, py + 14, 1, 1, '#FFE380');
       for (k = 0; k < 3; k++) {
         yy = t + 4 + k * gap;
-        fr(c, px + 4, yy, 8, 2, INK); fr(c, px + 5, yy, 6, 1, '#FFCF4A'); fr(c, px + 5, yy + 1, 6, 1, '#8A6410');
+        fr(c, px + 4, yy, 8, 2, INK); fr(c, px + 5, yy, 6, 1, '#FFCF4A'); fr(c, px + 5, yy, 2, 1, '#FFF4B8'); fr(c, px + 5, yy + 1, 6, 1, '#8A6410');
       }
-      fr(c, px + 1, t, 14, 4, INK); fr(c, px + 2, t + 1, 12, 2, '#FFCF4A'); fr(c, px + 2, t + 1, 12, 1, '#FFF0A0');
+      fr(c, px + 1, t, 14, 4, INK); fr(c, px + 2, t + 1, 12, 2, '#E8A824'); fr(c, px + 2, t + 1, 12, 1, '#FFF0A0');
+      fr(c, px + 2, t + 2, 1, 1, '#8A6410'); fr(c, px + 13, t + 2, 1, 1, '#8A6410');
     },
     zip: function (c, px, py, e, now) {
       var a = reduced ? 0 : ((now / 400) | 0) & 1;
       fr(c, px, py, 16, 16, INK); fr(c, px + 1, py + 1, 14, 14, '#1A3058');
       fr(c, px + 1, py + 1, 14, 1, '#7AA2FF'); fr(c, px + 1, py + 1, 1, 14, '#7AA2FF');
       fr(c, px + 14, py + 2, 1, 13, '#0E1C38'); fr(c, px + 2, py + 14, 13, 1, '#0E1C38');
-      fr(c, px + 4, py + 4, 8, 8, '#7AA2FF'); fr(c, px + 5, py + 5, 6, 6, '#26407A');
+      fr(c, px + 3, py + 3, 10, 10, INK); fr(c, px + 4, py + 4, 8, 8, '#26407A'); fr(c, px + 4, py + 4, 8, 1, '#4C74C8');
       fr(c, px + 7, py + 6 + a, 2, 4 - a, '#E8F0FF'); fr(c, px + 6, py + 7 + a, 4, 1, '#E8F0FF');
       fr(c, px + 2, py + 2, 1, 1, '#E8F0FF'); fr(c, px + 13, py + 2, 1, 1, '#E8F0FF');
+      fr(c, px + 2, py + 13, 1, 1, '#4C74C8'); fr(c, px + 13, py + 13, 1, 1, '#4C74C8');
     },
     barrier: function (c, px, py) {
       var i;
-      for (i = 0; i < 6; i++) { fr(c, px + 2 + i * 2, py + 2 + i * 2, 4, 3, INK); fr(c, px + 12 - i * 2, py + 2 + i * 2, 4, 3, INK); }
-      for (i = 0; i < 6; i++) { fr(c, px + 3 + i * 2, py + 3 + i * 2, 2, 2, '#E23B4A'); fr(c, px + 13 - i * 2, py + 3 + i * 2, 2, 2, '#E23B4A'); }
-      fr(c, px + 3, py + 3, 1, 1, '#FFD0D4'); fr(c, px + 13, py + 3, 1, 1, '#FFD0D4');
+      for (i = 0; i < 6; i++) { fr(c, px + 2 + i * 2, py + 2 + i * 2, 4, 3, INK); fr(c, px + 10 - i * 2, py + 2 + i * 2, 4, 3, INK); }
+      for (i = 0; i < 6; i++) { fr(c, px + 3 + i * 2, py + 3 + i * 2, 2, 1, '#E23B4A'); fr(c, px + 11 - i * 2, py + 3 + i * 2, 2, 1, '#E23B4A'); }
+      fr(c, px + 3, py + 3, 1, 1, '#FFD0D4'); fr(c, px + 12, py + 3, 1, 1, '#FFD0D4'); fr(c, px + 7, py + 7, 2, 2, '#FF8892');
     },
     pogo: function (c, px, py, e, now) {
       var b = reduced ? 0 : ((now / 400) | 0) & 1;
-      glow(c, px + 8, py + 8, 16, '#3DDC97', 0.12);
-      ell(c, px, py + b, 8, 8, 6, 6, INK); ell(c, px, py + b, 8, 8, 5, 5, '#146848'); ell(c, px, py + b, 7, 7, 3, 3, '#3DDC97');
-      fr(c, px + 5, py + 5 + b, 2, 2, '#C8FFE4'); fr(c, px + 4, py + 14, 8, 2, INK); fr(c, px + 5, py + 14, 6, 1, '#146848');
+      glow(c, px + 8, py + 8, 16, '#3DDC97', 0.14);
+      ell(c, px, py + b, 8, 7, 6, 6, INK); ell(c, px, py + b, 8, 7, 5, 5, '#146848'); ell(c, px, py + b, 7, 6, 3, 3, '#3DDC97');
+      fr(c, px + 5, py + 4 + b, 2, 2, '#C8FFE4'); fr(c, px + 9, py + 9 + b, 2, 1, '#0C402C');
+      fr(c, px + 3, py + 13, 10, 3, INK); fr(c, px + 4, py + 14, 8, 2, '#146848'); fr(c, px + 4, py + 14, 8, 1, '#3DDC97');
     },
     door: function (c, px, py) {
       fr(c, px + 1, py, 14, 16, INK); fr(c, px + 2, py + 1, 12, 15, '#8A5A32');
-      fr(c, px + 2, py + 1, 12, 1, '#B07A4A'); fr(c, px + 5, py + 1, 1, 15, '#3A2418'); fr(c, px + 10, py + 1, 1, 15, '#3A2418');
-      fr(c, px + 11, py + 8, 2, 2, '#E8C878'); fr(c, px + 2, py + 4, 12, 1, '#3A2418'); fr(c, px + 2, py + 12, 12, 1, '#3A2418');
+      fr(c, px + 2, py + 1, 12, 1, '#B88454'); fr(c, px + 5, py + 1, 1, 15, '#3A2418'); fr(c, px + 10, py + 1, 1, 15, '#3A2418');
+      fr(c, px + 2, py + 4, 12, 2, '#2B2838'); fr(c, px + 2, py + 4, 12, 1, '#5A5670');
+      fr(c, px + 2, py + 12, 12, 2, '#2B2838'); fr(c, px + 2, py + 12, 12, 1, '#5A5670');
+      fr(c, px + 11, py + 8, 2, 2, '#E8C878'); fr(c, px + 11, py + 8, 1, 1, '#FFF4B8');
     },
     spike: function (c, px, py) { spikeShape(c, px, py, '^', null); }
   };
@@ -1497,44 +1504,194 @@
     c.fillStyle = '#FF00FF';
     c.fillRect(px, py, 16, 16);
   }
-  /* melee swing trail: a short arc that sweeps with the swing and mirrors on facing.
-     charged swings are wider, gold and longer. p runs 0 -> 1 across the swing. */
-  function meleeArc(c, x, y, face, down, charged, p) {
-    var r = charged ? 32 : 22, n = charged ? 10 : 7, i, a, sx, sy, head;
-    var cx0 = x | 0, cy0 = (y - (down ? 4 : 12)) | 0;
-    head = down ? 0.3 + p * 1.1 : -2.1 + p * 2.5;
-    for (i = 0; i < n; i++) {
-      a = head - i * (charged ? 0.16 : 0.13);
-      sx = cx0 + Math.round(Math.cos(a) * r * face);
-      sy = cy0 + Math.round(Math.sin(a) * r);
-      c.fillStyle = charged ? (i < 3 ? '#FFFFFF' : i < 7 ? '#FFD36A' : '#FF9E30') : (i < 2 ? '#FFFFFF' : i < 5 ? '#FFF0A6' : '#30AFFF');
-      c.fillRect(sx - (charged ? 2 : 1), sy - (charged ? 2 : 1), charged ? 5 : 3, charged ? 5 : 3);
+  /* ── Hand-pixelled platformer hero poses on the exact shipped 2x grid (33x34, feet outline at row 31, dy = 2).
+     No fractional scaling or rotation: every state uses the shipped head rows (or wind/rise hair variants) and hand-placed body rows. */
+  var HP_W = 33, HP_H = 34, HP_OX = 9, HP_OY = 6;
+  var HP_ADD = { n: '#6B4A44', q: '#7C7698', g: '#E8C878', G: '#FBEFC4' };
+  var HP_BLOW = [
+    ['.........kkk......', '....kk..kjHk......', '...khkkkHHkkk.....', '..kHHHHHHhhHhkkk..', '.kHjjjHHHhhhhhhhk.', '.kHjjHHHHHhhhhxkk.', 'kHHHxHHHHxhhhhhkk.', '.kkHxhhxhhhxhhhhhk',
+      '..khhxhhxhhhxhhxk.', '..kxzhxhhhhhhhxkk.', '..kzzzzzhxhhxhhhxk', '..ksssSxhhxhhxxkk.', '...kmmsShhhxxkk...', '....kwwkhxxkkwWWk.', '...kwWWwwkkwWwkk..'],
+    ['.........kkk......', '....kk..kjHk......', '...khkkkHHkkkk....', '..kHHHHHHhhHhhhkk.', '.kHjjjHHHhhhhhkk..', '.kHjjHHHHHhhhhhhk.', 'kHHHxHHHHxhhhhxxk.', '.kkHxhhxhhhxhhhkk.',
+      '..khhxhhxhhhxhhhhk', '..kxzhxhhhhhhhhxk.', '..kzzzzzhxhhxhxkk.', '..ksssSxhhxhhhhxk.', '...kmmsShhhxhxkk..', '....kwwkhxhkkk.k..', '...kwWWwwkkwWWwWk.']
+  ];
+  var HP_RISE = [
+    ['.........kkk.kk...', '....kk..kjHkkhk...', '...khkkkHHkkhhk.k.', '..kHHHHHHhhHhhkkhk', '.kHjjjHHHhhhhhkhhk', '.kHjjHHHHHhhhhhhk.', 'kHHHxHHHHxhhhhhxk.', '.kkHxhhxhhhxhhxk..',
+      '..khhxhhxhhhxhhk..', '..kxzhxhhhhhhxk...', '..kzzzzzhxhhxxk...', '..ksssSxhhxhxk.k..', '...kmmsShhxxkkkWk.', '....kwwkhxkkkwWk..', '...kwWWwwkkwWkk...'],
+    ['.........kkkkk....', '....kk..kjHkhhk...', '...khkkkHHkkhkkk..', '..kHHHHHHhhHhhhhk.', '.kHjjjHHHhhhhkkhhk', '.kHjjHHHHHhhhhhhhk', 'kHHHxHHHHxhhhhxkk.', '.kkHxhhxhhhxhhhk..',
+      '..khhxhhxhhhxhxk..', '..kxzhxhhhhhhxk...', '..kzzzzzhxhhxxk.k.', '..ksssSxhhxhxkkWk.', '...kmmsShhxxkkwWk.', '....kwwkhxkkkwkk..', '...kwWWwwkkwWk....']
+  ];
+  var HP_AXE = {
+    back: ['..kkkk....', '.kwWqqk...', 'kwWWqqnk..', 'kwWqqknnk.', '.kkkk.knnk', '......kknk', '......kssk', '......kCCk', '.....kCCk.'],
+    out: ['.kkk.......', 'kwWqk......', 'kwWqqkkkkkk', 'kwWqqnnnnnk', 'kwWqkkkkkkk', '.kkk.......'],
+    low: ['.....kkk', '...kknnk', '.kkknnk.', 'kqqqnkk.', 'kWWqqk..', 'kwwWWk..', '.kkkkk..'],
+    down: ['.knk..', '.knk..', 'kqnqkk', 'kqqqWk', 'kWWWwk', '.kwwk.', '..kk..']
+  };
+  var HP_CUT = {
+    over: ['.....wwwwww....', '...wwWWWWWWW...', '..wWWCC....CC..', '.wWCC........c.', '.WC............', 'wWC............', 'wC.............'],
+    low: ['wW.............', 'wWC............', 'wWC............', '.wWC...........', '.wWCC..........', '..wWWCC........', '....WWCC.......'],
+    under: ['W..........C', 'wW........CW', '.wWW....WWw.', '..wwwwwwww..']
+  };
+  var HP_GOLD_CUT = { W: 'G', w: 'g', C: 'g', c: 'g' };
+  var HP_HOT_AXE = { w: 'G', W: 'g', q: 'g' };
+  var hpCache = null, hpHeadRef = null, hpPalRef = null, hpPalMerged = null;
+  function hpPut(g, x, y, rows, map) {
+    for (var j = 0; j < rows.length; j++) {
+      var r = rows[j], gy = g[y + j + HP_OY];
+      if (!gy) continue;
+      for (var i = 0; i < r.length; i++) {
+        var c = r.charAt(i), gx = x + i + HP_OX;
+        if (c !== '.' && gx >= 0 && gx < HP_W) gy[gx] = (map && map[c]) || c;
+      }
     }
   }
-  /* hold-Z charge: an arc centred on the facing that fills blue -> gold -> white */
-  function chargeArc(c, x, y, face, k) {
-    var cx0 = x | 0, cy0 = (y - 12) | 0, r = 26, n = 14, i, a, sx, sy, on;
-    for (i = 0; i < n; i++) {
-      on = (i + 0.5) / n <= k;
-      a = (face > 0 ? 0 : Math.PI) - 1.2 + (i / (n - 1)) * 2.4;
-      sx = cx0 + Math.round(Math.cos(a) * r);
-      sy = cy0 + Math.round(Math.sin(a) * r);
-      c.fillStyle = !on ? '#1A3058' : k >= 1 ? '#FFFFFF' : (i % 4 === 0 ? '#FFD36A' : '#30AFFF');
-      c.fillRect(sx - 1, sy - 1, 3, 3);
+  function hpFrame(head, dx, dy, row, col, body, behind, over, cut, cutMap) {
+    var g = [], y, x, i;
+    for (y = 0; y < HP_H; y++) { var r = []; for (x = 0; x < HP_W; x++) r.push('.'); g.push(r); }
+    if (cut) for (i = 0; i < cut.length; i++) hpPut(g, cut[i][0], cut[i][1], cut[i][2], cutMap);
+    if (behind) for (i = 0; i < behind.length; i++) {
+      var b = behind[i];
+      hpPut(g, b[1], b[2], HP_AXE[b[0] === 'hot' ? 'back' : b[0]], b[0] === 'hot' ? HP_HOT_AXE : null);
     }
+    hpPut(g, col, row, body, null);
+    hpPut(g, dx, dy, head, null);
+    if (over) for (i = 0; i < over.length; i++) hpPut(g, over[i][0], over[i][1], over[i][2], null);
+    for (y = 0; y < HP_H; y++) g[y] = g[y].join('');
+    return g;
   }
-  /* the dungeon hero's pose, procedural until the Batch F frames land: take-off stretch, airborne lean, landing squash,
-     dash streak, a swing lunge and a hurt flash. Scales hang from the feet. null = the plain sprite (reduced motion, other levels). */
+  function heroPoses() {
+    var look = NEU.engineLook, hero = look && look.hero;
+    if (!hero || !hero.BODY || !hero.BODY.left || !hero.LEGS || !hero.LEGS.side) return null;
+    if (hpCache && hpHeadRef === hero.BODY.left) return hpCache;
+    hpHeadRef = hero.BODY.left;
+    var HEAD = hero.BODY.left.slice(0, 15), STAND = hero.BODY.left.slice(15).concat(hero.LEGS.side[0]);
+    var shipped = HEAD[0] === '.........kkk...' && HEAD[11] === '..ksssSxhhxhhxk';
+    var B0 = shipped ? HP_BLOW[0] : HEAD, B1 = shipped ? HP_BLOW[1] : HEAD;
+    var R0 = shipped ? HP_RISE[0] : HEAD, R1 = shipped ? HP_RISE[1] : HEAD;
+    var A1 = ['....kccdCCdk', '....kccddCCdk', '....kccdDkCsk', '....kttddkksk'];
+    var OUTA = ['....kccddk...', '..kkkCCCdk...', '.kssCCCCdk...', '.kkkkttddk...'];
+    var PLANT = ['...kCcccddDk....', '..kbbbkkttttk...', '.kbbbk..kkttk...', '.kbbbk...kttk...', '.kBBBk...kttk...', 'kBtttk..kttttk..', 'kkkkkk..kkkkkk..'];
+    var f = function (hd, dx, dy, rw, cl, bd, bh?, ov?, ct?, cm?) { return hpFrame(hd, dx, dy, rw, cl, bd, bh, ov, ct, cm); };
+    var sw1 = ['....kccdCCdk....', '....kccdkCCdk...', '....kccdDkCCk...', '....kttddkkk....'].concat(PLANT);
+    var sw2 = OUTA.concat(PLANT);
+    var sw3 = ['....kccddk......', '....kccddk......', '..kkkCCCdk......', '..kssCCCdk......'].concat(PLANT);
+    var chb = ['....kccdCCdk....', '....kccdkCCk....', '....kttddkCk....'].concat(PLANT);
+    var stB = ['....kccdkk...', '....kcCCCdk..', '....kttCCdk..', '....kttssdk..', '...kCcssddDk.', '..kttkkkkbbbk', '..kttk..kbbBk', '..kkk....kBtk', '..........kk.'];
+    hpCache = {
+      idle: [f(HEAD, 0, 0, 15, 0, STAND), f(HEAD, 0, 1, 15, 0, STAND)],
+      run: [
+        f(B0, -1, 0, 15, 0, ['....kccdCCCdk....', '....kccddCCCdk...', '....kccdDkCCsk...', '....kttddkkssk...', '...kCccdddDkk....', '..kbbbbkktttk....', '.kbbbkk.kktttk...', '.kBBk.....kttttk.', 'kBbtk......kkttk.', 'ktttk........kk..', '.kkk.............']),
+        f(B0, -1, 1, 16, 0, ['....kccdCCCdk....', '....kccddCCsk....', '....kttdDkssk....', '...kCccdddDkkkk..', '...kkbbbbkttttk..', '...kbbbbkkkttttk.', '...kbbbk...kkttk.', '...kBBBk....kttk.', '..kBtttk.....kk..', '..kkkkkk.........']),
+        f(B1, -1, 0, 15, 0, ['....kccdCCdk.....', '....kccdCCdk.....', '....kccdssdk.....', '....kttdssdk.....', '...kCcccddDk.....', '...kttkbbbbk.....', '..kttttkbbbk.....', '..ktttkkbbbk.....', '..kttk.kBBBk.....', '...kk.kBtttk.....', '......kkkkkk.....']),
+        f(B1, -1, 0, 15, 0, ['....kccdCCdk.....', '....kcCCCCdk.....', '...ksCCCddDk.....', '...ksskttddk.....', '...kkcccdddDk....', '..kttttkkbbbk....', '.kttttk.kkbbbk...', '.kttk.....kbbBBk.', 'ktttk......kkBtk.', 'ktttk........kk..', '.kkk.............']),
+        f(B0, -1, 1, 16, 0, ['....kccCCCdk.....', '....ksCCCdDk.....', '....kssttddk.....', '...kCkkcddDkkkk..', '...kkttttkbbbbk..', '...kttttkkkbbbbk.', '...ktttk...kkBBk.', '...ktttk....kBtk.', '..kttttk.....kk..', '..kkkkkk.........']),
+        f(B1, -1, 0, 15, 0, ['....kccdCCdk.....', '....kccdCCdk.....', '....kccdssdk.....', '....kttdssdk.....', '...kCcccddDk.....', '...kbbbkttk......', '..kbbbbbkttk.....', '..kBBbkktttk.....', '..kBtk.ktttk.....', '...kk.kttttk.....', '......kkkkkk.....'])
+      ],
+      turn: [f(HEAD, 2, 0, 15, 0, ['......kccdCCdk...', '.....kccdCCdk....', '....kccdCCdDk....', '...kttdssddDk....', '..kCcccddddDk....', '..kkbbbkkttttk...', '.kbbbbk.kktttk...', '.kbbbk....kttk...', 'kBBBk.....kttk...', 'kBttkk...kttttk..', '.kkkkk...kkkkkk..'])],
+      jump: [f(HEAD, 0, 0, 15, 0, A1.concat(['...kCccdddDk', '..ktttkkbbbk', '..kttttkbbbk', '..kkttk.kbbbk', '...kkk..kBBBk', '........kBttk', '.........kkk']))],
+      top: [f(B1, 0, 0, 15, 0, A1.concat(['...kCccdddDk', '..kttttkbbbbk', '..ktttkkbbbbbk', '..kttk..kkBBtk', '...kk....kBtk', '..........kk']))],
+      fall: [
+        f(R0, 0, 0, 14, 0, ['............kkk..', '.kkkkccdCCdkkCsk.', 'ksddkccddCCCCCkk.', '.kkdkccdddkkkkk..', '...kkttdddDk', '...kCcccdddDk', '..kCcckbbkddDk', '...kkttkbbbkkk', '..ktttkkbbbk', '..kttk..kBBBk', '..kkk...kBtk', '.........kkk']),
+        f(R1, 0, 0, 14, 0, ['............kssk..', '.kk.kccdCCdkCCkk.', 'kssdkccddCCCCdk..', '.kkdkccddkkkkk...', '...kkttdddDk', '...kCcccdddDk', '..kCcckbbkddDk', '...kkttkbbbkkk', '..ktttkkbbbk', '..kttk..kBBBk', '..kkk...kBtk', '.........kkk'])
+      ],
+      land: [
+        f(HEAD, -1, 4, 19, 0, ['...kCccdCCddk', '..kcccddCCdDDk', '..kttttdssdDDk', '..kbbbkkkkbbbk', '..kBBbk..kBBbk', '.kBtttk.kBtttk', '.kkkkkk.kkkkkk']),
+        f(HEAD, 0, 2, 17, 0, ['....kccdCCdk', '....kccdCCdk', '....kttdssdk', '...kCcccddDk', '....kbbbbbk', '....kbbkbbk', '....kBBkBBk', '...kBttkttk', '...kkkkkkkk'])
+      ],
+      duck: [f(HEAD, 0, 5, 20, 0, ['...kCcdCCddk', '..kccddCCdDDk', '..kttddssdDDk', '..kbbbbkkbbbk', '.kBttttkBtttk', '.kkkkkkkkkkkk'])],
+      slide: [f(B0, 2, 6, 20, 0, ['......kccCCdkk...', '...kkkkccdCCdDk..', '.kkbbbbbttdsskDk.', 'kBtkbbbbbkkdddDk.', 'kttkkkttttkkkkk..', '.kk..kkkkkk......'])],
+      dash: [
+        f(B0, -4, 5, 18, 0, ['.......kkccddkkkk.....', '...kkkCCCCcdddDtttkk..', '...kssCCCccdttDttttBk.', '....kkkkkccddDkbbbBtk.', '........kkkkkkbbbbBtk.', '.............kkkkkkk..']),
+        f(B1, -4, 5, 18, 0, ['.......kkccddkkkk.....', '...kkkCCCCcdddDtttkk..', '...kssCCCccdttDttttBk.', '....kkkkkccddDkbbbBtk.', '........kkkkkkbbbbBtk.', '.............kkkkkkk..'])
+      ],
+      dashUp: [f(HEAD, 0, 0, 15, 0, A1.concat(['....kcccddk', '....kkbbkttk', '.....kbbkttk', '.....kbbkttk', '.....kBBktk', '.....kBtkkk', '......kk']))],
+      dashDown: [
+        f(R0, 0, 2, 17, 0, ['....kccdCCdkkk', '....kccddCCCsk', '....kttddkkkk', '...kCccdddDk', '...kkttkbbbk', '..ktttkkbbbk', '..kttk.kBBk', '..kkk..kkkk']),
+        f(R1, 0, 2, 17, 0, ['....kccdCCdkkk', '....kccddCCCsk', '....kttddkkkk', '...kCccdddDk', '...kkttkbbbk', '..ktttkkbbbk', '..kttk.kBBk', '..kkk..kkkk'])
+      ],
+      climb: [
+        f(HEAD, 1, 0, 14, -1, ['..kkk............', '.ksskkccdkk......', '.kssCCCCdCdk.....', '..kkCCCdddDk.....', '..ksskttddDk.....', '...kkcccddDk.....', '...kkbbbbkk......', '.kkbbbbkttk......', '.kBbkkkkttk......', '.kBtk..kttk......', '..kk.kkttk.......', '.....kttk........', '.....kkk.........']),
+        f(HEAD, 1, -1, 13, -1, ['.................', '..kkkkccdkk......', '.kssCCCCdCdk.....', '.kssCCCddddk.....', '..kkkkttddDk.....', '...kkcccddDk.....', '...kkbbbbbk......', '..kkbbbkttk......', '.kBBbkkttk.......', '.kBtk.kttk.......', '..kk.kttk........', '.....kkkk........']),
+        f(HEAD, 1, 0, 14, -1, ['..kk.............', '.kSSkkccdkk......', '.kkddccdCCdk.....', '..kkkCCCCCDk.....', '..kssCCttdDk.....', '..kskcccddDk.....', '...kktttkbbk.....', '.kkttttkbbbk.....', '.kttkkkkbbbk.....', '.kttk..kbbk......', '..kk.kkBBk.......', '.....kBtk........', '.....kkk.........']),
+        f(HEAD, 1, -1, 13, -1, ['.................', '..kkkkccdkk......', '.kssCCCCdCdk.....', '.kssCCCddddk.....', '..kkkkttddDk.....', '...kkcccddDk.....', '...kkbbbbbk......', '..kkbbbkttk......', '.kBBbkkttk.......', '.kBtk.kttk.......', '..kk.kttk........', '.....kkkk........'])
+      ],
+      wall: [
+        f(R0, 1, 0, 13, -1, ['.kkk.............', '.ksskkkkk........', '.kssCCCcdkk......', '..kkCCCCdddk.....', '...kkkccddDk.....', '....kttdddDk.....', '....kcccddDk.....', '..kkkbbbkttk.....', '.kBbbbbkkttk.....', '.kBtkkkkttk......', '..kk.kkttk.......', '.....kttk........', '.....kkk.........']),
+        f(R1, 1, 0, 13, -1, ['.kkk.............', '.ksskkkkk........', '.kssCCCcdkk......', '..kkCCCCdddk.....', '...kkkccddDk.....', '....kttdddDk.....', '....kcccddDk.....', '..kkkbbbkttk.....', '.kBbbbbkkttk.....', '.kBtkkkkttk......', '..kk.kkttk.......', '.....kttk........', '.....kkk.........'])
+      ],
+      hurt: [f(HEAD, 3, 0, 14, 0, ['.....kk..........', '..kkkCckccdkk....', '.kssCCCCcddDk....', '.kkkkkkccddDk....', '......kttddDk....', '.....kcccddDk....', '..kkkkbbbbkk.....', '.kBbbbbbkttkk....', '.kBtkkkktttttk...', '..kk...kkkkttk...', '..........kttk...', '...........kk....'])],
+      swing: [
+        f(HEAD, 1, 0, 15, 0, sw1, [['back', 12, 1]]),
+        f(B0, -1, 0, 15, 0, sw2, [], [[-9, 14, HP_AXE.out]], [[-9, 3, HP_CUT.over]]),
+        f(B1, -2, 1, 15, 0, sw3, [], [[-5, 18, HP_AXE.low]], [[-9, 8, HP_CUT.low]])
+      ],
+      swingGold: [
+        f(HEAD, 1, 0, 15, 0, sw1, [['hot', 12, 1]]),
+        f(B0, -1, 0, 15, 0, sw2, [], [[-9, 14, HP_AXE.out]], [[-9, 3, HP_CUT.over]], HP_GOLD_CUT),
+        f(B1, -2, 1, 15, 0, sw3, [], [[-5, 18, HP_AXE.low]], [[-9, 8, HP_CUT.low]], HP_GOLD_CUT)
+      ],
+      charge: [f(HEAD, 1, 1, 16, 0, chb, [['back', 12, 2]]), f(HEAD, 1, 1, 16, 0, chb, [['back', 12, 1]])],
+      full: [f(HEAD, 1, 1, 16, 0, chb, [['hot', 12, 2]]), f(HEAD, 1, 1, 16, 0, chb, [['hot', 12, 1]])],
+      stab: [f(R0, 0, 0, 15, 0, stB, [], [[5, 20, HP_AXE.down]], [[1, 24, HP_CUT.under]])],
+      stabGold: [f(R0, 0, 0, 15, 0, stB, [], [[5, 20, HP_AXE.down]], [[1, 24, HP_CUT.under]], HP_GOLD_CUT)]
+    };
+    return hpCache;
+  }
+  function heroPal() {
+    var base = NEU.engineLook && NEU.engineLook.hero && NEU.engineLook.hero.PAL;
+    if (!base) return null;
+    if (hpPalRef === base && hpPalMerged) return hpPalMerged;
+    hpPalRef = base;
+    hpPalMerged = Object.assign({}, base, HP_ADD);
+    return hpPalMerged;
+  }
+  /* Pick the active hand-pixelled hero pose from player state. Returns { name, idx, flash } or null under reduced motion. */
   function heroPose() {
-    var sx = 1, sy = 1, ox = 0, k;
-    if (!current || current.view !== 'terraria' || reduced) return null;
-    if (player.st === 2) { sx = 1.2; sy = 0.84; }
-    else if (player.stretch > 0) { k = player.stretch / 0.12; sx = 1 - 0.14 * k; sy = 1 + 0.22 * k; }
-    else if (!player.onGround && player.st === 0) { sx = 0.94; sy = player.vy < 0 ? 1.08 : 1.1; }
-    if (player.squash > 0) { k = player.squash / 0.12; sx = 1 + 0.25 * k; sy = 1 - 0.22 * k; }
-    if (player.swing > 0) ox = player.face * 3 * (player.swing / C.swing);
-    if (player.hurtFlash > 0) { sx *= 0.88; sy *= 1.12; }
-    return { sx: sx, sy: sy, ox: ox, flash: player.hurtFlash > 0 };
+    if (!current || reduced) return null;
+    var t = Math.floor(simClock * 60), sp = Math.abs(player.vx), name = 'idle', idx = 0;
+    if (player.hurtFlash > 0) { name = 'hurt'; idx = 0; }
+    else if (player.swing > 0) {
+      if (player.swingDown) { name = player.swingPow === 2 ? 'stabGold' : 'stab'; idx = 0; }
+      else { name = player.swingPow === 2 ? 'swingGold' : 'swing'; idx = Math.min(2, Math.floor((1 - player.swing / C.swing) * 3)); }
+    } else if (player.charging) {
+      name = player.chargeK >= 1 ? 'full' : 'charge'; idx = Math.floor(t / 5) % 2;
+    } else if (player.st === 2) {
+      if (Math.abs(player.dashX) > 0.2 || (player.dashX === 0 && player.dashY === 0)) { name = 'dash'; idx = Math.floor(t / 4) % 2; }
+      else if (player.dashY < 0) { name = 'dashUp'; idx = 0; }
+      else { name = 'dashDown'; idx = Math.floor(t / 4) % 2; }
+    } else if (player.st === 1) {
+      name = 'climb'; idx = Math.abs(player.vy) < 5 ? 0 : (((Math.floor(player.y / 9) % 4) + 4) % 4);
+    } else if (player.duck) {
+      name = (player.onGround && sp > 60) ? 'slide' : 'duck'; idx = 0;
+    } else if (!player.onGround || player.stretch > 0) {
+      if (player.slideDir !== 0) { name = 'wall'; idx = Math.floor(t / 6) % 2; }
+      else if (player.vy < -70) { name = 'jump'; idx = 0; }
+      else if (player.vy < 70) { name = 'top'; idx = 0; }
+      else { name = 'fall'; idx = Math.floor(t / 5) % 2; }
+    } else if (sp > 20) {
+      if (player.vx * player.face < 0) { name = 'turn'; idx = 0; }
+      else { name = 'run'; idx = Math.floor(player.walked / 7) % 6; }
+    } else if (player.squash > 0) {
+      name = 'land'; idx = player.squash > 0.06 ? 0 : 1;
+    } else {
+      name = 'idle'; idx = Math.floor(t / 24) % 2;
+    }
+    return { name: name, idx: idx, flash: player.hurtFlash > 0 };
+  }
+  function heroRowsNow(plain?) {
+    var P = heroPoses();
+    if (!P) return null;
+    if (plain) return P.idle[0];
+    var po = heroPose();
+    if (!po) {
+      /* reduced motion: still show functional pose (duck/climb/swing) without cycling */
+      if (player.swing > 0) return (player.swingDown ? P.stab : P.swing)[player.swingDown ? 0 : 1];
+      if (player.duck) return P.duck[0];
+      if (player.st === 1) return P.climb[0];
+      if (player.st === 2) return P.dash[0];
+      return P.idle[0];
+    }
+    var arr = P[po.name] || P.idle;
+    return arr[po.idx % arr.length];
   }
   /* a silhouette flood: paint(g) draws into a w x h scratch at (0, 0); the opaque pixels become col, then it is stamped at x, y */
   function tint(c, x, y, w, h, paint, col, a) {
@@ -1544,17 +1701,20 @@
   /* flashes dim instead of whitening under the calm-flash setting */
   function flashCol() { return NEU.settings && NEU.settings.flash ? { c: '#C8788C', a: 0.6 } : { c: '#FFFFFF', a: 1 }; }
   function heroPaint(g, x, y, face, moving) {
-    var look = NEU.engineLook;
-    look.drawPlayer(g, x, y, face > 0 ? 'right' : 'left', player.walked || 0, !!moving && !reduced, 2, 1000, { settle: false });
+    var look = NEU.engineLook, rows = heroRowsNow(false), pal = heroPal();
+    look.drawPlayer(g, x, y, face > 0 ? 'right' : 'left', player.walked || 0, !!moving && !reduced, 2, 1000, rows && pal ? { rows: rows, pal: pal, dy: 2 } : { settle: false });
   }
   function drawHero(c, wx, wy, face, moving, plain?) {
-    var look = NEU.engineLook, po = plain ? null : heroPose(), f;
+    var look = NEU.engineLook, rows = heroRowsNow(plain), pal = heroPal(), f;
     if (look && look.drawPlayer) {
-      if (!po) { look.drawPlayer(c, wx, wy, face > 0 ? 'right' : 'left', player.walked || 0, !!moving && !reduced, 2, 1000, { settle: player.squash > 0 && !reduced }); return; }
-      c.save(); c.translate((wx + po.ox) | 0, wy | 0); c.scale(po.sx, po.sy);
-      look.drawPlayer(c, 0, 0, face > 0 ? 'right' : 'left', player.walked || 0, !!moving && !reduced, 2, 1000, {});
-      if (po.flash) { f = flashCol(); c.globalAlpha = f.a; tint(c, -16, -54, 32, 58, function (g) { heroPaint(g, 16, 54, face, moving); }, f.c, 1); c.globalAlpha = 1; }
-      c.restore();
+      var x0 = wx | 0, y0 = wy | 0;
+      look.drawPlayer(c, x0, y0, face > 0 ? 'right' : 'left', player.walked || 0, !!moving && !reduced, 2, 1000, rows && pal ? { rows: rows, pal: pal, dy: 2 } : { settle: player.squash > 0 && !reduced });
+      if (!plain && !reduced && player.hurtFlash > 0) {
+        f = flashCol(); c.globalAlpha = f.a;
+        c.save(); c.translate(x0, y0);
+        tint(c, -36, -68, 72, 74, function (g) { heroPaint(g, 36, 68, face, moving); }, f.c, 1);
+        c.restore(); c.globalAlpha = 1;
+      }
       return;
     }
     c.fillStyle = '#FF00FF';
@@ -1568,7 +1728,7 @@
   function heroDissolve(c, wx, wy, face, t) {
     var f = flashCol();
     c.save(); c.translate(wx | 0, wy | 0); c.scale(1 + 0.3 * t, Math.max(0.05, 1 - t));
-    tint(c, -16, -54, 32, 58, function (g) { heroPaint(g, 16, 54, face, false); }, f.c, f.a);
+    tint(c, -36, -68, 72, 74, function (g) { heroPaint(g, 36, 68, face, false); }, f.c, f.a);
     c.restore(); c.globalAlpha = 1;
   }
   function open(id, opts) {

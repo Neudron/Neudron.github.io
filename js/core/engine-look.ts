@@ -993,6 +993,10 @@
   var FLASK_PAL = { k: '#1A1024', l: '#6A4FA0', L: '#B892FF', w: '#FFFFFF' };
 
   function drawPlayer(ctx, sx, sy, face, walked, moving, s, now, extra) {
+    if (extra && extra.rows) {
+      stamp(ctx, extra.rows, extra.pal || PAL, sx, sy, s, { flip: face === 'right', dy: extra.dy || 0 });
+      return;
+    }
     var act = extra && extra.act;
     if (act === 'drink') {
       /* Raise the flask, tip it back, put it away — actP is 0..1 across

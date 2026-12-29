@@ -241,17 +241,152 @@
     var s = bedSpr();
     c.drawImage(s.cv, 0, 0, 32, 16, x - 8, y, 32, 16);
   };
-  /* W20 tutorial room props: palette-drawn, no sheet yet (art pass later). Dead props draw nothing. */
-  kd('tdoor').draw = function (c, x, y) { P.fr(c, x - 4, y - 16, 24, 32, '#5C3A20'); P.fr(c, x - 2, y - 14, 20, 30, '#12081E'); };
-  kd('tcrate').draw = function (c, x, y, e) { if (e.dead) return; P.fr(c, x + 1, y + 1, 14, 14, e.hp < 2 ? '#7A4E2A' : '#8A5A32'); P.fr(c, x + 3, y + 5, 10, 1, '#C8924F'); };
-  kd('tarm').draw = function (c, x, y, e) { if (e.dead) return; P.fr(c, x + 1, y + 1, 14, 14, '#5A6270'); P.fr(c, x + 1, y + 6, 14, 2, '#AEB8C8'); };
-  kd('tbridge').draw = function (c, x, y, e) { if (e.dead) return; P.fr(c, x, y, 16, 6, '#8A5A32'); P.fr(c, x, y + 6, 16, 1, '#5C3A20'); };
-  kd('tbar').draw = function (c, x, y, e) { if (e.dead) return; P.fr(c, x + 2, y, 3, 16, '#FF5FA8'); P.fr(c, x + 11, y, 3, 16, '#FF5FA8'); };
-  kd('tgate').draw = function (c, x, y, e) { if (e.dead) return; P.fr(c, x + 3, y, 2, 16, '#7A8CA0'); P.fr(c, x + 11, y, 2, 16, '#7A8CA0'); };
-  kd('tchest').draw = function (c, x, y, e) { P.fr(c, x + 1, y + 6, 14, 10, e.opened ? '#5C3A20' : '#8A5A32'); P.fr(c, x + 7, y + 5, 2, 3, '#FFD36A'); };
-  kd('ttgt').draw = function (c, x, y) { P.glow(c, x + 8, y + 8, 12, '#9AF0FF', 0.5); P.fr(c, x + 5, y + 5, 6, 6, '#E8FBFF'); };
-  kd('tcry').draw = function (c, x, y, e) { if (e.used) return; P.glow(c, x + 8, y + 8, 14, '#9AF0FF', 0.6); P.fr(c, x + 6, y + 4, 4, 8, '#9AF0FF'); };
-  kd('tcp').draw = function (c, x, y) { P.fr(c, x + 7, y + 6, 2, 10, '#C8B890'); P.fr(c, x + 9, y + 6, 4, 3, '#FFD36A'); };
+  /* W20 tutorial room props: hand-pixelled sprites matching dungeon ink & shading. Dead props draw nothing. */
+  function tdoorSpr() {
+    return P.spr('tdoor', 24, 32, function (R) {
+      var y;
+      /* arched stone & timber frame */
+      R(2, 0, 20, 1, INK); R(1, 1, 22, 1, INK); R(0, 2, 24, 30, INK);
+      R(2, 1, 20, 31, '#5C3A20'); R(1, 2, 22, 30, '#5C3A20');
+      R(2, 1, 20, 2, '#8A5A32'); R(1, 2, 2, 30, '#8A5A32'); R(21, 2, 2, 30, '#3A2414');
+      R(10, 0, 4, 3, '#9E8A74'); R(11, 1, 2, 1, '#D8C8B0'); /* keystone */
+      /* recessed dark doorway */
+      R(4, 4, 16, 28, INK); R(5, 5, 14, 27, '#160B24'); R(5, 5, 14, 2, '#0B0514');
+      /* iron hinge studs along jambs */
+      for (y = 8; y <= 24; y += 8) { R(2, y, 2, 2, '#2B2838'); R(2, y, 1, 1, '#8A86A0'); R(20, y, 2, 2, '#2B2838'); R(20, y, 1, 1, '#686480'); }
+    });
+  }
+  function tcrateSpr(dmg) {
+    return P.spr('tcrate' + (dmg ? 'd' : ''), 16, 16, function (R) {
+      var base = dmg ? '#704424' : '#8A5A32', hi = dmg ? '#A46E3C' : '#C8924F', sh = '#4A2C16';
+      R(0, 0, 16, 16, INK); R(1, 1, 14, 14, base);
+      /* outer frame planks */
+      R(1, 1, 14, 2, hi); R(1, 1, 2, 14, hi); R(1, 13, 14, 2, sh); R(13, 1, 2, 14, sh);
+      R(3, 3, 10, 10, INK); R(4, 4, 8, 8, base);
+      /* inner plank seams + diagonal brace */
+      R(4, 7, 8, 1, sh); R(4, 8, 8, 1, hi);
+      for (var i = 0; i < 8; i++) { R(4 + i, 4 + i, 2, 1, hi); R(4 + i, 5 + i, 1, 1, sh); }
+      /* corner nails */
+      R(2, 2, 1, 1, '#3A364A'); R(13, 2, 1, 1, '#3A364A'); R(2, 13, 1, 1, '#3A364A'); R(13, 13, 1, 1, '#3A364A');
+      if (dmg) { R(6, 2, 1, 4, INK); R(7, 5, 2, 2, INK); R(9, 7, 1, 4, INK); R(8, 11, 2, 2, INK); }
+    });
+  }
+  function tarmSpr() {
+    return P.spr('tarm', 16, 16, function (R) {
+      R(0, 0, 16, 16, INK); R(1, 1, 14, 14, '#4B5364');
+      R(1, 1, 14, 2, '#8C98AE'); R(1, 1, 2, 14, '#768298'); R(1, 13, 14, 2, '#2B303E'); R(13, 1, 2, 14, '#2B303E');
+      /* reinforced horizontal iron band + rivets */
+      R(1, 6, 14, 4, INK); R(1, 7, 14, 2, '#AEB8C8'); R(1, 7, 14, 1, '#DCE4F0');
+      R(3, 3, 2, 2, '#2B303E'); R(3, 3, 1, 1, '#DCE4F0'); R(11, 3, 2, 2, '#2B303E'); R(11, 3, 1, 1, '#DCE4F0');
+      R(3, 11, 2, 2, '#2B303E'); R(3, 11, 1, 1, '#8C98AE'); R(11, 11, 2, 2, '#2B303E'); R(11, 11, 1, 1, '#8C98AE');
+    });
+  }
+  function tbridgeSpr() {
+    return P.spr('tbridge', 16, 8, function (R) {
+      R(0, 0, 16, 8, INK); R(0, 1, 16, 5, '#8A5A32'); R(0, 1, 16, 1, '#C8924F'); R(0, 5, 16, 1, '#5C3A20');
+      R(0, 6, 16, 1, '#3A2414');
+      R(4, 1, 1, 5, '#4A2C16'); R(11, 1, 1, 5, '#4A2C16');
+      R(2, 3, 1, 1, '#AEB8C8'); R(13, 3, 1, 1, '#AEB8C8');
+    });
+  }
+  function tbarSpr() {
+    return P.spr('tbar', 16, 16, function (R) {
+      /* two glowing magenta dash-barrier energy pillars with dark iron caps */
+      [1, 10].forEach(function (ox) {
+        R(ox, 0, 5, 16, INK);
+        R(ox + 1, 1, 3, 14, '#C82A78'); R(ox + 2, 1, 1, 14, '#FF9AD0');
+        R(ox + 1, 0, 3, 2, '#4A465C'); R(ox + 1, 0, 3, 1, '#8A86A0');
+        R(ox + 1, 14, 3, 2, '#4A465C'); R(ox + 1, 14, 3, 1, '#8A86A0');
+      });
+    });
+  }
+  function tgateSpr() {
+    return P.spr('tgate', 16, 16, function (R) {
+      /* iron portcullis bars + crossbars */
+      [2, 10].forEach(function (ox) {
+        R(ox, 0, 4, 16, INK); R(ox + 1, 0, 2, 16, '#5A687A'); R(ox + 1, 0, 1, 16, '#9AAEC4');
+      });
+      R(0, 2, 16, 3, INK); R(0, 3, 16, 1, '#7A8CA0');
+      R(0, 11, 16, 3, INK); R(0, 12, 16, 1, '#7A8CA0');
+    });
+  }
+  function tchestSpr(open) {
+    return P.spr('tchest' + (open ? 'o' : ''), 16, 16, function (R) {
+      if (open) {
+        /* raised lid behind + dark interior */
+        R(1, 2, 14, 5, INK); R(2, 3, 12, 3, '#6A4224'); R(2, 3, 12, 1, '#A46E3C');
+        R(0, 6, 16, 10, INK); R(1, 7, 14, 8, '#5C3A20'); R(2, 7, 12, 2, '#1A0E26');
+        R(1, 10, 14, 1, '#3A2414'); R(3, 7, 1, 8, '#4B5364'); R(12, 7, 1, 8, '#4B5364');
+        R(7, 9, 2, 2, '#B8861A');
+        return;
+      }
+      R(0, 4, 16, 12, INK); R(1, 5, 14, 10, '#8A5A32');
+      R(1, 5, 14, 2, '#C8924F'); R(1, 8, 14, 1, INK); R(1, 14, 14, 1, '#4A2C16');
+      /* iron straps */
+      R(3, 5, 2, 10, '#3A4050'); R(3, 5, 1, 10, '#7A8CA0');
+      R(11, 5, 2, 10, '#3A4050'); R(11, 5, 1, 10, '#7A8CA0');
+      /* gold lockplate */
+      R(6, 7, 4, 4, INK); R(7, 8, 2, 2, '#FFD36A'); R(7, 8, 1, 1, '#FFF6C0');
+    });
+  }
+  function ttgtSpr() {
+    return P.spr('ttgt', 16, 16, function (R) {
+      /* arcane crystal target diamond */
+      R(6, 2, 4, 12, INK); R(4, 4, 8, 8, INK); R(2, 6, 12, 4, INK);
+      R(6, 3, 4, 10, '#3AA8CC'); R(4, 5, 8, 6, '#3AA8CC'); R(3, 6, 10, 4, '#64E8FF');
+      R(6, 5, 4, 6, '#B8F6FF'); R(7, 6, 2, 4, '#FFFFFF'); R(6, 7, 4, 2, '#FFFFFF');
+    });
+  }
+  function tcrySpr() {
+    return P.spr('tcry', 16, 16, function (R) {
+      /* faceted cyan dash crystal */
+      R(6, 1, 4, 14, INK); R(5, 3, 6, 10, INK); R(4, 5, 8, 6, INK);
+      R(7, 2, 2, 12, '#2AA8C0'); R(6, 4, 4, 8, '#64E8FF'); R(5, 6, 6, 4, '#64E8FF');
+      R(6, 4, 2, 5, '#D8FFFF'); R(7, 3, 1, 2, '#FFFFFF'); R(9, 8, 1, 4, '#146878');
+    });
+  }
+  function tcpSpr() {
+    return P.spr('tcp', 16, 16, function (R) {
+      /* grounded plinth + pole + finial */
+      R(3, 13, 10, 3, INK); R(4, 14, 8, 2, '#4A465C'); R(4, 14, 8, 1, '#8A86A0');
+      R(6, 3, 4, 11, INK); R(7, 3, 2, 11, '#8A7A58'); R(7, 3, 1, 11, '#D8C89E');
+      R(6, 1, 4, 3, INK); R(7, 2, 2, 1, '#FFF4B8');
+    });
+  }
+  kd('tdoor').draw = function (c, x, y) { var s = tdoorSpr(); c.drawImage(s.cv, 0, 0, 24, 32, x - 4, y - 16, 24, 32); };
+  kd('tcrate').draw = function (c, x, y, e) { if (e.dead) return; var s = tcrateSpr(e.hp < 2); c.drawImage(s.cv, 0, 0, 16, 16, x, y, 16, 16); };
+  kd('tarm').draw = function (c, x, y, e) { if (e.dead) return; var s = tarmSpr(); c.drawImage(s.cv, 0, 0, 16, 16, x, y, 16, 16); };
+  kd('tbridge').draw = function (c, x, y, e) { if (e.dead) return; var s = tbridgeSpr(); c.drawImage(s.cv, 0, 0, 16, 8, x, y, 16, 8); };
+  kd('tbar').draw = function (c, x, y, e, now) {
+    if (e.dead) return;
+    var s = tbarSpr(), p = reducedNow() ? 0 : (((now / 180) | 0) & 1);
+    P.glow(c, x + 8, y + 8, 14, '#FF5FA8', 0.25);
+    c.drawImage(s.cv, 0, 0, 16, 16, x, y, 16, 16);
+    if (p) { P.fr(c, x + 3, y + 4, 1, 3, '#FFFFFF'); P.fr(c, x + 12, y + 9, 1, 3, '#FFFFFF'); }
+  };
+  kd('tgate').draw = function (c, x, y, e) { if (e.dead) return; var s = tgateSpr(); c.drawImage(s.cv, 0, 0, 16, 16, x, y, 16, 16); };
+  kd('tchest').draw = function (c, x, y, e) { var s = tchestSpr(!!e.opened); c.drawImage(s.cv, 0, 0, 16, 16, x, y, 16, 16); };
+  kd('ttgt').draw = function (c, x, y, e, now) {
+    var s = ttgtSpr(), dy = reducedNow() ? 0 : (((now / 360) | 0) & 1);
+    P.glow(c, x + 8, y + 8 + dy, 14, '#9AF0FF', 0.4);
+    c.drawImage(s.cv, 0, 0, 16, 16, x, y + dy, 16, 16);
+  };
+  kd('tcry').draw = function (c, x, y, e, now) {
+    if (e.used) return;
+    var s = tcrySpr(), dy = reducedNow() ? 0 : (((now / 360) | 0) & 1);
+    P.glow(c, x + 8, y + 8 + dy, 15, '#9AF0FF', 0.45);
+    c.drawImage(s.cv, 0, 0, 16, 16, x, y + dy, 16, 16);
+  };
+  kd('tcp').draw = function (c, x, y, e, now) {
+    var s = tcpSpr(), f = reducedNow() ? 0 : (((now / 180) | 0) % 3), i, off;
+    c.drawImage(s.cv, 0, 0, 16, 16, x, y, 16, 16);
+    for (i = 0; i < 6; i++) {
+      off = (((i + f) % 3) === 0) ? 1 : 0;
+      P.fr(c, x + 9 + i, y + 3 + off, 1, 4 - (i >> 2), '#B8861A');
+      P.fr(c, x + 9 + i, y + 3 + off, 1, 2 - (i >> 3), '#FFD36A');
+      P.fr(c, x + 9 + i, y + 3 + off, 1, 1, '#FFF4B8');
+    }
+  };
   kd('tleave').draw = function () {};
 
   /* ── DGN-02: Cel-owned entity skins, painted by cel-view.js on the live collision bounds (host draw only; the cel.html route keeps its own art).
