@@ -186,7 +186,7 @@ export function mountMage(NEU: any, createArt?: (renderer: any, opts: ArtOptions
     add(line('uiPlay'), provoke);
     add(line('uiLeave'), exit);
     if (at >= 0) {
-      const target = shop.state.sel >= 0 && shop.state.sel < things.children.length ? shop.state.sel : Math.min(at, things.children.length - 1);
+      const target = shop.state.row === 'him' ? shop.state.list.length : (shop.state.sel >= 0 && shop.state.sel < things.children.length ? shop.state.sel : Math.min(at, things.children.length - 1));
       (things.children[target] as HTMLElement)?.focus?.({ preventScroll: true });
     }
   }
@@ -196,7 +196,8 @@ export function mountMage(NEU: any, createArt?: (renderer: any, opts: ArtOptions
   }
   function syncShopFocus(): void {
     if ((document.activeElement as HTMLElement | null)?.parentElement !== things) return;
-    if (shop.state.sel >= 0 && shop.state.sel < things.children.length) (things.children[shop.state.sel] as HTMLElement).focus?.({ preventScroll: true });
+    const idx = shop.state.row === 'him' ? shop.state.list.length : shop.state.sel;
+    if (idx >= 0 && idx < things.children.length) (things.children[idx] as HTMLElement).focus?.({ preventScroll: true });
   }
 
   /* the same object every frame; the eyes follow the cursor in art */
