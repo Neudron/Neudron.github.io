@@ -345,11 +345,11 @@ export function createCastTex(): CastTex {
     seeker: null, seekerRim: null, seekerGlow: null, seekerWhite: null,
     px: tiny.px, ring: tiny.ring, soul: tiny.soul, bone: tiny.bone, star: tiny.star,
     release() {
-      const sheets = [this.cata, this.cataGlow, this.cataRim, this.cataWhite, this.kat, this.katGlow, this.katRim, this.katWhite, this.sepOrb, this.heart, this.heartWhite, this.heartCrack];
+      const sheets = [out.cata, out.cataGlow, out.cataRim, out.cataWhite, out.kat, out.katGlow, out.katRim, out.katWhite, out.sepOrb, out.heart, out.heartWhite, out.heartCrack, out.seeker, out.seekerRim, out.seekerGlow, out.seekerWhite];
       for (const s of sheets) { if (!s) continue; for (const fr of s.frames) fr.destroy(false); s.tex.destroy(true); }
-      const rots = [this.sepHead, this.sepHeadWhite, this.sepBody, this.sepBodyAlt, this.sepTail, this.sepArm, this.sepFore, this.sepHand, this.seeker, this.seekerRim, this.seekerGlow, this.seekerWhite];
+      const rots = [out.sepHead, out.sepHeadWhite, out.sepBody, out.sepBodyAlt, out.sepTail, out.sepArm, out.sepFore, out.sepHand];
       for (const r of rots) { if (!r) continue; for (const row of r.dirs) for (const t of row) t.destroy(false); r.tex.destroy(true); }
-      this.px.destroy(true); this.ring.destroy(true); this.soul.destroy(true); this.bone.destroy(true); this.star.destroy(true);
+      out.px.destroy(true); out.ring.destroy(true); out.soul.destroy(true); out.bone.destroy(true); out.star.destroy(true);
     }
   };
 
