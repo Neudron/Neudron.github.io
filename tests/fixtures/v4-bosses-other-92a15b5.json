@@ -30,9 +30,9 @@
       "phases": [
         1
       ],
-      "telegraphs": 578,
-      "hazards": 245,
-      "sha256": "8707625d8d3a3ebf603190f007db82e681c397904b91ebc490d4a2f1bc205922"
+      "telegraphs": 585,
+      "hazards": 287,
+      "sha256": "d81bb778094db649a91742e8849fe38ad124548dbe90fd0653a43d497278de85"
     }
   ]
 }
