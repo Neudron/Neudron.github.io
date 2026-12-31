@@ -157,7 +157,8 @@ function* ruleBody(c: Ctx): Script {
 function* loopOnce(c: Ctx, side: number, inward: boolean): Script {
   const m = c.m('apollo'), rad = 100, warn = Math.round(c.d(58, 42)), turn = Math.round(c.d(56, 40)), dir = side;
   const cx = clamp(c.p.x + c.r.range(-40, 40), L + rad + 24, R - rad - 24), cy = clamp(c.p.y, T + rad + 14, B - rad - 30);
-  const x0 = cx - side * 460, y = cy + rad, fuse = Math.round(c.d(52, 36)), count = 8 + c.lv;
+  const hard = c.s.hard > 0.7;
+  const x0 = cx - side * 460, y = cy + rad, fuse = Math.round(c.d(52, hard ? 28 : 36)), count = (hard ? 11 : 8) + c.lv;
   c.hz({ k: 'beam', skin: 'light', tone: 'red', own: 'apollo', x: x0, y, a: side > 0 ? 0 : Math.PI, len: 920, w: 40, warn, on: turn + 18, off: 6 });
   c.hz({ k: 'ring', skin: 'fire', tone: 'red', own: 'apollo', x: cx, y: cy, r: rad, w: 40, warn, on: turn + 18, off: 6 });
   c.pose(m, 'charge'); c.sfx('twins/charge');
@@ -166,15 +167,22 @@ function* loopOnce(c: Ctx, side: number, inward: boolean): Script {
   const go = (x: number, yy: number): void => { m.vx = x - m.x; m.vy = yy - m.y; m.a = Math.atan2(m.vy, m.vx); };
   const sx = m.x;
   yield* c.over(9, (u) => go(sx + (cx - sx) * u, y));
-  const shells: [Hz, number][] = [];
+  const shells: [Hz, number][] = [], shells2: [Hz, number][] = [];
   let k = 0;
   yield* c.over(turn, (u) => {
     const a = Math.PI / 2 - dir * TAU * u;
     go(cx + Math.cos(a) * rad, cy + Math.sin(a) * rad);
     while (k < count && u >= (k + 0.5) / count) {
       const b = Math.PI / 2 - dir * TAU * (k++ + 0.5) / count, x = cx + Math.cos(b) * rad, yy = cy + Math.sin(b) * rad;
-      shells.push([c.hz({ k: 'orb', skin: 'missile', tone: 'red', own: 'apollo', x, y: yy, a: inward ? b + Math.PI : b, r: 8, warn: fuse + Math.round(turn * (1 - u)) }), inward ? b + Math.PI : b]);
-      if (inward) c.hz({ k: 'beam', skin: 'light', tone: 'red', own: 'apollo', x, y: yy, a: b + Math.PI, len: rad * 0.7, w: 3, warn: fuse + Math.round(turn * (1 - u)), on: 0 });
+      const aimA = inward ? b + Math.PI : b;
+      shells.push([c.hz({ k: 'orb', skin: 'missile', tone: 'red', own: 'apollo', x, y: yy, a: aimA, r: 8, warn: fuse + Math.round(turn * (1 - u)) }), aimA]);
+      if (inward) c.hz({ k: 'beam', skin: 'light', tone: 'red', own: 'apollo', x, y: yy, a: aimA, len: rad * 0.7, w: 3, warn: fuse + Math.round(turn * (1 - u)), on: 0 });
+      /* hardest: a second offset missile row that cuts across the standing lanes right after the first */
+      if (hard && k % 2 === 1) {
+        const b2 = b + TAU / (count * 2), r2 = rad * 0.76, x2 = cx + Math.cos(b2) * r2, y2 = cy + Math.sin(b2) * r2;
+        const aim2 = Math.atan2(c.p.y - y2, c.p.x - x2);
+        shells2.push([c.hz({ k: 'orb', skin: 'missile', tone: 'red', own: 'apollo', x: x2, y: y2, a: aim2, r: 8, warn: fuse + 14 + Math.round(turn * (1 - u)) }), aim2]);
+      }
       c.sfx('twins/missile', 0.5);
     }
   });
@@ -184,34 +192,47 @@ function* loopOnce(c: Ctx, side: number, inward: boolean): Script {
   c.go(function* (): Script {
     yield fuse;
     c.sfx('twins/launch'); c.shake(0.2);
-    for (const [h, a] of shells) { h.ax = Math.cos(a) * 0.22; h.ay = Math.sin(a) * 0.22; h.max = c.d(5.5, 7.5); c.burst(h.x, h.y, 4, 'smoke', a + Math.PI); }
+    for (const [h, a] of shells) { h.ax = Math.cos(a) * 0.24; h.ay = Math.sin(a) * 0.24; h.max = c.d(5.5, 9.2); c.burst(h.x, h.y, 4, 'smoke', a + Math.PI); }
+    if (shells2.length) {
+      yield 14;
+      c.sfx('twins/launch', 0.7);
+      for (const [h, a] of shells2) { h.ax = Math.cos(a) * 0.26; h.ay = Math.sin(a) * 0.26; h.max = 9.5; c.burst(h.x, h.y, 3, 'smoke', a + Math.PI); }
+    }
   }());
 }
 
 function* loopBody(c: Ctx): Script {
-  const a = c.m('artemis'), p = c.m('apollo');
-  const beat = (n: number): number => Math.round(c.s.hard > 0.7 ? n * 0.8 : n);
+  const a = c.m('artemis'), p = c.m('apollo'), hard = c.s.hard > 0.7;
+  const beat = (n: number): number => Math.round(hard ? n * 0.76 : n);
   const side = c.r.sign(), ax = (s: number): number => s > 0 ? R + 50 : L - 50;
   /* she keeps her wall and drifts with the soul, inside blade reach of it */
   let post = ax(side);
   const hover = c.go(function* (): Script { for (;;) { fly(c, a, post, T + 22 + Math.sin(c.s.t * 0.04) * 14, 0.035); yield; } }());
   yield* c.over(20, () => fly(c, p, BOX.x - side * 460, BOX.y, 0.1));
-  /* berserk only: she does not wait for him to finish */
-  const press = (): void => { if (c.lv >= 2) c.go(function* (): Script { yield 70; const b = c.aim(...lensAt(a)); yield* volley(c, a, [b - 0.32, b, b + 0.32], 30, 8, 3); }()); };
+  /* berserk / hardest: she does not wait for him to finish */
+  const press = (): void => {
+    if (c.lv >= 2 || hard) c.go(function* (): Script {
+      yield hard ? 52 : 70;
+      const b = c.aim(...lensAt(a));
+      const fan = hard ? [b - 0.36, b - 0.18, b, b + 0.18, b + 0.36] : [b - 0.32, b, b + 0.32];
+      yield* volley(c, a, fan, hard ? 24 : 30, hard ? 10.6 : 8, 3);
+    }());
+  };
+  const vWarn = Math.round(c.d(44, hard ? 24 : 30)), vSp = c.d(8, hard ? 11.2 : 10);
   press();
   yield* loopOnce(c, side, false);
   yield beat(50);
-  c.go(volley(c, a, [c.aim(...lensAt(a))], Math.round(c.d(44, 30)), c.d(8, 10), 3));
+  { const b = c.aim(...lensAt(a)); c.go(volley(c, a, hard ? [b - 0.22, b, b + 0.22] : [b], vWarn, vSp, 3)); }
   press();
   yield* loopOnce(c, -side, false);
   post = ax(-side);
   yield beat(40);
-  c.go(volley(c, a, [c.aim(...lensAt(a)) - 0.3, c.aim(...lensAt(a)) + 0.3], Math.round(c.d(44, 30)), c.d(8, 10), 3));
+  { const b = c.aim(...lensAt(a)); c.go(volley(c, a, hard ? [b - 0.32, b - 0.11, b + 0.11, b + 0.32] : [b - 0.3, b + 0.3], vWarn, vSp, 3)); }
   press();
   yield* loopOnce(c, side, true);
-  yield beat(Math.round(c.d(52, 36)) + 30);
-  c.go(volley(c, a, [c.aim(...lensAt(a))], Math.round(c.d(44, 30)), c.d(8, 10), 3));
-  yield beat(Math.round(c.d(44, 30)) + 34);
+  yield beat(Math.round(c.d(52, hard ? 28 : 36)) + 30);
+  { const b = c.aim(...lensAt(a)); c.go(volley(c, a, hard ? [b - 0.22, b, b + 0.22] : [b], vWarn, vSp, 3)); }
+  yield beat(vWarn + 34);
   /* his loops cook him: both sag into the box, far apart, and stay there */
   hover.done = true;
   c.sfx('twins/brake'); c.pose(a, 'open'); c.pose(p, 'open'); a.lens = p.lens = 0;
@@ -541,8 +562,8 @@ function* eclipseBody(c: Ctx): Script {
         }
       }
       /* the crossing sheds rings of light: the one red thing */
-      if (t % Math.round(c.d(130, 27)) === 24) {
-        const n = Math.round(c.d(6, 14)), sp = c.d(2.1, 4.6), a0 = c.r() * TAU;
+      if (t % Math.round(c.d(130, 34)) === 24) {
+        const n = Math.round(c.d(6, 12)), sp = c.d(2.1, 4.6), a0 = c.r() * TAU;
         c.ring(X, Y, 70, 'red'); c.sfx('twins/plasma', 0.6);
         /* hardest: a second, slower ring half a step round, so the two make a lattice to read */
         for (let j = 0; j < (c.s.hard > 0.7 ? 2 : 1); j++) for (let k = 0; k < n; k++) {
@@ -585,7 +606,7 @@ function* eclipseBody(c: Ctx): Script {
     c.sfx('beam/end'); c.sfx('twins/brake'); c.shake(0.6);
     M.forEach((m) => { c.pose(m, 'open'); m.lens = 0; m.heat = 1; c.burst(m.x, m.y, 40, 'smoke'); });
     const [l, r] = M[0].x < M[1].x ? [M[0], M[1]] : [M[1], M[0]];
-    yield* c.over(116, (u, i) => {
+    yield* c.over(96, (u, i) => {
       fly(c, l, X - 138, Y + 22 + Math.sin(i * 0.06) * 8, 0.09, 0.5); fly(c, r, X + 138, Y + 22 - Math.sin(i * 0.06) * 8, 0.09, Math.PI - 0.5);
       M.forEach((m) => { m.heat = 1 - u * 0.5; m.flame = 0.15; if (i % 10 === 0) c.burst(m.x, m.y - 30, 3, 'smoke', -Math.PI / 2); });
     });
@@ -608,7 +629,7 @@ export const TWINS: Attack[] = [
     *run(c) { yield* pair(c, 0.7, crossBody(c)); } },
   { id: 'twins.lens', name: 'Mind the Bounce', who: ['artemis', 'apollo'], cue: 'bat', tone: 'red', rest: 90, lv: 1, ref: 'wotm ExoTwins.EnterSecondPhase.cs',
     *run(c) { yield* pair(c, 0.17, lensBody(c)); } },
-  { id: 'twins.eclipse', name: 'Eclipse', who: ['artemis', 'apollo'], cue: 'circle', tone: 'orange', rest: 30, lv: 2, sig: true, ref: 'own',
+  { id: 'twins.eclipse', name: 'Eclipse', who: ['artemis', 'apollo'], cue: 'circle', tone: 'orange', rest: 90, lv: 2, sig: true, ref: 'own',
     *run(c) { yield* pair(c, 0.38, eclipseBody(c)); } },
   { id: 'twins.overload', name: 'Exothermal Overload', who: ['artemis', 'apollo'], cue: 'circle', tone: 'red', rest: 120, sig: true, ref: 'wotm ExoTwins.ExothermalOverload.cs',
     *run(c) { yield* pair(c, 0.27, overloadBody(c)); } }

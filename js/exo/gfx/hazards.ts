@@ -221,39 +221,79 @@ function drawPixelStar(haz: Graphics, add: Graphics, x: number, y: number, r: nu
     .fill({ color: ramp[1], alpha: alpha * 0.42 });
 }
 
+/* Clip segment (x0,y0)->(x1,y1) against padded rect [minX,maxX]x[minY,maxY] via Liang-Barsky.
+   Returns [t0, t1] in [0,1] if segment intersects rect, else null (e.g. off-box decorative beams). */
+const clipSegOut = [0, 1];
+function clipSegRect(x0: number, y0: number, x1: number, y1: number, minX: number, minY: number, maxX: number, maxY: number): boolean {
+  const dx = x1 - x0, dy = y1 - y0;
+  let t0 = 0, t1 = 1;
+  const p = [-dx, dx, -dy, dy], q = [x0 - minX, maxX - x0, y0 - minY, maxY - y0];
+  for (let i = 0; i < 4; i++) {
+    if (Math.abs(p[i]) < 1e-6) { if (q[i] < 0) return false; }
+    else {
+      const r = q[i] / p[i];
+      if (p[i] < 0) { if (r > t1) return false; if (r > t0) t0 = r; }
+      else { if (r < t0) return false; if (r < t1) t1 = r; }
+    }
+  }
+  clipSegOut[0] = t0; clipSegOut[1] = t1;
+  return true;
+}
+
 /* Draw hollow, dim, unmistakable telegraph in st.L.tele. */
-function drawTelegraph(g: Graphics, h: Hz, time: number): void {
+function drawTelegraph(g: Graphics, h: Hz, time: number, boxRect?: { AX: number; AY: number; AW: number; AH: number }): void {
   const u = warnU(h);
-  const ramp = RAMPS[effectiveTone(h)].hex;
-  const col = u > 0.85 && (h.t & 2) ? PAL.bone : ramp[1];
+  const tone = effectiveTone(h);
+  const isGhost = h.skin === 'holo' && tone === 'cyan';
+  const ramp = RAMPS[tone].hex;
+  const col = !isGhost && u > 0.85 && (h.t & 2) ? PAL.bone : ramp[1];
   const dim = ramp[2];
-  const alpha = 0.44 + 0.38 * u;
+  const alpha = (0.44 + 0.38 * u) * (isGhost ? 0.52 : 1);
   const cx = snap(h.x), cy = snap(h.y);
 
   switch (h.k) {
     case 'beam': {
       const dx = Math.cos(h.a), dy = Math.sin(h.a), nx = -dy, ny = dx;
       const hw = Math.max(2, h.w * 0.5);
+      /* Keep warn-phase beam telegraphs tidy: clip lines crossing the fight box to ~24 px past box walls. */
+      let bx0 = cx, by0 = cy, bx1 = cx + dx * h.len, by1 = cy + dy * h.len, clippedNear = false;
+      if (boxRect && boxRect.AW > 10 && boxRect.AH > 10) {
+        const pad = 24;
+        if (clipSegRect(bx0, by0, bx1, by1, boxRect.AX - pad, boxRect.AY - pad, boxRect.AX + boxRect.AW + pad, boxRect.AY + boxRect.AH + pad)) {
+          const t0 = clipSegOut[0], t1 = clipSegOut[1];
+          const fx = bx1 - bx0, fy = by1 - by0;
+          bx1 = snap(bx0 + fx * t1); by1 = snap(by0 + fy * t1);
+          bx0 = snap(bx0 + fx * t0); by0 = snap(by0 + fy * t0);
+          clippedNear = t0 > 0.001;
+        } else if (h.warn < 1e5) {
+          /* Attack beam telegraph misses the padded arena entirely (e.g. outer fork ray): don't clutter sky/HUD. */
+          break;
+        }
+      }
+      const clen = Math.hypot(bx1 - bx0, by1 - by0);
+      if (clen < 2) break;
       /* a sight line (thin, never fires): one hairline that fills in. Five strokes each and a fan of them is a tangle */
-      if (h.on === 0 && h.w <= 8) { drawDashedLine(g, cx, cy, cx + dx * h.len, cy + dy * h.len, 4 + 14 * u, 12 - 10 * u, u > 0.8 ? PAL.bone : col, alpha, 2); break; }
-      const ex = cx + dx * h.len, ey = cy + dy * h.len;
+      if (h.on === 0 && h.w <= 8) { drawDashedLine(g, bx0, by0, bx1, by1, 4 + 14 * u, 12 - 10 * u, !isGhost && u > 0.8 ? PAL.bone : col, alpha, 2); break; }
+      const ex = bx1, ey = by1;
       /* a lane as wide as a machine: its floor fills up too, or two far lines are all there is to read */
-      if (hw >= 18) g.poly([cx + nx * hw, cy + ny * hw, ex + nx * hw, ey + ny * hw, ex - nx * hw, ey - ny * hw, cx - nx * hw, cy - ny * hw]).fill({ color: dim, alpha: 0.05 + 0.17 * u });
+      if (hw >= 18) g.poly([bx0 + nx * hw, by0 + ny * hw, ex + nx * hw, ey + ny * hw, ex - nx * hw, ey - ny * hw, bx0 - nx * hw, by0 - ny * hw]).fill({ color: dim, alpha: (0.05 + 0.17 * u) * (isGhost ? 0.55 : 1) });
       /* Exact hurt outer edges as filling dashes */
       const dash = 8 + 18 * u, gap = Math.max(4, 18 - 12 * u);
-      drawDashedLine(g, cx + nx * hw, cy + ny * hw, ex + nx * hw, ey + ny * hw, dash, gap, dim, alpha * 0.85, 2);
-      drawDashedLine(g, cx - nx * hw, cy - ny * hw, ex - nx * hw, ey - ny * hw, dash, gap, dim, alpha * 0.85, 2);
+      drawDashedLine(g, bx0 + nx * hw, by0 + ny * hw, ex + nx * hw, ey + ny * hw, dash, gap, dim, alpha * 0.85, 2);
+      drawDashedLine(g, bx0 - nx * hw, by0 - ny * hw, ex - nx * hw, ey - ny * hw, dash, gap, dim, alpha * 0.85, 2);
       /* Closing brackets converging onto exact +-hw */
       const brOff = hw + (1 - u) * Math.max(18, Math.min(44, h.w * 0.9));
-      g.moveTo(cx + nx * brOff, cy + ny * brOff).lineTo(ex + nx * brOff, ey + ny * brOff)
-        .moveTo(cx - nx * brOff, cy - ny * brOff).lineTo(ex - nx * brOff, ey - ny * brOff)
+      g.moveTo(bx0 + nx * brOff, by0 + ny * brOff).lineTo(ex + nx * brOff, ey + ny * brOff)
+        .moveTo(bx0 - nx * brOff, by0 - ny * brOff).lineTo(ex - nx * brOff, ey - ny * brOff)
         .stroke({ color: col, width: 2, alpha: alpha * 0.95 });
       /* Center aim hairline */
-      drawDashedLine(g, cx, cy, ex, ey, 6, 12, PAL.bone, alpha * 0.45, 2);
+      drawDashedLine(g, bx0, by0, ex, ey, 6, 12, isGhost ? ramp[0] : PAL.bone, alpha * 0.45, 2);
       /* Muzzle closing reticle */
-      const mr = Math.max(6, hw * (1.8 - 0.8 * u));
-      drawDashedCircle(g, cx, cy, mr, 8, 0.5 + 0.4 * u, time * 2, col, alpha, 2);
-      drawRuleLine(g, cx, cy, dx, dy, h.len, hw, h.rule, time, u > 0.8 ? PAL.bone : ramp[0], alpha);
+      if (!clippedNear) {
+        const mr = Math.max(6, hw * (1.8 - 0.8 * u));
+        drawDashedCircle(g, bx0, by0, mr, 8, 0.5 + 0.4 * u, time * 2, col, alpha, 2);
+      }
+      drawRuleLine(g, bx0, by0, dx, dy, clen, hw, h.rule, time, !isGhost && u > 0.8 ? PAL.bone : ramp[0], alpha);
       break;
     }
     case 'orb': {
@@ -1062,19 +1102,41 @@ export function hazardPainter(): HazardPainter {
     st.light(sx, sy, Math.max(90, h.r * 1.4), tone, 0.75 * fade);
   }
 
-  /** the band is where a beam from the far-off core lands: its shaft, seen from the front */
+  /** the band is where a beam from the far-off core lands: its shaft as 3 stepped dithered bands, no flat wedge */
   function beamFromAfar(h: Hz, s: Sim, time: number, fade: number): void {
     const m = s.mechs.ares; if (!m.on) return;
-    const ox = snap(m.x), oy = snap(m.y), W = h.w / 2, H = h.h / 2, col = RAMPS[effectiveTone(h)].hex;
-    const c = [[h.x - W, h.y - H], [h.x + W, h.y - H], [h.x + W, h.y + H], [h.x - W, h.y + H]];
-    for (let i = 0; i < 4; i++) { const a = c[i], b = c[(i + 1) & 3]; addGfx.poly([ox, oy, a[0], a[1], b[0], b[1]]).fill({ color: col[2], alpha: 0.13 * fade }); }
-    /* light running down the shaft */
-    for (let i = 0; i < 4; i++) {
-      const u = (time * 1.7 + i / 4) % 1, q = c.map(([x, y]) => [snap(ox + (x - ox) * u * u), snap(oy + (y - oy) * u * u)]).flat();
-      addGfx.poly(q).stroke({ color: col[1], width: 2, alpha: (0.1 + u * 0.4) * fade });
+    const ox = snap(m.x), oy = snap(m.y), W = h.w / 2, H = h.h / 2, tone = effectiveTone(h), col = RAMPS[tone].hex;
+    const vert = h.h >= h.w, baseA = Math.atan2(h.y - oy, h.x - ox);
+    const bands: [number, number, number][] = [[1.0, col[2], 0.22], [0.62, col[1], 0.30], [0.28, col[0], 0.42]];
+    const slices = 16, tick = Math.floor(time * 20);
+    for (let b = 0; b < bands.length; b++) {
+      const [frac, cHex, al] = bands[b];
+      const bw = vert ? W * frac : W, bh = vert ? H : H * frac;
+      const pts: [number, number][] = [[h.x - bw, h.y - bh], [h.x + bw, h.y - bh], [h.x + bw, h.y + bh], [h.x - bw, h.y + bh]];
+      let minA = 1e9, maxA = -1e9, pL = pts[0], pR = pts[2];
+      for (const pt of pts) {
+        const da = wrap(Math.atan2(pt[1] - oy, pt[0] - ox) - baseA);
+        if (da < minA) { minA = da; pL = pt; }
+        if (da > maxA) { maxA = da; pR = pt; }
+      }
+      for (let i = 0; i < slices; i++) {
+        if (b === 0 && ((i + tick) & 1) === 1) continue;
+        const u0 = (i + 0.14) / slices, u1 = (i + (b === 2 ? 0.86 : 0.72)) / slices, k0 = u0 * u0, k1 = u1 * u1;
+        addGfx.poly([
+          snap(ox + (pL[0] - ox) * k0), snap(oy + (pL[1] - oy) * k0),
+          snap(ox + (pR[0] - ox) * k0), snap(oy + (pR[1] - oy) * k0),
+          snap(ox + (pR[0] - ox) * k1), snap(oy + (pR[1] - oy) * k1),
+          snap(ox + (pL[0] - ox) * k1), snap(oy + (pL[1] - oy) * k1)
+        ]).fill({ color: cHex, alpha: al * (0.3 + 0.7 * u1) * fade });
+      }
     }
-    addGfx.circle(ox, oy, 26 + 5 * Math.sin(time * 38)).fill({ color: col[1], alpha: 0.4 * fade });
-    addGfx.circle(ox, oy, 12).fill({ color: PAL.bone, alpha: 0.85 * fade });
+    /* light running down the shaft in stepped rings */
+    const c = [[h.x - W, h.y - H], [h.x + W, h.y - H], [h.x + W, h.y + H], [h.x - W, h.y + H]];
+    for (let i = 0; i < 4; i++) {
+      const u = (time * 1.7 + i / 4) % 1, k = u * u, q = c.map(([x, y]) => [snap(ox + (x - ox) * k), snap(oy + (y - oy) * k)]).flat();
+      addGfx.poly(q).stroke({ color: i & 1 ? col[0] : col[1], width: 2, alpha: (0.14 + u * 0.44) * fade });
+    }
+    drawPixelStar(accentGfx, addGfx, ox, oy, 22 + 4 * Math.sin(time * 38), time * 1.2, tone, fade);
   }
 
   function drawLiveZone(h: Hz, s: Sim, st: Stage, time: number): void {
@@ -1096,15 +1158,23 @@ export function hazardPainter(): HazardPainter {
     else if (h.skin === 'deathray') { kind = 'zone_field'; mode = 5; }
     else if (h.skin === 'tesla' || h.skin === 'pulse' || h.skin === 'chain') { kind = 'zone_field'; mode = 4; }
 
+    const isBigProof = kind === 'zone_field' && h.w * h.h > 3e5;
     const zoneU = kind === 'portal_rift' ? Math.min(1, (h.t - h.warn + 1) / 9) * fade : lifeU;
     const core = acquireQuad(kind, false, false);
     core.mesh.position.set(sx, sy); core.mesh.rotation = h.a; core.mesh.scale.set(h.w, h.h);
+    if (core.slot.u.uClip && core.slot.u.uXform) {
+      const cl = core.slot.u.uClip, xf = core.slot.u.uXform;
+      if (isBigProof && s.rect) { cl[0] = s.rect.AX + 2; cl[1] = s.rect.AY + 2; cl[2] = s.rect.AX + s.rect.AW - 2; cl[3] = s.rect.AY + s.rect.AH - 2; }
+      else { cl[0] = cl[1] = cl[2] = cl[3] = 0; }
+      xf[0] = sx; xf[1] = sy; xf[2] = Math.cos(h.a); xf[3] = Math.sin(h.a);
+    }
     fillUniforms(core.slot, time, fade, zoneU, h.seed, h.w, h.h, mode, 0, h.rule, h.batted, 0, false, tone);
 
-    /* room-sized planes (Draedon's proof) stack: with glow and light they white out the screen */
-    if (h.w * h.h > 3e5) return;
+    /* room-sized planes (Draedon's proof) are clipped to the fight box; skip wide glow/light wash */
+    if (isBigProof) return;
     const add = acquireQuad(kind, true, false), soft = kind === 'zone_field' && (mode === 5 || mode === 0), aw = soft ? h.w + 48 : h.w * 1.12, ah = soft ? h.h + 48 : h.h * 1.12;
     add.mesh.position.set(sx, sy); add.mesh.rotation = h.a; add.mesh.scale.set(aw, ah);
+    if (add.slot.u.uClip) { add.slot.u.uClip[0] = add.slot.u.uClip[1] = add.slot.u.uClip[2] = add.slot.u.uClip[3] = 0; }
     fillUniforms(add.slot, time, fade, zoneU, h.seed, aw, ah, mode, 0, h.rule, h.batted, 0, true, tone);
 
     if (h.rule !== 'any') {
@@ -1207,17 +1277,18 @@ export function hazardPainter(): HazardPainter {
           if (plainMode) plainHz(plainGfx, h);
           continue;
         }
-        /* a long ray leaves the picture: past the box nobody can stand, so its drawn end is free */
+        /* a long LIVE ray leaves the picture (never warn telegraphs, and never downward furnace fire jets that would cross the HUD) */
         const len = h.len, poly = s.fb?.poly, x0 = h.x, y0 = h.y;
-        if (h.k === 'beam' && len >= 400 && poly) {
+        const isWarn = h.t < h.warn && !(h.k === 'orb' && h.warn > 1e5);
+        if (!isWarn && h.k === 'beam' && len >= 400 && poly && !(h.skin === 'fire' && Math.sin(h.a) > 0.7)) {
           const ex = x0 + Math.cos(h.a) * len, ey = y0 + Math.sin(h.a) * len;
           const nearPortal = (px: number, py: number) => s.hz.some((p) => !p.dead && p.skin === 'portal' && Math.hypot(p.x - px, p.y - py) < 96);
           if (!insidePoly(ex, ey, poly) && !nearPortal(ex, ey)) h.len = Math.max(len, 1700);
           /* the near end too, unless a machine or portal is standing there firing it */
           if (!insidePoly(x0, y0, poly) && !nearPortal(x0, y0) && !Object.values(s.mechs).some((m) => m.on && (Math.hypot(m.x - x0, m.y - y0) < 110 || m.arms.some((r) => r.on && Math.hypot(r.x - x0, r.y - y0) < 110)))) { h.x -= Math.cos(h.a) * 900; h.y -= Math.sin(h.a) * 900; h.len += 900; }
         }
-        if (h.t < h.warn && !(h.k === 'orb' && h.warn > 1e5)) {      /* an orb that never arms is a thing, not a threat: rotors, the ball in his jaws */
-          drawTelegraph(teleGfx, h, time);
+        if (isWarn) {      /* an orb that never arms is a thing, not a threat: rotors, the ball in his jaws */
+          drawTelegraph(teleGfx, h, time, rooms ? undefined : s.rect);
         } else {
           switch (h.k) {
             case 'beam': drawLiveBeam(h, s, st, time); break;

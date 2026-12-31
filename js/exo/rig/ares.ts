@@ -228,8 +228,8 @@ export function aresRig(st: Stage): Rig {
       const team = s.teams.ares, hp = team && team.max ? team.hp / team.max : 1, d70 = hp <= 0.7, d40 = hp <= 0.4;
       const dark = clamp(m.dark), far = clamp((m.z - 0.3) / 1.2), un = clamp(m.unstable), flick = un > 0 && noise(T >> 2, 3) < un * 1.4 - 0.7;
       look.k = k;
-      look.tint = mix(mix(mix(0xffffff, 0xffa850, clamp(m.heat) * 0.7), 0x565880, far * 0.75), 0x000000, clamp(dark * 1.6));
-      look.glow = (flick ? 0.15 : 1) * (1 - dark); look.glowTint = 0xffffff;
+      look.tint = mix(mix(mix(0xffffff, 0xffa850, clamp(m.heat) * 0.7), 0x565880, far * 0.75), 0x1A1E30, clamp(dark * 0.85));
+      look.glow = (flick ? 0.15 : 1) * (1 - dark * 0.75); look.glowTint = 0xffffff;
       /* which weapon is talking */
       let active: Wpn | null = null, power = 0;
       for (const a of m.arms) { const w = WPN[a.gun], p = Math.max(a.charge, a.kick, a.swing >= 0 ? 0.8 : 0); if (a.on && w && p > power) { power = p; active = w; } }

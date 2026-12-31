@@ -152,7 +152,8 @@ const charge = def({ id: 'thanatos.charge', name: 'Aggressive Charge', cue: 'das
 const coil = def({ id: 'thanatos.coil', name: 'Constriction', cue: 'strike', tone: 'red', rest: 50, ref: 'wotm HadesBodyEternity.ContinuousLaserBarrage.cs' }, function* (c, w) {
   const m = w.m, cx = BOX.x, cy = BOX.y, warn = Math.round(c.d(52, 36)), step = Math.round(c.d(11, 5)) + (c.lv === 1 ? 3 : 0);
   const VENTS = [1, 4, 7, 10, 13, 16];
-  let th = -PI / 2, R = 258, dir = 1;
+  const dir = c.r.sign(), rot = c.r.int(VENTS.length), seq = VENTS.map((_, k) => VENTS[(k + rot) % VENTS.length]);
+  let th = c.r.range(0, PI * 2), R = 258;
   const pose = () => spiral(cx, cy, R, th, dir), face = () => th + dir * PI / 2;
   c.frame({ w: 384, h: 384, shape: 'CIRCLE', ticks: 40 });
   yield* w.form(spiral(cx, cy, R, th, dir), 54, face());
@@ -180,19 +181,19 @@ const coil = def({ id: 'thanatos.coil', name: 'Constriction', cue: 'strike', ton
     yield* w.hold(n, (i) => { th = from + turn * io(i / n); return pose(); }, face());
     c.shake(0.2); rattle(w, 2);
   }
-  yield* ripple(VENTS.map((i) => [i]), step);
+  yield* ripple(seq.map((i) => [i]), step);
   plates(w, 3, 1);
-  yield* ratchet(0.95, Math.round(c.d(64, 48)));
-  yield* ripple([[1, 16], [4, 13], [7, 10]], step + 4);
-  yield* ratchet(0.95, Math.round(c.d(64, 48)));
+  yield* ratchet(dir * 0.95, Math.round(c.d(64, 48)));
+  yield* ripple([[seq[0], seq[5]], [seq[1], seq[4]], [seq[2], seq[3]]], step + 4);
+  yield* ratchet(dir * 0.95, Math.round(c.d(64, 48)));
   /* it tightens, the box with it, and winds back the other way */
   c.frame({ w: 312, h: 312, shape: 'CIRCLE' }); c.sfx('thanatos/brake'); c.shake(0.4);
   yield* w.hold(36, (i) => { R = 258 - 42 * io(i / 36); return pose(); }, face());
-  yield* ratchet(-1.5, 56);
-  yield* ripple(VENTS.map((i, k) => k % 2 ? [VENTS[(k + 3) % 6]] : [i]), step);
+  yield* ratchet(-dir * 1.5, 56);
+  yield* ripple(seq.map((i, k) => k % 2 ? [seq[(k + 3) % 6]] : [i]), step);
   /* slack: every third plate stays open while he unwinds */
   plates(w, 3, 1); c.sfx('thanatos/vent');
-  yield* w.hold(110, (i) => { th += 0.004; R = 216 + 26 * out(i / 110); return pose(); }, face());
+  yield* w.hold(110, (i) => { th += dir * 0.004; R = 216 + 26 * out(i / 110); return pose(); }, face());
 });
 
 /* ---------------------------------------------------------------- the comb ------------------------- */
@@ -363,13 +364,13 @@ const tailsnap = def({ id: 'thanatos.tailsnap', name: 'Tail Snap', cue: 'gap', t
 
 /* ---------------------------------------------------------------- light barrage -------------------- */
 
-const lightbarrage = def({ id: 'thanatos.lightbarrage', name: 'Exo Light Barrage', cue: 'gap', tone: 'white', rest: 60, ref: 'infernum ThanatosHeadBehaviorOverride.cs:733-863' }, function* (c, w) {
+const lightbarrage = def({ id: 'thanatos.lightbarrage', name: 'Exo Light Barrage', cue: 'gap', tone: 'red', rest: 60, ref: 'infernum ThanatosHeadBehaviorOverride.cs:733-863' }, function* (c, w) {
   const m = w.m, hx = BOX.x, hy = 132, warn = Math.round(c.d(55, 38)), thick = c.d(22, 27), STEP = 0.34;
   c.frame({ w: 580, h: 360, y: 388 });
   yield* w.form(neck(hx, hy, -1), 46, PI / 2);
   const mouth = hy + 26;
   const fan = (off: number, n: number, on: number, va = 0, step = STEP): void => {
-    for (let i = 0; i < n; i++) c.hz({ k: 'beam', skin: 'exolaser', x: hx, y: mouth, a: PI / 2 + off + (i - (n - 1) / 2) * step, len: 640, w: thick, warn, on, off: 8, va });
+    for (let i = 0; i < n; i++) c.hz({ k: 'beam', skin: 'light', tone: 'red', x: hx, y: mouth, a: PI / 2 + off + (i - (n - 1) / 2) * step, len: 640, w: thick, warn, on, off: 8, va });
   };
   /* wounded: slow shots from the open mouth, so standing in a gap is not enough */
   const spit = function* (n: number): Script {

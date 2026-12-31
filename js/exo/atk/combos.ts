@@ -232,8 +232,8 @@ function portal(c: Ctx, x: number, y: number, warn: number, on: number, own: Mec
   c.sfx('portal/open', 0.7); c.ring(x, y, 130, 'violet'); c.warp(x, y, 110, 20);
   return c.hz({ k: 'blast', skin: 'portal', tone: 'violet', own, x, y, r: 46, warn, on, off: 12 });
 }
-const lane = (c: Ctx, x: number, y: number, a: number, len: number, w: number, warn: number, on = 0, own: MechId = 'thanatos'): Hz =>
-  c.hz({ k: 'beam', skin: 'light', tone: 'red', own, x, y, a, len, w, warn, on, off: 6 });
+const lane = (c: Ctx, x: number, y: number, a: number, len: number, w: number, warn: number, on = 0, own: MechId = 'thanatos', tone: Tone = 'red'): Hz =>
+  c.hz({ k: 'beam', skin: tone === 'cyan' ? 'holo' : 'light', tone, own, x, y, a, len, w, warn, on, off: 6 });
 /** a mine the spine lobbed: the ring is the blast, and it is the warning */
 function mine(c: Ctx, x: number, y: number, r: number, warn: number): void {
   const h = c.hz({ k: 'blast', skin: 'mine', tone: 'red', own: 'thanatos', x, y, r, warn, on: 8, off: 10 });
@@ -451,8 +451,8 @@ const furnace = def({ id: 'duo.furnace', name: 'Plasma Chase', who: ['ares', 'ar
   c.frame({ w: 600, h: 370, y: 388 });
   const eyes = hover(c, (id) => [id === 'artemis' ? 190 : 1090, 120], 0.07);
   yield 24;
-  /* the two back hands light and hang their flames over the edges of the box */
-  const jets = [-1, 1].map((s) => c.hz({ k: 'beam', skin: 'fire', own: 'ares', x: mid + s * half, y: top + 30, a: PI / 2, len: 460, w: JW, warn, on: 1e6, off: 0, driven: true }));
+  /* the two back hands light and hang their flames over the edges of the box (stop cleanly at box bottom, above HUD) */
+  const jets = [-1, 1].map((s) => c.hz({ k: 'beam', skin: 'fire', own: 'ares', x: mid + s * half, y: top + 30, a: PI / 2, len: 416, w: JW, warn, on: 1e6, off: 0, driven: true }));
   c.m('ares').arms[0].ta = c.m('ares').arms[3].ta = PI / 2;
   c.sfx('ares/inhale');
   c.go((function* (): Script {
@@ -626,7 +626,7 @@ const holo = def({ id: 'duo.holo', name: 'Holographic Rush', who: ['thanatos', '
     c.sfx('holo/in'); c.flash(0.12, 'white');
     for (let k = 0; k < 4; k++) if (!real.includes(k)) rows[k].at.forEach(([x, y], i) => {
       ghosts.push(ghost(x, y, rows[k].a[i], i)); c.ring(x, y, 70, 'cyan');
-      fakes.push(lane(c, x, y, rows[k].a[i], Math.hypot(rows[k].to[i][0] - x, rows[k].to[i][1] - y), 56, lock + 14, 0, 'apollo'));
+      fakes.push(lane(c, x, y, rows[k].a[i], Math.hypot(rows[k].to[i][0] - x, rows[k].to[i][1] - y), 56, lock + 14, 0, 'apollo', 'cyan'));
     });
     /* the real pair takes its posts and glints; its lanes are the ones that will burn */
     real.forEach((k, j) => {
@@ -799,14 +799,15 @@ const stage = def({ id: 'trio.stage', name: 'The Turning Stage', who: ['ares', '
     c.sfx('twins/box'); c.sfx('ares/grab', 0.6); c.shake(0.25);
     yield* c.over(n, (u) => { c.frame({ w: 420, h: 340, y: BY, a: lerp(from, to, io(u)), k: 0.3 }); });
   }
-  /* he combs from the back of the hangar: every other link opens and drops a line; `side` = he has moved to the left wall */
+  /* he combs from the back of the hangar: every other link opens and drops a line; `side` = he has moved to a side wall */
+  const turnDir = c.r.sign(), wSide = c.r.sign(), rShift = c.r.sign();
   function* comb(side: boolean): Script {
     const b = rect(c);
     for (const q of m.segs) {
       if (q.want < 1 || (side ? q.y < b.t - 20 || q.y > b.b + 20 : q.x < b.l - 70 || q.x > b.r + 70)) continue;
-      c.hz({ k: 'beam', skin: 'laser', tone: 'violet', own: 'thanatos', x: q.x, y: q.y, a: side ? 0 : PI / 2, len: side ? 900 : 560, w: c.d(20, 76), warn, on: 14, off: 8 });
+      c.hz({ k: 'beam', skin: 'laser', tone: 'violet', own: 'thanatos', x: q.x, y: q.y, a: side ? (wSide < 0 ? 0 : PI) : PI / 2, len: side ? 900 : 560, w: c.d(20, 76), warn, on: 14, off: 8 });
     }
-    if (c.lv || c.s.hard > 0.5) c.go(fan(side ? 'apollo' : 'artemis'));
+    if (c.lv || c.s.hard > 0.5) c.go(fan(side ? (wSide < 0 ? 'apollo' : 'artemis') : (c.r() < 0.5 ? 'artemis' : 'apollo')));
     /* hardest only: it also marks your gap, so you take the next one before the lines light */
     if (c.s.hard > 0.5) mine(c, c.p.x, c.p.y, c.s.hard > 0.7 ? 86 : 58, warn + 4);
     yield warn; c.sfx('thanatos/laser'); c.shake(0.2);
@@ -818,23 +819,24 @@ const stage = def({ id: 'trio.stage', name: 'The Turning Stage', who: ['ares', '
     c.sfx(id === 'artemis' ? 'twins/laser' : 'twins/plasma');
     for (const o of [-0.16, 0, 0.16]) c.hz({ k: 'orb', skin: id === 'artemis' ? 'laser' : 'plasma', own: id, x: e.x, y: e.y, vx: Math.cos(a + o) * c.d(5, 8), vy: Math.sin(a + o) * c.d(5, 8), r: 7 });
   }
-  const FAR = 0.55, roof = (shift: number): Pose => line(1060 + shift, 118, 0), wall = (shift: number): Pose => line(128, 600 + shift, PI / 2);
-  yield* w.form(roof(0), 40, 0, FAR);
+  const FAR = 0.55, roof = (shift: number): Pose => line(1060 + shift, 118, 0), wallA = wSide < 0 ? PI / 2 : -PI / 2;
+  const wall = (shift: number): Pose => wSide < 0 ? line(128, 600 + shift, PI / 2) : line(1152, 120 - shift, -PI / 2);
+  yield* w.form(roof(c.r.range(-24, 24)), 40, 0, FAR);
   m.dark = 0.15;
-  c.go((function* () { yield 1; w.plates(2, 0); c.sfx('thanatos/vent'); })());
+  c.go((function* () { yield 1; w.plates(2, c.r.int(2)); c.sfx('thanatos/vent'); })());
   /* small: a comb, then another half a tooth along */
   for (let k = 0; k < 2; k++) {
-    yield* c.over(14, (u) => { w.set(roof((k - 1 + u) * 62 * (k ? 1 : 0)), 0); });
+    yield* c.over(14, (u) => { w.set(roof(rShift * (k - 1 + u) * 62 * (k ? 1 : 0)), 0); });
     w.halt();
     c.go(comb(false));
     yield beat(c.d(64, 50));
   }
   /* full: he turns the room a quarter while the comb keeps coming */
-  c.go(turn(PI / 2, 110));
-  for (let k = 0; k < 2; k++) { w.set(roof(k * 62), 0); w.halt(); c.go(comb(false)); yield beat(c.d(64, 48)); }
+  c.go(turn(turnDir * PI / 2, 110));
+  for (let k = 0; k < 2; k++) { w.set(roof(rShift * k * 62), 0); w.halt(); c.go(comb(false)); yield beat(c.d(64, 48)); }
   yield 16;
-  /* his turn is over: the eyes call colours across the tall room, while the worm slides round to the left wall */
-  c.go(w.form(wall(0), 60, PI / 2, FAR));
+  /* his turn is over: the eyes call colours across the tall room, while the worm slides round to a side wall */
+  c.go(w.form(wall(0), 60, wallA, FAR));
   const call: Eye[] = c.r.pick([['artemis', 'apollo', 'artemis'], ['apollo', 'artemis', 'apollo'], ['artemis', 'artemis', 'apollo']] as Eye[][]);
   for (const id of call) { c.go(glint(c, id)); yield 14; }
   yield 10;
@@ -843,7 +845,7 @@ const stage = def({ id: 'trio.stage', name: 'The Turning Stage', who: ['ares', '
   /* twist: he swings it back the other way, and the comb comes in from the side */
   c.go(turn(0, 110)); c.sfx('ares/laugh');
   yield 20;
-  for (let k = 0; k < 2; k++) { w.set(wall(k * 62), PI / 2); w.halt(); c.go(comb(true)); yield beat(c.d(68, 48)); }
+  for (let k = 0; k < 2; k++) { w.set(wall(rShift * k * 62), wallA); w.halt(); c.go(comb(true)); yield beat(c.d(68, 48)); }
   /* one last colour from the side, under the comb's tail */
   c.go(sheet(c, call[0], c.r() < 0.5 ? 'l' : 'r', c.d(6.4, 9), warn));
   yield warn + 70;

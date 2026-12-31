@@ -88,7 +88,7 @@ function unfold(c: Ctx, i: number): void {
 /** down on four braking thrusters, the box rings like a bell, four counts, then the core */
 function* aresFirst(c: Ctx): Script {
   const m = c.m('ares');
-  c.put(m, 640, -420, 0); m.dark = 0.75; m.arms.forEach((a, i) => { a.tx = FOLD[i][0]; a.ty = FOLD[i][1]; a.glow = 0; a.x = 640 + a.tx; a.y = -420 + a.ty; });
+  c.put(m, 640, -420, 0); m.dark = 0.55; m.arms.forEach((a, i) => { a.tx = FOLD[i][0]; a.ty = FOLD[i][1]; a.glow = 0; a.x = 640 + a.tx; a.y = -420 + a.ty; });
   c.sfx('ares/whoosh', 1);
   yield* c.over(40, (u, i) => {
     to(m, 640, lerp(-420, 128, 1 - (1 - u) ** 2));
@@ -97,8 +97,9 @@ function* aresFirst(c: Ctx): Script {
   });
   c.ring(640, BOX.y - BOX.h / 2, 300, 'white'); c.shake(0.75); c.sfx('twins/box', 1.2); c.sfx('thanatos/slam', 0.8);
   c.burst(420, BOX.y - BOX.h / 2, 8, 'smoke', Math.PI, 'white'); c.burst(860, BOX.y - BOX.h / 2, 8, 'smoke', 0, 'white');
-  yield* c.over(10, (u) => { to(m, 640, 128 + Math.sin(u * Math.PI) * 18); });
-  for (const i of [1, 2, 0, 3]) { unfold(c, i); yield 10; }
+  yield* c.over(10, (u) => { to(m, 640, 128 + Math.sin(u * Math.PI) * 18); m.dark = 0.55 - u * 0.15; });
+  let step = 0;
+  for (const i of [1, 2, 0, 3]) { unfold(c, i); m.dark = Math.max(0, 0.36 - step++ * 0.12); yield 10; }
   yield 4;
   m.dark = 0; c.title('ARES'); c.flash(0.3, 'violet'); c.ring(640, 150, 170, 'violet'); c.sfx('ares/charge', 1); c.shake(0.4);
   yield 16;
@@ -112,14 +113,14 @@ function* aresBack(c: Ctx, hot: boolean): Script {
     to(m, lerp(840, 640, u), lerp(-340, 140, u * u)); m.a = -0.4 + Math.sin(i * 0.7) * 0.06; m.unstable = 0.4;
     if (i % 3 === 0) { c.burst(m.x - 120, m.y + 70, 4, 'ember', Math.PI / 2, 'orange'); c.burst(m.x + 130, m.y + 40, 2, 'smoke', -Math.PI / 2, 'white'); }
   });
-  c.shake(0.8); c.sfx('thanatos/slam', 1); c.ring(640, BOX.y - BOX.h / 2, 260, 'red'); c.burst(640, 220, 26, 'spark', Math.PI / 2, 'gold');
+  c.shake(0.8); c.sfx('thanatos/slam', 1); c.ring(640, BOX.y - BOX.h / 2, 260, 'white'); c.burst(640, 220, 26, 'spark', Math.PI / 2, 'gold');
   yield* c.over(30, (u, i) => {
     to(m, 640, 140 - Math.sin(clamp(u * 2) * Math.PI) * 22); m.a = -0.4 * Math.cos(u * 9) * (1 - u); m.unstable = 0.4 * (1 - u); m.heat = hot ? 1 - u * 0.5 : 0;
     if (i === 8) { unfold(c, 1); unfold(c, 2); }
     if (i === 17) { unfold(c, 0); unfold(c, 3); }
     if (hot && i % 4 === 0) { c.burst(560, 80, 3, 'smoke', -Math.PI / 2, 'white'); c.burst(720, 80, 3, 'smoke', -Math.PI / 2, 'white'); }
   });
-  m.a = 0; m.unstable = 0; c.sfx('ares/charge', 0.9); c.ring(640, 160, 150, hot ? 'red' : 'violet');
+  m.a = 0; m.unstable = 0; c.sfx('ares/charge', 0.9); c.ring(640, 160, 150, hot ? 'gold' : 'violet');
   yield 6;
 }
 

@@ -234,7 +234,7 @@ const fence: Attack = {
     const chains: { orbs: Hz[]; door: number }[] = [], v = c.d(1.6, 2.7);
     const orb = (x: number, y: number, vx: number, vy: number, life: number): Hz => c.hz({ k: 'orb', skin: 'tesla', x, y, vx, vy, r: 10, warn: 34, on: life, off: 12 });
     /* the net: one beat for every chain, one door in each, never the same door twice */
-    const haste = c.s.hard > 0.7 ? 0.8 : 1, BEAT = Math.round(c.d(98, 84) * haste), FLICK = Math.round(c.d(48, 36)), BITE = Math.round(c.d(44, 62));
+    const hard = c.s.hard > 0.7, haste = hard ? 0.68 : 1, BEAT = Math.round(c.d(98, 84) * haste), FLICK = Math.round(c.d(48, 30)), BITE = Math.round(c.d(44, 62));
     c.go((function* (): Script {
       for (;;) {
         for (const ch of chains) {
@@ -243,9 +243,9 @@ const fence: Attack = {
           ch.door = (ch.door + 1 + c.r.int(n - 1)) % n;
           for (let i = 0; i < n; i++) if (i !== ch.door) c.hz({ k: 'arc', skin: 'tesla', x: ch.orbs[i].x, y: ch.orbs[i].y, x2: ch.orbs[i + 1].x, y2: ch.orbs[i + 1].y, from: ch.orbs[i].id, to: ch.orbs[i + 1].id, w: 8, warn: FLICK, on: BITE, off: 6 });
           /* one node of each net spits at you while it arms */
-          for (let k = 0, q = Math.round(c.d(0.7, 3)); k < q; k++) {
+          for (let k = 0, q = hard ? 4 : Math.round(c.d(0.7, 2)); k < q; k++) {
             const o = ch.orbs[c.r.int(ch.orbs.length)];
-            if (Math.hypot(o.x - c.p.x, o.y - c.p.y) > 90) bolt(c, o.x, o.y, c.aim(o.x, o.y) + (k ? c.r.range(-0.3, 0.3) : 0), c.d(2.2, 5), { skin: 'spark', r: 7, warn: 24 });
+            if (Math.hypot(o.x - c.p.x, o.y - c.p.y) > 90) bolt(c, o.x, o.y, c.aim(o.x, o.y) + (k ? c.r.range(-0.24, 0.24) : 0), c.d(2.2, 6.2), { skin: 'spark', r: 7, warn: hard ? 18 : 24 });
           }
         }
         c.sfx('ares/tesla');
@@ -258,20 +258,20 @@ const fence: Attack = {
       snap(c, P, hand, 'ares/tesla');
       const home = P.h[hand];
       c.go((function* (): Script { P.h[hand] = [side < 0 ? b.l + 24 : b.r - 24, home[1]]; yield 44; P.h[hand] = home; })());
-      const ys = c.s.hard > 0.7 ? [-184, -92, 0, 92, 184] : [-184, -62, 62, 184];
+      const ys = hard ? [-186, -124, -62, 0, 62, 124, 186] : [-184, -62, 62, 184];
       chains.push({ orbs: ys.map((dy, i) => orb(x + (i % 2) * 34 * side, b.cy + dy, -side * v, 0, Math.round((b.w + 70) / v))), door: c.r.int(ys.length - 1) });
     }
     yield 20;
     const first = c.r.sign();
-    for (let n = 0; n < 4; n++) { c.go(weave(n % 2 ? -first : first)); yield Math.round(c.d(122, 82) * haste); }
+    for (let n = 0; n < (hard ? 5 : 4); n++) { c.go(weave(n % 2 ? -first : first)); yield Math.round(c.d(122, 82) * haste); }
     /* twist: he tips the box and drops a chain from above */
     c.frame({ a: 0.1 * first, k: 0.06 }); c.sfx('ares/grab'); c.shake(0.35);
     P.h[0] = [b0.l - 40, 88]; P.h[3] = [b0.r + 40, 88];
     c.go(wind(c, P, 0, Math.PI / 2, 40)); yield* wind(c, P, 3, Math.PI / 2, 40);
     snap(c, P, 0, 'ares/tesla'); snap(c, P, 3, 'ares/tesla');
     {
-      const b = box(c);
-      chains.push({ orbs: [-290, -174, -58, 58, 174, 290].map((dx, i) => orb(b.cx + dx, b.t - 6 - (i % 2) * 34, 0, v * 0.8, Math.round((b.h + 40) / (v * 0.8)))), door: c.r.int(5) });
+      const b = box(c), xs = hard ? [-290, -206, -122, -38, 46, 130, 214, 290] : [-290, -174, -58, 58, 174, 290];
+      chains.push({ orbs: xs.map((dx, i) => orb(b.cx + dx, b.t - 6 - (i % 2) * 34, 0, v * 0.8, Math.round((b.h + 40) / (v * 0.8)))), door: c.r.int(xs.length - 1) });
     }
     yield 250;
     c.frame({});
@@ -313,18 +313,20 @@ const katana: Attack = {
     m.arms.forEach((r) => { r.ta = -Math.PI / 2; });
     yield 24; c.sfx('ares/unsheathe'); m.arms.forEach((r) => { r.swing = 0; c.burst(r.x, r.y, 8, 'spark'); });
     yield 20;
-    const warn = Math.round(c.d(52, 38)), half = c.d(86, 146), late = Math.round(c.d(18, 6));
+    const warn = Math.round(c.d(52, 38)), half = c.d(74, 144), late = Math.round(c.d(26, 8));
+    const flip = c.r() < 0.5, H = (i: number): number => flip ? 3 - i : i;
     function* cut(i: number, wait: number): Script {
       yield wait;
-      const [x, y] = P.h[i], to = c.aim(x, y), d = Math.hypot(c.p.x - x, c.p.y - y);
+      const [x, y] = P.h[i], to = c.aim(x, y) + c.r.range(-0.04, 0.04), d = Math.hypot(c.p.x - x, c.p.y - y);
       yield* slash(c, P, i, to, x < 640 ? 1 : -1, warn, Math.min(0.5, Math.atan2(half, d)), clamp(d + 130, 340, 640));
     }
     /* small: one blade each side; full: pairs; then the hands come down the sides and cut level */
-    for (const i of [0, 3]) { c.go(cut(i, 0)); yield warn + Math.round(c.d(30, 10)); }
-    for (const [i, j] of [[0, 3], [1, 2], [0, 3]]) { c.go(cut(i, 0)); c.go(cut(j, late)); if (c.s.hard > 0.7) c.go(cut(i === 1 ? 3 : 1, 24)); yield warn + Math.round(c.d(48, 30)); }
+    for (const i of [H(0), H(3)]) { c.go(cut(i, 0)); yield warn + Math.round(c.d(30, 10)); }
+    const topPairs = c.r.shuffle([[H(0), H(3)], [H(1), H(2)], [H(3), H(0)]]);
+    for (const [i, j] of topPairs) { c.go(cut(i, 0)); c.go(cut(j, late)); if (c.s.hard > 0.7) c.go(cut(i === 1 || i === 2 ? H(3) : H(1), 22)); yield warn + Math.round(c.d(48, 30)); }
     P.h = [[b.l - 104, b.cy - 60], [b.l - 104, b.cy + 80], [b.r + 104, b.cy + 80], [b.r + 104, b.cy - 60]];
     yield 34;
-    for (const [i, j] of [[0, 2], [3, 1]]) { c.go(cut(i, 0)); c.go(cut(j, late)); yield warn + Math.round(c.d(50, 32)); }
+    for (const [i, j] of c.r.shuffle([[H(0), H(2)], [H(3), H(1)]])) { c.go(cut(i, 0)); c.go(cut(j, late)); yield warn + Math.round(c.d(50, 32)); }
     /* twist: the outer hands seize the box and squeeze it; the inner two cross it and leave the cuts burning */
     c.frame({ w: 500, h: 360, k: 0.08 }); c.sfx('ares/grab'); c.shake(0.4); laugh(c);
     P.h = [[386, b.cy], [398, b.t + 8], [882, b.t + 8], [894, b.cy]];

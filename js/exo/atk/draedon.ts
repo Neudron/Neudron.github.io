@@ -72,28 +72,28 @@ export function jaws(c: Ctx, at: () => [number, number], w: number, h: number, n
 const calipers: Attack = {
   id: 'draedon.calipers', name: 'Measurement', who: ['draedon'], cue: 'move', tone: 'violet', rest: 120, ref: 'own',
   *run(c) {
-    const v = watch(c);
+    const v = watch(c), spin = c.r.sign(), p0 = c.r.int(2);
     yield* work(c);
     /* small: one frame, where you are */
-    for (let i = 0; i < 3; i++) { calliper(c, c.p.x, c.p.y, 156, 156, Math.round(c.d(58, 40))); yield Math.round(c.d(48, 34)); }
+    for (let i = 0; i < 3; i++) { calliper(c, c.p.x + c.r.range(-18, 18), c.p.y + c.r.range(-18, 18), 156, 156, Math.round(c.d(58, 40)), c.r.range(-0.18, 0.18)); yield Math.round(c.d(48, 34)); }
     yield 24;
     /* full: where you are, then where you are going */
     for (let i = 0; i < 8; i++) {
-      const lead = i % 2 ? c.d(24, 36) : 0;
-      const warn = Math.round(c.d(54, 36)), x = c.p.x + v.x * lead, y = c.p.y + v.y * lead, z = c.d(134, 178);
-      calliper(c, x, y, z, z, warn);
-      if (lead && c.s.hard > 0.7) calliper(c, c.p.x, c.p.y, z, z, warn + 12);
+      const lead = i % 2 === p0 ? c.d(24, 36) : 0;
+      const warn = Math.round(c.d(54, 36)), x = c.p.x + v.x * lead + c.r.range(-16, 16), y = c.p.y + v.y * lead + c.r.range(-16, 16), z = c.d(134, 178), a = c.r.range(-0.16, 0.16);
+      calliper(c, x, y, z, z, warn, a);
+      if (lead && c.s.hard > 0.7) calliper(c, c.p.x, c.p.y, z, z, warn + 12, -a);
       /* correcting harder: the same frame again, on the far side of the room */
-      if (c.s.hard > 0.7) { const b = box(c); calliper(c, b.cx * 2 - x, b.cy * 2 - y, 150, 150, warn); }
+      if (c.s.hard > 0.7) { const b = box(c); calliper(c, b.cx * 2 - x, b.cy * 2 - y, 150, 150, warn, a); }
       yield Math.round(c.d(32, 15));
     }
     yield 30;
     /* twist: the frames turn on their corners, and the last one is the size of a room */
     c.pose(chair(c), 'talk');
-    for (let i = 0; i < 3; i++) { calliper(c, c.p.x + v.x * 20, c.p.y + v.y * 20, 160, 160, Math.round(c.d(54, 38)), PI / 4); yield Math.round(c.d(36, 24)); }
+    for (let i = 0; i < 3; i++) { calliper(c, c.p.x + v.x * 20 + c.r.range(-14, 14), c.p.y + v.y * 20 + c.r.range(-14, 14), 160, 160, Math.round(c.d(54, 38)), spin * PI / 4 + c.r.range(-0.14, 0.14)); yield Math.round(c.d(36, 24)); }
     yield 26;
     const warn = Math.round(c.d(80, 58));
-    calliper(c, c.p.x, c.p.y, 300, 230, warn); c.sfx('ares/lock', 0.6);
+    calliper(c, c.p.x + c.r.range(-20, 20), c.p.y + c.r.range(-16, 16), 300, 230, warn, c.r.range(-0.1, 0.1)); c.sfx('ares/lock', 0.6);
     yield warn + 18;
     yield* concede(c);
   }
@@ -116,10 +116,11 @@ const recital: Attack = {
     try {
       yield* work(c);
       /* I: the vent ripple. Stand between two columns; then half a step. */
-      const worm = recall(c, 'thanatos', 1180, 150, PI, 2.6);
-      c.go(c.over(300, (u) => { worm.x = 1180 - u * 1500; worm.y = 150 + Math.sin(u * 9) * 22; }));
+      const d0 = c.r.sign(), worm = recall(c, 'thanatos', d0 > 0 ? 1180 : 100, 150, d0 > 0 ? PI : 0, 2.6);
+      c.go(c.over(300, (u) => { worm.x = (d0 > 0 ? 1180 : 100) - d0 * u * 1500; worm.y = 150 + Math.sin(u * 9) * 22; }));
       const b = box(c), warn = Math.round(c.d(58, 40)), step = Math.round(c.d(10, 7));
-      for (const [off, dir] of [[40, 1], [85, -1]]) {
+      const passes: [number, number][] = c.r() < 0.5 ? [[40, d0], [85, -d0]] : [[85, d0], [40, -d0]];
+      for (const [off, dir] of passes) {
         const n = off > 40 ? 5 : 6;
         for (let i = 0; i < n; i++) {
           const k = dir > 0 ? i : n - 1 - i, x = b.l + off + k * 90;
@@ -151,9 +152,10 @@ const recital: Attack = {
           if (c.s.hard > 0.7) for (const o of [0.1, -0.1, 0]) { yield 8; volley(c.aim(x, y) + o); }
         })());
       };
-      /* one, two, three, four: then the same count in pairs */
+      /* one, two, three, four: then the same count together */
       let count = 0;
-      for (const hands of [[0], [1], [2], [3], [0, 1, 2, 3]]) { c.title(String(count++ % 4 + 1), 24); hands.forEach(hand); yield beat; }
+      const ord = c.r.shuffle([0, 1, 2, 3]);
+      for (const hands of [[ord[0]], [ord[1]], [ord[2]], [ord[3]], ord]) { c.title(String(count++ % 4 + 1), 24); hands.forEach(hand); yield beat; }
       yield wait; forget(c, 'ares');
       /* III: orange spares what moves, green spares what stands */
       const eyes = [recall(c, 'artemis', 190, 300, 0, 2), recall(c, 'apollo', 1090, 300, PI, 2)];
@@ -165,9 +167,9 @@ const recital: Attack = {
         c.sfx(green ? 'twins/glint-green' : 'twins/glint-orange');
         c.go((function* (): Script { yield* c.over(w, (u) => { m.lens = Math.sin(u * PI); }); h.vx = -from * V; })());
       };
-      const gap = Math.round(c.d(58, 44));
-      sheet(0, -1); yield gap; sheet(1, -1); yield gap + Math.round(c.d(36, 40));
-      sheet(1, 1); yield gap; sheet(0, 1);
+      const gap = Math.round(c.d(58, 44)), g0 = c.r() < 0.5 ? 0 : 1, s0 = c.r.sign();
+      sheet(g0, s0); yield gap; sheet(1 - g0, s0); yield gap + Math.round(c.d(36, 40));
+      sheet(1 - g0, -s0); yield gap; sheet(g0, -s0);
       yield Math.round(c.d(44, 40)) + Math.ceil((box(c).w + 40) / V);
       forget(c, 'artemis', 'apollo');
       yield* concede(c);

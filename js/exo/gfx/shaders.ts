@@ -794,8 +794,10 @@ void main() {
   fragColor = vec4(col, 1.0);
 }`;
 
-/* 10. Oriented Zone: mode 0 = Field/Energy Sheet, 1 = 14 Holo Scanlines, 2 = Fire/Molten, 3 = Gas, 4 = Tesla Grid */
+/* 10. Oriented Zone: mode 0 = Field/Energy Sheet, 1 = 14 Holo Scanlines, 2 = Fire/Molten, 3 = Gas, 4 = Tesla Grid, 5 = Background Core Beam */
 const FRAG_ZONE = COMMON_FRAG + `
+uniform vec4 uClip;   /* [minX, minY, maxX, maxY] logical box clip when maxX > minX (clips Draedon's room-sized proof planes to the box) */
+uniform vec4 uXform;  /* [cx, cy, cosA, sinA] logical quad transform */
 void main() {
   vec2 uv = snapUv(vUv, uB.xy);
   float time = uA.x, alpha = uA.y, seed = uA.w;
@@ -804,6 +806,12 @@ void main() {
   vec2 artP = (uv - 0.5) * artSize;
   vec2 edgeDist = min(uv, 1.0 - uv) * artSize; /* distance in art px from border */
   float minEdge = min(edgeDist.x, edgeDist.y);
+
+  if (uClip.z > uClip.x) {
+    vec2 lp = (uv - 0.5) * uB.xy;
+    vec2 wp = uXform.xy + vec2(lp.x * uXform.z - lp.y * uXform.w, lp.x * uXform.w + lp.y * uXform.z);
+    if (wp.x < uClip.x || wp.x > uClip.z || wp.y < uClip.y || wp.y > uClip.w) discard;
+  }
 
   if (isAdd > 0.5) {
     float rim = 1.0 - smoothstep(0.0, 5.0, minEdge);
@@ -868,21 +876,25 @@ void main() {
     col = mapWeaponRamp(inten);
     if (boxR > 0.84) col = uRamp[3].rgb;
   } else if (mode > 4.5) {
-    /* A beam landing on the picture plane: white in the middle, boiling outwards, torn at the rim (never past the shape that hurts) */
+    /* Ares background core beam: 4-step ramp + Bayer dither + row-wise shimmer, softly rounded caps (never a noisy crate) */
     frameBorder = false;
-    vec2 bd = abs(uv - 0.5) * artSize; vec2 hs = artSize * 0.5;
-    float d = min(hs.x - bd.x, hs.y - bd.y);                    /* art px in from the rim */
-    vec2 dir = normalize(artP / hs + 1e-4);
-    float n1 = texture(uNoise, artP / 46.0 - dir * time * 1.5 + seed).r;
-    float n2 = texture(uNoise, artP / 21.0 - dir * time * 2.6 + vec2(seed, n1 * 0.6)).g;
-    float torn = d - n2 * 5.0;
-    if (torn < -0.5) discard;
-    float k = clamp(d / min(hs.x, hs.y), 0.0, 1.0);
-    float inten = clamp(k * 0.95 + n1 * 0.5 + n2 * 0.35 - 0.2, 0.0, 1.0);
+    bool vert = artSize.y >= artSize.x;
+    float along = vert ? artP.y : artP.x;
+    float acrossP = vert ? abs(artP.x) : abs(artP.y);
+    float halfW = max(2.0, (vert ? artSize.x : artSize.y) * 0.5);
+    float halfL = max(2.0, (vert ? artSize.y : artSize.x) * 0.5);
+    float endDist = halfL - abs(along);
+    float row = floor(along);
+    float shim = sin(row * 0.42 - time * 18.0 + seed * 6.28) * 0.65 + sin(row * 0.17 + time * 11.0 + seed * 3.1) * 0.35;
+    float capInset = clamp(1.0 - endDist / 10.0, 0.0, 1.0);
+    float effHalf = halfW * (1.0 - capInset * capInset * 0.42) + shim * 2.2;
+    if (acrossP > effHalf || endDist < 0.0) discard;
+    float u = clamp(acrossP / max(effHalf, 1.0), 0.0, 1.0);
+    float wave = 0.5 + 0.5 * sin(row * 0.24 - time * 24.0 + seed * 12.0);
+    float inten = clamp((1.0 - u) * 1.12 + wave * 0.16 - capInset * 0.22, 0.0, 1.0);
     col = mapWeaponRamp(inten);
-    if (k + n1 * 0.35 > 0.86) col = BONE_CORE;
-    if (torn < 1.2) col = uRamp[3].rgb;
-    else if (torn < 2.6) col = BONE_CORE;
+    if (u < 0.26 + wave * 0.08 && endDist > 4.0) col = BONE_CORE;
+    if (acrossP > effHalf - 1.5 || endDist < 1.5) col = uRamp[3].rgb;
   } else {
     /* Tesla / Pulse Grid */
     float bolt = texture(uNoise, artP / 36.0 + vec2(-time * 2.4 + seed, time * 1.2)).g;
@@ -1110,6 +1122,8 @@ export interface HzUniforms {
   uRamp: Float32Array;
   uGaps?: Float32Array;
   uRing?: Float32Array;
+  uClip?: Float32Array;
+  uXform?: Float32Array;
 }
 
 export interface HzShaderSlot {
@@ -1137,6 +1151,12 @@ export function makeShaderSlot(kind: ShaderKind): HzShaderSlot {
     u.uGaps = uGaps; u.uRing = uRing;
     defs.uGaps = { value: uGaps, type: 'vec4<f32>', size: 4 };
     defs.uRing = { value: uRing, type: 'vec4<f32>' };
+  } else if (kind === 'zone_field') {
+    const uClip = new Float32Array(4);
+    const uXform = new Float32Array([0, 0, 1, 0]);
+    u.uClip = uClip; u.uXform = uXform;
+    defs.uClip = { value: uClip, type: 'vec4<f32>' };
+    defs.uXform = { value: uXform, type: 'vec4<f32>' };
   }
   const group = new UniformGroup(defs);
   const shader = new Shader({

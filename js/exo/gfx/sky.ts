@@ -12,7 +12,8 @@ uniform vec2 uCam, uView; uniform float uTime, uMood; uniform vec3 uTone;
 uniform vec4 uBolt[3], uBeam[2];
 vec3 ramp(float i, float m){
   vec3 a = i < 1.0 ? vec3(5,6,11) : i < 2.0 ? vec3(9,10,18) : i < 3.0 ? vec3(16,17,28) : i < 4.0 ? vec3(25,26,42) : i < 5.0 ? vec3(38,39,60) : i < 6.0 ? vec3(58,59,85) : i < 7.0 ? vec3(91,82,128) : vec3(172,160,204);
-  vec3 b = i < 1.0 ? vec3(8,4,9) : i < 2.0 ? vec3(16,7,13) : i < 3.0 ? vec3(30,10,18) : i < 4.0 ? vec3(50,15,24) : i < 5.0 ? vec3(72,22,32) : i < 6.0 ? vec3(104,34,42) : i < 7.0 ? vec3(160,62,58) : vec3(230,160,140);
+  /* Act 7 stays dark violet-black at the base and caps cloud red at #3E1018 / #8E1F22 so red telegraphs pop; bright crimson lives in the lightning. */
+  vec3 b = i < 1.0 ? vec3(5,6,11) : i < 2.0 ? vec3(10,8,16) : i < 3.0 ? vec3(18,12,24) : i < 4.0 ? vec3(34,13,22) : i < 5.0 ? vec3(50,15,24) : i < 6.0 ? vec3(62,16,24) : i < 7.0 ? vec3(110,25,30) : vec3(142,31,34);
   return mix(a, b, m) / 255.0;
 }
 void main(){
@@ -29,7 +30,6 @@ void main(){
   /* the near deck reads as bellies: lit rim underneath, dark mass above */
   float below = texture(uNoise, (p + vec2(0.0, 5.0)) / vec2(330.0, 170.0) + w * 0.2 + vec2(uTime * 0.011, 0.13)).r;
   lv = mix(lv, 1.15 + smoothstep(0.004, 0.03, near - below) * 2.3, dNear * cover);
-  lv += uMood * 0.7 * cover * dFar;
   /* the far glow under the storm: it is what the towers and piers stand against */
   lv = max(lv, 0.6 + smoothstep(0.3, 0.78, h) * (3.9 + (far - 0.5) * 3.0 + (fine - 0.5) * 0.8));
   float bolt = 0.0;
@@ -47,7 +47,12 @@ void main(){
     float off = abs(atan(d.x, -d.y) - s.z), k = 1.0 - off / s.w;
     if (k > 0.0) lv += (0.55 + min(k * 2.0, 1.0) * 0.8) * clamp(1.0 - length(d) / (uView.y * 1.15), 0.0, 1.0) * 1.5; }
   lv = clamp(floor(lv + bayer(art) * 0.9), 0.0, 7.0);
-  vec3 c = ramp(lv, uMood);
+  vec3 c = ramp(lv, uMood * (1.0 - smoothstep(0.55, 0.92, h)));
+  /* put Act 7's crimson into the lightning flashes instead of washing the sky */
+  if (bolt > 0.04 && uMood > 0.01) {
+    float bf = clamp(floor(bolt * 4.0 + bayer(art)) / 4.0, 0.0, 1.0);
+    c = mix(c, vec3(0.88, 0.25, 0.18), bf * uMood * 0.72);
+  }
   float horizon = smoothstep(0.45, 0.95, h);
   c = mix(c, uTone * 0.55, floor(horizon * 3.0 + bayer(art)) / 3.0 * 0.15);
   frag = vec4(c, 1.0);
@@ -55,7 +60,7 @@ void main(){
 
 /* the silhouettes, rim-lit from wherever the lightning or a lamp is: the edge that faces the light catches it */
 const RIM = `uniform sampler2D uTex;
-uniform vec2 uSize, uOff; uniform vec4 uBolt[3], uLamp[3];
+uniform vec2 uSize, uOff; uniform float uMood; uniform vec4 uBolt[3], uLamp[3];
 float open(vec2 p){ return 1.0 - step(0.5, texture(uTex, p / uSize).a); }
 float rim(vec2 art, vec2 to){ float len = length(to); if (len < 1e-4) return 0.05; vec2 d = to / len;
   return open(art + floor(d * 1.45 + 0.5)) > 0.5 ? 1.0 : open(art + floor(d * 2.9 + 0.5)) > 0.5 ? 0.4 : 0.05; }
@@ -69,7 +74,8 @@ void main(){
     if (k > 0.0) lit = max(lit, b.z * k * rim(art, b.xy - at)); }
   for (int i = 0; i < 3; i++) { vec4 l = uLamp[i]; if (l.w <= 0.0 || l.z <= 0.5) continue; float k = 1.0 - length((l.xy - at) * vec2(1.0, 0.75)) / l.z;
     if (k > 0.0) warm = max(warm, l.w * k * (rim(art, l.xy - at) * 0.8 + 0.2)); }
-  vec3 col = c.rgb + vec3(0.46, 0.43, 0.70) * floor(lit * 5.0 + b4) / 5.0 + vec3(0.42, 0.27, 0.10) * floor(warm * 4.0 + b4) / 4.0;
+  vec3 boltCol = mix(vec3(0.46, 0.43, 0.70), vec3(0.84, 0.24, 0.20), uMood);
+  vec3 col = c.rgb + boltCol * floor(lit * 5.0 + b4) / 5.0 + vec3(0.42, 0.27, 0.10) * floor(warm * 4.0 + b4) / 4.0;
   frag = vec4(col, 1.0);
 }`;
 
@@ -230,7 +236,7 @@ export class Sky {
       uTone: { value: new Float32Array(3), type: 'vec3<f32>' }, uBolt: { value: new Float32Array(12), type: 'vec4<f32>', size: 3 }, uBeam: { value: new Float32Array(8), type: 'vec4<f32>', size: 2 }
     }, { uNoise: this.noise.source });
     const rim = () => quad('exoRim', RIM, {
-      uSize: { value: new Float32Array(2), type: 'vec2<f32>' }, uOff: { value: new Float32Array(2), type: 'vec2<f32>' },
+      uSize: { value: new Float32Array(2), type: 'vec2<f32>' }, uOff: { value: new Float32Array(2), type: 'vec2<f32>' }, uMood: { value: 0, type: 'f32' },
       uBolt: { value: new Float32Array(12), type: 'vec4<f32>', size: 3 }, uLamp: { value: new Float32Array(12), type: 'vec4<f32>', size: 3 }
     }, { uTex: this.dot.source });
     this.far = rim(); this.near = rim();
@@ -294,7 +300,7 @@ export class Sky {
     this.far.u.uLamp.fill(0); for (let i = 0; i < 3; i++) this.far.u.uLamp[i * 4 + 2] = 1;
     for (const [q, k, ky] of [[this.far, 0.35, 0.3], [this.near, 0.7, 0.55]] as const) {
       q.rect(lx(k), ly(ky), W * 2, H * 2);
-      q.u.uOff[0] = (lx(k) - lx(0.15)) / 2; q.u.uOff[1] = (ly(ky) - ly(0.15)) / 2; q.u.uBolt.set(u.uBolt);
+      q.u.uOff[0] = (lx(k) - lx(0.15)) / 2; q.u.uOff[1] = (ly(ky) - ly(0.15)) / 2; q.u.uMood = this.mood; q.u.uBolt.set(u.uBolt);
     }
     const X = lx(0.5), Y = ly(0.4);
     for (let i = 0; i < this.rain.length; i++) {
