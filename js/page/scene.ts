@@ -909,8 +909,8 @@ function init() {
       else if (NEU.crack?.opened && overCrack(e)) NEU.crack.hit();
       else {
         squash = 1;
-        const p = crackPos();        /* a finger only makes it flinch */
-        if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) < p.r * 1.5) { crackU.since.value = 0; if (!reduce) spill(p.x, p.y, 3, 160); NEU.crack.say('it flinches. a finger will not do it. the sword is in the moon.'); }
+        const p = crackPos(), armedHand = NEU.sans && (NEU.sans.state === 'held' || NEU.sans.state === 'stab');        /* a finger only makes it flinch */
+        if (p && !armedHand && Math.hypot(e.clientX - p.x, e.clientY - p.y) < p.r * 1.5) { crackU.since.value = 0; if (!reduce) spill(p.x, p.y, 3, 160); NEU.crack.say('it flinches. a finger will not do it. the broken sword is in the moon.'); }
       }
     }
     endDrag();

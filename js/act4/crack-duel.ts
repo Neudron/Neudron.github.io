@@ -240,87 +240,87 @@
       A.hand(g, hx, hy, swing + 0.35, 1.55 * u * pop, pk < 0.18 ? 0.8 : 0.12, 1, 0);
     } else if (impactKind === 'head') {
       /* Void-cube head pops out of the corner and HEADBUTTS the sword with giant smug eyes! */
-      const lunge = pk < 0.2 ? out3(pk / 0.2) : 1 - 0.25 * clamp((pk - 0.2) / 0.5);
-      const hx = x + 26 * u * lunge * pop, hy = y - 6 * u * pop;
+      const lunge = pk < 0.2 ? out3(pk / 0.2) : 1 - 0.22 * clamp((pk - 0.2) / 0.5);
+      const hx = x + 36 * u * lunge * pop, hy = y - 8 * u * pop;
       /* Neck stalk */
-      A.paint(g, [A.limb([[x - 6 * u, y - 4 * u, 12 * u * pop], [hx, hy, 10 * u * pop]])], INK, BONE, 1.4 * u);
+      A.paint(g, [A.limb([[x - 6 * u, y - 4 * u, 14 * u * pop], [hx, hy, 12 * u * pop]])], INK, BONE, 1.5 * u);
       /* Rounded-square void head + horned chrome crest */
-      const R = 21 * u * pop;
+      const R = 26 * u * pop;
       const headPoly = [
-        [hx - R, hy - R * 0.72], [hx - R * 0.55, hy - R * 1.18], [hx, hy - R * 0.92],
-        [hx + R * 0.55, hy - R * 1.24], [hx + R, hy - R * 0.72],
+        [hx - R, hy - R * 0.72], [hx - R * 0.55, hy - R * 1.2], [hx, hy - R * 0.92],
+        [hx + R * 0.55, hy - R * 1.26], [hx + R, hy - R * 0.72],
         [hx + R * 1.05, hy + R * 0.65], [hx + R * 0.55, hy + R], [hx - R * 0.55, hy + R], [hx - R * 1.05, hy + R * 0.65]
       ];
-      A.paint(g, [headPoly], INK, BONE, 1.6 * u);
+      A.paint(g, [headPoly], INK, BONE, 1.7 * u);
       /* Expressive eyes: > < on bonk impact, then cocky half-lidded smirk! */
       if (pk < 0.28) {
         A.paint(g, [
-          A.limb([[hx - 12 * u * pop, hy - 5 * u * pop, 1.8 * u], [hx - 4 * u * pop, hy, 1.8 * u], [hx - 12 * u * pop, hy + 5 * u * pop, 1.8 * u]]),
-          A.limb([[hx + 12 * u * pop, hy - 5 * u * pop, 1.8 * u], [hx + 4 * u * pop, hy, 1.8 * u], [hx + 12 * u * pop, hy + 5 * u * pop, 1.8 * u]])
+          A.limb([[hx - 15 * u * pop, hy - 6 * u * pop, 2.1 * u], [hx - 5 * u * pop, hy, 2.1 * u], [hx - 15 * u * pop, hy + 6 * u * pop, 2.1 * u]]),
+          A.limb([[hx + 15 * u * pop, hy - 6 * u * pop, 2.1 * u], [hx + 5 * u * pop, hy, 2.1 * u], [hx + 15 * u * pop, hy + 6 * u * pop, 2.1 * u]])
         ], BONE, null, 0);
       } else {
         for (const d of [-1, 1]) {
-          A.paint(g, [oval(hx + d * 8 * u * pop, hy - 1 * u * pop, 6 * u * pop, 7 * u * pop)], BONE, null, 0);
-          A.paint(g, [oval(hx + d * 9 * u * pop, hy, 2.8 * u * pop, 3.6 * u * pop)], INK, null, 0);
+          A.paint(g, [oval(hx + d * 10 * u * pop, hy - 1 * u * pop, 7.2 * u * pop, 8.5 * u * pop)], BONE, null, 0);
+          A.paint(g, [oval(hx + d * 11 * u * pop, hy, 3.2 * u * pop, 4.2 * u * pop)], INK, null, 0);
           /* Smug diagonal lid */
-          A.paint(g, [[[hx + d * 8 * u * pop - 7 * u * pop, hy - 9 * u * pop], [hx + d * 8 * u * pop + 7 * u * pop, hy - 9 * u * pop], [hx + d * 8 * u * pop + 7 * u * pop, hy - 2 * u * pop], [hx + d * 8 * u * pop - 7 * u * pop, hy - 4 * u * pop]]], INK, null, 0);
+          A.paint(g, [[[hx + d * 10 * u * pop - 8 * u * pop, hy - 11 * u * pop], [hx + d * 10 * u * pop + 8 * u * pop, hy - 11 * u * pop], [hx + d * 10 * u * pop + 8 * u * pop, hy - 2.5 * u * pop], [hx + d * 10 * u * pop - 8 * u * pop, hy - 5 * u * pop]]], INK, null, 0);
         }
       }
       /* Orbiting bonk stars */
       for (let i = 0; i < 3; i++) {
-        const a = pk * 9 + i * 2.1, sx = hx + Math.cos(a) * 26 * u * pop, sy = hy - 22 * u * pop + Math.sin(a) * 7 * u * pop;
-        A.paint(g, [star(sx, sy, 5.5 * u * pop, 2 * u * pop, 4, a)], i % 2 ? VIOLET : BONE, null, 0);
+        const a = pk * 9 + i * 2.1, sx = hx + Math.cos(a) * 32 * u * pop, sy = hy - 28 * u * pop + Math.sin(a) * 8 * u * pop;
+        A.paint(g, [star(sx, sy, 6.5 * u * pop, 2.3 * u * pop, 4, a)], i % 2 ? VIOLET : BONE, null, 0);
       }
     } else if (impactKind === 'ass') {
       /* THE ASS PARRY: turns around, sticks out a bouncy cartoon void butt to hip-bump the sword back, and winks over the shoulder! */
-      const bump = pk < 0.2 ? out3(pk / 0.2) : 1 + Math.sin(pk * 18) * 0.08 * (1 - pk);
-      const bx = x + 28 * u * bump * pop, by = y + 8 * u * pop;
+      const bump = pk < 0.2 ? out3(pk / 0.2) : 1 + Math.sin(pk * 18) * 0.09 * (1 - pk);
+      const bx = x + 38 * u * bump * pop, by = y + 8 * u * pop;
       /* Torso/waist leaning out of the corner */
-      A.paint(g, [A.limb([[x - 10 * u, y - 6 * u, 16 * u * pop], [bx - 10 * u * pop, by, 18 * u * pop]])], INK, BONE, 1.5 * u);
+      A.paint(g, [A.limb([[x - 10 * u, y - 6 * u, 18 * u * pop], [bx - 12 * u * pop, by, 21 * u * pop]])], INK, BONE, 1.6 * u);
       /* Two unmistakable round bouncy void cheeks! */
-      const c1 = oval(bx + 6 * u * pop, by - 9 * u * pop, 15 * u * pop, 14 * u * pop, -0.15);
-      const c2 = oval(bx + 8 * u * pop, by + 10 * u * pop, 16 * u * pop, 14.5 * u * pop, 0.18);
-      A.paint(g, [c1, c2], INK, BONE, 1.8 * u);
+      const c1 = oval(bx + 8 * u * pop, by - 12 * u * pop, 19 * u * pop, 18 * u * pop, -0.15);
+      const c2 = oval(bx + 10 * u * pop, by + 13 * u * pop, 20 * u * pop, 18.5 * u * pop, 0.18);
+      A.paint(g, [c1, c2], INK, BONE, 1.9 * u);
       /* Center crease + cheeky violet/bone specular sheen on the upper cheek */
-      A.paint(g, [A.limb([[bx - 2 * u * pop, by + 1 * u * pop, 1.6 * u * pop], [bx + 18 * u * pop, by + 1 * u * pop, 1.1 * u * pop]])], DEEP, null, 0);
-      A.paint(g, [oval(bx + 11 * u * pop, by - 13 * u * pop, 5 * u * pop, 2.6 * u * pop, -0.35)], BONE, null, 0);
-      A.paint(g, [oval(bx + 13 * u * pop, by + 7 * u * pop, 4.5 * u * pop, 2.4 * u * pop, 0.3)], VIOLET, null, 0);
+      A.paint(g, [A.limb([[bx - 2 * u * pop, by + 1 * u * pop, 2.0 * u * pop], [bx + 23 * u * pop, by + 1 * u * pop, 1.3 * u * pop]])], DEEP, null, 0);
+      A.paint(g, [oval(bx + 14 * u * pop, by - 17 * u * pop, 6.5 * u * pop, 3.2 * u * pop, -0.35)], BONE, null, 0);
+      A.paint(g, [oval(bx + 16 * u * pop, by + 9 * u * pop, 5.5 * u * pop, 2.8 * u * pop, 0.3)], VIOLET, null, 0);
       /* Peeking head over the shoulder with a cheeky wink eye! */
-      const px2 = x + 4 * u * pop, py2 = y - 22 * u * pop;
-      A.paint(g, [oval(px2, py2, 13 * u * pop, 11 * u * pop)], INK, BONE, 1.4 * u);
-      A.paint(g, [oval(px2 + 5 * u * pop, py2 - 1 * u * pop, 4.8 * u * pop, 5.2 * u * pop)], BONE, null, 0);
-      A.paint(g, [oval(px2 + 6.5 * u * pop, py2 - 0.5 * u * pop, 2.2 * u * pop, 2.6 * u * pop)], INK, null, 0);
+      const px2 = x + 6 * u * pop, py2 = y - 28 * u * pop;
+      A.paint(g, [oval(px2, py2, 16 * u * pop, 13.5 * u * pop)], INK, BONE, 1.5 * u);
+      A.paint(g, [oval(px2 + 6 * u * pop, py2 - 1 * u * pop, 5.8 * u * pop, 6.2 * u * pop)], BONE, null, 0);
+      A.paint(g, [oval(px2 + 8 * u * pop, py2 - 0.5 * u * pop, 2.6 * u * pop, 3.2 * u * pop)], INK, null, 0);
       /* Slapstick hip-bump shockwaves off the butt */
-      if (pk < 0.45) {
+      if (pk < 0.5) {
         for (let i = 0; i < 3; i++) {
-          const a = -0.5 + i * 0.5, r0 = (22 + pk * 32) * u, r1 = r0 + 14 * u;
-          A.paint(g, [A.limb([[bx + Math.cos(a) * r0, by + Math.sin(a) * r0, 1.8 * u], [bx + Math.cos(a) * r1, by + Math.sin(a) * r1, 0.4 * u]])], i === 1 ? BONE : VIOLET, null, 0);
+          const a = -0.5 + i * 0.5, r0 = (28 + pk * 36) * u, r1 = r0 + 16 * u;
+          A.paint(g, [A.limb([[bx + Math.cos(a) * r0, by + Math.sin(a) * r0, 2.1 * u], [bx + Math.cos(a) * r1, by + Math.sin(a) * r1, 0.5 * u]])], i === 1 ? BONE : VIOLET, null, 0);
         }
       }
     } else {
       /* FOOT / HIGH-KICK PARRY: a void leg & pointed armored boot kicks out of the corner! */
       const kick = pk < 0.18 ? out3(pk / 0.18) : 1;
-      const kx = x + 16 * u * pop, ky = y + 12 * u * pop;
-      const fx = x + 46 * u * kick * pop, fy = y - 16 * u * kick * pop;
-      A.paint(g, [A.limb([[x - 10 * u, y + 6 * u, 13 * u * pop], [kx, ky, 11 * u * pop], [fx, fy, 8 * u * pop]])], INK, BONE, 1.6 * u);
+      const kx = x + 20 * u * pop, ky = y + 14 * u * pop;
+      const fx = x + 56 * u * kick * pop, fy = y - 18 * u * kick * pop;
+      A.paint(g, [A.limb([[x - 10 * u, y + 6 * u, 15 * u * pop], [kx, ky, 13 * u * pop], [fx, fy, 10 * u * pop]])], INK, BONE, 1.7 * u);
       /* Pointed dark-knight boot */
       const boot = [
-        [fx - 6 * u * pop, fy - 6 * u * pop],
-        [fx + 14 * u * pop, fy - 18 * u * pop],
-        [fx + 22 * u * pop, fy - 6 * u * pop],
-        [fx + 6 * u * pop, fy + 10 * u * pop],
-        [fx - 6 * u * pop, fy + 6 * u * pop]
+        [fx - 8 * u * pop, fy - 8 * u * pop],
+        [fx + 18 * u * pop, fy - 22 * u * pop],
+        [fx + 28 * u * pop, fy - 7 * u * pop],
+        [fx + 8 * u * pop, fy + 13 * u * pop],
+        [fx - 8 * u * pop, fy + 8 * u * pop]
       ];
-      A.paint(g, [boot], INK, BONE, 1.7 * u);
+      A.paint(g, [boot], INK, BONE, 1.8 * u);
       /* Heel spur & kick flash */
-      A.paint(g, [A.limb([[fx + 4 * u * pop, fy + 6 * u * pop, 3.5 * u * pop], [fx + 16 * u * pop, fy + 14 * u * pop, 0.5 * u]])], VIOLET, null, 0);
+      A.paint(g, [A.limb([[fx + 5 * u * pop, fy + 8 * u * pop, 4.2 * u * pop], [fx + 20 * u * pop, fy + 18 * u * pop, 0.6 * u]])], VIOLET, null, 0);
     }
 
-    /* Crisp anime parry star + shockwave ring right on impact */
-    if (pk < 0.32) {
-      const sk = pk / 0.32, r = (14 + sk * 28) * u;
-      A.paint(g, [star(ox + 16 * u, oy, r, r * 0.32, 8, sk * 0.6)], sk < 0.5 ? BONE : VIOLET, null, 0);
-      A.paint(g, [star(ox + 16 * u, oy, r * 0.55, r * 0.18, 8, sk * 0.6)], INK, null, 0);
+    /* Crisp anime parry star + shockwave ring at the outer impact point so it never covers the face/cheeks */
+    if (pk < 0.28) {
+      const sk = pk / 0.28, r = (12 + sk * 24) * u;
+      A.paint(g, [star(ox + 38 * u, oy + 4 * u, r, r * 0.32, 8, sk * 0.6)], sk < 0.5 ? BONE : VIOLET, null, 0);
+      A.paint(g, [star(ox + 38 * u, oy + 4 * u, r * 0.52, r * 0.16, 8, sk * 0.6)], INK, null, 0);
     }
   }
 
