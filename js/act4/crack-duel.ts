@@ -13,7 +13,8 @@
    Throw then, and land it on the corner. It shies away from a blade held close.
 
    It hits back (strike): a claw comes down where you hold the sword, or the
-   corner spits chrome at you. Get out of the way: every blow and every throw it
+   corner spits chrome at you, or both hands clap shut on it, or the whole cube
+   rams the place you are in (MOVES, in turn). Get out of the way: every blow and every throw it
    has to dodge wears it down, until the claw stays stuck in the screen. Get hit
    and the sword flies out of your hand. TIRES misses and hits in a round and it
    slows down and stops hitting.
@@ -55,11 +56,15 @@
   let cv: HTMLCanvasElement | null = null, g: any = null, drawn = false;
   let pendingHit = false;
   const DODGES = [2, 3, 4], BREATH = [1900, 1500, 1200], WINDOW = [560, 440, 340], BACK = [760, 670, 590], TIRES = 6;      /* ms; TIRES: misses and hits taken in a round before it slows down */
-  const WIND = [780, 660, 560], STUCK = [1150, 950, 800], REST = [1900, 1500, 1100], LOCK = 0.55, STRIKE = 110, HURT = 62;      /* its own attacks: ms; LOCK: when in the wind-up the claw stops following you; HURT: px at 720 */
+  const WIND = [780, 660, 560], STUCK = [1150, 950, 800], REST = [1900, 1500, 1100], LOCK = 0.55, HURT = 62;      /* its own attacks: ms; LOCK: when in the wind-up the claw stops following you; HURT: px at 720 */
   const TAUNT = ['too slow! it slipped right out.', 'missed again! it is having fun.', 'nothing but air! it shakes with laughter.'];
   let dodges = 1, breath = 0, clock = 0, dartIn = 0, dartX = 0, dartY = 0, away: any = null, slipped = false, locked = 0, fury = 0;
   /* the claw: wind, strike, stuck, back. the chrome: spit */
-  let atk: { st: string; t: number; x: number; y: number; side: number; left: number; clean: boolean } | null = null, atkIn = 2200, spat = false, off = [0, 0];
+  type Move = 'claw' | 'clap' | 'ram' | 'spit';
+  const MOVES: Move[][] = [['claw', 'clap'], ['ram', 'spit', 'claw', 'clap'], ['clap', 'ram', 'claw', 'spit']];
+  const CALL: Record<Move, string> = { claw: 'its claw is up. get out of the way!', clap: 'both hands! get out from between them!', ram: 'it is going to ram you. get out of the box!', spit: 'it is going to spit. move!' };
+  const SLOW: Record<Move, number> = { claw: 1, clap: 1.1, ram: 1.5, spit: 1 }, BLOW: Record<Move, number> = { claw: 110, clap: 110, ram: 210, spit: 0 };      /* a longer warning for the bigger ones; ms from the wind-up to the blow */
+  let atk: { kind: Move; st: string; t: number; x: number; y: number; side: number; left: number; clean: boolean } | null = null, atkIn = 2200, turnN = 0, off = [0, 0];
   let drops: { x: number; y: number; vx: number; vy: number }[] = [];
   const mercy = () => calm() || misses >= TIRES;
 
@@ -76,7 +81,13 @@
     if (phase === 'stun' || phase === 'parry') { if (phase === 'stun') { dartX = dartY = 0; Q.float(0, 0); } return; }
     if (phase === 'idle' && breath > 0) { breath -= ms; if (breath <= 0) { dodges = Math.max(1, dodges); dart(150); } }
     if (atk && atk.st !== 'back' && atk.st !== 'spit') {      /* it leans in after you, so the arm stays short; then hauls at its stuck claw */
-      const b = Q.box(), hx = b.x - off[0], hy = b.y - off[1], dx = atk.x - hx, dy = atk.y - hy, d = Math.hypot(dx, dy) || 1, l = Math.max(0, d - b.half - 130 * s) / d, tug = atk.st === 'stuck' ? Math.sin(atk.t * 0.045) * 9 * s : 0, side = Math.max(0, innerWidth / 2 - 240 * s);
+      const b = Q.box(), hx = b.x - off[0], hy = b.y - off[1], dx = atk.x - hx, dy = atk.y - hy, pull = atk.st === 'stuck' && breath > 0 ? Math.sin(atk.t * 0.045) * 9 * s : 0, side = Math.max(0, innerWidth / 2 - 240 * s), d = Math.hypot(dx, dy) || 1, l = Math.max(0, d - b.half - 130 * s) / d, tug = atk.st === 'stuck' ? Math.sin(atk.t * 0.045) * 9 * s : 0;
+      if (atk.kind === 'ram') {                        /* it backs off and trembles, then it is there */
+        const p = slam(), w = clamp(atk.t / windMs()), q = Math.hypot(p.x - hx, p.y - hy) || 1, j = Math.sin(atk.t * 0.08) * 6 * s * w;
+        off = (atk.st === 'wind' ? Q.float(-(p.x - hx) / q * 70 * s * w + j, -(p.y - hy) / q * 40 * s * w, 12) : Q.float(p.x - hx + pull, p.y - hy, 26)) || off;
+        return;
+      }
+      if (atk.kind === 'clap') { off = Q.float(clamp(dx, -side, side), clamp(dy - 20 * s, -0.12 * H, 0.14 * H) + pull * 0.5, 13) || off; return; }      /* right behind what it wants to catch */
       off = Q.float(clamp(dx * l, -side, side) - atk.side * tug, clamp(dy * l, -0.12 * H, 0.16 * H), 13) || off;
       return;
     }
@@ -94,10 +105,18 @@
   const REACH = 330;
   function strike() {
     const b = NEU.cubeCrack.box(), far = Math.hypot(pos.x - b.x, pos.y - b.y) > b.half + REACH * H / 720, r = clamp(round, 0, 2);
-    spat = far || (r > 0 && !spat);                    /* from the second round on, claw and chrome by turns; out of reach there is only chrome */
-    atk = { st: spat ? 'spit' : 'wind', t: 0, x: pos.x, y: pos.y, side: pos.x < b.x ? -1 : 1, left: spat ? r + 1 : r === 2 ? 2 : 1, clean: true };
-    sound(spat ? 'scal/dash-wind' : 'polt/claw-wind', 0.9);
-    say(spat ? 'it is going to spit. move!' : 'its claw is up. get out of the way!');
+    let k = MOVES[r][turnN++ % MOVES[r].length];
+    atk = { kind: k, st: 'wind', t: 0, x: pos.x, y: pos.y, side: pos.x < b.x ? -1 : 1, left: 1, clean: true };
+    if (k === 'ram' ? !struck() : k === 'claw' && far) { k = atk.kind = 'spit'; }      /* out of reach there is only chrome */
+    if (k === 'spit') { atk.st = 'spit'; atk.left = r + 1; } else if (k === 'claw' && r === 2) atk.left = 2;
+    sound(k === 'spit' || k === 'ram' ? 'scal/dash-wind' : 'polt/claw-wind', 0.9);
+    say(CALL[k]);
+  }
+  const windMs = () => WIND[clamp(round, 0, 2)] * SLOW[atk!.kind] * (atk!.clean ? 1 : 0.72);
+  /* is the sword where the blow lands */
+  function struck() {
+    const p = slam(), s = H / 720, dx = Math.abs(pos.x - p.x), dy = Math.abs(pos.y - p.y), half = NEU.cubeCrack.box().half;
+    return atk!.kind === 'ram' ? Math.max(dx, dy) < half * 0.95 : atk!.kind === 'clap' ? dx < 100 * s && dy < 66 * s : Math.hypot(dx, dy) < HURT * s;
   }
   /* a throw it slipped or a blow you got away from: each wears it down, and at the last one it cannot dodge */
   function wear(open: string, more: string, ms: number) {
@@ -138,24 +157,30 @@
       drops = drops.filter((d) => d.x > -40 && d.x < innerWidth + 40 && d.y > -40 && d.y < H + 40 && Math.hypot(d.x - wound.x, d.y - wound.y) < 620 * s);
       if (!atk.left && !drops.length) { atk = null; if (phase === 'idle') wear('it spat itself dry. throw!', 'it is running out of spit. keep at it!', STUCK[r]); }
     } else if (atk.st === 'wind') {
-      const span0 = WIND[r] * (atk.clean ? 1 : 0.72);
+      const span0 = windMs();
       if (atk.t < span0 * LOCK) {                      /* follows you, then commits */
         const f = 1 - Math.exp(-ms * 0.03), b = NEU.cubeCrack.box(); atk.x = mix(atk.x, pos.x, f); atk.y = mix(atk.y, pos.y, f);
         if (Math.abs(atk.x - b.x) > b.half * 0.5) atk.side = atk.x < b.x ? -1 : 1;
       }
-      if (atk.t >= span0) { atk.st = 'strike'; atk.t = 0; sound('polt/claw-swing', 1); }
+      if (atk.t >= span0) { atk.st = 'strike'; atk.t = 0; sound(atk.kind === 'ram' ? 'scal/dash-go-1' : 'polt/claw-swing', 1); }
     } else if (atk.st === 'strike') {
-      if (atk.t < STRIKE) return;
-      const p = slam(); sound('polt/boom', 0.6); if (NEU.juice) NEU.juice.hit('medium');
-      if (phase === 'idle' && Math.hypot(pos.x - p.x, pos.y - p.y) < HURT * s) { atk.st = 'back'; atk.t = 0; hurt(pos.x - NEU.cubeCrack.box().x, pos.y - p.y - 40); return; }
+      if (atk.t < BLOW[atk.kind]) return;
+      const p = slam(), b = NEU.cubeCrack.box(), hitHim = phase === 'idle' && struck();
+      sound('polt/boom', atk.kind === 'claw' ? 0.6 : 0.9); if (atk.kind === 'clap') sound('exo/twins-clash', 0.3);
+      if (NEU.juice) NEU.juice.hit(atk.kind === 'ram' ? 'large' : 'medium');
+      if (atk.kind === 'ram') { NEU.cubeCrack.shove(0, 0, 1); NEU.cubeCrack.drip(10); }
+      if (hitHim) { const k = atk.kind; atk.st = 'back'; atk.t = 0; hurt(pos.x - b.x, k === 'ram' ? pos.y - b.y : k === 'clap' ? -200 : pos.y - p.y - 40); return; }
       if (--atk.left > 0) { atk.st = 'wind'; atk.t = 0; atk.clean = false; say('again! keep moving!'); return; }
-      atk.st = 'stuck'; atk.t = 0; wear('its claw is stuck in the screen. throw!', 'it tore its claw loose. it is getting tired!', STUCK[r]);
+      atk.st = 'stuck'; atk.t = 0; wear(atk.kind === 'ram' ? 'it knocked itself silly. throw!' : atk.kind === 'clap' ? 'its hands are stuck together. throw!' : 'its claw is stuck in the screen. throw!',
+        atk.kind === 'ram' ? 'it hit nothing but air. it is getting tired!' : atk.kind === 'clap' ? 'it caught nothing. it is getting tired!' : 'it tore its claw loose. it is getting tired!', STUCK[r]);
     } else if (atk.st === 'stuck') {
       if (atk.t >= (breath > 0 ? STUCK[r] : 320) || phase === 'fly') { atk.st = 'back'; atk.t = 0; }
     } else if (atk.t >= 300) atk = null;
   }
   /* where the claw lands: the mark, or as near to it as the arm reaches */
   function slam() {
+    if (atk!.kind === 'clap') return { x: atk!.x, y: atk!.y };
+    if (atk!.kind === 'ram') { const b = NEU.cubeCrack.box(), hx = b.x - off[0], hy = b.y - off[1], side = Math.max(0, innerWidth / 2 - 240 * H / 720); return { x: hx + clamp(atk!.x - hx, -side, side), y: hy + clamp(atk!.y - hy, -0.1 * H, 0.14 * H) }; }
     const b = NEU.cubeCrack.box(), dx = atk!.x - b.x, dy = atk!.y - b.y, d = Math.hypot(dx, dy) || 1, k = Math.min(1, (b.half + REACH * H / 720) / d);
     return { x: b.x + dx * k, y: b.y + dy * k };
   }
@@ -286,7 +311,7 @@
     const c = live || (busy ? wound : null);
     if (!C || C.opened || !c || c.y < 0 || c.y > H) { sleep(); return; }
     wound = c;
-    if (round !== C.clicks) { round = Math.min(2, C.clicks); stepIdx = 0; misses = 0; rally = 0; trailPts = []; parryClock = 999; dodges = DODGES[round]; breath = 0; away = null; atk = null; drops = []; atkIn = round ? 1300 : 2200; fury = round && !calm() ? 900 : 0; go('idle'); }
+    if (round !== C.clicks) { round = Math.min(2, C.clicks); stepIdx = 0; misses = 0; rally = 0; trailPts = []; parryClock = 999; dodges = DODGES[round]; breath = 0; away = null; atk = null; drops = []; atkIn = round ? 1300 : 2200; turnN = 0; fury = round && !calm() ? 900 : 0; go('idle'); }
     if (phase === 'sleep') { go('idle'); say(IDLE_CUE[round]); }
 
     /* Respect hit-stop so the impact frame holds cleanly without jumping */
@@ -516,6 +541,51 @@
     }
   }
 
+  /* where the cube will be: four corners of a box that close in and turn white once it has chosen */
+  function drawRam(A: any, cell: number, u: number) {
+    const a = atk!, p = slam(), half = NEU.cubeCrack.box().half / cell, x = p.x / cell, y = p.y / cell, wk = a.st === 'wind' ? clamp(a.t / windMs()) : 1, set = wk > LOCK;
+    if (a.st === 'wind') {
+      const R = half * (set ? 0.98 : mix(1.25, 1.02, wk / LOCK)), l = (set ? 46 : 32) * u, w = (set ? 4.2 : 3) * u, blink = set && Math.floor(a.t / 70) % 2;
+      for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
+        const cx = x + sx * R, cy = y + sy * R;
+        A.paint(g, [[[cx + sx * w, cy + sy * w], [cx - sx * l, cy + sy * w], [cx - sx * (l + w * 2), cy], [cx, cy], [cx, cy - sy * (l + w * 2)], [cx + sx * w, cy - sy * l]]], set && !blink ? BONE : VIOLET, INK, 1.3 * u);
+      }
+      return;
+    }
+    if (a.st === 'back') return;
+    const t = a.st === 'strike' ? 0 : a.t, now = NEU.cubeCrack.box(), vx = p.x - (now.x - off[0]), vy = p.y - (now.y - off[1]), v = Math.hypot(vx, vy) || 1, dx = vx / v, dy = vy / v;
+    if (t < 110) for (let i = 0; i < 9; i++) {         /* the air it tore through */
+      const o = (i - 4) * half * 0.24, q = (0.75 + (i * 53 % 10) * 0.06) * half, l = (1.0 + (i * 37 % 10) * 0.09) * half * (1 - t / 110), bx = now.x / cell - dx * q - dy * o, by = now.y / cell - dy * q + dx * o;
+      A.paint(g, [A.limb([[bx, by, (i % 2 ? 1.6 : 3) * u], [bx - dx * l, by - dy * l, 0.2]])], i % 3 ? VIOLET : BONE, null, 0);
+    }
+    if (a.st === 'stuck' && t < 420) {                 /* the screen breaks round it */
+      const k = out3(t / 110), fade = 1 - in2((t - 200) / 220);
+      for (let i = 0; i < 16; i++) {
+        const b = i / 16 * 6.2832 + 0.15, m = half * 1.02 / Math.max(Math.abs(Math.cos(b)), Math.abs(Math.sin(b))) * (0.93 + 0.07 * Math.abs(Math.sin(2 * b))), l = (18 + (i * 41 % 34)) * u * k, c = b + (i % 2 ? 0.05 : -0.06);
+        A.paint(g, [A.limb([[x + Math.cos(b) * m, y + Math.sin(b) * m, 2.6 * u * fade], [x + Math.cos(c) * (m + l * 0.5), y + Math.sin(c) * (m + l * 0.5), 1.5 * u * fade], [x + Math.cos(b) * (m + l), y + Math.sin(b) * (m + l), 0.2]])], i % 3 ? VIOLET : BONE, null, 0);
+      }
+    }
+  }
+  /* two hands, one either side of the sword, and then no room between them */
+  function drawClap(A: any, W: number, h: number, cell: number, u: number) {
+    const a = atk!, x = a.x / cell, y = a.y / cell, wk = a.st === 'wind' ? clamp(a.t / windMs()) : 1, set = wk > LOCK, hw = NEU.cubeCrack.box().half / cell;
+    const grow = a.st === 'wind' ? out3(wk / 0.45) : a.st === 'back' ? 1 - inOut3(a.t / 300) : 1, shut = a.st === 'wind' ? 0 : a.st === 'strike' ? in2(a.t / BLOW.clap) : 1;
+    const j = a.st === 'wind' && set ? Math.sin(a.t * 0.09) * 2 * u : a.st === 'stuck' ? Math.sin(a.t * 0.05) * 2.5 * u : 0;
+    if (a.st === 'wind') for (const d of [-1, 1]) for (let i = 0; i < 3; i++) {      /* arrows closing on it */
+      const R = (20 + i * 13 + (set ? 0 : 12 * (1 - wk / LOCK))) * u, s1 = (7 - i * 1.2) * u;
+      A.paint(g, [[[x + d * R, y], [x + d * (R + s1), y - s1 * 1.4], [x + d * (R + s1 * 1.7), y - s1 * 1.4], [x + d * (R + s1 * 0.7), y], [x + d * (R + s1 * 1.7), y + s1 * 1.4], [x + d * (R + s1), y + s1 * 1.4]]], set ? BONE : VIOLET, INK, 1.1 * u);
+    }
+    for (const side of [-1, 1]) {
+      const q = NEU.cubeCrack.at(side * 1.04, -0.05, 0.15), sx = q[0] / cell, sy = q[1] / cell;
+      const pose = (k: number) => ({ x: x + side * mix(mix(70, 112, out3(wk)), 15, k) * u + side * j, y: y + mix(34, 30, k) * u, a: mix(-1.15, -1.72, k), z: 2.25, curl: mix(0.3, 0.12, k), wig: 0, bend: 0.55, turn: 0.8, lag: 0 });
+      const now = pose(shut), late = pose(Math.max(0, shut - 0.25));
+      if (a.st === 'strike' || a.st === 'stuck' && a.t < 90) for (let i = 0; i < 3; i++) { const yy = y + (i - 1) * 20 * u; A.paint(g, [A.limb([[now.x + side * 20 * u, yy, 2.4 * u], [now.x + side * 92 * u * (a.st === 'stuck' ? 1 - a.t / 90 : 1), yy - 4 * u, 0.2]])], i === 1 ? BONE : VIOLET, null, 0); }
+      A.arm(g, sx, sy, now, late, side, u, grow, W, h);
+      drawCuff(A, sx, sy, Math.atan2(now.y - sy, now.x - sx), Math.min(17 * u, hw * 0.4), grow);
+    }
+    if (a.st === 'stuck' && a.t < 190) { const k = out3(a.t / 190), R = (18 + 46 * k) * u; A.paint(g, [star(x, y - 20 * u, R, R * 0.3, 10, k * 0.5)], k < 0.6 ? BONE : VIOLET, INK, 1.2 * u); A.paint(g, [star(x, y - 20 * u, R * 0.5, R * 0.16, 10, k * 0.5)], INK, null, 0); }
+  }
+
   /* its claw coming down on you, the mark it comes down on, and the chrome it spits */
   function drawAtk(A: any, W: number, h: number, cell: number, u: number) {
     for (const d of drops) {
@@ -525,14 +595,16 @@
       A.paint(g, [oval(x + cx * 2 * u - 1.6 * u, y + cy * 2 * u - 1.8 * u, 2.5 * u, 1.8 * u, 0, 8)], BONE, null, 0);
     }
     if (!atk || atk.st === 'spit' || !A.arm) return;
-    const box = NEU.cubeCrack.box(), side = atk.side, r = clamp(round, 0, 2), p = slam(), q = NEU.cubeCrack.at(side * 1.04, -0.05, 0.15), sx = q[0] / cell, sy = q[1] / cell, tx = p.x / cell, ty = p.y / cell;
-    const span0 = WIND[r] * (atk.clean ? 1 : 0.72), wk = atk.st === 'wind' ? clamp(atk.t / span0) : 1;
+    if (atk.kind === 'ram') { drawRam(A, cell, u); return; }
+    if (atk.kind === 'clap') { drawClap(A, W, h, cell, u); return; }
+    const box = NEU.cubeCrack.box(), side = atk.side, p = slam(), q = NEU.cubeCrack.at(side * 1.04, -0.05, 0.15), sx = q[0] / cell, sy = q[1] / cell, tx = p.x / cell, ty = p.y / cell;
+    const wk = atk.st === 'wind' ? clamp(atk.t / windMs()) : 1;
     const ang = Math.atan2(ty - sy, (tx - sx) * side), hw = box.half / cell;
     /* drawn back high beside the cube, fingers spread; down through the mark; dug in; let go */
     const up = { x: sx + side * (34 + 16 * out3(wk)) * u, y: sy - (28 + 58 * out3(wk)) * u, a: -1.0 - 0.25 * wk, z: 2.1 + 0.35 * wk, curl: 0.42 - 0.34 * wk };
     const dn = { x: tx - Math.cos(ang) * side * 44 * u, y: ty - Math.sin(ang) * 44 * u, a: ang, z: 2.6, curl: 0.05 };
     const at = (k: number) => ({ x: mix(up.x, dn.x, k), y: mix(up.y, dn.y, k) - Math.sin(k * Math.PI) * 22 * u, a: mix(up.a, dn.a, k), z: mix(up.z, dn.z, k), curl: mix(up.curl, dn.curl, k), wig: 0, bend: mix(0.35, 0.7, k), turn: 1, lag: 0 });
-    const k = atk.st === 'wind' ? 0 : atk.st === 'strike' ? in2(atk.t / STRIKE) : 1, pose = at(k), late = at(Math.max(0, k - 0.2));
+    const k = atk.st === 'wind' ? 0 : atk.st === 'strike' ? in2(atk.t / BLOW.claw) : 1, pose = at(k), late = at(Math.max(0, k - 0.2));
     if (atk.st === 'wind' && wk > LOCK) { const j = Math.sin(atk.t * 0.09) * 2.2 * u; pose.x += j; pose.y -= j; }
     if (atk.st === 'stuck') { const j = Math.sin(atk.t * 0.045) * 2.5 * u; pose.curl = 0.5; pose.x -= side * 6 * u + j; pose.bend = 0.5 + j * 0.03; }
     const grow = atk.st === 'wind' ? (atk.clean ? out3(wk / 0.4) : 1) : atk.st === 'back' ? 1 - inOut3(atk.t / 300) : 1;
@@ -649,7 +721,7 @@
     step, sleep, throwAt, hold, consumeHit,
     get phase() { return phase; },
     get kind() { return impactKind; },
-    get attack() { return atk ? { st: atk.st, x: atk.x, y: atk.y, drops } : null; },
+    get attack() { return atk ? { kind: atk.kind, st: atk.st, ...slam(), drops } : null; },
     get isVolley() { return phase === 'volley' || (phase === 'return' && t / Math.max(1, span) > 0.6); },
     get isNear() { return phase !== 'sleep'; },
     get wound() { return wound; }
