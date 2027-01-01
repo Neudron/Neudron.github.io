@@ -936,6 +936,7 @@ html.rm .inv__soup-drink::after { animation: none; display: none; }
   clip-path: polygon(0 20%, 100% 0, 60% 100%);
 }
 .crack__chip:nth-child(3n) { width: 14px; height: 12px; }
+body.is-flood .tphud { visibility: hidden; }
 body.is-flood .glass { z-index: 82; opacity: 1 !important; transition: none; }
 
 @keyframes crackBob {
@@ -954,6 +955,8 @@ body.is-flood .glass { z-index: 82; opacity: 1 !important; transition: none; }
   content: '▲'; display: block; font-size: 32px; line-height: 1;
 }
 
+.crack-hint.is-line { top: 56px; color: #EDE7DE; animation: none; }
+.crack-hint.is-line::before { display: none; }
 html.rm .crack-hint { animation: none; }
 
 
@@ -1632,94 +1635,9 @@ html.rm .photo, html.rm .photo * { animation: none !important; transition: none 
 
 
 
-/* ── W10: the rift and the sky arrival are fullscreen fixed layers.
-   The sky cinematic is pure CSS (dusk gradient, star field,
-   ridge, jagged crack, offset-path hero) so the JS stays tiny; only the
-   hero sprite is a canvas, redrawn by a slow interval. */
-.crack-rift, .crack-sky { position: fixed; inset: 0; z-index: 82; }
-.crack-sky {
-  background: linear-gradient(#0B0716 0%, #1A1230 22%, #2A1B44 44%, #3A2652 62%, #4E3260 72%, #0E1A0E 74%, #0E1A0E 100%);
-  animation: crackSky 3.05s linear forwards; pointer-events: none;
-}
-@keyframes crackSky { 0% { opacity: 0; } 8% { opacity: 1; } 85% { opacity: 1; } 100% { opacity: 0; } }
-.crack-sky.is-rm { animation: none; background: #0B0716; }
-.crack-sky__stars {
-  position: absolute; left: 0; top: 0; width: 2px; height: 2px;
-  box-shadow: 9vw 7vh #B8A8D8, 17vw 16vh #B8A8D8, 26vw 5vh #E8DCC8, 34vw 21vh #B8A8D8,
-    43vw 9vh #B8A8D8, 51vw 26vh #E8DCC8, 58vw 12vh #B8A8D8, 66vw 30vh #B8A8D8,
-    74vw 6vh #E8DCC8, 82vw 18vh #B8A8D8, 90vw 27vh #B8A8D8, 95vw 10vh #B8A8D8;
-  animation: crackTw 1.1s steps(2) infinite;
-}
-@keyframes crackTw { 50% { opacity: .35; } }
-.crack-sky__ridge {
-  position: absolute; left: 0; right: 0; top: 55%; height: 19%; background: #140D26;
-  clip-path: polygon(0 34%, 5% 8%, 11% 30%, 18% 2%, 26% 26%, 34% 10%, 43% 32%, 52% 4%, 61% 28%, 70% 12%, 79% 30%, 87% 6%, 94% 24%, 100% 14%, 100% 100%, 0 100%);
-}
-.crack-sky__ground {
-  position: absolute; left: 0; right: 0; top: 74%; bottom: 0; background: #0E1A0E;
-}
-.crack-sky__ground::after {
-  content: ''; position: absolute; left: 0; right: 0; top: -6px; height: 6px;
-  background: repeating-linear-gradient(90deg, #2E4A22 0 3px, #0E1A0E 3px 9px);
-}
-.crack-sky__crack {
-  position: absolute; left: 50%; top: 13%; width: 120px; height: 72px;
-  transform: translateX(-50%); overflow: visible;
-}
-.crack-sky__crack path {
-  fill: none; stroke-linecap: round; stroke-linejoin: round;
-  stroke-dasharray: 70; stroke-dashoffset: 70;
-  animation: crackGrow .5s ease-out forwards;
-}
-.crack-sky__crack .glow { stroke: #6648AD; stroke-width: 7; opacity: .45; }
-.crack-sky__crack .core { stroke: #B892FF; stroke-width: 5; }
-.crack-sky__crack .rim { stroke: #EDE7DE; stroke-width: 1.4; }
-@keyframes crackGrow { to { stroke-dashoffset: 0; } }
-.crack-sky__hero {
-  position: absolute; left: 0; top: -24px; width: 80px; height: 120px;
-  image-rendering: pixelated; transform-origin: 50% 88%;
-  animation: skyTumble 1.9s cubic-bezier(.5, .05, .75, .4) forwards;
-}
-@keyframes skyTumble {
-  0%   { transform: translate(45vw, 4vh) rotate(-160deg); }
-  45%  { transform: translate(55vw, 34vh) rotate(170deg); }
-  75%  { transform: translate(61vw, 55vh) rotate(340deg); }
-  100% { transform: translate(61vw, 61vh) rotate(360deg); }
-}
-.crack-sky__hero.is-landed { animation: skySettle .6s ease-out forwards; }
-@keyframes skySettle {
-  0%   { transform: translate(61vw, 61vh) rotate(360deg) scaleY(1); }
-  30%  { transform: translate(61vw, 61vh) rotate(360deg) scaleY(.6); }
-  100% { transform: translate(61vw, 61vh) rotate(360deg) scaleY(1); }
-}
-.crack-sky.is-rm .crack-sky__stars, .crack-sky.is-rm .crack-sky__ridge,
-.crack-sky.is-rm .crack-sky__ground, .crack-sky.is-rm .crack-sky__crack,
-.crack-sky.is-rm .crack-sky__hero { display: none; }
-.crack-sky__cap {
-  position: absolute; left: 0; right: 0; bottom: 14%;
-  text-align: center; color: #E8DCC8; font-size: 16px;
-  opacity: 0; transition: opacity .3s; pointer-events: none;
-}
-.crack-sky__cap.is-on { opacity: 1; }
-html.rm .crack-sky__cap { transition: none; }
-
-/* D1 hand-off: --fx/--fy are the d0 spawn's screen point (hero feet), set by crack.js from NEU.plat.spawnScreen; feet sit at (40, 88): the 80x120 box starts 24 px up */
-.crack-sky { --fx: calc(50vw - 24px); --fy: 240px; }
-.crack-sky__ground { top: var(--fy); }
-.crack-sky__ridge { top: auto; bottom: calc(100% - var(--fy)); }
-.crack-sky__hero { animation: skyFallD0 1.9s cubic-bezier(.5, .05, .75, .4) forwards; }
-.crack-sky__hero.is-landed { animation: skySettleD0 .6s ease-out forwards; }
-@keyframes skyFallD0 {
-  0%   { transform: translate(calc(var(--fx) - 40px), 4vh) rotate(-160deg); }
-  45%  { transform: translate(calc(var(--fx) - 40px), calc(var(--fy) - 142px)) rotate(170deg); }
-  75%  { transform: translate(calc(var(--fx) - 40px), calc(var(--fy) - 104px)) rotate(340deg); }
-  100% { transform: translate(calc(var(--fx) - 40px), calc(var(--fy) - 88px)) rotate(360deg); }
-}
-@keyframes skySettleD0 {
-  0%   { transform: translate(calc(var(--fx) - 40px), calc(var(--fy) - 88px)) rotate(360deg) scaleY(1); }
-  30%  { transform: translate(calc(var(--fx) - 40px), calc(var(--fy) - 88px)) rotate(360deg) scaleY(.6); }
-  100% { transform: translate(calc(var(--fx) - 40px), calc(var(--fy) - 88px)) rotate(360deg) scaleY(1); }
-}
+/* ── the third knock (crack-cine.ts): the torn picture is the cube's canvas at 82, the fall and the landing are this one under it */
+.crack-rift { position: fixed; inset: 0; z-index: 81; }
+.crack-view { position: fixed; inset: 0; z-index: 81; width: 100%; height: 100%; image-rendering: pixelated; pointer-events: none; }
 
 /* The broken screen splits once, then a static burst before the stage expands. */
 .tv.is-cracking::after { content: ''; position: absolute; left: 8px; top: 7px; width: 68px; height: 48px; pointer-events: none; background: linear-gradient(35deg, transparent 47%, #dce8ff 48%, #dce8ff 50%, transparent 51%), linear-gradient(135deg, transparent 47%, #dce8ff 48%, #dce8ff 50%, transparent 51%); transform-origin: center; animation: tv-crack 1.7s steps(6, end) both; }

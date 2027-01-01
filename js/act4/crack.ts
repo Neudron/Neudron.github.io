@@ -24,7 +24,7 @@
   var el = document.getElementById('crack');
   if (!el) { NEU.crack = { arm: function () {} }; return; }
 
-  var armed = false, clicks = 0, opened = false, transitioning = false, timer = null, actx = null;
+  var armed = false, clicks = 0, opened = false, transitioning = false, actx = null;
   var hintEl = null;
   var PORTAL_LINE = 'it is not a crack. it is a way in, and it is open now.';
 
@@ -36,7 +36,7 @@
 
   /* The look lives on the cube: scene.ts draws the fracture and its liquid
      chrome, reads armed / clicks / opened from NEU.crack, and gives back
-     NEU.cubeCrack { pos, kick, flood }. This button rides along under the
+     NEU.cubeCrack { pos, kick, act }. This button rides along under the
      crack for screen readers and keyboards; with no WebGL cube it is the
      crack itself, drawn in CSS at the corner of the window. */
   function cube() { var q = NEU.cubeCrack; return q && q.pos() ? q : null; }
@@ -48,6 +48,18 @@
     hintEl.className = 'crack-hint';
     hintEl.textContent = 'the corner of the cube cracked';
     document.body.appendChild(hintEl);
+  }
+
+  var whisperT = 0;
+  function whisper(line) {
+    hideHint();
+    hintEl = document.createElement('div');
+    hintEl.className = 'crack-hint is-line';
+    hintEl.setAttribute('role', 'status');
+    hintEl.textContent = line;
+    document.body.appendChild(hintEl);
+    window.clearTimeout(whisperT);
+    whisperT = window.setTimeout(hideHint, 4200);
   }
 
   function hideHint() {
@@ -63,7 +75,8 @@
     } catch (e) { return false; }
   }
 
-  function enterDungeon() {
+  /* bare: no falling wipe of its own, the tear is the way in */
+  function enterDungeon(bare?) {
     var panel = document.getElementById('panel');
     if (panel) {
       panel.hidden = true;
@@ -74,104 +87,32 @@
       panel.style.transform = '';
       panel.style.opacity = '';
     }
-    if (NEU.dungeon && NEU.dungeon.enter) NEU.dungeon.enter('d0');
+    if (NEU.dungeon && NEU.dungeon.enter) NEU.dungeon.enter(bare ? { id: 'd0' } : 'd0');
     else if (NEU.plat && NEU.plat.open) NEU.plat.open('d0');
   }
 
-  /* ── THE RIFT ────────────────────────────────────────────────────
-     The chrome runs out of the crack and floods the window: scene.ts draws
-     it, lifted over the page by is-flood. The box (z 82) blocks clicks; at
-     the hand-off it turns opaque and drops to 75, over the page and under
-     the dungeon (.plat, 76), so the home page cannot ghost through the sky. */
-  var GROW = 1000, FADE = 520;
-  function rift(done) {
-    var box = document.createElement('div'), q = cube(), t0, entered = false;
+  /* ── THE WAY IN ──────────────────────────────────────────────────
+     With the cube on screen: crack-cine.js (it melts, becomes the Knight and
+     tears the screen). Without it, or with calm motion: a plain black cover.
+     The box blocks clicks and sits over the page, under the dungeon (.plat). */
+  function transitionToDungeon() {
+    var box = document.createElement('div'), q = cube();
+    transitioning = true;
     box.className = 'crack-rift';
     box.setAttribute('aria-hidden', 'true');
     document.body.appendChild(box);
-    function finish() {
-      if (q) { q.flood(0); document.body.classList.remove('is-flood'); }
-    }
-    function enter() {
-      if (entered) return;
-      entered = true; box.style.background = '#08080B'; box.style.zIndex = '75';
-      done(function () { if (box.parentNode) box.parentNode.removeChild(box); });
-    }
-    if (reducedMotion()) {
-      q = null;
-      box.style.background = '#08080B';
-      box.style.opacity = '0';
-      box.style.transition = 'opacity .25s ease';
-      window.setTimeout(function () { box.style.opacity = '1'; }, 20);
-      window.setTimeout(function () { enter(); }, 320);
+    function drop() { transitioning = false; if (box.parentNode) box.parentNode.removeChild(box); }
+    if (q && NEU.crackCine && !reducedMotion()) {
+      if (NEU.hush) NEU.hush();
+      NEU.crackCine.play(q, function () { box.style.background = '#08080B'; box.style.zIndex = '75'; enterDungeon(true); }, drop);
       return;
     }
-    if (!q) { box.style.background = '#08080B'; window.setTimeout(function () { enter(); finish(); }, 400); return; }
-    document.body.classList.add('is-flood');
-    t0 = performance.now();
-    function frame(now) {
-      var t = Math.max(0, now - t0);
-      q.flood(Math.max(0.001, Math.min(1, t / GROW)));
-      if (t >= GROW) enter();
-      if (t >= GROW + FADE) { finish(); return; }
-      requestAnimationFrame(frame);
-    }
-    requestAnimationFrame(frame);
-  }
-
-  /* ── SKY ARRIVAL (W10) ────────────────────────────────────────────
-     After the rift the hero is spat out of a crack in the sky, tumbles
-     down and lands on the surface grass — then the dungeon opens under
-     it. The look is all CSS (stars, ridge, crack, tumble keyframes);
-     JS only scaffolds the overlay and stamps the hero sprite once. */
-  var SKY_CAP = 'you fall out of a sky crack.', SKY_DONE = 2650, SKY_LAND = 1900;
-  function skyCine(done) {
-    var tb = document.getElementById('tbox');
-    if (tb) tb.classList.remove('tbox--top');   /* the sky needs the top of the window */
-    var rm = reducedMotion(), box = document.createElement('div'), cap = document.createElement('div'), cv, c, at;
-    box.className = 'crack-sky' + (rm ? ' is-rm' : '');
-    /* the horizon and the landing are the d0 spawn's screen point at this window size (PLAN 9.1) */
-    at = NEU.plat && NEU.plat.spawnScreen ? NEU.plat.spawnScreen('d0') : null;
-    if (at) { box.style.setProperty('--fx', at.x + 'px'); box.style.setProperty('--fy', at.y + 'px'); }
-    box.setAttribute('aria-hidden', 'true');
-    box.innerHTML = '<i class="crack-sky__stars"></i><i class="crack-sky__ridge"></i><i class="crack-sky__ground"></i>' +
-      '<svg class="crack-sky__crack" viewBox="0 0 100 60" aria-hidden="true">' +
-      '<path class="glow" d="M50 4 44 15 52 24 45 37 51 60"/>' +
-      '<path class="core" d="M50 4 44 15 52 24 45 37 51 60"/>' +
-      '<path class="rim" d="M50 4 44 15 52 24 45 37 51 60"/></svg>' +
-      '<canvas class="crack-sky__hero" width="40" height="60"></canvas>';
-    cap.className = 'crack-sky__cap'; cap.textContent = SKY_CAP;
-    box.appendChild(cap); document.body.appendChild(box);
-    function finish() { if (box.parentNode) box.parentNode.removeChild(box); }
-    if (rm) {
-      window.setTimeout(function () { cap.className = 'crack-sky__cap is-on'; }, 60);
-      window.setTimeout(function () { done(); }, 620);
-      window.setTimeout(finish, 950);
-      return;
-    }
-    cv = box.querySelector('.crack-sky__hero');
-    try { c = cv.getContext('2d'); } catch (e) { c = null; }
-    if (c && NEU.engineLook && NEU.engineLook.drawPlayer)
-      NEU.engineLook.drawPlayer(c, 20, 56, 'right', 0, false, 2, 0, { settle: true });
-    window.setTimeout(function () { cv.classList.add('is-landed'); }, SKY_LAND);
-    window.setTimeout(function () { cap.className = 'crack-sky__cap is-on'; }, SKY_LAND + 120);
-    window.setTimeout(done, SKY_DONE);
-    window.setTimeout(finish, SKY_DONE + 400);
-  }
-
-  function transitionToDungeon() {
-    transitioning = true;
-    /* allow the portal to pop for a beat before it swallows everything */
-    timer = window.setTimeout(function () {
-      timer = null;
-      rift(function (drop) {
-        skyCine(function () {
-          transitioning = false;
-          enterDungeon();
-          window.setTimeout(drop, 400);   /* the sky's own fade */
-        });
-      });
-    }, reducedMotion() ? 0 : 380);
+    box.style.background = '#08080B';
+    box.style.opacity = '0';
+    box.style.transition = 'opacity .25s ease';
+    window.setTimeout(function () { box.style.opacity = '1'; }, 20);
+    window.setTimeout(function () { transitioning = false; enterDungeon(); box.style.opacity = '0'; }, 900);
+    window.setTimeout(drop, 1300);
   }
 
   function arm() {
@@ -241,15 +182,9 @@
 
     if (clicks === 1 && NEU.quest) NEU.quest.mark('a4_crack');
     hideHint();
-    if (clicks >= 3) {
-      if (NEU.talk) NEU.talk([PORTAL_LINE], 'narr');
-    } else if (NOISE[clicks - 1] && NEU.talk) {
-      NEU.talk([NOISE[clicks - 1]], 'narr');
-    }
-
-    /* the box would sit on the corner he is knocking on */
-    var box = document.getElementById('tbox');
-    if (box && cube()) box.classList.add('tbox--top');
+    /* a line over the cube, not the text box: that would hide what the knock did */
+    if (cube()) { if (NOISE[clicks - 1]) whisper(NOISE[clicks - 1]); }
+    else if (NEU.talk) NEU.talk([NOISE[clicks - 1] || PORTAL_LINE], 'narr');
 
     if (clicks >= 3) {
       opened = true;
@@ -268,7 +203,6 @@
     if (!armed) return;
     clicks = 0;
     el.setAttribute('data-n', '0');
-    if (timer) { window.clearTimeout(timer); timer = null; transitioning = false; }
     if (NEU.save) NEU.save.flag('crack_clicks', 0);
   }
 

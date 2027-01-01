@@ -391,7 +391,7 @@ function init() {
 
   const LIQUID = `
     precision highp float;
-    uniform float time, cell, hit;
+    uniform float time, cell, hit, rim, melt;
     float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
     float vnoise(vec2 p) {
       vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -420,21 +420,19 @@ function init() {
       return pow(band, 1.5) * 5.2 + smoothstep(0.86, 1.0, band) * 1.6 + hit * 1.4;
     }`;
   const crackU = {
-    time: { value: 3 }, cell: { value: 2 }, hit: { value: 0 }, wide: { value: 0 }, reach: { value: 0 },
+    time: { value: 3 }, cell: { value: 2 }, hit: { value: 0 }, wide: { value: 0 }, reach: { value: 0 }, rim: { value: 0 }, melt: { value: 0 },
     eye: { value: new THREE.Vector3() }, hub: { value: HUB },
-    segA: { value: segA }, segB: { value: segB }, segW: { value: segW },
-    flood: { value: 0 }, at: { value: new THREE.Vector2() }, size: { value: new THREE.Vector2() }
+    segA: { value: segA }, segB: { value: segB }, segW: { value: segW }
   };
   const crack = new THREE.Mesh(shell.geometry, new THREE.ShaderMaterial({
     uniforms: crackU, transparent: true, depthWrite: false,
-    vertexShader: `varying vec3 vP; void main() { vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position + normal * 0.004, 1.0); }`,
+    vertexShader: `varying vec3 vP, vN; void main() { vP = position; vN = normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position + normal * 0.004, 1.0); }`,
     fragmentShader: LIQUID + `
     uniform float wide, reach; uniform vec3 eye, hub;
     uniform vec4 segA[${segA.length}], segB[${segA.length}]; uniform vec2 segW[${segA.length}];
-    varying vec3 vP;
+    varying vec3 vP, vN;
     void main() {
       vec3 dx = dFdx(vP), dy = dFdy(vP);
-      if (distance(vP, hub) > 1.5) discard;
       vec2 c = floor(gl_FragCoord.xy / cell), off = (c + 0.5) * cell - gl_FragCoord.xy;
       vec3 p = vP + dx * off.x + dy * off.y;              /* the surface at the middle of this art pixel */
       float u = cell * min(length(dx), length(dy));       /* one art pixel, in cube units */
@@ -443,7 +441,16 @@ function init() {
       /* the hole they all run from: a polygon, not a disc */
       float ha = atan(away.y + away.z * 0.5, away.x - away.z * 0.5);
       sd = length(away) - wide * (1.15 + 0.9 * abs(fract(ha * 1.1141 + 0.3) - 0.5) + 0.5 * abs(fract(ha * 0.4775) - 0.5));
-      for (int i = 0; i < ${segA.length}; i++) {
+      /* the whole rim runs with chrome, and every knock lets it further in over the faces */
+      vec3 ab = abs(p); float top = max(ab.x, max(ab.y, ab.z)), edge = 1.075 - (ab.x + ab.y + ab.z - top - min(ab.x, min(ab.y, ab.z)));
+      vec2 fp = top == ab.z ? p.xy : top == ab.x ? p.zy + 5.0 : p.xz + 9.0;
+      float lap = vnoise(fp * 2.6 + time * 0.10) * 0.95 + vnoise(fp * 7.0 - time * 0.16) * 0.45 + vnoise(fp * 19.0) * 0.12;
+      float er = edge - rim * (0.42 + lap * 0.92) - melt * 1.6;
+      if (er < sd) {
+        sd = er;
+        away = top != ab.x && ab.x > (top == ab.z ? ab.y : ab.z) ? vec3(-sign(p.x), 0, 0) : top == ab.y ? vec3(0, 0, -sign(p.z)) : vec3(0, -sign(p.y), 0);
+      }
+      if (sd > -0.12) for (int i = 0; i < ${segA.length}; i++) {
         vec3 a = segA[i].xyz, b = segB[i].xyz - a;
         float t = clamp(dot(p - a, b) / dot(b, b), 0.0, 1.0);
         float run = mix(segA[i].w, segB[i].w, t), h = wide * mix(segW[i].x, segW[i].y, t) * rag * clamp((reach - run) * 4.0, 0.0, 1.0);
@@ -466,7 +473,11 @@ function init() {
       /* the liquid lies under the surface, so it slides against the lip as the cube turns */
       vec3 deep = p + normalize(p - eye) * 0.16;
       vec2 uv = vec2(deep.x - deep.z, (deep.x + 2.0 * deep.y + deep.z) * 0.577) * 0.707;
-      float k = liquid(uv * 300.0);
+      /* liquid metal mirrors the room: the more of it there is, the more the curve of the glass bends the rivers */
+      vec3 N = normalize(vN), E = normalize(p - eye), R = reflect(E, N);
+      float k = liquid(mix(uv * 300.0, uv * 130.0 + vec2(R.x + R.z * 0.5, R.y) * 120.0, smoothstep(0.3, 1.2, rim + melt)));
+      float face = clamp(-dot(N, E), 0.0, 1.0);
+      k += (pow(1.0 - face, 3.0) * 3.0 - (1.0 - smoothstep(-1.1, 0.2, p.y)) * 1.3) * smoothstep(0.1, 0.6, melt);
       float wall = (lit > 0.0 ? 3.0 : 1.0) * u;
       if (-sd < wall) k = lit > 0.0 ? 0.0 : 1.0;          /* the cut's own thickness, in shadow */
       else if (-sd < wall + u && lit < -0.3) k = 6.0;     /* the meniscus */
@@ -476,29 +487,125 @@ function init() {
   crack.visible = false; crack.renderOrder = 2;
   root.add(crack);
 
-  /* third knock: the same liquid runs out of the crack and over the window */
-  const flood = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
-    uniforms: crackU, transparent: true, depthTest: false, depthWrite: false,
+  /* ── the third knock (crack-cine.ts) ──────────────────────────────
+     First the cube itself, over a dark that swallows the page; then a flat
+     picture of the figure; then that picture, torn along the seam and blown
+     apart. The last two are stages of their own, drawn instead of the cube. */
+  const dark = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+    uniforms: { k: { value: 0 } }, transparent: true, depthTest: false, depthWrite: false,
+    vertexShader: `void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+    fragmentShader: `uniform float k; void main() { gl_FragColor = vec4(vec3(8, 8, 11) / 255.0, k); }`
+  }));
+  dark.frustumCulled = false; dark.visible = false; dark.renderOrder = -2;
+  scene.add(dark);
+  const figScene = new THREE.Scene(), ripScene = new THREE.Scene(), flat = new THREE.Camera();
+  const figU = { time: crackU.time, cell: crackU.cell, hit: crackU.hit, rim: crackU.rim, melt: crackU.melt, pic: { value: null as any }, art: { value: new THREE.Vector2() }, ink: { value: 1 }, bg: { value: 0 } };
+  const figQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+    uniforms: figU, depthTest: false, depthWrite: false,
     vertexShader: `void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }`,
     fragmentShader: LIQUID + `
-    uniform float flood; uniform vec2 at, size;
+    uniform sampler2D pic; uniform vec2 art; uniform float ink, bg;
     void main() {
-      vec2 c = floor(gl_FragCoord.xy / cell), v = c - floor(at / cell);
-      float a = atan(v.y, v.x), r = length(v);
-      float spike = abs(fract(a * 1.751 + 0.2) - 0.5) + abs(fract(a * 3.024) - 0.5) * 0.6;
-      float edge = flood * length(size / cell) * (0.35 + spike * 1.7) * (0.9 + 0.2 * vnoise(c * 0.07)) - r;
-      if (edge < 0.0) discard;
-      float k = edge < 2.0 ? 6.0 : edge < 5.0 ? 0.0 : liquid(c);
-      gl_FragColor = vec4(ramp(floor(k + bayer(c))), 1.0);
+      vec2 c = floor(gl_FragCoord.xy / cell), q = (c + 0.5) / art;
+      vec3 m = texture2D(pic, q).rgb; float by = bayer(c), k;
+      if (m.g > 0.42) k = 6.5;
+      else if (m.r > 0.42) {                                    /* chrome while it is the cube, ink with a sheen once it is the Knight */
+        float lit = texture2D(pic, q + vec2(-2.0, 2.0) / art).r - texture2D(pic, q + vec2(3.0, -4.0) / art).r;
+        k = liquid(c * 1.5) * ink - (1.0 - ink) * 0.9 - lit * 0.8;
+      } else if (m.b > 0.35) k = 1.6 + m.b * 1.4 + liquid(c) * 0.12;
+      else {
+        vec2 d = (q - 0.5) * vec2(art.x / art.y, 1.0);
+        k = bg * (liquid(c * 0.8 + 90.0) * 0.42 * smoothstep(0.35, 0.95, length(d)) + (1.0 - smoothstep(0.1, 0.62, length(d))) * 0.9);
+      }
+      gl_FragColor = vec4(ramp(floor(k + by)), 1.0);
     }`
   }));
-  flood.frustumCulled = false; flood.visible = false; flood.renderOrder = 3;
-  scene.add(flood);
+  figQuad.frustumCulled = false; figScene.add(figQuad);
+  const shot = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false });
+  shot.texture.minFilter = shot.texture.magFilter = THREE.NearestFilter;
+  const ripU = { pic: { value: shot.texture }, t: { value: 0 }, wide: { value: 1 } };
+  const rip = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.ShaderMaterial({
+    uniforms: ripU, transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide,
+    vertexShader: `
+    attribute vec3 mid, bary; attribute vec4 rnd; uniform float t, wide; varying vec2 vUv; varying vec3 vB; varying float vLit, vF;
+    void main() {
+      float side = mid.z, near = abs(mid.x) / wide;             /* -1 left half, 1 right half; the seam lets go first */
+      float pull = 1.0 - pow(1.0 - clamp(t / 0.38, 0.0, 1.0), 3.0), f = max(0.0, t - 0.10 - near * 0.20 - rnd.x * 0.12);
+      vec3 q = vec3(position.xy - mid.xy, 0.0), ax = normalize(rnd.yzw - 0.5); float a = f * (4.0 + rnd.x * 9.0);
+      q = q * cos(a) + cross(ax, q) * sin(a) + ax * dot(ax, q) * (1.0 - cos(a));
+      vec2 at = mid.xy; float turn = -side * pull * 0.10;       /* the halves hinge at the bottom like a torn page */
+      at = vec2(at.x * cos(turn) - (at.y + 1.0) * sin(turn), at.x * sin(turn) + (at.y + 1.0) * cos(turn) - 1.0);
+      q += vec3(at.x + side * (pull * 0.16 + f * (0.7 + rnd.y * 1.9)), at.y + f * (rnd.z * 1.5 - 0.35) - f * f * 2.6, f * (rnd.w * 2.2 - 0.3));
+      vUv = position.xy / vec2(wide, 1.0) * 0.5 + 0.5; vB = bary; vF = f; vLit = sin(a * 1.3 + rnd.x * 6.0) * min(1.0, f * 5.0);
+      gl_Position = vec4(q.x / wide, q.y, 0.0, max(0.15, 1.0 - q.z * 0.45));
+    }`,
+    fragmentShader: `
+    uniform sampler2D pic; varying vec2 vUv; varying vec3 vB; varying float vLit, vF;
+    void main() {
+      vec3 c = texture2D(pic, vUv).rgb; float e = min(vB.x, min(vB.y, vB.z));
+      c += vec3(0.72, 0.57, 1.0) * max(0.0, vLit) * 0.35;
+      if (e < fwidth(e) * 2.2 && vF > 0.0) c = mix(vec3(184, 146, 255), vec3(237, 231, 222), step(0.0, vLit)) / 255.0;
+      gl_FragColor = vec4(c, 1.0);
+    }`
+  }));
+  rip.frustumCulled = false; ripScene.add(rip);
+  /* the picture as loose triangles: two halves either side of the seam, small near it and larger away from it */
+  function cutPicture(tear) {
+    const wide = innerWidth / innerHeight, rows = 9, cols = 6, pos: number[] = [], mid: number[] = [], rnd: number[] = [], bary: number[] = [];
+    for (const side of [-1, 1]) {
+      const grid: any[] = [];
+      for (let j = 0; j <= rows; j++) for (let i = 0; i <= cols; i++) {
+        const y = 1 - 2 * j / rows, yy = j && j < rows && i ? y + (Math.random() - 0.5) * 0.14 : y, seam = tear((1 - yy) / 2) * 2 * wide, k = Math.pow(i / cols, 1.5);
+        grid.push([i === cols ? side * wide : seam + (side * wide - seam) * (i ? k + (Math.random() - 0.5) * 0.07 : 0), yy]);
+      }
+      const at = (i, j) => grid[j * (cols + 1) + i];
+      for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+        const a = at(i, j), b = at(i + 1, j), c = at(i + 1, j + 1), d = at(i, j + 1);
+        for (const tri of (i + j) % 2 ? [[a, b, c], [a, c, d]] : [[a, b, d], [b, c, d]]) {
+          const r = [Math.random(), Math.random(), Math.random(), Math.random()], m = [(tri[0][0] + tri[1][0] + tri[2][0]) / 3, (tri[0][1] + tri[1][1] + tri[2][1]) / 3, side];
+          tri.forEach((p, n) => { pos.push(p[0], p[1], 0); mid.push(...m); rnd.push(...r); bary.push(+(n === 0), +(n === 1), +(n === 2)); });
+        }
+      }
+    }
+    const put = (name, list, n) => rip.geometry.setAttribute(name, new THREE.Float32BufferAttribute(list, n));
+    put('position', pos, 3); put('mid', mid, 3); put('rnd', rnd, 4); put('bary', bary, 3);
+    ripU.wide.value = wide;
+  }
+  let figTex: any = null, torn = false;
+  function endAct() {
+    figTex?.dispose(); figTex = null; torn = false; figU.pic.value = null; shot.setSize(1, 1);
+    dark.visible = false; door.visible = inner.visible = shell.visible = true; if (backdrop) backdrop.visible = true; dirty = true;
+  }
+  function drawActFrame(act, dt) {
+    crackU.time.value += dt * (act.fig ? 1.6 : 2.5); crackU.hit.value = Math.max(0, crackU.hit.value - dt * 2);
+    if (!act.fig) {
+      crackU.melt.value = act.melt; dark.visible = true; dark.material.uniforms.k.value = act.dark;
+      shell.visible = inner.visible = act.melt < 0.98; if (backdrop) backdrop.visible = shell.visible;
+      root.rotation.set(spinX * (1 - act.lift) + Math.sin(act.yaw * 0.5) * 0.22, spinY * (1 - act.lift) + act.yaw, 0);
+      root.position.y = 0.22 + act.lift * 0.02; root.scale.setScalar(act.size);
+      door.visible = false;
+      placeCrack(); renderer.render(scene, camera);
+      return;
+    }
+    const fig = act.fig;
+    if (!figTex) {
+      figTex = new THREE.CanvasTexture(fig); figTex.colorSpace = THREE.NoColorSpace; figTex.generateMipmaps = false;
+      figTex.minFilter = figTex.magFilter = THREE.NearestFilter; figU.pic.value = figTex; figU.art.value.set(fig.width, fig.height);
+    }
+    figU.ink.value = act.ink; figU.bg.value = act.bg;
+    if (act.rip < 0) { renderer.render(figScene, flat); return; }
+    if (!torn) {
+      torn = true; cutPicture(act.tear); renderer.getDrawingBufferSize(_size); shot.setSize(_size.x, _size.y);
+      renderer.setRenderTarget(shot); renderer.render(figScene, flat); renderer.setRenderTarget(null);
+    }
+    ripU.t.value = act.rip; renderer.render(ripScene, flat);
+  }
+  const _size = new THREE.Vector2();
 
   const crackBtn = document.getElementById('crack');
-  const WIDE = [0.06, 0.09, 0.125, 0.19], REACH = [0.75, 1.0, 1.3, 1.7];
+  const WIDE = [0.06, 0.12, 0.2, 0.2], REACH = [0.9, 1.6, 2.2, 2.2], RIM = [0.25, 0.52, 0.95, 0.95];
   const CRACK_MS = 66;            // chrome alone redraws the glass 15 times a second, not every vsync
-  let crackOn = false, crackSpeed = 0, crackDrawn = 0;
+  let crackOn = false, crackSpeed = 0, crackDrawn = 0, acting = false;
   function crackPos() {
     if (!crackOn || NEU.heroT < 0.25) return null;
     _pos.copy(HUB).applyMatrix4(root.matrixWorld);
@@ -508,19 +615,26 @@ function init() {
     const r = canvas.getBoundingClientRect();
     return { x: r.left + (_pos.x * 0.5 + 0.5) * r.width, y: r.top + (-_pos.y * 0.5 + 0.5) * r.height, r: r.height * 0.11 };
   }
+  /* the cube's middle and half its width, in page px */
+  function cubeAt() {
+    const r = canvas.getBoundingClientRect(), z = camera.position.z - 0.8 * root.scale.x;
+    _pos.copy(root.position).project(camera);
+    return { x: r.left + (_pos.x * 0.5 + 0.5) * r.width, y: r.top + (-_pos.y * 0.5 + 0.5) * r.height, half: 1.075 * root.scale.x / (z * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)) * r.height / 2 };
+  }
   function overCrack(e) {
     const p = crackPos();
-    return !!p && Math.hypot(e.clientX - p.x, e.clientY - p.y) < p.r;
+    if (!p) return false;
+    const c = cubeAt();
+    return Math.max(Math.abs(e.clientX - c.x), Math.abs(e.clientY - c.y)) < c.half * 1.04;      /* press the cube anywhere, not only where it broke */
   }
   NEU.cubeCrack = {
     pos: crackPos,
     kick(n) { squash = 1; crackU.hit.value = 1; crackSpeed += 0.5 * n; if (!reduce) { velY -= 0.9 * n; velX -= 0.5 * n; } },
-    /* 0 = off, 1 = the whole window */
-    flood(k) {
-      const p = k > 0 && crackPos();
-      if (p) crackU.at.value.set(p.x, innerHeight - p.y).multiplyScalar(renderer.getPixelRatio());
-      crackU.flood.value = Math.pow(k, 2.2) * 2.2; flood.visible = k > 0; dirty = true;
-    }
+    /* crack-cine.ts: what to draw instead of the page's cube, while it is not null */
+    act: null as any,
+    cell: () => crackU.cell.value / renderer.getPixelRatio(),
+    half: () => cubeAt().half,
+    paint() { if (figTex) figTex.needsUpdate = true; }
   };
   function stepCrack(dt) {
     const C0 = NEU.crack;
@@ -529,29 +643,32 @@ function init() {
       crackOn = true;
       crackBtn?.classList.add('is-cube');
       const show = () => { crack.visible = true; dirty = true; };
-      flood.visible = crack.visible = true;       /* compile both now: the flood must not hitch on the third knock */
+      crack.visible = true;       /* compile it all now: the third knock must not hitch */
       const ready = renderer.compileAsync(scene, camera);
-      flood.visible = crack.visible = false;
-      ready.then(show, show);
+      crack.visible = false;
+      cutPicture(() => 0);
+      Promise.all([ready, renderer.compileAsync(figScene, flat), renderer.compileAsync(ripScene, flat)]).then(show, show);
     }
     if (!crack.visible) return;
     const n = C0.opened ? 3 : Math.min(2, C0.clicks), w = crackU.wide, r = crackU.reach;
-    if (reduce) { w.value = WIDE[n]; r.value = REACH[n]; crackSpeed = 0; }
+    if (reduce) { w.value = WIDE[n]; r.value = REACH[n]; crackU.rim.value = RIM[n]; crackSpeed = 0; }
     else {
       crackSpeed += ((WIDE[n] - w.value) * 260 - crackSpeed * 15) * dt;
       w.value = Math.max(0, w.value + crackSpeed * dt);
       r.value += (REACH[n] - r.value) * Math.min(1, dt * 7);
+      crackU.rim.value += (RIM[n] - crackU.rim.value) * Math.min(1, dt * 4.5);
       crackU.time.value += dt;
     }
+    crackU.melt.value = C0.opened ? 1 : 0;       /* once it has turned, it stays turned */
+    inner.visible = shell.visible = !C0.opened;       /* nothing of the glass shows through: no refraction pass either */
     crackU.hit.value = Math.max(0, crackU.hit.value - dt * 2.5);
-    const moving = Math.abs(REACH[n] - r.value) > 0.004 || Math.abs(crackSpeed) > 0.004 || crackU.hit.value > 0, now = performance.now();
+    const moving = Math.abs(RIM[n] - crackU.rim.value) > 0.004 || Math.abs(REACH[n] - r.value) > 0.004 || Math.abs(crackSpeed) > 0.004 || crackU.hit.value > 0, now = performance.now();
     if (moving || (!reduce && now - crackDrawn >= CRACK_MS)) dirty = true;
   }
   function placeCrack() {
     crackDrawn = performance.now();
     const ratio = renderer.getPixelRatio();
     crackU.cell.value = Math.max(2, Math.min(3, Math.floor(Math.min(innerWidth / 420, innerHeight / 260)))) * ratio;
-    crackU.size.value.set(innerWidth, innerHeight).multiplyScalar(ratio);
     root.updateMatrixWorld();
     crackU.eye.value.copy(camera.position).applyMatrix4(_mat.copy(root.matrixWorld).invert());
     const p = crackPos();
@@ -629,8 +746,8 @@ function init() {
        cube — never both, or every attempt at the door would also boing
        the thing you are trying to unlock. */
     if (!dragged) {
-      if (overCrack(e)) NEU.crack.hit();
-      else if (hitDoor(e) && NEU.tryDoor) NEU.tryDoor();
+      if (hitDoor(e) && NEU.tryDoor) NEU.tryDoor();
+      else if (overCrack(e)) NEU.crack.hit();
       else squash = 1;
     }
     endDrag();
@@ -734,6 +851,9 @@ function init() {
   function tick() {
     requestAnimationFrame(tick);
 
+    const act = NEU.cubeCrack.act;
+    if (act) { acting = true; if (visible) drawActFrame(act, Math.min(clock.getDelta(), 1 / 30)); return; }
+    if (acting) { acting = false; endAct(); }
     const t = NEU.heroT;
     if (!visible || t < 0.02 || document.body.classList.contains('is-playing')) return;
     if (NEU.kernel && NEU.kernel.current()) return;   /* any kernel scene: plat, snail, finale... never set is-playing */

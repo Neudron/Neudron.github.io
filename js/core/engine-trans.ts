@@ -314,7 +314,6 @@
   kind('portal:water', { ms: 400, cover: function (a) { a.wx = waterAt.x; a.wy = waterAt.y; } });
   kind('split', { ms: 460, cut: 150, draw: drawSplit });   /* hidden-game entry: Deltarune two-half wipe */
   kind('cine:rooms-g-trip', { ms: 320 });
-  kind('cine:crack-sky', { ms: 320 });
   /* v4-B4: one themed kind per mode entry. cut = the reduced-motion hold in ms (a cut, not a wipe). Callers: engine.js,
      act4.js, rhythm.js, quiz.js, boss-polt.js, cards.js start these (not wired here). */
   kind('mode:boss', { ms: 480, cut: 150, draw: drawBoss });
