@@ -94,7 +94,6 @@ export function makeSextonHz(o: Partial<SextonHz>): SextonHz {
   const base = makeHz(o) as SextonHz;
   return Object.assign(base, { look: 'hammer' as const, sx: base.x, sy: base.y, tx: base.x, ty: base.y }, o);
 }
-export function cloneSextonHz(h: SextonHz): SextonHz { return { ...h }; }
 
 /** Step one Sexton hazard purely (used by both SextonSim and the look-ahead bot). */
 export function stepSextonHz(h: SextonHz, px: number, py: number): void {

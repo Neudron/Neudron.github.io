@@ -1,12 +1,11 @@
 /* SPEC-LOOK "Effects". One function per effect for a kind to call; drawFx() (skins.ts runs it once a frame) shows them.
    Every particle is a function of its age, the pools never grow, nothing allocates per frame. All of it goes through the Stage, so the lamps light it like stone.
    Reduced motion: the Stage's clock stands at 0 and none of this is drawn. */
-import { BONE_D, HOLE, box, hash, put, veil } from './paint.ts';
+import { BONE_D, box, hash, put, veil } from './paint.ts';
 import { TONES } from './bake.ts';
 import * as MAP from '../map.ts';
 import type { Skin, Stage } from './skins.ts';
 import type { Live } from '../types.ts';
-export { glow as standFlare } from '../kinds/stand.ts';   /* "stand lit": the radius over 18 f with its 8% overshoot; the flame grows with it (layer.ts burn) */
 
 const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 const bayer4 = (x: number, y: number): number => (BAYER4[((y & 3) << 2) | (x & 3)] + 0.5) / 16;
@@ -23,8 +22,6 @@ export const FLAME_DISC: Skin = mk(9, 9, 4, 7, () => {
 const DUST = [mk(1, 1, 0, 0, () => put(0, 0, BONE_D, 0, -0.5, 1, 1, 0.2)), mk(2, 2, 1, 1, () => box(-1, -1, 2, 2, BONE_D))];
 const MOTE = mk(1, 1, 0, 0, () => put(0, 0, [196, 204, 236], 0, -0.3, 1, 1, 0.12));
 const DROP = mk(1, 4, 0, 3, () => { for (let j = 0; j < 4; j++) veil(0, j - 3, [150, 184, 200], 0.35 + j * 0.2); });
-const EYE = mk(5, 2, 2, 1, () => { for (const x of [-2, 1]) { put(x, -1, [236, 226, 210], 0, 0, 1, 3, 1); put(x + 1, -1, [236, 226, 210], 0, 0, 1, 3, 1); } });
-const WISP = [mk(3, 5, 1, 4, () => box(-1, -4, 3, 5, HOLE, 1, 3)), mk(1, 3, 0, 2, () => box(0, -2, 1, 3, HOLE, 1, 3))];
 /* chunks of a zone's own stone, three sizes, made once */
 const stones = new Map<number, Skin>();
 function stone(zone: number, size: number): Skin {
@@ -35,10 +32,10 @@ function stone(zone: number, size: number): Skin {
 
 const N = 40, C = 24, D = 4;
 /* dust: x, y, vx, vy, g, born, life */
-const dust = new Float32Array(N * 7), chunk = new Float32Array(C * 7), drops = new Float32Array(D * 4), shades = new Float32Array(D * 3);
+const dust = new Float32Array(N * 7), chunk = new Float32Array(C * 7), drops = new Float32Array(D * 4);
 const chunkSkin: (Skin | null)[] = new Array(C).fill(null);
-let now = 0, nd = 0, nc = 0, np = 0, ns = 0, seed = 0;
-export function clearFx(): void { dust.fill(0); chunk.fill(0); drops.fill(0); shades.fill(0); chunkSkin.fill(null); }
+let now = 0, nd = 0, nc = 0, np = 0, seed = 0;
+export function clearFx(): void { dust.fill(0); chunk.fill(0); drops.fill(0); chunkSkin.fill(null); }
 const rnd = (i: number): number => hash(seed, i, 91);
 function mote(x: number, y: number, vx: number, vy: number, g: number, life: number): void {
   const o = (nd++ % N) * 7;
@@ -70,11 +67,6 @@ export function floorBreak(x0: number, y0: number, x1: number, y1: number, zone:
 export function drip(x: number, y: number, floor: number, wet: boolean): void {
   const o = (np++ % D) * 4;
   drops[o] = x; drops[o + 1] = y; drops[o + 2] = wet ? -floor : floor; drops[o + 3] = now;
-}
-/** a shade ends: it thins upward in 14 f, the eyes last. x = its middle, y = its foot */
-export function shadeEnd(x: number, y: number): void {
-  const o = (ns++ % D) * 3;
-  shades[o] = x; shades[o + 1] = y; shades[o + 2] = now;
 }
 /** 12 motes in the shaft's moonlight, 0.1 px a tick; (x, y) = the middle of the top of the shaft */
 export function shaftMotes(s: Stage, x: number, y: number): void {
@@ -139,10 +131,5 @@ export function drawFx(s: Stage): void {
     const r = 1 + ((q / 4) | 0);   /* 1, 2, 3 px */
     if (drops[i + 2] < 0) { s.put(DUST[0], x - r, floor - 1); s.put(DUST[0], x + r, floor - 1); if (q < 4) s.put(DUST[0], x, floor - 3); }
     else if (q < 6) { s.put(DUST[0], x - r, floor - 1 - r); s.put(DUST[0], x + r, floor - 1 - r); }
-  }
-  for (let i = 0; i < D * 3; i += 3) {
-    const a = now - shades[i + 2], x = shades[i], y = shades[i + 1]; if (a < 0 || a >= 18 || !x) continue;
-    if (a < 14) for (let k = 0; k < 14 - a; k++) s.put(WISP[k < 7 - a / 2 ? 0 : 1], x + Math.round(hash(k, 1, 93) * 14 - 7 + Math.sin(a / 3 + k) * 2), Math.round(y - hash(k, 2, 93) * 28 - a * (1 + hash(k, 3, 93) * 2)));
-    s.put(EYE, x, Math.round(y - 24 - a * 0.7));
   }
 }

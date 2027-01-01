@@ -492,11 +492,6 @@ export function warmAll(table: Table, first: string[] = []): void {
   if (c) warmTable(c, table, first);
 }
 
-export function audioReady(table: Table, name: string): boolean {
-  const d = table.defs[name];
-  return !!d && bufs.has(d);
-}
-
 export function playFrom(NEU: any, table: Table, name: string, o: PlayOpts = {}): void {
   const d = table.defs[name]; if (!d) return;
   const vol = volume(NEU, d.tell), c = vol > 0 ? open() : null;

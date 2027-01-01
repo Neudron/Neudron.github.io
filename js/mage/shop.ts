@@ -8,9 +8,6 @@ export type Deal = 'bought' | 'sold' | 'refused' | null;
 
 /** food first, then by the order his lines are written */
 const ORDER = ['bread', 'tea', 'elixir', 'wisp', 'needles', 'bolt', 'knuckle', 'scythe', 'lance', 'nova', 'mend'];
-const PITCH = 42;
-/** where thing i of n lies on the cloth, in scene px */
-export const thingX = (i: number, n: number): number => 320 + (i - (n - 1) / 2) * PITCH;
 
 export function makeShop(NEU: any, say: (text: string) => void) {
   const S = { row: 'wares' as Row, sel: 0, list: [] as Thing[] };
