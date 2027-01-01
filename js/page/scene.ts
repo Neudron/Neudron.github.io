@@ -560,7 +560,7 @@ function init() {
   const sheetFront = sheet(3, `
         if (!on || m.r + m.g < 0.5) discard;
         if (m.r > 0.5 && m.g > 0.5 && m.b < 0.5) { gl_FragColor = vec4(0, 0, 0, 1); return; }      /* the hole in the seam: pure black, cut out of the torn picture */
-        if (m.g < 0.5) k = m.b > 0.5 ? 4.0 : t.g > 0.13 && t.g < 0.4 ? 1.9 : 0.0;      /* violet; the lit planes of an arm; void is void: nothing in it, not even a sheen */
+        if (m.g < 0.5) k = m.b > 0.5 ? 4.0 : t.g > 0.13 && t.g < 0.4 ? 1.9 : 0.0;      /* violet; the torn cloth of an arm; void is void: nothing in it, not even a sheen */
         else if (m.r < 0.5) k = 6.0 - m.b * 3.0;               /* bone; the shadow side of it */
         else {                                                 /* the liquid, on its arms and dripping off them: lit along its upper left edge */
           vec4 a = texture2D(pic, (c + vec2(-0.5, 1.5)) / art), b = texture2D(pic, (c + vec2(1.5, -0.5)) / art);

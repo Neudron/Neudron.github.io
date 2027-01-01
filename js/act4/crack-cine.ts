@@ -7,8 +7,8 @@
    dizzy, beats at the inside of the screen, hooks its claws in the seam
    and pulls the screen apart. You fall out of the tear into the dungeon.
 
-   Split of work: this file owns the clock, the acting and the drawing of
-   arms and eyes on a small canvas, in eight key colours (KEY below).
+   Split of work: this file owns the clock, the eyes and the glass, void-arms.ts
+   the arms and what they act, all on one small canvas in key colours (KEYS below).
    scene.ts reads `act` every frame, poses the 3D cube, turns those colours
    into ink, chrome and light, and throws the pieces of the torn picture
    about. Everything drawn is a function of the clock alone: a skip can
@@ -18,11 +18,11 @@
   const NEU: any = window.NEU = window.NEU || {};
   const MELT = 0.85, TURN = 1.7;                     /* the chrome, the first spin */
   const ARMS = 1.7, EYES = 1.95, LOOK = 2.45, LOVE = 3.2, YOU = 3.9, RAGE = 4.35, WHIRL = 5.0, DIZZY_AT = 5.72, SLAM = 6.25, GRIP = 7.75, STRAIN = 8.0, RIP = 8.65;
+  const BEATS = { ARMS, EYES, LOOK, LOVE, YOU, RAGE, WHIRL, DIZZY: DIZZY_AT, SLAM, GRIP, STRAIN, RIP };
   const HEAVES = [STRAIN, STRAIN + 0.21, STRAIN + 0.42];            /* three pulls at the seam, each wider */
   const FALL = 1.25, AFTER = 1.1;                    /* seconds after the tear: falling, then the landing */
-  /* void, bone, violet, its shadow side, liquid chrome, the hole in the seam; then what lies behind the cube: void and violet */
-  const FLESH = '#f04000';                           /* the lit planes of an arm: a quarter of green in the void's red (scene.ts) */
-  const VOID = '#f00', LINE = '#0f0', GLOW = '#f0f', SHADE = '#0ff', CHROME = '#fff', HOLE = '#ff0', BACK = '#000', GHOST = '#00f';
+  /* void, bone, violet, its shadow side, liquid chrome, the hole in the seam; then what lies behind the cube */
+  const VOID = '#f00', LINE = '#0f0', GLOW = '#f0f', SHADE = '#0ff', CHROME = '#fff', HOLE = '#ff0', GHOST = '#00f';
   const INK = '#08080B', V1 = '#3A2B60', V2 = '#6648AD', V3 = '#B892FF', BONE = '#EDE7DE';
 
   const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -32,10 +32,9 @@
   const back = (k: number) => 1 + 2.7 * Math.pow(k - 1, 3) + 1.7 * Math.pow(k - 1, 2);
   const mix = (a: number, b: number, k: number) => a + (b - a) * k;
   const rnd = (n: number) => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
-  const unit = (x: number, y: number): P => { const d = Math.hypot(x, y) || 1; return [x / d, y / d]; };
   type P = number[];
-  interface Ink { body: string; line: string; glow: string; shade: string; mid: string }
-  const KEYS: Ink = { body: VOID, line: LINE, glow: GLOW, shade: SHADE, mid: FLESH }, FAR: Ink = { body: BACK, line: GHOST, glow: GHOST, shade: GHOST, mid: BACK }, REAL: Ink = { body: INK, line: BONE, glow: V3, shade: V2, mid: V1 };
+  interface Ink { body: string; line: string; glow: string; shade: string }
+  const KEYS: Ink = { body: VOID, line: LINE, glow: GLOW, shade: SHADE }, REAL: Ink = { body: INK, line: BONE, glow: V3, shade: V2 };
 
   function trace(g: any, q: P[], dx = 0, dy = 0) { g.beginPath(); q.forEach((p, i) => i ? g.lineTo(p[0] + dx, p[1] + dy) : g.moveTo(p[0] + dx, p[1] + dy)); g.closePath(); }
   function paint(g: any, polys: P[][], fill: string, line: string | null, lw: number) {
@@ -65,108 +64,7 @@
     o.push(pts[pts.length - 1]); return o;
   }
   const tube = (pts: P[]) => limb(roundly(pts));
-  /* bone: a talon or a spur through points, pale on the lit side and violet on the other */
-  function bone(g: any, pts: P[], ink: Ink, lw: number) {
-    const all = limb(pts), a = pts[0], b = pts[pts.length - 1], n = -(b[1] - a[1]) + (b[0] - a[0]) > 0 ? 1 : -1;
-    paint(g, [all], ink.line, ink.body, lw);
-    const half: P[] = []; for (let i = 0; i < pts.length; i++) half.push(all[n > 0 ? i : all.length - 1 - i]);
-    paint(g, [half.concat(pts.map((p) => [p[0], p[1]]).reverse())], ink.glow, null, 0);
-  }
 
-  /* ── a hand ───────────────────────────────────────────────────────
-     Four fingers and a thumb, each with two swollen knuckles and a hooked
-     talon growing out of the last one. u runs along the hand, v across it
-     toward the thumb. [root u, root v, direction, length, half width], thumb first */
-  const DIGITS = [[1, 9, 0.98, 27, 5.2], [12, 8.6, 0.36, 33, 4.5], [16, 3, 0.1, 40, 4.8], [15.5, -3.4, -0.14, 36, 4.6], [11.5, -8.8, -0.46, 28, 4]];
-  const PALM = [[-11, -5.6], [-3, -8.4], [6, -12.4], [14, -11.6], [18.5, -6], [19.5, 1], [17, 8], [11, 12.4], [1, 12], [-11, 5.6]];
-  interface Hand { x: number; y: number; a: number; z: number; curl: number; wig: number; bend: number; turn: number; lag: number }
-  /* the plane of a limb that faces the light (upper left): a strip along pts [x, y, half width], from its lit edge inward */
-  function lit(pts: P[], deep: number, from = 0.96): P[] {
-    const a = pts[0], b = pts[pts.length - 1], n = (b[1] - a[1]) - (b[0] - a[0]) > 0 ? -1 : 1, E: P[] = [], I: P[] = [];
-    pts.forEach((p, i) => {
-      const q = pts[Math.max(0, i - 1)], r = pts[Math.min(pts.length - 1, i + 1)], v = unit(-(r[1] - q[1]) * n, (r[0] - q[0]) * n), k = Math.sin(Math.PI * (0.06 + 0.88 * i / (pts.length - 1)));
-      const w = -p[2];
-      E.push([p[0] + v[0] * w * from, p[1] + v[1] * w * from]); I.unshift([p[0] + v[0] * w * (from - deep * k), p[1] + v[1] * w * (from - deep * k)]);
-    });
-    return E.concat(I);
-  }
-  function hand(g: any, h: Hand, z: number, side: number, ink: Ink, lw: number) {
-    const a = Math.PI / 2 - side * (Math.PI / 2 - h.a), ca = Math.cos(a), sa = Math.sin(a), th = side * (Math.abs(h.turn) < 0.35 ? 0.35 * (h.turn < 0 ? -1 : 1) : h.turn);
-    const at = (u: number, v: number, w = 0): P => [h.x + (u * ca - v * th * sa) * z, h.y + (u * sa + v * th * ca) * z, w * z];
-    const all: { bones: P[]; nail: P[]; root: P }[] = [];
-    DIGITS.forEach(([u, v, dir, len, w], i) => {
-      const c = h.curl + h.wig * Math.sin(i * 1.5) + (i - 2) * (i - 2) * 0.035, a1 = dir * (1 - 0.35 * clamp(c)) + c * 0.3 - h.lag, a2 = a1 + 0.16 + c * 0.78, a3 = a2 + 0.2 + c * 0.66, a4 = a3 + 0.5 + c * 0.2;
-      const go = (p: P, b: number, l: number): P => [p[0] + Math.cos(b) * l * len, p[1] + Math.sin(b) * l * len];
-      const p0 = [u, v], m1 = go(p0, a1, 0.22), p1 = go(p0, a1, 0.43), m2 = go(p1, a2, 0.15), p2 = go(p1, a2, 0.3), c1 = go(p2, a3, 0.22), c2 = go(c1, a3 + 0.22, 0.2), c3 = go(c2, a4, 0.24);
-      all.push({ bones: [at(p0[0], p0[1], w * 1.12), at(m1[0], m1[1], w * 0.84), at(p1[0], p1[1], w * 1.2), at(m2[0], m2[1], w * 0.8), at(p2[0], p2[1], w * 1.05)],
-        nail: [at(p2[0], p2[1], w * 0.98), at(c1[0], c1[1], w * 0.8), at(c2[0], c2[1], w * 0.5), at(c3[0], c3[1], 0.08)], root: at(u + 1.5, v * 0.96, w) });
-    });
-    const palm = PALM.map((p) => at(p[0], p[1]));
-    edge(g, all.map((d) => limb(d.bones)).concat([palm]), ink, lw);
-    /* little finger first, thumb last: each one in front of the last, cut apart by a line of void */
-    for (const i of [4, 3, 2, 1, 0]) {
-      const d = all[i], skin = limb(d.bones);
-      bone(g, d.nail, ink, lw * 0.8);
-      paint(g, [skin], ink.body, i === 4 ? null : ink.body, lw * 0.9);
-      edge(g, [skin], ink, lw * 0.55); paint(g, [skin], ink.body, null, 0);
-      paint(g, [lit(d.bones, 1.15)], ink.mid, null, 0);
-      const B = d.bones, near = (a: P, b: P, k: number): P => a.map((v, n) => mix(v, b[n], k));
-      paint(g, [lit([near(B[2], B[1], 0.75), B[2], near(B[2], B[3], 0.75)], 0.85), lit([near(B[4], B[3], 0.8), near(B[4], B[3], 0.3), B[4]], 0.8)], ink.shade, null, 0);      /* the knuckles catch it */
-    }
-    paint(g, [palm], ink.body, null, 0);
-    paint(g, [[at(-15, -3.4), at(-1, -6.6), at(4, 0), at(-1, 7.4), at(-15, 3.4)]], ink.body, null, 0);      /* the wrist runs into it with no seam */
-    if (h.turn < 0) {                                    /* the palm: the ball of the thumb, the heel, and the ridge the fingers grow from */
-      paint(g, [[at(-9, 2.5), at(1, 10.6), at(10, 11), at(12, 7), at(6, 2.6), at(-2, 0.8)], [at(-7, -4.6), at(5, -10.8), at(9, -9), at(5, -4), at(-2, -2)],
-        [at(12.5, 5.5), at(16, 6.6), at(18, 1), at(17, -5), at(13, -9.4), at(11.5, -5), at(13.5, 0)]], ink.mid, null, 0);
-      paint(g, [[at(-3, 5.8), at(2, 10.4), at(9.5, 10.6), at(4, 7.6)]], ink.shade, null, 0);
-    } else for (let i = 1; i < 5; i++) {                  /* the back: a cord to every knuckle */
-      const r = all[i].root, w = at(-9, DIGITS[i][1] * 0.34), c: P[] = [[w[0], w[1], 0.5 * z], [mix(w[0], r[0], 0.6), mix(w[1], r[1], 0.6), 1.5 * z], [r[0], r[1], 2.9 * z]];
-      paint(g, [limb(c)], ink.mid, null, 0); paint(g, [lit(c.slice(1), 0.8)], ink.shade, null, 0);
-    }
-  }
-
-  /* ── an arm ───────────────────────────────────────────────────────
-     Shoulder inside the cube, a heavy upper arm, the elbow the widest
-     thing on it with one great swept blade of bone, a forearm, the hand. */
-  function joints(sx: number, sy: number, h: Hand, late: Hand, side: number, u: number, grow: number) {
-    const tx = mix(sx, h.x, grow), ty = mix(sy, h.y, grow), lx = mix(sx, late.x, grow), ly = mix(sy, late.y, grow);
-    const d = Math.hypot(tx - sx, ty - sy) || 1, bend = clamp(215 * u - d, 34 * u, 120 * u) * 0.62 * grow;
-    return { tx, ty, ex: (sx + lx) / 2 + side * bend * 0.8, ey: (sy + ly) / 2 + bend * h.bend };      /* the elbow follows a step late */
-  }
-  function arm(g: any, sx: number, sy: number, h: Hand, late: Hand, side: number, u: number, grow: number, ink: Ink, lw: number, hide: P[] | null, W: number, H: number) {
-    const { tx, ty, ex, ey } = joints(sx, sy, h, late, side, u, grow), f = Math.max(0.9, Math.sqrt(h.z * 0.52)), q = u * mix(0.35, 1, clamp(grow));
-    const up = tube([[sx, sy, 21 * q], [mix(sx, ex, 0.4), mix(sy, ey, 0.4) - 2 * u, 16.5 * q], [mix(sx, ex, 0.78), mix(sy, ey, 0.78), 18 * q], [ex, ey, 23 * q]]);
-    const low = tube([[ex, ey, 23 * q], [mix(ex, tx, 0.24), mix(ey, ty, 0.24), 21 * q * Math.sqrt(f)], [mix(ex, tx, 0.62), mix(ey, ty, 0.62), 14 * q * f], [tx, ty, 9.5 * q * f]]);
-    const B = unit(ex - (sx + tx) / 2, ey - (sy + ty) / 2), D = unit(ex - tx, ey - ty), to = (k: number, l: number): P => { const v = unit(B[0] * (1 - k * 0.55) + D[0] * (0.25 + k), B[1] * (1 - k * 0.55) + D[1] * (0.25 + k)); return [v[0] * l * q, v[1] * l * q]; };
-    const s1 = to(0, 22), s2 = to(0.5, 24), s3 = to(1, 26), b0 = [ex + B[0] * 8 * q, ey + B[1] * 8 * q], b1 = [b0[0] + s1[0], b0[1] + s1[1]], b2 = [b1[0] + s2[0], b1[1] + s2[1]], b3 = [b2[0] + s3[0], b2[1] + s3[1]];
-    const root = limb([[b0[0], b0[1], 17 * q], [b1[0], b1[1], 10.5 * q]]), m = [mix(ex, tx, 0.36), mix(ey, ty, 0.36)], n0 = [m[0] + B[0] * 12 * q, m[1] + B[1] * 12 * q], n1 = to(0.7, 24);
-    const clip = (f2: () => void) => { if (!hide) return f2(); g.save(); g.beginPath(); g.rect(-W, -H, W * 3, H * 3); hide.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.closePath(); g.clip('evenodd'); f2(); g.restore(); };
-    clip(() => edge(g, [up], ink, lw));
-    edge(g, [low, root], ink, lw);
-    bone(g, [[b1[0] - s1[0] * 0.3, b1[1] - s1[1] * 0.3, 10 * q], [b2[0], b2[1], 6 * q], [b3[0], b3[1], 0.1]], ink, lw * 0.8);
-    bone(g, [[n0[0], n0[1], 6 * q], [n0[0] + n1[0] * 0.55, n0[1] + n1[1] * 0.55, 3.6 * q], [n0[0] + n1[0] * 1.15, n0[1] + n1[1] * 1.15, 0.1]], ink, lw * 0.8);
-    clip(() => paint(g, [up], ink.body, null, 0));
-    paint(g, [low, root], ink.body, null, 0);
-    /* flesh: each muscle is a lit plane from the bright edge inward, with a harder light on its crest; a cleft parts the two of the forearm */
-    const L = (k: number, w: number): P => [mix(ex, tx, k), mix(ey, ty, k), w * q], S = (k: number, w: number): P => [mix(sx, ex, k), mix(sy, ey, k) - 2 * u * Math.sin(k * 3.14), w * q];
-    const top = roundly([S(0.02, 20.5), S(0.4, 16.5), S(0.78, 18), S(1, 22)]), fore = roundly([L(0.04, 22.5), L(0.24, 21 * Math.sqrt(f)), L(0.62, 14 * f), L(1, 9.5 * f)]);
-    clip(() => { paint(g, [lit(top, 0.95)], ink.mid, null, 0); paint(g, [lit(top.slice(1, 9), 0.36)], ink.shade, null, 0); });
-    paint(g, [lit(fore, 1.05)], ink.mid, null, 0);
-    paint(g, [lit(fore.slice(1, 9), 0.36)], ink.shade, null, 0);
-    paint(g, [limb(roundly([L(0.16, 0.5), L(0.4, 2.6), L(0.7, 1.8), L(0.95, 0.4)]))], ink.body, null, 0);
-    paint(g, [lit([[b0[0] - B[0] * 14 * q, b0[1] - B[1] * 14 * q, 9 * q], [b0[0], b0[1], 15 * q], [b1[0], b1[1], 9.5 * q]], 1)], ink.mid, null, 0);      /* the elbow, up to the blade */
-    if (grow > 0.05) hand(g, { ...h, x: tx, y: ty }, h.z * u * grow, side, ink, lw);
-  }
-  /* where an arm comes through, the chrome climbs it in tongues */
-  function collar(g: any, x: number, y: number, a: number, r: number, t: number, seed: number, k: number) {
-    const c = Math.cos(a), s = Math.sin(a), o: P[] = [], N = 6;
-    for (let i = 0; i <= N; i++) {
-      const v = (i / N - 0.5) * 2, len = r * (0.34 + 0.95 * rnd(seed + i * 3) * (0.7 + 0.3 * Math.sin(t * 7 + i * 2.1 + seed))) * (1 - 0.35 * v * v) * k, w = r * 1.12 * v, h = r * 1.12 / N;
-      o.push([x + c * 1.5 - s * (w - h), y + s * 1.5 + c * (w - h)], [x + c * len - s * w, y + s * len + c * w]);
-    }
-    o.push([x + c * 1.5 - s * r * 1.3, y + s * 1.5 + c * r * 1.3], [x - c * r * 0.5 - s * r, y - s * r * 0.5 + c * r], [x - c * r * 0.5 + s * r, y - s * r * 0.5 - c * r]);
-    paint(g, [o], CHROME, VOID, 1.4);
-  }
   /* a drop of it, falling since `age` */
   function bead(g: any, x: number, y: number, r: number, age: number, u: number, fill: string) {
     const fall = age < 0.16 ? 0 : 0.5 * 760 * (age - 0.16) ** 2, v = clamp((age - 0.16) * 3.4, 0, 2.6), w = r * clamp(age / 0.16, 0.2, 1);
@@ -262,12 +160,6 @@
   }
 
   /* ── the acting ───────────────────────────────────────────────────── */
-  /* right hand, from the middle of the screen in 1/360 of its height: when, x, y, points (0 right, + down), size, curl, playing, elbow (+ down), seconds, thumb (1 back of the hand, -1 the palm) */
-  const HANDS: number[][] = [[ARMS, 122, 0, 0, 1.5, 1.5, 0, -0.4, 0.01, 1], [ARMS + 0.03, 214, -20, -0.1, 2.25, -0.1, 0, 0.5, 0.09, 1], [EYES + 0.12, 186, -64, -1.1, 2.1, -0.2, 0, 0.95, 0.1, -1], [LOOK, 182, 66, 0.9, 1.8, 0.35, 0, 0.5, 0.16, 1],
-    [LOVE, 174, -48, -1.45, 1.95, 0.05, 0.4, 1, 0.14, -1], [LOVE + 0.36, 128, 6, -1.95, 1.8, 0.45, 0.2, 1.1, 0.1, 1], [YOU, 176, 78, 1.3, 1.8, 0.3, 0, 0.35, 0.3, 1], [RAGE - 0.14, 150, 84, 1.8, 1.8, 1, 0, 0.45, 0.12, 1], [RAGE, 196, -64, -0.95, 2.32, 0.42, 0.12, 0.95, 0.1, -1],
-    [SLAM - 0.3, 200, -68, -1.1, 2.05, 0.5, 0, 0.9, 0.16, -1], [GRIP - 0.34, 216, -68, -2.1, 2.45, 0.15, 0, 0.85, 0.16, 1], [GRIP - 0.06, 146, 72, 3.05, 2.45, 0.28, 0, 0.5, 0.12, 1], [STRAIN, 148, 68, 3.05, 2.5, 0.58, 0, 0.5, 0.08, 1]];
-  /* while it looks at one hand, that one comes up to be looked at */
-  const ADMIRE: number[][] = [[LOOK, -196, -38, -1.25, 2.3, 0.1, 0.5, 1, 0.14, 1], [LOOK + 0.42, 196, -38, -1.25, 2.3, 0.1, 0.5, 1, 0.14, 1]];
   /* the beating the screen takes: when it lands, which hand, where, and whether it is a slap or a rake of the claws */
   const BLOWS: { t: number; side: number; x: number; y: number; rake: boolean }[] = [{ t: SLAM, side: 1, x: 138, y: 26, rake: false }, { t: SLAM + 0.3, side: -1, x: -142, y: 50, rake: false },
     { t: SLAM + 0.66, side: 1, x: -70, y: 96, rake: true }, { t: SLAM + 0.94, side: -1, x: 118, y: 84, rake: true }];
@@ -275,33 +167,6 @@
   function gape(t: number) {
     const k = HEAVES.map((h) => t < h ? 0 : back(seg(t, h, h + 0.09)) - 0.14 * ease(seg(t, h + 0.09, h + 0.2)));
     return 2.5 * seg(t, GRIP, GRIP + 0.05) + 9 * k[0] + 18 * k[1] + 30 * k[2];
-  }
-  function track(list: number[][], t: number): number[] {
-    let i = list.length - 1; while (i > 0 && t < list[i][0]) i--;
-    const c = list[i], p = list[Math.max(0, i - 1)], k = back(seg(t, c[0], c[0] + c[8]));
-    return c.map((v, n) => mix(p[n], v, k));
-  }
-  function poseAt(t: number, side: number): number[] {
-    let h = track(HANDS, t);
-    const on = side < 0 ? seg(t, LOOK, LOOK + 0.14) * (1 - seg(t, LOOK + 0.42, LOOK + 0.56)) : seg(t, LOOK + 0.42, LOOK + 0.56) * (1 - seg(t, LOVE, LOVE + 0.1));
-    if (on > 0) { const b = ADMIRE[side < 0 ? 0 : 1]; h = h.map((v, n) => mix(v, n === 1 ? Math.abs(b[1]) : b[n], ease(on))); }
-    for (const b of BLOWS) if (b.side === side) {
-      const wind = ease(seg(t, b.t - 0.2, b.t - 0.07)) * (1 - seg(t, b.t - 0.07, b.t)), land = Math.pow(seg(t, b.t - 0.07, b.t), 2) * (1 - ease(seg(t, b.t + 0.13, b.t + 0.3)));
-      if (wind > 0) h = h.map((v, n) => mix(v, [0, 232, -104, -0.8, 1.5, 0.9, 0, 0.9, 0, -1][n], wind));
-      if (land > 0) {
-        const k = b.rake ? seg(t, b.t, b.t + 0.13) : 0, x = b.rake ? mix(side * 176, b.x, k) : b.x, y = b.rake ? mix(-92, b.y, k) : b.y;
-        h = h.map((v, n) => mix(v, [0, x * side, y, b.rake ? mix(-0.9, 2.1, k) : -1.42, b.rake ? 3.1 : 3.7, b.rake ? 0.5 : -0.12, 0, 0.95, 0, b.rake ? 1 : -1][n], land));
-      }
-    }
-    return h;
-  }
-  function handAt(t: number, side: number, u: number, W: number, H: number): Hand {
-    const h = poseAt(t, side), p = poseAt(t - 1 / 24, side), pull = gape(t);
-    const shake = (seg(t, STRAIN, STRAIN + 0.1) * 2.5 + (t > RAGE && t < WHIRL ? 2.5 : 0)) * Math.sin(t * 83 + side), hop = t > LOVE && t < YOU ? Math.abs(Math.sin((t - LOVE) * 15)) * -12 : 0;
-    /* fingers trail the hand: they bend away from where it is going and settle a step later */
-    const vx = h[1] - p[1], vy = h[2] - p[2], lag = t > GRIP - 0.1 ? 0 : clamp((-vx * Math.sin(h[3]) + vy * Math.cos(h[3])) * 0.012 * (h[9] < 0 ? -1 : 1), -0.5, 0.5);
-    const lean = t > GRIP - 0.06 ? side * -12 : 0;                   /* one hand above the other on the seam */
-    return { x: W / 2 + side * (h[1] + shake + pull) * u, y: H * 0.47 + (h[2] + hop + lean) * u, a: h[3] + (t > STRAIN ? 0.05 * Math.sin(t * 61 + side) : 0), z: h[4], curl: h[5], wig: h[6] * Math.sin(t * 26 + side), bend: h[7], turn: h[9], lag };
   }
   /* the cube: offset from its place on the page (1/360 of the height), size, stretch, and the three turns */
   function cubeAt(t: number) {
@@ -343,11 +208,14 @@
   }
   /* a rake leaves four dark cuts with one bright lip, wide as they open and thin once the glass has settled */
   const CUTS = [[-60, 0.8, 0.8], [-27, 1, 1.15], [14, 0.94, 1], [44, 0.66, 0.7]];
+  function cutAt(b: { side: number }, i: number, q: number, u: number, W: number, H: number): P {
+    const o = CUTS[i][0], x0 = (b.side > 0 ? 190 : -152) + o * 0.75, y0 = -118 + o * b.side * 0.65 + i * 5, x1 = (b.side > 0 ? -150 : 96) + o * 0.9, y1 = 118 + o * b.side * 0.5;
+    return [W / 2 + (mix(x0, x1, q) + Math.sin(q * 3.1) * 20 * b.side) * u, H * 0.47 + (mix(y0, y1, q) + Math.sin(q * 3.1) * 22) * u];
+  }
   function gouge(g: any, b: { side: number }, n: number, u: number, age: number, W: number, H: number) {
     const k = seg(age, 0, 0.13), fat = mix(5.4, 2.5, ease(seg(age, 0.12, 0.34)));
-    CUTS.forEach(([o, len, fw], i) => {
-      const sx = b.side > 0 ? 1 : -0.8, x0 = W / 2 + (sx * 190 + o * 0.75) * u, y0 = H * 0.47 + (-118 + o * b.side * 0.65 + i * 5) * u, x1 = W / 2 + ((b.side > 0 ? -150 : 96) + o * 0.9) * u, y1 = H * 0.47 + (118 + o * b.side * 0.5) * u;
-      const at = (q: number): P => [mix(x0, x1, q) + Math.sin(q * 3.1) * 20 * u * b.side, mix(y0, y1, q) + Math.sin(q * 3.1) * 22 * u], c: P[] = [], N = 12, go = k * len;
+    CUTS.forEach(([, len, fw], i) => {
+      const at = (q: number) => cutAt(b, i, q, u, W, H), c: P[] = [], N = 12, go = k * len;
       for (let j = 0; j <= N; j++) { const q = at(j / N * go), w = Math.pow(Math.sin(clamp(j / N * 0.94 + 0.05) * Math.PI), 0.7) * fat * fw * (0.72 + 0.5 * rnd(i * 31 + j + n * 7)); c.push([q[0], q[1], Math.max(0.2, w) * u]); }
       if (go < 0.06) return;
       const l = limb(c);
@@ -366,15 +234,6 @@
       paint(g, [q], [LINE, GLOW, SHADE][i % 3], VOID, 0.9 * u);
     }
   }
-  /* the outline of the cube on screen: what its shoulders go behind */
-  function outline(on: (x: number, y: number, z: number) => P): P[] {
-    const pts: P[] = [], c = 0.555, D = [[1, 0, 0], [0, 1, 0], [0, 0, 1], [0.707, 0.707, 0], [0.707, 0, 0.707], [0, 0.707, 0.707], [0.924, 0.383, 0], [0.383, 0.924, 0], [0.577, 0.577, 0.577]];
-    for (let m = 0; m < 8; m++) { const s = [m & 1 ? 1 : -1, m & 2 ? 1 : -1, m & 4 ? 1 : -1]; for (const d of D) pts.push(on(s[0] * (c + d[0] * 0.52), s[1] * (c + d[1] * 0.52), s[2] * (c + d[2] * 0.52))); }
-    pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-    const half = (l: P[]) => { const h: P[] = []; for (const p of l) { while (h.length > 1 && (h[h.length - 1][0] - h[h.length - 2][0]) * (p[1] - h[h.length - 2][1]) - (h[h.length - 1][1] - h[h.length - 2][1]) * (p[0] - h[h.length - 2][0]) <= 0) h.pop(); h.push(p); } h.pop(); return h; };
-    return half(pts).concat(half(pts.reverse()));
-  }
-
   /* everything up to the tear, in the key colours. q poses the cube and says where its face is */
   function drawAct(g: any, q: any, cell: number, W: number, H: number, real: number, calm: boolean) {
     const t = Math.floor(real * 24 + 0.001) / 24, u = H / 360, cy = H * 0.47;       /* arms and eyes are drawn on twenty-fourths: poses are held, not slid */
@@ -399,40 +258,11 @@
       const n = Math.floor(t * 12 + i / 3), s = i * 17 + Math.floor(n / 2) * 5, a = i / 9 * 6.283 + (rnd(s) - 0.5) * 0.5, l = wander(mid[0] + Math.cos(a) * 70 * u, mid[1] + Math.sin(a) * 70 * u, a, 330 * u, 8, s), w = (n % 2 ? 3.2 : 5.6) * u, f = l[3 + Math.floor(rnd(s + 1) * 3)];
       paint(g, [limb(l.map((p, j) => [p[0], p[1], Math.max(0.4, w * (1 - j / 8))])), limb(wander(f[0], f[1], a + (rnd(s + 2) < 0.5 ? 0.8 : -0.8), 110 * u, 4, s + 3).map((p, j) => [p[0], p[1], Math.max(0.4, w * 0.5 * (1 - j / 4))]))], GHOST, null, 0);
     }
-    const grow = back(seg(t, ARMS, ARMS + 0.14)), yaw = q.act.cube.yaw, spin = t > WHIRL && t < DIZZY_AT, hull = outline(on), near: (() => void)[] = [], over: (() => void)[] = [], wet: (() => void)[] = [];
-    for (const side of [-1, 1]) {
-      const face = -side * Math.sin(yaw);                           /* how much its own side of the cube looks at us */
-      let s = on(side * (face > 0.2 ? 1.04 : 0.9), -0.3, face > 0.2 ? 0 : 0.1), h = handAt(t, side, u, W, H), late = handAt(t - 1 / 24, side, u, W, H), dir = side, ink = KEYS;
-      if (t >= WHIRL && t < SLAM - 0.3) {                            /* flung out, riding round with the cube; then hanging loose while the world turns */
-        const o = on(side * 2.55, -0.25 - 0.25 * Math.abs(Math.cos(yaw)), 0), k = ease(seg(t, WHIRL, WHIRL + 0.12)), loose = seg(t, DIZZY_AT, DIZZY_AT + 0.12), w = Math.sin((t - DIZZY_AT) * 15 + side) * 10 * u;
-        if (spin) dir = o[0] < mid[0] ? -1 : 1;
-        h = { ...h, x: mix(mix(h.x, o[0], k), W / 2 + side * 176 * u + w, loose), y: mix(mix(h.y, o[1], k), cy + 78 * u - Math.abs(w), loose), a: mix(0.1, 1.25, loose), z: 1.95, curl: mix(0.05, 0.4, loose), wig: 0, bend: mix(0.1, 0.4, loose), turn: 1, lag: mix(0.35, 0.1, loose) * (spin ? dir * -Math.sign(Math.cos(yaw) * side) : 1) };
-        late = h;
-        if (spin && on(side, 0, 0)[2] < mid[2] - 0.12) ink = FAR;
-        if (spin) for (let j = 0; j < 4; j++) {                       /* the claws draw rings round it */
-          const tr: P[] = []; for (let i = 0; i <= 9; i++) { const b = yaw - (i * 0.16 + 0.12), r = 2.95 + j * 0.32; if (b < 0) break; const c = Math.cos(b - yaw), sn = Math.sin(b - yaw), p = on(side * r * c, -0.38 + j * 0.13, side * r * sn * -1); tr.push([p[0], p[1], Math.max(0.3, (2.4 - j * 0.35) * (1 - i / 9)) * u]); }
-          if (tr.length > 2) { if (ink === FAR) paint(g, [limb(tr)], GHOST, null, 0); else near.push(() => paint(g, [limb(tr)], j % 2 ? SHADE : GLOW, null, 0)); }
-        }
-      }
-      const lw = (h.z > 2.45 ? 2.4 : 1.9) * u, hide = face > 0.2 ? null : hull, far = ink === FAR, sh = s, J = joints(sh[0], sh[1], h, late, dir, u, grow);
-      const draw = () => {
-        /* a fast hand leaves the track of its claws (skip when whirl/dizzy overrides the hand pose) */
-        const p = handAt(t - 1 / 24, side, u, W, H), v = Math.hypot(h.x - p.x, h.y - p.y);
-        if (v > 46 * u && t > EYES && (t < WHIRL || t >= SLAM - 0.3) && t < GRIP) for (let j = 0; j < 5; j++) { const o = (j - 2) * 11 * h.z * 0.6 * u, nx = -(h.y - p.y) / v * o, ny = (h.x - p.x) / v * o; paint(g, [limb([[p.x - (h.x - p.x) * 0.5 + nx * 1.1, p.y - (h.y - p.y) * 0.5 + ny * 1.1, 0.2], [h.x + nx, h.y + ny, (j % 2 ? 2 : 3.4) * u]])], j % 2 ? SHADE : GLOW, null, 0); }
-        arm(g, sh[0], sh[1], h, late, dir, u, grow, ink, lw, far ? null : hide, W, H);
-      };
-      if (far) draw(); else (h.z > 2.45 ? over : near).push(draw);
-      if (!far) wet.push(() => {
-        const e = face > 0.2 ? sh : on(side * 1.03, -0.3, 0.3), a = Math.atan2(J.ey - e[1], J.ex - e[0]);
-        if (!spin) collar(g, e[0], e[1], a, 21 * u * clamp(grow), t, side * 7 + 20, 1);
-        /* it drips off the shoulder, the elbow and the claws */
-        for (let i = 0; i < 6; i++) {
-          const T = 0.62 + rnd(i + side * 3) * 0.4, n = Math.floor((t + rnd(i * 5 + side)) / T), age = (t + rnd(i * 5 + side)) - n * T, at0 = i % 3 === 0 ? [e[0], e[1] + 20 * u] : i % 3 === 1 ? [J.ex, J.ey + 20 * u] : [J.tx, J.ty + 10 * u];
-          if (t - age > ARMS + 0.2) bead(g, at0[0] + (rnd(n * 3 + i) - 0.5) * 26 * u, at0[1], (2.4 + rnd(n + i * 7) * 2.6) * u, age, u, CHROME);
-        }
-      });
-    }
-    near.forEach((f) => f());
+    /* the arms: void-arms.ts acts them, this says where things are */
+    const spin = t > WHIRL && t < DIZZY_AT, V = NEU.voidArms, scr = (x: number, y: number): P => [W / 2 + x * u, cy + y * u], stage = V && { g, c: mid, half: 100 * u, u, t, calm: false, hull: V.outline(on), on };
+    const show = V && { B: BEATS, blows: BLOWS, scr, gape: gape(t), cut: (b: any, i: number, k: number) => cutAt(b, i, k * CUTS[i][1], u, W, H), lip: (d: number, y: number): P => [W / 2 + (tear(cy + y * u, H) + d * (gape(t) - Math.min(20, 1 + gape(t) * 0.6))) * u, cy + y * u],
+      spin: (d: number, r: number, b: number): P => { const p = on(d * r * Math.cos(b), -0.1, -d * r * Math.sin(b)); return [p[0], p[1], p[2] - mid[2]]; } };
+    const drawn = V ? [V.show(stage, show, t, 'far'), V.show(stage, show, t, 'near')] : [];
     /* the damage is on the glass, but its eyes always come first */
     BLOWS.forEach((b, n) => {
       const age = t - b.t;
@@ -447,7 +277,11 @@
         }
       }
     });
-    if (t < GRIP) wet.forEach((f) => f());
+    /* the liquid runs down them and drips off the elbows and the points */
+    if (t < GRIP && !spin) for (const o of drawn) for (const side of [-1, 1]) if (o[side]) for (let i = 0; i < 5; i++) {
+      const T = 0.62 + rnd(i + side * 3) * 0.4, n = Math.floor((t + rnd(i * 5 + side)) / T), age = (t + rnd(i * 5 + side)) - n * T, p = i % 2 ? o[side].el : o[side].tip;
+      if (t - age > ARMS + 0.2) bead(g, p[0] + (rnd(n * 3 + i) - 0.5) * 12 * u, p[1], (2 + rnd(n + i * 7) * 2.2) * u, age, u, CHROME);
+    }
     const eyes = faceAt(t), front = on(0, 0, 1.2)[2] > mid[2] + (spin ? 0.15 : 0.35), big = t > GRIP - 0.34, y = big ? 0.36 : 0.12;
     if (eyes && front) {
       const jit = t > RIP - 0.24 || fury ? 0.012 : t > EYES + 0.12 && t < LOOK ? 0.008 : 0, j = (n: number) => jit * (rnd(Math.floor(t * 24) + n) - 0.5) * 2;
@@ -457,7 +291,7 @@
     if (t > YOU + 0.26 && t < WHIRL) { const p = on(0.5, 1.08, 0.7); vein(g, p[0], p[1], back(seg(t, YOU + 0.26, YOU + 0.38)) * (1.15 + 0.3 * (Math.floor(t * 12) % 2)) * u); }
     const c = seg(t, GRIP, RIP);
     if (c > 0) seam(g, W, H, u, t, c);
-    over.forEach((f) => f());
+    if (V) V.show(stage, show, t, 'over');
     BLOWS.forEach((b, n) => { const age = t - b.t; if (age >= 0 && age < 0.62) chips(g, W / 2 + b.x * u, cy + (b.y - 46) * u, age, n, b.rake ? 14 : 18, u); });
     HEAVES.forEach((h, n) => { const age = t - h; if (age >= 0 && age < 0.5) chips(g, W / 2, cy + (30 + n * 24) * u, age, n + 5, 12 + n * 4, u); });
   }
@@ -529,11 +363,13 @@
     if (show > 0.02) {
       const s2 = s * mix(0.65, 1, out(show)), ry = mix(H * 0.26, H * 0.17, out(seg(t, 0.42, FALL))), lip = rift(g, cx, ry, s2, mix(1, 0.62, k), u, 0), z = 104 * s2 * u, bye = t > 0.72, at: At = (x, y) => [cx + x * z, ry - 26 * s2 * u - y * z];
       for (const d of [-1, 1]) drawEye(g, at, d * 0.4, 0.12, bye ? SMILE : MANIC, d, t, Math.max(0.5, s2 * u), REAL);
-      if (s2 > 0.14) for (const d of [-1, 1]) {
-        const grab = d > 0 && !bye, wave = d > 0 && bye, e = lip(d, 0.34), reach = grab ? ease(seg(t, 0.44, 0.58)) * (1 - 0.3 * seg(t, 0.62, 0.72)) : 0;
-        const h: Hand = { x: wave ? e[0] + 22 * s2 * u : mix(e[0] + d * 14 * s2 * u, cx + 30 * s2 * u, reach), y: wave ? ry - 20 * s2 * u : mix(e[1], ry + 128 * s2 * u, reach), a: wave ? -1.35 + 0.45 * Math.sin(Math.floor(t * 12) * 2.1) : grab ? mix(2.6, 1.75, reach) : 2.7, z: grab ? 2.9 : 2.1, curl: wave ? 0 : grab ? (t > 0.6 ? 1.25 : 0) : 0.75, wig: 0, bend: 0, turn: wave ? -1 : 1, lag: 0 };
-        if (grab) { const l = tube([[e[0] + 10 * s2 * u, e[1] - 60 * s2 * u, 22 * s2 * u], [mix(e[0], h.x, 0.5) + 30 * s2 * u, mix(e[1], h.y, 0.4), 19 * s2 * u], [h.x, h.y, 15 * s2 * u]]); edge(g, [l], REAL, Math.max(1, 1.9 * s2 * u)); paint(g, [l], INK, null, 0); }
-        hand(g, h, h.z * s2 * u, d, REAL, Math.max(1, 1.9 * s2 * u));
+      /* an arm comes down through the rip after him, shuts on nothing, and then waves. the other hand holds the edge open */
+      const V = NEU.voidArms, k2 = Math.max(0.3, s2 * 1.45), n = Math.floor(t * 12), reach = ease(seg(t, 0.44, 0.56)), miss = t > 0.62, off = (x: number, y: number): P => [cx + x * s2 * u, ry + y * s2 * u];
+      if (V && s2 > 0.14) {
+        const o = { u: k2 * u, t }, grab = off(mix(120, 104, reach), mix(0, miss ? 128 : 168, reach)), by = off(150, -50), edge0 = lip(-1, 0.25);
+        V.arm(g, edge0, { x: edge0[0] + 6 * k2 * u, y: edge0[1], a: 2.7, fan: 0.9, hook: 0.9, e: -1, z: 0.9 }, { ...o, side: -1, bare: true });
+        V.arm(g, lip(1, 0.1), bye ? { x: by[0], y: by[1], a: -1.3 + 0.35 * Math.sin(n * 2.1), fan: 1.3, hook: 0.1 + 0.25 * Math.sin(n * 2.1 + 1), el: 1, e: 1 }
+          : { x: grab[0] + (miss ? 16 * s2 * u : 0), y: grab[1], a: miss ? 1.75 : 2.0, fan: miss ? 0.45 : 1.45, hook: miss ? 1.1 : -0.1, el: -1, e: miss ? -1 : 1, z: 1.4 }, { ...o, side: 1 });
       }
     }
     debris(g, W, H, t, u, 20, 0);
@@ -669,13 +505,7 @@
     requestAnimationFrame(frame);
   }
   const art = {
-    paint, limb, sound,
-    hand: (g: any, hx: number, hy: number, a: number, z: number, curl: number, side: number, wig: number) =>
-      hand(g, { x: hx, y: hy, a, z, curl, wig, bend: 0, turn: -1, lag: 0 }, z, side, REAL, Math.max(1, 1.5 * z)),
-    arm: (g: any, sx: number, sy: number, h: Hand, late: Hand, side: number, u: number, grow: number, W: number, H: number) =>
-      arm(g, sx, sy, h, late, side, u, grow, REAL, Math.max(1.3, 2.3 * u), null, W, H),
-    collar: (g: any, x: number, y: number, a: number, r: number, t: number, seed: number, k: number) =>
-      collar(g, x, y, a, r, t, seed, k)
+    paint, limb, sound
   };
   NEU.crackCine = { play, warm, art };
 })();

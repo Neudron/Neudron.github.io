@@ -1,9 +1,8 @@
-/* crack-duel.ts: throw the broken sword — the whole cube & its big void arms swat it away!
+/* crack-duel.ts: throw the broken sword — the cube sends it back.
    ───────────────────────────────────────────────────────────────────
    The sword broke in Act I, so you THROW the broken hilt at the cube's
-   bleeding corner. As it approaches, the cube's massive void arms emerge
-   from behind the glass and coil back in anticipation, then smoothly whip
-   through to swat, bat, catch-and-fling, or spin-deflect it back at you:
+   bleeding corner. While it is in the air the cube's two arms come out
+   of its sides (void-arms.ts: swords that open into claws) and send it back:
      Round 1: right-swat -> left-swat -> HIT 1!
      Round 2: cube-spin -> double-shove -> right-swat -> HIT 2!
      Round 3: left-swat -> claw-flick -> cube-spin -> double-shove -> HIT 3!
@@ -51,7 +50,7 @@
   let phase: Phase = 'sleep', t = 0, span = 0, round = -1, stepIdx = 0, misses = 0;
   let wound: any = null, H = 720, from = { x: 0, y: 0 }, to = { x: 0, y: 0 }, pos = { x: 0, y: 0 }, spin = 0;
   let kind: ParryKind = 'right-swat', rally = 0, cue = '', impactKind: ParryKind = 'right-swat';
-  let parryClock = 999, parryDur = 1150;
+  let parryClock = 9999, parryDur = 1150, parryLead = 430, throwN = 0, parryN = 0;      /* ms; which throw is in the air, and which one was last sent back */
   let trailPts: { x: number; y: number }[] = [];
   let cv: HTMLCanvasElement | null = null, g: any = null, drawn = false;
   let pendingHit = false;
@@ -190,7 +189,6 @@
   const in2 = (k: number) => { const c = clamp(k); return c * c; };
   const out3 = (k: number) => 1 - Math.pow(1 - clamp(k), 3);
   const inOut3 = (k: number) => { const c = clamp(k); return c < 0.5 ? 4 * c * c * c : 1 - Math.pow(-2 * c + 2, 3) / 2; };
-  const backOut = (k: number) => { const c = clamp(k), s = 1.35; return 1 + (s + 1) * Math.pow(c - 1, 3) + s * Math.pow(c - 1, 2); };
   const calm = () => !!(NEU.motion && NEU.motion.reduced());
   const sound = (n: string, v: number) => { const A = NEU.crackCine && NEU.crackCine.art; if (A) A.sound(n, v / 0.7); };
   const say = (s: string) => { if (s !== cue) { cue = s; if (NEU.crack && NEU.crack.cue) NEU.crack.cue(s); } };
@@ -203,7 +201,7 @@
     const seq = ROUNDS[clamp(round, 0, 2)], req = needParries();
     return stepIdx < req ? seq[stepIdx % seq.length] : null;
   }
-  function go(p: Phase, ms = Infinity) { phase = p; t = 0; span = ms; }
+  function go(p: Phase, ms = Infinity) { if (p === 'fly') throwN++; phase = p; t = 0; span = ms; }
 
   /* Player throws the broken sword from (sx, sy) toward the wound, OR volleys it back! */
   function throwAt(sx: number, sy: number, tx?: number, ty?: number) {
@@ -247,7 +245,7 @@
     return 'throw';
   }
 
-  /* Sword arrives at the corner: the whole 3D cube shoves/spins and its big void arms swat it away! */
+  /* The sword arrives at the corner: the cube heaves into it and its arms send it back */
   function arrive() {
     if (away) {                                       /* nothing there any more */
       const wide = away.off;
@@ -266,7 +264,7 @@
       breath = 0;                                     /* awake again: it keeps moving through the rally */
       kind = upcoming;
       impactKind = kind;
-      parryClock = 0;
+      parryClock = 0; parryLead = span; parryN = throwN;
       parryDur = calm() ? 1250 : 1150;
       stepIdx++;
       const ang = (0.14 + ((stepIdx % 3) - 1) * 0.24) * Math.PI;
@@ -295,7 +293,7 @@
       else if (kind === 'claw-flick') { sound('polt/stick', 0.8); sound('exo/kit-snap', 0.65); }
       else { sound('polt/bat', 0.8); sound('polt/claw-swing', 0.7); }
       say(PARRY_CUE[kind]);
-      go('parry', calm() ? 280 : kind === 'claw-flick' ? 320 : 230);
+      go('parry', letGo(kind));
     } else {
       sound(['polt/cut', 'scal/rend-cut', 'giga-hit'][clamp(round, 0, 2)], [0.9, 0.8, 0.95][clamp(round, 0, 2)]);
       pendingHit = true;
@@ -311,7 +309,7 @@
     const c = live || (busy ? wound : null);
     if (!C || C.opened || !c || c.y < 0 || c.y > H) { sleep(); return; }
     wound = c;
-    if (round !== C.clicks) { round = Math.min(2, C.clicks); stepIdx = 0; misses = 0; rally = 0; trailPts = []; parryClock = 999; dodges = DODGES[round]; breath = 0; away = null; atk = null; drops = []; atkIn = round ? 1300 : 2200; turnN = 0; fury = round && !calm() ? 900 : 0; go('idle'); }
+    if (round !== C.clicks) { round = Math.min(2, C.clicks); stepIdx = 0; misses = 0; rally = 0; trailPts = []; parryClock = 9999; dodges = DODGES[round]; breath = 0; away = null; atk = null; drops = []; atkIn = round ? 1300 : 2200; turnN = 0; fury = round && !calm() ? 900 : 0; go('idle'); }
     if (phase === 'sleep') { go('idle'); say(IDLE_CUE[round]); }
 
     /* Respect hit-stop so the impact frame holds cleanly without jumping */
@@ -389,7 +387,7 @@
 
   function sleep() {
     if (phase !== 'sleep') { phase = 'sleep'; dartX = dartY = 0; away = null; atk = null; drops = []; if (NEU.cubeCrack && NEU.cubeCrack.float) NEU.cubeCrack.float(0, 0); }
-    pendingHit = false; cue = ''; trailPts = []; parryClock = 999;
+    pendingHit = false; cue = ''; trailPts = []; parryClock = 9999;
     if (drawn && g && cv) { g.clearRect(0, 0, cv.width, cv.height); drawn = false; }
   }
 
@@ -417,129 +415,36 @@
     return o;
   }
 
-  /* Smooth anticipation wind-up + eased whip-through + held follow-through + graceful retract.
-     Shoulders anchor directly to the rotating 3D cube's real side via NEU.cubeCrack.at(),
-     and left/right arms stay cleanly outside their own sides — never tangled across the face. */
-  function shoulderAt(side: number, mode: ParryKind, cx: number, cy: number, hw: number, cell: number) {
-    const Q = NEU.cubeCrack;
-    if (Q && Q.at) {
-      const sy3 = mode === 'left-swat' && side < 0 ? -0.58 : -0.18;
-      const p = Q.at(side * 1.04, sy3, 0.15);
-      if (p) return { sx: p[0] / cell, sy: p[1] / cell };
-    }
-    return { sx: cx + side * hw * 0.96, sy: cy + hw * (mode === 'left-swat' && side < 0 ? 0.55 : 0.15) };
+  /* ── its arms (void-arms.ts draws and moves them) ─────────────────
+     In steps of a thirtieth: a pose is held, then it is another one. */
+  const beat = (ms: number) => Math.floor(ms * 0.03 + 0.001) / 30;
+  let stage: any = null, last = { x: 0, y: 0, t: 0, dx: 0, dy: 0 };
+  function setStage(cell: number, u: number) {
+    const Q = NEU.cubeCrack, b = Q.box(), now = performance.now(), gap = now - last.t;
+    /* this is drawn just before the cube takes its next step: go along with it, or the arms trail behind a dash */
+    if (gap > 4) last = { x: b.x, y: b.y, t: now, dx: gap < 50 && !calm() ? clamp(b.x - last.x, -60, 60) : 0, dy: gap < 50 && !calm() ? clamp(b.y - last.y, -60, 60) : 0 };
+    b.x += last.dx; b.y += last.dy;
+    const on = (x: number, y: number, z: number) => { const p = Q.at(x, y, z); return [(p[0] + last.dx) / cell, (p[1] + last.dy) / cell, p[2]]; };
+    stage = { g, c: [b.x / cell, b.y / cell], half: b.half / cell, u, t: performance.now() / 1000, calm: calm(), wound: wound && [(wound.x + last.dx) / cell + 10 * u, (wound.y + last.dy) / cell + 3 * u], on, hull: NEU.voidArms.outline(on) };
   }
-
-  function armPoseAt(mode: ParryKind, side: number, sw: number, cx: number, cy: number, hw: number, wx: number, wy: number, cell: number, u: number, flickClamp: boolean) {
-    const { sx, sy } = shoulderAt(side, mode, cx, cy, hw, cell);
-    let hx = wx, hy = wy, a = 0.2, z = 2.0, curl = 0.12, bend = 0.72, turn = -1;
-
-    if (mode === 'right-swat') {
-      /* Right arm coils up-right outside the cube, then sweeps cleanly down-right through the corner! */
-      hx = mix(wx + 24 * u, wx + 62 * u, sw);
-      hy = mix(wy - 48 * u, wy + 24 * u, sw);
-      a = mix(-0.85, 0.55, sw); z = 2.1; curl = 0.08; bend = 0.75; turn = -1;
-    } else if (mode === 'left-swat') {
-      /* Left arm sweeps cleanly UNDER the cube's bottom edge, never crossing the cube face! */
-      hx = mix(cx - hw * 0.9, wx + 18 * u, sw);
-      hy = mix(cy + hw * 1.25, wy + 34 * u, sw);
-      a = mix(1.4, -0.15, sw); z = 2.05; curl = 0.1; bend = 0.82; turn = 1;
-    } else if (mode === 'double-shove') {
-      /* Left arm stays cleanly on the LEFT, right arm on the RIGHT — zero overlap! */
-      hx = side > 0 ? mix(wx + 4 * u, wx + 58 * u, sw) : mix(cx - hw * 1.12, cx - hw * 1.48, sw);
-      hy = side > 0 ? mix(wy - 22 * u, wy + 8 * u, sw) : mix(cy + hw * 0.2, cy - hw * 0.1, sw);
-      a = side > 0 ? 0.15 : 2.95; z = 2.0; curl = 0.06; bend = 0.72; turn = -1;
-    } else if (mode === 'cube-spin') {
-      /* Both arms stay outside their own sides of the spinning 3D cube (symmetric, never crossed!) */
-      const lift = Math.sin(sw * Math.PI) * 38 * u;
-      hx = sx + side * (36 + 34 * sw) * u;
-      hy = sy - lift + 14 * u * sw;
-      a = side > 0 ? mix(-0.5, 0.4, sw) : mix(3.6, 2.7, sw); z = 2.0; curl = 0.08; bend = 0.65; turn = -1;
-    } else {
-      /* claw-flick: right arm reaches just past the corner, clamps shut, then flicks out right */
-      const j = flickClamp && !calm() ? Math.sin(parryClock * 0.06) * 2.5 * u : 0;
-      hx = mix(wx + 14 * u + j, wx + 64 * u, sw);
-      hy = mix(wy + 4 * u - j, wy - 24 * u, sw);
-      a = mix(0.4, -0.35, sw); z = 2.15; curl = flickClamp ? 1.15 : 0.06; bend = 0.74; turn = -1;
-    }
-    return { sx, sy, h: { x: hx, y: hy, a, z, curl, wig: 0, bend, turn, lag: 0 } };
+  /* the parry that is coming, then the one that is running: kind, seconds from the blow, how long the throw was, its number */
+  function parries() {
+    const o: { kind: ParryKind; t: number; lead: number; n: number }[] = [], next = phase === 'fly' && !away ? nextKind() : null;
+    if (next) o.push({ kind: next, t: t - span, lead: span / 1000, n: throwN });
+    else if (parryClock < parryDur) o.push({ kind: impactKind, t: parryClock, lead: parryLead / 1000, n: parryN });
+    return o;
   }
-
-  /* The liquid it comes out of: a wet swell over the shoulder, running up the arm in tongues */
-  function drawCuff(A: any, x: number, y: number, a: number, r: number, k: number) {
-    const c = Math.cos(a), s = Math.sin(a), now = calm() ? 0 : performance.now() / 260, R = r * 1.42 * k, put = (l: number, w: number) => [x + c * l - s * w, y + s * l + c * w];
-    const blob = (m: number, dx: number) => {
-      const o: number[][] = [];
-      for (let i = 0; i < 28; i++) {
-        const v = i / 28 * 6.2832, f = Math.max(0, Math.cos(v)), tongue = f * (0.28 + 0.4 * Math.max(0, Math.sin(v * 5 + 0.9)) * (0.8 + 0.2 * Math.sin(now + i)));
-        const p = put(Math.cos(v) * R * m * (0.8 + tongue), Math.sin(v) * R * m);
-        o.push([p[0] + dx * R, p[1] + dx * R]);
-      }
-      return o;
-    };
-    A.paint(g, [blob(1, 0)], DEEP, INK, 1.6);
-    A.paint(g, [blob(0.84, 0.13)], DUSK, null, 0);                                  /* turned from the light */
-    A.paint(g, [blob(0.56, 0.3)], INK, null, 0);
-    const arc = (r0: number, w: number, a0: number, a1: number) => { const o: number[][] = []; for (let i = 0; i <= 8; i++) { const v = a0 + (a1 - a0) * i / 8; o.push([x + Math.cos(v) * R * r0, y + Math.sin(v) * R * r0, Math.sin(Math.PI * (0.05 + 0.9 * i / 8)) * w * R]); } return A.limb(o); };
-    A.paint(g, [arc(0.7, 0.12, 3.0, 4.9)], VIOLET, null, 0);
-    A.paint(g, [arc(0.72, 0.055, 3.5, 4.3)], BONE, null, 0);
-  }
-
-  function drawBigArms(A: any, W: number, h: number, cell: number, u: number) {
-    if (!A.arm) return;
-    const box = NEU.cubeCrack && NEU.cubeCrack.box ? NEU.cubeCrack.box() : { x: wound.x - 90, y: wound.y - 90, half: 110 };
-    const cx = box.x / cell, cy = box.y / cell, hw = box.half / cell;
-    const wx = wound.x / cell, wy = wound.y / cell;
-
-    /* Phase A: Anticipation wind-up while the thrown sword is approaching (last 48% of fly!) */
-    const incoming = phase === 'fly' && !away ? nextKind() : null;
-    if (incoming && parryClock >= parryDur && t / Math.max(1, span) > 0.52) {
-      const wk = in2((t / Math.max(1, span) - 0.52) / 0.48);
-      const grow = out3(wk) * 0.85;
-      const sides = incoming === 'right-swat' || incoming === 'claw-flick' ? [1]
-        : incoming === 'left-swat' ? [-1]
-        : [-1, 1];
-      for (const side of sides) {
-        const p = armPoseAt(incoming, side, 0.04 * wk, cx, cy, hw, wx, wy, cell, u, false);
-        A.arm(g, p.sx, p.sy, p.h, p.h, side, u, grow, W, h);
-        drawCuff(A, p.sx, p.sy, Math.atan2(p.h.y - p.sy, p.h.x - p.sx), 17 * u, grow);
-      }
-      return;
-    }
-
-    /* Phase B: Active parry whip-through -> back-out settle -> smooth retract */
-    if (parryClock >= parryDur) return;
-    const pk = clamp(parryClock / parryDur);
-    const grow = pk < 0.12 ? mix(0.85, 1.0, out3(pk / 0.12)) : pk > 0.64 ? 1 - inOut3((pk - 0.64) / 0.36) : 1;
-    if (grow <= 0.03) return;
-
-    const swingK = (k: number) => {
-      if (impactKind === 'claw-flick') {
-        if (k < 0.24) return 0.02;
-        return backOut(clamp((k - 0.24) / 0.26));
-      }
-      return backOut(clamp(k / 0.28));
-    };
-
-    const sides = impactKind === 'right-swat' || impactKind === 'claw-flick' ? [1]
-      : impactKind === 'left-swat' ? [-1]
-      : [-1, 1];
-    for (const side of sides) {
-      const flickClamp = impactKind === 'claw-flick' && pk < 0.24;
-      const swNow = swingK(pk), swLate = swingK(Math.max(0, pk - 0.06));
-      const nowPose = armPoseAt(impactKind, side, swNow, cx, cy, hw, wx, wy, cell, u, flickClamp);
-      const latePose = armPoseAt(impactKind, side, swLate, cx, cy, hw, wx, wy, cell, u, flickClamp);
-      A.arm(g, nowPose.sx, nowPose.sy, nowPose.h, latePose.h, side, u, grow, W, h);
-      drawCuff(A, nowPose.sx, nowPose.sy, Math.atan2(nowPose.h.y - nowPose.sy, nowPose.h.x - nowPose.sx), 17 * u, grow);
-    }
-
-    /* Compact bone/violet impact burst right behind the sword contact point */
-    if (pk < 0.24) {
-      const sk = out3(pk / 0.24), r = (14 + sk * 26) * u;
-      A.paint(g, [star(wx + 20 * u, wy + 2 * u, r, r * 0.28, 8, sk * 0.65)], sk < 0.48 ? BONE : VIOLET, null, 0);
-      A.paint(g, [star(wx + 20 * u, wy + 2 * u, r * 0.48, r * 0.14, 8, sk * 0.65)], INK, null, 0);
+  const letGo = (k: ParryKind) => (calm() ? 280 : k === 'claw-flick' ? 320 : 230);      /* ms it holds the sword */
+  function drawArms(u: number, cell: number) {
+    const V = NEU.voidArms; if (!V) return;
+    for (const p of parries()) V.parry(stage, p.kind, beat(p.t), p.lead, letGo(p.kind) / 1000, 'parry' + p.n);
+    V.rest(stage);
+    if (parryClock < parryDur && phase !== 'fly' && !calm()) {
+      V.spark(g, wound.x / cell + 14 * u, wound.y / cell + 3 * u, parryClock / 1000, u, 1);
+      V.spark(g, wound.x / cell + 26 * u, wound.y / cell + 4 * u, (parryClock - letGo(impactKind)) / 1000, u, 0.7);
     }
   }
+  const busyArm = (side: number) => !!NEU.voidArms && parries().some((p) => NEU.voidArms.sides(p.kind).includes(side));
 
   /* where the cube will be: four corners of a box that close in and turn white once it has chosen */
   function drawRam(A: any, cell: number, u: number) {
@@ -567,57 +472,35 @@
     }
   }
   /* two hands, one either side of the sword, and then no room between them */
-  function drawClap(A: any, W: number, h: number, cell: number, u: number) {
-    const a = atk!, x = a.x / cell, y = a.y / cell, wk = a.st === 'wind' ? clamp(a.t / windMs()) : 1, set = wk > LOCK, hw = NEU.cubeCrack.box().half / cell;
-    const grow = a.st === 'wind' ? out3(wk / 0.45) : a.st === 'back' ? 1 - inOut3(a.t / 300) : 1, shut = a.st === 'wind' ? 0 : a.st === 'strike' ? in2(a.t / BLOW.clap) : 1;
-    const j = a.st === 'wind' && set ? Math.sin(a.t * 0.09) * 2 * u : a.st === 'stuck' ? Math.sin(a.t * 0.05) * 2.5 * u : 0;
+  function drawClap(A: any, u: number, cell: number) {
+    const a = atk!, V = NEU.voidArms, x = a.x / cell, y = a.y / cell, wk = a.st === 'wind' ? clamp(a.t / windMs()) : 1, set = wk > LOCK;
     if (a.st === 'wind') for (const d of [-1, 1]) for (let i = 0; i < 3; i++) {      /* arrows closing on it */
       const R = (20 + i * 13 + (set ? 0 : 12 * (1 - wk / LOCK))) * u, s1 = (7 - i * 1.2) * u;
       A.paint(g, [[[x + d * R, y], [x + d * (R + s1), y - s1 * 1.4], [x + d * (R + s1 * 1.7), y - s1 * 1.4], [x + d * (R + s1 * 0.7), y], [x + d * (R + s1 * 1.7), y + s1 * 1.4], [x + d * (R + s1), y + s1 * 1.4]]], set ? BONE : VIOLET, INK, 1.1 * u);
     }
-    for (const side of [-1, 1]) {
-      const q = NEU.cubeCrack.at(side * 1.04, -0.05, 0.15), sx = q[0] / cell, sy = q[1] / cell;
-      const pose = (k: number) => ({ x: x + side * mix(mix(70, 112, out3(wk)), 15, k) * u + side * j, y: y + mix(34, 30, k) * u, a: mix(-1.15, -1.72, k), z: 2.25, curl: mix(0.3, 0.12, k), wig: 0, bend: 0.55, turn: 0.8, lag: 0 });
-      const now = pose(shut), late = pose(Math.max(0, shut - 0.25));
-      if (a.st === 'strike' || a.st === 'stuck' && a.t < 90) for (let i = 0; i < 3; i++) { const yy = y + (i - 1) * 20 * u; A.paint(g, [A.limb([[now.x + side * 20 * u, yy, 2.4 * u], [now.x + side * 92 * u * (a.st === 'stuck' ? 1 - a.t / 90 : 1), yy - 4 * u, 0.2]])], i === 1 ? BONE : VIOLET, null, 0); }
-      A.arm(g, sx, sy, now, late, side, u, grow, W, h);
-      drawCuff(A, sx, sy, Math.atan2(now.y - sy, now.x - sx), Math.min(17 * u, hw * 0.4), grow);
-    }
-    if (a.st === 'stuck' && a.t < 190) { const k = out3(a.t / 190), R = (18 + 46 * k) * u; A.paint(g, [star(x, y - 20 * u, R, R * 0.3, 10, k * 0.5)], k < 0.6 ? BONE : VIOLET, INK, 1.2 * u); A.paint(g, [star(x, y - 20 * u, R * 0.5, R * 0.16, 10, k * 0.5)], INK, null, 0); }
+    if (!V || busyArm(1) || busyArm(-1)) return;
+    if (a.st === 'stuck') V.spark(g, x, y, a.t / 1000, u, 1.9);
+    V.clap(stage, a.st, beat(a.t), windMs() / 1000, LOCK, BLOW.clap / 1000, [x, y], 'clap' + turnN);
   }
 
   /* its claw coming down on you, the mark it comes down on, and the chrome it spits */
-  function drawAtk(A: any, W: number, h: number, cell: number, u: number) {
+  function drawAtk(A: any, cell: number, u: number) {
     for (const d of drops) {
       const x = d.x / cell, y = d.y / cell, v = Math.hypot(d.vx, d.vy), cx = d.vx / v, cy = d.vy / v, w = 1 + 0.16 * Math.sin((d.x + d.y) * 0.05), tail = (k: number, r: number) => [x - cx * k * u, y - cy * k * u, r * u];
       A.paint(g, [A.limb([tail(-7, 1.5), tail(-5, 5 * w), tail(0, 7.5 * w), tail(8, 4.5), tail(17, 1.8), tail(27, 0.2)])], DEEP, INK, 1.4 * u);
       A.paint(g, [A.limb([tail(-5, 2), tail(0, 5 * w), tail(8, 2.4), tail(15, 0.3)])], VIOLET, null, 0);
       A.paint(g, [oval(x + cx * 2 * u - 1.6 * u, y + cy * 2 * u - 1.8 * u, 2.5 * u, 1.8 * u, 0, 8)], BONE, null, 0);
     }
-    if (!atk || atk.st === 'spit' || !A.arm) return;
+    if (!atk || atk.st === 'spit') return;
     if (atk.kind === 'ram') { drawRam(A, cell, u); return; }
-    if (atk.kind === 'clap') { drawClap(A, W, h, cell, u); return; }
-    const box = NEU.cubeCrack.box(), side = atk.side, p = slam(), q = NEU.cubeCrack.at(side * 1.04, -0.05, 0.15), sx = q[0] / cell, sy = q[1] / cell, tx = p.x / cell, ty = p.y / cell;
-    const wk = atk.st === 'wind' ? clamp(atk.t / windMs()) : 1;
-    const ang = Math.atan2(ty - sy, (tx - sx) * side), hw = box.half / cell;
-    /* drawn back high beside the cube, fingers spread; down through the mark; dug in; let go */
-    const up = { x: sx + side * (34 + 16 * out3(wk)) * u, y: sy - (28 + 58 * out3(wk)) * u, a: -1.0 - 0.25 * wk, z: 2.1 + 0.35 * wk, curl: 0.42 - 0.34 * wk };
-    const dn = { x: tx - Math.cos(ang) * side * 44 * u, y: ty - Math.sin(ang) * 44 * u, a: ang, z: 2.6, curl: 0.05 };
-    const at = (k: number) => ({ x: mix(up.x, dn.x, k), y: mix(up.y, dn.y, k) - Math.sin(k * Math.PI) * 22 * u, a: mix(up.a, dn.a, k), z: mix(up.z, dn.z, k), curl: mix(up.curl, dn.curl, k), wig: 0, bend: mix(0.35, 0.7, k), turn: 1, lag: 0 });
-    const k = atk.st === 'wind' ? 0 : atk.st === 'strike' ? in2(atk.t / BLOW.claw) : 1, pose = at(k), late = at(Math.max(0, k - 0.2));
-    if (atk.st === 'wind' && wk > LOCK) { const j = Math.sin(atk.t * 0.09) * 2.2 * u; pose.x += j; pose.y -= j; }
-    if (atk.st === 'stuck') { const j = Math.sin(atk.t * 0.045) * 2.5 * u; pose.curl = 0.5; pose.x -= side * 6 * u + j; pose.bend = 0.5 + j * 0.03; }
-    const grow = atk.st === 'wind' ? (atk.clean ? out3(wk / 0.4) : 1) : atk.st === 'back' ? 1 - inOut3(atk.t / 300) : 1;
+    if (atk.kind === 'clap') { drawClap(A, u, cell); return; }
+    const p = slam(), tx = p.x / cell, ty = p.y / cell, V = NEU.voidArms;
     if (atk.st === 'wind') {                           /* the mark: four claws closing on it, white once it has chosen */
-      const set = wk > LOCK, R = (set ? 21 : mix(40, 23, wk / LOCK)) * u, spin0 = set ? 0.785 : atk.t * 0.004;
+      const wk = clamp(atk.t / windMs()), set = wk > LOCK, R = (set ? 21 : mix(40, 23, wk / LOCK)) * u, spin0 = set ? 0.785 : atk.t * 0.004;
       for (let i = 0; i < 4; i++) {
         const a = spin0 + i * 1.5708, pt = (rr: number, d: number, w: number) => [tx + Math.cos(a + d) * rr, ty + Math.sin(a + d) * rr, w * u];
         A.paint(g, [A.limb([pt(R * 1.35, 0.3, 0.3), pt(R * 1.28, 0.05, 2.6), pt(R, -0.12, 2.2), pt(R * 0.6, -0.1, 0.2)])], set ? BONE : VIOLET, INK, 1.2 * u);
       }
-    }
-    if (atk.st === 'strike' || (atk.st === 'stuck' && atk.t < 120)) for (let i = 0; i < 4; i++) {      /* four rakes through the air */
-      const o = (i - 1.5) * 15 * u, nx = -Math.sin(ang) * o * side, ny = Math.cos(ang) * o, b = at(atk.st === 'stuck' ? clamp(atk.t / 120) * 0.8 : 0);
-      A.paint(g, [A.limb([[b.x + nx * 1.2, b.y + ny * 1.2, 0.2], [mix(b.x, pose.x, 0.6) + nx, mix(b.y, pose.y, 0.6) + ny - 8 * u, (i % 2 ? 1.6 : 2.8) * u], [pose.x + nx, pose.y + ny, 0.4]])], i % 2 ? VIOLET : BONE, null, 0);
     }
     if (atk.st === 'stuck') {                          /* the screen gives where it dug in */
       for (let i = 0; i < 7; i++) {
@@ -625,8 +508,8 @@
         A.paint(g, [A.limb([[tx, ty, 2.2 * u], [tx + Math.cos(m) * l * 0.55, ty + Math.sin(m) * l * 0.55, 1.3 * u], [tx + Math.cos(a) * l, ty + Math.sin(a) * l, 0.2]])], i % 3 ? VIOLET : BONE, null, 0);
       }
     }
-    A.arm(g, sx, sy, pose, late, side, u, grow, W, h);
-    drawCuff(A, sx, sy, Math.atan2(pose.y - sy, pose.x - sx), Math.min(17 * u, hw * 0.4), grow);
+    if (!V || busyArm(atk.side)) return;
+    V.claw(stage, atk.side, atk.st, beat(atk.t), windMs() / 1000, LOCK, BLOW.claw / 1000, [tx, ty], 'claw' + turnN + '.' + atk.left, !atk.clean);
   }
 
   function draw() {
@@ -645,7 +528,8 @@
 
     const x = wound.x / cell, y = wound.y / cell, u = h / 360, still = calm();
 
-    drawAtk(A, W, h, cell, u);                         /* under the split: that is what you have to hit */
+    if (NEU.voidArms) setStage(cell, u);
+    drawAtk(A, cell, u);                         /* under the split: that is what you have to hit */
 
     /* 1. The bleeding void target split on the corner */
     const open = phase === 'stun' ? 1.35 : atk && atk.st === 'spit' && atk.left ? 0.5 + 0.7 * clamp(atk.t / 460) : phase === 'fly' ? 0.65 : 0.32 + (still ? 0 : 0.08 * Math.sin(performance.now() / 180));
@@ -678,8 +562,8 @@
       A.paint(g, [A.limb(pts)], phase === 'fly' ? BONE : VIOLET, null, 0);
     }
 
-    /* 3. Big void arms: anticipation wind-up + smooth whip-through + graceful retract */
-    drawBigArms(A, W, h, cell, u);
+    /* 3. The arms that parry it */
+    drawArms(u, cell);
 
     /* 4. Glowing VOLLEY ring + rally pips around the returning sword */
     if (phase === 'volley' || (phase === 'return' && t / span > 0.6)) {

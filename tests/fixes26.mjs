@@ -48,7 +48,7 @@ const FIXTURE = [
   'js/act4/look-prize.js', 'js/act4/rooms-g.js', 'js/act4/storm.js', 'js/act4/quiz.js', 'js/act4/merchant-duel.js', 'js/act4/merchant-score.js', 'js/act4/rhythm-art.js', 'js/act4/rhythm.js',
   'js/act4/craft.js', 'js/act4/polt-fx.js', 'js/act4/polt-attacks.js', 'js/act4/look-polt.js', 'js/act4/boss-polt.js',
   'js/act4/boss-exo.js', 'js/act4/boss-draedon.js', 'js/act4/boss-rush.js',
-  'js/act4/crack-cine.js', 'js/act4/crack-duel.js', 'js/act4/crack.js', 'js/act4/look-cart.js', 'js/act4/cart.js', 'js/act4/backstage.js',
+  'js/act4/void-arms.js', 'js/act4/crack-cine.js', 'js/act4/crack-duel.js', 'js/act4/crack.js', 'js/act4/look-cart.js', 'js/act4/cart.js', 'js/act4/backstage.js',
   'js/act4/elevator.js', 'js/core/cel.js', 'js/core/cel-view.js', 'js/act4/cel-mode.js', 'js/act4/inventory.js', 'js/act4/shopkit.js', 'js/act4/dummy.js', 'js/core/tphud.js', 'js/game/deck.js',
   'js/act4/look-wex.js', 'js/act4/brambles.js', 'js/act4/roofs.js', 'js/act4/gen-wex-savanna.js', 'js/act4/look-oldwing.js', 'js/act4/look-ramparts.js', 'js/act4/gen-wex-lab.js',
   'js/core/music.js', 'js/core/perf.js', 'js/core/i18n.js', 'js/core/settings.js', 'js/core/menu.js', 'js/core/dev.js'
