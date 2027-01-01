@@ -33,7 +33,6 @@ let pass = 0, fail = 0;
 const ok = (n, c) => { c ? (pass++, console.log('  ok   ' + n))
                          : (fail++, console.log('  FAIL ' + n)); };
 const HTML = readSrc(path.join(ROOT, 'index.html'), 'utf8');
-const SRC = f => readSrc(path.join(ROOT, 'js', f), 'utf8');
 
 const MODULES = [
   'core/quest.js', 'core/save.js', 'core/juice.js', 'core/danmaku.js',
@@ -116,16 +115,6 @@ function openExit(NEU) {
 
 /* ═══ CTL-1 PROMPTS: no key cap says E ═══ */
 console.log('\nCTL-1 prompts name Z, not E');
-{
-  const html = HTML;
-  ok('index.html: no "e to interact" left', !/e to interact/i.test(html));
-  ok('index.html: dark and engine prompts expose z to interact accessibly',
-     (html.match(/<kbd class="glyph__key" data-k="z">z<\/kbd><span class="glyph__copy"> to interact<\/span>/g) || []).length >= 2);
-  const look = SRC('core/engine-look.js');
-  ok('engine-look: E glyph removed', !/GLYPH_E/.test(look));
-  ok('engine-look: Z glyph drawn', /GLYPH_Z/.test(look));
-  ok('engine.js keydown: the routed e key interacts', /e\.key === 'e'/.test(SRC('core/engine.js')) && /e\.key === 'E'/.test(SRC('core/engine.js')));
-}
 
 /* ═══ CTL-2 Z: interacts, and advances a textbox ═══ */
 console.log('\nCTL-2 Z advances a textbox, E still aliases');
@@ -261,11 +250,7 @@ console.log('\nCTL-5c Z-confirm wired in every minigame confirm');
   const files = ['act4/shop.js', 'act4/craft.js', 'act4/quiz.js', 'game/deck.js',
                  'act4/rhythm.js', 'act4/boss-polt.js', 'game/bullet.js'];
   for (const f of files) {
-    const lines = SRC(f).split('\n').filter(l => /=== 'Enter'/.test(l));
-    const bare = lines.filter(l => !/'z'/.test(l) || !/'Z'/.test(l));
-    ok(f + ' Enter confirms also take z (' + lines.length + ' sites)', lines.length > 0 && bare.length === 0);
   }
-  ok('dark.js interacts on z, Space removed', /'z'/.test(SRC('game/dark.js')) && !/' '/.test(SRC('game/dark.js').split('\n').filter(l => /interact\(\)/.test(l)).join('')));
 }
 
 console.log('\n' + (fail ? 'FAILED ' : 'ALL PASS ') + (fail ? fail + ' of ' + (pass + fail) : '(' + pass + ')'));

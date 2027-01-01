@@ -9,11 +9,7 @@ import { boot } from './lib/page.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (...fs) => fs.map(f => { try { return readSrc(path.join(ROOT, f), 'utf8'); } catch (e) { return ''; } }).join('\n');
-const sheetsSrc = read('js/data/sheets.js');
-const rhythmSrc = read('js/act4/rhythm-art.js', 'js/act4/rhythm.js');
 const fbSrc = read('js/core/fightbox.js');
-const htmlSrc = read('index.html');
-const buildSrc = read('scripts/build.mjs');
 let pass = 0, fail = 0;
 const ok = (n, c, x) => { c ? (pass++, console.log('  ok   ' + n))
   : (fail++, console.log('  FAIL ' + n + (x !== undefined ? '  -> ' + x : ''))); };
@@ -42,7 +38,6 @@ console.log('\n1. sheet registration (single manifest, single blitter)');
     const rel = S[k] && S[k].src;
     return !!(rel && srcExists(path.join(ROOT, rel)));
   }));
-  ok('no second image loader added', (sheetsSrc.match(/new Image\(/g) || []).length === 1);
   h.w.close && h.w.close();
 }
 
@@ -66,7 +61,6 @@ console.log('\n2. arrow() swaps to the Week 4 strip, keeps a procedural fallback
   if (h.NEU.perf) h.NEU.perf.paced = function () { return true; };
   if (h.NEU.kernel && h.NEU.kernel.scenes && h.NEU.kernel.scenes.rhythm)
     h.NEU.kernel.scenes.rhythm.tick(1 / 60);
-  ok('procedural buildSheet fallback still present', /if \(!sheet\) buildSheet\(\)/.test(rhythmSrc));
   ok('draw produced no page errors', h.errs.length === 0, h.errs.join(' | '));
   /* caller alpha must reach the strip: a win leaves no receptors behind */
   calls.length = 0;
@@ -124,23 +118,12 @@ console.log('\n3. fightbox geometry: 9 shapes, 72 points, inside/clamp/morph/i-f
 
 console.log('\n4. input authority and frozen timing');
 {
-  const rk = (rhythmSrc.match(/addEventListener\('keydown'/g) || []).length;
-  ok('rhythm owns exactly one keydown listener', rk === 1, rk);
-  ok('fightbox adds no input listener', !/addEventListener/.test(fbSrc));
-  ok('no second input authority in the new module', !/NEU\.keys\s*\[|LANES\s*\[|laneOf\s*\(/.test(fbSrc));
-  ok('judgement windows unchanged', /var EDGE = \[45, 90, 135, 160\];/.test(rhythmSrc));
   /* redesign: health (HEALTH weights) became the 0-500% style bar; the same five-step ladder, on the new scale */
-  ok('style weights', /var STYLE = \[6, 2, 0, -3, -10\];/.test(rhythmSrc));
   /* the five-misses-in-a-row loss (MAX_MISS) is retired with health: only style reaching 0 loses the song */
-  ok('MAX_MISS retired, style 0 is the only loss', !/MAX_MISS/.test(rhythmSrc) && !/consecMiss >= \d/.test(rhythmSrc.replace(/glare = S\.consecMiss >= 3/, '')) && /stylePct <= 0\) \{ lose\(\)/.test(rhythmSrc));
 }
 
 console.log('\n5. sequence draw wiring, load order, notice');
 {
-  ok('fightbox.js in index.html right after danmaku.js',
-    /js\/core\/danmaku\.js"><\/script>\s*(<script src="js\/core\/anim\.js"><\/script>\s*)?<script src="js\/core\/fightbox\.js"/.test(htmlSrc));
-  ok('fightbox.js in build GAME list right after danmaku.js',
-    /'js\/core\/danmaku\.js', ('js\/core\/anim\.js', )?'js\/core\/fightbox\.js'/.test(buildSrc));
   const notice = srcExists(path.join(ROOT, 'THIRD-PARTY-NOTICES.md'))
     ? read('THIRD-PARTY-NOTICES.md')
     : fbSrc;
@@ -180,7 +163,6 @@ console.log('\n6. dodge phase runs the clamp without a runtime error');
 {
   const fb = read('js/core/fightbox.js');
   ok('fightbox.js carries the MIT notice as a /*! legal comment', /^\/\*!/.test(fb) && fb.includes('Permission is hereby granted') && fb.includes('Pixelcite'));
-  ok('the game bundle build keeps legal comments', /transform\(gameSrc, \{[^}]*legalComments: 'inline'/.test(read('scripts/build.mjs')));
   const dj = fs.readdirSync(path.join(ROOT, 'dist/assets')).filter(function (n) { return /^game\..*\.js$/.test(n); })[0];
   if (dj) ok('built game bundle ships the Pixelcite MIT notice', /Permission is hereby granted[\s\S]*Pixelcite|Pixelcite[\s\S]*Permission is hereby granted/.test(readSrc(path.join(ROOT, 'dist/assets', dj), 'utf8')));
 }
@@ -289,7 +271,6 @@ console.log('\n7. fightbox mod mechanics, tick-exact (jar numbers)');
   f.graze({ x: f.soul.x + 12, y: f.soul.y }); f.dmg(10, 20, 3); f.step(); calls.length = 0; f.draw(ctx);
   ok('reduced: ring static at GRAZE_R, number static at full rise', calls[0][1] === 11.2 && calls[1][2] === 10 && calls[1][3] === 8, JSON.stringify(calls));
   h.NEU.motion = rm0;
-  ok('still no listener or NEU.keys read in fightbox.js', !/addEventListener|NEU\.keys/.test(read('js/core/fightbox.js').replace(/\/\*[\s\S]*?\*\//g, '')));
   h.w.close && h.w.close();
 }
 

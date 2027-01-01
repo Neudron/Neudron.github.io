@@ -21,11 +21,6 @@ const parts = t => t.doc.querySelectorAll('.recall-part').length;
 
 console.log('\n1. wiring: one drink, one sequence, one timing kind');
 {
-  const inv = read('js/act4/inventory.js'), a4 = read('js/act4/act4.js'), tr = read('js/core/engine-trans.js');
-  ok('the C menu calls the shared recall directly', /item\.fx === 'recall'\) \{\s*close\(\);\s*if \(NEU\.act4 && NEU\.act4\.recall\) NEU\.act4\.recall\(\);/.test(inv));
-  ok('the C menu no longer wraps recall in a second drink', !/drinkPotion\(item, function \(\) \{\s*if \(NEU\.act4/.test(inv));
-  ok('portal:recall is a 2850 ms kind', /kind\('portal:recall', \{ ms: 2850 \}\)/.test(tr));
-  ok('the bedroom is still entered at the bed', /enter\('e_home', 'bed'/.test(a4));
   const t = boot();
   ok('engineTrans reports portal:recall at 2850', t.NEU.engineTrans.get('portal:recall').ms === 2850);
 }

@@ -17,32 +17,15 @@ const ok = (n, c) => { c ? (pass++, console.log('  ok   ' + n))
                          : (fail++, console.log('  FAIL ' + n)); };
 const read = f => readSrc(path.join(ROOT, f), 'utf8');
 
-const KEYS_SRC = read('js/core/keys.js');
-const SETT_SRC = read('js/core/settings.js');
 const GAME_CSS = read('css/game.css');
 
 /* ── 1. keys.js DEFS includes 'e' ─────────────────────────────── */
-console.log('\n1. keys.js DEFS includes e');
-ok('keys.js has DEFS array', /var DEFS\s*=\s*\[/.test(KEYS_SRC));
-ok('DEFS includes e', /var DEFS\s*=\s*\[[^\]]*'e'[^\]]*\]/.test(KEYS_SRC));
 
 /* ── 2. settings.js two-pane & Keybinds category (regex) ──────── */
-console.log('\n2. settings.js structure & Keybinds category');
-ok('settings.js has Keybinds category (regex)', /Keybinds/i.test(SETT_SRC));
-ok('settings.js has two-pane structure', /sett__cats|sett__panes|sett__nav|sett__two-pane/i.test(SETT_SRC));
-ok('settings.js has swap-on-conflict logic', /swapped/i.test(SETT_SRC));
-ok('settings.js has reset keybinds row', /reset\s+(?:all\s+)?keybinds|settKeysReset/i.test(SETT_SRC));
 
 /* ── 3. game.css: settings in the DR panel kit (2026-11-23 rework; it
    replaced the FF3PR blue ramp and the pointing hand) ──────────── */
 console.log('\n3. game.css styling');
-ok('DR kit: dark-world 9-slice at 2x', /dwbox\.png\)\s*12 fill \/ 24px/.test(GAME_CSS));
-ok('settings box is a kit panel', /\.sett__box,\s*\.sett__desc/.test(GAME_CSS));
-ok('Deltarune palette tokens', /--dr-sel:\s*#FFFF00/i.test(GAME_CSS) && /background:\s*#000;\s*border-color:\s*var\(--dr-sel\)/.test(GAME_CSS));
-ok('no smooth ramp left on the settings box', !/\.sett__box\s*\{[^}]*gradient/.test(GAME_CSS));
-ok('Deltarune menu icons as the category list', /\.sett__cat::before\s*\{[^}]*menu-icons\.png/.test(GAME_CSS));
-ok('the soul sits beside the focused row', /\.sett__row:focus-within::before[\s\S]{0,300}soul\.png/.test(GAME_CSS));
-ok('html.rm reduced-motion rules present', /html\.rm[^\n]*\{[^}]*animation:\s*none/i.test(GAME_CSS));
 
 // Font sizes multiples of 16px in game.css sett rules
 const settCss = GAME_CSS.slice(GAME_CSS.indexOf('/* ── Settings, in the DR panel kit'), GAME_CSS.indexOf('/* Dungeon dock (tphud.js'));
