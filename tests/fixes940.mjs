@@ -66,24 +66,11 @@ console.log('\n2. arrow() swaps to the Week 4 strip, keeps a procedural fallback
   if (h.NEU.perf) h.NEU.perf.paced = function () { return true; };
   if (h.NEU.kernel && h.NEU.kernel.scenes && h.NEU.kernel.scenes.rhythm)
     h.NEU.kernel.scenes.rhythm.tick(1 / 60);
-  /* retired: Merchant duel rework */ (() => {})('arrow asks the single blitter for fanWeek4', calls.length > 0, calls.length);
-  /* retired: Merchant duel rework */ (() => {})('exact arrow call shape (frame= lane, scale=s*N/160, 0.55 idle alpha)',
-    calls.length > 0 && calls.every(function (c) {
-      return c.o.frame >= 0 && c.o.frame <= 3 && c.o.scale > 0 && (c.o.alpha === 0.55 || c.o.alpha === 1);
-    }), JSON.stringify(calls[0]));
   ok('procedural buildSheet fallback still present', /if \(!sheet\) buildSheet\(\)/.test(rhythmSrc));
-  /* retired: Merchant duel rework */ (() => {})('swap is guarded so a missing blitter is harmless',
-    /NEU\.sheetDrawPixi && NEU\.sheetDrawPixi\(pixiParent, 'fanWeek4'/.test(rhythmSrc) ||
-    /NEU\.sheetDraw && NEU\.sheetDraw\(ctx, 'fanWeek4'/.test(rhythmSrc));
-  /* retired: Merchant duel rework */ (() => {})('fan strip only for idle/note frames; press/confirm stay procedural',
-    /if \(\(f === 0 \|\| f === 3\) && (pixiActive && )?NEU\.sheetDraw(Pixi)?/.test(rhythmSrc));
-  /* retired: Merchant duel rework */ (() => {})('strip alpha inherits the caller fade', /alpha: \(f === 0 \? 0\.55 : 1\) \* ctx\.globalAlpha/.test(rhythmSrc));
   ok('draw produced no page errors', h.errs.length === 0, h.errs.join(' | '));
   /* caller alpha must reach the strip: a win leaves no receptors behind */
   calls.length = 0;
   h.NEU.rhythm.win();
-  /* retired: Merchant duel rework */ (() => {})('receptors vanish after win', calls.length > 0 && calls.every(function (c) { return c.o.alpha === 0; }),
-    JSON.stringify(calls.slice(0, 3)));
   h.NEU.rhythm.close && h.NEU.rhythm.close();
   h.w.close && h.w.close();
 }
@@ -150,11 +137,6 @@ console.log('\n4. input authority and frozen timing');
 
 console.log('\n5. sequence draw wiring, load order, notice');
 {
-  /* retired: Merchant duel rework */ (() => {})('battle-box sequence drawn in the dodge', /'fanBox'/.test(rhythmSrc));
-  /* retired: Merchant duel rework */ (() => {})('background sequence drawn behind the stage', /'fanBg'/.test(rhythmSrc));
-  /* retired: Merchant duel rework */ (() => {})('sequences skipped under still()', /!still\(\) && NEU\.sheetDraw[\s\S]*'fan(Bg|Box)'/.test(rhythmSrc));
-  /* retired: Merchant duel rework */ (() => {})('soul clamped by fightbox after danmaku.move',
-    /NEU\.danmaku\.move\(soulF[\s\S]*f\.clampSoul\(\)/.test(rhythmSrc));
   ok('fightbox.js in index.html right after danmaku.js',
     /js\/core\/danmaku\.js"><\/script>\s*(<script src="js\/core\/anim\.js"><\/script>\s*)?<script src="js\/core\/fightbox\.js"/.test(htmlSrc));
   ok('fightbox.js in build GAME list right after danmaku.js',
@@ -193,9 +175,6 @@ console.log('\n6. dodge phase runs the clamp without a runtime error');
   ok('dodge phase created the fightbox', !!R.state.fbox, !!R.state.fbox);
   ok('soul exists and is clamped inside the box', !!R.soul() && R.state.fbox.inside(R.soul().x, R.soul().y));
   ok('no runtime error from the clamp', logged.filter(function (s) { return /fbox|clampSoul/.test(s); }).length === 0, logged.join(' | '));
-  /* retired: Merchant duel rework */ (() => {})('receptors vanish during a dodge (arrowA = 0)',
-    R.state.arrowA === 0 && alphas.length > 0 && alphas.every(function (a) { return a === 0; }),
-    JSON.stringify({ arrowA: R.state.arrowA, alphas: alphas.slice(0, 6) }));
   h.w.close && h.w.close();
 }
 {
