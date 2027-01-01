@@ -1378,7 +1378,7 @@
      One eye every 70 f; the middle eye stays shut in a combo. Dodge: step
      under an eye as its ring closes, then move with the arc it throws. */
   ATK.ArcingEyeStarbursts = function (st) {
-    var f = st.f, k, i, j, e, N = 27, T = 70, tap = 6.91;
+    var f = st.f, k, i, e, N = 27, T = 70, tap = 6.91;
     if (f === 0) {
       st.p.eyes = [];
       for (k = 0; k < 3; k++) st.p.eyes.push({ x: A.AX + A.AW * (0.2 + 0.3 * k), y: A.AY + 14, at: 60 + k * T });

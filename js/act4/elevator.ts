@@ -453,7 +453,7 @@
   function shine(name) {
     var c = mk(W, H), g = c.getContext('2d'), L = lampsFor(name), n = Number(name.charAt(1)) || 0, out = name.charAt(0) === 'o', red = name.charAt(0) === 'r';
     var dark = !red && !out && name !== 'warm' && name !== 'half' && name !== 'zero';
-    var x, y, i, j, a, m, l, hue, best, nx, ny, nz, zx, zy, X, Y, Z, lx, ly, lz, d, v, sum, col, last, from, hole = out;
+    var x, y, i, j, a, m, l, hue, best, nx, ny, zx, zy, X, Y, Z, lx, ly, lz, d, v, sum, col, last, from, hole = out;
     for (y = 0; y < H; y++) {
       last = ''; from = 0;
       for (x = 0; x <= W; x++) {
@@ -463,7 +463,7 @@
           a = near[i] ? { p: 5, X: (x - VX) / 1.5, Y: (y - VY) / 1.5, z: 200 } : place(x, y);
           zx = x > 0 && x < W - 1 ? Math.max(-3, Math.min(3, high[i - 1] - high[i + 1])) : 0;
           zy = y > 0 && y < H - 1 ? Math.max(-3, Math.min(3, high[i - W] - high[i + W])) : 0;
-          nx = zx * 0.34; ny = zy * 0.34; nz = 1;
+          nx = zx * 0.34; ny = zy * 0.34;
           /* light is sampled per board, so its steps follow the joinery */
           X = Math.round(a.X / 6) * 6; Y = Math.round(a.Y / 6) * 6; Z = a.p && a.p < 5 ? Math.round(a.z / 9) * 9 : a.z;
           sum = tone[i] * 0.62 - ny * 0.7 - nx * 0.4; hue = 3; best = 0.42;
@@ -492,7 +492,7 @@
   }
   /* the view the doors open on: the foot of the mountain, in the level's own night blues */
   function bakeVista() {
-    var c = mk(W, H), g = c.getContext('2d'), SKY = ['#0c1626', '#102036', '#152c44', '#1c3b52', '#285064', '#3a6a7a'], i, x, y, h, k, a, b, top;
+    var c = mk(W, H), g = c.getContext('2d'), SKY = ['#0c1626', '#102036', '#152c44', '#1c3b52', '#285064', '#3a6a7a'], i, x, y, h, k, a, b;
     var cut = [0, 62, 104, 136, 160, 178];
     for (i = 0; i < 6; i++) for (x = 0; x < W; x += 24) F(g, x, i ? cut[i] + ((hs(x / 72 | 0, i, 3) * 3) | 0) * 2 : 0, 24, 100, SKY[i]);
     for (i = 0; i < 34; i++) { x = (hs(i, 1, 2) * 476) | 0; y = (hs(i, 2, 2) * 96) | 0; k = hs(i, 3, 2); F(g, x, y, k > 0.8 ? 2 : 1, k > 0.8 ? 2 : 1, k > 0.5 ? '#cfe3ea' : '#7396aa'); }

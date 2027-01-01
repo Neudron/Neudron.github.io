@@ -93,7 +93,7 @@
   /* A seam is a two-way, non-cinematic edge with named spawns on both sides.
      gate, when given, must be the lock name on the forward edge. */
   function isSeamEligible(source, target, gate) {
-    var a = get(source), b = get(target), fwd = null, back = null, i, e;
+    var a = get(source), b = get(target), fwd = null, back = null, i;
     if (!a || !b || a.id === b.id) return false;
     for (i = 0; i < a.exits.length; i++) if (a.exits[i].to === b.id) { fwd = a.exits[i]; break; }
     for (i = 0; i < b.exits.length; i++) if (b.exits[i].to === a.id) { back = b.exits[i]; break; }

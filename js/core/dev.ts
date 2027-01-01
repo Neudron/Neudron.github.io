@@ -100,7 +100,7 @@
     if (NEU.act4 && NEU.act4.install) NEU.act4.install();
     /* Clear everything the table owns, so the target is exact rather than
        "whatever was already done plus this". */
-    var ids = [], flags = [], items = [], i, j, st;
+    var ids = [], flags = [], items = [], i, st;
     for (i = 0; i < CHAIN.length; i++) {
       st = CHAIN[i];
       (st.marks || []).forEach(function (m) { ids.push(m); });

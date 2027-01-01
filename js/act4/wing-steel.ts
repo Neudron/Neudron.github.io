@@ -86,7 +86,7 @@
       var warn = beat ? Math.round(c.d(44, 20)) : 80, at = Math.min(beat, n - 2), late = beat > 4 && at < n - 2;
       for (var i = 0; i < n; i++) {
         if (i === at || i === at + 1) continue;
-        var w = Math.min(cw, q.w - i * cw), h = q.h, top = 0;
+        var w = Math.min(cw, q.w - i * cw), h = q.h;
         if (late && i === at + 2) continue;
         c.hz({ k: 'zone', skin: 'field', x: q.x0 + i * cw + w / 2, y: q.y0 + h / 2, w: w - 8, h: h - 4, warn: warn, on: 10, off: 8 });
       }

@@ -508,7 +508,7 @@
     return height(s) * 1.25;
   }
   function draw() {
-    var s = S0, K = NEU.cartLook, i, e, d, z, sc, rsc, list: any[] = [], carts: any[] = [], pits: any[] = [], hot = [false, false, false, false], L, shook, frame = s.f;
+    var s = S0, K = NEU.cartLook, i, e, d, z, sc, rsc, list: any[] = [], carts: any[] = [], pits: any[] = [], hot = [false, false, false, false], shook, frame = s.f;
     if (!ctx || !K || !K.bake()) { if (ctx) { ctx.fillStyle = '#05030a'; ctx.fillRect(0, 0, W, H); present(); } return; }
     if (!ART) makeArt();
     sc = S[frame];
@@ -521,7 +521,7 @@
       if (d > 420 && e.k !== 'R') continue;
       if (d < -330) continue;
       (function (e, d, i) {
-        var z = zOf(e.f), L = e.k === 'b' ? 0 : laneOf(e, s.side), z0, z1, r, m, k;
+        var z = zOf(e.f), L = e.k === 'b' ? 0 : laneOf(e, s.side), z0, z1, r, m;
         if (e.k === 'g') {
           z0 = zOf(e.f - 3); z1 = zOf(e.f + 9);
           if (z1 > 0.8 && z0 < 20) pits.push([sc + z0 - sc + rsc, sc + z1 - sc + rsc]);

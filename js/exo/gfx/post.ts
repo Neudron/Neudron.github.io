@@ -101,7 +101,6 @@ export class Post {
   private down: Quad; private blurA: Quad; private blurB: Quad; private comp: Quad;
   private warps = Array.from({ length: WARPS }, () => ({ x: 0, y: 0, t: 1, life: 0, r: 0, s: 0 })); private wi = 0; private hi = 0; private impactT = 0; private flashV = 0;
   private clearScene = [0.0196, 0.0235, 0.043, 1]; private clearBlack = [0, 0, 0, 1];
-  private aw = 8; private ah = 8;
 
   constructor() {
     this.out.dynamic = true;   /* a sprite shows it: the sprite has to hear about resizes */
@@ -116,7 +115,6 @@ export class Post {
     }, { uScene: this.scene.source, uNear: this.q2.source, uWide: this.q3.source });
   }
   size(aw: number, ah: number): void {
-    this.aw = aw; this.ah = ah;
     const qw = Math.ceil(aw / 4), qh = Math.ceil(ah / 4);
     for (const t of [this.out, this.scene, this.add]) t.resize(aw, ah);
     for (const t of [this.q1, this.q2, this.q3]) t.resize(qw, qh);

@@ -349,7 +349,7 @@
   function hoodSprite(pose) {
     if (hoodSp[pose] || !NEU.roomArt) return hoodSp[pose];
     hoodSp[pose] = NEU.roomArt.sprite('vzs:hood' + pose, 28, 40, 14, 38, function (R) {
-      var i, y, hw, cx, l, w, u, x, c, up;
+      var i, hw, cx, l, w, u, x, c, up;
       for (i = 0; i < 34; i++) {
         up = i < 14 ? pose : 0;
         hw = HOOD_HW[i];

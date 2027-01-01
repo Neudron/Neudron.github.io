@@ -18,7 +18,7 @@
   'use strict';
 
   var NEU = window.NEU = window.NEU || {};
-  var el = null, fill = null, num = null, deltaEl = null, tierEl = null, chips = {}, hpEl = null, hpnEl = null, hpRowEl = null, useEl = null, clear = false, hs = 1, dock = false, hpShown = -1, hpMax = 0, hurtT = 0;
+  var el = null, fill = null, num = null, deltaEl = null, tierEl = null, chips = {}, hpEl = null, hpnEl = null, hpRowEl = null, clear = false, hs = 1, dock = false, hpShown = -1, hpMax = 0, hurtT = 0;
   var hpRect = null, hpRectAt = 0, lastNum = '', lastFillW = '', lastFillH = '';
   addEventListener('resize', function () { hpRect = null; }, { passive: true });
   var shown = 0, kit = null, chip = null, demo = false;
@@ -67,7 +67,7 @@
     deltaEl = el.querySelector('.tphud__delta'); tierEl = el.querySelector('.tphud__tier');
     var nodes = el.querySelectorAll('.tphud__chip');
     for (i = 0; i < nodes.length; i++) chips[SLOTS[i].key] = nodes[i];
-    hpRowEl = el.querySelector('.tphud__hprow'); hpEl = el.querySelector('.tphud__hp'); useEl = el.querySelector('.tphud__use'); hpnEl = el.querySelector('.tphud__hpn');
+    hpRowEl = el.querySelector('.tphud__hprow'); hpEl = el.querySelector('.tphud__hp'); hpnEl = el.querySelector('.tphud__hpn');
     /* the YOU tab and the HP label read as the Console panel's: a word, or its pixel glyph under compact hints */
     label(el.querySelector('.tphud__tab'), 'player', 'YOU'); label(el.querySelector('.tphud__hl'), 'heart', 'HP');
     el.addEventListener('click', onDockClick);

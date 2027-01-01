@@ -73,7 +73,7 @@
     R(-16, -3, 32, 3, '#3A3430'); R(-16, -3, 32, 1, '#7A7268');
   }
   function paintEasel(R) {
-    var i, x, my;
+    var i, x;
     sh(R, 0, 0, 9, 2);
     for (i = 0; i < 18; i++) {
       x = Math.floor(i * 6 / 17);
@@ -661,7 +661,7 @@
     pts = boltPts();
     bart = {
       bg: bbake(640, 360, function (g) {
-        var x, i, hgt;
+        var x, hgt;
         rr(g, 0, 0, 640, 360, '#0A0A12');
         rr(g, 0, 90, 640, 90, '#0E0E18'); rr(g, 0, 180, 640, 90, '#12121C'); rr(g, 0, 270, 640, 90, '#181824');
         for (x = 0; x < 640; x += 16) { hgt = 40 + ((x * 7) % 31) + (x > 200 && x < 420 ? 20 : 0); rr(g, x, 330 - hgt, 16, hgt + 30, '#0A0A10'); }

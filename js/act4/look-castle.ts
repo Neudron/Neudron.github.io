@@ -741,7 +741,7 @@
       well(R, g, wx, wy);
     },
     b5_two: function (R, g, ax, ay, room, at) {
-      var X = function (t) { return (ax + t) * T; }, B = (ay + 2) * T, x, y, i;
+      var X = function (t) { return (ax + t) * T; }, B = (ay + 2) * T;
       lancet(R, X(4) + 8, B, 12, 18, STONE, GLASS.amber); lancet(R, X(17) + 8, B, 12, 18, STONE, GLASS.amber);
       moonPatch(g, X(4) + 10, B + 2, 14, 12, 0.3, ['#F0D8A8', '#C8D0F0'], 0.22); moonPatch(g, X(17) + 10, B + 2, 14, 12, 0.3, ['#F0D8A8', '#C8D0F0'], 0.22);
       shelfFace(R, X(6), B - 29, 62, 30, 3); shelfFace(R, X(12) + 2, B - 29, 62, 30, 3);
@@ -766,7 +766,7 @@
       cobweb(R, g, X(1), B, false); cobweb(R, g, X(21), B, true); cobweb(R, g, X(12) + 14, B, false);
     },
     b7_altar: function (R, g, ax, ay) {
-      var X = function (t) { return (ax + t) * T; }, B = (ay + 2) * T, cx = X(21) + 8, cy = (ay + 8) * T, i;
+      var X = function (t) { return (ax + t) * T; }, B = (ay + 2) * T, cx = X(21) + 8, cy = (ay + 8) * T;
       /* the ring round the altar: ash in drifts, scorched flags inside it, never swept */
       field(R, cx - 78, cy - 54, 156, 112, function (px, py) {
         var q = Math.hypot((px - cx) * 0.7, py - cy) + vn(px, py, 10, 69) * 9 - 4.5;
@@ -786,7 +786,7 @@
       cobweb(R, g, X(1), B, false); cobweb(R, g, X(43), B, true);
     },
     b8_hall: function (R, g, ax, ay, room, at) {
-      var B = 6 * T, W0 = T, W1 = 28 * T, CX = 14.5 * T, H = room.h * T, i, y;
+      var B = 6 * T, W0 = T, W1 = 28 * T, CX = 14.5 * T, i, y;
       /* graves let into the side aisles, and cold window light lying across the pews */
       for (y = 40; y > 9; y -= 5) { ledger(R, W0 + 1, (y - 2) * T, y); ledger(R, W1 - 17, (y - 4) * T, y + 1); }
       for (y = 37; y > 8; y -= 6) {

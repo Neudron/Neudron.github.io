@@ -1,5 +1,5 @@
 /* Paints one 512 px chunk of a place, a few tile rows at a time, so a new room never costs a frame. No Pixi in here: node can run it. */
-import { INK, away, beam, bayOf, cellAt, drop, lay, look, mass, onto, px, rock, spikes, tone, wallAt, wipe, within, hash, type Bay, type Place, type Plate, type Tone } from './paint.ts';
+import { INK, away, beam, bayOf, cellAt, drop, lay, look, mass, onto, rock, spikes, tone, wallAt, wipe, within, hash, type Bay, type Place, type Plate, type Tone } from './paint.ts';
 import { WALLS } from './walls/index.ts';
 import { LAMPS, THINGS, wicks } from './things.ts';
 import type { Lamp, Prop } from '../types.ts';

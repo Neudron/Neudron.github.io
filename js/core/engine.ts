@@ -1115,11 +1115,11 @@
       var fromX = Math.round(px * S) - Math.round((camX + kickX) * S);
       var fromY = Math.round(py * S) - Math.round((camY + kickY) * S);
       hideTransitionPlayer = true; draw(frameNow); hideTransitionPlayer = false;
-      var tc = snapshotInto(transitionCanvas);
+      snapshotInto(transitionCanvas);
       land(id, spawn);
       if (!transitionNewCanvas) transitionNewCanvas = document.createElement('canvas');
       hideTransitionPlayer = true; draw(frameNow); hideTransitionPlayer = false;
-      tc = snapshotInto(transitionNewCanvas);
+      snapshotInto(transitionNewCanvas);
       if (T.start(kind, transitionCanvas, dir, reduced, transitionNewCanvas)) {
         transitionPlayer = { x: fromX, y: fromY,
           toX: Math.round(px * S) - Math.round((camX + kickX) * S),

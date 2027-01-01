@@ -653,7 +653,7 @@
   }
 
   function garden(R) {
-    var x, y, i, j, X1 = OW - OX, Y1 = OH - OY;
+    var x, y, i, j, X1 = OW - OX;
     /* hills, a village asleep on them, then the wood */
     for (x = -OX; x < X1; x += 2) { y = ridge(x); R(x, y, 2, 50 - y, '#34335A'); R(x, y, 2, 2, '#4C4A76'); var y2 = 30 + ((ridge(x * 1.7 + 90) - 20) >> 1); R(x, y2, 2, 50 - y2, '#2B3352'); R(x, y2, 2, 1, '#3E4A6C'); }
     [[-64, 0], [-54, 1], [-41, 0], [206, 1], [326, 0], [-190, 1]].forEach(function (p) {

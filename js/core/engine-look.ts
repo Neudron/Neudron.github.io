@@ -1921,7 +1921,7 @@
   function surroundPixi(root, name, x, y, rw, rh, w, h, S) {
     if (!SURROUND[name]) return false;
     if (x <= -24 && y <= -24 && x + rw >= w + 24 && y + rh >= h + 24) return true;
-    var gfx = NEU.gfx, pixi = gfx.pixi;
+    var gfx = NEU.gfx;
     var layer = acquirePixi(root, 'Container');
     layer.position.set(x, y);
     layer.scale.set(S, S);
@@ -1962,7 +1962,7 @@
 
   function drawAnimatedPixi(root, room, ts, tsName, camX, camY, S, now, v) {
     if (reduced) return;
-    var gfx = NEU.gfx, pixi = gfx.pixi, p = palette(tsName, ts);
+    var p = palette(tsName, ts);
     var x0 = Math.max(0, Math.floor(camX / T)), y0 = Math.max(0, Math.floor(camY / T));
     var x1 = Math.min(room.w - 1, Math.ceil((camX + v.w) / T)), y1 = Math.min(room.h - 1, Math.ceil((camY + v.h) / T));
     var t = now / 1000, g = null;
@@ -1981,7 +1981,7 @@
   }
 
   function stampPixi(root, rows, pal, cx, cy, s, opts) {
-    var gfx = NEU.gfx, pixi = gfx.pixi;
+    var gfx = NEU.gfx;
     var h = rows.length, w = rows[0].length;
     var flip = opts && opts.flip, dy = (opts && opts.dy) || 0, sq = opts && opts.squash;
     var x0 = Math.round(cx - w * s / 2), y0 = Math.round(cy - h * s) + dy * s;
@@ -2008,7 +2008,6 @@
   }
 
   function shadowPixi(root, cx, cy, wWorld, s, alpha) {
-    var pixi = NEU.gfx.pixi;
     var w = Math.max(2, Math.round(wWorld)), h = Math.max(1, Math.round(wWorld / 4));
     var a = alpha === undefined ? 0.38 : alpha;
     var g = acquirePixi(root, 'Graphics');
@@ -2185,7 +2184,7 @@
       }
       g.globalCompositeOperation = 'source-over';
     }
-    var gfx = NEU.gfx, pixi = gfx.pixi, justCreated = false;
+    var gfx = NEU.gfx, justCreated = false;
     var tex = gfx.texture('engine/light/' + W + 'x' + H, function () { justCreated = true; return lcv; });
     if (dirty && !justCreated) tex.source.update();
     tex.source.scaleMode = 'nearest';
@@ -2201,7 +2200,7 @@
 
   function weatherDrawPixi(root, camX, camY, S, w, h) {
     if (!wKind || reduced || wAlpha <= 0) return;
-    var pixi = NEU.gfx.pixi, i, p, x, y;
+    var i, p, x, y;
     var g = acquirePixi(root, 'Graphics'), addG = null;
     if (wAlpha < 1) g.alpha = wAlpha;
     for (i = 0; i < parts.length; i++) {
@@ -2397,7 +2396,6 @@
   }
 
   function drawPromptPixi(root, cx, cy, s, t) {
-    var pixi = NEU.gfx.pixi;
     var u = Math.max(2, Math.round(s * 0.75));
     var bob = reduced ? 0 : Math.round(Math.sin(t * 5) * u * 0.6);
     var w = 9 * u, h = 9 * u, x = Math.round(cx - w / 2), y = Math.round(cy - h) + bob;
@@ -2428,7 +2426,6 @@
 
   function drawIrisPixi(root, w, h, cx, cy, k) {
     if (k <= 0) return;
-    var pixi = NEU.gfx.pixi;
     var g = acquirePixi(root, 'Graphics');
     if (k >= 1) { g.rect(0, 0, w, h).fill(0x050507); return; }
     var R = Math.sqrt(w * w + h * h);

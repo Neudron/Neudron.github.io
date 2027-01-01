@@ -521,7 +521,7 @@
     return rows;
   }
   function vCarve(rows, path) {
-    var i, x, y, ax, ay, bx, by, dx, dy, sx, sy, n, k;
+    var i, x, y, ax, ay, bx, by, dx, dy, n, k;
     for (i = 0; i + 1 < path.length || (i === 0 && path.length === 1); i++) {
       ax = path[i][0]; ay = path[i][1];
       bx = path[i + 1] ? path[i + 1][0] : ax; by = path[i + 1] ? path[i + 1][1] : ay;

@@ -541,15 +541,6 @@
     return true;
   }
 
-  /* Double-tap a direction to dash (Terraria's Shield of Cthulhu). Off now:
-     TAP is 0 and the dash is X only. Kept so an old caller cannot break. */
-  function tap(F, k) {
-    var dbl = F.tapK === k && F.clock - F.tapAt < 0;
-    F.tapK = dbl ? '' : k; F.tapAt = F.clock;
-    if (!dbl || (F.mode === 'blue' && (k === 'up' || k === 'down'))) return false;
-    return dash(F, k === 'right' ? 1 : k === 'left' ? -1 : 0, k === 'down' ? 1 : k === 'up' ? -1 : 0);
-  }
-
   /* Red: free 8-way. Blue: gravity, up (or keys.jump) jumps, letting go
      early cuts the jump, and it lands on the box floor or on any
      { x, y, w } platform a pattern passes in. */
@@ -603,12 +594,6 @@
     }
   }
 
-  function adrenaline(F) {
-    if (F.adren < 1 || F.adrenT > 0) return false;
-    F.adren = 0; F.adrenT = ADREN_ON;
-    if (NEU.juice) NEU.juice.burst(F.x, F.y, 16, cols().adren, 1.2);
-    return true;
-  }
   function rage(F) {
     if (F.rage < 1 || F.rageT > 0) return false;
     F.rage = 0; F.rageT = RAGE_ON; F.rageFull = 0;

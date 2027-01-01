@@ -1162,7 +1162,7 @@
     return pctx;
   }
   function drawChunksPixi(container, cx, cy) {
-    var gfx = NEU.gfx, pixi = gfx.pixi;
+    var gfx = NEU.gfx;
     var x0 = Math.floor(cx / (CHUNK * TILE)), y0 = Math.floor(cy / (CHUNK * TILE)), x, y, n = CHUNK * TILE;
     for (y = y0; y * n < cy + view.h; y++) for (x = x0; x * n < cx + view.w; x++) {
       if (x >= 0 && y >= 0 && x * CHUNK < current.w && y * CHUNK < current.h) {
@@ -1293,7 +1293,7 @@
   function draw() {
     if (!ctx || !current || !live) return;
     var dpr = window.devicePixelRatio || 1, w = Math.round(window.innerWidth * dpr), h = Math.round(window.innerHeight * dpr);
-    var now, dtf, ox, oy, shook = false, ai, i, e, J = NEU.juice, L = current, cx, cy, hs;
+    var now, dtf, ox, oy, J = NEU.juice, L = current, cx, cy;
     if (canvas.width !== w) canvas.width = w;
     if (canvas.height !== h) canvas.height = h;
     reduced = redNow();

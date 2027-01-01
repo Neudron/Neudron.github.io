@@ -497,7 +497,7 @@
   }
   style('tunnel', 'two old trunks leaning together over the path, a lantern in their crown (or, as `cave`, a mouth in the rock); brambles across it when shut', {
     draw: function (o, open, nl, C, v) {
-      var rock = v === 'rock' || C.z !== 'woods' && C.z !== 'home', m = KIT[C.z === 'woods' ? 'storm' : C.z].m, i, pr = PROF.round;
+      var rock = v === 'rock' || C.z !== 'woods' && C.z !== 'home', m = KIT[C.z === 'woods' ? 'storm' : C.z].m, i;
       if (o === 'F') {
         if (open) far(C.to, -9, -30, 18, 30, PROF.wide.concat([10, 10])); else { R('#0A1216', -9, -29, 18, 29); }
         if (rock) { boulder(-13, -45, 17, 17, m); boulder(-1, -42, 15, 14, m); boulder(-20, -33, 12, 33, m); boulder(8, -30, 12, 30, m); boulder(-23, -10, 9, 10, m); boulder(15, -8, 8, 8, m); if (open) lantern(-12, -27, true); }
@@ -594,7 +594,7 @@
     }, motes: 1 });
   style('hatch', 'a trapdoor in the floor: shut, chained and padlocked; open, its lid lies back and a ladder stands out of the light below', {
     draw: function (o, open, nl, C) {
-      var steel = C.z === 'exo', m = KIT[C.z].m, F = FAR[C.to], i, r, h = [3, 5, 6][nl], rail = '#8A8098';
+      var steel = C.z === 'exo', m = KIT[C.z].m, i, r, h = [3, 5, 6][nl], rail = '#8A8098';
       R(m[0], -11, -17, 22, 20); R(m[2], -10, -16, 20, 18); R(m[4], -10, -16, 20, 1); R(m[3], -10, -15, 1, 16); R(m[1], -10, 1, 20, 1); R(OUT, -8, -14, 16, 14);
       if (!open) { for (i = 0; i < 14; i++) for (r = 0; r < 12; r++) D(leafPx(steel ? 'slide' : 'oak', i, r + 3, 18), -7 + i, -13 + r); chain(-8, -12, 7, -3); padlock(-2, -12); return; }
       R('#17131F', -7, -9, 14, 3); R('#2A2438', -7, -6, 14, 3); R(mix('#2A2438', '#B892FF', 0.4), -6, -3, 12, 2);     /* light from below */

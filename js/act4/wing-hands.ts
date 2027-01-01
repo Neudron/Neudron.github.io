@@ -127,7 +127,7 @@
   /* ── the warden: each arm has a wall (0 top, 1 right, 2 bottom, 3 left) and one thing it does ── */
   var SIDE = [[0, 1], [-1, 0], [0, -1], [1, 0]];
   function shoot(c, i, arm, B) {
-    var F = c.w.F, q = c.q, n = SIDE[i], a = Math.atan2(n[1], n[0]);
+    var F = c.w.F, n = SIDE[i], a = Math.atan2(n[1], n[0]);
     arm.hold = B + 14;
     if (i === 0) {   /* laser: straight down its own line */
       c.hz({ k: 'beam', skin: 'laser', x: arm.x, y: arm.y, a: a, w: 26, warn: B, on: 16, off: 10 });
