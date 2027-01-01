@@ -1889,6 +1889,8 @@
     /* P2-8 photo: frozen frame stays presented; only a pan (photoDirty) redraws. last already advanced each frozen frame and acc was cleared on entry, so resume takes one frame of dt. */
     if (NEU.tphud && NEU.tphud.photoFrozen) {
       if (NEU.tphud.photoDirty) { NEU.tphud.photoDirty = false; draw(now); }
+    } else if (NEU.gfx && NEU.kernel && NEU.kernel.current && NEU.kernel.current() && NEU.kernel.current() !== 'engine') {
+      /* another scene owns the Pixi canvas: present('engine') would no-op */
     } else if (!NEU.perf || NEU.perf.paced(now)) { draw(now); }
   }
 

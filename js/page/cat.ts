@@ -163,9 +163,19 @@
   ];
   var HI = 0.8, LO = 0.2;   /* it lands on a top this far down the screen, and leaves it this near the upper edge */
   var S = 3, vw = 0, vh = 0;
+  var seatEls = [], seatRects = [], seatDirty = true, cachedScrollH = 0, seatAt = 0;
+  var wantKey = '', wantVal = null;
+  function invalidateSeats() { seatDirty = true; wantKey = ''; }
+  addEventListener('scroll', invalidateSeats, { passive: true });
   function mix(a, b, k) { return a + (b - a) * k; }
   function cl(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
-  function rect(i) { var e = document.querySelector(SEATS[i].q), b = e && e.getBoundingClientRect(); return b && b.width ? { e: e, l: b.left, t: b.top, w: b.width, b: b.bottom } : null; }
+  function rect(i) {
+    if (!seatDirty && seatRects[i] !== undefined) return seatRects[i];
+    var e = seatEls[i];
+    if (!e || !e.isConnected || i === 2) e = seatEls[i] = document.querySelector(SEATS[i].q);
+    var b = e && e.getBoundingClientRect();
+    return (seatRects[i] = b && b.width ? { e: e, l: b.left, t: b.top, w: b.width, b: b.bottom } : null);
+  }
   /* With the sword in the moon there is no sitting on it: until sans' swordplay is over, the top of the cube is its place. */
   function high() {
     var s = NEU.sans && NEU.sans.state, on = at.on === 'cube' || !!air && air.to.on === 'cube', c;
@@ -173,18 +183,23 @@
     return { on: c && c.y > (on ? 6 : 16) * S ? 'cube' : 'moon', i: 0, x: 0 };
   }
   function want() {   /* { on: moon | cube | stone | top | hang, i, x: px from the window's left } */
-    var i, b, s, p, max = document.documentElement.scrollHeight - vh, here = at.on === 'top' || at.on === 'hang' ? at.i : -1;
-    if (max > 0 && document.body.classList.contains('is-foot') && sky.foot().up) {   /* the stone, once the last window has cleared it */
-      b = rect(SEATS.length - 1); if (!b || b.b < sky.foot().stone - 24 * S || scrollY > max - 4) return { on: 'stone', i: 0, x: 0 };
+    var nowMs = performance.now();
+    if (seatDirty || nowMs - seatAt > 250) { seatRects = []; cachedScrollH = document.documentElement.scrollHeight; seatDirty = false; seatAt = nowMs; wantKey = ''; }
+    var footOn = document.body.classList.contains('is-foot'), sansSt = NEU.sans && NEU.sans.state || '';
+    var k = scrollY + '|' + vw + '|' + vh + '|' + (footOn ? 1 : 0) + '|' + sansSt + '|' + (reduce ? 1 : 0) + '|' + at.on + '|' + at.i;
+    if (wantVal && k === wantKey && sansSt !== 'stuck' && sansSt !== 'pull' && sansSt !== 'held' && sansSt !== 'swing' && sansSt !== 'fly' && sansSt !== 'spawn') return wantVal;
+    var i, b, s, p, max = cachedScrollH - vh, here = at.on === 'top' || at.on === 'hang' ? at.i : -1, out;
+    if (max > 0 && footOn && sky.foot().up) {   /* the stone, once the last window has cleared it */
+      b = rect(SEATS.length - 1); if (!b || b.b < sky.foot().stone - 24 * S || scrollY > max - 4) { out = { on: 'stone', i: 0, x: 0 }; wantKey = k; return (wantVal = out); }
     }
-    if (reduce) return high();
+    if (reduce) { out = high(); wantKey = k; return (wantVal = out); }
     for (i = SEATS.length - 1; i >= 0; i--) {
       b = rect(i); s = SEATS[i]; p = i ? rect(i - 1) : null;
       if (!b || b.t > (p && p.b < 0.14 * vh ? 1 : HI + (here === i ? 0.04 : 0)) * vh) continue;   /* sooner, if the one above has all but gone */
-      if (s.hang && b.t < (LO + (here === i && at.on === 'hang' ? 0.03 : 0)) * vh) return { on: 'hang', i: i, x: b.w * s.hang[0] + s.hang[1] };
-      return { on: 'top', i: i, x: mix(b.w * s.a[0] + s.a[1], b.w * s.b[0] + s.b[1], cl((HI * vh - b.t) / ((HI - LO) * vh))) };
+      if (s.hang && b.t < (LO + (here === i && at.on === 'hang' ? 0.03 : 0)) * vh) { out = { on: 'hang', i: i, x: b.w * s.hang[0] + s.hang[1] }; wantKey = k; return (wantVal = out); }
+      out = { on: 'top', i: i, x: mix(b.w * s.a[0] + s.a[1], b.w * s.b[0] + s.b[1], cl((HI * vh - b.t) / ((HI - LO) * vh))) }; wantKey = k; return (wantVal = out);
     }
-    return high();
+    out = high(); wantKey = k; return (wantVal = out);
   }
   function place(q) {   /* on the screen, px: the ground under it */
     var b, m;
@@ -464,6 +479,7 @@
   var asleep = false, seen = 0, drew = 0, jolts = 0;
   function size() {
     vw = innerWidth; vh = innerHeight; S = sky.scale();
+    invalidateSeats();
     catEl.width = GW; catEl.height = GH; catEl.style.width = GW * S + 'px'; catEl.style.height = GH * S + 'px';
     catEl.style.left = (-OX - BOX[0]) * S + 'px'; catEl.style.top = (-OY - BOX[1]) * S + 'px';
     btn.style.width = BOX[2] * S + 'px'; btn.style.height = BOX[3] * S + 'px';
