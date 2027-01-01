@@ -86,7 +86,7 @@
         off = (atk.st === 'wind' ? Q.float(-(p.x - hx) / q * 70 * s * w + j, -(p.y - hy) / q * 40 * s * w, 12) : Q.float(p.x - hx + pull, p.y - hy, 26)) || off;
         return;
       }
-      if (atk.kind === 'clap') { off = Q.float(clamp(dx, -side, side), clamp(dy - 20 * s, -0.12 * H, 0.14 * H) + pull * 0.5, 13) || off; return; }      /* right behind what it wants to catch */
+      if (atk.kind === 'clap') { off = Q.float(clamp(slam().x - hx, -side, side), clamp(slam().y - hy - 20 * s, -0.12 * H, 0.14 * H) + pull * 0.5, 13) || off; return; }      /* right behind what it wants to catch */
       off = Q.float(clamp(dx * l, -side, side) - atk.side * tug, clamp(dy * l, -0.12 * H, 0.16 * H), 13) || off;
       return;
     }
@@ -106,7 +106,7 @@
     const b = NEU.cubeCrack.box(), far = Math.hypot(pos.x - b.x, pos.y - b.y) > b.half + REACH * H / 720, r = clamp(round, 0, 2);
     let k = MOVES[r][turnN++ % MOVES[r].length];
     atk = { kind: k, st: 'wind', t: 0, x: pos.x, y: pos.y, side: pos.x < b.x ? -1 : 1, left: 1, clean: true };
-    if (k === 'ram' ? !struck() : k === 'claw' && far) { k = atk.kind = 'spit'; }      /* out of reach there is only chrome */
+    if (k === 'ram' || k === 'clap' ? !struck() : k === 'claw' && far) { k = atk.kind = 'spit'; }      /* out of reach there is only chrome */
     if (k === 'spit') { atk.st = 'spit'; atk.left = r + 1; } else if (k === 'claw' && r === 2) atk.left = 2;
     sound(k === 'spit' || k === 'ram' ? 'scal/dash-wind' : 'polt/claw-wind', 0.9);
     say(CALL[k]);
@@ -178,7 +178,7 @@
   }
   /* where the claw lands: the mark, or as near to it as the arm reaches */
   function slam() {
-    if (atk!.kind === 'clap') return { x: atk!.x, y: atk!.y };
+    if (atk!.kind === 'clap') { const s = H / 720, side = Math.min(innerWidth / 2, 350 * s); return { x: clamp(atk!.x, side, innerWidth - side), y: clamp(atk!.y, 110 * s, H - 100 * s) }; }      /* both hands stay on the screen */
     if (atk!.kind === 'ram') { const b = NEU.cubeCrack.box(), hx = b.x - off[0], hy = b.y - off[1], side = Math.max(0, innerWidth / 2 - 240 * H / 720); return { x: hx + clamp(atk!.x - hx, -side, side), y: hy + clamp(atk!.y - hy, -0.1 * H, 0.14 * H) }; }
     const b = NEU.cubeCrack.box(), dx = atk!.x - b.x, dy = atk!.y - b.y, d = Math.hypot(dx, dy) || 1, k = Math.min(1, (b.half + REACH * H / 720) / d);
     return { x: b.x + dx * k, y: b.y + dy * k };
@@ -473,7 +473,7 @@
   }
   /* two hands, one either side of the sword, and then no room between them */
   function drawClap(A: any, u: number, cell: number) {
-    const a = atk!, V = NEU.voidArms, x = a.x / cell, y = a.y / cell, wk = a.st === 'wind' ? clamp(a.t / windMs()) : 1, set = wk > LOCK;
+    const a = atk!, V = NEU.voidArms, p = slam(), x = p.x / cell, y = p.y / cell, wk = a.st === 'wind' ? clamp(a.t / windMs()) : 1, set = wk > LOCK;
     if (a.st === 'wind') for (const d of [-1, 1]) for (let i = 0; i < 3; i++) {      /* arrows closing on it */
       const R = (20 + i * 13 + (set ? 0 : 12 * (1 - wk / LOCK))) * u, s1 = (7 - i * 1.2) * u;
       A.paint(g, [[[x + d * R, y], [x + d * (R + s1), y - s1 * 1.4], [x + d * (R + s1 * 1.7), y - s1 * 1.4], [x + d * (R + s1 * 0.7), y], [x + d * (R + s1 * 1.7), y + s1 * 1.4], [x + d * (R + s1), y + s1 * 1.4]]], set ? BONE : VIOLET, INK, 1.1 * u);

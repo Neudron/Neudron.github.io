@@ -38,10 +38,12 @@
     key: inks(['#ff0000', '#00ff00', '#ff00ff', '#00ffff', '#f04000']),       /* crack-cine's colours, in front of the cube */
     far: inks(['#000000', '#0000ff', '#0000ff', '#0000ff', '#000000'])        /* and behind it */
   };
-  let W = 0, H = 0, id = new Uint8Array(0), mat: number[] = [0], back: number[] = [0], hl = new Int16Array(0), hr = new Int16Array(0), x0 = 0, y0 = 0, x1 = 0, y1 = 0, pad: any = null, padG: any = null, im: any = null, px = new Uint32Array(0);
-  const clear = () => { mat = [0]; back = [0]; x0 = W; y0 = H; x1 = y1 = -1; };
+  let W = 0, H = 0, rl = new Int16Array(0), rr = new Int16Array(0), id = new Uint8Array(0), mat: number[] = [0], back: number[] = [0], hl = new Int16Array(0), hr = new Int16Array(0), x0 = 0, y0 = 0, x1 = 0, y1 = 0, pad: any = null, padG: any = null, im: any = null, px = new Uint32Array(0);
+  /* rl, rr: the first and last painted column of every row, so that empty picture is never walked */
+  const mark = (y: number, l: number, r: number) => { if (l < rl[y]) rl[y] = l; if (r > rr[y]) rr[y] = r; if (l < x0) x0 = l; if (r > x1) x1 = r; if (y < y0) y0 = y; if (y > y1) y1 = y; };
+  const clear = () => { rl.fill(32000); rr.fill(-1); mat = [0]; back = [0]; x0 = W; y0 = H; x1 = y1 = -1; };
   function begin(g: any) {
-    if (g.canvas.width !== W || g.canvas.height !== H) { W = g.canvas.width; H = g.canvas.height; id = new Uint8Array(W * H); hl = new Int16Array(H); hr = new Int16Array(H); pad = null; clear(); }
+    if (g.canvas.width !== W || g.canvas.height !== H) { W = g.canvas.width; H = g.canvas.height; id = new Uint8Array(W * H); rl = new Int16Array(H); rr = new Int16Array(H); hl = new Int16Array(H); hr = new Int16Array(H); pad = null; clear(); }
   }
   /* the cube, as the span it covers on every row */
   function behind(hull: P[]) {
@@ -70,7 +72,7 @@
         w += way[i]; if (!w) continue;
         const l = Math.max(0, Math.ceil(hit[i] - 0.5)), r = Math.min(W - 1, Math.floor(hit[i + 1] - 0.5)); if (r < l) continue;
         if (cut && hr[y] >= l && hl[y] <= r) { if (hl[y] > l) run(n, y * W + l, y * W + hl[y]); if (hr[y] < r) run(n, y * W + hr[y] + 1, y * W + r + 1); } else run(n, y * W + l, y * W + r + 1);
-        if (l < x0) x0 = l; if (r > x1) x1 = r; if (y < y0) y0 = y; if (y > y1) y1 = y;
+        mark(y, l, r);
       }
     }
   }
@@ -78,15 +80,15 @@
   function line(a: P, b: P, n: number) {
     const k = Math.ceil(Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1]), 1));
     if (k > 4000) return;
-    for (let i = 0; i <= k; i++) { const x = Math.floor(mix(a[0], b[0], i / k)), y = Math.floor(mix(a[1], b[1], i / k)); if (x < 0 || y < 0 || x >= W || y >= H || back[n] & 1 && x >= hl[y] && x <= hr[y]) continue; id[y * W + x] = n; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    for (let i = 0; i <= k; i++) { const x = Math.floor(mix(a[0], b[0], i / k)), y = Math.floor(mix(a[1], b[1], i / k)); if (x < 0 || y < 0 || x >= W || y >= H || back[n] & 1 && x >= hl[y] && x <= hr[y]) continue; id[y * W + x] = n; mark(y, x, x); }
   }
   /* thick: how wide the bone line is. moat: how far round an arm the picture behind it is blacked out, so that it reads on broken glass */
   function flush(g: any, ink: Uint32Array, thick: number, moat = 0) {
     if (x1 < x0 || y1 < y0) { clear(); return; }
     x0 = Math.max(0, x0 - moat); y0 = Math.max(0, y0 - moat); x1 = Math.min(W - 1, x1 + moat); y1 = Math.min(H - 1, y1 + moat);
     if (!pad) { pad = document.createElement('canvas'); pad.width = W; pad.height = H; padG = pad.getContext('2d'); im = padG.createImageData(W, H); px = new Uint32Array(im.data.buffer); }
-    const M = Uint8Array.from(mat), C = Uint8Array.from(back), black = ink[VOID], I = id, X = px, w0 = W, h0 = H, xa = x0, xb = x1, yb = y1, far = thick < 2 ? 1 : thick;
-    for (let y = y0; y <= yb; y++) for (let x = xa, i = y * w0 + xa; x <= xb; x++, i++) {
+    const M = Uint8Array.from(mat), C = Uint8Array.from(back), black = ink[VOID], I = id, X = px, w0 = W, h0 = H, yb = y1, far = thick < 2 ? 1 : thick;
+    for (let y = y0; y <= yb; y++) for (let x = rl[y], i = y * w0 + x, xb = rr[y]; x <= xb; x++, i++) {
       const v = I[i]; if (v === 0) continue;
       let m = M[v]; if (m > BONE || m === BONE && C[v] > 1) { X[i] = ink[m]; continue; }
       if ((m === VOID || m === BONE && moat) && !(I[i - 1] === v && I[i + 1] === v && I[i - w0] === v && I[i + w0] === v && (far < 2 || I[i - far] === v && I[i + far] === v && I[i - w0 * far] === v && I[i + w0 * far] === v))) {
@@ -105,7 +107,7 @@
     }
     const w = x1 - x0 + 1, h = y1 - y0 + 1;
     padG.putImageData(im, 0, 0, x0, y0, w, h); g.drawImage(pad, x0, y0, w, h, x0, y0, w, h);
-    for (let y = y0; y <= y1; y++) { id.fill(0, y * W + x0, y * W + x1 + 1); px.fill(0, y * W + x0, y * W + x1 + 1); }
+    for (let y = y0; y <= y1; y++) { if (rr[y] >= 0) id.fill(0, y * W + rl[y], y * W + rr[y] + 1); px.fill(0, y * W + x0, y * W + x1 + 1); }
     clear();
   }
 
@@ -411,11 +413,11 @@
       /* a trap: two rows of knives that shut through each other, flat, on the thing between them */
       const shutAt = (gap: number, a: number): Pose => jaw(gap, side * 0.05, -PI - a * side, { fan: 0.46, hook: 0.02, z: 1.3, over: 1 });
       if (st === 'wind') put(S, side, [start, key(0.01, 0.07, 'snap', q(1.42, 0.06, 0, { shut: 1 })), key(span * 0.24, 0.16, 'over', jaw(1.5, 0.1, -1.1, { fan: 1.3, hook: 0.1 })), key(span * lock, 0.1, 'snap', jaw(1.75, -0.02, -0.6, { fan: 1.5, hook: -0.2, z: 1.3 }))], t);
-      else if (st === 'strike') put(S, side, [start, key(blow * 0.25, blow * 0.55, 'snap', shutAt(0.66, 0), 1.4)], t);
-      else if (st === 'stuck') { const w = S.calm ? 0 : Math.pow(Math.abs(Math.sin(t * 9)), 2); put(S, side, [start, key(0, 0.02, 'snap', shutAt(0.66 + w * 0.1, w * 0.1))], t); }
+      else if (st === 'strike') put(S, side, [start, key(blow * 0.25, blow * 0.55, 'snap', shutAt(0.8, 0), 1.4)], t);
+      else if (st === 'stuck') { const w = S.calm ? 0 : Math.pow(Math.abs(Math.sin(t * 9)), 2); put(S, side, [start, key(0, 0.02, 'snap', shutAt(0.8 + w * 0.1, w * 0.1))], t); }
       else put(S, side, [start, key(0, 0.07, 'snap', q(1.5, 0.1, -1.0, { fan: 1.5, hook: -0.3, e: -1, el: 1 })), key(0.1, 0.08, 'ease', q(1.3, 0.1, 0.1, { shut: 0.9 })), key(0.18, 0.11, 'in', IN)], t);
     }
-    close(S, 3);
+    close(S, 6);
   }
 
   /* ── the show ─────────────────────────────────────────────────────
@@ -476,7 +478,7 @@
       const wild = t > B.RAGE && t < B.WHIRL ? 4 : t > B.STRAIN ? 3 : t > B.EYES + 0.12 && t < B.LOOK ? 2.5 : 1;
       o[side] = arm(shoulder(S, side), acting(S, A, side, t), t, { u: S.u, t, side, hull: !A.blows.some((b) => b.rake && b.side === side && t > b.t - 0.05 && t < b.t + 0.2), size: 1.14, shake: wild });
     }
-    flush(S.g, INKS[pass === 'far' ? 'far' : 'key'], Math.max(1, Math.round(S.u * 1.6)), pass === 'over' ? Math.round((t > B.GRIP - 0.06 ? 6 : 3) * S.u) : 0);
+    flush(S.g, INKS[pass === 'far' ? 'far' : 'key'], Math.max(1, Math.round(S.u * 1.6)), pass === 'over' ? Math.round((t > B.GRIP - 0.06 ? 9 : 3) * S.u) : 0);
     return o;
   }
 

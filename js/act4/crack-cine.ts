@@ -180,9 +180,10 @@
   }
 
   /* ── what it does to the glass ────────────────────────────────────── */
+  let scar = LINE;
   function crackLine(g: any, pts: P[], w0: number, w1: number) {
     const l = limb(pts.map((p, i) => [p[0], p[1], mix(w0, w1, i / (pts.length - 1))]));
-    trace(g, l, 1.2, 1.2); g.fillStyle = VOID; g.fill(); paint(g, [l], LINE, null, 0);
+    trace(g, l, 1.2, 1.2); g.fillStyle = VOID; g.fill(); paint(g, [l], scar, null, 0);
   }
   function wander(x: number, y: number, a: number, len: number, n: number, seed: number): P[] {
     const o: P[] = [[x, y]]; for (let j = 1; j <= n; j++) { const b = a + (rnd(seed + j * 3.7) - 0.5) * 0.9, l = len / n * (0.7 + 0.6 * rnd(seed + j)); x += Math.cos(b) * l; y += Math.sin(b) * l; o.push([x, y]); } return o;
@@ -203,7 +204,7 @@
     rays.forEach((r, i) => { crackLine(g, r, 1.9 * u, 0.5 * u); if (i % 3 === n % 3) crackLine(g, wander(r[2][0], r[2][1], ang[i] + (i % 2 ? 0.7 : -0.7), 70 * u * k, 3, i * 5 + n), 1.1 * u, 0.4 * u); });
     for (let i = 0; i < N; i++) {                          /* the crushed heart: wedges, each tipped its own way */
       const a = ang[i], b = ang[(i + 1) % N] + (i === N - 1 ? 6.283 : 0), r = (11 + rnd(i + n * 9) * 13) * u, r2 = (11 + rnd(i + 1 + n * 9) * 13) * u;
-      paint(g, [[[x, y], [x + Math.cos(a) * r, y + Math.sin(a) * r], [x + Math.cos(b) * r2, y + Math.sin(b) * r2]]], [LINE, VOID, GLOW, SHADE, LINE, VOID][Math.floor(rnd(i + n * 3) * 6)], VOID, 0.6 * u);
+      paint(g, [[[x, y], [x + Math.cos(a) * r, y + Math.sin(a) * r], [x + Math.cos(b) * r2, y + Math.sin(b) * r2]]], [scar, VOID, scar === LINE ? GLOW : VOID, SHADE, scar, VOID][Math.floor(rnd(i + n * 3) * 6)], VOID, 0.6 * u);
     }
   }
   /* a rake leaves four dark cuts with one bright lip, wide as they open and thin once the glass has settled */
@@ -220,7 +221,7 @@
       if (go < 0.06) return;
       const l = limb(c);
       trace(g, l, 1.1 * u, 1.1 * u); g.fillStyle = SHADE; g.strokeStyle = SHADE; g.lineWidth = 1.2 * u; g.fill(); g.stroke();
-      for (let j = 1; j < N - 1; j++) if (rnd(i * 13 + j + n * 3) < 0.62) { trace(g, limb(c.slice(j, j + 2).map((p) => [p[0], p[1], p[2] + 1.1 * u])), -0.9 * u, -0.9 * u); g.fillStyle = LINE; g.fill(); }
+      for (let j = 1; j < N - 1; j++) if (rnd(i * 13 + j + n * 3) < 0.62) { trace(g, limb(c.slice(j, j + 2).map((p) => [p[0], p[1], p[2] + 1.1 * u])), -0.9 * u, -0.9 * u); g.fillStyle = scar; g.fill(); }
       paint(g, [l], VOID, null, 0);
       for (const j of [3, 6, 9]) if (rnd(i * 7 + j + n) < 0.6) crackLine(g, wander(c[j][0], c[j][1], (b.side > 0 ? 2.4 : 0.8) + (j % 2 ? 1.5 : -1.5), (16 + 20 * rnd(i + j)) * u * k, 2, i * 9 + j), 0.9 * u, 0.4 * u);
     });
@@ -264,6 +265,7 @@
       spin: (d: number, r: number, b: number): P => { const p = on(d * r * Math.cos(b), -0.1, -d * r * Math.sin(b)); return [p[0], p[1], p[2] - mid[2]]; } };
     const drawn = V ? [V.show(stage, show, t, 'far'), V.show(stage, show, t, 'near')] : [];
     /* the damage is on the glass, but its eyes always come first */
+    scar = t > GRIP - 0.05 ? SHADE : LINE;                       /* old cracks go dim, so that the hands on the seam stand out */
     BLOWS.forEach((b, n) => {
       const age = t - b.t;
       if (age >= 0) {
@@ -277,6 +279,7 @@
         }
       }
     });
+    scar = LINE;
     /* the liquid runs down them and drips off the elbows and the points */
     if (t < GRIP && !spin) for (const o of drawn) for (const side of [-1, 1]) if (o[side]) for (let i = 0; i < 5; i++) {
       const T = 0.62 + rnd(i + side * 3) * 0.4, n = Math.floor((t + rnd(i * 5 + side)) / T), age = (t + rnd(i * 5 + side)) - n * T, p = i % 2 ? o[side].el : o[side].tip;
@@ -427,7 +430,20 @@
   const bank: { [name: string]: HTMLAudioElement[] } = {};
   function loud() { const S = NEU.settings; return S && S.muted ? 0 : S && S.gain ? S.gain('sfx') : 1; }
   /* fetch every sound once, before it is needed; a name asked for twice gets two players */
+  /* play the show once to nobody, a frame whenever the page is idle: the first time it is drawn is three times slower than the next */
+  let rehearsed = false;
+  function rehearse() {
+    const idle = (window as any).requestIdleCallback, Q = NEU.cubeCrack, c = document.createElement('canvas'), g = idle && Q && Q.cell && c.getContext && c.getContext('2d');
+    if (rehearsed || !g || !NEU.voidArms || NEU.motion && NEU.motion.reduced()) return;
+    rehearsed = true;
+    const cell = Q.cell(), W = c.width = Math.ceil(innerWidth / cell), H = c.height = Math.ceil(innerHeight / cell), k = H * 0.24 * cell;
+    const q = { act: {}, pose() {}, at: (x: number, y: number, z: number) => [innerWidth / 2 + x * k * (1 + z * 0.14), innerHeight * 0.47 - y * k * (1 + z * 0.14), z] };
+    let t = ARMS;
+    const next = () => { if (Q.act || t > RIP) return; drawAct(g, q, cell, W, H, t, false); t += 1 / 12; idle(next); };
+    idle(next);
+  }
   function warm() {
+    rehearse();
     if (!loud()) return;
     for (const c of CUES) { const l = bank[c[1]] = bank[c[1]] || [], n = CUES.filter((d) => d[1] === c[1]).length; while (l.length < Math.min(2, n)) { try { const a = new Audio('audio/act4/' + c[1] + '.ogg'); a.preload = 'auto'; l.push(a); } catch (e) { return; } } }
   }
