@@ -453,7 +453,7 @@
   var inks32: any = {};
   function ink32(m, hue, l) { var k = m * 100 + hue * 10 + l, n; if (inks32[k]) return inks32[k]; n = parseInt(ink(m, hue, l).slice(1), 16); return (inks32[k] = (255 << 24 | (n & 255) << 16 | (n & 65280) | n >> 16) >>> 0); }
   function shine(name) {
-    var c = mk(W, H), g = c.getContext('2d'), im = g.createImageData(W, H), px32 = new Uint32Array(im.data.buffer), L = lampsFor(name), n = Number(name.charAt(1)) || 0, out = name.charAt(0) === 'o', red = name.charAt(0) === 'r';
+    var c = mk(W, H), g = c.getContext('2d'), px32 = new Uint32Array(W * H), L = lampsFor(name), n = Number(name.charAt(1)) || 0, out = name.charAt(0) === 'o', red = name.charAt(0) === 'r';
     var dark = !red && !out && name !== 'warm' && name !== 'half' && name !== 'zero';
     var x, y, i, j, a, m, l, hue, best, nx, ny, nz, zx, zy, X, Y, Z, lx, ly, lz, d, v, sum, hole = out;
     var at = [NaN, 0, 0], lamp = L.map(function () { return { x: 0, y: 0, z: 0, d: 0, far: 0 }; }), q;   /* the lamps as the last board saw them: its neighbours on the same step see the same */
@@ -494,7 +494,7 @@
         }
       }
     }
-    g.putImageData(im, 0, 0);
+    if (window.ImageData) g.putImageData(new ImageData(new Uint8ClampedArray(px32.buffer), W, H), 0, 0);
     return c;
   }
   /* the view the doors open on: the foot of the mountain, in the level's own night blues */

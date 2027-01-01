@@ -442,7 +442,7 @@
       return function (px, py) { var i = (py + 16) * w + px + 16; return (seen[i] || (seen[i] = fn(px, py) ? 2 : 1)) === 2; };
     }
     /* the ground, px by px, goes down in one piece before anything stands on it. col returns null to leave what is there */
-    var ground = g.createImageData(Wd * T, Ht * T), px32 = new Uint32Array(ground.data.buffer), inks: any = {};
+    var px32 = new Uint32Array(Wd * T * Ht * T), inks: any = {};
     function fill(tx, ty, col) {
       for (var py = ty * T; py < ty * T + T; py++) for (var px = tx * T, was = null, ink = 0; px < tx * T + T; px++) {
         var now = col(px, py), n;
@@ -509,7 +509,7 @@
         return WATER[n > 0.74 ? 2 : n > 0.4 ? 1 : 0];
       });
     }
-    g.putImageData(ground, 0, 0);
+    if (window.ImageData) g.putImageData(new ImageData(new Uint8ClampedArray(px32.buffer), Wd * T, Ht * T), 0, 0);
     /* 4. fallen logs over the water (tile 'L', walkable): two trunks side by side */
     for (y = 0; y < Ht; y++) for (x = 0; x < Wd; x++) {
       if (at(x, y) !== 'L') continue;
