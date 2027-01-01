@@ -45,7 +45,7 @@
   /* One line under the cube, never the text box: that would hide the corner.
      The cue stays until the corner is open; anything else said there gives
      way to it again after a moment. */
-  var sayT = 0, duelCue = '';
+  var sayT = 0, duelCue = '', waits = 0;
   function line(text, role?) {
     hideHint();
     hintEl = document.createElement('div');
@@ -57,8 +57,12 @@
   function showHint() {
     if (opened) return;
     if (duelCue) { line(duelCue); return; }
-    if (!cube()) { line('the corner of the window is split.'); return; }
-    line(clicks ? 'the corner is still bleeding. throw the broken sword at it.' : 'the corner of the cube is bleeding. the broken sword is in the moon.');
+    if (!NEU.cubeCrack) {                        /* no cube, or not built yet: ask again */
+      line('the corner of the window is split.');
+      if (waits++ < 12) window.setTimeout(function () { if (!sayT) showHint(); }, 800);
+      return;
+    }
+    line(clicks ? 'the corner is still bleeding. your broken sword is down by the television.' : 'the corner of the cube is bleeding. your broken sword is down by the television.');
   }
   function cue(text) {
     duelCue = text || '';
@@ -222,7 +226,7 @@
 
   el.addEventListener('click', function (e) {
     e.stopPropagation();
-    if (cube() && !opened) { say('the sword is in the moon.'); return; }
+    if (cube() && !opened) { say('not with your hands. your broken sword is down by the television.'); return; }
     hit();
   });
 

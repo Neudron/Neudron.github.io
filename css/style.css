@@ -895,7 +895,7 @@ html.is-jolt { animation: neuJolt .26s steps(2, end); }
 .sword.is-duel-open img:not(.sword__ghost) {
   filter: drop-shadow(3px 0 0 #B892FF) drop-shadow(-3px 0 0 #B892FF) drop-shadow(0 3px 0 #B892FF) drop-shadow(0 -3px 0 #B892FF);
 }
-/* back in the moon for the cube: a bone edge that comes and goes, so the hilt shows against the sky */
+/* beside the television, wanted for the cube: a bone edge that comes and goes, so the hilt shows against the dark */
 .sword.is-wanted:not(:hover):not(:focus-visible) img:not(.sword__ghost) { animation: swordWanted 1.4s steps(2, jump-none) infinite alternate; }
 @keyframes swordWanted {
   from { filter: drop-shadow(0 0 0 #EDE7DE); }

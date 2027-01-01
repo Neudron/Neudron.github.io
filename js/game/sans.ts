@@ -12,8 +12,8 @@
      held   you have it, and it follows the cursor.
      swing  let go over sans. totem pops on him, he says his piece, and the
             sword goes back into the moon, a little looser each time.
-     stab   Act IV, once the cube's corner has split: the sword is whole
-            again, and the corner is the only thing it is for.
+     stab   Act IV, once the cube's corner has split: the handle you kept,
+            and the corner is the only thing it is for.
 
    Coarse pointers get a different contract — see CARRY below. You
    cannot hold a finger down and scroll with the same finger, so on
@@ -1201,8 +1201,7 @@
      cursor or a scroll still carries it 1:1. */
   var state = 'away';
   var hilt = false;                // the broken sword is back, for the TV only
-  var mended = false, stab = null; // the whole sword is back, for the cube's corner only; the stab under way
-  var ptrX = -9999, ptrY = -9999;  // last pointer position, for the mended sword leaning in the moon
+  var mended = false, stab = null; // the handle is back out of the television, for the cube's corner only; the stab under way
   var px = 0, py = 0;              // where it is drawn, screen px
   var ox = 0, oy = 0, ovx = 0, ovy = 0;
   var ft = 0, FLY_MS = 560, big = 0;   // the throw: start time, length (sword.ts turns it for as long), extra size at its start
@@ -1214,7 +1213,7 @@
   /* Where you put it down yourself, in document px (x as a share of the
      width). Otherwise it is in the moon. */
   var leftAt = null;
-  function moon() { return !hilt && !leftAt && NEU.stars && NEU.stars.moon ? NEU.stars.moon() : null; }
+  function moon() { return !hilt && !mended && !leftAt && NEU.stars && NEU.stars.moon ? NEU.stars.moon() : null; }
 
   /* ── in the moon ─────────────────────────────────────────────────
      out is how far it is from fully in, px along its own length; slip is
@@ -1226,6 +1225,7 @@
   function homeScreen() {
     /* A hilt lies under the television while that is on screen. */
     if (hilt) { var tv = tvScreenPos(); if (tv) return { x: tv.x, y: tv.y + tv.r + 24 }; }
+    if (leftAt && leftAt.tv) leftAt = besideTV();           // the page may still be growing
     if (leftAt) return { x: innerWidth * leftAt.x, y: leftAt.y - scrollY };
     var m = moon();
     if (!m) return { x: innerWidth * 0.78, y: innerHeight * 0.30 };
@@ -1288,7 +1288,6 @@
   function letGo() {
     grabId = null; state = 'stuck'; swX = swY = 0; grabs++;
     if (tug.f < 20 && !calm()) { wvx += 60; NEU.sword.setPose('moon', 220); }      // a click only makes it ring
-    if (!hinted && mended) { hinted = true; NEU.crack.say("it's in there good. grab it and yank."); }
     if (!hinted) { hinted = true; say(["it's in there good. grab it and yank. like you mean it."]); }
   }
   function popOut(at) {
@@ -1349,7 +1348,6 @@
       if (NEU.stars && NEU.stars.setMoonDocY) NEU.stars.setMoonDocY(null);
     }
     if ((state === 'away' || state === 'broken') && !hilt && NEU.tvBreakable()) raiseHilt();
-    if (mended && state === 'stuck' && leftAt && scrollY < 40 && leftAt.y > innerHeight) flyHome();      // left down the page: it is back in the moon when he comes up
     if ((state === 'away' || state === 'here' || state === 'broken') && !hilt && cornerOpen()) raiseMended();
 
     if (state === 'away' || state === 'here' || state === 'broken') return;
@@ -1373,16 +1371,9 @@
       if (state === 'stab') { stabStep(now); if (state !== 'stab' && state !== 'held') return; }
       if (state === 'pull') pullStep(now, dt);
       else if (state === 'stuck' && moon()) {
-        var pulse = 0, lean = 0;
-        if (mended && !calm()) {
-          var cyc = (now % 4200);
-          if (cyc < 400) pulse = Math.abs(Math.sin(cyc / 400 * Math.PI * 3)) * innerHeight * 0.01;
-          var md = Math.hypot(ptrX - px, ptrY - py);
-          if (md < innerHeight * 0.25) lean = Math.max(-12, Math.min(12, (ptrX - px) / (innerHeight * 0.25) * 12));
-        }
-        out += (slip + pulse - out) * (1 - Math.exp(-dt * 22));
+        out += (slip - out) * (1 - Math.exp(-dt * 22));
         NEU.sword.bury(deep() - out);
-        if (NEU.sword.setAim) NEU.sword.setAim(lean);
+        if (NEU.sword.setAim) NEU.sword.setAim(0);
       } else if (mended && state === 'held') {
         var D = NEU.crackDuel;
         if (D) D.step(dt, { x: px, y: py });
@@ -1519,6 +1510,7 @@
   }
 
   function flyHome() {
+    if (mended) { putDown(); return; }         // the moon is not its home any more
     beatsStop();
     uncarrySword();
     if (NEU.crackDuel) NEU.crackDuel.sleep();
@@ -1541,13 +1533,20 @@
     state = 'stuck';
     follow();
     pose('stuck');
+    if (mended) { sword.classList.add('is-wanted'); NEU.crack.cue('your broken sword is where you put it down.'); }
+  }
+
+  /* The handle is one thing. While it is the sword, no key lies about. */
+  function stowKey() {
+    if (kstate === 'held' || kstate === 'carry') uncarryKey();
+    kstate = 'off'; if (kel) kel.hidden = true;
   }
 
   /* The hilt, once he has told you to put it through the TV. It lands
      in the stuck state, so pickup, carry and fly-home are the sword's
      own. hideHilt puts it away again when the TV breaks. */
   function raiseHilt() {
-    hilt = true; state = 'stuck'; ox = oy = 0;
+    hilt = true; state = 'stuck'; ox = oy = 0; stowKey();
     if (NEU.sword) { NEU.sword.setHilt(true); pose('stuck'); NEU.sword.show(); }
   }
   function hideHilt() {
@@ -1559,14 +1558,19 @@
 
   /* ── the cube's corner ────────────────────────────────────────────
      The corner of the glass has split and something in it is alive. The
-     sword is in the moon again, in one piece, and comes out at one yank.
-     Three stabs, kept in hand between them; the third one it keeps. */
+     handle went through the television and came back out when the set was
+     made whole: it lies beside it, at the foot of the page, and you carry it
+     all the way up. Three hits; the third time the cube keeps it. */
+  function besideTV() {
+    var r = tvEl && !tvEl.hidden && tvEl.getBoundingClientRect();
+    return { x: r && r.width ? (r.left - 34) / innerWidth : 0.86, y: docH() - 60, tv: true };
+  }
   function cornerOpen() { var C = NEU.crack; return !!(C && C.armed && !C.opened && NEU.cubeCrack); }
   function raiseMended() {
-    mended = true; leftAt = null; state = 'stuck'; out = slip = 0; pulls = 2; grabs = 0; moonTop = true; hinted = false;
+    mended = true; leftAt = besideTV(); state = 'stuck'; out = slip = 0; stowKey();
     sword.classList.add('is-wanted');
-    sword.setAttribute('aria-label', 'the broken sword, in the moon. press Enter to pull it out, Enter again to throw it at the bleeding corner of the cube');
-    NEU.sword.setHilt(true, NEU.crack.clicks > 0); NEU.sword.show(); NEU.sword.materialise(); pose(moon() ? 'moon' : 'stuck');
+    sword.setAttribute('aria-label', 'the broken sword, beside the television. press Enter to pick it up, then Enter again at the top of the page to throw it at the bleeding corner of the cube');
+    NEU.sword.setHilt(true, NEU.crack.clicks > 0); NEU.sword.show(); NEU.sword.materialise(); NEU.sword.bury(0); pose('stuck');
     ox = oy = ovx = ovy = 0;
   }
   var STAB = [0.17, 0.24, 0.52, 0.68];      // seconds: drawn back, in to here, held till, out again
@@ -1726,7 +1730,7 @@
     follow();
     pose('held');
     tellCarry('sword');
-    if (mended) return;
+    if (mended) { NEU.crack.cue('take it up to the cube. it is a long way.'); return; }
     if (sans && !hilt) sans.classList.add('is-armed');
     paintPips();
     beatsStart();
@@ -1739,12 +1743,12 @@
     if ((!grabTap || moon()) && sword.setPointerCapture) sword.setPointerCapture(e.pointerId);
     if (moon()) { grab(e); return; }
     pickUp({ x: e.clientX, y: e.clientY });
+    if (mended) { grabTap = true; carrySword(); }      // it stays in hand while you scroll
   });
 
   /* A finger that is no longer on the sword is scrolling the page; a mouse
      always leads it. */
   addEventListener('pointermove', function (e) {
-    ptrX = e.clientX; ptrY = e.clientY;
     if (state === 'pull' && e.pointerId === grabId) { tug.mx = e.clientX; tug.my = e.clientY; return; }
     if (state !== 'held' || (grabId === null && tapCarry(e))) return;
     if (e.movementX === 0 && e.movementY === 0) return;      // the page moved, not the mouse
@@ -3338,7 +3342,8 @@
       state = 'broken'; swings = HITS;
       hasKey = true; NEU.hasKey = true;
       if (NEU.doorGlow) NEU.doorGlow(true);
-      if (kel) {
+      var gone = NEU.save && (NEU.save.flagged('crack_portal') || NEU.save.flagged('tv_broken') && !NEU.save.flagged('tv_fixed'));      // the cube has it, or the television
+      if (kel && !gone) {
         var kr = sans.getBoundingClientRect();
         kx = Math.max(48, (kr.left || innerWidth - 120) - 40);
         ky = docH() - FLOOR;                 // on the page floor, as gainKey leaves it

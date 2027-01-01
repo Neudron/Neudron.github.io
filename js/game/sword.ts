@@ -69,7 +69,7 @@
   function spawnScale(now) {
     if (!spawnT) return 1;
     var k = (now - spawnT) / 260;
-    if (k >= 1) { spawnT = 0; return 1; }
+    if (k >= 1) { spawnT = 0; put(art, 'opacity', '__op', '1'); return 1; }      // a slow load can skip the whole fade
     var e = out3(k);
     return 0.35 + e * 0.75 - Math.max(0, e - 0.82) * 0.55;
   }
