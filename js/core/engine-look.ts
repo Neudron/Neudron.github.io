@@ -846,6 +846,7 @@
           g.fillRect(c, r, 1, 1);
         }
       }
+      if (cv) cv.__neuStatic = true;   /* painted once: the Pixi shim must not re-upload it every frame */
       all.m[sig] = cv; all.n++;
     }
     rows.__lp = pal; rows.__lf = flip; rows.__ls = cv;
