@@ -122,8 +122,16 @@ declare function spinnerMotion(e: any): void; // no definition in the repo: pre-
   function solidAt(x, y, hb?) { return !!solidFirst(x, y, hb); }
   function dreamAt(x, y) { var b = boxAt(x, y), i, e; for (i = 0; i < solids.length; i++) { e = solids[i]; if (e.dream && e.coll && overlap(b[0], b[1], b[2], b[3], e)) return e; } return null; }
   function jtAt(x, y, e) { var b = boxAt(x, y); return overlap(b[0], b[1], b[2], b[3], e); }
-  function jtOutside(x, y) { for (var i = 0; i < jts.length; i++) if (jtAt(x, y, jts[i]) && !jtAt(p.x, p.y, jts[i])) return jts[i]; return null; }
-  function jtHere() { for (var i = 0; i < jts.length; i++) if (jtAt(p.x, p.y, jts[i])) return jts[i]; return null; }
+  function jtOutside(x, y) {
+    var hb = p.hb, bx = x + hb[2], by = y + hb[3], bw = hb[0], bh = hb[1], px = p.x + hb[2], py = p.y + hb[3];
+    for (var i = 0; i < jts.length; i++) { var e = jts[i]; if (bx + bw > e.x && bx < e.x + e.w && by + bh > e.y && by < e.y + e.h && !(px + bw > e.x && px < e.x + e.w && py + bh > e.y && py < e.y + e.h)) return e; }
+    return null;
+  }
+  function jtHere() {
+    var hb = p.hb, px = p.x + hb[2], py = p.y + hb[3], bw = hb[0], bh = hb[1];
+    for (var i = 0; i < jts.length; i++) { var e = jts[i]; if (px + bw > e.x && px < e.x + e.w && py + bh > e.y && py < e.y + e.h) return e; }
+    return null;
+  }
   function waterFirst(x, y) { var b = boxAt(x, y), i; for (i = 0; i < waters.length; i++) if (overlap(b[0], b[1], b[2], b[3], waters[i])) return waters[i]; return null; }
 
   /* ---------- player ---------- */
@@ -1068,7 +1076,12 @@ declare function spinnerMotion(e: any): void; // no definition in the repo: pre-
   }
   /* a look ahead while the game runs (a bot): only the hero and the listed entities move, and restore puts them back in place. snapshot() copies and rebuilds
      every entity of the level, which costs milliseconds in the dungeon. begin(list), then save, restore as often as needed, end */
-  function plain(v) { return v && typeof v === 'object' ? clone(v) : v; }
+  /* Direct clone avoids JSON.parse(JSON.stringify) overhead in hot ahead.save/restore loops (route.mjs, walk.mjs, polt/bot.ts). */
+  function plain(v) {
+    if (!v || typeof v !== 'object') return v;
+    if (Array.isArray(v)) { var a = new Array(v.length); for (var i = 0; i < v.length; i++) a[i] = plain(v[i]); return a; }
+    var o = {}; for (var k in v) o[k] = plain(v[k]); return o;
+  }
   function copyOf(o, skip) { var c: any = {}, k; for (k in o) c[k] = skip[k] ? o[k] : plain(o[k]); return c; }
   var PREF = { hb: 1, hurt: 1, tunnelSolid: 1 }, LREF = { log: 1 }, lists: any = null;
   var ahead = {

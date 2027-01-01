@@ -37,25 +37,32 @@ export function makeBot(cel: any, skill: Skill, seed = 1, parts = 1) {
   let best = plan, bs = 1e18, alive = false;
   function think(s: Sim, part: number): Plan {
     const see = s.hz.filter((h) => { if (skill !== 'human') return true; if (!met.has(h.id)) { met.add(h.id); if (dice() < 0.1) blind.add(h.id); } return h.t >= 14 && !blind.has(h.id); });
-    const run = see.map(cloneP), frames: PHz[][] = [], G = goal(s), snap = cel.snapshot();
+    const run = see.map(cloneP), frames: PHz[][] = [], G = goal(s);
     for (let i = 0; i < LOOK; i++) { for (const h of run) { if (!h.dead) stepP(h, s.p.x, s.p.y); } frames.push(run.filter((h) => !h.dead && !h.batted && h.t >= h.warn && h.t < h.warn + h.on).map(cloneP)); }
     if (!part) { best = plan; bs = 1e18; alive = false; }
-    for (let n = part; n < PLANS.length; n += parts) {
-      const pl = PLANS[n];
-      if ((pl[0].X || pl[2].X) && cel.player.dashes < 1) continue;
-      cel.restore(snap); let inv = s.p.inv, cost = pl[0].X ? 10 : pl[2].X ? 14 : 0, hit = -1, near = 1e9, was = cel.player.st;
-      for (let i = 0; i < LOOK; i++) {
-        const k = i < pl[1] ? pl[0] : pl[2]; cel.step(k); if (inv > 0) inv--;
-        const p = cel.player, x = p.x * 2, y = p.y * 2 - 10; if (p.st === 2 && was !== 2) inv = Math.max(inv, DASH_INV); was = p.st;
-        for (const d of s.drafts) if (Math.abs(x - d.x) < d.w / 2 && y > d.y0 && y < d.y1) cel.put({ sy: -185, dashes: 1 });
-        if (hit < 0 && inv <= 0) for (const h of frames[i]) { if (hurts(h, x, y, TUNE.heart / 2, true)) { hit = i; break; } if (hurts(h, x, y, TUNE.heart / 2 + 7, true)) cost += 3; }
-        if (G) near = Math.min(near, Math.hypot(Math.max(0, Math.abs(x - G.x) - G.r - 14), Math.max(0, Math.abs(y - G.y) - G.r - 6)) + i * 0.4);
+    /* Mock cel doubles in tests may expose only snapshot/restore; use cel.ahead when available. */
+    const fast = !!cel.ahead;
+    if (fast) cel.ahead.begin(cel.ents);
+    const snap = fast ? cel.ahead.save() : cel.snapshot();
+    try {
+      for (let n = part; n < PLANS.length; n += parts) {
+        const pl = PLANS[n];
+        if ((pl[0].X || pl[2].X) && cel.player.dashes < 1) continue;
+        if (fast) cel.ahead.restore(snap); else cel.restore(snap);
+        let inv = s.p.inv, cost = pl[0].X ? 10 : pl[2].X ? 14 : 0, hit = -1, near = 1e9, was = cel.player.st;
+        for (let i = 0; i < LOOK; i++) {
+          const k = i < pl[1] ? pl[0] : pl[2]; cel.step(k); if (inv > 0) inv--;
+          const p = cel.player, x = p.x * 2, y = p.y * 2 - 10; if (p.st === 2 && was !== 2) inv = Math.max(inv, DASH_INV); was = p.st;
+          for (const d of s.drafts) if (Math.abs(x - d.x) < d.w / 2 && y > d.y0 && y < d.y1) cel.put({ sy: -185, dashes: 1 });
+          if (hit < 0 && inv <= 0) for (const h of frames[i]) { if (hurts(h, x, y, TUNE.heart / 2, true)) { hit = i; break; } if (hurts(h, x, y, TUNE.heart / 2 + 7, true)) cost += 3; }
+          if (G) near = Math.min(near, Math.hypot(Math.max(0, Math.abs(x - G.x) - G.r - 14), Math.max(0, Math.abs(y - G.y) - G.r - 6)) + i * 0.4);
+        }
+        if (hit < 0) alive = true; else cost += 4000 + (LOOK - hit) * 60;
+        cost += G ? near : Math.abs(cel.player.x * 2 - R.cx) * 0.1; cost += dice() * (skill === 'human' ? 30 : 2);
+        if (cost < bs) { bs = cost; best = pl; }
       }
-      if (hit < 0) alive = true; else cost += 4000 + (LOOK - hit) * 60;
-      cost += G ? near : Math.abs(cel.player.x * 2 - R.cx) * 0.1; cost += dice() * (skill === 'human' ? 30 : 2);
-      if (cost < bs) { bs = cost; best = pl; }
-    }
-    cel.restore(snap); cel.done?.(); if (part < parts - 1) return plan;
+    } finally { if (fast) { cel.ahead.restore(snap); cel.ahead.end(); } else cel.restore(snap); cel.done?.(); }
+    if (part < parts - 1) return plan;
     doom.asked++; if (!alive && s.p.inv <= 0) doom.doomed++; fear = alive ? 0 : 1;
     return best;
   }

@@ -64,33 +64,31 @@ function concatParts(files) {
 }
 /* Join like the old concat(), recording each part's first line in the joined
    text so a transform sourcemap can be remapped to real source files. */
+function countLines(s) {
+  let n = 1;
+  for (let i = s.indexOf('\n'); i >= 0; i = s.indexOf('\n', i + 1)) n++;
+  return n;
+}
 function joinParts(parts) {
-  let out = '';
+  let out = '', line = 1;
   for (const p of parts) {
-    if (out) out += '\n;\n';
+    if (out) { out += '\n;\n'; line += 2; }
     const head = '/* ' + p.file + ' */\n';
-    p.startLine = out.split('\n').length - 1 + 1;
-    p.lineCount = p.src.split('\n').length;
+    const nl = countLines(p.src);
+    p.startLine = line;
+    p.lineCount = nl;
     const abs = path.join(ROOT, p.file);
     p.source = '../../' + path.relative(ROOT, tsTwin(abs) || abs).split(path.sep).join('/');
     out += head + p.src;
+    line += nl;
   }
   return out;
 }
 /* Sourcemap VLQ (base64) decode/encode + remap of a single-input transform
    map onto the concat parts: segments landing in a part point at that file. */
 const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
-const B64V = Object.fromEntries([...B64].map((c, i) => [c, i]));
-function vlqDecode(str) {
-  const vals = []; let shift = 0, cur = 0;
-  for (const ch of str) {
-    const d = B64V[ch];
-    cur += (d & 31) << shift;
-    if (d & 32) shift += 5;
-    else { const neg = cur & 1; cur >>= 1; vals.push(neg ? -cur : cur); cur = 0; shift = 0; }
-  }
-  return vals;
-}
+const B64V = new Int8Array(128).fill(-1);
+for (let i = 0; i < B64.length; i++) B64V[B64.charCodeAt(i)] = i;
 function vlqEncode(v) {
   let x = v < 0 ? ((-v) << 1) | 1 : v << 1, out = '';
   do { let d = x & 31; x >>= 5; if (x) d |= 32; out += B64[d]; } while (x);
@@ -99,35 +97,64 @@ function vlqEncode(v) {
 function remapConcatMap(mapText, parts, outName) {
   const map = JSON.parse(mapText);
   const sources = [], contents = [], idxBySource = new Map();
+  let lastIdx = parts.length - 1;
   const partFor = (line) => {
-    for (let i = parts.length - 1; i >= 0; i--)
-      if (line >= parts[i].startLine && line < parts[i].startLine + parts[i].lineCount) return parts[i];
+    const cur = parts[lastIdx];
+    if (cur && line >= cur.startLine && line < cur.startLine + cur.lineCount) return cur;
+    let lo = 0, hi = parts.length - 1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1, p = parts[mid];
+      if (line < p.startLine) hi = mid - 1;
+      else if (line >= p.startLine + p.lineCount) lo = mid + 1;
+      else { lastIdx = mid; return p; }
+    }
     return null;
   };
   let pSrc = 0, pLine = 0, pCol = 0, oSrc = 0, oLine = 0, oCol = 0;
-  const lines = map.mappings.split(';').map((lineStr) => {
-    let genCol = 0, prevGenCol = 0; const segs = [];
-    if (lineStr) for (const segStr of lineStr.split(',')) {
-      if (!segStr) continue;
-      const v = vlqDecode(segStr);
-      genCol += v[0];
-      let out = vlqEncode(genCol - prevGenCol); prevGenCol = genCol;
-      if (v.length >= 4) {
-        pSrc += v[1]; pLine += v[2]; pCol += v[3];
-        const part = partFor(pLine);
-        if (part) {
-          let si = idxBySource.get(part.source);
-          if (si === undefined) { si = sources.length; idxBySource.set(part.source, si); sources.push(part.source); contents.push(part.src); }
-          const nl = pLine - part.startLine;
-          out += vlqEncode(si - oSrc) + vlqEncode(nl - oLine) + vlqEncode(pCol - oCol);
-          oSrc = si; oLine = nl; oCol = pCol;
+  const mappings = map.mappings, len = mappings.length;
+  const outLines = [];
+  let lineStart = 0;
+  while (lineStart <= len) {
+    let lineEnd = mappings.indexOf(';', lineStart);
+    if (lineEnd < 0) lineEnd = len;
+    let genCol = 0, prevGenCol = 0, lineOut = '', segStart = lineStart;
+    while (segStart < lineEnd) {
+      let segEnd = mappings.indexOf(',', segStart);
+      if (segEnd < 0 || segEnd > lineEnd) segEnd = lineEnd;
+      if (segEnd > segStart) {
+        let i = segStart, v0 = 0, v1 = 0, v2 = 0, v3 = 0, vn = 0;
+        while (i < segEnd) {
+          let shift = 0, cur = 0, d;
+          do { d = B64V[mappings.charCodeAt(i++)]; cur += (d & 31) << shift; shift += 5; } while (d & 32);
+          const val = (cur & 1) ? -(cur >> 1) : (cur >> 1);
+          if (vn === 0) v0 = val;
+          else if (vn === 1) v1 = val;
+          else if (vn === 2) v2 = val;
+          else if (vn === 3) v3 = val;
+          vn++;
         }
+        genCol += v0;
+        let out = vlqEncode(genCol - prevGenCol); prevGenCol = genCol;
+        if (vn >= 4) {
+          pSrc += v1; pLine += v2; pCol += v3;
+          const part = partFor(pLine);
+          if (part) {
+            let si = idxBySource.get(part.source);
+            if (si === undefined) { si = sources.length; idxBySource.set(part.source, si); sources.push(part.source); contents.push(part.src); }
+            const nl = pLine - part.startLine;
+            out += vlqEncode(si - oSrc) + vlqEncode(nl - oLine) + vlqEncode(pCol - oCol);
+            oSrc = si; oLine = nl; oCol = pCol;
+          }
+        }
+        lineOut += lineOut ? ',' + out : out;
       }
-      segs.push(out);
+      segStart = segEnd + 1;
     }
-    return segs.join(',');
-  });
-  return { version: 3, file: outName, sources, sourcesContent: contents, names: [], mappings: lines.join(';') };
+    outLines.push(lineOut);
+    if (lineEnd === len) break;
+    lineStart = lineEnd + 1;
+  }
+  return { version: 3, file: outName, sources, sourcesContent: contents, names: [], mappings: outLines.join(';') };
 }
 
 function assertBundleCoverage(html) {
@@ -284,6 +311,7 @@ async function main() {
      downloaded fan file in the repo, but Pages ships only the sheets
      NEU.sheets actually references; unreferenced fan art stays in source. */
   const refs = fanRefs(ROOT);
+  const toCopy = [], mkdirs = new Set();
   for (const d of DIRS) {
     if (!(await exists(path.join(ROOT, d)))) continue;
     const list = execFileSync('git', ['ls-files', '-z', '--', d], { cwd: ROOT, encoding: 'utf8' });
@@ -294,10 +322,16 @@ async function main() {
       /* game-art queues ship; removed AI-generated art must not */
       if (/^img\/act4\/original\//.test(f)) throw new Error('AI-generated art in source tree: ' + f);
       if (/^img\/act4\/fan\//.test(f) && !isReferencedFan(f, refs)) continue;
-      await fs.mkdir(path.dirname(path.join(DIST, f)), { recursive: true });
-      await fs.cp(path.join(ROOT, f), path.join(DIST, f));
+      const dst = path.join(DIST, f);
+      toCopy.push([path.join(ROOT, f), dst]);
+      mkdirs.add(path.dirname(dst));
     }
   }
+  await Promise.all([...mkdirs].map((dir) => fs.mkdir(dir, { recursive: true })));
+  let ci = 0;
+  await Promise.all(Array.from({ length: Math.min(32, toCopy.length) }, async () => {
+    while (ci < toCopy.length) { const [src, dst] = toCopy[ci++]; await fs.copyFile(src, dst); }
+  }));
 
   html = html.replace(/\n<link rel="preconnect" href="https:\/\/cdn\.jsdelivr[^>]*>\n/, '\n');
   const imStart = html.indexOf('<!-- integrity:');

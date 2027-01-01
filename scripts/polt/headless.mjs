@@ -7,8 +7,7 @@
    node scripts/polt/headless.mjs fight 10 0.46           the whole fight with the hearts and boss health the game gives that tier, up to the first death; HEARTS=n changes them, RETRY=1 goes on after a death
    Columns: hits a run takes, doomed = share of decisions where every choice of keys gets hit, reach = share of time something can be struck, dealt = damage done.
    Runs are spread over the machine's cores (PAR=n). PARTS=4 plays the good bot as the live game does, a decision spread over 4 ticks. */
-import { createRequire } from 'node:module';
-import { execFile } from 'node:child_process';
+import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import path from 'node:path';
 import os from 'node:os';
 import fs from 'node:fs';
@@ -26,8 +25,9 @@ export async function load() {
 function map(CH, UP) {
   const rows = [], ents = [], up = 1 - UP.top, inShaft = (x, y) => x >= UP.x && x < UP.x + UP.w && y >= UP.top;
   for (let y = -up; y < CH.h; y++) rows.push(Array.from({ length: CH.w }, (_, x) => (x < 2 || y < 2 || x >= CH.w - 2 || y >= CH.h - 2) && !(y < 2 && inShaft(x, y)) ? 'A' : '0').join(''));
-  for (const [x, y, n] of [...CH.shelves, ...UP.ledges]) for (let i = 0; i < n; i++) ents.push({ t: 'jumpThru', x: (x + i) * 8, y: y * 8, w: 8 });
-  for (let x = UP.x; x < UP.x + UP.w; x++) for (let y = 0; y < 2; y++) ents.push({ t: 'puppet', plug: 1, x: x * 8, y: y * 8, w: 8, h: 8 });
+  /* Merge contiguous shelf/ledge tiles and shaft plug into single entities so cel physics loops 10x fewer bodies. */
+  for (const [x, y, n] of [...CH.shelves, ...UP.ledges]) ents.push({ t: 'jumpThru', x: x * 8, y: y * 8, w: n * 8 });
+  ents.push({ t: 'puppet', plug: 1, x: UP.x * 8, y: 0, w: UP.w * 8, h: 16 });
   for (const [x, y, n] of UP.crumbles) ents.push({ t: 'crumble', x: x * 8, y: y * 8, w: n * 8, h: 8 });
   ents.push({ t: 'water', polt: 1, x: 16, y: (CH.h - 2) * 8, w: (CH.w - 4) * 8, h: 0 });
   for (const [x, y] of [...CH.crystals, ...UP.crystals]) ents.push({ t: 'refill', x: x * 8 + 4, y: y * 8 + 4 });
@@ -85,13 +85,36 @@ async function jumps() {
   }
 }
 const AV = (R, k) => R.reduce((x, y) => x + +y[k], 0) / R.length;
-if (process.argv[1] === import.meta.filename) {
+if (!isMainThread && workerData?.poltWorker) {
+  await load();
+  parentPort.on('message', async (j) => {
+    try {
+      const out = [];
+      for (const seed of j.seeds) out.push(await run(j.a, { seed, hard: j.hard, phase: j.phase, skill: j.skill, hearts: j.hearts }));
+      parentPort.postMessage({ idx: j.idx, out });
+    } catch (e) { parentPort.postMessage({ idx: j.idx, err: String(e?.stack || e).slice(0, 600) }); }
+  });
+} else if (isMainThread && process.argv[1] === import.meta.filename) {
   const [id = 'all', n = '10', hard = '0.46', phase] = process.argv.slice(2);
   if (id === 'jumps') { await jumps(); process.exit(); }
-  if (process.env.JOB) { const { skill, seeds } = JSON.parse(process.env.JOB), out = []; for (const seed of seeds) out.push(await run(id, { seed, hard: +hard, phase: phase === undefined ? undefined : +phase, skill, hearts: +(process.env.HEARTS || (id === 'fight' || id === 'climb' || id === 'despair' ? rules(+hard)[1] : 0)) })); console.log(JSON.stringify(out)); process.exit(0); }
+  const phNum = phase === undefined ? undefined : +phase;
+  const heartsFor = (a) => +(process.env.HEARTS || (a === 'fight' || a === 'climb' || a === 'despair' ? rules(+hard)[1] : 0));
+  if (process.env.JOB) { const { skill, seeds } = JSON.parse(process.env.JOB), out = []; for (const seed of seeds) out.push(await run(id, { seed, hard: +hard, phase: phNum, skill, hearts: heartsFor(id) })); console.log(JSON.stringify(out)); process.exit(0); }
   await load(); const { ATTACKS } = await imp('js/polt/atk/index.ts'), ids = id === 'all' ? ATTACKS.map((a) => a.id) : [id], jobs = [], seeds = Array.from({ length: +n }, (_, i) => i + 1), res = {};
-  for (const a of ids) for (const skill of ['good', 'human', 'still']) { if (a === 'fight' && skill === 'still') continue; res[a + '/' + skill] = []; const k = a === 'fight' ? 1 : 2; for (let i = 0; i < seeds.length; i += k) jobs.push({ a, skill, seeds: seeds.slice(i, i + k) }); }
-  const go = async () => { for (let j = jobs.shift(); j; j = jobs.shift()) await new Promise((ok) => execFile(process.execPath, ['--no-warnings', import.meta.filename, j.a, '1', hard, ...(phase === undefined ? [] : [phase])], { env: { ...process.env, JOB: JSON.stringify(j) }, maxBuffer: 1e8 }, (e, out, err) => { if (e) { console.error(j.a, j.skill, String(err).slice(0, 600)); process.exitCode = 1; } else res[j.a + '/' + j.skill].push(...JSON.parse(out.trim().split('\n').pop())); ok(); })); };
-  await Promise.all(Array.from({ length: +(process.env.PAR || Math.max(2, os.availableParallelism() - 2)) }, go));
+  for (const a of ids) for (const skill of ['good', 'human', 'still']) { if (a === 'fight' && skill === 'still') continue; res[a + '/' + skill] = []; const k = a === 'fight' ? 1 : 2; for (let i = 0; i < seeds.length; i += k) jobs.push({ idx: jobs.length, a, skill, seeds: seeds.slice(i, i + k), hard: +hard, phase: phNum, hearts: heartsFor(a) }); }
+  const par = Math.min(jobs.length, +(process.env.PAR || Math.max(2, os.availableParallelism() - 2)));
+  if (par <= 1) {
+    for (const j of jobs) for (const seed of j.seeds) res[j.a + '/' + j.skill].push(await run(j.a, { seed, hard: j.hard, phase: j.phase, skill: j.skill, hearts: j.hearts }));
+  } else {
+    /* Persistent worker pool: each worker imports cel/sim/flow/bot once instead of spawning a cold node per 2 seeds. */
+    let next = 0;
+    await Promise.all(Array.from({ length: par }, () => new Promise((done) => {
+      const w = new Worker(new URL(import.meta.url), { workerData: { poltWorker: true } });
+      const send = () => { if (next < jobs.length) w.postMessage(jobs[next++]); else w.terminate().then(done); };
+      w.on('message', (m) => { const j = jobs[m.idx]; if (m.err) { console.error(j.a, j.skill, m.err); process.exitCode = 1; } else res[j.a + '/' + j.skill].push(...m.out); send(); });
+      w.on('error', (e) => { console.error(String(e)); process.exitCode = 1; done(); });
+      send();
+    })));
+  }
   for (const [k, R0] of Object.entries(res)) if (R0.length) console.log(k.padEnd(18), 'hits', AV(R0, 'hits').toFixed(2), '(' + R0.map((r) => r.hits).join(' ') + ')', '| doomed', (100 * AV(R0, 'doomed')).toFixed(1) + '%', '| reach', (100 * AV(R0, 'reach')).toFixed(0) + '%', '| dealt', AV(R0, 'dealt').toFixed(0), '| cuts', AV(R0, 'cuts').toFixed(1), '| falls', AV(R0, 'falls').toFixed(1), '| secs', AV(R0, 'secs').toFixed(1), '| peak', Math.max(...R0.map((r) => r.peak)), /^(fight|climb|despair)/.test(k) ? '| won ' + R0.filter((r) => r.won).length + '/' + R0.length + ' lost in phase ' + R0.filter((r) => !r.won).map((r) => r.phase + 1).join(' ') + ' | secs/hits by phase ' + [0, 1, 2, 3].map((i) => { const W = R0.filter((r) => r.phase >= i); return W.length ? (W.reduce((x, r) => x + r.legs[i][0], 0) / W.length / 60).toFixed(0) + '/' + (W.reduce((x, r) => x + r.legs[i][1], 0) / W.length).toFixed(1) : '-'; }).join('  ') + ' | by ' + Object.entries(R0.reduce((o, r) => { for (const q in r.by) o[q] = (o[q] || 0) + r.by[q]; return o; }, {})).sort((x, y) => y[1] - x[1]).map((x) => x[0] + ' ' + x[1]).join(', ') + ' | doomed ' + Object.entries(R0.reduce((o, r) => { for (const q in r.doomBy) { const z = o[q] ||= [0, 0]; z[0] += r.doomBy[q][0]; z[1] += r.doomBy[q][1]; } return o; }, {})).map(([q, z]) => [q, 100 * z[1] / z[0]]).filter((x) => x[1] >= 0.5).sort((x, y) => y[1] - x[1]).map((x) => x[0] + ' ' + x[1].toFixed(1) + '%').join(', ') : '', R0.some((r) => r.stuck) ? 'NEVER ENDS' : '');
 }
