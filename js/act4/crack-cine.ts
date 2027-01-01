@@ -160,7 +160,7 @@
   /* right hand, from the middle of the screen in 1/360 of its height: when, x, y, points (0 right, + down), size, curl, playing, elbow (+ down), seconds */
   const HANDS: number[][] = [[ARMS, 205, -8, 0.1, 1.9, 0, 0, -0.5, 0.01], [EYES + 0.12, 186, -70, -1.0, 2, -0.15, 0, 0.9, 0.12], [LOOK, 180, 62, 0.9, 1.7, 0.4, 0, 0.5, 0.16],
     [LOVE, 168, -56, -1.5, 1.9, 0.15, 0.45, 1, 0.14], [YOU, 172, 76, 1.35, 1.75, 0.3, 0, 0.35, 0.3], [RAGE - 0.14, 150, 74, 1.9, 1.7, 1, 0, 0.5, 0.12], [RAGE, 200, -92, -0.95, 2.35, 0.35, 0.12, 0.95, 0.1],
-    [SLAM - 0.3, 206, -84, -1.1, 2, 0.5, 0, 0.9, 0.16], [GRIP - 0.34, 236, -100, 3.5, 3, 0, 0, 0.6, 0.16], [GRIP - 0.04, 128, 62, 3.2, 3.3, 0.35, 0, 0.9, 0.13], [RIP - 0.24, 162, 56, 3.02, 3.4, 0.7, 0, 0.9, 0.24]];
+    [SLAM - 0.3, 206, -84, -1.1, 2, 0.5, 0, 0.9, 0.16], [GRIP - 0.34, 236, -100, 3.5, 3, 0, 0, 0.6, 0.16], [GRIP - 0.04, 128, 92, 3.3, 3.1, 0.35, 0, 0.9, 0.13], [RIP - 0.24, 162, 84, 3.1, 3.2, 0.7, 0, 0.9, 0.24]];
   /* while it looks at one hand, that one comes up to be looked at */
   const ADMIRE: number[][] = [[LOOK, -196, -34, -1.3, 2.05, 0.1, 0.5, 1, 0.14], [LOOK + 0.42, 196, -34, -1.3, 2.05, 0.1, 0.5, 1, 0.14]];
   /* the beating the screen takes: when it lands, which hand, where, and whether it is a slap or a rake of the claws */
@@ -246,6 +246,9 @@
     }
     const big = t > GRIP - 0.34;
     near.forEach((f) => f());
+    /* the damage is on the glass, in front of it all; but for the last look its eyes come first */
+    const scars = () => BLOWS.forEach((b, n) => { if (t >= b.t) scar(g, W / 2 + b.x * u, H * 0.47 + b.y * u, b, n, u, seg(t, b.t, b.t + 0.13)); });
+    if (big) scars();
     const eyes = faceAt(t), front = on(0, 0, 1.2)[2] > mid[2] + 0.35;
     if (eyes && front) {
       const jit = t > RIP - 0.24 || fury ? 0.012 : 0, j = (n: number) => jit * (rnd(Math.floor(t * 24) + n) - 0.5) * 2, y = big ? 0.4 : 0.1;
@@ -253,12 +256,12 @@
     }
     if (t > EYES + 0.12 && t < LOOK - 0.08) { const k = back(seg(t, EYES + 0.12, EYES + 0.26)) * u * 1.15, p = on(0, 1.15, 0), y = Math.max(p[1] - 4 * u, 60 * u); bang(g, p[0] - 12 * u, y, k, -0.12, KEYS); bang(g, p[0] + 12 * u, y, k, 0.12, KEYS); }
     if (t > YOU + 0.3 && t < WHIRL) { const p = on(0.86, 0.9, 0.9); vein(g, p[0], p[1], back(seg(t, YOU + 0.3, YOU + 0.42)) * (1.25 + 0.3 * Math.sin(t * 24)) * u, KEYS); }
-    BLOWS.forEach((b, n) => { if (t >= b.t) scar(g, W / 2 + b.x * u, H * 0.47 + b.y * u, b, n, u, seg(t, b.t, b.t + 0.13)); });
+    if (!big) scars();
     over.forEach((f) => f());
     const c = seg(t, GRIP, RIP);
     if (c > 0) {                                           /* the glass goes round the claws, then all the way down the seam */
       g.strokeStyle = LINE; g.lineJoin = 'bevel';
-      const hx = W / 2, hy = H * 0.47 + 56 * u;
+      const hx = W / 2, hy = H * 0.47 + 84 * u;
       for (let i = 0; i < 11; i++) {
         const a = i / 11 * 6.283 + rnd(i) * 0.4, len = (130 + rnd(i + 20) * 190) * u * out(clamp(c * 1.6));
         if (Math.sin(a) < -0.3) continue;                  /* not across the eyes */

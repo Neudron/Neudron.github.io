@@ -1341,7 +1341,7 @@
     }
 
     if ((state === 'away' || state === 'broken') && !hilt && NEU.tvBreakable()) raiseHilt();
-    if ((state === 'away' || state === 'broken') && !hilt && cornerOpen()) raiseMended();
+    if ((state === 'away' || state === 'here' || state === 'broken') && !hilt && cornerOpen()) raiseMended();
 
     if (state === 'away' || state === 'here' || state === 'broken') return;
 
