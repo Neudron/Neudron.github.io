@@ -9,10 +9,8 @@
    presentation ladder with a reduced-motion hard cut, and replay twice. */
 
 import { readSrc, srcExists, srcStat, srcPath } from './lib/src.mjs';
-import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
-import { fileURLToPath } from 'node:url';
 import { boot, ROOT } from './lib/page.mjs';
 
 let pass = 0, fail = 0;

@@ -3,7 +3,6 @@
 
 import { readSrc, srcExists, srcStat, srcPath } from './lib/src.mjs';
 import { JSDOM } from 'jsdom';
-import fs from 'node:fs';
 import path from 'node:path';
 
 import { fileURLToPath } from 'node:url';

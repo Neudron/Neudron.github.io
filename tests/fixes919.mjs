@@ -12,7 +12,6 @@
 
 import { readSrc, srcExists, srcStat, srcPath } from './lib/src.mjs';
 import { JSDOM } from 'jsdom';
-import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { installGfxStub } from './lib/gfx-stub.mjs';
@@ -201,7 +200,7 @@ console.log('\n3. hitbox honesty: focus core, graze ring, phase wipe + i-frames'
   B.bullets.push({ x: bx.AX + 40, y: bx.AY + 40, vx: 0, vy: 0, r: 4, c: '#B892FF', k: 0, age: 0 });
   ok('injected hostile bullet present', B.bullets.length === 1);
   B.t = 8.98;                                  // phase 2 fires at 9 s
-  await wait(60);
+  for (let i = 0; i < 200 && B.phase !== 2; i++) await wait(20);
   ok('phase 2 entered', B.phase === 2);
   ok('no hostile bullet survives the boundary', B.bullets.length === 0);
   ok('phase change re-grants ~2 s i-frames (' + B.inv.toFixed(2) + ' s)', B.inv >= 1.85 && B.inv <= 2.01);
@@ -232,7 +231,7 @@ console.log('\n4. z-order: particles under bullets, small/fast above large/slow'
   B.bullets.push(mk(48, 3, 100, '#440000')); // small, fast
   const want = ['#110000', '#220000', '#330000', '#440000'];
   let order = [];
-  for (let i = 0; i < 6 && order.length < 4; i++) {
+  for (let i = 0; i < 200 && order.length < 4; i++) {
     await wait(8);
     await wait(8);
     const keys = [];

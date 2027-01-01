@@ -16,7 +16,6 @@ import { installGfxStub } from './lib/gfx-stub.mjs';
       broken hero key), the 65 % zoom scale (the summoning hall is fixes48's). */
 import { readSrc, srcExists } from './lib/src.mjs';
 import { JSDOM } from 'jsdom';
-import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { seedRandom } from './lib/seed.mjs';

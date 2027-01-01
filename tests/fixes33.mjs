@@ -17,7 +17,6 @@ import { installGfxStub } from './lib/gfx-stub.mjs';
 
 import { readSrc, srcExists, srcStat, srcPath } from './lib/src.mjs';
 import { JSDOM } from 'jsdom';
-import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -239,7 +238,7 @@ console.log('\n4. the dialogue box announces a line once (C9)');
      !!sr && sr.parentNode === box.parentNode && !box.contains(sr));
   NEU.talk(['hello there']);
   ok('the whole line is in the region at once', sr.textContent === 'hello there');
-  await wait(150);
+  await until(() => doc.getElementById('tboxTxt').textContent.length > 0);
   const typed = doc.getElementById('tboxTxt').textContent.length;
   ok('the typewriter is still going (' + typed + ' of 11 letters)', typed > 0 && typed < 11);
   ok('and the region still holds the whole line, not the letters',

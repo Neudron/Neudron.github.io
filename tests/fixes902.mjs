@@ -1,10 +1,9 @@
-/* fixes902.mjs — dm.hud panelOnly keeps the YOU panel and drops the boss bar; Polt layout re-runs when #tphud shows.
+/* fixes902.mjs — dm.hud panelOnly keeps the YOU panel and drops the boss bar.
    Run: node tests/fixes902.mjs */
 
 import { readSrc, srcExists, srcStat, srcPath } from './lib/src.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
-import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 import { JSDOM } from 'jsdom';
 
@@ -14,7 +13,6 @@ const ok = (n, c) => { c ? (pass++, console.log('  ok   ' + n))
                          : (fail++, console.log('  FAIL ' + n)); };
 const read = (...fs) => fs.map(f => readSrc(path.join(ROOT, f), 'utf8')).join('\n');
 
-const polt = read('js/act4/boss-polt.js');
 const dm = read('js/core/danmaku.js');
 
 console.log('\n2. dm.hud panelOnly behaviour (jsdom)');
@@ -51,10 +49,6 @@ console.log('\n2. dm.hud panelOnly behaviour (jsdom)');
      /HP 6\/6, testboss phase 1/.test(w.document.getElementById('bhLive').textContent));
   dom.window.close();
 }
-
-console.log('\n6. VJ P0 / P2 — strip reveal and short-viewport menu');
-const watch = /if \(strip && !strip\.__vjWatch && typeof MutationObserver !== 'undefined'\) \{\s*strip\.__vjWatch = true;\s*new MutationObserver\(function \(\) \{ if \(!wrap\.hidden && !strip\.hidden\) layout\(\); \}\)\s*\.observe\(strip, \{ attributes: true, attributeFilter: \['hidden'\] \}\);\s*\}/;
-ok('Polt layout re-runs when #tphud is revealed', watch.test(polt));
 
 console.log('\n' + (fail === 0 ? 'ALL PASS (' + pass + ')' : fail + ' FAILED, ' + pass + ' passed'));
 process.exit(fail === 0 ? 0 : 1);

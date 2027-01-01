@@ -1,8 +1,6 @@
 /* B3-08: interpolation remains render-only on both fixed-step paths. */
 import { addGyms } from './fixtures/mtn-gyms.mjs';
-import { readSrc, srcExists, srcStat, srcPath } from './lib/src.mjs';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import { boot } from './lib/page.mjs';
 for (const hz of [60, 120, 144]) {
   let acc = 0, sim = 0;

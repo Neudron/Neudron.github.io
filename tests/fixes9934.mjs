@@ -1,7 +1,5 @@
 /* WO-K1 exo/draedon kit: heal cooldown, hp sync, strip slow, line graze. */
-import { readSrc, srcExists, srcStat, srcPath } from './lib/src.mjs';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import { boot } from './lib/page.mjs';
 import { mountExo } from './lib/exo-host.mjs';
 const { w, NEU, tap, errs } = boot();

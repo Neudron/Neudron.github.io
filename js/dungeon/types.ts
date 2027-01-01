@@ -16,7 +16,6 @@ export interface Box { x0: number; y0: number; x1: number; y1: number; }
 export interface Zone { id: string; n: number; name: string; x: number; y: number; spawn: { x: number; y: number }; }
 
 /** NEU.dungeon.lamps(out): fills `out` with every lamp that burns this frame (the blueprint's, the lit stands, what the kinds carry) and returns it. The renderer calls it once a frame; the objects are reused */
-export type Lamps = (out: Lamp[]) => Lamp[];
 
 /** anything with a rule, as the blueprint writes it */
 export interface Thing {
