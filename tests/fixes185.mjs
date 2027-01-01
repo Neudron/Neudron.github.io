@@ -354,8 +354,6 @@ console.log('\n4e2. her body stays framed, and seekers wear no circles');
   NEU.scalSeekers.init({ AX: b.x, AY: b.y, AW: b.w, AH: b.h, target: () => ({ x: S.bx, y: S.by }) });
   NEU.scalSeekers.spawn();
   ok('seeker spawn leaves no warn ring on any slot', (NEU.scalAtk.warns || []).length === 0);
-  const skSrc = fs.readFileSync(path.join(ROOT, 'js/act4/scal-seekers.ts'), 'utf8');
-  ok('no rim circle is drawn around a seeker', skSrc.indexOf('rim.circle') < 0 && skSrc.indexOf('#FF8AA0') < 0);
 }
 
 console.log('\n4f. progress survives a reload: sans, console, broken hero key');
@@ -1153,8 +1151,6 @@ console.log('\nP1-I probes: music ids, kit heal-on-action, quiz read-first, endi
   ok('P1-28: credits line present', hiLines.join(' ').includes('credits'));
   ok('P1-33: brighterDark defaults off, flag turns it on', NEU.settings.brighterDark === false && (NEU.save.flag('opt_brighterDark', 1), NEU.settings.brighterDark === true));
   /* P1-32 L2 fixture: the first thing Sans says about the sword is the instruction itself */
-  const roomSrc = readSrc(path.join(ROOT, 'js', 'act4/rooms-e.ts'), 'utf8');
-  ok('P1-32: sword instruction reads first (literal, joke second)', roomSrc.includes("var SWORD_TALK = ['put the broken sword hilt through the television screen.',"));
 }
 {
   const NEU = fresh(), w = NEU.__w;

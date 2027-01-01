@@ -162,7 +162,6 @@
     armedFor: function (name) { return (active && order[idx] === name) || retryFor === name; },
     get active() { return active; }, get armed() { return active ? order[idx] : null; },
     get order() { return order.slice(); }, get idx() { return idx; },
-    get hitsLost() { return hitsLost; }, get pendingWin() { return pendingWin; },
     best: function () { return { hits: recFlag('meta_rush_best_hits'), time: recFlag('meta_rush_best_time'), chain: recFlag('meta_rush_best_chain'), attempts: recFlag('meta_rush_attempts') }; }
   };
 })();

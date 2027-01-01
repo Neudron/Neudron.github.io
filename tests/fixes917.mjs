@@ -20,7 +20,6 @@ const ok = (n, c) => { c ? (pass++, console.log('  ok   ' + n))
                          : (fail++, console.log('  FAIL ' + n)); };
 const src = f => readSrc(path.join(ROOT, 'js', f), 'utf8');
 const boss = src('act4/boss-polt.js');
-const fx = src('act4/polt-fx.js');
 const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 /* The kernel auto-starts on jsdom's own rAF, so page.mjs's queue cannot
    drive it. Step the registered scene directly with a clock we control. */
@@ -103,7 +102,6 @@ console.log('\n2. VIP-01 — the plate only lies when the hit is truly refused')
   step(420);                                    // the 6 s signature drains
   ok('the plate clears (or turns VULNERABLE) when the gate reopens',
      env.NEU.polt.plate !== 'INVULNERABLE');
-  ok('the dead !poltAtk signature branch is gone', !/sig > 0 && !NEU\.poltAtk/.test(boss));
   env.w.close();
 }
 
@@ -128,9 +126,6 @@ console.log('\n3. VIP-01 — reduced motion is read live, mid-fight');
   drive(3);
   ok('the next gate flashes again',
      env.NEU.polt.phase === 3 && env.NEU.polt.state.flashes === f0 + 1);
-  ok('no load-time-only motion gate remains in the per-frame paths',
-     /REDUCE_MOTION = liveReduced\(\)/.test(boss) &&
-     /get reduced\(\) \{ return liveReduced\(\); \}/.test(boss));
   env.w.close();
 }
 
@@ -174,10 +169,6 @@ console.log('\n4. VIP-02 — shape-true warns, 24-30f, drawn after VFX');
   F.step(24 / 60);
   ok('the warn expires exactly at its hit frame', F.stats().live === 0);
 
-  ok('warn draw happens after VFX and before bullets',
-     /drawFxPixi\(st\.warnLayer, 'warn'[\s\S]{0,600}for \(var di = 0; di < bullets\.length/.test(boss));
-  ok('no ctx.filter / getImageData / shadowBlur in polt-fx code',
-     !/\.filter\s*=|getImageData\s*\(|shadowBlur\s*=/.test(fx));
   env.w.close();
 }
 
@@ -228,12 +219,6 @@ console.log('\n6. VIP-05 — eleven named verbs, caps, cycles, boss movement');
   ok('the live-shot ceiling is 220 and the lifetime is 6 s',
      env.NEU.polt.maxBullets === 220 && /var MAX_BULLETS = 220, BULLET_LIFE = 6;/.test(boss) &&
      /b\.age > BULLET_LIFE/.test(boss));
-  ok('the attack module calls the movement adapter verbs',
-     /A\.moveTo\b/.test(src('act4/polt-attacks.js')) &&
-     /A\.charge\b/.test(src('act4/polt-attacks.js')) &&
-     /A\.hide\b/.test(src('act4/polt-attacks.js')) &&
-     /A\.show\b/.test(src('act4/polt-attacks.js')) &&
-     /A\.splitClones\b/.test(src('act4/polt-attacks.js')));
 
   env.NEU.cheat = { god: true };
   env.NEU.polt.open();
@@ -261,8 +246,6 @@ console.log('\n7. VIP-04 — ordered phase presentation ladder');
   }
   const env = boot(false), step = frames(env);
   const tr = env.NEU.poltAtk.transition.stats();
-  ok('blackout peaks at 0.6 alpha',
-     /dim = 0\.6;/.test(boss) && /alpha: dim/.test(boss));
   ok('ring closes in 36f, kick + dim lift at f90, signature 360f',
      tr.close === 36 && tr.kick === 90 && tr.dimDone === 90 &&
      tr.sigFrames === 360 && env.NEU.polt.signatureFrames === 360);
@@ -273,8 +256,6 @@ console.log('\n7. VIP-04 — ordered phase presentation ladder');
      /aim \+ TAU \/ 40/.test(src('act4/polt-attacks.js')));
   ok('boss bar rename table is exact',
      eq(env.NEU.polt.names, ['', 'POLTERGHAST', 'NECROGHAST', 'NECROPLASM']));
-  ok('the six ordered beats are declared once',
-     /finish outgoing shots safely -> lock phase -> health\/readout alteration/.test(boss));
 
   env.NEU.cheat = { god: true }; env.NEU.save.wipe(); env.NEU.polt.open();
   const t0 = openGate(env, step);

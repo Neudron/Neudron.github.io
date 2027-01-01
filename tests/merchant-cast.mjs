@@ -91,7 +91,7 @@ try {
     ok('chart-volume style is scaled by 64-ish/heads (0 < k <= 1)', r.k > 0 && r.k <= 1, r.k);
     ok('GOOD: TP 48 -> 50 and style +2k', r.good[0] === 'GOOD' && Math.abs(r.good[1] - (50 + 2 * r.k)) < 1e-9 && r.good[2] === 50, r.good);
     ok('SICK: +6k style, +4 TP', r.sick[0] === 'SICK!!' && Math.abs(r.sick[1] - (50 + 8 * r.k)) < 1e-9 && r.sick[2] === 54, r.sick);
-    ok('empty taps cost style (-10k each) and give no TP', r.empty[1][1] === r.empty[0][1] && Math.abs(r.empty[1][0] - (r.empty[0][0] - 20 * r.k)) < 1e-9, r.empty);
+    ok('empty taps change neither style nor TP', r.empty[1][1] === r.empty[0][1] && r.empty[1][0] === r.empty[0][0], r.empty);
     const hold = await ev(page, () => {
       const R = NEU.rhythm, S = R.state;
       R.startSong(0, false); S.tp = 0; S.stylePct = 100;
@@ -301,7 +301,7 @@ try {
                console: !!document.querySelector('.console-panel'), legacy: typeof R.togglePause };
     });
     ok('Escape in the strip closes it free and opens the normal pause host', p.menu && p.paused && !p.castOpen && p.rate === 1 && p.tp === 100, p);
-    ok('pause panel: CONTINUE..., CONFIG, EXIT', JSON.stringify(p.acts) === '["CONTINUE...","CONFIG","EXIT"]', p.acts);
+    ok('pause panel: CONTINUE..., CONFIG, HIDE UI, SAVE PNG, EXIT', JSON.stringify(p.acts) === '["CONTINUE...","CONFIG","HIDE UI","SAVE PNG","EXIT"]', p.acts);
     const held = await ev(page, () => { const a = R_pos(); window.tick(30); return Math.abs(R_pos() - a) < 1e-9; function R_pos() { return NEU.rhythm.songPos(); } });
     ok('song position is frozen while the pause panel is up', held);
     await page.click('#fnf', { force: true, position: { x: 600, y: 300 } }).catch(() => {});

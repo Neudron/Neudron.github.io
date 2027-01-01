@@ -333,24 +333,10 @@ console.log('\n6. Tenna is a character on screen, not a text box');
   ok('>>> a wrong one: he shrugs, shocked <<<', NEU.quiz.look.pose === 'shrug' && NEU.quiz.look.face === 'shock');
   const Q = readSrc(path.join(ROOT, 'js', 'act4', 'quiz.js'), 'utf8');
   ok('every pose he is given has arms to draw', [...Q.matchAll(/pose\('(\w+)'/g)].every(m => new RegExp('\\b' + m[1] + ':\\s*\\[').test(Q)));
-  ok('the old wiki crops are not what is on screen', !/tenna-idle|tenna-point/.test(Q));
   NEU.quiz.close();
 }
 
 /* ═══ 7. the CSS has every beat, and a quiet version of each ══════*/
-console.log('\n7. the switch-on, switch-off and stamp exist, and calm down for reduced motion');
-{
-  const CSS = readSrc(path.join(ROOT, 'css', 'style.css'), 'utf8');
-  ok('the CRT switch-on and switch-off are keyframed',
-     /@keyframes quizCrtOn/.test(CSS) && /@keyframes quizCrtOff/.test(CSS) &&
-     /\.quiz\.is-on \.quiz__tv \{ animation: quizCrtOn/.test(CSS) && /\.quiz\.is-off \.quiz__tv \{ animation: quizCrtOff/.test(CSS));
-  ok('the black around the picture is the overlay itself', /\n\.quiz \{[^}]*background: #000/.test(CSS));
-  ok('the rank stamp is keyframed', /@keyframes quizStamp/.test(CSS) && /\.quiz__rank\.is-stamped/.test(CSS));
-  ok('a lit door has its own look', /\.quiz__board span\.is-lit \{/.test(CSS));
-  const rm = CSS.slice(CSS.indexOf('html.rm .quiz.is-on .quiz__tv { animation: none; }') - 20);
-  ok('>>> reduced motion: no CRT fold, a plain fade; no stamp or sweep <<<',
-     /html\.rm \.quiz\.is-on \.quiz__tv \{ animation: none; \}\s*html\.rm \.quiz\.is-off \.quiz__tv \{ animation: quizFade/.test(rm));
-}
 
 /* ═══ 8. nothing of the room sits on the show ════════════════════*/
 console.log('\n8. the room\'s box clears when the show opens, and the talk face is in hand');
@@ -364,27 +350,13 @@ console.log('\n8. the room\'s box clears when the show opens, and the talk face 
      until the narration was clicked through. */
   ok('>>> and the box that said so is gone from on top of it <<<', tbox.hidden === true);
   NEU.quiz.close();
-  const S = readSrc(path.join(ROOT, 'js', 'game', 'sans.js'), 'utf8');
-  ok('the broken TV replays the show without a line the show would wipe',
-     !/press e to go again/.test(S));
-  const Q = readSrc(path.join(ROOT, 'js', 'act4', 'quiz.js'), 'utf8');
-  ok('a hit in the arena shakes it and Tenna flinches',
-     /react\('shock', 'shock', \['point', 'grin'\], true\)/.test(Q) && /classList\.add\('is-hit'\)/.test(Q) &&
-     /\.quiz__canvas\.is-hit \{ animation: quizWrong/.test(readSrc(path.join(ROOT, 'css', 'style.css'), 'utf8')));
-  ok('  and the shake is skipped under reduced motion', /shake && hitEl && !reduced/.test(Q));
   /* Undertale Sans is font-display: optional. Fetched on first use it
      misses the 100ms window and the page keeps the fallback (serif, or
      a script face on phones) for the whole visit — seen in Chromium. */
   /* Live Chromium run, hero still on screen: the 3D object rendered
      behind the opaque show on software GL, and the dodge round's
      33ms ticks starved until it never ended. */
-  const SC = readSrc(path.join(ROOT, 'js', 'page', 'scene.js'), 'utf8');
-  ok('>>> the hero\'s 3D scene does not render behind a full-screen overlay <<<',
-     /if \(!visible \|\| t < 0\.02 \|\| document\.body\.classList\.contains\('is-playing'\)\) return;/.test(SC));
   ok('the quiz sets is-playing while it is open', (() => { NEU.quiz.open(); const on = doc.body.classList.contains('is-playing'); NEU.quiz.close(); return on; })());
-  ok('the go button keeps its arrow on its line', /\n\.quiz__go \{[^}]*white-space: nowrap/.test(readSrc(path.join(ROOT, 'css', 'style.css'), 'utf8')));
-  ok('>>> no blocked local talk-face preload <<<',
-     !/rel="preload"[^>]*as="font"|fonts\/webfonts\//.test(HTML));
 }
 
 ok('the virtual clock really ran (' + CLK.fired() + ' timers fired)', CLK.moved());

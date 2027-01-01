@@ -245,7 +245,6 @@
     };
     f.setRect = function (w, h) { f.w = f.tw = w; f.h = f.th = h; return f; };
     f.setShape = function (a, b, m) { f.a = a | 0; f.b = b | 0; f.m = m || 0; f.mdur = 0; return f; };
-    f.setAngle = function (r) { f.ang = r || 0; return f; };
     /* Moving the centre carries the soul by the same delta (ReplicaBox.apply);
        the first placement carries nothing. */
     f.centre = function (x, y) {
@@ -400,7 +399,6 @@
 
   NEU.fightbox = {
     K: K, SHAPES: SHAPES, N: N, unit: UNIT,
-    corners: corners, rayHit: rayHit, orient: orient,
-    buildPoly: buildPoly, inside: inside, clampPoint: clampPoint, make: make
+    corners: corners, buildPoly: buildPoly, inside: inside, clampPoint: clampPoint, make: make
   };
 })();

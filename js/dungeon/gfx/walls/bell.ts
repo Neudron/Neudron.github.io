@@ -1,6 +1,7 @@
 /* d9: the bell's own room. Big masonry torn open onto the strata, five bays, no two alike: the casting niche, the rack of old bells (the landmark), the breach, the fallen beam,
    the plain one behind the great bell, the ringing wheel. raw(), gouge() and chips() are the tear the other low floors share. */
 import { HOLE, IRON, MORTAR, WOOD, BRONZE, hash, lay, mod, px, toward, tornEdge, type Bay, type RGB, type Wall } from '../paint.ts';
+import { shaftStrata } from './belfry.ts';
 
 const SEAM: RGB = [24, 17, 24], EARTH: RGB = [58, 44, 46], OCHRE: RGB = [94, 74, 62], ROPE: RGB = [112, 94, 76], SOOT: RGB = [16, 13, 22];
 
@@ -21,20 +22,11 @@ export function raw(x: number, y: number, k: Bay): void {
   lay(k.tone.deep[(id * 4) | 0], bx / 13, by / 11, 0.9); toward(id > 0.5 ? OCHRE : EARTH, 0.35 + id * 0.3);
   if (hash(x >> 1, y >> 1, 85) > 0.97) px.ao *= 0.6;
 }
-const SHAFT_DARK: RGB = [26, 22, 34], SHAFT_SLATE: RGB = [38, 32, 44];
-/** inside the shaft: the same coursed dark masonry belfry.ts and script.ts paint, so it is one tear from top to bottom */
-function shaft(x: number, y: number, k: Bay): void {
-  const b = Math.floor(y / 12), n = y - b * 12, sx = x + ((b & 1) * 13) + ((hash(b, 81) * 7) | 0), col = Math.floor(sx / 26), m = sx - col * 26, q = hash(col, b, 83);
-  if (n === 0 || m === 0) { lay(MORTAR, 0, 0, 0.48); return; }
-  lay(q > 0.45 ? SHAFT_SLATE : SHAFT_DARK, m === 1 ? -0.45 : m === 25 ? 0.45 : 0, n === 1 ? -0.65 : n === 11 ? 0.5 : 0, n > 10 ? 0.52 : 0.72);
-  toward(k.tone.deep[(q * 4) | 0], 0.28);
-  if (hash(x >> 2, 84) > 0.86) px.ao *= 0.8; else if (hash(x >> 1, y >> 1, 85) > 0.97) px.ao *= 0.56;
-}
 /** the edge the falling bell tore, for any wall beside the hole. True: this px is the shaft or its broken lip */
 export function gouge(x: number, y: number, k: Bay): boolean {
   const e = tornEdge(x, y); if (e < -11) return false;
   if (e >= 0) {
-    shaft(x, y, k);
+    shaftStrata(x, y, k);
     /* deeper inside the shaft = progressively darker */
     px.ao *= e < 6 ? 0.42 : Math.max(0.46, 0.78 - Math.min(48, e) * 0.0055);
     return true;

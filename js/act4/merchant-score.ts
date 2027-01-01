@@ -463,5 +463,5 @@
   }
 
   NEU.merchantScore = { buildScore: buildScore, warmScore: warmScore, eventsForRound: eventsForRound, eventsForSong: eventsForSong, chartForSong: chartForSong,
-                        songTiming: songTiming, SONGS: SONGS, THR: THR, TIERS: TIERS, INTRO: INTRO, EASE_IN: EASE_IN };
+                        songTiming: songTiming, SONGS: SONGS, TIERS: TIERS, INTRO: INTRO, EASE_IN: EASE_IN };
 })();

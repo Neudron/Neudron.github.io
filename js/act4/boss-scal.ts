@@ -2728,20 +2728,12 @@
                   so its ladder taps stay exactly one point */
                get rageMode() { return rageMode; },
                get tp() { return tp; },
-               get rageShown() { return rageShown; },
-               get tpShown() { return tpShown; },
                get shieldT() { return shieldT; },
                get bx() { return bx; },
                get by() { return by; },
                get charging() { return !!NEU.scalAtk.beam(); },
-               get wormBusy() { return NEU.scalWorm ? NEU.scalWorm.busy() : false; },
                get wormPos() { return sep && NEU.scalWorm ? NEU.scalWorm.head() : null; },
-               get wormVel() {
-                 var wh = sep && NEU.scalWorm ? NEU.scalWorm.head() : null;
-                 return wh ? { vx: wh.vx, vy: wh.vy } : null;
-               },
-                get wormSegs() { return NEU.scalWorm ? NEU.scalWorm.segs() : []; },
-                get wormAct() { return NEU.scalWorm ? NEU.scalWorm.act() : ''; },
+               get wormAct() { return NEU.scalWorm ? NEU.scalWorm.act() : ''; },
                 get wormDarts() { return NEU.scalWorm ? NEU.scalWorm.darts() : []; },
                get heartPos() { return hearts.map(function (h) { return { x: h.x, y: h.y }; }); },
                get seekers() { return NEU.scalSeekers ? NEU.scalSeekers.alive() : 0; },
@@ -2785,7 +2777,6 @@
                 get feel() { return F; },
                 get level() { return NEU.scalAtk.level(); },
                 get attack() { return NEU.scalAtk.attack(); },
-                get lastAttack() { return NEU.scalAtk.last(); },
                 get sub() { return NEU.scalAtk.sub(); },
                 get invuln() { return invuln; },
                 setInvuln: function (v) { invuln = !!v; },

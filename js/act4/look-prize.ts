@@ -1317,5 +1317,4 @@
     return true;
   };
 
-  NEU.lookPrize = { NPCART: NPCART, PROP: PROP, PAINT: PAINT, ANIM: ANIM, pen: pen };
 })();

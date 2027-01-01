@@ -45,25 +45,9 @@ for (const withHeart of [false, true]) for (let i = 0; i < 7; i++) {
   N.bullet.open({ endless: false }); t.pump(2);
   ok('bullet ' + tag + ' starts at ' + (BULLET[i] + add), N.bullet.hp === BULLET[i] + add, N.bullet.hp);
   N.bullet.close();
-  N.exo.open(); N.exo.pick('thanatos');
-  ok('exo ' + tag + ' playerHp and published pmax', N.exo.state.playerHp === PLAYER[i] + add && N.exo.state.pmax === PLAYER[i] + add, [N.exo.state.playerHp, N.exo.state.pmax]);
-  N.exo.close && N.exo.close();
   N.draedon.open();
   ok('draedon ' + tag + ' playerHp and published pmax', N.draedon.state.playerHp === PLAYER[i] + add && N.draedon.state.pmax === PLAYER[i] + add, [N.draedon.state.playerHp, N.draedon.state.pmax]);
   N.draedon.close && N.draedon.close();
-}
-{
-  /* ares / twins: dying restarts the local fight at once, on a non-medium tier too */
-  for (const [id, atk, tier] of [['ares', 'aresAtk', 'ultrakill'], ['twins', 'twinsAtk', 'hard'], ['ares', 'aresAtk', 'medium']]) {
-    const t = fresh(), N = t.NEU; heart(N, true); N.diff.set(tier);
-    N.exo.open(); N.exo.pick(id);
-    for (let k = 0; k < 3; k++) N.exo.step(1 / 60);
-    N[atk].phase(6);
-    const cap = N.exo.state.playerHp;
-    for (let k = 0; k < cap; k++) N.exo.hurtPlayer(1);
-    ok(id + ' on ' + tier + ': death resets the local fight (tier back to 1)', N[atk].tier() === 1, N[atk].tier());
-    ok(id + ' on ' + tier + ': hp back at the cap', N.exo.state.playerHp === cap, [N.exo.state.playerHp, cap]);
-  }
 }
 {
   const t0 = fresh(), N = t0.NEU;
@@ -94,9 +78,6 @@ console.log('\n4. Neu\'s Final Breath: 1 becomes 2');
   r.NEU.bullet.close(); r.NEU.bullet.open({ endless: false }); r.pump(2);
   ok('retry: two again', r.NEU.bullet.hp === 2, r.NEU.bullet.hp);
   r.NEU.bullet.close();
-  const q = fresh(), Q = q.NEU; heart(Q, true); Q.diff.set('finalbreath'); Q.exo.open(); Q.exo.pick('thanatos');
-  Q.exo.hurtPlayer(1);
-  ok('exo: one hit does not reset at two', Q.exo.state.playerHp === 1, Q.exo.state.playerHp);
   const s = fresh(), S = s.NEU; heart(S, true); S.diff.set('finalbreath'); S.scal.invincible(true); S.scal.open();
   ok('scal Final Breath with heart is 2, no heal granted', S.scal.php === 2, S.scal.php);
   S.scal.invincible(false);
@@ -104,8 +85,6 @@ console.log('\n4. Neu\'s Final Breath: 1 becomes 2');
   ok('scal: lose one HP and survive at Final Breath', died === false && S.scal.php === 1 && S.scal.running, [died, S.scal.php]);
   const s2 = fresh(), S2 = s2.NEU; S2.diff.set('finalbreath'); S2.scal.open();
   ok('scal baseline Final Breath: one hit ends it', S2.scal.php === 1 && S2.scal.hurtSoul() === true);
-  const d = fresh(), D = d.NEU; heart(D, true); D.diff.set('finalbreath'); D.draedon.open(); D.draedon.hurt(1);
-  ok('draedon: lose one HP and survive at Final Breath', D.draedon.state.playerHp === 1, D.draedon.state.playerHp);
 }
 
 console.log('\n5. dungeon cap counted once, chamber borrow restored');

@@ -332,7 +332,6 @@
     start: start, stop: stop, toggle: function () { return running ? (stop(), false) : (start(), true); },
     stats: stats, line: line, work: work, workStats: workStats, WORK_TARGET: WORK_TARGET, scene: scene, paced: paced, setCap: setCap,
     get PACE() { return PACE; },
-    get capMode() { return capMode; },
     get hz() { return hz; },
     _pacedReset: function () { pacedLast = 0; pacedNow = -1; pacedOk = true; adaptPrev = 0; slow = good = 0; rollupLast = 0; paceModeLogged = false; paceState = true; hzRing = []; hzHead = 0; hzN = 0; hz = 60; },
     setEffects: function (n) { fxFloor = Math.max(0, Math.min(2, Math.floor(+n) || 0)); applyDegrade(); return fxFloor; },

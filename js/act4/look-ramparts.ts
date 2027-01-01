@@ -173,13 +173,13 @@
     R(-6, -9, 1, 14, I[5]); R(-5, -9, 1, 13, I[3]); R(5, -9, 1, 14, I[2]); R(-6, 4, 12, 3, I[1]); R(-6, 4, 12, 1, I[6]); R(-5, 5, 10, 1, I[4]); R(-1, 7, 2, 2, I[4]);
   } };
   art.candelabrum = { size: 40, n: 2, beat: 7, draw: function (R, a, st, f, tone) {
-    var c = TONE[tone] || tone, big = st === 'aim' || st === 'fire', x;
+    var c = TONE[tone] || tone, big = st === 'aim' || st === 'fire';
     disc(R, 7, VOID, 0, 12); R(-7, 11, 14, 3, BONE3); R(-2, -4, 4, 16, VOID); R(-1, -4, 2, 16, BONE2); R(-11, 0, 22, 2, BONE2); R(-11, 2, 22, 1, VOID);
     [-10, 0, 10].forEach(function (x0, i) {
       var y = i === 1 ? -9 : -5; R(x0 - 2, y, 4, -y + 1, VOID); R(x0 - 1, y, 2, -y, BONE);
       var h = (big ? 7 : 4) + ((f + i) & 1); R(x0 - 2, y - h + 2, 4, h - 2, c); R(x0 - 1, y - h, 2, h, big ? BONE : GOLD);
     });
-    x = 0; if (big) line(R, a, 8, 13, 2, c);
+    if (big) line(R, a, 8, 13, 2, c);
   } };
 
   /* ── the baked room: the castle's own flags, walls and furniture (look-castle.ts), one style a zone ── */
@@ -284,7 +284,7 @@
     };
     D.r_chapel = function (R, g) { var B = 10 * T; K.lancet(R, 56 * T + 8, B, 14, 19, K.ASH, K.glass.blood); K.moonPatch(g, 56 * T + 10, B + 9, 18, 70, 0.1, RED, 0.36); K.cloth(R, g, 53 * T, B - 28, 16, 32, K.WINE, K.GOLD, true); K.cloth(R, g, 59 * T, B - 28, 16, 32, K.WINE, K.GOLD, true); K.crack(R, 54 * T, 18 * T, 40, 151, K.ASH[1], K.ASH[4]); };
     D.r_choir = function (R, g, ax, ay, room, at) {
-      var B = 6 * T, i, k, cx = 34 * T, cy = 17 * T;
+      var B = 6 * T, cx = 34 * T, cy = 17 * T;
       [24.5, 33.5 + 0.5, 42.5].forEach(function (t, n) { K.lancet(R, t * T, B, 16, 20, K.ASH, [K.glass.blood, K.glass.witch, K.glass.amber][n]); K.moonPatch(g, t * T, B + 8, 20, 84, n - 1 ? (n - 1) * 0.18 : 0, [RED, VIOL, AMB][n], 0.4); });
       [20, 29, 38.4, 47].forEach(function (t) { K.cloth(R, g, t * T, B - 28, 16, 34, K.PLUM, K.GOLD, true); }); [18.4, 22.4, 27, 31.4, 36.6, 40.6, 45, 49].forEach(function (t) { K.pilaster(R, g, t * T, B, K.ASH); });
       /* the circle they keep: burnt into the ash, violet where it still holds */

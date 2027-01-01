@@ -1159,7 +1159,6 @@
     _tick: tick,
     _arm: arm,
     _render: renderInto,
-    _dodge: dodgeLive,
     _gate: GATE, _d:function(){return duckG;}, muffle:function(s){if(lp){var f=lp.frequency,t=actx.currentTime;f.cancelScheduledValues(t);f.setValueAtTime(420,t);f.exponentialRampToValueAtTime(22e3,t+(s||.2));}}
   };
 })();

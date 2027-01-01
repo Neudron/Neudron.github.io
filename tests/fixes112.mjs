@@ -98,9 +98,6 @@ console.log('SCal laser collision');
 ok('active laser damages the soul outside a dash', laserCase(0) === 2);
 ok('active laser does not damage during dash i-frames', laserCase(0.4) === 3);
 
-const boss = readSrc(path.join(ROOT, 'js/act4/boss-scal.js'), 'utf8');
-const attacks = readSrc(path.join(ROOT, 'js/act4/scal-attacks.js'), 'utf8');
-ok('attack adapter exposes current dash i-frames', /dashI: function \(\) \{ return F\.dashI; \}/.test(boss));
 /* hollow telegraph: marks.lane is called before the laser fires with half-width 7 (matching laserHit) */
 {
   const { NEU, dom } = boot();

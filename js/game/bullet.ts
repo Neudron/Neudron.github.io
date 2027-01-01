@@ -1382,6 +1382,6 @@
                  get aims() { return aims; },
                  get box() { return { AX: AX, AY: AY, AW: AW, AH: AH, BAW: BAW }; }, get view() { return { s: VS, w: VW, h: VH }; }, get telegraphs() { return telegraphs; }, get marks() { return marks; },
                  get attacks() { return { bullets: bullets.length, bones: bones.length, aims: aims.length, blasters: blasters.length, blasterAge: blasters.length ? blasters[0].t : -1, walls: wallTelegraphs.length, wallAt: wallTelegraphs.length ? wallTelegraphs[0].at : -1 }; }, get t() { return t; },
-                 buildPlan: buildPlan, teleAlpha: teleAlpha, chargeTime: BL_CHARGE, cellCfg: CELL, coreGain: coreGain, sparkCols: sparkCols, get cell() { return cell; }, get pal() { return PAL; },
+                 get cell() { return cell; }, get pal() { return PAL; },
                  set t(v) { t = +v || 0; } };   /* dev/screenshots: jump the clock */
 })();

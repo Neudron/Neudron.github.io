@@ -1237,7 +1237,6 @@
 
   NEU.touch = {
     refresh: refresh,
-    releaseAll: releaseAll,
     setMode: setMode,
     setLayout: setLayout,
     setSize: setSize,
@@ -1246,7 +1245,6 @@
     setSwap: setSwap,
     setEditMode: setEditMode,
     resetPositions: resetPositions,
-    toggleExpand: toggleExpand,
     toggleShiftLock: toggleShiftLock,
     context: function () { return currentCtx; },
     isEnabled: isEnabled,

@@ -282,7 +282,6 @@
     E.alias('g_' + a, 'g_hall', am);
   }
 
-  NEU.act4RoomsG = ['g_hall', 'h1_storm', 'h3_trip'];
 
   /* The Z room's cheat. It writes the same rank state the quiz writes when
      you finish (quiz_rank, the rank:* door flags, the saved quiz record), so

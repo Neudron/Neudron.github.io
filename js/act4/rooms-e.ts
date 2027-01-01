@@ -446,5 +446,4 @@
             'a folded note between the pages of one: STUDY. and some coins, for whoever did the lifting.']);
   };
 
-  NEU.act4RoomsE = ['e_home'];
 })();

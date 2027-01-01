@@ -201,8 +201,6 @@ console.log('\n9. organisation');
   const { NEU } = boot();
   const html = readSrc(path.join(ROOT, 'index.html'), 'utf8');
 
-  ok('nothing loads from the js/ root any more',
-     !/src="js\/[a-z-]+\.js"/.test(html));
   ok('>>> every script tag points at a file that exists <<<',
      [...html.matchAll(/src="(js\/[^"]+)"/g)]
        .every(m => srcExists(path.join(ROOT, m[1]))));

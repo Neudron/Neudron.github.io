@@ -2611,11 +2611,6 @@
     ctx.globalAlpha = 1;
   }
 
-  function scoreLine() {
-    return 'Score ' + Math.floor(S.score) + ' · Misses ' + S.misses + ' · ' +
-           (S.acc * 100).toFixed(1) + '% · Round ' + (round + 1) + '/' + CHARTS.length +
-           ' · Section ' + (S.section + 1) + '/' + SECTIONS;
-  }
 
   /* A hold's tail: a stepped trail of blocks that scrolls with its note. */
   function tail(x, head, from, to, l, s) {
@@ -3286,8 +3281,7 @@
 
   NEU.rhythm = { open: open, close: close, win: win, songPos: songPos, songPosAt: songPosAt,
                  setSongRate: setSongRate, get songRate() { return songRate; }, playChuckle: playChuckle,
-                 setPracticeRate: setPracticeRate, get practiceRate() { return practiceRate; }, restartSection: restartSection, rampFactor: rampFactor, approachScale: approachScale,
-                 awardGraze: awardGraze, acceptSoulHit: acceptSoulHit, awardLure: awardLure,
+                 setPracticeRate: setPracticeRate, get practiceRate() { return practiceRate; }, rampFactor: rampFactor, awardGraze: awardGraze, acceptSoulHit: acceptSoulHit, awardLure: awardLure,
                  cast: { rows: function () { return castRows.slice(); }, get isOpen() { return !!S.cast; }, get sel() { return S.cast ? S.cast.sel : -1; },
                          open: openCast, close: closeCast, pick: castPick, confirm: castConfirm },
                  get styleScale() { return styleK; }, get running() { return running; }, get notes() { return notes; },
@@ -3296,11 +3290,9 @@
                  get sections() { return SECTIONS; }, get length() { return SONG; }, soulHit: acceptSoulHit,
                  boxReveal: boxReveal, atlasReady: function () { return !!(atlasImg() && endsImg()); },
                  songs: SONGS, get songIndex() { return round; }, get dodge() { return DODGE; }, get boxes() { return BOXES; },
-                 startSong: startSong, clearSong: clearSong, advanceSong: advanceSong, cleared: clearedCount,
+                 startSong: startSong, clearSong: clearSong, cleared: clearedCount,
                  get done() { return songDone; },
-                 stats: chartStats, MAX_GAP: MAX_GAP, breaks: BREAK_AT, breakRaw: BREAK_RAW,
-                 sec: SEC, barOf: barOf, scoreLine: scoreLine,
-                 soul: function () { return soulF; }, WIND_UP: WIND_UP, returnAt: RETURN_AT,
+                 stats: chartStats, breaks: BREAK_AT, sec: SEC, barOf: barOf, soul: function () { return soulF; }, returnAt: RETURN_AT,
                  pendingWave: function () { return pendingWave; }, projStepScale: projStepScale,
                  clearTele: function () { S.telegraphs = []; pendingWave = null; S.wind = 0; },
                  poseAnchors: poseAnchors, drawNow: function () { draw(songPos()); }, art: art,

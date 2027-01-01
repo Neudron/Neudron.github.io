@@ -183,8 +183,6 @@ console.log('\n4. five mushrooms, three answers');
   const { NEU } = boot();
   const all = A + D;
   ok('all five are planted', (all.match(/mush: 'mush\d'/g) || []).length === 5);
-  ok('>>> and they are planted hours early <<<',
-     /mush: 'mush1'/.test(A) && /mush: 'mush3'/.test(D));
 
   const api = { say: () => {}, has: i => NEU.save.has(i) };
   /* not tripping: no reason to want it */

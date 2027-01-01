@@ -11,7 +11,6 @@ const pickExo = () => { NEU.exo.close(); NEU.exo.open(); NEU.exo.pick('thanatos'
 /* two hits, the i-frames between them waived */
 const hurtExo = () => { for (let i = 0; i < 2; i++) { exo.h.sim.inv = 0; NEU.exo.hurtPlayer(); } stepExo(10); };   /* past the hit-stop */
 const stepDraedon = n => { for (let i = 0; i < n; i++) NEU.draedon.step(1 / 60); };
-const src = f => readSrc(new URL('../js/' + f, import.meta.url), 'utf8');
 const heal = () => { tap('c'); tap('z'); };
 try {
   /* 1 heal cooldown, pure kit (P-WO400-04) */
@@ -111,7 +110,27 @@ try {
   stepDraedon(10);
   NEU.draedon.god(false);
   assert.ok(Math.abs(dr.kit.tp - dtp - 8 / 250) < 1e-9, 'draedon graze is one award');
-  assert.ok(src('core/kit.js').indexOf('grazeLine: grazeLine') >= 0, 'grazeLine exported');
+
+  /* 8 hearts follow the tier, the heart of credit adds one, and that one saves you at Final Breath */
+  const HEARTS = [12, 9, 6, 5, 4, 3, 1], tiers = NEU.diff.list();
+  assert.equal(tiers.length, HEARTS.length);
+  for (const extra of [0, 1]) {
+    if (extra) NEU.save.give('heart_of_credit');
+    tiers.forEach((id, i) => {
+      NEU.diff.set(id); pickExo();
+      assert.deepEqual([NEU.exo.state.playerHp, NEU.exo.state.pmax], [HEARTS[i] + extra, HEARTS[i] + extra], 'exo hearts on ' + id + ' +' + extra);
+      NEU.exo.close(); NEU.draedon.close(); NEU.draedon.open();
+      assert.deepEqual([NEU.draedon.state.playerHp, NEU.draedon.state.pmax], [HEARTS[i] + extra, HEARTS[i] + extra], 'draedon hearts on ' + id + ' +' + extra);
+      NEU.draedon.close();
+    });
+    NEU.diff.set('finalbreath'); pickExo();
+    exo.h.sim.inv = 0; NEU.exo.hurtPlayer();
+    assert.deepEqual([exo.h.sim.hp, exo.h.sim.dead], [extra, !extra], 'exo: one hit at Final Breath +' + extra);
+    NEU.exo.close(); NEU.draedon.open(); stepDraedon(1);
+    exo.dr.sim.inv = 0; NEU.draedon.hurt(1);
+    assert.deepEqual([exo.dr.sim.hp, exo.dr.sim.dead], [extra, !extra], 'draedon: one hit at Final Breath +' + extra);
+    NEU.draedon.close();
+  }
 
   assert.deepEqual(errs, []);
   console.log('ALL PASS (WO-K1 exo draedon kit)');

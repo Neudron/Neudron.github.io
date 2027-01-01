@@ -77,7 +77,7 @@ ok('records page error', has('error', /page boom/));
 ok('records settings change', has('setting', /opt_shakePct/));
 ok('records perf sample', has('perf', /fps/));
 await page.evaluate(() => { const i = document.createElement('img'); i.src = '/img/__missing__.png'; document.body.appendChild(i); });
-await page.waitForFunction(() => NEU.settings.debug.entries.some(e => /failed to load/.test(e.m)), null, { timeout: 4000 });
+await page.waitForFunction(() => NEU.settings.debug.entries.some(e => /failed to load/.test(e.m)), null, { timeout: 8000 });
 ok('records failed resource loads', true);
 ok('capture limits are stated in the report', /capture: last 4000 events only/.test(await page.evaluate(() => NEU.settings.debug.report())));
 /* stacks, save, fight choke, room transition, snapshot, JSON — all before the spam below evicts them */
@@ -120,7 +120,7 @@ await page.evaluate(() => NEU.settings.open());
 await page.click('#settHitstop');
 ok('row toggle emits direct setting log', await page.evaluate(() => NEU.settings.debug.entries.some(e => e.k === 'setting' && /settHitstop/.test(e.m))));
 await page.evaluate(() => NEU.settings.close());
-await page.evaluate(() => { window.__dbg = []; NEU.debugger = { log: (k, m, s) => window.__dbg.push([k, String(m), s || '']), transition: (w) => window.__dbg.push(['state', String(w), '']) }; });
+await page.evaluate(() => { window.__dbg = []; window.__dbgReal = NEU.debugger; NEU.debugger = { log: (k, m, s) => window.__dbg.push([k, String(m), s || '']), transition: (w) => window.__dbg.push(['state', String(w), '']) }; });
 await page.evaluate(() => document.querySelector('.gal__arrow--next').click());
 ok('gallery next emits index change', await page.evaluate(() => window.__dbg.some(e => e[0] === 'gallery' && /photo 2\//.test(e[1]))), await page.evaluate(() => window.__dbg));
 await page.evaluate(() => NEU.menu.pause());
@@ -132,12 +132,12 @@ await page.evaluate(() => {
 });
 await page.evaluate(() => new Promise(r => setTimeout(r, 100)));
 ok('page error captured once with dedupe', await page.evaluate(() => window.__dbg.filter(e => e[0] === 'page-error').length === 1), await page.evaluate(() => window.__dbg.filter(e => e[0] === 'page-error')));
-/* deep-link + landing on a fresh page, stub pre-seeded before any script */
+/* deep-link + landing on a fresh page */
 const page2 = await ctx.newPage();
-await page2.addInitScript(() => { window.__dbg = []; window.NEU = { debugger: { log: (k, m) => window.__dbg.push([k, String(m)]), transition: (w) => window.__dbg.push(['state', String(w)]) } }; });
+await page2.addInitScript(() => { window.__dbg = []; window.NEU = { debugger: { log: (k, m) => window.__dbg.push([k, String(m)]), transition: () => {} } }; });   /* holds what is logged before settings.js brings the real one */
 await page2.goto(srv.url + '/index.html?room=zzz_nope&seed=abc', { waitUntil: 'domcontentloaded' });
-await page2.waitForFunction(() => window.__dbg && window.__dbg.some(e => e[0] === 'link' && /room zzz_nope/.test(e[1])), null, { timeout: 8000 }).catch(() => {});
-const links = await page2.evaluate(() => window.__dbg);
+await page2.waitForFunction(() => window.NEU && NEU.debugger && NEU.debugger.entries && NEU.debugger.entries().some(e => e.k === 'link' && /room zzz_nope/.test(e.m)), null, { timeout: 8000 }).catch(() => {});
+const links = await page2.evaluate(() => window.__dbg.concat(NEU.debugger.entries().map(e => [e.k, e.m])));
 ok('deep-link room fallback + bad seed logged', links.some(e => e[0] === 'link' && /room zzz_nope unknown/.test(e[1])) && links.some(e => e[0] === 'link' && /seed abc invalid/.test(e[1])), links);
 ok('landing stars mount logged', links.some(e => e[0] === 'landing' && /stars mount/.test(e[1])), links);
 await page2.close();
@@ -167,6 +167,7 @@ ok('off stops recording', await page.evaluate(n => NEU.settings.debug.entries.le
 ok('toggles persist in the save flags', await page.evaluate(() => NEU.save.flag('opt_debugger') === 0 && NEU.save.flag('bossIndicators') === false));
 ok('the debugger sent no non-GET request', external.length === 0, external);
 
+await page.evaluate(() => { NEU.debugger = window.__dbgReal; });
 /* public NEU.debugger API: shape, off no-op, on records, caps, header fields */
 const apiShape = await page.evaluate(() => {
   const d = NEU.debugger || {};

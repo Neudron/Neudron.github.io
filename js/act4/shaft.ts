@@ -368,7 +368,7 @@
     }
   }
   function stair() {
-    var x, sn, phi, cs, u, y, n, uk, m, lip;
+    var x, sn, phi, cs, y, n, uk, m, lip;
     for (x = 0; x < W; x++) {
       sn = Math.max(-0.985, Math.min(0.985, (x - cx + 0.5) / RV)); phi = Math.asin(sn); cs = Math.cos(phi);
       for (n = -1; n <= 1; n++) {

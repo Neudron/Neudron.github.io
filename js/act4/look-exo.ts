@@ -97,7 +97,6 @@
   var PAINT = ['#54422E', '#806638', '#AC8A42'];
   var CY = '#34E0EE', CYH = '#7CF6FF', CYD = '#1B7088', MAG = '#F0469C', MAGD = '#6E2850', AMB = '#F4A63A', HAZARD_Y = '#E2C04A';
 
-  function faceOf(step) { return ((step | 0) + 4) % 8; }
   function eyeOn(t) {
     if (reduced()) return true;
     var p = (typeof t === 'number' ? t : 0) % 0.5;
@@ -671,7 +670,6 @@
 
   NEU.exoLook = {
     reduced: reduced,
-    faceOf: faceOf,
     eyeOn: eyeOn,
     paintSpiral: paintSpiral
   };

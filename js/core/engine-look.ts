@@ -2388,7 +2388,7 @@
     get weather() { return { kind: wKind, count: parts.length, flash: flash, alpha: wAlpha }; },
     drawPrompt: drawPrompt, drawPromptPixi: drawPromptPixi, drawIrisPixi: drawIrisPixi,
     pixiContext: pixiContext, pxTexture: pxTexture,
-    acquirePixi: acquirePixi, resetPixiPool: resetPixiPool, grade: grade, ramp: ramp, sky: sky, skyStars: skyStars, skyOff: false, skyDrawn: null,
+    acquirePixi: acquirePixi, resetPixiPool: resetPixiPool, grade: grade, ramp: ramp, sky: sky, skyOff: false, skyDrawn: null,
     relight: relight, mix: mix, shade: shade, rgba: rgba, hash: hash,
     get reduced() { return reduced; },
     /* tests flip this to exercise the reduced-motion path */

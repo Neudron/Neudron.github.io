@@ -651,7 +651,6 @@ var degrade = 0;   /* 0..2, set by perf.js when frame time collapses; never touc
     shakeEl: shakeEl,
     setNoShake: function (on) { customNoShake = !!on; },
     setShakeScale: function (k) { k = +k; shakeScale = isFinite(k) ? Math.max(0, Math.min(1, k)) : 1; },
-    get shakeScale() { return shakeScale; },
     setNoFlash: function (on) { customNoFlash = !!on; },
     setNoHitstop: function (on) { customNoHitstop = !!on; },
     setNoParticles: function (on) { customNoParticles = !!on; },

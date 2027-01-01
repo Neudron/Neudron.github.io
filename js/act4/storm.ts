@@ -832,7 +832,7 @@
   }
   function frame() {
     if (!inRoom() || !E.api) { hud(false); ST.watching = false; return; }
-    var c = cellOf(), p = api().playerAt(), room = api().room, t = Math.max(0, Math.min(3, Math.floor(c[1] / TH)));
+    var c = cellOf(), room = api().room, t = Math.max(0, Math.min(3, Math.floor(c[1] / TH)));
     if (room) room.__spawn = 't' + t;           /* R and reload put you back on this terrace, not at the bottom */
     if (cell(c[0], c[1]) !== 'w') ST.lastDry = { x: c[0] * 16 + 8, y: c[1] * 16 + 12 };
     hud(!ST.walk && t > 0);

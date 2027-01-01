@@ -452,7 +452,6 @@
       if (hasRun(e)) { e.run(sys.api); return; }
       /* E while THIS dialogue is showing is a no-op. */
       if (tboxOpen()) return;
-      var room = sys.room();
       var dk = sys.key('d', e);
       var at = NEU.save ? (NEU.save.flag(dk) || 0) : 0;
       /* lines may be a function of (save, quest): resolved here, at talk

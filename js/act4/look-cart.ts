@@ -128,7 +128,7 @@
   }
   function bakeWall(zone) {
     var nu = NU * 2, d = new Uint16Array(nu * NW), brick = zone === 2, cell = cells(zone === 1 ? 44 : 50, zone === 1 ? 48 : 64, 1260 / (zone === 1 ? 44 : 50), 2400 / (zone === 1 ? 48 : 64), 11 + zone * 7);
-    var o = [0, 0, 0, 0], l = [0, 0], a, b, u, D, p, sg, tu, tw, t, m, em, h, q, r, c, X, Y, post, nx, ny, sx, sy;
+    var o = [0, 0, 0, 0], l = [0, 0], a, b, u, D, p, sg, tu, tw, t, m, em, h, q, r, c, X, Y, post, nx, ny, sx;
     for (a = 0; a < nu; a++) {
       u = (a % NU) * 2; sg = a >= NU ? -1 : 1; p = around(u); X = p[0] * sg; Y = p[1]; nx = p[2] * sg; ny = p[3];
       for (b = 0; b < NW; b++) {
@@ -138,7 +138,7 @@
           t = (hs(c, r, 60 + sg) - 0.5) * 5; tu = (hs(c, r, 61) - 0.5) * 0.3; tw = (hs(c, r, 62) - 0.5) * 0.4;
           if (sx < 4 || q < 5) t = -9; else if (sx > 30) t += 3; else if (q < 10) t += 2;
           if (hs(c, r, 63) > 0.93 && sx > 3 && q > 5) t = -8;   /* a brick fell out */
-          q = D % 1200 - 600; sy = u - 118;   /* a burial niche between torches */
+          q = D % 1200 - 600;   /* a burial niche between torches */
           if (Math.abs(q) < 86 && u > 60 && u < 214 - q * q * 0.004) {
             if (Math.abs(q) > 74 || u < 70 || u > 200 - q * q * 0.004) { t = 4; tu = 0; }
             else {
@@ -436,7 +436,7 @@
   /* view: sc (z rolled so far), lane (rider X at the rails), x, y (screen, the rim), hot [4], carts [{ lane, z }],
      pits [[from, to]] in rolled z, turn, alpha, sparks, dust, fade, still */
   function render(out, v) {
-    var A = build(), sc = v.sc, end = END - sc, i = 0, x, y, dx, dy, z, za, k, zk, c, f, add, X, Y, zn, typ, lev, m, t, hue, q, r, w, pit, tx, kind, zs, fogK = [], T = [];
+    var A = build(), sc = v.sc, end = END - sc, i = 0, x, y, dx, dy, z, za, k, zk, c, f, add, X, Y, zn, lev, m, t, hue, q, r, w, pit, tx, kind, zs, fogK = [], T = [];
     var k0 = Math.floor((sc - THICK) / GAP), n;
     mix(sc); aim(v.lane);
     for (k = k0; k < k0 + 16; k++) { zk = k * GAP; zn = zoneAt(zk); T.push(zk > END ? -1 : zn === 1 ? 2 + (k & 1) : zn === 2 ? 4 + (k & 1) : k & 1 ? 0 : 1); fogK.push(clamp(fogAt(zk - sc), 0, 15) | 0); }

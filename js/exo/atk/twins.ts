@@ -7,7 +7,7 @@ import { turnTo } from '../hz.ts';
 
 const L = BOX.x - BOX.w / 2, R = BOX.x + BOX.w / 2, T = BOX.y - BOX.h / 2, B = BOX.y + BOX.h / 2;
 type Eye = 'artemis' | 'apollo';
-const toneOf = (id: Eye): Tone => id === 'artemis' ? 'orange' : 'green';
+export const toneOf = (id: Eye): Tone => id === 'artemis' ? 'orange' : 'green';
 const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
 const lensAt = (m: Mech): [number, number] => [m.x + Math.cos(m.a) * 62, m.y + Math.sin(m.a) * 62];
 

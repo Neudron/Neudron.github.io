@@ -512,8 +512,4 @@
     /* Same sequence as the C menu: drink, ring, iris, bedroom. */
     if (NEU.act4 && NEU.act4.recall) NEU.act4.recall();
   }
-
-  /* The district is registered as the one merged room. Old ids ride
-     as aliases (merge above), so act4RoomsD names the room itself. */
-  NEU.act4RoomsD = ['d_city'];
 })();

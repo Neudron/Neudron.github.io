@@ -3262,11 +3262,9 @@
     get hasConsole() { return hasConsole; },
     get docked()  { return docked; },
     get voice()   { return curV; },
-    get hasHammer(){ return hasHammer; },
     get broken()  { return broken; },
     get swings()  { return swings; },
     get hasKey()  { return hasKey; },
-    get hasFood() { return hasFood; },
     get dogOut()  { return dogOut; },
     get keyState()   { return kstate; },
     get keyScreenY() { return ky - scrollY; },
@@ -3274,7 +3272,6 @@
     get tvBroken()   { return tvBroken; },
     get lines()   { return LINES.length; },
     deathQuip: function () { var dqId = deathSpin % DEATH_QUIPS.length; deathSpin++; dbgTalk('talk.deathquip', 'id=' + dqId); say([DEATH_QUIPS[dqId]]); },
-    get deathQuips() { return DEATH_QUIPS.length; },
     get beats()   { return beatOn ? beatI : 0; }
   };
 })();

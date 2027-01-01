@@ -567,7 +567,6 @@
   NEU.chase = {
     get SPEED() { return speedNow(); },
     get OPEN() { return openNow(); },
-    PERIOD: PERIOD,
     catches: 0,
     over: figureMet(),
     waking: false,

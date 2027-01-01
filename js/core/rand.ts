@@ -11,11 +11,10 @@
     return function () { x ^= x << 13; x ^= x >>> 17; x ^= x << 5; return (x >>> 0) / 4294967296; };
   }
   function rng(): number { return current(); }
-  function setRng(fn?: () => number): void { current = fn || Math.random; }
   function rnd(a: number, b: number): number { return a + current() * (b - a); }
   function shuffle<T>(a: T[]): T[] {
     for (var i = a.length - 1; i > 0; i--) { var j = (current() * (i + 1)) | 0, t = a[i]; a[i] = a[j]; a[j] = t; }
     return a;
   }
-  NEU.rand = { seeded: seeded, rng: rng, setRng: setRng, rnd: rnd, shuffle: shuffle };
+  NEU.rand = { seeded: seeded, rng: rng, rnd: rnd, shuffle: shuffle };
 })(window.NEU = window.NEU || {});

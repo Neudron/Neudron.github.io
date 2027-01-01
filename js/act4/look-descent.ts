@@ -649,7 +649,7 @@
     },
     v3: function (b, L, g, lamps) {
       /* a waymarker where the wood begins, and the trees themselves */
-      var i, x;
+      var x;
       [[60, 44, 190], [736, 44, 230], [690, 26, 150], [90, 20, 130], [250, 12, 110]].forEach(function (t, k) { pine(b, t[0], t[1] * 16 + 40, t[2], k > 2 ? '#2A2450' : '#1E1A40', '#4A3C6C', 181 + k); });
       x = 150; var y = 14 * 16;
       b.R(x - 2, y - 36, 4, 44, tone(WOOD, 4)); b.R(x - 2, y - 36, 1, 44, tone(WOOD, 7)); b.R(x - 8, y - 40, 16, 4, tone(WOOD, 6)); b.R(x - 6, y - 36, 12, 12, tone(IRON, 3)); b.R(x - 4, y - 34, 8, 8, '#E8DCC8'); b.R(x - 1, y - 34, 2, 8, tone(IRON, 3));
@@ -677,7 +677,7 @@
     for (X = x0 + 7; X < x1 - 8; X += 61) { line(b, X, y + 16, X + 5, y + 30, tone(MAR, 2)); line(b, X + 5, y + 30, X + 2, y + 44, tone(MAR, 2)); }
   }
   function basalt(b, x0, x1, y, d, s) {
-    var keepP = b.P, X;
+    var X;
     b.R(x0, y, x1 - x0, d, tone(BAS, 3));
     cols(b, x0, x1, function () { return y + 3; }, y + d, BAS, 5, s, d > 16 ? 0.28 : 0);
     b.R(x0, y + 3, x1 - x0, 6, tone(BAS, 7)); b.R(x0, y + 3, x1 - x0, 1, tone(BAS, 9)); b.R(x0, y + 9, x1 - x0, 2, tone(BAS, 1));
@@ -737,7 +737,7 @@
   function still(now) { return P.reduced() ? 0 : now; }
   function px(c, col, x, y, w, h) { c.fillStyle = col; c.fillRect(x | 0, y | 0, w, h); }
   function live(c, camX, camY, level, now, a) {
-    var t = still(now), evil = level.id.charAt(0) === 'v', n = +level.id.charAt(1), i, k, x, y, f, dusk = duskK(level, camY), W0 = a.x1 - a.x0 + 80;
+    var t = still(now), evil = level.id.charAt(0) === 'v', n = +level.id.charAt(1), i, k, x, y, f, W0 = a.x1 - a.x0 + 80;
     if (!evil) {
       /* two flocks far off */
       for (i = 0; i < 9; i++) {
@@ -763,7 +763,7 @@
     }
   }
   function foreground(c, camX, camY, level, now, a) {
-    var t = still(now), evil = level.id.charAt(0) === 'v', dusk = duskK(level, camY), i, x, y, f, w = a.x1 - a.x0 + 80, h = a.y1 - a.y0 + 40;
+    var t = still(now), evil = level.id.charAt(0) === 'v', dusk = duskK(level, camY), i, x, y, w = a.x1 - a.x0 + 80, h = a.y1 - a.y0 + 40;
     if (evil) {
       /* ash falls, sparks climb out of the gorge; in the wood there are only fireflies */
       for (i = 0; i < 46; i++) {

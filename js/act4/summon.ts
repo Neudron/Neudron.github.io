@@ -662,7 +662,7 @@
     R(x - 1, y, 3, 1, '#C8B8E8'); R(x, y - 1, 1, 3, '#C8B8E8'); R(x, y, 1, 1, '#FFF2C4');
   }
   function paintNorth(R, g, x0, x1, cold) {
-    var K = kit(), p = K.GRAVE, i, s;
+    var K = kit(), p = K.GRAVE, s;
     K.masonry(R, g, x0, x1, WALL, p, 8);
     R(x0, 0, x1 - x0, 5, '#120E19');
     for (s = -1; s < 2; s += 2) {

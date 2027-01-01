@@ -616,7 +616,7 @@
   }
   /* A run: [category, question, options (shuffled), index of right one]. */
   function makeDeal(seed) {
-    var r = (NEU.rand && NEU.rand.seeded) ? NEU.rand.seeded(seed) : rng(seed), cats = [], by = {}, out = [], k, c, n, order, idx, q;
+    var r = (NEU.rand && NEU.rand.seeded) ? NEU.rand.seeded(seed) : rng(seed), cats = [], by = {}, out = [], k, c, n, idx, q;
     for (k = 0; k < POOL.length; k++) {
       c = POOL[k][0];
       if (!by[c]) { by[c] = []; cats.push(c); }
@@ -1857,8 +1857,7 @@
   });
 
   NEU.quiz = { open: open, close: close, skip: skip,
-               seed: function (n) { seedNext = n; }, makeDeal: makeDeal,
-               fast: function (on) { fast = !!on; },
+               seed: function (n) { seedNext = n; }, fast: function (on) { fast = !!on; },
                get running() { return open_; },
                get score() { return score; },
                get index() { return i; },

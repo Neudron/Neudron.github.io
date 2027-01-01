@@ -2068,7 +2068,6 @@
                /* test hook, Scal-style: advance the fixed-step sim directly */
                simulate: function (sec) { var n = Math.round(sec * 60), i; for (i = 0; i < n && running; i++) update(1 / 60); },
                get clone() { return !!clone; },
-               get clonePos() { return clone ? { x: clone.x, y: clone.y } : null; },
                get hooks() { return hooks.length; },
                /* VIP-05 movement proof surfaces */
                get move() { return moveIntent; },

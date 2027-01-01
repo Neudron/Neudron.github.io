@@ -1437,6 +1437,34 @@
     return '<span class="danmaku-keychip" style="display:inline-block;border:1px solid currentColor;border-radius:3px;padding:0 4px;line-height:1.25;font-size:.9em">[' + lab + ']</span>';
   }
 
+  /* juice.js draws its particles on a 2D context: a small one that fills a Graphics */
+  function juicePartsPixi(root, dt) {
+    if (!NEU.juice || !NEU.juice.drawParts) return;
+    var g = new NEU.gfx.pixi.Graphics(), stack = [], hasPath = false, cx = 0, cy = 0, cr = 0, any = false;
+    var jctx: any = {
+      globalAlpha: 1, fillStyle: '#FFFFFF', strokeStyle: '#FFFFFF', lineWidth: 1,
+      save: function () { stack.push(jctx.globalAlpha); },
+      restore: function () { if (stack.length) jctx.globalAlpha = stack.pop(); },
+      beginPath: function () { hasPath = false; },
+      arc: function (x, y, r) { cx = x; cy = y; cr = r; hasPath = true; },
+      stroke: function () {
+        if (hasPath && cr > 0 && jctx.globalAlpha > 0) {
+          g.circle(cx, cy, cr).stroke({ color: jctx.strokeStyle, alpha: jctx.globalAlpha, width: jctx.lineWidth });
+          any = true;
+        }
+        hasPath = false;
+      },
+      fillRect: function (x, y, w, h) {
+        if (w && h && jctx.globalAlpha > 0) {
+          g.rect(x, y, w, h).fill({ color: jctx.fillStyle, alpha: jctx.globalAlpha });
+          any = true;
+        }
+      }
+    };
+    NEU.juice.drawParts(jctx, dt);
+    if (any) root.addChild(g);
+  }
+
   NEU.danmaku = {
     keyChip: keyChip,
     textScale: textScale, cols: cols, remapCol: remapCol, shapeOf: shapeOf, preset: presetName,
@@ -1451,6 +1479,7 @@
     stageLookPixi: stageLookPixi,
     glow: glow, glowPixi: glowPixi, drawBullet: drawBullet, drawBulletPixi: drawBulletPixi, syncPool: syncPool,
     drawFX: drawFX, drawFXPixi: drawFXPixi, drawFlash: drawFlash, drawFlashPixi: drawFlashPixi,
+    juicePartsPixi: juicePartsPixi,
     hud: hud, hudPixi: hudPixi, bossBarPixi: bossBarPixi, barW: barW,
     BOSS_DASH_CD: BOSS_DASH_CD,
     TAP: 0,      /* double-tap window, s; 0 = off: X is the only dash */

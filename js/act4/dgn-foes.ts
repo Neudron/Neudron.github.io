@@ -1155,6 +1155,6 @@
   NEU.dgnFoes = {
     F: F, FOE: FOE, kinds: KIND, foes: foes, shots: shots, pops: pops, dying: dying,
     frameOf: frameOf, paint: paint, spawn: spawn, hit: hitFoe, axe: axe, kit: function () { return kit; },
-    gun: {}, spell: SPELL, moods: [], beamPath: beamPath, spot: spot, telegraph: TELEGRAPH, caret: caret
+    gun: {}, spell: SPELL, moods: [], spot: spot, telegraph: TELEGRAPH, caret: caret
   };
 })();
