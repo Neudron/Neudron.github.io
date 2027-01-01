@@ -7,7 +7,7 @@
   },
   "scripts": {
     "build": "node scripts/build.mjs",
-    "check": "node scripts/check.mjs && tsc --noEmit",
+    "check": "node scripts/check.mjs --tsc",
     "verify": "node scripts/verify-dist.mjs",
     "bench": "node bench/renderers.mjs",
     "dev": "node scripts/dev.mjs",

@@ -21,7 +21,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import * as acorn from 'acorn';
 import { readSource } from './lib/source.mjs';
@@ -52,7 +52,17 @@ if (selfFail.length) {
 }
 
 /* ── target list ─────────────────────────────────────────────────────── */
-const args = process.argv.slice(2).filter(Boolean);
+const rawArgs = process.argv.slice(2).filter(Boolean);
+const withTsc = rawArgs.includes('--tsc');
+const tscWait = withTsc
+  ? new Promise((resolve) => {
+    const bin = path.join(ROOT, 'node_modules', '.bin', process.platform === 'win32' ? 'tsc.cmd' : 'tsc');
+    const c = spawn(bin, ['--noEmit'], { cwd: ROOT, stdio: 'inherit', shell: process.platform === 'win32' });
+    c.on('error', (e) => { console.error('check: tsc spawn failed: ' + e.message); resolve(1); });
+    c.on('close', (code) => resolve(code ?? 1));
+  })
+  : Promise.resolve(0);
+const args = rawArgs.filter((a) => a !== '--tsc');
 const rels = [];
 if (args.length) {
   for (const raw of args) {
@@ -91,11 +101,15 @@ for (const { file, missing } of rels) {
 }
 if (!checked && !errors.length) {
   console.error('check: nothing to check (inputs gitignored or skipped?)');
+  await tscWait;
   process.exit(3);
 }
 if (errors.length) {
   console.error(`check: ${errors.length} problem${errors.length === 1 ? '' : 's'} against ${checked} parsed file${checked === 1 ? '' : 's'}`);
   for (const l of errors) console.error('  ' + l);
+  await tscWait;
   process.exit(1);
 }
 console.log(`check: ${checked} file${checked === 1 ? '' : 's'} parsed ES2020-clean`);
+const tscCode = await tscWait;
+if (tscCode !== 0) process.exit(tscCode);

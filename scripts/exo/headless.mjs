@@ -2,7 +2,9 @@
    node scripts/exo/headless.mjs thanatos.charge 20 0.33 1     one attack: seeds, difficulty 0..1, act level 0..2
    node scripts/exo/headless.mjs fight:ares 3                  the whole fight, first pick Ares (fight:draedon: his own) */
 import { pathToFileURL } from 'node:url';
+import os from 'node:os';
 import path from 'node:path';
+import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 const ROOT = path.resolve(import.meta.dirname, '../..'), G = globalThis;
 export async function load() {
   if (G.NEU && G.NEU.kit) return G.NEU;
@@ -28,11 +30,34 @@ export async function run(id, { seed = 1, hard = 0.33, lv = 0, hearts = 6, god =
   while (!s.won && !s.dead && s.t < max) { const o = bot(s); press(s, z, o.z); z = o.z; s.tick(o); peak = Math.max(peak, s.hz.length); s.ev.length = 0; }
   return { s, acts, peak, hits: s.stats.hits, by: s.stats.by, dealt: Math.round(s.stats.dealt), graze: s.stats.graze, secs: (s.t - (acts[0] ? acts[0][1] : 0)) / 60, over: s.t >= max };
 }
-if (process.argv[1] === import.meta.filename) {
+if (!isMainThread && workerData?.exoWorker) {
+  await load();
+  parentPort.on('message', async (j) => {
+    try {
+      const r = await run(j.a, { seed: j.seed, hard: j.hard, lv: j.lv, god: j.god });
+      parentPort.postMessage({ idx: j.idx, r: { hits: r.hits, dealt: r.dealt, graze: r.graze, secs: r.secs, peak: r.peak, over: r.over, acts: j.keepActs ? r.acts : null, by: j.keepActs ? r.by : null } });
+    } catch (e) { parentPort.postMessage({ idx: j.idx, err: String(e?.stack || e).slice(0, 600) }); }
+  });
+} else if (isMainThread && process.argv[1] === import.meta.filename) {
   await load(); const { ATTACKS } = await import('../../js/exo/atk/index.ts');
   const [id, n = '10', hard = '0.33', lv = '0'] = process.argv.slice(2), list = id && id !== 'all' ? [id] : ATTACKS.map((a) => a.id);
+  const jobs = [], byAtk = new Map(list.map((a) => [a, new Array(+n)]));
+  for (const a of list) for (let i = 1; i <= +n; i++) jobs.push({ idx: jobs.length, a, seed: i, hard: +hard, lv: +lv, god: !a.startsWith('fight') || !process.env.MORTAL, keepActs: i === 1 && a.startsWith('fight') });
+  const par = Math.min(jobs.length, +(process.env.PAR || Math.max(1, os.availableParallelism() - 2)));
+  if (par <= 1) {
+    for (const j of jobs) byAtk.get(j.a)[j.seed - 1] = await run(j.a, { seed: j.seed, hard: j.hard, lv: j.lv, god: j.god });
+  } else {
+    let next = 0;
+    await Promise.all(Array.from({ length: par }, () => new Promise((done) => {
+      const w = new Worker(new URL(import.meta.url), { workerData: { exoWorker: true } });
+      const send = () => { if (next < jobs.length) w.postMessage(jobs[next++]); else w.terminate().then(done); };
+      w.on('message', (m) => { const j = jobs[m.idx]; if (m.err) { console.error(j.a, m.err); process.exitCode = 1; } else byAtk.get(j.a)[j.seed - 1] = m.r; send(); });
+      w.on('error', (e) => { console.error(String(e)); process.exitCode = 1; done(); });
+      send();
+    })));
+  }
   for (const a of list) {
-    const R = []; for (let i = 1; i <= +n; i++) R.push(await run(a, { seed: i, hard: +hard, lv: +lv, god: !a.startsWith('fight') || !process.env.MORTAL }));
+    const R = byAtk.get(a).filter(Boolean); if (!R.length) continue;
     const av = (k) => (R.reduce((x, y) => x + y[k], 0) / R.length).toFixed(1);
     console.log(a.padEnd(26), 'hits', R.map((r) => r.hits).join(' '), '| avg', av('hits'), '| dealt', av('dealt'), '| graze', av('graze'), '| secs', av('secs'), '| peak', Math.max(...R.map((r) => r.peak)), R.some((r) => r.over) ? 'TIMEOUT' : '');
     if (a.startsWith('fight')) console.log(R[0].acts.map(([k, t]) => 'act' + k + '@' + (t / 60).toFixed(0) + 's').join(' '), JSON.stringify(R[0].by));
