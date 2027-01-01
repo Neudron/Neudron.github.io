@@ -2276,6 +2276,7 @@
 
   function openPanel() {
     if (!panel) return;
+    var warm = (window as any).__NEU_GAME_WARM__; if (warm) warm();
     /* A close that is still fading would hide the panel we are opening
        now. Cancel that hide first. */
     clearTimeout(panelT);

@@ -45,6 +45,16 @@
   }
   window.__NEU_GAME_LOAD__ = load;
 
+  /* The panel is on screen and "step in" is next: fetch (never run) the game while it is read. */
+  var warmed = false;
+  window.__NEU_GAME_WARM__ = function () {
+    if (warmed || loaded || loading) return;
+    warmed = true;
+    var l = document.createElement('link');
+    l.rel = 'preload'; l.as = 'script'; l.href = URL;
+    document.head.appendChild(l);
+  };
+
   /* "step in" is bound by the game bundle, so before it lands the button is
      dead. Load the bundle on the click and replay the click when it is here. */
   document.addEventListener('click', function (e) {
