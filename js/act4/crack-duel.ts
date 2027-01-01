@@ -249,33 +249,34 @@
     return o;
   }
 
-  /* Smooth anticipation wind-up + eased whip-through + held follow-through + graceful retract */
+  /* Smooth anticipation wind-up + eased whip-through + held follow-through + graceful retract,
+     kept compact and muscular right around the cube (no long stretched forearms). */
   function armPoseAt(mode: ParryKind, side: number, sw: number, cx: number, cy: number, hw: number, wx: number, wy: number, u: number, flickClamp: boolean) {
-    const sx = cx + side * hw * 0.88, sy = cy + hw * 0.04;
-    let hx = wx, hy = wy, a = 0.2, z = 2.55, curl = 0.12, bend = 0.65, turn = -1;
+    const sx = cx + side * hw * 0.86, sy = cy + hw * (mode === 'left-swat' && side < 0 ? 0.36 : 0.08);
+    let hx = wx, hy = wy, a = 0.2, z = 2.1, curl = 0.12, bend = 0.72, turn = -1;
 
     if (mode === 'right-swat') {
-      hx = mix(cx - hw * 0.18, wx + 132 * u, sw);
-      hy = mix(cy + hw * 0.72, wy - 48 * u, sw);
-      a = mix(-1.2, 0.42, sw); z = 2.7; curl = 0.06; bend = 0.58; turn = -1;
+      hx = mix(wx - 14 * u, wx + 54 * u, sw);
+      hy = mix(wy + 32 * u, wy - 20 * u, sw);
+      a = mix(-0.95, 0.35, sw); z = 2.15; curl = 0.08; bend = 0.72; turn = -1;
     } else if (mode === 'left-swat') {
-      hx = mix(cx - hw * 1.65, wx + 102 * u, sw);
-      hy = mix(cy - hw * 0.42, wy + 24 * u, sw);
-      a = mix(2.4, 0.22, sw); z = 2.65; curl = 0.1; bend = 0.8; turn = 1;
+      hx = mix(cx - hw * 1.05, wx + 22 * u, sw);
+      hy = mix(cy + hw * 0.55, wy + 18 * u, sw);
+      a = mix(1.9, 0.25, sw); z = 2.1; curl = 0.12; bend = 0.85; turn = 1;
     } else if (mode === 'double-shove') {
-      hx = side > 0 ? mix(wx - 28 * u, wx + 124 * u, sw) : mix(cx - hw * 1.4, wx + 44 * u, sw);
-      hy = side > 0 ? mix(wy - 72 * u, wy - 24 * u, sw) : mix(wy + 64 * u, wy + 30 * u, sw);
-      a = side > 0 ? -0.32 : 0.46; z = 2.6; curl = 0.04; bend = 0.7; turn = -1;
+      hx = side > 0 ? mix(wx - 10 * u, wx + 50 * u, sw) : mix(cx - hw * 1.15, cx - hw * 0.35, sw);
+      hy = side > 0 ? mix(wy - 34 * u, wy - 10 * u, sw) : mix(wy + 28 * u, wy + 14 * u, sw);
+      a = side > 0 ? -0.22 : 2.75; z = 2.05; curl = 0.06; bend = 0.76; turn = -1;
     } else if (mode === 'cube-spin') {
-      const ang = sw * Math.PI * 1.02 * side;
-      hx = cx + Math.cos(ang - 0.35) * (hw + 126 * u) * side;
-      hy = cy + Math.sin(ang) * 90 * u + hw * 0.14;
-      a = side > 0 ? 0.12 : 3.0; z = 2.55; curl = 0.08; bend = 0.48; turn = -1;
+      const ang = sw * Math.PI * 0.85 * side;
+      hx = cx + Math.cos(ang - 0.3) * (hw + 48 * u) * side;
+      hy = cy + Math.sin(ang) * 44 * u + hw * 0.14;
+      a = side > 0 ? 0.15 : 2.95; z = 2.05; curl = 0.1; bend = 0.68; turn = -1;
     } else {
-      const j = flickClamp && !calm() ? Math.sin(parryClock * 0.06) * 3 * u : 0;
-      hx = mix(wx + 18 * u + j, wx + 132 * u, sw);
-      hy = mix(wy + 4 * u - j, wy - 48 * u, sw);
-      a = mix(0.5, -0.42, sw); z = 2.8; curl = flickClamp ? 1.15 : 0.04; bend = 0.62; turn = -1;
+      const j = flickClamp && !calm() ? Math.sin(parryClock * 0.06) * 2.5 * u : 0;
+      hx = mix(wx + 12 * u + j, wx + 56 * u, sw);
+      hy = mix(wy + 4 * u - j, wy - 20 * u, sw);
+      a = mix(0.42, -0.32, sw); z = 2.2; curl = flickClamp ? 1.15 : 0.06; bend = 0.74; turn = -1;
     }
     return { sx, sy, h: { x: hx, y: hy, a, z, curl, wig: 0, bend, turn, lag: 0 } };
   }
@@ -326,30 +327,14 @@
       const swNow = swingK(pk), swLate = swingK(Math.max(0, pk - 0.06));
       const nowPose = armPoseAt(impactKind, side, swNow, cx, cy, hw, wx, wy, u, flickClamp);
       const latePose = armPoseAt(impactKind, side, swLate, cx, cy, hw, wx, wy, u, flickClamp);
-
-      /* Smooth tapered crescent smear during the active whip-through */
-      const smearStart = impactKind === 'claw-flick' ? 0.24 : 0.01;
-      const smearEnd = smearStart + 0.26;
-      if (!calm() && pk > smearStart && pk < smearEnd) {
-        const sk = (pk - smearStart) / (smearEnd - smearStart);
-        const p0 = armPoseAt(impactKind, side, swingK(Math.max(0, pk - 0.11)), cx, cy, hw, wx, wy, u, false);
-        const p1 = armPoseAt(impactKind, side, swingK(Math.max(0, pk - 0.055)), cx, cy, hw, wx, wy, u, false);
-        const sm = A.limb([
-          [p0.h.x, p0.h.y, 1.2 * u],
-          [p1.h.x, p1.h.y, 9.5 * u * (1 - sk * 0.5)],
-          [nowPose.h.x, nowPose.h.y, 15 * u * (1 - sk)]
-        ]);
-        A.paint(g, [sm], sk < 0.45 ? BONE : VIOLET, null, 0);
-      }
       A.arm(g, nowPose.sx, nowPose.sy, nowPose.h, latePose.h, side, u, grow, W, h, hide);
     }
 
-    /* Smoothly expanding bone/violet impact burst + ring right on contact */
-    if (pk < 0.26) {
-      const sk = out3(pk / 0.26), r = (18 + sk * 42) * u;
-      A.paint(g, [star(wx + 30 * u, wy + 2 * u, r, r * 0.28, 8, sk * 0.7)], sk < 0.48 ? BONE : VIOLET, null, 0);
-      A.paint(g, [star(wx + 30 * u, wy + 2 * u, r * 0.48, r * 0.14, 8, sk * 0.7)], INK, null, 0);
-      A.paint(g, [oval(wx + 30 * u, wy + 2 * u, r * 1.12, r * 1.12, 0, 20)], 'transparent', sk < 0.5 ? VIOLET : DEEP, 2 * u * (1 - sk * 0.5));
+    /* Compact bone/violet impact burst right on contact */
+    if (pk < 0.24) {
+      const sk = out3(pk / 0.24), r = (14 + sk * 28) * u;
+      A.paint(g, [star(wx + 20 * u, wy + 2 * u, r, r * 0.28, 8, sk * 0.65)], sk < 0.48 ? BONE : VIOLET, null, 0);
+      A.paint(g, [star(wx + 20 * u, wy + 2 * u, r * 0.48, r * 0.14, 8, sk * 0.65)], INK, null, 0);
     }
   }
 
