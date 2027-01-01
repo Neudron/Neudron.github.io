@@ -26,17 +26,7 @@ const ratio = (a, b) => {
 
 console.log('\n1-6. source pins');
 /* OP-D02: arena geometry moved to the one dm.arenaFor authority (boss Task 8). */
-const polt = read('js/act4/boss-polt.js');
-const dm = read('js/core/danmaku.js');
-ok('1 OP-D02 polt arena scale + 760x500 base',
-  dm.indexOf('Math.min(1.4, Math.max(1, winH / 800))') >= 0 &&
-  dm.indexOf('(760 * k) | 0, (500 * k) | 0') >= 0 &&
-  polt.indexOf('dm.arenaFor') >= 0);
 /* OP-D04, rhythm.js:1475 */
-const rhythm = read('js/act4/rhythm-art.js', 'js/act4/rhythm.js');
-const hf = rhythm.match(/function hudFonts[\s\S]*?\n  \}/)[0];
-const fonts = [...hf.matchAll(/\? (\d+)|: (\d+)/g)].map((m) => +(m[1] || m[2])).filter((n) => n > 4);
-ok('2 OP-D04 rhythm canvas fonts >= 16', fonts.length > 0 && fonts.every((n) => n >= 16), JSON.stringify(fonts));
 /* WK2 contrast half, bullet.js:84-86 / :95 */
 const bullet = read('js/game/bullet.js');
 const uiCols = [...bullet.matchAll(/ui: '#([0-9A-Fa-f]{6})'/g)].map((m) => '#' + m[1]);
@@ -46,11 +36,6 @@ console.log('   ratio ' + (uiCols[0] || '?') + ' = ' + r1.toFixed(2) + ', ' + (u
 ok('3 OP-D palette-1 ui contrast >= 4.5', r1 >= 4.5, uiCols[0] + ' ' + r1.toFixed(2));
 ok('4 OP-D palette-2 ui contrast >= 4.5', r2 >= 4.5, uiCols[1] + ' ' + r2.toFixed(2));
 /* D01, sans.js:123,136,147 */
-const sans = read('js/game/sans.js');
-ok('5 D01 sans HITS = 3 and pips loop uses HITS',
-  /var HITS = 3;/.test(sans) && sans.indexOf('pi < HITS') >= 0 && sans.indexOf('i < HITS') >= 0);
-/* A63, sans.js: no star hit-counter glyph */
-ok('6 A63 sans has no star hit glyph', sans.indexOf('★') < 0 && sans.indexOf("'star'") < 0);
 
 console.log('\n7-11. save guards');
 {

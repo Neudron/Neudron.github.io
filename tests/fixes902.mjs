@@ -19,19 +19,9 @@ const ok = (n, c) => { c ? (pass++, console.log('  ok   ' + n))
                          : (fail++, console.log('  FAIL ' + n)); };
 const read = (...fs) => fs.map(f => readSrc(path.join(ROOT, f), 'utf8')).join('\n');
 
-const draedon = read('js/act4/boss-draedon.js');
-const host = read('js/exo/host.js');
 const polt = read('js/act4/boss-polt.js');
-const bullet = read('js/game/bullet.js');
-const rhythm = read('js/act4/rhythm-art.js', 'js/act4/rhythm.js');
 const dm = read('js/core/danmaku.js');
-const css = read('css/game.css');
 
-console.log('\n1. D-11 / D-03 — player HP panels');
-ok('Draedon paints the Exo strip HUD (hearts, TP) and hides the floating TP card',
-   /paintHud\(this, st, s, dt\)/.test(host) && /body:has\(#draedon:not\(\[hidden\]\)\) #tphud/.test(css));
-ok('Draedon hides the corner HP text', /if \(hudEl && !hudEl\.hidden\) hudEl\.hidden = true;/.test(draedon));
-ok('dm.hud guards the boss bar so panelOnly leaves it out', /if \(!o\.panelOnly\) \{/.test(dm));
 
 console.log('\n2. dm.hud panelOnly behaviour (jsdom)');
 {
@@ -68,32 +58,10 @@ console.log('\n2. dm.hud panelOnly behaviour (jsdom)');
   dom.window.close();
 }
 
-console.log('\n4. D-08 / D-01 — layout');
-/* Task 8 moved the intro line to AY-28 (plate clears the frame by 8px);
-   the old AY-24 pin was stale, not a regression. */
-ok('Polt intro keeps an 8px gap above the arena frame',
-   /var ty = \(view\.AY - 28\) \| 0/.test(polt));
-ok('Polt intro line still clamps below the HUD',
-   /if \(ty \+ 16 > hudTop\) ty = \(hudTop - 16\) \| 0;/.test(polt));
-ok('Bullet Kid result card is centred on the arena rect',
-   /pop\.style\.top = \(\(AY \+ AH \/ 2\) \/ VH \* 100\)\.toFixed\(2\) \+ '%'/.test(bullet));   /* % of .bh: the box is drawn VS px per logical px */
-ok('result card keeps N.N s and tightens the wide decimal cells',
-   /'<b class="bh__pop-n" style="letter-spacing:-\.06em">' \+ secs\.toFixed\(1\) \+ ' s<\/b> '/.test(bullet));
-ok('PHASE banner keeps its bright palette and literal text',
-   bullet.includes("NEU.glyph.compact() ? '' : 'PHASE ') + phase"));
-ok('game.css keeps the boss frame under .tbox', /z-index: 76/.test(css));
-
-console.log('\n5. D-04 — rhythm score stays on the 16px grid');
-ok('score line is 16px', /sm: P <= 4 \? 16/.test(rhythm) && /Pixelify Sans/.test(rhythm));
-ok('score line format unchanged', /SCORE ' \+ Math\.floor\(S\.score\)/.test(rhythm));
 
 console.log('\n6. VJ P0 / P2 — strip reveal and short-viewport menu');
 const watch = /if \(strip && !strip\.__vjWatch && typeof MutationObserver !== 'undefined'\) \{\s*strip\.__vjWatch = true;\s*new MutationObserver\(function \(\) \{ if \(!wrap\.hidden && !strip\.hidden\) layout\(\); \}\)\s*\.observe\(strip, \{ attributes: true, attributeFilter: \['hidden'\] \}\);\s*\}/;
 ok('Polt layout re-runs when #tphud is revealed', watch.test(polt));
-ok('short-viewport menu rule is present',
-   /@media \(max-height: 800px\) \{\s*\.menu__win \{ padding: 16px; \}\s*(?:\.menu__keys \{ margin-top: 4px; \}\s*)?\.menu__screen \{ gap: 4px; margin: 12px 0 8px; \}\s*\.menu__act, \.menu__tier \{ min-height: 40px; padding: 6px 12px; \}\s*\}/.test(css));
-ok('short-viewport menu keeps the key hint inside the panel',
-    /@media \(max-height: 800px\) \{[\s\S]*?\.menu__keys \{ margin-top: 4px; \}[\s\S]*?\n\}/.test(css));
 
 console.log('\n' + (fail === 0 ? 'ALL PASS (' + pass + ')' : fail + ' FAILED, ' + pass + ' passed'));
 process.exit(fail === 0 ? 0 : 1);

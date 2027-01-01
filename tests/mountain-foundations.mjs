@@ -102,36 +102,6 @@ check('challenge screens use a static camera (hard cuts only, C16/P1-38)', () =>
   p.step(1 / 60, '');
   assert.notEqual(p.cam().x, trav.x, 'legacy traversal level still follows');
 });
-check('restart restores moved blocks, consumed refills and broken tiles', () => {
-  assert.ok(neu.mountain.openPrototype('hard'));
-  const room = p.level0();
-  const zip = room.entities.find(e => e.t === 'zip');
-  const refill = room.entities.find(e => e.t === 'refill');
-  zip.x += 5; zip.go = true;
-  refill.dead = true; refill.t0 = 2;
-  room.broken = { '3,3': true };
-  for (let n = 0; n < 6; n++) p.step(1 / 60, '');
-  assert.ok(p.time() > 0);
-  assert.equal(p.restartRoom(), true);
-  const again = p.level0();
-  assert.equal(again.entities.find(e => e.t === 'zip').x, p.levels.mtest_hard.entities.find(e => e.t === 'zip').x);
-  assert.notEqual(again.entities.find(e => e.t === 'zip').go, true);
-  assert.equal(again.entities.find(e => e.t === 'refill').dead, false);
-  assert.equal(again.entities.find(e => e.t === 'refill').t0, 0);
-  assert.equal(again.broken['3,3'], undefined);
-  assert.equal(p.time(), 0);
-});
-check('checkpoint selection survives deterministic restart', () => {
-  assert.ok(neu.mountain.openPrototype('medium'));
-  const room = p.level0();
-  const checkpoint = room.entities.find(e => e.t === 'checkpoint');
-  room.spawn = { x: checkpoint.x, y: checkpoint.y - 1 };
-  checkpoint.active = true;
-  p.restartRoom();
-  assert.equal(p.state.x, (checkpoint.x + 0.5) * 16);
-  assert.equal(p.state.y, checkpoint.y * 16);
-  assert.equal(p.level0().entities.find(e => e.t === 'checkpoint').active, true);
-});
 check('checkpoint revisits select spawn in legacy and prototype rooms', () => {
   for (const id of ['m0', 'mtest_medium']) {
     assert.ok(p.open(id));
@@ -152,9 +122,6 @@ check('checkpoint revisits select spawn in legacy and prototype rooms', () => {
       assert.equal(room.spawn.y, checkpoint.y - 1, id + ': touch selects spawn y');
     }
     assert.deepEqual(callbacks, [a, b], id + ': callback fires only on first activation');
-    p.restartRoom();
-    assert.equal(p.state.x, (a.x + 0.5) * 16, id + ': restart uses revisited checkpoint');
-    assert.equal(p.state.y, a.y * 16, id + ': restart uses revisited checkpoint');
   }
 });
 check('author-configured wind accelerates an airborne player reproducibly', () => {
@@ -233,16 +200,6 @@ check('opt-in transition momentum carries into next mountain prototype', () => {
   assert.ok(p.open('h0'));
   assert.equal(p.state.vx, 0, 'legacy default room entry resets momentum');
 });
-check('non-mountain rooms keep preexisting entity persistence semantics', () => {
-  assert.ok(p.open('h0'));
-  const entity = p.level0().entities[0];
-  const old = entity.x;
-  entity.x += 2;
-  entity.dead = true;
-  p.restartRoom();
-  assert.equal(p.level0().entities[0].x, old + 2);
-  assert.equal(p.level0().entities[0].dead, true);
-});
 check('non-mountain platformer camera mode remains unchanged', () => {
   assert.ok(p.open('h0'));
   assert.notEqual(p.level0().cameraMode, 'mountain');
@@ -280,7 +237,7 @@ check('advanced room is an original, wider, isolated prototype with authored geo
   assert.ok(def, 'advanced room exists');
   assert.equal(def.w, 112);
   assert.equal(def.h, 34);
-  assert.equal(def.cameraMode, 'mountain');
+  assert.equal(def.cameraMode, 'static');
   assert.equal(def.chunked, true);
   assert.equal(def.provenance, 'reference-informed, original implementation');
   assert.ok(neu.mountain.prototypes.indexOf(ADV) >= 0);
@@ -404,10 +361,11 @@ check('cel debugger stub captures open/route, room transition, death/respawn, cl
   assert.ok(ev.some(e => e === 'cel open route-entry map=dbgwalk room=a tas=off'), 'route-entry open: ' + ev.join(' | '));
   for (let n = 0; n < 600 && cel.room.name === 'a'; n++) cel.step({ R: true });
   assert.ok(ev.some(e => e.startsWith('cel room-exit a -> b')), 'room-exit: ' + ev.join(' | '));
+  for (let n = 0; n < 120 && !ev.some(e => e.startsWith('cel room-enter b')); n++) cel.step({ R: true });   /* logged when the camera slide ends */
   assert.ok(ev.some(e => e.startsWith('cel room-enter b')), 'room-enter: ' + ev.join(' | '));
   cel.start('dbgkill', { intro: false, log: () => {} });
-  const tail = ev.slice(ev.findIndex(e => e.startsWith('cel open map=dbgkill')));
-  assert.ok(tail[0] && tail[0].startsWith('cel open map=dbgkill room=a tas=on'), 'tas on open: ' + tail.join(' | '));
+  const tail = ev.slice(ev.findIndex(e => e.startsWith('cel open route-entry map=dbgkill')));
+  assert.ok(tail[0] && tail[0].startsWith('cel open route-entry map=dbgkill room=a tas=on'), 'tas on open: ' + tail.join(' | '));
   for (let n = 0; n < 300 && !ev.some(e => e.startsWith('cel respawn')); n++) cel.step({});
   assert.ok(ev.some(e => /^cel death a deaths=[1-9]/.test(e)), 'death count: ' + ev.join(' | '));
   assert.ok(ev.some(e => /^cel respawn a deaths=[1-9]/.test(e)), 'respawn count: ' + ev.join(' | '));

@@ -24,6 +24,8 @@ async function open(vp, reduced) {
   page.on('pageerror', e => errs.push(String(e.message || e)));
   await page.goto(srv.url + '/index.html', { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.NEU && NEU.menu && NEU.settings && NEU.engine && NEU.engine.confirmExit);
+  await page.waitForFunction(() => document.body.classList.contains('is-ready'));   /* the boot opens the alpha notice; it would swallow the clicks */
+  await page.evaluate(() => NEU.alphaWarn.close());
   /* a stand-in scene surface with a 16:9 box, as a Merchant wrap would be */
   await page.evaluate(() => {
     const v = document.createElement('div');

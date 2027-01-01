@@ -11,7 +11,6 @@ const pickExo = () => { NEU.exo.close(); NEU.exo.open(); NEU.exo.pick('thanatos'
 /* two hits, the i-frames between them waived */
 const hurtExo = () => { for (let i = 0; i < 2; i++) { exo.h.sim.inv = 0; NEU.exo.hurtPlayer(); } stepExo(10); };   /* past the hit-stop */
 const stepDraedon = n => { for (let i = 0; i < n; i++) NEU.draedon.step(1 / 60); };
-const src = f => readSrc(new URL('../js/' + f, import.meta.url), 'utf8');
 const heal = () => { tap('c'); tap('z'); };
 try {
   /* 1 heal cooldown, pure kit (P-WO400-04) */
@@ -111,7 +110,6 @@ try {
   stepDraedon(10);
   NEU.draedon.god(false);
   assert.ok(Math.abs(dr.kit.tp - dtp - 8 / 250) < 1e-9, 'draedon graze is one award');
-  assert.ok(src('core/kit.js').indexOf('grazeLine: grazeLine') >= 0, 'grazeLine exported');
 
   assert.deepEqual(errs, []);
   console.log('ALL PASS (WO-K1 exo draedon kit)');

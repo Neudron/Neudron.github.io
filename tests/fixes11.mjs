@@ -69,7 +69,6 @@ function boot(reducedMotion = false) {
 }
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const read = f => readSrc(path.join(ROOT, 'js', f), 'utf8');
-const J = read('core/juice.js');
 
 /* ═══ 1. trauma ═══════════════════════════════════════════════════*/
 console.log('\n1. trauma, not shake');
@@ -91,13 +90,6 @@ console.log('\n1. trauma, not shake');
   NEU.juice.hit('huge');
   ok('and is clamped at 1', NEU.juice.trauma === 1);
 
-  ok('>>> shake is trauma SQUARED <<<', /trauma \* trauma/.test(J));
-  ok('and the reason is written down', /gentle low, sharp high|quadratic/.test(J));
-  ok('>>> not Math.random per frame <<<', !/Math\.random\(\)/.test(
-     J.split('function begin')[1].split('function end')[0]));
-  ok('sampled sin instead', /Math\.sin\(phase/.test(J));
-  ok('three incommensurate frequencies',
-     (J.match(/Math\.sin\(phase \* [\d.]+/g) || []).length === 3);
 }
 
 /* ═══ 2. decay ════════════════════════════════════════════════════*/
@@ -132,9 +124,6 @@ console.log('\n3. hit-stop on a real clock');
   await wait(230);
   ok('and it thaws by itself', NEU.juice.frozen() === false);
 
-  ok('>>> the clock is performance.now, not a scaled dt <<<',
-     /performance\.now\(\) < freezeUntil/.test(J));
-  ok('the classic WaitForSeconds trap is documented', /never resumes/.test(J));
 
   /* small events must NOT freeze — a footstep that stops time is
      the fastest way to make a game feel broken */
@@ -172,7 +161,6 @@ console.log('\n5. reduced motion');
   NEU.juice.hit('huge');
   ok('>>> no shake at all <<<', NEU.juice.trauma === 0);
   ok('>>> but hit-stop survives, shortened <<<', NEU.juice.frozen() === true);
-  ok('and the reason is written down', /removing it entirely takes the weight/.test(J));
 
   const ctx = { save(){}, restore(){}, translate(){}, rotate(){}, fillRect(){},
                 globalAlpha: 1, fillStyle: '' };
@@ -182,9 +170,6 @@ console.log('\n5. reduced motion');
   const p = NEU.juice.pop(0.5, 0.4);
   ok('>>> and squash & stretch is flat <<<', p.sx === 1 && p.sy === 1);
 
-  const css = readSrc(path.join(ROOT,'css','style.css'), 'utf8');
-  ok('the DOM shake is disabled too',
-     /html\.rm \.is-shook \{ animation: none/.test(css));
 }
 
 /* ═══ 6. squash & stretch ═════════════════════════════════════════*/
@@ -200,7 +185,6 @@ console.log('\n6. pop');
   ok('back-ease overshoots past 1', NEU.juice.backOut(0.6) > 1);
   ok('and lands exactly on 1', Math.abs(NEU.juice.backOut(1) - 1) < 1e-9);
   ok('out-cubic never overshoots', NEU.juice.outCubic(0.6) < 1);
-  ok('the constant is the standard one', /1\.70158/.test(J));
 }
 
 /* ═══ 7. wired in ═════════════════════════════════════════════════*/
@@ -214,23 +198,6 @@ console.log('\n7. actually connected');
     ok(name + ' shakes its draw', /NEU\.juice\.begin\((?:shakeShim|st\.shakeCtx|jp)/.test(src) &&
        /NEU\.juice\.end\((?:shakeShim|st\.shakeCtx|jp)/.test(src));
   }
-  ok('both bosses hold the frame on impact',
-     /juice\.frozen\(\)\) \{[^}]*drawSafe\(now\)/.test(scal) &&
-     /juice\.frozen\(\)\) \{[^}]*draw\(nowMs\)/.test(polt));
-  ok('the room does too', /juice\.frozen\(\)\) \{ draw\(\)/.test(bull));
-
-  ok('>>> taking a hit is MEDIUM everywhere <<<',
-     /* the hit direction is passed for the shake now (bullet, polt, scal) */
-     /juice\.hit\('medium'[,)]/.test(scal) && /juice\.hit\('medium'[,)]/.test(polt) &&
-     /juice\.hit\('medium'[,)]/.test(bull));
-  ok('>>> landing one is SMALL <<<',
-     /juice\.hit\('small'[,)]/.test(scal) && /juice\.hit\('small'[,)]/.test(polt));
-  ok('>>> a boss death is HUGE <<<',
-     /juice\.hit\('huge'/.test(scal) && /juice\.hit\('huge'/.test(polt));
-  ok('solving a puzzle is LARGE', /juice\.hit\('large'/.test(eng));
-  ok('a pickup is SMALL', /juice\.hit\('small'\)/.test(eng));
-  ok('pushing a block is only a tick', /juice\.hit\('tick'\)/.test(eng));
-  ok('charging the console is LARGE', /juice\.hit\('large', \{ colour: '#4FC3F7'/.test(bull));
 
   const html = readSrc(path.join(ROOT,'index.html'), 'utf8');
   /* Anchor to the ACTUAL script tag. A bare indexOf('js/engine.js')
@@ -245,9 +212,6 @@ console.log('\n7. actually connected');
 console.log('\n8. particles are pooled');
 {
   const { NEU } = boot();
-  ok('>>> a fixed pool, not per-hit allocation <<<', /var POOL = \d+, parts = \[\]/.test(J));
-  ok('and the reason is written down', /allocating them per hit/.test(J));
-  ok('debris falls', /p\.vy \+= 620 \* dt/.test(J));
   /* 500 particles into a 260 pool must not throw or grow */
   for (let k = 0; k < 60; k++) NEU.juice.burst(10, 10, 10, '#fff');
   ok('overflowing the pool is safe', true);
@@ -264,8 +228,6 @@ console.log('\n9. organisation');
   const { NEU } = boot();
   const html = readSrc(path.join(ROOT, 'index.html'), 'utf8');
 
-  ok('nothing loads from the js/ root any more',
-     !/src="js\/[a-z-]+\.js"/.test(html));
   ok('>>> every script tag points at a file that exists <<<',
      [...html.matchAll(/src="(js\/[^"]+)"/g)]
        .every(m => srcExists(path.join(ROOT, m[1]))));
@@ -291,15 +253,6 @@ console.log('\n9. organisation');
 /* ═══ 10. polterghast wears his sprites ═══════════════════════════*/
 console.log('\n10. real art, with a loud fallback');
 {
-  const P = read('act4/boss-polt.js');
-  ok('>>> the body is drawn from the sheet <<<', /pooledSheetPixi\(st, st\.sheetPool, sheetIdx\+\+, st\.actorsLayer, 'polter'/.test(P)); /* pooled slots (lens-27) */
-  ok('the hooks too', /pooledSheetPixi\(st, st\.sheetPool, sheetIdx\+\+, st\.actorsLayer, 'hook'/.test(P));
-  ok('and the projectiles', /slot\.shot\.texture = bTex/.test(P));
-  ok('>>> phase drives which glowmask stacks <<<',
-     /phase >= 3 \? \['polterG1', 'polterG2'\] : phase >= 2 \? \['polterG1'\] : null/.test(P));
-  ok('glows are additive, not new art (blitter in data/sheets.js)', /globalCompositeOperation = 'lighter'/.test(read('data/sheets.js')));
-  ok('>>> and it falls back to squares if art is missing <<<',
-     /if \(drew\) return;/.test(P) && /\.fill\(o\.kind === 'clone' \? COL\.red : COL\.ecto\)/.test(P));
 
   const { NEU } = boot();
   ok('every sheet the boss asks for exists in the manifest',

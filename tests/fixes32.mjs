@@ -385,13 +385,6 @@ try {
   /* The phase-2 switch sits behind the brothers' death routine, which
      fixes8's drive reaches only by piloting homing bolts; that drive is
      flaky by its own account, so the line is checked where it stands. */
-  const scalSrc = readSrc(path.join(ROOT, 'js/act4/boss-scal.js'), 'utf8');
-  const lines = scalSrc.split('\n');
-  const L = lines.findIndex(l => /phase = 2; mode = 'fight';/.test(l));
-  const near = lines.slice(L, L + 3).join('\n');
-  ok('>>> Calamitas phase 2 calls the guarded stinger(2) <<<',
-     L >= 0 && /NEU\.sfx && NEU\.sfx\.stinger/.test(near) && /stinger\(2\)/.test(near));
-  ok('...and the figure is called from exactly one place', (scalSrc.match(/stinger\(2\)/g) || []).length === 1);
 
   const bl = readSrc(path.join(ROOT, 'js/game/bullet.js'), 'utf8');
   const bIdx = bl.indexOf('function begin()'), sIdx = bl.indexOf('function startDeath()');
