@@ -1,9 +1,10 @@
 /* The witch (S3): forcefield, 1:1 body with 1 px rim & lean, flame mantle, eye gleams, cast seal, afterimages, skull shield, modes & title card. */
 import { Container, Graphics, Sprite, Texture } from 'pixi.js';
-import { pix, quad, type Quad } from '../../exo/gfx/post.ts';
+import { pix, quad, quadSrc, type Quad } from '../../exo/gfx/post.ts';
 import { bakeSeals, sealCell, SIZES } from './marks-seals.ts';
 import * as G from './witch-glsl.ts';
 import { RAMP, type Ev, type Frame, type Layers, type Witch, type WitchState } from './types.ts';
+export const SRC = [quadSrc('witchMantle', G.MANTLE), quadSrc('witchSeal', G.SEAL), quadSrc('witchWake', G.WAKE), quadSrc('witchField', G.FIELD), quadSrc('witchTitle', G.TITLE), quadSrc('witchBody', G.BODY)];
 
 const BLOOD = new Float32Array(24);
 RAMP.blood.forEach((h, i) => { BLOOD[i * 3] = (h >> 16 & 255) / 255; BLOOD[i * 3 + 1] = (h >> 8 & 255) / 255; BLOOD[i * 3 + 2] = (h & 255) / 255; });

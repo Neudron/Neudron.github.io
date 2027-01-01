@@ -1,5 +1,5 @@
 /* Pixi loads after discovery; scene painters opt in separately. */
-import { Application, CanvasSource, Color, ColorMatrixFilter, Container, Graphics, Matrix, Rectangle, RenderTexture, Sprite, Text, Texture, TextureStyle, TilingSprite } from 'pixi.js';
+import { Application, CanvasSource, Color, ColorMatrixFilter, Container, DefaultBatcher, GlProgram, Graphics, Matrix, Rectangle, RenderTexture, Sprite, Text, Texture, TextureStyle, TilingSprite } from 'pixi.js';
 import { makeGrade } from './grade';
 import { attachLight } from './light';
 import { attachPolt } from './polt';
@@ -13,6 +13,24 @@ import { createArt } from '../mage/art/index.ts';
 import { createRoomMage } from '../mage/art/room.ts';
 import { mountDungeon } from '../dungeon/kinds/index.ts';
 import { mountScene } from '../dungeon/gfx/layer.ts';
+import { SRC as GRADE } from './grade';
+import { SRC as LIGHT } from './light';
+import { SRC as ECTO } from './polt-ecto';
+import { SRC as HALL } from '../polt/gfx/hall-layer.ts';
+import { SRC as STONE } from '../dungeon/gfx/layer.ts';
+import { SRC as MAGE } from '../mage/art/light.ts';
+import { SRC as S1 } from '../scal/gfx/marks.ts';
+import { SRC as S2 } from '../scal/gfx/place.ts';
+import { SRC as S3 } from '../scal/gfx/post.ts';
+import { SRC as S4 } from '../scal/gfx/beams.ts';
+import { SRC as S5 } from '../scal/gfx/witch.ts';
+import { SRC as S6 } from '../scal/gfx/shots.ts';
+import { SRC as S7 } from '../scal/gfx/cast.ts';
+import { SRC as S8 } from '../scal/gfx/fx.ts';
+import { SRC as E1 } from '../exo/gfx/shaders.ts';
+import { SRC as E2 } from '../exo/gfx/sky.ts';
+import { SRC as E3 } from '../exo/gfx/box.ts';
+import { SRC as E4 } from '../exo/gfx/post.ts';
 
 (function () {
   const NEU: any = ((window as any).NEU = (window as any).NEU || {});
@@ -88,6 +106,37 @@ import { mountScene } from '../dungeon/gfx/layer.ts';
     } catch (_) { return false; }
   }
 
+  /* Pixi asks for a shader the moment it is first drawn, and then the page stands still until the driver has built it: 30 in a
+     row froze the way into the Calamitas fight for 3 to 6 s. Linked here beforehand and not asked about until they are done, the same
+     sources come back from the browser's cache. Every room's own go first, together. The fights' go one at a time, and only while the
+     player stands still in a room or on the page: some drivers hold the picture while they build one. */
+  function prelink(renderer: any): void {
+    const gl: WebGL2RenderingContext = renderer.gl, ext = gl.getExtension('KHR_parallel_shader_compile');
+    if (!ext) return;   /* without it there is no asking whether one is done */
+    const link = (p: GlProgram, done: () => void): void => {
+      const g = gl.createProgram()!;
+      for (const [type, src] of [[gl.VERTEX_SHADER, p.vertex!], [gl.FRAGMENT_SHADER, p.fragment!]] as [number, string][]) {
+        const s = gl.createShader(type)!; gl.shaderSource(s, src); gl.compileShader(s); gl.attachShader(g, s); gl.deleteShader(s);
+      }
+      gl.linkProgram(g);
+      const ask = (): void => { if (gl.isContextLost()) return; if (!gl.getProgramParameter(g, ext.COMPLETION_STATUS_KHR)) { setTimeout(ask, 30); return; } gl.deleteProgram(g); done(); };
+      setTimeout(ask, 30);
+    };
+    const later = [STONE, HALL, ECTO, MAGE, S1, S2, S3, S4, S5, S6, S7, S8, E1, E2, E3, E4].flat();
+    let stir = performance.now(); const held = new Set<string>();   /* a gamepad's key comes down once and does not repeat */
+    for (const on of ['keydown', 'keyup', 'blur', 'pointerdown', 'pointermove', 'wheel']) addEventListener(on, (e: any) => {
+      stir = performance.now(); if (on === 'keydown') held.add(e.code); else if (on === 'keyup') held.delete(e.code); else if (on === 'blur') held.clear();
+    }, { capture: true, passive: true });
+    const next = (): void => {
+      if (!later.length) return;
+      const at = NEU.kernel?.current();
+      if ((at && at !== 'engine') || held.size || performance.now() - stir < 1500) { setTimeout(next, 300); return; }
+      link(GlProgram.from(later.shift()!), next);
+    };
+    const first = [new DefaultBatcher({ maxTextures: renderer.limits.maxBatchableTextures }).shader.glProgram /* the one Pixi shares */, renderer.renderPipes.graphics?._adaptor?.shader?.glProgram, ...[LIGHT, GRADE].flat().map((src) => GlProgram.from(src))].filter(Boolean);
+    let left = first.length; for (const p of first) link(p, () => { if (!--left) next(); });
+  }
+
   /* Painters reach Pixi through NEU.gfx.pixi; name only what they use so the bundle treeshakes the rest. */
   const pixi = { Application, CanvasSource, Color, ColorMatrixFilter, Container, Graphics, Matrix, Rectangle, RenderTexture, Sprite, Text, Texture, TextureStyle, TilingSprite };
   (async () => {
@@ -108,6 +157,7 @@ import { mountScene } from '../dungeon/gfx/layer.ts';
         if (!caveat) { notice(); return; }
       }
     }
+    try { prelink(app.renderer); } catch (_) { /* they are built when they are first drawn */ }
     let contextLost = false;
     const lost = (): boolean => contextLost || !!(app.renderer as any).gl?.isContextLost?.();
     const roots = new Map<string, Container>();

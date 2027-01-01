@@ -104,10 +104,7 @@ function init() {
      environmentIntensity dims the studio down to something funereal. */
   const pmrem = new THREE.PMREMGenerator(renderer);
   const room  = new RoomEnvironment();
-  scene.environment = pmrem.fromScene(room, 0.04).texture;
   scene.environmentIntensity = 0.35;
-  room.dispose();
-  pmrem.dispose();   // the generator's scratch targets are dead weight now
 
   /* cold rim light (pristine §2): the env alone left the black shell
      dissolving into the near-black hero; one dim blue key from back-left
@@ -665,6 +662,22 @@ function init() {
      runs), and not on a bare rAF, which fired while compilation was
      still pending and lifted the boot card onto a blank canvas. */
   const start = () => { try { tick(); } finally { NEU.fireReady(); } };
-  if (renderer.compileAsync) renderer.compileAsync(scene, camera).then(start, start);
-  else start();
+  /* A shader drawn into a target is another shader than the one drawn to the page: the room
+     behind the glass and what the glass refracts need theirs beforehand too, or each of those
+     two passes blocks the boot for a quarter of a second. */
+  const offscreen = (what: any) => {
+    const target = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType });
+    renderer.setRenderTarget(target);
+    try { return renderer.compileAsync(what, camera); } finally { renderer.setRenderTarget(null); target.dispose(); }
+  };
+  (async () => {
+    try { await offscreen(room); } catch (e) { /* it compiles when it is drawn */ }
+    scene.environment = pmrem.fromScene(room, 0.04).texture;
+    room.dispose();
+    pmrem.dispose();   // the generator's scratch targets are dead weight now
+    root.remove(shell);   /* the glass itself is never drawn into its own background */
+    let behind;
+    try { behind = offscreen(scene); } finally { root.add(shell); }
+    await Promise.all([behind, renderer.compileAsync(scene, camera)]);
+  })().then(start, start);
 }

@@ -88,12 +88,18 @@
   }
   function shape(p, round) {   /* rows of # (near) and k (far) from the bones */
     var near = [], far = [], i, f, j, s, rows = [], x, y, a, b, n, m, mx = (p.hip[0] + p.sh[0]) / 2 + (p.mid || 0), my = (p.hip[1] + p.sh[1]) / 2 - p.arch;
-    function inside(list, u, v) {
+    var W3 = BW * 3, hit = new Uint8Array(W3 * BH * 3);
+    function lay(list, v) {   /* marks the samples, nine a px, inside each bone; only those its box can hold */
       for (var c = 0; c < list.length; c++) {
-        var q = list[c], ex = q[2] - q[0], ey = q[3] - q[1], t = Math.max(0, Math.min(1, ((u - q[0]) * ex + (v - q[1]) * ey) / (ex * ex + ey * ey || 1)));
-        if (Math.hypot(u - q[0] - ex * t, v - q[1] - ey * t) <= q[4] + (q[5] - q[4]) * t) return true;
+        var q = list[c], ex = q[2] - q[0], ey = q[3] - q[1], r = Math.max(q[4], q[5]) + 1, X, Y, t, u, w;
+        var x0 = Math.max(0, Math.floor(3 * (Math.min(q[0], q[2]) - r + BX))), x1 = Math.min(W3, Math.ceil(3 * (Math.max(q[0], q[2]) + r + BX)));
+        var y0 = Math.max(0, Math.floor(3 * (Math.min(q[1], q[3]) - r + BY))), y1 = Math.min(BH * 3, Math.ceil(3 * (Math.max(q[1], q[3]) + r + BY)));
+        for (Y = y0; Y < y1; Y++) for (X = x0; X < x1; X++) {
+          if (hit[Y * W3 + X]) continue;
+          u = X / 3 - BX + 1 / 6; w = Y / 3 - BY + 1 / 6; t = Math.max(0, Math.min(1, ((u - q[0]) * ex + (w - q[1]) * ey) / (ex * ex + ey * ey || 1)));
+          if (Math.hypot(u - q[0] - ex * t, w - q[1] - ey * t) <= q[4] + (q[5] - q[4]) * t) hit[Y * W3 + X] = v;
+        }
       }
-      return false;
     }
     n = p.fat || 0; near.push([p.hip[0], p.hip[1], mx, my, 3 + n, 2.6 + n], [mx, my, p.sh[0], p.sh[1], 2.6 + n, 2.8], [p.sh[0], p.sh[1], p.head[0] + 4, p.head[1] + 6, 2.4, 2]);
     for (i = 0; i < 4; i++) {
@@ -101,14 +107,12 @@
       j = joint(s[0], s[1], f[0], y, 4.6, 5.4);
       (i % 2 && !p.fat ? far : near).push([s[0], s[1], j[0], j[1], i < 2 ? 2.2 : 1.7, 1.25], [j[0], j[1], f[0], y, 1.2, 0.95], [f[0], y, f[0] + 1.2, y, 0.9, 0.8]);
     }
+    lay(near, 1); lay(far, 2);
     for (y = 0; y < BH; y++) {
       rows.push('');
       for (x = 0; x < BW; x++) {
         n = m = 0;
-        for (b = 0; b < 3; b++) for (a = 0; a < 3; a++) {
-          if (inside(near, x - BX + (a + 0.5) / 3, y - BY + (b + 0.5) / 3)) n++;
-          else if (inside(far, x - BX + (a + 0.5) / 3, y - BY + (b + 0.5) / 3)) m++;
-        }
+        for (b = 0; b < 3; b++) for (a = 0; a < 3; a++) { s = hit[(y * 3 + b) * W3 + x * 3 + a]; if (s === 1) n++; else if (s) m++; }
         rows[y] += n > 4 ? '#' : n + m > 4 ? 'k' : '.';
       }
     }
@@ -163,19 +167,9 @@
   ];
   var HI = 0.8, LO = 0.2;   /* it lands on a top this far down the screen, and leaves it this near the upper edge */
   var S = 3, vw = 0, vh = 0;
-  var seatEls = [], seatRects = [], seatDirty = true, cachedScrollH = 0, seatAt = 0;
-  var wantKey = '', wantVal = null;
-  function invalidateSeats() { seatDirty = true; wantKey = ''; }
-  addEventListener('scroll', invalidateSeats, { passive: true });
   function mix(a, b, k) { return a + (b - a) * k; }
   function cl(v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
-  function rect(i) {
-    if (!seatDirty && seatRects[i] !== undefined) return seatRects[i];
-    var e = seatEls[i];
-    if (!e || !e.isConnected || i === 2) e = seatEls[i] = document.querySelector(SEATS[i].q);
-    var b = e && e.getBoundingClientRect();
-    return (seatRects[i] = b && b.width ? { e: e, l: b.left, t: b.top, w: b.width, b: b.bottom } : null);
-  }
+  function rect(i) { var e = document.querySelector(SEATS[i].q), b = e && e.getBoundingClientRect(); return b && b.width ? { e: e, l: b.left, t: b.top, w: b.width, b: b.bottom } : null; }
   /* With the sword in the moon there is no sitting on it: until sans' swordplay is over, the top of the cube is its place. */
   function high() {
     var s = NEU.sans && NEU.sans.state, on = at.on === 'cube' || !!air && air.to.on === 'cube', c;
@@ -183,23 +177,18 @@
     return { on: c && c.y > (on ? 6 : 16) * S ? 'cube' : 'moon', i: 0, x: 0 };
   }
   function want() {   /* { on: moon | cube | stone | top | hang, i, x: px from the window's left } */
-    var nowMs = performance.now();
-    if (seatDirty || nowMs - seatAt > 250) { seatRects = []; cachedScrollH = document.documentElement.scrollHeight; seatDirty = false; seatAt = nowMs; wantKey = ''; }
-    var footOn = document.body.classList.contains('is-foot'), sansSt = NEU.sans && NEU.sans.state || '';
-    var k = scrollY + '|' + vw + '|' + vh + '|' + (footOn ? 1 : 0) + '|' + sansSt + '|' + (reduce ? 1 : 0) + '|' + at.on + '|' + at.i;
-    if (wantVal && k === wantKey && sansSt !== 'stuck' && sansSt !== 'pull' && sansSt !== 'held' && sansSt !== 'swing' && sansSt !== 'fly' && sansSt !== 'spawn') return wantVal;
-    var i, b, s, p, max = cachedScrollH - vh, here = at.on === 'top' || at.on === 'hang' ? at.i : -1, out;
-    if (max > 0 && footOn && sky.foot().up) {   /* the stone, once the last window has cleared it */
-      b = rect(SEATS.length - 1); if (!b || b.b < sky.foot().stone - 24 * S || scrollY > max - 4) { out = { on: 'stone', i: 0, x: 0 }; wantKey = k; return (wantVal = out); }
+    var i, b, s, p, max = document.documentElement.scrollHeight - vh, here = at.on === 'top' || at.on === 'hang' ? at.i : -1;
+    if (max > 0 && document.body.classList.contains('is-foot') && sky.foot().up) {   /* the stone, once the last window has cleared it */
+      b = rect(SEATS.length - 1); if (!b || b.b < sky.foot().stone - 24 * S || scrollY > max - 4) return { on: 'stone', i: 0, x: 0 };
     }
-    if (reduce) { out = high(); wantKey = k; return (wantVal = out); }
+    if (reduce) return high();
     for (i = SEATS.length - 1; i >= 0; i--) {
       b = rect(i); s = SEATS[i]; p = i ? rect(i - 1) : null;
       if (!b || b.t > (p && p.b < 0.14 * vh ? 1 : HI + (here === i ? 0.04 : 0)) * vh) continue;   /* sooner, if the one above has all but gone */
-      if (s.hang && b.t < (LO + (here === i && at.on === 'hang' ? 0.03 : 0)) * vh) { out = { on: 'hang', i: i, x: b.w * s.hang[0] + s.hang[1] }; wantKey = k; return (wantVal = out); }
-      out = { on: 'top', i: i, x: mix(b.w * s.a[0] + s.a[1], b.w * s.b[0] + s.b[1], cl((HI * vh - b.t) / ((HI - LO) * vh))) }; wantKey = k; return (wantVal = out);
+      if (s.hang && b.t < (LO + (here === i && at.on === 'hang' ? 0.03 : 0)) * vh) return { on: 'hang', i: i, x: b.w * s.hang[0] + s.hang[1] };
+      return { on: 'top', i: i, x: mix(b.w * s.a[0] + s.a[1], b.w * s.b[0] + s.b[1], cl((HI * vh - b.t) / ((HI - LO) * vh))) };
     }
-    out = high(); wantKey = k; return (wantVal = out);
+    return high();
   }
   function place(q) {   /* on the screen, px: the ground under it */
     var b, m;
@@ -479,7 +468,6 @@
   var asleep = false, seen = 0, drew = 0, jolts = 0;
   function size() {
     vw = innerWidth; vh = innerHeight; S = sky.scale();
-    invalidateSeats();
     catEl.width = GW; catEl.height = GH; catEl.style.width = GW * S + 'px'; catEl.style.height = GH * S + 'px';
     catEl.style.left = (-OX - BOX[0]) * S + 'px'; catEl.style.top = (-OY - BOX[1]) * S + 'px';
     btn.style.width = BOX[2] * S + 'px'; btn.style.height = BOX[3] * S + 'px';

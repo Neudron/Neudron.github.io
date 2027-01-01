@@ -1,7 +1,7 @@
 /* Her shots: the real sheets at art-pixel size, their trails and light, the bursts, the plasma orbs, and the player's soulfire.
    Everything but the orbs is quads in three meshes over one atlas, so 200 shots cost a few typed-array writes. */
 import { Buffer, BufferUsage, Container, Geometry, GlProgram, Mesh, Shader, type TextureSource } from 'pixi.js';
-import { quad, type Quad } from '../../exo/gfx/post.ts';
+import { quad, quadSrc, type Quad } from '../../exo/gfx/post.ts';
 import { DEFS, DIRS, RAMPS, SIZE, makeAtlas, type Atlas, type Cell, type Def, type SheetId } from './shots-atlas.ts';
 import { RAMP, type Frame, type Layers, type RampId, type Shot, type Shots } from './types.ts';
 
@@ -23,7 +23,7 @@ function batch(cap: number, src: TextureSource) {
   const buffer = new Buffer({ data, usage: BufferUsage.VERTEX | BufferUsage.COPY_DST });
   const at = (offset: number) => ({ buffer, format: 'float32x2' as const, stride: 24, offset });
   const geometry = new Geometry({ attributes: { aPosition: at(0), aUV: at(8), aMix: at(16) }, indexBuffer: index });
-  const shader = new Shader({ glProgram: GlProgram.from({ vertex: VERT, fragment: FRAG, name: 'scalShots' }), resources: { uTex: src } });
+  const shader = new Shader({ glProgram: GlProgram.from(SRC[0]), resources: { uTex: src } });
   const mesh = new Mesh({ geometry, shader });
   let n = 0, prev = 0, o = 0;
   function v(x: number, y: number, u: number, w: number, a: number, white: number): void { data[o++] = x; data[o++] = y; data[o++] = u / SIZE; data[o++] = w / SIZE; data[o++] = a; data[o++] = white; }
@@ -70,6 +70,7 @@ void main(){
   if (s < 0 || b > uA) discard;
   frag = vec4(uPal[s], 1.0);
 }`;
+export const SRC = [{ vertex: VERT, fragment: FRAG, name: 'scalShots' }, quadSrc('scalOrb', ORB)];
 
 const KEEP = 8, TAU = Math.PI * 2, GHOST = [0.42, 0.26, 0.13];
 /** how strongly a wall or floor this far off is lit, in quarter steps */

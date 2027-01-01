@@ -63,6 +63,7 @@ vec3 scene(vec2 q){
 }
 void main(){ finalColor = vec4(scene(floor(vAt) + 0.5), 1.0); }
 `;
+export const SRC = [{ vertex: VERT, fragment: FRAG, name: 'neu-polt-hall' }];
 
 export interface Matrix2 { a: number; b: number; c: number; d: number; tx: number; ty: number; }
 /* the shaft over the room (the climb): the nave's own upper wall again and again, windows and all */
@@ -79,7 +80,7 @@ export class HallLayer {
   constructor(gfx: any) {
     const alb = gfx.texture('polthall/alb', () => planes().alb), dat = gfx.texture('polthall/dat', () => planes().dat);
     this.u = new UniformGroup({ uCore: { value: new Float32Array(4), type: 'vec4<f32>' }, uCandle: { value: new Float32Array(4), type: 'vec4<f32>' }, uRoom: { value: new Float32Array(4), type: 'vec4<f32>' } });
-    const shader = new Shader({ glProgram: GlProgram.from({ vertex: VERT, fragment: FRAG, name: 'neu-polt-hall' }), resources: { hu: this.u, uAlb: alb.source, uDat: dat.source } });
+    const shader = new Shader({ glProgram: GlProgram.from(SRC[0]), resources: { hu: this.u, uAlb: alb.source, uDat: dat.source } });
     this.mesh = new Mesh({ geometry: new Geometry({ attributes: { aPosition: [R.x0, R.y0, R.x1, R.y0, R.x1, R.y1, R.x0, R.y1, SX0, SY0, SX1, SY0, SX1, R.y0, SX0, R.y0] }, indexBuffer: [0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7] }), shader: shader as any });
     this.mesh.__neuPlatPoolKind = TAG;
     this.fTex = [0, 1, 2].map((i) => gfx.texture('polthall/flame' + i, () => flame(i)));

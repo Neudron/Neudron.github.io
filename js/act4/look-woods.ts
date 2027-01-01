@@ -427,22 +427,28 @@
     var skip = opts.skip || function () { return false; };
     /* how much of a set of tiles is at a px: smooth between tile centres, so an edge is a curve and not a grid */
     function field(set) {
+      var mw = Wd + 8, is = new Uint8Array(mw * (Ht + 8)), k;   /* four tiles of margin: nothing below looks further out */
+      for (k = 0; k < is.length; k++) is[k] = set.indexOf(at(k % mw - 4, (k / mw | 0) - 4)) >= 0 ? 1 : 0;
       return function (px, py) {
-        var qx = px / T - 0.5, qy = py / T - 0.5, ix = Math.floor(qx), iy = Math.floor(qy), fx = qx - ix, fy = qy - iy;
+        var qx = px / T - 0.5, qy = py / T - 0.5, ix = Math.floor(qx), iy = Math.floor(qy), fx = qx - ix, fy = qy - iy, q = (iy + 4) * mw + ix + 4;
         fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
-        var a = set.indexOf(at(ix, iy)) >= 0 ? 1 : 0, b = set.indexOf(at(ix + 1, iy)) >= 0 ? 1 : 0;
-        var e = set.indexOf(at(ix, iy + 1)) >= 0 ? 1 : 0, f = set.indexOf(at(ix + 1, iy + 1)) >= 0 ? 1 : 0;
+        var a = is[q], b = is[q + 1], e = is[q + mw], f = is[q + mw + 1];
         return (a + (b - a) * fx) * (1 - fy) + (e + (f - e) * fx) * fy;
       };
     }
-    /* fill one tile in runs of st px; col returns null to leave what is there */
-    function fill(tx, ty, st, col) {
-      for (var py = ty * T; py < ty * T + T; py += st) {
-        var from = tx * T, was = null;
-        for (var px = tx * T; px <= tx * T + T; px += st) {
-          var now = px < tx * T + T ? col(px, py) : null;
-          if (now !== was) { if (was) R(from, py, px - from, st, was); from = px; was = now; }
-        }
+    /* a yes or no about a px that its neighbours ask for again */
+    function once(fn) {
+      var w = Wd * T + 32, seen = new Uint8Array(w * (Ht * T + 32));
+      return function (px, py) { var i = (py + 16) * w + px + 16; return (seen[i] || (seen[i] = fn(px, py) ? 2 : 1)) === 2; };
+    }
+    /* the ground, px by px, goes down in one piece before anything stands on it. col returns null to leave what is there */
+    var px32 = new Uint32Array(Wd * T * Ht * T), inks: any = {};
+    function fill(tx, ty, col) {
+      for (var py = ty * T; py < ty * T + T; py++) for (var px = tx * T, was = null, ink = 0; px < tx * T + T; px++) {
+        var now = col(px, py), n;
+        if (!now) continue;
+        if (now !== was) { was = now; n = parseInt(now.slice(1), 16); ink = inks[now] || (inks[now] = (255 << 24 | (n & 255) << 16 | (n & 65280) | n >> 16) >>> 0); }
+        px32[py * Wd * T + px] = ink;
       }
     }
     function near(tx, ty, set) { for (var b = -1; b < 2; b++) for (var a = -1; a < 2; a++) if (set.indexOf(at(tx + a, ty + b)) >= 0) return true; return false; }
@@ -452,9 +458,9 @@
     var shadeF = field('#~|'), deepF = field('#');
     function drift(px, py) { return vn(px / 52, py / 34, 3) * 0.6 + vn(px / 17, py / 11, 4) * 0.4; }
     for (y = 0; y < Ht; y++) for (x = 0; x < Wd; x++) {
-      if (!near(x, y, '.,mowL~T')) { R(x * T, y * T, T, T, UNDER); continue; }
+      if (!near(x, y, '.,mowL~T')) { fill(x, y, function () { return UNDER; }); continue; }
       var edge = near(x, y, '#~|');   /* open turf needs no wood sums */
-      fill(x, y, 1, function (px, py) {
+      fill(x, y, function (px, py) {
         var col = px >> 1, by = py + ((hash(col, 7, 5) * 5) | 0), rag = edge ? (vn(px / 6, py / 5, 10) - 0.5) * 0.5 : 0, sf = edge ? shadeF(px, py) : 0;
         if (edge && deepF(px, py) + rag * 1.1 > 0.74) return UNDER;
         if (sf + rag > 0.62) return vn(px / 9, py / 3, 9) > 0.6 ? '#2B2C30' : vn(px / 9, py / 3, 9) < 0.25 ? '#1A2126' : '#22282C';
@@ -472,8 +478,8 @@
       var F = row[0], moss = row[1] === 'm';
       /* does the track go on both ways from here? where it does not it breaks up into the grass and has no ruts */
       function run(px, py) { return (F(px - 14, py) > 0.3 && F(px + 14, py) > 0.3) || (F(px, py - 14) > 0.3 && F(px, py + 14) > 0.3); }
-      function on(px, py) { return (run(px, py) ? 0 : (vn(px / 5, py / 4, 15) - 0.6) * 0.8) + F(px, py) + (moss ? pathF(px, py) : mossF(px, py)) * 0.6 + (vn(px / 6, py / 5, 12) - 0.5) * 0.3 + (vn(px / 23, py / 19, 13) - 0.5) * 0.45 > 0.5; }
-      for (y = 0; y < Ht; y++) for (x = 0; x < Wd; x++) if (near(x, y, row[1]) && at(x, y) !== '#') fill(x, y, 1, function (px, py) {
+      var on = once(function (px, py) { return (run(px, py) ? 0 : (vn(px / 5, py / 4, 15) - 0.6) * 0.8) + F(px, py) + (moss ? pathF(px, py) : mossF(px, py)) * 0.6 + (vn(px / 6, py / 5, 12) - 0.5) * 0.3 + (vn(px / 23, py / 19, 13) - 0.5) * 0.45 > 0.5; });
+      for (y = 0; y < Ht; y++) for (x = 0; x < Wd; x++) if (near(x, y, row[1]) && at(x, y) !== '#') fill(x, y, function (px, py) {
         if (!on(px, py)) return null;
         if (!on(px, py - 2) || !on(px - 1, py)) return EARTH[moss ? 1 : 0];
         if (!on(px, py + 1)) return EARTH[moss ? 2 : 3];
@@ -486,12 +492,12 @@
     });
     /* 3. water: a cut bank to the north, a shallow lip, long slow streaks */
     var waterF = field('wL');
-    function wet(px, py) { return waterF(px, py) + (vn(px / 9, py / 7, 20) - 0.5) * 0.24 > 0.5; }
+    var wet = once(function (px, py) { return waterF(px, py) + (vn(px / 9, py / 7, 20) - 0.5) * 0.24 > 0.5; });
     c.water = [];
     for (y = 0; y < Ht; y++) for (x = 0; x < Wd; x++) {
       if (at(x, y) === 'w') c.water.push(x, y);
       if (!near(x, y, 'w')) continue;
-      fill(x, y, 1, function (px, py) {
+      fill(x, y, function (px, py) {
         if (!wet(px, py)) return !wet(px, py + 3) && !wet(px, py - 3) && !wet(px + 3, py) && !wet(px - 3, py) ? null
           : wet(px, py - 1) ? EARTH[3] : wet(px, py + 1) ? GRASS[4] : wet(px + 1, py) || wet(px - 1, py) ? EARTH[1] : EARTH[2];
         if (!wet(px, py - 2)) return EARTH[1];
@@ -503,6 +509,7 @@
         return WATER[n > 0.74 ? 2 : n > 0.4 ? 1 : 0];
       });
     }
+    if (window.ImageData) g.putImageData(new ImageData(new Uint8ClampedArray(px32.buffer), Wd * T, Ht * T), 0, 0);
     /* 4. fallen logs over the water (tile 'L', walkable): two trunks side by side */
     for (y = 0; y < Ht; y++) for (x = 0; x < Wd; x++) {
       if (at(x, y) !== 'L') continue;

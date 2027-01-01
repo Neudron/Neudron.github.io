@@ -6,6 +6,7 @@ import { KINDS, SIZES, bakeSeals, sealCell } from './marks-seals.ts';
 import { RAMP, type Frame, type Layers, type Marks, type RampId } from './types.ts';
 
 const RAMPS: RampId[] = ['blood', 'ember', 'shade', 'lament', 'cold', 'soul'];
+export const SRC = [{ vertex: VERT, fragment: SHAPE, name: 'scalShape' }, { vertex: VERT, fragment: SEAL, name: 'scalSeal' }];
 const F = 14;   /* floats a vertex: position, A, B, C */
 
 function makeBatch(cap: number, on: keyof Layers, frag: string, name: string, uni: UniformGroup, tex: Record<string, any> = {}) {

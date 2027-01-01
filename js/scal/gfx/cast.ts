@@ -1,7 +1,7 @@
 /* Calamitas cast renderer: brothers, Sepulcher, hearts, seekers, portals, worm crack, deaths and particles.
    Uses exact 1/2 art-pixel sheets and 64-direction baked sprites; zero Graphics per frame, pooled sprites & quads. */
 import { Container, Sprite, type Texture } from 'pixi.js';
-import { quad, type Quad } from '../../exo/gfx/post.ts';
+import { quad, quadSrc, type Quad } from '../../exo/gfx/post.ts';
 import { createCastTex, dirIdx, type CastTex, type SheetFrames } from './cast-tex.ts';
 import { RAMP, type Bead, type Cast, type Ev, type Frame, type Layers } from './types.ts';
 
@@ -79,6 +79,7 @@ void main(){
   else discard;
   frag = vec4(col * a, a);
 }`;
+export const SRC = [quadSrc('scalPortal', PORTAL_FRAG), quadSrc('scalCrack', CRACK_FRAG)];
 
 function v3(hex: number): number[] {
   return [((hex >> 16) & 255) / 255, ((hex >> 8) & 255) / 255, (hex & 255) / 255];

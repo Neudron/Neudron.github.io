@@ -77,6 +77,7 @@ void main() {
   float a = uS.w * (e < 26.0 ? 1.0 : 0.985) * mix(0.25, 1.0, smoothstep(0.8, 1.5, length((p - uT.yz) / vec2(11.0, 17.0))));
   o = vec4(col * a, a);
 }`;
+export const SRC = [{ vertex: VERT, fragment: PETAL, name: 'polt-petal' }, { vertex: VERT, fragment: SHROUD, name: 'polt-shroud' }];
 
 export interface Ecto {
   /** start a frame of petals */
@@ -109,7 +110,7 @@ export function makeEcto(renderer: Renderer): Ecto {
   });
   const uA = new Float32Array(4), uHole = new Float32Array(8), uClip = new Float32Array(4);
   const group = new UniformGroup({ uA: { value: uA, type: 'vec4<f32>' }, uHole: { value: uHole, type: 'vec4<f32>', size: 2 }, uClip: { value: uClip, type: 'vec4<f32>' } });
-  const shader = new Shader({ glProgram: GlProgram.from({ vertex: VERT, fragment: PETAL, name: 'polt-petal' }), resources: { group, uNoise: noise } });
+  const shader = new Shader({ glProgram: GlProgram.from(SRC[0]), resources: { group, uNoise: noise } });
   const mesh = new Mesh({ geometry, shader });
   /* within the texture a petal covers what is under it: summed, the four roots burn out to a white knot */
   const stage = new Container(); stage.addChild(mesh);
@@ -123,7 +124,7 @@ export function makeEcto(renderer: Renderer): Ecto {
   const sgeo = new Geometry({ attributes: { aPosition: { buffer: sbuf, format: 'float32x2', stride, offset: 0 }, aUV: { buffer: sbuf, format: 'float32x2', stride, offset: 8 }, aColor: { buffer: sbuf, format: 'float32x4', stride, offset: 16 }, aSeed: { buffer: sbuf, format: 'float32', stride, offset: 32 } }, indexBuffer: new Uint32Array([0, 1, 2, 0, 2, 3]) });
   const uS = new Float32Array(4), uT = new Float32Array(4);
   const sgroup = new UniformGroup({ uS: { value: uS, type: 'vec4<f32>' }, uT: { value: uT, type: 'vec4<f32>' } });
-  const sshader = new Shader({ glProgram: GlProgram.from({ vertex: VERT, fragment: SHROUD, name: 'polt-shroud' }), resources: { sgroup, uNoise: noise } });
+  const sshader = new Shader({ glProgram: GlProgram.from(SRC[1]), resources: { sgroup, uNoise: noise } });
 
   let n = 0, was = 0;
   const vert = (i: number, x: number, y: number, u: number, v: number, r: number, g: number, b: number, a: number, seed: number): void => {

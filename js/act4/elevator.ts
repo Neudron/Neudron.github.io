@@ -450,16 +450,17 @@
     if (hue === 3) { r *= 0.72; g *= 0.7; b = b * 0.95 + 8; }
     return (inks[k] = hue ? '#' + [r, g, b].map(function (v) { return ('0' + Math.min(255, Math.round(v)).toString(16)).slice(-2); }).join('') : RAMP[m][l]);
   }
+  var inks32: any = {};
+  function ink32(m, hue, l) { var k = m * 100 + hue * 10 + l, n; if (inks32[k]) return inks32[k]; n = parseInt(ink(m, hue, l).slice(1), 16); return (inks32[k] = (255 << 24 | (n & 255) << 16 | (n & 65280) | n >> 16) >>> 0); }
   function shine(name) {
-    var c = mk(W, H), g = c.getContext('2d'), L = lampsFor(name), n = Number(name.charAt(1)) || 0, out = name.charAt(0) === 'o', red = name.charAt(0) === 'r';
+    var c = mk(W, H), g = c.getContext('2d'), px32 = new Uint32Array(W * H), L = lampsFor(name), n = Number(name.charAt(1)) || 0, out = name.charAt(0) === 'o', red = name.charAt(0) === 'r';
     var dark = !red && !out && name !== 'warm' && name !== 'half' && name !== 'zero';
-    var x, y, i, j, a, m, l, hue, best, nx, ny, nz, zx, zy, X, Y, Z, lx, ly, lz, d, v, sum, col, last, from, hole = out;
+    var x, y, i, j, a, m, l, hue, best, nx, ny, nz, zx, zy, X, Y, Z, lx, ly, lz, d, v, sum, hole = out;
+    var at = [NaN, 0, 0], lamp = L.map(function () { return { x: 0, y: 0, z: 0, d: 0, far: 0 }; }), q;   /* the lamps as the last board saw them: its neighbours on the same step see the same */
     for (y = 0; y < H; y++) {
-      last = ''; from = 0;
-      for (x = 0; x <= W; x++) {
-        col = '';
+      for (x = 0; x < W; x++) {
         i = y * W + x;
-        if (x < W && (m = mat[i]) && !(hole && x >= DX0 && x < DX1 && y >= DY0 && y < FY)) {
+        if ((m = mat[i]) && !(hole && x >= DX0 && x < DX1 && y >= DY0 && y < FY)) {
           a = near[i] ? { p: 5, X: (x - VX) / 1.5, Y: (y - VY) / 1.5, z: 200 } : place(x, y);
           zx = x > 0 && x < W - 1 ? Math.max(-3, Math.min(3, high[i - 1] - high[i + 1])) : 0;
           zy = y > 0 && y < H - 1 ? Math.max(-3, Math.min(3, high[i - W] - high[i + W])) : 0;
@@ -467,11 +468,17 @@
           /* light is sampled per board, so its steps follow the joinery */
           X = Math.round(a.X / 6) * 6; Y = Math.round(a.Y / 6) * 6; Z = a.p && a.p < 5 ? Math.round(a.z / 9) * 9 : a.z;
           sum = tone[i] * 0.62 - ny * 0.7 - nx * 0.4; hue = 3; best = 0.42;
+          if (X !== at[0] || Y !== at[1] || Z !== at[2]) {
+            at[0] = X; at[1] = Y; at[2] = Z;
+            for (j = 0; j < L.length; j++) {
+              q = lamp[j]; q.x = lx = L[j][0] - X; q.y = ly = L[j][1] - Y; q.z = lz = Z - L[j][2]; q.d = d = Math.sqrt(lx * lx + ly * ly + lz * lz) + 0.01; q.far = 1 + d * d / (L[j][4] * L[j][4]);
+            }
+          }
           for (j = 0; j < L.length; j++) {
-            lx = L[j][0] - X; ly = L[j][1] - Y; lz = Z - L[j][2]; d = Math.sqrt(lx * lx + ly * ly + lz * lz) + 0.01;
+            q = lamp[j]; lx = q.x; ly = q.y; lz = q.z; d = q.d;
             if (a.p === 1) v = lx + ny * ly; else if (a.p === 2) v = -lx + ny * ly; else if (a.p === 3) v = -ly + nx * lx; else if (a.p === 4) v = ly + nx * lx;
             else v = (a.p === 5 ? -lz * 0.55 + -ly * 0.5 : lz) + nx * lx + ny * ly;
-            v = Math.max(0, v / d) * L[j][3] * (a.p === 5 && L[j][5] === 2 ? 0.5 : 1) / (1 + d * d / (L[j][4] * L[j][4]));
+            v = Math.max(0, v / d) * L[j][3] * (a.p === 5 && L[j][5] === 2 ? 0.5 : 1) / q.far;
             if (a.p === 0 && L[j][5] === 2) v = 0;
             sum += v * (0.55 + tone[i] * 0.2); if (v > best) { best = v; hue = L[j][5]; }
           }
@@ -483,11 +490,11 @@
           if (dark && !n) sum -= 0.3;
           l = Math.max(0, Math.min(7, Math.floor(sum + 0.2)));
           if (tone[i] === 9) { m = BRA; l = red || dark ? 4 : 6; hue = 0; }
-          col = ink(m, hue, l);
+          px32[i] = ink32(m, hue, l);
         }
-        if (col !== last) { if (last) F(g, from, y, x - from, 1, last); last = col; from = x; }
       }
     }
+    if (window.ImageData) g.putImageData(new ImageData(new Uint8ClampedArray(px32.buffer), W, H), 0, 0);
     return c;
   }
   /* the view the doors open on: the foot of the mountain, in the level's own night blues */
