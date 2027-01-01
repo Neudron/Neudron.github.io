@@ -3,11 +3,12 @@
    The sword broke in Act I, so you don't swing it like a normal blade:
    you THROW the broken hilt at the cube's bleeding corner.
    He pops out of the chrome and PARRIES it back with escalating, cheeky
-   animations — hands, headbutt, finger-flick, ass-parry, belly-bounce,
-   elbow-spike, and high-kick — turning it into a Sans-style volley rally:
+   pixel-art sprites (img/act4/parry-sprites.png: hands, headbutt,
+   finger-flick, ass-parry, elbow-blade, and high-kick) in a Sans-style
+   volley rally:
      Round 1: hands -> head -> HIT 1!
-     Round 2: finger -> ass -> belly -> HIT 2!
-     Round 3: elbow -> head -> ass -> foot -> HIT 3 (swallows it -> finale)!
+     Round 2: finger -> ass -> elbow -> HIT 2!
+     Round 3: hands -> head -> ass -> foot -> HIT 3 (swallows it -> finale)!
 
    Click / press Enter during the glowing return window to volley it
    right back faster. Miss a volley and it simply returns to your hand
@@ -18,13 +19,23 @@
   const INK = '#08080B', BONE = '#EDE7DE', VIOLET = '#B892FF', DEEP = '#6648AD';
   const PAL = [INK, BONE, VIOLET, DEEP].map((c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)));
 
-  type ParryKind = 'hands' | 'head' | 'ass' | 'foot' | 'finger' | 'belly' | 'elbow';
+  type ParryKind = 'hands' | 'head' | 'ass' | 'foot' | 'finger' | 'elbow';
   type Phase = 'sleep' | 'idle' | 'fly' | 'parry' | 'return' | 'volley' | 'stun' | 'miss';
+
+  const SPR_IDX: Record<ParryKind, number> = { hands: 0, head: 1, ass: 2, foot: 3, finger: 4, elbow: 5 };
+  const SPR_CELL = 88;
+  let sprImg: HTMLImageElement | null = null;
+  function ensureSheet() {
+    if (sprImg) return sprImg;
+    sprImg = new Image();
+    sprImg.src = 'img/act4/parry-sprites.png';
+    return sprImg;
+  }
 
   const ROUNDS: ParryKind[][] = [
     ['hands', 'head'],
-    ['finger', 'ass', 'belly'],
-    ['elbow', 'head', 'ass', 'foot']
+    ['finger', 'ass', 'elbow'],
+    ['hands', 'head', 'ass', 'foot']
   ];
   const PARRY_CUE: Record<ParryKind, string> = {
     hands:  'he slapped it back! click to volley!',
@@ -32,11 +43,10 @@
     ass:    'he parried it with his ass! send it back!',
     foot:   'he kicked it back! return it!',
     finger: 'he flicked it with one finger! send it back!',
-    belly:  'he belly-bounced it! hit it back!',
     elbow:  'elbow parried! volley it back!'
   };
   const PARRY_TAG: Record<ParryKind, string> = {
-    hands: 'SLAP!', head: 'BONK!', ass: 'BOOP!', foot: 'KICK!', finger: 'FLICK!', belly: 'BOING!', elbow: 'CLANG!'
+    hands: 'SLAP!', head: 'BONK!', ass: 'BOOP!', foot: 'KICK!', finger: 'FLICK!', elbow: 'CLANG!'
   };
   const IDLE_CUE = [
     'throw the broken sword at the bleeding corner.',
@@ -44,7 +54,7 @@
     'one more hit. keep the rally going!'
   ];
 
-  /* Tiny 3x5 pixel bitmap font for crisp impact pop-words (SLAP!, BONK!, BOOP!, etc.) */
+  /* Tiny 3x5 pixel bitmap font for crisp impact pop-words */
   const GLYPH: Record<string, string[]> = {
     A: ['010', '101', '111', '101', '101'], B: ['110', '101', '110', '101', '110'],
     C: ['011', '100', '100', '100', '011'], F: ['111', '100', '110', '100', '100'],
@@ -79,6 +89,7 @@
   function throwAt(sx: number, sy: number) {
     const C = NEU.crack, c = NEU.cubeCrack && NEU.cubeCrack.pos();
     if (!C || C.opened || !c) return null;
+    ensureSheet();
     wound = c;
     if (round !== C.clicks) { round = Math.min(2, C.clicks); stepIdx = 0; misses = 0; rally = 0; }
 
@@ -130,14 +141,14 @@
       trailPts = [];
       if (NEU.squashCube) NEU.squashCube();
       if (NEU.cubeCrack && NEU.cubeCrack.drip) NEU.cubeCrack.drip(3);
-      if (NEU.juice) NEU.juice.hit(kind === 'ass' || kind === 'belly' ? 'medium' : 'small');
+      if (NEU.juice) NEU.juice.hit(kind === 'ass' ? 'medium' : 'small');
       if (kind === 'hands' || kind === 'elbow') sound('polt/bat', 0.85);
-      else if (kind === 'head' || kind === 'belly') sound('polt/pop', 0.95);
+      else if (kind === 'head') sound('polt/pop', 0.95);
       else if (kind === 'ass') sound('polt/stick', 0.9);
       else if (kind === 'finger') sound('exo/kit-snap', 0.75);
       else sound('exo/thanatos-whip', 0.55);
       say(PARRY_CUE[kind]);
-      go('parry', calm() ? 200 : 145);
+      go('parry', calm() ? 210 : 155);
     } else {
       sound(['polt/cut', 'scal/rend-cut', 'giga-hit'][clamp(round, 0, 2)], [0.9, 0.8, 0.95][clamp(round, 0, 2)]);
       pendingHit = true;
@@ -150,6 +161,7 @@
     const C = NEU.crack, c = NEU.cubeCrack && NEU.cubeCrack.pos();
     H = innerHeight || 720;
     if (!C || C.opened || !c || c.y < 0 || c.y > H) { sleep(); return; }
+    ensureSheet();
     wound = c;
     if (round !== C.clicks) { round = Math.min(2, C.clicks); stepIdx = 0; misses = 0; rally = 0; trailPts = []; go('idle'); }
     if (phase === 'sleep') { go('idle'); say(IDLE_CUE[round]); }
@@ -169,7 +181,7 @@
       spin += dt * (calm() ? 420 : 1450 + rally * 200);
       if (t >= span) arrive();
     } else if (phase === 'parry') {
-      pos = { x: wound.x + 14, y: wound.y + 8 };
+      pos = { x: wound.x + 20, y: wound.y + 6 };
       if (t >= span) {
         const retMs = Math.max(360, (calm() ? 780 : 540) - rally * 40);
         go('return', retMs);
@@ -224,7 +236,6 @@
     return null;
   }
 
-  /* ── Pixel-art parry animations, comic pop-words & volley telegraph ─ */
   function oval(cx: number, cy: number, rx: number, ry: number, rot = 0, n = 16) {
     const o: number[][] = [], cr = Math.cos(rot), sr = Math.sin(rot);
     for (let i = 0; i < n; i++) {
@@ -244,7 +255,6 @@
   function drawWord(word: string, cx: number, cy: number, px: number, col: string) {
     const totalW = word.length * 4 * px - px;
     let x0 = Math.round(cx - totalW / 2), y0 = Math.round(cy);
-    /* Dark ink backing for crisp readability */
     g.fillStyle = INK;
     for (let i = 0; i < word.length; i++) {
       const gl = GLYPH[word[i]];
@@ -263,140 +273,6 @@
         g.fillRect(x0 + c * px, y0 + r * px, px, px);
       }
       x0 += 4 * px;
-    }
-  }
-
-  function drawParryBody(A: any, x: number, y: number, u: number, pk: number) {
-    const pop = pk < 0.15 ? out3(pk / 0.15) : pk > 0.72 ? 1 - (pk - 0.72) / 0.28 : 1;
-    if (pop <= 0.02) return;
-    const ox = x + 16 * u * pop, oy = y + 10 * u * pop;
-
-    if (impactKind === 'hands') {
-      const swing = pk < 0.22 ? mix(-0.75, 0.55, out3(pk / 0.22)) : 0.55 + Math.sin(pk * 14) * 0.06;
-      const ex = x + 12 * u * pop, ey = y - 10 * u * pop;
-      const hx = x + (34 * Math.cos(swing) + 14) * u * pop, hy = y + (34 * Math.sin(swing) + 4) * u * pop;
-      A.paint(g, [A.limb([[x - 10 * u, y - 8 * u, 13 * u * pop], [ex, ey, 11 * u * pop], [hx, hy, 9 * u * pop]])], INK, BONE, 1.5 * u);
-      A.paint(g, [A.limb([[ex, ey, 5 * u * pop], [ex - 16 * u * pop, ey - 16 * u * pop, 0.6 * u]])], BONE, INK, 1.1 * u);
-      A.hand(g, hx, hy, swing + 0.35, 1.55 * u * pop, pk < 0.18 ? 0.8 : 0.12, 1, 0);
-    } else if (impactKind === 'finger') {
-      /* ONE SMUG FINGER FLICK: fist curled up, single long clawed finger flicking straight out! */
-      const fl = pk < 0.18 ? out3(pk / 0.18) : 1;
-      const wx = x + 18 * u * pop, wy = y + 4 * u * pop;
-      A.paint(g, [A.limb([[x - 10 * u, y - 4 * u, 13 * u * pop], [wx, wy, 12 * u * pop]])], INK, BONE, 1.5 * u);
-      /* Curled fist palm */
-      A.paint(g, [oval(wx + 8 * u * pop, wy + 2 * u * pop, 14 * u * pop, 13 * u * pop)], INK, BONE, 1.6 * u);
-      /* Curled knuckle ridges */
-      for (let i = 0; i < 3; i++) A.paint(g, [oval(wx + 12 * u * pop, wy + (4 + i * 5) * u * pop, 5 * u * pop, 2.8 * u * pop)], DEEP, BONE, 0.8 * u);
-      /* Single huge extended flicking finger + bone talon! */
-      const fx = wx + (16 + 34 * fl) * u * pop, fy = wy - (6 + 18 * fl) * u * pop;
-      A.paint(g, [A.limb([[wx + 12 * u * pop, wy - 4 * u * pop, 5.5 * u * pop], [mix(wx, fx, 0.65), mix(wy, fy, 0.65) - 3 * u * pop, 4.8 * u * pop], [fx, fy, 3.8 * u * pop]])], INK, BONE, 1.6 * u);
-      A.paint(g, [A.limb([[fx, fy, 3.6 * u * pop], [fx + 14 * u * pop, fy - 7 * u * pop, 0.5 * u]])], BONE, INK, 1.0 * u);
-      /* Sparkle glint at the fingertip */
-      A.paint(g, [star(fx + 14 * u * pop, fy - 7 * u * pop, 11 * u * pop, 2.5 * u * pop, 4, pk * 3)], BONE, null, 0);
-    } else if (impactKind === 'head') {
-      const lunge = pk < 0.2 ? out3(pk / 0.2) : 1 - 0.22 * clamp((pk - 0.2) / 0.5);
-      const hx = x + 36 * u * lunge * pop, hy = y - 8 * u * pop;
-      A.paint(g, [A.limb([[x - 6 * u, y - 4 * u, 14 * u * pop], [hx, hy, 12 * u * pop]])], INK, BONE, 1.5 * u);
-      const R = 26 * u * pop;
-      const headPoly = [
-        [hx - R, hy - R * 0.72], [hx - R * 0.55, hy - R * 1.2], [hx, hy - R * 0.92],
-        [hx + R * 0.55, hy - R * 1.26], [hx + R, hy - R * 0.72],
-        [hx + R * 1.05, hy + R * 0.65], [hx + R * 0.55, hy + R], [hx - R * 0.55, hy + R], [hx - R * 1.05, hy + R * 0.65]
-      ];
-      A.paint(g, [headPoly], INK, BONE, 1.7 * u);
-      if (pk < 0.28) {
-        A.paint(g, [
-          A.limb([[hx - 15 * u * pop, hy - 6 * u * pop, 2.1 * u], [hx - 5 * u * pop, hy, 2.1 * u], [hx - 15 * u * pop, hy + 6 * u * pop, 2.1 * u]]),
-          A.limb([[hx + 15 * u * pop, hy - 6 * u * pop, 2.1 * u], [hx + 5 * u * pop, hy, 2.1 * u], [hx + 15 * u * pop, hy + 6 * u * pop, 2.1 * u]])
-        ], BONE, null, 0);
-      } else {
-        for (const d of [-1, 1]) {
-          A.paint(g, [oval(hx + d * 10 * u * pop, hy - 1 * u * pop, 7.2 * u * pop, 8.5 * u * pop)], BONE, null, 0);
-          A.paint(g, [oval(hx + d * 11 * u * pop, hy, 3.2 * u * pop, 4.2 * u * pop)], INK, null, 0);
-          A.paint(g, [[[hx + d * 10 * u * pop - 8 * u * pop, hy - 11 * u * pop], [hx + d * 10 * u * pop + 8 * u * pop, hy - 11 * u * pop], [hx + d * 10 * u * pop + 8 * u * pop, hy - 2.5 * u * pop], [hx + d * 10 * u * pop - 8 * u * pop, hy - 5 * u * pop]]], INK, null, 0);
-        }
-      }
-      for (let i = 0; i < 3; i++) {
-        const a = pk * 9 + i * 2.1, sx = hx + Math.cos(a) * 32 * u * pop, sy = hy - 28 * u * pop + Math.sin(a) * 8 * u * pop;
-        A.paint(g, [star(sx, sy, 6.5 * u * pop, 2.3 * u * pop, 4, a)], i % 2 ? VIOLET : BONE, null, 0);
-      }
-    } else if (impactKind === 'ass') {
-      const bump = pk < 0.2 ? out3(pk / 0.2) : 1 + Math.sin(pk * 18) * 0.09 * (1 - pk);
-      const bx = x + 38 * u * bump * pop, by = y + 8 * u * pop;
-      A.paint(g, [A.limb([[x - 10 * u, y - 6 * u, 18 * u * pop], [bx - 12 * u * pop, by, 21 * u * pop]])], INK, BONE, 1.6 * u);
-      const c1 = oval(bx + 8 * u * pop, by - 12 * u * pop, 19 * u * pop, 18 * u * pop, -0.15);
-      const c2 = oval(bx + 10 * u * pop, by + 13 * u * pop, 20 * u * pop, 18.5 * u * pop, 0.18);
-      A.paint(g, [c1, c2], INK, BONE, 1.9 * u);
-      A.paint(g, [A.limb([[bx - 2 * u * pop, by + 1 * u * pop, 2.0 * u * pop], [bx + 23 * u * pop, by + 1 * u * pop, 1.3 * u * pop]])], DEEP, null, 0);
-      A.paint(g, [oval(bx + 14 * u * pop, by - 17 * u * pop, 6.5 * u * pop, 3.2 * u * pop, -0.35)], BONE, null, 0);
-      A.paint(g, [oval(bx + 16 * u * pop, by + 9 * u * pop, 5.5 * u * pop, 2.8 * u * pop, 0.3)], VIOLET, null, 0);
-      const px2 = x + 6 * u * pop, py2 = y - 28 * u * pop;
-      A.paint(g, [oval(px2, py2, 16 * u * pop, 13.5 * u * pop)], INK, BONE, 1.5 * u);
-      A.paint(g, [oval(px2 + 6 * u * pop, py2 - 1 * u * pop, 5.8 * u * pop, 6.2 * u * pop)], BONE, null, 0);
-      A.paint(g, [oval(px2 + 8 * u * pop, py2 - 0.5 * u * pop, 2.6 * u * pop, 3.2 * u * pop)], INK, null, 0);
-      if (pk < 0.5) {
-        for (let i = 0; i < 3; i++) {
-          const a = -0.5 + i * 0.5, r0 = (28 + pk * 36) * u, r1 = r0 + 16 * u;
-          A.paint(g, [A.limb([[bx + Math.cos(a) * r0, by + Math.sin(a) * r0, 2.1 * u], [bx + Math.cos(a) * r1, by + Math.sin(a) * r1, 0.5 * u]])], i === 1 ? BONE : VIOLET, null, 0);
-        }
-      }
-    } else if (impactKind === 'belly') {
-      /* BELLY BOUNCE: puffs out a giant bouncy void belly + smug eyes above! */
-      const boing = 1 + Math.sin(pk * 22) * 0.14 * (1 - pk);
-      const bx = x + 36 * u * pop, by = y + 8 * u * pop;
-      A.paint(g, [oval(bx, by, 28 * u * boing * pop, 26 * u * (2 - boing) * pop)], INK, BONE, 1.9 * u);
-      /* Belly button & bouncy violet sheen */
-      A.paint(g, [oval(bx + 12 * u * pop, by + 2 * u * pop, 3.2 * u * pop, 4.2 * u * pop)], DEEP, BONE, 0.9 * u);
-      A.paint(g, [oval(bx + 10 * u * pop, by - 12 * u * pop, 7 * u * pop, 3.5 * u * pop, -0.3)], BONE, null, 0);
-      /* Smug eyes peeking above the belly */
-      const hx = bx - 8 * u * pop, hy = by - 30 * u * pop;
-      A.paint(g, [oval(hx, hy, 17 * u * pop, 12 * u * pop)], INK, BONE, 1.5 * u);
-      for (const d of [-1, 1]) {
-        A.paint(g, [oval(hx + d * 6 * u * pop, hy, 4.5 * u * pop, 5 * u * pop)], BONE, null, 0);
-        A.paint(g, [oval(hx + d * 7 * u * pop, hy + 0.5 * u * pop, 2 * u * pop, 2.5 * u * pop)], INK, null, 0);
-      }
-      /* Expanding boing rings */
-      if (pk < 0.5) A.paint(g, [oval(bx + 20 * u * pop, by, (14 + pk * 26) * u, (18 + pk * 28) * u)], 'transparent', VIOLET, 1.5 * u);
-    } else if (impactKind === 'elbow') {
-      /* ELBOW SPIKE PARRY: slams a massive curved bone elbow blade straight into the sword! */
-      const slam = pk < 0.16 ? out3(pk / 0.16) : 1;
-      const ex = x + 38 * u * slam * pop, ey = y + 4 * u * pop;
-      A.paint(g, [A.limb([[x - 10 * u, y - 14 * u, 16 * u * pop], [ex, ey, 19 * u * pop], [x + 12 * u * pop, y + 32 * u * pop, 13 * u * pop]])], INK, BONE, 1.8 * u);
-      /* Giant swept bone elbow blade! */
-      const blade = [
-        [ex - 4 * u * pop, ey - 10 * u * pop],
-        [ex + 32 * u * pop, ey - 18 * u * pop],
-        [ex + 24 * u * pop, ey + 6 * u * pop],
-        [ex - 4 * u * pop, ey + 10 * u * pop]
-      ];
-      A.paint(g, [blade], BONE, INK, 1.5 * u);
-      A.paint(g, [A.limb([[ex + 6 * u * pop, ey - 4 * u * pop, 3.2 * u * pop], [ex + 24 * u * pop, ey - 11 * u * pop, 0.8 * u]])], VIOLET, null, 0);
-    } else {
-      /* FOOT / HIGH-KICK PARRY */
-      const kick = pk < 0.18 ? out3(pk / 0.18) : 1;
-      const kx = x + 20 * u * pop, ky = y + 14 * u * pop;
-      const fx = x + 56 * u * kick * pop, fy = y - 18 * u * kick * pop;
-      A.paint(g, [A.limb([[x - 10 * u, y + 6 * u, 15 * u * pop], [kx, ky, 13 * u * pop], [fx, fy, 10 * u * pop]])], INK, BONE, 1.7 * u);
-      const boot = [
-        [fx - 8 * u * pop, fy - 8 * u * pop],
-        [fx + 18 * u * pop, fy - 22 * u * pop],
-        [fx + 28 * u * pop, fy - 7 * u * pop],
-        [fx + 8 * u * pop, fy + 13 * u * pop],
-        [fx - 8 * u * pop, fy + 8 * u * pop]
-      ];
-      A.paint(g, [boot], INK, BONE, 1.8 * u);
-      A.paint(g, [A.limb([[fx + 5 * u * pop, fy + 8 * u * pop, 4.2 * u * pop], [fx + 20 * u * pop, fy + 18 * u * pop, 0.6 * u]])], VIOLET, null, 0);
-    }
-
-    /* Crisp anime parry star at the outer impact edge + floating comic pixel word! */
-    if (pk < 0.28) {
-      const sk = pk / 0.28, r = (12 + sk * 24) * u;
-      A.paint(g, [star(ox + 38 * u, oy + 4 * u, r, r * 0.32, 8, sk * 0.6)], sk < 0.5 ? BONE : VIOLET, null, 0);
-      A.paint(g, [star(ox + 38 * u, oy + 4 * u, r * 0.52, r * 0.16, 8, sk * 0.6)], INK, null, 0);
-    }
-    if (pk < 0.65) {
-      const rise = out3(pk / 0.65) * 18 * u;
-      drawWord(PARRY_TAG[impactKind], ox + 36 * u, oy - 36 * u - rise, Math.max(1, Math.round(2 * u)), pk < 0.2 ? BONE : VIOLET);
     }
   }
 
@@ -447,10 +323,13 @@
       A.paint(g, [A.limb(pts)], phase === 'fly' ? BONE : VIOLET, null, 0);
     }
 
-    /* 3. Parry animation (hands / head / finger / ass / belly / elbow / foot) */
+    /* 3. Anime parry star on impact (quantized with vector effects) */
     const sinceParry = (performance.now() - impactAt) / 760;
-    if (impactAt && sinceParry >= 0 && sinceParry < 1) {
-      drawParryBody(A, x, y, u, sinceParry);
+    const parryLive = impactAt > 0 && sinceParry >= 0 && sinceParry < 1;
+    if (parryLive && sinceParry < 0.28) {
+      const sk = sinceParry / 0.28, r = (12 + sk * 26) * u;
+      A.paint(g, [star(x + 52 * u, y + 6 * u, r, r * 0.32, 8, sk * 0.6)], sk < 0.5 ? BONE : VIOLET, null, 0);
+      A.paint(g, [star(x + 52 * u, y + 6 * u, r * 0.52, r * 0.16, 8, sk * 0.6)], INK, null, 0);
     }
 
     /* 4. Glowing VOLLEY ring + rally pips around the returning sword */
@@ -462,7 +341,6 @@
       if (phase === 'volley') {
         A.paint(g, [star(sx, sy, R * 1.18, R * 0.92, 8, still ? 0 : t * 0.004)], 'transparent', VIOLET, 1.3 * u);
       }
-      /* Rally pips below the ring showing how many parries are left in this round */
       const req = needParries();
       for (let i = 0; i < req; i++) {
         const px2 = sx + (i - (req - 1) / 2) * 8 * u, py2 = sy + R + 7 * u;
@@ -470,27 +348,50 @@
       }
     }
 
-    cv.classList.toggle('is-over', phase === 'parry');
-
-    /* Hard 4-color pixel quantization around the active region */
+    /* Hard 4-color pixel quantization on vector effects */
     const xs = [x, pos.x / cell], ys = [y, pos.y / cell];
     for (const p of trailPts) { xs.push(p.x / cell); ys.push(p.y / cell); }
     const pad = Math.ceil(110 * u);
     const x0 = Math.max(0, Math.floor(Math.min(...xs) - pad)), y0 = Math.max(0, Math.floor(Math.min(...ys) - pad));
     const w = Math.min(W, Math.ceil(Math.max(...xs) + pad)) - x0, n = Math.min(h, Math.ceil(Math.max(...ys) + pad)) - y0;
-    if (w < 1 || n < 1) return;
-    const im = g.getImageData(x0, y0, w, n), d = im.data;
-    for (let i = 0; i < d.length; i += 4) {
-      if (!d[i + 3]) continue;
-      if (d[i + 3] < 128) { d[i + 3] = 0; continue; }
-      let b = 0, best = 1e9;
-      for (let p = 0; p < 4; p++) {
-        const q = PAL[p], e = Math.abs(d[i] - q[0]) + Math.abs(d[i + 1] - q[1]) + Math.abs(d[i + 2] - q[2]);
-        if (e < best) { best = e; b = p; }
+    if (w >= 1 && n >= 1) {
+      const im = g.getImageData(x0, y0, w, n), d = im.data;
+      for (let i = 0; i < d.length; i += 4) {
+        if (!d[i + 3]) continue;
+        if (d[i + 3] < 128) { d[i + 3] = 0; continue; }
+        let b = 0, best = 1e9;
+        for (let p = 0; p < 4; p++) {
+          const q = PAL[p], e = Math.abs(d[i] - q[0]) + Math.abs(d[i + 1] - q[1]) + Math.abs(d[i + 2] - q[2]);
+          if (e < best) { best = e; b = p; }
+        }
+        d[i] = PAL[b][0]; d[i + 1] = PAL[b][1]; d[i + 2] = PAL[b][2]; d[i + 3] = 255;
       }
-      d[i] = PAL[b][0]; d[i + 1] = PAL[b][1]; d[i + 2] = PAL[b][2]; d[i + 3] = 255;
+      g.putImageData(im, x0, y0);
     }
-    g.putImageData(im, x0, y0);
+
+    /* 5. Blit the crisp 6-color Codixel pixel-art parry sprite on top (1:1 art-pixel grid!) */
+    if (parryLive && sprImg && sprImg.complete && sprImg.naturalWidth > 0) {
+      const pk = sinceParry;
+      const pop = pk < 0.14 ? out3(pk / 0.14) : pk > 0.74 ? 1 - (pk - 0.74) / 0.26 : 1;
+      if (pop > 0.04) {
+        const idx = SPR_IDX[impactKind] || 0;
+        const lunge = pk < 0.18 ? out3(pk / 0.18) : 1 - 0.12 * clamp((pk - 0.18) / 0.56);
+        const sq = pk < 0.16 && !still ? 1 + 0.16 * Math.sin((pk / 0.16) * Math.PI) : 1;
+        const sz = Math.round(SPR_CELL * u * 1.05);
+        const dw = Math.max(1, Math.round(sz * pop * sq));
+        const dh = Math.max(1, Math.round(sz * pop / sq));
+        const dx = Math.round(x + 28 * u * lunge * pop - dw * 0.35);
+        const dy = Math.round(y - 2 * u * pop - dh * 0.52);
+        g.imageSmoothingEnabled = false;
+        g.drawImage(sprImg, idx * SPR_CELL, 0, SPR_CELL, SPR_CELL, dx, dy, dw, dh);
+      }
+      if (pk < 0.65) {
+        const rise = out3(pk / 0.65) * 18 * u;
+        drawWord(PARRY_TAG[impactKind], x + 46 * u, y - 42 * u - rise, Math.max(1, Math.round(2 * u)), pk < 0.2 ? BONE : VIOLET);
+      }
+    }
+
+    cv.classList.toggle('is-over', phase === 'parry');
   }
 
   NEU.crackDuel = {
