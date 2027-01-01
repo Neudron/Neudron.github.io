@@ -1347,7 +1347,7 @@
       mended = false; state = 'broken'; moonTop = false;
       if (NEU.stars && NEU.stars.setMoonDocY) NEU.stars.setMoonDocY(null);
     }
-    if ((state === 'away' || state === 'broken') && !hilt && NEU.tvBreakable()) raiseHilt();
+    if ((state === 'away' || state === 'broken') && !hilt && kstate === 'off' && NEU.tvBreakable()) raiseHilt();      // the key on the floor is that same handle: one is enough
     if ((state === 'away' || state === 'here' || state === 'broken') && !hilt && cornerOpen()) raiseMended();
 
     if (state === 'away' || state === 'here' || state === 'broken') return;
@@ -1546,7 +1546,7 @@
      in the stuck state, so pickup, carry and fly-home are the sword's
      own. hideHilt puts it away again when the TV breaks. */
   function raiseHilt() {
-    hilt = true; state = 'stuck'; ox = oy = 0; stowKey();
+    hilt = true; state = 'stuck'; ox = oy = 0;
     if (NEU.sword) { NEU.sword.setHilt(true); pose('stuck'); NEU.sword.show(); }
   }
   function hideHilt() {
@@ -2062,7 +2062,7 @@
       if (kstate === 'thrown') keyHit(fromX, fromY);
     }
 
-    var wantIdle = kstate === 'rest' && !doorOpened;
+    var wantIdle = kstate === 'rest' && (!doorOpened || NEU.tvBreakable());      // it shines while there is something to throw it at
     if (wantIdle !== kIdle) { kIdle = wantIdle; kel.classList.toggle('is-idle', kIdle); }
 
     kel.style.transform = 'translate3d(' + Math.round(kx) + 'px,' +
@@ -2169,7 +2169,7 @@
        meant for the TV. */
     var tv = tvScreenPos();
     if (tv && sweptInto(fromX, fromY, tv)) {
-      if (landBlow(tv)) NEU.breakTV();
+      if (landBlow(tv) && NEU.breakTV()) stowKey();          // it went in
       return;
     }
     var d = NEU.doorScreenPos && NEU.doorScreenPos();
