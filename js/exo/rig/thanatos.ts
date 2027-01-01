@@ -59,14 +59,21 @@ const heated = (level: number): Paint => (p, w, h) => {
 };
 const HEATP: Paint[] = [0, 1, 2, 3].map(heated), FLAREP: Paint = all(WHITEHOT, 0.95), HOTP: Paint = all(HOT, 1.3), HAZEP: Paint = all(HAZE), REDP: Paint = all(RED, 1.5), BONEP: Paint = all(BONE, 1.8);
 /** edge pixels facing one of 8 directions, white, to be tinted by the light's colour */
+let rimScratch = new Uint8Array(0);
 const RIM: Paint[] = Array.from({ length: 8 }, (_, d) => {
   const dx = Math.round(Math.cos(d * TAU / 8)), dy = Math.round(Math.sin(d * TAU / 8));
   return (p: Uint8ClampedArray, w: number, h: number) => {
-    const a = new Uint8Array(w * h); for (let i = 0; i < w * h; i++) a[i] = p[i * 4 + 3];
+    const wh = w * h;
+    if (rimScratch.length < wh) rimScratch = new Uint8Array(wh);
+    const a = rimScratch;
+    for (let i = 0; i < wh; i++) a[i] = p[i * 4 + 3];
     const clear = (x: number, y: number) => x < 0 || y < 0 || x >= w || y >= h || !a[y * w + x];
-    for (let i = 0, y = 0; y < h; y++) for (let x = 0; x < w; x++, i += 4) {
-      const on = a[y * w + x] && lum(p, i) > 14 && (clear(x + dx * 2, y + dy * 2) || clear(x + dx * 4, y + dy * 4));
-      p[i] = p[i + 1] = p[i + 2] = 255; p[i + 3] = on ? 255 : 0;
+    for (let i = 0, y = 0; y < h; y++) {
+      const row = y * w;
+      for (let x = 0; x < w; x++, i += 4) {
+        const on = a[row + x] && lum(p, i) > 14 && (clear(x + dx * 2, y + dy * 2) || clear(x + dx * 4, y + dy * 4));
+        p[i] = p[i + 1] = p[i + 2] = 255; p[i + 3] = on ? 255 : 0;
+      }
     }
   };
 });

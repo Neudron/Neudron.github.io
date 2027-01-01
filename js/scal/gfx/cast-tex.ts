@@ -90,31 +90,28 @@ function getPixels(im: HTMLImageElement, sx = 0, sy = 0, sw = im.width, sh = im.
 }
 
 /** Downsample an exact 2x2 Terraria sheet to 1x1 world px per art pixel, per cell. */
-function sampleHalf(im: HTMLImageElement, cols: number, rows: number, srcFW: number, srcFH: number): { canvas: HTMLCanvasElement; fw: number; fh: number } {
+function sampleHalf(im: HTMLImageElement, cols: number, rows: number, srcFW: number, srcFH: number): { canvas: HTMLCanvasElement; data: Uint8ClampedArray; fw: number; fh: number } {
   const fw = srcFW >> 1, fh = srcFH >> 1;
   const [c, g] = mkCanvas(fw * cols, fh * rows);
   const out = g.createImageData(fw * cols, fh * rows);
   const src = getPixels(im, 0, 0, im.width, im.height);
-  const sd = src.data, od = out.data, ow = out.width;
+  const sd32 = new Uint32Array(src.data.buffer), od32 = new Uint32Array(out.data.buffer);
+  const sw = im.width, sh = im.height, ow = out.width;
   for (let row = 0; row < rows; row++) {
+    const oy0 = row * fh, sy0 = row * srcFH;
     for (let col = 0; col < cols; col++) {
-      const ox0 = col * fw, oy0 = row * fh;
-      const sx0 = col * srcFW, sy0 = row * srcFH;
+      const ox0 = col * fw, sx0 = col * srcFW;
       for (let y = 0; y < fh; y++) {
         const sy = sy0 + y * 2;
-        if (sy >= im.height) continue;
-        for (let x = 0; x < fw; x++) {
-          const sx = sx0 + x * 2;
-          if (sx >= im.width) continue;
-          const si = (sy * im.width + sx) * 4;
-          const oi = ((oy0 + y) * ow + (ox0 + x)) * 4;
-          od[oi] = sd[si]; od[oi + 1] = sd[si + 1]; od[oi + 2] = sd[si + 2]; od[oi + 3] = sd[si + 3];
-        }
+        if (sy >= sh) continue;
+        const sRow = sy * sw + sx0, oRow = (oy0 + y) * ow + ox0;
+        const maxX = Math.min(fw, (sw - sx0 + 1) >> 1);
+        for (let x = 0; x < maxX; x++) od32[oRow + x] = sd32[sRow + x * 2];
       }
     }
   }
   g.putImageData(out, 0, 0);
-  return { canvas: c, fw, fh };
+  return { canvas: c, data: out.data, fw, fh };
 }
 
 function rgbOf(hex: number): [number, number, number] {
@@ -122,10 +119,9 @@ function rgbOf(hex: number): [number, number, number] {
 }
 
 /** Build a 1px outer rim silhouette around opaque pixels in each cell. */
-function bakeRim(src: HTMLCanvasElement, cols: number, rows: number, fw: number, fh: number, hex: number): HTMLCanvasElement {
+function bakeRim(src: HTMLCanvasElement, cols: number, rows: number, fw: number, fh: number, hex: number, sdIn?: Uint8ClampedArray): HTMLCanvasElement {
   const [c, g] = mkCanvas(src.width, src.height);
-  const sctx = src.getContext('2d')!;
-  const sd = sctx.getImageData(0, 0, src.width, src.height).data;
+  const sd = sdIn || src.getContext('2d')!.getImageData(0, 0, src.width, src.height).data;
   const out = g.createImageData(src.width, src.height);
   const od = out.data, w = src.width;
   const [r, gr, b] = rgbOf(hex);
@@ -151,10 +147,9 @@ function bakeRim(src: HTMLCanvasElement, cols: number, rows: number, fw: number,
 }
 
 /** Solid flat silhouette of all opaque pixels in the sheet. */
-function bakeSolid(src: HTMLCanvasElement, hex: number): HTMLCanvasElement {
+function bakeSolid(src: HTMLCanvasElement, hex: number, sdIn?: Uint8ClampedArray): HTMLCanvasElement {
   const [c, g] = mkCanvas(src.width, src.height);
-  const sctx = src.getContext('2d')!;
-  const sd = sctx.getImageData(0, 0, src.width, src.height).data;
+  const sd = sdIn || src.getContext('2d')!.getImageData(0, 0, src.width, src.height).data;
   const out = g.createImageData(src.width, src.height);
   const od = out.data;
   const [r, gr, b] = rgbOf(hex);
@@ -168,10 +163,9 @@ function bakeSolid(src: HTMLCanvasElement, hex: number): HTMLCanvasElement {
 }
 
 /** Bake a fissure crack overlay onto the heart sheet frames. */
-function bakeHeartCracks(src: HTMLCanvasElement, frames: number, fw: number, fh: number): HTMLCanvasElement {
+function bakeHeartCracks(src: HTMLCanvasElement, frames: number, fw: number, fh: number, sdIn?: Uint8ClampedArray): HTMLCanvasElement {
   const [c, g] = mkCanvas(src.width, src.height);
-  const sctx = src.getContext('2d')!;
-  const sd = sctx.getImageData(0, 0, src.width, src.height).data;
+  const sd = sdIn || src.getContext('2d')!.getImageData(0, 0, src.width, src.height).data;
   const w = src.width;
   g.fillStyle = `#${RAMP.blood[7].toString(16).padStart(6, '0')}`;
   const dark = `#${RAMP.blood[0].toString(16).padStart(6, '0')}`;
@@ -217,15 +211,15 @@ function sliceSheet(c: HTMLCanvasElement, cols: number, rows: number, fw: number
 }
 
 /** Nearest-neighbor inverse-rotation baker: DIRS angles per frame into one atlas texture. */
-function bakeRot(src: HTMLCanvasElement, frames: number, fw: number, fh: number, pad = 2, solidHex?: number): RotFrames {
+function bakeRot(src: HTMLCanvasElement, frames: number, fw: number, fh: number, pad = 2, solidHex?: number, sdIn?: Uint8ClampedArray): RotFrames {
   const cell = Math.ceil(Math.hypot(fw, fh)) + pad * 2;
   const evenCell = cell + (cell & 1);
   const half = evenCell / 2;
   const [c, g] = mkCanvas(evenCell * DIRS, evenCell * frames);
-  const sctx = src.getContext('2d')!;
-  const sd = sctx.getImageData(0, 0, src.width, src.height).data;
+  const sd = sdIn || src.getContext('2d')!.getImageData(0, 0, src.width, src.height).data;
+  const sd32 = new Uint32Array(sd.buffer, sd.byteOffset, sd.byteLength >> 2);
   const out = g.createImageData(evenCell * DIRS, evenCell * frames);
-  const od = out.data, ow = out.width, sw = src.width;
+  const od = out.data, od32 = new Uint32Array(out.data.buffer), ow = out.width, sw = src.width;
   const scx = fw / 2, scy = fh / 2;
   const tint = solidHex !== undefined ? rgbOf(solidHex) : null;
 
@@ -238,19 +232,23 @@ function bakeRot(src: HTMLCanvasElement, frames: number, fw: number, fh: number,
       const ox0 = d * evenCell;
       for (let y = 0; y < evenCell; y++) {
         const dy = y + 0.5 - half;
-        for (let x = 0; x < evenCell; x++) {
-          const dx = x + 0.5 - half;
-          const sx = Math.floor(dx * ca - dy * sa + scx);
-          const sy = Math.floor(dx * sa + dy * ca + scy);
+        const baseSx = (0.5 - half) * ca - dy * sa + scx;
+        const baseSy = (0.5 - half) * sa + dy * ca + scy;
+        const oRow = (oy0 + y) * ow + ox0;
+        let sxF = baseSx, syF = baseSy;
+        for (let x = 0; x < evenCell; x++, sxF += ca, syF += sa) {
+          const sx = Math.floor(sxF);
+          const sy = Math.floor(syF);
           if (sx < 0 || sy < 0 || sx >= fw || sy >= fh) continue;
-          const si = ((sy0 + sy) * sw + sx) * 4;
+          const siP = (sy0 + sy) * sw + sx;
+          const si = siP << 2;
           const a = sd[si + 3];
           if (a <= 20) continue;
-          const oi = ((oy0 + y) * ow + (ox0 + x)) * 4;
           if (tint) {
+            const oi = (oRow + x) << 2;
             od[oi] = tint[0]; od[oi + 1] = tint[1]; od[oi + 2] = tint[2]; od[oi + 3] = a;
           } else {
-            od[oi] = sd[si]; od[oi + 1] = sd[si + 1]; od[oi + 2] = sd[si + 2]; od[oi + 3] = a;
+            od32[oRow + x] = sd32[siP];
           }
         }
       }
@@ -378,8 +376,8 @@ export function createCastTex(): CastTex {
     if (imC) {
       const s = sampleHalf(imC, 3, 9, 212, 208);
       out.cata = sliceSheet(s.canvas, 3, 9, s.fw, s.fh, true);
-      out.cataRim = sliceSheet(bakeRim(s.canvas, 3, 9, s.fw, s.fh, RAMP.ember[5]), 3, 9, s.fw, s.fh, true);
-      out.cataWhite = sliceSheet(bakeSolid(s.canvas, RAMP.blood[7]), 3, 9, s.fw, s.fh, true);
+      out.cataRim = sliceSheet(bakeRim(s.canvas, 3, 9, s.fw, s.fh, RAMP.ember[5], s.data), 3, 9, s.fw, s.fh, true);
+      out.cataWhite = sliceSheet(bakeSolid(s.canvas, RAMP.blood[7], s.data), 3, 9, s.fw, s.fh, true);
     }
     if (imCG) {
       const s = sampleHalf(imCG, 3, 9, 212, 208);
@@ -388,8 +386,8 @@ export function createCastTex(): CastTex {
     if (imK) {
       const s = sampleHalf(imK, 2, 8, 400, 230);
       out.kat = sliceSheet(s.canvas, 2, 8, s.fw, s.fh, true);
-      out.katRim = sliceSheet(bakeRim(s.canvas, 2, 8, s.fw, s.fh, RAMP.shade[5]), 2, 8, s.fw, s.fh, true);
-      out.katWhite = sliceSheet(bakeSolid(s.canvas, RAMP.blood[7]), 2, 8, s.fw, s.fh, true);
+      out.katRim = sliceSheet(bakeRim(s.canvas, 2, 8, s.fw, s.fh, RAMP.shade[5], s.data), 2, 8, s.fw, s.fh, true);
+      out.katWhite = sliceSheet(bakeSolid(s.canvas, RAMP.blood[7], s.data), 2, 8, s.fw, s.fh, true);
     }
     if (imKG) {
       const s = sampleHalf(imKG, 2, 8, 400, 230);
@@ -397,8 +395,9 @@ export function createCastTex(): CastTex {
     }
     if (imSH) {
       const c = imgToCanvas(imSH);
-      out.sepHead = bakeRot(c, 1, c.width, c.height, 2);
-      out.sepHeadWhite = bakeRot(c, 1, c.width, c.height, 2, RAMP.blood[7]);
+      const sd = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+      out.sepHead = bakeRot(c, 1, c.width, c.height, 2, undefined, sd);
+      out.sepHeadWhite = bakeRot(c, 1, c.width, c.height, 2, RAMP.blood[7], sd);
     }
     if (imSB) {
       const c = imgToCanvas(imSB);
@@ -432,14 +431,14 @@ export function createCastTex(): CastTex {
       /* BrimstoneHeart is 44x370 = 6 frames of 44x61 with 4 leftover px at bottom; sample per-frame at exact 1/2. */
       const s = sampleHalf(imH, 1, 6, 44, 61);
       out.heart = sliceSheet(s.canvas, 1, 6, s.fw, s.fh);
-      out.heartWhite = sliceSheet(bakeSolid(s.canvas, RAMP.blood[7]), 1, 6, s.fw, s.fh);
-      out.heartCrack = sliceSheet(bakeHeartCracks(s.canvas, 6, s.fw, s.fh), 1, 6, s.fw, s.fh);
+      out.heartWhite = sliceSheet(bakeSolid(s.canvas, RAMP.blood[7], s.data), 1, 6, s.fw, s.fh);
+      out.heartCrack = sliceSheet(bakeHeartCracks(s.canvas, 6, s.fw, s.fh, s.data), 1, 6, s.fw, s.fh);
     }
     if (imSk) {
       const s = sampleHalf(imSk, 1, 6, 96, 130);
       out.seeker = sliceSheet(s.canvas, 1, 6, s.fw, s.fh);
-      out.seekerRim = sliceSheet(bakeRim(s.canvas, 1, 6, s.fw, s.fh, RAMP.blood[4]), 1, 6, s.fw, s.fh);
-      out.seekerWhite = sliceSheet(bakeSolid(s.canvas, RAMP.blood[7]), 1, 6, s.fw, s.fh);
+      out.seekerRim = sliceSheet(bakeRim(s.canvas, 1, 6, s.fw, s.fh, RAMP.blood[4], s.data), 1, 6, s.fw, s.fh);
+      out.seekerWhite = sliceSheet(bakeSolid(s.canvas, RAMP.blood[7], s.data), 1, 6, s.fw, s.fh);
     }
     if (imSkG) {
       const s = sampleHalf(imSkG, 1, 6, 96, 130);

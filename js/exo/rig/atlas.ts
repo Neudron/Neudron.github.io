@@ -4,29 +4,40 @@
 import { CanvasSource, Rectangle, Sprite, Texture } from 'pixi.js';
 import { TAU } from '../types.ts';
 
-export interface Sheet { ready: boolean; w: number; h: number; frames: Texture[]; canvas: HTMLCanvasElement | null; }
+export interface Sheet { ready: boolean; w: number; h: number; frames: Texture[]; canvas: HTMLCanvasElement | null; pixels?: Uint8ClampedArray | null; }
 const all = new Map<string, Sheet>();
 
 /** Scale2x (EPX): doubles pixel art without blur */
-export function scale2x(img: CanvasImageSource, w: number, h: number): HTMLCanvasElement {
+export function scale2xPixels(img: CanvasImageSource, w: number, h: number): { canvas: HTMLCanvasElement; pixels: Uint8ClampedArray } {
   const a = document.createElement('canvas'); a.width = w; a.height = h;
   const g = a.getContext('2d', { willReadFrequently: true })!; g.drawImage(img, 0, 0);
   const S = new Uint32Array(g.getImageData(0, 0, w, h).data.buffer), out = new ImageData(w * 2, h * 2), D = new Uint32Array(out.data.buffer);
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const i = y * w + x, p = S[i], A = y ? S[i - w] : p, B = x < w - 1 ? S[i + 1] : p, C = x ? S[i - 1] : p, E = y < h - 1 ? S[i + w] : p, o = (y * 2) * w * 2 + x * 2;
-    D[o] = C === A && C !== E && A !== B ? A : p; D[o + 1] = A === B && A !== C && B !== E ? B : p;
-    D[o + w * 2] = E === C && E !== B && C !== A ? C : p; D[o + w * 2 + 1] = B === E && B !== A && E !== C ? E : p;
+  const w2 = w * 2;
+  for (let y = 0; y < h; y++) {
+    const rowS = y * w, rowD = (y * 2) * w2;
+    const hasUp = y > 0, hasDn = y < h - 1;
+    for (let x = 0; x < w; x++) {
+      const i = rowS + x, p = S[i], A = hasUp ? S[i - w] : p, B = x < w - 1 ? S[i + 1] : p, C = x ? S[i - 1] : p, E = hasDn ? S[i + w] : p, o = rowD + x * 2;
+      D[o] = C === A && C !== E && A !== B ? A : p; D[o + 1] = A === B && A !== C && B !== E ? B : p;
+      D[o + w2] = E === C && E !== B && C !== A ? C : p; D[o + w2 + 1] = B === E && B !== A && E !== C ? E : p;
+    }
   }
-  const c = document.createElement('canvas'); c.width = w * 2; c.height = h * 2;
-  c.getContext('2d', { willReadFrequently: true })!.putImageData(out, 0, 0); return c;   /* kept in main memory: every repaint reads it back */
+  const c = document.createElement('canvas'); c.width = w2; c.height = h * 2;
+  c.getContext('2d', { willReadFrequently: true })!.putImageData(out, 0, 0);
+  return { canvas: c, pixels: out.data };
+}
+export function scale2x(img: CanvasImageSource, w: number, h: number): HTMLCanvasElement {
+  return scale2xPixels(img, w, h).canvas;
 }
 /** a sheet of cols x rows equal frames, read down the columns first (Terraria's ExoMech order) unless byRow. Frames are empty until it has loaded. */
 export function sheet(name: string, cols = 1, rows = 1, byRow = false): Sheet {
   const key = name + '/' + cols + 'x' + rows, hit = all.get(key); if (hit) return hit;
-  const s: Sheet = { ready: false, w: 0, h: 0, frames: Array.from({ length: cols * rows }, () => Texture.EMPTY), canvas: null }; all.set(key, s);
+  const s: Sheet = { ready: false, w: 0, h: 0, frames: Array.from({ length: cols * rows }, () => Texture.EMPTY), canvas: null, pixels: null }; all.set(key, s);
   const im = new Image();
   im.onload = () => {
-    const c = s.canvas = scale2x(im, im.width, im.height), src = new CanvasSource({ resource: c, scaleMode: 'nearest' }), w = s.w = c.width / cols, h = s.h = c.height / rows;
+    const res = scale2xPixels(im, im.width, im.height);
+    const c = s.canvas = res.canvas, src = new CanvasSource({ resource: c, scaleMode: 'nearest' }), w = s.w = c.width / cols, h = s.h = c.height / rows;
+    s.pixels = res.pixels;
     for (let i = 0; i < cols * rows; i++) { const x = byRow ? i % cols : Math.floor(i / rows), y = byRow ? Math.floor(i / cols) : i % rows; s.frames[i] = new Texture({ source: src, frame: new Rectangle(x * w, y * h, w, h) }); }
     s.ready = true;
   };
@@ -49,10 +60,17 @@ export function derive(src: Sheet, key: string, paint: (px: Uint8ClampedArray, w
   const hit = by.get(key); if (hit) return hit;
   if (left <= 0) return src;
   const t0 = performance.now();
-  const c = document.createElement('canvas'), w = c.width = src.canvas.width, h = c.height = src.canvas.height, g = c.getContext('2d', { willReadFrequently: true })!;
-  g.drawImage(src.canvas, 0, 0); const d = g.getImageData(0, 0, w, h); paint(d.data, w, h); g.putImageData(d, 0, 0);
+  const c = document.createElement('canvas'), w = c.width = src.canvas.width, h = c.height = src.canvas.height, g = c.getContext('2d')!;
+  let d: ImageData;
+  if (src.pixels && src.pixels.length === w * h * 4) {
+    d = new ImageData(new Uint8ClampedArray(src.pixels), w, h);
+  } else {
+    g.drawImage(src.canvas, 0, 0);
+    d = g.getImageData(0, 0, w, h);
+  }
+  paint(d.data, w, h); g.putImageData(d, 0, 0);
   const source = new CanvasSource({ resource: c, scaleMode: 'nearest' });
-  const s: Sheet = { ready: true, w: src.w, h: src.h, canvas: c, frames: src.frames.map((f) => new Texture({ source, frame: f.frame.clone() })) };
+  const s: Sheet = { ready: true, w: src.w, h: src.h, canvas: c, pixels: d.data, frames: src.frames.map((f) => new Texture({ source, frame: f.frame.clone() })) };
   by.set(key, s); left -= performance.now() - t0; return s;
 }
 /** 64 headings */

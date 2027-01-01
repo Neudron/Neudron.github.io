@@ -19,6 +19,8 @@
 
   var NEU = window.NEU = window.NEU || {};
   var el = null, fill = null, num = null, deltaEl = null, tierEl = null, chips = {}, hpEl = null, hpnEl = null, hpRowEl = null, useEl = null, clear = false, hs = 1, dock = false, hpShown = -1, hpMax = 0, useSig = '', hurtT = 0;
+  var hpRect = null, hpRectAt = 0, lastNum = '', lastFillW = '', lastFillH = '';
+  addEventListener('resize', function () { hpRect = null; }, { passive: true });
   var shown = 0, kit = null, chip = null, demo = false;
   var DEMO_KIT = {
     tp: 0.65,
@@ -115,7 +117,9 @@
     /* plat scale is DEVICE px (canvas is innerWidth*dpr); strip rect is CSS px, so /dpr like
        plat spawnScreen, letterbox offset (ox/oy in draw) included */
     dpr = window.devicePixelRatio || 1; sc = v.scale / dpr;
-    r = hpRowEl.getBoundingClientRect();
+    var nowMs = performance.now();
+    if (!hpRect || nowMs - hpRectAt > 250) { hpRect = hpRowEl.getBoundingClientRect(); hpRectAt = nowMs; }
+    r = hpRect;
     x = (h.x - c.x) * sc + Math.round((Math.round(window.innerWidth * dpr) - v.w * v.scale) / 2) / dpr;
     y = (h.y - c.y) * sc + Math.round((Math.round(window.innerHeight * dpr) - v.h * v.scale) / 2) / dpr;
     on = x + 12 * sc > r.left && x - 12 * sc < r.right && y > r.top && y - 28 * sc < r.bottom;
@@ -242,9 +246,12 @@
     if (reduced()) shown = target;
     else shown += (target - shown) * Math.min(1, dt * 10);
     if (Math.abs(target - shown) < 0.0005) shown = target;
-    num.textContent = Math.round(shown * 100) + '%';
-    fill.style.width = (shown * 100).toFixed(1) + '%';
-    fill.style.height = dock ? (shown * 100).toFixed(1) + '%' : '';   /* the dock's gauge is a column */
+    var numTxt = Math.round(shown * 100) + '%';
+    if (numTxt !== lastNum) { lastNum = numTxt; num.textContent = numTxt; }
+    var pctStr = (shown * 100).toFixed(1) + '%';
+    if (pctStr !== lastFillW) { lastFillW = pctStr; fill.style.width = pctStr; }
+    var hStr = dock ? pctStr : '';
+    if (hStr !== lastFillH) { lastFillH = hStr; fill.style.height = hStr; }   /* the dock's gauge is a column */
     var cds = kit.cooldowns ? kit.cooldowns() : null, j;
     for (j = 0; j < SLOTS.length; j++) {
       var s = SLOTS[j], node = chips[s.key];

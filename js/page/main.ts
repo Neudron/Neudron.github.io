@@ -640,7 +640,28 @@
     var sealX = 0, sealY = 0, sealR = 24;
     var textX = 0, textY = 0, textW = 0, textH = 0;
     var maskData: Uint8Array | null = null;
+    var actO: Int32Array | null = null;
+    var actU: Float32Array | null = null;
+    var actV: Float32Array | null = null;
+    var actTaper: Float32Array | null = null;
+    var actX: Uint16Array | null = null;
+    var actY: Uint16Array | null = null;
+    var actCount = 0;
+    var textImg: ImageData | null = null;
+    var textU32: Uint32Array | null = null;
+    var uWaveBuf: Float32Array | null = null;
+    var vyWaveBuf: Float32Array | null = null;
+    var noiseGrid = new Float32Array(16 * 12);
+    var rampU32 = new Uint32Array(8);
+    var isLE = new Uint8Array(new Uint32Array([0x01020304]).buffer)[0] === 0x04;
+    function syncRampU32() {
+      for (var i = 0; i < 8; i++) {
+        var rgb = RAMP_RGB[i];
+        rampU32[i] = isLE ? ((255 << 24) | (rgb[2] << 16) | (rgb[1] << 8) | rgb[0]) >>> 0 : ((rgb[0] << 24) | (rgb[1] << 16) | (rgb[2] << 8) | 255) >>> 0;
+      }
+    }
     var bgCanvas: HTMLCanvasElement | null = null;
+    var sealCanvas: HTMLCanvasElement | null = null;
     var textCanvas: HTMLCanvasElement | null = null;
     var embers: any[] = [];
 
@@ -700,6 +721,39 @@
       textW = mw; textH = mh; maskData = mask;
       textCanvas = document.createElement('canvas');
       textCanvas.width = mw; textCanvas.height = mh;
+      var tctx = textCanvas.getContext('2d');
+      if (tctx && tctx.createImageData) {
+        textImg = tctx.createImageData(mw, mh);
+        textU32 = new Uint32Array(textImg.data.buffer);
+      } else { textImg = null; textU32 = null; }
+      uWaveBuf = new Float32Array(mw);
+      vyWaveBuf = new Float32Array(mh);
+      var cnt = 0, p = 0, xx, yy;
+      for (p = 0; p < mask.length; p++) if (mask[p]) cnt++;
+      actCount = cnt;
+      actO = new Int32Array(cnt);
+      actU = new Float32Array(cnt);
+      actV = new Float32Array(cnt);
+      actTaper = new Float32Array(cnt);
+      actX = new Uint16Array(cnt);
+      actY = new Uint16Array(cnt);
+      var ai = 0;
+      p = 0;
+      for (yy = 0; yy < mh; yy++) {
+        var vv = yy / mh;
+        var tp = vv > 0.8 ? (1 - vv) / 0.2 : 1;
+        for (xx = 0; xx < mw; xx++, p++) {
+          if (!mask[p]) continue;
+          actO[ai] = p;
+          actU[ai] = xx / mw;
+          actV[ai] = vv;
+          actTaper[ai] = 0.45 + 0.55 * tp;
+          actX[ai] = xx;
+          actY[ai] = yy;
+          ai++;
+        }
+      }
+      syncRampU32();
     }
 
     function bakeBackdrop() {
@@ -851,24 +905,49 @@
       card.style.maxWidth = Math.max(240, Math.min(460, aw * S - 36)) + 'px';
 
       bakeBackdrop();
+      bakeSealRings();
+      syncRampU32();
       initEmbers();
+    }
+
+    function bakeSealRings() {
+      var r = sealR, sz = r * 2 + 4, scx = r + 2, scy = r + 2;
+      var sc = document.createElement('canvas');
+      sc.width = sz; sc.height = sz;
+      var sg = sc.getContext('2d');
+      if (!sg) { sealCanvas = null; return; }
+      var steps = Math.max(36, r * 4), k, a;
+      sg.fillStyle = RAMP[4];
+      for (k = 0; k < steps; k++) {
+        a = (k / steps) * Math.PI * 2;
+        sg.fillRect(Math.round(scx + Math.cos(a) * r), Math.round(scy + Math.sin(a) * r), 1, 1);
+      }
+      sg.fillStyle = RAMP[3];
+      for (k = 0; k < steps; k++) {
+        a = (k / steps) * Math.PI * 2;
+        sg.fillRect(Math.round(scx + Math.cos(a) * (r - 4)), Math.round(scy + Math.sin(a) * (r - 4)), 1, 1);
+      }
+      sealCanvas = sc;
     }
 
     function drawSeal(g, t, still) {
       var cx = sealX, cy = sealY, r = sealR;
       var rot = still ? 0 : t * 0.35;
-      var steps = Math.max(36, r * 4);
       var k, a, x, y;
-      /* Outer and inner crisp crimson rings */
-      g.fillStyle = RAMP[4];
-      for (k = 0; k < steps; k++) {
-        a = (k / steps) * Math.PI * 2;
-        g.fillRect(Math.round(cx + Math.cos(a) * r), Math.round(cy + Math.sin(a) * r), 1, 1);
-      }
-      g.fillStyle = RAMP[3];
-      for (k = 0; k < steps; k++) {
-        a = (k / steps) * Math.PI * 2;
-        g.fillRect(Math.round(cx + Math.cos(a) * (r - 4)), Math.round(cy + Math.sin(a) * (r - 4)), 1, 1);
+      /* Outer and inner crisp crimson rings (pre-baked in layout) */
+      if (sealCanvas) g.drawImage(sealCanvas, cx - r - 2, cy - r - 2);
+      else {
+        var steps = Math.max(36, r * 4);
+        g.fillStyle = RAMP[4];
+        for (k = 0; k < steps; k++) {
+          a = (k / steps) * Math.PI * 2;
+          g.fillRect(Math.round(cx + Math.cos(a) * r), Math.round(cy + Math.sin(a) * r), 1, 1);
+        }
+        g.fillStyle = RAMP[3];
+        for (k = 0; k < steps; k++) {
+          a = (k / steps) * Math.PI * 2;
+          g.fillRect(Math.round(cx + Math.cos(a) * (r - 4)), Math.round(cy + Math.sin(a) * (r - 4)), 1, 1);
+        }
       }
       /* Rotating 8-point cardinal rune ticks */
       for (k = 0; k < 8; k++) {
@@ -899,43 +978,47 @@
     }
 
     function drawBurningLetters(g, t, up, still) {
-      if (!maskData || !textCanvas) return;
+      if (!maskData || !textCanvas || !textImg || !textU32 || !actO || !actU || !actV || !actTaper || !actX || !actY || !uWaveBuf || !vyWaveBuf) return;
       var tg = textCanvas.getContext('2d');
-      if (!tg || !tg.createImageData) return;
+      if (!tg) return;
       var mw = textW, mh = textH;
-      var im = tg.createImageData(mw, mh), d = im.data;
+      var u32 = textU32;
       var ignite = still ? 1 : Math.min(1, up / 0.65);
       var front = ignite * 1.18;
       var tm = still ? 0.9 : t;
-      var x, y, p = 0, o = 0;
-
-      for (y = 0; y < mh; y++) {
-        var v = y / mh;
-        var taper = v > 0.8 ? (1 - v) / 0.2 : 1;
-        var vyWave = Math.sin(tm * -13.0 - v * 7.1 + 1.57) * 0.3;
-        for (x = 0; x < mw; x++, p++, o += 4) {
-          if (!maskData[p]) continue;
-          var u = x / mw;
-          if (u > front) continue;
-          var ignEdge = Math.min(1, Math.max(0, (front - u) / 0.12));
-          var n = vnoise(u * 10 - tm * 1.4, v * 6 + tm * 2.2);
-          var wave = (Math.sin(tm * 9.0 + u * 18.0 + 1.57) * 0.5 + 0.5) * 0.45 + vyWave;
-          var bright = wave * 0.55 + n * 0.55 + (1 - ignEdge) * 0.65;
-          if (bright < 0) bright = 0; else if (bright > 1) bright = 1;
-          bright *= (0.45 + 0.55 * taper);
-
-          var idx;
-          if (ignEdge < 0.35 || bright > 0.78) idx = 7;
-          else if (bright > 0.58) idx = 6;
-          else if (bright > 0.38) idx = 5;
-          else if (bright > 0.20) idx = 4;
-          else idx = 3;
-
-          var rgb = RAMP_RGB[idx];
-          d[o] = rgb[0]; d[o + 1] = rgb[1]; d[o + 2] = rgb[2]; d[o + 3] = 255;
-        }
+      var shiftX = -tm * 1.4, shiftY = tm * 2.2;
+      var gx0 = Math.floor(shiftX), gy0 = Math.floor(shiftY);
+      var gw = 13, gh = 9, gx, gy, xx, yy;
+      for (gy = 0; gy < gh; gy++) {
+        var row = gy * gw, iy = gy0 + gy;
+        for (gx = 0; gx < gw; gx++) noiseGrid[row + gx] = h21(gx0 + gx, iy);
       }
-      tg.putImageData(im, 0, 0);
+      var phaseX = tm * 9.0 + 1.57, invW = 18.0 / mw;
+      for (xx = 0; xx < mw; xx++) uWaveBuf[xx] = (Math.sin(phaseX + xx * invW) * 0.5 + 0.5) * 0.45;
+      var phaseY = tm * -13.0 + 1.57, invH = 7.1 / mh;
+      for (yy = 0; yy < mh; yy++) vyWaveBuf[yy] = Math.sin(phaseY - yy * invH) * 0.3;
+
+      var r0 = rampU32[3], r1 = rampU32[4], r2 = rampU32[5], r3 = rampU32[6], r4 = rampU32[7];
+      for (var k = 0; k < actCount; k++) {
+        var u = actU[k];
+        var po = actO[k];
+        if (u > front) { u32[po] = 0; continue; }
+        var v = actV[k];
+        var ignEdge = (front - u) / 0.12;
+        if (ignEdge < 0) ignEdge = 0; else if (ignEdge > 1) ignEdge = 1;
+        var nx = u * 10 + shiftX, ny = v * 6 + shiftY;
+        var ix = Math.floor(nx), iy2 = Math.floor(ny);
+        var fx = nx - ix, fy = ny - iy2;
+        fx = fx * fx * (3 - 2 * fx); fy = fy * fy * (3 - 2 * fy);
+        var gOff = (iy2 - gy0) * gw + (ix - gx0);
+        var a = noiseGrid[gOff], b = noiseGrid[gOff + 1], c = noiseGrid[gOff + gw], dd = noiseGrid[gOff + gw + 1];
+        var n = a + (b - a) * fx + (c - a) * fy + (a - b - c + dd) * fx * fy;
+        var bright = (uWaveBuf[actX[k]] + vyWaveBuf[actY[k]]) * 0.55 + n * 0.55 + (1 - ignEdge) * 0.65;
+        if (bright < 0) bright = 0; else if (bright > 1) bright = 1;
+        bright *= actTaper[k];
+        u32[po] = (ignEdge < 0.35 || bright > 0.78) ? r4 : bright > 0.58 ? r3 : bright > 0.38 ? r2 : bright > 0.20 ? r1 : r0;
+      }
+      tg.putImageData(textImg, 0, 0);
       g.drawImage(textCanvas, textX, textY);
     }
 

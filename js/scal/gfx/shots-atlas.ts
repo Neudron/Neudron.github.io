@@ -40,6 +40,19 @@ export function makeAtlas() {
   const g = canvas.getContext('2d')!;
   const texture = new Texture({ source: new CanvasSource({ resource: canvas, scaleMode: 'nearest' }) });
   const art: Partial<Record<SheetId, Art>> = {}, cache = new Map<number, any>();
+  const imCache = new Map<number, { im: ImageData; u32: Uint32Array }>();
+  const pal32: Record<RampId, Uint32Array> = {} as Record<RampId, Uint32Array>;
+  const endianProbe = new Uint8Array(new Uint32Array([0x01020304]).buffer)[0] === 0x04;
+  for (const r of RAMPS) {
+    const src = RAMP[r], dst = new Uint32Array(src.length);
+    for (let i = 0; i < src.length; i++) {
+      const col = src[i], red = (col >> 16) & 255, grn = (col >> 8) & 255, blu = col & 255;
+      dst[i] = endianProbe ? ((255 << 24) | (blu << 16) | (grn << 8) | red) >>> 0 : ((red << 24) | (grn << 16) | (blu << 8) | 255) >>> 0;
+    }
+    pal32[r] = dst;
+  }
+  let scratchBuf = new Int8Array(0), scratchClean = new Int8Array(0);
+  const scratchN = new Uint8Array(8);
   let cx = 0, cy = 0, row = 0, dirty = false;
 
   function alloc(w: number, h: number): Cell {
@@ -48,14 +61,26 @@ export function makeAtlas() {
     if (cy + h > SIZE) { cx = cy = row = 0; cache.clear(); g.clearRect(0, 0, SIZE, SIZE); }
     const c = { x: cx, y: cy, w, h }; cx += w + 1; row = Math.max(row, h); dirty = true; return c;
   }
+  function getIm(w: number, h: number): { im: ImageData; u32: Uint32Array } {
+    const k = (w << 12) | h;
+    let e = imCache.get(k);
+    if (!e) {
+      const im = g.createImageData(w, h);
+      e = { im, u32: new Uint32Array(im.data.buffer) };
+      imCache.set(k, e);
+    } else {
+      e.u32.fill(0);
+    }
+    return e;
+  }
   /** paint a cell pixel by pixel: the ramp step at x,y, or -1 */
   function paint(w: number, h: number, ramp: RampId, at: (x: number, y: number) => number): Cell {
-    const c = alloc(w, h), im = g.createImageData(w, h), pal = RAMP[ramp];
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      const s = at(x, y); if (s < 0) continue;
-      const o = (y * w + x) * 4, col = pal[s]; im.data[o] = col >> 16; im.data[o + 1] = col >> 8 & 255; im.data[o + 2] = col & 255; im.data[o + 3] = 255;
+    const c = alloc(w, h), e = getIm(w, h), u32 = e.u32, pal = pal32[ramp];
+    for (let y = 0, o = 0; y < h; y++) for (let x = 0; x < w; x++, o++) {
+      const s = at(x, y);
+      if (s >= 0) u32[o] = pal[s];
     }
-    g.putImageData(im, c.x, c.y); return c;
+    g.putImageData(e.im, c.x, c.y); return c;
   }
   function memo<T>(key: number, make: () => T): T { let v = cache.get(key); if (v === undefined) cache.set(key, v = make()); return v; }
 
@@ -87,29 +112,88 @@ export function makeAtlas() {
 
   /* one turned frame: nine samples a pixel, the commonest step wins, lone specks go, then a one px outline */
   function turned(a: Art, frame: Int8Array, size: number, s: number, phi: number, flip: number, ramp: RampId): Cell {
-    const cos = Math.cos(phi), sin = Math.sin(phi), buf = new Int8Array(size * size).fill(-1), n = new Uint8Array(8), far = a.reach * s + 1;
-    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
-      if (Math.hypot(x + 0.5 - size / 2, y + 0.5 - size / 2) > far) continue;
-      n.fill(0); let hit = 0;
-      for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) {
-        const dx = (x + (i + 0.5) / 3 - size / 2) / s, dy = (y + (j + 0.5) / 3 - size / 2) / s;
-        const u = Math.floor(a.px + dx * cos + dy * sin), v = Math.floor(a.py + (dy * cos - dx * sin) * flip);
-        if (u < 0 || v < 0 || u >= a.w || v >= a.h) continue;
-        const c = frame[v * a.w + u]; if (c >= 0) { n[c]++; hit++; }
+    const total = size * size;
+    if (scratchBuf.length < total) {
+      scratchBuf = new Int8Array(total);
+      scratchClean = new Int8Array(total);
+    }
+    const buf = scratchBuf, clean = scratchClean, n = scratchN;
+    buf.fill(-1, 0, total);
+    const cos = Math.cos(phi), sin = Math.sin(phi), half = size * 0.5, invS = 1 / s;
+    const far = a.reach * s + 1, far2 = far * far;
+    const y0 = Math.max(0, Math.floor(half - far)), y1 = Math.min(size, Math.ceil(half + far));
+    const x0 = Math.max(0, Math.floor(half - far)), x1 = Math.min(size, Math.ceil(half + far));
+    const aw = a.w, ah = a.h, apx = a.px, apy = a.py;
+    const third = 1 / 3, sixth = 1 / 6;
+    const stepX = invS * third, duX = stepX * cos, dvX = -stepX * sin * flip;
+    const duY = stepX * sin, dvY = stepX * cos * flip;
+    for (let y = y0; y < y1; y++) {
+      const cyOff = y + 0.5 - half, cy2 = cyOff * cyOff, rowOff = y * size;
+      const baseY = (y + sixth - half) * invS;
+      for (let x = x0; x < x1; x++) {
+        const cxOff = x + 0.5 - half;
+        if (cxOff * cxOff + cy2 > far2) continue;
+        n[0] = n[1] = n[2] = n[3] = n[4] = n[5] = n[6] = n[7] = 0;
+        let hit = 0;
+        const baseX = (x + sixth - half) * invS;
+        let ru = apx + baseX * cos + baseY * sin;
+        let rv = apy + (baseY * cos - baseX * sin) * flip;
+        for (let j = 0; j < 3; j++) {
+          let u = ru, v = rv;
+          for (let i = 0; i < 3; i++) {
+            const ui = Math.floor(u), vi = Math.floor(v);
+            if (ui >= 0 && vi >= 0 && ui < aw && vi < ah) {
+              const c = frame[vi * aw + ui];
+              if (c >= 0) { n[c]++; hit++; }
+            }
+            u += duX; v += dvX;
+          }
+          ru += duY; rv += dvY;
+        }
+        if (hit < 4) continue;
+        let best = 0, bestN = n[0];
+        for (let c = 1; c < 8; c++) if (n[c] >= bestN) { best = c; bestN = n[c]; }
+        buf[rowOff + x] = best;
       }
-      if (hit < 4) continue;
-      let best = 0; for (let c = 1; c < 8; c++) if (n[c] >= n[best]) best = c;
-      buf[y * size + x] = best;
     }
-    const at = (x: number, y: number): number => (x < 0 || y < 0 || x >= size || y >= size ? -1 : buf[y * size + x]);
-    const clean = buf.slice();
-    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
-      if (at(x, y) < 0) continue;
-      let k = 0; for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) if ((i || j) && at(x + i, y + j) >= 0) k++;
-      if (k < 2) clean[y * size + x] = -1;
+    clean.set(buf.subarray(0, total));
+    for (let y = y0; y < y1; y++) {
+      const rowOff = y * size;
+      for (let x = x0; x < x1; x++) {
+        const idx = rowOff + x;
+        if (buf[idx] < 0) continue;
+        let k = 0;
+        const ym = y > 0, yp = y + 1 < size, xm = x > 0, xp = x + 1 < size;
+        if (ym) {
+          const r = rowOff - size;
+          if (xm && buf[r + x - 1] >= 0) k++;
+          if (buf[r + x] >= 0) k++;
+          if (xp && buf[r + x + 1] >= 0) k++;
+        }
+        if (xm && buf[idx - 1] >= 0) k++;
+        if (xp && buf[idx + 1] >= 0) k++;
+        if (yp) {
+          const r = rowOff + size;
+          if (xm && buf[r + x - 1] >= 0) k++;
+          if (buf[r + x] >= 0) k++;
+          if (xp && buf[r + x + 1] >= 0) k++;
+        }
+        if (k < 2) clean[idx] = -1;
+      }
     }
-    const got = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < size && y < size && clean[y * size + x] >= 0;
-    return paint(size, size, ramp, (x, y) => (got(x, y) ? clean[y * size + x] : got(x - 1, y) || got(x + 1, y) || got(x, y - 1) || got(x, y + 1) ? 0 : -1));
+    const c = alloc(size, size), e = getIm(size, size), u32 = e.u32, pal = pal32[ramp], outline = pal[0];
+    const py0 = Math.max(0, y0 - 1), py1 = Math.min(size, y1 + 1);
+    const px0 = Math.max(0, x0 - 1), px1 = Math.min(size, x1 + 1);
+    for (let y = py0; y < py1; y++) {
+      const rowOff = y * size;
+      for (let x = px0; x < px1; x++) {
+        const idx = rowOff + x, v = clean[idx];
+        if (v >= 0) u32[idx] = pal[v];
+        else if ((x > 0 && clean[idx - 1] >= 0) || (x + 1 < size && clean[idx + 1] >= 0) || (y > 0 && clean[idx - size] >= 0) || (y + 1 < size && clean[idx + size] >= 0)) u32[idx] = outline;
+      }
+    }
+    g.putImageData(e.im, c.x, c.y);
+    return c;
   }
 
   /** the sheet at s dest px per art px (1 = the art itself); null until its image is in */
@@ -127,7 +211,10 @@ export function makeAtlas() {
 
   for (const id of IDS) {
     const im = new Image();
-    im.onload = () => { art[id] = read(id, im); if (id === 'dart' || id === 'hellblast' || id === 'giga') sheet(id, 1); };
+    im.onload = () => {
+      art[id] = read(id, im);
+      if (id === 'dart' || id === 'hellblast' || id === 'giga') setTimeout(() => { if (art[id]) sheet(id, 1); }, 0);
+    };
     im.src = 'img/act4/' + DEFS[id].src + '.png';
   }
 
