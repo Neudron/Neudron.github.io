@@ -1,4 +1,4 @@
-/* Look at the Calamitas fight in a real browser, frame-exact. Dev server: PORT=4522 node scripts/dev.mjs
+/* Look at the Calamitas fight in a real browser, frame-exact. It starts its own dev server unless this tree's runs on PORT (4522)
    node scripts/scal/shot.mjs FlamePillars,RayCage            contact sheet: per attack 6 frames, 20 ticks apart
    node scripts/scal/shot.mjs RayCage --at 40,80 --phase 2 --level 2 --zoom 3@960,400 --one --out /tmp/x.png     zoom = factor @ screen px
    --port 4522   --calm = reduced motion   --size 1280x720   --eval "js" runs after the fight has started   --fps = draw cost per attack */

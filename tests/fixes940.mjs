@@ -101,6 +101,13 @@ console.log('\n3. fightbox geometry: 9 shapes, 72 points, inside/clamp/morph/i-f
   f.centre(400, 300); f.setRect(160, 120); f.setShape(1, 1, 0); f.rebuild();
   f.soul.x = 470; f.soul.y = 350; f.clampSoul();
   ok('clampSoul keeps the soul in the box', F.inside(f.soul.x, f.soul.y, f.poly));
+  /* the box keeps its edges between rebuilds: after every change they must be the edges of its present outline */
+  const stale = [[160, 120, 0, 0], [300, 90, 2, 0.7], [90, 200, 1, 0]].filter(([w, hh, sh, ang]) => {
+    f.centre(410, 290).setRect(w, hh).setShape(sh, sh, 0).setAngle(ang).rebuild();
+    return [[700, 500], [405, 200], [300, 300]].some(([x, y]) => JSON.stringify(f.clampPoint(x, y, 7)) !== JSON.stringify(F.clampPoint(x, y, 7, f.poly)) || f.inside(x, y) !== F.inside(x, y, f.poly));
+  });
+  ok('a moved, resized or turned box clamps to its new outline', stale.length === 0, JSON.stringify(stale));
+  f.centre(400, 300).setRect(160, 120).setShape(1, 1, 0).setAngle(0).rebuild();
   f.hit();
   ok('hit grants 22 i-frames, stepped down one per tick', f.soul.iframe === 22 &&
     (f.step(), f.soul.iframe === 21), f.soul.iframe);

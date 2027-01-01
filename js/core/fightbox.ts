@@ -138,32 +138,43 @@
     return out;
   }
 
-  /* Convex half-plane test. Inside means no edge puts the point more than
-     TOL px outside its inward half-plane. */
-  function inside(px, py, poly) {
-    var o = orient(poly), i, j, ax, ay, ex, ey;
+  /* What the two tests below need of an outline: start x/y, direction x/y and length of every edge, then winding and centre.
+     A box keeps its own (make: rebuild), so a bot that clamps thousands of points a tick pays for the outline once. */
+  function edges(poly, out?) {
+    out = out || new Float64Array(N * 5 + 3);
+    var i, j, k = 0, cx = 0, cy = 0, ax, ay, ex, ey;
     for (i = 0, j = N - 1; i < N; j = i++) {
       ax = poly[2 * j]; ay = poly[2 * j + 1];
       ex = poly[2 * i] - ax; ey = poly[2 * i + 1] - ay;
-      if ((ex * (py - ay) - ey * (px - ax)) * o < -K.TOL) return false;
+      out[k++] = ax; out[k++] = ay; out[k++] = ex; out[k++] = ey; out[k++] = Math.sqrt(ex * ex + ey * ey) || 1;
+      cx += poly[2 * i]; cy += poly[2 * i + 1];
+    }
+    out[k++] = orient(poly); out[k++] = cx / N; out[k] = cy / N;
+    return out;
+  }
+
+  /* Convex half-plane test. Inside means no edge puts the point more than
+     TOL px outside its inward half-plane. */
+  function inside(px, py, poly, E?) {
+    E = E || edges(poly);
+    var o = E[N * 5], k;
+    for (k = 0; k < N * 5; k += 5) {
+      if ((E[k + 2] * (py - E[k + 1]) - E[k + 3] * (px - E[k])) * o < -K.TOL) return false;
     }
     return true;
   }
 
   /* Push the point to at least `radius` inside every edge, six relaxation
      passes like ReplicaBox.clampPoint; still outside -> box centre. */
-  function clampPoint(px, py, radius, poly) {
-    var o = orient(poly), pass, i, j, ax, ay, ex, ey, len, d, push, moved, cx = 0, cy = 0;
-    for (i = 0; i < N; i++) { cx += poly[2 * i]; cy += poly[2 * i + 1]; }
-    cx /= N; cy /= N;
+  function clampPoint(px, py, radius, poly, E?) {
+    E = E || edges(poly);
+    var o = E[N * 5], pass, k, ex, ey, len, d, push, moved;
     radius = radius === undefined ? K.SOUL_HALF : radius;
     for (pass = 0; pass < K.PASSES; pass++) {
       moved = false;
-      for (i = 0, j = N - 1; i < N; j = i++) {
-        ax = poly[2 * j]; ay = poly[2 * j + 1];
-        ex = poly[2 * i] - ax; ey = poly[2 * i + 1] - ay;
-        len = Math.sqrt(ex * ex + ey * ey) || 1;
-        d = (ex * (py - ay) - ey * (px - ax)) * o / len;   /* inward distance */
+      for (k = 0; k < N * 5; k += 5) {
+        ex = E[k + 2]; ey = E[k + 3]; len = E[k + 4];
+        d = (ex * (py - E[k + 1]) - ey * (px - E[k])) * o / len;   /* inward distance */
         if (d < radius) {
           push = radius - d;
           px += o * (-ey / len) * push;
@@ -171,9 +182,12 @@
           moved = true;
         }
       }
-      if (!moved) break;
+      if (!moved) {
+        if (radius >= 0) return { x: px, y: py };   /* every edge just measured it inside */
+        break;
+      }
     }
-    if (!inside(px, py, poly)) return { x: cx, y: cy };
+    if (!inside(px, py, poly, E)) return { x: E[N * 5 + 1], y: E[N * 5 + 2] };
     return { x: px, y: py };
   }
 

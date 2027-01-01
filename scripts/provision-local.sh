@@ -4,8 +4,8 @@
 # clobbering tracked files. Idempotent.
 # usage: scripts/provision-local.sh SRC_CHECKOUT [DST_CHECKOUT=.]
 set -euo pipefail
-src=$(cd "${1:?usage: provision-local.sh SRC_CHECKOUT [DST_CHECKOUT]}" && pwd)
-dst=$(cd "${2:-.}" && pwd)
+dst=$(cd "${2:-.}" && git rev-parse --show-toplevel)
+src=$(cd "${1:-$(git -C "$dst" worktree list --porcelain | sed -n '1s/^worktree //p')}" && pwd)
 [ "$src" != "$dst" ] || { echo "provision-local: SRC and DST are the same" >&2; exit 2; }
 ln -sfn "$(readlink -f "$src/node_modules")" "$dst/node_modules"
 mkdir -p "$dst/tests"

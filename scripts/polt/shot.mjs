@@ -1,4 +1,4 @@
-/* Look at the Polterghast fight in a real browser, frame-exact, the bot playing. Dev server: PORT=4511 node scripts/dev.mjs
+/* Look at the Polterghast fight in a real browser, frame-exact, the bot playing. It starts its own dev server unless this tree's runs on PORT (4511)
    node scripts/polt/shot.mjs slam                              contact sheet: 12 frames, 15 ticks apart
    node scripts/polt/shot.mjs slam --at 40,60,80 --phase 2 --zoom 3@320,250 --out /tmp/x.png     zoom = factor @ room px
    node scripts/polt/shot.mjs fight --phase 1 --every 60 --n 20  the fight itself      --one = separate files   --still = nobody plays   --size 1280x720

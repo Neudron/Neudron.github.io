@@ -1,9 +1,8 @@
-/* Look at the exo fight. One browser, a dev server on PORT (default 4501), everything stepped by hand so frames are exact.
+/* Look at the exo fight. One browser, this tree's dev server (the one on PORT, default 4501, or its own), everything stepped by hand so frames are exact.
    node scripts/exo/shot.mjs thanatos.charge                        a contact sheet: 12 frames, 20 ticks apart, bot playing
    node scripts/exo/shot.mjs ares.nuke --at 40,80,120 --lv 1 --seed 3 --hard .5 --size 1920x1080 --zoom 3@640,300 --out /tmp/x.png
    node scripts/exo/shot.mjs fight:ares --act 4 --every 60 --n 20   the fight itself
    --one = full frames in separate files instead of a sheet; --eval "js" runs in the page first; --gif = an animated webp */
-import { createRequire } from 'node:module';
 import path from 'node:path';
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';

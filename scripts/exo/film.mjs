@@ -1,11 +1,9 @@
 /* Film the real page in real time, picture and sound: node scripts/exo/film.mjs <out.webm> <WxH> <seconds> "<url query>" ["js run once the scene is up"] ["js run every 200 ms, may return 'stop'"]
    The picture is the tab itself, DOM text boxes and all (CANVAS=1: only the game's Pixi canvas); the sound is every AudioContext the page opens, mixed. */
-import { createRequire } from 'node:module';
-import path from 'node:path';
 import fs from 'node:fs';
-const ROOT = path.resolve(import.meta.dirname, '../..'), { chromium } = createRequire(ROOT + '/tests/package.json')('playwright-core');
-const [out, size, secs, query, once, every] = process.argv.slice(2), [W, H] = size.split('x').map(Number), port = process.env.PORT || 4501;
-const b = await chromium.launch({ executablePath: process.env.CHROME || process.env.HOME + '/.cache/ms-playwright/chromium-1148/chrome-linux/chrome', args: ['--no-sandbox', '--enable-gpu', '--use-angle=gl-egl', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required', '--auto-accept-this-tab-capture'] });
+import { launch, serve } from '../lib/shot.mjs';
+const [out, size, secs, query, once, every] = process.argv.slice(2), [W, H] = size.split('x').map(Number), port = await serve(process.env.PORT || 4501);
+const b = await launch('--autoplay-policy=no-user-gesture-required', '--auto-accept-this-tab-capture');
 const p = await b.newPage({ viewport: { width: W, height: H } });
 p.on('pageerror', (e) => console.log('PAGE ERROR', String(e.stack || e).slice(0, 300)));
 await p.addInitScript(() => {

@@ -1,42 +1,19 @@
 /* Hazard Painter Zoo: renders every kind x skin x state (warn, live, fading) + ?plain=1 overlay + 120-hazard CPU benchmark.
    Saves 1x contact sheet (/tmp/exo-zoo-1x.png) and 3x art-pixel zoom sheet (/tmp/exo-zoo-3x.png).
    Usage: node scripts/exo/zoo.mjs [--port 4501] [--out /tmp/exo-zoo] */
-import { createRequire } from 'node:module';
 import path from 'node:path';
 import fs from 'node:fs';
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
+import { launch, serve } from '../lib/shot.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '../..');
-const { chromium } = createRequire(ROOT + '/tests/package.json')('playwright-core');
 const A = process.argv.slice(2), o = {};
 for (let i = 0; i < A.length; i++) if (A[i].startsWith('--')) o[A[i].slice(2)] = A[i + 1] && !A[i + 1].startsWith('--') ? A[++i] : '1';
-let port = Number(o.port || process.env.PORT || 4501);
+const port = await serve(o.port || process.env.PORT || 4501);
 const outPrefix = o.out || '/tmp/exo-zoo';
 const W = 1280, H = 720;
 
-let tempSrv = null;
-async function ensureServer() {
-  try {
-    const r = await fetch(`http://127.0.0.1:${port}/`);
-    if (r.ok) return;
-  } catch { /* fallback to ephemeral dev server */ }
-  port = 4587;
-  tempSrv = spawn(process.execPath, [path.join(ROOT, 'scripts/dev.mjs')], {
-    env: { ...process.env, PORT: String(port), NEU_NO_RELOAD: '1' },
-    stdio: 'ignore'
-  });
-  for (let i = 0; i < 40; i++) {
-    await new Promise((r) => setTimeout(r, 150));
-    try { const r = await fetch(`http://127.0.0.1:${port}/`); if (r.ok) return; } catch {}
-  }
-  throw new Error('Could not reach dev server');
-}
-await ensureServer();
-
-const browser = await chromium.launch({
-  executablePath: process.env.CHROME || process.env.HOME + '/.cache/ms-playwright/chromium-1148/chrome-linux/chrome',
-  args: ['--no-sandbox', '--enable-gpu', '--use-angle=gl-egl', '--ignore-gpu-blocklist']
-});
+const browser = await launch();
 
 async function openPage(plain = false) {
   const page = await browser.newPage({ viewport: { width: W, height: H } });
@@ -318,7 +295,6 @@ await renderScene(plainPage, '06-plain-overlay', () => {
 ]);
 await plainPage.close();
 await browser.close();
-if (tempSrv) tempSrv.kill();
 
 /* Stitch 1x contact sheet (2x3) and 3x zoom sheet (3x4) */
 const out1x = outPrefix + '-1x.png';

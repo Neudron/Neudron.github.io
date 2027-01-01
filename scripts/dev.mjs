@@ -101,7 +101,6 @@ function watchDir(dir) {
     } catch { /* platform without recursive watch */ }
   }
 }
-watchDir(ROOT);
 
 const SNIPPET = `<script>
 (function(){
@@ -173,6 +172,7 @@ const server = http.createServer((req, res) => {
     req.on('close', () => { clearInterval(hb); clients.delete(res); });
     return;
   }
+  if (url === '/__dev/root') { res.writeHead(200, { 'content-type': 'text/plain' }); res.end(ROOT); return; }   // whose code is this? scripts/lib/shot.mjs asks
   if (url.startsWith('/__studio/')) { studio(req, res, url.slice(10)); return; }
   let p = decodeURIComponent(url.split('?')[0]);
   if (p === '/') p = '/index.html';
@@ -208,7 +208,9 @@ const server = http.createServer((req, res) => {
 });
 
 server.listen(PORT, process.env.HOST || '127.0.0.1', () => {
-  console.log(`dev: http://127.0.0.1:${PORT}  (SSE live reload on, Ctrl+C to stop)`);
+  const { port } = server.address();   // PORT=0: any free one
+  console.log(`dev: http://127.0.0.1:${port}  (SSE live reload on, Ctrl+C to stop)`);
+  process.send?.(port);
 });
 server.on('error', (e) => { console.error('dev: ' + e.message); process.exit(1); });
 const shutdown = () => {

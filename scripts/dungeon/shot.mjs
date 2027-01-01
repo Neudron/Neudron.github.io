@@ -2,9 +2,8 @@
    node scripts/dungeon/shot.mjs d3 [d4 113,68 ...]     zones or tiles the hero stands on (feet on the bottom of it); "all" = d0..d10
      --open    every floor, valve and gate open, all stands lit    --fresh  a new save (the default)    --dead  after the Polterghast
      --grey    also a grey copy, to see whether hero, foe, hazard and footing keep apart without colour
-     --size 1920x1080   --wait 1500 (ms before the picture)   --out dir   --port 4512   --keep  leave the hero light, cues and HUD as they are
+     --size 1920x1080   --wait 1500 (ms before the picture)   --out dir   --port 4512 (this tree's dev server if it runs there, else one of its own)   --keep  leave the hero light, cues and HUD as they are
    Prints per picture: the file, the zone, where the hero stands, errors of the page, frame times (median, slowest 5%). */
-import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
 import { FLAGS_OPEN } from './flags.mjs';
