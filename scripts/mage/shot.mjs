@@ -1,14 +1,14 @@
-/* The mage's art in real Chromium, against the running dev server.  node scripts/mage/shot.mjs <outdir> [port] */
-import { createRequire } from 'node:module';
+/* The mage's art in real Chromium, against this tree's dev server (the one on [port], or its own).  node scripts/mage/shot.mjs <outdir> [port] */
 import path from 'node:path';
 import fs from 'node:fs';
 import { build } from 'esbuild';
 
-const ROOT = path.resolve(import.meta.dirname, '../..'), { chromium } = createRequire(ROOT + '/tests/package.json')('playwright-core');
-const out = path.resolve(process.argv[2] || ROOT + '/plans/dungeon-mage/shots/mage'), port = process.argv[3] || 4512;
+import { launch, serve } from '../lib/shot.mjs';
+const ROOT = path.resolve(import.meta.dirname, '../..');
+const out = path.resolve(process.argv[2] || ROOT + '/plans/dungeon-mage/shots/mage'), port = await serve(process.argv[3] || 4512);
 fs.mkdirSync(out, { recursive: true });
 const code = (await build({ entryPoints: [ROOT + '/scripts/mage/preview.ts'], bundle: true, format: 'iife', write: false, target: 'es2022', logLevel: 'warning' })).outputFiles[0].text;
-const b = await chromium.launch({ executablePath: process.env.HOME + '/.cache/ms-playwright/chromium-1148/chrome-linux/chrome', args: ['--no-sandbox', '--enable-gpu', '--use-angle=gl-egl', '--ignore-gpu-blocklist'] });
+const b = await launch();
 const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
 const errors = [];
 p.on('pageerror', (e) => errors.push(String(e).slice(0, 300)));

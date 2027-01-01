@@ -25,7 +25,7 @@ import { build } from 'esbuild';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.env.PORT || 3000);
-const IGNORE = new Set(['node_modules', '.git', 'dist', '.parity', 'memory', 'plans']);
+const IGNORE = new Set(['node_modules', 'dist', 'memory', 'plans', 'tests']);   // and every dot folder: .git, .worktrees, .codegraph
 const STUDIO = path.join(ROOT, 'plans', 'studio');   // what the developer menu (js/studio) saves
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
@@ -47,17 +47,29 @@ function scheduleReload() {
   debounce = setTimeout(() => { debounce = null; broadcast(); }, 200);
 }
 
-// recursive watcher, pruned to ignored dirs
-function watchDir(dir) {
-  try { fs.watch(dir, { recursive: true }, (ev, name) => {
-    if (!name) return;
-    const parts = name.split(path.sep);
-    if (parts.some((p) => IGNORE.has(p))) return;
-    if (name.endsWith('.timings.json')) return;
-    scheduleReload();
-  }); } catch { /* platform without recursive watch: fall back below */ }
+/* one recursive watcher per source folder: a single one over ROOT also walks the ignored ones (1.3 s, 260 MB) */
+const skip = (name) => IGNORE.has(name) || name.startsWith('.');
+function watchDir(dir, recursive) {
+  try { fs.watch(dir, { recursive }, (ev, name) => { if (name && !name.split(path.sep).some(skip)) scheduleReload(); }); } catch { /* platform without recursive watch */ }
 }
-watchDir(ROOT);
+if (!process.env.NEU_NO_RELOAD) {
+  watchDir(ROOT, false);
+  for (const d of fs.readdirSync(ROOT, { withFileTypes: true })) if (d.isDirectory() && !skip(d.name)) watchDir(path.join(ROOT, d.name), true);
+}
+
+/* A bundle is built again only when a file that went into it changed: building took 0.7 s of every page load. */
+const bundles = new Map();
+const stamp = (f) => { const s = fs.statSync(f, { throwIfNoEntry: false }); return s ? s.mtimeMs + ':' + s.size : 'gone'; };
+async function make(entry) {
+  const t0 = Date.now();
+  const r = await build({ absWorkingDir: ROOT, entryPoints: [path.join(ROOT, entry)], bundle: true, format: 'iife', target: 'es2020', write: false, metafile: true, logLevel: 'silent' });
+  const inputs = Object.keys(r.metafile.inputs).map((f) => path.join(ROOT, f)).map((f) => [f, fs.statSync(f, { throwIfNoEntry: false })?.mtimeMs >= t0 ? null : stamp(f)]);   // null: saved while we built, never fresh
+  return { text: r.outputFiles[0].text, inputs };
+}
+function bundle(entry) {   // requests queue behind each other, so pages that load together share one build
+  const b = (bundles.get(entry) || Promise.resolve()).catch(() => null).then((old) => (old && old.inputs.every(([f, t]) => stamp(f) === t) ? old : make(entry)));
+  bundles.set(entry, b); return b;
+}
 
 const SNIPPET = `<script>
 (function(){
@@ -129,6 +141,7 @@ const server = http.createServer((req, res) => {
     req.on('close', () => { clearInterval(hb); clients.delete(res); });
     return;
   }
+  if (url === '/__dev/root') { res.writeHead(200, { 'content-type': 'text/plain' }); res.end(ROOT); return; }   // whose code is this? scripts/lib/shot.mjs asks
   if (url.startsWith('/__studio/')) { studio(req, res, url.slice(10)); return; }
   let p = decodeURIComponent(url.split('?')[0]);
   if (p === '/') p = '/index.html';
@@ -137,9 +150,8 @@ const server = http.createServer((req, res) => {
   /* the page renderer (js/render/page.ts) likewise: the background stars paint only through it */
   const DEV_BUNDLE = { '/__dev/gfx.js': 'js/render/gfx.ts', '/__dev/page-gfx.js': 'js/render/page.ts' };
   if (DEV_BUNDLE[p]) {
-    build({ absWorkingDir: ROOT, entryPoints: [path.join(ROOT, DEV_BUNDLE[p])], bundle: true, format: 'iife',
-      target: 'es2020', write: false, logLevel: 'silent' })
-      .then((r) => { res.writeHead(200, { 'content-type': MIME['.js'], 'cache-control': 'no-store' }); res.end(r.outputFiles[0].text); })
+    bundle(DEV_BUNDLE[p])
+      .then((b) => { res.writeHead(200, { 'content-type': MIME['.js'], 'cache-control': 'no-store' }); res.end(b.text); })
       .catch((e) => { res.writeHead(500, { 'content-type': 'text/plain' }); res.end(String(e)); });
     return;
   }
@@ -166,8 +178,11 @@ const server = http.createServer((req, res) => {
 });
 
 server.listen(PORT, process.env.HOST || '127.0.0.1', () => {
-  console.log(`dev: http://127.0.0.1:${PORT}  (SSE live reload on, Ctrl+C to stop)`);
+  const { port } = server.address();   // PORT=0: any free one
+  console.log(`dev: http://127.0.0.1:${port}  (SSE live reload on, Ctrl+C to stop)`);
+  process.send?.(port);
 });
 server.on('error', (e) => { console.error('dev: ' + e.message); process.exit(1); });
+process.on('disconnect', () => process.exit(0));   // started by a script that is gone
 process.on('SIGINT', () => { server.close(); process.exit(0); });
 process.on('SIGTERM', () => { server.close(); process.exit(0); });

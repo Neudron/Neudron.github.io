@@ -1,14 +1,12 @@
-/* Look at the Polterghast fight in a real browser, frame-exact, the bot playing. Dev server: PORT=4511 node scripts/dev.mjs
+/* Look at the Polterghast fight in a real browser, frame-exact, the bot playing. It starts its own dev server unless this tree's runs on PORT (4511)
    node scripts/polt/shot.mjs slam                              contact sheet: 12 frames, 15 ticks apart
    node scripts/polt/shot.mjs slam --at 40,60,80 --phase 2 --zoom 3@320,250 --out /tmp/x.png     zoom = factor @ room px
    node scripts/polt/shot.mjs fight --phase 1 --every 60 --n 20  the fight itself      --one = separate files   --still = nobody plays   --size 1280x720
    --gif = an animated webp   --calm = reduced motion   --eval "js" runs in the page after the fight has started */
-import { createRequire } from 'node:module';
-import path from 'node:path'; import fs from 'node:fs'; import { execFileSync } from 'node:child_process';
-const ROOT = path.resolve(import.meta.dirname, '../..'), { chromium } = createRequire(ROOT + '/tests/package.json')('playwright-core');
+import path from 'node:path'; import fs from 'node:fs'; import { finish, frame, launch, serve } from '../lib/shot.mjs';
 const A = process.argv.slice(2), id = A[0], o = {}; for (let i = 1; i < A.length; i++) if (A[i].startsWith('--')) o[A[i].slice(2)] = A[i + 1] && !A[i + 1].startsWith('--') ? A[++i] : '1';
-const [W, H] = (o.size || '1920x1080').split('x').map(Number), port = o.port || process.env.PORT || 4511, at = o.at ? o.at.split(',').map(Number) : Array.from({ length: +(o.n || 12) }, (_, i) => +(o.from || 15) + i * +(o.every || 15)), out = o.out || '/tmp/polt-' + id + '.png';
-const b = await chromium.launch({ executablePath: process.env.HOME + '/.cache/ms-playwright/chromium-1148/chrome-linux/chrome', args: ['--no-sandbox', '--enable-gpu', '--use-angle=gl-egl', '--ignore-gpu-blocklist'] });
+const [W, H] = (o.size || '1920x1080').split('x').map(Number), port = await serve(o.port || process.env.PORT || 4511), at = o.at ? o.at.split(',').map(Number) : Array.from({ length: +(o.n || 12) }, (_, i) => +(o.from || 15) + i * +(o.every || 15)), out = o.out || '/tmp/polt-' + id + '.png';
+const b = await launch();
 const p = await b.newPage({ viewport: { width: W, height: H }, reducedMotion: o.calm ? 'reduce' : 'no-preference' }); let bad = 0;
 await p.addInitScript(() => { window.EventSource = class { addEventListener() {} close() {} }; const n = performance.now.bind(performance), raf = window.requestAnimationFrame.bind(window); performance.now = () => window.__hold ?? n(); window.requestAnimationFrame = (f) => raf((t) => f(window.__hold ?? t)); });
 p.on('pageerror', (e) => { if (bad++ < 5) console.log('PAGE ERROR', String(e.stack || e).slice(0, 500)); }); p.on('console', (m) => { if (m.type() === 'error' && bad++ < 5) console.log('CONSOLE', m.text().slice(0, 300)); });
@@ -26,9 +24,7 @@ await p.evaluate(async ([id, ph, seed, ev]) => {
 await p.waitForTimeout(500); let t = 0; const shots = [], dir = fs.mkdtempSync('/tmp/polt-shot-');
 const v = await p.evaluate(() => ({ v: NEU.plat.view(), c: NEU.plat.cam(), f: NEU.dgnPolt.frame() })), S = v.v.scale;
 const clip = o.zoom ? (() => { const [z, c] = o.zoom.split('@'), [cx, cy] = (c || '320,184').split(',').map(Number), w = W / z, h = H / z, X = (cx + v.f.x - v.c.x) * S, Y = (cy + v.f.y - 8 - v.c.y) * S; return { x: Math.max(0, Math.min(W - w, X - w / 2)), y: Math.max(0, Math.min(H - h, Y - h / 2)), width: w, height: h }; })() : undefined;
-for (const T of at) { const i = await p.evaluate(([n, play]) => window.__go(n, play), [T - t, !o.still]); t = T; await p.waitForTimeout(60); const f = path.join(dir, String(T).padStart(5, '0') + '.png'); await p.screenshot({ path: f, clip }); shots.push(f); if (o.v) console.log(T, JSON.stringify(i)); }
+for (const T of at) { const i = await p.evaluate(([n, play]) => window.__go(n, play), [T - t, !o.still]); t = T; await p.waitForTimeout(60); const f = path.join(dir, String(T).padStart(5, '0') + '.png'); await frame(p, f, clip); shots.push(f); if (o.v) console.log(T, JSON.stringify(i)); }
 await b.close();
-if (o.one) console.log(shots.join('\n'));
-else if (o.gif) { const w = out.replace(/\.png$/, '.webp'); execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(60 / +(o.every || 15)), '-pattern_type', 'glob', '-i', dir + '/*.png', '-loop', '0', w]); console.log(w); }
-else { const c = +(o.cols || (shots.length > 6 ? 3 : shots.length > 1 ? 2 : 1)); execFileSync('montage', [...shots, '-tile', c + 'x', '-geometry', (shots.length > 1 ? Math.round(1920 / c) + 'x' : '') + '+4+4', '-background', '#222', out]); console.log(out); }
+finish(dir, shots, out, o, +(o.every || 15));
 if (bad) { console.log(bad + ' page errors'); process.exitCode = 1; }

@@ -2,20 +2,20 @@
    node scripts/dungeon/shot.mjs d3 [d4 113,68 ...]     zones or tiles the hero stands on (feet on the bottom of it); "all" = d0..d10
      --open    every floor, valve and gate open, all stands lit    --fresh  a new save (the default)    --dead  after the Polterghast
      --grey    also a grey copy, to see whether hero, foe, hazard and footing keep apart without colour
-     --size 1920x1080   --wait 1500 (ms before the picture)   --out dir   --port 4512   --keep  leave the hero light, cues and HUD as they are
+     --size 1920x1080   --wait 1500 (ms before the picture)   --out dir   --port 4512 (this tree's dev server if it runs there, else one of its own)   --keep  leave the hero light, cues and HUD as they are
    Prints per picture: the file, the zone, where the hero stands, errors of the page, frame times (median, slowest 5%). */
-import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
 import { FLAGS_OPEN } from './flags.mjs';
-const ROOT = path.resolve(import.meta.dirname, '../..'), { chromium } = createRequire(ROOT + '/tests/package.json')('playwright-core');
+import { launch, serve } from '../lib/shot.mjs';
+const ROOT = path.resolve(import.meta.dirname, '../..');
 const a = process.argv.slice(2), opt = (k, d) => { const i = a.indexOf('--' + k); return i < 0 ? d : a[i + 1]; }, has = (k) => a.includes('--' + k);
 const valued = new Set(['size', 'wait', 'out', 'port']), spots = a.filter((s, i) => !s.startsWith('--') && !(a[i - 1]?.startsWith('--') && valued.has(a[i - 1].slice(2))));
 const list = spots.flatMap((s) => (s === 'all' ? Array.from({ length: 11 }, (_, i) => 'd' + i) : [s])), [vw, vh] = opt('size', '1280x720').split('x').map(Number);
-const out = path.resolve(opt('out', ROOT + '/plans/dungeon-mage/shots/game')), base = `http://127.0.0.1:${opt('port', 4512)}/`; fs.mkdirSync(out, { recursive: true });
+const out = path.resolve(opt('out', ROOT + '/plans/dungeon-mage/shots/game')); fs.mkdirSync(out, { recursive: true });
 if (!list.length) { console.log('which zone? d0..d10, x,y or all'); process.exit(1); }
 
-const b = await chromium.launch({ executablePath: process.env.HOME + '/.cache/ms-playwright/chromium-1148/chrome-linux/chrome', args: ['--no-sandbox', '--enable-gpu', '--use-angle=gl-egl', '--ignore-gpu-blocklist', '--mute-audio'] });
+const base = `http://127.0.0.1:${await serve(opt('port', 4512))}/`, b = await launch('--mute-audio');
 const c = await b.newContext({ viewport: { width: vw, height: vh } }), p = await c.newPage(), errs = [];
 p.on('pageerror', (e) => errs.push(String(e).slice(0, 300))); p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text().slice(0, 300)); });
 await p.goto(base + '?dev=' + encodeURIComponent('tp d0'), { waitUntil: 'load' });

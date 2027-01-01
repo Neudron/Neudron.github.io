@@ -38,7 +38,7 @@ export function makeBot(skill = 1) {
         if (k + 1 <= s.inv || mode === 2) continue;
         for (const h of soon[k]) if (hurts(h, ax, ay, R + 1, moving)) cost += 4000;
       }
-      for (let k = 0; k < frames.length; k++) {
+      for (let k = 0; k < frames.length && cost < bs; k++) {   /* cost only grows: a plan already worse than the best is done */
         const tick = (k + 1) * STEP, v = mode === 1 ? Vf : V, dashing = mode === 2 && tick <= 8, sp = dashing ? 640 / 60 : v;
         x += ix / l * sp * STEP; y += iy / l * sp * STEP;
         const c = s.fb.clampPoint(x, y, 7); x = c.x; y = c.y;
