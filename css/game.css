@@ -497,7 +497,7 @@ html.rm .menu, html.rm .menu * { transition: none !important; animation: none !i
 .shop__persona { margin: 0; font: 400 16px/1.5 var(--font); color: var(--shop-dim, var(--dim)); }
 /* The stock board is a flex column with gap 0; without flex:none the rows
    shrink to fit its max-height and their two lines overlap each other. */
-.shop__board .shop__row, .mage__row { flex: 0 0 auto; }
+.shop__board .shop__row { flex: 0 0 auto; }
 .shop__board { max-height: 240px; overflow-y: auto; }
 .shopkit__icon {
   flex: none; width: 32px; height: 32px;
@@ -506,12 +506,12 @@ html.rm .menu, html.rm .menu * { transition: none !important; animation: none !i
 /* The stock .shop__row is a 3-column grid (heart, name, price). The shared
    component adds an icon, an effect line and TEST, so switch those rows to
    a two-line flex: icon / name / price / TEST, then the effect beneath. */
-.shop__row, .mage__row {
+.shop__row {
   display: flex !important; flex-wrap: wrap; align-content: center;
   align-items: center; gap: 4px 8px;
   min-height: 48px;
 }
-.shop__row .shopkit__icon, .mage__row .shopkit__icon { margin-right: 0; }
+.shop__row .shopkit__icon { margin-right: 0; }
 .shop__p { margin-left: auto; }
 .shopkit__fx { flex: 1 1 100%; order: 5; }
 .shopkit__test { order: 4; }
@@ -544,7 +544,7 @@ html.rm .menu, html.rm .menu * { transition: none !important; animation: none !i
 .shopkit__tip-kind, .shopkit__tip-desc, .shopkit__tip-cmp { color: var(--dim); }
 .shopkit__tip.is-in { animation: shopkit-in .18s ease-out; }
 @keyframes shopkit-in { from { opacity: 0; } to { opacity: 1; } }
-.shop__row, .mage__row { position: relative; }
+.shop__row { position: relative; }
 .shopkit__tip { pointer-events: none; }
 html.rm .shopkit__tip, html.rm .shopkit__test { transition: none !important; animation: none !important; }
 
@@ -1768,7 +1768,7 @@ html.rm .tv.is-cracking::after { animation: none; }
 
 /* ── the stall (shop.js) ── */
 .shop {
-  --shop-line: var(--dr-rim); --shop-gold: var(--dr-gold); --shop-glow: var(--dr-gold);
+  --shop-line: var(--dr-rim); --shop-gold: var(--dr-gold);
   --shop-heart: #FF0000; --shop-dim: var(--dr-hint);
   background: var(--dr-dither) 0 0 / 4px 4px, #0B0610; overscroll-behavior: contain;
 }
@@ -1786,19 +1786,6 @@ html.rm .tv.is-cracking::after { animation: none; }
 .shop .shop__keys { font-size: 16px; color: var(--dr-hint); }
 .shopkit__tip { background: #000; border: 2px solid var(--dr-rim); border-radius: 0; color: var(--dr-rim); }
 .shopkit__test { background: #000; border: 2px solid var(--dr-rim); border-radius: 0; color: var(--dr-gold); }
-
-/* ── the mage (mage.js) ── */
-.mage .mage__menu, .mage .mage__box { border: 24px solid transparent; border-radius: 0;
-  border-image: url(../img/act4/deltarune/ui/dwbox.png) 12 fill / 24px stretch;
-  background: none; box-shadow: none; outline: none; image-rendering: pixelated; padding: 4px 8px; }
-.mage .mage__art { border: 4px solid var(--dr-rim); box-shadow: none; }
-.mage .mage__name { font-weight: 400; color: var(--dr-gold); text-shadow: none; }
-.mage .mage__row:hover, .mage .mage__row.is-sel { background: none; color: var(--dr-sel); }
-.mage .mage__row.is-sel::before { content: ''; position: absolute; left: 0; top: 50%; width: 16px; height: 16px; margin-top: -8px;
-  background: url(../img/act4/deltarune/tvtime/soul.png) 0 0 / 200% 100%; image-rendering: pixelated; }
-.mage .mage__gold, .mage .mage__keys { border-top: 2px solid var(--dr-line); }
-.mage .mage__warn { outline: none; }
-.mage .mage__warnBig { font-weight: 400; text-shadow: none; }
 
 /* ── the C menu (inventory.js) ── */
 .inv { border: 24px solid transparent; border-radius: 0;
@@ -1843,13 +1830,13 @@ html.rm .tv.is-cracking::after { animation: none; }
 .deck, .menu__cols, .sett__panes, .deck__shelf, .shop__board, .inv { overscroll-behavior: contain; }
 /* short headings balance their lines; the strips avoid one-word orphans */
 .menu__h, .menu__side-h, .deck__t, .dr-ask__h, .menu__banner small { text-wrap: balance; }
-.menu__desc, .sett__desc, .deck__desc, .shop__say, .mage__say, .menu__file { text-wrap: pretty; }
+.menu__desc, .sett__desc, .deck__desc, .shop__say, .menu__file { text-wrap: pretty; }
 /* Forced Colors (Windows High Contrast) may drop border-image and url()
    backgrounds, which is where every frame, bar and the soul live. Give
    each a system-colour border, and every "you are here" an outline. */
 @media (forced-colors: active) {
   .menu__win, .menu__desc, .sett__box, .sett__desc, .deck__win, .deck__desc, .dr-ask__box,
-  .shop .shop__win, .mage .mage__menu, .mage .mage__box, .inv, .dummy .dummy__win {
+  .shop .shop__win, .inv, .dummy .dummy__win {
     border: 2px solid CanvasText; border-image: none;
   }
   .menu__act, .menu__tier, .deck__tile, .deck__play, .dr-ask__opt,
@@ -1858,7 +1845,7 @@ html.rm .tv.is-cracking::after { animation: none; }
   }
   .deck__tile.group-start::before { left: 0; right: 0; }
   .menu__act:focus, .menu__tier:focus, .deck__tile.is-on, .dr-ask__opt[aria-pressed="true"],
-  .dummy button:focus, .shop .shop__row.is-sel, .mage .mage__row.is-sel,
+  .dummy button:focus, .shop .shop__row.is-sel,
   .sett__cat[aria-selected="true"], .sett__row:focus-within {
     outline: 3px solid Highlight; outline-offset: 2px;
   }

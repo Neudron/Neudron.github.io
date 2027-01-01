@@ -1718,7 +1718,7 @@ html.rm .quiz__beam { animation: none; }
 .shop {
   --shop-bg: #170D1F; --shop-panel: var(--void); --shop-line: var(--bone);
   --shop-dim: var(--ghost); --shop-text: var(--bone); --shop-gold: #E4C46A;
-  --shop-glow: #7BE38A; --shop-talk: #FF8ACF; --shop-heart: #E0304A;
+  --shop-talk: #FF8ACF; --shop-heart: #E0304A;
   position: fixed; inset: 0; z-index: 76;
   background: var(--shop-bg);
   display: grid; place-items: center; overflow: auto;
@@ -2232,13 +2232,6 @@ html.rm .sword.is-burst::after { animation: none; display: none; }
 body.is-playing .mooncat { display: none; }
 .star-secret:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 .sett__note--top { margin: 0 48px 8px 0; color: var(--text); }
-/* Section heads: the panel grew past one screen of switches, and a
-   long flat list is the thing settings guides warn about first. */
-.sett__sec {
-  margin: 24px 0 0; padding: 0;
-  font: 400 16px/1 var(--font); color: var(--accent);
-  text-transform: lowercase; letter-spacing: .04em;
-}
 .sett__row--seg { flex-wrap: wrap; }
 .sett__seg { display: flex; flex: none; border: 2px solid var(--edge); border-radius: 12px; overflow: hidden; }
 .sett__opt {
