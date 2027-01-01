@@ -5,7 +5,7 @@ import type { Ev, Mech, MechId, Tone } from '../types.ts';
 import type { Sim } from '../sim.ts';
 import { scaleOf } from '../mech.ts';
 import { armed, blastR } from '../hz.ts';
-import { pix, quad, type Quad } from './post.ts';
+import { pix, quad, quadSrc, type Quad } from './post.ts';
 import { INK, type Light } from './stage.ts';
 
 const N = 72, LIGHTS = 8, PAD = 12;
@@ -73,6 +73,7 @@ void main(){
   }
   frag = o;
 }`;
+export const SRC = [quadSrc('exoField', FIELD)];
 
 export class Field {
   private q: Quad; private emit: Sprite[] = []; private root = new Container();

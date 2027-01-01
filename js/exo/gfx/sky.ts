@@ -4,7 +4,7 @@ import { Container, Sprite, Texture, TilingSprite } from 'pixi.js';
 import type { Tone } from '../types.ts';
 import { rng } from '../sim.ts';
 import type { Sim } from '../sim.ts';
-import { pix, quad, type Quad } from './post.ts';
+import { pix, quad, quadSrc, type Quad } from './post.ts';
 import { INK } from './stage.ts';
 
 const CLOUD = `uniform sampler2D uNoise;
@@ -78,6 +78,7 @@ void main(){
   vec3 col = c.rgb + boltCol * floor(lit * 5.0 + b4) / 5.0 + vec3(0.42, 0.27, 0.10) * floor(warm * 4.0 + b4) / 4.0;
   frag = vec4(col, 1.0);
 }`;
+export const SRC = [quadSrc('exoCloud', CLOUD), quadSrc('exoRim', RIM)];
 
 /* overscan of every view-pinned layer, art px: parallax and shake never show an edge */
 const OX = 24, OY = 20;

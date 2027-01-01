@@ -1104,12 +1104,14 @@ const FRAGS: Record<ShaderKind, string> = {
   holo_ghost: FRAG_HOLO_ORB
 };
 
+const src = (kind: ShaderKind) => ({ vertex: MESH_VERT, fragment: FRAGS[kind], name: 'exo-hz-' + kind });
+export const SRC = (Object.keys(FRAGS) as ShaderKind[]).map(src);
 const programCache = new Map<ShaderKind, GlProgram>();
 
 export function getProgram(kind: ShaderKind): GlProgram {
   let p = programCache.get(kind);
   if (!p) {
-    p = GlProgram.from({ vertex: MESH_VERT, fragment: FRAGS[kind], name: 'exo-hz-' + kind });
+    p = GlProgram.from(src(kind));
     programCache.set(kind, p);
   }
   return p;

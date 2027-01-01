@@ -86,6 +86,7 @@ void main(){
   }
   finalColor = vec4(floor(c / 4.0 + 0.5) * 4.0 / 255.0, s.a);
 }`;
+export const SRC = [{ vertex: VERT, fragment: frag(true), name: 'neu-church-stone' }, { vertex: VERT, fragment: frag(false), name: 'neu-church-skins' }, { vertex: VERT, fragment: PRESENT, name: 'neu-church-water' }];
 
 const vec4 = (n = 1): any => ({ value: new Float32Array(4 * n), type: 'vec4<f32>', ...(n > 1 ? { size: n } : {}) });
 const bytes = (resource: Uint8Array, width: number, height: number, format: 'rgba8unorm' | 'r8unorm' = 'rgba8unorm'): BufferImageSource => new BufferImageSource({ resource, width, height, format, scaleMode: 'nearest', alphaMode: 'no-premultiply-alpha' });
@@ -101,7 +102,7 @@ export class Layer implements Scene, Stage {
   private lights = new Lights(); private list: Lamp[] = []; private fires: Fire[] = []; private at = new Map<number, Fire>();
   private world: UniformGroup; private pool: UniformGroup; private mask: Uint8Array; private maskW: number; private uMask: BufferImageSource;
   private stage = new Container(); private rt: RenderTexture | null = null; private view: any = null; private viewPos = new Float32Array(8); private viewUV = new Float32Array(8); private viewBuf!: Buffer; private viewUVBuf!: Buffer;
-  private slots: Slot[] = []; private prog = GlProgram.from({ vertex: VERT, fragment: frag(true), name: 'neu-church-stone' }); private quad = new Geometry({ attributes: { aPosition: [0, 0, SIZE, 0, SIZE, SIZE, 0, SIZE], aUV: [0, 0, SIZE, 0, SIZE, SIZE, 0, SIZE] }, indexBuffer: [0, 1, 2, 0, 2, 3] });
+  private slots: Slot[] = []; private prog = GlProgram.from(SRC[0]); private quad = new Geometry({ attributes: { aPosition: [0, 0, SIZE, 0, SIZE, SIZE, 0, SIZE], aUV: [0, 0, SIZE, 0, SIZE, SIZE, 0, SIZE] }, indexBuffer: [0, 1, 2, 0, 2, 3] });
   private bake = new Bake(); private job: Slot | null = null; private jobKey = -1; private redo = false; private ripe = 0; private frame = 0;
   private sheetA = new Uint8Array(SHEET * SHEET * 4); private sheetD = new Uint8Array(SHEET * SHEET * 4); private sa = bytes(this.sheetA, SHEET, SHEET); private sd = bytes(this.sheetD, SHEET, SHEET); private penX = 0; private penY = 0; private shelf = 0; private wet0 = 1e9; private wet1 = -1;
   private pos = new Float32Array(QUADS * 8); private uv = new Float32Array(QUADS * 8); private posBuf: Buffer; private uvBuf: Buffer; private n = 0; private was = 0;
@@ -119,7 +120,7 @@ export class Layer implements Scene, Stage {
     if (this.crypt) { const X = this.crypt.x * 16, Y = this.crypt.y * 16; U.uCrypt.set([X + R.x0, Y + R.y0, X + R.x1, Y + R.y1]); U.uShaft.set([X + 176, Y - 512, X + 464, 0]); }
     const idx = new Uint16Array(QUADS * 6); for (let i = 0; i < QUADS; i++) idx.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3], i * 6);
     this.posBuf = new Buffer({ data: this.pos, usage: BufferUsage.VERTEX | BufferUsage.COPY_DST }); this.uvBuf = new Buffer({ data: this.uv, usage: BufferUsage.VERTEX | BufferUsage.COPY_DST });
-    const skins: any = new Mesh({ geometry: new Geometry({ attributes: { aPosition: this.posBuf, aUV: this.uvBuf }, indexBuffer: idx }), shader: new Shader({ glProgram: GlProgram.from({ vertex: VERT, fragment: frag(false), name: 'neu-church-skins' }), resources: { world: this.world, uAlb: this.sa, uDat: this.sd, uMask: this.uMask } }) as any });
+    const skins: any = new Mesh({ geometry: new Geometry({ attributes: { aPosition: this.posBuf, aUV: this.uvBuf }, indexBuffer: idx }), shader: new Shader({ glProgram: GlProgram.from(SRC[1]), resources: { world: this.world, uAlb: this.sa, uDat: this.sd, uMask: this.uMask } }) as any });
     skins.zIndex = 1; this.stage.sortableChildren = true; this.stage.addChild(skins);
     /* where every candle burns: the painters run once onto nothing and leave their wicks */
     within(site); onto(null); wicks.length = 0;
@@ -294,7 +295,7 @@ export class Layer implements Scene, Stage {
 
   private makeView(): void {
     this.viewBuf = new Buffer({ data: this.viewPos, usage: BufferUsage.VERTEX | BufferUsage.COPY_DST }); this.viewUVBuf = new Buffer({ data: this.viewUV, usage: BufferUsage.VERTEX | BufferUsage.COPY_DST });
-    this.view = new Mesh({ geometry: new Geometry({ attributes: { aPosition: this.viewBuf, aUV: this.viewUVBuf }, indexBuffer: [0, 1, 2, 0, 2, 3] }), shader: new Shader({ glProgram: GlProgram.from({ vertex: VERT, fragment: PRESENT, name: 'neu-church-water' }), resources: { pool: this.pool, uWorld: this.rt!.source, uMask: this.uMask } }) as any });
+    this.view = new Mesh({ geometry: new Geometry({ attributes: { aPosition: this.viewBuf, aUV: this.viewUVBuf }, indexBuffer: [0, 1, 2, 0, 2, 3] }), shader: new Shader({ glProgram: GlProgram.from(SRC[2]), resources: { pool: this.pool, uWorld: this.rt!.source, uMask: this.uMask } }) as any });
     this.view.__neuPlatPoolKind = 'church';   /* plat empties its root every frame and destroys what it cannot name */
   }
 }

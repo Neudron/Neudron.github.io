@@ -1,6 +1,6 @@
 /* Calamitas last pass: restrained two-radius dithered blood bloom from light layer only, 8 warps + radial split, 16 heat spots, flash, impact. */
 import { Container, Matrix, RenderTexture, type Application } from 'pixi.js';
-import { quad, type Quad } from '../../exo/gfx/post.ts';
+import { quad, quadSrc, type Quad } from '../../exo/gfx/post.ts';
 import type { Frame } from './types.ts';
 
 export interface ScalPost {
@@ -144,6 +144,7 @@ void main(){
 
   frag = vec4(c, 1.0);
 }`;
+export const SRC = [quadSrc('scalDown', DOWN), quadSrc('scalBlurA', BLUR), quadSrc('scalComp', COMP)];
 
 interface WarpSlot { x: number; y: number; r: number; life: number; startT: number; s: number; }
 interface HeatSlot { x: number; y: number; r: number; p: number; }

@@ -1,6 +1,6 @@
 /* Calamitas event VFX: 900-particle pixel pool, thin non-blooming shock rings, 3-beat choreographies, witch & soul guards. */
 import { Particle, ParticleContainer, Rectangle, Texture } from 'pixi.js';
-import { pix, quad, type Quad } from '../../exo/gfx/post.ts';
+import { pix, quad, quadSrc, type Quad } from '../../exo/gfx/post.ts';
 import type { ScalPost } from './post.ts';
 import { PLACE, RAMP, type Ev, type Frame, type Fx, type Layers, type RampId } from './types.ts';
 
@@ -55,6 +55,7 @@ void main() {
   if (v < 0.14 || step(b4, v) < 0.5) discard;
   frag = vec4(uCol0, 1.0);
 }`;
+export const SRC = [quadSrc('scalRingMain', RING_FRAG)];
 
 const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 

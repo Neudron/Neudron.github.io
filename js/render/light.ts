@@ -187,6 +187,7 @@ void main(){
   c *= mix(vec3(1.0), uHi.rgb, smoothstep(0.25, 0.8, y));
   finalColor = vec4(clamp(c, 0.0, 1.0) * src.a, src.a);
 }`;
+export const SRC = [{ vertex: MAP_VERT, fragment: MAP_FRAG, name: 'neu-light-map' }, { vertex: VERT, fragment: FRAG, name: 'neu-lit' }];
 
 export interface LightFrame {
   w: number; h: number; scale: number; ox: number; oy: number; time: number;
@@ -209,11 +210,11 @@ export function attachLight(app: Application) {
   const v4 = (n = 1) => ({ value: new Float32Array(4 * n), type: 'vec4<f32>' as const, ...(n > 1 ? { size: n } : {}) });
   const mu = new UniformGroup({ uL: v4(LMAX), uC: v4(LMAX), uP: v4(CMAX), uBase: v4(), uRoom: v4(), uAmb: v4(), uKeyC: v4(), uKeyD: v4() });
   const fu = new UniformGroup({ uView: v4(), uOrg: v4(), uFog: v4(), uShade: v4(), uHi: v4(), uFx: v4(), uZRamp: v4(12) });
-  const shader = new Shader({ glProgram: GlProgram.from({ vertex: MAP_VERT, fragment: MAP_FRAG, name: 'neu-light-map' }), resources: { mu, uOcc: Texture.WHITE.source } });
+  const shader = new Shader({ glProgram: GlProgram.from(SRC[0]), resources: { mu, uOcc: Texture.WHITE.source } });
   const quad = new Mesh({ geometry: new Geometry({ attributes: { aPosition: [-1, -1, 1, -1, 1, 1, -1, 1] }, indexBuffer: [0, 1, 2, 0, 2, 3] }), shader: shader as any });
   quad.blendMode = 'none';
   const stage = new Container(); stage.addChild(quad);
-  const filter = new Filter({ glProgram: GlProgram.from({ vertex: VERT, fragment: FRAG, name: 'neu-lit' }), resources: { fu, uMap: Texture.WHITE.source } });
+  const filter = new Filter({ glProgram: GlProgram.from(SRC[1]), resources: { fu, uMap: Texture.WHITE.source } });
   filter.resolution = 'inherit';
 
   /* returns the filter to put on the art container; the map is already painted */

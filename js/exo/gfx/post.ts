@@ -22,10 +22,12 @@ float bayer(vec2 p){ ivec2 q = ivec2(mod(floor(p), 4.0));
 
 export type Uni = Record<string, { value: any; type: string; size?: number }>;
 export interface Quad { view: Container; mesh: Mesh<any, any>; u: any; rect(x: number, y: number, w: number, h: number): void; destroy(): void; }
+/** what quad() hands the driver. A module lists its shaders as SRC, so gfx.ts can have them linked before a fight asks for them */
+export const quadSrc = (name: string, frag: string) => ({ vertex: VERT, fragment: HEAD + frag, name });
 /** a rectangle drawn by one fragment shader; vP = the rectangle's own coords, vUV = 0..1 */
 export function quad(name: string, frag: string, uni: Uni, tex: Record<string, TextureSource> = {}): Quad {
   const group = new UniformGroup({ uRect: { value: new Float32Array([0, 0, 1, 1]), type: 'vec4<f32>' }, ...uni } as any);
-  const shader = new Shader({ glProgram: GlProgram.from({ vertex: VERT, fragment: HEAD + frag, name }), resources: { g: group, ...tex } });
+  const shader = new Shader({ glProgram: GlProgram.from(quadSrc(name, frag)), resources: { g: group, ...tex } });
   const geometry = new Geometry({ attributes: { aPosition: [0, 0, 1, 0, 1, 1, 0, 1] }, indexBuffer: [0, 1, 2, 0, 2, 3] });
   const mesh = new Mesh({ geometry, shader }), view = new Container(); view.addChild(mesh);
   const u: any = group.uniforms;
@@ -89,6 +91,7 @@ void main(){
   }
   frag = vec4(c, 1.0);
 }`;
+export const SRC = [quadSrc('exoDown', DOWN), quadSrc('exoBlur', BLUR), quadSrc('exoComp', COMP)];
 
 const WARPS = 8, HEATS = 16;
 export class Post {

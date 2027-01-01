@@ -55,6 +55,7 @@ void main(){
   c *= 1.0 - floor(uF.y * 4.0 + b) / 4.0;
   finalColor = vec4(max(c, 0.0), 1.0);
 }`;
+export const SRC = [{ vertex: VERT, fragment: FRAG, name: 'neu-mage-light' }];
 
 export interface LightPass { quad: Mesh; lamps: Float32Array; eyes: Float32Array; fx: Float32Array; update(): void; destroy(): void }
 
@@ -64,7 +65,7 @@ export function lightPass(albedo: TextureSource, normal: TextureSource): LightPa
     uE: { value: new Float32Array(4), type: 'vec4<f32>' },
     uF: { value: new Float32Array([1, 0, 0, 0]), type: 'vec4<f32>' }
   });
-  const shader = new Shader({ glProgram: GlProgram.from({ vertex: VERT, fragment: FRAG, name: 'neu-mage-light' }), resources: { u, uA: albedo, uN: normal } });
+  const shader = new Shader({ glProgram: GlProgram.from(SRC[0]), resources: { u, uA: albedo, uN: normal } });
   const quad = new Mesh({ geometry: new Geometry({ attributes: { aPosition: [-1, -1, 1, -1, 1, 1, -1, 1] }, indexBuffer: [0, 1, 2, 0, 2, 3] }), shader: shader as never, texture: Texture.WHITE });
   const un = u.uniforms as unknown as { uL: Float32Array; uE: Float32Array; uF: Float32Array };
   return { quad: quad as unknown as Mesh, lamps: un.uL, eyes: un.uE, fx: un.uF, update: () => u.update(), destroy: () => { quad.destroy(); shader.destroy(); } };

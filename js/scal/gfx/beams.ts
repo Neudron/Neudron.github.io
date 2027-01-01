@@ -1,9 +1,10 @@
 /* Streams of fire: rays, pillars, lightning, the rend, the burning floor, ceiling and veil.
    One pooled quad per thing, turned by writing its four corners (no overdraw, nothing allocated per frame); shapes are in beams-glsl.ts. */
 import { Container } from 'pixi.js';
-import { pix, quad, type Quad } from '../../exo/gfx/post.ts';
+import { pix, quad, quadSrc, type Quad } from '../../exo/gfx/post.ts';
 import * as G from './beams-glsl.ts';
 import { RAMP, type Beams, type Frame, type Layers, type RampId } from './types.ts';
+export const SRC = [quadSrc('scalVeil', G.VEIL), quadSrc('scalCrust', G.CRUST), quadSrc('scalPillar', G.PILLAR), quadSrc('scalRay', G.RAY), quadSrc('scalBolt', G.BOLT), quadSrc('scalSplash', G.SPLASH), quadSrc('scalMouth', G.MOUTH), quadSrc('scalCut', G.CUT)];
 
 const RAMPF = {} as Record<RampId, Float32Array>;
 for (const id of Object.keys(RAMP) as RampId[]) {

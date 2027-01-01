@@ -2,7 +2,7 @@
    brick, 8 px studded brimstone wall with lit top-left bevels + 6 px dark moat, black interior with torn wall smoke,
    cinders, phase burn wave, desperation surge, win ash die-down, and full Part.reset(). */
 import { CanvasSource, Container, Rectangle, Sprite, Texture } from 'pixi.js';
-import { pix, quad, type Quad } from '../../exo/gfx/post.ts';
+import { pix, quad, quadSrc, type Quad } from '../../exo/gfx/post.ts';
 import { PLACE, RAMP, type Ev, type Frame, type Layers, type Place } from './types.ts';
 
 /* ── shared textures (built once, freed on release) ── */
@@ -522,6 +522,7 @@ void main() {
   frag = vec4(0.0);
 }
 `;
+export const SRC = [quadSrc('scalPlaceBg', BG_FRAG), quadSrc('scalPlaceLight', LIGHT_FRAG)];
 
 /* ── cinder pool (70 fixed sprites, zero per-frame allocations) ── */
 const MAX_IN = 12, MAX_OUT = 58, MAX_CINDERS = MAX_IN + MAX_OUT;
