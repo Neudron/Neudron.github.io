@@ -7,12 +7,12 @@ import { turnTo } from '../hz.ts';
 
 const L = BOX.x - BOX.w / 2, R = BOX.x + BOX.w / 2, T = BOX.y - BOX.h / 2, B = BOX.y + BOX.h / 2;
 type Eye = 'artemis' | 'apollo';
-const toneOf = (id: Eye): Tone => id === 'artemis' ? 'orange' : 'green';
+export const toneOf = (id: Eye): Tone => id === 'artemis' ? 'orange' : 'green';
 const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
 const lensAt = (m: Mech): [number, number] => [m.x + Math.cos(m.a) * 62, m.y + Math.sin(m.a) * 62];
 
 /** one tick of thruster flight: inertia toward a point, eye on the soul unless told otherwise */
-function fly(c: Ctx, m: Mech, x: number, y: number, k = 0.07, look?: number): void {
+export function fly(c: Ctx, m: Mech, x: number, y: number, k = 0.07, look?: number): void {
   const ox = m.vx, oy = m.vy;
   c.near(m, x, y, k);
   m.flame = Math.min(1, Math.hypot(m.vx - ox, m.vy - oy) * 0.4 + Math.hypot(m.vx, m.vy) * 0.05);
