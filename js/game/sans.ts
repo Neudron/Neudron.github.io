@@ -1579,6 +1579,7 @@
   function stabStep(now) {
     if (NEU.juice && NEU.juice.frozen()) stab.t += now - stab.now;      /* hit-stop holds the blade in the glass */
     stab.now = now;
+    if (NEU.crackDuel && NEU.crackDuel.redraw) NEU.crackDuel.redraw();
     var t = (now - stab.t) / 1000, H = tall();
     if (NEU.sword.setTrail) NEU.sword.setTrail(t >= STAB[0] && t < STAB[1] ? 1 : 0);
     if (t < STAB[0]) stab.deep = -H * 0.5 * (1 - Math.pow(1 - t / STAB[0], 2));

@@ -496,6 +496,8 @@
   }
 
   NEU.crackDuel = {
+    /* while sans.ts drives the stab: the split stays on the cube as it glides home */
+    redraw() { const c = drawn && NEU.cubeCrack.pos(); if (c) { wound = c; draw(); } },
     step, sleep, throwAt, hold, consumeHit,
     get phase() { return phase; },
     get kind() { return impactKind; },
