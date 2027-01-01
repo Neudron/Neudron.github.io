@@ -133,7 +133,7 @@
   function feedback(n) {
     var i, c, ang, d, q = cube();
     if (q) q.kick(n);
-    if (NEU.juice && NEU.juice.hit) NEU.juice.hit(n === 1 ? 'small' : n === 2 ? 'medium' : 'huge');
+    if (NEU.juice && NEU.juice.hit) NEU.juice.hit(n === 1 ? 'medium' : n === 2 ? 'large' : 'huge');
     if (!el.animate || reducedMotion()) return;
     for (i = 0; i < 4 + n * 4; i++) {
       c = document.createElement('i'); c.className = 'crack__chip'; el.appendChild(c);
@@ -170,7 +170,7 @@
       o.type = 'sawtooth';
       o.frequency.setValueAtTime(160 - clicks * 38, t);
       o.frequency.exponentialRampToValueAtTime(Math.max(30, 60 - clicks * 14), t + 0.35);
-      g.gain.setValueAtTime((0.10 + clicks * 0.05) * ((NEU.settings && NEU.settings.gain) ? NEU.settings.gain('sfx') : 1), t);
+      g.gain.setValueAtTime((0.07 + clicks * 0.03) * ((NEU.settings && NEU.settings.gain) ? NEU.settings.gain('sfx') : 1), t);
       g.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
       o.connect(g); g.connect(a.destination);
       o.start(t); o.stop(t + 0.5);
@@ -215,12 +215,12 @@
   /* Restore across a reload — a crack that forgets you have hit it
      twice is a crack you have to hit five times. */
   if (NEU.save && NEU.save.flagged('crack_armed')) {
-    arm();
     clicks = (NEU.save.flag('crack_clicks') || 0);
+    opened = clicks >= 3 || !!NEU.save.flagged('crack_portal');      /* before arm(): it picks the hint */
+    arm();
     el.setAttribute('data-n', String(Math.min(clicks, 3)));
-    if (clicks >= 3 || NEU.save.flagged('crack_portal')) {
+    if (opened) {
       clicks = Math.max(3, clicks);
-      opened = true;
       el.classList.add('is-portal');
       el.setAttribute('data-n', String(clicks));
       if (!NEU.save.flagged('crack_portal')) NEU.save.flag('crack_portal', 1);

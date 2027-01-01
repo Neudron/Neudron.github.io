@@ -946,7 +946,7 @@ body.is-flood .glass { z-index: 82; opacity: 1 !important; transition: none; }
 /* what the cube's corner has to say: a plate between the cube and the scroll cue, clear of the toasts at the top */
 .crack-hint {
   position: fixed; z-index: 74; left: 50%; bottom: 108px; transform: translateX(-50%);
-  box-sizing: border-box; width: max-content; max-width: min(440px, 84vw); padding: 8px 16px;
+  box-sizing: border-box; width: max-content; max-width: min(360px, 84vw); padding: 8px 14px;
   background: var(--page); border: 2px solid var(--accent); color: var(--text);
   font-size: 16px; line-height: 1.25; text-align: center; pointer-events: none;
   animation: crackBob 1.6s steps(4) infinite;

@@ -1395,7 +1395,7 @@
   }
   requestAnimationFrame(loop);
 
-  function carrySword()   { if (sword) sword.classList.add('is-carried'); }
+  function carrySword()   { if (sword) { sword.classList.add('is-carried'); sword.classList.remove('is-wanted'); } }
   function uncarrySword() { if (sword) sword.classList.remove('is-carried'); }
 
   /* ── the carry, out loud ────────────────────────────────────────
@@ -1501,8 +1501,9 @@
   function cornerOpen() { var C = NEU.crack; return !!(C && C.armed && !C.opened && NEU.cubeCrack); }
   function raiseMended() {
     mended = true; leftAt = null; state = 'stuck'; out = slip = 0; pulls = 2; grabs = 0; moonTop = true; hinted = false;
+    sword.classList.add('is-wanted');
     sword.setAttribute('aria-label', 'the sword, in the moon. press Enter to pull it out, arrow keys to aim, Enter again to stab the bleeding corner of the cube');
-    NEU.sword.setHilt(false); NEU.sword.show(); NEU.sword.materialise(); pose(moon() ? 'moon' : 'stuck');
+    NEU.sword.setHilt(false, NEU.crack.clicks > 0); NEU.sword.show(); NEU.sword.materialise(); pose(moon() ? 'moon' : 'stuck');
     ox = oy = ovx = ovy = 0;
   }
   var STAB = [0.17, 0.24, 0.52, 0.68];      // seconds: drawn back, in to here, held till, out again
@@ -1513,11 +1514,13 @@
     return { x: c.x + k * d, y: c.y + k * d - tall() * GRIP };
   }
   function stabStep(now) {
+    if (NEU.juice && NEU.juice.frozen()) stab.t += now - stab.now;      /* hit-stop holds the blade in the glass */
+    stab.now = now;
     var t = (now - stab.t) / 1000, H = tall(), last = NEU.crack.opened;
     if (t < STAB[0]) stab.deep = -H * 0.5 * (1 - Math.pow(1 - t / STAB[0], 2));
     else if (t < STAB[1]) stab.deep = H * (-0.5 + 1.0 * Math.pow((t - STAB[0]) / (STAB[1] - STAB[0]), 2));
     else {
-      if (!stab.hit) { stab.hit = true; NEU.crack.hit(); if (NEU.crack.opened) sword.classList.add('is-taken'); if (NEU.sfx && NEU.sfx.hit) NEU.sfx.hit(1); }
+      if (!stab.hit) { stab.hit = true; NEU.crack.hit(); NEU.sword.setHilt(false, true); if (NEU.crack.opened) sword.classList.add('is-taken'); if (NEU.sfx && NEU.sfx.hit) NEU.sfx.hit(1); }
       if (last) {                            /* it closes on the blade and takes it */
         stab.deep = H * (0.5 + 0.6 * Math.min(1, (t - STAB[1]) / 0.3));
         if (t > STAB[1] + 0.34) { NEU.sword.bury(0); NEU.sword.hide(); sword.classList.remove('is-taken'); stab = null; mended = false; state = 'broken'; moonTop = false; if (NEU.stars.setMoonDocY) NEU.stars.setMoonDocY(null); return; }
@@ -1531,7 +1534,7 @@
     var Q = NEU.cubeCrack, c = Q && Q.pos();
     if (c && Math.hypot(x - c.x, y - c.y) < c.r * 1.6) {
       if (!cornerOpen()) return;
-      stab = { t: performance.now(), deep: 0, hit: false, c: c }; state = 'stab'; follow(); pose('stab');
+      stab = { t: performance.now(), now: performance.now(), deep: 0, hit: false, c: c }; state = 'stab'; follow(); pose('stab');
       if (NEU.sfx && NEU.sfx.whoosh) NEU.sfx.whoosh();
       return;
     }

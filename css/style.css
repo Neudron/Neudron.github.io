@@ -889,6 +889,12 @@ html.is-jolt { animation: neuJolt .26s steps(2, end); }
 .sword.is-carried img:not(.sword__ghost), .sword:hover img:not(.sword__ghost), .sword:focus-visible img:not(.sword__ghost) {
   filter: drop-shadow(3px 0 0 #C9A227) drop-shadow(-3px 0 0 #C9A227) drop-shadow(0 3px 0 #C9A227) drop-shadow(0 -3px 0 #C9A227);
 }
+/* back in the moon for the cube: a bone edge that comes and goes, so the hilt shows against the sky */
+.sword.is-wanted:not(:hover):not(:focus-visible) img:not(.sword__ghost) { animation: swordWanted 1.4s steps(2, jump-none) infinite alternate; }
+@keyframes swordWanted {
+  from { filter: drop-shadow(0 0 0 #EDE7DE); }
+  to   { filter: drop-shadow(2px 0 0 #EDE7DE) drop-shadow(-2px 0 0 #EDE7DE) drop-shadow(0 2px 0 #EDE7DE) drop-shadow(0 -2px 0 #EDE7DE); }
+}
 .keyobj.is-carried::after {
   content: ''; position: absolute; inset: -8px; z-index: -1; pointer-events: none;
   background: radial-gradient(ellipse at center, rgba(255,236,160,.55) 0%, rgba(255,236,160,0) 70%);
@@ -912,6 +918,7 @@ html.rm .keyobj.is-idle::after{animation:none;opacity:.6}
 
 /* calm motion: html.rm is set by motion.js (device default OR the
    settings choice), so the player can override the device. */
+html.rm .sword.is-wanted img:not(.sword__ghost) { animation: none; filter: drop-shadow(2px 0 0 #EDE7DE) drop-shadow(-2px 0 0 #EDE7DE); }
 html.rm .keyobj.is-carried::after { animation: none; opacity: 0; }
 
 
