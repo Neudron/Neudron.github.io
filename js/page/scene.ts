@@ -1133,6 +1133,7 @@ function init() {
     dirty = false; lastRX = rx; lastRY = ry; lastPY = ry0; lastS = sc;
     if (crackOn) placeCrack();
     renderer.render(scene, camera);
+    renderer.getContext().flush();      /* without it about one frame in a hundred went on screen with the glass missing */
   }
 
   /* ── diagnostics ─────────────────────────────────────────────────
