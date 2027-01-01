@@ -58,7 +58,7 @@
     if (opened) return;
     if (duelCue) { line(duelCue); return; }
     if (!cube()) { line('the corner of the window is split.'); return; }
-    line(clicks ? 'the corner is still bleeding. it wants the sword.' : 'the corner of the cube is bleeding. the sword is back in the moon.');
+    line(clicks ? 'the corner is still bleeding. throw the broken sword at it.' : 'the corner of the cube is bleeding. the broken sword is in the moon.');
   }
   function cue(text) {
     duelCue = text || '';

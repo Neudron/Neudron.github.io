@@ -181,9 +181,9 @@
         flyB = pose.rot + (pose.rot - rot < 180 ? 360 : 0);
       }
     },
-    /* For the TV the sword is only its hilt, drawn with the key art. */
-    setHilt: function (on, wet) {             // wet: the cube's chrome is still on the blade
-      var src = on ? 'img/sword-key.svg' : wet ? 'img/sword-wet.svg' : 'img/sword.svg';
+    /* For the TV and Act IV the sword is broken (hilt + snapped stub). */
+    setHilt: function (on, wet) {             // wet: the cube's chrome is still on the stub
+      var src = on ? (wet ? 'img/sword-key-wet.svg' : 'img/sword-key.svg') : wet ? 'img/sword-wet.svg' : 'img/sword.svg';
       art.setAttribute('src', src);
       for (var i = 0; i < ghosts.length; i++) ghosts[i].setAttribute('src', src);
     },

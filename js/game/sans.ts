@@ -1385,46 +1385,45 @@
         if (NEU.sword.setAim) NEU.sword.setAim(lean);
       } else if (mended && state === 'held') {
         var D = NEU.crackDuel;
-        if (D) D.step(dt, { x: px, y: py, free: grabId === null }, grip || { x: px, y: py });
-        var dh = D && D.hold ? D.hold() : null;
-        if (dh && dh.deep != null) {
-          var wc = (NEU.cubeCrack && NEU.cubeCrack.pos()) || (D && D.wound);
-          if (wc) {
-            var dd = tall() * (0.5 + GRIP) - dh.deep * tall(), kk = Math.SQRT1_2;
-            px = wc.x + kk * dd; py = wc.y + kk * dd - tall() * GRIP; ox = oy = 0;
+        if (D) D.step(dt, { x: px, y: py });
+        if (D && D.consumeHit && D.consumeHit()) {
+          var wcHit = NEU.cubeCrack && NEU.cubeCrack.pos();
+          if (wcHit) {
+            if (NEU.sword && NEU.sword.setAim) NEU.sword.setAim(0);
+            if (NEU.sword && NEU.sword.setTrail) NEU.sword.setTrail(1);
+            stab = { t: performance.now() - STAB[0] * 1000, now: performance.now(), deep: 0, hit: false, c: wcHit };
+            state = 'stab'; follow(); pose('stab');
+            return;
           }
-          pose('stab');
-          NEU.sword.bury(dh.deep * tall(), dh.shake && !calm() ? Math.sin(now * 0.06) * 6 : 0);
-          if (NEU.sword.setAim) NEU.sword.setAim(0);
-          sword.classList.remove('is-duel-near', 'is-duel-open');
-          NEU.sword && NEU.sword.setScreenPos(px, py);
-          return;
         }
+        var dh = D && D.hold ? D.hold() : null;
         if (dh && dh.x != null) {
           px = dh.x; py = dh.y; ox = oy = 0;
           NEU.sword.bury(0);
-          if (NEU.sword.setAim) NEU.sword.setAim(calm() ? 0 : (now * 0.9) % 360);
-          sword.classList.remove('is-duel-near', 'is-duel-open');
+          if (NEU.sword.setAim) NEU.sword.setAim(dh.spin || 0);
+          if (NEU.sword.setTrail) NEU.sword.setTrail(dh.trail || 0);
+          sword.classList.toggle('is-duel-near', !!(D && !D.isVolley));
+          sword.classList.toggle('is-duel-open', !!(D && D.isVolley));
           NEU.sword && NEU.sword.setScreenPos(px, py);
           return;
         }
         NEU.sword.bury(0);
+        if (NEU.sword.setTrail) NEU.sword.setTrail(0);
         if (NEU.sword.setAim) {
           var wc2 = NEU.cubeCrack && NEU.cubeCrack.pos(), aimDeg = 0;
           if (wc2) {
             var wd = Math.hypot(wc2.x - px, wc2.y - py), H0 = innerHeight || 720;
-            if (wd < H0 * 0.6) {
-              var kAimW = Math.min(1, (H0 * 0.6 - wd) / (H0 * 0.4));
+            if (wd < H0 * 0.65) {
+              var kAimW = Math.min(1, (H0 * 0.65 - wd) / (H0 * 0.4));
               var toW = Math.atan2(wc2.y - py, wc2.x - px) * 180 / Math.PI + 90;
               var diff = ((toW - (-24) + 540) % 360) - 180;
               aimDeg = diff * kAimW;
             }
           }
-          if (D && D.isTell && !calm()) aimDeg += Math.sin(now * 0.09) * 3;
           NEU.sword.setAim(aimDeg);
         }
-        sword.classList.toggle('is-duel-near', !!(D && D.isNear && !D.isOpen));
-        sword.classList.toggle('is-duel-open', !!(D && D.isOpen));
+        sword.classList.toggle('is-duel-near', !!(D && D.isNear));
+        sword.classList.remove('is-duel-open');
       } else {
         if (NEU.sword && NEU.sword.setAim) NEU.sword.setAim(0);
       }
@@ -1566,8 +1565,8 @@
   function raiseMended() {
     mended = true; leftAt = null; state = 'stuck'; out = slip = 0; pulls = 2; grabs = 0; moonTop = true; hinted = false;
     sword.classList.add('is-wanted');
-    sword.setAttribute('aria-label', 'the sword, in the moon. press Enter to pull it out, arrow keys to aim, Enter again to stab the bleeding corner of the cube');
-    NEU.sword.setHilt(false, NEU.crack.clicks > 0); NEU.sword.show(); NEU.sword.materialise(); pose(moon() ? 'moon' : 'stuck');
+    sword.setAttribute('aria-label', 'the broken sword, in the moon. press Enter to pull it out, Enter again to throw it at the bleeding corner of the cube');
+    NEU.sword.setHilt(true, NEU.crack.clicks > 0); NEU.sword.show(); NEU.sword.materialise(); pose(moon() ? 'moon' : 'stuck');
     ox = oy = ovx = ovy = 0;
   }
   var STAB = [0.17, 0.24, 0.52, 0.68];      // seconds: drawn back, in to here, held till, out again
@@ -1585,7 +1584,7 @@
     if (t < STAB[0]) stab.deep = -H * 0.5 * (1 - Math.pow(1 - t / STAB[0], 2));
     else if (t < STAB[1]) stab.deep = H * (-0.5 + 1.0 * Math.pow((t - STAB[0]) / (STAB[1] - STAB[0]), 2));
     else {
-      if (!stab.hit) { stab.hit = true; NEU.crack.hit(); NEU.sword.setHilt(false, true); if (NEU.crack.opened) sword.classList.add('is-taken'); if (NEU.sfx && NEU.sfx.hit) NEU.sfx.hit(1); }
+      if (!stab.hit) { stab.hit = true; NEU.crack.hit(); NEU.sword.setHilt(true, true); if (NEU.crack.opened) sword.classList.add('is-taken'); if (NEU.sfx && NEU.sfx.hit) NEU.sfx.hit(1); }
       var last = NEU.crack.opened;
       if (last) {                            /* it closes on the blade and takes it */
         stab.deep = H * (0.5 + 0.6 * Math.min(1, (t - STAB[1]) / 0.3));
@@ -1596,21 +1595,26 @@
     NEU.sword.bury(Math.max(0, stab.deep), stab.hit && !lastNow && !calm() ? Math.sin(t * 60) * 5 : 0);
     if (t >= STAB[3] && !lastNow) { if (NEU.sword.setTrail) NEU.sword.setTrail(0); NEU.sword.bury(0); stab = null; state = 'held'; follow(); pose('held'); grabTap = true; carrySword(); }
   }
-  /* let go over something while it is for the corner */
+  /* let go over something while it is for the corner: throw the broken sword or volley his parry! */
   function attemptCorner(x, y) {
-    var Q = NEU.cubeCrack, c = Q && Q.pos();
+    var Q = NEU.cubeCrack, c = Q && Q.pos(), D = NEU.crackDuel;
+    if (D && D.throwAt) {
+      if (!cornerOpen()) return;
+      /* Mid-rally (flying / parrying / returning / volley window): clicking anywhere volleys it back! */
+      if (D.phase !== 'idle' && D.phase !== 'sleep') {
+        D.throwAt(px, py);
+        grabTap = true; carrySword(); return;
+      }
+      if (!c && Q && Q.over(x, y)) { NEU.crack.say('the bleeding side is turned away.'); grabTap = true; carrySword(); return; }
+      if (c && (Math.hypot(x - c.x, y - c.y) < c.r * 2.2 || (Q && Q.over(x, y)))) {
+        D.throwAt(px, py);
+        grabTap = true; carrySword(); return;
+      }
+      putDown();
+      return;
+    }
     if (c && Math.hypot(x - c.x, y - c.y) < c.r * 1.6) {
       if (!cornerOpen()) return;
-      var D = NEU.crackDuel;
-      if (D && D.strike) {
-        var res = D.strike();
-        if (res === 'caught' || res === null) { grabTap = true; carrySword(); return; }
-        if (res === 'no') {
-          if (NEU.squashCube) NEU.squashCube();
-          if (Q.drip) Q.drip(3);
-          grabTap = true; carrySword(); return;
-        }
-      }
       if (NEU.sword && NEU.sword.setAim) NEU.sword.setAim(0);
       stab = { t: performance.now(), now: performance.now(), deep: 0, hit: false, c: c }; state = 'stab'; follow(); pose('stab');
       if (NEU.sfx && NEU.sfx.whoosh) NEU.sfx.whoosh();
@@ -2594,7 +2598,6 @@
   sword.addEventListener('keydown', function (e) {
     if (!carryKeyPressed(e)) return;
     e.preventDefault();
-    if (mended && state === 'held' && NEU.crackDuel && NEU.crackDuel.phase === 'tug') { NEU.crackDuel.slip(); return; }
     if (state === 'stuck') {
       grabId = null; grabTap = true;
       if (moon()) popOut(null); else { pickUp(null); carrySword(); }
@@ -2603,22 +2606,24 @@
         ? { x: Math.min(innerWidth - 36, cp.x + innerHeight * 0.28), y: Math.min(innerHeight - 36, cp.y + innerHeight * 0.08) }
         : cp;
     }
-    else if (state === 'held' && grabTap && grabId === null) { var at = spot(); attempt(at.x, at.y); }
+    else if (state === 'held' && grabTap && grabId === null) {
+      if (mended && NEU.crackDuel && NEU.cubeCrack && NEU.cubeCrack.pos()) {
+        var cp2 = NEU.cubeCrack.pos();
+        attemptCorner(cp2.x, cp2.y);
+      } else {
+        var at = spot(); attempt(at.x, at.y);
+      }
+    }
   });
   /* Arrows or WASD walk the point it follows; Enter then swings there. */
   addEventListener('keydown', function (e) {
     if (state !== 'held' || !grabTap || grabId !== null || aimTyping(e)) return;
+    if (mended && NEU.crackDuel && (e.key === ' ' || e.key === 'Enter' || e.key === 'z' || e.key === 'Z')) {
+      var cp3 = NEU.cubeCrack && NEU.cubeCrack.pos();
+      if (cp3) { e.preventDefault(); attemptCorner(cp3.x, cp3.y); return; }
+    }
     var d = aimDirOf(e); if (!d) return;
     e.preventDefault();
-    if (mended && NEU.crackDuel) {
-      if (NEU.crackDuel.phase === 'tug') { NEU.crackDuel.slip(); return; }
-      var ac = NEU.crackDuel.across;
-      if (ac) {
-        var sgn = (d[0] < 0 || d[1] < 0) ? -1 : 1, hop = innerHeight * 0.11, cur = spot();
-        grip = { x: Math.max(24, Math.min(innerWidth - 24, cur.x + ac[0] * hop * sgn)), y: Math.max(24, Math.min(innerHeight - 24, cur.y + ac[1] * hop * sgn)) };
-        return;
-      }
-    }
     var at = spot();
     grip = aimStepTo({ x: at.x, y: at.y }, d);
   });
