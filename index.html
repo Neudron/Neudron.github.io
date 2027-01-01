@@ -143,9 +143,6 @@
   <!-- Only when you are actually carrying it. The blue blaster in
        there charges what is in your hands and nothing else, so the
        room has to tell you what you walked in with. -->
-  <!-- Four pixels, bottom right. Dead until he sits down. -->
-  <button class="crack" id="crack" hidden aria-label="a crack in the panel"></button>
-
   <p class="panel__carry" id="panelCarry" hidden>
     <img src="img/switch2.svg" alt="" width="34" height="23" loading="lazy" decoding="async">
     <span id="panelCarryTxt">a console, flat</span>
@@ -406,6 +403,8 @@
 <div class="glass" id="glassStage" aria-hidden="true">
   <canvas id="glassCanvas"></canvas>
 </div>
+<!-- the crack in the cube's corner (crack.ts, drawn by scene.ts). Dead until he sits down. -->
+<button class="crack" id="crack" hidden aria-label="a crack in the corner of the cube"></button>
 
 <main>
 

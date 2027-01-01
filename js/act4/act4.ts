@@ -415,11 +415,10 @@
     var chair = document.getElementById('armchair');
     if (chair) { chair.hidden = false; requestAnimationFrame(function () { chair.classList.add('is-in'); }); }
     if (NEU.crack) NEU.crack.arm();
-    if (NEU.sans && NEU.sans.openPanel) NEU.sans.openPanel();
     if (NEU.talk) {
       NEU.talk(['toby gets up and goes. he does not look back, because he is a dog.',
                 'he sits down in a chair that was not there a minute ago and turns the console on.',
-                'there is a crack in the corner of the panel inside the cube.',
+                'there is a crack in the corner of the cube.',
                 'there was probably always a crack.'], 'narr', ['dog', 'deck', null, 'glass']);
     }
     cue();
