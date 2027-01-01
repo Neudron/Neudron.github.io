@@ -58,10 +58,6 @@
     chip.id = 'uiRestore'; chip.type = 'button'; chip.hidden = true; chip.textContent = 'show ui';
     chip.addEventListener('click', function () { setUIHidden(false); });
     document.body.appendChild(chip);
-    chip = document.createElement('button');
-    chip.id = 'uiRestore'; chip.type = 'button'; chip.hidden = true; chip.textContent = 'show ui';
-    chip.addEventListener('click', function () { setUIHidden(false); });
-    document.body.appendChild(chip);
     fill = el.querySelector('.tphud__fill');
     num = el.querySelector('.tphud__num');
     deltaEl = el.querySelector('.tphud__delta'); tierEl = el.querySelector('.tphud__tier');
@@ -200,7 +196,7 @@
     last = now;
     var k = pick(), isDock = !!k && k === dungeonKit(), id, txt;
     if (isDock !== dock) {
-      dock = isDock; el.classList.toggle('is-dock', dock); hpShown = -1; if (k && !el.hidden) paintChips(k);
+      dock = isDock; el.classList.toggle('is-dock', dock); hpShown = -1; hpRect = null; if (k && !el.hidden) paintChips(k);
       if (dock) { el.setAttribute('role', 'group'); el.setAttribute('aria-label', 'player status'); el.removeAttribute('aria-hidden'); }
       else { el.removeAttribute('role'); el.removeAttribute('aria-label'); el.setAttribute('aria-hidden', 'true'); }
     }
@@ -215,8 +211,8 @@
       kit = k; shown = kit ? kit.tp : 0;
       if (kit && !el.hidden) paintChips(kit);
     }
-    if (!kit) { if (!el.hidden) el.hidden = true; return; }
-    if (el.hidden) { el.hidden = false; shown = kit.tp; paintChips(kit); }
+    if (!kit) { if (!el.hidden) { el.hidden = true; hpRect = null; } return; }
+    if (el.hidden) { el.hidden = false; hpRect = null; shown = kit.tp; paintChips(kit); }
     if (dock) {
       if (scale() !== hs) { hs = scale(); el.style.setProperty('--hs', hs); }
       paintHearts(NEU.plat.level0()); paintClear();   /* hearts and the difficulty only: no chips, key labels or heal icons here */

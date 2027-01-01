@@ -31,9 +31,46 @@ export const mod = (a: number, n: number): number => ((a % n) + n) % n;
 /* ── what a chunk is painted on ── */
 /** planes: 0 the back wall, 1 things in the room, 2 what you stand on or must not touch, 3 its own colour, no light at all */
 export interface Plate { x: number; y: number; w: number; h: number; /** rgb + coverage */ alb: Uint8Array; /** nx, ny, plane * 64 + ao * 60, glow */ dat: Uint8Array; }
-let A: Uint8Array, D: Uint8Array, X0 = 0, Y0 = 0, W = 0, H = 0;
+let A: Uint8Array, D: Uint8Array, A32: Uint32Array | null = null, D32: Uint32Array | null = null, X0 = 0, Y0 = 0, W = 0, H = 0;
+export const plate = { x0: 0, y0: 0, w: 0, h: 0 };
+const isLE = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
+const pack32 = (r: number, g: number, b: number, a: number): number => isLE ? ((a << 24) | (b << 16) | (g << 8) | r) >>> 0 : ((r << 24) | (g << 16) | (b << 8) | a) >>> 0;
+const INK_U32 = pack32(7, 5, 12, 255), INK_JOINT_U32 = pack32(4, 3, 7, 255), DEEP_DAT_U32 = pack32(128, 128, 252, 0);
 /** every put() from here on lands on this plate; world px outside it are dropped. null: nowhere (used to collect flames) */
-export function onto(p: Plate | null): void { if (!p) { W = H = 0; return; } A = p.alb; D = p.dat; X0 = p.x; Y0 = p.y; W = p.w; H = p.h; }
+export function onto(p: Plate | null): void {
+  if (!p) { W = H = plate.w = plate.h = 0; A32 = D32 = null; return; }
+  A = p.alb; D = p.dat; X0 = plate.x0 = p.x; Y0 = plate.y0 = p.y; W = plate.w = p.w; H = plate.h = p.h;
+  A32 = (A.byteOffset & 3) === 0 ? new Uint32Array(A.buffer, A.byteOffset, A.byteLength >> 2) : null;
+  D32 = (D.byteOffset & 3) === 0 ? new Uint32Array(D.buffer, D.byteOffset, D.byteLength >> 2) : null;
+}
+/** fast bit-exact fill for a 16x16 deep-rock tile (c=2, !near) or out-of-bounds ink tile */
+export function fillInkTile(x0: number, y0: number, jointed: boolean): void {
+  const lx0 = x0 - X0, ly0 = y0 - Y0;
+  if (!A32 || !D32 || lx0 < 0 || ly0 < 0 || lx0 + 16 > W || ly0 + 16 > H) {
+    if (!jointed) { lay(INK); for (let y = y0; y < y0 + 16; y++) for (let x = x0; x < x0 + 16; x++) drop(x, y, 3); }
+    else { for (let y = y0; y < y0 + 16; y++) for (let x = x0; x < x0 + 16; x++) { ink(x, y); drop(x, y, 3); } }
+    return;
+  }
+  if (!jointed) {
+    for (let j = 0; j < 16; j++) {
+      const o = (ly0 + j) * W + lx0;
+      A32.fill(INK_U32, o, o + 16); D32.fill(DEEP_DAT_U32, o, o + 16);
+    }
+    return;
+  }
+  const row = Math.floor(y0 / 32), uOff = ((row & 1) * 32) + ((hash(row, 5) * 7) | 0), nBase = y0 - row * 32;
+  for (let j = 0; j < 16; j++) {
+    const o = (ly0 + j) * W + lx0, n = nBase + j;
+    D32.fill(DEEP_DAT_U32, o, o + 16);
+    if (n === 0) { A32.fill(INK_JOINT_U32, o, o + 16); continue; }
+    A32.fill(INK_U32, o, o + 16);
+    const chipRow = n > 28;
+    for (let i = 0; i < 16; i++) {
+      const u = x0 + i + uOff, col = Math.floor(u / 64), m = u - col * 64;
+      if (m === 0 || (chipRow && m < 5 && m + (32 - n) < 7 && hash(col, row, 3) > 0.87)) A32[o + i] = INK_JOINT_U32;
+    }
+  }
+}
 const store = (i: number, r: number, g: number, b: number, nx: number, ny: number, ao: number, plane: number, glow: number, a: number): void => {
   A[i] = r + 0.5; A[i + 1] = g + 0.5; A[i + 2] = b + 0.5; A[i + 3] = a;
   D[i] = 128.5 + (nx > 1 ? 1 : nx < -1 ? -1 : nx) * 120; D[i + 1] = 128.5 + (ny > 1 ? 1 : ny < -1 ? -1 : ny) * 120; D[i + 2] = plane * 64 + (ao > 1 ? 1 : ao < 0 ? 0 : ao) * 60 + 0.5; D[i + 3] = glow * 255 + 0.5;

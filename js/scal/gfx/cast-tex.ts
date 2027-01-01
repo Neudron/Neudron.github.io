@@ -61,11 +61,11 @@ export interface CastTex {
   release(): void;
 }
 
-function mkCanvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
+function mkCanvas(w: number, h: number, readFreq = false): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const c = document.createElement('canvas');
   c.width = Math.max(1, w);
   c.height = Math.max(1, h);
-  const g = c.getContext('2d')!;
+  const g = readFreq ? c.getContext('2d', { willReadFrequently: true })! : c.getContext('2d')!;
   g.imageSmoothingEnabled = false;
   return [c, g];
 }
@@ -84,7 +84,7 @@ function loadImg(src: string): Promise<HTMLImageElement | null> {
 }
 
 function getPixels(im: HTMLImageElement, sx = 0, sy = 0, sw = im.width, sh = im.height): ImageData {
-  const [c, g] = mkCanvas(sw, sh);
+  const [c, g] = mkCanvas(sw, sh, true);
   g.drawImage(im, sx, sy, sw, sh, 0, 0, sw, sh);
   return g.getImageData(0, 0, sw, sh);
 }
@@ -118,25 +118,35 @@ function rgbOf(hex: number): [number, number, number] {
   return [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255];
 }
 
+const isLE = new Uint8Array(new Uint32Array([1]).buffer)[0] === 1;
+function packRGBA(r: number, g: number, b: number, a: number): number {
+  return isLE ? ((a << 24) | (b << 16) | (g << 8) | r) >>> 0 : ((r << 24) | (g << 16) | (b << 8) | a) >>> 0;
+}
+
 /** Build a 1px outer rim silhouette around opaque pixels in each cell. */
 function bakeRim(src: HTMLCanvasElement, cols: number, rows: number, fw: number, fh: number, hex: number, sdIn?: Uint8ClampedArray): HTMLCanvasElement {
-  const [c, g] = mkCanvas(src.width, src.height);
-  const sd = sdIn || src.getContext('2d')!.getImageData(0, 0, src.width, src.height).data;
-  const out = g.createImageData(src.width, src.height);
-  const od = out.data, w = src.width;
+  const w = src.width, h = src.height;
+  const [c, g] = mkCanvas(w, h);
+  const sd = sdIn || src.getContext('2d', { willReadFrequently: true })!.getImageData(0, 0, w, h).data;
+  const out = g.createImageData(w, h);
+  const od32 = new Uint32Array(out.data.buffer);
   const [r, gr, b] = rgbOf(hex);
-  const solid = (x: number, y: number, x0: number, y0: number) =>
-    x >= x0 && y >= y0 && x < x0 + fw && y < y0 + fh && sd[(y * w + x) * 4 + 3] > 20;
+  const col32 = packRGBA(r, gr, b, 255);
   for (let row = 0; row < rows; row++) {
-    const y0 = row * fh;
+    const y0 = row * fh, y1 = y0 + fh;
     for (let col = 0; col < cols; col++) {
-      const x0 = col * fw;
-      for (let y = y0; y < y0 + fh; y++) {
-        for (let x = x0; x < x0 + fw; x++) {
-          if (solid(x, y, x0, y0)) continue;
-          if (solid(x - 1, y, x0, y0) || solid(x + 1, y, x0, y0) || solid(x, y - 1, x0, y0) || solid(x, y + 1, x0, y0)) {
-            const i = (y * w + x) * 4;
-            od[i] = r; od[i + 1] = gr; od[i + 2] = b; od[i + 3] = 255;
+      const x0 = col * fw, x1 = x0 + fw;
+      for (let y = y0; y < y1; y++) {
+        const rowOff = y * w, upOff = rowOff - w, dnOff = rowOff + w;
+        const hasUp = y > y0, hasDn = y + 1 < y1;
+        for (let x = x0; x < x1; x++) {
+          const p = rowOff + x;
+          if (sd[(p << 2) + 3] > 20) continue;
+          if ((x > x0 && sd[((p - 1) << 2) + 3] > 20) ||
+              (x + 1 < x1 && sd[((p + 1) << 2) + 3] > 20) ||
+              (hasUp && sd[((upOff + x) << 2) + 3] > 20) ||
+              (hasDn && sd[((dnOff + x) << 2) + 3] > 20)) {
+            od32[p] = col32;
           }
         }
       }
@@ -148,19 +158,21 @@ function bakeRim(src: HTMLCanvasElement, cols: number, rows: number, fw: number,
 
 /** Solid flat silhouette of all opaque pixels in the sheet. */
 function bakeSolid(src: HTMLCanvasElement, hex: number, sdIn?: Uint8ClampedArray): HTMLCanvasElement {
-  const [c, g] = mkCanvas(src.width, src.height);
-  const sd = sdIn || src.getContext('2d')!.getImageData(0, 0, src.width, src.height).data;
-  const out = g.createImageData(src.width, src.height);
-  const od = out.data;
+  const w = src.width, h = src.height;
+  const [c, g] = mkCanvas(w, h);
+  const sd = sdIn || src.getContext('2d', { willReadFrequently: true })!.getImageData(0, 0, w, h).data;
+  const out = g.createImageData(w, h);
+  const od32 = new Uint32Array(out.data.buffer);
   const [r, gr, b] = rgbOf(hex);
-  for (let i = 0; i < sd.length; i += 4) {
-    if (sd[i + 3] > 20) {
-      od[i] = r; od[i + 1] = gr; od[i + 2] = b; od[i + 3] = sd[i + 3];
-    }
+  const rgbBase = isLE ? ((b << 16) | (g_or(gr) << 8) | r) : ((r << 24) | (gr << 16) | (b << 8));
+  for (let p = 0, i = 3, n = sd.length; i < n; p++, i += 4) {
+    const a = sd[i];
+    if (a > 20) od32[p] = (isLE ? ((a << 24) | rgbBase) : (rgbBase | a)) >>> 0;
   }
   g.putImageData(out, 0, 0);
   return c;
 }
+function g_or(v: number): number { return v; }
 
 /** Bake a fissure crack overlay onto the heart sheet frames. */
 function bakeHeartCracks(src: HTMLCanvasElement, frames: number, fw: number, fh: number, sdIn?: Uint8ClampedArray): HTMLCanvasElement {
@@ -268,7 +280,7 @@ function bakeRot(src: HTMLCanvasElement, frames: number, fw: number, fh: number,
 }
 
 function imgToCanvas(im: HTMLImageElement): HTMLCanvasElement {
-  const [c, g] = mkCanvas(im.width, im.height);
+  const [c, g] = mkCanvas(im.width, im.height, true);
   g.drawImage(im, 0, 0);
   return c;
 }
@@ -351,9 +363,9 @@ export function createCastTex(): CastTex {
     }
   };
 
-  let alive = true;
+  let alive = true, rafId = 0;
   const oldRel = out.release.bind(out);
-  out.release = () => { alive = false; oldRel(); };
+  out.release = () => { alive = false; if (rafId) { cancelAnimationFrame(rafId); rafId = 0; } oldRel(); };
 
   void Promise.all([
     loadImg('img/act4/calamity/SupremeCataclysm.png'),
@@ -373,78 +385,62 @@ export function createCastTex(): CastTex {
     loadImg('img/act4/calamity/SoulSeekerSupremeGlow.png')
   ]).then(([imC, imCG, imK, imKG, imSH, imSB, imSBA, imSO, imST, imSA, imSF, imSHd, imH, imSk, imSkG]) => {
     if (!alive) return;
-    if (imC) {
-      const s = sampleHalf(imC, 3, 9, 212, 208);
-      out.cata = sliceSheet(s.canvas, 3, 9, s.fw, s.fh, true);
-      out.cataRim = sliceSheet(bakeRim(s.canvas, 3, 9, s.fw, s.fh, RAMP.ember[5], s.data), 3, 9, s.fw, s.fh, true);
-      out.cataWhite = sliceSheet(bakeSolid(s.canvas, RAMP.blood[7], s.data), 3, 9, s.fw, s.fh, true);
-    }
-    if (imCG) {
-      const s = sampleHalf(imCG, 3, 9, 212, 208);
-      out.cataGlow = sliceSheet(s.canvas, 3, 9, s.fw, s.fh, true);
-    }
-    if (imK) {
-      const s = sampleHalf(imK, 2, 8, 400, 230);
-      out.kat = sliceSheet(s.canvas, 2, 8, s.fw, s.fh, true);
-      out.katRim = sliceSheet(bakeRim(s.canvas, 2, 8, s.fw, s.fh, RAMP.shade[5], s.data), 2, 8, s.fw, s.fh, true);
-      out.katWhite = sliceSheet(bakeSolid(s.canvas, RAMP.blood[7], s.data), 2, 8, s.fw, s.fh, true);
-    }
-    if (imKG) {
-      const s = sampleHalf(imKG, 2, 8, 400, 230);
-      out.katGlow = sliceSheet(s.canvas, 2, 8, s.fw, s.fh, true);
-    }
-    if (imSH) {
-      const c = imgToCanvas(imSH);
-      const sd = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
-      out.sepHead = bakeRot(c, 1, c.width, c.height, 2, undefined, sd);
-      out.sepHeadWhite = bakeRot(c, 1, c.width, c.height, 2, RAMP.blood[7], sd);
-    }
-    if (imSB) {
-      const c = imgToCanvas(imSB);
-      out.sepBody = bakeRot(c, 1, c.width, c.height, 1);
-    }
-    if (imSBA) {
-      const c = imgToCanvas(imSBA);
-      out.sepBodyAlt = bakeRot(c, 1, c.width, c.height, 1);
-    }
-    if (imST) {
-      const c = imgToCanvas(imST);
-      out.sepTail = bakeRot(c, 1, c.width, c.height, 1);
-    }
-    if (imSA) {
-      const c = imgToCanvas(imSA);
-      out.sepArm = bakeRot(c, 1, c.width, c.height, 1);
-    }
-    if (imSF) {
-      const c = imgToCanvas(imSF);
-      out.sepFore = bakeRot(c, 1, c.width, c.height, 1);
-    }
-    if (imSHd) {
-      const c = imgToCanvas(imSHd);
-      out.sepHand = bakeRot(c, 1, c.width, c.height, 1);
-    }
-    if (imSO) {
-      const c = imgToCanvas(imSO);
-      out.sepOrb = sliceSheet(c, 1, 5, c.width, (c.height / 5) | 0);
-    }
-    if (imH) {
-      /* BrimstoneHeart is 44x370 = 6 frames of 44x61 with 4 leftover px at bottom; sample per-frame at exact 1/2. */
+    /* Time-slice the 15 sheet bakes across rAF frames (<=4 ms/frame) so opening the fight never hits a ~1s stall. */
+    const jobs: (() => void)[] = [];
+    if (imH) jobs.push(() => {
       const s = sampleHalf(imH, 1, 6, 44, 61);
       out.heart = sliceSheet(s.canvas, 1, 6, s.fw, s.fh);
       out.heartWhite = sliceSheet(bakeSolid(s.canvas, RAMP.blood[7], s.data), 1, 6, s.fw, s.fh);
       out.heartCrack = sliceSheet(bakeHeartCracks(s.canvas, 6, s.fw, s.fh, s.data), 1, 6, s.fw, s.fh);
-    }
-    if (imSk) {
+    });
+    if (imSH) jobs.push(() => {
+      const c = imgToCanvas(imSH);
+      const sd = c.getContext('2d', { willReadFrequently: true })!.getImageData(0, 0, c.width, c.height).data;
+      out.sepHead = bakeRot(c, 1, c.width, c.height, 2, undefined, sd);
+      out.sepHeadWhite = bakeRot(c, 1, c.width, c.height, 2, RAMP.blood[7], sd);
+    });
+    if (imSB) jobs.push(() => { const c = imgToCanvas(imSB); out.sepBody = bakeRot(c, 1, c.width, c.height, 1); });
+    if (imSBA) jobs.push(() => { const c = imgToCanvas(imSBA); out.sepBodyAlt = bakeRot(c, 1, c.width, c.height, 1); });
+    if (imST) jobs.push(() => { const c = imgToCanvas(imST); out.sepTail = bakeRot(c, 1, c.width, c.height, 1); });
+    if (imSA) jobs.push(() => { const c = imgToCanvas(imSA); out.sepArm = bakeRot(c, 1, c.width, c.height, 1); });
+    if (imSF) jobs.push(() => { const c = imgToCanvas(imSF); out.sepFore = bakeRot(c, 1, c.width, c.height, 1); });
+    if (imSHd) jobs.push(() => { const c = imgToCanvas(imSHd); out.sepHand = bakeRot(c, 1, c.width, c.height, 1); });
+    if (imSO) jobs.push(() => { const c = imgToCanvas(imSO); out.sepOrb = sliceSheet(c, 1, 5, c.width, (c.height / 5) | 0); });
+    if (imSk) jobs.push(() => {
       const s = sampleHalf(imSk, 1, 6, 96, 130);
       out.seeker = sliceSheet(s.canvas, 1, 6, s.fw, s.fh);
       out.seekerRim = sliceSheet(bakeRim(s.canvas, 1, 6, s.fw, s.fh, RAMP.blood[4], s.data), 1, 6, s.fw, s.fh);
       out.seekerWhite = sliceSheet(bakeSolid(s.canvas, RAMP.blood[7], s.data), 1, 6, s.fw, s.fh);
-    }
-    if (imSkG) {
-      const s = sampleHalf(imSkG, 1, 6, 96, 130);
-      out.seekerGlow = sliceSheet(s.canvas, 1, 6, s.fw, s.fh);
-    }
-    out.ready = true;
+    });
+    if (imSkG) jobs.push(() => { const s = sampleHalf(imSkG, 1, 6, 96, 130); out.seekerGlow = sliceSheet(s.canvas, 1, 6, s.fw, s.fh); });
+    if (imC) jobs.push(() => {
+      const s = sampleHalf(imC, 3, 9, 212, 208);
+      out.cata = sliceSheet(s.canvas, 3, 9, s.fw, s.fh, true);
+      out.cataRim = sliceSheet(bakeRim(s.canvas, 3, 9, s.fw, s.fh, RAMP.ember[5], s.data), 3, 9, s.fw, s.fh, true);
+      out.cataWhite = sliceSheet(bakeSolid(s.canvas, RAMP.blood[7], s.data), 3, 9, s.fw, s.fh, true);
+    });
+    if (imCG) jobs.push(() => { const s = sampleHalf(imCG, 3, 9, 212, 208); out.cataGlow = sliceSheet(s.canvas, 3, 9, s.fw, s.fh, true); });
+    if (imK) jobs.push(() => {
+      const s = sampleHalf(imK, 2, 8, 400, 230);
+      out.kat = sliceSheet(s.canvas, 2, 8, s.fw, s.fh, true);
+      out.katRim = sliceSheet(bakeRim(s.canvas, 2, 8, s.fw, s.fh, RAMP.shade[5], s.data), 2, 8, s.fw, s.fh, true);
+      out.katWhite = sliceSheet(bakeSolid(s.canvas, RAMP.blood[7], s.data), 2, 8, s.fw, s.fh, true);
+    });
+    if (imKG) jobs.push(() => { const s = sampleHalf(imKG, 2, 8, 400, 230); out.katGlow = sliceSheet(s.canvas, 2, 8, s.fw, s.fh, true); });
+
+    let ji = 0;
+    const pump = () => {
+      rafId = 0;
+      if (!alive) return;
+      const until = performance.now() + 4;
+      while (ji < jobs.length) {
+        jobs[ji++]();
+        if (performance.now() >= until) break;
+      }
+      if (ji < jobs.length) rafId = requestAnimationFrame(pump);
+      else out.ready = true;
+    };
+    pump();
   });
 
   return out;

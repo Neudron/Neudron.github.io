@@ -873,16 +873,29 @@
   }
 
   var bulletPools = new WeakMap();
+  function getBulletPool(root, gfx) {
+    var entry = bulletPools.get(root);
+    if (!entry) {
+      /* Separate additive glow layer and normal body/core layer so Pixi batches 200 bullets in 2 draw calls instead of 400 blendMode breaks */
+      var glowL = new gfx.pixi.Container();
+      var bodyL = new gfx.pixi.Container();
+      root.addChild(glowL, bodyL);
+      entry = { list: [], glowL: glowL, bodyL: bodyL };
+      bulletPools.set(root, entry);
+    }
+    return entry;
+  }
   function drawBulletPixi(root, b, index) {
-    var gfx = NEU.gfx, pool = bulletPools.get(root);
+    var gfx = NEU.gfx;
     if (!gfx) return;
-    if (!pool) { pool = []; bulletPools.set(root, pool); }
+    var entry = getBulletPool(root, gfx), pool = entry.list;
     index = index || 0;
     var sprites = pool[index];
     if (!sprites) {
       sprites = [new gfx.pixi.Sprite(), new gfx.pixi.Sprite(), new gfx.pixi.Sprite()];
       pool[index] = sprites;
-      root.addChild(sprites[0], sprites[1], sprites[2]);
+      entry.glowL.addChild(sprites[0]);
+      entry.bodyL.addChild(sprites[1], sprites[2]);
     }
     var r = Math.max(1, (b.r * 3) | 0), s = (b.r * 2) | 0, cs = s > 5 ? 2 : 1, col = remapCol(b.c);
     /* texture() only on a param change (or release): a persisting bullet reuses its sprites' textures */
@@ -908,7 +921,8 @@
   function syncPool(root, bullets) {
     var order = drawOrder(bullets);
     for (var i = 0; i < order.length; i++) drawBulletPixi(root, bullets[order[i]], i);
-    var pool = bulletPools.get(root) || [];
+    var entry = bulletPools.get(root);
+    var pool = entry ? entry.list : [];
     for (var j = order.length; j < pool.length; j++)
       for (var k = 0; k < pool[j].length; k++) pool[j][k].visible = false;
   }

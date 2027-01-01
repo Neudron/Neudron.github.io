@@ -86,31 +86,68 @@
     var h = sw(0, -17.5);
     return { hip: sw(0, -7.5), sh: h, arch: 0, fat: 1, feet: [sw(4, i === 1 ? -3.4 : 0.4), sw(-4, i === 2 ? -3.4 : 0), [4, -26.4], [-4, -26.4]], head: [Math.round(h[0]) - 4, Math.round(h[1]) - 6] };
   }
-  function shape(p, round) {   /* rows of # (near) and k (far) from the bones */
-    var near = [], far = [], i, f, j, s, rows = [], x, y, a, b, n, m, mx = (p.hip[0] + p.sh[0]) / 2 + (p.mid || 0), my = (p.hip[1] + p.sh[1]) / 2 - p.arch;
-    function inside(list, u, v) {
-      for (var c = 0; c < list.length; c++) {
-        var q = list[c], ex = q[2] - q[0], ey = q[3] - q[1], t = Math.max(0, Math.min(1, ((u - q[0]) * ex + (v - q[1]) * ey) / (ex * ex + ey * ey || 1)));
-        if (Math.hypot(u - q[0] - ex * t, v - q[1] - ey * t) <= q[4] + (q[5] - q[4]) * t) return true;
-      }
-      return false;
+  var EMPTY_ROW = new Array(BW + 1).join('.');
+  var SUB_OFF = [0.5 / 3, 1.5 / 3, 2.5 / 3];
+  function packCaps(raw, out, box) {
+    for (var c = 0; c < raw.length; c++) {
+      var q = raw[c], x0 = q[0], y0 = q[1], x1 = q[2], y1 = q[3], r0 = q[4], r1 = q[5];
+      var ex = x1 - x0, ey = y1 - y0, d2 = ex * ex + ey * ey || 1, dr = r1 - r0, rm = r0 > r1 ? r0 : r1;
+      var minX = (x0 < x1 ? x0 : x1) - rm, maxX = (x0 > x1 ? x0 : x1) + rm;
+      var minY = (y0 < y1 ? y0 : y1) - rm, maxY = (y0 > y1 ? y0 : y1) + rm;
+      out.push([x0, y0, ex, ey, d2, r0, dr, minX, maxX, minY, maxY]);
+      if (minX < box[0]) box[0] = minX; if (maxX > box[1]) box[1] = maxX;
+      if (minY < box[2]) box[2] = minY; if (maxY > box[3]) box[3] = maxY;
     }
-    n = p.fat || 0; near.push([p.hip[0], p.hip[1], mx, my, 3 + n, 2.6 + n], [mx, my, p.sh[0], p.sh[1], 2.6 + n, 2.8], [p.sh[0], p.sh[1], p.head[0] + 4, p.head[1] + 6, 2.4, 2]);
+  }
+  function insidePacked(list, u, v) {
+    for (var c = 0, cl = list.length; c < cl; c++) {
+      var q = list[c];
+      if (u < q[7] || u > q[8] || v < q[9] || v > q[10]) continue;
+      var ux = u - q[0], vy = v - q[1], t = (ux * q[2] + vy * q[3]) / q[4];
+      if (t < 0) t = 0; else if (t > 1) t = 1;
+      var dx = ux - q[2] * t, dy = vy - q[3] * t, rr = q[5] + q[6] * t;
+      if (dx * dx + dy * dy <= rr * rr) return true;
+    }
+    return false;
+  }
+  function shape(p, round) {   /* rows of # (near) and k (far) from the bones */
+    var rawNear = [], rawFar = [], near = [], far = [], box = [1e9, -1e9, 1e9, -1e9];
+    var i, f, j, s, rows = [], x, y, a, b, n, m, mx = (p.hip[0] + p.sh[0]) / 2 + (p.mid || 0), my = (p.hip[1] + p.sh[1]) / 2 - p.arch;
+    n = p.fat || 0; rawNear.push([p.hip[0], p.hip[1], mx, my, 3 + n, 2.6 + n], [mx, my, p.sh[0], p.sh[1], 2.6 + n, 2.8], [p.sh[0], p.sh[1], p.head[0] + 4, p.head[1] + 6, 2.4, 2]);
     for (i = 0; i < 4; i++) {
       s = i < 2 ? p.hip : p.sh; f = p.feet[i]; y = f[1] + (round ? sag(f[0]) : 0) - 0.6;
       j = joint(s[0], s[1], f[0], y, 4.6, 5.4);
-      (i % 2 && !p.fat ? far : near).push([s[0], s[1], j[0], j[1], i < 2 ? 2.2 : 1.7, 1.25], [j[0], j[1], f[0], y, 1.2, 0.95], [f[0], y, f[0] + 1.2, y, 0.9, 0.8]);
+      (i % 2 && !p.fat ? rawFar : rawNear).push([s[0], s[1], j[0], j[1], i < 2 ? 2.2 : 1.7, 1.25], [j[0], j[1], f[0], y, 1.2, 0.95], [f[0], y, f[0] + 1.2, y, 0.9, 0.8]);
     }
+    packCaps(rawNear, near, box); packCaps(rawFar, far, box);
+    var rowNear = [], rowFar = [];
     for (y = 0; y < BH; y++) {
-      rows.push('');
+      var py = y - BY;
+      if (py + 1 < box[2] || py > box[3]) { rows.push(EMPTY_ROW); continue; }
+      rowNear.length = 0; rowFar.length = 0;
+      var rx0 = 1e9, rx1 = -1e9;
+      for (i = 0; i < near.length; i++) { var qn = near[i]; if (py + 1 >= qn[9] && py <= qn[10]) { rowNear.push(qn); if (qn[7] < rx0) rx0 = qn[7]; if (qn[8] > rx1) rx1 = qn[8]; } }
+      for (i = 0; i < far.length; i++) { var qf = far[i]; if (py + 1 >= qf[9] && py <= qf[10]) { rowFar.push(qf); if (qf[7] < rx0) rx0 = qf[7]; if (qf[8] > rx1) rx1 = qf[8]; } }
+      if (!rowNear.length && !rowFar.length) { rows.push(EMPTY_ROW); continue; }
+      var line = '';
       for (x = 0; x < BW; x++) {
+        var px = x - BX;
+        if (px + 1 < rx0 || px > rx1) { line += '.'; continue; }
         n = m = 0;
-        for (b = 0; b < 3; b++) for (a = 0; a < 3; a++) {
-          if (inside(near, x - BX + (a + 0.5) / 3, y - BY + (b + 0.5) / 3)) n++;
-          else if (inside(far, x - BX + (a + 0.5) / 3, y - BY + (b + 0.5) / 3)) m++;
+        var rem = 9;
+        for (b = 0; b < 3; b++) {
+          var vv = py + SUB_OFF[b];
+          for (a = 0; a < 3; a++) {
+            var uu = px + SUB_OFF[a];
+            if (insidePacked(rowNear, uu, vv)) { n++; if (n > 4) { b = 3; break; } }
+            else if (rowFar.length && insidePacked(rowFar, uu, vv)) m++;
+            rem--;
+            if (n + m + rem <= 4) { b = 3; break; }
+          }
         }
-        rows[y] += n > 4 ? '#' : n + m > 4 ? 'k' : '.';
+        line += n > 4 ? '#' : n + m > 4 ? 'k' : '.';
       }
+      rows.push(line);
     }
     return rows;
   }
@@ -487,7 +524,8 @@
   }
   function tick(now) {
     requestAnimationFrame(tick);
-    if (document.hidden || document.body.classList.contains('is-playing') || (NEU.kernel && NEU.kernel.current())) { seen = now; return; }
+    var cl = document.body.classList;
+    if (document.hidden || cl.contains('is-booting') || cl.contains('is-playing') || (NEU.kernel && NEU.kernel.current())) { seen = now; return; }
     var dt = Math.min(50, now - seen), slept = asleep, busy, out;
     seen = now; step(now, dt);
     if (jolts !== sky.jolts) { jolts = sky.jolts; if ((at.on === 'moon' || at.on === 'cube') && !air) { if (!slept && !reduce) shook = now; wake = stir = sat = now; asleep = false; } }   /* somebody hit the moon */
@@ -497,7 +535,7 @@
     out = air && !air.out ? '1' : ''; if (btn.style.zIndex !== out) btn.style.zIndex = out;   /* round a corner it is in front; any other leap passes behind the windows, not over the text */
     out = cy < -6 * S || cy > vh + 30 * S || reduce && at.on === 'moon' && scrollY > vh * 0.5; if (btn.hidden !== out) btn.hidden = out;
     if (busy || now - drew > 66) { if (!busy) dt = Math.min(100, now - drew); drew = now; draw(now, dt); }
-    else if (warm.length) warm.pop()();
+    else if (warm.length && !cl.contains('is-alpha-warn')) warm.pop()();
   }
   /* bones are slow to ink the first time: do one a tick while nothing moves, before anyone scrolls */
   var warm = [];

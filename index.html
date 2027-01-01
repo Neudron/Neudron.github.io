@@ -43,7 +43,8 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;700&family=Cormorant+Garamond:ital,wght@1,300&family=VT323&family=Comic+Neue:wght@400;700&display=swap" media="print" onload="this.media='all'">
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;700&family=Cormorant+Garamond:ital,wght@1,300&family=VT323&family=Comic+Neue:wght@400;700&display=swap"></noscript>
 <link rel="stylesheet" href="css/style.css">
-<link rel="stylesheet" href="css/game.css">
+<script>addEventListener('DOMContentLoaded',function(){var l=document.createElement('link');l.rel='stylesheet';l.href='css/game.css';document.head.appendChild(l);});</script>
+<noscript><link rel="stylesheet" href="css/game.css"></noscript>
 
 <!-- Without JS the boot overlay would sit there forever and every
      revealed element would stay at opacity 0. Hide the one, show
@@ -125,7 +126,7 @@
 <!-- The key is a real object with weight, not an inventory entry. It
      lands to sans' left, falls, and stays where it lands. -->
 <div class="keyobj" id="keyObj" hidden>
-  <img src="img/sword-key.svg" alt="" width="12" height="15" decoding="async" draggable="false">
+  <img src="img/sword-key.svg" alt="" width="12" height="15" loading="lazy" decoding="async" draggable="false">
 </div>
 
 
@@ -173,26 +174,26 @@
      never means hand-positioning another fixed element. -->
 <div class="chips" id="chips">
   <div class="chip" id="keyChip" hidden>
-    <img src="img/sword-key.svg" alt="" width="16" height="40">
+    <img src="img/sword-key.svg" alt="" width="16" height="40" loading="lazy" decoding="async">
     <span>Broken hero key</span>
   </div>
   <div class="chip" id="foodChip" hidden>
-    <img src="img/annoying-dog.gif" alt="" width="22" height="19">
+    <img src="img/annoying-dog.gif" alt="" width="22" height="19" loading="lazy" decoding="async">
     <span>dog food?</span>
   </div>
   <div class="chip" id="hammerChip" hidden>
-    <img src="img/hammer.svg" alt="" width="20" height="36">
+    <img src="img/hammer.svg" alt="" width="20" height="36" loading="lazy" decoding="async">
     <span>hammer</span>
   </div>
   <button class="chip chip--btn" id="darkChip" hidden>
     <span>the dark</span>
   </button>
   <div class="chip" id="clickerChip" hidden>
-    <img src="img/clicker.svg" alt="" width="22" height="22">
+    <img src="img/clicker.svg" alt="" width="22" height="22" loading="lazy" decoding="async">
     <span>Inter-Conexion on-and-off wax free clicker</span>
   </div>
   <div class="chip" id="swChip" hidden>
-    <img src="img/switch2.svg" alt="" width="24" height="16">
+    <img src="img/switch2.svg" alt="" width="24" height="16" loading="lazy" decoding="async">
     <span>a console, flat</span>
   </div>
 </div>
@@ -454,13 +455,13 @@
     <h2 class="lay lay--h">gallery</h2>
     <div class="gal lay" id="gal" role="region" aria-roledescription="carousel" aria-label="Photo gallery" tabindex="-1">
       <div class="gal__track">
-        <div class="gal__slide" data-pos="0" role="group" aria-roledescription="slide" aria-label="1 of 7"><div class="holo"><div class="holo__face"><img src="img/gallery/photo-1.png" width="500" height="700" alt="A cloaked figure on a dune ridge under a banded, sinking sun" draggable="false"><div class="holo__shine"></div><div class="holo__glare"></div></div></div></div>
-        <div class="gal__slide" data-pos="1" role="group" aria-roledescription="slide" aria-label="2 of 7"><div class="holo"><div class="holo__face"><img src="img/gallery/photo-2.png" width="500" height="700" alt="Dark blue mountains and one small lit cabin beneath a full moon" draggable="false"><div class="holo__shine"></div><div class="holo__glare"></div></div></div></div>
-        <div class="gal__slide" data-pos="r" role="group" aria-roledescription="slide" aria-label="3 of 7"><div class="holo"><div class="holo__face"><img src="img/gallery/photo-3.png" width="500" height="700" alt="A small white boat on black waves with a pale moon above" draggable="false"><div class="holo__shine"></div><div class="holo__glare"></div></div></div></div>
-        <div class="gal__slide" data-pos="r" role="group" aria-roledescription="slide" aria-label="4 of 7"><div class="holo"><div class="holo__face"><img src="img/gallery/photo-4.png" width="500" height="700" alt="A fox sitting between tall dark pines in front of a full moon" draggable="false"><div class="holo__shine"></div><div class="holo__glare"></div></div></div></div>
-        <div class="gal__slide" data-pos="l" role="group" aria-roledescription="slide" aria-label="5 of 7"><div class="holo"><div class="holo__face"><img src="img/gallery/photo-5.png" width="500" height="700" alt="A black city skyline at night with violet and candle lit windows" draggable="false"><div class="holo__shine"></div><div class="holo__glare"></div></div></div></div>
-        <div class="gal__slide" data-pos="l" role="group" aria-roledescription="slide" aria-label="6 of 7"><div class="holo"><div class="holo__face"><img src="img/gallery/photo-6.png" width="500" height="700" alt="Three striped hot air balloons over dark autumn hills at night" draggable="false"><div class="holo__shine"></div><div class="holo__glare"></div></div></div></div>
-        <div class="gal__slide" data-pos="-1" role="group" aria-roledescription="slide" aria-label="7 of 7"><div class="holo"><div class="holo__face"><img src="img/gallery/photo-7.png" width="500" height="700" alt="A green aurora over a snowfield with a line of footprints" draggable="false"><div class="holo__shine"></div><div class="holo__glare"></div></div></div></div>
+        <div class="gal__slide" data-pos="0" role="group" aria-roledescription="slide" aria-label="1 of 7"><div class="holo"><div class="holo__face"><img src="img/gallery/photo-1.png" width="500" height="700" loading="lazy" decoding="async" alt="A cloaked figure on a dune ridge under a banded, sinking sun" draggable="false"><div class="holo__shine"></div><div class="holo__glare"></div></div></div></div>
+        <div class="gal__slide" data-pos="1" role="group" aria-roledescription="slide" aria-label="2 of 7"><div class="holo"><div class="holo__face"><img src="img/gallery/photo-2.png" width="500" height="700" loading="lazy" decoding="async" alt="Dark blue mountains and one small lit cabin beneath a full moon" draggable="false"><div class="holo__shine"></div><div class="holo__glare"></div></div></div></div>
+        <div class="gal__slide" data-pos="r" role="group" aria-roledescription="slide" aria-label="3 of 7"><div class="holo"><div class="holo__face"><img src="img/gallery/photo-3.png" width="500" height="700" loading="lazy" decoding="async" alt="A small white boat on black waves with a pale moon above" draggable="false"><div class="holo__shine"></div><div class="holo__glare"></div></div></div></div>
+        <div class="gal__slide" data-pos="r" role="group" aria-roledescription="slide" aria-label="4 of 7"><div class="holo"><div class="holo__face"><img src="img/gallery/photo-4.png" width="500" height="700" loading="lazy" decoding="async" alt="A fox sitting between tall dark pines in front of a full moon" draggable="false"><div class="holo__shine"></div><div class="holo__glare"></div></div></div></div>
+        <div class="gal__slide" data-pos="l" role="group" aria-roledescription="slide" aria-label="5 of 7"><div class="holo"><div class="holo__face"><img src="img/gallery/photo-5.png" width="500" height="700" loading="lazy" decoding="async" alt="A black city skyline at night with violet and candle lit windows" draggable="false"><div class="holo__shine"></div><div class="holo__glare"></div></div></div></div>
+        <div class="gal__slide" data-pos="l" role="group" aria-roledescription="slide" aria-label="6 of 7"><div class="holo"><div class="holo__face"><img src="img/gallery/photo-6.png" width="500" height="700" loading="lazy" decoding="async" alt="Three striped hot air balloons over dark autumn hills at night" draggable="false"><div class="holo__shine"></div><div class="holo__glare"></div></div></div></div>
+        <div class="gal__slide" data-pos="-1" role="group" aria-roledescription="slide" aria-label="7 of 7"><div class="holo"><div class="holo__face"><img src="img/gallery/photo-7.png" width="500" height="700" loading="lazy" decoding="async" alt="A green aurora over a snowfield with a line of footprints" draggable="false"><div class="holo__shine"></div><div class="holo__glare"></div></div></div></div>
       </div>
     </div>
   </div>

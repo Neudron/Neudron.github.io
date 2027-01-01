@@ -1,6 +1,6 @@
 /* What stands in the rooms and never moves: painted once into the chunks. One painter per thing, in world px, x = its middle, y = the floor line under it.
    Unlit colours only. A thing with no painter here is simply not there yet. */
-import { BONE_D, HOLE, INK, IRON, MORTAR, WAX, WOOD, box, brick, cellAt, drop, hash, ink, lancet, lay, mass, mix, mod, put, px, round, skull, solid, touches, toward, type RGB, type Tone } from './paint.ts';
+import { BONE_D, HOLE, INK, IRON, MORTAR, WAX, WOOD, box, brick, cellAt, drop, hash, ink, lancet, lay, mass, mix, mod, plate, put, px, round, skull, solid, touches, toward, type RGB, type Tone } from './paint.ts';
 import type { Lamp, LampKind, Prop } from '../types.ts';
 
 const GLASS: readonly RGB[] = [[44, 68, 76], [70, 102, 114], [108, 138, 146]];
@@ -41,18 +41,30 @@ export const THINGS: Record<string, Painter> = {
   vault(p, x, y, t) {
     if (!vaults.includes(p)) vaults.push(p);
     const a = p.n! * 16, b = p.h! * 16, k = p.v!, R = (1 + k) ** 2, m = 1 + 2 * k, top = (y - b) >> 4, L0 = x - a, R0 = x + a, open = (wx: number, wy: number): boolean => wx >= L0 && wx < R0 && wy < y && (wy >> 4) >= top && !mass(wx >> 4, wy >> 4) && mass(wx >> 4, top - 1);   /* a shaft through the crown stays open */
+    const openNear = (bx: number, by: number): boolean => {
+      const tx0 = (bx - 20) >> 4, tx1 = (bx + 35) >> 4, ty0 = Math.max(top, by >> 4), ty1 = Math.min((y - 1) >> 4, (by + 35) >> 4);
+      for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
+        if ((tx + 1) * 16 > L0 && tx * 16 < R0 && !mass(tx, ty) && mass(tx, top - 1)) return true;
+      }
+      return false;
+    };
+    const invA = 1 / a, invB = 1 / b, invR = 1 / R;
     for (let by = (y - b - 24) & ~15; by < y; by += 16) for (let bx = (L0 - 24) & ~15; bx < R0 + 24; bx += 16) {
+      if (!touches(bx, by, bx + 16, by + 16)) continue;
       const stone = mass(bx >> 4, by >> 4);
-      if (!touches(bx, by, bx + 16, by + 16) || (!stone && !open(bx + 8, by + 8))) continue;
-      for (let wy = by; wy < by + 16; wy++) for (let wx = bx; wx < bx + 16; wx++) {
-        if (stone) { let hid = false; for (let q = 4; q <= 20 && !hid; q += 8) hid = open(wx - q, wy) || open(wx + q, wy) || open(wx, wy + q) || open(wx - q, wy + q) || open(wx + q, wy + q); if (!hid) continue; }
-        const u = Math.abs(wx + 0.5 - x) / a + k, v = (y - wy - 0.5) / b, F = Math.sqrt((u * u + v * v * m) / R), gx = u / a, gy = v * m / b, e = (F - 1) * F * R / Math.sqrt(gx * gx + gy * gy);
-        if (e < 0) continue;
-        if (!stone && e >= 4) { const s = !mass((wx - 4) >> 4, top - 2) ? -1 : !mass((wx + 4) >> 4, top - 2) ? 1 : 0; if (s) { put(wx, wy, t.v, s * 0.75, 0, 0.8, 2, 0.1); continue; } }   /* its bare side toward a shaft */
-        const n = Math.sqrt(gx * gx + gy * gy), nx = (wx < x ? 1 : -1) * gx / n * 0.75, ny = gy / n * 0.75;
-        if (e < 4) { const seam = e > 1 && Math.floor((wx + wy * 0.6) / 17) !== Math.floor((wx - 1 + wy * 0.6) / 17); put(wx, wy, seam ? MORTAR : t.v, nx, ny, e < 2 ? 1 : 0.7, 2, e < 2 ? 0.12 : 0); continue; }
-        const d = e < 10 ? 0.5 : e < 22 ? 0.5 * (1 - (e - 10) / 12) : 0;
-        if (d <= 0.05) { ink(wx, wy); drop(wx, wy, 3); } else { brick(wx, wy, t.stone, 32, 16); toward(INK, 1 - d); px.nx *= d; px.ny *= d; drop(wx, wy, 2); }
+      if (stone ? !openNear(bx, by) : !open(bx + 8, by + 8)) continue;
+      for (let wy = by; wy < by + 16; wy++) {
+        const v = (y - wy - 0.5) * invB, v2m = v * v * m, gy = v * m * invB, gy2 = gy * gy;
+        for (let wx = bx; wx < bx + 16; wx++) {
+          if (stone) { let hid = false; for (let q = 4; q <= 20 && !hid; q += 8) hid = open(wx - q, wy) || open(wx + q, wy) || open(wx, wy + q) || open(wx - q, wy + q) || open(wx + q, wy + q); if (!hid) continue; }
+          const u = Math.abs(wx + 0.5 - x) * invA + k, F = Math.sqrt((u * u + v2m) * invR), gx = u * invA, gn = Math.sqrt(gx * gx + gy2), e = (F - 1) * F * R / gn;
+          if (e < 0) continue;
+          if (!stone && e >= 4) { const s = !mass((wx - 4) >> 4, top - 2) ? -1 : !mass((wx + 4) >> 4, top - 2) ? 1 : 0; if (s) { put(wx, wy, t.v, s * 0.75, 0, 0.8, 2, 0.1); continue; } }   /* its bare side toward a shaft */
+          const nx = (wx < x ? 1 : -1) * gx / gn * 0.75, ny = gy / gn * 0.75;
+          if (e < 4) { const seam = e > 1 && Math.floor((wx + wy * 0.6) / 17) !== Math.floor((wx - 1 + wy * 0.6) / 17); put(wx, wy, seam ? MORTAR : t.v, nx, ny, e < 2 ? 1 : 0.7, 2, e < 2 ? 0.12 : 0); continue; }
+          const d = e < 10 ? 0.5 : e < 22 ? 0.5 * (1 - (e - 10) / 12) : 0;
+          if (d <= 0.05) { ink(wx, wy); drop(wx, wy, 3); } else { brick(wx, wy, t.stone, 32, 16); toward(INK, 1 - d); px.nx *= d; px.ny *= d; drop(wx, wy, 2); }
+        }
       }
     }
   },
@@ -103,18 +115,28 @@ export const THINGS: Record<string, Painter> = {
   },
   /* the ground cut open under the turf: beds of earth, stones, roots, a coffin under every grave, and the church's own walls going down */
   strata(_p, x, y) {
-    if (!touches(x - 128, y - 64, x + 128, y + 112)) return;
-    for (let wx = x - 128; wx < x + 128; wx++) for (let wy = y - 64; wy < y + 112; wy++) {
-      if (cellAt(wx >> 4, wy >> 4) < 2 || cellAt(wx >> 4, wy >> 4) === 4) continue;
-      const v = Math.max(0, wy - y + 16); let up = 0; while (up < 9 && mass(wx >> 4, (wy - up) >> 4)) up++;
-      if (up < 9) { put(wx, wy, up < 2 ? TURF_L : up < 5 ? TURF_M : TURF_D, 0, up < 2 ? -0.8 : 0, 1, 2, up < 2 ? 0.7 : 0.3); continue; }
-      const dim = Math.max(0.16, 1 - Math.floor((v + hash(wx >> 3, 99) * 9) / 14) * 0.13), church = (wx >= 736 && wx < 960) || (wx >= 1120 && wx < 1328);
-      if (church) { const side = wx < 1000 ? wx - 736 : 1327 - wx, d = lancet(wx, wy, wx < 1000 ? 784 + 80 * Math.floor((wx - 744) / 80) : 1160 + 80 * Math.floor((wx - 1120) / 80), 312, 17, 28);
-        if (d >= 0) lay(d < 2 ? MORTAR : HOLE, 0, 0, d < 5 ? 0.7 : 1); else if (d > -6) lay(Math.floor(wy / 9) & 1 ? SLATE : SLATE_L, wx & 1 ? 0.3 : -0.3, -0.4); else brick(wx, wy, SUNK, 26, 12);   /* its clerestory, blind now */
-        if (side < 4) lay(side < 2 ? SLATE_L : SLATE, wx < 1000 ? -0.7 : 0.7); px.glow = 0.34 * dim; px.ao = dim; drop(wx, wy, 2); continue; }
-      const bed = Math.floor((v + Math.sin(wx / 37) * 5 + hash(wx >> 4, 92) * 4) / 19), gx = Math.floor(wx / 23), gy = Math.floor(wy / 17), q = hash(gx, gy, 93), dx = wx - gx * 23 - 6 - hash(gx, gy, 95) * 11, dy = (wy - gy * 17 - 5 - hash(gx, gy, 96) * 7) * (1.2 + hash(gx, gy, 97) * 0.9), r = Math.sqrt(dx * dx + dy * dy);
-      if (q > 0.84 && r < 2 + (q - 0.84) * 34) put(wx, wy, SLATE, dx / 10, dy / 10, dim, 2, 0.3 * dim);
-      else put(wx, wy, EARTH[((bed % 3) + 3) % 3], 0, hash(wx >> 2, wy >> 1, 94) > 0.9 ? -0.6 : 0, dim, 2, 0.62 * dim);
+    const x0 = Math.max(x - 128, plate.x0), x1 = Math.min(x + 128, plate.x0 + plate.w);
+    const y0 = Math.max(y - 64, plate.y0), y1 = Math.min(y + 112, plate.y0 + plate.h);
+    if (x0 >= x1 || y0 >= y1) return;
+    for (let wx = x0; wx < x1; wx++) {
+      const tx = wx >> 4, church = (wx >= 736 && wx < 960) || (wx >= 1120 && wx < 1328);
+      const h99 = hash(wx >> 3, 99) * 9, bedOff = Math.sin(wx / 37) * 5 + hash(wx >> 4, 92) * 4, gx = Math.floor(wx / 23);
+      for (let wy = y0; wy < y1; wy++) {
+        const c = cellAt(tx, wy >> 4);
+        if (c < 2 || c === 4) continue;
+        const v = Math.max(0, wy - y + 16); let up = 0; while (up < 9 && mass(tx, (wy - up) >> 4)) up++;
+        if (up < 9) { put(wx, wy, up < 2 ? TURF_L : up < 5 ? TURF_M : TURF_D, 0, up < 2 ? -0.8 : 0, 1, 2, up < 2 ? 0.7 : 0.3); continue; }
+        const dim = Math.max(0.16, 1 - Math.floor((v + h99) / 14) * 0.13);
+        if (church) { const side = wx < 1000 ? wx - 736 : 1327 - wx, d = lancet(wx, wy, wx < 1000 ? 784 + 80 * Math.floor((wx - 744) / 80) : 1160 + 80 * Math.floor((wx - 1120) / 80), 312, 17, 28);
+          if (d >= 0) lay(d < 2 ? MORTAR : HOLE, 0, 0, d < 5 ? 0.7 : 1); else if (d > -6) lay(Math.floor(wy / 9) & 1 ? SLATE : SLATE_L, wx & 1 ? 0.3 : -0.3, -0.4); else brick(wx, wy, SUNK, 26, 12);   /* its clerestory, blind now */
+          if (side < 4) lay(side < 2 ? SLATE_L : SLATE, wx < 1000 ? -0.7 : 0.7); px.glow = 0.34 * dim; px.ao = dim; drop(wx, wy, 2); continue; }
+        const bed = Math.floor((v + bedOff) / 19), gy = Math.floor(wy / 17), q = hash(gx, gy, 93);
+        if (q > 0.84) {
+          const dx = wx - gx * 23 - 6 - hash(gx, gy, 95) * 11, dy = (wy - gy * 17 - 5 - hash(gx, gy, 96) * 7) * (1.2 + hash(gx, gy, 97) * 0.9);
+          if (dx * dx + dy * dy < (2 + (q - 0.84) * 34) ** 2) { put(wx, wy, SLATE, dx / 10, dy / 10, dim, 2, 0.3 * dim); continue; }
+        }
+        put(wx, wy, EARTH[((bed % 3) + 3) % 3], 0, hash(wx >> 2, wy >> 1, 94) > 0.9 ? -0.6 : 0, dim, 2, 0.62 * dim);
+      }
     }
   },
   bellframe(_p, x, y) { box(x - 40, y - 12, 80, 5, WOOD[1]); for (let s = -1; s < 2; s += 2) for (let j = 0; j < 40; j++) box(x + s * ((30 + j / 4) | 0), y - 8 + j, 4, 1, WOOD[0]); },

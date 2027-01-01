@@ -328,17 +328,26 @@
     var i: number, bIdx: number;
     var bars = ev.beats.filter(function (beat) { return beat.t >= 0 && beat.barStart; });
     var bar = 0, bassPhase = 0, radians = 2 * Math.PI / sampleRate;
+    var invSr = 1 / sampleRate;
     if (ev.bass) {
-      var att = Math.ceil(0.008 * sampleRate);
+      var att = Math.ceil(0.008 * sampleRate), invAtt = 1 / att;
       for (var bn of ev.bass) {
         var bi = Math.round((bn.t - p0) * sampleRate), bLen = Math.min(len - bi, Math.max(att + 1, Math.floor(bn.d * sampleRate)));
+        var w = 2 * Math.PI * bn.f * invSr, cw = Math.cos(w), sw = Math.sin(w), sn = 0, cs = 1;
+        var envStep = Math.exp(-bn.k * invSr), bEnv = bn.a;
         for (var q = 0; q < bLen; q++) {
-          var ph = q / sampleRate, rel = Math.min(1, q / att) * Math.min(1, (bLen - q) / att);
-          pcm[bi + q] += (Math.sin(2 * Math.PI * bn.f * ph) * 0.8 + Math.sin(4 * Math.PI * bn.f * ph) * 0.2) * bn.a * rel * Math.exp(-ph * bn.k);
+          var rel = q < att ? q * invAtt : 1;
+          var tail = bLen - q;
+          if (tail < att) rel *= tail * invAtt;
+          pcm[bi + q] += (sn * 0.8 + (2 * sn * cs) * 0.2) * rel * bEnv;
+          var nsn = sn * cw + cs * sw;
+          cs = cs * cw - sn * sw;
+          sn = nsn;
+          bEnv *= envStep;
         }
       }
     } else for (i = 0; i < len; i++) {
-      var t = p0 + i / sampleRate;
+      var t = p0 + i * invSr;
       if (t < 0) continue;
       while (bar + 1 < bars.length && t >= bars[bar + 1].t) bar++;
       bassPhase += radians * bassRoots[(bar >> 1) & 3];
@@ -346,27 +355,56 @@
       pcm[i] = Math.sin(bassPhase) * 0.048 * env;
     }
 
+    var maxVoiceLen = Math.ceil(0.055 * sampleRate);
+    var voiceCache = new Map();
+    function getVoice(kind: string, freq: number, decay: number): Float32Array {
+      var vk = kind + '|' + freq + '|' + decay;
+      var wave = voiceCache.get(vk);
+      if (wave) return wave;
+      wave = new Float32Array(maxVoiceLen);
+      var envStep = Math.exp(-decay * invSr), e = 1;
+      wave[0] = 1.0;
+      if (kind === 'drum') {
+        var fStep = Math.exp(-90 * invSr), fExp = 1, twoPi = 2 * Math.PI, phOff = Math.PI * 0.4;
+        for (var k = 1; k < maxVoiceLen; k++) {
+          e *= envStep; fExp *= fStep;
+          wave[k] = Math.sin(twoPi * (freq + 45 * fExp) * (k * invSr) + phOff) * e;
+        }
+      } else if (kind === 'rim') {
+        var w1 = 2 * Math.PI * freq * invSr, c1 = Math.cos(w1), s1 = Math.sin(w1), cs1 = 1, sn1 = 0;
+        var w2 = 2 * Math.PI * (freq * 1.48) * invSr, c2 = Math.cos(w2), s2 = Math.sin(w2), cs2 = 1, sn2 = 0;
+        for (var k = 1; k < maxVoiceLen; k++) {
+          e *= envStep;
+          var n1 = cs1 * c1 - sn1 * s1; sn1 = sn1 * c1 + cs1 * s1; cs1 = n1;
+          var n2 = cs2 * c2 - sn2 * s2; sn2 = sn2 * c2 + cs2 * s2; cs2 = n2;
+          wave[k] = (cs1 * 0.6 + cs2 * 0.4) * e;
+        }
+      } else if (kind === 'call') {
+        var wc = 2 * Math.PI * freq * invSr, cc = Math.cos(wc), sc = Math.sin(wc), csc = 1, snc = 0;
+        for (var k = 1; k < maxVoiceLen; k++) {
+          e *= envStep;
+          var nc = csc * cc - snc * sc; snc = snc * cc + csc * sc; csc = nc;
+          wave[k] = csc * e;
+        }
+      } else {
+        var wi = 2 * Math.PI * freq * invSr, ci = Math.cos(wi), si = Math.sin(wi), csi = 1, sni = 0;
+        for (var k = 1; k < maxVoiceLen; k++) {
+          e *= envStep;
+          var ni = csi * ci - sni * si; sni = sni * ci + csi * si; csi = ni;
+          wave[k] = (csi * 0.75 + (2 * csi * csi - 1) * 0.25) * e;
+        }
+      }
+      voiceCache.set(vk, wave);
+      return wave;
+    }
+
     function addVoice(tEv: number, kind: string, freq: number, amp: number, decay: number) {
       var idx = Math.round((tEv - p0) * sampleRate);
       if (idx < 0 || idx >= len) return;
-      var nSamp = Math.min(len - idx, Math.ceil(0.055 * sampleRate));
-      /* First sample guarantees clean positive/negative impulse step at exact sample idx;
-         short fast decay ensures subsequent events >= 20 ms later see a clean quiet floor. */
-      for (var k = 0; k < nSamp; k++) {
-        var dt = k / sampleRate;
-        var e = Math.exp(-dt * decay);
-        var w: number;
-        if (kind === 'drum') {
-          w = (k === 0 ? 1.0 : Math.sin(2 * Math.PI * (freq + 45 * Math.exp(-dt * 90)) * dt + Math.PI * 0.4));
-        } else if (kind === 'rim') {
-          w = (k === 0 ? 1.0 : Math.cos(2 * Math.PI * freq * dt) * 0.6 + Math.cos(2 * Math.PI * (freq * 1.48) * dt) * 0.4);
-        } else if (kind === 'call') {
-          w = k === 0 ? 1.0 : Math.cos(2 * Math.PI * freq * dt);
-        } else {
-          w = k === 0 ? 1.0 : Math.cos(2 * Math.PI * freq * dt) * 0.75 + Math.cos(2 * Math.PI * (freq * 2) * dt) * 0.25;
-        }
-        pcm[idx + k] += w * amp * e;
-      }
+      var nSamp = len - idx;
+      if (nSamp > maxVoiceLen) nSamp = maxVoiceLen;
+      var wave = getVoice(kind, freq, decay);
+      for (var k = 0; k < nSamp; k++) pcm[idx + k] += wave[k] * amp;
     }
 
     var vo = ev.voice, callFreqs = vo ? vo.callHz : [220, 293.66, 369.99, 440];

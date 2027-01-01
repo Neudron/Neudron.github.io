@@ -1,5 +1,5 @@
 /* Paints one 512 px chunk of a place, a few tile rows at a time, so a new room never costs a frame. No Pixi in here: node can run it. */
-import { INK, away, beam, bayOf, cellAt, drop, lay, look, mass, onto, px, rock, spikes, tone, wallAt, wipe, within, hash, type Bay, type Place, type Plate, type Tone } from './paint.ts';
+import { away, beam, bayOf, cellAt, drop, fillInkTile, look, mass, onto, rock, spikes, tone, wallAt, wipe, within, hash, type Bay, type Place, type Plate, type Tone } from './paint.ts';
 import { WALLS } from './walls/index.ts';
 import { LAMPS, THINGS, wicks } from './things.ts';
 import type { Lamp, Prop } from '../types.ts';
@@ -11,25 +11,41 @@ export interface Site extends Place { props: readonly Prop[]; lamps: readonly La
 const BAYS: Bay[] = WALLS.map(() => ({ i: 1e9 } as Bay));
 
 const zoneAt = (s: Site, tx: number, ty: number): number => tx < 0 || ty < 0 || tx >= s.w || ty >= s.h ? -1 : s.zone[ty * s.w + tx];
+const ownerCache = new WeakMap<Site, Uint8Array>();
 /** the zone whose stone this tile is made of */
 export function owner(s: Site, tx: number, ty: number): number {
-  let z = zoneAt(s, tx, ty), best = 99; if (z >= 0) return z;
+  let z = zoneAt(s, tx, ty); if (z >= 0) return z;
+  const inB = tx >= 0 && ty >= 0 && tx < s.w && ty < s.h;
+  let cache: Uint8Array | undefined;
+  let idx = 0;
+  if (inB) {
+    cache = ownerCache.get(s);
+    if (!cache) ownerCache.set(s, cache = new Uint8Array(s.w * s.h));
+    idx = ty * s.w + tx;
+    const hit = cache[idx];
+    if (hit) return hit - 1;
+  }
+  let best = 99;
   for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) { const q = zoneAt(s, tx + i, ty + j), d = Math.abs(i) + Math.abs(j); if (q >= 0 && d < best) { best = d; z = q; } }
-  return z < 0 ? 10 : z;
+  const out = z < 0 ? 10 : z;
+  if (cache) cache[idx] = out + 1;
+  return out;
 }
-function tile(s: Site, tx: number, ty: number): void {
+function tile(s: Site, tx: number, ty: number, skipSky = false): void {
   const x0 = tx * 16, y0 = ty * 16, c = cellAt(tx, ty); let x, y;
-  if (tx >= s.w || ty >= s.h) { lay(INK); for (y = y0; y < y0 + 16; y++) for (x = x0; x < x0 + 16; x++) drop(x, y, 3); return; }
-  if (c === 0) { for (y = y0; y < y0 + 16; y++) for (x = x0; x < x0 + 16; x++) wipe(x, y); return; }
+  if (tx >= s.w || ty >= s.h) { fillInkTile(x0, y0, false); return; }
+  if (c === 0) { if (!skipSky) for (y = y0; y < y0 + 16; y++) for (x = x0; x < x0 + 16; x++) wipe(x, y); return; }
   if (mass(tx, ty)) {
-    const near = look(tx, ty, c === 3 ? 3 : 2), t = TONES[owner(s, tx, ty)];
+    const near = look(tx, ty, c === 3 ? 3 : 2);
+    if (!near && c === 2) { fillInkTile(x0, y0, true); return; }
+    const t = TONES[owner(s, tx, ty)];
     for (y = 0; y < 16; y++) for (x = 0; x < 16; x++) drop(x0 + x, y0 + y, rock(x0 + x, y0 + y, c, t, near ? away(x, y) : 999) ? 3 : 2);
     return;
   }
   const z = owner(s, tx, ty), w = WALLS[z], b = BAYS[z], near = look(tx, ty, 1), i0 = Math.floor(x0 / (w.bay * 16));
   if (b.i !== i0) bayOf(w, TONES[z], b, i0);
   for (y = 0; y < 16; y++) for (x = 0; x < 16; x++) {
-    if (s.torn && s.torn(tx, x0 + x, y0 + y)) { wipe(x0 + x, y0 + y); continue; }
+    if (s.torn && s.torn(tx, x0 + x, y0 + y)) { if (!skipSky) wipe(x0 + x, y0 + y); continue; }
     wallAt(x0 + x, y0 + y, w, b, near ? away(x, y) : 999); drop(x0 + x, y0 + y, 0);
   }
 }
@@ -64,8 +80,8 @@ export class Bake {
     const s = this.s, { tx, ty } = this; within(s); onto(this.p);
     if (this.phase === 0) {
       while (this.row < TILES) {
-        const end = Math.min(TILES, this.col + 8);
-        for (; this.col < end; this.col++) tile(s, tx + this.col, ty + this.row);
+        const end = Math.min(TILES, this.col + 4);
+        for (; this.col < end; this.col++) tile(s, tx + this.col, ty + this.row, true);
         if (this.col >= TILES) { this.col = 0; this.row++; }
         if (performance.now() >= until) return false;
       }

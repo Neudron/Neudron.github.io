@@ -254,61 +254,98 @@
     for (i = 0; i < SIG; i++) s += String.fromCharCode(97 + sig[i]);
     return s;
   }
+  var pRoot = null, pDustG = null, pJuiceG = null, pTextCv = null, pTextCtx = null, pTextTex = null;
+  var pLastDrift = NaN, pLastPage = NaN, pLastSig = '';
   function drawPixi(dt) {
     var gfx = NEU.gfx, pixi = gfx.pixi, root = gfx.root('note');
     var a = build(), y, i, page, b, stack = [], strokePath = null;
-    root.removeChildren().forEach(function (child) { child.destroy({ children: true, context: true }); });
     b = (NEU.juice && NEU.juice.bias) ? NEU.juice.bias : { x: 0, y: 0 };
     ctx.setTransform(1, 0, 0, 1, Math.round(b.x), Math.round(b.y));
-    function layer(key, source, make) {
-      if (!source) return false;
-      var texture = gfx.texture('note/' + key, function () { return source || make(); });
-      texture.source.scaleMode = 'nearest';
-      root.addChild(new pixi.Sprite(texture));
-      return true;
-    }
-    var fg = new pixi.Graphics();
-    if (!layer('desk', a.desk, function () { return bake(W, H, deskLayer); })) fg.rect(0, 0, W, H).fill('#08080B');
-    if (!layer('paper', a.paper, function () { return bake(W, H, paperLayer); })) {
-      fg.rect(20, 12, 280, 156).fill('#E8DCC0');
-      fg.rect(40, 12, 1, 156).fill('#C88080');
-    }
-    for (i = 0; i < 8; i++) fg.rect(30 + i * 28, 40 + (i % 3) * 12 - driftOf(), 2, 2).fill('#6A5848');
-    root.addChild(fg);
-    var old = ctx, gNode = new pixi.Graphics();
-    var paint: any = {
-      fillStyle: '#000000', strokeStyle: '#000000', globalAlpha: 1, lineWidth: 1,
-      save: function () {
-        stack.push({ fill: paint.fillStyle, stroke: paint.strokeStyle, alpha: paint.globalAlpha, lw: paint.lineWidth });
-      },
-      restore: function () {
-        var st = stack.pop();
-        if (st) { paint.fillStyle = st.fill; paint.strokeStyle = st.stroke; paint.globalAlpha = st.alpha; paint.lineWidth = st.lw; }
-      },
-      fillRect: function (x, y, w, h) {
-        if (!w || !h) return;
-        gNode.rect(x, y, w, h).fill({ color: paint.fillStyle, alpha: paint.globalAlpha });
-      },
-      beginPath: function () { strokePath = null; },
-      arc: function (x, y, r) { strokePath = { x: x, y: y, r: r }; },
-      stroke: function () {
-        if (!strokePath) return;
-        gNode.circle(strokePath.x, strokePath.y, strokePath.r)
-          .stroke({ color: paint.strokeStyle, width: paint.lineWidth, alpha: paint.globalAlpha });
+    if (pRoot !== root || !root.children.length || !pDustG || pDustG.destroyed || !pJuiceG || pJuiceG.destroyed || !pTextTex || pTextTex.destroyed) {
+      root.removeChildren().forEach(function (child) { child.destroy({ children: true, context: true }); });
+      pRoot = root;
+      pLastDrift = NaN; pLastPage = NaN; pLastSig = '';
+      var bgG = null;
+      if (a.desk) {
+        var td = gfx.texture('note/desk', function () { return a.desk || bake(W, H, deskLayer); });
+        td.source.scaleMode = 'nearest';
+        root.addChild(new pixi.Sprite(td));
+      } else { bgG = new pixi.Graphics(); bgG.rect(0, 0, W, H).fill('#08080B'); }
+      if (a.paper) {
+        var tp = gfx.texture('note/paper', function () { return a.paper || bake(W, H, paperLayer); });
+        tp.source.scaleMode = 'nearest';
+        root.addChild(new pixi.Sprite(tp));
+      } else {
+        if (!bgG) bgG = new pixi.Graphics();
+        bgG.rect(20, 12, 280, 156).fill('#E8DCC0');
+        bgG.rect(40, 12, 1, 156).fill('#C88080');
       }
-    };
-    ctx = paint;
-    try {
-      page = OY - Math.floor(scroll);
-      y = page;
-      for (i = 0; i < LINES.length; i++) {
-        drawLine(LINES[i], y, INK, false);
-        y += CELLH;
+      if (bgG) root.addChild(bgG);
+      pDustG = new pixi.Graphics();
+      root.addChild(pDustG);
+      if (!pTextCv) {
+        pTextCv = document.createElement('canvas');
+        pTextCv.width = W; pTextCv.height = H;
+        pTextCtx = pTextCv.getContext ? pTextCv.getContext('2d') : null;
+        if (pTextCtx) pTextCtx.imageSmoothingEnabled = false;
       }
-      drawLine(sigLine(), y, RED, true);
-      if (NEU.juice && NEU.juice.drawParts) NEU.juice.drawParts(ctx, dt || 0);
-    } finally { ctx = old; }
-    root.addChild(gNode);
+      pTextTex = gfx.texture('note/text', function () { return pTextCv; });
+      pTextTex.source.scaleMode = 'nearest';
+      root.addChild(new pixi.Sprite(pTextTex));
+      pJuiceG = new pixi.Graphics();
+      root.addChild(pJuiceG);
+    }
+    var dr = driftOf();
+    if (dr !== pLastDrift) {
+      pLastDrift = dr;
+      pDustG.clear();
+      for (i = 0; i < 8; i++) pDustG.rect(30 + i * 28, 40 + (i % 3) * 12 - dr, 2, 2);
+      pDustG.fill('#6A5848');
+    }
+    page = OY - Math.floor(scroll);
+    var sigText = sigLine();
+    if (page !== pLastPage || sigText !== pLastSig) {
+      pLastPage = page; pLastSig = sigText;
+      if (pTextCtx) {
+        pTextCtx.clearRect(0, 0, W, H);
+        var old = ctx;
+        ctx = pTextCtx;
+        try {
+          y = page;
+          for (i = 0; i < LINES.length; i++) {
+            drawLine(LINES[i], y, INK, false);
+            y += CELLH;
+          }
+          drawLine(sigText, y, RED, true);
+        } finally { ctx = old; }
+        pTextTex.source.update();
+      }
+    }
+    pJuiceG.clear();
+    if (NEU.juice && NEU.juice.drawParts) {
+      var jPaint: any = {
+        fillStyle: '#000000', strokeStyle: '#000000', globalAlpha: 1, lineWidth: 1,
+        save: function () {
+          stack.push({ fill: jPaint.fillStyle, stroke: jPaint.strokeStyle, alpha: jPaint.globalAlpha, lw: jPaint.lineWidth });
+        },
+        restore: function () {
+          var st = stack.pop();
+          if (st) { jPaint.fillStyle = st.fill; jPaint.strokeStyle = st.stroke; jPaint.globalAlpha = st.alpha; jPaint.lineWidth = st.lw; }
+        },
+        fillRect: function (x, y, w, h) {
+          if (!w || !h) return;
+          pJuiceG.rect(x, y, w, h).fill({ color: jPaint.fillStyle, alpha: jPaint.globalAlpha });
+        },
+        beginPath: function () { strokePath = null; },
+        arc: function (x, y, r) { strokePath = { x: x, y: y, r: r }; },
+        stroke: function () {
+          if (!strokePath) return;
+          pJuiceG.circle(strokePath.x, strokePath.y, strokePath.r)
+            .stroke({ color: jPaint.strokeStyle, width: jPaint.lineWidth, alpha: jPaint.globalAlpha });
+        }
+      };
+      NEU.juice.drawParts(jPaint, dt || 0);
+    }
     gfx.present('note', canvas);
   }
   function draw(dt) {

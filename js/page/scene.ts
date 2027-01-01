@@ -71,6 +71,7 @@ function init() {
     return;
   }
 
+  renderer.debug.checkShaderErrors = location.search.indexOf('debug') !== -1;
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.0;

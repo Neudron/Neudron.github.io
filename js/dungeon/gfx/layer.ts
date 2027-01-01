@@ -100,10 +100,10 @@ export class Layer implements Scene, Stage {
   t = 0;
   private lights = new Lights(); private list: Lamp[] = []; private fires: Fire[] = []; private at = new Map<number, Fire>();
   private world: UniformGroup; private pool: UniformGroup; private mask: Uint8Array; private maskW: number; private uMask: BufferImageSource;
-  private stage = new Container(); private rt: RenderTexture | null = null; private view: any = null; private viewPos = new Float32Array(8); private viewUV = new Float32Array(8); private viewBuf!: Buffer; private viewUVBuf!: Buffer;
+  private stage = new Container(); private rt: RenderTexture | null = null; private view: any = null; private viewPos = new Float32Array(8); private viewUV = new Float32Array(8); private viewBuf!: Buffer; private viewUVBuf!: Buffer; private viewW = 0; private viewH = 0;
   private slots: Slot[] = []; private prog = GlProgram.from({ vertex: VERT, fragment: frag(true), name: 'neu-church-stone' }); private quad = new Geometry({ attributes: { aPosition: [0, 0, SIZE, 0, SIZE, SIZE, 0, SIZE], aUV: [0, 0, SIZE, 0, SIZE, SIZE, 0, SIZE] }, indexBuffer: [0, 1, 2, 0, 2, 3] });
   private bake = new Bake(); private job: Slot | null = null; private jobKey = -1; private redo = false; private ripe = 0; private frame = 0;
-  private sheetA = new Uint8Array(SHEET * SHEET * 4); private sheetD = new Uint8Array(SHEET * SHEET * 4); private sa = bytes(this.sheetA, SHEET, SHEET); private sd = bytes(this.sheetD, SHEET, SHEET); private penX = 0; private penY = 0; private shelf = 0; private wet0 = 1e9; private wet1 = -1;
+  private sheetA = new Uint8Array(SHEET * SHEET * 4); private sheetD = new Uint8Array(SHEET * SHEET * 4); private sa = bytes(this.sheetA, SHEET, SHEET); private sd = bytes(this.sheetD, SHEET, SHEET); private penX = 0; private penY = 0; private shelf = 0; private wet0 = 1e9; private wet1 = -1; private inked = new Map<Skin, [number, number]>();
   private pos = new Float32Array(QUADS * 8); private uv = new Float32Array(QUADS * 8); private posBuf: Buffer; private uvBuf: Buffer; private n = 0; private was = 0;
   private ox = 0; private oy = 0; private w = 0; private h = 0; private level: any = null; private line = 1e9; private first: Uint8Array; /** the tiles as the chunks show them */ private shown: Uint8Array; private touched = false;
   private crypt: any; private hall: HallLayer | null = null; private plug: any = null; private things: any = null; private ledges = 3; private none = { x: 288, y: 200, alpha: 0 }; private m = { a: 1, b: 0, c: 0, d: 1, tx: 0, ty: 0 };
@@ -127,6 +127,9 @@ export class Layer implements Scene, Stage {
     for (const p of site.props) if (THINGS[p.t]) { const n = wicks.length; THINGS[p.t](p, p.x * 16 + 8, p.y * 16 + 16, TONES[0]); lit(null, n); }
     for (const l of site.lamps) if (LAMPS[l.kind]) { const n = wicks.length; LAMPS[l.kind]!(l, l.x * 16 + 8, l.y * 16 + 8); lit(l, n); }
     this.wick = wicks.splice(0); this.fill(0, 0, site.w - 1, site.h - 1);
+    /* pre-ink the always-used flame & halo skins once per layer so they share a single sheet upload instead of 4 separate 8 MB uploads across frames 1..24 */
+    for (const f of FLAMES) this.ink(f);
+    this.ink(HALO);
   }
 
   /* ── the contract ── */
@@ -149,7 +152,10 @@ export class Layer implements Scene, Stage {
     gfx.renderer.render({ container: this.stage, target: this.rt, clear: true, clearColor: [0, 0, 0, 0] });
     const e = this.site.pool; Q.uPool[0] = e ? e.x0 * 16 : 0; Q.uPool[1] = e ? Math.round(this.line) : 1e9; Q.uPool[2] = e ? e.x1 * 16 + 16 : 0; Q.uPool[3] = e ? e.y1 * 16 : 0; Q.uBeat[0] = Math.floor(this.t / 10) * 0.9; this.pool.update();
     const V = this.view; if (V.shader.resources.uWorld !== this.rt.source) V.shader.resources.uWorld = this.rt.source;
-    const P = this.viewPos, T = this.viewUV; P[0] = P[6] = -PAD; P[1] = P[3] = -PAD; P[2] = P[4] = w - PAD; P[5] = P[7] = h - PAD; T[2] = T[4] = w; T[5] = T[7] = h; this.viewBuf.update(); this.viewUVBuf.update();
+    if (this.viewW !== w || this.viewH !== h) {
+      this.viewW = w; this.viewH = h;
+      const P = this.viewPos, T = this.viewUV; P[0] = P[6] = -PAD; P[1] = P[3] = -PAD; P[2] = P[4] = w - PAD; P[5] = P[7] = h - PAD; T[2] = T[4] = w; T[5] = T[7] = h; this.viewBuf.update(); this.viewUVBuf.update();
+    }
     root.addChild(V);
     if (show === 1) this.nave(root, V, cam); else if (this.hall) { this.hall.destroy(); this.hall = null; }
   }
@@ -158,13 +164,14 @@ export class Layer implements Scene, Stage {
   /* a new run of the level: every floor is whole again until the things say otherwise (their init comes after this) */
   private fresh(): void {
     const L = this.NEU.plat.level0(); if (L === this.level) return;
-    this.level = L; this.line = 1e9; this.ledges = 3; this.plug = this.things = null; this.site.cell.set(this.first); this.touched = true; this.fill(0, 0, this.site.w - 1, this.site.h - 1);
-    for (const e of L?.entities || []) if (e.t === 'dashwall') this.shade(e.x, e.y, e.x + (e.w || 1) - 1, e.y + (e.h || 1) - 1, 255);
+    this.level = L; this.line = 1e9; this.ledges = 3; this.plug = this.things = null; this.site.cell.set(this.first); this.touched = true; this.fill(0, 0, this.site.w - 1, this.site.h - 1, false);
+    for (const e of L?.entities || []) if (e.t === 'dashwall') this.shade(e.x, e.y, e.x + (e.w || 1) - 1, e.y + (e.h || 1) - 1, 255, false);
+    this.uMask.update();
   }
-  private shade(x0: number, y0: number, x1: number, y1: number, v: number): void { for (let y = y0; y <= y1; y++) this.mask.fill(v, y * this.maskW + x0, y * this.maskW + x1 + 1); this.uMask.update(); }
+  private shade(x0: number, y0: number, x1: number, y1: number, v: number, push = true): void { for (let y = y0; y <= y1; y++) this.mask.fill(v, y * this.maskW + x0, y * this.maskW + x1 + 1); if (push) this.uMask.update(); }
   /* what stops light: stone, turf and books */
-  private fill(x0: number, y0: number, x1: number, y1: number): void {
-    const { cell, w } = this.site; for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const c = cell[y * w + x]; this.mask[y * this.maskW + x] = c === 2 || c === 3 || c === 5 ? 255 : 0; } this.uMask.update();
+  private fill(x0: number, y0: number, x1: number, y1: number, push = true): void {
+    const { cell, w } = this.site; for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) { const c = cell[y * w + x]; this.mask[y * this.maskW + x] = c === 2 || c === 3 || c === 5 ? 255 : 0; } if (push) this.uMask.update();
   }
   private set(x0: number, y0: number, x1: number, y1: number, to: number): void {
     const { cell, w, h } = this.site; x0 = Math.max(0, Math.floor(x0)); y0 = Math.max(0, Math.floor(y0)); x1 = Math.min(w - 1, Math.floor(x1)); y1 = Math.min(h - 1, Math.floor(y1));
@@ -257,18 +264,24 @@ export class Layer implements Scene, Stage {
   put(s: Skin, x: number, y: number, y0 = -s.oy, y1 = s.h - s.oy): void {
     if (y0 < -s.oy) y0 = -s.oy; if (y1 > s.h - s.oy) y1 = s.h - s.oy;
     const X = x - s.ox - this.ox, Y = y + y0 - this.oy, X1 = X + s.w, Y1 = Y + y1 - y0; if (Y1 <= Y || X1 <= 0 || Y1 <= 0 || X >= this.w || Y >= this.h || this.n >= QUADS) return;
-    if (s.u === undefined) this.ink(s);
-    const o = this.n++ * 8, p = this.pos, q = this.uv, u = s.u!, v = s.v! + y0 + s.oy, u1 = u + s.w, v1 = v + y1 - y0;
+    let uv = this.inked.get(s);
+    if (!uv) uv = this.ink(s);
+    const o = this.n++ * 8, p = this.pos, q = this.uv, u = uv[0], v = uv[1] + y0 + s.oy, u1 = u + s.w, v1 = v + y1 - y0;
     p[o] = p[o + 6] = X; p[o + 1] = p[o + 3] = Y; p[o + 2] = p[o + 4] = X1; p[o + 5] = p[o + 7] = Y1; q[o] = q[o + 6] = u; q[o + 1] = q[o + 3] = v; q[o + 2] = q[o + 4] = u1; q[o + 5] = q[o + 7] = v1;
   }
   /* a skin's first time: painted and laid on the sheet */
-  private ink(s: Skin): void {
+  private ink(s: Skin): [number, number] {
+    const hit = this.inked.get(s);
+    if (hit) return hit;
     if (this.penX + s.w > SHEET) { this.penX = 0; this.penY += this.shelf; this.shelf = 0; }
-    if (this.penY + s.h > SHEET) { console.error('church skins: the sheet is full'); s.u = s.v = 0; return; }
+    if (this.penY + s.h > SHEET) { console.error('church skins: the sheet is full'); const z: [number, number] = [0, 0]; this.inked.set(s, z); return z; }
     const alb = new Uint8Array(s.w * s.h * 4), dat = new Uint8Array(s.w * s.h * 4), n = wicks.length; within(this.site); onto({ x: -s.ox, y: -s.oy, w: s.w, h: s.h, alb, dat }); s.paint(); wicks.length = n;
-    s.u = this.penX; s.v = this.penY; this.penX += s.w; this.shelf = Math.max(this.shelf, s.h);
-    for (let j = 0; j < s.h; j++) { const to = ((s.v + j) * SHEET + s.u) * 4, from = j * s.w * 4; this.sheetA.set(alb.subarray(from, from + s.w * 4), to); this.sheetD.set(dat.subarray(from, from + s.w * 4), to); }
-    this.wet0 = Math.min(this.wet0, s.v); this.wet1 = Math.max(this.wet1, s.v + s.h);
+    const u = this.penX, v = this.penY; this.penX += s.w; this.shelf = Math.max(this.shelf, s.h);
+    const uv: [number, number] = [u, v];
+    this.inked.set(s, uv);
+    for (let j = 0; j < s.h; j++) { const to = ((v + j) * SHEET + u) * 4, from = j * s.w * 4; this.sheetA.set(alb.subarray(from, from + s.w * 4), to); this.sheetD.set(dat.subarray(from, from + s.w * 4), to); }
+    this.wet0 = Math.min(this.wet0, v); this.wet1 = Math.max(this.wet1, v + s.h);
+    return uv;
   }
 
   /* ── the crypt: js/polt paints it, this keeps its stone, its ledges and its lid ── */
@@ -293,6 +306,7 @@ export class Layer implements Scene, Stage {
   }
 
   private makeView(): void {
+    this.viewW = 0; this.viewH = 0;
     this.viewBuf = new Buffer({ data: this.viewPos, usage: BufferUsage.VERTEX | BufferUsage.COPY_DST }); this.viewUVBuf = new Buffer({ data: this.viewUV, usage: BufferUsage.VERTEX | BufferUsage.COPY_DST });
     this.view = new Mesh({ geometry: new Geometry({ attributes: { aPosition: this.viewBuf, aUV: this.viewUVBuf }, indexBuffer: [0, 1, 2, 0, 2, 3] }), shader: new Shader({ glProgram: GlProgram.from({ vertex: VERT, fragment: PRESENT, name: 'neu-church-water' }), resources: { pool: this.pool, uWorld: this.rt!.source, uMask: this.uMask } }) as any });
     this.view.__neuPlatPoolKind = 'church';   /* plat empties its root every frame and destroys what it cannot name */

@@ -275,13 +275,15 @@
   function pick(a, t) { t = Math.floor(t); return a[t < 0 ? 0 : t > 4 ? 4 : t]; }
 
   /* jittered stone facets: [edge distance, cell id, dx, dy] */
+  var _facetOut = [0, 0, 0, 0];
   function facet(x, y, cw, ch, n) {
     var cx = Math.floor(x / cw), cy = Math.floor(y / ch), a, b, d, f = 1e9, g = 1e9, id = 0, ox = 0, oy = 0, dx, dy;
     for (b = cy - 1; b <= cy + 1; b++) for (a = cx - 1; a <= cx + 1; a++) {
       dx = x - (a + 0.15 + hs(a, b, n) * 0.7) * cw; dy = y - (b + 0.15 + hs(a, b, n + 1) * 0.7) * ch; d = dx * dx + dy * dy;
       if (d < f) { g = f; f = d; id = a * 131 + b; ox = dx; oy = dy; } else if (d < g) g = d;
     }
-    return [Math.sqrt(g) - Math.sqrt(f), id, ox, oy];
+    _facetOut[0] = Math.sqrt(g) - Math.sqrt(f); _facetOut[1] = id; _facetOut[2] = ox; _facetOut[3] = oy;
+    return _facetOut;
   }
   function rock(x, y, n, base) {
     var c = facet(x, y, 13, 10, n);
@@ -401,12 +403,16 @@
   }
   var BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
   function darkArt(R) {   /* what a weaker lantern leaves unlit, in dithered steps */
-    var c = document.createElement('canvas'), g, im, d, x, y, i, k, a;
+    var c = document.createElement('canvas'), g, im, d, x, y, i = 0, k, a, inv = 1 / 1.45, inv70 = 1 / 70;
     c.width = W; c.height = H; g = c.getContext('2d'); im = g.createImageData(W, H); d = im.data;
-    for (y = 0; y < H; y++) for (x = 0; x < W; x++) {
-      i = (y * W + x) * 4; k = (Math.hypot((x - VX) / 1.45, y - 158) - R) / 70;
-      a = Math.floor(Math.max(0, Math.min(1, k)) * 4 + (BAYER[(y & 3) << 2 | x & 3] + 0.5) / 16) / 4;
-      d[i] = 5; d[i + 1] = 3; d[i + 2] = 9; d[i + 3] = a * 232;
+    for (y = 0; y < H; y++) {
+      var dy = y - 158, dy2 = dy * dy, by = (y & 3) << 2;
+      for (x = 0; x < W; x++, i += 4) {
+        var dx = (x - VX) * inv;
+        k = (Math.sqrt(dx * dx + dy2) - R) * inv70;
+        a = k <= 0 ? 0 : k >= 1 ? 1 : Math.floor(k * 4 + (BAYER[by | (x & 3)] + 0.5) / 16) / 4;
+        d[i] = 5; d[i + 1] = 3; d[i + 2] = 9; d[i + 3] = a * 232;
+      }
     }
     g.putImageData(im, 0, 0);
     return c;
@@ -418,16 +424,20 @@
     for (z = 0; z < 3; z++) for (n = 1; n <= 4; n++) ART.beam[z][n] = beamArt(z, n);
     for (n = -1; n < 4; n++) ART.wall[n] = wallArt(n);
   }
-  /* the rider is painted inside look-cart: render with and without it, keep what differs */
+  /* the rider is painted inside look-cart: stamp directly when riderPixels is available */
   function riderOf(zone, turn) {
     var key = zone * 4 + turn, a, b, v, c, g, im, x, y, i, j;
     if (riders[key]) return riders[key];
-    v = { sc: [20, 100, 185, 240][zone], lane: 0, x: 240, y: 186, hot: [false, false, false, false], carts: [], pits: [], turn: turn, alpha: 1, lean: 0, sparks: null, dust: null, fade: 0 };
-    a = new Uint32Array(W * H); b = new Uint32Array(W * H);
-    NEU.cartLook.render(a, v); v.alpha = 0; NEU.cartLook.render(b, v);
     c = document.createElement('canvas'); c.width = 72; c.height = 78; g = c.getContext('2d'); im = g.createImageData(72, 78);
     var px = new Uint32Array(im.data.buffer);
-    for (y = 0; y < 78; y++) for (x = 0; x < 72; x++) { i = (148 + y) * W + 204 + x; j = y * 72 + x; if (a[i] !== b[i]) px[j] = a[i]; }
+    if (NEU.cartLook && NEU.cartLook.riderPixels) {
+      NEU.cartLook.riderPixels(px, zone, turn);
+    } else {
+      v = { sc: [20, 100, 185, 240][zone], lane: 0, x: 240, y: 186, hot: [false, false, false, false], carts: [], pits: [], turn: turn, alpha: 1, lean: 0, sparks: null, dust: null, fade: 0 };
+      a = new Uint32Array(W * H); b = new Uint32Array(W * H);
+      NEU.cartLook.render(a, v); v.alpha = 0; NEU.cartLook.render(b, v);
+      for (y = 0; y < 78; y++) for (x = 0; x < 72; x++) { i = (148 + y) * W + 204 + x; j = y * 72 + x; if (a[i] !== b[i]) px[j] = a[i]; }
+    }
     g.putImageData(im, 0, 0);
     return (riders[key] = c);
   }
@@ -584,11 +594,18 @@
       }
     }
     carts.sort(function (a, b) { return b.z - a.z; });
-    K.render(buf, { sc: rsc, lane: rx, x: 240 + rx / CART, y: 186, hot: hot, carts: carts, pits: pits, turn: 0, alpha: 0, lean: 0, sparks: null, dust: null, fade: 0, still: reduced });
-    plateG.putImageData(img, 0, 0);
-    ctx.drawImage(plate, 0, 0);
-    shook = NEU.juice && NEU.juice.begin ? NEU.juice.begin(ctx, W, H) : false;
-    if (shook) ctx.drawImage(plate, 0, 0);
+    var viewObj = { sc: rsc, lane: rx, x: 240 + rx / CART, y: 186, hot: hot, carts: carts, pits: pits, turn: 0, alpha: 0, lean: 0, sparks: null, dust: null, fade: 0, still: reduced };
+    var gpuMesh = (NEU.gfx && K.gpuSync) ? K.gpuSync(NEU.gfx, viewObj) : null;
+    if (gpuMesh) {
+      ctx.clearRect(0, 0, W, H);
+      shook = NEU.juice && NEU.juice.begin ? NEU.juice.begin(ctx, W, H) : false;
+    } else {
+      K.render(buf, viewObj);
+      plateG.putImageData(img, 0, 0);
+      ctx.drawImage(plate, 0, 0);
+      shook = NEU.juice && NEU.juice.begin ? NEU.juice.begin(ctx, W, H) : false;
+      if (shook) ctx.drawImage(plate, 0, 0);
+    }
     list.sort(function (a, b) { return b.z - a.z; });
     for (i = 0; i < list.length && (list[i].z >= CART - 0.02); i++) list[i].f();
     rider(s, sc);
@@ -599,6 +616,7 @@
     ctx.drawImage(ART.dark[s.phase === 'hole' ? 3 : Math.max(0, s.flames)], 0, 0);
     if (NEU.juice && NEU.juice.drawParts) NEU.juice.drawParts(ctx, STEP);
     for (i = 0; i < sparks.length; i++) { c = sparks[i]; ctx.fillStyle = c.c; ctx.fillRect(c.x | 0, c.y | 0, c.life > 10 ? 2 : 1, c.life > 10 ? 2 : 1); }
+    var shakeMat = shook && gpuMesh && ctx.getTransform ? ctx.getTransform() : null;
     if (shook) NEU.juice.end(ctx, shook);
     for (i = 0; i < 3; i++) ctx.drawImage(ART.flame[i < s.flames ? (reduced ? 0 : (frameN >> 3) % 3) : 3], 10 + i * 17, 8);
     ctx.drawImage(ART.ore[0], 66, 9);
@@ -610,7 +628,7 @@
     else if (s.inv > 0 && s.f - BEATS[s.stretch] * B < 14 && s.hits) fade = 1 - (s.f - BEATS[s.stretch] * B) / 14;
     if (fade > 0) { ctx.globalAlpha = Math.min(1, Math.ceil(fade * 6) / 6); ctx.fillStyle = '#030205'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
     if (dom.ore) dom.ore.textContent = String(s.ore);
-    present();
+    present(gpuMesh, shakeMat);
   }
   function ramp(lane, z) {   /* the last lip: rails that bend up and end */
     var cx = (lane - 1.5) * 130, i, s, zz;
@@ -679,12 +697,31 @@
       }
     }
   }
-  function present() {
+  var overSpr: any = null, gpuOnStage: any = null, cartMat: any = null;
+  function present(gpuMesh?, shakeMat?) {
     var gfx = NEU.gfx, stage, tex;
     if (!gfx) return;
     stage = gfx.root('cart');
     tex = gfx.texture('cart/frame', function () { return canvas; });
-    if (!stage.children.length) stage.addChild(new gfx.pixi.Sprite(tex));
+    if (gpuMesh) {
+      if (gpuOnStage !== gpuMesh || !overSpr || overSpr.destroyed || !overSpr.parent) {
+        stage.removeChildren();
+        stage.addChild(gpuMesh);
+        overSpr = new gfx.pixi.Sprite(tex);
+        stage.addChild(overSpr);
+        gpuOnStage = gpuMesh;
+      }
+      if (!cartMat) cartMat = new gfx.pixi.Matrix(1, 0, 0, 1, 0, 0);
+      if (shakeMat) { cartMat.a = shakeMat.a; cartMat.b = shakeMat.b; cartMat.c = shakeMat.c; cartMat.d = shakeMat.d; cartMat.tx = shakeMat.e; cartMat.ty = shakeMat.f; }
+      else { cartMat.a = 1; cartMat.b = 0; cartMat.c = 0; cartMat.d = 1; cartMat.tx = 0; cartMat.ty = 0; }
+      gpuMesh.setFromMatrix(cartMat);
+    } else {
+      if (gpuOnStage || !stage.children.length) {
+        stage.removeChildren();
+        stage.addChild(new gfx.pixi.Sprite(tex));
+        gpuOnStage = null; overSpr = null;
+      }
+    }
     tex.source.update();
     gfx.present('cart', canvas);
   }
@@ -761,6 +798,8 @@
   function close() {
     if (!live && (!overlay || overlay.hidden)) return;
     live = false;
+    if (NEU.cartLook && NEU.cartLook.gpuRelease) NEU.cartLook.gpuRelease();
+    gpuOnStage = null; overSpr = null;
     if (NEU.gfx) NEU.gfx.release('cart');
     if (overlay) overlay.hidden = true;
     if (NEU.activeMinigame === 'cart') NEU.activeMinigame = null;

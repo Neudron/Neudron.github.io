@@ -202,20 +202,106 @@ async function main() {
   assertNoGeneratedOriginal('index.html', html);
 
   await fs.rm(DIST, { recursive: true, force: true });
-  await fs.mkdir(path.join(DIST, 'assets'), { recursive: true });
-  await fs.mkdir(path.join(DIST, 'css'), { recursive: true });
+  await Promise.all([
+    fs.mkdir(path.join(DIST, 'assets'), { recursive: true }),
+    fs.mkdir(path.join(DIST, 'css'), { recursive: true })
+  ]);
+
+  /* Dynamic import('three') defeats esbuild tree-shaking; redirect only scene.js's
+     bare 'three' import to a virtual module re-exporting the symbols scene.ts uses,
+     so Three.js tree-shakes in dist while dev importmap + saveData skip stay intact. */
+  const sceneSrc = readSource(path.join(ROOT, 'js/page/scene.ts'));
+  const threeSyms = [...new Set([...sceneSrc.matchAll(/\bTHREE\.([A-Za-z0-9_]+)\b/g)].map((m) => m[1]))].sort();
+  const threePlugin = {
+    name: 'neu-three-treeshake',
+    setup(b) {
+      b.onResolve({ filter: /^three$/ }, (args) =>
+        args.namespace !== 'neu-three' && /(?:^|[/\\])scene\.js$/.test(args.importer)
+          ? { path: 'three-used', namespace: 'neu-three' } : null
+      );
+      b.onLoad({ filter: /^three-used$/, namespace: 'neu-three' }, () => ({
+        contents: 'export { ' + threeSyms.join(', ') + ' } from "three";',
+        resolveDir: ROOT,
+        loader: 'js'
+      }));
+    }
+  };
+
+  /* Phase 1: run Pixi bundle, Three scene bundle, CSS minification, static asset
+     copies, and shell/game source reads concurrently. */
+  const buildCss = async (src, out) => {
+    const css = (await transform(await read(src), { loader: 'css', minify: true })).code;
+    assertNoGeneratedOriginal(src, css);
+    return writeAsset('css', out + '.' + hash(css) + '.css', css);
+  };
+  const copyStatic = async () => {
+    await Promise.all(FILES.map(async (f) => {
+      if (await exists(path.join(ROOT, f))) await fs.cp(path.join(ROOT, f), path.join(DIST, f));
+    }));
+    await fs.writeFile(path.join(DIST, '.nojekyll'), '');
+    /* Publish tracked web assets only: ignored notes (for example
+       .well-known/README.md) must never reach Pages. The owner keeps every
+       downloaded fan file in the repo, but Pages ships only the sheets
+       NEU.sheets actually references; unreferenced fan art stays in source. */
+    const refs = fanRefs(ROOT);
+    const toCopy = [], mkdirs = new Set();
+    for (const d of DIRS) {
+      if (!(await exists(path.join(ROOT, d)))) continue;
+      const list = execFileSync('git', ['ls-files', '-z', '--', d], { cwd: ROOT, encoding: 'utf8' });
+      for (const f of list.split('\0')) {
+        if (!f) continue;
+        /* notes stay on GitHub, never in dist (AGENTS.md) */
+        if (/\.md$/i.test(f)) continue;
+        /* game-art queues ship; removed AI-generated art must not */
+        if (/^img\/act4\/original\//.test(f)) throw new Error('AI-generated art in source tree: ' + f);
+        if (/^img\/act4\/fan\//.test(f) && !isReferencedFan(f, refs)) continue;
+        const dst = path.join(DIST, f);
+        toCopy.push([path.join(ROOT, f), dst]);
+        mkdirs.add(path.dirname(dst));
+      }
+    }
+    await Promise.all([...mkdirs].map((dir) => fs.mkdir(dir, { recursive: true })));
+    let ci = 0;
+    await Promise.all(Array.from({ length: Math.min(32, toCopy.length) }, async () => {
+      while (ci < toCopy.length) { const [src, dst] = toCopy[ci++]; await fs.copyFile(src, dst); }
+    }));
+  };
 
   /* Pixi renderer: one split ESM build. The gfx and page entries share a
      single Pixi chunk, so Pixi ships and parses once instead of twice.
      The page entry loads on window load; the game chunk pulls the gfx
      entry in after discovery. */
-  const pixiBuild = await build({
-    absWorkingDir: ROOT,
-    entryPoints: [path.join(ROOT, 'js/render/gfx.ts'), path.join(ROOT, 'js/render/page.ts')],
-    bundle: true, splitting: true, format: 'esm', target: 'es2020', minify: true, legalComments: 'inline', sourcemap: 'external',
-    outdir: path.join(DIST, 'assets'), entryNames: '[name].[hash]', chunkNames: 'shared-[hash]',
-    metafile: true, logLevel: 'silent'
-  });
+  const [pixiBuild, scene, styleName, gameCssName, prelude] = await Promise.all([
+    build({
+      absWorkingDir: ROOT,
+      entryPoints: [path.join(ROOT, 'js/render/gfx.ts'), path.join(ROOT, 'js/render/page.ts')],
+      bundle: true, splitting: true, format: 'esm', target: 'es2020', minify: true, legalComments: 'inline', sourcemap: 'external',
+      outdir: path.join(DIST, 'assets'), entryNames: '[name].[hash]', chunkNames: 'shared-[hash]',
+      metafile: true, logLevel: 'silent'
+    }),
+    build({
+      absWorkingDir: ROOT,
+      stdin: { contents: sceneSrc, resolveDir: path.join(ROOT, 'js/page'), sourcefile: 'js/page/scene.js', loader: 'js' },
+      outdir: path.join(DIST, 'assets'),
+      entryNames: 'scene.[hash]',
+      chunkNames: 'scene-chunk-[hash]',
+      bundle: true,
+      splitting: true,
+      format: 'esm',
+      target: 'es2022',
+      minify: true,
+      legalComments: 'none',
+      sourcemap: 'external',
+      plugins: [threePlugin],
+      metafile: true,
+      logLevel: 'silent'
+    }),
+    buildCss('css/style.css', 'style'),
+    buildCss('css/game.css', 'game'),
+    read('scripts/prelude.js'),
+    copyStatic()
+  ]);
+
   const pixiOut = (re, label) => {
     const hit = Object.keys(pixiBuild.metafile.outputs).filter((f) => re.test(f));
     if (hit.length !== 1) throw new Error('expected one ' + label + ' output, got: ' + hit.join(', '));
@@ -239,99 +325,49 @@ async function main() {
      the game chunk sits next to the gfx entry in assets/. */
   const gfxLoader = '\n;import("./' + gfxName + '").catch(function () {});\n';
 
-  /* code split at the two seams the browser needs */
-  const gameParts = concatParts(GAME);
-  const gameSrc = joinParts(gameParts) + gfxLoader;
-  assertNoGeneratedOriginal('game bundle', gameSrc);
-  /* keep the /*! licence notice (fightbox.js ports MIT code); shell and scene stay 'none' */
-  const gameTr = await transform(gameSrc, { minify: true, target: 'es2018', legalComments: 'inline', sourcemap: true, sourcefile: 'game-bundle.js' });
-  const gameMin = gameTr.code;
-  const gameName = 'game.' + hash(gameMin) + '.js';
-  await writeAsset('assets', gameName, gameMin + '\n//# sourceMappingURL=' + gameName + '.map\n');
-  await writeAsset('assets', gameName + '.map', JSON.stringify(remapConcatMap(gameTr.map, gameParts, gameName)));
-
-  const prelude = await read('scripts/prelude.js');
-  const shellParts = [{ file: 'scripts/prelude.js', src: prelude }, ...concatParts(SHELL)];
-  const shellSrc = 'window.__NEU_PAGE_GFX_URL__ = "./' + pageGfxName + '";\n' +
-    'window.__NEU_GAME_URL__ = "assets/' + gameName + '";\n' +
-    joinParts(shellParts);
-  assertNoGeneratedOriginal('shell bundle', shellSrc);
-  const shellTr = await transform(shellSrc, { minify: true, target: 'es2018', legalComments: 'none', sourcemap: true, sourcefile: 'shell-bundle.js' });
-  const shellMin = shellTr.code;
-  const shellName = 'shell.' + hash(shellMin) + '.js';
-  /* shell parts start after the two window.* header lines joinParts did not
-     count; shift segment lines back by remapping against parts whose
-     startLine was computed inside joinParts from its own text start. The
-     two header lines precede every part, so adjust before remap. */
-  for (const part of shellParts) part.startLine += 2;
-  await writeAsset('assets', shellName, shellMin + '\n//# sourceMappingURL=' + shellName + '.map\n');
-  await writeAsset('assets', shellName + '.map', JSON.stringify(remapConcatMap(shellTr.map, shellParts, shellName)));
-
-  const scene = await build({
-    absWorkingDir: ROOT,
-    stdin: { contents: readSource(path.join(ROOT, 'js/page/scene.ts')), resolveDir: path.join(ROOT, 'js/page'), sourcefile: 'js/page/scene.js', loader: 'js' },
-    outdir: path.join(DIST, 'assets'),
-    entryNames: 'scene.[hash]',
-    chunkNames: 'scene-chunk-[hash]',
-    bundle: true,
-    splitting: true,
-    format: 'esm',
-    target: 'es2022',
-    minify: true,
-    legalComments: 'none',
-    sourcemap: 'external',
-    metafile: true,
-    logLevel: 'silent'
-  });
   const entry = Object.keys(scene.metafile.outputs).find((f) => /assets\/scene\.[A-Z0-9]+\.js$/.test(f));
   if (!entry) throw new Error('scene entry missing from esbuild output');
   const sceneName = path.basename(entry);
-  /* esbuild external maps ship beside each bundle; link them so a prod
-     stack trace resolves without guessing the hashed name. */
-  for (const out of [...Object.keys(pixiBuild.metafile.outputs), ...Object.keys(scene.metafile.outputs)]) {
-    if (!out.endsWith('.js')) continue;
-    const abs = path.join(ROOT, out);
-    const txt = await fs.readFile(abs, 'utf8');
-    if (!txt.includes('sourceMappingURL=')) await fs.writeFile(abs, txt + '\n//# sourceMappingURL=' + path.basename(out) + '.map\n');
-  }
 
-  /* css keeps its own directory so ../fonts and ../img still resolve */
-  for (const [src, out] of [['css/style.css', 'style'], ['css/game.css', 'game']]) {
-    const css = (await transform(await read(src), { loader: 'css', minify: true })).code;
-    assertNoGeneratedOriginal(src, css);
-    await writeAsset('css', out + '.' + hash(css) + '.css', css);
-  }
-  const styleName = (await fs.readdir(path.join(DIST, 'css'))).find((f) => f.startsWith('style.'));
-  const gameCssName = (await fs.readdir(path.join(DIST, 'css'))).find((f) => f.startsWith('game.'));
+  /* Phase 2: minify game + shell concurrently and link ESM sourcemaps in parallel. */
+  const gameParts = concatParts(GAME);
+  const gameSrc = joinParts(gameParts) + gfxLoader;
+  assertNoGeneratedOriginal('game bundle', gameSrc);
+  const shellParts = [{ file: 'scripts/prelude.js', src: prelude }, ...concatParts(SHELL)];
+  const shellBodySrc = joinParts(shellParts);
+  assertNoGeneratedOriginal('shell bundle', shellBodySrc);
 
-  for (const f of FILES) if (await exists(path.join(ROOT, f))) await fs.cp(path.join(ROOT, f), path.join(DIST, f));
-  await fs.writeFile(path.join(DIST, '.nojekyll'), '');
-  /* Publish tracked web assets only: ignored notes (for example
-     .well-known/README.md) must never reach Pages. The owner keeps every
-     downloaded fan file in the repo, but Pages ships only the sheets
-     NEU.sheets actually references; unreferenced fan art stays in source. */
-  const refs = fanRefs(ROOT);
-  const toCopy = [], mkdirs = new Set();
-  for (const d of DIRS) {
-    if (!(await exists(path.join(ROOT, d)))) continue;
-    const list = execFileSync('git', ['ls-files', '-z', '--', d], { cwd: ROOT, encoding: 'utf8' });
-    for (const f of list.split('\0')) {
-      if (!f) continue;
-      /* notes stay on GitHub, never in dist (AGENTS.md) */
-      if (/\.md$/i.test(f)) continue;
-      /* game-art queues ship; removed AI-generated art must not */
-      if (/^img\/act4\/original\//.test(f)) throw new Error('AI-generated art in source tree: ' + f);
-      if (/^img\/act4\/fan\//.test(f) && !isReferencedFan(f, refs)) continue;
-      const dst = path.join(DIST, f);
-      toCopy.push([path.join(ROOT, f), dst]);
-      mkdirs.add(path.dirname(dst));
-    }
-  }
-  await Promise.all([...mkdirs].map((dir) => fs.mkdir(dir, { recursive: true })));
-  let ci = 0;
-  await Promise.all(Array.from({ length: Math.min(32, toCopy.length) }, async () => {
-    while (ci < toCopy.length) { const [src, dst] = toCopy[ci++]; await fs.copyFile(src, dst); }
-  }));
+  const linkMaps = Promise.all(
+    [...Object.keys(pixiBuild.metafile.outputs), ...Object.keys(scene.metafile.outputs)]
+      .filter((out) => out.endsWith('.js'))
+      .map(async (out) => {
+        const abs = path.join(ROOT, out);
+        const txt = await fs.readFile(abs, 'utf8');
+        if (!txt.includes('sourceMappingURL=')) await fs.writeFile(abs, txt + '\n//# sourceMappingURL=' + path.basename(out) + '.map\n');
+      })
+  );
+  /* keep the /*! licence notice (fightbox.js ports MIT code); shell and scene stay 'none' */
+  const [gameTr, shellTr] = await Promise.all([
+    transform(gameSrc, { minify: true, target: 'es2018', legalComments: 'inline', sourcemap: true, sourcefile: 'game-bundle.js' }),
+    transform(shellBodySrc, { minify: true, target: 'es2018', legalComments: 'none', sourcemap: true, sourcefile: 'shell-bundle.js' }),
+    linkMaps
+  ]);
+
+  const gameMin = gameTr.code;
+  const gameName = 'game.' + hash(gameMin) + '.js';
+  const shellHead = 'window.__NEU_PAGE_GFX_URL__="./' + pageGfxName + '";window.__NEU_GAME_URL__="assets/' + gameName + '";\n';
+  const shellMin = shellHead + shellTr.code;
+  const shellName = 'shell.' + hash(shellMin) + '.js';
+  const shellMap = remapConcatMap(shellTr.map, shellParts, shellName);
+  /* One header line was prepended before minified shellTr.code; shift generated lines by 1. */
+  shellMap.mappings = ';' + shellMap.mappings;
+
+  await Promise.all([
+    writeAsset('assets', gameName, gameMin + '\n//# sourceMappingURL=' + gameName + '.map\n'),
+    writeAsset('assets', gameName + '.map', JSON.stringify(remapConcatMap(gameTr.map, gameParts, gameName))),
+    writeAsset('assets', shellName, shellMin + '\n//# sourceMappingURL=' + shellName + '.map\n'),
+    writeAsset('assets', shellName + '.map', JSON.stringify(shellMap))
+  ]);
 
   html = html.replace(/\n<link rel="preconnect" href="https:\/\/cdn\.jsdelivr[^>]*>\n/, '\n');
   const imStart = html.indexOf('<!-- integrity:');
@@ -340,7 +376,7 @@ async function main() {
   const imEnd = html.indexOf('</script>', imTag) + '</script>'.length;
   html = html.slice(0, imStart) + html.slice(imEnd);
   html = html.replace('href="css/style.css"', 'href="css/' + styleName + '"')
-             .replace('href="css/game.css"', 'href="css/' + gameCssName + '"');
+             .replaceAll('css/game.css', 'css/' + gameCssName);
   const classicStart = html.indexOf('<script src="js/core/motion.js"></script>');
   const classicEndTag = '<script src="js/core/dev.js"></script>';
   const classicEnd = html.indexOf(classicEndTag);
