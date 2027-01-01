@@ -4,6 +4,7 @@
    i=5 collapsed/broken shelf with tumbled angled books & damp seepage; i=6 apothecary ink & scroll cabinet with panelled oak doors;
    i=7..8 torn apart around the bell hole via shared tornEdge(); i=9 crossing ledger-chest bay. Unlit colours only. */
 import { HOLE, IRON, MORTAR, WOOD, deep, hash, lay, mix, mod, px, tornEdge, toward, type Bay, type RGB, type Wall } from '../paint.ts';
+import { shaftStrata } from './belfry.ts';
 
 const SPINE: readonly RGB[] = [[72, 48, 56], [62, 54, 76], [78, 66, 58], [52, 60, 68], [84, 74, 66]];
 const PARCHMENT: RGB = [98, 90, 78];
@@ -13,8 +14,6 @@ const GLASS_INK: RGB = [42, 64, 72];
 const SOOT: RGB = [18, 15, 24];
 const DAMP: RGB = [30, 24, 34];
 const HAZE: RGB = [34, 28, 42];
-const SHAFT_DARK: RGB = [26, 22, 34];
-const SHAFT_SLATE: RGB = [38, 32, 44];
 
 /** pushes background arch bookshelves into atmospheric haze so walkable foreground ledges pop cleanly in greyscale */
 function recede(amt = 0.44, aoCap = 0.66): void {
@@ -22,17 +21,6 @@ function recede(amt = 0.44, aoCap = 0.66): void {
   px.ao = Math.min(px.ao, aoCap);
   px.nx *= 0.5;
   px.ny *= 0.5;
-}
-
-function shaftStrata(x: number, y: number, k: Bay): void {
-  const b = Math.floor(y / 12), n = y - b * 12;
-  const step = 26, sx = x + ((b & 1) * 13) + ((hash(b, 81) * 7) | 0), col = Math.floor(sx / step), m = sx - col * step;
-  const q = hash(col, b, 83);
-  if (n === 0 || m === 0) { lay(MORTAR, 0, 0, 0.48); return; }
-  lay(q > 0.45 ? SHAFT_SLATE : SHAFT_DARK, m === 1 ? -0.45 : m === step - 1 ? 0.45 : 0, n === 1 ? -0.65 : n === 11 ? 0.5 : 0, n > 10 ? 0.52 : 0.72);
-  toward(k.tone.deep[(q * 4) | 0], 0.28);
-  if (hash(x >> 2, 84) > 0.86) px.ao *= 0.8;
-  else if (hash(x >> 1, y >> 1, 85) > 0.97) px.ao *= 0.56;
 }
 
 /** exact shared tear around x 58..71 so belfry, crossing and cistern align */

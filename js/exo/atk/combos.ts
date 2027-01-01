@@ -4,9 +4,9 @@
    so a portal is one cut in that trail: links go in one side and come out the other. */
 import type { Attack, Gun, Hz, Mech, MechId, Script, Tone } from '../types.ts';
 import { BOX, TAU } from '../types.ts';
-import { turnTo } from '../hz.ts';
 import { CLOSE_RATE, OPEN_RATE, scaleOf } from '../mech.ts';
 import type { Ctx } from '../sim.ts';
+import { fly } from './twins.ts';
 
 type P = [number, number];
 type Pose = (s: number) => P;
@@ -175,12 +175,6 @@ function* feed(c: Ctx, hand: number, to: () => P, n: number): Script {
 /* ---------------------------------------------------------------- the eyes -------------------------- */
 
 const eyeTone = (id: Eye): Tone => id === 'artemis' ? 'orange' : 'green';
-function fly(c: Ctx, m: Mech, x: number, y: number, k = 0.07, look?: number): void {
-  const ox = m.vx, oy = m.vy;
-  c.near(m, x, y, k);
-  m.flame = Math.min(1, Math.hypot(m.vx - ox, m.vy - oy) * 0.4 + Math.hypot(m.vx, m.vy) * 0.05);
-  m.a = turnTo(m.a, look ?? c.aim(m.x, m.y), 0.12);
-}
 /** both eyes hold their posts until the thread is stopped */
 function hover(c: Ctx, at: (id: Eye) => P, k = 0.08) {
   return c.go((function* (): Script { for (;;) { for (const id of ['artemis', 'apollo'] as Eye[]) fly(c, c.m(id), ...at(id), k); yield; } })());

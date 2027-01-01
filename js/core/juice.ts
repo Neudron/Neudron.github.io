@@ -472,6 +472,33 @@ var degrade = 0;   /* 0..2, set by perf.js when frame time collapses; never touc
     ctx.globalAlpha = 1;
   }
 
+  function drawPartsPixi(root, dt) {
+    if (!NEU.gfx || !NEU.gfx.pixi) return;
+    var g = new NEU.gfx.pixi.Graphics(), stack = [], hasPath = false, cx = 0, cy = 0, cr = 0, any = false;
+    var jctx: any = {
+      globalAlpha: 1, fillStyle: '#FFFFFF', strokeStyle: '#FFFFFF', lineWidth: 1,
+      save: function () { stack.push(jctx.globalAlpha); },
+      restore: function () { if (stack.length) jctx.globalAlpha = stack.pop(); },
+      beginPath: function () { hasPath = false; },
+      arc: function (x, y, r) { cx = x; cy = y; cr = r; hasPath = true; },
+      stroke: function () {
+        if (hasPath && cr > 0 && jctx.globalAlpha > 0) {
+          g.circle(cx, cy, cr).stroke({ color: jctx.strokeStyle, alpha: jctx.globalAlpha, width: jctx.lineWidth });
+          any = true;
+        }
+        hasPath = false;
+      },
+      fillRect: function (x, y, w, h) {
+        if (w && h && jctx.globalAlpha > 0) {
+          g.rect(x, y, w, h).fill({ color: jctx.fillStyle, alpha: jctx.globalAlpha });
+          any = true;
+        }
+      }
+    };
+    drawParts(jctx, dt);
+    if (any) root.addChild(g);
+  }
+
   /* ── DOM shake ──────────────────────────────────────────────────
      For the page itself, which is not a canvas. Same trauma source, so
      a hit that shakes the fight also shakes the page if both are up. */
@@ -619,7 +646,7 @@ var degrade = 0;   /* 0..2, set by perf.js when frame time collapses; never touc
   NEU.juice = {
     hit: hit, held: held, frozen: frozen, pause: pause, popEl: popEl, shatter: shatter,
     begin: begin, end: end, offset: offset, overlay: overlay,
-    burst: burst, boom: boom, drawParts: drawParts,
+    burst: burst, boom: boom, drawParts: drawParts, drawPartsPixi: drawPartsPixi,
     pop: pop, backOut: backOut, outCubic: outCubic,
     shakeEl: shakeEl,
     setNoShake: function (on) { customNoShake = !!on; },

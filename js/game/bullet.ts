@@ -956,32 +956,6 @@
     if (any) { g.fill(PAL.ui); root.addChild(g); }
     grazeSparks = keep;
   }
-  function drawJuicePartsPixi(root, dt) {
-    if (!NEU.juice || !NEU.juice.drawParts) return;
-    var g = new NEU.gfx.pixi.Graphics(), stack = [], hasPath = false, cx = 0, cy = 0, cr = 0, any = false;
-    var jctx: any = {
-      globalAlpha: 1, fillStyle: '#FFFFFF', strokeStyle: '#FFFFFF', lineWidth: 1,
-      save: function () { stack.push(jctx.globalAlpha); },
-      restore: function () { if (stack.length) jctx.globalAlpha = stack.pop(); },
-      beginPath: function () { hasPath = false; },
-      arc: function (x, y, r) { cx = x; cy = y; cr = r; hasPath = true; },
-      stroke: function () {
-        if (hasPath && cr > 0 && jctx.globalAlpha > 0) {
-          g.circle(cx, cy, cr).stroke({ color: jctx.strokeStyle, alpha: jctx.globalAlpha, width: jctx.lineWidth });
-          any = true;
-        }
-        hasPath = false;
-      },
-      fillRect: function (x, y, w, h) {
-        if (w && h && jctx.globalAlpha > 0) {
-          g.rect(x, y, w, h).fill({ color: jctx.fillStyle, alpha: jctx.globalAlpha });
-          any = true;
-        }
-      }
-    };
-    NEU.juice.drawParts(jctx, dt);
-    if (any) root.addChild(g);
-  }
   function drawPixi() {
     var gfx = NEU.gfx, pixi = gfx.pixi, stage = gfx.root('bullet');
     var w: any = VW, h = VH;
@@ -1014,7 +988,7 @@
     }
 
     for (var q = 0; q < blasters.length; q++) drawBlasterPixi(shakeRoot, blasters[q]);
-    if (NEU.juice) drawJuicePartsPixi(shakeRoot, 1 / 60);
+    if (NEU.juice && NEU.juice.drawPartsPixi) NEU.juice.drawPartsPixi(shakeRoot, 1 / 60);
     drawGrazeSparksPixi(shakeRoot);
 
     var boxClip = new pixi.Container();

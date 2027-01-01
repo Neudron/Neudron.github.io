@@ -13,7 +13,7 @@ const TIMBER: readonly RGB[] = [[80, 62, 64], [98, 76, 74], [64, 50, 56], [116, 
 const CHALK: RGB = [132, 124, 118];
 
 /** straight coursed dark interior shaft masonry seen inside the torn bell shaft (y < 27*16), darkened by depth */
-function shaftStrata(x: number, y: number, k: Bay): void {
+export function shaftStrata(x: number, y: number, k: Bay): void {
   const b = Math.floor(y / 12), n = y - b * 12;
   const step = 26, sx = x + ((b & 1) * 13) + ((hash(b, 81) * 7) | 0), col = Math.floor(sx / step), m = sx - col * step;
   const q = hash(col, b, 83);

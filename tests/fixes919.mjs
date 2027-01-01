@@ -220,7 +220,7 @@ console.log('\n3. hitbox honesty: focus core, graze ring, phase wipe + i-frames'
 console.log('\n4. z-order: particles under bullets, small/fast above large/slow');
 {
   const drawBody = BUL.slice(BUL.indexOf('function drawPixi() {'), BUL.indexOf('/* ── start / finish'));
-  const iParts = drawBody.indexOf('drawJuicePartsPixi(shakeRoot');
+  const iParts = drawBody.indexOf('drawPartsPixi(shakeRoot');
   const iGraze = drawBody.indexOf('drawGrazeSparksPixi(shakeRoot);');
   const iBullets = drawBody.indexOf('dm.syncPool(bulletLayer');
   const iFX = drawBody.indexOf('dm.drawFXPixi(shakeRoot');

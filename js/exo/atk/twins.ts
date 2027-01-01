@@ -12,7 +12,7 @@ const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.m
 const lensAt = (m: Mech): [number, number] => [m.x + Math.cos(m.a) * 62, m.y + Math.sin(m.a) * 62];
 
 /** one tick of thruster flight: inertia toward a point, eye on the soul unless told otherwise */
-function fly(c: Ctx, m: Mech, x: number, y: number, k = 0.07, look?: number): void {
+export function fly(c: Ctx, m: Mech, x: number, y: number, k = 0.07, look?: number): void {
   const ox = m.vx, oy = m.vy;
   c.near(m, x, y, k);
   m.flame = Math.min(1, Math.hypot(m.vx - ox, m.vy - oy) * 0.4 + Math.hypot(m.vx, m.vy) * 0.05);
