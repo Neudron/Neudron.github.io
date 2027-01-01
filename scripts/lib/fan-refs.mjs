@@ -4,7 +4,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { readSource } from './source.mjs';
 
 export function fanRefs(root) {
   const out = [];
@@ -12,8 +11,9 @@ export function fanRefs(root) {
     { cwd: root, encoding: 'utf8' });
   for (const f of list.split('\0')) {
     if (!f) continue;
-    const text = f.startsWith('js/') && /\.(?:js|ts)$/.test(f)
-      ? readSource(path.join(root, f)) : fs.readFileSync(path.join(root, f), 'utf8');
+    /* String literals like 'fan/...' are unchanged by TS type stripping; reading raw text skips 280+ strip hashes. */
+    const text = fs.readFileSync(path.join(root, f), 'utf8');
+    if (!text.includes('fan/')) continue;
     for (const m of text.matchAll(/['"]fan\/[^'"]+\.png['"]/g)) out.push(m[0].slice(1, -1));
   }
   return out;

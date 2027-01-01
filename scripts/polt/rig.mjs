@@ -3,6 +3,7 @@
    Parts turn on an 8x scale2x copy and each frame is shrunk back by mode, so the small sprite is never rotated (codixel 2.3).
    CODIXEL=/path/to/codixel/core/pixel.js if it is not at the usual place. */
 import { createRequire } from 'node:module';
+import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import fs from 'node:fs'; import path from 'node:path';
 import { CELL, POSES } from '../../js/polt/gfx/rig-atlas.ts';
 const ROOT = path.resolve(import.meta.dirname, '../..'), P = createRequire(import.meta.url)(process.env.CODIXEL || '/home/neu/git/tools/codixel/core/pixel.js');
@@ -102,12 +103,23 @@ const BAKE = {
 const big = (pose, red) => Object.fromEntries(Object.entries(pose).filter(([n]) => !(red && n.startsWith('arm'))).map(([n, v]) => [n, typeof v === 'number' ? v : { a: v.a || 0, dx: Math.round(v.dx || 0) * K, dy: Math.round(v.dy || 0) * K }]));
 const hash = (x, y) => { let n = x * 374761393 + y * 668265263; n = (n ^ (n >>> 13)) * 1274126177; return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
 
+const SHR_K = new Uint32Array(36), SHR_N = new Uint8Array(36);
 function shrink(src) {
-  const o = new P.Buf(src.w / K, src.h / K), n = new Map();
+  const o = new P.Buf(src.w / K, src.h / K), sw = src.w, spx = src.px, opx = o.px, half = ((K - 2) * (K - 2)) >> 1;
   for (let y = 0; y < o.h; y++) for (let x = 0; x < o.w; x++) {
-    n.clear(); let solid = 0, best = 0, bn = 0;
-    for (let j = 1; j < K - 1; j++) for (let i = 1; i < K - 1; i++) { const v = src.px[(y * K + j) * src.w + x * K + i]; if (!(v >>> 24)) continue; solid++; const c = (n.get(v) || 0) + 1; n.set(v, c); if (c > bn) { bn = c; best = v; } }
-    if (solid * 2 >= (K - 2) * (K - 2)) o.px[y * o.w + x] = best;
+    let solid = 0, best = 0, bn = 0, len = 0;
+    const y0 = y * K, x0 = x * K;
+    for (let j = 1; j < K - 1; j++) {
+      const row = (y0 + j) * sw + x0;
+      for (let i = 1; i < K - 1; i++) {
+        const v = spx[row + i]; if (!(v >>> 24)) continue;
+        solid++;
+        let k = 0; while (k < len && SHR_K[k] !== v) k++;
+        if (k === len) { SHR_K[len] = v; SHR_N[len++] = 1; if (1 > bn) { bn = 1; best = v; } }
+        else { const c = ++SHR_N[k]; if (c > bn) { bn = c; best = v; } }
+      }
+    }
+    if (solid >= half) opx[y * o.w + x] = best;
   }
   return o;
 }
@@ -157,64 +169,83 @@ function frame(phase, pose, i) {
   return out;
 }
 
-/* ── bake ── */
-const names = Object.keys(POSES), atlas = [], cells = [];
-for (let ph = 0; ph < 3; ph++) {
-  const at = new P.Buf(CELL * 8, CELL * names.length);
-  cells[ph] = {};
-  names.forEach((pose, row) => {
-    cells[ph][pose] = Array.from({ length: POSES[pose] }, (_, i) => frame(ph, pose, i));
-    cells[ph][pose].forEach((b, i) => { for (let y = 0; y < CELL; y++) for (let x = 0; x < CELL; x++) at.px[(row * CELL + y) * at.w + i * CELL + x] = b.px[y * CELL + x]; });
-  });
-  P.save(at, `${OUT}/body${ph}.png`); atlas.push(at);
-}
-
-/* ── sheets to look at: ruler + owner map, then every pose at 1x and 4x beside the original ── */
-const owners = [];
-for (const f of [0, 4, 8]) {
-  const rig = rigOf(frames[f], f === 8, 1), own = P.ruler(rig.ownerMap(), 8, { step: 5 });
-  rig.drawBones(own, 0, 0, {}, { scale: 8 }); owners.push({ label: 'F' + f, buf: own }); if (f === 0) owners.push(rig.legend());
-}
-P.save(P.sheet(owners, { cols: 4 }), VIEW + '/owners.png');
+/* ── bake helpers (shared by main thread and phase/gear workers) ── */
+const names = Object.keys(POSES);
 const bg = (b) => { const o = new P.Buf(b.w, b.h); o.clear([9, 8, 14]); for (let i = 0; i < b.px.length; i++) if (b.px[i] >>> 24) o.px[i] = b.px[i]; return o; };
 const orig = (f) => { const o = new P.Buf(CELL, CELL); o.clear([9, 8, 14]); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (frames[f].px[y * W + x] >>> 24) o.pset(CELL / 2 - 22 + x, CELL / 2 - 37 + y, frames[f].px[y * W + x]); return o; };
-for (let ph = 0; ph < 3; ph++) for (const [part, list] of [['a', names.slice(0, 4)], ['b', names.slice(4)]]) {
-  const items = [];
-  for (const pose of list) { items.push({ label: 'ORIG', buf: orig(ph * 4) }); for (let i = 0; i < 8; i++) { const b = cells[ph][pose][i]; items.push({ label: i ? '' : pose.toUpperCase(), buf: b ? bg(b) : new P.Buf(CELL, CELL) }); } }
-  P.save(P.sheet(items, { cols: 9, scale: 3, gap: 4 }), `${VIEW}/poses${ph}${part}.png`);
-}
-const one = [];
-for (let ph = 0; ph < 3; ph++) { one.push(orig(ph * 4)); for (const pose of names) one.push(bg(cells[ph][pose][Math.min(POSES[pose] - 1, pose === 'dying' || pose === 'hang' ? 2 : 3)])); }
-P.save(P.sheet(one, { cols: names.length + 1, scale: 1, gap: 4 }), VIEW + '/poses-1x.png');
 
-/* ── claws and chain links: 32px cells, 32 columns of angle. Rows are GEAR in js/polt/gfx/rig-atlas.ts ── */
-const load = (f, w, h, oy = 0) => { const s = P.load(`${ROOT}/img/act4/calamity/${f}.png`), o = new P.Buf(w, h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) o.px[y * w + x] = s.px[(oy + y * 2) * s.w + x * 2]; return o; };
-const link = load('PolterghastChain', 10, 13), pair = new P.Buf(10, 23), claws = [load('PolterghastHook', 22, 22), load('PolterghastHook', 22, 22, 44)];
-/* two links in one piece: half the sprites a chain costs */
-for (const y0 of [0, 10]) for (let y = 0; y < 13; y++) for (let x = 0; x < 10; x++) if (link.px[y * 10 + x] >>> 24) pair.px[(y0 + y) * 10 + x] = link.px[y * 10 + x];
-const HIS = [col(6, 106, 255), col(0, 140, 244), col(35, 200, 254), col(140, 238, 255), col(196, 247, 255), col(223, 255, 249)];
-/* idle chains are bone-teal ghost iron so they never compete with what hurts; gold is only for what the axe cuts */
-const TINT = {
-  iron: [col(22, 34, 48), col(30, 48, 62), col(44, 70, 86), col(66, 102, 116), col(96, 136, 146), col(122, 162, 168)],
-  gold: [col(122, 70, 18), col(176, 112, 26), col(230, 166, 52), col(255, 211, 106), col(255, 232, 160), col(255, 244, 204)],
-  dead: [col(24, 34, 46), col(32, 48, 62), col(46, 68, 82), col(66, 94, 106), col(90, 120, 130), col(112, 142, 150)]
-};
-const tint = (b, t) => { const o = new P.Buf(b.w, b.h); b.px.forEach((v, i) => { const n = HIS.indexOf(v); o.px[i] = t && n >= 0 ? t[n] : v; }); return o; };
-const rim = (b, c) => { const o = new P.Buf(b.w, b.h); o.px.set(b.px); for (let y = 1; y < b.h - 1; y++) for (let x = 1; x < b.w - 1; x++) { const i = y * b.w + x; if (!(b.px[i] >>> 24) && [i - 1, i + 1, i - b.w, i + b.w].some((j) => b.px[j] >>> 24)) o.px[i] = c; } return o; };
-function turned(src, a) {
-  const up = scale2x(scale2x(scale2x(src))), rig = new P.Rig(up).bone('all', null, up.w / 2, up.h / 2, up.w / 2, 0).bind({ joint: 0 }), c = new P.Buf(32 * K, 32 * K);
-  rig.draw(c, 16 * K - up.w / 2, 16 * K - up.h / 2, { all: a });
-  return tidy(shrink(c), 4);
-}
-const GEARS = [[pair, TINT.iron, Math.PI], [pair, TINT.gold, Math.PI], [link, TINT.dead, Math.PI], [claws[1], null, TAU], [claws[0], null, TAU], [claws[0], TINT.gold, TAU], [claws[0], TINT.dead, TAU], [link, TINT.iron, Math.PI]];
-const gear = new P.Buf(32 * 32, 32 * GEARS.length);
-GEARS.forEach(([src, t, turn], row) => {
-  for (let i = 0; i < 32; i++) {
-    let b = turned(tint(src, t), turn * i / 32);
-    if (row === 5) b = rim(b, TINT.gold[3]);
-    for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) gear.px[(row * 32 + y) * gear.w + i * 32 + x] = b.px[y * 32 + x];
+function bakePhase(ph) {
+  const at = new P.Buf(CELL * 8, CELL * names.length), phaseCells = {};
+  names.forEach((pose, row) => {
+    phaseCells[pose] = Array.from({ length: POSES[pose] }, (_, i) => frame(ph, pose, i));
+    phaseCells[pose].forEach((b, i) => { for (let y = 0; y < CELL; y++) for (let x = 0; x < CELL; x++) at.px[(row * CELL + y) * at.w + i * CELL + x] = b.px[y * CELL + x]; });
+  });
+  P.save(at, `${OUT}/body${ph}.png`);
+  for (const [part, list] of [['a', names.slice(0, 4)], ['b', names.slice(4)]]) {
+    const items = [];
+    for (const pose of list) { items.push({ label: 'ORIG', buf: orig(ph * 4) }); for (let i = 0; i < 8; i++) { const b = phaseCells[pose][i]; items.push({ label: i ? '' : pose.toUpperCase(), buf: b ? bg(b) : new P.Buf(CELL, CELL) }); } }
+    P.save(P.sheet(items, { cols: 9, scale: 3, gap: 4 }), `${VIEW}/poses${ph}${part}.png`);
   }
-});
-P.save(gear, OUT + '/gear.png');
-P.save(P.sheet([bg(gear)], { scale: 4 }), VIEW + '/gear.png');
-console.log('baked', OUT, 'sheets in', VIEW);
+  return names.map((pose) => phaseCells[pose][Math.min(POSES[pose] - 1, pose === 'dying' || pose === 'hang' ? 2 : 3)].px);
+}
+
+function bakeGear() {
+  /* ── claws and chain links: 32px cells, 32 columns of angle. Rows are GEAR in js/polt/gfx/rig-atlas.ts ── */
+  const load = (f, w, h, oy = 0) => { const s = P.load(`${ROOT}/img/act4/calamity/${f}.png`), o = new P.Buf(w, h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) o.px[y * w + x] = s.px[(oy + y * 2) * s.w + x * 2]; return o; };
+  const link = load('PolterghastChain', 10, 13), pair = new P.Buf(10, 23), claws = [load('PolterghastHook', 22, 22), load('PolterghastHook', 22, 22, 44)];
+  /* two links in one piece: half the sprites a chain costs */
+  for (const y0 of [0, 10]) for (let y = 0; y < 13; y++) for (let x = 0; x < 10; x++) if (link.px[y * 10 + x] >>> 24) pair.px[(y0 + y) * 10 + x] = link.px[y * 10 + x];
+  const HIS = [col(6, 106, 255), col(0, 140, 244), col(35, 200, 254), col(140, 238, 255), col(196, 247, 255), col(223, 255, 249)];
+  /* idle chains are bone-teal ghost iron so they never compete with what hurts; gold is only for what the axe cuts */
+  const TINT = {
+    iron: [col(22, 34, 48), col(30, 48, 62), col(44, 70, 86), col(66, 102, 116), col(96, 136, 146), col(122, 162, 168)],
+    gold: [col(122, 70, 18), col(176, 112, 26), col(230, 166, 52), col(255, 211, 106), col(255, 232, 160), col(255, 244, 204)],
+    dead: [col(24, 34, 46), col(32, 48, 62), col(46, 68, 82), col(66, 94, 106), col(90, 120, 130), col(112, 142, 150)]
+  };
+  const tint = (b, t) => { const o = new P.Buf(b.w, b.h); b.px.forEach((v, i) => { const n = HIS.indexOf(v); o.px[i] = t && n >= 0 ? t[n] : v; }); return o; };
+  const rim = (b, c) => { const o = new P.Buf(b.w, b.h); o.px.set(b.px); for (let y = 1; y < b.h - 1; y++) for (let x = 1; x < b.w - 1; x++) { const i = y * b.w + x; if (!(b.px[i] >>> 24) && [i - 1, i + 1, i - b.w, i + b.w].some((j) => b.px[j] >>> 24)) o.px[i] = c; } return o; };
+  const GEARS = [[pair, TINT.iron, Math.PI], [pair, TINT.gold, Math.PI], [link, TINT.dead, Math.PI], [claws[1], null, TAU], [claws[0], null, TAU], [claws[0], TINT.gold, TAU], [claws[0], TINT.dead, TAU], [link, TINT.iron, Math.PI]];
+  const gear = new P.Buf(32 * 32, 32 * GEARS.length);
+  /* Hoist tint + 3x scale2x + Rig.bind once per gear row (8 binds instead of 256). */
+  GEARS.forEach(([src, t, turn], row) => {
+    const up = scale2x(scale2x(scale2x(tint(src, t)))), rig = new P.Rig(up).bone('all', null, up.w / 2, up.h / 2, up.w / 2, 0).bind({ joint: 0 });
+    const c = new P.Buf(32 * K, 32 * K);
+    for (let i = 0; i < 32; i++) {
+      c.px.fill(0);
+      rig.draw(c, 16 * K - up.w / 2, 16 * K - up.h / 2, { all: turn * i / 32 });
+      let b = tidy(shrink(c), 4);
+      if (row === 5) b = rim(b, TINT.gold[3]);
+      for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) gear.px[(row * 32 + y) * gear.w + i * 32 + x] = b.px[y * 32 + x];
+    }
+  });
+  P.save(gear, OUT + '/gear.png');
+  P.save(P.sheet([bg(gear)], { scale: 4 }), VIEW + '/gear.png');
+}
+
+if (!isMainThread && workerData?.rigJob) {
+  if (workerData.rigJob === 'gear') { bakeGear(); parentPort.postMessage({ ok: true }); }
+  else { const pxList = bakePhase(workerData.rigJob.ph); parentPort.postMessage({ ph: workerData.rigJob.ph, pxList }); }
+} else {
+  const runJob = (rigJob) => new Promise((res, rej) => {
+    const w = new Worker(new URL(import.meta.url), { workerData: { rigJob }, argv: process.argv.slice(2) });
+    let got = null;
+    w.on('message', (m) => { got = m; });
+    w.on('error', rej);
+    w.on('exit', (code) => code ? rej(new Error('rig worker exited ' + code)) : res(got));
+  });
+  const jobs = [runJob({ ph: 0 }), runJob({ ph: 1 }), runJob({ ph: 2 }), runJob('gear')];
+  const owners = [];
+  for (const f of [0, 4, 8]) {
+    const rig = rigOf(frames[f], f === 8, 1), own = P.ruler(rig.ownerMap(), 8, { step: 5 });
+    rig.drawBones(own, 0, 0, {}, { scale: 8 }); owners.push({ label: 'F' + f, buf: own }); if (f === 0) owners.push(rig.legend());
+  }
+  P.save(P.sheet(owners, { cols: 4 }), VIEW + '/owners.png');
+  const done = await Promise.all(jobs);
+  const one = [];
+  for (let ph = 0; ph < 3; ph++) {
+    one.push(orig(ph * 4));
+    for (const px of done[ph].pxList) { const b = new P.Buf(CELL, CELL); b.px.set(px); one.push(bg(b)); }
+  }
+  P.save(P.sheet(one, { cols: names.length + 1, scale: 1, gap: 4 }), VIEW + '/poses-1x.png');
+  console.log('baked', OUT, 'sheets in', VIEW);
+}

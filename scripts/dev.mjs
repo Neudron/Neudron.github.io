@@ -21,11 +21,15 @@ import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readSource, tsTwin } from './lib/source.mjs';
-import { build } from 'esbuild';
+import { context as esbuildContext } from 'esbuild';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.env.PORT || 3000);
-const IGNORE = new Set(['node_modules', '.git', 'dist', '.parity', 'memory', 'plans']);
+const IGNORE = new Set([
+  'node_modules', '.git', 'dist', '.parity', 'memory', 'plans', 'tests',
+  '.worktrees', '_sources', 'local-assets', '.opencode', '.claude', '.agents',
+  '.githooks', '_scripts', '.codegraph'
+]);
 const STUDIO = path.join(ROOT, 'plans', 'studio');   // what the developer menu (js/studio) saves
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
@@ -47,15 +51,55 @@ function scheduleReload() {
   debounce = setTimeout(() => { debounce = null; broadcast(); }, 200);
 }
 
-// recursive watcher, pruned to ignored dirs
+const DEV_BUNDLE = { '/__dev/gfx.js': 'js/render/gfx.ts', '/__dev/page-gfx.js': 'js/render/page.ts' };
+const bundleState = new Map();
+function markBundlesDirty(rel) {
+  if (!rel || /^js[\\/]/.test(rel) || rel === 'package.json') {
+    for (const st of bundleState.values()) st.dirty = true;
+  }
+}
+async function getDevBundle(urlPath) {
+  let st = bundleState.get(urlPath);
+  if (!st) {
+    st = { ctx: null, text: null, dirty: true, inflight: null };
+    bundleState.set(urlPath, st);
+  }
+  if (st.text !== null && !st.dirty) return st.text;
+  if (!st.inflight) {
+    st.inflight = (async () => {
+      try {
+        if (!st.ctx) {
+          st.ctx = await esbuildContext({
+            absWorkingDir: ROOT, entryPoints: [path.join(ROOT, DEV_BUNDLE[urlPath])],
+            bundle: true, format: 'iife', target: 'es2020', write: false, logLevel: 'silent'
+          });
+        }
+        st.dirty = false;
+        const r = await st.ctx.rebuild();
+        st.text = r.outputFiles[0].text;
+        return st.text;
+      } finally { st.inflight = null; }
+    })();
+  }
+  return st.inflight;
+}
+
+// Watch only top-level source dirs/files so Linux inotify never descends into node_modules, .git, tests or .worktrees.
 function watchDir(dir) {
-  try { fs.watch(dir, { recursive: true }, (ev, name) => {
-    if (!name) return;
-    const parts = name.split(path.sep);
-    if (parts.some((p) => IGNORE.has(p))) return;
-    if (name.endsWith('.timings.json')) return;
-    scheduleReload();
-  }); } catch { /* platform without recursive watch: fall back below */ }
+  let entries;
+  try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+  for (const e of entries) {
+    if (IGNORE.has(e.name)) continue;
+    const full = path.join(dir, e.name);
+    try {
+      fs.watch(full, { recursive: e.isDirectory() }, (_ev, name) => {
+        const rel = name ? path.join(e.name, String(name)) : e.name;
+        if (rel.endsWith('.timings.json')) return;
+        markBundlesDirty(rel);
+        scheduleReload();
+      });
+    } catch { /* platform without recursive watch */ }
+  }
 }
 watchDir(ROOT);
 
@@ -135,11 +179,9 @@ const server = http.createServer((req, res) => {
   /* The Pixi renderer (js/render/gfx.ts) is an ES-module bundle the build appends to the game chunk.
      Source pages never loaded it, so every Pixi-only scene (the walking engine) drew black on dev/LAN links. */
   /* the page renderer (js/render/page.ts) likewise: the background stars paint only through it */
-  const DEV_BUNDLE = { '/__dev/gfx.js': 'js/render/gfx.ts', '/__dev/page-gfx.js': 'js/render/page.ts' };
   if (DEV_BUNDLE[p]) {
-    build({ absWorkingDir: ROOT, entryPoints: [path.join(ROOT, DEV_BUNDLE[p])], bundle: true, format: 'iife',
-      target: 'es2020', write: false, logLevel: 'silent' })
-      .then((r) => { res.writeHead(200, { 'content-type': MIME['.js'], 'cache-control': 'no-store' }); res.end(r.outputFiles[0].text); })
+    getDevBundle(p)
+      .then((text) => { res.writeHead(200, { 'content-type': MIME['.js'], 'cache-control': 'no-store' }); res.end(text); })
       .catch((e) => { res.writeHead(500, { 'content-type': 'text/plain' }); res.end(String(e)); });
     return;
   }
@@ -169,5 +211,10 @@ server.listen(PORT, process.env.HOST || '127.0.0.1', () => {
   console.log(`dev: http://127.0.0.1:${PORT}  (SSE live reload on, Ctrl+C to stop)`);
 });
 server.on('error', (e) => { console.error('dev: ' + e.message); process.exit(1); });
-process.on('SIGINT', () => { server.close(); process.exit(0); });
-process.on('SIGTERM', () => { server.close(); process.exit(0); });
+const shutdown = () => {
+  for (const st of bundleState.values()) st.ctx?.dispose?.().catch(() => {});
+  server.close();
+  process.exit(0);
+};
+process.on('SIGINT', shutdown);
+process.on('SIGTERM', shutdown);

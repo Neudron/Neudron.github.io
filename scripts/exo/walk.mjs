@@ -5,7 +5,7 @@
 import path from 'node:path';
 import fs from 'node:fs';
 import os from 'node:os';
-import { execFile } from 'node:child_process';
+import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { pathToFileURL } from 'node:url';
 import { load } from './headless.mjs';
 const ROOT = path.resolve(import.meta.dirname, '../..'), T = 32;
@@ -64,19 +64,50 @@ export async function walk(NEU, room, ch, { seed = 1, hard = 0.46, max = 90 * 60
   }
   return { room, id: ch.id, reach: s.won, hits: s.stats.hits, by: s.stats.by, secs: s.t / 60, peak, orphans: orphans.size };
 }
-if (process.argv[1] === import.meta.filename) {
+async function runChamber(NEU, key, n, hard, skill) {
+  const [room, cid] = key.split('/');
+  const ch = NEU.gauntlet.specs[room].chambers.find((c) => c.id === cid);
+  const R = [];
+  for (let i = 1; i <= n; i++) R.push(await walk(NEU, room, ch, { seed: i, hard, skill }));
+  const lost = R.filter((r) => !r.reach).length, by = {};
+  for (const r of R) for (const k in r.by) by[k] = (by[k] || 0) + r.by[k];
+  const line = [
+    key.padEnd(18), ch.goal.padEnd(6), 'hits', (R.reduce((q, r) => q + r.hits, 0) / R.length).toFixed(1),
+    '| secs', (R.reduce((q, r) => q + r.secs, 0) / R.length).toFixed(0),
+    '| peak', Math.max(...R.map((r) => r.peak || 0)),
+    lost ? '| NOT REACHED x' + lost + ' ' + (R.find((r) => r.why)?.why || '') : '',
+    R.some((r) => r.orphans) ? '| BEAMS FROM NOWHERE ' + R.reduce((q, r) => q + (r.orphans || 0), 0) : '',
+    JSON.stringify(by)
+  ].join(' ');
+  return { lost, line };
+}
+if (!isMainThread && workerData?.exoWalkWorker) {
+  const NEU = await specs();
+  parentPort.on('message', async (j) => {
+    try { parentPort.postMessage({ idx: j.idx, ...(await runChamber(NEU, j.k, j.n, j.hard, j.skill)) }); }
+    catch (e) { parentPort.postMessage({ idx: j.idx, err: String(e?.stack || e).slice(0, 600) }); }
+  });
+} else if (isMainThread && process.argv[1] === import.meta.filename) {
   const NEU = await specs(), [id = 'all', n = '8', hard = '0.46', skill = '1'] = process.argv.slice(2); let bad = 0;
   const list = Object.values(NEU.gauntlet.specs).flatMap((p) => p.chambers.map((c) => p.room + '/' + c.id)).filter((k) => id === 'all' || k === id || k.startsWith(id + '/'));
-  if (list.length > 1) {   /* one process a chamber, half the cores */
-    const run = async () => { for (let k; (k = list.shift());) await new Promise((done) => execFile(process.execPath, [import.meta.filename, k, n, hard, skill], (e, out) => { if (e) bad++; process.stdout.write(out); done(); })); };
-    await Promise.all(Array.from({ length: Math.max(1, os.cpus().length >> 1) }, run)); process.exit(bad ? 1 : 0);
-  }
-  for (const room in NEU.gauntlet.specs) for (const ch of NEU.gauntlet.specs[room].chambers) {
-    if (room + '/' + ch.id !== list[0]) continue;
-    const R = []; for (let i = 1; i <= +n; i++) R.push(await walk(NEU, room, ch, { seed: i, hard: +hard, skill: +skill }));
-    const lost = R.filter((r) => !r.reach).length, by = {}; for (const r of R) for (const k in r.by) by[k] = (by[k] || 0) + r.by[k];
-    if (lost) bad++;
-    console.log((room + '/' + ch.id).padEnd(18), ch.goal.padEnd(6), 'hits', (R.reduce((q, r) => q + r.hits, 0) / R.length).toFixed(1), '| secs', (R.reduce((q, r) => q + r.secs, 0) / R.length).toFixed(0), '| peak', Math.max(...R.map((r) => r.peak || 0)), lost ? '| NOT REACHED x' + lost + ' ' + (R.find((r) => r.why)?.why || '') : '', R.some((r) => r.orphans) ? '| BEAMS FROM NOWHERE ' + R.reduce((q, r) => q + (r.orphans || 0), 0) : '', JSON.stringify(by));
+  const par = Math.min(list.length, +(process.env.PAR || Math.max(1, os.availableParallelism() - 2)));
+  if (list.length > 1 && par > 1) {
+    /* Persistent worker pool: each worker loads gauntlet + wing specs once instead of cold-spawning node per chamber. */
+    const jobs = list.map((k, idx) => ({ idx, k, n: +n, hard: +hard, skill: +skill })), out = new Array(jobs.length);
+    let next = 0;
+    await Promise.all(Array.from({ length: par }, () => new Promise((done) => {
+      let ended = false, closing = false;
+      const fin = () => { if (!ended) { ended = true; done(); } };
+      const w = new Worker(new URL(import.meta.url), { workerData: { exoWalkWorker: true } });
+      const send = () => { if (next < jobs.length) w.postMessage(jobs[next++]); else { closing = true; w.terminate().then(fin); } };
+      w.on('message', (m) => { if (m.err) { console.error(jobs[m.idx].k, m.err); bad++; } else { if (m.lost) bad++; out[m.idx] = m.line; } send(); });
+      w.on('error', (e) => { console.error(String(e)); bad++; fin(); });
+      w.on('exit', (code) => { if (!closing && code) bad++; fin(); });
+      send();
+    })));
+    for (const l of out) if (l) console.log(l);
+  } else {
+    for (const k of list) { const r = await runChamber(NEU, k, +n, +hard, +skill); if (r.lost) bad++; console.log(r.line); }
   }
   process.exit(bad ? 1 : 0);
 }

@@ -8,14 +8,17 @@ import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import path from 'node:path';
 import { FLAGS_OPEN } from './flags.mjs';
+import { ensureDevServer } from '../lib/shot.mjs';
 const ROOT = path.resolve(import.meta.dirname, '../..'), { chromium } = createRequire(ROOT + '/tests/package.json')('playwright-core');
 const a = process.argv.slice(2), opt = (k, d) => { const i = a.indexOf('--' + k); return i < 0 ? d : a[i + 1]; }, has = (k) => a.includes('--' + k);
 const valued = new Set(['size', 'wait', 'out', 'port']), spots = a.filter((s, i) => !s.startsWith('--') && !(a[i - 1]?.startsWith('--') && valued.has(a[i - 1].slice(2))));
 const list = spots.flatMap((s) => (s === 'all' ? Array.from({ length: 11 }, (_, i) => 'd' + i) : [s])), [vw, vh] = opt('size', '1280x720').split('x').map(Number);
-const out = path.resolve(opt('out', ROOT + '/plans/dungeon-mage/shots/game')), base = `http://127.0.0.1:${opt('port', 4512)}/`; fs.mkdirSync(out, { recursive: true });
+const out = path.resolve(opt('out', ROOT + '/plans/dungeon-mage/shots/game')); fs.mkdirSync(out, { recursive: true });
 if (!list.length) { console.log('which zone? d0..d10, x,y or all'); process.exit(1); }
+const srv = await ensureDevServer(opt('port', process.env.PORT || 4512)), base = `http://127.0.0.1:${srv.port}/`;
 
 const b = await chromium.launch({ executablePath: process.env.HOME + '/.cache/ms-playwright/chromium-1148/chrome-linux/chrome', args: ['--no-sandbox', '--enable-gpu', '--use-angle=gl-egl', '--ignore-gpu-blocklist', '--mute-audio'] });
+try {
 const c = await b.newContext({ viewport: { width: vw, height: vh } }), p = await c.newPage(), errs = [];
 p.on('pageerror', (e) => errs.push(String(e).slice(0, 300))); p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text().slice(0, 300)); });
 await p.goto(base + '?dev=' + encodeURIComponent('tp d0'), { waitUntil: 'load' });
@@ -39,4 +42,4 @@ for (const id of list) {
   const s = await p.evaluate(() => { const h = NEU.plat.hero(), f = __ft.slice(5).sort((x, y) => x - y); return { zone: NEU.dungeon.here(), tile: [+(h.x / 16).toFixed(1), +(h.y / 16).toFixed(1)], cam: NEU.plat.cam(), view: NEU.plat.view(), ms: [f[f.length >> 1], f[Math.floor(f.length * 0.95)]].map((v) => +(v || 0).toFixed(1)) }; });
   console.log(file, s.zone, 'hero', s.tile.join(','), 'cam', Math.round(s.cam.x / 16 * 10) / 10 + ',' + Math.round(s.cam.y / 16 * 10) / 10, s.view.scale + 'x', s.view.w + 'x' + s.view.h, 'ms', s.ms.join('/'), errs.length ? 'ERRORS ' + [...new Set(errs)].join(' | ') : '');
 }
-await b.close();
+} finally { await b.close(); srv.stop(); }

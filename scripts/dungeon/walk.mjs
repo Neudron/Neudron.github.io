@@ -1,14 +1,16 @@
 /* The real level, walked: js/act4/dungeon.ts with its things and foes running (jsdom, no picture). For each stage it finds the keys on the live kernel, then presses them through
    NEU.plat.step, strikes what has to be struck, and checks what the game says afterwards. The hero cannot be hurt here; route.mjs proves the ways, this proves the rules.
    node scripts/dungeon/walk.mjs [stage ...]    all stages at once on several cores, about a minute */
-import { execFile } from 'node:child_process';
+import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import os from 'node:os';
 import { distances, search } from './route.mjs';
 
 const T = 16, KEY = { L: 'left', R: 'right', U: 'up', D: 'down', J: 'jump', X: 'dash', G: 'grab' };
+let liveWin = null;
 /** a page with the game in it: open(zone or tile) and what a stage may do there */
 async function game(flags = []) {
-  const { boot } = await import('../../tests/lib/dgnpolt.mjs'), w = boot(), NEU = w.NEU, P = NEU.plat, C = NEU.cel, said = [];
+  liveWin?.close?.();
+  const { boot } = await import('../../tests/lib/dgnpolt.mjs'), w = liveWin = boot(), NEU = w.NEU, P = NEU.plat, C = NEU.cel, said = [];
   NEU.talk = (l) => said.push(...[].concat(l)); NEU.cheat = { god: true }; for (const f of flags) NEU.save.flag(f, 1);
   const step = (n, k = {}) => { for (let i = 0; i < n; i++) P.step(1 / 60, k); }, things = () => P.level0().entities, by = (t, id) => things().find((e) => e.t === t && (id === undefined || e.id === id || e.x === id));
   const g = {
@@ -73,13 +75,31 @@ const STAGES = {
 export const stages = Object.keys(STAGES);
 /** [{ name, bad, secs }], bad = '' when it passed */
 export async function walk(names = stages) {
-  const jobs = names.slice(), out = [], next = async () => {
-    for (let n = jobs.shift(); n; n = jobs.shift()) { const t = Date.now(); out.push({ name: n, ...await new Promise((ok) => execFile(process.execPath, ['--no-warnings', import.meta.filename], { env: { ...process.env, STAGE: n }, maxBuffer: 1e8 }, (e, so, se) => ok({ bad: e ? 'crashed: ' + (se || so).slice(-600) : JSON.parse(so.trim().split('\n').pop()), secs: (Date.now() - t) / 1000 }))) }); }
-  };
-  await Promise.all(Array.from({ length: Math.max(2, Math.min(8, os.availableParallelism() - 2)) }, next));
-  return out.sort((a, b) => names.indexOf(a.name) - names.indexOf(b.name));
+  const jobs = names.map((name, idx) => ({ idx, name })), out = new Array(jobs.length);
+  if (!jobs.length) return out;
+  /* Always isolate JSDOM stages inside pooled workers so w.terminate() tears down page timers cleanly. */
+  const par = Math.min(jobs.length, Math.max(1, +(process.env.PAR || Math.max(2, Math.min(8, os.availableParallelism() - 2)))));
+  let next = 0;
+  await Promise.all(Array.from({ length: par }, () => new Promise((done) => {
+    let ended = false, closing = false;
+    const fin = () => { if (!ended) { ended = true; done(); } };
+    const w = new Worker(new URL(import.meta.url), { workerData: { dgnWalkWorker: true } });
+    const send = () => { if (next < jobs.length) w.postMessage(jobs[next++]); else { closing = true; w.terminate().then(fin); } };
+    w.on('message', (m) => { out[m.idx] = m.r; send(); });
+    w.on('error', (e) => { console.error(String(e)); fin(); });
+    w.on('exit', (code) => { if (!closing && code) console.error('dungeon walk worker exited with ' + code); fin(); });
+    send();
+  })));
+  return out;
 }
-if (process.argv[1] === import.meta.filename) {
+if (!isMainThread && workerData?.dgnWalkWorker) {
+  parentPort.on('message', async (j) => {
+    const t = Date.now();
+    try { parentPort.postMessage({ idx: j.idx, r: { name: j.name, bad: await STAGES[j.name](), secs: (Date.now() - t) / 1000 } }); }
+    catch (e) { parentPort.postMessage({ idx: j.idx, r: { name: j.name, bad: 'crashed: ' + String(e?.stack || e).slice(-600), secs: (Date.now() - t) / 1000 } }); }
+    finally { liveWin?.close?.(); liveWin = null; }
+  });
+} else if (isMainThread && process.argv[1] === import.meta.filename) {
   if (process.env.STAGE) { const bad = await STAGES[process.env.STAGE](); console.log(JSON.stringify(bad)); process.exit(0); }
   const pick = process.argv.slice(2), R = await walk(pick.length ? stages.filter((s) => pick.some((p) => s.includes(p))) : stages);
   for (const r of R) console.log(r.bad ? 'FAIL' : 'ok  ', r.name, r.bad ? ': ' + r.bad : '', r.secs.toFixed(0) + ' s');

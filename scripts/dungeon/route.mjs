@@ -3,7 +3,7 @@
    node scripts/dungeon/route.mjs 2 3 --open   some legs, one state (--shut or --open)
    Movers stand still where they can be reached (pipes up, cages at their stops), the water is at the line that leg has, spikes kill, gates count as opened.
    Prints seconds of perfect play; exit 1 when a leg fails, or when he gets out of the belfry with floor 1 and its gate shut. scripts/dungeon/walk.mjs is the same on the running game. */
-import { execFile } from 'node:child_process';
+import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import os from 'node:os';
 import { H, SPAWN, W, ents, foes, g, lamps, plugs, solid } from '../../js/dungeon/map.ts';
 import { load } from '../polt/headless.mjs';
@@ -35,7 +35,14 @@ export function world(from, to, water, set, open, lock) {
   if (open) for (const p of plugs) for (let y = p.y0; y <= p.y1; y++) for (let x = p.x0; x <= p.x1; x++) G[y][x] = '.';
   const near = (x, y) => x > Math.min(from[0], to[0]) - 24 && x < Math.max(from[0], to[0]) + 24 && y > Math.min(from[1], to[1]) - 24 && y < Math.max(from[1], to[1]) + 12;
   const block = (x, y, w, h) => E.push({ t: 'barrier', x: x * 8, y: y * 8, w: w * 8, h: h * 8 });
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (G[y][x] === '=' && near(x, y)) E.push({ t: 'jumpThru', x: x * 8, y: y * 8, w: 8 });
+  /* Merge contiguous horizontal '=' tiles into single jumpThru bodies so cel physics loops far fewer entities. */
+  for (let y = 0; y < H; y++) for (let x = 0; x < W;) {
+    if (G[y][x] === '=' && near(x, y)) {
+      const x0 = x;
+      while (x < W && G[y][x] === '=' && near(x, y)) x++;
+      E.push({ t: 'jumpThru', x: x0 * 8, y: y * 8, w: (x - x0) * 8 });
+    } else x++;
+  }
   for (const e of ents) {
     if (!near(e.x, e.y)) continue;
     if (e.t === 'pipe') { const top = (e.set === 'A') === (set === 'A') ? e.hi : e.lo; block(e.x, top, 3, 45 - top); }
@@ -72,7 +79,7 @@ export function search(C, w, list = C.ents) {
         C.ahead.restore(n.s); let dead = false; const p = C.player;
         for (let f = 0; f < HOLD && !dead; f++) { C.step(k); dead = p.dead || w.spike(p.x >> 3, (p.y - 1) >> 3); }
         if (dead) continue;
-        const id = [p.x >> 1, p.y >> 1, Math.round(p.sx / 30), Math.round(p.sy / 30), p.dashes, +p.onGround, p.st].join(); if (seen.has(id)) continue; seen.add(id);
+        const id = `${p.x >> 1},${p.y >> 1},${Math.round(p.sx / 30)},${Math.round(p.sy / 30)},${p.dashes},${p.onGround ? 1 : 0},${p.st}`; if (seen.has(id)) continue; seen.add(id);
         const h = left(); best = Math.min(best, h); if (h <= (w.near ?? 2)) { const keys = [k]; for (let m = n; m.k; m = m.from) keys.unshift(m.k); return { ticks: n.f + HOLD, best, keys: keys.map((q) => [HOLD, q]) }; }
         next.push({ s: C.ahead.save(), h, f: n.f + HOLD, k, from: n });
       }
@@ -99,14 +106,35 @@ export async function leg(i, open) {
 /** every leg asked for, spread over the cores: [{ i, open, ok, ticks, best, name }] */
 export async function prove(only = [], states = [false, true]) {
   const jobs = [];
-  for (const open of states) for (let i = 0; i <= DROP + FINDS.length; i++) if ((!only.length || only.includes(i)) && (i < SHUT || (i === SHUT || i > DROP) === !open)) jobs.push({ i, open });
-  const out = [], next = async () => {
-    for (let j = jobs.shift(); j; j = jobs.shift()) out.push(await new Promise((ok, no) => execFile(process.execPath, ['--no-warnings', import.meta.filename], { env: { ...process.env, LEG: JSON.stringify(j) } }, (e, so, se) => e ? no(new Error('leg ' + j.i + ': ' + se.slice(0, 400))) : ok({ ...j, ...JSON.parse(so) }))));
-  };
-  await Promise.all(Array.from({ length: Math.max(2, Math.min(8, os.availableParallelism() - 2)) }, next));
+  for (const open of states) for (let i = 0; i <= DROP + FINDS.length; i++) if ((!only.length || only.includes(i)) && (i < SHUT || (i === SHUT || i > DROP) === !open)) jobs.push({ idx: jobs.length, i, open });
+  const par = Math.min(jobs.length, +(process.env.PAR || Math.max(2, Math.min(8, os.availableParallelism() - 2))));
+  const out = new Array(jobs.length);
+  if (par <= 1) {
+    for (const j of jobs) out[j.idx] = { i: j.i, open: j.open, ...(await leg(j.i, j.open)) };
+  } else {
+    /* Persistent worker pool: each worker imports map.ts and cel.ts once instead of cold-spawning node per leg. */
+    let next = 0, firstErr = null;
+    await Promise.all(Array.from({ length: par }, () => new Promise((done) => {
+      let ended = false, closing = false;
+      const fin = () => { if (!ended) { ended = true; done(); } };
+      const w = new Worker(new URL(import.meta.url), { workerData: { routeWorker: true } });
+      const send = () => { if (!firstErr && next < jobs.length) w.postMessage(jobs[next++]); else { closing = true; w.terminate().then(fin); } };
+      w.on('message', (m) => { if (m.err) { firstErr ||= new Error('leg ' + jobs[m.idx].i + ': ' + m.err); closing = true; w.terminate().then(fin); return; } out[m.idx] = m.r; send(); });
+      w.on('error', (e) => { firstErr ||= e; fin(); });
+      w.on('exit', (code) => { if (!closing && code) firstErr ||= new Error('route worker exited with ' + code); fin(); });
+      send();
+    })));
+    if (firstErr) throw firstErr;
+  }
   return out.sort((a, b) => +a.open - +b.open || a.i - b.i);
 }
-if (process.argv[1] === import.meta.filename) {
+if (!isMainThread && workerData?.routeWorker) {
+  await load();
+  parentPort.on('message', async (j) => {
+    try { parentPort.postMessage({ idx: j.idx, r: { i: j.i, open: j.open, ...(await leg(j.i, j.open)) } }); }
+    catch (e) { parentPort.postMessage({ idx: j.idx, err: String(e?.stack || e).slice(0, 400) }); }
+  });
+} else if (isMainThread && process.argv[1] === import.meta.filename) {
   if (process.env.LEG) { const { i, open } = JSON.parse(process.env.LEG); console.log(JSON.stringify(await leg(i, open))); process.exit(0); }
   const a = process.argv.slice(2), R = await prove(a.filter((x) => /^\d+$/.test(x)).map(Number), a.includes('--open') ? [true] : a.includes('--shut') ? [false] : [false, true]);
   for (const r of R) console.log(r.ok ? 'ok  ' : 'FAIL', r.open ? 'open' : 'shut', String(r.i).padStart(2), r.name.padEnd(30), r.ticks ? (r.ticks / 60).toFixed(1) + ' s' : r.best >= 1e6 ? 'walled in' : 'closest ' + r.best + ' tiles');
