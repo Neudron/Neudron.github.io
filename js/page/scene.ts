@@ -645,6 +645,7 @@ function init() {
       crackU.melt.value = act.melt; dark.visible = true; dark.material.uniforms.k.value = act.dark;
       shell.visible = inner.visible = act.melt < 0.98; if (backdrop) backdrop.visible = shell.visible;
       root.rotation.set(spinX * (1 - act.lift) + Math.sin(act.yaw * 0.5) * 0.22, spinY * (1 - act.lift) + act.yaw, 0);
+      root.position.x *= 0.85; offX = offY = offVX = offVY = wantX = wantY = 0;
       root.position.y = 0.22 + act.lift * 0.02; root.scale.setScalar(act.size);
       door.visible = false;
       placeCrack(); if (shell.visible) renderer.render(scene, camera); else small(scene, camera, art);
@@ -747,6 +748,18 @@ function init() {
   const WIDE = [0.07, 0.1, 0.14, 0.14], REACH = [0.55, 1.5, 2.4, 2.4], RIM = [0.4, 1.0, 1.62, 2.4];
   const CRACK_MS = 42;            // chrome alone redraws the glass 24 times a second, not every vsync
   let crackOn = false, crackSpeed = 0, crackDrawn = 0, acting = false;
+  let wantX = 0, wantY = 0, offX = 0, offY = 0, offVX = 0, offVY = 0;      /* px: the cube on the move */
+  function stepFloat(dt) {
+    if (!wantX && !wantY && !offX && !offY) return;
+    const W = 11, f = Math.exp(-W * dt), ax = offX - wantX, ay = offY - wantY, cx = offVX + W * ax, cy = offVY + W * ay;      /* critically damped, solved exactly */
+    offX = wantX + (ax + cx * dt) * f; offVX = (offVX - W * cx * dt) * f;
+    offY = wantY + (ay + cy * dt) * f; offVY = (offVY - W * cy * dt) * f;
+    if (!wantX && !wantY && Math.hypot(offX, offY) < 0.3 && Math.hypot(offVX, offVY) < 2) offX = offY = offVX = offVY = 0;
+    const px = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * camera.position.z / canvas.clientHeight;
+    root.position.x = offX * px; root.position.y -= offY * px;
+    root.rotation.z = -Math.max(-0.34, Math.min(0.34, offVX / innerHeight * 0.17));      /* it leans into a dash */
+    dirty = true;
+  }
   function crackPos() {
     if (!crackOn || NEU.heroT < 0.25) return null;
     _pos.copy(HUB).applyMatrix4(root.matrixWorld);
@@ -781,6 +794,8 @@ function init() {
       if (p && !reduce) { spill(p.x, p.y, 14 + n * 6, 420 + n * 130); gush = 0.9; }
       squash = 1; crackU.hit.value = 1; crackSpeed += 0.5 * n; if (!reduce) { velY -= 1.3 * n; velX -= 0.7 * n; }
     },
+    /* where the cube wants to hover, px off its place on the page (crack-duel.ts); 0, 0 is home */
+    float(x, y) { wantX = reduce ? 0 : x; wantY = reduce ? 0 : y; },
     drip(n) {
       const p = crackPos();
       if (p && !reduce) spill(p.x, p.y, n || 2, 240);
@@ -1105,6 +1120,7 @@ function init() {
       }
     }
 
+    stepFloat(dt);
     stepCrack(dt);
 
     /* Render only when the picture can have changed: a WebGL canvas keeps

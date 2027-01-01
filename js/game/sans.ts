@@ -1604,10 +1604,10 @@
       if (D.phase !== 'idle' && D.phase !== 'sleep') {
         D.throwAt(px, py);
         grabTap = true; carrySword(); return;
-      }
+      }                                                          /* a throw from here on has to land: the cube will not stand still */
       if (!c && Q && Q.over(x, y)) { NEU.crack.say('the bleeding side is turned away.'); grabTap = true; carrySword(); return; }
-      if (c && (Math.hypot(x - c.x, y - c.y) < c.r * 2.2 || (Q && Q.over(x, y)))) {
-        D.throwAt(px, py);
+      if (c && (Math.hypot(x - c.x, y - c.y) < innerHeight * 0.45 || (Q && Q.over(x, y)))) {
+        D.throwAt(px, py, x, y);
         grabTap = true; carrySword(); return;
       }
       putDown();

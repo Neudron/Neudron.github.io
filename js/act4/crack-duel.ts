@@ -8,6 +8,10 @@
      Round 2: cube-spin -> double-shove -> right-swat -> HIT 2!
      Round 3: left-swat -> claw-flick -> cube-spin -> double-shove -> HIT 3!
 
+   It never holds still, and it is a bad loser: it hovers, darts about and
+   slips out from under the first throws (DODGES) until it is out of breath.
+   Throw then, and land it on the corner. Three misses and it slows down.
+
    Click / press Enter during the glowing return window to volley it
    right back. Miss a volley and it returns safely to your hand. */
 (function () {
@@ -44,6 +48,30 @@
   let trailPts: { x: number; y: number }[] = [];
   let cv: HTMLCanvasElement | null = null, g: any = null, drawn = false;
   let pendingHit = false;
+  const DODGES = [1, 2, 3], BREATH = [2600, 2100, 1700], WINDOW = [680, 560, 460];
+  const TAUNT = ['too slow! it slipped right out.', 'missed again! it is having fun.', 'nothing but air! it shakes with laughter.'];
+  let dodges = 1, breath = 0, clock = 0, dartIn = 0, dartX = 0, dartY = 0, away: any = null, slipped = false, locked = 0, fury = 0;
+  const mercy = () => calm() || misses >= 3;
+
+  /* A figure of eight with sudden dashes, like an angry thing on a string. It hangs still only to take a hit. */
+  function dart(far: number) {
+    const s = H / 720, was = dartX, side = Math.abs(was) < 30 * s ? (Math.random() < 0.5 ? -1 : 1) : was > 0 ? -1 : 1;
+    dartX = side * (0.55 + Math.random() * 0.45) * far * s * (side < 0 ? 0.75 : 1);      /* the headline is on the left */
+    dartY = (Math.random() * 1.1 - 0.5) * far * 0.3 * s;
+  }
+  function move(ms: number) {
+    const Q = NEU.cubeCrack, r = clamp(round, 0, 2), s = H / 720;
+    if (!Q.float) return;
+    if (fury > 0) fury -= ms;
+    if (phase === 'stun' || phase === 'parry') { if (phase === 'stun') { dartX = dartY = 0; Q.float(0, 0); } return; }
+    if (phase === 'idle' && breath > 0) { breath -= ms; if (breath <= 0) { dodges = 1; dart(150); } }
+    const tired = breath > 0 || mercy(), k = tired ? 0.3 : 1;
+    clock += ms / 1000 * (tired ? 1.1 : 1.7 + r * 0.45);
+    if (!tired && (dartIn -= ms) <= 0) { dartIn = [1500, 1100, 800][r] * (0.7 + Math.random() * 0.6); dart([130, 180, 220][r]); }
+    if (tired) { dartX *= 0.95; dartY *= 0.95; }
+    const shake = fury > 0 ? Math.sin(fury * 0.05) * 26 * s : 0, pant = breath > 0 ? Math.sin(clock * 9) * 7 * s : 0;
+    Q.float(dartX + Math.sin(clock) * 46 * s * k + shake, dartY + Math.sin(clock * 2) * 22 * s * k + pant);
+  }
 
   const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
   const mix = (a: number, b: number, k: number) => a + (b - a) * k;
@@ -66,17 +94,18 @@
   function go(p: Phase, ms = Infinity) { phase = p; t = 0; span = ms; }
 
   /* Player throws the broken sword from (sx, sy) toward the wound, OR volleys it back! */
-  function throwAt(sx: number, sy: number) {
+  function throwAt(sx: number, sy: number, tx?: number, ty?: number) {
     const C = NEU.crack, c = (NEU.cubeCrack && NEU.cubeCrack.pos()) || (phase !== 'idle' && phase !== 'sleep' ? wound : null);
     if (!C || C.opened || !c) return null;
     wound = c;
     if (round !== C.clicks) { round = Math.min(2, C.clicks); stepIdx = 0; misses = 0; rally = 0; }
 
-    if (phase === 'fly' || phase === 'parry' || phase === 'stun') return 'busy';
+    if (phase === 'fly' || phase === 'parry' || phase === 'stun' || phase === 'miss') return 'busy';
 
     /* Counter-volley while the parried sword is coming back! */
     if (phase === 'return' || phase === 'volley') {
       const k = phase === 'volley' ? 1 : t / Math.max(1, span);
+      if (!mercy() && (locked > 0 || k < 0.6)) { locked = 260; return 'busy'; }      /* too early, and mashing keeps it shut */
       if (k < 0.35) return 'busy';
       rally++;
       from = { x: pos.x, y: pos.y };
@@ -95,6 +124,9 @@
     rally = 0;
     from = { x: sx, y: sy };
     to = { x: c.x, y: c.y };
+    /* off the corner it flies where it was sent; on it, the cube may still slip away */
+    away = tx != null && Math.hypot(tx - c.x, ty! - c.y) > c.r * 1.25 ? { x: tx, y: ty, off: true } : !mercy() && breath <= 0 && dodges > 0 ? { x: c.x, y: c.y, off: false } : null;
+    slipped = false;
     trailPts = [];
     const flyMs = calm() ? 500 : 430;
     sound('polt/claw-wind', 0.7);
@@ -104,8 +136,19 @@
 
   /* Sword arrives at the corner: the whole 3D cube shoves/spins and its big void arms swat it away! */
   function arrive() {
+    if (away) {                                       /* nothing there any more */
+      const off = away.off;
+      to = { x: away.x, y: away.y }; away = null; trailPts = [];
+      sound('scal/graze', 0.9);
+      if (off) { misses++; say(misses >= 3 ? 'it is getting sloppy. aim for the bleeding corner.' : 'wide! hit the bleeding corner, not the glass.'); }
+      else if (--dodges > 0) say(TAUNT[(DODGES[clamp(round, 0, 2)] - dodges + 2) % 3]);
+      else { breath = BREATH[clamp(round, 0, 2)]; say('it is out of breath. now!'); }
+      go('miss', 380);
+      return;
+    }
     const upcoming = nextKind();
     if (upcoming) {
+      breath = 0;                                     /* awake again: it keeps moving through the rally */
       kind = upcoming;
       impactKind = kind;
       parryClock = 0;
@@ -153,22 +196,26 @@
     const c = live || (busy ? wound : null);
     if (!C || C.opened || !c || c.y < 0 || c.y > H) { sleep(); return; }
     wound = c;
-    if (round !== C.clicks) { round = Math.min(2, C.clicks); stepIdx = 0; misses = 0; rally = 0; trailPts = []; parryClock = 999; go('idle'); }
+    if (round !== C.clicks) { round = Math.min(2, C.clicks); stepIdx = 0; misses = 0; rally = 0; trailPts = []; parryClock = 999; dodges = DODGES[round]; breath = 0; away = null; fury = round && !calm() ? 900 : 0; go('idle'); }
     if (phase === 'sleep') { go('idle'); say(IDLE_CUE[round]); }
 
     /* Respect hit-stop so the impact frame holds cleanly without jumping */
     const stepMs = (NEU.juice && NEU.juice.frozen && NEU.juice.frozen()) ? dt * 150 : dt * 1000;
-    t += stepMs;
+    t += stepMs; locked -= stepMs; move(stepMs);
     if (parryClock < parryDur) parryClock += stepMs;
 
     if (phase === 'idle') {
       pos = { x: at.x, y: at.y };
-      say(IDLE_CUE[round]);
+      say(breath > 0 ? 'it is out of breath. now!' : IDLE_CUE[round]);
     } else if (phase === 'fly') {
+      if (away && !away.off && !slipped && t / span > 0.5) {      /* at the last moment */
+        slipped = true; dart(260); dartIn = 900; if (NEU.cubeCrack.shove) NEU.cubeCrack.shove(dartX > 0 ? 5 : -5, 0, 0.9); sound('scal/dash-go-1', 0.6);
+      }
+      const goal = away || wound;
       const k = clamp(t / span), ek = inOut3(k);
       pos = {
-        x: mix(from.x, wound.x, ek),
-        y: mix(from.y, wound.y, ek) - Math.sin(k * Math.PI) * H * 0.11
+        x: mix(from.x, goal.x, ek),
+        y: mix(from.y, goal.y, ek) - Math.sin(k * Math.PI) * H * 0.11
       };
       trailPts.push({ x: pos.x, y: pos.y });
       if (trailPts.length > 8) trailPts.shift();
@@ -191,13 +238,13 @@
       trailPts.push({ x: pos.x, y: pos.y });
       if (trailPts.length > 7) trailPts.shift();
       spin -= (stepMs / 1000) * (calm() ? 300 : 920 + rally * 120);
-      if (t >= span) go('volley', calm() ? 960 : 680);
+      if (t >= span) go('volley', calm() ? 960 : mercy() ? 680 : WINDOW[clamp(round, 0, 2)]);
     } else if (phase === 'volley') {
       const bob = calm() ? 0 : Math.sin(t * 0.016) * 5;
       pos = { x: to.x, y: to.y + bob };
       spin -= (stepMs / 1000) * (calm() ? 160 : 420);
       if (t >= span) {
-        misses++; stepIdx = 0; rally = 0; trailPts = [];
+        misses++; stepIdx = 0; rally = 0; trailPts = []; dodges = Math.min(1, DODGES[round]);
         sound('scal/graze', 0.7);
         say('missed the volley! throw it again!');
         go('miss', 480);
@@ -220,7 +267,7 @@
   }
 
   function sleep() {
-    if (phase !== 'sleep') phase = 'sleep';
+    if (phase !== 'sleep') { phase = 'sleep'; dartX = dartY = 0; away = null; if (NEU.cubeCrack && NEU.cubeCrack.float) NEU.cubeCrack.float(0, 0); }
     pendingHit = false; cue = ''; trailPts = []; parryClock = 999;
     if (drawn && g && cv) { g.clearRect(0, 0, cv.width, cv.height); drawn = false; }
   }
@@ -315,7 +362,7 @@
     const wx = wound.x / cell, wy = wound.y / cell;
 
     /* Phase A: Anticipation wind-up while the thrown sword is approaching (last 48% of fly!) */
-    const incoming = phase === 'fly' ? nextKind() : null;
+    const incoming = phase === 'fly' && !away ? nextKind() : null;
     if (incoming && parryClock >= parryDur && t / Math.max(1, span) > 0.52) {
       const wk = in2((t / Math.max(1, span) - 0.52) / 0.48);
       const grow = out3(wk) * 0.85;
@@ -415,7 +462,7 @@
     drawBigArms(A, W, h, cell, u);
 
     /* 4. Glowing VOLLEY ring + rally pips around the returning sword */
-    if (phase === 'volley' || (phase === 'return' && t / span > 0.42)) {
+    if (phase === 'volley' || (phase === 'return' && t / span > 0.6)) {
       const sx = pos.x / cell, sy = pos.y / cell;
       const pulse = phase === 'volley' ? 1 - 0.3 * clamp(t / span) : 1.12;
       const R = 24 * u * pulse;
@@ -452,7 +499,7 @@
     step, sleep, throwAt, hold, consumeHit,
     get phase() { return phase; },
     get kind() { return impactKind; },
-    get isVolley() { return phase === 'volley' || (phase === 'return' && t / Math.max(1, span) > 0.42); },
+    get isVolley() { return phase === 'volley' || (phase === 'return' && t / Math.max(1, span) > 0.6); },
     get isNear() { return phase !== 'sleep'; },
     get wound() { return wound; }
   };
