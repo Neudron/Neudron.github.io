@@ -297,12 +297,22 @@
     return { sx, sy, h: { x: hx, y: hy, a, z, curl, wig: 0, bend, turn, lag: 0 } };
   }
 
+  /* Dark violet-ink liquid cuff where the arm emerges from the cube (no bright bone zig-zag) */
+  function drawCuff(A: any, x: number, y: number, a: number, r: number, k: number) {
+    const c = Math.cos(a), s = Math.sin(a), o: number[][] = [];
+    for (let i = 0; i <= 6; i++) {
+      const v = (i / 6 - 0.5) * 2, len = r * (0.3 + 0.55 * (i % 2 ? 1 : 0.55)) * k, w = r * 0.95 * v;
+      o.push([x + c * len - s * w, y + s * len + c * w]);
+    }
+    o.push([x - c * r * 0.35 - s * r * 0.95, y - s * r * 0.35 + c * r * 0.95], [x - c * r * 0.35 + s * r * 0.95, y - s * r * 0.35 - c * r * 0.95]);
+    A.paint(g, [o], INK, DEEP, 1.2);
+  }
+
   function drawBigArms(A: any, W: number, h: number, cell: number, u: number) {
     if (!A.arm) return;
     const box = NEU.cubeCrack && NEU.cubeCrack.box ? NEU.cubeCrack.box() : { x: wound.x - 90, y: wound.y - 90, half: 110 };
     const cx = box.x / cell, cy = box.y / cell, hw = box.half / cell;
     const wx = wound.x / cell, wy = wound.y / cell;
-    const nowS = performance.now() / 1000;
 
     /* Phase A: Anticipation wind-up while the thrown sword is approaching (last 48% of fly!) */
     const incoming = phase === 'fly' ? nextKind() : null;
@@ -315,7 +325,7 @@
       for (const side of sides) {
         const p = armPoseAt(incoming, side, 0.04 * wk, cx, cy, hw, wx, wy, cell, u, false);
         A.arm(g, p.sx, p.sy, p.h, p.h, side, u, grow, W, h);
-        if (A.collar) A.collar(g, p.sx, p.sy, Math.atan2(p.h.y - p.sy, p.h.x - p.sx), 18 * u, nowS, side + 5, grow);
+        drawCuff(A, p.sx, p.sy, Math.atan2(p.h.y - p.sy, p.h.x - p.sx), 17 * u, grow);
       }
       return;
     }
@@ -343,7 +353,7 @@
       const nowPose = armPoseAt(impactKind, side, swNow, cx, cy, hw, wx, wy, cell, u, flickClamp);
       const latePose = armPoseAt(impactKind, side, swLate, cx, cy, hw, wx, wy, cell, u, flickClamp);
       A.arm(g, nowPose.sx, nowPose.sy, nowPose.h, latePose.h, side, u, grow, W, h);
-      if (A.collar) A.collar(g, nowPose.sx, nowPose.sy, Math.atan2(nowPose.h.y - nowPose.sy, nowPose.h.x - nowPose.sx), 18 * u, nowS, side + 5, grow);
+      drawCuff(A, nowPose.sx, nowPose.sy, Math.atan2(nowPose.h.y - nowPose.sy, nowPose.h.x - nowPose.sx), 17 * u, grow);
     }
 
     /* Compact bone/violet impact burst right behind the sword contact point */
