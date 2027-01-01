@@ -46,7 +46,7 @@
   var DART_SPEED = 180, DART_ACC = 120, DART_CAP = 300, DART_R = 4;
   var DART_EVERY = 0.3;   /* spectacle, not a wall — one volley per
                              third-second keeps the spray dodgeable */
-  var GRAZE_R = 28, HIT_PAD = 8, CULL = 48;
+  var HIT_PAD = 8, CULL = 48;
 
   /* SepulcherBodyEnergyBall.cs — the body's own slow orbs, released from
      the heart beads toward the player. Art is already in sheets.js as

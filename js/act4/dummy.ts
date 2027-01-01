@@ -16,7 +16,7 @@
   if (NEU.dummy) return;
 
   var box = null, cv = null, g = null, readEl = null, resultEl = null;
-  var active = false, returnTo = null, weapon = null;
+  var active = false, weapon = null;
   var hits = 0, last = 0, before = null, openedBy = null;
   var img = null, wantImg = true;
   var timer = null;

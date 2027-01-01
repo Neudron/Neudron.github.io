@@ -1,7 +1,7 @@
 /* The machines as moving things: the worm's follow and whip, Ares' arms, depth and glow.
    Attack scripts write intent (x/y/a, want, tx/ty, ta, tz); this turns it into motion every tick. No drawing.
    Worm: WotM HadesBodyBehavior.cs:238-291. Arms: WotM AresHand.cs / AresBodyEternity.cs. */
-import type { Arm, Gun, Mech, MechId, Seg } from './types.ts';
+import type { Arm, Gun, Mech, MechId } from './types.ts';
 import { turnTo } from './hz.ts';
 
 export const SEGS = 30, GAP = 76;

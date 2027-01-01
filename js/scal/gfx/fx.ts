@@ -1,5 +1,5 @@
 /* Calamitas event VFX: 900-particle pixel pool, thin non-blooming shock rings, 3-beat choreographies, witch & soul guards. */
-import { Particle, ParticleContainer, Rectangle, Texture, type Container } from 'pixi.js';
+import { Particle, ParticleContainer, Rectangle, Texture } from 'pixi.js';
 import { pix, quad, type Quad } from '../../exo/gfx/post.ts';
 import type { ScalPost } from './post.ts';
 import { PLACE, RAMP, type Ev, type Frame, type Fx, type Layers, type RampId } from './types.ts';

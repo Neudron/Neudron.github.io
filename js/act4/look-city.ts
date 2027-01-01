@@ -13,7 +13,7 @@
   var KK = NEU.engineKinds, A = NEU.roomArt;
   if (!KK || !A) return;
 
-  var T = 16, sprite = A.sprite, blit = A.blit, blob = A.blob, stamp = A.stamp, hash = A.hash, W = A.W, roomOf = A.roomOf;
+  var T = 16, sprite = A.sprite, blit = A.blit, stamp = A.stamp, hash = A.hash, W = A.W, roomOf = A.roomOf;
   function Lk() { return NEU.engineLook; }
   function still() { return A.still(); }
   function has(id) { return !!(NEU.save && NEU.save.has && NEU.save.has(id)); }

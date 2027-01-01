@@ -63,7 +63,6 @@
   var PLAYER_W = 10, PLAYER_H = 8;   // the FEET box. smaller than the sprite.
   var REACH = 22;
   var STEP = 1 / 60;
-  var LOOKAHEAD = 20;         // u the camera leads along velocity
   var INTERACT_COOLDOWN = 500; // ms
 
   function look() { return NEU.engineLook || null; }

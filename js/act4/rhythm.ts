@@ -30,7 +30,6 @@
   var ctx = cv && cv.getContext ? cv.getContext('2d') : null;
   if (!ctx) { NEU.rhythm = { open: function () {} }; return; }
   var msg = document.getElementById('fnfMsg');
-  var hintEl: any = wrap.querySelector('.bh__keys');   /* the key hint: it rides the floor, off the valance */
   var won = false, winAt = 0;                    // set by win, cashed in by close
 
   var LANES = ['left', 'down', 'up', 'right'];
@@ -38,7 +37,6 @@
   var LIGHT   = ['#EBB0F7', '#B0EBF7', '#C9F7D0', '#F7B0C0'];
   var DARK    = ['#5E1C75', '#1C5E75', '#2A7038', '#751C33'];
   var INK = '#0E0818';
-  var PANEL = { rim: '#775577', acc: '#FFC90E' };
   var reduced = (window.NEU && window.NEU.motion) ? window.NEU.motion.reduced() : !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   /* NEU.motion (motion.js) is the one source; it can change live. */
   if (window.NEU && window.NEU.motion) window.NEU.motion.on(function (r) { reduced = r; dbgLog('rhythm.pulse', 'reduced-motion=' + (r ? 'on' : 'off')); });
@@ -64,7 +62,6 @@
   var TP_GAIN = [4, 2, 0, 0, 0];      /* TP per head: only a clean Good or Sick earns */
   var BREAK = [false, false, true, true, true];
   var HEALTH_MAX = 2;
-  var DRAIN_T = 0.55;                   /* s: how long a soul hit reads on the bar */
 
   /* The song book lives in merchant-score.ts (SONGS, songTiming, chartForSong). BPM, SEC, BREAK_AT,
      BREAK_RAW, RETURN_AT, SONG, DODGE and SECTIONS are live views of the ACTIVE song: applySong()
@@ -88,9 +85,6 @@
     SECTIONS = SEC.length; SONG = tm.duration; DODGE = tm.dodge;
   }
   applySong(0);
-  var PAT_GAP = [0.55, 1.0, 1.4, 2.75];   /* seconds between hazard spawns, per pattern (wall tuned for projection normalization) */
-  var PAT_NAME = ['Coin volley', 'Lobs', 'Ring', 'The wall'];
-  var PAT_COL = ['#E04A6B', '#4AC2E0', '#C24AE0', '#FFD34E'];
   var REF_SIDE_720 = 246;
   var REF_PROJ = REF_SIDE_720 / 320;
   function projStepScale(g?) { g = g || geom(); return REF_PROJ / g.boxScale; }
@@ -145,11 +139,11 @@
   Object.defineProperty(S, 'health', { enumerable: true, get: function () { return S.stylePct / 50; }, set: function (v) { S.stylePct = v * 50; } });
   var pops = [], splashes = [];
   var raf = 0, soulF = null, hazBreak = -1, lastBrk = 0, loopSrc = null;
-  var pendingWave = null, retFromX = 160, retFromY = 160, attempt = 0;
+  var pendingWave = null, attempt = 0;
   var releaseAt = -9, releaseAimAngle = 0;
   var strike = null;
-  var introOn = false, boomed = false, crowdCache = null;
-  var pausedAt = 0, msgCentered = false, lastDlgKey = '';
+  var introOn = false, boomed = false;
+  var msgCentered = false, lastDlgKey = '';
   var confirmAt = [[-9, -9, -9, -9], [-9, -9, -9, -9]];   /* [his, mine][lane], audio time */
   var singAt = [-9, -9], singLane = [0, 0];
 
@@ -2138,7 +2132,6 @@
   /* hazards and chart items are authored as grids, outlined with INK, and
      baked to canvases; the axe gets 8 pre-rotated frames (no ctx.rotate on
      pixel art). */
-  var artCache: any = {};
   /* Sprite baking (grids, flask, art()) lives in rhythm-art.ts (NEU.rhythmArt);
      this wrapper keeps the geom/sheet wiring rhythm.ts owns. */
   function art(C?, boxScale?) {

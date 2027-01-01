@@ -51,7 +51,6 @@
     '...#...'
   ];
 
-  var COL_SOUL = '#E23B55';
   var COL_BONE = '#EDE7DE';
   var COL_VOID = '#08080B';
   /* One authority for the true hitbox and the graze band. Every fight reads

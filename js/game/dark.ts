@@ -953,7 +953,7 @@
     drawPixi(now);
   }
 
-  var baked = null, grad = null, gradR = 0;
+  var baked = null;
   function bake() {
     var S = NEU.sheets || {};
     var fl = NEU.sheetReady && NEU.sheetReady(S.darkFloor);

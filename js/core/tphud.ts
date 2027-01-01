@@ -18,7 +18,7 @@
   'use strict';
 
   var NEU = window.NEU = window.NEU || {};
-  var el = null, fill = null, num = null, deltaEl = null, tierEl = null, chips = {}, hpEl = null, hpnEl = null, hpRowEl = null, useEl = null, clear = false, hs = 1, dock = false, hpShown = -1, hpMax = 0, useSig = '', hurtT = 0;
+  var el = null, fill = null, num = null, deltaEl = null, tierEl = null, chips = {}, hpEl = null, hpnEl = null, hpRowEl = null, useEl = null, clear = false, hs = 1, dock = false, hpShown = -1, hpMax = 0, hurtT = 0;
   var shown = 0, kit = null, chip = null, demo = false;
   var DEMO_KIT = {
     tp: 0.65,

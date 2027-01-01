@@ -6,7 +6,7 @@
   var KK = NEU.engineKinds, G = NEU.gauntlet;
   if (!KK || !KK.kind || !G) return;
   var T = 16, art = G.art, disc = G.disc, line = G.line;
-  var VOID = '#05040A', INKD = '#0B0910', BONE = '#EDE7DE', BONE2 = '#B9AFA6', BONE3 = '#6E655F', BLOOD = '#8E1F22', BLOOD2 = '#4A0F18', VIO = '#5B46A8', VIO2 = '#2C2358', GOLD = '#C9A24A';
+  var VOID = '#05040A', INKD = '#0B0910', BONE = '#EDE7DE', BONE2 = '#B9AFA6', BONE3 = '#6E655F', BLOOD = '#8E1F22', BLOOD2 = '#4A0F18', VIO = '#5B46A8', GOLD = '#C9A24A';
   var TONE: any = { red: '#C23440', violet: '#8C6CF0', gold: '#D8AE52', white: BONE };
 
   /* ── coats ── */

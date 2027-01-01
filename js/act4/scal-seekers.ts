@@ -33,7 +33,7 @@
   var VOLLEY_EVERY = 3;        // SoulSeekerSupreme.cs:143, shootRate = 180 frames
   var DART_SPEED   = 200;      // source velocity 5 T-px/frame = 300 T-px/s
   var DART_R       = 4;
-  var GRAZE_R = 28, HIT_PAD = 8, CULL = 48;
+  var HIT_PAD = 8, CULL = 48;
 
   /* ── state ─────────────────────────────────────────────────────── */
   var AX = 0, AY = 0, AW = 640, AH = 480;

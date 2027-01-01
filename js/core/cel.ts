@@ -467,7 +467,6 @@ declare function spinnerMotion(e: any): void; // no definition in the repo: pre-
   };
 
   /* Booster (base-game): constant-speed dash until the timer expires */
-  var BoostSpeed = 320;   // vanilla Booster.BoostSpeed
   BEGIN[BOOST] = function () { p.boostT = f(0.3); };
   UPD[BOOST] = function () { return BOOST; };
   END[BOOST] = function () { p.dashAttack = 0; };

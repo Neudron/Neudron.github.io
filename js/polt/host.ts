@@ -4,7 +4,7 @@ import { Ctx, HARD, Sim, TUNE } from './sim.ts';
 import { fight, ORDER } from './flow.ts';
 import { ATTACKS, byId } from './atk/index.ts';
 import { makeBot, reach } from './bot.ts';
-import { pushHero, roomTo } from './hero.ts';
+import { roomTo } from './hero.ts';
 import { climbHost } from './climb.ts';
 import { R } from './types.ts';
 import { drawWorld, drawFront, drawScreen, lamps, onEvent, release, type View } from './gfx/draw.ts';

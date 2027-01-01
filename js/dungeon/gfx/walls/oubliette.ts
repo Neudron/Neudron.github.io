@@ -1,5 +1,5 @@
 /* d8 (and the crossing under the cistern): every arch is a cell, and no cell like the next. The landmark is the breaking wheel. */
-import { BONE_D, HOLE, INK, IRON, MORTAR, WOOD, deep, hash, lay, mod, px, toward, type Bay, type RGB, type Wall } from '../paint.ts';
+import { BONE_D, INK, IRON, MORTAR, WOOD, deep, hash, lay, mod, px, toward, type Bay, type RGB, type Wall } from '../paint.ts';
 import { chips, gouge } from './bell.ts';
 import { skeleton } from './ossuary.ts';
 

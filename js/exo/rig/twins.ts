@@ -1,6 +1,6 @@
 /* Artemis and Apollo, drawn from their state only. Frame order and offsets: WotM ExoTwinAnimation.cs and
    CommonExoTwinFunctionalities.cs (Lucille Karma, MIT), art Calamity. Sheets 10x9 read down the columns, facing up. */
-import { Container, Sprite, Texture } from 'pixi.js';
+import { Container, Texture } from 'pixi.js';
 import { TAU, type Mech, type Tone } from '../types.ts';
 import type { Sim } from '../sim.ts';
 import type { Stage } from '../gfx/stage.ts';

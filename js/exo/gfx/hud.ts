@@ -29,7 +29,6 @@ const BG5 = 0x3A3B55;
 const ST2 = 0x414D5E;
 const ST3 = 0x5F7188;
 const ST4 = 0x8C9FB4;
-const ST5 = 0xC3D0DB;
 const BONE = 0xEDE7DE;
 const BONE_HEX = '#EDE7DE';
 const STEEL_HEX = '#8C9FB4';

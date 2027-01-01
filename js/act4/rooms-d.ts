@@ -51,21 +51,6 @@
     return function (c) { NEU.chop && NEU.chop(c, id); };
   }
   function coins(c, n) { if (NEU.save && NEU.save.addCoins) NEU.save.addCoins(n); }
-  /* The shop. Nine pieces of junk and one thing that matters, and the
-     only difference is that one of them is lit. */
-  var STOCK = [
-    ['a bent nail', '2g'],
-    ['half a map', '5g'],
-    ['a jar of something', '9g'],
-    ['Recall Potion', '—', true],
-    ['a chair leg', '3g'],
-    ['a working watch, wrong', '11g'],
-    ['a sock, dry', '1g'],
-    ['a smaller stall', '40g'],
-    ['a promise', 'free'],
-    ['an axe', 'not for sale', false, 'axe']
-  ];
-
   function fought() {
     return (NEU.quest && NEU.quest.has && NEU.quest.has('a4_axe')) ||
       (NEU.save && NEU.save.has('axe'));

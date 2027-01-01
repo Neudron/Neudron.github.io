@@ -40,7 +40,6 @@
      Round 2: fracture is thin/tapering with a dark core, chrome ramp on
      one side and faint red only inside gaps; 96px armed, 128px at hit 2. */
   var S = 64, FX = 42, FY = 40;                       /* fracture centre */
-  var CHROME = ['#F4F6FF', '#AEB6C8', '#6B7385', '#3A4050', '#0B0B12'];
   var MAIN = [[56, 58], [50, 52], [51, 46], [44, 42], [45, 34], [39, 30], [36, 24], [30, 18], [25, 12]];
   var BR = [
     [0, [[44, 42], [38, 44], [34, 40]]],

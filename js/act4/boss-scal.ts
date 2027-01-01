@@ -705,7 +705,7 @@
   function dropBullets() { for (var i = 0; i < bullets.length; i++) bullets[i].fuse = 0; bullets = []; }
 
   var willCharge = false;
-  var scalAnimState = 'idle', scalAnimFrame = 0, scalAnimTimer = 0, scalAnimPrevState = 'idle';
+  var scalAnimState = 'idle', scalAnimTimer = 0, scalAnimPrevState = 'idle';
 
   /* The opening: she is quiet for the Sepulcher's 270 f delay, then the
      Sepulcher comes up (SupremeCalamitas.cs:341). Mode 'wall' is the name
@@ -1141,7 +1141,7 @@
      shield state flips. Static text on a dark plate (no flash, no
      motion), so it stays under reduced motion; the colours clear AA
      7:1 on the plate. */
-  var BANNER_FONT = '32px "Pixelify Sans",sans-serif', BANNER_LEN = 1.4;
+  var BANNER_LEN = 1.4;
   var shownInv = null, bannerTxt = '', bannerAt = -9;
 
   /* Bullet and blast glows go to a half-size buffer and are added on

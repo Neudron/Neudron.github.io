@@ -1,7 +1,7 @@
 /* d0: the spire, the only part above ground. Three bays, no two alike: a cracked north lancet (i=4), the open bell-chamber arch beneath the far slope of the broken roof (i=5, landmark),
    and an iron-strapped shutter door with coiled rope (i=6). Below the torn roofline runs the far side of the pitched slate roof with exposed rafters and battens; along the floor lie fallen
    slates, chipped stone and moss. Unlit colours only: moon and candles do the lighting. */
-import { HOLE, IRON, MORTAR, WOOD, deep, hash, lay, mix, mod, px, toward, type Bay, type RGB, type Wall } from '../paint.ts';
+import { HOLE, IRON, MORTAR, WOOD, deep, hash, lay, mod, px, toward, type Bay, type RGB, type Wall } from '../paint.ts';
 
 const SLATE: readonly RGB[] = [[44, 48, 66], [54, 58, 78], [38, 42, 60], [62, 66, 86]];
 const SLATE_EDGE: RGB = [66, 70, 88];

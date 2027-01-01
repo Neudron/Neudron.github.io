@@ -1,6 +1,6 @@
 /* d7: the dead of a thousand parishes. Eight bays on a screen, each laid another way: shelves of skulls, a wall of long-bone ends, a man in his slot, the charnel rose (the
    landmark), a shelf that gave way, one standing, shelves nearly bare, two bones crossed. Over them a ledge of skulls with gaps. */
-import { BONE, BONE_D, HOLE, INK, MORTAR, SKULL, WOOD, hash, lay, mod, px, toward, type Bay, type RGB, type Wall } from '../paint.ts';
+import { BONE_D, HOLE, INK, MORTAR, SKULL, WOOD, hash, lay, mod, px, toward, type Bay, type RGB, type Wall } from '../paint.ts';
 import { chips } from './bell.ts';
 
 const OLD: RGB = [88, 78, 74], PALE: RGB = [146, 136, 130];

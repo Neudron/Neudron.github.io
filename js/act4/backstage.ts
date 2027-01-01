@@ -953,7 +953,6 @@
   }
 
   /* ── the frame ── */
-  var shakeOn = false;
   function antenna(x, y, ok) {
     R(x - 7, y + 12, 15, 9, INK); R(x - 6, y + 13, 13, 7, ok ? RED[3] : STE[1]); R(x - 4, y + 15, 6, 3, ok ? BONE : STE[0]);
     if (ok) { line(x - 2, y + 11, x - 8, y + 1, STE[5]); line(x + 2, y + 11, x + 8, y + 1, STE[5]); R(x - 9, y - 1, 3, 3, GLD[5]); R(x + 7, y - 1, 3, 3, GLD[5]); }
