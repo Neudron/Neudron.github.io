@@ -82,7 +82,7 @@
     }
   }
   /* ── art: sky, clouds and cards are baked once ────────────────────── */
-  var CW = 320, CH = 180, cv = null, g = null, clock = 0, art = null, chairImg = null;
+  var CW = 320, CH = 180, cv = null, clock = 0, art = null, chairImg = null;
   var ZONES = {
     woods: ['#0E1A1C', '#16302A', '#2A4A3A'], tavern: ['#3A2414', '#8A5A32', '#FFB347'],
     dad: ['#121214', '#2A2824', '#E8C890'], sand: ['#8A5A28', '#C47A32', '#E2B84A']
@@ -230,7 +230,7 @@
     if (root && root.parentNode) root.parentNode.removeChild(root);
     root = null;
     listEl = null;
-    cv = null; g = null;
+    cv = null;
     if (NEU.kernel && NEU.kernel.current() === 'chair') NEU.kernel.pop();
   }
   function onKey(e) {
@@ -271,7 +271,6 @@
     cv = document.createElement('canvas');
     cv.width = CW; cv.height = CH;
     cv.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;object-fit:cover;z-index:0';
-    g = cv.getContext('2d');
     listEl.style.zIndex = '1';
     root.appendChild(cv);
     root.appendChild(listEl);

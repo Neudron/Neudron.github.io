@@ -76,7 +76,6 @@
   var origin = { x: 0, y: 0, S: 3 };   /* world (0,0) on screen, from the last floor draw */
   var lastShot = null;                 /* the mode bridge's outgoing frame */
 
-  function L() { return NEU.engineLook; }
   function save() { return NEU.save; }
   var forceDead = null;   /* tests only */
   function dead() { return forceDead !== null ? forceDead : !!(save() && save().flagged('scal_dead')); }

@@ -1048,7 +1048,7 @@
   }
   function introDraw(f) {
     if (!cx || !NEU.sheetDraw || !NEU.gfx) return false;
-    var gfx = NEU.gfx, pixi = gfx.pixi, root = gfx.root('quiz');
+    var gfx = NEU.gfx, root = gfx.root('quiz');
     root.removeChildren().forEach(function (child) { child.destroy({ children: true, context: true }); });
     /* The intro canvas stays transparent: the shut curtain is behind the logo. */
     var ok = NEU.sheetDrawPixi ? NEU.sheetDrawPixi(root, 'fanIntro', cv.width / 2, cv.height / 2, { frame: f, scale: 2 / 3 }) : false;

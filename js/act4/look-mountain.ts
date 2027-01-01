@@ -180,31 +180,6 @@
     return k;
   }
 
-  /* the cliff under every south edge of a mask, down to len px */
-  function cliff(b, m, x0, x1, y0, y1, len, s) {
-    for (var x = x0; x < x1; x++) {
-      var on = false, from = 0;
-      for (var y = y0; y < y1; y++) {
-        if (m(x, y)) { on = true; from = y + 1; continue; }
-        if (!on) continue;
-        var d = y - from, L = len * (0.55 + vn(x, from * 0.1, 17, s) * 0.7);
-        if (d > L) continue;
-        var k = 5 + rock(x, d, s) - (d > L * 0.45 ? 1 : 0) - (d > L * 0.75 ? 1 : 0);
-        if (d < 2) k = 2; else if (d > L - 3) k = 1;
-        b.P(x, y, tone(ROCK, k));
-      }
-    }
-  }
-
-  /* half relief on the gate: a fluted pier from y0 to y1 */
-  function pier(b, x, y0, y1) {
-    drum(b, x, y0, y1 - y0, 8, PALE, 6, 4);
-    b.R(x - 10, y1 - 6, 20, 2, tone(PALE, 9)); b.R(x - 10, y1 - 4, 20, 4, tone(PALE, 5)); b.R(x - 10, y1 - 1, 20, 1, tone(PALE, 2)); b.R(x + 9, y1 - 6, 1, 6, tone(PALE, 3));
-    b.R(x - 9, y0, 18, 2, tone(PALE, 9)); b.R(x - 9, y0 + 2, 18, 2, tone(PALE, 5)); b.R(x - 9, y0 + 4, 18, 1, tone(PALE, 2));
-  }
-
-  function lum(v) { return ((v & 255) * 0.3 + (v >> 8 & 255) * 0.59 + (v >> 16 & 255) * 0.11) / 255; }
-
   function put(g, cv, o, S, x, y) { g.drawImage(cv, o.x + x * S, o.y + y * S, cv.width * S, cv.height * S); }
   /* ── things that stand in the rain; (0, 0) is the foot ──────────── */
   var PROP: any = {};
@@ -295,7 +270,6 @@
   });
   /* ══ the service panel by the machines ══ */
   var TIL = ramp(['#17222A', '#243640', '#365058', '#4E6C6E', '#6C8A86', '#94ACA0', '#C4D0BC']);
-  var CON = ramp(['#1E1C26', '#302E38', '#46444C', '#605E62', '#7E7C7A', '#A09C92', '#C8C2B0']);
   var OXB = ramp(['#24121C', '#40202A', '#62323A', '#84484A', '#A8685E', '#C89480', '#E4C0A4']);
   var YEL = ramp(['#2C2020', '#54402A', '#7C6234', '#A08440', '#BEA254', '#D2BC78', '#E4D8A8']);
   PROP.hpanel = thing(24, 40, 36, { r: 40, col: '#5BDBE8', glow: 0.14 }, function (b, k, e) {

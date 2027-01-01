@@ -14,7 +14,7 @@ const T = 16, NAMES = ['POLTERGHAST', 'NECROGHAST', 'NECROPLASM', 'NECROPLASM'];
 export function mountPolt(NEU: any): void {
   if (!NEU.plat || !NEU.dungeon || !NEU.dungeon.chamber || NEU.dgnPolt) return;
   const P = NEU.plat, CH = NEU.dungeon.chamber, OX = CH.x * T, OY = CH.y * T;
-  let s: Sim | null = null, kit: any = null, state: 'idle' | 'active' = 'idle', rem = false, cap0 = 6, spawn0: any = null, from = 0, exitIn = 0, exitTimer: any = 0, freeze = 0, seed = 0, bot: ReturnType<typeof makeBot> | null = null, auto = false, lastDir = 1;
+  let s: Sim | null = null, kit: any = null, state: 'idle' | 'active' = 'idle', rem = false, cap0 = 6, spawn0: any = null, exitIn = 0, exitTimer: any = 0, freeze = 0, seed = 0, bot: ReturnType<typeof makeBot> | null = null, auto = false, lastDir = 1;
   /* the bot thinks in room px, on a kernel whose origin is the room and which holds only what stands in it and in the shaft above */
   const cel = NEU.cel, near = (e: any): boolean => { const x = e.box ? e.box.x : e.x, y = e.box ? e.box.y : e.y; return x > CH.x * 8 - 40 && x < (CH.x + CH.w) * 8 + 40 && y > CH.y * 8 - 300 && y < (CH.y + CH.h) * 8 + 40; };
   const lent: any = Object.create(null, { snapshot: { value: () => { cel.ahead.begin(cel.ents.filter(near)); return cel.ahead.save(); } }, restore: { value: (o: any) => cel.ahead.restore(o) }, done: { value: () => cel.ahead.end() },
@@ -29,7 +29,7 @@ export function mountPolt(NEU: any): void {
 
   function build(ph: number): void {
     const hp = NEU.boss?.hp ? NEU.boss.hp(TUNE.hp) : TUNE.hp;
-    s = new Sim({ seed: seed || (Date.now() & 0xffff) + 1, hard: HARD[tier()] ?? 0.46, hp }); from = ph; freeze = 0; exitIn = 0;
+    s = new Sim({ seed: seed || (Date.now() & 0xffff) + 1, hard: HARD[tier()] ?? 0.46, hp }); freeze = 0; exitIn = 0;
     s.spawn(fight(new Ctx(s), ph), 'flow'); bot = makeBot(lent, 'good', 1, 4);
     if (kit) kit.hp = hero().hp;
   }

@@ -14,7 +14,7 @@ interface Info { S: number; x: number; y: number; w: number; h: number; px: numb
 
 export class WalkHost {
   sim: WalkSim | null = null; spec: { room: string; chambers: Chamber[] } | null = null;
-  private NEU: any; private api: any; private acc = 0; private shift = false; private wantDash = 0; private away = 0; private die = 0; private wake = 0; private freeze = 0;
+  private NEU: any; private api: any; private shift = false; private wantDash = 0; private away = 0; private die = 0; private wake = 0; private freeze = 0;
   private root = new Container(); private L: Record<string, Container> = {}; private hud = new Graphics(); private hzp: HazardPainter | null = null; private parts: Parts | null = null;
   private lights: any[] = []; private sprites: Sprite[] = []; private shade = new Graphics(); private soul: Sprite | null = null; private ghosts: { x: number; y: number; t: number }[] = [];
 
@@ -42,7 +42,7 @@ export class WalkHost {
   }
   leave(): void {
     if (this.sim) { this.sim.stop(); this.api?.stride(0); closeAudio(); }
-    this.sim = null; this.spec = null; this.die = this.wake = this.freeze = this.acc = 0; this.ghosts.length = 0; this.lights.length = 0; this.posts.length = 0;
+    this.sim = null; this.spec = null; this.die = this.wake = this.freeze = 0; this.ghosts.length = 0; this.lights.length = 0; this.posts.length = 0;
     this.root.removeFromParent(); this.hud.removeFromParent(); this.hzp?.release(); this.hzp = null; this.parts = null;
     for (const n of ['tele', 'haz', 'add', 'front', 'foes', 'soul']) for (const c of this.L[n].removeChildren()) c.destroy({ children: true });
     this.sprites.length = 0; this.soul = null; this.NEU.gfx?.release?.('walk');

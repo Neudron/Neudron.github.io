@@ -105,14 +105,14 @@
       if (d && d.log) d.log(kind, msg, stack);
     } catch (e) {}
   }
-  var running = false, round = 0, notes = [], lastSp = 0, lastJudgeSp = 0, phase = -1;
+  var running = false, round = 0, notes = [], lastJudgeSp = 0, phase = -1;
   var transportGen = 0, unlocked = false, heldSp = 0, resumePlayAt = -1;
   /* rate-aware clock: songPosAt(t) = songStart + (t - ctxStart) * rate; recent segments stay for delayed, stamped input */
   var anchor = { ctxStart: 0, songStart: 0, rate: 1 }, anchors = [anchor], songRate = 1, practiceRate = 1;
   /* spoken count-in (beats -4..-1) and the Merchant chuckle: decoded once per audio context */
   var VOICE_NAMES = ['three', 'two', 'one', 'go', 'chuckle'], voiceCache = null, voiceNodes = [], voiced = {};
   var holdReasons = new Set();
-  var syncCtx = 0, syncPerf = 0;
+  var syncCtx = 0;
   var judgedT = 0;
   var keys: any = {};
   var S: any = { brk: '', score: 0, combo: 0, stylePct: 50, tp: 0, mercRecoil: 9, castArmed: true, cast: null, judgement: '', lastJudgeR: -1, taunt: '', countdown: '', round: 0,
@@ -130,7 +130,6 @@
   var FXCFG = { states: { intro: { dur: INTRO }, chart: {}, 'in': { dur: EASE_IN }, dodge: { dur: DODGE },
                           out: { dur: EASE_OUT }, clear: { dur: 0.9 }, fail: { dur: 0.5 } },
                 trans: { 'intro>chart': { dur: 0.35, ease: 'outCubic' } } };
-  var LANE_STAG = 0.05, FALL = 36;    /* s between lanes; px a receptor drops */
   var lastFx = null, tAcc = 0, clearBoomed = false, failing = false, failSp = 0, failPrev = 0, failAt = 0, failArrowA = 1;
   var failBySong = {}; /* P0-3 rhythm hook: 3 fails on one song offers Bot/Easy */
   function makeFx() { var a = NEU.anim.make(FXCFG); a.set('chart'); return a; }
@@ -142,7 +141,7 @@
   var pendingWave = null, attempt = 0;
   var releaseAt = -9, releaseAimAngle = 0;
   var strike = null;
-  var introOn = false, boomed = false;
+  var introOn = false;
   var msgCentered = false, lastDlgKey = '';
   var confirmAt = [[-9, -9, -9, -9], [-9, -9, -9, -9]];   /* [his, mine][lane], audio time */
   var singAt = [-9, -9], singLane = [0, 0];
@@ -230,11 +229,11 @@
         }
       }
     } catch (e0) {}
-    if (!given) { syncCtx = ct; syncPerf = performance.now(); out = ct; ctxMemoPerf = perfMs; ctxMemoCt = ct; ctxMemoVal = out; return out; }
+    if (!given) { syncCtx = ct; out = ct; ctxMemoPerf = perfMs; ctxMemoCt = ct; ctxMemoVal = out; return out; }
     if (ct === syncCtx) { ctxMemoPerf = perfMs; ctxMemoCt = ct; ctxMemoVal = ct; return ct; }
     var pNow2 = performance.now();
     var d = (perfMs - pNow2) / 1000;
-    syncCtx = ct; syncPerf = pNow2;
+    syncCtx = ct;
     out = (!isFinite(d) || Math.abs(d) > 0.05 || d < -0.02) ? ct : ct + d;
     ctxMemoPerf = perfMs; ctxMemoCt = ct; ctxMemoVal = out;
     return out;
@@ -524,7 +523,7 @@
   }
   function resumeFromHold() {
     var sp = heldSp;
-    lastSp = sp; lastJudgeSp = sp - offset();
+    lastJudgeSp = sp - offset();
     startScore(sp, 0.05);
   }
   function releaseTransport() {
@@ -582,11 +581,11 @@
     grazeSeen.clear(); lureSeen.clear(); castRows = resolveRows();
     resetScore(); splashes.length = 0;
     holdReasons.clear(); resumePlayAt = -1; voiced = {}; practiceRate = practiceRateFromFlag(); songRate = 1;
-    introOn = !!lead; boomed = false;
+    introOn = !!lead;
     loadChart();
     var startAt = introOn ? p0Of(round) : (-4 * 60 / BPM[0]);
     songRate = rateAt(startAt);
-    heldSp = startAt; lastSp = startAt; lastJudgeSp = startAt - offset();
+    heldSp = startAt; lastJudgeSp = startAt - offset();
     phase = 0; S.round = round; S.judgement = ''; S.paused = false;
     resetFeel();
     if (introOn) S.fx.set('intro');
@@ -612,13 +611,13 @@
     grazeSeen.clear(); lureSeen.clear(); castRows = resolveRows();
     resetScore(); splashes.length = 0;
     holdReasons.clear(); resumePlayAt = -1; voiced = {};
-    introOn = false; boomed = false;
+    introOn = false;
     loadChart();
     for (var i = 0; i < notes.length; i++) if (notes[i].t < target) notes[i].hit = notes[i].done = true;
     practiceRate = practiceRateFromFlag();
     var startAt = target - 4 * blOf(target);
     songRate = rateAt(startAt);
-    heldSp = startAt; lastSp = startAt; lastJudgeSp = startAt - offset();
+    heldSp = startAt; lastJudgeSp = startAt - offset();
     phase = startAt >= 0 ? 1 : 0;
     resetFeel(); S.section = s; S.round = round;
     for (var k = 0; k < 4; k++) if ((k - 4) * 60 / BPM[0] <= startAt + 1e-6) voiced[k] = true;
@@ -763,7 +762,6 @@
     impact('soul', sx, sy, src);
     if (S.fbox && soulF) S.fbox.dmg(soulF.x, soulF.y - 14, '-' + Math.round((S.drainFrom - S.drainTo) * 100));
   }
-  function soulHit(haz?) { return acceptSoulHit(haz); }
 
   /* ── C spell strip (work order D) ─────────────────────────────────────────────────────────
      Equipped damaging spells (beam, nova), resolved once at song start, deduped, Brimstone when none.
@@ -936,7 +934,6 @@
       }
     }
     lastJudgeSp = jsp;
-    lastSp = jsp + offset();
   }
 
   function applyKind(n, sp) {
@@ -1121,7 +1118,7 @@
     var sp = songPos(), lead = -4 * beatLen();
     if (!introOn || S.paused || holdReasons.size > 0 || sp >= lead) return false;
     introOn = false;
-    heldSp = lead; lastSp = lead; lastJudgeSp = lead - offset();
+    heldSp = lead; lastJudgeSp = lead - offset();
     songRate = rateAt(lead);
     if (unlocked) startScore(lead, 0); else setAnchor(now(), lead, songRate);
     return true;
@@ -1145,7 +1142,6 @@
   var BOTTLE_FLOOR = 292;
   var HAZARD_RADIUS = { coin: 12, axe: 12, bottle: 10, wisp: 9 };
   function hitRadius(h) { return HAZARD_RADIUS[h.kind]; }
-  function wallSlots(_g?) { return WALL_SLOTS; }
   var RIM = 16, TIP_T = 0.30, TIP_R = 10, HOOK_T = 1.5, HOOK_BOTTLE = 0.65, RETRACT_T = 0.25;
   var DASH_APPROACH = 0.35, DASH_T = 0.48, DASH_REC = 0.55, DASH_R = 16, LURE_R = 42, ROPE_SLACK = 72;
   var TELL: any = { coin: [0.45, 0.35], bottle: [0.5, 0.35], ring: [0.5, 0.35], wall: [0.65, 0.35], hook: [0.7, 0.55], dash: [0.75, 0.6] };
@@ -1349,7 +1345,7 @@
     }
     if (sp < from) {
       startScore(sp, 0);
-      heldSp = sp; lastSp = sp; lastJudgeSp = sp - offset();
+      heldSp = sp; lastJudgeSp = sp - offset();
     }
     return sp;
   }
@@ -1656,8 +1652,6 @@
     if (best) S.wind = clampN((sp - best.tellAt) / Math.max(0.05, best.releaseAt - best.tellAt), 0, 1);
     S.telegraphs = (S.telegraphs || []).filter(function (tl) { return tb - tl.born <= tl.ttl; });
   }
-  /* fixed 320x320 local arena; geom() maps it to the centered screen square */
-  function arena(_g?) { return ARENA_BOX; }
   function newBox(box) {
     var f = NEU.fightbox.make();
     f.setRect(box.AW, box.AH).centre(box.AX + box.AW / 2, box.AY + box.AH / 2);
@@ -2651,7 +2645,7 @@
   }
   function drawPixi(sp, perfMs?) {
     var gfx = NEU.gfx, pixi = gfx.pixi, root = gfx.root('rhythm'), old = ctx;
-    var stack = [], pathOps = [], curX = 0, curY = 0, batchG = null, batchParent = null;
+    var stack = [], pathOps = [], batchG = null, batchParent = null;
     root.removeChildren().forEach(function (child) { child.destroy({ children: true, context: true }); });
     pixiParent = root;
     pixiFlush = function () { batchG = null; batchParent = null; };
@@ -2724,8 +2718,8 @@
         pixiParent.addChild(shape);
       },
       beginPath: function () { pathOps.length = 0; },
-      moveTo: function (x, y) { pathOps.push({ op: 'M', x: x, y: y }); curX = x; curY = y; },
-      lineTo: function (x, y) { pathOps.push({ op: 'L', x: x, y: y }); curX = x; curY = y; },
+      moveTo: function (x, y) { pathOps.push({ op: 'M', x: x, y: y }); },
+      lineTo: function (x, y) { pathOps.push({ op: 'L', x: x, y: y }); },
       closePath: function () { pathOps.push({ op: 'Z' }); },
       rect: function (x, y, w, h) { pathOps.push({ op: 'R', x: x, y: y, w: w, h: h }); },
       clip: function () {
@@ -3250,7 +3244,7 @@
                  get styleScale() { return styleK; }, get running() { return running; }, get notes() { return notes; },
                  state: S, pops: pops, geom: geom, noteY: noteY, dirOf: dirOf,
                  charts: CHARTS, chart: function (i, tier, seed) { return MSC.chartForSong(i === undefined ? round : i, tier === undefined ? tierIndex() : tier, seed === undefined ? getSeed() : seed); }, rank: rankOf, offset: offset, bpm: BPM, get WINDOW() { return windowMs() / 1000; }, winScale: winScale, approachS: approachS, botplay: botplay, APPROACH_S: APPROACH_S, WIN_SCALE: WIN_SCALE,
-                 get sections() { return SECTIONS; }, get length() { return SONG; }, soulHit: soulHit,
+                 get sections() { return SECTIONS; }, get length() { return SONG; }, soulHit: acceptSoulHit,
                  boxReveal: boxReveal, atlasReady: function () { return !!(atlasImg() && endsImg()); },
                  songs: SONGS, get songIndex() { return round; }, get dodge() { return DODGE; }, get boxes() { return BOXES; },
                  startSong: startSong, clearSong: clearSong, advanceSong: advanceSong, cleared: clearedCount,

@@ -54,7 +54,7 @@
     [2, [[30, 18], [24, 16], [20, 12]]],
     [2, [[51, 46], [55, 43], [58, 44]]]
   ];
-  var artC = null, glowC = null, portC = null, art = null, glow = null, port = null, flash = null, shards = [];
+  var artC = null, glowC = null, portC = null, art = null, glow = null, flash = null, shards = [];
 
   function mk(cls) {
     var cv = document.createElement('canvas');
@@ -202,7 +202,7 @@
       s = document.createElement('span'); s.className = 'crack__shard'; s.setAttribute('aria-hidden', 'true');
       el.appendChild(s); shards.push(s);
     }
-    art = artC.cv; glow = glowC.cv; port = portC.cv;
+    art = artC.cv; glow = glowC.cv;
     drawPortal();
     paint();
   }

@@ -81,7 +81,7 @@ function hideGone(P: any): void {
 const tideOf = (s: Sim): number => { if (s.phase < 3) return 1e4; const h = s.hz.find((q) => q.k === 'zone' && q.w >= 200 && q.h >= 100); return h ? h.y - h.h / 2 : 1e4; };
 /** over the room: its lid while it holds; in the climb the shaft's ledges, cut from the same stone as the room's */
 function shaft(c: any, s: Sim): void {
-  const x0 = ROUTE.x * 16, w = ROUTE.w * 16;
+  const x0 = ROUTE.x * 16;
   if (s.plug && lid) { for (let i = 0; i < 3; i++) c.drawImage(lid, x0 + i * 96, 0); return; }
   if (s.plug || s.phase < 3) return;
   for (const [lx, ly, n] of ROUTE.ledges) {

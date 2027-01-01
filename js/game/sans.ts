@@ -1049,7 +1049,6 @@
      same z-index, no second box to keep in sync. */
   NEU.talk = function (lines, who, cue) { say(lines, who, cue); };
   NEU.talk.holdPending = function () { return !!next.hold; };
-  NEU.talk.holdPending = function () { return !!next.hold; };
   /* The reread path: last 30 lines, speaker included; seen() is the
      persisted journal C4 skippability checks against. */
   NEU.talk.backlog = function () { return backlog.slice(); };

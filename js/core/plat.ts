@@ -455,7 +455,6 @@
     }
     if (player.swing > 0 && my === 1 && player.vy >= 0 && !player.onGround && pogo()) {}
     else spikes();
-    if (NEU.dungeon) NEU.dungeon._liftLock = false;
     touchEntities(input, player.swing === C.swing);
     for (i = 0; i < current.entities.length; i++) { e = current.entities[i]; if (kinds[e.t] && kinds[e.t].tick && !e.celOwn) kinds[e.t].tick(e, dt); }
     if (current.tick) current.tick(dt);
@@ -1162,7 +1161,7 @@
     return pctx;
   }
   function drawChunksPixi(container, cx, cy) {
-    var gfx = NEU.gfx, pixi = gfx.pixi;
+    var gfx = NEU.gfx;
     var x0 = Math.floor(cx / (CHUNK * TILE)), y0 = Math.floor(cy / (CHUNK * TILE)), x, y, n = CHUNK * TILE;
     for (y = y0; y * n < cy + view.h; y++) for (x = x0; x * n < cx + view.w; x++) {
       if (x >= 0 && y >= 0 && x * CHUNK < current.w && y * CHUNK < current.h) {
@@ -1293,7 +1292,7 @@
   function draw() {
     if (!ctx || !current || !live) return;
     var dpr = window.devicePixelRatio || 1, w = Math.round(window.innerWidth * dpr), h = Math.round(window.innerHeight * dpr);
-    var now, dtf, ox, oy, shook = false, ai, i, e, J = NEU.juice, L = current, cx, cy, hs;
+    var now, dtf, ox, oy, J = NEU.juice, L = current, cx, cy;
     if (canvas.width !== w) canvas.width = w;
     if (canvas.height !== h) canvas.height = h;
     reduced = redNow();

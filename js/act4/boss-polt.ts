@@ -121,7 +121,7 @@
   var TELE = 24 / 60;                    /* hook telegraph: 24 frames before a hook can hit */
   /* game-clock state: every timer here is advanced by the update loop, so a
      pause or a death holds it and open()/close() wipe it */
-  var warnAt = 0, chargePath = null, vuln = 0, sig = 0, sigDone = false, sigRing = 0, sigSpin = 0;
+  var warnAt = 0, chargePath = null, vuln = 0, sig = 0, sigDone = false;
   var phaseFlash = 0, phaseFlashes = 0, flashedPhase = 0;
   /* VIP-04: the ordered phase transition. seq is non-null from the gate until
      the playable beat at f90; dim is the blackout alpha, lifting by f90. */
@@ -510,7 +510,7 @@
   /* the signature at 1 HP: the kill is held until this has been survived */
   function startSig() {
     dbgTr('polt signature desperation phase=' + phase + ' frames=' + SIG_FRAMES);
-    sig = SIG_FRAMES / 60; sigRing = 0; sigSpin = 0;   /* VIP-04: 360f */
+    sig = SIG_FRAMES / 60;   /* VIP-04: 360f */
     if (NEU.poltAtk) NEU.poltAtk.signature();
     say('* it makes one last thing of itself.');
   }

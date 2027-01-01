@@ -25,7 +25,6 @@ function links(c: any, s: Sim): void {
   c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
 }
 export function drawWorld(c: any, _cx: number, _cy: number, v: View): void {
-  const s = v.s;
   c.save(); c.translate(v.ox, v.oy);
   drawHall(c, v);
   drawHooks(c, v); drawBoss(c, v); drawWater(c, v);

@@ -696,7 +696,7 @@ const precision: Attack = {
   id: 'ares.precision', name: 'Precision Blasts', who: ['ares'], cue: 'move', tone: 'red', rest: 180, sig: true, lv: 2,
   ref: 'infernum AresBodyBehaviorOverride.cs:952-1197, AresPrecisionBlast.cs',
   *run(c) {
-    const b0 = box(c), corners: Pt[] = [[110, 84], [420, 70], [860, 70], [1170, 84]];
+    const corners: Pt[] = [[110, 84], [420, 70], [860, 70], [1170, 84]];
     const P = puppet(c, ['laser', 'tesla', 'plasma', 'gauss'], corners), m = mech(c);
     const tone: Tone = 'red';
     laugh(c); c.say('no more experiments.', 110);

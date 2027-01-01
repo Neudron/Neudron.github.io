@@ -72,11 +72,6 @@
       g.fillRect(x, y, w, h);
     };
   }
-  function q(g, d, x, y, w, h, col) {
-    var S = d.S;
-    g.fillStyle = col;
-    g.fillRect(d.sx + x * S, d.sy + y * S, w * S, h * S);
-  }
   function at(room, x, y) {
     var r = room.grid[y];
     return r && x >= 0 && x < r.length ? r.charAt(x) : '#';

@@ -14,7 +14,7 @@
     DR.light = function (e, d) { var r = doorLight(e, d); return r && e.dim ? Object.assign({}, r, { a: e.dim }) : r; };
   }
 
-  var VOID = '#05060B', D1 = '#090A12', D2 = '#10111C', D3 = '#191A2A', D4 = '#26273C', D5 = '#3A3B55';
+  var VOID = '#05060B', D1 = '#090A12', D2 = '#10111C', D3 = '#191A2A';
   var S0 = '#1B2028', S1 = '#2A323E', S2 = '#414D5E', S3 = '#5F7188', S4 = '#8C9FB4', S5 = '#C3D0DB', BONE = '#EDE7DE';
   var V0 = '#2C2358', V1 = '#5B46A8', V2 = '#9A7CFF', V3 = '#D9CCFF';
   var C0 = '#0D2E40', C1 = '#1C7A94', C2 = '#3BD0E2', C3 = '#D8FFFF';
@@ -101,7 +101,7 @@
   }
 
   function wallFace(R, x, y, upper, p) {
-    var X = x * T, Y = y * T, K = SKIN[p], m = ((x % 4) + 4) % 4, i, j, u;
+    var X = x * T, Y = y * T, K = SKIN[p], m = ((x % 4) + 4) % 4, i, j;
     if (!upper) {
       R(X, Y, T, T, K[0]); R(X, Y, T, 2, K[1]); R(X, Y + 2, T, 1, K[2]);
       R(X, Y + 12, T, 4, D1); R(X, Y + 12, T, 1, S3);
@@ -110,7 +110,6 @@
       R(X, Y, T, T, D2);
       /* a pointed arch between ribs, three cells wide */
       for (i = 0; i < 16; i++) {
-        u = (m * 16 + i - 22 + 48) % 64 - 26;   /* -26..37; the rib is the fourth cell */
         if (m === 1) continue;
         var from = Math.abs(((m + 2) % 4) * 16 + i - 23.5), top = 2 + Math.floor(from * from / 46);
         if (top < 16) { R(X + i, Y + top, 1, 16 - top, VOID); R(X + i, Y + top, 1, 1, S3); R(X + i, Y + top + 1, 1, 1, S1); }
