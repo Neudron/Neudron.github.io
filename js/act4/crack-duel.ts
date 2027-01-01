@@ -59,7 +59,7 @@
 
   /* Player throws the broken sword from (sx, sy) toward the wound, OR volleys it back! */
   function throwAt(sx: number, sy: number) {
-    const C = NEU.crack, c = NEU.cubeCrack && NEU.cubeCrack.pos();
+    const C = NEU.crack, c = (NEU.cubeCrack && NEU.cubeCrack.pos()) || (phase !== 'idle' && phase !== 'sleep' ? wound : null);
     if (!C || C.opened || !c) return null;
     wound = c;
     if (round !== C.clicks) { round = Math.min(2, C.clicks); stepIdx = 0; misses = 0; rally = 0; }
@@ -138,8 +138,10 @@
   }
 
   function step(dt: number, at: any) {
-    const C = NEU.crack, c = NEU.cubeCrack && NEU.cubeCrack.pos();
+    const C = NEU.crack, live = NEU.cubeCrack && NEU.cubeCrack.pos();
     H = innerHeight || 720;
+    const busy = phase !== 'idle' && phase !== 'sleep';
+    const c = live || (busy ? wound : null);
     if (!C || C.opened || !c || c.y < 0 || c.y > H) { sleep(); return; }
     wound = c;
     if (round !== C.clicks) { round = Math.min(2, C.clicks); stepIdx = 0; misses = 0; rally = 0; trailPts = []; go('idle'); }
