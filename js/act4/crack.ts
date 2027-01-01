@@ -45,7 +45,7 @@
   /* One line under the cube, never the text box: that would hide the corner.
      The cue stays until the corner is open; anything else said there gives
      way to it again after a moment. */
-  var sayT = 0;
+  var sayT = 0, duelCue = '';
   function line(text, role?) {
     hideHint();
     hintEl = document.createElement('div');
@@ -56,12 +56,18 @@
   }
   function showHint() {
     if (opened) return;
+    if (duelCue) { line(duelCue); return; }
+    if (!cube()) { line('the corner of the window is split.'); return; }
     line(clicks ? 'the corner is still bleeding. it wants the sword.' : 'the corner of the cube is bleeding. the sword is back in the moon.');
+  }
+  function cue(text) {
+    duelCue = text || '';
+    if (!opened && !sayT) showHint();
   }
   function say(text) {
     line(text, 'status');
     window.clearTimeout(sayT);
-    sayT = window.setTimeout(function () { hideHint(); showHint(); }, 4200);
+    sayT = window.setTimeout(function () { sayT = 0; hideHint(); showHint(); }, 4200);
   }
 
   function hideHint() {
@@ -191,7 +197,8 @@
     else if (NEU.talk) NEU.talk([NOISE[clicks - 1] || PORTAL_LINE], 'narr');
 
     if (clicks >= 3) {
-      opened = true;
+      opened = true; duelCue = '';
+      if (NEU.crackDuel) NEU.crackDuel.sleep();
       if (NEU.save) NEU.save.flag('crack_portal', 1);
       el.classList.add('is-portal');
       feedback(3);
@@ -210,7 +217,11 @@
     if (NEU.save) NEU.save.flag('crack_clicks', 0);
   }
 
-  el.addEventListener('click', function (e) { e.stopPropagation(); hit(); });
+  el.addEventListener('click', function (e) {
+    e.stopPropagation();
+    if (cube() && !opened) { say('the sword is in the moon.'); return; }
+    hit();
+  });
 
   /* Restore across a reload — a crack that forgets you have hit it
      twice is a crack you have to hit five times. */
@@ -227,7 +238,7 @@
     }
   }
 
-  NEU.crack = { arm: arm, hit: hit, reset: reset, say: say,
+  NEU.crack = { arm: arm, hit: hit, reset: reset, say: say, cue: cue,
                 get armed() { return armed; },
                 get clicks() { return clicks; },
                 get opened() { return opened; } };

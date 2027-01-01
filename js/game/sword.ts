@@ -18,6 +18,7 @@
                                            setTimeout(b || function () {}, 400); },
                   breakApart: function (cb) { setTimeout(cb, 400); },
                   setBoost: function () {}, materialise: function () {}, bury: function () {},
+                  setAim: function () {}, setTrail: function () {},
                   setHilt: function () {}, show: function () {}, hide: function () {} };
     return;
   }
@@ -59,7 +60,7 @@
   var flyT = 0, flyA = 0, flyB = 0;           // the throw: start time, angle from, angle to
   var sx = 0, lx = null, vx = 0;              // screen x and its smoothed speed, for the lean
   var sw = 0, swA = 0, onImpact = null, onDone = null, struck = false, whooshed = false;
-  var spawnT = 0, twist = 0;
+  var spawnT = 0, twist = 0, aim = 0, forceTrail = 0;
 
   function lerp(a, b, k) { return a + (b - a) * k; }
   function out3(k) { return 1 - Math.pow(1 - k, 3); }
@@ -113,7 +114,7 @@
       if (k >= 1) { flyT = 0; turn = 0; rot = pose.rot; }
       return;
     }
-    var goal = pose.rot + (pose === POSE.held && !reduced ? Math.max(-30, Math.min(30, -vx * 0.022)) : 0);
+    var goal = pose.rot + aim + (pose === POSE.held && !reduced ? Math.max(-30, Math.min(30, -vx * 0.022)) : 0);
     if (pose === POSE.stab) { rot += (goal - rot) * (1 - Math.exp(-dt * 26)); turn = 0; return; }
     turn += ((goal - rot) * 190 - turn * (reduced ? 28 : 13)) * dt;
     rot += turn * dt;
@@ -137,6 +138,7 @@
       swayStep(now, dt);
       bob += (pose.bob - bob) * (1 - Math.exp(-dt * 6));
       y = reduced ? 0 : Math.sin((now - t0) / 1000 * 1.7) * bob;
+      trail = forceTrail;
     }
 
     var ss = spawnScale(now);
@@ -167,6 +169,8 @@
     },
     /* extra scale, for showing it large before the throw */
     setBoost: function (s) { boost = s; },
+    setAim: function (deg) { aim = deg || 0; },
+    setTrail: function (k) { forceTrail = k || 0; },
     setPose: function (name, to) {            // to: the pose a throw ends in; for a sword in the moon, how hard it rings
       pose = POSE[name] || POSE.hidden;
       rot = ((rot + 180) % 360 + 360) % 360 - 180;       // same picture, shortest way to the next pose

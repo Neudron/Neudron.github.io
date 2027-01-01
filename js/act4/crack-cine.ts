@@ -570,9 +570,15 @@
     for (const c of CUES) { const l = bank[c[1]] = bank[c[1]] || [], n = CUES.filter((d) => d[1] === c[1]).length; while (l.length < Math.min(2, n)) { try { const a = new Audio('audio/act4/' + c[1] + '.ogg'); a.preload = 'auto'; l.push(a); } catch (e) { return; } } }
   }
   function sound(name: string, vol: number) {
-    const v = loud(), l = bank[name];
-    if (!v || !l) return;
+    const v = loud();
+    if (!v) return;
+    let l = bank[name];
+    if (!l) {
+      l = bank[name] = [];
+      for (let i = 0; i < 2; i++) { try { const a = new Audio('audio/act4/' + name + '.ogg'); a.preload = 'auto'; l.push(a); } catch (e) { break; } }
+    }
     const a = l.find((b) => b.paused || b.ended) || l[0];
+    if (!a) return;
     try { a.currentTime = 0; a.volume = clamp(vol * 0.7 * v); const p = a.play(); if (p) p.catch(() => {}); } catch (e) {}
   }
 
@@ -586,13 +592,14 @@
     document.body.classList.add('is-flood'); warm();
     const act = q.act = { melt: 0, yaw: 0, lift: 0, size: 1, dark: 0, spike: 0, fig: null as any, rip: -1, bg: 0, cube: null as any, shake: [0, 0], tear: (y: number) => tear(y * H, H) * (H / 360) / W };
     let t = 0, last = performance.now(), cue = 0, entered = false, dropped = 0, landed = 0, over = false, held = -1;
-    /* keys and clicks are swallowed from the first frame, but only skip once the arms are out: the stab that starts this is often followed by three more */
+    /* keys and clicks are swallowed from the first frame until stop(), so nothing leaks into the dungeon during the fall */
     const key = (e: any) => {
       const tap = e.type !== 'keydown';
-      if (!tap && !/^(z|x|enter|escape| )$/i.test(e.key)) return;
-      if (t >= RIP) return;
+      if (!tap && (e.ctrlKey || e.metaKey || /^F\d/.test(e.key))) return;
       e.preventDefault(); e.stopImmediatePropagation();
-      if (t > (tap ? 2.4 : 2) && !e.repeat) { t = RIP - 0.12; while (cue < CUES.length && CUES[cue][0] < t) cue++; }
+      if (t >= RIP || e.repeat) return;
+      if (!tap && !/^(z|x|enter|escape| )$/i.test(e.key)) return;
+      if (t > (tap ? 2.4 : 2)) { t = RIP - 0.12; while (cue < CUES.length && CUES[cue][0] < t) cue++; }
     };
     addEventListener('keydown', key, true); addEventListener('pointerdown', key, true);
     function frame(now: number) {
@@ -635,5 +642,10 @@
     }
     requestAnimationFrame(frame);
   }
-  NEU.crackCine = { play, warm };
+  const art = {
+    paint, limb, sound,
+    hand: (g: any, hx: number, hy: number, a: number, z: number, curl: number, side: number, wig: number) =>
+      hand(g, { x: hx, y: hy, a, z, curl, wig, bend: 0, turn: -1, lag: 0 }, z, side, REAL, Math.max(1, 1.5 * z))
+  };
+  NEU.crackCine = { play, warm, art };
 })();

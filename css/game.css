@@ -1634,6 +1634,8 @@ html.rm .photo, html.rm .photo * { animation: none !important; transition: none 
 /* ── the third knock (crack-cine.ts): the torn picture is the cube's canvas at 82, the fall and the landing are this one under it */
 .crack-rift { position: fixed; inset: 0; z-index: 81; }
 .crack-view { position: fixed; inset: 0; z-index: 81; width: 100%; height: 100%; image-rendering: pixelated; pointer-events: none; }
+.crack-duel { position: fixed; inset: 0; z-index: 41; pointer-events: none; image-rendering: pixelated; }
+.crack-duel.is-over { z-index: 43; }
 
 /* The broken screen splits once, then a static burst before the stage expands. */
 .tv.is-cracking::after { content: ''; position: absolute; left: 8px; top: 7px; width: 68px; height: 48px; pointer-events: none; background: linear-gradient(35deg, transparent 47%, #dce8ff 48%, #dce8ff 50%, transparent 51%), linear-gradient(135deg, transparent 47%, #dce8ff 48%, #dce8ff 50%, transparent 51%); transform-origin: center; animation: tv-crack 1.7s steps(6, end) both; }

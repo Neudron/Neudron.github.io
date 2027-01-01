@@ -775,6 +775,10 @@ function init() {
       if (p && !reduce) { spill(p.x, p.y, 14 + n * 6, 420 + n * 130); gush = 0.9; }
       squash = 1; crackU.hit.value = 1; crackSpeed += 0.5 * n; if (!reduce) { velY -= 1.3 * n; velX -= 0.7 * n; }
     },
+    drip(n) {
+      const p = crackPos();
+      if (p && !reduce) spill(p.x, p.y, n || 2, 240);
+    },
     /* crack-cine.ts: what to draw instead of the page's cube, while it is not null */
     act: null as any,
     cell: () => crackU.cell.value / renderer.getPixelRatio(),
@@ -815,9 +819,9 @@ function init() {
     /* a heart: two knocks and a rest, faster the more of the cube it has */
     const hb = (crackU.time.value * [0.95, 1.35, 1.9, 0.8][n]) % 1;
     crackU.beat.value = reduce ? 0 : Math.exp(-Math.pow((hb - 0.1) * 16, 2)) + 0.6 * Math.exp(-Math.pow((hb - 0.3) * 16, 2));
-    const wet = stepBlood(dt, n, crackPos()), hot = drops.some((d) => d.hot);
+    const wet = stepBlood(dt, n, crackPos()), hot = drops.some((d) => d.hot), falling = drops.some((d) => d.hang <= 0);
     const moving = Math.abs(RIM[n] - crackU.rim.value) > 0.004 || Math.abs(REACH[n] - r.value) > 0.004 || Math.abs(crackSpeed) > 0.004 || crackU.hit.value > 0 || hot || crackU.since.value < 1.2, now = performance.now();
-    if (moving || (!reduce && now - crackDrawn >= (wet ? 30 : CRACK_MS))) dirty = true;
+    if (moving || (!reduce && now - crackDrawn >= (falling ? CRACK_MS : 83))) dirty = true;
   }
   function placeCrack() {
     crackDrawn = performance.now();
