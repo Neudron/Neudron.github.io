@@ -6,7 +6,7 @@
    node scripts/polt/headless.mjs jumps                  every ledge of the climb can be reached from the one before
    node scripts/polt/headless.mjs fight 10 0.46           the whole fight with the hearts and boss health the game gives that tier, up to the first death; HEARTS=n changes them, RETRY=1 goes on after a death
    Columns: hits a run takes, doomed = share of decisions where every choice of keys gets hit, reach = share of time something can be struck, dealt = damage done.
-   Runs are spread over the machine's cores (PAR=n). PARTS=4 plays the good bot as the live game does, a decision spread over 4 ticks. */
+   Runs are spread over up to 12 cores (PAR=n). PARTS=4 plays the good bot as the live game does, a decision spread over 4 ticks. */
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import path from 'node:path';
 import os from 'node:os';
@@ -102,7 +102,7 @@ if (!isMainThread && workerData?.poltWorker) {
   if (process.env.JOB) { const { skill, seeds } = JSON.parse(process.env.JOB), out = []; for (const seed of seeds) out.push(await run(id, { seed, hard: +hard, phase: phNum, skill, hearts: heartsFor(id) })); console.log(JSON.stringify(out)); process.exit(0); }
   await load(); const { ATTACKS } = await imp('js/polt/atk/index.ts'), ids = id === 'all' ? ATTACKS.map((a) => a.id) : [id], jobs = [], seeds = Array.from({ length: +n }, (_, i) => i + 1), res = {};
   for (const a of ids) for (const skill of ['good', 'human', 'still']) { if (a === 'fight' && skill === 'still') continue; res[a + '/' + skill] = []; const k = a === 'fight' ? 1 : 2; for (let i = 0; i < seeds.length; i += k) jobs.push({ idx: jobs.length, a, skill, seeds: seeds.slice(i, i + k), hard: +hard, phase: phNum, hearts: heartsFor(a) }); }
-  const par = Math.min(jobs.length, +(process.env.PAR || Math.max(2, os.availableParallelism() - 2)));
+  const par = Math.min(jobs.length, +(process.env.PAR || Math.max(2, Math.min(12, os.availableParallelism() - 2))));   /* past 12 on the 20-thread box: same wall, ~20% more CPU */
   if (par <= 1) {
     for (const j of jobs) for (const seed of j.seeds) res[j.a + '/' + j.skill].push(await run(j.a, { seed, hard: j.hard, phase: j.phase, skill: j.skill, hearts: j.hearts }));
   } else {
@@ -111,10 +111,11 @@ if (!isMainThread && workerData?.poltWorker) {
     await Promise.all(Array.from({ length: par }, () => new Promise((done) => {
       const w = new Worker(new URL(import.meta.url), { workerData: { poltWorker: true } });
       const send = () => { if (next < jobs.length) w.postMessage(jobs[next++]); else w.terminate().then(done); };
-      w.on('message', (m) => { const j = jobs[m.idx]; if (m.err) { console.error(j.a, j.skill, m.err); process.exitCode = 1; } else res[j.a + '/' + j.skill].push(...m.out); send(); });
+      w.on('message', (m) => { const j = jobs[m.idx]; if (m.err) { console.error(j.a, j.skill, m.err); process.exitCode = 1; } else j.out = m.out; send(); });
       w.on('error', (e) => { console.error(String(e)); process.exitCode = 1; done(); });
       send();
     })));
+    for (const j of jobs) res[j.a + '/' + j.skill].push(...(j.out || []));   /* seed order, not finishing order: two runs diff clean */
   }
   for (const [k, R0] of Object.entries(res)) if (R0.length) console.log(k.padEnd(18), 'hits', AV(R0, 'hits').toFixed(2), '(' + R0.map((r) => r.hits).join(' ') + ')', '| doomed', (100 * AV(R0, 'doomed')).toFixed(1) + '%', '| reach', (100 * AV(R0, 'reach')).toFixed(0) + '%', '| dealt', AV(R0, 'dealt').toFixed(0), '| cuts', AV(R0, 'cuts').toFixed(1), '| falls', AV(R0, 'falls').toFixed(1), '| secs', AV(R0, 'secs').toFixed(1), '| peak', Math.max(...R0.map((r) => r.peak)), /^(fight|climb|despair)/.test(k) ? '| won ' + R0.filter((r) => r.won).length + '/' + R0.length + ' lost in phase ' + R0.filter((r) => !r.won).map((r) => r.phase + 1).join(' ') + ' | secs/hits by phase ' + [0, 1, 2, 3].map((i) => { const W = R0.filter((r) => r.phase >= i); return W.length ? (W.reduce((x, r) => x + r.legs[i][0], 0) / W.length / 60).toFixed(0) + '/' + (W.reduce((x, r) => x + r.legs[i][1], 0) / W.length).toFixed(1) : '-'; }).join('  ') + ' | by ' + Object.entries(R0.reduce((o, r) => { for (const q in r.by) o[q] = (o[q] || 0) + r.by[q]; return o; }, {})).sort((x, y) => y[1] - x[1]).map((x) => x[0] + ' ' + x[1]).join(', ') + ' | doomed ' + Object.entries(R0.reduce((o, r) => { for (const q in r.doomBy) { const z = o[q] ||= [0, 0]; z[0] += r.doomBy[q][0]; z[1] += r.doomBy[q][1]; } return o; }, {})).map(([q, z]) => [q, 100 * z[1] / z[0]]).filter((x) => x[1] >= 0.5).sort((x, y) => y[1] - x[1]).map((x) => x[0] + ' ' + x[1].toFixed(1) + '%').join(', ') : '', R0.some((r) => r.stuck) ? 'NEVER ENDS' : '');
 }
