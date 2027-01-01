@@ -106,7 +106,7 @@
     const b = NEU.cubeCrack.box(), far = Math.hypot(pos.x - b.x, pos.y - b.y) > b.half + REACH * H / 720, r = clamp(round, 0, 2);
     let k = MOVES[r][turnN++ % MOVES[r].length];
     atk = { kind: k, st: 'wind', t: 0, x: pos.x, y: pos.y, side: pos.x < b.x ? -1 : 1, left: 1, clean: true };
-    if (k === 'ram' || k === 'clap' ? !struck() : k === 'claw' && far) { k = atk.kind = 'spit'; }      /* out of reach there is only chrome */
+    if (k === 'ram' ? !struck() : k === 'clap' ? Math.abs(pos.x - slam().x) > 220 * H / 720 : k === 'claw' && far) { k = atk.kind = 'spit'; }      /* out of reach there is only chrome */
     if (k === 'spit') { atk.st = 'spit'; atk.left = r + 1; } else if (k === 'claw' && r === 2) atk.left = 2;
     sound(k === 'spit' || k === 'ram' ? 'scal/dash-wind' : 'polt/claw-wind', 0.9);
     say(CALL[k]);

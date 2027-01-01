@@ -409,10 +409,11 @@
     open(S);
     for (const side of [-1, 1]) {
       const q = posed(S, side), IN = q(0.05, 0, 0, INSIDE), start = key(-99, 0, 'lin', begun(S, side, tag + st, t, IN)), dy = (to[1] - S.c[1]) / S.half, dx = side * (to[0] - S.c[0]) / S.half;
+      const wide = (x: number) => Math.min(x, ((side > 0 ? S.g.canvas.width - to[0] : to[0]) - 74 * S.u) / S.half);      /* no further out than the screen */
       const jaw = (x: number, y: number, a: number, o: any) => q(dx + x, dy + y, a, { e: -1, el: 1, ...o });
       /* a trap: two rows of knives that shut through each other, flat, on the thing between them */
       const shutAt = (gap: number, a: number): Pose => jaw(gap, side * 0.05, -PI - a * side, { fan: 0.46, hook: 0.02, z: 1.3, over: 1 });
-      if (st === 'wind') put(S, side, [start, key(0.01, 0.07, 'snap', q(1.42, 0.06, 0, { shut: 1 })), key(span * 0.24, 0.16, 'over', jaw(1.5, 0.1, -1.1, { fan: 1.3, hook: 0.1 })), key(span * lock, 0.1, 'snap', jaw(1.75, -0.02, -0.6, { fan: 1.5, hook: -0.2, z: 1.3 }))], t);
+      if (st === 'wind') put(S, side, [start, key(0.01, 0.07, 'snap', q(1.42, 0.06, 0, { shut: 1 })), key(span * 0.24, 0.16, 'over', jaw(wide(1.5), 0.1, -1.1, { fan: 1.3, hook: 0.1 })), key(span * lock, 0.1, 'snap', jaw(wide(1.75), -0.02, wide(1.75) < 1.3 ? -1.1 : -0.6, { fan: 1.5, hook: -0.2, z: 1.3 }))], t);
       else if (st === 'strike') put(S, side, [start, key(blow * 0.25, blow * 0.55, 'snap', shutAt(0.8, 0), 1.4)], t);
       else if (st === 'stuck') { const w = S.calm ? 0 : Math.pow(Math.abs(Math.sin(t * 9)), 2); put(S, side, [start, key(0, 0.02, 'snap', shutAt(0.8 + w * 0.1, w * 0.1))], t); }
       else put(S, side, [start, key(0, 0.07, 'snap', q(1.5, 0.1, -1.0, { fan: 1.5, hook: -0.3, e: -1, el: 1 })), key(0.1, 0.08, 'ease', q(1.3, 0.1, 0.1, { shut: 0.9 })), key(0.18, 0.11, 'in', IN)], t);
