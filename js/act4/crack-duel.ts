@@ -249,34 +249,50 @@
     return o;
   }
 
-  /* Smooth anticipation wind-up + eased whip-through + held follow-through + graceful retract,
-     kept compact and muscular right around the cube (no long stretched forearms). */
-  function armPoseAt(mode: ParryKind, side: number, sw: number, cx: number, cy: number, hw: number, wx: number, wy: number, u: number, flickClamp: boolean) {
-    const sx = cx + side * hw * 0.86, sy = cy + hw * (mode === 'left-swat' && side < 0 ? 0.36 : 0.08);
-    let hx = wx, hy = wy, a = 0.2, z = 2.1, curl = 0.12, bend = 0.72, turn = -1;
+  /* Smooth anticipation wind-up + eased whip-through + held follow-through + graceful retract.
+     Shoulders anchor directly to the rotating 3D cube's real side via NEU.cubeCrack.at(),
+     and left/right arms stay cleanly outside their own sides — never tangled across the face. */
+  function shoulderAt(side: number, mode: ParryKind, cx: number, cy: number, hw: number, cell: number) {
+    const Q = NEU.cubeCrack;
+    if (Q && Q.at) {
+      const sy3 = mode === 'left-swat' && side < 0 ? -0.58 : -0.18;
+      const p = Q.at(side * 1.04, sy3, 0.15);
+      if (p) return { sx: p[0] / cell, sy: p[1] / cell };
+    }
+    return { sx: cx + side * hw * 0.96, sy: cy + hw * (mode === 'left-swat' && side < 0 ? 0.55 : 0.15) };
+  }
+
+  function armPoseAt(mode: ParryKind, side: number, sw: number, cx: number, cy: number, hw: number, wx: number, wy: number, cell: number, u: number, flickClamp: boolean) {
+    const { sx, sy } = shoulderAt(side, mode, cx, cy, hw, cell);
+    let hx = wx, hy = wy, a = 0.2, z = 2.0, curl = 0.12, bend = 0.72, turn = -1;
 
     if (mode === 'right-swat') {
-      hx = mix(wx - 14 * u, wx + 54 * u, sw);
-      hy = mix(wy + 32 * u, wy - 20 * u, sw);
-      a = mix(-0.95, 0.35, sw); z = 2.15; curl = 0.08; bend = 0.72; turn = -1;
+      /* Right arm coils up-right outside the cube, then sweeps cleanly down-right through the corner! */
+      hx = mix(wx + 24 * u, wx + 62 * u, sw);
+      hy = mix(wy - 48 * u, wy + 24 * u, sw);
+      a = mix(-0.85, 0.55, sw); z = 2.1; curl = 0.08; bend = 0.75; turn = -1;
     } else if (mode === 'left-swat') {
-      hx = mix(cx - hw * 1.05, wx + 22 * u, sw);
-      hy = mix(cy + hw * 0.55, wy + 18 * u, sw);
-      a = mix(1.9, 0.25, sw); z = 2.1; curl = 0.12; bend = 0.85; turn = 1;
+      /* Left arm sweeps cleanly UNDER the cube's bottom edge, never crossing the cube face! */
+      hx = mix(cx - hw * 0.9, wx + 18 * u, sw);
+      hy = mix(cy + hw * 1.25, wy + 34 * u, sw);
+      a = mix(1.4, -0.15, sw); z = 2.05; curl = 0.1; bend = 0.82; turn = 1;
     } else if (mode === 'double-shove') {
-      hx = side > 0 ? mix(wx - 10 * u, wx + 50 * u, sw) : mix(cx - hw * 1.15, cx - hw * 0.35, sw);
-      hy = side > 0 ? mix(wy - 34 * u, wy - 10 * u, sw) : mix(wy + 28 * u, wy + 14 * u, sw);
-      a = side > 0 ? -0.22 : 2.75; z = 2.05; curl = 0.06; bend = 0.76; turn = -1;
+      /* Left arm stays cleanly on the LEFT, right arm on the RIGHT — zero overlap! */
+      hx = side > 0 ? mix(wx + 4 * u, wx + 58 * u, sw) : mix(cx - hw * 1.12, cx - hw * 1.48, sw);
+      hy = side > 0 ? mix(wy - 22 * u, wy + 8 * u, sw) : mix(cy + hw * 0.2, cy - hw * 0.1, sw);
+      a = side > 0 ? 0.15 : 2.95; z = 2.0; curl = 0.06; bend = 0.72; turn = -1;
     } else if (mode === 'cube-spin') {
-      const ang = sw * Math.PI * 0.85 * side;
-      hx = cx + Math.cos(ang - 0.3) * (hw + 48 * u) * side;
-      hy = cy + Math.sin(ang) * 44 * u + hw * 0.14;
-      a = side > 0 ? 0.15 : 2.95; z = 2.05; curl = 0.1; bend = 0.68; turn = -1;
+      /* Both arms stay outside their own sides of the spinning 3D cube (symmetric, never crossed!) */
+      const lift = Math.sin(sw * Math.PI) * 38 * u;
+      hx = sx + side * (36 + 34 * sw) * u;
+      hy = sy - lift + 14 * u * sw;
+      a = side > 0 ? mix(-0.5, 0.4, sw) : mix(3.6, 2.7, sw); z = 2.0; curl = 0.08; bend = 0.65; turn = -1;
     } else {
+      /* claw-flick: right arm reaches just past the corner, clamps shut, then flicks out right */
       const j = flickClamp && !calm() ? Math.sin(parryClock * 0.06) * 2.5 * u : 0;
-      hx = mix(wx + 12 * u + j, wx + 56 * u, sw);
-      hy = mix(wy + 4 * u - j, wy - 20 * u, sw);
-      a = mix(0.42, -0.32, sw); z = 2.2; curl = flickClamp ? 1.15 : 0.06; bend = 0.74; turn = -1;
+      hx = mix(wx + 14 * u + j, wx + 64 * u, sw);
+      hy = mix(wy + 4 * u - j, wy - 24 * u, sw);
+      a = mix(0.4, -0.35, sw); z = 2.15; curl = flickClamp ? 1.15 : 0.06; bend = 0.74; turn = -1;
     }
     return { sx, sy, h: { x: hx, y: hy, a, z, curl, wig: 0, bend, turn, lag: 0 } };
   }
@@ -286,8 +302,7 @@
     const box = NEU.cubeCrack && NEU.cubeCrack.box ? NEU.cubeCrack.box() : { x: wound.x - 90, y: wound.y - 90, half: 110 };
     const cx = box.x / cell, cy = box.y / cell, hw = box.half / cell;
     const wx = wound.x / cell, wy = wound.y / cell;
-    const ch = hw * 0.92;
-    const hide = [[cx - ch, cy - ch], [cx + ch, cy - ch], [cx + ch, cy + ch], [cx - ch, cy + ch]];
+    const nowS = performance.now() / 1000;
 
     /* Phase A: Anticipation wind-up while the thrown sword is approaching (last 48% of fly!) */
     const incoming = phase === 'fly' ? nextKind() : null;
@@ -298,8 +313,9 @@
         : incoming === 'left-swat' ? [-1]
         : [-1, 1];
       for (const side of sides) {
-        const p = armPoseAt(incoming, side, 0.04 * wk, cx, cy, hw, wx, wy, u, false);
-        A.arm(g, p.sx, p.sy, p.h, p.h, side, u, grow, W, h, hide);
+        const p = armPoseAt(incoming, side, 0.04 * wk, cx, cy, hw, wx, wy, cell, u, false);
+        A.arm(g, p.sx, p.sy, p.h, p.h, side, u, grow, W, h);
+        if (A.collar) A.collar(g, p.sx, p.sy, Math.atan2(p.h.y - p.sy, p.h.x - p.sx), 18 * u, nowS, side + 5, grow);
       }
       return;
     }
@@ -307,7 +323,6 @@
     /* Phase B: Active parry whip-through -> back-out settle -> smooth retract */
     if (parryClock >= parryDur) return;
     const pk = clamp(parryClock / parryDur);
-    /* Already grown to 0.85 from anticipation -> eases to 1.0 smoothly, holds, then smoothly retracts */
     const grow = pk < 0.12 ? mix(0.85, 1.0, out3(pk / 0.12)) : pk > 0.64 ? 1 - inOut3((pk - 0.64) / 0.36) : 1;
     if (grow <= 0.03) return;
 
@@ -325,14 +340,15 @@
     for (const side of sides) {
       const flickClamp = impactKind === 'claw-flick' && pk < 0.24;
       const swNow = swingK(pk), swLate = swingK(Math.max(0, pk - 0.06));
-      const nowPose = armPoseAt(impactKind, side, swNow, cx, cy, hw, wx, wy, u, flickClamp);
-      const latePose = armPoseAt(impactKind, side, swLate, cx, cy, hw, wx, wy, u, flickClamp);
-      A.arm(g, nowPose.sx, nowPose.sy, nowPose.h, latePose.h, side, u, grow, W, h, hide);
+      const nowPose = armPoseAt(impactKind, side, swNow, cx, cy, hw, wx, wy, cell, u, flickClamp);
+      const latePose = armPoseAt(impactKind, side, swLate, cx, cy, hw, wx, wy, cell, u, flickClamp);
+      A.arm(g, nowPose.sx, nowPose.sy, nowPose.h, latePose.h, side, u, grow, W, h);
+      if (A.collar) A.collar(g, nowPose.sx, nowPose.sy, Math.atan2(nowPose.h.y - nowPose.sy, nowPose.h.x - nowPose.sx), 18 * u, nowS, side + 5, grow);
     }
 
-    /* Compact bone/violet impact burst right on contact */
+    /* Compact bone/violet impact burst right behind the sword contact point */
     if (pk < 0.24) {
-      const sk = out3(pk / 0.24), r = (14 + sk * 28) * u;
+      const sk = out3(pk / 0.24), r = (14 + sk * 26) * u;
       A.paint(g, [star(wx + 20 * u, wy + 2 * u, r, r * 0.28, 8, sk * 0.65)], sk < 0.48 ? BONE : VIOLET, null, 0);
       A.paint(g, [star(wx + 20 * u, wy + 2 * u, r * 0.48, r * 0.14, 8, sk * 0.65)], INK, null, 0);
     }
@@ -404,7 +420,8 @@
       }
     }
 
-    cv.classList.toggle('is-over', phase === 'parry');
+    /* Keep the duel canvas below the sword (z-index 41 vs 42) so the broken sword is ALWAYS visible on top of the claw! */
+    cv.classList.remove('is-over');
 
     /* Hard 4-color pixel quantization across the active canvas */
     const im = g.getImageData(0, 0, W, h), d = im.data;

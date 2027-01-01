@@ -62,7 +62,10 @@
   }
   function cue(text) {
     duelCue = text || '';
-    if (!opened && !sayT) showHint();
+    if (!opened) {
+      if (sayT) { window.clearTimeout(sayT); sayT = 0; }
+      showHint();
+    }
   }
   function say(text) {
     line(text, 'status');

@@ -646,8 +646,10 @@
     paint, limb, sound,
     hand: (g: any, hx: number, hy: number, a: number, z: number, curl: number, side: number, wig: number) =>
       hand(g, { x: hx, y: hy, a, z, curl, wig, bend: 0, turn: -1, lag: 0 }, z, side, REAL, Math.max(1, 1.5 * z)),
-    arm: (g: any, sx: number, sy: number, h: Hand, late: Hand, side: number, u: number, grow: number, W: number, H: number, hide?: P[] | null) =>
-      arm(g, sx, sy, h, late, side, u, grow, REAL, Math.max(1.3, 2.4 * u), hide || null, W, H)
+    arm: (g: any, sx: number, sy: number, h: Hand, late: Hand, side: number, u: number, grow: number, W: number, H: number) =>
+      arm(g, sx, sy, h, late, side, u, grow, REAL, Math.max(1.3, 2.3 * u), null, W, H),
+    collar: (g: any, x: number, y: number, a: number, r: number, t: number, seed: number, k: number) =>
+      collar(g, x, y, a, r, t, seed, k)
   };
   NEU.crackCine = { play, warm, art };
 })();
