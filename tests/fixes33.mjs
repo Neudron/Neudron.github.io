@@ -237,13 +237,14 @@ console.log('\n4. the dialogue box announces a line once (C9)');
      !!sr && sr.classList.contains('sr-only') && sr.getAttribute('aria-live') === 'polite');
   ok('the region is a sibling of the box, not inside it',
      !!sr && sr.parentNode === box.parentNode && !box.contains(sr));
-  NEU.talk(['hello there']);
-  ok('the whole line is in the region at once', sr.textContent === 'hello there');
-  await wait(150);
+  const line = 'hello there, this line is long enough that typing takes time';
+  NEU.talk([line]);
+  ok('the whole line is in the region at once', sr.textContent === line);
+  await until(() => doc.getElementById('tboxTxt').textContent.length > 0, 2000);
   const typed = doc.getElementById('tboxTxt').textContent.length;
-  ok('the typewriter is still going (' + typed + ' of 11 letters)', typed > 0 && typed < 11);
+  ok('the typewriter is still going (' + typed + ' of ' + line.length + ' letters)', typed > 0 && typed < line.length);
   ok('and the region still holds the whole line, not the letters',
-     sr.textContent === 'hello there');
+     sr.textContent === line);
   NEU.talk.close();
   ok('closing the box clears the region', sr.textContent === '');
 }

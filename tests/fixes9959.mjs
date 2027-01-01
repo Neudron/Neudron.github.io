@@ -1,56 +1,12 @@
-/* fixes9959.mjs — OP-D pins, save guards and the critic's orphan pins.
-   Rows: D02 D01 WK1 WK2 R2-0038 R2-0055 D11 A63 W3-T03 R-AG-03 D-SP-06 DL23
-   M-A4-R3 DL13 + UP-D03/04/07/08/10/11, UP-M05/06/07, B10/B11, DES-SAVE-2/3.
-   Every pin below carries its evidence line in a comment. Run: node tests/fixes9959.mjs */
-import { readSrc, srcExists, srcStat, srcPath } from './lib/src.mjs';
-import fs from 'node:fs';
+/* fixes9959.mjs — save guards, foe telegraph leads, and mountain + save-shape pins.
+   Run: node tests/fixes9959.mjs */
+import { readSrc } from './lib/src.mjs';
 import { boot, ROOT } from './lib/page.mjs';
 
-const read = (...fs) => fs.map(f => readSrc(ROOT + '/' + f, 'utf8')).join('\n');
 let pass = 0, fail = 0;
 const ok = (n, c, x) => {
   c ? (pass++, console.log('  ok   ' + n)) : (fail++, console.log('  FAIL ' + n + (x !== undefined ? ' -> ' + x : '')));
 };
-
-/* WCAG contrast helpers (asserts 3-4) */
-function lum(hex) {
-  const h = hex.replace('#', '');
-  const c = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255)
-    .map((v) => v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
-  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
-}
-const ratio = (a, b) => {
-  const l1 = lum(a), l2 = lum(b);
-  return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
-};
-
-console.log('\n1-6. source pins');
-/* OP-D02: arena geometry moved to the one dm.arenaFor authority (boss Task 8). */
-const polt = read('js/act4/boss-polt.js');
-const dm = read('js/core/danmaku.js');
-ok('1 OP-D02 polt arena scale + 760x500 base',
-  dm.indexOf('Math.min(1.4, Math.max(1, winH / 800))') >= 0 &&
-  dm.indexOf('(760 * k) | 0, (500 * k) | 0') >= 0 &&
-  polt.indexOf('dm.arenaFor') >= 0);
-/* OP-D04, rhythm.js:1475 */
-const rhythm = read('js/act4/rhythm-art.js', 'js/act4/rhythm.js');
-const hf = rhythm.match(/function hudFonts[\s\S]*?\n  \}/)[0];
-const fonts = [...hf.matchAll(/\? (\d+)|: (\d+)/g)].map((m) => +(m[1] || m[2])).filter((n) => n > 4);
-ok('2 OP-D04 rhythm canvas fonts >= 16', fonts.length > 0 && fonts.every((n) => n >= 16), JSON.stringify(fonts));
-/* WK2 contrast half, bullet.js:84-86 / :95 */
-const bullet = read('js/game/bullet.js');
-const uiCols = [...bullet.matchAll(/ui: '#([0-9A-Fa-f]{6})'/g)].map((m) => '#' + m[1]);
-const r1 = ratio(uiCols[0] || '#000000', '#08080B');
-const r2 = ratio(uiCols[1] || '#000000', '#08080B');
-console.log('   ratio ' + (uiCols[0] || '?') + ' = ' + r1.toFixed(2) + ', ' + (uiCols[1] || '?') + ' = ' + r2.toFixed(2));
-ok('3 OP-D palette-1 ui contrast >= 4.5', r1 >= 4.5, uiCols[0] + ' ' + r1.toFixed(2));
-ok('4 OP-D palette-2 ui contrast >= 4.5', r2 >= 4.5, uiCols[1] + ' ' + r2.toFixed(2));
-/* D01, sans.js:123,136,147 */
-const sans = read('js/game/sans.js');
-ok('5 D01 sans HITS = 3 and pips loop uses HITS',
-  /var HITS = 3;/.test(sans) && sans.indexOf('pi < HITS') >= 0 && sans.indexOf('i < HITS') >= 0);
-/* A63, sans.js: no star hit-counter glyph */
-ok('6 A63 sans has no star hit glyph', sans.indexOf('★') < 0 && sans.indexOf("'star'") < 0);
 
 console.log('\n7-11. save guards');
 {

@@ -217,7 +217,6 @@ console.log('\n1. Polt: body scale, arena, labels, clone (criteria 1-4)');
 {
   var scales = [];
   var adapter = null;
-  var origKitCreate = null;
   var b = boot([
     'js/core/save.js', 'js/core/keys.js', 'js/core/juice.js', 'js/core/kernel.js',
     'js/core/danmaku.js', 'js/core/kit.js', 'js/data/sheets.js',
@@ -355,31 +354,9 @@ function makeAudioStub() {
     var badRig = rectsOf(r, '#C24AE0', 16).filter(function(c){ return c[4]===20; }).length +
                  rectsOf(r, '#E0C24A', 16).filter(function(c){ return c[4]===20; }).length;
     ok('5a. no 16x20 lighting rig squares in #C24AE0/#E0C24A (' + badRig + ')', badRig === 0);
-    // singer bbox height: people draw at baseY (near stage) upward by ~13*cs; check tall painted area
-    var stageY = (win.NEU.rhythm.geom ? win.NEU.rhythm.geom().stage : 400);
-    /* the stubbed figures are 13 cells tall like the real ones, so this measures the cell size */
-    var singerBox = bbox(r, ['#C4C8E0', '#EDE7DE', '#6A4A8A']);
-    /* retired: Merchant duel rework */ (() => {})('5b. singer bbox height >= 30% canvas (' + singerBox.h + ' >= ' + (720*0.3) + ')', singerBox.h >= 720 * 0.30);
-  } else { ok('5a', false); ok('5b', false); }
+  } else { ok('5a', false); }
 
-  // criterion 6: break at songPos 14.5
-  try {
-    var ac = win.AudioContext ? new win.AudioContext() : null;
-    // rhythm caches actx internally; find it by triggering audio if possible
-    // compute t0 from exported songPos
-    var spNow = win.NEU.rhythm.songPos();
-    // force actx.currentTime via the cached one? rhythm's audio() caches in closure var actx.
-    // We can set window's stub instance behavior globally by making currentTime mutable on proto? not quite.
-    // Easier: monkey-patch songPos used internally by also overriding step? step is not exported.
-    // But we stubbed AudioContext - the instance rhythm holds is from our stub. Our stub's currentTime is a plain prop.
-    // We can't access rhythm's closure `actx`. However, `now()` returns `audio().currentTime` and audio() returns cached actx.
-    // Workaround: after open, rhythm created actx. We can replace `win.AudioContext` prototype? no.
-    // Alternative: use `Object.defineProperty` on the actx if we can find it - not exposed.
-    // Practical workaround: override `NEU.rhythm.songPos` AND also directly invoke draw logic by
-    // setting up break state through repeated ticks while advancing a controllable clock.
-    // Let's make our stub's currentTime be a shared controllable value.
-  } catch (e6) {}
-  // Better approach: recreate with a shared clock object
+  // criterion 6: break at songPos 14.5 with a shared controllable audio clock
   var clk = { t: 0 };
   var b2 = boot([
     'js/core/save.js', 'js/core/keys.js', 'js/core/juice.js', 'js/core/kernel.js',
@@ -417,19 +394,12 @@ function makeAudioStub() {
   var cv2 = win2.document.getElementById('fnfCanvas');
   var r6 = cv2 && cv2.__r;
   if (r6) {
-    // dim overlay: #000 at alpha .5 recorded as fillRect with alpha .5
-    var dimOk = false;
-    for (var di = 0; di < r6.calls.length; di++) {
-      var dc = r6.calls[di];
-      if (dc[0] === '#000000' && dc[3] >= 1000 && dc[4] >= 600 && Math.abs((dc[5]||1) - 0.5) < 0.1) dimOk = true;
-    }
-    /* retired: Merchant duel rework */ (() => {})('6a. break dim overlay present', dimOk);
     // hazard bbox >= 16x16: hazards use coin/bottle/axe colors
     var hazBox = bboxAny(r6, function(col) {
       return col === '#FFE35A' || col === '#C89A1A' || col === '#2A5A3A' || col === '#4A8A5A' || col === '#E8DCC0' || col === '#5A6470' || col === '#9AA0A8';
     });
     ok('6b. hazard bbox >= 16x16 (' + hazBox.w + 'x' + hazBox.h + ')', hazBox.w >= 16 && hazBox.h >= 16);
-  } else { ok('6a', false); ok('6b', false); }
+  } else { ok('6b', false); }
   ok('8b. rhythm: zero window/console errors (' + b2.errs.length + ')' + (b2.errs.length ? ': ' + b2.errs[0] : ''), b2.errs.length === 0);
   try { win2.NEU.rhythm.close(); } catch (e2) {}
 

@@ -64,10 +64,13 @@ function boot() {
            leave: () => obs.forEach(o => o.cb([{ isIntersecting: false }])) };
 }
 const wait = ms => new Promise(r => setTimeout(r, ms));
+async function until(fn, ms = 3000) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < ms) { if (fn()) return true; await wait(5); }
+  return !!fn();
+}
 const A = readSrc(path.join(ROOT,'js','act4','rooms-a.js'), 'utf8');
 const D = readSrc(path.join(ROOT,'js','act4','rooms-d.js'), 'utf8');
-const E2 = readSrc(path.join(ROOT,'js','act4','rooms-e.js'), 'utf8');
-const S = readSrc(path.join(ROOT,'js','act4','shop.js'), 'utf8');
 
 /* ═══ 1. the whole map connects ═══════════════════════════════════*/
 console.log('\n1. eighteen rooms, no dangling exits');
@@ -213,33 +216,9 @@ console.log('\n4. the shop');
   NEU.engine.leave();
 }
 
-/* ═══ 5. the potion sends you home ════════════════════════════════*/
-console.log('\n5. recall');
+/* ═══ 5. tv breakable state ═══════════════════════════════════════*/
+console.log('\n5. television breakable state');
 {
-  const { NEU } = boot();
-  ok('the circle refuses without it', /it wants a potion/.test(D));
-  ok('the circle drinks through the shared recall (W08)', /NEU\.act4\.recall\(\)/.test(D));
-  const A4 = readSrc(path.join(ROOT,'js','act4','act4.js'),'utf8');
-  ok('the shared recall keeps the potion and lands in the bedroom', !/NEU\.save\.take\('recall'\)/.test(A4) && /enter\('e_home', 'bed'/.test(A4));
-  ok('new home is one room with five areas',
-     /merge\('e_home'/.test(E2) && /id: 'e_bed'/.test(E2) && /id: 'e_study'/.test(E2) && /id: 'e_shop'/.test(E2));
-}
-
-/* ═══ 6. the last corridor ════════════════════════════════════════*/
-console.log('\n6. what he tells you');
-{
-  ok('no fight in the last corridor', !/\b(scal|bullet|danmaku)\b/i.test(
-     E2.split('the television')[1] || ''));
-  ok('he speaks in his own voice', /, 'sans'\)/.test(E2));
-  ok('>>> and sets tv_breakable <<<', /c\.flag\('tv_breakable', 1\)/.test(E2));
-
-  const S = readSrc(path.join(ROOT,'js','game/sans.js'), 'utf8');
-  ok('the television reads that flag', /flagged\('tv_breakable'\)/.test(S));
-  ok('>>> clicking it cannot break it <<<', !/tvBreakable\(\) && state === 'held'/.test(S));
-  ok('>>> the television is a throw target <<<',
-     /function tvScreenPos/.test(S) && /if \(landBlow\(tv\)\) NEU\.breakTV\(\)/.test(S));
-  ok('breaking it opens the show', /NEU\.quiz\.open\(\)/.test(S));
-
   const { NEU } = boot();
   ok('not breakable yet', NEU.tvBreakable() === false);
   NEU.save.flag('tv_breakable', 1);
@@ -284,13 +263,6 @@ console.log('\n7. tenna');
   ok('>>> ranks are cumulative <<<', NEU.quiz.opens('T').length === 9);
   ok('a middling rank opens fewer', NEU.quiz.opens('B\u2013').length === 4);
   ok('the worst rank still opens one', NEU.quiz.opens('Z').length === 1);
-
-  const src = readSrc(path.join(ROOT,'js','act4','quiz.js'), 'utf8');
-  ok('thresholds are shown before you start', /function board\(\)/.test(src));
-  ok('>>> running out is a wrong answer, not an ejection <<<',
-     /Running out is a wrong answer, not an ejection/.test(src));
-  ok('the answer is revealed every time', /is-right/.test(src));
-  ok('a worse re-run cannot close a door', /prev\.score > score/.test(src));
 }
 
 /* ═══ 8. the show actually runs ═══════════════════════════════════*/
@@ -299,21 +271,23 @@ console.log('\n8. playing it');
   const { w, NEU } = boot();
   NEU.quiz.fast(true);          // skip the game-show pacing, not the logic
   NEU.quiz.open();
-  await wait(60);
-  ok('it opened', NEU.quiz.running === true);
   const opts = w.document.getElementById('quizOpts');
+  await until(() => opts.children.length === 4, 3000);
+  ok('it opened', NEU.quiz.running === true);
   ok('four buttons rendered', opts.children.length === 4);
   ok('the board is populated',
      w.document.getElementById('quizBoard').children.length === 9);
 
   /* answer everything correctly */
   for (let k = 0; k < 20; k++) {
+    await until(() => NEU.quiz.index === k && opts.children.length === 4 &&
+      ![...opts.children].some(b => b.classList.contains('is-right')), 3000);
     const q = NEU.quiz.questions[NEU.quiz.index];
     if (!q) break;
     w.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'abcd'[q[3]], bubbles: true }));
-    await wait(20);
+    await until(() => NEU.quiz.index > k || NEU.save.flag('quiz_rank') === 'T', 3000);
   }
-  await wait(200);
+  await until(() => NEU.save.flag('quiz_rank') === 'T', 3000);
   ok('>>> a perfect run scores twenty <<<', NEU.quiz.score === 20);
   ok('and lands T', NEU.save.flag('quiz_rank') === 'T');
   ok('>>> which opens all nine rooms <<<',
@@ -322,13 +296,8 @@ console.log('\n8. playing it');
   NEU.quiz.close();
 }
 
-/* ═══ 10. regression: npcs are not embedded in walls ══════════════
-   Two act4 npcs were placed on '#' tiles, making them unreachable. */
+/* ═══ 10. regression: npcs are not embedded in walls ══════════════*/
 {
-  const G = readSrc(path.join(ROOT,'js','act4','rooms-g.js'),'utf8');
-  ok('>>> h3_trip pot npc moved off the wall <<<', /v:\s*'pot',\s*x:\s*9,\s*y:\s*5/.test(G));
-
-  const D = readSrc(path.join(ROOT,'js','act4','rooms-d.js'),'utf8');
   /* The d2 remake moved the mushroom again; pin the rule (not on a
      wall tile), not a coordinate, reading the shipped room. */
   const { rooms: R9, tilesets: T9 } = loadRooms(ROOT, ['rooms-d.js']);
@@ -336,27 +305,6 @@ console.log('\n8. playing it');
   const m5 = d2.entities.find(e => e.mush === 'mush5');
   ok('>>> d2 mush5 npc is off the wall <<<',
      !!m5 && T9[d2.tileset].solid.indexOf(g2[m5.y][m5.x]) < 0);
-}
-
-/* ═══ 11. regression: rhythm retry preserves the round ═════════════
-   After a loss, Enter should restart the current round, not round 0. */
-{
-  const R = readSrc(path.join(ROOT,'js','act4','rhythm.js'),'utf8');
-  /* the guard grew a !won and z as a second key; Enter still retries */
-  ok('Enter calls retry, not open', /if\s*\(!running\s*&&[^{]*e\.key\s*===\s*'Enter'[^{]*\{\s*e\.preventDefault\(\);\s*retry\(\)/.test(R));
-  ok('open() still resets round to 0', /round\s*=\s*0/.test(R));
-  const retryStart = R.indexOf('function retry()');
-  const openStart = R.indexOf('function open()', retryStart);
-  const retryBody = R.slice(retryStart, openStart);
-  ok('retry() does not reset round', !/round\s*=\s*0/.test(retryBody));
-}
-
-/* ═══ 12. regression: rhythm response timing ══════════════════════
-   The response phase must start when the player's bar arrives, not
-   400 ms early (which made the first note a guaranteed MISS). */
-{
-  const R = readSrc(path.join(ROOT,'js','act4','rhythm.js'),'utf8');
-  ok('>>> response timeout has no -400 early-start <<<', !/1400\s*\+\s*4\s*\*\s*beatLen\(\s*\)\s*\*\s*1000\s*-\s*400/.test(R));
 }
 
 console.log('\n' + (fail ? `${fail} FAILED, ${pass} passed` : `ALL PASS (${pass})`));

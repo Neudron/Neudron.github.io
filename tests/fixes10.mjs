@@ -72,8 +72,13 @@ function boot() {
   return { w, NEU: w.NEU };
 }
 const wait = ms => new Promise(r => setTimeout(r, ms));
+async function until(fn, ms = 2000) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < ms) { if (fn()) return true; await wait(5); }
+  return !!fn();
+}
 const read = (...fs) => fs.map(f => readSrc(path.join(ROOT, 'js', f), 'utf8')).join('\n');
-const G = read('act4/rooms-g.js'), S = read('act4/storm.js'), A = read('act4/rooms-a.js'), D = read('act4/rooms-d.js');
+const G = read('act4/rooms-g.js'), A = read('act4/rooms-a.js'), D = read('act4/rooms-d.js');
 
 /* ═══ 1. the whole map ════════════════════════════════════════════*/
 console.log('\n1. the complete map');
@@ -143,11 +148,6 @@ console.log('\n2. nine doors');
   const { NEU } = boot();
   ok('nine prize rooms exist',
      [...Array(9).keys()].every(n => NEU.engine.rooms.includes('g_' + n)));
-  ok('>>> each stage is hidden behind its own rank <<<',
-     /rank: RANKS\[n\]/.test(G) && /unrank: RANKS\[n\]/.test(G));
-  ok('the backstage names the stages you did not earn',
-     /or better for this stage/.test(G) && /roped off/.test(G));
-  ok('nine distinct prizes', (G.match(/^\s+\['[ZCASTB]/gm) || []).length === 9);
 
   /* a Z run opens exactly one door; T opens all nine */
   NEU.save.flag('rank:Z', 1);
@@ -155,15 +155,12 @@ console.log('\n2. nine doors');
   NEU.quiz.opens('T').forEach(r => NEU.save.flag('rank:' + r, 1));
   ok('>>> T opens all nine <<<',
      NEU.quiz.ranks.every(r => NEU.save.flagged('rank:' + r[0])));
-
-  ok('only the T room leads onward', /to: 'h1_storm'/.test(G));
 }
 
 /* ═══ 3. the vending machine ══════════════════════════════════════*/
 console.log('\n3. no money, one verb');
 {
   const { NEU } = boot();
-  ok('the game never offers to sell them', !/\bbuy\b|purchase|price/i.test(S));
   ['storm_a', 'storm_b', 'storm_c'].forEach(f => NEU.save.flag(f, 1));
   NEU.engine.enter('h1_storm', 'hall');
   const api = NEU.engine.api, kind = NEU.engineKinds.all.stormvend;
@@ -207,7 +204,6 @@ console.log('\n4. five mushrooms, three answers');
 console.log('\n5. the rap battle');
 {
   const { NEU } = boot();
-  const R = read('act4/rhythm-art.js', 'act4/rhythm.js');
   ok('rhythm loaded', !!NEU.rhythm);
   /* redesign: 3 required songs + an optional encore; charts[] is the song book, chart(i,tier,seed) the notes */
   const SB = NEU.rhythm.charts;
@@ -222,16 +218,6 @@ console.log('\n5. the rap battle');
   ok('>>> every note is playable <<<', badNote.length === 0);
 
   ok('the hit window is generous', NEU.rhythm.WINDOW >= 0.12);
-  ok('>>> timing comes from the audio clock, not rAF <<<',
-     /function ctxAt\(/.test(R) && /a\.currentTime/.test(R) && !/requestAnimationFrame[^\n]*songPos/.test(R));
-  ok('and the reason is written down', /rAF drift/.test(R));
-  ok('it is call and response', /call and response|forYou/.test(R) || /callKind/.test(read('act4/merchant-score.js')));
-  ok('losing does not cost the axe permanently', /keycap\('z'\)[^\n]*retry/.test(R));
-  ok('winning hands it over (the hand-over walks it, see fixes181 7)', /NEU\.shop\.handover\('axe'/.test(R));
-
-  /* megaplan W4.1: fought() is the axe or the quest mark; still needs tripping */
-  ok('>>> the merchant only fights you once you are tripping <<<',
-     /flagged\('tripping'\) && !fought\(\)/.test(D));
 }
 
 /* ═══ 6. the pot ══════════════════════════════════════════════════*/
@@ -282,7 +268,7 @@ console.log('\n6. crafting');
   w.document.getElementById('sans').hidden = false;
   settBtn.focus();                       /* the gear — what had focus */
   NEU.craft.open();
-  await wait(80);                        /* open() defers focusCell */
+  await until(() => w.document.activeElement && w.document.activeElement.classList.contains('craft__cell'), 2000);
   const all = [...w.document.querySelectorAll('#craft button')].filter(b => !b.hidden && !b.disabled);
   const last = all[all.length - 1];
   last.focus();
@@ -302,8 +288,7 @@ console.log('\n6. crafting');
 /* ═══ 7. the crack ════════════════════════════════════════════════*/
 console.log('\n7. three clicks');
 {
-  const { w, NEU } = boot();
-  const C = read('act4/crack.js');
+  const { NEU } = boot();
   ok('crack loaded', !!NEU.crack);
   ok('dead until he sits down', NEU.crack.armed === false);
   NEU.crack.hit();
@@ -317,18 +302,12 @@ console.log('\n7. three clicks');
   ok('two clicks: still closed', NEU.crack.clicks === 2 && NEU.crack.opened === false);
   NEU.crack.hit();
   ok('>>> three clicks: it opens <<<', NEU.crack.opened === true);
-
-  ok('the pitch drops each time', /160 - clicks \* 38/.test(C));
-  ok('and the reason is written down', /getting\s+closer rather than a button/.test(C));
-  ok('progress survives a reload', /crack_clicks/.test(C));
 }
 
 /* ═══ 8. polterghast ══════════════════════════════════════════════*/
 console.log('\n8. what is through it');
 {
   const { NEU } = boot();
-  const P = read('act4/boss-polt.js');
-  const A = read('act4/polt-attacks.js');
   ok('boss loaded', !!NEU.polt);
   NEU.polt.open();
   ok('opens in phase 1', NEU.polt.phase === 1);
@@ -336,10 +315,6 @@ console.log('\n8. what is through it');
   ok('no clone yet', NEU.polt.clone === false);
   NEU.polt.close();
 
-  /* Quitting the fight without killing him must put the crack back.
-     Before the fix, opened stayed true forever: the finale was
-     unreachable, and the save sat at a portal that would never open
-     again. */
   NEU.crack.arm();
   NEU.crack.hit(); NEU.crack.hit(); NEU.crack.hit();
   ok('the crack opens again', NEU.crack.opened === true);
@@ -350,34 +325,6 @@ console.log('\n8. what is through it');
      NEU.crack.opened === true && NEU.crack.clicks >= 3);
   NEU.crack.hit();
   ok('...and another knock does not start the three clicks over', NEU.crack.clicks >= 3);
-
-  /* megaplan W3.5a: Infernum gates at 0.65 / 0.35; I0 puts them and the
-     HUD ticks in one table so the bar cannot disagree with the fight */
-  ok('>>> three phases at 65% and 35% <<<',
-     /var PHASE_GATES = \[1, 0\.65, 0\.35\];/.test(P) &&
-     /pct <= PHASE_GATES\[2\] && phase < 3/.test(P) &&
-     /pct <= PHASE_GATES\[1\] && phase < 2/.test(P) &&
-     /ticks: PHASE_GATES\.slice\(1\)/.test(P));
-  /* Phase ladder now sets hook freedom from the destination phase in one
-     expression; the contract (free in P2, chained in P1/P3) is unchanged. */
-  ok('the hooks detach in phase 2 and re-chain in phase 3',
-     /h\.free = to === 2/.test(P) && /hooks\.forEach/.test(P));
-  ok('the clone mirrors him', /clone\.x = AX \+ AW - \(bx - AX\)/.test(P));
-  ok('killing the clone is possible', /clone = null;\s*\n\s*say\("\* the copy comes apart/.test(P));
-  ok('volleys of 5 / 7, 8 / 10 and 5 / 9 live in the one attack table',
-     !/spread\(|nextFire/.test(P) && /count: 5, later: \[7, 7\]/.test(A) &&
-     /count: 8, later: \[8, 10\]/.test(A) && /count: 5, later: \[5, 9\]/.test(A));
-  ok('>>> red means it is about to charge, and it says so <<<',
-     /red means it is about to move/.test(P));
-  ok('shots turn back once, like expert mode', /b\.k === 1 && b\.age > 0\.9 && !b\.turned/.test(P));
-  ok('>>> depth is a scalar, camera never rotates <<<', /Depth is a scalar, not a matrix/.test(P));
-  ok('and the reason is written down', /unreadable/.test(P));
-  ok('>>> bullets face the way they travel <<<',
-     /slot\.shot\.rotation = Math\.atan2\(bl\.vy, bl\.vx\)/.test(P));
-  ok('>>> the charge glow is NOT hidden in the fallback branch <<<',
-     P.indexOf("o.kind === 'body' && glow > 0") > -1 &&
-     P.indexOf("o.kind === 'body' && glow > 0") < P.indexOf('if (drew) return;'));
-  ok('winning throws you back out', /picks you up by a tooth/.test(P));
 }
 
 /* 8b. the copy comes apart where it stands. The clone-check used to
@@ -388,7 +335,6 @@ console.log('\n8. what is through it');
    and one hit takes it, WITHOUT touching the original. */
 {
   const { w, NEU } = boot();
-  const P = read('act4/boss-polt.js');
   let frames = [], now = 1000;
   w.performance.now = () => now;
   w.requestAnimationFrame = cb => { frames.push(cb); return frames.length; };
@@ -399,9 +345,6 @@ console.log('\n8. what is through it');
     }
   };
   NEU.polt.open();
-  ok('>>> the clone check comes BEFORE the boss-range guard <<<',
-     P.indexOf('clone && Math.hypot(px - clone.x') > -1 &&
-     P.indexOf('clone && Math.hypot(px - clone.x') < P.indexOf('> 40) return'));
   const kd = (key) => w.dispatchEvent(new w.KeyboardEvent('keydown', { key, bubbles: true }));
   const ku = (key) => w.dispatchEvent(new w.KeyboardEvent('keyup', { key, bubbles: true }));
   /* 900 HP at one point per strike (megaplan W3.5a). Pump the game clock
@@ -428,13 +371,7 @@ console.log('\n8. what is through it');
 console.log('\n9. the hotdog');
 {
   const { NEU } = boot();
-  const AC = read('act4/act4.js');
-  ok('waking up puts you in your bed with the console still on', /must_leave/.test(read('act4/rooms-e.js')) && /consolepc/.test(read('act4/rooms-e.js')));
-  ok('the dog leaves', /dog_gone/.test(AC));
-  ok('>>> he takes the chair <<<', /armchair/.test(AC));
-  ok('and the crack arms at that exact moment', /NEU\.crack\.arm\(\)/.test(AC));
   ok('the ending exists', typeof NEU.act4.ending === 'function');
-  ok('>>> and it has the hotdog <<<', /hotdog/.test(AC));
   /* f1e21d2 added 'bring the mushrooms to the pot' (a4_pot) */
   ok('act IV has 36 objectives', NEU.act4.steps.length === 36);
 

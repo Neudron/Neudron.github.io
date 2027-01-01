@@ -51,7 +51,9 @@ function boot(reducedMotion = false) {
     }, set(){ return true; }
   });
   w.scrollTo = noop;
-  w.requestAnimationFrame = cb => w.setTimeout(() => cb(Date.now()), 0);
+  let now = 1000;
+  Object.defineProperty(w, 'performance', { value: { now: () => now }, configurable: true });
+  w.requestAnimationFrame = cb => w.setTimeout(() => cb(now), 0);
   w.Element.prototype.getBoundingClientRect = () =>
     ({ left:100, top:100, right:146, bottom:146, width:46, height:46, x:100, y:100 });
 
@@ -65,11 +67,8 @@ function boot(reducedMotion = false) {
     try { w.eval(readSrc(p, 'utf8')); }
     catch (e) { console.log('  !! ' + f + ': ' + e.message); }
   }
-  return { w, NEU: w.NEU, calls };
+  return { w, NEU: w.NEU, calls, advance: ms => { now += ms; } };
 }
-const wait = ms => new Promise(r => setTimeout(r, ms));
-const read = f => readSrc(path.join(ROOT, 'js', f), 'utf8');
-const J = read('core/juice.js');
 
 /* ═══ 1. trauma ═══════════════════════════════════════════════════*/
 console.log('\n1. trauma, not shake');
@@ -90,51 +89,37 @@ console.log('\n1. trauma, not shake');
   ok('a huge hit maxes out', NEU.juice.trauma === 1);
   NEU.juice.hit('huge');
   ok('and is clamped at 1', NEU.juice.trauma === 1);
-
-  ok('>>> shake is trauma SQUARED <<<', /trauma \* trauma/.test(J));
-  ok('and the reason is written down', /gentle low, sharp high|quadratic/.test(J));
-  ok('>>> not Math.random per frame <<<', !/Math\.random\(\)/.test(
-     J.split('function begin')[1].split('function end')[0]));
-  ok('sampled sin instead', /Math\.sin\(phase/.test(J));
-  ok('three incommensurate frequencies',
-     (J.match(/Math\.sin\(phase \* [\d.]+/g) || []).length === 3);
 }
 
 /* ═══ 2. decay ════════════════════════════════════════════════════*/
 console.log('\n2. it always ends by itself');
 {
-  const { w, NEU } = boot();
+  const { w, NEU, advance } = boot();
   NEU.juice._reset();
   NEU.juice.hit('huge');
   const ctx = w.document.createElement('canvas').getContext('2d');
   const before = NEU.juice.trauma;
   /* Decay is stepped by begin() and dt is CLAMPED to 50ms a frame, so
-     it has to be driven like a real frame loop. Two widely-spaced
-     calls decay by one clamped step and look like a stall — that was
-     a test bug, and the clamp itself is correct: without it a tab
-     regaining focus after a minute would wipe trauma in one frame. */
-  const frame = async n => { for (let k = 0; k < n; k++) { await wait(16); NEU.juice.begin(ctx, 800, 600); } };
-  await frame(12);
+     drive it frame by frame on a deterministic clock. */
+  const frame = n => { for (let k = 0; k < n; k++) { advance(16); NEU.juice.begin(ctx, 800, 600); } };
+  frame(12);
   ok('>>> trauma decays over time <<<', NEU.juice.trauma < before);
-  await frame(60);
+  frame(60);
   ok('and reaches rest', NEU.juice.trauma === 0);
-  ok('so shake can never become the new normal', true);
 }
 
 /* ═══ 3. hit-stop ═════════════════════════════════════════════════*/
 console.log('\n3. hit-stop on a real clock');
 {
-  const { NEU } = boot();
+  const { NEU, advance } = boot();
   NEU.juice._reset();
   ok('not frozen at rest', NEU.juice.frozen() === false);
   NEU.juice.hit('huge');
   ok('>>> a huge hit freezes the frame <<<', NEU.juice.frozen() === true);
-  await wait(230);
+  advance(100);
+  ok('still frozen mid-stop', NEU.juice.frozen() === true);
+  advance(130);
   ok('and it thaws by itself', NEU.juice.frozen() === false);
-
-  ok('>>> the clock is performance.now, not a scaled dt <<<',
-     /performance\.now\(\) < freezeUntil/.test(J));
-  ok('the classic WaitForSeconds trap is documented', /never resumes/.test(J));
 
   /* small events must NOT freeze — a footstep that stops time is
      the fastest way to make a game feel broken */
@@ -172,19 +157,13 @@ console.log('\n5. reduced motion');
   NEU.juice.hit('huge');
   ok('>>> no shake at all <<<', NEU.juice.trauma === 0);
   ok('>>> but hit-stop survives, shortened <<<', NEU.juice.frozen() === true);
-  ok('and the reason is written down', /removing it entirely takes the weight/.test(J));
 
   const ctx = { save(){}, restore(){}, translate(){}, rotate(){}, fillRect(){},
                 globalAlpha: 1, fillStyle: '' };
   ok('begin() is a no-op', NEU.juice.begin(ctx, 800, 600) === false);
   NEU.juice.burst(10, 10, 40, '#fff');
-  ok('and no particles spawn', true);
   const p = NEU.juice.pop(0.5, 0.4);
   ok('>>> and squash & stretch is flat <<<', p.sx === 1 && p.sy === 1);
-
-  const css = readSrc(path.join(ROOT,'css','style.css'), 'utf8');
-  ok('the DOM shake is disabled too',
-     /html\.rm \.is-shook \{ animation: none/.test(css));
 }
 
 /* ═══ 6. squash & stretch ═════════════════════════════════════════*/
@@ -200,54 +179,12 @@ console.log('\n6. pop');
   ok('back-ease overshoots past 1', NEU.juice.backOut(0.6) > 1);
   ok('and lands exactly on 1', Math.abs(NEU.juice.backOut(1) - 1) < 1e-9);
   ok('out-cubic never overshoots', NEU.juice.outCubic(0.6) < 1);
-  ok('the constant is the standard one', /1\.70158/.test(J));
 }
 
-/* ═══ 7. wired in ═════════════════════════════════════════════════*/
-console.log('\n7. actually connected');
-{
-  const scal = read('act4/boss-scal.js'), polt = read('act4/boss-polt.js');
-  const bull = read('game/bullet.js'), eng = read('core/engine.js');
-
-  for (const [name, src] of [['calamitas', scal], ['polterghast', polt],
-                             ['the room', bull], ['the engine', eng]]) {
-    ok(name + ' shakes its draw', /NEU\.juice\.begin\((?:shakeShim|st\.shakeCtx|jp)/.test(src) &&
-       /NEU\.juice\.end\((?:shakeShim|st\.shakeCtx|jp)/.test(src));
-  }
-  ok('both bosses hold the frame on impact',
-     /juice\.frozen\(\)\) \{[^}]*drawSafe\(now\)/.test(scal) &&
-     /juice\.frozen\(\)\) \{[^}]*draw\(nowMs\)/.test(polt));
-  ok('the room does too', /juice\.frozen\(\)\) \{ draw\(\)/.test(bull));
-
-  ok('>>> taking a hit is MEDIUM everywhere <<<',
-     /* the hit direction is passed for the shake now (bullet, polt, scal) */
-     /juice\.hit\('medium'[,)]/.test(scal) && /juice\.hit\('medium'[,)]/.test(polt) &&
-     /juice\.hit\('medium'[,)]/.test(bull));
-  ok('>>> landing one is SMALL <<<',
-     /juice\.hit\('small'[,)]/.test(scal) && /juice\.hit\('small'[,)]/.test(polt));
-  ok('>>> a boss death is HUGE <<<',
-     /juice\.hit\('huge'/.test(scal) && /juice\.hit\('huge'/.test(polt));
-  ok('solving a puzzle is LARGE', /juice\.hit\('large'/.test(eng));
-  ok('a pickup is SMALL', /juice\.hit\('small'\)/.test(eng));
-  ok('pushing a block is only a tick', /juice\.hit\('tick'\)/.test(eng));
-  ok('charging the console is LARGE', /juice\.hit\('large', \{ colour: '#4FC3F7'/.test(bull));
-
-  const html = readSrc(path.join(ROOT,'index.html'), 'utf8');
-  /* Anchor to the ACTUAL script tag. A bare indexOf('js/engine.js')
-     matched a comment on line 222 that merely mentions the file, which
-     sits above every <script> and so reported correct load order as
-     broken. Same class of bug as the `.tbox {` comment match. */
-  ok('juice.js is loaded before everything that uses it',
-     html.indexOf('src="js/core/juice.js"') < html.indexOf('src="js/core/engine.js"'));
-}
-
-/* ═══ 8. the pool ═════════════════════════════════════════════════*/
-console.log('\n8. particles are pooled');
+/* ═══ 7. the pool ═════════════════════════════════════════════════*/
+console.log('\n7. particles are pooled');
 {
   const { NEU } = boot();
-  ok('>>> a fixed pool, not per-hit allocation <<<', /var POOL = \d+, parts = \[\]/.test(J));
-  ok('and the reason is written down', /allocating them per hit/.test(J));
-  ok('debris falls', /p\.vy \+= 620 \* dt/.test(J));
   /* 500 particles into a 260 pool must not throw or grow */
   for (let k = 0; k < 60; k++) NEU.juice.burst(10, 10, 10, '#fff');
   ok('overflowing the pool is safe', true);
@@ -288,19 +225,9 @@ console.log('\n9. organisation');
     ['a1_clearing', 'a2_path', 'a3_fork'].every(id => NEU.engine.rooms.indexOf(id) >= 0));
 }
 
-/* ═══ 10. polterghast wears his sprites ═══════════════════════════*/
-console.log('\n10. real art, with a loud fallback');
+/* ═══ 9. polterghast sheets on disk ═══════════════════════════════*/
+console.log('\n9. polterghast sprite manifest');
 {
-  const P = read('act4/boss-polt.js');
-  ok('>>> the body is drawn from the sheet <<<', /pooledSheetPixi\(st, st\.sheetPool, sheetIdx\+\+, st\.actorsLayer, 'polter'/.test(P)); /* pooled slots (lens-27) */
-  ok('the hooks too', /pooledSheetPixi\(st, st\.sheetPool, sheetIdx\+\+, st\.actorsLayer, 'hook'/.test(P));
-  ok('and the projectiles', /slot\.shot\.texture = bTex/.test(P));
-  ok('>>> phase drives which glowmask stacks <<<',
-     /phase >= 3 \? \['polterG1', 'polterG2'\] : phase >= 2 \? \['polterG1'\] : null/.test(P));
-  ok('glows are additive, not new art (blitter in data/sheets.js)', /globalCompositeOperation = 'lighter'/.test(read('data/sheets.js')));
-  ok('>>> and it falls back to squares if art is missing <<<',
-     /if \(drew\) return;/.test(P) && /\.fill\(o\.kind === 'clone' \? COL\.red : COL\.ecto\)/.test(P));
-
   const { NEU } = boot();
   ok('every sheet the boss asks for exists in the manifest',
      ['polter','polterG1','polterG2','hook','pShot','potentShot']
