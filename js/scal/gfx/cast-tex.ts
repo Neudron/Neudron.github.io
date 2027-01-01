@@ -84,7 +84,7 @@ function loadImg(src: string): Promise<HTMLImageElement | null> {
 }
 
 function getPixels(im: HTMLImageElement, sx = 0, sy = 0, sw = im.width, sh = im.height): ImageData {
-  const [c, g] = mkCanvas(sw, sh);
+  const g = mkCanvas(sw, sh)[1];
   g.drawImage(im, sx, sy, sw, sh, 0, 0, sw, sh);
   return g.getImageData(0, 0, sw, sh);
 }

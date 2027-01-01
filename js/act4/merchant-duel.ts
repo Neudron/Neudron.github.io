@@ -6,7 +6,6 @@
   'use strict';
   var NEU: any = (window as any).NEU = (window as any).NEU || {};
 
-  var INKC = '#120F18';
   var pen, up, on, M: any = null;          /* the pen loads after this file, so the materials are mixed on first use */
   function mats() {
     if (M) return M;
@@ -215,7 +214,7 @@
   }
   /* eyes: open | shut | wince | glare; mouth: hum | sing | laugh | grim */
   function merchHead(G, hx, hy, f) {
-    var S = M.skin, B = M.hairB, H = M.coat, L = pen(MERCH_W, MERCH_H), x = AX + hx, y = AY - 27 + hy, k = M.brown, i;
+    var S = M.skin, B = M.hairB, H = M.coat, L = pen(MERCH_W, MERCH_H), x = AX + hx, y = AY - 27 + hy, k = M.brown;
     /* sideburns, ears, the long face */
     L.poly([x - 13, y - 21, x + 13, y - 21, x + 14, y - 10, x + 12, y - 4, x - 12, y - 4, x - 14, y - 10], B[1]);
     L.line([x - 13, y - 17, x - 12, y - 7], B[3]); L.line([x - 11, y - 16, x - 11, y - 6], B[2]);
@@ -278,7 +277,7 @@
   }
   /* the wares he winds up with, drawn at the hand */
   function prop(G, kind, x, y) {
-    var L = pen(MERCH_W, MERCH_H), D = M.gold, T = M.steel, W = M.hairB, E = M.glass;
+    var L = pen(MERCH_W, MERCH_H), D = M.gold, W = M.hairB, E = M.glass;
     x += AX; y += AY;
     if (kind === 'coin') { L.ball(x, y - 7, 5, 5, D, 0.2); L.oval(x, y - 7, 3, 3, D[1]); L.rect(x - 1, y - 9, 1, 4, D[3]); L.rect(x, y - 9, 1, 4, D[2]); }
     else if (kind === 'bottle') {
@@ -359,7 +358,7 @@
   }
 
   NEU.merchantDuel = {
-    INKC: INKC, MERCHANT_PAL: { hat: '#EBC255' }, rimArm: rimArm, heroFrame: heroFrame, HERO_W: HERO_W, HERO_H: HERO_H, HERO: HERO,
-    merchantPose: merchantPose, merchantFrame: merchantFrame, MERCH_W: MERCH_W, MERCH_H: MERCH_H, AX: AX, AY: AY, axe: axe, mats: mats
+    MERCHANT_PAL: { hat: '#EBC255' }, rimArm: rimArm, heroFrame: heroFrame, HERO_W: HERO_W, HERO_H: HERO_H, HERO: HERO,
+    merchantPose: merchantPose, merchantFrame: merchantFrame, MERCH_W: MERCH_W, MERCH_H: MERCH_H, AX: AX, AY: AY, axe: axe
   };
 })();

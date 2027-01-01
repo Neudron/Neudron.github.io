@@ -31,7 +31,7 @@
     var g = c.getContext('2d'); if (!g) return null;
     var R = function (x, y, w, h, col) { g.fillStyle = col; g.fillRect(x | 0, y | 0, w | 0, h | 0); };
     function wall(a, b) { return a < 0 || b < 0 || a >= room.w || b >= room.h || room.grid[b].charAt(a) !== '.'; }
-    var x, y, i, k;
+    var x, y, i;
     R(0, 0, c.width, c.height, '#05050A');
     for (i = 0; i < 2600; i++) { x = hash(i, 1, 2) * c.width | 0; y = hash(i, 2, 2) * c.height | 0; R(x, y, 1, 1, i % 11 ? '#1A1830' : i % 3 ? '#414D5E' : '#8C9FB4'); }
     dark(R);

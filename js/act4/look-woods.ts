@@ -231,9 +231,7 @@
   var A: any = NEU.roomArt = {
     hash: hash, mkCanvas: mkCanvas, sprite: sprite, blit: blit, stamp: stamp, blob: blob,
     flame: flame, roomOf: roomOf, roomPaint: roomPaint, shadeFor: shadeFor, drawShade: drawShade, drawPaint: drawPaint, W: W, still: still,
-    skins: skins, installSkins: installSkins,
-    /* the paint caches, for tests and for a room edited at runtime */
-    _paints: paints, _sprites: sprites,
+    skins: skins,
     forget: function (id) { if (id) delete paints[id]; else { for (var k in paints) delete paints[k]; } }
   };
 
@@ -1137,22 +1135,6 @@
   A.pixiContext = pixiContext;
   A.flamePixi = function (container, x, y, S, size, now, seed, pal?) {
     flame(pixiContext(container), x, y, S, size, now, seed, pal);
-  };
-  A.blitPixi = function (container, s, d, dx?, dy?) { blit(pixiContext(container), s, d, dx, dy); };
-  A.drawPaintPixi = function (container, e, d, c) { return drawPaint(pixiContext(container), e, d, c); };
-  A.WPixi = function (container, o, S, x, y, w, h, col) { W(pixiContext(container), o, S, x, y, w, h, col); };
-  A.drawShadePixi = function (container, e, d, cv) {
-    var ctx = pixiContext(container), p = d.api && d.api.player, S = d.S;
-    var ox = d.sx - (e.x + 0.5) * T * S, oy = d.sy - (e.y + 1) * T * S;
-    if (!p) { ctx.drawImage(cv, ox, oy, cv.width * S, cv.height * S); return; }
-    var pixi = NEU.gfx.pixi, px = ox + p.x * S, py = oy + (p.y - 7) * S;
-    var outer = new pixi.Container(), ring = new pixi.Container();
-    var outerMask = new pixi.Graphics().rect(ox, oy, cv.width * S, cv.height * S).fill(0xffffff).circle(px, py, 26 * S).cut();
-    var ringMask = new pixi.Graphics().circle(px, py, 26 * S).fill(0xffffff).circle(px, py, 16 * S).cut();
-    container.addChild(outer, ring, outerMask, ringMask);
-    pixiContext(outer).drawImage(cv, ox, oy, cv.width * S, cv.height * S);
-    pixiContext(ring).drawImage(cv, ox, oy, cv.width * S, cv.height * S);
-    outer.mask = outerMask; ring.mask = ringMask; ring.alpha = 0.5;
   };
   A.woodsPixi = function (container, kind, e, d) {
     var painter = KK.all[kind];

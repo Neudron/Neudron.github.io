@@ -811,28 +811,6 @@
     }
   }
 
-  /* ── animated tiles ──────────────────────────────────────────────── */
-  function drawAnimated(ctx, room, ts, tsName, camX, camY, S, now, v) {
-    if (reduced) return;
-    var p = palette(tsName, ts);
-    var x0 = Math.max(0, Math.floor(camX / T)), y0 = Math.max(0, Math.floor(camY / T));
-    var x1 = Math.min(room.w - 1, Math.ceil((camX + v.w) / T)), y1 = Math.min(room.h - 1, Math.ceil((camY + v.h) / T));
-    var t = now / 1000;
-    for (var y = y0; y <= y1; y++) {
-      var r = room.grid[y];
-      for (var x = x0; x <= x1; x++) {
-        if (r[x] !== 'i') continue;
-        /* a glint that sweeps diagonally across the ice */
-        var ph = ((t * 0.6 + (x + y) * 0.17) % 1.6);
-        if (ph > 1) continue;
-        var gx = (ph * 18) | 0;
-        ctx.globalAlpha = 0.35;
-        ctx.fillStyle = p.iceHi;
-        ctx.fillRect(Math.round((x * T + gx - camX) * S), Math.round((y * T + 2 - camY) * S), S, (T - 4) * S);
-        ctx.globalAlpha = 1;
-      }
-    }
-  }
 
   /* ── sprites ─────────────────────────────────────────────────────────
      The project's pixel-art primitive: ASCII rows plus a palette, drawn
@@ -1440,66 +1418,6 @@
     }
     if (flash > 0) flash = Math.max(0, flash - dt * 6);
   }
-  function weatherDraw(ctx, camX, camY, S, w, h) {
-    if (!wKind || reduced || wAlpha <= 0) return;
-    var i, p, x, y, wa = wAlpha;
-    var op = ctx.globalCompositeOperation;
-    for (i = 0; i < parts.length; i++) {
-      p = parts[i];
-      x = Math.round((p.x - camX) * S); y = Math.round((p.y - camY) * S);
-      if (x < -20 || y < -20 || x > w + 20 || y > h + 20) continue;
-      if (wKind === 'woods') {
-        if (p.k) {   /* leaf */
-          ctx.globalAlpha = wa;
-          ctx.fillStyle = (i & 1) ? '#5E7A3A' : '#8A6A2E';
-          ctx.fillRect(x, y, S * 2, S);
-          ctx.globalAlpha = 1;
-        } else {     /* firefly: a lit pixel and a soft halo */
-          var a = (0.45 + 0.55 * Math.max(0, Math.sin(p.t * 2.2 + i))) * wa;
-          ctx.globalCompositeOperation = 'lighter';
-          ctx.globalAlpha = a * 0.35; ctx.fillStyle = '#D8F27A';
-          ctx.fillRect(x - S, y - S, S * 3, S * 3);
-          ctx.globalAlpha = a; ctx.fillRect(x, y, S, S);
-          ctx.globalAlpha = 1; ctx.globalCompositeOperation = op;
-        }
-      } else if (wKind === 'dust') {
-        ctx.globalAlpha = (0.18 + 0.18 * Math.sin(p.t * 1.3 + i)) * wa;
-        ctx.fillStyle = '#E8DCC8'; ctx.fillRect(x, y, S, S);
-        ctx.globalAlpha = 1;
-      } else if (wKind === 'heat') {
-        ctx.globalAlpha = (0.2 + 0.15 * Math.sin(p.t * 1.1 + i)) * wa;
-        ctx.fillStyle = (i & 1) ? '#FFE2A0' : '#E0A458'; ctx.fillRect(x, y, S, S);
-        ctx.globalAlpha = 1;
-      } else if (wKind === 'steam') {
-        ctx.globalAlpha = Math.sin(Math.min(1, p.life / p.max) * Math.PI) * 0.2 * wa;
-        ctx.fillStyle = '#BFD3FF'; ctx.fillRect(x, y, S * 2, S); ctx.fillRect(x + S, y - S, S * 2, S);
-        ctx.globalAlpha = 1;
-      } else if (wKind === 'drizzle' || wKind === 'storm') {
-        ctx.globalAlpha = (wKind === 'storm' ? 0.42 : 0.3) * wa;
-        ctx.fillStyle = '#9FB8FF';
-        /* PERF: a drop is a slanted run of S-px blocks; consecutive blocks
-           that share an x are one tall rect (same pixels, ~3x fewer calls) */
-        var L = p.len, runX = 0, runTop = 0, runN = 0;
-        for (var s2 = 0; s2 < L; s2++) {
-          var bx = x - Math.round(p.vx / p.vy * s2 * S);
-          if (runN && bx === runX) { runN++; continue; }
-          if (runN) ctx.fillRect(runX, y - (runTop + runN - 1) * S, S, runN * S);
-          runX = bx; runTop = s2; runN = 1;
-        }
-        if (runN) ctx.fillRect(runX, y - (runTop + runN - 1) * S, S, runN * S);
-        ctx.globalAlpha = 1;
-      } else if (wKind === 'sparkle') {
-        var k = Math.sin((p.life / 1.4) * Math.PI);
-        ctx.globalAlpha = k * 0.8 * wa; ctx.fillStyle = '#E8DAFF';
-        ctx.fillRect(x, y - S, S, S * 3); ctx.fillRect(x - S, y, S * 3, S);
-        ctx.globalAlpha = 1;
-      }
-    }
-    if (flash > 0) {
-      ctx.globalAlpha = flash * 0.32 * wa; ctx.fillStyle = '#DDE6FF';
-      ctx.fillRect(0, 0, w, h); ctx.globalAlpha = 1;
-    }
-  }
 
   /* ── the prompt ──────────────────────────────────────────────────────
      A small key cap above whatever you can use — the letter on a
@@ -1528,21 +1446,6 @@
     ctx.fillStyle = '#EDE7DE'; ctx.fillRect(x + 4 * u, y + h - u, u, u);
   }
 
-  /* ── transitions ─────────────────────────────────────────────────────
-     An iris: a stepped circle closing on the player, opening on the
-     spawn. k = 0 open, 1 closed. */
-  function drawIris(ctx, w, h, cx, cy, k) {
-    if (k <= 0) return;
-    if (k >= 1) { ctx.fillStyle = '#050507'; ctx.fillRect(0, 0, w, h); return; }
-    var R = Math.sqrt(w * w + h * h);
-    var steps = 10, r = Math.round((1 - k) * steps) / steps * R;
-    ctx.fillStyle = '#050507';
-    ctx.beginPath();
-    ctx.rect(0, 0, w, h);
-    ctx.moveTo(cx + r, cy);
-    ctx.arc(cx, cy, Math.max(0, r), 0, Math.PI * 2, true);
-    ctx.fill('evenodd');
-  }
 
   /* ── PixiJS v8 dual-path helpers ────────────────────────────────── */
   var pxCidMap = typeof WeakMap === 'function' ? new WeakMap() : null;
@@ -1921,7 +1824,7 @@
   function surroundPixi(root, name, x, y, rw, rh, w, h, S) {
     if (!SURROUND[name]) return false;
     if (x <= -24 && y <= -24 && x + rw >= w + 24 && y + rh >= h + 24) return true;
-    var gfx = NEU.gfx, pixi = gfx.pixi;
+    var gfx = NEU.gfx;
     var layer = acquirePixi(root, 'Container');
     layer.position.set(x, y);
     layer.scale.set(S, S);
@@ -1962,7 +1865,7 @@
 
   function drawAnimatedPixi(root, room, ts, tsName, camX, camY, S, now, v) {
     if (reduced) return;
-    var gfx = NEU.gfx, pixi = gfx.pixi, p = palette(tsName, ts);
+    var p = palette(tsName, ts);
     var x0 = Math.max(0, Math.floor(camX / T)), y0 = Math.max(0, Math.floor(camY / T));
     var x1 = Math.min(room.w - 1, Math.ceil((camX + v.w) / T)), y1 = Math.min(room.h - 1, Math.ceil((camY + v.h) / T));
     var t = now / 1000, g = null;
@@ -1981,7 +1884,7 @@
   }
 
   function stampPixi(root, rows, pal, cx, cy, s, opts) {
-    var gfx = NEU.gfx, pixi = gfx.pixi;
+    var gfx = NEU.gfx;
     var h = rows.length, w = rows[0].length;
     var flip = opts && opts.flip, dy = (opts && opts.dy) || 0, sq = opts && opts.squash;
     var x0 = Math.round(cx - w * s / 2), y0 = Math.round(cy - h * s) + dy * s;
@@ -2008,7 +1911,6 @@
   }
 
   function shadowPixi(root, cx, cy, wWorld, s, alpha) {
-    var pixi = NEU.gfx.pixi;
     var w = Math.max(2, Math.round(wWorld)), h = Math.max(1, Math.round(wWorld / 4));
     var a = alpha === undefined ? 0.38 : alpha;
     var g = acquirePixi(root, 'Graphics');
@@ -2085,10 +1987,6 @@
     var blink = !moving && !reduced && ((now || 0) % 3600) < 130;
     var head = face === 'up' ? CAT_FRONT_BACK : blink ? CAT_FRONT_BLINK : CAT_FRONT_HEAD;
     return { rows: head.concat(flegs), flip: false };
-  }
-  function drawCat(ctx, sx, sy, face, walked, moving, s, now) {
-    var c = catRows(face, walked, moving, now);
-    stamp(ctx, c.rows, CAT_PAL, sx, sy, s, { flip: c.flip });
   }
   function drawCatPixi(root, sx, sy, face, walked, moving, s, now) {
     var c = catRows(face, walked, moving, now);
@@ -2185,7 +2083,7 @@
       }
       g.globalCompositeOperation = 'source-over';
     }
-    var gfx = NEU.gfx, pixi = gfx.pixi, justCreated = false;
+    var gfx = NEU.gfx, justCreated = false;
     var tex = gfx.texture('engine/light/' + W + 'x' + H, function () { justCreated = true; return lcv; });
     if (dirty && !justCreated) tex.source.update();
     tex.source.scaleMode = 'nearest';
@@ -2201,7 +2099,7 @@
 
   function weatherDrawPixi(root, camX, camY, S, w, h) {
     if (!wKind || reduced || wAlpha <= 0) return;
-    var pixi = NEU.gfx.pixi, i, p, x, y;
+    var i, p, x, y;
     var g = acquirePixi(root, 'Graphics'), addG = null;
     if (wAlpha < 1) g.alpha = wAlpha;
     for (i = 0; i < parts.length; i++) {
@@ -2397,7 +2295,6 @@
   }
 
   function drawPromptPixi(root, cx, cy, s, t) {
-    var pixi = NEU.gfx.pixi;
     var u = Math.max(2, Math.round(s * 0.75));
     var bob = reduced ? 0 : Math.round(Math.sin(t * 5) * u * 0.6);
     var w = 9 * u, h = 9 * u, x = Math.round(cx - w / 2), y = Math.round(cy - h) + bob;
@@ -2428,7 +2325,6 @@
 
   function drawIrisPixi(root, w, h, cx, cy, k) {
     if (k <= 0) return;
-    var pixi = NEU.gfx.pixi;
     var g = acquirePixi(root, 'Graphics');
     if (k >= 1) { g.rect(0, 0, w, h).fill(0x050507); return; }
     var R = Math.sqrt(w * w + h * h);
@@ -2441,22 +2337,21 @@
     zone: zone, zones: ZONES, shippedZones: SHIPPED_ZONES, invalidate: invalidate, palette: palette, material: material, bakeRoom: bakeRoom,
     bakeChunk: bakeChunk, chunkCanvas: chunkCanvas, paintChunkCols: paintChunkCols, CHUNK: CHUNK,
     ALLOC_CAP: ALLOC_CAP, allocStats: allocStats, mkCanvas: mkCanvas,
-    drawAnimated: drawAnimated, drawAnimatedPixi: drawAnimatedPixi,
+    drawAnimatedPixi: drawAnimatedPixi,
     stamp: stamp, stampPixi: stampPixi, shadow: shadow, shadowPixi: shadowPixi,
     surround: surround, surroundPixi: surroundPixi, surroundTiles: surroundTiles,
     /* the hero's pixels as one value; setting it redraws them everywhere drawPlayer is used (the developer menu's hero tab) */
     get hero() { return { PAL: PAL, BODY: BODY, BLINK: BLINK, LEGS: LEGS, SIT: SIT, CROUCH: CROUCH }; },
     set hero(v) { PAL = v.PAL; BODY = v.BODY; BLINK = v.BLINK; LEGS = v.LEGS; SIT = v.SIT; CROUCH = v.CROUCH; rowsMemo = {}; },
     drawPlayer: drawPlayer, drawPlayerPixi: drawPlayerPixi,
-    drawCat: drawCat, drawCatPixi: drawCatPixi,
-    playerRows: function (f, p, b) { return playerRows(f, p, b).slice(); }, walkPhase: walkPhase,
+    drawCatPixi: drawCatPixi,
     lookFor: lookFor, drawProp: drawProp, drawPropPixi: drawPropPixi, propWidth: propWidth, props: PROPS, living: LIVING,
-    bandOf: bandOf, lampHue: lampHue, drawLight: drawLight, drawLightPixi: drawLightPixi, litOn: litOn, drawLit: drawLit, LIT: LIT, litRow: lit, lin: lin, skyMoon: skyMoonTex, skyNebula: skyNebulaTex, glow: glow, glowPixi: glowPixi,
-    weatherReset: weatherReset, weatherFadeTo: weatherFadeTo, weatherStep: weatherStep, weatherDraw: weatherDraw, weatherDrawPixi: weatherDrawPixi,
+    lampHue: lampHue, drawLight: drawLight, drawLightPixi: drawLightPixi, litOn: litOn, drawLit: drawLit, LIT: LIT, litRow: lit, lin: lin, glow: glow, glowPixi: glowPixi,
+    weatherReset: weatherReset, weatherFadeTo: weatherFadeTo, weatherStep: weatherStep, weatherDrawPixi: weatherDrawPixi,
     get weather() { return { kind: wKind, count: parts.length, flash: flash, alpha: wAlpha }; },
-    drawPrompt: drawPrompt, drawPromptPixi: drawPromptPixi, drawIris: drawIris, drawIrisPixi: drawIrisPixi,
+    drawPrompt: drawPrompt, drawPromptPixi: drawPromptPixi, drawIrisPixi: drawIrisPixi,
     pixiContext: pixiContext, pxTexture: pxTexture,
-    acquirePixi: acquirePixi, resetPixiPool: resetPixiPool, grade: grade, ramp: ramp, sky: sky, skyStars: skyStars, skyOff: false, skyDrawn: null,
+    acquirePixi: acquirePixi, resetPixiPool: resetPixiPool, grade: grade, ramp: ramp, sky: sky, skyOff: false, skyDrawn: null,
     relight: relight, mix: mix, shade: shade, rgba: rgba, hash: hash,
     get reduced() { return reduced; },
     /* tests flip this to exercise the reduced-motion path */

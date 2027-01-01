@@ -690,7 +690,7 @@
 
 
   NEU.shop = {
-    open: open, close: close, buy: buy, sell: sell, handover: handover, tick: tick, pose: pose, openEncore: openEncore, offer: offer,
+    open: open, close: close, buy: buy, sell: sell, handover: handover, tick: tick, pose: pose, offer: offer,
     get active() { return active; },
     /* same contract as the other scenes — music.js polls it */
     get running() { return active; }

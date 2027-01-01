@@ -200,6 +200,5 @@
     });
   });
 
-  NEU.act4RoomsWexLab = ids;
   NEU.act4RoomsWex = (NEU.act4RoomsWex || []).concat(ids);
 })();

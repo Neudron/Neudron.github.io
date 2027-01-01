@@ -21,13 +21,6 @@
   var img = null, wantImg = true;
   var timer = null;
 
-  function reduced() {
-    try {
-      return !!(NEU.settings && NEU.settings.reduced) ||
-        (NEU.motion && NEU.motion.reduced ? !!NEU.motion.reduced() : false) ||
-        !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-    } catch (e) { return false; }
-  }
 
   function snapshot() {
     return JSON.stringify({

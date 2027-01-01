@@ -1227,5 +1227,5 @@
   });
 
   NEU.savannaLook = { bake: bake, paints: paints, bakes: bakes, CHUNK: CHUNK,
-    T: T, MX: MX, MY: MY, props: PROPS, propSprite: propSprite, horizonHeight: horizonHeight };
+    T: T, props: PROPS, propSprite: propSprite };
 })();

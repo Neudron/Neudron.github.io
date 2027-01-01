@@ -238,13 +238,6 @@
       .rect(x - d, y, d, h).rect(x + w, y, d, h).fill({ color: c, alpha: alpha });
   }
 
-  /* The boss rim stays outside the rectangle used for movement and the Pixi mask. */
-  function arenaRimPixi(g, x, y, w, h, rim, highlight, pulse) {
-    rimRectPixi(g, rim, x - 6, y - 6, w + 12, h + 12, 8, 0.1 + 0.1 * pulse);
-    rimRectPixi(g, rim, x - 3, y - 3, w + 6, h + 6, 3, 0.2 + 0.15 * pulse);
-    rimRectPixi(g, rim, x, y, w, h, 3);
-    rimRectPixi(g, highlight, x, y, w, h, 1);
-  }
 
   function shot(list, x, y, vx, vy, r, colour, kind, maxCap) {
     if (list.length >= (maxCap || 900)) {
@@ -541,14 +534,6 @@
     return true;
   }
 
-  /* Double-tap a direction to dash (Terraria's Shield of Cthulhu). Off now:
-     TAP is 0 and the dash is X only. Kept so an old caller cannot break. */
-  function tap(F, k) {
-    var dbl = F.tapK === k && F.clock - F.tapAt < 0;
-    F.tapK = dbl ? '' : k; F.tapAt = F.clock;
-    if (!dbl || (F.mode === 'blue' && (k === 'up' || k === 'down'))) return false;
-    return dash(F, k === 'right' ? 1 : k === 'left' ? -1 : 0, k === 'down' ? 1 : k === 'up' ? -1 : 0);
-  }
 
   /* Red: free 8-way. Blue: gravity, up (or keys.jump) jumps, letting go
      early cuts the jump, and it lands on the box floor or on any
@@ -603,12 +588,6 @@
     }
   }
 
-  function adrenaline(F) {
-    if (F.adren < 1 || F.adrenT > 0) return false;
-    F.adren = 0; F.adrenT = ADREN_ON;
-    if (NEU.juice) NEU.juice.burst(F.x, F.y, 16, cols().adren, 1.2);
-    return true;
-  }
   function rage(F) {
     if (F.rage < 1 || F.rageT > 0) return false;
     F.rage = 0; F.rageT = RAGE_ON; F.rageFull = 0;
@@ -821,11 +800,6 @@
     root.addChild(sprite);
   }
 
-  function hideGlowPool(root, used) {
-    var pool = glowPools.get(root);
-    if (!pool) return;
-    for (var i = used; i < pool.length; i++) if (pool[i]) pool[i].visible = false;
-  }
 
   /* One bullet look, shared by every fight: a dark plate separates the
      hazard from the arena, the hue body carries the pattern, and a pale
@@ -1457,14 +1431,14 @@
     textScale: textScale, cols: cols, remapCol: remapCol, shapeOf: shapeOf, preset: presetName,
     arena: arena,
     arenaFor: arenaFor, viewScale: viewScale, cam: cam, camLayer: camLayer, sharp: sharp, textNode: textNode, setText: setText, get zoom() { return zoomPct(); }, setZoom: setZoom,
-    arenaRimPixi: arenaRimPixi, rimRectPixi: rimRectPixi,
+    rimRectPixi: rimRectPixi,
     assist: assist,
     fight: fight, closeFight: closeFight, move: move, dash: dash, key: key, keyName: keyName,
     tick: tick, hurt: hurt, mul: mul, slow: slow, pop: pop, bossHit: bossHit,
     soulMode: soulMode,
     stageLook: stageLook,
     stageLookPixi: stageLookPixi,
-    glow: glow, glowPixi: glowPixi, hideGlowPool: hideGlowPool, drawBullet: drawBullet, drawBulletPixi: drawBulletPixi, syncPool: syncPool,
+    glow: glow, glowPixi: glowPixi, drawBullet: drawBullet, syncPool: syncPool,
     drawFX: drawFX, drawFXPixi: drawFXPixi, drawFlash: drawFlash, drawFlashPixi: drawFlashPixi,
     hud: hud, hudPixi: hudPixi, bossBarPixi: bossBarPixi, barW: barW,
     BOSS_DASH_CD: BOSS_DASH_CD,

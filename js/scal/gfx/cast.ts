@@ -161,7 +161,6 @@ export function makeCast(): Cast {
   const wormTrail: Bead[][] = [];
   let lastWorm: Bead[] | null = null;
   const seekerBuf: { x: number; y: number; rot: number }[] = [];
-  let lastSeeker: { x: number; y: number }[] = [];
 
   const portals: PortalSlot[] = [];
   const broDeaths: BroDeath[] = [];
@@ -434,7 +433,6 @@ export function makeCast(): Cast {
             if (rune && !f.calm) pLight.get(tex.px, rx, ry, RAMP.blood[5], 0.55, 1, 1);
           }
         }
-        lastSeeker = seekerBuf.map((s) => ({ x: s.x, y: s.y }));
       }
       drawOneShots();
       pFloor.hideRest(); pBody.hideRest(); pLight.hideRest(); pFront.hideRest();
@@ -712,7 +710,6 @@ export function makeCast(): Cast {
       wormTrail.length = 0;
       lastWorm = null;
       seekerBuf.length = 0;
-      lastSeeker = [];
       if (attached) {
         pFloor.reset(); pFloor.hideRest();
         pBody.reset(); pBody.hideRest();

@@ -1120,21 +1120,16 @@
       if (r) { px = r.left + r.width / 2; py = r.top + r.height / 2; }
     },
     interact: interact,
-    pulses: pulses, pulseR: pulseR,
-    get gauntQ() { return gauntQ; },
-    hazards: HAZARDS, landmarks: LANDMARKS, hazardPhase: hazardPhase,
-    sweeps: SWEEPS, sweepPos: sweepPos, blackout: blackout,
+    pulses: pulses, hazards: HAZARDS, landmarks: LANDMARKS, sweeps: SWEEPS, blackout: blackout,
     get watcher() { return watch; },
     get phase() { return phase; },
     get lit() { return lit; },
     get lantern() { return lantern; },
     get fuel() { return fuel; },
     get lightRad() { return lanRad(); },
-    get lastLandmark() { return lastMark; },
     get charge() { return charge; },
     get pos() { return { x: px, y: py }; },
     _at: function (x, y) { px = x; py = y; },   /* tests */
-    _walk: function (m) { walked = m * 8; },    /* tests: endless metres */
     get running() { return running; },
     get paused() { return paused; },
     get endless() { return endless; },

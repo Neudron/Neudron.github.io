@@ -792,7 +792,7 @@
     draw: function () {},
     drawPixi: function (root, e, d) {
       if (!api || !def) return;
-      var s = d.S, ox = 8 * s - d.sx, oy = 16 * s - d.sy, i, k, q, m;
+      var s = d.S, ox = 8 * s - d.sx, oy = 16 * s - d.sy, i, k, q;
       frame.S = s; frame.ox = ox; frame.oy = oy;
       tick(e, d.now);
       function X(wx) { return wx * s - ox; }

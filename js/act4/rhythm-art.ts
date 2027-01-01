@@ -400,7 +400,7 @@
     G.oval(x + 0.5, y, r, r, m.brass[1]); G.oval(x + 0.2, y - 0.4, r - 1, r - 1, m.brass[2]); G.oval(x + 0.5, y + 0.4, r - 2, r - 2, m.brass[1]); G.line([x - r + 2, y - 2, x - 2, y - r + 2], m.brass[4]);
   }
   function paintBooth(G, m, o, hot) {
-    var r = m.wall, x1 = o.mx + 53, foot = o.base - 3, x, y, i;
+    var r = m.wall, x1 = o.mx + 53, foot = o.base - 3, x, i;
     G.rect(0, 10, x1, foot - 10, r[2]);
     for (x = x1 - 9; x > -9; x -= 9) { G.rect(x, 10, 1, foot - 10, r[0]); G.rect(x + 1, 10, 1, foot - 10, r[3]); if (rnd(x) > 0.4) G.rect(x + 4, 40 + Math.round(rnd(x + 3) * 50), 1, 6, r[1]); }
     /* the lantern outside lights the planks by the opening; the awning keeps the top and the far corner dark */
@@ -482,7 +482,7 @@
   function bulbs(m, o, w, phase, hot) {
     var G = pen(w, 44);
     [[o.mx + 58, o.px - 55, 11], [o.px - 50, w + 24, 8], [o.mx - 90, o.mx + 53, 12]].forEach(function (s, n) {
-      var x0 = s[0], x1 = s[1], N = Math.round((x1 - x0) / 11), i, x, y, u, last = null;
+      var x0 = s[0], x1 = s[1], N = Math.round((x1 - x0) / 11), i, x, y, u;
       function at(v) { return 20 + s[2] * 4 * v * (1 - v); }
       if (hot && n === 0) {                                  /* the middle string is cut: two dead ends */
         G.line([x0, 20, x0 + 6, 30, x0 + 8, 42], '#2A1420'); G.line([x1, 20, x1 - 5, 28, x1 - 6, 38], '#2A1420'); G.rect(x0 + 7, 40, 3, 3, m.lamp[0]); return;

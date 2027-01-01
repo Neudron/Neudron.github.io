@@ -233,17 +233,6 @@
      drifting up, every projectile on an additive bloom, and a red flash
      on each phase change. All of it is drawn here, under the HUD. */
   function rm() { return !!(NEU.juice && NEU.juice.reduced); }
-  /* A bullet's look: its own `look`, else its tag. spin is how the
-     source's PreDraw turns the art: +PI/2 for art that points up, 0 for
-     art that points right, null for art that never turns. */
-  var LOOK: any = {
-    arrow: { key: 'scalArrow', sc: 0.6, spin: Math.PI / 2, glow: '#FF2A1A' },
-    flame: { key: 'scalFlame', sc: 0.5, spin: null, glow: '#FF4A8A' },
-    demon: { key: 'scalDemon', sc: 0.6, spin: 0, glow: '#FF3A2A' },
-    soul:  { key: 'scalSoul',  sc: 0.5, spin: 0, glow: '#D0203A' },
-    fist:  { key: 'cataclysmFist', sc: 0.3, spin: 0, glow: '#FF3AA0' },
-    slash: { key: 'catastropheSlash', sc: 0.25, spin: 0, glow: '#9A86FF' }
-  };
   var embers = [];
   function seedEmbers() {
     embers = [];
@@ -547,11 +536,6 @@
          hers to spend, and gateNow sets her HP to 1 on the way in */
     }
   }
-  /* the desperation's staged look (tint under her, fog and stage-name card over the frame) is danmaku.stageLook;
-     the numbers are here. lv escalates through auraK (it includes the desperation stage). The fog is the original
-     outside the arena; inside it the same gradient is laid at TUNE.fogArena, its edge capped at TUNE.fogArenaMax. */
-  var LOOK: any = { tint: { rgb: '120,18,0', base: 0.03, per: 0.025, max: 0.24 },
-               fog: { rgb: '20,0,2', r0: 0.62, rStep: 0.07, a0: 0.45, aStep: 0.1, maxLv: 6, arena: 0, arenaMax: 0 } };
   function drawBreakPixi(root) {
     var pixi = NEU.gfx.pixi, w = VW, bw = dm.barW ? dm.barW(w) : Math.min(480, w - 200);
     var bx0 = ((w - bw) / 2) | 0, p = Math.min(1, breakT / BREAK_LEN), i, x, ww;
@@ -596,7 +580,7 @@
     dm.stageLookPixi(root, { tint: null, fog: null }, view, { k: ak, w: w, h: h, label: lbl }, 'over');
   }
   /* anticipation (a telegraph leaves her hands), release (her shot leaves) and recoil: drawing only, her hit circle stays put */
-  var castAt = -9, phaseAt = -9, pose = { x: 0, y: 0 }, poseWind = 0, shieldVis = 0, prevBx = 0, prevBy = 0;
+  var castAt = -9, pose = { x: 0, y: 0 }, poseWind = 0, shieldVis = 0, prevBx = 0, prevBy = 0;
   function poseStep() {
     var away = bx < px ? -1 : 1, ws = NEU.scalAtk.debug.warns, wind = 0;
     for (var i = 0; i < ws.length; i++) if (Math.abs(ws[i].x - bx) < 24 && Math.abs(ws[i].y - by) < 24) { wind = 1; break; }
@@ -1117,7 +1101,6 @@
   ];
   var ph = 0, phEnded = true, phMusic = -2;
   function setPh(n) {
-    if (n !== ph) phaseAt = t;
     var raw = n | 0;
     n = Math.max(0, Math.min(3, raw));
     /* W14: the music hears the REAL phase — 4 is the enrage, a track of
@@ -2662,7 +2645,7 @@
     px = AX + AW / 2; py = AY + AH - 60;
     F = dm.fight(px, py, { dashCd: dm.BOSS_DASH_CD });
     bx = AX + AW / 2; by = AY - 24; clampBoss(); prevBx = bx; prevBy = by; shieldVis = 0;
-    castAt = phaseAt = -9;   /* times of the last try: her recoil threw her out of the arena until the new clock passed them */
+    castAt = -9;   /* times of the last try: her recoil threw her out of the arena until the new clock passed them */
     say('* the small one was not small.');
     ev('intro', bx, by);
     running = true; stopAt = 0; last = performance.now(); acc = 0; prevSnap = null;
@@ -2771,20 +2754,12 @@
                   so its ladder taps stay exactly one point */
                get rageMode() { return rageMode; },
                get tp() { return tp; },
-               get rageShown() { return rageShown; },
-               get tpShown() { return tpShown; },
                get shieldT() { return shieldT; },
                get bx() { return bx; },
                get by() { return by; },
                get charging() { return !!NEU.scalAtk.beam(); },
-               get wormBusy() { return NEU.scalWorm ? NEU.scalWorm.busy() : false; },
                get wormPos() { return sep && NEU.scalWorm ? NEU.scalWorm.head() : null; },
-               get wormVel() {
-                 var wh = sep && NEU.scalWorm ? NEU.scalWorm.head() : null;
-                 return wh ? { vx: wh.vx, vy: wh.vy } : null;
-               },
-                get wormSegs() { return NEU.scalWorm ? NEU.scalWorm.segs() : []; },
-                get wormAct() { return NEU.scalWorm ? NEU.scalWorm.act() : ''; },
+               get wormAct() { return NEU.scalWorm ? NEU.scalWorm.act() : ''; },
                 get wormDarts() { return NEU.scalWorm ? NEU.scalWorm.darts() : []; },
                get heartPos() { return hearts.map(function (h) { return { x: h.x, y: h.y }; }); },
                get seekers() { return NEU.scalSeekers ? NEU.scalSeekers.alive() : 0; },
@@ -2828,7 +2803,6 @@
                 get feel() { return F; },
                 get level() { return NEU.scalAtk.level(); },
                 get attack() { return NEU.scalAtk.attack(); },
-                get lastAttack() { return NEU.scalAtk.last(); },
                 get sub() { return NEU.scalAtk.sub(); },
                 get invuln() { return invuln; },
                 setInvuln: function (v) { invuln = !!v; },

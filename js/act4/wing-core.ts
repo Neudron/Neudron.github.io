@@ -126,13 +126,11 @@
   NEU.coreHall = {
     W: W, H: H, T: T,
     HEART_CX: HEART_CX, HEART_CY: HEART_CY,
-    RING_CX: RING_CX, RING_CY: RING_CY, RING_RX: RING_RX, RING_RY: RING_RY,
     RAIL_OUTER: RAIL_OUTER, RAIL_INNER: RAIL_INNER,
     RING_PYLONS: RING_PYLONS, RING_CANNONS: RING_CANNONS,
     TESLA_PTS: TESLA_PTS, SPIRAL_LENSES: SPIRAL_LENSES,
     SOCKETS: SOCKETS,
     CHAIR: { x: 65, y: 5 },
-    DAIS_GATE: { x: 65, y: 18 },
     done: function () { return !!(NEU.save && NEU.save.flagged('x_core_done')); },
     socketLit: function (flag: string) { return !!(NEU.save && NEU.save.flagged(flag)); },
     beatPhase: function (nowMs: number) {

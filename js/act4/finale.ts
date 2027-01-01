@@ -201,10 +201,10 @@
   function fbm(x, y, s) { return noise(x, y, s) * 0.56 + noise(x * 2.1, y * 2.1, s + 1) * 0.29 + noise(x * 4.3, y * 4.3, s + 2) * 0.15; }
   /* col(x, y) -> a colour or '' ; written as horizontal runs */
   function bake(w, h, col) {
-    var c = mk(w, h), k = c.getContext('2d'), x, y, a, p, q;
+    var c = mk(w, h), k = c.getContext('2d'), x, y, a, p;
     for (y = 0; y < h; y++) for (x = 0; x < w; x = a) {
       p = col(x, y); a = x + 1;
-      while (a < w && (q = col(a, y)) === p) a++;
+      while (a < w && col(a, y) === p) a++;
       if (p) F(k, x, y, a - x, 1, p);
     }
     return c;

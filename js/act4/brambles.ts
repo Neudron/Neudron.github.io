@@ -765,7 +765,7 @@
     var start: any = { p: ENTRY[k][1] * W + ENTRY[k][0], h: carried, l: homes.slice().sort(), d: false, prev: null, act: null };
     var queue = [start], seen: any = {}, head = 0;
     while (head < queue.length && head < 60000) {
-      var st = queue[head++], reach = walk(st), gx, gy;
+      var st = queue[head++], reach = walk(st);
       if (GOAL[k]) { var g = GOAL[k][1] * W + GOAL[k][0]; if (g in reach.from) return plan(st, { do: 'go', at: g, reach: reach }); }
       else if (st.h) { var w = besides(reach, AT[6][0] + 8, AT[6][1] + 9, false); if (w >= 0) return plan(st, { do: 'well', at: w, reach: reach }); }
       var next = [];

@@ -819,7 +819,6 @@
       }
       /* you, at the front plane */
       kid(180 + Math.round(g.x), 192, false, g.duck > 0);
-      var next = null; for (i = 0; i < g.doors.length; i++) if (!g.doors[i].done) { next = g.doors[i]; break; }
       for (i = 0; i < g.doors.length; i++) R(180 - g.doors.length * 6 + i * 12, 8, 8, 8, g.doors[i].done ? GLD[5] : STE[2]);
       ['l', 'd', 'r'].forEach(function (k, j) { cap(30 + j * 24, 24, ' ', k === 'd' && g.duck > 0); arrow(30 + j * 24, 32 + (k === 'd' && g.duck > 0 ? 2 : 0), k, BONE, 5); });
     },

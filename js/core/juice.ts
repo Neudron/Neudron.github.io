@@ -320,11 +320,6 @@ var degrade = 0;   /* 0..2, set by perf.js when frame time collapses; never touc
     return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2);
   }
   function outCubic(x) { return 1 - Math.pow(1 - x, 3); }
-  function outElastic(x) {
-    if (x <= 0 || x >= 1) return x <= 0 ? 0 : 1;
-    var c4 = (2 * Math.PI) / 3;
-    return Math.pow(2, -10 * x) * Math.sin((x * 10 - 0.75) * c4) + 1;
-  }
 
   /* ── particles ──────────────────────────────────────────────────
      A shared pool. Every scene draws the same burst, so an impact
@@ -625,11 +620,9 @@ var degrade = 0;   /* 0..2, set by perf.js when frame time collapses; never touc
     hit: hit, held: held, frozen: frozen, pause: pause, popEl: popEl, shatter: shatter,
     begin: begin, end: end, offset: offset, overlay: overlay,
     burst: burst, boom: boom, drawParts: drawParts,
-    pop: pop, backOut: backOut, outCubic: outCubic, outElastic: outElastic,
-    shakeEl: shakeEl,
+    pop: pop, backOut: backOut, outCubic: outCubic, shakeEl: shakeEl,
     setNoShake: function (on) { customNoShake = !!on; },
     setShakeScale: function (k) { k = +k; shakeScale = isFinite(k) ? Math.max(0, Math.min(1, k)) : 1; },
-    get shakeScale() { return shakeScale; },
     setNoFlash: function (on) { customNoFlash = !!on; },
     setNoHitstop: function (on) { customNoHitstop = !!on; },
     setNoParticles: function (on) { customNoParticles = !!on; },

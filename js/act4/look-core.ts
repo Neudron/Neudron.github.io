@@ -11,12 +11,12 @@
   var T = 16;
 
   /* ── Palette (matches look-lab.ts / look-oldwing.ts gothic dark) ── */
-  var VOID = '#05060B', D0 = '#07060C', D1 = '#0A0913', D2 = '#10111C', D3 = '#151624', D4 = '#1B1D2E';
+  var VOID = '#05060B', D0 = '#07060C', D2 = '#10111C', D3 = '#151624', D4 = '#1B1D2E';
   var S0 = '#1B2028', S1 = '#2A323E', S2 = '#414D5E', S3 = '#5F7188', S4 = '#8C9FB4', S5 = '#C3D0DB', BONE = '#EDE7DE';
   var V0 = '#1C163B', V1 = '#2C2358', V2 = '#5B46A8', V3 = '#9A7CFF', V4 = '#D9CCFF';
-  var C0 = '#0D2E40', C1 = '#1C7A94', C2 = '#3BD0E2', C3 = '#D8FFFF';
+  var C1 = '#1C7A94', C2 = '#3BD0E2', C3 = '#D8FFFF';
   var R0 = '#3E1018', R1 = '#8E1F22', R2 = '#E0402E', R3 = '#FF6A4A';
-  var A0 = '#3C2C12', A1 = '#96702A', A2 = '#E6C15A', A3 = '#FFF1B0';
+  var A1 = '#96702A', A2 = '#E6C15A', A3 = '#FFF1B0';
 
   function reduced() {
     try {

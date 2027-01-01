@@ -306,7 +306,7 @@ const rotor = def({ id: 'thanatos.rotor', name: 'Refraction Rotors', cue: 'circl
 /* ---------------------------------------------------------------- tail snap ------------------------ */
 
 const tailsnap = def({ id: 'thanatos.tailsnap', name: 'Tail Snap', cue: 'gap', tone: 'orange', rest: 60, ref: 'wotm MissileTailSnaps.cs, MineBarrages.cs' }, function* (c, w) {
-  const m = w.m, G = m.gap, Y = 572, BY = 338, BW = 620, BH = 350, L = BOX.x - BW / 2, T = BY - BH / 2;
+  const m = w.m, Y = 572, BY = 338, BW = 620, BH = 350, L = BOX.x - BW / 2, T = BY - BH / 2;
   c.frame({ w: BW, h: BH, y: BY });
   let hx = 150;
   const flat = (s: number): P => [hx + s, Y];

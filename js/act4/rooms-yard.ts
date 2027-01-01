@@ -174,5 +174,4 @@
     tick: step,
     onEnter: enter
   });
-  NEU.act4RoomsYard = ['x_yard'];
 })();

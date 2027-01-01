@@ -480,7 +480,7 @@
     return s;
   }
   function deal(s, wait) {
-    var cfg = ROUNDS[s.round], at = [0, 1, 2], pos = 1 + 0, i, a, b, last = '', list = [], p, hnd = -1;
+    var cfg = ROUNDS[s.round], pos = 1 + 0, i, a, b, last = '', list = [], p, hnd = -1;
     pos = (s.r() * 3) | 0;
     s.start = pos;
     for (i = 0; i < cfg.n; i++) {

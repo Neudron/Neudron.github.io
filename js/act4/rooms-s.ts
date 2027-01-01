@@ -521,7 +521,7 @@
     return rows;
   }
   function vCarve(rows, path) {
-    var i, x, y, ax, ay, bx, by, dx, dy, sx, sy, n, k;
+    var i, x, y, ax, ay, bx, by, dx, dy, n, k;
     for (i = 0; i + 1 < path.length || (i === 0 && path.length === 1); i++) {
       ax = path[i][0]; ay = path[i][1];
       bx = path[i + 1] ? path[i + 1][0] : ax; by = path[i + 1] ? path[i + 1][1] : ay;
@@ -676,7 +676,4 @@
     };
   }
   room('s_village', mergeVillage());
-  NEU.act4RoomsS = ['s0_sand', 's_village', 's1_gate', 's2_well', 's3_market', 's4_shade', 's5_baobab',
-    's6_kraal', 's7_pool', 's8_hearth', 's9_beads', 's10_shells', 's11_elder', 's12_termite', 's13_wind',
-    's14_station'];
 })();

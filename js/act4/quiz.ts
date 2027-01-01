@@ -616,7 +616,7 @@
   }
   /* A run: [category, question, options (shuffled), index of right one]. */
   function makeDeal(seed) {
-    var r = (NEU.rand && NEU.rand.seeded) ? NEU.rand.seeded(seed) : rng(seed), cats = [], by = {}, out = [], k, c, n, order, idx, q;
+    var r = (NEU.rand && NEU.rand.seeded) ? NEU.rand.seeded(seed) : rng(seed), cats = [], by = {}, out = [], k, c, n, idx, q;
     for (k = 0; k < POOL.length; k++) {
       c = POOL[k][0];
       if (!by[c]) { by[c] = []; cats.push(c); }
@@ -1048,7 +1048,7 @@
   }
   function introDraw(f) {
     if (!cx || !NEU.sheetDraw || !NEU.gfx) return false;
-    var gfx = NEU.gfx, pixi = gfx.pixi, root = gfx.root('quiz');
+    var gfx = NEU.gfx, root = gfx.root('quiz');
     root.removeChildren().forEach(function (child) { child.destroy({ children: true, context: true }); });
     /* The intro canvas stays transparent: the shut curtain is behind the logo. */
     var ok = NEU.sheetDrawPixi ? NEU.sheetDrawPixi(root, 'fanIntro', cv.width / 2, cv.height / 2, { frame: f, scale: 2 / 3 }) : false;
@@ -1857,8 +1857,7 @@
   });
 
   NEU.quiz = { open: open, close: close, skip: skip,
-               seed: function (n) { seedNext = n; }, makeDeal: makeDeal,
-               fast: function (on) { fast = !!on; },
+               seed: function (n) { seedNext = n; }, fast: function (on) { fast = !!on; },
                get running() { return open_; },
                get score() { return score; },
                get index() { return i; },

@@ -436,7 +436,7 @@
       }
     },
     zones: zones, zoneAt: zoneAt,
-    chamber: CH, rematchOn: rematchOn,
+    chamber: CH,
     /* the bone door: open / seal (instant skips the animation) and its state, 'closed' | 'opening' | 'open' | 'closing' */
     gate: { state: gateState, open: function (instant) { gateTo(true, instant); }, seal: function (instant) { gateTo(false, instant); } },
     here: function () { return P.running() && P.levelId() === 'dgn' ? here : ''; },

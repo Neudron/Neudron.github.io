@@ -245,7 +245,7 @@
     if (me === ',' && up === '=') { R(X, Y, T, 3, STN[3]); R(X, Y, T, 1, STN[4]); R(X, Y + 3, T, 1, SLB[0]); R(X + j, Y, 1, 3, STN[1]); }
   }
   function road(R, room, Q, c) {
-    var X1 = room.w * T, i, k;
+    var i, k;
     /* two carriageways: the street (rows 19-22) and the lane (33-35) */
     [[1, 19, 19, 4], [20, 33, 17, 3]].forEach(function (b, n) {
       var x0 = b[0] * T, y0 = b[1] * T, w = b[2] * T, h = b[3] * T;
@@ -287,7 +287,7 @@
   }
   /* the cafe floor: clay quarries with slate corners, inside a stone border */
   function patio(R) {
-    var x0 = 44 * T + 2, y0 = 4 * T + 2, w = 17 * T - 4, h = 6 * T - 4, x, y, a = PAN, i;
+    var x0 = 44 * T + 2, y0 = 4 * T + 2, w = 17 * T - 4, h = 6 * T - 4, x, y, i;
     R(x0 - 4, y0 - 4, w + 8, h + 8, STN[0]); R(x0 - 4, y0 - 4, w + 8, 4, STN[3]); R(x0 - 4, y0 - 4, 4, h + 8, STN[3]);
     R(x0 + w, y0, 4, h + 3, STN[2]); R(x0, y0 + h, w + 4, 3, STN[2]); R(x0 - 4, y0 - 4, w + 8, 1, STN[4]); R(x0 - 4, y0 - 4, 1, h + 8, STN[4]);
     for (i = 14; i < w; i += 26) { R(x0 + i, y0 - 4, 1, 4, STN[0]); R(x0 + i, y0 + h, 1, 3, STN[0]); }
@@ -680,7 +680,7 @@
   }
   function shopfront(R, s, X, y, c) {                       /* y is the top of the ground floor, 18 high */
     var x = X + s[0] * T + 1, w = s[1] * T - 2, P = s[3], nm = s[2], goods = s[4], i, px, ph;
-    var neon = goods === 3, top = goods === 4 ? y + 4 : y + 9;
+    var neon = goods === 3;
     R(x, y - 1, w, 19, P[0]); R(x, y - 1, 1, 19, P[3]);
     /* panes, door last */
     var dw = 11, gx = x + 2, gw = w - dw - 5, gy = y + 7, gh = 8;
@@ -1653,5 +1653,4 @@
     var c = A.roomPaint(room, paintStreet); animCity(g, A.drawPaint(g, e, d, c), d.S, { now: d.now, api: null, room: room }, c);
   } });
 
-  NEU.lookCity = { props: PROP, light: LIGHT, paint: paintCity };
 })();

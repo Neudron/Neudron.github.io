@@ -1306,9 +1306,7 @@
       _boot: maybeShowOnBoot,
       get active() { return active; },
       get reason() { return reason; },
-      get selected() { return sel; },
-      get hadSave() { return hadSaveAtBoot; },
-      get hadVisit() { return hadVisitAtBoot; }
+      get selected() { return sel; }
     };
   })();
 

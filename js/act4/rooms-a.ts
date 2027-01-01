@@ -349,7 +349,7 @@
   function hoodSprite(pose) {
     if (hoodSp[pose] || !NEU.roomArt) return hoodSp[pose];
     hoodSp[pose] = NEU.roomArt.sprite('vzs:hood' + pose, 28, 40, 14, 38, function (R) {
-      var i, y, hw, cx, l, w, u, x, c, up;
+      var i, hw, cx, l, w, u, x, c, up;
       for (i = 0; i < 34; i++) {
         up = i < 14 ? pose : 0;
         hw = HOOD_HW[i];
@@ -1441,9 +1441,4 @@
       }, 320);
     } else c.say(['it will not open yet.'], 'narr');
   }
-
-  /* Locked exits: an exit with `locked` refuses until the flag is set,
-     and says which room it is waiting on rather than nothing. */
-  NEU.act4Rooms = ['a1_clearing','a1_hollow','a2_path','a3_fork','b1_throne','b2_blocks',
-                   'b3_braziers','b4_ice','b5_two','b6_dark','b7_altar','b8_hall','b8_arena'];
 })();

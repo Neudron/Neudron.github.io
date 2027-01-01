@@ -286,7 +286,7 @@
   NEU.lab = {
     step: step, strike: strike, bat: bat, lit: lit, core: core, gateOpen: gateOpen, mercy: mercy, aim: aim, press: press,
     get state() { return S; },
-    VENTS: VENTS, LANES: LANES, ZONE: ZONE, EYE_SEQ: EYE_SEQ, MUZZLE: MUZZLE
+    VENTS: VENTS, LANES: LANES, MUZZLE: MUZZLE
   };
 
   /* ── furniture ────────────────────────────────────────────────── */
