@@ -911,11 +911,6 @@
   function castleLook(h) {
     return [{ t: 'castlefloor', x: 0, y: 0 }, { t: 'castlefx', x: 0, y: h - 1, roomSpan: true }];
   }
-  function columns(xy, extra?) {
-    var out = [];
-    for (var i = 0; i + 1 < xy.length; i += 2) out.push(Q('column', xy[i], xy[i + 1], extra));
-    return out;
-  }
   /* Flavour-only inspectables. Each has its own line and a castle
      skin from look-castle.js. None owns an item, a flag or a door, and
      none is solid: the castle's one-cell corridors must stay walkable. */

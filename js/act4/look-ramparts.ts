@@ -188,7 +188,6 @@
   var ZONES: any[] = [
     ['r_stair', 0, 38, 16, 59, 'court', 'STONE'], ['r_nave', 17, 36, 52, 59, 'court', 'STONE'], ['r_sacristy', 53, 38, 59, 53, 'court', 'STONE'], ['r_tower', 60, 34, 87, 59, 'gallery', 'COLD'], ['r_weights', 88, 38, 95, 59, 'gallery', 'COLD'],
     ['r_library', 96, 35, 147, 59, 'wood', 'STONE'], ['r_landing', 120, 26, 147, 34, 'court', 'STONE'], ['r_bones', 104, 0, 147, 25, 'crypt', 'CRYPT'], ['r_roses', 64, 0, 103, 25, 'cloister', 'COLD'], ['r_chapel', 50, 0, 63, 25, 'ash', 'ASH'], ['r_choir', 18, 0, 49, 25, 'ash', 'ASH'], ['r_head', 0, 0, 17, 25, 'court', 'STONE']];
-  function ringDots(R, cx, cy, r, c, n) { for (var i = 0; i < n; i++) { var a = i / n * Math.PI * 2; R(Math.round(cx + Math.cos(a) * r), Math.round(cy + Math.sin(a) * r), 2, 2, c); } }
   function disc3(R, cx, cy, r, c) { for (var y = -r; y <= r; y++) { var w = Math.floor(Math.sqrt(r * r - y * y)); R(cx - w, cy + y, w * 2 + 1, 1, c); } }
   function skull(R, x, y, k) { R(x, y, 6, 4, BONE2); R(x + 1, y - 1, 4, 1, BONE); R(x + 1, y + 4, 4, 1, BONE3); R(x + 1, y + 1, 1, 2, VOID); R(x + 4, y + 1, 1, 2, VOID); if (k) R(x, y, 1, 4, BONE); }
   function each(at, x0, y0, x1, y1, ch, fn) { for (var y = y0; y <= y1; y++) for (var x = x0; x <= x1; x++) if (at(x, y) === ch) fn(x, y); }

@@ -341,19 +341,6 @@
     root.addChild(tObj);
     return tObj;
   }
-  function dashedRectPixi(g, x, y, w, h, dash, gap) {
-    var segs = [[x, y, x + w, y], [x + w, y, x + w, y + h], [x + w, y + h, x, y + h], [x, y + h, x, y]];
-    for (var si = 0; si < segs.length; si++) {
-      var s = segs[si], dx = s[2] - s[0], dy = s[3] - s[1], len = Math.hypot(dx, dy);
-      if (len <= 0) continue;
-      var ux = dx / len, uy = dy / len, d = 0, step = dash + gap;
-      while (d < len) {
-        var e = Math.min(len, d + dash);
-        g.moveTo(s[0] + ux * d, s[1] + uy * d).lineTo(s[0] + ux * e, s[1] + uy * e);
-        d += step;
-      }
-    }
-  }
   function broTelegraphMarks(marks, br, pose, rot) {
     if (!marks || !pose) return;
     var k = pose.k, i, a;
@@ -627,7 +614,6 @@
      always did. P1-22: the step is a whole DEVICE pixel (integer boss
      scale), and Locked display caps the frame at 16:9 like the engine. */
   var view = { z: 1, x: 0, y: 0, AX: 0, AY: 0, AW: 0, AH: 0 };   /* the camera, and what it shows of the arena (danmaku.cam) */
-  function worldLayer(stage) { view = dm.cam({ AX: AX, AY: AY, AW: AW, AH: AH }, VW, VH, px, py, 80, stripOpen); return dm.camLayer(stage, view); }
   var VS = 1, VW = 800, VH = 600, NEED_W = 860, NEED_H = 660;
   function scaleFor(vw, vh, dpr) {
     var d = Math.min(dpr || 1, 2), raw = Math.min(vw / NEED_W, vh / NEED_H);
@@ -1161,10 +1147,6 @@
   /* Bullet and blast glows go to a half-size buffer and are added on
      in one upscaled drawImage (wotg-visuals.md §7): a quarter of the
      fill, and pixelated on purpose with smoothing off. */
-  function glowCol(b) {
-    var lk = LOOK[b.look || b.tag];
-    return lk ? lk.glow : b.k === 2 ? '#C03070' : '#FF4A2A';
-  }
   function trackBanner() {
     if (mode !== 'intro' && invuln !== shownInv) {
       shownInv = invuln; bannerTxt = invuln ? 'INVULNERABLE' : 'VULNERABLE'; bannerAt = t;

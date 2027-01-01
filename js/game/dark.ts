@@ -213,22 +213,6 @@
      and the step is picked by distance (16 px each), never the clock. */
   var COL = { down: 0, up: 1, left: 2, right: 3 };
   function walkFrame(dist, mov) { return mov ? ((dist / 16) | 0) % 4 : 0; }
-  function drawFigure(sx, sy) {
-    if (NEU.sheetDraw && NEU.sheetDraw(ctx, 'youWalk', sx, sy,
-        { frame: walkFrame(walked, moving), col: COL[face], scale: 2 })) return;
-    /* image still loading: the engine's figure stands in for a frame or two */
-    if (NEU.engine && NEU.engine.drawPlayer) NEU.engine.drawPlayer(ctx, sx, sy, face, walked, moving, false, 2);
-  }
-  /* D5: squash-pop after a knock-back */
-  function drawPlayer(sx, sy) {
-    var pk = (performance.now() - popAt) / 300;
-    if (mode === 'walk' || pk < 0 || pk >= 1 || !NEU.juice) return drawFigure(sx, sy);
-    var sc = NEU.juice.pop(pk, 0.35);
-    ctx.save(); ctx.translate(sx, sy); ctx.scale(sc.sx, sc.sy); ctx.translate(-sx, -sy);
-    drawFigure(sx, sy);
-    ctx.restore();
-  }
-
   (function seedDebris() {
     var s = 20250815;
     function rnd() { s = (s * 1103515245 + 12345) & 0x7fffffff; return s / 0x7fffffff; }

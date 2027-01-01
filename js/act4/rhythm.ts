@@ -1132,13 +1132,6 @@
     if (unlocked) startScore(lead, 0); else setAnchor(now(), lead, songRate);
     return true;
   }
-  function easeU(u) {
-    if (u < 0) u = 0;
-    if (u > 1) u = 1;
-    if (still()) return 1;
-    if (NEU.juice && NEU.juice.outCubic) return NEU.juice.outCubic(u);
-    return u;
-  }
   /* ── WO-E · Merchant actions ───────────────────────────────────────────────
      One recipe per box (BOXES[i].recipe) schedules committed attack records:
        { id, kind, recipe, origin:{x,y}, target:{x,y}, tellAt, releaseAt, endsAt, rewarded, state, ... }
@@ -1248,7 +1241,6 @@
     for (k = 0; k < out.length; k++) { out[k].wave = n; out[k].entered = false; if (o && o.id) out[k].id = o.id + ':' + k; }
     return { i: pat, n: n, hazards: out, telegraphs: tele };
   }
-  function spawnAt(pat, n, _g, so) { return planWave(pat, n, so, 0).hazards; }
 
   /* rim path: the Merchant walks the perimeter, never across the box */
   function rimS(x, y) {
@@ -1677,17 +1669,6 @@
     f.setRect(box.AW, box.AH).centre(box.AX + box.AW / 2, box.AY + box.AH / 2);
     f.rate = Math.max(NEU.fightbox.K.BOX_ANIM_SPEED, Math.ceil(box.AW / 24));
     return f;
-  }
-  /* receptor i of an 'in' or 'out' window: staggered by lane, falling as it fades.
-     e = seconds into the window, dur = its length; rev starts from the last lane. */
-  function laneFx(e, dur, rev) {
-    var l, p, span = Math.max(0.1, dur - 3 * LANE_STAG);
-    for (l = 0; l < 4; l++) {
-      p = Math.max(0, Math.min(1, (e - (rev ? 3 - l : l) * LANE_STAG) / span));
-      p = easeU(p);
-      S.la[l] = rev ? p : 1 - p;
-      S.lf[l] = FALL * (rev ? 1 - p : p);
-    }
   }
   function runBreak(sp, bp) {
     var g = geom(), e, enter, f;

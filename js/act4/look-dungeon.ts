@@ -176,7 +176,6 @@
     });
   }
   function kd(name) { return kinds[name] || (kinds[name] = {}); }
-  function inDungeon() { var L = P.level0(); return !!L && L.tileset === 'dungeon'; }
   /* Sleek carved gothic wall-plaque for t0 tutorial stations (replaces the outdoor wooden signpost). */
   function tPlaqueSpr(key) {
     return P.spr('tplq_' + key, 14, 14, function (R) {

@@ -52,12 +52,6 @@
       p = { x: AX + AW / 2, y: AY + AH / 2 };
     return p;
   }
-  function spritePixi(root, key, x, y, scale, rot, now, glowKeys?) {
-    if (!NEU.sheetDrawPixi || !root) return false;
-    return NEU.sheetDrawPixi(root, key, x, y, {
-      scale: scale, rot: rot, now: now, glowKeys: glowKeys
-    });
-  }
 
   /* ── lifecycle ─────────────────────────────────────────────────── */
   function spawn() {

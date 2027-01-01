@@ -1187,17 +1187,6 @@
     rimKey = key;
     return rimCv;
   }
-  /* ember/ash sprites: one fillRect each, then every particle is drawImage */
-  var partSpr = {};
-  function partSprite(col, s) {
-    var k = col + ':' + s, c = partSpr[k];
-    if (c) return c;
-    c = mkc(s, s);
-    var x = c.getContext('2d');
-    x.fillStyle = col; x.fillRect(0, 0, s, s);
-    return (partSpr[k] = c);
-  }
-
   /* the after: a hole in the vault and one pale shaft down onto the
      cold altar. Three stepped bands, alpha baked in, world px. */
   var SHAFT_L = CX - 34, SHAFT_DL = 0.08, SHAFT_R = CX + 14, SHAFT_DR = 0.2, SHAFT_H = CY + 6, SHAFT_MOTES = 9;

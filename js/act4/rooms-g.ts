@@ -19,7 +19,6 @@
 (function () {
   'use strict';
   var NEU = window.NEU = window.NEU || {};
-  function dbgEco(kind,msg){try{if(NEU.debugger&&NEU.debugger.log)NEU.debugger.log(kind,msg);else if(NEU.settings&&NEU.settings.debug&&NEU.settings.debug.log)NEU.settings.debug.log(kind,msg);}catch(e){}}
   if (!NEU.engine || !NEU.engine.register) return;
   var E = NEU.engine;
 

@@ -71,22 +71,6 @@
     var n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1), i;
     for (i = 0; i <= n; i++) b.R(Math.round(x0 + (x1 - x0) * i / n), Math.round(y0 + (y1 - y0) * i / n), th || 1, th || 1, c);
   }
-  /* px of a polygon, coloured by fn(x, y) or one colour */
-  function poly(b, p, fn) {
-    var y0 = 1e9, y1 = -1e9, i, j, y, xs, n = p.length;
-    for (i = 1; i < n; i += 2) { y0 = Math.min(y0, p[i]); y1 = Math.max(y1, p[i]); }
-    for (y = Math.floor(y0); y <= y1; y++) {
-      xs = [];
-      for (i = 0, j = n - 2; i < n; j = i, i += 2) {
-        var ay = p[i + 1], by = p[j + 1];
-        if ((ay > y) !== (by > y)) xs.push(p[i] + (y - ay) / (by - ay) * (p[j] - p[i]));
-      }
-      xs.sort(function (a, c) { return a - c; });
-      for (i = 0; i + 1 < xs.length; i += 2) for (var x = Math.round(xs[i]); x < Math.round(xs[i + 1]); x++) {
-        var c = typeof fn === 'string' ? fn : fn(x, y); if (c) b.P(x, y, c);
-      }
-    }
-  }
   /* a drum lit from the left: r = ramp, i = its middle step, fl = px between two flutes (0 = smooth) */
   function drum(b, cx, y, h, hw, r, i, fl?) {
     for (var x = -hw; x < hw; x++) {
@@ -128,26 +112,10 @@
     if (hash(5, s, 15) < 0.5) { b.R(x + w - 3, y + h - 1, 3, 1, k); b.P(x + w - 1, y + h - 2, k); }
     if (rough && w > 14 && hash(6, s, 15) < rough) crack(b, x + 3 + hash(7, s, 15) * (w - 8), y, 5 + (hash(8, s, 15) * (h + 4) | 0), 0.35, 0.75, s, tone(r, i - 4), tone(r, i + 2));
   }
-  /* greedy packing of a cell field with stones of many sizes; draw(x, y, w, h, seed) gets world px */
-  var SIZES = [[3, 2], [2, 2], [2, 1], [4, 2], [3, 1], [1, 2], [2, 3], [3, 2], [2, 2]];
-  function pave(x0, y0, cols, rows, cw, ch, seed, has, draw) {
-    var used = new Uint8Array(cols * rows), x, y, i, j, k, z, ok;
-    for (y = 0; y < rows; y++) for (x = 0; x < cols; x++) {
-      if (used[y * cols + x]) continue;
-      for (k = 0; k < 6; k++) {
-        z = k === 5 ? [1, 1] : SIZES[(hash(x, y * 7 + k, seed) * SIZES.length) | 0]; ok = x + z[0] <= cols && y + z[1] <= rows;
-        for (j = 0; ok && j < z[1]; j++) for (i = 0; i < z[0]; i++) if (used[(y + j) * cols + x + i] || !has(x0 + (x + i) * cw + (cw >> 1), y0 + (y + j) * ch + (ch >> 1))) ok = false;
-        if (ok) break;
-      }
-      for (j = 0; j < z[1]; j++) for (i = 0; i < z[0]; i++) if (y + j < rows && x + i < cols) used[(y + j) * cols + x + i] = 1;
-      if (has(x0 + x * cw + (cw >> 1), y0 + y * ch + (ch >> 1))) draw(x0 + x * cw, y0 + y * ch, z[0] * cw, z[1] * ch, (hash(x, y, seed + 1) * 9999) | 0);
-    }
-  }
 
   /* ══ the storm rooms ═════════════════════════════════════════════════
      look-prize.ts owns the entity kinds (prizefloor, prizeprop) and asks NEU.stormLook for what stands in these rooms. */
   function calm() { return !!(NEU.engineLook && NEU.engineLook.reduced); }
-  function dimmed() { return !!(NEU.juice && NEU.juice.noFlash); }
   var STONE = ramp(['#1D1B2C', '#2E2E44', '#444660', '#5C627A', '#778094', '#9AA3B2', '#C6CCD2']);
   var PALE = ramp(['#221D2C', '#363042', '#4E485C', '#686274', '#847E8A', '#A6A0A2', '#CCC6C0']);
   var ROCK = ramp(['#15152A', '#23243E', '#343856', '#484E6A', '#626A84', '#868EA2', '#B2B8C2']);
@@ -228,21 +196,6 @@
     }
   }
 
-  /* a low wall of coping stones; base = its foot line */
-  function parapet(b, x, w, base, s) {
-    var i = 0, n, h, k;
-    while (i < w) {
-      n = Math.min(w - i, 13 + (hash(i, s, 1) * 12 | 0)); h = 15 + (hash(i, s, 2) < 0.25 ? -6 : 0);
-      if (hash(i, s, 3) < 0.8 && n > 6) {
-        for (k = 0; k < n; k += 11) slab(b, x + i + k, base - h, Math.min(11, n - k), h - 7, STONE, 5, i * 7 + k + s);
-        for (k = -4; k < n; k += 13) slab(b, x + i + Math.max(0, k), base - 7, Math.min(13, n - k) + Math.min(0, k), 7, STONE, 4, i * 5 + k + s);
-        slab(b, x + i - 1, base - h - 4, n + 1, 5, PALE, 7, i + s);
-      } else for (k = 0; k < 3; k++) slab(b, x + i + 1 + k * 5, base - 4 - (k & 1) * 2, 6, 5 + (k & 1) * 2, STONE, 5, i + k + s);
-      i += n;
-    }
-    b.R(x, base, w, 2, tone(STONE, 1));
-  }
-
   /* half relief on the gate: a fluted pier from y0 to y1 */
   function pier(b, x, y0, y1) {
     drum(b, x, y0, y1 - y0, 8, PALE, 6, 4);
@@ -250,204 +203,9 @@
     b.R(x - 9, y0, 18, 2, tone(PALE, 9)); b.R(x - 9, y0 + 2, 18, 2, tone(PALE, 5)); b.R(x - 9, y0 + 4, 18, 1, tone(PALE, 2));
   }
 
-  function facade(b) {
-    var x, y, n, i, c = 168;
-    /* the wall: courses of big ashlar, broken off in steps to both sides */
-    function topAt(x) { var u = Math.abs(x - c); return u < 46 ? -44 + (hash(x >> 3, 1, 5) * 3 | 0) : u < 60 ? -26 + (hash(x >> 3, 2, 5) * 6 | 0) : u < 76 ? -4 + (hash(x >> 3, 3, 5) * 6 | 0) : 3 + (hash(x >> 3, 4, 5) * 5 | 0); }
-    b.clip = function (x, y) { return y >= topAt(x); };
-    for (y = -46, n = 0; y < 32; y += 10, n++) for (x = 78 - (n & 1) * 9, i = 0; x < 258; i++) {
-      var w = 15 + (hash(n, i, 21) * 14 | 0);
-      slab(b, x, y, w, 10, STONE, 5 + (hash(n, i, 22) * 2 | 0), n * 40 + i, 0.18); x += w;
-    }
-    /* cornice and a carved frieze of cloud curls */
-    b.R(78, -2, 180, 2, tone(PALE, 10)); b.R(78, 0, 180, 3, tone(PALE, 7)); b.R(78, 3, 180, 1, tone(PALE, 3));
-    b.R(78, 4, 180, 8, tone(PALE, 4)); b.R(78, 12, 180, 1, tone(PALE, 8)); b.R(78, 13, 180, 1, tone(PALE, 2));
-    for (x = 80; x < 256; x += 12) {
-      var q = hash(x, 1, 9);
-      if (q < 0.16) { slab(b, x, 4, 10, 8, STONE, 4, x); continue; }
-      b.R(x + 1, 6, 7, 1, tone(PALE, 9)); b.R(x, 7, 1, 3, tone(PALE, 9)); b.R(x + 1, 10, 5, 1, tone(PALE, 8)); b.R(x + 7, 7, 1, 2, tone(PALE, 8)); b.R(x + 4, 8, 3, 1, tone(PALE, 9)); b.R(x + 9, 10, 2, 1, tone(PALE, 9)); b.R(x + 8, 9, 1, 1, tone(PALE, 1));
-      b.R(x + 2, 7, 5, 1, tone(PALE, 1)); b.R(x + 2, 11, 5, 1, tone(PALE, 1));
-    }
-    /* plinth */
-    for (x = 78, i = 0; x < 258; x += 21, i++) slab(b, x, 26, 21, 6, PALE, 5, i + 300);
-    b.clip = null;
-    /* the great arch round the tear */
-    for (y = -44; y < 32; y++) for (x = -34; x < 34; x++) {
-      var dy = Math.min(0, y - 6), r = Math.sqrt(x * x + dy * dy * 0.86);
-      if (y >= 6 ? Math.abs(x) >= 34 : r > 34) continue;
-      if (r < 22 && Math.abs(x) < 22) { b.P(c + x, y, tone(CLD, r > 20 ? 0 : 1 + (vn(x, y, 9, 4) * 3 | 0))); continue; }
-      var a = y < 6 ? Math.atan2(-dy, x) * 34 : (y - 6) * -1, seg = Math.floor(a / 9), into = a / 9 - seg, k = 6 + (hash(seg, x < 0 ? 1 : 2, 5) * 3 | 0);
-      if (into < 0.13) k = 2; else if (into < 0.28) k += 2;
-      if (r > 32.5) k = 9; else if (r < 23.5) k = x < 0 ? 3 : 9; else if (r > 27 && r < 28.5) k -= 3;
-      b.P(c + x, y, tone(PALE, k));
-    }
-    pier(b, 126, -26, 32); pier(b, 210, -26, 32); pier(b, 100, 14, 32); pier(b, 236, 14, 32);
-    /* the bastions step forward */
-    [72, 240].forEach(function (x, k) {
-      for (y = 20, n = 0; y < 48; y += 9, n++) for (i = 0; i < 24; i += 12) slab(b, x + i, y, 12, 9, STONE, 5 + (i + n & 1), n * 9 + i + k * 77, 0.2);
-      slab(b, x - 1, 14, 26, 7, PALE, 8, k + 400); slab(b, x - 1, 42, 26, 6, PALE, 5, k + 410);
-    });
-    moss(b, 76, 15, 9, 3); moss(b, 256, 16, 7, 4); moss(b, 148, -2, 5, 5); moss(b, 188, 1, 6, 6); moss(b, 112, 28, 6, 8); moss(b, 226, 29, 7, 9);
-  }
-
   function lum(v) { return ((v & 255) * 0.3 + (v >> 8 & 255) * 0.59 + (v >> 16 & 255) * 0.11) / 255; }
-  /* standing water keeps the slabs under it: same px, water ramp, a dark lip above and a bright one below */
-  function puddle(b, cx, cy, rx, ry, s, lift?) {
-    function inn(x, y) { var u = (x - cx) / rx, v = (y - cy) / ry; return u * u + v * v + (vn(x, y, 7, s) - 0.5) * 0.9 < 0.8; }
-    b.each(Math.floor(cx - rx * 1.4), Math.floor(cy - ry * 1.4), Math.ceil(rx * 2.8), Math.ceil(ry * 2.8), function (x, y) {
-      var v = b.at(x, y); if (!inn(x, y) || !v) return null;
-      if (!inn(x, y - 1)) return tone(STONE, 2);
-      if (!inn(x, y + 1)) return tone(WAT, 10);
-      var band = vn(x * 0.35, y * 1.6, 8, s + 2);
-      return tone(WAT, 3 + (lift || 0) + (lum(v) * 5 | 0) + (band > 0.66 ? 3 : band > 0.55 ? 1 : 0));
-    });
-  }
-  /* water that follows the joints: x, y pairs, whole px, only turning at corners */
-  function runnel(b, p) {
-    for (var i = 2; i < p.length; i += 2) {
-      var h = p[i + 1] === p[i - 1], x = Math.min(p[i], p[i - 2]), y = Math.min(p[i + 1], p[i - 1]), n = Math.abs(h ? p[i] - p[i - 2] : p[i + 1] - p[i - 1]) + 2;
-      if (h) { b.R(x, y - 1, n, 1, tone(STONE, 2)); b.R(x, y, n, 1, tone(WAT, 5)); b.R(x, y + 1, n, 1, tone(STONE, 8)); }
-      else { b.R(x - 1, y, 1, n, tone(STONE, 2)); b.R(x, y, 2, n, tone(WAT, 5)); b.R(x + 2, y, 1, n, tone(STONE, 8)); }
-    }
-  }
-
-  var CX = 168, CY = 166;   /* the ring's middle */
-  function court(b, room, dist) {
-    var x, y, k, i;
-    function edge(x, y) { return 2.5 + vn(x, y, 6, 3) * 6; }
-    function mask(x, y) { return dist(x, y) <= (y < 80 && x > 60 && x < 276 ? 0 : edge(x, y)); }
-    /* a broken south lip: the pool's edge stays square */
-    cliff(b, mask, -20, 356, 70, 384, 92, 5);
-    b.clip = mask;
-    pave(-16, 28, 23, 26, 16, 12, 3, function () { return true; }, function (x, y, w, h, s) {
-      var far = Math.max(Math.abs(x + w / 2 - CX) / 150, Math.abs(y + h / 2 - CY) / 140);
-      slab(b, x, y, w, h, hash(s, 4, 2) < 0.24 ? PALE : STONE, 5 + (hash(s, 1, 2) * 3 | 0) - (far > 0.95 ? 1 : 0), s, 0.35);
-    });
-    /* the ring: worn pale stones round a sunken floor */
-    b.each(CX - 84, CY - 62, 168, 124, function (x, y) {
-      var dx = x - CX + 0.5, dy = (y - CY + 0.5) * 1.38, r = Math.sqrt(dx * dx + dy * dy), a = Math.atan2(dy, dx) / 6.2832 + 0.5, n, seg, into, q, K;
-      if (r > 80 || r < 38) return null;
-      if (r > 64) { n = 26; q = (r - 64) / 16; }
-      else if (r > 60) return r > 62 ? tone(STONE, 2) : tone(WAT, 4);
-      else if (r > 46) { n = 18; q = (r - 46) / 14; }
-      else return r > 44 ? tone(STONE, 1) : r > 42 ? tone(PALE, 8) : null;
-      seg = Math.floor(a * n + (n === 18 ? 0.5 : 0)); into = (a * n + (n === 18 ? 0.5 : 0) - seg) * r * 6.28 / n;
-      if (vn(x, y, 11, 6) > 0.8) return tone(MOSS, 3 + (vn(x, y, 4, 6) * 4 | 0));
-      K = 6 + (hash(seg, n, 5) * 3 | 0);
-      if (into < 1.3) K = 2; else if (into < 2.4) K += 2;
-      if (q > 0.93) K = dy > 0 ? 3 : 9; else if (q < 0.08) K = dy > 0 ? 9 : 3;
-      else if (n === 26 && q > 0.42 && q < 0.52 && into > 5) K -= 3; else if (n === 26 && q > 0.52 && q < 0.6 && into > 5) K += 2;
-      else if (n === 18 && into > 6 && into < 12 && q > 0.3 && q < 0.7 && hash(x - into | 0, y, seg) < 0.35) K -= 2;
-      return tone(PALE, K);
-    });
-    /* its floor: one round slab with the storm cut into it */
-    b.each(CX - 44, CY - 32, 88, 64, function (x, y) {
-      var dx = x - CX + 0.5, dy = (y - CY + 0.5) * 1.38, r = Math.sqrt(dx * dx + dy * dy); if (r > 42) return null;
-      var sp = (Math.atan2(dy, dx) / 6.2832 * 3 + r / 14) % 1, K = 6 + (vn(x, y, 15, 8) * 3 | 0); if (sp < 0) sp += 1;
-      if (r > 12 && r < 37) { if (sp < 0.15) K -= 4; else if (sp < 0.26) K += 3; }
-      if (r < 12) { K = r > 10 ? 3 : 8; if (Math.abs(dx + dy * 0.45 + (dy > 0 ? -3 : 3)) < 2.2 && Math.abs(dy) < 8) K = 2; }
-      return tone(STONE, K);
-    });
-    puddle(b, CX + 16, CY + 12, 22, 9, 12, 1); puddle(b, CX - 24, CY - 9, 13, 6, 13, 1);
-    /* the terrace of the gate and two worn steps down */
-    b.clip = function (x, y) { return mask(x, y) && y < 90; };
-    pave(64, 32, 13, 3, 16, 14, 9, function () { return true; }, function (x, y, w, h, s) { slab(b, x, y, w, h, PALE, 6 + (hash(s, 2, 2) * 2 | 0), s, 0.25); });
-    for (k = 0; k < 2; k++) for (x = 70 - k * 5, i = 0; x < 266 + k * 5; i++) {
-      var w = Math.min(266 + k * 5 - x, 18 + (hash(i, k, 31) * 16 | 0)); y = 73 + k * 8;
-      if (hash(i, k, 32) < 0.1) { moss(b, x + w / 2, y + 5, 6, i); x += w; continue; }
-      b.R(x, y, w, 4, tone(PALE, 9 - (hash(i, k, 33) * 2 | 0))); b.R(x, y, w, 1, tone(PALE, 11)); b.R(x, y + 4, w, 4, tone(PALE, 3)); b.R(x + w - 1, y, 1, 8, tone(PALE, 2)); b.R(x, y + 7, w, 1, tone(PALE, 1)); x += w;
-    }
-    b.clip = mask;
-    /* gutters lead the rain to the pool */
-    runnel(b, [48, 100, 48, 148, 80, 148]); runnel(b, [288, 124, 288, 184, 254, 184]); runnel(b, [112, 220, 112, 244, 128, 244, 128, 256]); runnel(b, [240, 208, 224, 208, 224, 232, 208, 232, 208, 256]);
-    runnel(b, [64, 208, 64, 232, 96, 232]);
-    /* the channel from the ring to the pool */
-    b.R(159, 208, 18, 46, tone(PALE, 3)); b.R(160, 208, 3, 46, tone(PALE, 8)); b.R(173, 208, 3, 46, tone(PALE, 7)); b.R(163, 208, 10, 46, tone(WAT, 5)); b.R(163, 208, 2, 46, tone(WAT, 2));
-    for (y = 216; y < 252; y += 11) { b.R(160, y, 3, 1, tone(PALE, 2)); b.R(173, y + 4, 3, 1, tone(PALE, 2)); }
-    /* pool: three sunk steps, then black water */
-    function pool(x, y) { var u = Math.abs(x - CX) / 78, v = y > 268 ? 0 : (268 - y) / 36; return Math.sqrt(u * u * u * u + v * v * v * v); }
-    b.each(80, 218, 176, 92, function (x, y) {
-      var r = pool(x, y); if (r > 1.0) return null;
-      var d = (1 - r) * 40, k = d / 5 | 0, seg = Math.floor((x + k * 9) / 17), cut = (x + k * 9) % 17 === 0;
-      if (k < 3) return tone(PALE, cut ? 2 : d - k * 5 < 1.2 ? 2 : d - k * 5 < 2.4 ? 10 - k : 7 - k + (hash(seg, k, 6) * 2 | 0));
-      if (d < 16.6) return tone(WAT, 1);
-      var q = vn(x * 0.3, y * 1.5, 7, 9); return tone(WAT, d < 22 ? 5 : (q > 0.72 ? 6 : q > 0.58 ? 4 : 3));
-    });
-    /* moss and rubble collect where nobody walks */
-    [[26, 118, 9], [22, 190, 12], [38, 214, 8], [312, 128, 8], [316, 176, 11], [300, 212, 9], [68, 258, 10], [268, 262, 9], [88, 292, 6], [250, 294, 6], [62, 74, 6], [274, 78, 7], [96, 196, 6], [246, 146, 5], [196, 112, 5]].forEach(function (m, i) { moss(b, m[0], m[1], m[2], i + 40); });
-    [[36, 200], [300, 200], [280, 100], [54, 244], [286, 242], [30, 136]].forEach(function (r, i) { for (k = 0; k < 4; k++) { var X = r[0] + k * 6 - 9, Y = r[1] + (hash(k, i, 3) * 7 | 0); b.R(X + 1, Y + 5, 6, 1, tone(STONE, 1)); slab(b, X, Y, 5 + (hash(k, i, 4) * 4 | 0), 4 + (k & 1), k & 1 ? PALE : STONE, 7, i * 9 + k); } });
-    puddle(b, 270, 142, 20, 8, 21); puddle(b, 62, 176, 22, 9, 22); puddle(b, 130, 104, 24, 6, 23); puddle(b, 222, 230, 15, 6, 24);
-    b.clip = null;
-    /* the lip stones of the drop */
-    for (x = -16; x < 352; x++) for (y = 82; y < 312; y++) if (mask(x, y) && !mask(x, y + 1)) { b.P(x, y, tone(STONE, 3)); if (!(b.at(x, y - 1) === K(tone(WAT, 3)))) b.P(x, y - 1, tone(STONE, 9)); }
-    return mask;
-  }
-
-  var H1: any = null;
-  function bakeH1(room) {
-    var w = room.w * 16 + MX * 2, h = room.h * 16 + MY * 2, far = buf(w, h, MX, MY), b = buf(w, h, MX, MY), x, y, i, f, X1 = room.w * 16 + MX;
-    /* the far plane: a torn sky, three ranges, and cloud all the way down */
-    far.each(-MX, -MY, w, h, function (x, y) {
-      var n = vn(x + y * 0.8, y * 2.6, 46, 2) * 0.65 + vn(x + y * 0.5, y * 2.2, 17, 3) * 0.35, k = 2 + (y + MY) / 40 + (n - 0.5) * 9;
-      return tone(CLD, Math.max(0, k | 0));
-    });
-    peak(far, -70, -26, 96, 96, CLD, 5, 11, 22); peak(far, 300, -14, 96, 74, CLD, 5, 12, 20); peak(far, 420, -34, 100, 110, CLD, 5, 13, 24); peak(far, 40, 0, 90, 60, CLD, 4, 14, 14);
-    bank(far, -MX, X1, 62, 20, 4, 3, 60);
-    peak(far, -26, 74, 200, 58, ROCK, 5, 15, 13); peak(far, 372, 62, 210, 66, ROCK, 5, 16, 16); peak(far, -120, 96, 220, 60, ROCK, 5, 17, 10);
-    for (i = 0; i < 9; i++) bank(far, -MX, X1, 118 + i * 34, 22 + i * 2, 4 - (i / 3 | 0) + (i & 1), 20 + i * 3, 70);
-    /* the same sky with a bolt behind the clouds */
-    f = buf(150, 150, 0, 0);
-    f.each(0, 0, 150, 150, function (x, y) {
-      var v = far.at(x + 226, y - MY), d = Math.sqrt((x - 84) * (x - 84) + (y - 60) * (y - 60) * 1.4) + vn(x, y, 12, 5) * 26; if (d > 84) return null;
-      return tone(CLD, Math.min(12, (lum(v) * 14 | 0) + (d < 34 ? 6 : d < 60 ? 4 : 2)));
-    });
-    for (x = 92, y = 6, i = 0; y < 100; i++) { var nx = x + ((hash(i, 1, 7) - 0.45) * 22 | 0), ny = y + 5 + (hash(i, 2, 7) * 9 | 0); line(f, x, y, nx, ny, '#E8ECFF', y < 60 ? 2 : 1); if (i % 3 === 1) line(f, x, y, x - 14, y + 13, '#A8B0D8'); x = nx; y = ny; }
-    var dist = reach(room, w, h, MX, MY);
-    parapet(b, 28, 46, 64, 1); parapet(b, 262, 46, 64, 2);
-    facade(b);
-    court(b, room, dist);
-    parapet(b, 0, 32, 80, 5); parapet(b, 304, 16, 112, 6); parapet(b, 16, 16, 112, 7);
-    /* cloud in front of the cliff's foot drifts on its own strip */
-    var lo = buf(w + 256, 90, 0, 0); bank(lo, 0, w + 256, 16, 18, 5, 71, 74);
-    H1 = { far: far.canvas(), rock: b.canvas(), bolt: f.canvas(), low: lo.canvas(), flags: [garland(58, 16, 0), garland(94, 20, 9)] };
-    return H1;
-  }
-
-  /* prayer flags on a sagging line, six frames of wind */
-  var CLOTH = [['#4C2434', '#8A3A48', '#B8606A'], ['#4C3A2A', '#96713C', '#C8A460'], ['#1E3A48', '#357082', '#6CA4AC'], ['#3C3A4C', '#8A8698', '#C4C0C8'], ['#263C30', '#4C7452', '#86A878']];
-  function garland(w, sag, s) {
-    var out = [], f, x, i, n;
-    for (f = 0; f < 6; f++) {
-      var b = buf(w + 16, sag + 26, 0, 0);
-      for (x = 0; x < w; x++) b.R(x, 4 + Math.round(4 * sag * (x / w) * (1 - x / w)), 1, 1, '#6A5E62');
-      for (i = 5, n = 0; i < w - 9; i += 10, n++) {
-        var c = CLOTH[(n + s) % 5], y = 5 + Math.round(4 * sag * (i / w) * (1 - i / w)), torn = hash(n, s, 3) < 0.3;
-        for (x = 0; x < 8; x++) {
-          var a = Math.sin((f / 6) * 6.2832 - x * 0.75 + n * 1.3), lift = Math.round(x * 0.28 + a * x * 0.2), hh = torn && x > 4 ? 5 : 9 - (x > 5 ? 1 : 0);
-          b.R(i + x, y + lift * -1 + (x >> 2), 1, hh, a > 0.35 ? c[2] : a < -0.45 ? c[0] : c[1]);
-          if (x > 1 && x < 6 && hh > 6) { b.R(i + x, y - lift + (x >> 2) + 3, 1, 1, c[0]); b.R(i + x, y - lift + (x >> 2) + 5, 1, 1, c[0]); }
-          b.R(i + x, y - lift + (x >> 2) + hh - 1, 1, 1, c[0]);
-        }
-      }
-      out.push(b.canvas());
-    }
-    return out;
-  }
 
   function put(g, cv, o, S, x, y) { g.drawImage(cv, o.x + x * S, o.y + y * S, cv.width * S, cv.height * S); }
-  /* rain on stone: 46 spots, each a three-step splash on its own clock */
-  var DROPS = []; (function () { for (var i = 0; i < 46; i++) DROPS.push(hash(i, 1, 60), hash(i, 2, 60), 500 + hash(i, 3, 60) * 900); })();
-  function splashes(g, o, S, now, x, y, w, h) {
-    for (var i = 0; i < DROPS.length; i += 3) {
-      var t = now + i * 173, n = Math.floor(t / DROPS[i + 2]), k = t % DROPS[i + 2] / 70 | 0; if (k > 2) continue;
-      var X = Math.round(x + ((DROPS[i] + n * 0.618) % 1) * w), Y = Math.round(y + ((DROPS[i + 1] + n * 0.381) % 1) * h);
-      if (!H1.hit(X, Y)) continue;
-      g.fillStyle = k === 0 ? '#C6CCD2' : '#8A94A8';
-      if (k === 0) g.fillRect(o.x + X * S, o.y + (Y - 2) * S, S, 2 * S);
-      else { g.fillRect(o.x + (X - k - 1) * S, o.y + Y * S, k * S, S); g.fillRect(o.x + (X + k) * S, o.y + Y * S, k * S, S); if (k === 1) g.fillRect(o.x + X * S, o.y + (Y - 3) * S, S, S); }
-    }
-  }
-  var FALLS = [100, 9, 58, 112, 31, 92, 147, 6, 50, 156, 40, 100, 201, 13, 70, 219, 17, 84];   /* x, width, length of each curtain over the lip */
   /* ── things that stand in the rain; (0, 0) is the foot ──────────── */
   var PROP: any = {};
   function thing(w, h, ay, light, fn, anim?) {

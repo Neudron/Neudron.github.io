@@ -29,13 +29,6 @@
     var n = Math.sin(x * 127.1 + y * 311.7 + (s || 0) * 74.7) * 43758.5453;
     return n - Math.floor(n);
   }
-  function blob(R, cx, cy, rx, ry, col) {
-    if (A && A.blob) { A.blob(R, cx, cy, rx, ry, col); return; }
-    for (var dy = -ry; dy <= ry; dy++) {
-      var hw = Math.round(rx * Math.sqrt(Math.max(0, 1 - (dy * dy) / (ry * ry || 1))));
-      if (hw > 0) R(Math.round(cx - hw), Math.round(cy + dy), hw * 2, 1, col);
-    }
-  }
   function sprite(key, w, h, ax, ay, fn) {
     if (A && A.sprite) return A.sprite(key, w, h, ax, ay, function (_R, g) { fn(pen(g), g); });
     if (_spCache[key]) return _spCache[key];

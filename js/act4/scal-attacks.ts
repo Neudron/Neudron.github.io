@@ -275,22 +275,6 @@
       root.addChild(sp);
     }
   }
-  function dashedLinePixi(g, x0, y0, x1, y1, dash, gap) {
-    var dx = x1 - x0, dy = y1 - y0, len = Math.hypot(dx, dy);
-    if (len <= 0) return;
-    var ux = dx / len, uy = dy / len, d = 0, step = dash + gap;
-    while (d < len) {
-      var e = Math.min(len, d + dash);
-      g.moveTo(x0 + ux * d, y0 + uy * d).lineTo(x0 + ux * e, y0 + uy * e);
-      d += step;
-    }
-  }
-  function dashedRectPixi(g, x, y, w, h, dash, gap) {
-    dashedLinePixi(g, x, y, x + w, y, dash, gap);
-    dashedLinePixi(g, x + w, y, x + w, y + h, dash, gap);
-    dashedLinePixi(g, x + w, y + h, x, y + h, dash, gap);
-    dashedLinePixi(g, x, y + h, x, y, dash, gap);
-  }
   /* settings.bossIndicators (default on): off hides the telegraph overlays only; timings and hits are untouched */
   function indOn() { var st = NEU.settings; return !(st && st.bossIndicators === false); }
   function drawCeilMarksPixi(root) {
@@ -307,34 +291,6 @@
     g.stroke({ color: '#4A7BFF', width: 2, cap: 'butt', join: 'miter' });
     root.addChild(g);
   }
-  /* a lane telegraph: its two edges (the hit width) hairline on black, a dash marching down the middle */
-  function telePixi(g, x0, y0, x1, y1, half, col, a) {
-    var len = Math.hypot(x1 - x0, y1 - y0);
-    if (len < 1 || a <= 0) return;
-    var ux = (x1 - x0) / len, uy = (y1 - y0) / len, nx = -uy * half, ny = ux * half, d, i;
-    /* Pixi v8 consumes the path on stroke(): each pass lays it down again */
-    for (var pass = 0; half > 2 && pass < 2; pass++) {
-      for (i = -1; i < 2; i += 2) g.moveTo(x0 + nx * i, y0 + ny * i).lineTo(x1 + nx * i, y1 + ny * i);
-      g.stroke(pass ? { color: col, width: 2, alpha: a } : { color: '#12020A', width: 4, alpha: 0.7 * a });
-    }
-    for (var top = 0; top < 2; top++) {
-      if (!top && half > 2) continue;   /* between two edges the dash needs no dark bed */
-      for (d = (G.fr * 2) % 20; d < len; d += 20) g.moveTo(x0 + ux * d, y0 + uy * d).lineTo(x0 + ux * Math.min(len, d + 8), y0 + uy * Math.min(len, d + 8));
-      g.stroke(top ? { color: col, width: 2, alpha: a * (half > 2 ? 0.7 : 1) } : { color: '#12020A', width: 4, alpha: 0.7 * a });
-    }
-  }
-  /* a ring telegraph: the exact circle, four ticks closing onto it as its time runs out */
-  function teleRingPixi(g, x, y, r, t, col, a) {
-    g.circle(x, y, r).stroke({ color: '#12020A', width: 4, alpha: 0.7 * a });
-    g.circle(x, y, r).stroke({ color: col, width: 2, alpha: a });
-    for (var i = 0; i < 4; i++) {
-      var q = i * TAU / 4 + TAU / 8, c = Math.cos(q), sn = Math.sin(q), o = r * (1 + 0.7 * (1 - t));
-      g.moveTo(x + c * o, y + sn * o).lineTo(x + c * (o + 10), y + sn * (o + 10));
-    }
-    g.stroke({ color: col, width: 2, alpha: a });
-  }
-  /* blood → ember → bone in the last fifth, so the moment reads */
-  function teleCol(t) { return t > 0.8 ? '#FFF4E8' : t > 0.45 ? '#FF8050' : '#DA2A1C'; }
   function drawFxPixi(sc) {
     var F = G.fx, i, w, t, L = beamLen(), m, wk, wn;
     if (!sc || !sc.marks || !F) return;
@@ -399,19 +355,6 @@
       P.push({ x: x + Math.cos(q) * r, y: y + Math.sin(q) * r, vx: Math.cos(q) * v, vy: Math.sin(q) * v,
                at: G.fr, life: 20 + ((Math.random() * 21) | 0), c: 3 + ((Math.random() * 3) | 0) });
     }
-  }
-  function drawSparksPixi(root) {
-    var gfx = NEU.gfx, P = G.fx && G.fx.parts, i, p, u, d;
-    if (!gfx || !root || !P || !P.length) return;
-    var sg = new gfx.pixi.Graphics(), any = false;
-    for (i = P.length - 1; i >= 0; i--) {
-      p = P[i]; u = (G.fr - p.at) / p.life;
-      if (u >= 1 || u < 0) { P.splice(i, 1); continue; }
-      d = (1 - Math.pow(0.95, G.fr - p.at)) / 0.05 / 60;
-      sg.rect((p.x + p.vx * d) | 0, (p.y + p.vy * d) | 0, 2, 2).fill({ color: BRIM[p.c], alpha: 1 - u });
-      any = true;
-    }
-    if (any) { sg.blendMode = 'add'; root.addChild(sg); }
   }
   /* where a ray from (x, y) at angle a leaves the arena */
   function rayTip(x, y, a) {
@@ -3180,8 +3123,5 @@
       }
       root.addChild(rc);
     }
-  }
-  function beamPixi(root, b) {
-    drawBeamPixi(root, b.x, b.y, b.a, b.len, b.w || 1, b.on === undefined ? 1 : clamp((G.fr - b.on) / 16, 0, 1), 'fire', 'brim');
   }
 }());

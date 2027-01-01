@@ -141,11 +141,6 @@
   function fresh(stage) { return { k: 1, stage: stage || 0, lamps: HOMES[1].slice(0, stage ? 1 : 9).map(function (h) { return { x: h[0], y: h[1], held: false }; }), dead: {}, secret: false, well: 0, seen: {}, boot: true }; }
   function flag(n, v?) { return !NEU.save ? null : arguments.length === 1 ? NEU.save.flag(n) : NEU.save.flag(n, v); }
   function held() { for (var i = 0; i < S_.lamps.length; i++) if (S_.lamps[i].held) return S_.lamps[i]; return null; }
-  function counts(x, y) {
-    var n = 0, i, l;
-    for (i = 0; i < S_.lamps.length; i++) { l = S_.lamps[i]; if (lights(l.x, l.y, reachOf(l.x, l.y, l.held), x, y)) n++; }
-    return n;
-  }
   function enterZone(k) {
     var h = held(), i;
     if (k > S_.k && k - 1 > S_.stage) { S_.stage = k - 1; flag('bramble_stage', S_.stage); if (k > 1) feel('large', 'rise'); }

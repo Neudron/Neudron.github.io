@@ -104,18 +104,6 @@
     return p;
   }
 
-  function spritePixi(root, key, x, y, scale, rot, frame, now) {
-    if (!NEU.sheetDrawPixi || !root) return false;
-    return NEU.sheetDrawPixi(root, key, x, y, {
-      scale: scale, rot: rot, frame: frame, now: now
-    });
-  }
-  function rectPixi(root, x, y, r, col) {
-    var g = new NEU.gfx.pixi.Graphics();
-    g.rect((x - r) | 0, (y - r) | 0, r * 2, r * 2).fill(col);
-    root.addChild(g);
-  }
-
   /* ── act machine ───────────────────────────────────────────────── */
   function enterStep(i) {
     stepIdx = i % SCRIPT.length;
@@ -395,20 +383,6 @@
 
 
 
-  function armsPixi(root, b, ci, now) {
-    var side = (ci % 2) ? -1 : 1;
-    var pa = b.rot + side * HALF_PI;
-    var c = Math.cos(pa), s = Math.sin(pa);
-    var a1x = b.x + c * 8,  a1y = b.y + s * 8;
-    var a2x = b.x + c * 22, a2y = b.y + s * 22;
-    var a3x = b.x + c * 36, a3y = b.y + s * 36;
-    if (!spritePixi(root, 'sepulArm', a1x, a1y, 1, pa, 0, now))
-      rectPixi(root, a1x, a1y, 6, '#3A2140');
-    if (!spritePixi(root, 'sepulForearm', a2x, a2y, 1, pa, 0, now))
-      rectPixi(root, a2x, a2y, 6, '#3A2140');
-    if (!spritePixi(root, 'sepulHand', a3x, a3y, 1, pa, 0, now))
-      rectPixi(root, a3x, a3y, 5, '#4A2C50');
-  }
 
   function drawPixi(sc, now) {
     if (!sc || !sc.cast || !spawned) return;

@@ -86,7 +86,6 @@
     L.key('c', true);
   }
 
-  function keyText(def) { return NEU.keys && NEU.keys.label ? String(NEU.keys.label(def)).toUpperCase() : def.toUpperCase(); }
   /* hearts: one 7x7 pixel heart per max HP, full or empty; the row shakes once when HP drops */
   var HEART = ['.kk.kk.', 'krrkrrk', 'krwrrrk', 'krrrrrk', '.krrrk.', '..krk..', '...k...'];
   function heartPaint(cv, on) {

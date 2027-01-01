@@ -935,15 +935,6 @@
     return tex;
   }
 
-  function addGlowSprite(gfx, pixi, container, x, y, r, col, alpha) {
-    r = Math.max(1, r | 0);
-    var sp = new pixi.Sprite(radialGlowTex(gfx, r, col));
-    sp.position.set((x - r) | 0, (y - r) | 0);
-    sp.alpha = alpha === undefined ? 1 : alpha;
-    sp.blendMode = 'add';
-    container.addChild(sp);
-  }
-
   function pooledGfx(st, pool, idx) {
     var g = pool[idx];
     if (!g || g.destroyed) {
