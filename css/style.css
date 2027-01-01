@@ -715,7 +715,7 @@ html.is-lite .glass { display: none; }
    touching layout. */
 .sword {
   position: fixed; left: 0; top: 0; z-index: 42;
-  width: clamp(74px, 9vw, 104px); height: clamp(74px, 9vw, 104px);
+  width: clamp(74px, 7.4vw, 152px); height: clamp(74px, 7.4vw, 152px);
   cursor: grab; touch-action: none;
   will-change: transform;
   pointer-events: none;        /* only the sprite is grabbed, as it is turned */

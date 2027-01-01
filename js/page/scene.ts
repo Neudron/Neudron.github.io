@@ -709,8 +709,7 @@ function init() {
     return { x: r.left + (_pos.x * 0.5 + 0.5) * r.width, y: r.top + (-_pos.y * 0.5 + 0.5) * r.height, half: 1.075 * root.scale.y / (z * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)) * r.height / 2 };
   }
   function overCrack(e) {
-    const p = crackPos();
-    if (!p) return false;
+    if (!crackOn || NEU.heroT < 0.25) return false;
     const c = cubeAt();
     return Math.max(Math.abs(e.clientX - c.x), Math.abs(e.clientY - c.y)) < c.half * 1.04;      /* press the cube anywhere, not only where it broke */
   }
@@ -824,7 +823,8 @@ function init() {
     const r = canvas.getBoundingClientRect();
     leanTX = ((e.clientY - r.top) / r.height * 2 - 1) * 0.05;
     leanTY = ((e.clientX - r.left) / r.width * 2 - 1) * 0.05;
-    canvas.classList.toggle('on-crack', !dragging && NEU.crack?.opened && overCrack(e));
+    const p = NEU.crack?.armed && !dragging ? crackPos() : null;
+    canvas.classList.toggle('on-crack', !!p && (NEU.crack.opened ? overCrack(e) : Math.hypot(e.clientX - p.x, e.clientY - p.y) < p.r * 1.5));
     if (!dragging) return;
     const dx = e.clientX - lastX, dy = e.clientY - lastY;
     if (Math.abs(dx) + Math.abs(dy) > 4) dragged = true;

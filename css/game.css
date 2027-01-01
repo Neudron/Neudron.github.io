@@ -943,20 +943,16 @@ body.is-flood .glass { z-index: 82; opacity: 1 !important; transition: none; }
   0%, 100% { transform: translateX(-50%) translateY(0); }
   50%      { transform: translateX(-50%) translateY(-6px); }
 }
-/* up-arrow hint: bobbing pixel arrow + text */
+/* what the cube's corner has to say: a plate between the cube and the scroll cue, clear of the toasts at the top */
 .crack-hint {
-  position: fixed; z-index: 74;
-  top: 16px; left: 50%; transform: translateX(-50%);
-  color: #C9CED8; font-size: 16px; line-height: 1.25; text-align: center;
-  pointer-events: none;
+  position: fixed; z-index: 74; left: 50%; bottom: 108px; transform: translateX(-50%);
+  box-sizing: border-box; width: max-content; max-width: min(440px, 84vw); padding: 8px 16px;
+  background: var(--page); border: 2px solid var(--accent); color: var(--text);
+  font-size: 16px; line-height: 1.25; text-align: center; pointer-events: none;
   animation: crackBob 1.6s steps(4) infinite;
 }
-.crack-hint::before {
-  content: '▲'; display: block; font-size: 32px; line-height: 1;
-}
-
-.crack-hint.is-line { top: auto; bottom: 14%; width: min(400px, 80vw); text-shadow: 0 0 4px #08080B, 0 2px 0 #08080B; color: #EDE7DE; animation: none; }
-.crack-hint.is-line::before { display: none; }
+body.is-flood .crack-hint { visibility: hidden; }
+.sword.is-taken { z-index: 83; }   /* the cube is lifted over the page while it swallows the blade */
 html.rm .crack-hint { animation: none; }
 
 

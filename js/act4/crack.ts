@@ -42,25 +42,26 @@
      crack itself, drawn in CSS at the corner of the window. */
   function cube() { var q = NEU.cubeCrack; return q && q.pos() ? q : null; }
 
-  function showHint() {
-    if (hintEl) return;
-    if (NEU.quest && NEU.quest.has('a4_crack')) return;
-    hintEl = document.createElement('div');
-    hintEl.className = 'crack-hint';
-    hintEl.textContent = 'the corner of the cube is bleeding. the sword is back in the moon.';
-    document.body.appendChild(hintEl);
-  }
-
-  var whisperT = 0;
-  function whisper(line) {
+  /* One line under the cube, never the text box: that would hide the corner.
+     The cue stays until the corner is open; anything else said there gives
+     way to it again after a moment. */
+  var sayT = 0;
+  function line(text, role?) {
     hideHint();
     hintEl = document.createElement('div');
-    hintEl.className = 'crack-hint is-line';
-    hintEl.setAttribute('role', 'status');
-    hintEl.textContent = line;
+    hintEl.className = 'crack-hint';
+    if (role) hintEl.setAttribute('role', role);
+    hintEl.textContent = text;
     document.body.appendChild(hintEl);
-    window.clearTimeout(whisperT);
-    whisperT = window.setTimeout(hideHint, 4200);
+  }
+  function showHint() {
+    if (opened) return;
+    line(clicks ? 'the corner is still bleeding. it wants the sword.' : 'the corner of the cube is bleeding. the sword is back in the moon.');
+  }
+  function say(text) {
+    line(text, 'status');
+    window.clearTimeout(sayT);
+    sayT = window.setTimeout(function () { hideHint(); showHint(); }, 4200);
   }
 
   function hideHint() {
@@ -123,6 +124,8 @@
     if (!el.getAttribute('data-n')) el.setAttribute('data-n', '0');
     requestAnimationFrame(function () { el.classList.add('is-in'); });
     if (NEU.save) NEU.save.flag('crack_armed', 1);
+    if (NEU.prewarm) NEU.prewarm();              /* the dungeon is built in the middle of the show */
+    if (NEU.crackCine && NEU.crackCine.warm) NEU.crackCine.warm();
     showHint();
   }
 
@@ -184,7 +187,7 @@
     if (clicks === 1 && NEU.quest) NEU.quest.mark('a4_crack');
     hideHint();
     /* a line over the cube, not the text box: that would hide what the knock did */
-    if (cube()) { if (NOISE[clicks - 1]) whisper(NOISE[clicks - 1]); }
+    if (cube()) { if (NOISE[clicks - 1]) say(NOISE[clicks - 1]); }
     else if (NEU.talk) NEU.talk([NOISE[clicks - 1] || PORTAL_LINE], 'narr');
 
     if (clicks >= 3) {
@@ -224,7 +227,7 @@
     }
   }
 
-  NEU.crack = { arm: arm, hit: hit, reset: reset, say: whisper,
+  NEU.crack = { arm: arm, hit: hit, reset: reset, say: say,
                 get armed() { return armed; },
                 get clicks() { return clicks; },
                 get opened() { return opened; } };

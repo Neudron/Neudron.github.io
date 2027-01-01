@@ -417,9 +417,7 @@
     if (NEU.crack) NEU.crack.arm();
     if (NEU.talk) {
       NEU.talk(['toby gets up and goes. he does not look back, because he is a dog.',
-                'he sits down in a chair that was not there a minute ago and turns the console on.',
-                'there is a crack in the corner of the cube.',
-                'there was probably always a crack.'], 'narr', ['dog', 'deck', null, 'glass']);
+                'he sits down in a chair that was not there a minute ago and turns the console on.'], 'narr', ['dog', 'deck']);      /* the corner says the rest itself, under the cube (crack.ts) */
     }
     cue();
   }
