@@ -645,7 +645,9 @@
   const art = {
     paint, limb, sound,
     hand: (g: any, hx: number, hy: number, a: number, z: number, curl: number, side: number, wig: number) =>
-      hand(g, { x: hx, y: hy, a, z, curl, wig, bend: 0, turn: -1, lag: 0 }, z, side, REAL, Math.max(1, 1.5 * z))
+      hand(g, { x: hx, y: hy, a, z, curl, wig, bend: 0, turn: -1, lag: 0 }, z, side, REAL, Math.max(1, 1.5 * z)),
+    arm: (g: any, sx: number, sy: number, h: Hand, late: Hand, side: number, u: number, grow: number, W: number, H: number) =>
+      arm(g, sx, sy, h, late, side, u, grow, REAL, Math.max(1.2, 2.2 * u), null, W, H)
   };
   NEU.crackCine = { play, warm, art };
 })();

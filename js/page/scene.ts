@@ -769,7 +769,13 @@ function init() {
   }
   NEU.cubeCrack = {
     pos: crackPos,
+    box: cubeAt,
     over: (x, y) => overCrack({ clientX: x, clientY: y }),
+    shove(vy, vx, sq) {
+      if (!reduce) { velY += vy || 0; velX += vx || 0; }
+      squash = Math.max(squash, sq || 0.7);
+      dirty = true;
+    },
     kick(n) {
       const p = crackPos(); crackU.since.value = 0;
       if (p && !reduce) { spill(p.x, p.y, 14 + n * 6, 420 + n * 130); gush = 0.9; }

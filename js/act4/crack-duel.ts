@@ -1,73 +1,45 @@
-/* crack-duel.ts: throw the broken sword, he parries it back!
+/* crack-duel.ts: throw the broken sword — the whole cube & its big void arms swat it away!
    ───────────────────────────────────────────────────────────────────
-   The sword broke in Act I, so you don't swing it like a normal blade:
-   you THROW the broken hilt at the cube's bleeding corner.
-   He pops out of the chrome and PARRIES it back with escalating, cheeky
-   pixel-art sprites (img/act4/parry-sprites.png: hands, headbutt,
-   finger-flick, ass-parry, elbow-blade, and high-kick) in a Sans-style
-   volley rally:
-     Round 1: hands -> head -> HIT 1!
-     Round 2: finger -> ass -> elbow -> HIT 2!
-     Round 3: hands -> head -> ass -> foot -> HIT 3 (swallows it -> finale)!
+   The sword broke in Act I, so you THROW the broken hilt at the cube's
+   bleeding corner. The whole 3D cube twists/spins and its massive void
+   arms (the exact same arms from crack-cine.ts) burst out from the cube's
+   shoulders to swat, bat, catch-and-fling, or spin-deflect it back at you:
+     Round 1: right-swat -> left-swat -> HIT 1!
+     Round 2: cube-spin -> double-shove -> right-swat -> HIT 2!
+     Round 3: left-swat -> claw-flick -> cube-spin -> double-shove -> HIT 3!
 
    Click / press Enter during the glowing return window to volley it
-   right back faster. Miss a volley and it simply returns to your hand
-   (and mercy trims the rally so nobody ever gets stuck). */
+   right back faster. Miss a volley and it returns safely to your hand. */
 (function () {
   'use strict';
   const NEU: any = window.NEU = window.NEU || {};
   const INK = '#08080B', BONE = '#EDE7DE', VIOLET = '#B892FF', DEEP = '#6648AD';
   const PAL = [INK, BONE, VIOLET, DEEP].map((c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)));
 
-  type ParryKind = 'hands' | 'head' | 'ass' | 'foot' | 'finger' | 'elbow';
+  type ParryKind = 'right-swat' | 'left-swat' | 'double-shove' | 'cube-spin' | 'claw-flick';
   type Phase = 'sleep' | 'idle' | 'fly' | 'parry' | 'return' | 'volley' | 'stun' | 'miss';
 
-  const SPR_IDX: Record<ParryKind, number> = { hands: 0, head: 1, ass: 2, foot: 3, finger: 4, elbow: 5 };
-  const SPR_CELL = 88;
-  let sprImg: HTMLImageElement | null = null;
-  function ensureSheet() {
-    if (sprImg) return sprImg;
-    sprImg = new Image();
-    sprImg.src = 'img/act4/parry-sprites.png';
-    return sprImg;
-  }
-
   const ROUNDS: ParryKind[][] = [
-    ['hands', 'head'],
-    ['finger', 'ass', 'elbow'],
-    ['hands', 'head', 'ass', 'foot']
+    ['right-swat', 'left-swat'],
+    ['cube-spin', 'double-shove', 'right-swat'],
+    ['left-swat', 'claw-flick', 'cube-spin', 'double-shove']
   ];
   const PARRY_CUE: Record<ParryKind, string> = {
-    hands:  'he slapped it back! click to volley!',
-    head:   'he headbutted it! hit it back!',
-    ass:    'he parried it with his ass! send it back!',
-    foot:   'he kicked it back! return it!',
-    finger: 'he flicked it with one finger! send it back!',
-    elbow:  'elbow parried! volley it back!'
-  };
-  const PARRY_TAG: Record<ParryKind, string> = {
-    hands: 'SLAP!', head: 'BONK!', ass: 'BOOP!', foot: 'KICK!', finger: 'FLICK!', elbow: 'CLANG!'
+    'right-swat':   'swatted away! click to volley it back!',
+    'left-swat':    'batted back! hit it again!',
+    'double-shove': 'both arms shoved it back! volley!',
+    'cube-spin':    'the whole cube spun it off! send it back!',
+    'claw-flick':   'caught and flung back! return it!'
   };
   const IDLE_CUE = [
     'throw the broken sword at the bleeding corner.',
-    'he is showing off. throw it and volley his parries!',
-    'one more hit. keep the rally going!'
+    'it is swatting it away. keep the volley going!',
+    'one more hit. break through its guard!'
   ];
-
-  /* Tiny 3x5 pixel bitmap font for crisp impact pop-words */
-  const GLYPH: Record<string, string[]> = {
-    A: ['010', '101', '111', '101', '101'], B: ['110', '101', '110', '101', '110'],
-    C: ['011', '100', '100', '100', '011'], F: ['111', '100', '110', '100', '100'],
-    G: ['011', '100', '101', '101', '011'], I: ['111', '010', '010', '010', '111'],
-    K: ['101', '101', '110', '101', '101'], L: ['100', '100', '100', '100', '111'],
-    N: ['101', '111', '111', '111', '101'], O: ['010', '101', '101', '101', '010'],
-    P: ['110', '101', '110', '100', '100'], S: ['011', '100', '010', '001', '110'],
-    '!': ['010', '010', '010', '000', '010']
-  };
 
   let phase: Phase = 'sleep', t = 0, span = 0, round = -1, stepIdx = 0, misses = 0;
   let wound: any = null, H = 720, from = { x: 0, y: 0 }, to = { x: 0, y: 0 }, pos = { x: 0, y: 0 }, spin = 0;
-  let kind: ParryKind = 'hands', rally = 0, cue = '', impactAt = 0, impactKind: ParryKind = 'hands';
+  let kind: ParryKind = 'right-swat', rally = 0, cue = '', impactAt = 0, impactKind: ParryKind = 'right-swat';
   let trailPts: { x: number; y: number }[] = [];
   let cv: HTMLCanvasElement | null = null, g: any = null, drawn = false;
   let pendingHit = false;
@@ -89,7 +61,6 @@
   function throwAt(sx: number, sy: number) {
     const C = NEU.crack, c = NEU.cubeCrack && NEU.cubeCrack.pos();
     if (!C || C.opened || !c) return null;
-    ensureSheet();
     wound = c;
     if (round !== C.clicks) { round = Math.min(2, C.clicks); stepIdx = 0; misses = 0; rally = 0; }
 
@@ -123,7 +94,7 @@
     return 'throw';
   }
 
-  /* Sword arrives at the corner: either he parries it with a body part, or he eats the hit! */
+  /* Sword arrives at the corner: the whole 3D cube shoves/spins and its big void arms swat it away! */
   function arrive() {
     const seq = ROUNDS[clamp(round, 0, 2)], req = needParries();
     if (stepIdx < req) {
@@ -131,24 +102,33 @@
       impactKind = kind;
       impactAt = performance.now();
       stepIdx++;
-      const ang = (0.16 + ((stepIdx % 3) - 1) * 0.25) * Math.PI;
-      const dist = Math.min(innerWidth * 0.25, H * 0.33);
+      const ang = (0.14 + ((stepIdx % 3) - 1) * 0.26) * Math.PI;
+      const dist = Math.min(innerWidth * 0.26, H * 0.34);
       to = {
         x: clamp(wound.x + Math.cos(ang) * dist, 90, innerWidth - 90),
         y: clamp(wound.y + Math.sin(ang) * dist * 0.65, 90, H - 110)
       };
       from = { x: wound.x, y: wound.y };
       trailPts = [];
-      if (NEU.squashCube) NEU.squashCube();
-      if (NEU.cubeCrack && NEU.cubeCrack.drip) NEU.cubeCrack.drip(3);
-      if (NEU.juice) NEU.juice.hit(kind === 'ass' ? 'medium' : 'small');
-      if (kind === 'hands' || kind === 'elbow') sound('polt/bat', 0.85);
-      else if (kind === 'head') sound('polt/pop', 0.95);
-      else if (kind === 'ass') sound('polt/stick', 0.9);
-      else if (kind === 'finger') sound('exo/kit-snap', 0.75);
-      else sound('exo/thanatos-whip', 0.55);
+
+      /* Physically shove / twist / spin the WHOLE 3D cube! */
+      const Q = NEU.cubeCrack;
+      if (Q && Q.shove) {
+        if (kind === 'right-swat')   Q.shove(-4.8, -1.6, 0.9);
+        else if (kind === 'left-swat')    Q.shove(5.2, 1.4, 0.9);
+        else if (kind === 'double-shove') Q.shove(-2.2, -3.6, 1.0);
+        else if (kind === 'cube-spin')    Q.shove(14.5, -2.0, 1.0);
+        else                              Q.shove(-3.5, 2.2, 0.85);
+      } else if (NEU.squashCube) NEU.squashCube();
+      if (Q && Q.drip) Q.drip(4);
+      if (NEU.juice) NEU.juice.hit(kind === 'double-shove' || kind === 'cube-spin' ? 'medium' : 'small');
+
+      if (kind === 'double-shove') { sound('polt/bat', 0.9); sound('polt/claw-swing', 0.8); }
+      else if (kind === 'cube-spin') sound('exo/thanatos-whip', 0.65);
+      else if (kind === 'claw-flick') { sound('polt/stick', 0.85); sound('exo/kit-snap', 0.7); }
+      else { sound('polt/bat', 0.85); sound('polt/claw-swing', 0.75); }
       say(PARRY_CUE[kind]);
-      go('parry', calm() ? 210 : 155);
+      go('parry', calm() ? 220 : kind === 'claw-flick' ? 230 : 165);
     } else {
       sound(['polt/cut', 'scal/rend-cut', 'giga-hit'][clamp(round, 0, 2)], [0.9, 0.8, 0.95][clamp(round, 0, 2)]);
       pendingHit = true;
@@ -161,7 +141,6 @@
     const C = NEU.crack, c = NEU.cubeCrack && NEU.cubeCrack.pos();
     H = innerHeight || 720;
     if (!C || C.opened || !c || c.y < 0 || c.y > H) { sleep(); return; }
-    ensureSheet();
     wound = c;
     if (round !== C.clicks) { round = Math.min(2, C.clicks); stepIdx = 0; misses = 0; rally = 0; trailPts = []; go('idle'); }
     if (phase === 'sleep') { go('idle'); say(IDLE_CUE[round]); }
@@ -181,7 +160,8 @@
       spin += dt * (calm() ? 420 : 1450 + rally * 200);
       if (t >= span) arrive();
     } else if (phase === 'parry') {
-      pos = { x: wound.x + 20, y: wound.y + 6 };
+      /* On claw-flick, hold the sword in the big claw right beside the corner before flinging it */
+      pos = { x: wound.x + 28, y: wound.y + 8 };
       if (t >= span) {
         const retMs = Math.max(360, (calm() ? 780 : 540) - rally * 40);
         go('return', retMs);
@@ -252,27 +232,66 @@
     }
     return o;
   }
-  function drawWord(word: string, cx: number, cy: number, px: number, col: string) {
-    const totalW = word.length * 4 * px - px;
-    let x0 = Math.round(cx - totalW / 2), y0 = Math.round(cy);
-    g.fillStyle = INK;
-    for (let i = 0; i < word.length; i++) {
-      const gl = GLYPH[word[i]];
-      if (!gl) { x0 += 4 * px; continue; }
-      for (let r = 0; r < 5; r++) for (let c = 0; c < 3; c++) if (gl[r][c] === '1') {
-        g.fillRect(x0 + c * px - px, y0 + r * px - px, px * 3, px * 3);
+
+  /* Draw the cube's MASSIVE void arms (using crack-cine.ts's exact arm() rig) swatting the sword away! */
+  function drawBigArms(A: any, W: number, h: number, cell: number, u: number, pk: number) {
+    if (!A.arm) return;
+    const box = NEU.cubeCrack && NEU.cubeCrack.box ? NEU.cubeCrack.box() : { x: wound.x - 90, y: wound.y - 90, half: 110 };
+    const cx = box.x / cell, cy = box.y / cell, hw = box.half / cell;
+    const wx = wound.x / cell, wy = wound.y / cell;
+    const grow = pk < 0.16 ? out3(pk / 0.16) : pk > 0.72 ? 1 - (pk - 0.72) / 0.28 : 1;
+    if (grow <= 0.04) return;
+
+    const mkArm = (side: number, k: number) => {
+      const sw = out3(clamp(k / 0.28));
+      const sx = cx + side * hw * 0.82, sy = cy + hw * 0.08;
+      let hx = wx, hy = wy, a = 0.2, z = 1.9, curl = 0.15, bend = 0.65, turn = -1;
+
+      if (impactKind === 'right-swat') {
+        /* Huge right void arm sweeps from across the cube out to the far right, backhanding the sword! */
+        hx = mix(cx - hw * 0.1, wx + 92 * u, sw);
+        hy = mix(cy + hw * 0.5, wy - 24 * u, sw);
+        a = mix(-0.9, 0.35, sw); z = 2.25; curl = 0.08; bend = 0.55; turn = -1;
+      } else if (impactKind === 'left-swat') {
+        /* Huge left void arm whips across the bottom of the cube to bat the sword away! */
+        hx = mix(cx - hw * 1.45, wx + 66 * u, sw);
+        hy = mix(cy - hw * 0.25, wy + 18 * u, sw);
+        a = mix(2.2, 0.25, sw); z = 2.2; curl = 0.12; bend = 0.75; turn = 1;
+      } else if (impactKind === 'double-shove') {
+        /* BOTH massive arms burst out from both sides of the cube and shove outward together! */
+        hx = side > 0 ? mix(wx - 10 * u, wx + 86 * u, sw) : mix(cx - hw * 1.1, wx + 22 * u, sw);
+        hy = side > 0 ? mix(wy - 48 * u, wy - 14 * u, sw) : mix(wy + 46 * u, wy + 22 * u, sw);
+        a = side > 0 ? -0.25 : 0.45; z = 2.15; curl = 0.06; bend = 0.65; turn = -1;
+      } else if (impactKind === 'cube-spin') {
+        /* Both arms fling wide outward as the whole 3D cube whips in a spin! */
+        const ang = sw * Math.PI * 0.85 * side;
+        hx = cx + Math.cos(ang - 0.3) * (hw + 88 * u) * side;
+        hy = cy + Math.sin(ang) * 72 * u + hw * 0.2;
+        a = side > 0 ? 0.15 : 2.95; z = 2.1; curl = 0.1; bend = 0.45; turn = -1;
+      } else {
+        /* claw-flick: shoots straight to the sword, clamps shut, then flings open! */
+        const snap = clamp((k - 0.22) / 0.18);
+        hx = mix(wx + 12 * u, wx + 88 * u, snap);
+        hy = mix(wy + 4 * u, wy - 28 * u, snap);
+        a = mix(0.45, -0.35, snap); z = 2.35; curl = k < 0.22 ? 1.15 : 0.05; bend = 0.6; turn = -1;
       }
-      x0 += 4 * px;
+      return { sx, sy, h: { x: hx, y: hy, a, z, curl, wig: 0, bend, turn, lag: 0 } };
+    };
+
+    const sides = impactKind === 'right-swat' || impactKind === 'claw-flick' ? [1]
+      : impactKind === 'left-swat' ? [-1]
+      : [-1, 1];
+    for (const side of sides) {
+      const nowPose = mkArm(side, pk);
+      const latePose = mkArm(side, Math.max(0, pk - 0.06));
+      A.arm(g, nowPose.sx, nowPose.sy, nowPose.h, latePose.h, side, u, grow, W, h);
     }
-    x0 = Math.round(cx - totalW / 2);
-    g.fillStyle = col;
-    for (let i = 0; i < word.length; i++) {
-      const gl = GLYPH[word[i]];
-      if (!gl) { x0 += 4 * px; continue; }
-      for (let r = 0; r < 5; r++) for (let c = 0; c < 3; c++) if (gl[r][c] === '1') {
-        g.fillRect(x0 + c * px, y0 + r * px, px, px);
-      }
-      x0 += 4 * px;
+
+    /* Crisp bone/violet impact burst right where the big hand connects */
+    if (pk < 0.26) {
+      const sk = pk / 0.26, r = (16 + sk * 34) * u;
+      A.paint(g, [star(wx + 24 * u, wy + 4 * u, r, r * 0.3, 8, sk * 0.7)], sk < 0.5 ? BONE : VIOLET, null, 0);
+      A.paint(g, [star(wx + 24 * u, wy + 4 * u, r * 0.5, r * 0.15, 8, sk * 0.7)], INK, null, 0);
     }
   }
 
@@ -293,7 +312,7 @@
     const x = wound.x / cell, y = wound.y / cell, u = h / 360, still = calm();
 
     /* 1. The bleeding void target split on the corner */
-    const open = phase === 'stun' ? 1.35 : phase === 'fly' ? 0.65 : 0.35 + (still ? 0 : 0.08 * Math.sin(performance.now() / 180));
+    const open = phase === 'stun' ? 1.35 : phase === 'fly' ? 0.65 : 0.32 + (still ? 0 : 0.08 * Math.sin(performance.now() / 180));
     const lens = (len: number, wide: number) => {
       const o: number[][] = [];
       for (let i = 0; i < 20; i++) {
@@ -306,7 +325,7 @@
     A.paint(g, [lens(len, wide)], INK, BONE, 1.5 * u);
     A.paint(g, [lens(len * 0.55, wide * 0.55)], phase === 'stun' ? BONE : VIOLET, null, 0);
 
-    /* 2. Dotted throw aim line when idle with sword in hand */
+    /* 2. Dotted throw aim arc when idle with sword in hand */
     if (phase === 'idle') {
       const sx = pos.x / cell, sy = pos.y / cell, d = Math.hypot(x - sx, y - sy);
       if (d > 22 * u && d < 240 * u) {
@@ -323,13 +342,10 @@
       A.paint(g, [A.limb(pts)], phase === 'fly' ? BONE : VIOLET, null, 0);
     }
 
-    /* 3. Anime parry star on impact (quantized with vector effects) */
+    /* 3. Big void arms erupting from the cube to swat / shove / spin / flick the sword away! */
     const sinceParry = (performance.now() - impactAt) / 760;
-    const parryLive = impactAt > 0 && sinceParry >= 0 && sinceParry < 1;
-    if (parryLive && sinceParry < 0.28) {
-      const sk = sinceParry / 0.28, r = (12 + sk * 26) * u;
-      A.paint(g, [star(x + 52 * u, y + 6 * u, r, r * 0.32, 8, sk * 0.6)], sk < 0.5 ? BONE : VIOLET, null, 0);
-      A.paint(g, [star(x + 52 * u, y + 6 * u, r * 0.52, r * 0.16, 8, sk * 0.6)], INK, null, 0);
+    if (impactAt > 0 && sinceParry >= 0 && sinceParry < 1) {
+      drawBigArms(A, W, h, cell, u, sinceParry);
     }
 
     /* 4. Glowing VOLLEY ring + rally pips around the returning sword */
@@ -348,50 +364,21 @@
       }
     }
 
-    /* Hard 4-color pixel quantization on vector effects */
-    const xs = [x, pos.x / cell], ys = [y, pos.y / cell];
-    for (const p of trailPts) { xs.push(p.x / cell); ys.push(p.y / cell); }
-    const pad = Math.ceil(110 * u);
-    const x0 = Math.max(0, Math.floor(Math.min(...xs) - pad)), y0 = Math.max(0, Math.floor(Math.min(...ys) - pad));
-    const w = Math.min(W, Math.ceil(Math.max(...xs) + pad)) - x0, n = Math.min(h, Math.ceil(Math.max(...ys) + pad)) - y0;
-    if (w >= 1 && n >= 1) {
-      const im = g.getImageData(x0, y0, w, n), d = im.data;
-      for (let i = 0; i < d.length; i += 4) {
-        if (!d[i + 3]) continue;
-        if (d[i + 3] < 128) { d[i + 3] = 0; continue; }
-        let b = 0, best = 1e9;
-        for (let p = 0; p < 4; p++) {
-          const q = PAL[p], e = Math.abs(d[i] - q[0]) + Math.abs(d[i + 1] - q[1]) + Math.abs(d[i + 2] - q[2]);
-          if (e < best) { best = e; b = p; }
-        }
-        d[i] = PAL[b][0]; d[i + 1] = PAL[b][1]; d[i + 2] = PAL[b][2]; d[i + 3] = 255;
-      }
-      g.putImageData(im, x0, y0);
-    }
-
-    /* 5. Blit the crisp 6-color Codixel pixel-art parry sprite on top (1:1 art-pixel grid!) */
-    if (parryLive && sprImg && sprImg.complete && sprImg.naturalWidth > 0) {
-      const pk = sinceParry;
-      const pop = pk < 0.14 ? out3(pk / 0.14) : pk > 0.74 ? 1 - (pk - 0.74) / 0.26 : 1;
-      if (pop > 0.04) {
-        const idx = SPR_IDX[impactKind] || 0;
-        const lunge = pk < 0.18 ? out3(pk / 0.18) : 1 - 0.12 * clamp((pk - 0.18) / 0.56);
-        const sq = pk < 0.16 && !still ? 1 + 0.16 * Math.sin((pk / 0.16) * Math.PI) : 1;
-        const sz = Math.round(SPR_CELL * u * 1.05);
-        const dw = Math.max(1, Math.round(sz * pop * sq));
-        const dh = Math.max(1, Math.round(sz * pop / sq));
-        const dx = Math.round(x + 28 * u * lunge * pop - dw * 0.35);
-        const dy = Math.round(y - 2 * u * pop - dh * 0.52);
-        g.imageSmoothingEnabled = false;
-        g.drawImage(sprImg, idx * SPR_CELL, 0, SPR_CELL, SPR_CELL, dx, dy, dw, dh);
-      }
-      if (pk < 0.65) {
-        const rise = out3(pk / 0.65) * 18 * u;
-        drawWord(PARRY_TAG[impactKind], x + 46 * u, y - 42 * u - rise, Math.max(1, Math.round(2 * u)), pk < 0.2 ? BONE : VIOLET);
-      }
-    }
-
     cv.classList.toggle('is-over', phase === 'parry');
+
+    /* Hard 4-color pixel quantization across the whole active canvas */
+    const im = g.getImageData(0, 0, W, h), d = im.data;
+    for (let i = 0; i < d.length; i += 4) {
+      if (!d[i + 3]) continue;
+      if (d[i + 3] < 128) { d[i + 3] = 0; continue; }
+      let b = 0, best = 1e9;
+      for (let p = 0; p < 4; p++) {
+        const q = PAL[p], e = Math.abs(d[i] - q[0]) + Math.abs(d[i + 1] - q[1]) + Math.abs(d[i + 2] - q[2]);
+        if (e < best) { best = e; b = p; }
+      }
+      d[i] = PAL[b][0]; d[i + 1] = PAL[b][1]; d[i + 2] = PAL[b][2]; d[i + 3] = 255;
+    }
+    g.putImageData(im, 0, 0);
   }
 
   NEU.crackDuel = {
