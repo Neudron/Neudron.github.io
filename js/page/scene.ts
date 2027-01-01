@@ -676,8 +676,8 @@ function init() {
     room.dispose();
     pmrem.dispose();   // the generator's scratch targets are dead weight now
     root.remove(shell);   /* the glass itself is never drawn into its own background */
-    const behind = offscreen(scene);
-    root.add(shell);
+    let behind;
+    try { behind = offscreen(scene); } finally { root.add(shell); }
     await Promise.all([behind, renderer.compileAsync(scene, camera)]);
   })().then(start, start);
 }
