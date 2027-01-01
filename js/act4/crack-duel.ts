@@ -111,17 +111,17 @@
       from = { x: wound.x, y: wound.y };
       trailPts = [];
 
-      /* Physically shove / twist / spin the WHOLE 3D cube! */
+      /* Physically shove / twist / spin the WHOLE 3D cube dramatically! */
       const Q = NEU.cubeCrack;
       if (Q && Q.shove) {
-        if (kind === 'right-swat')   Q.shove(-4.8, -1.6, 0.9);
-        else if (kind === 'left-swat')    Q.shove(5.2, 1.4, 0.9);
-        else if (kind === 'double-shove') Q.shove(-2.2, -3.6, 1.0);
-        else if (kind === 'cube-spin')    Q.shove(14.5, -2.0, 1.0);
-        else                              Q.shove(-3.5, 2.2, 0.85);
+        if (kind === 'right-swat')        Q.shove(-8.2, -2.4, 1.0);
+        else if (kind === 'left-swat')    Q.shove(8.8, 2.2, 1.0);
+        else if (kind === 'double-shove') Q.shove(-3.2, -5.0, 1.0);
+        else if (kind === 'cube-spin')    Q.shove(21.5, -3.2, 1.0);
+        else                              Q.shove(-5.5, 3.2, 1.0);
       } else if (NEU.squashCube) NEU.squashCube();
-      if (Q && Q.drip) Q.drip(4);
-      if (NEU.juice) NEU.juice.hit(kind === 'double-shove' || kind === 'cube-spin' ? 'medium' : 'small');
+      if (Q && Q.drip) Q.drip(6);
+      if (NEU.juice) NEU.juice.hit(kind === 'double-shove' || kind === 'cube-spin' ? 'large' : 'medium');
 
       if (kind === 'double-shove') { sound('polt/bat', 0.9); sound('polt/claw-swing', 0.8); }
       else if (kind === 'cube-spin') sound('exo/thanatos-whip', 0.65);
@@ -241,41 +241,45 @@
     const box = NEU.cubeCrack && NEU.cubeCrack.box ? NEU.cubeCrack.box() : { x: wound.x - 90, y: wound.y - 90, half: 110 };
     const cx = box.x / cell, cy = box.y / cell, hw = box.half / cell;
     const wx = wound.x / cell, wy = wound.y / cell;
-    const grow = pk < 0.16 ? out3(pk / 0.16) : pk > 0.72 ? 1 - (pk - 0.72) / 0.28 : 1;
+    const grow = pk < 0.14 ? out3(pk / 0.14) : pk > 0.72 ? 1 - (pk - 0.72) / 0.28 : 1;
     if (grow <= 0.04) return;
+    /* Clip upper-arm shoulders cleanly behind the 3D cube hull */
+    const ch = hw * 0.92;
+    const hide = [[cx - ch, cy - ch], [cx + ch, cy - ch], [cx + ch, cy + ch], [cx - ch, cy + ch]];
 
     const mkArm = (side: number, k: number) => {
-      const sw = out3(clamp(k / 0.28));
-      const sx = cx + side * hw * 0.82, sy = cy + hw * 0.08;
-      let hx = wx, hy = wy, a = 0.2, z = 1.9, curl = 0.15, bend = 0.65, turn = -1;
+      const sw = out3(clamp(k / 0.26));
+      const sx = cx + side * hw * 0.88, sy = cy + hw * 0.04;
+      let hx = wx, hy = wy, a = 0.2, z = 2.55, curl = 0.15, bend = 0.65, turn = -1;
 
       if (impactKind === 'right-swat') {
-        /* Huge right void arm sweeps from across the cube out to the far right, backhanding the sword! */
-        hx = mix(cx - hw * 0.1, wx + 92 * u, sw);
-        hy = mix(cy + hw * 0.5, wy - 24 * u, sw);
-        a = mix(-0.9, 0.35, sw); z = 2.25; curl = 0.08; bend = 0.55; turn = -1;
+        /* Huge right void arm whips from low-center out to far upper-right in a massive backhand arc! */
+        hx = mix(cx - hw * 0.15, wx + 138 * u, sw);
+        hy = mix(cy + hw * 0.72, wy - 56 * u, sw);
+        a = mix(-1.25, 0.45, sw); z = 2.75; curl = 0.06; bend = 0.58; turn = -1;
       } else if (impactKind === 'left-swat') {
-        /* Huge left void arm whips across the bottom of the cube to bat the sword away! */
-        hx = mix(cx - hw * 1.45, wx + 66 * u, sw);
-        hy = mix(cy - hw * 0.25, wy + 18 * u, sw);
-        a = mix(2.2, 0.25, sw); z = 2.2; curl = 0.12; bend = 0.75; turn = 1;
+        /* Huge left void arm whips all the way across from far left to far right-bottom! */
+        hx = mix(cx - hw * 1.75, wx + 108 * u, sw);
+        hy = mix(cy - hw * 0.45, wy + 28 * u, sw);
+        a = mix(2.45, 0.22, sw); z = 2.7; curl = 0.1; bend = 0.82; turn = 1;
       } else if (impactKind === 'double-shove') {
-        /* BOTH massive arms burst out from both sides of the cube and shove outward together! */
-        hx = side > 0 ? mix(wx - 10 * u, wx + 86 * u, sw) : mix(cx - hw * 1.1, wx + 22 * u, sw);
-        hy = side > 0 ? mix(wy - 48 * u, wy - 14 * u, sw) : mix(wy + 46 * u, wy + 22 * u, sw);
-        a = side > 0 ? -0.25 : 0.45; z = 2.15; curl = 0.06; bend = 0.65; turn = -1;
+        /* BOTH massive arms burst wide out from both sides of the cube and shove outward together! */
+        hx = side > 0 ? mix(wx - 24 * u, wx + 128 * u, sw) : mix(cx - hw * 1.45, wx + 46 * u, sw);
+        hy = side > 0 ? mix(wy - 76 * u, wy - 28 * u, sw) : mix(wy + 68 * u, wy + 34 * u, sw);
+        a = side > 0 ? -0.35 : 0.48; z = 2.65; curl = 0.04; bend = 0.72; turn = -1;
       } else if (impactKind === 'cube-spin') {
-        /* Both arms fling wide outward as the whole 3D cube whips in a spin! */
-        const ang = sw * Math.PI * 0.85 * side;
-        hx = cx + Math.cos(ang - 0.3) * (hw + 88 * u) * side;
-        hy = cy + Math.sin(ang) * 72 * u + hw * 0.2;
-        a = side > 0 ? 0.15 : 2.95; z = 2.1; curl = 0.1; bend = 0.45; turn = -1;
+        /* Both arms fling wide outward like a cyclone as the whole 3D cube whips in a full spin! */
+        const ang = sw * Math.PI * 1.1 * side;
+        hx = cx + Math.cos(ang - 0.35) * (hw + 132 * u) * side;
+        hy = cy + Math.sin(ang) * 96 * u + hw * 0.15;
+        a = side > 0 ? 0.12 : 3.0; z = 2.6; curl = 0.08; bend = 0.48; turn = -1;
       } else {
-        /* claw-flick: shoots straight to the sword, clamps shut, then flings open! */
-        const snap = clamp((k - 0.22) / 0.18);
-        hx = mix(wx + 12 * u, wx + 88 * u, snap);
-        hy = mix(wy + 4 * u, wy - 28 * u, snap);
-        a = mix(0.45, -0.35, snap); z = 2.35; curl = k < 0.22 ? 1.15 : 0.05; bend = 0.6; turn = -1;
+        /* claw-flick: shoots straight to the sword, clamps shut with a shake, then flings wide open! */
+        const snap = clamp((k - 0.22) / 0.16);
+        const j = k < 0.22 ? Math.sin(k * 90) * 4 * u : 0;
+        hx = mix(wx + 16 * u + j, wx + 136 * u, snap);
+        hy = mix(wy + 4 * u - j, wy - 54 * u, snap);
+        a = mix(0.55, -0.45, snap); z = 2.85; curl = k < 0.22 ? 1.2 : 0.04; bend = 0.62; turn = -1;
       }
       return { sx, sy, h: { x: hx, y: hy, a, z, curl, wig: 0, bend, turn, lag: 0 } };
     };
@@ -285,15 +289,27 @@
       : [-1, 1];
     for (const side of sides) {
       const nowPose = mkArm(side, pk);
-      const latePose = mkArm(side, Math.max(0, pk - 0.06));
-      A.arm(g, nowPose.sx, nowPose.sy, nowPose.h, latePose.h, side, u, grow, W, h);
+      const latePose = mkArm(side, Math.max(0, pk - 0.07));
+      /* Big sweeping crescent smear trail behind the swinging hand! */
+      if (pk > 0.02 && pk < 0.32) {
+        const prevPose = mkArm(side, Math.max(0, pk - 0.12));
+        const midPose = mkArm(side, Math.max(0, pk - 0.06));
+        const sm = A.limb([
+          [prevPose.h.x, prevPose.h.y, 1.5 * u],
+          [midPose.h.x, midPose.h.y, 11 * u],
+          [nowPose.h.x, nowPose.h.y, 18 * u * (1 - pk / 0.32)]
+        ]);
+        A.paint(g, [sm], pk < 0.16 ? BONE : VIOLET, null, 0);
+      }
+      A.arm(g, nowPose.sx, nowPose.sy, nowPose.h, latePose.h, side, u, grow, W, h, hide);
     }
 
-    /* Crisp bone/violet impact burst right where the big hand connects */
-    if (pk < 0.26) {
-      const sk = pk / 0.26, r = (16 + sk * 34) * u;
-      A.paint(g, [star(wx + 24 * u, wy + 4 * u, r, r * 0.3, 8, sk * 0.7)], sk < 0.5 ? BONE : VIOLET, null, 0);
-      A.paint(g, [star(wx + 24 * u, wy + 4 * u, r * 0.5, r * 0.15, 8, sk * 0.7)], INK, null, 0);
+    /* Crisp bone/violet impact burst + expanding shockwave ring right where the big hand connects */
+    if (pk < 0.3) {
+      const sk = pk / 0.3, r = (20 + sk * 46) * u;
+      A.paint(g, [star(wx + 32 * u, wy + 2 * u, r, r * 0.28, 8, sk * 0.85)], sk < 0.5 ? BONE : VIOLET, null, 0);
+      A.paint(g, [star(wx + 32 * u, wy + 2 * u, r * 0.48, r * 0.14, 8, sk * 0.85)], INK, null, 0);
+      A.paint(g, [oval(wx + 32 * u, wy + 2 * u, r * 1.1, r * 1.1, 0, 20)], 'transparent', sk < 0.5 ? VIOLET : DEEP, 2.2 * u);
     }
   }
 
