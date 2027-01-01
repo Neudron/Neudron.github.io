@@ -81,17 +81,17 @@ function tileValue(u: number, v: number, period: number, salt: number): number {
 function tileWorley(u: number, v: number, period: number, salt: number): [number, number] {
   const x = u * period, y = v * period;
   const ix = Math.floor(x), iy = Math.floor(y);
-  let f1 = 9, f2 = 9;
+  let f1 = 81, f2 = 81;
   for (let dy = -1; dy <= 1; dy++) {
     for (let dx = -1; dx <= 1; dx++) {
       const cx = ix + dx, cy = iy + dy;
       const px = cx + hash2(cx, cy, period, salt);
       const py = cy + hash2(cx, cy, period, salt + 17);
-      const d = Math.hypot(px - x, py - y);
+      const d = (px - x) * (px - x) + (py - y) * (py - y);   /* squared: Math.hypot is most of this bake, and it runs on the way into a fight */
       if (d < f1) { f2 = f1; f1 = d; } else if (d < f2) { f2 = d; }
     }
   }
-  return [f1, f2];
+  return [Math.sqrt(f1), Math.sqrt(f2)];
 }
 
 export function noiseTexture(): Texture {
