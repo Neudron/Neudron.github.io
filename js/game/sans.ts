@@ -1458,7 +1458,7 @@
   requestAnimationFrame(loop);
 
   function carrySword()   { if (sword) { sword.classList.add('is-carried'); sword.classList.remove('is-wanted'); } }
-  function uncarrySword() { if (sword) sword.classList.remove('is-carried', 'is-duel-near', 'is-duel-open'); if (NEU.sword && NEU.sword.setAim) NEU.sword.setAim(0); if (NEU.crackDuel) NEU.crackDuel.sleep(); }
+  function uncarrySword() { if (sword) sword.classList.remove('is-carried', 'is-duel-near', 'is-duel-open'); if (NEU.sword && NEU.sword.setAim) NEU.sword.setAim(0); }
 
   /* ── the carry, out loud ────────────────────────────────────────
      Three beats, one every five
@@ -1522,6 +1522,7 @@
   function flyHome() {
     beatsStop();
     uncarrySword();
+    if (NEU.crackDuel) NEU.crackDuel.sleep();
     leftAt = null; slip = 0;
     moonTop = false; moonFly = null;
     NEU.stars && NEU.stars.setMoonDocY && NEU.stars.setMoonDocY(null);
@@ -1536,6 +1537,7 @@
   function putDown() {
     beatsStop();
     uncarrySword();
+    if (NEU.crackDuel) NEU.crackDuel.sleep();
     leftAt = { x: px / innerWidth, y: Math.min(py + scrollY, docH() - 60) };
     state = 'stuck';
     follow();
