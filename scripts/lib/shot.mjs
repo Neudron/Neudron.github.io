@@ -24,7 +24,8 @@ export async function serve(port) {
 const sessions = new WeakMap();
 export async function frame(page, file, clip) {
   if (!sessions.has(page)) sessions.set(page, await page.context().newCDPSession(page));
-  const { data } = await sessions.get(page).send('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true, ...(clip && { clip: { ...clip, scale: 1 } }) });
+  const [x, y] = clip ? await page.evaluate(() => [scrollX, scrollY]) : [0, 0];   /* the clip is in window px, the protocol's in page px */
+  const { data } = await sessions.get(page).send('Page.captureScreenshot', { format: 'png', optimizeForSpeed: true, ...(clip && { clip: { ...clip, x: clip.x + x, y: clip.y + y, scale: 1 } }) });
   fs.writeFileSync(file, Buffer.from(data, 'base64'));
 }
 
