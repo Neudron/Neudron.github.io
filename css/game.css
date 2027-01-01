@@ -951,7 +951,7 @@ body.is-flood .glass { z-index: 82; opacity: 1 !important; transition: none; }
   font-size: 16px; line-height: 1.25; text-align: center; pointer-events: none;
   animation: crackBob 1.6s steps(4) infinite;
 }
-body.is-flood .crack-hint { visibility: hidden; }
+body.is-flood .crack-hint, body:not(.is-ready) .crack-hint { visibility: hidden; }
 .sword.is-taken { z-index: 83; }   /* the cube is lifted over the page while it swallows the blade */
 html.rm .crack-hint { animation: none; }
 

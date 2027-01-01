@@ -58,7 +58,7 @@
     if (opened) return;
     if (duelCue) { line(duelCue); return; }
     if (!NEU.cubeCrack) {                        /* no cube, or not built yet: ask again */
-      if (document.body.classList.contains('is-ready')) line('the corner of the window is split.');
+      line('the corner of the window is split.');
       if (waits++ < 12) window.setTimeout(function () { if (!sayT) showHint(); }, 800);
       return;
     }
