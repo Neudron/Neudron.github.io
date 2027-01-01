@@ -391,7 +391,7 @@ function init() {
 
   const LIQUID = `
     precision highp float;
-    uniform float time, cell, hit, rim, melt;
+    uniform float time, cell, hit, rim, melt, beat;
     float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
     float vnoise(vec2 p) {
       vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -420,7 +420,7 @@ function init() {
       return pow(band, 1.5) * 5.2 + smoothstep(0.86, 1.0, band) * 1.6 + hit * 1.4;
     }`;
   const crackU = {
-    time: { value: 3 }, cell: { value: 2 }, hit: { value: 0 }, wide: { value: 0 }, reach: { value: 0 }, rim: { value: 0 }, melt: { value: 0 },
+    time: { value: 3 }, cell: { value: 2 }, hit: { value: 0 }, wide: { value: 0 }, reach: { value: 0 }, rim: { value: 0 }, melt: { value: 0 }, beat: { value: 0 }, since: { value: 9 },
     eye: { value: new THREE.Vector3() }, hub: { value: HUB },
     segA: { value: segA }, segB: { value: segB }, segW: { value: segW }
   };
@@ -428,7 +428,7 @@ function init() {
     uniforms: crackU, transparent: true, depthWrite: false,
     vertexShader: `varying vec3 vP, vN; void main() { vP = position; vN = normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position + normal * 0.004, 1.0); }`,
     fragmentShader: LIQUID + `
-    uniform float wide, reach; uniform vec3 eye, hub;
+    uniform float wide, reach, since; uniform vec3 eye, hub;
     uniform vec4 segA[${segA.length}], segB[${segA.length}]; uniform vec2 segW[${segA.length}];
     varying vec3 vP, vN;
     void main() {
@@ -441,15 +441,13 @@ function init() {
       /* the hole they all run from: a polygon, not a disc */
       float ha = atan(away.y + away.z * 0.5, away.x - away.z * 0.5);
       sd = length(away) - wide * (1.15 + 0.9 * abs(fract(ha * 1.1141 + 0.3) - 0.5) + 0.5 * abs(fract(ha * 0.4775) - 0.5));
-      /* the whole rim runs with chrome, and every knock lets it further in over the faces */
-      vec3 ab = abs(p); float top = max(ab.x, max(ab.y, ab.z)), edge = 1.075 - (ab.x + ab.y + ab.z - top - min(ab.x, min(ab.y, ab.z)));
+      /* it lives in the corner and creeps out from there: fat lobes that swell with its pulse, and fingers feeling ahead */
+      vec3 ab = abs(p); float top = max(ab.x, max(ab.y, ab.z));
       vec2 fp = top == ab.z ? p.xy : top == ab.x ? p.zy + 5.0 : p.xz + 9.0;
-      float lap = vnoise(fp * 2.6 + time * 0.10) * 0.95 + vnoise(fp * 7.0 - time * 0.16) * 0.45 + vnoise(fp * 19.0) * 0.12;
-      float er = edge - rim * (0.42 + lap * 0.92) - melt * 1.6;
-      if (er < sd) {
-        sd = er;
-        away = top != ab.x && ab.x > (top == ab.z ? ab.y : ab.z) ? vec3(-sign(p.x), 0, 0) : top == ab.y ? vec3(0, 0, -sign(p.z)) : vec3(0, -sign(p.y), 0);
-      }
+      vec3 out3 = p - vec3(0.86, -0.86, 0.86); float far = length(out3);
+      float lobe = vnoise(fp * 2.3 + vec2(time * 0.22, -time * 0.17)), finger = vnoise(fp * 6.5 + vec2(-time * 0.35, time * 0.28)), crawl = sin(far * 9.0 - time * 3.2 + lobe * 6.0);
+      float er = far - rim * (0.62 + lobe * 0.62 + finger * 0.26 + crawl * 0.035 + beat * 0.10) - melt * 4.0;
+      if (er < sd) { sd = er; away = out3; }
       if (sd > -0.12) for (int i = 0; i < ${segA.length}; i++) {
         vec3 a = segA[i].xyz, b = segB[i].xyz - a;
         float t = clamp(dot(p - a, b) / dot(b, b), 0.0, 1.0);
@@ -472,15 +470,21 @@ function init() {
       }
       /* the liquid lies under the surface, so it slides against the lip as the cube turns */
       vec3 deep = p + normalize(p - eye) * 0.16;
+      /* a stab runs through all of it as a ring */
+      float ring = far - since * 2.4, wave = exp(-ring * ring * 22.0) * exp(-since * 1.3);
+      deep += normalize(out3 + 1e-4) * (wave * 0.16 * sin(ring * 30.0) + beat * 0.02 * sin(far * 7.0));
       vec2 uv = vec2(deep.x - deep.z, (deep.x + 2.0 * deep.y + deep.z) * 0.577) * 0.707;
       /* liquid metal mirrors the room: the more of it there is, the more the curve of the glass bends the rivers */
       vec3 N = normalize(vN), E = normalize(p - eye), R = reflect(E, N);
       float k = liquid(mix(uv * 300.0, uv * 130.0 + vec2(R.x + R.z * 0.5, R.y) * 120.0, smoothstep(0.3, 1.2, rim + melt)));
       float face = clamp(-dot(N, E), 0.0, 1.0);
       k += (pow(1.0 - face, 3.0) * 3.0 - (1.0 - smoothstep(-1.1, 0.2, p.y)) * 1.3) * smoothstep(0.1, 0.6, melt);
-      float wall = (lit > 0.0 ? 3.0 : 1.0) * u;
-      if (-sd < wall) k = lit > 0.0 ? 0.0 : 1.0;          /* the cut's own thickness, in shadow */
-      else if (-sd < wall + u && lit < -0.3) k = 6.0;     /* the meniscus */
+      k += wave * 3.5;
+      /* it stands up off the glass: a dark foot, a bright shoulder toward the light, a dark one away from it */
+      float in1 = -sd / u;
+      if (in1 < 1.0) k = 0.0;
+      else if (in1 < 4.0 && lit > 0.25) k = in1 < 2.5 ? 6.5 : 5.0;
+      else if (in1 < 5.0 && lit < -0.3) k = min(k, 1.0) + 0.6;
       gl_FragColor = vec4(ramp(floor(k + by)), 1.0);
     }`
   }));
@@ -488,9 +492,8 @@ function init() {
   root.add(crack);
 
   /* ── the third knock (crack-cine.ts) ──────────────────────────────
-     First the cube itself, over a dark that swallows the page; then a flat
-     picture of the figure; then that picture, torn along the seam and blown
-     apart. The last two are stages of their own, drawn instead of the cube. */
+     The cube itself, over a dark that swallows the page; then with its arms and
+     eyes laid over it; then that picture, torn along the seam and blown apart. */
   const dark = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
     uniforms: { k: { value: 0 } }, transparent: true, depthTest: false, depthWrite: false,
     vertexShader: `void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }`,
@@ -498,29 +501,35 @@ function init() {
   }));
   dark.frustumCulled = false; dark.visible = false; dark.renderOrder = -2;
   scene.add(dark);
-  const figScene = new THREE.Scene(), ripScene = new THREE.Scene(), flat = new THREE.Camera();
-  const figU = { time: crackU.time, cell: crackU.cell, hit: crackU.hit, rim: crackU.rim, melt: crackU.melt, pic: { value: null as any }, art: { value: new THREE.Vector2() }, ink: { value: 1 }, bg: { value: 0 } };
-  const figQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
-    uniforms: figU, depthTest: false, depthWrite: false,
-    vertexShader: `void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }`,
-    fragmentShader: LIQUID + `
-    uniform sampler2D pic; uniform vec2 art; uniform float ink, bg;
-    void main() {
-      vec2 c = floor(gl_FragCoord.xy / cell), q = (c + 0.5) / art;
-      vec3 m = texture2D(pic, q).rgb; float by = bayer(c), k;
-      if (m.g > 0.42) k = 6.5;
-      else if (m.r > 0.42) {                                    /* chrome while it is the cube, ink with a sheen once it is the Knight */
-        float lit = texture2D(pic, q + vec2(-2.0, 2.0) / art).r - texture2D(pic, q + vec2(3.0, -4.0) / art).r;
-        k = liquid(c * 1.5) * ink - (1.0 - ink) * 0.9 - lit * 0.8;
-      } else if (m.b > 0.35) k = 1.6 + m.b * 1.4 + liquid(c) * 0.12;
-      else {
-        vec2 d = (q - 0.5) * vec2(art.x / art.y, 1.0);
-        k = bg * (liquid(c * 0.8 + 90.0) * 0.42 * smoothstep(0.35, 0.95, length(d)) + (1.0 - smoothstep(0.1, 0.62, length(d))) * 0.9);
-      }
-      gl_FragColor = vec4(ramp(floor(k + by)), 1.0);
-    }`
-  }));
-  figQuad.frustumCulled = false; figScene.add(figQuad);
+  const ripScene = new THREE.Scene(), flat = new THREE.Camera();
+  /* the small canvas twice over: what is behind the cube, and the void arms and eyes in front of it */
+  const figU = { time: crackU.time, cell: crackU.cell, hit: crackU.hit, rim: crackU.rim, melt: crackU.melt, beat: crackU.beat, pic: { value: null as any }, art: { value: new THREE.Vector2(1, 1) }, bg: { value: 0 } };
+  const sheet = (order, body) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+      uniforms: figU, transparent: true, depthTest: false, depthWrite: false,
+      vertexShader: `void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+      fragmentShader: LIQUID + `
+      uniform sampler2D pic; uniform vec2 art; uniform float bg;
+      void main() {
+        vec2 c = floor(gl_FragCoord.xy / cell), q = (c + 0.5) / art;
+        vec3 m = texture2D(pic, q).rgb; float by = bayer(c), k;
+        ${body}
+        gl_FragColor = vec4(ramp(floor(k + by)), 1.0);
+      }`
+    }));
+    m.frustumCulled = false; m.visible = false; m.renderOrder = order; scene.add(m);
+    return m;
+  };
+  const sheetBack = sheet(-1, `
+        if (m.b > 0.35 && m.r < 0.3) k = 1.6 + m.b * 1.4 + liquid(c) * 0.12;
+        else {
+          vec2 d = (q - 0.5) * vec2(art.x / art.y, 1.0);
+          k = bg * (liquid(c * 0.8 + 90.0) * 0.42 * smoothstep(0.35, 0.95, length(d)) + (1.0 - smoothstep(0.1, 0.62, length(d))) * 0.9);
+        }`);
+  const sheetFront = sheet(3, `
+        if (m.g > 0.42) k = 6.5;
+        else if (m.r > 0.42) k = m.b > 0.42 ? 4.2 : 0.0;      /* void is void: nothing in it, not even a sheen */
+        else discard;`);
   const shot = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false });
   shot.texture.minFilter = shot.texture.magFilter = THREE.NearestFilter;
   const ripU = { pic: { value: shot.texture }, t: { value: 0 }, wide: { value: 1 } };
@@ -573,10 +582,12 @@ function init() {
   }
   let figTex: any = null, torn = false;
   function endAct() {
-    figTex?.dispose(); figTex = null; torn = false; figU.pic.value = null; shot.setSize(1, 1);
+    figTex?.dispose(); figTex = null; torn = false; sheetBack.visible = sheetFront.visible = false; root.scale.setScalar(1); root.position.x = 0; figU.pic.value = null; shot.setSize(1, 1);
     dark.visible = false; door.visible = inner.visible = shell.visible = true; if (backdrop) backdrop.visible = true; dirty = true;
   }
   function drawActFrame(act, dt) {
+    stepBlood(dt, 3, null); crackU.since.value += dt;
+    crackU.beat.value = 0.5 + 0.5 * Math.sin(crackU.time.value * 7);
     crackU.time.value += dt * (act.fig ? 1.6 : 2.5); crackU.hit.value = Math.max(0, crackU.hit.value - dt * 2);
     if (!act.fig) {
       crackU.melt.value = act.melt; dark.visible = true; dark.material.uniforms.k.value = act.dark;
@@ -592,19 +603,95 @@ function init() {
       figTex = new THREE.CanvasTexture(fig); figTex.colorSpace = THREE.NoColorSpace; figTex.generateMipmaps = false;
       figTex.minFilter = figTex.magFilter = THREE.NearestFilter; figU.pic.value = figTex; figU.art.value.set(fig.width, fig.height);
     }
-    figU.ink.value = act.ink; figU.bg.value = act.bg;
-    if (act.rip < 0) { renderer.render(figScene, flat); return; }
+    figU.bg.value = act.bg;
     if (!torn) {
+      poseAct(); placeCrack();
+      crackU.melt.value = 1; door.visible = shell.visible = inner.visible = false; if (backdrop) backdrop.visible = false;
+      dark.visible = sheetBack.visible = sheetFront.visible = true; dark.material.uniforms.k.value = 1;
+      if (act.rip < 0) { renderer.render(scene, camera); return; }
       torn = true; cutPicture(act.tear); renderer.getDrawingBufferSize(_size); shot.setSize(_size.x, _size.y);
-      renderer.setRenderTarget(shot); renderer.render(figScene, flat); renderer.setRenderTarget(null);
+      renderer.setRenderTarget(shot); renderer.render(scene, camera); renderer.setRenderTarget(null);
     }
     ripU.t.value = act.rip; renderer.render(ripScene, flat);
   }
   const _size = new THREE.Vector2();
+  /* act.cube in 1/360 of the window's height, off the cube's own place on the page */
+  function poseAct() {
+    const c = NEU.cubeCrack.act.cube, k = NEU.cubeCrack.act.shake, h = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * camera.position.z, px = h / (figU.art.value.y > 1 ? figU.art.value.y : innerHeight / NEU.cubeCrack.cell());
+    root.rotation.set(c.pitch, c.yaw, c.roll); root.scale.set(c.sx * c.size, c.sy * c.size, c.size);
+    root.position.set(c.x / 360 * h + k[0] * px, 0.22 - c.y / 360 * h - k[1] * px, 0); root.updateMatrixWorld();
+  }
+
+  /* ── the blood ────────────────────────────────────────────────────
+     The same liquid, out of the glass: round drops that melt into each other
+     (a metaball field) and stretch along their fall. Page px, y down. */
+  const DROPS = 44;
+  interface Drop { x: number; y: number; vx: number; vy: number; r: number; hang: number; hot: boolean }
+  const drops: Drop[] = [];
+  const dropA = Array.from({ length: DROPS }, () => new THREE.Vector4()), dropB = Array.from({ length: DROPS }, () => new THREE.Vector2());
+  const blood = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+    uniforms: { time: crackU.time, cell: crackU.cell, hit: crackU.hit, rim: crackU.rim, melt: crackU.melt, beat: crackU.beat, a: { value: dropA }, b: { value: dropB }, n: { value: 0 }, span: { value: new THREE.Vector4() } },
+    transparent: true, depthTest: false, depthWrite: false,
+    vertexShader: `uniform vec4 span; void main() { gl_Position = vec4(mix(span.xy, span.zw, position.xy * 0.5 + 0.5), 0.0, 1.0); }`,
+    fragmentShader: LIQUID + `
+    uniform vec4 a[${DROPS}]; uniform vec2 b[${DROPS}]; uniform int n;
+    void main() {
+      vec2 c = floor(gl_FragCoord.xy / cell); float f = 0.0; vec2 g = vec2(0);
+      for (int i = 0; i < ${DROPS}; i++) {
+        if (i >= n) break;
+        vec2 p = c + 0.5 - a[i].xy, t = b[i]; float l = dot(t, t), s = l > 0.01 ? clamp(dot(p, t) / l, 0.0, 1.0) : 0.0;
+        vec2 q = p - t * s; float r = a[i].z * (1.0 - s * 0.75), w = r * r / (dot(q, q) + 0.4);
+        w *= w; f += w; g += q * w;
+      }
+      if (f < 0.8) discard;
+      float lit = dot(normalize(g + 1e-5), vec2(-0.6, 0.8)), k = liquid(c * 2.6);
+      if (f < 1.25) k = lit > 0.2 ? 5.0 : 3.0; else if (f < 2.6 && lit > 0.3) k = 6.5; else if (f < 2.2 && lit < -0.3) k = 0.0;
+      gl_FragColor = vec4(ramp(floor(k + bayer(c))), 1.0);
+    }`
+  }));
+  blood.frustumCulled = false; blood.visible = false; blood.renderOrder = 4;
+  scene.add(blood);
+  let dripIn = 1, gush = 0;
+  function spill(x, y, count, power) {
+    const u = innerHeight / 720;
+    for (let i = 0; i < count && drops.length < DROPS; i++) {
+      const a = -0.35 + Math.random() * 1.9 + (Math.random() < 0.35 ? -1.4 : 0), v = power * (0.25 + Math.random()) * u;      /* mostly out of the corner, some straight up */
+      drops.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 120 * u, r: (5 + Math.random() * Math.random() * 22) * u, hang: 0, hot: true });
+    }
+  }
+  function stepBlood(dt, n, p) {
+    const u = innerHeight / 720;
+    if (gush > 0 && p) { gush -= dt; if (drops.length < DROPS - 6) { spill(p.x, p.y, 1, 520 * gush + 120); drops[drops.length - 1].vx = (60 + Math.random() * 190 * gush) * u; } }      /* the wound keeps pumping for a moment */
+    if (p && !reduce && n < 3) {                 /* a bead swells at the corner, lets go, and the next one starts */
+      dripIn -= dt * [0.7, 1.5, 3][n];
+      if (dripIn <= 0 && drops.length < DROPS - 4) { dripIn = 0.7 + Math.random() * 0.6; drops.push({ x: p.x + (Math.random() * 30 + 2) * u, y: p.y + (26 - Math.random() * 6) * u, vx: 0, vy: 0, r: (5 + n * 2 + Math.random() * 4) * u, hang: 0.7, hot: false }); }
+    }
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, m = 0;
+    for (let i = drops.length - 1; i >= 0; i--) {
+      const d = drops[i];
+      if (d.hang > 0) { d.hang -= dt; d.y += 9 * u * dt; } else { d.vy += 1900 * u * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.vx *= 1 - 0.6 * dt; }
+      if (d.y > innerHeight + 4 && d.vy > 0) {   /* the bottom of the window throws the big ones back up in pieces */
+        drops.splice(i, 1);
+        if (d.r > 6 * u) for (let j = 0; j < 3 && drops.length < DROPS; j++) drops.push({ x: d.x, y: innerHeight, vx: (Math.random() - 0.5) * 300 * u, vy: -(160 + Math.random() * 260) * u, r: d.r * 0.42, hang: 0, hot: d.hot });
+        continue;
+      }
+    }
+    const cell = NEU.cubeCrack.cell();
+    for (const d of drops) {
+      const grow = d.hang > 0 ? 1 - d.hang / 0.7 * 0.85 : 1, r = d.r * grow / cell, tx = -d.vx * 0.035 / cell, ty = d.vy * 0.035 / cell;
+      dropA[m].set(d.x / cell, (innerHeight - d.y) / cell, r, 0); dropB[m++].set(tx, ty);
+      const pad = r * 2.2 + Math.abs(tx) + Math.abs(ty) + 2, cx = d.x / cell, cy = (innerHeight - d.y) / cell;
+      x0 = Math.min(x0, cx - pad); x1 = Math.max(x1, cx + pad); y0 = Math.min(y0, cy - pad); y1 = Math.max(y1, cy + pad);
+    }
+    const U = blood.material.uniforms, W = innerWidth / cell, H = innerHeight / cell;
+    U.n.value = m; blood.visible = m > 0;
+    if (m) U.span.value.set(x0 / W * 2 - 1, y0 / H * 2 - 1, x1 / W * 2 - 1, y1 / H * 2 - 1);
+    return m;
+  }
 
   const crackBtn = document.getElementById('crack');
-  const WIDE = [0.06, 0.12, 0.2, 0.2], REACH = [0.9, 1.6, 2.2, 2.2], RIM = [0.25, 0.52, 0.95, 0.95];
-  const CRACK_MS = 66;            // chrome alone redraws the glass 15 times a second, not every vsync
+  const WIDE = [0.07, 0.1, 0.14, 0.14], REACH = [0.55, 1.5, 2.4, 2.4], RIM = [0.42, 1.25, 2.05, 2.05];
+  const CRACK_MS = 42;            // chrome alone redraws the glass 24 times a second, not every vsync
   let crackOn = false, crackSpeed = 0, crackDrawn = 0, acting = false;
   function crackPos() {
     if (!crackOn || NEU.heroT < 0.25) return null;
@@ -619,7 +706,7 @@ function init() {
   function cubeAt() {
     const r = canvas.getBoundingClientRect(), z = camera.position.z - 0.8 * root.scale.x;
     _pos.copy(root.position).project(camera);
-    return { x: r.left + (_pos.x * 0.5 + 0.5) * r.width, y: r.top + (-_pos.y * 0.5 + 0.5) * r.height, half: 1.075 * root.scale.x / (z * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)) * r.height / 2 };
+    return { x: r.left + (_pos.x * 0.5 + 0.5) * r.width, y: r.top + (-_pos.y * 0.5 + 0.5) * r.height, half: 1.075 * root.scale.y / (z * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)) * r.height / 2 };
   }
   function overCrack(e) {
     const p = crackPos();
@@ -629,11 +716,21 @@ function init() {
   }
   NEU.cubeCrack = {
     pos: crackPos,
-    kick(n) { squash = 1; crackU.hit.value = 1; crackSpeed += 0.5 * n; if (!reduce) { velY -= 0.9 * n; velX -= 0.5 * n; } },
+    over: (x, y) => overCrack({ clientX: x, clientY: y }),
+    kick(n) {
+      const p = crackPos(); crackU.since.value = 0;
+      if (p && !reduce) { spill(p.x, p.y, 14 + n * 6, 420 + n * 130); gush = 0.9; }
+      squash = 1; crackU.hit.value = 1; crackSpeed += 0.5 * n; if (!reduce) { velY -= 1.3 * n; velX -= 0.7 * n; }
+    },
     /* crack-cine.ts: what to draw instead of the page's cube, while it is not null */
     act: null as any,
     cell: () => crackU.cell.value / renderer.getPixelRatio(),
-    half: () => cubeAt().half,
+    pose: poseAct,
+    /* a point of the cube (its faces at 1.075) in page px, and how near it is */
+    at(x, y, z) {
+      _proj.set(x, y, z).applyMatrix4(root.matrixWorld); const near = _proj.z, r = canvas.getBoundingClientRect(); _proj.project(camera);
+      return [r.left + (_proj.x * 0.5 + 0.5) * r.width, r.top + (-_proj.y * 0.5 + 0.5) * r.height, near];
+    },
     paint() { if (figTex) figTex.needsUpdate = true; }
   };
   function stepCrack(dt) {
@@ -643,11 +740,11 @@ function init() {
       crackOn = true;
       crackBtn?.classList.add('is-cube');
       const show = () => { crack.visible = true; dirty = true; };
-      crack.visible = true;       /* compile it all now: the third knock must not hitch */
+      crack.visible = dark.visible = sheetBack.visible = sheetFront.visible = blood.visible = true;       /* compile it all now: the third knock must not hitch */
       const ready = renderer.compileAsync(scene, camera);
-      crack.visible = false;
+      crack.visible = dark.visible = sheetBack.visible = sheetFront.visible = blood.visible = false;
       cutPicture(() => 0);
-      Promise.all([ready, renderer.compileAsync(figScene, flat), renderer.compileAsync(ripScene, flat)]).then(show, show);
+      Promise.all([ready, renderer.compileAsync(ripScene, flat)]).then(show, show);
     }
     if (!crack.visible) return;
     const n = C0.opened ? 3 : Math.min(2, C0.clicks), w = crackU.wide, r = crackU.reach;
@@ -661,9 +758,13 @@ function init() {
     }
     crackU.melt.value = C0.opened ? 1 : 0;       /* once it has turned, it stays turned */
     inner.visible = shell.visible = !C0.opened;       /* nothing of the glass shows through: no refraction pass either */
-    crackU.hit.value = Math.max(0, crackU.hit.value - dt * 2.5);
-    const moving = Math.abs(RIM[n] - crackU.rim.value) > 0.004 || Math.abs(REACH[n] - r.value) > 0.004 || Math.abs(crackSpeed) > 0.004 || crackU.hit.value > 0, now = performance.now();
-    if (moving || (!reduce && now - crackDrawn >= CRACK_MS)) dirty = true;
+    crackU.hit.value = Math.max(0, crackU.hit.value - dt * 2.5); crackU.since.value += dt;
+    /* a heart: two knocks and a rest, faster the more of the cube it has */
+    const hb = (crackU.time.value * [0.95, 1.35, 1.9, 0.8][n]) % 1;
+    crackU.beat.value = reduce ? 0 : Math.exp(-Math.pow((hb - 0.1) * 16, 2)) + 0.6 * Math.exp(-Math.pow((hb - 0.3) * 16, 2));
+    const wet = stepBlood(dt, n, crackPos()), hot = drops.some((d) => d.hot);
+    const moving = Math.abs(RIM[n] - crackU.rim.value) > 0.004 || Math.abs(REACH[n] - r.value) > 0.004 || Math.abs(crackSpeed) > 0.004 || crackU.hit.value > 0 || hot || crackU.since.value < 1.2, now = performance.now();
+    if (moving || (!reduce && now - crackDrawn >= (wet ? 30 : CRACK_MS))) dirty = true;
   }
   function placeCrack() {
     crackDrawn = performance.now();
@@ -723,7 +824,7 @@ function init() {
     const r = canvas.getBoundingClientRect();
     leanTX = ((e.clientY - r.top) / r.height * 2 - 1) * 0.05;
     leanTY = ((e.clientX - r.left) / r.width * 2 - 1) * 0.05;
-    canvas.classList.toggle('on-crack', !dragging && overCrack(e));
+    canvas.classList.toggle('on-crack', !dragging && NEU.crack?.opened && overCrack(e));
     if (!dragging) return;
     const dx = e.clientX - lastX, dy = e.clientY - lastY;
     if (Math.abs(dx) + Math.abs(dy) > 4) dragged = true;
@@ -747,8 +848,12 @@ function init() {
        the thing you are trying to unlock. */
     if (!dragged) {
       if (hitDoor(e) && NEU.tryDoor) NEU.tryDoor();
-      else if (overCrack(e)) NEU.crack.hit();
-      else squash = 1;
+      else if (NEU.crack?.opened && overCrack(e)) NEU.crack.hit();
+      else {
+        squash = 1;
+        const p = crackPos();        /* a finger only makes it flinch */
+        if (p && Math.hypot(e.clientX - p.x, e.clientY - p.y) < p.r * 1.5) { crackU.since.value = 0; if (!reduce) spill(p.x, p.y, 3, 160); NEU.crack.say('it flinches. a finger will not do it. the sword is in the moon.'); }
+      }
     }
     endDrag();
   });
@@ -777,6 +882,7 @@ function init() {
     return !(t && (/^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(t.tagName || '') || t.isContentEditable));
   }
   addEventListener('keydown', e => {
+    if (e.defaultPrevented) return;          /* the sword or the key is being aimed with it */
     const dir = kbDirOf(e);
     if (dir) {
       if (!kbGate(e)) return;
@@ -789,7 +895,7 @@ function init() {
     if ((k === 'Enter' || k === 'z' || k === 'Z') && !e.repeat && kbGate(e)) {
       /* The click equivalent: a door facing you opens, anything else squashes. */
       if (doorFacesCamera() && NEU.tryDoor) NEU.tryDoor();
-      else if (crackPos() && document.getElementById('panel')?.hidden !== false) NEU.crack.hit();
+      else if (NEU.crack?.opened && crackPos() && document.getElementById('panel')?.hidden !== false) NEU.crack.hit();
       else squash = 1;
     }
   });

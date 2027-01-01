@@ -955,7 +955,7 @@ body.is-flood .glass { z-index: 82; opacity: 1 !important; transition: none; }
   content: '▲'; display: block; font-size: 32px; line-height: 1;
 }
 
-.crack-hint.is-line { top: 56px; color: #EDE7DE; animation: none; }
+.crack-hint.is-line { top: auto; bottom: 14%; width: min(400px, 80vw); text-shadow: 0 0 4px #08080B, 0 2px 0 #08080B; color: #EDE7DE; animation: none; }
 .crack-hint.is-line::before { display: none; }
 html.rm .crack-hint { animation: none; }
 

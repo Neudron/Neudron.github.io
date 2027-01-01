@@ -12,6 +12,8 @@
      held   you have it, and it follows the cursor.
      swing  let go over sans. totem pops on him, he says his piece, and the
             sword goes back into the moon, a little looser each time.
+     stab   Act IV, once the cube's corner has split: the sword is whole
+            again, and the corner is the only thing it is for.
 
    Coarse pointers get a different contract — see CARRY below. You
    cannot hold a finger down and scroll with the same finger, so on
@@ -1199,6 +1201,7 @@
      cursor or a scroll still carries it 1:1. */
   var state = 'away';
   var hilt = false;                // the broken sword is back, for the TV only
+  var mended = false, stab = null; // the whole sword is back, for the cube's corner only; the stab under way
   var px = 0, py = 0;              // where it is drawn, screen px
   var ox = 0, oy = 0, ovx = 0, ovy = 0;
   var ft = 0, FLY_MS = 560, big = 0;   // the throw: start time, length (sword.ts turns it for as long), extra size at its start
@@ -1231,6 +1234,7 @@
   function spot() {
     if (state === 'held') return grip || { x: handX(), y: handY() };
     if (state === 'swing' && strike) return strike;
+    if (state === 'stab') return stabAt();
     return homeScreen();
   }
   function follow() {
@@ -1337,6 +1341,7 @@
     }
 
     if ((state === 'away' || state === 'broken') && !hilt && NEU.tvBreakable()) raiseHilt();
+    if ((state === 'away' || state === 'broken') && !hilt && cornerOpen()) raiseMended();
 
     if (state === 'away' || state === 'here' || state === 'broken') return;
 
@@ -1356,6 +1361,7 @@
         if (NEU.sfx && NEU.sfx.whoosh) NEU.sfx.whoosh();
       }
     } else {
+      if (state === 'stab') { stabStep(now); if (state !== 'stab' && state !== 'held') return; }
       if (state === 'pull') pullStep(now, dt);
       else if (state === 'stuck' && moon()) { out += (slip - out) * (1 - Math.exp(-dt * 22)); NEU.sword.bury(deep() - out); }
       var t = spot();
@@ -1486,6 +1492,55 @@
     NEU.sword && NEU.sword.hide();
   }
 
+  /* ── the cube's corner ────────────────────────────────────────────
+     The corner of the glass has split and something in it is alive. The
+     sword is in the moon again, in one piece, and comes out at one yank.
+     Three stabs, kept in hand between them; the third one it keeps. */
+  function cornerOpen() { var C = NEU.crack; return !!(C && C.armed && !C.opened && NEU.cubeCrack); }
+  function raiseMended() {
+    mended = true; leftAt = null; state = 'stuck'; out = slip = 0; pulls = 2; grabs = 0; moonTop = true; hinted = true;
+    NEU.sword.setHilt(false); NEU.sword.show(); NEU.sword.materialise(); pose(moon() ? 'moon' : 'stuck');
+    ox = oy = ovx = ovy = 0;
+  }
+  var STAB = [0.17, 0.24, 0.52, 0.68];      // seconds: drawn back, in to here, held till, out again
+  /* where the sword is for a point `deep` px past the corner; it comes from outside, up and to the left */
+  function stabAt() {
+    var c = (NEU.cubeCrack && NEU.cubeCrack.pos()) || stab.c, d = tall() * (0.5 + GRIP) - stab.deep, k = Math.SQRT1_2;
+    stab.c = c;
+    return { x: c.x + k * d, y: c.y + k * d - tall() * GRIP };
+  }
+  function stabStep(now) {
+    var t = (now - stab.t) / 1000, H = tall(), last = NEU.crack.opened;
+    if (t < STAB[0]) stab.deep = -H * 0.5 * (1 - Math.pow(1 - t / STAB[0], 2));
+    else if (t < STAB[1]) stab.deep = H * (-0.5 + 1.0 * Math.pow((t - STAB[0]) / (STAB[1] - STAB[0]), 2));
+    else {
+      if (!stab.hit) { stab.hit = true; NEU.crack.hit(); if (NEU.sfx && NEU.sfx.hit) NEU.sfx.hit(1); }
+      if (last) {                            /* it closes on the blade and takes it */
+        stab.deep = H * (0.5 + 0.6 * Math.min(1, (t - STAB[1]) / 0.3));
+        if (t > STAB[1] + 0.34) { NEU.sword.bury(0); NEU.sword.hide(); stab = null; mended = false; state = 'broken'; moonTop = false; if (NEU.stars.setMoonDocY) NEU.stars.setMoonDocY(null); return; }
+      } else stab.deep = t < STAB[2] ? H * (0.5 + (calm() ? 0 : 0.02 * Math.sin(t * 90))) : H * 0.5 * (1 - (t - STAB[2]) / (STAB[3] - STAB[2]));
+    }
+    NEU.sword.bury(Math.max(0, stab.deep), stab.hit && !last && !calm() ? Math.sin(t * 60) * 5 : 0);
+    if (t >= STAB[3] && !last) { NEU.sword.bury(0); stab = null; state = 'held'; follow(); pose('held'); grabTap = true; carrySword(); }
+  }
+  /* let go over something while it is for the corner */
+  function attemptCorner(x, y) {
+    var Q = NEU.cubeCrack, c = Q && Q.pos();
+    if (c && Math.hypot(x - c.x, y - c.y) < c.r * 1.6) {
+      if (!cornerOpen()) return;
+      stab = { t: performance.now(), deep: 0, hit: false, c: c }; state = 'stab'; follow(); pose('stab');
+      if (NEU.sfx && NEU.sfx.whoosh) NEU.sfx.whoosh();
+      return;
+    }
+    if (Q && Q.over(x, y)) {                 /* whole glass: it rings and stays in your hand */
+      if (NEU.squashCube) NEU.squashCube();
+      if (NEU.sfx && NEU.sfx.snap) NEU.sfx.snap();
+      NEU.crack.say('glass. it has to be the corner that is bleeding.');
+      grabTap = true; carrySword(); return;
+    }
+    putDown();
+  }
+
   /* ── he comes and goes with the scroll ──────────────────────────
      This used to be gated on state, which was the bug: the moment you
      picked the sword up the observer stopped hiding him, so he stayed
@@ -1581,6 +1636,7 @@
     follow();
     pose('held');
     tellCarry('sword');
+    if (mended) return;
     if (sans && !hilt) sans.classList.add('is-armed');
     paintPips();
     beatsStart();
@@ -2219,6 +2275,7 @@
     if (state !== 'held') return;
     beatsStop();
     uncarrySword();
+    if (mended) { attemptCorner(x, y); return; }
     if (hilt) {                                // the hilt has one target
       var tv = tvScreenPos();
       if (tv && sweptInto(px, py + scrollY, tv, x, y + scrollY)) NEU.breakTV();
@@ -2451,7 +2508,7 @@
   sword.addEventListener('keydown', function (e) {
     if (!carryKeyPressed(e)) return;
     e.preventDefault();
-    if (state === 'stuck') { grabId = null; grabTap = true; if (moon()) popOut(null); else { pickUp(null); carrySword(); } }
+    if (state === 'stuck') { grabId = null; grabTap = true; if (moon()) popOut(null); else { pickUp(null); carrySword(); } if (mended && NEU.cubeCrack.pos()) grip = NEU.cubeCrack.pos(); }
     else if (state === 'held' && grabTap && grabId === null) { var at = spot(); attempt(at.x, at.y); }
   });
   /* Arrows or WASD walk the point it follows; Enter then swings there. */

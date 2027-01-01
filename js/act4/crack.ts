@@ -5,6 +5,7 @@
    liquid chrome, the same slow rivers the alpha warning floats on.
 
    THE THREE-CLICK RULE IS THE WHOLE DESIGN:
+     Each click is a stab with the sword (sans.ts), at the corner only.
      1st — a sound, and nothing else. You are not sure you did that.
      2nd — a worse sound, and it visibly widens. Now you are sure.
      3rd — it opens.
@@ -29,8 +30,8 @@
   var PORTAL_LINE = 'it is not a crack. it is a way in, and it is open now.';
 
   var NOISE = [
-    'something inside the cube makes a noise. it is not a good noise.',
-    'the crack widens. whatever is behind it has stopped pretending.',
+    'it bleeds. it is not blood. it noticed you.',
+    'it is all over the glass now, and it is reaching for the sword.',
     ''
   ];
 
@@ -46,7 +47,7 @@
     if (NEU.quest && NEU.quest.has('a4_crack')) return;
     hintEl = document.createElement('div');
     hintEl.className = 'crack-hint';
-    hintEl.textContent = 'the corner of the cube cracked';
+    hintEl.textContent = 'the corner of the cube is bleeding. the sword is back in the moon.';
     document.body.appendChild(hintEl);
   }
 
@@ -223,7 +224,7 @@
     }
   }
 
-  NEU.crack = { arm: arm, hit: hit, reset: reset,
+  NEU.crack = { arm: arm, hit: hit, reset: reset, say: whisper,
                 get armed() { return armed; },
                 get clicks() { return clicks; },
                 get opened() { return opened; } };

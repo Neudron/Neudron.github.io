@@ -49,6 +49,7 @@
     stuck:  { rot:  14, bob: 5 },
     held:   { rot: -24, bob: 1 },
     fly:    { rot:  14, bob: 0 },
+    stab:   { rot: -45, bob: 0 },             // at the cube's corner, from outside it
     moon:   { rot: 116, bob: 0 }              // from the left, point first (stars.ts: into)
   };
   var FLY_MS = 560;                           // sans.ts flies it for as long
@@ -113,6 +114,7 @@
       return;
     }
     var goal = pose.rot + (pose === POSE.held && !reduced ? Math.max(-30, Math.min(30, -vx * 0.022)) : 0);
+    if (pose === POSE.stab) { rot += (goal - rot) * (1 - Math.exp(-dt * 26)); turn = 0; return; }
     turn += ((goal - rot) * 190 - turn * (reduced ? 28 : 13)) * dt;
     rot += turn * dt;
   }
