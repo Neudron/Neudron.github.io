@@ -71,14 +71,25 @@
 
   /* ── stone: a jittered cell grid, each cell one flat facet ── */
   function cells(nx, ny, cw, ch, seed) {
-    var P = new Float32Array(nx * ny * 2), i, x, y;
+    var P = new Float32Array(nx * ny * 2), i, x, y, invW = 1 / cw, invH = 1 / ch;
     for (y = 0; y < ny; y++) for (x = 0; x < nx; x++) { i = (y * nx + x) * 2; P[i] = (x + 0.12 + hs(x, y, seed) * 0.76) * cw; P[i + 1] = (y + 0.12 + hs(x, y, seed + 1) * 0.76) * ch; }
+    var gxA = [0, 0, 0], oxA = [0, 0, 0];
     return function (u, v, out) {
-      var cx = Math.floor(u / cw), cy = Math.floor(v / ch), a, b, gx, gy, j, dx, dy, d, f = 1e9, g = 1e9, id = 0, ox = 0, oy = 0;
-      for (b = -1; b < 2; b++) for (a = -1; a < 2; a++) {
-        gx = ((cx + a) % nx + nx) % nx; gy = ((cy + b) % ny + ny) % ny; j = (gy * nx + gx) * 2;
-        dx = u - (P[j] + (cx + a - gx) * cw); dy = v - (P[j + 1] + (cy + b - gy) * ch); d = dx * dx + dy * dy;
-        if (d < f) { g = f; f = d; id = j; ox = dx; oy = dy; } else if (d < g) g = d;
+      var cx = Math.floor(u * invW), cy = Math.floor(v * invH), a, b, gx, gy, j, dx, dy, d, f = 1e9, g = 1e9, id = 0, ox = 0, oy = 0;
+      for (a = -1; a < 2; a++) {
+        var ca = cx + a;
+        gx = ca >= 0 && ca < nx ? ca : ((ca % nx) + nx) % nx;
+        gxA[a + 1] = gx; oxA[a + 1] = (ca - gx) * cw;
+      }
+      for (b = -1; b < 2; b++) {
+        var cb = cy + b;
+        gy = cb >= 0 && cb < ny ? cb : ((cb % ny) + ny) % ny;
+        var row = gy * nx, oyBase = (cb - gy) * ch;
+        for (a = 0; a < 3; a++) {
+          j = (row + gxA[a]) << 1;
+          dx = u - (P[j] + oxA[a]); dy = v - (P[j + 1] + oyBase); d = dx * dx + dy * dy;
+          if (d < f) { g = f; f = d; id = j; ox = dx; oy = dy; } else if (d < g) g = d;
+        }
       }
       out[0] = Math.sqrt(g) - Math.sqrt(f); out[1] = id >> 1; out[2] = ox; out[3] = oy;
     };
@@ -90,12 +101,15 @@
     [[-246, 30, 0, 0.95, 3], [246, 30, 0, 0.95, 3], [-246, 30, 1200, 0.95, 3], [246, 30, 1200, 0.95, 3]]
   ];
   function lit(zone, X, Y, D, nx, ny, nz, out) {
-    var L = LAMPS[zone], i, a, b, c, d, k, best = 0, hue = 0, sum = 0;
-    for (i = 0; i < L.length; i++) {
-      a = L[i][0] - X; b = L[i][1] - Y; c = L[i][2] - D; c -= Math.round(c / 2400) * 2400;
-      d = Math.sqrt(a * a + b * b + c * c) || 1;
-      k = L[i][3] * Math.max(0, 0.18 + 0.82 * (a * nx + b * ny + c * nz) / d) / (1 + d * d / 44000);
-      sum += k; if (k > best) { best = k; hue = L[i][4]; }
+    var L = LAMPS[zone], i, len = L.length, li, a, b, c, d2, d, k, best = 0, hue = 0, sum = 0;
+    for (i = 0; i < len; i++) {
+      li = L[i]; a = li[0] - X; b = li[1] - Y; c = li[2] - D;
+      if (c > 1200) c -= 2400; else if (c < -1200) c += 2400;
+      d2 = a * a + b * b + c * c; d = Math.sqrt(d2) || 1;
+      var nd = 0.18 + 0.82 * (a * nx + b * ny + c * nz) / d;
+      if (nd <= 0) continue;
+      k = li[3] * nd / (1 + d2 / 44000);
+      sum += k; if (k > best) { best = k; hue = li[4]; }
     }
     out[0] = sum; out[1] = sum > 0.1 ? hue : 0;
   }
@@ -196,9 +210,15 @@
       if (kind === 3) l = l.map(function (s) { return [-s[0], s[1] * 0.8 + 18, -s[2], s[3], s[4] * 0.9, s[5]]; });
       gem = shards(l);
     }
-    for (y = 0; y < FH; y++) for (x = 0; x < FW; x++) {
-      X = x - 330; Y = y - 156; A = Math.abs(X); c = 0; h = 1;
+    for (y = 0; y < FH; y++) {
+      Y = y - 156;
+      var rowOff = y * FW;
+      for (x = 0; x < FW; x++) {
+      X = x - 330; A = X < 0 ? -X : X; c = 0; h = 1;
       if (kind < 2) {   /* timber set; kind 1 carries the lantern */
+        if (Y >= -20 && A < 252) continue;
+        if (Y < -132) continue;
+        if (A < 170 && !(kind && A < 15 && Y >= -92 && Y < -44) && Y >= -92) continue;
         l = kind ? 24 / (1 + (X * X + (Y + 60) * (Y + 60)) / 16000) : 3.5 / (1 + (X * X + Y * Y) / 90000);
         r = (A - 252) - (Y + 30) * 1.0;   /* the knee brace runs at 45 degrees */
         if (A >= 252 && A < 296 && Y > -96) {
@@ -217,22 +237,31 @@
           else if (Y >= -50 && Y < -45 && A < 13) c = E(STEEL, Y < -48 ? 18 : 8, 1);
         }
       } else if (gem) {   /* a rib of raw rock with crystal grown out of it */
-        q = cast(ROOM, X, Y)[0]; s = Math.atan2(Y, X);
         c = gem(X, Y);
-        if (!c && (A > 226 || Y < 150) && 1 / q > 0.875 + 0.05 * Math.sin(s * 9 + kind) + 0.03 * Math.sin(s * 23)) {
-          cell(X + 336, Y + 160, o); t = 6 + (hs(o[1], 1, 80) - 0.5) * 9; if (o[0] < 3) t = 1; else if (o[0] < 7 && o[3] < -3) t += 4;
-          r = 0; for (l = 0; l < 3; l++) r += 1 / (1 + ((X - (l ? 250 : -230) * (kind === 3 ? -1 : 1)) * (X - (l ? 250 : -230) * (kind === 3 ? -1 : 1)) + (Y - (l === 1 ? -40 : 150)) * (Y - (l === 1 ? -40 : 150))) / 5200);
-          c = E(BLUE, t + r * 12, r > 0.25 ? 2 : 0);
+        if (!c && (A > 226 || Y < 150) && (A > 180 || Y < -85 || Y > 150)) {
+          q = cast(ROOM, X, Y)[0];
+          if (1 / q > 0.795) {
+            s = Math.atan2(Y, X);
+            if (1 / q > 0.875 + 0.05 * Math.sin(s * 9 + kind) + 0.03 * Math.sin(s * 23)) {
+              cell(X + 336, Y + 160, o); t = 6 + (hs(o[1], 1, 80) - 0.5) * 9; if (o[0] < 3) t = 1; else if (o[0] < 7 && o[3] < -3) t += 4;
+              r = 0; for (l = 0; l < 3; l++) r += 1 / (1 + ((X - (l ? 250 : -230) * (kind === 3 ? -1 : 1)) * (X - (l ? 250 : -230) * (kind === 3 ? -1 : 1)) + (Y - (l === 1 ? -40 : 150)) * (Y - (l === 1 ? -40 : 150))) / 5200);
+              c = E(BLUE, t + r * 12, r > 0.25 ? 2 : 0);
+            }
+          }
         }
       } else {   /* crypt arch; kind 4 burns */
-        q = Y > -10 ? A - 252 : (Math.hypot(X / 252, (Y + 10) / 84) - 1) * 100;
+        if (Y > -10 && A < 244) continue;
+        q = Y > -10 ? A - 252 : (Math.sqrt((X / 252) * (X / 252) + ((Y + 10) / 84) * ((Y + 10) / 84)) - 1) * 100;
+        if (q < 0 && Y > -86 && !(kind === 4 && A > 244 && A < 282 && Y > -14 && Y < 62)) continue;
         l = kind === 4 ? 22 / (1 + ((A - 262) * (A - 262) + (Y - 28) * (Y - 28)) / 5200) : 4;
         if (q >= 0) {
           if (Y > -10) { r = Math.floor((Y + 10) / 36); s = (Y + 10) - r * 36; t = (hs(r, X < 0 ? 1 : 2, 90) - 0.5) * 5; } else { s = Math.atan2(-(Y + 10) * 2.6, X) / 0.19; r = Math.floor(s); s = (s - r) * 34; t = (hs(r, 3, 90) - 0.5) * 5; }
           c = E(BRICK, s < 3 ? 2 : 9 + t + (s < 7 ? 3 : 0) + (q < 5 ? 5 : q > 40 ? -5 : 0) + l, 3);
         }
-        s = Math.hypot(X, Y + 112);
-        if (s < 19 || A < 10 && Y > -112 && Y < -86) { c = E(BONE, 19 - s * 0.35 - X * 0.2, 0); if (Math.hypot(A - 8, Y + 110) < 5.5 || A < 2.5 && Y > -103 && Y < -97 || Y > -93 && A % 6 < 2) c = E(INK, 1); }
+        if (A < 20 && Y > -132 && Y < -85) {
+          s = Math.sqrt(X * X + (Y + 112) * (Y + 112));
+          if (s < 19 || A < 10 && Y > -112 && Y < -86) { c = E(BONE, 19 - s * 0.35 - X * 0.2, 0); if (Math.hypot(A - 8, Y + 110) < 5.5 || A < 2.5 && Y > -103 && Y < -97 || Y > -93 && A % 6 < 2) c = E(INK, 1); }
+        }
         if (kind === 4 && A > 244 && A < 282 && Y > -14 && Y < 62) {
           r = A - 262; t = (Y + 12) / 46;
           if (Y >= 34 && Y < 41 && Math.abs(r) < 13) c = E(STEEL, Y < 36 ? 22 : 9, 3);
@@ -240,7 +269,8 @@
           else if (Y > -12 && Y < 34) { s = Math.abs(r + Math.sin(Y * 0.22) * 3 * (1 - t)); q = 11 * Math.pow(t, 0.8) * (t > 0.85 ? 0.9 : 1); if (s < q) c = E(s < q * 0.45 && t > 0.4 ? BONE : GEM, s < q * 0.45 ? 31 : 20, 3, 1); }
         }
       }
-      d[y * FW + x] = c;
+      if (c) d[rowOff + x] = c;
+      }
     }
     return d;
   }
@@ -355,12 +385,12 @@
   }
 
   /* ── colour: material x light x tone x haze, one table ── */
-  var LUT = new Uint32Array(16 * 4 * 8 * 16), GLOW = new Uint32Array(16 * 8 * 16), hazeKey = '';
+  var LUT = new Uint32Array(16 * 4 * 8 * 16), GLOW = new Uint32Array(16 * 8 * 16), hazeKey = '', lutGen = 0;
   function mix(sc) {
     var w = sc + 7, i, k = 0, z = 0, a, b, key, m, h, t, f, q, base, L, c, out = [0, 0, 0], fr;
     for (i = 0; i < 3; i++) if (w > ZONE[i]) z = i + 1;
     if (z < 3) k = clamp((w - ZONE[z] + 12) / 12, 0, 1);
-    k = Math.round(k * 12) / 12; key = z + '/' + k; if (key === hazeKey) return; hazeKey = key;
+    k = Math.round(k * 12) / 12; key = z + '/' + k; if (key === hazeKey) return; hazeKey = key; lutGen++;
     a = rgb(HAZE[z]); b = rgb(HAZE[Math.min(3, z + 1)]);
     for (m = 0; m < 16; m++) for (base = rgb(ALBEDO[m]), t = 0; t < 8; t++) for (h = 0; h < 5; h++) {
       L = LIGHT[h & 3];
@@ -513,12 +543,318 @@
   }
   function x2(out, cx, cy, z) { if (z < 5) return; for (var y = 0; y < 2; y++) for (var x = 0; x < 2; x++) put(out, Math.round(cx) - 1 + x, Math.round(cy) - 1 + y, 0xffc4f4ff); }   /* far off, the lamp is all you see */
   function rider(out, v, sc) {
-    var L = under(CART, sc), x, y, d, c, gy = 226, lift = clamp((186 - v.y) / 30, 0, 1);
-    if (sc + CART < END) for (y = -5; y <= 5; y++) for (x = -36; x <= 36; x++) {   /* its shadow stays on the ties when it jumps */
-      d = Math.hypot(x / 36, y / 5); if (d > 1 - lift * 0.3 || gy + y >= H || v.x + x < 0 || v.x + x >= W) continue;
-      c = out[(gy + y) * W + Math.round(v.x) + x]; out[(gy + y) * W + Math.round(v.x) + x] = (255 << 24 | (c >> 16 & 255) * 0.4 << 16 | (c >> 8 & 255) * 0.35 << 8 | (c & 255) * 0.35) >>> 0;
+    var L = under(CART, sc), x, y, c, gy = 226, lift = clamp((186 - v.y) / 30, 0, 1), rx0 = Math.round(v.x), thr = 1 - lift * 0.3, thr2 = thr * thr;
+    if (sc + CART < END) for (y = -5; y <= 5; y++) {
+      var yy = gy + y; if (yy >= H) continue;
+      var y2 = (y * y) / 25, row = yy * W;
+      for (x = -36; x <= 36; x++) {   /* its shadow stays on the ties when it jumps */
+        if ((x * x) / 1296 + y2 > thr2 || rx0 + x < 0 || rx0 + x >= W) continue;
+        c = out[row + rx0 + x]; out[row + rx0 + x] = (255 << 24 | (c >> 16 & 255) * 0.4 << 16 | (c >> 8 & 255) * 0.35 << 8 | (c & 255) * 0.35) >>> 0;
+      }
     }
-    stamp(out, art.rider[v.turn & 3], v.x - 36 + (v.lean | 0), v.y - 38, 1, L, 0, v.alpha);
+    if (v.alpha > 0) stamp(out, art.rider[v.turn & 3], v.x - 36 + (v.lean | 0), v.y - 38, 1, L, 0, v.alpha);
   }
-  NEU.cartLook = { W: W, H: H, V: V, CART: CART, REACH: REACH, END: END, bake: bake, build: build, render: render };
+  /* stamp one 72x78 rider frame directly without running two full tunnel renders */
+  function riderPixels(out72, zone, turn) {
+    var A = build(), sc = [20, 100, 185, 240][zone], b = A.rider[turn & 3], L = under(CART, sc), x, y, c, m, l, t, d;
+    mix(sc);
+    for (y = 0; y < 78; y++) for (x = 0; x < 72; x++) {
+      c = b.d[y * 72 + x];
+      if (!c) { out72[y * 72 + x] = 0; continue; }
+      m = c >> 7 & 15; l = c & 31;
+      if (c & 2048) { out72[y * 72 + x] = GLOW[(m << 3 | l >> 2) << 4]; continue; }
+      if (m !== INK) l += L[0] * (l > 14 ? 1 : 0.55);
+      d = DITH[(148 + y) * W + 204 + x];
+      t = Math.min(7, (l + (d > 7 ? 1 : 0)) >> 2);
+      out72[y * 72 + x] = LUT[((m << 2 | (l > 12 && L[0] > 2 ? L[1] : c >> 5 & 3)) << 3 | t) << 4];
+    }
+  }
+
+  /* ── WebGL2 GPU tunnel pass: exact shader port of render() for live 60 fps playback ── */
+  var gpuState: any = null;
+
+  function packU16RG(u16) {
+    var n = u16.length, out = new Uint8Array(n * 2);
+    for (var i = 0; i < n; i++) { var v = u16[i]; out[i * 2] = v & 255; out[i * 2 + 1] = v >> 8; }
+    return out;
+  }
+  function packMips(zones) {
+    var w0 = zones[0][0].w, w1 = zones[0][1].w, w2 = zones[0][2].w, h = 512 * 3 + 128 * 3 + 32 * 3;
+    var out = new Uint8Array(w0 * h * 2), z, y, x, src, rowDst, rowSrc;
+    for (z = 0; z < 3; z++) {
+      src = zones[z][0].d;
+      for (y = 0; y < 512; y++) {
+        rowDst = ((z * 512 + y) * w0) * 2; rowSrc = y * w0;
+        for (x = 0; x < w0; x++) { var v0 = src[rowSrc + x]; out[rowDst + x * 2] = v0 & 255; out[rowDst + x * 2 + 1] = v0 >> 8; }
+      }
+      src = zones[z][1].d;
+      for (y = 0; y < 128; y++) {
+        rowDst = ((1536 + z * 128 + y) * w0) * 2; rowSrc = y * w1;
+        for (x = 0; x < w1; x++) { var v1 = src[rowSrc + x]; out[rowDst + x * 2] = v1 & 255; out[rowDst + x * 2 + 1] = v1 >> 8; }
+      }
+      src = zones[z][2].d;
+      for (y = 0; y < 32; y++) {
+        rowDst = ((1920 + z * 32 + y) * w0) * 2; rowSrc = y * w2;
+        for (x = 0; x < w2; x++) { var v2 = src[rowSrc + x]; out[rowDst + x * 2] = v2 & 255; out[rowDst + x * 2 + 1] = v2 >> 8; }
+      }
+    }
+    return { data: out, w: w0, h: h };
+  }
+  function packGrid(arr, fw, fh) {
+    var W2 = fw * 2, H3 = fh * 3, out = new Uint8Array(W2 * H3 * 2), k, y, x;
+    for (k = 0; k < 6; k++) {
+      var ox = (k & 1) * fw, oy = (k >> 1) * fh, src = arr[k];
+      for (y = 0; y < fh; y++) {
+        var rDst = ((oy + y) * W2 + ox) * 2, rSrc = y * fw;
+        for (x = 0; x < fw; x++) { var v = src[rSrc + x]; out[rDst + x * 2] = v & 255; out[rDst + x * 2 + 1] = v >> 8; }
+      }
+    }
+    return { data: out, w: W2, h: H3 };
+  }
+  var CART_VERT = '#version 300 es\nin vec2 aPosition; in vec2 aUV; out vec2 vUV;\nuniform mat3 uProjectionMatrix; uniform mat3 uWorldTransformMatrix; uniform mat3 uTransformMatrix;\nvoid main(){ vUV = aUV; gl_Position = vec4((uProjectionMatrix * uWorldTransformMatrix * uTransformMatrix * vec3(aPosition, 1.0)).xy, 0.0, 1.0); }';
+  var CART_FRAG = '#version 300 es\nprecision highp float; precision highp int;\nin vec2 vUV; out vec4 finalColor;\n' +
+    'uniform sampler2D uGeoF; uniform sampler2D uGeoU; uniform sampler2D uSky;\n' +
+    'uniform sampler2D uWall; uniform sampler2D uFloor; uniform sampler2D uFrame; uniform sampler2D uFar; uniform sampler2D uOn; uniform sampler2D uLut;\n' +
+    'uniform vec4 uP0; uniform vec4 uP1; uniform vec4 uP2; uniform vec4 uP3;\n' +
+    'uniform vec4 uF[16]; uniform vec4 uPits[4]; uniform vec4 uCarts[8]; uniform vec4 uCarts2[8]; uniform vec4 uHP[24]; uniform vec4 uHC[24];\n' +
+    'int u16(sampler2D s, ivec2 p){ vec2 t = texelFetch(s, p, 0).rg; return int(t.r * 255.0 + 0.5) | (int(t.g * 255.0 + 0.5) << 8); }\n' +
+    'vec3 lutCol(int idx){ return texelFetch(uLut, ivec2(idx & 255, idx >> 8), 0).rgb * 255.0; }\n' +
+    'vec3 glowCol(int idx){ return texelFetch(uLut, ivec2(idx & 255, 32 + (idx >> 8)), 0).rgb * 255.0; }\n' +
+    'float hs(int x, int y, int s){ int h = x * 374761393 + y * 668265263 + s * 2147483647; h = (h ^ int(uint(h) >> 13u)) * 1274126177; return float(uint(h ^ int(uint(h) >> 16u))) / 4294967296.0; }\n' +
+    'int mkE(int m, float l, int h){ return 32768 | (m << 7) | (h << 5) | clamp(int(floor(l + 0.5)), 0, 31); }\n' +
+    'int edgeT(int kind, float dx, float dy, float zs, float zk, int k){\n' +
+    '  int q = int(floor((dy * zs + 200.0) / 9.0)); float r = (zs - zk) / 0.14; bool wood = kind < 2;\n' +
+    '  float base = (dy < 0.0 && 92.0 / -dy < 252.0 / abs(dx)) ? 6.0 : 9.0;\n' +
+    '  float lv = base + (hs(wood ? int(floor(r * 5.0)) : (q >> 2), k & 7, 77) - 0.5) * 5.0 + (r < 0.12 ? 7.0 : 0.0) + ((kind == 1 || kind == 4) ? 6.0 : 0.0);\n' +
+    '  return mkE(wood ? 3 : 2, lv, wood ? 1 : 3);\n' +
+    '}\n' +
+    'float beamF(float X, float Y, float z, float lx){\n' +
+    '  if (z < 1.45 || Y < -20.0) return 0.0;\n' +
+    '  float q = 1.0 - abs(X - lx) / (52.0 + 40.0 * z);\n' +
+    '  return q <= 0.0 ? 0.0 : 13.0 * min(1.0, q * 1.5) * min(1.0, (z - 1.45) * 2.2) * max(0.0, 1.0 - z / 11.0) * min(1.0, (Y + 20.0) / 130.0);\n' +
+    '}\n' +
+    'vec3 applyGlow(vec3 col, float px, float py, float cx, float cy, float R, vec3 rgb, int dith){\n' +
+    '  float d = length(vec2(px + 0.5 - cx, py + 0.5 - cy)) / R;\n' +
+    '  if (d >= 1.0) return col;\n' +
+    '  float k = floor((1.0 - d) * (1.0 - d) * 5.0 + (float(dith) / 16.0 - 0.5) * 0.7 + 0.35) / 4.0;\n' +
+    '  if (k <= 0.0) return col;\n' +
+    '  return min(vec3(255.0), col + floor(rgb * k));\n' +
+    '}\n' +
+    'vec3 applyCart(vec3 col, ivec2 ip, vec4 ca, vec4 cb, int dith){\n' +
+    '  float z = ca.y, L0 = ca.z; int L1 = int(ca.w), f = int(cb.x); float cx = cb.y, gy = cb.z;\n' +
+    '  if (z >= 0.7) {\n' +
+    '    float x0 = floor(cx - 44.0 / z + 0.5), y0 = floor(gy - 82.0 / z + 0.5);\n' +
+    '    float sw = floor(88.0 / z + 0.5), sh = floor(82.0 / z + 0.5);\n' +
+    '    float lx = float(ip.x) - x0, ly = float(ip.y) - y0;\n' +
+    '    if (lx >= 0.0 && ly >= 0.0 && lx < sw && ly < sh && sw > 0.0 && sh > 0.0) {\n' +
+    '      int sx = min(87, int(floor((lx + 0.5) * 88.0 / sw)));\n' +
+    '      int sy = min(81, int(floor((ly + 0.5) * 82.0 / sh)));\n' +
+    '      int c = u16(uOn, ivec2(sx, sy));\n' +
+    '      if (c != 0) {\n' +
+    '        int m = (c >> 7) & 15; float l = float(c & 31);\n' +
+    '        if ((c & 2048) != 0) col = glowCol(((m << 3) | (int(l) >> 2)) << 4 | f);\n' +
+    '        else {\n' +
+    '          if (m != 15) l += L0 * (l > 14.0 ? 1.0 : 0.55);\n' +
+    '          int t = min(7, int(floor(l + (dith > 7 ? 1.0 : 0.0))) >> 2);\n' +
+    '          int hh = (l > 12.0 && L0 > 2.0) ? L1 : ((c >> 5) & 3);\n' +
+    '          col = lutCol((((m << 2 | hh) << 3 | t) << 4) | f);\n' +
+    '        }\n' +
+    '      }\n' +
+    '    }\n' +
+    '    if (z >= 5.0) {\n' +
+    '      int rx = int(floor(cx + 0.5)) - 1, ry = int(floor(gy - 36.0 / z + 0.5)) - 1;\n' +
+    '      if (ip.x >= rx && ip.x <= rx + 1 && ip.y >= ry && ip.y <= ry + 1) col = vec3(255.0, 244.0, 196.0);\n' +
+    '    }\n' +
+    '    col = applyGlow(col, float(ip.x), float(ip.y), cx, gy - 36.0 / z, 40.0 / z + 7.0, vec3(64.0, 42.0, 18.0), dith);\n' +
+    '  }\n' +
+    '  return col;\n' +
+    '}\n' +
+    'void main(){\n' +
+    '  ivec2 ip = clamp(ivec2(floor(vUV)), ivec2(0), ivec2(479, 269));\n' +
+    '  vec4 gf = texelFetch(uGeoF, ip, 0); vec4 gu = texelFetch(uGeoU, ip, 0) * 255.0;\n' +
+    '  float z = gf.r, za = gf.g, zs = gf.b;\n' +
+    '  int gu0 = int(gu.r + 0.5), gu1 = int(gu.g + 0.5), rail = int(gu.b + 0.5), gu3 = int(gu.a + 0.5);\n' +
+    '  int uu = gu0 | ((gu1 & 15) << 8), fl = gu1 >> 4, fog = gu3 & 15, dith = gu3 >> 4;\n' +
+    '  float dx = float(ip.x) + 0.5 - 240.0, dy = float(ip.y) + 0.5 - 60.0;\n' +
+    '  float sc = uP0.x, endZ = uP0.y, lx = uP0.z; int kEnd = int(uP0.w);\n' +
+    '  int k0 = int(uP1.x), nP = int(uP1.y), nC = int(uP1.z), hotMask = int(uP3.z);\n' +
+    '  int c = 0, addL = 0, f = 0; bool done = false; vec3 col = vec3(0.0);\n' +
+    '  if (za < 26.0) {\n' +
+    '    int kStart = max(0, int(trunc((za + sc - 0.14) / 2.0)) + 1 - k0);\n' +
+    '    for (int k = 0; k < 16; k++) {\n' +
+    '      if (k < kStart) continue; if (k >= kEnd) break;\n' +
+    '      vec4 fk = uF[k]; float zk = fk.x; if (zk > z) break;\n' +
+    '      int kind = int(fk.y);\n' +
+    '      if (zk > 0.5 && kind >= 0) {\n' +
+    '        int X = int(trunc(dx * zk + 330.0)), Y = int(trunc(dy * zk + 156.0));\n' +
+    '        if (X >= 0 && Y >= 0 && X < 660 && Y < 384) {\n' +
+    '          int ox = kind & 1, oy = kind >> 1;\n' +
+    '          c = zk > 3.4 ? u16(uFar, ivec2(ox * 165 + (X >> 2), oy * 96 + (Y >> 2))) : u16(uFrame, ivec2(ox * 660 + X, oy * 384 + Y));\n' +
+    '        }\n' +
+    '        if (c != 0) {\n' +
+    '          if (zk > 1.45 && (c & 2048) == 0) addL = int(trunc(beamF(dx * zk, dy * zk, zk, lx) * 0.7));\n' +
+    '          f = int(fk.z); break;\n' +
+    '        }\n' +
+    '      }\n' +
+    '      if (zs > zk && zs < zk + 0.14) {\n' +
+    '        if (kind >= 0 && (kind < 2 || (kind > 3 && dy * zs > -10.0))) { c = edgeT(kind, dx, dy, zs, zk, k + k0); f = int(fk.z); break; }\n' +
+    '      }\n' +
+    '    }\n' +
+    '  }\n' +
+    '  if (c == 0) {\n' +
+    '    if (z > endZ) { col = texelFetch(uSky, ip, 0).rgb * 255.0; done = true; }\n' +
+    '    else {\n' +
+    '      float w = z + sc; int zn = w < 72.0 ? 0 : w < 150.0 ? 1 : w < 226.0 ? 2 : 0; f = fog;\n' +
+    '      addL = (ip.y >= 58 && z <= 11.0) ? int(floor(beamF(dx * z, dy * z, z, lx) * (fl == 1 ? 1.0 : 0.75))) : 0;\n' +
+    '      int tx = int(trunc(w * 64.0)) & 511;\n' +
+    '      if (fl == 0) {\n' +
+    '        c = z < 2.9 ? u16(uWall, ivec2(uu, zn * 512 + tx)) : z < 6.5 ? u16(uWall, ivec2(uu >> 1, 1536 + zn * 128 + (tx >> 2))) : u16(uWall, ivec2(uu >> 2, 1920 + zn * 32 + (tx >> 4)));\n' +
+    '      } else {\n' +
+    '        int pitIdx = -1;\n' +
+    '        for (int n = 0; n < 4; n++) { if (n >= nP) break; if (w > uPits[n].x - 0.12 && w < uPits[n].y + 0.12) pitIdx = n; }\n' +
+    '        if (pitIdx >= 0) {\n' +
+    '          vec2 pit = uPits[pitIdx].xy; float X = dx * z;\n' +
+    '          if (w <= pit.x || w >= pit.y) { int q = int(trunc((X + 600.0 + (w - pit.x) * 300.0) / 26.0)) & 1; col = glowCol(((q != 0 ? 13 : 15) << 3 | (q != 0 ? 5 : 1)) << 4 | f); done = true; }\n' +
+    '          else {\n' +
+    '            float r = pit.y - sc, q = dy * r - 230.0;\n' +
+    '            if (q > 300.0) { col = lutCol((((1 << 2 | 2) << 3) | (q > 520.0 ? 1 : 2)) << 4); done = true; }\n' +
+    '            else {\n' +
+    '              c = u16(uWall, ivec2(int(trunc(q + 60.0)) >> 1, zn * 512 + (int(trunc((X + 400.0) / 4.7)) & 511)));\n' +
+    '              c = (c & ~31) | max(1, int(floor(float(c & 31) * 0.42 + (q < 16.0 ? 7.0 : 3.0) - q * 0.045 + 0.5))); addL = 0;\n' +
+    '            }\n' +
+    '          }\n' +
+    '        } else if (rail != 0) {\n' +
+    '          int m = rail; c = u16(uFloor, ivec2(uu >> 2, 1920 + zn * 32 + (tx >> 4)));\n' +
+    '          if (m == 3) c = 32768 | (15 << 7) | 2;\n' +
+    '          else if (hotMask != 0 && ((hotMask & (1 << (m >> 2))) != 0)) { col = glowCol(((m & 3) == 2 ? (11 << 3 | 6) : (13 << 3 | 4)) << 4 | f); done = true; }\n' +
+    '          else c = 32768 | (5 << 7) | (c & 96) | min(31, (((c & 31) * 3) >> 2) + ((m & 3) == 2 ? 11 : 1));\n' +
+    '        } else {\n' +
+    '          c = z < 2.9 ? u16(uFloor, ivec2(uu, zn * 512 + tx)) : z < 6.5 ? u16(uFloor, ivec2(uu >> 1, 1536 + zn * 128 + (tx >> 2))) : u16(uFloor, ivec2(uu >> 2, 1920 + zn * 32 + (tx >> 4)));\n' +
+    '          if (hotMask != 0) {\n' +
+    '            float X = dx * z; int n = int(floor(X / 130.0 + 1.5 + 0.5));\n' +
+    '            if (n >= 0 && n < 4 && ((hotMask & (1 << n)) != 0)) { float q = abs(X - (float(n) - 1.5) * 130.0); if (q < 46.0 && mod(w * 300.0 + q * 1.3, 96.0) < 34.0) c = 34816 | (13 << 7) | 20; }\n' +
+    '          }\n' +
+    '          for (int n = 0; n < 8; n++) {\n' +
+    '            if (n >= nC) break; float q = uCarts[n].y - z;\n' +
+    '            if (q < 5.0 && q > -0.3) {\n' +
+    '              float r = abs(dx * z - (uCarts[n].x - 1.5) * 130.0);\n' +
+    '              if (q > 0.0) { if (r < 64.0 + q * 8.0) addL = max(addL, int(trunc(14.0 * (1.0 - q / 5.0)))); }\n' +
+    '              else if (r < 40.0) { c = 32768 | (15 << 7) | 1; addL = 0; }\n' +
+    '            }\n' +
+    '          }\n' +
+    '        }\n' +
+    '      }\n' +
+    '    }\n' +
+    '  }\n' +
+    '  if (!done) {\n' +
+    '    int lev = c & 31, m = (c >> 7) & 15;\n' +
+    '    if ((c & 2048) != 0) col = glowCol(((m << 3) | (lev >> 2)) << 4 | f);\n' +
+    '    else {\n' +
+    '      int hue = (c >> 5) & 3;\n' +
+    '      if (addL > 2 && hue != 1 && float(addL) * 1.5 + float(dith - 8) * 0.55 > (hue != 0 ? 9.0 : 4.0)) hue = 1;\n' +
+    '      int t = min(7, (lev + addL + (dith > 7 ? 1 : 0)) >> 2);\n' +
+    '      col = lutCol((((m << 2 | hue) << 3 | t) << 4) | f);\n' +
+    '    }\n' +
+    '  }\n' +
+    '  int nH = int(uP2.z);\n' +
+    '  for (int n = 0; n < 24; n++) { if (n >= nH) break; col = applyGlow(col, float(ip.x), float(ip.y), uHP[n].x, uHP[n].y, uHP[n].z, uHC[n].rgb, dith); }\n' +
+    '  for (int n = 0; n < 8; n++) { if (n >= nC) break; if (uCarts[n].y >= 1.285) col = applyCart(col, ip, uCarts[n], uCarts2[n], dith); }\n' +
+    '  if (uP2.w > 0.5) {\n' +
+    '    float rx0 = floor(uP2.x + 0.5), sx = float(ip.x) - rx0, sy = float(ip.y) - 226.0;\n' +
+    '    if (abs(sy) <= 5.0 && abs(sx) <= 36.0 && length(vec2(sx / 36.0, sy / 5.0)) <= 1.0 - uP3.x * 0.3) col = floor(col * vec3(0.35, 0.35, 0.40));\n' +
+    '  }\n' +
+    '  for (int n = 0; n < 8; n++) { if (n >= nC) break; if (uCarts[n].y < 1.285) col = applyCart(col, ip, uCarts[n], uCarts2[n], dith); }\n' +
+    '  if (uP3.y > 0.0) { float fd = 1.0 - min(1.0, ceil(uP3.y * 8.0) / 8.0); col = floor(col * fd); }\n' +
+    '  finalColor = vec4(col / 255.0, 1.0);\n' +
+    '}';
+
+  function ensureGpu(gfx) {
+    if (gpuState && gpuState.mesh && !gpuState.mesh.destroyed) return gpuState;
+    var pixi = gfx && gfx.pixi;
+    if (!pixi || !pixi.Shader || !pixi.BufferImageSource || !pixi.GlProgram || !pixi.UniformGroup || gfx._trace) return null;
+    var A = build(), n = W * H, i;
+    var geoF = new Float32Array(n * 4), geoU = new Uint8Array(n * 4);
+    for (i = 0; i < n; i++) {
+      geoF[i * 4] = Z[i]; geoF[i * 4 + 1] = ZA[i]; geoF[i * 4 + 2] = ZS[i];
+      geoU[i * 4] = UU[i] & 255; geoU[i * 4 + 1] = (UU[i] >> 8) | (FL[i] << 4);
+      geoU[i * 4 + 2] = RAIL[i]; geoU[i * 4 + 3] = A.fog[i] | (DITH[i] << 4);
+    }
+    var wm = packMips(A.wall), fm = packMips(A.floor), fg = packGrid(A.frame, FW, FH), rg = packGrid(A.far, FW >> 2, FH >> 2);
+    var onRG = packU16RG(A.on.d);
+    var lutBuf = new Uint8Array(256 * 40 * 4);
+    var mkBuf = function (res, w, h, fmt) { return new pixi.BufferImageSource({ resource: res, width: w, height: h, format: fmt, scaleMode: 'nearest', alphaMode: 'no-premultiply-alpha' }); };
+    var uGeoF = mkBuf(geoF, W, H, 'rgba32float');
+    var uGeoU = mkBuf(geoU, W, H, 'rgba8unorm');
+    var uSky = mkBuf(new Uint8Array(A.sky.buffer), W, H, 'rgba8unorm');
+    var uWall = mkBuf(wm.data, wm.w, wm.h, 'rg8unorm');
+    var uFloor = mkBuf(fm.data, fm.w, fm.h, 'rg8unorm');
+    var uFrame = mkBuf(fg.data, fg.w, fg.h, 'rg8unorm');
+    var uFar = mkBuf(rg.data, rg.w, rg.h, 'rg8unorm');
+    var uOn = mkBuf(onRG, A.on.w, A.on.h, 'rg8unorm');
+    var uLut = mkBuf(lutBuf, 256, 40, 'rgba8unorm');
+    var v4 = function (cnt?) { return cnt > 1 ? { value: new Float32Array(4 * cnt), type: 'vec4<f32>', size: cnt } : { value: new Float32Array(4), type: 'vec4<f32>' }; };
+    var uni = new pixi.UniformGroup({ uP0: v4(), uP1: v4(), uP2: v4(), uP3: v4(), uF: v4(16), uPits: v4(4), uCarts: v4(8), uCarts2: v4(8), uHP: v4(24), uHC: v4(24) });
+    var shader = new pixi.Shader({
+      glProgram: pixi.GlProgram.from({ vertex: CART_VERT, fragment: CART_FRAG, name: 'neu-cart-tunnel' }),
+      resources: { uni: uni, uGeoF: uGeoF, uGeoU: uGeoU, uSky: uSky, uWall: uWall, uFloor: uFloor, uFrame: uFrame, uFar: uFar, uOn: uOn, uLut: uLut }
+    });
+    var geom = new pixi.Geometry({ attributes: { aPosition: [0, 0, W, 0, W, H, 0, H], aUV: [0, 0, W, 0, W, H, 0, H] }, indexBuffer: [0, 1, 2, 0, 2, 3] });
+    var mesh = new pixi.Mesh({ geometry: geom, shader: shader });
+    gpuState = { mesh: mesh, uni: uni, lutBuf: lutBuf, uLut: uLut, lutGen: -1 };
+    return gpuState;
+  }
+  function gpuSync(gfx, v) {
+    var st = ensureGpu(gfx);
+    if (!st) return null;
+    var sc = v.sc, end = END - sc, k0 = Math.floor((sc - THICK) / GAP), k, zk, zn, kind, kEnd = 0, n;
+    mix(sc); headX = v.lane;
+    if (st.lutGen !== lutGen) {
+      st.lutGen = lutGen;
+      st.lutBuf.set(new Uint8Array(LUT.buffer), 0);
+      st.lutBuf.set(new Uint8Array(GLOW.buffer), 256 * 32 * 4);
+      st.uLut.update();
+    }
+    var U = st.uni.uniforms, uF = U.uF, uPits = U.uPits, uCarts = U.uCarts, uCarts2 = U.uCarts2, uHP = U.uHP, uHC = U.uHC;
+    var T = [];
+    for (k = 0; k < 16; k++) {
+      zk = (k0 + k) * GAP; zn = zoneAt(zk);
+      kind = zk > END ? -1 : zn === 1 ? 2 + ((k0 + k) & 1) : zn === 2 ? 4 + ((k0 + k) & 1) : ((k0 + k) & 1) ? 0 : 1;
+      T[k] = kind;
+      var zf = zk - sc;
+      if (kind >= 0 && zf <= FAR && zf <= end + 0.01) kEnd = k + 1;
+      uF[k * 4] = zf; uF[k * 4 + 1] = kind; uF[k * 4 + 2] = clamp(fogAt(zf), 0, 15) | 0; uF[k * 4 + 3] = 0;
+    }
+    var nP = Math.min(4, v.pits.length);
+    for (n = 0; n < nP; n++) { uPits[n * 4] = v.pits[n][0]; uPits[n * 4 + 1] = v.pits[n][1]; }
+    var nC = Math.min(8, v.carts.length);
+    for (n = 0; n < nC; n++) {
+      var cc = v.carts[n], cz = cc.z, cX = (cc.lane - 1.5) * 130, L = under(cz, sc);
+      L[0] += beam(cX, 150, cz, v.lane) * 0.7; if (L[0] > 4 && !L[1]) L[1] = 1;
+      uCarts[n * 4] = cc.lane; uCarts[n * 4 + 1] = cz; uCarts[n * 4 + 2] = L[0]; uCarts[n * 4 + 3] = L[1];
+      uCarts2[n * 4] = clamp(fogAt(cz) * 0.8, 0, 15) | 0; uCarts2[n * 4 + 1] = VX + cX / cz; uCarts2[n * 4 + 2] = VY + FLOOR / cz; uCarts2[n * 4 + 3] = 0;
+    }
+    var nH = 0;
+    for (n = 12; n >= 0 && nH < 24; n--) {
+      zk = (k0 + n) * GAP - sc; if (zk < 0.9 || zk > 15 || zk > end) continue;
+      if (T[n] === 1) { uHP[nH * 4] = VX; uHP[nH * 4 + 1] = VY - 62 / zk; uHP[nH * 4 + 2] = 74 / zk + 3; uHC[nH * 4] = 46; uHC[nH * 4 + 1] = 28; uHC[nH * 4 + 2] = 10; nH++; }
+      else if (T[n] === 4 && nH + 2 <= 24) {
+        uHP[nH * 4] = VX - 262 / zk; uHP[nH * 4 + 1] = VY + 16 / zk; uHP[nH * 4 + 2] = 64 / zk + 2; uHC[nH * 4] = 8; uHC[nH * 4 + 1] = 34; uHC[nH * 4 + 2] = 34; nH++;
+        uHP[nH * 4] = VX + 262 / zk; uHP[nH * 4 + 1] = VY + 16 / zk; uHP[nH * 4 + 2] = 64 / zk + 2; uHC[nH * 4] = 8; uHC[nH * 4 + 1] = 34; uHC[nH * 4 + 2] = 34; nH++;
+      }
+    }
+    var hot = v.hot, hm = (hot[0] ? 1 : 0) | (hot[1] ? 2 : 0) | (hot[2] ? 4 : 0) | (hot[3] ? 8 : 0);
+    U.uP0[0] = sc; U.uP0[1] = end; U.uP0[2] = v.lane; U.uP0[3] = kEnd;
+    U.uP1[0] = k0; U.uP1[1] = nP; U.uP1[2] = nC; U.uP1[3] = 0;
+    U.uP2[0] = v.x; U.uP2[1] = v.y; U.uP2[2] = nH; U.uP2[3] = sc + CART < END ? 1 : 0;
+    U.uP3[0] = clamp((186 - v.y) / 30, 0, 1); U.uP3[1] = v.fade || 0; U.uP3[2] = hm; U.uP3[3] = 0;
+    st.uni.update();
+    return st.mesh;
+  }
+  function gpuRelease() {
+    if (gpuState) {
+      try { gpuState.mesh.destroy({ children: true }); } catch (e) {}
+      gpuState = null;
+    }
+  }
+  NEU.cartLook = { W: W, H: H, V: V, CART: CART, REACH: REACH, END: END, bake: bake, build: build, render: render, riderPixels: riderPixels, gpuSync: gpuSync, gpuRelease: gpuRelease };
 })();

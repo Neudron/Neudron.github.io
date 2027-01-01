@@ -25,13 +25,16 @@
   var reduced = NEU.motion ? NEU.motion.reduced() : matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (NEU.motion) NEU.motion.on(function (r) { reduced = r; });
 
-  /* The trail: six copies of the sprite, each a few frames behind. */
+  /* The trail: six copies of the sprite, each a few frames behind. Created lazily on
+     first show() so cold landing never fetches sword.svg twice or adds hidden DOM nodes. */
   var GH = 6, LAG = 2, HIST = GH * LAG + 2;
   var hist = [], ghosts = [];
-  if (!reduced) {
+  function ensureGhosts() {
+    if (reduced || ghosts.length) return;
+    var src = art.getAttribute('src');
     for (var g = 0; g < GH; g++) {
       var c = document.createElement('img');
-      c.src = art.getAttribute('src');
+      c.src = src;
       c.className = 'sword__ghost';
       c.alt = ''; c.setAttribute('aria-hidden', 'true'); c.draggable = false;
       el.insertBefore(c, art);
@@ -208,7 +211,7 @@
         cb && cb();
       }, reduced ? 300 : 1500);
     },
-    show: function () { el.hidden = false; },
+    show: function () { ensureGhosts(); el.hidden = false; },
     materialise: function () {
       art.style.opacity = reduced ? '1' : '0'; art.__op = undefined;
       if (!reduced) spawnT = performance.now();

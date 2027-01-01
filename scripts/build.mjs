@@ -215,9 +215,23 @@ async function main() {
     outdir: path.join(DIST, 'assets'), entryNames: '[name].[hash]', chunkNames: 'shared-[hash]',
     metafile: true, logLevel: 'silent'
   });
+  /* Dynamic import('three') defeats tree-shaking: point scene.js's bare 'three' at a module of just the symbols scene.ts uses. */
+  const sceneSrc = readSource(path.join(ROOT, 'js/page/scene.ts'));
+  const threeSyms = [...new Set([...sceneSrc.matchAll(/\bTHREE\.([A-Za-z0-9_]+)\b/g)].map((m) => m[1]))].sort();
+  const threePlugin = {
+    name: 'neu-three-treeshake',
+    setup(b) {
+      b.onResolve({ filter: /^three$/ }, (args) =>
+        args.namespace !== 'neu-three' && /(?:^|[/\\])scene\.js$/.test(args.importer)
+          ? { path: 'three-used', namespace: 'neu-three' } : null);
+      b.onLoad({ filter: /^three-used$/, namespace: 'neu-three' }, () => ({
+        contents: 'export { ' + threeSyms.join(', ') + ' } from "three";', resolveDir: ROOT, loader: 'js' }));
+    }
+  };
   const scenePromise = build({
+    plugins: [threePlugin],
     absWorkingDir: ROOT,
-    stdin: { contents: readSource(path.join(ROOT, 'js/page/scene.ts')), resolveDir: path.join(ROOT, 'js/page'), sourcefile: 'js/page/scene.js', loader: 'js' },
+    stdin: { contents: sceneSrc, resolveDir: path.join(ROOT, 'js/page'), sourcefile: 'js/page/scene.js', loader: 'js' },
     outdir: path.join(DIST, 'assets'),
     entryNames: 'scene.[hash]',
     chunkNames: 'scene-chunk-[hash]',

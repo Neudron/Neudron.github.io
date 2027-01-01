@@ -1036,6 +1036,13 @@
         if (w < 0) { x += w; w = -w; }
         if (h < 0) { y += h; h = -h; }
         if (!w || !h || typeof pctx.fillStyle !== 'string') return;
+        if (!gfx._trace) {
+          var s = pctx.fillStyle;
+          if (s.charCodeAt(0) === 35 && s.length === 7) {
+            ensureGfx().rect(x, y, w, h).fill({ color: parseInt(s.slice(1), 16), alpha: pctx.globalAlpha });
+            return;
+          }
+        }
         ensureGfx().rect(x, y, w, h).fill({ color: pctx.fillStyle, alpha: pctx.globalAlpha });
       },
       strokeRect: function (x, y, w, h) {

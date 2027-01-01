@@ -1568,12 +1568,36 @@
     return tex;
   }
 
+  var pxColCache = new Map();
+  function parsePxCol(s) {
+    if (typeof s === 'number') return { c: s, a: 1 };
+    var hit = pxColCache.get(s);
+    if (hit !== undefined) return hit;
+    var c = 0, a = 1;
+    if (typeof s === 'string') {
+      if (s.charCodeAt(0) === 35) {
+        if (s.length === 7) c = parseInt(s.slice(1), 16);
+        else if (s.length === 4) { var r = parseInt(s[1], 16), g = parseInt(s[2], 16), b = parseInt(s[3], 16); c = (r * 17 << 16) | (g * 17 << 8) | (b * 17); }
+        else if (s.length === 9) { c = parseInt(s.slice(1, 7), 16); a = parseInt(s.slice(7), 16) / 255; }
+        else hit = null;
+      } else {
+        var m = /^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)(?:\s*,\s*([\d.]+))?\s*\)$/.exec(s);
+        if (m) { c = ((+m[1] & 255) << 16) | ((+m[2] & 255) << 8) | (+m[3] & 255); a = m[4] !== undefined ? +m[4] : 1; }
+        else hit = null;
+      }
+    } else hit = null;
+    if (hit === undefined) hit = { c: c, a: a };
+    if (pxColCache.size < 512) pxColCache.set(s, hit);
+    return hit;
+  }
+
   function pixiContext(container, opts) {
-    var gfx = NEU.gfx, pixi = gfx.pixi;
+    var gfx = NEU.gfx, pixi = gfx.pixi, realPixi = !gfx._trace;
     var prefix = (opts && opts.prefix) || 'engine/';
     var vpW = opts && opts.width ? opts.width : 0;
     var vpH = opts && opts.height ? opts.height : 0;
     var matrix = new DOMMatrix();
+    var tmpMat = null;
     var stack = [];
     var curLayer = container;
     var curG = null;
@@ -1590,7 +1614,11 @@
       if (!curG || curG.parent !== curLayer || curBlend !== b || curMatA !== matrix.a || curMatB !== matrix.b || curMatC !== matrix.c || curMatD !== matrix.d || curMatE !== matrix.e || curMatF !== matrix.f) {
         curG = acquirePixi(curLayer, 'Graphics');
         curG.blendMode = b;
-        curG.setFromMatrix(new pixi.Matrix(matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f));
+        if (matrix.a !== 1 || matrix.b !== 0 || matrix.c !== 0 || matrix.d !== 1 || matrix.e !== 0 || matrix.f !== 0) {
+          if (!tmpMat) tmpMat = new pixi.Matrix();
+          tmpMat.a = matrix.a; tmpMat.b = matrix.b; tmpMat.c = matrix.c; tmpMat.d = matrix.d; tmpMat.tx = matrix.e; tmpMat.ty = matrix.f;
+          curG.setFromMatrix(tmpMat);
+        }
         curBlend = b;
         curMatA = matrix.a; curMatB = matrix.b; curMatC = matrix.c;
         curMatD = matrix.d; curMatE = matrix.e; curMatF = matrix.f;
@@ -1717,6 +1745,14 @@
       fillRect: function (x, y, w, h) {
         if (!w || !h || pctx.globalAlpha <= 0) return;
         if (typeof pctx.fillStyle !== 'string') return;
+        if (realPixi) {
+          var pc = parsePxCol(pctx.fillStyle);
+          if (pc) {
+            var al = pc.a * pctx.globalAlpha;
+            if (al > 0) ensureG().rect(x, y, w, h).fill({ color: pc.c, alpha: al });
+            return;
+          }
+        }
         ensureG().rect(x, y, w, h).fill({ color: pctx.fillStyle, alpha: pctx.globalAlpha });
       },
       strokeRect: function (x, y, w, h) {
@@ -2098,7 +2134,7 @@
 
   function weatherDrawPixi(root, camX, camY, S, w, h) {
     if (!wKind || reduced || wAlpha <= 0) return;
-    var i, p, x, y;
+    var pixi = NEU.gfx.pixi, i, p, x, y, rainAny = false;
     var g = acquirePixi(root, 'Graphics'), addG = null;
     if (wAlpha < 1) g.alpha = wAlpha;
     for (i = 0; i < parts.length; i++) {
@@ -2121,20 +2157,21 @@
       } else if (wKind === 'steam') {
         g.rect(x, y, S * 2, S).rect(x + S, y - S, S * 2, S).fill({ color: 0xBFD3FF, alpha: Math.sin(Math.min(1, p.life / p.max) * Math.PI) * 0.2 });
       } else if (wKind === 'drizzle' || wKind === 'storm') {
-        var da = wKind === 'storm' ? 0.42 : 0.3;
         var L = p.len, runX = 0, runTop = 0, runN = 0;
         for (var s2 = 0; s2 < L; s2++) {
           var bx = x - Math.round(p.vx / p.vy * s2 * S);
           if (runN && bx === runX) { runN++; continue; }
-          if (runN) g.rect(runX, y - (runTop + runN - 1) * S, S, runN * S).fill({ color: 0x9FB8FF, alpha: da });
+          if (runN) g.rect(runX, y - (runTop + runN - 1) * S, S, runN * S);
           runX = bx; runTop = s2; runN = 1;
         }
-        if (runN) g.rect(runX, y - (runTop + runN - 1) * S, S, runN * S).fill({ color: 0x9FB8FF, alpha: da });
+        if (runN) g.rect(runX, y - (runTop + runN - 1) * S, S, runN * S);
+        rainAny = true;
       } else if (wKind === 'sparkle') {
         var k = Math.sin((p.life / 1.4) * Math.PI);
         g.rect(x, y - S, S, S * 3).rect(x - S, y, S * 3, S).fill({ color: 0xE8DAFF, alpha: k * 0.8 });
       }
     }
+    if (rainAny) g.fill({ color: 0x9FB8FF, alpha: wKind === 'storm' ? 0.42 : 0.3 });
     if (flash > 0) g.rect(0, 0, w, h).fill({ color: 0xDDE6FF, alpha: flash * 0.32 });
   }
 

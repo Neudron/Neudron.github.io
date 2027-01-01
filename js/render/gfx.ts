@@ -1,5 +1,5 @@
 /* Pixi loads after discovery; scene painters opt in separately. */
-import { Application, CanvasSource, Color, ColorMatrixFilter, Container, DefaultBatcher, GlProgram, Graphics, Matrix, Rectangle, RenderTexture, Sprite, Text, Texture, TextureStyle, TilingSprite } from 'pixi.js';
+import { Application, CanvasSource, Color, ColorMatrixFilter, Container, DefaultBatcher, GlProgram, Graphics, Matrix, Rectangle, RenderTexture, Sprite, Text, Texture, TextureStyle, TilingSprite, BufferImageSource, Geometry, Mesh, Shader, UniformGroup } from 'pixi.js';
 import { makeGrade } from './grade';
 import { attachLight } from './light';
 import { attachPolt } from './polt';
@@ -138,7 +138,7 @@ import { SRC as E4 } from '../exo/gfx/post.ts';
   }
 
   /* Painters reach Pixi through NEU.gfx.pixi; name only what they use so the bundle treeshakes the rest. */
-  const pixi = { Application, CanvasSource, Color, ColorMatrixFilter, Container, Graphics, Matrix, Rectangle, RenderTexture, Sprite, Text, Texture, TextureStyle, TilingSprite };
+  const pixi = { Application, BufferImageSource, CanvasSource, Color, ColorMatrixFilter, Container, Geometry, GlProgram, Graphics, Matrix, Mesh, Rectangle, RenderTexture, Shader, Sprite, Text, Texture, TextureStyle, TilingSprite, UniformGroup };
   (async () => {
     if (capture2d) { (NEU as any).gfxCapture2d = true; return; }
     pixi.TextureStyle.defaultOptions.scaleMode = 'nearest';

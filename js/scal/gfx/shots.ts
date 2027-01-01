@@ -89,12 +89,7 @@ function sheetOf(key: string | undefined, k: number, r: number): SheetId {
 /** 1 (the art itself) while the body is within a quarter of the hurt circle, else repainted to fit it */
 const fit = (body: number, r: number): number => (Math.abs(body - 2 * r) <= 0.5 * r ? 1 : Math.max(0.35, Math.min(2.5, Math.round(2 * r / body * 20) / 20)));
 
-/* every sheet at the size the fight's hurt circles ask for. Turning one 32 ways costs up to 35 ms, so they are made
-   one a frame while she makes her entrance, not when the first of its kind is fired */
-const WANT: readonly (readonly [SheetId, number])[] = [['dart', 5.12], ['hellblast', 11.4], ['giga', 14.2], ['fireblast', 10.2], ['demon', 11.4], ['fist', 5.12], ['slash', 5.12], ['arrow', 5.12], ['soul', 5.12], ['flame', 10.2], ['flame', 11.4], ['shadow', 11.4], ['dart', 4]];
-
 export function makeShots(): Shots {
-  let made = 0;
   let atlas: Atlas | null = null, under!: ReturnType<typeof batch>, over!: ReturnType<typeof batch>, floor!: ReturnType<typeof batch>, light!: ReturnType<typeof batch>, f!: Frame;
   const orbs: Quad[] = [], orbBox = new Container(); let no = 0;
   /* by the shot itself: its place in the list moves when another dies */
@@ -140,7 +135,7 @@ export function makeShots(): Shots {
 
     const s = fit(def.body, b.r), va = A.sheet(id, s);
     const fr = id === 'shadow' ? Math.min(def.n - 1, Math.ceil(age * 60 / 8)) : f.still ? 0 : ((f.t * def.fps) | 0) % def.n;
-    const cell = va ? va.cells[fr * va.dirs + (va.dirs === 1 ? 0 : dirOf(ang))] : A.core(Math.max(2, Math.round(b.r)), ramp);
+    const cell = va ? va.get(fr, va.dirs === 1 ? 0 : dirOf(ang)) : A.core(Math.max(2, Math.round(b.r)), ramp);
 
     if (fast) {
       /* the way it came: its kept places, or straight back where there are none yet */
@@ -229,7 +224,6 @@ export function makeShots(): Shots {
     begin(fr: Frame, L: Layers) {
       if (!atlas) build();
       f = fr; no = 0;
-      if (made < WANT.length && atlas!.sheet(WANT[made][0], fit(DEFS[WANT[made][0]].body, WANT[made][1]))) made++;
       under.clear(); over.clear(); floor.clear(); light.clear();
       if (orbBox.parent !== L.shots) L.shots.addChild(orbBox);
       if (under.mesh.parent !== L.shots) L.shots.addChild(under.mesh);

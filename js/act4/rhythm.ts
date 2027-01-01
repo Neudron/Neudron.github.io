@@ -535,7 +535,7 @@
   }
   /* Precompute rendered scores while the minigame is idle so the next start hits the
      content cache. One build per idle callback; builds never run during a song. */
-  var warmQueue: number[] = [], warmBusy = false, warmTier = -1, warmSeed = -1;
+  var warmQueue: number[] = [], warmBusy = false, warmTier = -1, warmSeed = -1, warmIdleId = 0;
   function warmOrder() {
     var first = round;
     try { if (typeof clearedCount === 'function') first = +clearedCount() || 0; } catch (e) {}
@@ -545,20 +545,21 @@
     return out;
   }
   function scheduleWarmStep(fn: () => void) {
-    if (typeof requestIdleCallback === 'function') requestIdleCallback(fn, { timeout: 30000 });
+    if (typeof requestIdleCallback === 'function') warmIdleId = requestIdleCallback(fn, { timeout: 30000 });
     else fn();   /* no idle callback: build one score now; tick/win/exit call again */
   }
   function pumpWarm() {
     if (!actx || warmBusy) return;
-    if (running) return;
+    if (running || (NEU.activeMinigame && NEU.activeMinigame !== 'rhythm')) return;
     var key = tierIndex() + '|' + getSeed();
     if (key !== (warmTier + '|' + warmSeed)) { warmTier = tierIndex(); warmSeed = getSeed(); warmQueue = warmOrder(); }
     if (!warmQueue.length) return;
     warmBusy = true;
     var step = function () {
+      warmIdleId = 0;
       warmBusy = false;
       if (!warmQueue.length) return;
-      if (running) return;
+      if (running || (NEU.activeMinigame && NEU.activeMinigame !== 'rhythm')) return;
       var si = warmQueue.shift();
       try { NEU.merchantScore.warmScore(si, tierIndex(), getSeed(), actx.sampleRate || 44100); } catch (e) {}
       if (warmQueue.length) scheduleWarmStep(step);
@@ -2638,17 +2639,43 @@
 
   /* compact pause: beveled duel modal with pixel pause bars, icons and beveled keycaps */
   var pixiActive = false, pixiParent: any = null, pixiFlush = function () {};
-  var pixiImgIds = new WeakMap(), pixiImgNext = 0, pixiTxtCache = new Map();
+  var pixiImgIds = new WeakMap(), pixiImgNext = 0, pixiTxtCache = new Map(), pixiColCache = new Map(), pixiMeasCache = new Map();
+  function parsePixiCol(s) {
+    if (typeof s === 'number') return { c: s, a: 1 };
+    var hit = pixiColCache.get(s);
+    if (hit !== undefined) return hit;
+    var c = 0, a = 1;
+    if (typeof s === 'string') {
+      if (s.charCodeAt(0) === 35) {
+        if (s.length === 7) c = parseInt(s.slice(1), 16);
+        else if (s.length === 4) { var r = parseInt(s[1], 16), g = parseInt(s[2], 16), b = parseInt(s[3], 16); c = (r * 17 << 16) | (g * 17 << 8) | (b * 17); }
+        else if (s.length === 9) { c = parseInt(s.slice(1, 7), 16); a = parseInt(s.slice(7), 16) / 255; }
+        else hit = null;
+      } else {
+        var m = /^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)(?:\s*,\s*([\d.]+))?\s*\)$/.exec(s);
+        if (m) { c = ((+m[1] & 255) << 16) | ((+m[2] & 255) << 8) | (+m[3] & 255); a = m[4] !== undefined ? +m[4] : 1; }
+        else hit = null;
+      }
+    } else hit = null;
+    if (hit === undefined) hit = { c: c, a: a };
+    if (pixiColCache.size < 512) pixiColCache.set(s, hit);
+    return hit;
+  }
   function clearPixiTextCache() {
     pixiTxtCache.forEach(function (entry) { if (entry && entry.texture) entry.texture.destroy(true); });
     pixiTxtCache.clear();
+    pixiMeasCache.clear();
   }
   function drawPixi(sp, perfMs?) {
     var gfx = NEU.gfx, pixi = gfx.pixi, root = gfx.root('rhythm'), old = ctx;
-    var stack = [], pathOps = [], batchG = null, batchParent = null;
+    var stack = [], pathOps = [], curX = 0, curY = 0, batchG = null, batchParent = null;
+    var realPixi = !gfx._trace, batchHas = false, batchCol = 0, batchAlpha = 1;
     root.removeChildren().forEach(function (child) { child.destroy({ children: true, context: true }); });
     pixiParent = root;
-    pixiFlush = function () { batchG = null; batchParent = null; };
+    pixiFlush = function () {
+      if (batchHas && batchG) { batchG.fill({ color: batchCol, alpha: batchAlpha }); batchHas = false; }
+      batchG = null; batchParent = null;
+    };
     function buildPath(shape) {
       for (var k = 0; k < pathOps.length; k++) {
         var o = pathOps[k];
@@ -2704,9 +2731,25 @@
       fillRect: function (x, y, w, h) {
         if (!w || !h) return;
         if (!batchG || batchParent !== pixiParent) {
+          if (batchHas && batchG) { batchG.fill({ color: batchCol, alpha: batchAlpha }); batchHas = false; }
           batchG = new pixi.Graphics();
           batchParent = pixiParent;
           pixiParent.addChild(batchG);
+        }
+        if (realPixi) {
+          var pc = parsePixiCol(paint.fillStyle);
+          if (pc) {
+            var al = pc.a * paint.globalAlpha;
+            if (al <= 0) return;
+            if (batchHas && (batchCol !== pc.c || batchAlpha !== al)) {
+              batchG.fill({ color: batchCol, alpha: batchAlpha });
+              batchHas = false;
+            }
+            batchG.rect(x, y, w, h);
+            batchCol = pc.c; batchAlpha = al; batchHas = true;
+            return;
+          }
+          if (batchHas) { batchG.fill({ color: batchCol, alpha: batchAlpha }); batchHas = false; }
         }
         batchG.rect(x, y, w, h).fill({ color: paint.fillStyle, alpha: paint.globalAlpha });
       },
@@ -2772,8 +2815,14 @@
         pixiParent.addChild(sprite);
       },
       measureText: function (s) {
+        var str = String(s).replace(/f(?=[fil])/gi, 'f\u200C');
+        var mk = paint.font + '|' + str, hit = pixiMeasCache.get(mk);
+        if (hit !== undefined) return hit;
         old.font = paint.font;
-        return old.measureText(String(s).replace(/f(?=[fil])/gi, 'f\u200C'));
+        hit = old.measureText(str);
+        if (pixiMeasCache.size >= 512) pixiMeasCache.clear();
+        pixiMeasCache.set(mk, hit);
+        return hit;
       },
       fillText: function (s, x, y) {
         var str = String(s).replace(/f(?=[fil])/gi, 'f\u200C'), font = paint.font, align = paint.textAlign || 'left', base = paint.textBaseline || 'alphabetic', fill = paint.fillStyle;
@@ -3213,7 +3262,7 @@
     /* the engine re-adds is-playing itself for the room it enters next */
     document.body.classList.remove('is-playing');
     if (NEU.quest) NEU.quest.lock(false);
-    pumpWarm();
+    if (warmIdleId && typeof cancelIdleCallback === 'function') { cancelIdleCallback(warmIdleId); warmIdleId = 0; warmBusy = false; }
     if (NEU.engine) NEU.engine.enter('d1_street', 'stall');
     /* the stall opens only when the hand-over lands: the band is gone first,
        the counter axe is gone, and only then does he come around the till */

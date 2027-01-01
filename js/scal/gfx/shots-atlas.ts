@@ -25,8 +25,8 @@ const IDS = Object.keys(DEFS) as SheetId[];
 export const RAMPS: RampId[] = ['blood', 'shade', 'soul'];
 
 interface Art { w: number; h: number; px: number; py: number; reach: number; frames: Int8Array[]; }
-/** every frame of one size: cells[frame * dirs + dir], pivot in the middle */
-export interface Variant { cells: Cell[]; dirs: number; size: number; }
+/** every frame of one size: cells[frame * dirs + dir] baked lazily on first use, pivot in the middle */
+export interface Variant { cells: (Cell | null)[]; dirs: number; size: number; get(frame: number, dir: number): Cell; }
 
 const bayer = (x: number, y: number): number => ([0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5][(y & 3) * 4 + (x & 3)] + 0.5) / 16;
 const hash = (x: number, y: number): number => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -53,7 +53,7 @@ export function makeAtlas() {
   }
   let scratchBuf = new Int8Array(0), scratchClean = new Int8Array(0);
   const scratchN = new Uint8Array(8);
-  let cx = 0, cy = 0, row = 0, dirty = false;
+  let cx = 0, cy = 0, row = 0, dirty = false, dead = false;
 
   function alloc(w: number, h: number): Cell {
     if (cx + w + 1 > SIZE) { cx = 0; cy += row + 1; row = 0; }
@@ -189,24 +189,31 @@ export function makeAtlas() {
     return c;
   }
 
-  /** the sheet at s dest px per art px (1 = the art itself); null until its image is in */
+  /** the sheet at s dest px per art px (1 = the art itself); null until its image is in.
+      Each (frame, dir) cell is baked lazily on first request so opening the fight never stalls for 192 rotations. */
   function sheet(id: SheetId, s: number): Variant | null {
     const a = art[id]; if (!a) return null;
     return memo<Variant>(IDS.indexOf(id) * 1000 + Math.round(s * 20), () => {
-      const d: Def = DEFS[id], dirs = d.still ? 1 : DIRS, size = (Math.ceil(a.reach * s) + 2) * 2, cells: Cell[] = [];
-      for (let f = 0; f < d.n; f++) for (let k = 0; k < dirs; k++) {
-        const th = d.still ? 0 : k / DIRS * Math.PI * 2;
-        cells.push(turned(a, a.frames[f], size, s, th - d.front, d.side && Math.cos(th) < -1e-6 ? -1 : 1, d.ramp));
-      }
-      return { cells, dirs, size };
+      const d: Def = DEFS[id], dirs = d.still ? 1 : DIRS, size = (Math.ceil(a.reach * s) + 2) * 2;
+      const cells: (Cell | null)[] = new Array(d.n * dirs).fill(null);
+      const get = (fr: number, k: number): Cell => {
+        const idx = fr * dirs + k;
+        let c = cells[idx];
+        if (!c) {
+          const th = d.still ? 0 : k / DIRS * Math.PI * 2;
+          c = cells[idx] = turned(a, a.frames[fr], size, s, th - d.front, d.side && Math.cos(th) < -1e-6 ? -1 : 1, d.ramp);
+        }
+        return c;
+      };
+      return { cells, dirs, size, get };
     });
   }
 
   for (const id of IDS) {
     const im = new Image();
     im.onload = () => {
+      if (dead) return;
       art[id] = read(id, im);
-      if (id === 'dart' || id === 'hellblast' || id === 'giga') setTimeout(() => { if (art[id]) sheet(id, 1); }, 0);
     };
     im.src = 'img/act4/' + DEFS[id].src + '.png';
   }
@@ -274,7 +281,7 @@ export function makeAtlas() {
         return inside(x - 1, y) >= 0 || inside(x + 1, y) >= 0 || inside(x, y - 1) >= 0 || inside(x, y + 1) >= 0 ? 1 : -1;
       });
     }),
-    destroy(): void { texture.destroy(true); }
+    destroy(): void { dead = true; texture.destroy(true); }
   };
 }
 export type Atlas = ReturnType<typeof makeAtlas>;
