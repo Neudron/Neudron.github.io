@@ -21,6 +21,9 @@ import { JSDOM } from 'jsdom';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { makeClock } from './lib/vclock.mjs';
+
+let CLK;
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 let pass = 0, fail = 0;
@@ -69,7 +72,7 @@ function boot() {
     }, set() { return true; }
   });
   w.scrollTo = noop;
-  w.requestAnimationFrame = cb => w.setTimeout(() => cb(Date.now()), 0);
+  CLK = makeClock(w, { stamp: 'perf' });
   w.Element.prototype.getBoundingClientRect = () =>
     ({ left: 100, top: 100, right: 146, bottom: 146, width: 46, height: 46, x: 100, y: 100 });
 
@@ -82,14 +85,14 @@ function boot() {
   return { w, NEU: w.NEU, dom };
 }
 
-const wait = ms => new Promise(r => setTimeout(r, ms));
+const wait = ms => CLK.advance(ms);
 const until = async (fn, ms = 9000) => {
-  const t0 = Date.now();
-  while (Date.now() - t0 < ms) {
+  const t0 = CLK.now();
+  while (CLK.now() - t0 < ms) {
     if (fn()) return true;
     await wait(25);
   }
-  return false;
+  return !!fn();
 };
 /* dispatched on document so it reaches document-level listeners
      (the confirm overlay) and bubbles up to the window handlers */

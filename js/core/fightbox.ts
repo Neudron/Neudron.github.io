@@ -177,6 +177,55 @@
     return { x: px, y: py };
   }
 
+  /* Precomputed unit inward edge normals with collinear segments merged (RECT: 72 -> 4 edges). */
+  function buildEdges(poly) {
+    var o = orient(poly), i, j, ax, ay, ex, ey, len, nx, ny, d0, cx = 0, cy = 0;
+    var rnx = [], rny = [], rd = [];
+    for (i = 0; i < N; i++) { cx += poly[2 * i]; cy += poly[2 * i + 1]; }
+    cx /= N; cy /= N;
+    for (i = 0, j = N - 1; i < N; j = i++) {
+      ax = poly[2 * j]; ay = poly[2 * j + 1];
+      ex = poly[2 * i] - ax; ey = poly[2 * i + 1] - ay;
+      len = Math.sqrt(ex * ex + ey * ey) || 1;
+      nx = o * (-ey / len); ny = o * (ex / len);
+      d0 = ax * nx + ay * ny;
+      var m = rnx.length;
+      if (m > 0 && nx * rnx[m - 1] + ny * rny[m - 1] > 0.999999 && Math.abs(d0 - rd[m - 1]) < 1e-4) continue;
+      rnx.push(nx); rny.push(ny); rd.push(d0);
+    }
+    while (rnx.length > 1) {
+      var last = rnx.length - 1;
+      if (rnx[last] * rnx[0] + rny[last] * rny[0] > 0.999999 && Math.abs(rd[last] - rd[0]) < 1e-4) {
+        rnx.pop(); rny.pop(); rd.pop();
+      } else break;
+    }
+    return { cx: cx, cy: cy, m: rnx.length, nx: new Float64Array(rnx), ny: new Float64Array(rny), d: new Float64Array(rd) };
+  }
+  function clampWithEdges(px, py, radius, E, poly, out) {
+    var pass, i, m = E.m, nx = E.nx, ny = E.ny, dArr = E.d, d, push, moved;
+    radius = radius === undefined ? K.SOUL_HALF : radius;
+    for (pass = 0; pass < K.PASSES; pass++) {
+      moved = false;
+      for (i = 0; i < m; i++) {
+        d = px * nx[i] + py * ny[i] - dArr[i];
+        if (d < radius) {
+          push = radius - d;
+          px += nx[i] * push;
+          py += ny[i] * push;
+          moved = true;
+        }
+      }
+      if (!moved) break;
+    }
+    for (i = 0; i < m; i++) {
+      if (px * nx[i] + py * ny[i] - dArr[i] < -1e-4) {
+        if (!inside(px, py, poly)) { out.x = E.cx; out.y = E.cy; return out; }
+        break;
+      }
+    }
+    out.x = px; out.y = py; return out;
+  }
+
   /* One fight-local box with a soul and its i-frame clock. Callers drive
      the clock and (optionally) feed input from NEU.keys; this module never
      reads the keyboard itself. */
@@ -302,10 +351,12 @@
       }
       return f;
     };
-    f.rebuild = function () { return buildPoly(f.cx, f.cy, f.w, f.h, f.ang, f.a, f.b, f.m, f.poly); };
+    var edges: any = null, tmpPt = { x: 0, y: 0 };
+    f.rebuild = function () { edges = null; return buildPoly(f.cx, f.cy, f.w, f.h, f.ang, f.a, f.b, f.m, f.poly); };
     f.inside = function (x, y) { return inside(x, y, f.poly); };
-    f.clampPoint = function (x, y, r) { return clampPoint(x, y, r === undefined ? K.SOUL_HALF : r, f.poly); };
-    f.clampSoul = function () { var p = clampPoint(f.soul.x, f.soul.y, K.SOUL_HALF, f.poly); f.soul.x = p.x; f.soul.y = p.y; return f; };
+    f._clampTo = function (x, y, r, out) { if (!edges) edges = buildEdges(f.poly); return clampWithEdges(x, y, r === undefined ? K.SOUL_HALF : r, edges, f.poly, out); };
+    f.clampPoint = function (x, y, r) { if (!edges) edges = buildEdges(f.poly); return clampWithEdges(x, y, r === undefined ? K.SOUL_HALF : r, edges, f.poly, { x: 0, y: 0 }); };
+    f.clampSoul = function () { if (!edges) edges = buildEdges(f.poly); clampWithEdges(f.soul.x, f.soul.y, K.SOUL_HALF, edges, f.poly, tmpPt); f.soul.x = tmpPt.x; f.soul.y = tmpPt.y; return f; };
     f.hit = function () { f.soul.iframe = K.IFRAME; return f; };
     f.step = function (input) {
       var sp = input && input.focus ? K.SNEAK : K.SPEED, i, w, bk, p, bs;

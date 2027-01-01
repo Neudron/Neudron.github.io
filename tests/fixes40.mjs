@@ -112,8 +112,10 @@ async function until(fn, ms = 8000) {
 
 /* If a question is on screen and not yet answered, answer it. */
 function answerAsked(w, NEU, doc, right = true) {
+  if (NEU.quiz.state !== 'ask') return false;
   const q = NEU.quiz.questions[NEU.quiz.index];
-  const opts = doc.querySelectorAll('#quizOpts .quiz__o');
+  const box = doc.getElementById('quizOpts');
+  const opts = box ? box.children : [];
   if (!q || opts.length !== 4 || [...opts].some(b => b.classList.contains('is-right'))) return false;
   key(w, right ? 'abcd'[q[3]] : 'abcd'[(q[3] + 1) % 4]);
   return true;
@@ -134,7 +136,7 @@ async function playShow(w, NEU, doc, { right = true } = {}) {
     if (cv && !cv.hidden) seen.canvasShown = true;
     if (!end.hidden) break;
     if (answerAsked(w, NEU, doc, right)) answered++;
-    await wait(3);
+    await wait(NEU.quiz.phase ? 30 : 3);
   }
   return { ...seen, answered, ended: !end.hidden };
 }
@@ -245,13 +247,16 @@ console.log('\n3. a skip mid-tally lands the real numbers');
   /* every other answer right: ten of twenty is a B- */
   let k = 0;
   const t0 = CLK.now();
+  const optsBox = doc.getElementById('quizOpts');
   while (CLK.now() - t0 < 30000 && doc.getElementById('quizEnd').hidden) {
-    const q = NEU.quiz.questions[NEU.quiz.index];
-    const opts = doc.querySelectorAll('#quizOpts .quiz__o');
-    if (q && opts.length === 4 && ![...opts].some(b => b.classList.contains('is-right') || b.classList.contains('is-wrong'))) {
-      key(w, 'abcd'[k++ % 2 ? q[3] : (q[3] + 1) % 4]);
+    if (NEU.quiz.state === 'ask') {
+      const q = NEU.quiz.questions[NEU.quiz.index];
+      const opts = optsBox ? optsBox.children : [];
+      if (q && opts.length === 4 && ![...opts].some(b => b.classList.contains('is-right') || b.classList.contains('is-wrong'))) {
+        key(w, 'abcd'[k++ % 2 ? q[3] : (q[3] + 1) % 4]);
+      }
     }
-    await wait(3);
+    await wait(NEU.quiz.phase ? 30 : 3);
   }
   ok('ten of twenty', NEU.quiz.score === 10);
   await until(() => +doc.getElementById('quizTally').textContent >= 3, 3000);

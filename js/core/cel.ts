@@ -1082,28 +1082,99 @@ declare function spinnerMotion(e: any): void; // no definition in the repo: pre-
     if (Array.isArray(v)) { var a = new Array(v.length); for (var i = 0; i < v.length; i++) a[i] = plain(v[i]); return a; }
     var o = {}; for (var k in v) o[k] = plain(v[k]); return o;
   }
-  function copyOf(o, skip) { var c: any = {}, k; for (k in o) c[k] = skip[k] ? o[k] : plain(o[k]); return c; }
-  var PREF = { hb: 1, hurt: 1, tunnelSolid: 1 }, LREF = { log: 1 }, lists: any = null;
+  /* Static entity types never mutate during cel.step() unless attached to a moving solid (e.att). */
+  var STATIC_T = { jumpThru: 1, barrier: 1, water: 1, puppet: 1, blockField: 1, spikes: 1, killbox: 1, sideJT: 1, bubbleRegion: 1 };
+  var IN_BTNS = [In.jump, In.dash, In.crouch, In.grab], IN_AXES = [In.mx, In.my, In.ax, In.ay];
+  var lists: any = null, mutEnts: any = null, mutKeys: any = null;
+  function hasOwnKeys(o) { for (var k in o) return true; return false; }
+  function saveIn() {
+    var out = new Array(28), o = 0, i, b, n0, n1, a;
+    for (i = 0; i < 4; i++) {
+      b = IN_BTNS[i]; n0 = b.nodes[0]; n1 = b.nodes[1];
+      out[o++] = b.counter; out[o++] = b.down[n0]; out[o++] = b.down[n1]; out[o++] = b.hit[n0]; out[o++] = b.hit[n1];
+    }
+    for (i = 0; i < 4; i++) { a = IN_AXES[i]; out[o++] = a.value; out[o++] = a.turned; }
+    return out;
+  }
+  function restoreIn(si) {
+    var o = 0, i, b, n0, n1, a;
+    for (i = 0; i < 4; i++) {
+      b = IN_BTNS[i]; n0 = b.nodes[0]; n1 = b.nodes[1];
+      b.counter = si[o++]; b.down[n0] = si[o++]; b.down[n1] = si[o++]; b.hit[n0] = si[o++]; b.hit[n1] = si[o++];
+    }
+    for (i = 0; i < 4; i++) { a = IN_AXES[i]; a.value = si[o++]; a.turned = si[o++]; }
+  }
   var ahead = {
     begin: function (list) {
-      var set = new Set(list), only = function (a) { return a.filter(function (e) { return set.has(e); }); };
+      var set = new Set(list), only = function (a) { return a.filter(function (e) { return set.has(e); }); }, i, j, e, ks;
       lists = [ents, solids, jts, sjts, waters, pcs, trigs, bfs];
       ents = list; solids = only(solids); jts = only(jts); sjts = only(sjts); waters = only(waters); pcs = only(pcs); trigs = only(trigs); bfs = only(bfs);
+      mutEnts = []; mutKeys = [];
+      for (i = 0; i < list.length; i++) {
+        e = list[i];
+        if (STATIC_T[e.t] && !e.att) continue;
+        ks = [];
+        for (j = 0; j < EKEYS.length; j++) if (EKEYS[j] in e) ks.push(EKEYS[j]);
+        if (ks.length) { mutEnts.push(e); mutKeys.push(ks); }
+      }
     },
     save: function () {
-      return { p: copyOf(p, PREF), L: copyOf(L, LREF), DTN: copyOf(DTN, {}), In: ['jump', 'dash', 'crouch', 'grab', 'mx', 'my', 'ax', 'ay'].map(function (n) { return copyOf(In[n], {}); }),
-        ents: ents.map(function (e) { var c: any = {}; EKEYS.forEach(function (k) { if (k in e) c[k] = plain(e[k]); }); return c; }) };
+      var sp: any = Object.assign({}, p), me = mutEnts, mk = mutKeys, es = null, i, j, e, ks, c;
+      sp.co = p.co && p.co.active ? plain(p.co) : { active: false };
+      sp.lastAim = [p.lastAim[0], p.lastAim[1]];
+      sp.dashDir = [p.dashDir[0], p.dashDir[1]];
+      sp.beforeDash = [p.beforeDash[0], p.beforeDash[1]];
+      if (p.cfB) sp.cfB = [p.cfB[0], p.cfB[1]];
+      if (p.cfC) sp.cfC = [p.cfC[0], p.cfC[1]];
+      if (p.cfE) sp.cfE = [p.cfE[0], p.cfE[1]];
+      if (me && me.length) {
+        es = new Array(me.length);
+        for (i = 0; i < me.length; i++) {
+          e = me[i]; ks = mk[i]; c = new Array(ks.length);
+          for (j = 0; j < ks.length; j++) c[j] = plain(e[ks[j]]);
+          es[i] = c;
+        }
+      }
+      return {
+        p: sp,
+        L: { freeze: L.freeze, time: L.time, frame: L.frame, trans: L.trans ? plain(L.trans) : null, camX: L.cam.x, camY: L.cam.y,
+          camOffX: L.camOffX, camOffY: L.camOffY, done: L.done, deaths: L.deaths,
+          respawn: L.respawn ? [L.respawn[0], L.respawn[1]] : null,
+          flags: hasOwnKeys(L.flags) ? plain(L.flags) : null, sw: L.sw, swN: L.swN },
+        DTN: [DTN.count, DTN.canStart, DTN.attacking, DTN.timer],
+        In: saveIn(),
+        ents: es
+      };
     },
     restore: function (s) {
-      var k, i;
-      for (k in p) if (!(k in s.p)) delete p[k];
-      for (k in s.p) p[k] = PREF[k] ? s.p[k] : plain(s.p[k]);
-      for (k in s.L) L[k] = LREF[k] ? s.L[k] : plain(s.L[k]);
-      for (k in s.DTN) DTN[k] = plain(s.DTN[k]);
-      ['jump', 'dash', 'crouch', 'grab', 'mx', 'my', 'ax', 'ay'].forEach(function (n, j) { for (k in s.In[j]) if (typeof s.In[j][k] !== 'function') In[n][k] = plain(s.In[j][k]); });
-      for (i = 0; i < ents.length; i++) for (k in s.ents[i]) ents[i][k] = plain(s.ents[i][k]);
+      var sp = s.p, sl = s.L, sd = s.DTN, es = s.ents, me = mutEnts, mk = mutKeys, i, j, e, ks, c;
+      if (p.dreamIdx !== undefined && !('dreamIdx' in sp)) delete p.dreamIdx;
+      if (p.dreamT !== undefined && !('dreamT' in sp)) delete p.dreamT;
+      if (p.boostT !== undefined && !('boostT' in sp)) delete p.boostT;
+      Object.assign(p, sp);
+      p.co = sp.co && sp.co.active ? plain(sp.co) : { active: false };
+      p.lastAim = [sp.lastAim[0], sp.lastAim[1]];
+      p.dashDir = [sp.dashDir[0], sp.dashDir[1]];
+      p.beforeDash = [sp.beforeDash[0], sp.beforeDash[1]];
+      if (sp.cfB) p.cfB = [sp.cfB[0], sp.cfB[1]];
+      if (sp.cfC) p.cfC = [sp.cfC[0], sp.cfC[1]];
+      if (sp.cfE) p.cfE = [sp.cfE[0], sp.cfE[1]];
+      L.freeze = sl.freeze; L.time = sl.time; L.frame = sl.frame; L.trans = sl.trans ? plain(sl.trans) : null;
+      L.cam.x = sl.camX; L.cam.y = sl.camY; L.camOffX = sl.camOffX; L.camOffY = sl.camOffY;
+      L.done = sl.done; L.deaths = sl.deaths;
+      L.respawn = sl.respawn ? [sl.respawn[0], sl.respawn[1]] : null;
+      if (sl.flags) L.flags = plain(sl.flags); else if (hasOwnKeys(L.flags)) L.flags = {};
+      L.sw = sl.sw; L.swN = sl.swN;
+      DTN.count = sd[0]; DTN.canStart = sd[1]; DTN.attacking = sd[2]; DTN.timer = sd[3];
+      restoreIn(s.In);
+      if (es && me) {
+        for (i = 0; i < me.length; i++) {
+          e = me[i]; ks = mk[i]; c = es[i];
+          for (j = 0; j < ks.length; j++) e[ks[j]] = plain(c[j]);
+        }
+      }
     },
-    end: function () { if (lists) { ents = lists[0]; solids = lists[1]; jts = lists[2]; sjts = lists[3]; waters = lists[4]; pcs = lists[5]; trigs = lists[6]; bfs = lists[7]; lists = null; } }
+    end: function () { if (lists) { ents = lists[0]; solids = lists[1]; jts = lists[2]; sjts = lists[3]; waters = lists[4]; pcs = lists[5]; trigs = lists[6]; bfs = lists[7]; lists = null; mutEnts = null; mutKeys = null; } }
   };
   /* host hooks (plat.js runs the dungeon on this kernel): edit a tile, push outside changes into the hero, drive a puppet solid */
   function setCell(tx, ty, ch) { var x = tx - G.ox / 8, y = ty - G.oy / 8; if (x >= 0 && y >= 0 && x < G.w && y < G.h) G.cells[y * G.w + x] = ch ? ch.charCodeAt(0) : 0; }
