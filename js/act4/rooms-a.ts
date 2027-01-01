@@ -195,6 +195,7 @@
     return p.x >= x0 && p.x <= x0 + T && p.y >= y0 && p.y <= y0 + T;
   }
   function woodsCrackArm(api) {
+    if (NEU.prewarm) NEU.prewarm();
     if (!onCrack(api)) crackLatched = false;
   }
   function woodsCrackOpen() {

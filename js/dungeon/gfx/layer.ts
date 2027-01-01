@@ -161,6 +161,16 @@ export class Layer implements Scene, Stage {
     if (show === 1) this.nave(root, V, cam); else if (this.hall) { this.hall.destroy(); this.hall = null; }
   }
 
+  /** paints the chunks round a place before he gets there, a few ms a call; true once they are all there */
+  warm(x: number, y: number, until: number): boolean {
+    if (!this.job) {
+      let key = -1; for (let j = Math.max(0, (y - 300) >> 9); j <= (y + 300) >> 9; j++) for (let i = Math.max(0, (x - 480) >> 9); i <= (x + 480) >> 9; i++) if (key < 0 && !this.find(j << 6 | i)) key = j << 6 | i;
+      if (key < 0) return true;
+      this.begin(key);
+    }
+    this.work(until); return false;
+  }
+
   /* ── tiles ── */
   /* a new run of the level: every floor is whole again until the things say otherwise (their init comes after this) */
   private fresh(): void {

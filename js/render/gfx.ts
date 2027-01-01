@@ -389,5 +389,14 @@ import { SRC as E4 } from '../exo/gfx/post.ts';
     }
     NEU.gfx = api;
     registerDev(NEU, exo.host, draedon.host); mountPolt(NEU); mountMage(NEU, createArt); mountScene(NEU); mountDungeon(NEU, createRoomMage);
+    /* the dungeon's first stone, painted a few ms at a time while he is by the crack above it: on the way in it was a freeze */
+    let painting = false;
+    NEU.prewarm = (): void => {
+      if (painting) return; painting = true;
+      setTimeout(function paint(): void {
+        const P = NEU.plat, at = P?.levels?.d0?.spawn, scene = P?.levels?.dgn?.scene;
+        if (at && scene && NEU.activeMinigame !== 'plat' && !scene.warm(at.x * 16, at.y * 16, performance.now() + 4)) setTimeout(paint, 30);
+      }, 600);
+    };
   })().catch(() => { delete NEU.gfx; notice(); });
 })();
