@@ -190,7 +190,6 @@ console.log('\n7. particles are pooled');
   ok('overflowing the pool is safe', true);
 }
 
-
 /* ═══ 9. the reorganised tree ═════════════════════════════════════
    Files moved into core/ page/ game/ data/ act4/. Every reference in
    index.html, in the modules' own comments and in these suites had to

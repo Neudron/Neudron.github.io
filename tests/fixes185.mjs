@@ -16,7 +16,6 @@ import { installGfxStub } from './lib/gfx-stub.mjs';
       broken hero key), the 65 % zoom scale (the summoning hall is fixes48's). */
 import { readSrc, srcExists } from './lib/src.mjs';
 import { JSDOM } from 'jsdom';
-import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { seedRandom } from './lib/seed.mjs';
@@ -80,7 +79,6 @@ function boot(store, url, modules) {
   w.NEU.__w = w;
   return w.NEU;
 }
-
 
 /* ArenaShrinkFlameWalls: no telegraphs, spec 3B. The summons and the transition are invulnerable set pieces with their own checks (fixes45/47/51).
    ShadowDemon_ReleaseExplodingShadowBlasts: each flame is itself the telegraph, a visible 32 f flight to its ringed burst point. */
@@ -648,7 +646,6 @@ console.log('\n6. BOSS-FEEL P0: dash buffer, retry intro, death beat + offer, pa
     } else ok('polt open(): module loaded', false);
   } catch (e) { ok('polt open(): threw ' + e.message, false); }
 }
-
 
 /* P0-17: ?seed=N makes Scal patterns and the quiz deal reproducible.
    Same seed => same attack-history hash over two independent boots;

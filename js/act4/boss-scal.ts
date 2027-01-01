@@ -73,8 +73,6 @@
     broReach:  (NEU.hitRadius && NEU.hitRadius('cataclysm', 1))    || 28
   };
 
-
-
   var running = false, last = 0, t = 0, lastDt = 1 / 60;
   var px = 0, py = 0, keys: any = {}, hp = MAXHP, inv = 0;
   var assisting = false, assistSet = { left: false, right: false, up: false, down: false };
@@ -651,7 +649,6 @@
   }
   addEventListener('resize', function () { if (running) layout(); else if (card) { layout(); bx = AX + AW / 2; by = AY + 84; drawDead(1e4); } });
   watchDpr();
-
 
   /* One bullet. k picks the sprite (the draw map) and its radius. o adds
      optional fields: fuse (seconds), onEnd (runs when the bullet ends),

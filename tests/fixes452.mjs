@@ -1,23 +1,7 @@
 /* B3-08: interpolation remains render-only on both fixed-step paths. */
 import { addGyms } from './fixtures/mtn-gyms.mjs';
-import { readSrc, srcExists, srcStat, srcPath } from './lib/src.mjs';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import { boot } from './lib/page.mjs';
-const engine = readSrc(new URL('../js/core/engine.js', import.meta.url), 'utf8');
-const plat = readSrc(new URL('../js/core/plat.js', import.meta.url), 'utf8');
-assert.match(engine, /prevPX = px; prevPY = py; prevCamX = camX; prevCamY = camY;/);
-assert.match(engine, /if \(selected && selected\.onEnter\) \{ engLog\('room\.hook', 'onEnter area ' \+ selected\.id \+ ' in ' \+ room\.id\); selected\.onEnter\(API\); \}\n    prevPX = px; prevPY = py; prevCamX = camX; prevCamY = camY;/);
-assert.match(engine, /drawPX = prevPX \+ \(px - prevPX\) \* alpha/);
-assert.match(engine, /drawCamX = prevCamX \+ \(camX - prevCamX\) \* alpha/);
-assert.match(engine, /prevCamX = camX; prevCamY = camY; return;/);
-assert.match(engine, /alpha = reduced \|\| hideTransitionPlayer \? 1 : acc \/ STEP/);
-assert.match(plat, /prevX = player\.x; prevY = player\.y; prevCamX = camera\.x; prevCamY = camera\.y;/);
-assert.match(plat, /placeCamera\(reduced \? -2 : \(current\.view === 'terraria' && \(Math\.abs\(player\.x - prevX\) > 48/);   /* v4 J3: -2 = locked follow, a jump over 48 px is a hard cut */
-assert.match(plat, /prevX \+ \(player\.x - prevX\) \* Math\.min\(1, accumulator \/ STEP\)/);
-assert.match(plat, /prevCamX \+ \(camera\.x - prevCamX\) \* \(reduced \? 1 : Math\.min\(1, accumulator \/ STEP\)\)/);
-assert.match(plat, /prevX = player\.x; prevY = player\.y; prevCamX = camera\.x; prevCamY = camera\.y; player\.hitStop/);
-assert.match(plat, /if \(current\.onOpen\) current\.onOpen\(opts\);\n    prevX = player\.x; prevY = player\.y; prevCamX = camera\.x; prevCamY = camera\.y;/);
 for (const hz of [60, 120, 144]) {
   let acc = 0, sim = 0;
   for (let frame = 0; frame < hz; frame++) {

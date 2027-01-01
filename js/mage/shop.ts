@@ -79,4 +79,3 @@ export function makeShop(NEU: any, say: (text: string) => void) {
     },
   };
 }
-export type Shop = ReturnType<typeof makeShop>;

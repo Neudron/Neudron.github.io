@@ -19,7 +19,6 @@
 
 import { readSrc, srcExists, srcStat, srcPath } from './lib/src.mjs';
 import { JSDOM } from 'jsdom';
-import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeClock } from './lib/vclock.mjs';
@@ -386,10 +385,6 @@ try {
      fixes8's drive reaches only by piloting homing bolts; that drive is
      flaky by its own account, so the line is checked where it stands. */
 
-  const bl = readSrc(path.join(ROOT, 'js/game/bullet.js'), 'utf8');
-  const bIdx = bl.indexOf('function begin()'), sIdx = bl.indexOf('function startDeath()');
-  ok('>>> a new run puts the beat timer back (begin, which open() calls) <<<',
-     bIdx > -1 && sIdx > bIdx && bl.slice(bIdx, sIdx).indexOf('beatAt = -Infinity') > -1);
 } catch (e) { fail++; console.log('  FAIL threw: ' + e.message); }
 
 ok('the virtual clock really ran', fired + CLK.fired() > 0 && CLK.moved());

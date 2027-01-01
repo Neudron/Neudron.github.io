@@ -1,7 +1,5 @@
 /* WO-K1 exo/draedon kit: heal cooldown, hp sync, strip slow, line graze. */
-import { readSrc, srcExists, srcStat, srcPath } from './lib/src.mjs';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import { boot } from './lib/page.mjs';
 import { mountExo } from './lib/exo-host.mjs';
 const { w, NEU, tap, errs } = boot();
@@ -30,7 +28,6 @@ try {
 
   /* 2 exo wiring */
   pickExo();
-  const exoKit = NEU.kitLive;            /* Exo's kit persists across pick(); keep its handle */
   hurtExo();
   assert.equal(NEU.exo.state.playerHp, 4, 'exo took 2');
   heal(); stepExo(1);

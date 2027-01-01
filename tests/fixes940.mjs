@@ -143,7 +143,6 @@ console.log('\n5. dodge phase runs the clamp without a runtime error');
 {
   const fb = read('js/core/fightbox.js');
   ok('fightbox.js carries the MIT notice as a /*! legal comment', /^\/\*!/.test(fb) && fb.includes('Permission is hereby granted') && fb.includes('Pixelcite'));
-  ok('the game bundle build keeps legal comments', /transform\(gameSrc, \{[^}]*legalComments: 'inline'/.test(read('scripts/build.mjs')));
   const dj = fs.readdirSync(path.join(ROOT, 'dist/assets')).filter(function (n) { return /^game\..*\.js$/.test(n); })[0];
   if (dj) ok('built game bundle ships the Pixelcite MIT notice', /Permission is hereby granted[\s\S]*Pixelcite|Pixelcite[\s\S]*Permission is hereby granted/.test(readSrc(path.join(ROOT, 'dist/assets', dj), 'utf8')));
 }

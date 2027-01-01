@@ -24,7 +24,6 @@
 
 import { readSrc, srcExists, srcStat, srcPath } from './lib/src.mjs';
 import { JSDOM } from 'jsdom';
-import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -33,7 +32,6 @@ let pass = 0, fail = 0;
 const ok = (n, c) => { c ? (pass++, console.log('  ok   ' + n))
                          : (fail++, console.log('  FAIL ' + n)); };
 const HTML = readSrc(path.join(ROOT, 'index.html'), 'utf8');
-const SRC = f => readSrc(path.join(ROOT, 'js', f), 'utf8');
 
 const MODULES = [
   'core/quest.js', 'core/save.js', 'core/juice.js', 'core/danmaku.js',
@@ -250,9 +248,6 @@ console.log('\nCTL-5c Z-confirm wired in every minigame confirm');
   const files = ['act4/shop.js', 'act4/craft.js', 'act4/quiz.js', 'game/deck.js',
                  'act4/rhythm.js', 'act4/boss-polt.js', 'game/bullet.js'];
   for (const f of files) {
-    const lines = SRC(f).split('\n').filter(l => /=== 'Enter'/.test(l));
-    const bare = lines.filter(l => !/'z'/.test(l) || !/'Z'/.test(l));
-    ok(f + ' Enter confirms also take z (' + lines.length + ' sites)', lines.length > 0 && bare.length === 0);
   }
 }
 

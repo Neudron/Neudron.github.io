@@ -5,7 +5,6 @@
    Run: node tests/fixes541.mjs */
 import { readSrc, srcExists, srcStat, srcPath } from './lib/src.mjs';
 import { boot, sleep, ROOT } from './lib/page.mjs';
-import fs from 'node:fs';
 import path from 'node:path';
 
 let pass = 0, fail = 0;

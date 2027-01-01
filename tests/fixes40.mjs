@@ -21,7 +21,6 @@
 
 import { readSrc, srcExists, srcStat, srcPath } from './lib/src.mjs';
 import { JSDOM } from 'jsdom';
-import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { makeClock } from './lib/vclock.mjs';
@@ -140,7 +139,6 @@ async function playShow(w, NEU, doc, { right = true } = {}) {
   }
   return { ...seen, answered, ended: !end.hidden };
 }
-
 
 const lit = doc => [...doc.querySelectorAll('#quizBoard span')].filter(s => s.classList.contains('is-lit'));
 
@@ -360,6 +358,5 @@ console.log('\n8. the room\'s box clears when the show opens, and the talk face 
 }
 
 ok('the virtual clock really ran (' + CLK.fired() + ' timers fired)', CLK.moved());
-console.log('');
 console.log(fail ? `${fail} FAILED, ${pass} passed` : `ALL PASS (${pass})`);
 process.exit(fail ? 1 : 0);

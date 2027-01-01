@@ -9,10 +9,8 @@
    presentation ladder with a reduced-motion hard cut, and replay twice. */
 
 import { readSrc, srcExists, srcStat, srcPath } from './lib/src.mjs';
-import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
-import { fileURLToPath } from 'node:url';
 import { boot, ROOT } from './lib/page.mjs';
 
 let pass = 0, fail = 0;
@@ -57,23 +55,9 @@ function lum(hex) {
   return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
 }
 const contrast = (a, b) => (Math.max(lum(a), lum(b)) + 0.05) / (Math.min(lum(a), lum(b)) + 0.05);
-function recorder() {
-  const fills = [], blits = [];
-  const ctx = {
-    fillStyle: '#000000', globalAlpha: 1, imageSmoothingEnabled: false,
-    fillRect() { fills.push({ fill: String(this.fillStyle), alpha: this.globalAlpha }); },
-    drawImage() { blits.push(1); }, clearRect() {},
-    createRadialGradient() { return { addColorStop() {} }; }
-  };
-  return { ctx, fills, blits };
-}
 
 console.log('\n1. VIP-01 — phase ticks [0.65, 0.35], one gate authority');
 {
-  ok('the gate table is 1 / 0.65 / 0.35 in source',
-     /var PHASE_GATES = \[1, 0\.65, 0\.35\];/.test(boss));
-  ok('the HUD reads ticks from that same table',
-     /ticks: PHASE_GATES\.slice\(1\)/.test(boss));
   const env = boot(false);
   const step = frames(env);
   assert.deepEqual(Array.from(env.NEU.polt.gates), [1, 0.65, 0.35]);

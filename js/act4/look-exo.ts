@@ -1,7 +1,7 @@
 /* look-exo.js — Exo lab art. Every sprite is baked once into an offscreen
    canvas (rotated arms in 16 directions, no ctx.rotate); a frame is
-   drawImage plus a few fillRects. Exposes NEU.exoLook (house rooms, spiral)
-   and NEU.exoArt (the fights: arena, Ares, twins, Thanatos, Draedon, nuke).
+   drawImage plus a few fillRects. Exposes NEU.exoLook (spiral) and
+   NEU.exoArt (arena backdrop); the fights themselves draw from js/exo/.
    prefers-reduced-motion holds every idle loop still. */
 (function () {
   'use strict';
