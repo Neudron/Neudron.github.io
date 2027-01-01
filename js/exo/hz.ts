@@ -33,10 +33,14 @@ export function blastR(h: Hz): number {
 
 export function wrap(a: number): number { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; }
 export function turnTo(a: number, to: number, max: number): number { const d = wrap(to - a); return a + Math.max(-max, Math.min(max, d)); }
-export function segDist(px: number, py: number, x0: number, y0: number, x1: number, y1: number): number {
+export function segDistSq(px: number, py: number, x0: number, y0: number, x1: number, y1: number): number {
   const dx = x1 - x0, dy = y1 - y0, l = dx * dx + dy * dy;
   const u = l ? Math.max(0, Math.min(1, ((px - x0) * dx + (py - y0) * dy) / l)) : 0;
-  return Math.hypot(px - x0 - dx * u, py - y0 - dy * u);
+  const rx = px - x0 - dx * u, ry = py - y0 - dy * u;
+  return rx * rx + ry * ry;
+}
+export function segDist(px: number, py: number, x0: number, y0: number, x1: number, y1: number): number {
+  return Math.sqrt(segDistSq(px, py, x0, y0, x1, y1));
 }
 
 /** One tick. px,py = the player (homing). find = look up a hazard by id (arcs). */
@@ -44,11 +48,11 @@ export function stepHz(h: Hz, px: number, py: number, find?: (id: number) => Hz 
   h.t++;
   if (h.driven) { return; }
   if (h.turn && h.t >= h.warn && h.t < h.warn + h.home && !h.batted) {
-    const v = Math.hypot(h.vx, h.vy), a = turnTo(Math.atan2(h.vy, h.vx), Math.atan2(py - h.y, px - h.x), h.turn);
+    const v = Math.sqrt(h.vx * h.vx + h.vy * h.vy), a = turnTo(Math.atan2(h.vy, h.vx), Math.atan2(py - h.y, px - h.x), h.turn);
     h.vx = Math.cos(a) * v; h.vy = Math.sin(a) * v;
   }
   h.vx = (h.vx + h.ax) * h.drag; h.vy = (h.vy + h.ay) * h.drag;
-  if (h.max) { const v = Math.hypot(h.vx, h.vy); if (v > h.max) { h.vx *= h.max / v; h.vy *= h.max / v; } }
+  if (h.max) { const v2 = h.vx * h.vx + h.vy * h.vy; if (v2 > h.max * h.max) { const s = h.max / Math.sqrt(v2); h.vx *= s; h.vy *= s; } }
   h.x += h.vx; h.y += h.vy;
   if (h.t >= h.warn) { h.a += h.va; h.r += h.gr; }
   if (h.k === 'arc') {
@@ -64,12 +68,12 @@ export function stepHz(h: Hz, px: number, py: number, find?: (id: number) => Hz 
 export function touches(h: Hz, x: number, y: number, r: number): boolean {
   const dx = x - h.x, dy = y - h.y;
   switch (h.k) {
-    case 'orb': return dx * dx + dy * dy <= (h.r + r) * (h.r + r);
+    case 'orb': { const R = h.r + r; return dx * dx + dy * dy <= R * R; }
     case 'blast': { const R = blastR(h) + r; return dx * dx + dy * dy <= R * R; }
-    case 'beam': return segDist(x, y, h.x, h.y, h.x + Math.cos(h.a) * h.len, h.y + Math.sin(h.a) * h.len) <= beamW(h) / 2 + r;
-    case 'arc': return segDist(x, y, h.x, h.y, h.x2, h.y2) <= h.w / 2 + r;
+    case 'beam': { const R = beamW(h) / 2 + r; return segDistSq(x, y, h.x, h.y, h.x + Math.cos(h.a) * h.len, h.y + Math.sin(h.a) * h.len) <= R * R; }
+    case 'arc': { const R = h.w / 2 + r; return segDistSq(x, y, h.x, h.y, h.x2, h.y2) <= R * R; }
     case 'ring': {
-      const d = Math.hypot(dx, dy);
+      const d = Math.sqrt(dx * dx + dy * dy);
       if (Math.abs(d - h.r) > h.w / 2 + r) return false;
       const a = Math.atan2(dy, dx), pad = r / Math.max(8, d);
       for (let i = 0; i + 1 < h.gaps.length; i += 2) if (Math.abs(wrap(a - h.gaps[i] - h.a)) < h.gaps[i + 1] - pad) return false;
@@ -80,11 +84,13 @@ export function touches(h: Hz, x: number, y: number, r: number): boolean {
       return Math.abs(u) <= h.w / 2 + r && Math.abs(v) <= h.h / 2 + r;
     }
     case 'cone': {
-      const d = Math.hypot(dx, dy);
-      return d <= h.len + r && (d < r + 4 || Math.abs(wrap(Math.atan2(dy, dx) - h.a)) <= h.spread + Math.asin(Math.min(1, r / Math.max(r, d))));
+      const d2 = dx * dx + dy * dy, R = h.len + r;
+      if (d2 > R * R) return false;
+      const d = Math.sqrt(d2);
+      return d < r + 4 || Math.abs(wrap(Math.atan2(dy, dx) - h.a)) <= h.spread + Math.asin(Math.min(1, r / Math.max(r, d)));
     }
     case 'body':
-      for (let i = 0; i + 2 < h.pts.length; i += 3) { const R = h.pts[i + 2] + r; if ((x - h.pts[i]) ** 2 + (y - h.pts[i + 1]) ** 2 <= R * R) return true; }
+      for (let i = 0; i + 2 < h.pts.length; i += 3) { const R = h.pts[i + 2] + r, rx = x - h.pts[i], ry = y - h.pts[i + 1]; if (rx * rx + ry * ry <= R * R) return true; }
       return false;
   }
 }

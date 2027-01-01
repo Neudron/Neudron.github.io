@@ -2,12 +2,16 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { gzipSync } from 'node:zlib';
+import { promisify } from 'node:util';
+import { gzip } from 'node:zlib';
 import { fanRefs, isReferencedFan } from './lib/fan-refs.mjs';
 
+const gzipAsync = promisify(gzip);
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = path.join(ROOT, 'dist');
-const read = (p) => fs.readFileSync(path.join(DIST, p), 'utf8');
+const bufCache = new Map(), txtCache = new Map();
+const readBuf = (p) => { let b = bufCache.get(p); if (!b) { b = fs.readFileSync(path.join(DIST, p)); bufCache.set(p, b); } return b; };
+const read = (p) => { let s = txtCache.get(p); if (s === undefined) { s = readBuf(p).toString('utf8'); txtCache.set(p, s); } return s; };
 const source = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
 const exists = (p) => fs.existsSync(path.join(DIST, p));
 const fail = (msg) => { console.error('FAIL ' + msg); process.exitCode = 1; };
@@ -61,7 +65,7 @@ if (gfx.length !== 1) fail('expected one Pixi renderer chunk, got ' + gfx.length
 if (pageGfx.length !== 1) fail('expected one page Pixi renderer entry, got ' + pageGfx.length);
 if (!shared.length) fail('expected at least one shared Pixi chunk, got ' + shared.length);
 const pixiMarker = Buffer.from('PixiJS Deprecation Warning');
-const pixiAssets = files.filter((f) => /\.js$/.test(f) && fs.readFileSync(path.join(DIST, f)).includes(pixiMarker));
+const pixiAssets = files.filter((f) => /\.js$/.test(f) && readBuf(f).includes(pixiMarker));
 if (!pixiAssets.length || pixiAssets.some((f) => !shared.includes(f))) fail('Pixi marker must appear only in shared chunks: ' + pixiAssets.join(', '));
 else ok('Pixi marker appears only in shared chunks (' + pixiAssets.length + ')');
 const sharedNames = shared.map((f) => path.basename(f));
@@ -189,13 +193,13 @@ const unknown = files.filter((f) =>
 if (unknown.length) fail('files outside the artifact allowlist: ' + unknown.join(', '));
 else ok('artifact file allowlist clean (' + files.length + ' files)');
 
-const gz = (f) => gzipSync(fs.readFileSync(path.join(DIST, f)), { level: 9 }).length;
+const gzList = [shell[0], game[0], scene[0], gfx[0], pageGfx[0], ...shared, 'index.html'].filter(Boolean);
+const gzSizes = await Promise.all(gzList.map(async (f) => (await gzipAsync(readBuf(f), { level: 9 })).length));
 const kb = (n) => (n / 1024).toFixed(1) + 'K';
-for (const f of [shell[0], game[0], scene[0], gfx[0], pageGfx[0], ...shared, 'index.html']) {
-  if (!f) continue;
-  console.log('     ' + f.padEnd(34) + kb(fs.statSync(path.join(DIST, f)).size).padStart(8) +
-    ' raw  ' + kb(gz(f)).padStart(8) + ' gzip');
-}
+gzList.forEach((f, i) => {
+  console.log('     ' + f.padEnd(34) + kb(readBuf(f).length).padStart(8) +
+    ' raw  ' + kb(gzSizes[i]).padStart(8) + ' gzip');
+});
 /* GitHub limits only (owner decision 2026-11-09): a file must stay under 50 MiB */
 if (fs.statSync(path.join(DIST, game[0])).size > 50 * 1024 * 1024) fail('game chunk over 50 MiB');
 if (fs.statSync(path.join(DIST, shell[0])).size > 400 * 1024) fail('shell chunk over 400KB');

@@ -49,10 +49,13 @@ if (!isMainThread && workerData?.exoWorker) {
   } else {
     let next = 0;
     await Promise.all(Array.from({ length: par }, () => new Promise((done) => {
+      let ended = false, closing = false;
+      const fin = () => { if (!ended) { ended = true; done(); } };
       const w = new Worker(new URL(import.meta.url), { workerData: { exoWorker: true } });
-      const send = () => { if (next < jobs.length) w.postMessage(jobs[next++]); else w.terminate().then(done); };
+      const send = () => { if (next < jobs.length) w.postMessage(jobs[next++]); else { closing = true; w.terminate().then(fin); } };
       w.on('message', (m) => { const j = jobs[m.idx]; if (m.err) { console.error(j.a, m.err); process.exitCode = 1; } else byAtk.get(j.a)[j.seed - 1] = m.r; send(); });
-      w.on('error', (e) => { console.error(String(e)); process.exitCode = 1; done(); });
+      w.on('error', (e) => { console.error(String(e)); process.exitCode = 1; fin(); });
+      w.on('exit', (code) => { if (!closing && code) process.exitCode = 1; fin(); });
       send();
     })));
   }

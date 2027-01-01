@@ -6,17 +6,19 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { stripTypeScriptTypes } from 'node:module';
+import { threadId } from 'node:worker_threads';
 
 /* Share the content-addressed strip cache with tests/lib/src.mjs so check,
    build, verify and suites strip each unchanged .ts file once per Node version. */
 const STRIP_DIR = path.join(process.env.NEU_GATE_DIR || path.join(os.homedir(), '.cache', 'neu-gate'), 'strip-' + process.version);
+let stripDirReady = false;
 function stripCached(src) {
   const out = path.join(STRIP_DIR, crypto.createHash('sha1').update(src).digest('hex') + '.js');
   try { const c = fs.readFileSync(out, 'utf8'); if (c.length === src.length) return c; } catch {}
   const js = stripTypeScriptTypes(src);
   try {
-    fs.mkdirSync(STRIP_DIR, { recursive: true });
-    const tmp = out + '.' + process.pid;
+    if (!stripDirReady) { fs.mkdirSync(STRIP_DIR, { recursive: true }); stripDirReady = true; }
+    const tmp = out + '.' + process.pid + '.' + threadId;
     fs.writeFileSync(tmp, js);
     fs.renameSync(tmp, out);
   } catch {}

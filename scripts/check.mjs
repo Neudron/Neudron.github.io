@@ -20,7 +20,9 @@
  * admitting syntax run-all's regexes miss.
  */
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { execFileSync, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import * as acorn from 'acorn';
@@ -28,6 +30,11 @@ import { readSource } from './lib/source.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SKIP = new Set(['js/page/scene.ts']);
+/* Content-addressed clean-parse cache (keyed by acorn version + parse mode + stripped text).
+   Only clean ES2020 passes are cached; errors always re-parse and self-test always runs. */
+const CHECK_DIR = path.join(process.env.NEU_GATE_DIR || path.join(os.homedir(), '.cache', 'neu-gate'), 'check-' + acorn.version);
+let checkDirReady = false;
+const checkKey = (src, mod) => crypto.createHash('sha1').update(mod ? 'm\0' : 's\0').update(src).digest('hex');
 
 const MUST_THROW = {
   'logical assignment (ES2021)': 'var a = 1; a ||= 2;',
@@ -87,17 +94,28 @@ for (const { file, missing } of rels) {
   try { src = readSource(path.join(ROOT, file)); } // .ts → type-stripped JS
   catch (e) { errors.push(`${file}: ${e.message}`); continue; }
   checked++;
-  try { parseES2020(src, /^js\/(render|exo|polt|scal|dungeon|mage)\//.test(file)); }
+  /* Fail fast on commit if removed AI-generated art path re-enters js/ (same rule as build.mjs & fixes926). */
+  if (/img\/act4\/original\//.test(src)) { errors.push(`${file}: removed AI-generated art path img/act4/original/`); continue; }
+  const mod = /^js\/(render|exo|polt|scal|dungeon|mage)\//.test(file);
+  const stamp = path.join(CHECK_DIR, checkKey(src, mod));
+  if (fs.existsSync(stamp)) continue;
+  try { parseES2020(src, mod); }
   catch (e) {
     /* "Redefinition of property": acorn's EC5 enforces 2009 strict dup-key
        rules that engines stopped enforcing (ES2015 Annex B; verified on
        node 24 for data dupes AND data+accessor mixes). Gate matches 2026
        browsers, not 2009: ignore this one message (dev.js's double
        `take:` is therefore clean by decision — see ledger 2026-11-06). */
-    if (/Redefinition of property/.test(e.message)) continue;
-    const loc = e.loc ? `${e.loc.line}:${e.loc.column}` : '?';
-    errors.push(`${file}:${loc}: ${e.message}`);
+    if (!/Redefinition of property/.test(e.message)) {
+      const loc = e.loc ? `${e.loc.line}:${e.loc.column}` : '?';
+      errors.push(`${file}:${loc}: ${e.message}`);
+      continue;
+    }
   }
+  try {
+    if (!checkDirReady) { fs.mkdirSync(CHECK_DIR, { recursive: true }); checkDirReady = true; }
+    fs.writeFileSync(stamp, '');
+  } catch {}
 }
 if (!checked && !errors.length) {
   console.error('check: nothing to check (inputs gitignored or skipped?)');
