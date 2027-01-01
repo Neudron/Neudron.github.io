@@ -84,7 +84,7 @@
   function flush(g: any, ink: Uint32Array, thick: number, moat = 0) {
     if (x1 < x0 || y1 < y0) { clear(); return; }
     x0 = Math.max(0, x0 - moat); y0 = Math.max(0, y0 - moat); x1 = Math.min(W - 1, x1 + moat); y1 = Math.min(H - 1, y1 + moat);
-    if (!pad) { pad = document.createElement('canvas'); pad.width = W; pad.height = H; padG = pad.getContext('2d', { willReadFrequently: true }); im = padG.createImageData(W, H); px = new Uint32Array(im.data.buffer); }
+    if (!pad) { pad = document.createElement('canvas'); pad.width = W; pad.height = H; padG = pad.getContext('2d'); im = padG.createImageData(W, H); px = new Uint32Array(im.data.buffer); }
     const M = Uint8Array.from(mat), C = Uint8Array.from(back), black = ink[VOID], I = id, X = px, w0 = W, h0 = H, xa = x0, xb = x1, yb = y1, far = thick < 2 ? 1 : thick;
     for (let y = y0; y <= yb; y++) for (let x = xa, i = y * w0 + xa; x <= xb; x++, i++) {
       const v = I[i]; if (v === 0) continue;
