@@ -123,12 +123,14 @@ import { SRC as E4 } from '../exo/gfx/post.ts';
       setTimeout(ask, 30);
     };
     const later = [STONE, HALL, ECTO, MAGE, S1, S2, S3, S4, S5, S6, S7, S8, E1, E2, E3, E4].flat();
-    let stir = performance.now();
-    for (const e of ['keydown', 'pointerdown', 'pointermove']) addEventListener(e, () => { stir = performance.now(); }, { capture: true, passive: true });
+    let stir = performance.now(); const held = new Set<string>();   /* a gamepad's key comes down once and does not repeat */
+    for (const on of ['keydown', 'keyup', 'blur', 'pointerdown', 'pointermove', 'wheel']) addEventListener(on, (e: any) => {
+      stir = performance.now(); if (on === 'keydown') held.add(e.code); else if (on === 'keyup') held.delete(e.code); else if (on === 'blur') held.clear();
+    }, { capture: true, passive: true });
     const next = (): void => {
       if (!later.length) return;
       const at = NEU.kernel?.current();
-      if ((at && at !== 'engine') || performance.now() - stir < 1500) { setTimeout(next, 300); return; }
+      if ((at && at !== 'engine') || held.size || performance.now() - stir < 1500) { setTimeout(next, 300); return; }
       link(GlProgram.from(later.shift()!), next);
     };
     const first = [new DefaultBatcher({ maxTextures: renderer.limits.maxBatchableTextures }).shader.glProgram /* the one Pixi shares */, renderer.renderPipes.graphics?._adaptor?.shader?.glProgram, ...[LIGHT, GRADE].flat().map((src) => GlProgram.from(src))].filter(Boolean);
@@ -155,7 +157,7 @@ import { SRC as E4 } from '../exo/gfx/post.ts';
         if (!caveat) { notice(); return; }
       }
     }
-    prelink(app.renderer);
+    try { prelink(app.renderer); } catch (_) { /* they are built when they are first drawn */ }
     let contextLost = false;
     const lost = (): boolean => contextLost || !!(app.renderer as any).gl?.isContextLost?.();
     const roots = new Map<string, Container>();
