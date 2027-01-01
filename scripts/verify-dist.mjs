@@ -172,6 +172,8 @@ const local = [...html.matchAll(/href="([^"#?:]+)"/g)].map((m) => m[1]);
 for (const h of new Set(local)) {
   if (!exists(h) && !exists(h.replace(/\/$/, '') + '/index.html')) fail('broken local href: ' + h);
 }
+/* a stylesheet named by a script is not renamed by the build and 404s */
+for (const m of html.matchAll(/["'](css\/[^"']+\.css)["']/g)) if (!exists(m[1])) fail('missing stylesheet: ' + m[1]);
 if (!process.exitCode) ok('every local href resolves inside dist');
 
 /* 6. Manifest icons and saved-game schema are still real. */
