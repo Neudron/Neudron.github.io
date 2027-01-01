@@ -167,10 +167,10 @@
     if (c > 0) {                                           /* the glass goes round the claws, then all the way down the seam */
       g.strokeStyle = LINE; g.lineJoin = 'bevel';
       const hx = W / 2, hy = p.y - 24 * u;
-      for (let i = 0; i < 13; i++) {
-        const a = i / 13 * 6.283 + rnd(i) * 0.4, len = (50 + rnd(i + 20) * 190) * u * out(clamp(c * 1.6));
-        g.lineWidth = (i % 3 ? 1 : 2) * u; g.beginPath(); g.moveTo(hx, hy);
-        for (let j = 1; j < 6; j++) g.lineTo(hx + Math.cos(a + (rnd(i * 7 + j) - 0.5) * 0.35) * len * j / 5, hy + Math.sin(a + (rnd(i * 7 + j) - 0.5) * 0.35) * len * j / 5);
+      for (let i = 0; i < 11; i++) {
+        const a = i / 11 * 6.283 + rnd(i) * 0.4, len = (130 + rnd(i + 20) * 190) * u * out(clamp(c * 1.6));
+        g.lineWidth = (i % 3 ? 1 : 2) * u; g.beginPath();      /* from outside the claws: they have to stay readable */
+        for (let j = 2; j < 6; j++) g.lineTo(hx + Math.cos(a + (rnd(i * 7 + j) - 0.5) * 0.35) * len * j / 5, hy + Math.sin(a + (rnd(i * 7 + j) - 0.5) * 0.35) * len * j / 5);
         g.stroke();
       }
       const open = (1 + c * c * 9) * u, reach = out(clamp(c * 1.3)) * H, L: P[] = [], R: P[] = [];
@@ -234,7 +234,7 @@
   /* ── sound: what the bosses already use ─────────────────────────── */
   const CUES: [number, string, number][] = [[0, 'polt/flood', 0.8], [MELT, 'scal/dash-wind', 0.7], [ARMS, 'polt/claw-wind', 0.9], [ARMS + 0.05, 'polt/claw-swing', 0.8], [MORPH, 'scal/darken', 0.8],
     [ROAR, 'polt/roar', 1], [WHIRL, 'scal/dash-go-1', 0.8], [GRIP - 0.3, 'polt/claw-sweep', 0.9], [GRIP + 0.1, 'polt/crumble', 1], [RIP, 'exo/twins-shatter', 1], [RIP, 'scal/break', 0.8],
-    [RIP + 0.1, 'polt/fall', 0.7], [RIP + FALL, 'polt/boom', 0.9]];
+    [RIP + 0.1, 'polt/fall', 0.7]];
   function sound(name: string, vol: number) {
     const S = NEU.settings;
     if (S && S.muted) return;
@@ -250,7 +250,7 @@
     view.className = 'crack-view'; view.hidden = true; document.body.appendChild(view);
     document.body.classList.add('is-flood');
     const act = q.act = { melt: 0, yaw: 0, lift: 0, size: 1, dark: 0, fig: null as any, rip: -1, ink: 1, bg: 0, tear: (y: number) => tear(y * H, H) * (H / 360) / W };
-    let t = 0, last = performance.now(), cue = 0, entered = false, landed = 0, half = 0, over = false;
+    let t = 0, last = performance.now(), cue = 0, entered = false, dropped = 0, landed = 0, half = 0, over = false;
     const key = (e: any) => {
       if (e.type === 'keydown' && !/^(z|x|enter|escape| )$/i.test(e.key)) return;
       if (t >= RIP) return;
@@ -279,9 +279,10 @@
         if (act.rip < FALL) drawFall(v, W, H, act.rip, hero);
         else {
           const P0 = NEU.plat, h = P0 && P0.hero && P0.hero(), at = P0 && P0.spawnScreen && P0.spawnScreen('d0');
-          if (!landed) { landed = t; if (h) { h.y -= 64; h.vy = 320; } if (NEU.juice && NEU.juice.hit) NEU.juice.hit('large'); }
-          drawLanding(v, W, H, t - landed, at ? at.x / cell : W / 2, at ? at.y / cell : H * 0.66, calm);
-          if (t - landed > AFTER) { stop(); return; }
+          if (!dropped) { dropped = t; v.clearRect(0, 0, W, H); if (h) { h.y -= 96; h.vy = 320; } }
+          if (!landed && (!h || t - dropped > 1 || (t - dropped > 0.05 && h.onGround))) { landed = t; sound('polt/boom', 0.9); if (NEU.juice && NEU.juice.hit) NEU.juice.hit('large'); }
+          if (landed) drawLanding(v, W, H, t - landed, at ? at.x / cell : W / 2, at ? at.y / cell : H * 0.66, calm);
+          if (landed && t - landed > AFTER) { stop(); return; }
         }
       }
       requestAnimationFrame(frame);
