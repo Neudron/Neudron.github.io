@@ -80,8 +80,9 @@
 
   /* ── THE RIFT ────────────────────────────────────────────────────
      The chrome runs out of the crack and floods the window: scene.ts draws
-     it, lifted over the page by is-flood. The box (z 82) blocks clicks, and
-     turns opaque before the hand-off so a lost context cannot show through. */
+     it, lifted over the page by is-flood. The box (z 82) blocks clicks; at
+     the hand-off it turns opaque and drops to 75, over the page and under
+     the dungeon (.plat, 76), so the home page cannot ghost through the sky. */
   var GROW = 1000, FADE = 520;
   function rift(done) {
     var box = document.createElement('div'), q = cube(), t0, entered = false;
@@ -90,17 +91,19 @@
     document.body.appendChild(box);
     function finish() {
       if (q) { q.flood(0); document.body.classList.remove('is-flood'); }
-      if (box.parentNode) box.parentNode.removeChild(box);
     }
-    function enter() { if (entered) return; entered = true; box.style.background = '#08080B'; done(); }
+    function enter() {
+      if (entered) return;
+      entered = true; box.style.background = '#08080B'; box.style.zIndex = '75';
+      done(function () { if (box.parentNode) box.parentNode.removeChild(box); });
+    }
     if (reducedMotion()) {
       q = null;
       box.style.background = '#08080B';
       box.style.opacity = '0';
       box.style.transition = 'opacity .25s ease';
       window.setTimeout(function () { box.style.opacity = '1'; }, 20);
-      window.setTimeout(function () { enter(); box.style.opacity = '0'; }, 320);
-      window.setTimeout(finish, 700);
+      window.setTimeout(function () { enter(); }, 320);
       return;
     }
     if (!q) { box.style.background = '#08080B'; window.setTimeout(function () { enter(); finish(); }, 400); return; }
@@ -161,10 +164,11 @@
     /* allow the portal to pop for a beat before it swallows everything */
     timer = window.setTimeout(function () {
       timer = null;
-      rift(function () {
+      rift(function (drop) {
         skyCine(function () {
           transitioning = false;
           enterDungeon();
+          window.setTimeout(drop, 400);   /* the sky's own fade */
         });
       });
     }, reducedMotion() ? 0 : 380);
