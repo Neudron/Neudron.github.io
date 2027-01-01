@@ -232,13 +232,12 @@ function bakeRot(src: HTMLCanvasElement, frames: number, fw: number, fh: number,
       const ox0 = d * evenCell;
       for (let y = 0; y < evenCell; y++) {
         const dy = y + 0.5 - half;
-        const baseSx = (0.5 - half) * ca - dy * sa + scx;
-        const baseSy = (0.5 - half) * sa + dy * ca + scy;
         const oRow = (oy0 + y) * ow + ox0;
-        let sxF = baseSx, syF = baseSy;
-        for (let x = 0; x < evenCell; x++, sxF += ca, syF += sa) {
-          const sx = Math.floor(sxF);
-          const sy = Math.floor(syF);
+        for (let x = 0; x < evenCell; x++) {
+          /* not accumulated: summed rounding error moves floor() across pixel edges */
+          const dx = x + 0.5 - half;
+          const sx = Math.floor(dx * ca - dy * sa + scx);
+          const sy = Math.floor(dx * sa + dy * ca + scy);
           if (sx < 0 || sy < 0 || sx >= fw || sy >= fh) continue;
           const siP = (sy0 + sy) * sw + sx;
           const si = siP << 2;

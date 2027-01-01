@@ -119,36 +119,29 @@ export function makeAtlas() {
     }
     const buf = scratchBuf, clean = scratchClean, n = scratchN;
     buf.fill(-1, 0, total);
-    const cos = Math.cos(phi), sin = Math.sin(phi), half = size * 0.5, invS = 1 / s;
+    const cos = Math.cos(phi), sin = Math.sin(phi), half = size * 0.5;
     const far = a.reach * s + 1, far2 = far * far;
     const y0 = Math.max(0, Math.floor(half - far)), y1 = Math.min(size, Math.ceil(half + far));
     const x0 = Math.max(0, Math.floor(half - far)), x1 = Math.min(size, Math.ceil(half + far));
     const aw = a.w, ah = a.h, apx = a.px, apy = a.py;
-    const third = 1 / 3, sixth = 1 / 6;
-    const stepX = invS * third, duX = stepX * cos, dvX = -stepX * sin * flip;
-    const duY = stepX * sin, dvY = stepX * cos * flip;
     for (let y = y0; y < y1; y++) {
       const cyOff = y + 0.5 - half, cy2 = cyOff * cyOff, rowOff = y * size;
-      const baseY = (y + sixth - half) * invS;
       for (let x = x0; x < x1; x++) {
         const cxOff = x + 0.5 - half;
         if (cxOff * cxOff + cy2 > far2) continue;
         n[0] = n[1] = n[2] = n[3] = n[4] = n[5] = n[6] = n[7] = 0;
         let hit = 0;
-        const baseX = (x + sixth - half) * invS;
-        let ru = apx + baseX * cos + baseY * sin;
-        let rv = apy + (baseY * cos - baseX * sin) * flip;
+        /* not accumulated: summed rounding error moves floor() across art pixels */
         for (let j = 0; j < 3; j++) {
-          let u = ru, v = rv;
+          const dy = (y + (j + 0.5) / 3 - half) / s;
           for (let i = 0; i < 3; i++) {
-            const ui = Math.floor(u), vi = Math.floor(v);
-            if (ui >= 0 && vi >= 0 && ui < aw && vi < ah) {
-              const c = frame[vi * aw + ui];
+            const dx = (x + (i + 0.5) / 3 - half) / s;
+            const u = Math.floor(apx + dx * cos + dy * sin), v = Math.floor(apy + (dy * cos - dx * sin) * flip);
+            if (u >= 0 && v >= 0 && u < aw && v < ah) {
+              const c = frame[v * aw + u];
               if (c >= 0) { n[c]++; hit++; }
             }
-            u += duX; v += dvX;
           }
-          ru += duY; rv += dvY;
         }
         if (hit < 4) continue;
         let best = 0, bestN = n[0];

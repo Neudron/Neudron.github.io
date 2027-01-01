@@ -70,7 +70,7 @@ export function derive(src: Sheet, key: string, paint: (px: Uint8ClampedArray, w
   }
   paint(d.data, w, h); g.putImageData(d, 0, 0);
   const source = new CanvasSource({ resource: c, scaleMode: 'nearest' });
-  const s: Sheet = { ready: true, w: src.w, h: src.h, canvas: c, pixels: d.data, frames: src.frames.map((f) => new Texture({ source, frame: f.frame.clone() })) };
+  const s: Sheet = { ready: true, w: src.w, h: src.h, canvas: c, frames: src.frames.map((f) => new Texture({ source, frame: f.frame.clone() })) };
   by.set(key, s); left -= performance.now() - t0; return s;
 }
 /** 64 headings */
