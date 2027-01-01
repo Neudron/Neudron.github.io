@@ -1,15 +1,15 @@
 /* crack-duel.ts: throw the broken sword — the whole cube & its big void arms swat it away!
    ───────────────────────────────────────────────────────────────────
    The sword broke in Act I, so you THROW the broken hilt at the cube's
-   bleeding corner. The whole 3D cube twists/spins and its massive void
-   arms (the exact same arms from crack-cine.ts) burst out from the cube's
-   shoulders to swat, bat, catch-and-fling, or spin-deflect it back at you:
+   bleeding corner. As it approaches, the cube's massive void arms emerge
+   from behind the glass and coil back in anticipation, then smoothly whip
+   through to swat, bat, catch-and-fling, or spin-deflect it back at you:
      Round 1: right-swat -> left-swat -> HIT 1!
      Round 2: cube-spin -> double-shove -> right-swat -> HIT 2!
      Round 3: left-swat -> claw-flick -> cube-spin -> double-shove -> HIT 3!
 
    Click / press Enter during the glowing return window to volley it
-   right back faster. Miss a volley and it returns safely to your hand. */
+   right back. Miss a volley and it returns safely to your hand. */
 (function () {
   'use strict';
   const NEU: any = window.NEU = window.NEU || {};
@@ -39,14 +39,18 @@
 
   let phase: Phase = 'sleep', t = 0, span = 0, round = -1, stepIdx = 0, misses = 0;
   let wound: any = null, H = 720, from = { x: 0, y: 0 }, to = { x: 0, y: 0 }, pos = { x: 0, y: 0 }, spin = 0;
-  let kind: ParryKind = 'right-swat', rally = 0, cue = '', impactAt = 0, impactKind: ParryKind = 'right-swat';
+  let kind: ParryKind = 'right-swat', rally = 0, cue = '', impactKind: ParryKind = 'right-swat';
+  let parryClock = 999, parryDur = 1150;
   let trailPts: { x: number; y: number }[] = [];
   let cv: HTMLCanvasElement | null = null, g: any = null, drawn = false;
   let pendingHit = false;
 
   const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
   const mix = (a: number, b: number, k: number) => a + (b - a) * k;
+  const in2 = (k: number) => { const c = clamp(k); return c * c; };
   const out3 = (k: number) => 1 - Math.pow(1 - clamp(k), 3);
+  const inOut3 = (k: number) => { const c = clamp(k); return c < 0.5 ? 4 * c * c * c : 1 - Math.pow(-2 * c + 2, 3) / 2; };
+  const backOut = (k: number) => { const c = clamp(k), s = 1.35; return 1 + (s + 1) * Math.pow(c - 1, 3) + s * Math.pow(c - 1, 2); };
   const calm = () => !!(NEU.motion && NEU.motion.reduced());
   const sound = (n: string, v: number) => { const A = NEU.crackCine && NEU.crackCine.art; if (A) A.sound(n, v / 0.7); };
   const say = (s: string) => { if (s !== cue) { cue = s; if (NEU.crack && NEU.crack.cue) NEU.crack.cue(s); } };
@@ -54,6 +58,10 @@
   function needParries() {
     const base = ROUNDS[clamp(round, 0, 2)].length;
     return Math.max(1, base - Math.min(misses, base - 1));
+  }
+  function nextKind(): ParryKind | null {
+    const seq = ROUNDS[clamp(round, 0, 2)], req = needParries();
+    return stepIdx < req ? seq[stepIdx % seq.length] : null;
   }
   function go(p: Phase, ms = Infinity) { phase = p; t = 0; span = ms; }
 
@@ -69,15 +77,15 @@
     /* Counter-volley while the parried sword is coming back! */
     if (phase === 'return' || phase === 'volley') {
       const k = phase === 'volley' ? 1 : t / Math.max(1, span);
-      if (k < 0.32) return 'busy';
+      if (k < 0.35) return 'busy';
       rally++;
       from = { x: pos.x, y: pos.y };
       to = { x: c.x, y: c.y };
       trailPts = [];
-      const flyMs = Math.max(165, (calm() ? 340 : 255) - rally * 26);
-      sound('scal/shield-hit-' + (1 + (rally % 3)), 0.85);
-      sound('exo/kit-snap', 0.5);
-      if (NEU.juice) NEU.juice.hit(rally >= 2 ? 'medium' : 'small');
+      const flyMs = Math.max(320, (calm() ? 480 : 410) - rally * 24);
+      sound('scal/shield-hit-' + (1 + (rally % 3)), 0.8);
+      sound('exo/kit-snap', 0.45);
+      if (NEU.juice) NEU.juice.hit('small');
       say('nice return! keep it up!');
       go('fly', flyMs);
       return 'volley';
@@ -88,21 +96,22 @@
     from = { x: sx, y: sy };
     to = { x: c.x, y: c.y };
     trailPts = [];
-    const flyMs = calm() ? 360 : 270;
-    sound('polt/claw-wind', 0.75);
+    const flyMs = calm() ? 500 : 430;
+    sound('polt/claw-wind', 0.7);
     go('fly', flyMs);
     return 'throw';
   }
 
   /* Sword arrives at the corner: the whole 3D cube shoves/spins and its big void arms swat it away! */
   function arrive() {
-    const seq = ROUNDS[clamp(round, 0, 2)], req = needParries();
-    if (stepIdx < req) {
-      kind = seq[stepIdx % seq.length];
+    const upcoming = nextKind();
+    if (upcoming) {
+      kind = upcoming;
       impactKind = kind;
-      impactAt = performance.now();
+      parryClock = 0;
+      parryDur = calm() ? 1250 : 1150;
       stepIdx++;
-      const ang = (0.14 + ((stepIdx % 3) - 1) * 0.26) * Math.PI;
+      const ang = (0.14 + ((stepIdx % 3) - 1) * 0.24) * Math.PI;
       const dist = Math.min(innerWidth * 0.26, H * 0.34);
       to = {
         x: clamp(wound.x + Math.cos(ang) * dist, 90, innerWidth - 90),
@@ -111,29 +120,29 @@
       from = { x: wound.x, y: wound.y };
       trailPts = [];
 
-      /* Physically shove / twist / spin the WHOLE 3D cube dramatically! */
+      /* Weighty, smooth 3D cube impulse */
       const Q = NEU.cubeCrack;
       if (Q && Q.shove) {
-        if (kind === 'right-swat')        Q.shove(-8.2, -2.4, 1.0);
-        else if (kind === 'left-swat')    Q.shove(8.8, 2.2, 1.0);
-        else if (kind === 'double-shove') Q.shove(-3.2, -5.0, 1.0);
-        else if (kind === 'cube-spin')    Q.shove(21.5, -3.2, 1.0);
-        else                              Q.shove(-5.5, 3.2, 1.0);
+        if (kind === 'right-swat')        Q.shove(-6.4, -2.0, 0.9);
+        else if (kind === 'left-swat')    Q.shove(6.8, 1.8, 0.9);
+        else if (kind === 'double-shove') Q.shove(-2.6, -4.0, 1.0);
+        else if (kind === 'cube-spin')    Q.shove(16.0, -2.4, 1.0);
+        else                              Q.shove(-4.4, 2.4, 0.85);
       } else if (NEU.squashCube) NEU.squashCube();
-      if (Q && Q.drip) Q.drip(6);
-      if (NEU.juice) NEU.juice.hit(kind === 'double-shove' || kind === 'cube-spin' ? 'large' : 'medium');
+      if (Q && Q.drip) Q.drip(5);
+      if (NEU.juice) NEU.juice.hit(kind === 'double-shove' || kind === 'cube-spin' ? 'medium' : 'small');
 
-      if (kind === 'double-shove') { sound('polt/bat', 0.9); sound('polt/claw-swing', 0.8); }
-      else if (kind === 'cube-spin') sound('exo/thanatos-whip', 0.65);
-      else if (kind === 'claw-flick') { sound('polt/stick', 0.85); sound('exo/kit-snap', 0.7); }
-      else { sound('polt/bat', 0.85); sound('polt/claw-swing', 0.75); }
+      if (kind === 'double-shove') { sound('polt/bat', 0.85); sound('polt/claw-swing', 0.75); }
+      else if (kind === 'cube-spin') sound('exo/thanatos-whip', 0.6);
+      else if (kind === 'claw-flick') { sound('polt/stick', 0.8); sound('exo/kit-snap', 0.65); }
+      else { sound('polt/bat', 0.8); sound('polt/claw-swing', 0.7); }
       say(PARRY_CUE[kind]);
-      go('parry', calm() ? 220 : kind === 'claw-flick' ? 230 : 165);
+      go('parry', calm() ? 280 : kind === 'claw-flick' ? 320 : 230);
     } else {
       sound(['polt/cut', 'scal/rend-cut', 'giga-hit'][clamp(round, 0, 2)], [0.9, 0.8, 0.95][clamp(round, 0, 2)]);
       pendingHit = true;
       stepIdx = 0; rally = 0; trailPts = [];
-      go('stun', 240);
+      go('stun', 280);
     }
   }
 
@@ -144,52 +153,57 @@
     const c = live || (busy ? wound : null);
     if (!C || C.opened || !c || c.y < 0 || c.y > H) { sleep(); return; }
     wound = c;
-    if (round !== C.clicks) { round = Math.min(2, C.clicks); stepIdx = 0; misses = 0; rally = 0; trailPts = []; go('idle'); }
+    if (round !== C.clicks) { round = Math.min(2, C.clicks); stepIdx = 0; misses = 0; rally = 0; trailPts = []; parryClock = 999; go('idle'); }
     if (phase === 'sleep') { go('idle'); say(IDLE_CUE[round]); }
 
-    t += dt * 1000;
+    /* Respect hit-stop so the impact frame holds cleanly without jumping */
+    const stepMs = (NEU.juice && NEU.juice.frozen && NEU.juice.frozen()) ? dt * 150 : dt * 1000;
+    t += stepMs;
+    if (parryClock < parryDur) parryClock += stepMs;
+
     if (phase === 'idle') {
       pos = { x: at.x, y: at.y };
       say(IDLE_CUE[round]);
     } else if (phase === 'fly') {
-      const k = clamp(t / span);
+      const k = clamp(t / span), ek = inOut3(k);
       pos = {
-        x: mix(from.x, wound.x, k),
-        y: mix(from.y, wound.y, k) - Math.sin(k * Math.PI) * H * 0.10
+        x: mix(from.x, wound.x, ek),
+        y: mix(from.y, wound.y, ek) - Math.sin(k * Math.PI) * H * 0.11
       };
       trailPts.push({ x: pos.x, y: pos.y });
-      if (trailPts.length > 7) trailPts.shift();
-      spin += dt * (calm() ? 420 : 1450 + rally * 200);
+      if (trailPts.length > 8) trailPts.shift();
+      spin += (stepMs / 1000) * (calm() ? 360 : 1080 + rally * 140);
       if (t >= span) arrive();
     } else if (phase === 'parry') {
-      /* On claw-flick, hold the sword in the big claw right beside the corner before flinging it */
-      pos = { x: wound.x + 28, y: wound.y + 8 };
+      const pk = clamp(t / span);
+      const j = kind === 'claw-flick' && !calm() ? Math.sin(t * 0.06) * 3 : 0;
+      pos = { x: wound.x + mix(12, 30, out3(pk)) + j, y: wound.y + 6 - j };
       if (t >= span) {
-        const retMs = Math.max(360, (calm() ? 780 : 540) - rally * 40);
+        const retMs = Math.max(580, (calm() ? 940 : 760) - rally * 45);
         go('return', retMs);
       }
     } else if (phase === 'return') {
-      const k = out3(t / span);
+      const k = clamp(t / span), ek = out3(k);
       pos = {
-        x: mix(from.x, to.x, k),
-        y: mix(from.y, to.y, k) - Math.sin(clamp(t / span) * Math.PI) * H * 0.13
+        x: mix(from.x, to.x, ek),
+        y: mix(from.y, to.y, ek) - Math.sin(k * Math.PI) * H * 0.14
       };
       trailPts.push({ x: pos.x, y: pos.y });
-      if (trailPts.length > 6) trailPts.shift();
-      spin -= dt * (calm() ? 360 : 1200 + rally * 160);
-      if (t >= span) go('volley', calm() ? 760 : 480);
+      if (trailPts.length > 7) trailPts.shift();
+      spin -= (stepMs / 1000) * (calm() ? 300 : 920 + rally * 120);
+      if (t >= span) go('volley', calm() ? 960 : 680);
     } else if (phase === 'volley') {
-      const bob = calm() ? 0 : Math.sin(t * 0.028) * 5;
+      const bob = calm() ? 0 : Math.sin(t * 0.016) * 5;
       pos = { x: to.x, y: to.y + bob };
-      spin -= dt * (calm() ? 180 : 560);
+      spin -= (stepMs / 1000) * (calm() ? 160 : 420);
       if (t >= span) {
         misses++; stepIdx = 0; rally = 0; trailPts = [];
         sound('scal/graze', 0.7);
         say('missed the volley! throw it again!');
-        go('miss', 380);
+        go('miss', 480);
       }
     } else if (phase === 'miss') {
-      const k = out3(t / span);
+      const k = inOut3(t / span);
       pos = { x: mix(to.x, at.x, k), y: mix(to.y, at.y, k) };
       if (t >= span) go('idle');
     } else if (phase === 'stun') {
@@ -207,13 +221,13 @@
 
   function sleep() {
     if (phase !== 'sleep') phase = 'sleep';
-    pendingHit = false; cue = ''; trailPts = [];
+    pendingHit = false; cue = ''; trailPts = []; parryClock = 999;
     if (drawn && g && cv) { g.clearRect(0, 0, cv.width, cv.height); drawn = false; }
   }
 
   function hold() {
     if (phase === 'fly' || phase === 'parry' || phase === 'return' || phase === 'volley' || phase === 'miss') {
-      return { x: pos.x, y: pos.y, spin, trail: phase === 'fly' || phase === 'return' ? 1 : 0.45 };
+      return { x: pos.x, y: pos.y, spin, trail: phase === 'fly' || phase === 'return' ? 0.9 : 0.35 };
     }
     return null;
   }
@@ -235,81 +249,107 @@
     return o;
   }
 
-  /* Draw the cube's MASSIVE void arms (using crack-cine.ts's exact arm() rig) swatting the sword away! */
-  function drawBigArms(A: any, W: number, h: number, cell: number, u: number, pk: number) {
+  /* Smooth anticipation wind-up + eased whip-through + held follow-through + graceful retract */
+  function armPoseAt(mode: ParryKind, side: number, sw: number, cx: number, cy: number, hw: number, wx: number, wy: number, u: number, flickClamp: boolean) {
+    const sx = cx + side * hw * 0.88, sy = cy + hw * 0.04;
+    let hx = wx, hy = wy, a = 0.2, z = 2.55, curl = 0.12, bend = 0.65, turn = -1;
+
+    if (mode === 'right-swat') {
+      hx = mix(cx - hw * 0.18, wx + 132 * u, sw);
+      hy = mix(cy + hw * 0.72, wy - 48 * u, sw);
+      a = mix(-1.2, 0.42, sw); z = 2.7; curl = 0.06; bend = 0.58; turn = -1;
+    } else if (mode === 'left-swat') {
+      hx = mix(cx - hw * 1.65, wx + 102 * u, sw);
+      hy = mix(cy - hw * 0.42, wy + 24 * u, sw);
+      a = mix(2.4, 0.22, sw); z = 2.65; curl = 0.1; bend = 0.8; turn = 1;
+    } else if (mode === 'double-shove') {
+      hx = side > 0 ? mix(wx - 28 * u, wx + 124 * u, sw) : mix(cx - hw * 1.4, wx + 44 * u, sw);
+      hy = side > 0 ? mix(wy - 72 * u, wy - 24 * u, sw) : mix(wy + 64 * u, wy + 30 * u, sw);
+      a = side > 0 ? -0.32 : 0.46; z = 2.6; curl = 0.04; bend = 0.7; turn = -1;
+    } else if (mode === 'cube-spin') {
+      const ang = sw * Math.PI * 1.02 * side;
+      hx = cx + Math.cos(ang - 0.35) * (hw + 126 * u) * side;
+      hy = cy + Math.sin(ang) * 90 * u + hw * 0.14;
+      a = side > 0 ? 0.12 : 3.0; z = 2.55; curl = 0.08; bend = 0.48; turn = -1;
+    } else {
+      const j = flickClamp && !calm() ? Math.sin(parryClock * 0.06) * 3 * u : 0;
+      hx = mix(wx + 18 * u + j, wx + 132 * u, sw);
+      hy = mix(wy + 4 * u - j, wy - 48 * u, sw);
+      a = mix(0.5, -0.42, sw); z = 2.8; curl = flickClamp ? 1.15 : 0.04; bend = 0.62; turn = -1;
+    }
+    return { sx, sy, h: { x: hx, y: hy, a, z, curl, wig: 0, bend, turn, lag: 0 } };
+  }
+
+  function drawBigArms(A: any, W: number, h: number, cell: number, u: number) {
     if (!A.arm) return;
     const box = NEU.cubeCrack && NEU.cubeCrack.box ? NEU.cubeCrack.box() : { x: wound.x - 90, y: wound.y - 90, half: 110 };
     const cx = box.x / cell, cy = box.y / cell, hw = box.half / cell;
     const wx = wound.x / cell, wy = wound.y / cell;
-    const grow = pk < 0.14 ? out3(pk / 0.14) : pk > 0.72 ? 1 - (pk - 0.72) / 0.28 : 1;
-    if (grow <= 0.04) return;
-    /* Clip upper-arm shoulders cleanly behind the 3D cube hull */
     const ch = hw * 0.92;
     const hide = [[cx - ch, cy - ch], [cx + ch, cy - ch], [cx + ch, cy + ch], [cx - ch, cy + ch]];
 
-    const mkArm = (side: number, k: number) => {
-      const sw = out3(clamp(k / 0.26));
-      const sx = cx + side * hw * 0.88, sy = cy + hw * 0.04;
-      let hx = wx, hy = wy, a = 0.2, z = 2.55, curl = 0.15, bend = 0.65, turn = -1;
-
-      if (impactKind === 'right-swat') {
-        /* Huge right void arm whips from low-center out to far upper-right in a massive backhand arc! */
-        hx = mix(cx - hw * 0.15, wx + 138 * u, sw);
-        hy = mix(cy + hw * 0.72, wy - 56 * u, sw);
-        a = mix(-1.25, 0.45, sw); z = 2.75; curl = 0.06; bend = 0.58; turn = -1;
-      } else if (impactKind === 'left-swat') {
-        /* Huge left void arm whips all the way across from far left to far right-bottom! */
-        hx = mix(cx - hw * 1.75, wx + 108 * u, sw);
-        hy = mix(cy - hw * 0.45, wy + 28 * u, sw);
-        a = mix(2.45, 0.22, sw); z = 2.7; curl = 0.1; bend = 0.82; turn = 1;
-      } else if (impactKind === 'double-shove') {
-        /* BOTH massive arms burst wide out from both sides of the cube and shove outward together! */
-        hx = side > 0 ? mix(wx - 24 * u, wx + 128 * u, sw) : mix(cx - hw * 1.45, wx + 46 * u, sw);
-        hy = side > 0 ? mix(wy - 76 * u, wy - 28 * u, sw) : mix(wy + 68 * u, wy + 34 * u, sw);
-        a = side > 0 ? -0.35 : 0.48; z = 2.65; curl = 0.04; bend = 0.72; turn = -1;
-      } else if (impactKind === 'cube-spin') {
-        /* Both arms fling wide outward like a cyclone as the whole 3D cube whips in a full spin! */
-        const ang = sw * Math.PI * 1.1 * side;
-        hx = cx + Math.cos(ang - 0.35) * (hw + 132 * u) * side;
-        hy = cy + Math.sin(ang) * 96 * u + hw * 0.15;
-        a = side > 0 ? 0.12 : 3.0; z = 2.6; curl = 0.08; bend = 0.48; turn = -1;
-      } else {
-        /* claw-flick: shoots straight to the sword, clamps shut with a shake, then flings wide open! */
-        const snap = clamp((k - 0.22) / 0.16);
-        const j = k < 0.22 ? Math.sin(k * 90) * 4 * u : 0;
-        hx = mix(wx + 16 * u + j, wx + 136 * u, snap);
-        hy = mix(wy + 4 * u - j, wy - 54 * u, snap);
-        a = mix(0.55, -0.45, snap); z = 2.85; curl = k < 0.22 ? 1.2 : 0.04; bend = 0.62; turn = -1;
+    /* Phase A: Anticipation wind-up while the thrown sword is approaching (last 48% of fly!) */
+    const incoming = phase === 'fly' ? nextKind() : null;
+    if (incoming && parryClock >= parryDur && t / Math.max(1, span) > 0.52) {
+      const wk = in2((t / Math.max(1, span) - 0.52) / 0.48);
+      const grow = out3(wk) * 0.85;
+      const sides = incoming === 'right-swat' || incoming === 'claw-flick' ? [1]
+        : incoming === 'left-swat' ? [-1]
+        : [-1, 1];
+      for (const side of sides) {
+        const p = armPoseAt(incoming, side, 0.04 * wk, cx, cy, hw, wx, wy, u, false);
+        A.arm(g, p.sx, p.sy, p.h, p.h, side, u, grow, W, h, hide);
       }
-      return { sx, sy, h: { x: hx, y: hy, a, z, curl, wig: 0, bend, turn, lag: 0 } };
+      return;
+    }
+
+    /* Phase B: Active parry whip-through -> back-out settle -> smooth retract */
+    if (parryClock >= parryDur) return;
+    const pk = clamp(parryClock / parryDur);
+    /* Already grown to 0.85 from anticipation -> eases to 1.0 smoothly, holds, then smoothly retracts */
+    const grow = pk < 0.12 ? mix(0.85, 1.0, out3(pk / 0.12)) : pk > 0.64 ? 1 - inOut3((pk - 0.64) / 0.36) : 1;
+    if (grow <= 0.03) return;
+
+    const swingK = (k: number) => {
+      if (impactKind === 'claw-flick') {
+        if (k < 0.24) return 0.02;
+        return backOut(clamp((k - 0.24) / 0.26));
+      }
+      return backOut(clamp(k / 0.28));
     };
 
     const sides = impactKind === 'right-swat' || impactKind === 'claw-flick' ? [1]
       : impactKind === 'left-swat' ? [-1]
       : [-1, 1];
     for (const side of sides) {
-      const nowPose = mkArm(side, pk);
-      const latePose = mkArm(side, Math.max(0, pk - 0.07));
-      /* Big sweeping crescent smear trail behind the swinging hand! */
-      if (pk > 0.02 && pk < 0.32) {
-        const prevPose = mkArm(side, Math.max(0, pk - 0.12));
-        const midPose = mkArm(side, Math.max(0, pk - 0.06));
+      const flickClamp = impactKind === 'claw-flick' && pk < 0.24;
+      const swNow = swingK(pk), swLate = swingK(Math.max(0, pk - 0.06));
+      const nowPose = armPoseAt(impactKind, side, swNow, cx, cy, hw, wx, wy, u, flickClamp);
+      const latePose = armPoseAt(impactKind, side, swLate, cx, cy, hw, wx, wy, u, flickClamp);
+
+      /* Smooth tapered crescent smear during the active whip-through */
+      const smearStart = impactKind === 'claw-flick' ? 0.24 : 0.01;
+      const smearEnd = smearStart + 0.26;
+      if (!calm() && pk > smearStart && pk < smearEnd) {
+        const sk = (pk - smearStart) / (smearEnd - smearStart);
+        const p0 = armPoseAt(impactKind, side, swingK(Math.max(0, pk - 0.11)), cx, cy, hw, wx, wy, u, false);
+        const p1 = armPoseAt(impactKind, side, swingK(Math.max(0, pk - 0.055)), cx, cy, hw, wx, wy, u, false);
         const sm = A.limb([
-          [prevPose.h.x, prevPose.h.y, 1.5 * u],
-          [midPose.h.x, midPose.h.y, 11 * u],
-          [nowPose.h.x, nowPose.h.y, 18 * u * (1 - pk / 0.32)]
+          [p0.h.x, p0.h.y, 1.2 * u],
+          [p1.h.x, p1.h.y, 9.5 * u * (1 - sk * 0.5)],
+          [nowPose.h.x, nowPose.h.y, 15 * u * (1 - sk)]
         ]);
-        A.paint(g, [sm], pk < 0.16 ? BONE : VIOLET, null, 0);
+        A.paint(g, [sm], sk < 0.45 ? BONE : VIOLET, null, 0);
       }
       A.arm(g, nowPose.sx, nowPose.sy, nowPose.h, latePose.h, side, u, grow, W, h, hide);
     }
 
-    /* Crisp bone/violet impact burst + expanding shockwave ring right where the big hand connects */
-    if (pk < 0.3) {
-      const sk = pk / 0.3, r = (20 + sk * 46) * u;
-      A.paint(g, [star(wx + 32 * u, wy + 2 * u, r, r * 0.28, 8, sk * 0.85)], sk < 0.5 ? BONE : VIOLET, null, 0);
-      A.paint(g, [star(wx + 32 * u, wy + 2 * u, r * 0.48, r * 0.14, 8, sk * 0.85)], INK, null, 0);
-      A.paint(g, [oval(wx + 32 * u, wy + 2 * u, r * 1.1, r * 1.1, 0, 20)], 'transparent', sk < 0.5 ? VIOLET : DEEP, 2.2 * u);
+    /* Smoothly expanding bone/violet impact burst + ring right on contact */
+    if (pk < 0.26) {
+      const sk = out3(pk / 0.26), r = (18 + sk * 42) * u;
+      A.paint(g, [star(wx + 30 * u, wy + 2 * u, r, r * 0.28, 8, sk * 0.7)], sk < 0.48 ? BONE : VIOLET, null, 0);
+      A.paint(g, [star(wx + 30 * u, wy + 2 * u, r * 0.48, r * 0.14, 8, sk * 0.7)], INK, null, 0);
+      A.paint(g, [oval(wx + 30 * u, wy + 2 * u, r * 1.12, r * 1.12, 0, 20)], 'transparent', sk < 0.5 ? VIOLET : DEEP, 2 * u * (1 - sk * 0.5));
     }
   }
 
@@ -354,26 +394,23 @@
       }
     }
 
-    /* 2b. Fast volley speed streak behind the flying broken sword */
+    /* 2b. Smooth volley speed streak behind the flying broken sword */
     if (!still && trailPts.length > 2 && (phase === 'fly' || phase === 'return')) {
-      const pts = trailPts.map((p, i) => [p.x / cell, p.y / cell, (1 + i * 0.65 + rally * 0.35) * u]);
+      const pts = trailPts.map((p, i) => [p.x / cell, p.y / cell, (0.9 + i * 0.55 + rally * 0.25) * u]);
       A.paint(g, [A.limb(pts)], phase === 'fly' ? BONE : VIOLET, null, 0);
     }
 
-    /* 3. Big void arms erupting from the cube to swat / shove / spin / flick the sword away! */
-    const sinceParry = (performance.now() - impactAt) / 760;
-    if (impactAt > 0 && sinceParry >= 0 && sinceParry < 1) {
-      drawBigArms(A, W, h, cell, u, sinceParry);
-    }
+    /* 3. Big void arms: anticipation wind-up + smooth whip-through + graceful retract */
+    drawBigArms(A, W, h, cell, u);
 
     /* 4. Glowing VOLLEY ring + rally pips around the returning sword */
     if (phase === 'volley' || (phase === 'return' && t / span > 0.42)) {
       const sx = pos.x / cell, sy = pos.y / cell;
-      const pulse = phase === 'volley' ? 1 - 0.35 * clamp(t / span) : 1.15;
+      const pulse = phase === 'volley' ? 1 - 0.3 * clamp(t / span) : 1.12;
       const R = 24 * u * pulse;
-      A.paint(g, [oval(sx, sy, R, R, 0, 20)], 'transparent', phase === 'volley' ? BONE : VIOLET, 2.2 * u);
+      A.paint(g, [oval(sx, sy, R, R, 0, 20)], 'transparent', phase === 'volley' ? BONE : VIOLET, 2.1 * u);
       if (phase === 'volley') {
-        A.paint(g, [star(sx, sy, R * 1.18, R * 0.92, 8, still ? 0 : t * 0.004)], 'transparent', VIOLET, 1.3 * u);
+        A.paint(g, [star(sx, sy, R * 1.16, R * 0.94, 8, still ? 0 : t * 0.003)], 'transparent', VIOLET, 1.2 * u);
       }
       const req = needParries();
       for (let i = 0; i < req; i++) {
@@ -384,7 +421,7 @@
 
     cv.classList.toggle('is-over', phase === 'parry');
 
-    /* Hard 4-color pixel quantization across the whole active canvas */
+    /* Hard 4-color pixel quantization across the active canvas */
     const im = g.getImageData(0, 0, W, h), d = im.data;
     for (let i = 0; i < d.length; i += 4) {
       if (!d[i + 3]) continue;
