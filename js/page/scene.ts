@@ -560,7 +560,7 @@ function init() {
   const sheetFront = sheet(3, `
         if (!on || m.r + m.g < 0.5) discard;
         if (m.r > 0.5 && m.g > 0.5 && m.b < 0.5) { gl_FragColor = vec4(0, 0, 0, 1); return; }      /* the hole in the seam: pure black, cut out of the torn picture */
-        if (m.g < 0.5) k = m.b * 4.0;                          /* void is void: nothing in it, not even a sheen. and violet */
+        if (m.g < 0.5) k = m.b > 0.5 ? 4.0 : t.g > 0.13 && t.g < 0.4 ? 1.9 : 0.0;      /* violet; the lit planes of an arm; void is void: nothing in it, not even a sheen */
         else if (m.r < 0.5) k = 6.0 - m.b * 3.0;               /* bone; the shadow side of it */
         else {                                                 /* the liquid, on its arms and dripping off them: lit along its upper left edge */
           vec4 a = texture2D(pic, (c + vec2(-0.5, 1.5)) / art), b = texture2D(pic, (c + vec2(1.5, -0.5)) / art);
@@ -748,10 +748,10 @@ function init() {
   const WIDE = [0.07, 0.1, 0.14, 0.14], REACH = [0.55, 1.5, 2.4, 2.4], RIM = [0.4, 1.0, 1.62, 2.4];
   const CRACK_MS = 42;            // chrome alone redraws the glass 24 times a second, not every vsync
   let crackOn = false, crackSpeed = 0, crackDrawn = 0, acting = false;
-  let wantX = 0, wantY = 0, offX = 0, offY = 0, offVX = 0, offVY = 0;      /* px: the cube on the move */
+  let wantX = 0, wantY = 0, offX = 0, offY = 0, offVX = 0, offVY = 0, offW = 11;      /* px: the cube on the move; offW: how hard it is pulled there */
   function stepFloat(dt) {
     if (!wantX && !wantY && !offX && !offY) return;
-    const W = 11, f = Math.exp(-W * dt), ax = offX - wantX, ay = offY - wantY, cx = offVX + W * ax, cy = offVY + W * ay;      /* critically damped, solved exactly */
+    const W = offW, f = Math.exp(-W * dt), ax = offX - wantX, ay = offY - wantY, cx = offVX + W * ax, cy = offVY + W * ay;      /* critically damped, solved exactly */
     offX = wantX + (ax + cx * dt) * f; offVX = (offVX - W * cx * dt) * f;
     offY = wantY + (ay + cy * dt) * f; offVY = (offVY - W * cy * dt) * f;
     if (!wantX && !wantY && Math.hypot(offX, offY) < 0.3 && Math.hypot(offVX, offVY) < 2) offX = offY = offVX = offVY = 0;
@@ -795,7 +795,7 @@ function init() {
       squash = 1; crackU.hit.value = 1; crackSpeed += 0.5 * n; if (!reduce) { velY -= 1.3 * n; velX -= 0.7 * n; }
     },
     /* where the cube wants to hover, px off its place on the page (crack-duel.ts); 0, 0 is home */
-    float(x, y) { wantX = reduce ? 0 : x; wantY = reduce ? 0 : y; },
+    float(x, y, pull) { wantX = reduce ? 0 : x; wantY = reduce ? 0 : y; offW = pull || 11; return [offX, offY]; },
     drip(n) {
       const p = crackPos();
       if (p && !reduce) spill(p.x, p.y, n || 2, 240);

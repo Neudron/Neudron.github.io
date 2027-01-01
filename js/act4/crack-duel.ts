@@ -10,18 +10,24 @@
 
    It never holds still, and it is a bad loser: it hovers, darts about and
    slips out from under the first throws (DODGES) until it is out of breath.
-   Throw then, and land it on the corner. Three misses and it slows down.
+   Throw then, and land it on the corner. It shies away from a blade held close.
+
+   It hits back (strike): a claw comes down where you hold the sword, or the
+   corner spits chrome at you. Get out of the way: every blow and every throw it
+   has to dodge wears it down, until the claw stays stuck in the screen. Get hit
+   and the sword flies out of your hand. TIRES misses and hits in a round and it
+   slows down and stops hitting.
 
    Click / press Enter during the glowing return window to volley it
    right back. Miss a volley and it returns safely to your hand. */
 (function () {
   'use strict';
   const NEU: any = window.NEU = window.NEU || {};
-  const INK = '#08080B', BONE = '#EDE7DE', VIOLET = '#B892FF', DEEP = '#6648AD';
-  const PAL = [INK, BONE, VIOLET, DEEP].map((c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)));
+  const INK = '#08080B', BONE = '#EDE7DE', VIOLET = '#B892FF', DEEP = '#6648AD', DUSK = '#3A2B60';
+  const PAL = [INK, BONE, VIOLET, DEEP, DUSK].map((c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)));
 
   type ParryKind = 'right-swat' | 'left-swat' | 'double-shove' | 'cube-spin' | 'claw-flick';
-  type Phase = 'sleep' | 'idle' | 'fly' | 'parry' | 'return' | 'volley' | 'stun' | 'miss';
+  type Phase = 'sleep' | 'idle' | 'fly' | 'parry' | 'return' | 'volley' | 'stun' | 'miss' | 'flung';
 
   const ROUNDS: ParryKind[][] = [
     ['right-swat', 'left-swat'],
@@ -48,10 +54,14 @@
   let trailPts: { x: number; y: number }[] = [];
   let cv: HTMLCanvasElement | null = null, g: any = null, drawn = false;
   let pendingHit = false;
-  const DODGES = [1, 2, 3], BREATH = [2600, 2100, 1700], WINDOW = [680, 560, 460];
+  const DODGES = [2, 3, 4], BREATH = [1900, 1500, 1200], WINDOW = [560, 440, 340], BACK = [760, 670, 590], TIRES = 6;      /* ms; TIRES: misses and hits taken in a round before it slows down */
+  const WIND = [780, 660, 560], STUCK = [1150, 950, 800], REST = [1900, 1500, 1100], LOCK = 0.55, STRIKE = 110, HURT = 62;      /* its own attacks: ms; LOCK: when in the wind-up the claw stops following you; HURT: px at 720 */
   const TAUNT = ['too slow! it slipped right out.', 'missed again! it is having fun.', 'nothing but air! it shakes with laughter.'];
   let dodges = 1, breath = 0, clock = 0, dartIn = 0, dartX = 0, dartY = 0, away: any = null, slipped = false, locked = 0, fury = 0;
-  const mercy = () => calm() || misses >= 3;
+  /* the claw: wind, strike, stuck, back. the chrome: spit */
+  let atk: { st: string; t: number; x: number; y: number; side: number; left: number; clean: boolean } | null = null, atkIn = 2200, spat = false, off = [0, 0];
+  let drops: { x: number; y: number; vx: number; vy: number }[] = [];
+  const mercy = () => calm() || misses >= TIRES;
 
   /* A figure of eight with sudden dashes, like an angry thing on a string. It hangs still only to take a hit. */
   function dart(far: number) {
@@ -64,13 +74,90 @@
     if (!Q.float) return;
     if (fury > 0) fury -= ms;
     if (phase === 'stun' || phase === 'parry') { if (phase === 'stun') { dartX = dartY = 0; Q.float(0, 0); } return; }
-    if (phase === 'idle' && breath > 0) { breath -= ms; if (breath <= 0) { dodges = 1; dart(150); } }
+    if (phase === 'idle' && breath > 0) { breath -= ms; if (breath <= 0) { dodges = Math.max(1, dodges); dart(150); } }
+    if (atk && atk.st !== 'back' && atk.st !== 'spit') {      /* it leans in after you, so the arm stays short; then hauls at its stuck claw */
+      const b = Q.box(), hx = b.x - off[0], hy = b.y - off[1], dx = atk.x - hx, dy = atk.y - hy, d = Math.hypot(dx, dy) || 1, l = Math.max(0, d - b.half - 130 * s) / d, tug = atk.st === 'stuck' ? Math.sin(atk.t * 0.045) * 9 * s : 0, side = Math.max(0, innerWidth / 2 - 240 * s);
+      off = Q.float(clamp(dx * l, -side, side) - atk.side * tug, clamp(dy * l, -0.12 * H, 0.16 * H), 13) || off;
+      return;
+    }
     const tired = breath > 0 || mercy(), k = tired ? 0.3 : 1;
-    clock += ms / 1000 * (tired ? 1.1 : 1.7 + r * 0.45);
-    if (!tired && (dartIn -= ms) <= 0) { dartIn = [1500, 1100, 800][r] * (0.7 + Math.random() * 0.6); dart([130, 180, 220][r]); }
+    clock += ms / 1000 * (tired ? 1.1 : 2.2 + r * 0.6);
+    if (!tired && (dartIn -= ms) <= 0) { dartIn = [1100, 800, 560][r] * (0.6 + Math.random() * 0.8); dart([170, 220, 260][r]); }
+    if (!tired && phase === 'idle' && dartIn < 700 && Math.hypot(pos.x - wound.x, pos.y - wound.y) < 105 * s) { dartIn = 1000; dart([170, 220, 260][r]); }      /* a blade that close: gone */
     if (tired) { dartX *= 0.95; dartY *= 0.95; }
     const shake = fury > 0 ? Math.sin(fury * 0.05) * 26 * s : 0, pant = breath > 0 ? Math.sin(clock * 9) * 7 * s : 0;
-    Q.float(dartX + Math.sin(clock) * 46 * s * k + shake, dartY + Math.sin(clock * 2) * 22 * s * k + pant);
+    const room = Math.max(0, innerWidth / 2 - 240 * s);      /* never off the side of a narrow window */
+    off = Q.float(clamp(dartX + Math.sin(clock) * 52 * s * k + shake, -room, room), dartY + Math.sin(clock * 2) * 26 * s * k + pant, 12 + r * 2) || off;
+  }
+
+  /* ── it hits back ── */
+  const REACH = 330;
+  function strike() {
+    const b = NEU.cubeCrack.box(), far = Math.hypot(pos.x - b.x, pos.y - b.y) > b.half + REACH * H / 720, r = clamp(round, 0, 2);
+    spat = far || (r > 0 && !spat);                    /* from the second round on, claw and chrome by turns; out of reach there is only chrome */
+    atk = { st: spat ? 'spit' : 'wind', t: 0, x: pos.x, y: pos.y, side: pos.x < b.x ? -1 : 1, left: spat ? r + 1 : r === 2 ? 2 : 1, clean: true };
+    sound(spat ? 'scal/dash-wind' : 'polt/claw-wind', 0.9);
+    say(spat ? 'it is going to spit. move!' : 'its claw is up. get out of the way!');
+  }
+  /* a throw it slipped or a blow you got away from: each wears it down, and at the last one it cannot dodge */
+  function wear(open: string, more: string, ms: number) {
+    atkIn = REST[clamp(round, 0, 2)];
+    if (--dodges > 0) { say(more); return; }
+    breath = ms; say(open);
+  }
+  function hurt(dx: number, dy: number) {
+    const d = Math.hypot(dx, dy) || 1, s = H / 720;
+    misses++; dodges = Math.min(DODGES[clamp(round, 0, 2)], dodges + 1); breath = 0; atkIn = REST[clamp(round, 0, 2)];
+    from = { x: pos.x, y: pos.y }; to = { x: clamp(pos.x + dx / d * 260 * s, 60, innerWidth - 60), y: clamp(pos.y + dy / d * 200 * s, 70, H - 70) };
+    trailPts = []; drops = []; fury = 700;
+    sound('polt/bat', 1); sound('scal/shield-hit-1', 0.7);
+    if (NEU.juice) NEU.juice.hit('large');
+    say(misses >= TIRES ? 'it is wearing itself out. now throw!' : 'it knocked the sword out of your hand!');
+    go('flung', 560);
+  }
+  function stepAtk(ms: number) {
+    const r = clamp(round, 0, 2), s = H / 720;
+    if (!atk) {
+      if (phase === 'idle' && breath <= 0 && !mercy() && (atkIn -= ms) <= 0) strike();
+      return;
+    }
+    atk.t += ms;
+    if (phase === 'parry' || phase === 'stun' || mercy()) { if (atk.st !== 'back') { atk.st = 'back'; atk.t = 0; } drops = []; }
+    if (atk.st === 'spit') {
+      if (atk.left > 0 && atk.t > 460) {
+        const a = Math.atan2(pos.y - wound.y, pos.x - wound.x), n = 3 + 2 * (atk.left % 2), v = (500 + r * 70) * s;
+        for (let i = 0; i < n; i++) { const b = a + (i - (n - 1) / 2) * 0.3; drops.push({ x: wound.x, y: wound.y, vx: Math.cos(b) * v, vy: Math.sin(b) * v }); }
+        atk.left--; atk.t = 60;
+        if (NEU.cubeCrack.shove) NEU.cubeCrack.shove(Math.cos(a) * -4, Math.sin(a) * -3, 0.8);
+        NEU.cubeCrack.drip(5); sound('polt/claw-swing', 0.6); sound('scal/graze', 0.5);
+      }
+      for (const d of drops) {
+        d.x += d.vx * ms / 1000; d.y += d.vy * ms / 1000;
+        if (phase === 'idle' && Math.hypot(d.x - pos.x, d.y - pos.y) < 30 * s) { atk = null; hurt(d.vx, d.vy); return; }
+      }
+      drops = drops.filter((d) => d.x > -40 && d.x < innerWidth + 40 && d.y > -40 && d.y < H + 40 && Math.hypot(d.x - wound.x, d.y - wound.y) < 620 * s);
+      if (!atk.left && !drops.length) { atk = null; if (phase === 'idle') wear('it spat itself dry. throw!', 'it is running out of spit. keep at it!', STUCK[r]); }
+    } else if (atk.st === 'wind') {
+      const span0 = WIND[r] * (atk.clean ? 1 : 0.72);
+      if (atk.t < span0 * LOCK) {                      /* follows you, then commits */
+        const f = 1 - Math.exp(-ms * 0.03), b = NEU.cubeCrack.box(); atk.x = mix(atk.x, pos.x, f); atk.y = mix(atk.y, pos.y, f);
+        if (Math.abs(atk.x - b.x) > b.half * 0.5) atk.side = atk.x < b.x ? -1 : 1;
+      }
+      if (atk.t >= span0) { atk.st = 'strike'; atk.t = 0; sound('polt/claw-swing', 1); }
+    } else if (atk.st === 'strike') {
+      if (atk.t < STRIKE) return;
+      const p = slam(); sound('polt/boom', 0.6); if (NEU.juice) NEU.juice.hit('medium');
+      if (phase === 'idle' && Math.hypot(pos.x - p.x, pos.y - p.y) < HURT * s) { atk.st = 'back'; atk.t = 0; hurt(pos.x - NEU.cubeCrack.box().x, pos.y - p.y - 40); return; }
+      if (--atk.left > 0) { atk.st = 'wind'; atk.t = 0; atk.clean = false; say('again! keep moving!'); return; }
+      atk.st = 'stuck'; atk.t = 0; wear('its claw is stuck in the screen. throw!', 'it tore its claw loose. it is getting tired!', STUCK[r]);
+    } else if (atk.st === 'stuck') {
+      if (atk.t >= (breath > 0 ? STUCK[r] : 320) || phase === 'fly') { atk.st = 'back'; atk.t = 0; }
+    } else if (atk.t >= 300) atk = null;
+  }
+  /* where the claw lands: the mark, or as near to it as the arm reaches */
+  function slam() {
+    const b = NEU.cubeCrack.box(), dx = atk!.x - b.x, dy = atk!.y - b.y, d = Math.hypot(dx, dy) || 1, k = Math.min(1, (b.half + REACH * H / 720) / d);
+    return { x: b.x + dx * k, y: b.y + dy * k };
   }
 
   const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -85,7 +172,7 @@
 
   function needParries() {
     const base = ROUNDS[clamp(round, 0, 2)].length;
-    return Math.max(1, base - Math.min(misses, base - 1));
+    return Math.max(1, base - Math.max(0, misses - 2));
   }
   function nextKind(): ParryKind | null {
     const seq = ROUNDS[clamp(round, 0, 2)], req = needParries();
@@ -100,7 +187,7 @@
     wound = c;
     if (round !== C.clicks) { round = Math.min(2, C.clicks); stepIdx = 0; misses = 0; rally = 0; }
 
-    if (phase === 'fly' || phase === 'parry' || phase === 'stun' || phase === 'miss') return 'busy';
+    if (phase === 'fly' || phase === 'parry' || phase === 'stun' || phase === 'miss' || phase === 'flung') return 'busy';
 
     /* Counter-volley while the parried sword is coming back! */
     if (phase === 'return' || phase === 'volley') {
@@ -120,12 +207,13 @@
       return 'volley';
     }
 
+    if (atk && atk.st !== 'stuck' && atk.st !== 'back') return 'busy';      /* dodge first */
     /* Fresh throw from hand */
     rally = 0;
     from = { x: sx, y: sy };
     to = { x: c.x, y: c.y };
     /* off the corner it flies where it was sent; on it, the cube may still slip away */
-    away = tx != null && Math.hypot(tx - c.x, ty! - c.y) > c.r * 1.25 ? { x: tx, y: ty, off: true } : !mercy() && breath <= 0 && dodges > 0 ? { x: c.x, y: c.y, off: false } : null;
+    away = tx != null && Math.hypot(tx - c.x, ty! - c.y) > c.r ? { x: tx, y: ty, off: true } : !mercy() && breath <= 0 && dodges > 0 ? { x: c.x, y: c.y, off: false } : null;
     slipped = false;
     trailPts = [];
     const flyMs = calm() ? 500 : 430;
@@ -137,12 +225,14 @@
   /* Sword arrives at the corner: the whole 3D cube shoves/spins and its big void arms swat it away! */
   function arrive() {
     if (away) {                                       /* nothing there any more */
-      const off = away.off;
+      const wide = away.off;
       to = { x: away.x, y: away.y }; away = null; trailPts = [];
       sound('scal/graze', 0.9);
-      if (off) { misses++; say(misses >= 3 ? 'it is getting sloppy. aim for the bleeding corner.' : 'wide! hit the bleeding corner, not the glass.'); }
-      else if (--dodges > 0) say(TAUNT[(DODGES[clamp(round, 0, 2)] - dodges + 2) % 3]);
-      else { breath = BREATH[clamp(round, 0, 2)]; say('it is out of breath. now!'); }
+      if (wide) { misses++; say(misses >= TIRES ? 'it is getting sloppy. aim for the bleeding corner.' : 'wide! hit the bleeding corner, not the glass.'); }
+      else {
+        wear('it is out of breath. now!', TAUNT[(DODGES[clamp(round, 0, 2)] - dodges + 1) % 3], BREATH[clamp(round, 0, 2)]);
+        atkIn = 140;                                   /* and it answers at once */
+      }
       go('miss', 380);
       return;
     }
@@ -196,17 +286,17 @@
     const c = live || (busy ? wound : null);
     if (!C || C.opened || !c || c.y < 0 || c.y > H) { sleep(); return; }
     wound = c;
-    if (round !== C.clicks) { round = Math.min(2, C.clicks); stepIdx = 0; misses = 0; rally = 0; trailPts = []; parryClock = 999; dodges = DODGES[round]; breath = 0; away = null; fury = round && !calm() ? 900 : 0; go('idle'); }
+    if (round !== C.clicks) { round = Math.min(2, C.clicks); stepIdx = 0; misses = 0; rally = 0; trailPts = []; parryClock = 999; dodges = DODGES[round]; breath = 0; away = null; atk = null; drops = []; atkIn = round ? 1300 : 2200; fury = round && !calm() ? 900 : 0; go('idle'); }
     if (phase === 'sleep') { go('idle'); say(IDLE_CUE[round]); }
 
     /* Respect hit-stop so the impact frame holds cleanly without jumping */
     const stepMs = (NEU.juice && NEU.juice.frozen && NEU.juice.frozen()) ? dt * 150 : dt * 1000;
-    t += stepMs; locked -= stepMs; move(stepMs);
+    t += stepMs; locked -= stepMs; if (phase === 'idle') pos = { x: at.x, y: at.y }; stepAtk(stepMs); move(stepMs);
     if (parryClock < parryDur) parryClock += stepMs;
 
     if (phase === 'idle') {
       pos = { x: at.x, y: at.y };
-      say(breath > 0 ? 'it is out of breath. now!' : IDLE_CUE[round]);
+      if (!atk) say(breath > 0 ? 'now! throw!' : IDLE_CUE[round]);
     } else if (phase === 'fly') {
       if (away && !away.off && !slipped && t / span > 0.5) {      /* at the last moment */
         slipped = true; dart(260); dartIn = 900; if (NEU.cubeCrack.shove) NEU.cubeCrack.shove(dartX > 0 ? 5 : -5, 0, 0.9); sound('scal/dash-go-1', 0.6);
@@ -226,7 +316,7 @@
       const j = kind === 'claw-flick' && !calm() ? Math.sin(t * 0.06) * 3 : 0;
       pos = { x: wound.x + mix(12, 30, out3(pk)) + j, y: wound.y + 6 - j };
       if (t >= span) {
-        const retMs = Math.max(580, (calm() ? 940 : 760) - rally * 45);
+        const retMs = Math.max(580, (calm() ? 940 : mercy() ? 760 : BACK[clamp(round, 0, 2)]) - rally * 45);
         go('return', retMs);
       }
     } else if (phase === 'return') {
@@ -249,6 +339,12 @@
         say('missed the volley! throw it again!');
         go('miss', 480);
       }
+    } else if (phase === 'flung') {                    /* out of your hand, end over end */
+      const k = out3(t / span);
+      pos = { x: mix(from.x, to.x, k), y: mix(from.y, to.y, k) - Math.sin(k * Math.PI) * H * 0.07 };
+      trailPts.push({ x: pos.x, y: pos.y }); if (trailPts.length > 8) trailPts.shift();
+      spin += stepMs * 1.5 * (1 - k * 0.7);
+      if (t >= span) { trailPts = []; go('miss', 420); }
     } else if (phase === 'miss') {
       const k = inOut3(t / span);
       pos = { x: mix(to.x, at.x, k), y: mix(to.y, at.y, k) };
@@ -267,14 +363,14 @@
   }
 
   function sleep() {
-    if (phase !== 'sleep') { phase = 'sleep'; dartX = dartY = 0; away = null; if (NEU.cubeCrack && NEU.cubeCrack.float) NEU.cubeCrack.float(0, 0); }
+    if (phase !== 'sleep') { phase = 'sleep'; dartX = dartY = 0; away = null; atk = null; drops = []; if (NEU.cubeCrack && NEU.cubeCrack.float) NEU.cubeCrack.float(0, 0); }
     pendingHit = false; cue = ''; trailPts = []; parryClock = 999;
     if (drawn && g && cv) { g.clearRect(0, 0, cv.width, cv.height); drawn = false; }
   }
 
   function hold() {
-    if (phase === 'fly' || phase === 'parry' || phase === 'return' || phase === 'volley' || phase === 'miss') {
-      return { x: pos.x, y: pos.y, spin, trail: phase === 'fly' || phase === 'return' ? 0.9 : 0.35 };
+    if (phase === 'fly' || phase === 'parry' || phase === 'return' || phase === 'volley' || phase === 'miss' || phase === 'flung') {
+      return { x: pos.x, y: pos.y, spin, trail: phase === 'fly' || phase === 'return' || phase === 'flung' ? 0.9 : 0.35 };
     }
     return null;
   }
@@ -344,15 +440,24 @@
     return { sx, sy, h: { x: hx, y: hy, a, z, curl, wig: 0, bend, turn, lag: 0 } };
   }
 
-  /* Dark violet-ink liquid cuff where the arm emerges from the cube (no bright bone zig-zag) */
+  /* The liquid it comes out of: a wet swell over the shoulder, running up the arm in tongues */
   function drawCuff(A: any, x: number, y: number, a: number, r: number, k: number) {
-    const c = Math.cos(a), s = Math.sin(a), o: number[][] = [];
-    for (let i = 0; i <= 6; i++) {
-      const v = (i / 6 - 0.5) * 2, len = r * (0.3 + 0.55 * (i % 2 ? 1 : 0.55)) * k, w = r * 0.95 * v;
-      o.push([x + c * len - s * w, y + s * len + c * w]);
-    }
-    o.push([x - c * r * 0.35 - s * r * 0.95, y - s * r * 0.35 + c * r * 0.95], [x - c * r * 0.35 + s * r * 0.95, y - s * r * 0.35 - c * r * 0.95]);
-    A.paint(g, [o], INK, DEEP, 1.2);
+    const c = Math.cos(a), s = Math.sin(a), now = calm() ? 0 : performance.now() / 260, R = r * 1.42 * k, put = (l: number, w: number) => [x + c * l - s * w, y + s * l + c * w];
+    const blob = (m: number, dx: number) => {
+      const o: number[][] = [];
+      for (let i = 0; i < 28; i++) {
+        const v = i / 28 * 6.2832, f = Math.max(0, Math.cos(v)), tongue = f * (0.28 + 0.4 * Math.max(0, Math.sin(v * 5 + 0.9)) * (0.8 + 0.2 * Math.sin(now + i)));
+        const p = put(Math.cos(v) * R * m * (0.8 + tongue), Math.sin(v) * R * m);
+        o.push([p[0] + dx * R, p[1] + dx * R]);
+      }
+      return o;
+    };
+    A.paint(g, [blob(1, 0)], DEEP, INK, 1.6);
+    A.paint(g, [blob(0.84, 0.13)], DUSK, null, 0);                                  /* turned from the light */
+    A.paint(g, [blob(0.56, 0.3)], INK, null, 0);
+    const arc = (r0: number, w: number, a0: number, a1: number) => { const o: number[][] = []; for (let i = 0; i <= 8; i++) { const v = a0 + (a1 - a0) * i / 8; o.push([x + Math.cos(v) * R * r0, y + Math.sin(v) * R * r0, Math.sin(Math.PI * (0.05 + 0.9 * i / 8)) * w * R]); } return A.limb(o); };
+    A.paint(g, [arc(0.7, 0.12, 3.0, 4.9)], VIOLET, null, 0);
+    A.paint(g, [arc(0.72, 0.055, 3.5, 4.3)], BONE, null, 0);
   }
 
   function drawBigArms(A: any, W: number, h: number, cell: number, u: number) {
@@ -411,6 +516,47 @@
     }
   }
 
+  /* its claw coming down on you, the mark it comes down on, and the chrome it spits */
+  function drawAtk(A: any, W: number, h: number, cell: number, u: number) {
+    for (const d of drops) {
+      const x = d.x / cell, y = d.y / cell, v = Math.hypot(d.vx, d.vy), cx = d.vx / v, cy = d.vy / v, w = 1 + 0.16 * Math.sin((d.x + d.y) * 0.05), tail = (k: number, r: number) => [x - cx * k * u, y - cy * k * u, r * u];
+      A.paint(g, [A.limb([tail(-7, 1.5), tail(-5, 5 * w), tail(0, 7.5 * w), tail(8, 4.5), tail(17, 1.8), tail(27, 0.2)])], DEEP, INK, 1.4 * u);
+      A.paint(g, [A.limb([tail(-5, 2), tail(0, 5 * w), tail(8, 2.4), tail(15, 0.3)])], VIOLET, null, 0);
+      A.paint(g, [oval(x + cx * 2 * u - 1.6 * u, y + cy * 2 * u - 1.8 * u, 2.5 * u, 1.8 * u, 0, 8)], BONE, null, 0);
+    }
+    if (!atk || atk.st === 'spit' || !A.arm) return;
+    const box = NEU.cubeCrack.box(), side = atk.side, r = clamp(round, 0, 2), p = slam(), q = NEU.cubeCrack.at(side * 1.04, -0.05, 0.15), sx = q[0] / cell, sy = q[1] / cell, tx = p.x / cell, ty = p.y / cell;
+    const span0 = WIND[r] * (atk.clean ? 1 : 0.72), wk = atk.st === 'wind' ? clamp(atk.t / span0) : 1;
+    const ang = Math.atan2(ty - sy, (tx - sx) * side), hw = box.half / cell;
+    /* drawn back high beside the cube, fingers spread; down through the mark; dug in; let go */
+    const up = { x: sx + side * (34 + 16 * out3(wk)) * u, y: sy - (28 + 58 * out3(wk)) * u, a: -1.0 - 0.25 * wk, z: 2.1 + 0.35 * wk, curl: 0.42 - 0.34 * wk };
+    const dn = { x: tx - Math.cos(ang) * side * 44 * u, y: ty - Math.sin(ang) * 44 * u, a: ang, z: 2.6, curl: 0.05 };
+    const at = (k: number) => ({ x: mix(up.x, dn.x, k), y: mix(up.y, dn.y, k) - Math.sin(k * Math.PI) * 22 * u, a: mix(up.a, dn.a, k), z: mix(up.z, dn.z, k), curl: mix(up.curl, dn.curl, k), wig: 0, bend: mix(0.35, 0.7, k), turn: 1, lag: 0 });
+    const k = atk.st === 'wind' ? 0 : atk.st === 'strike' ? in2(atk.t / STRIKE) : 1, pose = at(k), late = at(Math.max(0, k - 0.2));
+    if (atk.st === 'wind' && wk > LOCK) { const j = Math.sin(atk.t * 0.09) * 2.2 * u; pose.x += j; pose.y -= j; }
+    if (atk.st === 'stuck') { const j = Math.sin(atk.t * 0.045) * 2.5 * u; pose.curl = 0.5; pose.x -= side * 6 * u + j; pose.bend = 0.5 + j * 0.03; }
+    const grow = atk.st === 'wind' ? (atk.clean ? out3(wk / 0.4) : 1) : atk.st === 'back' ? 1 - inOut3(atk.t / 300) : 1;
+    if (atk.st === 'wind') {                           /* the mark: four claws closing on it, white once it has chosen */
+      const set = wk > LOCK, R = (set ? 21 : mix(40, 23, wk / LOCK)) * u, spin0 = set ? 0.785 : atk.t * 0.004;
+      for (let i = 0; i < 4; i++) {
+        const a = spin0 + i * 1.5708, pt = (rr: number, d: number, w: number) => [tx + Math.cos(a + d) * rr, ty + Math.sin(a + d) * rr, w * u];
+        A.paint(g, [A.limb([pt(R * 1.35, 0.3, 0.3), pt(R * 1.28, 0.05, 2.6), pt(R, -0.12, 2.2), pt(R * 0.6, -0.1, 0.2)])], set ? BONE : VIOLET, INK, 1.2 * u);
+      }
+    }
+    if (atk.st === 'strike' || (atk.st === 'stuck' && atk.t < 120)) for (let i = 0; i < 4; i++) {      /* four rakes through the air */
+      const o = (i - 1.5) * 15 * u, nx = -Math.sin(ang) * o * side, ny = Math.cos(ang) * o, b = at(atk.st === 'stuck' ? clamp(atk.t / 120) * 0.8 : 0);
+      A.paint(g, [A.limb([[b.x + nx * 1.2, b.y + ny * 1.2, 0.2], [mix(b.x, pose.x, 0.6) + nx, mix(b.y, pose.y, 0.6) + ny - 8 * u, (i % 2 ? 1.6 : 2.8) * u], [pose.x + nx, pose.y + ny, 0.4]])], i % 2 ? VIOLET : BONE, null, 0);
+    }
+    if (atk.st === 'stuck') {                          /* the screen gives where it dug in */
+      for (let i = 0; i < 7; i++) {
+        const a = i * 0.9 + 0.4, l = (26 + (i * 37 % 19)) * u * out3(atk.t / 90), m = a + (i % 2 ? 0.22 : -0.2);
+        A.paint(g, [A.limb([[tx, ty, 2.2 * u], [tx + Math.cos(m) * l * 0.55, ty + Math.sin(m) * l * 0.55, 1.3 * u], [tx + Math.cos(a) * l, ty + Math.sin(a) * l, 0.2]])], i % 3 ? VIOLET : BONE, null, 0);
+      }
+    }
+    A.arm(g, sx, sy, pose, late, side, u, grow, W, h);
+    drawCuff(A, sx, sy, Math.atan2(pose.y - sy, pose.x - sx), Math.min(17 * u, hw * 0.4), grow);
+  }
+
   function draw() {
     const A = NEU.crackCine && NEU.crackCine.art;
     if (!A || !wound) return;
@@ -427,8 +573,10 @@
 
     const x = wound.x / cell, y = wound.y / cell, u = h / 360, still = calm();
 
+    drawAtk(A, W, h, cell, u);                         /* under the split: that is what you have to hit */
+
     /* 1. The bleeding void target split on the corner */
-    const open = phase === 'stun' ? 1.35 : phase === 'fly' ? 0.65 : 0.32 + (still ? 0 : 0.08 * Math.sin(performance.now() / 180));
+    const open = phase === 'stun' ? 1.35 : atk && atk.st === 'spit' && atk.left ? 0.5 + 0.7 * clamp(atk.t / 460) : phase === 'fly' ? 0.65 : 0.32 + (still ? 0 : 0.08 * Math.sin(performance.now() / 180));
     const lens = (len: number, wide: number) => {
       const o: number[][] = [];
       for (let i = 0; i < 20; i++) {
@@ -442,7 +590,7 @@
     A.paint(g, [lens(len * 0.55, wide * 0.55)], phase === 'stun' ? BONE : VIOLET, null, 0);
 
     /* 2. Dotted throw aim arc when idle with sword in hand */
-    if (phase === 'idle') {
+    if (phase === 'idle' && (!atk || atk.st === 'stuck')) {
       const sx = pos.x / cell, sy = pos.y / cell, d = Math.hypot(x - sx, y - sy);
       if (d > 22 * u && d < 240 * u) {
         for (let i = 1; i < 6; i++) {
@@ -453,7 +601,7 @@
     }
 
     /* 2b. Smooth volley speed streak behind the flying broken sword */
-    if (!still && trailPts.length > 2 && (phase === 'fly' || phase === 'return')) {
+    if (!still && trailPts.length > 2 && (phase === 'fly' || phase === 'return' || phase === 'flung')) {
       const pts = trailPts.map((p, i) => [p.x / cell, p.y / cell, (0.9 + i * 0.55 + rally * 0.25) * u]);
       A.paint(g, [A.limb(pts)], phase === 'fly' ? BONE : VIOLET, null, 0);
     }
@@ -480,13 +628,13 @@
     /* Keep the duel canvas below the sword (z-index 41 vs 42) so the broken sword is ALWAYS visible on top of the claw! */
     cv.classList.remove('is-over');
 
-    /* Hard 4-color pixel quantization across the active canvas */
+    /* Hard 5-color pixel quantization across the active canvas */
     const im = g.getImageData(0, 0, W, h), d = im.data;
     for (let i = 0; i < d.length; i += 4) {
       if (!d[i + 3]) continue;
       if (d[i + 3] < 128) { d[i + 3] = 0; continue; }
       let b = 0, best = 1e9;
-      for (let p = 0; p < 4; p++) {
+      for (let p = 0; p < PAL.length; p++) {
         const q = PAL[p], e = Math.abs(d[i] - q[0]) + Math.abs(d[i + 1] - q[1]) + Math.abs(d[i + 2] - q[2]);
         if (e < best) { best = e; b = p; }
       }
@@ -501,6 +649,7 @@
     step, sleep, throwAt, hold, consumeHit,
     get phase() { return phase; },
     get kind() { return impactKind; },
+    get attack() { return atk ? { st: atk.st, x: atk.x, y: atk.y, drops } : null; },
     get isVolley() { return phase === 'volley' || (phase === 'return' && t / Math.max(1, span) > 0.6); },
     get isNear() { return phase !== 'sleep'; },
     get wound() { return wound; }

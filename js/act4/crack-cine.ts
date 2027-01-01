@@ -21,6 +21,7 @@
   const HEAVES = [STRAIN, STRAIN + 0.21, STRAIN + 0.42];            /* three pulls at the seam, each wider */
   const FALL = 1.25, AFTER = 1.1;                    /* seconds after the tear: falling, then the landing */
   /* void, bone, violet, its shadow side, liquid chrome, the hole in the seam; then what lies behind the cube: void and violet */
+  const FLESH = '#f04000';                           /* the lit planes of an arm: a quarter of green in the void's red (scene.ts) */
   const VOID = '#f00', LINE = '#0f0', GLOW = '#f0f', SHADE = '#0ff', CHROME = '#fff', HOLE = '#ff0', BACK = '#000', GHOST = '#00f';
   const INK = '#08080B', V1 = '#3A2B60', V2 = '#6648AD', V3 = '#B892FF', BONE = '#EDE7DE';
 
@@ -33,8 +34,8 @@
   const rnd = (n: number) => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
   const unit = (x: number, y: number): P => { const d = Math.hypot(x, y) || 1; return [x / d, y / d]; };
   type P = number[];
-  interface Ink { body: string; line: string; glow: string; shade: string }
-  const KEYS: Ink = { body: VOID, line: LINE, glow: GLOW, shade: SHADE }, FAR: Ink = { body: BACK, line: GHOST, glow: GHOST, shade: GHOST }, REAL: Ink = { body: INK, line: BONE, glow: V3, shade: V2 };
+  interface Ink { body: string; line: string; glow: string; shade: string; mid: string }
+  const KEYS: Ink = { body: VOID, line: LINE, glow: GLOW, shade: SHADE, mid: FLESH }, FAR: Ink = { body: BACK, line: GHOST, glow: GHOST, shade: GHOST, mid: BACK }, REAL: Ink = { body: INK, line: BONE, glow: V3, shade: V2, mid: V1 };
 
   function trace(g: any, q: P[], dx = 0, dy = 0) { g.beginPath(); q.forEach((p, i) => i ? g.lineTo(p[0] + dx, p[1] + dy) : g.moveTo(p[0] + dx, p[1] + dy)); g.closePath(); }
   function paint(g: any, polys: P[][], fill: string, line: string | null, lw: number) {
@@ -45,7 +46,7 @@
   function edge(g: any, polys: P[][], ink: Ink, lw: number) {
     for (const [c, d] of [[ink.shade, 0.55], [ink.line, -0.45]] as [string, number][]) for (const q of polys) { trace(g, q, d * lw, d * lw); g.strokeStyle = c; g.lineWidth = lw * 1.25; g.stroke(); }
   }
-  /* a tapering limb through points [x, y, half width]; tube() rounds the corners first */
+  /* a tapering limb through points [x, y, half width]; roundly() rounds the corners, tube() is both */
   function limb(pts: P[]): P[] {
     const l: P[] = [], r: P[] = [];
     pts.forEach((p, i) => {
@@ -55,14 +56,15 @@
     });
     return l.concat(r);
   }
-  function tube(pts: P[]): P[] {
+  function roundly(pts: P[]): P[] {
     const o: P[] = [], at = (i: number) => pts[clamp(i, 0, pts.length - 1)];
     for (let i = 0; i < pts.length - 1; i++) for (let j = 0; j < 4; j++) {
       const k = j / 4, a = at(i - 1), b = at(i), c = at(i + 1), d = at(i + 2);
       o.push(b.map((v, n) => v + 0.5 * k * (c[n] - a[n] + k * (2 * a[n] - 5 * v + 4 * c[n] - d[n] + k * (3 * (v - c[n]) + d[n] - a[n])))));
     }
-    o.push(pts[pts.length - 1]); return limb(o);
+    o.push(pts[pts.length - 1]); return o;
   }
+  const tube = (pts: P[]) => limb(roundly(pts));
   /* bone: a talon or a spur through points, pale on the lit side and violet on the other */
   function bone(g: any, pts: P[], ink: Ink, lw: number) {
     const all = limb(pts), a = pts[0], b = pts[pts.length - 1], n = -(b[1] - a[1]) + (b[0] - a[0]) > 0 ? 1 : -1;
@@ -72,34 +74,55 @@
   }
 
   /* ── a hand ───────────────────────────────────────────────────────
-     Four fingers and a thumb, each with two knuckles and a talon of bone.
-     u runs along the hand, v across it toward the thumb.
-     [root u, root v, direction, length, half width], thumb first */
-  const DIGITS = [[0, 7.5, 1.05, 25, 4.3], [9, 8.2, 0.44, 33, 3.7], [13.5, 3.2, 0.13, 40, 4], [13.8, -2.8, -0.17, 37, 3.9], [10, -8, -0.52, 28, 3.4]];
-  const PALM = [[-9, -4.6], [-1, -7.5], [7, -11], [13.5, -8.5], [16.5, -1], [15.5, 6], [9, 11], [1, 9.5], [-9, 4.6]];
+     Four fingers and a thumb, each with two swollen knuckles and a hooked
+     talon growing out of the last one. u runs along the hand, v across it
+     toward the thumb. [root u, root v, direction, length, half width], thumb first */
+  const DIGITS = [[1, 9, 0.98, 27, 5.2], [12, 8.6, 0.36, 33, 4.5], [16, 3, 0.1, 40, 4.8], [15.5, -3.4, -0.14, 36, 4.6], [11.5, -8.8, -0.46, 28, 4]];
+  const PALM = [[-11, -5.6], [-3, -8.4], [6, -12.4], [14, -11.6], [18.5, -6], [19.5, 1], [17, 8], [11, 12.4], [1, 12], [-11, 5.6]];
   interface Hand { x: number; y: number; a: number; z: number; curl: number; wig: number; bend: number; turn: number; lag: number }
+  /* the plane of a limb that faces the light (upper left): a strip along pts [x, y, half width], from its lit edge inward */
+  function lit(pts: P[], deep: number, from = 0.96): P[] {
+    const a = pts[0], b = pts[pts.length - 1], n = (b[1] - a[1]) - (b[0] - a[0]) > 0 ? -1 : 1, E: P[] = [], I: P[] = [];
+    pts.forEach((p, i) => {
+      const q = pts[Math.max(0, i - 1)], r = pts[Math.min(pts.length - 1, i + 1)], v = unit(-(r[1] - q[1]) * n, (r[0] - q[0]) * n), k = Math.sin(Math.PI * (0.06 + 0.88 * i / (pts.length - 1)));
+      const w = -p[2];
+      E.push([p[0] + v[0] * w * from, p[1] + v[1] * w * from]); I.unshift([p[0] + v[0] * w * (from - deep * k), p[1] + v[1] * w * (from - deep * k)]);
+    });
+    return E.concat(I);
+  }
   function hand(g: any, h: Hand, z: number, side: number, ink: Ink, lw: number) {
     const a = Math.PI / 2 - side * (Math.PI / 2 - h.a), ca = Math.cos(a), sa = Math.sin(a), th = side * (Math.abs(h.turn) < 0.35 ? 0.35 * (h.turn < 0 ? -1 : 1) : h.turn);
     const at = (u: number, v: number, w = 0): P => [h.x + (u * ca - v * th * sa) * z, h.y + (u * sa + v * th * ca) * z, w * z];
-    const skin: P[][] = [], nail: P[][] = [];
+    const all: { bones: P[]; nail: P[]; root: P }[] = [];
     DIGITS.forEach(([u, v, dir, len, w], i) => {
-      const c = h.curl + h.wig * Math.sin(i * 1.5), a1 = dir * (1 - 0.35 * clamp(c)) + c * 0.3 - h.lag, a2 = a1 + 0.06 + c * 0.78, a3 = a2 + 0.1 + c * 0.66, a4 = a3 + 0.4 + c * 0.2;
+      const c = h.curl + h.wig * Math.sin(i * 1.5) + (i - 2) * (i - 2) * 0.035, a1 = dir * (1 - 0.35 * clamp(c)) + c * 0.3 - h.lag, a2 = a1 + 0.16 + c * 0.78, a3 = a2 + 0.2 + c * 0.66, a4 = a3 + 0.5 + c * 0.2;
       const go = (p: P, b: number, l: number): P => [p[0] + Math.cos(b) * l * len, p[1] + Math.sin(b) * l * len];
-      const p0 = [u, v], m1 = go(p0, a1, 0.24), p1 = go(p0, a1, 0.46), m2 = go(p1, a2, 0.17), p2 = go(p1, a2, 0.34), c1 = go(p2, a3, 0.27), c2 = go(c1, a4, 0.32);
-      skin.push(limb([at(p0[0], p0[1], w * 1.05), at(m1[0], m1[1], w * 0.84), at(p1[0], p1[1], w * 1.16), at(m2[0], m2[1], w * 0.8), at(p2[0], p2[1], w * 0.98)]));
-      nail.push([at(p2[0], p2[1], w * 0.9), at(c1[0], c1[1], w * 0.62), at(c2[0], c2[1], 0.08)]);
+      const p0 = [u, v], m1 = go(p0, a1, 0.22), p1 = go(p0, a1, 0.43), m2 = go(p1, a2, 0.15), p2 = go(p1, a2, 0.3), c1 = go(p2, a3, 0.22), c2 = go(c1, a3 + 0.22, 0.2), c3 = go(c2, a4, 0.24);
+      all.push({ bones: [at(p0[0], p0[1], w * 1.12), at(m1[0], m1[1], w * 0.84), at(p1[0], p1[1], w * 1.2), at(m2[0], m2[1], w * 0.8), at(p2[0], p2[1], w * 1.05)],
+        nail: [at(p2[0], p2[1], w * 0.98), at(c1[0], c1[1], w * 0.8), at(c2[0], c2[1], w * 0.5), at(c3[0], c3[1], 0.08)], root: at(u + 1.5, v * 0.96, w) });
     });
     const palm = PALM.map((p) => at(p[0], p[1]));
-    edge(g, skin.concat([palm]), ink, lw);
-    for (let i = 0; i < 5; i++) { bone(g, nail[i], ink, lw * 0.8); paint(g, [skin[i]], ink.body, null, 0); }
-    /* the folds: fingers apart from each other, knuckles, and the lines of the palm or the cords on its back */
-    g.strokeStyle = ink.shade; g.lineWidth = Math.max(1, lw * 0.62);
-    const mark = (...p: P[]) => { g.beginPath(); p.forEach((q, i) => i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])); g.stroke(); };
-    for (let i = 4; i >= 0; i--) { paint(g, [skin[i]], ink.body, ink.shade, lw * 0.5); g.strokeStyle = ink.shade; g.lineWidth = Math.max(1, lw * 0.62); const q = skin[i], n = q.length; mark([mix(q[2][0], q[n - 3][0], 0.2), mix(q[2][1], q[n - 3][1], 0.2)], [mix(q[2][0], q[n - 3][0], 0.75), mix(q[2][1], q[n - 3][1], 0.75)]); }
+    edge(g, all.map((d) => limb(d.bones)).concat([palm]), ink, lw);
+    /* little finger first, thumb last: each one in front of the last, cut apart by a line of void */
+    for (const i of [4, 3, 2, 1, 0]) {
+      const d = all[i], skin = limb(d.bones);
+      bone(g, d.nail, ink, lw * 0.8);
+      paint(g, [skin], ink.body, i === 4 ? null : ink.body, lw * 0.9);
+      edge(g, [skin], ink, lw * 0.55); paint(g, [skin], ink.body, null, 0);
+      paint(g, [lit(d.bones, 1.15)], ink.mid, null, 0);
+      const B = d.bones, near = (a: P, b: P, k: number): P => a.map((v, n) => mix(v, b[n], k));
+      paint(g, [lit([near(B[2], B[1], 0.75), B[2], near(B[2], B[3], 0.75)], 0.85), lit([near(B[4], B[3], 0.8), near(B[4], B[3], 0.3), B[4]], 0.8)], ink.shade, null, 0);      /* the knuckles catch it */
+    }
     paint(g, [palm], ink.body, null, 0);
-    g.strokeStyle = ink.shade; g.lineWidth = Math.max(1, lw * 0.62);
-    if (h.turn < 0) { mark(at(13, 5), at(7, 5.5), at(1, 2), at(-4, 1.5)); mark(at(14, -2), at(8, -1), at(5, -6)); }
-    else for (let i = 1; i < 5; i++) mark(at(DIGITS[i][0] - 1, DIGITS[i][1] * 0.86), at(1, DIGITS[i][1] * 0.42));
+    paint(g, [[at(-15, -3.4), at(-1, -6.6), at(4, 0), at(-1, 7.4), at(-15, 3.4)]], ink.body, null, 0);      /* the wrist runs into it with no seam */
+    if (h.turn < 0) {                                    /* the palm: the ball of the thumb, the heel, and the ridge the fingers grow from */
+      paint(g, [[at(-9, 2.5), at(1, 10.6), at(10, 11), at(12, 7), at(6, 2.6), at(-2, 0.8)], [at(-7, -4.6), at(5, -10.8), at(9, -9), at(5, -4), at(-2, -2)],
+        [at(12.5, 5.5), at(16, 6.6), at(18, 1), at(17, -5), at(13, -9.4), at(11.5, -5), at(13.5, 0)]], ink.mid, null, 0);
+      paint(g, [[at(-3, 5.8), at(2, 10.4), at(9.5, 10.6), at(4, 7.6)]], ink.shade, null, 0);
+    } else for (let i = 1; i < 5; i++) {                  /* the back: a cord to every knuckle */
+      const r = all[i].root, w = at(-9, DIGITS[i][1] * 0.34), c: P[] = [[w[0], w[1], 0.5 * z], [mix(w[0], r[0], 0.6), mix(w[1], r[1], 0.6), 1.5 * z], [r[0], r[1], 2.9 * z]];
+      paint(g, [limb(c)], ink.mid, null, 0); paint(g, [lit(c.slice(1), 0.8)], ink.shade, null, 0);
+    }
   }
 
   /* ── an arm ───────────────────────────────────────────────────────
@@ -124,11 +147,14 @@
     bone(g, [[n0[0], n0[1], 6 * q], [n0[0] + n1[0] * 0.55, n0[1] + n1[1] * 0.55, 3.6 * q], [n0[0] + n1[0] * 1.15, n0[1] + n1[1] * 1.15, 0.1]], ink, lw * 0.8);
     clip(() => paint(g, [up], ink.body, null, 0));
     paint(g, [low, root], ink.body, null, 0);
-    /* two cords down the forearm and the cup of the elbow */
-    g.strokeStyle = ink.shade; g.lineWidth = Math.max(1, lw * 0.62);
-    const N = unit(-(ty - ey), tx - ex), cord = (o: number, a: number, b: number) => { g.beginPath(); for (let i = 0; i <= 4; i++) { const k = mix(a, b, i / 4), w = o * (1 - 0.55 * k) * (1 + 0.5 * Math.sin(i / 4 * Math.PI)) * q; g.lineTo(mix(ex, tx, k) + N[0] * w, mix(ey, ty, k) + N[1] * w); } g.stroke(); };
-    cord(8, 0.16, 0.8); cord(-5, 0.34, 0.9);
-    g.beginPath(); g.arc(ex, ey, 11 * q, Math.atan2(B[1], B[0]) - 1.1, Math.atan2(B[1], B[0]) + 0.7); g.stroke();
+    /* flesh: each muscle is a lit plane from the bright edge inward, with a harder light on its crest; a cleft parts the two of the forearm */
+    const L = (k: number, w: number): P => [mix(ex, tx, k), mix(ey, ty, k), w * q], S = (k: number, w: number): P => [mix(sx, ex, k), mix(sy, ey, k) - 2 * u * Math.sin(k * 3.14), w * q];
+    const top = roundly([S(0.02, 20.5), S(0.4, 16.5), S(0.78, 18), S(1, 22)]), fore = roundly([L(0.04, 22.5), L(0.24, 21 * Math.sqrt(f)), L(0.62, 14 * f), L(1, 9.5 * f)]);
+    clip(() => { paint(g, [lit(top, 0.95)], ink.mid, null, 0); paint(g, [lit(top.slice(1, 9), 0.36)], ink.shade, null, 0); });
+    paint(g, [lit(fore, 1.05)], ink.mid, null, 0);
+    paint(g, [lit(fore.slice(1, 9), 0.36)], ink.shade, null, 0);
+    paint(g, [limb(roundly([L(0.16, 0.5), L(0.4, 2.6), L(0.7, 1.8), L(0.95, 0.4)]))], ink.body, null, 0);
+    paint(g, [lit([[b0[0] - B[0] * 14 * q, b0[1] - B[1] * 14 * q, 9 * q], [b0[0], b0[1], 15 * q], [b1[0], b1[1], 9.5 * q]], 1)], ink.mid, null, 0);      /* the elbow, up to the blade */
     if (grow > 0.05) hand(g, { ...h, x: tx, y: ty }, h.z * u * grow, side, ink, lw);
   }
   /* where an arm comes through, the chrome climbs it in tongues */

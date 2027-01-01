@@ -2627,6 +2627,7 @@
     e.preventDefault();
     var at = spot();
     grip = aimStepTo({ x: at.x, y: at.y }, d);
+    if (mended && NEU.crackDuel && NEU.crackDuel.isNear) aimStepTo(grip, d);      /* twice as far: there is a claw to get away from */
   });
   addEventListener('pointercancel', function (e) {
     delete downAt[e.pointerId];
