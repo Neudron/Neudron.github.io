@@ -43,7 +43,7 @@ if (!isMainThread && workerData?.exoWorker) {
   const [id, n = '10', hard = '0.33', lv = '0'] = process.argv.slice(2), list = id && id !== 'all' ? [id] : ATTACKS.map((a) => a.id);
   const jobs = [], byAtk = new Map(list.map((a) => [a, new Array(+n)]));
   for (const a of list) for (let i = 1; i <= +n; i++) jobs.push({ idx: jobs.length, a, seed: i, hard: +hard, lv: +lv, god: !a.startsWith('fight') || !process.env.MORTAL, keepActs: i === 1 && a.startsWith('fight') });
-  const par = Math.min(jobs.length, +(process.env.PAR || Math.max(1, os.availableParallelism() - 2)));
+  const par = Math.min(jobs.length, +(process.env.PAR || Math.max(1, Math.min(12, os.availableParallelism() - 2))));   /* past 12 on the 20-thread box: same wall, ~20% more CPU */;
   if (par <= 1) {
     for (const j of jobs) byAtk.get(j.a)[j.seed - 1] = await run(j.a, { seed: j.seed, hard: j.hard, lv: j.lv, god: j.god });
   } else {

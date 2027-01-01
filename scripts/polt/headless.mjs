@@ -102,7 +102,7 @@ if (!isMainThread && workerData?.poltWorker) {
   if (process.env.JOB) { const { skill, seeds } = JSON.parse(process.env.JOB), out = []; for (const seed of seeds) out.push(await run(id, { seed, hard: +hard, phase: phNum, skill, hearts: heartsFor(id) })); console.log(JSON.stringify(out)); process.exit(0); }
   await load(); const { ATTACKS } = await imp('js/polt/atk/index.ts'), ids = id === 'all' ? ATTACKS.map((a) => a.id) : [id], jobs = [], seeds = Array.from({ length: +n }, (_, i) => i + 1), res = {};
   for (const a of ids) for (const skill of ['good', 'human', 'still']) { if (a === 'fight' && skill === 'still') continue; res[a + '/' + skill] = new Array(seeds.length); const k = a === 'fight' ? 1 : 2; for (let i = 0; i < seeds.length; i += k) jobs.push({ idx: jobs.length, a, skill, start: i, seeds: seeds.slice(i, i + k), hard: +hard, phase: phNum, hearts: heartsFor(a) }); }
-  const par = Math.min(jobs.length, +(process.env.PAR || Math.max(2, os.availableParallelism() - 2)));
+  const par = Math.min(jobs.length, +(process.env.PAR || Math.max(2, Math.min(12, os.availableParallelism() - 2))));   /* past 12 on the 20-thread box: same wall, ~20% more CPU */
   if (par <= 1) {
     for (const j of jobs) for (let k = 0; k < j.seeds.length; k++) res[j.a + '/' + j.skill][j.start + k] = await run(j.a, { seed: j.seeds[k], hard: j.hard, phase: j.phase, skill: j.skill, hearts: j.hearts });
   } else {

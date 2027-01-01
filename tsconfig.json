@@ -1,6 +1,8 @@
 {
   "compilerOptions": {
     "noEmit": true,
+    "incremental": true,
+    "tsBuildInfoFile": "tests/.tsbuildinfo",
     "allowJs": true,
     "checkJs": false,
     "erasableSyntaxOnly": true,
