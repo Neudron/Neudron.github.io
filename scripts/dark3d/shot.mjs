@@ -8,7 +8,7 @@ const { chromium } = createRequire(path.resolve('tests/package.json'))('playwrig
 const SHOTS = {
   start: [1.5, 13.4, 0, 0.1], ring: [2.5, 10.5, 0, 0], cross: [5, 8.5, -90, 0], wait: [14.6, 9.5, -90, 0.08], breaker: [20.6, 8.5, -90, 0],
   relay: [3.2, 7.6, 108, 0.04],
-  pillars: [1.6, 2.5, -90, 0.1], duct: [6.5, 11, 180, 0], door: [17, 14.5, -90, 0.05], hole: [1.5, 13.2, 180, 0.7],
+  pillars: [1.6, 2.5, -90, 0.1], duct: [6.5, 11, 180, 0], door: [17, 14.5, -90, 0.05], clicker: [21.3, 14.5, -90, -0.35, "s.open = 1; s.thrown = [true,true,true,true]"], hole: [1.5, 13.2, 180, 0.7],
   room: [20.9, 8.9, 70, 0.02, "d.scene.ripple(); d.scene.sit(21.9*2.4, 8.5*2.4)"],
   gap: [19.7, 9.5, 8, 0.1, "d.scene.ripple(); d.scene.sit(21.9*2.4, 8.5*2.4); s.lamp.dead = 9; d.scene.fx.lamp = 0; s.foe.shown = true; s.place('roam', 19.5*2.4, 8.65*2.4); s.foe.yaw = -Math.PI/2"],
   foe: [5, 8.5, -90, 0, "s.foe.shown = true; s.place('roam', 8.7*2.4, 8.5*2.4); s.foe.yaw = Math.PI/2"], near: [5, 8.5, -90, 0.2, "s.foe.shown = true; s.place('hunt', 6.3*2.4, 8.5*2.4); s.foe.yaw = Math.PI/2; s.foe.walked = 0.5"],

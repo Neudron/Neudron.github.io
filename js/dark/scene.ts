@@ -113,9 +113,21 @@ export async function makeScene(canvas: HTMLCanvasElement, sim: Sim) {
     /* painted number stencil above each breaker box so rooms read as distinct landmarks */
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.58, 0.29), new THREE.MeshLambertMaterial({ map: stencil('0' + (idx + 1)) }));
     sign.position.set(0, 0.68, 0.09); g.add(sign);
+    /* melted candle wax sealing each jammed contact lever shut until hammered free */
+    const waxMat = new THREE.MeshLambertMaterial({ color: '#cf9f4c' }), wax = new THREE.Group();
+    const blob = (g: any, x: number, y: number, z: number, sx: number, sy: number, sz: number) => {
+      const m = new THREE.Mesh(g, waxMat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); wax.add(m);
+    };
+    const sph = new THREE.SphereGeometry(0.06, 7, 5), drop = new THREE.CylinderGeometry(0.014, 0.008, 1, 5);
+    blob(sph, -0.08, -0.2, 0.22, 1.9, 0.72, 0.65); blob(sph, 0.09, -0.21, 0.22, 1.7, 0.68, 0.6); blob(sph, 0, -0.18, 0.23, 1.3, 0.8, 0.62);
+    blob(sph, -0.16, 0.03, 0.2, 0.9, 1.5, 0.55); blob(sph, 0.16, 0.09, 0.19, 0.85, 1.25, 0.52); blob(sph, 0.01, 0.13, 0.21, 1.6, 0.62, 0.55);
+    for (const [dx, dy, len] of [[-0.14, -0.32, 0.22], [-0.02, -0.36, 0.3], [0.12, -0.3, 0.18], [0.17, -0.06, 0.2]] as const) {
+      blob(drop, dx, dy, 0.215, 1, len, 1); blob(sph, dx, dy - len / 2, 0.215, 0.36, 0.42, 0.36);
+    }
+    g.add(wax);
     const light = new THREE.PointLight(CYAN, 0, 5, 2); light.position.set(0, 0.3, 0.45); g.add(light);
     box('wire', b.wx + b.nx * 0.05, 2.18, b.wz + b.nz * 0.05, 0.08, Math.max(0.1, roof(b.i, b.j) - 2.18), 0.08);
-    return { arm, dot, light, k: 0 };
+    return { arm, dot, light, wax, k: 0 };
   });
   const chair = new THREE.BufferGeometry(); {
     const own = bags.trim; bags.trim = { p: [], n: [], u: [] };
@@ -143,12 +155,15 @@ export async function makeScene(canvas: HTMLCanvasElement, sim: Sim) {
   const sit = (tx?: number, tz?: number) => { seats.forEach((s, k) => { s.yaw = tx === undefined ? Math.PI / 2 : Math.atan2(-(tz! - s.z), tx - s.x); O.position.set(s.x, 0, s.z); O.rotation.set(0, s.yaw, 0); O.updateMatrix(); rows.setMatrixAt(k, O.matrix); }); rows.instanceMatrix.needsUpdate = true; }; sit();
   levers.frustumCulled = plates.frustumCulled = false; world.add(plates, levers);
 
-  /* ── the door: the one colour down here ── */
+  /* ── the door: the one colour down here, with the wax-free clicker glinting on the threshold ── */
   const dx = DOOR.i * C, dz = DOOR.z, dt = new THREE.Texture(doorPic); dt.magFilter = THREE.NearestFilter; dt.colorSpace = THREE.SRGBColorSpace; dt.needsUpdate = true;
   const doorMat = new THREE.MeshLambertMaterial({ map: dt, transparent: true, emissive: '#5a1448', emissiveMap: dt, side: THREE.DoubleSide });
   const hinge = new THREE.Group(); hinge.position.set(dx - 0.04, 0, dz - 1); world.add(hinge);
   const leaf = new THREE.Mesh(new THREE.PlaneGeometry(2, 2.89), doorMat); leaf.position.set(0, 1.44, 1); leaf.rotation.y = -Math.PI / 2; hinge.add(leaf);
   const blaze = new THREE.Mesh(new THREE.PlaneGeometry(C, 2.9), new THREE.MeshBasicMaterial({ color: '#bffaff', fog: false })); blaze.position.set(dx + 0.5, 1.45, dz); blaze.rotation.y = -Math.PI / 2; blaze.visible = false; world.add(blaze);
+  const clicker = new THREE.Group(); clicker.position.set(dx - 0.35, 0.06, dz + 0.12); clicker.rotation.y = 0.45; clicker.visible = false; world.add(clicker);
+  const cBody = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.06, 0.22), new THREE.MeshLambertMaterial({ color: '#efe8ff' })); clicker.add(cBody);
+  const cCap = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.04, 0.09), new THREE.MeshBasicMaterial({ color: CYAN })); cCap.position.set(0, 0.045, -0.02); clicker.add(cCap);
   for (const s of [-1, 1]) box('trim', dx, 0, dz + s * 1.12, 0.3, 3, 0.24); box('trim', dx, 2.86, dz, 0.3, 0.3, 2.5);
   const doorGlow = new THREE.PointLight(MAG, 5, 9, 2); doorGlow.position.set(dx - 1, 1.5, dz); world.add(doorGlow);
 
@@ -156,12 +171,27 @@ export async function makeScene(canvas: HTMLCanvasElement, sim: Sim) {
   const ghost = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), body = new THREE.Group(); world.add(body);   /* you, for the shadow only */
   for (const [w, h, y] of [[0.42, 0.62, 1.05], [0.24, 0.28, 1.52], [0.15, 0.78, 0.38], [0.15, 0.78, 0.38]] as const) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.22, h, w), ghost); m.position.set(0, y, h === 0.78 ? (body.children.length - 2.5) * 0.24 : 0); m.castShadow = true; body.add(m); }
 
-  /* ── where you fell in: the hole that was the light switch ── */
+  /* ── where you fell in: the smashed Cosmolight switch bezel & wax shards on the floor ── */
   const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.8, 3.4, 4, 1, true, Math.PI / 4), new THREE.MeshBasicMaterial({ color: LILAC, transparent: true, opacity: 0.045, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
   shaft.position.set(START.x, 1.7, START.z); world.add(shaft);
   const above = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ color: '#8f74cf', fog: false })); above.position.set(START.x, 4.1, START.z); above.rotation.x = Math.PI / 2; world.add(above);
   const sky = new THREE.PointLight(LILAC, 5, 6, 2); sky.position.set(START.x, 2.8, START.z); world.add(sky);
   for (const [a, b, w, d] of [[0, -1, C, 0.72], [0, 1, C, 0.72], [-1, 0, 0.72, C], [1, 0, 0.72, C]]) box('trim', START.x + a * (C / 2 - 0.36), 3, START.z + b * (C / 2 - 0.36), w, 0.1, d);
+  /* shattered plastic faceplate & wax puddles beneath the entry hole, plus broken lip & dangling wires above */
+  const waxFloor = new THREE.MeshLambertMaterial({ color: '#c4a362' }), shardMat = new THREE.MeshLambertMaterial({ color: '#6b6380' });
+  for (const [ox, oz, rw, rd, rot] of [[-0.28, -0.78, 0.42, 0.3, 0.4], [0.24, -1.05, 0.34, 0.24, -0.6], [-0.05, 0.34, 0.22, 0.18, 0.9]] as const) {
+    const p = new THREE.Mesh(new THREE.CylinderGeometry(rw * 0.55, rw * 0.65, 0.022, 7), waxFloor); p.scale.z = rd / rw; p.position.set(START.x + ox, 0.011, START.z + oz); p.rotation.y = rot; p.receiveShadow = true; world.add(p);
+  }
+  for (const [ox, oz, rw, rd, rot] of [[-0.42, -0.92, 0.28, 0.16, 0.5], [0.38, -1.2, 0.24, 0.14, -0.4], [0.08, -0.68, 0.2, 0.22, 1.1], [-0.18, -1.32, 0.16, 0.12, 0.2]] as const) {
+    const s = new THREE.Mesh(new THREE.BoxGeometry(rw, 0.03, rd), shardMat); s.position.set(START.x + ox, 0.018, START.z + oz); s.rotation.set(0.08, rot, -0.05); s.receiveShadow = true; world.add(s);
+  }
+  for (const [ox, oz, rz, rx, w] of [[-0.56, -0.18, 0.28, 0.08, 0.34], [0.56, 0.14, -0.22, -0.1, 0.38], [0.08, -0.56, 0.06, 0.28, 0.32], [-0.18, 0.56, -0.06, -0.26, 0.3]] as const) {
+    const chunk = new THREE.Mesh(new THREE.BoxGeometry(w, 0.06, 0.18), shardMat); chunk.position.set(START.x + ox, 3.01, START.z + oz); chunk.rotation.set(rx, 0.2 * ox, rz); world.add(chunk);
+  }
+  for (const [ox, oz, curve] of [[-0.32, -0.18, 0.16], [0.28, 0.14, -0.18]] as const) {
+    const wgeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(START.x + ox, 3.05, START.z + oz), new THREE.Vector3(START.x + ox + curve, 2.65, START.z + oz + 0.08), new THREE.Vector3(START.x + ox + curve * 0.5, 2.25, START.z + oz - 0.06)]), 8, 0.018, 4);
+    world.add(new THREE.Mesh(wgeo, mats.wire));
+  }
 
   for (const k in bags) {
     const b = bags[k], g = new THREE.BufferGeometry();
@@ -181,6 +211,32 @@ export async function makeScene(canvas: HTMLCanvasElement, sim: Sim) {
   for (let k = 0; k < 6; k++) { const a = k / 6 * 6.28; part(new THREE.CylinderGeometry(0.0035, 0.0035, 0.11, 4), cage, Math.cos(a) * 0.05, 0.135, -0.01 + Math.sin(a) * 0.05); }
   const beam = new THREE.SpotLight('#cbb4ff', 0, 30, 0.7, 0.9, 1.5); beam.castShadow = true; beam.shadow.mapSize.set(1024, 1024); beam.shadow.camera.near = 0.3; beam.shadow.bias = -0.004; world.add(beam, beam.target);
   const spill = new THREE.PointLight('#b892ff', 0, 5.5, 1.7); world.add(spill);
+  /* right hand: the hammer toby spat out — the same one that smashed the Cosmolight */
+  const rhand = new THREE.Group(); cam.add(rhand);
+  const wood = new THREE.MeshLambertMaterial({ color: '#7c5c44' }), steel = new THREE.MeshLambertMaterial({ color: '#a49cb8' });
+  const rpart = (g: any, m: any, x: number, y: number, z: number, rx = 0, rz = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.rotation.set(rx, 0, rz); rhand.add(o); return o; };
+  rpart(new THREE.BoxGeometry(0.095, 0.095, 0.32), cloth, 0.02, -0.14, 0.2, 0.3);
+  rpart(new THREE.BoxGeometry(0.085, 0.08, 0.085), bonec, 0, -0.055, 0.015, 0.2);
+  rpart(new THREE.BoxGeometry(0.03, 0.34, 0.036), wood, 0, 0.08, -0.015, -0.08);
+  rpart(new THREE.BoxGeometry(0.055, 0.055, 0.15), steel, 0, 0.25, -0.03, -0.08);
+  rpart(new THREE.BoxGeometry(0.048, 0.035, 0.065), steel, 0, 0.255, 0.055, 0.32);   /* claw tail */
+  /* small wax-shard burst pool when the hammer breaks a breaker's wax seal */
+  const SHARDS = 16, sPos = new Float32Array(SHARDS * 3), sVel = Array.from({ length: SHARDS }, () => new THREE.Vector3());
+  let sLife = 0, swingT = 0, trauma = 0;
+  const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sPos, 3));
+  const shards = new THREE.Points(sg, new THREE.PointsMaterial({ color: '#e6c57a', size: 3, sizeAttenuation: false, transparent: true, opacity: 0.9 }));
+  shards.frustumCulled = false; shards.visible = false; world.add(shards);
+  function swing(x?: number, y?: number, z?: number, wax = false) {
+    swingT = 1; trauma = Math.min(1, trauma + (wax ? 0.42 : 0.25));
+    if (wax && x !== undefined && y !== undefined && z !== undefined) {
+      sLife = 0.65; shards.visible = true;
+      for (let k = 0; k < SHARDS; k++) {
+        sPos[k * 3] = x + (rnd() - 0.5) * 0.22; sPos[k * 3 + 1] = y + (rnd() - 0.5) * 0.22; sPos[k * 3 + 2] = z + (rnd() - 0.5) * 0.22;
+        sVel[k].set((rnd() - 0.5) * 2.8, 0.6 + rnd() * 1.9, (rnd() - 0.5) * 2.8);
+      }
+      sg.attributes.position.needsUpdate = true;
+    }
+  }
 
   const foe = makeFoe(); world.add(foe.root);
   const N = 160, dust = new Float32Array(N * 3), dustA = new Float32Array(N * 3); for (let k = 0; k < N * 3; k++) dust[k] = rnd() * 9;
@@ -200,7 +256,9 @@ export async function makeScene(canvas: HTMLCanvasElement, sim: Sim) {
     const y = sim.you, f = sim.foe, t = sim.t, caught = sim.caught > 0 && fx.face, calm = L.calm ? 1 : 0;
     const heat = sim.lamp.heat, bob = calm ? 0 : Math.min(1, y.speed / 3), ph = y.walked * 3.6;
     cam.position.set(y.x, y.eye + Math.sin(ph) * 0.035 * bob, y.z);
-    cam.rotation.set(L.pitch, L.yaw + Math.sin(ph / 2) * 0.004 * bob, Math.sin(ph / 2) * 0.006 * bob);
+    trauma = Math.max(0, trauma - dt * 2.2);
+    const shk = calm ? 0 : trauma * trauma;
+    cam.rotation.set(L.pitch + Math.sin(t * 47) * 0.03 * shk, L.yaw + Math.sin(ph / 2) * 0.004 * bob + Math.sin(t * 39) * 0.025 * shk, Math.sin(ph / 2) * 0.006 * bob + Math.sin(t * 53) * 0.04 * shk);
     foe.pose(t + (caught ? 1.1 - sim.caught : 0), f, !!calm, caught);
     if (caught) {                                                  /* it has you: its face, as near as a face can be */
       const k = 1.1 - sim.caught; foe.head.getWorldPosition(at3); at3.y += 0.3;
@@ -212,6 +270,17 @@ export async function makeScene(canvas: HTMLCanvasElement, sim: Sim) {
     swayY += (L.yaw - oldYaw) * 0.55; swayP += (L.pitch - oldPitch) * 0.55; oldYaw = L.yaw; oldPitch = L.pitch; if (first) { swayY = swayP = 0; first = false; }
     swayY *= Math.exp(-dt * 7); swayP *= Math.exp(-dt * 7); swayY = Math.max(-0.5, Math.min(0.5, swayY));
     hand.position.set(-0.3 + swayY * 0.16 + Math.sin(ph / 2) * 0.012 * bob, -0.27 - Math.abs(Math.sin(ph / 2)) * 0.014 * bob - (caught ? 0.3 : 0), -0.52); hand.rotation.set(0.1 - swayP * 0.3, -swayY * 0.6, 0.12);
+    /* hammer: eased anticipation -> snap -> settle swing when breaking wax seals */
+    if (swingT > 0) swingT = Math.max(0, swingT - dt * 3.1);
+    const sp = 1 - swingT;
+    const sw = swingT <= 0 ? 0 : calm ? Math.sin(sp * Math.PI) * 0.45 : sp < 0.25 ? -sp * 1.4 : sp < 0.48 ? -0.35 + (sp - 0.25) / 0.23 * 1.45 : 1.1 * Math.pow(1 - (sp - 0.48) / 0.52, 2);
+    rhand.position.set(0.32 + swayY * 0.12 - Math.sin(ph / 2) * 0.01 * bob - sw * 0.07, -0.28 - Math.abs(Math.sin(ph / 2)) * 0.012 * bob - (caught ? 0.32 : 0) + sw * 0.06, -0.49 - sw * 0.14);
+    rhand.rotation.set(-0.18 - swayP * 0.25 - sw * 1.05, -swayY * 0.5 + sw * 0.18, -0.14 - sw * 0.12);
+    if (sLife > 0) {
+      sLife = Math.max(0, sLife - dt);
+      for (let k = 0; k < SHARDS; k++) { sVel[k].y -= 6.5 * dt; sPos[k * 3] += sVel[k].x * dt; sPos[k * 3 + 1] = Math.max(0.02, sPos[k * 3 + 1] + sVel[k].y * dt); sPos[k * 3 + 2] += sVel[k].z * dt; }
+      sg.attributes.position.needsUpdate = true; (shards.material as any).opacity = Math.min(1, sLife * 2); if (sLife <= 0) shards.visible = false;
+    }
     fx.lamp += ((sim.lit() ? fx.want : 0) - fx.lamp) * Math.min(1, dt * (sim.lit() ? 7 : 22));
     /* under three dips a second, always: the house rule for anything that flashes */
     const sag = calm ? 0 : Math.max(0, Math.sin(t * 9.5) * Math.sin(t * 4.3)), lamp = fx.lamp * (1 - 0.02 * Math.sin(t * 23) * (1 - calm)) * (1 + heat * 0.35 - Math.max(0, heat - 0.45) * (0.7 + sag * 1.1)), over = 1;
@@ -220,7 +289,7 @@ export async function makeScene(canvas: HTMLCanvasElement, sim: Sim) {
     bulb.color.set('#e9dcff').lerp(hot, heat * 0.8).multiplyScalar(0.002 + 0.998 * Math.min(1, lamp));
     /* breakers: cyan and slow while dead, steady violet once thrown */
     pilots.forEach((p, k) => {
-      const done = sim.thrown[k]; p.k += ((done ? 1 : 0) - p.k) * Math.min(1, dt * 16); p.arm.rotation.x = 0.95 - p.k * 0.95;
+      const done = sim.thrown[k]; p.k += ((done ? 1 : 0) - p.k) * Math.min(1, dt * 16); p.arm.rotation.x = 0.95 - p.k * 0.95; p.wax.visible = !done;
       const b = done ? 1 : calm ? 0.6 : Math.pow(Math.max(0, Math.sin(t * 1.9 + k)), 4); p.dot.color.set(done ? LILAC : CYAN).multiplyScalar(0.15 + 0.85 * b); p.light.color.set(done ? LILAC : CYAN); p.light.intensity = (done ? 2.6 : 2) * b;
     });
     if (wave >= 0) { wave += dt; let n = 0; spots.forEach((s, k) => { if (!s.on && s.d < wave * 9) { s.on = true; lever(k); n++; } }); if (n) levers.instanceMatrix.needsUpdate = levers.instanceColor.needsUpdate = true; else if (wave > 3) wave = -1; }
@@ -229,7 +298,7 @@ export async function makeScene(canvas: HTMLCanvasElement, sim: Sim) {
       nextFlip = t + 0.02 + rnd() * 0.14; const close = spots.filter((s) => s.on && Math.hypot(s.x - f.x, s.z - f.z) < 1.9);
       if (close.length) { const s = close[Math.floor(rnd() * close.length)]; s.on = false; lever(spots.indexOf(s)); levers.instanceMatrix.needsUpdate = levers.instanceColor.needsUpdate = true; flips.push(s); }
     }
-    const o = sim.open; hinge.rotation.y = o * o * (3 - 2 * o) * 1.75; blaze.visible = o > 0; doorGlow.color.set(o > 0.05 ? CYAN : MAG); dawn.intensity = 90 * Math.max(0, o - 0.1); dawn.castShadow = o > 0; body.visible = o > 0; body.position.set(y.x, 0, y.z); doorGlow.intensity = o > 0.05 ? 5 + 14 * o : calm ? 5 : 5 + Math.sin(t * 1.3) * 1.2;
+    const o = sim.open; hinge.rotation.y = o * o * (3 - 2 * o) * 1.75; blaze.visible = o > 0; clicker.visible = o > 0.05; clicker.rotation.y = 0.45 + (calm ? 0 : Math.sin(t * 2.2) * 0.08); doorGlow.color.set(o > 0.05 ? CYAN : MAG); dawn.intensity = 90 * Math.max(0, o - 0.1); dawn.castShadow = o > 0; body.visible = o > 0; body.position.set(y.x, 0, y.z); doorGlow.intensity = o > 0.05 ? 5 + 14 * o : calm ? 5 : 5 + Math.sin(t * 1.3) * 1.2;
     const P = dg.attributes.position.array; cam.getWorldDirection(dir);
     for (let k = 0; k < N; k++) {
       const w = (v: number, c: number) => c + (((v - c) % 9) + 13.5) % 9 - 4.5, x = w(dust[k * 3] + t * 0.05, cam.position.x), yy = w(dust[k * 3 + 1] - t * 0.03, cam.position.y), z = w(dust[k * 3 + 2], cam.position.z);
@@ -255,5 +324,5 @@ export async function makeScene(canvas: HTMLCanvasElement, sim: Sim) {
     }
   }
   function free() { world.traverse((o: any) => { if (o.geometry) o.geometry.dispose(); for (const m of [].concat(o.material || [])) { if ((m as any).map) (m as any).map.dispose(); (m as any).dispose(); } }); rt.dispose(); gl.dispose(); gl.forceContextLoss(); }
-  return { draw, size, free, fx, /** switches that went off this frame, on their own */ flips, sit, change, /** every switch in the waiting room goes up, from the breaker outwards */ ripple() { wave = 0; }, info: () => gl.info.render };
+  return { draw, size, free, fx, /** switches that went off this frame, on their own */ flips, sit, change, swing, /** every switch in the waiting room goes up, from the breaker outwards */ ripple() { wave = 0; }, info: () => gl.info.render };
 }
