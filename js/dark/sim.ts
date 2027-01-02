@@ -16,22 +16,25 @@ export const TUNE = {
   heat: 4.5, cool: 9, dead: 5.5,            /* s of holding until the lamp dies, s to cool, s it stays out */
   shy: 80,                                  /* s after it wakes in which there are only signs of it */
   gone: [30, 30, 25, 18, 10],               /* s of quiet after it leaves, by breakers thrown */
-  honest: 3                                 /* from this many breakers on it makes no hum */
+  honest: 3,                                /* from this many breakers on it makes no hum */
+  /* endless: the lamp heats twice as fast after `hotter` m walked (never past `hottest` times), a thrown breaker stays on `lapse` s */
+  hotter: 250, hottest: 4, lapse: 60
 };
 export type Mood = 'off' | 'gone' | 'roam' | 'hunt' | 'peer';
-export type Ev = 'step' | 'foestep' | 'breaker' | 'wake' | 'held' | 'lampout' | 'lampin' | 'knock' | 'left' | 'caught' | 'back' | 'locked' | 'open' | 'through';
+export type Ev = 'step' | 'foestep' | 'breaker' | 'dead' | 'found' | 'wake' | 'held' | 'lampout' | 'lampin' | 'knock' | 'left' | 'caught' | 'back' | 'locked' | 'open' | 'through';
 export interface Input { /** -1..1, in the camera's own axes */ fwd: number; side: number; run: boolean; yaw: number; use?: boolean; /** lamp on or off */ lamp?: boolean; }
 export interface Foe { mood: Mood; x: number; z: number; yaw: number; d: number; walked: number; /** in your light: it does not move */ held: boolean; /** false while there are only signs of it */ shown: boolean; t: number; }
 
-export function makeSim(seed = 11) {
+export function makeSim(seed = 11, endless = false) {
   const you = { x: START.x, z: START.z, yaw: 0, eye: TUNE.eye, walked: 0, speed: 0, duct: false };
   const foe: Foe = { mood: 'off', x: 0, z: 0, yaw: 0, d: 99, walked: 0, held: false, shown: false, t: 0 };
   const S = {
     t: 0, you, foe, thrown: [false, false, false, false], found: false, open: 0, through: false,
     lamp: { on: true, heat: 0, dead: 0 }, menace: 0, /** s since it woke */ awake: 0, /** how often it had you: the maze changes with it */ times: 0,
     /** seconds left of being caught; you wake at `wake` */ caught: 0, wake: START as Spot, ev: [] as { k: Ev; n: number }[],
-    step, done, place, lit, hums
+    step, done, place, lit, hums, restore, warp
   };
+  const since = [0, 0, 0, 0];
   let path: Spot[] = [], think = 0, last: Spot = START, foot = 0, foeFoot = 0, rest = 0, sign = 20;
   const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
   const say = (k: Ev, n = 0) => { S.ev.push({ k, n }); };
@@ -39,6 +42,14 @@ export function makeSim(seed = 11) {
   function lit() { return S.lamp.on && S.lamp.dead <= 0; }
   /** its hum is a radar you learn to trust, and then it stops */
   function hums() { return foe.mood !== 'off' && foe.mood !== 'gone' && done() < TUNE.honest; }
+  /** back in the same room: these stay thrown, and it is already up */
+  function restore(thrown: boolean[]) {
+    thrown.forEach((v, k) => { if (v) { S.thrown[k] = true; S.wake = BREAKERS[k]; } });
+    if (done() && foe.mood === 'off') enter();
+  }
+  /** dev: every breaker on, at the door */
+  function warp() { restore([true, true, true, true]); you.x = DOOR.x - TUNE.use; you.z = DOOR.z; leave(); }
+  function find() { if (!S.found) { S.found = true; say('found'); } }
 
   function place(mood: Mood, x: number, z: number) { foe.mood = mood; foe.x = x; foe.z = z; foe.t = 0; foe.d = Math.hypot(x - you.x, z - you.z); path = []; think = 0; }
   function leave() { foe.mood = 'gone'; foe.held = false; rest = TUNE.gone[done()]; S.menace = 0; say('left'); }
@@ -86,20 +97,21 @@ export function makeSim(seed = 11) {
     for (let k = 0; k < 4; k++) {
       const b = BREAKERS[k];
       if (S.thrown[k] || Math.hypot(you.x - b.wx, you.z - b.wz) > TUNE.use) continue;
-      S.thrown[k] = true; S.wake = b; say('breaker', k);
+      S.thrown[k] = true; S.wake = b; since[k] = S.t; say('breaker', k);
       if (foe.mood === 'off') { enter(); say('wake'); }
       return;
     }
     if (Math.hypot(you.x - DOOR.x, you.z - DOOR.z) < TUNE.use + C / 2) {
-      S.found = true;
-      if (done() < 4) say('locked'); else if (!S.open) { S.open = 0.001; say('open'); }
+      find();
+      if (endless || done() < 4) say('locked'); else if (!S.open) { S.open = 0.001; say('open'); }
     }
   }
 
   function lamp(dt: number) {
     const L = S.lamp;
     if (L.dead > 0) { L.dead -= dt; if (L.dead <= 0) { L.dead = 0; say('lampin'); } return; }
-    L.heat = Math.max(0, L.heat + (foe.held ? dt / TUNE.heat : -dt / TUNE.cool));
+    const hot = endless ? Math.min(TUNE.hottest, 1 + you.walked / TUNE.hotter) : 1;
+    L.heat = Math.max(0, L.heat + (foe.held ? dt * hot / TUNE.heat : -dt / TUNE.cool));
     if (L.heat >= 1) { L.heat = 0; L.dead = TUNE.dead; foe.held = false; say('lampout'); }
   }
 
@@ -169,15 +181,17 @@ export function makeSim(seed = 11) {
       if (S.caught <= 0) { S.caught = 0; you.x = S.wake.x; you.z = S.wake.z; S.lamp.heat = S.lamp.dead = 0; leave(); say('back'); }
       return;
     }
+    if (endless) for (let k = 0; k < 4; k++) if (S.thrown[k] && S.t - since[k] > TUNE.lapse) { S.thrown[k] = false; say('dead', k); }
     walk(dt, I);
     if (I.use) use();
     if (I.lamp) S.lamp.on = !S.lamp.on;
     lamp(dt);
-    if (!S.found && Math.hypot(you.x - DOOR.x, you.z - DOOR.z) < 3 * C && sees(you.x, you.z, DOOR.x - C, DOOR.z)) S.found = true;
+    if (!S.found && Math.hypot(you.x - DOOR.x, you.z - DOOR.z) < 3 * C && sees(you.x, you.z, DOOR.x - C, DOOR.z)) find();
     if (S.open && S.open < 1) S.open = Math.min(1, S.open + dt / 2);
     if (S.open >= 1 && you.x > DOOR.x - C * 0.4) { if (!S.through) { S.through = true; foe.mood = 'off'; say('through'); } return; }
     thing(dt);
   }
+  if (endless) enter();   /* nothing to start it but you */
   return S;
 }
 export type Sim = ReturnType<typeof makeSim>;

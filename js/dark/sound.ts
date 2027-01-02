@@ -1,7 +1,7 @@
 /* Everything you hear in the dark. Recordings for what touches something, oscillators only for hums.
    Every sound has a place; the safe ones outnumber its own. Sources: plans/dark-3d/research/sound-sources.md */
 export interface Ear { x: number; z: number; yaw: number; }
-export interface World { foe: { x: number; z: number; d: number; /** it still gives itself away */ hums: boolean }; lamp: { lit: boolean; heat: number }; duct: boolean; live: { x: number; z: number }[]; }
+export interface World { foe: { x: number; z: number; d: number; /** it still gives itself away */ hums: boolean }; lamp: { lit: boolean; heat: number }; duct: boolean; /** the breakers, by number */ live: { x: number; z: number; on: boolean }[]; }
 export const TAKES = { switch: 4, clunk: 2, step: 6, wire: 4, knock: 3, drip: 3, buzz: 1, creak: 2, breath: 2, glass: 2 } as const;
 export type Take = keyof typeof TAKES;
 
@@ -33,7 +33,7 @@ export function makeSound(volume: () => number) {
   const bed = gain(0, muffle); loop(noise, bed, 0.7, 4 - 4000 / ctx.sampleRate);
   const droneAt = place(0, 0, 2.2), low = ctx.createBiquadFilter(), drone = gain(0, low); low.type = 'lowpass'; low.frequency.value = 170; low.connect(droneAt); droneAt.connect(muffle); droneAt.connect(gain(0.3, room));
   for (const f of [41, 43.3, 82.7]) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.connect(f > 80 ? gain(0.3, drone) : drone); o.start(); }
-  let tube: AudioBufferSourceNode | null = null, was = true, drip = 3, clock = 0; const lampGain = gain(0, muffle), live: GainNode[] = [];
+  let tube: AudioBufferSourceNode | null = null, was = true, drip = 3, clock = 0; const lampGain = gain(0, muffle), live: GainNode[] = [];   /* live: a hum per breaker that has been on */
   loaded.then(() => { if (takes.buzz?.length) tube = loop(takes.buzz[0], lampGain); });
 
   return {
@@ -49,7 +49,10 @@ export function makeSound(volume: () => number) {
       if (w.lamp.lit !== was) { was = w.lamp.lit; if (tube) to(tube.playbackRate, was ? 1 : 0.25, was ? 0.05 : 0.45); }
       else if (was && tube) to(tube.playbackRate, 1 + w.lamp.heat * 0.3);
       to(lampGain.gain, was ? 0.022 + w.lamp.heat * w.lamp.heat * 0.14 : 0, was ? 0.1 : 0.4); to(bed.gain, was ? 0.035 : 0.006, was ? 0.6 : 0.35);
-      if (takes.buzz?.length) while (live.length < w.live.length) { const b = w.live[live.length], p = place(b.x, b.z, 1), g = gain(0, p); p.connect(muffle); loop(takes.buzz[0], g, 0.5); to(g.gain, 0.12, 0.8); live.push(g); }
+      if (takes.buzz?.length) w.live.forEach((b, k) => {
+        if (b.on && !live[k]) { const p = place(b.x, b.z, 1); live[k] = gain(0, p); p.connect(muffle); loop(takes.buzz![0], live[k], 0.5); }
+        if (live[k]) to(live[k].gain, b.on ? 0.12 : 0, 0.8);
+      });
       if (clock > drip) { drip = clock + 3 + Math.random() * 8; const a = Math.random() * 6.28; play('drip', { x: ear.x + Math.cos(a) * 9, z: ear.z + Math.sin(a) * 9, v: 0.5, wet: 1 }); }
     },
     /** the one loud thing in the room */
@@ -61,6 +64,7 @@ export function makeSound(volume: () => number) {
     },
     /** nothing at all, at once */
     cut() { master.gain.cancelScheduledValues(0); master.gain.value = 0; },
-    close() { to(master.gain, 0, 0.1); setTimeout(() => ctx.close(), 500); }
+    pause(v: boolean) { v ? ctx.suspend() : ctx.resume(); },
+    close() { ctx.resume(); to(master.gain, 0, 0.1); setTimeout(() => ctx.close(), 500); }
   };
 }
