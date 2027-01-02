@@ -181,6 +181,14 @@ function onVisChange(): void {
   if (typeof document !== 'undefined' && document.hidden) stopBeamLoop(0);
 }
 
+let _m4a: boolean | null = null;
+function audioUrl(u: string): string {
+  const n = typeof window !== 'undefined' ? (window as any).NEU : null;
+  if (n && typeof n.audioUrl === 'function') return n.audioUrl(u);
+  if (_m4a === null) { try { const a = document.createElement('audio'); _m4a = !!a.canPlayType && a.canPlayType('audio/ogg; codecs="vorbis"') === '' && a.canPlayType('audio/mp4; codecs="mp4a.40.2"') !== ''; } catch { _m4a = false; } }
+  return _m4a && /\.ogg(?=$|[?#])/i.test(u) ? u.replace(/\.ogg(?=$|[?#])/i, '.m4a') : u;
+}
+
 function open(): AudioContext | null {
   if (ctx) {
     if (ctx.state === 'suspended' && typeof ctx.resume === 'function') ctx.resume().catch(() => {});
@@ -214,7 +222,7 @@ function open(): AudioContext | null {
     if (!loaded) {
       loaded = true;
       for (const file of LOAD_ORDER) {
-        fetch(BASE + file)
+        fetch(audioUrl(BASE + file))
           .then((r) => (r.ok ? r.arrayBuffer() : null))
           .then((ab) => (ab && ctx === c ? c.decodeAudioData(ab) : null))
           .then((b) => { if (b && ctx === c) bufs.set(file, b); })

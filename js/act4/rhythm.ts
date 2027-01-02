@@ -426,7 +426,7 @@
     var vc: any = voiceCache = { actx: a, bufs: {} };
     VOICE_NAMES.forEach(function (n) {
       try {
-        fetch('audio/act4/merchant/' + n + '.ogg').then(function (r) { return r.arrayBuffer(); })
+        fetch(NEU.audioUrl ? NEU.audioUrl('audio/act4/merchant/' + n + '.ogg') : 'audio/act4/merchant/' + n + '.ogg').then(function (r) { return r.arrayBuffer(); })
           .then(function (ab) { return a.decodeAudioData(ab); })
           .then(function (b) {
             vc.bufs[n] = b;

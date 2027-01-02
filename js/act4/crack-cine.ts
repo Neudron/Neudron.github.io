@@ -442,10 +442,14 @@
     const next = () => { if (Q.act || t > RIP) return; drawAct(g, q, cell, W, H, t, false); t += 1 / 12; idle(next); };
     idle(next);
   }
+  function audioUrl(u: string) {
+    const n = (window as any).NEU;
+    return n && n.audioUrl ? n.audioUrl(u) : u;
+  }
   function warm() {
     rehearse();
     if (!loud()) return;
-    for (const c of CUES) { const l = bank[c[1]] = bank[c[1]] || [], n = CUES.filter((d) => d[1] === c[1]).length; while (l.length < Math.min(2, n)) { try { const a = new Audio('audio/act4/' + c[1] + '.ogg'); a.preload = 'auto'; l.push(a); } catch (e) { return; } } }
+    for (const c of CUES) { const l = bank[c[1]] = bank[c[1]] || [], n = CUES.filter((d) => d[1] === c[1]).length; while (l.length < Math.min(2, n)) { try { const a = new Audio(audioUrl('audio/act4/' + c[1] + '.ogg')); a.preload = 'auto'; l.push(a); } catch (e) { return; } } }
   }
   function sound(name: string, vol: number) {
     const v = loud();
@@ -453,7 +457,7 @@
     let l = bank[name];
     if (!l) {
       l = bank[name] = [];
-      for (let i = 0; i < 2; i++) { try { const a = new Audio('audio/act4/' + name + '.ogg'); a.preload = 'auto'; l.push(a); } catch (e) { break; } }
+      for (let i = 0; i < 2; i++) { try { const a = new Audio(audioUrl('audio/act4/' + name + '.ogg')); a.preload = 'auto'; l.push(a); } catch (e) { break; } }
     }
     const a = l.find((b) => b.paused || b.ended) || l[0];
     if (!a) return;

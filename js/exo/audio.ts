@@ -237,13 +237,21 @@ function famBus(c: AudioContext, family: string): AudioNode {
   return g;
 }
 
+let _m4a: boolean | null = null;
+function audioUrl(u: string): string {
+  const n = typeof window !== 'undefined' ? (window as any).NEU : null;
+  if (n && typeof n.audioUrl === 'function') return n.audioUrl(u);
+  if (_m4a === null) { try { const a = document.createElement('audio'); _m4a = !!a.canPlayType && a.canPlayType('audio/ogg; codecs="vorbis"') === '' && a.canPlayType('audio/mp4; codecs="mp4a.40.2"') !== ''; } catch { _m4a = false; } }
+  return _m4a && /\.ogg(?=$|[?#])/i.test(u) ? u.replace(/\.ogg(?=$|[?#])/i, '.m4a') : u;
+}
+
 function loadFile(file: string): Promise<AudioBuffer | null> {
   const cached = buffers.get(file);
   if (cached) return Promise.resolve(cached);
   const pending = inflight.get(file);
   if (pending) return pending;
   if (typeof fetch === 'undefined') return Promise.resolve(null);
-  const p = fetch(BASE + file)
+  const p = fetch(audioUrl(BASE + file))
     .then((r) => (r.ok ? r.arrayBuffer() : null))
     .then((ab) => {
       if (!ab || !isOpen) return null;

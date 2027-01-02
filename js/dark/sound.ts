@@ -13,6 +13,14 @@ const DRIPS = [spot(W0[0] + 3, W0[1] + 1), spot(W0[2] - 2, W0[1] + 3), spot(W0[0
 const PIPES = [spot(S0[0] + 4, 5), spot(18, 10), spot(25, 10), spot(27, 24), spot(16, 15), spot(W0[0] + 5, 24), spot(36, 13)];
 const RELAY = { x: BREAKERS[3].x - C * 2, z: BREAKERS[3].z };
 
+let _m4a: boolean | null = null;
+function audioUrl(u: string): string {
+  const n = typeof window !== 'undefined' ? (window as any).NEU : null;
+  if (n && typeof n.audioUrl === 'function') return n.audioUrl(u);
+  if (_m4a === null) { try { const a = document.createElement('audio'); _m4a = !!a.canPlayType && a.canPlayType('audio/ogg; codecs="vorbis"') === '' && a.canPlayType('audio/mp4; codecs="mp4a.40.2"') !== ''; } catch { _m4a = false; } }
+  return _m4a && /\.ogg(?=$|[?#])/i.test(u) ? u.replace(/\.ogg(?=$|[?#])/i, '.m4a') : u;
+}
+
 export function makeSound(volume: () => number) {
   const AC: any = window.AudioContext || (window as any).webkitAudioContext;
   const ctx: AudioContext = new AC(), takes: Partial<Record<Take, AudioBuffer[]>> = {}, lastTake: Record<string, number> = {}, turned = new Map<AudioBuffer, AudioBuffer>();
@@ -26,7 +34,7 @@ export function makeSound(volume: () => number) {
   const to = (p: AudioParam, v: number, s = 0.08) => p.setTargetAtTime(v, ctx.currentTime, s);
   const place = (x: number, z: number, ref = 1.6, y = 1.2) => { const p = ctx.createPanner(); p.panningModel = coarse ? 'equalpower' : 'HRTF'; p.distanceModel = 'inverse'; p.refDistance = ref; p.rolloffFactor = 1.3; p.positionX.value = x; p.positionY.value = y; p.positionZ.value = z; return p; };
   const loaded = Promise.all((Object.keys(TAKES) as Take[]).map(async (k) => {
-    takes[k] = (await Promise.all(Array.from({ length: TAKES[k] }, (_, i) => fetch(`/audio/dark/${k}${i + 1}.ogg`).then((r) => { if (!r.ok) throw new Error(r.url); return r.arrayBuffer(); }).then((b) => ctx.decodeAudioData(b)).catch((e) => { console.warn('dark: no sound', e.message); return null; })))).filter(Boolean) as AudioBuffer[];
+    takes[k] = (await Promise.all(Array.from({ length: TAKES[k] }, (_, i) => fetch(audioUrl(`/audio/dark/${k}${i + 1}.ogg`)).then((r) => { if (!r.ok) throw new Error(r.url); return r.arrayBuffer(); }).then((b) => ctx.decodeAudioData(b)).catch((e) => { console.warn('dark: no sound', e.message); return null; })))).filter(Boolean) as AudioBuffer[];
   }));
   const flip = (b: AudioBuffer) => { let r = turned.get(b); if (!r) { r = ctx.createBuffer(1, b.length, b.sampleRate); r.getChannelData(0).set(Float32Array.from(b.getChannelData(0)).reverse()); turned.set(b, r); } return r; };
   /** one recording, somewhere (or in your own hands when x is left out). Never the same take twice running. */

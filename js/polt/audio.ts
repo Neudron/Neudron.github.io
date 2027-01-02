@@ -22,10 +22,18 @@ export function cueFile(name: string): string | null {
   const n = CUES.includes(name) ? name : CUES.find((c) => c.startsWith(name.split('/')[0] + '/'));
   return n ? n.replace('/', '-') + '.ogg' : null;
 }
+let _m4a: boolean | null = null;
+function audioUrl(u: string): string {
+  const n = typeof window !== 'undefined' ? (window as any).NEU : null;
+  if (n && typeof n.audioUrl === 'function') return n.audioUrl(u);
+  if (_m4a === null) { try { const a = document.createElement('audio'); _m4a = !!a.canPlayType && a.canPlayType('audio/ogg; codecs="vorbis"') === '' && a.canPlayType('audio/mp4; codecs="mp4a.40.2"') !== ''; } catch { _m4a = false; } }
+  return _m4a && /\.ogg(?=$|[?#])/i.test(u) ? u.replace(/\.ogg(?=$|[?#])/i, '.m4a') : u;
+}
 function open(): AudioContext | null {
   if (ctx) { if (ctx.state === 'suspended') ctx.resume().catch(() => {}); return ctx; }
-  if (typeof window === 'undefined' || !window.AudioContext || typeof fetch === 'undefined') return null;
-  const c = ctx = new window.AudioContext();
+  const AC = typeof window !== 'undefined' ? (window.AudioContext || (window as any).webkitAudioContext) : null;
+  if (!AC || typeof fetch === 'undefined') return null;
+  const c = ctx = new AC();
   out = c.createGain(); out.gain.value = 1.8;
   if (c.createDynamicsCompressor) {
     /* the fight's own limiter: cues pile up, and the node adds its own make-up gain, so trim after it */
@@ -33,7 +41,7 @@ function open(): AudioContext | null {
     lim.threshold.value = -12; lim.knee.value = 6; lim.ratio.value = 20; lim.attack.value = 0.002; lim.release.value = 0.15;
     out.connect(lim); lim.connect(trim); trim.connect(c.destination);
   } else out.connect(c.destination);
-  for (const name of CUES) fetch(BASE + cueFile(name)).then((r) => (r.ok ? r.arrayBuffer() : null)).then((a) => (a && ctx === c ? c.decodeAudioData(a) : null)).then((b) => { if (b && ctx === c) bufs.set(name, b); }).catch(() => {});
+  for (const name of CUES) fetch(audioUrl(BASE + cueFile(name))).then((r) => (r.ok ? r.arrayBuffer() : null)).then((a) => (a && ctx === c ? c.decodeAudioData(a) : null)).then((b) => { if (b && ctx === c) bufs.set(name, b); }).catch(() => {});
   return c;
 }
 function duck(NEU: any, name: string): void {

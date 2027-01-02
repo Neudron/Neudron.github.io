@@ -189,7 +189,8 @@
       var pool = [];
       try {
         for (var i = 0; i < 4; i++) {
-          var a = new Audio('audio/act4/' + names[n] + '.ogg');
+          var src = 'audio/act4/' + names[n] + '.ogg';
+          var a = new Audio(NEU.audioUrl ? NEU.audioUrl(src) : src);
           a.preload = 'auto';
           a.volume = Math.min(1, 0.5 * Math.pow(10, (TARGET - LUFS[names[n]]) / 20));
           (a as any)._base = a.volume;   /* LUFS-normalised level; sfxPlay scales this, never replaces it */

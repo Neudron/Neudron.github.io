@@ -7,6 +7,26 @@
   'use strict';
 
   var NEU = window.NEU = window.NEU || {};
+
+  var _m4a: boolean | null = null;
+  function preferM4a(): boolean {
+    if (_m4a !== null) return _m4a;
+    try {
+      var a = document.createElement('audio');
+      _m4a = !!a.canPlayType &&
+        a.canPlayType('audio/ogg; codecs="vorbis"') === '' &&
+        a.canPlayType('audio/mp4; codecs="mp4a.40.2"') !== '';
+    } catch (e) { _m4a = false; }
+    return _m4a;
+  }
+  function audioUrl(url: string): string {
+    return (preferM4a() && /\.ogg(?=$|[?#])/i.test(url))
+      ? url.replace(/\.ogg(?=$|[?#])/i, '.m4a')
+      : url;
+  }
+  NEU.preferM4a = preferM4a;
+  NEU.audioUrl = audioUrl;
+
   if (NEU.music) return;                       /* already built (re-run) */
 
   var K_VOL = 'opt_music';

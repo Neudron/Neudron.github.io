@@ -398,11 +398,16 @@
     tSample = new Audio();
     /* The real one is item.totem.use, subtitle "Totem activates", and
        the wiki serves it as Totem_of_Undying.ogg. Chrome and Firefox
-       play ogg/vorbis natively so that is preferred; Safari does not,
-       hence the mp3 branch if you convert one. See audio/README.txt. */
-    var canOgg = !!tSample.canPlayType &&
-                 tSample.canPlayType('audio/ogg; codecs="vorbis"') !== '';
-    tSample.src = canOgg ? 'audio/totem.ogg' : 'audio/totem.mp3';
+       play ogg/vorbis natively; Safari/iOS uses the AAC-LC .m4a twin. */
+    var totemSrc = 'audio/totem.ogg';
+    if (NEU.audioUrl) {
+      totemSrc = NEU.audioUrl(totemSrc);
+    } else if (tSample.canPlayType &&
+               tSample.canPlayType('audio/ogg; codecs="vorbis"') === '' &&
+               tSample.canPlayType('audio/mp4; codecs="mp4a.40.2"') !== '') {
+      totemSrc = 'audio/totem.m4a';
+    }
+    tSample.src = totemSrc;
     tSample.preload = 'none';
     /* a "you nearly died" cue, deliberately 3 dB above the -19 LUFS target
        (-16 LUFS; the file measures -10.7 LUFS, ebur128, 2026-11-03) */

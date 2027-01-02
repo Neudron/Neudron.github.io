@@ -37,6 +37,8 @@ interface Window {
       isVisible(): boolean;
       held(): string[];
     };
+    preferM4a?: () => boolean;
+    audioUrl?: (url: string) => string;
     [key: string]: any;
   };
 }

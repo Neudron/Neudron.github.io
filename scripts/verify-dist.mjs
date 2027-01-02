@@ -140,6 +140,10 @@ const srcDarkAudio = fs.readdirSync(path.join(ROOT, 'audio/dark')).filter((f) =>
 const missingDark = [...srcDarkAudio, 'img/act123/dark-floor.png', 'img/act123/dark-door.png'].filter((f) => !files.includes(f));
 if (!srcDarkAudio.length || missingDark.length) fail('dark 3D assets missing from dist: ' + (missingDark.length ? missingDark.join(', ') : 'audio/dark/*.ogg'));
 else ok('dark 3D assets present in dist (' + srcDarkAudio.length + ' ogg + dark-floor.png + dark-door.png)');
+const distOggs = files.filter((f) => f.startsWith('audio/') && f.endsWith('.ogg')).sort();
+const missingM4a = distOggs.map((f) => f.replace(/\.ogg$/, '.m4a')).filter((f) => !files.includes(f));
+if (!distOggs.length || missingM4a.length) fail('audio .m4a twins missing from dist: ' + (missingM4a.length ? missingM4a.join(', ') : 'audio/**/*.ogg'));
+else ok('all dist audio .ogg files have .m4a twins (' + distOggs.length + ' pairs)');
 
 /* 3b. Owner decision: the original game art ships from its rights-review
    queues. AI-generated img/act4/original/ art was removed: fail if any such
