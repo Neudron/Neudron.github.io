@@ -502,6 +502,8 @@ console.log('\n9. weight  ← the whole reason it is synthesised');
   { const { FILES, BEAM_LOOP_FILE } = await import('../js/scal/audio.ts'); expected.push(...new Set([...Object.values(FILES).flat(), BEAM_LOOP_FILE].map(f => 'act4/scal/' + f))); }
   /* the 3D dark: exactly the takes js/dark/sound.ts counts */
   { const { TAKES } = await import('../js/dark/sound.ts'); for (const k in TAKES) for (let n = 1; n <= TAKES[k]; n++) expected.push(`dark/${k}${n}.ogg`); }
+  const oggs = expected.filter(f => f.endsWith('.ogg'));
+  expected.push(...oggs.map(f => f.replace(/\.ogg$/, '.m4a')));
   if (!files.includes('README.txt')) expected.splice(expected.indexOf('README.txt'), 1);   /* gitignored: a snapshot has none */
   for (const f of files) ok('audio/: expected ' + f, expected.includes(f));
   ok('no audio file was added (' + files.length + ')', files.length === expected.length);
