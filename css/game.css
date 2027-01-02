@@ -1643,6 +1643,9 @@ body:not(.is-scrolled):has(.crack-duel) :is(main, .ctl, .sett__btn) { z-index: 4
 .tv.is-static::after { background: repeating-linear-gradient(0deg, #dce8ff 0 2px, #111321 2px 4px); opacity: .65; }
 @keyframes tv-crack { from { transform: scale(.1); } to { transform: scale(1); } }
 html.rm .tv.is-cracking::after { animation: none; }
+/* it has the handle of a sword stuck in it (sans.ts: coughStep) */
+.tv.is-cough::after { content: ''; position: absolute; left: 14px; top: 14px; width: 55px; height: 21px; pointer-events: none; background: repeating-linear-gradient(0deg, #EDE7DE 0 2px, #14141C 2px 6px, #6648AD 6px 8px, #14141C 8px 12px); opacity: .7; animation: tv-cough .36s steps(3, jump-none) infinite; }
+@keyframes tv-cough { to { background-position: 0 12px; } }
 
 
 .tv.is-cracking img { transform: none; }

@@ -1351,6 +1351,7 @@
     if ((state === 'away' || state === 'here' || state === 'broken') && !hilt && cornerOpen()) raiseMended();
 
     if (state === 'away' || state === 'here' || state === 'broken') return;
+    if (cough) { if (mended) { coughStep(now); return; } cough = null; }
 
     if (state === 'spawn') {
       var ms = now - spawnT0;
@@ -1570,8 +1571,41 @@
     mended = true; leftAt = besideTV(); state = 'stuck'; out = slip = 0; stowKey();
     sword.classList.add('is-wanted');
     sword.setAttribute('aria-label', 'the broken sword, beside the television. press Enter to pick it up, then Enter again at the top of the page to throw it at the bleeding corner of the cube');
-    NEU.sword.setHilt(true, NEU.crack.clicks > 0); NEU.sword.show(); NEU.sword.materialise(); NEU.sword.bury(0); pose('stuck');
+    NEU.sword.setHilt(true, NEU.crack.clicks > 0); NEU.sword.bury(0); pose('stuck');
     ox = oy = ovx = ovy = 0;
+    if (tvEl && !tvEl.hidden && !calm() && !NEU.crack.clicks && !(NEU.save && NEU.save.flagged('hilt_out'))) { cough = { t: 0, n: 0 }; NEU.sword.hide(); return; }
+    if (NEU.save) NEU.save.flag('hilt_out', 1);
+    NEU.sword.show(); NEU.sword.materialise();
+  }
+  /* The set gives the handle back, once, and it waits until you are there to
+     see it: two coughs, a swell, and out it comes, end over end, to the floor. */
+  var cough = null, SPIT = 1240, HOPS = [[620, 150], [230, 30], [130, 9]];      /* ms and px high: the throw and two bounces */
+  function coughStep(now) {
+    var r = tvEl.getBoundingClientRect(), img = tvEl.querySelector('img');
+    if (!cough.t) {
+      if (!document.body.classList.contains('is-ready') || sceneMounted() || NEU.tboxOpen() || document.querySelector('.alpha:not([hidden])') || r.top < 0 || r.top + 60 > innerHeight) { cough.at = now; return; }
+      if (now - (cough.at || now) < 450) return;       /* let the page come to rest first */
+      cough.t = now;
+    }
+    var t = now - cough.t, hack = function (a) { return t > a && t < a + 280 ? Math.sin((t - a) / 280 * Math.PI) : 0; }, h = hack(0) + hack(520), swell = t > 900 && t < SPIT ? (t - 900) / (SPIT - 900) : 0, kick = t >= SPIT ? Math.exp(-(t - SPIT) / 90) : 0;
+    var step = (t < 20 ? 0 : t < 540 ? 1 : t < SPIT ? 2 : 3);
+    if (step > cough.n) {
+      cough.n = step;
+      if (NEU.sfx) { if (step < 3) NEU.sfx.locked && NEU.sfx.locked(); else NEU.sfx.whoosh && NEU.sfx.whoosh(); }
+      if (step === 3) { NEU.sword.show(); NEU.sword.setPose('stuck'); if (NEU.save) NEU.save.flag('hilt_out', 1); if (NEU.juice) NEU.juice.hit('small'); }
+    }
+    tvEl.classList.toggle('is-cough', h > 0.15 || swell > 0 || kick > 0.2);
+    if (img) img.style.transform = 'translate(' + Math.round((h * 5 + swell * 3) * Math.sin(t * 0.09) + kick * 9) + 'px,' + Math.round(-h * 7) + 'px) scale(' + (1 + h * 0.06 + swell * 0.16 - kick * 0.12).toFixed(3) + ',' + (1 - h * 0.08 + swell * 0.1 + kick * 0.14).toFixed(3) + ')';
+    if (t < SPIT) return;
+    var k = t - SPIT, i = 0, to = homeScreen(), from = { x: r.left + r.width * 0.42, y: r.top + 30 };
+    while (i < HOPS.length && k >= HOPS[i][0]) { k -= HOPS[i][0]; i++; if (i > (cough.hop || 0)) { cough.hop = i; if (NEU.sfx && NEU.sfx.tick) NEU.sfx.tick(); } }
+    if (i >= HOPS.length) { if (img) img.style.transform = ''; tvEl.classList.remove('is-cough'); cough = null; ox = oy = 0; NEU.sword.setBoost(1); NEU.sword.setAim(0); return; }
+    var q = k / HOPS[i][0], arc = 4 * q * (1 - q) * HOPS[i][1];
+    px = i ? to.x : from.x + (to.x - from.x) * q;
+    py = (i ? to.y : from.y + (to.y - from.y) * q * q) - arc;
+    NEU.sword.setBoost(i ? 1 : Math.min(1, 0.3 + q * 1.6));
+    NEU.sword.setAim(i ? (i === 1 ? 16 : -6) * Math.sin(q * Math.PI) : -540 * (1 - q));
+    NEU.sword.setScreenPos(px, py);
   }
   var STAB = [0.17, 0.24, 0.52, 0.68];      // seconds: drawn back, in to here, held till, out again
   /* where the sword is for a point `deep` px past the corner; it comes from outside, up and to the left */
@@ -1738,7 +1772,7 @@
 
   sword.addEventListener('pointerdown', function (e) {
     e.preventDefault();                       // a click must not focus it, or Z for the next line would also drop it
-    if (state !== 'stuck') return;
+    if (state !== 'stuck' || cough) return;
     grabId = e.pointerId; grabTap = tapCarry(e);
     if ((!grabTap || moon()) && sword.setPointerCapture) sword.setPointerCapture(e.pointerId);
     if (moon()) { grab(e); return; }

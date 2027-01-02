@@ -418,7 +418,7 @@
     if (NEU.talk) {
       NEU.talk(['toby gets up and goes. he does not look back, because he is a dog.',
                 'he sits down in a chair that was not there a minute ago and turns the console on.',
-                'the television coughs. the handle of your sword falls out of it. it has been in there since you threw it.'], 'narr', ['dog', 'deck']);      /* the corner says the rest itself, under the cube (crack.ts) */
+                'the television makes a noise, as if it had something stuck in its throat.'], 'narr', ['dog', 'deck']);      /* the corner says the rest itself, under the cube (crack.ts) */
     }
     cue();
   }
