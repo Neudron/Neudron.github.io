@@ -114,7 +114,7 @@ export async function makeScene(canvas: HTMLCanvasElement, sim: Sim) {
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.58, 0.29), new THREE.MeshLambertMaterial({ map: stencil('0' + (idx + 1)) }));
     sign.position.set(0, 0.68, 0.09); g.add(sign);
     /* melted candle wax sealing each jammed contact lever shut until hammered free */
-    const waxMat = new THREE.MeshLambertMaterial({ color: '#cf9f4c' }), wax = new THREE.Group();
+    const waxMat = new THREE.MeshLambertMaterial({ color: '#8f6728' }), wax = new THREE.Group();
     const blob = (g: any, x: number, y: number, z: number, sx: number, sy: number, sz: number) => {
       const m = new THREE.Mesh(g, waxMat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); wax.add(m);
     };

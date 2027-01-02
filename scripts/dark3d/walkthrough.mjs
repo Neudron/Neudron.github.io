@@ -43,6 +43,8 @@ if (await p.evaluate(() => document.body.classList.contains('is-alpha-warn'))) {
 await p.evaluate(() => { NEU.dev.run('skip dog'); });
 await p.waitForTimeout(500);
 await waitTbox();
+await p.evaluate(() => document.getElementById('dogBtn')?.scrollIntoView({ behavior: 'instant', block: 'center' }));
+await p.waitForTimeout(250);
 await p.screenshot({ path: `${OUT}/01-dog.png` });
 log('dog-ready', await p.evaluate(() => ({ dogVisible: !!document.getElementById('dogBtn'), swStuck: document.getElementById('lightsToggle')?.classList.contains('is-stuck') })));
 
@@ -54,7 +56,7 @@ for (let i = 1; i <= 5; i++) {
   const line = await p.evaluate(() => document.querySelector('.tbox')?.textContent?.trim()?.replace(/\s+/g, ' ')?.slice(0, 70));
   log(`pet-${i}`, line || '(no box)');
 }
-await p.waitForTimeout(1800);
+await p.waitForTimeout(2400);
 await p.screenshot({ path: `${OUT}/02-hammer-stuck.png` });
 log('after-5-pets', await p.evaluate(() => ({
   hammer: NEU.quest?.has?.('hammer'),
@@ -135,7 +137,7 @@ log('door-open', await p.evaluate(() => ({
 /* 7. Step through the door -> walk mode on the real page with the clicker */
 await p.keyboard.down('w'); await p.waitForTimeout(2200); await p.keyboard.up('w');
 await p.waitForFunction(() => NEU.dark.mode === 'walk', null, { timeout: 6000 });
-await p.waitForTimeout(300);
+await p.waitForTimeout(900);
 await p.screenshot({ path: `${OUT}/09-walk-mode.png` });
 log('walk-mode', await p.evaluate(() => ({
   mode: NEU.dark.mode,
@@ -148,7 +150,7 @@ await waitTbox();
 await p.evaluate(() => NEU.dark.warpSw());
 await p.waitForTimeout(200);
 await p.keyboard.press('z');
-await p.waitForTimeout(300);
+await p.waitForTimeout(900);
 await p.screenshot({ path: `${OUT}/10-clicker-fitted.png` });
 log('fitted', await p.evaluate(() => ({
   fixed: NEU.dark.fixed,
