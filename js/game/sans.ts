@@ -1326,9 +1326,14 @@
   function homecoming(now) {
     if (now < homeAt) return;
     homeAt = now + 250;
-    if (!hotdog || !NEU.save || !NEU.act4 || !NEU.save.flagged('polt_dead') || NEU.save.flagged('act4_done')) return;
+    if (!hotdog || !NEU.save || !NEU.act4 || !NEU.save.flagged('polt_dead')) return;
+    if (hotdog.classList.contains('is-taken')) {              /* taken: the goodbye counts once the box has closed */
+      if (!NEU.tboxOpen() && NEU.save.flagged('bye_cut')) NEU.save.flag('bye_cut', 0);
+      return;
+    }
+    if (NEU.save.flagged('act4_done') && !NEU.save.flagged('bye_cut')) return;      /* bye_cut: a reload ate the speech, so the hotdog is back */
     hotdog.hidden = false;
-    if (homeCued || !document.body.classList.contains('is-ready') || sceneMounted() || NEU.tboxOpen() || document.querySelector('.alpha:not([hidden]), #tvRestored')) return;
+    if (homeCued || NEU.save.flagged('act4_done') || !document.body.classList.contains('is-ready') || sceneMounted() || NEU.tboxOpen() || document.querySelector('.alpha:not([hidden]), #tvRestored')) return;
     homeCued = true; NEU.act4.install(); NEU.act4.cue();      /* a reload forgets Act IV's goals until something asks for them */
   }
   if (hotdog) hotdog.addEventListener('click', function () {
@@ -1337,6 +1342,7 @@
     var c = document.getElementById('w3Cue'); if (c) c.remove();
     if (NEU.sfx && NEU.sfx.tick) NEU.sfx.tick();
     if (NEU.juice) NEU.juice.hit('small');
+    NEU.save.flag('bye_cut', 1);
     NEU.act4.install(); NEU.act4.ending();
     setTimeout(function () { hotdog.hidden = true; }, 400);
   });
@@ -3320,6 +3326,14 @@
     /* After the show has run at least once, the broken TV re-opens
        it — unless the player has already reached rank T, in which case
        the set has nothing left to show and the television stays fixed. */
+    /* rank T but the storm's machine not punched yet: the show will not run again and no
+       door in the world leads backstage, so the set itself is the way back. Also heals a
+       save whose television was already 'fixed' here. */
+    if ((tvBroken || tvFixed) && NEU.save && NEU.save.flagged('rank:T') && !NEU.save.flagged('vend_pick') && !NEU.save.flagged('crack_armed') && NEU.engine) {
+      if (NEU.act4) NEU.act4.install();
+      if (NEU.engine.enter('g_hall', 'hall') && NEU.talk) NEU.talk(['the show is over, but the set is still up.', 'you climb in through the hole you made.'], 'narr');
+      return;
+    }
     if (tvBroken && NEU.save && NEU.save.flagged('rank:T')) {
       if (NEU.restoreTV) NEU.restoreTV();
       if (NEU.talk) NEU.talk(['the television has nothing left to show you.', 'it is fixed now.'], 'narr');

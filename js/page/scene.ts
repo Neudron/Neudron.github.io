@@ -973,9 +973,9 @@ function init() {
     const r = NEU.keys && NEU.keys.route ? NEU.keys.route(e.key, null) : null;
     const k = r ? (r.to || e.key) : e.key;
     if ((k === 'Enter' || k === 'z' || k === 'Z') && !e.repeat && kbGate(e)) {
-      /* The click equivalent: a door facing you opens, anything else squashes. */
+      /* The click equivalent: a door facing you opens, anything else squashes. Once he is dead, going back down takes a click or the corner's own button. */
       if (doorFacesCamera() && NEU.tryDoor) NEU.tryDoor();
-      else if (NEU.crack?.opened && crackPos() && document.getElementById('panel')?.hidden !== false) NEU.crack.hit();
+      else if (NEU.crack?.opened && !(NEU.save && NEU.save.flagged('polt_dead')) && crackPos() && document.getElementById('panel')?.hidden !== false) NEU.crack.hit();
       else squash = 1;
     }
   });
