@@ -780,6 +780,7 @@ function init() {
     const c = cubeAt();
     return Math.max(Math.abs(e.clientX - c.x), Math.abs(e.clientY - c.y)) < c.half * 1.04;      /* press the cube anywhere, not only where it broke */
   }
+  if (crackBtn) { crackBtn.classList.add('is-cube'); crackBtn.style.visibility = 'hidden'; }      /* there is a cube to carry it: never draw it at the corner of the window, not even before the first frame */
   NEU.cubeCrack = {
     pos: crackPos,
     box: cubeAt,
