@@ -4,7 +4,8 @@
    It follows you. Its steps come from behind, and stop a step after yours. In your beam it hangs still, and the lamp overheats
    while you hold it there; look away and it comes on, a little closer every time. It wades through the water but does not climb.
    It cannot enter a vent: it walks along outside, bangs on it, waits at the end and reaches in. From the second breaker on it can.
-   You are slow. Nothing you climb or hop needs quick fingers. Why: plans/dark-3d/research/fear.md */
+   From the second breaker on the light only holds it between two blinks of the lamp: at each one it is a step nearer, and it does not go away by itself.
+   Walk right at it and the lamp goes out: you are past it, and it is behind you. You are slow. Nothing you climb or hop needs quick fingers. Why: plans/dark-3d/research/fear.md */
 import { BREAKERS, C, CHAIR, DOOR, GRILLES, H, PATROL, PILLAR, POOL, SEATS, START, STONES, W, at, bolted, cellOf, floorAt, grille, isDuct, key, mid, open, reach, roof, route, sees, trace, zone } from './map.ts';
 import type { Spot, Walker } from './map.ts';
 
@@ -24,13 +25,14 @@ export const TUNE = {
   stare: 1.1, close: 5,                     /* when it stands in your way: s in your light, or m, until the lamp blinks */
   gone: [8, 10, 9, 8, 7],                   /* s of quiet after it leaves, by breakers thrown */
   honest: 3, vents: 2,                      /* from this many breakers on it makes no hum; from this many on it follows you into vents */
+  twitch: [0, 0, 1.7, 1.35, 1.1], stride: 0.75, past: 2.6,   /* s in your light between two of its steps, by breakers thrown (0: it keeps still), m of one step, m from which you walk through it */
   drag: 2.6, caught: 1.1,                   /* s it has you: the first time it drags you off, later only this */
   /* endless: the lamp heats twice as fast after `hotter` m walked (never past `hottest` times), a thrown breaker stays on `lapse` s */
   hotter: 250, hottest: 4, lapse: 120
 };
 export type Mood = 'off' | 'gone' | /** in your way, waiting */ 'stand' | 'stalk' | 'hunt' | 'peer';
 export type Ev = 'step' | 'foestep' | 'breaker' | 'dead' | 'found' | 'wake' | 'held' | 'peer' | 'lampout' | 'lampin' | 'sign' | 'breath' | 'bang' | 'blink' | 'left' | 'caught' | 'back' | 'locked' | 'open' | 'through'
-  | 'hop' | 'climb' | 'land' | 'splash' | 'grille' | 'bolted';
+  | 'twitch' | 'drop' | 'hop' | 'climb' | 'land' | 'splash' | 'grille' | 'bolted';
 export interface Input { /** -1..1, in the camera's own axes */ fwd: number; side: number; run: boolean; yaw: number; use?: boolean; /** lamp on or off */ lamp?: boolean; jump?: boolean; }
 export interface Foe { mood: Mood; x: number; y: number; z: number; yaw: number; d: number; walked: number; /** in your light: it does not move */ held: boolean; /** from the ceiling, head down */ hang: boolean; /** on its belly in a vent */ flat: boolean; t: number; }
 
@@ -44,7 +46,7 @@ export function makeSim(seed = 11, endless = false) {
     step, done, place, lit, hums, hear, restore, warp, way, crawls, dread
   };
   const since = [0, 0, 0, 0];
-  let path: Spot[] = [], think = 0, last: Spot = START, foot = 0, foeFoot = 0, rest = 0, sign = 4, breath = 4, bang = 3, stare = 0, visits = 0, moving = false, atDoor = false, lastStep = false, asked = 0, spare = 0;
+  let path: Spot[] = [], think = 0, last: Spot = START, foot = 0, foeFoot = 0, rest = 0, sign = 4, breath = 4, bang = 3, stare = 0, visits = 0, moving = false, atDoor = false, lastStep = false, asked = 0, spare = 0, jerk = 1, px = 0, pz = 0;
   const trail: Spot[] = [START];
   const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
   const say = (k: Ev, n = 0) => { S.ev.push({ k, n }); };
@@ -52,6 +54,8 @@ export function makeSim(seed = 11, endless = false) {
   function lit() { return S.lamp.on && S.lamp.dead <= 0; }
   /** its hum is a radar you learn to trust, and then it stops */
   function hums() { return foe.mood !== 'off' && foe.mood !== 'gone' && done() < TUNE.honest; }
+  /** the light is not enough any more */
+  function bold() { return TUNE.twitch[done()] > 0 && S.t >= spare; }
   function crawls() { return done() >= TUNE.vents; }
   /** in a vent it cannot follow you into */
   function safe() { return you.duct && !(crawls() && you.y < 1); }
@@ -63,7 +67,7 @@ export function makeSim(seed = 11, endless = false) {
   /** back in the same room: these stay thrown, and it is already up */
   function restore(thrown: boolean[]) {
     thrown.forEach((v, k) => { if (v) { S.thrown[k] = true; trail[0] = BREAKERS[k]; you.x = BREAKERS[k].x; you.z = BREAKERS[k].z; } });
-    if (done() && foe.mood === 'off') wake();
+    if (done() && foe.mood === 'off') { wake(); spare = S.t + TUNE.spare; }   /* you only just came back in */
   }
   /** dev: every breaker on, at the door */
   function warp() { restore([true, true, true, true]); you.x = DOOR.x - TUNE.use; you.z = DOOR.z; you.y = 0; atDoor = true; leave(); }
@@ -88,11 +92,11 @@ export function makeSim(seed = 11, endless = false) {
     for (const w of ways) { const p = w.find((p, k) => k > 2 && stands(p.i, p.j) && (!sees(p.x, p.z, you.x, you.z) || Math.hypot(p.x - you.x, p.z - you.z) > TUNE.far + 1)); if (p) return p; }
   }
   /** a few cells off, where you are not looking */
-  function follow() {
+  function follow(lo = 4, hi = 9) {
     const [yi, yj] = cellOf(you.x, you.z), all: Spot[] = [], prev = reach(yi, yj, 'tall');
     for (let j = yj - 7; j <= yj + 7; j++) for (let i = yi - 7; i <= yi + 7; i++) {
       const p = mid(i, j); if (!stands(i, j) || (sees(p.x, p.z, you.x, you.z) && facing(p.x, p.z) > -0.3)) continue;
-      const n = trace(prev, i, j).length; if (n > 4 && n < 9) all.push(p);
+      const n = trace(prev, i, j).length; if (n > lo && n < hi) all.push(p);
     }
     /* you are where it cannot walk: as near as it gets, out of sight */
     if (!all.length) for (const k of reach(PATROL[0].i, PATROL[0].j, 'tall').keys()) { const p = mid(k % W, Math.floor(k / W)), d = Math.hypot(p.x - you.x, p.z - you.z); if (stands(p.i, p.j) && d > 5 && d < 17 && !sees(p.x, p.z, you.x, you.z)) all.push(p); }
@@ -100,7 +104,18 @@ export function makeSim(seed = 11, endless = false) {
     place('stalk', p.x, p.z);
   }
   /** the lamp blinks. It is not there any more. It is behind you */
-  function blink() { S.lamp.dead = Math.max(S.lamp.dead, 0.7); say('blink'); follow(); }
+  function blink() {
+    const near = bold() && foe.mood !== 'stand'; S.lamp.dead = Math.max(S.lamp.dead, near ? 1.4 : 0.7); say('blink'); follow(near ? 2 : 4, near ? 6 : 9);
+    if (near) notice();
+  }
+  /** the lamp dips, and it is nearer */
+  function twitch(dt: number) {
+    if ((jerk -= dt) > 0) return;
+    jerk = TUNE.twitch[done()] * (0.75 + rnd() * 0.5);
+    const k = Math.min(TUNE.stride, foe.d - 0.6) / foe.d, x = foe.x + (you.x - foe.x) * k, z = foe.z + (you.z - foe.z) * k, [i, j] = cellOf(x, z);
+    if (!open(i, j) || 'oqQ=cI'.includes(at(i, j)) || shut(i, j)) return;
+    foe.x = x; foe.z = z; foe.walked += 0.6; foe.d = Math.hypot(x - you.x, z - you.z); say('twitch');
+  }
   /** while it is not there: one sound at your back, somewhere a body could stand. In a vent: on the roof of it */
   function signs(dt: number) {
     if (S.open || (sign -= dt) > 0) return;
@@ -225,7 +240,7 @@ export function makeSim(seed = 11, endless = false) {
     const all = [...route(i, j, a, b, 'crawl'), ...on.slice(1)].filter((p) => !here(p)), end = all.findIndex((p) => floorAt(p.i, p.j) !== 0);
     return end < 0 ? all : all.slice(0, end);
   }
-  function take() { if (S.t < spare) return blink(); S.caught = S.times ? TUNE.caught : TUNE.drag; foe.yaw = Math.atan2(-(you.x - foe.x), -(you.z - foe.z)); you.climb = null; S.wake = trail[0]; if (!S.times) { S.lamp.on = true; S.lamp.dead = 0; } S.drag = S.times ? [] : off(); trail.length = 1; say('caught', S.times++); }
+  function take() { if (S.t < spare) return blink(); S.caught = S.times ? TUNE.caught : TUNE.drag; foe.yaw = Math.atan2(-(you.x - foe.x), -(you.z - foe.z)); you.climb = null; foe.held = false; S.wake = trail[0]; if (!S.times) { S.lamp.on = true; S.lamp.dead = 0; } S.drag = S.times ? [] : off(); trail.length = 1; say('caught', S.times++); }
 
   function thing(dt: number) {
     if (foe.mood === 'off') { signs(dt); if (!S.awake && S.t > TUNE.late) wake(); return; }
@@ -237,17 +252,19 @@ export function makeSim(seed = 11, endless = false) {
     foe.d = Math.hypot(foe.x - you.x, foe.z - you.z);
     const see = foe.d < TUNE.sight && sees(foe.x, foe.z, you.x, you.z), front = facing(foe.x, foe.z), hid = safe(), level = you.y - foe.y < 1.2 && !(you.wet && you.soaked < 5);   /* fall in: you have time to climb out */
     const held = see && lit() && foe.d < TUNE.far && front > Math.cos(TUNE.beam + (foe.held ? 0.12 : 0));
-    if (held && !foe.held) say('held');
+    if (held && !foe.held) { say('held'); jerk = Math.max(jerk, 0.8); }
+    const dares = bold(), at_ = ((foe.x - you.x) * (you.x - px) + (foe.z - you.z) * (you.z - pz)) / (foe.d || 1) / dt > 0.8; px = you.x; pz = you.z;
     foe.held = held; stare = held ? stare + dt : 0;
     if (foe.mood === 'stand') {
       foe.yaw = Math.atan2(foe.x - you.x, foe.z - you.z);
-      if (stare > TUNE.stare || (see && foe.d < TUNE.close)) blink(); else if (!see && foe.t > 9 && !atDoor) { foe.mood = 'stalk'; foe.hang = false; }
+      if (stare > TUNE.stare || (see && foe.d < TUNE.close)) { if (dares) { if (foe.hang) { foe.hang = false; say('drop'); } foe.mood = 'stalk'; notice(); } else blink(); } else if (!see && foe.t > 9 && !atDoor) { foe.mood = 'stalk'; foe.hang = false; }
       return;
     }
     if (foe.mood === 'peer' && hid && !held && foe.d < TUNE.grab && foe.t > TUNE.slowgrab) return take();      /* its arm is longer than you thought */
-    if (foe.d < TUNE.close && stare > TUNE.calm && !foe.flat && level) return blink();                         /* it never bars your way: walk up to it and it is gone */
-    if (!held && see && !hid && level && foe.d < TUNE.dark && S.awake < TUNE.mercy) return blink();
-    S.menace += dt * (held ? 0.06 : foe.d < 6 ? 0.03 : 0.015);
+    if (!foe.flat && level && (dares ? at_ && see && foe.d < TUNE.past && front > 0.5 : foe.d < TUNE.close && stare > TUNE.calm)) return blink();                         /* it never bars your way: walk up to it and it is gone */
+    if (!held && see && !hid && level && !dares && foe.d < TUNE.dark && S.awake < TUNE.mercy) return blink();
+    S.menace += dt * (held && !dares ? 0.06 : foe.d < 6 ? 0.03 : 0.015);
+    if (held && dares) { twitch(dt); S.gap = Math.max(TUNE.rush, Math.min(S.gap, foe.d)); if (foe.d < TUNE.reach && !hid && level) take(); return; }
     if (held) { S.gap = Math.min(TUNE.gap, S.gap + dt * TUNE.shove); if (foe.mood === 'hunt' && stare > TUNE.calm) foe.mood = 'stalk'; return; }
     if (S.menace >= 1 && foe.mood === 'stalk' && front < 0.3) return leave();      /* you turn round and there is nothing */
     if (see && !hid && foe.d < (foe.mood === 'hunt' && lit() ? TUNE.sight : TUNE.dark)) notice();

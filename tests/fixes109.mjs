@@ -35,7 +35,7 @@ ok('it gets to them too, once it crawls; upright it never enters a vent', GOALS.
 {
   const S = makeSim(); S.restore([true, false, true, false]);
   ok('breakers left on come back on, and it is already up', S.done() === 2 && S.foe.mood !== 'off' && S.you.x === BREAKERS[2].x);
-  S.awake = 999; S.lamp.dead = 9; S.place('stalk', S.you.x + 0.6, S.you.z);
+  S.awake = S.t = 999; S.lamp.dead = 9; S.place('stalk', S.you.x + 0.6, S.you.z);
   const ev = run(S, TUNE.drag + 0.3);
   ok('a catch never loses a breaker, and you wake somewhere you can walk from', ev.includes('caught') && ev.includes('back') && S.done() === 2 && GOALS.every((b) => S.way(...cellOf(S.you.x, S.you.z), b.i, b.j).length));
 }
@@ -87,6 +87,11 @@ ok('it gets to them too, once it crawls; upright it never enters a vent', GOALS.
   const S = makeSim(); S.awake = 999; S.lamp.dead = 9; S.broken.fill(true); S.you.x = 14.4 * C; S.you.z = 15.5 * C; S.you.duct = true; S.place('peer', 15.1 * C, 15.5 * C); S.foe.t = 5; run(S, DT);
   const x = S.you.x, z = S.you.z; let wall = !S.caught, far = 0; while (S.caught) { S.step(DT, STILL); if (S.caught) { far = Math.hypot(S.you.x - x, S.you.z - z); wall ||= !M.open(...cellOf(S.you.x, S.you.z)) || !M.open(...cellOf(S.foe.x, S.foe.z)); } }
   ok('the first time it has you it drags you along, never through a wall', far > 3 && !wall);
+}
+{
+  /* in the light, 5 m down the corridor: still until the second breaker, then a step at a time until it is there */
+  const lit = (n) => { const S = makeSim(); S.restore([n > 0, n > 1, n > 2, n > 3]); S.awake = S.t = 999; S.you.x = 22.5 * C; S.you.z = 10.5 * C; S.place('stalk', 20.3 * C, 10.5 * C); const d = S.foe.d, ev = []; let least = d; for (let t = 0; t < 4; t += DT) { S.step(DT, { ...STILL, yaw: Math.PI / 2 }); ev.push(...S.ev.splice(0).map((e) => e.k)); if (S.foe.held) least = Math.min(least, S.foe.d); } return { came: d - least, n: ev.filter((k) => k === 'twitch').length }; }, one = lit(1), two = lit(2), four = lit(4);
+  ok('the light holds it still at first, and only between two steps from the second breaker on', one.came < 0.01 && !one.n && two.n >= 2 && two.came > 1 && four.n > two.n);
 }
 
 /* ── NEU.dark around it ── */

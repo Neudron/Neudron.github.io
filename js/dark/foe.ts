@@ -154,7 +154,7 @@ export function makeFoe() {
   };
   const L = limb(-1), Rr = limb(1);
   const P0: Record<string, number> = { lean: 0, drop: 0, arm: 0, bend: 0, nod: 0, roll: 0, step: 0.3 };
-  let held = -1, old = 0, gape = 0, wasHeld = false, lookTicks = 0, lookTilt = 0;
+  let held = -1, gone = 0, old = 0, gape = 0, wasHeld = false, lookTicks = 0, lookTilt = 0;
   /** t in seconds. The pose changes in irregular puppet steps and holds between.
       When held in your light it hangs dead-still; only after you look away and catch it again does its broken head tick crooked. */
   /** grown: 0..1, longer in the arm and lower in the back with every breaker. drag: it has you by the foot */
@@ -173,11 +173,12 @@ export function makeFoe() {
     const showEyes = has || f.held || hunt || peer || stand;
     for (const e of eyes) e.visible = showEyes;   /* roaming it has no eyes, only an outline */
     glow.intensity = has ? 2.2 : 0;   /* your own lamp, caught under its chin. Never red: fear rule 8 */
-    if (!jump && (k === held || (f.held && !has))) return;             /* in the light it hangs dead-still */
+    const near = f.held && f.walked !== gone; gone = f.walked;   /* the lamp dipped: one step, and still again */
+    if (!jump && !near && (k === held || (f.held && !has))) return;             /* in the light it hangs dead-still */
     held = k; root.position.set(f.x, f.y + (f.hang ? 3 : 0), f.z); root.rotation.set(0, f.yaw, f.hang ? Math.PI : 0);   /* it does not glide: it is here, and then it is there */
     /* peer folds down to the 1.15 m duct mouth: head near 0.72 m eye line, splayed hands braced wide around the opening */
-    const want = drag && !f.flat ? { lean: 1.05, drop: 0.5, arm: 0.95, bend: 0.1, nod: 1.1, roll: 0.5, step: 0.7 } : f.flat ? { lean: 1.42, drop: 0, arm: 1.4, bend: 0.35, nod: 1.5, roll: 0.4, step: 0.9 } : f.hang ? { lean: 0.12, drop: 0, arm: 2.9, bend: 0.15, nod: 0.2, roll: 0.62, step: 0 } : has ? { lean: 0.58, drop: 0.4, arm: 1.7, bend: 1.1, nod: 0.42, roll: 0.14, step: 0 } : hunt ? { lean: 0.5, drop: 0.1, arm: 0.42, bend: 0.3, nod: 0.45, roll: 0.1, step: 0.85 } : peer ? { lean: 2.4, drop: 0.5, arm: 1.6, bend: 0.1, nod: 2.3, roll: Math.min(0.95, 0.3 + f.t * 0.3), step: 0 } : { lean: 0.08 + grown * 0.42, drop: grown * 0.12, arm: 0.04, bend: 0.1, nod: 0.12 + grown * 0.4, roll: (stand ? 0.42 : 0.16) + grown * 0.2, step: 0.36 };
-    for (const n in P0) P0[n] += (want[n as keyof typeof want] - P0[n]) * (jump ? 1 : peer ? 0.18 : has ? 0.8 : 0.42);
+    const want = drag && !f.flat ? { lean: 1.05, drop: 0.5, arm: 0.95, bend: 0.1, nod: 1.1, roll: 0.5, step: 0.7 } : f.flat ? { lean: 1.42, drop: 0, arm: 1.4, bend: 0.35, nod: 1.5, roll: 0.4, step: 0.9 } : f.hang ? { lean: 0.12, drop: 0, arm: 2.9, bend: 0.15, nod: 0.2, roll: 0.62, step: 0 } : has ? { lean: 0.58, drop: 0.4, arm: 1.7, bend: 1.1, nod: 0.42, roll: 0.14, step: 0 } : hunt ? { lean: 0.5, drop: 0.1, arm: 0.42, bend: 0.3, nod: 0.45, roll: 0.1, step: 0.85 } : peer ? { lean: 2.4, drop: 0.5, arm: 1.6, bend: 0.1, nod: 2.3, roll: Math.min(0.95, 0.3 + f.t * 0.3), step: 0 } : f.held && grown > 0.4 ? { lean: 0.3 + grown * 0.35, drop: grown * 0.16, arm: 0.3 + 1.3 * Math.max(0, 1 - f.d / 7), bend: 0.25, nod: 0.3 + grown * 0.35, roll: 0.35 + grown * 0.35, step: 0.7 } : { lean: 0.08 + grown * 0.42, drop: grown * 0.12, arm: 0.04, bend: 0.1, nod: 0.12 + grown * 0.4, roll: (stand ? 0.42 : 0.16) + grown * 0.2, step: 0.36 };
+    for (const n in P0) P0[n] += (want[n as keyof typeof want] - P0[n]) * (jump || near ? 1 : peer ? 0.18 : has ? 0.8 : 0.42);
     const s = Math.sin(f.walked / 1.15 * Math.PI), c = Math.cos(f.walked / 1.15 * Math.PI), tw = still ? 0 : (rnd() - 0.5) * (hunt ? 0.22 : 0.065), bow = P0.drop * 2.1;
     hips.position.y = (f.flat ? 0.42 : f.hang ? 0.44 : 1.42) - P0.drop - Math.abs(c) * 0.05 * P0.step * 2;
     spine.rotation.set(-P0.lean, s * 0.13 * P0.step, tw * 0.3);

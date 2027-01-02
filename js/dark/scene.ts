@@ -522,7 +522,7 @@ export async function makeScene(canvas: HTMLCanvasElement, sim: Sim) {
   const warmBeam = new THREE.Color('#f2dfc2'), hot = new THREE.Color('#ff8a42'), warmBulb = new THREE.Color('#fff1d4'), darkBulb = new THREE.Color('#000000');
   const fx = { lamp: 0, want: 1, fade: 0, /** being caught shows its face */ face: true, /** or only its back, and the floor going by */ drag: false }, aim = new THREE.Vector3(), dir = new THREE.Vector3(), at3 = new THREE.Vector3();
   const ghostly: Foe = { mood: 'off', x: 0, y: 0, z: 0, yaw: Math.PI / 2, d: 3, walked: 0, held: false, hang: false, flat: false, t: 0 };
-  let swayY = 0, swayP = 0, oldYaw = 0, oldPitch = 0, first = true, litCount = 0, camY = -99, dip = 0, busy = 0, tubeK = 0, grown = 0;
+  let swayY = 0, swayP = 0, oldYaw = 0, oldPitch = 0, first = true, litCount = 0, camY = -99, dip = 0, busy = 0, tubeK = 0, grown = 0, dark = 0;
 
   function draw(dt: number, L: Look) {
     const y = sim.you, f = sim.foe, t = sim.t, caught = sim.caught > 0 && fx.face, drag = sim.caught > 0 && fx.drag, calm = L.calm ? 1 : 0, dread = sim.dread();
@@ -613,6 +613,7 @@ export async function makeScene(canvas: HTMLCanvasElement, sim: Sim) {
     const surge = calm || surgeT <= 0 ? 1 : 1 - 0.48 * Math.sin((surgeT / 0.55) * Math.PI);
     const sag = calm ? 0 : Math.max(0, Math.sin(t * 9.5) * Math.sin(t * 4.3));
     let lamp = fx.lamp * surge * (1 - (1 - calm) * 0.3 * Math.max(0, Math.sin(t * 1.9) * Math.sin(t * 0.73) * Math.sin(t * 5.1))) * (1 + heat * 0.34 - Math.max(0, heat - 0.45) * (0.7 + sag * 1.05));
+    dark = Math.max(0, dark - dt * 5.5); lamp *= 1 - Math.min(1, dark * 1.6) * (calm ? 0.35 : 0.96);
     if (drag) lamp *= 0.5 + 0.5 * Math.max(0, Math.sin(t * (calm ? 3 : 11)));
     beam.position.copy(at3.set(-0.22, -0.1, -0.22).applyMatrix4(cam.matrixWorld));
     aim.set(-swayY * 3.1, -0.05 - swayP * 2.9, -6).applyMatrix4(cam.matrixWorld); beam.target.position.copy(aim); beam.target.updateMatrixWorld();
@@ -739,9 +740,11 @@ export async function makeScene(canvas: HTMLCanvasElement, sim: Sim) {
     trauma = Math.max(trauma, 0.36); surgeT = 0.55; const y = sim.you, top = roof(...cellOf(y.x, y.z)) - 0.05;
     for (let k = 0; k < 22; k++) { const a = rnd() * 6.28, r = 0.8 + rnd() * 3, x = y.x + Math.cos(a) * r, z = y.z + Math.sin(a) * r; if (open(...cellOf(x, z))) emitPart(x, top, z, (rnd() - 0.5) * 0.2, -rnd() * 0.4, (rnd() - 0.5) * 0.2, 0.34, 0.31, 0.36, 1.6 + rnd(), 1.1); }
   }
+  /** the lamp lets go for a moment */
+  function dim() { dark = 1; }
   /** feet, or the whole of you, coming down */
   function land(hard: boolean) { dip = hard ? 1 : 0.55; if (hard) trauma = Math.max(trauma, 0.4); }
   function surge(idx?: number) { surgeT = 0.55; if (idx !== undefined && pilots[idx]) pilots[idx].pop = 1; }
   function free() { world.traverse((o: any) => { if (o.geometry) o.geometry.dispose(); for (const m of [].concat(o.material || [])) { if ((m as any).map) (m as any).map.dispose(); (m as any).dispose(); } }); rt.dispose(); gl.dispose(); gl.forceContextLoss(); }
-  return { draw, size, free, fx, /** switches that went off this frame, on their own */ flips, sit, change, swing, hitTest, surge, quake, land, takeClicker, /** every switch in the waiting room goes up, from the breaker outwards */ ripple() { wave = 0; }, info: () => gl.info.render };
+  return { draw, size, free, fx, /** switches that went off this frame, on their own */ flips, sit, change, swing, hitTest, surge, quake, land, dim, takeClicker, /** every switch in the waiting room goes up, from the breaker outwards */ ripple() { wave = 0; }, info: () => gl.info.render };
 }

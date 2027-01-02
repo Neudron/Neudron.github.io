@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* node scripts/dark3d/check.mjs  plays the 3D dark without a picture, on ten seeds: every breaker and the door can be reached and a run
    can be won, whatever the order; in every one of them it comes: seen soon after it wakes, heard at your back, close, more than once; it is never in a vent before the second breaker,
-   never moves in your light and never gets you in the first seconds; holding it kills the lamp; being caught never loses a breaker. */
+   moves in your light only in steps, and only from the second breaker on, and never gets you in the first seconds; holding it kills the lamp; being caught never loses a breaker. */
 import assert from 'node:assert/strict';
 import { build } from 'esbuild';
 import { play } from './bot.mjs';
@@ -18,7 +18,8 @@ let back = 0; const watch = (S, ev, was, at0) => {
   if (ev.some((e) => e.k === 'back')) back = S.t;
   if (ev.some((e) => e.k === 'caught')) assert(S.awake > TUNE.mercy / 2, 'caught at ' + S.awake + ' s, before you know what it is');
   assert(S.done() >= was, 'a breaker never goes back');
-  if (f.held && f.mood === at0.mood) assert(f.x === at0.x && f.z === at0.z, 'it moved in the light at ' + S.t);
+  const moved = f.held && f.mood === at0.mood && Math.hypot(f.x - at0.x, f.z - at0.z);
+  if (moved) assert(S.done() >= 2 && ev.some((e) => e.k === 'twitch') && moved <= TUNE.stride + 1e-6, 'it moved in the light at ' + S.t);
   if (f.mood !== 'off' && f.mood !== 'gone' && !S.crawls()) assert(!isDuct(...cellOf(f.x, f.z)), 'it is in a duct at ' + S.t);
 };
 const runs = Array.from({ length: 10 }, (_, k) => play(M, 3 + k * 977, watch, [[0, 1, 2, 3], [3, 0, 2, 1], [1, 2, 0, 3], [2, 1, 3, 0]][k % 4])); console.table(runs);
@@ -39,10 +40,12 @@ assert(peers >= 1 && left > came && A.times === 0, 'it looks into the duct and g
 const Q = makeSim(); Q.awake = 1; Q.place('stalk', Q.you.x, Q.you.z - 1); let blinked = 0; for (let t = 0; t < 3; t += DT) { Q.step(DT, { ...STILL, yaw: 3 }); blinked += Q.ev.splice(0).filter((e) => e.k === 'blink').length; }
 assert(!Q.times && blinked, 'the first time you run into it the lamp blinks and it is gone');
 /* four on, into the hall: it stands before the door, and you can still get there */
-const H = makeSim(); H.restore([true, true, true, true]); H.you.x = 29.5 * C; H.you.z = 15.5 * C; H.step(DT, { ...STILL, yaw: -Math.PI / 2 });
+const H = makeSim(); H.restore([true, true, true, true]); H.t = 999; H.you.x = 29.5 * C; H.you.z = 15.5 * C; H.step(DT, { ...STILL, yaw: -Math.PI / 2 });
 assert(H.foe.mood === 'stand' && DOOR.x - H.foe.x < 2 * C, 'it stands before the door');
 for (let t = 0; t < 12 && H.foe.mood === 'stand'; t += DT) H.step(DT, { ...STILL, fwd: 1, yaw: -Math.PI / 2 });
-assert(H.foe.mood === 'stalk' && H.foe.x < H.you.x, 'then the lamp blinks and it is behind you');
+assert(H.foe.mood === 'hunt', 'it does not go away: it comes');
+for (let t = 0; t < 12 && H.foe.x > H.you.x; t += DT) H.step(DT, { ...STILL, fwd: 1, yaw: -Math.PI / 2 });
+assert(!H.times && H.foe.x < H.you.x, 'walk right at it: the lamp goes out and it is behind you');
 const B = makeSim(); B.awake = 999; B.lamp.dead = 9; B.place('stalk', B.you.x + 0.6, B.you.z); B.step(DT, STILL);
 assert.equal(B.times, 1, 'in the dark, an arm away in your own cell, it has you');
 console.log('ok  ' + W + 'x' + D);

@@ -182,6 +182,8 @@ export async function open(opts: Opts = {}) {
     else if (k === 'foestep' && n === 1) { snd.play('knock', { x: f.x, z: f.z, y: 0.3, v: 1.9, rate: 0.85, wet: 0.5, low: 1500 }); snd.play('wire', { x: f.x, z: f.z, y: 0.3, v: 1.7, rate: 0.8, wet: 0.6, len: 0.5, at: 0.05 }); cue('crawling, in the vent', f.x, f.z, 1400); }
     else if (k === 'foestep' && n === 2) { snd.play('drip', { x: f.x, z: f.z, v: 2.6, rate: 0.35, wet: 0.8 }); snd.play('wire', { x: f.x, z: f.z, v: 0.7, rate: 0.6, wet: 0.8, len: 0.3 }); cue('wading', f.x, f.z, 1400); }
     else if (k === 'bang') { slam(f.x, f.z, f.d < 6 ? 2.2 : 1.5); if (f.d < 7) scene.land(f.d < 4); cue('it hits the wall', f.x, f.z, 1400); }
+    else if (k === 'twitch') { scene.dim(); snd.play('switch', { v: 0.35, rate: 0.6 }); scrape(f.x, f.z, 0.9); cue('it moves in the light', f.x, f.z, 900); }
+    else if (k === 'drop') { slam(f.x, f.z, 1.6, 0.2); scene.dim(); scene.land(true); cue('it drops from the ceiling', f.x, f.z, 1400); }
     else if (k === 'hop') snd.play('step', { v: 0.5, rate: 0.8, wet: 0.3 });
     else if (k === 'climb') { snd.play('step', { v: 0.6, rate: 0.6, wet: 0.4 }); snd.play('creak', { v: 0.35, rate: 0.8, wet: 0.5, len: 0.7, at: 0.25 }); snd.play('breath', { v: 0.24, rate: 1.05, wet: 0.1, len: 0.6, at: 0.3 }); }
     else if (k === 'land') { scene.land(!!n); snd.play('step', { v: n ? 1.1 : 0.7, rate: 0.66, wet: 0.5 }); if (n) snd.play('knock', { v: 0.7, rate: 0.6, wet: 0.7 }); sim.hear(n ? 12 : 5); }
