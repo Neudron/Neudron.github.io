@@ -2,6 +2,7 @@
    breakers kept, the door, the switch), then endless. Defaults to http://127.0.0.1:4522 */
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
+import * as M from '../../js/dark/map.ts';   /* not from the page: the built site has no such file */
 const { chromium } = createRequire(new URL('../../tests/package.json', import.meta.url))('playwright-core'), BASE = process.argv[2] || 'http://127.0.0.1:4522', out = process.argv[3] || '/tmp/dk3d/play';
 const b = await chromium.launch({ executablePath: process.env.HOME + '/.cache/ms-playwright/chromium-1148/chrome-linux/chrome', args: ['--no-sandbox', '--enable-gpu', '--use-angle=gl-egl', '--ignore-gpu-blocklist'] });
 const p = await b.newPage({ viewport: { width: 1280, height: 720 } }), errs = []; fs.mkdirSync(out, { recursive: true });
@@ -17,9 +18,9 @@ const inRoom = async () => { await p.waitForFunction(() => window.NEU && NEU.dar
 const hold = async (k, ms) => { await p.keyboard.down(k); await p.waitForTimeout(ms); await p.keyboard.up(k); };
 const press = async (k, ms = 250) => { await p.keyboard.press(k); await p.waitForTimeout(ms); };
 /** stand in front of breaker n and use it */
-const throwIt = async (n) => { await p.evaluate(async (n) => { const m = await import('/js/dark/map.ts'), B = m.BREAKERS[n], s = NEU.dark3d.sim; s.you.x = B.wx + B.nx; s.you.z = B.wz + B.nz; NEU.dark3d.input.yaw = Math.atan2(B.nx, B.nz); }, n); await press('z', 500); };
+const throwIt = async (n) => { await p.evaluate((B) => { const s = NEU.dark3d.sim; s.you.x = B.wx + B.nx; s.you.z = B.wz + B.nz; NEU.dark3d.input.yaw = Math.atan2(B.nx, B.nz); }, M.BREAKERS[n]); await press('z', 500); };
 const door = async () => {
-  await p.evaluate(async () => { const m = await import('/js/dark/map.ts'), s = NEU.dark3d.sim; s.place('off', 0, 0); s.you.x = m.DOOR.x - 2; s.you.z = m.DOOR.z; NEU.dark3d.input.yaw = -Math.PI / 2; });
+  await p.evaluate((D) => { const s = NEU.dark3d.sim; s.place('off', 0, 0); s.you.x = D.x - 2; s.you.z = D.z; NEU.dark3d.input.yaw = -Math.PI / 2; }, M.DOOR);
   await press('z', 2400); await shot('door'); await p.keyboard.down('w'); await p.waitForFunction(() => NEU.dark.mode === 'walk', null, { timeout: 15000 }); await p.keyboard.up('w');
 };
 const fit = async () => {
