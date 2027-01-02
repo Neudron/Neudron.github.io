@@ -168,14 +168,16 @@ export async function open(opts: Opts = {}) {
     scene.draw(dt, look());
     for (const q of scene.flips) { snd.play('switch', { x: q.x, z: q.z, v: 0.6, wet: 0.9 }); cue('switch clicks', q.x, q.z, 1200); }
   }
+  /** one step of its: a weight, then wire. Louder than your own, or nobody turns round */
+  const scrape = (x: number, z: number) => { snd.play('knock', { x, z, v: 2.4, rate: 0.5, wet: 0.5, low: 700 }); snd.play('wire', { x, z, v: 1.6, wet: 0.7, len: 0.34, at: 0.03 }); };
   function on(k: string, n: number) {
     const f = sim.foe, y = sim.you;
     if (k === 'step') snd.play('step', { v: y.duct ? 0.25 : n ? 0.6 : 0.34, rate: y.duct ? 0.8 : 1, wet: 0.35 });
-    else if (k === 'foestep') { snd.play('knock', { x: f.x, z: f.z, v: 1, rate: 0.5, wet: 0.5, low: 700 }); snd.play('wire', { x: f.x, z: f.z, v: 0.75, wet: 0.7, len: 0.34, at: 0.03 }); cue('wire footsteps', f.x, f.z, 1400); }
+    else if (k === 'foestep') { scrape(f.x, f.z); cue('wire footsteps', f.x, f.z, 1400); }
     else if (k === 'breath') { snd.play('breath', { x: f.x, z: f.z, v: 1.3, rate: 0.7, wet: 0.6 }); cue('breathing', f.x, f.z, 1600); }
     else if (k === 'sign') {
       const { x, z } = sim.sign;
-      if (n === 0) { snd.play('knock', { x, z, v: 1, rate: 0.5, wet: 0.5, low: 700 }); snd.play('wire', { x, z, v: 0.75, wet: 0.7, len: 0.34, at: 0.03 }); cue('one footstep', x, z); }
+      if (n === 0) { scrape(x, z); cue('one footstep', x, z); }
       else if (n === 1) { snd.play('switch', { x, z, v: 1.8, rate: 0.8, wet: 0.7 }); cue('switch snaps', x, z); }
       else if (n === 2) { snd.play('creak', { x, z, v: 1, rate: 0.5, wet: 0.8, len: 1.1 }); cue('metal drags', x, z); }
       else { snd.play('breath', { x, z, v: 1.3, rate: 0.66, wet: 0.6 }); cue('breathing', x, z); }

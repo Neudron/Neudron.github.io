@@ -1383,6 +1383,8 @@ body.is-blackout .ctl > :not(#lightsToggle) { opacity: .28; }
 /* the 3D room (js/dark): its own canvas, walk mode's stays out of the way */
 .dk.is-3d > :not(.dk3) { display: none; }
 .dk3 { position: absolute; inset: 0; background: #000; touch-action: none; user-select: none; -webkit-user-select: none; }
+/* Act II talks on the page: its box lay half over the words of the landing page */
+body:has(#hammerChip:not([hidden]), .dk.is-walk:not([hidden])):has(.tbox:not([hidden])) .hero__copy { visibility: hidden; }
 body:has(.dk.is-3d) #questToast { display: none; }   /* "done: ..." in a bright box over the door is the end of the fright */
 .dk3__sub {
   position: absolute; inset: auto 24px 3.2%; width: fit-content; max-width: min(1120px, calc(100% - 48px)); margin: 0 auto; padding: 6px 18px;
