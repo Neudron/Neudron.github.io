@@ -344,7 +344,12 @@
          saved tripping flag is unreliable in exactly the reload case we
          are healing, so the quest mark — written by wake itself — is
          the alone source of truth. */
-      if (c.flagged('soup_made') && NEU.quest && !NEU.quest.has('a4_wake') && NEU.act4) { NEU.act4.wake(); return; }
+      if (c.flagged('soup_made') && NEU.quest && !NEU.quest.has('a4_wake') && NEU.act4) {
+        if (!c.has('soup')) { NEU.act4.wake(); return; }
+        say(c, ['the bowl of soup is still warm in your hands.',      /* not drunk yet: that is the player's to do */
+                'press [' + (NEU.keys && NEU.keys.label ? NEU.keys.label('c') : 'C') + '] to open your things.']);
+        return;
+      }
       if (c.flagged('h3_seen')) return;
       c.flag('h3_seen', 1);
       say(c, ['the colours have opinions now.',

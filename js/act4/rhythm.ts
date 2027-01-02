@@ -688,7 +688,7 @@
       return;
     }
     lastDlgKey = '';
-    msg.style.cssText = 'left:50%;right:auto;top:50%;bottom:auto;height:auto;min-height:0;' +
+    msg.style.cssText = 'display:block;left:50%;right:auto;top:50%;bottom:auto;height:auto;min-height:0;' +
       'transform:translate(-50%, -50%);width:min(620px, calc(100% - 32px));text-align:center;' +
       'background:rgba(14,11,18,.82);border:var(--frame-w) solid #fff;box-shadow:inset 0 0 0 var(--frame-gap) #000, inset 0 0 0 calc(var(--frame-gap) + var(--frame-rule)) #fff;' +
       'padding:24px 32px;color:#F5E9E0;opacity:1;';
@@ -1841,8 +1841,7 @@
       msg.hidden = false;
       failBySong[round] = (failBySong[round] || 0) + 1;
       dbgLog('rhythm.fail', 'song=' + round + ' fails=' + failBySong[round] + ' offer=' + (!botplay() && failBySong[round] >= 3));
-      var zChip = NEU.danmaku && NEU.danmaku.keyChip ? NEU.danmaku.keyChip('z') : keycap('z');
-      var failOffer = (!botplay() && failBySong[round] >= 3) ? '<br>slower? ' + zChip + ' Bot &middot; Easy' : '';
+      var failOffer = (!botplay() && failBySong[round] >= 3) ? '<br>too fast? Bot and Easy are in the settings.' : '';
       msg.innerHTML = 'he stops, mid-bar. "no."' +
         '<br><small>' + keycap('z') + '<span class="glyph__copy">retry</span> · ' + keycap('esc') + '<span class="glyph__copy">leave</span></small>' + failOffer;
     }

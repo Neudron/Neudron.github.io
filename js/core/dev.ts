@@ -335,6 +335,7 @@
         log('opened scal.'); return;
       }
       if (NEU.engine && NEU.engine.rooms && NEU.engine.rooms.indexOf(id) >= 0) {
+        if (p[2] === 'spared' && NEU.save) { NEU.save.flag('scal_dead', 0); NEU.save.flag('scal_spared', 1); }   /* tp b8_arena south spared: the witch, let go */
         hide(); log(NEU.engine.enter(id, p[1]) ? 'warped to ' + id + '.' : 'could not enter ' + id + '.'); return;
       }
       if (NEU.plat && NEU.plat.levels && NEU.plat.levels[id]) {

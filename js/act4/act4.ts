@@ -63,7 +63,7 @@
     { id: 'a4_smash', text: 'break the television' },
     { id: 'a4_tenna', text: 'meet whatever was inside it' },
     { id: 'a4_rank',  text: 'get a grade' },
-    { id: 'a4_prizes',text: 'open the doors you earned', count: 9 },
+    { id: 'a4_prizes',text: 'open the doors you earned', count: 9, kind: 'side' },
     { id: 'a4_nutz',  text: 'get something out of the machine' },
     { id: 'a4_trip',  text: 'regret it' },
     { id: 'a4_axe',   text: 'win the argument' },
@@ -273,6 +273,8 @@
       fx.style.transition = ''; fx.style.filter = '';
       if (look) { look.drawPlayer = drawPlayer; look.drawPlayerPixi = drawPlayerPixi; }
       if (api && api.busy) api.busy(false);
+      if (/^e_(home|bed)$/.test(where() || '') && NEU.talk && NEU.save.flagged('rank:T') && !NEU.save.flagged('vend_pick'))
+        NEU.talk(['you left the prize doors behind.', 'the way back is the hole in the television, out on the page.'], 'narr');
     }
     function at(ms, fn) {
       ids.push(setTimeout(function () {
@@ -493,6 +495,9 @@
     get done() { return !!(NEU.save && NEU.save.flagged('act4_done')); },
     steps: STEPS
   };
+
+  /* a reload on the page keeps Act IV's goals in the list */
+  if (NEU.quest && NEU.quest.has && NEU.quest.has('a4_in')) install();
 
   /* dev: jump straight in without the console */
   NEU.devAct4 = function (roomId) {

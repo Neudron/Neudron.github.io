@@ -1348,6 +1348,7 @@
       { t: 'scalfloor', v: 'cracks', x: 5, y: 10 },
       { t: 'scalprop', v: 'altar', summon: true, x: 14, y: 7, colour: '#C2405F',
         run: function (c) { if (c.flagged('scal_spared')) { enterArena(c); return; } if (NEU.summon) NEU.summon.start(c); else enterArena(c); } },
+      { t: 'scalprop', v: 'witch', promptLift: 14, when: 'scal_spared', x: 11, y: 9, solid: true, colour: '#C2405F', run: function () { spared(); } },
       { t: 'scalprop', v: 'vent', n: 0, x: 14, y: 4 },
       { t: 'scalprop', v: 'vent', n: 1, x: 20, y: 6 },
       { t: 'scalprop', v: 'vent', n: 2, x: 20, y: 10 },
@@ -1397,6 +1398,9 @@
     onExit: function () { if (NEU.summon) NEU.summon.exit(); }
   });
 
+  function spared() {
+    if (NEU.talk) NEU.talk(['she is sitting in the circle, alive and annoyed about it.', '"the tea was a mistake. sit anyway."'], ['narr', 'scal']);
+  }
   function enterArena(c) {
     /* She is dead: the stage is empty, and it is now the practice hub (P1-8):
        any cleared boss, any order, write-nothing. Unpicked, the old line. */
@@ -1421,7 +1425,7 @@
       } else c.say(['the door is open now. behind it there is a draft and a stage nobody is using.'], 'narr');
       return;
     }
-    if (c.flagged('scal_spared')) { c.say(['she is sitting in the circle, alive and annoyed about it.', '"the tea was a mistake. sit anyway."'], 'narr'); return; }
+    if (c.flagged('scal_spared')) { spared(); return; }
     if (NEU.scal && NEU.scal.open) {
       setTimeout(function () {
         /* Her face, her lines — then the fight the moment the box

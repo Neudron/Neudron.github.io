@@ -2209,7 +2209,7 @@
       var pn = entAt(n);
       var a = reduced ? 1 : Math.min(1, promptT / 0.12);
       var pg = NEU.engineLook.acquirePixi(wd, 'Container'); pg.alpha = a;
-      L.drawPromptPixi(pg, sx(pn.x), sy(pn.y - (sitting ? 30 : 18) - (room.promptLift || 0)), S, clock);   /* seated: clear of the head */
+      L.drawPromptPixi(pg, sx(pn.x), sy(pn.y - (sitting ? 30 : 18) - (room.promptLift || 0) - (n.promptLift || 0)), S, clock);   /* seated: clear of the head */
     }
 
     /* jp still carries the shake matrix, so particles shake with the world; the flash does not.

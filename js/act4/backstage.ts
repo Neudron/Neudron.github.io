@@ -988,6 +988,7 @@
     if (s.phase === 'end') stamp(s);
     if (s.phase === 'intro') { R(0, 70, SW, 64, INK); tx('NINE CURTAINS!', 180, 72, 32, GLD[5]); tx('arrows and ' + label('z'), 180, 110, 16, LILAC); }
     if (s.phase === 'tally' || s.phase === 'dead') card(s);
+    if (away) { R(0, 70, SW, 64, INK); tx('PAUSED', 180, 72, 32, GLD[5]); tx(label('z') + '  carry on', 180, 110, 16, LILAC); }
     c.restore();
     /* fuse: the clock, burning down along the lip of the stage */
     if (g && s.phase === 'play' && g.n !== 0) {
@@ -1059,6 +1060,13 @@
   function sfx(n) { try { if (NEU.sfx && NEU.sfx[n]) NEU.sfx[n](); } catch (e) {} }
   function juice(tier, opts?) { if (NEU.juice && NEU.juice.hit) NEU.juice.hit(tier, opts); }
   function sparks(x, y, n, col) { if (NEU.juice && NEU.juice.burst) NEU.juice.burst(x, y, n, col, 150); }
+  /* 'open the doors you earned' counts the different games you have won, alone or in the show */
+  function earned(n) {
+    if (!NEU.save) return;
+    NEU.save.flag('door_won_' + n, 1);
+    for (var i = 0, k = 0; i < 9; i++) if (NEU.save.flagged('door_won_' + i)) k++;
+    if (NEU.quest) NEU.quest.bump('a4_prizes', k);
+  }
   function react(e) {
     var g = show.g, x = e.x != null && e.n !== 'note' ? SX + e.x : SX + SW / 2, y = e.y != null ? SY + e.y : SY + 110;
     if (e.n === 'tick') sfx('tick');
@@ -1071,6 +1079,7 @@
     else if (e.n === 'bait') sfx('whoosh');
     else if (e.n === 'shut') sfx('whoosh');
     else if (e.n === 'win') {
+      if (g) earned(g.n);
       if (g && g.n === 8) { g.won = 1; g.wonT = 0; sfx('rise'); juice('large'); sparks(SX + 284, SY + 140, 30, LILAC); }
       else { sfx('rise'); juice('medium', { dy: -1 }); sparks(SX + 300, SY + 80, 22, GLD[5]); }
     }
@@ -1079,14 +1088,14 @@
   }
 
   /* ══ scene ══════════════════════════════════════════════════════ */
-  var auto = false;
+  var auto = false, away = false;      /* away: the window lost focus, the show waits for a key */
   function fit() {
     if (!overlay) return;
     var k = Math.min(window.innerWidth / W, window.innerHeight / H), el = overlay.firstChild as any;
     el.style.width = Math.round(W * k) + 'px'; el.style.height = Math.round(H * k) + 'px';
   }
   function fixedStep() {
-    if (!live) return;
+    if (!live || away) return;
     clock += 1 / 60;
     if (NEU.juice && NEU.juice.frozen && NEU.juice.frozen()) return;
     var p = keys, s = show;
@@ -1113,10 +1122,11 @@
     if (!n) return;
     e.preventDefault(); e.stopImmediatePropagation();
     if (routed.swallow) return;
+    if (away) { if (down && !e.repeat) away = false; return; }
     keys.h[n] = down ? 1 : 0;
     if (down && !e.repeat) keys.p[n] = 1;
   }
-  function onBlur() { keys.h = {}; keys.p = {}; }
+  function onBlur() { keys.h = {}; keys.p = {}; away = true; }
   function open(o?) {
     o = o || {};
     if (live) close();
@@ -1129,7 +1139,7 @@
     ctx = cv.getContext('2d'); if (ctx) ctx.imageSmoothingEnabled = false;
     fit();
     show = newShow(o.seed || ((Date.now() & 0xffffff) || 1), o.only);
-    live = true; clock = 0; pose = 'idle'; poseAt = 0; keys = { h: {}, p: {} }; auto = false;
+    live = true; clock = 0; pose = 'idle'; poseAt = 0; keys = { h: {}, p: {} }; auto = false; away = false;
     Object.keys(POSE).forEach(function (k) { sheet(POSE[k]); });
     window.addEventListener('keydown', onKey, true);
     window.addEventListener('keyup', onKey, true);

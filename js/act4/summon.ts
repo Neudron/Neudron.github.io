@@ -942,6 +942,67 @@
     else blit(g, bake('chain:shackle', -3, 0, 6, 4, paintShackle), ex, ey, S);
   }
 
+  /* ── her, spared ─────────────────────────────────────────────────
+     Cross-legged on the floor with a cup of tea: head, hair and shoulders are her own
+     sheet's idle frame, the lap and the spread robe are drawn to sit under it. */
+  var WITCH = {
+    top: [
+      '.......aaaaaaa..........',
+      '......abbcddccdd........',
+      '......abccdecceda.......',
+      '......acfgcfddfca.......',
+      '.....abchgfddddfba......',
+      '.....abcghaaddabfa......',
+      '.....afcgagijjiaha......',
+      '.....ahcgdkkkklaaa......',
+      '....achbgcdkkkaca.......',
+      '...maaaahgaaaaaacb......',
+      '..amnoooagammmmaha......',
+      '..ampqrraapmppaaaa......',
+      '..ammssstsmpgnpsaa......',
+      '...amnnptsmqniqmppa.....',
+      '..mpqtrrsmmtiiqmaaa.....',
+      '..amnpqssmaurtuamna.....'
+    ],
+    lap: [
+      '.amnooonmmaqtpammnonma..',
+      'amnoooonnmmapammnnoonma.',
+      'amnnooonnnmaammnnooonnma',
+      'ampqnnnmmaakkammmnnnqpma',
+      'aapttqppmakkkkampqqttpaa',
+      '.aaapppqqpaaaapqqpppaaa.',
+      '....aaaaaaaaaaaaaaaa....'
+    ],
+    pal: { a: '#350515', b: '#514744', c: '#74706E', d: '#4D3D41', e: '#CCC3BD', f: '#8D8C8B', g: '#D3CBC1', h: '#ABA7A3', i: '#FD0910', j: '#62554E',
+           k: '#776A64', l: '#837873', m: '#640B23', n: '#86111D', o: '#AC2C30', p: '#937D1E', q: '#B09F5A', r: '#FAE897', s: '#7C561F', t: '#E6C457', u: '#795C12' }
+  };
+  function paintRows(rows, lid?) {
+    return function (g, x, y, S) {
+      rows.forEach(function (row, j) {
+        for (var i = 0; i < row.length; i++) {
+          var k = row.charAt(i); if (k === '.') continue;
+          if (lid && j === 6 && k === 'i') k = 'd';
+          g.fillStyle = WITCH.pal[k]; g.fillRect(x + i * S, y + j * S, S, S);
+        }
+      });
+    };
+  }
+  function paintCup(g, x, y, S) {
+    function R(px, py, w, h, c) { g.fillStyle = c; g.fillRect(x + px * S, y + py * S, w * S, h * S); }
+    R(-5, 2, 10, 2, '#08060B'); R(-4, 2, 8, 1, '#A89E90');                  /* saucer */
+    R(-4, -3, 7, 5, '#08060B'); R(-3, -2, 5, 3, '#CDC2B0'); R(-3, 1, 5, 1, '#A89E90'); R(1, -1, 1, 2, '#A89E90'); R(-3, -2, 5, 1, '#5E2A18');
+    R(3, -2, 2, 3, '#08060B'); R(3, -1, 1, 1, '#CDC2B0');
+  }
+  function drawWitch(g, e, d) {
+    var S = d.S, x = d.sx - 12 * S, y = d.sy - 22 * S, now = d.now;
+    var breath = !still() && now % 2400 > 1300 ? 1 : 0, lid = !still() && now % 4700 < 140;
+    g.fillStyle = 'rgba(8,6,11,.5)'; g.fillRect(x + S, d.sy - S, 23 * S, 2 * S); g.fillRect(x + 4 * S, d.sy + S, 17 * S, S);
+    blit(g, bake('witch:lap', 0, 0, 24, 7, paintRows(WITCH.lap)), x, y + 16 * S, S);
+    blit(g, bake(lid ? 'witch:lid' : 'witch:top', 0, 0, 24, 16, paintRows(WITCH.top, lid)), x, y + breath * S, S);
+    blit(g, bake('witch:cup', -6, -4, 12, 9, paintCup), d.sx + 18 * S, d.sy - S, S);
+    wisp(g, d.sx + 17 * S, d.sy - 5 * S, S, now, 3);
+  }
+
   /* ── skull piles ───────────────────────────────────────────────── */
   var SKULL = { rows: ['.kkk.', 'kwwwk', 'kdwdk', 'kwwwk', '.kwk.'],
                 pal: { k: '#0B070D', w: '#B8AEA0', d: '#1A1014' } };
@@ -1034,6 +1095,7 @@
     var boost = run ? 1 : 0;
     if (e.v === 'brazier') return { r: 66 + 24 * p + 20 * boost, col: rampAt(R_BRZ, p), glow: 0.28 + 0.16 * p, flicker: true };
     if (e.v === 'altar') return { r: 84 + 26 * p + 20 * boost, col: rampAt(R_ALT, p), glow: 0.24 + 0.2 * p + 0.2 * boost, a: 1.1, dy: -16, flicker: true };
+    if (e.v === 'witch') return { r: 30, col: '#FFE2C0', glow: 0.08, a: 0.8, dy: -10 };   /* or she is one more red thing on a red floor */
     if (e.v === 'sconce') return { r: 30 + 12 * p, col: '#FF4A2A', glow: 0.22, flicker: true };
     if (e.v === 'vent') return erupted() > (e.n || 0) ? { r: 70, col: '#FF3A1A', glow: 0.42, flicker: true }
                                                      : (p > 0.3 ? { r: 10 + 10 * p, col: '#8A1010', glow: 0.12 } : null);
@@ -1057,7 +1119,7 @@
   /* `plaque`: the brass plaques are painted into the wall; this is only
      the thing you press Z at */
   var DRAW = { altar: drawAltar, pillar: drawPillar, brazier: drawBrazier, chain: drawChain,
-               skulls: drawSkulls, vent: drawVent, sconce: drawSconce, plaque: function () {} };
+               skulls: drawSkulls, witch: drawWitch, vent: drawVent, sconce: drawSconce, plaque: function () {} };
   KK.kind('scalprop', {
     interactive: function (e) { return typeof e.run === 'function'; },
     fire: function (e, sys) { if (typeof e.run === 'function') e.run(sys.api); },
