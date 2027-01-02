@@ -72,8 +72,16 @@ export async function makeScene(canvas: HTMLCanvasElement, sim: Sim) {
       box('iron', x + C / 2, 3.05, z + 0.5, C, 0.16, 0.16);
       box('wire', x + C / 2, 2.86, z + 0.85, C, 0.08, 0.08);
     }
-    if (c === 'r' && i === 1 && j === 7) box('cab', x + 0.28, 0, z + C / 2, 0.5, 2.45, 0.9);
-    if (c === 'r' && i === 1 && j === 6) box('cab', x + 0.26, 0, z + 0.55, 0.45, 1.7, 0.72);
+    if (c === 'r' && i === 1 && j === 7) {
+      const cx = x + 0.34, cz = z + C / 2;
+      box('iron', cx, 0, cz, 0.56, 2.45, 0.9, 1.2);
+      quad('cab', [cx + 0.285, 0, cz + 0.45], [cx + 0.285, 0, cz - 0.45], [cx + 0.285, 2.45, cz - 0.45], [cx + 0.285, 2.45, cz + 0.45], [1, 0, 0], 0, 0, 1, 1);
+    }
+    if (c === 'r' && i === 1 && j === 6) {
+      const cx = x + 0.32, cz = z + 0.55;
+      box('iron', cx, 0, cz, 0.5, 1.7, 0.72, 1.2);
+      quad('cab', [cx + 0.255, 0, cz + 0.36], [cx + 0.255, 0, cz - 0.36], [cx + 0.255, 1.7, cz - 0.36], [cx + 0.255, 1.7, cz + 0.36], [1, 0, 0], 0, 0, 1, 1);
+    }
     /* east hall overhead cable tray landmark */
     if (zn === 'east' && j === 2 && (i === 15 || i === 18)) box('iron', x + C / 2, 4.5, z + C / 2, C, 0.12, 0.62);
     /* ribs across the corridors: they cut the lamp into slices and tell you how fast you move */
@@ -126,7 +134,7 @@ export async function makeScene(canvas: HTMLCanvasElement, sim: Sim) {
       spots.push({ x, y, z, r: Math.atan2(-a, -b), on: false, d: Math.hypot(x - br.wx, y - 1.4, z - br.wz) });
     }
   }
-  const plates = new THREE.InstancedMesh(new THREE.BoxGeometry(0.11, 0.17, 0.02), new THREE.MeshLambertMaterial({ color: '#9c92ad' }), spots.length);
+  const plates = new THREE.InstancedMesh(new THREE.BoxGeometry(0.11, 0.17, 0.02), new THREE.MeshLambertMaterial({ color: '#5f5770' }), spots.length);
   const levers = new THREE.InstancedMesh(new THREE.BoxGeometry(0.032, 0.045, 0.07), new THREE.MeshBasicMaterial(), spots.length);
   const on1 = new THREE.Color('#b99aff'), off1 = new THREE.Color('#191420');   /* each has a pilot light, as switches do that you must find at night */
   const lever = (k: number) => { const s = spots[k]; levers.setColorAt(k, s.on ? on1 : off1); O.position.set(s.x, s.y, s.z); O.rotation.set(0, s.r, 0); O.translateZ(0.03); O.rotateX(s.on ? -0.7 : 0.7); O.updateMatrix(); levers.setMatrixAt(k, O.matrix); };

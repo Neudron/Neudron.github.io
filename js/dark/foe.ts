@@ -67,7 +67,7 @@ export function makeFoe() {
     for (let k = 0; k < 9; k++) keep.push(P[i + k]);
   }
   const gl = new THREE.BufferGeometry(); gl.setAttribute('position', new THREE.Float32BufferAttribute(keep, 3)); gl.computeVertexNormals();
-  const glass = new THREE.Mesh(gl, new THREE.MeshPhongMaterial({ color: '#3a3050', specular: '#a89ec0', shininess: 48, transparent: true, opacity: 0.55, side: THREE.DoubleSide, flatShading: true, depthWrite: false }));
+  const glass = new THREE.Mesh(gl, new THREE.MeshPhongMaterial({ color: '#3a3050', specular: '#564d6d', shininess: 28, transparent: true, opacity: 0.55, side: THREE.DoubleSide, flatShading: true, depthWrite: false }));
   const rim = new THREE.LineSegments(new THREE.EdgesGeometry(gl, 24), new THREE.LineBasicMaterial({ color: '#a08fc0', transparent: true, opacity: 0.7 })); head.add(glass, rim); head.scale.setScalar(1.42);
   const zig = [V(-0.05, 0.1, 0), V(-0.075, 0.27, 0), V(-0.05, 0.33, 0), V(-0.025, 0.27, 0), V(0, 0.34, 0), V(0.025, 0.27, 0), V(0.05, 0.33, 0), V(0.075, 0.27, 0), V(0.05, 0.1, 0)];
   const fil = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(zig, false, 'catmullrom', 0.1), 40, 0.006, 3), heat); head.add(fil);
