@@ -58,7 +58,7 @@ export function makeSound(volume: () => number) {
     let n = Math.floor(Math.random() * 7); if (n === turn) n = (n + 1) % 7; turn = n;
     const a = Math.PI + (Math.random() - 0.5) * 2.2, p = off(a, 8 + Math.random() * 8), v = 0.6 + w.dread * 0.7;
     if (n < 2) {                                                   /* metal, slowed until it is a voice */
-      play(n ? 'creak' : 'wire', { ...p, v: 7 * v, rate: 0.17 + Math.random() * 0.1, wet: 1, low: 900 }); play('creak', { ...p, v: 5 * v, rate: 0.13, wet: 1, low: 420, at: 0.5 });
+      play(n ? 'creak' : 'wire', { ...p, v: 4 * v, rate: 0.17 + Math.random() * 0.1, wet: 1, low: 900 }); play('creak', { ...p, v: 3 * v, rate: 0.13, wet: 1, low: 420, at: 0.5 });
     } else if (n === 2) {                                          /* somebody runs over your head, on all fours */
       const q = off(a, 7), r = off(a + Math.PI + 0.6, 7), m = 9 + Math.floor(Math.random() * 5);
       for (let k = 0; k < m; k++) { const t = k / m; play('knock', { x: q.x + (r.x - q.x) * t, z: q.z + (r.z - q.z) * t, y: 4, v: 2.6 * v, rate: 0.62, wet: 0.7, low: 620, at: k * 0.135 + Math.random() * 0.04 }); }
