@@ -900,7 +900,7 @@ html.rm .bh:not([hidden]), html.rm .dk:not([hidden]) { animation: none; }
    small bounce */
 .craft__cell { --bounce: craftBounce .2s both; }
 @media (hover: hover) and (pointer: fine) {
-  .craft__cell:hover { outline: 2px solid #C3B1E1; outline-offset: 2px; transform: translateY(-2px); transition: transform .18s var(--bounce); }
+.craft__cell:hover { outline: 2px solid #C3B1E1; outline-offset: 2px; transform: translateY(-2px); transition: transform .18s var(--bounce); }
 }
 .craft__cell:focus-visible { outline: 2px solid #C3B1E1; outline-offset: 2px; transform: translateY(-2px); transition: transform .18s var(--bounce); }
 @keyframes craftBounce { 0% { transform: scale(1); } 50% { transform: scale(1.1); } 100% { transform: scale(1); } }

@@ -120,9 +120,9 @@ button, [role="button"] {
    rather than the one instance. */
 [hidden] { display: none !important; }
 
+html { overflow-x: clip; }
 html {
   scroll-behavior: smooth;
-  overflow-x: clip;
   -webkit-tap-highlight-color: transparent;
   -webkit-text-size-adjust: 100%;
   overscroll-behavior: none;
