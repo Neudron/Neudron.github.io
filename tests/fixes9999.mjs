@@ -76,6 +76,9 @@ console.log('\n6. resume cue, tier preselect, locality, session clock, slot pct'
   ok('pause shows the session clock', /session/.test(sum), sum);
   said.length = 0;
   NEU.menu.close();
+  ok('a paused scene gets its screen back with no box over it', said.length === 0, said.join('|'));
+  NEU.menu.pause();
+  NEU.menu.close();
   ok('resume speaks the next objective', said.join(' ').indexOf(NEU.quest.nextText()) >= 0, said.join('|') + ' vs ' + NEU.quest.nextText());
   NEU.save.saveSlot(1);
   const meta = NEU.save.slots()[0].meta, prog = NEU.quest.progress();

@@ -1541,7 +1541,8 @@
     var back = returnTo;
     returnTo = null;
     if (back && back !== document.body && document.contains(back) && back.focus) back.focus();
-    if (!silent && wasPaused && NEU.quest && NEU.quest.nextText && NEU.talk) { var nt = NEU.quest.nextText(); if (nt) NEU.talk([nt], 'narr'); }
+    /* a paused fight or song takes its screen straight back, and a dodge chamber must not freeze under a box */
+    if (!silent && wasPaused && !h && !(NEU.gfx && NEU.gfx.walk && NEU.gfx.walk.live) && NEU.quest && NEU.quest.nextText && NEU.talk) { var nt = NEU.quest.nextText(); if (nt) NEU.talk([nt], 'narr'); }
     if (h && !silent && h.resume) h.resume();
   }
 

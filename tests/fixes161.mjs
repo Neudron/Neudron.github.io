@@ -41,7 +41,7 @@ function boot() {
     fillStyle: '', globalAlpha: 1, imageSmoothingEnabled: true, canvas: { width: 160, height: 96 },
     fillRect() {}, drawImage() {}, setTransform() {}, save() {}, restore() {},
     translate() {}, scale() {}, beginPath() {}, moveTo() {}, lineTo() {}, stroke() {},
-    fillText() {}, measureText() { return { width: 40 }; }, clearRect() {},
+    fillText() {}, getImageData(x, y, w, h) { return { data: new Uint8ClampedArray(w * h * 4) }; }, putImageData() {}, measureText() { return { width: 40 }; }, clearRect() {},
     createLinearGradient() { return { addColorStop() {} }; },
     createRadialGradient() { return { addColorStop() {} }; }
   }, { get(t, k) { return k in t ? t[k] : (typeof k === 'string' ? noop : undefined); }, set(t, k, v) { t[k] = v; return true; } });
@@ -145,6 +145,18 @@ NEU.polt.win();
 ok('the win sets tv_restored', NEU.save.flagged('tv_restored') === true && NEU.save.flagged('polt_dead') === true);
 NEU.polt.close();
 ok('closing the win does not end the act', NEU.save.flagged('act4_done') === false && NEU.act4.done === false);
+
+{   /* a won door game counts toward 'open the doors you earned' */
+  b.w.eval(readSrc(path.join(ROOT, 'js', 'act4/backstage.js'), 'utf8'));
+  const wasQuest = NEU.quest, wasFrozen = NEU.juice.frozen, bumps = [];
+  NEU.juice.frozen = () => false;   /* hit-stop runs on the clock, which stands still here */
+  NEU.quest = { bump: (id, k) => bumps.push(id + ':' + k), mark() {} };
+  NEU.backstage.open({ only: 3 }); NEU.backstage.auto(true);
+  for (let i = 0; i < 1500 && NEU.backstage.state().score < 1; i++) NEU.kernel.scenes.backstage.step();
+  for (let i = 0; i < 3; i++) NEU.kernel.scenes.backstage.step();
+  ok('one door game won is one door counted', bumps.join() === 'a4_prizes:1', bumps.join());
+  NEU.backstage.close(); NEU.quest = wasQuest; NEU.juice.frozen = wasFrozen;
+}
 
 console.log('\n2. woods crack');
 NEU.engine.enter('a1_clearing', 'default');
