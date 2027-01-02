@@ -388,6 +388,17 @@
      available — the object you spent an act charging is finally his,
      which is the small joke the whole chain has been walking toward. */
   var settled = false;
+  /* out of bed, awake, in the armchair with a pad in his hands (style.css: .sleep.is-settled) */
+  function seat(show) {
+    var room = document.getElementById('sleep'), chair = document.getElementById('armchair');
+    var him = room && room.querySelector('.sleep__sans') as HTMLImageElement;
+    if (chair) { chair.hidden = false; requestAnimationFrame(function () { chair.classList.add('is-in'); }); }
+    if (!him || room.classList.contains('is-settled')) return;
+    var up = function () { him.src = 'img/act123/sans-sit.png'; room.classList.add('is-settled'); him.style.opacity = ''; };
+    if (!show || room.hidden) { up(); return; }
+    him.style.opacity = '0';                 /* he gets up, and then he is sitting */
+    setTimeout(up, 420);
+  }
   function settle() {
     var dog = document.getElementById('dog');
     /* The sleep path hid #dog long before this beat runs, so is-leave on
@@ -412,8 +423,7 @@
     }
     var sleepDog: any = document.querySelector('.sleep__dog');
     if (sleepDog) sleepDog.hidden = true;
-    var chair = document.getElementById('armchair');
-    if (chair) { chair.hidden = false; requestAnimationFrame(function () { chair.classList.add('is-in'); }); }
+    seat(true);
     if (NEU.crack) NEU.crack.arm();
     if (NEU.talk) {
       NEU.talk(['toby gets up and goes. he does not look back, because he is a dog.',
@@ -474,8 +484,7 @@
     if (_sleepDog) _sleepDog.hidden = true;
   }
   if (NEU.save && NEU.save.flagged('sans_sits')) {
-    var _chair = document.getElementById('armchair');
-    if (_chair) { _chair.hidden = false; _chair.classList.add('is-in'); }
+    seat(false);
   }
 
   NEU.act4 = {

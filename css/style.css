@@ -1666,10 +1666,19 @@ html.rm .quiz__beam { animation: none; }
 
 /* he sits down */
 .sleep__chair {
-  left: 12px; bottom: 10px; width: 45px; height: 83px; z-index: 1;
+  left: 20px; bottom: 6px; width: 90px; height: 166px; z-index: 1;
   image-rendering: pixelated; opacity: 0; transition: opacity .7s ease;
 }
 .sleep__chair.is-in { opacity: 1; }
+.sleep .sleep__sans { transition: opacity .35s ease; }
+.sleep.is-settled .sleep__sans {          /* four frames: two thumbs, and a blink now and then */
+  left: 42px; bottom: 26px; width: 46px; height: 56px; transform: none;
+  object-fit: cover; object-position: 0 0; animation: sansPlays 4.2s step-end infinite;
+}
+@keyframes sansPlays { 0% { object-position: 0 0; } 8% { object-position: 33.33% 0; } 16% { object-position: 0 0; } 24% { object-position: 33.33% 0; } 32% { object-position: 0 0; } 40% { object-position: 33.33% 0; } 48% { object-position: 0 0; } 56% { object-position: 33.33% 0; } 64% { object-position: 0 0; } 72% { object-position: 33.33% 0; } 80% { object-position: 0 0; } 88% { object-position: 33.33% 0; } 96% { object-position: 100% 0; } }
+html.rm .sleep.is-settled .sleep__sans { animation: none; }
+.sleep.is-settled .zzz, .sleep.is-settled .sleep__beat { display: none; }
+.sleep.is-settled .sleep__lamp { filter: none; }
 
 /* ── the argument ─────────────────────────────────────────────────*/
 .fnf { position: fixed; inset: 0; z-index: 76; background: #120A1E; }
