@@ -63,12 +63,12 @@ export const ceiling = () => tex(64, 64, (g) => {
   for (let y = 0; y < 64; y += 32) { R(g, '#15101e', 0, y, 64, 2); }
   age(g, 64, 64, 9);
 });
-/** dusty galvanized sheet-metal ducts: grimy charcoal-slate instead of clean purple */
-export const ductSkin = () => tex(32, 32, (g) => {
-  R(g, '#4a505c', 0, 0, 32, 32);
-  for (let x = 0; x < 32; x += 8) { R(g, '#1b1e26', x, 0, 2, 32); R(g, '#7b8291', x + 2, 0, 1, 32); }
-  for (const y of [4, 26]) { R(g, '#232730', 0, y, 32, 1); for (let x = 4; x < 32; x += 8) rivet(g, x, y); }
-  age(g, 32, 32, 12, '#b8c4d4'); seamAO(g, 32, 32, 5, 5);
+/** sheet-metal duct: joints across the way you crawl, rust running down from them, nothing to read distance by but those joints */
+export const ductSkin = () => tex(64, 64, (g) => {
+  R(g, '#3a3b42', 0, 0, 64, 64);
+  for (const y of [0, 32]) { R(g, '#0c0c10', 0, y, 64, 2); R(g, '#5d5e66', 0, y + 2, 64, 2); R(g, '#1c1c22', 0, y + 4, 64, 1); for (let x = 5; x < 64; x += 9) rivet(g, x, y + 2); }
+  for (let i = 0; i < 26; i++) { const y = rnd() < 0.5 ? 5 : 37; g.globalAlpha = 0.1 + rnd() * 0.25; R(g, rnd() < 0.5 ? '#3a1f12' : '#08070a', rnd() * 64, y, 1 + rnd() * 2, 4 + rnd() * 22); }
+  g.globalAlpha = 1; age(g, 64, 64, 5, '#b8c4d4');
 });
 /** the floor of the old dark room, one and the same picture, worn down with darker seams */
 export const floor = (img: HTMLImageElement) => tex(80, 80, (g) => {

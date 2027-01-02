@@ -24,18 +24,22 @@ const M = { ...map, ...sim }, { BREAKERS, C, DOOR, PATROL, START, TUNE, makeSim,
 const STILL = { fwd: 0, side: 0, run: false, yaw: 0 };
 const run = (S, s, I = STILL) => { const ev = []; for (let t = 0; t < s; t += DT) { S.step(DT, I); ev.push(...S.ev.splice(0).map((e) => e.k)); } return ev; };
 ok('every breaker and the door can be reached, by you and by it', [...BREAKERS, { i: DOOR.i - 1, j: DOOR.j }].every((b) => route(START.i, START.j, b.i, b.j, false).length && route(PATROL[0].i, PATROL[0].j, b.i, b.j, true).length));
-ok('a run can be won', play(M, 980).won);
+{
+  const r = play(M, 2934);
+  ok('a run can be won', r.won);
+  ok('and it follows you there: seen soon, close, heard at your back', r.seen > 0 && r.seen < 40 && r.min < 5 && r.held >= 3 && r.behind >= 15);
+}
 {
   const S = makeSim(); S.restore([true, false, true, false]);
   ok('breakers left on come back on, and it is already up', S.done() === 2 && S.foe.mood !== 'off' && S.wake === BREAKERS[2]);
-  S.awake = 999; S.foe.shown = true; S.lamp.dead = 9; S.place('roam', S.you.x + 0.6, S.you.z);
+  S.awake = 999; S.lamp.dead = 9; S.place('stalk', S.you.x + 0.6, S.you.z);
   const ev = run(S, 1.5);
   ok('a catch never loses a breaker', ev.includes('caught') && ev.includes('back') && S.done() === 2 && S.you.x === BREAKERS[2].x);
 }
 {
   const S = makeSim(), E = makeSim(11, true);
   ok('in endless it is up from the start', S.foe.mood === 'off' && E.foe.mood !== 'off');
-  for (const x of [S, E]) { x.awake = 999; x.foe.shown = true; x.you.x = PATROL[2].x; x.you.z = PATROL[2].z; x.you.walked = TUNE.hotter; x.place('hunt', x.you.x, x.you.z - 2.4); }
+  for (const x of [S, E]) { x.awake = 999; x.you.x = 2.5 * C; x.you.z = 12.5 * C; x.you.walked = TUNE.hotter; x.place('hunt', 2.5 * C, 9.5 * C); }
   run(S, TUNE.heat * 0.6); run(E, TUNE.heat * 0.6);
   ok('in endless the walked metres make the lamp die sooner', S.lamp.dead === 0 && E.lamp.dead > 0);
   const L = makeSim(11, true); L.foe.mood = 'off';
@@ -46,9 +50,9 @@ ok('a run can be won', play(M, 980).won);
   ok('the endless door stays shut', run(L, DT, { ...STILL, use: true }).includes('locked') && !L.open);
 }
 {
-  const H = makeSim(); H.awake = 999; H.foe.shown = true; H.you.x = PATROL[0].x; H.you.z = PATROL[0].z;
-  H.place('roam', H.you.x + 12, H.you.z); H.hear(8);
-  ok('hammer noise beyond earshot never alerts it', H.foe.mood === 'roam');
+  const H = makeSim(); H.awake = 999; H.you.x = PATROL[0].x; H.you.z = PATROL[0].z;
+  H.place('stalk', H.you.x + 12, H.you.z); H.hear(8);
+  ok('hammer noise beyond earshot never alerts it', H.foe.mood === 'stalk');
   H.hear(14);
   ok('hammer noise within earshot draws it to hunt', H.foe.mood === 'hunt');
   H.place('hunt', H.you.x, H.you.z); H.foe.x = H.you.x + 0.1; H.foe.z = H.you.z; H.you.x += 9; H.foe.d = 9;

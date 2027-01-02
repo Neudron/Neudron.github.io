@@ -24,7 +24,7 @@ function wire(a: any, b: any, amp: number, r: number, turns: number, fray = 0): 
   if (fray) p.push(p[n].clone().add(V((rnd() - 0.5) * fray, (rnd() - 0.5) * fray, (rnd() - 0.5) * fray)));
   return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p), 14, r, 3);
 }
-function bundle(len: number, n: number, amp: number, r = 0.011, up = false): any {
+function bundle(len: number, n: number, amp: number, r = 0.015, up = false): any {
   const e = V(0, up ? len : -len, 0), l: any[] = [];
   for (let k = 0; k < n; k++) l.push(wire(V(0, 0, 0), e, amp * (0.5 + rnd() * 0.8), r * (0.7 + rnd() * 0.7), 1 + rnd() * 2, k % 3 ? 0 : 0.16));
   return join(l);
@@ -32,12 +32,12 @@ function bundle(len: number, n: number, amp: number, r = 0.011, up = false): any
 export function makeFoe() {
   /* oxidized charred copper-slate wire: catches cold rim glints from the lamp and pilot lights so the silhouette
      reads cleanly in mid/close/duct views without ever emitting red anger light (fear rule 8). */
-  const skin = new THREE.MeshPhongMaterial({ color: '#61536e', specular: '#c8bcdf', shininess: 26, emissive: '#0c0912' }), root = new THREE.Group();
+  const skin = new THREE.MeshPhongMaterial({ color: '#2d2732', specular: '#8d8494', shininess: 22 }), root = new THREE.Group();
   const eye = new THREE.MeshBasicMaterial({ color: '#eaf2ff' });
   /* something dark inside the wire: slimmed slightly so light cuts through the ribcage and legs,
      yet against small pilot lights it still reads as a tall hole in the shape of a man */
   const black = new THREE.MeshBasicMaterial({ color: 0 });
-  const core = (len: number, r: number, to: any, y = 0) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.25, r * 0.95, len, 6), black); m.position.y = y - len / 2; to.add(m); return m; };
+  const core = (len: number, r: number, to: any, y = 0) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.25, r * 0.95, len, 6), black); m.position.y = y - len / 2; m.castShadow = true; to.add(m); return m; };
   const bone = (g: any, at: any, to: any) => { const m = new THREE.Mesh(g, skin); m.castShadow = true; m.position.copy(at); to.add(m); return m; };
   const hips = new THREE.Group(); hips.position.y = 1.42; root.add(hips);
   const spine = new THREE.Group(); hips.add(spine);
@@ -60,9 +60,8 @@ export function makeFoe() {
   const neck = new THREE.Group(); neck.position.y = 0.8; spine.add(neck);
   bone(bundle(0.24, 6, 0.028, 0.011, true), V(0, 0, 0), neck);
   bone(join([wire(V(-0.07, 0.04, 0.04), V(0.08, 0.2, 0.05), 0.032, 0.01, 2, 0.14), wire(V(0.06, 0.02, 0.05), V(-0.07, 0.22, 0.04), 0.03, 0.009, 2, 0.12)]), V(0, 0, 0), neck);
-  let dark: any;
   const head = new THREE.Group(); head.position.y = 0.23; neck.add(head);
-  const brass = new THREE.Mesh(new THREE.LatheGeometry([[0.03, 0], [0.062, 0.01], [0.055, 0.03], [0.066, 0.045], [0.055, 0.06], [0.066, 0.075], [0.055, 0.09], [0.07, 0.105]].map(([a, b]) => new THREE.Vector2(a, b)), 9), new THREE.MeshPhongMaterial({ color: '#b89f7c', specular: '#ebd8b4', shininess: 30, side: THREE.DoubleSide, flatShading: true }));
+  const brass = new THREE.Mesh(new THREE.LatheGeometry([[0.03, 0], [0.062, 0.01], [0.055, 0.03], [0.066, 0.045], [0.055, 0.06], [0.066, 0.075], [0.055, 0.09], [0.07, 0.105]].map(([a, b]) => new THREE.Vector2(a, b)), 9), new THREE.MeshPhongMaterial({ color: '#4f4230', specular: '#5c4d36', shininess: 30, side: THREE.DoubleSide, flatShading: true }));
   brass.castShadow = true; head.add(brass);
   const prof = [[0.066, 0.1], [0.085, 0.14], [0.135, 0.2], [0.172, 0.27], [0.18, 0.33], [0.165, 0.39], [0.125, 0.44], [0.06, 0.47], [0.005, 0.478]].map(([a, b]) => new THREE.Vector2(a, b));
   const shell = new THREE.LatheGeometry(prof, 14).toNonIndexed(), P = shell.attributes.position.array, keep: number[] = [];
@@ -81,24 +80,22 @@ export function makeFoe() {
     keep.push(...pA, ...pB, ...pC);
   }
   const gl = new THREE.BufferGeometry(); gl.setAttribute('position', new THREE.Float32BufferAttribute(keep, 3)); gl.computeVertexNormals();
-  const glass = new THREE.Mesh(gl, new THREE.MeshPhongMaterial({ color: '#463d5e', specular: '#a494c8', shininess: 38, transparent: true, opacity: 0.6, side: THREE.DoubleSide, flatShading: true, depthWrite: false }));
-  const rimMat = new THREE.LineBasicMaterial({ color: '#c8b8eb', transparent: true, opacity: 0.82 });
-  const rim = new THREE.LineSegments(new THREE.EdgesGeometry(gl, 22), rimMat); head.add(glass, rim); head.scale.setScalar(1.42);
+  const glass = new THREE.Mesh(gl, new THREE.MeshPhongMaterial({ color: '#0a080c', specular: '#17151b', shininess: 70, transparent: true, opacity: 0.88, side: THREE.DoubleSide, flatShading: true, depthWrite: false }));
+  const rimMat = new THREE.LineBasicMaterial({ color: '#e0d6c4', transparent: true, opacity: 0.2 });
+  const rim = new THREE.LineSegments(new THREE.EdgesGeometry(gl, 22), rimMat); glass.castShadow = true; head.add(glass, rim); head.scale.setScalar(1.42);
   /* exposed snapped tungsten lead-in posts + coiled broken filament inside the shattered dome */
   const posts = join([wire(V(-0.045, 0.1, 0), V(-0.068, 0.34, -0.015), 0.008, 0.005, 0.5), wire(V(0.045, 0.1, 0), V(0.072, 0.31, 0.01), 0.008, 0.005, 0.5)]);
   head.add(new THREE.Mesh(posts, skin));
   const zig = [V(-0.066, 0.33, -0.015), V(-0.042, 0.25, 0.01), V(-0.018, 0.35, -0.01), V(0.008, 0.26, 0.012), V(0.036, 0.34, -0.008), V(0.07, 0.3, 0.01)];
   const fil = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(zig, false, 'catmullrom', 0.15), 40, 0.0065, 3), heat); head.add(fil);
-  { const m = new THREE.Mesh(new THREE.SphereGeometry(0.125, 10, 8), black); m.position.y = 0.265; head.add(m); dark = m; }
-  /* two crisp recessed asymmetric eye pinpricks backed by dark socket slivers when watching; jagged void fractures when caught */
-  const eyes: any[] = [], sockets: any[] = [];
+  { const m = new THREE.Mesh(new THREE.SphereGeometry(0.158, 10, 8), black); m.position.y = 0.285; m.castShadow = true; head.add(m); }
+  /* two small cold lights in a burnt-out bulb; two holes when it has you and the bulb is on */
+  const eyes: any[] = [];
   for (const [s, dy, rz] of [[-1, 0.007, 0.16], [1, -0.006, -0.22]] as const) {
-    const sk = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.058, 0.008), black);
-    sk.position.set(s * 0.056, 0.255 + dy, -0.165); sk.rotation.z = rz; head.add(sk); sockets.push(sk);
-    const e = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.042, 0.012), eye);
-    e.position.set(s * 0.056, 0.255 + dy, -0.174); e.rotation.z = rz; head.add(e); eyes.push(e);
+    const e = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.024, 0.012), eye);
+    e.position.set(s * 0.056, 0.265 + dy, -0.196); e.rotation.z = rz; head.add(e); eyes.push(e);
   }
-  const glow = new THREE.PointLight('#ff2a18', 0, 6, 2); glow.position.set(0, 0.26, -0.3); head.add(glow);
+  const glow = new THREE.PointLight('#ffdca6', 0, 6, 2); glow.position.set(0.05, -0.12, -0.42); head.add(glow);
 
   const limb = (s: number) => {
     const sh = new THREE.Group(); sh.position.set(s * 0.3, 0.77, 0); spine.add(sh); bone(bundle(0.62, 6, 0.03), V(0, 0, 0), sh); core(0.62, 0.028, sh);
@@ -113,10 +110,10 @@ export function makeFoe() {
     /* five long crooked fingers with irregular spacing/curl */
     for (let k = 0; k < 5; k++) {
       const x = (k - 2) * (0.034 + rnd() * 0.014), jy = (rnd() - 0.5) * 0.035;
-      f.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(x * 1.1, -0.02, 0), V(x * 1.7, -0.1 + jy, -0.025 - rnd() * 0.03), V(x * 2.25, -0.22 + jy, -0.015 - rnd() * 0.04), V(x * 2.55, -0.34 - rnd() * 0.12, -0.08 - rnd() * 0.05)]), 8, 0.009, 3));
+      f.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(x * 1.1, -0.02, 0), V(x * 1.7, -0.1 + jy, -0.025 - rnd() * 0.03), V(x * 2.25, -0.22 + jy, -0.015 - rnd() * 0.04), V(x * 2.55, -0.34 - rnd() * 0.12, -0.08 - rnd() * 0.05)]), 8, 0.015, 3));
     }
     /* opposing thumb wire */
-    f.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(s * -0.05, -0.03, -0.01), V(s * -0.12, -0.09, -0.06), V(s * -0.16, -0.17, -0.12)]), 6, 0.01, 3));
+    f.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(s * -0.05, -0.03, -0.01), V(s * -0.12, -0.09, -0.06), V(s * -0.16, -0.17, -0.12)]), 6, 0.015, 3));
     bone(join(f), V(0, 0, 0), ha);
     const th = new THREE.Group(); th.position.set(s * 0.145, 0, 0); hips.add(th); bone(bundle(0.72, 6, 0.034), V(0, 0, 0), th); core(0.72, 0.038, th);
     const kn = new THREE.Group(); kn.position.y = -0.72; th.add(kn); bone(bundle(0.7, 5, 0.027), V(0, 0, 0), kn); core(0.7, 0.026, kn);
@@ -130,32 +127,28 @@ export function makeFoe() {
   /** t in seconds. The pose changes in irregular puppet steps and holds between.
       When held in your light it hangs dead-still; only after you look away and catch it again does its broken head tick crooked. */
   function pose(t: number, f: Foe, still = false, has = false) {
-    root.visible = f.shown && f.mood !== 'off' && f.mood !== 'gone'; root.position.set(f.x, 0, f.z); root.rotation.y = f.yaw;
-    const hunt = f.mood === 'hunt', peer = f.mood === 'peer';
+    root.visible = f.mood !== 'off' && f.mood !== 'gone'; root.position.set(f.x, 0, f.z); root.rotation.y = f.yaw;
+    const hunt = f.mood === 'hunt', peer = f.mood === 'peer', stand = f.mood === 'stand';
     if (f.held && !wasHeld && !still && !has) { lookTicks++; lookTilt = (lookTicks % 2 ? 1 : -1) * (0.12 + (lookTicks % 3) * 0.08); head.rotation.z = P0.roll * 0.65 + lookTilt; }
     wasHeld = f.held;
     const k = Math.floor(t * (hunt ? 12.5 : 8.5) + (still ? 0 : Math.sin(t * 2.7) * 0.45));
-    eye.color.set(has ? '#000000' : '#eaf2ff');
     for (let i = 0; i < eyes.length; i++) {
       const e = eyes[i];
-      if (has) { e.scale.set(1.1 + i * 0.35, 1.9 - i * 0.25, 1); e.rotation.z = i ? -0.42 : 0.36; }
-      else { const sc = Math.max(0.85, Math.min(2.2, f.d / 5.5)); e.scale.set(sc * (i ? 0.9 : 1.05), sc, 1); e.rotation.z = i ? -0.22 : 0.16; }
+      const sc = has ? 0.75 : Math.max(1.3, Math.min(3, f.d / 3.6)); e.scale.set(sc * (i ? 0.9 : 1.05), sc, 1);
     }
-    rim.visible = true; rimMat.opacity = has ? 0.92 : f.held ? 0.82 : peer ? 0.62 : 0.26; /* fractured glass rim catches faint ambient light without glowing */
-    const showEyes = has || f.held || hunt || peer;
+    rim.visible = has;   /* otherwise the bulb is a hole in whatever is behind it, and two lights */
+    const showEyes = has || f.held || hunt || peer || stand;
     for (const e of eyes) e.visible = showEyes;   /* roaming it has no eyes, only an outline */
-    for (const sk of sockets) sk.visible = showEyes && !has;
-    dark.visible = !has;                                               /* lit from inside only when it has you */
-    heat.color.set(has ? '#ff6430' : '#09070d'); glow.intensity = has ? 5.5 : 0;   /* fear rule 8: zero red anger glow before caught */
+    glow.intensity = has ? 2.2 : 0;   /* your own lamp, caught under its chin. Never red: fear rule 8 */
     if (k === held || (f.held && !has)) return;                        /* in the light it hangs dead-still */
     held = k;
     /* peer folds down to the 1.15 m duct mouth: head near 0.72 m eye line, splayed hands braced wide around the opening */
-    const want = has ? { lean: 0.58, drop: 0.4, arm: 1.7, bend: 1.1, nod: 0.42, roll: 0.26, step: 0 } : hunt ? { lean: 0.55, drop: 0.12, arm: 1.28, bend: 0.52, nod: 0.5, roll: 0.08, step: 0.85 } : peer ? { lean: 1.8, drop: 0.52, arm: 1.4, bend: 0.62, nod: 1.8, roll: Math.min(1.4, 0.62 + f.t * 0.35), step: 0 } : { lean: 0.08, drop: 0, arm: 0.04, bend: 0.1, nod: 0.12, roll: 0.16, step: 0.36 };
+    const want = has ? { lean: 0.58, drop: 0.4, arm: 1.7, bend: 1.1, nod: 0.42, roll: 0.14, step: 0 } : hunt ? { lean: 0.5, drop: 0.1, arm: 0.42, bend: 0.3, nod: 0.45, roll: 0.1, step: 0.85 } : peer ? { lean: 2.4, drop: 0.5, arm: 1.6, bend: 0.1, nod: 2.3, roll: Math.min(0.95, 0.3 + f.t * 0.3), step: 0 } : { lean: 0.08, drop: 0, arm: 0.04, bend: 0.1, nod: 0.12, roll: stand ? 0.42 : 0.16, step: 0.36 };
     for (const n in P0) P0[n] += (want[n as keyof typeof want] - P0[n]) * (peer ? 0.18 : has ? 0.8 : 0.42);
     const s = Math.sin(f.walked / 1.15 * Math.PI), c = Math.cos(f.walked / 1.15 * Math.PI), tw = still ? 0 : (rnd() - 0.5) * (hunt ? 0.22 : 0.065), bow = P0.drop * 2.1;
     hips.position.y = 1.42 - P0.drop - Math.abs(c) * 0.05 * P0.step * 2;
     spine.rotation.set(-P0.lean, s * 0.13 * P0.step, tw * 0.3);
-    neck.rotation.set(P0.nod * 0.5, 0, P0.roll * 0.35 + tw); head.rotation.set(P0.nod * 0.5, tw * 1.5, P0.roll * 0.65 + lookTilt * 0.5 + tw);
+    neck.rotation.set(P0.nod * 0.5, 0, P0.roll * 0.35 + tw); head.rotation.set(P0.nod * 0.5 - (peer || has ? 0 : Math.atan2(1.1, f.d)), tw * 1.5, P0.roll * 0.65 + lookTilt * 0.5 + tw);
     const spread = peer ? 0.28 : 0;
     for (const [b, m] of [[L, 1], [Rr, -1]] as const) {
       b.th.rotation.x = s * m * P0.step + bow; b.kn.rotation.x = -Math.max(0, c * m) * P0.step * 1.5 - bow * 2;
@@ -163,5 +156,7 @@ export function makeFoe() {
       b.el.rotation.x = P0.bend + (hunt ? s * m * 0.25 : 0); b.ha.rotation.x = hunt ? -0.52 : peer ? -0.25 : 0.1;
     }
   }
-  return { root, head, pose };
+  /** nothing but its shadow */
+  function shade(v: boolean) { for (const m of [skin, black, glass.material, rimMat, eye, heat, brass.material]) { m.colorWrite = !v; if (m !== glass.material) m.depthWrite = !v; } }
+  return { root, head, pose, shade };
 }

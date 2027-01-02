@@ -1383,18 +1383,20 @@ body.is-blackout .ctl > :not(#lightsToggle) { opacity: .28; }
 /* the 3D room (js/dark): its own canvas, walk mode's stays out of the way */
 .dk.is-3d > :not(.dk3) { display: none; }
 .dk3 { position: absolute; inset: 0; background: #000; }
+body:has(.dk.is-3d) #questToast { display: none; }   /* "done: ..." in a bright box over the door is the end of the fright */
 .dk3__sub {
-  position: absolute; inset: auto 24px 3.2%; width: fit-content; max-width: min(740px, calc(100% - 48px)); margin: 0 auto; padding: 6px 18px;
-  background: rgba(0, 0, 0, .62); color: #efe8ff; font: 400 clamp(16px, 2.0vw, 25px)/1.22 var(--font); text-align: center;
+  position: absolute; inset: auto 24px 3.2%; width: fit-content; max-width: min(1120px, calc(100% - 48px)); margin: 0 auto; padding: 6px 18px;
+  background: rgba(0, 0, 0, .62); color: #efe8ff; font: 400 32px/1.1 var(--font); text-align: center;
   opacity: 0; transition: opacity .25s; pointer-events: none;
 }
 .dk3__sub.is-on { opacity: 1; }
 .dk3__cue {
   position: absolute; inset: 18px 24px auto; width: fit-content; max-width: min(460px, calc(100% - 48px)); margin: 0 auto; padding: 5px 14px;
-  background: rgba(0, 0, 0, .58); color: #b892ff; font: 400 clamp(14px, 1.8vw, 20px)/1.2 var(--font); letter-spacing: .04em; text-align: center;
+  background: rgba(0, 0, 0, .58); color: #b892ff; font: 400 16px/1.2 var(--font); text-align: center;
   opacity: 0; transition: opacity .18s; pointer-events: none;
 }
 .dk3__cue.is-on { opacity: 1; }
+@media (max-width: 720px) { .dk3__sub { font-size: 16px; } }
 
 /* ── the sprite inspector ─────────────────────────────────────────
    Dev only. Sits above the dev console (80) because it is launched

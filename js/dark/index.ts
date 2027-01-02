@@ -37,7 +37,7 @@ export async function open(opts: Opts = {}) {
   if (sim.done()) { if (sim.thrown[0]) scene.ripple(); scene.sit(sim.wake.x, sim.wake.z); }
 
   const I: Input = { fwd: 0, side: 0, run: false, yaw: 0 }, key: Record<string, boolean> = {};
-  let pitch = 0, raf = 0, last = performance.now(), hide = 0, capHide = 0, out = 0, veil = 0, held = false, paused = false, locked = false, gone = false, sawBulb = false;
+  let pitch = 0, raf = 0, last = performance.now(), hide = 0, capHide = 0, out = 0, veil = 0, held = false, paused = false, locked = false, gone = false, quake = 14;
   let wantSwing = false, swingCd = 0, tookClicker = false;
   let each: ((dt: number) => void) | null = null, after: (() => void) | null = null;
   const say = (s: string, ms = 4200) => { sub.textContent = s; sub.classList.toggle('is-on', !!s); clearTimeout(hide); hide = window.setTimeout(() => sub.classList.remove('is-on'), ms); };
@@ -152,20 +152,28 @@ export async function open(opts: Opts = {}) {
       cue('wax-free clicker taken', undefined, undefined, 1600);
     }
     if (after) after(); if (veil > 0) { veil = Math.max(0, veil - dt / 2.5); scene.fx.fade = veil; }
+    /* a long way off, something heavy comes down; dust here. Never while it has you, never after the door */
+    if ((quake -= dt) <= 0 && !sim.open && !sim.caught) { quake = 17 + Math.random() * 17; const a = Math.random() * 6.28; snd.thud(sim.you.x + Math.cos(a) * 15, sim.you.z + Math.sin(a) * 15); scene.quake(); cue('something heavy, far off', undefined, undefined, 1800); }
     const f = sim.foe;
     sub.style.visibility = N.tboxOpen?.() ? 'hidden' : '';
-    snd.frame(dt, { x: sim.you.x, z: sim.you.z, yaw: I.yaw }, { foe: { x: f.x, z: f.z, d: f.d, hums: sim.hums() }, lamp: { lit: sim.lit() && scene.fx.want > 0.3, heat: sim.lamp.heat }, duct: sim.you.duct, live: BREAKERS.map((b, k) => ({ x: b.x, z: b.z, on: sim.thrown[k] })) });
+    snd.frame(dt, { x: sim.you.x, z: sim.you.z, yaw: I.yaw }, { foe: { x: f.x, z: f.z, d: f.d, hums: sim.hums() }, hush: sim.through || (sim.caught > 0 && !scene.fx.face), lamp: { lit: sim.lit() && scene.fx.want > 0.3, heat: sim.lamp.heat }, duct: sim.you.duct, live: BREAKERS.map((b, k) => ({ x: b.x, z: b.z, on: sim.thrown[k] })) });
     scene.draw(dt, look());
-    for (const q of scene.flips) { snd.play('switch', { x: q.x, z: q.z, v: 0.9, wet: 0.9 }); cue('switch clicks', q.x, q.z, 1200); }
+    for (const q of scene.flips) { snd.play('switch', { x: q.x, z: q.z, v: 0.6, wet: 0.9 }); cue('switch clicks', q.x, q.z, 1200); }
   }
   function on(k: string, n: number) {
     const f = sim.foe, y = sim.you;
     if (k === 'step') snd.play('step', { v: y.duct ? 0.25 : n ? 0.6 : 0.34, rate: y.duct ? 0.8 : 1, wet: 0.35 });
-    else if (k === 'foestep') { snd.play('wire', { x: f.x, z: f.z, v: 0.7, wet: 0.8, len: 0.38 }); cue('wire scrape', f.x, f.z, 1400); }
+    else if (k === 'foestep') { snd.play('knock', { x: f.x, z: f.z, v: 1, rate: 0.5, wet: 0.5, low: 700 }); snd.play('wire', { x: f.x, z: f.z, v: 0.75, wet: 0.7, len: 0.34, at: 0.03 }); cue('wire footsteps', f.x, f.z, 1400); }
+    else if (k === 'breath') { snd.play('breath', { x: f.x, z: f.z, v: 1.3, rate: 0.7, wet: 0.6 }); cue('breathing', f.x, f.z, 1600); }
+    else if (k === 'sign') {
+      const { x, z } = sim.sign;
+      if (n === 0) { snd.play('knock', { x, z, v: 1, rate: 0.5, wet: 0.5, low: 700 }); snd.play('wire', { x, z, v: 0.75, wet: 0.7, len: 0.34, at: 0.03 }); cue('one footstep', x, z); }
+      else if (n === 1) { snd.play('switch', { x, z, v: 1.8, rate: 0.8, wet: 0.7 }); cue('switch snaps', x, z); }
+      else if (n === 2) { snd.play('creak', { x, z, v: 1, rate: 0.5, wet: 0.8, len: 1.1 }); cue('metal drags', x, z); }
+      else { snd.play('breath', { x, z, v: 1.3, rate: 0.66, wet: 0.6 }); cue('breathing', x, z); }
+    }
+    else if (k === 'blink') { snd.play('switch', { v: 0.55, rate: 0.7 }); cue('lamp blinks'); }
     else if (k === 'peer') { if (f.d < 7.5) { snd.play('breath', { x: f.x, z: f.z, v: 0.24, rate: 0.72, wet: 0.85 }); cue('hollow exhale', f.x, f.z, 1500); } }
-    else if (k === 'held') { if (!sawBulb && !opts.endless) { sawBulb = true; say('burnt wire. and the bulb you broke.'); } }
-    else if (k === 'knock') { const p = PATROL[n]; snd.play('knock', { x: p.x, z: p.z, v: 2.5, wet: 1 }); cue('knock', p.x, p.z); }
-    else if (k === 'creak') { const p = PATROL[n]; snd.play('creak', { x: p.x, z: p.z, v: 0.7, wet: 1 }); cue('metal creak', p.x, p.z); }
     else if (k === 'breaker') {
       const b = BREAKERS[n]; swingCd = 0.38;
       snd.play('glass', { x: b.wx, z: b.wz, v: 0.44, rate: 1.48, wet: 0.45, len: 0.26 });
