@@ -7,13 +7,14 @@ import { aboveTex, cabinet, ceiling, crateTex, soot, doorBlaze, doorWall, ductSk
 import type { Foe, Sim } from './sim.ts';
 
 const LINES = 270, LILAC = '#B892FF', CYAN = '#5FF2FF', MAG = '#FF3FD0', AMBER = '#FFB85A';
+const isMobile = () => { try { return matchMedia('(pointer: coarse)').matches || /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); } catch { return false; } };
 type Bag = { p: number[]; n: number[]; u: number[] };
 export type HitKind = 'air' | 'wall' | 'metal' | 'chair' | 'door' | 'wax';
 export interface Look { yaw: number; pitch: number; /** 0..1 */ calm: boolean; bright: boolean; }
 
 /* The fog is in here, not in the materials: every pixel walks into the room in steps and collects what the lamp lights up on the way.
    So the thing stands black against lit air, the fog lies on the floor and drifts, and where the lamp does not reach there is nothing. */
-const POST = `
+const makePost = (steps: number) => `
 precision highp float; uniform sampler2D map, depth; uniform vec2 res, lens; uniform float t, thick, near, fade, calm, lamp; uniform mat4 cam; uniform vec3 from, along, beam, door, glow; varying vec2 v;
 float h(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float bayer(vec2 p){ vec2 a = mod(p, 2.), b = mod(floor(p / 2.), 2.); float x = a.x * 2. + a.y * 3. - a.x * a.y * 4., y = b.x * 2. + b.y * 3. - b.x * b.y * 4.; return (x * 4. + y) / 16.; }
@@ -23,20 +24,20 @@ void main(){
   float row = h(vec2(floor(px.y / 3.), tick)), tear = step(1. - near * near * .22, row) * (row - .5) * 26. * near * (1. - calm);
   vec2 uv = (px + .5 + vec2(tear, 0.)) / res; float ca = near * 1.6 / res.x * (1. - calm);
   vec3 c = vec3(texture2D(map, uv + vec2(ca, 0.)).r, texture2D(map, uv).g, texture2D(map, uv - vec2(ca, 0.)).b);
-  float deep = 2.4 / (60. - texture2D(depth, uv).r * 59.96);                        /* metres ahead: near .04, far 60 */
+  float deep = 2.4 / max(0.04, 60. - texture2D(depth, uv).r * 59.96);                        /* metres ahead: near .04, far 60 */
   vec3 ray = mat3(cam) * vec3((uv * 2. - 1.) * lens, -1.), eye = cam[3].xyz, lit = vec3(0.); float T = 1., stretch = length(ray), end = min(deep, 32.), j = bayer(px);
-  for (int i = 0; i < 14; i++) {
-    float s = (float(i) + j) / 14., z = s * s * end, d = 2. * s * end / 14. * stretch; vec3 p = eye + ray * z, l = p - from; float r = length(l);
+  for (int i = 0; i < ${steps}; i++) {
+    float s = (float(i) + j) / ${steps}.0, z = s * s * end, d = 2. * s * end / ${steps}.0 * stretch; vec3 p = eye + ray * z, l = p - from; float r = length(l);
     vec2 w = p.xz * .55 + vec2(t * .09, -t * .06) + p.y * .35; float lump = soft(w) * .65 + soft(w * 2.3 + 7.) * .35;
     float mist = exp(-max(p.y, 0.) * 1.9) * smoothstep(.3, .75, lump), den = .05 + .2 * lump * lump + .36 * mist; den *= thick;
-    float cone = smoothstep(.76, .97, dot(l / r, along));
+    float cone = smoothstep(.76, .97, dot(l / max(0.001, r), along));
     lit += T * den * d * (beam * lamp * (cone * smoothstep(2., 10., r) * exp(-r * .07) * .13 + .006 / (1. + r * r)));
     vec3 q = p - door; lit += mix(T, 1., .15) * den * d * glow * step(31.2, p.z) * step(p.z, 45.6) * step(67., p.x) * .02 / (1. + dot(q, q) * .3);
     T *= exp(-den * d * .92);
   }
   c = c * T + lit;
   vec2 q = v - .5; c *= 1. - dot(q, q) * 1.5;
-  c = c / (c + .58) * 1.48; c = pow(max(c, 0.), vec3(1. / 2.2)); c = max(c - .035, 0.);
+  c = c / (c + .58) * 1.48; c = pow(max(c, vec3(0.0001)), vec3(1. / 2.2)); c = max(c - .035, 0.);
   c *= mix(vec3(.8, .88, 1.16), vec3(1.07, 1., .88), smoothstep(.04, .6, dot(c, vec3(.3, .55, .15))));   /* cold where it is dark, warm where the lamp is */
   c *= 1. - fade;
   c = floor(c * 24. + j) / 24.;
@@ -334,7 +335,8 @@ export async function makeScene(canvas: HTMLCanvasElement, sim: Sim) {
   for (const s of [-1, 1]) box('trim', dx, 0, dz + s * 1.12, 0.3, 3, 0.24); box('iron', dx, 2.86, dz, 0.3, 0.3, 2.5);   /* iron casts no shadow: the light comes in above it */
   const doorGlow = new THREE.PointLight(MAG, 6.2, 12.5, 1.75); doorGlow.position.set(dx - 1.15, 1.55, dz); world.add(doorGlow);
 
-  const dawn = new THREE.SpotLight('#9ef2fc', 0, 36, 0.68, 0.42, 1.05); dawn.position.set(dx + 1.6, 3.6, dz); dawn.target.position.set(dx - 13, 0.2, dz); dawn.castShadow = true; dawn.shadow.mapSize.set(1024, 1024); dawn.shadow.camera.near = 0.3; dawn.shadow.bias = -0.004; world.add(dawn, dawn.target);
+  const mob = isMobile(), shSz = mob ? 512 : 1024;
+  const dawn = new THREE.SpotLight('#9ef2fc', 0, 36, 0.68, 0.42, 1.05); dawn.position.set(dx + 1.6, 3.6, dz); dawn.target.position.set(dx - 13, 0.2, dz); dawn.castShadow = true; dawn.shadow.mapSize.set(shSz, shSz); dawn.shadow.camera.near = 0.3; dawn.shadow.bias = -0.004; world.add(dawn, dawn.target);
   /* you, for the shadow only: clear head, neck gap, shoulders, legs, left lamp & right hammer silhouette */
   const ghost = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }), body = new THREE.Group(); world.add(body);
   for (const [w, h, d, x, y, z, rz] of [
@@ -402,7 +404,7 @@ export async function makeScene(canvas: HTMLCanvasElement, sim: Sim) {
   for (let k = 0; k < 6; k++) { const a = k / 6 * 6.28; part(new THREE.CylinderGeometry(0.0038, 0.0038, 0.115, 4), cage, Math.cos(a) * 0.05, 0.136, -0.01 + Math.sin(a) * 0.05); }
   part(new THREE.TorusGeometry(0.018, 0.0035, 4, 8, Math.PI * 1.4), cage, 0, 0.205, -0.01, 0, 0.3);   /* wire hang-hook */
   /* warm tungsten-ivory primary beam + warm local lamp spill so left lamp naturally cross-lights the cage and hammer */
-  const beam = new THREE.SpotLight('#f2dfc2', 0, 32, 0.66, 0.85, 1.3); beam.castShadow = true; beam.shadow.mapSize.set(1024, 1024); beam.shadow.camera.near = 0.25; beam.shadow.bias = -0.004; world.add(beam, beam.target);
+  const beam = new THREE.SpotLight('#f2dfc2', 0, 32, 0.66, 0.85, 1.3); beam.castShadow = true; beam.shadow.mapSize.set(shSz, shSz); beam.shadow.camera.near = 0.25; beam.shadow.bias = -0.004; world.add(beam, beam.target);
   const spill = new THREE.PointLight('#d8b896', 0, 6.2, 1.6); world.add(spill);
 
   /* ── right hand: Toby's claw hammer — hickory grain, forged steel bevels, twin curved claws, wax smear ── */
@@ -505,16 +507,24 @@ export async function makeScene(canvas: HTMLCanvasElement, sim: Sim) {
   const dg = new THREE.BufferGeometry(); dg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3)); dg.setAttribute('color', new THREE.BufferAttribute(dustA, 3));
   const motes = new THREE.Points(dg, new THREE.PointsMaterial({ size: 1, sizeAttenuation: false, vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false })); motes.frustumCulled = false; world.add(motes);
 
-  /* ── the pass ── */
-  const rt = new THREE.WebGLRenderTarget(480, LINES, { type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture: new THREE.DepthTexture(480, LINES) });
+  /* ── the pass: feature-detect half-float render target for iOS Safari / WebKit safety ── */
+  const rawGl = gl.getContext();
+  const canHalf = !!(gl.capabilities.isWebGL2 ? rawGl.getExtension('EXT_color_buffer_float') || rawGl.getExtension('EXT_color_buffer_half_float') : rawGl.getExtension('EXT_color_buffer_half_float'));
+  const rtType = canHalf ? THREE.HalfFloatType : THREE.UnsignedByteType;
+  const dTex = new THREE.DepthTexture(480, LINES);
+  if (!gl.capabilities.isWebGL2 && rawGl.getExtension('WEBGL_depth_texture')) dTex.type = THREE.UnsignedShortType;
+  const rt = new THREE.WebGLRenderTarget(480, LINES, { type: rtType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture: dTex });
   const u: Record<string, { value: any }> = { thick: { value: 1 }, map: { value: rt.texture }, res: { value: new THREE.Vector2(480, LINES) }, t: { value: 0 }, near: { value: 0 }, fade: { value: 0 }, calm: { value: 0 },
     depth: { value: rt.depthTexture }, lens: { value: new THREE.Vector2() }, cam: { value: cam.matrixWorld }, lamp: { value: 0 }, from: { value: new THREE.Vector3() }, along: { value: new THREE.Vector3() }, beam: { value: new THREE.Color() }, door: { value: new THREE.Vector3(DOOR.i * C - 0.5, 1.5, DOOR.z) }, glow: { value: new THREE.Color() } };
   const post = new THREE.Scene(), flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-  post.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: u, vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: POST, depthTest: false })));
-  /* a phone held upright keeps 270 across instead of down, and sees taller, not narrower */
-  let slim = 1;
+  post.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: u, vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: makePost(mob ? 8 : 14), depthTest: false })));
+  /* a phone held upright keeps 270 across instead of down, and sees taller, not narrower (visualViewport avoids iOS toolbar drift) */
+  let slim = 1, lastW = 0, lastH = 0;
   function size() {
-    const a = innerWidth / innerHeight, w = a < 1 ? LINES : Math.round(LINES * a), tall = a < 1 ? Math.round(LINES / a) : LINES;
+    const vv = window.visualViewport, vw = vv ? vv.width : innerWidth, vh = vv ? vv.height : innerHeight;
+    const a = vw / Math.max(1, vh), w = a < 1 ? LINES : Math.round(LINES * a), tall = a < 1 ? Math.round(LINES / a) : LINES;
+    if (w === lastW && tall === lastH) return;
+    lastW = w; lastH = tall;
     gl.setSize(w, tall, false); rt.setSize(w, tall); u.res.value.set(w, tall); cam.aspect = w / tall; cam.fov = Math.min(104, Math.max(74, Math.atan(0.6 / cam.aspect) * 360 / Math.PI)); cam.updateProjectionMatrix(); const k = Math.tan(cam.fov * Math.PI / 360); u.lens.value.set(k * cam.aspect, k); slim = Math.min(1, k * cam.aspect);
   }
   size();

@@ -29,7 +29,7 @@ export async function open(opts: Opts = {}) {
   const scene = await makeScene(cv, sim);
   const flag = (k: string) => { const v = N.save && N.save.flag(k); return v === undefined || v === null || isNaN(v) ? 1 : v / 100; };
   let snd: ReturnType<typeof makeSound>;
-  try { snd = makeSound(() => (N.settings?.muted || N.save?.flagged('opt_sfxMute') ? 0 : flag('opt_master') * flag('opt_sfx'))); await snd.loaded; }
+  try { snd = makeSound(() => (N.settings?.muted || N.save?.flagged('opt_sfxMute') ? 0 : flag('opt_master') * flag('opt_sfx'))); await Promise.race([snd.loaded, new Promise((r) => setTimeout(r, 2500))]); }
   catch (e) { scene.free(); throw e; }
   if (opts.alive && !opts.alive()) { snd.close(); scene.free(); return null; }
   const wasHidden = dk.hidden, wasPlaying = document.body.classList.contains('is-playing');
@@ -95,7 +95,7 @@ export async function open(opts: Opts = {}) {
   const down = (e: KeyboardEvent) => {
     const k = e.key.toLowerCase(), t = e.target as HTMLElement;   /* keys.ts has already put rebound keys back */
     if (e.type === 'keyup') { key[k] = false; return; }
-    if (paused || e.ctrlKey || e.metaKey || e.altKey || !KEYS.includes(k) || /^(INPUT|TEXTAREA)$/.test(t.tagName) || N.settings?.open_ || N.menu?.active || N.tboxOpen?.()) return;
+    if (paused || e.ctrlKey || e.metaKey || e.altKey || !KEYS.includes(k) || /^(INPUT|TEXTAREA)$/.test(t?.tagName || '') || N.settings?.open_ || N.menu?.active || N.tboxOpen?.()) return;
     e.preventDefault(); key[k] = true;
     if (e.repeat) return;
     if (k === 'z' || k === 'e') I.use = true;
@@ -113,12 +113,15 @@ export async function open(opts: Opts = {}) {
     else (cv.requestPointerLock?.() as any)?.catch?.(() => {});
   };
   /* a finger on the picture looks round; the stick and the buttons are js/core/touch.ts */
+  const isTouch = (() => { try { return matchMedia('(pointer: coarse)').matches || /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); } catch { return false; } })();
   let finger = -1, fx0 = 0, fy0 = 0;
-  const press = (e: PointerEvent) => { if (e.pointerType !== 'touch' || paused || finger >= 0) return; e.preventDefault(); finger = e.pointerId; fx0 = e.clientX; fy0 = e.clientY; };
-  const drag = (e: PointerEvent) => { if (e.pointerId !== finger || paused) return; I.yaw -= (e.clientX - fx0) * 0.007; pitch = Math.max(-1.3, Math.min(1.3, pitch - (e.clientY - fy0) * 0.006)); fx0 = e.clientX; fy0 = e.clientY; };
+  const press = (e: PointerEvent) => { if (e.pointerType !== 'touch' || paused || finger >= 0) return; e.preventDefault(); finger = e.pointerId; fx0 = e.clientX; fy0 = e.clientY; try { cv.setPointerCapture(e.pointerId); } catch {} };
+  const drag = (e: PointerEvent) => { if (e.pointerId !== finger || paused) return; I.yaw -= (e.clientX - fx0) * 0.0085; pitch = Math.max(-1.3, Math.min(1.3, pitch - (e.clientY - fy0) * 0.007)); fx0 = e.clientX; fy0 = e.clientY; };
   const lift = (e: PointerEvent) => { if (e.pointerId === finger) finger = -1; };
-  const wake = () => { if (!paused && !gone) snd.pause(false); };   /* phones start every sound asleep until a touch */
+  const stopTouch = (e: TouchEvent) => { if (e.cancelable) e.preventDefault(); };
+  const wake = () => { if (!paused && !gone) snd.unlock(); };   /* iOS Safari starts audio suspended/interrupted until a gesture */
   const noCtx = (e: Event) => { e.preventDefault(); };
+  const onBlur = () => { if (!isTouch) pause(); };   /* iOS fires spurious blur on toolbar, volume pill, and notifications */
   /* the browser takes Escape for itself while the mouse is held: losing the mouse is the only sign of it */
   const lock = () => { if (document.pointerLockElement === cv) locked = true; else if (locked) { locked = false; pause(); } };
   const hidden = () => { if (document.hidden) pause(); };
@@ -127,10 +130,12 @@ export async function open(opts: Opts = {}) {
   if (!opts.driven) {
     addEventListener('keydown', down, true); addEventListener('keyup', down, true); addEventListener('mousemove', turn);
     cv.addEventListener('mousedown', click); cv.addEventListener('contextmenu', noCtx); cv.addEventListener('pointerdown', press);
-    addEventListener('pointerdown', wake, true); addEventListener('pointermove', drag); addEventListener('pointerup', lift); addEventListener('pointercancel', lift);
-    addEventListener('blur', pause); document.addEventListener('visibilitychange', hidden); document.addEventListener('pointerlockchange', lock);
+    cv.addEventListener('touchstart', stopTouch, { passive: false }); cv.addEventListener('touchmove', stopTouch, { passive: false });
+    cv.addEventListener('lostpointercapture', lift);
+    addEventListener('pointerdown', wake, true); addEventListener('touchend', wake, true); addEventListener('pointermove', drag); addEventListener('pointerup', lift); addEventListener('pointercancel', lift);
+    addEventListener('blur', onBlur); document.addEventListener('visibilitychange', hidden); document.addEventListener('pointerlockchange', lock);
   }
-  addEventListener('resize', size); cv.addEventListener('webglcontextlost', lost);
+  addEventListener('resize', size); addEventListener('orientationchange', size); window.visualViewport?.addEventListener('resize', size); cv.addEventListener('webglcontextlost', lost);
 
   function tick(dt: number) {
     if (held || paused || gone) return;
@@ -232,9 +237,11 @@ export async function open(opts: Opts = {}) {
     if (gone) return; gone = true;
     cancelAnimationFrame(raf); clearTimeout(hide); clearTimeout(capHide); clearTimeout(out);
     removeEventListener('keydown', down, true); removeEventListener('keyup', down, true); removeEventListener('mousemove', turn); removeEventListener('resize', size);
+    removeEventListener('orientationchange', size); window.visualViewport?.removeEventListener('resize', size);
     cv.removeEventListener('mousedown', click); cv.removeEventListener('contextmenu', noCtx); cv.removeEventListener('pointerdown', press);
-    removeEventListener('pointerdown', wake, true); removeEventListener('pointermove', drag); removeEventListener('pointerup', lift); removeEventListener('pointercancel', lift);
-    removeEventListener('blur', pause); document.removeEventListener('visibilitychange', hidden); document.removeEventListener('pointerlockchange', lock); cv.removeEventListener('webglcontextlost', lost);
+    cv.removeEventListener('touchstart', stopTouch); cv.removeEventListener('touchmove', stopTouch); cv.removeEventListener('lostpointercapture', lift);
+    removeEventListener('pointerdown', wake, true); removeEventListener('touchend', wake, true); removeEventListener('pointermove', drag); removeEventListener('pointerup', lift); removeEventListener('pointercancel', lift);
+    removeEventListener('blur', onBlur); document.removeEventListener('visibilitychange', hidden); document.removeEventListener('pointerlockchange', lock); cv.removeEventListener('webglcontextlost', lost);
     unlock(); snd.close(); scene.free(); box.remove(); dk.classList.remove('is-3d');
     if (!opts.hosted) { dk.hidden = wasHidden; if (!wasPlaying) document.body.classList.remove('is-playing'); }
     if (N.dark3d === room) N.dark3d = null;

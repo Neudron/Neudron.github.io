@@ -1381,8 +1381,11 @@ body.is-blackout .ctl > :not(#lightsToggle) { opacity: .28; }
 .dk.is-walk .bh__keys { pointer-events: auto; }
 .dk canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
 /* the 3D room (js/dark): its own canvas, walk mode's stays out of the way */
+.dk.is-3d { height: 100vh; height: 100dvh; }
 .dk.is-3d > :not(.dk3) { display: none; }
-.dk3 { position: absolute; inset: 0; background: #000; touch-action: none; user-select: none; -webkit-user-select: none; }
+html:has(.dk.is-3d:not([hidden])), body:has(.dk.is-3d:not([hidden])) { overscroll-behavior: none; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.dk3, .dk3 canvas { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+.dk3 { position: absolute; inset: 0; background: #000; overscroll-behavior: none; }
 /* Act II talks on the page: its box lay half over the words of the landing page */
 body:has(#hammerChip:not([hidden]), .dk.is-walk:not([hidden])):has(.tbox:not([hidden])) .hero__copy { visibility: hidden; }
 body:has(.dk.is-3d) #questToast { display: none; }   /* "done: ..." in a bright box over the door is the end of the fright */
@@ -1400,8 +1403,8 @@ body:has(.dk.is-3d) #questToast { display: none; }   /* "done: ..." in a bright 
 .dk3__cue.is-on { opacity: 1; }
 @media (max-width: 720px), (max-height: 480px) { .dk3__sub { font-size: 16px; } }
 /* with thumbs on the glass the words go up, clear of the stick and the buttons */
-body:has(#neuTouch[data-state="full"]:not([hidden])) .dk3__cue { top: calc(56px + env(safe-area-inset-top, 0px)); }
-body:has(#neuTouch[data-state="full"]:not([hidden])) .dk3__sub { inset: calc(96px + env(safe-area-inset-top, 0px)) 24px auto; }
+body:has(#neuTouch[data-state="full"]:not([hidden])) .dk3__cue { top: calc(58px + env(safe-area-inset-top, 0px)); }
+body:has(#neuTouch[data-state="full"]:not([hidden])) .dk3__sub { inset: calc(100px + env(safe-area-inset-top, 0px)) 24px auto; }
 body:has(.dk3.is-out) .nt[data-ctx="dark"] .nt__btn--b { opacity: .4; }
 .nt[data-ctx="dark"] .nt__stick, .nt[data-ctx="dark"] .nt__btn { background: rgba(18, 12, 28, .5); border-color: rgba(184, 146, 255, .3); box-shadow: none; }
 .nt[data-ctx="dark"] .nt__stick.is-run { border-color: rgba(184, 146, 255, .9); }
@@ -2597,6 +2600,9 @@ html.rm .holo, html.rm .holo.is-hot .holo__face img { transform: none; }
   white-space: nowrap;
   cursor: pointer;
   transition: transform 0.1s ease, border-color 0.12s ease, background-color 0.12s ease;
+}
+@media (pointer: coarse) {
+  .nt__chip { min-height: 44px; min-width: 44px; padding: 0 14px; }
 }
 .nt__chip[hidden] { display: none !important; }
 .nt__chip.is-down, .nt__chip.is-active {

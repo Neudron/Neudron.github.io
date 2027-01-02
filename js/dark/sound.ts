@@ -14,15 +14,17 @@ const PIPES = [spot(S0[0] + 4, 5), spot(18, 10), spot(25, 10), spot(27, 24), spo
 const RELAY = { x: BREAKERS[3].x - C * 2, z: BREAKERS[3].z };
 
 export function makeSound(volume: () => number) {
-  const ctx = new AudioContext(), takes: Partial<Record<Take, AudioBuffer[]>> = {}, lastTake: Record<string, number> = {}, turned = new Map<AudioBuffer, AudioBuffer>();
-  let here: Ear = { x: 0, z: 0, yaw: 0 };
+  const AC: any = window.AudioContext || (window as any).webkitAudioContext;
+  const ctx: AudioContext = new AC(), takes: Partial<Record<Take, AudioBuffer[]>> = {}, lastTake: Record<string, number> = {}, turned = new Map<AudioBuffer, AudioBuffer>();
+  const coarse = (() => { try { return matchMedia('(pointer: coarse)').matches; } catch { return false; } })();
+  let here: Ear = { x: 0, z: 0, yaw: 0 }, unlocked = false;
   const gain = (v: number, to?: AudioNode | AudioParam) => { const g = ctx.createGain(); g.gain.value = v; if (to) g.connect(to as AudioNode); return g; };
   const limit = ctx.createDynamicsCompressor(); limit.threshold.value = -9; limit.ratio.value = 12; limit.attack.value = 0.002; limit.release.value = 0.15; limit.connect(ctx.destination);
   const master = gain(0, limit), muffle = ctx.createBiquadFilter(); muffle.type = 'lowpass'; muffle.frequency.value = 18000; muffle.connect(master);
   const room = ctx.createConvolver(), wet = gain(0.5, muffle); room.connect(wet);
   { const n = ctx.sampleRate * 1.9, b = ctx.createBuffer(2, n, ctx.sampleRate); for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); let lp = 0; for (let i = 0; i < n; i++) { lp += ((Math.random() * 2 - 1) - lp) * (0.55 - 0.45 * i / n); d[i] = lp * Math.pow(1 - i / n, 3.2); } } room.buffer = b; }
   const to = (p: AudioParam, v: number, s = 0.08) => p.setTargetAtTime(v, ctx.currentTime, s);
-  const place = (x: number, z: number, ref = 1.6, y = 1.2) => { const p = ctx.createPanner(); p.panningModel = 'HRTF'; p.distanceModel = 'inverse'; p.refDistance = ref; p.rolloffFactor = 1.3; p.positionX.value = x; p.positionY.value = y; p.positionZ.value = z; return p; };
+  const place = (x: number, z: number, ref = 1.6, y = 1.2) => { const p = ctx.createPanner(); p.panningModel = coarse ? 'equalpower' : 'HRTF'; p.distanceModel = 'inverse'; p.refDistance = ref; p.rolloffFactor = 1.3; p.positionX.value = x; p.positionY.value = y; p.positionZ.value = z; return p; };
   const loaded = Promise.all((Object.keys(TAKES) as Take[]).map(async (k) => {
     takes[k] = (await Promise.all(Array.from({ length: TAKES[k] }, (_, i) => fetch(`/audio/dark/${k}${i + 1}.ogg`).then((r) => { if (!r.ok) throw new Error(r.url); return r.arrayBuffer(); }).then((b) => ctx.decodeAudioData(b)).catch((e) => { console.warn('dark: no sound', e.message); return null; })))).filter(Boolean) as AudioBuffer[];
   }));
@@ -154,7 +156,12 @@ export function makeSound(volume: () => number) {
     },
     /** nothing at all, at once */
     cut() { master.gain.cancelScheduledValues(0); master.gain.value = 0; },
-    pause(v: boolean) { v ? ctx.suspend() : ctx.resume(); },
-    close() { ctx.resume(); to(master.gain, 0, 0.1); setTimeout(() => ctx.close(), 500); }
+    pause(v: boolean) { if (v) ctx.suspend().catch(() => {}); else ctx.resume().catch(() => {}); },
+    /** iOS Safari needs a silent buffer played inside a touch gesture to unlock audio (and recover from 'interrupted') */
+    unlock() {
+      if ((ctx.state as string) !== 'running') ctx.resume().catch(() => {});
+      if (!unlocked) { unlocked = true; try { const s = ctx.createBufferSource(); s.buffer = ctx.createBuffer(1, 1, ctx.sampleRate); s.connect(ctx.destination); s.start(0); } catch {} }
+    },
+    close() { ctx.resume().catch(() => {}); to(master.gain, 0, 0.1); setTimeout(() => ctx.close().catch(() => {}), 500); }
   };
 }
