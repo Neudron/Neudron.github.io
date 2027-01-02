@@ -521,7 +521,7 @@ export async function makeScene(canvas: HTMLCanvasElement, sim: Sim) {
 
   const warmBeam = new THREE.Color('#f2dfc2'), hot = new THREE.Color('#ff8a42'), warmBulb = new THREE.Color('#fff1d4'), darkBulb = new THREE.Color('#000000');
   const fx = { lamp: 0, want: 1, fade: 0, /** being caught shows its face */ face: true, /** or only its back, and the floor going by */ drag: false }, aim = new THREE.Vector3(), dir = new THREE.Vector3(), at3 = new THREE.Vector3();
-  const ghostly: Foe = { mood: 'off', x: 0, y: 0, z: 0, yaw: Math.PI / 2, d: 3, walked: 0, held: false, hang: false, flat: false, t: 0 };
+  const ghostly: Foe = { mood: 'off', x: 0, y: 0, z: 0, yaw: Math.PI / 2, d: 3, walked: 0, held: false, hang: false, flat: false, shake: false, t: 0 };
   let swayY = 0, swayP = 0, oldYaw = 0, oldPitch = 0, first = true, litCount = 0, camY = -99, dip = 0, busy = 0, tubeK = 0, grown = 0, dark = 0;
 
   function draw(dt: number, L: Look) {

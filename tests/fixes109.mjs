@@ -90,8 +90,8 @@ ok('it gets to them too, once it crawls; upright it never enters a vent', GOALS.
 }
 {
   /* in the light, 5 m down the corridor: still until the second breaker, then a step at a time until it is there */
-  const lit = (n) => { const S = makeSim(); S.restore([n > 0, n > 1, n > 2, n > 3]); S.awake = S.t = 999; S.you.x = 22.5 * C; S.you.z = 10.5 * C; S.place('stalk', 20.3 * C, 10.5 * C); const d = S.foe.d, ev = []; let least = d; for (let t = 0; t < 4; t += DT) { S.step(DT, { ...STILL, yaw: Math.PI / 2 }); ev.push(...S.ev.splice(0).map((e) => e.k)); if (S.foe.held) least = Math.min(least, S.foe.d); } return { came: d - least, n: ev.filter((k) => k === 'twitch').length }; }, one = lit(1), two = lit(2), four = lit(4);
-  ok('the light holds it still at first, and only between two steps from the second breaker on', one.came < 0.01 && !one.n && two.n >= 2 && two.came > 1 && four.n > two.n);
+  const lit = (n, awake = 999) => { const S = makeSim(); S.restore([n > 0, n > 1, n > 2, n > 3]); S.awake = awake; S.t = 999; S.you.x = 22.5 * C; S.you.z = 10.5 * C; S.place('stalk', 20.3 * C, 10.5 * C); const d = S.foe.d, ev = []; let least = d; for (let t = 0; t < 4; t += DT) { S.step(DT, { ...STILL, yaw: Math.PI / 2 }); ev.push(...S.ev.splice(0).map((e) => e.k)); if (S.foe.held) least = Math.min(least, S.foe.d); } return { came: d - least, n: ev.filter((k) => k === 'twitch').length }; }, one = lit(1, 5), two = lit(1), four = lit(4);
+  ok('the light holds it still at first, and only between two steps once you have met it', one.came < 0.01 && !one.n && two.n >= 2 && two.came > 1 && four.n > two.n);
 }
 
 /* ── NEU.dark around it ── */

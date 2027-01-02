@@ -3,8 +3,8 @@ import { BREAKERS, C, DOOR, ROOMS, isDuct, mid, open, cellOf } from './map.ts';
    Every sound has a place. The building does not want you here: it groans, runs over your head, whispers at your neck,
    and when the thing stands in front of you all of it stops. Sources: plans/dark-3d/research/sound-sources.md */
 export interface Ear { x: number; z: number; yaw: number; }
-export interface World { foe: { x: number; z: number; d: number; /** it still gives itself away */ hums: boolean }; /** nothing at all: it has you, or you are through */ hush: boolean; /** it is in front of you: the place holds its breath */ still: boolean; /** 0..1 */ dread: number; lamp: { lit: boolean; heat: number }; duct: boolean; /** the breakers, by number */ live: { x: number; z: number; on: boolean }[]; }
-export const TAKES = { switch: 4, clunk: 2, step: 6, wire: 4, knock: 3, drip: 3, buzz: 1, creak: 2, breath: 2, glass: 2 } as const;
+export interface World { foe: { x: number; z: number; d: number; /** it still gives itself away */ hums: boolean }; /** nothing at all: it has you, or you are through */ hush: boolean; /** it is in front of you: the place holds its breath */ still: boolean; /** 0..1 */ dread: number; /** 0..1, it is coming and nothing holds it */ hunt: number; lamp: { lit: boolean; heat: number }; duct: boolean; /** the breakers, by number */ live: { x: number; z: number; on: boolean }[]; }
+export const TAKES = { switch: 4, clunk: 2, step: 6, wire: 4, knock: 3, drip: 3, buzz: 1, creak: 2, breath: 2, glass: 2, dog: 3, whine: 1, whisper: 3, growl: 1, chant: 1 } as const;
 export type Take = keyof typeof TAKES;
 
 /* Real damp spots & pipe runs in the building so ambient building sounds always have an honest place (fear rule 9). */
@@ -14,9 +14,9 @@ const PIPES = [spot(S0[0] + 4, 5), spot(18, 10), spot(25, 10), spot(27, 24), spo
 const RELAY = { x: BREAKERS[3].x - C * 2, z: BREAKERS[3].z };
 
 export function makeSound(volume: () => number) {
-  const ctx = new AudioContext(), takes: Partial<Record<Take, AudioBuffer[]>> = {}, lastTake: Record<string, number> = {};
+  const ctx = new AudioContext(), takes: Partial<Record<Take, AudioBuffer[]>> = {}, lastTake: Record<string, number> = {}, turned = new Map<AudioBuffer, AudioBuffer>();
   let here: Ear = { x: 0, z: 0, yaw: 0 };
-  const gain = (v: number, to?: AudioNode) => { const g = ctx.createGain(); g.gain.value = v; if (to) g.connect(to); return g; };
+  const gain = (v: number, to?: AudioNode | AudioParam) => { const g = ctx.createGain(); g.gain.value = v; if (to) g.connect(to as AudioNode); return g; };
   const limit = ctx.createDynamicsCompressor(); limit.threshold.value = -9; limit.ratio.value = 12; limit.attack.value = 0.002; limit.release.value = 0.15; limit.connect(ctx.destination);
   const master = gain(0, limit), muffle = ctx.createBiquadFilter(); muffle.type = 'lowpass'; muffle.frequency.value = 18000; muffle.connect(master);
   const room = ctx.createConvolver(), wet = gain(0.5, muffle); room.connect(wet);
@@ -26,11 +26,12 @@ export function makeSound(volume: () => number) {
   const loaded = Promise.all((Object.keys(TAKES) as Take[]).map(async (k) => {
     takes[k] = (await Promise.all(Array.from({ length: TAKES[k] }, (_, i) => fetch(`/audio/dark/${k}${i + 1}.ogg`).then((r) => { if (!r.ok) throw new Error(r.url); return r.arrayBuffer(); }).then((b) => ctx.decodeAudioData(b)).catch((e) => { console.warn('dark: no sound', e.message); return null; })))).filter(Boolean) as AudioBuffer[];
   }));
+  const flip = (b: AudioBuffer) => { let r = turned.get(b); if (!r) { r = ctx.createBuffer(1, b.length, b.sampleRate); r.getChannelData(0).set(Float32Array.from(b.getChannelData(0)).reverse()); turned.set(b, r); } return r; };
   /** one recording, somewhere (or in your own hands when x is left out). Never the same take twice running. */
-  function play(k: Take, o: { x?: number; z?: number; /** m over the floor */ y?: number; v?: number; rate?: number; wet?: number; at?: number; /** s, a piece of it from anywhere in the take */ len?: number; /** Hz, through walls */ low?: number } = {}) {
+  function play(k: Take, o: { x?: number; z?: number; /** m over the floor */ y?: number; v?: number; rate?: number; wet?: number; at?: number; /** s, a piece of it from anywhere in the take */ len?: number; /** Hz, through walls */ low?: number; /** end first */ back?: boolean } = {}) {
     const t = takes[k]; if (!t || !t.length) return;
     let n = Math.floor(Math.random() * t.length); if (t.length > 1 && n === lastTake[k]) n = (n + 1) % t.length; lastTake[k] = n;
-    const s = ctx.createBufferSource(), g = gain(o.v ?? 1); s.buffer = t[n]; s.playbackRate.value = (o.rate ?? 1) * (0.95 + Math.random() * 0.1); s.connect(g);
+    const s = ctx.createBufferSource(), g = gain(o.v ?? 1); s.buffer = o.back ? flip(t[n]) : t[n]; s.playbackRate.value = (o.rate ?? 1) * (0.95 + Math.random() * 0.1); s.connect(g);
     /* a head is in the way of what is behind it: duller at your back, so two speakers can tell you to turn round */
     const back = o.x !== undefined && -Math.sin(here.yaw) * (o.x - here.x) - Math.cos(here.yaw) * (o.z! - here.z) < -0.5, dull = ctx.createBiquadFilter(); dull.type = 'lowpass'; dull.frequency.value = o.low ?? (back ? 3600 : 20000); g.connect(dull);
     const out: AudioNode = o.x === undefined ? dull : dull.connect(place(o.x, o.z!, 1.6, o.y)); out.connect(muffle); const send = gain(o.wet ?? 0.5, room); out.connect(send);
@@ -50,12 +51,19 @@ export function makeSound(volume: () => number) {
   const hate = gain(0, muffle), hateLow = ctx.createBiquadFilter(), whine = gain(0, hate), wind = ctx.createBiquadFilter(), blow = gain(0, muffle); hateLow.type = 'lowpass'; hateLow.frequency.value = 190; hateLow.Q.value = 3; hateLow.connect(hate); hate.connect(gain(0.35, room));
   for (const [f, v] of [[36.7, 0.5], [38.1, 0.5], [51.9, 0.35], [73.1, 0.22]]) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.connect(gain(v, hateLow)); o.start(); }
   const bend: OscillatorNode[] = []; for (const f of [622, 659, 933]) { const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = f; o.connect(gain(0.05, whine)); o.start(); bend.push(o); }
+  /* it throbs: too slow to hear, fast enough to feel */
+  const throb = ctx.createOscillator(), throbs = gain(0, hate.gain); throb.frequency.value = 5.3; throb.connect(throbs); throb.start();
+  /* a man singing two notes at once, at half speed and a little under it: the building does this, all the time, far down */
+  const choir = gain(0, muffle), choirLow = ctx.createBiquadFilter(); choirLow.type = 'lowpass'; choirLow.frequency.value = 620; choirLow.connect(choir); choir.connect(gain(0.6, room));
+  /* what you hear when it runs: five strings that climb as it gets closer, and are cut off when the light has it */
+  const chase = gain(0, muffle), shiver = gain(0.6, chase), band = ctx.createBiquadFilter(), bow = ctx.createOscillator(), bows = gain(0.4, shiver.gain), strings: OscillatorNode[] = []; band.type = 'bandpass'; band.Q.value = 1.1; band.frequency.value = 900; band.connect(shiver); chase.connect(gain(0.4, room)); bow.frequency.value = 10.5; bow.connect(bows); bow.start();
+  for (const f of [207, 219.5, 311, 329, 466]) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.connect(gain(0.2, band)); o.start(); strings.push(o); }
   wind.type = 'bandpass'; wind.frequency.value = 420; wind.Q.value = 5; wind.connect(blow); loop(noise, wind, 2.2, 4 - 4000 / ctx.sampleRate);
-  let next = 7, gasp = 0, turn = 0;
+  let first = true, next = 5, gasp = 0, turn = 0;
   const off = (a: number, d: number) => ({ x: here.x - Math.sin(here.yaw + a) * d, z: here.z - Math.cos(here.yaw + a) * d });   /* a: 0 ahead, pi behind */
   /** the building, at you. Never the same one twice running; each is somewhere, and mostly where you are not looking */
   function spite(w: World) {
-    let n = Math.floor(Math.random() * 7); if (n === turn) n = (n + 1) % 7; turn = n;
+    let n = first ? 2 : Math.floor(Math.random() * 10); if (n === turn) n = (n + 1) % 10; turn = n; first = false;
     const a = Math.PI + (Math.random() - 0.5) * 2.2, p = off(a, 8 + Math.random() * 8), v = 0.6 + w.dread * 0.7;
     if (n < 2) {                                                   /* metal, slowed until it is a voice */
       play(n ? 'creak' : 'wire', { ...p, v: 4 * v, rate: 0.17 + Math.random() * 0.1, wet: 1, low: 900 }); play('creak', { ...p, v: 3 * v, rate: 0.13, wet: 1, low: 420, at: 0.5 });
@@ -63,20 +71,24 @@ export function makeSound(volume: () => number) {
       const q = off(a, 7), r = off(a + Math.PI + 0.6, 7), m = 9 + Math.floor(Math.random() * 5);
       for (let k = 0; k < m; k++) { const t = k / m; play('knock', { x: q.x + (r.x - q.x) * t, z: q.z + (r.z - q.z) * t, y: 4, v: 2.6 * v, rate: 0.62, wet: 0.7, low: 620, at: k * 0.135 + Math.random() * 0.04 }); }
     } else if (n === 3) {                                          /* at your neck */
-      const q = off(Math.PI + (Math.random() - 0.5), 0.9); for (let k = 0; k < 3 + w.dread * 4; k++) play('breath', { ...q, y: 1.6, v: 0.42 * v, rate: 1.75 + Math.random() * 0.5, wet: 0.35, len: 0.16 + Math.random() * 0.22, at: k * 0.24 + Math.random() * 0.1 });
+      const e = Math.random() < 0.5 ? 1 : -1; for (let k = 0; k < 3; k++) play('whisper', { ...off(e * (1.5 + k * 1.05), 0.8), y: 1.6, v: 1.5 * v, rate: 0.78 + Math.random() * 0.14, wet: 0.25, back: k === 1, at: k * 0.95 });   /* from one ear to the other */
     } else if (n === 4) {                                          /* fingers, inside the wall beside you */
       const q = off((Math.random() < 0.5 ? 1 : -1) * 1.9, 2); for (let k = 0; k < 5; k++) play('wire', { ...q, v: 0.75 * v, rate: 1.5 + Math.random() * 0.5, wet: 0.3, low: 2400, len: 0.2 + Math.random() * 0.25, at: k * 0.3 + Math.random() * 0.12 });
     } else if (n === 5) {                                          /* doors that are not on any plan, one after another, nearer */
       for (let k = 0; k < 3; k++) { const q = off(a, 17 - k * 5); play('clunk', { ...q, v: (2.4 + k * 0.5) * v, rate: 0.5, wet: 1, low: 700 + k * 500, at: k * 0.85 }); }
+    } else if (n === 7) {                                          /* Toby, upstairs. Except that it is not upstairs, and with every breaker it is less of a dog */
+      const q = off(a, 9), r = 0.94 - w.dread * 0.5; for (let k = 0; k < 2; k++) play('dog', { ...q, v: 1.9 * v, rate: r - k * 0.05, wet: 1, low: 2600, at: k * (0.7 / r) }); if (w.dread > 0.5) play('dog', { ...off(a, 4), v: 1.2, rate: 0.36, wet: 0.8, low: 1500, at: 2.6 });
+    } else if (n === 8) { play('whine', { ...off(a, 6), v: 1.1 * v, rate: 0.9 - w.dread * 0.35, wet: 0.9, low: 3200 });
+    } else if (n === 9) { play('growl', { ...p, v: 2.6 * v, rate: 0.34 + Math.random() * 0.08, wet: 1, low: 1300 }); play('growl', { ...p, v: 1.6 * v, rate: 0.25, wet: 1, low: 600, at: 0.3 });
     } else {                                                       /* glass walked on, round the corner */
       const q = off(a, 5); for (let k = 0; k < 4; k++) play('glass', { ...q, v: 0.6 * v, rate: 0.7 + Math.random() * 0.2, wet: 0.7, len: 0.24, at: k * 0.7 + Math.random() * 0.1 });
     }
-    return [['metal groans', p.x, p.z], ['metal groans', p.x, p.z], ['something runs overhead'], ['whispering', ...xz(off(Math.PI, 2))], ['scratching in the wall'], ['doors slam, nearer', p.x, p.z], ['steps on glass', p.x, p.z]][n] as [string, number?, number?];
+    return [['metal groans', p.x, p.z], ['metal groans', p.x, p.z], ['something runs overhead'], ['whispering', ...xz(off(Math.PI, 2))], ['scratching in the wall'], ['doors slam, nearer', p.x, p.z], ['steps on glass', p.x, p.z], ['a dog barks', p.x, p.z], ['a dog whines', p.x, p.z], ['something howls', p.x, p.z]][n] as [string, number?, number?];
   }
   const xz = (p: { x: number; z: number }) => [p.x, p.z];
   let tube: AudioBufferSourceNode | null = null, was = true, drip = 3.5, pipeAt = 19, relayAt = 11, clock = 0;
   const lampGain = gain(0, muffle), live: GainNode[] = [];   /* live: a hum per breaker that has been on */
-  loaded.then(() => { if (takes.buzz?.length) tube = loop(takes.buzz[0], lampGain); });
+  loaded.then(() => { if (takes.buzz?.length) tube = loop(takes.buzz[0], lampGain); if (takes.chant?.length) for (const r of [0.5, 0.472, 0.25]) loop(takes.chant[0], choirLow, r); });
 
   return {
     loaded, play,
@@ -97,7 +109,9 @@ export function makeSound(volume: () => number) {
       to(lampGain.gain, was ? 0.024 + w.lamp.heat * w.lamp.heat * 0.15 : 0, was ? 0.1 : 0.55);
       to(bed.gain, was ? 0.032 : 0.002, was ? 0.6 : 0.32);
       const hush = w.still ? 0.06 : 1, swell = 0.7 + 0.3 * Math.sin(clock * 0.23) + 0.25 * Math.sin(clock * 0.61);
-      to(hate.gain, 0.2 * w.dread * w.dread * swell * hush + 0.012 * hush, w.still ? 0.25 : 1.4); to(hateLow.frequency, 120 + 260 * w.dread * swell, 1);
+      const weight = 0.14 * w.dread * w.dread * swell * hush + 0.012 * hush; to(hate.gain, weight, w.still ? 0.25 : 1.4); to(throbs.gain, weight * 0.55 * w.dread, 1);
+      to(choir.gain, (0.045 + 0.09 * w.dread * w.dread) * swell * hush, w.still ? 0.2 : 1.6); to(choirLow.frequency, 320 + 700 * w.dread, 1);
+      to(chase.gain, w.hunt && !w.still ? 0.03 + 0.15 * w.hunt * w.hunt : 0, w.still || !w.hunt ? 0.03 : 0.5); strings.forEach((o) => to(o.detune, w.hunt * 850, 0.4)); to(bow.frequency, 9 + w.hunt * 6, 0.4); to(hateLow.frequency, 120 + 260 * w.dread * swell, 1);
       to(whine.gain, Math.max(0, w.dread - 0.45) * 0.5 * (was ? 1 : 2.2), 1.2); bend.forEach((o, k) => to(o.frequency, [622, 659, 933][k] * (1 + 0.035 * Math.sin(clock * (0.17 + k * 0.11)) - w.dread * 0.06), 0.5));
       to(blow.gain, (w.duct ? 0.1 : 0.025 + w.dread * 0.07) * (0.6 + 0.4 * Math.sin(clock * 0.9) * Math.sin(clock * 0.37)) * hush, 0.5); to(wind.frequency, 330 + 190 * Math.sin(clock * 0.43) + 120 * Math.sin(clock * 1.1), 0.3);
       if (!w.hush && !w.still && clock > next) { next = clock + (11 - w.dread * 6.5) * (0.6 + Math.random() * 0.8); did = spite(w); }
@@ -134,7 +148,7 @@ export function makeSound(volume: () => number) {
     /** the one loud thing in the room */
     shriek() {
       const burst = ctx.createBufferSource(), hp = ctx.createBiquadFilter(), g = gain(0, master), t = ctx.currentTime; burst.buffer = noise; burst.playbackRate.value = 5; hp.type = 'bandpass'; hp.frequency.setValueAtTime(2600, t); hp.frequency.exponentialRampToValueAtTime(700, t + 0.7); hp.Q.value = 1.5;
-      burst.connect(hp).connect(g); g.gain.setValueAtTime(1.5, t); g.gain.linearRampToValueAtTime(1.2, t + 0.6); g.gain.linearRampToValueAtTime(0, t + 0.66); burst.start(); burst.stop(t + 0.7);
+      burst.connect(hp).connect(g); g.gain.setValueAtTime(1.3, t); g.gain.linearRampToValueAtTime(1.05, t + 0.6); g.gain.linearRampToValueAtTime(0, t + 0.66); burst.start(); burst.stop(t + 0.7);
       for (const f of [311, 329, 466, 698, 740]) { const o = ctx.createOscillator(), v = gain(0.16, g); o.type = 'sawtooth'; o.frequency.setValueAtTime(f * 2.2, t); o.frequency.linearRampToValueAtTime(f * (1.5 + Math.random()), t + 0.65); o.connect(v); o.start(); o.stop(t + 0.7); }
       for (const r of [0.6, 1.3, 2]) play('wire', { v: 0.4, rate: r, len: 0.65 }); play('clunk', { v: 0.5, rate: 0.6 });
     },

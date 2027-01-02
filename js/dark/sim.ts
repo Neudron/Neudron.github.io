@@ -4,7 +4,7 @@
    It follows you. Its steps come from behind, and stop a step after yours. In your beam it hangs still, and the lamp overheats
    while you hold it there; look away and it comes on, a little closer every time. It wades through the water but does not climb.
    It cannot enter a vent: it walks along outside, bangs on it, waits at the end and reaches in. From the second breaker on it can.
-   From the second breaker on the light only holds it between two blinks of the lamp: at each one it is a step nearer, and it does not go away by itself.
+   Once you have met it, the light only holds it between two blinks of the lamp, and with every breaker they come sooner: at each one it is a step nearer, and it does not go away by itself.
    Walk right at it and the lamp goes out: you are past it, and it is behind you. You are slow. Nothing you climb or hop needs quick fingers. Why: plans/dark-3d/research/fear.md */
 import { BREAKERS, C, CHAIR, DOOR, GRILLES, H, PATROL, PILLAR, POOL, SEATS, START, STONES, W, at, bolted, cellOf, floorAt, grille, isDuct, key, mid, open, reach, roof, route, sees, trace, zone } from './map.ts';
 import type { Spot, Walker } from './map.ts';
@@ -25,20 +25,20 @@ export const TUNE = {
   stare: 1.1, close: 5,                     /* when it stands in your way: s in your light, or m, until the lamp blinks */
   gone: [8, 10, 9, 8, 7],                   /* s of quiet after it leaves, by breakers thrown */
   honest: 3, vents: 2,                      /* from this many breakers on it makes no hum; from this many on it follows you into vents */
-  twitch: [0, 0, 1.7, 1.35, 1.1], stride: 0.75, past: 2.6,   /* s in your light between two of its steps, by breakers thrown (0: it keeps still), m of one step, m from which you walk through it */
+  twitch: [2.6, 2.1, 1.7, 1.35, 1.1], stride: 0.75, past: 2.6,   /* s in your light between two of its steps, by breakers thrown, m of one step, m from which you walk through it */
   drag: 2.6, caught: 1.1,                   /* s it has you: the first time it drags you off, later only this */
   /* endless: the lamp heats twice as fast after `hotter` m walked (never past `hottest` times), a thrown breaker stays on `lapse` s */
   hotter: 250, hottest: 4, lapse: 120
 };
-export type Mood = 'off' | 'gone' | /** in your way, waiting */ 'stand' | 'stalk' | 'hunt' | 'peer';
+export type Mood = /** far ahead, across your way, on all fours */ 'cross' | 'off' | 'gone' | /** in your way, waiting */ 'stand' | 'stalk' | 'hunt' | 'peer';
 export type Ev = 'step' | 'foestep' | 'breaker' | 'dead' | 'found' | 'wake' | 'held' | 'peer' | 'lampout' | 'lampin' | 'sign' | 'breath' | 'bang' | 'blink' | 'left' | 'caught' | 'back' | 'locked' | 'open' | 'through'
-  | 'twitch' | 'drop' | 'hop' | 'climb' | 'land' | 'splash' | 'grille' | 'bolted';
+  | 'twitch' | 'shake' | 'growl' | 'drop' | 'hop' | 'climb' | 'land' | 'splash' | 'grille' | 'bolted';
 export interface Input { /** -1..1, in the camera's own axes */ fwd: number; side: number; run: boolean; yaw: number; use?: boolean; /** lamp on or off */ lamp?: boolean; jump?: boolean; }
-export interface Foe { mood: Mood; x: number; y: number; z: number; yaw: number; d: number; walked: number; /** in your light: it does not move */ held: boolean; /** from the ceiling, head down */ hang: boolean; /** on its belly in a vent */ flat: boolean; t: number; }
+export interface Foe { mood: Mood; x: number; y: number; z: number; yaw: number; d: number; walked: number; /** in your light: it does not move */ held: boolean; /** from the ceiling, head down */ hang: boolean; /** on its belly in a vent */ flat: boolean; /** about to move in your light */ shake: boolean; t: number; }
 
 export function makeSim(seed = 11, endless = false) {
   const you = { x: START.x, y: 0, z: START.z, yaw: 0, eye: TUNE.eye, walked: 0, speed: 0, duct: false, wet: false, /** s in the water */ soaked: 0, vy: 0, air: false, climb: null as null | { x: number; z: number; top: number } };
-  const foe: Foe = { mood: 'off', x: 0, y: 0, z: 0, yaw: 0, d: 99, walked: 0, held: false, hang: false, flat: false, t: 0 };
+  const foe: Foe = { mood: 'off', x: 0, y: 0, z: 0, yaw: 0, d: 99, walked: 0, held: false, hang: false, flat: false, shake: false, t: 0 };
   const S = {
     t: 0, you, foe, thrown: [false, false, false, false], /** by GRILLES */ broken: GRILLES.map(() => false), found: false, open: 0, through: false,
     lamp: { on: true, heat: 0, dead: 0 }, menace: 0, /** m it keeps behind you */ gap: TUNE.gap, /** s since it woke */ awake: 0, /** where the last sign was */ sign: { x: 0, z: 0 }, /** the way it drags you */ drag: [] as Spot[], /** how often it had you: the maze changes with it */ times: 0,
@@ -46,16 +46,16 @@ export function makeSim(seed = 11, endless = false) {
     step, done, place, lit, hums, hear, restore, warp, way, crawls, dread
   };
   const since = [0, 0, 0, 0];
-  let path: Spot[] = [], think = 0, last: Spot = START, foot = 0, foeFoot = 0, rest = 0, sign = 4, breath = 4, bang = 3, stare = 0, visits = 0, moving = false, atDoor = false, lastStep = false, asked = 0, spare = 0, jerk = 1, px = 0, pz = 0;
+  let path: Spot[] = [], think = 0, last: Spot = START, foot = 0, foeFoot = 0, rest = 0, sign = 4, breath = 4, bang = 3, stare = 0, visits = 0, moving = false, atDoor = false, lastStep = false, asked = 0, spare = 0, jerk = 1, px = 0, pz = 0, across = 6, howl = 0, lane: Spot[] = [], was: Mood = 'off';
   const trail: Spot[] = [START];
   const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
   const say = (k: Ev, n = 0) => { S.ev.push({ k, n }); };
   function done() { return S.thrown.filter(Boolean).length; }
   function lit() { return S.lamp.on && S.lamp.dead <= 0; }
   /** its hum is a radar you learn to trust, and then it stops */
-  function hums() { return foe.mood !== 'off' && foe.mood !== 'gone' && done() < TUNE.honest; }
+  function hums() { return foe.mood !== 'off' && foe.mood !== 'gone' && foe.mood !== 'cross' && done() < TUNE.honest; }
   /** the light is not enough any more */
-  function bold() { return TUNE.twitch[done()] > 0 && S.t >= spare; }
+  function bold() { return S.awake >= TUNE.mercy && S.t >= spare; }
   function crawls() { return done() >= TUNE.vents; }
   /** in a vent it cannot follow you into */
   function safe() { return you.duct && !(crawls() && you.y < 1); }
@@ -67,7 +67,7 @@ export function makeSim(seed = 11, endless = false) {
   /** back in the same room: these stay thrown, and it is already up */
   function restore(thrown: boolean[]) {
     thrown.forEach((v, k) => { if (v) { S.thrown[k] = true; trail[0] = BREAKERS[k]; you.x = BREAKERS[k].x; you.z = BREAKERS[k].z; } });
-    if (done() && foe.mood === 'off') { wake(); spare = S.t + TUNE.spare; }   /* you only just came back in */
+    if (done() && foe.mood === 'off') wake();
   }
   /** dev: every breaker on, at the door */
   function warp() { restore([true, true, true, true]); you.x = DOOR.x - TUNE.use; you.z = DOOR.z; you.y = 0; atDoor = true; leave(); }
@@ -110,10 +110,12 @@ export function makeSim(seed = 11, endless = false) {
   }
   /** the lamp dips, and it is nearer */
   function twitch(dt: number) {
-    if ((jerk -= dt) > 0) return;
+    jerk -= dt; if (!foe.shake && jerk < 0.34) { foe.shake = true; say('shake'); }
+    if (jerk > 0) return;
+    foe.shake = false;
     jerk = TUNE.twitch[done()] * (0.75 + rnd() * 0.5);
     const k = Math.min(TUNE.stride, foe.d - 0.6) / foe.d, x = foe.x + (you.x - foe.x) * k, z = foe.z + (you.z - foe.z) * k, [i, j] = cellOf(x, z);
-    if (!open(i, j) || 'oqQ=cI'.includes(at(i, j)) || shut(i, j)) return;
+    if (!open(i, j) || 'oqQ=cI'.includes(at(i, j)) || shut(i, j) || (isDuct(i, j) && !crawls())) return;
     foe.x = x; foe.z = z; foe.walked += 0.6; foe.d = Math.hypot(x - you.x, z - you.z); say('twitch');
   }
   /** while it is not there: one sound at your back, somewhere a body could stand. In a vent: on the roof of it */
@@ -229,9 +231,9 @@ export function makeSim(seed = 11, endless = false) {
 
   /** it heard or saw you: this is where it will look */
   function notice() {
-    if (foe.mood === 'off' || foe.mood === 'gone' || foe.mood === 'stand') return;
+    if (foe.mood === 'off' || foe.mood === 'gone' || foe.mood === 'stand' || foe.mood === 'cross') return;
     const [i, j] = cellOf(you.x, you.z); last = mid(i, j); think = 0;
-    if (foe.mood !== 'hunt') { foe.mood = 'hunt'; foe.t = 0; }
+    if (foe.mood !== 'hunt') { foe.mood = 'hunt'; foe.t = 0; if (S.t > howl) { howl = S.t + 9; say('growl'); } }
   }
   /** where it pulls you: through the place it stands in, and on, away from where you were */
   function off(): Spot[] {
@@ -242,7 +244,28 @@ export function makeSim(seed = 11, endless = false) {
   }
   function take() { if (S.t < spare) return blink(); S.caught = S.times ? TUNE.caught : TUNE.drag; foe.yaw = Math.atan2(-(you.x - foe.x), -(you.z - foe.z)); you.climb = null; foe.held = false; S.wake = trail[0]; if (!S.times) { S.lamp.on = true; S.lamp.dead = 0; } S.drag = S.times ? [] : off(); trail.length = 1; say('caught', S.times++); }
 
+  /** you look down a corridor, and something goes across the far end of it. Nothing comes of it */
+  function crosses(dt: number): boolean {
+    if ((across -= dt) > 0 || you.duct || you.wet || S.open) return false;
+    const [i, j] = cellOf(you.x, you.z), s = -Math.sin(you.yaw), c = -Math.cos(you.yaw), [a, b] = Math.abs(s) > Math.abs(c) ? [Math.sign(s), 0] : [0, Math.sign(c)];
+    if (Math.max(Math.abs(s), Math.abs(c)) < 0.93) return false;
+    for (let k = 1; k < 7; k++) {
+      const x = i + a * k, y = j + b * k; if (!stands(x, y)) return false;
+      if (k < 3 || ![-1, 1].every((n) => stands(x + b * n, y + a * n))) continue;
+      const n = rnd() < 0.5 ? 1 : -1; lane = [mid(x, y), mid(x - b * n, y - a * n)]; was = foe.mood; const p = mid(x + b * n, y + a * n);
+      place('cross', p.x, p.z); across = 45 + rnd() * 30; return true;
+    }
+    return false;
+  }
   function thing(dt: number) {
+    if (foe.mood === 'cross') {
+      const p = lane[0], dx = p.x - foe.x, dz = p.z - foe.z, d = Math.hypot(dx, dz), v = Math.min(d, 5.6 * dt); foe.flat = true; foe.d = Math.hypot(foe.x - you.x, foe.z - you.z);
+      if (d > 0.01) { foe.x += dx / d * v; foe.z += dz / d * v; foe.yaw = Math.atan2(-dx, -dz); foe.walked += v; foeFoot += v; }
+      if (foeFoot > 0.6) { foeFoot = 0; say('foestep', 3); }
+      if (d < 0.1) { lane.shift(); if (!lane.length) { foe.mood = was; foe.flat = false; } }
+      return;
+    }
+    if ((foe.mood === 'off' || foe.mood === 'gone') && crosses(dt)) return;
     if (foe.mood === 'off') { signs(dt); if (!S.awake && S.t > TUNE.late) wake(); return; }
     S.awake += dt; foe.t += dt;
     /* four on: it is between you and the door */
@@ -254,7 +277,7 @@ export function makeSim(seed = 11, endless = false) {
     const held = see && lit() && foe.d < TUNE.far && front > Math.cos(TUNE.beam + (foe.held ? 0.12 : 0));
     if (held && !foe.held) { say('held'); jerk = Math.max(jerk, 0.8); }
     const dares = bold(), at_ = ((foe.x - you.x) * (you.x - px) + (foe.z - you.z) * (you.z - pz)) / (foe.d || 1) / dt > 0.8; px = you.x; pz = you.z;
-    foe.held = held; stare = held ? stare + dt : 0;
+    foe.held = held; if (!held) foe.shake = false; stare = held ? stare + dt : 0;
     if (foe.mood === 'stand') {
       foe.yaw = Math.atan2(foe.x - you.x, foe.z - you.z);
       if (stare > TUNE.stare || (see && foe.d < TUNE.close)) { if (dares) { if (foe.hang) { foe.hang = false; say('drop'); } foe.mood = 'stalk'; notice(); } else blink(); } else if (!see && foe.t > 9 && !atDoor) { foe.mood = 'stalk'; foe.hang = false; }
@@ -264,6 +287,7 @@ export function makeSim(seed = 11, endless = false) {
     if (!foe.flat && level && (dares ? at_ && see && foe.d < TUNE.past && front > 0.5 : foe.d < TUNE.close && stare > TUNE.calm)) return blink();                         /* it never bars your way: walk up to it and it is gone */
     if (!held && see && !hid && level && !dares && foe.d < TUNE.dark && S.awake < TUNE.mercy) return blink();
     S.menace += dt * (held && !dares ? 0.06 : foe.d < 6 ? 0.03 : 0.015);
+    if (!level && S.menace >= 1) return leave();                                   /* you are up there, it is down here: it does not wait for ever */
     if (held && dares) { twitch(dt); S.gap = Math.max(TUNE.rush, Math.min(S.gap, foe.d)); if (foe.d < TUNE.reach && !hid && level) take(); return; }
     if (held) { S.gap = Math.min(TUNE.gap, S.gap + dt * TUNE.shove); if (foe.mood === 'hunt' && stare > TUNE.calm) foe.mood = 'stalk'; return; }
     if (S.menace >= 1 && foe.mood === 'stalk' && front < 0.3) return leave();      /* you turn round and there is nothing */
@@ -285,7 +309,7 @@ export function makeSim(seed = 11, endless = false) {
     /* you are in the wall. It knows, and it hits the wall */
     if (hid && !see && foe.d < 15) { bang -= dt; if (bang <= 0) { bang = 2.4 + rnd() * 2.6; say('bang'); } }
     /* under you, in the water or at the foot of the crates: it stands there and looks up */
-    if (!level && see && foe.d < 1.7) { foe.yaw = Math.atan2(foe.x - you.x, foe.z - you.z); S.menace += dt * 0.05; breath -= dt; if (breath <= 0) { breath = 3 + rnd() * 2; say('breath'); } return; }
+    if (!level && see && foe.d < 1.7) { foe.yaw = Math.atan2(foe.x - you.x, foe.z - you.z); S.menace += dt * 0.03; breath -= dt; if (breath <= 0) { breath = 3 + rnd() * 2; say('breath'); } return; }
     /* it walks up to its distance and stops there: a step or two after you do */
     if (stalk && !hid) {
       const off = see ? foe.d : path.length * C;

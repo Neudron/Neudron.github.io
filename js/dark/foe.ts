@@ -64,7 +64,7 @@ export function makeFoe() {
   const black = new THREE.MeshBasicMaterial({ color: 0 });
   const core = (len: number, r: number, to: any, y = 0) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.25, r * 0.95, len, 6), black); m.position.y = y - len / 2; m.castShadow = true; to.add(m); return m; };
   const bone = (g: any, at: any, to: any) => { const m = new THREE.Mesh(g, skin); m.castShadow = true; m.position.copy(at); to.add(m); return m; };
-  const hips = new THREE.Group(); hips.position.y = 1.42; root.add(hips);
+  const hips = new THREE.Group(); hips.position.y = 1.7; root.add(hips);
   const spine = new THREE.Group(); hips.add(spine);
   bone(bundle(0.8, 8, 0.045, 0.012, true), V(0, 0, 0), spine);
   bone(join([wire(V(-0.15, 0, 0), V(0.15, 0, 0), 0.04, 0.014, 1), wire(V(-0.14, 0.03, 0), V(0.14, -0.02, 0), 0.05, 0.01, 2)]), V(0, 0, 0), hips);
@@ -74,18 +74,18 @@ export function makeFoe() {
     const a = rnd() * 6.28, w = 0.11 + rnd() * 0.095, y = 0.25 + rnd() * 0.22, q = (t: number, r: number, h: number) => V(Math.cos(a + t) * r, h, Math.sin(a + t) * r * 0.62 - 0.02);
     ribs.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([q(0, 0.03, y - 0.16), q(0.5, w, y), q(0.9 + rnd(), w * 1.28, y + 0.2), q(1.6, w * 0.82, y + 0.42), k % 4 ? q(2, 0.03, 0.78) : q(1.9, w * 1.95, y + 0.52)]), 12, 0.0055 + rnd() * 0.007, 3));
   }
-  ribs.push(wire(V(-0.32, 0.77, 0), V(0.32, 0.77, 0), 0.032, 0.016, 2), wire(V(-0.29, 0.74, 0), V(0.29, 0.79, 0), 0.048, 0.011, 3));
+  ribs.push(wire(V(-0.4, 0.75, 0.02), V(0.4, 0.75, 0.02), 0.036, 0.017, 2), wire(V(-0.37, 0.72, 0), V(0.37, 0.8, 0), 0.055, 0.012, 3), wire(V(-0.4, 0.8, 0.05), V(0.38, 0.72, 0.03), 0.05, 0.011, 4));
   bone(join(ribs), V(0, 0, 0), spine);
-  core(0.76, 0.11, spine, 0.8).scale.z = 0.5; core(0.28, 0.042, spine, 1.06);
+  core(0.76, 0.11, spine, 0.8).scale.z = 0.5; 
   /* a coil where a heart would be; stays dark charcoal until it has you */
   const coil: any[] = []; for (let k = 0; k <= 60; k++) coil.push(V(Math.cos(k * 0.9) * 0.046, 0.52 + k * 0.0026, -0.03 + Math.sin(k * 0.9) * 0.046));
   const heat = new THREE.MeshBasicMaterial({ color: '#09070d' });
   const heart = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(coil), 110, 0.0075, 3), heat); spine.add(heart);
 
   const neck = new THREE.Group(); neck.position.y = 0.8; spine.add(neck);
-  bone(bundle(0.24, 6, 0.028, 0.011, true), V(0, 0, 0), neck);
+  bone(bundle(0.35, 7, 0.03, 0.011, true), V(0, 0, 0), neck); core(0.34, 0.03, neck, 0.34);
   bone(join([wire(V(-0.07, 0.04, 0.04), V(0.08, 0.2, 0.05), 0.032, 0.01, 2, 0.14), wire(V(0.06, 0.02, 0.05), V(-0.07, 0.22, 0.04), 0.03, 0.009, 2, 0.12)]), V(0, 0, 0), neck);
-  const head = new THREE.Group(); head.position.y = 0.23; neck.add(head);
+  const head = new THREE.Group(); head.position.y = 0.34; neck.add(head);
   const brass = new THREE.Mesh(new THREE.LatheGeometry([[0.03, 0], [0.062, 0.01], [0.055, 0.03], [0.066, 0.045], [0.055, 0.06], [0.066, 0.075], [0.055, 0.09], [0.07, 0.105]].map(([a, b]) => new THREE.Vector2(a, b)), 9), new THREE.MeshPhongMaterial({ color: '#4f4230', specular: '#5c4d36', shininess: 30, side: THREE.DoubleSide, flatShading: true }));
   brass.castShadow = true; head.add(brass);
   const prof = [[0.066, 0.1], [0.085, 0.14], [0.135, 0.2], [0.172, 0.27], [0.18, 0.33], [0.165, 0.39], [0.125, 0.44], [0.06, 0.47], [0.005, 0.478]].map(([a, b]) => new THREE.Vector2(a, b));
@@ -113,12 +113,12 @@ export function makeFoe() {
   head.add(new THREE.Mesh(posts, skin));
   const zig = [V(-0.066, 0.33, -0.015), V(-0.042, 0.25, 0.01), V(-0.018, 0.35, -0.01), V(0.008, 0.26, 0.012), V(0.036, 0.34, -0.008), V(0.07, 0.3, 0.01)];
   const fil = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(zig, false, 'catmullrom', 0.15), 40, 0.0065, 3), heat); head.add(fil);
-  { const m = new THREE.Mesh(new THREE.SphereGeometry(0.158, 10, 8), black); m.position.y = 0.285; m.castShadow = true; head.add(m); }
+  { const m = new THREE.Mesh(new THREE.SphereGeometry(0.158, 10, 8), black); m.position.y = 0.275; m.scale.set(0.84, 1.12, 0.96); m.castShadow = true; head.add(m); }
   /* two small cold lights in a burnt-out bulb; two holes when it has you and the bulb is on */
   const eyes: any[] = [];
   for (const [s, dy, rz] of [[-1, 0.007, 0.16], [1, -0.006, -0.22]] as const) {
-    const e = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.024, 0.012), eye);
-    e.position.set(s * 0.056, 0.265 + dy, -0.196); e.rotation.z = rz; head.add(e); eyes.push(e);
+    const e = new THREE.Mesh(new THREE.CircleGeometry(0.0125, 9), eye), pupil = new THREE.Mesh(new THREE.CircleGeometry(0.0042, 6), black); pupil.position.z = 0.002; e.add(pupil); e.rotation.y = Math.PI;   /* near enough, they have pupils, and those are on you */
+    e.position.set(s * 0.056 + 0.01, 0.262 + dy * 3, -0.2); e.rotation.z = rz; head.add(e); eyes.push(e);
   }
   /* and lower down, where the neck of the glass is: a jaw on wires. It comes open slowly while you hold the lamp on it */
   const jaw = new THREE.Group(), teeth = new THREE.MeshPhongMaterial({ color: '#2b262b', specular: '#8b8378', shininess: 30 }); jaw.position.set(0.006, 0.212, -0.07); head.add(jaw);
@@ -126,10 +126,22 @@ export function makeFoe() {
     const l: any[] = []; for (let k = 0; k < 9; k++) { const a = (k - 4) * 0.3 + (rnd() - 0.5) * 0.1, r = 0.108, x = Math.sin(a) * r * 0.86, z = -Math.cos(a) * r, e = [0.19, 0.07, 0.11, 0.21, 0.06, 0.15, 0.09, 0.2, 0.12][k]; l.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(x, 0.02, z), V(x * 1.08 + (rnd() - 0.5) * 0.02, -e * 0.5, z * 1.06), V(x * 0.9 + (rnd() - 0.5) * 0.06, -e, z * 0.98)]), 5, 0.0034, 3)); }
     for (let k = 0; k < 7; k++) { const a = (k - 3) * 0.36, x = Math.sin(a) * 0.07, z = -Math.cos(a) * 0.085; l.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(x, -0.205, z * 0.7), V(x * 1.2, -0.17, z * 1.05), V(x * 1.1, -0.13 - rnd() * 0.02, z * 1.16)]), 4, 0.004, 3)); }
     jaw.add(new THREE.Mesh(join(l), teeth)); }
+  /* wire hanging out of the broken crown, over the face and down the back */
+  const hair = new THREE.Group(); hair.position.y = 0.34; head.add(hair);
+  { const l: any[] = []; for (let k = 0; k < 26; k++) { const a = k / 26 * 6.28 + rnd() * 0.2, front = Math.sin(a) < -0.6, r = 0.15 + rnd() * 0.03, n = front ? 0.16 + rnd() * 0.2 : 0.35 + rnd() * 0.5, x = Math.cos(a) * r, z = Math.sin(a) * r; if (front && k % 3) continue;
+      l.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(x * 0.5, 0.05, z * 0.5), V(x * 1.15, 0.03, z * 1.15), V(x * 1.35, -n * 0.45, z * 1.38), V(x * (1.2 + rnd() * 0.5), -n, z * (1.25 + rnd() * 0.5))]), 9, 0.0032 + rnd() * 0.003, 3)); }
+    const m = new THREE.Mesh(join(l), skin); m.castShadow = true; hair.add(m); }
+  /* what it still drags behind it */
+  const tail = new THREE.Group(); hips.add(tail); bone(join([-1, 0, 1].map((s) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(s * 0.05, 0.35, 0.06), V(s * 0.12, -0.4, 0.3), V(s * 0.2, -1.5, 0.55), V(s * 0.3 + 0.1, -1.66, 1.1 + rnd() * 0.5)]), 12, 0.014, 4))), V(0, 0, 0), tail);
+  /* a second pair of arms, thinner, folded on the chest until you are close */
+  const small = [-1, 1].map((s) => {
+    const sh = new THREE.Group(), el = new THREE.Group(); sh.position.set(s * 0.17, 0.5, -0.07); spine.add(sh); el.position.y = -0.46; sh.add(el); bone(bundle(0.46, 4, 0.016, 0.011), V(0, 0, 0), sh); bone(bundle(0.5, 4, 0.014, 0.01), V(0, 0, 0), el); core(0.46, 0.014, sh); core(0.5, 0.011, el);
+    bone(join([-2, -1, 0, 1, 2].map((k) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(0, -0.48, 0), V(k * 0.03, -0.58, -0.02), V(k * 0.045, -0.72 - rnd() * 0.06, -0.06)]), 5, 0.009, 3))), V(0, 0, 0), el); return { sh, el, s };
+  });
   const glow = new THREE.PointLight('#ffdca6', 0, 6, 2); glow.position.set(0.05, -0.12, -0.42); head.add(glow);
 
   const limb = (s: number) => {
-    const sh = new THREE.Group(); sh.position.set(s * 0.3, 0.77, 0); spine.add(sh); bone(bundle(0.62, 6, 0.03), V(0, 0, 0), sh); core(0.62, 0.028, sh);
+    const sh = new THREE.Group(); sh.position.set(s * 0.37, 0.76, 0.02); spine.add(sh); bone(bundle(0.62, 6, 0.03), V(0, 0, 0), sh); core(0.62, 0.028, sh);
     bone(join([wire(V(-0.06, 0.02, -0.05), V(0.06, -0.04, 0.06), 0.04, 0.012, 1.5, 0.15)]), V(0, 0, 0), sh);
     const el = new THREE.Group(); el.position.y = -0.62; sh.add(el); bone(bundle(0.66, 5, 0.025), V(0, 0, 0), el); core(0.66, 0.022, el);
     bone(join([wire(V(-0.05, 0.02, 0), V(0.05, -0.03, 0.04), 0.035, 0.01, 2, 0.13)]), V(0, 0, 0), el);
@@ -146,7 +158,7 @@ export function makeFoe() {
     /* opposing thumb wire */
     f.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(s * -0.05, -0.03, -0.01), V(s * -0.12, -0.09, -0.06), V(s * -0.16, -0.17, -0.12)]), 6, 0.015, 3));
     bone(join(f), V(0, 0, 0), ha);
-    const th = new THREE.Group(); th.position.set(s * 0.145, 0, 0); hips.add(th); bone(bundle(0.72, 6, 0.034), V(0, 0, 0), th); core(0.72, 0.038, th);
+    const th = new THREE.Group(); th.position.set(s * 0.145, 0, 0); th.scale.y = 1.2; hips.add(th); bone(bundle(0.72, 6, 0.034), V(0, 0, 0), th); core(0.72, 0.038, th);
     const kn = new THREE.Group(); kn.position.y = -0.72; th.add(kn); bone(bundle(0.7, 5, 0.027), V(0, 0, 0), kn); core(0.7, 0.026, kn);
     bone(join([wire(V(-0.05, 0.03, -0.04), V(0.05, -0.03, 0.04), 0.035, 0.012, 2, 0.15)]), V(0, 0, 0), kn);
     const t: any[] = []; for (let k = -1; k < 2; k++) t.push(wire(V(0, 0, 0), V(k * 0.065, 0.005, -0.21), 0.012, 0.01, 1)); bone(join(t), V(0, -0.69, 0), kn);
@@ -154,7 +166,7 @@ export function makeFoe() {
   };
   const L = limb(-1), Rr = limb(1);
   const P0: Record<string, number> = { lean: 0, drop: 0, arm: 0, bend: 0, nod: 0, roll: 0, step: 0.3 };
-  let held = -1, gone = 0, old = 0, gape = 0, wasHeld = false, lookTicks = 0, lookTilt = 0;
+  const tilt = { x: 0, z: 0 }; let held = -1, gone = 0, old = 0, gape = 0, wasHeld = false, lookTicks = 0, lookTilt = 0;
   /** t in seconds. The pose changes in irregular puppet steps and holds between.
       When held in your light it hangs dead-still; only after you look away and catch it again does its broken head tick crooked. */
   /** grown: 0..1, longer in the arm and lower in the back with every breaker. drag: it has you by the foot */
@@ -174,20 +186,23 @@ export function makeFoe() {
     for (const e of eyes) e.visible = showEyes;   /* roaming it has no eyes, only an outline */
     glow.intensity = has ? 2.2 : 0;   /* your own lamp, caught under its chin. Never red: fear rule 8 */
     const near = f.held && f.walked !== gone; gone = f.walked;   /* the lamp dipped: one step, and still again */
-    if (!jump && !near && (k === held || (f.held && !has))) return;             /* in the light it hangs dead-still */
+    if (!jump && !near && (k === held || (f.held && !has))) { if (f.shake && !still) head.rotation.set(tilt.x + (rnd() - 0.5) * 0.7, (rnd() - 0.5) * 1.1, tilt.z + (rnd() - 0.5) * 0.8); return; }             /* in the light it hangs dead-still */
     held = k; root.position.set(f.x, f.y + (f.hang ? 3 : 0), f.z); root.rotation.set(0, f.yaw, f.hang ? Math.PI : 0);   /* it does not glide: it is here, and then it is there */
     /* peer folds down to the 1.15 m duct mouth: head near 0.72 m eye line, splayed hands braced wide around the opening */
-    const want = drag && !f.flat ? { lean: 1.05, drop: 0.5, arm: 0.95, bend: 0.1, nod: 1.1, roll: 0.5, step: 0.7 } : f.flat ? { lean: 1.42, drop: 0, arm: 1.4, bend: 0.35, nod: 1.5, roll: 0.4, step: 0.9 } : f.hang ? { lean: 0.12, drop: 0, arm: 2.9, bend: 0.15, nod: 0.2, roll: 0.62, step: 0 } : has ? { lean: 0.58, drop: 0.4, arm: 1.7, bend: 1.1, nod: 0.42, roll: 0.14, step: 0 } : hunt ? { lean: 0.5, drop: 0.1, arm: 0.42, bend: 0.3, nod: 0.45, roll: 0.1, step: 0.85 } : peer ? { lean: 2.4, drop: 0.5, arm: 1.6, bend: 0.1, nod: 2.3, roll: Math.min(0.95, 0.3 + f.t * 0.3), step: 0 } : f.held && grown > 0.4 ? { lean: 0.3 + grown * 0.35, drop: grown * 0.16, arm: 0.3 + 1.3 * Math.max(0, 1 - f.d / 7), bend: 0.25, nod: 0.3 + grown * 0.35, roll: 0.35 + grown * 0.35, step: 0.7 } : { lean: 0.08 + grown * 0.42, drop: grown * 0.12, arm: 0.04, bend: 0.1, nod: 0.12 + grown * 0.4, roll: (stand ? 0.42 : 0.16) + grown * 0.2, step: 0.36 };
+    const want = drag && !f.flat ? { lean: 1.05, drop: 0.5, arm: 0.95, bend: 0.1, nod: 1.1, roll: 0.5, step: 0.7 } : f.flat ? { lean: 1.42, drop: 0, arm: 1.4, bend: 0.35, nod: 1.5, roll: 0.4, step: 0.9 } : f.hang ? { lean: 0.12, drop: 0, arm: 2.9, bend: 0.15, nod: 0.2, roll: 0.62, step: 0 } : has ? { lean: 0.58, drop: 0.4, arm: 1.7, bend: 1.1, nod: 0.42, roll: 0.14, step: 0 } : hunt ? { lean: 0.8, drop: 0.14, arm: 0.42, bend: 0.3, nod: 0.8, roll: 0.25, step: 0.85 } : peer ? { lean: 2.4, drop: 0.5, arm: 1.6, bend: 0.1, nod: 2.3, roll: Math.min(0.95, 0.3 + f.t * 0.3), step: 0 } : f.held && f.d < 8 ? { lean: 0.55 + grown * 0.35, drop: 0.1 + grown * 0.14, arm: 0.3 + 1.3 * Math.max(0, 1 - f.d / 7), bend: 0.25, nod: 0.55 + grown * 0.35, roll: 0.3 + 1.1 * Math.min(1, f.d / 8), step: 0.7 } : { lean: 0.6 + grown * 0.32, drop: 0.08 + grown * 0.12, arm: 0.04, bend: 0.1, nod: 0.6 + grown * 0.32, roll: stand ? 1.75 : 1.15, step: 0.4 };
     for (const n in P0) P0[n] += (want[n as keyof typeof want] - P0[n]) * (jump || near ? 1 : peer ? 0.18 : has ? 0.8 : 0.42);
     const s = Math.sin(f.walked / 1.15 * Math.PI), c = Math.cos(f.walked / 1.15 * Math.PI), tw = still ? 0 : (rnd() - 0.5) * (hunt ? 0.22 : 0.065), bow = P0.drop * 2.1;
-    hips.position.y = (f.flat ? 0.42 : f.hang ? 0.44 : 1.42) - P0.drop - Math.abs(c) * 0.05 * P0.step * 2;
+    hips.position.y = (f.flat ? 0.42 : f.hang ? 0.5 : 1.7) - P0.drop - Math.abs(c) * 0.05 * P0.step * 2;
     spine.rotation.set(-P0.lean, s * 0.13 * P0.step, tw * 0.3);
-    neck.rotation.set(P0.nod * 0.5, 0, P0.roll * 0.35 + tw); head.rotation.set(P0.nod * 0.5 - (peer || has ? 0 : Math.atan2(1.1, f.d)), tw * 1.5, P0.roll * 0.65 + lookTilt * 0.5 + tw);
+    const crane = has || drag || f.flat || f.hang || peer ? 0 : 0.5;   /* the neck goes forward and the face comes back up */
+    neck.rotation.set(P0.nod * 0.5 - crane, 0, P0.roll * 0.35 + tw); head.rotation.set(P0.nod * 0.5 + crane - (peer || has ? 0 : Math.atan2(1.1, f.d)), tw * 1.5, P0.roll * 0.65 + lookTilt * 0.5 + tw);
+    tilt.x = head.rotation.x; tilt.z = head.rotation.z; tail.visible = !f.flat && !f.hang; hair.scale.y = f.hang ? -1 : 1;
+    const open = has || drag || hunt || (f.held && f.d < 5) ? 1 : 0; for (const q of small) { q.sh.rotation.set(open ? 1.35 + Math.sin(k * 1.7 + q.s) * 0.18 : 0.55, 0, q.s * (open ? 0.5 : -0.12)); q.el.rotation.x = open ? 0.45 + Math.sin(k * 2.3) * 0.2 : 2.35; }
     const spread = peer ? 0.28 : 0;
     for (const [b, m] of [[L, 1], [Rr, -1]] as const) {
       b.th.rotation.x = s * m * P0.step + bow; b.kn.rotation.x = -Math.max(0, c * m) * P0.step * 1.5 - bow * 2;
       b.sh.rotation.set(P0.arm + P0.lean * 0.9 - s * m * P0.step * 0.35, 0, m * (-0.1 - spread) + tw * 0.5);
-      b.th.rotation.z = b.kn.rotation.z = 0; b.sh.scale.y = 1 + grown * 0.25 + (peer && m > 0 ? Math.min(1, f.t / 1.8) * 0.55 : 0);   /* one arm, into the vent, longer than it was */
+      b.th.rotation.z = b.kn.rotation.z = 0; b.sh.scale.y = 1.12 + grown * 0.25 + (peer && m > 0 ? Math.min(1, f.t / 1.8) * 0.55 : 0);   /* one arm, into the vent, longer than it was */
       if (f.flat) { b.th.rotation.x = -1.3 + s * m * 0.35; b.kn.rotation.x = -0.25; b.th.rotation.z = m * -0.35; }
       if (f.hang) { b.th.rotation.x = 1.9; b.kn.rotation.x = -2.35; b.th.rotation.z = m * -0.5; }
       b.el.rotation.x = P0.bend + (hunt ? s * m * 0.25 : 0); b.ha.rotation.x = hunt ? -0.52 : peer ? -0.25 : 0.1;

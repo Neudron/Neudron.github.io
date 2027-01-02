@@ -14,6 +14,7 @@ const SHOTS = {
   foe: [17.4, 10.5, -90, 0, FOE('stalk', 21.2, 10.5)], near: [17.4, 10.5, -90, 0.2, FOE('hunt', 18.7, 10.5, 'Math.PI/2', 's.foe.walked = 0.5')], old: [17.4, 10.5, -90, 0.1, ALL + FOE('stalk', 19.6, 10.5)],
   hang: [21.5, 13.4, 0, 0, FOE('stand', 21.5, 11.5, '0', 's.foe.yaw = Math.PI; s.foe.hang = true')], crawl: [13.6, 15.5, 90, 0, FOE('hunt', 11.6, 15.5, '-Math.PI/2', 's.foe.flat = true; s.foe.walked = 0.4')],
   peer: [12.9, 15.5, -90, 0, FOE('peer', 15.25, 15.5, 'Math.PI/2', 's.foe.t = 2')], wade: [10.5, 24.5, 60, -0.25, FOE('stalk', 9.1, 23.5, '-Math.PI/2', 's.foe.y = -1.6')],
+  lolls: [17.4, 10.5, -90, 0.1, FOE('stalk', 19.2, 10.5)], cross: [20.4, 15.5, 90, 0, FOE('cross', 15.6, 15.5, '0', 's.foe.flat = true; s.foe.walked = 0.4')],
   stand: [35, 15.5, -90, 0.06, ALL + FOE('stand', 39.5, 15.5)], behind: [20, 10.5, 90, 0.05, FOE('stalk', 17, 10.5, '-Math.PI/2')], lost: [30.5, 15.5, -90, 0, DARK + FOE('stalk', 36.5, 15.5)],
   caught: [17.5, 10.5, -90, 0, FOE('hunt', 17.8, 10.55, 'Math.PI/2', 's.caught = 0.8; d.scene.fx.face = true; d.scene.fx.drag = false')], drag: [17.5, 10.5, -90, 0, FOE('hunt', 18.33, 10.5, 'Math.PI/2', 's.caught = 1.5; d.scene.fx.face = false; d.scene.fx.drag = true')],
   pulled: [12.5, 15.5, 90, 0, FOE('hunt', 11.67, 15.5, '-Math.PI/2', 's.caught = 1.5; d.scene.fx.face = false; d.scene.fx.drag = true')],

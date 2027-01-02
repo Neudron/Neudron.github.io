@@ -166,7 +166,7 @@ export async function open(opts: Opts = {}) {
     box.classList.toggle('is-out', !sim.lit());
     const f = sim.foe;
     sub.style.visibility = N.tboxOpen?.() ? 'hidden' : '';
-    const heard = snd.frame(dt, { x: sim.you.x, z: sim.you.z, yaw: I.yaw }, { foe: { x: f.x, z: f.z, d: f.d, hums: sim.hums() }, hush: sim.through || (sim.caught > 0 && !scene.fx.face && !(scene.fx.drag && sim.caught > 0.25)), still: sim.caught > 0 || (f.d < 14 && (f.held || f.mood === 'stand') && sees(f.x, f.z, sim.you.x, sim.you.z)), dread: sim.dread(), lamp: { lit: sim.lit() && scene.fx.want > 0.3, heat: sim.lamp.heat }, duct: sim.you.duct, live: BREAKERS.map((b, k) => ({ x: b.x, z: b.z, on: sim.thrown[k] })) });
+    const heard = snd.frame(dt, { x: sim.you.x, z: sim.you.z, yaw: I.yaw }, { foe: { x: f.x, z: f.z, d: f.d, hums: sim.hums() }, hush: sim.through || (sim.caught > 0 && !scene.fx.face && !(scene.fx.drag && sim.caught > 0.25)), still: sim.caught > 0 || (f.d < 14 && (f.held || f.mood === 'stand') && sees(f.x, f.z, sim.you.x, sim.you.z)), dread: sim.dread(), hunt: f.mood === 'hunt' && !f.held && f.d < 16 ? 1 - f.d / 16 : 0, lamp: { lit: sim.lit() && scene.fx.want > 0.3, heat: sim.lamp.heat }, duct: sim.you.duct, live: BREAKERS.map((b, k) => ({ x: b.x, z: b.z, on: sim.thrown[k] })) });
     if (heard) cue(...heard);
     scene.draw(dt, look());
     for (const q of scene.flips) { snd.play('switch', { x: q.x, z: q.z, v: 0.6, wet: 0.9 }); cue('switch clicks', q.x, q.z, 1200); }
@@ -180,9 +180,12 @@ export async function open(opts: Opts = {}) {
     if (k === 'step' && n === 2) snd.play('drip', { v: 0.5, rate: 0.45 + Math.random() * 0.1, wet: 0.5 });
     else if (k === 'step') snd.play('step', { v: y.duct ? 0.25 : n ? 0.6 : 0.34, rate: y.duct ? 0.8 : 1, wet: 0.35 });
     else if (k === 'foestep' && n === 1) { snd.play('knock', { x: f.x, z: f.z, y: 0.3, v: 1.9, rate: 0.85, wet: 0.5, low: 1500 }); snd.play('wire', { x: f.x, z: f.z, y: 0.3, v: 1.7, rate: 0.8, wet: 0.6, len: 0.5, at: 0.05 }); cue('crawling, in the vent', f.x, f.z, 1400); }
+    else if (k === 'foestep' && n === 3) { snd.play('knock', { x: f.x, z: f.z, y: 0.3, v: 2.6, rate: 0.78, wet: 0.8, low: 1400 }); snd.play('wire', { x: f.x, z: f.z, y: 0.3, v: 1, rate: 1.1, wet: 0.7, len: 0.18 }); cue('something runs', f.x, f.z, 1400); }
     else if (k === 'foestep' && n === 2) { snd.play('drip', { x: f.x, z: f.z, v: 2.6, rate: 0.35, wet: 0.8 }); snd.play('wire', { x: f.x, z: f.z, v: 0.7, rate: 0.6, wet: 0.8, len: 0.3 }); cue('wading', f.x, f.z, 1400); }
     else if (k === 'bang') { slam(f.x, f.z, f.d < 6 ? 2.2 : 1.5); if (f.d < 7) scene.land(f.d < 4); cue('it hits the wall', f.x, f.z, 1400); }
     else if (k === 'twitch') { scene.dim(); snd.play('switch', { v: 0.35, rate: 0.6 }); scrape(f.x, f.z, 0.9); cue('it moves in the light', f.x, f.z, 900); }
+    else if (k === 'shake') { for (let i = 0; i < 5; i++) snd.play(i % 2 ? 'glass' : 'wire', { x: f.x, z: f.z, y: 1.9, v: 0.55, rate: 1.7 + i * 0.12, wet: 0.35, len: 0.07, at: i * 0.06 }); snd.play('breath', { x: f.x, z: f.z, y: 1.9, v: 0.9, rate: 2.6, wet: 0.3, back: true, len: 0.34 }); }
+    else if (k === 'growl') { snd.play('growl', { x: f.x, z: f.z, y: 1.9, v: 1.7, rate: 0.58, wet: 0.8 }); snd.play('growl', { x: f.x, z: f.z, y: 1.9, v: 1.6, rate: 0.41, wet: 0.9, low: 1400, at: 0.05 }); cue('it has seen you', f.x, f.z, 1800); }
     else if (k === 'drop') { slam(f.x, f.z, 1.6, 0.2); scene.dim(); scene.land(true); cue('it drops from the ceiling', f.x, f.z, 1400); }
     else if (k === 'hop') snd.play('step', { v: 0.5, rate: 0.8, wet: 0.3 });
     else if (k === 'climb') { snd.play('step', { v: 0.6, rate: 0.6, wet: 0.4 }); snd.play('creak', { v: 0.35, rate: 0.8, wet: 0.5, len: 0.7, at: 0.25 }); snd.play('breath', { v: 0.24, rate: 1.05, wet: 0.1, len: 0.6, at: 0.3 }); }
