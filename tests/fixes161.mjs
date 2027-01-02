@@ -315,16 +315,16 @@ console.log('\n5. post-tenna leave + reload stays playable');
   ok('reload boots the broken set (tv_broken)', NEU.sans.tvBroken === true && NEU.save.flagged('tv_broken'));
   doc.getElementById('tv').click();
   ok('rank T, machine not used: the broken set leads backstage, or the potion strands you at home', NEU.engine.running === true && NEU.engine.where().room === 'g_hall' && NEU.save.flagged('tv_broken'), JSON.stringify(NEU.engine.where()));
-  NEU.engine.leave();
   NEU.save.flag('vend_pick', 1);
-  NEU.save.data.room = 'a1_clearing'; NEU.save.data.spawn = 'default';
+  NEU.engine.enter('a1_clearing', 'default');
+  NEU.engine.leave();
   doc.getElementById('tv').click();
   ok('rank-T TV click fixes the set', NEU.save.flagged('tv_fixed') && !NEU.save.flagged('tv_broken') && NEU.sans.tvBroken === false);
   const shelfOpen = NEU.deck.open({ shelf: true });
   ok('post-tenna reload: shelf deck stays open after the fix click', shelfOpen !== false && NEU.deck.running === true);
   if (NEU.deck.running) NEU.deck.close();
   ok('act4 resume lands back in the saved woods room',
-    NEU.act4.open() === true && NEU.engine.running === true && NEU.engine.where().room === 'a1_clearing');
+    NEU.act4.open() === true && NEU.engine.running === true && NEU.engine.where().room === 'a1_clearing', JSON.stringify([NEU.save.data.room, NEU.engine.running, NEU.engine.where()]));
   NEU.engine.leave();
   NEU.save.flag('crack_armed', 1);   /* the soup-wake window now */
   ok('wake window still locks the deck', NEU.deck.open({ shelf: true }) === false && !NEU.deck.running);

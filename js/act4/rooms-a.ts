@@ -1348,7 +1348,7 @@
       { t: 'scalfloor', v: 'cracks', x: 5, y: 10 },
       { t: 'scalprop', v: 'altar', summon: true, x: 14, y: 7, colour: '#C2405F',
         run: function (c) { if (c.flagged('scal_spared')) { enterArena(c); return; } if (NEU.summon) NEU.summon.start(c); else enterArena(c); } },
-      { t: 'scalprop', v: 'witch', when: 'scal_spared', x: 11, y: 9, solid: true, colour: '#C2405F', run: function () { spared(); } },
+      { t: 'scalprop', v: 'witch', promptLift: 14, when: 'scal_spared', x: 11, y: 9, solid: true, colour: '#C2405F', run: function () { spared(); } },
       { t: 'scalprop', v: 'vent', n: 0, x: 14, y: 4 },
       { t: 'scalprop', v: 'vent', n: 1, x: 20, y: 6 },
       { t: 'scalprop', v: 'vent', n: 2, x: 20, y: 10 },
