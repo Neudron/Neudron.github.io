@@ -193,7 +193,8 @@ export async function makeScene(canvas: HTMLCanvasElement, sim: Sim) {
     swayY *= Math.exp(-dt * 7); swayP *= Math.exp(-dt * 7); swayY = Math.max(-0.5, Math.min(0.5, swayY));
     hand.position.set(-0.3 + swayY * 0.16 + Math.sin(ph / 2) * 0.012 * bob, -0.27 - Math.abs(Math.sin(ph / 2)) * 0.014 * bob - (caught ? 0.3 : 0), -0.52); hand.rotation.set(0.1 - swayP * 0.3, -swayY * 0.6, 0.12);
     fx.lamp += ((sim.lit() ? fx.want : 0) - fx.lamp) * Math.min(1, dt * (sim.lit() ? 7 : 22));
-    const sag = calm ? 0 : Math.max(0, Math.sin(t * 31) * Math.sin(t * 17.3) * Math.sin(t * 7.1)), lamp = fx.lamp * (1 - 0.02 * Math.sin(t * 23) * (1 - calm)) * (1 + heat * 0.35 - Math.max(0, heat - 0.45) * (0.7 + sag * 1.1)), over = 1;
+    /* under three dips a second, always: the house rule for anything that flashes */
+    const sag = calm ? 0 : Math.max(0, Math.sin(t * 9.5) * Math.sin(t * 4.3)), lamp = fx.lamp * (1 - 0.02 * Math.sin(t * 23) * (1 - calm)) * (1 + heat * 0.35 - Math.max(0, heat - 0.45) * (0.7 + sag * 1.1)), over = 1;
     beam.position.copy(at3.set(-0.22, -0.12, -0.25).applyMatrix4(cam.matrixWorld)); aim.set(-swayY * 3.2, -0.05 - swayP * 3, -6).applyMatrix4(cam.matrixWorld); beam.target.position.copy(aim); beam.target.updateMatrixWorld();
     beam.intensity = 46 * lamp * over * (L.bright ? 1.7 : 1); spill.position.copy(at3.set(-0.16, 0.02, -0.72).applyMatrix4(cam.matrixWorld)); spill.intensity = 0.4 * lamp * over * (L.bright ? 1.7 : 1);
     bulb.color.set('#e9dcff').lerp(hot, heat * 0.8).multiplyScalar(0.002 + 0.998 * Math.min(1, lamp));
