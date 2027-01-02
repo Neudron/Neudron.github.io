@@ -72,8 +72,9 @@
     if (fixed) { say('it works. go on.', 'check'); return; }
     fixed = true;
     var scx = sr.left + sr.width / 2, scy = sr.top + sr.height / 2;
-    ringAdd(scx, scy, '#C9A227', 10, 120, 500);
-    if (NEU.juice) { NEU.juice.burst(scx, scy, 30, '#C9A227', 200); NEU.juice.hit('large', { colour: '#FFE08A' }); }
+    ringAdd(scx, scy, '#5FF2FF', 8, 86, 360);
+    ringAdd(scx, scy, '#C9A227', 12, 134, 540);
+    if (NEU.juice) { NEU.juice.burst(scx, scy, 18, '#5FF2FF', 160); NEU.juice.burst(scx, scy, 26, '#C9A227', 210); NEU.juice.hit('large', { colour: '#FFE08A' }); }
     say('the clicker seats with a click. of course it does.', 'dock');
     if (NEU.sfx && NEU.sfx.snap) NEU.sfx.snap();
     if (NEU.fitClicker) NEU.fitClicker();
@@ -260,18 +261,18 @@
     }
     if (r) {
       var on = onSwitch(r);
-      var wal = on ? 0.9 : (0.34 + 0.12 * Math.sin(now / 380));
-      wg.rect((r.left - 8) | 0, (r.top - 8) | 0, (r.width + 16) | 0, 3).fill({ color: '#C9A227', alpha: wal });
-      wg.rect((r.left - 8) | 0, (r.bottom + 5) | 0, (r.width + 16) | 0, 3).fill({ color: '#C9A227', alpha: wal });
-      wg.rect((r.left - 8) | 0, (r.top - 8) | 0, 3, (r.height + 16) | 0).fill({ color: '#C9A227', alpha: wal });
-      wg.rect((r.right + 5) | 0, (r.top - 8) | 0, 3, (r.height + 16) | 0).fill({ color: '#C9A227', alpha: wal });
-      if (!on) {
-        var ins = NEU.motion && NEU.motion.reduced && NEU.motion.reduced() ? 0 : 2 - 2 * Math.cos(now * 2 * Math.PI / 700), mcx = r.left + r.width / 2, mcy = r.top + r.height / 2;
-        var mids = [[mcx, r.top - 8, 0, 1], [mcx, r.bottom + 8, 0, -1], [r.left - 8, mcy, 1, 0], [r.right + 8, mcy, -1, 0]];
-        for (var mi = 0; mi < 4; mi++) {
-          var M4 = mids[mi], bx4 = M4[0] + M4[2] * ins, by4 = M4[1] + M4[3] * ins;
-          wg.poly([bx4 + M4[2] * 6, by4 + M4[3] * 6, bx4 - M4[3] * 3, by4 + M4[2] * 3, bx4 + M4[3] * 3, by4 - M4[2] * 3]).fill({ color: '#C9A227', alpha: wal });
-        }
+      var bcol = on ? CYAN : '#C9A227';
+      var wal = on ? 0.94 : (0.36 + 0.14 * Math.sin(now / 380));
+      wg.rect((r.left - 8) | 0, (r.top - 8) | 0, (r.width + 16) | 0, 3).fill({ color: bcol, alpha: wal });
+      wg.rect((r.left - 8) | 0, (r.bottom + 5) | 0, (r.width + 16) | 0, 3).fill({ color: bcol, alpha: wal });
+      wg.rect((r.left - 8) | 0, (r.top - 8) | 0, 3, (r.height + 16) | 0).fill({ color: bcol, alpha: wal });
+      wg.rect((r.right + 5) | 0, (r.top - 8) | 0, 3, (r.height + 16) | 0).fill({ color: bcol, alpha: wal });
+      var redM = !!(NEU.motion && NEU.motion.reduced && NEU.motion.reduced());
+      var ins = redM ? 0 : on ? 4 : 2 - 2 * Math.cos(now * 2 * Math.PI / 700), mcx = r.left + r.width / 2, mcy = r.top + r.height / 2;
+      var mids = [[mcx, r.top - 8, 0, 1], [mcx, r.bottom + 8, 0, -1], [r.left - 8, mcy, 1, 0], [r.right + 8, mcy, -1, 0]];
+      for (var mi = 0; mi < 4; mi++) {
+        var M4 = mids[mi], bx4 = M4[0] + M4[2] * ins, by4 = M4[1] + M4[3] * ins;
+        wg.poly([bx4 + M4[2] * 6, by4 + M4[3] * 6, bx4 - M4[3] * 3, by4 + M4[2] * 3, bx4 + M4[3] * 3, by4 - M4[2] * 3]).fill({ color: bcol, alpha: wal });
       }
     }
     if (presence > 0) {
@@ -285,6 +286,17 @@
     drawRingsPixi(wrg, now);
     world.addChild(wrg);
     drawFigurePixi(world, px | 0, py | 0);
+    /* show the wax-free clicker glinting in your hand as you carry it to #lightsToggle */
+    if (through && !fixed) {
+      var cg = new pixi.Graphics();
+      var redC = !!(NEU.motion && NEU.motion.reduced && NEU.motion.reduced());
+      var bobC = redC ? 0 : Math.sin(now / 220) * 1.5;
+      var cx = (px + (face === 'left' ? -15 : 15)) | 0, cy = (py - 8 + bobC) | 0;
+      cg.rect(cx - 4, cy - 5, 8, 10).fill({ color: '#1b1628', alpha: 0.95 });
+      cg.rect(cx - 3, cy - 4, 6, 8).fill({ color: '#efe8ff', alpha: 1 });
+      cg.rect(cx - 2, cy - 2, 4, 4).fill({ color: CYAN, alpha: redC ? 0.9 : 0.72 + 0.28 * Math.sin(now / 180) });
+      world.addChild(cg);
+    }
     if (NEU.juice) { NEU.juice.drawParts(pixi2d(world), 1 / 60); NEU.juice.end(ctx, shook); NEU.juice.overlay(ctx, w, h); }
     if (onSwitch(r)) promptPixi(stage, px | 0, (py - 40) | 0);
     gfx.present('dark', cv);
@@ -356,7 +368,7 @@
     drop();
     mode = 'walk';
     wrap.classList.add('is-walk');
-    px = innerWidth / 2; py = innerHeight * 0.62;
+    px = innerWidth / 2; py = innerHeight * 0.46;
     routeUntil = performance.now() + 6000;
     idleSince = performance.now(); presence = 0;
     face = 'up'; walked = 0;

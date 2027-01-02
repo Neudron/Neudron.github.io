@@ -5,6 +5,11 @@ export interface World { foe: { x: number; z: number; d: number; /** it still gi
 export const TAKES = { switch: 4, clunk: 2, step: 6, wire: 4, knock: 3, drip: 3, buzz: 1, creak: 2, breath: 2, glass: 2 } as const;
 export type Take = keyof typeof TAKES;
 
+/* Real damp spots & pipe runs in the building so ambient building sounds always have an honest place (fear rule 9). */
+const DRIPS: [number, number][] = [[13.4, 20.4], [6.0, 24.2], [6.7, 18.0], [32.4, 20.2], [37.9, 34.8], [45.4, 34.8]];
+const PIPES: [number, number][] = [[14.4, 20.4], [24.0, 20.4], [5.8, 16.5], [36.0, 5.5], [12.0, 8.4]];
+const RELAY = { x: 4.2, z: 17.5 };
+
 export function makeSound(volume: () => number) {
   const ctx = new AudioContext(), takes: Partial<Record<Take, AudioBuffer[]>> = {}, lastTake: Record<string, number> = {};
   const gain = (v: number, to?: AudioNode) => { const g = ctx.createGain(); g.gain.value = v; if (to) g.connect(to); return g; };
@@ -23,7 +28,7 @@ export function makeSound(volume: () => number) {
     let n = Math.floor(Math.random() * t.length); if (t.length > 1 && n === lastTake[k]) n = (n + 1) % t.length; lastTake[k] = n;
     const s = ctx.createBufferSource(), g = gain(o.v ?? 1); s.buffer = t[n]; s.playbackRate.value = (o.rate ?? 1) * (0.95 + Math.random() * 0.1); s.connect(g);
     const out: AudioNode = o.x === undefined ? g : g.connect(place(o.x, o.z!)); out.connect(muffle); const send = gain(o.wet ?? 0.5, room); out.connect(send);
-    s.onended = () => { g.disconnect(); out.disconnect(); send.disconnect(); }; 
+    s.onended = () => { g.disconnect(); out.disconnect(); send.disconnect(); };
     const t0 = ctx.currentTime + (o.at ?? 0), v = o.v ?? 1, d = s.buffer!.duration;
     if (o.len && o.len < d) { g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(v, t0 + 0.03); g.gain.setValueAtTime(v, t0 + o.len * 0.5); g.gain.linearRampToValueAtTime(0, t0 + o.len); s.start(t0, Math.random() * (d - o.len), o.len + 0.05); } else s.start(t0);
   }
@@ -33,7 +38,8 @@ export function makeSound(volume: () => number) {
   const bed = gain(0, muffle); loop(noise, bed, 0.7, 4 - 4000 / ctx.sampleRate);
   const droneAt = place(0, 0, 2.2), low = ctx.createBiquadFilter(), drone = gain(0, low); low.type = 'lowpass'; low.frequency.value = 170; low.connect(droneAt); droneAt.connect(muffle); droneAt.connect(gain(0.3, room));
   for (const f of [41, 43.3, 82.7]) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.connect(f > 80 ? gain(0.3, drone) : drone); o.start(); }
-  let tube: AudioBufferSourceNode | null = null, was = true, drip = 3, clock = 0; const lampGain = gain(0, muffle), live: GainNode[] = [];   /* live: a hum per breaker that has been on */
+  let tube: AudioBufferSourceNode | null = null, was = true, drip = 3.5, pipeAt = 19, relayAt = 11, clock = 0;
+  const lampGain = gain(0, muffle), live: GainNode[] = [];   /* live: a hum per breaker that has been on */
   loaded.then(() => { if (takes.buzz?.length) tube = loop(takes.buzz[0], lampGain); });
 
   return {
@@ -43,17 +49,36 @@ export function makeSound(volume: () => number) {
       const L = ctx.listener, fx = -Math.sin(ear.yaw), fz = -Math.cos(ear.yaw); clock += dt;
       if (L.positionX) { L.positionX.value = ear.x; L.positionY.value = 1.2; L.positionZ.value = ear.z; L.forwardX.value = fx; L.forwardZ.value = fz; L.forwardY.value = 0; L.upY.value = 1; L.upX.value = L.upZ.value = 0; }
       else { (L as any).setPosition(ear.x, 1.2, ear.z); (L as any).setOrientation(fx, 0, fz, 0, 1, 0); }
-      to(master.gain, volume()); to(muffle.frequency, w.duct ? 1100 : 18000, 0.12);
+      to(master.gain, volume()); to(muffle.frequency, w.duct ? 1050 : 18000, 0.12);
       droneAt.positionX.value = w.foe.x; droneAt.positionZ.value = w.foe.z; to(drone.gain, w.foe.hums && w.foe.d < 18 ? 0.2 * (1 - w.foe.d / 18) : 0, 0.3);
-      /* the lamp is the sound you stop hearing, until it winds down */
-      if (w.lamp.lit !== was) { was = w.lamp.lit; if (tube) to(tube.playbackRate, was ? 1 : 0.25, was ? 0.05 : 0.45); }
-      else if (was && tube) to(tube.playbackRate, 1 + w.lamp.heat * 0.3);
-      to(lampGain.gain, was ? 0.022 + w.lamp.heat * w.lamp.heat * 0.14 : 0, was ? 0.1 : 0.4); to(bed.gain, was ? 0.035 : 0.006, was ? 0.6 : 0.35);
+      /* the lamp is the sound you stop hearing, until it winds down into razor-thin silence */
+      if (w.lamp.lit !== was) {
+        was = w.lamp.lit;
+        if (tube) to(tube.playbackRate, was ? 1 : 0.16, was ? 0.06 : 0.52);
+        if (!was) play('glass', { v: 0.11, rate: 1.85, wet: 0.25, at: 0.34, len: 0.18 }); /* cooling glass tick in the dark */
+      } else if (was && tube) to(tube.playbackRate, 1 + w.lamp.heat * 0.34);
+      to(lampGain.gain, was ? 0.024 + w.lamp.heat * w.lamp.heat * 0.15 : 0, was ? 0.1 : 0.55);
+      to(bed.gain, was ? 0.032 : 0.002, was ? 0.6 : 0.32);
       if (takes.buzz?.length) w.live.forEach((b, k) => {
         if (b.on && !live[k]) { const p = place(b.x, b.z, 1); live[k] = gain(0, p); p.connect(muffle); loop(takes.buzz![0], live[k], 0.5); }
         if (live[k]) to(live[k].gain, b.on ? 0.12 : 0, 0.8);
       });
-      if (clock > drip) { drip = clock + 3 + Math.random() * 8; const a = Math.random() * 6.28; play('drip', { x: ear.x + Math.cos(a) * 9, z: ear.z + Math.sin(a) * 9, v: 0.5, wet: 1 }); }
+      /* localized safe building sounds: nearest damp puddle drips, settling pipes, relay ticks */
+      if (clock > drip) {
+        drip = clock + 4 + Math.random() * 8;
+        const near = DRIPS.slice().sort((a, b) => Math.hypot(a[0] - ear.x, a[1] - ear.z) - Math.hypot(b[0] - ear.x, b[1] - ear.z));
+        const pick = near[Math.floor(Math.random() * Math.min(3, near.length))];
+        play('drip', { x: pick[0], z: pick[1], v: 0.45, wet: 1 });
+      }
+      if (clock > pipeAt) {
+        pipeAt = clock + 22 + Math.random() * 20;
+        const p = PIPES[Math.floor(Math.random() * PIPES.length)];
+        if (Math.hypot(p[0] - ear.x, p[1] - ear.z) < 22) play('creak', { x: p[0], z: p[1], v: 0.16, rate: 0.64, wet: 0.95, len: 0.55 });
+      }
+      if (clock > relayAt) {
+        relayAt = clock + 9 + Math.random() * 14;
+        if (Math.hypot(RELAY.x - ear.x, RELAY.z - ear.z) < 9.5) play('switch', { x: RELAY.x, z: RELAY.z, v: 0.18, rate: 0.85, wet: 0.65 });
+      }
     },
     /** the one loud thing in the room */
     shriek() {

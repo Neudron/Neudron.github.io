@@ -21,7 +21,7 @@ export const TUNE = {
   hotter: 250, hottest: 4, lapse: 60
 };
 export type Mood = 'off' | 'gone' | 'roam' | 'hunt' | 'peer';
-export type Ev = 'step' | 'foestep' | 'breaker' | 'dead' | 'found' | 'wake' | 'held' | 'lampout' | 'lampin' | 'knock' | 'creak' | 'left' | 'caught' | 'back' | 'locked' | 'open' | 'through';
+export type Ev = 'step' | 'foestep' | 'breaker' | 'dead' | 'found' | 'wake' | 'held' | 'peer' | 'lampout' | 'lampin' | 'knock' | 'creak' | 'left' | 'caught' | 'back' | 'locked' | 'open' | 'through';
 export interface Input { /** -1..1, in the camera's own axes */ fwd: number; side: number; run: boolean; yaw: number; use?: boolean; /** lamp on or off */ lamp?: boolean; }
 export interface Foe { mood: Mood; x: number; z: number; yaw: number; d: number; walked: number; /** in your light: it does not move */ held: boolean; /** false while there are only signs of it */ shown: boolean; t: number; }
 
@@ -32,7 +32,7 @@ export function makeSim(seed = 11, endless = false) {
     t: 0, you, foe, thrown: [false, false, false, false], found: false, open: 0, through: false,
     lamp: { on: true, heat: 0, dead: 0 }, menace: 0, /** s since it woke */ awake: 0, /** how often it had you: the maze changes with it */ times: 0,
     /** seconds left of being caught; you wake at `wake` */ caught: 0, wake: START as Spot, ev: [] as { k: Ev; n: number }[],
-    step, done, place, lit, hums, restore, warp
+    step, done, place, lit, hums, hear, restore, warp
   };
   const since = [0, 0, 0, 0];
   let path: Spot[] = [], think = 0, last: Spot = START, foot = 0, foeFoot = 0, rest = 0, sign = 20, creakAt = 34;
@@ -42,6 +42,8 @@ export function makeSim(seed = 11, endless = false) {
   function lit() { return S.lamp.on && S.lamp.dead <= 0; }
   /** its hum is a radar you learn to trust, and then it stops */
   function hums() { return foe.mood !== 'off' && foe.mood !== 'gone' && done() < TUNE.honest; }
+  /** noise made by the player (hammer clangs, rattles): it never cheats — it only investigates if within earshot */
+  function hear(range: number) { if (foe.d < range) notice(); }
   /** back in the same room: these stay thrown, and it is already up */
   function restore(thrown: boolean[]) {
     thrown.forEach((v, k) => { if (v) { S.thrown[k] = true; S.wake = BREAKERS[k]; } });
@@ -150,7 +152,12 @@ export function makeSim(seed = 11, endless = false) {
       think = 0.3;
       const to = isDuct(last.i, last.j) ? mouth(last, fi, fj) : last;   /* too tall for the duct: the nearest end of it */
       path = route(fi, fj, to.i, to.j, true); if (path.length > 1) path.shift();
-      if (foe.mood !== 'peer' && Math.hypot(foe.x - to.x, foe.z - to.z) < 0.5) { foe.mood = foe.mood === 'hunt' ? 'peer' : 'roam'; foe.t = 0; if (foe.mood === 'roam') hint(); }
+      if (foe.mood !== 'peer' && Math.hypot(foe.x - to.x, foe.z - to.z) < 0.5) {
+        const wasHunt = foe.mood === 'hunt';
+        foe.mood = wasHunt ? 'peer' : 'roam'; foe.t = 0;
+        if (wasHunt && foe.shown) say('peer');
+        if (foe.mood === 'roam') hint();
+      }
     }
     if (foe.mood === 'peer') { if (foe.t > TUNE.wait) { foe.mood = 'roam'; foe.t = 0; hint(); } return; }
     const p = foe.mood === 'hunt' && see && foe.d < C * 1.2 && !you.duct ? you : path[0];

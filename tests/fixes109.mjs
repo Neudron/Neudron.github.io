@@ -45,6 +45,16 @@ ok('a run can be won', play(M, 980).won);
   L.restore([true, true, true, true]); L.you.x = DOOR.x - TUNE.use; L.you.z = DOOR.z;
   ok('the endless door stays shut', run(L, DT, { ...STILL, use: true }).includes('locked') && !L.open);
 }
+{
+  const H = makeSim(); H.awake = 999; H.foe.shown = true; H.you.x = PATROL[0].x; H.you.z = PATROL[0].z;
+  H.place('roam', H.you.x + 12, H.you.z); H.hear(8);
+  ok('hammer noise beyond earshot never alerts it', H.foe.mood === 'roam');
+  H.hear(14);
+  ok('hammer noise within earshot draws it to hunt', H.foe.mood === 'hunt');
+  H.place('hunt', H.you.x, H.you.z); H.foe.x = H.you.x + 0.1; H.foe.z = H.you.z; H.you.x += 9; H.foe.d = 9;
+  const ev = run(H, 0.5);
+  ok('reaching a hunt spot transitions to peer and emits peer', H.foe.mood === 'peer' && ev.includes('peer'));
+}
 
 /* ── NEU.dark around it ── */
 const dom = new JSDOM('<!doctype html><body><button id="lightsToggle"></button><div id="dk" hidden><canvas id="dkCanvas"></canvas></div></body>',
