@@ -20,7 +20,7 @@ const ok = (n, c) => { c ? (pass++, console.log('  ok   ' + n))
 const until = async (cond) => { for (let t = Date.now(); !cond(); await new Promise((r) => setTimeout(r, 5))) if (Date.now() - t > 20000) return false; return true; };
 
 /* ── the sim ── */
-const M = { ...map, ...sim }, { BREAKERS, DOOR, PATROL, START, TUNE, makeSim, route } = M, DT = 1 / 60;
+const M = { ...map, ...sim }, { BREAKERS, C, DOOR, PATROL, START, TUNE, makeSim, route } = M, DT = 1 / 60;
 const STILL = { fwd: 0, side: 0, run: false, yaw: 0 };
 const run = (S, s, I = STILL) => { const ev = []; for (let t = 0; t < s; t += DT) { S.step(DT, I); ev.push(...S.ev.splice(0).map((e) => e.k)); } return ev; };
 ok('every breaker and the door can be reached, by you and by it', [...BREAKERS, { i: DOOR.i - 1, j: DOOR.j }].every((b) => route(START.i, START.j, b.i, b.j, false).length && route(PATROL[0].i, PATROL[0].j, b.i, b.j, true).length));
