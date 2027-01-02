@@ -129,7 +129,7 @@ export function makeSim(seed = 11, endless = false) {
       if (!open(i, j)) return !(at(i, j) === 'D' && S.open >= 1);
       if (floorAt(i, j) > y + TUNE.step || roof(i, j) < y + 1) return true;
       if (at(i, j) === 'I') { const m = mid(i, j); if (Math.abs(x - m.x) < PILLAR + r && Math.abs(z - m.z) < PILLAR + r) return true; }
-      if (shut(i, j)) { const m = mid(i, j); if (Math.abs(open(i - 1, j) ? x - m.x : z - m.z) < r + 0.06) return true; }
+      if (shut(i, j)) { const m = mid(i, j); if (Math.abs(open(i - 1, j) ? x - m.x : z - m.z) < r + 0.4) return true; }   /* an arm off: nearer, and the bars are in your eyes */
     }
     for (const s of SEATS) if (Math.abs(x - s.x) < CHAIR + r * 0.72 && Math.abs(z - s.z) < CHAIR + r * 0.72) return true;
     for (const s of STONES) if (s.top > y + TUNE.step && Math.abs(x - s.x) < s.r + r * 0.7 && Math.abs(z - s.z) < s.r + r * 0.7) return true;
