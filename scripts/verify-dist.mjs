@@ -39,7 +39,7 @@ else ok('dist ships no font binary, blocked font or local font reference');
 /* 1. Every public URL and PWA/SEO surface survives. */
 const required = [
   'index.html', '404.html', 'CNAME', '.nojekyll', 'robots.txt', 'sitemap.xml',
-  'manifest.json', 'apple-touch-icon.png', 'icon-512.png', 'og.png',
+  'manifest.json', 'apple-touch-icon.png', 'icon-512.png', 'og.png', 'sw.js',
   'humans.txt', 'llms.txt', '.well-known/discord'
 ];
 for (const f of required) if (!exists(f)) fail('missing public file ' + f);
@@ -47,7 +47,7 @@ if (read('CNAME').trim() !== source('CNAME').trim()) fail('CNAME changed');
 for (const f of ['404.html', 'robots.txt', 'sitemap.xml', 'manifest.json', 'humans.txt', 'llms.txt']) {
   if (exists(f) && read(f) !== source(f)) fail('public file changed: ' + f);
 }
-if (required.every(exists)) ok('public files, CNAME, 404, sitemap, robots, PWA, .well-known');
+if (required.every(exists)) ok('public files, CNAME, 404, sitemap, robots, PWA, sw.js, .well-known');
 
 /* 2. The normal visit gets the shell and the glass scene only. */
 const html = read('index.html');
@@ -112,6 +112,14 @@ if (/cdn\.jsdelivr/.test(html)) fail('jsDelivr still referenced');
 if (!/type="module" src="assets\/scene\./.test(html)) fail('scene entry is not a module');
 if (game[0] && !read(shell[0]).includes(path.basename(game[0]))) fail('shell does not name the game chunk');
 if (shell[0] && game[0] && scriptTags.every((s) => s !== game[0])) ok('normal visit loads shell + scene, never the game chunk');
+if (exists('sw.js')) {
+  const sw = read('sw.js');
+  if (sw.includes('__NEU_SW_VERSION__') || sw.includes('__NEU_SW_PRECACHE__'))
+    fail('sw.js still contains unreplaced template markers');
+  else if (!shell[0] || !scene[0] || !sw.includes('./' + shell[0]) || !sw.includes('./' + scene[0]))
+    fail('sw.js precache missing shell or scene bundle');
+  else ok('sw.js templated with version and precaches shell + scene');
+}
 
 /* 3. Private material, source trees, and superseded runtimes stay out. */
 const banned = files.filter((f) =>
@@ -211,7 +219,7 @@ else ok('manifest icons resolve; save key neu.save.v1 is in the shell bundle');
 
 /* 7. Allowlist: nothing unknown, nothing huge. */
 const rootAllowed = new Set(['index.html', '404.html', 'CNAME', '.nojekyll', 'og.png', 'robots.txt',
-  'sitemap.xml', 'llms.txt', 'humans.txt', 'manifest.json', 'apple-touch-icon.png', 'icon-512.png']);
+  'sitemap.xml', 'llms.txt', 'humans.txt', 'manifest.json', 'apple-touch-icon.png', 'icon-512.png', 'sw.js']);
 const unknown = files.filter((f) =>
   !rootAllowed.has(f) && !/^(?:assets\/(?:shell|game)\.[a-f0-9]+\.js(?:\.map)?|assets\/(?:gfx|page)\.[A-Z0-9]+\.js(?:\.map)?|assets\/shared-[A-Z0-9]+\.js(?:\.map)?)$/.test(f) &&
   !/^assets\/(?:scene(?:-chunk)?[-.][A-Z0-9]+|dark3d\.[A-Z0-9]+)\.js(?:\.map)?$/.test(f) && !/^css\/[a-z]+\.[a-f0-9]+\.css$/.test(f) &&

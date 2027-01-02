@@ -310,6 +310,10 @@ async function main() {
   };
   const sceneName = path.basename(sceneOut(/assets\/scene\.[A-Z0-9]+\.js$/, 'scene entry'));
   const dark3dName = path.basename(sceneOut(/assets\/dark3d\.[A-Z0-9]+\.js$/, 'dark3d entry'));
+  const sceneChunkNames = Object.keys(scene.metafile.outputs)
+    .filter((f) => /assets\/scene-chunk-[A-Z0-9]+\.js$/.test(f))
+    .map((f) => path.basename(f))
+    .sort();
   const gfxEntry = pixiOut(/assets\/gfx\.[A-Z0-9]+\.js$/, 'gfx entry');
   const pageEntry = pixiOut(/assets\/page\.[A-Z0-9]+\.js$/, 'page entry');
   /* esbuild splitting emits one shared chunk per module group, not one file. */
@@ -383,7 +387,25 @@ async function main() {
     '<script type="module" src="assets/' + sceneName + '"></script>');
   await fs.writeFile(path.join(DIST, 'index.html'), html);
 
+  const precache = [
+    './', './index.html', './manifest.json', './apple-touch-icon.png', './icon-512.png',
+    './css/' + styleName, './css/' + gameCssName,
+    './assets/' + shellName, './assets/' + sceneName,
+    ...sceneChunkNames.map((n) => './assets/' + n)
+  ];
+  const swVersion = hash(precache.join('|') + '|' + hash(html));
+  const swTpl = await read('sw.js');
+  if (!swTpl.includes("'__NEU_SW_VERSION__'") || !swTpl.includes('/*__NEU_SW_PRECACHE__*/[]'))
+    throw new Error('sw.js template markers not found');
+  const swOut = swTpl
+    .replace("'__NEU_SW_VERSION__'", () => JSON.stringify(swVersion))
+    .replace('/*__NEU_SW_PRECACHE__*/[]', () => JSON.stringify(precache));
+  if (swOut.includes('__NEU_SW_VERSION__') || swOut.includes('__NEU_SW_PRECACHE__'))
+    throw new Error('sw.js template markers remained after replacement');
+  await fs.writeFile(path.join(DIST, 'sw.js'), swOut);
+
   console.log('dist ready');
+  console.log('  sw   ', swVersion, precache.length + ' precached');
   console.log('  shell', shellName, (shellMin.length / 1024).toFixed(1) + 'K raw');
   console.log('  game ', gameName, (gameMin.length / 1024).toFixed(1) + 'K raw');
   console.log('  gfx  ', gfxName, ((await fs.stat(path.join(DIST, 'assets', gfxName))).size / 1024).toFixed(1) + 'K raw');

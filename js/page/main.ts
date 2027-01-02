@@ -1362,29 +1362,204 @@
 
 /* ── install (D6) ───────────────────────────────────────────────
    Chrome and Edge offer one beforeinstallprompt. Keep it and show the
-   footer button; hide it again once installed, or when already standalone. */
+   footer button; hide it again once installed, or when already standalone.
+   On iOS Safari (no beforeinstallprompt) show the footer button, optional
+   bottom pill, and an Add-to-Home-Screen guide sheet. */
 (function install() {
   var btn = document.getElementById('installBtn');
-  if (!btn) return;
-  var deferred = null;
+  var bar = document.getElementById('iosInstallBar');
+  var barOpen = document.getElementById('iosInstallOpen');
+  var barClose = document.getElementById('iosInstallClose');
+  var sheet = document.getElementById('iosInstall');
+  var sheetX = document.getElementById('iosInstallSheetX');
+  var sheetDone = document.getElementById('iosInstallDone');
+  var sheetNote = document.getElementById('iosInstallNote');
+  var sheetCopy = document.getElementById('iosInstallCopy');
+  var DISMISS_KEY = 'neu_ios_install_dismissed';
+  var deferred: any = null;
+  var lastFocus: any = null;
+  var copyTimer: any = null;
+
   function standalone() {
-    return !!((window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone);
+    return !!((window.matchMedia && matchMedia('(display-mode: standalone)').matches) || (navigator as any).standalone);
   }
-  function drop() { deferred = null; btn.hidden = true; }
+  function isIOS() {
+    var ua = navigator.userAgent || '';
+    var platform = navigator.platform || '';
+    var touch = navigator.maxTouchPoints || 0;
+    return /iPad|iPhone|iPod/.test(ua) || (platform === 'MacIntel' && touch > 1);
+  }
+  function isInAppOrNonSafariIOS() {
+    if (!isIOS()) return false;
+    var ua = navigator.userAgent || '';
+    return /CriOS|FxiOS|EdgiOS|OPiOS|Instagram|FBAN|FBAV|TikTok|BytedanceWebview|Discord|Line\/|Twitter|Snapchat/i.test(ua) || !/Safari/i.test(ua);
+  }
+  function reducedMotion() {
+    var N = (window as any).NEU;
+    if (N && N.motion && typeof N.motion.reduced === 'function') return !!N.motion.reduced();
+    return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
+  function readDismissed() {
+    try { return localStorage.getItem(DISMISS_KEY) === '1'; } catch (e) { return false; }
+  }
+  function saveDismissed() {
+    try { localStorage.setItem(DISMISS_KEY, '1'); } catch (e) {}
+  }
+  function cleanUrl() {
+    var href = (location && location.href) || 'https://www.neu.ac/';
+    try {
+      var u = new URL(href);
+      u.searchParams.delete('install');
+      return u.toString();
+    } catch (e) {
+      return href.replace(/([?&])install=1(&|$)/, function (_, p1, p2) {
+        return p2 === '&' ? p1 : '';
+      }) || 'https://www.neu.ac/';
+    }
+  }
+  function copyText(text, done) {
+    var cb = navigator.clipboard;
+    if (cb && typeof cb.writeText === 'function') {
+      cb.writeText(text).then(done, function () { fallbackCopy(text, done); });
+      return;
+    }
+    fallbackCopy(text, done);
+  }
+  function fallbackCopy(text, done) {
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+    } catch (e) {}
+    done();
+  }
+  function drop() {
+    deferred = null;
+    if (btn) btn.hidden = true;
+    if (bar) bar.hidden = true;
+  }
+  function openSheet() {
+    if (!sheet || !sheet.hidden) return;
+    lastFocus = document.activeElement;
+    if (sheetNote) sheetNote.hidden = !isInAppOrNonSafariIOS();
+    sheet.hidden = false;
+    if (reducedMotion() || typeof requestAnimationFrame !== 'function') {
+      sheet.classList.add('is-open');
+    } else {
+      requestAnimationFrame(function () {
+        if (sheet && !sheet.hidden) sheet.classList.add('is-open');
+      });
+    }
+    var target = sheetDone || sheetX;
+    if (target && typeof target.focus === 'function') {
+      try { target.focus({ preventScroll: true }); } catch (e) { try { target.focus(); } catch (e2) {} }
+    }
+  }
+  function closeSheet() {
+    if (!sheet || sheet.hidden) return;
+    sheet.classList.remove('is-open');
+    sheet.hidden = true;
+    var prev = lastFocus;
+    lastFocus = null;
+    if (prev && typeof prev.focus === 'function') {
+      try { prev.focus({ preventScroll: true }); } catch (e) { try { prev.focus(); } catch (e2) {} }
+    }
+  }
+
+  var ios = isIOS();
+  var webInstall = typeof (navigator as any).install === 'function';
+  if (!standalone()) {
+    if (btn && (ios || webInstall)) btn.hidden = false;
+    if (ios && bar && !readDismissed()) bar.hidden = false;
+    if (/[?&]install=1(?:&|$)/.test(location.search || '')) openSheet();
+  }
+
   window.addEventListener('beforeinstallprompt', function (e) {
     e.preventDefault();
     if (standalone()) return;
     deferred = e;
-    btn.hidden = false;
+    if (btn) btn.hidden = false;
   });
-  btn.addEventListener('click', function () {
-    if (!deferred) return;
-    var e = deferred;
-    e.prompt();
-    if (e.userChoice && e.userChoice.then) e.userChoice.then(drop, drop);
-    else drop();
+  if (btn) {
+    btn.addEventListener('click', function () {
+      if (deferred) {
+        var e = deferred;
+        e.prompt();
+        if (e.userChoice && e.userChoice.then) e.userChoice.then(drop, drop);
+        else drop();
+        return;
+      }
+      if (typeof (navigator as any).install === 'function') {
+        try {
+          var p = (navigator as any).install();
+          if (p && p.then) p.then(drop, function () {});
+          else drop();
+        } catch (err) {}
+        return;
+      }
+      if (ios && !standalone()) openSheet();
+    });
+  }
+  if (barOpen) barOpen.addEventListener('click', openSheet);
+  if (barClose) {
+    barClose.addEventListener('click', function () {
+      if (bar) bar.hidden = true;
+      saveDismissed();
+    });
+  }
+  if (sheet) {
+    sheet.addEventListener('click', function (e) {
+      var t = e.target as any;
+      if (t && ((t.getAttribute && t.getAttribute('data-ios-close')) || (t.closest && t.closest('[data-ios-close]')))) {
+        closeSheet();
+      }
+    });
+  }
+  if (sheetX) sheetX.addEventListener('click', closeSheet);
+  if (sheetDone) sheetDone.addEventListener('click', closeSheet);
+  if (sheetCopy) {
+    sheetCopy.addEventListener('click', function () {
+      var label = sheetCopy.getAttribute('data-label') || sheetCopy.textContent || 'Copy link';
+      sheetCopy.setAttribute('data-label', label);
+      copyText(cleanUrl(), function () {
+        sheetCopy.textContent = 'Copied!';
+        if (copyTimer) clearTimeout(copyTimer);
+        copyTimer = setTimeout(function () {
+          sheetCopy.textContent = label;
+          copyTimer = null;
+        }, 1800);
+      });
+    });
+  }
+  window.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && sheet && !sheet.hidden) {
+      e.preventDefault();
+      closeSheet();
+    }
   });
   window.addEventListener('appinstalled', drop);
+})();
+
+/* ── service worker ───────────────────────────────────────────── */
+(function registerSW() {
+  if (!('serviceWorker' in navigator) || !navigator.serviceWorker || !navigator.serviceWorker.register) return;
+  var proto = location.protocol;
+  var host = location.hostname;
+  if (proto !== 'https:' && host !== 'localhost' && host !== '127.0.0.1') return;
+  function reg() {
+    try {
+      var p = navigator.serviceWorker.register('./sw.js', { scope: './' });
+      if (p && p.catch) p.catch(function () {});
+    } catch (e) {}
+  }
+  if (document.readyState === 'complete') reg();
+  else window.addEventListener('load', reg);
 })();
 
 /* Honest deep-link banner: a link that names a room or encounter that

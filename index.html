@@ -2,10 +2,15 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>neu</title>
 <meta name="description" content="neu — a small corner of the internet.">
 <meta name="theme-color" content="#08080B">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="neu">
+<meta name="format-detection" content="telephone=no">
 <meta property="og:title" content="neu">
 <meta property="og:description" content="neu — a small corner of the internet.">
 <meta property="og:type" content="website">
@@ -33,6 +38,22 @@
 </script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2308080B'/%3E%3Ctext x='16' y='23' font-family='Georgia,serif' font-size='19' font-style='italic' text-anchor='middle' fill='%23EDE7DE'%3En%3C/text%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="apple-touch-startup-image" href="img/ios-splash/splash-750x1334.png" media="screen and (device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="img/ios-splash/splash-1125x2436.png" media="screen and (device-width: 375px) and (device-height: 812px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="img/ios-splash/splash-828x1792.png" media="screen and (device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="img/ios-splash/splash-1242x2688.png" media="screen and (device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="img/ios-splash/splash-1170x2532.png" media="screen and (device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="img/ios-splash/splash-1284x2778.png" media="screen and (device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="img/ios-splash/splash-1179x2556.png" media="screen and (device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="img/ios-splash/splash-1290x2796.png" media="screen and (device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="img/ios-splash/splash-1206x2622.png" media="screen and (device-width: 402px) and (device-height: 874px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="img/ios-splash/splash-1320x2868.png" media="screen and (device-width: 440px) and (device-height: 956px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="img/ios-splash/splash-1640x2360.png" media="screen and (device-width: 820px) and (device-height: 1180px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="img/ios-splash/splash-2360x1640.png" media="screen and (device-width: 820px) and (device-height: 1180px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)">
+<link rel="apple-touch-startup-image" href="img/ios-splash/splash-1668x2388.png" media="screen and (device-width: 834px) and (device-height: 1194px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="img/ios-splash/splash-2388x1668.png" media="screen and (device-width: 834px) and (device-height: 1194px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)">
+<link rel="apple-touch-startup-image" href="img/ios-splash/splash-2048x2732.png" media="screen and (device-width: 1024px) and (device-height: 1366px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
+<link rel="apple-touch-startup-image" href="img/ios-splash/splash-2732x2048.png" media="screen and (device-width: 1024px) and (device-height: 1366px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)">
 <link rel="manifest" href="manifest.json">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -52,7 +73,7 @@
   .boot, .ctl, .glass, .stars, .cue, .cat,
   .sans, .sword, .tbox, .chip, .panel, .keyobj,
   .bh, .dog, .dev, .chips, .dk, .quest, .quest__t,
-  .sleep, .tv, .pethand, .deck, .swfly, .eng, .sheetbox, .quiz, .fnf, .craft, .polt, .crack, .shop, .alpha { display: none !important; }
+  .sleep, .tv, .pethand, .deck, .swfly, .eng, .sheetbox, .quiz, .fnf, .craft, .polt, .crack, .shop, .alpha, .ios-bar, .ios-sheet { display: none !important; }
   body.is-booting { overflow: auto !important; }
   .lay, .el { opacity: 1 !important; transform: none !important; }
 </style></noscript>
@@ -532,6 +553,42 @@
 </section>
 
 </main>
+
+<!-- ═══ iOS install prompt ═════════════════════════════════════════ -->
+<div class="ios-bar" id="iosInstallBar" role="region" aria-label="Install neu" hidden>
+  <button type="button" class="ios-bar__main" id="iosInstallOpen">
+    <img src="apple-touch-icon.png" alt="" width="24" height="24" class="ios-bar__ico">
+    <span class="ios-bar__txt">Install</span>
+  </button>
+  <button type="button" class="ios-bar__x" id="iosInstallClose" aria-label="Dismiss install banner">&times;</button>
+</div>
+
+<div class="ios-sheet" id="iosInstall" role="dialog" aria-modal="true" aria-labelledby="iosInstallTitle" hidden>
+  <div class="ios-sheet__scrim" data-ios-close="1"></div>
+  <div class="ios-sheet__card">
+    <div class="ios-sheet__grab" aria-hidden="true"></div>
+    <div class="ios-sheet__head">
+      <img src="apple-touch-icon.png" alt="" width="48" height="48" class="ios-sheet__ico">
+      <div>
+        <h2 class="ios-sheet__h" id="iosInstallTitle">Install neu</h2>
+        <p class="ios-sheet__sub">Add to your Home Screen — fullscreen, offline, no PC needed.</p>
+      </div>
+      <button type="button" class="ios-sheet__x" id="iosInstallSheetX" aria-label="Close">&times;</button>
+    </div>
+    <ol class="ios-sheet__steps">
+      <li><span class="ios-sheet__n" aria-hidden="true">1</span><span>Tap <strong class="ios-sheet__keep">Share&nbsp;<svg class="ios-sheet__svg" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12"/><path d="m7 8 5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg></strong> in Safari's toolbar.</span></li>
+      <li><span class="ios-sheet__n" aria-hidden="true">2</span><span>Scroll down and tap <strong>Add to Home <span class="ios-sheet__keep">Screen&nbsp;<svg class="ios-sheet__svg" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M12 8v8"/><path d="M8 12h8"/></svg></span></strong>.</span></li>
+      <li><span class="ios-sheet__n" aria-hidden="true">3</span><span>Tap <strong>Add</strong> in the top right to install.</span></li>
+    </ol>
+    <div class="ios-sheet__note" id="iosInstallNote" hidden>
+      <p>Opened inside another app? Open <strong>www.neu.ac</strong> in <strong>Safari</strong> so "Add to Home Screen" appears.</p>
+      <button type="button" class="ios-sheet__copy" id="iosInstallCopy">Copy link</button>
+    </div>
+    <div class="ios-sheet__foot">
+      <button type="button" class="ios-sheet__done" id="iosInstallDone">Got it</button>
+    </div>
+  </div>
+</div>
 
 <!-- integrity: sha384 of the exact bytes at each pinned URL (ultraplan I1).
      three.module.js imports ./three.core.js, so the core is listed too.
