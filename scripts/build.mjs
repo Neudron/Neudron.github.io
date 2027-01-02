@@ -215,14 +215,17 @@ async function main() {
     outdir: path.join(DIST, 'assets'), entryNames: '[name].[hash]', chunkNames: 'shared-[hash]',
     metafile: true, logLevel: 'silent'
   });
-  /* Dynamic import('three') defeats tree-shaking: point scene.js's bare 'three' at a module of just the symbols scene.ts uses. */
+  /* Dynamic import('three') defeats tree-shaking: point scene.ts and js/dark/*.ts's bare 'three' at one module of just the symbols they use. */
   const sceneSrc = readSource(path.join(ROOT, 'js/page/scene.ts'));
-  const threeSyms = [...new Set([...sceneSrc.matchAll(/\bTHREE\.([A-Za-z0-9_]+)\b/g)].map((m) => m[1]))].sort();
+  const darkFiles = (await fs.readdir(path.join(ROOT, 'js/dark'))).filter((f) => f.endsWith('.ts') && !f.endsWith('.d.ts')).sort();
+  const darkSrcs = darkFiles.map((f) => readSource(path.join(ROOT, 'js/dark', f)));
+  const threeSyms = [...new Set([sceneSrc, ...darkSrcs].flatMap((s) => [...s.matchAll(/\bTHREE\.([A-Za-z0-9_]+)\b/g)].map((m) => m[1])))].sort();
+  const threeImporterRe = /(?:^|[/\\])js[/\\](?:page[/\\]scene|dark[/\\][^/\\]+)\.ts$/;
   const threePlugin = {
     name: 'neu-three-treeshake',
     setup(b) {
       b.onResolve({ filter: /^three$/ }, (args) =>
-        args.namespace !== 'neu-three' && /(?:^|[/\\])scene\.js$/.test(args.importer)
+        args.namespace !== 'neu-three' && threeImporterRe.test(args.importer)
           ? { path: 'three-used', namespace: 'neu-three' } : null);
       b.onLoad({ filter: /^three-used$/, namespace: 'neu-three' }, () => ({
         contents: 'export { ' + threeSyms.join(', ') + ' } from "three";', resolveDir: ROOT, loader: 'js' }));
@@ -231,9 +234,12 @@ async function main() {
   const scenePromise = build({
     plugins: [threePlugin],
     absWorkingDir: ROOT,
-    stdin: { contents: sceneSrc, resolveDir: path.join(ROOT, 'js/page'), sourcefile: 'js/page/scene.js', loader: 'js' },
+    entryPoints: {
+      scene: path.join(ROOT, 'js/page/scene.ts'),
+      dark3d: path.join(ROOT, 'js/dark/index.ts')
+    },
     outdir: path.join(DIST, 'assets'),
-    entryNames: 'scene.[hash]',
+    entryNames: '[name].[hash]',
     chunkNames: 'scene-chunk-[hash]',
     bundle: true,
     splitting: true,
@@ -291,12 +297,19 @@ async function main() {
   const shellParts = [{ file: 'scripts/prelude.js', src: prelude }, ...concatParts(SHELL)];
   const shellJoined = joinParts(shellParts);
 
-  const pixiBuild = await pixiPromise;
+  const [pixiBuild, scene] = await Promise.all([pixiPromise, scenePromise]);
   const pixiOut = (re, label) => {
     const hit = Object.keys(pixiBuild.metafile.outputs).filter((f) => re.test(f));
     if (hit.length !== 1) throw new Error('expected one ' + label + ' output, got: ' + hit.join(', '));
     return hit[0];
   };
+  const sceneOut = (re, label) => {
+    const hit = Object.keys(scene.metafile.outputs).filter((f) => re.test(f));
+    if (hit.length !== 1) throw new Error('expected one ' + label + ' output, got: ' + hit.join(', '));
+    return hit[0];
+  };
+  const sceneName = path.basename(sceneOut(/assets\/scene\.[A-Z0-9]+\.js$/, 'scene entry'));
+  const dark3dName = path.basename(sceneOut(/assets\/dark3d\.[A-Z0-9]+\.js$/, 'dark3d entry'));
   const gfxEntry = pixiOut(/assets\/gfx\.[A-Z0-9]+\.js$/, 'gfx entry');
   const pageEntry = pixiOut(/assets\/page\.[A-Z0-9]+\.js$/, 'page entry');
   /* esbuild splitting emits one shared chunk per module group, not one file. */
@@ -324,6 +337,7 @@ async function main() {
   const gameName = 'game.' + hash(gameMin) + '.js';
 
   const shellSrc = 'window.__NEU_PAGE_GFX_URL__ = "./' + pageGfxName + '";\n' +
+    'window.__NEU_DARK3D_URL__ = "/assets/' + dark3dName + '";\n' +
     'window.__NEU_GAME_URL__ = "assets/' + gameName + '";\n' +
     shellJoined;
   assertNoGeneratedOriginal('shell bundle', shellSrc);
@@ -336,22 +350,18 @@ async function main() {
   const shellTr = await shellTrPromise;
   const shellMin = shellTr.code;
   const shellName = 'shell.' + hash(shellMin) + '.js';
-  /* shell parts start after the two window.* header lines joinParts did not
+  /* shell parts start after the three window.* header lines joinParts did not
      count; shift segment lines back by remapping against parts whose
      startLine was computed inside joinParts from its own text start. The
-     two header lines precede every part, so adjust before remap. */
-  for (const part of shellParts) part.startLine += 2;
-  const [scene, [styleName, gameCssName]] = await Promise.all([
-    scenePromise,
+     three header lines precede every part, so adjust before remap. */
+  for (const part of shellParts) part.startLine += 3;
+  const [[styleName, gameCssName]] = await Promise.all([
     cssPromise,
     staticPromise,
     gameWritePromise,
     writeAsset('assets', shellName, shellMin + '\n//# sourceMappingURL=' + shellName + '.map\n'),
     writeAsset('assets', shellName + '.map', JSON.stringify(remapConcatMap(shellTr.map, shellParts, shellName)))
   ]);
-  const entry = Object.keys(scene.metafile.outputs).find((f) => /assets\/scene\.[A-Z0-9]+\.js$/.test(f));
-  if (!entry) throw new Error('scene entry missing from esbuild output');
-  const sceneName = path.basename(entry);
 
   html = html.replace(/\n<link rel="preconnect" href="https:\/\/cdn\.jsdelivr[^>]*>\n/, '\n');
   const imStart = html.indexOf('<!-- integrity:');
@@ -380,6 +390,7 @@ async function main() {
   console.log('  page ', pageGfxName, ((await fs.stat(path.join(DIST, 'assets', pageGfxName))).size / 1024).toFixed(1) + 'K raw');
   console.log('  shared pixi x' + sharedFiles.length, ((await Promise.all(sharedFiles.map(async (f) => (await fs.stat(path.join(DIST, 'assets', path.basename(f)))).size))).reduce((a, b) => a + b, 0) / 1024).toFixed(1) + 'K raw');
   console.log('  scene', sceneName, ((await fs.stat(path.join(DIST, 'assets', sceneName))).size / 1024).toFixed(1) + 'K raw');
+  console.log('  dark3d', dark3dName, ((await fs.stat(path.join(DIST, 'assets', dark3dName))).size / 1024).toFixed(1) + 'K raw');
   for (const m of (await fs.readdir(path.join(DIST, 'assets'))).filter((f) => f.endsWith('.map')).sort())
     console.log('  map  ', m, (((await fs.stat(path.join(DIST, 'assets', m))).size) / 1024).toFixed(1) + 'K');
 }
