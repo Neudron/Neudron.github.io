@@ -2,14 +2,14 @@
 import { makeSim } from './sim.ts';
 import { makeScene } from './scene.ts';
 import { makeSound } from './sound.ts';
-import { BREAKERS, DOOR, PATROL } from './map.ts';
+import { BREAKERS, DOOR, GRILLES, PATROL, cellOf, sees, zone } from './map.ts';
 import type { Input } from './sim.ts';
 
 const N: any = (window as any).NEU;
 const SAYS = ['it says you are early. it does not say what for.', 'something behind it is counting. it is not counting up.', 'the wall is warm. that is not how walls work.', 'the handle turns now. it was always going to.'];
-/** the first time it has you there is no scream, only the light going; the second time you see its face. Never again after that. */
+/** the first time it has you there is no scream, it only takes you along; the second time you see its face. Never again after that. */
 const SCREAM = 1;
-const KEYS = ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift', 'z', 'e', 'f', 'x', 'escape'];
+const KEYS = ['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift', ' ', 'z', 'e', 'f', 'x', 'escape'];
 
 export interface Opts {
   /** no keys, mouse or pause: a script drives it */ driven?: boolean;
@@ -36,9 +36,9 @@ export async function open(opts: Opts = {}) {
   dk.append(box); dk.classList.add('is-3d'); dk.hidden = false; document.body.classList.add('is-playing');
   if (sim.done()) { if (sim.thrown[0]) scene.ripple(); scene.sit(sim.wake.x, sim.wake.z); }
 
-  const I: Input = { fwd: 0, side: 0, run: false, yaw: 0 }, key: Record<string, boolean> = {};
+  const I: Input = { fwd: 0, side: 0, run: false, yaw: Math.PI / 2 }, key: Record<string, boolean> = {};
   let pitch = 0, raf = 0, last = performance.now(), hide = 0, capHide = 0, out = 0, veil = 0, held = false, paused = false, locked = false, gone = false, quake = 14;
-  let wantSwing = false, swingCd = 0, tookClicker = false;
+  let told = false, wantSwing = false, swingCd = 0, tookClicker = false;
   let each: ((dt: number) => void) | null = null, after: (() => void) | null = null;
   const say = (s: string, ms = 4200) => { sub.textContent = s; sub.classList.toggle('is-on', !!s); clearTimeout(hide); hide = window.setTimeout(() => sub.classList.remove('is-on'), ms); };
   /** directional sound captions when settings "sound captions" is on */
@@ -101,6 +101,7 @@ export async function open(opts: Opts = {}) {
     if (k === 'z' || k === 'e') I.use = true;
     if (k === 'f') wantSwing = true;
     if (k === 'x') I.lamp = true;
+    if (k === ' ') I.jump = true;
     if (k === 'escape') { e.stopPropagation(); pause(); }
   };
   const turn = (e: MouseEvent) => { if (document.pointerLockElement !== cv) return; I.yaw -= e.movementX * 0.0024; pitch = Math.max(-1.3, Math.min(1.3, pitch - e.movementY * 0.0024)); };
@@ -143,10 +144,10 @@ export async function open(opts: Opts = {}) {
     }
     const used = !!I.use, askedSwing = wantSwing;
     if (opts.driven || !N.tboxOpen?.()) sim.step(dt, I);   /* the textbox stops the room, as it always did */
-    I.use = I.lamp = wantSwing = false;
+    I.use = I.lamp = I.jump = wantSwing = false;
     let handledUse = false;
     for (const e of sim.ev.splice(0)) {
-      if (e.k === 'breaker' || e.k === 'locked' || e.k === 'open') handledUse = true;
+      if (e.k === 'breaker' || e.k === 'locked' || e.k === 'open' || e.k === 'grille' || e.k === 'bolted') handledUse = true;
       on(e.k, e.n);
     }
     if (gone) return;
@@ -159,25 +160,43 @@ export async function open(opts: Opts = {}) {
       cue('wax-free clicker taken', undefined, undefined, 1600);
     }
     if (after) after(); if (veil > 0) { veil = Math.max(0, veil - dt / 2.5); scene.fx.fade = veil; }
+    if (!told && ['water', 'stacks'].includes(zone(...cellOf(sim.you.x, sim.you.z)))) { told = true; say((document.querySelector('#neuTouch[data-state="full"]:not([hidden])') ? 'JUMP' : 'space') + ' to hop, and to pull yourself up.', 5200); }
     /* a long way off, something heavy comes down; dust here. Never while it has you, never after the door */
     if ((quake -= dt) <= 0 && !sim.open && !sim.caught) { quake = 17 + Math.random() * 17; const a = Math.random() * 6.28; snd.thud(sim.you.x + Math.cos(a) * 15, sim.you.z + Math.sin(a) * 15); scene.quake(); cue('something heavy, far off', undefined, undefined, 1800); }
     box.classList.toggle('is-out', !sim.lit());
     const f = sim.foe;
     sub.style.visibility = N.tboxOpen?.() ? 'hidden' : '';
-    snd.frame(dt, { x: sim.you.x, z: sim.you.z, yaw: I.yaw }, { foe: { x: f.x, z: f.z, d: f.d, hums: sim.hums() }, hush: sim.through || (sim.caught > 0 && !scene.fx.face), lamp: { lit: sim.lit() && scene.fx.want > 0.3, heat: sim.lamp.heat }, duct: sim.you.duct, live: BREAKERS.map((b, k) => ({ x: b.x, z: b.z, on: sim.thrown[k] })) });
+    const heard = snd.frame(dt, { x: sim.you.x, z: sim.you.z, yaw: I.yaw }, { foe: { x: f.x, z: f.z, d: f.d, hums: sim.hums() }, hush: sim.through || (sim.caught > 0 && !scene.fx.face && !(scene.fx.drag && sim.caught > 0.25)), still: sim.caught > 0 || (f.d < 14 && (f.held || f.mood === 'stand') && sees(f.x, f.z, sim.you.x, sim.you.z)), dread: sim.dread(), lamp: { lit: sim.lit() && scene.fx.want > 0.3, heat: sim.lamp.heat }, duct: sim.you.duct, live: BREAKERS.map((b, k) => ({ x: b.x, z: b.z, on: sim.thrown[k] })) });
+    if (heard) cue(...heard);
     scene.draw(dt, look());
     for (const q of scene.flips) { snd.play('switch', { x: q.x, z: q.z, v: 0.6, wet: 0.9 }); cue('switch clicks', q.x, q.z, 1200); }
   }
   /** one step of its: a weight, then wire. Louder than your own, or nobody turns round */
   const scrape = (x: number, z: number) => { snd.play('knock', { x, z, v: 2.4, rate: 0.5, wet: 0.5, low: 700 }); snd.play('wire', { x, z, v: 1.6, wet: 0.7, len: 0.34, at: 0.03 }); };
+  /** sheet metal, hit from the other side */
+  const slam = (x: number, z: number, v: number, y = 0.6) => { snd.play('clunk', { x, z, y, v, rate: 0.62, wet: 0.9 }); snd.play('knock', { x, z, y, v: v * 1.2, rate: 0.42, wet: 0.7, low: 900, at: 0.02 }); snd.play('wire', { x, z, y, v: v * 0.4, rate: 0.7, wet: 0.8, len: 0.5, at: 0.06 }); };
   function on(k: string, n: number) {
     const f = sim.foe, y = sim.you;
-    if (k === 'step') snd.play('step', { v: y.duct ? 0.25 : n ? 0.6 : 0.34, rate: y.duct ? 0.8 : 1, wet: 0.35 });
+    if (k === 'step' && n === 2) snd.play('drip', { v: 0.5, rate: 0.45 + Math.random() * 0.1, wet: 0.5 });
+    else if (k === 'step') snd.play('step', { v: y.duct ? 0.25 : n ? 0.6 : 0.34, rate: y.duct ? 0.8 : 1, wet: 0.35 });
+    else if (k === 'foestep' && n === 1) { snd.play('knock', { x: f.x, z: f.z, y: 0.3, v: 1.9, rate: 0.85, wet: 0.5, low: 1500 }); snd.play('wire', { x: f.x, z: f.z, y: 0.3, v: 1.7, rate: 0.8, wet: 0.6, len: 0.5, at: 0.05 }); cue('crawling, in the vent', f.x, f.z, 1400); }
+    else if (k === 'foestep' && n === 2) { snd.play('drip', { x: f.x, z: f.z, v: 2.6, rate: 0.35, wet: 0.8 }); snd.play('wire', { x: f.x, z: f.z, v: 0.7, rate: 0.6, wet: 0.8, len: 0.3 }); cue('wading', f.x, f.z, 1400); }
+    else if (k === 'bang') { slam(f.x, f.z, f.d < 6 ? 2.2 : 1.5); if (f.d < 7) scene.land(f.d < 4); cue('it hits the wall', f.x, f.z, 1400); }
+    else if (k === 'hop') snd.play('step', { v: 0.5, rate: 0.8, wet: 0.3 });
+    else if (k === 'climb') { snd.play('step', { v: 0.6, rate: 0.6, wet: 0.4 }); snd.play('creak', { v: 0.35, rate: 0.8, wet: 0.5, len: 0.7, at: 0.25 }); snd.play('breath', { v: 0.24, rate: 1.05, wet: 0.1, len: 0.6, at: 0.3 }); }
+    else if (k === 'land') { scene.land(!!n); snd.play('step', { v: n ? 1.1 : 0.7, rate: 0.66, wet: 0.5 }); if (n) snd.play('knock', { v: 0.7, rate: 0.6, wet: 0.7 }); sim.hear(n ? 12 : 5); }
+    else if (k === 'splash') { scene.land(true); for (let i = 0; i < 5; i++) snd.play('drip', { v: 0.7, rate: 0.28 + i * 0.09, wet: 0.9, at: i * 0.05 }); snd.play('breath', { v: 0.5, rate: 1.4, wet: 0.2, len: 0.6, at: 0.2 }); sim.hear(20); cue('splash'); }
+    else if (k === 'grille' || k === 'bolted') {
+      const g = GRILLES[n]; swingCd = 0.38; scene.swing(g.x, 0.6, g.z, 'metal');
+      slam(g.x, g.z, k === 'grille' ? 1.1 : 0.6); if (k === 'grille') snd.play('glass', { x: g.x, z: g.z, v: 0.5, rate: 0.5, wet: 0.7, at: 0.35 }); else say('bolted from the other side.');
+      sim.hear(16); cue(k === 'grille' ? 'the grille comes off' : 'the grille holds', g.x, g.z);
+    }
     else if (k === 'foestep') { scrape(f.x, f.z); cue('wire footsteps', f.x, f.z, 1400); }
     else if (k === 'breath') { snd.play('breath', { x: f.x, z: f.z, v: 1.3, rate: 0.7, wet: 0.6 }); cue('breathing', f.x, f.z, 1600); }
     else if (k === 'sign') {
       const { x, z } = sim.sign;
-      if (n === 0) { scrape(x, z); cue('one footstep', x, z); }
+      if (n === 4) { for (let i = 0; i < 4; i++) snd.play('knock', { x: x + Math.sin(I.yaw) * i * -0.7, z: z + Math.cos(I.yaw) * i * -0.7, y: 1.5, v: 1.5, rate: 0.7, wet: 0.5, low: 1100, at: i * 0.36 }); cue('something on the roof of the vent', x, z); }
+      else if (n === 0) { scrape(x, z); cue('one footstep', x, z); }
       else if (n === 1) { snd.play('switch', { x, z, v: 1.8, rate: 0.8, wet: 0.7 }); cue('switch snaps', x, z); }
       else if (n === 2) { snd.play('creak', { x, z, v: 1, rate: 0.5, wet: 0.8, len: 1.1 }); cue('metal drags', x, z); }
       else { snd.play('breath', { x, z, v: 1.3, rate: 0.66, wet: 0.6 }); cue('breathing', x, z); }
@@ -198,7 +217,7 @@ export async function open(opts: Opts = {}) {
     else if (k === 'found') opts.found?.();
     else if (k === 'lampout') { snd.play('glass', { v: 0.35, wet: 0.3 }); cue('lamp dies'); }
     else if (k === 'lampin') { snd.play('switch', { v: 0.4 }); cue('lamp hums back'); }
-    else if (k === 'caught') { scene.fx.face = n === SCREAM; if (n === SCREAM) { snd.shriek(); cue('shriek'); } else { snd.cut(); scene.fx.fade = 1; cue('silence'); } }
+    else if (k === 'caught') { scene.fx.face = n === SCREAM; scene.fx.drag = !n; if (n === SCREAM) { snd.shriek(); cue('shriek'); } else if (!n) { snd.play('knock', { v: 1.2, rate: 0.5, wet: 0.5 }); snd.play('breath', { v: 0.7, rate: 1.5, wet: 0.2, len: 0.5 }); for (let i = 0; i < 4; i++) snd.play('creak', { v: 0.5, rate: 0.42, wet: 0.4, low: 1300, len: 0.8, at: 0.4 + i * 0.5 }); cue('it has your foot'); } else { snd.cut(); scene.fx.fade = 1; cue('silence'); } }
     else if (k === 'back') { veil = 1; scene.change(sim.times, y.x, y.z); if (sim.times >= 1) snd.play('knock', { x: PATROL[sim.times % PATROL.length].x, z: PATROL[sim.times % PATROL.length].z, v: 0.6, rate: 0.72, wet: 1, at: 0.65 }); }
     else if (k === 'locked') { swingCd = 0.36; snd.play('clunk', { v: 0.45, rate: 1.35 }); snd.play('knock', { x: DOOR.x, z: DOOR.z, v: 0.55, rate: 0.85, at: 0.03 }); scene.swing(DOOR.x - 0.1, 1.25, DOOR.z, 'door', -1, 0); say(opts.endless ? 'the handle does not turn.' : 'gummed shut with wax. four contacts dead.'); cue('handle rattles'); }
     else if (k === 'through') { if (!tookClicker && !opts.endless) { tookClicker = true; scene.takeClicker(); } scene.fx.fade = 1; snd.cut(); if (!opts.endless) say('wax free. you take the clicker.', 1600); if (opts.through) opts.through(); else out = window.setTimeout(close, 1200); }

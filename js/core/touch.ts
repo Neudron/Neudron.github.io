@@ -83,7 +83,7 @@
     dark: {
       a: { key: 'z', label: 'HIT',  sub: 'Z' },
       b: { key: 'x', label: 'LAMP', sub: 'X' },
-      x: null,
+      x: { key: ' ', label: 'JUMP', sub: '⎵' },
       y: null
     },
     /* out of the dark, on the page: nothing to do but reach the switch */

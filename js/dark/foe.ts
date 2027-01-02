@@ -29,6 +29,31 @@ function bundle(len: number, n: number, amp: number, r = 0.015, up = false): any
   for (let k = 0; k < n; k++) l.push(wire(V(0, 0, 0), e, amp * (0.5 + rnd() * 0.8), r * (0.7 + rnd() * 0.7), 1 + rnd() * 2, k % 3 ? 0 : 0.16));
   return join(l);
 }
+/** a knot of it, growing out of a wall: +z is into the room */
+export function tangle(): any {
+  const l: any[] = [];
+  for (let k = 0; k < 7; k++) {
+    const a = rnd() * 6.28, b = a + (rnd() - 0.5) * 2, r = 0.25 + rnd() * 0.55;
+    l.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(0, 0, 0), V(Math.cos(a) * r * 0.4, Math.sin(a) * r * 0.4, 0.05 + rnd() * 0.1), V(Math.cos(b) * r * 0.8, Math.sin(b) * r * 0.8, 0.03), V(Math.cos(b) * r, Math.sin(b) * r, 0.02 + rnd() * 0.14)]), 8, 0.008 + rnd() * 0.013, 3));
+  }
+  return join(l);
+}
+/** the others who were early. Burnt out: they sit, or stand in the water. The head is its own piece, it turns when you do not look */
+export function husk(sits: boolean) {
+  const skin = new THREE.MeshPhongMaterial({ color: '#29242e', specular: '#6f6876', shininess: 20 }), black = new THREE.MeshBasicMaterial({ color: 0 }), root = new THREE.Group(), w: any[] = [], c: any[] = [];
+  const part = (a: any, b: any, n: number, amp: number, r: number) => { for (let k = 0; k < n; k++) w.push(wire(a, b, amp * (0.5 + rnd() * 0.8), 0.009 + rnd() * 0.008, 1 + rnd() * 2, k % 3 ? 0 : 0.14)); c.push(new THREE.TubeGeometry(new THREE.LineCurve3(a, b), 1, r, 6)); };
+  const h = sits ? 0.52 : 1.3, top = V(0, h + 0.72, sits ? -0.16 : -0.05); part(V(0, h, 0.05), top, 9, 0.11, 0.085); part(V(-0.28, top.y - 0.03, top.z), V(0.28, top.y - 0.05, top.z), 4, 0.04, 0.03);
+  for (const s of [-1, 1]) {
+    const sh = V(s * 0.27, top.y - 0.04, top.z), kn = sits ? V(s * 0.15, 0.53, -0.46) : V(s * 0.13, 0.66, -0.02), el = sits ? V(s * 0.33, 0.82, -0.14) : V(s * 0.33, top.y - 0.62, 0.02);
+    part(V(s * 0.1, h, 0.04), kn, 4, 0.035, 0.036); part(kn, V(s * 0.15, 0.03, sits ? -0.42 : 0), 4, 0.028, 0.026); part(sh, el, 4, 0.03, 0.026); part(el, sits ? V(s * 0.17, 0.57, -0.5) : V(s * 0.3, top.y - 1.24, -0.03), 4, 0.026, 0.02);
+  }
+  for (const [g, m] of [[join(w), skin], [join(c), black]] as const) { const o = new THREE.Mesh(g, m); o.castShadow = true; root.add(o); }
+  const head = new THREE.Group(); head.position.copy(top); root.add(head);
+  const neck = new THREE.Mesh(join([wire(V(0, 0, 0), V(0.02, 0.2, 0), 0.03, 0.012, 2), wire(V(0, 0, 0), V(-0.02, 0.22, 0), 0.03, 0.012, 1), new THREE.CylinderGeometry(0.1, 0.07, 0.16, 8).translate(0, 0.2, 0)]), skin);
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.19, 10, 8), new THREE.MeshPhongMaterial({ color: '#060508', specular: '#2b2830', shininess: 60, flatShading: true })); bulb.position.set(0, 0.45, 0); bulb.scale.y = 1.28; bulb.castShadow = true;
+  const hole = new THREE.Mesh(new THREE.CircleGeometry(0.085, 7), black); hole.position.set(0.03, 0.47, -0.192); hole.rotation.y = Math.PI; head.add(neck, bulb, hole); head.rotation.z = (rnd() - 0.5) * 0.5;
+  return { root, head };
+}
 export function makeFoe() {
   /* oxidized charred copper-slate wire: catches cold rim glints from the lamp and pilot lights so the silhouette
      reads cleanly in mid/close/duct views without ever emitting red anger light (fear rule 8). */
@@ -95,6 +120,12 @@ export function makeFoe() {
     const e = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.024, 0.012), eye);
     e.position.set(s * 0.056, 0.265 + dy, -0.196); e.rotation.z = rz; head.add(e); eyes.push(e);
   }
+  /* and lower down, where the neck of the glass is: a jaw on wires. It comes open slowly while you hold the lamp on it */
+  const jaw = new THREE.Group(), teeth = new THREE.MeshPhongMaterial({ color: '#2b262b', specular: '#8b8378', shininess: 30 }); jaw.position.set(0.006, 0.212, -0.07); head.add(jaw);
+  { const m = new THREE.Mesh(new THREE.SphereGeometry(0.1, 9, 8), black); m.scale.set(0.86, 1.15, 1); m.position.y = -0.1; jaw.add(m);
+    const l: any[] = []; for (let k = 0; k < 9; k++) { const a = (k - 4) * 0.3 + (rnd() - 0.5) * 0.1, r = 0.108, x = Math.sin(a) * r * 0.86, z = -Math.cos(a) * r, e = [0.19, 0.07, 0.11, 0.21, 0.06, 0.15, 0.09, 0.2, 0.12][k]; l.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(x, 0.02, z), V(x * 1.08 + (rnd() - 0.5) * 0.02, -e * 0.5, z * 1.06), V(x * 0.9 + (rnd() - 0.5) * 0.06, -e, z * 0.98)]), 5, 0.0034, 3)); }
+    for (let k = 0; k < 7; k++) { const a = (k - 3) * 0.36, x = Math.sin(a) * 0.07, z = -Math.cos(a) * 0.085; l.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(x, -0.205, z * 0.7), V(x * 1.2, -0.17, z * 1.05), V(x * 1.1, -0.13 - rnd() * 0.02, z * 1.16)]), 4, 0.004, 3)); }
+    jaw.add(new THREE.Mesh(join(l), teeth)); }
   const glow = new THREE.PointLight('#ffdca6', 0, 6, 2); glow.position.set(0.05, -0.12, -0.42); head.add(glow);
 
   const limb = (s: number) => {
@@ -123,40 +154,45 @@ export function makeFoe() {
   };
   const L = limb(-1), Rr = limb(1);
   const P0: Record<string, number> = { lean: 0, drop: 0, arm: 0, bend: 0, nod: 0, roll: 0, step: 0.3 };
-  let held = -1, wasHeld = false, lookTicks = 0, lookTilt = 0;
+  let held = -1, old = 0, gape = 0, wasHeld = false, lookTicks = 0, lookTilt = 0;
   /** t in seconds. The pose changes in irregular puppet steps and holds between.
       When held in your light it hangs dead-still; only after you look away and catch it again does its broken head tick crooked. */
-  function pose(t: number, f: Foe, still = false, has = false) {
-    root.visible = f.mood !== 'off' && f.mood !== 'gone'; root.position.set(f.x, 0, f.z); root.rotation.y = f.yaw;
+  /** grown: 0..1, longer in the arm and lower in the back with every breaker. drag: it has you by the foot */
+  function pose(t: number, f: Foe, still = false, has = false, grown = 0, drag = false) {
+    root.visible = f.mood !== 'off' && f.mood !== 'gone';
+    const jump = Math.hypot(f.x - root.position.x, f.z - root.position.z) > 1.2;   /* it was put somewhere else */
     const hunt = f.mood === 'hunt', peer = f.mood === 'peer', stand = f.mood === 'stand';
     if (f.held && !wasHeld && !still && !has) { lookTicks++; lookTilt = (lookTicks % 2 ? 1 : -1) * (0.12 + (lookTicks % 3) * 0.08); head.rotation.z = P0.roll * 0.65 + lookTilt; }
-    wasHeld = f.held;
+    wasHeld = f.held; { const dt = Math.max(0, Math.min(0.1, t - old)); old = t; gape += ((has || drag ? 1 : f.held ? 0.95 : hunt || peer ? 0.6 : 0.06) - gape) * Math.min(1, dt * (has ? 14 : f.held ? 0.7 : 4)); jaw.scale.set(0.7 + gape * 0.3, 0.12 + gape * 1.05, 0.75 + gape * 0.25); }
     const k = Math.floor(t * (hunt ? 12.5 : 8.5) + (still ? 0 : Math.sin(t * 2.7) * 0.45));
     for (let i = 0; i < eyes.length; i++) {
       const e = eyes[i];
-      const sc = has ? 0.75 : Math.max(1.3, Math.min(3, f.d / 3.6)); e.scale.set(sc * (i ? 0.9 : 1.05), sc, 1);
+      const sc = has ? 0.75 : Math.max(1.3, Math.min(3, f.d / 3.6)); e.scale.set(sc * (i ? 0.62 : 1.1), sc * (i ? 0.62 : 1.1), 1);
     }
     rim.visible = has;   /* otherwise the bulb is a hole in whatever is behind it, and two lights */
     const showEyes = has || f.held || hunt || peer || stand;
     for (const e of eyes) e.visible = showEyes;   /* roaming it has no eyes, only an outline */
     glow.intensity = has ? 2.2 : 0;   /* your own lamp, caught under its chin. Never red: fear rule 8 */
-    if (k === held || (f.held && !has)) return;                        /* in the light it hangs dead-still */
-    held = k;
+    if (!jump && (k === held || (f.held && !has))) return;             /* in the light it hangs dead-still */
+    held = k; root.position.set(f.x, f.y + (f.hang ? 3 : 0), f.z); root.rotation.set(0, f.yaw, f.hang ? Math.PI : 0);   /* it does not glide: it is here, and then it is there */
     /* peer folds down to the 1.15 m duct mouth: head near 0.72 m eye line, splayed hands braced wide around the opening */
-    const want = has ? { lean: 0.58, drop: 0.4, arm: 1.7, bend: 1.1, nod: 0.42, roll: 0.14, step: 0 } : hunt ? { lean: 0.5, drop: 0.1, arm: 0.42, bend: 0.3, nod: 0.45, roll: 0.1, step: 0.85 } : peer ? { lean: 2.4, drop: 0.5, arm: 1.6, bend: 0.1, nod: 2.3, roll: Math.min(0.95, 0.3 + f.t * 0.3), step: 0 } : { lean: 0.08, drop: 0, arm: 0.04, bend: 0.1, nod: 0.12, roll: stand ? 0.42 : 0.16, step: 0.36 };
-    for (const n in P0) P0[n] += (want[n as keyof typeof want] - P0[n]) * (peer ? 0.18 : has ? 0.8 : 0.42);
+    const want = drag ? { lean: 1.05, drop: 0.5, arm: 0.95, bend: 0.1, nod: 1.1, roll: 0.5, step: 0.7 } : f.flat ? { lean: 1.42, drop: 0, arm: 1.4, bend: 0.35, nod: 1.5, roll: 0.4, step: 0.9 } : f.hang ? { lean: 0.12, drop: 0, arm: 2.9, bend: 0.15, nod: 0.2, roll: 0.62, step: 0 } : has ? { lean: 0.58, drop: 0.4, arm: 1.7, bend: 1.1, nod: 0.42, roll: 0.14, step: 0 } : hunt ? { lean: 0.5, drop: 0.1, arm: 0.42, bend: 0.3, nod: 0.45, roll: 0.1, step: 0.85 } : peer ? { lean: 2.4, drop: 0.5, arm: 1.6, bend: 0.1, nod: 2.3, roll: Math.min(0.95, 0.3 + f.t * 0.3), step: 0 } : { lean: 0.08 + grown * 0.42, drop: grown * 0.12, arm: 0.04, bend: 0.1, nod: 0.12 + grown * 0.4, roll: (stand ? 0.42 : 0.16) + grown * 0.2, step: 0.36 };
+    for (const n in P0) P0[n] += (want[n as keyof typeof want] - P0[n]) * (jump ? 1 : peer ? 0.18 : has ? 0.8 : 0.42);
     const s = Math.sin(f.walked / 1.15 * Math.PI), c = Math.cos(f.walked / 1.15 * Math.PI), tw = still ? 0 : (rnd() - 0.5) * (hunt ? 0.22 : 0.065), bow = P0.drop * 2.1;
-    hips.position.y = 1.42 - P0.drop - Math.abs(c) * 0.05 * P0.step * 2;
+    hips.position.y = (f.flat ? 0.42 : f.hang ? 0.44 : 1.42) - P0.drop - Math.abs(c) * 0.05 * P0.step * 2;
     spine.rotation.set(-P0.lean, s * 0.13 * P0.step, tw * 0.3);
     neck.rotation.set(P0.nod * 0.5, 0, P0.roll * 0.35 + tw); head.rotation.set(P0.nod * 0.5 - (peer || has ? 0 : Math.atan2(1.1, f.d)), tw * 1.5, P0.roll * 0.65 + lookTilt * 0.5 + tw);
     const spread = peer ? 0.28 : 0;
     for (const [b, m] of [[L, 1], [Rr, -1]] as const) {
       b.th.rotation.x = s * m * P0.step + bow; b.kn.rotation.x = -Math.max(0, c * m) * P0.step * 1.5 - bow * 2;
       b.sh.rotation.set(P0.arm + P0.lean * 0.9 - s * m * P0.step * 0.35, 0, m * (-0.1 - spread) + tw * 0.5);
+      b.th.rotation.z = b.kn.rotation.z = 0; b.sh.scale.y = 1 + grown * 0.25 + (peer && m > 0 ? Math.min(1, f.t / 1.8) * 0.55 : 0);   /* one arm, into the vent, longer than it was */
+      if (f.flat) { b.th.rotation.x = -1.3 + s * m * 0.35; b.kn.rotation.x = -0.25; b.th.rotation.z = m * -0.35; }
+      if (f.hang) { b.th.rotation.x = 1.9; b.kn.rotation.x = -2.35; b.th.rotation.z = m * -0.5; }
       b.el.rotation.x = P0.bend + (hunt ? s * m * 0.25 : 0); b.ha.rotation.x = hunt ? -0.52 : peer ? -0.25 : 0.1;
     }
   }
   /** nothing but its shadow */
-  function shade(v: boolean) { for (const m of [skin, black, glass.material, rimMat, eye, heat, brass.material]) { m.colorWrite = !v; if (m !== glass.material) m.depthWrite = !v; } }
+  function shade(v: boolean) { for (const m of [skin, teeth, black, glass.material, rimMat, eye, heat, brass.material]) { m.colorWrite = !v; if (m !== glass.material) m.depthWrite = !v; } }
   return { root, head, pose, shade };
 }

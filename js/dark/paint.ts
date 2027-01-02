@@ -227,3 +227,23 @@ export const paperTex = () => tex(16, 20, (g) => {
   R(g, '#3e6a7c', 10, 13, 3, 3);
 }, false);
 export const rough = (c: string) => tex(32, 32, (g) => { R(g, c, 0, 0, 32, 32); age(g, 32, 32, 5); });
+/** planks nailed into a box somebody never came back for */
+export const crateTex = () => tex(48, 48, (g) => {
+  R(g, '#3a2c20', 0, 0, 48, 48);
+  for (let y = 0; y < 48; y += 12) { R(g, ['#4a3828', '#433223', '#503d2b', '#3f2f22'][y / 12], 0, y, 48, 11); R(g, '#0d0806', 0, y + 11, 48, 1); g.globalAlpha = 0.25; for (let k = 0; k < 5; k++) R(g, '#150d08', rnd() * 40, y + 1 + rnd() * 9, 6 + rnd() * 18, 1); g.globalAlpha = 1; }
+  for (const x of [0, 42]) { R(g, '#2b2018', x, 0, 6, 48); for (let y = 5; y < 48; y += 12) rivet(g, x + 2, y); }
+  age(g, 48, 48, 8, '#c8b090');
+});
+/** a hand that was burnt when it held on to the wall, and what the fingers did on the way down */
+export const soot = () => tex(48, 48, (g) => {
+  const x = 15, y = 8; g.globalAlpha = 0.8;
+  for (let k = 0; k < 5; k++) { const fx = x + k * 4 - (k === 0 ? 3 : 0), top = [9, 3, 0, 1, 5][k]; R(g, '#030204', fx, y + top, 2, 14 - top); for (let d = 0; d < 26 - k * 3; d++) { g.globalAlpha = 0.5 * (1 - d / 28); R(g, '#050307', fx + (d % 7 ? 0 : 1), y + 14 + d, 2, 1); } g.globalAlpha = 0.8; }
+  R(g, '#030204', x - 1, y + 12, 18, 9); R(g, '#030204', x + 1, y + 21, 13, 3);
+}, false);
+/** what comes out of the seams when nobody has opened a window for forty years: black, and it runs */
+export const rot = () => tex(64, 64, (g) => {
+  for (let k = 0; k < 26; k++) { const x = 8 + rnd() * 48, y = rnd() * rnd() * 34, r = 3 + rnd() * 9; g.globalAlpha = 0.3 + rnd() * 0.5; R(g, '#040305', x - r, y - r * 0.6, r * 2, r * 1.2); R(g, '#040305', x - r * 0.6, y - r, r * 1.2, r * 2); }
+  for (let k = 0; k < 15; k++) { const x = 6 + rnd() * 52, n = 12 + rnd() * 40; for (let y = 0; y < n; y++) { g.globalAlpha = 0.95 * (1 - y / n); R(g, '#030204', x + (Math.sin(y * 0.3 + k) > 0.7 ? 1 : 0), 8 + y, k % 3 ? 1 : 2, 1); } }
+}, false);
+/** the skin of the water */
+export const ripple = () => tex(96, 96, (g) => { R(g, '#06080c', 0, 0, 96, 96); for (let k = 0; k < 150; k++) { g.globalAlpha = 0.2 + rnd() * 0.6; R(g, rnd() < 0.2 ? '#46566c' : '#1a2230', rnd() * 96, Math.floor(rnd() * 96), 3 + rnd() * 16, 1); } });

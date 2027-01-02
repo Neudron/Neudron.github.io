@@ -36,7 +36,7 @@ for (const round of [1, 2]) {
   console.log('\n— errand', round);
   await p.evaluate(() => { NEU.dark.reset(); NEU.dark.open(); }); await inRoom(); await hush();
   let a = await st('open'); want('one room, breakers dead', a.dk3 === 1 && a.thrown === 0 && a.kernel === 'dark'); await shot(`open${round}`);
-  await hold('w', 700); let s = await st('w'); want('w walks', s.z !== a.z || s.x !== a.x);
+  await hold('w', 700); let s = await st('w'); want('w walks', s.z !== a.z || s.x !== a.x); await p.keyboard.press(' '); await p.waitForTimeout(150); want('space hops, and does not scroll', await p.evaluate(() => NEU.dark3d.sim.you.y > 0 && scrollY === 0));
   await hold('ArrowRight', 400); await press('x'); s = await st('turn, x'); want('x puts the lamp out', !s.lit); await press('x');
   await press('Escape', 500); a = await st('Escape'); want('Escape pauses, no settings', a.paused && a.menu && !a.sett); await shot(`pause${round}`);
   await p.waitForTimeout(700); s = await st('paused 0.7 s later'); want('the sim stands still', s.t === a.t);

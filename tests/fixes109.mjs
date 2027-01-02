@@ -20,26 +20,29 @@ const ok = (n, c) => { c ? (pass++, console.log('  ok   ' + n))
 const until = async (cond) => { for (let t = Date.now(); !cond(); await new Promise((r) => setTimeout(r, 5))) if (Date.now() - t > 20000) return false; return true; };
 
 /* ── the sim ── */
-const M = { ...map, ...sim }, { BREAKERS, C, DOOR, PATROL, START, TUNE, makeSim, route } = M, DT = 1 / 60;
+const M = { ...map, ...sim }, { BREAKERS, C, DOOR, GRILLES, PATROL, START, TUNE, cellOf, isDuct, makeSim, mid, reach, route } = M, DT = 1 / 60;
 const STILL = { fwd: 0, side: 0, run: false, yaw: 0 };
 const run = (S, s, I = STILL) => { const ev = []; for (let t = 0; t < s; t += DT) { S.step(DT, I); ev.push(...S.ev.splice(0).map((e) => e.k)); } return ev; };
-ok('every breaker and the door can be reached, by you and by it', [...BREAKERS, { i: DOOR.i - 1, j: DOOR.j }].every((b) => route(START.i, START.j, b.i, b.j, false).length && route(PATROL[0].i, PATROL[0].j, b.i, b.j, true).length));
+const GOALS = [...BREAKERS, { i: DOOR.i - 1, j: DOOR.j }];
+ok('you get from every breaker to every other and to the door, through grilles that open from your side only', [START, ...BREAKERS].every((a) => GOALS.every((b) => route(a.i, a.j, b.i, b.j, 'you').length)));
+ok('it gets to them too, once it crawls; upright it never enters a vent', GOALS.every((b) => route(PATROL[0].i, PATROL[0].j, b.i, b.j, 'crawl').length) && [...reach(PATROL[0].i, PATROL[0].j, 'tall').keys()].every((k) => !isDuct(k % M.W, Math.floor(k / M.W))));
 {
   const r = play(M, 2934);
   ok('a run can be won', r.won);
+  ok('hopping, climbing and breaking grilles on the way', r.hop >= 3 && r.climb >= 2 && r.grille >= 2);
   ok('and it follows you there: seen soon, close, heard at your back', r.seen > 0 && r.seen < 40 && r.min < 5 && r.held >= 3 && r.behind >= 15);
 }
 {
   const S = makeSim(); S.restore([true, false, true, false]);
-  ok('breakers left on come back on, and it is already up', S.done() === 2 && S.foe.mood !== 'off' && S.wake === BREAKERS[2]);
+  ok('breakers left on come back on, and it is already up', S.done() === 2 && S.foe.mood !== 'off' && S.you.x === BREAKERS[2].x);
   S.awake = 999; S.lamp.dead = 9; S.place('stalk', S.you.x + 0.6, S.you.z);
-  const ev = run(S, 1.5);
-  ok('a catch never loses a breaker', ev.includes('caught') && ev.includes('back') && S.done() === 2 && S.you.x === BREAKERS[2].x);
+  const ev = run(S, TUNE.drag + 0.3);
+  ok('a catch never loses a breaker, and you wake somewhere you can walk from', ev.includes('caught') && ev.includes('back') && S.done() === 2 && GOALS.every((b) => S.way(...cellOf(S.you.x, S.you.z), b.i, b.j).length));
 }
 {
   const S = makeSim(), E = makeSim(11, true);
   ok('in endless it is up from the start', S.foe.mood === 'off' && E.foe.mood !== 'off');
-  for (const x of [S, E]) { x.awake = 999; x.you.x = 2.5 * C; x.you.z = 12.5 * C; x.you.walked = TUNE.hotter; x.place('hunt', 2.5 * C, 9.5 * C); }
+  for (const x of [S, E]) { x.awake = 999; x.you.x = 21.5 * C; x.you.z = 13.5 * C; x.you.walked = TUNE.hotter; x.place('hunt', 21.5 * C, 10.5 * C); }
   run(S, TUNE.heat * 0.6); run(E, TUNE.heat * 0.6);
   ok('in endless the walked metres make the lamp die sooner', S.lamp.dead === 0 && E.lamp.dead > 0);
   const L = makeSim(11, true); L.foe.mood = 'off';
@@ -58,6 +61,26 @@ ok('every breaker and the door can be reached, by you and by it', [...BREAKERS, 
   H.place('hunt', H.you.x, H.you.z); H.foe.x = H.you.x + 0.1; H.foe.z = H.you.z; H.you.x += 9; H.foe.d = 9;
   const ev = run(H, 0.5);
   ok('reaching a hunt spot transitions to peer and emits peer', H.foe.mood === 'peer' && ev.includes('peer'));
+}
+{
+  /* the one-way grille behind breaker 3, from both sides */
+  const g = GRILLES.find((q) => M.at(q.i, q.j) === 'n'), k = GRILLES.indexOf(g), from = (dz) => { const S = makeSim(); S.you.x = g.x; S.you.z = g.z + dz; return { S, ev: run(S, DT, { ...STILL, yaw: dz < 0 ? Math.PI : 0, use: true }) }; }, a = from(-1), b = from(1);
+  ok('a one-way grille breaks from its own side and holds from the other', a.ev.includes('grille') && a.S.broken[k] && b.ev.includes('bolted') && !b.S.broken[k]);
+  const S = makeSim(); S.you.x = g.x; S.you.z = g.z - 1; run(S, 3, { ...STILL, fwd: 1, yaw: Math.PI }); const stop = S.you.z; run(S, DT, { ...STILL, yaw: Math.PI, use: true }); run(S, 3, { ...STILL, fwd: 1, yaw: Math.PI });
+  ok('nobody walks through one that is still up', stop < g.z && S.you.z > g.z + 0.5);
+}
+{
+  /* the edge of the water: a walk stops, a jump does not; you can always climb out again */
+  const S = makeSim(); S.you.x = 13.5 * C; S.you.z = 22.5 * C; run(S, 6, { ...STILL, fwd: 1, yaw: Math.PI / 2 });
+  ok('walking does not take you off the edge', !S.you.wet && S.you.y === 0 && Math.abs(S.you.x / C - 11) < 0.5);
+  run(S, 3, { ...STILL, fwd: 1, run: true, yaw: Math.PI / 2 }); const wet = S.you.wet;
+  const ev = []; for (let t = 0; t < 14 && !(S.you.y === 0 && !S.you.climb); t += DT) { S.step(DT, { ...STILL, fwd: 1, yaw: -Math.PI / 2, jump: Math.floor(t * 60) % 30 === 0 }); ev.push(...S.ev.splice(0).map((e) => e.k)); }
+  ok('running does, and you climb out again', wet && ev.includes('climb') && S.you.y === 0);
+}
+{
+  /* in a vent: before the second breaker it stays outside and hits it, after that it comes in */
+  const into = (n) => { const S = makeSim(); S.restore([n > 0, n > 1, false, false]); S.awake = 999; const a = mid(11, 15), b = mid(15, 14); S.you.x = a.x; S.you.z = a.z; S.you.duct = true; S.place('stalk', b.x, b.z); S.broken.fill(true); let inside = false; const ev = []; for (let t = 0; t < 12; t += DT) { S.step(DT, STILL); inside ||= S.foe.mood !== 'gone' && isDuct(...cellOf(S.foe.x, S.foe.z)); ev.push(...S.ev.splice(0).map((e) => e.k)); } return { inside, ev }; }, one = into(1), two = into(2);
+  ok('it waits outside your vent until the second breaker, then it crawls in after you', !one.inside && one.ev.some((k) => k === 'bang' || k === 'peer') && two.inside);
 }
 
 /* ── NEU.dark around it ── */

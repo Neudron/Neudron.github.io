@@ -81,14 +81,14 @@ await waitTbox();
 
 /* 3. Walk forward slightly and look up at the hole */
 await p.keyboard.down('w'); await p.waitForTimeout(350); await p.keyboard.up('w');
-await p.evaluate(() => { NEU.dark3d.input.yaw = Math.PI; NEU.dark3d.pitch = 0.72; });
+await p.evaluate(() => { NEU.dark3d.input.yaw = -Math.PI / 2; NEU.dark3d.pitch = 0.72; });
 await p.waitForTimeout(250);
 await p.screenshot({ path: `${OUT}/04-hole-above.png` });
 
 /* 4. Check locked door lore line before throwing breakers */
 await p.evaluate(() => {
   const s = NEU.dark3d.sim; s.foe.mood = 'off';
-  s.you.x = 21.4 * 2.4; s.you.z = 14.5 * 2.4; NEU.dark3d.input.yaw = -Math.PI / 2; NEU.dark3d.pitch = 0;
+  s.you.x = 40.4 * 2.4; s.you.z = 15.5 * 2.4; NEU.dark3d.input.yaw = -Math.PI / 2; NEU.dark3d.pitch = 0;
 });
 await p.keyboard.press('z'); await p.waitForTimeout(350);
 log('locked-door', await p.evaluate(() => ({
@@ -99,10 +99,10 @@ await p.screenshot({ path: `${OUT}/05-door-locked.png` });
 
 /* 5. Crack the wax seals off breakers 01..04 with the hammer */
 const breakers = [
-  [21.5, 8.5, -Math.PI / 2],
-  [21.5, 1.5, -Math.PI / 2],
-  [7.5, 4.5, -Math.PI / 2],
-  [1.5, 8.5, Math.PI / 2]
+  [40.4, 5.5, -Math.PI / 2],
+  [2.6, 27.5, Math.PI / 2],
+  [2.6, 10.5, Math.PI / 2],
+  [40.4, 25.5, -Math.PI / 2]
 ];
 for (let i = 0; i < breakers.length; i++) {
   const [x, z, yaw] = breakers[i];
@@ -125,7 +125,7 @@ for (let i = 0; i < breakers.length; i++) {
 /* 6. Open the magenta door & see the clicker glint on the threshold */
 await p.evaluate(() => {
   const s = NEU.dark3d.sim; s.foe.mood = 'off';
-  s.you.x = 21.3 * 2.4; s.you.z = 14.5 * 2.4; NEU.dark3d.input.yaw = -Math.PI / 2; NEU.dark3d.pitch = -0.25;
+  s.you.x = 40.3 * 2.4; s.you.z = 15.5 * 2.4; NEU.dark3d.input.yaw = -Math.PI / 2; NEU.dark3d.pitch = -0.25;
 });
 await p.keyboard.press('z'); await p.waitForTimeout(2300);
 await p.screenshot({ path: `${OUT}/08-door-open-clicker.png` });
