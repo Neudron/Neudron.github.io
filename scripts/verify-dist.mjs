@@ -55,15 +55,29 @@ const scriptTags = [...html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/g)].map((m) 
 const shell = byName(/^assets\/shell\.[a-f0-9]+\.js$/);
 const game = byName(/^assets\/game\.[a-f0-9]+\.js$/);
 const scene = byName(/^assets\/scene\.[A-Z0-9]+\.js$/);
+const dark3d = byName(/^assets\/dark3d\.[A-Z0-9]+\.js$/);
+const sceneChunks = byName(/^assets\/scene-chunk-[A-Z0-9]+\.js$/);
 const gfx = byName(/^assets\/gfx\.[A-Z0-9]+\.js$/);
 const pageGfx = byName(/^assets\/page\.[A-Z0-9]+\.js$/);
 const shared = byName(/^assets\/shared-[A-Z0-9]+\.js$/);
 if (shell.length !== 1) fail('expected one shell bundle, got ' + shell.length);
 if (game.length !== 1) fail('expected one game bundle, got ' + game.length);
 if (scene.length !== 1) fail('expected one scene entry, got ' + scene.length);
+if (dark3d.length !== 1) fail('expected one dark3d entry, got ' + dark3d.length);
 if (gfx.length !== 1) fail('expected one Pixi renderer chunk, got ' + gfx.length);
 if (pageGfx.length !== 1) fail('expected one page Pixi renderer entry, got ' + pageGfx.length);
 if (!shared.length) fail('expected at least one shared Pixi chunk, got ' + shared.length);
+const threeRe = /detail:\{revision:"\d+"\}/g;
+const threeHits = [];
+for (const f of files) {
+  if (!/\.js$/.test(f)) continue;
+  const m = read(f).match(threeRe);
+  if (m) threeHits.push([f, m.length]);
+}
+const threeTotal = threeHits.reduce((s, [, n]) => s + n, 0);
+if (threeTotal !== 1) fail('expected exactly one copy of three.js, got ' + threeTotal + ' (' + threeHits.map(([f, n]) => f + 'x' + n).join(', ') + ')');
+else if (!sceneChunks.includes(threeHits[0][0])) fail('three.js copy must live in a shared scene-chunk, got ' + threeHits[0][0]);
+else ok('exactly one copy of three.js in ' + threeHits[0][0]);
 const pixiMarker = Buffer.from('PixiJS Deprecation Warning');
 const pixiAssets = files.filter((f) => /\.js$/.test(f) && readBuf(f).includes(pixiMarker));
 if (!pixiAssets.length || pixiAssets.some((f) => !shared.includes(f))) fail('Pixi marker must appear only in shared chunks: ' + pixiAssets.join(', '));
@@ -87,8 +101,13 @@ if (gfxName && (gfxRefs.length !== 1 || gfxRefs[0] !== game[0])) fail('Pixi chun
 else if (gfxName) ok('Pixi chunk is named only by the game chunk');
 if (scriptTags.length !== 2 || scriptTags[0] !== shell[0] || scriptTags[1] !== scene[0])
   fail('initial script tags must be exactly shell + scene: ' + scriptTags.join(', '));
-if (/<link\b[^>]*rel="?(?:modulepreload|preload)"?[^>]*(?:game|gfx|js\/)/i.test(html))
-  fail('game or Pixi code is preloaded in index.html');
+if (dark3d[0] && scriptTags.includes(dark3d[0])) fail('dark3d is in initial script tags');
+const dark3dName = dark3d[0] ? path.basename(dark3d[0]) : '';
+const dark3dRefs = files.filter((f) => /\.(?:js|html|css)$/.test(f) && codeText(f).includes(dark3dName));
+if (dark3dName && (dark3dRefs.length !== 1 || dark3dRefs[0] !== shell[0])) fail('dark3d must be named only by the shell: ' + dark3dRefs.join(', '));
+else if (dark3dName) ok('dark3d is named only by the shell and not in initial HTML');
+if (/<link\b[^>]*rel="?(?:modulepreload|preload)"?[^>]*(?:game|gfx|dark3d|js\/)/i.test(html))
+  fail('game, dark3d, or Pixi code is preloaded in index.html');
 if (/cdn\.jsdelivr/.test(html)) fail('jsDelivr still referenced');
 if (!/type="module" src="assets\/scene\./.test(html)) fail('scene entry is not a module');
 if (game[0] && !read(shell[0]).includes(path.basename(game[0]))) fail('shell does not name the game chunk');
@@ -108,6 +127,11 @@ else ok('game chunk exists but is not in the initial HTML');
 const gameJs = read(game[0]);
 if (!gameJs.includes('Permission is hereby granted') || !gameJs.includes('Pixelcite')) fail('game bundle lacks the Pixelcite MIT notice');
 else ok('game bundle carries the Pixelcite MIT licence notice');
+
+const srcDarkAudio = fs.readdirSync(path.join(ROOT, 'audio/dark')).filter((f) => f.endsWith('.ogg')).sort().map((f) => 'audio/dark/' + f);
+const missingDark = [...srcDarkAudio, 'img/act123/dark-floor.png', 'img/act123/dark-door.png'].filter((f) => !files.includes(f));
+if (!srcDarkAudio.length || missingDark.length) fail('dark 3D assets missing from dist: ' + (missingDark.length ? missingDark.join(', ') : 'audio/dark/*.ogg'));
+else ok('dark 3D assets present in dist (' + srcDarkAudio.length + ' ogg + dark-floor.png + dark-door.png)');
 
 /* 3b. Owner decision: the original game art ships from its rights-review
    queues. AI-generated img/act4/original/ art was removed: fail if any such
@@ -190,12 +214,12 @@ const rootAllowed = new Set(['index.html', '404.html', 'CNAME', '.nojekyll', 'og
   'sitemap.xml', 'llms.txt', 'humans.txt', 'manifest.json', 'apple-touch-icon.png', 'icon-512.png']);
 const unknown = files.filter((f) =>
   !rootAllowed.has(f) && !/^(?:assets\/(?:shell|game)\.[a-f0-9]+\.js(?:\.map)?|assets\/(?:gfx|page)\.[A-Z0-9]+\.js(?:\.map)?|assets\/shared-[A-Z0-9]+\.js(?:\.map)?)$/.test(f) &&
-  !/^assets\/scene(?:-chunk)?[-.][A-Z0-9]+\.js(?:\.map)?$/.test(f) && !/^css\/[a-z]+\.[a-f0-9]+\.css$/.test(f) &&
+  !/^assets\/(?:scene(?:-chunk)?[-.][A-Z0-9]+|dark3d\.[A-Z0-9]+)\.js(?:\.map)?$/.test(f) && !/^css\/[a-z]+\.[a-f0-9]+\.css$/.test(f) &&
   !/^(?:fonts|img|audio|\.well-known)\//.test(f));
 if (unknown.length) fail('files outside the artifact allowlist: ' + unknown.join(', '));
 else ok('artifact file allowlist clean (' + files.length + ' files)');
 
-const gzList = [shell[0], game[0], scene[0], gfx[0], pageGfx[0], ...shared, 'index.html'].filter(Boolean);
+const gzList = [shell[0], game[0], scene[0], dark3d[0], ...sceneChunks, gfx[0], pageGfx[0], ...shared, 'index.html'].filter(Boolean);
 const gzSizes = await Promise.all(gzList.map(async (f) => (await gzipAsync(readBuf(f), { level: 9 })).length));
 const kb = (n) => (n / 1024).toFixed(1) + 'K';
 gzList.forEach((f, i) => {
