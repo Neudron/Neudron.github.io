@@ -1382,7 +1382,7 @@ body.is-blackout .ctl > :not(#lightsToggle) { opacity: .28; }
 .dk canvas { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
 /* the 3D room (js/dark): its own canvas, walk mode's stays out of the way */
 .dk.is-3d > :not(.dk3) { display: none; }
-.dk3 { position: absolute; inset: 0; background: #000; }
+.dk3 { position: absolute; inset: 0; background: #000; touch-action: none; user-select: none; -webkit-user-select: none; }
 body:has(.dk.is-3d) #questToast { display: none; }   /* "done: ..." in a bright box over the door is the end of the fright */
 .dk3__sub {
   position: absolute; inset: auto 24px 3.2%; width: fit-content; max-width: min(1120px, calc(100% - 48px)); margin: 0 auto; padding: 6px 18px;
@@ -1396,7 +1396,13 @@ body:has(.dk.is-3d) #questToast { display: none; }   /* "done: ..." in a bright 
   opacity: 0; transition: opacity .18s; pointer-events: none;
 }
 .dk3__cue.is-on { opacity: 1; }
-@media (max-width: 720px) { .dk3__sub { font-size: 16px; } }
+@media (max-width: 720px), (max-height: 480px) { .dk3__sub { font-size: 16px; } }
+/* with thumbs on the glass the words go up, clear of the stick and the buttons */
+body:has(#neuTouch[data-state="full"]:not([hidden])) .dk3__cue { top: calc(56px + env(safe-area-inset-top, 0px)); }
+body:has(#neuTouch[data-state="full"]:not([hidden])) .dk3__sub { inset: calc(96px + env(safe-area-inset-top, 0px)) 24px auto; }
+body:has(.dk3.is-out) .nt[data-ctx="dark"] .nt__btn--b { opacity: .4; }
+.nt[data-ctx="dark"] .nt__stick, .nt[data-ctx="dark"] .nt__btn { background: rgba(18, 12, 28, .5); border-color: rgba(184, 146, 255, .3); box-shadow: none; }
+.nt[data-ctx="dark"] .nt__stick.is-run { border-color: rgba(184, 146, 255, .9); }
 
 /* ── the sprite inspector ─────────────────────────────────────────
    Dev only. Sits above the dev console (80) because it is launched

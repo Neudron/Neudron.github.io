@@ -111,6 +111,12 @@ export async function open(opts: Opts = {}) {
     if (document.pointerLockElement === cv) I.use = true;
     else (cv.requestPointerLock?.() as any)?.catch?.(() => {});
   };
+  /* a finger on the picture looks round; the stick and the buttons are js/core/touch.ts */
+  let finger = -1, fx0 = 0, fy0 = 0;
+  const press = (e: PointerEvent) => { if (e.pointerType !== 'touch' || paused || finger >= 0) return; e.preventDefault(); finger = e.pointerId; fx0 = e.clientX; fy0 = e.clientY; };
+  const drag = (e: PointerEvent) => { if (e.pointerId !== finger || paused) return; I.yaw -= (e.clientX - fx0) * 0.007; pitch = Math.max(-1.3, Math.min(1.3, pitch - (e.clientY - fy0) * 0.006)); fx0 = e.clientX; fy0 = e.clientY; };
+  const lift = (e: PointerEvent) => { if (e.pointerId === finger) finger = -1; };
+  const wake = () => { if (!paused && !gone) snd.pause(false); };   /* phones start every sound asleep until a touch */
   const noCtx = (e: Event) => { e.preventDefault(); };
   /* the browser takes Escape for itself while the mouse is held: losing the mouse is the only sign of it */
   const lock = () => { if (document.pointerLockElement === cv) locked = true; else if (locked) { locked = false; pause(); } };
@@ -119,7 +125,8 @@ export async function open(opts: Opts = {}) {
   const lost = (e: Event) => { e.preventDefault(); opts.lost?.(); };
   if (!opts.driven) {
     addEventListener('keydown', down, true); addEventListener('keyup', down, true); addEventListener('mousemove', turn);
-    cv.addEventListener('mousedown', click); cv.addEventListener('contextmenu', noCtx);
+    cv.addEventListener('mousedown', click); cv.addEventListener('contextmenu', noCtx); cv.addEventListener('pointerdown', press);
+    addEventListener('pointerdown', wake, true); addEventListener('pointermove', drag); addEventListener('pointerup', lift); addEventListener('pointercancel', lift);
     addEventListener('blur', pause); document.addEventListener('visibilitychange', hidden); document.addEventListener('pointerlockchange', lock);
   }
   addEventListener('resize', size); cv.addEventListener('webglcontextlost', lost);
@@ -154,6 +161,7 @@ export async function open(opts: Opts = {}) {
     if (after) after(); if (veil > 0) { veil = Math.max(0, veil - dt / 2.5); scene.fx.fade = veil; }
     /* a long way off, something heavy comes down; dust here. Never while it has you, never after the door */
     if ((quake -= dt) <= 0 && !sim.open && !sim.caught) { quake = 17 + Math.random() * 17; const a = Math.random() * 6.28; snd.thud(sim.you.x + Math.cos(a) * 15, sim.you.z + Math.sin(a) * 15); scene.quake(); cue('something heavy, far off', undefined, undefined, 1800); }
+    box.classList.toggle('is-out', !sim.lit());
     const f = sim.foe;
     sub.style.visibility = N.tboxOpen?.() ? 'hidden' : '';
     snd.frame(dt, { x: sim.you.x, z: sim.you.z, yaw: I.yaw }, { foe: { x: f.x, z: f.z, d: f.d, hums: sim.hums() }, hush: sim.through || (sim.caught > 0 && !scene.fx.face), lamp: { lit: sim.lit() && scene.fx.want > 0.3, heat: sim.lamp.heat }, duct: sim.you.duct, live: BREAKERS.map((b, k) => ({ x: b.x, z: b.z, on: sim.thrown[k] })) });
@@ -198,7 +206,8 @@ export async function open(opts: Opts = {}) {
     if (gone) return; gone = true;
     cancelAnimationFrame(raf); clearTimeout(hide); clearTimeout(capHide); clearTimeout(out);
     removeEventListener('keydown', down, true); removeEventListener('keyup', down, true); removeEventListener('mousemove', turn); removeEventListener('resize', size);
-    cv.removeEventListener('mousedown', click); cv.removeEventListener('contextmenu', noCtx);
+    cv.removeEventListener('mousedown', click); cv.removeEventListener('contextmenu', noCtx); cv.removeEventListener('pointerdown', press);
+    removeEventListener('pointerdown', wake, true); removeEventListener('pointermove', drag); removeEventListener('pointerup', lift); removeEventListener('pointercancel', lift);
     removeEventListener('blur', pause); document.removeEventListener('visibilitychange', hidden); document.removeEventListener('pointerlockchange', lock); cv.removeEventListener('webglcontextlost', lost);
     unlock(); snd.close(); scene.free(); box.remove(); dk.classList.remove('is-3d');
     if (!opts.hosted) { dk.hidden = wasHidden; if (!wasPlaying) document.body.classList.remove('is-playing'); }

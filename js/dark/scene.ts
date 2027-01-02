@@ -197,6 +197,7 @@ export async function makeScene(canvas: HTMLCanvasElement, sim: Sim) {
 
   /* ── breakers: dark matte cast-iron contact boxes (never blowing out under close beam) & glossy beeswax seals ── */
   const waxMat = new THREE.MeshPhongMaterial({ color: '#655b48', specular: '#4d4638', shininess: 30 });
+  const tallow = new THREE.MeshPhongMaterial({ color: '#5c5343', specular: '#3a352a', shininess: 24, side: THREE.DoubleSide, flatShading: true });
   const gripMat = new THREE.MeshPhongMaterial({ color: '#7d2030', specular: '#b86874', shininess: 18 });
   const boxCaseMat = new THREE.MeshLambertMaterial({ map: rough('#23212c') });
   const boxBackMat = new THREE.MeshLambertMaterial({ color: '#110e17' });
@@ -222,9 +223,15 @@ export async function makeScene(canvas: HTMLCanvasElement, sim: Sim) {
     const blob = (geo: any, x: number, y: number, z: number, sx: number, sy: number, sz: number, to: any = wax) => {
       const m = new THREE.Mesh(geo, waxMat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); to.add(m);
     };
-    const sph = new THREE.SphereGeometry(0.064, 7, 5), drop = new THREE.CylinderGeometry(0.016, 0.008, 1, 5);
-    for (const [dx, dy, dz, sx, sy] of [[-0.14, 0.1, 0.22, 2, 1.6], [0.05, 0.13, 0.22, 2.6, 1.5], [0.16, 0.06, 0.22, 1.5, 1.8], [-0.07, 0.07, 0.34, 2.3, 1.1], [0.09, 0.05, 0.36, 2.2, 1.1], [-0.11, -0.01, 0.5, 1.9, 1.25], [0.03, 0.01, 0.53, 2.1, 1.35], [0.14, -0.02, 0.5, 1.3, 1.2]] as const) blob(sph, dx, dy, dz, sx, sy, 1.5);
-    for (const [dx, dy, len] of [[-0.19, -0.18, 0.32], [-0.11, -0.13, 0.16], [-0.03, -0.24, 0.42], [0.05, -0.12, 0.16], [0.11, -0.2, 0.34], [0.18, -0.11, 0.16]] as const) { blob(drop, dx, dy, 0.53, 1.7, len, 1.7); blob(sph, dx, dy - len / 2, 0.53, 0.42, 0.6, 0.42); }
+    const sph = new THREE.SphereGeometry(0.064, 7, 5);
+    /* one skin of tallow: off the box, out over the lever, and down in runs of uneven length */
+    const runs = [0.03, 0.2, 0.09, 0.3, 0.05, 0.14, 0.42, 0.12, 0.05, 0.24, 0.1, 0.34, 0.16, 0.04, 0.18, 0.02], drape = new THREE.PlaneGeometry(1, 1, runs.length - 1, 6), q = drape.attributes.position;
+    for (let k = 0; k < q.count; k++) {
+      const c = k % runs.length, v = Math.floor(k / runs.length) / 6, x = (c / (runs.length - 1) - 0.5) * 0.4, sag = 0.018 * Math.sin(c * 2.1 + v * 5);
+      if (v < 0.5) q.setXYZ(k, x * (1.06 - v * 0.2), 0.19 - v * 0.34 + sag, 0.165 + v * 0.86);
+      else { const w = (v - 0.5) * 2; q.setXYZ(k, x, 0.03 - w * (0.07 + runs[c]) + sag * (1 - w), 0.6 - 0.02 * w); }
+    }
+    const skinned = drape.toNonIndexed(); skinned.computeVertexNormals(); wax.add(new THREE.Mesh(skinned, tallow));
     /* broken residual wax crumbs left around the box edges after smashing */
     for (const [dx, dy, s] of [[-0.22, -0.26, 0.5], [0.22, -0.24, 0.45], [-0.17, 0.18, 0.42], [0.19, 0.12, 0.38]] as const) blob(sph, dx, dy, 0.17, s, s * 0.7, 0.35, crust);
     g.add(wax, crust);
@@ -492,7 +499,12 @@ export async function makeScene(canvas: HTMLCanvasElement, sim: Sim) {
     depth: { value: rt.depthTexture }, lens: { value: new THREE.Vector2() }, cam: { value: cam.matrixWorld }, lamp: { value: 0 }, from: { value: new THREE.Vector3() }, along: { value: new THREE.Vector3() }, beam: { value: new THREE.Color() }, door: { value: new THREE.Vector3(DOOR.i * C - 0.5, 1.5, DOOR.z) }, glow: { value: new THREE.Color() } };
   const post = new THREE.Scene(), flat = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   post.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ uniforms: u, vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: POST, depthTest: false })));
-  function size() { const w = Math.round(LINES * innerWidth / innerHeight); gl.setSize(w, LINES, false); rt.setSize(w, LINES); u.res.value.set(w, LINES); cam.aspect = w / LINES; cam.updateProjectionMatrix(); const k = Math.tan(cam.fov * Math.PI / 360); u.lens.value.set(k * cam.aspect, k); }
+  /* a phone held upright keeps 270 across instead of down, and sees taller, not narrower */
+  let slim = 1;
+  function size() {
+    const a = innerWidth / innerHeight, w = a < 1 ? LINES : Math.round(LINES * a), tall = a < 1 ? Math.round(LINES / a) : LINES;
+    gl.setSize(w, tall, false); rt.setSize(w, tall); u.res.value.set(w, tall); cam.aspect = w / tall; cam.fov = Math.min(104, Math.max(74, Math.atan(0.6 / cam.aspect) * 360 / Math.PI)); cam.updateProjectionMatrix(); const k = Math.tan(cam.fov * Math.PI / 360); u.lens.value.set(k * cam.aspect, k); slim = Math.min(1, k * cam.aspect);
+  }
   size();
 
   const warmBeam = new THREE.Color('#f2dfc2'), hot = new THREE.Color('#ff8a42'), warmBulb = new THREE.Color('#fff1d4'), darkBulb = new THREE.Color('#000000');
@@ -533,9 +545,9 @@ export async function makeScene(canvas: HTMLCanvasElement, sim: Sim) {
       else { const k = (sp - (swingHit ? 0.42 : 0.34)) / (swingHit ? 0.58 : 0.66); const e = Math.pow(1 - k, 2.2); sw = (swingHit ? 1.08 : 1.2) * e * Math.cos(k * 2.1); swRoll = 0.24 * e; swYaw = 0.24 * e; }
     }
     const counterDip = sw * 0.018;
-    hand.position.set(-0.31 + swayY * 0.15 + Math.sin(ph / 2) * 0.011 * bob, -0.255 + breath * 0.004 - Math.abs(Math.sin(ph / 2)) * 0.013 * bob - ductTuck * 0.055 - counterDip - (caught ? 0.32 : 0), -0.5);
+    hand.position.set(-0.31 * slim + swayY * 0.15 + Math.sin(ph / 2) * 0.011 * bob, -0.255 + breath * 0.004 - Math.abs(Math.sin(ph / 2)) * 0.013 * bob - ductTuck * 0.055 - counterDip - (caught ? 0.32 : 0), -0.5);
     hand.rotation.set(0.06 - swayP * 0.28 + breath * 0.012, 0.08 - swayY * 0.55, 0.08 + sw * 0.05);
-    rhand.position.set(0.32 + swayY * 0.12 - Math.sin(ph / 2) * 0.01 * bob - sw * 0.12, -0.27 - breath * 0.0035 - Math.abs(Math.sin(ph / 2)) * 0.012 * bob - ductTuck * 0.055 - (caught ? 0.34 : 0) + sw * 0.04, -0.52 - sw * 0.11);
+    rhand.position.set(0.32 * slim + swayY * 0.12 - Math.sin(ph / 2) * 0.01 * bob - sw * 0.12, -0.27 - breath * 0.0035 - Math.abs(Math.sin(ph / 2)) * 0.012 * bob - ductTuck * 0.055 - (caught ? 0.34 : 0) + sw * 0.04, -0.52 - sw * 0.11);
     rhand.rotation.set(-0.2 - swayP * 0.24 - sw * 0.86, -0.22 - swayY * 0.48 + swYaw, 0.1 - swRoll * 0.85);
 
     /* update 3D tumbling wax chips & spark/dust pool */

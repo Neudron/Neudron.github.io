@@ -79,6 +79,20 @@
       x: null,
       y: null
     },
+    /* the 3D dark: the stick walks (its edge runs), a finger anywhere else looks round */
+    dark: {
+      a: { key: 'z', label: 'HIT',  sub: 'Z' },
+      b: { key: 'x', label: 'LAMP', sub: 'X' },
+      x: null,
+      y: null
+    },
+    /* out of the dark, on the page: nothing to do but reach the switch */
+    walk: {
+      a: { key: 'z', label: 'FIT', sub: 'Z' },
+      b: null,
+      x: null,
+      y: null
+    },
     'rhythm-lanes': {
       a: null, b: null, x: null, y: null
     }
@@ -100,6 +114,9 @@
     { key: 'm',      label: 'M · MUTE' },
     { key: 'F3',     label: 'F3 · BOX' }
   ];
+
+  /* arrows turn the head in the dark, so its stick holds the walking keys */
+  var WALK_KEYS = { ArrowUp: 'w', ArrowDown: 's', ArrowLeft: 'a', ArrowRight: 'd' };
 
   /* ── saved preferences ────────────────────────────────────────── */
   function flag(k, dflt) {
@@ -332,6 +349,7 @@
       }
       return 'rhythm-lanes';
     }
+    if (cur === 'dark' && NEU.dark) return NEU.dark.mode === 'dark' ? 'dark' : 'walk';
     if (cur && PLAT_SCENES[cur]) return 'plat';
     if (cur && BOSS_SCENES[cur]) return 'boss';
     if (cur === 'quiz') return 'quiz';
@@ -475,7 +493,14 @@
       clampedDy = (dy / dist) * maxR;
     }
     var dirs = dirsFromOffset(dx, dy, rect.width * 0.5);
-    setTokenKeys('move:' + e.pointerId, dirs);
+    var hold = dirs;
+    if (currentCtx === 'dark') {
+      hold = dirs.map(function (k) { return WALK_KEYS[k]; });
+      var runs = dist > rect.width * 0.41;
+      if (runs) hold.push('Shift');
+      el.classList.toggle('is-run', runs);
+    }
+    setTokenKeys('move:' + e.pointerId, hold);
     paintMoveVisual(dirs, clampedDx, clampedDy, maxR);
   }
 
@@ -498,7 +523,7 @@
     function endMove(e) {
       if (e.pointerId !== movePid) return;
       movePid = null;
-      el.classList.remove('is-active');
+      el.classList.remove('is-active', 'is-run');
       releaseToken('move:' + e.pointerId);
       paintMoveVisual([]);
     }
