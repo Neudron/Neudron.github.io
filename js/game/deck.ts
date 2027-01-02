@@ -170,7 +170,7 @@
       run: function () { return NEU.bullet && NEU.bullet.open({ endless: true }); } },
 
     { id: 'dark', title: 'the dark', group: 'previous',
-      meta: 'the earlier walking game · endless',
+      meta: 'behind the light switch · endless',
       desc: 'walk into the dark and see how far it goes.',
       a: '#4A4560', b: '#0B0B10', ink: '#8F88A8', hi: '#FFD08A',
       run: function () { return NEU.dark && NEU.dark.open({ endless: true }); } },
