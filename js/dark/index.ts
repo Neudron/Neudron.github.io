@@ -160,7 +160,7 @@ export async function open(opts: Opts = {}) {
       cue('wax-free clicker taken', undefined, undefined, 1600);
     }
     if (after) after(); if (veil > 0) { veil = Math.max(0, veil - dt / 2.5); scene.fx.fade = veil; }
-    if (!told && ['water', 'stacks'].includes(zone(...cellOf(sim.you.x, sim.you.z)))) { told = true; say((document.querySelector('#neuTouch[data-state="full"]:not([hidden])') ? 'JUMP' : 'space') + ' to hop, and to pull yourself up.', 5200); }
+    if (!told && !sim.caught && ['water', 'stacks'].includes(zone(...cellOf(sim.you.x, sim.you.z)))) { told = true; say((document.querySelector('#neuTouch[data-state="full"]:not([hidden])') ? 'JUMP' : 'space') + ' to hop, and to pull yourself up.', 5200); }
     /* a long way off, something heavy comes down; dust here. Never while it has you, never after the door */
     if ((quake -= dt) <= 0 && !sim.open && !sim.caught) { quake = 17 + Math.random() * 17; const a = Math.random() * 6.28; snd.thud(sim.you.x + Math.cos(a) * 15, sim.you.z + Math.sin(a) * 15); scene.quake(); cue('something heavy, far off', undefined, undefined, 1800); }
     box.classList.toggle('is-out', !sim.lit());

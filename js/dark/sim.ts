@@ -218,7 +218,14 @@ export function makeSim(seed = 11, endless = false) {
     const [i, j] = cellOf(you.x, you.z); last = mid(i, j); think = 0;
     if (foe.mood !== 'hunt') { foe.mood = 'hunt'; foe.t = 0; }
   }
-  function take() { if (S.t < spare) return blink(); S.caught = S.times ? TUNE.caught : TUNE.drag; foe.yaw = Math.atan2(-(you.x - foe.x), -(you.z - foe.z)); you.climb = null; S.wake = trail[0]; if (!S.times) { S.lamp.on = true; S.lamp.dead = 0; } S.drag = S.times ? [] : trail.slice().reverse(); trail.length = 1; say('caught', S.times++); }
+  /** where it pulls you: through the place it stands in, and on, away from where you were */
+  function off(): Spot[] {
+    const [i, j] = cellOf(you.x, you.z), [a, b] = cellOf(foe.x, foe.z), here = (p: Spot) => p.i === i && p.j === j;
+    const on = PATROL.map((p) => route(a, b, p.i, p.j, 'tall')).filter((w) => w.length > 2 && !w.some(here)).sort((p, q) => p.length - q.length)[0] || [];
+    const all = [...route(i, j, a, b, 'crawl'), ...on.slice(1)].filter((p) => !here(p)), end = all.findIndex((p) => floorAt(p.i, p.j) !== 0);
+    return end < 0 ? all : all.slice(0, end);
+  }
+  function take() { if (S.t < spare) return blink(); S.caught = S.times ? TUNE.caught : TUNE.drag; foe.yaw = Math.atan2(-(you.x - foe.x), -(you.z - foe.z)); you.climb = null; S.wake = trail[0]; if (!S.times) { S.lamp.on = true; S.lamp.dead = 0; } S.drag = S.times ? [] : off(); trail.length = 1; say('caught', S.times++); }
 
   function thing(dt: number) {
     if (foe.mood === 'off') { signs(dt); if (!S.awake && S.t > TUNE.late) wake(); return; }
@@ -279,14 +286,14 @@ export function makeSim(seed = 11, endless = false) {
     if (foeFoot > (foe.flat ? 0.55 : 1.15)) { foeFoot = 0; say('foestep', foe.flat ? 1 : foe.y < -1 ? 2 : 0); }
   }
 
-  /** the first time, it takes you by the foot and goes back the way you came */
+  /** the first time, it takes you by the foot and goes */
   function pulled(dt: number) {
+    foe.hang = false; foe.flat = isDuct(...cellOf(foe.x, foe.z)) || isDuct(...cellOf(you.x, you.z));
     const p = S.drag[0]; if (!p) return;
     const dx = p.x - you.x, dz = p.z - you.z, d = Math.hypot(dx, dz);
-    if (d > C * 1.6) { S.drag.length = 0; return; }                /* there was a vent between */
     if (d < 0.1) { S.drag.shift(); return; }
     const v = Math.min(d, 2.4 * dt); you.x += dx / d * v; you.z += dz / d * v; you.y = 0; foe.walked += v; foeFoot += v;
-    const k = Math.min(1, dt * 5); foe.x += (you.x + dx / d * 2 - foe.x) * k; foe.z += (you.z + dz / d * 2 - foe.z) * k; foe.y = 0; foe.hang = false; foe.flat = isDuct(...cellOf(foe.x, foe.z)) || isDuct(...cellOf(you.x, you.z)); foe.yaw = Math.atan2(foe.x - you.x, foe.z - you.z);
+    const k = Math.min(1, dt * 5); foe.x += (you.x + dx / d * 2 - foe.x) * k; foe.z += (you.z + dz / d * 2 - foe.z) * k; foe.y = 0; foe.yaw = Math.atan2(foe.x - you.x, foe.z - you.z);
     if (foeFoot > 1) { foeFoot = 0; say('foestep'); }
   }
   /** 0..1: how badly the place wants you gone */

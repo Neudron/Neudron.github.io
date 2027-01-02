@@ -82,6 +82,12 @@ ok('it gets to them too, once it crawls; upright it never enters a vent', GOALS.
   const into = (n) => { const S = makeSim(); S.restore([n > 0, n > 1, false, false]); S.awake = 999; const a = mid(11, 15), b = mid(15, 14); S.you.x = a.x; S.you.z = a.z; S.you.duct = true; S.place('stalk', b.x, b.z); S.broken.fill(true); let inside = false; const ev = []; for (let t = 0; t < 12; t += DT) { S.step(DT, STILL); inside ||= S.foe.mood !== 'gone' && isDuct(...cellOf(S.foe.x, S.foe.z)); ev.push(...S.ev.splice(0).map((e) => e.k)); } return { inside, ev }; }, one = into(1), two = into(2);
   ok('it waits outside your vent until the second breaker, then it crawls in after you', !one.inside && one.ev.some((k) => k === 'bang' || k === 'peer') && two.inside);
 }
+{
+  /* the first catch, at the mouth of a vent: out of it, along the corridor, never through a wall */
+  const S = makeSim(); S.awake = 999; S.lamp.dead = 9; S.broken.fill(true); S.you.x = 14.4 * C; S.you.z = 15.5 * C; S.you.duct = true; S.place('peer', 15.1 * C, 15.5 * C); S.foe.t = 5; run(S, DT);
+  const x = S.you.x, z = S.you.z; let wall = !S.caught, far = 0; while (S.caught) { S.step(DT, STILL); if (S.caught) { far = Math.hypot(S.you.x - x, S.you.z - z); wall ||= !M.open(...cellOf(S.you.x, S.you.z)) || !M.open(...cellOf(S.foe.x, S.foe.z)); } }
+  ok('the first time it has you it drags you along, never through a wall', far > 3 && !wall);
+}
 
 /* ── NEU.dark around it ── */
 const dom = new JSDOM('<!doctype html><body><button id="lightsToggle"></button><div id="dk" hidden><canvas id="dkCanvas"></canvas></div></body>',
