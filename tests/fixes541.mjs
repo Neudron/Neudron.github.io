@@ -40,7 +40,7 @@ console.log('\n3. the locked doors in the house say what they wait for');
   N.save.flag('home_open', 1);
   N.engine.enter('e_home', 'front'); t.pump(3);
   const back = N.engine.api.ents().filter(e => e.locked === 'photo')[0];
-  ok('the back door has three lines, the middle naming the bedroom desk (P0-29)', !!back && back.lines.length === 3 && /bedroom desk/.test(back.lines[1]), JSON.stringify(back && back.lines));
+  ok('the back door has three lines, the middle naming the desk in the study (P0-29)', !!back && back.lines.length === 3 && /dad's study/.test(back.lines[1]), JSON.stringify(back && back.lines));
   const study = N.engine.api.ents().filter(e => e.t === 'homeprop' && e.v === 'door' && e.slot)[0];
   ok("the study door stands shut until dad's card", !!study && study.solid === true && !study.dead);
 }

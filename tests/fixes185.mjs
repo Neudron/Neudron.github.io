@@ -469,7 +469,7 @@ console.log('\n3b. P2-1 MERCY: MAX TP + vulnerable spares her (scal_spared only)
   key('z');   /* strip stays open after a refusal */
   ok('MERCY at MAX TP on vulnerable Scal spares her', save.flagged('scal_spared') === true && S.mode === 'won' && S.spared === true);
   ok('spare stamps neither scal_dead nor ashes', !save.flagged('scal_dead') && !save.has('ashes'));
-  ok('spare marks a4_scal but not a4_ashes', NEU.quest.has('a4_scal') && !NEU.quest.has('a4_ashes'));
+  ok('spare marks a4_scal and closes a4_ashes: she leaves no ashes to carry', NEU.quest.has('a4_scal') && NEU.quest.has('a4_ashes'));
   for (let i = 0; i < 500 && w.document.getElementById('bhMsg').hidden; i++) await sleep(20);
   const html = w.document.getElementById('bhMsg').innerHTML;
   ok('spare card differs from kill card (no handful of ash)', /did not/.test(html) && !html.includes('handful of ash') && html.includes('CONTINUE'), html);
