@@ -208,7 +208,7 @@
      never gets "..." forever. */
   var GREET = [
     "heya. you're lookin' at me like i owe you money.",
-    "i don't. but if you feel strongly about it, there's a sword stuck in the moon.",
+    "i don't. but if you feel strongly about it, i've got a sword here. i'll leave it in the moon for you.",
     "take your time. i'm not going anywhere."
   ];
   var LINES = [
@@ -1320,6 +1320,19 @@
     if (e.key === 'z' || e.key === 'Z' || e.key === 'Enter') skipThrow();
   });
 
+  /* Polterghast is done and the page is back: the card at the top names the last
+     step, and Sans says goodbye once you are down there to hear it. */
+  var homeAt = 0, homeCued = false;
+  function homecoming(now) {
+    if (now < homeAt) return;
+    homeAt = now + 250;
+    if (!NEU.save || !NEU.act4 || !NEU.save.flagged('polt_dead') || NEU.save.flagged('act4_done')) return;
+    if (!document.body.classList.contains('is-ready') || sceneMounted() || NEU.tboxOpen() || document.querySelector('.alpha:not([hidden]), #tvRestored')) return;
+    if (!homeCued) { homeCued = true; NEU.act4.install(); NEU.act4.cue();      /* a reload forgets Act IV's goals until something asks for them */
+      homeAt = now + 900; return; }
+    if (onScreen) { var c = document.getElementById('w3Cue'); if (c) c.remove(); NEU.act4.ending(); }
+  }
+
   function loop(now) {
     requestAnimationFrame(loop);
     now = now || performance.now();
@@ -1333,6 +1346,7 @@
     if (kstate !== 'off' && kel) keyStep(now);
     keyFx(now);
     sway(dt);
+    homecoming(now);
 
     if (moonFly && NEU.stars && NEU.stars.setMoonDocY) {
       var mk = Math.min(1, (now - moonFly.t) / moonFly.dur);
@@ -2680,7 +2694,7 @@
   tbox.addEventListener('click', function () { NEU.talk.ff(); });
 
   /* ── dog food, and what it buys ─────────────────────────────────
-     Survive twenty seconds in the room and you come out holding
+     Survive thirty seconds in the room and you come out holding
      "dog food?" — the question mark is doing a lot of work there.
      Give it to him and the dog turns up, which is the only way to
      learn about the code. That ordering is the point: the reward for

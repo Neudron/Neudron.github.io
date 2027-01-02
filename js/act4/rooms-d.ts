@@ -397,7 +397,7 @@
         { t: 'npc', x: 38, y: 19, solid: true, colour: '#C4705F', mush: 'mush5', sheet: 'mushroom', origin: { room: 'd2_alley', x: 17, y: 8 }, run: mush('mush5') },
         { t: 'exit', x: 25, y: 17, to: 's0_sand', spawn: 'west', locked: 'photo',
           style: 'door', label: 'garage',
-          lines: ['a garage door, shut.', 'it is waiting on a photograph.', 'a photograph in the bedroom desk, at home.'] }
+          lines: ['a garage door, shut.', 'it is waiting on a photograph.', 'a photograph in the desk in dad\'s study, at home.'] }
       ] },
     { id: 'd3_square', spawn: 'square_west',
       spawns: { square_west: { x: 41, y: 20, face: 'right' }, north: { x: 45, y: 15, face: 'down' } },

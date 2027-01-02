@@ -1561,7 +1561,7 @@
       if (bt === undefined || bt === null || t < Number(bt)) NEU.save.flag('meta_scal_best_time', Math.round(t * 10) / 10);
       if (attemptTier) NEU.save.flag('clear:' + attemptTier, 1);
       NEU.save.flush(); }   /* death save: sync, so a tab closed mid-beat keeps the kill */
-    if (!practice && NEU.quest) NEU.quest.mark('a4_scal');   /* a4_ashes: the bowl in the ash court (rooms-a altarAshes) */
+    if (!practice && NEU.quest) { NEU.quest.mark('a4_scal'); if (spared) NEU.quest.mark('a4_ashes'); }   /* let go, she leaves no ashes to carry */   /* a4_ashes: the bowl in the ash court (rooms-a altarAshes) */
     stopAt = performance.now();
     ev('win', bx, by);
     endPh();

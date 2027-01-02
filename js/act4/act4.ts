@@ -53,7 +53,7 @@
   var STEPS = [
     { id: 'a4_in',    text: 'find the sixth tile' },
     { id: 'a4_scal',  text: 'meet what was really back there' },
-    { id: 'a4_ashes', text: 'put the ashes where they go', flag: ['altar_ashes', 'firedoor'] },
+    { id: 'a4_ashes', text: 'put the ashes where they go', flag: ['altar_ashes', 'firedoor', 'scal_spared'] },
     { id: 'a4_recall',text: 'find the one item that is lit' },
     { id: 'a4_home',  text: 'go home' },
     { id: 'a4_ketch_ask', text: 'talk to him some more', flag: ['ketchup_asked', 'tv_breakable'] },
@@ -427,7 +427,7 @@
     if (NEU.crack) NEU.crack.arm();
     if (NEU.talk) {
       NEU.talk(['toby gets up and goes. he does not look back, because he is a dog.',
-                'he sits down in a chair that was not there a minute ago and turns the console on.',
+                'he sits down in a chair that was not there a minute ago and picks up the pad.',
                 'the television makes a noise, as if it had something stuck in its throat.'], 'narr', ['dog', 'deck']);      /* the corner says the rest itself, under the cube (crack.ts) */
     }
     cue();
@@ -488,7 +488,7 @@
   }
 
   NEU.act4 = {
-    open: open, wake: wake, settle: settle, ending: ending, endingLines: endingLines, install: install, sync: sync, recall: recall, closeModes: closeModes,
+    open: open, wake: wake, settle: settle, ending: ending, cue: cue, endingLines: endingLines, install: install, sync: sync, recall: recall, closeModes: closeModes,
     get start() { return START; },
     get done() { return !!(NEU.save && NEU.save.flagged('act4_done')); },
     steps: STEPS

@@ -97,7 +97,7 @@
     "go power the console off at the desk. then look at that crack.",
     "you've been out about four hours. toby sat with you.",
     "you fought a witch. you took her ashes. you went through a door made of fire.",
-    "you bought a potion off a man who doesn't own a shop.",
+    "you took a potion off a man who doesn't own a shop.",
     "you went home. you broke a television. you did a quiz.",
     "then you punched a vending machine and ate something you found in it.",
     "the soup was your idea. i want that on the record.",
@@ -258,7 +258,7 @@
     P('none', 30, 2, { lines: ['on the bench, a clockwork dog, half finished. it has the right ears.',
                                'a key sticks out of its side. it does not turn yet.'] }),
     { t: 'exit', x: 35, y: 5, to: 'wex_savanna_01', spawn: 'default', locked: 'photo', style: 'door',
-      lines: ['this door is locked. bring a photograph.', 'a photograph is in the bedroom desk, at home.', 'a back door. it does not open onto the street. the lock wants something you would recognise. a picture, maybe.'] },
+      lines: ['this door is locked. bring a photograph.', 'a photograph is in the desk in dad\'s study, at home.', 'a back door. it does not open onto the street. the lock wants something you would recognise. a picture, maybe.'] },
     P('lamp', 28, 4, { glow: 'bulb' })
   ];
 

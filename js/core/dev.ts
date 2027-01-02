@@ -82,6 +82,7 @@
       scene: { room: 'a1_clearing', spawn: 'default' } },
     { id: 'polterghast', marks: ['a4_wake', 'a4_chair', 'a4_crack'],
       flags: { dog_gone: 1, sans_sits: 1, crack_armed: 1, tv_broken: 0, tv_fixed: 1, hilt_out: 0 } },
+    { id: 'hotdog', marks: ['a4_polt'], flags: { polt_dead: 1, tv_restored: 1, crack_clicks: 3, crack_portal: 1 } },
     { id: 'end', marks: ['a4_polt', 'a4_end'], flags: { polt_dead: 1, act4_done: 1 },
       scene: { room: 'a1_clearing', spawn: 'default' } }
   ];
