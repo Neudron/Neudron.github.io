@@ -1321,17 +1321,25 @@
   });
 
   /* Polterghast is done and the page is back: the card at the top names the last
-     step, and Sans says goodbye once you are down there to hear it. */
-  var homeAt = 0, homeCued = false;
+     step, and a hotdog waits beside the chair. Sans says goodbye when you take it. */
+  var homeAt = 0, homeCued = false, hotdog = document.getElementById('hotdog');
   function homecoming(now) {
     if (now < homeAt) return;
     homeAt = now + 250;
-    if (!NEU.save || !NEU.act4 || !NEU.save.flagged('polt_dead') || NEU.save.flagged('act4_done')) return;
-    if (!document.body.classList.contains('is-ready') || sceneMounted() || NEU.tboxOpen() || document.querySelector('.alpha:not([hidden]), #tvRestored')) return;
-    if (!homeCued) { homeCued = true; NEU.act4.install(); NEU.act4.cue();      /* a reload forgets Act IV's goals until something asks for them */
-      homeAt = now + 900; return; }
-    if (onScreen) { var c = document.getElementById('w3Cue'); if (c) c.remove(); NEU.act4.ending(); }
+    if (!hotdog || !NEU.save || !NEU.act4 || !NEU.save.flagged('polt_dead') || NEU.save.flagged('act4_done')) return;
+    hotdog.hidden = false;
+    if (homeCued || !document.body.classList.contains('is-ready') || sceneMounted() || NEU.tboxOpen() || document.querySelector('.alpha:not([hidden]), #tvRestored')) return;
+    homeCued = true; NEU.act4.install(); NEU.act4.cue();      /* a reload forgets Act IV's goals until something asks for them */
   }
+  if (hotdog) hotdog.addEventListener('click', function () {
+    if (hotdog.classList.contains('is-taken') || NEU.tboxOpen()) return;
+    hotdog.classList.add('is-taken');
+    var c = document.getElementById('w3Cue'); if (c) c.remove();
+    if (NEU.sfx && NEU.sfx.tick) NEU.sfx.tick();
+    if (NEU.juice) NEU.juice.hit('small');
+    NEU.act4.install(); NEU.act4.ending();
+    setTimeout(function () { hotdog.hidden = true; }, 400);
+  });
 
   function loop(now) {
     requestAnimationFrame(loop);

@@ -1303,6 +1303,8 @@ html.rm .dog.is-leave { transform: none; transition: opacity .5s ease; }
   animation: none; pointer-events: none;
   opacity: 0; transform: scale(.4); transition: opacity .34s ease, transform .34s ease;
 }
+.sleep__hotdog { left: 160px; bottom: 7px; z-index: 2; }
+.sleep__hotdog img { width: 56px; }
 @keyframes swBob {
   0%, 100% { transform: translateY(0); }
   50%      { transform: translateY(-5px); }

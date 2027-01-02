@@ -444,7 +444,7 @@
     var lines = [
       "you're back. you've got wall in your hair.",
       "i finished the game while you were in there. it was fine. six out of ten.",
-      "got you a hotdog. it's cold. that's not on me, you were gone a while.",
+      "yeah, the hotdog was for you. it's cold. that's not on me, you were gone a while.",
       "so that's the site. that's all of it.",
       "there's nothing else. genuinely. you can stop clicking things now."
     ];
