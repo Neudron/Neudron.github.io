@@ -1058,7 +1058,7 @@
     }
     /* Acts I-III, bullet room. Silent at zero volume or sound off. */
     if (vol() === 0) return null;
-    if (NEU.dark && NEU.dark.running) return 'dark';
+    if (NEU.dark && NEU.dark.running) return NEU.dark.mode === 'dark' ? null : 'dark';   /* no music in the room */
     if (NEU.bullet && NEU.bullet.running) return 'bullet';
     if (NEU.deck && NEU.deck.running) return 'console';
     /* P0-7: page track keys off NEU.sans.onScreen, not #sans[hidden]. */

@@ -60,7 +60,7 @@ export async function open(opts: Opts = {}) {
     if (e.repeat) return;
     if (k === 'z' || k === 'e') I.use = true;
     if (k === 'x') I.lamp = true;
-    if (k === 'escape') pause();
+    if (k === 'escape') { e.stopPropagation(); pause(); }
   };
   const turn = (e: MouseEvent) => { if (document.pointerLockElement !== cv) return; I.yaw -= e.movementX * 0.0024; pitch = Math.max(-1.3, Math.min(1.3, pitch - e.movementY * 0.0024)); };
   const click = () => { if (paused) return; if (document.pointerLockElement === cv) I.lamp = true; else (cv.requestPointerLock?.() as any)?.catch?.(() => {}); };

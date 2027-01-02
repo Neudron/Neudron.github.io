@@ -227,13 +227,8 @@
       if (NEU.dark) { hide(); NEU.dark.open(); log('lights out.'); }
       else log('dark.js not loaded');
     },
-    /* the 3D dark, a demo on this branch: not in the build yet */
-    dark3d: function () {
-      var at = '/js/dark/index.js';
-      hide(); import(at).then(function (m) { return m.open(); }); log('lights out.');
-    },
     warp: function () {
-      if (NEU.dark) { NEU.dark.warp(); log('at the door.'); }
+      if (NEU.dark && NEU.dark.warp) { hide(); NEU.dark.warp(); log('at the door.'); }
       else log('nope');
     },
     sw: function () {
@@ -541,7 +536,7 @@
       var parts = String(arg || '').trim().split(/\s+/);
       if (parts.length === 0 || parts[0] === '' || parts[0] === 'list') { log('tables: ' + NEU.tune.paths().join(', ')); return; }
       if (parts[0] === 'dump') { log(NEU.tune.dump()); return; }
-      if (parts.length < 2) { log('usage: tune <path> <value>  (e.g. tune dark.ramp.0.hz 1.2)'); return; }
+      if (parts.length < 2) { log('usage: tune <path> <value>  (e.g. tune walk.speed 190)'); return; }
       var ok = NEU.tune.set(parts[0], parts[1]);
       log(ok ? parts[0] + ' = ' + parts[1] : 'no such table/leaf: ' + parts[0]);
     },
