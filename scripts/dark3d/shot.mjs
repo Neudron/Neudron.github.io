@@ -14,7 +14,8 @@ const SHOTS = {
   foe: [5, 8.5, -90, 0, "s.place('stalk', 8.7*2.4, 8.5*2.4); s.foe.yaw = Math.PI/2"], near: [5, 8.5, -90, 0.2, "s.place('hunt', 6.3*2.4, 8.5*2.4); s.foe.yaw = Math.PI/2; s.foe.walked = 0.5"],
   peer: [12.6, 11.5, -90, 0, "s.place('peer', 14.15*2.4, 11.5*2.4); s.foe.yaw = Math.PI/2; s.foe.t = 2"],
   hall: [12, 14.5, -90, 0, "s.lamp.dead = 9; d.scene.fx.lamp = 0; s.place('stalk', 18.5*2.4, 14.5*2.4); s.foe.yaw = Math.PI/2"],
-  shadow: [21.2, 14.5, 90, -0.12, "s.open = 1; s.thrown = [true,true,true,true]"],
+  swing: [20.9, 14.5, -90, 0, "d.scene.swing(51.9, 1.25, 34.8, 'door', -1, 0); for (let k = 0; k < 8; k++) d.scene.draw(1/60, { yaw: d.input.yaw, pitch: 0, calm: false, bright: false }); d.scene.draw = () => {}"],
+  doorstep: [21.75, 14.5, 90, -0.12, "s.open = 1; s.thrown = [true,true,true,true]"], shadow: [21.2, 14.5, 90, -0.12, "s.open = 1; s.thrown = [true,true,true,true]"],
   stand: [17.9, 14.5, -90, 0.06, "s.thrown = [true,true,true,true]; s.place('stand', 21.2*2.4, 14.5*2.4); s.foe.yaw = Math.PI/2"],
   behind: [9, 8.5, 90, 0.05, "s.place('stalk', 5.6*2.4, 8.5*2.4); s.foe.yaw = -Math.PI/2"], rushed: [9, 8.5, 90, 0.08, "s.place('hunt', 7.9*2.4, 8.5*2.4); s.foe.yaw = -Math.PI/2; s.foe.walked = 0.5"],
   caught: [12, 14.5, -90, 0, "s.place('hunt', 12.25*2.4, 14.6*2.4); s.foe.yaw = Math.PI/2; s.caught = 0.8"]

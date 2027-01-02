@@ -400,8 +400,9 @@ export async function makeScene(canvas: HTMLCanvasElement, sim: Sim) {
   const wood = new THREE.MeshLambertMaterial({ map: woodTex() });
   const steel = new THREE.MeshPhongMaterial({ color: '#9a9eb4', specular: '#ffe4b8', shininess: 48 });
   const rpart = (g: any, m: any, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); rhand.add(o); return o; };
-  rpart(new THREE.BoxGeometry(0.086, 0.082, 0.22), cloth, 0.016, -0.138, 0.15, 0.26);
-  rpart(new THREE.BoxGeometry(0.094, 0.088, 0.046), cuff, 0.012, -0.102, 0.058, 0.22);
+  /* the wrist bends in a swing, or the cut end of the sleeve comes up into view */
+  const fore = new THREE.Group(); fore.position.set(0, -0.08, 0.04); rhand.add(fore);
+  fore.add(rpart(new THREE.BoxGeometry(0.086, 0.082, 0.22), cloth, 0.016, -0.058, 0.11, 0.26), rpart(new THREE.BoxGeometry(0.094, 0.088, 0.046), cuff, 0.012, -0.022, 0.018, 0.22));
   rpart(new THREE.BoxGeometry(0.076, 0.074, 0.08), glove, 0, -0.058, 0.012, 0.18);
   rpart(new THREE.BoxGeometry(0.026, 0.032, 0.058), glove, -0.042, -0.038, -0.008, -0.2, 0.25); /* thumb */
   for (let k = 0; k < 4; k++) rpart(new THREE.BoxGeometry(0.072, 0.016, 0.028), glove, -0.01, -0.082 + k * 0.019, -0.028, 0.12);
@@ -522,7 +523,7 @@ export async function makeScene(canvas: HTMLCanvasElement, sim: Sim) {
     cam.rotation.set(L.pitch + Math.sin(t * 47) * 0.034 * shk, L.yaw + Math.sin(ph / 2) * 0.004 * bob + Math.sin(t * 39) * 0.026 * shk, Math.sin(ph / 2) * 0.006 * bob + Math.sin(t * 53) * 0.042 * shk);
     /* in the light of the door there is only its shadow, a step behind you and much too long */
     const shade = sim.open > 0.5; foe.shade(shade);
-    if (shade) { const lag = 1 - Math.exp(-dt * 2.2), sx = y.x + 0.25, sz = y.z - 0.75; if (ghostly.mood === 'off') { ghostly.x = sx; ghostly.z = sz; ghostly.mood = 'stalk'; } const mx = (sx - ghostly.x) * lag, mz = (sz - ghostly.z) * lag; ghostly.x += mx; ghostly.z += mz; ghostly.walked += Math.hypot(mx, mz); }
+    if (shade) { const lag = 1 - Math.exp(-dt * 2.2), sx = Math.min(y.x + 0.25, DOOR.i * C - 2.7), sz = DOOR.z + (y.z - DOOR.z) * 0.5 - 0.75; if (ghostly.mood === 'off') { ghostly.x = sx; ghostly.z = sz; ghostly.mood = 'stalk'; } const mx = (sx - ghostly.x) * lag, mz = (sz - ghostly.z) * lag; ghostly.x += mx; ghostly.z += mz; ghostly.walked += Math.hypot(mx, mz); }
     foe.pose(t + (caught ? 1.1 - sim.caught : 0), shade ? ghostly : f, !!calm, caught);
     if (caught) {                                                  /* it has you: its face, as near as a face can be */
       const k = 1.1 - sim.caught; foe.head.getWorldPosition(at3); at3.y += 0.28;
@@ -548,6 +549,7 @@ export async function makeScene(canvas: HTMLCanvasElement, sim: Sim) {
     hand.position.set(-0.31 * slim + swayY * 0.15 + Math.sin(ph / 2) * 0.011 * bob, -0.255 + breath * 0.004 - Math.abs(Math.sin(ph / 2)) * 0.013 * bob - ductTuck * 0.055 - counterDip - (caught ? 0.32 : 0), -0.5);
     hand.rotation.set(0.06 - swayP * 0.28 + breath * 0.012, 0.08 - swayY * 0.55, 0.08 + sw * 0.05);
     rhand.position.set(0.32 * slim + swayY * 0.12 - Math.sin(ph / 2) * 0.01 * bob - sw * 0.12, -0.27 - breath * 0.0035 - Math.abs(Math.sin(ph / 2)) * 0.012 * bob - ductTuck * 0.055 - (caught ? 0.34 : 0) + sw * 0.04, -0.52 - sw * 0.11);
+    fore.rotation.x = Math.max(0, sw) * 0.95;
     rhand.rotation.set(-0.2 - swayP * 0.24 - sw * 0.86, -0.22 - swayY * 0.48 + swYaw, 0.1 - swRoll * 0.85);
 
     /* update 3D tumbling wax chips & spark/dust pool */
