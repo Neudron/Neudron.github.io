@@ -96,7 +96,7 @@ for (const { file, missing } of rels) {
   checked++;
   /* Fail fast on commit if removed AI-generated art path re-enters js/ (same rule as build.mjs & fixes926). */
   if (/img\/act4\/original\//.test(src)) { errors.push(`${file}: removed AI-generated art path img/act4/original/`); continue; }
-  const mod = /^js\/(render|exo|polt|scal|dungeon|mage)\//.test(file);
+  const mod = /^js\/(render|exo|polt|scal|dungeon|mage|dark)\//.test(file);
   const stamp = path.join(CHECK_DIR, checkKey(src, mod));
   if (fs.existsSync(stamp)) continue;
   try { parseES2020(src, mod); }

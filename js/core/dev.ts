@@ -227,6 +227,11 @@
       if (NEU.dark) { hide(); NEU.dark.open(); log('lights out.'); }
       else log('dark.js not loaded');
     },
+    /* the 3D dark, a demo on this branch: not in the build yet */
+    dark3d: function () {
+      var at = '/js/dark/index.js';
+      hide(); import(at).then(function (m) { return m.open(); }); log('lights out.');
+    },
     warp: function () {
       if (NEU.dark) { NEU.dark.warp(); log('at the door.'); }
       else log('nope');
