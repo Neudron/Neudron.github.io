@@ -30,7 +30,7 @@ function bundle(len: number, n: number, amp: number, r = 0.011, up = false): any
   return join(l);
 }
 export function makeFoe() {
-  const skin = new THREE.MeshLambertMaterial({ color: '#33222a', emissive: '#020102' }), root = new THREE.Group();
+  const skin = new THREE.MeshLambertMaterial({ color: '#43303d', emissive: '#050306' }), root = new THREE.Group();
   const hot = new THREE.MeshBasicMaterial({ color: '#ff3a24' }), eye = new THREE.MeshBasicMaterial({ color: '#ffffff' });
   /* something dark inside the wire: against small lights it is a hole in the shape of a man */
   const black = new THREE.MeshBasicMaterial({ color: 0 }), core = (len: number, r: number, to: any, y = 0) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.45, r * 1.1, len, 6), black); m.position.y = y - len / 2; to.add(m); return m; };
@@ -67,7 +67,7 @@ export function makeFoe() {
     for (let k = 0; k < 9; k++) keep.push(P[i + k]);
   }
   const gl = new THREE.BufferGeometry(); gl.setAttribute('position', new THREE.Float32BufferAttribute(keep, 3)); gl.computeVertexNormals();
-  const glass = new THREE.Mesh(gl, new THREE.MeshPhongMaterial({ color: '#3a3050', specular: '#fff6ff', shininess: 90, transparent: true, opacity: 0.55, side: THREE.DoubleSide, flatShading: true, depthWrite: false }));
+  const glass = new THREE.Mesh(gl, new THREE.MeshPhongMaterial({ color: '#3a3050', specular: '#a89ec0', shininess: 48, transparent: true, opacity: 0.55, side: THREE.DoubleSide, flatShading: true, depthWrite: false }));
   const rim = new THREE.LineSegments(new THREE.EdgesGeometry(gl, 24), new THREE.LineBasicMaterial({ color: '#a08fc0', transparent: true, opacity: 0.7 })); head.add(glass, rim); head.scale.setScalar(1.42);
   const zig = [V(-0.05, 0.1, 0), V(-0.075, 0.27, 0), V(-0.05, 0.33, 0), V(-0.025, 0.27, 0), V(0, 0.34, 0), V(0.025, 0.27, 0), V(0.05, 0.33, 0), V(0.075, 0.27, 0), V(0.05, 0.1, 0)];
   const fil = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(zig, false, 'catmullrom', 0.1), 40, 0.006, 3), heat); head.add(fil);
@@ -79,12 +79,25 @@ export function makeFoe() {
 
   const limb = (s: number) => {
     const sh = new THREE.Group(); sh.position.set(s * 0.29, 0.77, 0); spine.add(sh); bone(bundle(0.62, 6, 0.03), V(0, 0, 0), sh); core(0.62, 0.035, sh);
+    bone(join([wire(V(-0.06, 0.02, -0.05), V(0.06, -0.04, 0.06), 0.04, 0.011, 1.5, 0.14)]), V(0, 0, 0), sh);
     const el = new THREE.Group(); el.position.y = -0.62; sh.add(el); bone(bundle(0.66, 5, 0.024), V(0, 0, 0), el); core(0.66, 0.028, el);
+    bone(join([wire(V(-0.05, 0.02, 0), V(0.05, -0.03, 0.04), 0.035, 0.009, 2, 0.12)]), V(0, 0, 0), el);
     const ha = new THREE.Group(); ha.position.y = -0.66; el.add(ha);
-    const f: any[] = []; for (let k = 0; k < 5; k++) { const x = (k - 2) * 0.035; f.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(0, 0, 0), V(x * 1.6, -0.1, -0.02), V(x * 2.1, -0.2, -0.015), V(x * 2.3, -0.31 - rnd() * 0.06, -0.07)]), 8, 0.0075, 3)); }
+    const f: any[] = [];
+    /* palm/knuckle wire cage so hands read clearly against light */
+    f.push(wire(V(-0.065, -0.02, -0.01), V(0.065, -0.02, -0.01), 0.022, 0.011, 1.5));
+    f.push(wire(V(-0.055, -0.075, -0.015), V(0.06, -0.075, -0.015), 0.018, 0.01, 1.5));
+    /* five long crooked fingers with irregular spacing/curl */
+    for (let k = 0; k < 5; k++) {
+      const x = (k - 2) * (0.032 + rnd() * 0.014), jy = (rnd() - 0.5) * 0.035;
+      f.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(x * 1.1, -0.02, 0), V(x * 1.65, -0.1 + jy, -0.025 - rnd() * 0.03), V(x * 2.2, -0.22 + jy, -0.015 - rnd() * 0.04), V(x * 2.45, -0.32 - rnd() * 0.12, -0.075 - rnd() * 0.05)]), 8, 0.0085, 3));
+    }
+    /* opposing thumb wire */
+    f.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([V(s * -0.05, -0.03, -0.01), V(s * -0.12, -0.09, -0.06), V(s * -0.15, -0.16, -0.12)]), 6, 0.0095, 3));
     bone(join(f), V(0, 0, 0), ha);
     const th = new THREE.Group(); th.position.set(s * 0.14, 0, 0); hips.add(th); bone(bundle(0.72, 6, 0.032), V(0, 0, 0), th); core(0.72, 0.05, th);
     const kn = new THREE.Group(); kn.position.y = -0.72; th.add(kn); bone(bundle(0.7, 5, 0.025), V(0, 0, 0), kn); core(0.7, 0.035, kn);
+    bone(join([wire(V(-0.05, 0.03, -0.04), V(0.05, -0.03, 0.04), 0.035, 0.011, 2, 0.14)]), V(0, 0, 0), kn);
     const t: any[] = []; for (let k = -1; k < 2; k++) t.push(wire(V(0, 0, 0), V(k * 0.06, 0.005, -0.2), 0.012, 0.009, 1)); bone(join(t), V(0, -0.69, 0), kn);
     return { sh, el, ha, th, kn };
   };
@@ -101,7 +114,8 @@ export function makeFoe() {
     heat.color.set(has ? '#ff5a34' : '#040101'); glow.intensity = has ? 5 : 0;   /* no sign of anger until it has you */
     if (k === held || (f.held && !has)) return;                        /* in the light it is a thing that hangs there */
     held = k;
-    const want = has ? { lean: 0.6, drop: 0.4, arm: 1.7, bend: 1.1, nod: 0.42, roll: 0.22, step: 0 } : hunt ? { lean: 0.55, drop: 0.12, arm: 1.25, bend: 0.5, nod: 0.5, roll: 0, step: 0.85 } : peer ? { lean: 1.95, drop: 0.42, arm: 0.5, bend: 0.9, nod: 1.95, roll: Math.min(1.7, f.t * 0.7), step: 0 } : { lean: 0.08, drop: 0, arm: 0.04, bend: 0.1, nod: 0.12, roll: 0.16, step: 0.36 };
+    /* peer folds down to the 1.15 m duct mouth: head near 0.75 m eye line, hands braced low, eerie sideways tilt */
+    const want = has ? { lean: 0.6, drop: 0.4, arm: 1.7, bend: 1.1, nod: 0.42, roll: 0.22, step: 0 } : hunt ? { lean: 0.55, drop: 0.12, arm: 1.25, bend: 0.5, nod: 0.5, roll: 0, step: 0.85 } : peer ? { lean: 1.78, drop: 0.5, arm: 1.35, bend: 0.65, nod: 1.78, roll: Math.min(1.35, 0.55 + f.t * 0.35), step: 0 } : { lean: 0.08, drop: 0, arm: 0.04, bend: 0.1, nod: 0.12, roll: 0.16, step: 0.36 };
     for (const n in P0) P0[n] += (want[n as keyof typeof want] - P0[n]) * (peer ? 0.16 : has ? 0.8 : 0.42);
     const s = Math.sin(f.walked / 1.15 * Math.PI), c = Math.cos(f.walked / 1.15 * Math.PI), tw = still ? 0 : (rnd() - 0.5) * (hunt ? 0.2 : 0.06), bow = P0.drop * 2.1;
     hips.position.y = 1.42 - P0.drop - Math.abs(c) * 0.05 * P0.step * 2;

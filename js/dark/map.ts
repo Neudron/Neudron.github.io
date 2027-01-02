@@ -1,6 +1,6 @@
 /* The maze behind the light switch, as text. One letter is one cell, C metres wide.
    .  corridor      _  hall (high ceiling)    -  duct: you duck, it cannot follow
-   S  where you fall in      I  pillar      c  chair (floor)
+   S  where you fall in      I  pillar      c  chair (floor)      r  relay room
    a b d  halls it walks between      1-4  dead breakers, on the wall behind the letter
    D  the door, in the east wall of the cell before it */
 export const C = 2.4;
@@ -12,9 +12,9 @@ const ROWS = [
   '#___a___###.##___d____#',
   '#_I_I_I3###.##_I__I___#',
   '####.######.#####.##-##',
-  '####.######.#####.##-##',
-  '####.######.##________#',
-  '#4............_c_c_c_1#',
+  '#rrr.######.#####.##-##',
+  '#rrr.######.##________#',
+  '#4rr.........._c_c_c_1#',
   '##.###-####.##________#',
   '##.###-####.##_c_c_c__#',
   '##.###-####.--________#',
@@ -24,6 +24,7 @@ const ROWS = [
   '########_I__I__I__I___#',
   '#######################'
 ];
+export type Zone = 'duct' | 'wait' | 'relay' | 'west' | 'east' | 'door' | 'hall';
 export interface Spot { i: number; j: number; x: number; z: number; }
 export const W = ROWS[0].length, D = ROWS.length;
 export const at = (i: number, j: number): string => (j < 0 || i < 0 || j >= D || i >= W ? '#' : ROWS[j][i]);
@@ -33,10 +34,26 @@ export const open = (i: number, j: number): boolean => { const c = at(i, j); ret
 export const isDuct = (i: number, j: number): boolean => at(i, j) === '-';
 /** the pillar stands in the middle of its cell: a body passes beside it, the thing walks round the cell */
 export const PILLAR = 0.55;
+/** bolted chair benches in the waiting room: shared by collision and rendering */
+export const CHAIR = 0.25;
+export const SEATS: Spot[] = [];
+for (let j = 0; j < D; j++) for (let i = 0; i < W; i++) if (at(i, j) === 'c') {
+  for (const s of [-0.62, 0, 0.62]) SEATS.push({ i, j, x: (i + 0.5) * C, z: (j + 0.5) * C + s });
+}
 const hall = '_Icabd12';
+export function zone(i: number, j: number): Zone {
+  const c = at(i, j);
+  if (c === '-') return 'duct';
+  if (c === 'r' || c === '4') return 'relay';
+  if (j >= 7 && j <= 11 && i >= 14 && i <= 21) return 'wait';
+  if (j <= 4 && i <= 7) return 'west';
+  if (j <= 4 && i >= 14) return 'east';
+  if (j >= 13 && i >= 8) return 'door';
+  return 'hall';
+}
 export function roof(i: number, j: number): number {
   const c = at(i, j);
-  return c === '-' ? H.low : hall.includes(c) || (c === '3') ? H.high : H.mid;
+  return c === '-' ? H.low : hall.includes(c) || c === '3' ? H.high : c === 'r' || c === '4' ? 3.5 : H.mid;
 }
 function find(ch: string): Spot[] {
   const out: Spot[] = [];
@@ -69,7 +86,7 @@ export function route(fi: number, fj: number, ti: number, tj: number, tall: bool
     if (i === ti && j === tj) break;
     for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const x = i + a, y = j + b;
-      if (prev.has(key(x, y)) || !open(x, y) || at(x, y) === 'I' || (tall && isDuct(x, y))) continue;
+      if (prev.has(key(x, y)) || !open(x, y) || at(x, y) === 'I' || at(x, y) === 'c' || (tall && isDuct(x, y))) continue;
       prev.set(key(x, y), key(i, j)); q.push([x, y]);
     }
   }

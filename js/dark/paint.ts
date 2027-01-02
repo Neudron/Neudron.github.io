@@ -57,4 +57,53 @@ export const floor = (img: HTMLImageElement) => tex(80, 80, (g) => {
   for (const [x, y] of [[0, 0], [40, 0], [0, 40], [40, 40]]) g.drawImage(img, x, y);
   g.globalAlpha = 0.35; R(g, '#2a2338', 0, 0, 80, 80); g.globalAlpha = 1; age(g, 80, 80, 16);
 });
+/** relay room (breaker 4): perforated switchgear steel and a worn ochre warning band */
+export const relayWall = () => tex(64, 96, (g) => {
+  R(g, '#4e485c', 0, 0, 64, 96);
+  plate(g, '#5a5268', 0, 8, 32, 46); plate(g, '#4b4557', 32, 8, 32, 46);
+  for (let y = 14; y < 48; y += 6) for (let x = 4; x < 60; x += 6) { g.globalAlpha = 0.42; R(g, '#100c18', x, y, 2, 3); }
+  g.globalAlpha = 1;
+  R(g, '#201a2a', 0, 56, 64, 8);
+  for (let x = -8; x < 72; x += 12) { g.fillStyle = '#8b6f3d'; g.fillRect(x, 57, 6, 5); }
+  g.globalAlpha = 0.45; R(g, '#120e18', 0, 57, 64, 5); g.globalAlpha = 1;
+  plate(g, '#464054', 0, 64, 64, 24);
+  for (let x = 6; x < 60; x += 14) { rivet(g, x, 68); rivet(g, x, 83); }
+  R(g, '#16111e', 0, 88, 64, 8); R(g, '#17121f', 0, 0, 64, 8);
+  age(g, 64, 96, 18);
+});
+/** east hall (breaker 2): vertical conduit channels and dark tarnished plates */
+export const eastWall = () => tex(64, 136, (g) => {
+  R(g, '#564d68', 0, 0, 64, 136);
+  for (let x = 0; x < 64; x += 16) { R(g, '#221c2e', x + 1, 0, 3, 136); R(g, '#84789c', x + 4, 0, 2, 136); }
+  for (const y of [24, 68, 106]) { plate(g, '#665b78', 0, y, 64, 10); rivet(g, 6, y + 4); rivet(g, 28, y + 4); rivet(g, 56, y + 4); }
+  R(g, '#17121f', 0, 129, 64, 7); R(g, '#3d344e', 0, 130, 64, 2);
+  age(g, 64, 136, 20);
+});
+/** door hall: pale worn plaster with a faint faded magenta stripe */
+export const doorWall = () => tex(64, 136, (g) => {
+  R(g, '#665f76', 0, 0, 64, 136);
+  for (let y = 0; y < 128; y += 64) { plate(g, '#6b647d', 0, y, 64, 64); }
+  g.globalAlpha = 0.28; R(g, '#a83c8e', 0, 92, 64, 6); R(g, '#221629', 0, 98, 64, 2); g.globalAlpha = 1;
+  R(g, '#17121f', 0, 129, 64, 7); R(g, '#453b54', 0, 130, 64, 2);
+  age(g, 64, 136, 18);
+});
+/** painted zone/breaker stencil sign above each breaker */
+export const stencil = (label: string) => tex(48, 24, (g) => {
+  R(g, '#181322', 0, 0, 48, 24);
+  g.strokeStyle = '#7e7394'; g.lineWidth = 1; g.strokeRect(0.5, 0.5, 47, 23);
+  g.fillStyle = '#ece5f8'; g.font = 'bold 16px monospace'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(label, 24, 13);
+  age(g, 48, 24, 4);
+}, false);
+/** switchgear cabinet front for the relay room: plinth, door seam, louvers and a tiny status pixel */
+export const cabinet = () => tex(32, 64, (g) => {
+  R(g, '#3f394c', 0, 0, 32, 64);
+  plate(g, '#4f485e', 2, 2, 28, 54);
+  R(g, '#181322', 15, 4, 2, 50);
+  for (let y = 10; y < 28; y += 3) { R(g, '#181322', 5, y, 8, 1); R(g, '#181322', 19, y, 8, 1); }
+  for (let y = 40; y < 50; y += 3) { R(g, '#181322', 5, y, 8, 1); R(g, '#181322', 19, y, 8, 1); }
+  R(g, '#5ff2ff', 22, 34, 2, 2);
+  R(g, '#201a2a', 0, 56, 32, 8);
+  age(g, 32, 64, 6);
+}, false);
 export const rough = (c: string) => tex(32, 32, (g) => { R(g, c, 0, 0, 32, 32); age(g, 32, 32, 5); });

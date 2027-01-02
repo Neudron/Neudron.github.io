@@ -1382,11 +1382,17 @@ body.is-blackout::before {
 .dk.is-3d > :not(.dk3) { display: none; }
 .dk3 { position: absolute; inset: 0; background: #000; }
 .dk3__sub {
-  position: absolute; inset: auto 24px 13%; width: fit-content; margin: 0 auto; padding: 8px 20px;
-  background: rgba(0, 0, 0, .62); color: #efe8ff; font: 400 32px/1.2 var(--font); text-align: center;
-  opacity: 0; transition: opacity .25s;
+  position: absolute; inset: auto 24px 13%; width: fit-content; max-width: min(680px, calc(100% - 48px)); margin: 0 auto; padding: 8px 20px;
+  background: rgba(0, 0, 0, .62); color: #efe8ff; font: 400 clamp(18px, 2.6vw, 32px)/1.25 var(--font); text-align: center;
+  opacity: 0; transition: opacity .25s; pointer-events: none;
 }
 .dk3__sub.is-on { opacity: 1; }
+.dk3__cue {
+  position: absolute; inset: 18px 24px auto; width: fit-content; max-width: min(460px, calc(100% - 48px)); margin: 0 auto; padding: 5px 14px;
+  background: rgba(0, 0, 0, .58); color: #b892ff; font: 400 clamp(14px, 1.8vw, 20px)/1.2 var(--font); letter-spacing: .04em; text-align: center;
+  opacity: 0; transition: opacity .18s; pointer-events: none;
+}
+.dk3__cue.is-on { opacity: 1; }
 
 /* ── the sprite inspector ─────────────────────────────────────────
    Dev only. Sits above the dev console (80) because it is launched

@@ -1,8 +1,8 @@
 /* The dark in three.js. Draws the sim small (270 lines), then one pass dithers it into black. */
 import * as THREE from 'three';
-import { BREAKERS, C, D, DOOR, H, PILLAR, START, W, at, isDuct, mid, open, roof } from './map.ts';
+import { BREAKERS, C, D, DOOR, H, PILLAR, SEATS, START, W, at, isDuct, mid, open, roof, zone } from './map.ts';
 import { makeFoe } from './foe.ts';
-import { ceiling, ductSkin, floor, rnd, rough, tallWall, wall } from './paint.ts';
+import { cabinet, ceiling, doorWall, ductSkin, eastWall, floor, relayWall, rnd, rough, stencil, tallWall, wall } from './paint.ts';
 import type { Sim } from './sim.ts';
 
 const LINES = 270, LILAC = '#B892FF', CYAN = '#5FF2FF', MAG = '#FF3FD0';
@@ -48,16 +48,18 @@ export async function makeScene(canvas: HTMLCanvasElement, sim: Sim) {
     quad(k, [b, y, f], [b, y, e], [b, y1, e], [b, y1, f], [1, 0, 0], 0, 0, d / m, h / m); quad(k, [a, y, e], [a, y, f], [a, y1, f], [a, y1, e], [-1, 0, 0], 0, 0, d / m, h / m);
     quad(k, [a, y1, f], [b, y1, f], [b, y1, e], [a, y1, e], [0, 1, 0], 0, 0, w / m, d / m); quad(k, [a, y, e], [b, y, e], [b, y, f], [a, y, f], [0, -1, 0], 0, 0, w / m, d / m);
   };
-  const tubes: [any, string][] = [], seats: { x: number; z: number; yaw: number }[] = [];
+  const tubes: [any, string][] = [], seats = SEATS.map((s) => ({ x: s.x, z: s.z, yaw: 0 }));
   for (let j = 0; j < D; j++) for (let i = 0; i < W; i++) {
     if (!open(i, j)) continue;
-    const x = i * C, z = j * C, top = roof(i, j), duct = isDuct(i, j), c = at(i, j), X = x + C, Z = z + C;
+    const x = i * C, z = j * C, top = roof(i, j), duct = isDuct(i, j), c = at(i, j), X = x + C, Z = z + C, zn = zone(i, j);
     quad(duct ? 'duct' : 'floor', [x, 0, Z], [X, 0, Z], [X, 0, z], [x, 0, z], [0, 1, 0], i, -j, i + 1, 1 - j);
     if (c !== 'S' || Math.abs(x + C / 2 - START.x) > 0.1 || Math.abs(z + C / 2 - START.z) > 0.1) quad(duct ? 'duct' : 'roof', [x, top, z], [X, top, z], [X, top, Z], [x, top, Z], [0, -1, 0], 0, 0, 1, 1);
     for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const n = at(i + a, j + b), y0 = open(i + a, j + b) ? roof(i + a, j + b) : n === 'D' ? 2.9 : 0;
       if (y0 >= top) continue;
-      const mx = x + C / 2 + a * C / 2, mz = z + C / 2 + b * C / 2, tx = -b * -C / 2, tz = a * -C / 2, k = duct ? 'duct' : top === H.high ? 'tall' : 'wall', hh = duct ? 1.15 : top === H.high ? 5.2 : 3;
+      const mx = x + C / 2 + a * C / 2, mz = z + C / 2 + b * C / 2, tx = -b * -C / 2, tz = a * -C / 2;
+      const k = duct ? 'duct' : zn === 'relay' ? 'relay' : zn === 'east' ? 'east' : zn === 'door' ? 'door' : top === H.high ? 'tall' : 'wall';
+      const hh = duct ? 1.15 : zn === 'relay' ? 3.5 : top === H.high ? 5.2 : 3;
       const p0 = [mx - tx, y0, mz - tz], p1 = [mx + tx, y0, mz + tz];
       quad(k, p1, p0, [p0[0], top, p0[2]], [p1[0], top, p1[2]], [-a, 0, -b], 0, y0 / hh, 1, top / hh);
     }
@@ -65,9 +67,15 @@ export async function makeScene(canvas: HTMLCanvasElement, sim: Sim) {
       const m = mid(i, j), r = PILLAR * 2;
       box('tall', m.x, 0, m.z, r, H.high, r, 2.4); box('trim', m.x, 0, m.z, r + 0.24, 0.34, r + 0.24); box('trim', m.x, 1.2, m.z, r + 0.1, 0.1, r + 0.1); box('trim', m.x, 4.6, m.z, r + 0.3, 0.6, r + 0.3);
     }
-    if (c === 'c') for (const s of [-0.62, 0, 0.62]) {              /* rows bolted to the floor, all facing the dead switches */
-      seats.push({ x: x + C / 2, z: z + C / 2 + s, yaw: 0 });
+    /* relay room (breaker 4): overhead conduit pipes and floor grate channels so it reads unmistakably */
+    if (c === 'r' && j === 6) {
+      box('iron', x + C / 2, 3.05, z + 0.5, C, 0.16, 0.16);
+      box('wire', x + C / 2, 2.86, z + 0.85, C, 0.08, 0.08);
     }
+    if (c === 'r' && i === 1 && j === 7) box('cab', x + 0.28, 0, z + C / 2, 0.5, 2.45, 0.9);
+    if (c === 'r' && i === 1 && j === 6) box('cab', x + 0.26, 0, z + 0.55, 0.45, 1.7, 0.72);
+    /* east hall overhead cable tray landmark */
+    if (zn === 'east' && j === 2 && (i === 15 || i === 18)) box('iron', x + C / 2, 4.5, z + C / 2, C, 0.12, 0.62);
     /* ribs across the corridors: they cut the lamp into slices and tell you how fast you move */
     if (c === '.') for (const [a, b] of [[1, 0], [0, 1]]) {
       if (at(i + a, j + b) !== '.' || open(i + b, j + a) || open(i - b, j - a)) continue;
@@ -81,20 +89,24 @@ export async function makeScene(canvas: HTMLCanvasElement, sim: Sim) {
     }
   }
   const fl = floor(floorPic), mats: Record<string, any> = {
-    wall: { map: wall() }, tall: { map: tallWall() }, roof: { map: ceiling() }, duct: { map: ductSkin() }, floor: { map: fl }, trim: { map: rough('#544c66') }, wire: { color: '#2a2234' }, iron: { map: rough('#847a98') }
+    wall: { map: wall() }, tall: { map: tallWall() }, relay: { map: relayWall() }, east: { map: eastWall() }, door: { map: doorWall() }, cab: { map: cabinet() },
+    roof: { map: ceiling() }, duct: { map: ductSkin() }, floor: { map: fl }, trim: { map: rough('#544c66') }, wire: { color: '#2a2234' }, iron: { map: rough('#847a98') }
   };
   for (const k in mats) mats[k] = new THREE.MeshLambertMaterial(mats[k]);
   for (const [g, k] of tubes) { const b = bags[k] || (bags[k] = { p: [], n: [], u: [] }); b.p.push(...g.attributes.position.array); b.n.push(...g.attributes.normal.array); b.u.push(...g.attributes.uv.array); }
 
   /* ── breakers ── */
-  const pilots = BREAKERS.map((b) => {
+  const pilots = BREAKERS.map((b, idx) => {
     const g = new THREE.Group(); g.position.set(b.wx, 1.35, b.wz); g.rotation.y = Math.atan2(b.nx, b.nz); world.add(g);
     const part = (w: number, h: number, d: number, x: number, y: number, z: number, m: any, to: any = g) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); to.add(o); return o; };
     part(0.62, 0.86, 0.14, 0, 0, 0.07, mats.iron); part(0.5, 0.5, 0.03, 0, -0.1, 0.15, mats.trim); part(0.07, 0.34, 0.06, -0.16, -0.1, 0.18, mats.wire); part(0.07, 0.34, 0.06, 0.16, -0.1, 0.18, mats.wire);
     const arm = new THREE.Group(); arm.position.set(0, -0.28, 0.2); g.add(arm); part(0.04, 0.4, 0.04, -0.16, 0.2, 0, mats.iron, arm); part(0.04, 0.4, 0.04, 0.16, 0.2, 0, mats.iron, arm); part(0.44, 0.07, 0.07, 0, 0.42, 0, new THREE.MeshLambertMaterial({ color: '#c8324a' }), arm);
     const dot = new THREE.MeshBasicMaterial({ color: CYAN }); part(0.08, 0.08, 0.05, 0, 0.3, 0.15, dot);
+    /* painted number stencil above each breaker box so rooms read as distinct landmarks */
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.58, 0.29), new THREE.MeshLambertMaterial({ map: stencil('0' + (idx + 1)) }));
+    sign.position.set(0, 0.68, 0.09); g.add(sign);
     const light = new THREE.PointLight(CYAN, 0, 5, 2); light.position.set(0, 0.3, 0.45); g.add(light);
-    box('wire', b.wx + b.nx * 0.05, 1.78, b.wz + b.nz * 0.05, 0.08, roof(b.i, b.j) - 1.78, 0.08);
+    box('wire', b.wx + b.nx * 0.05, 2.18, b.wz + b.nz * 0.05, 0.08, Math.max(0.1, roof(b.i, b.j) - 2.18), 0.08);
     return { arm, dot, light, k: 0 };
   });
   const chair = new THREE.BufferGeometry(); {
@@ -114,7 +126,7 @@ export async function makeScene(canvas: HTMLCanvasElement, sim: Sim) {
       spots.push({ x, y, z, r: Math.atan2(-a, -b), on: false, d: Math.hypot(x - br.wx, y - 1.4, z - br.wz) });
     }
   }
-  const plates = new THREE.InstancedMesh(new THREE.BoxGeometry(0.11, 0.17, 0.02), new THREE.MeshLambertMaterial({ color: '#cfc6dc' }), spots.length);
+  const plates = new THREE.InstancedMesh(new THREE.BoxGeometry(0.11, 0.17, 0.02), new THREE.MeshLambertMaterial({ color: '#9c92ad' }), spots.length);
   const levers = new THREE.InstancedMesh(new THREE.BoxGeometry(0.032, 0.045, 0.07), new THREE.MeshBasicMaterial(), spots.length);
   const on1 = new THREE.Color('#b99aff'), off1 = new THREE.Color('#191420');   /* each has a pilot light, as switches do that you must find at night */
   const lever = (k: number) => { const s = spots[k]; levers.setColorAt(k, s.on ? on1 : off1); O.position.set(s.x, s.y, s.z); O.rotation.set(0, s.r, 0); O.translateZ(0.03); O.rotateX(s.on ? -0.7 : 0.7); O.updateMatrix(); levers.setMatrixAt(k, O.matrix); };
@@ -221,6 +233,19 @@ export async function makeScene(canvas: HTMLCanvasElement, sim: Sim) {
     gl.setRenderTarget(rt); gl.render(world, cam); gl.setRenderTarget(null); gl.render(post, flat);
   }
   let wave = -1, nextFlip = 0; const flips: any[] = [];
+  /** subtle environmental shifts after each catch so the maze feels watched */
+  function change(times: number, tx: number, tz: number) {
+    sit(tx, tz);
+    if (times >= 1) {
+      sky.intensity = Math.max(1.2, 5 - times * 1.4);
+      (shaft.material as any).opacity = Math.max(0.012, 0.045 - times * 0.012);
+    }
+    if (times >= 2 && spots.length) {
+      let n = 0;
+      spots.forEach((s, k) => { if (rnd() < 0.25) { s.on = !s.on; lever(k); n++; } });
+      if (n) levers.instanceMatrix.needsUpdate = levers.instanceColor.needsUpdate = true;
+    }
+  }
   function free() { world.traverse((o: any) => { if (o.geometry) o.geometry.dispose(); for (const m of [].concat(o.material || [])) { if ((m as any).map) (m as any).map.dispose(); (m as any).dispose(); } }); rt.dispose(); gl.dispose(); gl.forceContextLoss(); }
-  return { draw, size, free, fx, /** switches that went off this frame, on their own */ flips, sit, /** every switch in the waiting room goes up, from the breaker outwards */ ripple() { wave = 0; }, info: () => gl.info.render };
+  return { draw, size, free, fx, /** switches that went off this frame, on their own */ flips, sit, change, /** every switch in the waiting room goes up, from the breaker outwards */ ripple() { wave = 0; }, info: () => gl.info.render };
 }

@@ -22,8 +22,8 @@ export interface Opts {
 
 /** resolves to null when nobody waits for it any more; throws, leaving nothing behind, when there is no picture */
 export async function open(opts: Opts = {}) {
-  const dk = document.getElementById('dk')!, box = document.createElement('div'), cv = document.createElement('canvas'), sub = document.createElement('p');
-  box.id = 'dk3'; box.className = 'dk3'; sub.className = 'dk3__sub'; sub.setAttribute('aria-live', 'polite'); box.append(cv, sub);
+  const dk = document.getElementById('dk')!, box = document.createElement('div'), cv = document.createElement('canvas'), sub = document.createElement('p'), cap = document.createElement('p');
+  box.id = 'dk3'; box.className = 'dk3'; sub.className = 'dk3__sub'; sub.setAttribute('aria-live', 'polite'); cap.className = 'dk3__cue'; cap.setAttribute('aria-live', 'polite'); box.append(cv, cap, sub);
   const sim = makeSim(11, !!opts.endless);
   if (opts.thrown) sim.restore(opts.thrown);
   const scene = await makeScene(cv, sim);
@@ -37,9 +37,22 @@ export async function open(opts: Opts = {}) {
   if (sim.done()) { if (sim.thrown[0]) scene.ripple(); scene.sit(sim.wake.x, sim.wake.z); }
 
   const I: Input = { fwd: 0, side: 0, run: false, yaw: 0 }, key: Record<string, boolean> = {};
-  let pitch = 0, raf = 0, last = performance.now(), hide = 0, out = 0, veil = 0, held = false, paused = false, locked = false, gone = false;
+  let pitch = 0, raf = 0, last = performance.now(), hide = 0, capHide = 0, out = 0, veil = 0, held = false, paused = false, locked = false, gone = false;
   let each: ((dt: number) => void) | null = null, after: (() => void) | null = null;
   const say = (s: string, ms = 4200) => { sub.textContent = s; sub.classList.toggle('is-on', !!s); clearTimeout(hide); hide = window.setTimeout(() => sub.classList.remove('is-on'), ms); };
+  /** directional sound captions when settings "sound captions" is on */
+  const cue = (label: string, x?: number, z?: number, ms = 1800) => {
+    if (!N.settings?.soundCues) { cap.classList.remove('is-on'); return; }
+    let text = label;
+    if (x !== undefined && z !== undefined) {
+      const dx = x - sim.you.x, dz = z - sim.you.z, d = Math.hypot(dx, dz);
+      const fx = -Math.sin(I.yaw), fz = -Math.cos(I.yaw), rx = Math.cos(I.yaw), rz = -Math.sin(I.yaw);
+      const f = dx * fx + dz * fz, r = dx * rx + dz * rz;
+      const side = Math.abs(f) > Math.abs(r) * 1.15 ? (f > 0 ? 'ahead' : 'behind') : (r > 0 ? 'right' : 'left');
+      text = `${label} — ${d > 12 ? 'far ' : ''}${side}`;
+    }
+    cap.textContent = '[' + text + ']'; cap.classList.add('is-on'); clearTimeout(capHide); capHide = window.setTimeout(() => cap.classList.remove('is-on'), ms);
+  };
   const calm = () => !!(N.motion && (N.motion.calmFlash() || N.motion.reduced()));
   const look = () => ({ yaw: I.yaw, pitch, calm: calm(), bright: !!(N.settings && N.settings.brighterDark) });
   const leave = () => (opts.exit || close)();
@@ -55,7 +68,7 @@ export async function open(opts: Opts = {}) {
   const down = (e: KeyboardEvent) => {
     const k = e.key.toLowerCase(), t = e.target as HTMLElement;   /* keys.ts has already put rebound keys back */
     if (e.type === 'keyup') { key[k] = false; return; }
-    if (paused || e.ctrlKey || e.metaKey || e.altKey || !KEYS.includes(k) || /^(INPUT|TEXTAREA)$/.test(t.tagName) || N.settings?.open_ || N.menu?.active) return;
+    if (paused || e.ctrlKey || e.metaKey || e.altKey || !KEYS.includes(k) || /^(INPUT|TEXTAREA)$/.test(t.tagName) || N.settings?.open_ || N.menu?.active || N.tboxOpen?.()) return;
     e.preventDefault(); key[k] = true;
     if (e.repeat) return;
     if (k === 'z' || k === 'e') I.use = true;
@@ -92,32 +105,33 @@ export async function open(opts: Opts = {}) {
     const f = sim.foe;
     snd.frame(dt, { x: sim.you.x, z: sim.you.z, yaw: I.yaw }, { foe: { x: f.x, z: f.z, d: f.d, hums: sim.hums() }, lamp: { lit: sim.lit() && scene.fx.want > 0.3, heat: sim.lamp.heat }, duct: sim.you.duct, live: BREAKERS.map((b, k) => ({ x: b.x, z: b.z, on: sim.thrown[k] })) });
     scene.draw(dt, look());
-    for (const q of scene.flips) snd.play('switch', { x: q.x, z: q.z, v: 0.9, wet: 0.9 });
+    for (const q of scene.flips) { snd.play('switch', { x: q.x, z: q.z, v: 0.9, wet: 0.9 }); cue('switch clicks', q.x, q.z, 1200); }
   }
   function on(k: string, n: number) {
     const f = sim.foe, y = sim.you;
     if (k === 'step') snd.play('step', { v: y.duct ? 0.25 : n ? 0.6 : 0.34, rate: y.duct ? 0.8 : 1, wet: 0.35 });
-    else if (k === 'foestep') snd.play('wire', { x: f.x, z: f.z, v: 0.7, wet: 0.8, len: 0.38 });
-    else if (k === 'knock') { const p = PATROL[n]; snd.play('knock', { x: p.x, z: p.z, v: 2.5, wet: 1 }); }
+    else if (k === 'foestep') { snd.play('wire', { x: f.x, z: f.z, v: 0.7, wet: 0.8, len: 0.38 }); cue('wire scrape', f.x, f.z, 1400); }
+    else if (k === 'knock') { const p = PATROL[n]; snd.play('knock', { x: p.x, z: p.z, v: 2.5, wet: 1 }); cue('knock', p.x, p.z); }
+    else if (k === 'creak') { const p = PATROL[n]; snd.play('creak', { x: p.x, z: p.z, v: 0.7, wet: 1 }); cue('metal creak', p.x, p.z); }
     else if (k === 'breaker') {
-      const b = BREAKERS[n]; snd.play('clunk', { x: b.wx, z: b.wz, v: 1 }); scene.sit(b.wx, b.wz);
+      const b = BREAKERS[n]; snd.play('clunk', { x: b.wx, z: b.wz, v: 1 }); scene.sit(b.wx, b.wz); cue('breaker on', b.wx, b.wz);
       if (!opts.endless) say(SAYS[sim.done() - 1]);
       if (n === 0) { scene.ripple(); for (let i = 0; i < 46; i++) { const a = Math.random(); snd.play('switch', { x: b.wx - a * 16, z: b.wz + (Math.random() - 0.5) * 12 * Math.min(1, a * 3), v: 0.5, at: 0.05 + a * 1.75 }); } }
       opts.breaker?.(sim.done(), sim.thrown.slice());
     }
-    else if (k === 'dead') snd.play('clunk', { x: BREAKERS[n].wx, z: BREAKERS[n].wz, v: 0.8, rate: 0.6 });
+    else if (k === 'dead') { snd.play('clunk', { x: BREAKERS[n].wx, z: BREAKERS[n].wz, v: 0.8, rate: 0.6 }); cue('breaker dies', BREAKERS[n].wx, BREAKERS[n].wz); }
     else if (k === 'found') opts.found?.();
-    else if (k === 'lampout') snd.play('glass', { v: 0.35, wet: 0.3 });
-    else if (k === 'lampin') snd.play('switch', { v: 0.4 });
-    else if (k === 'caught') { scene.fx.face = n === SCREAM; if (n === SCREAM) snd.shriek(); else { snd.cut(); scene.fx.fade = 1; } }
-    else if (k === 'back') { veil = 1; scene.sit(y.x, y.z); }              /* nothing is said about it. The chairs have turned. */
-    else if (k === 'locked') { snd.play('clunk', { v: 0.4, rate: 1.4 }); say('the handle does not turn.'); }
+    else if (k === 'lampout') { snd.play('glass', { v: 0.35, wet: 0.3 }); cue('lamp dies'); }
+    else if (k === 'lampin') { snd.play('switch', { v: 0.4 }); cue('lamp hums back'); }
+    else if (k === 'caught') { scene.fx.face = n === SCREAM; if (n === SCREAM) { snd.shriek(); cue('shriek'); } else { snd.cut(); scene.fx.fade = 1; cue('silence'); } }
+    else if (k === 'back') { veil = 1; scene.change(sim.times, y.x, y.z); if (sim.times >= 1) snd.play('clunk', { x: PATROL[0].x, z: PATROL[0].z, v: 0.35, rate: 0.7 }); }
+    else if (k === 'locked') { snd.play('clunk', { v: 0.4, rate: 1.4 }); say('the handle does not turn.'); cue('handle rattles'); }
     else if (k === 'through') { scene.fx.fade = 1; snd.cut(); if (opts.through) opts.through(); else out = window.setTimeout(close, 1200); }
-    else if (k === 'open') { snd.play('clunk', { x: DOOR.x, z: DOOR.z, v: 0.8 }); snd.play('creak', { x: DOOR.x, z: DOOR.z, v: 0.9, at: 0.25 }); }
+    else if (k === 'open') { snd.play('clunk', { x: DOOR.x, z: DOOR.z, v: 0.8 }); snd.play('creak', { x: DOOR.x, z: DOOR.z, v: 0.9, at: 0.25 }); cue('door creaks open', DOOR.x, DOOR.z, 2600); }
   }
   function close() {
     if (gone) return; gone = true;
-    cancelAnimationFrame(raf); clearTimeout(hide); clearTimeout(out);
+    cancelAnimationFrame(raf); clearTimeout(hide); clearTimeout(capHide); clearTimeout(out);
     removeEventListener('keydown', down, true); removeEventListener('keyup', down, true); removeEventListener('mousemove', turn); removeEventListener('resize', size);
     removeEventListener('blur', pause); document.removeEventListener('visibilitychange', hidden); document.removeEventListener('pointerlockchange', lock); cv.removeEventListener('webglcontextlost', lost);
     unlock(); snd.close(); scene.free(); box.remove(); dk.classList.remove('is-3d');

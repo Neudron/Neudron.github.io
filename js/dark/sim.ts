@@ -4,7 +4,7 @@
    It walks only where there is no light. In your beam it hangs still, and the lamp overheats while you hold it there.
    It never knows where you are: it hears, it sees a lit lamp, it searches. A director only says roughly where to look,
    and sends it away when it has been close for long enough. Why: plans/dark-3d/research/fear.md */
-import { BREAKERS, C, DOOR, PATROL, PILLAR, START, at, cellOf, isDuct, mid, open, route, sees } from './map.ts';
+import { BREAKERS, C, CHAIR, DOOR, PATROL, PILLAR, SEATS, START, at, cellOf, isDuct, mid, open, route, sees } from './map.ts';
 import type { Spot } from './map.ts';
 
 export const TUNE = {
@@ -21,7 +21,7 @@ export const TUNE = {
   hotter: 250, hottest: 4, lapse: 60
 };
 export type Mood = 'off' | 'gone' | 'roam' | 'hunt' | 'peer';
-export type Ev = 'step' | 'foestep' | 'breaker' | 'dead' | 'found' | 'wake' | 'held' | 'lampout' | 'lampin' | 'knock' | 'left' | 'caught' | 'back' | 'locked' | 'open' | 'through';
+export type Ev = 'step' | 'foestep' | 'breaker' | 'dead' | 'found' | 'wake' | 'held' | 'lampout' | 'lampin' | 'knock' | 'creak' | 'left' | 'caught' | 'back' | 'locked' | 'open' | 'through';
 export interface Input { /** -1..1, in the camera's own axes */ fwd: number; side: number; run: boolean; yaw: number; use?: boolean; /** lamp on or off */ lamp?: boolean; }
 export interface Foe { mood: Mood; x: number; z: number; yaw: number; d: number; walked: number; /** in your light: it does not move */ held: boolean; /** false while there are only signs of it */ shown: boolean; t: number; }
 
@@ -35,7 +35,7 @@ export function makeSim(seed = 11, endless = false) {
     step, done, place, lit, hums, restore, warp
   };
   const since = [0, 0, 0, 0];
-  let path: Spot[] = [], think = 0, last: Spot = START, foot = 0, foeFoot = 0, rest = 0, sign = 20;
+  let path: Spot[] = [], think = 0, last: Spot = START, foot = 0, foeFoot = 0, rest = 0, sign = 20, creakAt = 34;
   const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
   const say = (k: Ev, n = 0) => { S.ev.push({ k, n }); };
   function done() { return S.thrown.filter(Boolean).length; }
@@ -63,7 +63,7 @@ export function makeSim(seed = 11, endless = false) {
     const [yi, yj] = cellOf(you.x, you.z);
     for (let k = 0; k < 40; k++) {
       const i = yi + Math.round((rnd() - 0.5) * 10), j = yj + Math.round((rnd() - 0.5) * 10), n = Math.abs(i - yi) + Math.abs(j - yj);
-      if (n >= 2 && open(i, j) && !isDuct(i, j) && at(i, j) !== 'I') { last = mid(i, j); return; }
+      if (n >= 2 && open(i, j) && !isDuct(i, j) && at(i, j) !== 'I' && at(i, j) !== 'c') { last = mid(i, j); return; }
     }
     last = PATROL[Math.floor(rnd() * PATROL.length)];
   }
@@ -75,6 +75,7 @@ export function makeSim(seed = 11, endless = false) {
       if (!open(i, j)) return !(at(i, j) === 'D' && S.open >= 1);
       if (at(i, j) === 'I') { const m = mid(i, j); if (Math.abs(x - m.x) < PILLAR + r && Math.abs(z - m.z) < PILLAR + r) return true; }
     }
+    for (const s of SEATS) if (Math.abs(x - s.x) < CHAIR + r * 0.72 && Math.abs(z - s.z) < CHAIR + r * 0.72) return true;
     return false;
   }
 
@@ -126,7 +127,10 @@ export function makeSim(seed = 11, endless = false) {
     if (foe.mood === 'off') return;
     S.awake += dt; foe.t += dt;
     const shown = S.awake > TUNE.shy || done() > 1;
-    if (!shown) { sign -= dt; if (sign <= 0) { sign = 16 + rnd() * 14; say('knock', Math.floor(rnd() * 3)); } }
+    if (!shown) {
+      sign -= dt; if (sign <= 0) { sign = 16 + rnd() * 14; say('knock', Math.floor(rnd() * 3)); }
+      creakAt -= dt; if (creakAt <= 0) { creakAt = 26 + rnd() * 20; say('creak', Math.floor(rnd() * 3)); }
+    }
     if (foe.mood === 'gone') { foe.d = 99; rest -= dt; if (rest <= 0) enter(); return; }
     foe.d = Math.hypot(foe.x - you.x, foe.z - you.z);
     const see = foe.d < TUNE.sight && sees(foe.x, foe.z, you.x, you.z);
@@ -135,8 +139,8 @@ export function makeSim(seed = 11, endless = false) {
     const held = see && lit() && foe.d < TUNE.far && ahead > Math.cos(TUNE.beam);
     if (held && !foe.held && foe.shown) say('held');
     foe.held = held;
-    S.menace = Math.max(0, S.menace + dt * (!foe.shown ? 0 : foe.d < 6 ? 0.05 : foe.d < 11 && see ? 0.03 : -0.01));
-    if (S.menace >= 1 && !see) return leave();
+    S.menace = Math.max(0, S.menace + dt * (!foe.shown ? 0 : foe.mood === 'peer' ? 0.065 : foe.d < 6 ? 0.05 : foe.d < 10 && see ? 0.035 : -0.008));
+    if (S.menace >= 1 && (!see || (foe.mood === 'peer' && foe.t > TUNE.wait * 0.7))) return leave();
     if (held) return;
     if (see && !you.duct && foe.d < (lit() ? TUNE.sight : TUNE.dark)) notice();
     if (foe.d < TUNE.reach && see && !you.duct && foe.mood === 'hunt' && foe.shown) { S.caught = 1.1; foe.yaw = Math.atan2(-(you.x - foe.x), -(you.z - foe.z)); say('caught', S.times++); return; }
