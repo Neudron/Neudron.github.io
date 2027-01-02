@@ -16,6 +16,7 @@ const SHOTS = {
   peer: [12.9, 15.5, -90, 0, FOE('peer', 15.25, 15.5, 'Math.PI/2', 's.foe.t = 2')], wade: [10.5, 24.5, 60, -0.25, FOE('stalk', 9.1, 23.5, '-Math.PI/2', 's.foe.y = -1.6')],
   stand: [35, 15.5, -90, 0.06, ALL + FOE('stand', 39.5, 15.5)], behind: [20, 10.5, 90, 0.05, FOE('stalk', 17, 10.5, '-Math.PI/2')], lost: [30.5, 15.5, -90, 0, DARK + FOE('stalk', 36.5, 15.5)],
   caught: [17.5, 10.5, -90, 0, FOE('hunt', 17.8, 10.55, 'Math.PI/2', 's.caught = 0.8; d.scene.fx.face = true; d.scene.fx.drag = false')], drag: [17.5, 10.5, -90, 0, FOE('hunt', 18.33, 10.5, 'Math.PI/2', 's.caught = 1.5; d.scene.fx.face = false; d.scene.fx.drag = true')],
+  pulled: [12.5, 15.5, 90, 0, FOE('hunt', 11.67, 15.5, '-Math.PI/2', 's.caught = 1.5; d.scene.fx.face = false; d.scene.fx.drag = true')],
   swing: [40.3, 15.5, -90, 0, "d.scene.swing(40.9*2.4, 1.25, 15.5*2.4, 'door', -1, 0); for (let k = 0; k < 8; k++) d.scene.draw(1/60, { yaw: d.input.yaw, pitch: 0, calm: false, bright: false }); d.scene.draw = () => {}"]
 };
 const b = await chromium.launch({ executablePath: process.env.HOME + '/.cache/ms-playwright/chromium-1148/chrome-linux/chrome', env: { ...process.env, __EGL_VENDOR_LIBRARY_FILENAMES: '/usr/share/glvnd/egl_vendor.d/10_nvidia.json', __NV_PRIME_RENDER_OFFLOAD: '1' }, args: ['--no-sandbox', '--enable-gpu', '--use-angle=gl-egl', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
