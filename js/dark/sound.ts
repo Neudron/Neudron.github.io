@@ -2,7 +2,7 @@
    Every sound has a place; the safe ones outnumber its own. Sources: plans/dark-3d/research/sound-sources.md */
 export interface Ear { x: number; z: number; yaw: number; }
 export interface World { foe: { x: number; z: number; d: number; /** it still gives itself away */ hums: boolean }; lamp: { lit: boolean; heat: number }; duct: boolean; live: { x: number; z: number }[]; }
-const TAKES = { switch: 4, clunk: 2, step: 6, wire: 4, knock: 3, drip: 3, buzz: 1, creak: 2, breath: 2, glass: 2 } as const;
+export const TAKES = { switch: 4, clunk: 2, step: 6, wire: 4, knock: 3, drip: 3, buzz: 1, creak: 2, breath: 2, glass: 2 } as const;
 export type Take = keyof typeof TAKES;
 
 export function makeSound(volume: () => number) {
