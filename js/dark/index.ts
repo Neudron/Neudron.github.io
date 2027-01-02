@@ -23,7 +23,8 @@ export async function open(opts: { driven?: boolean } = {}) {
   let pitch = 0, raf = 0, last = performance.now(), hide = 0, each: ((dt: number) => void) | null = null, held = false, veil = 0, after: (() => void) | null = null;
   const say = (s: string, ms = 4200) => { sub.textContent = s; sub.style.opacity = s ? '1' : '0'; clearTimeout(hide); hide = window.setTimeout(() => { sub.style.opacity = '0'; }, ms); };
   const down = (e: KeyboardEvent) => {
-    const k = (N.keys?.route ? N.keys.route(e.key, null) || e.key : e.key).toLowerCase(); key[k] = e.type === 'keydown';
+    if (e.ctrlKey || e.metaKey || e.altKey || /^F\d/.test(e.key)) return;
+    const k = e.key.toLowerCase(); key[k] = e.type === 'keydown';   /* keys.ts has already put rebound keys back */
     if (e.type === 'keydown' && !e.repeat) { if (k === 'z' || k === 'e') I.use = true; if (k === 'x') I.lamp = true; if (k === 'escape') return close(); }
     e.preventDefault(); e.stopPropagation();
   };
@@ -64,9 +65,11 @@ export async function open(opts: { driven?: boolean } = {}) {
     else if (k === 'caught') { scene.fx.face = n === SCREAM; if (n === SCREAM) snd.shriek(); else { snd.cut(); scene.fx.fade = 1; } }
     else if (k === 'back') { veil = 1; scene.sit(y.x, y.z); }              /* nothing is said about it. The chairs have turned. */
     else if (k === 'locked') { snd.play('clunk', { v: 0.4, rate: 1.4 }); say('the handle does not turn.'); }
+    else if (k === 'through') { scene.fx.fade = 1; snd.cut(); setTimeout(close, 1200); }   /* the real room hands you the clicker here */
     else if (k === 'open') { snd.play('clunk', { x: DOOR.x, z: DOOR.z, v: 0.8 }); snd.play('creak', { x: DOOR.x, z: DOOR.z, v: 0.9, at: 0.25 }); }
   }
   function close() {
+    if (N.dark3d === null) return;
     cancelAnimationFrame(raf); snd.close(); removeEventListener('keydown', down, true); removeEventListener('keyup', down, true); removeEventListener('mousemove', look); removeEventListener('resize', scene.size);
     if (document.pointerLockElement) document.exitPointerLock();
     scene.free(); wrap.remove(); document.body.classList.remove('is-playing'); N.dark3d = null;
